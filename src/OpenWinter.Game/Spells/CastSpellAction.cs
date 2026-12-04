@@ -332,6 +332,13 @@ public sealed partial class CastSpellAction : GameAction
             _slot = SpellSlots.Find(world, c, Spell, MetaMagic, Class, DomainLevel, Spontaneous, anyMetaInClass: FromPlayer);
             if (_slot == null) return Feedback(world, owner, "You cannot cast that spell now.");
             if (!Rules.ForkSchools.MayCast(world, c, _slot.Class, Spell)) return Feedback(world, owner, "That school of magic is prohibited to you.");
+            // G10: what the spell's components lack is said before it starts, not after the casting is over.
+            if (_slot.Kind is not (SlotKind.Ability or SlotKind.Power) && Rules.ForkPreCast.Missing(world, c, Spell, _slot.Class, Target, MetaMagic) is { Count: > 0 } lacking)
+            {
+                foreach (var line in lacking) Feedback(world, owner, line);
+                Rules.ForkFocusShop.Offer(world, c, Spell, _slot.Class);
+                return false;
+            }
             _stalk = _slot.Kind is not (SlotKind.Ability or SlotKind.Power) && Rules.ForkBeholder.StalkClass(world, _slot.Class);
             if (_stalk && Rules.ForkBeholder.StalksOwed(world, c) > 0) return Feedback(world, owner, "You must choose which eyestalk to give up first.");
         }
@@ -782,11 +789,11 @@ public sealed partial class CastSpellAction : GameAction
         if (StaticRefuses(world, owner)) return Lose(world, owner, "catapsi", spend: false);
         // The engine's own pre-cast checks: grappling, costly components, OW_ON_PRECAST (Rules.ForkPreCast; PnP only).
         if (!Fake && !IsItem && owner is Creature pre && _info != null
-            && Rules.ForkPreCast.Check(world, pre, Spell, _info.ClassType, _info.SpellLevel, _info.MetaMagic | AutoMeta(world, owner) | Sudden(world, owner), Target) is { } preWhy)
+            && Rules.ForkPreCast.Check(world, pre, Spell, _info.ClassType, _info.SpellLevel, _info.MetaMagic | AutoMeta(world, owner) | Sudden(world, owner), Target, _slot?.Kind is SlotKind.Ability or SlotKind.Power) is { } preWhy)
             return Lose(world, owner, preWhy, spend: preWhy is not ("components" or "focus" or "pouch" or "celestial" or "abstinence" or "verbal" or "somatic" or "material"));
         if (!Fake && !IsItem && owner is Creature payer && _info != null && Rules.ForkPreCast.On(world))
         {
-            Rules.ForkPreCast.Pay(world, payer, Spell, _info.ClassType, Target);
+            Rules.ForkPreCast.Pay(world, payer, Spell, _info.ClassType, Target, _slot?.Kind is SlotKind.Ability or SlotKind.Power);
             _info.PreCastDone = true;
         }
         Spend(world, owner);

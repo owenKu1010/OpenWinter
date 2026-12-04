@@ -160,6 +160,7 @@ public static class HitPoints
             return 0;
         }
 
+        if (!weaponStyle && !defended && target is Creature ghost) byType = Combat.ForkIncorporeal.Corporeal(world, ghost, world.Get(damager), spellId, byType);   // 接口 165
         // NWNX_Damage: scripted damage meets the damage event before the target's defences, a weapon-style hit after them.
         if (!weaponStyle && !defended && Nwnx.Plugins.DamagePlugin.RunDamageEvent(world, target, damager, byType, spellId) is { } scripted)
         {

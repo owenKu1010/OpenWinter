@@ -198,7 +198,14 @@ public sealed partial class CombatSystem
         return outcome;
     }
 
-    AttackOutcome? AttackOfOpportunityNow(Creature c, Creature target)
+    /// <summary>
+    /// A single attack of opportunity at <paramref name="penalty"/> off the roll, made now by <paramref name="c"/> (a trampled creature's
+    /// choice, request 380 follow-up): false when it does not threaten the target or has none left.
+    /// </summary>
+    public bool OpportunityWithPenalty(Creature c, Creature target, int penalty) =>
+        ForkClassRules.Pnp(_world) && Threatens(c, target) && AttackOfOpportunityNow(c, target, penalty) != null;
+
+    AttackOutcome? AttackOfOpportunityNow(Creature c, Creature target, int penalty = 0)
     {
         var s = State(c);
         Counters(s);
@@ -206,6 +213,7 @@ public sealed partial class CombatSystem
         s.AttacksOfOpportunity++;
         var a = Rules.Context(c, target, OpportunityWeapon(r, c), false, Dice);
         a.Kind = AttackKind.Opportunity;
+        a.Penalty = penalty;
         bool idle = TargetOf(c) == GameObject.InvalidId && !(c.Actions.Count > 0 && c.Actions[0] is AttackAction);
         var outcome = Resolve(a);
         if (idle && !c.IsDead && !target.IsDead && !HitPoints.IsDead(target))

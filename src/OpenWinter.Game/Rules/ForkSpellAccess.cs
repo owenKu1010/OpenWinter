@@ -33,6 +33,10 @@ public static partial class CreatureRules
     }
 
     /// <summary><see cref="SpellLevelForClass"/>, counting the lists the creature's feats open to the class.</summary>
+    /// <summary>GetSpellLevelByClass as a script asks it: a creature of a variant that swaps spells in that class (request 379) gets its own list, anyone else the class's.</summary>
+    public static int SpellLevelForCaller(World w, GameObject? self, int cls, int spell) =>
+        self is Creature c && Progression.ForkVariantEffects.SpellSwaps(w, c, cls).Count > 0 ? SpellLevelFor(w, c, cls, spell) : SpellLevelForClass(w, cls, spell);
+
     public static int SpellLevelFor(World w, Creature c, int cls, int spell)
     {
         // Request 379: a variant's ReplaceSpells (old>new) takes the old spell off the class's list and puts the new one on at its level.

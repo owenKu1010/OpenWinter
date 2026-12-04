@@ -11,12 +11,12 @@ namespace OpenWinter.Game.Rules;
 /// <para><b>Trample (373)</b>: the creature string <see cref="TrampleLocal"/> is the damage dice (2d6+15). While the creature moves
 /// (a charge or a walk), each enemy at least two sizes smaller that it passes within <see cref="TrampleReach"/> metres of makes a
 /// Reflex save, DC 10 + half its Hit Dice + its Strength modifier; a failure takes the dice as bludgeoning damage, a success
-/// nothing. Each victim is tried once a round (6 seconds). A foe that would rather make an attack of opportunity is not asked:
-/// the save is the way out.</para>
+/// nothing. Each victim is tried once a round (6 seconds). A victim whose creature int <see cref="TrampleAooLocal"/> is 1 (and that threatens the
+/// trampler) makes an attack of opportunity at -4 instead of the save and takes the damage whole; the others save.</para>
 /// <para><b>Ink cloud (374)</b>: the creature int <see cref="InkLocal"/> is the radius in feet. A swimmer lets out a cloud of ink
 /// where it is, once a day (a game day since <see cref="InkAtLocal"/>), for a minute (60 seconds), as a free action: by <see cref="Ink"/>
 /// (a script) or on its own when something hurts it in the water. A creature inside the cloud has 50% concealment
-/// (<see cref="Conceals"/>, asked by the combat rules).</para>
+/// (<see cref="Conceals"/>, asked by the combat rules). The creature int <see cref="InkVfxLocal"/> (a visualeffects.2da row) shows the cloud for its minute.</para>
 /// <para><b>Jet (375)</b>: the creature int <see cref="JetLocal"/> is the feet; <see cref="Jet"/> sends a swimmer that far in a
 /// straight line (away from a given creature, else backwards) once a minute, stopping where the water ends. A creature that is not
 /// a player's (request 385) jets on its own when it swims, an enemy is within <see cref="JetFoeReach"/> metres and it is besieged (two
@@ -32,7 +32,7 @@ namespace OpenWinter.Game.Rules;
 /// </summary>
 public sealed class ForkAquatic : IWorldSystem
 {
-    public const string TrampleLocal = "OW_TRAMPLE", InkLocal = "OW_INK_CLOUD", InkAtLocal = "OW_INK_AT", JetLocal = "OW_JET_FT", JetAtLocal = "OW_JET_AT", JetNoAiLocal = "OW_JET_NO_AI";
+    public const string TrampleLocal = "OW_TRAMPLE", InkLocal = "OW_INK_CLOUD", InkAtLocal = "OW_INK_AT", InkVfxLocal = "OW_INK_VFX", TrampleAooLocal = "OW_TRAMPLE_AOO", JetLocal = "OW_JET_FT", JetAtLocal = "OW_JET_AT", JetNoAiLocal = "OW_JET_NO_AI";
     public const string StampedeLocal = "OW_STAMPEDE", StampedeDcLocal = "OW_STAMPEDE_DC", StampedeFeetLocal = "OW_STAMPEDE_FT";
     public const float StampedeRange = 9.144f, StampedeSeconds = 8f;
     public const float JetFoeReach = 3f, TrampleReach = 1.5f, FeetToMetres = 0.3048f, TrampleRound = 6f;
@@ -92,6 +92,9 @@ public sealed class ForkAquatic : IWorldSystem
             if (SegmentDistance(new Vector2(before.X, before.Y), new Vector2(now.X, now.Y), new Vector2(v.Position.X, v.Position.Y)) > TrampleReach) continue;
             if (_tried.TryGetValue((c.Id, v.Id), out double at) && _w.Time - at < TrampleRound) continue;
             _tried[(c.Id, v.Id)] = _w.Time;
+            // The victim that asked for it (creature int OW_TRAMPLE_AOO = 1) makes an attack of opportunity at -4 instead of the save, and takes the damage whole.
+            bool aoo = v.Locals.Ints.GetValueOrDefault(TrampleAooLocal) == 1 && _w.System<CombatSystem>().OpportunityWithPenalty(v, c, 4);
+            if (aoo) { int whole = ForkGraft.Roll(dice); if (whole > 0 && !v.IsDead) HitPoints.Damage(_w, v, c.Id, whole, CombatK.DamageBludgeoning); continue; }
             int dc = 10 + Math.Max(ForkMonsterClass.HitDice(_w, c), 0) / 2 + CreatureRules.AbilityModifier(_w, c, NwRules.AbilityStr);
             if (CreatureRules.RollSave(_w, v, 2, dc, NwRules.SaveTypeAll, c, ForkGraft.Die is { } die ? n => die(n) - 1 : null) != CreatureRules.SaveFailed) continue;
             int amount = ForkGraft.Roll(dice);
@@ -198,6 +201,11 @@ public sealed class ForkAquatic : IWorldSystem
         if (w.Clock.TotalMs - at < day) return NotYet;
         c.Locals.Strings[InkAtLocal] = w.Clock.TotalMs.ToString();
         self._clouds.Add(new Cloud(c.Area, c.Position, feet * FeetToMetres, w.Time + 60));
+        if (c.Locals.Ints.GetValueOrDefault(InkVfxLocal) is > 0 and var vfx)                                   // the cloud's look: a visualeffects.2da row on the spot
+        {
+            float[] zero = { 0, 0, 0 };
+            w.Output?.Notify("vfx", c.Area, new { vfx, miss = false, scale = 1f, pos = new[] { c.Position.X, c.Position.Y, c.Position.Z }, facing = 0f, translate = zero, rotate = zero, duration = 60f, id = 0L });
+        }
         return Done;
     }
 

@@ -562,7 +562,7 @@ public sealed partial class World
         float rule = RuleStep?.Invoke(dt) ?? dt;
         Time += dt;
         RuleTime += rule;
-        Clock.Advance(rule);
+        if (!Clock.Paused) Clock.Advance(rule);
         _actGates?.Begin(dt, rule);
         // Movement covers the time since the last step, so scripts and actions see where creatures are now.
         // Like the original, the most recently created creature moves first (it is the one that bumps).

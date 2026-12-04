@@ -119,7 +119,7 @@ public static class ForkBonuses
             int feat = rage.GetInt(r, "Feat", -1);
             if (feat < 0 || !c.Feats.Contains(feat)) continue;
             foreach (var (col, item, type) in RageColumns)
-                if (rage.GetInt(r, col, 0) is not 0 and var v) (all ??= own.ToList()).Add(new Bonus($"rage/{feat}/{r}/{col}", item, type, v, Lasts.Keep, RageCondition));
+                if (rage.GetInt(r, col, 0) is not 0 and var v) (all ??= own.ToList()).Add(new Bonus($"rage/{feat}/{r}/{col}", item, type, v, Lasts.Keep, rage.Get(r, "Trigger").Trim() is { Length: > 0 } trigger && trigger != "****" ? RageCondition + ";" + trigger : RageCondition));
         }
         for (int r = 0; r < t.RowCount; r++)
         {

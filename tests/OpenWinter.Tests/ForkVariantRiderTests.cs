@@ -17,7 +17,7 @@ public class ForkVariantRiderTests
 {
     const int Human = 6, Fighter = 4;
 
-    static (World, Creature) Make(bool classic = false, string replace = "****")
+    static (World, Creature) Make(bool classic = false, string replace = "****", int cls = Fighter)
     {
         var rm = ResMan.ForModule(TestData.Paths, Path.Combine(TestData.Config!.GameRoot, "data/nwm/Prelude.nwm"));
         var src = new MemorySource("variant riders");
@@ -25,14 +25,15 @@ public class ForkVariantRiderTests
         Set(ForkVariants.SlotTable, $"    Class Slot Name Kind Feats Levels\n0   {Fighter} PLAIN **** FEAT 100 1\n");
         Set(ForkVariants.VariantTable,
             "    Label Name Desc Class Kind Replaces Gives Races Excludes System Level Align Max Domain TrapSense Companion LeaveOnSave FoeStep FoeBoost FoeSkills CompanionRow ReplaceSpells PickTable PickGroup PickCount PickFree CompanionList FoeEvery FoeTypes\n" +
-            $"0   Rider **** **** {Fighter} ALT PLAIN **** **** **** **** 0 **** 0 **** 2 4:2+1;3:1 1 3 1 7 2 {replace} vpicks Rider 2 1 1;2 3 {CombatK.FavoredEnemies.First(f => f.Race == 1).Feat}\n" +
-            $"1   Plain **** **** {Fighter} ALT PLAIN **** **** **** **** 0 **** 0 **** **** **** **** **** **** **** **** **** **** **** **** **** **** **** ****\n");
+            $"0   Rider **** **** {cls} ALT PLAIN **** **** **** **** 0 **** 0 **** 2 4:2+1;3:1 1 3 1 7 2 {replace} vpicks Rider 2 1 1;2 3 {CombatK.FavoredEnemies.First(f => f.Race == 1).Feat}\n" +
+            $"1   Plain **** **** {cls} ALT PLAIN **** **** **** **** 0 **** 0 **** **** **** **** **** **** **** **** **** **** **** **** **** **** **** ****\n" +
+            $"2   Listed **** **** {cls} ALT PLAIN **** **** **** **** 0 **** 0 **** **** **** **** **** **** **** **** **** **** **** **** **** 1;2 **** ****\n");
         Set("vpicks", "    Label FeatIndex GrantedOnLevel\n0   A 0 0\n1   B 1 1\n2   C 2 1\n");
         rm.AddFirst(src);
         rm.ClearCaches();
         var w = new World(rm);
         if (classic) w.Module.Locals.Ints[SkillSystem.ClassicRulesVariable] = 1;
-        var result = CharacterFactory.Build(w, ProgressionTests.Spec(w, Human, Fighter));
+        var result = CharacterFactory.Build(w, ProgressionTests.Spec(w, Human, cls));
         Assert.True(result.Ok, string.Join("; ", result.Errors));
         var c = w.Creatures.FromTemplate(Gff.Read(Gff.Write(result.Bic!, "BIC ")));
         w.Register(c);
@@ -99,6 +100,9 @@ public class ForkVariantRiderTests
         Assert.Equal(1, CreatureRules.SpellLevelFor(sw, sc, ranger, other));
         Assert.Contains(other, CreatureRules.ClassSpellsFor(sw, sc, ranger, 1));
         Assert.DoesNotContain(old, CreatureRules.ClassSpellsFor(sw, sc, ranger, 1));
+        Assert.Equal(-1, CreatureRules.SpellLevelForCaller(sw, sc, ranger, old));                // a script of that creature: GetSpellLevelByClass follows the variant
+        Assert.Equal(1, CreatureRules.SpellLevelForCaller(sw, sc, ranger, other));
+        Assert.Equal(1, CreatureRules.SpellLevelForCaller(sw, null, ranger, old));               // no creature: the class's list
         sc.Locals.Strings.Remove(ForkVariants.Local + ranger);
         Assert.Equal(1, CreatureRules.SpellLevelFor(sw, sc, ranger, old));              // without the variant, the list as it was
         Assert.Equal(-1, CreatureRules.SpellLevelFor(sw, sc, ranger, other));
@@ -154,5 +158,33 @@ public class ForkVariantRiderTests
         cc.Locals.Strings[ForkVariants.Local + Fighter] = "Rider";
         Assert.Equal(5, ForkFavoredEnemy.Every(cw, cc));                                // the classic rules: nothing
         Assert.Equal([elf], ForkFavoredEnemy.Raisable(cw, cc));
+
+    }
+
+    [DataFact]
+    public void AVariantsCompanionListAndFixedRowGoThroughALevelUp()
+    {
+        const int Druid = 3;
+        var (w, c) = Make(cls: Druid);
+        c.Locals.Strings[ForkVariants.Local + Druid] = "Rider";                           // CompanionList 1;2 and CompanionRow 7 (the row wins)
+        var plan = ProgressionRules.Plan(w, c, new LevelChoice { Class = Druid, Companion = 1 }, player: false, checkVariables: false);
+        Assert.True(plan.PickCompanion);
+        Assert.Contains(plan.Errors, e => e.Message == "Its variant fixes the animal companion.");
+        c.Locals.Strings[ForkVariants.Local + Druid] = "Plain";
+        Assert.Empty(ProgressionRules.Plan(w, c, new LevelChoice { Class = Druid, Companion = 1 }, player: false, checkVariables: false).CompanionList);
+    }
+
+    [DataFact]
+    public void AVariantsCompanionListLimitsThePickInALevelUp()
+    {
+        const int Druid = 3;
+        var (w, c) = Make(cls: Druid);
+        c.Locals.Strings[ForkVariants.Local + Druid] = "Listed";
+        var bad = ProgressionRules.Plan(w, c, new LevelChoice { Class = Druid, Companion = 0 }, player: false, checkVariables: false);
+        Assert.True(bad.PickCompanion);
+        Assert.Contains(bad.Errors, e => e.Message == "Its variant limits the animal companion to a few kinds.");
+        Assert.All(bad.CompanionList, k => Assert.Contains(k, new[] { 1, 2 }));
+        var ok = ProgressionRules.Plan(w, c, new LevelChoice { Class = Druid, Companion = 1 }, player: false, checkVariables: false);
+        Assert.DoesNotContain(ok.Errors, e => e.Message == "Its variant limits the animal companion to a few kinds.");
     }
 }
