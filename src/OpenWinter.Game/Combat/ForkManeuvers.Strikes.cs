@@ -194,10 +194,10 @@ public sealed partial class CombatSystem
     /// The trip of a creature whose bite trips (the wolf): on a hit, an opposed check at once, with no touch attack and
     /// nothing provoked, and the target can't trip it back.
     /// </summary>
-    public bool TripOnHit(Creature c, Creature target)
+    public bool TripOnHit(Creature c, Creature target, int bonus = 0)
     {
         if (target.Size > ManeuverSize(c, ForkBodyMods.Trip) + 1 || !CanFall(target, c)) return false;
-        bool won = WinsOpposed(BodyCheck(c, defending: false), BodyCheck(target, defending: true), out int mine, out int theirs);
+        bool won = WinsOpposed(BodyCheck(c, defending: false) + bonus, BodyCheck(target, defending: true), out int mine, out int theirs);
         if (won) KnockProne(c, target);
         TellBoth(c, target, won ? $"Trip: knocked down ({mine} vs. {theirs})." : $"Trip failed ({mine} vs. {theirs}).");
         return won;

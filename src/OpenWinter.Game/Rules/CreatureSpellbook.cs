@@ -434,14 +434,14 @@ public static partial class CreatureRules
     {
         var none = new SlotBreakdown(0, 0, 0, 0, 0);
         if (level < 0 || level > 9 || ClassIndex(c, cls) < 0) return none;
-        var table = ClassTable(w, cls, "SpellGainTable");
+        var table = Progression.ForkVariantEffects.CastTable(w, c, cls, "SpellGainTable");   // a class variant may replace it (request 367)
         if (table.RowCount == 0) return none;
         int cl = Math.Min(CasterLevel(w, c, cls), table.RowCount);
         if (cl <= 0) return none;
         var raw = table.Get(cl - 1, $"SpellLevel{level}");
         if (raw.Length == 0 || !int.TryParse(raw, out int slots)) return none;
         // PRC 职业的 classes.2da 没填施法属性：按 PRC 的分组补上（卷宗按感知，见 PrcCastingAbility）
-        int ability = PrcCastingAbility.Slots(w, cls), required = PrcCastingAbility.Required(w, cls);
+        int ability = PrcCastingAbility.Slots(w, c, cls), required = PrcCastingAbility.Required(w, c, cls);
         if (required >= 0 && AbilityScore(w, c, required) < 10 + level) return none;   // 属性不够：这一环一个位都没有（原口径）
         int bonus = 0;
         if (ability >= 0)
@@ -449,6 +449,10 @@ public static partial class CreatureRules
             int mod = ForkRaceWords.BonusSpellModifier(w, c, Modifier(AbilityScore(w, c, ability)));
             if (level > 0 && mod >= level) bonus = (mod - level) / 4 + 1;
         }
+        // fork_variant BonusAbility: a second ability's modifier gives bonus slots too (E56)
+        if (level > 0 && Progression.ForkVariantEffects.BonusAbility(w, c, cls) is >= 0 and var second
+            && ForkRaceWords.BonusSpellModifier(w, c, Modifier(AbilityScore(w, c, second))) is var mod2 && mod2 >= level)
+            bonus += (mod2 - level) / 4 + 1;
         int specialist = ForkSchools.SpecialistSlots(w, c, cls);
         int items = 0;
         foreach (var (_, _, p) in EquippedProperties(c))
@@ -456,7 +460,7 @@ public static partial class CreatureRules
         int script = c.Overrides?.BonusSpells.GetValueOrDefault((ClassIndex(c, cls), level)) ?? 0;
         // Extra slots the creature chose for a level it can cast (fork_extraslot: the Wonderworker's).
         int chosen = ForkSpellLists.ChosenSlots(c, cls, level);
-        return new SlotBreakdown(slots, bonus, specialist, items, script, chosen, ForkFeatTables.BonusSlots(w, c, cls, level));
+        return new SlotBreakdown(slots, bonus, specialist, items, script, chosen, ForkFeatTables.BonusSlots(w, c, cls, level) + (level > 0 ? Progression.ForkVariantEffects.DomainSlot(w, c, cls) : 0));
     }
 
     /// <summary>Spell slots per day at a spell level: spell gain table + bonus spells from the casting ability + item bonus slots.</summary>

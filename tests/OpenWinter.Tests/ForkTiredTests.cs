@@ -36,6 +36,26 @@ public class ForkTiredTests
     }
 
     [DataFact]
+    public void RageFatigueTagStopsRunningAndTiredAgainExhausts()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (w, c) = Start(f);
+        float run = Movement.MaxSpeed(w, c, out _);
+        var fx = w.System<EffectSystem>();
+        var k = EffectConstants.Of(w);
+        fx.Apply(new Effect { Type = NwRules.EffectAbilityDecrease, Tag = ForkFatigue.RageFatigue, Creator = c.Id }, k.Permanent, c, 0);
+        Assert.Equal(ForkFatigue.Fatigued, ForkFatigue.Level(w, c));
+        Assert.True(ForkRunGate.Walks(w, c));
+        Assert.True(ForkFatigue.BlocksCharge(w, c));
+        ForkFatigue.Tire(w, c);
+        Assert.Equal(ForkFatigue.Exhausted, ForkFatigue.Level(w, c));
+        ForkFatigue.Cure(w, c);
+        fx.RemoveWhere(c, e => e.Tag == ForkFatigue.RageFatigue);
+        Assert.Equal(0, ForkFatigue.Level(w, c));
+        Assert.Equal(run, Movement.MaxSpeed(w, c, out _), 3);
+    }
+
+    [DataFact]
     public void ClassicRulesLetItRun()
     {
         using var f = new ModuleTransitionTests.Fixture();

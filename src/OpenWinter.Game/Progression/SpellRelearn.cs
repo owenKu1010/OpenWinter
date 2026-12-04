@@ -30,7 +30,7 @@ public static class SpellRelearn
         var pick = new SpellPick { Class = cls };
         for (int lvl = 0; lvl < 10; lvl++)
         {
-            int need = ProgressionRules.KnownCount(w, cls, cc.Level, lvl) - cc.KnownSpells[lvl].Count;
+            int need = ProgressionRules.KnownCount(w, cls, cc.Level, lvl, c) - cc.KnownSpells[lvl].Count;
             if (need <= 0) continue;
             var options = CreatureRules.ClassSpellsFor(w, c, cls, lvl)
                 .Where(sp => !cc.KnownSpells[lvl].Contains(sp) && ForkSchools.MayLearn(w, c, cls, sp)).ToList();

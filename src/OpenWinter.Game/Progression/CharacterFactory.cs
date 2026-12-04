@@ -96,6 +96,14 @@ public static class CharacterFactory
         var errors = IdentityErrors(w, n);
         if (n.Race < 0 || n.Race >= w.Resources.TwoDA("racialtypes").RowCount) return new(null, new LevelPlan(), errors);
         var c = w.Creatures.FromTemplate(BlankTemplate(w, n));
+        // Templates chosen at creation (request 332 point 1): refused before anything is built, so a client can tell the
+        // player why on the step itself. Their level adjustment counts toward ECL, which is why they are laid on only
+        // after the first level is planned.
+        foreach (string label in n.Templates)
+        {
+            int can = Rules.ForkTemplates.CanTake(w, c, label);
+            if (can != Rules.ForkTemplates.Done) errors.Add(TemplateRefusal(label, can));
+        }
         var plan = ProgressionRules.Plan(w, c, n.Level, player: true);
         errors.AddRange(plan.Errors);
         plan.Languages = ForkLanguages.ForNew(w, c, n.Level.Class);
@@ -106,6 +114,14 @@ public static class CharacterFactory
 
         LevelApplier.Apply(w, c, n.Level, plan);
         ForkLanguages.Learn(c, plan.Languages, n.Level.Languages);
+        // Templates after the first level: their feats are additions to what the class gave, and a script may still
+        // refuse one through OW_ON_TEMPLATE_BEFORE — in which case the character isn't made.
+        foreach (string label in n.Templates)
+        {
+            int made = Rules.ForkTemplates.Apply(w, c, label);
+            if (made != Rules.ForkTemplates.Done) errors.Add(TemplateRefusal(label, made));
+        }
+        if (errors.Count > 0) return new(null, plan, errors);
         // Request 21: the race's model scale, kept on the character (a pure look; size and reach stay the race's)
         if (ForkRaceLooks.Defaults(w.Resources.TwoDA(ForkRaceLooks.Table), n.Race, n.Gender).Scale is { } scale)
             c.Locals.Floats[ForkRaceLooks.ScaleLocal] = scale;
@@ -139,6 +155,19 @@ public static class CharacterFactory
         bic.SetList("ItemList", items);
         return new(bic, plan, errors);
     }
+
+    /// <summary>Why a template can't be taken, in words a player reads on the character-creation step.</summary>
+    static RuleError TemplateRefusal(string label, int code) => new("template", code switch
+    {
+        Rules.ForkTemplates.NoSuchTemplate => $"There is no template called {label}.",
+        Rules.ForkTemplates.AlreadyHas => $"{label} is already on the character.",
+        Rules.ForkTemplates.Excluded => $"{label} can't stand beside another template the character has.",
+        Rules.ForkTemplates.WrongRace => $"{label} can't be taken by this race.",
+        Rules.ForkTemplates.WrongAlignment => $"{label} can't be taken with this alignment.",
+        Rules.ForkTemplates.Classic => $"{label} is a tabletop template; the classic rules use PRC's instead.",
+        Rules.ForkTemplates.Skipped => $"A script refused {label}.",
+        _ => $"{label} can't be taken.",
+    });
 
     static int StartingPackage(World w, NewCharacter n)
     {

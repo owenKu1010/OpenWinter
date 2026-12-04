@@ -121,6 +121,7 @@ public partial class Hud : CanvasLayer
         clockRow.AddChild(_dayIcon);
         _clock = Ui.Text("", Ui.TextStyle.Caption, Palette.TextSecondary, 12);
         clockRow.AddChild(_clock);
+        clockRow.AddChild(new MoonDial { Session = Session });
         _fps = Ui.Text("", Ui.TextStyle.Caption, Palette.TextMuted, 11);
         _fps.HorizontalAlignment = HorizontalAlignment.Right;
         TopRight.AddChild(_fps);

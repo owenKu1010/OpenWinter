@@ -235,7 +235,7 @@ public static class ForkPsionics
             int ml = ManifesterLevel(w, c, cls);
             total += Row(w, book, ml, "PowerPoints") + Math.Max(0, CreatureRules.Modifier(Score(w, c, book))) * ml / 2;
         }
-        total += InnatePoints(w, c) + (WildTalent(w, c) ? 2 : 0) + TalentPoints(w, c);
+        total += InnatePoints(w, c) + (WildTalent(w, c) ? 2 : 0) + TalentPoints(w, c) + ClassBonusPoints(w, c);
         foreach (var lost in LostPowers(w, c)) total -= BaseCost(w, lost.Spell, lost.Level);
         return Math.Max(0, total);
     }
@@ -436,6 +436,28 @@ public static class ForkPsionics
     public const string LocalBonus = "OW_PSI_BONUS";
     /// <summary>Marks a creature as psionic whatever its race and classes (a creature local int).</summary>
     public const string LocalPsionic = "OW_PSIONIC";
+
+    /// <summary>
+    /// 接口 102: bonus power points a non-manifesting class gives (Wonderworker, BoED p.62): fork_psibonus.2da rows
+    /// Class (the class giving them), Base (the manifesting class it adds to) and Divisor; the bonus is (Base levels +
+    /// Class levels) / Divisor, psion 2 and psychic warrior 3. A class gives its best row only: the character picks one
+    /// manifesting class. Tabletop rules only.
+    /// </summary>
+    public static int ClassBonusPoints(World w, Creature c)
+    {
+        if (!On(w)) return 0;
+        var t = w.Resources.TwoDA("fork_psibonus");
+        var best = new Dictionary<int, int>();
+        for (int row = 0; row < t.RowCount; row++)
+        {
+            int giver = t.GetInt(row, "Class", -1), baseClass = t.GetInt(row, "Base", -1), divisor = t.GetInt(row, "Divisor", 0);
+            if (giver < 0 || baseClass < 0 || divisor <= 0) continue;
+            int gl = CreatureRules.ClassLevel(c, giver), bl = CreatureRules.ClassLevel(c, baseClass);
+            if (gl <= 0 || bl <= 0) continue;
+            best[giver] = Math.Max(best.GetValueOrDefault(giver), (gl + bl) / divisor);
+        }
+        return best.Values.Sum();
+    }
 
     /// <summary>
     /// Power points that need no manifesting class (XPH races: a duergar's 3, an elan's 2...): racialtypes.2da
@@ -894,6 +916,7 @@ public static class ForkPsionics
             foreach (var p in ForeignPowers(w, c, target).Where(p => !known.Contains(p.Spell)).ToList()) found.Add(p);
         else extra = 0;
         var choices = found.GroupBy(p => p.Level).ToDictionary(g => g.Key, g => g.Select(p => p.Spell).Distinct().ToList());
+        choices = ForkMantles.Filter(w, c, target, choices, known);                        // request 356: primary and secondary mantles
         count = Math.Min(count + extra, choices.Values.Sum(l => l.Count));
         return count > 0 ? (target, count, choices) : null;
     }

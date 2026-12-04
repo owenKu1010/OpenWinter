@@ -612,11 +612,11 @@ public static class SpellbookRequests
     }
 
     /// <summary>The ability a class casts with (its bonus slots' for an archivist is Wisdom); PRC's classes leave the 2da column empty.</summary>
-    static int CastingAbility(World w, int cls, ForkPsionics.Book? manifest, bool bonusSlots = false)
+    static int CastingAbility(World w, Creature c, int cls, ForkPsionics.Book? manifest, bool bonusSlots = false)
     {
         if (manifest is { } book) return book.Ability;
         if (PrcPsionics.Active(w, cls)) return PrcPsionics.Ability(cls);
-        return bonusSlots ? PrcCastingAbility.Slots(w, cls) : PrcCastingAbility.DC(w, cls);
+        return bonusSlots ? PrcCastingAbility.Slots(w, c, cls) : PrcCastingAbility.DC(w, c, cls);
     }
 
     /// <summary>
@@ -627,7 +627,7 @@ public static class SpellbookRequests
     static object SpellDc(World w, Creature c, int cls, ForkPsionics.Book? manifest)
     {
         var res = w.Resources;
-        int ability = CastingAbility(w, cls, manifest);
+        int ability = CastingAbility(w, c, cls, manifest);
         int mod = ability >= 0 ? CreatureRules.AbilityModifier(w, c, ability) : 0;
         var schools = res.TwoDA("spellschools");
         var focus = CreatureRules.SpellFocusBySchool(w, c).Select(f => new
@@ -652,7 +652,7 @@ public static class SpellbookRequests
     /// </summary>
     static object SlotBonuses(World w, Creature c, int cls, ForkPsionics.Book? manifest)
     {
-        int ability = CastingAbility(w, cls, manifest, bonusSlots: true);
+        int ability = CastingAbility(w, c, cls, manifest, bonusSlots: true);
         var levels = new List<object>();
         for (int level = 1; level <= 9; level++)
         {

@@ -54,7 +54,8 @@ namespace OpenWinter.Game.WorldObjects
             return From + (To - From) * f;
         }
 
-        public static float Default(int transform) => transform is 10 or 40 ? 1f : 0f;
+        // 10 uniform scale, 11 to 13 OpenWinter's per-axis scale (OW_SCALE_X/Y/Z), 40 animation speed
+        public static float Default(int transform) => transform is 10 or 11 or 12 or 13 or 40 ? 1f : 0f;
     }
 
     /// <summary>Per-area settings scripts can read and change.</summary>

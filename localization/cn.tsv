@@ -5,6 +5,8 @@
 # ---- 通用 ----
 Accept	接受
 Extra language effects	语言扩展效果
+Climbing rock faces	攀爬岩壁
+On: anyone may climb rock faces and ledges by the Climb skill, and falls on a failed check. Off: only climbers (spiders, creatures with a climb speed) go there.	开：任何人都可以凭攀爬技能爬岩壁和石阶，检定失败会摔下来。关：只有天生会爬的（蜘蛛、有攀爬速度的生物）才能上去。
 On: foes cry out in their own tongue and who understands is forewarned, hostile creatures can be talked down, countrymen get better prices, and secret choices can be guessed. Off: none of this.	开：敌人开战时用母语喊话，听懂的人有所防备；可以喊话让敌对生物停战；同乡买卖价格更好；秘密选项可以猜。关：以上都没有。
 Accepted	已接受
 Add	添加
@@ -5308,6 +5310,22 @@ You sit down to the work.	你坐下继续工作。
 You pass the time.	你消磨了一段时间。
 You give up the work.	你放弃了这项工作。
 Done.	完成。
+Spell component pouch	施法材料包
+On: players and their henchmen need a spell component pouch to cast spells with unpriced material components or focuses, and divine casters a holy symbol for a divine focus; without them the spell isn't cast and the slot is kept. Monsters and other creatures are not limited. Off: unpriced components are assumed to be at hand.	开：玩家与其随从施放有未标价材料成分或法器的法术，要带施法材料包；神术施法者的神术法器要带圣徽；没有就放不出来，法术位保留。怪物与其他生物不受限。关：未标价的成分视为随身都有。
+
+New templates	新模板系统
+Templates (celestial, fiendish, half-dragon, lycanthrope...) by the engine's fork_template: they change what the creature is, and their level adjustment counts. Off: PRC8's templates.	模板（天界化、邪魔化、半龙、兽化人等）用引擎的 fork_template：改变生物本身，等级调整计入。关闭：用 PRC8 的模板。
+Template	模板
+No template	不套用模版
+A plain member of your race.	就是普通的本族成员。
+LA 0	LA 0
+Your race cannot take this template.	你的种族不能套用此模版。
+A template changes what a creature is: abilities, armour, resistances, new feats. Most cost level adjustment (LA), which counts against your experience. Pick one only if your race and your game master allow it.	模版会改变生物的本质：属性、护甲、抗性、额外专长。多数模版带有等级调整（LA），要多花经验才能升级。请在种族与主持人都允许时才选。
+Level adjustment +{0}: experience you gain later is counted at your effective character level.	等级调整 +{0}：之后获得的经验会按有效角色等级折算。
+Level adjustment: none	等级调整：无
+An inherited template (half-dragon, half-fiend, natural lycanthrope...) changes what your creature is. Most cost level adjustment.	先天模版（半龙、半魔族、天生狼人……）会改变你这个生物的本质，多数需要等级调整。
+Spell component pouch: players need one to cast spells with unpriced components	施法材料包：玩家要带着材料包才能施放需要普通材料的法术
+On: players and their henchmen need a spell component pouch to cast spells with unpriced material components or focuses, and divine casters a holy symbol for a divine focus; without them the spell isn't cast and the slot is kept. Monsters and other creatures are not limited. Off: unpriced components are assumed to be at hand.\n\nEvery new spellcaster, and every new divine caster, starts with one pouch or holy symbol. This is the same switch as "Spell component pouch" in the options.	开：玩家与其随从施放有未标价材料成分或法器的法术，要带施法材料包；神术施法者的神术法器要带圣徽；没有就放不出来，法术位保留。怪物与其他生物不受限。关：未标价的成分视为随身都有。\n\n每个新建的施法者会带一个材料包，神术施法者另带一枚圣徽。这和选项里的「施法材料包」是同一个开关。
 Bowman	弓手
 Blood Archer	血弓手
 Alaghar	阿拉格
@@ -5395,6 +5413,251 @@ These mysteries can't all be learnt now.	这些秘术现在不能全部学。
 Your phylactery needs its next stage before you take this level.	要先完成命匣的下一阶段，才能升这一级。
 A lich can't become a Baelnorn.	巫妖不能成为贝诺巫妖。
 A Baelnorn needs caster level 11.	成为贝诺巫妖需要施法者等级 11。
+You cannot cast this spell while grappling.	你在擒抱中，无法施展这个法术。
+You lack the costly components (gold or experience) this spell needs.	你没有这个法术需要的昂贵成分（金币或经验）。
+You lack the focus this spell needs.	你身上没有这个法术需要的法器。
+You lack the spell component pouch (or holy symbol) this spell needs.	你身上没有施法材料包（或圣徽），无法施展有材料成分的法术。
+Only certain celestial creatures can cast this spell.	只有特定的天界生物才能施展这个法术。
+You have ability damage, drain or negative levels (or have broken abstinence), so you cannot cast this spell.	你身上有属性伤害、吸取或负向等级（或破了节制），无法施展这个需要节制的法术。
+New spell components	新法术成分系统
+Spell components by the engine's fork_spellcomp (PHB 3.5): costly materials and XP, focuses, divine focuses, Eschew Materials. Off: PRC8's material components (its own module switch, off unless a module sets it).	按 PHB 3.5 的法术成分：昂贵材料与经验成分、法器、神术法器、施法免材专长。关闭时：改用 PRC8 的材料成分（它自己的模块开关，模块没设就没有成分检查）。
+You lack the gold this spell needs: {0} gp (you have {1}).	你的金币不够施展这个法术：需要 {0} 金币（你有 {1}）。
+You lack the experience this spell needs: {0} XP.	你的经验不够施展这个法术：需要 {0} 点经验（不能因此降级）。
+You need {0} to cast this spell.	施展这个法术需要 {0}。
+On: players and their henchmen need a spell component pouch to cast spells with unpriced material components or focuses, and divine casters their divine focus (a holy symbol, an unholy symbol for the evil, holly and mistletoe for druids and rangers); without them the spell isn't cast and the slot is kept. Monsters and other creatures are not limited. Off: unpriced components are assumed to be at hand.	开：玩家和他们的随从施放有未标价材料成分或器材成分的法术，要带着施法材料包；神术施法者要带着自己的神术法器（圣徽；邪恶者用邪徽；德鲁伊和游侠用冬青与槲寄生）。缺了法术就不施放，法术位留着。怪物和其他生物不受限制。关：未标价的成分当作随手就有。
+New class variants	新职业变体
+Class variants, alternate class features and substitution levels (Unearthed Arcana, the Complete books, the race books): a variant takes the place of some of a class's features, and variants that replace different features stack. Off: the standard classes only.	职业变体、替代职业能力与替换等级（《破译奥秘》、各“完美”系列、种族书）：变体取代职业的部分特性，取代不同特性的变体可以叠加。关闭：只用标准职业。
+Class variants	职业变体
+Variants that replace different features can be taken together; ones that replace the same feature can't.	取代不同特性的变体可以一起选；取代同一项特性的不能同时选。
+Replaces: {0}	取代：{0}
+Can't be combined with {0}: both want {1}	不能与“{0}”同时选：都要取代“{1}”
+Clashes with a variant already taken	与已选的变体冲突
+Substitution level for class level {0}	替换等级：取代职业第 {0} 级
+Available variants	可选的变体
+Variants you take	所选的变体
+{0} (level {1})	{0}（第 {1} 级）
+(clashes)	（冲突）
+Variants to choose	待选的变体
+
+# ---- fork-homes ----
+You have claimed a home of your own.	你有了自己的家。
+No home opens for you here.	这里没有为你打开的家。
+You come home.	你回到了家。
+You leave your home.	你离开了家。
+Another's home does not open to you.	别人的家不会为你打开。
+You set the furniture down.	你把家具摆了下来。
+You put the furniture away.	你把家具收了起来。
+
+# ---- 新魂能系统：灵魂融合名（G9）----
+Acrobat Boots	杂技靴
+Adamant Pauldrons	金刚肩甲
+Airstep Sandals	空步鞋
+Ankheg Breastplate	掘地虫胸甲
+Apparition Ribbon	幽灵系带
+Arcane Focus	奥术集中
+Armguards Of Disruption	瓦解护臂
+Basilisk Mask	石化蜥蜴面具
+Beast Tamer Circlet	驯兽师饰环
+Behir Gorget	青足龙蛇颈甲
+Blink Shirt	闪现犬衬衣
+Blood Talons	血之爪
+Bloodwar Gauntlets	血战铁手套
+Bluesteel Bracers	蓝钢护腕
+Brass Mane	黄铜鬃毛
+Cerulean Sandals	天蓝鞋
+Crystal Helm	明澈头盔
+Diadem Of Purelight	澄光冠冕
+Disenchanter Mask	祛魔兽面具
+Displacer Mantle	移位兽斗篷
+Dissolving Spittle	溶解唾液
+Dread Carapace	可怖甲壳
+Enigma Helm	诡谜护盔
+Fearsome Mask	可怖面具
+Fellmist Robe	迷雾长袍
+Flame Cincture	烈焰束带
+Frost Helm	霜寒头盔
+Girallon Arms	四臂猩猩手臂
+Gloves Of The Poisoned Soul	毒化灵魂手套
+Gorgon Mask	石化牛面具
+Great Raptor Mask	巨禽面具
+Heart Of Fire	炎之心
+Hunter’s Circlet	猎手饰环
+Illusion Veil	幻影面纱
+Impulse Boots	脉冲靴
+Incarnate avatar	魂能化身
+Incarnate Weapon	魂能武器
+Keeneye Lenses	锐眼镜片
+Kraken Mantle	北海巨妖斗篷
+Krenshar Mask	骨面斑兽面具
+Kruthik Claws	镰虫兽之爪
+Lamia Belt	人身狮腰带
+Lammasu Mantle	翼狮斗篷
+Landshark Boots	陆鲨靴
+Lifebond Vestments	缀命法袍
+Lightning Gauntlets	雷电铁手套
+Lucky Dice	幸运骰
+Mage’s Spectacles	法师眼镜
+Manticore Belt	刺尾狮腰带
+Mantle Of Flame	烈焰斗篷
+Mauling Gauntlets	锤压铁手套
+Necrocarnum Circlet	死魂辉环
+Necrocarnum Mantle	死魂斗篷
+Necrocarnum Shroud	死魂裹尸布
+Necrocarnum Touch	死魂抚触
+Necrocarnum Vestments	死魂法衣
+Necrocarnum Weapon	死魂武器
+Pauldrons Of Health	生命护肩
+Pegasus Cloak	飞马斗篷
+Phase Cloak	相位斗篷
+Phoenix Belt	凤凰腰带
+Planar Chasuble	位面祭袍
+Planar Ward	位面护卫
+Rageclaws	狂怒爪
+Riding Bracers	骑乘护腕
+Sailor’s Bracers	水手护腕
+Shadow Mantle	暗幕斗篷
+Shedu Crown	舍度王冠
+Sighting Gloves	神准手套
+Silvertongue Mask	银舌面具
+Soulspark Familiar	魂火魔宠
+Soulspeaker Circlet	魂言辉环
+Spellward Shirt	抗法衬衣
+Sphinx Claws	狮身兽之爪
+Strongheart Vest	强心马甲
+Theft Gloves	窃贼手套
+Therapeutic Mantle	医疗斗篷
+Threefold Mask Of The Chimera	奇美拉三重面具
+Thunderstep Boots	踏雷靴
+Totem Avatar	图腾化身
+Truthseeker Goggles	寻真护镜
+Unicorn Horn	独角兽之角
+Urskan Greaves	冰熊护胫
+Vitality Belt	活力腰带
+Wind Cloak	风之斗篷
+Winter Mask	冬之面具
+Worg Pelt	座狼皮毛
+Wormtail Belt	虫尾腰带
+Yrthak Mask	角翼魔兽面具
+# ---- 新魂能系统：界面（G9）----
+Soulmelds	灵魂融合
+Shaped	已塑造
+Can be shaped	可塑造
+Move essentia	重分配魂能点
+Shape soulmelds	塑形塑魂
+The engine's incarnum is off.	新魂能系统未启用。
+You have shaped today: rest first.	今天已经塑造过，先休息。
+No such soulmeld.	没有这个灵魂融合。
+Its class cannot shape that soulmeld.	该职业不能塑造这个灵魂融合。
+Your alignment does not suit that soulmeld.	你的阵营不适合这个灵魂融合。
+A soulmeld can be shaped once.	同一个灵魂融合只能塑造一次。
+More soulmelds than you can shape.	超过你能塑造的灵魂融合数量。
+That soulmeld can't be on that chakra.	这个灵魂融合不能放在那个脉轮。
+That chakra already holds a soulmeld.	那个脉轮已有灵魂融合。
+You can't link that chakra yet.	你还不能链接那个脉轮。
+More links than you have.	超过你的脉轮链接数。
+That chakra is already linked.	那个脉轮已被链接。
+A soulmeld you keep can't be changed until you rest.	保留的灵魂融合要休息后才能更改。
+Only a totemist may link a soulmeld twice.	只有图腾师能把同一个灵魂融合链接两次。
+No room for more soulmelds.	没有更多的空位。
+No essentia moves in a dead magic zone.	死魔法区里魂能点不能移动。
+No swift action left.	没有迅捷动作了。
+More soulmelds than are shaped.	超过已塑造的灵魂融合数。
+More essentia than a soulmeld holds.	超过一个灵魂融合的容量。
+More essentia than your pool.	超过你的魂能池。
+That container has no name.	这个容器没有名字。
+Refused.	被拒绝。
+The engine's incarnum is not in use in this game.	本局没有使用新魂能系统。
+Essentia: {0} free of {1}. Soulmelds: {2} of {3}.	魂能点：空闲 {0} / {1}。灵魂融合：{2} / {3}。
+Dead magic: nothing works.	死魔法区：全部失效。
+Nothing shaped. Pick a soulmeld on the right.	还没有塑造。在右边选一个灵魂融合。
+Nothing shaped. Rest to shape soulmelds.	还没有塑造。休息后才能塑造灵魂融合。
+DC {0}	DC {0}
+Link {0}	链接{0}
+Essentia {0} of {1}	魂能点 {0} / {1}
+Linked: {0}	已链接：{0}
+Open the soulmelds	打开灵魂融合
+CROWN	头冠
+FEET	脚部
+PALM	手掌
+ARM	手臂
+BROW	额头
+SHOULDER	肩膀
+THROAT	喉咙
+WAIST	腰部
+HEART	心脏
+SOUL	灵魂
+TOTEM	图腾
+# ---- 新魂能系统：专长（G9）----
+Bonus Essentia	额外魂能点
+Open Least Chakra (Crown)	开启初等脉轮（头冠）
+Open Least Chakra (Feet)	开启初等脉轮（脚部）
+Open Least Chakra (Palm)	开启初等脉轮（手掌）
+Open Lesser Chakra (Arm)	开启次等脉轮（手臂）
+Open Lesser Chakra (Brow)	开启次等脉轮（额头）
+Open Lesser Chakra (Shoulder)	开启次等脉轮（肩膀）
+Open Greater Chakra (Throat)	开启高等脉轮（喉咙）
+Open Greater Chakra (Waist)	开启高等脉轮（腰部）
+Double Chakra (Crown)	双重脉轮（头冠）
+Double Chakra (Feet)	双重脉轮（脚部）
+Double Chakra (Palm)	双重脉轮（手掌）
+Double Chakra (Arm)	双重脉轮（手臂）
+Double Chakra (Brow)	双重脉轮（额头）
+Double Chakra (Shoulder)	双重脉轮（肩膀）
+Double Chakra (Throat)	双重脉轮（喉咙）
+Double Chakra (Waist)	双重脉轮（腰部）
+Double Chakra (Heart)	双重脉轮（心脏）
+Double Chakra (Soul)	双重脉轮（灵魂）
+Split Chakra (Crown)	分裂脉轮（头冠）
+Split Chakra (Feet)	分裂脉轮（脚部）
+Split Chakra (Palm)	分裂脉轮（手掌）
+Split Chakra (Arm)	分裂脉轮（手臂）
+Split Chakra (Brow)	分裂脉轮（额头）
+Split Chakra (Shoulder)	分裂脉轮（肩膀）
+Split Chakra (Throat)	分裂脉轮（喉咙）
+Split Chakra (Waist)	分裂脉轮（腰部）
+Split Chakra (Heart)	分裂脉轮（心脏）
+Split Chakra (Soul)	分裂脉轮（灵魂）
+Expanded Soulmeld Capacity	扩展灵魂融合容量
+Improved Essentia Capacity	提高魂容量
+Heart of Incarnum	魂能之心
+Incarnum-Fortified Body	魂能强化之躯
+Necrocarnum Acolyte	死魂侍从
+Cerulean Fortitude	蔚蓝强韧
+Cerulean Reflexes	蔚蓝反射
+Cerulean Will	蔚蓝意志
+What the character was born as or made into. Its level adjustment counts toward your effective level. Optional.	角色出生时就是、或后来变成的样子。它的等级调整会算进你的有效等级。可不选。
+A template is what the character was born as or made into. It gives supernatural effects and feats, and its level adjustment counts toward your effective level, so the same experience buys fewer class levels. Leave them all off for an ordinary character.	模版是角色出生时就是、或后来变成的样子。它带来超自然效果和专长，等级调整会算进你的有效等级，同样的经验换到的职业等级就变少。普通角色一个都不要选。
+Level adjustment +{0}	等级调整 +{0}
+No level adjustment	无等级调整
+Not for this race	此种族不能选
+Conflicts with a template you took	与已选的模版冲突
+Taken	已选
+No description written for this template.	这个模版还没有写说明。
+New Moon	新月
+Waxing Crescent	娥眉月
+First Quarter	上弦月
+Waxing Gibbous	盈凸月
+Full Moon	满月
+Waning Gibbous	亏凸月
+Last Quarter	下弦月
+Waning Crescent	残月
+Full-moon day	今天是满月日
+The moon is never full here	这里的月亮不会圆
+{0} days to the full moon	距满月还有 {0} 天
+Lycanthropy	兽化
+Form	形态
+Human form	人形
+Hybrid form	混合形
+Animal form	动物形
+Moon	月相
+Control Shape	兽化控制
+You change at will.	随意变身，不需要检定。
+To hybrid 15, to animal 20, back to human 20	变混合形 DC 15，变动物形 DC 20，变回人形 DC 20
+To hybrid 15, to animal 15, back to human 25	变混合形 DC 15，变动物形 DC 15，变回人形 DC 25
+You are already in that form.	你已经是这个形态。
+Your clothes and armour burst as you change shape.	变身时，你的衣服和盔甲撑破了。
+You cannot return to human shape until the next dawn.	要到次日清晨才能变回人形。
+Your nature bends toward the beast.	你的本性向野兽倾斜。
 Your race's Hit Dice come first: {0} more level(s) of {1}.	要先升完种族生命骰：还要升 {0} 级「{1}」。
 Level {0} utterances	{0} 级言灵
 Invoker level {0}	邪术等级 {0}
@@ -5584,7 +5847,6 @@ Bind a vestige	缔结契灵
 Expel a vestige	解除契约
 Exploit Vestige	利用契灵
 Vestige metamagic	契灵超魔
-Shape soulmelds	塑形塑魂
 Bind soulmelds to chakras	链结塑魂
 Invest essentia	灌注魂能
 Bind the incarnum blade	链结魂刃
@@ -5669,7 +5931,6 @@ Exalted vow	崇高誓言
 Forsaker	弃魔者
 Racial heritage	种族血统
 Factotum	杂学士
-Template	模板
 Choose this weapon	选择这件武器
 Select your Deity's favoured weapon.	选择你所信仰神祇的偏好武器。
 Select your favoured weapon.	选择你的偏好武器。
@@ -5765,3 +6026,77 @@ Got it	知道了
 You can have a private room that is yours alone. What you put in it stays there, and you can open it to your party or to anyone.	你可以拥有一间只属于自己的房间。放进去的东西会一直留着，也可以开放给队友或所有人。
 Its door is the Home button among the buttons at the bottom right (beside the portrait in the classic interface), and the Home entry on your own radial menu.	入口在右下角那排按钮里的「家」（经典界面在右上角头像旁），自己的环形菜单里也有「家」。
 Home	家
+DR {0}/{1}	减免 {0}/{1}
+silver	银
+magic	魔法
+Claws and bite	双爪和啮咬
+Casts without speaking	施法不能出声
+Cannot cast spells	不能施法
+Bite 1d6	啮咬 1d6
+Bite 1d4	啮咬 1d4
+Gore 1d8	顶撞 1d8
+Claws 1d8 x2, bite 2d6	双爪 1d8，啮咬 2d6
+at will	随意
+Casts normally	施法照常
+A change takes a standard action.	变身是一个标准动作。
+A form larger than you ruins what you wear.	比你大的形态会撑破你穿的衣甲。
+If you fail to return to human shape, you stay as you are until dawn.	变回人形失败的话，要到天亮才能再变。
+Movement keys	移动按键
+Auto uses WASD with the Modern interface and the original's keys with the Classic one. WASD: W, A, S, D walk relative to the camera. Original: W / S move, A / D turn, Q / E sidestep. The keys can be changed in Controls.	自动：现代界面用 WASD，经典界面用原版按键。WASD：W、A、S、D 相对镜头方向行走，松开即停。原版：W / S 前进后退，A / D 转身，Q / E 侧移。按键可在“按键”页修改。
+Auto	自动
+Original keys	原版按键
+WASD (camera relative)	WASD（相对镜头）
+WASD mode: forward	WASD 模式：向前
+WASD mode: backward	WASD 模式：向后
+WASD mode: left	WASD 模式：向左
+WASD mode: right	WASD 模式：向右
+True third-person mode	真正第三人称模式
+WASD relative to the camera, the camera stays behind you and the mouse turns it. The pointer is hidden and a click acts on the screen centre; hold Alt or open a window to get the pointer back.	WASD 相对镜头移动，镜头固定在身后，鼠标直接转动镜头。鼠标指针会被隐藏，点击作用在屏幕中央；按住 Alt 或打开窗口可取回指针。
+True third-person mode (WASD + mouse look)	真正第三人称模式（WASD + 鼠标转镜头）
+Third-person mode on.	第三人称模式：开
+Third-person mode off.	第三人称模式：关
+Third-person mode keeps the driving camera.	第三人称模式固定使用跟随镜头。
+New moon	新月
+Waxing crescent	娥眉月（渐盈）
+First quarter	上弦月
+Waxing gibbous	盈凸月
+Full moon	满月
+Waning gibbous	亏凸月
+Last quarter	下弦月
+Waning crescent	残月
+Lesser Metamagic Rod: Empower	次级超魔权杖：法术强效
+Metamagic Rod: Empower	超魔权杖：法术强效
+Greater Metamagic Rod: Empower	高等超魔权杖：法术强效
+Lesser Metamagic Rod: Enlarge	次级超魔权杖：法术延远
+Metamagic Rod: Enlarge	超魔权杖：法术延远
+Greater Metamagic Rod: Enlarge	高等超魔权杖：法术延远
+Lesser Metamagic Rod: Extend	次级超魔权杖：法术延时
+Metamagic Rod: Extend	超魔权杖：法术延时
+Greater Metamagic Rod: Extend	高等超魔权杖：法术延时
+Lesser Metamagic Rod: Maximize	次级超魔权杖：法术极效
+Metamagic Rod: Maximize	超魔权杖：法术极效
+Greater Metamagic Rod: Maximize	高等超魔权杖：法术极效
+Lesser Metamagic Rod: Quicken	次级超魔权杖：法术瞬发
+Metamagic Rod: Quicken	超魔权杖：法术瞬发
+Greater Metamagic Rod: Quicken	高等超魔权杖：法术瞬发
+Lesser Metamagic Rod: Silent	次级超魔权杖：法术默发
+Metamagic Rod: Silent	超魔权杖：法术默发
+Greater Metamagic Rod: Silent	高等超魔权杖：法术默发
+Lesser Metamagic Rod: Chaining	次级超魔权杖：法术链发
+Metamagic Rod: Chaining	超魔权杖：法术链发
+Greater Metamagic Rod: Chaining	高等超魔权杖：法术链发
+Lesser Metamagic Rod: Energy Substitution (acid)	次级超魔权杖：能量替换（酸）
+Metamagic Rod: Energy Substitution (acid)	超魔权杖：能量替换（酸）
+Greater Metamagic Rod: Energy Substitution (acid)	高等超魔权杖：能量替换（酸）
+Lesser Metamagic Rod: Energy Substitution (cold)	次级超魔权杖：能量替换（寒冷）
+Metamagic Rod: Energy Substitution (cold)	超魔权杖：能量替换（寒冷）
+Greater Metamagic Rod: Energy Substitution (cold)	高等超魔权杖：能量替换（寒冷）
+Lesser Metamagic Rod: Energy Substitution (electricity)	次级超魔权杖：能量替换（电）
+Metamagic Rod: Energy Substitution (electricity)	超魔权杖：能量替换（电）
+Greater Metamagic Rod: Energy Substitution (electricity)	高等超魔权杖：能量替换（电）
+Lesser Metamagic Rod: Energy Substitution (fire)	次级超魔权杖：能量替换（火）
+Metamagic Rod: Energy Substitution (fire)	超魔权杖：能量替换（火）
+Greater Metamagic Rod: Energy Substitution (fire)	高等超魔权杖：能量替换（火）
+Metamagic rods are for the tabletop rules.	超魔权杖只在桌面规则下使用
+Another metamagic rod is ready; use one at a time.	已有一支超魔权杖待命，一次只能用一支
+The rod is ready: your next spell takes its metamagic.	权杖已就绪：你的下一个法术会套上它的超魔

@@ -13,13 +13,16 @@ public static class ForkMoon
     public const string CycleLocal = "OW_MOON_CYCLE", OffsetLocal = "OW_MOON_OFFSET", FullDaysLocal = "OW_MOON_FULL_DAYS";
     public const int New = 0, Full = 4, DefaultCycle = 28, DefaultFullDays = 3;
 
-    static int Cycle(World w) => Math.Clamp(w.Module.Locals.Ints.GetValueOrDefault(CycleLocal, DefaultCycle), 2, 4000);
+    public static int Cycle(World w) => Math.Clamp(w.Module.Locals.Ints.GetValueOrDefault(CycleLocal, DefaultCycle), 2, 4000);
 
     /// <summary>The day of the moon's cycle, 0 (new moon) to cycle - 1.</summary>
-    public static int Day(World w)
+    public static int Day(World w) => DayOf(w, w.Clock.DayNumber);
+
+    /// <summary>The day of the moon's cycle for a game day number.</summary>
+    public static int DayOf(World w, long dayNumber)
     {
         int cycle = Cycle(w);
-        long d = (w.Clock.DayNumber + w.Module.Locals.Ints.GetValueOrDefault(OffsetLocal)) % cycle;
+        long d = (dayNumber + w.Module.Locals.Ints.GetValueOrDefault(OffsetLocal)) % cycle;
         return (int)(d < 0 ? d + cycle : d);
     }
 
@@ -30,12 +33,37 @@ public static class ForkMoon
         return (Day(w) * 8 + cycle / 2) / cycle % 8;
     }
 
-    /// <summary>Whether today is a full-moon day.</summary>
-    public static bool IsFull(World w)
+    /// <summary>Game days until the next full-moon day starts: 0 on one, -1 when the moon is never full.</summary>
+    public static int DaysToFull(World w)
     {
         int cycle = Cycle(w);
         int days = Math.Clamp(w.Module.Locals.Ints.GetValueOrDefault(FullDaysLocal, DefaultFullDays), 0, cycle);
-        int start = cycle / 2 - (days - 1) / 2, d = Day(w);
+        if (days == 0) return -1;
+        if (IsFull(w)) return 0;
+        int start = cycle / 2 - (days - 1) / 2;
+        return ((start - Day(w)) % cycle + cycle) % cycle;
+    }
+
+    /// <summary>Whether today is a full-moon day.</summary>
+    public static bool IsFull(World w) => IsFullOn(w, w.Clock.DayNumber);
+
+    /// <summary>Whether a game day number is a full-moon day.</summary>
+    public static bool IsFullOn(World w, long dayNumber)
+    {
+        int cycle = Cycle(w);
+        int days = Math.Clamp(w.Module.Locals.Ints.GetValueOrDefault(FullDaysLocal, DefaultFullDays), 0, cycle);
+        int start = cycle / 2 - (days - 1) / 2, d = DayOf(w, dayNumber);
         return days > 0 && (d - start + cycle) % cycle < days;
+    }
+
+    /// <summary>
+    /// Whether it is a full-moon night: after dusk until dawn (the module's dusk and dawn hours), the night belonging to the
+    /// game day it starts on, so the small hours after midnight are still the night of the day before.
+    /// </summary>
+    public static bool IsFullNight(World w)
+    {
+        var clock = w.Clock;
+        if (clock.Hour > clock.DuskHour) return IsFullOn(w, clock.DayNumber);
+        return clock.Hour < clock.DawnHour && IsFullOn(w, clock.DayNumber - 1);
     }
 }

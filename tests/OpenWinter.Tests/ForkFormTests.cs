@@ -10,10 +10,12 @@ namespace OpenWinter.Tests;
 public class ForkFormTests
 {
     const string Table =
-        "  Label Mode Poly Appearance Size Str Dex Con NatAC DR DRBypass Resist Feats Natural Specials Cast Gear Control\n" +
-        "0 Hybrid keep **** 5 4 4 2 0 2 5 silver fire:5 **** **** regen OW_NO_VERBAL keep ****\n" +
-        "1 Beast keep **** 6 4 2 2 1 **** **** **** **** **** **** **** **** ****\n" +
-        "2 Wolfpoly poly 2 **** **** **** **** **** **** **** **** **** **** **** **** **** ****\n";
+        "  Label Mode Poly Appearance Size Str Dex Con NatAC DR DRBypass Resist Feats Natural Specials Cast Gear Control Rest\n" +
+        "0 Hybrid keep **** 5 4 4 2 0 2 5 silver fire:5 **** **** regen OW_NO_VERBAL keep **** stay\n" +
+        "1 Beast keep **** 6 4 2 2 1 **** **** **** **** **** **** **** **** **** ****\n" +
+        "2 Wolfpoly poly 2 **** **** **** **** **** **** **** **** **** **** **** **** **** **** ****\n" +
+        "3 Bearpoly poly 2 **** **** 16 2 8 **** **** **** **** **** **** OW_GRAB=1;OW_POUNCE=1 **** **** **** ****\n" +
+        "4 Bigcat keep **** 7 6 **** **** **** **** **** **** **** **** **** OW_RAKE=1d8;OW_TRIP_BITE=1;OW_X= **** ruin_if_bigger **** ****\n";
 
     static (ModuleTransitionTests.Fixture F, World W, Creature Pc) Setup()
     {
@@ -63,6 +65,39 @@ public class ForkFormTests
     }
 
     [DataFact]
+    public void ASpecialThatIsTextIsACreatureStringAndAGrowingFormRuinsPlainGearButNotMagic()
+    {
+        var (f, w, pc) = Setup(); using var fx = f;
+        foreach (var worn in pc.Equipment.Values.ToArray()) w.Inventory.Unequip(pc, worn);
+        var shirt = w.Inventory.CreateOn("nw_cloth001", pc, 1, "SHIRT")!;
+        Assert.True(w.Inventory.Equip(pc, shirt, EquipSlot.Index(EquipSlot.Chest)));
+        pc.Size = 3;
+        Assert.Equal(ForkForms.Done, ForkForms.Shift(w, pc, "Bigcat"));
+        Assert.Equal("1d8", pc.Locals.Strings["OW_RAKE"]);
+        Assert.Equal(1, pc.Locals.Ints["OW_TRIP_BITE"]);
+        Assert.False(pc.Locals.Strings.ContainsKey("OW_X"));
+        Assert.True(shirt.IsDestroyed);
+        Assert.Equal(1, pc.Locals.Ints[ForkForms.RuinedLocal]);
+        Assert.Equal(ForkForms.Done, ForkForms.Shift(w, pc, ""));
+        Assert.False(pc.Locals.Strings.ContainsKey("OW_RAKE"));
+        Assert.False(pc.Locals.Ints.ContainsKey("OW_TRIP_BITE"));
+        Assert.False(pc.Locals.Ints.ContainsKey(ForkForms.RuinedLocal));
+
+        var coat = w.Inventory.CreateOn("nw_cloth001", pc, 1, "COAT")!;
+        coat.Properties.Add(new ItemProperty { Type = 1, CostTableValue = 1 });
+        Assert.True(w.Inventory.Equip(pc, coat, EquipSlot.Index(EquipSlot.Chest)));
+        Assert.Equal(ForkForms.Done, ForkForms.Shift(w, pc, "Bigcat"));
+        Assert.False(coat.IsDestroyed);                                                      // magic shifts to fit
+        ForkForms.Shift(w, pc, "");
+        w.Module.Locals.Ints[World.PnpOff2Variable] = 1 << (int)PnpRule.FormGearRuin - 32;
+        var vest = w.Inventory.CreateOn("nw_cloth001", pc, 1, "VEST")!;
+        w.Inventory.Unequip(pc, coat);
+        Assert.True(w.Inventory.Equip(pc, vest, EquipSlot.Index(EquipSlot.Chest)));
+        ForkForms.Shift(w, pc, "Bigcat");
+        Assert.False(vest.IsDestroyed);                                                      // the rule is left out
+    }
+
+    [DataFact]
     public void APolyFormIsAPolymorphThatEndsWithTheForm()
     {
         var (f, w, pc) = Setup(); using var fx = f;
@@ -80,6 +115,43 @@ public class ForkFormTests
         // the event is sent only to a listening script; without one the shift goes through, and its events carry FORM and FROM
         Assert.Equal(ForkForms.Done, ForkForms.Shift(w, pc, "Hybrid"));
         Assert.Equal("Hybrid", pc.Locals.Strings[ForkForms.FormLocal]);
+    }
+
+    [DataFact]
+    public void ARestEndsAFormUnlessItStaysAndAFormThatStaysIsNotUndoneByIt()
+    {
+        var (f, w, pc) = Setup(); using var fx = f;
+        ForkForms.Shift(w, pc, "Beast");
+        CreatureRules.Rest(w, pc);
+        Assert.Equal("", ForkForms.Current(pc));
+        Assert.Equal(0, Tagged(pc, "Beast"));
+
+        ForkForms.Shift(w, pc, "Hybrid");
+        CreatureRules.Rest(w, pc);
+        Assert.Equal("Hybrid", ForkForms.Current(pc));
+        Assert.Equal(5, Tagged(pc, "Hybrid"));
+
+        ForkForms.Shift(w, pc, "Wolfpoly");
+        CreatureRules.Rest(w, pc);
+        Assert.Equal("", ForkForms.Current(pc));
+        Assert.Equal(0, Tagged(pc, "Wolfpoly"));
+    }
+
+    [DataFact]
+    public void APolyFormAddsToTheOwnScoresAndItsSpecialsAreIntsWhileItLasts()
+    {
+        var (f, w, pc) = Setup(); using var fx = f;
+        Assert.Equal(ForkForms.Done, ForkForms.Shift(w, pc, "Bearpoly"));
+        Assert.Equal(1, pc.Locals.Ints[CreatureRules.FormAddLocal]);
+        Assert.Equal(16, pc.Locals.Ints["OW_FORM_STR"]);
+        Assert.Equal(8, pc.Locals.Ints["OW_FORM_CON"]);
+        Assert.Equal(1, pc.Locals.Ints["OW_GRAB"]);
+        Assert.Equal(1, pc.Locals.Ints["OW_POUNCE"]);
+        Assert.Equal(ForkForms.Done, ForkForms.Shift(w, pc, ""));
+        Assert.False(pc.Locals.Ints.ContainsKey(CreatureRules.FormAddLocal));
+        Assert.False(pc.Locals.Ints.ContainsKey("OW_FORM_STR"));
+        Assert.False(pc.Locals.Ints.ContainsKey("OW_GRAB"));
+        Assert.False(pc.Locals.Ints.ContainsKey("OW_POUNCE"));
     }
 
     [DataFact]

@@ -10,7 +10,25 @@ public partial class NuiLabelView : NuiElement
     public override void _Draw()
     {
         var r = new Rect2(Vector2.Zero, Size);
-        Ctx.Skin.DrawText(this, r, Text("value"), Int("text_halign"), Int("text_valign"), Foreground(NuiSkin.Text));
+        // Fork extensions (a stock NUI definition has none of these keys and draws as before): font_size in pixels,
+        // font_bold 1 (the face drawn twice, a hair apart), wordwrap true (wrapped in the label's box, from the top).
+        int size = Int("font_size");
+        var color = Foreground(NuiSkin.Text);
+        string text = Text("value");
+        bool bold = Int("font_bold") != 0;
+        if (Bool("wordwrap", false) && text.Length > 0)
+        {
+            var skin = Ctx.Skin;
+            int fs = size > 0 ? size : skin.FontSize;
+            var align = Int("text_halign") switch { 1 => HorizontalAlignment.Left, 2 => HorizontalAlignment.Right, _ => HorizontalAlignment.Center };
+            for (int pass = 0; pass < (bold ? 2 : 1); pass++)
+                DrawMultilineString(skin.Font, new Vector2(pass * 0.7f, skin.Font.GetAscent(fs)), text, align, Math.Max(1, r.Size.X), fs, -1, color);
+        }
+        else
+        {
+            Ctx.Skin.DrawText(this, r, text, Int("text_halign"), Int("text_valign"), color, size > 0 ? size : null);
+            if (bold) Ctx.Skin.DrawText(this, new Rect2(0.7f, 0, r.Size.X, r.Size.Y), text, Int("text_halign"), Int("text_valign"), color, size > 0 ? size : null);
+        }
         DrawEncouraged();
     }
 }

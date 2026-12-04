@@ -206,7 +206,7 @@ public sealed partial class InventorySystem
     {
         EnsureLoaded();
         Load(s);
-        if (item.IsDestroyed || Owner(item) != pc || SlotOf(pc, item) >= 0 || item.Cursed) return false;
+        if (item.IsDestroyed || Owner(item) != pc || SlotOf(pc, item) >= 0 || item.Cursed || ForkItemLock.Locked(item)) return false;
         int price = BuyPrice(s, item, pc);
         if (price < 0 || (s.Gold >= 0 && price > s.Gold)) return false;
         item.Infinite = false;

@@ -147,6 +147,10 @@ public static class ForkBeholder
         if (sung) c.Locals.Ints[SangLocal] = 1;
     }
 
+    /// <summary>Request 182: a creature that sang a spell this round can't speak aloud (talk, whisper, shout); tabletop rules only.</summary>
+    public static bool Silenced(World w, GameObject speaker, int volume) =>
+        volume is 0 or 1 or 2 && speaker is Creature c && Combat.ForkClassRules.Pnp(w) && Sang(w, c);
+
     /// <summary>The creature sang a spell this round: it can't bite or speak.</summary>
     public static bool Sang(World w, Creature c)
     {

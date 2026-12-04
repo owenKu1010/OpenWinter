@@ -308,6 +308,63 @@ public abstract partial class CgFlow
         RefreshScreen = Build;
     }
 
+    // ------------------------------------------------------------------ class variants (a fork addition)
+
+    /// <summary>The class variants and substitution levels the level can take, on the feat screen's two lists (what the original has no screen for).</summary>
+    void OpenVariants()
+    {
+        if (ShowScreen("cg_feats", Title(UiLanguage.T("Class variants"))) is not { } p) return;
+        var available = CgList.Attach(p, "AvailBox");
+        var known = CgList.Attach(p, "KnownBox");
+        foreach (var (tag, text) in new[] { ("AvailTitle", "Available variants"), ("KnownTitle", "Variants you take"), ("TGuiLabel", "Variants to choose") })
+            if (p.Get<GuiLabel>(tag) is { } label) label.Text = UiLanguage.T(text);
+        if (p.Get<GuiLabel>("RemainLabel") is { } remaining) remaining.Text = "";
+        if (Btn("RecommendButton") is { } recommend) recommend.Visible = false;
+        On("OkButton", NextStep);
+        On("CancelButton", LevelStepsCancelled);
+        On("ResetButton", () => { Choice.Variants.Clear(); Choice.SubLevel = ""; Validate(); RefreshScreen?.Invoke(); });
+        bool Taken(CharGen.LevelPlanView.VariantView v) => v.SubLevel ? Choice.SubLevel == v.Label : Choice.Variants.Contains(v.Label);
+        CgButton Row(string name, bool add, bool greyed, Action arrow)
+        {
+            var row = CgButton.Make(A, "ctl_cg_btn_feat", name, null);
+            row.Greyed = greyed;
+            RowButton(row, "addremovebutton", add ? "ctl_cg_btn_right" : "ctl_cg_btn_left", arrow).Disabled = greyed;
+            return row;
+        }
+        void Build()
+        {
+            if (Plan is not { } plan || available == null || known == null) return;
+            int topA = available.Top, topK = known.Top;
+            available.Clear();
+            known.Clear();
+            var taken = plan.Variants.Where(Taken).ToList();
+            foreach (var v in plan.Variants)
+            {
+                var shown = v;
+                if (Taken(v))
+                {
+                    known.Add(Row(v.Name, false, false, () => { if (shown.SubLevel) Choice.SubLevel = ""; else Choice.Variants.Remove(shown.Label); Validate(); Build(); }));
+                    continue;
+                }
+                // greyed when it clashes with one already taken, or the server holds it back
+                var with = taken.Select(o => (o, on: v.ClashWith(o))).FirstOrDefault(t => t.on != null);
+                bool greyed = v.Blocked || with.on != null;
+                string name = v.SubLevel ? UiLanguage.F("{0} (level {1})", v.Name, v.Level) : v.Name;
+                if (with.on != null) name += " " + UiLanguage.T("(clashes)");
+                available.Add(Row(name, true, greyed, () =>
+                {
+                    if (greyed) return;
+                    if (shown.SubLevel) Choice.SubLevel = shown.Label; else Choice.Variants.Add(shown.Label);
+                    Validate(); Build();
+                }));
+            }
+            available.ScrollTo(topA);
+            known.ScrollTo(topK);
+        }
+        Build();
+        RefreshScreen = Build;
+    }
+
     readonly CgFeatTabs.State _featTabs = new();
 
     void OpenFeats()
@@ -885,7 +942,7 @@ public abstract partial class CgFlow
 
     void OpenAssociate(bool companion)
     {
-        bool pnp = !companion && (FamiliarRule ?? Model?.PnpFamiliarsDefault == true) && Model?.PnpFamiliars.Count > 0;
+        bool pnp = !companion && (FamiliarRule ?? (Model?.PnpFamiliarsDefault == true || Settings.Current.Gameplay.PnpFamiliars)) && Model?.PnpFamiliars.Count > 0;
         if (!companion) Choice.PnpFamiliars = pnp;
         string table = companion ? "hen_companion" : pnp ? "prc_familiar" : "hen_familiar";
         if (ShowScreen("cg_familiar", Title(companion ? A.Tlk(1933) : A.Tlk(5607))) is not { } p || Model == null) return;

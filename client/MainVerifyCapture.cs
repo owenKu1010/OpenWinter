@@ -110,6 +110,18 @@ public partial class Main
         gen.SetRace(race);
         await Wait(0.8);
         await Shot(dir, "01_race");
+        if (_args.ContainsKey("verify-template"))
+        {
+            await Wait(1.0);
+            gen.GoTo(UI.CharGen.CharGenWindow.Step.Template);
+            await Wait(0.8);
+            await Shot(dir, "01a_template");
+            GD.Print($"[verify] chargen size {gen.Size} min {gen.GetCombinedMinimumSize()} viewport {gen.GetViewport().GetVisibleRect().Size} scale {GetTree().Root.ContentScaleFactor} window {GetTree().Root.Size}");
+            var pickArg = _args["verify-template"];
+            if (pickArg != "none") gen.ToggleTemplate(pickArg.StartsWith("pick:") ? pickArg[5..] : "HalfFiend");
+            await Wait(0.6);
+            await Shot(dir, "01b_template_picked");
+        }
         gen.GoTo(UI.CharGen.CharGenWindow.Step.Portrait);
         await Until(() => gen.Portraits.Count > 0, 10, "portraits");
         if (gen.Portraits.Count > 0) gen.SetPortrait(gen.Portraits[0].Id);
@@ -180,9 +192,21 @@ public partial class Main
         if (_args.ContainsKey("verify-hench") && !await VerifyHench(dir, lvl)) return 9;
         if (_args.ContainsKey("verify-step") && !await VerifyStep(dir)) return 10;
         if (_args.ContainsKey("verify-dragon") && !await VerifyDragon(dir)) return 11;
+        if (_args.ContainsKey("verify-template"))
+            _session.NotifyReceived += n => { if (n.Kind == "character-sheet" && n.Subject == _session.ControlledId) System.IO.File.WriteAllText(System.IO.Path.Combine(dir, "sheet.json"), n.Json); };
         Character.Toggle();
         await Wait(1.5);
         await Shot(dir, "14_sheet");
+        if (_args.ContainsKey("verify-template"))
+        {
+            Character.ShowTab(1);
+            await Wait(1.0);
+            await Shot(dir, "14b_sheet_feats");
+            Character.ShowTab(2);
+            await Wait(1.0);
+            await Shot(dir, "14c_sheet_details");
+            Character.ShowTab(0);
+        }
         if (xp > 0)
         {
             _session.Send(new ChatSendMessage { Text = $"/xp {xp}" }.Write());

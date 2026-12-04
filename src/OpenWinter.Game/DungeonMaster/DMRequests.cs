@@ -9,7 +9,7 @@ namespace OpenWinter.Game.DungeonMaster;
 /// <summary>
 /// Client requests from the DM client (all refused for non-DM sessions):
 /// <c>dm-palette</c> {kind}, <c>dm-spawn</c> {kind, resref, pos, facing, into?},
-/// <c>dm-action</c> {action, target?, amount?, value?, pos?, item?, reason?},
+/// <c>dm-action</c> {action, target?, amount?, value?, pos?, item?, reason?, count?, name?, type?, text?, scale?, color?, day?, night?, volume?, play?},
 /// <c>dm-examine</c> {target}, <c>dm-limbo</c>, <c>dm-players</c>.
 /// Answers come back as notifies of the same name (see docs/notify/dm.md).
 /// </summary>
@@ -54,6 +54,7 @@ public static class DMRequests
             "immortal" when target != null => DMActions.ToggleImmortal(w, s, target),
             "ai" when target != null => DMActions.ToggleAI(w, s, target),
             "rest" when target != null => DMActions.ForceRest(w, s, target),
+            "jet" when target != null => DMActions.Jet(w, s, target),      // request 385: the creature's jet (OW_JET_FT), by hand
             "limbo" when target != null => DMActions.Limbo(w, s, target),
             "lock" when target != null => DMActions.ToggleLock(w, s, target),
             "destroy" when target != null => DMActions.Destroy(w, s, target),
@@ -64,7 +65,19 @@ public static class DMRequests
             "give-xp" when target != null => DMActions.GiveXP(w, s, target, r.Int("amount")),
             "give-level" when target != null => DMActions.GiveLevel(w, s, target, r.Int("amount", 1)),
             "give-gold" when target != null => DMActions.GiveGold(w, s, target, r.Int("amount")),
-            "give-item" when target != null => DMActions.GiveItem(w, s, target, r.Str("resref")) != null,
+            "give-item" when target != null => DMActions.GiveItem(w, s, target, r.Str("resref"), r.Int("count", 1)) != null,
+            "jump-to" when target is Creature && area != null => DMActions.JumpTargetTo(w, s, target, area, r.Vec("pos")),     // request 389
+            "copy" when target != null && area != null => DMActions.Copy(w, s, target, area, r.Vec("pos")),
+            "set-faction" when target != null => DMActions.SetFaction(w, s, target, r.Int("value", -1)),                     // request 387
+            "set-reputation" when target is Creature => DMActions.SetReputation(w, s, target, r.Int("value", -1), r.Int("amount", -1)),
+            "set-appearance" when target != null => DMActions.SetAppearance(w, s, target, r.Int("value", -1), r.Float("scale")),
+            "set-tag" when target != null => DMActions.SetTag(w, s, target, r.Str("name")),
+            "set-local" when target != null => DMActions.SetLocal(w, s, target, r.Str("name"), r.Str("type"), r.Str("text")),
+            "set-time-scale" => DMActions.SetTimeScale(w, s, r.Int("value", -1)),                                           // request 388
+            "set-ambient" when area != null => DMActions.SetAmbient(w, s, area, r.Int("type", -1), r.Int("color", -1)),
+            "set-fog" when area != null => DMActions.SetFog(w, s, area, r.Int("type"), r.Int("amount", -1), r.Int("color", -1)),
+            "set-sound" when area != null => DMActions.SetSound(w, s, area, r.Int("day", -1), r.Int("night", -1), r.Int("volume", -1), r.Int("play", -1)),
+            "reload-area" when area != null => DMActions.ReloadArea(w, s, area),
             "take-item" => w.Get<Item>(r.Id("item")) is { } item && DMActions.TakeItem(w, s, item),
             "vfx" => DMActions.Vfx(w, s, target, area, r.Vec("pos"), r.Int("value", -1)),
             "possess" when target is Creature c => DM(r).Possess(s, c),

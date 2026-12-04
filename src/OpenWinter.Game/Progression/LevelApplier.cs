@@ -49,6 +49,8 @@ public static class LevelApplier
         var opts = w.System<ProgressionSystem>();
         int cls = ch.Class;
         Rules.ForkSystems.Remember(w, c, cls);
+        if (ch.SubLevel.Length > 0 || ch.Variants.Count > 0)
+            ForkVariants.TakeChosen(w, c, cls, ch);      // chosen as the level is taken: Choose reads the class level before it
         var cc = c.Classes.FirstOrDefault(x => x.Class == cls);
         if (cc == null) c.Classes.Add(cc = new CreatureClass { Class = cls });
         cc.Level++;
@@ -100,12 +102,15 @@ public static class LevelApplier
             swapLevel = Rules.PrcKnownLearning.SystemOf(plan.SpellSwapClass) == Rules.PrcKnownSystem.Invocation
                 ? Rules.PrcKnownLearning.Replace(w, c, plan.SpellSwapClass, ch.SpellSwapForget, ch.SpellSwapLearn)
                 : Rules.SpontaneousLearning.ApplySwap(w, c, plan.SpellSwapClass, ch.SpellSwapForget, ch.SpellSwapLearn);
+        // 炽念使 8、15 级互换主次灵域（request 356）：只改记在角色上的主要灵域
+        bool mantleSwapped = plan.CanSwapMantles && ch.MantleSwapPrimary >= 0 && ch.MantleSwapSecondary >= 0
+            && Rules.ForkMantles.Swap(w, c, plan.MantleSwapClass, ch.MantleSwapPrimary, ch.MantleSwapSecondary) == null;
         // 换招式：先把旧招式换成新的（不占名额）
         if (ch.ManeuverSwapForget >= 0 && ch.ManeuverSwapLearn >= 0 && Rules.ManeuverLearning.Applies(w, cls))
             Rules.ManeuverLearning.ApplySwap(w, c, cls, ch.ManeuverSwapForget, ch.ManeuverSwapLearn);
 
         // Extra spells known from a filtered list and extra slots at chosen levels (fork_spellpick, fork_extraslot).
-        ProgressionRules.ApplyExtras(w, c, ch, plan, (into, lvl, sp) => Learn(into, lvl, new[] { sp }));
+        var extras = ProgressionRules.ApplyExtras(w, c, ch, plan, (into, lvl, sp) => Learn(into, lvl, new[] { sp }));
 
         Rules.ManeuverFeats.Migrate(w, c);
         Combat.SoulknifeRules.Migrate(w, c);
@@ -127,7 +132,7 @@ public static class LevelApplier
         bool hadCompanion = c.Feats.Contains(NwRules.FeatAnimalCompanion) && !gained.Contains(NwRules.FeatAnimalCompanion);
         if (plan.PickFamiliar)
         {
-            bool pnp = hadFamiliar ? FamiliarTables.IsPnp(w, c) : FamiliarTables.ForNew(w);
+            bool pnp = hadFamiliar ? FamiliarTables.IsPnp(w, c) : FamiliarTables.NewRule(w, ch);
             c.Locals.Ints[FamiliarTables.PnpLocal] = pnp ? 1 : 0;
             c.FamiliarType = ch.Familiar >= 0 ? ch.Familiar : hadFamiliar ? c.FamiliarType : DefaultAssociate(w, c, ch, cls, pnp);
             if (c.FamiliarType < 0 || c.FamiliarType == 255 || !FamiliarTables.Valid(w, pnp, c.FamiliarType))
@@ -138,7 +143,10 @@ public static class LevelApplier
         }
         if (plan.PickCompanion)
         {
-            c.CompanionType = ch.Companion >= 0 ? ch.Companion : hadCompanion ? c.CompanionType : DefaultCompanion(w, c, ch, cls);
+            int fixedRow = ForkVariantEffects.CompanionRow(w, c);          // request 379: a variant fixes the kind
+            var limited = fixedRow >= 0 ? new List<int>() : ForkVariantEffects.CompanionList(w, c).Where(k => Rules.ForkCompanionTables.Valid(w, k)).ToList();
+            c.CompanionType = fixedRow >= 0 && Rules.ForkCompanionTables.Valid(w, fixedRow) ? fixedRow : ch.Companion >= 0 ? ch.Companion :
+                limited.Count > 0 && !(hadCompanion && limited.Contains(c.CompanionType)) ? limited.FirstOrDefault(k => Rules.ForkCompanionTables.Allowed(w, k, Rules.CreatureRules.MasterLevel(w, c, NwRules.AssociateCompanion)), limited[0]) : hadCompanion ? c.CompanionType : DefaultCompanion(w, c, ch, cls);
             if (ch.CompanionName.Length > 0) c.CompanionName = ch.CompanionName;
             t.SetInt("CompanionType", c.CompanionType);
             t.SetString("CompanionName", c.CompanionName);
@@ -182,6 +190,13 @@ public static class LevelApplier
                 e.SetInt("OwSpSwapForget", ch.SpellSwapForget);
                 e.SetInt("OwSpSwapLearn", ch.SpellSwapLearn);
             }
+            if (mantleSwapped)
+            {
+                e.SetInt("OwMantleSwapClass", plan.MantleSwapClass);
+                e.SetInt("OwMantleSwapPrimary", ch.MantleSwapPrimary);
+                e.SetInt("OwMantleSwapSecondary", ch.MantleSwapSecondary);
+            }
+            extras.Write(e);
             e.SetWord("SkillPoints", Math.Max(0, plan.SkillPointsLeft));
             e.SetList("SkillList", Enumerable.Range(0, rows).Select(sk => new GffStruct().SetByte("Rank", Math.Max(0, ch.Skills.GetValueOrDefault(sk)))).ToList());
             e.SetList("FeatList", listed.Select(f => new GffStruct().SetWord("Feat", f)).ToList());
@@ -194,6 +209,10 @@ public static class LevelApplier
         int ownSlots = plan.BonusFeatSlots - plan.OwedBonusFeats;
         ForkClassExtend.Levelled(w, c, cls, cc.Level, Math.Min(plan.OwedBonusFeats, Math.Max(0, plan.BonusFeatsUsed - ownSlots)), entry);
         ForkPickGroups.Levelled(w, c, cls, cc.Level, entry);
+        ForkVariants.Levelled(w, c, cls, entry);
+        Rules.ForkSpellLists.GrantKnown(w, c);          // fork_spelllist Known 1 (request 380: E43)
+        if (ch.SubLevel.Length > 0 || ch.Variants.Count > 0)
+            ForkVariantEffects.Taken(w, c, cls, ch.Variants.Concat(ch.SubLevel.Length > 0 ? [ch.SubLevel] : []));   // OW_ON_VARIANT_<label> (request 367)
         CreatureRules.SyncHitPoints(w, c);
         Combat.ForkStack.LevelGained(w, c);
         Rules.ForkCompanionTables.LevelGained(w, c);

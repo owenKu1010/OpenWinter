@@ -456,6 +456,7 @@ public sealed partial class GameServer : IWorldOutput
         if (chat.Channel != ChatChannel.Dm && World.System<DungeonMaster.DungeonMasterSystem>().IsMuted(s)) { SendMessage(pc, "You have been muted by a Dungeon Master."); return; }
         // TALKVOLUME_*: the DM channel is TALKVOLUME_SILENT_SHOUT (4), tells TALKVOLUME_TELL (6).
         int volume = chat.Channel switch { ChatChannel.Whisper => 1, ChatChannel.Shout => 2, ChatChannel.Party => 5, ChatChannel.Tell => 6, ChatChannel.Dm => 4, _ => 0 };
+        if (!s.IsDM && Rules.ForkBeholder.Silenced(World, pc, volume)) { SendMessage(pc, "You are singing a spell and can't speak."); return; }   // 接口 182
         var ctx = new Scripting.EventContext().Set("ChatSpeaker", pc.Id).Set("ChatMessage", chat.Text).Set("ChatVolume", volume);
         World.RunEvent(World.Module, "Mod_OnPlrChat", ctx);
         var text = ctx.Str("ChatMessage");
@@ -754,8 +755,15 @@ public sealed partial class GameServer : IWorldOutput
             target = loot;
             talk = false;
         }
+        // Clicking the seat one is sitting on only stands up (it must not sit down again after the new order clears the old).
+        bool standUpOnly = !talk && target is Placeable seat && WorldObjects.ForkSeats.IsSeat(seat) && pc.SittingOn == seat.Id;
         if (talk || target is not Door || !WorldObjects.DoorRecoveryAction.Pending(pc, target.Id))
             ActionQueues.Clear(World, pc);
+        if (standUpOnly)
+        {
+            if (pc.SittingOn == target.Id) WorldObjects.DoorService.StandUp(World, pc);
+            return;
+        }
         // Clicking the container already being looted closes it without another approach/open.
         // Keep scripted ActionInteractObject behavior separate from this player click toggle.
         if (!talk && target is Placeable && World.System<Requests.ContainerService>().OpenFor(pc) == target)
@@ -1114,6 +1122,7 @@ public sealed partial class GameServer : IWorldOutput
         // The feed only sends changes, and what it last sent is part of a loaded save: a fresh area (a load included)
         // must get the whole HUD again, or the portrait stays black until something changes.
         World.System<Players.HudFeed>().Resend(s.Creature, now: false);
+        World.System<Players.GameTimeFeed>().Resend(s, now: false);
         foreach (var other in _sessions)
             if (other != s && other.Area == area) SendSpawn(other, s.Creature);
         if (arriving && _joining != s) AnnounceArea(s, area);

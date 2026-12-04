@@ -38,7 +38,18 @@ public sealed partial class ResMan
             var paths = haks.Select(FindOptionalHak).ToArray();
             string? tablePath = name.Length == 0 ? null
                 : list.Get(i, "TableHak").Split(';', StringSplitOptions.RemoveEmptyEntries).Select(FindOptionalHak).FirstOrDefault(p => p != null);
-            if (paths.Contains(null) || name.Length > 0 && tablePath == null) { MissingOptional.Add(models); continue; }
+            int toRow = list.GetInt(i, "ToRow", -1), fallback = list.GetInt(i, "Fallback", -1);
+            if (paths.Contains(null) || name.Length > 0 && tablePath == null)
+            {
+                MissingOptional.Add(models);
+                // No pack: the rows it would have filled copy one of ours instead (request 337).
+                if (name.Length > 0 && fallback >= 0 && (merged.TryGetValue(name, out var mine) || (mine = Read(name, ResType.TwoDA)) != null))
+                {
+                    int at = toRow >= 0 ? toRow : from;
+                    merged[name] = Formats.TwoDA.Fill(Formats.TwoDA.Parse(mine), at, at + (to - from), fallback);
+                }
+                continue;
+            }
             if (tablePath != null)
             {
                 if (!merged.TryGetValue(name, out var ours) && (ours = Read(name, ResType.TwoDA)) == null) continue;
@@ -49,7 +60,39 @@ public sealed partial class ResMan
                     packTables[(tablePath, name.ToLowerInvariant())] = theirs;
                 }
                 if (theirs == null) continue;
-                merged[name] = Formats.TwoDA.Graft(Formats.TwoDA.Parse(ours), theirs, from, to);
+                Dictionary<string, Func<string, string>>? map = null;
+                // Visual effects bring the progfx rows they point at, into blank rows of ours, and point at those instead.
+                if (name.Equals("visualeffects", StringComparison.OrdinalIgnoreCase)
+                    && (merged.TryGetValue("progfx", out var oursFx) || (oursFx = Read("progfx", ResType.TwoDA)) != null))
+                {
+                    if (!packTables.TryGetValue((tablePath, "progfx"), out var theirFx))
+                    {
+                        using var pack = new ErfSource(tablePath);
+                        theirFx = pack.Read(ResKey.Of("progfx", ResType.TwoDA)) is { } fb ? Formats.TwoDA.Parse(fb) : null;
+                        packTables[(tablePath, "progfx")] = theirFx;
+                    }
+                    if (theirFx != null)
+                    {
+                        var ourFx = Formats.TwoDA.Parse(oursFx);
+                        var placed = new Dictionary<string, string>();
+                        var used = new HashSet<int>();
+                        var vfx = Formats.TwoDA.Parse(ours);
+                        string[] cols = ["ProgFX_Impact", "ProgFX_Duration", "ProgFX_Cessation"];
+                        for (int r = from; r <= to && r < theirs.RowCount; r++)
+                            foreach (var col in cols)
+                                if (int.TryParse(theirs.Get(r, col), out int fxRow) && fxRow >= 0 && fxRow < theirFx.RowCount
+                                    && theirFx.Get(fxRow, ourFx.Columns[0]).Length > 0 && !placed.ContainsKey(fxRow.ToString()))
+                                {
+                                    int dst = ourFx.FreeRow(used);
+                                    used.Add(dst);
+                                    placed[fxRow.ToString()] = dst.ToString();
+                                    oursFx = Formats.TwoDA.Graft(Formats.TwoDA.Parse(oursFx), theirFx, fxRow, fxRow, dst);
+                                }
+                        merged["progfx"] = oursFx;
+                        map = cols.ToDictionary(c => c, c => (Func<string, string>)(v => placed.TryGetValue(v, out var n) ? n : "****"));
+                    }
+                }
+                merged[name] = Formats.TwoDA.Graft(Formats.TwoDA.Parse(ours), theirs, from, to, toRow, map);
             }
             foreach (var path in paths)
                 if (added.Add(path + "|" + rename))

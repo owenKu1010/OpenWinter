@@ -14,6 +14,7 @@ using Scene = OpenWinter.Tests.ForkManeuversTests.Scene;
 namespace OpenWinter.Tests;
 
 /// <summary>The combat interfaces other lines asked for: reach weapons, a blade beside a shooter, loading a crossbow, ...</summary>
+[Collection("Static rule toggles")]
 public class ForkCombatApiTests
 {
     const int ShortSword = 0, Longsword = 1, HeavyCrossbow = 6, LightCrossbow = 7, Halberd = 10, Bolt = 25, Whip = 111, Chain = 300;
@@ -716,6 +717,51 @@ public class ForkCombatApiTests
     }
 
     // ------------------------------------------------------------------ 118: wrapped in a shell
+
+    [DataFact]
+    public void ASpellsCorporealDamageMissesAnIncorporealCreatureHalfTheTime()
+    {
+        using var s = new Scene();
+        var ghost = s.Foe(2, 0);
+        ghost.Locals.Ints[ForkIncorporeal.Local] = 1;
+        var fire = new Dictionary<int, int> { [CombatK.DamageFire] = 9, [CombatK.DamagePositive] = 4 };
+        var combat = s.W.System<CombatSystem>();
+        combat.Dice = new ScriptedDice(1, new[] { 50, 51, 1 });
+        var turned = ForkIncorporeal.Corporeal(s.W, ghost, s.Pc, 5, fire);
+        Assert.Equal(0, turned[CombatK.DamageFire]);
+        Assert.Equal(4, turned[CombatK.DamagePositive]);                                     // positive energy always counts
+        Assert.Equal(9, ForkIncorporeal.Corporeal(s.W, ghost, s.Pc, 5, fire)[CombatK.DamageFire]);   // 51: it lands
+        Assert.Equal(9, ForkIncorporeal.Corporeal(s.W, ghost, s.Pc, -1, fire)[CombatK.DamageFire]);  // not a spell: untouched
+    }
+
+    [DataFact]
+    public void AnIncorporealAttackerIgnoresArmourShieldAndNaturalArmour()
+    {
+        using var s = new Scene();
+        var foe = s.Foe(2, 0);
+        foe.Effects.Add(new Effect { Type = NwRules.EffectAcIncrease, DurationType = 1, Ints = { [0] = 5, [1] = NwRules.AcNatural } });
+        foe.Effects.Add(new Effect { Type = NwRules.EffectAcIncrease, DurationType = 1, Ints = { [0] = 3, [1] = NwRules.AcDeflection } });
+        var rules = (CreatureCombatRules)s.W.System<CombatSystem>().Rules;
+        int Ac() => rules.ArmorClass(new AttackContext { World = s.W, Attacker = s.Pc, Target = foe, Dice = s.W.System<CombatSystem>().Dice });
+        int normal = Ac();
+        s.Pc.Locals.Ints[ForkIncorporeal.Local] = 1;
+        Assert.Equal(normal - 5, Ac());                                                       // natural armour gone, deflection stays
+    }
+
+    [DataFact]
+    public void AnEnemysEffectOtherThanDamageLandsOnTheShellNotTheCreature()
+    {
+        using var s = new Scene();
+        var foe = s.Foe(2, 0);
+        var curse = new Effect { Type = NwRules.EffectAbilityDecrease, DurationType = 1, Creator = s.Pc.Id, Ints = { [0] = 0, [1] = 4 } };
+        s.W.System<EffectSystem>().Apply(curse, 1, foe, 60f);
+        Assert.Contains(foe.Effects, e => e.Type == NwRules.EffectAbilityDecrease);          // nothing wrapped: it lands
+        s.W.System<EffectSystem>().RemoveWhere(foe, e => e.Type == NwRules.EffectAbilityDecrease);
+        Assert.True(ForkEncase.Encase(s.W, foe, 8, 20, 0));
+        var again = new Effect { Type = NwRules.EffectAbilityDecrease, DurationType = 1, Creator = s.Pc.Id, Ints = { [0] = 0, [1] = 4 } };
+        s.W.System<EffectSystem>().Apply(again, 1, foe, 60f);
+        Assert.DoesNotContain(foe.Effects, e => e.Type == NwRules.EffectAbilityDecrease);   // in the shell: it is lost
+    }
 
     [DataFact]
     public void AShellTakesTheDamageLessItsHardnessAndOnlyMentalActionsGetOut()
@@ -2140,6 +2186,43 @@ public class ForkCombatApiTests
         Assert.Equal(0, Hit(left));                                                         // the same claw twice is not two
         Assert.Equal(1, Hit(right));                                                        // the second claw: +1d1
         Assert.Equal(0, Hit(left));                                                         // once a round
+    }
+
+    [DataFact]
+    public void ABiteThatTripsKnocksTheTargetDownAndOneThatSickensGivesTheDiseaseAtTheBitersDc()
+    {
+        using var s = new Scene();
+        var foe = s.Foe(1.2f, 0);
+        foe.Size = Math.Max(0, s.Pc.Size - 1);
+        foe.MaxHitPoints = foe.CurrentHitPoints = 500;
+        var rules = (CreatureCombatRules)s.Combat.Rules;
+        var bite = s.Make(70);
+        bite.Locals.Ints["OW_NATURAL_STR"] = 2;
+        foreach (var worn in s.Pc.Equipment.Values.ToArray()) s.W.Inventory.Unequip(s.Pc, worn);
+        s.Pc.Equipment[EquipSlot.CreatureBite] = bite;
+        void Hit() { s.Roll(19, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1); rules.Context(s.Pc, foe, bite, false, s.Combat.Dice); s.Combat.Resolve(rules.Context(s.Pc, foe, bite, false, s.Combat.Dice)); }
+        bool Down() => foe.Effects.Any(e => e.Type == CombatK.EffectKnockdown);
+        bool Sick() => foe.Effects.Any(e => e.Type == EffectConstants.Of(s.W)["EFFECT_TYPE_DISEASE"]);
+
+        Hit();
+        Assert.False(Down());                                                               // no knob, no trip
+        s.Pc.Locals.Ints[CombatSystem.TripBiteLocal] = 1;
+        Hit();
+        Assert.True(Down());
+
+        foe.Effects.RemoveAll(e => e.Type == CombatK.EffectKnockdown);
+        s.Pc.Locals.Ints.Remove(CombatSystem.TripBiteLocal);
+        s.Pc.Locals.Ints[CombatSystem.BiteDiseaseLocal] = 0;
+        s.Pc.Locals.Ints[CombatSystem.BiteDiseaseDcLocal] = 99;
+        Hit();
+        Assert.True(Sick());
+        var disease = foe.Effects.First(e => e.Type == EffectConstants.Of(s.W)["EFFECT_TYPE_DISEASE"]);
+        Assert.Equal(99, disease.Ints[CombatSystem.DiseaseDcSlot]);
+
+        s.Classic();
+        foe.Effects.RemoveAll(e => e.Type == EffectConstants.Of(s.W)["EFFECT_TYPE_DISEASE"]);
+        Hit();
+        Assert.False(Sick());                                                               // tabletop rules only
     }
 
     [DataFact]

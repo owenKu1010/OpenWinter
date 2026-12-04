@@ -50,7 +50,7 @@ public sealed class ForkTemplates(World world) : IWorldSystem
     /// </summary>
     public const string ChangeEvent = "OW_ON_TEMPLATE";
     /// <summary>What ApplyTemplate answers when a script skipped OW_ON_TEMPLATE_BEFORE.</summary>
-    public const int Skipped = -6;
+    public const int Skipped = -6, WrongAlignment = -7;
 
     /// <summary>Creature local int: PRC8's templates were looked at and moved (<see cref="MovePrc"/>).</summary>
     public const string MovedLocal = "OW_TEMPLATE_PRC_MOVED";
@@ -251,8 +251,12 @@ public sealed class ForkTemplates(World world) : IWorldSystem
         if (races.Count > 0 && !races.Contains(c.Race) && !races.Contains(ForkRaceOverlay.Of(c))) return WrongRace;
         var types = List(Cell(w, row, "Types")).ToList();
         if (types.Count > 0 && !types.Contains(CreatureRules.CreatureType(w, c), StringComparer.OrdinalIgnoreCase)) return WrongRace;
+        if (List(Cell(w, row, "Align")).ToList() is { Count: > 0 } axes && !axes.Contains(AxisName(c.GoodEvil), StringComparer.OrdinalIgnoreCase)) return WrongAlignment;   // 需求 393
         return Done;
     }
+
+    /// <summary>The good-evil axis of a value as the Align column writes it: Good, Neutral or Evil.</summary>
+    public static string AxisName(int goodEvil) => CreatureRules.GoodEvil(goodEvil) switch { NwRules.AlignGood => "Good", NwRules.AlignEvil => "Evil", _ => "Neutral" };
 
     /// <summary>Lays the template on the creature (tabletop rules); <see cref="Done"/> or why not.</summary>
     public static int Apply(World w, Creature c, string label)
@@ -284,6 +288,12 @@ public sealed class ForkTemplates(World world) : IWorldSystem
             if (!c.Locals.Ints.ContainsKey(TypeBeforeLocal)) SetInt(c, TypeBeforeLocal, c.Locals.Ints.GetValueOrDefault(ForkCreatureType.Local) + 1);
             SetInt(c, ForkCreatureType.Local, type);
         }
+        if (Cell(w, row, "ForceAlign").ToLowerInvariant() is var force && (force == "good" || force == "evil"))
+        {
+            // 需求 393: the template fixes the good-evil axis; the value it was is noted to put back
+            if (!c.Locals.Ints.ContainsKey(AlignGivenPrefix + own.ToUpperInvariant())) SetInt(c, AlignGivenPrefix + own.ToUpperInvariant(), c.GoodEvil + 1);
+            c.GoodEvil = force == "good" ? 100 : 0;
+        }
         GiveRacial(w, c, own, row);
         Refresh(w, c);
     }
@@ -311,6 +321,8 @@ public sealed class ForkTemplates(World world) : IWorldSystem
         return found;
     }
 
+    const string AlignGivenPrefix = "OW_TEMPLATE_ALN_";
+    const string ClimbGivenPrefix = "OW_TEMPLATE_CLB_";
     const string RacialLevelsPrefix = "OW_TEMPLATE_RHD_", RacialHitPointsPrefix = "OW_TEMPLATE_RHP_";
 
     /// <summary>
@@ -329,7 +341,7 @@ public sealed class ForkTemplates(World world) : IWorldSystem
         int before = c.BaseHitPoints, done = 0;
         for (int i = 0; i < dice && c.TotalLevel < CreatureRules.MaxLevel; i++)
         {
-            if (Progression.PackageBuilder.LevelUpNpc(w, c, cls, -1, false) == 0) break;
+            if (Progression.PackageBuilder.LevelUpNpc(w, c, cls, -1, false, checkVariables: false) == 0) break;
             var history = c.Template.GetList("LvlStatList");
             if (history.Count == c.TotalLevel) history[^1].SetString(CreatureRules.TemplateLevelField, label);
             done++;
@@ -380,6 +392,15 @@ public sealed class ForkTemplates(World world) : IWorldSystem
         SetList(c, list);
         int row = Row(w, own);
         RemoveEffects(w, c, own);
+        string alignKey = AlignGivenPrefix + own.ToUpperInvariant();
+        if (c.Locals.Ints.TryGetValue(alignKey, out int wasAlign))
+        {
+            ForgetInt(c, alignKey);
+            string forced = row >= 0 ? Cell(w, row, "ForceAlign").ToLowerInvariant() : "";
+            int forcedValue = forced == "good" ? 100 : 0;
+            bool another = list.Any(l => Row(w, l) is >= 0 and var r && Cell(w, r, "ForceAlign").Length > 0);
+            if (!another && c.GoodEvil == forcedValue) c.GoodEvil = Math.Clamp(wasAlign - 1, 0, 100);   // only if nothing has moved it since
+        }
         string featsKey = FeatsLocalPrefix + own.ToUpperInvariant();
         foreach (var s in List(c.Locals.Strings.GetValueOrDefault(featsKey) ?? ""))
             if (int.TryParse(s, out int feat)) c.Feats.Remove(feat);
@@ -448,6 +469,14 @@ public sealed class ForkTemplates(World world) : IWorldSystem
             if (Constant(k, "IMMUNITY_TYPE_", name) is { } type) New("IMMUNITY", type);
             else if (Constant(k, "DAMAGE_TYPE_", name) is { } energy) New("DAMAGE_IMMUNITY_INCREASE", energy, 100);   // immunity to an energy
         }
+        if (Int(w, row, "Regen") is > 0 and var regen) New("REGENERATE", regen).Floats[0] = World.HeartbeatInterval;   // fast healing: that many points a round (需求 390)
+        if (Int(w, row, "TurnRes") is not 0 and var turn) New(turn > 0 ? "TURN_RESISTANCE_INCREASE" : "TURN_RESISTANCE_DECREASE", Math.Abs(turn));   // 需求 391
+        if (Int(w, row, "Climb") is not 0 and var climb && c.Locals.Ints.GetValueOrDefault(CreatureRules.ClimbLocal) == 0
+            && !c.Locals.Ints.ContainsKey(ClimbGivenPrefix + label.ToUpperInvariant()))
+        {
+            c.Locals.Ints[CreatureRules.ClimbLocal] = climb; c.Locals.Touch(CreatureRules.ClimbLocal);   // 需求 392: spider climbing, noted so it is taken back only if the template gave it
+            c.Locals.Ints[ClimbGivenPrefix + label.ToUpperInvariant()] = 1; c.Locals.Touch(ClimbGivenPrefix + label.ToUpperInvariant());
+        }
         foreach (var name in List(Cell(w, row, "Vfx")))
             if (Visual(w, k, c, name) is > 0 and var vfx) New("VISUALEFFECT", vfx, 0).Floats[0] = 1f;
         int sr = Banded(Cell(w, row, "SR"), hd) + Int(w, row, "SRPerHD") * hd;
@@ -470,6 +499,12 @@ public sealed class ForkTemplates(World world) : IWorldSystem
         string tag = EffectTagPrefix + label.ToUpperInvariant();
         var sys = w.System<EffectSystem>();
         foreach (var e in c.Effects.Where(e => e.Tag == tag).ToList()) sys.RemoveOnly(c, e);
+        string given = ClimbGivenPrefix + label.ToUpperInvariant();
+        if (c.Locals.Ints.ContainsKey(given))
+        {
+            ForgetInt(c, given);
+            if (!c.Locals.Ints.Keys.Any(n => n.StartsWith(ClimbGivenPrefix, StringComparison.Ordinal))) ForgetInt(c, CreatureRules.ClimbLocal);
+        }
     }
 
     /// <summary>

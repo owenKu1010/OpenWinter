@@ -139,6 +139,7 @@ public static class SpellDefense
         int bonus = casterLevel + (by is Creature cc
             ? Penetration(w, cc) + ForkRaceWords.Penetration(w, cc) + Combat.ForkClassRules.FoeSpellPenBonus(w, cc, target)
               + Rules.ForkPsionics.PenetrationBonus(w, cc) : 0);
+        if (by is Creature next) bonus += Rules.ForkOnceBonus.TakeNext(w, next, "SPELLRESISTANCE", target);   // request 345
         int roll = (random ?? (n => Random.Shared.Next(n)))(20) + 1;
         bool resisted = roll + bonus < sr;
         // Measured: "Goblin attempts to resist spell : spell resisted" (8342 with 8343), no roll shown. dialog.tlk has
@@ -161,6 +162,9 @@ public static class SpellDefense
         bool saved = result == CreatureRules.SaveSucceeded;
         if (target is Creature c)
         {
+            // Request 378: a variant that lets it step out of the area it saved against (the script moves it).
+            if (saved && Progression.ForkVariantEffects.LeavesOnSave(w, c))
+                Nwnx.NwnxEvent.Begin(w, Progression.ForkVariantEffects.LeaveEvent, c)?.Add("SPELL", cast?.SpellId ?? spell).Add("CASTER", versus).After();
             if (CreatureRules.HasFeat(w, c, FeatImprovedEvasion, ignoreUses: true)) return saved ? 0 : damage / 2;
             if (CreatureRules.HasFeat(w, c, FeatEvasion, ignoreUses: true)) return saved ? 0 : damage;
         }

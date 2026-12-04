@@ -213,19 +213,30 @@ public static partial class ForkMetaMagic
     /// The pending Sudden metamagic a cast of this spell would get: the bits the spell can take and its slot doesn't have already
     /// (a Sudden feat works on any spell, so it adds to the slot's own metamagic).
     /// </summary>
-    public static int PendingSudden(World w, Creature c, int spell, int slotMeta) =>
-        !c.Locals.Ints.TryGetValue(SuddenLocal, out int pending) || pending == 0 || Classic(w) ? 0
+    public static int PendingSudden(World w, Creature c, int spell, int slotMeta, int level = -1)
+    {
+        if (Classic(w)) return 0;
+        return Sudden(w, c, spell, slotMeta) | ForkRods.Pending(w, c, spell, slotMeta | Sudden(w, c, spell, slotMeta), level);
+    }
+
+    static int Sudden(World w, Creature c, int spell, int slotMeta) =>
+        !c.Locals.Ints.TryGetValue(SuddenLocal, out int pending) || pending == 0 ? 0
             : pending & Spells.SpellTable.MetaMagicMask(w, spell) & ~slotMeta;
 
     /// <summary><see cref="PendingSudden"/>, using up what it gives; the rest waits for a spell that can take it.</summary>
-    public static int TakeSudden(World w, Creature c, int spell, int slotMeta)
+    public static int TakeSudden(World w, Creature c, int spell, int slotMeta, int level = -1)
     {
-        int taken = PendingSudden(w, c, spell, slotMeta);
+        int taken = PendingSudden(w, c, spell, slotMeta, level);
         if (taken == 0) return 0;
-        int left = c.Locals.Ints.GetValueOrDefault(SuddenLocal) & ~taken;
-        if (left != 0) c.Locals.Ints[SuddenLocal] = left;
-        else c.Locals.Ints.Remove(SuddenLocal);
-        c.Locals.Touch(SuddenLocal);
+        int sudden = Sudden(w, c, spell, slotMeta);
+        if (ForkRods.Pending(w, c, spell, slotMeta | sudden, level) != 0) ForkRods.Spend(c);   // a metamagic rod's, used up by this spell
+        if (sudden != 0)
+        {
+            int left = c.Locals.Ints.GetValueOrDefault(SuddenLocal) & ~sudden;
+            if (left != 0) c.Locals.Ints[SuddenLocal] = left;
+            else c.Locals.Ints.Remove(SuddenLocal);
+            c.Locals.Touch(SuddenLocal);
+        }
         return taken;
     }
 

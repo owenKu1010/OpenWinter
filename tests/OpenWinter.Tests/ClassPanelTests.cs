@@ -645,4 +645,30 @@ public class ClassPanelTests
         Tick(40);
         Assert.Empty(Notifies(client, ClassPanels.NotifyKind));                                // nothing changed, nothing sent
     }
+    [DataFact]
+    public void TheLycanthropePanelShowsTheFormTheMoonAndTheChangeCost()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (a, _) = f.Join("Wolf");
+        var w = f.Server.World; var pc = a.Creature!;
+        Assert.Null(ClassPanels.Lycanthrope(w, pc));                                           // no template, no panel
+
+        pc.Locals.Strings[ForkTemplates.ListLocal] = "LycanAcqWolf";
+        pc.Feats.AddRange([ClassPanels.FeatLycanHybrid, ClassPanels.FeatLycanAnimal, ClassPanels.FeatLycanHuman]);
+        var g = ClassPanels.Lycanthrope(w, pc)!;
+        Assert.Equal("Human form", Row(g, "Form").Value);
+        Assert.Equal("Moon", Row(g, "Moon").Label);
+        Assert.Contains("back to human", Row(g, "Control Shape").Value);
+        Assert.Equal("You are already in that form.", Row(g, "Human form").Disabled);
+        Assert.Equal("", Row(g, "Hybrid form").Disabled);
+
+        pc.Locals.Strings[ForkForms.FormLocal] = "AcqWolfHybrid";
+        g = ClassPanels.Lycanthrope(w, pc)!;
+        Assert.Equal("Hybrid form", Row(g, "Form").Value);
+        Assert.Equal("You are already in that form.", Row(g, "Hybrid form").Disabled);
+        Assert.Equal("", Row(g, "Human form").Disabled);
+
+        pc.Locals.Strings[ForkTemplates.ListLocal] = "LycanNatWolf";                           // born to it: no check
+        Assert.Equal("You change at will.", Row(ClassPanels.Lycanthrope(w, pc)!, "Control Shape").Value);
+    }
 }
