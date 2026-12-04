@@ -204,4 +204,48 @@ public class ForkHomesTests : IDisposable
         Assert.True(guest.Area!.ResRef.Equals(Start, StringComparison.OrdinalIgnoreCase), $"sent to {guest.Area.ResRef}");
         Assert.Same(home, hero.Area);
     }
+
+    [Fact]
+    public void AHomeIsSavedWhenItsOwnerLeavesTheWorldWithoutSayingGoodbye()
+    {
+        var world = NewWorld();
+        var pc = Player(world, "hero");
+        var home = ForkHomes.Enter(world, pc)!;
+        // The key the home is stored under, read while the session is still there to be asked for its name.
+        string player = CampaignDatabase.PlayerId(world, pc);
+        Assert.NotEqual("", player);
+
+        var item = ChairInPack(world, pc);
+        world.Jump(pc, new Location(home.Id, new Vector3(7, 5, 0), 0));
+        Assert.True(ForkHomes.Furnish(world, pc, item));
+
+        // The link drops: no Leave, no Save, the player object goes away with its session.
+        string uuid = world.System<PersistenceSystem>().GetUuid(pc);
+        world.Destroy(pc);
+        Assert.Null(world.System<PersistenceSystem>().ByUuid(uuid));
+
+        ForkHomes.Sweep(world);
+
+        // The copy could not be left standing: it was the only place its contents existed, so it was saved and closed.
+        Assert.True(home.IsDestroyed, "the home was left open after its owner left the world");
+        string? saved = CampaignDatabase.Read(world, ForkHomes.Campaign, ForkHomes.Name, player,
+            CampaignDatabase.TypeString, v => v.Text(), null);
+        Assert.NotNull(saved);
+        Assert.Contains(Chair, saved);
+    }
+
+    [Fact]
+    public void TheUpkeepRunsOnTheWorldClockWithoutAnyoneAsking()
+    {
+        var world = NewWorld();
+        var pc = Player(world, "hero");
+        var home = ForkHomes.Enter(world, pc)!;
+        world.Destroy(pc);
+
+        // Nobody calls Sweep here: the system the world discovered by reflection does, once enough time went by.
+        var upkeep = world.System<ForkHomesSystem>();
+        for (int i = 0; i < (int)ForkHomesSystem.Interval + 1; i++) upkeep.Step(1f);
+
+        Assert.True(home.IsDestroyed, "the upkeep pass never closed a home nobody was in");
+    }
 }

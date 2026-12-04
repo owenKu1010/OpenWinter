@@ -20,8 +20,9 @@ namespace OpenWinter.Game.Rules;
 /// <item>What is in a home is saved as the whole area (the combined area format of <see cref="ObjectSerializer"/>), in
 /// the campaign database <see cref="Campaign"/> under <see cref="Name"/>, keyed by the player: a home restored from it
 /// comes back with its furniture where it was left.</item>
-/// <item>Saved when the player leaves the home and when the sweep closes an empty one. A home whose owner cannot be
-/// found is left standing rather than destroyed, so nothing is lost.</item>
+/// <item>Saved when the player leaves the home, and by the upkeep pass (<see cref="ForkHomesSystem"/>) when its owner has
+/// left the world without leaving it — a dropped link, a logout — so nothing put in it is lost. A copy that never
+/// belonged to anybody is left standing rather than destroyed.</item>
 /// <item>Furniture is a placed object that remembers the item it came from: an item whose local string
 /// <see cref="FurniturePlace"/> names a placeable is set down where the player stands (the item is spent), and using
 /// that placeable turns it back into the item (<see cref="Furnish"/>). Furniture items carry the tag prefix
@@ -43,6 +44,12 @@ public static class ForkHomes
 
     /// <summary>The area's local string naming the player the home belongs to (a <see cref="PersistenceSystem"/> uuid).</summary>
     public const string OwnerLocal = "OW_HOME_OWNER";
+
+    /// <summary>
+    /// The area's local string holding the player key its contents are saved under (<see cref="CampaignDatabase.PlayerId"/>):
+    /// kept on the area so a home can still be saved after its owner has left the world and no session is left to ask.
+    /// </summary>
+    public const string PlayerIdLocal = "OW_HOME_PLAYERID";
 
     /// <summary>The tag of the waypoint a player arrives at; without one the first waypoint, else the area's middle.</summary>
     public const string EntryTag = "OW_HOME_ENTRY";
@@ -137,6 +144,8 @@ public static class ForkHomes
         }
         home.Locals.Strings[OwnerLocal] = Uuid(w, c);
         home.Locals.Touch(OwnerLocal);
+        home.Locals.Strings[PlayerIdLocal] = CampaignDatabase.PlayerId(w, c);
+        home.Locals.Touch(PlayerIdLocal);
         // Where to come back to: outside the home, before going in.
         if (c.Area is { } from)
         {
@@ -152,9 +161,29 @@ public static class ForkHomes
     public static void Save(World w, Creature c, Area area)
     {
         if (!Owns(w, c, area)) return;
+        string playerId = CampaignDatabase.PlayerId(w, c);
+        if (playerId.Length == 0) return;
+        area.Locals.Strings[PlayerIdLocal] = playerId;
+        area.Locals.Touch(PlayerIdLocal);
+        Store(w, playerId, area);
+    }
+
+    /// <summary>
+    /// Saves a home whose owner is no longer in the world, under the player key the area remembers; false when the area
+    /// never held one (never opened for anybody, so nothing in it is worth keeping).
+    /// </summary>
+    public static bool SaveClosed(World w, Area area)
+    {
+        if (area.Locals.Strings.GetValueOrDefault(PlayerIdLocal) is not { Length: > 0 } playerId) return false;
+        Store(w, playerId, area);
+        return true;
+    }
+
+    static void Store(World w, string playerId, Area area)
+    {
         if (ObjectSerializer.Serialize(w, area) is not { } caf) return;
         byte[] packed = CompressedBuffer.Wrap("CPDB", Encoding.UTF8.GetBytes(GffJson.ToJson(caf, "CAF ").ToJsonString()));
-        CampaignDatabase.Set(w, Campaign, Name, c, CampaignDatabase.TypeString, (q, i) => q.BindBlob(i, packed), compressed: true);
+        CampaignDatabase.Write(w, Campaign, Name, playerId, CampaignDatabase.TypeString, (q, i) => q.BindBlob(i, packed), compressed: true);
     }
 
     /// <summary>
@@ -186,10 +215,17 @@ public static class ForkHomes
             foreach (var guest in home.Objects.OfType<Creature>().Where(o => o.IsPC && !o.IsDestroyed).ToList())
                 if (!Owns(w, guest, home)) SendOut(w, guest);
             if (home.Objects.Any(o => o is Creature { IsPC: true })) continue;
-            // Nobody to save it for: better to leave the copy standing than to lose what was put in it.
-            if (Saves(w).ByUuid(Owner(home)) is not Creature owner || owner.Player == null) continue;
-            Save(w, owner, home);
-            AreaInstancing.Destroy(w, home);
+            // The owner is elsewhere but still here: save what changed and close the copy until it comes back.
+            if (Saves(w).ByUuid(Owner(home)) is Creature { IsDestroyed: false } owner && owner.Player != null)
+            {
+                Save(w, owner, home);
+                AreaInstancing.Destroy(w, home);
+                continue;
+            }
+            // The owner left the world (logged out, or the link dropped without Leave): the copy is the only place what
+            // is in it exists, so save it under the key the area remembers and only then close it. An area that never
+            // held a key was never opened for anybody, and is left standing.
+            if (SaveClosed(w, home)) AreaInstancing.Destroy(w, home);
         }
     }
 
