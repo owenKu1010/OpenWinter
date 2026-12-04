@@ -127,6 +127,9 @@ public static class ForkHomes
     public const string OW_HOME_FULL = "Your home has no room for more furniture.";
 
     /// <summary>To a player trying to set furniture down, or take it up, anywhere but in their own home.</summary>
+    /// <summary>To a player trying to go home (or visit) in the middle of a fight.</summary>
+    public const string OW_HOME_COMBAT = "You cannot go home in the middle of a fight.";
+
     /// <summary>To a player aiming furniture at a spot it cannot stand on (a wall, the void, another piece).</summary>
     public const string OW_HOME_BLOCKED = "There is no room for it there.";
 
@@ -238,6 +241,18 @@ public static class ForkHomes
     /// </summary>
     public static Area? Enter(World w, Creature c, string style = "")
     {
+        // Not from a fight: a door that opens in the middle of combat is an escape hatch. Coming back from the home's own
+        // room (already in it) is never refused.
+        if (!Owns(w, c, c.Area) && w.System<OpenWinter.Game.Combat.CombatSystem>().IsInCombat(c))
+        {
+            Tell(w, c, OW_HOME_COMBAT);
+            return null;
+        }
+        return EnterCore(w, c, style);
+    }
+
+    static Area? EnterCore(World w, Creature c, string style)
+    {
         if (Of(w, c) is { } open)
         {
             if (c.Area != open) Go(w, c, open);
@@ -333,6 +348,11 @@ public static class ForkHomes
         if (!MayStay(w, home, guest))
         {
             Tell(w, guest, OW_HOME_LOCKED);
+            return false;
+        }
+        if (w.System<OpenWinter.Game.Combat.CombatSystem>().IsInCombat(guest))
+        {
+            Tell(w, guest, OW_HOME_COMBAT);
             return false;
         }
         if (guest.Area is { } from && Owner(from).Length == 0)
@@ -565,7 +585,7 @@ public static class ForkHomes
         AreaInstancing.Destroy(w, home);
         CampaignDatabase.Set(w, Campaign, Name, c, CampaignDatabase.TypeString, (q, i) => q.BindText(i, ""));
         Use(w, c, style);
-        if (Enter(w, c) == null) return false;
+        if (EnterCore(w, c, "") == null) return false;
         Tell(w, c, OW_HOME_REFURBISHED);
         return true;
     }

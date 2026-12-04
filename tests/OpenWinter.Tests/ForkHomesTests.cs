@@ -699,4 +699,19 @@ public class ForkHomesTests : IDisposable
         Assert.Contains(second, pc.Inventory);
         Assert.True(ForkHomes.Place(world, pc, second, new Location(home.Id, new Vector3(8.5f, 5, 0), 0)));
     }
+
+    [Fact]
+    public void NobodyGoesHomeInTheMiddleOfAFight()
+    {
+        var world = NewWorld();
+        var pc = Player(world, "hero");
+        var foe = Player(world, "foe");
+        world.System<OpenWinter.Game.Combat.CombatSystem>().Attack(pc, foe);
+        Assert.True(world.System<OpenWinter.Game.Combat.CombatSystem>().IsInCombat(pc), "the test fight never started");
+        var startArea = pc.Area!.Id;
+
+        Assert.Null(ForkHomes.Enter(world, pc));
+        Assert.Equal(startArea, pc.Area?.Id);
+        Assert.False(ForkHomes.Owned(world, pc), "a refused entry must not claim a home");
+    }
 }
