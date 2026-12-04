@@ -4766,3 +4766,16 @@ int OW_Jet(object oCreature, object oFrom = OBJECT_INVALID)
     NWNXCall("NWNX_OpenWinter", "Jet");
     return NWNXPopInt();
 }
+
+// 接口 384. A creature with the integer OW_STAMPEDE = 1 is one of a herd: this sets its herd running (every such creature within
+// 30 feet that is no enemy and no follower) the same straight way off, away from oFrom (OBJECT_INVALID: the nearest enemy, else
+// backwards), OW_STAMPEDE_FT feet (default 60); they trample what is smaller in the way (OW_TRAMPLE dice, else 2d6; Reflex DC
+// OW_STAMPEDE_DC, default 24, halves). Happens by itself when one of the herd is hurt. Returns how many ran, 0 not a herd member,
+// -5 classic rules.
+int OW_Stampede(object oCreature, object oFrom = OBJECT_INVALID)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushObject(oFrom);
+    NWNXCall("NWNX_OpenWinter", "Stampede");
+    return NWNXPopInt();
+}
