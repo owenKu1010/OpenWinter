@@ -46,6 +46,13 @@ public static partial class CreatureRules
         return total;
     }
 
+    /// <summary>Creature local int: percent chance its spells fail (E42, an anti-magic style hindrance a script puts on the caster); added to the arcane and effect failure.</summary>
+    public const string SpellFailLocal = "OW_SPELL_FAIL";
+
+    /// <summary>The percent OW_SPELL_FAIL adds to this creature's spell failure (0 to 100; none under the classic rules).</summary>
+    public static int ForkSpellFailure(World w, Creature c) =>
+        w.Module.Locals.Ints.GetValueOrDefault(Skills.SkillSystem.ClassicRulesVariable) != 0 ? 0 : Math.Clamp(c.Locals.Ints.GetValueOrDefault(SpellFailLocal), 0, 100);
+
     public const string MagicPossession = "POSSESSION";
 
     /// <summary>

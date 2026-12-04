@@ -1124,7 +1124,7 @@ public sealed partial class CastSpellAction : GameAction
             bool applies = e.Ints[2] == k["SPELL_FAILURE_TYPE_ARCANE"] ? arcane : e.Ints[1] == SpellTable.SchoolGeneral || e.Ints[1] == school;
             if (applies) chance += e.Ints[0];
         }
-        chance = Math.Clamp(chance, 0, 100);
+        chance = Math.Clamp(chance + Rules.CreatureRules.ForkSpellFailure(world, c), 0, 100);
         // Tabletop rules: a class held to the druid's armour casts no divine spells in metal.
         if (_slot != null && _slot.Class != NwRules.ClassInvalid && !IsPower && classes.GetInt(_slot.Class, "SpellCaster") != 0
             && (classes.GetInt(_slot.Class, "Arcane") == 0 || Rules.CreatureRules.ChanneledAsDivine(world, c, _slot.Class, Spell))

@@ -62,4 +62,18 @@ public class ForkSpellCastingTests
         w.Module.Locals.Ints["OW_RULES_CLASSIC"] = 1;
         Assert.Equal(10 + 3, CreatureRules.SpellSaveDC(w, c));
     }
+
+    [Fact]
+    public void ASpellFailLocalAddsToTheCastersFailureUnderTheTabletopRules()
+    {
+        var w = Make();
+        var c = new Creature();
+        Assert.Equal(0, CreatureRules.ForkSpellFailure(w, c));
+        c.Locals.Ints["OW_SPELL_FAIL"] = 25;
+        Assert.Equal(25, CreatureRules.ForkSpellFailure(w, c));
+        c.Locals.Ints["OW_SPELL_FAIL"] = 250;
+        Assert.Equal(100, CreatureRules.ForkSpellFailure(w, c));
+        w.Module.Locals.Ints["OW_RULES_CLASSIC"] = 1;
+        Assert.Equal(0, CreatureRules.ForkSpellFailure(w, c));
+    }
 }
