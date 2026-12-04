@@ -46,6 +46,8 @@ public enum PnpRule
     ComponentPouch = 56,
     /// <summary>Of <see cref="Languages"/>: the fork's own language effects (request 349: war cries, parley, kinship in trade, guessing).</summary>
     LanguageExtras = 57,
+    /// <summary>A form that makes the creature larger ruins the plain armor and clothes it wears (fork_form Gear ruin_if_bigger; request 365). 58 is Climb elsewhere.</summary>
+    FormGearRuin = 59,
 }
 
 public sealed partial class World
