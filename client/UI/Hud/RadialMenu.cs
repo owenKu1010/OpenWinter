@@ -126,6 +126,12 @@ public partial class RadialMenu : Control
     ObjectView? _target;
     System.Numerics.Vector3? _ground;
     Vector2 _centre, _pointer;
+    /// <summary>
+    /// Whether a home exists for the player, and whether the player stands in it. The ring's door is labelled from
+    /// this: "Make This Home" before one is claimed, "Go Home" after, "Leave Home" inside. The server owns the truth
+    /// (<see cref="OpenWinter.Game.Rules.ForkHomes"/>); this is the last word it sent.
+    /// </summary>
+    bool _homeOwned, _homeInside;
     int _tileQuery;
     List<RadialEntry> _tileActions = [];
     int _hover = -1; // wedge index, -2 the centre
@@ -180,12 +186,14 @@ public partial class RadialMenu : Control
         Session.AreaLoading += CloseForArea;
         Session.AreaLoaded += Close;
         Session.NotifyReceived += TileActionsReceived;
+        Session.NotifyReceived += HomeStateReceived;
         TreeExiting += () =>
         {
             Session.DialogReceived -= CloseForDialog;
             Session.AreaLoading -= CloseForArea;
             Session.AreaLoaded -= Close;
             Session.NotifyReceived -= TileActionsReceived;
+            Session.NotifyReceived -= HomeStateReceived;
         };
         TreeExiting += ClearInventoryContext;
         _book.Changed += () => { if (IsOpen) Rebuild(); };
@@ -214,6 +222,7 @@ public partial class RadialMenu : Control
         if (_centre != at) RecenterPointer();
         Preview = [];
         _book.Refresh(target.ObjectId);
+        if (self) Session.Request("home-state");
         if (Session.Content != null && _book.Spells.Count == 0) Session.Request("spellbook");
         _hover = -1;
         _dragging = false;
@@ -459,6 +468,24 @@ public partial class RadialMenu : Control
         return FixedRing((2, Command("attacknearest", 5345, "Attack Nearest", "ir_attacknearest")),
             (3, Command("follow", 682, "Follow", "ir_follow")), (4, Command("standground", 1477, "Stand Your Ground", "ir_standgrnd")),
             (5, Command("guardme", 1474, "Guard Me", "ir_guard")), (6, Command("healme", 1483, "Heal Me", "ir_healme")));
+    }
+
+    /// <summary>
+    /// The player's home, as the server sees it (requests/HomeRequests.cs): whether one exists and whether the player
+    /// stands in it. The self ring's door is labelled from this, and re-labelled when it changes under an open ring —
+    /// the upkeep pass sends a guest out of somebody else's home, and the door has to read "Make This Home" again.
+    /// </summary>
+    void HomeStateReceived(NotifyMessage message)
+    {
+        if (message.Kind != "home-state" || message.Subject != Session.ControlledId) return;
+        using var doc = JsonDocument.Parse(message.Json);
+        var data = doc.RootElement;
+        bool owned = data.ValueKind == JsonValueKind.Object && data.TryGetProperty("owned", out var o) && o.ValueKind == JsonValueKind.True;
+        bool inside = data.ValueKind == JsonValueKind.Object && data.TryGetProperty("inside", out var i) && i.ValueKind == JsonValueKind.True;
+        if (owned == _homeOwned && inside == _homeInside) return;
+        _homeOwned = owned;
+        _homeInside = inside;
+        if (IsOpen) Rebuild();
     }
 
     void TileActionsReceived(NotifyMessage message)
@@ -1004,6 +1031,10 @@ public partial class RadialMenu : Control
                 list[4] = FamiliarEntry(false);
             else if (Fact("canCancelPolymorph"))
                 list[4] = new RadialEntry { Label = "Cancel Polymorph", Glyph = "cancel", Act = () => Session.Request("cancel-polymorph") };
+            // The player's home. The last free wedge, so it never moves one of the original's own entries: control,
+            // a familiar and a polymorph all take the same place and all outrank it (a player in another's body is not
+            // choosing where to live). Fork: docs/ and ForkHomes.
+            else if (list[4].Hidden) list[4] = HomeEntry();
         }
         else
         {
@@ -1176,6 +1207,29 @@ public partial class RadialMenu : Control
             return FixedRing((0, Choice(102, "Examine")), (2, Choice(0, "Disable Trap")),
                 (4, Choice(100, "Flag Trap")), (6, Choice(101, "Recover Trap")));
         });
+    }
+
+    /// <summary>
+    /// The door on the self ring: the player's own home. One wedge in three labels — "Make This Home" before one is
+    /// claimed, "Go Home" once there is one, "Leave Home" while the player stands in it — because the server decides
+    /// which applies and <see cref="OpenWinter.Game.Rules.ForkHomes.Enter"/> claims a home for a player that has none.
+    /// Two of the three send the same request on purpose: a player who has not been home yet and one who has both
+    /// want the door opened, and only the server knows which they are at the moment they click.
+    /// </summary>
+    RadialEntry HomeEntry()
+    {
+        if (_homeInside)
+            return new RadialEntry
+            {
+                Label = "Leave Home", Glyph = "exit", Detail = "Back to where you came in",
+                Act = () => Session.Request("home-leave"),
+            };
+        return new RadialEntry
+        {
+            Label = _homeOwned ? "Go Home" : "Make This Home", Glyph = "compass",
+            Detail = _homeOwned ? "Your own room, as you left it" : "Claim a home of your own",
+            Act = () => Session.Request("home-enter"),
+        };
     }
 
     internal static List<RadialEntry> FixedRing(params (int Direction, RadialEntry Entry)[] entries)
