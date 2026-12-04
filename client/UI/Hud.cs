@@ -19,7 +19,7 @@ public partial class Hud : CanvasLayer
     public Interaction Interaction = null!;
     public HudState State = null!;
     /// <summary>Menu actions (set by Main before the HUD enters the tree).</summary>
-    public Action? OpenCharacter, OpenInventory, OpenSpellbook, OpenJournal, OpenMap, Rest, OpenMenu, OpenLevelUp;
+    public Action? OpenCharacter, OpenInventory, OpenSpellbook, OpenJournal, OpenMap, Rest, OpenMenu, OpenLevelUp, OpenCraft;
 
     public PlayerFrame Player = null!;
     public PartyFrames Party = null!;
@@ -151,6 +151,7 @@ public partial class Hud : CanvasLayer
             ("spellbook", "Spellbook", "B", () => OpenSpellbook?.Invoke()),
             ("journal", "Journal", "J", () => OpenJournal?.Invoke()),
             ("map", "Map", "M", () => OpenMap?.Invoke()),
+            ("wand", "Crafting", "", () => OpenCraft?.Invoke()),
             ("rest", "Rest", "R", () => Rest?.Invoke()),
             ("menu", "Game menu", "Esc", () => OpenMenu?.Invoke()),
         ]);

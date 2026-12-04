@@ -49,6 +49,9 @@ public partial class EnchantWindow : Control
 
     public override void _ExitTree() => Session.NotifyReceived -= OnNotify;
 
+    /// <summary>The HUD's Crafting button: the page that leads to every kind of making (the server answers with "enchant-pick").</summary>
+    public void Open() => Session.Request("enchant-pick");
+
     static string KindName(string kind) => kind switch
     {
         "ArmsArmor" => UiLanguage.T("Arms and armor"), "Ring" => UiLanguage.T("Ring"), "Wondrous" => UiLanguage.T("Wondrous item"), _ => kind,
@@ -113,6 +116,7 @@ public partial class EnchantWindow : Control
         _item = 0; _chosen.Clear(); _quote = null; _type = -1;
         _mode = "item";
         Frame(UiLanguage.T("Choose an item"));
+        _left.AddChild(Ui.Button(UiLanguage.T("Make a potion, scroll or wand"), () => { Visible = false; Session.Request("craft"); }));
         _left.AddChild(Ui.Button(UiLanguage.T("Make a staff"), () => Session.Request("staff-open")));
         _left.AddChild(Ui.Button(UiLanguage.T("Make a construct"), () => Session.Request("construct-open")));
         _left.AddChild(Ui.Button(UiLanguage.T("Make a rod"), () => Session.Request("rod-open")));
