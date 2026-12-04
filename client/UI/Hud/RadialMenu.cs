@@ -134,7 +134,7 @@ public partial class RadialMenu : Control
     /// </summary>
     bool _homeOwned, _homeInside;
     /// <summary>Whether the player is a guest in somebody else's home, and whether they were already offered one.</summary>
-    bool _homeVisiting, _homeOffered, _homeNoticeShown;
+    bool _homeVisiting, _homeOffered;
     /// <summary>The players whose homes are open to this one, as the server last listed them (names).</summary>
     List<string> _homeVisit = [];
     int _homeAccess;
@@ -201,7 +201,7 @@ public partial class RadialMenu : Control
         Session.NotifyReceived += HomeStateReceived;
         Session.NotifyReceived += HomeFurnitureReceived;
         Session.NotifyReceived += HomeVisitReceived;
-        // Asked once on entering the world: a player with no home and no answer yet is offered one (HomeNotice).
+        // Asked once on entering the world, for the interface's first-entry notice and the door's label.
         Session.Request("home-state");
         TreeExiting += () =>
         {
@@ -513,12 +513,8 @@ public partial class RadialMenu : Control
         bool offered = data.ValueKind == JsonValueKind.Object && data.TryGetProperty("offered", out var off) && off.ValueKind == JsonValueKind.True;
         _homeOffered = offered;
         _homeVisiting = visiting;
-        // The first time in the world with no home and no answer: ask, once. The ring's door stays for later.
-        if (!_homeNoticeShown && !owned && !offered && !inside && !visiting)
-        {
-            _homeNoticeShown = true;
-            AddChild(new HomeNotice(Session));
-        }
+        // The first-entry notice belongs to the interface (HomeIntroNotice, tick-away in Settings); this only asks for the
+        // state on entry (the request in the constructor) so that notice has something to react to.
         if (owned == _homeOwned && inside == _homeInside && access == _homeAccess && style == _homeStyle) { if (IsOpen) Rebuild(); return; }
         _homeOwned = owned;
         _homeInside = inside;
