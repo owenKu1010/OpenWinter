@@ -22,6 +22,9 @@ public static class ItemCreation
         BlankPotion => CraftKind.Potion, BlankScroll => CraftKind.Scroll, BlankWand => CraftKind.Wand, _ => null,
     };
 
+    /// <summary>iprp_chargecost row of the spell property: a wand takes a charge a use (6), a potion or scroll is used up (1).</summary>
+    public static int UseValue(CraftKind kind) => kind == CraftKind.Wand ? 6 : 1;
+
     /// <summary>fork_spellcomp (Spell, Gold, XP): costly components of a spell; 0 when the table or the row is missing (J's SpellTable.ComponentGold/Xp, interface 133).</summary>
     public static (int Gold, int Xp) Components(World w, int spell)
     {
@@ -96,7 +99,7 @@ public static class ItemCreation
             var made = w.Inventory.CreateOn(resref, maker, 1, "");
             if (made == null) { w.Output?.SendMessage(maker, "The blank item can't be made into this."); return true; }
             made.Properties.RemoveAll(p => p.Type == ItemRules.PropCastSpell);
-            made.Properties.Add(new ItemProperty { Type = ItemRules.PropCastSpell, SubType = row, CostTable = 3, CostTableValue = 1, OnItem = true });
+            made.Properties.Add(new ItemProperty { Type = ItemRules.PropCastSpell, SubType = row, CostTable = 3, CostTableValue = UseValue(kind), OnItem = true });
             if (charges > 0) made.Charges = charges;
         }
         if (plan.Quote.Gold > 0) w.Inventory.ChangeGold(maker, -plan.Quote.Gold);

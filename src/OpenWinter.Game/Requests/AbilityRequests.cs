@@ -752,6 +752,8 @@ public static class AbilityRequests
             // The player's own radial and her familiar's NW ring offer Possess Familiar (associatesubmenus).
             canPossessFamiliar = AssociateService.Get(w, pc, AssociateService.Familiar, 1) is { } familiar && (o == pc || o == familiar)
                 && Players.FamiliarPossession.CanPossess(w, pc, familiar),
+            // The player's own radial offers Enchant (the enchanting page) when she has a feat for it.
+            canEnchant = o == pc && Rules.ItemEnchanting.CanTry(w, pc),
             familiar = AssociateService.Get(w, pc, AssociateService.Familiar, 1)?.Id ?? GameObject.InvalidId,
             // Party control (a fork addition): the player can take control of this companion of hers, or is controlling one.
             canControl = cr != null && Players.ForkPartyControl.Refusal(w, pc.Player, cr) == null,

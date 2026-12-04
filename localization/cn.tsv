@@ -4927,8 +4927,8 @@ Scroll	卷轴
 Wand	魔杖
 Wondrous item	奇物
 Arms and armor	武器护甲
-Rod	法杖
-Staff	长杖
+Rod	权杖
+Staff	法杖
 Ring	戒指
 Making a magic item	制作魔法物品
 The item is finished.	物品制作完成。
@@ -5844,3 +5844,59 @@ Full moon	满月
 Waning gibbous	亏凸月
 Last quarter	下弦月
 Waning crescent	残月
+Enchant an item	附魔物品
+Choose an item	选择物品
+Nothing you carry can be enchanted.	你身上没有可以附魔的物品。
+Pick the item to give more abilities.	选一件要加能力的物品。
+A weapon, armor or shield must be masterwork first; if it isn't, the work makes it so and you pay for that too.	武器、护甲和盾牌要先是精制品；还不是的话，制作时会一并精制，精制的费用另付。
+To add	要加的能力
+Nothing chosen yet. Pick a kind of ability on the left.	还没有选。从左边挑一种能力。
+Detail	细项
+Order	订制单
+Choose abilities to see the cost.	选好能力就能看到花费。
+Masterwork	精制
+ or 	 或 
+Needs each day: {0}	每天需要：{0}
+Start work	开始制作
+Enchant Item	附魔
+This item can't be enchanted.	这件物品不能附魔。
+The item has to be yours.	物品必须是你的。
+That item is already being worked on.	那件物品正在制作中。
+A ruined item can't be enchanted.	损毁的物品不能附魔。
+Choose at least one ability to add.	至少选一项要加的能力。
+These abilities need an enhancement bonus on the item first.	这些能力要求物品先有强化加值。
+The abilities add up to more than +{0}.	这些能力加起来超过 +{0}。
+Some of these abilities have no price in the book and can't be made.	其中有些能力原书没有定价，不能制作。
+A spell the new abilities need isn't at hand.	新能力需要的法术手头没有。
+The item being enchanted is gone.	要附魔的物品不见了。
+Ability strength	强度
+{0} days of work	{0} 天
+Make a staff	制作法杖
+Make a construct	制作构装生物
+Search spells	搜索法术
+You have no spell ready to put in a staff.	你没有可以放进法杖的现成法术。
+Spells in the staff	法杖里的法术
+Pick the spells on the left. Each one uses a charge; at half cost it takes two.	从左边挑法术。每个法术用一发；减半费用的法术每次用两发。
+Half cost	费用减半
+A construct is made like a magic item. The golem then takes your orders.	构装生物的制作和魔法物品一样；做好后魔像听你指挥。
+Flesh golem	血肉魔像
+Clay golem	黏土魔像
+Stone golem	石魔像
+Iron golem	铁魔像
+Choose at least one spell to put in the staff.	至少选一个要放进法杖的法术。
+A spell can go in a staff only once.	同一个法术只能放进法杖一次。
+You can't cast one of these spells.	其中有你施展不了的法术。
+The staff would need caster level {0}.	这支法杖需要施法者等级 {0}。
+Putting the body together needs a skill check of {0} (taking ten counts).	组装身体要通过 DC {0} 的技能检定（可以取 10）。
+A spell the staff needs isn't at hand.	法杖需要的法术手头没有。
+A spell the construct needs isn't at hand.	构装生物需要的法术手头没有。
+The construct is ready, but you have to be in an area to wake it.	构装生物做好了，但你得在场景里才能唤醒它。
+You have no room for another henchman: the construct stands free.	你的随从已满：构装生物自己站在一旁。
+The item could not be finished.	物品没能完成。
+Item work begun: {0} gold, {1} experience; it takes {2} days.	已开工：{0} 金币、{1} 经验值，要做 {2} 天。
+Item created: {0} gold, {1} experience.	物品已制成：{0} 金币、{1} 经验值。
+Not asked yet (the game has no such spell): {0}	暂不要求（游戏里还没有这些法术）：{0} 个
+Make a rod	制作权杖
+No rods can be made yet.	暂时没有可以制作的权杖。
+A rod is made like a magic item. What it does comes from the game's rod table.	权杖的制作和魔法物品一样；它的效果由游戏的权杖表决定。
+A spell the rod needs isn't at hand.	权杖需要的法术手头没有。
