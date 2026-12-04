@@ -172,6 +172,18 @@ public partial class DialogPanel
                     DrawLine(c + new Vector2(r * 0.22f, r * 0.22f), c + new Vector2(r * 0.32f, r * 0.12f), ember, w * 1.6f, true);
                     DrawLine(c + new Vector2(r * 0.3f, r * 0.3f), c + new Vector2(r * 0.4f, r * 0.2f), ember, w * 1.6f, true);
                     break;
+                case "options":
+                    // A compass rose: the handbook points the way to every choice.
+                    for (int i = 0; i < 8; i++)
+                    {
+                        float a = i * Mathf.Tau / 8 - Mathf.Pi / 2, len = i % 2 == 0 ? r * 0.78f : r * 0.42f;
+                        var tip = P(a, len);
+                        var l = P(a - 0.32f, r * 0.16f); var rr = P(a + 0.32f, r * 0.16f);
+                        DrawColoredPolygon(new[] { tip, l, c }, i % 2 == 0 ? main : main with { A = main.A * 0.6f });
+                        DrawColoredPolygon(new[] { tip, c, rr }, i % 2 == 0 ? ember : ember with { A = ember.A * 0.6f });
+                    }
+                    DrawCircle(c, r * 0.1f, ember);
+                    break;
                 case "vampire":
                     // A drop of blood under two fangs.
                     foreach (int side in new[] { -1, 1 })

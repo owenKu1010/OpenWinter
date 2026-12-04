@@ -713,6 +713,9 @@ public sealed partial class LevelSteps
     /// Class variants, alternate class features and substitution levels (fork_variant): a card each, "replaces" under the name.
     /// Several can be taken as long as they replace different features; a card that clashes with a taken one is greyed and says
     /// which feature both want. A substitution level takes the place of this class level (only one of them).
+    /// Request 417: the cards are grouped by kind (class variants, alternate class features, substitution levels, racial
+    /// substitution levels), each card carries how much of the book is played (all of it, part, only its marker feat), the most
+    /// complete come first and ones held back by an earlier choice last, and "only fully played" hides the rest.
     /// </summary>
     void VariantCards(VBoxContainer box, LevelPlanView plan, LevelChoice ch)
     {
@@ -721,6 +724,23 @@ public sealed partial class LevelSteps
         hint.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         box.AddChild(hint);
         bool Taken(LevelPlanView.VariantView v) => v.SubLevel ? ch.SubLevel == v.Label : ch.Variants.Contains(v.Label);
+
+        // How many of each grade, and the filter (a taken variant always stays in sight).
+        bool rated = plan.Variants.Any(v => v.RestoreRank < 3);
+        var groups = new List<(Control Heading, List<(LevelPlanView.VariantView V, SelectCard Card)> Cards)>();
+        if (rated)
+        {
+            var bar = Ui.HBox(12);
+            var onlyFull = new CheckBox { Text = UiLanguage.T("Only fully played"), ButtonPressed = VariantsOnlyFull, FocusMode = Control.FocusModeEnum.All };
+            onlyFull.TooltipText = UiLanguage.T("Hide the variants whose abilities are only partly made, or only marked.");
+            onlyFull.Toggled += on => { VariantsOnlyFull = on; Filter(); };
+            bar.AddChild(onlyFull);
+            foreach (int rank in new[] { 0, 1, 2 })
+                if (plan.Variants.Count(v => v.RestoreRank == rank) is int n and > 0)
+                    bar.AddChild(Chip.Create(UiLanguage.F("{0} {1}", RestoreName(rank), n), RestoreColor(rank), fontSize: 11, tooltip: RestoreWhy(rank)));
+            box.AddChild(bar);
+        }
+
         var cards = new List<(LevelPlanView.VariantView V, SelectCard Card)>();
         void Refresh()
         {
@@ -739,25 +759,67 @@ public sealed partial class LevelSteps
                 card.SubtitleLabel!.Text = string.Join('\n', new[] { kind, replaces, why ?? "" }.Where(t => t.Length > 0));
             }
         }
-        foreach (var v in plan.Variants)
+        void Filter()
         {
-            var card = SelectCard.Create(v.Name, " ", null, 0, pad: 10);
-            card.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-            card.TooltipText = v.Desc;
-            var shown = v;
-            card.Pressed += () =>
+            foreach (var (heading, list) in groups)
             {
-                if (card.Disabled) return;
-                if (shown.SubLevel) ch.SubLevel = ch.SubLevel == shown.Label ? "" : shown.Label;
-                else if (!ch.Variants.Remove(shown.Label)) ch.Variants.Add(shown.Label);
-                Refresh();
-                Changed?.Invoke();
-            };
-            cards.Add((v, card));
-            box.AddChild(card);
+                int shown = 0;
+                foreach (var (v, card) in list)
+                {
+                    card.Visible = !VariantsOnlyFull || v.RestoreRank == 0 || Taken(v);
+                    if (card.Visible) shown++;
+                }
+                heading.Visible = shown > 0;
+            }
+        }
+
+        string[] kinds = ["VARIANT", "ALT", "SUBLEVEL", "RACIAL"];
+        foreach (var group in plan.Variants.GroupBy(v => Array.IndexOf(kinds, v.Kind) is int i and >= 0 ? i : kinds.Length).OrderBy(g => g.Key))
+        {
+            var list = new List<(LevelPlanView.VariantView, SelectCard)>();
+            var heading = Ui.Text(group.Key switch
+            {
+                0 => "Class variants", 1 => "Alternate class features", 2 => "Substitution levels", 3 => "Racial substitution levels", _ => "Other variants",
+            }, Ui.TextStyle.Caption, Palette.AccentBright);
+            box.AddChild(heading);
+            // The most complete first; those an earlier level already rules out at the end.
+            foreach (var v in group.OrderBy(v => v.Blocked ? 1 : 0).ThenBy(v => v.RestoreRank).ThenBy(v => v.Name, StringComparer.CurrentCulture))
+            {
+                var card = SelectCard.Create(v.Name, " ", null, 0, pad: 10);
+                card.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+                card.TooltipText = v.Desc;
+                if (v.RestoreRank < 3) card.Trailing.AddChild(Chip.Create(RestoreName(v.RestoreRank), RestoreColor(v.RestoreRank), solid: v.RestoreRank == 0, tooltip: RestoreWhy(v.RestoreRank), fontSize: 11));
+                var shown = v;
+                card.Pressed += () =>
+                {
+                    if (card.Disabled) return;
+                    if (shown.SubLevel) ch.SubLevel = ch.SubLevel == shown.Label ? "" : shown.Label;
+                    else if (!ch.Variants.Remove(shown.Label)) ch.Variants.Add(shown.Label);
+                    Refresh();
+                    Filter();
+                    Changed?.Invoke();
+                };
+                cards.Add((v, card));
+                list.Add((v, card));
+                box.AddChild(card);
+            }
+            groups.Add((heading, list));
         }
         Refresh();
+        Filter();
     }
+
+    /// <summary>"Only fully played" stays as the player left it while the window is open.</summary>
+    static bool VariantsOnlyFull;
+
+    static string RestoreName(int rank) => UiLanguage.T(rank switch { 0 => "Fully played", 1 => "Partly played", _ => "Marker only" });
+    static Color RestoreColor(int rank) => rank switch { 0 => Palette.Success, 1 => Palette.Warning, _ => Palette.TextMuted };
+    static string RestoreWhy(int rank) => UiLanguage.T(rank switch
+    {
+        0 => "Every ability the book gives this variant is in the game.",
+        1 => "Some of its abilities are in the game; the description lists what isn't yet.",
+        _ => "Only its marker feat is given for now: the abilities themselves aren't in the game yet.",
+    });
 
     static int LevelAdj(ChargenEntry e) => e.Raw.TryGetProperty("levelAdj", out var adj) ? adj.GetInt32() : 0;
 

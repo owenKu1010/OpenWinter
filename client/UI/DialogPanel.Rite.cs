@@ -48,6 +48,7 @@ public partial class DialogPanel
         "heritage" => new(new Color("6fae5a"), new Color("0f1a0bf4"), new Color("d6f2c4")),
         "factotum" => new(new Color("c98d4a"), new Color("1d1309f4"), new Color("ffe0b8")),
         "vampire" => new(new Color("b2333d"), new Color("1c080af4"), new Color("ff9fa2")),
+        "options" => new(new Color("c9a46a"), new Color("17120cf4"), new Color("ffe6b8")),
         _ => new(Palette.Accent, new Color("15130ff4"), Palette.AccentBright),
     };
 
@@ -147,7 +148,7 @@ public partial class DialogPanel
             "binder" => "Pact magic", "incarnum" => "Incarnum", "maneuver" => "Martial discipline",
             "teleport" => "Teleportation", "shift" => "Shapeshifting",
             "divine" => "Divine gift", "psionic" => "Psionics", "exalted" => "Exalted vow", "forsaker" => "Forsaker",
-            "heritage" => "Racial heritage", "factotum" => "Factotum", "vampire" => "Template", _ => "Rite",
+            "heritage" => "Racial heritage", "factotum" => "Factotum", "vampire" => "Template", "options" => "Adventurer's handbook", _ => "Rite",
         });
         _riteSystem.AddThemeColorOverride("font_color", theme.Main);
         _riteName.Text = UiLanguage.T(_riteTitle);

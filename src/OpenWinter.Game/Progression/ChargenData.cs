@@ -355,6 +355,7 @@ public static class ChargenData
             {
                 label = v.Label, name = v.Name, desc = v.Desc, kind = v.Kind, level = v.Level, result = v.Result, on = v.On,
                 replaces = v.Replaces.Select(r => new { slot = r.Slot, name = r.Name }), excludes = v.Excludes,
+                restore = v.Restore,   // request 417: FULL / PART / NONE, "" when the table doesn't say
             }).ToArray(),
             castAdvance = p.CastAdvanceChoices.Count > 0 ? new { choices = p.CastAdvanceChoices, chosen = p.CastAdvance } : null,
             // A class raising one of each kind (ForkCastAdvance "2"): the divine half, sent as castAdvanceDivine (castAdvance is then the arcane half).

@@ -351,9 +351,11 @@ public sealed class LevelPlanView
     public bool HasSpells => Spells.Any(s => s.Needed) || CanSwapSpells;
     /// <summary>One class variant, alternate class feature or substitution level the level can take (the server's fork_variant offer).</summary>
     public sealed record VariantView(string Label, string Name, string Desc, string Kind, int Level, int Result,
-        List<(string Slot, string Name)> Replaces, List<string> Excludes)
+        List<(string Slot, string Name)> Replaces, List<string> Excludes, string Restore = "")
     {
         public bool SubLevel => Kind == "SUBLEVEL";
+        /// <summary>How much of the book is played (request 417): 0 all of it, 1 part, 2 only the marker feat, 3 not said.</summary>
+        public int RestoreRank => Restore switch { "FULL" => 0, "PART" => 1, "NONE" => 2, _ => 3 };
         /// <summary>The server held it back because of something taken earlier (ForkVariants.Conflict).</summary>
         public bool Blocked => Result != 1;
         /// <summary>The feature both want (or the variant that names the other), null when the two stack.</summary>
@@ -415,7 +417,7 @@ public sealed class LevelPlanView
                 if (x.TryGetProperty("excludes", out var xl) && xl.ValueKind == JsonValueKind.Array)
                     foreach (var r in xl.EnumerateArray()) exc.Add(r.GetString() ?? "");
                 v.Variants.Add(new VariantView(S("label"), S("name"), S("desc"), S("kind"), x.TryGetProperty("level", out var lv) ? lv.GetInt32() : 0,
-                    x.TryGetProperty("result", out var rs) ? rs.GetInt32() : 1, reps, exc));
+                    x.TryGetProperty("result", out var rs) ? rs.GetInt32() : 1, reps, exc, S("restore").ToUpperInvariant()));
             }
         v.CastAdvanceChosen = CastAdvance(p, "castAdvance", v.CastAdvanceChoices);
         v.CastAdvanceDivineChosen = CastAdvance(p, "castAdvanceDivine", v.CastAdvanceDivineChoices);

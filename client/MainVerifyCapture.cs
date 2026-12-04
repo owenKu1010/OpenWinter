@@ -32,6 +32,17 @@ public partial class Main
         Settings.Current.Gameplay.PauseOnFocusLoss = false;
         int Arg(string name, int fallback) => int.TryParse(_args.GetValueOrDefault(name), out var v) ? v : fallback;
         int race = Arg("verify-race", 6), cls = Arg("verify-class", 4), xp = Arg("verify-xp", 0);
+        // --verify-variants <folder>: that folder's fork_variant.2da and fork_vslot.2da stand in for the game's, in memory only
+        // (request 417: G11's merged tables with the Restore column, before they are built into the hak).
+        if (_args.TryGetValue("verify-variants", out var variantDir) && _server?.World is { } vw)
+        {
+            var src = new OpenWinter.Game.Persistence.MemorySource("verify-variants");
+            foreach (var t in new[] { "fork_variant", "fork_vslot" })
+                if (System.IO.File.Exists(System.IO.Path.Combine(variantDir, t + ".2da")))
+                    src.Set(OpenWinter.Aurora.Resources.ResKey.Of(t, OpenWinter.Aurora.Resources.ResType.TwoDA), System.IO.File.ReadAllBytes(System.IO.Path.Combine(variantDir, t + ".2da")));
+            vw.Resources.AddFirst(src); vw.Resources.ClearCaches();
+            GD.Print($"[verify] variants: tables from {variantDir}");
+        }
         async Task<bool> Until(Func<bool> ready, double seconds, string what)
         {
             var sw = Stopwatch.StartNew();
@@ -150,6 +161,7 @@ public partial class Main
             gen.GoTo(step);
             await Wait(1.2);
             await Shot(dir, $"{i++:00}_{step.ToString().ToLowerInvariant()}");
+            if (step == UI.CharGen.CharGenWindow.Step.Options && _args.ContainsKey("verify-variants")) await VerifyVariantCards(dir, gen);
             if (step == UI.CharGen.CharGenWindow.Step.Skills && _args.ContainsKey("verify-langs")) await VerifyLanguages(dir, gen);
         }
         gen.GoTo(UI.CharGen.CharGenWindow.Step.Details);
@@ -266,6 +278,8 @@ public partial class Main
         if (_args.ContainsKey("verify-fate")) await VerifyFate(dir);
         if (_args.ContainsKey("verify-rays")) await VerifyRays(dir);
         if (_args.ContainsKey("verify-speech")) await VerifySpeech(dir);
+        if (_args.ContainsKey("verify-eyes")) await VerifyEyes(dir);
+        if (_args.ContainsKey("verify-prcopt")) await VerifyPrcOptions(dir);
         GD.Print("[verify] done");
         return 0;
     }
@@ -495,6 +509,110 @@ public partial class Main
         await Wait(1.0);
         GD.Print($"[verify] speech: lie toggle off after sending {lie?.ButtonPressed == false}");
         await Shot(dir, "49_speech_sent");
+    }
+
+    /// <summary>
+    /// --verify-eyes: a beholder's eye-ray row (requests 183, 406). The local server sends the eye-rays notify as request 406
+    /// asks (MM 3.5's ten rays; one a stalk, one spent, two toward the front), then the row, an eye's tooltip, and one fired.
+    /// </summary>
+    async Task VerifyEyes(string dir)
+    {
+        if (_server?.World is not { } w || w.Get<OpenWinter.Game.Objects.Creature>(_session.ControlledId) is not { } pc) return;
+        (int Spell, string Name, int State)[] rays =
+        [
+            (15, "魅惑怪物", 1), (16, "魅惑人类", 1), (3111, "解离术", 1), (54, "恐惧术", -2), (56, "死亡一指", 1),
+            (-1, "石化术", 1), (433, "中度致伤术", 1), (165, "睡眠术", -1), (166, "缓慢术", 1), (-1, "心灵遥控", 1),
+        ];
+        w.Output?.Notify("eye-rays", pc, new
+        {
+            rays = rays.Select((r, i) => new { ray = i, spell = r.Spell, name = r.Name, state = r.State, feet = 150 }).ToList(),
+            arcs = new[] { 2, 0, 0, 1 },
+        }, pc);
+        await Wait(1.0);
+        if (Spellbook != null) Spellbook.Visible = false;   // an earlier step leaves it open over the quickbar
+        static Node? Find(Node n) => n is UI.EyeRayBar ? n : n.GetChildren().Select(Find).FirstOrDefault(x => x != null);
+        if (Find(GetTree().Root) is not UI.EyeRayBar bar) { GD.PrintErr("[verify] eyes: no bar"); return; }
+        GD.Print($"[verify] eyes: shown {bar.Visible}, {bar.Eyes.Count} eyes, ready {bar.Eyes.Count(e => e.State == 1)}");
+        await Shot(dir, "50_eyes");
+        await HoverAt(bar.GetGlobalRect().Position + new Vector2(2 * 44 + 20, 20));
+        await Wait(1.2);
+        await Shot(dir, "50_eyes_tip");
+        var other = _session.Objects.Values.OfType<Views.CreatureView>().FirstOrDefault(v => v.ObjectId != _session.ControlledId);
+        bar.Aim(2);
+        await Wait(0.3);
+        if (other != null) _interaction.Targeting?.Invoke(other, null);
+        GD.Print($"[verify] eyes: fired at {other?.ObjectId}, still aiming {_interaction.Targeting != null}");
+    }
+
+    /// <summary>--verify-prcopt: PRC8's options as the handbook (the HUD button's prc-options request), then the entry notice.</summary>
+    async Task VerifyPrcOptions(string dir)
+    {
+        if (Spellbook != null) Spellbook.Visible = false;
+        static Node? Find(Node n, Func<Node, bool> what) => what(n) ? n : n.GetChildren().Select(c => Find(c, what)).FirstOrDefault(x => x != null);
+        if (Find(GetTree().Root, n => n is UI.Hud) is not { } hud) return;
+        hud.GetNodeOrNull("PrcOptionsNotice")?.QueueFree();
+        SendRulesInfo(classic: false);
+        await Wait(0.5);
+        _session.Request("prc-options");
+        await Wait(2.5);
+        await Shot(dir, "51_prcopt");
+        if (Find(GetTree().Root, n => n is ScrollContainer sc && sc.GetParent() is VBoxContainer && sc.CustomMinimumSize.Y == 470) is ScrollContainer pages)
+        {
+            pages.ScrollVertical = 100000;
+            await Wait(0.5);
+            await Shot(dir, "51_prcopt_rules");
+            pages.ScrollVertical = 0;
+        }
+        GD.Print($"[verify] prcopt: rules-info {(UI.RulesInfo.Current is { } ri ? $"classic {ri.Classic}, {ri.Systems.Count} systems, {ri.Templates.Count} templates, LA {ri.La}" : "none")}");
+        var cards = Find(GetTree().Root, n => n is UI.OptionEmblem) != null;
+        GD.Print($"[verify] prcopt: handbook cards shown {cards}");
+        await HoverAt(new Vector2(640, 420));
+        await Wait(0.6);
+        await Shot(dir, "51_prcopt_hover");
+        SendRulesInfo(classic: true);
+        await Wait(0.5);
+        _session.Request("prc-options");
+        await Wait(2.5);
+        await Shot(dir, "51_prcopt_classic");
+        if (Find(GetTree().Root, n => n is UI.DialogPanel) is UI.DialogPanel open) open.Visible = false;   // the notice shows on entering, before any dialog
+        UI.PrcOptionsNotice.Show(_session, hud);
+        await Wait(1.0);
+        await Shot(dir, "51_prcopt_notice");
+    }
+
+    /// <summary>Request 417: the variant cards' grades and groups, then "only fully played".</summary>
+    async Task VerifyVariantCards(string dir, Node gen)
+    {
+        static IEnumerable<Node> All(Node n) => n.GetChildren().SelectMany(c => All(c).Prepend(c));
+        var chips = All(gen).OfType<Label>().Select(l => l.Text).Where(t => t is "完整还原" or "部分还原" or "仅标记").GroupBy(t => t).Select(g => $"{g.Key} {g.Count()}");
+        GD.Print($"[verify] variants: cards {All(gen).OfType<UI.Kit.SelectCard>().Count(c => c.IsVisibleInTree())}, tags {string.Join(", ", chips)}");
+        if (All(gen).OfType<CheckBox>().FirstOrDefault(b => b.Text == "只看完整还原") is not { } only) { GD.Print("[verify] variants: no filter box"); return; }
+        only.ButtonPressed = true;
+        await Wait(0.8);
+        GD.Print($"[verify] variants: after the filter {All(gen).OfType<UI.Kit.SelectCard>().Count(c => c.IsVisibleInTree())} cards");
+        await Shot(dir, "07_options_full");
+        only.ButtonPressed = false;
+        await Wait(0.5);
+    }
+
+    /// <summary>The rules-info notify request 414 asks for, from the local server's own ForkSystems (one side or the other for the shot).</summary>
+    void SendRulesInfo(bool classic)
+    {
+        if (_server?.World is not { } w || w.Get<OpenWinter.Game.Objects.Creature>(_session.ControlledId) is not { } pc) return;
+        var templates = pc.Locals.Strings.GetValueOrDefault(OpenWinter.Game.Rules.ForkTemplates.ListLocal, "")
+            .Split(';', StringSplitOptions.RemoveEmptyEntries).Select(l => new { label = l, name = l, la = 0 }).ToList();
+        if (templates.Count == 0) templates.Add(new { label = "HalfCelestial", name = "半天界生物", la = 1 });   // so the card has one to list
+        w.Output?.Notify("rules-info", pc, new
+        {
+            classic,
+            systems = OpenWinter.Game.Rules.ForkSystems.All(w).Select(s => new
+            {
+                code = s.Code, name = s.Name, desc = s.Description, on = !classic && w.SystemWanted(s.Code),
+                locked = w.SystemsLocked || w.SystemFixedByModule(s.Code), record = OpenWinter.Game.Rules.ForkSystems.Record(pc, s.Code),
+            }).ToList(),
+            templates,
+            la = new { total = OpenWinter.Game.Rules.ForkLevelAdjustment.Of(w, pc), pnp = !classic },
+        }, pc);
     }
 
     async Task VerifyFloat(string dir)

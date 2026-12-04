@@ -26,6 +26,7 @@ public partial class DialogPanel
     /// <summary>A rite's own layout for this step in <paramref name="into"/>; false when it has none.</summary>
     bool ShowRiteLayout(DialogMessage m, RiteTheme theme, VBoxContainer into)
     {
+        if (ShowOptionsHub(m, theme, into)) return true;   // PRC8's options, first page: the handbook
         var plain = m.Replies.Select(r => (r.Index, Raw: ParseReply(r.Text).Text)).ToList();
         if (_riteScript.Equals("true_gate_conv", StringComparison.OrdinalIgnoreCase)
             && plain.Count(r => Planes.Any(p => p.Members.Contains(r.Raw))) >= 4)

@@ -458,6 +458,8 @@ public sealed class GameplaySettings
     /// so a new release does not bring it back (not in RearmNotices).
     /// </summary>
     public bool HideHomeNotice { get; set; }
+    /// <summary>"Don't remind me again" on the PRC options notice shown on entering the game; for good, like the home notice.</summary>
+    public bool HidePrcOptionsNotice { get; set; }
     /// <summary>Fate's Proof (request 100) on the player's failed saves: a save can't wait to ask, so this standing answer is sent (fate-save).</summary>
     public bool FateSaveUse { get; set; } = true;
     /// <summary>DND3R 护甲/盾牌加值修正：装备基础 AC 与附魔合成一个护甲（盾牌）加值，同类型取最高。默认开，经典规则下不生效。</summary>

@@ -30,6 +30,7 @@ public static class PrcRites
         ["inv_imbueitemcon"] = "Imbue Item",
         ["inv_et_spellblst"] = "Spell blast: set the quick slots",
         ["inv_et_grblst"] = "Reaching blast: set the quick slots",
+        ["prc_switchesc"] = "PRC options",
         ["prc_scry_conv"] = "Scrying",
         ["prc_chngshp_conv"] = "Change shape",
         // The PRC conversations a class leans on every day (C, 12-04 inventory, priority 1): the binder's pacts, incarnum's
@@ -81,6 +82,7 @@ public static class PrcRites
         ["race_lifepthconv"] = "heritage", ["race_shfttrt_con"] = "heritage", ["race_spiritfkcon"] = "heritage",
         ["prc_fact_splconv"] = "factotum", ["prc_fact_sklconv"] = "factotum", ["prc_fact_cunconv"] = "factotum",
         ["tmp_c_halfvamp"] = "vampire",
+        ["prc_switchesc"] = "options",
     };
 
     static readonly Dictionary<uint, string> Shown = new();
@@ -159,6 +161,14 @@ public static class PrcRites
         pc.Locals.Ints["DynConv_AllowAbort"] = 0;
         pc.Locals.Strings[ScriptLocal] = script;
         return convo.Start(pc, pc, Base, true);
+    }
+
+    /// <summary>The client's PRC options button (the handbook, DialogPanel.Options): PRC8's options conversation, as its feat opens it.</summary>
+    [Requests.ClientRequest("prc-options")]
+    static void OptionsRequest(Requests.Request r)
+    {
+        if (r.Player is { HasPlayer: true } pc && w(r) is { } convo) Start(convo, pc, "prc_switchesc");
+        static Conversations.ConversationService? w(Requests.Request r) => r.World.Systems.OfType<Conversations.ConversationService>().FirstOrDefault();
     }
 
     /// <summary>Replies at or past this are a rite's choices by their place in ChoiceTokens (<see cref="Unpaged"/>).</summary>

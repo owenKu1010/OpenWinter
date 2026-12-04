@@ -162,6 +162,8 @@ public partial class Hud : CanvasLayer
             ("map", "Map", "M", () => OpenMap?.Invoke()),
             // The home door (HomeStatus): claim a home, go home or leave it; the radial ring's slot can be taken.
             ("home", "Home", "", () => _home.Act(Session)),
+            // PRC8's options as the handbook (DialogPanel.Options); its feat opens the same.
+            ("scroll", "PRC options", "", () => Session.Request("prc-options")),
             ("rest", "Rest", "R", () => Rest?.Invoke()),
             ("menu", "Game menu", "Esc", () => OpenMenu?.Invoke()),
         ]);

@@ -6113,3 +6113,71 @@ Use it on my failed saves too (they can't wait to ask)	豁免失败时也自动�
 Lie	说谎
 The language you speak in	你说话用的语言
 Say the next line as a lie: a Bluff check against those who hear it	下一句当作谎话说：对听到的人进行唬骗检定
+Eyes used this round	本轮已用的眼
+front side	前
+left side	左
+back side	后
+right side	右
+Eye ray	眼射线
+Eye ray {0}	眼射线 {0}
+Ready: a free action, once this round.	可以射：自由动作，本轮一次。
+This eye is a spellcasting stalk now.	这只眼已改成施法的法术柄。
+This eye has fired this round.	这只眼本轮已经射过。
+A stalk is still owed: choose which eye becomes one first.	还欠一只法术柄：先选好哪只眼改成法术柄。
+This eye can't fire.	这只眼现在不能射。
+Click, then pick a target (at most three eyes toward one side)	点一下再选目标（同一方向最多三只眼）
+Adventurer's handbook	冒险者手册
+PRC options	PRC 选项
+Companions	伙伴
+Your character	你的角色
+The road	旅途
+The table's rules	桌面规则
+Open the handbook	打开手册
+Buy and awaken a legacy weapon (Weapons of Legacy).	购买并唤醒一件传古武器。
+Buy scrolls, components and other common goods.	购买卷轴、材料等常用物品。
+Change PRC's switches: how its rules play in this game.	修改 PRC 的代码开关：这局游戏里规则怎么运作。
+Change your face, hair and body.	更改你的脸、发型和体型。
+Choose the cohort of a Hathran.	选择哈斯兰的随从。
+Choose which natural weapon strikes first.	选择先出手的主自然武器。
+Identify everything in your pack at once.	一次鉴定背包里所有物品。
+Join the Shadowlords of Teflammar, a prerequisite of that class.	加入泰伏岚阴影之王（该职业的前置条件）。
+Open it any time with the PRC options button at the bottom right, or with the PRC Options feat on your radial menu.	随时可以用右下角的「PRC 选项」按钮打开，或用径向菜单里的 PRC 选项专长。
+Other options: shapes, companions, spells and more.	其他选项：变身形态、伙伴、法术等。
+PRC8's options are in one handbook: templates and buying off level adjustment, cohorts, epic spells, a shop, identifying your pack, encounter areas, legacy weapons, your looks and the table's rules.	PRC8 的选项都收在这本手册里：模板与买断等级调整、随从、传奇法术、商店、鉴定背包、遭遇区域、传古武器、外貌，以及桌面规则。
+Pay experience to lower your level adjustment, as Unearthed Arcana allows.	花经验值降低你的等级调整。
+Recruit, dismiss and look after your cohorts.	招募、遣散和照看你的随从。
+Register this character as a cohort others can recruit with Leadership.	把这个角色登记为随从，让别人用领导力招募。
+Research, learn and forget epic spells, and set your contingencies.	研究、学习与遗忘传奇法术，设定预备触发。
+Take on a template such as half-celestial or lycanthrope: new powers, a level adjustment.	获得半天界生物、兽化人等模板：新能力，也有等级调整。
+Travel to an encounter area to fight for experience.	前往遭遇区域战斗获取经验。
+Wield a weapon in one hand or two, or a polearm.	设定单手、双手或长柄武器的持握方式。
+Wipe the PRC spellbook clean (testing).	清空 PRC 法术书（测试用）。
+Take on one of PRC8's templates, such as half-celestial or lycanthrope: new powers, a level adjustment.	获得 PRC8 的模板，如半天界生物、兽化人：新能力，也有等级调整。
+{0} (LA {1:+0;-0})	{0}（等级调整 {1:+0;-0}）
+Under the tabletop rules a template is chosen at creation or gained in play: a bite, a curse, a ritual. Yours: {0}.	桌面规则：模板在建角时选，或在冒险中得到（被咬、诅咒、仪式）。现有：{0}。
+Take on one of PRC8's templates (this game plays PRC8's templates).	获得 PRC8 的模板（本场用 PRC8 的模板系统）。
+Pay experience to lower your level adjustment, by PRC8's level adjustment table. Yours now: {0}.	花经验值降低等级调整，按 PRC8 的等级调整表。你现在：{0}。
+Pay experience to lower your level adjustment, as Unearthed Arcana allows; your race counts its tabletop number. Yours now: {0}.	花经验值降低等级调整，照《破译奥秘》；种族按原书数字算。你现在：{0}。
+This game plays the classic rules: every option here is PRC8's own.	本场用经典规则：这里每一项都是 PRC8 原本的做法。
+This game plays the tabletop rules (D&D 3.5): some options follow the books instead of PRC8. Tagged cards say which.	本场用桌面规则（D&D 3.5）：有些选项照原书而不是 PRC8，卡片角上的标签会写明。
+Played: {0}	本场：{0}
+the new version	新版
+PRC8's	PRC8 版
+ (the classic rules always play PRC8's)	（经典规则一律用 PRC8 版）
+ · locked for this game	 · 本场已锁定
+ · this character was made under {0}	 · 这个角色是按{0}建立的
+Tabletop	桌面
+New	新版
+Alternate class features	替代职业能力
+Substitution levels	替换等级
+Racial substitution levels	种族替换等级
+Other variants	其他变体
+{0} {1}	{0} {1}
+Fully played	完整还原
+Partly played	部分还原
+Marker only	仅标记
+Only fully played	只看完整还原
+Hide the variants whose abilities are only partly made, or only marked.	隐藏能力只做了一部分、或只有标记的变体。
+Every ability the book gives this variant is in the game.	原书给这个变体的能力，游戏里都有。
+Some of its abilities are in the game; the description lists what isn't yet.	部分能力已做进游戏；说明里列出还没做的。
+Only its marker feat is given for now: the abilities themselves aren't in the game yet.	目前只给标记专长，能力本身还没做进游戏。
