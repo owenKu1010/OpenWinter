@@ -5844,3 +5844,39 @@ Full moon	满月
 Waning gibbous	亏凸月
 Last quarter	下弦月
 Waning crescent	残月
+Lesser Metamagic Rod: Empower	次级超魔权杖：法术强效
+Metamagic Rod: Empower	超魔权杖：法术强效
+Greater Metamagic Rod: Empower	高等超魔权杖：法术强效
+Lesser Metamagic Rod: Enlarge	次级超魔权杖：法术延远
+Metamagic Rod: Enlarge	超魔权杖：法术延远
+Greater Metamagic Rod: Enlarge	高等超魔权杖：法术延远
+Lesser Metamagic Rod: Extend	次级超魔权杖：法术延时
+Metamagic Rod: Extend	超魔权杖：法术延时
+Greater Metamagic Rod: Extend	高等超魔权杖：法术延时
+Lesser Metamagic Rod: Maximize	次级超魔权杖：法术极效
+Metamagic Rod: Maximize	超魔权杖：法术极效
+Greater Metamagic Rod: Maximize	高等超魔权杖：法术极效
+Lesser Metamagic Rod: Quicken	次级超魔权杖：法术瞬发
+Metamagic Rod: Quicken	超魔权杖：法术瞬发
+Greater Metamagic Rod: Quicken	高等超魔权杖：法术瞬发
+Lesser Metamagic Rod: Silent	次级超魔权杖：法术默发
+Metamagic Rod: Silent	超魔权杖：法术默发
+Greater Metamagic Rod: Silent	高等超魔权杖：法术默发
+Lesser Metamagic Rod: Chaining	次级超魔权杖：法术链发
+Metamagic Rod: Chaining	超魔权杖：法术链发
+Greater Metamagic Rod: Chaining	高等超魔权杖：法术链发
+Lesser Metamagic Rod: Energy Substitution (acid)	次级超魔权杖：能量替换（酸）
+Metamagic Rod: Energy Substitution (acid)	超魔权杖：能量替换（酸）
+Greater Metamagic Rod: Energy Substitution (acid)	高等超魔权杖：能量替换（酸）
+Lesser Metamagic Rod: Energy Substitution (cold)	次级超魔权杖：能量替换（寒冷）
+Metamagic Rod: Energy Substitution (cold)	超魔权杖：能量替换（寒冷）
+Greater Metamagic Rod: Energy Substitution (cold)	高等超魔权杖：能量替换（寒冷）
+Lesser Metamagic Rod: Energy Substitution (electricity)	次级超魔权杖：能量替换（电）
+Metamagic Rod: Energy Substitution (electricity)	超魔权杖：能量替换（电）
+Greater Metamagic Rod: Energy Substitution (electricity)	高等超魔权杖：能量替换（电）
+Lesser Metamagic Rod: Energy Substitution (fire)	次级超魔权杖：能量替换（火）
+Metamagic Rod: Energy Substitution (fire)	超魔权杖：能量替换（火）
+Greater Metamagic Rod: Energy Substitution (fire)	高等超魔权杖：能量替换（火）
+Metamagic rods are for the tabletop rules.	超魔权杖只在桌面规则下使用
+Another metamagic rod is ready; use one at a time.	已有一支超魔权杖待命，一次只能用一支
+The rod is ready: your next spell takes its metamagic.	权杖已就绪：你的下一个法术会套上它的超魔

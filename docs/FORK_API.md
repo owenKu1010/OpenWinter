@@ -1855,6 +1855,8 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_NONLETHAL` | 累计的非致命伤害；同名**效果标签**＝这份伤害算非致命 |
 | `OW_NONLETHAL_SUB` | 非致命替换开关 |
 | `OW_SUDDEN_META` `OW_INSTANT_META` | 等着套到下一个法术的超魔 |
+| `OW_ROD` | 物品上：做出来的权杖＝`fork_rod` 行号＋1（需求 397），0 或没有＝不是 |
+| `OW_ROD_META` `OW_ROD_MAX` `OW_ROD_UNTIL` | 引擎写在生物身上：用过超魔权杖、等着套到下一个法术的超魔值、能用的最高法术环数、失效时刻（游戏秒）。脚本只读；一次只能有一支，60 秒内没用上就失效（用掉的次数不退） |
 | `OW_PSI_AUGMENT` | 每次灵能多花的点数 |
 | `OW_PSI_ML` `OW_PSI_LEVEL` `OW_PSI_AUGMENT_USED` | 引擎写给灵能脚本：显能者等级、位阶、实际强化 |
 | `OW_PSI_AUGMENT2` | 每次灵能第二种强化多花的点数 |
@@ -2275,6 +2277,7 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 | `fork_rays` | Spell Count From Every Max Touch Script Interval | 射线法术：几道射线、谁掷触碰攻击、打一道的脚本（F1） |
 | `fork_metamagic` | Meta Feat Cost Name | 新增的超魔（Meta 从 64 起） |
 | `fork_metacut` | Feat Meta Cut | 专长减少的超魔升阶 |
+| `fork_rod` | Key Name Price CasterLevel Spells Feats Props Effect Meta MaxLevel Uses | 权杖（需求 397）。每一行是一支能打造的权杖；引擎自带一张（`ForkRods.BuiltIn`：DMG p.236 的超魔权杖：强效、延远、延时、极效、瞬发、默发，加 MIC／完美奥术的链发与能量替换〔酸冷电火〕，每种次级／一般／高等，共 33 行），模组有同名表就用模组的。**只往后加行，不改号**。**物品整数 `OW_ROD` ＝ 本表行号 ＋ 1**（0＝不是做出来的权杖；读取时减 1）。权杖是 base 44 空杖（蓝图 `nw_wmgrd002`，属性清空）。Key 短名；Name 英文（走字串表翻译，数字则当 strref）；Price 市价；CasterLevel；Spells 前置法术 spells.2da 行号，逗号分隔，可空；Feats 前置专长（超魔权杖是对应的超魔专长，选填，打造流程可读可不读）；Props 打造后挂上的物品属性，格式 `type,sub,cost,costValue,param,paramValue`，多个用 `;` 隔开，可空（超魔权杖是「施法：独有能力」每日 3 次，让权杖能被「使用」）；Effect 引擎对这支权杖做的事，现在只有 `metamagic`，空＝只有 Props；Meta 超魔权杖给的 METAMAGIC 值（含带数字的，如能量替换）；MaxLevel 能用在几环以下的法术（次级 3、一般 6、高等 9）；Uses 每日次数（目前固定 3，写在 Props 里） |
 | `fork_metaquick` | Feat Meta | 有这个专长时，自发施法加上 Meta 里的超魔不再变成整轮动作（PnP 子规则「超魔」开着时；Meta 可多位相加） |
 | `fork_autometa` | Feat Meta MaxLevel | 免升阶的超魔 |
 | `fork_spellaccess` | Feat Column | 可学另一张法术表的法术 |
