@@ -50,6 +50,9 @@ public sealed class ForkPassive : IWorldSystem
         if (_world.Resources.TwoDA(ForkFeatGifts.Table).RowCount > 0)
             foreach (var c in _world.AllObjects.OfType<Creature>().ToList())
                 if (c.Area != null && !c.IsDead) ForkFeatGifts.Sync(_world, c);        // request 380: speeds and fast healing a feat gives
+        if (_world.Resources.TwoDA(ForkRage.Table).RowCount > 0)
+            foreach (var c in _world.AllObjects.OfType<Creature>().ToList())
+                if (c.Area != null && !c.IsDead) ForkRage.Sync(_world, c);               // request 380: a rage that lasts longer
         var table = _world.Resources.TwoDA(Table);
         if (table.RowCount == 0) return;
         bool tabletop = ForkRaceGaps.Tabletop(_world);
