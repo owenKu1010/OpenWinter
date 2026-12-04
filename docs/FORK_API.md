@@ -1797,6 +1797,9 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_NEAR_DAMAGE_SCRIPTS` | 生物字符串：挂上的旁人受伤脚本（需求 345），用 `OW_AddNearDamageScript` 改 |
 | `OW_NEAR_DAMAGE_RANGE` | 生物（浮点数）：旁人受伤脚本管多远，单位米，缺省 3.0（需求 345） |
 | `OW_NEAR_VICTIM` `OW_NEAR_DAMAGER` | 生物（对象）：旁人受伤脚本跑的时候，谁快受伤、谁打的；引擎设、跑完清，脚本只读（需求 345） |
+| `OW_FORM_ABILITY_USES_` `OW_FORM_ABILITY_USES_1` `OW_FORM_ABILITY_USES_2` `OW_FORM_ABILITY_USES_3` | 生物整数（只 PnP）：形态能力（`polymorph.2da` SPELL1／2／3 栏）剩几次（前缀 `OW_FORM_ABILITY_USES_` 加栏号）；有这个整数时，每次施放前先看，0 以下拒绝施放（提示“You can't use that ability now.”），放出去就减 1；没有＝不限。脚本自己在每天开始时设回 3（异变转移，需求 371；`ForkFormAbility.Allow`） |
+| `OW_ON_FORM_ABILITY` | 事件（NWNX 事件脚本，BEFORE 可跳过，只 PnP）：变形生物每次要施放形态能力时发，标签 COLUMN（1–3，SPELL 栏号）、SPELL（法术号）；脚本跳过＝拒绝施放，不扣次数（需求 371） |
+| `OW_FORM_ABILITY_DC` | 生物整数（只 PnP）：大于 0 时是形态能力的豁免 DC，取代法术自己的；异变转移的 10＋魅力调整值＋生命骰一半由脚本算好设进来（需求 371） |
 | `OW_FORM_ABILITIES_LOCKED` `OW_FORM_ABILITIES_ALLOWED` | 生物：整数 1（只 PnP）时，变形（`polymorph.2da`）后不能用形态的 SPELL1–3 能力，只有字符串 OW_FORM_ABILITIES_ALLOWED 里列的栏号（`1;3`）能用，别的当没有（灵域异变转移专长：原书「平常不能用所变形态的超自然能力」，专长每次变形放出一项；需求 345⑤，谁放、每天 3 次由脚本管，引擎只做闸门）。进存档 |
 | `OW_LOST_LEVELS` | 生物字符串：永久失去等级的纪录 `游戏小时:经验值;`（接口 308），用 `OW_RestoreLostLevel` 找回 |
 | `OW_SMITE` `OW_SMITE_EVIL` | 次数；1 对邪恶、−1 对善良的法术加 2d6 |
