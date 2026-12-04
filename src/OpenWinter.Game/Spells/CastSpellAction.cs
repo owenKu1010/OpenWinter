@@ -322,6 +322,7 @@ public sealed partial class CastSpellAction : GameAction
         if (Rules.ForkTimeStop.HeldFrom(target is Item { Area: null } carried ? world.Inventory.Owner(carried) : target, owner)) return Feedback(world, owner, Rules.ForkTimeStop.Refusal);
 
         if (FormAbility && (owner is not Creature formed || !Rules.EffectSystem.FormAbilities(world, formed).Contains(Spell))) return false;
+        if (FormAbility && !Rules.ForkFormAbility.Allow(world, (Creature)owner, Spell)) return Feedback(world, owner, "You can't use that ability now.");
         if (!Fake && !Cheat && FeatId < 0 && !IsItem && !FormAbility)
         {
             if (owner is not Creature c) return false;
@@ -612,7 +613,7 @@ public sealed partial class CastSpellAction : GameAction
             SpellId = Spell,
             CasterLevel = Math.Max(1, casterLevel),
             MetaMagic = slotMeta,
-            SaveDC = SaveDc > 0 ? SaveDc : cheat ? 13 + SpellTable.Innate(world, Spell) : -1,
+            SaveDC = SaveDc > 0 ? SaveDc : FormAbility && owner is Creature fc && Rules.ForkFormAbility.Dc(world, fc) is > 0 and var formDc ? formDc : cheat ? 13 + SpellTable.Innate(world, Spell) : -1,
             FeatId = FeatId,
             ClassType = cls,
             SpellLevel = level,
