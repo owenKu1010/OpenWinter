@@ -150,9 +150,12 @@ public class ItemEnchantingTests
     }
 
     [Fact]
-    public void WithoutARodTableNoRodsCanBeMade()
+    public void TheEnginesOwnRodsCanBeMadeAndAskForTheirMetamagicFeat()
     {
         var w = Make();
-        Assert.Empty(RodMaking.All(w));
+        var rods = RodMaking.All(w);
+        Assert.Equal(33, rods.Count);
+        Assert.All(rods, r => Assert.Equal(r.Row, rods.IndexOf(r)));
+        Assert.Contains(rods, r => r.Feats.Length > 0);
     }
 }

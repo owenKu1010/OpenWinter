@@ -14,7 +14,7 @@ public static class RodMaking
     public const string Table = "fork_rod", Local = "OW_ROD", Blueprint = "nw_wmgrd002";
     public const int RodBase = 44;
 
-    public sealed record Rod(int Row, string Key, string Name, int Price, int CasterLevel, int[] Spells, string Props);
+    public sealed record Rod(int Row, string Key, string Name, int Price, int CasterLevel, int[] Spells, string Props, int[] Feats);
 
     public static List<Rod> All(World w)
     {
@@ -26,9 +26,10 @@ public static class RodMaking
             {
                 if (t.IsEmpty(r, "Key")) continue;
                 var spells = t.Get(r, "Spells").Split(',', StringSplitOptions.RemoveEmptyEntries).Select(x => int.TryParse(x, out int n) ? n : -1).Where(n => n >= 0).ToArray();
+                var feats = t.Get(r, "Feats").Split(',', StringSplitOptions.RemoveEmptyEntries).Select(x => int.TryParse(x, out int n) ? n : -1).Where(n => n >= 0).ToArray();
                 string name = t.Get(r, "Name");
                 if (int.TryParse(name, out int strref)) name = w.Resources.TlkString(unchecked((uint)strref));
-                list.Add(new Rod(r, t.Get(r, "Key"), name, t.GetInt(r, "Price", 0), t.GetInt(r, "CasterLevel", 9), spells, t.IsEmpty(r, "Props") ? "" : t.Get(r, "Props")));
+                list.Add(new Rod(r, t.Get(r, "Key"), name, t.GetInt(r, "Price", 0), t.GetInt(r, "CasterLevel", 9), spells, t.IsEmpty(r, "Props") ? "" : t.Get(r, "Props"), feats));
             }
         }
         catch (Exception) { }   // no table: no rods
@@ -43,6 +44,7 @@ public static class RodMaking
         var why = new List<string>();
         var q = ItemCrafting.Cost(rod.Price, s);
         if (s.NeedFeat && !CreatureRules.HasFeat(w, maker, ItemCrafting.FeatRod)) why.Add("You don't have the feat to make this.");
+        if (s.NeedFeat && rod.Feats.Any(f => !CreatureRules.HasFeat(w, maker, f))) why.Add("You don't have the feat to make this.");
         int needCl = Math.Max(ItemCrafting.FeatCasterLevel(CraftKind.Rod), rod.CasterLevel);
         if (s.NeedCasterLevel && ItemEnchanting.MakerCasterLevel(w, maker) < needCl) why.Add($"This needs caster level {needCl}.");
         if (maker.Gold < q.Gold) why.Add($"You need {q.Gold} gold.");
