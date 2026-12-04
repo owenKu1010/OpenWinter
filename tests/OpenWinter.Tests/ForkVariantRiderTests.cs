@@ -17,7 +17,7 @@ public class ForkVariantRiderTests
 {
     const int Human = 6, Fighter = 4;
 
-    static (World, Creature) Make(bool classic = false, string replace = "****")
+    static (World, Creature) Make(bool classic = false, string replace = "****", int cls = Fighter)
     {
         var rm = ResMan.ForModule(TestData.Paths, Path.Combine(TestData.Config!.GameRoot, "data/nwm/Prelude.nwm"));
         var src = new MemorySource("variant riders");
@@ -25,14 +25,14 @@ public class ForkVariantRiderTests
         Set(ForkVariants.SlotTable, $"    Class Slot Name Kind Feats Levels\n0   {Fighter} PLAIN **** FEAT 100 1\n");
         Set(ForkVariants.VariantTable,
             "    Label Name Desc Class Kind Replaces Gives Races Excludes System Level Align Max Domain TrapSense Companion LeaveOnSave FoeStep FoeBoost FoeSkills CompanionRow ReplaceSpells PickTable PickGroup PickCount PickFree CompanionList\n" +
-            $"0   Rider **** **** {Fighter} ALT PLAIN **** **** **** **** 0 **** 0 **** 2 4:2+1;3:1 1 3 1 7 2 {replace} vpicks Rider 2 1 1;2\n" +
-            $"1   Plain **** **** {Fighter} ALT PLAIN **** **** **** **** 0 **** 0 **** **** **** **** **** **** **** **** **** **** **** **** **** ****\n");
+            $"0   Rider **** **** {cls} ALT PLAIN **** **** **** **** 0 **** 0 **** 2 4:2+1;3:1 1 3 1 7 2 {replace} vpicks Rider 2 1 1;2\n" +
+            $"1   Plain **** **** {cls} ALT PLAIN **** **** **** **** 0 **** 0 **** **** **** **** **** **** **** **** **** **** **** **** **** ****\n");
         Set("vpicks", "    Label FeatIndex GrantedOnLevel\n0   A 0 0\n1   B 1 1\n2   C 2 1\n");
         rm.AddFirst(src);
         rm.ClearCaches();
         var w = new World(rm);
         if (classic) w.Module.Locals.Ints[SkillSystem.ClassicRulesVariable] = 1;
-        var result = CharacterFactory.Build(w, ProgressionTests.Spec(w, Human, Fighter));
+        var result = CharacterFactory.Build(w, ProgressionTests.Spec(w, Human, cls));
         Assert.True(result.Ok, string.Join("; ", result.Errors));
         var c = w.Creatures.FromTemplate(Gff.Read(Gff.Write(result.Bic!, "BIC ")));
         w.Register(c);
@@ -128,5 +128,18 @@ public class ForkVariantRiderTests
         var (cw, cc) = Make(classic: true);
         cc.Locals.Strings[ForkVariants.Local + Fighter] = "Rider";
         Assert.Empty(ForkPickGroups.For(cw, cc, Fighter, 1));
+    }
+
+    [DataFact]
+    public void AVariantsCompanionListAndFixedRowGoThroughALevelUp()
+    {
+        const int Druid = 3;
+        var (w, c) = Make(cls: Druid);
+        c.Locals.Strings[ForkVariants.Local + Druid] = "Rider";                           // CompanionList 1;2 and CompanionRow 7 (the row wins)
+        var plan = ProgressionRules.Plan(w, c, new LevelChoice { Class = Druid, Companion = 1 }, player: false, checkVariables: false);
+        Assert.True(plan.PickCompanion);
+        Assert.Contains(plan.Errors, e => e.Message == "Its variant fixes the animal companion.");
+        c.Locals.Strings[ForkVariants.Local + Druid] = "Plain";
+        Assert.Empty(ProgressionRules.Plan(w, c, new LevelChoice { Class = Druid, Companion = 1 }, player: false, checkVariables: false).CompanionList);
     }
 }
