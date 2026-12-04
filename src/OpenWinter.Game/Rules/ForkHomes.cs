@@ -127,12 +127,21 @@ public static class ForkHomes
     public const string OW_HOME_FULL = "Your home has no room for more furniture.";
 
     /// <summary>To a player trying to set furniture down, or take it up, anywhere but in their own home.</summary>
+    /// <summary>To a player trying to take up a chest or cupboard that still has things in it.</summary>
+    public const string OW_HOME_NOT_EMPTY = "Empty it before you put it away.";
+
+    /// <summary>To a player whose room was rebuilt from the module's current template.</summary>
+    public const string OW_HOME_REFURBISHED = "Your room is rebuilt; the furniture and what was stored are in your pack.";
+
+    /// <summary>To a player who cannot rebuild the room now.</summary>
+    public const string OW_HOME_REFURBISH_BUSY = "Your room cannot be rebuilt while others are in it.";
+
     public const string OW_HOME_NOT_HERE = "Furniture can only be moved in your own home.";
 
     /// <summary>
     /// How many pieces of furniture one home holds, so a home that is saved whole stays a size the campaign database can
-    /// carry. The area's integer local <see cref="LimitLocal"/> overrides it for one home (a module may give a big house
-    /// a bigger allowance).
+    /// carry. The area's integer local <see cref="LimitLocal"/> overrides it for one home, and the optional Limit column of
+    /// the styles table (<see cref="StylesTable"/>) gives a big house a bigger allowance than a small one.
     /// </summary>
     public const int MaxFurniture = 200;
     public const string LimitLocal = "OW_HOME_LIMIT";
@@ -148,6 +157,13 @@ public static class ForkHomes
     public static bool Claim(World w, Creature c, string style = "")
     {
         if (Owned(w, c)) return false;
+        // A module with no home area to copy has no homes: claiming would leave a record that makes the door read "Go Home"
+        // for a room that can never open.
+        if (!Styles(w).Any(style => w.Resources.Contains(style, ResType.Are)))
+        {
+            Tell(w, c, OW_HOME_NONE);
+            return false;
+        }
         CampaignDatabase.Set(w, Campaign, Name, c, CampaignDatabase.TypeString, (q, i) => q.BindText(i, ""));
         Use(w, c, style);
         Tell(w, c, OW_HOME_CLAIMED);
@@ -450,7 +466,7 @@ public static class ForkHomes
         if (!Owns(w, c, area)) { Tell(w, c, OW_HOME_NOT_HERE); return false; }
         if ((at.Position - c.Position).Length() > Reach) return false;
         if (!Inside(area, at.Position)) return false;
-        if (Count(area) >= Limit(area)) { Tell(w, c, OW_HOME_FULL); return false; }
+        if (Count(area) >= Limit(w, area)) { Tell(w, c, OW_HOME_FULL); return false; }
         if (w.Resources.ReadGff(resref, ResType.Utp) is not { } utp) return false;
         if (ObjectSerializer.Deserialize(w, utp, "UTP", at, null, loadObjectState: true) is not Placeable piece) return false;
         piece.Tag = item.Tag.StartsWith(FurnishTag, StringComparison.OrdinalIgnoreCase) ? item.Tag : FurnishTag + item.ResRef;
@@ -478,6 +494,12 @@ public static class ForkHomes
             Tell(w, c, OW_HOME_NOT_HERE);
             return false;
         }
+        // A chest or a cupboard keeps what is in it: taking it up would destroy the contents with the placeable.
+        if (piece.HasInventory && piece.Inventory.Count > 0)
+        {
+            Tell(w, c, OW_HOME_NOT_EMPTY);
+            return false;
+        }
         if (w.Items.FromBlueprint(resref) is not { } item) return false;
         if (!ObjectSerializer.GiveItem(w, c, item)) { w.Destroy(item); return false; }
         w.Destroy(piece);
@@ -502,6 +524,70 @@ public static class ForkHomes
     }
 
     /// <summary>
+    /// Rebuilds the player's home from the module's current template (<paramref name="style"/> picks which, else the one
+    /// they have): every piece of furniture goes back into the pack as its item, and what the store box held goes with it,
+    /// then the room is closed, its record cleared and a fresh copy opened. A pack has no size limit here, so nothing needs
+    /// to be left behind. Refused while anyone else is in the room. False when the player is not in their own home.
+    /// </summary>
+    public static bool Refurbish(World w, Creature c, string style = "")
+    {
+        if (c.Area is not { } home || !Owns(w, c, home)) return false;
+        if (home.Objects.OfType<Creature>().Any(o => o.IsPC && o != c && !o.IsDestroyed))
+        {
+            Tell(w, c, OW_HOME_REFURBISH_BUSY);
+            return false;
+        }
+        foreach (var piece in home.ObjectsOf<Placeable>().Where(p => p.HasInventory && p.Inventory.Count > 0).ToList())
+            foreach (var held in piece.Inventory.ToList())
+            {
+                piece.Inventory.Remove(held);
+                if (!ObjectSerializer.GiveItem(w, c, held)) { piece.Inventory.Add(held); return false; }
+            }
+        foreach (var piece in home.ObjectsOf<Placeable>().Where(IsFurniture).ToList())
+            if (w.Items.FromBlueprint(ItemOf(piece)) is { } item)
+            {
+                if (!ObjectSerializer.GiveItem(w, c, item)) { w.Destroy(item); return false; }
+                w.Destroy(piece);
+            }
+        // Out of the old room, then it is closed and forgotten; Enter builds the new one the way it builds a first home.
+        Location? back = Back(w, c) ?? ModuleEntry(w);
+        if (c.Locals.Locations.Remove(BackLocal)) c.Locals.Touch(BackLocal);
+        ActionQueues.Clear(w, c);
+        Movement.Stop(c);
+        if (back is { } dest) w.Jump(c, dest);
+        AreaInstancing.Destroy(w, home);
+        CampaignDatabase.Set(w, Campaign, Name, c, CampaignDatabase.TypeString, (q, i) => q.BindText(i, ""));
+        Use(w, c, style);
+        if (Enter(w, c) == null) return false;
+        Tell(w, c, OW_HOME_REFURBISHED);
+        return true;
+    }
+
+    /// <summary>
+    /// The players whose homes the guest may step into right now: the home is standing open and its access lets the guest
+    /// stay. Offered by name; a visit never opens a home that is closed.
+    /// </summary>
+    public static List<Creature> Visitable(World w, Creature guest)
+    {
+        var list = new List<Creature>();
+        foreach (var home in w.Areas)
+            if (Owner(home).Length > 0 && OwnerOf(w, home) is { } owner && owner != guest && MayStay(w, home, guest))
+                list.Add(owner);
+        return list;
+    }
+
+    /// <summary>The campaign column remembering that the player has been asked whether to take a home.</summary>
+    public const string OfferedName = "home_offered";
+
+    /// <summary>Whether the player has already been offered a home (took it or said later).</summary>
+    public static bool Offered(World w, Creature c) =>
+        CampaignDatabase.Get(w, Campaign, OfferedName, c, CampaignDatabase.TypeString, v => v.Text(), "") == "1";
+
+    /// <summary>Remembers the offer was made, so the player is not asked again on every login.</summary>
+    public static void MarkOffered(World w, Creature c) =>
+        CampaignDatabase.Set(w, Campaign, OfferedName, c, CampaignDatabase.TypeString, (q, i) => q.BindText(i, "1"));
+
+    /// <summary>
     /// The pieces of furniture standing in the player's own home; empty when they are somewhere else. A piece aimed at
     /// and set down can end up behind the player, so the ring lists them to walk back to.
     /// </summary>
@@ -514,8 +600,17 @@ public static class ForkHomes
     static int Count(Area home) => home.ObjectsOf<Placeable>().Count(IsFurniture);
 
     /// <summary>How many pieces the home may hold: its own allowance, else <see cref="MaxFurniture"/>.</summary>
-    public static int Limit(Area home) =>
-        home.Locals.Ints.TryGetValue(LimitLocal, out int own) && own > 0 ? own : MaxFurniture;
+    public static int Limit(World w, Area home)
+    {
+        if (home.Locals.Ints.TryGetValue(LimitLocal, out int own) && own > 0) return own;
+        // A big house holds more than a bedsit: the styles table's optional Limit column, by the area the home is a copy of.
+        if (w.Resources.TwoDA(StylesTable) is { } table)
+            for (int row = 0; row < table.RowCount; row++)
+                if (table.Get(row, "Home").Trim().Equals(home.SourceResRef, StringComparison.OrdinalIgnoreCase)
+                    && int.TryParse(table.Get(row, "Limit"), out int styled) && styled > 0)
+                    return styled;
+        return MaxFurniture;
+    }
 
     /// <summary>Whether a spot is within the area's tiles (ten metres to a tile), not out in the void around it.</summary>
     static bool Inside(Area area, Vector3 at) =>
@@ -537,8 +632,12 @@ public static class ForkHomes
     static void Keep(World w, Creature c, string json)
     {
         string playerId = CampaignDatabase.PlayerId(w, c);
+        // A second broken record does not overwrite the first: the later ones are kept as home_broken_2, _3...
+        string name = Broken;
+        for (int n = 2; CampaignDatabase.Get(w, Campaign, name, c, CampaignDatabase.TypeString, v => v.Text(), null) != null; n++)
+            name = Broken + "_" + n;
         if (playerId.Length > 0)
-            CampaignDatabase.Write(w, Campaign, Broken, playerId, CampaignDatabase.TypeString,
+            CampaignDatabase.Write(w, Campaign, name, playerId, CampaignDatabase.TypeString,
                 (q, i) => q.BindText(i, json));
         Tell(w, c, OW_HOME_BROKEN);
     }

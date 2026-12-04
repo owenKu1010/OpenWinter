@@ -127,13 +127,44 @@ static class HomeRequests
         Send(request.World, request.Player);
     }
 
+    /// <summary>Rebuilds the player's own room from the module's current template; the furniture comes back to the pack.</summary>
+    [ClientRequest("home-refurbish")]
+    static void Refurbish(Request request)
+    {
+        if (!ActionQueues.Accepts(request.Player)) return;
+        ForkHomes.Refurbish(request.World, request.Player, request.Str("style"));
+        Send(request.World, request.Player);
+    }
+
+    /// <summary>The player answered the first-time offer of a home (either way): it is not asked again.</summary>
+    [ClientRequest("home-offered")]
+    static void Offered(Request request)
+    {
+        ForkHomes.MarkOffered(request.World, request.Player);
+        Send(request.World, request.Player);
+    }
+
+    /// <summary>Who has a home standing open to the player (<c>{visit: [name]}</c>), for the "Visit" list.</summary>
+    [ClientRequest("home-visitable")]
+    static void Visitable(Request request)
+    {
+        request.World.Output?.Notify("home-visitable", request.Player, new
+        {
+            visit = ForkHomes.Visitable(request.World, request.Player)
+                .Select(o => request.World.Output is GameServer ? o.Player?.PlayerName ?? "" : "")
+                .Where(n => n.Length > 0).ToList(),
+        }, request.Player);
+    }
+
     static void Send(World world, Creature player) =>
         world.Output?.Notify("home-state", player, new
         {
             owned = ForkHomes.Owned(world, player),
             inside = ForkHomes.Owns(world, player, player.Area),
+            visiting = player.Area is { } here && ForkHomes.Owner(here).Length > 0 && !ForkHomes.Owns(world, player, here),
             access = ForkHomes.Access(ForkHomes.Of(world, player)),
             styles = ForkHomes.Styles(world),
             style = ForkHomes.Style(world, player),
+            offered = ForkHomes.Offered(world, player),
         }, player);
 }

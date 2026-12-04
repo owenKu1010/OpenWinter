@@ -528,7 +528,7 @@ public class ForkHomesTests : IDisposable
         Assert.Contains(third, pc.Inventory);
         Assert.Equal(2, ForkHomes.Furniture(world, pc).Count);
         home.Locals.Ints.Remove(ForkHomes.LimitLocal);
-        Assert.Equal(ForkHomes.MaxFurniture, ForkHomes.Limit(home));
+        Assert.Equal(ForkHomes.MaxFurniture, ForkHomes.Limit(world, home));
     }
 
     [Fact]
@@ -590,5 +590,84 @@ public class ForkHomesTests : IDisposable
         var back = ForkHomes.Enter(next, again)!;
         var saved = Assert.Single(back.ObjectsOf<Placeable>(), p => ForkHomes.IsFurniture(p));
         Assert.True(MathF.Abs(saved.FacingDegrees - 123f) < 0.01f, $"came back turned to {saved.FacingDegrees}");
+    }
+
+    [Fact]
+    public void RefurbishingGivesTheFurnitureBackAndOpensAFreshRoom()
+    {
+        var world = NewWorld();
+        var pc = Player(world, "hero");
+        var (home, chair) = FurnishedHome(world, pc, this);
+        // Something was left in the store box too.
+        var box = Assert.Single(home.ObjectsOf<Placeable>(), p => p.Tag == ForkHomes.StoreTag);
+        var stored = world.Items.FromBlueprint(Chair)!;
+        world.Register(stored);
+        Assert.True(ObjectSerializer.GiveItem(world, box, stored));
+        var before = pc.Inventory.Count;
+
+        Assert.True(ForkHomes.Refurbish(world, pc));
+
+        Assert.True(home.IsDestroyed);
+        var fresh = pc.Area!;
+        Assert.NotEqual(home.Id, fresh.Id);
+        Assert.True(ForkHomes.Owns(world, pc, fresh));
+        Assert.Empty(ForkHomes.Furniture(world, pc));
+        Assert.Equal(before + 2, pc.Inventory.Count);   // the chair, and what the box held
+        Assert.Single(fresh.ObjectsOf<Placeable>(), p => p.Tag == ForkHomes.StoreTag);
+    }
+
+    [Fact]
+    public void RefurbishingWaitsUntilTheRoomIsEmptyOfGuests()
+    {
+        var world = NewWorld();
+        var owner = Player(world, "owner");
+        var (home, _) = FurnishedHome(world, owner, this);
+        Assert.True(ForkHomes.SetAccess(world, owner, ForkHomes.AccessOpen));
+        Assert.True(ForkHomes.Visit(world, Player(world, "guest"), owner));
+
+        Assert.False(ForkHomes.Refurbish(world, owner));
+        Assert.False(home.IsDestroyed);
+        Assert.Single(ForkHomes.Furniture(world, owner));
+    }
+
+    [Fact]
+    public void AChestStillHoldingThingsIsNotPutAwayAndLosesNothing()
+    {
+        var world = NewWorld();
+        var pc = Player(world, "hero");
+        var (home, chair) = FurnishedHome(world, pc, this);
+        // A furniture piece that has an inventory (the test chair is made into a cupboard).
+        chair.HasInventory = true;
+        var thing = world.Items.FromBlueprint(Chair)!;
+        world.Register(thing);
+        Assert.True(ObjectSerializer.GiveItem(world, chair, thing));
+
+        Assert.False(ForkHomes.Retrieve(world, pc, chair));
+        Assert.False(chair.IsDestroyed);
+        chair.Inventory.Remove(thing);
+        Assert.True(ForkHomes.Retrieve(world, pc, chair));
+    }
+
+    [Fact]
+    public void OnlyOpenHomesOfOnlinePlayersAreOfferedToVisit()
+    {
+        var world = NewWorld();
+        var owner = Player(world, "owner");
+        ForkHomes.Enter(world, owner);
+        var guest = Player(world, "guest");
+        Assert.Empty(ForkHomes.Visitable(world, guest));
+        Assert.True(ForkHomes.SetAccess(world, owner, ForkHomes.AccessOpen));
+        Assert.Equal([owner], ForkHomes.Visitable(world, guest));
+    }
+
+    [Fact]
+    public void ThePlayerIsOfferedAHomeOnceAndNotAskedAgain()
+    {
+        var world = NewWorld();
+        var pc = Player(world, "hero");
+        Assert.False(ForkHomes.Offered(world, pc));
+        ForkHomes.MarkOffered(world, pc);
+        Assert.True(ForkHomes.Offered(world, pc));
+        Assert.False(ForkHomes.Owned(world, pc));   // declining takes no home
     }
 }

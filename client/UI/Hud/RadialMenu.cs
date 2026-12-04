@@ -133,6 +133,10 @@ public partial class RadialMenu : Control
     /// (<see cref="OpenWinter.Game.Rules.ForkHomes"/>); this is the last word it sent.
     /// </summary>
     bool _homeOwned, _homeInside;
+    /// <summary>Whether the player is a guest in somebody else's home, and whether they were already offered one.</summary>
+    bool _homeVisiting, _homeOffered, _homeNoticeShown;
+    /// <summary>The players whose homes are open to this one, as the server last listed them (names).</summary>
+    List<string> _homeVisit = [];
     int _homeAccess;
     /// <summary>The home styles the module offers (area blueprints), and the one this player's home is a copy of.</summary>
     List<string> _homeStyles = [];
@@ -196,6 +200,9 @@ public partial class RadialMenu : Control
         Session.NotifyReceived += TileActionsReceived;
         Session.NotifyReceived += HomeStateReceived;
         Session.NotifyReceived += HomeFurnitureReceived;
+        Session.NotifyReceived += HomeVisitReceived;
+        // Asked once on entering the world: a player with no home and no answer yet is offered one (HomeNotice).
+        Session.Request("home-state");
         TreeExiting += () =>
         {
             Session.DialogReceived -= CloseForDialog;
@@ -204,6 +211,7 @@ public partial class RadialMenu : Control
             Session.NotifyReceived -= TileActionsReceived;
             Session.NotifyReceived -= HomeStateReceived;
             Session.NotifyReceived -= HomeFurnitureReceived;
+            Session.NotifyReceived -= HomeVisitReceived;
         };
         TreeExiting += ClearInventoryContext;
         _book.Changed += () => { if (IsOpen) Rebuild(); };
@@ -232,7 +240,7 @@ public partial class RadialMenu : Control
         if (_centre != at) RecenterPointer();
         Preview = [];
         _book.Refresh(target.ObjectId);
-        if (self) Session.Request("home-state");
+        if (self) { Session.Request("home-state"); Session.Request("home-visitable"); }
         if (self && _homeInside) Session.Request("home-furniture");
         if (Session.Content != null && _book.Spells.Count == 0) Session.Request("spellbook");
         _hover = -1;
@@ -501,7 +509,17 @@ public partial class RadialMenu : Control
         if (data.ValueKind == JsonValueKind.Object && data.TryGetProperty("styles", out var list) && list.ValueKind == JsonValueKind.Array)
             foreach (var one in list.EnumerateArray())
                 if (one.ValueKind == JsonValueKind.String && one.GetString() is { Length: > 0 } name) styles.Add(name);
-        if (owned == _homeOwned && inside == _homeInside && access == _homeAccess && style == _homeStyle) return;
+        bool visiting = data.ValueKind == JsonValueKind.Object && data.TryGetProperty("visiting", out var v) && v.ValueKind == JsonValueKind.True;
+        bool offered = data.ValueKind == JsonValueKind.Object && data.TryGetProperty("offered", out var off) && off.ValueKind == JsonValueKind.True;
+        _homeOffered = offered;
+        _homeVisiting = visiting;
+        // The first time in the world with no home and no answer: ask, once. The ring's door stays for later.
+        if (!_homeNoticeShown && !owned && !offered && !inside && !visiting)
+        {
+            _homeNoticeShown = true;
+            AddChild(new HomeNotice(Session));
+        }
+        if (owned == _homeOwned && inside == _homeInside && access == _homeAccess && style == _homeStyle) { if (IsOpen) Rebuild(); return; }
         _homeOwned = owned;
         _homeInside = inside;
         _homeAccess = access;
@@ -514,6 +532,20 @@ public partial class RadialMenu : Control
     /// What stands in the home, as the server last listed it: name and where. Rebuilding when the ring is open is what
     /// makes "Furniture" appear as soon as the answer arrives, since the ring asks on opening.
     /// </summary>
+    /// <summary>Whose homes stand open to this player (<c>{visit: [name]}</c>): the "Visit" list.</summary>
+    void HomeVisitReceived(NotifyMessage message)
+    {
+        if (message.Kind != "home-visitable" || message.Subject != Session.ControlledId) return;
+        using var doc = JsonDocument.Parse(message.Json);
+        var names = new List<string>();
+        if (doc.RootElement.ValueKind == JsonValueKind.Object
+            && doc.RootElement.TryGetProperty("visit", out var found) && found.ValueKind == JsonValueKind.Array)
+            foreach (var one in found.EnumerateArray())
+                if (one.ValueKind == JsonValueKind.String && one.GetString() is { Length: > 0 } name) names.Add(name);
+        _homeVisit = names;
+        if (IsOpen) Rebuild();
+    }
+
     void HomeFurnitureReceived(NotifyMessage message)
     {
         if (message.Kind != "home-furniture" || message.Subject != Session.ControlledId) return;
@@ -1281,12 +1313,26 @@ public partial class RadialMenu : Control
     /// </summary>
     RadialEntry HomeEntry()
     {
-        if (_homeInside)
+        if (_homeInside || _homeVisiting)
             return new RadialEntry
             {
                 Label = "Leave Home", Glyph = "exit", Detail = "Back to where you came in",
                 Act = () => Session.Request("home-leave"),
             };
+        // Homes open to this player: the door becomes a small ring, the way in beside the list of whom to visit.
+        if (_homeVisit.Count > 0)
+            return Category("Home", "compass", () =>
+            [
+                _homeOwned || _homeStyles.Count <= 1
+                    ? new RadialEntry
+                    {
+                        Label = _homeOwned ? "Go Home" : "Make This Home", Glyph = "compass",
+                        Detail = _homeOwned ? "Your own room, as you left it" : "Claim a home of your own",
+                        Act = () => Session.Request("home-enter"),
+                    }
+                    : Category("Home", "compass", HomePickRing),
+                Category("Visit", "compass", VisitRing),
+            ]);
         // More than one style on offer and no home yet: a player picks which one rather than being handed the first.
         if (!_homeOwned && _homeStyles.Count > 1) return Category("Home", "compass", HomePickRing);
         return new RadialEntry
@@ -1331,8 +1377,27 @@ public partial class RadialMenu : Control
         };
         // A piece is aimed at and can land behind the player: the list is how one walks back to it.
         if (_homeFurniture.Count > 0) ring.Add(Category("Furniture", "chest", FurnitureRing));
+        ring.Add(Category("Rebuild Room", "chest", RefurbishRing));
         return ring;
     }
+
+    /// <summary>Players whose homes are open to this one; the server checks it again when the visit is made.</summary>
+    List<RadialEntry> VisitRing() =>
+        _homeVisit.Select(name => new RadialEntry
+        {
+            Label = name, Glyph = "compass", Detail = "Visit their home",
+            Act = () => Session.Request("home-visit", new { owner = name }),
+        }).ToList();
+
+    /// <summary>Rebuilding the room empties it into the pack, so it is asked twice: a sub-ring with the one button.</summary>
+    List<RadialEntry> RefurbishRing() =>
+    [
+        new RadialEntry
+        {
+            Label = "Yes, rebuild it", Glyph = "chest", Detail = "Furniture and stored things come back to your pack",
+            Act = () => Session.Request("home-refurbish"),
+        },
+    ];
 
     List<RadialEntry> FurnitureRing() =>
         _homeFurniture.Select(piece => new RadialEntry
