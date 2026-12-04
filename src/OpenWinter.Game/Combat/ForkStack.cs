@@ -217,6 +217,20 @@ public static class ForkStack
 
     public const string ArmourMessage = "You can't cast divine spells or use your nature powers in metal armor.";
 
+    /// <summary>Whether the metal is still on (armour in the chest slot, a steel shield in the left hand), as opposed to only its 24 hours after.</summary>
+    public static bool MetalWorn(World w, Creature c) =>
+        c.Equipment.TryGetValue(EquipSlot.Chest, out var worn) && Offends(w, worn, EquipSlot.Chest)
+        || c.Equipment.TryGetValue(EquipSlot.LeftHand, out var held) && Offends(w, held, EquipSlot.LeftHand);
+
+    /// <summary>Game hours left of the 24 after the metal came off (0 when none, or while it is still on).</summary>
+    public static int LingerHours(World w, Creature c) =>
+        MetalWorn(w, c) ? 0 : Math.Max(0, c.Locals.Ints.GetValueOrDefault(ArmourUntilLocal) - (int)w.Clock.TotalHours);
+
+    /// <summary>What a blocked cast tells the player: the metal still on, or only the days after taking it off.</summary>
+    public static string BlockedMessage(World w, Creature c) =>
+        LingerHours(w, c) is > 0 and var hours
+            ? $"你已脱下金属护甲，但还要再过 {hours} 游戏小时才能施展神术、使用自然能力。" : ArmourMessage;
+
     // ------------------------------------------------------------------ companion familiar
     /// <summary>The master level the companion's familiar powers follow (arcane caster levels plus the class's), or 0.</summary>
     public static int FamiliarPowerLevel(World w, Creature master)

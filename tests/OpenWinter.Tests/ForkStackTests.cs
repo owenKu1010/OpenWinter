@@ -106,6 +106,8 @@ public class ForkStackTests
         c.Equipment.Remove(EquipSlot.Chest);
         ForkStack.Unequipped(w, c, armour, EquipSlot.Chest);
         Assert.Equal(!classic, ForkStack.ArmourForbidden(w, c));
+        Assert.Equal(classic ? 0 : 24, ForkStack.LingerHours(w, c));
+        Assert.Equal(classic, ForkStack.BlockedMessage(w, c) == ForkStack.ArmourMessage);   // taken off: the message says hours, not "in metal armor"
         w.Clock.AddHours(23);
         Assert.Equal(!classic, ForkStack.ArmourForbidden(w, c));
         w.Clock.AddHours(1);

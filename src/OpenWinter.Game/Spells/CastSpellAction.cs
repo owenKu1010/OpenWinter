@@ -1126,7 +1126,7 @@ public sealed partial class CastSpellAction : GameAction
             && (classes.GetInt(_slot.Class, "Arcane") == 0 || Rules.CreatureRules.ChanneledAsDivine(world, c, _slot.Class, Spell))
             && Combat.ForkStack.ArmourStopsSpells(world, c, _slot.Class))
         {
-            if (c.IsPC) world.Output?.SendMessage(c, Combat.ForkStack.ArmourMessage);
+            if (c.IsPC) world.Output?.SendMessage(c, Combat.ForkStack.BlockedMessage(world, c));
             return true;
         }
         return chance > 0 && Random.Shared.Next(100) < chance;
