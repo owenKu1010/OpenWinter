@@ -1124,6 +1124,7 @@ public sealed partial class GameServer : IWorldOutput
         World.System<Players.HudFeed>().Resend(s.Creature, now: false);
         World.System<Players.GameTimeFeed>().Resend(s, now: false);
         World.System<Players.SpeechFeed>().Resend(s, now: false);   // the chat bar's languages (request 405)
+        World.System<Players.EyeRayFeed>().Resend(s, now: false);   // the row of eyes (request 406)
         foreach (var other in _sessions)
             if (other != s && other.Area == area) SendSpawn(other, s.Creature);
         if (arriving && _joining != s) AnnounceArea(s, area);

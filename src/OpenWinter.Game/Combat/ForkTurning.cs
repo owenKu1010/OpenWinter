@@ -38,7 +38,7 @@ public sealed class ForkTurning : IWorldSystem
         FeatImprovedTurning = 3055, FeatHeartPassion = 3235, FeatMasterOfEnergy = 2816, FeatGloryPower = 25141, FeatGloryBonus = 25133,
         FeatConsecratedPresence = 27050, FeatTurningImmunity = 3593, FeatImmuneRebuke = 23518, FeatTurnSubmission = 23517,
         FeatArchlich = 22700, SpellConsecrate = 2167, KnowledgeSynergy = 5, Rounds = 10;
-    public const float Range = 18.29f, Approach = 3.05f, PresenceRange = 6.1f, Round = 6f;
+    public const float Cornered = 0.3f, Range = 18.29f, Approach = 3.05f, PresenceRange = 6.1f, Round = 6f;
     static readonly int[] Desecrate = [2342, 3987, 3988];
 
     /// <summary>PRC classes that turn in their own ways: dread necromancer, true necromancer, soldier of light, master of
@@ -54,10 +54,13 @@ public sealed class ForkTurning : IWorldSystem
     /// <summary>Undead turned here: who turned them, the check, and how far the turner was.</summary>
     readonly Dictionary<uint, (uint Turner, int Check, float Distance, Vector3 From)> _turned = new();
 
+    /// <summary>Turned undead that must flee or die (fork_turnkind Flee): where each was at the last look, and whether it has been seen moving.</summary>
+    readonly Dictionary<uint, (Vector3 At, bool Moved)> _doomed = new();
+
     public ForkTurning(World world)
     {
         _world = world;
-        world.ObjectRemoved += o => _turned.Remove(o.Id);
+        world.ObjectRemoved += o => { _turned.Remove(o.Id); _doomed.Remove(o.Id); };
     }
 
     /// <summary>Whether the engine turns for this cast (tabletop rules, the Turn Undead feat, nothing the script still has to do).</summary>
@@ -155,7 +158,7 @@ public sealed class ForkTurning : IWorldSystem
         foreach (var (_, _, p) in CreatureRules.EquippedProperties(t))
             if (p.Type == 73) hd += CreatureRules.PropertyValue(w, p);
         if (CreatureRules.HasFeat(w, t, FeatTurnSubmission, ignoreUses: true)) hd -= 4;
-        return hd;
+        return hd + ResistanceBonus(w, t);
     }
 
     /// <summary>Whether the turner rebukes: evil, a blackguard without other turning, or a neutral who chose it. Null: a neutral player still has to choose.</summary>
@@ -194,6 +197,46 @@ public sealed class ForkTurning : IWorldSystem
             named |= o.IsRace(race);
         }
         return named || undead && o.IsRace(RaceUndead);
+    }
+
+    /// <summary>
+    /// fork_turnkind.2da Flee 1 (request 407, the Ravenloft cleric): a row the turner has the Feat of, for a creature of its Race,
+    /// makes what would be destroyed (twice the turner's level in hit dice) flee at double speed instead, and die only when
+    /// cornered (see <see cref="Step"/>).
+    /// </summary>
+    public static bool Flees(World w, Creature turner, Creature o)
+    {
+        var t = w.Resources.TwoDA(KindTable);
+        for (int i = 0; i < t.RowCount; i++)
+            if (t.GetInt(i, "Flee", 0) != 0 && t.GetInt(i, "Race", -1) is >= 0 and var race && o.IsRace(race)
+                && CreatureRules.HasFeat(w, turner, t.GetInt(i, "Feat", -1), ignoreUses: true)) return true;
+        return false;
+    }
+
+    public const string ResistTable = "fork_turnresist";
+
+    /// <summary>
+    /// fork_turnresist.2da (request 407; tabletop rules): extra Turn Resistance for the creatures it names, added to the hit dice
+    /// they count as. Every row that fits adds: Race (racialtypes row; empty = any), Feat and Local (a creature int variable that must
+    /// be non-zero; both empty = no condition), Bonus (default 1), Wis 1 = the Wisdom modifier if it is more than Bonus.
+    /// Ravenloft: a row Race 24 Bonus 1 (all undead), and one Race 24 with the undead lords' Feat, Bonus 1, Wis 1.
+    /// No table, no bonus.
+    /// </summary>
+    public static int ResistanceBonus(World w, Creature t)
+    {
+        var table = w.Resources.TwoDA(ResistTable);
+        int sum = 0;
+        for (int i = 0; i < table.RowCount; i++)
+        {
+            if (table.GetInt(i, "Race", -1) is >= 0 and var race && !t.IsRace(race)) continue;
+            if (table.GetInt(i, "Feat", -1) is >= 0 and var feat && !CreatureRules.HasFeat(w, t, feat, ignoreUses: true)) continue;
+            string local = table.Get(i, "Local");
+            if (local.Length > 0 && local != "****" && t.Locals.Ints.GetValueOrDefault(local) == 0) continue;
+            int bonus = table.GetInt(i, "Bonus", 1);
+            if (table.GetInt(i, "Wis", 0) != 0) bonus = Math.Max(bonus, CreatureRules.AbilityModifier(w, t, 4));
+            sum += bonus;
+        }
+        return sum;
     }
 
     /// <summary>Turns or rebukes for the Turn Undead feat (its use is already spent).</summary>
@@ -247,7 +290,16 @@ public sealed class ForkTurning : IWorldSystem
             spent += hd;
             Signal(c, t);
             bool half = 2 * hd <= level;
-            if (sun || !rebuke && half)
+            if (!sun && !rebuke && half && Flees(w, c, t))
+            {
+                Visual(t, k["VFX_IMP_SUNSTRIKE"]);
+                fx.Apply(Link([New(k, "TURNED", c, 4), New(k, "VISUALEFFECT", c, k["VFX_DUR_MIND_AFFECTING_FEAR"]), New(k, "VISUALEFFECT", c, k["VFX_DUR_CESSATE_NEGATIVE"]),
+                    New(k, "MOVEMENT_SPEED_INCREASE", c, 100)], TurnedTag), k.Temporary, t, Rounds * Round);
+                _turned[t.Id] = (c.Id, check, Distance(c, t), c.Position);
+                _doomed[t.Id] = (t.Position, false);
+                Tell(c, $"{Name(t)} 惊恐逃窜，被困住就会被摧毁。");
+            }
+            else if (sun || !rebuke && half)
             {
                 Visual(t, k["VFX_IMP_SUNSTRIKE"]);
                 var death = New(k, "DEATH", c, 0, 1);
@@ -338,6 +390,23 @@ public sealed class ForkTurning : IWorldSystem
         if (_turned.Count == 0 || (_wait += dt) < 0.5f) return;
         _wait = 0;
         var fx = _world.System<EffectSystem>();
+        foreach (var (id, seen) in _doomed.ToList())
+        {
+            if (_world.Get<Creature>(id) is not { } d || !d.Effects.Any(e => e.Tag == TurnedTag)) { _doomed.Remove(id); continue; }
+            bool moving = Vector3.Distance(d.Position, seen.At) > Cornered;
+            if (!moving && seen.Moved && !d.IsDead)
+            {
+                // It ran and now cannot: cornered.
+                _doomed.Remove(id);
+                var k = EffectConstants.Of(_world);
+                Visual(d, k["VFX_IMP_SUNSTRIKE"]);
+                fx.Apply(New(k, "DEATH", d, 0, 1), k.Instant, d, 0);
+                if (_turned.TryGetValue(id, out var by) && _world.Get<Creature>(by.Turner) is { } turner)
+                    Tell(turner, $"{d.Name.Resolve(_world.Resources.Talk)} 无路可逃，被摧毁。");
+                continue;
+            }
+            _doomed[id] = (d.Position, seen.Moved || moving);
+        }
         foreach (var (id, by) in _turned.ToList())
         {
             if (_world.Get<Creature>(id) is not { } t || !t.Effects.Any(e => e.Tag == TurnedTag)) { _turned.Remove(id); continue; }
