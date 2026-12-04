@@ -66,6 +66,8 @@
 | `OpenWinter.IsExtraplanar` | 生物 | 1 不在母位面（星界、以太、阴影位面上不算），2 否 |
 | `OpenWinter.PlaneEntryCount` | 位面名 | 状态，再取模组里现有的入口数 |
 | `OpenWinter.PlaneEntry` | 位面名、序号（从 0） | 入口物件；超出＝无效物件 |
+| `OpenWinter.ClassPrereqCount` | 生物、职业号 | 再升一级该职业要满足的条件数（`ProgressionRules.Prerequisites` 的列数），不是生物＝0（需求 199） |
+| `OpenWinter.ClassPrereqField` | 生物、职业号、序号（从 0）、字段名 | 该条件的一个字段（文字）：ROW、TYPE、PARAM1～3、NAME、NEED、HAVE、MET、WAIVED、CHECK（ENGINE／SCRIPT／NONE）、GROUP、GROUPNEED、GROUPHAVE、GROUPMET、SOURCE、CODE、TEXT、BLOCKS；超出或未知字段＝空串。ow_inc 的 `OW_ClassPrereqCount`、`OW_ClassPrereqField` |
 | `OpenWinter.PlaneLayerSet` | 生物（或物件）、层（0 物质、1 以太、2 阴影、3 力场＝只给物件） | 1＝设好了，0＝没有这一层。ow_inc 的 `OW_PlaneLayerSet`（见“同一区域的位面层”） |
 | `OpenWinter.PlaneLayerGet` | 物件 | 所在层；规则没开＝0。ow_inc 的 `OW_PlaneLayerGet` |
 | `OpenWinter.PlaneTravel` | 带头者、位面名、入口（无效物件＝该位面默认入口，没有区域就先插入）、旗标、半径（米） | 1 成功，-1 没有该位面，-2 被挡，-3 目标不愿意，-4 参数错。旗标：1 精确到位，2 带其他玩家，4 无视次元锚，8 只限主物质位面与内层位面之间（宝石龙的位面旅行，《怪物图鉴 II》；否则回 -2） |
@@ -1969,6 +1971,8 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_NO_VERBAL` `OW_NO_SOMATIC` `OW_NO_MATERIAL` | 生物（整数）：1＝这个生物没有言语／姿势／材料成分（兽化人混合形不能出声，形态表的 Cast 栏设、形态结束清掉）。PnP 下需要该成分的法术放不出来，法术位不动；施法时附带无声法术免言语、静默法术免姿势；材料成分指标了价的（fork_spellcomp 金额）或未标价的 M。 |
 | `OW_MOON_NIGHT` | 模块（整数，引擎维护）：满月夜里是 1，否则 0，见「月相与形态施法限制」 |
 | `OW_ON_MOON_NIGHT` | 模块（字符串）：满月夜开始、结束时跑的脚本（OBJECT_SELF 是模块），见「月相与形态施法限制」 |
+| `OW_ON_PLANE_ARRIVE` | 模块（字符串）：`OW_PlaneTravel` 旅行成功后跑的脚本（OBJECT_SELF 是带头者；需求 148 的“到达后模组事件”，让模组做过场），只有走这个函数的旅行才会跑 |
+| `OW_PLANE_ARRIVED` | 生物（字符串）：最近一次 `OW_PlaneTravel` 成功到达的位面名，`OW_ON_PLANE_ARRIVE` 脚本里读 |
 | `OW_MOON_CYCLE` `OW_MOON_OFFSET` `OW_MOON_FULL_DAYS` | 模块（整数）：月相周期的游戏天数（默认 28，一个游戏月）、周期起点的偏移天数（默认 0）、满月持续几天（默认 3）。 |
 | `OW_AGE_SCRIPT` | 模块（字符串）：生物跨年龄段或寿终时在它身上跑的脚本。 |
 | `OW_AGE_EVENT` `OW_AGE_FROM` `OW_AGE_TO` | 生物（整数）：`OW_AGE_SCRIPT` 跑的时候引擎放在该生物身上的事件（1 跨段、2 寿终）与原来、现在的年龄段；跑完清掉。 |

@@ -209,6 +209,40 @@ public static class ForkSpellLists
         c.Locals.Strings[key] = (old.Length > 0 ? old + " " : "") + string.Join(" ", add);
     }
 
+    /// <summary>
+    /// Gives back what a level took by fork_spellpick and fork_extraslot (request 102): the spells learnt off the list
+    /// leave the class's known spells and its list, the extra slots go, and the class a first level fixed the slots to
+    /// is free again once none are left. Reads what <see cref="Progression.ProgressionRules.ExtrasTaken.Write"/> put on the level's history entry.
+    /// </summary>
+    public static void TakeBack(Creature c, Aurora.Formats.GffStruct entry)
+    {
+        if (entry.Has(Progression.ProgressionRules.ExtrasTaken.SpellsField))
+            foreach (var part in entry.GetString(Progression.ProgressionRules.ExtrasTaken.SpellsField).Split(' ', StringSplitOptions.RemoveEmptyEntries))
+                if (part.Split(':') is [var a, var b, var l, var off] && int.TryParse(a, out int cls) && int.TryParse(b, out int spell) && int.TryParse(l, out int level) && level is >= 0 and <= 9)
+                {
+                    c.Classes.FirstOrDefault(k => k.Class == cls)?.KnownSpells[level].Remove(spell);
+                    if (off == "1") Unpick(c, cls, spell);
+                }
+        if (!entry.Has(Progression.ProgressionRules.ExtrasTaken.SlotsField)) return;
+        int target = (int)entry.GetInt(Progression.ProgressionRules.ExtrasTaken.SlotClassField, -1);
+        var remaining = ChosenSlotLevels(c, target).ToList();
+        foreach (var part in entry.GetString(Progression.ProgressionRules.ExtrasTaken.SlotsField).Split(' ', StringSplitOptions.RemoveEmptyEntries))
+            if (int.TryParse(part, out int lvl)) remaining.Remove(lvl);
+        string key = SlotLocal + target;
+        if (remaining.Count > 0) c.Locals.Strings[key] = string.Join(" ", remaining.Select(l => l.ToString(CultureInfo.InvariantCulture)));
+        else c.Locals.Strings.Remove(key);
+        if (entry.GetInt(Progression.ProgressionRules.ExtrasTaken.SlotFirstField) != 0)
+            c.Locals.Ints.Remove(SlotForLocal + (int)entry.GetInt(Progression.ProgressionRules.ExtrasTaken.SlotRaiserField, -1));
+    }
+
+    static void Unpick(Creature c, int cls, int spell)
+    {
+        string key = PickedLocal + cls;
+        if (!c.Locals.Strings.TryGetValue(key, out var old)) return;
+        var kept = old.Split(' ', StringSplitOptions.RemoveEmptyEntries).Where(p => !p.StartsWith(spell.ToString(CultureInfo.InvariantCulture) + ":", StringComparison.Ordinal)).ToList();
+        if (kept.Count > 0) c.Locals.Strings[key] = string.Join(" ", kept); else c.Locals.Strings.Remove(key);
+    }
+
     /// <summary>The class a raising class's extra slots were fixed to, or -1.</summary>
     public static int SlotTarget(Creature c, int raiser) =>
         c.Locals.Ints.TryGetValue(SlotForLocal + raiser, out int t) ? t : -1;

@@ -107,7 +107,7 @@ public static class LevelApplier
             Rules.ManeuverLearning.ApplySwap(w, c, cls, ch.ManeuverSwapForget, ch.ManeuverSwapLearn);
 
         // Extra spells known from a filtered list and extra slots at chosen levels (fork_spellpick, fork_extraslot).
-        ProgressionRules.ApplyExtras(w, c, ch, plan, (into, lvl, sp) => Learn(into, lvl, new[] { sp }));
+        var extras = ProgressionRules.ApplyExtras(w, c, ch, plan, (into, lvl, sp) => Learn(into, lvl, new[] { sp }));
 
         Rules.ManeuverFeats.Migrate(w, c);
         Combat.SoulknifeRules.Migrate(w, c);
@@ -188,6 +188,7 @@ public static class LevelApplier
                 e.SetInt("OwMantleSwapPrimary", ch.MantleSwapPrimary);
                 e.SetInt("OwMantleSwapSecondary", ch.MantleSwapSecondary);
             }
+            extras.Write(e);
             e.SetWord("SkillPoints", Math.Max(0, plan.SkillPointsLeft));
             e.SetList("SkillList", Enumerable.Range(0, rows).Select(sk => new GffStruct().SetByte("Rank", Math.Max(0, ch.Skills.GetValueOrDefault(sk)))).ToList());
             e.SetList("FeatList", listed.Select(f => new GffStruct().SetWord("Feat", f)).ToList());

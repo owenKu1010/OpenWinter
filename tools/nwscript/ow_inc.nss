@@ -457,6 +457,8 @@ int OW_CampaignDays();
 
 // The entries the module has to a plane now (0 on an old engine), and one of them (from 0; OBJECT_INVALID past the end).
 int OW_PlaneEntryCount(string sPlane);
+int OW_ClassPrereqCount(object oCreature, int nClass);
+string OW_ClassPrereqField(object oCreature, int nClass, int nIndex, string sField);
 object OW_PlaneEntry(string sPlane, int nIndex);
 
 // Takes oLeader and its party to sPlane, at oEntry or (OBJECT_INVALID) the plane's own entry; the plane's area is
@@ -2925,6 +2927,24 @@ int OW_GetFatigue(object oCreature)
 int OW_CampaignDays()
 {
     return OW_CampaignHours() / 24;
+}
+
+int OW_ClassPrereqCount(object oCreature, int nClass)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nClass);
+    NWNXCall("NWNX_OpenWinter", "ClassPrereqCount");
+    return NWNXPopInt();
+}
+
+string OW_ClassPrereqField(object oCreature, int nClass, int nIndex, string sField)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nClass);
+    NWNXPushInt(nIndex);
+    NWNXPushString(sField);
+    NWNXCall("NWNX_OpenWinter", "ClassPrereqField");
+    return NWNXPopString();
 }
 
 int OW_PlaneEntryCount(string sPlane)
