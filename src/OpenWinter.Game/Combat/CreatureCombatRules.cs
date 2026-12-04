@@ -210,6 +210,12 @@ public sealed partial class CreatureCombatRules : ICombatRules
     public IReadOnlyList<PlannedAttack> PlanRound(Creature c)
     {
         var plan = PlanBaseRound(c);
+        // Natural weapons that are one or the other (request 376): the target is the one it is fighting.
+        if (plan.Any(p => p.Weapon != null && p.Weapon.Locals.Ints.ContainsKey(NaturalWeapons.AltLocal)))
+        {
+            uint t = _w.System<CombatSystem>().AttemptedTarget(c);
+            plan = NaturalWeapons.Alternatives(_w, c, plan.ToList(), t != GameObject.InvalidId ? _w.Get(t) as Creature : null);
+        }
         // Rake (request 340): the grappler's two hind-claw attacks come after the round's own.
         if (NaturalWeapons.Rake(_w, c, onlyHolding: true) is { Count: > 0 } rake) return plan.Concat(rake).ToList();
         return plan;

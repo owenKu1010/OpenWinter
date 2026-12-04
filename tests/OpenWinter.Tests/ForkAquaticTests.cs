@@ -1,0 +1,152 @@
+using System.Numerics;
+using OpenWinter.Aurora.Formats;
+using OpenWinter.Aurora.Resources;
+using OpenWinter.Game;
+using OpenWinter.Game.Areas;
+using OpenWinter.Game.Combat;
+using OpenWinter.Game.Objects;
+using OpenWinter.Game.Rules;
+using OpenWinter.Game.Scripting;
+using OpenWinter.Game.Skills;
+using Xunit;
+
+namespace OpenWinter.Tests;
+
+/// <summary>Requests 373 (trample), 374 (ink cloud), 375 (jet), 376 (natural weapons, one or the other).</summary>
+public class ForkAquaticTests
+{
+    static (World W, Area Area) Pond(bool classic = false)
+    {
+        var rm = new ResMan(TestData.Paths);
+        rm.AddBaseGame(includeUserOverride: false);
+        var w = new World(rm);
+        w.Register(w.Module);
+        if (classic) w.Module.Locals.Ints[SkillSystem.ClassicRulesVariable] = 1;
+        var area = new Area { ResRef = "pond", Width = 4, Height = 4 };
+        w.Register(area); w.Areas.Add(area);
+        area.Walkmesh.Add(new(0, 0, 0), new(20, 0, 0), new(20, 40, 0), 4, true);
+        area.Walkmesh.Add(new(0, 0, 0), new(20, 40, 0), new(0, 40, 0), 4, true);
+        area.Walkmesh.Add(new(20, 0, 0), new(60, 0, -2), new(60, 40, -2), 11, false, swimmable: true);
+        area.Walkmesh.Add(new(20, 0, 0), new(60, 40, -2), new(20, 40, 0), 11, false, swimmable: true);
+        return (w, area);
+    }
+
+    static Creature Spawn(World w, Area area, Vector3 at, int size, uint faction = 0)
+    {
+        var c = new Creature { RulesInitialised = true, CurrentHitPoints = 80, MaxHitPoints = 80, Race = 6, Size = size, Faction = (int)faction };
+        Array.Fill(c.Abilities, 10);
+        w.AddToArea(c, area, at, 0, exact: true, enterEvent: false);
+        return c;
+    }
+
+    [DataFact]
+    public void ABigCreatureTramplesTheSmallerEnemiesItWalksOver()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (session, _) = f.Join("Trampled");
+        var w = f.Server.World;
+        var pc = session.Creature!;
+        var area = pc.Area!;
+        var origin = pc.Position;
+        pc.Size = 2;                                                                 // Small: two sizes under a Huge one
+        var elephant = Spawn(w, area, origin + new Vector3(-4, 0, 0), 5, faction: 1);
+        var ally = Spawn(w, area, origin + new Vector3(0, 2, 0), 1, faction: 1);     // its own kind: left alone
+        Assert.True(w.Factions.IsEnemyOf(elephant, pc));
+        elephant.Locals.Strings[ForkAquatic.TrampleLocal] = "10";
+        var system = w.System<ForkAquatic>();
+        system.Step(1f);
+        elephant.Position = origin + new Vector3(1, 0, 0);                          // across the Small one's place
+        int before = pc.CurrentHitPoints;
+        ForkGraft.Die = _ => 1;                                                      // a natural 1 on the save fails it; the damage is flat
+        try { system.Step(1f); } finally { ForkGraft.Die = null; }
+        Assert.Equal(before - 10, pc.CurrentHitPoints);
+        Assert.Equal(80, ally.CurrentHitPoints);
+        system.Step(1f);
+        elephant.Position = origin + new Vector3(2, 0, 0);
+        ForkGraft.Die = _ => 1;
+        try { system.Step(1f); } finally { ForkGraft.Die = null; }
+        Assert.Equal(before - 10, pc.CurrentHitPoints);                              // once a round
+    }
+
+    [DataFact]
+    public void AnInkCloudConcealsWhoStandsInItOncePerDayAndOnlyInWater()
+    {
+        var (w, area) = Pond();
+        var squid = Spawn(w, area, new Vector3(10, 20, 0), 3);
+        squid.Locals.Ints[ForkAquatic.InkLocal] = 10;
+        squid.Locals.Ints["OW_SWIM"] = 30;
+        Assert.Equal(ForkAquatic.NotInWater, ForkAquatic.Ink(w, squid));             // ashore
+        squid.Position = new Vector3(30, 20, -1);
+        Assert.True(CreatureRules.IsSwimming(w, squid));
+        var near = Spawn(w, area, new Vector3(32, 20, -1), 3);
+        var far = Spawn(w, area, new Vector3(50, 20, -1), 3);
+        Assert.False(ForkAquatic.Conceals(w, near));
+        Assert.Equal(ForkAquatic.Done, ForkAquatic.Ink(w, squid));
+        Assert.True(ForkAquatic.Conceals(w, near));
+        Assert.False(ForkAquatic.Conceals(w, far));
+        Assert.Equal(ForkAquatic.NotYet, ForkAquatic.Ink(w, squid));                 // once a day
+        w.Clock.AddHours(24);
+        Assert.Equal(ForkAquatic.Done, ForkAquatic.Ink(w, squid));
+        var plain = Spawn(w, area, new Vector3(10, 20, 0), 3);
+        Assert.Equal(ForkAquatic.NotApplicable, ForkAquatic.Ink(w, plain));
+
+        var (cw, carea) = Pond(classic: true);
+        var cs = Spawn(cw, carea, new Vector3(30, 20, -1), 3);
+        cs.Locals.Ints[ForkAquatic.InkLocal] = 10; cs.Locals.Ints["OW_SWIM"] = 30;
+        Assert.Equal(ForkAquatic.Classic, ForkAquatic.Ink(cw, cs));
+    }
+
+    [DataFact]
+    public void AJetShootsASwimmerAlongTheWaterOnceAMinute()
+    {
+        var (w, area) = Pond();
+        var squid = Spawn(w, area, new Vector3(30, 20, -1), 3);
+        var foe = Spawn(w, area, new Vector3(28, 20, -1), 3);
+        squid.Locals.Ints["OW_SWIM"] = 30;
+        Assert.Equal(ForkAquatic.NotApplicable, ForkAquatic.Jet(w, squid, foe));
+        squid.Locals.Ints[ForkAquatic.JetLocal] = 40;                                // 12.2 m
+        Assert.Equal(ForkAquatic.Done, ForkAquatic.Jet(w, squid, foe));
+        Assert.InRange(squid.Position.X, 41.5f, 43f);                                // straight away from the foe
+        Assert.Equal(20f, squid.Position.Y, 0.1f);
+        Assert.Equal(ForkAquatic.NotYet, ForkAquatic.Jet(w, squid, foe));
+        squid.Locals.Ints[ForkAquatic.JetLocal] = 200;                               // the far shore is closer than that
+        squid.Locals.Strings.Remove(ForkAquatic.JetAtLocal);
+        Assert.Equal(ForkAquatic.Done, ForkAquatic.Jet(w, squid, foe));
+        Assert.InRange(squid.Position.X, 57f, 60.1f);
+    }
+
+    [DataFact]
+    public void OfTwoNaturalWeaponsOfAGroupOneStrikesAndTheGrabbingOneAgainstTheSmall()
+    {
+        var (w, area) = Pond();
+        var croc = Spawn(w, area, new Vector3(5, 5, 0), 4);
+        var costs = w.Resources.TwoDA("iprp_monstcost");
+        int Cost(int n, int d) { for (int r = 1; r < costs.RowCount; r++) if (costs.GetInt(r, "NumDice", -1) == n && costs.GetInt(r, "Die", -1) == d) return r; return -1; }
+        Item Weapon(int n, int d, bool grab = false)
+        {
+            var i = new Item { BaseItem = 70 };
+            i.Properties.Add(new ItemProperty { Type = CombatK.IpMonsterDamage, CostTableValue = Cost(n, d) });
+            i.Locals.Ints[NaturalWeapons.AltLocal] = 1;
+            if (grab) i.Locals.Ints[NaturalWeapons.AltGrabLocal] = 1;
+            return i;
+        }
+        var bite = Weapon(1, 8, grab: true);
+        var tail = Weapon(1, 12);
+        List<PlannedAttack> Plan() => [new() { Weapon = bite }, new() { Weapon = tail }, new() { Weapon = tail, Extra = true }];
+
+        var small = Spawn(w, area, new Vector3(6, 5, 0), 2);
+        var big = Spawn(w, area, new Vector3(7, 5, 0), 5);
+        Assert.Equal([bite], NaturalWeapons.Alternatives(w, croc, Plan(), small).Where(p => !p.Extra).Select(p => p.Weapon!));   // the grab
+        Assert.Equal([tail], NaturalWeapons.Alternatives(w, croc, Plan(), big).Where(p => !p.Extra).Select(p => p.Weapon!));     // higher damage
+        Assert.Equal([tail], NaturalWeapons.Alternatives(w, croc, Plan(), null).Where(p => !p.Extra).Select(p => p.Weapon!));
+        var hasted = NaturalWeapons.Alternatives(w, croc, Plan(), small);
+        Assert.Equal(2, hasted.Count);
+        Assert.All(hasted, p => Assert.Same(bite, p.Weapon));                           // haste's extra swing is the pick's
+        croc.Locals.Ints[NaturalWeapons.PickLocal + 1] = 2;                             // a script says the second
+        Assert.Equal([tail], NaturalWeapons.Alternatives(w, croc, Plan(), small).Where(p => !p.Extra).Select(p => p.Weapon!));
+
+        var (cw, carea) = Pond(classic: true);
+        var cc = Spawn(cw, carea, new Vector3(5, 5, 0), 4);
+        Assert.Equal(3, NaturalWeapons.Alternatives(cw, cc, Plan(), null).Count);       // the classic rules: all
+    }
+}
