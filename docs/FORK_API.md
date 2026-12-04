@@ -2406,6 +2406,7 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 | `fork_castshift` | Feat | 真龙的“神圣转变”专长（《龙族大全》龙族神职 1 级）：有其中一个，fork_dragon 的 Caster 栏（按年龄的术士施法者等级）改加到它第一个神术施法职业。没有转变：有术士等级就加到术士；没有术士等级就用龙族种族职业（classes.2da 第 18 列）施法——模块要给那一列术士的 SpellCaster、SpellGainTable、SpellKnownTable、SpellTableColumn、SpellcastingAbil、MemorizesSpells、Arcane、CanCastSpontaneously。第 18 列自己的等级（龙的生命骰）不算施法者等级，表里没有的龙用它施不了法。第一次升术士时第 18 列已学的法术搬到术士；长龙生命骰到新年龄那一级当场补已知法术（C# `ForkExtraCasterLevels`） |
 | `fork_subtlemagic` | Feat Base | 狡诈魔法：有该专长的生物施的法术，预言要过 1d20＋施法者等级 对 Base（空＝15）＋那个法术的施法者等级（只在 PnP 读） |
 | `fork_wildempathy` | Feat Class Bonus（选填 Ability） | 野性共鸣：Class 的职业等级算进野性共鸣等级（Feat 空＝都算，填了要有该专长），Bonus 加到检定（只在 PnP 读）。需求 393（E70）选填 Ability（0 力量 … 5 魅力，空＝魅力）：适用的行改用这个属性的调整值代替魅力，多行取最好的 |
+| `fork_skillsub` | Feat Skill UseSkill Mode Class Div | 技能检定可以拿别的东西代替自己的（需求 393，E27；只 PnP）：有 Feat 的生物，Skill（skills.2da 行，空＝所有技能）的检定——Mode＝Skill：改用 UseSkill 的调整值；Mode＝Level：技能等级改算 Class 的职业等级（空＝总等级）÷ Div（空＝1）。只会帮忙：取原本与代替两者较好的，多行取最好的。接在 `SkillSystem.Check`。可没有这张表 |
 | `fork_naturetalk` | Feat Kind | 有该专长就能跟动物（Kind 1）、植物（2）或两者（3）说话 |
 | `fork_song` | Label Pool Feat Level Perform Concentrate Rounds Linger Range Refrain Script | 吟唱：一列一首歌（见“吟唱”） |
 | `fork_songpool` | Pool Class Feat Uses | 吟唱次数池：职业等级相加成歌唱等级与每日次数，专长加次数 |

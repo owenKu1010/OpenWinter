@@ -122,4 +122,29 @@ public class ForkMiscApi393Tests
         s.Classic();
         Assert.Equal(plain, CreatureRules.HitPointBonus(s.W, s.Pc));
     }
+
+    // ------------------------------------------------------------------ E27
+
+    [DataFact]
+    public void ACheckCanUseHalfALevelOrAnotherSkillInPlaceOfWhatItHas()
+    {
+        using var s = new Scene();
+        Table(s, "fork_skillsub", "   Feat Skill UseSkill Mode Class Div\n0  9510 6 **** Level 4 2\n1  9511 6 17 Skill **** ****");
+        var skills = s.W.System<SkillSystem>();
+        const int Listen = SkillIds.Listen, Spot = SkillIds.Spot;
+        s.Pc.Classes.First().Level = 8;
+        s.Pc.Skills[Listen] = 0;
+        s.Pc.Skills[Spot] = 0;
+        int plain = skills.Check(s.Pc, Listen, 0, feedback: false).Bonus;
+        s.Pc.Feats.Add(9510);
+        Assert.Equal(plain + 4, skills.Check(s.Pc, Listen, 0, feedback: false).Bonus);       // half of 8 levels in place of no ranks
+        s.Pc.Skills[Listen] = 6;
+        Assert.Equal(plain + 6, skills.Check(s.Pc, Listen, 0, feedback: false).Bonus);       // it only helps: 6 ranks are more than 4
+        s.Pc.Skills[Listen] = 0;
+        s.Pc.Feats.Add(9511);
+        s.Pc.Skills[Spot] = 10;
+        Assert.Equal(skills.Bonus(s.Pc, Spot), skills.Check(s.Pc, Listen, 0, feedback: false).Bonus);   // Spot's modifier in place of Listen's
+        s.Classic();
+        Assert.Equal(plain, skills.Check(s.Pc, Listen, 0, feedback: false).Bonus);
+    }
 }
