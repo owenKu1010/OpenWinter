@@ -1583,4 +1583,35 @@ public class SkillTests
         Assert.Equal(need, required);
         Assert.True(ShownMet());                                    // the icon isn't red when UMD gets past it
     }
+
+    [DataFact]
+    public void AMagicalTrapIsForRoguesOrAVariantThatLetsOthersOnTheTabletopOnly()
+    {
+        var f = FlatArea();
+        // traps.2da with the fork's optional ForkMagic column: the first trap is magical.
+        var old = f.World.Resources.TwoDA("traps");
+        var text = new System.Text.StringBuilder("2DA V2.0\n\n   " + string.Join(" ", old.Columns) + " ForkMagic\n");
+        for (int r = 0; r < old.RowCount; r++)
+            text.Append(r).Append("  ").Append(string.Join(" ", old.Columns.Select(c => old.Get(r, c).Length == 0 ? "****" : old.Get(r, c)))).Append(r == 0 ? " 1" : " ****").Append("\n");
+        var source = new MemorySource("magic traps");
+        source.Set(ResKey.Of("traps", ResType.TwoDA), System.Text.Encoding.UTF8.GetBytes(text.ToString()));
+        f.World.Resources.AddFirst(source);
+        f.World.Resources.ClearCaches();
+        var skills = f.World.System<SkillSystem>();
+        Creature Disarmer(string tag, int cls)
+        {
+            var c = f.Spawn(tag, 23, 20, pc: true);
+            c.Classes.Add(new CreatureClass { Class = cls, Level = 5 });
+            c.Skills[SkillIds.DisableTrap] = 40;
+            return c;
+        }
+        GameObject Trap() => TrapSystem.CreateAt(f.World, 0, new Location(f.Area.Id, new Vector3(20, 20, 0), 0), 2f, "MAGIC_TRAP", 1, "", "")!;
+        var fighter = Disarmer("fighter", 4);
+        var rogue = Disarmer("rogue", SkillIds.ClassRogue);
+        Assert.False(skills.DisableTrap(fighter, Trap(), 0));                            // a magical trap: not for a fighter
+        Assert.True(skills.DisableTrap(rogue, Trap(), 0));
+        Assert.True(skills.DisableTrap(fighter, Trap(), SkillIds.SubSkillFlagTrap));     // flagging is open to all
+        f.World.Module.Locals.Ints[SkillSystem.ClassicRulesVariable] = 1;
+        Assert.True(skills.DisableTrap(fighter, Trap(), 0));                             // the classic rules: nothing changes
+    }
 }
