@@ -48,6 +48,9 @@ public sealed partial class CreatureCombatRules
         if (SoulbowRules.PhaseShot(a)) parts = parts with { Armour = 0, ArmourEnchant = 0, Shield = 0, ShieldEnchant = 0 };
         // Brilliant energy passes through armour and shields (not natural armour).
         if (KensaiRules.Brilliant(a)) parts = parts with { Armour = 0, ArmourEnchant = 0, Shield = 0, ShieldEnchant = 0 };
+        // 接口 165: an incorporeal attacker's blows ignore armour, shield and natural armour (MM p.310), but not deflection and force bonuses.
+        if (ForkClassRules.Pnp(_w) && ForkIncorporeal.Is(_w, a.Attacker) && !ForkIncorporeal.Is(_w, t))
+            parts = parts with { Armour = 0, ArmourEnchant = 0, Shield = 0, ShieldEnchant = 0, Natural = 0 };
         // A defending mind blade's bonus stacks with every other (Dungeon Master's Guide 225).
         int defending = SoulknifeRules.Defending(_w, t);
         if (a.Touch) return 10 + parts.Size + parts.Deflection + Math.Min(0, parts.Dex) + insight + defending;

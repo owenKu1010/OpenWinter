@@ -12,7 +12,8 @@ namespace OpenWinter.Game.Rules;
 /// losses, before the slot is spent; not for items (a scroll or wand carries its components) nor fake casts.
 /// <list type="number">
 /// <item>Grappling (this engine's grapple either side, or PRC8's IsGrappled; PHB 3.5 p.156): a spell with a somatic
-/// component can't be cast unless stilled; any other needs Concentration DC 20 + the spell's level. Failing loses it.</item>
+/// component can't be cast unless stilled; any other needs Concentration DC 20 + the spell's level. Failing loses it. A
+/// spell that takes longer than a standard action (fork_casttime over 6 seconds) can't be cast at all (request 141).</item>
 /// <item>Costly components (fork_spellcomp, <see cref="SpellTable.ComponentGold"/>, PHB 3.5 p.174), for a caster that
 /// pays (<see cref="Pays"/>: players and their henchmen; other creatures carry what their spells need): the caster needs
 /// the gold and the XP, and may not spend so much XP that it would lose a level; without them the spell isn't cast and
@@ -46,6 +47,7 @@ public static class ForkPreCast
     /// <summary>Tags of the spell component pouch and of a holy symbol (any item with that tag, carried or worn).</summary>
     public const string PouchTag = "OW_COMPONENT_POUCH", HolySymbolTag = "OW_HOLY_SYMBOL";
     const int SkillConcentration = 1, GrappleDC = 20;
+    const float StandardAction = 6f;
 
     public static bool On(World w) => Combat.ForkClassRules.Pnp(w) && w.Module.Locals.Ints.GetValueOrDefault(OffLocal) == 0;
 
@@ -65,6 +67,8 @@ public static class ForkPreCast
         if (!On(w)) return null;
         if (Grappling(w, c))
         {
+            // Request 141: while grappling only a spell of one standard action or less can be cast (PHB 3.5 p.156): a longer one is lost.
+            if (ForkCastTimes.Of(w, spell, -1, c).Seconds > StandardAction) return "grappled";
             if (SpellTable.Somatic(w, spell) && (meta & NwRules.MetaStill) == 0) return "grappled";
             if (!CreatureRules.SkillCheck(w, c, SkillConcentration, GrappleDC + Math.Max(0, spellLevel))) return "grappled";
         }

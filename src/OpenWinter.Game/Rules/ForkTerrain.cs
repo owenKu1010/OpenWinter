@@ -217,5 +217,13 @@ public static class ForkTerrain
         return now.Length - left.Length;
     }
 
+    /// <summary>Request 193: a trigger (not the whole area) here marks the ground climbable (OW_CLIMB_DC above 0).</summary>
+    internal static bool ClimbMarked(Area area, Vector3 at)
+    {
+        foreach (var t in Triggers(area))
+            if (t.Locals.Ints.GetValueOrDefault(ForkClimb.DcLocal) > 0 && t.Contains(at)) return true;
+        return false;
+    }
+
     static Trigger[] Triggers(Area area) => area.TriggerCache ??= area.Objects.OfType<Trigger>().ToArray();
 }
