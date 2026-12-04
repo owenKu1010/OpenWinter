@@ -1075,6 +1075,11 @@ public partial class RadialMenu : Control
                     if (((t.Flags & ObjectFlags.Locked) != 0 || Fact("locked")) && _book.Skill(9) is { } openLock)
                         list.Add(SkillEntry(openLock, t, "lockpick"));
                     Add(t.Kind == ObjectKind.Door ? "Bash" : "Attack", "attack", () => Session.Request("attack", new { target = t.ObjectId }));
+                    // In your own home a piece set down can be picked back up from here: a pack with room for it, since
+                    // the server refuses when there is none.
+                    if (_homeInside && t.Kind == ObjectKind.Placeable)
+                        Add("Take It Back", "chest", () => Session.Request("home-pickup", new { target = t.ObjectId }),
+                            "Back into your pack");
                     break;
                 case ObjectKind.Item:
                     Add("Pick up", "pickup", () => Session.Request("pickup", new { item = t.ObjectId }));
