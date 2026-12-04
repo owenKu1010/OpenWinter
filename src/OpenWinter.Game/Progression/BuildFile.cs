@@ -14,6 +14,8 @@ public sealed class ImportedBuild
     public int LawChaos = -1, GoodEvil = -1, Race = -1;
     /// <summary>Entries this module's tables don't have ("feat: X"): left out of the choices.</summary>
     public List<string> Missing = new();
+    /// <summary>The level of a class plan this was taken from (1 on); 0 for an ordinary build file.</summary>
+    public int PlanLevel;
 }
 
 /// <summary>
@@ -64,8 +66,12 @@ public static class BuildFile
         return root.ToJsonString(new JsonSerializerOptions { WriteIndented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping });
     }
 
-    /// <summary>Reads a file. Null with <paramref name="error"/> when it isn't a build file this version can read.</summary>
-    public static ImportedBuild? Import(string text, Func<string, TwoDA> table, out string error)
+    /// <summary>
+    /// Reads a file. Null with <paramref name="error"/> when it isn't a build file this version can read. A class plan
+    /// saved by the planner is read too when <paramref name="levelsTaken"/> says how many levels the character has (0 at
+    /// creation): its level after those is the build.
+    /// </summary>
+    public static ImportedBuild? Import(string text, Func<string, TwoDA> table, out string error, int levelsTaken = -1)
     {
         error = "";
         if (text.Length > MaxLength) { error = "The file is too large to be a build."; return null; }
@@ -75,6 +81,8 @@ public static class BuildFile
         using (doc)
         {
             var root = doc.RootElement;
+            if (levelsTaken >= 0 && root.ValueKind == JsonValueKind.Object && LevelChoice.Str(root, "format").Length == 0 && root.TryGetProperty("levels", out _))
+                return FromPlan(ClassPlanFile.FromJson(root), levelsTaken, out error);
             if (root.ValueKind != JsonValueKind.Object || LevelChoice.Str(root, "format") != Format) { error = "This is not an OpenWinter build file."; return null; }
             if (LevelChoice.Int(root, "version", 0) != Version) { error = "This build file is from another version of OpenWinter."; return null; }
             var result = new ImportedBuild();
@@ -133,6 +141,26 @@ public static class BuildFile
             result.Race = At("race", "racialtypes", "race");
             return result;
         }
+    }
+
+    /// <summary>The planner's level that comes after <paramref name="levelsTaken"/> as a build; a plan for a new character also gives the scores, alignment and race.</summary>
+    static ImportedBuild? FromPlan(ClassPlanFile plan, int levelsTaken, out string error)
+    {
+        error = "";
+        if (plan.Levels.Count == 0) { error = "The plan has no levels."; return null; }
+        // A plan for an existing character begins after the level it had then; one for a new character at level 1.
+        int index = levelsTaken - (plan.NewStart != null ? 0 : plan.ExistingLevel);
+        if (index < 0) { error = "This plan starts after the character's level; its first level is already behind it."; return null; }
+        if (index >= plan.Levels.Count) { error = "The plan has no level for the character's next level."; return null; }
+        var result = new ImportedBuild { Choice = plan.Levels[index].Copy(), PlanLevel = index + 1 };
+        if (result.Choice.Class < 0) { error = "The plan names no class for that level."; return null; }
+        if (plan.NewStart is { } n && levelsTaken == 0)
+        {
+            if (n.Abilities.Length == 6) result.Abilities = (int[])n.Abilities.Clone();
+            (result.LawChaos, result.GoodEvil) = (n.LawChaos, n.GoodEvil);
+            result.Race = n.Race;
+        }
+        return result;
     }
 
     static string Short(string s) => s.Length > 32 ? s[..32] : s;

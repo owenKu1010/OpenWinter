@@ -70,7 +70,7 @@ public partial class LevelUpWindow : UiTheme.Window
         _f.Back.Pressed += () => Go(-1);
         _f.Next.Pressed += () => { if (_step == Step.Confirm) Apply(); else Go(+1); };
         _f.Export.Pressed += () => { if (_model != null) BuildFileUi.Save(this, Session, _model, _choice); };
-        _f.Import.Pressed += () => BuildFileUi.Load(this, Session, ApplyBuild);
+        _f.Import.Pressed += () => BuildFileUi.Load(this, Session, ApplyBuild, _summary is { } sm && sm.TryGetProperty("level", out var lv) ? lv.GetInt32() : -1);
         _f.Recommend.Pressed += () => Recommend(_step switch { Step.Skills => "skills", Step.Feats => "feats", Step.Spells => "spells", _ => "all" });
         _f.Rail.StepClicked += i => { if (i < _shownSteps.Count) GoTo(_shownSteps[i]); };
         _f.SetDescription("Level up", "Choose a class to advance. Select a class to read about it; classes you can't take yet show what they need.", null);

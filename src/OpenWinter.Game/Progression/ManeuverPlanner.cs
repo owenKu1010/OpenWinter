@@ -99,34 +99,45 @@ public static class ManeuverPlanner
                     && (m.Discipline & disciplines) != 0)
                     (m.Type == PrcManeuvers.TypeStance ? chosenStances : chosenManeuvers).Add((level, spell));
 
-        int Validate(List<(int Level, int Spell)> picked, bool stance, int slots, HashSet<int> running)
+        // A pick that needs another (a level-2 strike asks for one maneuver of its discipline) is judged after the pick it
+        // needs, whatever order the player made them in: each round takes the picks that can stand on what is known so far.
+        var runningNow = new HashSet<int>(knownAny);
+        var order = new List<(int Level, int Spell, bool Stance)>();
+        var waiting = chosenManeuvers.Select(x => (x.Level, x.Spell, Stance: false)).Concat(chosenStances.Select(x => (x.Level, x.Spell, Stance: true)))
+            .OrderBy(x => x.Level).ToList();
+        while (waiting.Count > 0)
         {
-            int valid = 0;
-            foreach (var (level, spell) in picked)
+            var ready = waiting.Where(x => ManeuverLearning.WhySpell(w, cls, il, x.Spell, x.Stance, runningNow, disciplines) == null).ToList();
+            if (ready.Count == 0) break;
+            foreach (var x in ready) { order.Add(x); runningNow.Add(x.Spell); waiting.Remove(x); }
+        }
+        order.AddRange(waiting);   // these will be refused below, each with its reason
+
+        var running = new HashSet<int>(knownAny);
+        int validManeuvers = 0, validStances = 0;
+        foreach (var (level, spell, stance) in order)
+        {
+            if (ManeuverLearning.Entry(w, cls, spell) is not { } m) continue;
+            if (ManeuverLearning.WhySpell(w, cls, il, spell, stance, running, disciplines) is { } why)
             {
-                if (ManeuverLearning.Entry(w, cls, spell) is not { } m) continue;
-                if ((m.Type == PrcManeuvers.TypeStance) != stance) continue;
-                if (ManeuverLearning.WhySpell(w, cls, il, spell, stance, running, disciplines) is { } why)
-                {
-                    plan.Errors.Add(new("spells", why));
-                    continue;
-                }
-                cc.KnownSpells[Math.Clamp(m.Level, 0, 9)].Add(spell);
-                running.Add(spell);
-                valid++;
+                plan.Errors.Add(new("spells", why));
+                continue;
             }
+            cc.KnownSpells[Math.Clamp(m.Level, 0, 9)].Add(spell);
+            running.Add(spell);
+            if (stance) validStances++; else validManeuvers++;
+        }
+        void CheckCount(int valid, bool stance, int slots)
+        {
             if (valid > slots)
                 plan.Errors.Add(new("spells", stance ? $"This level only allows {slots} more stances." : $"This level only allows {slots} more maneuvers."));
             else if (valid < slots)
                 plan.Errors.Add(new("spells", stance
                     ? $"You still have to choose {slots - valid} more stances."
                     : $"You still have to choose {slots - valid} more maneuvers."));
-            return valid;
         }
-
-        var running = new HashSet<int>(knownAny);
-        Validate(chosenManeuvers, false, maneuverSlots, running);
-        Validate(chosenStances, true, stanceSlots, running);
+        CheckCount(validManeuvers, false, maneuverSlots);
+        CheckCount(validStances, true, stanceSlots);
 
         // 界面用：一个合并的 pick（名额 = 招式 + 架势）。
         // 候选用 running（已会 + 本级已选）算：这样先选了狼咬，同流派需求前置的「嗜血」才会出现。
