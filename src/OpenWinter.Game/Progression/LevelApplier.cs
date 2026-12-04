@@ -49,6 +49,8 @@ public static class LevelApplier
         var opts = w.System<ProgressionSystem>();
         int cls = ch.Class;
         Rules.ForkSystems.Remember(w, c, cls);
+        if (ch.SubLevel.Length > 0 || ch.Variants.Count > 0)
+            ForkVariants.TakeChosen(w, c, cls, ch);      // chosen as the level is taken: Choose reads the class level before it
         var cc = c.Classes.FirstOrDefault(x => x.Class == cls);
         if (cc == null) c.Classes.Add(cc = new CreatureClass { Class = cls });
         cc.Level++;
@@ -193,6 +195,7 @@ public static class LevelApplier
         int ownSlots = plan.BonusFeatSlots - plan.OwedBonusFeats;
         ForkClassExtend.Levelled(w, c, cls, cc.Level, Math.Min(plan.OwedBonusFeats, Math.Max(0, plan.BonusFeatsUsed - ownSlots)), entry);
         ForkPickGroups.Levelled(w, c, cls, cc.Level, entry);
+        ForkVariants.Levelled(w, c, cls, entry);
         CreatureRules.SyncHitPoints(w, c);
         Combat.ForkStack.LevelGained(w, c);
         Rules.ForkCompanionTables.LevelGained(w, c);

@@ -1574,6 +1574,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_INCARNUM` | 模块：魂能系统的版本选择，1 新版、2 PRC8 版、没设＝默认（PRC8 版）；经典规则下无效；新系统还没做，目前没有作用。见“替换系统”（接口 285） |
 | `OW_SYS_` | 模块，前缀：后接系统代号（如 `OW_SYS_PSIONICS`），1 新版、2 PRC8 版、没设＝默认（接口 285） |
 | `OW_SYS_LOCKED` | 模块：1＝已有角色进入，各系统版本不能再改（接口 285，引擎写，脚本只读） |
+| `OW_VARIANT_` | 生物，前缀：后接职业行号，该职业选的变体／替代能力标签（`;` 分隔；G11 `ForkVariants`，引擎写，脚本只读） |
 | `OW_SYSVER_` | 生物，前缀：后接系统代号，该角色这套系统的等级是在哪个版本下拿的：1 新版、2 PRC8 版（接口 285，引擎写，脚本只读） |
 | `OW_FLY` | 离地高度（分米），0＝在地面 |
 | `OW_MOTION` | 画面上的动作状态，脚本指定：1 飞行、2 游泳、3 攀爬、4 被擒抱，-1＝一律不显示；没设（0）＝引擎自己算（被擒抱 → 贴天花板算攀爬 → 飞行 → 游泳）。只影响客户端播哪套动作，不改体型（`Phenotype`）、不进存档。经典规则下也生效 |
@@ -2359,6 +2360,8 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 | `fork_splvl_pnp` `fork_splvl_30` | SpellID Class Level | 桌面规则下法术在各职业的环级与 spells.2da 不同的地方（Class＝classes.2da 行号、Label 或 spells.2da 栏名；Level `****`＝该职业没有）；3.0 表在 `OW_RULES_30` 时先看 |
 | `fork_dom_pnp` `fork_dom_30` | Domain Level SpellID | 桌面规则下领域在各环给的法术与 domains.2da 不同的地方（Domain＝domains.2da 行号或 Label；Level 1–9；SpellID `****`＝该环没有领域法术）；3.0 表在 `OW_RULES_30` 时先看 |
 | `fork_system` | Code Name Desc Default | 替换 PRC8 的系统清单与默认版本（接口 285，见“替换系统”） |
+| `fork_vslot` | Class Slot Name Kind Feats Levels | 职业特性槽（G11 职业变体，C# `ForkVariants`）：Class＝classes.2da 行号，Slot＝槽标签，Kind＝FEAT／BONUSFEAT／CASTING／SKILL／HD／PROF／SCRIPT，Feats＝该槽的专长行（`;`），Levels＝取得的职业等级（`;`）。仅桌面规则、系统码 VARIANTS 开启时生效 |
+| `fork_variant` | Label Name Desc Class Kind Replaces Gives Races Excludes System（选填 Level Hd Bab Fort Ref Will Align Max Domain） | 职业变体／替代能力：Replaces＝取代的槽（`;`，取代的槽无交集才可叠加），Gives＝`专长@职业等级;…`，Races＝racialtypes 行（`;`）或 `****`，Excludes＝互斥的变体标签，System＝`****`／PSIONICS／INCARNUM（只在该新系统开启时出现），Align＝允许的阵营（`LG;NG;CG;LN;TN;CN;LE;NE;CE`，`;`，空＝不限；法则、善恶轴≥70／≤30 算偏向），Max＝替换等级在该职业最多取几个（0＝不限）。Domain＝要有的领域（`domains.2da` 行，`;`；职业已有等级就看职业本身的领域，第一级就看这一级一起选的）；Races 也认亚种（叠在种族上的那一行）。槽的 Kind：FEAT、PROF（熟练专长）、BONUSFEAT 有效；CASTING、SKILL、SCRIPT、HD 只是标记，还没有效果（接口需求 367）。Kind＝SUBLEVEL 是替换等级：Level＝取代的职业等级（升到该级时选，升级选择 `LevelChoice.SubLevel`），Hd＝该级生命骰（0＝用职业的），Bab／Fort／Ref／Will＝从该级起加在职业表上的增减。角色所选存本机字符串 `OW_VARIANT_<职业行>`（标签，`;`） |
 | `fork_prcsw_pnp` | Switch PnP Rules30（选填 System） | 桌面规则下 PRC 模组开关读成的值（Rules30 `****`＝同 PnP；PnP `****`＝不管）；System 填了就只在那个版本套用（接口 285） |
 | `fork_ipprice` | Label Prop SubType Cost Items Kind Amount Base CL Spell | 物品属性照 3.5 DMG 估市价（需求 132，C# `ItemPricing`）。**引擎自带一份**（`ItemPricing.BuiltInText`），放了同名 2da 就整张取代。一种属性第一个对得上的行算：Prop＝itempropdef 行；SubType、Cost＝子类型、费用表值（`\|` 任一，`****` 任何）；Items＝`weapon` `ammo` `armor` `shield` `other`、baseitems 行号或 `****`；Kind：`plus`（Amount `****`＝强化值本身，多条取最高；有数＝特殊能力的等效加值）、`plusper`（等效加值＝floor(Amount×v)）、`gold`、`goldper`（Amount×v）、`square`（Amount×v²）、`slot`（Amount×环²，0 环当 ½）、`spell`（iprp_spells 照次数表）、`factor`（总价×Amount，使用限制）、`free`；v＝属性的值（费用表 Value 或 Amount 栏，没有就是费用表值）减 Base；CL＝最低施法者等级；Spell＝需要的法术，`;` 全要、`\|` 任一，spells.2da 行号或 Label |
 

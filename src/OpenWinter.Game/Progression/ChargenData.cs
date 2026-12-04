@@ -311,6 +311,12 @@ public static class ChargenData
                 granted = s.Granted.ToDictionary(k => k.Key.ToString(), k => k.Value),
             }).ToArray(),
             // The spellcasting class this level raises (CreatureRules.AdvancesOneClass): send castAdvance; chosen is what the engine takes when none is sent.
+            // Class variants and substitution levels this level can take (fork_variant); the client sends the chosen labels in LevelChoice.Variants / SubLevel.
+            variants = p.Variants.Select(v => new
+            {
+                label = v.Label, name = v.Name, desc = v.Desc, kind = v.Kind, level = v.Level, result = v.Result, on = v.On,
+                replaces = v.Replaces.Select(r => new { slot = r.Slot, name = r.Name }), excludes = v.Excludes,
+            }).ToArray(),
             castAdvance = p.CastAdvanceChoices.Count > 0 ? new { choices = p.CastAdvanceChoices, chosen = p.CastAdvance } : null,
             // A class raising one of each kind (ForkCastAdvance "2"): the divine half, sent as castAdvanceDivine (castAdvance is then the arcane half).
             castAdvanceDivine = p.CastAdvanceDivineChoices.Count > 0 ? new { choices = p.CastAdvanceDivineChoices, chosen = p.CastAdvanceDivine } : null,
