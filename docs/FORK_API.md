@@ -394,6 +394,9 @@
 | `OpenWinter.HasTemplate` | 生物、模板 Label | 1 有，0 没有。包装 `OW_HasTemplate` |
 | `OpenWinter.CanTakeTemplate` | 生物、模板 Label | 能不能套（不套上）：回答跟 ApplyTemplate 一样，1＝可以。包装 `OW_CanTakeTemplate`；建角介面用 |
 | `OpenWinter.TemplatesFor` | 生物、Kind（0 全部） | 这个生物能套的模板 Label，`;` 隔开，照表的顺序（建角问先天的：Kind 1）；经典规则或选了 PRC8 模板时空字符串。包装 `OW_GetTemplatesFor` |
+| `OpenWinter.ClassVariants` | 生物、职业行号 | 生物为该职业选的变体标签，`;` 隔开（需求 366，G11 `ForkVariants`）；没有或系统关（经典规则、`VARIANTS` 关）时空字符串。包装 `OW_GetClassVariants` |
+| `OpenWinter.AddClassVariant` | 生物、职业行号、变体标签 | 给生物该职业的一个变体：1 成功，0 不是生物，−1 没有这个变体，−2 职业不对，−3 种族，−4 已有，−5 跟已有的冲突，−6 太晚，−7 经典规则或系统关，−8 阵营，−9 替换等级超过上限，−10 域。包装 `OW_AddClassVariant` |
+| `OpenWinter.ClassSlotReplaced` | 生物、职业行号、槽名（`fork_vslot` Slot） | 生物的变体取代了该槽就 1，否则 0（系统关时 0）。包装 `OW_GetClassSlotReplaced` |
 | `OpenWinter.TemplateLA` | 模板 Label | 那个模板的等级调整，没有这个模板 0。包装 `OW_GetTemplateLevelAdjustment` |
 | `OpenWinter.TemplateName` | 模板 Label | 给玩家看的名字（Name：strref 或文字，`_`＝空格；空的用 Label），没有这个模板空字符串。包装 `OW_GetTemplateName` |
 | `OpenWinter.SizeChange` | 生物、+1（变大）或 −1（缩小）、秒数（选填：再推施放者、施法者等级） | 1 已生效，2 不适用（不是生物、变形中、已是最小／最大体型、效果被免疫），3 身上有相反的那一种、两者抵消都结束，0 旧引擎。时效内体型级别改一级：力量 +2 敏捷 −2（缩小相反），是两个带标签 `OW_SIZE_LARGER`／`OW_SIZE_SMALLER` 的魔法效果，可解除、休息或死亡照一般效果清掉，清掉体型就还原；同向再放＝换成新的不叠加。攻击与防御的体型修正、擒抱等照新体型；手上武器跟着变大小（持法不变，伤害骰照新体型进一级或退一级）；变大到大型触及 10 尺；外观缩放 2 倍（原书高度加倍；缩小为一半）；效果记施放者与施法者等级，解除魔法照这个等级检定（没给施放者＝目标自己、等级 0，解除魔法照 0 级检定；类法术能力的施法者等级由脚本传，例如小巨灵＝生命骰）；速度不变。变形时结束。存档只存本来的体型，读回后效果还在就继续。两侧都可用；目标类型与豁免由脚本判 |

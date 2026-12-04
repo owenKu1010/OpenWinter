@@ -2,6 +2,7 @@ using System.Text;
 using OpenWinter.Aurora.Formats;
 using OpenWinter.Aurora.Resources;
 using OpenWinter.Game;
+using OpenWinter.Game.Nwnx;
 using OpenWinter.Game.Objects;
 using OpenWinter.Game.Persistence;
 using OpenWinter.Game.Progression;
@@ -232,5 +233,37 @@ public class ForkVariantsTests
         var both = ProgressionRules.Plan(w, c, new LevelChoice { Class = Fighter, Variants = ["Sense", "Sense2"] }, player: false);   // the same slot
         Assert.Contains(both.Errors, e => e.Code == "sublevel");
         Assert.Empty(ForkVariants.Taken(c, Fighter));                                                                              // planning takes nothing
+    }
+
+    // Request 366: the three script commands
+    static object? Call(World w, string fn, Creature c, int cls, string? text = null)
+    {
+        var reg = w.System<OpenWinter.Game.Nwnx.NwnxRegistry>();
+        reg.Stack.Push(NwnxValue.Object(c.Id));
+        reg.Stack.Push(NwnxValue.Int(cls));
+        if (text != null) reg.Stack.Push(NwnxValue.String(text));
+        Assert.True(reg.Call("OpenWinter", fn));
+        return reg.Stack.Pop()?.Value;
+    }
+
+    [DataFact]
+    public void TheScriptCommandsTakeAndReadVariants()
+    {
+        var (w, c) = Make(level: 0);
+        c.Classes.Clear();
+        Assert.Equal("", Call(w, "ClassVariants", c, Fighter));
+        Assert.Equal(0, (int)Call(w, "ClassSlotReplaced", c, Fighter, "TRAP_SENSE")!);
+        Assert.Equal(ForkVariants.Done, (int)Call(w, "AddClassVariant", c, Fighter, "Sense")!);
+        Assert.Equal(ForkVariants.AlreadyHas, (int)Call(w, "AddClassVariant", c, Fighter, "Sense")!);
+        Assert.Equal(ForkVariants.NoSuchVariant, (int)Call(w, "AddClassVariant", c, Fighter, "Nothing")!);
+        Assert.Equal(ForkVariants.Conflict, (int)Call(w, "AddClassVariant", c, Fighter, "Sense2")!);
+        Assert.Equal("Sense", Call(w, "ClassVariants", c, Fighter));
+        Assert.Equal(1, (int)Call(w, "ClassSlotReplaced", c, Fighter, "TRAP_SENSE")!);
+        Assert.Equal(0, (int)Call(w, "ClassSlotReplaced", c, Fighter, "FAST_MOVE")!);
+
+        var (cw, cc) = Make(classic: true);
+        cc.Classes.Clear();
+        Assert.Equal(ForkVariants.Off, (int)Call(cw, "AddClassVariant", cc, Fighter, "Sense")!);   // -7
+        Assert.Equal("", Call(cw, "ClassVariants", cc, Fighter));
     }
 }

@@ -4704,3 +4704,35 @@ object OW_GetProjectionBody(object oSpirit)
     NWNXCall("NWNX_OpenWinter", "ProjectionBody");
     return NWNXPopObject();
 }
+
+// 接口 366. Class variants (the tabletop rules with the VARIANTS system; fork_vslot / fork_variant).
+// The labels of the variants the creature took for the class (class row), ";" between; "" when it has none or the system is off.
+string OW_GetClassVariants(object oCreature, int nClass)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nClass);
+    NWNXCall("NWNX_OpenWinter", "ClassVariants");
+    return NWNXPopString();
+}
+
+// Takes a variant for the class: 1 taken, 0 not a creature, -1 no such variant, -2 wrong class, -3 race, -4 has it already,
+// -5 clashes with one it has, -6 too late (before the first slot it replaces; a substitution level only as that level is
+// taken), -7 classic rules or the system off, -8 alignment, -9 too many substitution levels, -10 domain.
+int OW_AddClassVariant(object oCreature, int nClass, string sLabel)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nClass);
+    NWNXPushString(sLabel);
+    NWNXCall("NWNX_OpenWinter", "AddClassVariant");
+    return NWNXPopInt();
+}
+
+// TRUE when one of the creature's variants takes the place of the class's slot (fork_vslot Slot).
+int OW_GetClassSlotReplaced(object oCreature, int nClass, string sSlot)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nClass);
+    NWNXPushString(sSlot);
+    NWNXCall("NWNX_OpenWinter", "ClassSlotReplaced");
+    return NWNXPopInt();
+}
