@@ -29,7 +29,7 @@ public static class ForkDivination
 
     /// <summary>
     /// The difficulty of reaching a creature itself with a divination (0: none). Nondetection (接口 70, ForkNondetection)
-    /// plugs in here.
+    /// plugs in here; left empty it is ForkNondetection.Difficulty.
     /// </summary>
     public static Func<World, Creature, int>? CreatureDifficulty;
 
@@ -92,7 +92,7 @@ public static class ForkDivination
         }
         if (spellCaster == target) return (SpellDifficulty(w, spellCaster, 0), spellCaster.Id);
         if (target is Item or Door or Placeable) return (ForkNondetection.Difficulty(target), GameObject.InvalidId);   // 接口 309、325
-        return (target is Creature c && Tabletop(w) ? CreatureDifficulty?.Invoke(w, c) ?? 0 : 0, GameObject.InvalidId);
+        return (target is Creature c && Tabletop(w) ? (CreatureDifficulty ?? ForkNondetection.Difficulty)(w, c) : 0, GameObject.InvalidId);
     }
 
     /// <summary>
