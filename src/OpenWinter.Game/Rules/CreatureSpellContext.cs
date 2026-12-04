@@ -71,7 +71,7 @@ public static partial class CreatureRules
             : NwRules.AbilityCha;
         int mod = ability >= 0 ? AbilityModifier(w, c, ability) : 0;
         return 10 + level + mod + SpellFocusBonus(w, c, info.SpellId) + (manifest != null ? ForkPsionics.DcBonus(c) : ForkRaceWords.SaveDC(w, c, info, level, info.MetaMagicCast))
-            + Nwnx.Plugins.RulesModifiers.SpellSaveDCBonus(w, c, info.SpellId);
+            + Nwnx.Plugins.RulesModifiers.SpellSaveDCBonus(w, c, info.SpellId) + ForkMagicBonus(w, c, MagicDc, info.SpellId);
     }
 
     /// <summary>

@@ -1,0 +1,65 @@
+using System.Text;
+using OpenWinter.Aurora.Resources;
+using OpenWinter.Game;
+using OpenWinter.Game.Objects;
+using OpenWinter.Game.Persistence;
+using OpenWinter.Game.Rules;
+using OpenWinter.Game.Spells;
+using Xunit;
+
+namespace OpenWinter.Tests;
+
+/// <summary>Small spell-casting data tables of request 380 (E44 illusion DC and duration, E42, E58, E67, ...).</summary>
+public class ForkSpellCastingTests
+{
+    const int Illusion = 1, Fireball = 2, FeatIllusionist = 3;
+
+    static World Make(string forkMagic = "", string extra = "")
+    {
+        var rm = new ResMan(new GamePaths("", ""));
+        var src = new MemorySource("fork spell casting");
+        void Set(string name, string text) => src.Set(ResKey.Of(name, ResType.TwoDA), Encoding.UTF8.GetBytes(("2DA V2.0\n\n" + text).Replace("\n", "\r\n")));
+        Set("spells", """
+                Label School Innate
+            0   **** **** 0
+            1   Mirror_Image I 2
+            2   Fireball V 3
+            """);
+        Set("feat", """
+                LABEL SUCCESSOR
+            0   a ****
+            1   b ****
+            2   c ****
+            3   d ****
+            4   e ****
+            """);
+        if (forkMagic.Length > 0) Set("fork_magic", forkMagic);
+        rm.Add(src);
+        return new World(rm);
+    }
+
+    static Creature Caster(World w, int spell)
+    {
+        var c = new Creature();
+        c.Feats.Add(FeatIllusionist);
+        c.LastSpell = new SpellCastInfo { SpellId = spell };
+        return c;
+    }
+
+    [Fact]
+    public void AFeatAddsToTheSaveDcAndDurationOfTheSpellsOfAChosenSchool()
+    {
+        var w = Make("    Feat Kind School Bonus\n0   3 DC I 2\n1   3 DURATION I 50\n2   3 DC V 1\n");
+        var c = Caster(w, Illusion);
+        Assert.Equal(10 + 2 + 2, CreatureRules.SpellSaveDC(w, c));                 // 10 + innate 2 + the row
+        Assert.Equal(50, CreatureRules.ForkMagicBonus(w, c, CreatureRules.MagicDuration, Illusion));
+        Assert.Equal(0, CreatureRules.ForkMagicBonus(w, c, CreatureRules.MagicDuration, Fireball));
+        c.LastSpell = new SpellCastInfo { SpellId = Fireball };
+        Assert.Equal(10 + 3 + 1, CreatureRules.SpellSaveDC(w, c));
+        c.Feats.Clear();
+        Assert.Equal(10 + 3, CreatureRules.SpellSaveDC(w, c));
+        c.Feats.Add(FeatIllusionist);
+        w.Module.Locals.Ints["OW_RULES_CLASSIC"] = 1;
+        Assert.Equal(10 + 3, CreatureRules.SpellSaveDC(w, c));
+    }
+}
