@@ -163,6 +163,7 @@ public static class CharacterFactory
         Rules.ForkTemplates.AlreadyHas => $"{label} is already on the character.",
         Rules.ForkTemplates.Excluded => $"{label} can't stand beside another template the character has.",
         Rules.ForkTemplates.WrongRace => $"{label} can't be taken by this race.",
+        Rules.ForkTemplates.WrongAlignment => $"{label} can't be taken with this alignment.",
         Rules.ForkTemplates.Classic => $"{label} is a tabletop template; the classic rules use PRC's instead.",
         Rules.ForkTemplates.Skipped => $"A script refused {label}.",
         _ => $"{label} can't be taken.",

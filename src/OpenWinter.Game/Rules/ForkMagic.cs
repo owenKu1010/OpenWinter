@@ -8,7 +8,7 @@ namespace OpenWinter.Game.Rules;
 /// module's fork_magic.2da; descriptors and subschools are the ones the module lists in prc_spells.2da (PRC8).
 /// A module without the table is unaffected, and the module local <c>OW_RULES_CLASSIC</c> switches it off.
 ///
-/// Columns: Race (RACIAL_TYPE_*), Feat, Local (a creature local that must be set), Kind (CL, SAVE or RESONANCE),
+/// Columns: Race (RACIAL_TYPE_*), Feat, Local (a creature local that must be set), Kind (CL, SAVE, RESONANCE, DC or DURATION: DC adds to the save DC of the spells the creature casts, e.g. illusions and so the difficulty of seeing through them; DURATION is a percent added to the duration of the spells it casts, read by scripts with OW_SpellDurationPercent),
 /// Descriptor and Subschool (hex bit masks), School (spells.2da letter), Caster (saves only: the elemental
 /// subtype the caster must have, e.g. Water; see <see cref="ForkRaceGaps"/>), CapToLevel (1: a caster level bonus never takes
 /// the caster level past the character's hit dice), CasterRace (saves only: RACIAL_TYPE_* the caster must have), Save (saves only:
@@ -21,7 +21,7 @@ public static partial class CreatureRules
     /// <summary>The local PRC8's PRCGetCasterLevel adds to every caster level it works out.</summary>
     public const string CasterLevelAdjustment = "PRC_CASTERLEVEL_ADJUSTMENT";
 
-    public const string MagicCasterLevel = "CL", MagicSave = "SAVE", MagicResonance = "RESONANCE";
+    public const string MagicCasterLevel = "CL", MagicSave = "SAVE", MagicResonance = "RESONANCE", MagicDc = "DC", MagicDuration = "DURATION";
 
     /// <param name="versus">For saves, who cast the spell.</param>
     /// <param name="casterLevel">For caster levels, the level before the bonus, or 0 when unknown.</param>
@@ -34,7 +34,7 @@ public static partial class CreatureRules
             if (t.Get(r, "Caster") is { Length: > 0 } needed && !CasterLooksLike(w, versus, needed)) continue;
             if (t.GetInt(r, "CasterRace", -1) is >= 0 and var casterRace && CasterOf(w, versus)?.Race != casterRace) continue;
             if (t.GetInt(r, "Save", 0) is > 0 and var only && only != save) continue;
-            if (!SpellMatches(w, kind == MagicCasterLevel ? c : null, t, r, spell)) continue;
+            if (!SpellMatches(w, kind is MagicCasterLevel or MagicDc or MagicDuration ? c : null, t, r, spell)) continue;
             int bonus = t.GetInt(r, "Bonus", 0);
             if (bonus == 0 && t.Get(r, "Local") is { Length: > 0 } local) bonus = c.Locals.Ints.GetValueOrDefault(local);
             // PerLevels: one more for every so many levels of the character (an elemental-blooded race's +1 per five)
@@ -43,6 +43,27 @@ public static partial class CreatureRules
             total += bonus;
         }
         if (kind == MagicCasterLevel) total -= ForkRacePact.CasterPenalty(w, c);
+        return total;
+    }
+
+    /// <summary>Creature local int: percent chance its spells fail (E42, an anti-magic style hindrance a script puts on the caster); added to the arcane and effect failure.</summary>
+    public const string SpellFailLocal = "OW_SPELL_FAIL";
+
+    /// <summary>The percent OW_SPELL_FAIL adds to this creature's spell failure (0 to 100; none under the classic rules).</summary>
+    public static int ForkSpellFailure(World w, Creature c) =>
+        w.Module.Locals.Ints.GetValueOrDefault(Skills.SkillSystem.ClassicRulesVariable) != 0 ? 0 : Math.Clamp(c.Locals.Ints.GetValueOrDefault(SpellFailLocal), 0, 100);
+
+    /// <summary>
+    /// fork_spellac.2da (E58): Feat, Bonus. The AC a creature with the feat adds only against touch attacks spells and
+    /// rays make (the scripted TouchAttack), not against weapons. Adds up; none under the classic rules.
+    /// </summary>
+    public static int ForkSpellAc(World w, GameObject target)
+    {
+        if (target is not Creature c || w.Module.Locals.Ints.GetValueOrDefault(Skills.SkillSystem.ClassicRulesVariable) != 0) return 0;
+        var t = w.Resources.TwoDA("fork_spellac");
+        int total = 0;
+        for (int r = 0; r < t.RowCount; r++)
+            if (t.GetInt(r, "Feat", -1) is >= 0 and var feat && HasFeat(w, c, feat, ignoreUses: true)) total += t.GetInt(r, "Bonus", 0);
         return total;
     }
 
@@ -118,7 +139,7 @@ public static partial class CreatureRules
     static bool SpellMatches(World w, Creature? caster, Aurora.Formats.TwoDA t, int row, int spell)
     {
         string school = t.Get(row, "School");
-        if (school.Length > 0) return w.Resources.TwoDA("spells").Get(spell, "School").Equals(school, StringComparison.OrdinalIgnoreCase);
+        if (school.Length > 0) return Spells.SpellTable.SchoolLetter(w, spell, caster).Equals(school, StringComparison.OrdinalIgnoreCase);
         var spells = w.Resources.TwoDA("prc_spells");
         int descriptor = Hex(t.Get(row, "Descriptor"));
         if (descriptor != 0)

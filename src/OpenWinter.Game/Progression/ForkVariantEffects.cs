@@ -112,4 +112,192 @@ public static class ForkVariantEffects
                 && ForkVariants.Taken(c, cls).Contains(label, StringComparer.OrdinalIgnoreCase))
                 w.Scripts.Run(script, c.Id);
     }
+
+    // ---------------------------------------------------------------------------------------------- request 378 (3, 5, 6)
+
+    /// <summary>The fork_variant rows of every variant the creature took, whatever the class and whatever slot it replaces (tabletop rules, Variants on).</summary>
+    static List<int> TakenRows(World w, Creature c)
+    {
+        var rows = new List<int>();
+        if (!ForkVariants.Active(w, c)) return rows;
+        var t = w.Resources.TwoDA(ForkVariants.VariantTable);
+        foreach (var cc in c.Classes)
+            foreach (var label in ForkVariants.Taken(c, cc.Class))
+                for (int r = 0; r < t.RowCount; r++)
+                    if (t.Get(r, "Label").Trim().Equals(label, StringComparison.OrdinalIgnoreCase)) { if (!rows.Contains(r)) rows.Add(r); break; }
+        return rows;
+    }
+
+    /// <summary>The fork_variant rows of the variants the creature took of this class (tabletop rules, Variants on).</summary>
+    static List<int> TakenRows(World w, Creature c, int cls)
+    {
+        var rows = new List<int>();
+        if (!ForkVariants.Active(w, c)) return rows;
+        var t = w.Resources.TwoDA(ForkVariants.VariantTable);
+        foreach (var label in ForkVariants.Taken(c, cls))
+            for (int r = 0; r < t.RowCount; r++)
+                if (t.Get(r, "Label").Trim().Equals(label, StringComparison.OrdinalIgnoreCase)) { rows.Add(r); break; }
+        return rows;
+    }
+
+    /// <summary>
+    /// fork_variant column CastAbility (STR, DEX, CON, INT, WIS or CHA; E12): the ability a taken variant makes the class cast with,
+    /// in place of the class's own (the spells' DC, the 10 + spell level to cast and the bonus slots). -1 when no variant says.
+    /// </summary>
+    public static int CastAbility(World w, Creature c, int cls)
+    {
+        var t = w.Resources.TwoDA(ForkVariants.VariantTable);
+        foreach (var r in TakenRows(w, c, cls))
+            if (Rules.NwRules.AbilityFromLabel(t.Get(r, "CastAbility").Trim()) is >= 0 and var ability) return ability;
+        return -1;
+    }
+
+    /// <summary>
+    /// fork_variant column BonusAbility (E56): a second ability whose modifier gives the class's casting extra bonus spell slots, the
+    /// same way as the casting ability does, on top of those. -1 when no variant says.
+    /// </summary>
+    public static int BonusAbility(World w, Creature c, int cls)
+    {
+        var t = w.Resources.TwoDA(ForkVariants.VariantTable);
+        foreach (var r in TakenRows(w, c, cls))
+            if (Rules.NwRules.AbilityFromLabel(t.Get(r, "BonusAbility").Trim()) is >= 0 and var ability) return ability;
+        return -1;
+    }
+
+    /// <summary>fork_variant column TrapSense: the whole number the creature's variants add to its trap sense (on top of the classes').</summary>
+    public static int TrapSense(World w, Creature c)
+    {
+        int n = 0;
+        var rows = TakenRows(w, c);
+        if (rows.Count == 0) return 0;
+        var t = w.Resources.TwoDA(ForkVariants.VariantTable);
+        foreach (var r in rows) n += t.GetInt(r, "TrapSense", 0);
+        return n;
+    }
+
+    /// <summary>
+    /// fork_variant column Companion: what the creature's variants add to its animal companion's effective druid level, ";" between
+    /// entries of the form class:divisor or class:divisor+bonus (7:2+3: half the class's levels, and 3). The druid and the ranger
+    /// (a half) count already, so their entries add only what is more than that.
+    /// </summary>
+    public static int CompanionLevels(World w, Creature c)
+    {
+        int total = 0;
+        var rows = TakenRows(w, c);
+        if (rows.Count == 0) return 0;
+        var t = w.Resources.TwoDA(ForkVariants.VariantTable);
+        foreach (var r in rows)
+            foreach (var entry in t.Get(r, "Companion").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            {
+                int colon = entry.IndexOf(':');
+                if (colon <= 0 || !int.TryParse(entry.AsSpan(0, colon), out int cls)) continue;
+                string rest = entry[(colon + 1)..];
+                int plus = rest.IndexOf('+'), bonus = 0;
+                if (plus >= 0) { int.TryParse(rest.AsSpan(plus + 1), out bonus); rest = rest[..plus]; }
+                if (!int.TryParse(rest, out int div) || div <= 0) continue;
+                int level = Rules.CreatureRules.ClassLevel(c, cls);
+                if (level <= 0) continue;
+                int already = cls == Rules.NwRules.ClassDruid ? level : cls == Rules.NwRules.ClassRanger ? level / 2 : 0;
+                total += Math.Max(0, level / div + bonus - already);
+            }
+        return total;
+    }
+
+    /// <summary>
+    /// fork_variant column LeaveOnSave (1): the creature may leave the area of an effect it passed its Reflex save against (the kobold
+    /// rogue's hopping dodge in place of improved evasion). The engine only tells: <see cref="LeaveEvent"/> runs.
+    /// </summary>
+    public static bool LeavesOnSave(World w, Creature c)
+    {
+        var rows = TakenRows(w, c);
+        if (rows.Count == 0) return false;
+        var t = w.Resources.TwoDA(ForkVariants.VariantTable);
+        return rows.Any(r => t.GetInt(r, "LeaveOnSave", 0) != 0);
+    }
+
+    /// <summary>NWNX event (AFTER; tags SPELL, the spell id, and CASTER, the object id) when such a creature passes a Reflex save against a spell.</summary>
+    public const string LeaveEvent = "OW_ON_LEAVE_AREA";
+
+    // ---------------------------------------------------------------------------------------------- request 379
+
+    static List<int> Numbers(string cell) =>
+        cell.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(x => int.TryParse(x, out int v) ? v : -1).Where(v => v >= 0).ToList();
+
+    /// <summary>fork_variant column FoeStep (1): what each favoured-enemy rise adds, for the enemies named in FoeBoost; the biggest of the variants' numbers, 0 without one.</summary>
+    public static int FoeStep(World w, Creature c)
+    {
+        var t = w.Resources.TwoDA(ForkVariants.VariantTable);
+        return TakenRows(w, c).Select(r => t.GetInt(r, "FoeStep", 0)).DefaultIfEmpty(0).Max();
+    }
+
+    /// <summary>fork_variant column FoeBoost: the racialtypes rows of the enemies that use <see cref="FoeStep"/> (";" between).</summary>
+    public static HashSet<int> FoeBoost(World w, Creature c)
+    {
+        var t = w.Resources.TwoDA(ForkVariants.VariantTable);
+        return TakenRows(w, c).SelectMany(r => Numbers(t.Get(r, "FoeBoost"))).ToHashSet();
+    }
+
+    /// <summary>fork_variant column FoeEvery (request 393): ranger levels between favoured-enemy rises (the book's 5); the smallest of the variants' numbers, 0 without one.</summary>
+    public static int FoeEvery(World w, Creature c)
+    {
+        var t = w.Resources.TwoDA(ForkVariants.VariantTable);
+        return TakenRows(w, c).Select(r => t.GetInt(r, "FoeEvery", 0)).Where(v => v > 0).DefaultIfEmpty(0).Min();
+    }
+
+    /// <summary>fork_variant column FoeTypes (request 393): the favoured enemy feats (feat.2da rows, ";") a rise may go to; null when no variant names any.</summary>
+    public static HashSet<int>? FoeTypes(World w, Creature c)
+    {
+        var t = w.Resources.TwoDA(ForkVariants.VariantTable);
+        var feats = TakenRows(w, c).SelectMany(r => Numbers(t.Get(r, "FoeTypes"))).ToHashSet();
+        return feats.Count == 0 ? null : feats;
+    }
+
+    /// <summary>fork_variant column FoeSkills: the skills.2da rows a favoured enemy's bonus helps in place of the book's five; null when no variant names any.</summary>
+    public static HashSet<int>? FoeSkills(World w, Creature c)
+    {
+        var t = w.Resources.TwoDA(ForkVariants.VariantTable);
+        var skills = TakenRows(w, c).SelectMany(r => Numbers(t.Get(r, "FoeSkills"))).ToHashSet();
+        return skills.Count == 0 ? null : skills;
+    }
+
+    /// <summary>fork_variant column CompanionRow: the animal companion table row a taken variant fixes its companion to; -1 for none.</summary>
+    public static int CompanionRow(World w, Creature c)
+    {
+        var t = w.Resources.TwoDA(ForkVariants.VariantTable);
+        foreach (var r in TakenRows(w, c))
+            if (t.GetInt(r, "CompanionRow", -1) is >= 0 and var row) return row;
+        return -1;
+    }
+
+    /// <summary>
+    /// fork_variant column ReplaceSpells: "old>new;old>new" spells.2da rows, for a class's own variants: the old spell is no longer on
+    /// the class's list and the new one is, at the level the old one was. Tabletop rules, Variants on.
+    /// </summary>
+    public static List<(int Old, int New)> SpellSwaps(World w, Creature c, int cls)
+    {
+        var swaps = new List<(int, int)>();
+        if (!ForkVariants.Active(w, c) || !c.Locals.Strings.ContainsKey(ForkVariants.Local + cls)) return swaps;
+        var t = w.Resources.TwoDA(ForkVariants.VariantTable);
+        foreach (var label in ForkVariants.Taken(c, cls))
+            for (int r = 0; r < t.RowCount; r++)
+                if (t.Get(r, "Label").Trim().Equals(label, StringComparison.OrdinalIgnoreCase))
+                {
+                    foreach (var pair in t.Get(r, "ReplaceSpells").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                    {
+                        int gt = pair.IndexOf('>');
+                        if (gt > 0 && int.TryParse(pair.AsSpan(0, gt), out int old) && int.TryParse(pair.AsSpan(gt + 1), out int @new)) swaps.Add((old, @new));
+                    }
+                    break;
+                }
+        return swaps;
+    }
+
+    // ---------------------------------------------------------------------------------------------- request 380
+
+    /// <summary>fork_variant column CompanionList: the animal companion table rows (";") a taken variant limits its companion to; empty: no limit. A fixed CompanionRow wins over it.</summary>
+    public static List<int> CompanionList(World w, Creature c)
+    {
+        var t = w.Resources.TwoDA(ForkVariants.VariantTable);
+        return TakenRows(w, c).SelectMany(r => Numbers(t.Get(r, "CompanionList"))).Distinct().ToList();
+    }
 }

@@ -754,8 +754,15 @@ public sealed partial class GameServer : IWorldOutput
             target = loot;
             talk = false;
         }
+        // Clicking the seat one is sitting on only stands up (it must not sit down again after the new order clears the old).
+        bool standUpOnly = !talk && target is Placeable seat && WorldObjects.ForkSeats.IsSeat(seat) && pc.SittingOn == seat.Id;
         if (talk || target is not Door || !WorldObjects.DoorRecoveryAction.Pending(pc, target.Id))
             ActionQueues.Clear(World, pc);
+        if (standUpOnly)
+        {
+            if (pc.SittingOn == target.Id) WorldObjects.DoorService.StandUp(World, pc);
+            return;
+        }
         // Clicking the container already being looted closes it without another approach/open.
         // Keep scripted ActionInteractObject behavior separate from this player click toggle.
         if (!talk && target is Placeable && World.System<Requests.ContainerService>().OpenFor(pc) == target)

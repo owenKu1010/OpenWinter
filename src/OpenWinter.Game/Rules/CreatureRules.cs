@@ -925,7 +925,7 @@ public static partial class CreatureRules
             bonus += Ruleset.Int(w, $"FEAT_EPIC_TOUGHNESS_HP_BONUS_{rank}", 20 * rank);
             break;
         }
-        bonus += ForkFeatTables.Bonus(w, c, ForkFeatTables.HitPoints) + ForkIncarnum.FeatHitPoints(w, c);
+        bonus += ForkFeatTables.Bonus(w, c, ForkFeatTables.HitPoints) + ForkFeatTables.HitPointsPerLevel(w, c) + ForkIncarnum.FeatHitPoints(w, c);
         if (effects && items) bonus += ForkRaceFeats.HitPoints(w, c) - ForkGraft.HitPointCost(w, c);
         return bonus + ForkDragons.HitPoints(w, c) + BaelnornRules.HitPoints(w, c);
     }
@@ -1095,6 +1095,8 @@ public static partial class CreatureRules
         total += FeatSkillBonus(w, c, skill, owned) + ForkRaceFeats.SkillBonus(w, c, skill) + Combat.KensaiRules.SkillBonus(w, c, skill)
             + Combat.ForkRogueClassRules.SkillBonus(w, c, skill) + ForkFavored.SkillBonus(w, c, skill, owned);
         total += ForkRaceSkill.Bonus(w, c, skill);
+        total += ForkFeatTables.SkillBonus(w, c, skill);   // request 378
+        total += ForkSkillIf.Bonus(w, c, skill);           // request 382
         if (skills.GetInt(skill, "ArmorCheckPenalty") != 0)
         {
             bool bypass = false;

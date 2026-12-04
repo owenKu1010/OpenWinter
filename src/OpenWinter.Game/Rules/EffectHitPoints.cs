@@ -179,6 +179,14 @@ public static class HitPoints
         if (target is Creature poisoned && effects.PoisonScripting.Contains(poisoned.Id))
             dealt = ForkPoison.Reduce(world, poisoned, dealt).ToDictionary(kv => kv.Key, kv => kv.Value);
 
+        // fork_energyheal: an energy this creature feeds on heals it instead of harming it.
+        int fed = 0;
+        if (target is Creature && !weaponStyle)
+        {
+            dealt = new Dictionary<int, int>(dealt);
+            fed = ForkEnergyHeal.Convert(world, target, dealt);
+        }
+
         // Weapon hits report their physical damage as base weapon damage, and every type they carried even when
         // nothing of it got through, as the original does.
         Dictionary<int, int>? reported = null;
@@ -202,6 +210,7 @@ public static class HitPoints
             foreach (var (type, amount) in dealt) breakdown.Dealt[type] = amount;
         }
 
+        if (fed > 0) Heal(world, target, fed);
         int total = dealt.Values.Where(v => v > 0).Sum();
         if (total <= 0) return 0;
         Combat.ForkDeeds.Hurt(world, target, damager, combat);

@@ -17,4 +17,12 @@ public static partial class OpenWinterPlugin
         var from = n.PopObject<GameObject>();
         n.Push(n.PopObject<Creature>() is { } c ? ForkAquatic.Jet(n.World, c, from) : ForkAquatic.NotApplicable);
     }
+
+    /// <summary>Stampede (push the creature, then what scared it, invalid for the nearest enemy; pops how many of the herd ran, 0 not a herd member, -5 classic rules; request 384).</summary>
+    [NwnxFunc("OpenWinter", "Stampede")]
+    static void Stampede(NwnxCall n)
+    {
+        var from = n.PopObject<GameObject>();
+        n.Push(n.PopObject<Creature>() is { } c ? ForkAquatic.Stampede(n.World, c, from) : ForkAquatic.NotApplicable);
+    }
 }

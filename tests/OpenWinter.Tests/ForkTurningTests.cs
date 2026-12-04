@@ -1,8 +1,10 @@
 using System.Numerics;
 using OpenWinter.Aurora.Formats;
+using OpenWinter.Aurora.Resources;
 using OpenWinter.Game;
 using OpenWinter.Game.Combat;
 using OpenWinter.Game.Objects;
+using OpenWinter.Game.Persistence;
 using OpenWinter.Game.Players;
 using OpenWinter.Game.Rules;
 using Xunit;
@@ -137,5 +139,33 @@ public class ForkTurningTests
         s.Pc.Classes.RemoveAt(1);
         s.W.Module.Locals.Ints["OW_RULES_CLASSIC"] = 1;
         Assert.False(ForkTurning.Handles(s.W, s.Pc, info));
+    }
+
+    [DataFact]
+    public void AFeatCanMakeATurnerReachAnotherKindOfCreature()
+    {
+        using var s = new Scene(goodEvil: 100);
+        const int Vermin = 22;
+        var source = new MemorySource("turn kinds");
+        source.Set(ResKey.Of(ForkTurning.KindTable, ResType.TwoDA), System.Text.Encoding.ASCII.GetBytes("2DA V2.0\n\n   Feat Race Only\n0  9508 22 0\n".Replace("\n", "\r\n")));
+        s.W.Resources.AddFirst(source);
+        s.W.Resources.ClearCaches();
+        var spider = s.Dead(4, 3);
+        spider.Race = Vermin;
+        var zombie = s.Dead(5, 3);
+        s.Turn();
+        Assert.False(spider.IsDead || Has(spider, ForkTurning.TurnedTag));                 // without the feat, only undead
+        Assert.True(zombie.IsDead || zombie.IsDestroyed || Has(zombie, ForkTurning.TurnedTag));
+
+        using var t = new Scene(goodEvil: 100);
+        t.W.Resources.AddFirst(source);
+        t.W.Resources.ClearCaches();
+        var vermin = t.Dead(4, 3);
+        vermin.Race = Vermin;
+        var undead = t.Dead(5, 3);
+        t.Pc.Feats.Add(9508);
+        t.Turn();
+        Assert.True(vermin.IsDead || vermin.IsDestroyed || Has(vermin, ForkTurning.TurnedTag));   // now it reaches vermin too
+        Assert.True(undead.IsDead || undead.IsDestroyed || Has(undead, ForkTurning.TurnedTag));
     }
 }

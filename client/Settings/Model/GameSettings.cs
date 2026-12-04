@@ -418,6 +418,12 @@ public sealed class GameplaySettings
     public float CameraKeySpeed { get; set; } = 1f;
     /// <summary>Walk unless the walk key is held (which then runs).</summary>
     public bool AlwaysWalk { get; set; }
+    /// <summary>Movement keys: 0 follows the interface (Modern = WASD, Classic = the original's tank keys), 1 the original's
+    /// keys (W/S, A/D turn, Q/E sidestep), 2 WASD relative to the camera (see <see cref="MoveStyles"/>).</summary>
+    public int MoveStyle { get; set; }
+    /// <summary>True third person: WASD relative to the camera, the camera stays behind the character and the mouse turns it
+    /// (the pointer is captured, so a click acts on the screen centre; hold Alt, or open a window, to get the pointer back).</summary>
+    public bool ThirdPerson { get; set; }
     /// <summary>Camera mode, numbered as CAMERA_MODE_*: 0 chase, 1 top down (the original's default), 2 driving.</summary>
     public int CameraMode { get; set; } = 1;
     /// <summary>Pull the camera in front of walls, only while keyholing is off. Off by default, as in the original.</summary>

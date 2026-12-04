@@ -70,6 +70,7 @@ public sealed partial class CreatureCombatRules
         if (a.ExtraDice != null) foreach (var (count, die) in a.ExtraDice) d.Add(baseType, a.Dice.Roll(count, die));
         if (a.ExtraFlat > 0) d.Add(baseType, a.ExtraFlat);
         if (ForkRaceWords.ExtraDice(_w, this, a) is > 0 and var wordDice) d.Add(baseType, a.Dice.Roll(wordDice, 6));
+        foreach (var (count, faces) in ForkPrecision.Dice(_w, this, a)) d.Add(baseType, a.Dice.Roll(count, faces));   // request 393 (E23)
         if (OccultSlayerRules.BondStrikes(_w, a)) d.Add(baseType, a.Dice.Roll(1, 6));
         KensaiRules.ExtraDamage(a, d, baseType, critical, critical ? Math.Max(1, Critical(a).Multiplier) : 1);
 
@@ -447,8 +448,9 @@ public sealed partial class CreatureCombatRules
         // Spellthief: sneak dice given up to steal from the target when the blow lands.
         var (steal, cost) = Rules.ForkSpellthief.Armed(_w, a.Attacker, a.Target, sneak);
         if (steal != 0) { sneak -= cost; d.Steal = steal; }
+        sneak = ForkSneak.Dice(_w, a.Attacker, sneak);
         int amount = a.Dice.Roll(sneak + death, 6);
-        d.Add(baseType, amount);
+        d.Add(ForkSneak.Of(_w, a.Attacker).Type is > 0 and var energy && ForkClassRules.Pnp(_w) ? energy : baseType, amount);
         d.Sneak = amount;
         d.DeathAttack = death > 0;
     }

@@ -5811,3 +5811,18 @@ A form larger than you ruins what you wear.	比你大的形态会撑破你穿的
 If you fail to return to human shape, you stay as you are until dawn.	变回人形失败的话，要到天亮才能再变。
 Start as Dungeon Master (DM tools, Ctrl+D)	以城主身份开始（城主工具，Ctrl+D）
 The same as starting with --dm: you play as a Dungeon Master with the DM toolbar and the DM board.	相当于用 --dm 启动：你以城主身份游玩，带城主工具栏和城主工具台。
+Movement keys	移动按键
+Auto uses WASD with the Modern interface and the original's keys with the Classic one. WASD: W, A, S, D walk relative to the camera. Original: W / S move, A / D turn, Q / E sidestep. The keys can be changed in Controls.	自动：现代界面用 WASD，经典界面用原版按键。WASD：W、A、S、D 相对镜头方向行走，松开即停。原版：W / S 前进后退，A / D 转身，Q / E 侧移。按键可在“按键”页修改。
+Auto	自动
+Original keys	原版按键
+WASD (camera relative)	WASD（相对镜头）
+WASD mode: forward	WASD 模式：向前
+WASD mode: backward	WASD 模式：向后
+WASD mode: left	WASD 模式：向左
+WASD mode: right	WASD 模式：向右
+True third-person mode	真正第三人称模式
+WASD relative to the camera, the camera stays behind you and the mouse turns it. The pointer is hidden and a click acts on the screen centre; hold Alt or open a window to get the pointer back.	WASD 相对镜头移动，镜头固定在身后，鼠标直接转动镜头。鼠标指针会被隐藏，点击作用在屏幕中央；按住 Alt 或打开窗口可取回指针。
+True third-person mode (WASD + mouse look)	真正第三人称模式（WASD + 鼠标转镜头）
+Third-person mode on.	第三人称模式：开
+Third-person mode off.	第三人称模式：关
+Third-person mode keeps the driving camera.	第三人称模式固定使用跟随镜头。

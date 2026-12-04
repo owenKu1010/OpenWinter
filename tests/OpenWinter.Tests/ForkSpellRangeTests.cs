@@ -70,4 +70,20 @@ public class ForkSpellRangeTests
         Assert.Equal((400 + 3 * 40) * Foot, SpellTable.Range(w, spell, pc, 20), 3);     // three sorcerer levels, not 20
         Assert.Equal((10 + 3 * 5) * Foot, SpellTable.Range(w, other, pc, 10), 3);       // caster level 10 in steps of 3
     }
+
+    [DataFact]
+    public void ARangeRowWithAFeatCountsOnlyForCastersWithThatFeat()
+    {
+        int spell;
+        { var (f, w0, _) = Setup(); using var ___ = f; spell = SpellOfRange(w0, "M"); }
+        var (g, w, pc) = Setup(); using var __ = g;
+        var source = new MemorySource("fork spell range feat");
+        source.Set(ResKey.Of(SpellTable.RangeTable, ResType.TwoDA),
+            Encoding.ASCII.GetBytes(($"2DA V2.0\n\n  Spell Base PerLevel Div Class Feat\n0 {spell} 100 10 1 **** ****\n1 {spell} 500 0 1 **** 77\n").Replace("\n", "\r\n")));
+        w.Resources.AddFirst(source);
+        w.Resources.ClearCaches();
+        Assert.Equal(130 * Foot, SpellTable.Range(w, spell, pc, 3), 3);
+        pc.Feats.Add(77);
+        Assert.Equal(500 * Foot, SpellTable.Range(w, spell, pc, 3), 3);
+    }
 }

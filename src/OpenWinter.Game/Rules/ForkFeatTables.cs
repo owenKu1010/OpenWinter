@@ -22,6 +22,25 @@ public static class ForkFeatTables
 
     static bool Has(World w, Creature c, int feat) => feat >= 0 && CreatureRules.HasFeat(w, c, feat, ignoreUses: true);
 
+    /// <summary>
+    /// fork_feat_hp.2da (Feat, PerLevel, Class; request 393, E82), tabletop rules only: hit points a feat gives for each level, of
+    /// the class named (a classes.2da row; blank = every level). Amounts of all the feats the creature has add up; Toughness's
+    /// fixed +3 is not this.
+    /// </summary>
+    public static int HitPointsPerLevel(World w, Creature c)
+    {
+        if (!Combat.ForkClassRules.Pnp(w)) return 0;
+        var t = w.Resources.TwoDA("fork_feat_hp");
+        int sum = 0;
+        for (int i = 0; i < t.RowCount; i++)
+        {
+            if (!Has(w, c, t.GetInt(i, "Feat", -1))) continue;
+            int cls = t.GetInt(i, "Class", -1);
+            sum += t.GetInt(i, "PerLevel", 0) * (cls >= 0 ? CreatureRules.ClassLevel(c, cls) : c.TotalLevel);
+        }
+        return sum;
+    }
+
     /// <summary>fork_featbonus.2da (Feat, Kind, Amount): flat bonuses of feats; different feats add up.</summary>
     public static int Bonus(World w, Creature c, string kind)
     {
@@ -86,6 +105,49 @@ public static class ForkFeatTables
     static IEnumerable<int> Items(string list) =>
         list.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(x => int.TryParse(x, out int n) ? n : -1);
 
+    /// <summary>
+    /// fork_feat_skill.2da (Feat, Skill, Amount; request 378), tabletop rules only: a feat that adds to a skill's total, as an
+    /// untyped bonus (the kobold rogue's +2 Search, the bard's +5 Knowledge). Skill is a skills.2da row or its Label; the amounts
+    /// of all the feats the creature owns add up, and a skill the creature has no ranks to use stays unusable (the rank sum counts).
+    /// </summary>
+    public static int SkillBonus(World w, Creature c, int skill)
+    {
+        if (!Combat.ForkClassRules.Pnp(w)) return 0;
+        var t = w.Resources.TwoDA("fork_feat_skill");
+        if (t.RowCount == 0) return 0;
+        var skills = w.Resources.TwoDA("skills");
+        int sum = 0;
+        for (int i = 0; i < t.RowCount; i++)
+        {
+            if (!c.Feats.Contains(t.GetInt(i, "Feat", -1))) continue;
+            string which = t.Get(i, "Skill").Trim();
+            if (int.TryParse(which, out int row) ? row == skill : skills.Get(skill, "Label").Equals(which, StringComparison.OrdinalIgnoreCase)) sum += t.GetInt(i, "Amount");
+        }
+        return sum;
+    }
+
+    /// <summary>
+    /// fork_feat_speed.2da (Feat, Kind, Feet; request 378), tabletop rules only: feet a feat adds to a movement action of that
+    /// Kind (Withdraw, Run, Charge ...: a word the action's own code asks for). The amounts of all the feats the creature owns add up.
+    /// </summary>
+    public static int SpeedBonus(World w, Creature c, string kind)
+    {
+        if (!Combat.ForkClassRules.Pnp(w)) return 0;
+        var t = w.Resources.TwoDA("fork_feat_speed");
+        int sum = 0;
+        for (int i = 0; i < t.RowCount; i++)
+            if (t.Get(i, "Kind").Trim().Equals(kind, StringComparison.OrdinalIgnoreCase) && c.Feats.Contains(t.GetInt(i, "Feat", -1))) sum += t.GetInt(i, "Feet");
+        return sum;
+    }
+
+    /// <summary>FeatSpeedBonus (push the creature, the kind; pops the feet).</summary>
+    [Nwnx.NwnxFunc("OpenWinter", "FeatSpeedBonus")]
+    static void SpeedCall(Nwnx.NwnxCall n)
+    {
+        string kind = n.PopString();
+        n.Push(n.PopObject<Creature>() is { } c ? SpeedBonus(n.World, c, kind) : 0);
+    }
+
     /// <summary>fork_extrafeat.2da (Feat): taking this feat at a level gives a general feat to choose at the same level.</summary>
     public static int ExtraFeats(World w, IEnumerable<int> chosen)
     {
@@ -126,7 +188,7 @@ public static class ForkFeatTables
         var table = CreatureRules.ClassTable(w, cls, "SpellGainTable");
         int row = Math.Min(CreatureRules.CasterLevel(w, c, cls), table.RowCount) - 1;
         if (row < 0 || !int.TryParse(table.Get(row, $"SpellLevel{level}"), out _)) return false;
-        int ability = PrcCastingAbility.Required(w, cls);
+        int ability = PrcCastingAbility.Required(w, c, cls);
         return ability < 0 || CreatureRules.AbilityScore(w, c, ability) >= 10 + level;
     }
 

@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Numerics;
 using OpenWinter.Game.Objects;
 using OpenWinter.Game.Rules;
+using OpenWinter.Game.Society;
 using OpenWinter.Game.WorldObjects;
 using OpenWinter.Net;
 
@@ -49,6 +50,10 @@ public static class DMActions
         HitPoints.Heal(w, target, Math.Max(0, HitPoints.Maximum(target) - HitPoints.Current(target)));
         return true;
     });
+
+    /// <summary>Jet: the creature shoots backwards through the water with its jet (request 385); false when it has none, is not in water or used it within a minute.</summary>
+    public static bool Jet(World w, PlayerSession s, GameObject target) => Group(w, s, "JET", target, () =>
+        target is Creature c && Rules.ForkAquatic.Jet(w, c, null) == Rules.ForkAquatic.Done);
 
     /// <summary>Kill (plot and immortal creatures survive, as with EffectDeath).</summary>
     public static bool Kill(World w, PlayerSession s, GameObject target) => Group(w, s, "KILL", target, () =>
@@ -208,13 +213,15 @@ public static class DMActions
         return Single(w, s, "GIVE_GOLD", data, () => { w.Inventory.AddGold(c, amount); return true; });
     }
 
-    /// <summary>Creates an item from a blueprint in the target's inventory.</summary>
-    public static Item? GiveItem(World w, PlayerSession s, GameObject target, string resref)
+    /// <summary>Creates an item from a blueprint in the target's inventory (request 389: <paramref name="count"/> of them, 1 to 99; stackables stack).</summary>
+    public static Item? GiveItem(World w, PlayerSession s, GameObject target, string resref, int count = 1)
     {
         if (Dm(w, s) is not { } dm || !w.Inventory.HasInventory(target) || resref.Length == 0) return null;
         var data = new Dictionary<string, string> { ["TARGET"] = DungeonMasterSystem.Hex(target.Id), ["RESREF"] = resref };
+        if (count > 1) data["COUNT"] = I(Math.Min(count, 99));
         if (DM(w).Before(dm, "GIVE_ITEM", data)) return null;
         var item = w.Inventory.CreateOn(resref, target, 1, "");
+        for (int i = 1; item != null && i < Math.Clamp(count, 1, 99); i++) item = w.Inventory.CreateOn(resref, target, 1, "") ?? item;
         if (item != null) data["ITEM"] = DungeonMasterSystem.Hex(item.Id);
         DM(w).After(dm, "GIVE_ITEM", data);
         return item;
@@ -293,6 +300,217 @@ public static class DMActions
         env.WeatherOverride = weather is >= 0 and <= 2 ? weather : -1;
         w.Output?.Notify("weather", area, new { weather = WeatherSystem.Current(area, env) });
         return true;
+    }
+
+    // ---- request 387: object edits ----
+
+    /// <summary>Puts a creature in a standard faction (0 PC, 1 hostile, 2 commoner, 3 merchant); never a player.</summary>
+    public static bool SetFaction(World w, PlayerSession s, GameObject target, int standard)
+    {
+        int f = w.Factions.StandardFaction(standard);
+        if (target is not Creature { IsPC: false } c || f < 0 || !w.Factions.IsValidFaction(f)) return false;
+        var data = DungeonMasterSystem.Targets(target); data["FACTION"] = I(standard);
+        return Single(w, s, "SET_FACTION", data, () => { w.Factions.SetObjectFaction(c, f); PartyService.Of(w).Refresh(c); w.MarkChanged(c); return true; });
+    }
+
+    /// <summary>How a standard faction feels about one player: 0 to 100.</summary>
+    public static bool SetReputation(World w, PlayerSession s, GameObject target, int standard, int amount)
+    {
+        int f = w.Factions.StandardFaction(standard);
+        if (target is not Creature { IsPC: true } pc || f < 0 || !w.Factions.IsValidFaction(f) || amount is < 0 or > 100) return false;
+        var data = DungeonMasterSystem.Targets(target); data["FACTION"] = I(standard); data["AMOUNT"] = I(amount);
+        return Single(w, s, "SET_REPUTATION", data, () => { w.Factions.SetStanding(f, pc, amount, w); return true; });
+    }
+
+    /// <summary>A creature's or placeable's appearance row (appearance.2da / placeables.2da), and when <paramref name="scale"/> is above 0 its overall scale.</summary>
+    public static bool SetAppearance(World w, PlayerSession s, GameObject target, int appearance, float scale)
+    {
+        if (target is not (Creature or Placeable) || (appearance < 0 && scale <= 0)) return false;
+        var data = DungeonMasterSystem.Targets(target); data["APPEARANCE"] = I(appearance); data["SCALE"] = F(scale);
+        return Single(w, s, "SET_APPEARANCE", data, () =>
+        {
+            if (appearance >= 0)
+                if (target is Creature c)
+                {
+                    CreatureRules.EnsureInit(w, c);
+                    c.AppearanceType = appearance;
+                    c.Size = CreatureRules.AppearanceSize(w, appearance) + c.SizeShift;
+                }
+                else if (target is Placeable p) p.Appearance = appearance;
+            if (scale > 0)
+            {
+                target.VisualTransforms ??= new();
+                const int ScaleTransform = 10;
+                float old = target.VisualTransforms.TryGetValue((0, ScaleTransform), out var prev) ? prev.ValueAt(w.Time) : VisualTransform.Default(ScaleTransform);
+                var vt = new VisualTransform { From = old, To = scale, LerpType = 0, LerpDuration = 0f, PauseWithGame = true, StartTime = w.Time };
+                target.VisualTransforms[(0, ScaleTransform)] = vt;
+                w.Output?.Notify("visual-transform", target, new { transform = ScaleTransform, scope = 0, from = old, value = vt.To, lerp = vt.LerpType, duration = vt.LerpDuration, pauseWithGame = vt.PauseWithGame, behavior = vt.Behavior, repeats = vt.Repeats });
+            }
+            w.MarkChanged(target);
+            return true;
+        });
+    }
+
+    /// <summary>Sets an object's tag (cleaned like SetTag: letters, digits, underscores; 63 at most). Not areas or the module.</summary>
+    public static bool SetTag(World w, PlayerSession s, GameObject target, string tag)
+    {
+        tag = Scripting.Functions.ObjectFunctions.CleanTag(tag);
+        if (target is Areas.Area or Module || tag.Length == 0) return false;
+        if (tag.Length > 63) tag = tag[..63];
+        var data = DungeonMasterSystem.Targets(target); data["TAG"] = tag;
+        return Single(w, s, "SET_TAG", data, () => { w.SetTag(target, tag); w.MarkChanged(target); return true; });
+    }
+
+    /// <summary>Writes (type int, float, string) or deletes (type delete, every kind) a local variable; the value comes as text.</summary>
+    public static bool SetLocal(World w, PlayerSession s, GameObject target, string name, string type, string text)
+    {
+        if (name.Length == 0) return false;
+        type = type.ToLowerInvariant();
+        int iv = 0; float fv = 0;
+        if (type == "int" && !int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out iv)) return false;
+        if (type == "float" && !float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out fv)) return false;
+        if (type is not ("int" or "float" or "string" or "delete")) return false;
+        var data = DungeonMasterSystem.Targets(target); data["NAME"] = name; data["TYPE"] = type; data["VALUE"] = text;
+        return Single(w, s, "SET_LOCAL", data, () =>
+        {
+            var v = target.Locals;
+            switch (type)
+            {
+                case "int": v.Ints[name] = iv; break;
+                case "float": v.Floats[name] = fv == 0 ? 0f : fv; break;
+                case "string": v.Strings[name] = text; break;
+                default: v.Ints.Remove(name); v.Floats.Remove(name); v.Strings.Remove(name); return true;
+            }
+            v.Touch(name);
+            return true;
+        });
+    }
+
+    // ---- request 388: the area's environment ----
+
+    static void SendTime(World w)
+    {
+        if (w.Output is not GameServer server) return;
+        var k = w.Clock;
+        var msg = new TimeMessage { Hour = k.Hour, Minute = k.Minute, Second = k.Second, MinutesPerHour = k.MinutesPerHour, DawnHour = k.DawnHour, DuskHour = k.DuskHour }.Write();
+        foreach (var session in server.Sessions) if (session.Area != null) session.Send(msg);
+    }
+
+    /// <summary>How fast the calendar runs: <paramref name="minutesPerHour"/> real minutes to a game hour (1 or more), 0 stops it, -1 asks nothing.</summary>
+    public static bool SetTimeScale(World w, PlayerSession s, int minutesPerHour)
+    {
+        if (minutesPerHour < 0) return false;
+        var data = new Dictionary<string, string> { ["MINUTES_PER_HOUR"] = I(minutesPerHour) };
+        return Single(w, s, "SET_TIME_SCALE", data, () =>
+        {
+            if (minutesPerHour == 0) w.Clock.Paused = true;
+            else { w.Clock.Paused = false; w.Clock.MinutesPerHour = Math.Min(minutesPerHour, 600); }
+            SendTime(w);
+            return true;
+        });
+    }
+
+    static readonly string[] LightFields = { "MoonAmbientColor", "MoonDiffuseColor", "SunAmbientColor", "SunDiffuseColor" };
+    static uint SwapRedBlue(uint c) => ((c & 0xFF) << 16) | (c & 0xFF00) | ((c >> 16) & 0xFF);
+
+    /// <summary>An area's light colour: type 0 moon ambient, 1 moon diffuse, 2 sun ambient, 3 sun diffuse; colour 0xRRGGBB (as SetAreaLightColor).</summary>
+    public static bool SetAmbient(World w, PlayerSession s, Areas.Area area, int type, int color)
+    {
+        if (type is < 0 or > 3 || color < 0) return false;
+        var data = new Dictionary<string, string> { ["AREA"] = DungeonMasterSystem.Hex(area.Id), ["TYPE"] = I(type), ["COLOR"] = I(color) };
+        return Single(w, s, "SET_AMBIENT", data, () =>
+        {
+            uint rgb = (uint)color & 0xFFFFFF;
+            area.Are.SetDWord(LightFields[type], SwapRedBlue(rgb));
+            w.Output?.Notify("area-light-color", area, new { colorType = type, color = rgb, fadeTime = 0f });
+            return true;
+        });
+    }
+
+    /// <summary>An area's fog: type 0 both, 1 day, 2 night; amount 0 to 100 (-1 leaves it); colour 0xRRGGBB (-1 leaves it).</summary>
+    public static bool SetFog(World w, PlayerSession s, Areas.Area area, int type, int amount, int color)
+    {
+        if (type is < 0 or > 2 || (amount < 0 && color < 0)) return false;
+        var data = new Dictionary<string, string> { ["AREA"] = DungeonMasterSystem.Hex(area.Id), ["TYPE"] = I(type), ["AMOUNT"] = I(amount), ["COLOR"] = I(color) };
+        return Single(w, s, "SET_FOG", data, () =>
+        {
+            var env = AreaSettings.Of(w, area);
+            if (amount >= 0)
+            {
+                int a = Math.Clamp(amount, 0, 100);
+                if (type is 0 or 1) env.SunFog = a;
+                if (type is 0 or 2) env.MoonFog = a;
+                w.Output?.Notify("area-fog", area, new { sun = env.SunFog, moon = env.MoonFog });
+            }
+            if (color >= 0)
+            {
+                uint rgb = (uint)color & 0xFFFFFF;
+                if (type is 0 or 1) { area.Are.SetDWord("SunFogColor", SwapRedBlue(rgb)); w.Output?.Notify("fog-color", area, new { fogType = 1, color = rgb, fadeTime = 0f }); }
+                if (type is 0 or 2) { area.Are.SetDWord("MoonFogColor", SwapRedBlue(rgb)); w.Output?.Notify("fog-color", area, new { fogType = 2, color = rgb, fadeTime = 0f }); }
+            }
+            return true;
+        });
+    }
+
+    /// <summary>An area's ambient sound: the day and night rows of ambientsound.2da (-1 leaves it), the volume 0 to 100 for both (-1 leaves it), play 1 on / 0 off (-1 leaves it).</summary>
+    public static bool SetSound(World w, PlayerSession s, Areas.Area area, int day, int night, int volume, int play)
+    {
+        if (day < 0 && night < 0 && volume < 0 && play < 0) return false;
+        var data = new Dictionary<string, string> { ["AREA"] = DungeonMasterSystem.Hex(area.Id), ["DAY"] = I(day), ["NIGHT"] = I(night), ["VOLUME"] = I(volume), ["PLAY"] = I(play) };
+        return Single(w, s, "SET_SOUND", data, () =>
+        {
+            var env = AreaSettings.Of(w, area);
+            if (day >= 0) env.AmbientDay = day;
+            if (night >= 0) env.AmbientNight = night;
+            if (volume >= 0) env.AmbientDayVolume = env.AmbientNightVolume = Math.Clamp(volume, 0, 100);
+            if (play >= 0) env.AmbientPlaying = play != 0;
+            SoundService.NotifyAudio(w, area);
+            return true;
+        });
+    }
+
+    /// <summary>Sends the area's script-made state (sound, weather, fog, sky, wind, light, grass) to every player in it again, and tells their clients to rebuild.</summary>
+    public static bool ReloadArea(World w, PlayerSession s, Areas.Area area)
+    {
+        var data = new Dictionary<string, string> { ["AREA"] = DungeonMasterSystem.Hex(area.Id) };
+        return Single(w, s, "RELOAD_AREA", data, () =>
+        {
+            w.Output?.Notify("area-reload", area, new { what = "all" });
+            w.System<AreaStateSync>().Resend(area);
+            return true;
+        });
+    }
+
+    // ---- request 389 ----
+
+    /// <summary>One player (or any creature) jumps to a point in the DM's area.</summary>
+    public static bool JumpTargetTo(World w, PlayerSession s, GameObject target, Areas.Area area, Vector3 pos)
+    {
+        if (target is not Creature c || c.DMOwner != null) return false;
+        var data = DungeonMasterSystem.Targets(target);
+        data["TARGET_AREA"] = DungeonMasterSystem.Hex(area.Id); data["POS_X"] = F(pos.X); data["POS_Y"] = F(pos.Y); data["POS_Z"] = F(pos.Z);
+        return Single(w, s, "JUMP_TARGET_TO_POINT", data, () =>
+        {
+            ActionQueues.Clear(w, c);
+            w.Jump(c, new Location(area.Id, pos, c.FacingDegrees), teleport: false);
+            return true;
+        });
+    }
+
+    /// <summary>Copies an object (its locals too) to a point in the DM's area (never a player, DM, area or module).</summary>
+    public static bool Copy(World w, PlayerSession s, GameObject target, Areas.Area area, Vector3 pos)
+    {
+        if (target is Creature { IsPC: true } or Creature { DMOwner: not null } or Areas.Area or Module) return false;
+        var data = DungeonMasterSystem.Targets(target);
+        data["TARGET_AREA"] = DungeonMasterSystem.Hex(area.Id); data["POS_X"] = F(pos.X); data["POS_Y"] = F(pos.Y); data["POS_Z"] = F(pos.Z);
+        return Single(w, s, "COPY", data, () =>
+        {
+            if (area.Walkmesh.HighestGround(pos.X, pos.Y) is { } z && MathF.Abs(z - pos.Z) > 1.5f) pos.Z = z;
+            var copy = w.Inventory.CopyObject(target, new Location(area.Id, pos, target.FacingDegrees), null, "", true);
+            if (copy == null) return false;
+            data["COPY"] = DungeonMasterSystem.Hex(copy.Id);
+            return true;
+        });
     }
 
     /// <summary>"Possess" through the NWNX-visible action path.</summary>

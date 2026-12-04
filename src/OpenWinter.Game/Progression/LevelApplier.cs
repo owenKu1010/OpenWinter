@@ -140,7 +140,10 @@ public static class LevelApplier
         }
         if (plan.PickCompanion)
         {
-            c.CompanionType = ch.Companion >= 0 ? ch.Companion : hadCompanion ? c.CompanionType : DefaultCompanion(w, c, ch, cls);
+            int fixedRow = ForkVariantEffects.CompanionRow(w, c);          // request 379: a variant fixes the kind
+            var limited = fixedRow >= 0 ? new List<int>() : ForkVariantEffects.CompanionList(w, c).Where(k => Rules.ForkCompanionTables.Valid(w, k)).ToList();
+            c.CompanionType = fixedRow >= 0 && Rules.ForkCompanionTables.Valid(w, fixedRow) ? fixedRow : ch.Companion >= 0 ? ch.Companion :
+                limited.Count > 0 && !(hadCompanion && limited.Contains(c.CompanionType)) ? limited.FirstOrDefault(k => Rules.ForkCompanionTables.Allowed(w, k, Rules.CreatureRules.MasterLevel(w, c, NwRules.AssociateCompanion)), limited[0]) : hadCompanion ? c.CompanionType : DefaultCompanion(w, c, ch, cls);
             if (ch.CompanionName.Length > 0) c.CompanionName = ch.CompanionName;
             t.SetInt("CompanionType", c.CompanionType);
             t.SetString("CompanionName", c.CompanionName);
@@ -200,6 +203,7 @@ public static class LevelApplier
         ForkClassExtend.Levelled(w, c, cls, cc.Level, Math.Min(plan.OwedBonusFeats, Math.Max(0, plan.BonusFeatsUsed - ownSlots)), entry);
         ForkPickGroups.Levelled(w, c, cls, cc.Level, entry);
         ForkVariants.Levelled(w, c, cls, entry);
+        Rules.ForkSpellLists.GrantKnown(w, c);          // fork_spelllist Known 1 (request 380: E43)
         if (ch.SubLevel.Length > 0 || ch.Variants.Count > 0)
             ForkVariantEffects.Taken(w, c, cls, ch.Variants.Concat(ch.SubLevel.Length > 0 ? [ch.SubLevel] : []));   // OW_ON_VARIANT_<label> (request 367)
         CreatureRules.SyncHitPoints(w, c);
