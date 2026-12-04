@@ -5405,5 +5405,5 @@ Clashes with a variant already taken	与已选的变体冲突
 Substitution level for class level {0}	替换等级：取代职业第 {0} 级
 Available variants	可选的变体
 Variants you take	所选的变体
-{0} (class level {1})	{0}（职业第 {1} 级）
-(clashes with {0})	（与“{0}”冲突）
+{0} (level {1})	{0}（第 {1} 级）
+(clashes)	（冲突）

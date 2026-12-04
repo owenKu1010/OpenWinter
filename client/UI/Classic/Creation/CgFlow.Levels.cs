@@ -316,7 +316,7 @@ public abstract partial class CgFlow
         if (ShowScreen("cg_feats", Title(UiLanguage.T("Class variants"))) is not { } p) return;
         var available = CgList.Attach(p, "AvailBox");
         var known = CgList.Attach(p, "KnownBox");
-        foreach (var (tag, text) in new[] { ("AvailTitle", "Available variants"), ("KnownTitle", "Variants you take"), ("TGuiLabel", "Class variants") })
+        foreach (var (tag, text) in new[] { ("AvailTitle", "Available variants"), ("KnownTitle", "Variants you take"), ("TGuiLabel", "Variants to choose") })
             if (p.Get<GuiLabel>(tag) is { } label) label.Text = UiLanguage.T(text);
         if (p.Get<GuiLabel>("RemainLabel") is { } remaining) remaining.Text = "";
         if (Btn("RecommendButton") is { } recommend) recommend.Visible = false;
@@ -349,8 +349,8 @@ public abstract partial class CgFlow
                 // greyed when it clashes with one already taken, or the server holds it back
                 var with = taken.Select(o => (o, on: v.ClashWith(o))).FirstOrDefault(t => t.on != null);
                 bool greyed = v.Blocked || with.on != null;
-                string name = v.SubLevel ? UiLanguage.F("{0} (class level {1})", v.Name, v.Level) : v.Name;
-                if (with.on != null) name += "  " + UiLanguage.F("(clashes with {0})", with.o.Name);
+                string name = v.SubLevel ? UiLanguage.F("{0} (level {1})", v.Name, v.Level) : v.Name;
+                if (with.on != null) name += " " + UiLanguage.T("(clashes)");
                 available.Add(Row(name, true, greyed, () =>
                 {
                     if (greyed) return;
