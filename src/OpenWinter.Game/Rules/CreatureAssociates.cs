@@ -36,7 +36,7 @@ public static partial class CreatureRules
         (associateType != NwRules.AssociateFamiliar && Combat.ForkClassRules.Pnp(w)
             ? ClassLevel(c, NwRules.ClassDruid) + ClassLevel(c, NwRules.ClassRanger) / 2
             : AssociateLevel(c, associateType))
-        + (associateType == NwRules.AssociateFamiliar ? 0 : Combat.UltimateRangerRules.CompanionLevels(w, c) + Progression.ForkVariantEffects.CompanionLevels(w, c))   // 378
+        + (associateType == NwRules.AssociateFamiliar ? 0 : Combat.UltimateRangerRules.CompanionLevels(w, c) + Progression.ForkVariantEffects.CompanionLevels(w, c) + ForkFamiliar.CompanionLevels(w, c))   // 378, 380
         + (w.Resources.TwoDA(Combat.ForkStack.Table).RowCount == 0 ? 0
             : Combat.ForkStack.Levels(w, c, associateType == NwRules.AssociateFamiliar ? Combat.ForkStack.Familiar : Combat.ForkStack.Companion));
 
@@ -106,11 +106,11 @@ public static partial class CreatureRules
         var offset = new Vector3(MathF.Cos(master.Facing + MathF.PI * 0.75f), MathF.Sin(master.Facing + MathF.PI * 0.75f), 0) * 1.5f;
         var pos = master.Position + offset;
         if (area.Walkmesh.GroundHeight(pos.X, pos.Y, pos.Z, 2f) is { } z) pos.Z = z; else pos = master.Position;
-        if (familiar) ForkFamiliar.Shape(w, master, summoned);
+        ForkFamiliar.Shape(w, master, summoned, companion: !familiar);
         w.Inventory.FireSpawnAcquires(summoned);
         w.AddToArea(summoned, area, pos, master.Facing);
         w.RunEvent(summoned, "ScriptSpawn", new Scripting.EventContext());
-        if (familiar) ForkFamiliar.Arrived(w, master, summoned);
+        ForkFamiliar.Arrived(w, master, summoned, companion: !familiar);
         if (!familiar) ForkCompanionLoss.Clear(master);
         SummonedLine(w, master);
         if (familiar)

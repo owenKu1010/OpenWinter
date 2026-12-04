@@ -258,6 +258,7 @@ public static partial class CreatureRules
         if (entry.Has("OwSpSwapClass"))
             SpontaneousLearning.UndoSwap(c, (int)entry.GetInt("OwSpSwapClass"), (int)entry.GetInt("OwSpSwapLevel", -1),
                 (int)entry.GetInt("OwSpSwapForget", -1), (int)entry.GetInt("OwSpSwapLearn", -1));
+        ForkSpellLists.TakeBack(c, entry);
         history.RemoveAt(at);
         return true;
     }

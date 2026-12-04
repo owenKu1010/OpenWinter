@@ -229,7 +229,7 @@ static class SpellFunctions
         int spell = SpellArg(c, caster, 2);
         if (spell < 0) return 0;
         int level = SpellDefense.LevelOf(c.World, SpellDefense.InfoFor(c.Self, caster), spell);
-        return SpellDefense.Immune(c.World, target, caster, spell, SpellTable.School(c.World, spell), level, c.I(3, 1) != 0) ? 1 : 0;
+        return SpellDefense.Immune(c.World, target, caster, spell, SpellTable.School(c.World, spell, caster), level, c.I(3, 1) != 0) ? 1 : 0;
     }
 
     static object? Absorption(Call c, bool limited)
@@ -238,7 +238,7 @@ static class SpellFunctions
         if (c.Obj(0) is not { } target || c.Obj(1) is not { } caster) return 0;
         int spell = SpellArg(c, caster, 2);
         int school = c.I(3, -1);
-        if (school < 0) school = spell >= 0 ? SpellTable.School(c.World, spell) : SpellTable.SchoolGeneral;
+        if (school < 0) school = spell >= 0 ? SpellTable.School(c.World, spell, caster) : SpellTable.SchoolGeneral;
         int level = c.I(4, -1);
         if (level < 0)
         {

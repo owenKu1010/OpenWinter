@@ -126,6 +126,8 @@ public sealed class LevelPlan
     public bool PickDomains, PickSchool, PickFamiliar, PickCompanion;
     /// <summary>The animal companion row a taken variant fixes the pick to (request 379, fork_variant CompanionRow); -1 none.</summary>
     public int CompanionRow = -1;
+    /// <summary>The rows a taken variant limits the companion to (request 380, fork_variant CompanionList); empty none.</summary>
+    public List<int> CompanionList = new();
     /// <summary>How many domains <see cref="PickDomains"/> asks for: 2, or 1 for a class whose list is one domain.</summary>
     public int DomainCount = 2;
     /// <summary>How many schools a specialist of the chosen school must give up at this level (0: none).</summary>
@@ -269,6 +271,12 @@ public static partial class ProgressionRules
             if (ch.Companion >= 0 && ch.Companion != fixedRow) plan.Errors.Add(new("companion", "Its variant fixes the animal companion."));
             else if (!Rules.ForkCompanionTables.Allowed(w, fixedRow, plan.CompanionLevel)) plan.Errors.Add(new("companion", Rules.CreatureRules.CompanionTooStrong));
         }
+        else if (plan.PickCompanion && ForkVariantEffects.CompanionList(w, s) is { Count: > 0 } kinds)
+        {
+            plan.CompanionList = kinds.Where(k => Rules.ForkCompanionTables.Valid(w, k)).ToList();
+            if (ch.Companion >= 0 && !plan.CompanionList.Contains(ch.Companion)) plan.Errors.Add(new("companion", "Its variant limits the animal companion to a few kinds."));
+            else if (ch.Companion >= 0 && !Rules.ForkCompanionTables.Allowed(w, ch.Companion, plan.CompanionLevel)) plan.Errors.Add(new("companion", Rules.CreatureRules.CompanionTooStrong));
+        }
         else if (plan.PickCompanion && ch.Companion >= 0 && !Rules.ForkCompanionTables.Valid(w, ch.Companion))
             plan.Errors.Add(new("companion", "That animal companion is not available."));
         else if (plan.PickCompanion && ch.Companion >= 0 && !Rules.ForkCompanionTables.Allowed(w, ch.Companion, plan.CompanionLevel))
@@ -397,7 +405,7 @@ public static partial class ProgressionRules
                 if (groupChosen && group.Contains(f) && !chosen.Contains(f)) continue;
                 var others = new HashSet<int>(withChosen);
                 others.Remove(f);
-                var unmet = FeatPrerequisiteErrors(w, s, f, others, spellsFrom);
+                var unmet = !asGeneral && !asBonus && asGroups.All(g => g.NoPrereq) ? new List<RuleError>() : FeatPrerequisiteErrors(w, s, f, others, spellsFrom);     // 380: PickFree
                 if (unmet.Count > 0)
                 {
                     string prefix = FeatName(w, f) + ": ";
@@ -421,7 +429,8 @@ public static partial class ProgressionRules
             if (!isGeneral && !isBonus && !isGrouped) { plan.Errors.Add(new("feats", $"{FeatName(w, f)} can't be chosen by a {ClassName(w, cls)}.")); continue; }
             var others = new HashSet<int>(withChosen);
             others.Remove(f);
-            plan.Errors.AddRange(FeatPrerequisiteErrors(w, s, f, others, spellsFrom));
+            if (!(isGrouped && !isGeneral && !isBonus && plan.PickGroups.Where(g => g.Offers(f, cc.Level)).All(g => g.NoPrereq)))     // 380: PickFree
+                plan.Errors.AddRange(FeatPrerequisiteErrors(w, s, f, others, spellsFrom));
             if (isGrouped) grouped.Add((f, isGeneral));
             else if (isGeneral && isBonus) either++;
             else if (isGeneral) onlyGeneral++;

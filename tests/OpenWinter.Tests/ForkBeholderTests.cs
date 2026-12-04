@@ -166,6 +166,8 @@ public class ForkBeholderTests
         Assert.NotNull(ForkBeholder.StalkRefusal(w, pc, 1, pc.Position));                   // that level's stalk is used
         Assert.Null(ForkBeholder.StalkRefusal(w, pc, 2, pc.Position));
         Assert.True(ForkBeholder.Sang(w, pc));                                              // a verbal spell is sung
+        Assert.True(ForkBeholder.Silenced(w, pc, 0));                                       // and a creature that sang can't speak aloud (request 182)
+        Assert.False(ForkBeholder.Silenced(w, pc, 6));                                      // a tell or the party channel is not speech
         Assert.False(TurnEconomy.Used(pc, TurnEconomy.Standard));
         Assert.Equal(0, ForkBeholder.ArcUsed(w, pc, 0));                                    // a spell on itself bears nowhere
 
@@ -176,6 +178,7 @@ public class ForkBeholderTests
         ForkBeholder.NewRound(pc);
         Assert.Null(ForkBeholder.StalkRefusal(w, pc, 1, mark.Position));
         Assert.False(ForkBeholder.Sang(w, pc));
+        Assert.False(ForkBeholder.Silenced(w, pc, 0));
 
         Rays(w, pc.Race);                                                                   // a beholder owes an eye for each spell level
         int needed = ProgressionRules.MaxSpellLevel(w, Sorcerer, 6) + 1;
@@ -200,6 +203,12 @@ public class ForkBeholderTests
         Table(w, ForkBeholder.HandTable, $"   Label BaseItem\n0 Sword {Shortsword}\n");
         Assert.True(ForkBeholder.HandsMayUse(w, pc, new Item { BaseItem = Shortsword }));
         Assert.False(ForkBeholder.HandsMayUse(w, pc, new Item { BaseItem = Wand }));
+        // The no-hands rule asks the arcane hands by itself (request 187): the hook is wired by default.
+        Table(w, ForkBeholder.HandTable, "   Label BaseItem\n");
+        pc.Locals.Ints[ForkNoHands.Local] = 1;
+        Assert.True(ForkNoHands.MayUse(w, pc, new Item { BaseItem = Wand }));
+        Cells(w, "classes", (Sorcerer, "ForkArcaneHands", "0"));
+        Assert.False(ForkNoHands.MayUse(w, pc, new Item { BaseItem = Wand }));
     }
 
     [DataFact]

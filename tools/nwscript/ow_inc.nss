@@ -4,6 +4,9 @@
 // given below and nothing else happens. An older OpenWinter writes one line about it to its log.
 
 // Answers of functions that say yes or no.
+const int OW_SCALE_X = 11;      // SetObjectVisualTransform channels: scale along one axis (default 1, times the uniform scale 10)
+const int OW_SCALE_Y = 12;
+const int OW_SCALE_Z = 13;
 const int OW_OLD_ENGINE = 0;    // the engine doesn't have the function
 const int OW_YES = 1;
 const int OW_NO = 2;
@@ -457,6 +460,8 @@ int OW_CampaignDays();
 
 // The entries the module has to a plane now (0 on an old engine), and one of them (from 0; OBJECT_INVALID past the end).
 int OW_PlaneEntryCount(string sPlane);
+int OW_ClassPrereqCount(object oCreature, int nClass);
+string OW_ClassPrereqField(object oCreature, int nClass, int nIndex, string sField);
 object OW_PlaneEntry(string sPlane, int nIndex);
 
 // Takes oLeader and its party to sPlane, at oEntry or (OBJECT_INVALID) the plane's own entry; the plane's area is
@@ -1204,6 +1209,15 @@ float OW_SpellRange(object oCreature, int nSpell, int nCasterLevel = -1)
     NWNXPushInt(nCasterLevel);
     NWNXCall("NWNX_OpenWinter", "SpellRange");
     return NWNXPopFloat();
+}
+
+// The percent oCreature's fork_magic DURATION rows add to the duration of nSpell it casts (0: none; 50 = half as long again).
+int OW_SpellDurationPercent(object oCreature, int nSpell)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nSpell);
+    NWNXCall("NWNX_OpenWinter", "SpellDurationPercent");
+    return NWNXPopInt();
 }
 
 int OW_InNullField(object oCreature, int nKind = OW_NULLFIELD_MAGIC)
@@ -2925,6 +2939,24 @@ int OW_GetFatigue(object oCreature)
 int OW_CampaignDays()
 {
     return OW_CampaignHours() / 24;
+}
+
+int OW_ClassPrereqCount(object oCreature, int nClass)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nClass);
+    NWNXCall("NWNX_OpenWinter", "ClassPrereqCount");
+    return NWNXPopInt();
+}
+
+string OW_ClassPrereqField(object oCreature, int nClass, int nIndex, string sField)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nClass);
+    NWNXPushInt(nIndex);
+    NWNXPushString(sField);
+    NWNXCall("NWNX_OpenWinter", "ClassPrereqField");
+    return NWNXPopString();
 }
 
 int OW_PlaneEntryCount(string sPlane)

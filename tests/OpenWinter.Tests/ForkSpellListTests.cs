@@ -34,6 +34,15 @@ public class ForkSpellListTests
         return (f, w, pc);
     }
 
+    /// <summary>A level history for the levels the creature was made with, so that a level taken now can be taken back.</summary>
+    static void Seed(Creature pc)
+    {
+        var history = pc.Template.GetList("LvlStatList");
+        if (!pc.Template.Has("LvlStatList")) pc.Template.SetList("LvlStatList", history);
+        foreach (var k in pc.Classes)
+            for (int i = 0; i < k.Level; i++) history.Add(new Aurora.Formats.GffStruct().SetByte("LvlStatHitDie", 0).SetRowId("LvlStatClass", k.Class));
+    }
+
     static void Table(World w, string name, string text)
     {
         var source = new MemorySource(name);
@@ -94,6 +103,7 @@ public class ForkSpellListTests
     {
         var (f, w, pc) = Setup((Sorcerer, 3)); using var _ = f;
         int necro = ClericOnly(w, "N");
+        Seed(pc);
         Table(w, "fork_spellpick", $"   Class Level Feat Count ToClass School Descriptor Lists MaxLevel\n0  {Sorcerer} 4 **** 1 **** N **** \"OWN Cleric\" ****\n");
         var plan = ProgressionRules.Plan(w, pc, new LevelChoice { Class = Sorcerer, ExtraSpells = { new() { necro } } });
         var pick = Assert.Single(plan.ExtraSpellPicks);
@@ -112,6 +122,11 @@ public class ForkSpellListTests
         Assert.Equal(1, CreatureRules.SpellLevelFor(w, pc, Sorcerer, necro));
         Assert.NotNull(SpellSlots.Find(w, pc, necro, NwRules.MetaNone, Sorcerer, 0, false));
         Assert.Empty(ProgressionRules.Plan(w, pc, new LevelChoice { Class = Sorcerer }).ExtraSpellPicks);   // level 5: none
+
+        // Taking the level back gives the extra spell back, and the list forgets it (request 102).
+        Assert.True(CreatureRules.RemoveLastLevel(w, pc));
+        Assert.DoesNotContain(necro, pc.Classes[0].KnownSpells[1]);
+        Assert.Equal(-1, CreatureRules.SpellLevelFor(w, pc, Sorcerer, necro));
     }
 
     [DataFact]
@@ -119,6 +134,7 @@ public class ForkSpellListTests
     {
         var (f, w, pc) = Setup((Cleric, 4), (Wizard, 5)); using var _ = f;
         pc.Classes[0].Domain1 = 0; pc.Classes[0].Domain2 = 1;
+        Seed(pc);
         Table(w, "fork_extraslot", $"   Class Level Count CountArcane MinSpellLevel HighestOnce\n0  {Cleric} **** 2 1 3 1\n");
 
         var unchosen = ProgressionRules.Plan(w, pc, new LevelChoice { Class = Cleric, ExtraSlots = { 3, 1 } });
@@ -145,6 +161,12 @@ public class ForkSpellListTests
         Assert.Contains(next.Errors, e => e.Code == "extra-slots");
         var again = ProgressionRules.Plan(w, pc, new LevelChoice { Class = Cleric, ExtraSlots = { 3, 2 } });
         Assert.Contains(again.Errors, e => e.Code == "extra-slots" && e.Message.Contains("highest"));
+
+        // Taking the level back gives the slots back and frees the class.
+        Assert.True(CreatureRules.RemoveLastLevel(w, pc));
+        Assert.Equal(0, CreatureRules.SpellSlotBreakdown(w, pc, Cleric, 3).Chosen);
+        Assert.Equal(0, CreatureRules.SpellSlotBreakdown(w, pc, Cleric, 1).Chosen);
+        Assert.False(ProgressionRules.Plan(w, pc, new LevelChoice { Class = Cleric, ExtraSlots = { 3, 1 } }).ExtraSlots!.Fixed);
     }
 
     [DataFact]

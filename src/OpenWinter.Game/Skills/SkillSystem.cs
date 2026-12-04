@@ -93,7 +93,7 @@ public sealed partial class SkillSystem : IWorldSystem
     /// </summary>
     public SkillRoll Check(Creature c, int skill, int dc, int bonus = 0, bool take20 = false, GameObject? versus = null, bool feedback = true)
     {
-        int rank = Bonus(c, skill) + bonus + ForkClassRules.FoeSkillBonus(_world, c, versus, skill) + ForkRaceFeats.SkillVersus(_world, c, versus, skill)
+        int rank = Bonus(c, skill) + ForkSkillSub.Bonus(_world, this, c, skill) + bonus + ForkClassRules.FoeSkillBonus(_world, c, versus, skill) + ForkRaceFeats.SkillVersus(_world, c, versus, skill)
             + ForkVersusCreature.SkillBonus(_world, c, skill, versus) + SavantForm.CharismaBonus(_world, c, versus, skill)   // 接口 261
             + KensaiRules.DoubtPenalty(_world, c, versus, skill);   // 278
         if (feedback && !take20) rank += ForkRaceFeats.TakeFavor(_world, c, ForkRaceFeats.FavorCheck) + ForkOnceBonus.TakeSkill(_world, c, skill) + ForkLuck.TakeLuck(_world, c, ForkLuck.Skill);

@@ -308,6 +308,20 @@ public class PnpCastingTests
     }
 
     [DataFact]
+    public void AGrapplingCasterCannotCastAnythingLongerThanAStandardAction()
+    {
+        var (f, w, pc) = Setup(); using var _ = f;
+        var src = new OpenWinter.Game.Persistence.MemorySource("long141");
+        src.Set(OpenWinter.Aurora.Resources.ResKey.Of(ForkCastTimes.Table, OpenWinter.Aurora.Resources.ResType.TwoDA),
+            System.Text.Encoding.ASCII.GetBytes($"2DA V2.0\n\n  Spell Feat Seconds Skip Local\n0 {MageArmor} **** 60 0 ****\n"));
+        w.Resources.AddFirst(src); w.Resources.ClearCaches();
+        pc.Skills[1] = 60;
+        Assert.Null(ForkPreCast.Check(w, pc, MageArmor, Wizard, 1, NwRules.MetaStill, pc.Id));
+        pc.Locals.Ints[GrappleSystem.PrcLocal] = 1;
+        Assert.Equal("grappled", ForkPreCast.Check(w, pc, MageArmor, Wizard, 1, NwRules.MetaStill, pc.Id));   // stilled and sure of the Concentration, but too long
+    }
+
+    [DataFact]
     public void TheEngineAsksTheBooksPreCastChecksItself()
     {
         var (f, w, pc) = Setup(); using var _ = f;
