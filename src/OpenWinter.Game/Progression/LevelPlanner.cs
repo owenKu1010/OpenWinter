@@ -112,6 +112,8 @@ public sealed class LevelPlan
     public readonly List<int> BonusFeatChoices = new();
     /// <summary>The class's other groups of feat picks (fork_pick), those without a pick at this level included.</summary>
     public readonly List<PickGroup> PickGroups = new();
+    /// <summary>The class variants and substitution levels this level can take (fork_variant), for the choice screen.</summary>
+    public readonly List<ForkVariants.VariantOffer> Variants = new();
     public readonly List<SpellPick> Spells = new();
     /// <summary>Extra spells known chosen from a filtered list (fork_spellpick), in <see cref="LevelChoice.ExtraSpells"/>'s order.</summary>
     public readonly List<ExtraSpellPick> ExtraSpellPicks = new();
@@ -162,7 +164,16 @@ public static partial class ProgressionRules
         ForkExtraCasterLevels.MoveToSorcerer(w, s);
         plan.NewClassLevel = cc.Level;
         plan.NewCharacterLevel = s.TotalLevel;
-        plan.HitDie = HitDie(w, cls, cc.Level);
+        plan.Variants.AddRange(ForkVariants.Offer(w, c, cls, ch.Domain1, ch.Domain2));     // what the choice screen offers (before this level)
+        if (ch.SubLevel.Length > 0 || ch.Variants.Count > 0)
+        {
+            // variants and a substitution level are chosen as this class level is taken (fork_variant); the snapshot has taken it already
+            cc.Level--;
+            string? refused = ForkVariants.TakeChosen(w, s, cls, ch);
+            cc.Level++;
+            if (refused != null) plan.Errors.Add(new("sublevel", refused));
+        }
+        plan.HitDie = ForkVariants.HitDieAt(w, s, cls, cc.Level) is > 0 and var subDie ? subDie : HitDie(w, cls, cc.Level);
         // A monster class level without a Hit Die gives nothing that goes by Hit Dice, and the others count the dice.
         bool empty = plan.HitDie == 0;
         int dice = Rules.ForkMonsterClass.HitDice(w, s);
@@ -306,7 +317,14 @@ public static partial class ProgressionRules
     {
         int cls = ch.Class;
         bool firstLevel = s.TotalLevel == 1;
+        var suppressed = ForkVariants.SuppressedFeats(w, s, cls);
         foreach (var f in GrantedFeats(w, s.Race, cls, cc.Level, firstLevel, plan.PickDomains ? cc.Domain1 : -1, plan.PickDomains ? cc.Domain2 : -1))
+        {
+            if (suppressed.Contains(f)) continue;                      // a class variant takes this feature's place
+            plan.AllGrantedFeats.Add(f);
+            if (!s.Feats.Contains(f)) { plan.GrantedFeats.Add(f); s.Feats.Add(f); }
+        }
+        foreach (int f in ForkVariants.GrantedFeats(w, s, cls, cc.Level))   // what the variants give instead (fork_variant)
         {
             plan.AllGrantedFeats.Add(f);
             if (!s.Feats.Contains(f)) { plan.GrantedFeats.Add(f); s.Feats.Add(f); }
@@ -326,7 +344,7 @@ public static partial class ProgressionRules
             plan.GrantedFeats.Add(f);
             s.Feats.Add(f);
         }
-        plan.BonusFeatSlots = ForkClassExtend.BonusFeatSlots(w, s, cls, cc.Level) ?? BonusFeatSlots(w, cls, cc.Level);
+        plan.BonusFeatSlots = Math.Max(0, (ForkClassExtend.BonusFeatSlots(w, s, cls, cc.Level) ?? BonusFeatSlots(w, cls, cc.Level)) - ForkVariants.BonusFeatsLost(w, s, cls, cc.Level));
         plan.OwedBonusFeats = ForkClassExtend.OwedBonusFeats(w, s, cls);
         plan.BonusFeatSlots += plan.OwedBonusFeats;
         plan.PickGroups.AddRange(ForkPickGroups.For(w, s, cls, cc.Level));

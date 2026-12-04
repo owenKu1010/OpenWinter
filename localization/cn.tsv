@@ -5395,3 +5395,15 @@ These mysteries can't all be learnt now.	这些秘术现在不能全部学。
 Your phylactery needs its next stage before you take this level.	要先完成命匣的下一阶段，才能升这一级。
 A lich can't become a Baelnorn.	巫妖不能成为贝诺巫妖。
 A Baelnorn needs caster level 11.	成为贝诺巫妖需要施法者等级 11。
+New class variants	新职业变体
+Class variants, alternate class features and substitution levels (Unearthed Arcana, the Complete books, the race books): a variant takes the place of some of a class's features, and variants that replace different features stack. Off: the standard classes only.	职业变体、替代职业能力与替换等级（《破译奥秘》、各“完美”系列、种族书）：变体取代职业的部分特性，取代不同特性的变体可以叠加。关闭：只用标准职业。
+Class variants	职业变体
+Variants that replace different features can be taken together; ones that replace the same feature can't.	取代不同特性的变体可以一起选；取代同一项特性的不能同时选。
+Replaces: {0}	取代：{0}
+Can't be combined with {0}: both want {1}	不能与“{0}”同时选：都要取代“{1}”
+Clashes with a variant already taken	与已选的变体冲突
+Substitution level for class level {0}	替换等级：取代职业第 {0} 级
+Available variants	可选的变体
+Variants you take	所选的变体
+{0} (class level {1})	{0}（职业第 {1} 级）
+(clashes with {0})	（与“{0}”冲突）

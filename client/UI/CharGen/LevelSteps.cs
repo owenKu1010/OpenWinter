@@ -646,6 +646,7 @@ public sealed class LevelSteps
         var plan = Plan();
         if (plan == null) return box;
         var ch = Choice();
+        if (plan.Variants.Count > 0) VariantCards(box, plan, ch);   // first: what a variant replaces decides the rest
         if (plan.PickDomains)
         {
             box.AddChild(Ui.Section("Domains  ·  choose two"));
@@ -702,6 +703,56 @@ public sealed class LevelSteps
         }
         if (!plan.HasOptions) box.AddChild(Ui.Text("No class options at this level.", Ui.TextStyle.Secondary));
         return box;
+    }
+
+    /// <summary>
+    /// Class variants, alternate class features and substitution levels (fork_variant): a card each, "replaces" under the name.
+    /// Several can be taken as long as they replace different features; a card that clashes with a taken one is greyed and says
+    /// which feature both want. A substitution level takes the place of this class level (only one of them).
+    /// </summary>
+    void VariantCards(VBoxContainer box, LevelPlanView plan, LevelChoice ch)
+    {
+        box.AddChild(Ui.Section("Class variants"));
+        var hint = Ui.Text("Variants that replace different features can be taken together; ones that replace the same feature can't.", Ui.TextStyle.Secondary);
+        hint.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        box.AddChild(hint);
+        bool Taken(LevelPlanView.VariantView v) => v.SubLevel ? ch.SubLevel == v.Label : ch.Variants.Contains(v.Label);
+        var cards = new List<(LevelPlanView.VariantView V, SelectCard Card)>();
+        void Refresh()
+        {
+            foreach (var (v, card) in cards)
+            {
+                bool taken = Taken(v);
+                string? why = null;
+                if (!taken)
+                    foreach (var (o, _) in cards)
+                        if (o != v && Taken(o) && v.ClashWith(o) is { } on) { why = UiLanguage.F("Can't be combined with {0}: both want {1}", o.Name, on); break; }
+                if (why == null && v.Blocked) why = UiLanguage.T("Clashes with a variant already taken");
+                card.Selected = taken;
+                card.Disabled = !taken && why != null;
+                string replaces = v.Replaces.Count > 0 ? UiLanguage.F("Replaces: {0}", string.Join(UiLanguage.T(", "), v.Replaces.Select(r => r.Name))) : "";
+                string kind = v.SubLevel ? UiLanguage.F("Substitution level for class level {0}", v.Level) : "";
+                card.SubtitleLabel!.Text = string.Join('\n', new[] { kind, replaces, why ?? "" }.Where(t => t.Length > 0));
+            }
+        }
+        foreach (var v in plan.Variants)
+        {
+            var card = SelectCard.Create(v.Name, " ", null, 0, pad: 10);
+            card.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            card.TooltipText = v.Desc;
+            var shown = v;
+            card.Pressed += () =>
+            {
+                if (card.Disabled) return;
+                if (shown.SubLevel) ch.SubLevel = ch.SubLevel == shown.Label ? "" : shown.Label;
+                else if (!ch.Variants.Remove(shown.Label)) ch.Variants.Add(shown.Label);
+                Refresh();
+                Changed?.Invoke();
+            };
+            cards.Add((v, card));
+            box.AddChild(card);
+        }
+        Refresh();
     }
 
     static int LevelAdj(ChargenEntry e) => e.Raw.TryGetProperty("levelAdj", out var adj) ? adj.GetInt32() : 0;

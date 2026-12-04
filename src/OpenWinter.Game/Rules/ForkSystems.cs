@@ -25,7 +25,7 @@ public sealed record ForkSystem(string Code, string Name, string Description, bo
 /// </summary>
 public static class ForkSystems
 {
-    public const string Table = "fork_system", Psionics = "PSIONICS", Incarnum = "INCARNUM", Templates = "TEMPLATES";
+    public const string Table = "fork_system", Psionics = "PSIONICS", Incarnum = "INCARNUM", Templates = "TEMPLATES", Variants = "VARIANTS";
     public const string VariablePrefix = "OW_SYS_", RecordPrefix = "OW_SYSVER_", LockedVariable = "OW_SYS_LOCKED";
     public const string ClassColumn = "ForkSystem", OnlyColumn = "ForkSystemOnly";
     /// <summary>The values of a system's module variable and of a character's record.</summary>
@@ -36,6 +36,7 @@ public static class ForkSystems
         new(Psionics, "New psionics", "Power points, powers and psionic classes by the Expanded Psionics Handbook. Off: PRC8's psionics.", true),
         new(Incarnum, "New incarnum (not finished yet)", "Not finished: turning it on changes nothing for now, PRC8's incarnum runs either way.", false),
         new(Templates, "New templates", "Templates (celestial, fiendish, half-dragon, lycanthrope...) by the engine's fork_template: they change what the creature is, and their level adjustment counts. Off: PRC8's templates.", true),
+        new(Variants, "New class variants", "Class variants, alternate class features and substitution levels (Unearthed Arcana, the Complete books, the race books): a variant takes the place of some of a class's features, and variants that replace different features stack. Off: the standard classes only.", true),
     ];
 
     /// <summary>The module variable of a system's choice (incarnum keeps the one it had before there were others).</summary>

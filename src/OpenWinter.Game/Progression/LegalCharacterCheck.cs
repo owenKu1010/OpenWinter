@@ -65,6 +65,7 @@ public static class LegalCharacterCheck
             foreach (var k in s.Locals.Ints.Keys.Where(k => k.StartsWith(ForkClassExtend.OwedLocal, StringComparison.Ordinal)).ToList()) s.Locals.Ints.Remove(k);
             if (e.GetInt(ForkClassExtend.OwedField) is > 0 and var owed) s.Locals.Ints[ForkClassExtend.OwedLocal + cls + "_" + ForkClassExtend.BonusFeat] = (int)owed;
             s.Locals.Ints[ForkPickGroups.OffLocal] = e.GetInt(ForkPickGroups.MarkField) != 0 ? 0 : 1;
+            s.Locals.Ints[ForkVariants.OffLocal] = e.GetInt(ForkVariants.MarkField) != 0 ? 0 : 1;   // a level taken without variants replays without
             var probe = ProgressionRules.Plan(w, s, ch, player: true, carried, checkVariables: false);
             var gainedFeats = e.GetList("FeatList").Select(f => (int)f.GetInt("Feat")).ToList();
             // A level lists the class's feats again when the character had them already; those weren't chosen.
