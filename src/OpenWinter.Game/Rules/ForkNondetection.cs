@@ -82,7 +82,7 @@ public static class ForkNondetection
         {
             if (e.Type != effectType) continue;
             if (dc < 0) dc = observer == target ? 0 : Difficulty(w, target);
-            if (dc == 0) return true;
+            if (dc == 0) { if (BeatsSubtleInvisibility(w, e, observer, target)) return true; continue; }
             var done = _checked.GetOrCreateValue(e);
             if (!done.TryGetValue(target.Id, out bool through))
             {
@@ -91,8 +91,39 @@ public static class ForkNondetection
                 if (level <= 0) level = (caster as Creature ?? observer as Creature)?.TotalLevel ?? 0;
                 done[target.Id] = through = Roll() + level >= dc;
             }
-            if (through) return true;
+            if (through && BeatsSubtleInvisibility(w, e, observer, target)) return true;
         }
         return false;
+    }
+
+    static readonly ConditionalWeakTable<Effect, Dictionary<uint, bool>> _subtle = new();
+
+    /// <summary>
+    /// 接口 104: See Invisibility and True Seeing are divinations. When every invisibility on the target is a spell of a
+    /// caster with subtle magic (PnP), the seeing must beat 15 + that caster's level with d20 + its own caster level
+    /// (rolled once for each effect and target) or the target stays invisible to it. Other invisibility is seen as before.
+    /// </summary>
+    static bool BeatsSubtleInvisibility(World w, Effect seeing, GameObject observer, Creature target)
+    {
+        if (seeing.Type is not (Combat.CombatK.EffectSeeInvisible or Combat.CombatK.EffectTrueSeeing) || observer == target) return true;
+        int dc = 0; bool any = false;
+        foreach (var inv in target.Effects)
+        {
+            if (inv.Type is not (Combat.CombatK.EffectInvisibility or Combat.CombatK.EffectImprovedInvisibility)) continue;
+            any = true;
+            int d = inv.SpellId >= 0 && inv.Creator != observer.Id ? ForkDivination.SpellDifficulty(w, w.Get(inv.Creator), inv.CasterLevel) : 0;
+            if (d <= 0) return true;
+            dc = Math.Max(dc, d);
+        }
+        if (!any || !ForkRaceGaps.Tabletop(w)) return true;
+        var done = _subtle.GetOrCreateValue(seeing);
+        if (!done.TryGetValue(target.Id, out bool through))
+        {
+            var caster = w.Get(seeing.Creator);
+            int level = caster?.LastSpell?.CasterLevel ?? 0;
+            if (level <= 0) level = (caster as Creature ?? observer as Creature)?.TotalLevel ?? 0;
+            done[target.Id] = through = Roll() + level >= dc;
+        }
+        return through;
     }
 }

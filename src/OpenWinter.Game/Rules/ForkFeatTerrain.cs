@@ -17,11 +17,11 @@ public static class ForkFeatTerrain
     public const string Table = "fork_feat_terrain", GroundKindLocal = "OW_GROUND_KIND";
 
     /// <summary>The kind of difficult ground named at a place: that of the triggers there, else the area's ("" if none).</summary>
-    public static string GroundKind(Area area, Vector3 at)
+    public static string GroundKind(World w, Area area, Vector3 at)
     {
         foreach (var t in area.TriggerCache ??= area.Objects.OfType<Trigger>().ToArray())
             if (t.Locals.Strings.GetValueOrDefault(GroundKindLocal) is { Length: > 0 } k && t.Contains(at)) return k;
-        return area.Locals.Strings.GetValueOrDefault(GroundKindLocal) ?? "";
+        return area.Locals.Strings.GetValueOrDefault(GroundKindLocal) is { Length: > 0 } a ? a : ForkTerrain.TilesetGround(w, area).Kind;
     }
 
     static bool Here(World w, Area area, Vector3 at, string terrain, bool ground)
@@ -30,7 +30,7 @@ public static class ForkFeatTerrain
         if (terrain.Length == 0 || terrain is "*" or "****") return true;
         if (terrain.Equals("Undergrowth", StringComparison.OrdinalIgnoreCase)) return ground && ForkTerrain.Undergrowth(w, area, at);
         if (Enum.TryParse<Terrain>(terrain, true, out var t)) return t != Terrain.None && ForkTerrain.Of(w, area, at) == t;
-        return ground && GroundKind(area, at).Equals(terrain, StringComparison.OrdinalIgnoreCase);
+        return ground && GroundKind(w, area, at).Equals(terrain, StringComparison.OrdinalIgnoreCase);
     }
 
     static int Sum(World w, Creature c, string kind)

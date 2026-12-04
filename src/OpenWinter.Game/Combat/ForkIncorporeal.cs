@@ -1,3 +1,6 @@
+using System.Numerics;
+using System.Runtime.CompilerServices;
+using OpenWinter.Game.Areas;
 using OpenWinter.Game.Objects;
 using OpenWinter.Game.Rules;
 
@@ -53,5 +56,54 @@ public static class ForkIncorporeal
             && (r.Enhancement(a) > 0 || a.Ammo?.Properties.Any(p => p.Valid && p.Type == CombatK.IpEnhancement && p.CostTableValue > 0) == true);
         if (!magic) return "Incorporeal: immune to nonmagical weapons";
         return dice.Roll(100) <= 50 ? "Incorporeal: 50%" : null;
+    }
+
+    /// <summary>
+    /// Request 165 (MM p.310: an incorporeal creature can pass through solid objects, but not force effects): whether it
+    /// ignores walls, closed doors and placeables when it moves (tabletop rules only). It crosses the area as the ethereal do
+    /// (<see cref="ForkPlaneLayer.CrossesWalls"/>); force objects (<see cref="ForkPlaneLayer.Force"/>) still stop it.
+    /// </summary>
+    public static bool Passes(World w, Creature c) => c.Area != null && ForkClassRules.Pnp(w) && Is(w, c);
+
+    /// <summary>Whether the point lies inside a wall or a closed door: the ethereal view lets a creature float there, the flier's does not.</summary>
+    public static bool InWall(World w, Area area, Vector3 p)
+    {
+        var ethereal = ForkPlaneLayer.EtherealGround(w, area);
+        return ethereal.GroundHeight(p.X, p.Y, p.Z, CreatureRules.FlyStep) != null && area.Walkmesh.Flying.GroundHeight(p.X, p.Y, p.Z, CreatureRules.FlyStep) == null;
+    }
+
+    sealed class Spot { public Vector3 Safe; public bool Known; }
+    static readonly ConditionalWeakTable<Creature, Spot> LastSafe = new();
+    /// <summary>How far (metres) from a creature stopped inside a wall the nearest open spot is looked for: a thick wall.</summary>
+    public const float SettleRadius = 4f;
+
+    /// <summary>
+    /// An incorporeal creature that has stopped (not mid-move) may not stay inside a wall: it is moved to the nearest open spot
+    /// within <see cref="SettleRadius"/>, else back to the last open spot it stood on; when there is none it stays out of the wall
+    /// by being left where it is (a creature that never stood on open ground can't be helped). Called from Movement.Step.
+    /// Returns whether it was moved.
+    /// </summary>
+    public static bool Settle(World w, Creature c)
+    {
+        if (c.Area is not { } area || !Passes(w, c)) return false;
+        var memo = LastSafe.GetOrCreateValue(c);
+        if (!InWall(w, area, c.Position)) { memo.Safe = c.Position; memo.Known = true; return false; }
+        Vector3? spot = null;
+        const int rings = 16;
+        for (float r = 0.5f; r <= SettleRadius && spot == null; r += 0.5f)
+            for (int k = 0; k < rings && spot == null; k++)
+            {
+                float a = MathF.Tau * k / rings;
+                float x = c.Position.X + r * MathF.Cos(a), y = c.Position.Y + r * MathF.Sin(a);
+                if (area.Walkmesh.Flying.GroundHeight(x, y, c.Position.Z, CreatureRules.FlyStep) is { } z && !InWall(w, area, new Vector3(x, y, z)))
+                    spot = new Vector3(x, y, z);
+            }
+        if (spot == null && memo.Known) spot = memo.Safe;
+        if (spot is not { } to) return false;
+        c.Position = to;
+        area.CreatureGrid.Update(c);
+        w.MarkChanged(c);
+        memo.Safe = to; memo.Known = true;
+        return true;
     }
 }

@@ -197,6 +197,13 @@ int OW_MoveAttack(object oAttacker, object oTarget, location lBefore, location l
 // 1 hit, 2 missed, 0 classic rules, -1 no melee weapon in hand, -2 too far, -3 no target.
 int OW_ThrowMelee(object oThrower, object oTarget);
 
+// Looses a dancing weapon (DMG p.225): oWeapon, in oWielder's hand with the local int OW_DANCING = rounds (4 in the book),
+// drops to the wielder's feet and attacks by itself once a round with the wielder's attack bonus at the foe the wielder is
+// fighting (within 30 feet), while the wielder acts freely; after the rounds it flies back to the wielder's main hand (or the
+// pack when the hand is full). Tabletop rules only. 1 started, 0 classic rules, -1 not a dancing weapon, -2 not in a hand,
+// -3 already loose.
+int OW_DanceStart(object oWielder, object oWeapon);
+
 // The levels that count for nFeat (fork_featlevel.2da rows with Level 1: those classes' levels added up), for a smite's
 // damage and the like. 0 when none is listed, or the old engine.
 int OW_FeatLevel(object oCreature, int nFeat);
@@ -507,6 +514,23 @@ int OW_GroundPatchRect(object oArea, vector vCorner1, vector vCorner2, int nLeve
 
 // Takes away the patch with this number, or with 0 all of oArea's. Returns how many went, -1 not an area.
 int OW_GroundPatchRemove(object oArea, int nPatch = 0);
+
+// Raises ground in oArea over the walkmesh by fRise metres (negative digs a trench or pit), round within fRadius of vCentre.
+// The walkmesh itself is not changed: sight lines start from raised or lowered eyes, a mound above the line stops it, a pit
+// 0.75 m or more deep or a mound that high between two bodies gives cover. The last patch laid wins where they overlap.
+// Returns the patch's number, 0 nothing laid or OW_OLD_ENGINE, -1 not an area. Saved with the area. Tabletop rules only.
+// Creatures are not lifted by it (the client has to draw the ground). ApiLevel 11.
+int OW_HeightPatch(object oArea, vector vCentre, float fRadius, float fRise);
+
+// The same for a rectangle between two corners.
+int OW_HeightPatchRect(object oArea, vector vCorner1, vector vCorner2, float fRise);
+
+// Takes away the height patch with this number, or with 0 all of oArea's. Returns how many went, -1 not an area.
+int OW_HeightPatchRemove(object oArea, int nPatch = 0);
+
+// How far the ground at vAt (x and y) in oArea is raised over the walkmesh, in metres (negative: lowered). 0.0 for none,
+// under classic rules, and on the old engine.
+float OW_GroundRiseAt(object oArea, vector vAt);
 
 // The kind of land where oObject is: "Forest", "Marsh", "Hills", "Mountain", "Desert", "Frozen", "Plains", "Beach",
 // "Rock", "Underground", "Aquatic", "City", or "" for none and under classic rules. An area answers for itself.
@@ -3077,6 +3101,49 @@ int OW_GroundPatchRemove(object oArea, int nPatch = 0)
     return NWNXPopInt();
 }
 
+int OW_HeightPatch(object oArea, vector vCentre, float fRadius, float fRise)
+{
+    NWNXPushObject(oArea);
+    NWNXPushInt(0);
+    NWNXPushFloat(vCentre.x);
+    NWNXPushFloat(vCentre.y);
+    NWNXPushFloat(fRadius);
+    NWNXPushFloat(0.0);
+    NWNXPushFloat(fRise);
+    NWNXCall("NWNX_OpenWinter", "HeightPatch");
+    return NWNXPopInt();
+}
+
+int OW_HeightPatchRect(object oArea, vector vCorner1, vector vCorner2, float fRise)
+{
+    NWNXPushObject(oArea);
+    NWNXPushInt(1);
+    NWNXPushFloat(vCorner1.x);
+    NWNXPushFloat(vCorner1.y);
+    NWNXPushFloat(vCorner2.x);
+    NWNXPushFloat(vCorner2.y);
+    NWNXPushFloat(fRise);
+    NWNXCall("NWNX_OpenWinter", "HeightPatch");
+    return NWNXPopInt();
+}
+
+int OW_HeightPatchRemove(object oArea, int nPatch = 0)
+{
+    NWNXPushObject(oArea);
+    NWNXPushInt(nPatch);
+    NWNXCall("NWNX_OpenWinter", "HeightPatchRemove");
+    return NWNXPopInt();
+}
+
+float OW_GroundRiseAt(object oArea, vector vAt)
+{
+    NWNXPushObject(oArea);
+    NWNXPushFloat(vAt.x);
+    NWNXPushFloat(vAt.y);
+    NWNXCall("NWNX_OpenWinter", "GroundRise");
+    return NWNXPopFloat();
+}
+
 string OW_GetTerrain(object oObject)
 {
     NWNXPushObject(oObject);
@@ -3508,6 +3575,14 @@ int OW_ThrowMelee(object oThrower, object oTarget)
     NWNXPushObject(oThrower);
     NWNXPushObject(oTarget);
     NWNXCall("NWNX_OpenWinter", "ThrowMelee");
+    return NWNXPopInt();
+}
+
+int OW_DanceStart(object oWielder, object oWeapon)
+{
+    NWNXPushObject(oWielder);
+    NWNXPushObject(oWeapon);
+    NWNXCall("NWNX_OpenWinter", "DanceStart");
     return NWNXPopInt();
 }
 
@@ -4810,4 +4885,92 @@ int OW_Stampede(object oCreature, object oFrom = OBJECT_INVALID)
     NWNXPushObject(oFrom);
     NWNXCall("NWNX_OpenWinter", "Stampede");
     return NWNXPopInt();
+}
+
+// 接口 117. How well oCreature knows a place it can teleport to: 0 very familiar, 1 studied carefully, 2 seen casually,
+// 3 viewed once (PHB Teleport). nIndex -1: the chosen place. nSet 0 to 3 sets it first; -1 only asks. Returns it, -1 for no
+// such place or an old engine. A place noted without it is very familiar.
+int OW_PlaceFamiliar(object oCreature, int nIndex = -1, int nSet = -1)
+{
+    if (OW_Supports("PlaceFamiliar") != OW_YES) return -1;
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nIndex);
+    NWNXPushInt(nSet);
+    NWNXCall("NWNX_OpenWinter", "PlaceFamiliar");
+    if (NWNXPopInt() != OW_YES) return -1;
+    return NWNXPopInt();
+}
+
+const int OW_TELEPORT_ON_TARGET = 0;
+const int OW_TELEPORT_OFF_TARGET = 1;
+const int OW_TELEPORT_SIMILAR = 2;
+const int OW_FAMILIAR_FALSE = 4;     // a place that is not there (1d20+80)
+
+// 接口 117. Rolls PHB Teleport's table for a place known as nFamiliarity (0 to 3 as above, 4 a false destination). A mishap
+// hurts every traveller 1d10 and is rolled again as a false destination; that is done here: it returns the last outcome
+// (OW_TELEPORT_ON_TARGET, _OFF_TARGET or _SIMILAR) and puts the number of mishaps and the damage EACH traveller takes in
+// OW_TELEPORT_MISHAPS and OW_TELEPORT_DAMAGE on the module (the script applies the damage). Classic rules: always on
+// target. An old engine: on target.
+int OW_TeleportRoll(int nFamiliarity)
+{
+    if (OW_Supports("TeleportRoll") != OW_YES) return OW_TELEPORT_ON_TARGET;
+    NWNXPushInt(nFamiliarity);
+    NWNXCall("NWNX_OpenWinter", "TeleportRoll");
+    if (NWNXPopInt() != OW_YES) return OW_TELEPORT_ON_TARGET;
+    int nOutcome = NWNXPopInt();
+    SetLocalInt(GetModule(), "OW_TELEPORT_MISHAPS", NWNXPopInt());
+    SetLocalInt(GetModule(), "OW_TELEPORT_DAMAGE", NWNXPopInt());
+    return nOutcome;
+}
+
+// 接口 117. An off-target landing: the step in metres to add to the place aimed at (2d10 multiplied, as a percent of the
+// trip, in one of eight directions). fTripMiles is how far the trip is. The percent is left in OW_TELEPORT_PERCENT on the module.
+vector OW_TeleportOffset(float fTripMiles)
+{
+    if (OW_Supports("TeleportOffset") != OW_YES) return Vector();
+    NWNXPushFloat(fTripMiles);
+    NWNXCall("NWNX_OpenWinter", "TeleportOffset");
+    if (NWNXPopInt() != OW_YES) return Vector();
+    vector vStep = NWNXPopVector();
+    SetLocalInt(GetModule(), "OW_TELEPORT_PERCENT", NWNXPopInt());
+    return vStep;
+}
+
+// 接口 117. How many miles from where it was aimed a Plane Shift lands (five percentile dice, 5 to 500). Classic rules and
+// an old engine: 0.
+int OW_PlaneShiftMiles()
+{
+    if (OW_Supports("PlaneShiftMiles") != OW_YES) return 0;
+    NWNXCall("NWNX_OpenWinter", "PlaneShiftMiles");
+    if (NWNXPopInt() != OW_YES) return 0;
+    return NWNXPopInt();
+}
+
+// 接口 167. A walkable edge (OW_SetAreaBounds) that grows with the game calendar by itself: starts at fStart metres round
+// vCentre, grows fPerDay metres a day to fCap, then fSlowPerDay a day after that (Genesis: 1 ft a day to 180 ft, then 1 ft a
+// week). Saved with the area. It stops at the nearest side of the area, and then the integer OW_GROW_EDGE on the area is 1.
+// fStart of 0 or less takes it away. OW_YES, OW_NO not an area, OW_OLD_ENGINE.
+int OW_AreaGrowth(object oArea, vector vCentre, float fStart, float fPerDay, float fCap, float fSlowPerDay = 0.0)
+{
+    if (OW_Supports("AreaGrowth") != OW_YES) return OW_OLD_ENGINE;
+    NWNXPushObject(oArea);
+    NWNXPushFloat(vCentre.x);
+    NWNXPushFloat(vCentre.y);
+    NWNXPushFloat(fStart);
+    NWNXPushFloat(fPerDay);
+    NWNXPushFloat(fCap);
+    NWNXPushFloat(fSlowPerDay);
+    NWNXCall("NWNX_OpenWinter", "AreaGrowth");
+    return NWNXPopInt() == 1 ? OW_YES : OW_NO;
+}
+
+// 接口 167. Raises the radius an area's growth grows to by fMetres (casting Genesis again): what has grown is kept, the fast
+// rate goes on. OW_YES; OW_NO when the area has no growth or is not an area; OW_OLD_ENGINE.
+int OW_AreaGrowthExtend(object oArea, float fMetres)
+{
+    if (OW_Supports("AreaGrowthExtend") != OW_YES) return OW_OLD_ENGINE;
+    NWNXPushObject(oArea);
+    NWNXPushFloat(fMetres);
+    NWNXCall("NWNX_OpenWinter", "AreaGrowthExtend");
+    return NWNXPopInt() == 1 ? OW_YES : OW_NO;
 }
