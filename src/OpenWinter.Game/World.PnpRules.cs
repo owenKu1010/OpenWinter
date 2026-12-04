@@ -44,6 +44,12 @@ public enum PnpRule
     /// Off unless chosen: its bit in <see cref="World.PnpOff2Variable"/> is set to play it (<see cref="World.PnpOptIn"/>).
     /// </summary>
     ComponentPouch = 56,
+    /// <summary>Of <see cref="Languages"/>: the fork's own language effects (request 349: war cries, parley, kinship in trade, guessing).</summary>
+    LanguageExtras = 57,
+    /// <summary>A player of any race may climb rock faces by the Climb skill, and falls on a failed check (<see cref="Rules.ForkClimb"/>). F8, 58: free on zh when written; check before merging.</summary>
+    Climb = 58,
+    /// <summary>A form that makes the creature larger ruins the plain armor and clothes it wears (fork_form Gear ruin_if_bigger; request 365). 58 is Climb elsewhere.</summary>
+    FormGearRuin = 59,
 }
 
 public sealed partial class World
@@ -91,6 +97,7 @@ public sealed partial class World
         PnpRule.HungerAndThirst or PnpRule.Fatigue => PnpRule.Survival,
         >= PnpRule.PlaneAlignment and <= PnpRule.PlaneEncounters => PnpRule.PlaneTraits,
         >= PnpRule.Sunder and <= PnpRule.Feint => PnpRule.Maneuvers,
+        PnpRule.LanguageExtras => PnpRule.Languages,
         _ => null,
     };
 

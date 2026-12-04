@@ -448,7 +448,13 @@ public partial class Main : Node3D
             Poll = () => _session.Request("active-effects"),
         };
         AddChild(buffs);
-        playerFx.OpenBuffs = buffs.Toggle;        AddChild(new GuiPanels { Session = _session, Input_ = _input }); // SetGuiPanelDisabled, PopUpGUIPanel, GUI events
+        AddChild(new IncarnumWindow { Session = _session });
+        playerFx.OpenBuffs = buffs.Toggle;
+        // PRC8 windows with a panel of our own open that panel instead (C-PRC舊介面盤點). Not PRC8's spellbook yet: its
+        // incarnum and rune scar pages have no panel here.
+        Nui.Replaced["prc_psi_cfg"] = Spellbook.ShowPsionics;
+        Nui.Replaced["nui_prc_power_attack_window"] = () => PowerAttackWindow.OpenPrc(_session);
+        Nui.Replaced["DurationNUI"] = () => { if (!buffs.Visible) buffs.Toggle(); };        AddChild(new GuiPanels { Session = _session, Input_ = _input }); // SetGuiPanelDisabled, PopUpGUIPanel, GUI events
         var saves = SaveLoadPanel.Create(_session);
         saves.Input_ = _input;
         saves.Feedback = text => chat.Feedback(text);
@@ -631,6 +637,10 @@ public partial class Main : Node3D
         else if (_args.TryGetValue("capture", out var dir)) _ = Capture(dir);
         else if (_args.TryGetValue("capture-ui", out var uiDir)) _ = CaptureUi(uiDir);
         else if (_args.TryGetValue("capture-class-panel", out var classPanelDir)) _ = CaptureClassPanel(classPanelDir);
+        else if (_args.TryGetValue("capture-moon", out var moonDir)) _ = CaptureMoon(moonDir);
+        else if (_args.TryGetValue("capture-lycan", out var lycanDir)) _ = CaptureLycan(lycanDir);
+        else if (_args.TryGetValue("capture-lycan-panel", out var lycanPanelDir)) _ = CaptureLycanPanel(lycanPanelDir);
+        else if (_args.TryGetValue("capture-lycan-real", out var lycanRealDir)) _ = CaptureLycanReal(lycanRealDir);
         else if (_args.TryGetValue("capture-action-queue", out var actionQueueDir)) _ = CaptureActionQueue(actionQueueDir);
         else if (_args.TryGetValue("capture-drop-freeze", out var dropFreezeDir)) _ = CaptureDropFreeze(dropFreezeDir);
         else if (_args.TryGetValue("capture-hotbar-state", out var hotbarStateDir)) _ = CaptureHotbarState(hotbarStateDir);
@@ -1005,9 +1015,11 @@ public partial class Main : Node3D
         // Another familiar (the pseudo dragon), then a druid's animal companion, then back to the wizard.
         gen.Character.Level.Familiar = gen.Model!.Familiars.Values.FirstOrDefault(f => f.Name.Contains("Pseudo", StringComparison.OrdinalIgnoreCase))?.Id ?? 0;
         gen.Character.Level.FamiliarName = "Ember";
+        gen.Character.Level.Variants.Add("Tomekeeper");     // a class variant taken (the card is selected, those that clash with it are greyed)
         gen.GoTo(UI.CharGen.CharGenWindow.Step.Options);
         await Wait(1.5);
         await Shot(dir, "08b_familiar");
+        gen.Character.Level.Variants.Clear();
         gen.SetClass(3);
         gen.Recommend("all");
         await Wait(1.2);
@@ -1068,6 +1080,13 @@ public partial class Main : Node3D
         lvl.SetClass(10);
         await Wait(1.0);
         await Shot(dir, "17_levelup_class");
+        lvl.GoTo(UI.CharGen.LevelUpWindow.Step.Options);
+        await Wait(1.2);
+        await Shot(dir, "17a_levelup_options");
+        lvl.Choice.SubLevel = "Elven_Scholar";            // the substitution level taken (the card is selected)
+        lvl.GoTo(UI.CharGen.LevelUpWindow.Step.Options);
+        await Wait(1.2);
+        await Shot(dir, "17a2_levelup_sublevel_selected");
         // Multiclassing into druid brings the animal companion choice, with its preview.
         lvl.SetClass(3);
         await Wait(1.0);
@@ -1087,6 +1106,7 @@ public partial class Main : Node3D
         lvl.GoTo(UI.CharGen.LevelUpWindow.Step.Confirm);
         await Wait(0.6);
         await Shot(dir, "20_levelup_confirm");
+        lvl.Choice.SubLevel = "Elven_Scholar";
         lvl.Apply();
         await Wait(1.5);
         await Shot(dir, "21_after_levelup");
@@ -1213,10 +1233,10 @@ public partial class Main : Node3D
         Graft.Open(0);
         Graft.Receive(UI.GraftWindow.Sample());
         await Wait(0.8);
-        Graft.PointAt("Hand");
+        Graft.PointAt("EYES");
         await Wait(0.2);
         await Shot(dir, "graft_all");
-        Graft.PointAt("Eyes");
+        Graft.PointAt("SKIN");
         await Wait(0.2);
         await Shot(dir, "graft_taken");
         Graft.PointAt("");

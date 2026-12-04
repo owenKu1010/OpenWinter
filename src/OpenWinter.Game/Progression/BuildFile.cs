@@ -54,6 +54,7 @@ public static class BuildFile
             ["barred"] = Rows("spellschools", ch.Barred),
             ["familiar"] = ch.Familiar, ["familiarName"] = ch.FamiliarName, ["pnpFamiliar"] = ch.PnpFamiliars,
             ["companion"] = ch.Companion, ["companionName"] = ch.CompanionName,
+            ["variants"] = new JsonArray(ch.Variants.Select(v => (JsonNode?)JsonValue.Create(v)).ToArray()), ["subLevel"] = ch.SubLevel,
         };
         if (abilities is { Length: 6 })
         {
@@ -125,6 +126,8 @@ public static class BuildFile
             ch.Companion = Math.Clamp(LevelChoice.Int(root, "companion", -1), -1, 255);
             ch.FamiliarName = Short(LevelChoice.Str(root, "familiarName"));
             ch.CompanionName = Short(LevelChoice.Str(root, "companionName"));
+            ch.SubLevel = Short(LevelChoice.Str(root, "subLevel"));
+            ch.Variants = List(root, "variants").Where(e => e.ValueKind == JsonValueKind.String && !string.IsNullOrEmpty(e.GetString())).Select(e => Short(e.GetString()!)).Take(16).ToList();
 
             var scores = List(root, "abilities").Select(e => e.TryGetInt32(out int v) ? v : -1).ToArray();
             if (scores.Length == 6 && scores.All(v => v is >= 1 and <= 100)) result.Abilities = scores;

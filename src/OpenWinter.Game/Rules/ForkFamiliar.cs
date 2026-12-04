@@ -19,6 +19,10 @@ namespace OpenWinter.Game.Rules;
 ///               (5 without it) - against every spell, or with Param only those of the descriptors there
 ///               (prc_spells.2da Descriptor bits, hexadecimal: 0x10000 mind-affecting);
 ///   PICKS       the master may choose Value of the rows of this Group (the highest such row it meets counts).
+/// Who (request 380, the same table for the animal companion) - FAMILIAR (also when empty), COMPANION or BOTH: whose row it is. A
+/// COMPANION row works the same way on the master's animal companion: LEVELS adds the class's levels to its level (as druid levels),
+/// RACE, SIZE, APPEARANCE shape it as it is called, SCRIPT runs on it once it has appeared, MASTERSAVE raises the master's saves
+/// while the companion is within Range.
 /// Script - run on the familiar once it has appeared, after its own spawn script, with the row in OW_FAMILIAR_ROW.
 /// Group - a row with a group number is a choice: it counts only once the master has picked it (FamiliarPick; kept
 /// with the master in OW_FAMILIAR_PICKS and read at each summoning, so summoning again takes a new choice).
@@ -30,6 +34,13 @@ public static class ForkFamiliar
     const float FeetToMetres = 0.3048f;
 
     static bool On(World w) => ForkRaceGaps.Tabletop(w) && w.Resources.TwoDA(Table).RowCount > 0;
+
+    /// <summary>Whether the row is for the familiar, or (<paramref name="companion"/>) for the animal companion (column Who; none: the familiar's).</summary>
+    static bool ForWho(Aurora.Formats.TwoDA t, int r, bool companion)
+    {
+        string who = t.Get(r, "Who").Trim().ToUpperInvariant();
+        return who == "BOTH" || (companion ? who == "COMPANION" : who is "" or "****" or "FAMILIAR");
+    }
 
     static bool Meets(World w, Creature master, Aurora.Formats.TwoDA t, int r)
     {
@@ -96,7 +107,7 @@ public static class ForkFamiliar
     /// The rows that count for the master's familiar: those it meets, and of the choices those it picked - no more of a
     /// group than it may now pick (the earliest picks stay).
     /// </summary>
-    public static List<int> Rows(World w, Creature master)
+    public static List<int> Rows(World w, Creature master, bool companion = false)
     {
         var found = new List<int>();
         if (!On(w)) return found;
@@ -106,7 +117,7 @@ public static class ForkFamiliar
         var chosen = new HashSet<int>();
         foreach (int p in picked)
         {
-            if (p >= t.RowCount || t.Get(p, "Kind") == "PICKS" || !Meets(w, master, t, p)) continue;
+            if (p >= t.RowCount || t.Get(p, "Kind") == "PICKS" || !ForWho(t, p, companion) || !Meets(w, master, t, p)) continue;
             int group = t.GetInt(p, "Group", 0);
             if (group <= 0 || used.GetValueOrDefault(group) >= Allowed(w, master, group)) continue;
             used[group] = used.GetValueOrDefault(group) + 1;
@@ -114,7 +125,7 @@ public static class ForkFamiliar
         }
         for (int r = 0; r < t.RowCount; r++)
         {
-            if (t.Get(r, "Kind") == "PICKS") continue;
+            if (t.Get(r, "Kind") == "PICKS" || !ForWho(t, r, companion)) continue;
             if (t.GetInt(r, "Group", 0) > 0 ? chosen.Contains(r) : Meets(w, master, t, r)) found.Add(r);
         }
         return found;
@@ -138,11 +149,11 @@ public static class ForkFamiliar
     }
 
     /// <summary>Changes a familiar just made, before it enters the area: its racial type, size and look.</summary>
-    public static void Shape(World w, Creature master, Creature familiar)
+    public static void Shape(World w, Creature master, Creature familiar, bool companion = false)
     {
         if (!On(w)) return;
         var t = w.Resources.TwoDA(Table);
-        foreach (int r in Rows(w, master))
+        foreach (int r in Rows(w, master, companion))
         {
             int value = t.GetInt(r, "Value", 0);
             switch (t.Get(r, "Kind"))
@@ -155,11 +166,11 @@ public static class ForkFamiliar
     }
 
     /// <summary>Runs the rows' scripts on a familiar that has appeared.</summary>
-    public static void Arrived(World w, Creature master, Creature familiar)
+    public static void Arrived(World w, Creature master, Creature familiar, bool companion = false)
     {
         if (!On(w)) return;
         var t = w.Resources.TwoDA(Table);
-        foreach (int r in Rows(w, master))
+        foreach (int r in Rows(w, master, companion))
         {
             if (t.Get(r, "Script") is not { Length: > 0 } script) continue;
             familiar.Locals.Ints[RowLocal] = r;
@@ -174,22 +185,39 @@ public static class ForkFamiliar
         if (spell < 0 || !On(w)) return 0;
         var t = w.Resources.TwoDA(Table);
         int best = 0;
-        Creature? familiar = null;
-        foreach (int r in Rows(w, master))
+        foreach (bool companion in new[] { false, true })      // the familiar's rows and (request 380) the animal companion's
         {
-            if (t.Get(r, "Kind") != "MASTERSAVE") continue;
-            if (t.Get(r, "Param") is { Length: > 0 } bits)
+            Creature? associate = null;
+            foreach (int r in Rows(w, master, companion))
             {
-                var spells = w.Resources.TwoDA("prc_spells");
-                if (spell >= spells.RowCount || (CreatureRules.Hex(spells.Get(spell, "Descriptor")) & CreatureRules.Hex(bits)) == 0) continue;
+                if (t.Get(r, "Kind") != "MASTERSAVE") continue;
+                if (t.Get(r, "Param") is { Length: > 0 } bits)
+                {
+                    var spells = w.Resources.TwoDA("prc_spells");
+                    if (spell >= spells.RowCount || (CreatureRules.Hex(spells.Get(spell, "Descriptor")) & CreatureRules.Hex(bits)) == 0) continue;
+                }
+                int type = companion ? NwRules.AssociateCompanion : NwRules.AssociateFamiliar;
+                associate ??= w.AllObjects.OfType<Creature>().FirstOrDefault(f =>
+                    f.Master == master.Id && f.AssociateType == type && !f.IsDestroyed && !f.IsDead);
+                if (associate == null) break;
+                float range = t.GetFloat(r, "Range", 5f) * FeetToMetres;
+                if (associate.Area != master.Area || Vector3.Distance(associate.Position, master.Position) > range + 0.01f) continue;
+                best = Math.Max(best, t.GetInt(r, "Value", 0));
             }
-            familiar ??= w.AllObjects.OfType<Creature>().FirstOrDefault(f =>
-                f.Master == master.Id && f.AssociateType == NwRules.AssociateFamiliar && !f.IsDestroyed && !f.IsDead);
-            if (familiar == null) return 0;
-            float range = t.GetFloat(r, "Range", 5f) * FeetToMetres;
-            if (familiar.Area != master.Area || Vector3.Distance(familiar.Position, master.Position) > range + 0.01f) continue;
-            best = Math.Max(best, t.GetInt(r, "Value", 0));
         }
         return best;
+    }
+
+    /// <summary>The levels of other classes the master's COMPANION LEVELS rows add to its animal companion's level (the druid's and the ranger's count already).</summary>
+    public static int CompanionLevels(World w, Creature master)
+    {
+        if (!On(w)) return 0;
+        var t = w.Resources.TwoDA(Table);
+        var counted = new HashSet<int> { NwRules.ClassDruid, NwRules.ClassRanger };
+        int level = 0;
+        foreach (int r in Rows(w, master, companion: true))
+            if (t.Get(r, "Kind") == "LEVELS" && t.GetInt(r, "Class", -1) is >= 0 and var cls && counted.Add(cls))
+                level += CreatureRules.ClassLevel(master, cls);
+        return level;
     }
 }

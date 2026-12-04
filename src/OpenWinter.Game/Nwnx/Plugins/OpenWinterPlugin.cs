@@ -106,6 +106,24 @@ public static partial class OpenWinterPlugin
         Answer(n, n.PopObject<Creature>() is { } c ? (Progression.ForkLanguages.Understands(n.World, c, language, written) ? 1 : 0) : null);
     }
 
+    /// <summary>LanguageKnown (push the creature, the fork_language row; pops the status, then 1 if it is one it speaks; always 1 under classic rules).</summary>
+    [NwnxFunc("OpenWinter", "LanguageKnown")]
+    static void LanguageKnown(NwnxCall n)
+    {
+        int language = n.PopInt();
+        Answer(n, n.PopObject<Creature>() is { } c && (uint)language < Progression.ForkLanguages.MaxLanguages
+            ? (Progression.ForkLanguages.Knows(n.World, c, language) ? 1 : 0) : null);
+    }
+
+    /// <summary>LanguageLearn (push the creature, the fork_language row; pops the status, then 1 if newly learnt, 0 if it already had it).</summary>
+    [NwnxFunc("OpenWinter", "LanguageLearn")]
+    static void LanguageLearn(NwnxCall n)
+    {
+        int language = n.PopInt();
+        Answer(n, n.PopObject<Creature>() is { } c && (uint)language < Progression.ForkLanguages.MaxLanguages
+            ? (Progression.ForkLanguages.Teach(c, language) ? 1 : 0) : null);
+    }
+
     /// <summary>LanguageCanTalk (push the speaker, then the listener; pops the status, then 1 if the speaker can make itself understood: a shared language, tongues, telepathy).</summary>
     [NwnxFunc("OpenWinter", "LanguageCanTalk")]
     static void LanguageCanTalk(NwnxCall n)

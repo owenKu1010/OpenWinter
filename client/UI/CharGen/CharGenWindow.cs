@@ -24,7 +24,7 @@ public partial class CharGenWindow : UiTheme.Window
     {
         "Gender decides the body models, portraits and voices offered. Both are equal in the rules.",
         "Your race sets ability adjustments, racial feats, skill points and the favoured class. Double-click to choose and continue.",
-        "What the character was born as or made into: half-dragon, celestial, fiendish, half-fiend, lycanthrope, vampire, lich. Its level adjustment counts toward your effective level. Optional.",
+        "What the character was born as or made into. Its level adjustment counts toward your effective level. Optional.",
         "The picture other players see for your character.",
         "Your first class. Prestige classes open up later, through level-up.",
         "Your character's moral and ethical outlook. Some classes require particular alignments.",
@@ -136,7 +136,7 @@ public partial class CharGenWindow : UiTheme.Window
         {
             case "chargen-data":
                 _model = ChargenModel.Parse(m.Json);
-                _n.Level.PnpFamiliars = _model.PnpFamiliarsDefault && _model.PnpFamiliars.Count > 0;
+                _n.Level.PnpFamiliars = (_model.PnpFamiliarsDefault || Settings.Current.Gameplay.PnpFamiliars) && _model.PnpFamiliars.Count > 0;
                 _steps = new LevelSteps
                 {
                     Model = _model, Content = Session.Content, Choice = () => _n.Level, Plan = () => _plan,
@@ -408,6 +408,8 @@ public partial class CharGenWindow : UiTheme.Window
             case Step.Finish: RenderFinish(); break;
         }
         _f.ShowErrors(Array.Empty<string>());
+        // A step with wide content stretches the window and it never shrinks back: settle on the smallest size the step needs.
+        Callable.From(() => { if (IsInsideTree() && Size.X > Math.Max(CustomMinimumSize.X, GetCombinedMinimumSize().X)) Size = new Vector2(Math.Max(CustomMinimumSize.X, GetCombinedMinimumSize().X), Size.Y); }).CallDeferred();
     }
 
     /// <summary>Step rail, navigation buttons and summary (the step's content stays).</summary>
@@ -597,10 +599,13 @@ public partial class CharGenWindow : UiTheme.Window
     void RenderTemplate()
     {
         var m = _model!;
-        var (scroll, grid) = WizardFrame.CardGrid(2);
+        var (scroll, grid) = WizardFrame.CardGrid(1);
         var column = Ui.VBox(8);
         column.SizeFlagsVertical = SizeFlags.ExpandFill;
-        column.AddChild(Ui.Text("A template is what the character was born as or made into. It gives supernatural effects and feats, and its level adjustment counts toward your effective level, so the same experience buys fewer class levels. Leave them all off for an ordinary character.", Ui.TextStyle.Caption, Palette.AccentBright));
+        var intro = Ui.Text("A template is what the character was born as or made into. It gives supernatural effects and feats, and its level adjustment counts toward your effective level, so the same experience buys fewer class levels. Leave them all off for an ordinary character.", Ui.TextStyle.Caption, Palette.AccentBright);
+        intro.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        intro.CustomMinimumSize = new Vector2(0, 0);
+        column.AddChild(intro);
         column.AddChild(scroll);
         _f.Content.AddChild(column);
         string race = RaceLabelOf(_n.Race);
@@ -609,7 +614,8 @@ public partial class CharGenWindow : UiTheme.Window
             bool fits = t.Races.Length == 0 || t.Races.Any(x => string.Equals(x, race, StringComparison.OrdinalIgnoreCase));
             bool chosen = _n.Templates.Contains(t.Label, StringComparer.OrdinalIgnoreCase);
             bool clashes = !chosen && _n.Templates.Any(p => t.Excludes.Contains(p, StringComparer.OrdinalIgnoreCase));
-            var card = SelectCard.Create(t.Name, t.LA > 0 ? UiLanguage.F("Level adjustment +{0}", t.LA) : UiLanguage.T("No level adjustment"));
+            var card = SelectCard.Create(t.Name, t.LA > 0 ? UiLanguage.F("Level adjustment +{0}", t.LA) : UiLanguage.T("No level adjustment"), PackIcons.Template(TemplateIconCode(t.Label), 80), 40);
+            card.Trailing.AddChild(Chip.Create(t.LA > 0 ? $"LA +{t.LA}" : UiLanguage.T("LA 0"), t.LA > 0 ? Palette.AccentBright : Palette.TextSecondary, solid: t.LA > 0));
             card.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             card.CustomMinimumSize = new Vector2(0, 92);
             var chips = Ui.HBox(6);
@@ -633,7 +639,17 @@ public partial class CharGenWindow : UiTheme.Window
     }
 
     void ShowTemplate(ChargenModel.TemplateEntry t) =>
-        SetDescription(t.Name, t.Description.Length > 0 ? t.Description : UiLanguage.T("No description written for this template."));
+        SetDescription(t.Name, (t.Description.Length > 0 ? t.Description : UiLanguage.T("No description written for this template."))
+            + (t.LA > 0 ? "\n\n" + UiLanguage.F("Level adjustment +{0}: experience you gain later is counted at your effective character level.", t.LA) : ""));
+
+    /// <summary>The icon code (PackIcons.Template) of a template row label: its family, not the row (all half-dragons share one).</summary>
+    static string TemplateIconCode(string label)
+    {
+        var l = label.ToLowerInvariant();
+        foreach (var family in new[] { "halfcelestial", "halffiend", "halfdragon", "celestial", "fiendish", "lycan", "vampire" })
+            if (l.StartsWith(family)) return family;
+        return l;
+    }
 
     /// <summary>The race's label in racialtypes.2da — the way fork_template.2da names the races a template allows.</summary>
     string RaceLabelOf(int race)
@@ -940,6 +956,15 @@ public partial class CharGenWindow : UiTheme.Window
         tabs.AddChild(planner);
         column.AddChild(tabs);
         if (FavoriteBar() is { } favorites) column.AddChild(favorites);
+        if (ComponentPouchSwitch.Available && _n.Level.Class >= 0 && m.Classes.TryGetValue(_n.Level.Class, out var picked) && picked.Bool("casting"))
+        {
+            var pouchRow = Ui.HBox(8);
+            var pouch = new CheckBox { Text = UiLanguage.T(ComponentPouchSwitch.Question), ButtonPressed = ComponentPouchSwitch.On, FocusMode = FocusModeEnum.None, Name = "ComponentPouchSwitch" };
+            pouch.Toggled += on => ComponentPouchSwitch.Set(on);
+            pouchRow.AddChild(pouch);
+            pouchRow.AddChild(Ui.Ghost("Explain", () => SetDescription(ComponentPouchSwitch.Title, UiLanguage.T(ComponentPouchSwitch.Explanation))));
+            column.AddChild(pouchRow);
+        }
         if (_classTab == ClassTab.Restored) column.AddChild(Ui.Text("Classes we have implemented to the 3.5 book: gold tag \"Fully restored\" has every rule, \"Mostly restored\" most of them.", Ui.TextStyle.Caption, Palette.AccentBright));
         if (_classTab != ClassTab.Base) column.AddChild(Ui.Text("Prestige classes can't be taken at level 1. Browse them here; you pick one when levelling up, once you meet its requirements.", Ui.TextStyle.Caption, Palette.TextMuted));
         column.AddChild(_classCards.Header(canHide: false, filters: true, kindChips: false));

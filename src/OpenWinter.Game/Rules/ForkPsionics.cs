@@ -894,6 +894,7 @@ public static class ForkPsionics
             foreach (var p in ForeignPowers(w, c, target).Where(p => !known.Contains(p.Spell)).ToList()) found.Add(p);
         else extra = 0;
         var choices = found.GroupBy(p => p.Level).ToDictionary(g => g.Key, g => g.Select(p => p.Spell).Distinct().ToList());
+        choices = ForkMantles.Filter(w, c, target, choices, known);                        // request 356: primary and secondary mantles
         count = Math.Min(count + extra, choices.Values.Sum(l => l.Count));
         return count > 0 ? (target, count, choices) : null;
     }

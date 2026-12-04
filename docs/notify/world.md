@@ -47,7 +47,7 @@ On the client, `client/Views/WorldFx/WorldFxPlayer.cs` shows these kinds (and `b
 | `trap-triggered` | trapped object | `victim` (object id), `type` (TRAP_BASE_TYPE_*) | A trap went off. |
 | `trap-detected` | trapped object | `detected`, `type`, `flagged`, `geometry` (trap triggers: their polygon `[[x, y, z], ...]`, since clients don't get triggers; else null) | The player detected (or lost) a trap, to player. |
 | `trap-disarmed` | trapped object | `by` (object id or OBJECT_INVALID) | A trap was disarmed or disabled. |
-| `visual-transform` | creature/placeable/item/door | `transform` (OBJECT_VISUAL_TRANSFORM_*), `scope`, `from`, `value`, `lerp` (LERP_*), `duration`, `pauseWithGame`, `behavior`, `repeats`; when re-sent on area entry also `elapsed` (seconds the lerp has run) | SetObjectVisualTransform: animate from `from` to `value`. |
+| `visual-transform` | creature/placeable/item/door | `transform` (OBJECT_VISUAL_TRANSFORM_*), `scope`, `from`, `value`, `lerp` (LERP_*), `duration`, `pauseWithGame`, `behavior`, `repeats`; when re-sent on area entry also `elapsed` (seconds the lerp has run) | SetObjectVisualTransform: animate from `from` to `value`. OpenWinter adds per-axis scale channels 11 (X), 12 (Y), 13 (Z), default 1, multiplied with the uniform scale 10; a placeable also gets its scope-0 channels from the area file (GIT fields OwScale, OwRotateX ...; see FORK_API.md). Also sent when a placeable with transforms comes into a running area. |
 | `visual-transform-clear` | object | `scope` (-1 = all) | ClearObjectVisualTransform. |
 | `object-texture` | object | `old`, `new` ("" restores) | ReplaceObjectTexture. |
 | `object-animation` | object | `old`, `new` ("" restores) | ReplaceObjectAnimation. |

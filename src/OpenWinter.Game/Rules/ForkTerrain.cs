@@ -103,7 +103,8 @@ public static class ForkTerrain
 
     /// <summary>How difficult the ground of its area is for the creature at a place.</summary>
     public static int Difficulty(World w, Creature c, Vector3 at) =>
-        c.Area is { } area && Difficulty(w, area, at) is > 0 and var d && !Unhampered(w, c) && !(Strides(w, c) && Undergrowth(w, area, at)) ? d : 0;
+        c.Area is { } area && Difficulty(w, area, at) is > 0 and var d && !Unhampered(w, c) && !(Strides(w, c) && Undergrowth(w, area, at))
+            && !ForkFeatTerrain.Ignores(w, c, area, at, d) ? d : 0;   // request 393: fork_feat_terrain Ignore
 
     /// <summary>
     /// Woodland stride (the feat WoodlandStride: druid 2nd, ranger 7th): undergrowth doesn't slow the creature. Undergrowth is where
@@ -214,6 +215,14 @@ public static class ForkTerrain
         var left = id == 0 ? [] : now.Where(p => p.Id != id).ToArray();
         if (left.Length != now.Length) Write(area, left);
         return now.Length - left.Length;
+    }
+
+    /// <summary>Request 193: a trigger (not the whole area) here marks the ground climbable (OW_CLIMB_DC above 0).</summary>
+    internal static bool ClimbMarked(Area area, Vector3 at)
+    {
+        foreach (var t in Triggers(area))
+            if (t.Locals.Ints.GetValueOrDefault(ForkClimb.DcLocal) > 0 && t.Contains(at)) return true;
+        return false;
     }
 
     static Trigger[] Triggers(Area area) => area.TriggerCache ??= area.Objects.OfType<Trigger>().ToArray();

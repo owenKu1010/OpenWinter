@@ -238,7 +238,7 @@ public sealed partial class CombatSystem
             CreatureRules.UseUpNextArmor(_world, target, c);
             if (!touched) { TellBoth(c, target, "Grapple: the touch misses."); return false; }
         }
-        int my = GrappleBonus(c, foe: target) - penalty + (how?.Bonus ?? 0) + (grab == null ? 0 : grab.Bonus - HoldPenalty(c, grab));
+        int my = GrappleBonus(c, foe: target) + ForkOnceBonus.TakeNext(_world, c, "GRAPPLE", target) - penalty + (how?.Bonus ?? 0) + (grab == null ? 0 : grab.Bonus - HoldPenalty(c, grab));
         if (!WinsOpposed(my, GrappleBonus(target, resisting: true, foe: c), out int mine, out int theirs))
         {
             TellBoth(c, target, $"Grapple failed ({mine} vs. {theirs}).");
@@ -276,7 +276,7 @@ public sealed partial class CombatSystem
     /// </summary>
     public bool ImprovedGrab(Creature attacker, Creature target, Item? weapon, int hit = HitNatural)
     {
-        if (hit == 0 || attacker.Locals.Ints.GetValueOrDefault(GrabOffLocal) == 1) return false;
+        if (hit == 0 || attacker.Locals.Ints.GetValueOrDefault(GrabOffLocal) == 1 || !GrabTriggers(attacker, weapon, hit)) return false;
         if (GrabRow(attacker, trip: true, hit) >= 0 && !HasKnockdown(target) && !InGrapple(attacker)) { TripOnHit(attacker, target); return false; }
         if (GrabOf(attacker, hit) is not { } grab) return false;
         grab.Weapon = hit == HitNatural ? weapon : null;
@@ -284,6 +284,22 @@ public sealed partial class CombatSystem
         // Grabbing with the hand that holds a one-handed weapon lets the weapon go (Scorpion's Grasp; HoldOnly 1 keeps hold with the other hand).
         if (held && hit == HitOneHanded && !grab.HoldOnly && weapon != null && !weapon.IsDestroyed) Disarm(attacker, weapon);
         return held;
+    }
+
+    /// <summary>Item local int on a creature weapon (request 339): 1 = this natural weapon is the one whose hit starts the grab or trip.</summary>
+    public const string GrabTriggerLocal = "OW_GRAB_TRIGGER";
+
+    /// <summary>
+    /// Whether this blow may start the grab: for a natural weapon, when the creature has any natural weapon in its slots
+    /// marked <see cref="GrabTriggerLocal"/>, only a marked one; otherwise (none marked) any, as before.
+    /// </summary>
+    bool GrabTriggers(Creature attacker, Item? weapon, int hit)
+    {
+        if (weapon != null && weapon.Locals.Ints.ContainsKey(NaturalWeapons.RakeMark)) return false;   // a rake claw (request 340)
+        if (hit != HitNatural || Creature is not { } rules) return true;
+        var slots = rules.Weapons(attacker).CreatureWeapons;
+        if (!slots.Any(i => i.Locals.Ints.GetValueOrDefault(GrabTriggerLocal) == 1)) return true;
+        return weapon != null && weapon.Locals.Ints.GetValueOrDefault(GrabTriggerLocal) == 1;
     }
 
     /// <summary>The grab of a creature whose script asks for a grapple after its own attack hit: its fork_grab row, or a bare one.</summary>
@@ -442,6 +458,7 @@ public sealed partial class CombatSystem
     /// <summary>A planned attack of a grappling creature: its choice instead (no off-hand attacks, no attacks of opportunity).</summary>
     bool TakeGrapple(Creature c, PlannedAttack planned, float swing)
     {
+        if (planned.Rake) return false;   // a rake claw is a real blow (request 340), not a grapple action
         if (_grapples.Count == 0 || !_grapples.TryGetValue(c.Id, out var g) || !IsGrappling(c)) return false;
         _strikes.Remove(c.Id);
         if (planned.OffHand || planned.OpportunityTarget != GameObject.InvalidId) return true;
@@ -513,7 +530,7 @@ public sealed partial class CombatSystem
     }
 
     bool GrappleCheck(Creature c, Creature foe, int penalty, int bonus, out int mine, out int theirs) =>
-        WinsOpposed(GrappleBonus(c, foe: foe) - penalty + bonus, Against(foe, c), out mine, out theirs);
+        WinsOpposed(GrappleBonus(c, foe: foe) + ForkOnceBonus.TakeNext(_world, c, "GRAPPLE", foe) - penalty + bonus, Against(foe, c), out mine, out theirs);
 
     /// <summary>What it may strike with in a grapple: a light weapon in hand, a natural weapon, or a bare hand.</summary>
     Item? GrappleWeapon(Creature c)
@@ -609,7 +626,7 @@ public sealed partial class CombatSystem
         if (g.MoveTo is not { } to) { ForkManeuvers.Tell(_world, c, "Grapple: choose a spot to move to."); return; }
         var others = GrapplePartners(c).ToList();
         int bonus = others.Count == 1 && PinnedBy(others[0]) == c ? 4 : 0;
-        if (!BeatsAll(c, GrappleBonus(c, foe: Largest(others)) - penalty + bonus, others, out int mine, out int theirs))
+        if (!BeatsAll(c, GrappleBonus(c, foe: Largest(others)) + ForkOnceBonus.TakeNext(_world, c, "GRAPPLE", Largest(others)) - penalty + bonus, others, out int mine, out int theirs))
         {
             ForkManeuvers.Tell(_world, c, $"Grapple: you can't move the grapple ({mine} vs. {theirs}).");
             return;
@@ -658,7 +675,7 @@ public sealed partial class CombatSystem
     {
         usedSkill = false;
         if (!_grapples.TryGetValue(c.Id, out var g) || g.Partners.Count == 0) return false;
-        int check = GrappleBonus(c, escaping: true, foe: PinnedBy(c) ?? Largest(GrapplePartners(c))) - penalty;
+        int check = GrappleBonus(c, escaping: true, foe: PinnedBy(c) ?? Largest(GrapplePartners(c))) + ForkOnceBonus.TakeNext(_world, c, "GRAPPLE", PinnedBy(c) ?? Largest(GrapplePartners(c))) - penalty;
         if (standard && skill == int.MinValue)
         {
             var skills = _world.System<Skills.SkillSystem>();

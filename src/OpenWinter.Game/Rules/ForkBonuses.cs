@@ -50,6 +50,13 @@ public static class ForkBonuses
     /// Incorporeal. "AbilityDamage": less of each ability damage taken. "Resist:Trip", "Resist:BullRush", "Resist:Overrun":
     /// on the checks against being tripped, bull rushed or overrun.
     /// </summary>
+    /// <summary>
+    /// Request 345 (psionic disciplines): "AC" (counts as a deflection bonus to armour class, the types stacking as
+    /// everywhere here), "Initiative", "Speed" (feet more on a 30-foot move, 10 for +33%), "Trained:row" (the skill may be
+    /// used as if trained: GetHasSkill says yes and its check isn't refused). A condition "Focus" holds only while the
+    /// creature is psionically focused (PRC_PsionicFocus), however it got it.
+    /// </summary>
+    const string AcItem = "AC", InitiativeItem = "Initiative", SpeedItem = "Speed", TrainedPrefix = "Trained:", FocusCondition = "Focus";
     const string AttackItem = "Attack", DamageItem = "Damage", AbilityDamageItem = "AbilityDamage";
     static readonly string[] Resists = { "Resist:Trip", "Resist:BullRush", "Resist:Overrun" };
     static readonly string[] BlowConditions = { "Melee", "Ranged", "Natural", "Unarmed", "Weapon", "Incorporeal" };
@@ -69,11 +76,14 @@ public static class ForkBonuses
     static bool Tabletop(World w) => w.System<SkillSystem>().PnpRules;
 
     /// <summary>Whether the creature has any: nothing else is worked out for one that doesn't.</summary>
-    static bool HasAny(Creature c) => c.SessionBonuses is { Length: > 0 } || c.Locals.Strings.ContainsKey(KeptLocal);
+    static bool HasOwn(Creature c) => c.SessionBonuses is { Length: > 0 } || c.Locals.Strings.ContainsKey(KeptLocal);
 
-    static List<Bonus> Of(Creature c)
+    /// <summary>Whether the creature may have any: its own, or the module has a fork_feat_grant table.</summary>
+    static bool HasAny(World w, Creature c) => HasOwn(c) || w.Resources.TwoDA(GrantTable).RowCount > 0 || w.Resources.TwoDA(RageTable).RowCount > 0;
+
+    static List<Bonus> Own(Creature c)
     {
-        if (!HasAny(c)) return None;
+        if (!HasOwn(c)) return None;
         var cache = Cache.GetOrCreateValue(c);
         var kept = c.Locals.Strings.GetValueOrDefault(KeptLocal);
         if (!ReferenceEquals(cache.Session, c.SessionBonuses) || !ReferenceEquals(cache.Kept, kept))
@@ -82,6 +92,46 @@ public static class ForkBonuses
             cache.All = Read(c.SessionBonuses).Concat(Read(kept, Lasts.Keep)).ToList();
         }
         return cache.All;
+    }
+
+    public const string GrantTable = "fork_feat_grant";
+
+    /// <summary>
+    /// What the creature has besides what scripts gave it: the rows of fork_feat_grant.2da (Feat, Item, Type, Amount, Cond;
+    /// request 380) of the feats it holds, each as a bonus that lasts as long as the feat does. Item and Type are what
+    /// <see cref="Grant"/> takes ("Damage|Melee,Race:24", "Attack", "Initiative", "AC", "Skill:8"...), Cond the conditions
+    /// ("Feat:3235;Class:87:5;Focus" and, on the creature's weapon, Wield:row[,row] = it wields a weapon of one of those
+    /// baseitems.2da rows in its main hand). Several rows of one feat are different sources.
+    /// </summary>
+    const string RageTable = "fork_rage", RageCondition = "Rage";
+    static readonly (string Col, string Item, string Type)[] RageColumns = { ("Str", "Str", "morale"), ("Con", "Con", "morale"), ("Will", "Will", "morale"), ("AC", "AC", "untyped") };
+
+    static List<Bonus> Of(World w, Creature c)
+    {
+        var own = Own(c);
+        var t = w.Resources.TwoDA(GrantTable);
+        var rage = w.Resources.TwoDA(RageTable);
+        if (t.RowCount == 0 && rage.RowCount == 0) return own;
+        List<Bonus>? all = null;
+        // Request 380 ④ fork_rage (Feat Str Con Will AC): while raging, morale bonuses to Str, Con, Will saves, and an AC change (signed).
+        for (int r = 0; r < rage.RowCount; r++)
+        {
+            int feat = rage.GetInt(r, "Feat", -1);
+            if (feat < 0 || !c.Feats.Contains(feat)) continue;
+            foreach (var (col, item, type) in RageColumns)
+                if (rage.GetInt(r, col, 0) is not 0 and var v) (all ??= own.ToList()).Add(new Bonus($"rage/{feat}/{r}/{col}", item, type, v, Lasts.Keep, rage.Get(r, "Trigger").Trim() is { Length: > 0 } trigger && trigger != "****" ? RageCondition + ";" + trigger : RageCondition));
+        }
+        for (int r = 0; r < t.RowCount; r++)
+        {
+            int feat = t.GetInt(r, "Feat", -1);
+            if (feat < 0 || !c.Feats.Contains(feat) || !int.TryParse(t.Get(r, "Amount"), NumberStyles.Integer, CultureInfo.InvariantCulture, out int amount) || amount == 0) continue;
+            if (ItemName(w, t.Get(r, "Item")) is not { } item) continue;
+            if (Types.FirstOrDefault(x => x.Equals(t.Get(r, "Type").Trim(), StringComparison.OrdinalIgnoreCase)) is not { } type) type = "untyped";
+            string cond = t.Get(r, "Cond").Trim();
+            all ??= own.ToList();
+            all.Add(new Bonus($"featgrant/{feat}/{r}", item, type, amount, Lasts.Keep, cond is "****" ? "" : cond));
+        }
+        return all ?? own;
     }
 
     // One bonus a line: source, item, type, value, "Rest" or nothing, and the conditions, separated by tabs.
@@ -116,6 +166,10 @@ public static class ForkBonuses
         if (Abilities.Concat(Saves).Append(AllSkills).Concat(Checks).Append(AllChecks).Append(AbilityDamageItem).Concat(Resists)
             .FirstOrDefault(n => n.Equals(item, StringComparison.OrdinalIgnoreCase)) is { } name) return name;
         if (BlowItem(w, item) is { } blow) return blow;
+        if (new[] { AcItem, InitiativeItem, SpeedItem }.FirstOrDefault(n => n.Equals(item, StringComparison.OrdinalIgnoreCase)) is { } plain) return plain;
+        if (item.StartsWith(TrainedPrefix, StringComparison.OrdinalIgnoreCase)
+            && int.TryParse(item.AsSpan(TrainedPrefix.Length), NumberStyles.None, CultureInfo.InvariantCulture, out int trained)
+            && trained < w.Resources.TwoDA("skills").RowCount) return TrainedPrefix + trained.ToString(CultureInfo.InvariantCulture);
         return item.StartsWith(SkillPrefix, StringComparison.OrdinalIgnoreCase)
             && int.TryParse(item.AsSpan(SkillPrefix.Length), NumberStyles.None, CultureInfo.InvariantCulture, out int skill)
             && skill < w.Resources.TwoDA("skills").RowCount ? SkillPrefix + skill.ToString(CultureInfo.InvariantCulture) : null;
@@ -180,6 +234,7 @@ public static class ForkBonuses
         var all = new List<string>();
         foreach (var part in parts)
         {
+            if (part.Equals(FocusCondition, StringComparison.OrdinalIgnoreCase)) { if (all.Count >= MaxConditions) return null; all.Add(FocusCondition); continue; }
             var p = part.Split(':');
             var numbers = new int[p.Length];
             for (int i = 1; i < p.Length; i++)
@@ -202,8 +257,12 @@ public static class ForkBonuses
             int Number(int i) => p.Length > i && int.TryParse(p[i], NumberStyles.None, CultureInfo.InvariantCulture, out int n) ? n : -1;
             bool met = p[0] switch
             {
+                "Focus" => PsionicFocus.Has(c),
+                "Rage" => c.Effects.Any(e => e.SpellId == CreatureRules.BarbarianRageSpell),
                 "Feat" => Number(1) >= 0 && CreatureRules.OwnsFeat(w, c, Number(1)),   // no script events from here
                 "Class" => Number(2) > 0 && CreatureRules.ClassLevel(c, Number(1)) >= Number(2),
+                "Wield" => p.Length > 1 && c.Equipment.GetValueOrDefault(EquipSlot.RightHand) is { } held
+                    && p[1].Split(',').Any(x => int.TryParse(x, NumberStyles.None, CultureInfo.InvariantCulture, out int row) && row == held.BaseItem),
                 _ => false,                                       // one this engine doesn't know
             };
             if (!met) return false;
@@ -222,7 +281,7 @@ public static class ForkBonuses
         if (Conditions(w, parts.Skip(1)) is not { } conditions) return Result.BadDuration;
         // A script that is told no uses its old way: what it gave before mustn't come back with the rules.
         bool on = Tabletop(w);
-        var all = Of(c);
+        var all = Own(c);
         var old = all.FirstOrDefault(b => b.Source == source && b.Item == name);
         var now = on && value != 0 ? new Bonus(source, name, kind, value, Enum.Parse<Lasts>(parts[0], ignoreCase: true), conditions) : null;
         if (!Equals(old, now))
@@ -237,8 +296,8 @@ public static class ForkBonuses
     /// <summary>Takes back all a source gave; "name/" stands for every source that begins so. False when there was nothing.</summary>
     public static bool Revoke(World w, Creature c, string source)
     {
-        var left = Of(c).Where(b => !(source.EndsWith('/') ? b.Source.StartsWith(source, StringComparison.Ordinal) : b.Source == source)).ToList();
-        if (left.Count == Of(c).Count) return false;
+        var left = Own(c).Where(b => !(source.EndsWith('/') ? b.Source.StartsWith(source, StringComparison.Ordinal) : b.Source == source)).ToList();
+        if (left.Count == Own(c).Count) return false;
         Store(w, c, left);
         return true;
     }
@@ -246,7 +305,7 @@ public static class ForkBonuses
     /// <summary>The creature rested.</summary>
     public static void Rested(World w, Creature c)
     {
-        if (Of(c) is { Count: > 0 } all && all.Any(b => b.Lasts == Lasts.Rest)) Store(w, c, all.Where(b => b.Lasts != Lasts.Rest).ToList());
+        if (Own(c) is { Count: > 0 } all && all.Any(b => b.Lasts == Lasts.Rest)) Store(w, c, all.Where(b => b.Lasts != Lasts.Rest).ToList());
     }
 
     /// <summary>What the bonuses to one thing come to (an item name, or null for one that isn't known).</summary>
@@ -258,39 +317,51 @@ public static class ForkBonuses
             : Array.IndexOf(Checks, name) >= 0 ? AllChecks : null);
     }
 
-    public static int ToSave(World w, Creature c, int save) => HasAny(c) && save is >= 1 and <= 3 ? Sum(w, c, Saves[save], Saves[0]) : 0;
+    public static int ToSave(World w, Creature c, int save) => HasAny(w, c) && save is >= 1 and <= 3 ? Sum(w, c, Saves[save], Saves[0]) : 0;
 
     public static int ToSkill(World w, Creature c, int skill) =>
-        HasAny(c) ? Sum(w, c, SkillPrefix + skill.ToString(CultureInfo.InvariantCulture), AllSkills) : 0;
+        HasAny(w, c) ? Sum(w, c, SkillPrefix + skill.ToString(CultureInfo.InvariantCulture), AllSkills) : 0;
 
     /// <summary>What is granted to a check of one ability (0 Strength … 5 Charisma), "Check:All" included.</summary>
     public static int ToCheck(World w, Creature c, int ability) =>
-        HasAny(c) && ability is >= 0 and <= 5 ? Sum(w, c, Checks[ability], AllChecks) : 0;
+        HasAny(w, c) && ability is >= 0 and <= 5 ? Sum(w, c, Checks[ability], AllChecks) : 0;
 
     public static int ToAbility(World w, Creature c, int ability)
     {
-        if (!HasAny(c)) return 0;
+        if (!HasAny(w, c)) return 0;
         int worn = 0;
-        if (Of(c).Any(b => b.Item == Abilities[ability] && b.Type == Enhancement && b.Value > 0))
+        if (Of(w, c).Any(b => b.Item == Abilities[ability] && b.Type == Enhancement && b.Value > 0))
             foreach (var (_, slot, p) in CreatureRules.EquippedProperties(c))
                 if (slot != EquipSlot.CreatureArmour && p.Type == NwRules.IpAbilityBonus && p.SubType == ability) worn += CreatureRules.PropertyValue(w, p);
         return Sum(w, c, Abilities[ability], null, worn);
     }
 
+    /// <summary>The "AC" items' total (request 345), which armour class adds as a deflection bonus.</summary>
+    public static int ToArmorClass(World w, Creature c) => HasAny(w, c) ? Sum(w, c, AcItem, null) : 0;
+
+    public static int ToInitiative(World w, Creature c) => HasAny(w, c) ? Sum(w, c, InitiativeItem, null) : 0;
+
+    /// <summary>The "Speed" items' total in feet; movement counts it as that part of a 30-foot move more.</summary>
+    public static int ToSpeed(World w, Creature c) => HasAny(w, c) ? Sum(w, c, SpeedItem, null) : 0;
+
+    /// <summary>Some item grants use of the skill as if trained (request 345).</summary>
+    public static bool Trained(World w, Creature c, int skill) =>
+        HasAny(w, c) && SumWhere(w, c, i => i == TrainedPrefix + skill.ToString(CultureInfo.InvariantCulture)) > 0;
+
     /// <summary>What is granted to this attack's roll (request 335): the "Attack" items whose conditions the blow meets.</summary>
     public static int ToAttack(World w, Creature c, Combat.AttackContext a) =>
-        HasAny(c) ? SumWhere(w, c, i => (i == AttackItem || i.StartsWith(AttackItem + "|", StringComparison.Ordinal)) && BlowFits(w, i, a)) : 0;
+        HasAny(w, c) ? SumWhere(w, c, i => (i == AttackItem || i.StartsWith(AttackItem + "|", StringComparison.Ordinal)) && BlowFits(w, i, a)) : 0;
 
     /// <summary>What is granted to this attack's damage (request 335), once for each damage roll.</summary>
     public static int ToDamage(World w, Creature c, Combat.AttackContext a) =>
-        HasAny(c) ? SumWhere(w, c, i => (i == DamageItem || i.StartsWith(DamageItem + "|", StringComparison.Ordinal)) && BlowFits(w, i, a)) : 0;
+        HasAny(w, c) ? SumWhere(w, c, i => (i == DamageItem || i.StartsWith(DamageItem + "|", StringComparison.Ordinal)) && BlowFits(w, i, a)) : 0;
 
     /// <summary>How much less of each ability damage the creature takes (request 335), never below 0.</summary>
-    public static int AbilityDamageReduction(World w, Creature c) => HasAny(c) ? Math.Max(0, Sum(w, c, AbilityDamageItem, null)) : 0;
+    public static int AbilityDamageReduction(World w, Creature c) => HasAny(w, c) ? Math.Max(0, Sum(w, c, AbilityDamageItem, null)) : 0;
 
     /// <summary>On a check against being tripped, bull rushed or overrun (ForkBodyMods: 't', 'b', 'o'; request 335).</summary>
     public static int ToResist(World w, Creature c, char move) =>
-        !HasAny(c) ? 0 : move switch
+        !HasAny(w, c) ? 0 : move switch
         {
             Combat.ForkBodyMods.Trip => Sum(w, c, Resists[0], null),
             Combat.ForkBodyMods.BullRush => Sum(w, c, Resists[1], null),
@@ -304,9 +375,9 @@ public static class ForkBonuses
 
     static int SumWhere(World w, Creature c, Func<string, bool> item, int worn = 0)
     {
-        if (!HasAny(c) || !Tabletop(w)) return 0;
+        if (!HasAny(w, c) || !Tabletop(w)) return 0;
         int total = 0;
-        var now = Of(c).Where(b => item(b.Item) && Counts(w, c, b)).ToList();
+        var now = Of(w, c).Where(b => item(b.Item) && Counts(w, c, b)).ToList();
         foreach (var type in now.GroupBy(b => b.Type))
         {
             bool adds = type.Key is "dodge" or "circumstance" or "untyped";

@@ -1212,6 +1212,9 @@ public partial class RadialMenu : Control
                     "attack", new { attack = !Fact("standInAttack") }));
             }
             else if (Fact("canControl") && !Fact("associate")) PutFree(list, ControlEntry(t));
+            // Fork: a grafter can graft onto someone else (request 334); the server takes bodies within 10 m.
+            if (!dead && GraftWindow.CanGraft && GraftWindow.Instance is { } grafts)
+                PutFree(list, new RadialEntry { Label = "Graft for them", Glyph = "heal", Act = () => grafts.Open(t.ObjectId) });
             // Turn-based combat under party control: who takes this companion's turns.
             if (Fact("turnsByMe") || Fact("turnsByComputer")) PutFree(list, TurnsEntry(t, Fact("turnsByMe")));
         }

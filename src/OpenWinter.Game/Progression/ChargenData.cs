@@ -46,6 +46,8 @@ public static class ChargenData
                 races = Split(t.Get(r, "Races")),
                 types = Split(t.Get(r, "Types")),
                 excludes = Split(t.Get(r, "Excludes")),
+                align = Split(t.Get(r, "Align")).Where(x => x != "****").ToArray(),
+                forceAlign = t.Get(r, "ForceAlign").Trim() is var fa && fa != "****" ? fa : "",
             });
         }
         return list.ToArray();
@@ -312,7 +314,9 @@ public static class ChargenData
             _ => ("", "", ""),
         };
         if (table.Length == 0) return new { kind, id, name = "", text = "" };
-        return new { kind, id, name = Tlk(w, table, id, name), text = Tlk(w, table, id, desc) };
+        string text = Tlk(w, table, id, desc);
+        if (kind == "spell" && Rules.ForkPreCast.ComponentLine(w, id) is { Length: > 0 } line) text += "\n\n" + line;   // G10: the spell's components
+        return new { kind, id, name = Tlk(w, table, id, name), text };
     }
 
     /// <summary>The "plan" payload: options for the level, the choice's errors, and the resulting numbers.</summary>
@@ -339,10 +343,18 @@ public static class ChargenData
                 anyLevel = s.AnyLevel,
                 maxLevel = s.MaxLevel,
                 advanced = s.AdvancedLearning,
+                // PRC8's invocations, utterances (choices keyed by lexicon) or mysteries; absent for spells and powers.
+                kind = s.PrcKnown is { } known ? Rules.PrcKnownLearning.Kind(known) : null,
                 choices = s.Choices.ToDictionary(k => k.Key.ToString(), k => k.Value),
                 granted = s.Granted.ToDictionary(k => k.Key.ToString(), k => k.Value),
             }).ToArray(),
             // The spellcasting class this level raises (CreatureRules.AdvancesOneClass): send castAdvance; chosen is what the engine takes when none is sent.
+            // Class variants and substitution levels this level can take (fork_variant); the client sends the chosen labels in LevelChoice.Variants / SubLevel.
+            variants = p.Variants.Select(v => new
+            {
+                label = v.Label, name = v.Name, desc = v.Desc, kind = v.Kind, level = v.Level, result = v.Result, on = v.On,
+                replaces = v.Replaces.Select(r => new { slot = r.Slot, name = r.Name }), excludes = v.Excludes,
+            }).ToArray(),
             castAdvance = p.CastAdvanceChoices.Count > 0 ? new { choices = p.CastAdvanceChoices, chosen = p.CastAdvance } : null,
             // A class raising one of each kind (ForkCastAdvance "2"): the divine half, sent as castAdvanceDivine (castAdvance is then the arcane half).
             castAdvanceDivine = p.CastAdvanceDivineChoices.Count > 0 ? new { choices = p.CastAdvanceDivineChoices, chosen = p.CastAdvanceDivine } : null,
@@ -365,20 +377,23 @@ public static class ChargenData
                 known = p.SwappableSpells.Select(k => new { spell = k.Spell, level = k.Level }),
                 choices = p.SwapChoices.ToDictionary(k => k.Key.ToString(), k => k.Value),
             } : null,
+            // 炽念使 8、15 级：主次灵域互换（专长 id）
+            mantleSwap = p.CanSwapMantles ? new { @class = p.MantleSwapClass, primary = p.MantlePrimary, secondary = p.MantleSecondary } : null,
             languages = p.Languages is { } tongues ? new
             {
                 slots = tongues.Slots,
                 own = tongues.Own.Select(l => new { id = l, name = ForkLanguages.Name(w, l) }),
-                // Common first and marked: whoever isn't born with it should see it at once
+                // Common first and marked: whoever isn't born with it should see it at once.
+                // minor (fork_language column Minor): the screen folds these away under the main ones
                 choices = tongues.Choices.OrderByDescending(l => l == ForkLanguages.Common(w))
-                    .Select(l => new { id = l, name = ForkLanguages.Name(w, l), common = l == ForkLanguages.Common(w) }),
+                    .Select(l => new { id = l, name = ForkLanguages.Name(w, l), common = l == ForkLanguages.Common(w), minor = w.Resources.TwoDA(ForkSpeech.Table).GetInt(l, "Minor") == 1 }),
             } : null,
             // Extra spells known from a filtered list (fork_spellpick): send extraSpells, one list per entry.
             extraSpells = p.ExtraSpellPicks.Select(x => new { learnInto = x.LearnInto, count = x.Count, maxLevel = x.MaxLevel, choices = x.Choices.ToDictionary(k => k.Key.ToString(), k => k.Value) }).ToArray(),
             // Extra spell slots at chosen levels (fork_extraslot): send extraSlotClass (unless fixed) and extraSlots.
             extraSlots = p.ExtraSlots is { } xs ? new { target = xs.Target, targets = xs.Targets, @fixed = xs.Fixed, count = xs.Count, maxLevel = xs.MaxLevel, highestOnce = xs.HighestOnce } : null,
             domainCount = p.DomainCount,
-            pickDomains = p.PickDomains, pickSchool = p.PickSchool, barredSchools = p.BarredSchools, pickFamiliar = p.PickFamiliar, pickCompanion = p.PickCompanion, companionLevel = p.CompanionLevel,
+            pickDomains = p.PickDomains, pickSchool = p.PickSchool, barredSchools = p.BarredSchools, pickFamiliar = p.PickFamiliar, pickCompanion = p.PickCompanion, companionLevel = p.CompanionLevel, companionRow = p.CompanionRow, companionList = p.CompanionList,
             stats = hasClass ? new
             {
                 abilities = Enumerable.Range(0, 6).Select(i => CreatureRules.AbilityScore(w, a, i, baseOnly: true)).ToArray(),

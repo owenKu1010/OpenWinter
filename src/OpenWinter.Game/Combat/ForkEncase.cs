@@ -75,6 +75,10 @@ public static class ForkEncase
         return true;
     }
 
+    /// <summary>Whether an effect meant for the shell's prisoner is hostile: from a hostile spell, or from a creature that is its enemy.</summary>
+    public static bool Hostile(World w, Effect e, Creature c) =>
+        e.SpellId >= 0 && Spells.SpellTable.Hostile(w, e.SpellId) || w.Get(e.Creator) is Creature from && from != c && w.Factions.IsEnemy(from, c);
+
     /// <summary>Whether an encased creature may cast this: powers and spell-like abilities, or a spell without verbal and somatic parts.</summary>
     public static bool MayCast(bool power, bool item, bool feat, bool verbal, bool somatic) =>
         !item && (power || feat || (!verbal && !somatic));

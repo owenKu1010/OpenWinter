@@ -9,13 +9,15 @@ public sealed record LanguagePick(int Slots, List<int> Own, List<int> Choices);
 /// <summary>
 /// Languages (a fork addition, tabletop rules; OW_RULES_CLASSIC turns them off). The module's data holds the list
 /// (fork_language.2da) and its scripts do the learning; the engine offers it when a player enters or takes a level, and
-/// checks cls_pres_* LANG rows. A new character chooses its first ones at creation. A character's languages are the bits of the local int <see cref="Local"/>.
+/// checks cls_pres_* LANG rows. A new character chooses its first ones at creation. A character's languages are bits of
+/// local ints, 31 to each (request 351): <see cref="Local"/> holds rows 0-30 as ever, ZH_LANG1 rows 31-61, and so on
+/// (<see cref="LocalName"/>). Methods answering an int mask give rows 0-30 only.
 ///
 /// A race's own languages, by its racialtypes.2da row (any row; a row without them is treated as before): ForkLangAuto, the
 /// fork_language rows it speaks from birth ("0;18"); ForkLangBonus, those it may choose with its Intelligence ("3;5", or
 /// "*": any that isn't secret: fork_language Secret 1, as Druidic); ForkLangClassSkill 1: Speak Language is always a class
 /// skill for it (<see cref="ClassSkill"/>; the module's script prices a language by it). A character made before its race
-/// had ForkLangAuto gets those languages as it enters; nothing it chose is taken back. The bits hold 31 languages.
+/// had ForkLangAuto gets those languages as it enters; nothing it chose is taken back.
 /// </summary>
 public static class ForkLanguages
 {
@@ -28,7 +30,41 @@ public static class ForkLanguages
     const int Draconic = 0;
 
     static bool Tabletop(World w) => w.Pnp(PnpRule.Languages);
-    public const int MaxLanguages = 31;
+    /// <summary>How many languages one local int holds, and how many such locals there are.</summary>
+    public const int PerLocal = 31, Locals = 32;
+    public const int MaxLanguages = PerLocal * Locals;
+
+    /// <summary>The local int holding the <paramref name="index"/>th block of 31 languages.</summary>
+    public static string LocalName(int index) => index == 0 ? Local : Local + index;
+
+    /// <summary>The rows the creature has learnt itself (its ZH_LANG locals), in order.</summary>
+    public static SortedSet<int> Learnt(Creature c)
+    {
+        var rows = new SortedSet<int>();
+        for (int k = 0; k < Locals; k++)
+        {
+            int bits = c.Locals.Ints.GetValueOrDefault(LocalName(k));
+            if (bits == 0) continue;
+            for (int b = 0; b < PerLocal; b++)
+                if ((bits & (1 << b)) != 0) rows.Add(k * PerLocal + b);
+        }
+        return rows;
+    }
+
+    public static bool HasLearnt(Creature c, int language) =>
+        (uint)language < MaxLanguages && (c.Locals.Ints.GetValueOrDefault(LocalName(language / PerLocal)) & (1 << (language % PerLocal))) != 0;
+
+    /// <summary>Writes the language into the creature's own; false when it had it or there is no such row.</summary>
+    public static bool Teach(Creature c, int language)
+    {
+        if ((uint)language >= MaxLanguages || HasLearnt(c, language)) return false;
+        string name = LocalName(language / PerLocal);
+        c.Locals.Ints[name] = c.Locals.Ints.GetValueOrDefault(name) | 1 << (language % PerLocal);
+        return true;
+    }
+
+    /// <summary>Rows 0-30 as bits.</summary>
+    static int Bits(IEnumerable<int> rows) => rows.Aggregate(0, (mask, l) => (uint)l < PerLocal ? mask | 1 << l : mask);
 
     /// <summary>A racialtypes.2da list of fork_language rows ("0;18"); null when the column is empty or missing.</summary>
     static List<int>? RaceList(World w, int race, string column)
@@ -48,9 +84,11 @@ public static class ForkLanguages
         return t.GetInt(language, "Secret", 0) != 0 || t.Get(language, "Label").Contains("Druid", StringComparison.OrdinalIgnoreCase);
     }
 
-    /// <summary>The languages the race speaks from birth by its own row (ForkLangAuto), as bits; 0 without the column and under classic rules.</summary>
-    public static int RaceAuto(World w, int race) =>
-        Tabletop(w) && RaceList(w, race, "ForkLangAuto") is { } list ? list.Aggregate(0, (mask, l) => mask | 1 << l) : 0;
+    /// <summary>The languages the race speaks from birth by its own row (ForkLangAuto); none without the column and under classic rules.</summary>
+    public static List<int> RaceAutoRows(World w, int race) => Tabletop(w) ? RaceList(w, race, "ForkLangAuto") ?? [] : [];
+
+    /// <summary><see cref="RaceAutoRows"/> as bits (rows 0-30).</summary>
+    public static int RaceAuto(World w, int race) => Bits(RaceAutoRows(w, race));
 
     /// <summary>Whether the creature speaks the language (a fork_language row). Under classic rules everybody understands everything.</summary>
     public static bool Speaks(World w, Creature c, int language) => !Missing(w, c, language);
@@ -62,17 +100,48 @@ public static class ForkLanguages
     /// <summary>An existing character gets the languages its race has from birth; none is taken away.</summary>
     public static void GrantRaceAuto(World w, Creature c)
     {
-        if (c.Locals.Ints.GetValueOrDefault(InitLocal) == 0 || RaceAuto(w, c.Race) is not (not 0 and var auto)) return;
-        int has = c.Locals.Ints.GetValueOrDefault(Local);
-        if ((has | auto) != has) c.Locals.Ints[Local] = has | auto;
+        if (c.Locals.Ints.GetValueOrDefault(InitLocal) == 0) return;
+        foreach (int language in RaceAutoRows(w, c.Race)) Teach(c, language);
     }
 
     public static bool Missing(World w, Creature c, int language) =>
-        Tabletop(w) && (uint)language < 31 && (c.Locals.Ints.GetValueOrDefault(Local) & (1 << language)) == 0;
+        Tabletop(w) && (uint)language < MaxLanguages && !HasLearnt(c, language) && !FeatGives(w, c, language);
+
+    /// <summary>
+    /// fork_feat_lang.2da (Feat, Language; request 393, E54), tabletop rules only: a feat that lets its owner speak a language (a
+    /// fork_language row) without learning it. A feat may have several rows.
+    /// </summary>
+    public const string FeatTable = "fork_feat_lang";
+
+    /// <summary>The fork_language rows the creature's feats give it.</summary>
+    public static List<int> FeatRows(World w, Creature c)
+    {
+        var rows = new List<int>();
+        if (!Tabletop(w)) return rows;
+        var t = w.Resources.TwoDA(FeatTable);
+        for (int i = 0; i < t.RowCount; i++)
+            if (t.GetInt(i, "Language", -1) is >= 0 and var language && language < MaxLanguages
+                && CreatureRules.HasFeat(w, c, t.GetInt(i, "Feat", -1), ignoreUses: true)) rows.Add(language);
+        return rows;
+    }
+
+    static bool FeatGives(World w, Creature c, int language) => FeatRows(w, c).Contains(language);
+
+    /// <summary>The languages the creature has learnt or its feats give.</summary>
+    static bool Has(World w, Creature c, int language) => HasLearnt(c, language) || FeatGives(w, c, language);
 
     /// <summary>LANGPICK: of the languages in the bit mask, at least <paramref name="count"/> must be known.</summary>
-    public static bool TooFew(World w, Creature c, int among, int count) =>
-        Tabletop(w) && System.Numerics.BitOperations.PopCount((uint)(c.Locals.Ints.GetValueOrDefault(Local) & among)) < count;
+    public static bool TooFew(World w, Creature c, int among, int count) => TooFew(w, c, Among(among), count);
+
+    /// <summary>LANGPICK: of the listed languages, at least <paramref name="count"/> must be known.</summary>
+    public static bool TooFew(World w, Creature c, IReadOnlyList<int> among, int count) =>
+        Tabletop(w) && among.Count(l => Has(w, c, l)) < count;
+
+    static List<int> Among(int bits) => Enumerable.Range(0, PerLocal).Where(b => (bits & (1 << b)) != 0).ToList();
+
+    /// <summary>A LANGPICK row's ReqParam1: a bit mask of rows 0-30, or, written with a ';' ("5;40", "40;"), a list of rows.</summary>
+    public static List<int> Among(string param) =>
+        param.Contains(';') ? Rows(param) : int.TryParse(param, out int bits) ? Among(bits) : Among(-1);
 
     public static string Name(World w, int language) =>
         w.Resources.TwoDA("fork_language").GetInt(language, "Name", -1) is >= 0 and var strref ? w.Resources.TlkString((uint)strref) : $"#{language}";
@@ -121,7 +190,9 @@ public static class ForkLanguages
     public static void Learn(Creature c, LanguagePick? pick, List<int> chosen)
     {
         if (pick == null) return;
-        c.Locals.Ints[Local] = pick.Own.Concat(chosen).Aggregate(0, (mask, l) => mask | 1 << l);
+        for (int k = 1; k < Locals; k++) c.Locals.Ints.Remove(LocalName(k));
+        c.Locals.Ints[Local] = 0;
+        foreach (int language in pick.Own.Concat(chosen)) Teach(c, language);
         c.Locals.Ints[InitLocal] = 1;
         if (pick.Slots > chosen.Count) c.Locals.Ints[FreeLocal] = pick.Slots - chosen.Count;
     }
@@ -164,29 +235,68 @@ public static class ForkLanguages
         return t.RowCount > 18 ? 18 : -1;
     }
 
-    static int Mask(string list)
+    static List<int> Rows(string list)
     {
-        int mask = 0;
+        var rows = new List<int>();
         foreach (var part in list.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-            if (int.TryParse(part, out int row) && (uint)row < MaxLanguages) mask |= 1 << row;
-        return mask;
+            if (int.TryParse(part, out int row) && (uint)row < MaxLanguages) rows.Add(row);
+        return rows;
+    }
+
+    /// <summary><see cref="KnownRows"/> as bits (rows 0-30). Under classic rules every bit.</summary>
+    public static int Known(World w, Creature c) => Tabletop(w) ? Bits(KnownRows(w, c)) : AllLanguages;
+
+    /// <summary>
+    /// The languages the creature speaks. A player's are its own (its ZH_LANG locals). Another creature's: what its module
+    /// says (OW_LANGS; as an int, rows 0-30), else its kind's row in fork_creature_lang, else its race's from birth, else
+    /// Common with an Intelligence of 3 or more and nothing below that; any it was taught besides count too.
+    /// Under classic rules everybody speaks everything.
+    /// </summary>
+    public static SortedSet<int> KnownRows(World w, Creature c)
+    {
+        if (!Tabletop(w)) return new(Enumerable.Range(0, Math.Min(w.Resources.TwoDA("fork_language").RowCount, MaxLanguages)));
+        var own = Learnt(c);
+        own.UnionWith(FeatRows(w, c));
+        if (c.IsPC) return own;
+        SortedSet<int> With(IEnumerable<int> more) { own.UnionWith(more); return own; }
+        // A psicrystal speaks its master's (接口 268), so its telepathic speech has a language to go with.
+        if (Rules.ForkPsicrystal.MasterOf(w, c) is { } master && Rules.ForkPsicrystal.MasterOf(w, master) == null) return With(KnownRows(w, master));
+        if (c.Locals.Strings.GetValueOrDefault(NpcLocal) is { Length: > 0 } said) return With(Rows(said));
+        if (c.Locals.Ints.GetValueOrDefault(NpcLocal) is not 0 and var bits) return With(Among(bits));
+        if (CreatureRow(w, c) is >= 0 and var best)
+        {
+            var t = w.Resources.TwoDA(CreatureTable);
+            With(Rows(t.Get(best, "Langs")));
+            int smart = t.GetInt(best, "IntCommon", 0);
+            if (smart > 0 && c.Abilities[NwRules.AbilityInt] >= smart && Common(w) is >= 0 and var also) own.Add(also);
+            return own;
+        }
+        if (RaceAutoRows(w, c.Race) is { Count: > 0 } auto) return With(auto);
+        int common = Common(w);
+        return With(common >= 0 && Thinks(c) ? [common] : []);
+    }
+
+    /// <summary>Whether the language is one the creature speaks (no tongues); always under classic rules.</summary>
+    public static bool Knows(World w, Creature c, int language) => !Tabletop(w) || KnownRows(w, c).Contains(language);
+
+    /// <summary>The creature's own tongue: the first it speaks that isn't Common, else Common; -1 with none.</summary>
+    public static int Native(World w, Creature c)
+    {
+        if (!Tabletop(w)) return -1;
+        var known = KnownRows(w, c);
+        int common = Common(w);
+        foreach (int row in known) if (row != common) return row;
+        return known.Count > 0 ? common : -1;
     }
 
     /// <summary>
-    /// The languages the creature speaks, as bits. A player's are its own (ZH_LANG). Another creature's: what its module
-    /// says (OW_LANGS), else its kind's row in fork_creature_lang, else its race's from birth, else Common with an
-    /// Intelligence of 3 or more and nothing below that; any it was taught besides (ZH_LANG) count too.
-    /// Under classic rules everybody speaks everything.
+    /// The fork_creature_lang row of a creature that isn't a player: the first that fits, a Tag before an Appearance
+    /// before a Race; -1 for none. Besides Langs it may say (request 349): IntCommon (with that Intelligence or more it
+    /// speaks Common too), Telepathy (feet), Tongues 1 (as under tongues, always), Speaks 0 (understands, can't speak).
     /// </summary>
-    public static int Known(World w, Creature c)
+    static int CreatureRow(World w, Creature c)
     {
-        if (!Tabletop(w)) return AllLanguages;
-        int own = c.Locals.Ints.GetValueOrDefault(Local);
-        if (c.IsPC) return own;
-        // A psicrystal speaks its master's (接口 268), so its telepathic speech has a language to go with.
-        if (Rules.ForkPsicrystal.MasterOf(w, c) is { } master && Rules.ForkPsicrystal.MasterOf(w, master) == null) return own | Known(w, master);
-        if (c.Locals.Strings.GetValueOrDefault(NpcLocal) is { Length: > 0 } said) return own | Mask(said);
-        if (c.Locals.Ints.GetValueOrDefault(NpcLocal) is not 0 and var bits) return own | bits;
+        if (c.IsPC) return -1;
         var t = w.Resources.TwoDA(CreatureTable);
         int best = -1, rank = 0;
         for (int r = 0; r < t.RowCount; r++)
@@ -196,18 +306,25 @@ public static class ForkLanguages
                 : t.Get(r, "Race").Length > 0 && t.GetInt(r, "Race", -1) == c.Race ? 1 : 0;
             if (fits > rank) (best, rank) = (r, fits);
         }
-        if (best >= 0) return own | Mask(t.Get(best, "Langs"));
-        if (RaceAuto(w, c.Race) is not 0 and var auto) return own | auto;
-        int common = Common(w);
-        return own | (common >= 0 && Thinks(c) ? 1 << common : 0);
+        return best;
     }
+
+    static int CreatureColumn(World w, Creature c, string column, int none) =>
+        CreatureRow(w, c) is >= 0 and var r ? w.Resources.TwoDA(CreatureTable).GetInt(r, column, none) : none;
+
+    /// <summary>Feet of telepathy: OW_TELEPATHY, else the creature table's.</summary>
+    static int TelepathyFeet(World w, Creature c) => Math.Max(ForkSenses.Named(c, TelepathyName), CreatureColumn(w, c, "Telepathy", 0));
+
+    static bool HasTongues(World w, Creature c) => ForkSenses.Named(c, AllName) > 0 || CreatureColumn(w, c, "Tongues", 0) != 0;
+
+    static bool Mute(World w, Creature c) => CreatureColumn(w, c, "Speaks", 1) == 0;
 
     // AbilityScore never goes below 3; an animal's 1 or 2 is in its own score.
     static bool Thinks(Creature c) => c.Abilities[NwRules.AbilityInt] >= 3;
 
     /// <summary>Whether the creature can say something in the language.</summary>
     public static bool CanSpeak(World w, Creature c, int language) =>
-        !Tabletop(w) || (uint)language < MaxLanguages && ((Known(w, c) & (1 << language)) != 0 || ForkSenses.Named(c, AllName) > 0);
+        !Tabletop(w) || (uint)language < MaxLanguages && !Mute(w, c) && (Knows(w, c, language) || HasTongues(w, c));
 
     /// <summary>A character reads and writes what it speaks, save one who has only ever been a barbarian and hasn't paid for it.</summary>
     public static bool Literate(World w, Creature c) =>
@@ -222,8 +339,8 @@ public static class ForkLanguages
     public static bool Understands(World w, Creature c, int language, bool written = false)
     {
         if (!Tabletop(w) || (uint)language >= MaxLanguages) return true;
-        if (ForkSenses.Named(c, HearName) > 0 || !written && ForkSenses.Named(c, AllName) > 0) return true;
-        return (Known(w, c) & (1 << language)) != 0 && (!written || Literate(w, c));
+        if (ForkSenses.Named(c, HearName) > 0 || !written && HasTongues(w, c)) return true;
+        return Knows(w, c, language) && (!written || Literate(w, c));
     }
 
     /// <summary>What a creature speaks when nothing says otherwise: Common if it has it, else its first language; -1 with none.</summary>
@@ -231,10 +348,10 @@ public static class ForkLanguages
     {
         if (!Tabletop(w)) return -1;
         if (c.Locals.Ints.GetValueOrDefault(SpeakingLocal) - 1 is >= 0 and var chosen && CanSpeak(w, c, chosen)) return chosen;
-        int known = Known(w, c), common = Common(w);
-        if (known == 0) return -1;
-        if (common >= 0 && (known & (1 << common)) != 0) return common;
-        return System.Numerics.BitOperations.TrailingZeroCount(known);
+        var known = KnownRows(w, c);
+        int common = Common(w);
+        if (known.Count == 0 || Mute(w, c)) return -1;
+        return known.Contains(common) ? common : known.Min;
     }
 
     /// <summary>Whether one can make itself understood to the other in speech: a language one speaks and the other understands, or telepathy in reach.</summary>
@@ -242,18 +359,16 @@ public static class ForkLanguages
     {
         if (!Tabletop(w) || speaker == listener) return true;
         if (Telepathy(w, speaker, listener)) return true;
-        int known = Known(w, speaker);
-        if (ForkSenses.Named(speaker, AllName) > 0 && Known(w, listener) != 0) return true;
-        for (int i = 0; i < MaxLanguages; i++)
-            if ((known & (1 << i)) != 0 && Understands(w, listener, i)) return true;
-        return false;
+        if (Mute(w, speaker)) return false;
+        if (HasTongues(w, speaker) && KnownRows(w, listener).Count > 0) return true;
+        return KnownRows(w, speaker).Any(l => Understands(w, listener, l));
     }
 
     /// <summary>Mind to mind: either has telepathy that reaches the other, and both have a language.</summary>
     public static bool Telepathy(World w, Creature a, Creature b)
     {
-        int feet = Math.Max(ForkSenses.Named(a, TelepathyName), ForkSenses.Named(b, TelepathyName));
-        if (feet <= 0 || Known(w, a) == 0 || Known(w, b) == 0) return false;
+        int feet = Math.Max(TelepathyFeet(w, a), TelepathyFeet(w, b));
+        if (feet <= 0 || KnownRows(w, a).Count == 0 || KnownRows(w, b).Count == 0) return false;
         return a.Area == b.Area && System.Numerics.Vector3.Distance(a.Position, b.Position) <= feet * 0.3048f;
     }
 }

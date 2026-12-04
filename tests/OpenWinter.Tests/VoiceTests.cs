@@ -36,6 +36,16 @@ public class VoiceTests
         Assert.Equal(new SoundSet.Entry("", uint.MaxValue), set.Get(-1));
         Assert.Equal(new SoundSet.Entry("", uint.MaxValue), set.Get(2));
     }
+    [Fact]
+    public void SsfV11HoldsThirtyTwoCharacterResrefs()
+    {
+        var data = new byte[80];
+        "SSF V1.1"u8.CopyTo(data);
+        void U(int at, uint value) => BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(at), value);
+        U(8, 1); U(12, 40); U(40, 44);
+        "a_sound_name_longer_than_16"u8.CopyTo(data.AsSpan(44)); U(76, 7);
+        Assert.Equal(new SoundSet.Entry("a_sound_name_longer_than_16", 7), SoundSet.Read(data).Get(0));
+    }
     [Theory]
     [InlineData(8)]
     [InlineData(12)]

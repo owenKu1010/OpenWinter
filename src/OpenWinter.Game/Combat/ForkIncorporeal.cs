@@ -29,6 +29,20 @@ public static class ForkIncorporeal
 
     public static bool GhostTouch(Item? item) => item != null && item.Locals.Ints.GetValueOrDefault(GhostTouchLocal) != 0;
 
+    /// <summary>
+    /// Request 165: damage from a spell or other corporeal source aimed at an incorporeal creature: half the time it does none
+    /// of its corporeal part (MM p.310). Positive and negative energy and force (DAMAGE_TYPE_MAGICAL) always count. The roll is
+    /// made once for the whole effect. Returns the damage to deal (the same table when nothing is turned away).
+    /// </summary>
+    public static IReadOnlyDictionary<int, int> Corporeal(World w, Creature target, GameObject? from, int spellId, IReadOnlyDictionary<int, int> byType)
+    {
+        if (spellId < 0 || !ForkClassRules.Pnp(w) || !Is(w, target) || from is Creature c && Is(w, c)) return byType;
+        const int Exempt = CombatK.DamagePositive | CombatK.DamageNegative | CombatK.DamageMagical;
+        if (!byType.Any(kv => kv.Value > 0 && (kv.Key & Exempt) == 0)) return byType;
+        if (w.System<CombatSystem>().Dice.Roll(100) > 50) return byType;
+        return byType.ToDictionary(kv => kv.Key, kv => (kv.Key & Exempt) == 0 ? 0 : kv.Value);
+    }
+
     /// <summary>Why this weapon blow goes through the target, or null when it lands.</summary>
     public static string? Misses(World w, AttackContext a, IDice dice)
     {

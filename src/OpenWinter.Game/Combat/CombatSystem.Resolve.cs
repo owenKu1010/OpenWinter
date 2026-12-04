@@ -114,6 +114,13 @@ public sealed partial class CombatSystem
         bool riposte = false;
         if (hit && !a.Ranged && tc != null && TryParry(o, tState, out riposte)) { o.Parried = true; hit = false; o.Feedback.Add("Parried"); }
 
+        a.Fortified = hit && tc != null && OpenWinter.Game.Rules.BaelnornRules.Fortification(_world, tc) is > 0 and var fortified && Dice.Roll(100) <= fortified;
+        if (hit && tc != null && OpenWinter.Game.Combat.ForkClassRules.Pnp(_world))
+        {
+            if (ForkSneak.Ward(_world, tc, "CRIT") is > 0 and var wc) a.WardCrit = Dice.Roll(100) <= wc;
+            if (ForkSneak.Ward(_world, tc, "SNEAK") is > 0 and var ws) a.WardSneak = Dice.Roll(100) <= ws;
+        }
+
         void Crit()
         {
             o.Threat = false; o.ConfirmRoll = 0; o.Critical = false; o.CriticalImmune = false;
@@ -281,10 +288,12 @@ public sealed partial class CombatSystem
                 BreachPowerResistance(o);
                 KensaiHit(o);
                 ManAtArmsHit(o);
+                TemplateSpreadHit(o);
                 DisruptingHit(o);
             }
             if (o.Killed && !a.Ranged) HunterOfTheDeadRules.TrueDeath(_world, t, att);
             if (!HitPoints.IsDead(t)) OnHitProperties(o);
+            if (!HitPoints.IsDead(t)) FeatOnHit(o);
             if (!o.Context.Ranged) OpenWinter.Game.Rules.ForkSpellEmitter.Hit(_world, o.Context.Attacker, t);
         }
         else if (a.SpecialAttack != 0 || a.SpecialFeat >= 0) SpecialAttackMissed(o);

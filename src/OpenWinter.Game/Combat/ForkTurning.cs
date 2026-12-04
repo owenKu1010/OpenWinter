@@ -79,11 +79,34 @@ public sealed class ForkTurning : IWorldSystem
 
     int D(int sides) => _world.System<CombatSystem>().Dice.Roll(sides);
 
+    public const string LevelTable = "fork_turnlevel";
+
+    /// <summary>
+    /// What fork_turnlevel.2da adds to the turning level (request 352): one row per class, Class (the class), Offset
+    /// (levels that don't count, default 0; the paladin's 3) and Divisor (levels per point, default 1; 2 = half). A
+    /// class's level L counts (L − Offset) / Divisor, never below 0. Rows for cleric, paladin, blackguard and sacred
+    /// exorcist are not needed (the engine counts those itself). Both rule sets; scripts read it with OW_GetTurnLevel.
+    /// </summary>
+    public static int TableLevel(World w, Creature c)
+    {
+        var t = w.Resources.TwoDA(LevelTable);
+        int sum = 0;
+        for (int i = 0; i < t.RowCount; i++)
+        {
+            int cls = t.GetInt(i, "Class", -1);
+            if (cls < 0) continue;
+            int level = CreatureRules.ClassLevel(c, cls) - Math.Max(0, t.GetInt(i, "Offset", 0));
+            if (level > 0) sum += level / Math.Max(1, t.GetInt(i, "Divisor", 1));
+        }
+        return sum;
+    }
+
     /// <summary>The turning level (class levels that turn, and what adds to them).</summary>
     public static int Level(World w, Creature c)
     {
         int level = CreatureRules.ClassLevel(c, ClassCleric) + CreatureRules.ClassLevel(c, ClassSacredExorcist)
-            + Math.Max(0, CreatureRules.ClassLevel(c, ClassPaladin) - 3) + Math.Max(0, CreatureRules.ClassLevel(c, ClassBlackguard) - 2);
+            + Math.Max(0, CreatureRules.ClassLevel(c, ClassPaladin) - 3) + Math.Max(0, CreatureRules.ClassLevel(c, ClassBlackguard) - 2)
+            + TableLevel(w, c);
         if (CreatureRules.HasFeat(w, c, FeatImprovedTurning, ignoreUses: true)) level++;
         if (c.Equipment.Values.Any(i => string.Equals(i.Tag, Phylactery, StringComparison.OrdinalIgnoreCase))) level += 4;
         return level + c.Locals.Ints.GetValueOrDefault(LegacyLocal);
@@ -152,6 +175,27 @@ public sealed class ForkTurning : IWorldSystem
 
     public static bool Cowering(Creature t) => t.Effects.Any(e => e.Tag == CowerTag);
 
+    /// <summary>
+    /// fork_turnkind.2da (Feat, Race, Only; request 393, E16), tabletop rules: a turner with Feat also turns or rebukes creatures
+    /// of that race (a racialtypes.2da row: vermin, dragons ...); Only 1 = in place of undead, which it then no longer affects.
+    /// </summary>
+    public const string KindTable = "fork_turnkind";
+
+    /// <summary>Whether the turner's turning reaches this creature: undead, or the races its feats name (and no undead if they say only).</summary>
+    public static bool Turnable(World w, Creature turner, Creature o)
+    {
+        bool undead = true, named = false;
+        var t = w.Resources.TwoDA(KindTable);
+        for (int i = 0; i < t.RowCount; i++)
+        {
+            int race = t.GetInt(i, "Race", -1);
+            if (race < 0 || !CreatureRules.HasFeat(w, turner, t.GetInt(i, "Feat", -1), ignoreUses: true)) continue;
+            if (t.GetInt(i, "Only", 0) != 0) undead = false;
+            named |= o.IsRace(race);
+        }
+        return named || undead && o.IsRace(RaceUndead);
+    }
+
     /// <summary>Turns or rebukes for the Turn Undead feat (its use is already spent).</summary>
     public void Turn(Creature c)
     {
@@ -177,7 +221,7 @@ public sealed class ForkTurning : IWorldSystem
         bool sun = c.Locals.Ints.GetValueOrDefault(SunLocal) != 0;
         int spent = 0;
         var targets = c.Area?.Objects.OfType<Creature>()
-            .Where(o => o != c && !o.IsDead && !o.IsDestroyed && o.IsRace(RaceUndead) && Distance(c, o) <= Range
+            .Where(o => o != c && !o.IsDead && !o.IsDestroyed && Turnable(w, c, o) && Distance(c, o) <= Range
                 && !w.Factions.IsFriend(c, o) && Society.LineOfSight.Between(w, c, o))
             .OrderBy(o => Distance(c, o)).ToList() ?? [];
         foreach (var t in targets)

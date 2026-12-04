@@ -1,6 +1,8 @@
 using System.Text;
 using OpenWinter.Aurora.Resources;
 using OpenWinter.Game;
+using OpenWinter.Game.Nwnx;
+using OpenWinter.Game.Objects;
 using OpenWinter.Game.Progression;
 using OpenWinter.Game.Persistence;
 using OpenWinter.Game.Rules;
@@ -129,5 +131,105 @@ public class LanguageTests
         var choices = System.Text.Json.JsonSerializer.SerializeToElement(ChargenData.Plan(w, plan)).GetProperty("languages").GetProperty("choices");
         Assert.Equal(new[] { Dwarven, Draconic }, choices.EnumerateArray().Select(c => c.GetProperty("id").GetInt32()));
         Assert.Equal(new[] { true, false }, choices.EnumerateArray().Select(c => c.GetProperty("common").GetBoolean()));
+        Assert.All(choices.EnumerateArray(), c => Assert.False(c.GetProperty("minor").GetBoolean()));      // no Minor column
+    }
+
+    [DataFact]
+    public void TheRarerLanguagesAreMarkedForFolding()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var w = f.Server.World;
+        var source = new MemorySource("languages");
+        source.Set(ResKey.Of("fork_language", ResType.TwoDA), Encoding.ASCII.GetBytes(
+            $"2DA V2.0||   Label Name Bonus Auto Classes Minor|0 L0 1 0 0 {1 << Wizard} 0|1 L1 1 0 {1 << Elf} 0 0|2 L2 1 {1 << Elf} 0 0 1|".Replace("|", "\r\n")));
+        w.Resources.AddFirst(source);
+        w.Resources.ClearCaches();
+        var plan = CharacterFactory.Validate(w, Spec(w, Wizard, 14)).Plan;
+        plan.Languages = new LanguagePick(1, new() { Elven }, new() { Draconic, Dwarven });
+        var choices = System.Text.Json.JsonSerializer.SerializeToElement(ChargenData.Plan(w, plan)).GetProperty("languages").GetProperty("choices");
+        Assert.Equal(new[] { false, true }, choices.EnumerateArray().Select(c => c.GetProperty("minor").GetBoolean()));
+    }
+
+    [DataFact]
+    public void LanguagesPastTheThirtyFirstAreKeptInFurtherLocals()
+    {
+        // request 351
+        using var f = new ModuleTransitionTests.Fixture();
+        var (session, _) = f.Join("Polyglot");
+        var w = f.Server.World; var pc = session.Creature!;
+        var source = new MemorySource("many");
+        var text = new StringBuilder("2DA V2.0\r\n\r\n   Label Name\r\n");
+        for (int i = 0; i < 70; i++) text.Append($"{i} Tongue{i} ****\r\n");
+        source.Set(ResKey.Of("fork_language", ResType.TwoDA), Encoding.ASCII.GetBytes(text.ToString()));
+        w.Resources.AddFirst(source);
+        w.Resources.ClearCaches();
+
+        pc.Locals.Ints.Remove(ForkLanguages.Local);
+        pc.Locals.Ints[ForkLanguages.Local] = 1 << 5;                           // an old save: rows 0-30 as ever
+        Assert.True(ForkLanguages.Teach(pc, 31));
+        Assert.True(ForkLanguages.Teach(pc, 65));
+        Assert.False(ForkLanguages.Teach(pc, 65));
+        Assert.False(ForkLanguages.Teach(pc, ForkLanguages.MaxLanguages));
+        Assert.Equal(1 << 5, pc.Locals.Ints[ForkLanguages.Local]);
+        Assert.Equal(1, pc.Locals.Ints["ZH_LANG1"]);
+        Assert.Equal(1 << 3, pc.Locals.Ints["ZH_LANG2"]);
+        Assert.Equal(new[] { 5, 31, 65 }, ForkLanguages.KnownRows(w, pc));
+        Assert.Equal(1 << 5, ForkLanguages.Known(w, pc));
+        Assert.True(ForkLanguages.Understands(w, pc, 65));
+        Assert.False(ForkLanguages.Understands(w, pc, 64));
+        Assert.True(ForkLanguages.CanSpeak(w, pc, 31));
+        Assert.False(ForkLanguages.Missing(w, pc, 31));
+        Assert.True(ForkLanguages.Missing(w, pc, 32));
+        Assert.False(ForkLanguages.TooFew(w, pc, ForkLanguages.Among("31;65;66"), 2));
+        Assert.True(ForkLanguages.TooFew(w, pc, ForkLanguages.Among("31;65;66"), 3));
+        Assert.Equal(new[] { 40 }, ForkLanguages.Among("40;"));
+        Assert.Equal(new[] { 0, 2 }, ForkLanguages.Among("5"));                  // still a mask without a ';'
+        pc.Locals.Ints[ForkLanguages.SpeakingLocal] = 66;
+        Assert.Equal(65, ForkSpeech.Language(w, pc));
+
+        var npc = new Creature { RulesInitialised = true };
+        w.Register(npc);
+        npc.Locals.Strings[ForkLanguages.NpcLocal] = "65;69";
+        Assert.Equal(new[] { 65, 69 }, ForkLanguages.KnownRows(w, npc));
+        Assert.True(ForkLanguages.CanTalk(w, npc, pc));
+        Assert.Equal(65, ForkLanguages.Speaking(w, npc));
+        npc.Locals.Strings[ForkLanguages.NpcLocal] = "69";
+        Assert.False(ForkLanguages.CanTalk(w, npc, pc));
+
+        var reg = w.System<NwnxRegistry>();
+        (int Status, int Value) Ask(string function, int row)
+        {
+            reg.Stack.Push(NwnxValue.Object(pc.Id));
+            reg.Stack.Push(NwnxValue.Int(row));
+            Assert.True(reg.Call("OpenWinter", function));
+            int Pop() => (int)reg.Stack.Pop()!.Value.Value!;
+            return (Pop(), Pop());
+        }
+        Assert.Equal((1, 0), Ask("LanguageKnown", 69));
+        Assert.Equal((1, 1), Ask("LanguageLearn", 69));
+        Assert.Equal((1, 0), Ask("LanguageLearn", 69));
+        Assert.Equal((1, 1), Ask("LanguageKnown", 69));
+        Assert.Equal(2, Ask("LanguageLearn", -1).Status);
+        Assert.True(ForkLanguages.CanTalk(w, npc, pc));
+    }
+
+    [DataFact]
+    public void AFeatCanGiveALanguageWithoutLearningIt()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (session, _) = f.Join("Linguist");
+        var w = f.Server.World; var pc = session.Creature!;
+        const int Orc = 5;
+        var source = new MemorySource("feat languages");
+        source.Set(ResKey.Of(ForkLanguages.FeatTable, ResType.TwoDA), Encoding.ASCII.GetBytes("2DA V2.0\n\n   Feat Language\n0  9507 5\n".Replace("\n", "\r\n")));
+        w.Resources.AddFirst(source);
+        w.Resources.ClearCaches();
+        pc.Locals.Ints.Remove(ForkLanguages.Local);
+        Assert.True(ForkLanguages.Missing(w, pc, Orc));
+        pc.Feats.Add(9507);
+        Assert.False(ForkLanguages.Missing(w, pc, Orc));
+        Assert.Contains(Orc, ForkLanguages.KnownRows(w, pc));
+        Assert.False(ForkLanguages.TooFew(w, pc, 1 << Orc, 1));
+        Assert.False(ForkLanguages.HasLearnt(pc, Orc));                                    // not written into what it learnt
     }
 }

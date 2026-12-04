@@ -21,10 +21,29 @@ public sealed class AreaStateSync : IWorldSystem
         world.ObjectAdded += o =>
         {
             if (o is Creature { IsPC: true } pc && pc.Area is { } area) world.After(0, () => Send(pc, area));
+            // A placeable that comes into a running area with transforms from its file (furniture set down at home).
+            else if (o is Placeable { VisualTransforms.Count: > 0 } placed) world.After(0, () => SendTransforms(placed));
         };
     }
 
     public void Step(float dt) { }
+
+    /// <summary>Sends everything <c>Send</c> sends on arrival again to every player in the area (the DM's reload-area, request 388).</summary>
+    public void Resend(Area area)
+    {
+        foreach (var pc in area.Objects.OfType<Creature>().Where(c => c.IsPC).ToList()) Send(pc, area);
+    }
+
+    void SendTransforms(Placeable p)
+    {
+        if (p.IsDestroyed || p.Area == null || _world.Output is not { } output || p.VisualTransforms == null) return;
+        foreach (var ((scope, transform), vt) in p.VisualTransforms)
+            output.Notify("visual-transform", p, new
+            {
+                transform, scope, from = vt.From, value = vt.To, lerp = vt.LerpType, duration = vt.LerpDuration,
+                pauseWithGame = vt.PauseWithGame, behavior = vt.Behavior, repeats = vt.Repeats, elapsed = _world.Time - vt.StartTime,
+            });
+    }
 
     void Send(Creature pc, Area area)
     {

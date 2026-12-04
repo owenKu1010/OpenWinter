@@ -64,7 +64,7 @@ public static partial class OpenWinterPlugin
 
     /// <summary>
     /// PlaneTravel (push the leader, the plane, the entry or an invalid object for the plane's own, the flags, the
-    /// radius in metres; pops 1 gone, -1 no such plane, -2 blocked, -3 unwilling, -4 a bad argument). Flags: 1 arrive at
+    /// radius in metres; after it went the module's OW_ON_PLANE_ARRIVE script runs (request 148); pops 1 gone, -1 no such plane, -2 blocked, -3 unwilling, -4 a bad argument). Flags: 1 arrive at
     /// the entry exactly, 2 take the other players along, 4 a dimensional anchor doesn't hold, 8 only between the Material
     /// Plane and an Inner Plane (a gem dragon's planar travel; anywhere else -2).
     /// </summary>
@@ -75,8 +75,10 @@ public static partial class OpenWinterPlugin
         int flags = n.PopInt();
         var entry = n.PopObject();
         string plane = n.PopString();
-        n.Push(n.PopObject<Creature>() is { } leader && plane.Length > 0
-            ? ForkPlaneRules.Of(n.World).Travel(leader, plane, entry, flags, radius) : ForkPlaneRules.BadArgument);
+        if (n.PopObject<Creature>() is not { } leader || plane.Length == 0) { n.Push(ForkPlaneRules.BadArgument); return; }
+        int result = ForkPlaneRules.Of(n.World).Travel(leader, plane, entry, flags, radius);
+        if (result == ForkPlaneRules.Done) ForkPlaneRules.Arrived(n.World, leader, plane);
+        n.Push(result);
     }
 
     /// <summary>PlaneDestinationCount (push the creature; pops the status, then the length of its "where to" list).</summary>

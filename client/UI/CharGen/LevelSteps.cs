@@ -55,6 +55,8 @@ public sealed class LevelSteps
 
     /// <summary>Shows the language system's explanation (character creation).</summary>
     public Action? ExplainLanguages;
+    /// <summary>Whether the rarer languages are unfolded; kept across redraws.</summary>
+    public bool OtherLanguagesOpen;
 
     /// <summary>
     /// 每步的滚动位置。选一个法术/专长会整步重绘，重绘后靠它把列表滚回原来的位置，
@@ -151,11 +153,23 @@ public sealed class LevelSteps
         int left = plan.LanguageSlots - chosen.Count;
         box.AddChild(Budget("Languages", left, plan.LanguageSlots,
             plan.OwnLanguages.Count > 0 ? UiLanguage.F("You already speak: {0}", string.Join(UiLanguage.T(", "), plan.OwnLanguages.Select(l => l.Name))) : "", left == 0));
-        var (scroll, grid) = WizardFrame.CardGrid(2);
-        scroll.SizeFlagsVertical = Control.SizeFlags.ExpandFill;
+        var (main, other) = plan.LanguageGroups();
+        var scroll = new ScrollContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
         WizardFrame.KeepScroll(scroll, ScrollMemory, "languages");
         box.AddChild(scroll);
-        foreach (var (id, name) in plan.LanguageChoices)
+        var column = Ui.VBox(10);
+        column.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        scroll.AddChild(Ui.Pad(column, 2, 2, 12, 2));
+        ((MarginContainer)column.GetParent()).SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        GridContainer Grid()
+        {
+            var g = new GridContainer { Columns = 2, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+            g.AddThemeConstantOverride("h_separation", 10);
+            g.AddThemeConstantOverride("v_separation", 10);
+            column.AddChild(g);
+            return g;
+        }
+        void Card(GridContainer grid, int id, string name)
         {
             var card = SelectCard.Create(name, "");
             card.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
@@ -171,6 +185,20 @@ public sealed class LevelSteps
                 Changed?.Invoke();
             };
             grid.AddChild(card);
+        }
+        var first = Grid();
+        foreach (var (id, name) in main) Card(first, id, name);
+        if (other.Count > 0)
+        {
+            var fold = Ui.Ghost(UiLanguage.F(OtherLanguagesOpen ? "▾ Other languages ({0})" : "▸ Other languages ({0})", other.Count),
+                () => { OtherLanguagesOpen = !OtherLanguagesOpen; Changed?.Invoke(); });
+            fold.Name = "OtherLanguages";
+            fold.Alignment = HorizontalAlignment.Left;
+            column.AddChild(fold);
+            // folded: only the chosen ones stay in sight
+            var rest = Grid();
+            foreach (var (id, name) in other)
+                if (OtherLanguagesOpen || chosen.Contains(id)) Card(rest, id, name);
         }
         return box;
     }
@@ -426,7 +454,8 @@ public sealed class LevelSteps
         pick ??= new LevelPlanView.SpellPickView();
         int picked = ch.Spells.Values.Sum(l => l.Count);
         int needed = pick.AnyLevel > 0 ? pick.AnyLevel : pick.PerLevel.Values.Sum();
-        string note = plan.ManeuverSlots + plan.StanceSlots > 0
+        string note = pick.Kind.Length > 0 ? PrcKnownNote(pick, ch)
+            : plan.ManeuverSlots + plan.StanceSlots > 0
             ? UiLanguage.F("{0} maneuvers + {1} stances: up to level {2} (set by the initiator level; same-discipline prerequisites must be met).", plan.ManeuverSlots, plan.StanceSlots, pick.MaxLevel)
             : pick.AdvancedLearning
             ? UiLanguage.F("Advanced Learning: add a spell of level {0} from the wider list to the spells you know.", pick.MaxLevel <= 0 ? "0" : string.Format("0–{0}", pick.MaxLevel))
@@ -434,7 +463,11 @@ public sealed class LevelSteps
             ? UiLanguage.F("Add spells of level {0} to your spellbook.", pick.MaxLevel <= 0 ? "0" : string.Format("0–{0}", pick.MaxLevel))
             : string.Join("  ·  ", pick.PerLevel.Where(k => k.Value > 0).Select(k => UiLanguage.F("{0}: {1} of {2}", k.Key == 0 ? UiLanguage.T("Cantrips") : UiLanguage.F("Level {0}", k.Key), ch.Spells.GetValueOrDefault(k.Key)?.Count ?? 0, k.Value)));
         if (needed > 0)
-            box.AddChild(Budget(plan.ManeuverSlots + plan.StanceSlots > 0 ? "Maneuvers to learn" : "Spells to learn", needed - picked, needed, note, !plan.ErrorsFor("spells").Any()));
+            box.AddChild(Budget(pick.Kind switch
+            {
+                "invocation" => "Invocations to learn", "utterance" => "Utterances to learn", "mystery" => "Mysteries to learn",
+                _ => plan.ManeuverSlots + plan.StanceSlots > 0 ? "Maneuvers to learn" : "Spells to learn",
+            }, needed - picked, needed, note, !plan.ErrorsFor("spells").Any()));
         // 自发施法换法术（术士等）：忘掉一个已知法术，换成同环的另一个
         if (plan.CanSwapSpells) box.AddChild(SpellSwapRow(plan, ch));
         // 换招式：三个武术职业在第 4 级及之后的偶数等级可以用一个普通招式换掉一个已知招式
@@ -507,7 +540,7 @@ public sealed class LevelSteps
         foreach (var (lvl, options) in choiceGroups)
         {
             if (pick.AnyLevel == 0 && pick.PerLevel.GetValueOrDefault(lvl) == 0) continue;
-            content.AddChild(Ui.Section(lvl == 0 ? "Cantrips" : UiLanguage.F("Level {0}", lvl)));
+            content.AddChild(Ui.Section(pick.Kind.Length > 0 ? PrcKnownGroup(pick.Kind, lvl) : lvl == 0 ? "Cantrips" : UiLanguage.F("Level {0}", lvl)));
             var grid = new GridContainer { Columns = 2, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
             grid.AddThemeConstantOverride("h_separation", 8);
             grid.AddThemeConstantOverride("v_separation", 8);
@@ -568,7 +601,9 @@ public sealed class LevelSteps
     {
         var col = Ui.VBox(4);
         var row = Ui.HBox(8);
-        row.AddChild(Ui.Text(UiLanguage.T("Exchange a known spell:"), Ui.TextStyle.Small));
+        // An invoker trades an invocation for one of the same grade or lower (PRC8's "[Replace]").
+        bool invocation = plan.Spells.Any(p => p.Class == plan.SpellSwapClass && p.Kind == "invocation");
+        row.AddChild(Ui.Text(UiLanguage.T(invocation ? "Exchange a known invocation:" : "Exchange a known spell:"), Ui.TextStyle.Small));
         var forgetables = plan.SwappableSpells.Where(k => plan.SwapChoices.ContainsKey(k.Level))
             .OrderBy(k => k.Level).ThenBy(k => Model.SpellName(k.Spell)).ToList();
         var forget = new OptionButton { CustomMinimumSize = new Vector2(220, 0), Name = "SpellSwapForget" };
@@ -577,7 +612,7 @@ public sealed class LevelSteps
         int fi = forgetables.FindIndex(k => k.Spell == ch.SpellSwapForget);
         forget.Selected = fi + 1;
         var learn = new OptionButton { CustomMinimumSize = new Vector2(220, 0), Name = "SpellSwapLearn" };
-        learn.AddItem(UiLanguage.T("(choose the new spell)"));
+        learn.AddItem(UiLanguage.T(invocation ? "(choose the new invocation: same grade or lower)" : "(choose the new spell)"));
         var learnables = fi >= 0 ? plan.SwapChoices[forgetables[fi].Level].OrderBy(Model.SpellName).ToList() : new List<int>();
         foreach (var sp in learnables) learn.AddItem(Model.SpellName(sp));
         learn.Selected = learnables.IndexOf(ch.SpellSwapLearn) + 1;
@@ -602,7 +637,8 @@ public sealed class LevelSteps
         foreach (var err in plan.ErrorsFor("spell-swap")) col.AddChild(Ui.Text(err, Ui.TextStyle.Small));
         return col;
 
-        string SwapLabel(int level, int spell) => (level == 0 ? UiLanguage.T("Cantrip") : UiLanguage.F("Level {0}", level)) + "  " + Model.SpellName(spell);
+        string SwapLabel(int level, int spell) => (invocation ? UiLanguage.T(level switch { 1 => "Least invocation", 2 => "Lesser invocation", 3 => "Greater invocation", _ => "Dark invocation" })
+            : level == 0 ? UiLanguage.T("Cantrip") : UiLanguage.F("Level {0}", level)) + "  " + Model.SpellName(spell);
     }
 
     // ------------------------------------------------------------------ class options
@@ -613,6 +649,7 @@ public sealed class LevelSteps
         var plan = Plan();
         if (plan == null) return box;
         var ch = Choice();
+        if (plan.Variants.Count > 0) VariantCards(box, plan, ch);   // first: what a variant replaces decides the rest
         if (plan.PickDomains)
         {
             box.AddChild(Ui.Section("Domains  ·  choose two"));
@@ -669,6 +706,56 @@ public sealed class LevelSteps
         }
         if (!plan.HasOptions) box.AddChild(Ui.Text("No class options at this level.", Ui.TextStyle.Secondary));
         return box;
+    }
+
+    /// <summary>
+    /// Class variants, alternate class features and substitution levels (fork_variant): a card each, "replaces" under the name.
+    /// Several can be taken as long as they replace different features; a card that clashes with a taken one is greyed and says
+    /// which feature both want. A substitution level takes the place of this class level (only one of them).
+    /// </summary>
+    void VariantCards(VBoxContainer box, LevelPlanView plan, LevelChoice ch)
+    {
+        box.AddChild(Ui.Section("Class variants"));
+        var hint = Ui.Text("Variants that replace different features can be taken together; ones that replace the same feature can't.", Ui.TextStyle.Secondary);
+        hint.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        box.AddChild(hint);
+        bool Taken(LevelPlanView.VariantView v) => v.SubLevel ? ch.SubLevel == v.Label : ch.Variants.Contains(v.Label);
+        var cards = new List<(LevelPlanView.VariantView V, SelectCard Card)>();
+        void Refresh()
+        {
+            foreach (var (v, card) in cards)
+            {
+                bool taken = Taken(v);
+                string? why = null;
+                if (!taken)
+                    foreach (var (o, _) in cards)
+                        if (o != v && Taken(o) && v.ClashWith(o) is { } on) { why = UiLanguage.F("Can't be combined with {0}: both want {1}", o.Name, on); break; }
+                if (why == null && v.Blocked) why = UiLanguage.T("Clashes with a variant already taken");
+                card.Selected = taken;
+                card.Disabled = !taken && why != null;
+                string replaces = v.Replaces.Count > 0 ? UiLanguage.F("Replaces: {0}", string.Join(UiLanguage.T(", "), v.Replaces.Select(r => r.Name))) : "";
+                string kind = v.SubLevel ? UiLanguage.F("Substitution level for class level {0}", v.Level) : "";
+                card.SubtitleLabel!.Text = string.Join('\n', new[] { kind, replaces, why ?? "" }.Where(t => t.Length > 0));
+            }
+        }
+        foreach (var v in plan.Variants)
+        {
+            var card = SelectCard.Create(v.Name, " ", null, 0, pad: 10);
+            card.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+            card.TooltipText = v.Desc;
+            var shown = v;
+            card.Pressed += () =>
+            {
+                if (card.Disabled) return;
+                if (shown.SubLevel) ch.SubLevel = ch.SubLevel == shown.Label ? "" : shown.Label;
+                else if (!ch.Variants.Remove(shown.Label)) ch.Variants.Add(shown.Label);
+                Refresh();
+                Changed?.Invoke();
+            };
+            cards.Add((v, card));
+            box.AddChild(card);
+        }
+        Refresh();
     }
 
     static int LevelAdj(ChargenEntry e) => e.Raw.TryGetProperty("levelAdj", out var adj) ? adj.GetInt32() : 0;
@@ -867,4 +954,28 @@ public sealed class LevelSteps
         };
         return o;
     }
+
+    /// <summary>PRC8 祈唤／真名／暗影奥秘一组的标题：祈唤按等阶，真名按词典，奥秘按等级。</summary>
+    static string PrcKnownGroup(string kind, int key) => kind switch
+    {
+        "invocation" => key switch
+        {
+            1 => UiLanguage.T("Least invocations"), 2 => UiLanguage.T("Lesser invocations"),
+            3 => UiLanguage.T("Greater invocations"), 4 => UiLanguage.T("Dark invocations"), _ => UiLanguage.F("Grade {0}", key),
+        },
+        "utterance" => key switch
+        {
+            1 => UiLanguage.T("Lexicon of the Evolving Mind"), 2 => UiLanguage.T("Lexicon of the Crafted Tool"),
+            3 => UiLanguage.T("Lexicon of the Perfected Map"), _ => UiLanguage.F("Lexicon {0}", key),
+        },
+        _ => UiLanguage.F("Level {0} mysteries", key),
+    };
+
+    static string PrcKnownNote(LevelPlanView.SpellPickView pick, LevelChoice ch) => pick.Kind switch
+    {
+        "invocation" => UiLanguage.T("Each new invocation may be of a grade you had when you gained it (a higher one can hold a lower one); Extra Invocation's are below your highest grade."),
+        "utterance" => string.Join("  ·  ", pick.PerLevel.Where(k => k.Value > 0).Select(k => UiLanguage.F("{0}: {1} of {2}",
+            PrcKnownGroup("utterance", k.Key), ch.Spells.GetValueOrDefault(k.Key)?.Count ?? 0, k.Value))),
+        _ => UiLanguage.T("Mysteries of a level open once you know two of the level below (initiate from 7th, master from 13th shadowcaster level)."),
+    };
 }

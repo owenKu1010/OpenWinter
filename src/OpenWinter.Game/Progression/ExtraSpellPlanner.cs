@@ -1,4 +1,5 @@
 using OpenWinter.Game.Objects;
+using OpenWinter.Aurora.Formats;
 using OpenWinter.Game.Rules;
 
 namespace OpenWinter.Game.Progression;
@@ -168,8 +169,9 @@ public static partial class ProgressionRules
     }
 
     /// <summary>Takes the level's extra spells known and extra slots (<see cref="LevelApplier"/>), as the plan worked them out.</summary>
-    internal static void ApplyExtras(World w, Creature c, LevelChoice ch, LevelPlan plan, Action<CreatureClass, int, int> learn)
+    internal static ExtrasTaken ApplyExtras(World w, Creature c, LevelChoice ch, LevelPlan plan, Action<CreatureClass, int, int> learn)
     {
+        var taken = new ExtrasTaken();
         for (int i = 0; i < plan.ExtraSpellPicks.Count && i < ch.ExtraSpells.Count; i++)
         {
             var pick = plan.ExtraSpellPicks[i];
@@ -179,11 +181,39 @@ public static partial class ProgressionRules
             {
                 int l = pick.Choices.FirstOrDefault(k => k.Value.Contains(sp), new(-1, new())).Key;
                 if (l < 0) continue;
-                if (CreatureRules.SpellLevelFor(w, c, pick.LearnInto, sp) < 0) ForkSpellLists.RecordPicked(c, pick.LearnInto, sp, l);
+                bool off = CreatureRules.SpellLevelFor(w, c, pick.LearnInto, sp) < 0;
+                if (off) ForkSpellLists.RecordPicked(c, pick.LearnInto, sp, l);
                 learn(into, l, sp);
+                taken.Spells.Add((pick.LearnInto, sp, l, off));
             }
         }
         if (plan.ExtraSlots is { Target: >= 0 } xs)
-            ForkSpellLists.RecordSlots(c, ch.Class, xs.Target, ch.ExtraSlots.Where(l => l >= 0 && l <= xs.MaxLevel).Take(xs.Count));
+        {
+            bool first = ForkSpellLists.SlotTarget(c, ch.Class) < 0;
+            var levels = ch.ExtraSlots.Where(l => l >= 0 && l <= xs.MaxLevel).Take(xs.Count).ToList();
+            ForkSpellLists.RecordSlots(c, ch.Class, xs.Target, levels);
+            taken.SlotClass = xs.Target; taken.SlotRaiser = ch.Class; taken.SlotFirst = first; taken.Slots.AddRange(levels);
+        }
+        return taken;
+    }
+
+    /// <summary>What a level took by fork_spellpick and fork_extraslot, written on the level's history entry so taking the level back can give it back.</summary>
+    internal sealed class ExtrasTaken
+    {
+        public readonly List<(int Class, int Spell, int Level, bool Off)> Spells = new();
+        public int SlotClass = -1, SlotRaiser = -1;
+        public bool SlotFirst;
+        public readonly List<int> Slots = new();
+
+        public const string SpellsField = "OwExtraSpells", SlotClassField = "OwExtraSlotClass", SlotRaiserField = "OwExtraSlotRaiser", SlotFirstField = "OwExtraSlotFirst", SlotsField = "OwExtraSlots";
+
+        public void Write(GffStruct e)
+        {
+            if (Spells.Count > 0)
+                e.SetString(SpellsField, string.Join(" ", Spells.Select(s => $"{s.Class}:{s.Spell}:{s.Level}:{(s.Off ? 1 : 0)}")));
+            if (Slots.Count == 0) return;
+            e.SetInt(SlotClassField, SlotClass); e.SetInt(SlotRaiserField, SlotRaiser); e.SetInt(SlotFirstField, SlotFirst ? 1 : 0);
+            e.SetString(SlotsField, string.Join(" ", Slots));
+        }
     }
 }

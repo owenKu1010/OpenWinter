@@ -14,6 +14,8 @@ public enum BlowTraits
     Silver = 64, ColdIron = 128, Adamantine = 256, Bludgeoning = 512, Piercing = 1024, Slashing = 2048,
     /// <summary>Damage of a spell: no damage reduction stops it.</summary>
     Spell = 4096,
+    /// <summary>The attacker is not flying (request 393, E53): a reduction that "grounded" overcomes stops only a flier's blows.</summary>
+    Grounded = 8192,
 }
 
 /// <summary>
@@ -252,8 +254,10 @@ public static partial class ForkReduction
         if (enhancement >= 1) traits |= BlowTraits.Magic;
         if (enhancement >= 6) traits |= BlowTraits.Epic;
 
-        if (s.Unarmed) traits |= KiStrike(w, a.Attacker);
+        if (s.Unarmed) traits |= KiStrike(w, a.Attacker) | Fists(Combat.BrawlerRules.FistPower(w, a.Attacker));
         if (a.CreatureWeapon || s.Creature) traits |= Natural(w, a.Attacker);
+        // Only when a row of the table asks about it, so that the blows of every other game stay what they were.
+        if (!CreatureRules.IsFlying(a.Attacker) && List(w).Values.Any(v => v.Bypass.Names(BlowTraits.Grounded))) traits |= BlowTraits.Grounded;
         return traits;
     }
 
@@ -273,6 +277,9 @@ public static partial class ForkReduction
         MaterialSilver or MaterialAlchemicalSilver => BlowTraits.Silver,
         _ => 0,
     };
+
+    /// <summary>A brawler's fists count as a magic weapon, and from +6 as an epic one.</summary>
+    static BlowTraits Fists(int power) => (power >= 1 ? BlowTraits.Magic : 0) | (power >= 6 ? BlowTraits.Epic : 0);
 
     /// <summary>A monk's fists: magic at 4th level, lawful at 10th, adamantine at 16th; the feats count for whoever else has them.</summary>
     static BlowTraits KiStrike(World w, Creature c)
@@ -302,6 +309,7 @@ public static partial class ForkReduction
             foreach (var p in hide.Properties)
                 if (p.Valid && p.Type == IpReduction)
                     Add(Of(p) ?? Hide(w, c, w.Resources.TwoDA("iprp_soakcost").GetInt(p.CostTableValue, "Amount", 0))?.Bypass ?? FromPower(ItemPropertyRules.ProtectionPower(p.SubType)));
+        if (BaelnornRules.EmptyDice(w, c) > 0) traits |= BlowTraits.Magic;   // a Baelnorn's natural weapons are magic
         if (ForkDragons.DamageReduction(w, c) > 0) Add(ForkDragons.DamageReduction(w, c, 1) > 0 ? ReductionBypass.Epic : ReductionBypass.Magic);
         return traits;
     }
@@ -322,7 +330,7 @@ public static partial class ForkReduction
         if (o is not Creature c || (blow.Traits & BlowTraits.Spell) != 0) return 0;
         bool Has(int feat) => CreatureRules.HasFeat(w, c, feat, ignoreUses: true);
         int barbarian = CreatureRules.ClassLevel(c, NwRules.ClassBarbarian), defender = CreatureRules.ClassLevel(c, NwRules.ClassDwarvenDefender);
-        int epic = Has(FeatEpic9) ? 9 : Has(FeatEpic6) ? 6 : Has(FeatEpic3) ? 3 : 0;
+        int epic = Math.Max(Has(FeatEpic9) ? 9 : Has(FeatEpic6) ? 6 : Has(FeatEpic3) ? 3 : 0, Combat.BrawlerRules.Reduction(w, c));
         int ofDefender = defender >= 6 && (blow.Tabletop || Has(FeatDefender)) ? 3 + 3 * ((defender - 6) / 4) : 0;
         if (blow.Tabletop)
         {

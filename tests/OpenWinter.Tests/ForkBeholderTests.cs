@@ -166,6 +166,8 @@ public class ForkBeholderTests
         Assert.NotNull(ForkBeholder.StalkRefusal(w, pc, 1, pc.Position));                   // that level's stalk is used
         Assert.Null(ForkBeholder.StalkRefusal(w, pc, 2, pc.Position));
         Assert.True(ForkBeholder.Sang(w, pc));                                              // a verbal spell is sung
+        Assert.True(ForkBeholder.Silenced(w, pc, 0));                                       // and a creature that sang can't speak aloud (request 182)
+        Assert.False(ForkBeholder.Silenced(w, pc, 6));                                      // a tell or the party channel is not speech
         Assert.False(TurnEconomy.Used(pc, TurnEconomy.Standard));
         Assert.Equal(0, ForkBeholder.ArcUsed(w, pc, 0));                                    // a spell on itself bears nowhere
 
@@ -176,6 +178,7 @@ public class ForkBeholderTests
         ForkBeholder.NewRound(pc);
         Assert.Null(ForkBeholder.StalkRefusal(w, pc, 1, mark.Position));
         Assert.False(ForkBeholder.Sang(w, pc));
+        Assert.False(ForkBeholder.Silenced(w, pc, 0));
 
         Rays(w, pc.Race);                                                                   // a beholder owes an eye for each spell level
         int needed = ProgressionRules.MaxSpellLevel(w, Sorcerer, 6) + 1;
@@ -200,6 +203,12 @@ public class ForkBeholderTests
         Table(w, ForkBeholder.HandTable, $"   Label BaseItem\n0 Sword {Shortsword}\n");
         Assert.True(ForkBeholder.HandsMayUse(w, pc, new Item { BaseItem = Shortsword }));
         Assert.False(ForkBeholder.HandsMayUse(w, pc, new Item { BaseItem = Wand }));
+        // The no-hands rule asks the arcane hands by itself (request 187): the hook is wired by default.
+        Table(w, ForkBeholder.HandTable, "   Label BaseItem\n");
+        pc.Locals.Ints[ForkNoHands.Local] = 1;
+        Assert.True(ForkNoHands.MayUse(w, pc, new Item { BaseItem = Wand }));
+        Cells(w, "classes", (Sorcerer, "ForkArcaneHands", "0"));
+        Assert.False(ForkNoHands.MayUse(w, pc, new Item { BaseItem = Wand }));
     }
 
     [DataFact]
@@ -245,5 +254,54 @@ public class ForkBeholderTests
         Assert.Equal(xp - 10, pc.Experience);
         pc.Experience = CreatureRules.XPForLevel(w, pc.TotalLevel) + 5;                     // it may not pay itself down a level
         Assert.Equal("components", ForkPreCast.Check(w, pc, MageArmor, Sorcerer, 1, NwRules.MetaNone, pc.Id));
+    }
+
+    /// <summary>Request 363: a form that can't speak, gesture or handle materials, and the moon.</summary>
+    [DataFact]
+    public void AFormWithoutVoiceHandsOrMaterialsCastsOnlyWhatItNeedsNot()
+    {
+        var (f, w, pc) = Setup(); using var _ = f;
+        w.Module.Locals.Ints.Remove(SkillSystem.ClassicRulesVariable);
+        Table(w, SpellTable.ComponentTable, $"   Spell Gold XP\n0 {MageArmor} 500 0\n");
+        Assert.True(SpellTable.Verbal(w, MageArmor) && SpellTable.Somatic(w, MageArmor));
+        Assert.Null(ForkFormCasting.Lacking(w, pc, MageArmor, NwRules.MetaNone));
+        pc.Locals.Ints[ForkFormCasting.NoVerbal] = 1;
+        Assert.Equal("verbal", ForkFormCasting.Lacking(w, pc, MageArmor, NwRules.MetaNone));
+        Assert.Null(ForkFormCasting.Lacking(w, pc, MageArmor, NwRules.MetaSilent));         // silent: no voice needed
+        pc.Locals.Ints[ForkFormCasting.NoSomatic] = 1;
+        Assert.Equal("somatic", ForkFormCasting.Lacking(w, pc, MageArmor, NwRules.MetaSilent));
+        Assert.Null(ForkFormCasting.Lacking(w, pc, MageArmor, NwRules.MetaSilent | NwRules.MetaStill));
+        pc.Locals.Ints[ForkFormCasting.NoMaterial] = 1;
+        Assert.Equal("material", ForkFormCasting.Lacking(w, pc, MageArmor, NwRules.MetaSilent | NwRules.MetaStill));
+        if (ForkPreCast.On(w)) Assert.Equal("verbal", ForkPreCast.Check(w, pc, MageArmor, Sorcerer, 1, NwRules.MetaNone, pc.Id));
+        foreach (var k in new[] { ForkFormCasting.NoVerbal, ForkFormCasting.NoSomatic, ForkFormCasting.NoMaterial }) pc.Locals.Ints.Remove(k);
+        Assert.Null(ForkFormCasting.Lacking(w, pc, MageArmor, NwRules.MetaNone));
+    }
+
+    static void OnDay(World w, int day) { w.Clock.Year = 1372; w.Clock.Month = 1 + day / 28; w.Clock.Day = 1 + day % 28; }
+
+    [DataFact]
+    public void TheMoonWaxesAndWanesOverTheCycleAndIsFullForThreeDays()
+    {
+        var (f, w, _) = Setup(); using var _ = f;
+        var phases = new List<int>(); int full = 0;
+        for (int day = 0; day < 28; day++)
+        {
+            OnDay(w, day);
+            phases.Add(ForkMoon.Phase(w));
+            if (ForkMoon.IsFull(w)) { full++; Assert.Equal(ForkMoon.Full, ForkMoon.Phase(w)); }
+        }
+        Assert.Equal(3, full);
+        Assert.Equal(ForkMoon.New, phases[0]);
+        Assert.Equal(ForkMoon.Full, phases[14]);
+        Assert.Equal(Enumerable.Range(0, 8), phases.Distinct().OrderBy(p => p));
+        w.Module.Locals.Ints[ForkMoon.FullDaysLocal] = 1;
+        full = 0;
+        for (int day = 0; day < 28; day++) { OnDay(w, day); if (ForkMoon.IsFull(w)) full++; }
+        Assert.Equal(1, full);
+        w.Module.Locals.Ints[ForkMoon.CycleLocal] = 30;
+        OnDay(w, 25);
+        w.Module.Locals.Ints[ForkMoon.OffsetLocal] = (int)((30 - w.Clock.DayNumber % 30) % 30);                                     // the offset puts day 25 at the cycle's start: new moon
+        Assert.Equal(ForkMoon.New, ForkMoon.Phase(w));
     }
 }

@@ -35,7 +35,7 @@ public static class ForkSpellLists
 {
     public const string PickedLocal = "OW_SPELLPICK_", SlotLocal = "OW_EXTRASLOT_", SlotForLocal = "OW_EXTRASLOT_FOR_";
 
-    sealed record ListRow(int Feat, int Class, int MinLevel, int Spell, int Level, string To);
+    sealed record ListRow(int Feat, int Class, int MinLevel, int Spell, int Level, string To, bool Known = false);
 
     static readonly ConditionalWeakTable<TwoDA, ListRow[]> Rows = new();
     static readonly ConditionalWeakTable<string, Dictionary<int, int>> ParsedPicks = new();
@@ -53,7 +53,7 @@ public static class ForkSpellLists
             {
                 int spell = t.GetInt(r, "Spell", -1), level = t.GetInt(r, "SpellLevel", -1);
                 if (spell < 0 || level is < 0 or > 9) continue;
-                list.Add(new ListRow(t.GetInt(r, "Feat", -1), t.GetInt(r, "Class", -1), t.GetInt(r, "MinLevel", 1), spell, level, t.Get(r, "ToClass").Trim()));
+                list.Add(new ListRow(t.GetInt(r, "Feat", -1), t.GetInt(r, "Class", -1), t.GetInt(r, "MinLevel", 1), spell, level, t.Get(r, "ToClass").Trim(), t.GetInt(r, "Known", 0) != 0));
             }
             return list.ToArray();
         });
@@ -88,6 +88,31 @@ public static class ForkSpellLists
         foreach (var r in ListRows(w))
             if (r.Spell == spell && (best < 0 || r.Level < best) && RowOpen(w, c, r) && ToMatches(w, c, r.To, r.Class, cls)) best = r.Level;
         return best;
+    }
+
+    /// <summary>
+    /// fork_spelllist rows with Known 1 (request 380's E43): the spell is known as well as on the list. Puts into the creature's known
+    /// spells, for every class that keeps a list of them (a known-spells table, or a spellbook), each such spell its open rows put on
+    /// the class's list, at the level of the row; it takes no place of the table's. Done as a level is taken and whenever a script
+    /// asks (<see cref="GrantKnown"/>); a spell already known is left. Returns how many were added.
+    /// </summary>
+    public static int GrantKnown(World w, Creature c)
+    {
+        int added = 0;
+        var rows = ListRows(w).Where(r => r.Known && RowOpen(w, c, r)).ToList();
+        if (rows.Count == 0) return 0;
+        foreach (var cc in c.Classes)
+        {
+            if (cc.Level <= 0 || !Progression.ProgressionRules.HasKnownTable(w, cc.Class) && !Progression.ProgressionRules.HasSpellbook(w, cc.Class)) continue;
+            foreach (var r in rows.Where(r => ToMatches(w, c, r.To, r.Class, cc.Class)).GroupBy(r => r.Spell))
+            {
+                int level = r.Min(x => x.Level);
+                if (cc.KnownSpells.Any(l => l.Contains(r.Key))) continue;
+                cc.KnownSpells[level].Add(r.Key);
+                added++;
+            }
+        }
+        return added;
     }
 
     /// <summary>classes.2da ForkDomainList: how many domains make up the class's spell list (0: none, it has its own list).</summary>
@@ -182,6 +207,40 @@ public static class ForkSpellLists
         string key = SlotLocal + cls;
         string old = c.Locals.Strings.GetValueOrDefault(key) ?? "";
         c.Locals.Strings[key] = (old.Length > 0 ? old + " " : "") + string.Join(" ", add);
+    }
+
+    /// <summary>
+    /// Gives back what a level took by fork_spellpick and fork_extraslot (request 102): the spells learnt off the list
+    /// leave the class's known spells and its list, the extra slots go, and the class a first level fixed the slots to
+    /// is free again once none are left. Reads what <see cref="Progression.ProgressionRules.ExtrasTaken.Write"/> put on the level's history entry.
+    /// </summary>
+    public static void TakeBack(Creature c, Aurora.Formats.GffStruct entry)
+    {
+        if (entry.Has(Progression.ProgressionRules.ExtrasTaken.SpellsField))
+            foreach (var part in entry.GetString(Progression.ProgressionRules.ExtrasTaken.SpellsField).Split(' ', StringSplitOptions.RemoveEmptyEntries))
+                if (part.Split(':') is [var a, var b, var l, var off] && int.TryParse(a, out int cls) && int.TryParse(b, out int spell) && int.TryParse(l, out int level) && level is >= 0 and <= 9)
+                {
+                    c.Classes.FirstOrDefault(k => k.Class == cls)?.KnownSpells[level].Remove(spell);
+                    if (off == "1") Unpick(c, cls, spell);
+                }
+        if (!entry.Has(Progression.ProgressionRules.ExtrasTaken.SlotsField)) return;
+        int target = (int)entry.GetInt(Progression.ProgressionRules.ExtrasTaken.SlotClassField, -1);
+        var remaining = ChosenSlotLevels(c, target).ToList();
+        foreach (var part in entry.GetString(Progression.ProgressionRules.ExtrasTaken.SlotsField).Split(' ', StringSplitOptions.RemoveEmptyEntries))
+            if (int.TryParse(part, out int lvl)) remaining.Remove(lvl);
+        string key = SlotLocal + target;
+        if (remaining.Count > 0) c.Locals.Strings[key] = string.Join(" ", remaining.Select(l => l.ToString(CultureInfo.InvariantCulture)));
+        else c.Locals.Strings.Remove(key);
+        if (entry.GetInt(Progression.ProgressionRules.ExtrasTaken.SlotFirstField) != 0)
+            c.Locals.Ints.Remove(SlotForLocal + (int)entry.GetInt(Progression.ProgressionRules.ExtrasTaken.SlotRaiserField, -1));
+    }
+
+    static void Unpick(Creature c, int cls, int spell)
+    {
+        string key = PickedLocal + cls;
+        if (!c.Locals.Strings.TryGetValue(key, out var old)) return;
+        var kept = old.Split(' ', StringSplitOptions.RemoveEmptyEntries).Where(p => !p.StartsWith(spell.ToString(CultureInfo.InvariantCulture) + ":", StringComparison.Ordinal)).ToList();
+        if (kept.Count > 0) c.Locals.Strings[key] = string.Join(" ", kept); else c.Locals.Strings.Remove(key);
     }
 
     /// <summary>The class a raising class's extra slots were fixed to, or -1.</summary>

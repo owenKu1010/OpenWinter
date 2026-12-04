@@ -68,7 +68,7 @@ static class CreatureStatFunctions
     {
         null => 1,
         Door d => d.CurrentHitPoints <= 0 ? 1 : 0,
-        _ => Cr(c, 0) is { } cr && (cr.IsDead || cr.CurrentHitPoints <= 0) ? 1 : 0,
+        _ => Cr(c, 0) is { } cr && (cr.IsDead || cr.CurrentHitPoints <= 0 && cr.Ferocious?.Invoke(cr) != true) ? 1 : 0,
     };
 
     [NwFunc("GetLastDamager")] static object? LastDamager(Call c) => c.Obj(0)?.LastDamager ?? GameObject.InvalidId;
