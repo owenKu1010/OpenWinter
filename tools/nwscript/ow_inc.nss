@@ -206,6 +206,10 @@ void OW_PanelNotify(object oPC, string sPanel, string sJson);
 int OW_MoonPhase();
 // TRUE on a full-moon day (three game days by default, the module int OW_MOON_FULL_DAYS).
 int OW_IsFullMoon();
+// TRUE during a full-moon night: after dusk until dawn of a full-moon day (the night belongs to the day it starts on).
+// The module is told when one starts and ends: the module string OW_ON_MOON_NIGHT names a script run then, with the module
+// as OBJECT_SELF; the module int OW_MOON_NIGHT is 1 in a full-moon night. PnP only.
+int OW_IsFullMoonNight();
 
 // 0 the old engine's grapple is in use (ask it), 1 in no grapple, 2 grappling, 3 holding someone pinned, 4 pinned.
 const int OW_GRAPPLE_NONE = 1;
@@ -809,6 +813,12 @@ int OW_MoonPhase()
 int OW_IsFullMoon()
 {
     NWNXCall("NWNX_OpenWinter", "FullMoon");
+    return NWNXPopInt();
+}
+
+int OW_IsFullMoonNight()
+{
+    NWNXCall("NWNX_OpenWinter", "FullMoonNight");
     return NWNXPopInt();
 }
 
