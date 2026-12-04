@@ -214,7 +214,7 @@ public partial class DmBoard : UiTheme.Window
         if (_target != 0 && Session.Objects.TryGetValue(_target, out var v))
         {
             string name = v.DisplayName.Length > 0 ? v.DisplayName : $"#{_target:x}";
-            _targetLabel.Text = $"目標：{name}（{KindName(_kind)}）";
+            _targetLabel.Text = UiLanguage.F("目標：{0}（{1}）", name, KindName(_kind));
             _targetLabel.AddThemeColorOverride("font_color", Palette.Text);
         }
         else
@@ -225,7 +225,7 @@ public partial class DmBoard : UiTheme.Window
         }
     }
 
-    static string KindName(ObjectKind kind) => kind switch
+    static string KindName(ObjectKind kind) => UiLanguage.T(kind switch
     {
         ObjectKind.Creature => "生物",
         ObjectKind.Item => "物品",
@@ -236,7 +236,7 @@ public partial class DmBoard : UiTheme.Window
         ObjectKind.Store => "商店",
         ObjectKind.Encounter => "遭遇",
         _ => kind.ToString(),
-    };
+    });
 
     // ------------------------------------------------------------------ 分頁
 
@@ -346,7 +346,7 @@ public partial class DmBoard : UiTheme.Window
         var chat = Grid(3);
         chat.AddChild(Btn("禁言", () => Act(new { action = "mute", target = _target }), "擋掉目標玩家的聊天（只對玩家）", player));
         chat.AddChild(Btn("解禁", () => Act(new { action = "unmute", target = _target }), "恢復目標玩家的聊天（只對玩家）", player));
-        chat.AddChild(Btn("踢出…", () => Prompt.Ask("踢出玩家", "理由：", "被城主移出遊戲。",
+        chat.AddChild(Btn("踢出…", () => Prompt.Ask("踢出玩家", "理由：", UiLanguage.T("被城主移出遊戲。"),
             r => Act(new { action = "boot", target = _target, reason = r })), "斷線並顯示理由（只對玩家）", player));
         _page.AddChild(chat);
 
@@ -384,7 +384,7 @@ public partial class DmBoard : UiTheme.Window
         else
         {
             Note(sel is { } only
-                ? $"目前藍圖：{only.Name}（{only.Kind}／{only.ResRef}）——這個類型沒有模型可看。"
+                ? UiLanguage.F("目前藍圖：{0}（{1}／{2}）——這個類型沒有模型可看。", only.Name, only.Kind, only.ResRef)
                 : "目前沒有選取藍圖：按上方「瀏覽物品」「瀏覽可放置物」或「瀏覽生物」，選中就會在這裡畫出模型。");
         }
 
@@ -396,7 +396,7 @@ public partial class DmBoard : UiTheme.Window
 
         Sec("給物與取物");
         var give = Grid(3);
-        give.AddChild(Btn(sel is { } s2 ? $"把「{s2.Name}」給目標" : "把目前藍圖給目標",
+        give.AddChild(Btn(sel is { } s2 ? UiLanguage.F("把「{0}」給目標", s2.Name) : "把目前藍圖給目標",
             () =>
             {
                 if (Creator.Selected is not { } s) return;
@@ -461,7 +461,7 @@ public partial class DmBoard : UiTheme.Window
         if (_groundLabel == null) return;
         bool has = Interaction.GroundPosition != null;
         _groundLabel.Text = has
-            ? $"游標下地面：{Rendering.Convert.N(Interaction.GroundPosition!.Value)}"
+            ? UiLanguage.F("游標下地面：{0}", Rendering.Convert.N(Interaction.GroundPosition!.Value))
             : "把游標移到地面上，才會取得落點。";
         if (_jumpMe != null) _jumpMe.Disabled = !has;
         if (_jumpAll != null) _jumpAll.Disabled = !has;
@@ -522,7 +522,7 @@ public partial class DmBoard : UiTheme.Window
             int now = (int)area.ClockMinutes % (24 * 60);
             _hourOfDay = now / 60;
             _minuteOfHour = now % 60;
-            _page.AddChild(UiTheme.Label($"目前遊戲時刻：{_hourOfDay:00}:{_minuteOfHour:00}", 14, UiTheme.Muted));
+            _page.AddChild(UiTheme.Label(UiLanguage.F("目前遊戲時刻：{0:00}:{1:00}", _hourOfDay, _minuteOfHour), 14, UiTheme.Muted));
         }
         var row = Ui.HBox(8);
         row.AddChild(UiTheme.Label("時", 15));
@@ -621,7 +621,7 @@ public partial class DmBoard : UiTheme.Window
                 Act(new { action = muted ? "unmute" : "mute", target = id });
                 RefreshPlayers();
             }));
-            row.AddChild(RowBtn("踢出…", () => Prompt.Ask("踢出玩家", "理由：", "被城主移出遊戲。", r =>
+            row.AddChild(RowBtn("踢出…", () => Prompt.Ask("踢出玩家", "理由：", UiLanguage.T("被城主移出遊戲。"), r =>
             {
                 Act(new { action = "boot", target = id, reason = r });
                 RefreshPlayers();

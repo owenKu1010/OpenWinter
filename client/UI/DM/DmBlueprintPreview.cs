@@ -307,7 +307,7 @@ public partial class DmBlueprintPreview : VBoxContainer
         _camera.Position = new Vector3(0, size.Y * 0.22f, dist);
         _camera.LookAt(Vector3.Zero);
         if (_lamp != null) _lamp.OmniRange = Mathf.Max(Mathf.Max(size.X, size.Y), 0.01f) * 2.4f;
-        _measure.Text = $"{size.X:0.00} × {size.Y:0.00} × {size.Z:0.00}（模型座標，公尺）";
+        _measure.Text = UiLanguage.F("{0:0.00} × {1:0.00} × {2:0.00}（模型座標，公尺）", size.X, size.Y, size.Z);
     }
 
     static void Collect(Node3D node, Transform3D parent, ref Aabb? all)
