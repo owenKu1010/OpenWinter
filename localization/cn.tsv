@@ -5809,3 +5809,5 @@ Casts normally	施法照常
 A change takes a standard action.	变身是一个标准动作。
 A form larger than you ruins what you wear.	比你大的形态会撑破你穿的衣甲。
 If you fail to return to human shape, you stay as you are until dawn.	变回人形失败的话，要到天亮才能再变。
+Start as Dungeon Master (DM tools, Ctrl+D)	以城主身份开始（城主工具，Ctrl+D）
+The same as starting with --dm: you play as a Dungeon Master with the DM toolbar and the DM board.	相当于用 --dm 启动：你以城主身份游玩，带城主工具栏和城主工具台。

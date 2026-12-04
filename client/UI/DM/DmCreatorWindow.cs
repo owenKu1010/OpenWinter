@@ -81,7 +81,7 @@ public partial class DmCreatorWindow : UiTheme.Window
             _preview.Visible = false;
             side.AddChild(_preview);
         }
-        var hint = UiTheme.Label("物品與可放置物會顯示模型；其他藍圖沒有模型可看。", 12, UiTheme.Muted);
+        var hint = UiTheme.Label("物品、可放置物與生物會顯示模型；其他藍圖沒有模型可看。", 12, UiTheme.Muted);
         hint.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         side.AddChild(hint);
 

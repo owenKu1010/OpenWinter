@@ -30,6 +30,8 @@ public partial class DmBoard : UiTheme.Window
     public DmExamineWindow Examine = null!;
     /// <summary>共用的單行輸入框（數量、等級、踢出理由、效果列號）。</summary>
     public DmPrompt Prompt = null!;
+    /// <summary>玩家／Limbo 名單的共用快取（分頁就地渲染、判斷目標是不是玩家都讀它）。</summary>
+    public DmLists Lists = null!;
 
     /// <summary>分類（左側）。Key 只用於內部切換，Title 是介面文字。</summary>
     static readonly (string Key, string Title, string Tip)[] Tabs =
@@ -53,9 +55,20 @@ public partial class DmBoard : UiTheme.Window
     Button? _jumpMe, _jumpAll, _vfxGround, _placeHere;
     Label? _groundLabel;
     int _hourOfDay = 12, _minuteOfHour;
+    /// <summary>物品分頁的藍圖預覽：整個工具台只建一個，換分頁只是搬進搬出，不重建模型。</summary>
+    DmBlueprintPreview? _preview;
+    (string Kind, string ResRef, string Name)? _shownBlueprint;
+    static readonly StyleBoxFlat FocusRing = MakeFocusRing();
+
+    static StyleBoxFlat MakeFocusRing() => new()
+    {
+        BgColor = Colors.Transparent, BorderColor = UiTheme.Title,
+        BorderWidthLeft = 2, BorderWidthRight = 2, BorderWidthTop = 2, BorderWidthBottom = 2,
+        CornerRadiusTopLeft = 3, CornerRadiusTopRight = 3, CornerRadiusBottomLeft = 3, CornerRadiusBottomRight = 3,
+    };
 
     public static DmBoard Create(ClientSession session, Interaction interaction, DmCreatorWindow creator,
-        DmExamineWindow examine, DmPrompt prompt)
+        DmExamineWindow examine, DmPrompt prompt, DmLists lists)
     {
         var w = Create<DmBoard>("城主工具台", new Vector2(780, 560));
         w.Session = session;
@@ -63,6 +76,7 @@ public partial class DmBoard : UiTheme.Window
         w.Creator = creator;
         w.Examine = examine;
         w.Prompt = prompt;
+        w.Lists = lists;
         w.AnchorLeft = w.AnchorRight = 0.5f;
         w.OffsetLeft = -390; w.OffsetRight = 390; w.OffsetTop = 56;
         w.AddResizeHandle();
@@ -98,8 +112,9 @@ public partial class DmBoard : UiTheme.Window
             var b = new Button
             {
                 Text = title, TooltipText = tip, ToggleMode = true, ButtonGroup = group,
-                FocusMode = FocusModeEnum.None, Alignment = HorizontalAlignment.Left, ButtonPressed = key == _tab,
+                FocusMode = FocusModeEnum.All, Alignment = HorizontalAlignment.Left, ButtonPressed = key == _tab,
             };
+            b.AddThemeStyleboxOverride("focus", FocusRing);
             b.Pressed += () => Show(key);
             _tabButtons[key] = b;
             left.AddChild(b);
@@ -116,7 +131,8 @@ public partial class DmBoard : UiTheme.Window
         _page.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         scroll.AddChild(_page);
 
-        Session.NotifyReceived += OnNotify;
+        Lists.PlayersChanged += OnPlayersChanged;
+        Lists.LimboChanged += OnLimboChanged;
         RefreshTargetLabel();
     }
 
@@ -136,19 +152,41 @@ public partial class DmBoard : UiTheme.Window
         Visible = true;
         if (_target == 0 && Interaction.Hovered is { } h) SetTarget(h.ObjectId, h.Kind);
         RefreshTargetLabel();
+        Lists.Request("dm-players");
         Rebuild();
+    }
+
+    public override void _ExitTree()
+    {
+        if (_preview != null && IsInstanceValid(_preview) && _preview.GetParent() == null) _preview.QueueFree();
+    }
+
+    /// <summary>收起時放掉鍵盤焦點，免得按 Space／Enter 時還按到面板上的鈕。</summary>
+    public override void _Notification(int what)
+    {
+        base._Notification(what);
+        if (what == NotificationVisibilityChanged && !Visible && GetViewport()?.GuiGetFocusOwner() is { } owner && IsAncestorOf(owner))
+            owner.ReleaseFocus();
     }
 
     public void Show(string tab)
     {
         _tab = tab;
+        if (_tabButtons.TryGetValue(tab, out var b)) b.ButtonPressed = true;
         Rebuild();
     }
 
     public override void _Process(double delta)
     {
-        if (!Visible || _tab != "area") return;
-        UpdateGround();
+        if (!Visible) return;
+
+        // 目標被摧毀、進了 Limbo、離開區域：Session.Objects 裡找不到就放掉，別讓按鈕指向已消失的 Id。
+        if (_target != 0 && !Session.Objects.ContainsKey(_target)) SetTarget(0, ObjectKind.Creature);
+
+        // 在創造者裡換選了藍圖：物品分頁自己跟上，不必手動重新整理。
+        if (_tab == "item" && Creator.Selected != _shownBlueprint) Rebuild();
+
+        if (_tab is "area" or "item") UpdateGround();
     }
 
     // ------------------------------------------------------------------ 目標
@@ -159,11 +197,15 @@ public partial class DmBoard : UiTheme.Window
         else ChatFeedback("游標下沒有物件。");
     }
 
+    /// <summary>直接把某物件釘成目標（截圖腳本用）。</summary>
+    public void Pin(uint id, ObjectKind kind) => SetTarget(id, kind);
+
     void SetTarget(uint id, ObjectKind kind)
     {
         _target = id;
         _kind = kind;
         RefreshTargetLabel();
+        if (id != 0 && kind == ObjectKind.Creature && Visible) Lists.Request("dm-players");
         if (Visible) Rebuild();
     }
 
@@ -207,7 +249,7 @@ public partial class DmBoard : UiTheme.Window
         foreach (var child in _page.GetChildren())
         {
             _page.RemoveChild(child);
-            child.QueueFree();
+            if (child != _preview) child.QueueFree();
         }
         if (!Visible) return;
         RefreshTargetLabel();
@@ -227,7 +269,9 @@ public partial class DmBoard : UiTheme.Window
     void BuildCreature()
     {
         bool has = _target != 0;
-        bool pc = has && _kind == ObjectKind.Creature;
+        bool creature = has && _kind == ObjectKind.Creature;
+        // 禁言／解禁／踢出只對玩家角色有意義；玩家也是 Creature，所以用 dm-players 名單分辨（名單還沒到之前先不亮）。
+        bool player = creature && Lists.IsPlayer(_target);
 
         Sec("城主本人");
         var self = Ui.HBox(6);
@@ -239,40 +283,41 @@ public partial class DmBoard : UiTheme.Window
         Sec("目標：生命與狀態");
         var life = Grid(3);
         life.AddChild(Btn("治療", () => Act(new { action = "heal", target = _target }), "回滿生命；屍體會先復活", has));
-        life.AddChild(Btn("殺死", () => Act(new { action = "kill", target = _target }), "劇情與不死生物由服務端擋下", has));
-        life.AddChild(Btn("強制休息", () => Act(new { action = "rest", target = _target }), "讓目標休息（回滿法術）", pc));
+        life.AddChild(Btn("殺死", () => Confirm("殺死目標", "確定要殺死目前的目標嗎？", "殺死", () => Act(new { action = "kill", target = _target })), "劇情與不死生物由服務端擋下", has));
+        life.AddChild(Btn("強制休息", () => Act(new { action = "rest", target = _target }), "讓目標休息（回滿法術）", creature));
         life.AddChild(Btn("切換無敵", () => Act(new { action = "invulnerable", target = _target }), "切換 plot 旗標：腳本與傷害都不再影響它", has));
-        life.AddChild(Btn("切換不死", () => Act(new { action = "immortal", target = _target }), "會受傷，但不會低於 1 點生命", pc));
-        life.AddChild(Btn("切換 AI", () => Act(new { action = "ai", target = _target }), "關掉 AI 後它站著不動", pc));
+        life.AddChild(Btn("切換不死", () => Act(new { action = "immortal", target = _target }), "會受傷，但不會低於 1 點生命", creature));
+        life.AddChild(Btn("切換 AI", () => Act(new { action = "ai", target = _target }), "關掉 AI 後它站著不動", creature));
         _page.AddChild(life);
 
         Sec("目標：移動與歸屬");
         var move = Grid(3);
         move.AddChild(Btn("我過去", () => Act(new { action = "goto", target = _target }), "城主跳到目標旁邊", has));
         move.AddChild(Btn("召喚到此", () => Act(new { action = "summon", target = _target }), "把目標拉到城主身邊", has));
-        move.AddChild(Btn("附身", () => Act(new { action = "possess", target = _target }), "用目標的身體行動（只能附身生物）", pc));
+        move.AddChild(Btn("附身", () => Act(new { action = "possess", target = _target }), "用目標的身體行動（只能附身生物）", creature));
         move.AddChild(Btn("送入 Limbo", () => Act(new { action = "limbo", target = _target }), "把目標移出世界，之後可在「區域」帶回", has));
-        move.AddChild(Btn("摧毀", () => Act(new { action = "destroy", target = _target }), "永久刪除（玩家與城主化身由服務端擋下）", has));
+        move.AddChild(Btn("摧毀", () => Confirm("摧毀目標", "摧毀是永久刪除，無法復原（送入 Limbo 才找得回來）。確定嗎？", "摧毀", () => Act(new { action = "destroy", target = _target })), "永久刪除（玩家與城主化身由服務端擋下）", has));
         _page.AddChild(move);
 
         Sec("目標：給予");
         var give = Grid(3);
         give.AddChild(Btn("給經驗…", () => Ask("給經驗", "經驗值（負數收回）：", "1000",
-            n => Act(new { action = "give-xp", target = _target, amount = n })), "CreatureRules.GiveXP／SetXP", pc));
+            n => Act(new { action = "give-xp", target = _target, amount = n })), "CreatureRules.GiveXP／SetXP", creature));
         give.AddChild(Btn("給等級…", () => Ask("給等級", "等級增減（負數降級）：", "1",
-            n => Act(new { action = "give-level", target = _target, amount = n })), "直接改寫成該等級所需的經驗值", pc));
+            n => Act(new { action = "give-level", target = _target, amount = n })), "直接改寫成該等級所需的經驗值", creature));
         give.AddChild(Btn("給金幣…", () => Ask("給金幣", "金幣（負數收回）：", "100",
-            n => Act(new { action = "give-gold", target = _target, amount = n })), "加入目標的金幣", pc));
+            n => Act(new { action = "give-gold", target = _target, amount = n })), "加入目標的金幣", creature));
         _page.AddChild(give);
 
         Sec("目標：聊天與連線");
         var chat = Grid(3);
-        chat.AddChild(Btn("禁言", () => Act(new { action = "mute", target = _target }), "擋掉目標玩家的聊天", pc));
-        chat.AddChild(Btn("解禁", () => Act(new { action = "unmute", target = _target }), "恢復目標玩家的聊天", pc));
+        chat.AddChild(Btn("禁言", () => Act(new { action = "mute", target = _target }), "擋掉目標玩家的聊天（只對玩家）", player));
+        chat.AddChild(Btn("解禁", () => Act(new { action = "unmute", target = _target }), "恢復目標玩家的聊天（只對玩家）", player));
         chat.AddChild(Btn("踢出…", () => Prompt.Ask("踢出玩家", "理由：", "被城主移出遊戲。",
-            r => Act(new { action = "boot", target = _target, reason = r })), "斷線並顯示理由", pc));
+            r => Act(new { action = "boot", target = _target, reason = r })), "斷線並顯示理由（只對玩家）", player));
         _page.AddChild(chat);
 
+        if (creature && !player) Note("目標是 NPC：禁言、解禁、踢出只對玩家角色開放。");
         Note("找不到對應服務端能力（未做）：改陣營／聲望、改外觀或體型、改屬性值、直接編輯 tag 與本地變數。");
     }
 
@@ -292,23 +337,29 @@ public partial class DmBoard : UiTheme.Window
         blue.AddChild(Btn("瀏覽生物", () => Creator.Open("creature"), "生物藍圖：分類樹、搜尋，選中就在右邊畫出人形與裝備"));
         _page.AddChild(blue);
 
+        _shownBlueprint = sel;
         if (sel is { } s1 && showable && Session.Content is { } content)
         {
-            var preview = DmBlueprintPreview.Make(content);
-            preview.CustomMinimumSize = new Vector2(0, 220);
-            _page.AddChild(preview);
-            preview.Show(s1.Kind, s1.ResRef, s1.Name);
-            _page.AddChild(Btn("重新整理預覽", Rebuild, "在創造者裡換了選取藍圖之後按一下"));
+            if (_preview == null || !IsInstanceValid(_preview))
+            {
+                _preview = DmBlueprintPreview.Make(content);
+                _preview.CustomMinimumSize = new Vector2(0, 220);
+            }
+            _page.AddChild(_preview);
+            _preview.Show(s1.Kind, s1.ResRef, s1.Name);
         }
         else
         {
             Note(sel is { } only
                 ? $"目前藍圖：{only.Name}（{only.Kind}／{only.ResRef}）——這個類型沒有模型可看。"
-                : "目前沒有選取藍圖：按上方「瀏覽物品」或「瀏覽可放置物」，選中就會在這裡畫出模型。");
+                : "目前沒有選取藍圖：按上方「瀏覽物品」「瀏覽可放置物」或「瀏覽生物」，選中就會在這裡畫出模型。");
         }
 
-        _placeHere = Btn("放置藍圖到游標落點", PlaceHere, "dm-spawn：在游標指到的地面建立藍圖", sel != null);
+        _groundLabel = UiTheme.Label("", 14, UiTheme.Muted);
+        _page.AddChild(_groundLabel);
+        _placeHere = Btn("放置藍圖到游標落點", PlaceHere, "dm-spawn：在游標指到的地面建立藍圖", false);
         _page.AddChild(_placeHere);
+        UpdateGround();
 
         Sec("給物與取物");
         var give = Grid(2);
@@ -353,11 +404,12 @@ public partial class DmBoard : UiTheme.Window
 
         Sec("Limbo");
         var top = Ui.HBox(6);
-        top.AddChild(Btn("重新整理", () => Session.Request("dm-limbo", new { }), "dm-limbo"));
+        top.AddChild(Btn("重新整理", () => Lists.Request("dm-limbo", true), "dm-limbo"));
         _page.AddChild(top);
         _limbo = Ui.VBox(4);
         _page.AddChild(_limbo);
-        Session.Request("dm-limbo", new { });
+        if (Lists.Limbo is { } cached) FillLimbo(cached);
+        Lists.Request("dm-limbo");
 
         UpdateGround();
         Note("找不到對應服務端能力（未做）：重新載入區域、切換區域晝夜環境、建立／刪除區域。");
@@ -374,6 +426,7 @@ public partial class DmBoard : UiTheme.Window
         if (_jumpAll != null) _jumpAll.Disabled = !has;
         if (_vfxGround != null) _vfxGround.Disabled = !has;
         if (_placeHere != null) _placeHere.Disabled = !has || Creator.Selected == null;
+        if (_tab == "item" && _groundLabel != null && !has) _groundLabel.Text = "把游標移到地面上，才能放置藍圖。";
     }
 
     void JumpMe()
@@ -409,6 +462,14 @@ public partial class DmBoard : UiTheme.Window
     void BuildTime()
     {
         Sec("時刻");
+        // 欄位預設帶入目前遊戲時刻，城主只要微調；不必每次從 12:00 開始撥。
+        if (Session.Area is { } area)
+        {
+            int now = (int)area.ClockMinutes % (24 * 60);
+            _hourOfDay = now / 60;
+            _minuteOfHour = now % 60;
+            _page.AddChild(UiTheme.Label($"目前遊戲時刻：{_hourOfDay:00}:{_minuteOfHour:00}", 14, UiTheme.Muted));
+        }
         var row = Ui.HBox(8);
         row.AddChild(UiTheme.Label("時", 15));
         var hour = new SpinBox { MinValue = 0, MaxValue = 23, Value = _hourOfDay, CustomMinimumSize = new Vector2(84, 0) };
@@ -441,11 +502,12 @@ public partial class DmBoard : UiTheme.Window
     {
         Sec("連線玩家");
         var top = Ui.HBox(6);
-        top.AddChild(Btn("重新整理", () => Session.Request("dm-players", new { }), "dm-players"));
+        top.AddChild(Btn("重新整理", () => Lists.Request("dm-players", true), "dm-players"));
         _page.AddChild(top);
         _players = Ui.VBox(4);
         _page.AddChild(_players);
-        Session.Request("dm-players", new { });
+        if (Lists.Players is { } cached) FillPlayers(cached);
+        Lists.Request("dm-players");
         Note("單一玩家移動：召喚是「把他拉到城主身邊」；服務端沒有「把某人送到某座標」，全班可用「區域」的分頁。");
     }
 
@@ -473,24 +535,25 @@ public partial class DmBoard : UiTheme.Window
                 + $"  {e.GetProperty("area").GetString()}{(muted ? "  · 已禁言" : "")}", 14);
             label.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             label.ClipText = true;
+            label.CustomMinimumSize = new Vector2(180, 0);
             row.AddChild(label);
-            row.AddChild(Btn("前往", () => { Act(new { action = "goto", target = id }); RefreshPlayers(); }));
-            row.AddChild(Btn("召喚", () => { Act(new { action = "summon", target = id }); }));
-            row.AddChild(Btn(muted ? "解禁" : "禁言", () =>
+            row.AddChild(RowBtn("前往", () => { Act(new { action = "goto", target = id }); RefreshPlayers(); }));
+            row.AddChild(RowBtn("召喚", () => { Act(new { action = "summon", target = id }); }));
+            row.AddChild(RowBtn(muted ? "解禁" : "禁言", () =>
             {
                 Act(new { action = muted ? "unmute" : "mute", target = id });
                 RefreshPlayers();
             }));
-            row.AddChild(Btn("踢出", () =>
+            row.AddChild(RowBtn("踢出…", () => Prompt.Ask("踢出玩家", "理由：", "被城主移出遊戲。", r =>
             {
-                Act(new { action = "boot", target = id, reason = "被城主移出遊戲。" });
+                Act(new { action = "boot", target = id, reason = r });
                 RefreshPlayers();
-            }));
+            })));
             _players.AddChild(row);
         }
     }
 
-    void RefreshPlayers() => Session.Request("dm-players", new { });
+    void RefreshPlayers() => Lists.Request("dm-players", true);
 
     void FillLimbo(JsonElement list)
     {
@@ -512,13 +575,14 @@ public partial class DmBoard : UiTheme.Window
             var label = UiTheme.Label(e.GetProperty("name").GetString() ?? "", 14);
             label.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             label.ClipText = true;
+            label.CustomMinimumSize = new Vector2(180, 0);
             row.AddChild(label);
-            row.AddChild(Btn("帶回身邊", () =>
+            row.AddChild(RowBtn("帶回身邊", () =>
             {
                 Act(new { action = "from-limbo", target = id });
-                Session.Request("dm-limbo", new { });
+                Lists.Request("dm-limbo", true);
             }));
-            row.AddChild(Btn("檢視", () => Examine.Examine(id)));
+            row.AddChild(RowBtn("檢視", () => Examine.Examine(id)));
             _limbo.AddChild(row);
         }
     }
@@ -552,18 +616,16 @@ public partial class DmBoard : UiTheme.Window
 
     // ------------------------------------------------------------------ 通知
 
-    void OnNotify(NotifyMessage m)
+    void OnPlayersChanged()
     {
         if (!Visible) return;
-        switch (m.Kind)
-        {
-            case "dm-players" when _tab == "players":
-                FillPlayers(JsonDocument.Parse(m.Json).RootElement.GetProperty("players"));
-                break;
-            case "dm-limbo" when _tab == "area":
-                FillLimbo(JsonDocument.Parse(m.Json).RootElement.GetProperty("creatures"));
-                break;
-        }
+        if (_tab == "players" && _players != null) FillPlayers(Lists.Players!.Value);
+        else if (_tab == "creature") Rebuild(); // 名單到了，禁言／踢出才知道要不要亮
+    }
+
+    void OnLimboChanged()
+    {
+        if (Visible && _tab == "area" && _limbo != null) FillLimbo(Lists.Limbo!.Value);
     }
 
     // ------------------------------------------------------------------ 小工具
@@ -585,20 +647,33 @@ public partial class DmBoard : UiTheme.Window
         return g;
     }
 
+    /// <summary>名單列尾端的小鈕：不撐開，名字才有地方。</summary>
+    static Button RowBtn(string caption, Action pressed)
+    {
+        var b = Btn(caption, pressed);
+        b.SizeFlagsHorizontal = SizeFlags.ShrinkEnd;
+        return b;
+    }
+
     static Button Btn(string caption, Action pressed, string? tip = null, bool enabled = true)
     {
         var b = new Button
         {
-            Text = caption, FocusMode = FocusModeEnum.None, Disabled = !enabled,
+            Text = caption, FocusMode = FocusModeEnum.All, Disabled = !enabled,
             SizeFlagsHorizontal = SizeFlags.ExpandFill,
         };
         if (tip != null) b.TooltipText = tip;
+        b.AddThemeStyleboxOverride("focus", FocusRing);
         b.Pressed += pressed;
         return b;
     }
 
     void Ask(string title, string text, string initial, Action<int> done) =>
         Prompt.Ask(title, text, initial, v => { if (int.TryParse(v.Trim(), out var n)) done(n); });
+
+    /// <summary>不可逆的動作（殺死、摧毀）先問一次；疊在工具台上，Enter 確認、Esc 取消。</summary>
+    void Confirm(string title, string message, string confirmText, Action confirm) =>
+        ConfirmOverlay.Show(this, title, message, confirmText, confirm, danger: true);
 
     void Act(object payload) => Session.Request("dm-action", payload);
 
