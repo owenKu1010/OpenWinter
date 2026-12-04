@@ -1,6 +1,7 @@
 using System.Text;
 using OpenWinter.Aurora.Resources;
 using OpenWinter.Game;
+using OpenWinter.Game.Combat;
 using OpenWinter.Game.Objects;
 using OpenWinter.Game.Persistence;
 using OpenWinter.Game.Rules;
@@ -77,6 +78,23 @@ public class ForkSpellCastingTests
         Assert.Equal(10 + 2 + 4, CreatureRules.SpellSaveDC(w, c));
         w.Module.Locals.Ints["OW_RULES_CLASSIC"] = 1;
         Assert.Equal("I", SpellTable.SchoolLetter(w, Illusion, c));
+    }
+
+    [Fact]
+    public void AFeatChangesTheActionCastingTakes()
+    {
+        var w = Make();
+        var src = new MemorySource("fork spellaction");
+        src.Set(ResKey.Of(ForkSpellActions.Table, ResType.TwoDA), Encoding.UTF8.GetBytes("2DA V2.0\n\n   Feat Spell School Cost\n0  3 **** I Swift\n1  4 2 **** Free\n".Replace("\n", "\r\n")));
+        w.Resources.AddFirst(src);
+        w.Resources.ClearCaches();
+        var c = new Creature();
+        Assert.Equal(TurnEconomy.None, ForkSpellActions.Cost(w, c, Illusion));
+        c.Feats.Add(3);
+        Assert.Equal(TurnEconomy.Swift, ForkSpellActions.Cost(w, c, Illusion));
+        Assert.Equal(TurnEconomy.None, ForkSpellActions.Cost(w, c, Fireball));           // not an illusion
+        c.Feats.Add(4);
+        Assert.Equal(TurnEconomy.Free, ForkSpellActions.Cost(w, c, Fireball));            // the second row: this spell only
     }
 
     static Creature Caster(World w, int spell)
