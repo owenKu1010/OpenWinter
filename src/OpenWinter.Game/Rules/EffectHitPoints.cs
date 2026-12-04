@@ -346,6 +346,8 @@ public static class HitPoints
         // A creature's hardness (OW_HARDNESS) comes off the whole blow, the physical damage first; adamantine passes any under 20.
         if (!ignoreReductions && target is Creature hard && hard.Locals.Ints.GetValueOrDefault(HardnessLocal) is > 0 and var hardness
             && !(hardness < 20 && traits is { } with && (with & BlowTraits.Adamantine) != 0))
+        {
+            if (source is Creature striker && ForkBonuses.HalvesHardness(world, striker)) hardness /= 2;   // request 396: OW_Grant "HardnessHalf"
             foreach (var type in dealt.Keys.OrderBy(t => (t & PhysicalTypes) != 0 ? 0 : 1).ToList())
             {
                 int take = Math.Min(hardness, dealt[type]);
@@ -355,6 +357,7 @@ public static class HitPoints
                 if (dealt[type] == 0) dealt.Remove(type);
                 if (breakdown != null) breakdown.Resistance += take;
             }
+        }
 
         // Damage reduction soaks physical damage the hit's power doesn't overcome.
         if (!ignoreReductions)

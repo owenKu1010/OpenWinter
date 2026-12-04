@@ -182,6 +182,21 @@ public static partial class OpenWinterPlugin
     }
 
     /// <summary>
+    /// PowerPointsDrain (push the victim, the taker (invalid: the points are only lost), the points and the seconds temporary
+    /// points last; pops the points taken and 1, or 2 for no victim; request 396): takes power points from a creature and gives
+    /// them to another, spent points first, the rest as temporary points.
+    /// </summary>
+    [NwnxFunc("OpenWinter", "PowerPointsDrain")]
+    static void PowerPointsDrain(NwnxCall n)
+    {
+        float seconds = n.PopFloat();
+        int points = n.PopInt();
+        var taker = n.PopObject<Creature>();
+        if (n.PopObject<Creature>() is not { } victim) { Answer(n, null); return; }
+        Answer(n, Rules.ForkPsionics.Drain(n.World, victim, taker, points, seconds));
+    }
+
+    /// <summary>
     /// PsionicFocus (push the creature and what to do: 0 ask, 1 expend, 2 gain without a check, 3 gain by the
     /// Concentration check against DC 20, 4 lose it unpaid; pops 1 for focused / expended / gained / lost, else 2).
     /// </summary>

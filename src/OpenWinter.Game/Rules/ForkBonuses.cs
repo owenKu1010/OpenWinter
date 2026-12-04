@@ -58,8 +58,19 @@ public static class ForkBonuses
     /// </summary>
     const string AcItem = "AC", InitiativeItem = "Initiative", SpeedItem = "Speed", TrainedPrefix = "Trained:", FocusCondition = "Focus";
     const string AttackItem = "Attack", DamageItem = "Damage", AbilityDamageItem = "AbilityDamage";
+    /// <summary>
+    /// Request 396 (psionic domain auras): "Grapple", "Trip", "Bullrush", "Disarm" (a bonus on that maneuver's check, making it
+    /// or resisting it), "CritThreat" (the threat range of the creature's weapons grows by that many numbers, once, not doubled
+    /// by Improved Critical), "HardnessHalf" (any value above 0: what it strikes counts half its hardness) and "Penetration"
+    /// (a bonus on the caster level check to beat spell or power resistance, with conditions on the target after a '|':
+    /// Type:Outsider, Race:row, Subtype:name, Align:Evil, e.g. "Penetration|Type:Outsider").
+    /// </summary>
+    const string CritThreatItem = "CritThreat", HardnessHalfItem = "HardnessHalf", PenetrationItem = "Penetration";
+    static readonly string[] ManeuverItems = { "Grapple", "Trip", "Bullrush", "Disarm" };
     static readonly string[] Resists = { "Resist:Trip", "Resist:BullRush", "Resist:Overrun" };
-    static readonly string[] BlowConditions = { "Melee", "Ranged", "Natural", "Unarmed", "Weapon", "Incorporeal" };
+    static readonly string[] BlowConditions = { "Melee", "Ranged", "Natural", "Unarmed", "Weapon", "Incorporeal", "VsHurt", "VsAttackerOfAlly" };
+    /// <summary>The conditions on the blow itself (the others are about the target alone, and a "Penetration" item may have those).</summary>
+    static readonly string[] OnlyBlows = { "Melee", "Ranged", "Natural", "Unarmed", "Weapon", "VsAttackerOfAlly" };
 
     /// <param name="While">The conditions, "Feat:3235;Class:87:5", or "".</param>
     sealed record Bonus(string Source, string Item, string Type, int Value, Lasts Lasts, string While);
@@ -166,7 +177,7 @@ public static class ForkBonuses
         if (Abilities.Concat(Saves).Append(AllSkills).Concat(Checks).Append(AllChecks).Append(AbilityDamageItem).Concat(Resists)
             .FirstOrDefault(n => n.Equals(item, StringComparison.OrdinalIgnoreCase)) is { } name) return name;
         if (BlowItem(w, item) is { } blow) return blow;
-        if (new[] { AcItem, InitiativeItem, SpeedItem }.FirstOrDefault(n => n.Equals(item, StringComparison.OrdinalIgnoreCase)) is { } plain) return plain;
+        if (new[] { AcItem, InitiativeItem, SpeedItem, CritThreatItem, HardnessHalfItem }.Concat(ManeuverItems).FirstOrDefault(n => n.Equals(item, StringComparison.OrdinalIgnoreCase)) is { } plain) return plain;
         if (item.StartsWith(TrainedPrefix, StringComparison.OrdinalIgnoreCase)
             && int.TryParse(item.AsSpan(TrainedPrefix.Length), NumberStyles.None, CultureInfo.InvariantCulture, out int trained)
             && trained < w.Resources.TwoDA("skills").RowCount) return TrainedPrefix + trained.ToString(CultureInfo.InvariantCulture);
@@ -179,14 +190,20 @@ public static class ForkBonuses
     static string? BlowItem(World w, string item)
     {
         var bar = item.Split('|', 2);
-        string? head = new[] { AttackItem, DamageItem }.FirstOrDefault(n => n.Equals(bar[0].Trim(), StringComparison.OrdinalIgnoreCase));
+        string? head = new[] { AttackItem, DamageItem, PenetrationItem }.FirstOrDefault(n => n.Equals(bar[0].Trim(), StringComparison.OrdinalIgnoreCase));
         if (head == null) return null;
+        bool targetOnly = head == PenetrationItem;
         if (bar.Length == 1 || bar[1].Trim().Length == 0) return head;
         var all = new List<string>();
         foreach (var raw in bar[1].Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
             var p = raw.Split(':', 2);
-            if (p.Length == 1 && BlowConditions.FirstOrDefault(n => n.Equals(raw, StringComparison.OrdinalIgnoreCase)) is { } flag) all.Add(flag);
+            if (p.Length == 1 && BlowConditions.FirstOrDefault(n => n.Equals(raw, StringComparison.OrdinalIgnoreCase)) is { } flag)
+            {
+                if (targetOnly && OnlyBlows.Contains(flag)) return null;
+                all.Add(flag);
+            }
+            else if (p.Length == 2 && p[0].Equals("Type", StringComparison.OrdinalIgnoreCase) && p[1].Length > 0 && p[1].All(char.IsAsciiLetter)) all.Add($"Type:{p[1]}");
             else if (p.Length == 2 && p[0].Equals("Race", StringComparison.OrdinalIgnoreCase)
                 && int.TryParse(p[1], NumberStyles.None, CultureInfo.InvariantCulture, out int race) && race < w.Resources.TwoDA("racialtypes").RowCount) all.Add($"Race:{race}");
             else if (p.Length == 2 && p[0].Equals("Subtype", StringComparison.OrdinalIgnoreCase) && p[1].Length > 0 && !p[1].Any(ch => ch is ',' or '|' or '\t' or '\n')) all.Add($"Subtype:{p[1]}");
@@ -198,23 +215,28 @@ public static class ForkBonuses
     }
 
     /// <summary>Whether a blow meets the conditions of an "Attack|…" or "Damage|…" item.</summary>
-    static bool BlowFits(World w, string item, Combat.AttackContext a)
+    static bool BlowFits(World w, string item, Combat.AttackContext a) => Fits(w, item, a.Attacker, a.Target as Creature, a);
+
+    /// <summary>Whether the conditions after the '|' of an item hold; <paramref name="a"/> is null for one that is not about a blow ("Penetration").</summary>
+    static bool Fits(World w, string item, Creature attacker, Creature? t, Combat.AttackContext? a)
     {
         int bar = item.IndexOf('|');
         if (bar < 0) return true;
-        var t = a.Target as Creature;
         foreach (var cond in item[(bar + 1)..].Split(','))
         {
             var p = cond.Split(':', 2);
-            bool natural = a.CreatureWeapon || Combat.NaturalWeapons.Is(a.Weapon);
+            bool natural = a != null && (a.CreatureWeapon || Combat.NaturalWeapons.Is(a.Weapon));
             bool met = p[0] switch
             {
-                "Melee" => !a.Ranged,
-                "Ranged" => a.Ranged,
+                "Melee" => a != null && !a.Ranged,
+                "Ranged" => a != null && a.Ranged,
                 "Natural" => natural,
-                "Unarmed" => a.Unarmed,
-                "Weapon" => a.Weapon != null && !natural,
+                "Unarmed" => a != null && a.Unarmed,
+                "Weapon" => a?.Weapon != null && !natural,
                 "Incorporeal" => t != null && Combat.ForkIncorporeal.Is(w, t),
+                "VsHurt" => t != null && t.CurrentHitPoints < t.MaxHitPoints,
+                "VsAttackerOfAlly" => t != null && AttacksAllyOf(w, attacker, t),
+                "Type" => t != null && CreatureRules.CreatureType(w, t).Equals(p[1], StringComparison.OrdinalIgnoreCase),
                 "Race" => t != null && int.TryParse(p[1], out int race) && t.CountsAsRace(race),
                 "Subtype" => t != null && ForkRaceGaps.HasSubtype(w, t, p[1]),
                 "Align" => t != null && Combat.CombatSystem.OfAlignment(t, p[1] switch
@@ -226,6 +248,15 @@ public static class ForkBonuses
             if (!met) return false;
         }
         return true;
+    }
+
+    /// <summary>Request 396: the creature is attacking someone other than <paramref name="me"/> who is a friend of mine (its last swing or the order it has).</summary>
+    static bool AttacksAllyOf(World w, Creature me, Creature foe)
+    {
+        var combat = w.System<Combat.CombatSystem>();
+        foreach (uint id in new[] { combat.SwingTargetOf(foe), combat.TryState(foe)?.Target ?? GameObject.InvalidId })
+            if (id != GameObject.InvalidId && id != me.Id && w.Get(id) is Creature victim && !victim.IsDestroyed && w.Factions.IsFriendOf(me, victim)) return true;
+        return false;
     }
 
     /// <summary>The proper spelling of conditions ("Feat:row", "Class:row" or "Class:row:levels"), or null when one is bad.</summary>
@@ -355,6 +386,27 @@ public static class ForkBonuses
     /// <summary>What is granted to this attack's damage (request 335), once for each damage roll.</summary>
     public static int ToDamage(World w, Creature c, Combat.AttackContext a) =>
         HasAny(w, c) ? SumWhere(w, c, i => (i == DamageItem || i.StartsWith(DamageItem + "|", StringComparison.Ordinal)) && BlowFits(w, i, a)) : 0;
+
+    /// <summary>What is granted to this maneuver's checks ('g' grapple, 't' trip, 'b' bull rush, 'd' disarm; request 396), making it or resisting it.</summary>
+    public static int ToManeuver(World w, Creature c, char move) =>
+        !HasAny(w, c) ? 0 : move switch
+        {
+            Combat.ForkBodyMods.Grapple => Sum(w, c, ManeuverItems[0], null),
+            Combat.ForkBodyMods.Trip => Sum(w, c, ManeuverItems[1], null),
+            Combat.ForkBodyMods.BullRush => Sum(w, c, ManeuverItems[2], null),
+            Combat.ForkBodyMods.Disarm => Sum(w, c, ManeuverItems[3], null),
+            _ => 0,
+        };
+
+    /// <summary>How many more numbers the creature's weapons threaten on (request 396), never below 0.</summary>
+    public static int ToCritThreat(World w, Creature c) => HasAny(w, c) ? Math.Max(0, Sum(w, c, CritThreatItem, null)) : 0;
+
+    /// <summary>What the creature strikes counts half its hardness (request 396).</summary>
+    public static bool HalvesHardness(World w, Creature c) => HasAny(w, c) && Sum(w, c, HardnessHalfItem, null) > 0;
+
+    /// <summary>On the caster level check to beat this target's spell or power resistance (request 396): the "Penetration" items whose conditions it meets.</summary>
+    public static int ToPenetration(World w, Creature c, GameObject? target) =>
+        HasAny(w, c) ? SumWhere(w, c, i => (i == PenetrationItem || i.StartsWith(PenetrationItem + "|", StringComparison.Ordinal)) && Fits(w, i, c, target as Creature, null)) : 0;
 
     /// <summary>How much less of each ability damage the creature takes (request 335), never below 0.</summary>
     public static int AbilityDamageReduction(World w, Creature c) => HasAny(w, c) ? Math.Max(0, Sum(w, c, AbilityDamageItem, null)) : 0;

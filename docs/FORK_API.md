@@ -196,6 +196,7 @@
 | `OpenWinter.PsiTempPoints` | 生物、点数、秒数、标签 | 给暂时灵能点，再取 1 给了或 0（同标签留着的不少于它），之后 1。ow_inc 的 `OW_PsiTempPoints`（见“灵能点、灵能集中、显现选项”） |
 | `OpenWinter.PsiTempPointsLeft` | 生物 | 剩下的暂时灵能点（桌面规则），再取 1。ow_inc 的 `OW_PsiTempPointsLeft` |
 | `OpenWinter.PowerPointsSpend` | 生物、点数（负数＝把花掉的还回去） | 1＝已扣，2＝不够、一点没扣 |
+| `OpenWinter.PowerPointsDrain` | 受害者、拿的人（无效物件＝点数只是消失）、点数、暂时点数持续秒数 | 从受害者拿最多这么多灵能点给拿的人（先还它花掉的，多的变暂时灵能点，标签 `OW_PSI_DRAIN`），再取 1，前面是实际拿走的点数；2＝没有受害者。需求 396，见“灵域光环（需求 396）”。ow_inc 的 `OW_PowerPointsDrain` |
 | `OpenWinter.PsionicFocus` | 生物、做什么（0 问、1 消耗、2 直接取得、3 专注检定 DC 20 取得、4 失去） | 1＝集中着／已消耗／已取得／已失去，2＝否 |
 | `OpenWinter.IsPsionic` | 生物 | 1＝灵能生物，2＝不是 |
 | `OpenWinter.PowerChoose` | 生物、灵能的法术号、选项的 Value | 1＝已选，2＝这个灵能没有这个选项 |
@@ -1327,6 +1328,16 @@ PRC 的 `PRCGetSaveDC` 自己查法术环数：脚本里写死的几个 spells.2
 
 - 限制：只有冲击脚本本身看得到；延迟指令、区域效果的心跳请用 OW_CastDC。
 
+### 灵域光环（需求 396）
+
+《完美灵能》灵域光环、能力的引擎项，对应的脚本由灵能线（A3）写。只桌面规则。
+
+- 视为某性质的武器：生物字符串或效果标签 OW_WEAPON_COUNTS_AS（见变量表），伤害减免的检查看得到。
+- 擒抱／绊摔／冲撞／卸除检定加值、重击威胁范围、硬度减半、对抗法术／灵能抗力的常驻加值：OW_Grant 的新项目 `Grapple`、`Trip`、`Bullrush`、`Disarm`、`CritThreat`、`HardnessHalf`、`Penetration|条件`（见“加值（Grant）”）；配合条件 `Focus` 就是“灵能集中时才有”。
+- 盟友对攻击盟友者／已受伤者的攻击与伤害加值：OW_Grant 的 `Attack|VsAttackerOfAlly`、`Damage|VsAttackerOfAlly`、`Attack|VsHurt`、`Damage|VsHurt`（不另做条件式 OW_NEXT_ATTACK；常驻的用这个）。
+- 对光环内的人施法要先过专注检定：早就有，用 OW_Interfere（见“施法干扰”）：对象＝光环拥有者，对谁＝它的敌人（1），技能＝专注（1），难度、加不加法术环数、半径照原文；灵能集中得失用 OW_ON_PSIONIC_FOCUS 事件登记或拿掉光环。灵能也是法术，同一条路。
+- 吸取灵能点：事件 OW_ON_POWER_MANIFEST（有人显能付点数后）加 OW_PowerPointsDrain（拿点数给另一个生物）。
+
 ### 加值（Grant）
 
 引擎记住每个加值的来源，直接算进规则，用来代替皮肤物品上的加值。只在 PnP 生效。
@@ -1334,6 +1345,7 @@ PRC 的 `PRCGetSaveDC` 自己查法术环数：脚本里写死的几个 spells.2
 - 项目：Str Dex Con Int Wis Cha、Fortitude Reflex Will AllSaves、`Skill:<skills.2da 列号>`、AllSkills、`Check:Str`…`Check:Cha`（该属性的检定）、`Check:All`（任何属性检定；需求 64，不认得这些项目的旧引擎回 −1）。AC 还没做。
 - 项目（编号 335，魂器）：`Attack`（攻击检定）、`Damage`（武器伤害，每次伤害骰都加，重击照乘），可在 `|` 后接这一击的条件，逗号隔开、全部符合才算、最多 4 个：`Melee`、`Ranged`、`Natural`（天生武器）、`Unarmed`、`Weapon`（制式武器）、`Race:racialtypes 列号`、`Subtype:亚种名`（如 Cold）、`Align:Good|Evil|Lawful|Chaotic`（目标阵营）、`Incorporeal`（目标虚体），例如 `Damage|Melee,Race:24`（对不死近战伤害）。同类型取最高照下面的叠加规则，各条件的同类型加值也一起只取最高。`AbilityDamage`：每次受属性伤害（永久的属性减少：毒、吸取）少受这么多，扣到 0 就不受。`Resist:Trip`、`Resist:BullRush`、`Resist:Overrun`：抵抗绊摔／冲撞／冲越的对抗检定加值（自己发动时不算）。C#：`ForkBonuses.ToAttack`、`ToDamage`、`AbilityDamageReduction`、`ToResist`。
 - 项目（编号 345，灵域能力）：`AC`（护甲等级，算作偏斜加值，类型照上面规则叠加）、`Initiative`（先攻）、`Speed`（移动速度，单位尺，10＝30 尺的移动多 1/3）、`Trained:技能行`（该技能视同受过训练：GetHasSkill 回 1，没有等级也能用）。条件（`lasts` 里 `;` 后）新增 `Focus`：只在生物灵能集中（`PRC_PsionicFocus`）时算，得到或失去集中立刻跟着变，不必重给，例：`Keep;Focus`。只 PnP。
+- 项目（编号 396，灵域光环；只 PnP）：`Grapple`、`Trip`、`Bullrush`、`Disarm`：这个动作的对抗检定加值，自己发动或抵抗都算（引擎所有擒抱、绊摔、冲撞、卸除的检定都问 `ForkBodyMods.Bonus`，已含它）。`CritThreat`：武器重击威胁范围多这么多数（加在精通重击、锐锋之后，只加一次不翻倍）。`HardnessHalf`：值大于 0＝打门、放置物、有 OW_HARDNESS 的生物时，对方硬度只算一半。`Penetration|条件`：打法术抗力／灵能抗力的施法者等级检定加值，条件写目标：`Type:Outsider`（生物类型名）、`Race:racialtypes 列号`、`Subtype:名`、`Align:Good|Evil|Lawful|Chaotic`，逗号隔开全部符合才算，例如 `Penetration|Type:Outsider`（不写条件＝对谁都加）。`Attack|…`、`Damage|…` 的条件多了 `VsHurt`（目标生命值不满）、`VsAttackerOfAlly`（目标正在打（上一击或现行攻击令）别的、与授予者友好的生物，不含授予者自己）和 `Type:名`，例如 `Damage|VsHurt`。C#：`ForkBonuses.ToManeuver`、`ToCritThreat`、`HalvesHardness`、`ToPenetration`。
 - 类型：alchemical armor circumstance competence deflection dodge enhancement inherent insight luck morale natural profane racial resistance sacred shield size untyped。
 - 期限：Session（角色离开游戏为止，存档会保留；登入时再给一次）、Rest（休息也清掉）、Keep（跟着角色存）。
 - 条件（ApiLevel 4，接在期限后面，分号隔开，最多 4 个）：`Feat:专长列`、`Class:职业列`、`Class:职业列:最少等级`。全部符合时才算，例如 `Session;Feat:3235`；不符合时自动不算，不必等脚本收回，再符合又算。较旧的引擎对带条件的期限回 −4，脚本照旧办法给。
@@ -2292,6 +2304,9 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_SACRIFICE` | 效果标签：圣化法术牺牲造成的属性伤害 |
 | `OW_HEALABLE` | 效果标签（TagEffect）：治疗法术（spells.2da 标签 Cure_*、Heal、Mass_Heal，以及 fork_healspells 列的）落在物件上（EventSpellCastAt 送到）时，引擎移除它身上带这个标签的效果。两套规则都有（尖石术、刺藤术的减速一类） |
 | `OW_ON_PSIONIC_FOCUS` | NWNX 事件（无 BEFORE／AFTER），对象＝该生物：CHANGE（gain、expend、lose）。跳过 gain＝不给；跳过 expend＝算已付、集中留着 |
+| `OW_ON_POWER_MANIFEST` | NWNX 事件（无 BEFORE／AFTER，需求 396），对象＝显能的生物，在灵能点付了、槽扣了之后：SPELL_ID、POINTS（这次花的点数，含加强）、CLASS、CASTERLEVEL、TARGET。物品施放不发。吸取灵能点的光环脚本用它：找附近的生物，调 `OW_PowerPointsDrain`。只桌面规则的灵能点会真的被扣；经典规则下 PRC 自己的池子不经这里 |
+| `OW_WEAPON_COUNTS_AS` | 生物字符串（也可以是效果标签前缀 `OW_WEAPON_COUNTS_AS:Evil;Magic`，两处都算），需求 396：它的每一击对伤害减免算作这些性质：Magic、Epic（含 Magic）、Good、Evil、Lawful、Chaotic、Silver、ColdIron、Adamantine、Bludgeoning、Piercing、Slashing，`;` `,` `+` 隔开，不认得的略过。只桌面规则（经典规则看伤害力，没有性质）。光环类能力（邪恶、善良、混乱、秩序、魔法光环）用 |
+| `OW_PSI_DRAIN` | 暂时灵能点的标签：`OW_PowerPointsDrain` 给拿的人的暂时点数用它（同标签只留不比它小的一份），需求 396 |
 | `OW_TELEPATHY_LINK` | 生物（物件）：心灵传话联结的另一端（见“复制异能、心灵传话……”）；`OW_TELEPATHY_LINK_LEFT` 存剩下的秒数 |
 | `OW_TELEPATHY_LINK_LEFT` | 生物（浮点）：心灵传话联结剩下的秒数 |
 | `OW_PSICRYSTAL` | 生物（物件）：主人的灵晶 |
