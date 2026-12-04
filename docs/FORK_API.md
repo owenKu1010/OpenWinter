@@ -481,6 +481,35 @@
 | `OpenWinter.LeaveHome` | 生物 | 1 出来了（先存档再送回进家前站的地方），2 本来就不在自己家 |
 | `OpenWinter.GiveFurniture` | 生物、家具（物品或 placeable） | 1 摆好或收起，2 没动（不是 `OW_FURN_` 家具、`OW_FURN_PLACE`／`OW_FURN_ITEM` 指的模板不存在、或不在自己家） |
 
+**家具由主人调整（需求 394）**：玩家只能在**自己的家里**、调**自己的家具**（`ForkHomes.IsFurniture`：摆出来的家具 placeable），不然回 `not-home`／`not-furniture`。调整的是 placeable 自己的状态：位置、朝向，以及基础范围（scope 0）的视觉变换（见〈放置物的视觉变换〉）；全部随家存进 `ow_homes`（家是整块区域存的，不用另外存）。调整立即生效并广播 `visual-transform`；位置、朝向走一般的对象更新。引擎限制（`ForkHomeFurniture`）：缩放（整体、分轴各自）夹在 0.1 到 4；一次请求每轴最多挪 2 米，挪完夹在区域内（边缘留 0.5 米，区域格子是 10 米见方）；「抬高」（`moveZ`，即平移 Z 通道 33）累计夹在 ±2 米；倾斜（X、Y）夹进 −180 到 180。客户端请求（`ClientRequests`，格式都是 JSON）：
+
+| 请求 | 字段 | 做什么 |
+|---|---|---|
+| `home-furniture-list` | 无 | 回家里所有家具的列表 |
+| `home-furniture-select` | `object`（家具 id） | 选一件，回它现在的状态（客户端开调整面板用） |
+| `home-furniture-adjust` | `object`；选填：`rotateX`、`rotateY`（度，绝对值，倾斜）、`rotateZ`（度，绝对值，朝向，同脚本的 GetFacing）；`scale`（整体）、`scaleX`、`scaleY`、`scaleZ`（分轴，绝对值，和整体相乘）；`moveX`、`moveY`、`moveZ`（米，**相对**现在的位置：X、Y 是区域坐标；Z 是抬高）；`reset`（true＝先把倾斜、缩放、抬高全部归零，位置和朝向不动） | 没写的字段不动；回调整后的状态。属「立刻生效」的请求（`ClientRequests.ActsAtOnce`） |
+| `home-furniture-confirm` | 无 | 立刻存家（离开家时本来也会存） |
+
+回应都是通知 `home-furniture`（只发给这个玩家）：`{ ok, reason, piece }`；`list` 请求回 `{ ok, reason, list }`。`reason` 为空或 `not-home`／`not-furniture`。`piece`：`{ id, tag, name, position:[x,y,z], facing, rotateX, rotateY, scale, scaleX, scaleY, scaleZ, lift }`（`lift` ＝平移 Z）。选中的框、手柄、拖动都是客户端的事；每次调整一条 `adjust` 请求，拖动时请客户端自己节流。
+
+### 放置物的视觉变换、分轴缩放（需求 394）
+
+- **区域文件（GIT）读写**：放置物的视觉变换（只有基础范围 scope 0）存在 GIT 放置物结构里。仓库里没有 NWN:EE 对这组字段的记录，所以字段名是**我们自己的**平铺浮点数：`OwScale`（整体缩放，通道 10）、`OwScaleX`／`OwScaleY`／`OwScaleZ`（分轴缩放，通道 11–13）、`OwRotateX`／`OwRotateY`／`OwRotateZ`（度，通道 21–23）、`OwTranslateX`／`OwTranslateY`／`OwTranslateZ`（米，通道 31–33）。字段不写＝该通道的默认值（缩放 1，其余 0）；没有这些字段的区域读写都跟以前一样。读出后与脚本的 `GetObjectVisualTransform`／`SetObjectVisualTransform` 是同一张表；存的是各通道当前（渐变结束时）的值。放置物结构里别的不认得的字段原样保留。运行中新进区域的放置物（如摆出来的家具）带着变换时，`AreaStateSync` 会广播 `visual-transform`，玩家进区域时本来就会补发。
+- **分轴缩放通道**：OW_SCALE_X＝11、OW_SCALE_Y＝12、OW_SCALE_Z＝13（`ow_inc.nss` 里的常量，传给 `SetObjectVisualTransform` 的 `nTransform`），默认 1，**和整体缩放（10）相乘**。随既有的 `visual-transform` 通知发给客户端（`transform` 取 11／12／13）。客户端要认这三个通道，模型最终缩放＝`scale(10) × (scaleX, scaleY, scaleZ)`；ObjectFx 的 `VisualPose` 目前只有一个整体缩放，要加三个分量（默认 1）。NWN:EE 线协议（`VisualTransformData`）没有分轴，通过桥接连上去的原版客户端只看得到整体缩放。
+- 翻转：上下颠倒或侧翻用旋转 X／Y 180 度；**不做镜像**（使用者决定）。
+
+### 可坐的放置物（需求 394）
+
+放置物本地变量（工具集变量面板可设）。设了 OW_SIT 的放置物被「使用」（点它或 `ActionInteractObject`）＝走到旁边坐下，不用脚本；已坐在上面的再点一次、或自己走开（玩家下别的命令）＝站起来。一个座位同时一个人。下面任何一个变量有设，`ActionSit` 也照它的位置、朝向和动画坐。
+
+| 变量（登记在〈变量：公开〉） | 意思 |
+|---|---|
+| OW_SIT | 非 0＝使用这个放置物就坐下（整数） |
+| OW_SIT_X、OW_SIT_Y、OW_SIT_Z | 座位相对放置物的位置（浮点，米；在放置物自己的坐标系里，随它的朝向转）。没设＝放置物的位置 |
+| OW_SIT_FACE | 坐的人的朝向，加在放置物朝向上（度，默认 180，即背向放置物的朝向，原来的行为） |
+| OW_SIT_ANIM | 字符串：`chair`（坐椅，ANIMATION_LOOPING_SIT_CHAIR＝6，默认）、`ground`（地坐，SIT_CROSS＝7）、`lie`（躺，DEAD_BACK＝17，床用，躺下的位置和朝向用上面的偏移和 OW_SIT_FACE）。站起来的落点：先回到坐下前站的地方（离座位 0.05–3 米内）；不知道那里（读档后）时：`chair` 在座位正北 0.6 米（原版量到的）、`ground` 在坐的人面前 0.6 米、`lie` 在坐的人右手边 1 米（下床） |
+| OW_ON_SIT | NWNX_Events 事件（不分 BEFORE／AFTER，订阅名就是这个）：坐下、站起各一次；OBJECT_SELF＝放置物；`GetEventData`：`STATE`（1 坐下，2 站起）、`SITTER`（坐的人，`OBJECT` 同）、`KIND`（chair／ground／lie） |
+
 ### 施放（CurrentCast）
 
 法术每生效一次就有一个编号，当时的资料存成不变的一份。`GetCasterLevel`、`GetSpellSaveDC` 读的是施法者最后一个法术，连放两个法术时，前一个的 `DelayCommand` 会读到后一个；拿着编号就不会。原生函数照旧，经典与 PnP 都能用，只回引擎算好的数字。
@@ -2224,6 +2253,16 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_FURN_` | 物品 tag 前缀：这类物品在背包里使用＝在家园原地摆出家具，家里的家具被使用＝变回物品（见〈家園（Homes）〉） |
 | `OW_FURN_PLACE` | 家具物品的局部字符串：摆出来时用哪个 placeable 模板（resref），例如 `ow_furn_chair` |
 | `OW_FURN_ITEM` | 家具 placeable 的局部字符串（引擎写）：收起来时变回哪个物品模板（resref） |
+| `OW_SCALE_X` | `SetObjectVisualTransform` 的通道 11：X 轴缩放，默认 1，与整体缩放（10）相乘（需求 394，见〈放置物的视觉变换、分轴缩放〉；ow_inc.nss 的常量） |
+| `OW_SCALE_Y` | 通道 12：Y 轴缩放，同上 |
+| `OW_SCALE_Z` | 通道 13：Z 轴缩放，同上 |
+| `OW_SIT` | 放置物：非 0＝使用它就坐下（需求 394，见〈可坐的放置物〉） |
+| `OW_SIT_X` | 放置物，浮点：座位相对放置物的 X（米，随放置物转） |
+| `OW_SIT_Y` | 放置物，浮点：座位的 Y |
+| `OW_SIT_Z` | 放置物，浮点：座位的 Z |
+| `OW_SIT_FACE` | 放置物，浮点：坐的人朝向，加在放置物朝向上（度，默认 180） |
+| `OW_SIT_ANIM` | 放置物，字符串：`chair`／`ground`／`lie`（默认 chair） |
+| `OW_ON_SIT` | NWNX 事件：有人坐下（`STATE` 1）或站起（2），OBJECT_SELF＝放置物，`SITTER`＝坐的人 |
 
 ## 变量：内部
 
