@@ -116,6 +116,7 @@ public static partial class ProgressionRules
                 {
                     Add(Spells.ForkDomainSpells.Spell(w, cc.Domain1, level), level);
                     Add(Spells.ForkDomainSpells.Spell(w, cc.Domain2, level), level);
+                    foreach (int extra in ForkVariantEffects.ExtraDomains(w, c, cc.Class)) Add(Spells.ForkDomainSpells.Spell(w, extra, level), level);
                 }
             }
         }

@@ -59,7 +59,7 @@ public static class ForkBonuses
     const string AcItem = "AC", InitiativeItem = "Initiative", SpeedItem = "Speed", TrainedPrefix = "Trained:", FocusCondition = "Focus";
     const string AttackItem = "Attack", DamageItem = "Damage", AbilityDamageItem = "AbilityDamage";
     static readonly string[] Resists = { "Resist:Trip", "Resist:BullRush", "Resist:Overrun" };
-    static readonly string[] BlowConditions = { "Melee", "Ranged", "Natural", "Unarmed", "Weapon", "Incorporeal" };
+    static readonly string[] BlowConditions = { "Melee", "Ranged", "Natural", "Unarmed", "Weapon", "Incorporeal", "Charge" };
 
     /// <param name="While">The conditions, "Feat:3235;Class:87:5", or "".</param>
     sealed record Bonus(string Source, string Item, string Type, int Value, Lasts Lasts, string While);
@@ -215,6 +215,7 @@ public static class ForkBonuses
                 "Unarmed" => a.Unarmed,
                 "Weapon" => a.Weapon != null && !natural,
                 "Incorporeal" => t != null && Combat.ForkIncorporeal.Is(w, t),
+                "Charge" => w.System<Combat.CombatSystem>().Charged(a.Attacker),   // request 416 (5): the attacker charged this round
                 "Race" => t != null && int.TryParse(p[1], out int race) && t.CountsAsRace(race),
                 "Subtype" => t != null && ForkRaceGaps.HasSubtype(w, t, p[1]),
                 "Align" => t != null && Combat.CombatSystem.OfAlignment(t, p[1] switch
@@ -258,7 +259,8 @@ public static class ForkBonuses
             bool met = p[0] switch
             {
                 "Focus" => PsionicFocus.Has(c),
-                "Rage" => c.Effects.Any(e => e.SpellId == CreatureRules.BarbarianRageSpell),
+                "Rage" => ForkRage.Raging(c),
+                "Mounted" => w.System<Combat.ForkMountSystem>().MountOf(c) is { } mount && mount != c,   // request 416 (5)
                 "Feat" => Number(1) >= 0 && CreatureRules.OwnsFeat(w, c, Number(1)),   // no script events from here
                 "Class" => Number(2) > 0 && CreatureRules.ClassLevel(c, Number(1)) >= Number(2),
                 "Wield" => p.Length > 1 && c.Equipment.GetValueOrDefault(EquipSlot.RightHand) is { } held
@@ -268,6 +270,16 @@ public static class ForkBonuses
             if (!met) return false;
         }
         return true;
+    }
+
+    /// <summary>
+    /// Request 416 (5): whether the creature meets a condition written as fork_feat_grant's Cond is ("Feat:row;Class:row:levels;Focus;Rage;Mounted;Wield:row"),
+    /// for other tables that want the same conditions (fork_feat_skill's Cond). "" and "****" always hold.
+    /// </summary>
+    public static bool Holds(World w, Creature c, string condition)
+    {
+        condition = condition.Trim();
+        return condition is "" or "****" || Counts(w, c, new Bonus("", "", "", 0, Lasts.Keep, condition));
     }
 
     /// <summary>Gives a bonus (or penalty), replacing what the source gave to the same item; 0 takes it back.</summary>

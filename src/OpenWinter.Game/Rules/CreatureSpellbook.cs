@@ -518,7 +518,7 @@ public static partial class CreatureRules
             if (domainLevel > 0)
             {
                 if (domainLevel > 9) return 0;
-                if (!Spells.ForkDomainSpells.Grants(w, cc.Domain1, cc.Domain2, domainLevel, spell)) return 0;
+                if (!Spells.ForkDomainSpells.Grants(w, c, cc, domainLevel, spell)) return 0;
                 baseLevel = domainLevel;
             }
             if (baseLevel < 0 || baseLevel > 9) return 0;

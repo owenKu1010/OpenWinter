@@ -204,7 +204,7 @@ public static partial class SpellSlots
         if (domain)
         {
             if (domainLevel > 9) return null;
-            if (!ForkDomainSpells.Grants(w, cc.Domain1, cc.Domain2, domainLevel, spell)) return null;
+            if (!ForkDomainSpells.Grants(w, c, cc, domainLevel, spell)) return null;
             level = domainLevel;
         }
         if (level < 0) return null;
