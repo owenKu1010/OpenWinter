@@ -2322,7 +2322,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 `OW_GOSSIP_` `OW_KNOW_` `OW_TRACK_AGAIN` `OW_WAGE_DAY` `OW_KNACK` `OW_SHARE_OFF` `OW_SHARED_BY` `OW_SHARED_SPELLS`
 `OW_GRAPPLE` `OW_GRAPPLE_MARK` `OW_NET` `OW_ROPE` `OW_NL_DOWN` `OW_NL_STAGGER` `OW_NL_TICKING`
 `OW_PLANE_PICK_ENTRY` `OW_PLANE_PICK_NAME` `OW_PSI_ADV_` `OW_PSI_SPENT` `OW_SANCTUM_AREA` `OW_SANCTUM_DAY` `OW_SANCTUM_X` `OW_SANCTUM_Y`
-`OW_FATIGUE`（也是效果标签） `OW_RAGE_FATIGUE`（狂暴后疲乏效果的标签，J3 的 fork_rage 贴，引擎认作疲乏：不能跑、不能冲锋；再累一次变力竭） `OW_FATIGUE_APPLIED` `OW_FATIGUE_WEATHER` `OW_UNTIL_REST_FATIGUE` `OW_UNTIL_REST_DRY`
+`OW_FATIGUE`（也是效果标签） `OW_FATIGUE_APPLIED` `OW_FATIGUE_WEATHER` `OW_UNTIL_REST_FATIGUE` `OW_UNTIL_REST_DRY`
 `OW_DRY_HOURS` `OW_HUNGER_HOURS` `OW_THIRST_NL` `OW_HUNGER_NL` `OW_WEATHER_NL`
 `OW_RUN_SECS` `OW_RUN_CHECKS` `OW_RUN_LAST` `OW_RUN_REST` `OW_FLY_STATE` `OW_FLY_DAY` `OW_FLY_SECS` `OW_DIVE_AC` `OW_ITEM_DAMAGE` `OW_TOTAL_DEFENSE` `OW_FIGHT_DEFENSIVELY` `OW_SHIELD_BASH` `OW_CHARGE_AC`
 `OW_GRANTS` `OW_PERF`（环境变量）
@@ -2506,7 +2506,7 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 | `fork_casttime` | Spell Feat Seconds Skip Local | 施法时间比一轮长的法术与专长（只在 PnP 读）。Spell＝spells.2da 行号，或 Feat＝专长号（该专长放的法术）；Seconds＝施法时间（秒，10 分钟＝600）；Skip＝1 可在安全处快转；Local（可选，字符串）＝填了的列只在施法者这个整数局部变量不为 0 时才算，否则当没这列（例如召回失去的动物伙伴要 24 小时：`Local` 填 OW_COMPANION_LOST） |
 | `OW_FEATREGEN` | 效果标签（需求 380）：`fork_feat_gift` 的 Regen 栏给的快速治疗，专长失去或数值变了就收回重给 |
 | `OW_RAGE_EXTENDED` | 生物整数（需求 380）：这次狂暴已按 `fork_rage` 的 Duration 加长过，狂暴结束引擎清掉 |
-| `OW_RAGE_FATIGUE` | 效果标签（需求 380）：`fork_rage` 的 Fatigue 在狂暴结束后给的力量、敏捷减值 |
+| `OW_RAGE_FATIGUE` | 效果标签（需求 380）：`fork_rage` 的 Fatigue 在狂暴结束后给的力量、敏捷减值；引擎认作疲乏（不能跑、不能冲锋；再累一次变力竭） |
 
 原版表里加的栏（接口 285）：`classes` 的 ForkSystem（职业属于哪套替换系统）；`classes`、`feat`、`spells` 的 ForkSystemOnly（只在某个版本出现，`代号` 或 `!代号`）。
 
