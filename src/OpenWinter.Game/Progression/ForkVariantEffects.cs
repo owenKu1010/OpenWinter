@@ -112,4 +112,73 @@ public static class ForkVariantEffects
                 && ForkVariants.Taken(c, cls).Contains(label, StringComparer.OrdinalIgnoreCase))
                 w.Scripts.Run(script, c.Id);
     }
+
+    // ---------------------------------------------------------------------------------------------- request 378 (3, 5, 6)
+
+    /// <summary>The fork_variant rows of every variant the creature took, whatever the class and whatever slot it replaces (tabletop rules, Variants on).</summary>
+    static List<int> TakenRows(World w, Creature c)
+    {
+        var rows = new List<int>();
+        if (!ForkVariants.Active(w, c)) return rows;
+        var t = w.Resources.TwoDA(ForkVariants.VariantTable);
+        foreach (var cc in c.Classes)
+            foreach (var label in ForkVariants.Taken(c, cc.Class))
+                for (int r = 0; r < t.RowCount; r++)
+                    if (t.Get(r, "Label").Trim().Equals(label, StringComparison.OrdinalIgnoreCase)) { if (!rows.Contains(r)) rows.Add(r); break; }
+        return rows;
+    }
+
+    /// <summary>fork_variant column TrapSense: the whole number the creature's variants add to its trap sense (on top of the classes').</summary>
+    public static int TrapSense(World w, Creature c)
+    {
+        int n = 0;
+        var rows = TakenRows(w, c);
+        if (rows.Count == 0) return 0;
+        var t = w.Resources.TwoDA(ForkVariants.VariantTable);
+        foreach (var r in rows) n += t.GetInt(r, "TrapSense", 0);
+        return n;
+    }
+
+    /// <summary>
+    /// fork_variant column Companion: what the creature's variants add to its animal companion's effective druid level, ";" between
+    /// entries of the form class:divisor or class:divisor+bonus (7:2+3: half the class's levels, and 3). The druid and the ranger
+    /// (a half) count already, so their entries add only what is more than that.
+    /// </summary>
+    public static int CompanionLevels(World w, Creature c)
+    {
+        int total = 0;
+        var rows = TakenRows(w, c);
+        if (rows.Count == 0) return 0;
+        var t = w.Resources.TwoDA(ForkVariants.VariantTable);
+        foreach (var r in rows)
+            foreach (var entry in t.Get(r, "Companion").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            {
+                int colon = entry.IndexOf(':');
+                if (colon <= 0 || !int.TryParse(entry.AsSpan(0, colon), out int cls)) continue;
+                string rest = entry[(colon + 1)..];
+                int plus = rest.IndexOf('+'), bonus = 0;
+                if (plus >= 0) { int.TryParse(rest.AsSpan(plus + 1), out bonus); rest = rest[..plus]; }
+                if (!int.TryParse(rest, out int div) || div <= 0) continue;
+                int level = Rules.CreatureRules.ClassLevel(c, cls);
+                if (level <= 0) continue;
+                int already = cls == Rules.NwRules.ClassDruid ? level : cls == Rules.NwRules.ClassRanger ? level / 2 : 0;
+                total += Math.Max(0, level / div + bonus - already);
+            }
+        return total;
+    }
+
+    /// <summary>
+    /// fork_variant column LeaveOnSave (1): the creature may leave the area of an effect it passed its Reflex save against (the kobold
+    /// rogue's hopping dodge in place of improved evasion). The engine only tells: <see cref="LeaveEvent"/> runs.
+    /// </summary>
+    public static bool LeavesOnSave(World w, Creature c)
+    {
+        var rows = TakenRows(w, c);
+        if (rows.Count == 0) return false;
+        var t = w.Resources.TwoDA(ForkVariants.VariantTable);
+        return rows.Any(r => t.GetInt(r, "LeaveOnSave", 0) != 0);
+    }
+
+    /// <summary>NWNX event (AFTER; tags SPELL, the spell id, and CASTER, the object id) when such a creature passes a Reflex save against a spell.</summary>
+    public const string LeaveEvent = "OW_ON_LEAVE_AREA";
 }
