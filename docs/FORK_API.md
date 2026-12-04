@@ -1959,6 +1959,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_ON_LEAVE_AREA` | 事件（NWNX 事件脚本，AFTER，只 PnP）：选了带 `fork_variant` LeaveOnSave 的变体的生物，对法术做反射豁免通过时（`GetReflexAdjustedDamage`）发；标签 SPELL（法术号）、CASTER（施法者对象，十六进制）。引擎不挪人，脚本自己决定把它挪出范围（需求 378⑥） |
 | `OW_FORM_ABILITY_DC` | 生物整数（只 PnP）：大于 0 时是形态能力的豁免 DC，取代法术自己的；异变转移的 10＋魅力调整值＋生命骰一半由脚本算好设进来（需求 371） |
 | `OW_SLA_CL` `OW_SLA_DC_ABILITY` | 生物整数（只 PnP，需求 408）：类法术能力（`AddSpecialAbility`／`SpecAbilityList` 条目，或不占职业法术位的专长施放）每次施放时算施法者等级与豁免 DC。`OW_SLA_CL` 大于 0：施法者等级＝它与生物最高的施法职业施法者等级取较高者（登记时给的数不用）；`OW_SLA_DC_ABILITY`（0 力量…5 魅力）：DC 的属性调整值用这个属性，不设＝魅力（引擎本来就是 10＋法术环数＋魅力调整值，环数取 spells.2da 的 Innate）。都不设＝不变；职业法术位、物品、灵能不受影响 |
+| `OW_MITHRAL` | 物品整数（只 PnP，需求 419）：设 1＝秘银（3.5 原书）。护甲、盾牌：奥术失败率 −10 个百分点、护甲检定减值 −3（各最少 0）、护甲最大敏捷 +2（本来无上限的仍无上限），都是固定数字；只有移动速度与职业／专长的护甲等级判断（野蛮人、僧侣速度、失败率豁免专长等）把护甲基础 AC 当成低 1（最少 0）；护甲 AC 本身不变。任何带它的物品重量减半（物品说明与负重都用新值）。武器大小、持用方式、价格不管（由做物品的人处理）；经典规则下完全忽略 |
 | `OW_FORM_ABILITIES_LOCKED` `OW_FORM_ABILITIES_ALLOWED` | 生物：整数 1（只 PnP）时，变形（`polymorph.2da`）后不能用形态的 SPELL1–3 能力，只有字符串 OW_FORM_ABILITIES_ALLOWED 里列的栏号（`1;3`）能用，别的当没有（灵域异变转移专长：原书「平常不能用所变形态的超自然能力」，专长每次变形放出一项；需求 345⑤，谁放、每天 3 次由脚本管，引擎只做闸门）。进存档 |
 | `OW_LOST_LEVELS` | 生物字符串：永久失去等级的纪录 `游戏小时:经验值;`（接口 308），用 `OW_RestoreLostLevel` 找回 |
 | `OW_SMITE` `OW_SMITE_EVIL` | 次数；1 对邪恶、−1 对善良的法术加 2d6 |

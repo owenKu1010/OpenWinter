@@ -697,7 +697,7 @@ public static partial class CreatureRules
     }
 
     public static int ArmourBaseAC(World w, Creature c) =>
-        c.Equipment.TryGetValue(EquipSlot.Chest, out var armour) ? ArmourItemAC(w, armour) : 0;
+        c.Equipment.TryGetValue(EquipSlot.Chest, out var armour) ? ForkMithral.LighterAC(w, armour, ArmourItemAC(w, armour)) : 0;   // category: mithral one lighter (request 419)
 
     public static int ShieldBaseAC(World w, Creature c) =>
         c.Equipment.TryGetValue(EquipSlot.LeftHand, out var shield) ? w.Resources.TwoDA("baseitems").GetInt(shield.BaseItem, "BaseAC") : 0;
@@ -794,7 +794,7 @@ public static partial class CreatureRules
         if (armour != null)
         {
             var cap = w.Resources.TwoDA("armor").Get(p.Armour, "DEXBONUS");
-            if (cap.Length > 0 && int.TryParse(cap, out int max)) dex = Math.Min(dex, max);
+            if (cap.Length > 0 && int.TryParse(cap, out int max)) dex = Math.Min(dex, ForkMithral.MaxDex(w, armour, max));
         }
         p.Dex = dex + Combat.ForkClassRules.UnfetteredDefense(w, c);       // Invisible Blade: lost with the Dexterity bonus
         p.Size = poly == null ? SizeACModifier(w, c.Size) : 0;
@@ -1034,9 +1034,9 @@ public static partial class CreatureRules
         if (Polymorph(w, c) != null) return 0;
         int penalty = 0;
         if (c.Equipment.TryGetValue(EquipSlot.Chest, out var armour))
-            penalty += Math.Abs(w.Resources.TwoDA("armor").GetInt(ArmourItemAC(w, armour), "ACCHECK"));
+            penalty += ForkMithral.Check(w, armour, Math.Abs(w.Resources.TwoDA("armor").GetInt(ArmourItemAC(w, armour), "ACCHECK")));
         if (c.Equipment.TryGetValue(EquipSlot.LeftHand, out var shield))
-            penalty += Math.Abs(w.Resources.TwoDA("baseitems").GetInt(shield.BaseItem, "ArmorCheckPen"));
+            penalty += ForkMithral.Check(w, shield, Math.Abs(w.Resources.TwoDA("baseitems").GetInt(shield.BaseItem, "ArmorCheckPen")));
         return penalty;
     }
 
@@ -1177,10 +1177,10 @@ public static partial class CreatureRules
     {
         int asf = 0;
         if (!skipArmour && c.Equipment.TryGetValue(EquipSlot.Chest, out var armour) && ArmourItemAC(w, armour) is var ac
-            && !Combat.ForkStack.IgnoresArmourFailure(w, c, armour, ac) && !Combat.MinstrelEdgeRules.IgnoresArmourFailure(w, c, ac))
-            asf += w.Resources.TwoDA("armor").GetInt(ac, "ARCANEFAILURE%");
+            && !Combat.ForkStack.IgnoresArmourFailure(w, c, armour, ForkMithral.LighterAC(w, armour, ac)) && !Combat.MinstrelEdgeRules.IgnoresArmourFailure(w, c, ForkMithral.LighterAC(w, armour, ac)))
+            asf += ForkMithral.Failure(w, armour, w.Resources.TwoDA("armor").GetInt(ac, "ARCANEFAILURE%"));
         if (c.Equipment.TryGetValue(EquipSlot.LeftHand, out var shield))
-            asf += w.Resources.TwoDA("baseitems").GetInt(shield.BaseItem, "ArcaneSpellFailure");
+            asf += ForkMithral.Failure(w, shield, w.Resources.TwoDA("baseitems").GetInt(shield.BaseItem, "ArcaneSpellFailure"));
         foreach (var (_, _, p) in EquippedProperties(c))
             if (p.Type == NwRules.IpArcaneSpellFailure) asf += PropertyValue(w, p);
         foreach (var e in Effects(c))

@@ -85,13 +85,13 @@ public sealed partial class InventorySystem
         {
             var t = res.TwoDA("armor");
             int baseAc = Rules.BaseAC(item);
-            int maxDex = t.GetInt(baseAc, "DEXBONUS", 100);
+            int maxDex = global::OpenWinter.Game.Rules.ForkMithral.MaxDex(_world, item, t.GetInt(baseAc, "DEXBONUS", 100));
             armor = new
             {
                 weight = baseAc == 0 ? "Clothing" : baseAc <= 3 ? "Light" : baseAc <= 5 ? "Medium" : "Heavy",
                 maxDex = maxDex >= 100 ? -1 : maxDex,
-                checkPenalty = t.GetInt(baseAc, "ACCHECK", 0),
-                spellFailure = t.GetInt(baseAc, "ARCANEFAILURE%", 0),
+                checkPenalty = -global::OpenWinter.Game.Rules.ForkMithral.Check(_world, item, Math.Abs(t.GetInt(baseAc, "ACCHECK", 0))),
+                spellFailure = global::OpenWinter.Game.Rules.ForkMithral.Failure(_world, item, t.GetInt(baseAc, "ARCANEFAILURE%", 0)),
             };
         }
         else if (category == ItemCategory.Shield && valid)
@@ -99,8 +99,8 @@ public sealed partial class InventorySystem
             {
                 weight = "Shield",
                 maxDex = -1,
-                checkPenalty = -Math.Abs(bi.GetInt(item.BaseItem, "ArmorCheckPen", 0)),
-                spellFailure = bi.GetInt(item.BaseItem, "ArcaneSpellFailure", 0),
+                checkPenalty = -global::OpenWinter.Game.Rules.ForkMithral.Check(_world, item, Math.Abs(bi.GetInt(item.BaseItem, "ArmorCheckPen", 0))),
+                spellFailure = global::OpenWinter.Game.Rules.ForkMithral.Failure(_world, item, bi.GetInt(item.BaseItem, "ArcaneSpellFailure", 0)),
             };
 
         // Properties (identified only), with use limitations listed as requirements instead.
