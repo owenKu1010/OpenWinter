@@ -26,10 +26,14 @@ public static class ConstructMaking
 
     public static Kind? Find(string key) => Table.FirstOrDefault(k => k.Key == key);
 
+    static readonly Dictionary<string, int> Fixed = new() { ["geas"] = 20236, ["commune"] = 20237, ["polymorphany"] = 20238 };
+
     /// <summary>The game's spell for a book name: the first spells.2da row whose label (lower case, no punctuation) starts with it, or -1.</summary>
     public static int SpellNamed(World w, string name)
     {
         var t = w.Resources.TwoDA("spells");
+        // rows P gave for the spells the 507 gets (request 398); used when the table has them
+        if (Fixed.TryGetValue(name, out int fixedRow) && fixedRow < t.RowCount && !t.IsEmpty(fixedRow, "Name")) return fixedRow;
         for (int r = 0; r < t.RowCount; r++)
         {
             if (t.IsEmpty(r, "Name")) continue;
