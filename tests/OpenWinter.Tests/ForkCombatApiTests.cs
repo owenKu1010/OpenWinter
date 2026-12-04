@@ -979,6 +979,18 @@ public class ForkCombatApiTests
     }
 
     [DataFact]
+    public void AnIncorporealCreatureMovesOverTheEtherealGroundThroughWalls()
+    {
+        using var s = new Scene();
+        var ghost = s.Foe(2f, 0);
+        Assert.NotSame(ghost.Area!.Walkmesh.Ethereal, CreatureRules.GroundFor(s.W, ghost));
+        ghost.Locals.Ints[ForkIncorporeal.Local] = 1;
+        Assert.Same(ghost.Area.Walkmesh.Ethereal, CreatureRules.GroundFor(s.W, ghost));
+        s.Classic();
+        Assert.NotSame(ghost.Area.Walkmesh.Ethereal, CreatureRules.GroundFor(s.W, ghost));
+    }
+
+    [DataFact]
     public void AMeleeWeaponThrownLandsByItsTargetUnlessItReturns()
     {
         using var s = new Scene();

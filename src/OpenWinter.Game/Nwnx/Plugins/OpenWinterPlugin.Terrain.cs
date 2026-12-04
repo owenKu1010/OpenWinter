@@ -81,6 +81,31 @@ public static partial class OpenWinterPlugin
             : Rules.ForkTerrain.AddPatch(area, new System.Numerics.Vector2(a, b), new System.Numerics.Vector2(c, d), level));
     }
 
+    /// <summary>
+    /// RaiseGround (push the area, the shape 0 a circle or 1 a rectangle, four numbers in metres as GroundPatch has them, then the
+    /// height in metres, negative to dig; pops the change's number, 0 nothing, -1 not an area; request 146). The ground there lies
+    /// that much higher for walking, paths and standing; sight and cover don't change. Saved with the area (string local OW_GROUND_HEIGHT).
+    /// </summary>
+    [NwnxFunc("OpenWinter", "RaiseGround")]
+    static void RaiseGround(NwnxCall n)
+    {
+        float metres = n.PopFloat(), d = n.PopFloat(), c = n.PopFloat(), b = n.PopFloat(), a = n.PopFloat();
+        int shape = n.PopInt();
+        if (n.PopObject<Area>() is not { } area) { n.Push(-1); return; }
+        n.Push(shape == 0
+            ? Rules.ForkTerrain.RaiseGround(area, new System.Numerics.Vector2(a, b), c, metres)
+            : Rules.ForkTerrain.RaiseGround(area, new System.Numerics.Vector2(a, b), new System.Numerics.Vector2(c, d), metres));
+    }
+
+    /// <summary>LevelGround (push the area and a change's number, 0 for all; pops how many went, -1 not an area).</summary>
+    [NwnxFunc("OpenWinter", "LevelGround")]
+    static void LevelGround(NwnxCall n)
+    {
+        int id = n.PopInt();
+        if (n.PopObject<Area>() is not { } area) { n.Push(-1); return; }
+        n.Push(Rules.ForkTerrain.LevelGround(area, id));
+    }
+
     /// <summary>GroundPatchRemove (push the area and a patch's number, 0 for all; pops how many went, -1 not an area).</summary>
     [NwnxFunc("OpenWinter", "GroundPatchRemove")]
     static void GroundPatchRemove(NwnxCall n)
