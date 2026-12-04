@@ -4,8 +4,8 @@ using OpenWinter.Game.Scripting;
 namespace OpenWinter.Game.Rules;
 
 /// <summary>
-/// What the character sheet lists under "protections": the permanent resistances, damage reduction, immunities and
-/// regeneration on a creature (templates, race and feat effects; not spell buffs), and the names of its templates.
+/// What the character sheet lists under "protections": the resistances, damage reduction, immunities and
+/// regeneration on a creature (permanent ones from templates, race and feats, and temporary ones from spells, marked apart), and the names of its templates.
 /// </summary>
 public static class ForkSheetProtections
 {
@@ -34,35 +34,38 @@ public static class ForkSheetProtections
         var k = EffectConstants.Of(w);
         static bool Permanent(Effect e, EffectConstants k) => e.DurationType == k.Permanent;
 
-        var resists = new SortedDictionary<string, int>();
-        foreach (var e in c.Effects.Where(e => e.Type == k.DamageResistance && Permanent(e, k)))
+        // Permanent (template, race, feat) and temporary (spell) effects are listed apart; the same kind takes the highest, as combat does.
+        bool Temp(Effect e) => e.DurationType != k.Permanent;
+        var resists = new SortedDictionary<(string Type, bool Temp), int>();
+        foreach (var e in c.Effects.Where(e => e.Type == k.DamageResistance))
             foreach (var t in DamageTypes.Where(t => (e.Ints[0] & t.Bit) != 0))
-                resists[t.Key] = Math.Max(resists.GetValueOrDefault(t.Key), e.Ints[1]);
+                resists[(t.Key, Temp(e))] = Math.Max(resists.GetValueOrDefault((t.Key, Temp(e))), e.Ints[1]);
 
-        var reductions = c.Effects.Where(e => e.Type == k.DamageReduction && Permanent(e, k))
-            .Select(e => new { amount = e.Ints[0], bypass = e.Strings.Length > ForkReduction.BypassString ? e.Strings[ForkReduction.BypassString] : "" })
-            .OrderByDescending(r => r.amount).ToArray();
+        // pool: what a stoneskin-like effect has left to soak (0 = unlimited).
+        var reductions = c.Effects.Where(e => e.Type == k.DamageReduction)
+            .Select(e => new { amount = e.Ints[0], bypass = e.Strings.Length > ForkReduction.BypassString ? e.Strings[ForkReduction.BypassString] : "", pool = e.Ints.Length > 2 ? e.Ints[2] : 0, temp = Temp(e) })
+            .OrderBy(r => r.temp).ThenByDescending(r => r.amount).ToArray();
 
-        var immune = new SortedSet<string>();
-        foreach (var e in c.Effects.Where(e => e.Type == k.Immunity && Permanent(e, k)))
-            if (ImmunityNames.TryGetValue(e.Ints[0], out var n)) immune.Add(n);
+        var immune = new SortedSet<(string Name, bool Temp)>();
+        foreach (var e in c.Effects.Where(e => e.Type == k.Immunity))
+            if (ImmunityNames.TryGetValue(e.Ints[0], out var n)) immune.Add((n, Temp(e)));
 
-        var damageImmune = new SortedDictionary<string, int>();
-        foreach (var e in c.Effects.Where(e => e.Type == k.DamageImmunityIncrease && Permanent(e, k)))
+        var damageImmune = new SortedDictionary<(string Type, bool Temp), int>();
+        foreach (var e in c.Effects.Where(e => e.Type == k.DamageImmunityIncrease))
             foreach (var t in DamageTypes.Where(t => (e.Ints[0] & t.Bit) != 0))
-                damageImmune[t.Key] = Math.Max(damageImmune.GetValueOrDefault(t.Key), e.Ints[1]);
+                damageImmune[(t.Key, Temp(e))] = Math.Max(damageImmune.GetValueOrDefault((t.Key, Temp(e))), e.Ints[1]);
 
-        int regen = c.Effects.Where(e => e.Type == k.Regenerate && Permanent(e, k)).Select(e => e.Ints[0]).DefaultIfEmpty(0).Max();
+        int regen = c.Effects.Where(e => e.Type == k.Regenerate && !Temp(e)).Select(e => e.Ints[0]).DefaultIfEmpty(0).Max();
 
         var templates = ForkTemplates.Of(c)
             .Select(l => new { label = l, name = ForkTemplates.Row(w, l) is var row and >= 0 ? ForkTemplates.Name(w, row) : l }).ToArray();
 
         return new
         {
-            resists = resists.Select(r => new { type = r.Key, amount = r.Value }).ToArray(),
+            resists = resists.Select(r => new { type = r.Key.Type, amount = r.Value, temp = r.Key.Temp }).ToArray(),
             reductions,
-            immunities = immune.ToArray(),
-            damageImmunities = damageImmune.Select(r => new { type = r.Key, percent = r.Value }).ToArray(),
+            immunities = immune.Select(i => new { name = i.Name, temp = i.Temp }).ToArray(),
+            damageImmunities = damageImmune.Select(r => new { type = r.Key.Type, percent = r.Value, temp = r.Key.Temp }).ToArray(),
             regen,
             templates,
         };

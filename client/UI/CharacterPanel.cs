@@ -108,26 +108,27 @@ public partial class CharacterPanel : UiTheme.Window
         return text;
     }
 
-    /// <summary>Permanent resistances, damage reduction, immunities, fast healing and templates (what spell buffs do not show).</summary>
+    /// <summary>Resistances, damage reduction, immunities, fast healing and templates; spell effects carry a tag.</summary>
     static void AddProtections(Control list, JsonElement d)
     {
         if (!d.TryGetProperty("protections", out var p) || p.ValueKind != JsonValueKind.Object) return;
+        string Tag(JsonElement x) => B(x, "temp") ? UiLanguage.T(" (spell)") : "";
         string Join(IEnumerable<string> xs) => string.Join(UiLanguage.T(", "), xs);
         string Types(string keys) => string.Join(" / ", keys.Split(" / ").Select(UiLanguage.T));
         if (p.TryGetProperty("templates", out var ts) && ts.ValueKind == JsonValueKind.Array && ts.GetArrayLength() > 0)
             list.AddChild(StatRow("book", UiLanguage.T("Templates"), Join(ts.EnumerateArray().Select(t => S(t, "name"))),
                 UiLanguage.T("Creature templates applied to this character (lycanthropy, vampirism and the like)."), UiLanguage.T("Templates")));
         if (p.TryGetProperty("resists", out var rs) && rs.ValueKind == JsonValueKind.Array && rs.GetArrayLength() > 0)
-            list.AddChild(StatRow("magic", UiLanguage.T("Energy resistance"), Join(rs.EnumerateArray().Select(r => Types(S(r, "type")) + " " + I(r, "amount"))),
+            list.AddChild(StatRow("magic", UiLanguage.T("Energy resistance"), Join(rs.EnumerateArray().Select(r => Types(S(r, "type")) + " " + I(r, "amount") + Tag(r))),
                 UiLanguage.T("The first points of each listed kind of damage are ignored with every blow."), UiLanguage.T("Energy resistance")));
         if (p.TryGetProperty("reductions", out var dr) && dr.ValueKind == JsonValueKind.Array && dr.GetArrayLength() > 0)
-            list.AddChild(StatRow("armor", UiLanguage.T("Damage reduction"), Join(dr.EnumerateArray().Select(r => I(r, "amount") + "/" + Bypass(S(r, "bypass")))),
+            list.AddChild(StatRow("armor", UiLanguage.T("Damage reduction"), Join(dr.EnumerateArray().Select(r => I(r, "amount") + "/" + Bypass(S(r, "bypass")) + (I(r, "pool") > 0 ? UiLanguage.F(" (left {0})", I(r, "pool")) : "") + Tag(r))),
                 UiLanguage.T("Each blow loses this many points unless it is made with the material or magic named after the slash."), UiLanguage.T("Damage reduction")));
         if (p.TryGetProperty("immunities", out var im) && im.ValueKind == JsonValueKind.Array && im.GetArrayLength() > 0)
-            list.AddChild(StatRow("shield", UiLanguage.T("Immunities"), Join(im.EnumerateArray().Select(x => UiLanguage.T(x.GetString() ?? ""))),
+            list.AddChild(StatRow("shield", UiLanguage.T("Immunities"), Join(im.EnumerateArray().Select(x => UiLanguage.T(S(x, "name")) + Tag(x))),
                 UiLanguage.T("Effects of these kinds do not affect you at all."), UiLanguage.T("Immunities")));
         if (p.TryGetProperty("damageImmunities", out var di) && di.ValueKind == JsonValueKind.Array && di.GetArrayLength() > 0)
-            list.AddChild(StatRow("shield", UiLanguage.T("Damage immunity"), Join(di.EnumerateArray().Select(r => Types(S(r, "type")) + " " + I(r, "percent") + "%")),
+            list.AddChild(StatRow("shield", UiLanguage.T("Damage immunity"), Join(di.EnumerateArray().Select(r => Types(S(r, "type")) + " " + I(r, "percent") + "%" + Tag(r))),
                 UiLanguage.T("This share of each listed kind of damage is ignored."), UiLanguage.T("Damage immunity")));
         int regen = I(p, "regen");
         if (regen > 0)
