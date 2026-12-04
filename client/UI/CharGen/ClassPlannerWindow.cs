@@ -33,6 +33,14 @@ public partial class ClassPlannerWindow : UiTheme.Window
     LineEdit _name = null!;
     VBoxContainer _levels = null!, _middle = null!, _right = null!;
     Label _status = null!;
+    // The description card above the targets: what the entry the player points at or picks does (as in level-up).
+    PanelContainer _descCard = null!;
+    Label _descTitle = null!;
+    RichTextLabel _desc = null!;
+    TextureRect _descIcon = null!;
+    Control _descIconFrame = null!;
+    readonly Dictionary<(string, int), (string Name, string Text)> _descCache = new();
+    (string, int) _describing;
     /// <summary>A choice to hand <see cref="LevelSteps"/> while no level is selected.</summary>
     readonly LevelChoice _none = new();
 
@@ -80,7 +88,7 @@ public partial class ClassPlannerWindow : UiTheme.Window
         _steps = new LevelSteps
         {
             Model = _model, Content = Session.Content, Choice = () => Current ?? _none, Plan = () => _plan,
-            Changed = () => { Send(); Render(); }, Recommend = Recommend,
+            Changed = () => { Send(); Render(); }, Recommend = Recommend, Describe = Describe,
         };
     }
 
@@ -111,7 +119,12 @@ public partial class ClassPlannerWindow : UiTheme.Window
         _middle = Ui.VBox(8);
         _middle.SizeFlagsHorizontal = _middle.SizeFlagsVertical = SizeFlags.ExpandFill;
         columns.AddChild(_middle);
-        _right = Column(columns, 330, true);
+        var rightSide = Ui.VBox(8);
+        rightSide.CustomMinimumSize = new Vector2(330, 0);
+        rightSide.SizeFlagsHorizontal = SizeFlags.Fill;
+        columns.AddChild(rightSide);
+        BuildDescriptionCard(rightSide);
+        _right = Column(rightSide, 330, true);
 
         var note = Ui.Text("PRC8 scripts may take a level back when it is gained (for example too many choices); the planner can't foresee that.", Ui.TextStyle.Caption, Palette.Warning);
         note.AutowrapMode = TextServer.AutowrapMode.WordSmart;
@@ -119,7 +132,64 @@ public partial class ClassPlannerWindow : UiTheme.Window
         Session.NotifyReceived += OnNotify;
     }
 
-    static VBoxContainer Column(HBoxContainer parent, int width, bool scroll)
+    void BuildDescriptionCard(Container parent)
+    {
+        _descCard = new PanelContainer { Visible = false, CustomMinimumSize = new Vector2(0, 190) };
+        _descCard.AddThemeStyleboxOverride("panel", Styles.Card(12));
+        parent.AddChild(_descCard);
+        var box = Ui.VBox(8);
+        _descCard.AddChild(box);
+        var title = Ui.HBox(10);
+        box.AddChild(title);
+        var frame = new PanelContainer { SizeFlagsVertical = SizeFlags.ShrinkCenter };
+        frame.AddThemeStyleboxOverride("panel", Styles.Box(new Color(0, 0, 0, 0.45f), Palette.RadiusSmall, Palette.AccentDim, 1, 2));
+        _descIcon = new TextureRect { CustomMinimumSize = new Vector2(40, 40), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered };
+        frame.AddChild(_descIcon);
+        _descIconFrame = frame;
+        title.AddChild(frame);
+        _descTitle = Ui.Text("", Ui.TextStyle.Strong);
+        _descTitle.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _descTitle.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _descTitle.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        _descTitle.CustomMinimumSize = new Vector2(120, 0);
+        title.AddChild(_descTitle);
+        _desc = new RichTextLabel { SizeFlagsVertical = SizeFlags.ExpandFill, ScrollActive = true, FitContent = false, BbcodeEnabled = false, CustomMinimumSize = new Vector2(0, 110) };
+        _desc.AddThemeFontOverride("normal_font", Fonts.Reading);
+        _desc.AddThemeFontSizeOverride("normal_font_size", Palette.Scaled(15));
+        _desc.AddThemeColorOverride("default_color", Palette.Text);
+        box.AddChild(_desc);
+    }
+
+    /// <summary>Shows the description of a feat, spell, maneuver (a spell), skill or class; asks the server for it the first time.</summary>
+    void Describe(string kind, int id)
+    {
+        _describing = (kind, id);
+        if (_descCache.ContainsKey((kind, id))) ShowDescription((kind, id));
+        else Session.Request("chargen-describe", new { kind, id });
+    }
+
+    void ShowDescription((string Kind, int Id) key)
+    {
+        var (name, text) = _descCache[key];
+        string icon = key.Kind switch
+        {
+            "feat" => _model?.Feats.GetValueOrDefault(key.Id)?.Icon ?? "",
+            "spell" => _model?.Spells.GetValueOrDefault(key.Id)?.Icon ?? "",
+            "skill" => _model?.Skills.GetValueOrDefault(key.Id)?.Icon ?? "",
+            "domain" => _model?.Domains.GetValueOrDefault(key.Id)?.Icon ?? "",
+            "class" => _model?.Classes.GetValueOrDefault(key.Id)?.Icon ?? "",
+            _ => "",
+        };
+        var tex = ChargenModel.Icon(Session.Content, icon);
+        _descTitle.Text = NwnText.Strip(name);
+        _desc.Text = NwnText.Strip(text);
+        _desc.ScrollToLine(0);
+        _descIcon.Texture = tex;
+        _descIconFrame.Visible = tex != null;
+        _descCard.Visible = true;
+    }
+
+    static VBoxContainer Column(BoxContainer parent, int width, bool scroll)
     {
         var box = Ui.VBox(6);
         box.SizeFlagsHorizontal = SizeFlags.ExpandFill;
@@ -176,6 +246,15 @@ public partial class ClassPlannerWindow : UiTheme.Window
                 UseModel(ChargenModel.Parse(m.Json));
                 if (Visible) Render();
                 break;
+            case "chargen-describe":
+            {
+                using var doc = JsonDocument.Parse(m.Json);
+                var r = doc.RootElement;
+                var key = (r.GetProperty("kind").GetString() ?? "", r.GetProperty("id").GetInt32());
+                _descCache[key] = (r.GetProperty("name").GetString() ?? "", r.GetProperty("text").GetString() ?? "");
+                if (_describing == key && Visible) ShowDescription(key);
+                break;
+            }
             case "classplan-result" when Visible:
             {
                 var root = JsonDocument.Parse(m.Json).RootElement.Clone();
@@ -457,6 +536,7 @@ public partial class ClassPlannerWindow : UiTheme.Window
             card.Trailing.AddChild(pin);
             if (!c.Available)
                 card.Tooltip = () => Tip.Card(m.ClassName(cls.Id), "Not available yet", footer: string.Join("\n", cls.Reasons), width: 300);
+            card.MouseEntered += () => Describe("class", cls.Id);
             card.Pressed += () => { if (cls.Available) SetClass(cls.Id); };
             _classCards.Add(card, e, m.ClassName(c.Id), c.Available);
             grid.AddChild(card);
@@ -521,7 +601,6 @@ public partial class ClassPlannerWindow : UiTheme.Window
             }
             int earliest = t.GetProperty("earliestLevel").GetInt32();
             v.AddChild(Ui.Text(earliest > 0 ? UiLanguage.F("Earliest: level {0}", earliest) : UiLanguage.T("Not reached in this plan"), Ui.TextStyle.Body, earliest > 0 ? Palette.Success : Palette.TextSecondary));
-            v.AddChild(Ui.Text(UiLanguage.F("No sooner than level {0} (rough lower bound)", t.GetProperty("minimumLevel").GetInt32()), Ui.TextStyle.Caption));
             foreach (var q in t.GetProperty("requirements").EnumerateArray())
             {
                 var met = q.GetProperty("met");

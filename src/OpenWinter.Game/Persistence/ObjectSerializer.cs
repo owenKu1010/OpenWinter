@@ -583,7 +583,7 @@ public static partial class ObjectSerializer
                             p.Inventory.Add(item);
                         }
                 ClaimUuid(world, p, s);
-                if (area != null) world.AddToArea(p, area, at.Position, facing);
+                if (area != null) world.AddToArea(p, area, at.Position, GameObject.BearingFor(facing));
                 return p;
             }
             default:

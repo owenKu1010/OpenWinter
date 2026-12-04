@@ -39,6 +39,15 @@ public partial class Main
         editor.DevSave();
         await Wait(3.0);
         GD.Print($"[quest] saved; changed {editor.Dirty}");
+        if (_args.TryGetValue("debug-script", out var debugScript))
+        {
+            // --debug-script name:line,line: breakpoints in a script the wizard made (the text is printed to choose from).
+            var part = debugScript.Split(':');
+            GD.Print($"[debug] open {part[0]}: {editor.DevOpenScript(part[0])}");
+            GD.Print("[debug] source:" + System.Environment.NewLine + editor.DevScriptText);
+            foreach (var l in part.Length > 1 ? part[1].Split(',') : []) editor.DevBreakpoint(int.Parse(l));
+            editor.DevHideScript();
+        }
         return true;
     }
 

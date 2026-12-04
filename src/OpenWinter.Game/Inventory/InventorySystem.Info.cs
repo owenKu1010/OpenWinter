@@ -173,6 +173,8 @@ public sealed partial class InventorySystem
             weight = Rules.WeightTenths(item),
             value = item.Identified ? value : -1,
             plot = item.Plot,
+            // a furniture item: the home's ring offers "Furnish" for these only (ForkHomes.FurniturePlace)
+            furniture = item.Locals.Strings.ContainsKey(ForkHomes.FurniturePlace),
             stolen = item.Stolen,
             cursed = item.Cursed,
             usable,

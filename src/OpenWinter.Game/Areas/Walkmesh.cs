@@ -98,7 +98,11 @@ public sealed class Walkmesh
     /// <summary>The area has no roof: its walls have tops to climb over (indoors what a wall carries is solid to the ceiling).</summary>
     public bool OpenSky { get => _land?.OpenSky ?? _openSky; set { _openSky = value; Changed(null); } }
     bool _openSky;
-    /// <summary>The ground a spider climber crosses (a fork addition): a flier's, steep rock faces, and wall tops under the open sky.</summary>
+    /// <summary>
+    /// The ground a spider climber crosses (a fork addition): a flier's, steep rock faces, and wall tops under the open sky.
+    /// Placeables still stand in its way, as in the walker's: a brazier, chest or table is not a rock face (a player may climb
+    /// by the skill, and then every player is on this ground).
+    /// </summary>
     public Walkmesh Climbing => _view == 3 ? this : (_land ?? this)._climbing ??= new Walkmesh(_land ?? this, 3);
     /// <summary>
     /// The ground as a burrower passes under it (a fork addition): solid rock and walls count, and nothing standing on the
@@ -312,7 +316,7 @@ public sealed class Walkmesh
             if (_view == 5 && (t.Owner == 0 || !Solid(t.Owner))) continue;   // through all but force
             if (passage && (t.Owner == 0 || _closedDoorOwners.Contains(t.Owner))) continue;   // through walls and doors
             bool placeable = t.Owner != 0 && _placeableOwners.Contains(t.Owner);
-            if (placeable && (noPlaceables || _view is 2 or 3) || ignoreClosedDoors && _closedDoorOwners.Contains(t.Owner)) continue;
+            if (placeable && (noPlaceables || _view == 2) || ignoreClosedDoors && _closedDoorOwners.Contains(t.Owner)) continue;
             // Flat footprints (placeables) block at ground level; door footprints are boxes,
             // so any face of theirs up to head height blocks.
             if (t.TryHeightAt(x, y, out float z) && z > best.Value - maxStep + HeightTolerance

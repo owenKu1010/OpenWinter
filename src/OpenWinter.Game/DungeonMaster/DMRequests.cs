@@ -10,7 +10,8 @@ namespace OpenWinter.Game.DungeonMaster;
 /// Client requests from the DM client (all refused for non-DM sessions):
 /// <c>dm-palette</c> {kind}, <c>dm-spawn</c> {kind, resref, pos, facing, into?},
 /// <c>dm-action</c> {action, target?, amount?, value?, pos?, item?, reason?, count?, name?, type?, text?, scale?, color?, day?, night?, volume?, play?},
-/// <c>dm-examine</c> {target}, <c>dm-limbo</c>, <c>dm-players</c>.
+/// <c>dm-examine</c> {target}, <c>dm-limbo</c>, <c>dm-players</c>,
+/// <c>dm-homes</c>, <c>dm-home</c> {area, action: save|clear|reset}.
 /// Answers come back as notifies of the same name (see docs/notify/dm.md).
 /// </summary>
 public static class DMRequests
@@ -189,5 +190,61 @@ public static class DMRequests
             muted = dms.IsMuted(s),
         }).ToList();
         r.World.Output?.Notify("dm-players", r.Player, new { players = list }, r.Player);
+    }
+
+    [ClientRequest("dm-homes")]
+    static void Homes(Request r) { if (Dm(r) != null) SendHomes(r); }
+
+    /// <summary>
+    /// Every home that is loaded right now: whose it is, who is inside, how much furniture it holds and whether a
+    /// saved copy stands behind it. A home whose owner is offline is still listed as long as its area is in memory
+    /// (the upkeep pass keeps it until it has written one out).
+    /// </summary>
+    static void SendHomes(Request r)
+    {
+        var talk = r.World.Resources.Talk;
+        var list = r.World.Areas.Where(a => a.Tag.StartsWith(ForkHomes.InstanceTag, StringComparison.Ordinal)).Select(a =>
+        {
+            uint ownerId = uint.TryParse(a.Tag[ForkHomes.InstanceTag.Length..], out var id) ? id : 0;
+            var owner = r.World.Get(ownerId);
+            return new
+            {
+                area = a.Tag,
+                owner = owner?.Name.Resolve(talk) ?? $"#{ownerId}",
+                online = owner != null,
+                inside = a.Objects.Count(o => o is Creature { IsPC: true }),
+                furniture = a.Objects.Count(o => o is Placeable p && p.Tag.StartsWith(ForkHomes.FurnishTag, StringComparison.Ordinal)),
+                saved = ForkHomes.Owner(a).Length > 0,
+            };
+        }).ToList();
+        r.World.Output?.Notify("dm-homes", r.Player, new { homes = list }, r.Player);
+    }
+
+    /// <summary>
+    /// <c>dm-home</c> {area, action}: <c>save</c> writes the home out as it stands, <c>clear</c> takes its furniture
+    /// away, <c>reset</c> writes it out and then destroys the loaded area so the owner gets a fresh copy of the
+    /// blueprint next time (a reset only goes through when nobody is inside — DestroyArea refuses those).
+    /// </summary>
+    [ClientRequest("dm-home")]
+    static void Home(Request r)
+    {
+        if (Dm(r) == null) return;
+        string tag = r.Str("area");
+        if (r.World.Areas.FirstOrDefault(a => a.Tag.Equals(tag, StringComparison.OrdinalIgnoreCase)) is not { } home) return;
+        switch (r.Str("action"))
+        {
+            case "save":
+                ForkHomes.SaveClosed(r.World, home);
+                break;
+            case "clear":
+                foreach (var piece in home.Objects.OfType<Placeable>()
+                    .Where(p => p.Tag.StartsWith(ForkHomes.FurnishTag, StringComparison.Ordinal)).ToList())
+                    r.World.Destroy(piece);
+                break;
+            case "reset":
+                if (ForkHomes.SaveClosed(r.World, home)) WorldObjects.AreaInstancing.Destroy(r.World, home);
+                break;
+        }
+        SendHomes(r);
     }
 }

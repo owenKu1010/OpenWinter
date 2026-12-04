@@ -29,12 +29,19 @@ public static class CampaignDatabase
     }
 
     /// <summary>Writes a variable; <paramref name="compressed"/> marks a value bound as a "CPDB" compressed buffer (objects).</summary>
-    public static void Set(World world, string campaign, string name, GameObject? player, int type, Action<SqlStatement, int> bindValue, bool compressed = false)
+    public static void Set(World world, string campaign, string name, GameObject? player, int type, Action<SqlStatement, int> bindValue, bool compressed = false) =>
+        Write(world, campaign, name, PlayerId(world, player), type, bindValue, compressed);
+
+    /// <summary>
+    /// Writes a variable under a player key already in hand (<see cref="PlayerId"/>): for a player that has left the
+    /// world, whose session can no longer be asked for its name.
+    /// </summary>
+    public static void Write(World world, string campaign, string name, string playerId, int type, Action<SqlStatement, int> bindValue, bool compressed = false)
     {
         if (Sys(world).Campaign(campaign) is not { } db) return;
         using var q = db.PrepareInternal($"INSERT OR REPLACE INTO {PersistenceSystem.CampaignTable} (varname, playerid, vartype, payload, compressed) VALUES (?1, ?2, ?3, ?4, ?5)");
         q.BindText(1, name);
-        q.BindText(2, PlayerId(world, player));
+        q.BindText(2, playerId);
         q.BindInt(3, type);
         bindValue(q, 4);
         q.BindInt(5, compressed ? 1 : 0);
@@ -43,12 +50,16 @@ public static class CampaignDatabase
     }
 
     /// <summary>Reads a variable of the given type.</summary>
-    public static T Get<T>(World world, string campaign, string name, GameObject? player, int type, Func<CampaignValue, T> read, T fallback)
+    public static T Get<T>(World world, string campaign, string name, GameObject? player, int type, Func<CampaignValue, T> read, T fallback) =>
+        Read(world, campaign, name, PlayerId(world, player), type, read, fallback);
+
+    /// <summary>Reads a variable under a player key already in hand (<see cref="PlayerId"/>).</summary>
+    public static T Read<T>(World world, string campaign, string name, string playerId, int type, Func<CampaignValue, T> read, T fallback)
     {
         if (Sys(world).Campaign(campaign, create: false) is not { } db) return fallback;
         using var q = db.PrepareInternal($"SELECT vartype, payload, compressed FROM {PersistenceSystem.CampaignTable} WHERE varname = ?1 AND playerid = ?2");
         q.BindText(1, name);
-        q.BindText(2, PlayerId(world, player));
+        q.BindText(2, playerId);
         if (q.Step() != SQLitePCL.raw.SQLITE_ROW || q.Int(0) != type) return fallback;
         if (q.Int(2) == 0) return read(new CampaignValue(q, 1, null));
         try { return read(new CampaignValue(null, 0, CompressedBuffer.Unwrap("CPDB", q.Blob(1)))); }
