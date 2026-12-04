@@ -5608,3 +5608,27 @@ Not for this race	此种族不能选
 Conflicts with a template you took	与已选的模版冲突
 Taken	已选
 No description written for this template.	这个模版还没有写说明。
+New Moon	新月
+Waxing Crescent	娥眉月
+First Quarter	上弦月
+Waxing Gibbous	盈凸月
+Full Moon	满月
+Waning Gibbous	亏凸月
+Last Quarter	下弦月
+Waning Crescent	残月
+Full-moon day	今天是满月日
+The moon is never full here	这里的月亮不会圆
+{0} days to the full moon	距满月还有 {0} 天
+Lycanthropy	兽化
+Form	形态
+Human form	人形
+Hybrid form	混合形
+Animal form	动物形
+Moon	月相
+Control Shape	兽化控制
+You change at will.	随意变身，不需要检定。
+To hybrid 15, to animal 20, back to human 20	变混合形 DC 15，变动物形 DC 20，变回人形 DC 20
+To hybrid 15, to animal 15, back to human 25	变混合形 DC 15，变动物形 DC 15，变回人形 DC 25
+You are already in that form.	你已经是这个形态。
+Your clothes and armour burst as you change shape.	变身时，你的衣服和盔甲撑破了。
+You cannot return to human shape until the next dawn.	要到次日清晨才能变回人形。
