@@ -175,6 +175,37 @@ public static class ForkVariantEffects
         return n;
     }
 
+    /// <summary>
+    /// fork_variant column BookFree (E13): "schoolLetter:count;…" ("I:2" an illusionist's mastery): each time the class opens a new spell level, that many
+    /// spells of the school at that level are added to the spellbook with no pick (those the caster may learn, the lowest spell rows first).
+    /// </summary>
+    public static List<(string School, int Count)> BookFree(World w, Creature c, int cls)
+    {
+        var list = new List<(string, int)>();
+        var rows = TakenRows(w, c, cls);
+        if (rows.Count == 0) return list;
+        var t = w.Resources.TwoDA(ForkVariants.VariantTable);
+        foreach (var r in rows)
+            foreach (var part in t.Get(r, "BookFree").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            {
+                var kv = part.Split(':');
+                if (kv[0].Length > 0 && kv[0] != "****") list.Add((kv[0], kv.Length > 1 && int.TryParse(kv[1], out int n) ? Math.Max(1, n) : 1));
+            }
+        return list;
+    }
+
+    /// <summary>
+    /// fork_variant column DomainSlot (E37): a class that takes the variant gets this many extra spell slots at every spell level it can cast (1 on the
+    /// tabletop: the Domain Wizard's), kept for domain spells when the class has a domain (the cleric's domain slot rules), and picks one domain at its first level.
+    /// </summary>
+    public static int DomainSlot(World w, Creature c, int cls)
+    {
+        var rows = TakenRows(w, c, cls);
+        if (rows.Count == 0) return 0;
+        var t = w.Resources.TwoDA(ForkVariants.VariantTable);
+        return rows.Sum(r => (int)Math.Max(0, t.GetInt(r, "DomainSlot", 0)));
+    }
+
     /// <summary>fork_variant column TrapFind (1, E28): the variant lets the creature find and disarm traps past the rogue-only DC the way a rogue does.</summary>
     public static bool TrapFind(World w, Creature c)
     {

@@ -24,10 +24,10 @@ public class ForkVariantRiderTests
         void Set(string name, string text) => src.Set(ResKey.Of(name, ResType.TwoDA), Encoding.UTF8.GetBytes("2DA V2.0\n\n" + text));
         Set(ForkVariants.SlotTable, $"    Class Slot Name Kind Feats Levels\n0   {Fighter} PLAIN **** FEAT 100 1\n");
         Set(ForkVariants.VariantTable,
-            "    Label Name Desc Class Kind Replaces Gives Races Excludes System Level Align Max Domain TrapSense Companion LeaveOnSave FoeStep FoeBoost FoeSkills CompanionRow ReplaceSpells PickTable PickGroup PickCount PickFree CompanionList FoeEvery FoeTypes TrapFind SearchSkill DisarmSeconds\n" +
-            $"0   Rider **** **** {cls} ALT PLAIN **** **** **** **** 0 **** 0 **** 2 4:2+1;3:1 1 3 1 7 2 {replace} vpicks Rider 2 1 1;2 3 {CombatK.FavoredEnemies.First(f => f.Race == 1).Feat} 1 17:-5 2\n" +
-            $"1   Plain **** **** {cls} ALT PLAIN **** **** **** **** 0 **** 0 **** **** **** **** **** **** **** **** **** **** **** **** **** **** **** **** **** **** ****\n" +
-            $"2   Listed **** **** {cls} ALT PLAIN **** **** **** **** 0 **** 0 **** **** **** **** **** **** **** **** **** **** **** **** **** 1;2 **** **** **** **** ****\n");
+            "    Label Name Desc Class Kind Replaces Gives Races Excludes System Level Align Max Domain TrapSense Companion LeaveOnSave FoeStep FoeBoost FoeSkills CompanionRow ReplaceSpells PickTable PickGroup PickCount PickFree CompanionList FoeEvery FoeTypes TrapFind SearchSkill DisarmSeconds BookFree DomainSlot\n" +
+            $"0   Rider **** **** {cls} ALT PLAIN **** **** **** **** 0 **** 0 **** 2 4:2+1;3:1 1 3 1 7 2 {replace} vpicks Rider 2 1 1;2 3 {CombatK.FavoredEnemies.First(f => f.Race == 1).Feat} 1 17:-5 2 V:2 1\n" +
+            $"1   Plain **** **** {cls} ALT PLAIN **** **** **** **** 0 **** 0 **** **** **** **** **** **** **** **** **** **** **** **** **** **** **** **** **** **** **** **** ****\n" +
+            $"2   Listed **** **** {cls} ALT PLAIN **** **** **** **** 0 **** 0 **** **** **** **** **** **** **** **** **** **** **** **** **** 1;2 **** **** **** **** **** **** ****\n");
         Set("vpicks", "    Label FeatIndex GrantedOnLevel\n0   A 0 0\n1   B 1 1\n2   C 2 1\n");
         rm.AddFirst(src);
         rm.ClearCaches();
@@ -221,5 +221,49 @@ public class ForkVariantRiderTests
         Assert.False(skills.SearchCheck(c, 36));
         c.Locals.Strings[ForkVariants.Local + Fighter] = "Rider";
         Assert.True(skills.SearchCheck(c, 36));
+    }
+
+    [DataFact]
+    public void AVariantPutsASchoolsSpellsInTheBookWhenANewSpellLevelOpens()
+    {
+        const int Wizard = 10;
+        var (w, c) = Make(cls: Wizard);
+        var cc = c.Classes.First(k => k.Class == Wizard);
+        cc.Level = 2;                                                                    // the next level opens the second spell level
+        var plain = ProgressionRules.Plan(w, c, new LevelChoice { Class = Wizard }, player: true, checkVariables: false);
+        Assert.False(plain.Spells.SelectMany(p => p.Granted).Any(g => g.Key == 2));
+        c.Locals.Strings[ForkVariants.Local + Wizard] = "Rider";                         // BookFree V:2
+        var plan = ProgressionRules.Plan(w, c, new LevelChoice { Class = Wizard }, player: true, checkVariables: false);
+        var free = plan.Spells.SelectMany(p => p.Granted).Where(g => g.Key == 2).SelectMany(g => g.Value).ToList();
+        Assert.Equal(2, free.Count);
+        Assert.All(free, sp => Assert.Equal("V", OpenWinter.Game.Spells.SpellTable.SchoolLetter(w, sp, c).ToUpperInvariant()));
+        Assert.All(plan.Spells.SelectMany(p => p.Choices).Where(ch => ch.Key == 2), ch => Assert.DoesNotContain(ch.Value, sp => free.Contains(sp)));
+        // Not at a level that opens nothing new.
+        cc.Level = 3;
+        Assert.Empty(ProgressionRules.Plan(w, c, new LevelChoice { Class = Wizard }, player: true, checkVariables: false).Spells.SelectMany(p => p.Granted).Where(g => g.Key == 2));
+    }
+
+    [DataFact]
+    public void AVariantGivesADomainSlotAtEveryLevelAndAskForADomainAtTheFirstLevel()
+    {
+        const int Wizard = 10;
+        var (w, c) = Make(cls: Wizard);
+        int plain = CreatureRules.SpellSlots(w, c, Wizard, 1), cantrips = CreatureRules.SpellSlots(w, c, Wizard, 0);
+        Assert.Equal(0, ForkVariantEffects.DomainSlot(w, c, Wizard));
+        c.Locals.Strings[ForkVariants.Local + Wizard] = "Rider";
+        Assert.Equal(1, ForkVariantEffects.DomainSlot(w, c, Wizard));
+        Assert.Equal(plain + 1, CreatureRules.SpellSlots(w, c, Wizard, 1));              // the domain slot
+        Assert.Equal(cantrips, CreatureRules.SpellSlots(w, c, Wizard, 0));               // none for cantrips
+        c.Locals.Strings.Remove(ForkVariants.Local + Wizard);
+
+        c.Classes.Clear();                                                                // a first wizard level that takes the variant
+        var without = ProgressionRules.Plan(w, c, new LevelChoice { Class = Wizard }, player: false, checkVariables: false);
+        Assert.False(without.PickDomains);
+        var plan = ProgressionRules.Plan(w, c, new LevelChoice { Class = Wizard, Variants = ["Rider"], Domain1 = -1 }, player: false, checkVariables: false);
+        Assert.True(plan.PickDomains);
+        Assert.Equal(1, plan.DomainCount);
+        Assert.Contains(plan.Errors, e => e.Message == "Choose a domain.");
+        var ok = ProgressionRules.Plan(w, c, new LevelChoice { Class = Wizard, Variants = ["Rider"], Domain1 = 0 }, player: false, checkVariables: false);
+        Assert.DoesNotContain(ok.Errors, e => e.Message == "Choose a domain.");
     }
 }

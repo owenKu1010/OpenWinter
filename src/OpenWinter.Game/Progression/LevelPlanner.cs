@@ -211,12 +211,13 @@ public static partial class ProgressionRules
 
         // First-level class options.
         var domains = w.Resources.TwoDA("domains");
-        if (firstClassLevel && Classes(w).GetInt(cls, "PickDomains") == 1)
+        bool variantDomain = firstClassLevel && Classes(w).GetInt(cls, "PickDomains") != 1 && ForkVariantEffects.DomainSlot(w, s, cls) > 0;   // E37: a variant's domain slot
+        if (firstClassLevel && (Classes(w).GetInt(cls, "PickDomains") == 1 || variantDomain))
         {
             plan.PickDomains = true;
             bool Valid(int d) => d >= 0 && d < domains.RowCount && domains.Get(d, "Label").Length > 0 && domains.Get(d, "Name").Length > 0;
             // A class whose spell list is one domain (classes.2da ForkDomainList 1: the Divine Crusader) picks one.
-            if (ForkSpellLists.DomainCount(w, cls) == 1)
+            if (variantDomain || ForkSpellLists.DomainCount(w, cls) == 1)
             {
                 plan.DomainCount = 1;
                 if (!Valid(ch.Domain1)) plan.Errors.Add(new("domains", "Choose a domain."));
@@ -559,6 +560,7 @@ public static partial class ProgressionRules
                 int first = Classes(w).Get(cls, "ForkBookFirst").Length > 0 ? Classes(w).GetInt(cls, "ForkBookFirst") : 3 + mod;
                 pick.PerLevel[1] = Math.Min(Math.Max(0, first), options.Count);
                 pick.Choices[1] = options;
+                BookFree(w, s, cls, cc, pick, 0, 1);
             }
             else
             {
@@ -572,6 +574,7 @@ public static partial class ProgressionRules
                     available += options.Count;
                 }
                 pick.AnyLevel = Math.Min(2, available);
+                BookFree(w, s, cls, cc, pick, MaxSpellLevel(w, cls, casterAfter - 1, s), pick.MaxLevel);
             }
         }
         else { RejectSpells(w, ch, plan); return; }
@@ -816,6 +819,27 @@ public static partial class ProgressionRules
             }));
         else if (chosen.Count < count) plan.Errors.Add(new("spells", $"Choose {count - chosen.Count} more {what}(s)."));
         return true;
+    }
+
+    /// <summary>
+    /// E13 (fork_variant BookFree): for each spell level opened above <paramref name="openedBefore"/> up to <paramref name="openedNow"/>, the variant's free
+    /// spells of its school go in the book (no pick); the pick lists leave them out.
+    /// </summary>
+    static void BookFree(World w, Creature s, int cls, CreatureClass cc, SpellPick pick, int openedBefore, int openedNow)
+    {
+        foreach (var (letter, count) in ForkVariantEffects.BookFree(w, s, cls))
+            for (int lvl = Math.Max(1, openedBefore + 1); lvl <= openedNow && lvl <= 9; lvl++)
+            {
+                var free = CreatureRules.ClassSpellsFor(w, s, cls, lvl).Distinct()
+                    .Where(sp => !cc.KnownSpells[lvl].Contains(sp) && !(pick.Granted.GetValueOrDefault(lvl)?.Contains(sp) ?? false)
+                        && Spells.SpellTable.SchoolLetter(w, sp, s).Equals(letter, StringComparison.OrdinalIgnoreCase) && ForkSchools.MayLearn(w, s, cls, sp))
+                    .OrderBy(sp => sp).Take(count).ToList();
+                if (free.Count == 0) continue;
+                if (!pick.Granted.TryGetValue(lvl, out var granted)) pick.Granted[lvl] = granted = new List<int>();
+                granted.AddRange(free);
+                if (pick.Choices.TryGetValue(lvl, out var options)) pick.Choices[lvl] = options.Where(sp => !free.Contains(sp)).ToList();
+                if (pick.PerLevel.TryGetValue(lvl, out int n)) pick.PerLevel[lvl] = Math.Min(n, pick.Choices.GetValueOrDefault(lvl)?.Count ?? 0);
+            }
     }
 
     static void RejectSpells(World w, LevelChoice ch, LevelPlan plan)
