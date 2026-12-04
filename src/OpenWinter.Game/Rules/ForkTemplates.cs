@@ -311,6 +311,7 @@ public sealed class ForkTemplates(World world) : IWorldSystem
         return found;
     }
 
+    const string ClimbGivenPrefix = "OW_TEMPLATE_CLB_";
     const string RacialLevelsPrefix = "OW_TEMPLATE_RHD_", RacialHitPointsPrefix = "OW_TEMPLATE_RHP_";
 
     /// <summary>
@@ -449,6 +450,13 @@ public sealed class ForkTemplates(World world) : IWorldSystem
             else if (Constant(k, "DAMAGE_TYPE_", name) is { } energy) New("DAMAGE_IMMUNITY_INCREASE", energy, 100);   // immunity to an energy
         }
         if (Int(w, row, "Regen") is > 0 and var regen) New("REGENERATE", regen).Floats[0] = World.HeartbeatInterval;   // fast healing: that many points a round (需求 390)
+        if (Int(w, row, "TurnRes") is not 0 and var turn) New(turn > 0 ? "TURN_RESISTANCE_INCREASE" : "TURN_RESISTANCE_DECREASE", Math.Abs(turn));   // 需求 391
+        if (Int(w, row, "Climb") is not 0 and var climb && c.Locals.Ints.GetValueOrDefault(CreatureRules.ClimbLocal) == 0
+            && !c.Locals.Ints.ContainsKey(ClimbGivenPrefix + label.ToUpperInvariant()))
+        {
+            c.Locals.Ints[CreatureRules.ClimbLocal] = climb; c.Locals.Touch(CreatureRules.ClimbLocal);   // 需求 392: spider climbing, noted so it is taken back only if the template gave it
+            c.Locals.Ints[ClimbGivenPrefix + label.ToUpperInvariant()] = 1; c.Locals.Touch(ClimbGivenPrefix + label.ToUpperInvariant());
+        }
         foreach (var name in List(Cell(w, row, "Vfx")))
             if (Visual(w, k, c, name) is > 0 and var vfx) New("VISUALEFFECT", vfx, 0).Floats[0] = 1f;
         int sr = Banded(Cell(w, row, "SR"), hd) + Int(w, row, "SRPerHD") * hd;
@@ -471,6 +479,12 @@ public sealed class ForkTemplates(World world) : IWorldSystem
         string tag = EffectTagPrefix + label.ToUpperInvariant();
         var sys = w.System<EffectSystem>();
         foreach (var e in c.Effects.Where(e => e.Tag == tag).ToList()) sys.RemoveOnly(c, e);
+        string given = ClimbGivenPrefix + label.ToUpperInvariant();
+        if (c.Locals.Ints.ContainsKey(given))
+        {
+            ForgetInt(c, given);
+            if (!c.Locals.Ints.Keys.Any(n => n.StartsWith(ClimbGivenPrefix, StringComparison.Ordinal))) ForgetInt(c, CreatureRules.ClimbLocal);
+        }
     }
 
     /// <summary>
