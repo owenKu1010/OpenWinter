@@ -668,6 +668,44 @@ public partial class CharGenWindow : UiTheme.Window
         int at = _n.Templates.FindIndex(x => string.Equals(x, label, StringComparison.OrdinalIgnoreCase));
         if (at >= 0) _n.Templates.RemoveAt(at);
         else _n.Templates.Add(label);
+        KeepAlignmentLegal();
+    }
+
+    /// <summary>The good/evil axis a goodEvil value stands on: "Good", "Evil" or "Neutral".</summary>
+    static string Axis(int goodEvil) => goodEvil >= 70 ? "Good" : goodEvil <= 30 ? "Evil" : "Neutral";
+
+    /// <summary>Whether the templates taken let the character be this alignment (Align lists the good/evil axes they allow, ForceAlign the one they fix).</summary>
+    bool TemplatesAllowAlignment(int goodEvil)
+    {
+        string axis = Axis(goodEvil);
+        foreach (var label in _n.Templates)
+        {
+            var t = _model?.Templates.FirstOrDefault(x => string.Equals(x.Label, label, StringComparison.OrdinalIgnoreCase));
+            if (t == null) continue;
+            if (t.Align.Length > 0 && !t.Align.Contains(axis, StringComparer.OrdinalIgnoreCase)) return false;
+            if (t.ForceAlign.Length > 0 && !string.Equals(t.ForceAlign, axis, StringComparison.OrdinalIgnoreCase)) return false;
+        }
+        return true;
+    }
+
+    /// <summary>Alignment row i is open to the class and to the templates taken.</summary>
+    bool AlignmentOpen(int i, bool[] classAllowed) =>
+        (i >= classAllowed.Length || classAllowed[i]) && _model != null && i < _model.Alignments.Count && TemplatesAllowAlignment(_model.Alignments[i].GoodEvil);
+
+    /// <summary>Moves the alignment to the nearest legal one (same law/chaos column first) when the class or a template has closed it.</summary>
+    void KeepAlignmentLegal()
+    {
+        var m = _model;
+        if (m == null) return;
+        var allowed = m.Classes.GetValueOrDefault(_n.Level.Class)?.Bools("alignments") ?? Array.Empty<bool>();
+        int current = m.Alignments.FindIndex(a => a.LawChaos == _n.LawChaos && a.GoodEvil == _n.GoodEvil);
+        if (current >= 0 && AlignmentOpen(current, allowed)) return;
+        int pick = -1;
+        for (int i = 0; i < m.Alignments.Count && pick < 0; i++)
+            if (m.Alignments[i].LawChaos == _n.LawChaos && AlignmentOpen(i, allowed)) pick = i;
+        for (int i = 0; i < m.Alignments.Count && pick < 0; i++)
+            if (AlignmentOpen(i, allowed)) pick = i;
+        if (pick >= 0) { _n.LawChaos = m.Alignments[pick].LawChaos; _n.GoodEvil = m.Alignments[pick].GoodEvil; }
     }
 
     void RenderPortrait()
@@ -1053,13 +1091,7 @@ public partial class CharGenWindow : UiTheme.Window
             int pkg = m.Classes.TryGetValue(cls, out var c) ? c.Int("defaultPackage", -1) : -1;
             _n.Level = new LevelChoice { Class = cls, Package = pkg };
             // Keep the alignment legal for the class.
-            var allowed = m.Classes.GetValueOrDefault(cls)?.Bools("alignments") ?? Array.Empty<bool>();
-            int current = m.Alignments.FindIndex(a => a.LawChaos == _n.LawChaos && a.GoodEvil == _n.GoodEvil);
-            if (current < 0 || current >= allowed.Length || !allowed[current])
-            {
-                int first = Array.IndexOf(allowed, true);
-                if (first >= 0) { _n.LawChaos = m.Alignments[first].LawChaos; _n.GoodEvil = m.Alignments[first].GoodEvil; }
-            }
+            KeepAlignmentLegal();
         }
         if (m.Classes.TryGetValue(cls, out var e)) ShowClass(e);
         Validate();
@@ -1089,9 +1121,11 @@ public partial class CharGenWindow : UiTheme.Window
             card.CustomMinimumSize = new Vector2(0, 96);
             card.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             card.Selected = _n.LawChaos == lc && _n.GoodEvil == ge;
-            bool ok = i >= allowed.Length || allowed[i];
+            bool classOk = i >= allowed.Length || allowed[i];
+            bool ok = classOk && TemplatesAllowAlignment(ge);
             card.Disabled = !ok;
-            if (!ok) card.Tooltip = () => Tip.Card(name, "Not allowed", footer: UiLanguage.F("{0} characters can't be {1}.", cls?.Name ?? "", UiLanguage.T(name)), width: 240);
+            if (!classOk) card.Tooltip = () => Tip.Card(name, "Not allowed", footer: UiLanguage.F("{0} characters can't be {1}.", cls?.Name ?? "", UiLanguage.T(name)), width: 240);
+            else if (!ok) card.Tooltip = () => Tip.Card(name, "Not allowed", footer: UiLanguage.T("A template you took doesn't allow this alignment. Take it off in the template step to be this."), width: 260);
             else card.Pressed += () => SetAlignment(lc, ge);
             grid.AddChild(card);
         }
