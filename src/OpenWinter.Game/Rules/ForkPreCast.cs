@@ -60,7 +60,7 @@ public static class ForkPreCast
     /// Asks the checks for one cast. Null when it goes on; else why it doesn't: "grappled" (lost), "components" (not cast,
     /// the slot kept) or "precast" (lost, an event script said no).
     /// </summary>
-    public static string? Check(World w, Creature c, int spell, int spellClass, int spellLevel, int meta, uint target)
+    public static string? Check(World w, Creature c, int spell, int spellClass, int spellLevel, int meta, uint target, bool sla = false)
     {
         if (!On(w)) return null;
         if (Grappling(w, c))
@@ -68,13 +68,13 @@ public static class ForkPreCast
             if (SpellTable.Somatic(w, spell) && (meta & NwRules.MetaStill) == 0) return "grappled";
             if (!CreatureRules.SkillCheck(w, c, SkillConcentration, GrappleDC + Math.Max(0, spellLevel))) return "grappled";
         }
-        if (ForkFormCasting.Lacking(w, c, spell, meta) is { } lacking) return lacking;
-        if (Pays(w, c))
+        if (ForkFormCasting.Lacking(w, c, spell, meta) is { } lackingForm) return lackingForm;
+        if (Pays(w, c) && ForkSystems.On(w, ForkSystems.Components))
         {
-            var (gold, xp) = Cost(w, spell, spellClass, c, target);
+            var (gold, xp) = sla ? (0, SpellTable.ComponentXp(w, spell)) : Cost(w, spell, spellClass, c, target);
             if (gold > c.Gold || xp > 0 && c.Experience - xp < CreatureRules.XPForLevel(w, c.TotalLevel)) return "components";
-            if (!HasFocus(w, c, spell)) return "focus";
-            if (!HasPouch(w, c, spell, spellClass)) return "pouch";
+            if (!sla && !HasFocus(w, c, spell, spellClass)) return "focus";            // a spell-like ability needs no focus or pouch
+            if (!sla && !HasPouch(w, c, spell, spellClass)) return "pouch";
         }
         if (ForkSpellRites.Check(w, c, spell) is { } rite) return rite;
         var ev = NwnxEvent.Begin(w, Event, c);
@@ -117,12 +117,15 @@ public static class ForkPreCast
         return part > 0 && gold > 0 ? (0, xp + Math.Max(1, gold / part)) : (gold, xp);
     }
 
-    /// <summary>Whether the caster holds the spell's focus (fork_spellcomp Focus: an item's tag or blueprint), or it needs none.</summary>
-    public static bool HasFocus(World w, Creature c, int spell)
+    /// <summary>
+    /// Whether the caster holds the spell's focus (fork_spellcomp Focus: an item's tag or blueprint; "A|B" for alternatives,
+    /// any one of those the class may use), or it needs none. spellClass -1 lets every alternative count.
+    /// </summary>
+    public static bool HasFocus(World w, Creature c, int spell, int spellClass = -1)
     {
-        string focus = SpellTable.ComponentFocus(w, spell);
-        return focus.Length == 0 || w.Inventory.AllItems(c).Any(i =>
-            i.Tag.Equals(focus, StringComparison.OrdinalIgnoreCase) || i.ResRef.Equals(focus, StringComparison.OrdinalIgnoreCase));
+        var tags = ForkFocus.Allowed(w, SpellTable.ComponentFocus(w, spell), spellClass).Select(f => ForkFocus.TagOf(w, f)).ToList();
+        return tags.Count == 0 || w.Inventory.AllItems(c).Any(i =>
+            tags.Any(tag => i.Tag.Equals(tag, StringComparison.OrdinalIgnoreCase) || i.ResRef.Equals(tag, StringComparison.OrdinalIgnoreCase)));
     }
 
     /// <summary>
@@ -130,20 +133,95 @@ public static class ForkPreCast
     /// fork_spellcomp M 1: materials or a focus without a price, from a spell component pouch. DF 1: and a divine focus,
     /// a holy symbol for a divine caster; DF 2: "M/DF", a divine caster uses the holy symbol instead of the pouch.
     /// </summary>
-    public static bool HasPouch(World w, Creature c, int spell, int spellClass)
+    public static bool HasPouch(World w, Creature c, int spell, int spellClass) => PouchLacks(w, c, spell, spellClass).Count == 0;
+
+    /// <summary>
+    /// The messages for a component the creature's form bars (G12, request 363: OW_NO_VERBAL, OW_NO_SOMATIC, OW_NO_MATERIAL;
+    /// <see cref="ForkFormCasting.Lacking"/> does the asking, so there is one check). Empty when the form bars nothing.
+    /// </summary>
+    static List<string> FormBars(World w, Creature c, int spell, int meta) => ForkFormCasting.Lacking(w, c, spell, meta) switch
     {
-        if (!w.Pnp(PnpRule.ComponentPouch)) return true;
+        "verbal" => new() { "你现在的形态发不出声音，无法施展有言语成分的法术。" },
+        "somatic" => new() { "你现在的形态做不出施法动作，无法施展有姿势成分的法术。" },
+        "material" => new() { "你现在的形态拿不了施法材料，无法施展有材料成分的法术。" },
+        _ => new(),
+    };
+
+    /// <summary>The names of the unpriced components the caster lacks (a pouch, a divine focus), none while the rule is off.</summary>
+    public static List<string> PouchLacks(World w, Creature c, int spell, int spellClass)
+    {
+        var lacks = new List<string>();
+        if (!w.Pnp(PnpRule.ComponentPouch)) return lacks;
         var (m, df) = SpellTable.ComponentPouch(w, spell);
         bool divine = spellClass >= 0 && w.Resources.TwoDA("classes").GetInt(spellClass, "Arcane", 1) == 0;
         bool needPouch = m != 0 && !(divine && df == 2), needSymbol = divine && df != 0;
-        return (!needPouch || w.Inventory.FindByTag(c, PouchTag) != null) && (!needSymbol || w.Inventory.FindByTag(c, HolySymbolTag) != null);
+        if (needPouch && Eschews(w, c, spell, spellClass)) needPouch = false;
+        if (needPouch && w.Inventory.FindByTag(c, PouchTag) == null) lacks.Add("施法材料包");
+        if (needSymbol && !ForkFocus.HasDivine(w, c, spellClass)) lacks.Add(ForkFocus.DivineName(ForkFocus.DivineKind(w, c, spellClass)));
+        return lacks;
     }
 
-    /// <summary>The cast went on: pays its components.</summary>
-    public static void Pay(World w, Creature c, int spell, int spellClass = -1, uint target = GameObject.InvalidId)
+    /// <summary>
+    /// What a player who is about to cast lacks, as messages (English templates, the client's cn.tsv has them), before the
+    /// spell starts: gold, XP, the focus, the pouch or divine focus. Empty when nothing is lacking or the checks don't apply.
+    /// </summary>
+    public static List<string> Missing(World w, Creature c, int spell, int spellClass, uint target, int meta = 0)
     {
-        if (!On(w) || !Pays(w, c)) return;
+        var list = new List<string>();
+        if (!On(w)) return list;
+        list.AddRange(FormBars(w, c, spell, meta));          // a form that can't speak or gesture bars the spell whoever casts it
+        if (list.Count > 0 || !Pays(w, c) || !ForkSystems.On(w, ForkSystems.Components)) return list;
         var (gold, xp) = Cost(w, spell, spellClass, c, target);
+        if (gold > c.Gold) list.Add($"You lack the gold this spell needs: {gold} gp (you have {c.Gold}).");
+        if (xp > 0 && c.Experience - xp < CreatureRules.XPForLevel(w, c.TotalLevel)) list.Add($"You lack the experience this spell needs: {xp} XP.");
+        if (!HasFocus(w, c, spell, spellClass)) list.Add($"You need {ForkFocus.NameOf(w, SpellTable.ComponentFocus(w, spell), spellClass)} to cast this spell.");
+        foreach (var name in PouchLacks(w, c, spell, spellClass)) list.Add($"You need {name} to cast this spell.");
+        return list;
+    }
+
+    /// <summary>
+    /// The line a spell's description ends with under PnP and the new components system: its components as the book lists
+    /// them (verbal, somatic, material, focus, divine focus, XP) with the costs fork_spellcomp has. Empty when the spell
+    /// has no costly or unpriced component or the system isn't played.
+    /// </summary>
+    public static string ComponentLine(World w, int spell)
+    {
+        if (!On(w) || !ForkSystems.On(w, ForkSystems.Components)) return "";
+        int gold = SpellTable.ComponentGold(w, spell), xp = SpellTable.ComponentXp(w, spell);
+        var (m, df) = SpellTable.ComponentPouch(w, spell);
+        var (per, perGold, perXp, _) = SpellTable.ComponentScale(w, spell);
+        string focus = SpellTable.ComponentFocus(w, spell);
+        if (gold <= 0 && xp <= 0 && m == 0 && df == 0 && focus.Length == 0 && per == 0) return "";
+        var parts = new List<string>();
+        if (SpellTable.Verbal(w, spell)) parts.Add("言语");
+        if (SpellTable.Somatic(w, spell)) parts.Add("姿势");
+        string cost = gold > 0 ? $"价值 {gold} 金币" : "";
+        if (per > 0 && perGold > 0) cost += (cost.Length > 0 ? "，另外" : "") + $"每{(per == 1 ? "个生命骰" : "单位")}加 {perGold} 金币";
+        if (m != 0 || gold > 0 || per > 0 && perGold > 0)
+            parts.Add((df == 2 ? "材料／神术法器" : "材料") + (cost.Length > 0 ? $"（{cost}）" : ""));
+        else if (df == 2) parts.Add("材料／神术法器");
+        if (focus.Length > 0) parts.Add($"器材（{ForkFocus.NameOf(w, focus)}）");
+        if (df == 1) parts.Add("神术法器");
+        if (xp > 0 || per > 0 && perXp > 0) parts.Add($"经验（{(xp > 0 ? $"{xp} 点" : "")}{(per > 0 && perXp > 0 ? $"{(xp > 0 ? "，另外" : "")}每{(per == 1 ? "个生命骰" : "单位")}加 {perXp} 点" : "")}）");
+        return "成分：" + string.Join("、", parts);
+    }
+
+    /// <summary>The feat Eschew Materials (PHB 3.5 p.84; G10, feat.2da row 28460).</summary>
+    public const int FeatEschewMaterials = 28460;
+
+    /// <summary>
+    /// Eschew Materials: a caster who has it needs no materials for a spell whose materials cost less than 1 gp, so the
+    /// pouch isn't asked for. A spell whose materials cost 1 gp or more is cast as usual; a focus, a divine focus and an
+    /// XP component aren't affected.
+    /// </summary>
+    public static bool Eschews(World w, Creature c, int spell, int spellClass) =>
+        CreatureRules.HasFeat(w, c, FeatEschewMaterials, ignoreUses: true) && Cost(w, spell, spellClass, c).Gold < 1;
+
+    /// <summary>The cast went on: pays its components.</summary>
+    public static void Pay(World w, Creature c, int spell, int spellClass = -1, uint target = GameObject.InvalidId, bool sla = false)
+    {
+        if (!On(w) || !Pays(w, c) || !ForkSystems.On(w, ForkSystems.Components)) return;
+        var (gold, xp) = sla ? (0, SpellTable.ComponentXp(w, spell)) : Cost(w, spell, spellClass, c, target);
         if (gold > 0) w.Inventory.ChangeGold(c, -Math.Min(gold, c.Gold));
         if (xp > 0) CreatureRules.SetXP(w, c, Math.Max(0, c.Experience - xp));
         c.Locals.Ints.Remove(UnitsLocal);

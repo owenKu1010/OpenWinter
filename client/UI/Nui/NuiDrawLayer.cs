@@ -128,7 +128,7 @@ public partial class NuiDrawLayer : Control
                 var v = new Vector2[pts.Length / 2];
                 for (int k = 0; k < v.Length; k++) v[k] = new Vector2(pts[2 * k], pts[2 * k + 1]);
                 if (v.Length < 2) break;
-                if (fill && v.Length >= 3) TryFill(v, color);
+                if (fill && v.Length >= 3) TryFill(v[0] == v[^1] ? v[..^1] : v, color);   // a closed outline repeats its first point; Godot rejects that as a polygon
                 else _painter.DrawPolyline(v, color, thick, true);
                 break;
             }
@@ -153,7 +153,7 @@ public partial class NuiDrawLayer : Control
                 if (NuiBinds.ToRect(p("rect")) is not { } r) break;
                 var center = new Vector2(r.X + r.W / 2, r.Y + r.H / 2);
                 var v = Ellipse(center, r.W / 2, r.H / 2, 0, MathF.Tau, 48);
-                if (fill) TryFill(v, color);
+                if (fill) TryFill(v[..^1], color);   // the last point repeats the first, which Godot's triangulation refuses
                 else _painter.DrawPolyline(Close(v), color, thick, true);
                 break;
             }
@@ -181,8 +181,12 @@ public partial class NuiDrawLayer : Control
                 if (NuiBinds.ToRect(p("rect")) is not { } r) break;
                 string text = Element.Ctx.Binds.Text(p("text"));
                 if (text.Length == 0) break;
-                _painter.DrawMultilineString(skin.Font, new Vector2(r.X, r.Y + skin.Font.GetAscent(skin.FontSize)), text,
-                    HorizontalAlignment.Left, r.W > 0 ? r.W : -1, skin.FontSize, Math.Max(1, (int)(r.H / skin.Font.GetHeight(skin.FontSize))), color);
+                // Fork extensions: font_size (pixels) and font_bold 1, per text item.
+                int fs = NuiBinds.Number(p("font_size")) is double fz && fz > 0 ? (int)fz : skin.FontSize;
+                bool bold = NuiBinds.Number(p("font_bold")) is double fb && fb != 0;
+                for (int pass = 0; pass < (bold ? 2 : 1); pass++)
+                    _painter.DrawMultilineString(skin.Font, new Vector2(r.X + pass * 0.7f, r.Y + skin.Font.GetAscent(fs)), text,
+                        HorizontalAlignment.Left, r.W > 0 ? r.W : -1, fs, Math.Max(1, (int)(r.H / skin.Font.GetHeight(fs))), color);
                 break;
             }
             case TypeImage:
