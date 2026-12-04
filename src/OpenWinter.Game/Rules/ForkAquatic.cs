@@ -16,7 +16,7 @@ namespace OpenWinter.Game.Rules;
 /// <para><b>Ink cloud (374)</b>: the creature int <see cref="InkLocal"/> is the radius in feet. A swimmer lets out a cloud of ink
 /// where it is, once a day (a game day since <see cref="InkAtLocal"/>), for a minute (60 seconds), as a free action: by <see cref="Ink"/>
 /// (a script) or on its own when something hurts it in the water. A creature inside the cloud has 50% concealment
-/// (<see cref="Conceals"/>, asked by the combat rules).</para>
+/// (<see cref="Conceals"/>, asked by the combat rules). The creature int <see cref="InkVfxLocal"/> (a visualeffects.2da row) shows the cloud for its minute.</para>
 /// <para><b>Jet (375)</b>: the creature int <see cref="JetLocal"/> is the feet; <see cref="Jet"/> sends a swimmer that far in a
 /// straight line (away from a given creature, else backwards) once a minute, stopping where the water ends. A creature that is not
 /// a player's (request 385) jets on its own when it swims, an enemy is within <see cref="JetFoeReach"/> metres and it is besieged (two
@@ -32,7 +32,7 @@ namespace OpenWinter.Game.Rules;
 /// </summary>
 public sealed class ForkAquatic : IWorldSystem
 {
-    public const string TrampleLocal = "OW_TRAMPLE", InkLocal = "OW_INK_CLOUD", InkAtLocal = "OW_INK_AT", JetLocal = "OW_JET_FT", JetAtLocal = "OW_JET_AT", JetNoAiLocal = "OW_JET_NO_AI";
+    public const string TrampleLocal = "OW_TRAMPLE", InkLocal = "OW_INK_CLOUD", InkAtLocal = "OW_INK_AT", InkVfxLocal = "OW_INK_VFX", JetLocal = "OW_JET_FT", JetAtLocal = "OW_JET_AT", JetNoAiLocal = "OW_JET_NO_AI";
     public const string StampedeLocal = "OW_STAMPEDE", StampedeDcLocal = "OW_STAMPEDE_DC", StampedeFeetLocal = "OW_STAMPEDE_FT";
     public const float StampedeRange = 9.144f, StampedeSeconds = 8f;
     public const float JetFoeReach = 3f, TrampleReach = 1.5f, FeetToMetres = 0.3048f, TrampleRound = 6f;
@@ -198,6 +198,11 @@ public sealed class ForkAquatic : IWorldSystem
         if (w.Clock.TotalMs - at < day) return NotYet;
         c.Locals.Strings[InkAtLocal] = w.Clock.TotalMs.ToString();
         self._clouds.Add(new Cloud(c.Area, c.Position, feet * FeetToMetres, w.Time + 60));
+        if (c.Locals.Ints.GetValueOrDefault(InkVfxLocal) is > 0 and var vfx)                                   // the cloud's look: a visualeffects.2da row on the spot
+        {
+            float[] zero = { 0, 0, 0 };
+            w.Output?.Notify("vfx", c.Area, new { vfx, miss = false, scale = 1f, pos = new[] { c.Position.X, c.Position.Y, c.Position.Z }, facing = 0f, translate = zero, rotate = zero, duration = 60f, id = 0L });
+        }
         return Done;
     }
 
