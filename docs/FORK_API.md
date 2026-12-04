@@ -990,7 +990,9 @@ PnP 规则且模组有 fork_companion 表（有至少一行）时生效，三件
 
 **主眼**：racialtypes.2da ForkNullCone（1 魔法、2 灵能、3 两者）与 ForkNullConeFeet（长度，空＝150 尺）＝这个种族有主眼。OW_CentralEye(生物, 睁或闭) 每轮一次、自由动作；睁着时面前 90 度的锥里魔法无效，跟着它转，它自己不在锥里。classes.2da ForkNoCentralEye＝1 的职业（或生物变量 OW_NO_CENTRAL_EYE）＝主眼已献出，开不了。任何物件也可以用 OW_NullCone(物件, 种类, 尺) 直接投一个锥。
 
-还没做：客户端的射线／法术柄按钮；锥里已有的法术效果与召唤物（同“失效场”，脚本看 OW_ON_NULL_FIELD）；唱法术时的禁言。
+**客户端的眼射线列（需求 406）**：通知 `eye-rays`（给操控这个生物的玩家，Subject＝这个生物；说明在 notify/player.md）：`{ rays: [{ ray, spell, name, state, feet }], arcs: [前, 左, 后, 右], owed }`，`state` 同 OW_GetEyeRayState（1 能射、0 没有、−1 法术柄、−2 本轮用过、−7 欠法术柄没选），`arcs` 是本轮各方向已射几只（同 OW_GetEyeArcUsed），`owed` 是还欠几根法术柄。进游戏、换区域、状态变了（射了、新的一轮、改法术柄）都会送；没有 fork_eyeray 行的生物送一次空的 `rays` 让客户端收起。客户端请求 `eye-ray { ray, target }`（目标物件 id）＝OW_EyeRay，自由动作；射不出去给一行消息，不论成败紧接着再送一次 `eye-rays`。属「立刻生效」的请求。C#：`EyeRayFeed`、`EyeRayRequests`。
+
+还没做：锥里已有的法术效果与召唤物（同“失效场”，脚本看 OW_ON_NULL_FIELD）。
 
 ### 奥法之手（ForkArcaneHands、fork_handitem）
 
@@ -2507,7 +2509,8 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 | `fork_grab` | Feat Race Class Level Appearance Local Hit HoldOnly SmallerBy Bonus Constrict ConstrictStr Trip Weapon KeepBreath | 精通擒拿（Improved Grab）与缠勒（Constrict）：符合该列的生物命中并造成伤害后免接触、免借机直接做擒抱检定。Hit＝哪些命中会触发，相加：1 天生武器、2 徒手、4 轻型武器、8 单手武器（没填＝1；蝎尾擒拿填 14）；HoldOnly 1＝只用那个肢体抓（检定 −20，自己不算被擒抱），2＝生物变量 `OW_GRAB_HOLD` 为 1 时才这样；SmallerBy＝目标至少要小几级（缺省 1；0＝同体型也行；−1＝照一般擒抱的上限，最多大一级）；Bonus＝检定加值；Constrict＝擒抱检定成功时的缠勒伤害骰（如 `2d6`）；ConstrictStr＝加几个「半份」力量调整（2＝1 倍、3＝1.5 倍）。可没有这张表，这时只认 `OW_GRAB`。谁有：Feat、Race、Class＋Level、Appearance、Local（生物变量名，不是 0 才算；填了的都要符合；熊、大猫、灰色撕裂兽、双足飞龙、软泥用外形）。Trip 1 的列不是擒抱，是狼的咬：命中后免接触、免借机直接比绊摔，输了不会被反绊。Weapon（编号 403）＝BaseItem 号，填了就只有用这种基础物品的武器命中才触发（龙的啮咬，天生武器栏里的啮咬生物武器），空＝照 Hit；KeepBreath＝1 抓住别人时仍可吐息，类法术与超自然能力要过专注检定（MM p.71；`OW_GrappleBreath` 查，类法术的施放检查对这样的持有者只剩专注检定，不再因姿势成分或施法时间超过标准动作而失败） |
 | `fork_weaponuse` | BaseItem Trip Disarm Drop TwoHand Bash BashLight | 武器可否绊摔、卸除加值、被反绊时可否丢下；TwoHand 1＝桌面规则下当双手武器（刺链）；Bash＝盾击的中型伤害骰（轻盾 3、重盾 4，没有这一栏的盾不能盾击），BashLight 1＝当轻武器。以下只在 PnP：ReachFeet＝长兵器在中型持有者手上的触及（10；鞭 15），持有者的天生触及照比例放大（大型持长柄刀 20 尺），打不到天生触及以内的敌人；Adjacent 1＝近身也能打（刺链、鞭）；NoThreat 1＝不威胁周围、不做借机攻击（鞭）；Provokes 1＝用它攻击像射击一样引发借机（鞭）；Reload 1＝装填是移动动作、2＝整轮动作（轻弩 1、重弩 2、手弩 1、连弩不填），装填引发借机，每轮最多射一发，整轮装填的隔轮才射；RapidReload 0＝快速装填专长对这把无效（没填＝有效，各便宜一级：移动→自由、整轮→移动） |
 | `fork_onhurt` | Feat Script Melee | 有 Feat 的生物被攻击打出伤害（大于 0）时跑 Script：OBJECT_SELF＝受伤者，`GetLastDamager()`＝攻击者，`OW_HIT_DAMAGE` 等变量给这一击的资料。Melee 1＝只算近战。两种规则都有。可没有这张表 |
-| `fork_turnkind` | Feat Race Only | 有 Feat 的生物驱散／震慑时也能影响别种生物（需求 393，E16；只 PnP）：Race＝racialtypes 行（如虫类、龙类），Only 1＝取代不死（这个生物不再影响不死）。同一生物可有多行。可没有这张表 |
+| `fork_turnkind` | Feat Race Only Flee | 有 Feat 的生物驱散／震慑时也能影响别种生物（需求 393，E16；只 PnP）：Race＝racialtypes 行（如虫类、龙类），Only 1＝取代不死（这个生物不再影响不死）。同一生物可有多行。可没有这张表。**Flee**（选填，需求 407，鸦阁牧师 Destroy Undead）：1＝这个种族、这个 Feat 的驱散里，本来会被摧毁（生命骰 ≤ 驱散等级一半）的改成「逃离」：像一般被驱散一样 10 轮逃走、移动速度加倍，**只有被困住时才被摧毁**（引擎每半秒看一次，跑过之后位置停住不动＝被困，摧毁并提示驱散者）；日光领域（UsingSunDomain）照旧直接摧毁；震慑不受影响 |
+| `fork_turnresist` | Race Feat Local Bonus Wis | 额外的驱散抗性（需求 407，鸦阁「不死驱散抗性 +1」；只 PnP）：算驱散生命骰时加给符合的生物（接在原来的驱散抗性效果与物品属性之后）。每个符合的行都加：Race＝racialtypes 行（空＝不限），Feat（空＝不要求）与 Local（生物整数变量名，非 0 才算；空＝不要求），Bonus（空＝1），Wis 1＝取 Bonus 与该生物感知调整值中较大的。鸦阁：一行 `Race 24 Bonus 1`（所有不死 +1，没列的也算 +1）；一行 `Race 24 Feat <不死领主专长> Bonus 1 Wis 1`（领主再加 +1 或感知调整值取大）。没有这张表＝不加。只管引擎的驱散（ForkTurning），经典规则的 nw_s2_turndead 不看它 |
 | `fork_onhit` | Feat Effect Save SaveType DC Rounds Chance Melee | 有 Feat 的生物这一击打出伤害（大于 0）后给目标挂状态（需求 393，E59；只 PnP）：Effect＝`EFFECT_TYPE_` 名（DAZED、FRIGHTENED、SLEEP、PARALYZE…），或 NAUSEATED（昏眩并标记反胃）、SHAKEN（攻击、豁免、技能 -2，并算进能力检定 -2）；Save＝1 强韧、2 反射、3 意志（空＝不豁免），SaveType＝`SAVING_THROW_TYPE_` 数字（空＝全部），DC（空＝10），Rounds（空＝1 轮），Chance（百分比，空＝100），Melee 1＝只算近战。豁免成功或免疫就不挂。可没有这张表 |
 | `fork_precision` | Feat Dice Cond | 有 Feat 的生物每一击追加精准伤害（需求 393，E23；只 PnP；PHB 3.5 p.50）：Dice＝如 `2d6`，Cond＝空（每一击）、Sneak（只在这一击算偷袭时）、Melee、Ranged。暴击不乘；免疫暴击／偷袭的目标不吃。同一生物所有符合的行骰数相加。可没有这张表 |
 | `fork_shooting` | Feat Kind Value Thrown | 射击与投掷（只在 PnP）：有 Feat 的射手得到 Kind 的效果。`Range`＝射程增量的百分比，Value 给射的、Thrown 给投掷的（远射 150、200）；`NoMeleePenalty`＝射进近战不 −4（精准射击）；`NoCover`＝无视掩蔽、`NoConcealment`＝无视未达完全的隐蔽（精通精准射击两列都填）。`Phase`＝射穿墙和门（同 OW_SHOT_PHASE）。没有这张表时照样算 −4 与掩蔽，只是没人免除 |
