@@ -88,7 +88,7 @@ public static class ActionCatalog
     public const string StopAttack = "stop_attack";
     public const string MoveForward = "move_forward", MoveBack = "move_back", MoveLeft = "move_left", MoveRight = "move_right", TurnLeft = "turn_left", TurnRight = "turn_right", Walk = "walk";
     /// <summary>WASD mode's keys: camera-relative, they replace the six classic movement actions while that mode is on.</summary>
-    public const string WasdForward = "wasd_forward", WasdBack = "wasd_back", WasdLeft = "wasd_left", WasdRight = "wasd_right";
+    public const string WasdForward = "wasd_forward", WasdBack = "wasd_back", WasdLeft = "wasd_left", WasdRight = "wasd_right", ThirdPerson = "third_person";
     public const string CameraLeft = "camera_left", CameraRight = "camera_right", CameraUp = "camera_up", CameraDown = "camera_down", ZoomIn = "camera_zoom_in", ZoomOut = "camera_zoom_out";
     public const string ZoomInFull = "camera_zoom_in_full", ZoomOutFull = "camera_zoom_out_full", CameraUpFull = "camera_up_full", CameraDownFull = "camera_down_full", CameraMode = "camera_mode";
     public const string Attack = "attack", ToggleStance = "toggle_stance", Gesture = "gesture", Rest = "rest", Stealth = "stealth", Detect = "detect", HighlightObjects = "highlight_objects", Pause = "pause";
@@ -151,6 +151,8 @@ public static class ActionCatalog
             new(CameraUpFull, "Camera up full", "Camera", [K("Insert")]),
             new(CameraDownFull, "Camera down full", "Camera", [K("Delete")]),
             new(CameraMode, "Toggle camera mode", "Camera", [K("KpMultiply")]),
+            // Ours: WASD + driving camera + mouse look (Alt held frees the mouse). Takes nothing from the original.
+            new(ThirdPerson, "True third-person mode (WASD + mouse look)", "Camera", [K("KpDivide")]),
 
             new(Attack, "Attack", "Actions", [K("Y")]),
             new(ToggleStance, "Combat stance", "Actions", [K("X")]),

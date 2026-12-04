@@ -98,6 +98,7 @@ public partial class PlayerInput : Node
         else if (P(ActionCatalog.ToggleGui)) ToggleGui?.Invoke();
         else if (P(ActionCatalog.InventoryPrevious)) CycleInventory?.Invoke(-1);
         else if (P(ActionCatalog.InventoryNext)) CycleInventory?.Invoke(1);
+        else if (P(ActionCatalog.ThirdPerson)) ToggleThirdPerson();
         else if (P(ActionCatalog.CameraMode)) NextCameraMode();
         else if (P(ActionCatalog.Pause)) Pause();
         else if (P(ActionCatalog.RadialSelf)) RadialOnSelf();
@@ -113,7 +114,7 @@ public partial class PlayerInput : Node
     /// WASD mode: the movement keys steer relative to the camera (W goes where the camera looks, A / D go left / right of
     /// it) instead of the original's tank keys. Chosen in Options, Gameplay; "auto" gives WASD to the Modern interface.
     /// </summary>
-    public static bool ModernMove => Settings.Current.Gameplay.MoveStyle switch
+    public static bool ModernMove => Settings.Current.Gameplay.ThirdPerson || Settings.Current.Gameplay.MoveStyle switch
     {
         1 => false,
         2 => true,
@@ -144,8 +145,16 @@ public partial class PlayerInput : Node
     void Pause() => Session.Request("pause");
 
     /// <summary>Num *: top down, chase, driving, and round again (saved like the Options choice).</summary>
+    void ToggleThirdPerson()
+    {
+        bool on = !Settings.Current.Gameplay.ThirdPerson;
+        Settings.Update(s => s.Gameplay.ThirdPerson = on);
+        Feedback?.Invoke(on ? "Third-person mode on." : "Third-person mode off.");
+    }
+
     void NextCameraMode()
     {
+        if (Settings.Current.Gameplay.ThirdPerson) { Feedback?.Invoke("Third-person mode keeps the driving camera."); return; }
         var next = CameraModes.Next(Camera.Mode);
         Settings.Update(s => s.Gameplay.CameraMode = (int)next);
         Camera.Mode = next;

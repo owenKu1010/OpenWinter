@@ -954,6 +954,7 @@ public partial class OptionsView : VBoxContainer
         Section("Movement");
         Choice("Movement keys", "Auto uses WASD with the Modern interface and the original's keys with the Classic one. WASD: W, A, S, D walk relative to the camera. Original: W / S move, A / D turn, Q / E sidestep. The keys can be changed in Controls.",
             new List<(int, string)> { (0, "Auto"), (1, "Original keys"), (2, "WASD (camera relative)") }, g.MoveStyle, v => g.MoveStyle = v);
+        Toggle("True third-person mode", "WASD relative to the camera, the camera stays behind you and the mouse turns it. The pointer is hidden and a click acts on the screen centre; hold Alt or open a window to get the pointer back.", g.ThirdPerson, v => g.ThirdPerson = v);
         Toggle("Always walk", "Walk by default; hold the walk key to run.", g.AlwaysWalk, v => g.AlwaysWalk = v);
         Toggle("Camera collision", "Pull the camera in front of walls (only with see-through walls off; off in the original).", g.CameraCollision, v => g.CameraCollision = v);
         Section("Single player");
