@@ -39,6 +39,7 @@ public partial class DmBoard : UiTheme.Window
         ("area", "區域", "跳躍到游標落點、全體玩家、上鎖、Limbo"),
         ("time", "時間天氣", "設定時分與本區域天候"),
         ("players", "玩家", "連線玩家：前往、召喚、禁言、踢出"),
+        ("homes", "家園", "目前載入的家：主人、在內人數、家具件數、存檔／清空／重置"),
         ("inspect", "檢視", "完整檢視目標：屬性、旗標、本地變數、背包"),
     ];
 
@@ -49,7 +50,7 @@ public partial class DmBoard : UiTheme.Window
     string _tab = "creature";
     uint _target;
     ObjectKind _kind = ObjectKind.Creature;
-    VBoxContainer? _players, _limbo;
+    VBoxContainer? _players, _limbo, _homes;
     Button? _jumpMe, _jumpAll, _vfxGround, _placeHere;
     Label? _groundLabel;
     int _hourOfDay = 12, _minuteOfHour;
@@ -202,6 +203,7 @@ public partial class DmBoard : UiTheme.Window
     {
         _players = null;
         _limbo = null;
+        _homes = null;
         _jumpMe = _jumpAll = _vfxGround = _placeHere = null;
         _groundLabel = null;
         foreach (var child in _page.GetChildren())
@@ -217,6 +219,7 @@ public partial class DmBoard : UiTheme.Window
             case "area": BuildArea(); break;
             case "time": BuildTime(); break;
             case "players": BuildPlayers(); break;
+            case "homes": BuildHomes(); break;
             case "inspect": BuildInspect(); break;
             default: BuildCreature(); break;
         }
@@ -523,6 +526,56 @@ public partial class DmBoard : UiTheme.Window
         }
     }
 
+    // ------------------------------------------------------------------ 家園
+
+    void BuildHomes()
+    {
+        Sec("載入中的家");
+        Note("這裡列的是記憶體裡已經開過的家。主人在線時隨時能回去；離線的主人要等維護輪把家寫出來（每 20 秒掃一輪）。");
+        _page.AddChild(Btn("重新讀取", RefreshHomes, "dm-homes：列出目前載入的所有家"));
+        _homes = Ui.VBox(4);
+        _page.AddChild(_homes);
+        _homes.AddChild(UiTheme.Label("讀取中…", 14, UiTheme.Muted));
+        RefreshHomes();
+        Note("找不到對應服務端能力（未做）：換房型、直接刪掉某個主人的存檔（要玩家鍵，重置只影響已載入的區域）。");
+    }
+
+    void RefreshHomes() => Session.Request("dm-homes", new { });
+
+    void FillHomes(JsonElement list)
+    {
+        if (_homes == null || !IsInstanceValid(_homes)) return;
+        foreach (var child in _homes.GetChildren())
+        {
+            _homes.RemoveChild(child);
+            child.QueueFree();
+        }
+        if (list.GetArrayLength() == 0)
+        {
+            _homes.AddChild(UiTheme.Label("目前沒有任何家被載入。玩家第一次按「在此安家」才會建一間。", 14, UiTheme.Muted));
+            return;
+        }
+        foreach (var e in list.EnumerateArray())
+        {
+            string area = e.GetProperty("area").GetString() ?? "";
+            bool saved = e.GetProperty("saved").GetBoolean();
+            var row = Ui.HBox(4);
+            var label = UiTheme.Label(
+                $"{e.GetProperty("owner").GetString()}{(e.GetProperty("online").GetBoolean() ? "" : "（離線）")}"
+                + $"  在內 {e.GetProperty("inside").GetInt32()} 人 · 家具 {e.GetProperty("furniture").GetInt32()} 件"
+                + (saved ? " · 有存檔" : " · 尚未存檔"), 14);
+            label.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            label.ClipText = true;
+            row.AddChild(label);
+            row.AddChild(Btn("存檔", () => Home(area, "save"), "dm-home save：把這間家現在的樣子寫進資料庫"));
+            row.AddChild(Btn("清空家具", () => Home(area, "clear"), "dm-home clear：搬走這間家的所有家具"));
+            row.AddChild(Btn("重置", () => Home(area, "reset"), "dm-home reset：先存檔再摧毀載入的區域，主人下次回家拿到模板的新房間；有人在內時拒絕"));
+            _homes.AddChild(row);
+        }
+    }
+
+    void Home(string area, string action) => Session.Request("dm-home", new { area, action });
+
     // ------------------------------------------------------------------ 檢視
 
     void BuildInspect()
@@ -559,6 +612,9 @@ public partial class DmBoard : UiTheme.Window
         {
             case "dm-players" when _tab == "players":
                 FillPlayers(JsonDocument.Parse(m.Json).RootElement.GetProperty("players"));
+                break;
+            case "dm-homes" when _tab == "homes":
+                FillHomes(JsonDocument.Parse(m.Json).RootElement.GetProperty("homes"));
                 break;
             case "dm-limbo" when _tab == "area":
                 FillLimbo(JsonDocument.Parse(m.Json).RootElement.GetProperty("creatures"));
