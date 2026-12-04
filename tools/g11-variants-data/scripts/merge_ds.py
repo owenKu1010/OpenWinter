@@ -66,9 +66,10 @@ for n in ('fork_extraslot', 'fork_spellcl'):
 # 其余 DS 表原样带过来（只有 DS 有）
 for f in sorted(os.listdir(DS)):
     m = re.fullmatch(r'(fork_.+|cls_.+)\.draft\.2da', f)
-    if m and m.group(1) not in ('fork_vslot', 'fork_variant', 'fork_feat_hit', 'fork_feat_skill', 'fork_foe'):
+    if m and m.group(1) not in ('fork_vslot', 'fork_variant', 'fork_feat_hit', 'fork_feat_skill', 'fork_foe', 'fork_grapplemod'):
         h, r = rd(os.path.join(DS, f)); wr(m.group(1) + '.2da', h, r)
 
+h, rows = merge('fork_grapplemod', ('Feat', 'Check', 'HoldOnly')); wr('fork_grapplemod.2da', h, rows)
 h, rows = merge('fork_spelllist', ('Feat', 'Spell', 'ToClass')); wr('fork_spelllist.2da', h, rows)
 h, rows = merge('fork_feat_save', ('Feat', 'SaveType')); wr('fork_feat_save.2da', h, rows)
 h, rows = merge('fork_featbonus', ('Feat', 'Kind')); wr('fork_featbonus.2da', h, rows)
@@ -102,11 +103,16 @@ hb, rb = rd(os.path.join(BASEDIR, 'cls_spkn_sorc.2da')); wr('cls_spkn_spontdiv.2
 # 专长 tsv
 def tsv(p): return [l.rstrip('\r\n').split('\t') for l in open(p, encoding='utf-8') if l.strip()]
 mine = tsv(os.path.join(HERE, 'g11_feats.tsv')) + tsv(os.path.join(HERE, 'manual', 'feats.tsv'))[1:] + tsv(os.path.join(HERE, 'manual2', 'feats.tsv'))[1:]; ds = tsv(os.path.join(DS, 'feats.draft.tsv'))
+exec(open(os.path.join(HERE, 'en_names.py'), encoding='utf-8').read())
 seen = {}; out = [ds[0]]
 for r in mine[1:] + ds[1:]:
     if r[0] in seen: continue
     r = [x.strip() for x in r]
     if r[0].isdigit() and int(r[0]) >= 28560 and len(r) >= 7 and r[6] == 'NEED': r[6] = ''   # 仅标记专长，不需要法术
+    if r[0].isdigit() and int(r[0]) in EN and re.fullmatch(r'[A-Za-z0-9]+', r[1]): r[1] = EN[int(r[0])]
     seen[r[0]] = 1; out.append(r + [''] * (len(ds[0]) - len(r)))
 open(os.path.join(OUT, 'feats.tsv'), 'w', encoding='utf-8', newline='\n').write('\n'.join('\t'.join(r) for r in out) + '\n')
 print('merged 完成：专长', len(out) - 1)
+# 合并后接着算还原度标签（Restore 栏），免得每次重新产生都掉
+import subprocess
+subprocess.run([sys.executable, '-X', 'utf8', '-I', '-B', os.path.join(HERE, 'restore_tag.py')], check=True)
