@@ -140,10 +140,18 @@ public sealed partial class GameServer : IWorldOutput
         world.Output = this;
         world.DeferAreaEntry = DeferAreaEntry;
         var convo = world.System<Conversations.ConversationService>();
+        // PRC8's own conversations of the invoker, truenamer and shadowcaster: the client shows them as the system's rite panel.
+        convo.Show += (pc, view) =>
+        {
+            if (pc.Player != null && Rules.PrcRites.Style(World, pc, convo.SessionOf(pc), view.Ended) is { } style)
+                Notify("dialog-style", pc, style, pc);
+            if (pc.Player != null && Rules.PrcRites.Choices(convo, pc, view) is { } choices)
+                Notify("rite-choices", pc, choices, pc);
+        };
         convo.Show += (pc, view) => pc.Player?.Send(new DialogMessage
         {
             Owner = view.Owner, Speaker = view.Speaker, SpeakerName = view.SpeakerName, Text = view.Text, Sound = view.Sound,
-            Ended = view.Ended, Replies = view.Replies.ToList(),
+            Ended = view.Ended, Replies = (Rules.PrcRites.Unpaged(convo, pc, view) ?? view.Replies).ToList(),
         }.Write());
         // The original posts every conversation line and chosen answer to the player's chat window (convoend).
         convo.Line += (pc, speaker, text) => pc.Player?.Send(new ChatMessage
@@ -359,6 +367,7 @@ public sealed partial class GameServer : IWorldOutput
                 var reply = DialogReplyMessage.Read(r);
                 var conversations = World.System<Conversations.ConversationService>();
                 if (reply.Choice < 0) conversations.Dismiss(s.Creature);
+                else if (Rules.PrcRites.Pick(conversations, s.Creature, reply.Choice)) { }
                 else conversations.Choose(s.Creature, reply.Choice);
                 break;
         }
@@ -719,6 +728,10 @@ public sealed partial class GameServer : IWorldOutput
             case "script" when parts.Length > 1:
                 World.Scripts?.Run(parts[1], pc.Id);
                 return true;
+            case "dynconv" when parts.Length > 1:
+                // Development: opens one of PRC8's dynamic conversations (a rite) directly, e.g. /dynconv shd_smith_craft.
+                Rules.PrcRites.Start(World.System<Conversations.ConversationService>(), pc, parts[1]);
+                return true;
         }
         return false;
     }
@@ -741,8 +754,15 @@ public sealed partial class GameServer : IWorldOutput
             target = loot;
             talk = false;
         }
+        // Clicking the seat one is sitting on only stands up (it must not sit down again after the new order clears the old).
+        bool standUpOnly = !talk && target is Placeable seat && WorldObjects.ForkSeats.IsSeat(seat) && pc.SittingOn == seat.Id;
         if (talk || target is not Door || !WorldObjects.DoorRecoveryAction.Pending(pc, target.Id))
             ActionQueues.Clear(World, pc);
+        if (standUpOnly)
+        {
+            if (pc.SittingOn == target.Id) WorldObjects.DoorService.StandUp(World, pc);
+            return;
+        }
         // Clicking the container already being looted closes it without another approach/open.
         // Keep scripted ActionInteractObject behavior separate from this player click toggle.
         if (!talk && target is Placeable && World.System<Requests.ContainerService>().OpenFor(pc) == target)

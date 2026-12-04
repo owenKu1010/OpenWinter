@@ -10,6 +10,10 @@ namespace OpenWinter.Game.Progression;
 public sealed class LevelChoice
 {
     public int Class = -1;
+    /// <summary>A substitution level (fork_variant Kind SUBLEVEL) taken for this class level, or empty for the standard level.</summary>
+    public string SubLevel = "";
+    /// <summary>Class variants and alternate class features (fork_variant, not substitution levels) taken with this level.</summary>
+    public List<string> Variants = new();
     /// <summary>ABILITY_* raised this level (every fourth character level), or -1.</summary>
     public int Ability = -1;
     /// <summary>Ranks added per skill (skills.2da row → ranks).</summary>
@@ -73,6 +77,7 @@ public sealed class LevelChoice
         c.Languages = new(Languages);
         c.ExtraSpells = ExtraSpells.Select(l => new List<int>(l)).ToList();
         c.ExtraSlots = new(ExtraSlots);
+        c.Variants = new(Variants);
         return c;
     }
 
@@ -113,6 +118,9 @@ public sealed class LevelChoice
                     foreach (var v in list.EnumerateArray().Take(40)) if (v.TryGetInt32(out int sp)) l.Add(sp);
                 c.ExtraSpells.Add(l);
             }
+        c.SubLevel = Str(e, "subLevel");
+        if (e.TryGetProperty("variants", out var vs) && vs.ValueKind == JsonValueKind.Array)
+            foreach (var v in vs.EnumerateArray().Take(16)) if (v.ValueKind == JsonValueKind.String && v.GetString() is { Length: > 0 } label && !c.Variants.Contains(label)) c.Variants.Add(label);
         c.FamiliarName = Str(e, "familiarName");
         c.CompanionName = Str(e, "companionName");
         if (e.TryGetProperty("skills", out var skills))
@@ -170,6 +178,7 @@ public sealed class LevelChoice
         spellSwapForget = SpellSwapForget, spellSwapLearn = SpellSwapLearn,
         castAdvance = CastAdvance, castAdvanceDivine = CastAdvanceDivine,
         extraSpells = ExtraSpells, extraSlotClass = ExtraSlotClass, extraSlots = ExtraSlots,
+        subLevel = SubLevel, variants = Variants,
     };
 }
 

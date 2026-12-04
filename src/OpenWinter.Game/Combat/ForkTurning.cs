@@ -175,6 +175,27 @@ public sealed class ForkTurning : IWorldSystem
 
     public static bool Cowering(Creature t) => t.Effects.Any(e => e.Tag == CowerTag);
 
+    /// <summary>
+    /// fork_turnkind.2da (Feat, Race, Only; request 393, E16), tabletop rules: a turner with Feat also turns or rebukes creatures
+    /// of that race (a racialtypes.2da row: vermin, dragons ...); Only 1 = in place of undead, which it then no longer affects.
+    /// </summary>
+    public const string KindTable = "fork_turnkind";
+
+    /// <summary>Whether the turner's turning reaches this creature: undead, or the races its feats name (and no undead if they say only).</summary>
+    public static bool Turnable(World w, Creature turner, Creature o)
+    {
+        bool undead = true, named = false;
+        var t = w.Resources.TwoDA(KindTable);
+        for (int i = 0; i < t.RowCount; i++)
+        {
+            int race = t.GetInt(i, "Race", -1);
+            if (race < 0 || !CreatureRules.HasFeat(w, turner, t.GetInt(i, "Feat", -1), ignoreUses: true)) continue;
+            if (t.GetInt(i, "Only", 0) != 0) undead = false;
+            named |= o.IsRace(race);
+        }
+        return named || undead && o.IsRace(RaceUndead);
+    }
+
     /// <summary>Turns or rebukes for the Turn Undead feat (its use is already spent).</summary>
     public void Turn(Creature c)
     {
@@ -200,7 +221,7 @@ public sealed class ForkTurning : IWorldSystem
         bool sun = c.Locals.Ints.GetValueOrDefault(SunLocal) != 0;
         int spent = 0;
         var targets = c.Area?.Objects.OfType<Creature>()
-            .Where(o => o != c && !o.IsDead && !o.IsDestroyed && o.IsRace(RaceUndead) && Distance(c, o) <= Range
+            .Where(o => o != c && !o.IsDead && !o.IsDestroyed && Turnable(w, c, o) && Distance(c, o) <= Range
                 && !w.Factions.IsFriend(c, o) && Society.LineOfSight.Between(w, c, o))
             .OrderBy(o => Distance(c, o)).ToList() ?? [];
         foreach (var t in targets)

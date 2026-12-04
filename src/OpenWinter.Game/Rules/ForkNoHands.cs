@@ -18,8 +18,9 @@ public static class ForkNoHands
         | EquipSlot.Cloak | EquipSlot.LeftRing | EquipSlot.RightRing;
     const int SpellScroll = Inventory.ItemRules.SpellScrollBaseItem;
 
-    /// <summary>Whether something else lets the handless creature hold and use this item (the arcane hand); none yet.</summary>
-    public static Func<World, Creature, Item, bool> HandItem = (_, _, _) => false;
+    /// <summary>Whether something else lets the handless creature hold and use this item (the eye tyrant mage's arcane hands, <see cref="ForkBeholder.HandsMayUse"/> by default, request 187).</summary>
+    public static readonly Func<World, Creature, Item, bool> DefaultHandItem = ForkBeholder.HandsMayUse;
+    public static Func<World, Creature, Item, bool> HandItem = DefaultHandItem;
 
     public static bool Has(World w, Creature c) => c.Locals.Ints.GetValueOrDefault(Local) is not 0 and var own
         ? own > 0

@@ -218,7 +218,7 @@ public sealed class SitAction : ApproachAction
             _seated = true;
         }
         // Moving off the seat (player input, a jump) stands the creature up.
-        if (c.SittingOn == chair.Id && (c.Area != chair.Area || Vector3.Distance(c.Position, chair.Position) > 0.5f)) DoorService.StandUp(world, c);
+        if (c.SittingOn == chair.Id && (c.Area != chair.Area || Vector3.Distance(c.Position, ForkSeats.SeatPoint(chair)) > 0.5f)) DoorService.StandUp(world, c);
         return c.SittingOn == chair.Id ? ActionStatus.InProgress : ActionStatus.Done;
     }
 

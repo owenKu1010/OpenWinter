@@ -349,7 +349,21 @@ public sealed class LevelPlanView
 
     public bool HasLanguages => LanguageSlots > 0;
     public bool HasSpells => Spells.Any(s => s.Needed) || CanSwapSpells;
-    public bool HasOptions => PickDomains || PickSchool || PickFamiliar || PickCompanion || PickCastAdvance;
+    /// <summary>One class variant, alternate class feature or substitution level the level can take (the server's fork_variant offer).</summary>
+    public sealed record VariantView(string Label, string Name, string Desc, string Kind, int Level, int Result,
+        List<(string Slot, string Name)> Replaces, List<string> Excludes)
+    {
+        public bool SubLevel => Kind == "SUBLEVEL";
+        /// <summary>The server held it back because of something taken earlier (ForkVariants.Conflict).</summary>
+        public bool Blocked => Result != 1;
+        /// <summary>The feature both want (or the variant that names the other), null when the two stack.</summary>
+        public string? ClashWith(VariantView b) =>
+            Replaces.FirstOrDefault(x => b.Replaces.Any(y => y.Slot.Equals(x.Slot, StringComparison.OrdinalIgnoreCase))) is { Slot: not null } shared && shared.Slot.Length > 0 ? shared.Name
+            : Excludes.Contains(b.Label, StringComparer.OrdinalIgnoreCase) || b.Excludes.Contains(Label, StringComparer.OrdinalIgnoreCase) ? b.Name
+            : SubLevel && b.SubLevel ? b.Name : null;
+    }
+    public List<VariantView> Variants = new();
+    public bool HasOptions => PickDomains || PickSchool || PickFamiliar || PickCompanion || PickCastAdvance || Variants.Count > 0;
     public IEnumerable<string> ErrorsFor(params string[] codes) => Errors.Where(e => codes.Contains(e.Code)).Select(e => e.Message);
 
     /// <summary>A plan's castAdvance / castAdvanceDivine ({choices, chosen}, absent when the level raises none): fills the choices, returns the chosen.</summary>
@@ -390,6 +404,19 @@ public sealed class LevelPlanView
                     list.Add((l.GetProperty("id").GetInt32(), text));
                 }
         }
+        if (p.TryGetProperty("variants", out var vars) && vars.ValueKind == JsonValueKind.Array)
+            foreach (var x in vars.EnumerateArray())
+            {
+                string S(string n) => x.TryGetProperty(n, out var e) && e.ValueKind == JsonValueKind.String ? e.GetString() ?? "" : "";
+                var reps = new List<(string, string)>();
+                if (x.TryGetProperty("replaces", out var rl) && rl.ValueKind == JsonValueKind.Array)
+                    foreach (var r in rl.EnumerateArray()) reps.Add((r.GetProperty("slot").GetString() ?? "", r.GetProperty("name").GetString() ?? ""));
+                var exc = new List<string>();
+                if (x.TryGetProperty("excludes", out var xl) && xl.ValueKind == JsonValueKind.Array)
+                    foreach (var r in xl.EnumerateArray()) exc.Add(r.GetString() ?? "");
+                v.Variants.Add(new VariantView(S("label"), S("name"), S("desc"), S("kind"), x.TryGetProperty("level", out var lv) ? lv.GetInt32() : 0,
+                    x.TryGetProperty("result", out var rs) ? rs.GetInt32() : 1, reps, exc));
+            }
         v.CastAdvanceChosen = CastAdvance(p, "castAdvance", v.CastAdvanceChoices);
         v.CastAdvanceDivineChosen = CastAdvance(p, "castAdvanceDivine", v.CastAdvanceDivineChoices);
         foreach (var e in p.GetProperty("errors").EnumerateArray()) v.Errors.Add((e.GetProperty("code").GetString() ?? "", e.GetProperty("message").GetString() ?? ""));

@@ -227,6 +227,17 @@ public static partial class OpenWinterPlugin
         n.Push(Spells.SpellTable.Range(n.World, spell, c, level));
     }
 
+    /// <summary>
+    /// SpellDurationPercent (push the creature and the spell; pops the percent its fork_magic DURATION rows add to the
+    /// duration of that spell, 0 for none).
+    /// </summary>
+    [NwnxFunc("OpenWinter", "SpellDurationPercent")]
+    static void SpellDurationPercent(NwnxCall n)
+    {
+        int spell = n.PopInt();
+        n.Push(n.PopObject<Creature>() is { } c ? Rules.CreatureRules.ForkMagicBonus(n.World, c, Rules.CreatureRules.MagicDuration, spell) : 0);
+    }
+
     /// <summary>InNullField (push the creature and the kind: 1 magic, 2 psionics; pops 1 when that fails where it stands, else 2).</summary>
     [NwnxFunc("OpenWinter", "InNullField")]
     static void InNullField(NwnxCall n)

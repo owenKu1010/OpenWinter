@@ -59,6 +59,22 @@ public sealed class ControlsTests
     }
 
     [Fact]
+    public void WasdModeKeysShareWasdWithTheClassicOnesWithoutConflict()
+    {
+        var set = new BindingSet(new ControlSettings());
+        Assert.Equal(new KeyBind("W"), set.Get(ActionCatalog.WasdForward, 0));
+        Assert.Equal(new KeyBind("S"), set.Get(ActionCatalog.WasdBack, 0));
+        Assert.Equal(new KeyBind("A"), set.Get(ActionCatalog.WasdLeft, 0));
+        Assert.Equal(new KeyBind("D"), set.Get(ActionCatalog.WasdRight, 0));
+        Assert.DoesNotContain(set.Conflicts(), c => c.A.StartsWith("wasd_") || c.B.StartsWith("wasd_"));
+        // Moving a WASD key must not take it from the classic action, and the reverse.
+        Assert.Empty(set.Assign(ActionCatalog.WasdForward, 1, new KeyBind("W"))!);
+        Assert.Equal(new KeyBind("W"), set.Get(ActionCatalog.MoveForward, 0));
+        // Another action's key is still taken as before.
+        Assert.Contains(ActionCatalog.Inventory, set.Assign(ActionCatalog.WasdLeft, 1, new KeyBind("I"))!);
+    }
+
+    [Fact]
     public void ActionsWithoutAnOriginalKeyStartUnbound()
     {
         var set = new BindingSet(new ControlSettings());

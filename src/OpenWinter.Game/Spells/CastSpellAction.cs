@@ -322,6 +322,7 @@ public sealed partial class CastSpellAction : GameAction
         if (Rules.ForkTimeStop.HeldFrom(target is Item { Area: null } carried ? world.Inventory.Owner(carried) : target, owner)) return Feedback(world, owner, Rules.ForkTimeStop.Refusal);
 
         if (FormAbility && (owner is not Creature formed || !Rules.EffectSystem.FormAbilities(world, formed).Contains(Spell))) return false;
+        if (FormAbility && !Rules.ForkFormAbility.Allow(world, (Creature)owner, Spell)) return Feedback(world, owner, "You can't use that ability now.");
         if (!Fake && !Cheat && FeatId < 0 && !IsItem && !FormAbility)
         {
             if (owner is not Creature c) return false;
@@ -612,7 +613,7 @@ public sealed partial class CastSpellAction : GameAction
             SpellId = Spell,
             CasterLevel = Math.Max(1, casterLevel),
             MetaMagic = slotMeta,
-            SaveDC = SaveDc > 0 ? SaveDc : cheat ? 13 + SpellTable.Innate(world, Spell) : -1,
+            SaveDC = SaveDc > 0 ? SaveDc : FormAbility && owner is Creature fc && Rules.ForkFormAbility.Dc(world, fc) is > 0 and var formDc ? formDc : cheat ? 13 + SpellTable.Innate(world, Spell) : -1,
             FeatId = FeatId,
             ClassType = cls,
             SpellLevel = level,
@@ -1123,7 +1124,7 @@ public sealed partial class CastSpellAction : GameAction
             bool applies = e.Ints[2] == k["SPELL_FAILURE_TYPE_ARCANE"] ? arcane : e.Ints[1] == SpellTable.SchoolGeneral || e.Ints[1] == school;
             if (applies) chance += e.Ints[0];
         }
-        chance = Math.Clamp(chance, 0, 100);
+        chance = Math.Clamp(chance + Rules.CreatureRules.ForkSpellFailure(world, c), 0, 100);
         // Tabletop rules: a class held to the druid's armour casts no divine spells in metal.
         if (_slot != null && _slot.Class != NwRules.ClassInvalid && !IsPower && classes.GetInt(_slot.Class, "SpellCaster") != 0
             && (classes.GetInt(_slot.Class, "Arcane") == 0 || Rules.CreatureRules.ChanneledAsDivine(world, c, _slot.Class, Spell))
