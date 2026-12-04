@@ -676,6 +676,31 @@ public class CombatRulesTests
 
     // ------------------------------------------------------------------ sneak attack
 
+    /// <summary>Request 380 ③ through a whole blow: fork_sneak halves the dice and changes the type, fork_feat_ward turns the sneak attack away.</summary>
+    [DataFact]
+    public void ASneakFeatAndAWardFeatActInTheResolvedBlow()
+    {
+        const string NL = "\n";
+        var f = Make();
+        var source = new OpenWinter.Game.Persistence.MemorySource("sneak380");
+        source.Set(ResKey.Of("fork_sneak", ResType.TwoDA), System.Text.Encoding.UTF8.GetBytes("2DA V2.0" + NL + NL + "  Feat DiceDiv Energy Immune" + NL + "0 39023 2 Positive ****" + NL));
+        source.Set(ResKey.Of("fork_feat_ward", ResType.TwoDA), System.Text.Encoding.UTF8.GetBytes("2DA V2.0" + NL + NL + "  Feat Kind Percent" + NL + "0 39024 SNEAK 100" + NL));
+        f.W.Resources.AddFirst(source); f.W.Resources.ClearCaches();
+        var rogue = Make(f, Rogue, 5, new Vector3(10, 10, 0), feats: new[] { 221, 345, 346, 39023 });
+        Equip(f, rogue, Dagger, EquipSlot.RightHand);
+        var t = Target(f, new Vector3(11, 10, 0));
+        f.Dice(15, 2, 3, 3, 3);
+        var o = f.Combat.Resolve(Ctx(f, rogue, t));
+        Assert.Equal(3, o.Damage!.Sneak);                                  // three dice halved to one
+        Assert.True(o.Damage.ByType.ContainsKey(CombatK.DamagePositive));
+
+        var warded = Target(f, new Vector3(10, 11, 0));
+        warded.Feats.Add(39024);
+        f.Dice(15, 1, 2, 3, 3);
+        o = f.Combat.Resolve(Ctx(f, rogue, warded));
+        Assert.Equal(0, o.Damage!.Sneak);
+    }
+
     [DataFact]
     public void SneakAttackOnFlatFootedOrFlankedTargetsButNotUndead()
     {
