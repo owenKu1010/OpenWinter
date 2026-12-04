@@ -206,6 +206,15 @@ public static class ForkVariantEffects
         return rows.Sum(r => (int)Math.Max(0, t.GetInt(r, "DomainSlot", 0)));
     }
 
+    /// <summary>fork_variant column DisarmMagic (1, E28): the variant lets the creature disarm magical traps (traps.2da ForkMagic 1) the way a rogue does.</summary>
+    public static bool DisarmMagic(World w, Creature c)
+    {
+        var rows = TakenRows(w, c);
+        if (rows.Count == 0) return false;
+        var t = w.Resources.TwoDA(ForkVariants.VariantTable);
+        return rows.Any(r => t.GetInt(r, "DisarmMagic", 0) != 0);
+    }
+
     /// <summary>fork_variant column TrapFind (1, E28): the variant lets the creature find and disarm traps past the rogue-only DC the way a rogue does.</summary>
     public static bool TrapFind(World w, Creature c)
     {

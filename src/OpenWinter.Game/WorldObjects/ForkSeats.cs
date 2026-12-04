@@ -21,7 +21,7 @@ public static class ForkSeats
     /// <summary>ANIMATION_LOOPING_SIT_CHAIR, SIT_CROSS and DEAD_BACK.</summary>
     public static int AnimationOf(Kind kind) => kind switch { Kind.Ground => 7, Kind.Lie => 17, _ => 6 };
 
-    static readonly string[] All = [SitLocal, XLocal, YLocal, ZLocal, FaceLocal, AnimLocal];
+    static readonly string[] All = [ForkFurniture.RestLocal, SitLocal, XLocal, YLocal, ZLocal, FaceLocal, AnimLocal];
 
     /// <summary>Using it sits the user down (OW_SIT is not 0).</summary>
     public static bool IsSeat(Placeable p) => Number(p, SitLocal, 0) != 0;
@@ -42,7 +42,9 @@ public static class ForkSeats
         {
             "ground" => Kind.Ground,
             "lie" => Kind.Lie,
-            _ => Kind.Chair,
+            "chair" => Kind.Chair,
+            // A bed (OW_REST, request 395) lies the user down unless OW_SIT_ANIM says otherwise.
+            _ => ForkFurniture.IsBed(p) ? Kind.Lie : Kind.Chair,
         };
 
     /// <summary>Where the sitter ends up: the placeable's position, plus the seat offset turned with the placeable.</summary>
@@ -87,7 +89,7 @@ public static class ForkSeats
     /// </summary>
     public static void Use(World world, Placeable p, Creature by)
     {
-        if (!IsSeat(p) || p.IsDestroyed) return;
+        if (!IsSeat(p) || p.IsDestroyed || ForkFurniture.IsBed(p)) return;   // a bed rests (ForkFurniture)
         if (by.SittingOn == p.Id) { DoorService.StandUp(world, by); return; }
         if (world.Get<Creature>(p.Sitter) is { } other && other != by && other.SittingOn == p.Id) return;
         by.Actions.Insert(Math.Min(1, by.Actions.Count), new SitAction { Target = p.Id, Run = false });

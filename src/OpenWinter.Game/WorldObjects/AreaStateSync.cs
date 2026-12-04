@@ -20,6 +20,7 @@ public sealed class AreaStateSync : IWorldSystem
         _world = world;
         world.ObjectAdded += o =>
         {
+            if (o is Placeable lit && ForkFurniture.IsLight(lit)) world.After(0, () => ForkFurniture.Restore(world, lit));
             if (o is Creature { IsPC: true } pc && pc.Area is { } area) world.After(0, () => Send(pc, area));
             // A placeable that comes into a running area with transforms from its file (furniture set down at home).
             else if (o is Placeable { VisualTransforms.Count: > 0 } placed) world.After(0, () => SendTransforms(placed));
@@ -63,6 +64,8 @@ public sealed class AreaStateSync : IWorldSystem
                 for (int i = 0; i < tiles.Length; i++)
                     if (tiles[i]) output.Notify("tile-explored", area, new TileExploredNotice(area.Id, i % area.Width, i / area.Width, true), pc);
         }
+        ForkFurniture.SendTo(_world, pc, area);
+        Rules.ForkHeight.SendTo(_world, pc, area);   // raised and lowered ground (request 399)
         foreach (var o in area.Objects)
         {
             if (o.VisualTransforms != null)
