@@ -524,6 +524,7 @@ public partial class Main : Node3D
         hud.AddChild(UI.CharGen.SpellRelearnWindow.Create(_session));
         UI.PackMissingNotice.Watch(_session, hud);
         UI.HomeIntroNotice.Watch(_session, hud);
+        UI.FatePrompt.Watch(_session, hud);
         Character.LevelUpRequested = () => UI.Classic.Creation.ClassicCreation.OpenLevelUp(levelUp.Open);
         hud.OpenCharacter = Character.Toggle;
         hud.OpenInventory = Inventory.Toggle;

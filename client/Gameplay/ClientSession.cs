@@ -17,6 +17,8 @@ public partial class ClientSession : Node3D
     public ClientContent? Content { get; private set; }
     public Node3D Space { get; private set; } = null!;
     public AreaView? Area { get; private set; }
+    /// <summary>The area's raised and lowered ground (request 146), drawn from the <c>ground-heights</c> notify.</summary>
+    public GroundRelief? Relief { get; private set; }
     /// <summary>The controlled creature's swim speed (the "hud" notify); 0 when it can't swim.</summary>
     public int SwimSpeed;
     /// <summary>How the controlled creature sees in the dark (the "hud" notify): 0 normal, 1 low-light, 2 darkvision.</summary>
@@ -313,6 +315,8 @@ public partial class ClientSession : Node3D
                     using var tlk = System.Text.Json.JsonDocument.Parse(notice.Json);
                     Content.Resources.Talk.SetOverride(unchecked((uint)tlk.RootElement.GetProperty("strref").GetInt32()), tlk.RootElement.GetProperty("text").GetString() ?? "");
                 }
+                if (notice.Kind == "ground-heights")
+                    Relief?.Read(notice, id => Objects.GetValueOrDefault(id) is TriggerView t ? t.AreaPolygon : null);
                 NotifyReceived?.Invoke(notice);
                 break;
         }
@@ -409,6 +413,7 @@ public partial class ClientSession : Node3D
         _sun = sun;
         AddChild(_sun);
         Area.Bind(env, sun, Content);
+        Area.AddChild(Relief = new GroundRelief(Area.WalkTriangles));   // request 146: raised and lowered ground
         if (msg.LoadToken == 0) SnapshotReady(null);
     }
 

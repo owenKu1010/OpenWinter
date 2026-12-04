@@ -6100,3 +6100,16 @@ Greater Metamagic Rod: Energy Substitution (fire)	高等超魔权杖：能量替
 Metamagic rods are for the tabletop rules.	超魔权杖只在桌面规则下使用
 Another metamagic rod is ready; use one at a time.	已有一支超魔权杖待命，一次只能用一支
 The rod is ready: your next spell takes its metamagic.	权杖已就绪：你的下一个法术会套上它的超魔
+A vision of your fate	命运的预兆
+Fate's Proof	命运之证
+Your foe	敌人
+{0}'s blow is about to deal {1} damage to you.	{0}的这一击即将对你造成 {1} 点伤害。
+{0}'s blow is about to land on you.	{0}的这一击即将落在你身上。
+Make them roll the attack again? The new roll stands, even if worse.	要让对方重掷这次攻击吗？重掷结果照用，更差也一样。
+Reroll it	让他重掷
+Let it land	不用
+Use it on my failed saves too (they can't wait to ask)	豁免失败时也自动使用（豁免来不及询问）
+{0}: pick a target for each of {1} more rays (right click: the rest at the first)	{0}：再为 {1} 道射线各选一个目标（右键：其余都射向第一个目标）
+Lie	说谎
+The language you speak in	你说话用的语言
+Say the next line as a lie: a Bluff check against those who hear it	下一句当作谎话说：对听到的人进行唬骗检定

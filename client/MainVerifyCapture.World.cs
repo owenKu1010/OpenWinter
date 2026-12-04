@@ -119,6 +119,45 @@ public partial class Main
         await Shot(dir, "08c_languages_chosen");
     }
 
+    /// <summary>
+    /// --verify-relief: raised and lowered ground (request 146). Lays a round mound, a pit and a long bank near the player on the
+    /// local server (ForkHeight, what HeightPatch does), hands them to the client as the ground-heights notify would, and shoots
+    /// the ground, then the player standing on the mound and in the pit.
+    /// </summary>
+    async Task VerifyRelief(string dir)
+    {
+        if (_server?.World.Get<Creature>(_session.ControlledId) is not { Area: { } area } pc || _session.Relief is not { } relief) { GD.PrintErr("[verify] relief: no creature"); return; }
+        var at = pc.Position;
+        OpenWinter.Game.Rules.ForkHeight.Add(area, new System.Numerics.Vector2(at.X + 5, at.Y), 2.5f, 1.5f);
+        OpenWinter.Game.Rules.ForkHeight.Add(area, new System.Numerics.Vector2(at.X - 5, at.Y), 2f, -1.2f);
+        OpenWinter.Game.Rules.ForkHeight.Add(area, new System.Numerics.Vector2(at.X - 3, at.Y + 4), new System.Numerics.Vector2(at.X + 3, at.Y + 5.5f), 0.8f);
+        // A ground patch (OW_RaiseGround): the server moves the walkmesh and z itself, so the client only draws it.
+        OpenWinter.Game.Rules.ForkTerrain.RaiseGround(area, new System.Numerics.Vector2(at.X, at.Y - 6), 2f, 1f);
+        // What OW_HeightPatch / OW_RaiseGround do next (request 399): tell the area's players; the client draws from that notify.
+        int got = 0;
+        _session.NotifyReceived += n => { if (n.Kind == "ground-heights") got++; };
+        GD.Print($"[verify] relief: tabletop environment {_server.World.Pnp(OpenWinter.Game.PnpRule.Environment)}");
+        OpenWinter.Game.Rules.ForkHeight.Announce(_server.World, area);
+        await Wait(1.0);
+        GD.Print($"[verify] relief: {got} ground-heights notices, {relief.GetChildCount()} meshes; rise at the mound {relief.Rise(at.X + 5, at.Y):0.00}, in the pit {relief.Rise(at.X - 5, at.Y):0.00}, on the raised ground {relief.Rise(at.X, at.Y - 6):0.00} (want 0, drawn only), here {relief.Rise(at.X, at.Y):0.00}");
+        await Wait(1.5);
+        await Shot(dir, "47_relief");
+        async Task Stand(string name, float dx, float dy)
+        {
+            _server.World.Jump(pc, new Location(area.Id, at + new System.Numerics.Vector3(dx, dy, 0), 0));
+            await Wait(2.5);
+            var view = _session.Objects.GetValueOrDefault(pc.Id);
+            GD.Print($"[verify] relief {name}: server z {pc.Position.Z:0.00}, drawn z {view?.Position.Z:0.00}, lift {relief.Lift(pc.Position.X, pc.Position.Y):0.00}");
+            await Shot(dir, "47_relief_" + name);
+        }
+        await Stand("mound", 5, 0);
+        await Stand("pit", -5, 0);
+        await Stand("bank", 0, 4.7f);
+        await Stand("ground", 0, -6);
+        _server.World.Jump(pc, new Location(area.Id, at, 0));
+        await Wait(1.5);
+    }
+
     /// <summary>A creature from a blueprint put in an area, as a script's CreateObject does.</summary>
     static Creature? VerifySpawn(World world, string resref, Game.Areas.Area area, NVec3 at, float facing)
     {

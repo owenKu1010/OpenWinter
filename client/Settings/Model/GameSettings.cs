@@ -458,6 +458,8 @@ public sealed class GameplaySettings
     /// so a new release does not bring it back (not in RearmNotices).
     /// </summary>
     public bool HideHomeNotice { get; set; }
+    /// <summary>Fate's Proof (request 100) on the player's failed saves: a save can't wait to ask, so this standing answer is sent (fate-save).</summary>
+    public bool FateSaveUse { get; set; } = true;
     /// <summary>DND3R 护甲/盾牌加值修正：装备基础 AC 与附魔合成一个护甲（盾牌）加值，同类型取最高。默认开，经典规则下不生效。</summary>
     public bool PnpArmorBonus { get; set; } = true;
     /// <summary>DND3R 装备加值不叠加：装备的属性、豁免、技能加值同一项只取最高一件（默认关，同原版相加）。</summary>

@@ -189,6 +189,7 @@ public partial class Main
         GD.Print("[verify] script windows after entering: " + (Nui.Windows.Count == 0 ? "none" : string.Join(" | ", Nui.Windows.Values.Select(w => w.WindowId))));
         if (_args.TryGetValue("verify-equip", out var equipList)) await VerifyEquip(dir, equipList);
         if (_args.ContainsKey("verify-walk") && !await VerifyWalk(dir)) return 8;
+        if (_args.ContainsKey("verify-relief")) await VerifyRelief(dir);
         if (_args.ContainsKey("verify-hench") && !await VerifyHench(dir, lvl)) return 9;
         if (_args.ContainsKey("verify-step") && !await VerifyStep(dir)) return 10;
         if (_args.ContainsKey("verify-dragon") && !await VerifyDragon(dir)) return 11;
@@ -262,6 +263,9 @@ public partial class Main
         if (_args.ContainsKey("verify-known")) await VerifyKnown(dir, cls);
         if (_args.ContainsKey("verify-float")) await VerifyFloat(dir);
         if (_args.ContainsKey("verify-home")) await VerifyHome(dir);
+        if (_args.ContainsKey("verify-fate")) await VerifyFate(dir);
+        if (_args.ContainsKey("verify-rays")) await VerifyRays(dir);
+        if (_args.ContainsKey("verify-speech")) await VerifySpeech(dir);
         GD.Print("[verify] done");
         return 0;
     }
@@ -406,6 +410,91 @@ public partial class Main
             await Wait(1.0);
             await Shot(dir, name + "_notice");
         }
+    }
+
+    /// <summary>--verify-fate: the Fate's Proof card (request 100) as a fate-ask shows it, then with half its time gone.</summary>
+    async Task VerifyFate(string dir)
+    {
+        static Node? Find(Node n) => n is UI.Hud ? n : n.GetChildren().Select(Find).FirstOrDefault(x => x != null);
+        if (Find(GetTree().Root) is not { } hud) return;
+        UI.FatePrompt.Show(_session, hud, "食人魔", 23, 6);
+        await Wait(0.6);
+        await Shot(dir, "46_fate");
+        await Wait(2.6);
+        await Shot(dir, "46_fate_half");
+        hud.GetNodeOrNull("FatePrompt")?.Free();
+
+        // The round trip through the local server: its fate-ask brings the card (FatePrompt.Watch), "Reroll it" answers
+        // use; a second ask left alone runs out and counts as no.
+        if (_server?.World.Get<OpenWinter.Game.Objects.Creature>(_session.ControlledId) is not { } pc) { GD.PrintErr("[verify] fate: no creature"); return; }
+        var asks = _server.World.System<OpenWinter.Game.Rules.ForkFateAsk>();
+        string first = "none", second = "none";
+        asks.Ask(pc, pc, 17, use => first = use ? "use" : "no");
+        await Wait(1.0);
+        await Shot(dir, "46_fate_live");
+        if (hud.GetNodeOrNull("FatePrompt") is not { } card) GD.PrintErr("[verify] fate: no card from the server's ask");
+        else if (card.FindChild("Reroll", true, false) is Button reroll) reroll.EmitSignal(BaseButton.SignalName.Pressed);
+        await Wait(1.0);
+        GD.Print($"[verify] fate: answered {first} (want use)");
+        asks.Ask(pc, pc, 9, use => second = use ? "use" : "no");
+        await Wait(7.0);
+        GD.Print($"[verify] fate: silent {second} (want no), card left {hud.GetNodeOrNull("FatePrompt") == null}");
+    }
+
+    /// <summary>
+    /// --verify-rays: scorching ray's rays handed out (request 129). At caster level 11 the spell fires three, so after the first
+    /// target two more are picked: the hint, a click on a creature, then a right click sends the last at the first.
+    /// </summary>
+    async Task VerifyRays(string dir)
+    {
+        const int Scorching = 3056;
+        Casting.ClassCasterLevels[10] = 11;
+        int extra = Casting.ExtraRays(Scorching, 10);
+        GD.Print($"[verify] rays: scorching ray at caster level 11 has {extra} more (want 2; 0 = no fork_rays.2da or classic turn rules)");
+        var others = _session.Objects.Values.OfType<Views.CreatureView>().Where(v => v.ObjectId != _session.ControlledId).Take(2).ToList();
+        if (extra <= 0 || others.Count == 0) return;
+        uint[]? sent = null;
+        Casting.PickRays(Scorching, 10, others[0].ObjectId, more => sent = more);
+        await Wait(0.8);
+        await Shot(dir, "48_rays");
+        _interaction.Targeting?.Invoke(others[^1], null);
+        await Wait(0.5);
+        await Shot(dir, "48_rays_one");
+        _interaction.Targeting?.Invoke(null, null);
+        await Wait(0.5);
+        GD.Print($"[verify] rays: sent [{string.Join(",", sent ?? [])}] (want [{others[^1].ObjectId}]), still aiming {_interaction.Targeting != null}");
+    }
+
+    /// <summary>
+    /// --verify-speech: the chat bar's language picker and lie toggle (requests 135, 405). The local server sends the speech
+    /// notify as request 405 asks (the character's own languages, plus Draconic so there is a choice), then a line goes out
+    /// in the second language and as a lie.
+    /// </summary>
+    async Task VerifySpeech(string dir)
+    {
+        if (_server?.World is not { } w || w.Get<OpenWinter.Game.Objects.Creature>(_session.ControlledId) is not { } pc) return;
+        var rows = OpenWinter.Game.Progression.ForkLanguages.KnownRows(w, pc).ToList();
+        int usual = OpenWinter.Game.Progression.ForkLanguages.Speaking(w, pc);
+        w.Output?.Notify("speech", pc, new
+        {
+            on = true, usual, lie = true,
+            languages = rows.Select(r => new { row = r, name = OpenWinter.Game.Progression.ForkLanguages.Name(w, r) }).ToList(),
+        }, pc);
+        GD.Print($"[verify] speech: sent {rows.Count} languages ({string.Join(",", rows)}), usual {usual}");
+        await Wait(1.0);
+        static Node? Find(Node n) => n is UI.DM.ChatInput ? n : n.GetChildren().Select(Find).FirstOrDefault(x => x != null);
+        if (Find(GetTree().Root) is not UI.DM.ChatInput input) { GD.PrintErr("[verify] speech: no chat input"); return; }
+        var pickers = input.GetChildren().OfType<OptionButton>().ToList();
+        var lie = input.GetChildren().OfType<Button>().FirstOrDefault(b => b.ToggleMode && b is not OptionButton);
+        GD.Print($"[verify] speech: picker shown {pickers.Count > 1 && pickers[1].Visible} ({(pickers.Count > 1 ? pickers[1].ItemCount : 0)} items), lie shown {lie?.Visible}");
+        await Shot(dir, "49_speech");
+        if (pickers.Count > 1 && pickers[1].ItemCount > 1) pickers[1].Select(pickers[1].Selected == 0 ? 1 : 0);
+        if (lie != null) lie.ButtonPressed = true;
+        await Shot(dir, "49_speech_lie");
+        input.Send("我们明早出发。");
+        await Wait(1.0);
+        GD.Print($"[verify] speech: lie toggle off after sending {lie?.ButtonPressed == false}");
+        await Shot(dir, "49_speech_sent");
     }
 
     async Task VerifyFloat(string dir)
