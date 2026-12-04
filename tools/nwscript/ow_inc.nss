@@ -5091,6 +5091,18 @@ int OW_Stampede(object oCreature, object oFrom = OBJECT_INVALID)
     return NWNXPopInt();
 }
 
+// 接口 409. oCreature crushes ("crush") or sweeps its tail ("sweep"), if fork_bigattack.2da gives it that: every enemy within
+// the reach (and, for the sweep, the half circle behind it) and small enough makes a Reflex save, DC 10 + half its Hit Dice +
+// its Strength modifier, or takes the dice of its size as bludgeoning damage (the row says: half on a save, thrown down on a
+// failure). A standard action. Returns how many enemies were caught, 0 none or no such attack, -5 classic rules.
+int OW_BigAttack(object oCreature, string sKind)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushString(sKind);
+    NWNXCall("NWNX_OpenWinter", "BigAttack");
+    return NWNXPopInt();
+}
+
 // 接口 117. How well oCreature knows a place it can teleport to: 0 very familiar, 1 studied carefully, 2 seen casually,
 // 3 viewed once (PHB Teleport). nIndex -1: the chosen place. nSet 0 to 3 sets it first; -1 only asks. Returns it, -1 for no
 // such place or an old engine. A place noted without it is very familiar.

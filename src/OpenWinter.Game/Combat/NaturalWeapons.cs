@@ -135,9 +135,10 @@ public static class NaturalWeapons
     }
     const int HalfStrength = 1, FullStrength = 2, MoreStrength = 3;
 
-    public sealed record Kind(int Row, int Count, bool Secondary, int Armed, bool Iterative = false, int Extra = 0, int Steps = 0);
+    /// <summary>Fixed is the dice of the row's Dice7 cell for the creature's size (NdM as N * 1000 + M; 0: none), StrHalves its Strength in halves (0: the usual).</summary>
+    public sealed record Kind(int Row, int Count, bool Secondary, int Armed, bool Iterative = false, int Extra = 0, int Steps = 0, int Fixed = 0, int StrHalves = 0);
 
-    static readonly ConditionalWeakTable<World, Dictionary<(int, int, int, int), Item>> Made = new();
+    static readonly ConditionalWeakTable<World, Dictionary<(int, int, int, int, int), Item>> Made = new();
 
     /// <summary>What the creature's race has, primary attacks first.</summary>
     public static List<Kind> Of(World w, Creature c)
@@ -154,13 +155,20 @@ public static class NaturalWeapons
             if (race >= 0 && race != Rules.ForkRaceOverlay.TraitRace(c)) continue;   // a race laid over takes its own away
             if (feat >= 0 && !CreatureRules.HasFeat(w, c, feat, ignoreUses: true)) continue;
             if (cls >= 0 && CreatureRules.ClassLevel(c, cls) < Math.Max(1, t.GetInt(r, "MinLevel", 1))) continue;
-            kinds.Add(new(r, Math.Max(0, t.GetInt(r, "Count", 1)), t.GetInt(r, "Secondary", 0) != 0, Math.Max(0, t.GetInt(r, "Armed", 0)), t.GetInt(r, "Iterative", 0) != 0, 0, SizeSteps(t, r, c)));
+            kinds.Add(new(r, Math.Max(0, t.GetInt(r, "Count", 1)), t.GetInt(r, "Secondary", 0) != 0, Math.Max(0, t.GetInt(r, "Armed", 0)), t.GetInt(r, "Iterative", 0) != 0, 0, SizeSteps(t, r, c), FixedDice(t, r, c), StrHalves(t, r)));
         }
         // Granted by a script (request 335): as if the race had it.
         foreach (var g in ForkCombatGrants.NaturalsOf(c))
             if (g.Row < t.RowCount)
-                kinds.Add(new(g.Row, Math.Max(0, t.GetInt(g.Row, "Count", 1)), t.GetInt(g.Row, "Secondary", 0) != 0, Math.Max(0, t.GetInt(g.Row, "Armed", 0)), t.GetInt(g.Row, "Iterative", 0) != 0, g.ExtraDice, SizeSteps(t, g.Row, c)));
+                kinds.Add(new(g.Row, Math.Max(0, t.GetInt(g.Row, "Count", 1)), t.GetInt(g.Row, "Secondary", 0) != 0, Math.Max(0, t.GetInt(g.Row, "Armed", 0)), t.GetInt(g.Row, "Iterative", 0) != 0, g.ExtraDice, SizeSteps(t, g.Row, c), FixedDice(t, g.Row, c), StrHalves(t, g.Row)));
         return kinds.OrderBy(k => k.Secondary).ToList();
+    }
+
+    /// <summary>Whether any of the creature's fork_natural kinds has Grab 1 (request 409): then only those blows start its grab (a dragon's bite, not its claws).</summary>
+    public static bool GrabMarked(World w, Creature c)
+    {
+        var t = w.Resources.TwoDA(Table);
+        return t.RowCount > 0 && Of(w, c).Any(k => k.Count > 0 && t.GetInt(k.Row, "Grab", 0) != 0);
     }
 
     /// <summary>The fists are weapons: the creature strikes with them and with its natural weapons after.</summary>
@@ -180,7 +188,7 @@ public static class NaturalWeapons
             for (int i = 0; i < k.Count; i++)
                 list.Add(new()
                 {
-                    Weapon = Make(w, k.Row, k.Secondary ? HalfStrength : only ? MoreStrength : FullStrength, k.Extra, k.Steps),
+                    Weapon = Make(w, k.Row, k.StrHalves > 0 ? k.StrHalves : k.Secondary ? HalfStrength : only ? MoreStrength : FullStrength, k.Extra, k.Steps, k.Fixed),
                     Penalty = k.Secondary ? secondary : 0,
                 });
         if (single) list.RemoveRange(1, list.Count - 1);
@@ -198,7 +206,7 @@ public static class NaturalWeapons
         {
             if (k.Count == 0) continue;
             if (!k.Iterative && !k.Secondary) return null;                 // the race's own routine
-            if (k.Iterative) fist ??= Make(w, k.Row, FullStrength, k.Extra, k.Steps);
+            if (k.Iterative) fist ??= Make(w, k.Row, k.StrHalves > 0 ? k.StrHalves : FullStrength, k.Extra, k.Steps, k.Fixed);
         }
         return fist;
     }
@@ -213,7 +221,7 @@ public static class NaturalWeapons
         bool struck = main == null && Fist(w, rules, c) != null;          // an Iterative one is already the round's weapon
         foreach (var k in kinds)
             for (int i = 0; i < (main == null ? k.Iterative && struck ? 0 : k.Count : k.Armed); i++)
-                yield return new() { Weapon = Make(w, k.Row, HalfStrength, k.Extra, k.Steps), Penalty = SecondaryOf(c) };
+                yield return new() { Weapon = Make(w, k.Row, k.StrHalves > 0 ? k.StrHalves : HalfStrength, k.Extra, k.Steps, k.Fixed), Penalty = SecondaryOf(c) };
     }
 
     /// <summary>The weapon of a single attack (an attack of opportunity): the main hand's, else the first natural one, else the fist (null).</summary>
@@ -275,20 +283,43 @@ public static class NaturalWeapons
     /// <summary>SizeScale 1 on a fork_natural row: the dice are the Medium ones, and the creature's size moves them (request 359 of K's).</summary>
     static int SizeSteps(TwoDA t, int row, Creature c) => t.GetInt(row, "SizeScale", 0) != 0 ? Math.Clamp(c.Size, 1, 6) - 3 : 0;
 
+    /// <summary>
+    /// Request 409: a cell that lists a value for each of the seven creature sizes, Tiny to Colossal ("1d4/1d6/1d8/2d6/2d8/3d6/4d6", the
+    /// separators / or ,), and the one of this size; a cell with one value gives it to every size; **** or - or nothing is none.
+    /// </summary>
+    public static string BySize(string cell, int size)
+    {
+        var parts = cell.Split(['/', ','], StringSplitOptions.TrimEntries);
+        string one = parts.Length == 1 ? parts[0] : size >= 1 && size <= parts.Length ? parts[size - 1] : "";
+        return one is "****" or "-" ? "" : one;
+    }
+
+    /// <summary>Dice7 on a fork_natural row: the dice of the creature's size from the book's table, which beat SizeScale's ladder (NdM as N * 1000 + M; 0: none).</summary>
+    static int FixedDice(TwoDA t, int row, Creature c) =>
+        t.Get(row, "Dice7") is { Length: > 0 } cell && Rules.ForkAging.Dice(BySize(cell, Math.Clamp(c.Size, 1, 7))) is { } d ? d.Count * 1000 + d.Faces : 0;
+
+    /// <summary>StrHalves on a fork_natural row: how much of the Strength modifier the damage gets, in halves (1 half, 2 all, 3 one and a half; 0 or none: as it is for the kind of attack).</summary>
+    static int StrHalves(TwoDA t, int row) => Math.Clamp(t.GetInt(row, "StrHalves", 0), 0, 4);
+
+    /// <summary>Item local string NdM (request 409): the dice a natural weapon strikes with, read before its monster damage property (which only has the dice iprp_monstcost lists).</summary>
+    public const string DiceLocal = "OW_NATURAL_DICE";
+
     // Not in the world: a creature weapon with the row's dice as its monster damage.
-    static Item Make(World w, int row, int strength, int extra = 0, int steps = 0)
+    static Item Make(World w, int row, int strength, int extra = 0, int steps = 0, int fixedDice = 0)
     {
         var made = Made.GetOrCreateValue(w);
-        if (made.TryGetValue((row, strength, extra, steps), out var item)) return item;
+        if (made.TryGetValue((row, strength, extra, steps, fixedDice), out var item)) return item;
         var t = w.Resources.TwoDA(Table);
         int baseItem = t.GetInt(row, "BaseItem", 70);
-        var (nDice, die) = Scaled(t.GetInt(row, "NumDice", 1) + extra, t.GetInt(row, "Die", 3), steps);
+        var (nDice, die) = fixedDice > 0 ? (fixedDice / 1000 + extra, fixedDice % 1000) : Scaled(t.GetInt(row, "NumDice", 1) + extra, t.GetInt(row, "Die", 3), steps);
         item = MakeWeapon(w, baseItem, nDice, die, strength, t.GetInt(row, "Name", w.Resources.TwoDA("baseitems").GetInt(baseItem, "Name", -1)));
+        item.Locals.Strings[DiceLocal] = $"{nDice}d{die}";
+        if (t.GetInt(row, "Grab", 0) != 0) item.Locals.Ints[CombatSystem.GrabTriggerLocal] = 1;
         if (t.GetInt(row, "DamageType", -1) is >= 0 and var kind && t.GetInt(row, "DamageDice", 0) is > 0 and var more)
             item.Properties.Add(new ItemProperty { Type = CombatK.IpDamageBonus, SubType = kind, CostTableValue = more });
         if (t.Get(row, "Kind") is { } kind2 && kind2 != "****" && kind2.Trim() != "")
             item.Locals.Strings[ForkTemplates.HitKindLocal] = kind2.Trim();     // what a template's SpreadHit calls this weapon (request 358)
-        return made[(row, strength, extra, steps)] = item;
+        return made[(row, strength, extra, steps, fixedDice)] = item;
     }
 
     static Item MakeWeapon(World w, int baseItem, int dice, int die, int strength, int name = -2)
