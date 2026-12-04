@@ -672,6 +672,8 @@ public partial class CharacterPanel : UiTheme.Window
         return c;
     }
 
+    readonly HashSet<string> _openFeatGroups = new();
+
     Control FeatsTab(JsonElement d)
     {
         var box = Ui.VBox(8);
@@ -720,7 +722,7 @@ public partial class CharacterPanel : UiTheme.Window
                 grid.AddThemeConstantOverride("h_separation", 6);
                 grid.AddThemeConstantOverride("v_separation", 6);
                 list.AddChild(grid);
-                foreach (var f in group)
+                void Tile(JsonElement f, GridContainer into)
                 {
                     string name = S(f, "name");
                     var icon = GameIcon(S(f, "icon"));
@@ -743,7 +745,29 @@ public partial class CharacterPanel : UiTheme.Window
                     h.AddChild(n);
                     int category = I(f, "category");
                     tile.Tooltip = () => Tip.Card(name, FeatCategories.GetValueOrDefault(category, "Other") + UiLanguage.T("feat"), S(f, "description"), icon, width: 380);
-                    grid.AddChild(tile);
+                    into.AddChild(tile);
+                }
+                // Feats of one kind (Weapon Focus of the simple weapons...) fold into one entry, the way the book lists them.
+                string FoldKey(JsonElement f) => I(f, "master") >= 0 ? I(f, "master") + "|" + S(f, "tier") : "";
+                var folds = group.Where(f => FoldKey(f).Length > 0).GroupBy(FoldKey).Where(g => g.Count() >= 2).ToDictionary(g => g.Key, g => g.ToList());
+                foreach (var f in group.Where(f => !folds.ContainsKey(FoldKey(f)))) Tile(f, grid);
+                foreach (var (key, members) in folds)
+                {
+                    string kind = S(members[0], "masterName"), tier = S(members[0], "tier");
+                    string title = tier.Length > 0 ? $"{kind}（{UiLanguage.T(tier)}）" : kind;
+                    bool open = _featFilter.Length > 0 || _openFeatGroups.Contains(key);
+                    var fold = Ui.Ghost($"{(open ? "▾" : "▸")} {title}  ·  {members.Count}");
+                    fold.Name = "FeatFold";
+                    fold.TooltipText = UiLanguage.T("Click to show or hide the feats of this kind.");
+                    string foldKey = key;
+                    fold.Pressed += () => { if (!_openFeatGroups.Remove(foldKey)) _openFeatGroups.Add(foldKey); Fill(); };
+                    list.AddChild(fold);
+                    if (!open) continue;
+                    var sub = new GridContainer { Columns = 2, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+                    sub.AddThemeConstantOverride("h_separation", 6);
+                    sub.AddThemeConstantOverride("v_separation", 6);
+                    list.AddChild(sub);
+                    foreach (var f in members) Tile(f, sub);
                 }
             }
             if (shown.Count == 0)
