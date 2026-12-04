@@ -589,6 +589,56 @@ int OW_TerrainForget(object oArea, int nMark);
 // that knows. 1 spoken, 0 empty text or old engine, 2 bad object or place.
 int OW_SpeakFrom(object oSpeaker, location lAt, string sText, int nVolume = TALKVOLUME_TALK);
 
+// 417 item 7. A wall (OW_MakeWall) drawn as nothing, still stopping what it stops (wall of force; pair with
+// OW_WallBlocks to let sight through): 1 done, 0 not a wall yet, -1 not a placeable or an old engine.
+int OW_WallHidden(object oWall, int bHidden = TRUE);
+
+// Spells that take oWall down at once (sSpells "12,34" = spells.2da rows; "" for none). Spell scripts and the engine's
+// damage both ask: damage that carries one of these spell ids destroys it. 1 done, 0 not a wall or unreadable, -1 not a placeable.
+int OW_WallBreakers(object oWall, string sSpells);
+
+// A spell script's own check: destroys oWall when nSpell is one of its breakers. 1 came down, 0 not one of them, -1 not a wall.
+int OW_WallBreakBy(object oWall, int nSpell);
+
+// oWall takes nPercent of the damage of the DAMAGE_TYPE_* bits nTypes (fire on a wall of ice: 200; 100 takes the row away).
+// 1 done, 0 not a wall or bad numbers, -1 not a placeable.
+int OW_WallWeakness(object oWall, int nTypes, int nPercent);
+
+// 417 item 9. The next attack against the bearer that would hit is a miss instead, once. nKinds: 1 melee, 2 ranged
+// weapon, 4 touch, added; 0 = all. Apply it alone (not linked), with or without a duration.
+effect OW_EffectMissOnce(int nKinds = 0);
+
+// 417 item 10. Lifts a creature that does not fly itself nFeet feet into the air (0 puts it back: see OW_HoistDrop).
+// 1 done, -1 not a living creature, -2 it flies on its own. Holding it still is the spell's own hold effect.
+int OW_Hoist(object oCreature, float fFeet);
+
+// Moves a hoisted (or held) creature across its area to lAt, keeping the height. 1 done, -1 not a creature, -2 another
+// area, -3 nothing to stand over there.
+int OW_HoistMove(object oCreature, location lAt);
+
+// Lets a hoisted creature fall from where it hangs; returns the falling damage it took (0 for none, feather fall
+// counts), -1 when it was not hoisted.
+int OW_HoistDrop(object oCreature);
+
+// 417 item 11. Makes a door or placeable a secret one behind Search DC nDC: players' clients are not told of it until one
+// of them finds it (the trap search), but it stays where it is. nDC 0 makes it plain. 1 done, -1 not a door or placeable.
+int OW_SecretMark(object oObject, int nDC);
+
+// oObject is found (a detect spell): everyone sees it from now on. oFinder may be OBJECT_INVALID. 1 newly found, 2 it
+// was already, -1 not a secret object.
+int OW_SecretFound(object oObject, object oFinder = OBJECT_INVALID);
+
+// OW_YES when oObject is found or is not secret at all, OW_NO when still hidden.
+int OW_SecretKnown(object oObject);
+
+// 417 item 13. An image or sound that is not there, kept by the engine and sent to clients ("illusion" notify).
+// sKind "image" (sText names a blueprint or appearance to draw) or "sound" (a sound resource, or what is heard); fRadius
+// metres, fSeconds 0.0 = until OW_IllusionEnd. Returns an id (1 up), 0 empty text, -1 bad kind, -2 no such place.
+int OW_Illusion(object oCaster, location lAt, string sKind, string sText, float fRadius, float fSeconds = 0.0);
+
+// Ends one early. 1 ended, 0 not going.
+int OW_IllusionEnd(int nId);
+
 // The kind of land where oObject is: "Forest", "Marsh", "Hills", "Mountain", "Desert", "Frozen", "Plains", "Beach",
 // "Rock", "Underground", "Aquatic", "City", or "" for none and under classic rules. An area answers for itself.
 string OW_GetTerrain(object oObject);
@@ -3265,6 +3315,112 @@ int OW_SpeakFrom(object oSpeaker, location lAt, string sText, int nVolume = TALK
     NWNXPushString(sText);
     NWNXPushInt(nVolume);
     NWNXCall("NWNX_OpenWinter", "SpeakFrom");
+    return NWNXPopInt();
+}
+
+int OW_WallHidden(object oWall, int bHidden = TRUE)
+{
+    NWNXPushObject(oWall);
+    NWNXPushInt(bHidden);
+    NWNXCall("NWNX_OpenWinter", "WallHidden");
+    return NWNXPopInt();
+}
+
+int OW_WallBreakers(object oWall, string sSpells)
+{
+    NWNXPushObject(oWall);
+    NWNXPushString(sSpells);
+    NWNXCall("NWNX_OpenWinter", "WallBreakers");
+    return NWNXPopInt();
+}
+
+int OW_WallBreakBy(object oWall, int nSpell)
+{
+    NWNXPushObject(oWall);
+    NWNXPushInt(nSpell);
+    NWNXCall("NWNX_OpenWinter", "WallBreakBy");
+    return NWNXPopInt();
+}
+
+int OW_WallWeakness(object oWall, int nTypes, int nPercent)
+{
+    NWNXPushObject(oWall);
+    NWNXPushInt(nTypes);
+    NWNXPushInt(nPercent);
+    NWNXCall("NWNX_OpenWinter", "WallWeakness");
+    return NWNXPopInt();
+}
+
+effect OW_EffectMissOnce(int nKinds = 0)
+{
+    NWNXPushInt(nKinds);
+    NWNXCall("NWNX_OpenWinter", "EffectMissOnce");
+    if (NWNXPopInt() != OW_YES) return EffectVisualEffect(VFX_NONE);
+    return NWNXPopEffect();
+}
+
+int OW_Hoist(object oCreature, float fFeet)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushFloat(fFeet);
+    NWNXCall("NWNX_OpenWinter", "Hoist");
+    return NWNXPopInt();
+}
+
+int OW_HoistMove(object oCreature, location lAt)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushLocation(lAt);
+    NWNXCall("NWNX_OpenWinter", "HoistMove");
+    return NWNXPopInt();
+}
+
+int OW_HoistDrop(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "HoistDrop");
+    return NWNXPopInt();
+}
+
+int OW_SecretMark(object oObject, int nDC)
+{
+    NWNXPushObject(oObject);
+    NWNXPushInt(nDC);
+    NWNXCall("NWNX_OpenWinter", "SecretMark");
+    return NWNXPopInt();
+}
+
+int OW_SecretFound(object oObject, object oFinder = OBJECT_INVALID)
+{
+    NWNXPushObject(oObject);
+    NWNXPushObject(oFinder);
+    NWNXCall("NWNX_OpenWinter", "SecretFound");
+    return NWNXPopInt();
+}
+
+int OW_SecretKnown(object oObject)
+{
+    NWNXPushObject(oObject);
+    NWNXCall("NWNX_OpenWinter", "SecretKnown");
+    return NWNXPopInt() != 2 ? OW_YES : OW_NO;   // an old engine (0) has no secrets
+}
+
+int OW_Illusion(object oCaster, location lAt, string sKind, string sText, float fRadius, float fSeconds = 0.0)
+{
+    NWNXPushObject(oCaster);
+    NWNXPushLocation(lAt);
+    NWNXPushString(sKind);
+    NWNXPushString(sText);
+    NWNXPushFloat(fRadius);
+    NWNXPushFloat(fSeconds);
+    NWNXCall("NWNX_OpenWinter", "Illusion");
+    return NWNXPopInt();
+}
+
+int OW_IllusionEnd(int nId)
+{
+    NWNXPushInt(nId);
+    NWNXCall("NWNX_OpenWinter", "IllusionEnd");
     return NWNXPopInt();
 }
 
