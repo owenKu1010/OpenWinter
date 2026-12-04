@@ -130,7 +130,24 @@ public static class ForkLuck
             w.Scripts?.Run(script, c.Id);
             use = c.Locals.Ints.GetValueOrDefault(FateUse) != 0;
         }
-        if (!use) return false;
+        return use && SpendFate(w, c, kind);
+    }
+
+    /// <summary>
+    /// Whether Fate's Proof for a hit on this player waits for the player's answer (<see cref="FateWhen"/> 3, request 100): the combat system
+    /// then holds the blow for <see cref="FateAskSeconds"/> and asks (<c>fate-ask</c> notify, <c>fate-answer</c> request). Creatures that are
+    /// not a player's use it as 2 (only the script).
+    /// </summary>
+    public static bool WantsAsk(World w, Creature c, int kind) =>
+        Tabletop(w) && c.HasPlayer && c.Locals.Ints.GetValueOrDefault(Fate) > 0 && (c.Locals.Ints.GetValueOrDefault(FateKinds) & kind) != 0
+        && c.Locals.Ints.GetValueOrDefault(FateWhen) == 3;
+
+    /// <summary>Seconds the player has to answer.</summary>
+    public const float FateAskSeconds = 6f;
+
+    /// <summary>Uses up one Fate's Proof: a use, the pool's cost, the message; true.</summary>
+    public static bool SpendFate(World w, Creature c, int kind)
+    {
         Set(c, Fate, c.Locals.Ints.GetValueOrDefault(Fate) - 1);
         int cost = Math.Max(0, c.Locals.Ints.GetValueOrDefault(FateCost)), pool = Math.Max(0, c.Locals.Ints.GetValueOrDefault(Pool));
         bool paid = pool >= cost;
