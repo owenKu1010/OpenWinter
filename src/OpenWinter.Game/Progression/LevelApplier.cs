@@ -141,7 +141,9 @@ public static class LevelApplier
         if (plan.PickCompanion)
         {
             int fixedRow = ForkVariantEffects.CompanionRow(w, c);          // request 379: a variant fixes the kind
-            c.CompanionType = fixedRow >= 0 && Rules.ForkCompanionTables.Valid(w, fixedRow) ? fixedRow : ch.Companion >= 0 ? ch.Companion : hadCompanion ? c.CompanionType : DefaultCompanion(w, c, ch, cls);
+            var limited = fixedRow >= 0 ? new List<int>() : ForkVariantEffects.CompanionList(w, c).Where(k => Rules.ForkCompanionTables.Valid(w, k)).ToList();
+            c.CompanionType = fixedRow >= 0 && Rules.ForkCompanionTables.Valid(w, fixedRow) ? fixedRow : ch.Companion >= 0 ? ch.Companion :
+                limited.Count > 0 && !(hadCompanion && limited.Contains(c.CompanionType)) ? limited.FirstOrDefault(k => Rules.ForkCompanionTables.Allowed(w, k, Rules.CreatureRules.MasterLevel(w, c, NwRules.AssociateCompanion)), limited[0]) : hadCompanion ? c.CompanionType : DefaultCompanion(w, c, ch, cls);
             if (ch.CompanionName.Length > 0) c.CompanionName = ch.CompanionName;
             t.SetInt("CompanionType", c.CompanionType);
             t.SetString("CompanionName", c.CompanionName);

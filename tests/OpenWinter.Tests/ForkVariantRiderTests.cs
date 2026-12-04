@@ -24,9 +24,10 @@ public class ForkVariantRiderTests
         void Set(string name, string text) => src.Set(ResKey.Of(name, ResType.TwoDA), Encoding.UTF8.GetBytes("2DA V2.0\n\n" + text));
         Set(ForkVariants.SlotTable, $"    Class Slot Name Kind Feats Levels\n0   {Fighter} PLAIN **** FEAT 100 1\n");
         Set(ForkVariants.VariantTable,
-            "    Label Name Desc Class Kind Replaces Gives Races Excludes System Level Align Max Domain TrapSense Companion LeaveOnSave FoeStep FoeBoost FoeSkills CompanionRow ReplaceSpells\n" +
-            $"0   Rider **** **** {Fighter} ALT PLAIN **** **** **** **** 0 **** 0 **** 2 4:2+1;3:1 1 3 1 7 2 {replace}\n" +
-            $"1   Plain **** **** {Fighter} ALT PLAIN **** **** **** **** 0 **** 0 **** **** **** **** **** **** **** **** ****\n");
+            "    Label Name Desc Class Kind Replaces Gives Races Excludes System Level Align Max Domain TrapSense Companion LeaveOnSave FoeStep FoeBoost FoeSkills CompanionRow ReplaceSpells PickTable PickGroup PickCount PickFree CompanionList\n" +
+            $"0   Rider **** **** {Fighter} ALT PLAIN **** **** **** **** 0 **** 0 **** 2 4:2+1;3:1 1 3 1 7 2 {replace} vpicks Rider 2 1 1;2\n" +
+            $"1   Plain **** **** {Fighter} ALT PLAIN **** **** **** **** 0 **** 0 **** **** **** **** **** **** **** **** **** **** **** **** **** ****\n");
+        Set("vpicks", "    Label FeatIndex GrantedOnLevel\n0   A 0 0\n1   B 1 1\n2   C 2 1\n");
         rm.AddFirst(src);
         rm.ClearCaches();
         var w = new World(rm);
@@ -106,5 +107,26 @@ public class ForkVariantRiderTests
         cc.Locals.Strings[ForkVariants.Local + Fighter] = "Rider";
         Assert.Equal(2, ForkFavoredEnemy.StepOf(cw, cc, elf));                          // the classic rules: nothing
         Assert.Equal(-1, ForkVariantEffects.CompanionRow(cw, cc));
+    }
+
+    [DataFact]
+    public void AVariantGivesAPickGroupAtTheLevelsOfWhatItReplacesAndAListOfCompanions()
+    {
+        var (w, c) = Make();
+        Assert.Empty(ForkPickGroups.For(w, c, Fighter, 1));                              // no variant taken
+        c.Locals.Strings[ForkVariants.Local + Fighter] = "Rider";
+        var g = Assert.Single(ForkPickGroups.For(w, c, Fighter, 1));                     // the replaced slot's level 1
+        Assert.Equal("Rider", g.Key);
+        Assert.Equal(2, g.Slots);
+        Assert.True(g.NoPrereq);
+        Assert.Equal([0, 1, 2], g.Feats.Keys.OrderBy(k => k));
+        Assert.Equal(0, Assert.Single(ForkPickGroups.For(w, c, Fighter, 2)).Slots);      // other levels: no picks, feats still reserved
+        Assert.Equal([1, 2], ForkVariantEffects.CompanionList(w, c));
+        c.Locals.Strings[ForkVariants.Local + Fighter] = "Plain";
+        Assert.Empty(ForkPickGroups.For(w, c, Fighter, 1));
+        Assert.Empty(ForkVariantEffects.CompanionList(w, c));
+        var (cw, cc) = Make(classic: true);
+        cc.Locals.Strings[ForkVariants.Local + Fighter] = "Rider";
+        Assert.Empty(ForkPickGroups.For(cw, cc, Fighter, 1));
     }
 }
