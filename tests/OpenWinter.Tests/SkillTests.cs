@@ -446,6 +446,41 @@ public class SkillTests
     }
 
     [DataFact]
+    public void ASprintLetsOneChargeCoverTenTimesTheSpeedOnceAnHour()                        // 接口 343
+    {
+        var f = FlatArea();
+        f.World.Module.Locals.Ints[SkillSystem.ClassicRulesVariable] = 0;
+        var cat = f.Spawn("cat", 2, 5, Hostile);
+        var target = f.Spawn("target", 36, 5, Commoner);                                       // 34 m: past twice a 30 ft speed, within ten times
+        var combat = f.World.System<OpenWinter.Game.Combat.CombatSystem>();
+        string far = "Your target is too far away to charge.";
+        Assert.Equal(far, combat.ChargeHindrance(cat, target));
+        cat.Locals.Ints[OpenWinter.Game.Combat.CombatSystem.SprintLocal] = 10;
+        Assert.NotEqual(far, combat.ChargeHindrance(cat, target));
+        combat.BeginCharge(cat, target);                                                       // spends it
+        Assert.True(cat.Locals.Ints.ContainsKey(OpenWinter.Game.Combat.CombatSystem.SprintAtLocal));
+        Assert.Equal(far, combat.ChargeHindrance(cat, target));
+        cat.Locals.Ints[OpenWinter.Game.Combat.CombatSystem.SprintAtLocal] -= 3600;            // an hour later
+        Assert.NotEqual(far, combat.ChargeHindrance(cat, target));
+        f.World.Module.Locals.Ints[SkillSystem.ClassicRulesVariable] = 1;                      // classic rules: no Sprint
+        cat.Locals.Ints.Remove(OpenWinter.Game.Combat.CombatSystem.SprintAtLocal);
+        Assert.Equal(far, combat.ChargeHindrance(cat, target));
+    }
+
+    [DataFact]
+    public void ACreaturesOwnRunFeatAndEnduranceCountForRunning()                            // 接口 344
+    {
+        var f = FlatArea();
+        var bear = f.Spawn("bear", 5, 5, Hostile);
+        int run = ForkFeatGifts.Run(f.World, bear), check = ForkFeatGifts.RunCheck(f.World, bear);
+        bear.Locals.Ints[ForkFeatGifts.RunFeatLocal] = 1;
+        bear.Locals.Ints[ForkFeatGifts.RunCheckLocal] = 4;
+        Assert.Equal(run + 1, ForkFeatGifts.Run(f.World, bear));
+        Assert.Equal(check + 4, ForkFeatGifts.RunCheck(f.World, bear));
+        Assert.False(ForkRun.LosesDex(f.World, bear));
+    }
+
+    [DataFact]
     public void ANettedCreatureCannotCharge()
     {
         var f = FlatArea();

@@ -38,6 +38,7 @@ public static class HenchmanLevels
         int before = c.TotalLevel;
         int after = Progression.PackageBuilder.LevelUpNpc(world, c, cls, package, readyAllSpells);
         if (after <= before) return 0;
+        Progression.ForkNpcLevelUp.Done(world, c);
         if (c.IsPC)
         {
             world.Output?.Notify("xp-changed", c, new

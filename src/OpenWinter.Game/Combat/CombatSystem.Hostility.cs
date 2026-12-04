@@ -18,7 +18,7 @@ public sealed partial class CombatSystem
         // EffectDamage kept a disarmer, plot or not, in combat). Keep self, dead, absent and cross-area actors, and plot
         // ones for harmful spell events, outside this path until their behavior is measured separately.
         if (source is not Creature a || target is not Creature b || a == b ||
-            !damage && (a.Plot || b.Plot) || a.IsDead || b.IsDead || a.CurrentHitPoints <= 0 || b.CurrentHitPoints <= 0 ||
+            !damage && (a.Plot || b.Plot) || a.IsDead || b.IsDead || (a.CurrentHitPoints <= 0 && a.Ferocious?.Invoke(a) != true) || (b.CurrentHitPoints <= 0 && b.Ferocious?.Invoke(b) != true) ||
             a.IsDestroyed || b.IsDestroyed || _world.Get(a.Id) != a || _world.Get(b.Id) != b ||
             a.Area == null || a.Area != b.Area) return;
         double until = requestedAt + ScriptHostilitySeconds;

@@ -448,6 +448,7 @@ public partial class Main : Node3D
             Poll = () => _session.Request("active-effects"),
         };
         AddChild(buffs);
+        AddChild(new IncarnumWindow { Session = _session });
         playerFx.OpenBuffs = buffs.Toggle;
         // PRC8 windows with a panel of our own open that panel instead (C-PRC舊介面盤點). Not PRC8's spellbook yet: its
         // incarnum and rune scar pages have no panel here.
@@ -546,6 +547,8 @@ public partial class Main : Node3D
         hud.AddChild(chatInput);
         _dm = UI.DM.DmUi.Create(_session, _camera, _interaction, chat, chatInput);
         AddChild(_dm);
+        // 城主工具台（Ctrl+D）：非城主時 ToggleBoard 直接忽略，所以一般玩家按了不會有反應。
+        _input.OpenDmBoard = _dm.ToggleBoard;
         AttachFrontEnd(hud, saves, select); // loading screen, game menu, options (Main.FrontEnd.cs)
         AttachPortal(chat); // ActivatePortal's prompt (Main.Portal.cs)
         // The classic interface (Options → Interface → Interface style, or --ui classic) replaces the modern pieces it has built.
@@ -634,6 +637,8 @@ public partial class Main : Node3D
         else if (_args.TryGetValue("capture", out var dir)) _ = Capture(dir);
         else if (_args.TryGetValue("capture-ui", out var uiDir)) _ = CaptureUi(uiDir);
         else if (_args.TryGetValue("capture-class-panel", out var classPanelDir)) _ = CaptureClassPanel(classPanelDir);
+        else if (_args.TryGetValue("capture-moon", out var moonDir)) _ = CaptureMoon(moonDir);
+        else if (_args.TryGetValue("capture-lycan", out var lycanDir)) _ = CaptureLycan(lycanDir);
         else if (_args.TryGetValue("capture-action-queue", out var actionQueueDir)) _ = CaptureActionQueue(actionQueueDir);
         else if (_args.TryGetValue("capture-drop-freeze", out var dropFreezeDir)) _ = CaptureDropFreeze(dropFreezeDir);
         else if (_args.TryGetValue("capture-hotbar-state", out var hotbarStateDir)) _ = CaptureHotbarState(hotbarStateDir);

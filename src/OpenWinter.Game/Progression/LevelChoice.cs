@@ -32,6 +32,8 @@ public sealed class LevelChoice
     public int Familiar = -1, Companion = -1;
     /// <summary>Use PRC's PnP familiar table (prc_familiar) instead of NWN's hen_familiar.</summary>
     public bool PnpFamiliars;
+    /// <summary>The choice said which table its familiar row is from (a new familiar then follows it, not the host's rule).</summary>
+    public bool PnpFamiliarsSet;
     public string FamiliarName = "", CompanionName = "";
     /// <summary>packages.2da row the build follows (recorded as StartingPackage at creation), or -1.</summary>
     public int Package = -1;
@@ -41,6 +43,8 @@ public sealed class LevelChoice
     public int ManeuverSwapForget = -1, ManeuverSwapLearn = -1;
     /// <summary>自发施法换法术：忘掉哪个、换成哪个（同环）；-1 = 不换。</summary>
     public int SpellSwapForget = -1, SpellSwapLearn = -1;
+    /// <summary>炽念使 8、15 级：互换的主要灵域与次要灵域（专长 id，-1 = 不换；request 356）。</summary>
+    public int MantleSwapPrimary = -1, MantleSwapSecondary = -1;
     /// <summary>
     /// The spellcasting class this level raises, for a class whose levels raise one the player picks (classes.2da
     /// ForkCastAdvance). -1: the engine picks (the only one, else the highest caster level); <see cref="CastAdvanceOldWay"/>: none recorded.
@@ -91,6 +95,7 @@ public sealed class LevelChoice
         c.Familiar = Int(e, "familiar", -1);
         c.Companion = Int(e, "companion", -1);
         c.PnpFamiliars = e.ValueKind == JsonValueKind.Object && e.TryGetProperty("pnpFamiliars", out var pf) && pf.ValueKind == JsonValueKind.True;
+        c.PnpFamiliarsSet = e.ValueKind == JsonValueKind.Object && e.TryGetProperty("pnpFamiliars", out _);
         c.Package = Int(e, "package", -1);
         if (e.TryGetProperty("languages", out var tongues) && tongues.ValueKind == JsonValueKind.Array)
             foreach (var v in tongues.EnumerateArray().Take(ForkLanguages.MaxLanguages)) if (v.TryGetInt32(out int l) && !c.Languages.Contains(l)) c.Languages.Add(l);
@@ -98,6 +103,8 @@ public sealed class LevelChoice
         c.ManeuverSwapLearn = Int(e, "maneuverSwapLearn", -1);
         c.SpellSwapForget = Int(e, "spellSwapForget", -1);
         c.SpellSwapLearn = Int(e, "spellSwapLearn", -1);
+        c.MantleSwapPrimary = Int(e, "mantleSwapPrimary", -1);
+        c.MantleSwapSecondary = Int(e, "mantleSwapSecondary", -1);
         c.CastAdvance = Math.Max(-1, Int(e, "castAdvance", -1));
         c.CastAdvanceDivine = Math.Max(-1, Int(e, "castAdvanceDivine", -1));
         c.ExtraSlotClass = Math.Max(-1, Int(e, "extraSlotClass", -1));
@@ -199,6 +206,11 @@ public sealed class NewCharacter
     public int[] Colors = { 0, 0, 0, 0 };
     public int Wings, Tail;
     public int SoundSet = -1;
+    /// <summary>
+    /// Templates taken at creation (fork_template.2da labels): the inherited ones (Kind 1), request 332 point 1.
+    /// Their level adjustment counts toward the character's ECL, so the first level is planned before they are laid on.
+    /// </summary>
+    public List<string> Templates = new();
     public LevelChoice Level = new();
 
     public static NewCharacter FromJson(JsonElement e)
@@ -223,6 +235,7 @@ public sealed class NewCharacter
         n.Wings = LevelChoice.Int(e, "wings", 0);
         n.Tail = LevelChoice.Int(e, "tail", 0);
         n.SoundSet = LevelChoice.Int(e, "soundSet", -1);
+        if (Strings(e, "templates") is { } tpl) n.Templates = tpl.ToList();
         if (Ints(e, "abilities") is { Length: 6 } ab) n.Abilities = ab;
         if (Ints(e, "bodyParts") is { } parts) n.BodyParts = parts;
         if (Ints(e, "colors") is { Length: 4 } col) n.Colors = col;
@@ -236,6 +249,14 @@ public sealed class NewCharacter
         return v.EnumerateArray().Select(x => x.TryGetInt32(out int i) ? i : 0).ToArray();
     }
 
+    static string[]? Strings(JsonElement e, string name)
+    {
+        if (!e.TryGetProperty(name, out var v) || v.ValueKind != JsonValueKind.Array) return null;
+        return v.EnumerateArray()
+            .Select(x => x.ValueKind == JsonValueKind.String ? (x.GetString() ?? "").Trim() : "")
+            .Where(s => s.Length > 0).ToArray();
+    }
+
     public string FullName => string.Join(" ", new[] { FirstName, LastName }.Where(s => s.Length > 0));
 
     /// <summary>The JSON shape <see cref="FromJson"/> reads (clients send this).</summary>
@@ -244,7 +265,7 @@ public sealed class NewCharacter
         firstName = FirstName, lastName = LastName, gender = Gender, race = Race, subrace = Subrace, deity = Deity,
         description = Description, age = Age, portraitId = PortraitId, portrait = Portrait, lawChaos = LawChaos, goodEvil = GoodEvil,
         abilities = Abilities, abilityRule = AbilityRule, appearance = Appearance, phenotype = Phenotype, bodyParts = BodyParts, colors = Colors,
-        wings = Wings, tail = Tail, soundSet = SoundSet, level = Level.ToJson(),
+        wings = Wings, tail = Tail, soundSet = SoundSet, templates = Templates, level = Level.ToJson(),
     };
 }
 

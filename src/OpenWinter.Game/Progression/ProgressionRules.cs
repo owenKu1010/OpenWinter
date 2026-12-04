@@ -80,7 +80,23 @@ public static partial class ProgressionRules
         // 接口 285: the class of a replaced system.
         if (ClassExists(w, cls) && !Rules.ForkSystems.Offers(w, "classes", cls)) errors.Add(new("class", "Not in the version of its system this game plays."));
         if (Rules.ForkSystems.Refusal(w, c, cls) is { } why) errors.Add(new("class", why));
+        if (player && checkVariables && RacialHitDiceOwed(w, c, cls) is { } owed) errors.Add(new("class", owed));
         return errors;
+    }
+
+    /// <summary>
+    /// Request 347: a race with racial Hit Dice (ecl.2da RaceHD levels of RaceClass) takes those levels before any other
+    /// class, as PRC8's prc_enforce_feat RacialHD() sees to after the fact. The refusal, or null when the level may go
+    /// in <paramref name="cls"/>.
+    /// </summary>
+    public static string? RacialHitDiceOwed(World w, Creature c, int cls)
+    {
+        var ecl = w.Resources.TwoDA("ecl");
+        if (c.Race < 0 || c.Race >= ecl.RowCount) return null;
+        int hd = ecl.GetInt(c.Race, "RaceHD", 0), rc = ecl.GetInt(c.Race, "RaceClass", -1);
+        if (hd <= 0 || rc < 0 || cls == rc) return null;
+        int left = hd - CreatureRules.ClassLevel(c, rc);
+        return left > 0 ? $"Your race's Hit Dice come first: {left} more level(s) of {ClassName(w, rc)}." : null;
     }
 
     /// <summary>
@@ -108,6 +124,13 @@ public static partial class ProgressionRules
     {
         return c.Feats.Contains(feat) || ManeuverFeats.Known(w, c, feat) || SkinFeats(w, c).Contains(feat);
     }
+
+    /// <summary>
+    /// What a player's creature skin (template, race, class) adds to an ability: counted as the character's own score for
+    /// skill points and feat requirements, as the character sheet shows it white. None on a server that enforces legal characters.
+    /// </summary>
+    static int SkinAbility(World w, Creature c, int ability) =>
+        !c.IsPC || w.System<ProgressionSystem>().EnforceLegalCharacters ? 0 : CreatureRules.SkinAbility(w, c, ability);
 
     /// <summary>
     /// The feats on a player's creature skin. They meet other feats' and classes' requirements and aren't offered again
@@ -220,12 +243,12 @@ public static partial class ProgressionRules
     /// race's ExtraSkillPointsPerLevel, times FirstLevelSkillPointsMultiplier at first level. The
     /// ability (SkillPointModifierAbility, normally INT) is the score after this level's increase.
     /// </summary>
-    public static int SkillPointsGained(World w, Creature after, int cls)
+    public static int SkillPointsGained(World w, Creature after, int cls, Creature? before = null)
     {
         var races = Races(w);
         int ability = NwRules.AbilityFromLabel(races.Get(Rules.ForkRaceOverlay.TraitRace(after), "SkillPointModifierAbility") is { Length: > 0 } a ? a : "INT");
         if (ability < 0) ability = NwRules.AbilityInt;
-        int mod = CreatureRules.Modifier(CreatureRules.AbilityScore(w, after, ability, baseOnly: true));
+        int mod = CreatureRules.Modifier(CreatureRules.AbilityScore(w, after, ability, baseOnly: true) + SkinAbility(w, before ?? after, ability));
         int pts = Math.Max(1, Classes(w).GetInt(cls, "SkillPointBase") + mod) + races.GetInt(Rules.ForkRaceOverlay.TraitRace(after), "ExtraSkillPointsPerLevel");
         if (after.TotalLevel == 1) pts *= races.GetInt(after.Race, "FirstLevelSkillPointsMultiplier", 4);
         return Math.Max(0, pts);
@@ -364,7 +387,7 @@ public static partial class ProgressionRules
         if (t.Get(feat, "MINATTACKBONUS").Length > 0 && CreatureRules.BaseAttackBonus(w, after) < t.GetInt(feat, "MINATTACKBONUS"))
             Fail($"requires base attack bonus +{t.GetInt(feat, "MINATTACKBONUS")}.");
         for (int a = 0; a < 6; a++)
-            if (t.Get(feat, FeatAbilityColumns[a]).Length > 0 && CreatureRules.AbilityScore(w, after, a, baseOnly: true) < t.GetInt(feat, FeatAbilityColumns[a]))
+            if (t.Get(feat, FeatAbilityColumns[a]).Length > 0 && CreatureRules.AbilityScore(w, after, a, baseOnly: true) + SkinAbility(w, before ?? after, a) < t.GetInt(feat, FeatAbilityColumns[a]))
                 Fail($"requires {AbilityColumns[a].ToUpperInvariant()} {t.GetInt(feat, FeatAbilityColumns[a])}.");
         if (t.Get(feat, "MINSPELLLVL").Length > 0 && HighestSpellLevel(w, before ?? after, arcaneOnly: false) < t.GetInt(feat, "MINSPELLLVL"))
             Fail($"requires the ability to cast level {t.GetInt(feat, "MINSPELLLVL")} spells.");

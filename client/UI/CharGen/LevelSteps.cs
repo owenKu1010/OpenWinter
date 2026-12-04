@@ -601,7 +601,9 @@ public sealed class LevelSteps
     {
         var col = Ui.VBox(4);
         var row = Ui.HBox(8);
-        row.AddChild(Ui.Text(UiLanguage.T("Exchange a known spell:"), Ui.TextStyle.Small));
+        // An invoker trades an invocation for one of the same grade or lower (PRC8's "[Replace]").
+        bool invocation = plan.Spells.Any(p => p.Class == plan.SpellSwapClass && p.Kind == "invocation");
+        row.AddChild(Ui.Text(UiLanguage.T(invocation ? "Exchange a known invocation:" : "Exchange a known spell:"), Ui.TextStyle.Small));
         var forgetables = plan.SwappableSpells.Where(k => plan.SwapChoices.ContainsKey(k.Level))
             .OrderBy(k => k.Level).ThenBy(k => Model.SpellName(k.Spell)).ToList();
         var forget = new OptionButton { CustomMinimumSize = new Vector2(220, 0), Name = "SpellSwapForget" };
@@ -610,7 +612,7 @@ public sealed class LevelSteps
         int fi = forgetables.FindIndex(k => k.Spell == ch.SpellSwapForget);
         forget.Selected = fi + 1;
         var learn = new OptionButton { CustomMinimumSize = new Vector2(220, 0), Name = "SpellSwapLearn" };
-        learn.AddItem(UiLanguage.T("(choose the new spell)"));
+        learn.AddItem(UiLanguage.T(invocation ? "(choose the new invocation: same grade or lower)" : "(choose the new spell)"));
         var learnables = fi >= 0 ? plan.SwapChoices[forgetables[fi].Level].OrderBy(Model.SpellName).ToList() : new List<int>();
         foreach (var sp in learnables) learn.AddItem(Model.SpellName(sp));
         learn.Selected = learnables.IndexOf(ch.SpellSwapLearn) + 1;
@@ -635,7 +637,8 @@ public sealed class LevelSteps
         foreach (var err in plan.ErrorsFor("spell-swap")) col.AddChild(Ui.Text(err, Ui.TextStyle.Small));
         return col;
 
-        string SwapLabel(int level, int spell) => (level == 0 ? UiLanguage.T("Cantrip") : UiLanguage.F("Level {0}", level)) + "  " + Model.SpellName(spell);
+        string SwapLabel(int level, int spell) => (invocation ? UiLanguage.T(level switch { 1 => "Least invocation", 2 => "Lesser invocation", 3 => "Greater invocation", _ => "Dark invocation" })
+            : level == 0 ? UiLanguage.T("Cantrip") : UiLanguage.F("Level {0}", level)) + "  " + Model.SpellName(spell);
     }
 
     // ------------------------------------------------------------------ class options

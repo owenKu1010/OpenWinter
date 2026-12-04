@@ -55,6 +55,8 @@ public sealed class PlannedAttack
     public bool NoStep;
     /// <summary>An attack of opportunity at this creature, made as the round's first swing (<see cref="CombatSystem"/>).</summary>
     public uint OpportunityTarget = GameObject.InvalidId;
+    /// <summary>One of the two rake attacks a grappling creature makes besides its round (request 340): a real blow, not a grapple action.</summary>
+    public bool Rake;
     public override string ToString() => $"{(OffHand ? "off" : "main")} {(Weapon == null ? "unarmed" : Weapon.BaseItem.ToString())} -{Penalty}{(Extra ? " extra" : "")}";
 }
 

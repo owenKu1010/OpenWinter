@@ -30,10 +30,10 @@ public partial class SpellbookPanel
         _powers.Clear();
         foreach (var cls in book.GetProperty("classes").EnumerateArray())
         {
-            if (!Prc(cls, out _)) continue;
+            // PRC8 powers, and invocations, utterances and mysteries: cast by PRC8's feat
             foreach (var level in cls.GetProperty("levels").EnumerateArray())
                 foreach (var s in level.GetProperty("spells").EnumerateArray())
-                    _powers[(I(cls, "class"), I(s, "spell"))] = (I(s, "psiFeat"), I(s, "psiSub"));
+                    if (I(s, "psiFeat") > 0) _powers[(I(cls, "class"), I(s, "spell"))] = (I(s, "psiFeat"), I(s, "psiSub"));
         }
     }
 
@@ -319,5 +319,38 @@ public partial class SpellbookPanel
                 UiLanguage.T("Apply"), () => Psi(new { action = "defaults" })),
             tooltip: UiLanguage.T("Set profiles 1-49 to the original PRC simple progression."));
         Small(how, UiLanguage.T("PRC8's augmentation conversation"), () => Psi(new { action = "legacy" }));
+    }
+
+    /// <summary>The class's PRC8 known system ("invocation", "utterance", "mystery"; the book's "knownKind") on the page shown, or "".</summary>
+    string _knownKind = "";
+
+    /// <summary>A level of the page: an invocation's grade, an utterance's or mystery's level; a spell level otherwise.</summary>
+    string ShownLevelName(int level) => _knownKind switch
+    {
+        "invocation" => level switch
+        {
+            1 => UiLanguage.T("Least invocations"), 2 => UiLanguage.T("Lesser invocations"),
+            3 => UiLanguage.T("Greater invocations"), 4 => UiLanguage.T("Dark invocations"), _ => UiLanguage.F("Grade {0}", level),
+        },
+        "utterance" => UiLanguage.F("Level {0} utterances", level),
+        "mystery" => UiLanguage.F("Level {0} mysteries", level),
+        _ => LevelName(level),
+    };
+
+    /// <summary>The level line of an invoker, truenamer or shadowcaster: its level in the system and how often they are used.</summary>
+    void KnownHeader(JsonElement cls)
+    {
+        string level = UiLanguage.F(_knownKind switch
+        {
+            "invocation" => "Invoker level {0}", "utterance" => "Truenamer level {0}", _ => "Shadowcaster level {0}",
+        }, I(cls, "casterLevel"));
+        _classInfo.AddChild(Chip.Create(level, Palette.Magic, tooltip: LevelBreakdown(cls, level)));
+        var (use, why) = _knownKind switch
+        {
+            "invocation" => ("At will", "Invocations need no slots and can be used as often as you like."),
+            "utterance" => ("At will", "Utterances need no slots: each takes a Truespeak check against its DC, which rises each time the same one is spoken in a day (Law of Resistance)."),
+            _ => ("Uses per day", "Each mystery can be used once a day; apprentice mysteries twice from 7th level and three times from 13th, initiate ones twice from 13th."),
+        };
+        _classInfo.AddChild(Chip.Create(UiLanguage.T(use), Palette.TextSecondary, tooltip: UiLanguage.T(why)));
     }
 }

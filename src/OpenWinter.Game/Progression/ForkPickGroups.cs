@@ -57,7 +57,7 @@ public static class ForkPickGroups
             if (t.Get(i, "FeatsTable").Trim() is not { Length: > 0 } list) continue;
             var feats = w.Resources.TwoDA(list.ToLowerInvariant());
             for (int r = 0; r < feats.RowCount; r++)
-                if (feats.GetInt(r, "FeatIndex", -1) is int f and >= 0 && ProgressionRules.FeatExists(w, f))
+                if (feats.GetInt(r, "FeatIndex", -1) is int f and >= 0 && ProgressionRules.FeatExists(w, f) && Rules.ForkMantles.DeityAllows(w, c, cls, f))   // a divine mind's mantles come from its deity
                 {
                     int from = Math.Max(0, feats.GetInt(r, "GrantedOnLevel", 0));
                     g.Feats[f] = g.Feats.TryGetValue(f, out int old) ? Math.Min(old, from) : from;

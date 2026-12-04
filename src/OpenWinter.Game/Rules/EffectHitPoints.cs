@@ -389,6 +389,8 @@ public static class HitPoints
     {
         int hp = Current(target);
         if (hp > 0 || IsDead(target)) return;
+        // Ferocity (request 341): on its feet and fighting until its death threshold.
+        if (target is Creature fierce && hp > DeathThreshold(world, fierce) && ForkFerocity.Fights(world, fierce)) return;
         // 死亡：架势结束（濒死也不再算保持架势）
         if (target is Creature { IsPC: true } stanceDead) OpenWinter.Game.Rules.PrcManeuvers.ClearStances(stanceDead);
         if (target is Creature possessed) world.System<Players.FamiliarPossession>().ReleaseControl(possessed);
@@ -483,6 +485,7 @@ public static class HitPoints
             world.System<KillRewards>().Died(c, killer);
             Combat.HunterOfTheDeadRules.LeaveAura(world, c);
             Combat.ForkDeeds.Died(world, c, killer);
+            ForkRebirth.Died(world, c);   // 接口 354: a bound lich's corpse stays and a new body is due
             Died?.Invoke(c, killer);
             ForkFinalUtterance.Begin(world, c);
             return;

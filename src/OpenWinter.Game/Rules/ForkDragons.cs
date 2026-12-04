@@ -115,8 +115,32 @@ public static class ForkDragons
         return full ? room : Math.Min(room, steps * c.TotalLevel);
     }
 
-    /// <summary>Transmutation Immunity: nothing another creature does polymorphs or petrifies it; its own magic still works on it.</summary>
-    public static bool KeepsItsForm(World w, Creature c) => Has(w, c, FeatTransmutationImmunity);
+    public const string KeepFormTable = "fork_keepform", KeepFormLocal = "OW_KEEPS_FORM";
+
+    /// <summary>
+    /// Nothing another creature does polymorphs it (or, with petrify, petrifies it); its own magic still works on it.
+    /// Transmutation Immunity gives both. Request 353 adds two more ways: the creature's integer variable OW_KEEPS_FORM
+    /// (1 polymorph, 2 polymorph and petrification) and fork_keepform.2da rows: Class with MinLevel (default 1) or Feat,
+    /// Petrify (1 = petrification too; empty = polymorph only) and Book (1 = only under the book rules).
+    /// </summary>
+    public static bool KeepsItsForm(World w, Creature c, bool petrify = true)
+    {
+        if (Has(w, c, FeatTransmutationImmunity)) return true;
+        int local = c.Locals.Ints.GetValueOrDefault(KeepFormLocal);
+        if (local == 2 || (local == 1 && !petrify)) return true;
+        var t = w.Resources.TwoDA(KeepFormTable);
+        for (int i = 0; i < t.RowCount; i++)
+        {
+            if (petrify && t.GetInt(i, "Petrify", 0) == 0) continue;
+            if (t.GetInt(i, "Book", 0) != 0 && !Combat.ForkClassRules.Pnp(w)) continue;
+            int cls = t.GetInt(i, "Class", -1), feat = t.GetInt(i, "Feat", -1);
+            if (cls < 0 && feat < 0) continue;
+            if (cls >= 0 && CreatureRules.ClassLevel(c, cls) < Math.Max(1, t.GetInt(i, "MinLevel", 1))) continue;
+            if (feat >= 0 && !CreatureRules.HasFeat(w, c, feat, ignoreUses: true)) continue;
+            return true;
+        }
+        return false;
+    }
 
     /// <summary>Immortality: it no longer needs to breathe.</summary>
     public static bool NeedsNoBreath(World w, Creature c) => Has(w, c, FeatImmortality);

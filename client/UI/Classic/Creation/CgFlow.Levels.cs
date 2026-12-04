@@ -779,7 +779,7 @@ public abstract partial class CgFlow
         GuiLabel? swapLine = null;
         if (Plan?.CanSwapSpells == true && known != null)
         {
-            swapToggle = CgButton.Make(A, "ctl_cg_btn_feat", UiLanguage.T("Exchange a known spell"));
+            swapToggle = CgButton.Make(A, "ctl_cg_btn_feat", UiLanguage.T(Plan.Spells.Any(k => k.Class == Plan.SpellSwapClass && k.Kind == "invocation") ? "Exchange a known invocation" : "Exchange a known spell"));
             swapToggle.Position = known.Position + new Vector2(0, known.Size.Y + 8);
             swapToggle.ClickSound = "gui_select";
             swapToggle.Pressed += () => { _swapMode = !_swapMode; _spellLevel = -1; RefreshScreen?.Invoke(); };
@@ -942,7 +942,7 @@ public abstract partial class CgFlow
 
     void OpenAssociate(bool companion)
     {
-        bool pnp = !companion && (FamiliarRule ?? Model?.PnpFamiliarsDefault == true) && Model?.PnpFamiliars.Count > 0;
+        bool pnp = !companion && (FamiliarRule ?? (Model?.PnpFamiliarsDefault == true || Settings.Current.Gameplay.PnpFamiliars)) && Model?.PnpFamiliars.Count > 0;
         if (!companion) Choice.PnpFamiliars = pnp;
         string table = companion ? "hen_companion" : pnp ? "prc_familiar" : "hen_familiar";
         if (ShowScreen("cg_familiar", Title(companion ? A.Tlk(1933) : A.Tlk(5607))) is not { } p || Model == null) return;

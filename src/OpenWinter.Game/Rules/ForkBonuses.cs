@@ -50,6 +50,13 @@ public static class ForkBonuses
     /// Incorporeal. "AbilityDamage": less of each ability damage taken. "Resist:Trip", "Resist:BullRush", "Resist:Overrun":
     /// on the checks against being tripped, bull rushed or overrun.
     /// </summary>
+    /// <summary>
+    /// Request 345 (psionic disciplines): "AC" (counts as a deflection bonus to armour class, the types stacking as
+    /// everywhere here), "Initiative", "Speed" (feet more on a 30-foot move, 10 for +33%), "Trained:row" (the skill may be
+    /// used as if trained: GetHasSkill says yes and its check isn't refused). A condition "Focus" holds only while the
+    /// creature is psionically focused (PRC_PsionicFocus), however it got it.
+    /// </summary>
+    const string AcItem = "AC", InitiativeItem = "Initiative", SpeedItem = "Speed", TrainedPrefix = "Trained:", FocusCondition = "Focus";
     const string AttackItem = "Attack", DamageItem = "Damage", AbilityDamageItem = "AbilityDamage";
     static readonly string[] Resists = { "Resist:Trip", "Resist:BullRush", "Resist:Overrun" };
     static readonly string[] BlowConditions = { "Melee", "Ranged", "Natural", "Unarmed", "Weapon", "Incorporeal" };
@@ -116,6 +123,10 @@ public static class ForkBonuses
         if (Abilities.Concat(Saves).Append(AllSkills).Concat(Checks).Append(AllChecks).Append(AbilityDamageItem).Concat(Resists)
             .FirstOrDefault(n => n.Equals(item, StringComparison.OrdinalIgnoreCase)) is { } name) return name;
         if (BlowItem(w, item) is { } blow) return blow;
+        if (new[] { AcItem, InitiativeItem, SpeedItem }.FirstOrDefault(n => n.Equals(item, StringComparison.OrdinalIgnoreCase)) is { } plain) return plain;
+        if (item.StartsWith(TrainedPrefix, StringComparison.OrdinalIgnoreCase)
+            && int.TryParse(item.AsSpan(TrainedPrefix.Length), NumberStyles.None, CultureInfo.InvariantCulture, out int trained)
+            && trained < w.Resources.TwoDA("skills").RowCount) return TrainedPrefix + trained.ToString(CultureInfo.InvariantCulture);
         return item.StartsWith(SkillPrefix, StringComparison.OrdinalIgnoreCase)
             && int.TryParse(item.AsSpan(SkillPrefix.Length), NumberStyles.None, CultureInfo.InvariantCulture, out int skill)
             && skill < w.Resources.TwoDA("skills").RowCount ? SkillPrefix + skill.ToString(CultureInfo.InvariantCulture) : null;
@@ -180,6 +191,7 @@ public static class ForkBonuses
         var all = new List<string>();
         foreach (var part in parts)
         {
+            if (part.Equals(FocusCondition, StringComparison.OrdinalIgnoreCase)) { if (all.Count >= MaxConditions) return null; all.Add(FocusCondition); continue; }
             var p = part.Split(':');
             var numbers = new int[p.Length];
             for (int i = 1; i < p.Length; i++)
@@ -202,6 +214,7 @@ public static class ForkBonuses
             int Number(int i) => p.Length > i && int.TryParse(p[i], NumberStyles.None, CultureInfo.InvariantCulture, out int n) ? n : -1;
             bool met = p[0] switch
             {
+                "Focus" => PsionicFocus.Has(c),
                 "Feat" => Number(1) >= 0 && CreatureRules.OwnsFeat(w, c, Number(1)),   // no script events from here
                 "Class" => Number(2) > 0 && CreatureRules.ClassLevel(c, Number(1)) >= Number(2),
                 _ => false,                                       // one this engine doesn't know
@@ -276,6 +289,18 @@ public static class ForkBonuses
                 if (slot != EquipSlot.CreatureArmour && p.Type == NwRules.IpAbilityBonus && p.SubType == ability) worn += CreatureRules.PropertyValue(w, p);
         return Sum(w, c, Abilities[ability], null, worn);
     }
+
+    /// <summary>The "AC" items' total (request 345), which armour class adds as a deflection bonus.</summary>
+    public static int ToArmorClass(World w, Creature c) => HasAny(c) ? Sum(w, c, AcItem, null) : 0;
+
+    public static int ToInitiative(World w, Creature c) => HasAny(c) ? Sum(w, c, InitiativeItem, null) : 0;
+
+    /// <summary>The "Speed" items' total in feet; movement counts it as that part of a 30-foot move more.</summary>
+    public static int ToSpeed(World w, Creature c) => HasAny(c) ? Sum(w, c, SpeedItem, null) : 0;
+
+    /// <summary>Some item grants use of the skill as if trained (request 345).</summary>
+    public static bool Trained(World w, Creature c, int skill) =>
+        HasAny(c) && SumWhere(w, c, i => i == TrainedPrefix + skill.ToString(CultureInfo.InvariantCulture)) > 0;
 
     /// <summary>What is granted to this attack's roll (request 335): the "Attack" items whose conditions the blow meets.</summary>
     public static int ToAttack(World w, Creature c, Combat.AttackContext a) =>

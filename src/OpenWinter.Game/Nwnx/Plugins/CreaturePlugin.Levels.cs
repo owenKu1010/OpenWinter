@@ -209,6 +209,7 @@ static partial class CreaturePlugin
         var w = n.World;
         CreatureRules.EnsureInit(w, c);
         var feats = w.Resources.TwoDA("feat");
+        int levelBefore = c.TotalLevel;
         for (int i = 0; i < count && c.TotalLevel < CreatureRules.MaxLevel; i++)
         {
             if (CreatureRules.LevelHistory(w, c).Count != c.TotalLevel) break;
@@ -226,6 +227,7 @@ static partial class CreaturePlugin
                         c.SpellSlotsLeft.TryAdd((ci, lvl), 0);
         }
         Changed(n, c);
+        if (c.TotalLevel > levelBefore) ForkNpcLevelUp.Done(w, c);
     }
 
     /// <summary>The spontaneous casting uses each class position has left now, explicitly.</summary>
