@@ -62,4 +62,44 @@ public class ForkMiscApi393Tests
         Swing(s, foe);
         Assert.DoesNotContain(foe.Effects, e => e.Tag == CombatSystem.NauseatedTag);
     }
+
+    // ------------------------------------------------------------------ E19
+
+    [DataFact]
+    public void ExtraAttackAddsAttacksToTheRoundUnderTheTabletopRulesOnly()
+    {
+        using var s = new Scene();
+        s.Give(s.Pc, EquipSlot.RightHand, s.Make(Longsword));
+        var rules = (CreatureCombatRules)s.Combat.Rules;
+        int plain = rules.PlanRound(s.Pc).Count;
+        s.Pc.Locals.Ints[CreatureCombatRules.ExtraAttackLocal] = 2;
+        Assert.Equal(plain + 2, rules.PlanRound(s.Pc).Count);
+        Assert.Equal(2, rules.PlanRound(s.Pc).Count(p => p.Extra));
+        s.Classic();
+        Assert.Equal(plain, rules.PlanRound(s.Pc).Count);
+    }
+
+    // ------------------------------------------------------------------ E23
+
+    sealed class HighDice : IDice { public int Roll(int sides) => sides; }
+
+    [DataFact]
+    public void PrecisionDiceAreRolledOnceOnACriticalAndNotAgainstWhatCannotBeStruckPrecisely()
+    {
+        using var s = new Scene();
+        Table(s, "fork_precision", "   Feat Dice Cond\n0  9502 2d6 Melee\n1  9503 3d6 Sneak\n");
+        var sword = s.Give(s.Pc, EquipSlot.RightHand, s.Make(Longsword));
+        var foe = s.Foe(1.2f, 0);
+        DamageRoll Hit(bool critical) => s.Combat.Rules.Damage(s.Combat.Rules.Context(s.Pc, foe, sword, false, new HighDice()), critical);
+        int plain = Hit(false).Total, plainCrit = Hit(true).Total;
+        s.Pc.Feats.Add(9502);
+        s.Pc.Feats.Add(9503);                                                                // Sneak: the foe is not flanked or flat-footed
+        Assert.Equal(plain + 12, Hit(false).Total);
+        Assert.Equal(plainCrit + 12, Hit(true).Total);                                       // not multiplied by the critical
+        foe.Plot = true;                                                                     // a plot creature takes no precision damage
+        Assert.Equal(plain, Hit(false).Total);
+        foe.Plot = false;
+        s.Classic();
+        Assert.Equal(plain, Hit(false).Total);
+    }
 }
