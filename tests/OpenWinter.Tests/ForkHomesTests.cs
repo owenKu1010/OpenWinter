@@ -670,4 +670,19 @@ public class ForkHomesTests : IDisposable
         Assert.True(ForkHomes.Offered(world, pc));
         Assert.False(ForkHomes.Owned(world, pc));   // declining takes no home
     }
+
+    [Fact]
+    public void ForgettingAHomeLeavesTheCharacterWithoutOne()
+    {
+        var world = NewWorld();
+        var pc = Player(world, "hero");
+        var (home, _) = FurnishedHome(world, pc, this);
+        ForkHomes.Save(world, pc, home);
+        ForkHomes.MarkOffered(world, pc);
+
+        Assert.True(ForkHomes.Forget(world, pc));
+
+        Assert.False(ForkHomes.Owned(world, pc));
+        Assert.False(ForkHomes.Offered(world, pc));
+    }
 }

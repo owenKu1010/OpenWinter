@@ -576,6 +576,25 @@ public static class ForkHomes
         return list;
     }
 
+    /// <summary>
+    /// Gives a character's home up for good: the saved room, the chosen style and the offer answer are deleted, so the
+    /// character is a stranger to housing again. For an admin or a script clearing out a deleted character; nothing calls
+    /// it by itself, because an old home is a small compressed record and losing one by guesswork costs more than keeping
+    /// it. Refused (false) while the character stands in a home with anyone in it.
+    /// </summary>
+    public static bool Forget(World w, Creature c)
+    {
+        if (Of(w, c) is { } open)
+        {
+            if (open.Objects.Any(o => o is Creature { IsPC: true } p && p != c)) return false;
+            if (c.Area == open) Leave(w, c);
+            if (!open.IsDestroyed) AreaInstancing.Destroy(w, open);
+        }
+        foreach (var name in new[] { Name, Broken, StyleName, OfferedName })
+            CampaignDatabase.Delete(w, Campaign, name, c);
+        return true;
+    }
+
     /// <summary>The campaign column remembering that the player has been asked whether to take a home.</summary>
     public const string OfferedName = "home_offered";
 
