@@ -184,6 +184,61 @@ public static class ForkVariantEffects
         return -1;
     }
 
+    /// <summary>prc_spells.2da Descriptor bits of the four alignment descriptors.</summary>
+    const int DescChaotic = 0x4, DescEvil = 0x100, DescGood = 0x1000, DescLawful = 0x4000;
+
+    /// <summary>
+    /// fork_variant column SpellAlign (request 416, 7): 1 = a creature that took the variant for the class it casts in can't cast a spell whose alignment descriptor
+    /// (prc_spells.2da Descriptor: chaotic, evil, good, lawful) is opposed to its own alignment (a lawful caster no chaotic spell, a good one no evil spell;
+    /// the Divine Bard's rule); 2 = also none whose descriptor it does not share. True when this cast is refused. Tabletop rules, Variants system on.
+    /// </summary>
+    public static bool SpellAlignRefuses(World w, Creature c, int spellClass, int spell)
+    {
+        if (spellClass < 0 || spell < 0 || !c.Locals.Strings.ContainsKey(ForkVariants.Local + spellClass)) return false;
+        var t = w.Resources.TwoDA(ForkVariants.VariantTable);
+        int mode = 0;
+        foreach (var r in TakenRows(w, c, spellClass)) mode = Math.Max(mode, t.GetInt(r, "SpellAlign", 0));
+        if (mode <= 0) return false;
+        var p = w.Resources.TwoDA("prc_spells");
+        if (spell >= p.RowCount) return false;
+        int bits = Rules.CreatureRules.Hex(p.Get(spell, "Descriptor"));
+        string code = ForkVariants.AlignmentCode(c);
+        bool lawful = code.StartsWith('L'), chaotic = code.StartsWith('C'), good = code.EndsWith('G'), evil = code.EndsWith('E');
+        if ((bits & DescLawful) != 0 && (chaotic || mode > 1 && !lawful)) return true;
+        if ((bits & DescChaotic) != 0 && (lawful || mode > 1 && !chaotic)) return true;
+        if ((bits & DescGood) != 0 && (evil || mode > 1 && !good)) return true;
+        return (bits & DescEvil) != 0 && (good || mode > 1 && !evil);
+    }
+
+    /// <summary>
+    /// fork_variant column DomainGive (request 416, 9): domains.2da rows (";") a taken variant gives the class as extra domains, over the two it chose: their spells are
+    /// on the class's domain spell list (the class's ForkDomainList) and count as domain spells for slots and casting, as the chosen ones' do. Empty when no variant says.
+    /// </summary>
+    public static List<int> ExtraDomains(World w, Creature c, int cls)
+    {
+        var list = new List<int>();
+        if (!c.Locals.Strings.ContainsKey(ForkVariants.Local + cls)) return list;
+        var t = w.Resources.TwoDA(ForkVariants.VariantTable);
+        foreach (var r in TakenRows(w, c, cls))
+            foreach (var part in t.Get(r, "DomainGive").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                if (int.TryParse(part, out int d) && d >= 0 && !list.Contains(d)) list.Add(d);
+        return list;
+    }
+
+    /// <summary>
+    /// fork_variant column SkillPoints (request 416, 8): the skill points a level of the class gives before the ability modifier, in place of the class's SkillPointBase,
+    /// for a creature that took the variant (the best of its variants), from class level Level of the variant on (0 = from the first). 0 when none says.
+    /// </summary>
+    public static int SkillPointBase(World w, Creature c, int cls, int classLevel)
+    {
+        if (!c.Locals.Strings.ContainsKey(ForkVariants.Local + cls)) return 0;
+        var t = w.Resources.TwoDA(ForkVariants.VariantTable);
+        int best = 0;
+        foreach (var r in TakenRows(w, c, cls))
+            if (t.GetInt(r, "SkillPoints", 0) is > 0 and var points && classLevel >= t.GetInt(r, "Level", 0)) best = Math.Max(best, points);
+        return best;
+    }
+
     /// <summary>fork_variant column TrapSense: the whole number the creature's variants add to its trap sense (on top of the classes').</summary>
     public static int TrapSense(World w, Creature c)
     {

@@ -98,7 +98,7 @@ public static class ForkVariants
         Words(c.Locals.Strings.GetValueOrDefault(Local + cls) ?? "");
 
     /// <summary>The creature's alignment as two letters: L/N/C then G/N/E (TN for true neutral).</summary>
-    static string AlignmentCode(Creature c)
+    internal static string AlignmentCode(Creature c)
     {
         char law = c.LawfulChaotic >= 70 ? 'L' : c.LawfulChaotic <= 30 ? 'C' : 'N', good = c.GoodEvil >= 70 ? 'G' : c.GoodEvil <= 30 ? 'E' : 'N';
         return law == 'N' && good == 'N' ? "TN" : $"{law}{good}";
@@ -172,6 +172,17 @@ public static class ForkVariants
         foreach (var label in Taken(c, cls))
             if (Find(w, label) is { } v) set.UnionWith(v.Replaces);
         return set;
+    }
+
+    /// <summary>
+    /// Request 416 (6): whether the creature's variants replace a slot of this Kind of the class (SPEED: the class's fixed speed bonus, a barbarian's fast movement;
+    /// fork_vslot Kind SPEED, no Feats needed). The speed code asks it; it works for any Kind.
+    /// </summary>
+    public static bool ReplacesKind(World w, Creature c, int cls, string kind)
+    {
+        if (!c.Locals.Strings.ContainsKey(Local + cls) || !Active(w, c)) return false;
+        var replaced = ReplacedSlots(w, c, cls);
+        return replaced.Count > 0 && Slots(w, cls).Any(s => s.Kind.Equals(kind, StringComparison.OrdinalIgnoreCase) && replaced.Contains(s.Slot));
     }
 
     /// <summary>The feats of the class the variants replace: a level doesn't give them.</summary>

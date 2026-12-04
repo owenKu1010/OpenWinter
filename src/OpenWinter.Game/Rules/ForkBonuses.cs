@@ -68,9 +68,9 @@ public static class ForkBonuses
     const string CritThreatItem = "CritThreat", HardnessHalfItem = "HardnessHalf", PenetrationItem = "Penetration";
     static readonly string[] ManeuverItems = { "Grapple", "Trip", "Bullrush", "Disarm" };
     static readonly string[] Resists = { "Resist:Trip", "Resist:BullRush", "Resist:Overrun" };
-    static readonly string[] BlowConditions = { "Melee", "Ranged", "Natural", "Unarmed", "Weapon", "Incorporeal", "VsHurt", "VsAttackerOfAlly" };
+    static readonly string[] BlowConditions = { "Melee", "Ranged", "Natural", "Unarmed", "Weapon", "Incorporeal", "VsHurt", "VsAttackerOfAlly", "Charge" };
     /// <summary>The conditions on the blow itself (the others are about the target alone, and a "Penetration" item may have those).</summary>
-    static readonly string[] OnlyBlows = { "Melee", "Ranged", "Natural", "Unarmed", "Weapon", "VsAttackerOfAlly" };
+    static readonly string[] OnlyBlows = { "Melee", "Ranged", "Natural", "Unarmed", "Weapon", "VsAttackerOfAlly", "Charge" };
 
     /// <param name="While">The conditions, "Feat:3235;Class:87:5", or "".</param>
     sealed record Bonus(string Source, string Item, string Type, int Value, Lasts Lasts, string While);
@@ -237,6 +237,7 @@ public static class ForkBonuses
                 "VsHurt" => t != null && t.CurrentHitPoints < t.MaxHitPoints,
                 "VsAttackerOfAlly" => t != null && AttacksAllyOf(w, attacker, t),
                 "Type" => t != null && CreatureRules.CreatureType(w, t).Equals(p[1], StringComparison.OrdinalIgnoreCase),
+                "Charge" => w.System<Combat.CombatSystem>().Charged(a.Attacker),   // request 416 (5): the attacker charged this round
                 "Race" => t != null && int.TryParse(p[1], out int race) && t.CountsAsRace(race),
                 "Subtype" => t != null && ForkRaceGaps.HasSubtype(w, t, p[1]),
                 "Align" => t != null && Combat.CombatSystem.OfAlignment(t, p[1] switch
@@ -289,7 +290,8 @@ public static class ForkBonuses
             bool met = p[0] switch
             {
                 "Focus" => PsionicFocus.Has(c),
-                "Rage" => c.Effects.Any(e => e.SpellId == CreatureRules.BarbarianRageSpell),
+                "Rage" => ForkRage.Raging(c),
+                "Mounted" => w.System<Combat.ForkMountSystem>().MountOf(c) is { } mount && mount != c,   // request 416 (5)
                 "Feat" => Number(1) >= 0 && CreatureRules.OwnsFeat(w, c, Number(1)),   // no script events from here
                 "Class" => Number(2) > 0 && CreatureRules.ClassLevel(c, Number(1)) >= Number(2),
                 "Wield" => p.Length > 1 && c.Equipment.GetValueOrDefault(EquipSlot.RightHand) is { } held
@@ -304,6 +306,16 @@ public static class ForkBonuses
     /// <summary>Whether a creature meets a fork_rage Trigger text (empty / "****" = always); the rage itself is not checked here.</summary>
     internal static bool MeetsTrigger(World w, Creature c, string trigger) =>
         trigger.Trim() is { Length: > 0 } t && t != "****" ? Counts(w, c, new Bonus("", "", "", 0, Lasts.Keep, t)) : true;
+
+    /// <summary>
+    /// Request 416 (5): whether the creature meets a condition written as fork_feat_grant's Cond is ("Feat:row;Class:row:levels;Focus;Rage;Mounted;Wield:row"),
+    /// for other tables that want the same conditions (fork_feat_skill's Cond). "" and "****" always hold.
+    /// </summary>
+    public static bool Holds(World w, Creature c, string condition)
+    {
+        condition = condition.Trim();
+        return condition is "" or "****" || Counts(w, c, new Bonus("", "", "", 0, Lasts.Keep, condition));
+    }
 
     /// <summary>Gives a bonus (or penalty), replacing what the source gave to the same item; 0 takes it back.</summary>
     public static Result Grant(World w, Creature c, string source, string item, string type, int value, string lasts)
