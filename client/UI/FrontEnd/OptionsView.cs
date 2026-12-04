@@ -619,6 +619,7 @@ public partial class OptionsView : VBoxContainer
         (Game.PnpRule.PlaneEncounters, "Planar encounters", "On: travellers on the planes can run into what lives there. Off: no such encounters."),
         (Game.PnpRule.LanguageExtras, "Extra language effects", "On: foes cry out in their own tongue and who understands is forewarned, hostile creatures can be talked down, countrymen get better prices, and secret choices can be guessed. Off: none of this."),
         (Game.PnpRule.Climb, "Climbing rock faces", "On: anyone may climb rock faces and ledges by the Climb skill, and falls on a failed check. Off: only climbers (spiders, creatures with a climb speed) go there."),
+        (Game.PnpRule.DruidArmour, "Druid's armour vows", "On: a druid (and the classes held to the same vows) loses divine spells and nature powers in metal armour or with a steel shield, and for 24 hours after taking it off. Off: they may wear any armour."),
         (Game.PnpRule.Sunder, "Sunder", "On: strike a weapon or shield to break it, and repair it later. Off: as PRC8 has it, or not there."),
         (Game.PnpRule.Trip, "Trip", "On: trip follows the tabletop rules. Off: PRC8's own trip."),
         (Game.PnpRule.Disarm, "Disarm", "On: disarm follows the tabletop rules. Off: PRC8's own disarm."),
@@ -635,8 +636,8 @@ public partial class OptionsView : VBoxContainer
     [
         ("Characters and growth", [Game.PnpRule.Languages, Game.PnpRule.Familiars, Game.PnpRule.Aging]),
         ("Combat", [Game.PnpRule.Tumble, Game.PnpRule.FiveFootStep, Game.PnpRule.Maneuvers, Game.PnpRule.Grapple, Game.PnpRule.DamageReduction, Game.PnpRule.AdamantineFists]),
-        ("Magic", [Game.PnpRule.Spellcraft, Game.PnpRule.Metamagic, Game.PnpRule.DomainSlot, Game.PnpRule.Conversion, Game.PnpRule.SpellSwap, Game.PnpRule.SpellRange]),
-        ("Movement", [Game.PnpRule.RaceSpeed, Game.PnpRule.ClassSpeed, Game.PnpRule.ArmourSpeed, Game.PnpRule.Swimming, Game.PnpRule.Flight]),
+        ("Magic", [Game.PnpRule.Spellcraft, Game.PnpRule.Metamagic, Game.PnpRule.DomainSlot, Game.PnpRule.Conversion, Game.PnpRule.SpellSwap, Game.PnpRule.SpellRange, Game.PnpRule.DruidArmour]),
+        ("Movement", [Game.PnpRule.RaceSpeed, Game.PnpRule.ClassSpeed, Game.PnpRule.ArmourSpeed, Game.PnpRule.Swimming, Game.PnpRule.Flight, Game.PnpRule.Climb]),
         ("Senses and surroundings", [Game.PnpRule.Vision, Game.PnpRule.WaterDependency, Game.PnpRule.Environment]),
         ("Survival and time", [Game.PnpRule.Survival, Game.PnpRule.RestHours, Game.PnpRule.CampaignTime]),
         ("Planes", [Game.PnpRule.PlaneTraits]),

@@ -48,6 +48,8 @@ public enum PnpRule
     LanguageExtras = 57,
     /// <summary>A player of any race may climb rock faces by the Climb skill, and falls on a failed check (<see cref="Rules.ForkClimb"/>). F8, 58: free on zh when written; check before merging.</summary>
     Climb = 58,
+    /// <summary>A class held to the druid's armour loses its divine spells and nature powers in metal armour and for 24 hours after (<see cref="Combat.ForkStack.ArmourForbidden"/>). F8, 60: 59 is FormGearRuin on zh-api; check before merging.</summary>
+    DruidArmour = 60,
 }
 
 public sealed partial class World

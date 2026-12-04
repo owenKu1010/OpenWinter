@@ -44,7 +44,7 @@ public sealed partial class ForkWeatherSystem : IWorldSystem
     public const int EndureElements = 50, BaseDc = 15;
     public const int HeatEndurance = 5266, ImprovedHeatEndurance = 5265, ColdEndurance = 5318, LightSensitivityFeat = 4700, LightBlindnessFeat = 4701;
     const int Endures = 120, VeryHot = 90, SevereHeat = 110, ExtremeHeat = 140, UnearthlyHeat = 180, BurningHeat = 210;
-    const int Severe = 2, Extreme = 3, Unearthly = 4, Burning = 5, WarmBonus = 5, EndureLevel = 3, ResistanceLevel = 3, Resistant = 5, ShadeLevel = 3, HeatPenalty = -4, MetalArmour = 4;
+    const int Severe = 2, Extreme = 3, Unearthly = 4, Burning = 5, WarmBonus = 5, EndureLevel = 3, ResistanceLevel = 3, Resistant = 5, ShadeLevel = 3, HeatPenalty = -4;
     const float Interval = 0.5f, Round = 6f, RealMinute = 60f, HelperRange = 10f;
     /// <summary>The d4 of Chill Metal and Heat Metal in each of their seven rounds.</summary>
     static readonly int[] MetalDice = [0, 1, 2, 2, 2, 1, 0];
@@ -310,7 +310,7 @@ public sealed partial class ForkWeatherSystem : IWorldSystem
 
     /// <summary>Whether the creature wears metal armour.</summary>
     public bool WearsMetal(Creature c) => c.Equipment.TryGetValue(EquipSlot.Chest, out var worn)
-        && (worn.Locals.Ints.GetValueOrDefault(MetalLocal) is not 0 and var said ? said > 0 : CreatureRules.ArmourItemAC(_world, worn) >= MetalArmour);
+        && Combat.ForkStack.IsMetalBody(_world, worn);
 
     /// <summary>What the creature adds to its saves against the weather.</summary>
     public int SaveBonus(Creature c, bool cold)

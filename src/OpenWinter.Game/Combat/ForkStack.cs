@@ -114,14 +114,27 @@ public static class ForkStack
     {
         var t = w.Resources.TwoDA(FailureTable);
         for (int i = 0; i < t.RowCount; i++)
-            if (ac <= t.GetInt(i, "MaxAC", 0) && (t.GetInt(i, "Metal", 0) == 1 || !IsMetal(armour, ac))
+            if (ac <= t.GetInt(i, "MaxAC", 0) && (t.GetInt(i, "Metal", 0) == 1 || !IsMetal(armour, ac, TorsoOf(armour)))
                 && CreatureRules.HasFeat(w, c, t.GetInt(i, "Feat", -1), ignoreUses: true)) return true;
         return false;
     }
 
-    /// <summary>The item's own word (OW_METAL 1 or -1), or for body armour the game's rule: chain shirt and heavier.</summary>
-    static bool IsMetal(Item item, int ac) =>
-        item.Locals.Ints.GetValueOrDefault(ForkWeatherSystem.MetalLocal) is not 0 and var said ? said > 0 : ac >= 4;
+    /// <summary>
+    /// Whether body armour is metal: the item's own word (OW_METAL 1 or -1) first; otherwise by its torso model. Padded, leather
+    /// and hide armour carry no studs and are not metal (PHB p.35: what a druid may wear); studded leather is (ACBONUS 3, the
+    /// base game's torso 22 and 29, as against the hide armour's 43 and 44), and so is everything from the chain shirt up.
+    /// Armour that is not metal for its make (dragonhide, wood, root) says so with OW_METAL -1 on the item.
+    /// </summary>
+    public static bool IsMetalBody(World w, Item item) => IsMetal(item, CreatureRules.ArmourItemAC(w, item), TorsoOf(item));
+
+    /// <summary>The base game's parts_chest rows of hide armour (ACBONUS 3 like studded leather, which is metal).</summary>
+    static readonly int[] HideTorsos = [43, 44];
+
+    static int TorsoOf(Item item) => item.Template.Has("ArmorPart_Torso") ? (int)CreatureFactory.Wide(item.Template, "ArmorPart_Torso") : -1;
+
+    static bool IsMetal(Item item, int ac, int torso = -1) =>
+        item.Locals.Ints.GetValueOrDefault(ForkWeatherSystem.MetalLocal) is not 0 and var said ? said > 0
+        : ac >= 4 || ac == 3 && Array.IndexOf(HideTorsos, torso) < 0;
 
     // ------------------------------------------------------------------ the druid's armour
     /// <summary>
@@ -131,7 +144,7 @@ public static class ForkStack
     /// </summary>
     public static bool ArmourForbidden(World w, Creature c)
     {
-        if (w.Resources.TwoDA(Table).RowCount == 0 || !ForkClassRules.Pnp(w) || Levels(w, c, DruidArmor) <= 0) return false;
+        if (w.Resources.TwoDA(Table).RowCount == 0 || !ForkClassRules.Pnp(w) || !w.Pnp(PnpRule.DruidArmour) || Levels(w, c, DruidArmor) <= 0) return false;
         return c.Equipment.TryGetValue(EquipSlot.Chest, out var worn) && Offends(w, worn, EquipSlot.Chest)
             || c.Equipment.TryGetValue(EquipSlot.LeftHand, out var held) && Offends(w, held, EquipSlot.LeftHand)
             || c.Locals.Ints.GetValueOrDefault(ArmourUntilLocal) > w.Clock.TotalHours;
@@ -145,7 +158,7 @@ public static class ForkStack
     public static void Unequipped(World w, Creature c, Item item, int bit)
     {
         if (bit is not (EquipSlot.Chest or EquipSlot.LeftHand) || !Offends(w, item, bit)
-            || w.Resources.TwoDA(Table).RowCount == 0 || !ForkClassRules.Pnp(w) || Levels(w, c, DruidArmor) <= 0) return;
+            || w.Resources.TwoDA(Table).RowCount == 0 || !ForkClassRules.Pnp(w) || !w.Pnp(PnpRule.DruidArmour) || Levels(w, c, DruidArmor) <= 0) return;
         c.Locals.Ints[ArmourUntilLocal] = (int)Math.Min(int.MaxValue, w.Clock.TotalHours + ArmourHours);
         if (c.IsPC) w.Output?.SendMessage(c, ArmourAfterMessage);
     }
@@ -172,7 +185,7 @@ public static class ForkStack
     }
 
     static bool Offends(World w, Item item, int bit) => bit == EquipSlot.Chest
-        ? IsMetal(item, CreatureRules.ArmourItemAC(w, item)) : IsMetalShield(item);
+        ? IsMetalBody(w, item) : IsMetalShield(item);
 
     /// <summary>baseitems.2da rows of the game's small and large shields: their cost and weight (9 gp 6 lb, 20 gp 15 lb)
     /// are the PHB's light and heavy steel shields (p.123), while the tower shield is the PHB's great wooden shield.</summary>
