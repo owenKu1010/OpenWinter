@@ -240,4 +240,13 @@ public static class ForkVariantEffects
                 }
         return swaps;
     }
+
+    // ---------------------------------------------------------------------------------------------- request 380
+
+    /// <summary>fork_variant column CompanionList: the animal companion table rows (";") a taken variant limits its companion to; empty: no limit. A fixed CompanionRow wins over it.</summary>
+    public static List<int> CompanionList(World w, Creature c)
+    {
+        var t = w.Resources.TwoDA(ForkVariants.VariantTable);
+        return TakenRows(w, c).SelectMany(r => Numbers(t.Get(r, "CompanionList"))).Distinct().ToList();
+    }
 }
