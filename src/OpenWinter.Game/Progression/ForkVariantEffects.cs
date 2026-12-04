@@ -113,6 +113,69 @@ public static class ForkVariantEffects
                 w.Scripts.Run(script, c.Id);
     }
 
+    // ---------------------------------------------------------------------------------------------- request 418 (SetLocal)
+
+    /// <summary>Creature local string (engine, internal): the variables fork_variant SetLocal wrote, so they can be cleared.</summary>
+    public const string SetLocalList = "OW_VARIANT_SETLOCALS";
+
+    static IEnumerable<(string Type, string Name, string Value)> ParseSetLocal(string cell)
+    {
+        foreach (var part in cell.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            int colon = part.IndexOf(':'), eq = part.IndexOf('=');
+            if (colon <= 0 || eq <= colon + 1) continue;
+            string type = part[..colon].Trim().ToLowerInvariant();
+            if (type is "string" or "int") yield return (type, part[(colon + 1)..eq].Trim(), part[(eq + 1)..].Trim());
+        }
+    }
+
+    /// <summary>
+    /// fork_variant optional column SetLocal (string:name=value;int:name=value): a taken variant sets these creature
+    /// variables, and they are cleared when it is lost. Brings the creature's variables in line with the variants it holds:
+    /// writes those of every taken variant in effect (a substitution level once the class has reached its Level, any other
+    /// once the class has a level), and clears those an earlier call wrote that no variant gives now (a level taken back, a
+    /// changed variant). The variant a choice has just taken (justTaken, before the level that makes it count is applied) is
+    /// written at once. Only with the Variants system on under the tabletop rules.
+    /// </summary>
+    public static void SetLocals(World w, Creature c, string? justTaken = null)
+    {
+        var t = w.Resources.TwoDA(ForkVariants.VariantTable);
+        string previous = c.Locals.Strings.GetValueOrDefault(SetLocalList) ?? "";
+        if (previous.Length == 0 && t.ColumnIndex("SetLocal") < 0) return;
+        var want = new Dictionary<string, (string Type, string Value)>(StringComparer.Ordinal);
+        if (ForkVariants.Active(w, c))
+            foreach (var key in c.Locals.Strings.Keys.Where(k => k.StartsWith(ForkVariants.Local, StringComparison.Ordinal)).ToList())
+            {
+                if (!int.TryParse(key.AsSpan(ForkVariants.Local.Length), out int cls)) continue;
+                int level = c.Classes.FirstOrDefault(k => k.Class == cls)?.Level ?? 0;
+                foreach (var label in ForkVariants.Taken(c, cls))
+                {
+                    if (ForkVariants.Find(w, label) is not { } v) continue;
+                    if (v.IsSubLevel ? level < v.Level : level < 1 && !label.Equals(justTaken, StringComparison.OrdinalIgnoreCase)) continue;
+                    for (int r = 0; r < t.RowCount; r++)
+                        if (t.Get(r, "Label").Trim().Equals(v.Label, StringComparison.OrdinalIgnoreCase))
+                        {
+                            foreach (var (type, name, value) in ParseSetLocal(t.Get(r, "SetLocal"))) want[name] = (type, value);
+                            break;
+                        }
+                }
+            }
+        foreach (var (type, name, _) in ParseSetLocal(previous))
+            if (!want.ContainsKey(name))
+            {
+                if (type == "int") c.Locals.Ints.Remove(name); else c.Locals.Strings.Remove(name);
+                c.Locals.Touch(name);
+            }
+        foreach (var (name, (type, value)) in want)
+        {
+            if (type == "int") c.Locals.Ints[name] = int.TryParse(value, out int n) ? n : 0; else c.Locals.Strings[name] = value;
+            c.Locals.Touch(name);
+        }
+        string now = string.Join(';', want.Select(kv => $"{kv.Value.Type}:{kv.Key}=0"));
+        if (now.Length == 0) c.Locals.Strings.Remove(SetLocalList); else c.Locals.Strings[SetLocalList] = now;
+        c.Locals.Touch(SetLocalList);
+    }
+
     // ---------------------------------------------------------------------------------------------- request 378 (3, 5, 6)
 
     /// <summary>The fork_variant rows of every variant the creature took, whatever the class and whatever slot it replaces (tabletop rules, Variants on).</summary>

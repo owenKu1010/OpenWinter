@@ -26,18 +26,20 @@ public class ForkVariantsTests
             $"1   {Fighter} FAST_MOVE **** FEAT 102 1\n" +
             $"2   {Fighter} UNCANNY **** FEAT 103 2\n");
         Set(ForkVariants.VariantTable,
-            "    Label Name Desc Class Kind Replaces Gives Races Excludes System Level Align Max Domain\n" +
-            $"0   Sense **** **** {Fighter} ALT TRAP_SENSE 200@3 **** **** **** 0 **** 0 ****\n" +
-            $"1   Swift **** **** {Fighter} ALT FAST_MOVE 201@1;202@5 **** **** **** 0 **** 0 ****\n" +
-            $"2   Sense2 **** **** {Fighter} ALT TRAP_SENSE 203@3 **** **** **** 0 **** 0 ****\n" +
-            $"3   ElfOnly **** **** {Fighter} ALT UNCANNY 204@2 {Elf} **** **** 0 **** 0 ****\n" +
-            $"4   Rival **** **** {Fighter} ALT **** **** **** Swift **** 0 **** 0 ****\n" +
-            $"5   Inc **** **** {Fighter} ALT **** **** **** **** INCARNUM 0 **** 0 ****\n" +
-            $"6   Other **** **** {Barbarian} ALT TRAP_SENSE **** **** **** **** 0 **** 0 ****\n" +
-            $"7   LawfulOnly **** **** {Fighter} ALT **** **** **** **** **** 0 LG;LN;LE 0 ****\n" +
-            $"8   Scholar1 **** **** {Fighter} SUBLEVEL **** **** **** **** **** 2 **** 1 ****\n" +
-            $"9   Scholar2 **** **** {Fighter} SUBLEVEL **** **** **** **** **** 4 **** 1 ****\n" +
-            $"10  DomainOnly **** **** {Fighter} ALT **** **** **** **** **** 0 **** 0 5\n");
+            "    Label Name Desc Class Kind Replaces Gives Races Excludes System Level Align Max Domain SetLocal Restore\n" +
+            $"0   Sense **** **** {Fighter} ALT TRAP_SENSE 200@3 **** **** **** 0 **** 0 **** ****\n" +
+            $"1   Swift **** **** {Fighter} ALT FAST_MOVE 201@1;202@5 **** **** **** 0 **** 0 **** ****\n" +
+            $"2   Sense2 **** **** {Fighter} ALT TRAP_SENSE 203@3 **** **** **** 0 **** 0 **** ****\n" +
+            $"3   ElfOnly **** **** {Fighter} ALT UNCANNY 204@2 {Elf} **** **** 0 **** 0 **** ****\n" +
+            $"4   Rival **** **** {Fighter} ALT **** **** **** Swift **** 0 **** 0 **** ****\n" +
+            $"5   Inc **** **** {Fighter} ALT **** **** **** **** INCARNUM 0 **** 0 **** ****\n" +
+            $"6   Other **** **** {Barbarian} ALT TRAP_SENSE **** **** **** **** 0 **** 0 **** ****\n" +
+            $"7   LawfulOnly **** **** {Fighter} ALT **** **** **** **** **** 0 LG;LN;LE 0 **** ****\n" +
+            $"8   Scholar1 **** **** {Fighter} SUBLEVEL **** **** **** **** **** 2 **** 1 **** ****\n" +
+            $"9   Scholar2 **** **** {Fighter} SUBLEVEL **** **** **** **** **** 4 **** 1 **** ****\n" +
+            $"10  DomainOnly **** **** {Fighter} ALT **** **** **** **** **** 0 **** 0 5 **** ****\n" +
+            $"11  Mount **** **** {Fighter} ALT **** **** **** **** **** 0 **** 0 **** string:X3_MOUNT=zh_dk_summon;int:OW_TEST_FLAG=3 PART\n" +
+            $"12  Scholar3 **** **** {Fighter} SUBLEVEL **** **** **** **** **** 3 **** 1 **** string:OW_SCHOLAR=yes ****\n");
         rm.AddFirst(src);
         rm.ClearCaches();
         var w = new World(rm);
@@ -107,6 +109,51 @@ public class ForkVariantsTests
         Assert.Equal(ForkVariants.WrongDomain, ForkVariants.Check(w, c, Fighter, "DomainOnly", 3, 4).Result);
         Assert.Equal(ForkVariants.Done, ForkVariants.Check(w, c, Fighter, "DomainOnly", 3, 5).Result);   // being taken with the domain
         Assert.DoesNotContain(ForkVariants.Offered(w, c, Fighter), o => o.Variant.Label == "DomainOnly" && o.Result == ForkVariants.Done);
+    }
+
+    [DataFact]
+    public void SetLocalIsWrittenWhenTheVariantTakesEffectAndClearedWhenItIsLost()
+    {
+        var (w, c) = Make();
+        c.Classes.Clear(); c.Classes.Add(new CreatureClass { Class = Fighter, Level = 0 });
+        Assert.Equal(ForkVariants.Done, ForkVariants.Choose(w, c, Fighter, "Mount"));
+        Assert.Equal("zh_dk_summon", c.Locals.Strings["X3_MOUNT"]);                          // at once, on the choice
+        Assert.Equal(3, c.Locals.Ints["OW_TEST_FLAG"]);
+        c.Locals.Strings.Remove(ForkVariants.Local + Fighter);                               // the variant is no longer taken
+        ForkVariantEffects.SetLocals(w, c);
+        Assert.False(c.Locals.Strings.ContainsKey("X3_MOUNT"));
+        Assert.False(c.Locals.Ints.ContainsKey("OW_TEST_FLAG"));
+        Assert.False(c.Locals.Strings.ContainsKey(ForkVariantEffects.SetLocalList));
+    }
+
+    [DataFact]
+    public void ASubstitutionLevelSetsItsVariableFromItsLevelOnAndLosingTheLevelClearsIt()
+    {
+        var (w, c) = Make();
+        c.Classes.Clear(); c.Classes.Add(new CreatureClass { Class = Fighter, Level = 2 });
+        Assert.Equal(ForkVariants.Done, ForkVariants.Choose(w, c, Fighter, "Scholar3"));
+        Assert.False(c.Locals.Strings.ContainsKey("OW_SCHOLAR"));                            // level 3 not reached
+        c.Classes[0].Level = 3;
+        ForkVariantEffects.SetLocals(w, c);
+        Assert.Equal("yes", c.Locals.Strings["OW_SCHOLAR"]);
+        c.Classes[0].Level = 2;                                                              // a level taken back
+        ForkVariantEffects.SetLocals(w, c);
+        Assert.False(c.Locals.Strings.ContainsKey("OW_SCHOLAR"));
+    }
+
+    [DataFact]
+    public void SetLocalIsOnlyForTheTabletopRulesAndTheOfferCarriesRestore()
+    {
+        var (w, c) = Make(classic: true);
+        c.Classes.Clear(); c.Classes.Add(new CreatureClass { Class = Fighter, Level = 1 });
+        c.Locals.Strings[ForkVariants.Local + Fighter] = "Mount";
+        ForkVariantEffects.SetLocals(w, c);
+        Assert.False(c.Locals.Strings.ContainsKey("X3_MOUNT"));
+        var (w2, c2) = Make();
+        c2.Classes.Clear(); c2.Classes.Add(new CreatureClass { Class = Fighter, Level = 0 });
+        var offer = ForkVariants.Offer(w2, c2, Fighter);
+        Assert.Equal("PART", offer.Single(o => o.Label == "Mount").Restore);
+        Assert.Equal("", offer.Single(o => o.Label == "Sense").Restore);
     }
 
     /// <summary>The picks have to survive the client's JSON (the screen only changed the object, and the server never saw them).</summary>
