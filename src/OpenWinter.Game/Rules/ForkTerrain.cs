@@ -66,7 +66,28 @@ public static class ForkTerrain
     /// <summary>How difficult the ground is at a place: 0 not, 1 a square costs 2, 2 a square costs 4. Always 0 under classic rules.</summary>
     public static int Difficulty(World w, Area area, Vector3 at)
     {
-        return w.Pnp(PnpRule.DifficultTerrain) ? Math.Clamp(Marked(area, at, DifficultLocal), 0, Heavy) : 0;
+        if (!w.Pnp(PnpRule.DifficultTerrain)) return 0;
+        int marked = Marked(area, at, DifficultLocal);
+        return marked != 0 ? Math.Clamp(marked, 0, Heavy) : Math.Clamp(TilesetGround(w, area).Difficult, 0, Heavy);   // 0 = nothing marked: the tileset's default
+    }
+
+    /// <summary>
+    /// What fork_terrain.2da says of the whole tileset of an area, in the optional columns Ground (the kind of difficult ground,
+    /// as <c>OW_GROUND_KIND</c>: Rubble) and Difficult (1 or 2, as <c>OW_DIFFICULT</c>): a cave tileset whose floor is all rubble.
+    /// Anything marked in the area or a trigger beats it. Empty or absent columns: nothing.
+    /// </summary>
+    public static (string Kind, int Difficult) TilesetGround(World w, Area area)
+    {
+        if (area.Tileset.Length == 0) return ("", 0);
+        var table = w.Resources.TwoDA(Table);
+        for (int r = 0; r < table.RowCount; r++)
+            if (table.Get(r, "Tileset").Equals(area.Tileset, StringComparison.OrdinalIgnoreCase)
+                && (table.GetInt(r, "Difficult") > 0 || table.Get(r, "Ground").Trim() is { Length: > 0 } g && g != "****"))
+            {
+                var kind = table.Get(r, "Ground").Trim();
+                return (kind == "****" ? "" : kind, table.GetInt(r, "Difficult"));
+            }
+        return ("", 0);
     }
 
     /// <summary>
