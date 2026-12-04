@@ -2143,6 +2143,43 @@ public class ForkCombatApiTests
     }
 
     [DataFact]
+    public void ABiteThatTripsKnocksTheTargetDownAndOneThatSickensGivesTheDiseaseAtTheBitersDc()
+    {
+        using var s = new Scene();
+        var foe = s.Foe(1.2f, 0);
+        foe.Size = Math.Max(0, s.Pc.Size - 1);
+        foe.MaxHitPoints = foe.CurrentHitPoints = 500;
+        var rules = (CreatureCombatRules)s.Combat.Rules;
+        var bite = s.Make(70);
+        bite.Locals.Ints["OW_NATURAL_STR"] = 2;
+        foreach (var worn in s.Pc.Equipment.Values.ToArray()) s.W.Inventory.Unequip(s.Pc, worn);
+        s.Pc.Equipment[EquipSlot.CreatureBite] = bite;
+        void Hit() { s.Roll(19, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1); rules.Context(s.Pc, foe, bite, false, s.Combat.Dice); s.Combat.Resolve(rules.Context(s.Pc, foe, bite, false, s.Combat.Dice)); }
+        bool Down() => foe.Effects.Any(e => e.Type == CombatK.EffectKnockdown);
+        bool Sick() => foe.Effects.Any(e => e.Type == EffectConstants.Of(s.W)["EFFECT_TYPE_DISEASE"]);
+
+        Hit();
+        Assert.False(Down());                                                               // no knob, no trip
+        s.Pc.Locals.Ints[CombatSystem.TripBiteLocal] = 1;
+        Hit();
+        Assert.True(Down());
+
+        foe.Effects.RemoveAll(e => e.Type == CombatK.EffectKnockdown);
+        s.Pc.Locals.Ints.Remove(CombatSystem.TripBiteLocal);
+        s.Pc.Locals.Ints[CombatSystem.BiteDiseaseLocal] = 0;
+        s.Pc.Locals.Ints[CombatSystem.BiteDiseaseDcLocal] = 99;
+        Hit();
+        Assert.True(Sick());
+        var disease = foe.Effects.First(e => e.Type == EffectConstants.Of(s.W)["EFFECT_TYPE_DISEASE"]);
+        Assert.Equal(99, disease.Ints[CombatSystem.DiseaseDcSlot]);
+
+        s.Classic();
+        foe.Effects.RemoveAll(e => e.Type == EffectConstants.Of(s.W)["EFFECT_TYPE_DISEASE"]);
+        Hit();
+        Assert.False(Sick());                                                               // tabletop rules only
+    }
+
+    [DataFact]
     public void FerocityKeepsACreatureFightingBelowZeroUntilItsDeathThreshold()
     {
         using var s = new Scene();
