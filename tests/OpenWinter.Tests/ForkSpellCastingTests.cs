@@ -97,6 +97,30 @@ public class ForkSpellCastingTests
         Assert.Equal(TurnEconomy.Free, ForkSpellActions.Cost(w, c, Fireball));            // the second row: this spell only
     }
 
+    [DataFact]
+    public void AFeatHealsFromAnEnergyInsteadOfBeingHurtByIt()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var w = f.Server.World;
+        var (session, _) = f.Join("Feeder");
+        var pc = session.Creature!;
+        var src = new MemorySource("fork energyheal");
+        src.Set(ResKey.Of(ForkEnergyHeal.Table, ResType.TwoDA), Encoding.UTF8.GetBytes("2DA V2.0\n\n   Feat Type Mult\n0  20 8 2\n".Replace("\n", "\r\n")));
+        w.Resources.AddFirst(src);
+        w.Resources.ClearCaches();
+        pc.MaxHitPoints = 50; pc.CurrentHitPoints = 30;
+        HitPoints.Damage(w, pc, pc.Id, 5, 8);
+        Assert.Equal(25, pc.CurrentHitPoints);                                          // no feat: it hurts
+        pc.Feats.Add(20);
+        HitPoints.Damage(w, pc, pc.Id, 5, 8);
+        Assert.Equal(35, pc.CurrentHitPoints);                                          // 5 x 2 healed
+        HitPoints.Damage(w, pc, pc.Id, 5, 16);
+        Assert.Equal(30, pc.CurrentHitPoints);                                          // another type still hurts
+        w.Module.Locals.Ints["OW_RULES_CLASSIC"] = 1;
+        HitPoints.Damage(w, pc, pc.Id, 5, 8);
+        Assert.Equal(25, pc.CurrentHitPoints);
+    }
+
     static Creature Caster(World w, int spell)
     {
         var c = new Creature();
