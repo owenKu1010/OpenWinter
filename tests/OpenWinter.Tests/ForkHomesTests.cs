@@ -30,6 +30,9 @@ public class ForkHomesTests : IDisposable
     readonly string _root = Path.Combine(Path.GetTempPath(), "openwinter-home-" + Guid.NewGuid().ToString("N"));
     readonly List<World> _worlds = new();
 
+    /// <summary>Whether the module file has been written: a second world reuses it rather than rewriting it.</summary>
+    bool _moduleWritten;
+
     public void Dispose()
     {
         foreach (var w in _worlds) w.System<PersistenceSystem>().Dispose();
@@ -48,9 +51,13 @@ public class ForkHomesTests : IDisposable
     /// <summary>A module with an entry area, the area homes are copied from and one piece of furniture.</summary>
     World NewWorld()
     {
-        Directory.CreateDirectory(Path.Combine(_root, "modules"));
         string module = Path.Combine(_root, "modules", "homes.mod");
-        File.WriteAllBytes(module, Erf.Write([
+        // The module file is written once and then kept open by every world that loads it, so a test that wants a
+        // second world (a restart) shares this one instead of writing over it.
+        if (!_moduleWritten)
+        {
+            Directory.CreateDirectory(Path.Combine(_root, "modules"));
+            File.WriteAllBytes(module, Erf.Write([
             new ErfEntry("module", ResType.Ifo, Gff.Write(ModuleInfo(), "IFO ")),
             new ErfEntry(Start, ResType.Are, Gff.Write(AreaGff(Start), "ARE ")),
             new ErfEntry(Start, ResType.Git, Gff.Write(new GffStruct(), "GIT ")),
@@ -58,7 +65,9 @@ public class ForkHomesTests : IDisposable
             new ErfEntry(HomeArea, ResType.Git, Gff.Write(HomeGit(), "GIT ")),
             new ErfEntry(Chair, ResType.Uti, Gff.Write(ChairItem(), "UTI ")),
             new ErfEntry(Chair, ResType.Utp, Gff.Write(ChairPlaceable(), "UTP ")),
-        ], "MOD "));
+            ], "MOD "));
+            _moduleWritten = true;
+        }
         var world = new World(ResMan.ForModule(new GamePaths(_root, _root), module));
         _worlds.Add(world);
         // No nwscript.nss without a game installation: the world runs with no scripts, which is all a home needs.
@@ -247,6 +256,31 @@ public class ForkHomesTests : IDisposable
         for (int i = 0; i < (int)ForkHomesSystem.Interval + 1; i++) upkeep.Step(1f);
 
         Assert.True(home.IsDestroyed, "the upkeep pass never closed a home nobody was in");
+    }
+
+    [Fact]
+    public void AHomeSavedByOneWorldComesBackWithItsFurnitureInTheNext()
+    {
+        var first = NewWorld();
+        var pc = Player(first, "hero");
+        var home = ForkHomes.Enter(first, pc)!;
+        var item = ChairInPack(first, pc);
+        first.Jump(pc, new Location(home.Id, new Vector3(7, 5, 0), 0));
+        Assert.True(ForkHomes.Furnish(first, pc, item));
+        ForkHomes.Save(first, pc, home);
+
+        // A restart is a second world reading the folder the first one wrote into, with nothing shared in memory: the
+        // save is a serialised area, so this is the whole of what survives a server going down.
+        var next = NewWorld();
+        var again = Player(next, "hero");
+        var back = ForkHomes.Enter(next, again);
+
+        Assert.NotNull(back);
+        Assert.NotSame(home, back);
+        var chair = Assert.Single(back!.Objects.OfType<Placeable>(),
+            p => p.Tag.Equals(ForkHomes.FurnishTag + "chair", StringComparison.OrdinalIgnoreCase));
+        Assert.True(MathF.Abs(chair.Position.X - 7f) < 0.01f, $"came back at x={chair.Position.X}");
+        Assert.True(MathF.Abs(chair.Position.Y - 5f) < 0.01f, $"came back at y={chair.Position.Y}");
     }
 
     [Fact]
