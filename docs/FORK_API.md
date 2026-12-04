@@ -1528,9 +1528,9 @@ ow_inc 的 OW_NegativeLevel(目标, 等级数, 强韧 DC, 来源)（编号 216�
 
 - 碾压（Kind=Crush，Shape 缺省 Body）：龙占的空间里、体型比龙小 TargetSmallerBy 级以上、不是友方的生物，各做一次反射（DC＝吐息 DC）。失败的被压制（龙抓着它，擒抱状态），当下受 Dice＋StrMult×力量调整值的钝击伤害，之后只要压制没断，每轮再受一次。龙保持压制就是一般擒抱（压制每轮要靠擒抱检定续）；龙离开（超出触及）、放手或被挣脱就断。龙跳起或飞行落下的动作引擎不管，由脚本带过去。
 - 扫尾（Kind=TailSweep，Shape=Semicircle）：以龙占用空间边缘中点为圆心、朝外的半圆（缺省朝龙身后，传了朝向物件就朝那边），范围内小 TargetSmallerBy 级以上的生物受伤害，反射过了减半；不抓人。
-- 吐息 DC：`Breath`＝10＋龙族生命骰（龙种族职业等级，没有就总等级）一半＋体质调整值；生物整数 `OW_BREATH_DC` 大于 0 就用它。
+- 吐息 DC：`Breath`＝10＋龙族生命骰（龙种族职业等级，没有就总等级）一半＋体质调整值；生物整数 OW_BREATH_DC 大于 0 就用它。
 - 书上的伤害表（MM p.70）与取向：碾压 超大型 2d8、巨型 4d6、超巨型 4d8；扫尾 巨型 2d6、超巨型 2d8；尾巴拍击 大型 1d8、超大型 2d6、巨型 2d8、超巨型 4d6。碾压与扫尾不在天生攻击阶梯上，要用 Dice 的体型表写。
-- 啮咬视为擒抱：`fork_grab` 的列填 Weapon（啮咬的 BaseItem）与 KeepBreath＝1；擒抱中吐息、类法术用 `OW_GrappleBreath(生物, DC)` 问。
+- 啮咬视为擒抱：fork_grab 的列填 Weapon（啮咬的 BaseItem）与 KeepBreath＝1；擒抱中吐息、类法术用 OW_GrappleBreath(生物, DC) 问。
 
 ### 种族的能量免疫与易伤
 
@@ -1760,6 +1760,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_FORM_ADD` `OW_FORM_STR` `OW_FORM_DEX` `OW_FORM_CON` | 变形在自身属性上加值 |
 | `OW_MIGHTY` | 额外骰数，用掉即清 |
 | `OW_GRAB` | 1＝天生武器命中后自动擒抱较小的生物（PnP 且有擒抱资料时走新的擒抱：免接触、免借机，照 `fork_grab` 的缺省值） |
+| `OW_BREATH_DC` | 生物，整数：大于 0 就当作龙的吐息 DC（碾压、扫尾的 DC 取 Breath 时用它；没有就是 10＋龙族生命骰一半＋体质调整值，需求 403） |
 | `OW_GRAB_OFF` | 1＝这个生物命中后不自动抓（玩家或脚本关掉精通擒拿） |
 | `OW_GRAB_HOLD` | 1＝`fork_grab` 里 HoldOnly 为 2 的列改用「只用命中的肢体抓」（检定 −20、自己不算被擒抱）；没设就照一般擒抱 |
 | `OW_CONSTRICT` | 生物字符串：缠勒伤害骰（如 `1d8`、`2d6`，同 fork_grab 的 Constrict）。只给本来就会擒拿的生物（OW_GRAB＝1 或有 fork_grab 列），盖过列上的缠勒；擒抱成功当下与之后每次擒抱伤害成功都加这份钝击伤害（至少 1）。写法不对当没设；已经抓住的那次擒抱照开始时的值。只在 PnP 擒抱 |
