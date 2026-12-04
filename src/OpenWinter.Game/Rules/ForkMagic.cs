@@ -34,7 +34,7 @@ public static partial class CreatureRules
             if (t.Get(r, "Caster") is { Length: > 0 } needed && !CasterLooksLike(w, versus, needed)) continue;
             if (t.GetInt(r, "CasterRace", -1) is >= 0 and var casterRace && CasterOf(w, versus)?.Race != casterRace) continue;
             if (t.GetInt(r, "Save", 0) is > 0 and var only && only != save) continue;
-            if (!SpellMatches(w, kind == MagicCasterLevel ? c : null, t, r, spell)) continue;
+            if (!SpellMatches(w, kind is MagicCasterLevel or MagicDc or MagicDuration ? c : null, t, r, spell)) continue;
             int bonus = t.GetInt(r, "Bonus", 0);
             if (bonus == 0 && t.Get(r, "Local") is { Length: > 0 } local) bonus = c.Locals.Ints.GetValueOrDefault(local);
             // PerLevels: one more for every so many levels of the character (an elemental-blooded race's +1 per five)
@@ -139,7 +139,7 @@ public static partial class CreatureRules
     static bool SpellMatches(World w, Creature? caster, Aurora.Formats.TwoDA t, int row, int spell)
     {
         string school = t.Get(row, "School");
-        if (school.Length > 0) return w.Resources.TwoDA("spells").Get(spell, "School").Equals(school, StringComparison.OrdinalIgnoreCase);
+        if (school.Length > 0) return Spells.SpellTable.SchoolLetter(w, spell, caster).Equals(school, StringComparison.OrdinalIgnoreCase);
         var spells = w.Resources.TwoDA("prc_spells");
         int descriptor = Hex(t.Get(row, "Descriptor"));
         if (descriptor != 0)

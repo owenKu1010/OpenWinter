@@ -105,6 +105,28 @@ public static class SpellTable
     /// <summary>SPELL_SCHOOL_* of a spell (School column letter).</summary>
     public static int School(World w, int spell) => SchoolOfLetter(Get(w, spell, "School"));
 
+    /// <summary>fork_spellschool.2da (E67): Spell, School (the letter), Feat (optional): the spell counts as that school, for a caster with the feat, or for everyone without a Feat.</summary>
+    public const string SchoolTable = "fork_spellschool";
+
+    /// <summary>The school letter of a spell as this caster casts it: spells.2da's, or a fork_spellschool row's (the first the caster qualifies for).</summary>
+    public static string SchoolLetter(World w, int spell, GameObject? caster)
+    {
+        string letter = Get(w, spell, "School");
+        if (spell < 0 || w.Module.Locals.Ints.GetValueOrDefault(Skills.SkillSystem.ClassicRulesVariable) != 0) return letter;
+        var t = w.Resources.TwoDA(SchoolTable);
+        for (int r = 0; r < t.RowCount; r++)
+        {
+            if (t.GetInt(r, "Spell", -1) != spell || t.Get(r, "School").Trim() is not { Length: > 0 } to || to == "****") continue;
+            int feat = t.GetInt(r, "Feat", -1);
+            if (feat >= 0 && !(caster is Creature c && CreatureRules.HasFeat(w, c, feat, ignoreUses: true))) continue;
+            return to;
+        }
+        return letter;
+    }
+
+    /// <summary>SPELL_SCHOOL_* of a spell as this caster casts it (<see cref="SchoolLetter"/>).</summary>
+    public static int School(World w, int spell, GameObject? caster) => SchoolOfLetter(SchoolLetter(w, spell, caster));
+
     public static int SchoolOfLetter(string letter) => letter.ToUpperInvariant() switch
     {
         "A" => SchoolAbjuration,

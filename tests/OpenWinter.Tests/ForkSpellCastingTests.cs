@@ -56,6 +56,29 @@ public class ForkSpellCastingTests
         Assert.Equal(0, CreatureRules.ForkSpellAc(w, c));
     }
 
+    [Fact]
+    public void ASpellCountsAsAnotherSchoolForACasterWithTheFeat()
+    {
+        var w = Make("    Feat Kind School Bonus\n0   3 DC V 4\n");
+        var src = new MemorySource("fork spellschool");
+        src.Set(ResKey.Of(SpellTable.SchoolTable, ResType.TwoDA), Encoding.UTF8.GetBytes("2DA V2.0\n\n   Spell School Feat\n0  1 V 3\n1  2 N ****\n".Replace("\n", "\r\n")));
+        w.Resources.AddFirst(src);
+        w.Resources.ClearCaches();
+        var c = new Creature();
+        Assert.Equal("I", SpellTable.SchoolLetter(w, Illusion, c));
+        Assert.Equal(SpellTable.SchoolIllusion, SpellTable.School(w, Illusion, c));
+        Assert.Equal("N", SpellTable.SchoolLetter(w, Fireball, c));                       // no feat column: for everyone
+        Assert.Equal("N", SpellTable.SchoolLetter(w, Fireball, null));
+        c.Feats.Add(FeatIllusionist);
+        Assert.Equal(SpellTable.SchoolEvocation, SpellTable.School(w, Illusion, c));
+        Assert.Equal("I", SpellTable.SchoolLetter(w, Illusion, null));
+        // an evocation now: the DC row for evocation counts
+        c.LastSpell = new SpellCastInfo { SpellId = Illusion };
+        Assert.Equal(10 + 2 + 4, CreatureRules.SpellSaveDC(w, c));
+        w.Module.Locals.Ints["OW_RULES_CLASSIC"] = 1;
+        Assert.Equal("I", SpellTable.SchoolLetter(w, Illusion, c));
+    }
+
     static Creature Caster(World w, int spell)
     {
         var c = new Creature();

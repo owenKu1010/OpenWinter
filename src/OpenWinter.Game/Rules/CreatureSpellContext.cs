@@ -21,7 +21,7 @@ public static partial class CreatureRules
     /// <summary>Spell Focus bonus to a spell's save DC for a caster (best of focus / greater / epic): +1, +2 and +3
     /// by the 3.5 rules, whatever the module's ruleset.2da says; with the classic rules or the 3.0 ones, ruleset.2da's +2, +4 and +6.</summary>
     public static int SpellFocusBonus(World w, Creature c, int spell) =>
-        SchoolFocus.TryGetValue(w.Resources.TwoDA("spells").Get(spell, "School"), out var f) ? FocusBonus(w, c, f) : 0;
+        SchoolFocus.TryGetValue(Spells.SpellTable.SchoolLetter(w, spell, c), out var f) ? FocusBonus(w, c, f) : 0;
 
     static int FocusBonus(World w, Creature c, (int Focus, int Greater, int Epic) f)
     {

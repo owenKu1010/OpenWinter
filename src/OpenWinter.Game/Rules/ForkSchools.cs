@@ -56,7 +56,7 @@ public static class ForkSchools
     static bool Banned(World w, Creature c, int cls, int spell, bool casting)
     {
         if (cls < 0) return false;
-        int school = SpellTable.School(w, spell);
+        int school = SpellTable.School(w, spell, c);
         if (school <= 0) return false;
         if (Pnp(w) && c.Classes.FirstOrDefault(x => x.Class == cls)?.Barred.Contains(school) == true) return true;
         var table = w.Resources.TwoDA("fork_banschool");
@@ -86,11 +86,11 @@ public static class ForkSchools
     public static bool FitsSpecialistSlots(World w, Creature c, int classIndex, int level, int slot, int spell)
     {
         var cc = c.Classes[classIndex];
-        if (SpecialistSlots(w, c, cc.Class) == 0 || SpellTable.School(w, spell) == cc.School) return true;
+        if (SpecialistSlots(w, c, cc.Class) == 0 || SpellTable.School(w, spell, c) == cc.School) return true;
         int others = 0;
         var list = cc.Memorized[level];
         for (int i = 0; i < list.Count; i++)
-            if (i != slot && list[i].Item1 >= 0 && !c.DomainSlots.Contains((classIndex, level, i)) && SpellTable.School(w, list[i].Item1) != cc.School)
+            if (i != slot && list[i].Item1 >= 0 && !c.DomainSlots.Contains((classIndex, level, i)) && SpellTable.School(w, list[i].Item1, c) != cc.School)
                 others++;
         return others < CreatureRules.SpellSlots(w, c, cc.Class, level) - 1;
     }
