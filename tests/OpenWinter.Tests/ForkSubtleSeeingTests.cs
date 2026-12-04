@@ -3,6 +3,7 @@ using OpenWinter.Game;
 using OpenWinter.Game.Combat;
 using OpenWinter.Game.Objects;
 using OpenWinter.Game.Rules;
+using OpenWinter.Game.Scripting;
 using Xunit;
 
 namespace OpenWinter.Tests;
