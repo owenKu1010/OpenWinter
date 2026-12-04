@@ -101,7 +101,7 @@ public static partial class CreatureRules
 
     /// <summary>The ground of the creature's area as it can move over it.</summary>
     public static Walkmesh GroundFor(World world, Creature c) =>
-        ForkPlaneLayer.Of(world, c) == ForkPlaneLayer.Ethereal || Combat.ForkIncorporeal.Passes(world, c) ? ForkPlaneLayer.EtherealGround(world, c.Area!) :   // 接口 330, 165
+        ForkPlaneLayer.CrossesWalls(world, c) ? ForkPlaneLayer.EtherealGround(world, c.Area!) :   // 接口 330
         IsBurrowing(c) ? c.Area!.Walkmesh.Burrowing : Climbs(world, c) ? c.Area!.Walkmesh.Climbing :
         IsFlying(c) ? c.Area!.Walkmesh.Flying : ForkWaterWalk.Crosses(world, c) ? c.Area!.Walkmesh.Swimming : c.Area!.Walkmesh;
 

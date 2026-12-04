@@ -196,6 +196,7 @@ public sealed class NuiService : IWorldSystem
     {
         player = Holder(player, token);
         if (Get(player, token) is not { } w) return;
+        if (w.Id == Rules.ForkFocusShop.WindowId) Rules.ForkFocusShop.Clicked(_world, player, eventType, element);
         if (w.Id == Combat.ForkFavoredEnemy.WindowId) Combat.ForkFavoredEnemy.Clicked(_world, player, eventType, element);
         if (w.Id == Combat.ForkTurning.WindowId) Combat.ForkTurning.Clicked(_world, player, eventType, element);
         if (w.Id == Skills.ForkSurvival.WindowId) Skills.ForkSurvival.Clicked(_world, player, eventType, element);

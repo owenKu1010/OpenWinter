@@ -162,7 +162,9 @@ public static partial class CreatureRules
     public static bool IsClimbing(World w, Creature c) =>
         c.Area is { } area && Climbs(w, c) && !IsBurrowing(c) && !IsFlying(c)
         && area.Walkmesh.GroundHeight(c.Position.X, c.Position.Y, c.Position.Z) == null
-        && area.Walkmesh.GroundHeight(c.Position.X, c.Position.Y, c.Position.Z, noPlaceables: true) == null      // standing inside a placeable's footprint is not a rock face
+        // Standing inside a placeable's or door's footprint is not a rock face: the climbing view ignores footprints, so
+        // without this a player put there rolled Climb checks (random, a quarter speed or none) to walk out of a desk.
+        && area.Walkmesh.GroundHeight(c.Position.X, c.Position.Y, c.Position.Z, noPlaceables: true, ignoreClosedDoors: true) == null
         && area.Walkmesh.Swimming.GroundHeight(c.Position.X, c.Position.Y, c.Position.Z) == null      // deep water is swum, not climbed
         && area.Walkmesh.Climbing.GroundHeight(c.Position.X, c.Position.Y, c.Position.Z) != null;
 

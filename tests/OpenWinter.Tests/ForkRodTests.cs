@@ -1,0 +1,120 @@
+using OpenWinter.Game;
+using OpenWinter.Game.Objects;
+using OpenWinter.Game.Rules;
+using OpenWinter.Game.Scripting;
+using Xunit;
+
+namespace OpenWinter.Tests;
+
+/// <summary>Rods (request 397): the fork_rod table the engine has of its own, and the metamagic rods.</summary>
+public class ForkRodTests
+{
+    const int Fireball = 58, Empower = 1, Maximize = 4;
+
+    static (ModuleTransitionTests.Fixture F, Creature Pc, World W) Setup()
+    {
+        var f = new ModuleTransitionTests.Fixture();
+        var (session, _) = f.Join("Rod");
+        return (f, session.Creature!, f.Server.World);
+    }
+
+    static int RowOf(World w, string key)
+    {
+        var t = w.Resources.TwoDA(ForkRods.Table);
+        for (int r = 0; r < t.RowCount; r++) if (t.Get(r, "Key") == key) return r;
+        return -1;
+    }
+
+    /// <summary>A rod as K2 makes it: a blank base item 44, the table's properties, the row + 1 in OW_ROD.</summary>
+    static Item MakeRod(World w, Creature pc, string key)
+    {
+        int row = RowOf(w, key);
+        Assert.True(row >= 0, key);
+        var t = w.Resources.TwoDA(ForkRods.Table);
+        var rod = w.Inventory.CreateOn("nw_wmgrd002", pc, 1, "")!;
+        rod.Properties.Clear();
+        foreach (var text in t.Get(row, "Props").Split(';', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var v = text.Split(',').Select(int.Parse).ToArray();
+            rod.Properties.Add(new ItemProperty { Type = v[0], SubType = v[1], CostTable = v[2], CostTableValue = v[3], Param1 = v[4], Param1Value = v[5], OnItem = true });
+        }
+        rod.Locals.Ints[ForkRods.Local] = row + 1;
+        return rod;
+    }
+
+    [DataFact]
+    public void TheTableHasTheBooksRodsWithTheirPricesAndLevels()
+    {
+        var (fx, _, w) = Setup(); using var _ = fx;
+        var t = w.Resources.TwoDA(ForkRods.Table);
+        Assert.Equal(33, t.RowCount);
+        int r = RowOf(w, "LesserMetaEmpower");
+        Assert.Equal(0, r);
+        Assert.Equal(9000, t.GetInt(r, "Price", 0));
+        Assert.Equal(17, t.GetInt(r, "CasterLevel", 0));
+        Assert.Equal(3, t.GetInt(r, "MaxLevel", 0));
+        Assert.Equal(11, t.GetInt(r, "Feats", -1));                            // Empower Spell
+        Assert.Equal(32500, t.GetInt(RowOf(w, "MetaEmpower"), "Price", 0));
+        Assert.Equal(6, t.GetInt(RowOf(w, "MetaEmpower"), "MaxLevel", 0));
+        Assert.Equal(170000, t.GetInt(RowOf(w, "GreaterMetaQuicken"), "Price", 0));
+        Assert.Equal(9, t.GetInt(RowOf(w, "GreaterMetaQuicken"), "MaxLevel", 0));
+        Assert.Equal(ForkMetaMagic.EnergyMeta(4), t.GetInt(RowOf(w, "MetaFire"), "Meta", 0));
+        Assert.Equal(15, int.Parse(t.Get(r, "Props").Split(',')[0]));           // Cast Spell: the Unique Power, to be used
+        Assert.True(ForkRods.UniquePowerRow(w.Resources) >= 0);
+    }
+
+    [DataFact]
+    public void AModulesOwnTableWins()
+    {
+        var (fx, _, w) = Setup(); using var _ = fx;
+        var source = new OpenWinter.Game.Persistence.MemorySource("own rods");
+        source.Set(OpenWinter.Aurora.Resources.ResKey.Of(ForkRods.Table, OpenWinter.Aurora.Resources.ResType.TwoDA),
+            System.Text.Encoding.ASCII.GetBytes("2DA V2.0\n\n Key Name Price\n0 Mine Mine 5\n"));
+        w.Resources.AddFirst(source);
+        w.Resources.ClearCaches();
+        Assert.Equal(1, w.Resources.TwoDA(ForkRods.Table).RowCount);
+    }
+
+    [DataFact]
+    public void AUsedMetamagicRodGivesTheNextLowEnoughSpellItsMetamagicOnce()
+    {
+        var (fx, pc, w) = Setup(); using var _ = fx;
+        var rod = MakeRod(w, pc, "LesserMetaEmpower");
+        var prop = rod.Properties[0];
+        Assert.Equal(0, ForkMetaMagic.PendingSudden(w, pc, Fireball, 0, 3));
+        Assert.True(w.Inventory.UseItemProperty(pc, rod, prop, pc.Id, pc.Location, decrement: true));
+        Assert.Equal(2, prop.UsesPerDay);                                          // three uses a day
+        Assert.Equal(0, ForkMetaMagic.PendingSudden(w, pc, Fireball, 0, 4));        // a lesser rod: spells to level 3
+        Assert.Equal(Empower, ForkMetaMagic.PendingSudden(w, pc, Fireball, 0, 3));
+        Assert.Equal(0, ForkMetaMagic.PendingSudden(w, pc, Fireball, Empower, 3));  // the slot has it already
+        Assert.Equal(Empower, ForkMetaMagic.TakeSudden(w, pc, Fireball, 0, 3));
+        Assert.Equal(0, ForkMetaMagic.PendingSudden(w, pc, Fireball, 0, 3));       // used up
+    }
+
+    [DataFact]
+    public void OnlyOneRodAtATimeAndAFailedUseSpendsNothing()
+    {
+        var (fx, pc, w) = Setup(); using var _ = fx;
+        var a = MakeRod(w, pc, "MetaMaximize");
+        var b = MakeRod(w, pc, "MetaEmpower");
+        Assert.True(w.Inventory.UseItemProperty(pc, a, a.Properties[0], pc.Id, pc.Location, decrement: true));
+        Assert.False(w.Inventory.UseItemProperty(pc, b, b.Properties[0], pc.Id, pc.Location, decrement: true));
+        Assert.True(b.Properties[0].UsesPerDay >= 3);
+        Assert.Equal(Maximize, pc.Locals.Ints[ForkRods.MetaLocal]);
+    }
+
+    [DataFact]
+    public void ARodLapsesAndTheClassicRulesHaveNone()
+    {
+        var (fx, pc, w) = Setup(); using var _ = fx;
+        var rod = MakeRod(w, pc, "GreaterMetaMaximize");
+        Assert.True(w.Inventory.UseItemProperty(pc, rod, rod.Properties[0], pc.Id, pc.Location, decrement: true));
+        Assert.Equal(Maximize, ForkMetaMagic.PendingSudden(w, pc, Fireball, 0, 9));
+        pc.Locals.Ints[ForkRods.UntilLocal] = (int)w.Time - 1;
+        Assert.Equal(0, ForkMetaMagic.PendingSudden(w, pc, Fireball, 0, 9));
+        Assert.False(pc.Locals.Ints.ContainsKey(ForkRods.MetaLocal));
+        w.Module.Locals.Ints["OW_RULES_CLASSIC"] = 1;
+        var again = MakeRod(w, pc, "MetaEmpower");
+        Assert.False(w.Inventory.UseItemProperty(pc, again, again.Properties[0], pc.Id, pc.Location, decrement: true));
+    }
+}

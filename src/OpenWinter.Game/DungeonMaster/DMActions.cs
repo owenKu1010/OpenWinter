@@ -393,7 +393,13 @@ public static class DMActions
         if (w.Output is not GameServer server) return;
         var k = w.Clock;
         var msg = new TimeMessage { Hour = k.Hour, Minute = k.Minute, Second = k.Second, MinutesPerHour = k.MinutesPerHour, DawnHour = k.DawnHour, DuskHour = k.DuskHour }.Write();
-        foreach (var session in server.Sessions) if (session.Area != null) session.Send(msg);
+        foreach (var session in server.Sessions)
+            if (session.Area != null)
+            {
+                session.Send(msg);
+                // The time message has no pause field: a client that stops its own clock listens for this (request 388).
+                if (session.Creature != null) w.Output?.Notify("clock-paused", session.Creature, new { paused = w.Clock.Paused }, session.Creature);
+            }
     }
 
     /// <summary>How fast the calendar runs: <paramref name="minutesPerHour"/> real minutes to a game hour (1 or more), 0 stops it, -1 asks nothing.</summary>

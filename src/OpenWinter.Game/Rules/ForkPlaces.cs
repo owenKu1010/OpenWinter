@@ -18,7 +18,8 @@ public static class ForkPlaces
     public const string LocalCount = "OW_PLACES", LocalPrefix = "OW_PLACE_", LocalPick = "OW_PLACE_PICK", LocalAuto = "OW_PLACES_AUTO";
     public const int Most = 200;
 
-    public readonly record struct Place(string Area, Vector3 Position, float Facing, string Name);
+    /// <summary>Familiarity: how well the creature knows the place (ForkTeleport: 0 very familiar ... 3 viewed once); 0 when not stated.</summary>
+    public readonly record struct Place(string Area, Vector3 Position, float Facing, string Name, int Familiarity = 0);
 
     public static List<Place> List(Creature c)
     {
@@ -26,9 +27,11 @@ public static class ForkPlaces
         int count = Math.Clamp(c.Locals.Ints.GetValueOrDefault(LocalCount), 0, Most);
         for (int i = 0; i < count; i++)
         {
-            string[] bits = c.Locals.Strings.GetValueOrDefault(LocalPrefix + i, "").Split('|', 6);
+            // area|x|y|z|facing|name, or area|x|y|z|facing|familiarity|name when the familiarity is not 0
+            string[] bits = c.Locals.Strings.GetValueOrDefault(LocalPrefix + i, "").Split('|', 7);
             if (bits.Length < 6) continue;
-            list.Add(new Place(bits[0], new Vector3(F(bits[1]), F(bits[2]), F(bits[3])), F(bits[4]), bits[5]));
+            bool fam = bits.Length == 7;
+            list.Add(new Place(bits[0], new Vector3(F(bits[1]), F(bits[2]), F(bits[3])), F(bits[4]), bits[fam ? 6 : 5], fam ? Math.Clamp((int)F(bits[5]), 0, 3) : 0));
         }
         return list;
     }
@@ -44,7 +47,7 @@ public static class ForkPlaces
             if (i < list.Count)
             {
                 var p = list[i];
-                c.Locals.Strings[LocalPrefix + i] = $"{p.Area}|{S(p.Position.X)}|{S(p.Position.Y)}|{S(p.Position.Z)}|{S(p.Facing)}|{p.Name}";
+                c.Locals.Strings[LocalPrefix + i] = $"{p.Area}|{S(p.Position.X)}|{S(p.Position.Y)}|{S(p.Position.Z)}|{S(p.Facing)}|{(p.Familiarity > 0 ? p.Familiarity + "|" : "")}{p.Name}";
             }
             else c.Locals.Strings.Remove(LocalPrefix + i);
             c.Locals.Touch(LocalPrefix + i);
@@ -54,19 +57,28 @@ public static class ForkPlaces
     }
 
     /// <summary>Notes a place under a name (a place of the same name is replaced). Its index, or -1 for a spot in no area.</summary>
-    public static int Add(World w, Creature c, string name, Location at)
+    public static int Add(World w, Creature c, string name, Location at, int familiarity = 0)
     {
         if (w.Get(at.Area) is not Areas.Area area) return -1;
         name = name.Replace('|', '/').Trim();
         if (name.Length == 0) name = area.DisplayName(w.Resources.Talk);
         var list = List(c);
-        var place = new Place(area.ResRef, at.Position, at.FacingDegrees, name);
+        var place = new Place(area.ResRef, at.Position, at.FacingDegrees, name, Math.Clamp(familiarity, 0, 3));
         int i = list.FindIndex(p => p.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
         if (i >= 0) list[i] = place;
         else if (list.Count >= Most) return -1;
         else { list.Add(place); i = list.Count - 1; }
         Store(c, list);
         return i;
+    }
+
+    /// <summary>How well the creature knows a place (-1 when there is none); sets it first when <paramref name="set"/> is 0 or more (clamped to 0–3).</summary>
+    public static int Familiarity(Creature c, int index, int set = -1)
+    {
+        var list = List(c);
+        if (index < 0 || index >= list.Count) return -1;
+        if (set >= 0) { list[index] = list[index] with { Familiarity = Math.Clamp(set, 0, 3) }; Store(c, list); }
+        return list[index].Familiarity;
     }
 
     public static bool Remove(Creature c, int index)

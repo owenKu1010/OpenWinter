@@ -14,6 +14,7 @@ using Scene = OpenWinter.Tests.ForkManeuversTests.Scene;
 namespace OpenWinter.Tests;
 
 /// <summary>The combat interfaces other lines asked for: reach weapons, a blade beside a shooter, loading a crossbow, ...</summary>
+[Collection("Static rule toggles")]
 public class ForkCombatApiTests
 {
     const int ShortSword = 0, Longsword = 1, HeavyCrossbow = 6, LightCrossbow = 7, Halberd = 10, Bolt = 25, Whip = 111, Chain = 300;
@@ -987,31 +988,6 @@ public class ForkCombatApiTests
         Assert.Same(ghost.Area.Walkmesh.Ethereal, CreatureRules.GroundFor(s.W, ghost));
         s.Classic();
         Assert.NotSame(ghost.Area.Walkmesh.Ethereal, CreatureRules.GroundFor(s.W, ghost));
-    }
-
-    [DataFact]
-    public void ADancingWeaponFightsOnItsOwnForFourRoundsAndComesBack()
-    {
-        using var s = new Scene();
-        var foe = s.Foe(2f, 0);
-        s.Pc.Feats.Add(45);                                                                    // martial weapon proficiency: it can be wielded again
-        var sword = s.Give(s.Pc, EquipSlot.RightHand, s.Make(Longsword));
-        Assert.Equal(CombatSystem.DanceNoWeapon, s.Combat.StartDance(s.Pc));                  // an ordinary sword
-        sword.Locals.Ints[CombatSystem.DancingLocal] = 1;
-        Assert.Equal(CombatSystem.DanceStarted, s.Combat.StartDance(s.Pc));
-        Assert.False(s.Pc.Equipment.ContainsKey(EquipSlot.RightHand));                        // out of the hand
-        Assert.Equal(CombatSystem.DanceBusy, s.Combat.StartDance(s.Pc));
-        int hp = HitPoints.Current(foe);
-        s.Roll(Enumerable.Repeat(20, 60).ToArray());
-        for (int round = 0; round < CombatSystem.Rounds; round++)
-        {
-            Assert.True(CombatSystem.Dancing(s.Pc));
-            s.Combat.DanceRound(s.Pc);
-        }
-        Assert.False(CombatSystem.Dancing(s.Pc));
-        Assert.True(HitPoints.Current(foe) < hp);                                             // it struck
-        Assert.Equal(s.Pc.Id, sword.Possessor);                                               // it is with its owner again
-        Assert.Equal(sword, s.Pc.Equipment.GetValueOrDefault(EquipSlot.RightHand));          // and flew back into the hand
     }
 
     [DataFact]

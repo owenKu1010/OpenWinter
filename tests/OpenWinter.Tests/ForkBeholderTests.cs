@@ -203,6 +203,12 @@ public class ForkBeholderTests
         Table(w, ForkBeholder.HandTable, $"   Label BaseItem\n0 Sword {Shortsword}\n");
         Assert.True(ForkBeholder.HandsMayUse(w, pc, new Item { BaseItem = Shortsword }));
         Assert.False(ForkBeholder.HandsMayUse(w, pc, new Item { BaseItem = Wand }));
+        // The no-hands rule asks the arcane hands by itself (request 187): the hook is wired by default.
+        Table(w, ForkBeholder.HandTable, "   Label BaseItem\n");
+        pc.Locals.Ints[ForkNoHands.Local] = 1;
+        Assert.True(ForkNoHands.MayUse(w, pc, new Item { BaseItem = Wand }));
+        Cells(w, "classes", (Sorcerer, "ForkArcaneHands", "0"));
+        Assert.False(ForkNoHands.MayUse(w, pc, new Item { BaseItem = Wand }));
     }
 
     [DataFact]

@@ -436,11 +436,12 @@ public class DungeonMasterTests
         // 389
         Do(new { action = "give-item", target = npc.Id, resref = "nw_it_mpotion001", count = 3 });
         Assert.Equal(3, world.Inventory.Items(npc).Where(i => i.ResRef == "nw_it_mpotion001").Sum(i => i.StackSize));
-        var at = avatar.Position + new Vector3(3, 3, 0);
+        var at = avatar.Position + new Vector3(0, 1.5f, 0);                                       // on the walkmesh: 3,3 off the start is outside the area's ground
         Do(new { action = "copy", target = npc.Id, pos = new[] { at.X, at.Y, at.Z } });
         var copy = Assert.Single(world.ByTag("dmedit1").OfType<Creature>(), c => c != npc);
         Assert.Equal("hi", copy.Locals.Strings["b"]);
         var alicePc = world.Get<Creature>(alice.Me)!;
+        Assert.NotNull(area.Walkmesh.HighestGround(at.X + 1, at.Y + 1));
         Do(new { action = "jump-to", target = alice.Me, pos = new[] { at.X + 1, at.Y + 1, at.Z } });
         Tick(server, 3, dm, alice);
         Assert.True(Vector3.Distance(alicePc.Position with { Z = 0 }, new Vector3(at.X + 1, at.Y + 1, 0)) < 1f);

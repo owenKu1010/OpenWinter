@@ -5413,6 +5413,18 @@ These mysteries can't all be learnt now.	这些秘术现在不能全部学。
 Your phylactery needs its next stage before you take this level.	要先完成命匣的下一阶段，才能升这一级。
 A lich can't become a Baelnorn.	巫妖不能成为贝诺巫妖。
 A Baelnorn needs caster level 11.	成为贝诺巫妖需要施法者等级 11。
+You cannot cast this spell while grappling.	你在擒抱中，无法施展这个法术。
+You lack the costly components (gold or experience) this spell needs.	你没有这个法术需要的昂贵成分（金币或经验）。
+You lack the focus this spell needs.	你身上没有这个法术需要的法器。
+You lack the spell component pouch (or holy symbol) this spell needs.	你身上没有施法材料包（或圣徽），无法施展有材料成分的法术。
+Only certain celestial creatures can cast this spell.	只有特定的天界生物才能施展这个法术。
+You have ability damage, drain or negative levels (or have broken abstinence), so you cannot cast this spell.	你身上有属性伤害、吸取或负向等级（或破了节制），无法施展这个需要节制的法术。
+New spell components	新法术成分系统
+Spell components by the engine's fork_spellcomp (PHB 3.5): costly materials and XP, focuses, divine focuses, Eschew Materials. Off: PRC8's material components (its own module switch, off unless a module sets it).	按 PHB 3.5 的法术成分：昂贵材料与经验成分、法器、神术法器、施法免材专长。关闭时：改用 PRC8 的材料成分（它自己的模块开关，模块没设就没有成分检查）。
+You lack the gold this spell needs: {0} gp (you have {1}).	你的金币不够施展这个法术：需要 {0} 金币（你有 {1}）。
+You lack the experience this spell needs: {0} XP.	你的经验不够施展这个法术：需要 {0} 点经验（不能因此降级）。
+You need {0} to cast this spell.	施展这个法术需要 {0}。
+On: players and their henchmen need a spell component pouch to cast spells with unpriced material components or focuses, and divine casters their divine focus (a holy symbol, an unholy symbol for the evil, holly and mistletoe for druids and rangers); without them the spell isn't cast and the slot is kept. Monsters and other creatures are not limited. Off: unpriced components are assumed to be at hand.	开：玩家和他们的随从施放有未标价材料成分或器材成分的法术，要带着施法材料包；神术施法者要带着自己的神术法器（圣徽；邪恶者用邪徽；德鲁伊和游侠用冬青与槲寄生）。缺了法术就不施放，法术位留着。怪物和其他生物不受限制。关：未标价的成分当作随手就有。
 New class variants	新职业变体
 Class variants, alternate class features and substitution levels (Unearthed Arcana, the Complete books, the race books): a variant takes the place of some of a class's features, and variants that replace different features stack. Off: the standard classes only.	职业变体、替代职业能力与替换等级（《破译奥秘》、各“完美”系列、种族书）：变体取代职业的部分特性，取代不同特性的变体可以叠加。关闭：只用标准职业。
 Class variants	职业变体
@@ -5824,3 +5836,47 @@ True third-person mode (WASD + mouse look)	真正第三人称模式（WASD + 鼠
 Third-person mode on.	第三人称模式：开
 Third-person mode off.	第三人称模式：关
 Third-person mode keeps the driving camera.	第三人称模式固定使用跟随镜头。
+New moon	新月
+Waxing crescent	娥眉月（渐盈）
+First quarter	上弦月
+Waxing gibbous	盈凸月
+Full moon	满月
+Waning gibbous	亏凸月
+Last quarter	下弦月
+Waning crescent	残月
+Lesser Metamagic Rod: Empower	次级超魔权杖：法术强效
+Metamagic Rod: Empower	超魔权杖：法术强效
+Greater Metamagic Rod: Empower	高等超魔权杖：法术强效
+Lesser Metamagic Rod: Enlarge	次级超魔权杖：法术延远
+Metamagic Rod: Enlarge	超魔权杖：法术延远
+Greater Metamagic Rod: Enlarge	高等超魔权杖：法术延远
+Lesser Metamagic Rod: Extend	次级超魔权杖：法术延时
+Metamagic Rod: Extend	超魔权杖：法术延时
+Greater Metamagic Rod: Extend	高等超魔权杖：法术延时
+Lesser Metamagic Rod: Maximize	次级超魔权杖：法术极效
+Metamagic Rod: Maximize	超魔权杖：法术极效
+Greater Metamagic Rod: Maximize	高等超魔权杖：法术极效
+Lesser Metamagic Rod: Quicken	次级超魔权杖：法术瞬发
+Metamagic Rod: Quicken	超魔权杖：法术瞬发
+Greater Metamagic Rod: Quicken	高等超魔权杖：法术瞬发
+Lesser Metamagic Rod: Silent	次级超魔权杖：法术默发
+Metamagic Rod: Silent	超魔权杖：法术默发
+Greater Metamagic Rod: Silent	高等超魔权杖：法术默发
+Lesser Metamagic Rod: Chaining	次级超魔权杖：法术链发
+Metamagic Rod: Chaining	超魔权杖：法术链发
+Greater Metamagic Rod: Chaining	高等超魔权杖：法术链发
+Lesser Metamagic Rod: Energy Substitution (acid)	次级超魔权杖：能量替换（酸）
+Metamagic Rod: Energy Substitution (acid)	超魔权杖：能量替换（酸）
+Greater Metamagic Rod: Energy Substitution (acid)	高等超魔权杖：能量替换（酸）
+Lesser Metamagic Rod: Energy Substitution (cold)	次级超魔权杖：能量替换（寒冷）
+Metamagic Rod: Energy Substitution (cold)	超魔权杖：能量替换（寒冷）
+Greater Metamagic Rod: Energy Substitution (cold)	高等超魔权杖：能量替换（寒冷）
+Lesser Metamagic Rod: Energy Substitution (electricity)	次级超魔权杖：能量替换（电）
+Metamagic Rod: Energy Substitution (electricity)	超魔权杖：能量替换（电）
+Greater Metamagic Rod: Energy Substitution (electricity)	高等超魔权杖：能量替换（电）
+Lesser Metamagic Rod: Energy Substitution (fire)	次级超魔权杖：能量替换（火）
+Metamagic Rod: Energy Substitution (fire)	超魔权杖：能量替换（火）
+Greater Metamagic Rod: Energy Substitution (fire)	高等超魔权杖：能量替换（火）
+Metamagic rods are for the tabletop rules.	超魔权杖只在桌面规则下使用
+Another metamagic rod is ready; use one at a time.	已有一支超魔权杖待命，一次只能用一支
+The rod is ready: your next spell takes its metamagic.	权杖已就绪：你的下一个法术会套上它的超魔
