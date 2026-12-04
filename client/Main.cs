@@ -637,6 +637,7 @@ public partial class Main : Node3D
         else if (_args.TryGetValue("capture-ui", out var uiDir)) _ = CaptureUi(uiDir);
         else if (_args.TryGetValue("capture-class-panel", out var classPanelDir)) _ = CaptureClassPanel(classPanelDir);
         else if (_args.TryGetValue("capture-moon", out var moonDir)) _ = CaptureMoon(moonDir);
+        else if (_args.TryGetValue("capture-lycan", out var lycanDir)) _ = CaptureLycan(lycanDir);
         else if (_args.TryGetValue("capture-action-queue", out var actionQueueDir)) _ = CaptureActionQueue(actionQueueDir);
         else if (_args.TryGetValue("capture-drop-freeze", out var dropFreezeDir)) _ = CaptureDropFreeze(dropFreezeDir);
         else if (_args.TryGetValue("capture-hotbar-state", out var hotbarStateDir)) _ = CaptureHotbarState(hotbarStateDir);
