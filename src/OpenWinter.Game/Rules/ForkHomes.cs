@@ -450,6 +450,15 @@ public static class ForkHomes
         return true;
     }
 
+    /// <summary>
+    /// The pieces of furniture standing in the player's own home; empty when they are somewhere else. A piece aimed at
+    /// and set down can end up behind the player, so the ring lists them to walk back to.
+    /// </summary>
+    public static List<Placeable> Furniture(World w, Creature c) =>
+        c.Area is { } home && Owns(w, c, home)
+            ? home.ObjectsOf<Placeable>().Where(IsFurniture).ToList()
+            : [];
+
     static PersistenceSystem Saves(World w) => w.System<PersistenceSystem>();
 
     static string Uuid(World w, Creature c) => Saves(w).GetUuid(c);

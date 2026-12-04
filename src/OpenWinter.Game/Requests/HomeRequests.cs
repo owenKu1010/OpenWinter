@@ -85,6 +85,21 @@ static class HomeRequests
         Send(request.World, request.Player);
     }
 
+    /// <summary>What stands in the player's own home (<c>{furniture: [{id, name, x, y, z}]}</c>), listed by the ring.</summary>
+    [ClientRequest("home-furniture")]
+    static void Furniture(Request request)
+    {
+        var talk = request.World.Resources.Talk;
+        var list = new List<object>();
+        foreach (var piece in ForkHomes.Furniture(request.World, request.Player))
+            list.Add(new
+            {
+                id = piece.Id, name = piece.Name.Resolve(talk),
+                x = piece.Position.X, y = piece.Position.Y, z = piece.Position.Z,
+            });
+        request.World.Output?.Notify("home-furniture", request.Player, new { furniture = list }, request.Player);
+    }
+
     /// <summary>
     /// Sets who may visit (0 nobody, 1 the owner's party, 2 anyone) from inside one's own home. An unset home is
     /// closed, so a fresh home starts as the owner's alone.

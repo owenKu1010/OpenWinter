@@ -354,6 +354,24 @@ public class ForkHomesTests : IDisposable
     }
 
     [Fact]
+    public void TheHomeListsTheFurnitureStandingInIt()
+    {
+        var world = NewWorld();
+        var pc = Player(world, "hero");
+        var home = ForkHomes.Enter(world, pc)!;
+        world.Jump(pc, new Location(home.Id, new Vector3(6, 6, 0), 0));
+        Assert.Empty(ForkHomes.Furniture(world, pc));
+
+        Assert.True(ForkHomes.Place(world, pc, ChairInPack(world, pc), new Location(home.Id, new Vector3(8, 5, 0), 0)));
+        var listed = Assert.Single(ForkHomes.Furniture(world, pc));
+        Assert.Equal(8f, listed.Position.X, 3);
+
+        // The list is about the room the player stands in, so it is empty again outside.
+        Assert.True(ForkHomes.Leave(world, pc));
+        Assert.Empty(ForkHomes.Furniture(world, pc));
+    }
+
+    [Fact]
     public void AHomeStartsClosedAndLetsNobodyInUntilItsOwnerOpensIt()
     {
         var world = NewWorld();

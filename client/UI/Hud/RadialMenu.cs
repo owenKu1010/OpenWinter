@@ -137,6 +137,9 @@ public partial class RadialMenu : Control
     /// <summary>The home styles the module offers (area blueprints), and the one this player's home is a copy of.</summary>
     List<string> _homeStyles = [];
     string _homeStyle = "";
+    /// <summary>What stands in the player's home (name and where), sent when the ring asks. Walking over to a piece
+    /// that was set down out of sight is the only way to find it again.</summary>
+    List<(uint Id, string Name, float X, float Y, float Z)> _homeFurniture = [];
     int _tileQuery;
     List<RadialEntry> _tileActions = [];
     int _hover = -1; // wedge index, -2 the centre
@@ -192,6 +195,7 @@ public partial class RadialMenu : Control
         Session.AreaLoaded += Close;
         Session.NotifyReceived += TileActionsReceived;
         Session.NotifyReceived += HomeStateReceived;
+        Session.NotifyReceived += HomeFurnitureReceived;
         TreeExiting += () =>
         {
             Session.DialogReceived -= CloseForDialog;
@@ -199,6 +203,7 @@ public partial class RadialMenu : Control
             Session.AreaLoaded -= Close;
             Session.NotifyReceived -= TileActionsReceived;
             Session.NotifyReceived -= HomeStateReceived;
+            Session.NotifyReceived -= HomeFurnitureReceived;
         };
         TreeExiting += ClearInventoryContext;
         _book.Changed += () => { if (IsOpen) Rebuild(); };
@@ -228,6 +233,7 @@ public partial class RadialMenu : Control
         Preview = [];
         _book.Refresh(target.ObjectId);
         if (self) Session.Request("home-state");
+        if (self && _homeInside) Session.Request("home-furniture");
         if (Session.Content != null && _book.Spells.Count == 0) Session.Request("spellbook");
         _hover = -1;
         _dragging = false;
@@ -501,6 +507,31 @@ public partial class RadialMenu : Control
         _homeAccess = access;
         _homeStyles = styles;
         _homeStyle = style;
+        if (IsOpen) Rebuild();
+    }
+
+    /// <summary>
+    /// What stands in the home, as the server last listed it: name and where. Rebuilding when the ring is open is what
+    /// makes "Furniture" appear as soon as the answer arrives, since the ring asks on opening.
+    /// </summary>
+    void HomeFurnitureReceived(NotifyMessage message)
+    {
+        if (message.Kind != "home-furniture" || message.Subject != Session.ControlledId) return;
+        using var doc = JsonDocument.Parse(message.Json);
+        var list = new List<(uint, string, float, float, float)>();
+        if (doc.RootElement.ValueKind == JsonValueKind.Object
+            && doc.RootElement.TryGetProperty("furniture", out var found) && found.ValueKind == JsonValueKind.Array)
+            foreach (var one in found.EnumerateArray())
+                if (one.ValueKind == JsonValueKind.Object)
+                {
+                    uint id = one.TryGetProperty("id", out var i) ? i.GetUInt32() : 0;
+                    string name = one.TryGetProperty("name", out var n) ? n.GetString() ?? "" : "";
+                    float x = one.TryGetProperty("x", out var px) ? px.GetSingle() : 0f;
+                    float y = one.TryGetProperty("y", out var py) ? py.GetSingle() : 0f;
+                    float z = one.TryGetProperty("z", out var pz) ? pz.GetSingle() : 0f;
+                    list.Add((id, name, x, y, z));
+                }
+        _homeFurniture = list;
         if (IsOpen) Rebuild();
     }
 
@@ -1285,17 +1316,34 @@ public partial class RadialMenu : Control
     /// The setting belongs to the server (requests/HomeRequests.cs); each entry sends the level it wants, and the
     /// ring is rebuilt from the answer, so the level in force reads "As it is now" and cannot be pressed again.
     /// </summary>
-    List<RadialEntry> HomeRing() =>
-    [
-        new RadialEntry
+    List<RadialEntry> HomeRing()
+    {
+        var ring = new List<RadialEntry>
         {
-            Label = "Leave Home", Glyph = "exit", Detail = "Back to where you came in",
-            Act = () => Session.Request("home-leave"),
-        },
-        Door("Open to Nobody", 0, "Only you can be here"),
-        Door("Open to Party", 1, "Your associates may come in"),
-        Door("Open to Anyone", 2, "Any player may come in"),
-    ];
+            new RadialEntry
+            {
+                Label = "Leave Home", Glyph = "exit", Detail = "Back to where you came in",
+                Act = () => Session.Request("home-leave"),
+            },
+            Door("Open to Nobody", 0, "Only you can be here"),
+            Door("Open to Party", 1, "Your associates may come in"),
+            Door("Open to Anyone", 2, "Any player may come in"),
+        };
+        // A piece is aimed at and can land behind the player: the list is how one walks back to it.
+        if (_homeFurniture.Count > 0) ring.Add(Category("Furniture", "chest", FurnitureRing));
+        return ring;
+    }
+
+    List<RadialEntry> FurnitureRing() =>
+        _homeFurniture.Select(piece => new RadialEntry
+        {
+            Label = piece.Name.Length > 0 ? piece.Name : "Furniture", Glyph = "chest",
+            Detail = "Walk over to it",
+            Act = () => Session.Send(new ActionRequestMessage
+            {
+                Action = ActionKind.MoveTo, Position = new System.Numerics.Vector3(piece.X, piece.Y, piece.Z), Run = false,
+            }.Write()),
+        }).ToList();
 
     RadialEntry Door(string label, int level, string detail) => new()
     {
