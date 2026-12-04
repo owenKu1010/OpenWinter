@@ -379,6 +379,9 @@ object OW_EnterHome(object oCreature);
 int OW_SaveHome(object oCreature);
 // Sends oCreature back to where it came in from: OW_YES it left, OW_NO it was not in its home, OW_OLD_ENGINE.
 int OW_LeaveHome(object oCreature);
+// Deletes oCreature's saved home, chosen style and first-offer answer (for an admin script clearing out a deleted
+// character; nothing calls it by itself). OW_YES done, OW_NO somebody else is in the home, OW_OLD_ENGINE.
+int OW_ForgetHome(object oCreature);
 // Sets oFurniture down where oCreature stands (an item of its pack) or takes it back into the pack (a placeable);
 // OW_YES done, OW_NO not furniture or the module lacks the template it names, OW_OLD_ENGINE.
 int OW_GiveFurniture(object oCreature, object oFurniture);
@@ -4790,6 +4793,13 @@ int OW_LeaveHome(object oCreature)
 {
     NWNXPushObject(oCreature);
     NWNXCall("NWNX_OpenWinter", "LeaveHome");
+    return NWNXPopInt();
+}
+
+int OW_ForgetHome(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "ForgetHome");
     return NWNXPopInt();
 }
 

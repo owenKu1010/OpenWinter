@@ -19,7 +19,7 @@
 
 | ApiLevel | 内容 |
 |---|---|
-| 12 | 家園：`HasHome`、`ClaimHome`、`EnterHome`、`SaveHome`、`LeaveHome`、`GiveFurniture`（每人一份住家区域，存整区；家具走物品与置放物的互转，tag 前綴 `OW_FURN_`） |
+| 12 | 家園：`HasHome`、`ClaimHome`、`EnterHome`、`SaveHome`、`LeaveHome`、`ForgetHome`、`GiveFurniture`（每人一份住家区域，存整区；家具走物品与置放物的互转，tag 前綴 `OW_FURN_`） |
 | 11 | 地面高度：`HeightPatch`、`HeightPatchRemove`、`GroundRise`；`OW_HEIGHT`、`OW_HEIGHTS`（抬高或挖低的地面，影响视线与掩蔽，需求 146） |
 | 10 | `ClassExtend`、`ClassExtendOwed`、`ClassExtendPick`、`ClassExtendPaid`；`fork_classextend`（职业超过职业表后照间隔继续成长，需求 226）；`SendAway`、`ComeBack`、`AwayLeft`（把生物暂时送走、到时回来，需求 93） |
 | 9 | `ReductionBypass`（伤害减免效果与物品属性的穿透条件，需求 7） |
@@ -484,7 +484,7 @@
 - 谁的家写在区域局部字符串 OW_HOME_OWNER（角色的 UUID，PersistenceSystem 给的那串）。进去的人对不上就被送回自己开着的家，没开着的送回模块入口。
 - 存档时机：离开家时、维护轮扫到没人在家时，以及主人已经离开世界时（`Rules/ForkHomesSystem.cs` 每 20 秒跑一趟 `ForkHomes.Sweep`，靠区域上的 OW_HOME_PLAYERID 替不在线的角色存档）；有人在家时每 3 趟（约 1 分钟）也写出去一次，摆放、收起、转向当下也存，当机最多丢一分钟的变动；OpenWinter.SaveHome 可以随时手动存。
 - 存档读不出来（旧版写坏的档、格式变了）时，原档挪到 `home_broken` 一列并告诉玩家一句，不会静悄悄换成空房间：管理员可以从那一列把旧档捞出来。
-- 家具走「物品 → placeable → 物品」：背包里 OW_FURN_PLACE 指的物品，由径向选单的「摆放家具」（客户端瞄准，`home-place`）或脚本 `GiveFurniture` 摆出对应的 placeable 并消耗一件（物品栏使用不会自动摆）；摆出来的家具由「收起来」或 `GiveFurniture` 变回物品。**只能在自己的家里摆、收、转**（别人的开放家园里访客动不了主人的家具）；每个家最多 200 件（区域整数局部变数 OW_HOME_LIMIT 可改），位置要在区域范围内。摆出来时家具的 tag 沿用物品的 tag（物品没设就用 OW_FURN_ 加物品 resref），收起时靠 placeable 上的 OW_FURN_ITEM。
+- 家具走「物品 → placeable → 物品」：背包里 OW_FURN_PLACE 指的物品，由径向选单的「摆放家具」（客户端瞄准，`home-place`）或脚本 `GiveFurniture` 摆出对应的 placeable 并消耗一件（物品栏使用不会自动摆）；摆出来的家具由「收起来」或 `GiveFurniture` 变回物品。**只能在自己的家里摆、收、转**（别人的开放家园里访客动不了主人的家具）；每个家最多 200 件（区域整数局部变数 OW_HOME_LIMIT 可改），位置要在区域范围内、站得住（有行走网格的区域要落在可走的地面上，离别的家具不到 0.4 米放不下）。摆出来时家具的 tag 沿用物品的 tag（物品没设就用 OW_FURN_ 加物品 resref），收起时靠 placeable 上的 OW_FURN_ITEM。
 - 重整房间（`ForkHomes.Refurbish`，径向「重整房间」→「是，重整」，请求 `home-refurbish`）：在自己家里、没有别人在时，把所有家具和储物箱里的东西收回背包（背包没有容量限制，不会放不下），关掉旧区域、清掉存档，再按模块**现在**的模板开一间新的。模块换了家模板时，旧家照旧，玩家要换才按这个。
 - 首次提示：进游戏时客户端提示家园系统（可勾不再提醒，存在 Settings.Gameplay.HideHomeNotice，属界面线）。服务器仍记 `home_offered`（`home-offered` 请求、`home-state` 的 `offered`），给脚本或别的界面用。
 - 拜访：`home-visitable` 回目前向这位玩家开放的玩家名单（家开着、访问等级允许），径向「家」下出现「拜访」；`home-state` 带 `visiting`（站在别人家里），那时「离开家」只把客人送回来时的地方。拜访不能摆、收、转主人的家具。
@@ -501,6 +501,7 @@
 | `OpenWinter.EnterHome` | 生物 | 家的区域 id（物件），再取回状态：1 进去了，2 没进去（模块里没有 `ow_home` 区域模板，或区域实例建不出来） |
 | `OpenWinter.SaveHome` | 生物 | 1 存好了，2 不在自己家（没开着的家或站在别人家） |
 | `OpenWinter.LeaveHome` | 生物 | 1 出来了（先存档再送回进家前站的地方），2 本来就不在自己家 |
+| `OpenWinter.ForgetHome` | 生物 | 1 删掉了它的家存档、房型和首次提示答案（管理员脚本清理已删的角色用，引擎不会自己调用），2 拒绝：别人还在那个家里 |
 | `OpenWinter.GiveFurniture` | 生物、家具（物品或 placeable） | 1 摆好或收起，2 没动（不是 `OW_FURN_` 家具、`OW_FURN_PLACE`／`OW_FURN_ITEM` 指的模板不存在、或不在自己家） |
 
 **家具由主人调整（需求 394）**：玩家只能在**自己的家里**、调**自己的家具**（`ForkHomes.IsFurniture`：摆出来的家具 placeable），不然回 `not-home`／`not-furniture`。调整的是 placeable 自己的状态：位置、朝向，以及基础范围（scope 0）的视觉变换（见〈放置物的视觉变换〉）；全部随家存进 `ow_homes`（家是整块区域存的，不用另外存）。调整立即生效并广播 `visual-transform`；位置、朝向走一般的对象更新。引擎限制（`ForkHomeFurniture`）：缩放（整体、分轴各自）夹在 0.1 到 4；一次请求每轴最多挪 2 米，挪完夹在区域内（边缘留 0.5 米，区域格子是 10 米见方）；「抬高」（`moveZ`，即平移 Z 通道 33）累计夹在 ±2 米；倾斜（X、Y）夹进 −180 到 180。客户端请求（`ClientRequests`，格式都是 JSON）：

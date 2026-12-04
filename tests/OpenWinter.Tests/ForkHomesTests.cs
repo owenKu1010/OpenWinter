@@ -685,4 +685,18 @@ public class ForkHomesTests : IDisposable
         Assert.False(ForkHomes.Owned(world, pc));
         Assert.False(ForkHomes.Offered(world, pc));
     }
+
+    [Fact]
+    public void TwoPiecesOfFurnitureDoNotShareTheSameSpot()
+    {
+        var world = NewWorld();
+        var pc = Player(world, "hero");
+        var home = ForkHomes.Enter(world, pc)!;
+        world.Jump(pc, new Location(home.Id, new Vector3(6, 6, 0), 0));
+        Assert.True(ForkHomes.Place(world, pc, ChairInPack(world, pc), new Location(home.Id, new Vector3(8, 5, 0), 0)));
+        var second = ChairInPack(world, pc);
+        Assert.False(ForkHomes.Place(world, pc, second, new Location(home.Id, new Vector3(8.1f, 5, 0), 0)));
+        Assert.Contains(second, pc.Inventory);
+        Assert.True(ForkHomes.Place(world, pc, second, new Location(home.Id, new Vector3(8.5f, 5, 0), 0)));
+    }
 }

@@ -127,6 +127,12 @@ public static class ForkHomes
     public const string OW_HOME_FULL = "Your home has no room for more furniture.";
 
     /// <summary>To a player trying to set furniture down, or take it up, anywhere but in their own home.</summary>
+    /// <summary>To a player aiming furniture at a spot it cannot stand on (a wall, the void, another piece).</summary>
+    public const string OW_HOME_BLOCKED = "There is no room for it there.";
+
+    /// <summary>The closest two pieces of furniture may stand, in metres: a chair does not go inside a chair.</summary>
+    public const float Spacing = 0.4f;
+
     /// <summary>To a player trying to take up a chest or cupboard that still has things in it.</summary>
     public const string OW_HOME_NOT_EMPTY = "Empty it before you put it away.";
 
@@ -466,6 +472,7 @@ public static class ForkHomes
         if (!Owns(w, c, area)) { Tell(w, c, OW_HOME_NOT_HERE); return false; }
         if ((at.Position - c.Position).Length() > Reach) return false;
         if (!Inside(area, at.Position)) return false;
+        if (!Fits(area, at.Position)) { Tell(w, c, OW_HOME_BLOCKED); return false; }
         if (Count(area) >= Limit(w, area)) { Tell(w, c, OW_HOME_FULL); return false; }
         if (w.Resources.ReadGff(resref, ResType.Utp) is not { } utp) return false;
         if (ObjectSerializer.Deserialize(w, utp, "UTP", at, null, loadObjectState: true) is not Placeable piece) return false;
@@ -629,6 +636,19 @@ public static class ForkHomes
                     && int.TryParse(table.Get(row, "Limit"), out int styled) && styled > 0)
                     return styled;
         return MaxFurniture;
+    }
+
+    /// <summary>
+    /// Whether furniture can stand at the spot: on floor the walkmesh knows (when the area has one: a bare area has no mesh
+    /// to ask) and not on top of another piece.
+    /// </summary>
+    static bool Fits(Area area, Vector3 at)
+    {
+        if (area.Walkmesh.TriangleCount > 0 && area.Walkmesh.GroundHeight(at.X, at.Y, at.Z, 2f, noPlaceables: true) == null)
+            return false;
+        foreach (var other in area.ObjectsOf<Placeable>())
+            if (!other.IsDestroyed && IsFurniture(other) && (other.Position - at).Length() < Spacing) return false;
+        return true;
     }
 
     /// <summary>Whether a spot is within the area's tiles (ten metres to a tile), not out in the void around it.</summary>
