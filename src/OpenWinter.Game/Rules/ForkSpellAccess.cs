@@ -35,6 +35,12 @@ public static partial class CreatureRules
     /// <summary><see cref="SpellLevelForClass"/>, counting the lists the creature's feats open to the class.</summary>
     public static int SpellLevelFor(World w, Creature c, int cls, int spell)
     {
+        // Request 379: a variant's ReplaceSpells (old>new) takes the old spell off the class's list and puts the new one on at its level.
+        foreach (var (old, @new) in Progression.ForkVariantEffects.SpellSwaps(w, c, cls))
+        {
+            if (spell == old) return -1;
+            if (spell == @new && SpellLevelForClass(w, cls, old) is >= 0 and var at) return at;
+        }
         int own = SpellLevelForClass(w, cls, spell);
         if (own >= 0) return own;
         // A spell the tabletop list no longer has stays usable where the character already holds it.
@@ -49,6 +55,14 @@ public static partial class CreatureRules
     public static IEnumerable<int> ClassSpellsFor(World w, Creature c, int cls, int level, int school = -1)
     {
         var own = Progression.ProgressionRules.ClassSpells(w, cls, level, school);
+        if (Progression.ForkVariantEffects.SpellSwaps(w, c, cls) is { Count: > 0 } swaps)
+        {
+            var kept = own.Where(s => !swaps.Any(x => x.Old == s)).ToList();
+            foreach (var (old, @new) in swaps)
+                if (SpellLevelForClass(w, cls, old) == level && !kept.Contains(@new)
+                    && (school < 0 || Spells.SpellTable.School(w, @new) == school)) kept.Add(@new);
+            own = kept;
+        }
         // Chosen domains, fork_spelllist and spells picked off the list (ForkSpellLists).
         var extra = ForkSpellLists.ExtraSpells(w, c, cls, level);
         if (extra.Count > 0)

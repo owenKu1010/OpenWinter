@@ -181,4 +181,63 @@ public static class ForkVariantEffects
 
     /// <summary>NWNX event (AFTER; tags SPELL, the spell id, and CASTER, the object id) when such a creature passes a Reflex save against a spell.</summary>
     public const string LeaveEvent = "OW_ON_LEAVE_AREA";
+
+    // ---------------------------------------------------------------------------------------------- request 379
+
+    static List<int> Numbers(string cell) =>
+        cell.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(x => int.TryParse(x, out int v) ? v : -1).Where(v => v >= 0).ToList();
+
+    /// <summary>fork_variant column FoeStep (1): what each favoured-enemy rise adds, for the enemies named in FoeBoost; the biggest of the variants' numbers, 0 without one.</summary>
+    public static int FoeStep(World w, Creature c)
+    {
+        var t = w.Resources.TwoDA(ForkVariants.VariantTable);
+        return TakenRows(w, c).Select(r => t.GetInt(r, "FoeStep", 0)).DefaultIfEmpty(0).Max();
+    }
+
+    /// <summary>fork_variant column FoeBoost: the racialtypes rows of the enemies that use <see cref="FoeStep"/> (";" between).</summary>
+    public static HashSet<int> FoeBoost(World w, Creature c)
+    {
+        var t = w.Resources.TwoDA(ForkVariants.VariantTable);
+        return TakenRows(w, c).SelectMany(r => Numbers(t.Get(r, "FoeBoost"))).ToHashSet();
+    }
+
+    /// <summary>fork_variant column FoeSkills: the skills.2da rows a favoured enemy's bonus helps in place of the book's five; null when no variant names any.</summary>
+    public static HashSet<int>? FoeSkills(World w, Creature c)
+    {
+        var t = w.Resources.TwoDA(ForkVariants.VariantTable);
+        var skills = TakenRows(w, c).SelectMany(r => Numbers(t.Get(r, "FoeSkills"))).ToHashSet();
+        return skills.Count == 0 ? null : skills;
+    }
+
+    /// <summary>fork_variant column CompanionRow: the animal companion table row a taken variant fixes its companion to; -1 for none.</summary>
+    public static int CompanionRow(World w, Creature c)
+    {
+        var t = w.Resources.TwoDA(ForkVariants.VariantTable);
+        foreach (var r in TakenRows(w, c))
+            if (t.GetInt(r, "CompanionRow", -1) is >= 0 and var row) return row;
+        return -1;
+    }
+
+    /// <summary>
+    /// fork_variant column ReplaceSpells: "old>new;old>new" spells.2da rows, for a class's own variants: the old spell is no longer on
+    /// the class's list and the new one is, at the level the old one was. Tabletop rules, Variants on.
+    /// </summary>
+    public static List<(int Old, int New)> SpellSwaps(World w, Creature c, int cls)
+    {
+        var swaps = new List<(int, int)>();
+        if (!ForkVariants.Active(w, c) || !c.Locals.Strings.ContainsKey(ForkVariants.Local + cls)) return swaps;
+        var t = w.Resources.TwoDA(ForkVariants.VariantTable);
+        foreach (var label in ForkVariants.Taken(c, cls))
+            for (int r = 0; r < t.RowCount; r++)
+                if (t.Get(r, "Label").Trim().Equals(label, StringComparison.OrdinalIgnoreCase))
+                {
+                    foreach (var pair in t.Get(r, "ReplaceSpells").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                    {
+                        int gt = pair.IndexOf('>');
+                        if (gt > 0 && int.TryParse(pair.AsSpan(0, gt), out int old) && int.TryParse(pair.AsSpan(gt + 1), out int @new)) swaps.Add((old, @new));
+                    }
+                    break;
+                }
+        return swaps;
+    }
 }
