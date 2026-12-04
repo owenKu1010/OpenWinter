@@ -15,6 +15,7 @@ namespace OpenWinter.Tests;
 /// The numbers of the engine's incarnum (Magic of Incarnum tables 2-1 to 2-4): soulmelds shaped, essentia, soulmeld
 /// capacity, chakra links, meldshaper level. The tables here are the ones class_port/newsys_g9_incarnum.py writes.
 /// </summary>
+[Collection("Static rule toggles")]
 public class ForkIncarnumTests
 {
     const int Incarnate = 76, Soulborn = 77, Totemist = 78;

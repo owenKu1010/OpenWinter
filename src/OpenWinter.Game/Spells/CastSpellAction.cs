@@ -529,8 +529,11 @@ public sealed partial class CastSpellAction : GameAction
     /// <summary>The Sudden metamagic waiting for this cast (not used up until it conjures): it already counts for reach and silence.</summary>
     int Sudden(World world, GameObject owner) =>
         _slot != null && FeatId < 0 && !IsItem && owner is Creature c
-            ? Allowed(world, Rules.ForkMetaMagic.PendingSudden(world, c, Spell, _slot.Meta) | Rules.ForkIncantatrix.PendingInstant(world, c, Spell, _slot.Class, OwnLevel(world, c), _slot.Meta))
+            ? Allowed(world, Rules.ForkMetaMagic.PendingSudden(world, c, Spell, _slot.Meta, SlotLevel(world, c)) | Rules.ForkIncantatrix.PendingInstant(world, c, Spell, _slot.Class, OwnLevel(world, c), _slot.Meta))
             : 0;
+
+    /// <summary>The level of the slot the spell is cast from (a metamagic rod goes by it), else the spell's own level.</summary>
+    int SlotLevel(World world, Creature who) => _slot is { SpellLevel: >= 0 } s ? s.SpellLevel : OwnLevel(world, who);
 
     /// <summary>The spell's own level for the class whose slot casts it.</summary>
     int OwnLevel(World world, Creature who)
@@ -582,7 +585,7 @@ public sealed partial class CastSpellAction : GameAction
         _noQuicken = QuickSpent(world, owner);
         // what this cast mustn't take counts as already there, so a Sudden ability isn't used up on it
         int held = Held(world);
-        int sudden = _slot != null && FeatId < 0 && !IsItem && owner is Creature sc ? Rules.ForkMetaMagic.TakeSudden(world, sc, Spell, meta | held) : 0;   // the Sudden ... feats
+        int sudden = _slot != null && FeatId < 0 && !IsItem && owner is Creature sc ? Rules.ForkMetaMagic.TakeSudden(world, sc, Spell, meta | held, SlotLevel(world, sc)) : 0;   // the Sudden ... feats
         meta |= sudden;
         if (_slot != null && FeatId < 0 && !IsItem && owner is Creature incant)
         {

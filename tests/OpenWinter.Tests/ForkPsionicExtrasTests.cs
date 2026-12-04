@@ -75,6 +75,22 @@ public class ForkPsionicExtrasTests
     }
 
     [DataFact]
+    public void AWonderworkerAddsHalfPsionAndItsOwnLevelsAsPowerPointsAndPicksOneBaseClass()
+    {
+        var (f, w, pc) = Setup(4); using var _ = f;
+        int before = ForkPsionics.MaxPoints(w, pc);
+        var source = new MemorySource("psibonus");
+        source.Set(ResKey.Of("fork_psibonus", ResType.TwoDA), Encoding.ASCII.GetBytes("2DA V2.0\r\n\r\n  Class Base Divisor\r\n0 30 4 2\r\n1 30 8 3\r\n"));
+        w.Resources.AddFirst(source);
+        w.Resources.ClearCaches();
+        Assert.Equal(before, ForkPsionics.MaxPoints(w, pc));                       // no levels of the class yet
+        pc.Classes.Add(new CreatureClass { Class = 30, Level = 2 });
+        Assert.Equal(before + 3, ForkPsionics.MaxPoints(w, pc));                   // (4 + 2) / 2
+        pc.Classes.Add(new CreatureClass { Class = 8, Level = 3 });                // a second base class: the better row counts, not the sum
+        Assert.Equal(before + 3, ForkPsionics.MaxPoints(w, pc));
+    }
+
+    [DataFact]
     public void WithoutAnyOfThemACreatureIsNotPsionic()
     {
         var (f, w, pc) = Setup(0); using var _ = f;

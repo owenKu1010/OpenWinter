@@ -150,6 +150,8 @@ public static class Movement
             && world.Get(lockId) is { } locked && locked.Area == c.Area)
             c.Facing = MathF.Atan2(locked.Position.Y - c.Position.Y, locked.Position.X - c.Position.X);
         // Coming to a standing stop sets the standing stance: idle out of combat, combat-ready in it (Creature.IdleStance).
+        // An incorporeal creature passes through walls but may not stop inside one (request 165).
+        if (!moved && Combat.ForkIncorporeal.Settle(world, c)) world.MarkChanged(c);
         if (!moved && c.Mode != MovementMode.Stand) c.IdleStance = !c.InCombat;
         if (moved) c.LastWalkAt = world.Time;
         if (moved) Nwnx.NwnxMovement.Moved(world, c);
@@ -165,7 +167,7 @@ public static class Movement
     static Door? ClosedDoorBlocking(World world, Creature c, Vector2 step)
     {
         if (!c.MovePassClosedDoors || step.LengthSquared() < 1e-12f) return null;
-        if (Rules.ForkPlaneLayer.Of(world, c) == Rules.ForkPlaneLayer.Ethereal) return null;   // 接口 330: through doors
+        if (Rules.ForkPlaneLayer.CrossesWalls(world, c)) return null;   // 接口 330: through doors
         var wm = c.Area!.Walkmesh;
         // The authored slab already supplies the native stopping boundary. Test the
         // attempted center step, like other physical walkmesh collisions.

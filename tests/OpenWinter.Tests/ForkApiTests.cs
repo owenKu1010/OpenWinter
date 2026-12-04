@@ -11,6 +11,7 @@ using Xunit;
 namespace OpenWinter.Tests;
 
 /// <summary>OpenWinter's own script interface: asking for it, its script include and its register (docs/FORK_API.md).</summary>
+[Collection("Static rule toggles")]
 public class ForkApiTests
 {
     internal static string RootPath => Root();
