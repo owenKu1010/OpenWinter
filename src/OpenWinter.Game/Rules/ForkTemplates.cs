@@ -448,6 +448,7 @@ public sealed class ForkTemplates(World world) : IWorldSystem
             if (Constant(k, "IMMUNITY_TYPE_", name) is { } type) New("IMMUNITY", type);
             else if (Constant(k, "DAMAGE_TYPE_", name) is { } energy) New("DAMAGE_IMMUNITY_INCREASE", energy, 100);   // immunity to an energy
         }
+        if (Int(w, row, "Regen") is > 0 and var regen) New("REGENERATE", regen).Floats[0] = World.HeartbeatInterval;   // fast healing: that many points a round (需求 390)
         foreach (var name in List(Cell(w, row, "Vfx")))
             if (Visual(w, k, c, name) is > 0 and var vfx) New("VISUALEFFECT", vfx, 0).Floats[0] = 1f;
         int sr = Banded(Cell(w, row, "SR"), hd) + Int(w, row, "SRPerHD") * hd;
