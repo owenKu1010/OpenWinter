@@ -508,6 +508,23 @@ int OW_GroundPatchRect(object oArea, vector vCorner1, vector vCorner2, int nLeve
 // Takes away the patch with this number, or with 0 all of oArea's. Returns how many went, -1 not an area.
 int OW_GroundPatchRemove(object oArea, int nPatch = 0);
 
+// Raises ground in oArea over the walkmesh by fRise metres (negative digs a trench or pit), round within fRadius of vCentre.
+// The walkmesh itself is not changed: sight lines start from raised or lowered eyes, a mound above the line stops it, a pit
+// 0.75 m or more deep or a mound that high between two bodies gives cover. The last patch laid wins where they overlap.
+// Returns the patch's number, 0 nothing laid or OW_OLD_ENGINE, -1 not an area. Saved with the area. Tabletop rules only.
+// Creatures are not lifted by it (the client has to draw the ground). ApiLevel 11.
+int OW_HeightPatch(object oArea, vector vCentre, float fRadius, float fRise);
+
+// The same for a rectangle between two corners.
+int OW_HeightPatchRect(object oArea, vector vCorner1, vector vCorner2, float fRise);
+
+// Takes away the height patch with this number, or with 0 all of oArea's. Returns how many went, -1 not an area.
+int OW_HeightPatchRemove(object oArea, int nPatch = 0);
+
+// How far the ground at vAt (x and y) in oArea is raised over the walkmesh, in metres (negative: lowered). 0.0 for none,
+// under classic rules, and on the old engine.
+float OW_GroundRiseAt(object oArea, vector vAt);
+
 // The kind of land where oObject is: "Forest", "Marsh", "Hills", "Mountain", "Desert", "Frozen", "Plains", "Beach",
 // "Rock", "Underground", "Aquatic", "City", or "" for none and under classic rules. An area answers for itself.
 string OW_GetTerrain(object oObject);
@@ -3075,6 +3092,49 @@ int OW_GroundPatchRemove(object oArea, int nPatch = 0)
     NWNXPushInt(nPatch);
     NWNXCall("NWNX_OpenWinter", "GroundPatchRemove");
     return NWNXPopInt();
+}
+
+int OW_HeightPatch(object oArea, vector vCentre, float fRadius, float fRise)
+{
+    NWNXPushObject(oArea);
+    NWNXPushInt(0);
+    NWNXPushFloat(vCentre.x);
+    NWNXPushFloat(vCentre.y);
+    NWNXPushFloat(fRadius);
+    NWNXPushFloat(0.0);
+    NWNXPushFloat(fRise);
+    NWNXCall("NWNX_OpenWinter", "HeightPatch");
+    return NWNXPopInt();
+}
+
+int OW_HeightPatchRect(object oArea, vector vCorner1, vector vCorner2, float fRise)
+{
+    NWNXPushObject(oArea);
+    NWNXPushInt(1);
+    NWNXPushFloat(vCorner1.x);
+    NWNXPushFloat(vCorner1.y);
+    NWNXPushFloat(vCorner2.x);
+    NWNXPushFloat(vCorner2.y);
+    NWNXPushFloat(fRise);
+    NWNXCall("NWNX_OpenWinter", "HeightPatch");
+    return NWNXPopInt();
+}
+
+int OW_HeightPatchRemove(object oArea, int nPatch = 0)
+{
+    NWNXPushObject(oArea);
+    NWNXPushInt(nPatch);
+    NWNXCall("NWNX_OpenWinter", "HeightPatchRemove");
+    return NWNXPopInt();
+}
+
+float OW_GroundRiseAt(object oArea, vector vAt)
+{
+    NWNXPushObject(oArea);
+    NWNXPushFloat(vAt.x);
+    NWNXPushFloat(vAt.y);
+    NWNXCall("NWNX_OpenWinter", "GroundRise");
+    return NWNXPopFloat();
 }
 
 string OW_GetTerrain(object oObject)
