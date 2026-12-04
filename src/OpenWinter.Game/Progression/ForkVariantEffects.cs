@@ -201,6 +201,21 @@ public static class ForkVariantEffects
         return TakenRows(w, c).SelectMany(r => Numbers(t.Get(r, "FoeBoost"))).ToHashSet();
     }
 
+    /// <summary>fork_variant column FoeEvery (request 393): ranger levels between favoured-enemy rises (the book's 5); the smallest of the variants' numbers, 0 without one.</summary>
+    public static int FoeEvery(World w, Creature c)
+    {
+        var t = w.Resources.TwoDA(ForkVariants.VariantTable);
+        return TakenRows(w, c).Select(r => t.GetInt(r, "FoeEvery", 0)).Where(v => v > 0).DefaultIfEmpty(0).Min();
+    }
+
+    /// <summary>fork_variant column FoeTypes (request 393): the favoured enemy feats (feat.2da rows, ";") a rise may go to; null when no variant names any.</summary>
+    public static HashSet<int>? FoeTypes(World w, Creature c)
+    {
+        var t = w.Resources.TwoDA(ForkVariants.VariantTable);
+        var feats = TakenRows(w, c).SelectMany(r => Numbers(t.Get(r, "FoeTypes"))).ToHashSet();
+        return feats.Count == 0 ? null : feats;
+    }
+
     /// <summary>fork_variant column FoeSkills: the skills.2da rows a favoured enemy's bonus helps in place of the book's five; null when no variant names any.</summary>
     public static HashSet<int>? FoeSkills(World w, Creature c)
     {
