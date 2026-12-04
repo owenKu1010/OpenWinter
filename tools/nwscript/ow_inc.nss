@@ -177,6 +177,12 @@ int OW_EncaseBreak(object oCreature);
 // Special grapple action from fork_grappleaction.2da by label: 1 done, 2 stopped by an event, 0 old grapple, -1 no row, -2 not grappling, -3 no feat, -4 needs a pin, -5 too few limbs.
 int OW_GrappleAction(object oHolder, string sAction);
 
+// Area special attack of fork_specialatk.2da by label (a dragon's Crush, Tail Sweep; request 403, PnP). The user needs the row's race or feat and size. oToward = where a semicircle opens (OBJECT_INVALID: behind the user). Returns how many creatures it affected (0 or more), or -1 no such label, -2 not for this creature, -3 too small, -4 classic rules, -5 can't act. A feat in the table runs it by itself when used.
+int OW_SpecialAttack(object oUser, string sLabel, object oToward = OBJECT_INVALID);
+
+// May oCreature breathe or use a spell-like or supernatural ability while grappling (a dragon bite's grapple, fork_grab KeepBreath / fork_specialatk KeepBreath)? 1 yes (not grappling, or it keeps its breath and passed the Concentration check of DC nDC, 20 when 0), 0 no. The engine rolls the check each call.
+int OW_GrappleBreath(object oCreature, int nDC = 0);
+
 // Suppresses oItem's properties for fSeconds (Dispel Magic on an item: 1d4 rounds); 0.0 gives them back. 1 done, 0 not an item.
 int OW_SuppressItem(object oItem, float fSeconds);
 
@@ -3573,6 +3579,23 @@ int OW_GrappleAction(object oHolder, string sAction)
     NWNXPushObject(oHolder);
     NWNXPushString(sAction);
     NWNXCall("NWNX_OpenWinter", "GrappleAction");
+    return NWNXPopInt();
+}
+
+int OW_SpecialAttack(object oUser, string sLabel, object oToward = OBJECT_INVALID)
+{
+    NWNXPushObject(oUser);
+    NWNXPushString(sLabel);
+    NWNXPushObject(oToward);
+    NWNXCall("NWNX_OpenWinter", "SpecialAttack");
+    return NWNXPopInt();
+}
+
+int OW_GrappleBreath(object oCreature, int nDC = 0)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nDC);
+    NWNXCall("NWNX_OpenWinter", "GrappleBreath");
     return NWNXPopInt();
 }
 
