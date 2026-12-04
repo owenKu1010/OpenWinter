@@ -75,6 +75,8 @@ int OW_SkillRankFor(object oCreature, int nSkill, string sPurpose);
 // own, and Bluff, Listen, Sense Motive, Spot and Survival get it too; classic rules: 1 + ranger level / 5). 0 when
 // oTarget is no favoured enemy, and on the old engine.
 int OW_FavoredEnemyBonus(object oCreature, object oTarget);
+// Request 378: feet the creature's feats (fork_feat_speed.2da) add to a movement action of sKind ("Withdraw", "Run" ...); 0 under classic rules.
+int OW_FeatSpeedBonus(object oCreature, string sKind);
 
 // oCreature's rank in nSkill with what counts only against oTarget (favoured enemy, race against race, effects kept to
 // one creature), as an opposed check against it should use; nothing one-time is used up. -1 it can't use the skill; 0
@@ -768,6 +770,14 @@ int OW_SkillRankFor(object oCreature, int nSkill, string sPurpose)
     NWNXPushInt(nSkill);
     NWNXPushString(sPurpose);
     NWNXCall("NWNX_OpenWinter", "SkillRankFor");
+    return NWNXPopInt();
+}
+
+int OW_FeatSpeedBonus(object oCreature, string sKind)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushString(sKind);
+    NWNXCall("NWNX_OpenWinter", "FeatSpeedBonus");
     return NWNXPopInt();
 }
 
