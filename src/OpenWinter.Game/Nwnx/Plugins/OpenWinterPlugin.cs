@@ -254,6 +254,19 @@ public static partial class OpenWinterPlugin
     }
 
     /// <summary>
+    /// NoAir (push the creature, then the seconds; pops 1 done, 2 not applicable: not a creature, or one that doesn't breathe
+    /// air): request 411, for that long nothing can be breathed where the creature is (a slime cloud). It holds its breath
+    /// twice its Constitution in rounds, then suffocates by the checks of an area with OW_NO_AIR (<see cref="SwimmingSystem.NoAir"/>).
+    /// Seconds 0 or less: it breathes again.
+    /// </summary>
+    [NwnxFunc("OpenWinter", "NoAir")]
+    static void NoAir(NwnxCall n)
+    {
+        float seconds = n.PopFloat();
+        n.Push(n.PopObject<Creature>() is { } c ? SwimmingSystem.NoAir(n.World, c, seconds) : SwimmingSystem.NoAirNotApplicable);
+    }
+
+    /// <summary>
     /// TempAbility (push the creature, the spells.2da row, the uses per round, the seconds, the caster level (0: its hit
     /// dice) and a source name; pops 1 granted, 2 not a creature or nothing to grant): 接口 242, uses that are ready again
     /// every round, each a swift action (<see cref="ForkTempSpellLike.GiveEachRound"/>). EndTempSpellLike ends them too.

@@ -626,6 +626,7 @@ public sealed partial class CastSpellAction : GameAction
         _info = new SpellCastInfo
         {
             SpellLike = spellLike,
+            SlaDcAbility = _slot is { Kind: SlotKind.Ability, Ability: { } sla } ? sla.DcAbility : -1,
             SpellId = Spell,
             CasterLevel = Math.Max(1, casterLevel),
             MetaMagic = slotMeta,
@@ -1048,7 +1049,7 @@ public sealed partial class CastSpellAction : GameAction
         if (cls < 0) return;
         if (cls == NwRules.ClassInvalid)
         {
-            if (c.SpellAbilities.FirstOrDefault(a => a.Spell == Spell && a.Ready) is { } ability) ability.Ready = false;
+            if (c.SpellAbilities.FirstOrDefault(a => a.Spell == Spell && a.Ready) is { AtWill: false } ability) ability.Ready = false;
             return;
         }
         int ci = c.Classes.FindIndex(x => x.Class == cls);

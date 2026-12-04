@@ -34,6 +34,7 @@ public sealed class ForkPassive : IWorldSystem
     readonly World _world;
     readonly ConditionalWeakTable<Creature, State> _states = new();
     float _wait;
+    bool _spellLikeSeen;
 
     /// <summary>Told each run: the creature, the script, the feat, 1 give or 0 take back, the reason.</summary>
     public Action<Creature, string, int, int, int>? Ran;
@@ -53,6 +54,13 @@ public sealed class ForkPassive : IWorldSystem
         if (_world.Resources.TwoDA(ForkRage.Table).RowCount > 0)
             foreach (var c in _world.AllObjects.OfType<Creature>().ToList())
                 if (c.Area != null && !c.IsDead) ForkRage.Sync(_world, c);               // request 380: a rage that lasts longer
+        if (_world.Resources.TwoDA(ForkSpellLikeTable.Table).RowCount > 0 || _spellLikeSeen)
+        {
+            bool any = false;
+            foreach (var c in _world.AllObjects.OfType<Creature>().ToList())
+                if (c.Area != null && !c.IsDead) { ForkSpellLikeTable.Sync(_world, c); any |= c.SpellAbilities.Any(a => a.TableRow >= 0); }   // request 412
+            _spellLikeSeen = any;
+        }
         var table = _world.Resources.TwoDA(Table);
         if (table.RowCount == 0) return;
         bool tabletop = ForkRaceGaps.Tabletop(_world);

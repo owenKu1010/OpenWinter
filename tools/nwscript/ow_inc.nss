@@ -4292,6 +4292,17 @@ int OW_CreateWallRing(string sResRef, location lCentre, float fRadius, float fHe
     return nMade;
 }
 
+// ---------------------------------------------------------------- no air for a while (request 411)
+// For fSeconds nothing can be breathed where oCreature is (a slime cloud): an air breather holds its breath twice its
+// Constitution in rounds, then suffocates. 1 done, 2 not applicable (not a creature, or it doesn't breathe air), 0 old engine.
+int OW_NoAir(object oCreature, float fSeconds)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushFloat(fSeconds);
+    NWNXCall("NWNX_OpenWinter", "NoAir");
+    return NWNXPopInt();
+}
+
 // ---------------------------------------------------------------- an ability each round (接口 242)
 // nUsesPerRound uses of nSpell for fSeconds, ready again at the start of every round, each a swift action (no casting
 // time, no power points). OW_EndTempSpellLike-style ending: NWNX OpenWinter EndTempSpellLike with sSource. 1 granted, 2 not.

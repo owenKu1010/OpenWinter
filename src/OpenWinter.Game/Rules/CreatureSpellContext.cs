@@ -68,6 +68,7 @@ public static partial class CreatureRules
         int ability = manifest is { } book ? book.Ability
             : info.ClassType != NwRules.ClassInvalid
             ? PrcCastingAbility.DC(w, c, info.ClassType)
+            : info.SpellLike && info.SlaDcAbility >= 0 ? info.SlaDcAbility
             : info.SpellLike && ForkSpellLikeAbility.DcAbility(w, c) is >= 0 and var slaAbility ? slaAbility
             : NwRules.AbilityCha;
         int mod = ability >= 0 ? AbilityModifier(w, c, ability) : 0;
