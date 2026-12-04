@@ -230,7 +230,7 @@ public partial class RadialMenu
         {
             Interaction.Targeting = null;
             if (point is not { } p) return;
-            Session.Request("home-place", new { item = id, x = p.X, y = p.Y, z = p.Z, facing = 0f });
+            Session.Request("home-place", new { item = id, x = p.X, y = p.Y, z = p.Z });
         };
     }
 

@@ -53,9 +53,14 @@ static class HomeRequests
         if (request.Player.Area is not { } area) return;
         if (request.Obj<Item>("item") is not { } item) return;
         if (!ActionQueues.Accepts(request.Player)) return;
+        // A piece of furniture faces the way the player was facing, unless the client says otherwise: the ring has no
+        // turn control yet, and a chair set down facing north while the player looks east reads as broken.
+        float facing = request.Element("facing") is { } turned && turned.TryGetSingle(out float degrees)
+            ? degrees
+            : request.Player.Location.FacingDegrees;
         var at = new Location(area.Id,
             new Vector3(request.Float("x"), request.Float("y"), request.Float("z")),
-            request.Float("facing"));
+            facing);
         if (!ForkHomes.Place(request.World, request.Player, item, at)) return;
         Send(request.World, request.Player);
     }
