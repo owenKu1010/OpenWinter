@@ -5809,3 +5809,12 @@ Casts normally	施法照常
 A change takes a standard action.	变身是一个标准动作。
 A form larger than you ruins what you wear.	比你大的形态会撑破你穿的衣甲。
 If you fail to return to human shape, you stay as you are until dawn.	变回人形失败的话，要到天亮才能再变。
+Movement keys	移动按键
+Auto uses WASD with the Modern interface and the original's keys with the Classic one. WASD: W, A, S, D walk relative to the camera. Original: W / S move, A / D turn, Q / E sidestep. The keys can be changed in Controls.	自动：现代界面用 WASD，经典界面用原版按键。WASD：W、A、S、D 相对镜头方向行走，松开即停。原版：W / S 前进后退，A / D 转身，Q / E 侧移。按键可在“按键”页修改。
+Auto	自动
+Original keys	原版按键
+WASD (camera relative)	WASD（相对镜头）
+WASD mode: forward	WASD 模式：向前
+WASD mode: backward	WASD 模式：向后
+WASD mode: left	WASD 模式：向左
+WASD mode: right	WASD 模式：向右

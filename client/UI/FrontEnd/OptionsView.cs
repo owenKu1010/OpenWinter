@@ -952,6 +952,8 @@ public partial class OptionsView : VBoxContainer
         Toggle("Invert vertical", "Moving the mouse up tilts the camera down.", g.InvertY, v => g.InvertY = v);
         Slider("Keyboard turn speed", null, g.CameraKeySpeed, 0.25f, 3f, 0.05f, v => $"{v:0.00}×", v => g.CameraKeySpeed = v);
         Section("Movement");
+        Choice("Movement keys", "Auto uses WASD with the Modern interface and the original's keys with the Classic one. WASD: W, A, S, D walk relative to the camera. Original: W / S move, A / D turn, Q / E sidestep. The keys can be changed in Controls.",
+            new List<(int, string)> { (0, "Auto"), (1, "Original keys"), (2, "WASD (camera relative)") }, g.MoveStyle, v => g.MoveStyle = v);
         Toggle("Always walk", "Walk by default; hold the walk key to run.", g.AlwaysWalk, v => g.AlwaysWalk = v);
         Toggle("Camera collision", "Pull the camera in front of walls (only with see-through walls off; off in the original).", g.CameraCollision, v => g.CameraCollision = v);
         Section("Single player");

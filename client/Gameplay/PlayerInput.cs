@@ -52,6 +52,8 @@ public partial class PlayerInput : Node
     double _resend;
     float _lastTurn;
     bool _lastMouse, _lastActive;
+    bool _wasdActive, _lastWasdWalk;
+    Vector3 _lastWasd;
 
     public override void _UnhandledInput(InputEvent e)
     {
@@ -63,8 +65,8 @@ public partial class PlayerInput : Node
             if (!UI.WindowStack.CloseTop()) OpenGameMenu?.Invoke();
         }
         else if (Blocked) return;
-        else if (P(ActionCatalog.TurnLeft) || P(ActionCatalog.TurnRight)
-            || P(ActionCatalog.MoveForward) || P(ActionCatalog.MoveBack) || P(ActionCatalog.MoveLeft) || P(ActionCatalog.MoveRight))
+        else if (!ModernMove && (P(ActionCatalog.TurnLeft) || P(ActionCatalog.TurnRight)
+            || P(ActionCatalog.MoveForward) || P(ActionCatalog.MoveBack) || P(ActionCatalog.MoveLeft) || P(ActionCatalog.MoveRight)))
         {
             // Send the press even if a tap is released before the next physics frame.
             float turn = (Input.IsActionPressed(ActionCatalog.TurnLeft) ? 1 : 0) - (Input.IsActionPressed(ActionCatalog.TurnRight) ? 1 : 0);
@@ -105,6 +107,28 @@ public partial class PlayerInput : Node
         else if (QuickGroupKey(e)) { }
         else return;
         GetViewport().SetInputAsHandled();
+    }
+
+    /// <summary>
+    /// WASD mode: the movement keys steer relative to the camera (W goes where the camera looks, A / D go left / right of
+    /// it) instead of the original's tank keys. Chosen in Options, Gameplay; "auto" gives WASD to the Modern interface.
+    /// </summary>
+    public static bool ModernMove => Settings.Current.Gameplay.MoveStyle switch
+    {
+        1 => false,
+        2 => true,
+        _ => !Settings.Current.Interface.Classic,
+    };
+
+    /// <summary>The WASD keys held right now (x right, y forward), or zero while a text box, menu or window owns the keyboard.</summary>
+    public Vector2 WasdAxes()
+    {
+        if (UI.DM.ChatInput.Typing || Blocked || KeyboardMenuOpen?.Invoke() == true) return Vector2.Zero;
+        if (GetViewport()?.GuiGetFocusOwner() is LineEdit or TextEdit) return Vector2.Zero;
+        var axes = new Vector2(
+            (Input.IsActionPressed(ActionCatalog.WasdRight) ? 1 : 0) - (Input.IsActionPressed(ActionCatalog.WasdLeft) ? 1 : 0),
+            (Input.IsActionPressed(ActionCatalog.WasdForward) ? 1 : 0) - (Input.IsActionPressed(ActionCatalog.WasdBack) ? 1 : 0));
+        return axes;
     }
 
     /// <summary>Walking rather than running: the walk key, inverted by Options, Gameplay, Always walk.</summary>
@@ -171,6 +195,11 @@ public partial class PlayerInput : Node
         bool walk;
         if (Scripted is { } s) { input = s.Dir; walk = s.Walk; }
         else if (UI.DM.ChatInput.Typing || Blocked || KeyboardMenuOpen?.Invoke() == true) { input = Vector2.Zero; walk = false; }
+        else if (ModernMove)
+        {
+            input = WasdAxes();
+            walk = WalkHeld;
+        }
         else
         {
             input = new Vector2(
@@ -185,6 +214,31 @@ public partial class PlayerInput : Node
             var scriptedDir = input.LengthSquared() > 0.01f ? CameraRelative(input.Normalized()) : Vector3.Zero;
             Session.Send(new MoveInputMessage { Direction = Rendering.Convert.N(scriptedDir), Walk = walk }.Write(), reliable: false);
             return;
+        }
+        if (ModernMove)
+        {
+            if (input != Vector2.Zero)
+            {
+                // Camera relative, a diagonal no faster than straight (the direction is normalised); the server steers by
+                // the same "move in this direction" request the scripted demos use, which also cancels click-to-walk.
+                var world = CameraRelative(input.Normalized());
+                if (!_wasdActive || world.DistanceSquaredTo(_lastWasd) > 0.0004f || walk != _lastWasdWalk || _resend <= 0)
+                {
+                    Session.Send(new MoveInputMessage { Direction = Rendering.Convert.N(world), Walk = walk }.Write(), reliable: !_wasdActive || walk != _lastWasdWalk);
+                    _lastWasd = world;
+                    _lastWasdWalk = walk;
+                    _resend = 0.25;
+                }
+                _wasdActive = true;
+                _resend -= delta;
+                return;
+            }
+            if (_wasdActive)
+            {
+                // Letting go stops at once (a tap is a short step, not the original's fixed one).
+                _wasdActive = false;
+                Session.Send(new MoveInputMessage { Direction = System.Numerics.Vector3.Zero, Walk = walk }.Write());
+            }
         }
         bool mouse = input == Vector2.Zero && turn == 0 && Interaction?.MouseDriveTarget != null && !Blocked && !UI.DM.ChatInput.Typing && KeyboardMenuOpen?.Invoke() != true;
         var dir = mouse ? Interaction!.MouseDriveTarget!.Value : new Vector3(input.X, input.Y, 0);
