@@ -197,6 +197,13 @@ int OW_MoveAttack(object oAttacker, object oTarget, location lBefore, location l
 // 1 hit, 2 missed, 0 classic rules, -1 no melee weapon in hand, -2 too far, -3 no target.
 int OW_ThrowMelee(object oThrower, object oTarget);
 
+// Looses a dancing weapon (DMG p.225): oWeapon, in oWielder's hand with the local int OW_DANCING = rounds (4 in the book),
+// drops to the wielder's feet and attacks by itself once a round with the wielder's attack bonus at the foe the wielder is
+// fighting (within 30 feet), while the wielder acts freely; after the rounds it flies back to the wielder's main hand (or the
+// pack when the hand is full). Tabletop rules only. 1 started, 0 classic rules, -1 not a dancing weapon, -2 not in a hand,
+// -3 already loose.
+int OW_DanceStart(object oWielder, object oWeapon);
+
 // The levels that count for nFeat (fork_featlevel.2da rows with Level 1: those classes' levels added up), for a smite's
 // damage and the like. 0 when none is listed, or the old engine.
 int OW_FeatLevel(object oCreature, int nFeat);
@@ -3568,6 +3575,14 @@ int OW_ThrowMelee(object oThrower, object oTarget)
     NWNXPushObject(oThrower);
     NWNXPushObject(oTarget);
     NWNXCall("NWNX_OpenWinter", "ThrowMelee");
+    return NWNXPopInt();
+}
+
+int OW_DanceStart(object oWielder, object oWeapon)
+{
+    NWNXPushObject(oWielder);
+    NWNXPushObject(oWeapon);
+    NWNXCall("NWNX_OpenWinter", "DanceStart");
     return NWNXPopInt();
 }
 
