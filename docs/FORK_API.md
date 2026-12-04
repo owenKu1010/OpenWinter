@@ -1705,6 +1705,8 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_KEEP_REMAINS` | 物品整数：1＝被破坏（物品生命值归零）时不消失，变成残骸（OW_ITEM_RUINED）。模组或职业脚本自己设（剑圣的独门兵器） |
 | `OW_REPAIR_ONLY` | 物品字符串：只有这个 UUID 的生物能用引擎的修理修好它（剑圣独门兵器的残骸），别人得到「Only its owner can repair that.」，不指定目标的修理也跳过它。没设照旧；脚本直接删变量、设损伤不受限制。职业脚本自己写主人的 UUID |
 | `OW_ITEM_RUINED` | 物品整数：引擎设，1＝已成残骸：卸下、不能装备；属性与 UUID 原样留着。照原本的修理流程修好就清掉；脚本删掉这个变数也算修好 |
+| `OW_VARIANT_OFF` | 生物整数（引擎内部）：合法性重放时，在职业变体之前（或没有变体）取的等级设成 1，那一级不按变体算 |
+| `OW_Variants` | 升级记录条目字段（升级记录里的一项，不是变量）：这一级取了该职业的变体（C# `ForkVariants.MarkField`） |
 | `OW_LOCKED` | 物品整数：1＝制作／附魔中锁定（请求 360）：不能装备（已穿的由 ForkItemLock.Set 自动卸下）、出售、使用（含物品施法）、丢弃，也不能换主人（交易、商店、箱子取走／放入）。制作脚本设，完成或取消时清掉；随存档。PnP 与经典一样 |
 | `OW_ON_ITEM_DESTROYED` | 模组字串：武器或盾牌被破坏时跑的脚本（OBJECT_SELF＝那件物品），在它消失或变成残骸之前；脚本可以自己处理（例如自己 DestroyObject 或设 OW_KEEP_REMAINS） |
 | `OW_INCORPOREAL` | 生物整数：1＝虚体（MM p.310），−1＝一律不是（不管外观表）。没设就看 `appearance` 的 ForkIncorporeal 栏 |
