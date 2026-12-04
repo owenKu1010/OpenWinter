@@ -161,6 +161,7 @@ public static class ForkVariants
         string name = Local + cls;
         c.Locals.Strings[name] = string.Join(';', Taken(c, cls).Append(v.Label));
         c.Locals.Touch(name);
+        ForkVariantEffects.SetLocals(w, c, v.Label);   // fork_variant SetLocal (request 418)
         return Done;
     }
 
@@ -243,7 +244,7 @@ public static class ForkVariants
 
     /// <summary>One variant as the choice screen shows it (<see cref="Offer"/>).</summary>
     public sealed record VariantOffer(string Label, string Name, string Desc, string Kind, int Level, int Result, string? On,
-        IReadOnlyList<(string Slot, string Name)> Replaces, IReadOnlyList<string> Excludes);
+        IReadOnlyList<(string Slot, string Name)> Replaces, IReadOnlyList<string> Excludes, string Restore = "");
 
     /// <summary>
     /// The variants the choice screen offers for a level of the class: those that can be taken now and those only held back by
@@ -261,7 +262,8 @@ public static class ForkVariants
             int row = Enumerable.Range(0, t.RowCount).FirstOrDefault(r => t.Get(r, "Label").Trim().Equals(v.Label, StringComparison.OrdinalIgnoreCase));
             var replaces = v.Replaces.Select(r => (r, Text(w, slots.FirstOrDefault(x => x.Slot.Equals(r, StringComparison.OrdinalIgnoreCase)) is { } sl
                 ? SlotName(w, sl) : "", r.Replace('_', ' ')))).ToList();
-            list.Add(new VariantOffer(v.Label, Text(w, v.Name, v.Label), Text(w, t.Get(row, "Desc"), ""), v.Kind, v.Level, result, on, replaces, v.Excludes));
+            list.Add(new VariantOffer(v.Label, Text(w, v.Name, v.Label), Text(w, t.Get(row, "Desc"), ""), v.Kind, v.Level, result, on, replaces, v.Excludes,
+                t.Get(row, "Restore").Trim() is { } rs && rs != "****" ? rs.ToUpperInvariant() : ""));
         }
         return list;
     }
