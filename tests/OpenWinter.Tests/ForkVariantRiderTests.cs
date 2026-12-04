@@ -100,6 +100,9 @@ public class ForkVariantRiderTests
         Assert.Equal(1, CreatureRules.SpellLevelFor(sw, sc, ranger, other));
         Assert.Contains(other, CreatureRules.ClassSpellsFor(sw, sc, ranger, 1));
         Assert.DoesNotContain(old, CreatureRules.ClassSpellsFor(sw, sc, ranger, 1));
+        Assert.Equal(-1, CreatureRules.SpellLevelForCaller(sw, sc, ranger, old));                // a script of that creature: GetSpellLevelByClass follows the variant
+        Assert.Equal(1, CreatureRules.SpellLevelForCaller(sw, sc, ranger, other));
+        Assert.Equal(1, CreatureRules.SpellLevelForCaller(sw, null, ranger, old));               // no creature: the class's list
         sc.Locals.Strings.Remove(ForkVariants.Local + ranger);
         Assert.Equal(1, CreatureRules.SpellLevelFor(sw, sc, ranger, old));              // without the variant, the list as it was
         Assert.Equal(-1, CreatureRules.SpellLevelFor(sw, sc, ranger, other));
