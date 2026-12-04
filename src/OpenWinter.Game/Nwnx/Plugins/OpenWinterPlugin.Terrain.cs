@@ -69,6 +69,39 @@ public static partial class OpenWinterPlugin
     }
 
     /// <summary>
+    /// HeightPatch (push the area, the shape 0 a circle or 1 a rectangle, four numbers in metres as GroundPatch takes them, then the
+    /// rise in metres, negative to dig; pops the patch's number, 0 nothing laid, -1 not an area). Saved with the area (string
+    /// local OW_HEIGHTS). Request 146.
+    /// </summary>
+    [NwnxFunc("OpenWinter", "HeightPatch")]
+    static void HeightPatch(NwnxCall n)
+    {
+        float rise = n.PopFloat(), d = n.PopFloat(), c = n.PopFloat(), b = n.PopFloat(), a = n.PopFloat();
+        int shape = n.PopInt();
+        if (n.PopObject<Area>() is not { } area) { n.Push(-1); return; }
+        n.Push(shape == 0
+            ? Rules.ForkHeight.Add(area, new System.Numerics.Vector2(a, b), c, rise)
+            : Rules.ForkHeight.Add(area, new System.Numerics.Vector2(a, b), new System.Numerics.Vector2(c, d), rise));
+    }
+
+    /// <summary>HeightPatchRemove (push the area and a patch's number, 0 for all; pops how many went, -1 not an area).</summary>
+    [NwnxFunc("OpenWinter", "HeightPatchRemove")]
+    static void HeightPatchRemove(NwnxCall n)
+    {
+        int id = n.PopInt();
+        if (n.PopObject<Area>() is not { } area) { n.Push(-1); return; }
+        n.Push(Rules.ForkHeight.Remove(area, id));
+    }
+
+    /// <summary>GroundRise (push the area, then x and y in metres; pops how far the ground there is raised over the walkmesh, negative lowered; 0 under classic rules or for no area).</summary>
+    [NwnxFunc("OpenWinter", "GroundRise")]
+    static void GroundRise(NwnxCall n)
+    {
+        float y = n.PopFloat(), x = n.PopFloat();
+        n.Push(n.PopObject<Area>() is { } area ? Rules.ForkHeight.Offset(n.World, area, new System.Numerics.Vector3(x, y, 0)) : 0f);
+    }
+
+    /// <summary>
     /// TerrainOf (push an object; pops the name of the kind of land where it is, as <see cref="Rules.Terrain"/> spells it:
     /// "Forest", "Frozen"..., and "" for none, under classic rules, or for no object; an area answers for itself, leaving
     /// its triggers out; request 124).
