@@ -41,6 +41,7 @@ static class SpontaneousPlanner
 
         var pick = new SpellPick { Class = cls, LearnInto = target == cls ? -1 : target };
         bool knowsAll = SpontaneousLearning.KnowsAll(w, target);
+        bool listLost = target == cls && !w.ClassicRules && into.KnownSpells.All(k => k.Count == 0);
         for (int lvl = 0; lvl < 10; lvl++)
         {
             int now = ProgressionRules.KnownCount(w, target, casterAfter, lvl, s);
@@ -51,7 +52,9 @@ static class SpontaneousPlanner
                 if (all.Count > 0) pick.Granted[lvl] = all;
                 continue;
             }
-            int need = now - ProgressionRules.KnownCount(w, target, casterBefore, lvl, s);
+            // One whose whole list was lost (an earlier version emptied it when the spellbook opened, and the save kept it empty) learns what the table gave up to the level before as well.
+            int given = ProgressionRules.KnownCount(w, target, casterBefore, lvl, s);
+            int need = now - (listLost ? Math.Min(given, into.KnownSpells[lvl].Count) : given);
             if (need <= 0) continue;
             var options = CreatureRules.ClassSpellsFor(w, s, target, lvl)
                 .Where(sp => !into.KnownSpells[lvl].Contains(sp) && ForkSchools.MayLearn(w, s, target, sp)).Distinct().ToList();
