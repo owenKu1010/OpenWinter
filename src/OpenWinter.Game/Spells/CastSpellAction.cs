@@ -331,6 +331,13 @@ public sealed partial class CastSpellAction : GameAction
             _slot = SpellSlots.Find(world, c, Spell, MetaMagic, Class, DomainLevel, Spontaneous, anyMetaInClass: FromPlayer);
             if (_slot == null) return Feedback(world, owner, "You cannot cast that spell now.");
             if (!Rules.ForkSchools.MayCast(world, c, _slot.Class, Spell)) return Feedback(world, owner, "That school of magic is prohibited to you.");
+            // G10: what the spell's components lack is said before it starts, not after the casting is over.
+            if (_slot.Kind is not (SlotKind.Ability or SlotKind.Power) && Rules.ForkPreCast.Missing(world, c, Spell, _slot.Class, Target, MetaMagic) is { Count: > 0 } lacking)
+            {
+                foreach (var line in lacking) Feedback(world, owner, line);
+                Rules.ForkFocusShop.Offer(world, c, Spell, _slot.Class);
+                return false;
+            }
             _stalk = _slot.Kind is not (SlotKind.Ability or SlotKind.Power) && Rules.ForkBeholder.StalkClass(world, _slot.Class);
             if (_stalk && Rules.ForkBeholder.StalksOwed(world, c) > 0) return Feedback(world, owner, "You must choose which eyestalk to give up first.");
         }
@@ -781,11 +788,11 @@ public sealed partial class CastSpellAction : GameAction
         if (StaticRefuses(world, owner)) return Lose(world, owner, "catapsi", spend: false);
         // The engine's own pre-cast checks: grappling, costly components, OW_ON_PRECAST (Rules.ForkPreCast; PnP only).
         if (!Fake && !IsItem && owner is Creature pre && _info != null
-            && Rules.ForkPreCast.Check(world, pre, Spell, _info.ClassType, _info.SpellLevel, _info.MetaMagic | AutoMeta(world, owner) | Sudden(world, owner), Target) is { } preWhy)
-            return Lose(world, owner, preWhy, spend: preWhy is not ("components" or "focus" or "pouch" or "celestial" or "abstinence"));
+            && Rules.ForkPreCast.Check(world, pre, Spell, _info.ClassType, _info.SpellLevel, _info.MetaMagic | AutoMeta(world, owner) | Sudden(world, owner), Target, _slot?.Kind is SlotKind.Ability or SlotKind.Power) is { } preWhy)
+            return Lose(world, owner, preWhy, spend: preWhy is not ("components" or "focus" or "pouch" or "celestial" or "abstinence" or "verbal" or "somatic" or "material"));
         if (!Fake && !IsItem && owner is Creature payer && _info != null && Rules.ForkPreCast.On(world))
         {
-            Rules.ForkPreCast.Pay(world, payer, Spell, _info.ClassType, Target);
+            Rules.ForkPreCast.Pay(world, payer, Spell, _info.ClassType, Target, _slot?.Kind is SlotKind.Ability or SlotKind.Power);
             _info.PreCastDone = true;
         }
         Spend(world, owner);
@@ -978,10 +985,13 @@ public sealed partial class CastSpellAction : GameAction
                 "countered" => "Your spell was countered.",
                 "grappled" => "You cannot cast this spell while grappling.",
                 "components" => "You lack the costly components (gold or experience) this spell needs.",
-                "focus" => "你身上没有这个法术需要的法器。",
-                "pouch" => "你身上没有施法材料包（或神术法器圣徽），无法施展有材料成分的法术。",
-                "celestial" => "只有特定的天界生物才能施展这个法术。",
-                "abstinence" => "你身上有属性伤害、吸取或负向等级（或破了节制），无法施展这个需要节制的法术。",
+                "focus" => "You lack the focus this spell needs.",
+                "pouch" => "You lack the spell component pouch (or holy symbol) this spell needs.",
+                "verbal" => "你现在的形态发不出声音，无法施展有言语成分的法术。",
+                "somatic" => "你现在的形态做不出施法动作，无法施展有姿势成分的法术。",
+                "material" => "你现在的形态拿不了施法材料，无法施展有材料成分的法术。",
+                "celestial" => "Only certain celestial creatures can cast this spell.",
+                "abstinence" => "You have ability damage, drain or negative levels (or have broken abstinence), so you cannot cast this spell.",
                 "defensive-casting" => world.Resources.TlkString(1768),
                 "catapsi" => Rules.ForkPsionics.StaticFailed,
                 _ => "Spell interrupted.",

@@ -34,16 +34,28 @@ public sealed class ForkComponentPouch(World world) : IWorldSystem
         if (!w.Pnp(PnpRule.ComponentPouch) || !ForkPreCast.Pays(w, c)) return;
         var (caster, divine) = Casts(w, c);
         if (caster) Once(w, c, 1, ForkPreCast.PouchTag, PouchBlueprint);
-        if (divine) Once(w, c, 2, ForkPreCast.HolySymbolTag, SymbolBlueprint);
+        if (!divine) return;
+        // The divine focus of each of its divine classes' kinds: a holy symbol (bit 2), an unholy symbol (4), holly and mistletoe (8).
+        foreach (var kind in DivineKinds(w, c))
+            Once(w, c, kind switch { ForkFocus.Unholy => 4, ForkFocus.Nature => 8, _ => 2 }, ForkFocus.DivineTag(kind),
+                kind == ForkFocus.Holy ? SymbolBlueprint : null);
     }
 
-    static void Once(World w, Creature c, int bit, string tag, string blueprint)
+    /// <summary>The kinds of divine focus the creature's divine classes use.</summary>
+    public static IEnumerable<string> DivineKinds(World w, Creature c)
+    {
+        var classes = w.Resources.TwoDA("classes");
+        return c.Classes.Where(cc => cc.Level > 0 && classes.GetInt(cc.Class, "SpellCaster", 0) != 0 && classes.GetInt(cc.Class, "Arcane", 1) == 0)
+            .Select(cc => ForkFocus.DivineKind(w, c, cc.Class)).Distinct().ToList();
+    }
+
+    static void Once(World w, Creature c, int bit, string tag, string? blueprint)
     {
         int given = c.Locals.Ints.GetValueOrDefault(GivenLocal);
         if ((given & bit) != 0) return;
         if (w.Inventory.FindByTag(c, tag) == null)
         {
-            var item = w.Items.FromBlueprint(blueprint) ?? Make(w, tag);
+            var item = (blueprint != null ? w.Items.FromBlueprint(blueprint) : null) ?? Make(w, tag);
             if (w.Inventory.CreateOn(item, c, 1, tag) is null) return;
         }
         c.Locals.Ints[GivenLocal] = given | bit;
@@ -68,6 +80,18 @@ public sealed class ForkComponentPouch(World world) : IWorldSystem
     public static Item Make(World w, string tag)
     {
         bool pouch = tag == ForkPreCast.PouchTag;
+        if (tag == ForkFocus.UnholyTag || tag == ForkFocus.NatureTag)
+        {
+            bool unholy = tag == ForkFocus.UnholyTag;
+            return w.Items.FromTemplate(new GffStruct()
+                .SetString("Tag", tag).SetResRef("TemplateResRef", tag.ToLowerInvariant()).SetInt("BaseItem", BaseItemMiscSmall).SetWord("StackSize", 1)
+                .SetLocString("LocalizedName", new LocString(unholy ? "邪徽" : "冬青与槲寄生"))
+                .SetLocString("DescIdentified", new LocString(unholy
+                    ? "刻着负能量符记的护符，邪恶牧师与邪恶圣武士施放有神术法器成分的法术时要带着（PnP 子规则“施法材料包”开着时）。"
+                    : "冬青与槲寄生的嫩枝，德鲁伊与游侠施放有神术法器成分的法术时要带着（PnP 子规则“施法材料包”开着时）。林地里可以免费采到。"))
+                .SetLocString("Description", new LocString(unholy ? "邪徽" : "冬青与槲寄生"))
+                .SetByte("Identified", 1).SetDWord("Cost", unholy ? 1u : 0u).SetByte("ModelPart1", 1).SetByte("Dropable", 1).SetByte("Pickpocketable", 1));
+        }
         var t = new GffStruct()
             .SetString("Tag", tag)
             .SetResRef("TemplateResRef", pouch ? PouchBlueprint : SymbolBlueprint)

@@ -280,7 +280,9 @@ public static class ChargenData
             _ => ("", "", ""),
         };
         if (table.Length == 0) return new { kind, id, name = "", text = "" };
-        return new { kind, id, name = Tlk(w, table, id, name), text = Tlk(w, table, id, desc) };
+        string text = Tlk(w, table, id, desc);
+        if (kind == "spell" && Rules.ForkPreCast.ComponentLine(w, id) is { Length: > 0 } line) text += "\n\n" + line;   // G10: the spell's components
+        return new { kind, id, name = Tlk(w, table, id, name), text };
     }
 
     /// <summary>The "plan" payload: options for the level, the choice's errors, and the resulting numbers.</summary>
