@@ -2,6 +2,7 @@ using System.Text;
 using OpenWinter.Aurora.Formats;
 using OpenWinter.Aurora.Resources;
 using OpenWinter.Game;
+using OpenWinter.Game.Combat;
 using OpenWinter.Game.Objects;
 using OpenWinter.Game.Persistence;
 using OpenWinter.Game.Progression;
@@ -16,16 +17,16 @@ public class ForkVariantRiderTests
 {
     const int Human = 6, Fighter = 4;
 
-    static (World, Creature) Make(bool classic = false)
+    static (World, Creature) Make(bool classic = false, string replace = "****")
     {
         var rm = ResMan.ForModule(TestData.Paths, Path.Combine(TestData.Config!.GameRoot, "data/nwm/Prelude.nwm"));
         var src = new MemorySource("variant riders");
         void Set(string name, string text) => src.Set(ResKey.Of(name, ResType.TwoDA), Encoding.UTF8.GetBytes("2DA V2.0\n\n" + text));
         Set(ForkVariants.SlotTable, $"    Class Slot Name Kind Feats Levels\n0   {Fighter} PLAIN **** FEAT 100 1\n");
         Set(ForkVariants.VariantTable,
-            "    Label Name Desc Class Kind Replaces Gives Races Excludes System Level Align Max Domain TrapSense Companion LeaveOnSave\n" +
-            $"0   Rider **** **** {Fighter} ALT PLAIN **** **** **** **** 0 **** 0 **** 2 4:2+1;3:1 1\n" +
-            $"1   Plain **** **** {Fighter} ALT PLAIN **** **** **** **** 0 **** 0 **** **** **** ****\n");
+            "    Label Name Desc Class Kind Replaces Gives Races Excludes System Level Align Max Domain TrapSense Companion LeaveOnSave FoeStep FoeBoost FoeSkills CompanionRow ReplaceSpells\n" +
+            $"0   Rider **** **** {Fighter} ALT PLAIN **** **** **** **** 0 **** 0 **** 2 4:2+1;3:1 1 3 1 7 2 {replace}\n" +
+            $"1   Plain **** **** {Fighter} ALT PLAIN **** **** **** **** 0 **** 0 **** **** **** **** **** **** **** **** ****\n");
         rm.AddFirst(src);
         rm.ClearCaches();
         var w = new World(rm);
@@ -62,5 +63,48 @@ public class ForkVariantRiderTests
         Assert.Equal(0, ForkVariantEffects.CompanionLevels(cw, cc));                    // the classic rules: nothing
         Assert.Equal(0, ForkVariantEffects.TrapSense(cw, cc));
         Assert.False(ForkVariantEffects.LeavesOnSave(cw, cc));
+    }
+
+    [DataFact]
+    public void AVariantFixesTheFavouredEnemyStepItsSkillsTheCompanionAndSwapsSpells()
+    {
+        var (w, c) = Make();
+        var skills = w.Resources.TwoDA("skills");
+        int bluff = Enumerable.Range(0, skills.RowCount).First(r => skills.Get(r, "Label") == "Bluff");
+        var elf = CombatK.FavoredEnemies.First(f => f.Race == 1).Feat;
+        var orc = CombatK.FavoredEnemies.First(f => f.Race == 14).Feat;
+        Assert.Equal(2, ForkFavoredEnemy.StepOf(w, c, elf));
+        Assert.True(ForkFavoredEnemy.Helps(w, c, bluff));
+        Assert.Equal(-1, ForkVariantEffects.CompanionRow(w, c));
+
+        c.Locals.Strings[ForkVariants.Local + Fighter] = "Rider";
+        Assert.Equal(3, ForkFavoredEnemy.StepOf(w, c, elf));                            // FoeBoost 1 (elves) at FoeStep 3
+        Assert.Equal(2, ForkFavoredEnemy.StepOf(w, c, orc));                            // the others stay at 2
+        c.Feats.Add(elf);
+        Assert.Equal(3, ForkFavoredEnemy.Amount(w, c, elf));
+        Assert.False(ForkFavoredEnemy.Helps(w, c, bluff));                              // FoeSkills names skill 7 instead of the five
+        Assert.True(ForkFavoredEnemy.Helps(w, c, 7));
+        Assert.Equal(2, ForkVariantEffects.CompanionRow(w, c));
+
+        // ReplaceSpells: entangle-like swap on the ranger's list
+        var spells = w.Resources.TwoDA("spells");
+        int ranger = 7;
+        int old = Enumerable.Range(0, spells.RowCount).First(r => spells.GetInt(r, "Ranger", -1) == 1);
+        int other = Enumerable.Range(0, spells.RowCount).First(r => spells.GetInt(r, "Ranger", -1) < 0 && spells.Get(r, "Label").Length > 0 && r != old);
+        var (sw, sc) = Make(replace: $"{old}>{other}");
+        sc.Locals.Strings[ForkVariants.Local + ranger] = "Rider";
+        Assert.Equal([(old, other)], ForkVariantEffects.SpellSwaps(sw, sc, ranger));
+        Assert.Equal(-1, CreatureRules.SpellLevelFor(sw, sc, ranger, old));
+        Assert.Equal(1, CreatureRules.SpellLevelFor(sw, sc, ranger, other));
+        Assert.Contains(other, CreatureRules.ClassSpellsFor(sw, sc, ranger, 1));
+        Assert.DoesNotContain(old, CreatureRules.ClassSpellsFor(sw, sc, ranger, 1));
+        sc.Locals.Strings.Remove(ForkVariants.Local + ranger);
+        Assert.Equal(1, CreatureRules.SpellLevelFor(sw, sc, ranger, old));              // without the variant, the list as it was
+        Assert.Equal(-1, CreatureRules.SpellLevelFor(sw, sc, ranger, other));
+
+        var (cw, cc) = Make(classic: true);
+        cc.Locals.Strings[ForkVariants.Local + Fighter] = "Rider";
+        Assert.Equal(2, ForkFavoredEnemy.StepOf(cw, cc, elf));                          // the classic rules: nothing
+        Assert.Equal(-1, ForkVariantEffects.CompanionRow(cw, cc));
     }
 }

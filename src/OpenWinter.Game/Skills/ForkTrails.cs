@@ -409,7 +409,7 @@ public sealed class ForkTrails : IWorldSystem
     public int TrailBonus(Creature c, int skill, Print p) => c.Area is { } area ? Bonus(c, skill, area, ForkClassRules.HasScent(_world, c), p) : 0;
 
     int Favored(Creature c, int skill, Print p) =>
-        (ForkFavoredEnemy.Helps(_world, skill) ? ForkFavoredEnemy.Bonus(_world, c, p.Race, p.Kinds) : 0)
+        (ForkFavoredEnemy.Helps(_world, c, skill) ? ForkFavoredEnemy.Bonus(_world, c, p.Race, p.Kinds) : 0)
         + ForkClassRules.TableSkillBonus(_world, c, _world.Get(p.Creature) as Creature, _world.Resources.TwoDA("skills").Get(skill, "Label"));
 
     int Bonus(Creature c, int skill, Area area, bool scent, Print? p = null) =>
