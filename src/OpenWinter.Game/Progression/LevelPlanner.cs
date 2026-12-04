@@ -123,6 +123,8 @@ public sealed class LevelPlan
     public readonly List<ExtraSpellPick> ExtraSpellPicks = new();
     /// <summary>Extra spell slots placed at chosen levels (fork_extraslot), or null.</summary>
     public ExtraSlotPick? ExtraSlots;
+    /// <summary>Feat-only extra slots this level gives (fork_extraslot OnlyFeatSpells): class, spell level, feat.</summary>
+    public readonly List<(int Class, int Level, int Feat)> FeatSlots = new();
     public bool PickDomains, PickSchool, PickFamiliar, PickCompanion;
     /// <summary>The animal companion row a taken variant fixes the pick to (request 379, fork_variant CompanionRow); -1 none.</summary>
     public int CompanionRow = -1;

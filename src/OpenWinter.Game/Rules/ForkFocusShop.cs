@@ -20,7 +20,7 @@ public static class ForkFocusShop
     {
         string focus = Spells.SpellTable.ComponentFocus(w, spell);
         if (focus.Length == 0 || ForkPreCast.HasFocus(w, c, spell, spellClass)) return null;
-        return ForkFocus.Allowed(w, focus, spellClass).FirstOrDefault(l => ForkFocus.Find(w, l) >= 0);
+        return ForkFocus.Allowed(w, focus, spellClass, c).FirstOrDefault(l => ForkFocus.Find(w, l) >= 0);
     }
 
     // Palette (design guide §4): the window itself is the engine's dark one; gold is the one accent, parchment the text,
