@@ -24,7 +24,7 @@ public class ForkFeatGrantTests
         Table("fork_feat_gift", $"  Feat GrantFly GrantClimb Regen\n0 {GiftFeat} 30 20 2\n");
         Table("fork_sneak", $"  Feat DiceDiv Energy Immune\n0 {SneakFeat} 2 Positive 11,12\n");
         Table("fork_feat_ward", $"  Feat Kind Percent\n0 {WardFeat} SNEAK 100\n1 {WardFeat} CRIT 100\n");
-        Table("fork_rage", $"  Feat Str Con Will AC Fatigue Duration Trigger\n0 {RageFeat} 4 2 1 -2 **** 2 ****\n");
+        Table("fork_rage", $"  Feat Str Con Will AC Fatigue Duration Trigger\n0 {RageFeat} 4 2 1 -2 3 2 ****\n1 39026 7 0 0 0 0 0 Feat:99999\n");
         w.Resources.AddFirst(src); w.Resources.ClearCaches();
         return (f, w, session.Creature!);
     }
@@ -93,6 +93,7 @@ public class ForkFeatGrantTests
         pc.Effects.Add(rage);
         Assert.Equal(-2, ForkBonuses.ToArmorClass(w, pc));
         Assert.Equal(1, ForkBonuses.ToSave(w, pc, 3));
+        pc.Feats.Add(39026);                         // its row's Trigger (a feat nobody has) is not met: nothing from it
         Assert.Equal(4, ForkBonuses.ToAbility(w, pc, 0));
         Assert.Equal(2, ForkBonuses.ToAbility(w, pc, 2));
         ForkRage.Sync(w, pc);
@@ -101,6 +102,7 @@ public class ForkFeatGrantTests
         pc.Effects.Remove(rage);
         ForkRage.Sync(w, pc);
         Assert.False(pc.Locals.Ints.ContainsKey(ForkRage.ExtendedLocal));
+        Assert.Equal(2, pc.Effects.Count(e => e.Tag == ForkRage.FatigueTag));   // Fatigue 3: Str and Dex -2 for three rounds
         Assert.Equal(0, ForkBonuses.ToArmorClass(w, pc));
     }
 }
