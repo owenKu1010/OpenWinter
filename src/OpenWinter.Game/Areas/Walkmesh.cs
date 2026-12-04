@@ -269,6 +269,21 @@ public sealed class Walkmesh
     /// <param name="noPlaceables">Leave placeable footprints out (where a creature may stand partly over one).</param>
     public float? GroundHeight(float x, float y, float nearZ, float maxStep = 1.0f, bool noPlaceables = false, bool ignoreClosedDoors = false, bool tilesOnly = false)
     {
+        // Request 146: where the ground was raised or lowered, look for it that much away and give it back shifted.
+        float rise = HeightOffset?.Invoke(x, y) ?? 0f;
+        if (rise == 0f) return RawGroundHeight(x, y, nearZ, maxStep, noPlaceables, ignoreClosedDoors, tilesOnly);
+        return RawGroundHeight(x, y, nearZ - rise, maxStep, noPlaceables, ignoreClosedDoors, tilesOnly) + rise;
+    }
+
+    /// <summary>Request 146: how much the ground is raised (negative: lowered) at a point; set by the area.</summary>
+    public Func<float, float, float>? HeightOffset { get => (_land ?? this)._heightOffset; set => (_land ?? this)._heightOffset = value; }
+    Func<float, float, float>? _heightOffset;
+
+    /// <summary>Request 146: the raised ground changed, so paths and caches must start over.</summary>
+    public void HeightsChanged() => (_land ?? this).Changed(null);
+
+    float? RawGroundHeight(float x, float y, float nearZ, float maxStep, bool noPlaceables, bool ignoreClosedDoors, bool tilesOnly)
+    {
         if (!tilesOnly && Outside(x, y)) return null;
         if (!_cells.TryGetValue(Key(Cell(x), Cell(y)), out var list)) return null;
         float? best = null;

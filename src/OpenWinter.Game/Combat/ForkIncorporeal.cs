@@ -27,6 +27,9 @@ public static class ForkIncorporeal
         return w.Resources.TwoDA("appearance").GetInt(c.AppearanceType, Column, 0) == 1;
     }
 
+    /// <summary>Request 165: an incorporeal creature passes through walls and closed doors (MM p.310), by the ethereal ground; tabletop rules only.</summary>
+    public static bool Passes(World w, Creature c) => ForkClassRules.Pnp(w) && Is(w, c);
+
     public static bool GhostTouch(Item? item) => item != null && item.Locals.Ints.GetValueOrDefault(GhostTouchLocal) != 0;
 
     /// <summary>

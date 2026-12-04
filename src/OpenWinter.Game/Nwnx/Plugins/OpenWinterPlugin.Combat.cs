@@ -178,6 +178,10 @@ public static partial class OpenWinterPlugin
         n.Push(n.PopObject<Creature>() is not { } c || n.World.System<CombatSystem>().MayBeMoved(c, mover, telekinetic, bonus) ? 1 : 0);
     }
 
+    /// <summary>Dance (push the creature; pops 1 started, 0 classic rules, -1 no dancing weapon in the main hand, -2 one is dancing already).</summary>
+    [NwnxFunc("OpenWinter", "Dance")]
+    static void Dance(NwnxCall n) => n.Push(n.PopObject<Creature>() is { } c ? n.World.System<CombatSystem>().StartDance(c) : CombatSystem.DanceNoWeapon);
+
     /// <summary>ThrowMelee (push the thrower, the target; pops 1 hit, 2 missed, 0 classic, -1 no melee weapon, -2 too far, -3 no target).</summary>
     [NwnxFunc("OpenWinter", "ThrowMelee")]
     static void ThrowMelee(NwnxCall n)

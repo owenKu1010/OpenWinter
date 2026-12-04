@@ -978,6 +978,42 @@ public class ForkCombatApiTests
     }
 
     [DataFact]
+    public void AnIncorporealCreatureMovesOverTheEtherealGroundThroughWalls()
+    {
+        using var s = new Scene();
+        var ghost = s.Foe(2f, 0);
+        Assert.NotSame(ghost.Area!.Walkmesh.Ethereal, CreatureRules.GroundFor(s.W, ghost));
+        ghost.Locals.Ints[ForkIncorporeal.Local] = 1;
+        Assert.Same(ghost.Area.Walkmesh.Ethereal, CreatureRules.GroundFor(s.W, ghost));
+        s.Classic();
+        Assert.NotSame(ghost.Area.Walkmesh.Ethereal, CreatureRules.GroundFor(s.W, ghost));
+    }
+
+    [DataFact]
+    public void ADancingWeaponFightsOnItsOwnForFourRoundsAndComesBack()
+    {
+        using var s = new Scene();
+        var foe = s.Foe(2f, 0);
+        var sword = s.Give(s.Pc, EquipSlot.RightHand, s.Make(Longsword));
+        Assert.Equal(CombatSystem.DanceNoWeapon, s.Combat.StartDance(s.Pc));                  // an ordinary sword
+        sword.Locals.Ints[CombatSystem.DancingLocal] = 1;
+        Assert.Equal(CombatSystem.DanceStarted, s.Combat.StartDance(s.Pc));
+        Assert.False(s.Pc.Equipment.ContainsKey(EquipSlot.RightHand));                        // out of the hand
+        Assert.Equal(CombatSystem.DanceBusy, s.Combat.StartDance(s.Pc));
+        int hp = HitPoints.Current(foe);
+        s.Roll(Enumerable.Repeat(20, 60).ToArray());
+        for (int round = 0; round < CombatSystem.Rounds; round++)
+        {
+            Assert.True(CombatSystem.Dancing(s.Pc));
+            s.Combat.DanceRound(s.Pc);
+        }
+        Assert.False(CombatSystem.Dancing(s.Pc));
+        Assert.True(HitPoints.Current(foe) < hp);                                             // it struck
+        Assert.Equal(s.Pc.Id, sword.Possessor);                                               // it is with its owner again
+        Assert.True(s.Pc.Equipment.ContainsValue(sword) || s.Pc.Inventory.Contains(sword));   // back in the hand, or the pack where the scene's test creature can't equip it
+    }
+
+    [DataFact]
     public void AMeleeWeaponThrownLandsByItsTargetUnlessItReturns()
     {
         using var s = new Scene();

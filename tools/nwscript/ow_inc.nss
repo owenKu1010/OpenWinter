@@ -196,6 +196,7 @@ int OW_MoveAttack(object oAttacker, object oTarget, location lBefore, location l
 // the weapon has the local int OW_THROWING 1). It lands by the target unless it has OW_RETURNING 1. Tabletop rules only.
 // 1 hit, 2 missed, 0 classic rules, -1 no melee weapon in hand, -2 too far, -3 no target.
 int OW_ThrowMelee(object oThrower, object oTarget);
+int OW_Dance(object oCreature);
 
 // The levels that count for nFeat (fork_featlevel.2da rows with Level 1: those classes' levels added up), for a smite's
 // damage and the like. 0 when none is listed, or the old engine.
@@ -505,6 +506,9 @@ int OW_GroundPatchRect(object oArea, vector vCorner1, vector vCorner2, int nLeve
 
 // Takes away the patch with this number, or with 0 all of oArea's. Returns how many went, -1 not an area.
 int OW_GroundPatchRemove(object oArea, int nPatch = 0);
+int OW_RaiseGround(object oArea, vector vCentre, float fRadius, float fMetres);
+int OW_RaiseGroundRect(object oArea, vector vCorner1, vector vCorner2, float fMetres);
+int OW_LevelGround(object oArea, int nChange = 0);
 
 // The kind of land where oObject is: "Forest", "Marsh", "Hills", "Mountain", "Desert", "Frozen", "Plains", "Beach",
 // "Rock", "Underground", "Aquatic", "City", or "" for none and under classic rules. An area answers for itself.
@@ -3049,6 +3053,40 @@ int OW_GroundPatchRect(object oArea, vector vCorner1, vector vCorner2, int nLeve
     return NWNXPopInt();
 }
 
+int OW_RaiseGround(object oArea, vector vCentre, float fRadius, float fMetres)
+{
+    NWNXPushObject(oArea);
+    NWNXPushInt(0);
+    NWNXPushFloat(vCentre.x);
+    NWNXPushFloat(vCentre.y);
+    NWNXPushFloat(fRadius);
+    NWNXPushFloat(0.0);
+    NWNXPushFloat(fMetres);
+    NWNXCall("NWNX_OpenWinter", "RaiseGround");
+    return NWNXPopInt();
+}
+
+int OW_RaiseGroundRect(object oArea, vector vCorner1, vector vCorner2, float fMetres)
+{
+    NWNXPushObject(oArea);
+    NWNXPushInt(1);
+    NWNXPushFloat(vCorner1.x);
+    NWNXPushFloat(vCorner1.y);
+    NWNXPushFloat(vCorner2.x);
+    NWNXPushFloat(vCorner2.y);
+    NWNXPushFloat(fMetres);
+    NWNXCall("NWNX_OpenWinter", "RaiseGround");
+    return NWNXPopInt();
+}
+
+int OW_LevelGround(object oArea, int nChange = 0)
+{
+    NWNXPushObject(oArea);
+    NWNXPushInt(nChange);
+    NWNXCall("NWNX_OpenWinter", "LevelGround");
+    return NWNXPopInt();
+}
+
 int OW_GroundPatchRemove(object oArea, int nPatch = 0)
 {
     NWNXPushObject(oArea);
@@ -3480,6 +3518,13 @@ int OW_MoveAttack(object oAttacker, object oTarget, location lBefore, location l
     NWNXPushLocation(lBefore);
     NWNXPushLocation(lAfter);
     NWNXCall("NWNX_OpenWinter", "MoveAttack");
+    return NWNXPopInt();
+}
+
+int OW_Dance(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "Dance");
     return NWNXPopInt();
 }
 
