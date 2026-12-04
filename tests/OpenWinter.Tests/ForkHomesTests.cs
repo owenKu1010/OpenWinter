@@ -332,6 +332,28 @@ public class ForkHomesTests : IDisposable
     }
 
     [Fact]
+    public void FurnitureIsTurnedAfterItIsPutDownAndStaysTurned()
+    {
+        var world = NewWorld();
+        var pc = Player(world, "hero");
+        var home = ForkHomes.Enter(world, pc)!;
+        world.Jump(pc, new Location(home.Id, new Vector3(6, 6, 0), 0));
+        Assert.True(ForkHomes.Place(world, pc, ChairInPack(world, pc), new Location(home.Id, new Vector3(8, 5, 0), 0)));
+        var chair = Assert.Single(home.Objects.OfType<Placeable>(), p => ForkHomes.IsFurniture(p));
+
+        Assert.True(ForkHomes.Turn(world, pc, chair, 45f));
+        Assert.True(MathF.Abs(chair.FacingDegrees - 45f) < 0.01f, $"turned to {chair.FacingDegrees}");
+        Assert.True(ForkHomes.Turn(world, pc, chair, -90f));
+        Assert.True(MathF.Abs(chair.FacingDegrees - 315f) < 0.01f, $"turned to {chair.FacingDegrees}");
+
+        // The turned heading is part of the saved room, so it comes back the same way.
+        Assert.True(ForkHomes.Leave(world, pc));
+        ForkHomes.Enter(world, pc);
+        var again = Assert.Single(home.Objects.OfType<Placeable>(), p => ForkHomes.IsFurniture(p));
+        Assert.True(MathF.Abs(again.FacingDegrees - 315f) < 0.01f, $"came back turned to {again.FacingDegrees}");
+    }
+
+    [Fact]
     public void AHomeStartsClosedAndLetsNobodyInUntilItsOwnerOpensIt()
     {
         var world = NewWorld();

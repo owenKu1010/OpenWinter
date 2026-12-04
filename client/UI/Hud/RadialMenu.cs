@@ -1080,6 +1080,15 @@ public partial class RadialMenu : Control
                     if (_homeInside && t.Kind == ObjectKind.Placeable)
                         Add("Take It Back", "chest", () => Session.Request("home-pickup", new { target = t.ObjectId }),
                             "Back into your pack");
+                    // Furniture is aimed at rather than placed squarely, so it can be turned until it lines up with the
+                    // room. The prefix is the engine's own furniture tag (ForkHomes.FurnishTag).
+                    if (_homeInside && t.Tag.StartsWith("OW_FURN_", StringComparison.Ordinal))
+                    {
+                        Add("Turn Left", "compass", () => Session.Request("home-turn", new { target = t.ObjectId, degrees = -45f }),
+                            "Nudge it anticlockwise");
+                        Add("Turn Right", "compass", () => Session.Request("home-turn", new { target = t.ObjectId, degrees = 45f }),
+                            "Nudge it clockwise");
+                    }
                     break;
                 case ObjectKind.Item:
                     Add("Pick up", "pickup", () => Session.Request("pickup", new { item = t.ObjectId }));

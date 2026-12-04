@@ -435,6 +435,21 @@ public static class ForkHomes
         return true;
     }
 
+    /// <summary>
+    /// Turns a piece of furniture standing in the player's own home. Placing aims by where the player points, so the
+    /// heading it lands with is a guess; this lets it be squared up afterwards, and the turned heading is part of the
+    /// saved area like everything else in it.
+    /// </summary>
+    public static bool Turn(World w, Creature c, Placeable piece, float degrees)
+    {
+        if (c.Area is not { } home || !Owns(w, c, home)) return false;
+        if (piece.Area?.Id != home.Id || !IsFurniture(piece)) return false;
+        if (float.IsNaN(degrees) || MathF.Abs(degrees) > 359f) return false;
+        piece.FacingDegrees += degrees;
+        Save(w, c, home);
+        return true;
+    }
+
     static PersistenceSystem Saves(World w) => w.System<PersistenceSystem>();
 
     static string Uuid(World w, Creature c) => Saves(w).GetUuid(c);

@@ -226,6 +226,9 @@ public partial class RadialMenu
     void Furnish(ItemEntry item)
     {
         uint id = item.Id;
+        // A ring on the ground shows where it will land; the aim mode clears it (Interaction hides the area when the
+        // target is dropped). A piece is 1.5 m across at most, so the ring is about that.
+        Interaction.ShowAoe(0, 1.5f, 1.5f);
         Interaction.Targeting = (target, point) =>
         {
             Interaction.Targeting = null;

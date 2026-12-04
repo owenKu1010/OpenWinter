@@ -75,6 +75,16 @@ static class HomeRequests
         Send(request.World, request.Player);
     }
 
+    /// <summary>Turns a piece of furniture in one's own home (<c>{target, degrees}</c>); the turn is saved with the area.</summary>
+    [ClientRequest("home-turn")]
+    static void Turn(Request request)
+    {
+        if (request.Obj<Placeable>("target") is not { } piece) return;
+        if (!ActionQueues.Accepts(request.Player)) return;
+        if (!ForkHomes.Turn(request.World, request.Player, piece, request.Float("degrees", 45f))) return;
+        Send(request.World, request.Player);
+    }
+
     /// <summary>
     /// Sets who may visit (0 nobody, 1 the owner's party, 2 anyone) from inside one's own home. An unset home is
     /// closed, so a fresh home starts as the owner's alone.
