@@ -5543,3 +5543,33 @@ Select the source of the spell you want to craft into the object.	选择要做�
 Which inventory slot would you like to fill the quickslot with?	要用物品栏的哪个位置填入这个快捷栏位？
 Select the Quickslot you would like to fill.	选择要填入的快捷栏位。
 Quickslot #{0}	快捷栏位 #{0}
+Completed paths owe {0} bonus feat(s)	已完成的秘术路径可选 {0} 个奖励专长
+Choose the bonus feat	选择奖励专长
+{0} still to learn: {1}	还可学的{0}：{1}
+Switches and choices…	开关与可学项…
+Switches and choices… ({0} still to learn)	开关与可学项…（还可学 {0}）
+left of {0}	还可选 · 共 {0}
+Learn…	学习…
+Choose what your class may learn now. Hover one to read it; closing the window asks again the next time you play.	选择你的职业现在能学的项目。鼠标指向可看说明；关掉窗口，下次进游戏会再问。
+You have selected Quickslot #{0}.	你选择了快捷栏位 #{0}。
+The inventory slot to fill the quickslot with is {0}.	放进这个快捷栏位的是：{0}。
+Is this correct?	确定吗？
+Left Hand	左手
+Right Hand	右手
+Left Ring	左手戒指
+Right Ring	右手戒指
+You have selected {0} as the party member to teleport to.	你选择传送到队友「{0}」身边。
+You are under a Dimensional Anchor and cannot teleport	你受次元锚影响，无法传送
+You have selected {0} as the creature to summon.	你选择召唤「{0}」。
+You have selected {0} as your shadow crafted item.	你选择以暗影打造「{0}」。
+Which creature would you like to scry?	要窥视哪个生物？
+You have selected {0} as the creature to scry.	你选择窥视「{0}」。
+*You have {0} uses left*	*还剩 {0} 次*
+*Greatreach Blast: {0}*	*远射之焰：{0}*
+No uses or preperations left for selected spell!	所选法术已没有次数或准备！
+You have {0} bonus uses of level {1} remaining	{1} 级秘术额外次数还剩 {0} 次
+You have {0} uses of {1} remaining	{1}还剩 {0} 次
+You have used {0} the maximum amount of times today.	{0}今天的次数已用完。
+Your Intelligence score is too low to shadowcast this mystery	你的智力太低，无法施展这个秘术
+Warped Spell used	已使用法术歪曲
+Innate Counterspell used	已使用自发法术反制

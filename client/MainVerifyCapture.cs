@@ -150,6 +150,28 @@ public partial class Main
         bool entered = await Until(() => _session.Controlled != null, 90, "entered the module");
         await Wait(6);
         await Shot(dir, "13_entered");
+        // Invocations and the like still owed at the first level: the level-up's step opens on entering (SpellRelearnWindow).
+        if (GetTree().Root.FindChildren("*", "", true, false).OfType<UI.CharGen.SpellRelearnWindow>().FirstOrDefault() is { } relearn)
+        {
+            for (int t = 0; t < 24 && !relearn.Visible; t++) await Wait(0.25);
+            if (relearn.Visible)
+            {
+                await Wait(2);
+                await Shot(dir, "15_relearn");
+                if (relearn.FindChildren("*", "", true, false).OfType<UI.CharGen.KnownRing>().FirstOrDefault(r => r.IsVisibleInTree()) is { } ring)
+                    await HoverAt(ring.GetGlobalRect().GetCenter());
+                await Wait(2);
+                await Shot(dir, "15_relearn_hover");
+                relearn.PressRecommend();
+                await Wait(3);
+                await Shot(dir, "15_relearn_picked");
+                // "--verify-learn 18060": that one is learnt from the book later, so nothing is taken here.
+                if (_args.TryGetValue("verify-learn", out var named) && named.Any(char.IsDigit)) relearn.Close();
+                else relearn.PressLearn();
+                await Wait(3);
+                GD.Print($"[verify] relearn window closed after learning: {!relearn.Visible}");
+            }
+        }
         if (_args.ContainsKey("verify-clearwin")) { Nui.CloseAll(); await Wait(1.5); await Shot(dir, "13b_clear"); }
         if (!entered) return 4;
         GD.Print("[verify] script windows after entering: " + (Nui.Windows.Count == 0 ? "none" : string.Join(" | ", Nui.Windows.Values.Select(w => w.WindowId))));
@@ -214,6 +236,7 @@ public partial class Main
         await Shot(dir, "30_spellbook");
         if (_args.ContainsKey("verify-cast")) await VerifyCast(dir, cls);
         if (_args.ContainsKey("verify-known")) await VerifyKnown(dir, cls);
+        if (_args.ContainsKey("verify-float")) await VerifyFloat(dir);
         GD.Print("[verify] done");
         return 0;
     }
@@ -227,8 +250,25 @@ public partial class Main
     /// --verify-known: the book on the class's page (an invoker's, truenamer's or shadowcaster's cards), scrolled down once;
     /// --verify-rite SCRIPT then runs a PRC8 script that opens one of their conversations (e.g. shd_smith_sdcrft) and shoots it.
     /// </summary>
+    /// <summary>The pointer moved onto a point, as the player's mouse would (hover effects and descriptions).</summary>
+    async Task HoverAt(Vector2 at)
+    {
+        GetViewport().WarpMouse(at);
+        Input.ParseInputEvent(new InputEventMouseMotion { Position = at, GlobalPosition = at });
+        await Wait(0.3);
+        Input.ParseInputEvent(new InputEventMouseMotion { Position = at + Vector2.One, GlobalPosition = at + Vector2.One });
+    }
+
     async Task VerifyKnown(string dir, int cls)
     {
+        // --verify-use-feats a,b: those feats used on the character first (a dragon shaman's aura, a switch), so the page shows them lit.
+        if (_args.TryGetValue("verify-use-feats", out var useFeats))
+            foreach (var f in useFeats.Split(',', StringSplitOptions.RemoveEmptyEntries))
+            {
+                GD.Print($"[verify] use feat {f}");
+                _session.Request("use-feat", new { feat = int.Parse(f), sub = 0, target = (long)_session.ControlledId });
+                await Wait(7);
+            }
         Spellbook.ShowClass(cls);
         await Wait(3);
         await Shot(dir, "40_known_book");
@@ -238,6 +278,66 @@ public partial class Main
             await Wait(1);
             await Shot(dir, "41_known_book_down");
         }
+        // --verify-learn: the pointer on the first tile owed (its description on the right), then learns the first choice the book
+        // still owes (prc-known learn) and shoots the page. "--verify-learn 18060,18058" learns those real spells instead, then
+        // casts each newly known one on the character (an essence goes into its socket, a shape is used) and shoots the page.
+        if (_args.TryGetValue("verify-learn", out var learnArg))
+        {
+            async Task<System.Text.Json.JsonElement?> Book()
+            {
+                string? got = null;
+                void On(NotifyMessage n) { if (n.Kind == "spellbook") got = n.Json; }
+                _session.NotifyReceived += On;
+                _session.Request("spellbook", new { });
+                for (int i = 0; i < 40 && got == null; i++) await Wait(0.25);
+                _session.NotifyReceived -= On;
+                if (got == null) return null;
+                foreach (var c in System.Text.Json.JsonDocument.Parse(got).RootElement.GetProperty("classes").EnumerateArray())
+                    if (c.GetProperty("class").GetInt32() == cls) return c.Clone();
+                return null;
+            }
+            static HashSet<int> KnownOf(System.Text.Json.JsonElement? c) => c is { } k
+                ? k.GetProperty("levels").EnumerateArray().SelectMany(l => l.GetProperty("spells").EnumerateArray()).Select(s => s.GetProperty("spell").GetInt32()).ToHashSet() : [];
+            var before = await Book();
+            if (Spellbook.FindChildren("*", "", true, false).OfType<SpellbookPanel.SpellTileControl>().FirstOrDefault(t => t.IsVisibleInTree()) is { } first)
+            {
+                if (Spellbook.FindChildren("*", "ScrollContainer", true, false).OfType<ScrollContainer>().FirstOrDefault(sc => sc.IsVisibleInTree()) is { } up) up.ScrollVertical = 0;
+                await Wait(0.5);
+                await HoverAt(first.GetGlobalRect().GetCenter());
+                await Wait(1.5);
+                await Shot(dir, "40_known_hover");
+            }
+            var reals = learnArg.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(x => int.TryParse(x, out int v) ? v : 0).Where(v => v > 0).ToList();
+            if (reals.Count == 0)
+            {
+                int spell = before is { } b && b.TryGetProperty("knownLearn", out var l) && l.ValueKind == System.Text.Json.JsonValueKind.Object
+                    ? l.GetProperty("choices")[0].GetProperty("spell").GetInt32() : 0;
+                GD.Print($"[verify] learn: {spell}");
+                if (spell > 0) _session.Request("prc-known", new { action = "learn", @class = cls, spell });
+            }
+            else foreach (int real in reals)
+            {
+                GD.Print($"[verify] learn real {real}");
+                _session.Request("prc-known", new { action = "learn", @class = cls, real });
+                await Wait(1);
+            }
+            await Wait(2);
+            var after = await Book();
+            var learnt = KnownOf(after).Except(KnownOf(before)).ToList();
+            GD.Print($"[verify] learnt: {string.Join(",", learnt)}");
+            if (reals.Count > 0)
+                foreach (int spell in learnt)
+                {
+                    _session.Request("cast-spell", new { spell, @class = cls, meta = 255, spontaneous = false, target = (long)_session.ControlledId });
+                    await Wait(7);
+                }
+            if (!Spellbook.Visible) Spellbook.Toggle();
+            Spellbook.ShowClass(cls);
+            await Wait(2);
+            if (Spellbook.FindChildren("*", "ScrollContainer", true, false).OfType<ScrollContainer>().FirstOrDefault(sc => sc.IsVisibleInTree()) is { } top) top.ScrollVertical = 0;
+            await Wait(1);
+            await Shot(dir, "40_known_learnt");
+        }
         if (Spellbook.Visible) Spellbook.Toggle();
         if (_args.TryGetValue("verify-rite", out var script))
         {
@@ -245,14 +345,50 @@ public partial class Main
             await Wait(4);
             await Shot(dir, "42_rite");
         }
-        // --verify-rites a,b,...: each of PRC8's dynamic conversations opened directly (/dynconv) and shot.
+        // --verify-rites a,b,...: each of PRC8's dynamic conversations opened directly (/dynconv) and shot. "a:2:0" also picks the
+        // rite's choices by place (the 3rd, then the 1st of the next step), each step shot as 44_a_1, 44_a_2...
         if (_args.TryGetValue("verify-rites", out var rites))
-            foreach (var rite in rites.Split(',', StringSplitOptions.RemoveEmptyEntries))
+            foreach (var spec in rites.Split(',', StringSplitOptions.RemoveEmptyEntries))
             {
+                var parts = spec.Split(':');
+                string rite = parts[0];
                 _session.Send(new ChatSendMessage { Text = "/dynconv " + rite }.Write());
                 await Wait(3);
                 await Shot(dir, "43_" + rite);
+                for (int k = 1; k < parts.Length; k++)
+                {
+                    _session.Send(new DialogReplyMessage { Choice = 10000 + int.Parse(parts[k]) }.Write());   // PrcRites.AllChoices + place
+                    await Wait(3);
+                    await Shot(dir, $"44_{rite}_{k}");
+                }
             }
+    }
+
+    /// <summary>
+    /// --verify-float: the shadowcaster's floating lines as PRC8 sends them (shd_inc_myst, English in its script), through the
+    /// server's FloatingTextStringOnCreature, a shot each: each should show in Chinese over the head and in the chat.
+    /// </summary>
+    async Task VerifyFloat(string dir)
+    {
+        if (_server?.World.Get<OpenWinter.Game.Objects.Creature>(_session.ControlledId) is not { } pc) { GD.PrintErr("[verify] float: no creature"); return; }
+        string mystery = OpenWinter.Game.Progression.ProgressionRules.SpellName(_server.World, 18430);
+        string[] lines =
+        [
+            "You have 1 bonus uses of level 1 remaining",
+            "You have 2 uses of " + mystery + " remaining",
+            "You have used " + mystery + " the maximum amount of times today.",
+            "Your Intelligence score is too low to shadowcast this mystery",
+            "Warped Spell used",
+            "Innate Counterspell used",
+        ];
+        int i = 0;
+        foreach (var line in lines)
+        {
+            GD.Print($"[verify] float: {line}");
+            _server.FloatingText(pc, line, false);
+            await Wait(1.2);
+            await Shot(dir, $"50_float_{++i}");
+        }
     }
 
     async Task VerifyCast(string dir, int cls)
@@ -280,6 +416,35 @@ public partial class Main
                 else _session.Request("cast-spell", new { spell, @class = cls, meta = 255, spontaneous = false, target = self });
                 await Wait(7);
                 await Shot(dir, $"31_cast_{++n}");
+                if (n == 1)
+                {
+                    // Right after the first: the book, where an utterance still in effect is held (Law of Sequence).
+                    if (!Spellbook.Visible) Spellbook.Toggle();
+                    Spellbook.ShowClass(cls);
+                    await Wait(4);   // the script lands a moment after the cast; the book follows the next refresh
+                    await Shot(dir, "32_cast_book");
+                    // A truenamer's utterance can fail its check (nothing held then): what PRC8 marked, and if nothing, the mark
+                    // PRC8 sets on success (PRC_LawOfSequence + the normal form's real spell), so the book's marker is seen.
+                    if (OpenWinter.Game.Rules.PrcKnownLearning.SystemOf(cls) == OpenWinter.Game.Rules.PrcKnownSystem.Utterance
+                        && _server?.World.Get<OpenWinter.Game.Objects.Creature>(_session.ControlledId) is { } pc)
+                    {
+                        var marks = pc.Locals.Ints.Where(x => x.Key.StartsWith(OpenWinter.Game.Rules.PrcKnownControls.SequenceLocal) && x.Value != 0).Select(x => x.Key).ToList();
+                        GD.Print($"[verify] law of sequence after the cast: {(marks.Count > 0 ? string.Join(",", marks) : "none (the utterance failed its check)")}");
+                        if (marks.Count == 0)
+                        {
+                            var world = _server.World;
+                            var table = world.Resources.TwoDA("spells");
+                            int real = OpenWinter.Game.Rules.PrcKnownLearning.RealSpell(world, cls, spell);
+                            int normal = table.GetInt(real, "Master", -1) is > 0 and var m ? m : real;
+                            pc.Locals.Ints[OpenWinter.Game.Rules.PrcKnownControls.SequenceLocal + normal] = 1;
+                            GD.Print($"[verify] law of sequence set as PRC8 does: {OpenWinter.Game.Rules.PrcKnownControls.SequenceLocal}{normal}");
+                            await Wait(4);
+                            await Shot(dir, "32_cast_book_seq");
+                            pc.Locals.Ints.Remove(OpenWinter.Game.Rules.PrcKnownControls.SequenceLocal + normal);
+                        }
+                    }
+                    Spellbook.Toggle();
+                }
             }
     }
 

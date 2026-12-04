@@ -280,7 +280,7 @@ public static class ChargenData
             _ => ("", "", ""),
         };
         if (table.Length == 0) return new { kind, id, name = "", text = "" };
-        return new { kind, id, name = Tlk(w, table, id, name), text = Tlk(w, table, id, desc) };
+        return new { kind, id, name = kind == "spell" ? ProgressionRules.SpellName(w, id) : Tlk(w, table, id, name), text = Tlk(w, table, id, desc) };
     }
 
     /// <summary>The "plan" payload: options for the level, the choice's errors, and the resulting numbers.</summary>

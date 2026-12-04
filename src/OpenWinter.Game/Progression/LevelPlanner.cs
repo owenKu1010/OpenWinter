@@ -692,7 +692,7 @@ public static partial class ProgressionRules
     /// PRC8's invocations, utterances and mysteries: a level of such a class picks what the character may now learn, any it
     /// missed before included. Only for a character in the world, like PRC8's powers.
     /// </summary>
-    static bool PlanPrcKnown(World w, Creature owner, Creature s, LevelChoice ch, LevelPlan plan)
+    internal static bool PlanPrcKnown(World w, Creature owner, Creature s, LevelChoice ch, LevelPlan plan, bool swap = true)
     {
         if (!owner.IsPC || owner.Area == null || !Rules.PrcKnownLearning.Handles(w, ch.Class)) return false;
         if (Rules.PrcKnownLearning.Offer(w, owner, s, ch.Class) is not { Count: > 0, Choices.Count: > 0 } offer) return false;
@@ -721,7 +721,7 @@ public static partial class ProgressionRules
         var chosen = ch.Spells.Values.SelectMany(l => l).ToList();
         string what = Rules.PrcKnownLearning.Kind(offer.System);
         // An invoker trades one known invocation for another of its grade or lower (the window's exchange, as a sorcerer's spells).
-        if (Rules.PrcKnownLearning.Exchange(w, owner, offer) is { } exchange)
+        if (swap && Rules.PrcKnownLearning.Exchange(w, owner, offer) is { } exchange)
         {
             plan.SpellSwapClass = ch.Class;
             plan.SpellSwapMaxLevel = offer.MaxLevel;

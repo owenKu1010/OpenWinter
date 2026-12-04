@@ -227,7 +227,7 @@ public partial class DialogPanel
     /// </summary>
     bool ShortMenu(List<(int Index, string Raw)> plain, RiteTheme theme, VBoxContainer into)
     {
-        var shown = plain.Select(p => (p.Index, Text: ChatPhrases.Dialog(p.Raw, UiLanguage.T))).ToList();
+        var shown = plain.Select(p => (p.Index, Text: ChatPhrases.Dialog(p.Raw, UiLanguage.T))).Where(p => !string.IsNullOrWhiteSpace(ParseReply(p.Text).Text)).ToList();   // a blank choice is left out
         var cards = shown.Where(p => !IsFooter(p.Text)).ToList();
         var rest = shown.Where(p => IsFooter(p.Text)).ToList();
         if (cards.Count == 0 || cards.Count > 6) return false;
@@ -261,7 +261,7 @@ public partial class DialogPanel
         return true;
     }
 
-    /// <summary>A choice of a short menu: its number, a sigil ring round its icon, its words under; lit on hover.</summary>
+    /// <summary>A choice of a short menu: a sigil ring round its icon, its words under (no number); lit on hover.</summary>
     Control RuneCard(int number, int index, string text, RiteTheme theme)
     {
         var card = new PanelContainer { MouseFilter = MouseFilterEnum.Stop, MouseDefaultCursorShape = CursorShape.PointingHand, CustomMinimumSize = new Vector2(150, 132) };
@@ -279,15 +279,6 @@ public partial class DialogPanel
         label.CustomMinimumSize = new Vector2(134, 0);
         label.MouseFilter = MouseFilterEnum.Ignore;
         box.AddChild(label);
-        if (number <= 9)
-        {
-            var num = Ui.Text(number.ToString(), Ui.TextStyle.Strong, theme.Ember, 12);
-            num.AddThemeFontOverride("font", Fonts.DisplayBold);
-            num.MouseFilter = MouseFilterEnum.Ignore;
-            num.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
-            num.SizeFlagsVertical = SizeFlags.ShrinkBegin;   // in the card's top-left corner
-            card.AddChild(num);
-        }
         card.MouseEntered += () => { card.AddThemeStyleboxOverride("panel", hover); rune.Lit = true; };
         card.MouseExited += () => { card.AddThemeStyleboxOverride("panel", normal); rune.Lit = false; };
         card.GuiInput += e => { if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) Reply?.Invoke(index); };

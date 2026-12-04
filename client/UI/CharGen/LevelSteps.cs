@@ -13,7 +13,7 @@ namespace OpenWinter.Client.UI.CharGen;
 /// to fetch a new plan, <see cref="Describe"/> to show an entry's description. The Recommended
 /// action lives in the window's footer (<see cref="WizardFrame.Recommend"/>).
 /// </summary>
-public sealed class LevelSteps
+public sealed partial class LevelSteps
 {
     public required ChargenModel Model;
     public required ClientContent? Content;
@@ -452,6 +452,7 @@ public sealed class LevelSteps
         var pick = plan.Spells.FirstOrDefault(p => p.Needed);
         if (pick == null && !plan.CanSwapSpells) { box.AddChild(Ui.Text("No new spells at this level.", Ui.TextStyle.Secondary)); return box; }
         pick ??= new LevelPlanView.SpellPickView();
+        if (pick.Kind.Length > 0) return KnownSpells(plan, pick, ch);   // invocations, utterances, mysteries: the system's own step
         int picked = ch.Spells.Values.Sum(l => l.Count);
         int needed = pick.AnyLevel > 0 ? pick.AnyLevel : pick.PerLevel.Values.Sum();
         string note = pick.Kind.Length > 0 ? PrcKnownNote(pick, ch)

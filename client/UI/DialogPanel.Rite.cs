@@ -8,7 +8,7 @@ namespace OpenWinter.Client.UI;
 
 /// <summary>
 /// PRC8's own conversations of the invoker, truenamer and shadowcaster (the server's "dialog-style" notify names the system
-/// and the rite): shown as a rite card in the system's colours, centred, with the choices as a grid of numbered tablets,
+/// and the rite): shown as a rite card in the system's colours, centred, with the choices as a grid of tablets,
 /// in place of a conversation with oneself at the foot of the screen. The choices are PRC8's, sent back as replies.
 /// </summary>
 public partial class DialogPanel
@@ -149,7 +149,7 @@ public partial class DialogPanel
         _content.Visible = true;
     }
 
-    /// <summary>A choice: its number in the system's ember, the text; lit in the system's colour on hover.</summary>
+    /// <summary>A choice: its text, no number (the user, 12-04: the keys 1-9 still pick); lit in the system's colour on hover.</summary>
     Control Tablet(int number, string raw, RiteTheme theme, Action chosen)
     {
         var (kind, _, text) = ParseReply(raw);
@@ -164,14 +164,6 @@ public partial class DialogPanel
         var row = Ui.HBox(10);
         row.MouseFilter = MouseFilterEnum.Ignore;
         tablet.AddChild(row);
-        if (number <= 9)
-        {
-            var num = Ui.Text(number.ToString(), Ui.TextStyle.Strong, theme.Ember, 13);
-            num.AddThemeFontOverride("font", Fonts.DisplayBold);
-            num.CustomMinimumSize = new Vector2(14, 0);
-            num.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-            row.AddChild(num);
-        }
         var label = new RichTextLabel
         {
             BbcodeEnabled = true, FitContent = true, ScrollActive = false, AutowrapMode = TextServer.AutowrapMode.WordSmart,

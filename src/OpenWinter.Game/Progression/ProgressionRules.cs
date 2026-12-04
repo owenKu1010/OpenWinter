@@ -500,5 +500,7 @@ public static partial class ProgressionRules
     public static string RaceName(World w, int race) => Tlk(w, "racialtypes", race, "Name") is { Length: > 0 } n ? n : Races(w).Get(race, "Label");
     public static string FeatName(World w, int feat) => Tlk(w, "feat", feat, "FEAT") is { Length: > 0 } n ? n : FeatTable(w).Get(feat, "LABEL");
     public static string SkillName(World w, int skill) => Tlk(w, "skills", skill, "Name") is { Length: > 0 } n ? n : SkillTable(w).Get(skill, "Label");
-    public static string SpellName(World w, int spell) => Tlk(w, "spells", spell, "Name") is { Length: > 0 } n ? n : w.Resources.TwoDA("spells").Get(spell, "Label");
+    public static string SpellName(World w, int spell) =>
+        Rules.PrcKnownLearning.NameRef(w, spell) is var own and >= 0 && StripColors(w.Resources.TlkString(unchecked((uint)own))) is { Length: > 0 } fixedName ? fixedName
+        : Tlk(w, "spells", spell, "Name") is { Length: > 0 } n ? n : w.Resources.TwoDA("spells").Get(spell, "Label");
 }

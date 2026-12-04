@@ -72,13 +72,15 @@ public static class PrcRites
         {
             var script = index >= 0 && index < s.Offered.Count ? s.Dialog.Replies[s.Offered[index]].Script : "";
             if (SlotOf(script) >= 0) slot = true;
-            else if (!script.Equals("dynconv_next_a", StringComparison.OrdinalIgnoreCase) && !script.Equals("dynconv_prev_a", StringComparison.OrdinalIgnoreCase))
+            else if (!script.Equals("dynconv_next_a", StringComparison.OrdinalIgnoreCase) && !script.Equals("dynconv_prev_a", StringComparison.OrdinalIgnoreCase)
+                && !string.IsNullOrWhiteSpace(text))   // a reply PRC8 leaves blank (an unset token) is not shown
                 kept.Add((index, text));
         }
         if (!slot) return null;
         var all = new List<(int, string)>();
         for (int i = 0; i < size; i++)
-            if (pc.Locals.Strings.GetValueOrDefault(Tokens + "_" + i) is { Length: > 0 } t) all.Add((AllChoices + i, convo.Tokens(t, pc, s.Owner)));
+            if (pc.Locals.Strings.GetValueOrDefault(Tokens + "_" + i) is { Length: > 0 } t && convo.Tokens(t, pc, s.Owner) is { } shown && !string.IsNullOrWhiteSpace(shown))
+                all.Add((AllChoices + i, shown));
         all.AddRange(kept);
         return all;
     }
