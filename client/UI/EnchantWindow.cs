@@ -116,7 +116,7 @@ public partial class EnchantWindow : Control
         _item = 0; _chosen.Clear(); _quote = null; _type = -1;
         _mode = "item";
         Frame(UiLanguage.T("Choose an item"));
-        _left.AddChild(Ui.Button(UiLanguage.T("Make a potion, scroll or wand"), () => { Visible = false; Session.Request("craft"); }));
+        _left.AddChild(Ui.Button(UiLanguage.T("Crafting skills (hub)"), () => { Visible = false; Session.Request("craft"); }));
         _left.AddChild(Ui.Button(UiLanguage.T("Make a staff"), () => Session.Request("staff-open")));
         _left.AddChild(Ui.Button(UiLanguage.T("Make a construct"), () => Session.Request("construct-open")));
         _left.AddChild(Ui.Button(UiLanguage.T("Make a rod"), () => Session.Request("rod-open")));
