@@ -148,7 +148,15 @@ public sealed class Walkmesh
 
     /// <summary>Ground in this view.</summary>
     bool Open(in Triangle t) => t.Walkable || (_view is 1 or 2 or 3 or 5 && t.Swimmable) || (_view is 2 or 3 or 5 && t.Flyable)
-        || (_view == 3 && (t.Climbable || t.WallTop && OpenSky)) || (_view == 4 && t.Diggable);
+        || (_view == 3 && (t.Climbable || t.WallTop && OpenSky || t.Diggable && InClimbZone(t))) || (_view == 4 && t.Diggable);
+
+    /// <summary>
+    /// Request 193: where a rock face is marked climbable (a trigger's OW_CLIMB_DC, set by the area), any solid ground there can be
+    /// climbed by the skill, not just the steep faces. Asked for the triangle's middle.
+    /// </summary>
+    public Func<Vector3, bool>? ClimbZone { get => (_land ?? this)._climbZone; set => (_land ?? this)._climbZone = value; }
+    Func<Vector3, bool>? _climbZone;
+    bool InClimbZone(in Triangle t) => (_land ?? this)._climbZone is { } zone && zone((t.A + t.B + t.C) / 3f);
 
     public int TriangleCount => _triangles.Count;
     /// <summary>Changes whenever walkability changes (doors opening, footprints added), so caches can rebuild.</summary>

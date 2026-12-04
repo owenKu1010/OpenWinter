@@ -456,6 +456,7 @@ public sealed partial class GameServer : IWorldOutput
         if (chat.Channel != ChatChannel.Dm && World.System<DungeonMaster.DungeonMasterSystem>().IsMuted(s)) { SendMessage(pc, "You have been muted by a Dungeon Master."); return; }
         // TALKVOLUME_*: the DM channel is TALKVOLUME_SILENT_SHOUT (4), tells TALKVOLUME_TELL (6).
         int volume = chat.Channel switch { ChatChannel.Whisper => 1, ChatChannel.Shout => 2, ChatChannel.Party => 5, ChatChannel.Tell => 6, ChatChannel.Dm => 4, _ => 0 };
+        if (!s.IsDM && Rules.ForkBeholder.Silenced(World, pc, volume)) { SendMessage(pc, "You are singing a spell and can't speak."); return; }   // 接口 182
         var ctx = new Scripting.EventContext().Set("ChatSpeaker", pc.Id).Set("ChatMessage", chat.Text).Set("ChatVolume", volume);
         World.RunEvent(World.Module, "Mod_OnPlrChat", ctx);
         var text = ctx.Str("ChatMessage");
