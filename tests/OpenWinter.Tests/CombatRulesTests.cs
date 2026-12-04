@@ -7,6 +7,7 @@ using OpenWinter.Game.Combat;
 using OpenWinter.Game.Objects;
 using OpenWinter.Game.Rules;
 using OpenWinter.Game.Scripting;
+using OpenWinter.Net;
 using Xunit;
 
 namespace OpenWinter.Tests;
@@ -44,6 +45,15 @@ public class CombatRulesTests
         public required RecordingOutput Output;
         public CreatureCombatRules Rules => (CreatureCombatRules)Combat.Rules;
         public ScriptedDice Dice(params int[] rolls) { var d = new ScriptedDice(7, rolls); Combat.Dice = d; return d; }
+    }
+
+    sealed class NullConnection : IConnection
+    {
+        public int Id => 0;
+        public bool IsConnected => true;
+        public void Send(byte[] message, bool reliable = true) { }
+        public bool TryReceive(out byte[] message) { message = Array.Empty<byte>(); return false; }
+        public void Disconnect() { }
     }
 
     static string ScriptsDir()
@@ -1535,5 +1545,36 @@ public class CombatRulesTests
         // Nor does a failed save use one armed for attacks.
         int save = CreatureRules.TakeReroll(f.W, a) ? 1 : 0;
         Assert.Equal(!classic && kind == CreatureRules.RerollChecks ? 1 : 0, save);
+    }
+
+    [DataFact]
+    public void FatesProofAskedOfAPlayerHoldsTheBlowUntilTheAnswer()
+    {
+        foreach (bool use in new[] { true, false })
+        {
+            var f = Make();
+            var a = Make(f, Fighter, 5, new Vector3(10, 10, 0));
+            Equip(f, a, Longsword, EquipSlot.RightHand);
+            var t = Target(f, new Vector3(11, 10, 0));
+            t.Player = new PlayerSession { Connection = new NullConnection(), PlayerName = "pc", Creature = t };
+            t.Locals.Ints[ForkLuck.Fate] = 2;
+            t.Locals.Ints[ForkLuck.FateKinds] = ForkLuck.FateAttack;
+            t.Locals.Ints[ForkLuck.FateWhen] = 3;
+            int hp = t.CurrentHitPoints;
+            f.Dice(20, 5, 5, 5, 5, 5, 5, 5);
+            var o = f.Combat.Resolve(Ctx(f, a, t), 1f, 0.5f);
+            Assert.True(o.Hit);
+            Assert.True(o.Pending);
+            Assert.Contains(f.Output.Notifies, n => n.Kind == "fate-ask");
+            Assert.True(f.W.System<ForkFateAsk>().IsOpen(t));
+            f.W.Step(1f);                                           // nothing lands while the player is deciding
+            Assert.Equal(hp, t.CurrentHitPoints);
+            Assert.DoesNotContain(f.Output.Notifies, n => n.Kind == "attack");
+            f.W.System<ForkFateAsk>().Respond(t, use);
+            Assert.Equal(use ? 1 : 2, t.Locals.Ints[ForkLuck.Fate]);
+            Assert.Contains(f.Output.Notifies, n => n.Kind == "attack");
+            f.W.Step(1f);
+            Assert.True(t.CurrentHitPoints < hp);                   // the blow lands after the answer, rerolled or not
+        }
     }
 }
