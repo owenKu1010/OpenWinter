@@ -322,6 +322,23 @@ float OW_AwayLeft(object oCreature);
 // nothing follows from them (no age rules here), -2 not a creature, OW_OLD_ENGINE.
 int OW_AgeBy(object oCreature, int nYears, int bMagical = FALSE);
 
+// ---- Homes (ApiLevel 11): one home area of its own per character, saved whole ----
+// OW_YES oCreature has a home (claimed, or one it can still come back to), OW_NO none, OW_OLD_ENGINE.
+int OW_HasHome(object oCreature);
+// Gives oCreature a home if it has none: OW_YES it now has one, OW_NO it had one already, OW_OLD_ENGINE.
+int OW_ClaimHome(object oCreature);
+// Opens oCreature's home, puts back what was saved in it and moves it there; returns the home area, OBJECT_INVALID
+// when the module has no area named "ow_home" to copy (OW_HAS_HOME is the way to ask first).
+object OW_EnterHome(object oCreature);
+// Saves oCreature's home as it stands: OW_YES saved, OW_NO it is not standing in a home of its own, OW_OLD_ENGINE.
+// The upkeep pass saves a home by itself when its owner leaves, so a script saves when it changed things after that.
+int OW_SaveHome(object oCreature);
+// Sends oCreature back to where it came in from: OW_YES it left, OW_NO it was not in its home, OW_OLD_ENGINE.
+int OW_LeaveHome(object oCreature);
+// Sets oFurniture down where oCreature stands (an item of its pack) or takes it back into the pack (a placeable);
+// OW_YES done, OW_NO not furniture or the module lacks the template it names, OW_OLD_ENGINE.
+int OW_GiveFurniture(object oCreature, object oFurniture);
+
 // Says what oCreature is spared (OW_AGELESS_* bits; 0 nothing) and how many times as long its age categories take
 // (1.0 as its race's; 0.0 leaves that as it is). For class features like Timeless Body. OW_YES, OW_NO, OW_OLD_ENGINE.
 int OW_SetAgeless(object oCreature, int nBits, float fFactor = 0.0);
@@ -4457,4 +4474,49 @@ string OW_GetTemplateName(string sLabel)
     NWNXPushString(sLabel);
     NWNXCall("NWNX_OpenWinter", "TemplateName");
     return NWNXPopString();
+}
+
+int OW_HasHome(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "HasHome");
+    return NWNXPopInt();
+}
+
+int OW_ClaimHome(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "ClaimHome");
+    return NWNXPopInt();
+}
+
+object OW_EnterHome(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "EnterHome");
+    int nStatus = NWNXPopInt();
+    object oHome = NWNXPopObject();
+    return nStatus == OW_YES ? oHome : OBJECT_INVALID;
+}
+
+int OW_SaveHome(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "SaveHome");
+    return NWNXPopInt();
+}
+
+int OW_LeaveHome(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "LeaveHome");
+    return NWNXPopInt();
+}
+
+int OW_GiveFurniture(object oCreature, object oFurniture)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushObject(oFurniture);
+    NWNXCall("NWNX_OpenWinter", "GiveFurniture");
+    return NWNXPopInt();
 }

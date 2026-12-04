@@ -42,6 +42,12 @@ public static class ForkHomes
     /// <summary>The variable a home is saved under (one per player).</summary>
     public const string Name = "home";
 
+    /// <summary>
+    /// What a saved home that cannot be read is set aside under, so a broken record is not overwritten by the empty room
+    /// that replaces it: an admin can still read the old one out of the campaign database.
+    /// </summary>
+    public const string Broken = "home_broken";
+
     /// <summary>The area's local string naming the player the home belongs to (a <see cref="PersistenceSystem"/> uuid).</summary>
     public const string OwnerLocal = "OW_HOME_OWNER";
 
@@ -90,6 +96,9 @@ public static class ForkHomes
     /// <summary>To the player taking furniture back.</summary>
     public const string OW_HOME_PICKED_UP = "You put the furniture away.";
 
+    /// <summary>To a player whose saved home this version cannot read.</summary>
+    public const string OW_HOME_BROKEN = "Your saved home could not be read; it is kept aside and a new one has started.";
+
     /// <summary>Whether the player has a home: one stands open for it, or one is saved under its name.</summary>
     public static bool Owned(World w, Creature c) => Of(w, c) != null || Record(w, c) != null;
 
@@ -135,7 +144,11 @@ public static class ForkHomes
             return open;
         }
         if (!Owned(w, c) && !Claim(w, c)) return null;
-        Area? home = Record(w, c) is { Length: > 0 } saved ? Restore(w, saved) : null;
+        string? saved = Record(w, c);
+        Area? home = saved is { Length: > 0 } ? Restore(w, saved) : null;
+        // A saved home that cannot be read used to be replaced by an empty room without a word: the furniture was gone
+        // and the player had no way to tell a broken record from a home they had emptied themselves.
+        if (home == null && saved is { Length: > 0 }) Keep(w, c, saved);
         home ??= AreaInstancing.Create(w, Blueprint, InstanceTag + c.Id, "");
         if (home == null)
         {
@@ -285,6 +298,20 @@ public static class ForkHomes
     static string PlaceableOf(Item item) => item.Locals.Strings.GetValueOrDefault(FurniturePlace) ?? "";
 
     static string ItemOf(Placeable piece) => piece.Locals.Strings.GetValueOrDefault(FurnitureItem) ?? "";
+
+    /// <summary>
+    /// Sets a saved home aside when it cannot be rebuilt. The record is moved to <see cref="Broken"/> under the same
+    /// player key (an admin can read it out of the campaign database) and the player is told, so an unreadable save
+    /// looks different from a home they emptied themselves.
+    /// </summary>
+    static void Keep(World w, Creature c, string json)
+    {
+        string playerId = CampaignDatabase.PlayerId(w, c);
+        if (playerId.Length > 0)
+            CampaignDatabase.Write(w, Campaign, Broken, playerId, CampaignDatabase.TypeString,
+                (q, i) => q.BindText(i, json));
+        Tell(w, c, OW_HOME_BROKEN);
+    }
 
     /// <summary>What is saved under the player's home name; null when nothing is.</summary>
     static string? Record(World w, Creature c) =>

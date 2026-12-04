@@ -13,8 +13,11 @@ namespace OpenWinter.Game.Nwnx.Plugins;
 /// </summary>
 public static partial class OpenWinterPlugin
 {
-    /// <summary>Raised by one whenever docs/FORK_API.md gains something scripts may rely on; never lowered.</summary>
-    public const int ApiLevel = 10;
+    /// <summary>
+    /// Raised by one whenever docs/FORK_API.md gains something scripts may rely on; never lowered. 11 is the homes
+    /// (HasHome, ClaimHome, EnterHome, SaveHome, LeaveHome, GiveFurniture) and the template rows they were given.
+    /// </summary>
+    public const int ApiLevel = 11;
 
     /// <summary>ApiLevel (pops the level, at least 1).</summary>
     [NwnxFunc("OpenWinter", "ApiLevel")]

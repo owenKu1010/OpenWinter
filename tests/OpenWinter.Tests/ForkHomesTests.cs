@@ -248,4 +248,24 @@ public class ForkHomesTests : IDisposable
 
         Assert.True(home.IsDestroyed, "the upkeep pass never closed a home nobody was in");
     }
+
+    [Fact]
+    public void AHomeThatCannotBeReadIsSetAsideInsteadOfReplacedSilently()
+    {
+        var world = NewWorld();
+        var pc = Player(world, "hero");
+        Assert.True(ForkHomes.Claim(world, pc));
+        // A record from a version whose home format this one cannot parse.
+        const string broken = "this is not a saved home";
+        CampaignDatabase.Set(world, ForkHomes.Campaign, ForkHomes.Name, pc, CampaignDatabase.TypeString,
+            (q, i) => q.BindText(i, broken));
+
+        var home = ForkHomes.Enter(world, pc);
+
+        // A home still opens, but the unreadable record is kept rather than overwritten by the empty room: an admin can
+        // still get the old one back, and the player was told (ForkHomes.OW_HOME_BROKEN) instead of finding it empty.
+        Assert.NotNull(home);
+        Assert.Equal(broken, CampaignDatabase.Get(world, ForkHomes.Campaign, ForkHomes.Broken, pc,
+            CampaignDatabase.TypeString, v => v.Text(), null));
+    }
 }
