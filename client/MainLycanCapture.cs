@@ -109,4 +109,41 @@ public partial class Main
         await One("LycanAcqRat", "", 8, "panel_rat");
         GetTree().Quit(0);
     }
+
+    /// <summary>
+    /// --capture-lycan-real dir: with the real module (the rebuilt tester one: fork_form, polymorph 170-174, feats 28470-28472 and the
+    /// zh_lyc_shift script all inside it), gives the character a lycanthrope template and presses the three form buttons as the panel does
+    /// (use-feat), then reports the form, appearance, size and strength after each and shoots it.
+    /// </summary>
+    async Task CaptureLycanReal(string dir)
+    {
+        System.IO.Directory.CreateDirectory(dir);
+        Settings.Current.Gameplay.PauseOnFocusLoss = false;
+        Settings.Current.Gameplay.HideClassPanelNotice = true;
+        await Wait(2.0);
+        if (_server?.World is not { } w || w.Get(_session.ControlledId) is not Creature pc) { GD.Print("[lycan-real] no world"); GetTree().Quit(1); return; }
+        string animal = _args.GetValueOrDefault("lycan-animal", "Wolf"), kind = _args.GetValueOrDefault("lycan-kind", "Acq");
+        GD.Print($"[lycan-real] table rows {w.Resources.TwoDA("fork_form").RowCount}, feat 28470 {w.Resources.TwoDA("feat").Get(28470, "LABEL")}, script {(w.Resources.Read("zh_lyc_shift", ResType.Ncs) != null)}");
+        pc.Locals.Strings[ForkTemplates.ListLocal] = "Lycan" + kind + animal;
+        pc.Feats.AddRange([ClassPanels.FeatLycanHybrid, ClassPanels.FeatLycanAnimal, ClassPanels.FeatLycanHuman]);
+        if (_args.ContainsKey("lycan-skill")) { try { pc.Skills[60] = 40; } catch (Exception e) { GD.Print("[lycan-real] skill: " + e.Message); } }   // Control Shape (skills.2da 60) high enough that every change succeeds
+        if (_args.TryGetValue("lycan-body", out var body)) { pc.AppearanceType = int.Parse(body); await Wait(1.5); }   // hybrid heads exist only for some bodies (human 6, half-orc 5, elf 1 ...)
+        var tf = w.Resources.TwoDA("feat"); var tsp = w.Resources.TwoDA("spells");
+        GD.Print($"[lycan-real] classic {w.Module.Locals.Ints.GetValueOrDefault("OW_RULES_CLASSIC")} feat spell {tf.Get(28470, "SPELLID")} spells 21110 '{tsp.Get(21110, "Label")}' script '{tsp.Get(21110, "ImpactScript")}' templates '{pc.Locals.Strings.GetValueOrDefault(ForkTemplates.ListLocal)}'");
+        int str = CreatureRules.AbilityScore(w, pc, 0);
+        async Task Press(int feat, string name)
+        {
+            _session.Request("use-feat", new { feat });
+            await Wait(2.5);
+            GD.Print($"[lycan-real] {name}: form '{ForkForms.Current(pc)}' appearance {pc.AppearanceType} size {pc.Size} str {CreatureRules.AbilityScore(w, pc, 0)} (base {str}) hybridSkin '{pc.Locals.Strings.GetValueOrDefault("ZH_HYBRID")}'");
+            await Shot(dir, "real_" + name);
+        }
+        for (int round = 0; round < 3; round++)
+        {
+            await Press(ClassPanels.FeatLycanHybrid, "hybrid" + round);
+            await Press(ClassPanels.FeatLycanAnimal, "animal" + round);
+            await Press(ClassPanels.FeatLycanHuman, "human" + round);
+        }
+        GetTree().Quit(0);
+    }
 }
