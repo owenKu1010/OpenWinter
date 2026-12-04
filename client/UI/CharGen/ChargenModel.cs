@@ -30,6 +30,13 @@ public sealed class ChargenModel
     /// <summary>The 2da the companions come from (fork_companion under the PnP rules when the module has it).</summary>
     public string CompanionTable = "hen_companion";
     public int Wings, Tails;
+    /// <summary>
+    /// Templates a character may be created with (request 332 point 1): the inherited ones (Kind 1) of fork_template.2da,
+    /// with what each gives, its level adjustment and the races that may take it. Empty unless the tabletop template
+    /// rules are played — under the classic rules PRC8's own templates.2da is what counts.
+    /// </summary>
+    public sealed record TemplateEntry(string Label, string Name, string Description, int LA, string[] Races, string[] Excludes);
+    public readonly List<TemplateEntry> Templates = new();
     readonly JsonDocument _doc;
 
     ChargenModel(JsonDocument doc) { _doc = doc; }
@@ -100,6 +107,12 @@ public sealed class ChargenModel
         m.Recommended = !root.TryGetProperty("recommended", out var rec) || rec.ValueKind == JsonValueKind.True;
         m.Wings = root.TryGetProperty("wings", out var wv) ? wv.GetInt32() : 0;
         m.Tails = root.TryGetProperty("tails", out var tv) ? tv.GetInt32() : 0;
+        if (root.TryGetProperty("templates", out var tpl) && tpl.ValueKind == JsonValueKind.Array)
+            foreach (var t in tpl.EnumerateArray())
+                m.Templates.Add(new TemplateEntry(
+                    S(t, "label"), S(t, "name"), S(t, "description"),
+                    t.TryGetProperty("la", out var la) && la.ValueKind == JsonValueKind.Number ? la.GetInt32() : 0,
+                    Strs(t, "races"), Strs(t, "excludes")));
         return m;
     }
 
@@ -108,6 +121,12 @@ public sealed class ChargenModel
 
     /// <summary>A string field with NWN colour tokens removed.</summary>
     static string S(JsonElement e, string name) => e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? Kit.NwnText.Strip(v.GetString() ?? "") : "";
+
+    /// <summary>A string array field of a chargen entry (the server's ";" lists arrive split).</summary>
+    static string[] Strs(JsonElement e, string name) =>
+        e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Array
+            ? v.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.String).Select(x => x.GetString() ?? "").ToArray()
+            : Array.Empty<string>();
 
     /// <summary>Point-buy cost of a score (the server's table).</summary>
     public int CostOf(int score) => score <= AbilityMin ? 0 : Cost[Math.Min(score - AbilityMin, Cost.Length - 1)];
@@ -330,7 +349,21 @@ public sealed class LevelPlanView
 
     public bool HasLanguages => LanguageSlots > 0;
     public bool HasSpells => Spells.Any(s => s.Needed) || CanSwapSpells;
-    public bool HasOptions => PickDomains || PickSchool || PickFamiliar || PickCompanion || PickCastAdvance;
+    /// <summary>One class variant, alternate class feature or substitution level the level can take (the server's fork_variant offer).</summary>
+    public sealed record VariantView(string Label, string Name, string Desc, string Kind, int Level, int Result,
+        List<(string Slot, string Name)> Replaces, List<string> Excludes)
+    {
+        public bool SubLevel => Kind == "SUBLEVEL";
+        /// <summary>The server held it back because of something taken earlier (ForkVariants.Conflict).</summary>
+        public bool Blocked => Result != 1;
+        /// <summary>The feature both want (or the variant that names the other), null when the two stack.</summary>
+        public string? ClashWith(VariantView b) =>
+            Replaces.FirstOrDefault(x => b.Replaces.Any(y => y.Slot.Equals(x.Slot, StringComparison.OrdinalIgnoreCase))) is { Slot: not null } shared && shared.Slot.Length > 0 ? shared.Name
+            : Excludes.Contains(b.Label, StringComparer.OrdinalIgnoreCase) || b.Excludes.Contains(Label, StringComparer.OrdinalIgnoreCase) ? b.Name
+            : SubLevel && b.SubLevel ? b.Name : null;
+    }
+    public List<VariantView> Variants = new();
+    public bool HasOptions => PickDomains || PickSchool || PickFamiliar || PickCompanion || PickCastAdvance || Variants.Count > 0;
     public IEnumerable<string> ErrorsFor(params string[] codes) => Errors.Where(e => codes.Contains(e.Code)).Select(e => e.Message);
 
     /// <summary>A plan's castAdvance / castAdvanceDivine ({choices, chosen}, absent when the level raises none): fills the choices, returns the chosen.</summary>
@@ -371,6 +404,19 @@ public sealed class LevelPlanView
                     list.Add((l.GetProperty("id").GetInt32(), text));
                 }
         }
+        if (p.TryGetProperty("variants", out var vars) && vars.ValueKind == JsonValueKind.Array)
+            foreach (var x in vars.EnumerateArray())
+            {
+                string S(string n) => x.TryGetProperty(n, out var e) && e.ValueKind == JsonValueKind.String ? e.GetString() ?? "" : "";
+                var reps = new List<(string, string)>();
+                if (x.TryGetProperty("replaces", out var rl) && rl.ValueKind == JsonValueKind.Array)
+                    foreach (var r in rl.EnumerateArray()) reps.Add((r.GetProperty("slot").GetString() ?? "", r.GetProperty("name").GetString() ?? ""));
+                var exc = new List<string>();
+                if (x.TryGetProperty("excludes", out var xl) && xl.ValueKind == JsonValueKind.Array)
+                    foreach (var r in xl.EnumerateArray()) exc.Add(r.GetString() ?? "");
+                v.Variants.Add(new VariantView(S("label"), S("name"), S("desc"), S("kind"), x.TryGetProperty("level", out var lv) ? lv.GetInt32() : 0,
+                    x.TryGetProperty("result", out var rs) ? rs.GetInt32() : 1, reps, exc));
+            }
         v.CastAdvanceChosen = CastAdvance(p, "castAdvance", v.CastAdvanceChoices);
         v.CastAdvanceDivineChosen = CastAdvance(p, "castAdvanceDivine", v.CastAdvanceDivineChoices);
         foreach (var e in p.GetProperty("errors").EnumerateArray()) v.Errors.Add((e.GetProperty("code").GetString() ?? "", e.GetProperty("message").GetString() ?? ""));

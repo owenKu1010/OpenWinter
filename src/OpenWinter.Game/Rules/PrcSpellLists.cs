@@ -518,10 +518,12 @@ public static class PrcSpellLists
         // 旧存档里的卷宗法术专长（PRC 实现方式）：迁移完的那些可以丢了
         ArchvFeatCleanup.Run(w, c);
         ManeuverFeats.Migrate(w, c);
+        // 邪术／言灵／秘术：OW 升级时写进 cc.KnownSpells（原生），旧存档只有 PRC 专长：合并进来，不走下面的整表替换。
+        PrcKnownLearning.MergeKnown(w, c);
         for (int ci = 0; ci < c.Classes.Count; ci++)
         {
             var cc = c.Classes[ci];
-            if (!Exists(w, cc.Class)) continue;
+            if (PrcKnownLearning.SystemOf(cc.Class) != null || !Exists(w, cc.Class)) continue;
             if (cc.Class == ArchvSpellbook.ClassArchivist)
             {
                 // 卷宗学者的法术书已经搬到引擎自己的模型里（等级/抄录直接写 cc.KnownSpells），

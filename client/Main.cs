@@ -448,6 +448,7 @@ public partial class Main : Node3D
             Poll = () => _session.Request("active-effects"),
         };
         AddChild(buffs);
+        AddChild(new IncarnumWindow { Session = _session });
         playerFx.OpenBuffs = buffs.Toggle;
         // PRC8 windows with a panel of our own open that panel instead (C-PRC舊介面盤點). Not PRC8's spellbook yet: its
         // incarnum and rune scar pages have no panel here.
@@ -546,6 +547,8 @@ public partial class Main : Node3D
         hud.AddChild(chatInput);
         _dm = UI.DM.DmUi.Create(_session, _camera, _interaction, chat, chatInput);
         AddChild(_dm);
+        // 城主工具台（Ctrl+D）：非城主時 ToggleBoard 直接忽略，所以一般玩家按了不會有反應。
+        _input.OpenDmBoard = _dm.ToggleBoard;
         AttachFrontEnd(hud, saves, select); // loading screen, game menu, options (Main.FrontEnd.cs)
         AttachPortal(chat); // ActivatePortal's prompt (Main.Portal.cs)
         // The classic interface (Options → Interface → Interface style, or --ui classic) replaces the modern pieces it has built.
@@ -634,6 +637,9 @@ public partial class Main : Node3D
         else if (_args.TryGetValue("capture", out var dir)) _ = Capture(dir);
         else if (_args.TryGetValue("capture-ui", out var uiDir)) _ = CaptureUi(uiDir);
         else if (_args.TryGetValue("capture-class-panel", out var classPanelDir)) _ = CaptureClassPanel(classPanelDir);
+        else if (_args.TryGetValue("capture-moon", out var moonDir)) _ = CaptureMoon(moonDir);
+        else if (_args.TryGetValue("capture-lycan", out var lycanDir)) _ = CaptureLycan(lycanDir);
+        else if (_args.TryGetValue("capture-lycan-panel", out var lycanPanelDir)) _ = CaptureLycanPanel(lycanPanelDir);
         else if (_args.TryGetValue("capture-action-queue", out var actionQueueDir)) _ = CaptureActionQueue(actionQueueDir);
         else if (_args.TryGetValue("capture-drop-freeze", out var dropFreezeDir)) _ = CaptureDropFreeze(dropFreezeDir);
         else if (_args.TryGetValue("capture-hotbar-state", out var hotbarStateDir)) _ = CaptureHotbarState(hotbarStateDir);
@@ -1008,9 +1014,11 @@ public partial class Main : Node3D
         // Another familiar (the pseudo dragon), then a druid's animal companion, then back to the wizard.
         gen.Character.Level.Familiar = gen.Model!.Familiars.Values.FirstOrDefault(f => f.Name.Contains("Pseudo", StringComparison.OrdinalIgnoreCase))?.Id ?? 0;
         gen.Character.Level.FamiliarName = "Ember";
+        gen.Character.Level.Variants.Add("Tomekeeper");     // a class variant taken (the card is selected, those that clash with it are greyed)
         gen.GoTo(UI.CharGen.CharGenWindow.Step.Options);
         await Wait(1.5);
         await Shot(dir, "08b_familiar");
+        gen.Character.Level.Variants.Clear();
         gen.SetClass(3);
         gen.Recommend("all");
         await Wait(1.2);
@@ -1071,6 +1079,13 @@ public partial class Main : Node3D
         lvl.SetClass(10);
         await Wait(1.0);
         await Shot(dir, "17_levelup_class");
+        lvl.GoTo(UI.CharGen.LevelUpWindow.Step.Options);
+        await Wait(1.2);
+        await Shot(dir, "17a_levelup_options");
+        lvl.Choice.SubLevel = "Elven_Scholar";            // the substitution level taken (the card is selected)
+        lvl.GoTo(UI.CharGen.LevelUpWindow.Step.Options);
+        await Wait(1.2);
+        await Shot(dir, "17a2_levelup_sublevel_selected");
         // Multiclassing into druid brings the animal companion choice, with its preview.
         lvl.SetClass(3);
         await Wait(1.0);
@@ -1090,6 +1105,7 @@ public partial class Main : Node3D
         lvl.GoTo(UI.CharGen.LevelUpWindow.Step.Confirm);
         await Wait(0.6);
         await Shot(dir, "20_levelup_confirm");
+        lvl.Choice.SubLevel = "Elven_Scholar";
         lvl.Apply();
         await Wait(1.5);
         await Shot(dir, "21_after_levelup");

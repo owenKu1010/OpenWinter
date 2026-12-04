@@ -463,6 +463,8 @@ public sealed partial class InventorySystem : IWorldSystem
         if (item.IsDestroyed || !CanHold(target, item)) return null;
         // A polymorph's own items never leave the creature (they are destroyed when it changes back).
         if (global::OpenWinter.Game.Rules.EffectSystem.IsFormItem(_world, item)) return null;
+        // A locked item (request 360) stays with its owner: no trade, store or chest.
+        if (!force && ForkItemLock.Locked(item) && (target is Item lb ? Owner(lb) ?? target : target) != Owner(item)) return null;
         // Grid room: what matching stacks can't take needs a free place (the given cell, else the first that fits).
         (int X, int Y)? place = null;
         bool goldToCreature = item.BaseItem == ItemRules.BaseItemGold && (target is Creature || target is Item b0 && Owner(b0) is Creature);
@@ -598,7 +600,7 @@ public sealed partial class InventorySystem : IWorldSystem
     {
         EnsureLoaded();
         if (item.IsDestroyed || _world.Get(loc.Area) is not Area area) return false;
-        if (global::OpenWinter.Game.Rules.EffectSystem.IsFormItem(_world, item)) return false;
+        if (global::OpenWinter.Game.Rules.EffectSystem.IsFormItem(_world, item) || ForkItemLock.Locked(item)) return false;
         var oldOwner = Owner(item);
         int loadBefore = Holder(item) is Creature ? VoiceLoadBefore(oldOwner) : -1;
         Detach(item);
@@ -733,6 +735,7 @@ public sealed partial class InventorySystem : IWorldSystem
               && HasProficiency(c, item) && _world.System<Skills.SkillSystem>().CanUseItem(c, item, out _)
               && Fits(c, item) // too big or too small to wield
               && Game.Rules.ForkNoHands.MayEquip(_world, c, item, slot) // no hands to hold or wear it
+              && !ForkItemLock.Locked(item) // being worked on (request 360)
               && !Combat.ForkSunder.Ruined(item); // broken to pieces, kept for repair (request 161)
         validation?.Add("BEFORE_RESULT", valid).After();
         if (!valid) return false;

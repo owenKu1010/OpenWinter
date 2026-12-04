@@ -100,6 +100,10 @@ public sealed class LevelPlan
     /// <summary>自发施法（术士等）这一级能不能换一个已知法术；换的是哪个职业的、被换的最高环（新旧同环）。</summary>
     public bool CanSwapSpells;
     public int SpellSwapClass = -1, SpellSwapMaxLevel = -1;
+    /// <summary>This level lets a primary and a secondary mantle trade places (request 356): the class and the mantles that can.</summary>
+    public bool CanSwapMantles;
+    public int MantleSwapClass = -1;
+    public readonly List<int> MantlePrimary = new(), MantleSecondary = new();
     /// <summary>可被换掉的已知法术（法术 id、环）。</summary>
     public readonly List<(int Spell, int Level)> SwappableSpells = new();
     /// <summary>换进来的候选：每环还没学会的职业法术。</summary>
@@ -112,12 +116,16 @@ public sealed class LevelPlan
     public readonly List<int> BonusFeatChoices = new();
     /// <summary>The class's other groups of feat picks (fork_pick), those without a pick at this level included.</summary>
     public readonly List<PickGroup> PickGroups = new();
+    /// <summary>The class variants and substitution levels this level can take (fork_variant), for the choice screen.</summary>
+    public readonly List<ForkVariants.VariantOffer> Variants = new();
     public readonly List<SpellPick> Spells = new();
     /// <summary>Extra spells known chosen from a filtered list (fork_spellpick), in <see cref="LevelChoice.ExtraSpells"/>'s order.</summary>
     public readonly List<ExtraSpellPick> ExtraSpellPicks = new();
     /// <summary>Extra spell slots placed at chosen levels (fork_extraslot), or null.</summary>
     public ExtraSlotPick? ExtraSlots;
     public bool PickDomains, PickSchool, PickFamiliar, PickCompanion;
+    /// <summary>The animal companion row a taken variant fixes the pick to (request 379, fork_variant CompanionRow); -1 none.</summary>
+    public int CompanionRow = -1;
     /// <summary>How many domains <see cref="PickDomains"/> asks for: 2, or 1 for a class whose list is one domain.</summary>
     public int DomainCount = 2;
     /// <summary>How many schools a specialist of the chosen school must give up at this level (0: none).</summary>
@@ -162,7 +170,16 @@ public static partial class ProgressionRules
         ForkExtraCasterLevels.MoveToSorcerer(w, s);
         plan.NewClassLevel = cc.Level;
         plan.NewCharacterLevel = s.TotalLevel;
-        plan.HitDie = HitDie(w, cls, cc.Level);
+        plan.Variants.AddRange(ForkVariants.Offer(w, c, cls, ch.Domain1, ch.Domain2));     // what the choice screen offers (before this level)
+        if (ch.SubLevel.Length > 0 || ch.Variants.Count > 0)
+        {
+            // variants and a substitution level are chosen as this class level is taken (fork_variant); the snapshot has taken it already
+            cc.Level--;
+            string? refused = ForkVariants.TakeChosen(w, s, cls, ch);
+            cc.Level++;
+            if (refused != null) plan.Errors.Add(new("sublevel", refused));
+        }
+        plan.HitDie = ForkVariants.HitDieAt(w, s, cls, cc.Level) is > 0 and var subDie ? subDie : HitDie(w, cls, cc.Level);
         // A monster class level without a Hit Die gives nothing that goes by Hit Dice, and the others count the dice.
         bool empty = plan.HitDie == 0;
         int dice = Rules.ForkMonsterClass.HitDice(w, s);
@@ -242,11 +259,17 @@ public static partial class ProgressionRules
         // capture; a cleric level of the same character doesn't).
         plan.PickFamiliar = AssociatePick(w, c, s, cls, cc.Level, NwRules.FeatSummonFamiliar);
         plan.PickCompanion = AssociatePick(w, c, s, cls, cc.Level, NwRules.FeatAnimalCompanion);
-        string familiarTable = FamiliarTables.Resolve(w, FamiliarTables.Rule(w, c));
+        string familiarTable = FamiliarTables.Resolve(w, FamiliarTables.Rule(w, c, ch));
         if (plan.PickFamiliar && ch.Familiar >= 0 && (ch.Familiar >= w.Resources.TwoDA(familiarTable).RowCount || w.Resources.TwoDA(familiarTable).Get(ch.Familiar, "BASERESREF").Length == 0))
             plan.Errors.Add(new("familiar", "That familiar is not available."));
         if (plan.PickCompanion) plan.CompanionLevel = Rules.CreatureRules.MasterLevel(w, s, NwRules.AssociateCompanion);
-        if (plan.PickCompanion && ch.Companion >= 0 && !Rules.ForkCompanionTables.Valid(w, ch.Companion))
+        if (plan.PickCompanion && ForkVariantEffects.CompanionRow(w, s) is >= 0 and var fixedRow && Rules.ForkCompanionTables.Valid(w, fixedRow))
+        {
+            plan.CompanionRow = fixedRow;
+            if (ch.Companion >= 0 && ch.Companion != fixedRow) plan.Errors.Add(new("companion", "Its variant fixes the animal companion."));
+            else if (!Rules.ForkCompanionTables.Allowed(w, fixedRow, plan.CompanionLevel)) plan.Errors.Add(new("companion", Rules.CreatureRules.CompanionTooStrong));
+        }
+        else if (plan.PickCompanion && ch.Companion >= 0 && !Rules.ForkCompanionTables.Valid(w, ch.Companion))
             plan.Errors.Add(new("companion", "That animal companion is not available."));
         else if (plan.PickCompanion && ch.Companion >= 0 && !Rules.ForkCompanionTables.Allowed(w, ch.Companion, plan.CompanionLevel))
             plan.Errors.Add(new("companion", Rules.CreatureRules.CompanionTooStrong));
@@ -278,12 +301,12 @@ public static partial class ProgressionRules
         int rows = SkillTable(w).RowCount;
         if (s.Skills.Length < rows) Array.Resize(ref s.Skills, rows);
         plan.SkillPointsCarried = carried >= 0 ? carried : before.TotalLevel == 0 ? 0 : (int)before.Template.GetInt("SkillPoints");
-        plan.SkillPointsGained = plan.HitDie == 0 ? 0 : SkillPointsGained(w, s, cls);
+        plan.SkillPointsGained = plan.HitDie == 0 ? 0 : SkillPointsGained(w, s, cls, before);
         for (int sk = 0; sk < rows; sk++)
         {
             if (!SkillExists(w, sk)) continue;
             bool classSkill = IsClassSkill(w, s, cls, sk);
-            bool canBuy = classSkill || CanBuySkill(w, cls, sk);
+            bool canBuy = classSkill || (ForkVariantEffects.Buyable(w, s, cls, sk) ?? CanBuySkill(w, cls, sk));
             if (canBuy) plan.Skills.Add(new SkillOption(sk, classSkill ? 1 : 2, MaxRanks(w, s, sk), s.Skills[sk], classSkill));
         }
         int spent = 0;
@@ -306,7 +329,14 @@ public static partial class ProgressionRules
     {
         int cls = ch.Class;
         bool firstLevel = s.TotalLevel == 1;
+        var suppressed = ForkVariants.SuppressedFeats(w, s, cls);
         foreach (var f in GrantedFeats(w, s.Race, cls, cc.Level, firstLevel, plan.PickDomains ? cc.Domain1 : -1, plan.PickDomains ? cc.Domain2 : -1))
+        {
+            if (suppressed.Contains(f)) continue;                      // a class variant takes this feature's place
+            plan.AllGrantedFeats.Add(f);
+            if (!s.Feats.Contains(f)) { plan.GrantedFeats.Add(f); s.Feats.Add(f); }
+        }
+        foreach (int f in ForkVariants.GrantedFeats(w, s, cls, cc.Level))   // what the variants give instead (fork_variant)
         {
             plan.AllGrantedFeats.Add(f);
             if (!s.Feats.Contains(f)) { plan.GrantedFeats.Add(f); s.Feats.Add(f); }
@@ -326,7 +356,7 @@ public static partial class ProgressionRules
             plan.GrantedFeats.Add(f);
             s.Feats.Add(f);
         }
-        plan.BonusFeatSlots = ForkClassExtend.BonusFeatSlots(w, s, cls, cc.Level) ?? BonusFeatSlots(w, cls, cc.Level);
+        plan.BonusFeatSlots = Math.Max(0, (ForkClassExtend.BonusFeatSlots(w, s, cls, cc.Level) ?? BonusFeatSlots(w, cls, cc.Level)) - ForkVariants.BonusFeatsLost(w, s, cls, cc.Level));
         plan.OwedBonusFeats = ForkClassExtend.OwedBonusFeats(w, s, cls);
         plan.BonusFeatSlots += plan.OwedBonusFeats;
         plan.PickGroups.AddRange(ForkPickGroups.For(w, s, cls, cc.Level));
@@ -485,10 +515,10 @@ public static partial class ProgressionRules
                 // whole row: parity suite package_spell_picks).
                 // A player who knows fewer than the table gave up to the level before (an earlier version emptied
                 // the list when the spellbook opened, and the save kept it empty) learns the missing ones as well.
-                int givenBefore = KnownCount(w, cls, knownLevel - 1, lvl);
+                int givenBefore = KnownCount(w, cls, knownLevel - 1, lvl, s);
                 int need = !fill
-                    ? KnownCount(w, cls, knownLevel, lvl) - Math.Min(givenBefore, cc.KnownSpells[lvl].Count)
-                    : KnownCount(w, cls, knownLevel, lvl) - cc.KnownSpells[lvl].Count;
+                    ? KnownCount(w, cls, knownLevel, lvl, s) - Math.Min(givenBefore, cc.KnownSpells[lvl].Count)
+                    : KnownCount(w, cls, knownLevel, lvl, s) - cc.KnownSpells[lvl].Count;
                 if (need <= 0) continue;
                 var options = CreatureRules.ClassSpellsFor(w, s, cls, lvl).Where(sp => !cc.KnownSpells[lvl].Contains(sp) && ForkSchools.MayLearn(w, s, cls, sp)).ToList();
                 pick.PerLevel[lvl] = Math.Min(need, options.Count);
@@ -523,7 +553,7 @@ public static partial class ProgressionRules
             }
             else
             {
-                pick.MaxLevel = Math.Min(MaxSpellLevel(w, cls, casterAfter), archvIntCap);
+                pick.MaxLevel = Math.Min(MaxSpellLevel(w, cls, casterAfter, s), archvIntCap);
                 int available = 0;
                 for (int lvl = 0; lvl <= pick.MaxLevel; lvl++)
                 {
@@ -639,6 +669,7 @@ public static partial class ProgressionRules
         {
             if (!Rules.ForkPsionics.IsManifester(w, ch.Class)) return false;
             RejectSpells(w, ch, plan);
+            if (ch.MantleSwapPrimary >= 0 || ch.MantleSwapSecondary >= 0) plan.Errors.Add(new("mantle-swap", "No mantles can be exchanged at this level."));
             return true;
         }
         int extra = Math.Min(Rules.ForkPsionics.ExpandedUnused(w, s), powers.Count);
@@ -656,6 +687,12 @@ public static partial class ProgressionRules
             {
                 if (!seen.Add(sp)) { plan.Errors.Add(new("spells", $"{SpellName(w, sp)} chosen twice.")); continue; }
                 if (!options.Contains(sp)) { plan.Errors.Add(new("spells", $"{SpellName(w, sp)} can't be learnt as a level {lvl} power now.")); continue; }
+                // Secondary mantles (request 356): each pick counts for the next, and a power only the rule keeps out is refused
+                // unless nothing else is left to take.
+                var knownNow = into.KnownSpells.SelectMany(l => l).Concat(chosen.Select(c => c.Spell)).ToList();
+                if (!Rules.ForkMantles.May(w, s, powers.Target, sp, knownNow)
+                    && pick.Choices.Values.SelectMany(l => l).Any(o => o != sp && !seen.Contains(o) && Rules.ForkMantles.May(w, s, powers.Target, o, knownNow)))
+                { plan.Errors.Add(new("spells", $"{SpellName(w, sp)}: a power of a secondary mantle can only be learnt while each secondary mantle gives fewer powers than any primary one.")); continue; }
                 picked++;
                 chosen.Add((sp, lvl));
             }
@@ -663,9 +700,31 @@ public static partial class ProgressionRules
         if (extra > 0 && !Rules.ForkPsionics.PicksFit(w, s, powers.Target, powers.Count, extra, chosen))
             plan.Errors.Add(new("spells", $"Expanded Knowledge gives {extra} of these powers: only they may come from another list, and they must be below your highest power level."));
         foreach (var (sp, lvl) in chosen) into.KnownSpells[lvl].Add(sp);
+        PlanMantleSwap(w, s, ch, plan, powers.Target, into.Level);
         if (picked != powers.Count)
             plan.Errors.Add(new("spells", picked < powers.Count ? $"Choose {powers.Count - picked} more power(s)." : $"Only {powers.Count} new powers can be learnt."));
         return true;
+    }
+
+    /// <summary>
+    /// A primary and a secondary mantle trade places at the class levels fork_psionics MantleSwap names (the ardent's 8 and 15;
+    /// request 356). It takes effect after the level's own powers, so the next level's picks follow the new primary mantles.
+    /// </summary>
+    static void PlanMantleSwap(World w, Creature s, LevelChoice ch, LevelPlan plan, int cls, int classLevel)
+    {
+        bool chosen = ch.MantleSwapPrimary >= 0 || ch.MantleSwapSecondary >= 0;
+        if (!Rules.ForkMantles.CanSwap(w, s, cls, classLevel))
+        {
+            if (chosen) plan.Errors.Add(new("mantle-swap", "No mantles can be exchanged at this level."));
+            return;
+        }
+        plan.CanSwapMantles = true;
+        plan.MantleSwapClass = cls;
+        plan.MantlePrimary.AddRange(Rules.ForkMantles.Primary(w, s, cls));
+        plan.MantleSecondary.AddRange(Rules.ForkMantles.Secondary(w, s, cls));
+        if (!chosen) return;
+        if (ch.MantleSwapPrimary < 0 || ch.MantleSwapSecondary < 0) { plan.Errors.Add(new("mantle-swap", "Choose both the primary mantle and the secondary mantle to trade.")); return; }
+        if (Rules.ForkMantles.Swap(w, s, cls, ch.MantleSwapPrimary, ch.MantleSwapSecondary) is { } why) plan.Errors.Add(new("mantle-swap", why));
     }
 
     /// <summary>
@@ -720,6 +779,24 @@ public static partial class ProgressionRules
         plan.Spells.Add(pick);
         var chosen = ch.Spells.Values.SelectMany(l => l).ToList();
         string what = Rules.PrcKnownLearning.Kind(offer.System);
+        // An invoker trades one known invocation for another of its grade or lower (the window's exchange, as a sorcerer's spells).
+        if (Rules.PrcKnownLearning.Exchange(w, owner, offer) is { } exchange)
+        {
+            plan.SpellSwapClass = ch.Class;
+            plan.SpellSwapMaxLevel = offer.MaxLevel;
+            plan.SwappableSpells.AddRange(exchange.Known);
+            foreach (var (grade, options) in exchange.Choices) plan.SwapChoices[grade] = options;
+            plan.CanSwapSpells = true;
+        }
+        if (ch.SpellSwapForget >= 0 || ch.SpellSwapLearn >= 0)
+        {
+            var forget = plan.SwappableSpells.FirstOrDefault(k => k.Spell == ch.SpellSwapForget, (Spell: -1, Level: -1));
+            if (!plan.CanSwapSpells) plan.Errors.Add(new("spell-swap", $"No known {what} can be exchanged at this level."));
+            else if (ch.SpellSwapForget < 0 || ch.SpellSwapLearn < 0) plan.Errors.Add(new("spell-swap", $"Choose both the {what} to give up and the one to learn."));
+            else if (forget.Spell < 0) plan.Errors.Add(new("spell-swap", $"{ProgressionRules.SpellName(w, ch.SpellSwapForget)} can't be exchanged now."));
+            else if (plan.SwapChoices.GetValueOrDefault(forget.Level)?.Contains(ch.SpellSwapLearn) != true || chosen.Contains(ch.SpellSwapLearn))
+                plan.Errors.Add(new("spell-swap", $"{ProgressionRules.SpellName(w, ch.SpellSwapLearn)} can't replace {ProgressionRules.SpellName(w, ch.SpellSwapForget)}."));
+        }
         if (chosen.Count > count) plan.Errors.Add(new("spells", $"Only {count} new {what}(s) can be learnt."));
         else if (Rules.PrcKnownLearning.Fit(offer, chosen) == null)
             plan.Errors.Add(new("spells", offer.System switch

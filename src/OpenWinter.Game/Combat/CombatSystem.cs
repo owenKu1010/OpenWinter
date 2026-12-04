@@ -163,6 +163,8 @@ public sealed partial class CombatSystem : IWorldSystem
         public double DefenceStart = -1;
         public List<PlannedAttack> Plan = new();
         public int NextAttack;
+        /// <summary>Request 340: the round's natural claws that hit one foe (rend), null when none has.</summary>
+        public RendState? Rend;
         /// <summary>What each hand has hit in this round of attacks.</summary>
         public HandHits Hands = new();
         /// <summary>Attacks of opportunity swung outside the plan this round (they take the first attack numbers).</summary>
@@ -354,6 +356,7 @@ public sealed partial class CombatSystem : IWorldSystem
         if (HasFeat(c, FeatThug)) bonus += RI("THUG_INITIATIVE_BONUS", 2);
         bonus += c.Overrides?.InitiativeModifier ?? 0;
         bonus += ForkInitiative.Bonus(_world, c);   // 接口 202: initiative bonus effects
+        bonus += OpenWinter.Game.Rules.ForkBonuses.ToInitiative(_world, c);   // request 345
         bonus += OpenWinter.Game.Rules.ForkLanguageExtras.InitiativeBonus(_world, c);   // request 349 X1
         if (ForkClassRules.Pnp(_world)) bonus += ForkClassRules.AbilityCheck(_world, c, NwRules.AbilityDex);   // initiative is a Dexterity check
         return bonus + DervishRules.InitiativeBonus(_world, c) + ForkRogueClassRules.InitiativeBonus(_world, c);
@@ -465,6 +468,7 @@ public sealed partial class CombatSystem : IWorldSystem
         OpenWinter.Game.Rules.ForkRun.Stop(_world, c);                 // a run ends with an attack
         s.Plan = DervishRules.StartRound(_world, c, Rules.PlanRound(c).ToList());
         s.Hands = new HandHits();
+        s.Rend = null;
         // An attack of opportunity owed from a cast is this round's first swing, on top of its own attacks.
         if (_world.Get(s.OpportunityNextRound) is Creature owed && owed.Area == c.Area && !owed.IsDead)
             s.Plan.Insert(0, new PlannedAttack { Weapon = Creature is { } rules ? OpportunityWeapon(rules, c) : null, OpportunityTarget = owed.Id });

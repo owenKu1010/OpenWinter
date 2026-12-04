@@ -43,7 +43,7 @@ static class SpontaneousPlanner
         bool knowsAll = SpontaneousLearning.KnowsAll(w, target);
         for (int lvl = 0; lvl < 10; lvl++)
         {
-            int now = ProgressionRules.KnownCount(w, target, casterAfter, lvl);
+            int now = ProgressionRules.KnownCount(w, target, casterAfter, lvl, s);
             if (knowsAll)
             {
                 if (now <= 0) continue;
@@ -51,7 +51,7 @@ static class SpontaneousPlanner
                 if (all.Count > 0) pick.Granted[lvl] = all;
                 continue;
             }
-            int need = now - ProgressionRules.KnownCount(w, target, casterBefore, lvl);
+            int need = now - ProgressionRules.KnownCount(w, target, casterBefore, lvl, s);
             if (need <= 0) continue;
             var options = CreatureRules.ClassSpellsFor(w, s, target, lvl)
                 .Where(sp => !into.KnownSpells[lvl].Contains(sp) && ForkSchools.MayLearn(w, s, target, sp)).Distinct().ToList();

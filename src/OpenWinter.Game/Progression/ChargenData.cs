@@ -23,6 +23,39 @@ public static class ChargenData
     };
 
     /// <param name="native">For a real NWN server, whose own rules choose the familiars.</param>
+    /// <summary>
+    /// The templates a character may be created with (request 332 point 1): the inherited ones (Kind 1), with the races
+    /// and creature types that may take them and the templates each can't stand beside. Empty when the tabletop
+    /// template rules aren't played — under the classic rules PRC8's own templates.2da is what counts.
+    /// </summary>
+    static object[] Templates(World w)
+    {
+        if (!Rules.ForkTemplates.On(w)) return Array.Empty<object>();
+        var t = w.Resources.TwoDA(Rules.ForkTemplates.Table);
+        var list = new List<object>();
+        for (int r = 0; r < t.RowCount; r++)
+        {
+            string label = t.Get(r, "Label").Trim();
+            if (label.Length == 0 || t.GetInt(r, "Kind", 0) != Rules.ForkTemplates.KindInherited) continue;
+            list.Add(new
+            {
+                label,
+                name = Rules.ForkTemplates.Name(w, r),
+                description = Rules.ForkTemplates.Description(w, r),
+                la = t.GetInt(r, "LA", 0),
+                races = Split(t.Get(r, "Races")),
+                types = Split(t.Get(r, "Types")),
+                excludes = Split(t.Get(r, "Excludes")),
+                align = Split(t.Get(r, "Align")).Where(x => x != "****").ToArray(),
+                forceAlign = t.Get(r, "ForceAlign").Trim() is var fa && fa != "****" ? fa : "",
+            });
+        }
+        return list.ToArray();
+    }
+
+    static string[] Split(string cells) =>
+        cells.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
     public static object Static(World w, bool native = false)
     {
         var res = w.Resources;
@@ -46,6 +79,7 @@ public static class ChargenData
                 primaryMin = Ruleset.Int(w, "CHARGEN_BASE_ABILITY_MIN_PRIMARY", min),
                 cost = Enumerable.Range(min, max - min + 1).Select(s => ProgressionRules.PointBuyCost(w, s)).ToArray(),
             },
+            templates = Templates(w),
             races = Enumerable.Range(0, races.RowCount).Where(r => races.GetInt(r, "PlayerRace") == 1 && races.Get(r, "Name").Length > 0).Select(r => new
             {
                 id = r,
@@ -315,6 +349,12 @@ public static class ChargenData
                 granted = s.Granted.ToDictionary(k => k.Key.ToString(), k => k.Value),
             }).ToArray(),
             // The spellcasting class this level raises (CreatureRules.AdvancesOneClass): send castAdvance; chosen is what the engine takes when none is sent.
+            // Class variants and substitution levels this level can take (fork_variant); the client sends the chosen labels in LevelChoice.Variants / SubLevel.
+            variants = p.Variants.Select(v => new
+            {
+                label = v.Label, name = v.Name, desc = v.Desc, kind = v.Kind, level = v.Level, result = v.Result, on = v.On,
+                replaces = v.Replaces.Select(r => new { slot = r.Slot, name = r.Name }), excludes = v.Excludes,
+            }).ToArray(),
             castAdvance = p.CastAdvanceChoices.Count > 0 ? new { choices = p.CastAdvanceChoices, chosen = p.CastAdvance } : null,
             // A class raising one of each kind (ForkCastAdvance "2"): the divine half, sent as castAdvanceDivine (castAdvance is then the arcane half).
             castAdvanceDivine = p.CastAdvanceDivineChoices.Count > 0 ? new { choices = p.CastAdvanceDivineChoices, chosen = p.CastAdvanceDivine } : null,
@@ -337,6 +377,8 @@ public static class ChargenData
                 known = p.SwappableSpells.Select(k => new { spell = k.Spell, level = k.Level }),
                 choices = p.SwapChoices.ToDictionary(k => k.Key.ToString(), k => k.Value),
             } : null,
+            // 炽念使 8、15 级：主次灵域互换（专长 id）
+            mantleSwap = p.CanSwapMantles ? new { @class = p.MantleSwapClass, primary = p.MantlePrimary, secondary = p.MantleSecondary } : null,
             languages = p.Languages is { } tongues ? new
             {
                 slots = tongues.Slots,
@@ -351,7 +393,7 @@ public static class ChargenData
             // Extra spell slots at chosen levels (fork_extraslot): send extraSlotClass (unless fixed) and extraSlots.
             extraSlots = p.ExtraSlots is { } xs ? new { target = xs.Target, targets = xs.Targets, @fixed = xs.Fixed, count = xs.Count, maxLevel = xs.MaxLevel, highestOnce = xs.HighestOnce } : null,
             domainCount = p.DomainCount,
-            pickDomains = p.PickDomains, pickSchool = p.PickSchool, barredSchools = p.BarredSchools, pickFamiliar = p.PickFamiliar, pickCompanion = p.PickCompanion, companionLevel = p.CompanionLevel,
+            pickDomains = p.PickDomains, pickSchool = p.PickSchool, barredSchools = p.BarredSchools, pickFamiliar = p.PickFamiliar, pickCompanion = p.PickCompanion, companionLevel = p.CompanionLevel, companionRow = p.CompanionRow,
             stats = hasClass ? new
             {
                 abilities = Enumerable.Range(0, 6).Select(i => CreatureRules.AbilityScore(w, a, i, baseOnly: true)).ToArray(),

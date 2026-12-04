@@ -80,7 +80,8 @@ public static partial class CreatureRules
         Combat.ForkDeeds.Gained(w, c, before, xp);
         int allowed = LevelForXP(w, xp);
         bool lost = false;
-        while (c.TotalLevel > allowed && c.TotalLevel > 1 && LevelDown(w, c)) lost = true;
+        // The Hit Dice a template gave (a lycanthrope's) are not the player's levels: they stay while experience drops.
+        while (c.TotalLevel - TemplateLevels(c) > allowed && c.TotalLevel > 1 && LevelDown(w, c)) lost = true;
         if (lost) SyncHitPoints(w, c);
         if (c.IsPC)
         {
@@ -196,12 +197,27 @@ public static partial class CreatureRules
         return ev;
     }
 
-    /// <summary>Undoes the most recent level from the level history (LvlStatList). False if there is no history to undo.</summary>
+    /// <summary>The level history field that marks a level a template gave (its label), not one the character chose (request 363).</summary>
+    public const string TemplateLevelField = "OwTemplate";
+
+    /// <summary>How many of the creature's levels a template gave.</summary>
+    public static int TemplateLevels(Creature c) => c.Template.GetList("LvlStatList").Count(e => e.Has(TemplateLevelField));
+
+    /// <summary>Undoes the most recent level the character took from the level history (LvlStatList), leaving the Hit Dice templates gave. False if there is none to undo.</summary>
     public static bool RemoveLastLevel(World w, Creature c)
     {
         var history = c.Template.GetList("LvlStatList");
         if (history.Count == 0 || history.Count != c.TotalLevel) return false;
-        var entry = history[^1];
+        int at = history.FindLastIndex(e => !e.Has(TemplateLevelField));
+        return at >= 0 && RemoveLevelAt(w, c, at);
+    }
+
+    /// <summary>Undoes the level at that place in the level history, whichever it is (a template's Hit Die taken back).</summary>
+    public static bool RemoveLevelAt(World w, Creature c, int at)
+    {
+        var history = c.Template.GetList("LvlStatList");
+        if (history.Count == 0 || history.Count != c.TotalLevel || at < 0 || at >= history.Count) return false;
+        var entry = history[at];
         int cls = (int)entry.GetInt("LvlStatClass");
         int ci = ClassIndex(c, cls);
         if (ci < 0) return false;
@@ -242,7 +258,7 @@ public static partial class CreatureRules
         if (entry.Has("OwSpSwapClass"))
             SpontaneousLearning.UndoSwap(c, (int)entry.GetInt("OwSpSwapClass"), (int)entry.GetInt("OwSpSwapLevel", -1),
                 (int)entry.GetInt("OwSpSwapForget", -1), (int)entry.GetInt("OwSpSwapLearn", -1));
-        history.RemoveAt(history.Count - 1);
+        history.RemoveAt(at);
         return true;
     }
 
@@ -258,6 +274,7 @@ public static partial class CreatureRules
         // A polymorph that resting ended changes the creature back at once.
         w.System<EffectSystem>().FinishPolymorphEnd(c);
         ForkBonuses.Rested(w, c);
+        ForkForms.Rested(w, c);
         SyncHitPoints(w, c);
         // Where time doesn't pass there is no natural healing: rest gives back spells and uses, not hit points (DMG 3.5 p.148).
         if (ForkPlaneTraits.Timeless(w, c)) c.CurrentHitPoints = Math.Min(c.CurrentHitPoints, c.MaxHitPoints);

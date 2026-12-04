@@ -322,6 +322,7 @@ public sealed partial class CastSpellAction : GameAction
         if (Rules.ForkTimeStop.HeldFrom(target is Item { Area: null } carried ? world.Inventory.Owner(carried) : target, owner)) return Feedback(world, owner, Rules.ForkTimeStop.Refusal);
 
         if (FormAbility && (owner is not Creature formed || !Rules.EffectSystem.FormAbilities(world, formed).Contains(Spell))) return false;
+        if (FormAbility && !Rules.ForkFormAbility.Allow(world, (Creature)owner, Spell)) return Feedback(world, owner, "You can't use that ability now.");
         if (!Fake && !Cheat && FeatId < 0 && !IsItem && !FormAbility)
         {
             if (owner is not Creature c) return false;
@@ -619,7 +620,7 @@ public sealed partial class CastSpellAction : GameAction
             SpellId = Spell,
             CasterLevel = Math.Max(1, casterLevel),
             MetaMagic = slotMeta,
-            SaveDC = SaveDc > 0 ? SaveDc : cheat ? 13 + SpellTable.Innate(world, Spell) : -1,
+            SaveDC = SaveDc > 0 ? SaveDc : FormAbility && owner is Creature fc && Rules.ForkFormAbility.Dc(world, fc) is > 0 and var formDc ? formDc : cheat ? 13 + SpellTable.Innate(world, Spell) : -1,
             FeatId = FeatId,
             ClassType = cls,
             SpellLevel = level,
@@ -985,13 +986,13 @@ public sealed partial class CastSpellAction : GameAction
                 "countered" => "Your spell was countered.",
                 "grappled" => "You cannot cast this spell while grappling.",
                 "components" => "You lack the costly components (gold or experience) this spell needs.",
-                "focus" => "You lack the focus this spell needs.",
-                "pouch" => "You lack the spell component pouch (or holy symbol) this spell needs.",
+                "focus" => "你身上没有这个法术需要的法器。",
+                "pouch" => "你身上没有施法材料包（或神术法器圣徽），无法施展有材料成分的法术。",
                 "verbal" => "你现在的形态发不出声音，无法施展有言语成分的法术。",
                 "somatic" => "你现在的形态做不出施法动作，无法施展有姿势成分的法术。",
                 "material" => "你现在的形态拿不了施法材料，无法施展有材料成分的法术。",
-                "celestial" => "Only certain celestial creatures can cast this spell.",
-                "abstinence" => "You have ability damage, drain or negative levels (or have broken abstinence), so you cannot cast this spell.",
+                "celestial" => "只有特定的天界生物才能施展这个法术。",
+                "abstinence" => "你身上有属性伤害、吸取或负向等级（或破了节制），无法施展这个需要节制的法术。",
                 "defensive-casting" => world.Resources.TlkString(1768),
                 "catapsi" => Rules.ForkPsionics.StaticFailed,
                 _ => "Spell interrupted.",
