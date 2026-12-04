@@ -24,7 +24,7 @@ public class ForkFeatGrantTests
         Table("fork_feat_gift", $"  Feat GrantFly GrantClimb Regen\n0 {GiftFeat} 30 20 2\n");
         Table("fork_sneak", $"  Feat DiceDiv Energy Immune\n0 {SneakFeat} 2 Positive 11,12\n");
         Table("fork_feat_ward", $"  Feat Kind Percent\n0 {WardFeat} SNEAK 100\n1 {WardFeat} CRIT 100\n");
-        Table("fork_rage", $"  Feat Str Con Will AC Fatigue Duration Trigger\n0 {RageFeat} 4 2 1 -2 **** **** ****\n");
+        Table("fork_rage", $"  Feat Str Con Will AC Fatigue Duration Trigger\n0 {RageFeat} 4 2 1 -2 **** 2 ****\n");
         w.Resources.AddFirst(src); w.Resources.ClearCaches();
         return (f, w, session.Creature!);
     }
@@ -89,13 +89,18 @@ public class ForkFeatGrantTests
         pc.Feats.Add(RageFeat);
         Assert.Equal(0, ForkBonuses.ToArmorClass(w, pc));
         Assert.Equal(0, ForkBonuses.ToSave(w, pc, 3));
-        var rage = new Effect { Type = NwRules.EffectAcIncrease, SpellId = CreatureRules.BarbarianRageSpell, DurationType = 1 };
+        var rage = new Effect { Type = NwRules.EffectAcIncrease, SpellId = CreatureRules.BarbarianRageSpell, DurationType = 1, ExpiresAt = 100 };
         pc.Effects.Add(rage);
         Assert.Equal(-2, ForkBonuses.ToArmorClass(w, pc));
         Assert.Equal(1, ForkBonuses.ToSave(w, pc, 3));
         Assert.Equal(4, ForkBonuses.ToAbility(w, pc, 0));
         Assert.Equal(2, ForkBonuses.ToAbility(w, pc, 2));
+        ForkRage.Sync(w, pc);
+        ForkRage.Sync(w, pc);                       // only once per rage
+        Assert.Equal(112, rage.ExpiresAt);          // Duration 2: two rounds more
         pc.Effects.Remove(rage);
+        ForkRage.Sync(w, pc);
+        Assert.False(pc.Locals.Ints.ContainsKey(ForkRage.ExtendedLocal));
         Assert.Equal(0, ForkBonuses.ToArmorClass(w, pc));
     }
 }

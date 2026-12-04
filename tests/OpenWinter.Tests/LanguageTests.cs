@@ -212,4 +212,24 @@ public class LanguageTests
         Assert.Equal(2, Ask("LanguageLearn", -1).Status);
         Assert.True(ForkLanguages.CanTalk(w, npc, pc));
     }
+
+    [DataFact]
+    public void AFeatCanGiveALanguageWithoutLearningIt()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (session, _) = f.Join("Linguist");
+        var w = f.Server.World; var pc = session.Creature!;
+        const int Orc = 5;
+        var source = new MemorySource("feat languages");
+        source.Set(ResKey.Of(ForkLanguages.FeatTable, ResType.TwoDA), Encoding.ASCII.GetBytes("2DA V2.0\n\n   Feat Language\n0  9507 5\n".Replace("\n", "\r\n")));
+        w.Resources.AddFirst(source);
+        w.Resources.ClearCaches();
+        pc.Locals.Ints.Remove(ForkLanguages.Local);
+        Assert.True(ForkLanguages.Missing(w, pc, Orc));
+        pc.Feats.Add(9507);
+        Assert.False(ForkLanguages.Missing(w, pc, Orc));
+        Assert.Contains(Orc, ForkLanguages.KnownRows(w, pc));
+        Assert.False(ForkLanguages.TooFew(w, pc, 1 << Orc, 1));
+        Assert.False(ForkLanguages.HasLearnt(pc, Orc));                                    // not written into what it learnt
+    }
 }
