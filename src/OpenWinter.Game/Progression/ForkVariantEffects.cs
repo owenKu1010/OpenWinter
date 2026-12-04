@@ -175,6 +175,46 @@ public static class ForkVariantEffects
         return n;
     }
 
+    /// <summary>fork_variant column TrapFind (1, E28): the variant lets the creature find and disarm traps past the rogue-only DC the way a rogue does.</summary>
+    public static bool TrapFind(World w, Creature c)
+    {
+        var rows = TakenRows(w, c);
+        if (rows.Count == 0) return false;
+        var t = w.Resources.TwoDA(ForkVariants.VariantTable);
+        return rows.Any(r => t.GetInt(r, "TrapFind", 0) != 0);
+    }
+
+    /// <summary>
+    /// fork_variant column SearchSkill (E28): "skillRow:penalty;…" (skills.2da row, "Survival -5" is <c>24:-5</c>): the Search check may use that skill's
+    /// modifier plus the penalty instead of the Search skill when it is better. Empty when no variant says.
+    /// </summary>
+    public static List<(int Skill, int Penalty)> SearchSkills(World w, Creature c)
+    {
+        var list = new List<(int, int)>();
+        var rows = TakenRows(w, c);
+        if (rows.Count == 0) return list;
+        var t = w.Resources.TwoDA(ForkVariants.VariantTable);
+        foreach (var r in rows)
+            foreach (var part in t.Get(r, "SearchSkill").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            {
+                var kv = part.Split(':');
+                if (int.TryParse(kv[0], out int skill) && skill >= 0) list.Add((skill, kv.Length > 1 && int.TryParse(kv[1], out int pen) ? pen : 0));
+            }
+        return list;
+    }
+
+    /// <summary>fork_variant column DisarmSeconds (E28): how long one Disable Trap attempt takes instead of the ruleset's (the shortest of the taken variants'); 0 when none says.</summary>
+    public static float DisarmSeconds(World w, Creature c)
+    {
+        var rows = TakenRows(w, c);
+        if (rows.Count == 0) return 0;
+        var t = w.Resources.TwoDA(ForkVariants.VariantTable);
+        float best = 0;
+        foreach (var r in rows)
+            if (float.TryParse(t.Get(r, "DisarmSeconds"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float f) && f > 0 && (best == 0 || f < best)) best = f;
+        return best;
+    }
+
     /// <summary>
     /// fork_variant column Companion: what the creature's variants add to its animal companion's effective druid level, ";" between
     /// entries of the form class:divisor or class:divisor+bonus (7:2+3: half the class's levels, and 3). The druid and the ranger
