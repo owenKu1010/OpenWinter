@@ -337,4 +337,21 @@ public class ForkTemplateTests
         Assert.DoesNotContain(pc.Effects, e => e.Type == k["EFFECT_TYPE_REGENERATE"]);
         Assert.False(pc.Locals.Ints.ContainsKey(CreatureRules.ClimbLocal));
     }
+
+    [DataFact]
+    public void AnAlignColumnRefusesTheWrongAxisAndForceAlignFixesItAndGivesItBack()
+    {
+        var table = "2DA V2.0\n\n  Label Name Desc LA Kind Races Types Excludes Str Dex Con Int Wis Cha NatAC DR DRBypass Resist Immune SR SRPerHD Feats Type PrcRow Regen TurnRes Climb Align ForceAlign\n" +
+            "0 Angel **** **** 0 2 **** **** **** 0 0 0 0 0 0 0 0 **** **** **** **** **** **** **** **** **** **** **** Good;Neutral Good\n";
+        var (f, w, pc) = Setup(table); using var fx = f;
+        pc.GoodEvil = 10;
+        Assert.Equal(ForkTemplates.WrongAlignment, ForkTemplates.CanTake(w, pc, "Angel"));
+        Assert.Equal(ForkTemplates.WrongAlignment, ForkTemplates.Apply(w, pc, "Angel"));
+        Assert.False(ForkTemplates.Has(pc, "Angel"));
+        pc.GoodEvil = 50;
+        Assert.Equal(ForkTemplates.Done, ForkTemplates.Apply(w, pc, "Angel"));
+        Assert.Equal(100, pc.GoodEvil);
+        Assert.Equal(1, ForkTemplates.Remove(w, pc, "Angel"));
+        Assert.Equal(50, pc.GoodEvil);
+    }
 }

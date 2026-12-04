@@ -46,6 +46,8 @@ public static class ChargenData
                 races = Split(t.Get(r, "Races")),
                 types = Split(t.Get(r, "Types")),
                 excludes = Split(t.Get(r, "Excludes")),
+                align = Split(t.Get(r, "Align")).Where(x => x != "****").ToArray(),
+                forceAlign = t.Get(r, "ForceAlign").Trim() is var fa && fa != "****" ? fa : "",
             });
         }
         return list.ToArray();
