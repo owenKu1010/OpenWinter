@@ -218,6 +218,118 @@ public class ForkVariantsTests
         _ = bab; _ = fort;
     }
 
+    // The first real data (class_port/newsys_g11_variants.py): the kobold fighter's substitution levels 1/2/4 of Dragonborn, with the human standing in for the kobold race row.
+    [DataFact]
+    public void TheKoboldFighterSubstitutionLevelsReplaceTheirSlotsAndGiveTheirFeats()
+    {
+        var rm = ResMan.ForModule(TestData.Paths, Path.Combine(TestData.Config!.GameRoot, "data/nwm/Prelude.nwm"));
+        var classes = rm.TwoDA("classes");
+        string feats = classes.Get(Fighter, "FeatsTable").ToLowerInvariant(), bonus = classes.Get(Fighter, "BonusFeatsTable").ToLowerInvariant();
+        var src = new MemorySource("kobold");
+        void Set(string name, string text) => src.Set(ResKey.Of(name, ResType.TwoDA), Encoding.UTF8.GetBytes("2DA V2.0\n\n" + text));
+        const int SpearFocus = 28480, ConImp = 28481, StrImp = 28482, Dodge = 10;
+        Set(feats, "    FeatIndex List GrantedOnLevel\n");
+        Set(bonus, "    Bonus\n0   1\n1   1\n2   0\n3   1\n");                       // levels 1, 2 and 4 have a bonus feat
+        Set(ForkVariants.SlotTable, "    Class Slot Name Kind Feats Levels\n" +
+            $"0   {Fighter} BONUS_1 **** BONUSFEAT **** 1\n1   {Fighter} BONUS_2 **** BONUSFEAT **** 2\n2   {Fighter} BONUS_4 **** BONUSFEAT **** 4\n" +
+            $"3   {Fighter} MEDIUM_ARMOR **** PROF 4 1\n4   {Fighter} HEAVY_ARMOR **** PROF 2 1\n");
+        Set(ForkVariants.VariantTable, "    Label Name Desc Class Kind Replaces Gives Races Excludes System Level Hd Bab Fort Ref Will\n" +
+            $"0   KoboldFighter1 K1 D1 {Fighter} SUBLEVEL BONUS_1;MEDIUM_ARMOR;HEAVY_ARMOR {SpearFocus}@1;{Dodge}@1 {Human} **** **** 1 0 0 0 0 0\n" +
+            $"1   KoboldFighter2 K2 D2 {Fighter} SUBLEVEL BONUS_2 {ConImp}@2 {Human} **** **** 2 0 0 0 0 0\n" +
+            $"2   KoboldFighter4 K4 D4 {Fighter} SUBLEVEL BONUS_4 {StrImp}@4 {Human} **** **** 4 0 0 0 0 0\n");
+        rm.AddFirst(src); rm.ClearCaches();
+        var w = new World(rm);
+        var result = CharacterFactory.Build(w, ProgressionTests.Spec(w, Human, Fighter));
+        Assert.True(result.Ok, string.Join("; ", result.Errors));
+        var c = w.Creatures.FromTemplate(Gff.Read(Gff.Write(result.Bic!, "BIC ")));
+        w.Register(c);
+        c.Experience = CreatureRules.XPForLevel(w, 10);
+
+        c.Classes.Clear(); c.Classes.Add(new CreatureClass { Class = Fighter, Level = 0 });
+        var l1 = ProgressionRules.Plan(w, c, new LevelChoice { Class = Fighter, SubLevel = "KoboldFighter1" }, player: false);
+        Assert.DoesNotContain(l1.Errors, e => e.Code == "sublevel");
+        Assert.Contains(SpearFocus, l1.AllGrantedFeats);
+        Assert.Contains(Dodge, l1.AllGrantedFeats);
+        Assert.Equal(0, l1.BonusFeatSlots);
+        // a substitution level is for the level it replaces only
+        Assert.Contains(ProgressionRules.Plan(w, c, new LevelChoice { Class = Fighter, SubLevel = "KoboldFighter2" }, player: false).Errors, e => e.Code == "sublevel");
+
+        c.Classes[0].Level = 1;
+        var l2 = ProgressionRules.Plan(w, c, new LevelChoice { Class = Fighter, SubLevel = "KoboldFighter2" }, player: false);
+        Assert.DoesNotContain(l2.Errors, e => e.Code == "sublevel");
+        Assert.Contains(ConImp, l2.AllGrantedFeats);
+        Assert.Equal(0, l2.BonusFeatSlots);
+        Assert.Equal(1, ProgressionRules.Plan(w, c, new LevelChoice { Class = Fighter }, player: false).BonusFeatSlots);
+    }
+
+    // class_port/newsys_g11_variants.py: the kobold rogue's substitution levels 1/3/8 (d4 hit die, feats of its own; human stands in for the kobold)
+    [DataFact]
+    public void TheKoboldRogueSubstitutionLevelsHaveTheirOwnHitDieAndFeats()
+    {
+        const int Rogue = 8, QuickRetreat = 28483, Insight1 = 28484, Insight3 = 28486;
+        var rm = ResMan.ForModule(TestData.Paths, Path.Combine(TestData.Config!.GameRoot, "data/nwm/Prelude.nwm"));
+        var src = new MemorySource("kobold rogue");
+        void Set(string name, string text) => src.Set(ResKey.Of(name, ResType.TwoDA), Encoding.UTF8.GetBytes("2DA V2.0\n\n" + text));
+        Set(ForkVariants.VariantTable, "    Label Name Desc Class Kind Replaces Gives Races Excludes System Level Hd Bab Fort Ref Will TrapSense LeaveOnSave\n" +
+            $"0   KoboldRogue1 R1 D1 {Rogue} SUBLEVEL **** {QuickRetreat}@1;28484@1 {Human} **** **** 1 4 0 0 0 0 **** ****\n" +
+            $"1   KoboldRogue8 R8 D8 {Rogue} SUBLEVEL **** {Insight3}@8 {Human} **** **** 8 4 0 0 0 0 **** 1\n");
+        Set("fork_feat_skill", "    Feat Skill Amount\n0   28484 14 2\n1   28484 2 2\n");
+        rm.AddFirst(src); rm.ClearCaches();
+        var w = new World(rm);
+        var result = CharacterFactory.Build(w, ProgressionTests.Spec(w, Human, Rogue));
+        Assert.True(result.Ok, string.Join("; ", result.Errors));
+        var c = w.Creatures.FromTemplate(Gff.Read(Gff.Write(result.Bic!, "BIC ")));
+        w.Register(c);
+        c.Experience = CreatureRules.XPForLevel(w, 10);
+        c.Classes.Clear(); c.Classes.Add(new CreatureClass { Class = Rogue, Level = 0 });
+        var standard = ProgressionRules.Plan(w, c, new LevelChoice { Class = Rogue }, player: false);
+        var sub = ProgressionRules.Plan(w, c, new LevelChoice { Class = Rogue, SubLevel = "KoboldRogue1" }, player: false);
+        Assert.DoesNotContain(sub.Errors, e => e.Code == "sublevel");
+        Assert.Equal(4, sub.HitDie);
+        Assert.NotEqual(standard.HitDie, sub.HitDie);
+        Assert.Contains(QuickRetreat, sub.AllGrantedFeats);
+        Assert.Contains(Insight1, sub.AllGrantedFeats);
+        Assert.Contains(ProgressionRules.Plan(w, c, new LevelChoice { Class = Rogue, SubLevel = "KoboldRogue8" }, player: false).Errors, e => e.Code == "sublevel");
+        // the feat's skill bonus reads from the table J added
+        int search = CreatureRules.SkillRank(w, c, 14);
+        c.Feats.Add(Insight1);
+        Assert.Equal(search + 2, CreatureRules.SkillRank(w, c, 14));
+    }
+
+    // class_port/newsys_g11_variants.py, from the DeepSeek drafts Claude audited: the dwarf fighter's Axe Focus level (d12, +1 to hit with axes as Weapon Focus)
+    [DataFact]
+    public void TheDwarfFighterAxeFocusLevelHasItsOwnHitDieAndHitsBetterWithAxes()
+    {
+        const int AxeFocus = 28498, BattleAxe = 2, HandAxe = 38, Longsword = 1;
+        var rm = ResMan.ForModule(TestData.Paths, Path.Combine(TestData.Config!.GameRoot, "data/nwm/Prelude.nwm"));
+        var classes = rm.TwoDA("classes");
+        string bonus = classes.Get(Fighter, "BonusFeatsTable").ToLowerInvariant();
+        var src = new MemorySource("dwarf fighter");
+        void Set(string name, string text) => src.Set(ResKey.Of(name, ResType.TwoDA), Encoding.UTF8.GetBytes("2DA V2.0\n\n" + text));
+        Set(bonus, "    Bonus\n0   1\n");
+        Set(ForkVariants.SlotTable, $"    Class Slot Name Kind Feats Levels\n0   {Fighter} BONUS_1 **** BONUSFEAT **** 1\n");
+        Set(ForkVariants.VariantTable, "    Label Name Desc Class Kind Replaces Gives Races Excludes System Level Hd Bab Fort Ref Will\n" +
+            $"0   StoneAxeFocus N D {Fighter} SUBLEVEL BONUS_1 {AxeFocus}@1 {Human} **** **** 1 12 0 0 0 0\n");
+        Set("fork_feat_hit", $"    Feat BaseItems Bonus Focus\n0   {AxeFocus} {BattleAxe};18;{HandAxe};108 1 1\n");
+        rm.AddFirst(src); rm.ClearCaches();
+        var w = new World(rm);
+        var result = CharacterFactory.Build(w, ProgressionTests.Spec(w, Human, Fighter));
+        Assert.True(result.Ok, string.Join("; ", result.Errors));
+        var c = w.Creatures.FromTemplate(Gff.Read(Gff.Write(result.Bic!, "BIC ")));
+        w.Register(c);
+        c.Experience = CreatureRules.XPForLevel(w, 10);
+        c.Classes.Clear(); c.Classes.Add(new CreatureClass { Class = Fighter, Level = 0 });
+        var sub = ProgressionRules.Plan(w, c, new LevelChoice { Class = Fighter, SubLevel = "StoneAxeFocus" }, player: false);
+        Assert.DoesNotContain(sub.Errors, e => e.Code == "sublevel");
+        Assert.Equal(12, sub.HitDie);
+        Assert.Contains(AxeFocus, sub.AllGrantedFeats);
+        Assert.Equal(0, sub.BonusFeatSlots);
+        c.Feats.Add(AxeFocus);
+        Assert.Equal(1, ForkFeatTables.WeaponHit(w, c, BattleAxe));
+        Assert.Equal(1, ForkFeatTables.WeaponHit(w, c, HandAxe));
+        Assert.Equal(0, ForkFeatTables.WeaponHit(w, c, Longsword));
+    }
+
     [DataFact]
     public void ThePlanOffersTheVariantsAndTakesTheOnesTheChoiceNames()
     {
