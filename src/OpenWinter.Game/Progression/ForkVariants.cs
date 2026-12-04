@@ -49,7 +49,7 @@ public static class ForkVariants
 
     static bool Active(World w, Creature c) => Active(w) && c.Locals.Ints.GetValueOrDefault(OffLocal) == 0;
 
-    static bool Active(World w) => Rules.ForkRaceGaps.Tabletop(w) && Rules.ForkSystems.On(w, Rules.ForkSystems.Variants);
+    public static bool Active(World w) => Rules.ForkRaceGaps.Tabletop(w) && Rules.ForkSystems.On(w, Rules.ForkSystems.Variants);
 
     static List<int> Ints(string cell) => cell.Split(Sep, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
         .Select(s => int.TryParse(s, out int v) ? v : -1).Where(v => v >= 0).ToList();
