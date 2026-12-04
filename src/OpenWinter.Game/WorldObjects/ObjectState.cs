@@ -200,6 +200,7 @@ public static class WorldObjectFields
                 long anim = s.GetInt("AnimationState");
                 p.IsOpen = anim == 1;
                 p.Illuminated = anim != 5;
+                WorldObjects.ForkVisualGit.Load(p, s);   // the area file's visual transforms (request 394)
                 break;
             case Trigger t:
                 t.KeyName = s.GetString("KeyName");

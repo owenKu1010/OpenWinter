@@ -420,6 +420,7 @@ public static partial class ObjectSerializer
             s.SetFloat("Z", p.Position.Z);
             s.SetFloat("Bearing", p.Facing);
         }
+        WorldObjects.ForkVisualGit.Write(p, s);   // the visual transforms (request 394)
         WriteCommon(world, s, p);
         return s;
     }
