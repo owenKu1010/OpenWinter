@@ -259,6 +259,28 @@ public class ForkHomesTests : IDisposable
     }
 
     [Fact]
+    public void FurnitureGoesWhereThePlacementModePointsNotOnThePlayersOwnFeet()
+    {
+        var world = NewWorld();
+        var pc = Player(world, "hero");
+        var home = ForkHomes.Enter(world, pc)!;
+        world.Jump(pc, new Location(home.Id, new Vector3(6, 6, 0), 0));
+
+        var item = ChairInPack(world, pc);
+        Assert.True(ForkHomes.Place(world, pc, item, new Location(home.Id, new Vector3(8, 5, 0), 90)));
+        var put = Assert.Single(home.Objects.OfType<Placeable>(),
+            p => p.Tag.Equals(ForkHomes.FurnishTag + "chair", StringComparison.OrdinalIgnoreCase));
+        Assert.True(MathF.Abs(put.Position.X - 8f) < 0.01f, $"put at x={put.Position.X}");
+        Assert.True(MathF.Abs(put.Position.Y - 5f) < 0.01f, $"put at y={put.Position.Y}");
+        Assert.True(MathF.Abs(put.FacingDegrees - 90f) < 0.01f, $"turned to {put.FacingDegrees}");
+
+        // Out of reach is refused: a client cannot furnish a room from across the module, and the item stays in the pack.
+        var far = ChairInPack(world, pc);
+        Assert.False(ForkHomes.Place(world, pc, far, new Location(home.Id, new Vector3(30, 30, 0), 0)));
+        Assert.Contains(far, pc.Inventory);
+    }
+
+    [Fact]
     public void AHomeSavedByOneWorldComesBackWithItsFurnitureInTheNext()
     {
         var first = NewWorld();

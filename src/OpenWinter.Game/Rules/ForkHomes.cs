@@ -250,6 +250,9 @@ public static class ForkHomes
         _ => false,
     };
 
+    /// <summary>How far from the player a piece of furniture may be set down, in metres.</summary>
+    public const float Reach = 3f;
+
     /// <summary>Sets furniture down (an item) or takes it back (a placeable); false when it is neither.</summary>
     public static bool Furnish(World w, Creature c, GameObject? o) => o switch
     {
@@ -262,11 +265,20 @@ public static class ForkHomes
     /// Puts the furniture item down where the player stands, as the placeable it names, and spends the item; false when
     /// the item names no placeable the module has.
     /// </summary>
-    public static bool Place(World w, Creature c, Item item)
+    public static bool Place(World w, Creature c, Item item) => Place(w, c, item, c.Location);
+
+    /// <summary>
+    /// Puts the furniture item down at a chosen spot, which is what a placement mode needs: the piece goes where the
+    /// player is aiming rather than onto their own feet. The spot has to be in the area the player is in and within
+    /// <see cref="Reach"/> of them, so a client cannot furnish a room from across the module.
+    /// </summary>
+    public static bool Place(World w, Creature c, Item item, Location at)
     {
-        if (PlaceableOf(item) is not { Length: > 0 } resref || c.Area == null) return false;
+        if (c.Area is not { } area || at.Area != area.Id) return false;
+        if ((at.Position - c.Position).Length() > Reach) return false;
+        if (PlaceableOf(item) is not { Length: > 0 } resref) return false;
         if (w.Resources.ReadGff(resref, ResType.Utp) is not { } utp) return false;
-        if (ObjectSerializer.Deserialize(w, utp, "UTP", c.Location, null, loadObjectState: true) is not Placeable piece) return false;
+        if (ObjectSerializer.Deserialize(w, utp, "UTP", at, null, loadObjectState: true) is not Placeable piece) return false;
         piece.Tag = item.Tag.StartsWith(FurnishTag, StringComparison.OrdinalIgnoreCase) ? item.Tag : FurnishTag + item.ResRef;
         piece.Locals.Strings[FurnitureItem] = item.ResRef;
         piece.Locals.Touch(FurnitureItem);

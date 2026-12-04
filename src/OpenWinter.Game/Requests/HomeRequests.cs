@@ -1,5 +1,7 @@
+using System.Numerics;
 using OpenWinter.Game.Objects;
 using OpenWinter.Game.Rules;
+using OpenWinter.Game.WorldObjects;
 
 namespace OpenWinter.Game.Requests;
 
@@ -37,6 +39,34 @@ static class HomeRequests
     static void Leave(Request request)
     {
         if (!ForkHomes.Leave(request.World, request.Player)) return;
+        Send(request.World, request.Player);
+    }
+
+    /// <summary>
+    /// Puts a piece of furniture down at the spot a placement mode chose, instead of on the player's own feet. The
+    /// client sends the item and where it wants it; <see cref="ForkHomes.Place(World, Creature, Item, Location)"/> holds
+    /// the rules (in the room, within reach) so a client cannot furnish a room it is not in.
+    /// </summary>
+    [ClientRequest("home-place")]
+    static void Place(Request request)
+    {
+        if (request.Player.Area is not { } area) return;
+        if (request.Obj<Item>("item") is not { } item) return;
+        if (!ActionQueues.Accepts(request.Player)) return;
+        var at = new Location(area.Id,
+            new Vector3(request.Float("x"), request.Float("y"), request.Float("z")),
+            request.Float("facing"));
+        if (!ForkHomes.Place(request.World, request.Player, item, at)) return;
+        Send(request.World, request.Player);
+    }
+
+    /// <summary>Takes a piece of furniture back into the pack, as the item it is.</summary>
+    [ClientRequest("home-pickup")]
+    static void PickUp(Request request)
+    {
+        if (request.Obj<Placeable>("target") is not { } piece) return;
+        if (!ActionQueues.Accepts(request.Player)) return;
+        if (!ForkHomes.Retrieve(request.World, request.Player, piece)) return;
         Send(request.World, request.Player);
     }
 
