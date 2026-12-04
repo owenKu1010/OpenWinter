@@ -44,7 +44,9 @@ public partial class DmBoard : UiTheme.Window
         ("inspect", "檢視", "完整檢視目標：屬性、旗標、本地變數、背包"),
     ];
 
-    PanelContainer _tabPanel = null!;
+    PanelContainer _tabPanel = null!, _targetCard = null!;
+    ColorRect _targetBadge = null!;
+    Label _targetKindLabel = null!;
     VBoxContainer _page = null!;
     Label _targetLabel = null!;
     readonly Dictionary<string, Button> _tabButtons = new();
@@ -59,6 +61,27 @@ public partial class DmBoard : UiTheme.Window
     DmBlueprintPreview? _preview;
     (string Kind, string ResRef, string Name)? _shownBlueprint;
     static readonly StyleBoxFlat FocusRing = MakeFocusRing();
+
+    static Color TabColor(string key) => key switch
+    {
+        "creature" => Palette.Success, "item" => Palette.Warning, "area" => Palette.Info,
+        "time" => Palette.Mana, "players" => Palette.ChatTell, _ => Palette.Xp,
+    };
+
+    static void StyleTab(Button b, Color tone)
+    {
+        b.CustomMinimumSize = new Vector2(0, 42);
+        b.AddThemeStyleboxOverride("normal", Card(Colors.Transparent, Colors.Transparent, 5, 0));
+        b.AddThemeStyleboxOverride("hover", Card(Palette.Bg3, tone.Darkened(0.4f), 5, 0));
+        b.AddThemeStyleboxOverride("pressed", Card(tone.Darkened(0.6f), tone, 5, 0));
+        b.AddThemeStyleboxOverride("hover_pressed", Card(tone.Darkened(0.6f), tone, 5, 0));
+        b.AddThemeStyleboxOverride("focus", Card(Colors.Transparent, Palette.AccentBright, 5, 2));
+        b.AddThemeColorOverride("font_color", Palette.TextSecondary);
+        b.AddThemeColorOverride("font_pressed_color", Colors.White);
+        b.AddThemeColorOverride("font_hover_pressed_color", Colors.White);
+        b.AddThemeColorOverride("font_hover_color", Palette.Text);
+        b.AddThemeFontSizeOverride("font_size", 16);
+    }
 
     static StyleBoxFlat MakeFocusRing() => new()
     {
@@ -86,14 +109,28 @@ public partial class DmBoard : UiTheme.Window
     public override void _Ready()
     {
         // 目標列：游標物件、清除、目前目標名稱。
-        var bar = Ui.HBox(8);
-        _targetLabel = UiTheme.Label("", 14, UiTheme.Muted);
-        _targetLabel.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _tone = Palette.Accent;
+        _targetCard = new PanelContainer();
+        var bar = Ui.HBox(12);
+        _targetBadge = new ColorRect { CustomMinimumSize = new Vector2(6, 0), MouseFilter = MouseFilterEnum.Ignore };
+        bar.AddChild(_targetBadge);
+        var names = Ui.VBox(0);
+        names.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        names.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        _targetKindLabel = UiTheme.Label("", 12, UiTheme.Muted);
+        names.AddChild(_targetKindLabel);
+        _targetLabel = UiTheme.Label("", 20, UiTheme.Muted);
         _targetLabel.ClipText = true;
-        bar.AddChild(_targetLabel);
-        bar.AddChild(Btn("取游標物件", PickHovered, "把目前指標指到的物件釘成目標（面板開著也有效）"));
-        bar.AddChild(Btn("清除目標", () => SetTarget(0, ObjectKind.Creature), "不指定目標"));
-        Body.AddChild(bar);
+        names.AddChild(_targetLabel);
+        bar.AddChild(names);
+        var pick = Btn("取游標物件", PickHovered, "把目前指標指到的物件釘成目標（面板開著也有效）");
+        pick.SizeFlagsHorizontal = SizeFlags.ShrinkEnd;
+        var clear = Btn("清除目標", () => SetTarget(0, ObjectKind.Creature), "不指定目標");
+        clear.SizeFlagsHorizontal = SizeFlags.ShrinkEnd;
+        bar.AddChild(pick);
+        bar.AddChild(clear);
+        _targetCard.AddChild(Ui.Pad(bar, 10, 8, 10, 8));
+        Body.AddChild(_targetCard);
 
         var split = Ui.HBox(12);
         split.SizeFlagsVertical = SizeFlags.ExpandFill;
@@ -114,7 +151,7 @@ public partial class DmBoard : UiTheme.Window
                 Text = title, TooltipText = tip, ToggleMode = true, ButtonGroup = group,
                 FocusMode = FocusModeEnum.All, Alignment = HorizontalAlignment.Left, ButtonPressed = key == _tab,
             };
-            b.AddThemeStyleboxOverride("focus", FocusRing);
+            StyleTab(b, TabColor(key));
             b.Pressed += () => Show(key);
             _tabButtons[key] = b;
             left.AddChild(b);
@@ -214,16 +251,34 @@ public partial class DmBoard : UiTheme.Window
         if (_target != 0 && Session.Objects.TryGetValue(_target, out var v))
         {
             string name = v.DisplayName.Length > 0 ? v.DisplayName : $"#{_target:x}";
-            _targetLabel.Text = UiLanguage.F("目標：{0}（{1}）", name, KindName(_kind));
+            _targetLabel.Text = name;
+            _targetLabel.AddThemeFontSizeOverride("font_size", 20);
+            _targetKindLabel.Text = UiLanguage.T("目標") + " · " + KindName(_kind);
             _targetLabel.AddThemeColorOverride("font_color", Palette.Text);
+            var c = KindColor(_kind);
+            _targetBadge.Color = c;
+            _targetCard.AddThemeStyleboxOverride("panel", Card(Palette.Bg2, c.Darkened(0.4f), 1, 1));
         }
         else
         {
             if (_target != 0) _target = 0; // 目標已離開世界
-            _targetLabel.Text = "目標：（未指定）先按「取游標物件」";
+            _targetLabel.Text = "（未指定）先按「取游標物件」";
+            _targetKindLabel.Text = UiLanguage.T("目標");
             _targetLabel.AddThemeColorOverride("font_color", UiTheme.Muted);
+            _targetLabel.AddThemeFontSizeOverride("font_size", 15);
+            _targetBadge.Color = Palette.TextMuted;
+            _targetCard.AddThemeStyleboxOverride("panel", Card(Palette.Bg1, Palette.Line, 1, 1));
         }
     }
+
+    static Color KindColor(ObjectKind kind) => kind switch
+    {
+        ObjectKind.Creature => Palette.Success,
+        ObjectKind.Item => Palette.Warning,
+        ObjectKind.Placeable => Palette.Info,
+        ObjectKind.Door => Palette.Accent,
+        _ => Palette.Plot,
+    };
 
     static string KindName(ObjectKind kind) => UiLanguage.T(kind switch
     {
@@ -707,7 +762,45 @@ public partial class DmBoard : UiTheme.Window
 
     // ------------------------------------------------------------------ 小工具
 
-    void Sec(string title) => _page.AddChild(Ui.Section(title));
+    /// <summary>分區標題：前面一塊該區的代表色，之後這區的按鈕都用同一個色條（令牌卡）。</summary>
+    void Sec(string title)
+    {
+        _tone = ToneOf(title);
+        var row = Ui.HBox(8);
+        row.AddChild(new ColorRect { Color = _tone, CustomMinimumSize = new Vector2(4, 14), SizeFlagsVertical = SizeFlags.ShrinkCenter, MouseFilter = MouseFilterEnum.Ignore });
+        row.AddChild(Ui.Section(title) is var sec ? Expand(sec) : sec);
+        _page.AddChild(row);
+    }
+
+    static Control Expand(Control c) { c.SizeFlagsHorizontal = SizeFlags.ExpandFill; return c; }
+
+    /// <summary>目前分區的代表色（<see cref="Btn"/> 讀它畫左側色條）。</summary>
+    static Color _tone = Palette.Accent;
+
+    static Color ToneOf(string title) =>
+        title.Contains("生命") ? Palette.Success :
+        title.Contains("移動") || title.Contains("落點") || title.Contains("連線玩家") ? Palette.Info :
+        title.Contains("給予") || title.Contains("給物") || title.Contains("藍圖") ? Palette.Warning :
+        title.Contains("陣營") || title.Contains("標籤") ? Palette.Plot :
+        title.Contains("聊天") ? Palette.ChatTell :
+        title.Contains("天候") || title.Contains("環境") || title.Contains("流速") || title.Contains("時刻") ? Palette.Mana :
+        title.Contains("檢視") || title.Contains("摘要") ? Palette.Xp :
+        title.Contains("Limbo") ? Palette.Flesh :
+        Palette.Accent;
+
+    static readonly string[] DangerCaptions = ["殺死", "摧毀", "踢出"];
+
+    static StyleBoxFlat Card(Color fill, Color border, int left = 5, int others = 1)
+    {
+        var b = new StyleBoxFlat
+        {
+            BgColor = fill, BorderColor = border, AntiAliasing = true,
+            BorderWidthLeft = left, BorderWidthRight = others, BorderWidthTop = others, BorderWidthBottom = others,
+            ContentMarginLeft = 14, ContentMarginRight = 10, ContentMarginTop = 7, ContentMarginBottom = 7,
+        };
+        b.SetCornerRadiusAll(6);
+        return b;
+    }
 
     void Note(string text)
     {
@@ -740,7 +833,18 @@ public partial class DmBoard : UiTheme.Window
             SizeFlagsHorizontal = SizeFlags.ExpandFill,
         };
         if (tip != null) b.TooltipText = tip;
-        b.AddThemeStyleboxOverride("focus", FocusRing);
+        Color tone = DangerCaptions.Any(caption.StartsWith) ? Palette.Danger : _tone;
+        b.Alignment = HorizontalAlignment.Left;
+        b.CustomMinimumSize = new Vector2(0, 36);
+        b.AddThemeStyleboxOverride("normal", Card(Palette.Bg3, tone.Darkened(0.35f)));
+        b.AddThemeStyleboxOverride("hover", Card(Palette.Bg4, tone));
+        b.AddThemeStyleboxOverride("pressed", Card(tone.Darkened(0.55f), tone.Lightened(0.15f)));
+        b.AddThemeStyleboxOverride("hover_pressed", Card(tone.Darkened(0.55f), tone.Lightened(0.15f)));
+        b.AddThemeStyleboxOverride("disabled", Card(Palette.Bg1, tone.Darkened(0.7f)));
+        b.AddThemeStyleboxOverride("focus", Card(Colors.Transparent, Palette.AccentBright, 5, 2));
+        b.AddThemeColorOverride("font_color", Palette.Text);
+        b.AddThemeColorOverride("font_hover_color", Colors.White);
+        b.AddThemeColorOverride("font_disabled_color", Palette.TextMuted);
         b.Pressed += pressed;
         return b;
     }
