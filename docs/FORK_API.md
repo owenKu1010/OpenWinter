@@ -408,7 +408,7 @@
 | `OpenWinter.RaceOverlay` | 生物、`racialtypes` 行号 | 1 已盖上，2 不适用（不是生物、经典规则、已经盖过、与本族相同），−1 没有这一行，0 旧引擎。不可逆（见 `OW_RACE_OVERLAY`） |
 | `OpenWinter.ApplyTemplate` | 生物、模板 Label（`fork_template`） | 套上模板（需求 332，PnP）：1 套上，0 不是生物或旧引擎，−1 没有这个模板，−2 已经有，−3 跟身上的模板互斥，−4 种族或类型不合，−5 经典规则，−6 脚本在 OW_ON_TEMPLATE_BEFORE 拦下。包装 `OW_ApplyTemplate` |
 | `OpenWinter.RemoveTemplate` | 生物、模板 Label | 拿掉模板：它的效果、它给的专长（生物原本就有的留着）、它改的类型；1 拿掉，0 本来就没有或被脚本拦下。包装 `OW_RemoveTemplate` |
-| `OpenWinter.ShiftForm` | 生物、形态 Label（`fork_form`，空串＝回到原本样子） | 让生物变成指定形态（需求 363，PnP）：poly 形态是 `polymorph.2da` 的变形，keep 形态不换装备、不挡施法，只改外观与效果。形态效果标签 `OW_FORM_`＋Label，换形态或变回时整批拿掉。变完以该生物为 OBJECT_SELF 跑 race_skin。1 完成，0 不是生物或旧引擎，−1 没有这个形态，−2 已经是，−3 生物的模板没列这个形态（fork_template Forms），−5 经典规则，−6 脚本在 OW_ON_FORM_BEFORE 拦下。包装 `OW_ShiftForm`、`OW_GetForm` |
+| `OpenWinter.ShiftForm` | 生物、形态 Label（`fork_form`，空串＝回到原本样子） | 让生物变成指定形态（需求 363，PnP）：poly 形态是 `polymorph.2da` 的变形，keep 形态不换装备、不挡施法，只改外观与效果。形态效果标签 `OW_FORM_`＋Label，换形态或变回时整批拿掉。变完以该生物为 OBJECT_SELF 跑 race_skin。poly 形态结束时生物当场变回（不等变形的 0.5 秒），所以 OW_ON_FORM_AFTER 与 race_skin 里的 SetCreatureBodyPart（头、尾）作用在本来的外观上；引擎不存也不还原身体部件、翅膀、尾巴，形态只还原它改过的外观类型、体型、种族、头像、音效组。1 完成，0 不是生物或旧引擎，−1 没有这个形态，−2 已经是，−3 生物的模板没列这个形态（fork_template Forms），−5 经典规则，−6 脚本在 OW_ON_FORM_BEFORE 拦下。包装 `OW_ShiftForm`、`OW_GetForm` |
 | `OpenWinter.InkCloud` | 生物 | 墨汁云（需求 374，PnP）：有整数 `OW_INK_CLOUD`（半径，尺）的水中生物在原地放一团墨汁，持续 60 秒，每游戏日一次，云里的生物受攻击有 50% 失手（遮蔽，规则键 `INK_CLOUD_CONCEALMENT`）。1 放了，0 不是生物或它没有墨汁云，−1 不在水中，−2 今天用过了，−5 经典规则。受伤时在水里会自己放。包装 `OW_InkCloud` |
 | `OpenWinter.Jet` | 生物、要远离的对象（无效＝向后） | 喷射（需求 375，PnP）：有整数 `OW_JET_FT`（尺）的水中生物沿直线冲出这么远，水到头就停，每分钟一次。1 冲了，0 不是生物或没有 `OW_JET_FT`，−1 不在水中，−2 不到一分钟，−5 经典规则。包装 `OW_Jet` |
 | `OpenWinter.HasTemplate` | 生物、模板 Label | 1 有，0 没有。包装 `OW_HasTemplate` |

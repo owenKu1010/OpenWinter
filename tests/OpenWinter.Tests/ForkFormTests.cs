@@ -109,6 +109,27 @@ public class ForkFormTests
     }
 
     [DataFact]
+    public void ReturningFromAPolyFormChangesBackAtOnceAndLeavesBodyPartsToScripts()
+    {
+        var (f, w, pc) = Setup(); using var fx = f;
+        int human = pc.AppearanceType;
+        pc.BodyParts[0] = 1;
+        ForkForms.Shift(w, pc, "Hybrid");
+        pc.BodyParts[0] = 192;                                    // a script gives the hybrid its wolf head
+        Assert.Equal(ForkForms.Done, ForkForms.Shift(w, pc, "Wolfpoly"));
+        Assert.NotNull(pc.PolymorphForm);
+        Assert.Equal(human, pc.PolymorphForm!.OldAppearance);     // the hybrid's looks were put back before the poly took the snapshot
+        Assert.Equal(ForkForms.Done, ForkForms.Shift(w, pc, ""));
+        Assert.Null(pc.PolymorphForm);                            // synchronous, no 0.5 s wait
+        Assert.Equal(human, pc.AppearanceType);
+        Assert.Equal(192, pc.BodyParts[0]);                       // the restore did not touch the body parts
+        pc.BodyParts[0] = 1;                                      // what the script sets right after the return
+        for (int i = 0; i < 30; i++) w.Step(0.1f);
+        Assert.Equal(1, pc.BodyParts[0]);                         // and nothing later overwrites it
+        Assert.Equal(human, pc.AppearanceType);
+    }
+
+    [DataFact]
     public void AScriptCanSkipAFormChange()
     {
         var (f, w, pc) = Setup(); using var fx = f;
