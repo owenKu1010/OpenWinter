@@ -316,4 +316,22 @@ public class ForkTemplateTests
         Assert.Equal(level, pc.Template.GetList("LvlStatList").Count);
         Assert.Equal(hp, pc.BaseHitPoints);
     }
+
+    [DataFact]
+    public void ARegenColumnGivesTaggedFastHealingThatGoesWithTheTemplate()
+    {
+        var table = "2DA V2.0\n\n  Label Name Desc LA Kind Races Types Excludes Str Dex Con Int Wis Cha NatAC DR DRBypass Resist Immune SR SRPerHD Feats Type PrcRow Regen\n" +
+            "0 Troll **** **** 0 2 **** **** **** 0 0 0 0 0 0 0 0 **** **** **** **** **** **** **** **** 5\n" +
+            "1 Plain **** **** 0 2 **** **** **** 0 0 0 0 0 0 0 0 **** **** **** **** **** **** **** **** ****\n";
+        var (f, w, pc) = Setup(table); using var fx = f;
+        var k = EffectConstants.Of(w);
+        Assert.Equal(ForkTemplates.Done, ForkTemplates.Apply(w, pc, "Plain"));
+        Assert.DoesNotContain(pc.Effects, e => e.Type == k["EFFECT_TYPE_REGENERATE"]);
+        Assert.Equal(ForkTemplates.Done, ForkTemplates.Apply(w, pc, "Troll"));
+        var regen = pc.Effects.Single(e => e.Tag == "OW_TEMPLATE_TROLL" && e.Type == k["EFFECT_TYPE_REGENERATE"]);
+        Assert.Equal(5, regen.Ints[0]);
+        Assert.True(regen.NextTick > 0);
+        Assert.Equal(1, ForkTemplates.Remove(w, pc, "Troll"));
+        Assert.DoesNotContain(pc.Effects, e => e.Type == k["EFFECT_TYPE_REGENERATE"]);
+    }
 }
