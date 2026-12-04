@@ -32,6 +32,28 @@ public static partial class OpenWinterPlugin
         n.Push(n.PopObject<Area>() is { } area ? AreaInstancing.PaintTerrain(n.World, area, terrain) : 2);
     }
 
+    /// <summary>
+    /// AreaGrowth (push the area, the centre's x and y in metres, the radius to start at, the metres a day it grows by,
+    /// the radius it grows to, the metres a day after that; a start radius of 0 or less takes it away; pops 1, or 2 not an area).
+    /// The walkable edge (AreaBounds) then follows the calendar by itself and stops at the area's nearest side.
+    /// </summary>
+    [NwnxFunc("OpenWinter", "AreaGrowth")]
+    static void AreaGrowthStart(NwnxCall n)
+    {
+        float slow = n.PopFloat(), cap = n.PopFloat(), perDay = n.PopFloat(), start = n.PopFloat(), y = n.PopFloat(), x = n.PopFloat();
+        if (n.PopObject<Area>() is not { } area) { n.Push(2); return; }
+        AreaGrowth.Start(n.World, area, new System.Numerics.Vector2(x, y), start, perDay, cap, slow);
+        n.Push(1);
+    }
+
+    /// <summary>AreaGrowthExtend (push the area and the metres to add to the radius it grows to; pops 1, 0 when it has no growth, 2 not an area).</summary>
+    [NwnxFunc("OpenWinter", "AreaGrowthExtend")]
+    static void AreaGrowthExtend(NwnxCall n)
+    {
+        float metres = n.PopFloat();
+        n.Push(n.PopObject<Area>() is not { } area ? 2 : AreaGrowth.Extend(n.World, area, metres) ? 1 : 0);
+    }
+
     /// <summary>AreaBounds (push the area, the centre's x and y in metres, the radius; a radius of 0 or less removes it; pops 1, or 2 not an area).</summary>
     [NwnxFunc("OpenWinter", "AreaBounds")]
     static void AreaBoundsSet(NwnxCall n)
