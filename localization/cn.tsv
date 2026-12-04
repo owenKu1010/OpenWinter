@@ -5657,6 +5657,34 @@ To hybrid 15, to animal 15, back to human 25	变混合形 DC 15，变动物形 D
 You are already in that form.	你已经是这个形态。
 Your clothes and armour burst as you change shape.	变身时，你的衣服和盔甲撑破了。
 You cannot return to human shape until the next dawn.	要到次日清晨才能变回人形。
+# ---- 工具集 第 24 階段（腳本除錯） ----
+Script stopped	脚本已暂停
+Step into	单步进入
+Step over	单步跳过
+Step out	单步跳出
+Abort script	中止脚本
+Call stack	调用堆栈
+Locals	局部变量
+Globals	全局变量
+{0}, line {1}, in {2}; OBJECT_SELF {3}	{0} 第 {1} 行，在 {2}；OBJECT_SELF {3}
+# ---- 工具集 第 25 階段（放置物外觀與座位） ----
+Look and seat…	外观与座位…
+Turns, scales and shifts the selected placeable, and makes it a seat to sit on.	翻转、缩放、移动选中的放置物，并可设为可坐的座位。
+Look and seat	外观与座位
+Turn about X, Y, Z (degrees; 180 about X or Y turns it over)	绕 X、Y、Z 旋转（度；绕 X 或 Y 转 180 度即翻过来）
+Scale, the whole (1 = as it is)	整体缩放（1 = 原样）
+Scale along X, Y, Z (times the whole)	分轴缩放 X、Y、Z（再乘整体缩放）
+Shift X, Y, Z (metres, from where it stands)	位置偏移 X、Y、Z（米，相对原位置）
+Seat	座位
+A character can sit on it (use it)	角色可以坐上去（使用它）
+Seat X, Y, Z (metres from the placeable, turning with it)	座位位置 X、Y、Z（米，相对放置物，随它转向）
+Sitter faces (degrees from the placeable's facing; 180 turns its back to it)	坐者朝向（相对放置物朝向的度数；180 为背对它）
+Sitting how	坐姿
+Chair	坐椅
+Lying (a bed)	躺卧（床）
+The model shows the look at once. The seat only works in the game once the placeable can be used.	模型立即显示外观。座位要放置物可被使用，游戏里才有效。
+Changed the look and seat of {0}. Not saved yet.	已改 {0} 的外观与座位。尚未保存。
+the placeable	放置物
 Your nature bends toward the beast.	你的本性向野兽倾斜。
 Your race's Hit Dice come first: {0} more level(s) of {1}.	要先升完种族生命骰：还要升 {0} 级「{1}」。
 Level {0} utterances	{0} 级言灵
