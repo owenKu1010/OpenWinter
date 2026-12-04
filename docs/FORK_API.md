@@ -371,6 +371,7 @@
 | `OpenWinter.Volley` | 射手、目标 1–4、箭数、1＝分开掷骰 | 多重射击（只在 PnP）：回命中的箭数；0 经典规则，−1 手上不是射击武器，−2 目标超过 30 尺，−3 没目标 |
 | `OpenWinter.MoveAttack` | 攻击者、目标、先去的位置、之后去的位置（区域无效＝略过那段） | 跳跃攻击／游走射击（只在 PnP）：排进一个整轮动作，1 已排入，0 经典规则，−1 没目标，−2 不能攻击 |
 | `OpenWinter.ThrowMelee` | 投掷者、目标 | 把主手的近战武器丢出去（只在 PnP）：1 命中，2 没中，0 经典规则，−1 手上不是近战武器，−2 超过 50 尺，−3 没目标 |
+| `OpenWinter.DanceStart` | 持武器者、武器 | 放出跳舞武器（DMG p.225，只在 PnP；物品整数 OW_DANCING＝轮数，书上 4）：武器离手落在脚边，每轮自己打一次（用持武器者的攻击加值，打他正在打的敌人，30 尺内），持武器者可自由行动；时间到飞回主手（手满就进背包）。1 开始，0 经典规则，−1 不是跳舞武器，−2 不在手上，−3 已在跳舞 |
 | `OpenWinter.GrapplePartner` | 生物、序号（从 0） | 跟它擒抱的生物；压制它的或被它压制的排第一；超过个数回 OBJECT_INVALID |
 | `OpenWinter.NearestTree` | 位置、最远距离（米）、第几棵（1＝最近） | 树（`fork_trees` 列出外观的可放置物），没有＝OBJECT_INVALID。只认可放置物，图块集自带的树不算 |
 | `OpenWinter.TreesWithin` | 位置、半径（米） | 状态，再取棵数 |
@@ -1497,11 +1498,11 @@ ow_inc 的 OW_NegativeLevel(目标, 等级数, 强韧 DC, 来源)（编号 216�
 
 ### 虚体、幽冥、投掷与返回
 
-虚体生物（MM p.310）：生物整数 OW_INCORPOREAL＝1，或外观表 `appearance` 的 ForkIncorporeal 栏＝1。不是虚体的攻击者用武器打它：非魔法武器（没有强化加值；射击时弓或箭有强化都算魔法）直接穿过，魔法武器一半机会落空（命中后掷 d100，50 以下算穿过）；幽冥武器（物品整数 OW_GHOST_TOUCH＝1）照常命中。虚体打虚体照常。没做的：法术与其他伤害来源的 50%、虚体无视护甲与天生护甲、穿墙。法术（或其他非武器来源）打虚体生物：有 50% 机会它的实体部分不造成伤害（一个效果掷一次；正能量、负能量、力场〔DAMAGE_TYPE_MAGICAL〕照常）；虚体的施放者不受此限，只 PnP（需求 165）。虚体的攻击者打实体生物时无视对方的护甲、盾牌和天生护甲（偏斜等加值照算），只 PnP。还没做：虚体穿墙、「跳舞」武器。
+虚体生物（MM p.310）：生物整数 OW_INCORPOREAL＝1，或外观表 `appearance` 的 ForkIncorporeal 栏＝1。不是虚体的攻击者用武器打它：非魔法武器（没有强化加值；射击时弓或箭有强化都算魔法）直接穿过，魔法武器一半机会落空（命中后掷 d100，50 以下算穿过）；幽冥武器（物品整数 OW_GHOST_TOUCH＝1）照常命中。虚体打虚体照常。法术（或其他非武器来源）打虚体生物：有 50% 机会它的实体部分不造成伤害（一个效果掷一次；正能量、负能量、力场〔DAMAGE_TYPE_MAGICAL〕照常）；虚体的施放者不受此限，只 PnP（需求 165）。虚体的攻击者打实体生物时无视对方的护甲、盾牌和天生护甲（偏斜等加值照算），只 PnP。 虚体穿墙（MM p.310；PnP）：虚体生物走路、路径规划、5 尺步都当「幽魂」走（同以太位面的走法，接口 330）：不挡于墙、关着的门、障碍物，水坑与深渊上飘过；挡得住的只有力场（物件设整数 OW_PLANE_LAYER＝3，不管有没有开位面特性）和区域边缘。虚体不能停在墙里：停下时若在墙或关着的门里，引擎把它移到 4 米内最近的开阔处，找不到就退回上一个站过的开阔处，都没有才留着不动。已知限制：站在障碍物（雕像、箱子）的脚印里不算墙，可以停。C#：`ForkIncorporeal.Passes`、`InWall`、`Settle`，`ForkPlaneLayer.CrossesWalls`。
 
 投掷近战武器（PHB p.113 临时武器）：ow_inc 的 OW_ThrowMelee(投掷者, 目标)，一个标准动作，射程增量 10 尺、最远五个，−4；武器有投掷能力（OW_THROWING＝1，DMG p.226）就不扣。用敏捷算攻击、力量算伤害，照一般投掷。丢出去的武器落在目标脚边，有返回能力（OW_RETURNING＝1）就回到手上。返回的一般投掷武器（匕首、飞斧）也不会用掉；简化处理：直接留在手上，没照书上「下一轮开始前才回来」。
 
-跳舞（DMG p.225，脱手自己攻击 4 轮）还没做。以上只在 PnP；经典规则原版没有这些，不受影响。C#：`ForkIncorporeal`、`CombatSystem.ThrowMelee`、`CombatSystem.Returns`。
+跳舞（DMG p.225）：物品整数 OW_DANCING＝N（轮数，书上 4）的武器拿在手上，脚本调 ow_inc 的 OW_DanceStart(持武器者, 武器)（引擎没有玩家的使用按钮，职业内容给一个特殊能力或物品激活脚本去调）：武器离手落在脚边，持武器者自由行动；每轮（6 秒）武器自己打一次，用持武器者的攻击加值与伤害，打他正在打的敌人（攻击指令或最近一击的对象，同一区域 30 尺内，没有就这轮不打）；N 轮后飞回主手，主手有东西就进背包；持武器者死了或离开区域，武器留在原地。跳舞期间不能再次放出（−3），也不在手里。以上只在 PnP；经典规则原版没有这些，不受影响。C#：`ForkIncorporeal`、`CombatSystem.ThrowMelee`、`CombatSystem.Returns`、`CombatSystem.DanceStart`／`DanceRound`。
 
 剑圣独门兵器也能浸透这三项（fork_weapability 表 的剑圣能力列，Flag 17＝幽冥、18＝投掷、19＝返回；书上各 +1，建议 Kind：幽冥 0、投掷与返回 1），只在主人拿着时有效，换别人拿就没有：幽冥打虚体照常命中（拳头或天生武器当独门兵器时也算）；投掷让 OW_ThrowMelee 不扣 −4；返回让丢出去的独门兵器回到手上。引擎没有玩家的投掷按钮：职业内容给一个特殊能力，脚本里调 OW_ThrowMelee。没有返回能力的独门兵器丢出去照旧算丢下（OW_ON_KENSAI_FORSAKE，HOW＝DROPPED，不破誓）。能不能浸透可用 OpenWinter 的 KensaiFlag 查。只在 PnP。C#：`KensaiRules.GhostTouches`、`Throws`、`ComesBack`。
 
@@ -1770,6 +1771,8 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_GHOST_TOUCH` | 物品整数：1＝幽冥武器（DMG p.225），打虚体照常命中；射击时弓或箭有都算 |
 | `OW_THROWING` | 物品整数：1＝投掷能力（DMG p.226），近战武器丢出去不受 −4 |
 | `OW_RETURNING` | 物品整数：1＝返回能力（DMG p.226），丢出去会回到手上；一般投掷武器（匕首、飞斧）也不会用掉 |
+| `OW_DANCING` | 物品整数：跳舞武器（DMG p.225），值＝跳舞的轮数（书上 4），用 OW_DanceStart 放出 |
+| `OW_DANCING_LEFT`、`OW_DANCING_OWNER` | 物品整数（引擎自己写，脚本只读）：跳舞还剩几轮、放出它的生物 id；跳舞时才有 |
 | `OW_ONATTACK_SCRIPT` | 生物字符串：攻击、冲锋、飞越敌人时自动跑的脚本（见「气势凶猛这类自动发动」） |
 | `OW_ONATTACK_WHEN` | 生物整数：OW_ONATTACK_SCRIPT 在哪些情况跑，位元 1 攻击、2 冲锋、4 飞越；0＝全部 |
 | `OW_ONATTACK_COOLDOWN` | 生物整数：OW_ONATTACK_SCRIPT 的冷却秒数；0＝一轮 |
