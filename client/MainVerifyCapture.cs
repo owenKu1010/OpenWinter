@@ -236,8 +236,75 @@ public partial class Main
         Spellbook.Toggle();
         await Wait(1.5);
         await Shot(dir, "30_spellbook");
+        if (_args.ContainsKey("verify-cast")) await VerifyCast(dir, cls);
+        if (_args.ContainsKey("verify-known")) await VerifyKnown(dir, cls);
         GD.Print("[verify] done");
         return 0;
+    }
+
+    /// <summary>
+    /// --verify-cast: casts each spell the book lists for the class twice at the character itself, as a click in the book
+    /// with the character as the target would (by PRC8's feat where the book says so); the log shows the requests and what
+    /// the server and the spell scripts answered.
+    /// </summary>
+    /// <summary>
+    /// --verify-known: the book on the class's page (an invoker's, truenamer's or shadowcaster's cards), scrolled down once;
+    /// --verify-rite SCRIPT then runs a PRC8 script that opens one of their conversations (e.g. shd_smith_sdcrft) and shoots it.
+    /// </summary>
+    async Task VerifyKnown(string dir, int cls)
+    {
+        Spellbook.ShowClass(cls);
+        await Wait(3);
+        await Shot(dir, "40_known_book");
+        if (Spellbook.FindChildren("*", "ScrollContainer", true, false).OfType<ScrollContainer>().FirstOrDefault(sc => sc.IsVisibleInTree()) is { } scroll)
+        {
+            scroll.ScrollVertical += 400;
+            await Wait(1);
+            await Shot(dir, "41_known_book_down");
+        }
+        if (Spellbook.Visible) Spellbook.Toggle();
+        if (_args.TryGetValue("verify-rite", out var script))
+        {
+            _session.Send(new ChatSendMessage { Text = "/script " + script }.Write());
+            await Wait(4);
+            await Shot(dir, "42_rite");
+        }
+        // --verify-rites a,b,...: each of PRC8's dynamic conversations opened directly (/dynconv) and shot.
+        if (_args.TryGetValue("verify-rites", out var rites))
+            foreach (var rite in rites.Split(',', StringSplitOptions.RemoveEmptyEntries))
+            {
+                _session.Send(new ChatSendMessage { Text = "/dynconv " + rite }.Write());
+                await Wait(3);
+                await Shot(dir, "43_" + rite);
+            }
+    }
+
+    async Task VerifyCast(string dir, int cls)
+    {
+        string? book = null;
+        _session.NotifyReceived += n => { if (n.Kind == "spellbook") book = n.Json; };
+        _session.Request("spellbook", new { });
+        for (int i = 0; i < 40 && book == null; i++) await Wait(0.25);
+        if (book == null) { GD.PrintErr("[verify] cast: no spellbook"); return; }
+        using var doc = System.Text.Json.JsonDocument.Parse(book);
+        var spells = new List<(int Spell, int Feat, int Sub)>();
+        foreach (var c in doc.RootElement.GetProperty("classes").EnumerateArray())
+            if (c.GetProperty("class").GetInt32() == cls)
+                foreach (var l in c.GetProperty("levels").EnumerateArray())
+                    foreach (var s in l.GetProperty("spells").EnumerateArray())
+                        spells.Add((s.GetProperty("spell").GetInt32(), s.TryGetProperty("psiFeat", out var f) ? f.GetInt32() : 0, s.TryGetProperty("psiSub", out var u) ? u.GetInt32() : 0));
+        GD.Print($"[verify] cast: {spells.Count} spell(s) of class {cls}: " + string.Join(", ", spells.Select(x => $"{x.Spell}{(x.Feat > 0 ? $" by feat {x.Feat}" : " at will")}")));
+        long self = (long)_session.ControlledId;
+        int n = 0;
+        foreach (var (spell, feat, sub) in spells.Take(4))
+            for (int k = 1; k <= 2; k++)
+            {
+                GD.Print($"[verify] cast {spell} #{k}");
+                if (feat > 0) _session.Request("use-feat", new { feat, sub, target = self });
+                else _session.Request("cast-spell", new { spell, @class = cls, meta = 255, spontaneous = false, target = self });
+                await Wait(7);
+                await Shot(dir, $"31_cast_{++n}");
+            }
     }
 
     /// <summary>

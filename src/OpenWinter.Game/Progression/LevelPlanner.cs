@@ -753,6 +753,24 @@ public static partial class ProgressionRules
         plan.Spells.Add(pick);
         var chosen = ch.Spells.Values.SelectMany(l => l).ToList();
         string what = Rules.PrcKnownLearning.Kind(offer.System);
+        // An invoker trades one known invocation for another of its grade or lower (the window's exchange, as a sorcerer's spells).
+        if (Rules.PrcKnownLearning.Exchange(w, owner, offer) is { } exchange)
+        {
+            plan.SpellSwapClass = ch.Class;
+            plan.SpellSwapMaxLevel = offer.MaxLevel;
+            plan.SwappableSpells.AddRange(exchange.Known);
+            foreach (var (grade, options) in exchange.Choices) plan.SwapChoices[grade] = options;
+            plan.CanSwapSpells = true;
+        }
+        if (ch.SpellSwapForget >= 0 || ch.SpellSwapLearn >= 0)
+        {
+            var forget = plan.SwappableSpells.FirstOrDefault(k => k.Spell == ch.SpellSwapForget, (Spell: -1, Level: -1));
+            if (!plan.CanSwapSpells) plan.Errors.Add(new("spell-swap", $"No known {what} can be exchanged at this level."));
+            else if (ch.SpellSwapForget < 0 || ch.SpellSwapLearn < 0) plan.Errors.Add(new("spell-swap", $"Choose both the {what} to give up and the one to learn."));
+            else if (forget.Spell < 0) plan.Errors.Add(new("spell-swap", $"{ProgressionRules.SpellName(w, ch.SpellSwapForget)} can't be exchanged now."));
+            else if (plan.SwapChoices.GetValueOrDefault(forget.Level)?.Contains(ch.SpellSwapLearn) != true || chosen.Contains(ch.SpellSwapLearn))
+                plan.Errors.Add(new("spell-swap", $"{ProgressionRules.SpellName(w, ch.SpellSwapLearn)} can't replace {ProgressionRules.SpellName(w, ch.SpellSwapForget)}."));
+        }
         if (chosen.Count > count) plan.Errors.Add(new("spells", $"Only {count} new {what}(s) can be learnt."));
         else if (Rules.PrcKnownLearning.Fit(offer, chosen) == null)
             plan.Errors.Add(new("spells", offer.System switch

@@ -94,7 +94,9 @@ public static class LevelApplier
         // 自发施法换法术（术士等）：忘掉一个、学会同环的另一个；忘掉的记账，免得 PRC 的旧数据合并回来
         int swapLevel = -1;
         if (plan.CanSwapSpells && ch.SpellSwapForget >= 0 && ch.SpellSwapLearn >= 0)
-            swapLevel = Rules.SpontaneousLearning.ApplySwap(w, c, plan.SpellSwapClass, ch.SpellSwapForget, ch.SpellSwapLearn);
+            swapLevel = Rules.PrcKnownLearning.SystemOf(plan.SpellSwapClass) == Rules.PrcKnownSystem.Invocation
+                ? Rules.PrcKnownLearning.Replace(w, c, plan.SpellSwapClass, ch.SpellSwapForget, ch.SpellSwapLearn)
+                : Rules.SpontaneousLearning.ApplySwap(w, c, plan.SpellSwapClass, ch.SpellSwapForget, ch.SpellSwapLearn);
         // 炽念使 8、15 级互换主次灵域（request 356）：只改记在角色上的主要灵域
         bool mantleSwapped = plan.CanSwapMantles && ch.MantleSwapPrimary >= 0 && ch.MantleSwapSecondary >= 0
             && Rules.ForkMantles.Swap(w, c, plan.MantleSwapClass, ch.MantleSwapPrimary, ch.MantleSwapSecondary) == null;

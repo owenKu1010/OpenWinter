@@ -5633,3 +5633,151 @@ You are already in that form.	你已经是这个形态。
 Your clothes and armour burst as you change shape.	变身时，你的衣服和盔甲撑破了。
 You cannot return to human shape until the next dawn.	要到次日清晨才能变回人形。
 Your nature bends toward the beast.	你的本性向野兽倾斜。
+Your race's Hit Dice come first: {0} more level(s) of {1}.	要先升完种族生命骰：还要升 {0} 级「{1}」。
+Level {0} utterances	{0} 级言灵
+Invoker level {0}	邪术等级 {0}
+Truenamer level {0}	真名师等级 {0}
+Shadowcaster level {0}	影法师等级 {0}
+At will	随意使用
+Uses per day	每日次数
+Invocations need no slots and can be used as often as you like.	邪术不占法术位，可以随意使用，次数不限。
+Utterances need no slots: each takes a Truespeak check against its DC, which rises each time the same one is spoken in a day (Law of Resistance).	言灵不占法术位：每次都要过一次真名咏唱检定，同一天里同一个言灵每说一次，难度就会再提高。
+Each mystery can be used once a day; apprentice mysteries twice from 7th level and three times from 13th, initiate ones twice from 13th.	每个秘术每天可用一次；学徒秘术从 7 级起每天两次、13 级起三次，进阶秘术从 13 级起每天两次。
+Invocations	邪术
+Utterances	言灵
+Mysteries	秘术
+# ---- 法术书：邪术／言灵／秘术控制卡（C 2026-12-04；魔焰、魔焰异变、魔焰塑形、塑形之主、狱火照 PRC 中文 TLK） ----
+Utterance switches	言灵开关
+Metashadows	超魔秘术
+Pact switches	契约开关
+Spent by the next mystery that can take it.	下一个能套用它的秘术施展后就会用掉。
+Eldritch Blast	魔焰
+Damage of the blast at your invoker level, with the epic eldritch blast feats.	按你的邪术师等级（含传奇魔焰专长）计算的魔焰伤害。
+Blast essence	魔焰异变
+Blast shape	魔焰塑形
+Hellfire	狱火
+Essences: click one to set it in socket I, again to take it off	魔焰异变：点一下放进异变槽 I，再点一下取下
+Essences: click one to set it in socket II, again to take it off	魔焰异变：点一下放进异变槽 II，再点一下取下
+Essences: click one to set it on the blast, again to take it off	魔焰异变：点一下附在魔焰上，再点一下取下
+Socket {0}: {1}	异变槽 {0}：{1}
+Socket {0}: empty	异变槽 {0}：空
+The next essence you use goes here.	下一个使用的魔焰异变会放进这里。
+Click to set essences in this socket (Lord of All Essences).	点击改为设置这个槽（塑形之主）。
+# ---- 升级：换掉一个已知邪术（C 2026-12-04；PRC8 inv_invokeconv 的 [Replace]，照《秘法大全》同阶或更低阶） ----
+Exchange a known invocation:	换掉一个已知邪术：
+Exchange a known invocation	换掉一个已知邪术
+(choose the new invocation: same grade or lower)	（选新邪术：同阶或更低阶）
+Least invocation	基础邪术
+Lesser invocation	次级邪术
+Greater invocation	高级邪术
+Dark invocation	黑暗邪术
+No known invocation can be exchanged at this level.	这一级没有能换掉的邪术。
+Choose both the invocation to give up and the one to learn.	换邪术要同时选要换掉的和要学的。
+{0} can't replace {1}.	{0} 不能换掉 {1}。
+# ---- 邪术／言灵／秘术的仪式面板（C 2026-12-04；PRC8 dynconv 改用 OW 面板显示；名称照 PRC 中文 TLK） ----
+Invocation rite	邪术仪式
+Truename rite	真名仪式
+Shadow rite	秘术仪式
+Rite	仪式
+Crafted Tool: the target	天工造物之语：选择目标
+Say My Name and I Am There	吾名即吾处
+Conjunctive Gate	位面链接
+Amulet of the Silver Tongue	银舌护符
+Learn utterances	学习言灵
+Shadow Evocation	幽影塑能术
+Shadow Craft	暗影工艺
+Path complete: a bonus feat	学完分支：额外专长
+Learn mysteries	学习秘术
+Learn invocations	学习邪术
+Imbue Item	灌能物品
+Spell blast: set the quick slots	法术之焰：设定快捷栏
+Reaching blast: set the quick slots	远射之焰：设定快捷栏
+Scrying	窥视目标
+Change shape	变形
+# ---- 法术书：龙火达人／龙萨满的龙之天赋卡（C 2026-12-04；龙息、龙之光环、活力之触照 PRC 中文 TLK） ----
+Draconic gifts	龙之天赋
+Breath weapon	龙息
+Draconic auras: two can be in force at once	龙之光环：可同时开两种
+Draconic auras: one is in force at a time	龙之光环：同时只能开一种
+Touch of Vitality	活力之触
+Seq	序
+Law of Sequence: this utterance is still in effect and can't be spoken again until it ends.	序列法则：这个言灵还在生效，结束前不能再说一次。
+Select the item you would like to shadow craft.	选择要用暗影工艺打造的物品。
+# shd_smith_craft: its own English choices (official names, dialog.tlk 83310, 12841, 12835, 12836, 12844)
+Dwarven Waraxe	矮人战斧
+Padded Armor	厚布甲
+Leather Armor	皮甲
+Studded Leather Armor	镶钉皮甲
+Chain Shirt Armor	链甲衫
+Forge: blades	刀剑
+Forge: axes	斧
+Forge: maces and hammers	锤与钝器
+Forge: polearms	长柄
+Forge: double weapons	双头武器
+Forge: curved blades	弯刃
+Forge: other	其他
+Forge: ranged and thrown	远程与投掷
+Forge: armour	护甲
+Forge from shadow	以暗影铸造
+Gate: celestials	天界生物
+Gate: fiends	邪魔
+Gate: elementals	元素生物
+Gate: slaadi	史拉蟾
+# PRC8 rites' own English (true_*, shd_*, inv_* conversations). Creatures: dialog.tlk (12708 史拉亡蟾, 107963 星界使徒, 2020 巴洛魔...);
+# not in the TLK, from the 3R translations (参考资料/3R扩展大不全): 角魔, 冰魔, 骨魔, 棘魔, 迷诱魔, 六臂蛇魔, 地狱猫, 御风神使. Word Archon: no Chinese found, left.
+Arcane	奥术
+Astral Deva	星界使徒
+Balor	巴洛魔
+Bezekira	地狱猫
+Bralani Eladrin	御风神使
+Celestial Avenger	天界复仇者
+Cornugon	角魔
+Death Slaadi	史拉亡蟾
+Elder Air Elemental	风元素长老
+Elder Earth Elemental	土元素长老
+Elder Fire Elemental	火元素长老
+Elder Water Elemental	水元素长老
+Erinyes	欲魔
+Gelugon	冰魔
+Glabrezu	迷诱魔
+Green Slaad	史拉绿蟾
+Hamatula	棘魔
+Hound Archon	亚空獒首神使
+Imp	小魔鬼
+Lantern Archon	圣光神使
+Marilith	六臂蛇魔
+Osyluth	骨魔
+Red Slaadi	史拉红蟾
+Steam Mephit	蒸汽魔蝠
+Succubus	魅魔
+Vrock	弗洛魔
+Yes	是
+No	否
+Choose the bonus feat to gain	选择要获得的额外专长
+Choose the level of evocation to shadowcast	选择要施展的暗影塑能的等级
+Select an evocation to store for Shadow Evocation	选择要存入暗影塑能的塑能法术
+Do you wish to purchase an Amulet of the Silver Tongue [+5 Truespeak] for 2,500 gold? This is a one-time offer!	要花 2,500 金币购买银舌护符［真言 +5］吗？机会只有一次！
+Do you wish to purchase an Amulet of the Silver Tongue (Greater) [+10 Truespeak] for 10,000 gold? This is a one-time offer!	要花 10,000 金币购买高等银舌护符［真言 +10］吗？机会只有一次！
+Imbue Item succeeded.	灌注物品成功。
+Imbue Item failed.	灌注物品失败。
+Quickslot #1	快捷栏位 #1
+Quickslot #2	快捷栏位 #2
+Quickslot #3	快捷栏位 #3
+Quickslot #4	快捷栏位 #4
+Slot 1	栏位 1
+Slot 2	栏位 2
+Slot 3	栏位 3
+Slot 4	栏位 4
+Select QuickSlot:	选择快捷栏位：
+Select Spell Level:	选择法术等级：
+Select Spell:	选择法术：
+Select a 'Quick Shift Slot' to change the shape stored in it	选择一个“快捷变形位”，更换其中存放的形态
+Select a spell to use in crafting this item.	选择制作这件物品要用的法术。
+Select invocation to replace	选择要换掉的邪术
+Select the creature you would like to summon.	选择要召唤的生物。
+Select the level of the spell you want to craft into the object.	选择要做进物品的法术等级。
+Select the party member you would like to teleport to.	选择要传送到哪位队友身边。
+Select the source of the spell you want to craft into the object.	选择要做进物品的法术来源。
+Which inventory slot would you like to fill the quickslot with?	要用物品栏的哪个位置填入这个快捷栏位？
+Select the Quickslot you would like to fill.	选择要填入的快捷栏位。
+Quickslot #{0}	快捷栏位 #{0}
