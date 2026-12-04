@@ -28,6 +28,12 @@ public sealed class AreaStateSync : IWorldSystem
 
     public void Step(float dt) { }
 
+    /// <summary>Sends everything <c>Send</c> sends on arrival again to every player in the area (the DM's reload-area, request 388).</summary>
+    public void Resend(Area area)
+    {
+        foreach (var pc in area.Objects.OfType<Creature>().Where(c => c.IsPC).ToList()) Send(pc, area);
+    }
+
     void SendTransforms(Placeable p)
     {
         if (p.IsDestroyed || p.Area == null || _world.Output is not { } output || p.VisualTransforms == null) return;
