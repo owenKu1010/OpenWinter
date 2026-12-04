@@ -33,9 +33,9 @@ public sealed class ChargenModel
     /// <summary>
     /// Templates a character may be created with (request 332 point 1): the inherited ones (Kind 1) of fork_template.2da,
     /// with what each gives, its level adjustment and the races that may take it. Empty unless the tabletop template
-    /// rules are played — under the classic rules PRC8's own templates.2da is what counts.
+    /// rules are played — under the classic rules the list is PRC8's own templates.2da (label is the row number, PrcLabel its name there).
     /// </summary>
-    public sealed record TemplateEntry(string Label, string Name, string Description, int LA, string[] Races, string[] Excludes);
+    public sealed record TemplateEntry(string Label, string Name, string Description, int LA, string[] Races, string[] Excludes, string[] Align, string ForceAlign, string PrcLabel = "");
     public readonly List<TemplateEntry> Templates = new();
     readonly JsonDocument _doc;
 
@@ -112,7 +112,7 @@ public sealed class ChargenModel
                 m.Templates.Add(new TemplateEntry(
                     S(t, "label"), S(t, "name"), S(t, "description"),
                     t.TryGetProperty("la", out var la) && la.ValueKind == JsonValueKind.Number ? la.GetInt32() : 0,
-                    Strs(t, "races"), Strs(t, "excludes")));
+                    Strs(t, "races"), Strs(t, "excludes"), Strs(t, "align"), S(t, "forceAlign"), S(t, "prcLabel")));
         return m;
     }
 
