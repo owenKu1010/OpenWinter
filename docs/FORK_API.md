@@ -776,6 +776,8 @@ PHB 3.5 p.52–53 魔宠特殊能力，《荒野族裔》p.108 奥术大祭司�
 - 增幅两种花法让玩家分点数：已有（Augment2，法术书请求 psi-augment 的 second，见“灵能点、灵能集中、显现选项”）。
 - 抑能力场（接口 195，XPH 抑能术；只在 PnP，经典规则不动模组自己的脚本）：力场的区域脚本在进出时给生物写／清局部整数 OW_PSI_STATIC_DC（意志豁免难度）与局部物件 OW_PSI_STATIC_BY（力场的来源）。难度大于 0 而显现者不是来源时，每次显现（排队施放在扣点那一刻，迅捷／立即灵能当场）先作一次意志豁免；失败这次多花 4 点。付不出、或加上 4 点超过显现者等级，就显现失败、一点不扣（法术失败事件原因 0，玩家看到提示）。力场重叠不叠加：只有一个难度、一次附加费。
 
+- 真知术／识破隐形看穿狡诈魔法者的隐形（接口 104，只在 PnP）：识破隐形、真知术都是预言法术，对身上的隐形法术全是“有狡诈魔法的施法者”施的目标，要过 d20＋看的人的施法者等级 对 15＋隐形施法者等级，没过就仍看不见；每个效果对每个目标只掷一次。隐形里有一道不是狡诈魔法者施的（或本人自己的）就照旧看穿。接在 `ForkNondetection.Sees`。
+
 ### 多目标施法（CastTarget）
 
 灼热射线的几道射线分给 30 尺内不同目标（PHB 3.5 第 274 页），《完全奥术》分裂射线多出的那道、连锁法术的次要目标，由施法者自己挑。只在 PnP 规则下有。
@@ -2399,6 +2401,7 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 | `fork_powers` | Spell Script Augment Augment2 Choices Action Cost Remote AmountMin AmountMax AugmentAction AugmentActionAt Augment2ActionAt | 有脚本的灵能。Augment2＝第二种强化每档点数；Choices＝选项表名（Label Value）；Action＝Swift、Immediate、Move、Free、FullRound（空＝标准动作）；Cost＝基本点数（空＝2×位阶−1）；Remote＝1：可在远程观看的感应器上显现（见“远程观看与认识的生物”）；AmountMin、AmountMax＝显现时填的数值上下限（数字或 ML，见“灵能点、灵能集中、显现选项”）；AugmentAction＝强化花到门槛时改用的动作（Standard 或 Action 认的名字），门槛是 AugmentActionAt（第一种强化的点数）或 Augment2ActionAt（第二种强化的点数），按显现者当前选的强化判断。Augment 之后各栏可不填 |
 | `fork_psigrant` | Class Level Spell PowerLevel | 职业到这一级直接会的灵能，不占已知名额（PowerLevel 空＝灵能表的位阶；只在 PnP 读） |
 | `fork_psifeats` | Feat Points | 有该专长就多这么多灵能点（只在 PnP 读） |
+| `fork_psibonus` | Class Base Divisor | 接口 102：Class 这个职业给灵能点（奇迹创造者，崇善之书 p.62）：（Base 职业等级＋Class 等级）÷Divisor，灵能术士 2、灵能武士 3；同一 Class 只取最好的一行，不同 Class 相加。只在 PnP 读 |
 | `fork_featskills` | Feat Class Skill | 有该专长时，升该职业把这项技能当本职（Class 空＝任何职业；只在 PnP 读） |
 | `fork_natural` | Race Name BaseItem Count NumDice Die Secondary Armed（选填 Feat Class MinLevel DamageType DamageDice Iterative Classic Kind SizeScale） | 种族的爪、啮咬等天生武器（PnP）；Armed＝手持武器时还能用几次。选填栏：Feat、Class＋MinLevel＝有这个专长／职业等级才有（Race 可留空；填了的条件都要符合，三个都空的行不算）；DamageType＋DamageDice（`iprp_damagetype`、`iprp_damagecost` 行号）＝每次命中另加的伤害（火元素猛击 1d6 火）；Iterative 1＝空手时当武器用，取代拳头，照基本攻击加值打迭代攻击、全额力量；Classic 1＝经典规则下也给；SizeScale 1＝NumDice／Die 填中型的，按生物体型沿 3.5 天生攻击伤害阶梯（1d2、1d3、1d4、1d6、1d8、2d6、3d6、4d6、6d6、8d6、12d6）每大一级升一阶、每小一级降一阶（不在阶梯上的骰不动；需求 358 K 提的半龙双爪与咬）；Kind＝这件天生武器叫什么（如 drain），给生物武器物品标 OW_NATURAL_KIND，fork_template 的 SpreadHit 靠它认（需求 358）；生物武器栏里的生物武器另见「生物武器栏的天生武器：主要、次要、一件打几次」 |
 | `fork_race_pnp` | Race Feat Op | PnP 下种族专长增减 |
