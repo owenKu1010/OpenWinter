@@ -434,7 +434,7 @@ public static partial class CreatureRules
     {
         var none = new SlotBreakdown(0, 0, 0, 0, 0);
         if (level < 0 || level > 9 || ClassIndex(c, cls) < 0) return none;
-        var table = ClassTable(w, cls, "SpellGainTable");
+        var table = Progression.ForkVariantEffects.CastTable(w, c, cls, "SpellGainTable");   // a class variant may replace it (request 367)
         if (table.RowCount == 0) return none;
         int cl = Math.Min(CasterLevel(w, c, cls), table.RowCount);
         if (cl <= 0) return none;

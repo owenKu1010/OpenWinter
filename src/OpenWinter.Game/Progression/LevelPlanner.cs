@@ -298,7 +298,7 @@ public static partial class ProgressionRules
         {
             if (!SkillExists(w, sk)) continue;
             bool classSkill = IsClassSkill(w, s, cls, sk);
-            bool canBuy = classSkill || CanBuySkill(w, cls, sk);
+            bool canBuy = classSkill || (ForkVariantEffects.Buyable(w, s, cls, sk) ?? CanBuySkill(w, cls, sk));
             if (canBuy) plan.Skills.Add(new SkillOption(sk, classSkill ? 1 : 2, MaxRanks(w, s, sk), s.Skills[sk], classSkill));
         }
         int spent = 0;
@@ -507,10 +507,10 @@ public static partial class ProgressionRules
                 // whole row: parity suite package_spell_picks).
                 // A player who knows fewer than the table gave up to the level before (an earlier version emptied
                 // the list when the spellbook opened, and the save kept it empty) learns the missing ones as well.
-                int givenBefore = KnownCount(w, cls, knownLevel - 1, lvl);
+                int givenBefore = KnownCount(w, cls, knownLevel - 1, lvl, s);
                 int need = !fill
-                    ? KnownCount(w, cls, knownLevel, lvl) - Math.Min(givenBefore, cc.KnownSpells[lvl].Count)
-                    : KnownCount(w, cls, knownLevel, lvl) - cc.KnownSpells[lvl].Count;
+                    ? KnownCount(w, cls, knownLevel, lvl, s) - Math.Min(givenBefore, cc.KnownSpells[lvl].Count)
+                    : KnownCount(w, cls, knownLevel, lvl, s) - cc.KnownSpells[lvl].Count;
                 if (need <= 0) continue;
                 var options = CreatureRules.ClassSpellsFor(w, s, cls, lvl).Where(sp => !cc.KnownSpells[lvl].Contains(sp) && ForkSchools.MayLearn(w, s, cls, sp)).ToList();
                 pick.PerLevel[lvl] = Math.Min(need, options.Count);
@@ -545,7 +545,7 @@ public static partial class ProgressionRules
             }
             else
             {
-                pick.MaxLevel = Math.Min(MaxSpellLevel(w, cls, casterAfter), archvIntCap);
+                pick.MaxLevel = Math.Min(MaxSpellLevel(w, cls, casterAfter, s), archvIntCap);
                 int available = 0;
                 for (int lvl = 0; lvl <= pick.MaxLevel; lvl++)
                 {
