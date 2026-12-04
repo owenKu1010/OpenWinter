@@ -163,6 +163,7 @@
 | `OpenWinter.VersusCreature` | 效果、生物 | 效果改成只对那个生物算，再取 1。ow_inc 的 `OW_VersusCreature`（见“只对某个生物有效的效果”） |
 | `OpenWinter.MarkUnaware` | 效果、要藏起来的生物 | 效果改成身上带着它的生物察觉不到那个生物，再取 1。ow_inc 的 `OW_EffectUnaware`（见“单一观察者察觉不到某生物”） |
 | `OpenWinter.MarkWaterWalk` | 效果、1 标记或 0 取消 | 效果改成身上带着它的生物能在水面行走，再取 1。ow_inc 的 `OW_EffectWaterWalk`（见“水面行走”） |
+| `OpenWinter.Stampede` | 生物、对象 | 让这只生物所在的兽群（OW_STAMPEDE＝1）狂奔；回有几只跑了，0＝不是兽群的或没有谁能跑，-5＝经典规则。ow_inc 的 `OW_Stampede`（需求 384） |
 | `OpenWinter.FeatSpeedBonus` | 生物、字符串 | 专长（`fork_feat_speed`）给某种移动动作（Kind：Withdraw、Run、Charge……）的速度加值，单位尺，只 PnP，经典规则回 0。ow_inc 的 `OW_FeatSpeedBonus`（需求 378） |
 | `OpenWinter.FavoredEnemyBonus` | 生物、对象 | 对那个对象的宿敌加值（武器伤害；规则书里每种宿敌各自的，经典规则 1＋游侠等级÷5），不是宿敌取 0。ow_inc 的 `OW_FavoredEnemyBonus`（见“对某个对象的数值”） |
 | `OpenWinter.SkillRankVersus` | 生物、技能、对象 | 含只对那个对象才算的加值（宿敌、种族对种族、只对某生物的效果等）的技能总值，用不了的技能取 -1。ow_inc 的 `OW_SkillRankVersus` |
@@ -1797,6 +1798,9 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_DISARM_WEAPON` | 物件：被缴械打掉的武器，引擎立刻让它掉落（PRC8 的 DoDisarm） |
 | `OW_HELD_PIN` | 物件：PRC8 擒抱中被抓的玩家选了反压制而不是挣脱时，记下抓住它的人；prc_grapple 读 |
 | `OW_TRIP_DROP` | 1＝绊摔失败时可丢下武器 |
+| `OW_SKILL_IF` | 生物字符串（只 PnP，需求 382）：`技能:加值:条件;技能:加值:条件`。技能＝`skills.2da` 行号或 Label（Hide）；加值是无类型整数，加进技能总值（每次检定和角色表都算）；条件：`grass`＝站在草地砖（surfacemat Label 含 Grass）或森林地形（ForkTerrain），`water`＝游泳或站在水砖上，`terrain:名`＝那种地形（Terrain 枚举名）；不认得的条件永不成立；几条相加。豹、虎、狮在高草里 Hide＋8、鳄鱼在水里＋8 就这样写。`ForkSkillIf.Bonus` |
+| `OW_TAKE10` | 生物字符串（只 PnP，需求 386）：`skills.2da` 行号（Label 也行）列表，`;` 隔开；这些技能随时可取 10（猿、豹的攀爬，被追赶也行）。同闪避舞者、游荡者的取 10：检定有 DC 且 10＋技能值已达 DC 时，d20 当 10，否则照掷。`ForkSkillIf.TakesTen`，接在 `SkillSystem.Check` |
+| `OW_STAMPEDE` `OW_STAMPEDE_DC` `OW_STAMPEDE_FT` | 生物整数（只 PnP，需求 384，`ForkAquatic.Stampede`）：OW_STAMPEDE＝1 是兽群一员。群里一只受伤（血量比上次看少）或脚本调 `OW_Stampede` 时，30 尺（9.144 米）内每只同群、不互为敌人、不是跟随者（Master 无）、还没在冲的，一起朝同一个方向直线狂奔 OW_STAMPEDE_FT 尺（默认 60，约 8 秒）：背向吓到它的东西（脚本给的，否则 20 米内最近的敌人，没有就向后）。冲的时候路上体型至少小一级、不是兽群的生物，每回合一次做反射豁免，DC＝OW_STAMPEDE_DC（默认 24），失败吃伤害骰（生物字符串 `OW_TRAMPLE` 当骰，没有就 2d6）的钝击，成功减半。主要给城主放的兽群，单个跟随者的野牛不触发。脚本 `OW_Stampede(生物, 吓到它的对象)`，NWNX 函数 `Stampede` |
 | `OW_TRIP_BITE` | 生物整数：1＝生物武器（咬）命中并造成伤害时，免费绊摔一次：对抗检定 +2，免接触攻击、不引发借机、失败不会被反绊；对方已倒地或体型过大不动作。只在 PnP；有标 `OW_GRAB_TRIGGER` 的天生武器时只认那一把，爪耙（OW_RAKE）不算（狼人狼形与混合形，需求 365；`CombatSystem.BiteHit`） |
 | `OW_BITE_DISEASE` | 生物整数：`disease.2da` 的行号；有这个旋钮时，生物武器命中并造成伤害，目标做强韧豁免，失败得该疾病（已患病者不再得）。DC 用 `OW_BITE_DISEASE_DC`（大于 0 时），否则照原书 10＋生命骰一半＋体质调整。行号 0 也算（所以要「没有」就删掉这个整数）。只在 PnP（鼠人，需求 365） |
 | `OW_BITE_DISEASE_DC` | 生物整数：疾病咬的强韧豁免 DC；0 或没设＝照上一行的原书算法。疾病效果的整数 5 存这个 DC（0＝用 disease.2da 的 First_Save／Subs_Save），之后每天的豁免也用它 |
