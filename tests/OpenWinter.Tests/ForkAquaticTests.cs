@@ -40,6 +40,76 @@ public class ForkAquaticTests
     }
 
     [DataFact]
+    public void ACreatureHidesBetterInTheGrassOrTheWaterItsStringSays()
+    {
+        var (w, area) = Pond();
+        area.Walkmesh.Add(new(-40, 0, 0), new(0, 0, 0), new(0, 40, 0), 3, true);
+        area.Walkmesh.Add(new(-40, 0, 0), new(0, 40, 0), new(-40, 40, 0), 3, true);
+        var hide = w.Resources.TwoDA("skills").Find("Label", "Hide");
+        Assert.True(hide >= 0);
+        var cat = Spawn(w, area, new(-10, 10, 0), 3);
+        cat.Locals.Strings[ForkSkillIf.Local] = $"Hide:8:grass;{hide}:4:water;Hide:1:nonsense";
+        Assert.Equal(8, ForkSkillIf.Bonus(w, cat, hide));                            // on the grass
+        Assert.Equal(0, ForkSkillIf.Bonus(w, cat, hide + 1));                         // another skill
+        cat.Position = new(10, 10, 0);
+        Assert.Equal(0, ForkSkillIf.Bonus(w, cat, hide));                            // bare ground
+        cat.Position = new(40, 20, -2);
+        Assert.Equal(4, ForkSkillIf.Bonus(w, cat, hide));                            // in the water
+        w.Module.Locals.Ints[SkillSystem.ClassicRulesVariable] = 1;
+        Assert.Equal(0, ForkSkillIf.Bonus(w, cat, hide));
+    }
+
+    [DataFact]
+    public void ACreatureMayTakeTenOnTheSkillsItsStringLists()
+    {
+        var (w, area) = Pond();
+        var ape = Spawn(w, area, new(10, 10, 0), 3);
+        Assert.False(ForkSkillIf.TakesTen(w, ape, 37));
+        ape.Locals.Strings[ForkSkillIf.TakeTenLocal] = "37;Hide";
+        Assert.True(ForkSkillIf.TakesTen(w, ape, 37));
+        Assert.True(ForkSkillIf.TakesTen(w, ape, w.Resources.TwoDA("skills").Find("Label", "Hide")));
+        Assert.False(ForkSkillIf.TakesTen(w, ape, 36));
+        w.Module.Locals.Ints[SkillSystem.ClassicRulesVariable] = 1;
+        Assert.False(ForkSkillIf.TakesTen(w, ape, 37));
+    }
+
+    [DataFact]
+    public void AHurtBisonSetsItsHerdRunningAndTheyTrampleWhatIsSmallerInTheirWay()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (session, _) = f.Join("Herded");
+        var w = f.Server.World;
+        var pc = session.Creature!;
+        var area = pc.Area!;
+        var origin = pc.Position;
+        pc.Size = 2;
+        Creature Bison(Vector3 at) { var b = Spawn(w, area, at, 4, faction: 1); b.Locals.Ints[ForkAquatic.StampedeLocal] = 1; return b; }
+        var a = Bison(origin + new Vector3(-8, 0, 0));
+        var b = Bison(origin + new Vector3(-8, 3, 0));
+        var far = Bison(origin + new Vector3(-8, 30, 0));                            // too far from the herd
+        var pet = Bison(origin + new Vector3(-8, -3, 0)); pet.Master = pc.Id;        // a follower
+        var system = w.System<ForkAquatic>();
+        system.Step(1f);
+        a.CurrentHitPoints -= 5;                                                      // one of them is hurt
+        system.Step(1f);
+        Assert.Contains(a.Actions, x => x is OpenWinter.Game.MoveAction);
+        Assert.Contains(b.Actions, x => x is OpenWinter.Game.MoveAction);
+        Assert.DoesNotContain(far.Actions, x => x is OpenWinter.Game.MoveAction);
+        Assert.DoesNotContain(pet.Actions, x => x is OpenWinter.Game.MoveAction);
+        Assert.Equal(0, ForkAquatic.Stampede(w, a, pc));                             // all running already
+        Assert.Equal(0, ForkAquatic.Stampede(w, pc, null));                          // not a herd member
+
+        a.Locals.Strings[ForkAquatic.TrampleLocal] = "10";
+        int before = pc.CurrentHitPoints;
+        a.Position = origin + new Vector3(-3, 0, 0);
+        system.Step(1f);
+        a.Position = origin + new Vector3(3, 0, 0);                                  // across the Small one
+        ForkGraft.Die = _ => 1;
+        try { system.Step(1f); } finally { ForkGraft.Die = null; }
+        Assert.Equal(before - 10, pc.CurrentHitPoints);
+    }
+
+    [DataFact]
     public void ABigCreatureTramplesTheSmallerEnemiesItWalksOver()
     {
         using var f = new ModuleTransitionTests.Fixture();
