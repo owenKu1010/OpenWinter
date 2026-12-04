@@ -32,6 +32,60 @@ public static class ForkFeatTables
         return bonus;
     }
 
+    /// <summary>
+    /// fork_feat_ability.2da (Feat, Ability, Amount; request 377), tabletop rules only: a feat that raises an ability score for
+    /// good, as the stored score does (the kobold warrior's Con +2). Ability is a name (Str Dex Con Int Wis Cha) or 0-5; the
+    /// amounts of all the feats the creature owns add up; the feats are read from the creature's list, not the uses left.
+    /// </summary>
+    public static int AbilityGrowth(World w, Creature c, int ability)
+    {
+        if (!Combat.ForkClassRules.Pnp(w)) return 0;
+        var t = w.Resources.TwoDA("fork_feat_ability");
+        int sum = 0;
+        for (int i = 0; i < t.RowCount; i++)
+        {
+            if (!c.Feats.Contains(t.GetInt(i, "Feat", -1))) continue;
+            string a = t.Get(i, "Ability").Trim();
+            int which = int.TryParse(a, out int n) ? n : NwRules.AbilityFromLabel(a);
+            if (which == ability) sum += t.GetInt(i, "Amount");
+        }
+        return sum;
+    }
+
+    /// <summary>
+    /// fork_feat_hit.2da (Feat, BaseItems, Bonus, Focus; request 377), tabletop rules only: the attack bonus a feat gives with
+    /// weapons of these baseitems.2da rows (a list split by ';'), as Weapon Focus's own. Focus 1: the feat also counts as Weapon
+    /// Focus for them, where another feat or a class asks for it (<see cref="StandsFor"/>), not for the attack bonus again.
+    /// </summary>
+    public static int WeaponHit(World w, Creature c, int baseItem)
+    {
+        if (!Combat.ForkClassRules.Pnp(w)) return 0;
+        var t = w.Resources.TwoDA("fork_feat_hit");
+        int sum = 0;
+        for (int i = 0; i < t.RowCount; i++)
+            if (c.Feats.Contains(t.GetInt(i, "Feat", -1)) && Items(t.Get(i, "BaseItems")).Contains(baseItem)) sum += t.GetInt(i, "Bonus");
+        return sum;
+    }
+
+    /// <summary>Whether a feat of fork_feat_hit with Focus 1, which <paramref name="have"/> holds, counts as <paramref name="feat"/> (a Weapon Focus feat of its weapons).</summary>
+    public static bool StandsFor(World w, ICollection<int> have, int feat)
+    {
+        if (!Combat.ForkClassRules.Pnp(w)) return false;
+        var t = w.Resources.TwoDA("fork_feat_hit");
+        if (t.RowCount == 0) return false;
+        var items = w.Resources.TwoDA("baseitems");
+        for (int i = 0; i < t.RowCount; i++)
+        {
+            if (t.GetInt(i, "Focus", 0) != 1 || !have.Contains(t.GetInt(i, "Feat", -1))) continue;
+            foreach (int item in Items(t.Get(i, "BaseItems")))
+                if (item >= 0 && item < items.RowCount && items.GetInt(item, "WeaponFocusFeat", -1) == feat) return true;
+        }
+        return false;
+    }
+
+    static IEnumerable<int> Items(string list) =>
+        list.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(x => int.TryParse(x, out int n) ? n : -1);
+
     /// <summary>fork_extrafeat.2da (Feat): taking this feat at a level gives a general feat to choose at the same level.</summary>
     public static int ExtraFeats(World w, IEnumerable<int> chosen)
     {
