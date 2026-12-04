@@ -70,10 +70,38 @@ static class HomeRequests
         Send(request.World, request.Player);
     }
 
+    /// <summary>
+    /// Sets who may visit (0 nobody, 1 the owner's party, 2 anyone) from inside one's own home. An unset home is
+    /// closed, so a fresh home starts as the owner's alone.
+    /// </summary>
+    [ClientRequest("home-access")]
+    static void Access(Request request)
+    {
+        if (!ForkHomes.SetAccess(request.World, request.Player, request.Int("level"))) return;
+        Send(request.World, request.Player);
+    }
+
+    /// <summary>
+    /// Steps into another player's home when its access lets one in (<c>{owner}</c> is the player name). Nothing
+    /// happens when that player has no home loaded: a visit never builds one out of the saved copy.
+    /// </summary>
+    [ClientRequest("home-visit")]
+    static void Visit(Request request)
+    {
+        if (request.World.Output is not GameServer server) return;
+        string owner = request.Str("owner");
+        if (owner.Length == 0) return;
+        if (server.Sessions.FirstOrDefault(s => s.PlayerName.Equals(owner, StringComparison.OrdinalIgnoreCase))?.Creature
+            is not { } target) return;
+        if (!ForkHomes.Visit(request.World, request.Player, target)) return;
+        Send(request.World, request.Player);
+    }
+
     static void Send(World world, Creature player) =>
         world.Output?.Notify("home-state", player, new
         {
             owned = ForkHomes.Owned(world, player),
             inside = ForkHomes.Owns(world, player, player.Area),
+            access = ForkHomes.Access(ForkHomes.Of(world, player)),
         }, player);
 }

@@ -2062,6 +2062,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_ETHEREAL` | 生物：1＝在以太状态（以太漫步、以太化、怪物以太化 724，P 法术脚本 `zh_p_ether` 设、结束时清）。暂行：位面系统还没有与物质位面重叠的以太位面，生物留在原区域，`OW_IsExtraplanar` 也照所在区域判断，不看这个变量。谁看得见以太生物看的是以太效果（`OW_SEE_ETHEREAL`） |
 | `OW_HOME_OWNER` | 区域局部字符串：这是哪个角色的家（UUID，引擎写、脚本只读）。不符的玩家被请出去 |
 | `OW_HOME_PLAYERID` | 区域局部字符串（引擎写）：主人的持久化玩家键（`CampaignDatabase.PlayerId`）。维护轮靠它替已经离开世界的角色存档，因为那时角色物件已经没了 |
+| `OW_HOME_ACCESS` | 区域局部整数（引擎写，主人可改）：谁能进这个家。0＝只有主人（默认）、1＝主人的队友（`AssociateService.AllAssociates`）、2＝任何人。维护轮不再把被允许的访客请出去 |
 | `home` | campaign 数据库 `ow_homes` 的一列：这个角色家的整块区域（CAF，压缩）。引擎写，脚本别改 |
 | `home_broken` | campaign 数据库 `ow_homes` 的一列（引擎写）：一份读不出来的 `home` 被挪到这里再开新家，免得坏档被空房间盖掉。管理员可以从这里把旧档捞出来 |
 | `OW_HOME_ENTRY` | 区域的模板 `ow_home` 里，这个 tag 的路标是回家后站的地方；没有就用第一个路标，再没有就用区域中心 |

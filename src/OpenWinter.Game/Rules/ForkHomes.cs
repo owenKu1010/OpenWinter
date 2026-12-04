@@ -7,6 +7,7 @@ using OpenWinter.Aurora.Resources;
 using OpenWinter.Game.Areas;
 using OpenWinter.Game.Objects;
 using OpenWinter.Game.Persistence;
+using OpenWinter.Game.Society;
 using OpenWinter.Game.WorldObjects;
 
 namespace OpenWinter.Game.Rules;
@@ -47,6 +48,9 @@ public static class ForkHomes
     /// that replaces it: an admin can still read the old one out of the campaign database.
     /// </summary>
     public const string Broken = "home_broken";
+    /// <summary>Who besides the owner may be in a home: 0 nobody, 1 the owner's party, 2 anyone.</summary>
+    public const string AccessLocal = "OW_HOME_ACCESS";
+    public const int AccessClosed = 0, AccessParty = 1, AccessOpen = 2;
 
     /// <summary>The area's local string naming the player the home belongs to (a <see cref="PersistenceSystem"/> uuid).</summary>
     public const string OwnerLocal = "OW_HOME_OWNER";
@@ -98,6 +102,7 @@ public static class ForkHomes
 
     /// <summary>To a player whose saved home this version cannot read.</summary>
     public const string OW_HOME_BROKEN = "Your saved home could not be read; it is kept aside and a new one has started.";
+    public const string OW_HOME_LOCKED = "This is someone else's home; its owner has not opened it.";
 
     /// <summary>Whether the player has a home: one stands open for it, or one is saved under its name.</summary>
     public static bool Owned(World w, Creature c) => Of(w, c) != null || Record(w, c) != null;
@@ -182,6 +187,54 @@ public static class ForkHomes
     }
 
     /// <summary>
+    /// Who besides the owner may be in <paramref name="home"/> (a fork addition): <see cref="AccessClosed"/> nobody,
+    /// <see cref="AccessParty"/> the owner's associates, <see cref="AccessOpen"/> anyone. A home never set is closed.
+    /// </summary>
+    public static int Access(Area? home) => home?.Locals.Ints.GetValueOrDefault(AccessLocal) ?? AccessClosed;
+
+    /// <summary>The owner sets who may visit, from inside their own home; false when they are not in it.</summary>
+    public static bool SetAccess(World w, Creature c, int level)
+    {
+        if (level is < AccessClosed or > AccessOpen) return false;
+        if (c.Area is not { } home || !Owns(w, c, home)) return false;
+        home.Locals.Ints[AccessLocal] = level;
+        Save(w, c, home);
+        return true;
+    }
+
+    /// <summary>Whether a guest may stand in <paramref name="home"/> under its access setting.</summary>
+    static bool MayStay(World w, Area home, Creature guest)
+    {
+        int access = Access(home);
+        if (access >= AccessOpen) return true;
+        if (access < AccessParty) return false;
+        return OwnerOf(w, home) is { } owner && AssociateService.AllAssociates(w, owner).Contains(guest);
+    }
+
+    /// <summary>The creature that owns <paramref name="home"/>, when it is still in the world.</summary>
+    static Creature? OwnerOf(World w, Area home) =>
+        Saves(w).ByUuid(Owner(home)) is Creature { IsDestroyed: false } owner ? owner : null;
+
+    /// <summary>
+    /// Puts <paramref name="guest"/> in <paramref name="owner"/>'s home when its access lets them in (a fork addition).
+    /// The home has to be open already: a visit never builds one out of the saved copy, so nobody can pull somebody
+    /// else's house into memory by knocking.
+    /// </summary>
+    public static bool Visit(World w, Creature guest, Creature owner)
+    {
+        if (guest == owner) return Enter(w, guest) != null;
+        if (Of(w, owner) is not { } home) return false;
+        if (!MayStay(w, home, guest))
+        {
+            Tell(w, guest, OW_HOME_LOCKED);
+            return false;
+        }
+        guest.Locals.Locations[BackLocal] = guest.Location;
+        Go(w, guest, home);
+        return true;
+    }
+
+    /// <summary>
     /// Saves a home whose owner is no longer in the world, under the player key the area remembers; false when the area
     /// never held one (never opened for anybody, so nothing in it is worth keeping).
     /// </summary>
@@ -226,7 +279,7 @@ public static class ForkHomes
         foreach (var home in w.Areas.Where(a => Owner(a).Length > 0).ToList())
         {
             foreach (var guest in home.Objects.OfType<Creature>().Where(o => o.IsPC && !o.IsDestroyed).ToList())
-                if (!Owns(w, guest, home)) SendOut(w, guest);
+                if (!Owns(w, guest, home) && !MayStay(w, home, guest)) SendOut(w, guest);
             if (home.Objects.Any(o => o is Creature { IsPC: true })) continue;
             // The owner is elsewhere but still here: save what changed and close the copy until it comes back.
             if (Saves(w).ByUuid(Owner(home)) is Creature { IsDestroyed: false } owner && owner.Player != null)

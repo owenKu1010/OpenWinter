@@ -281,6 +281,46 @@ public class ForkHomesTests : IDisposable
     }
 
     [Fact]
+    public void AHomeStartsClosedAndLetsNobodyInUntilItsOwnerOpensIt()
+    {
+        var world = NewWorld();
+        var owner = Player(world, "owner");
+        var home = ForkHomes.Enter(world, owner)!;
+        var guest = Player(world, "guest");
+
+        // A home nobody opened is the owner's alone, and a guest is told so rather than dropped in.
+        Assert.Equal(ForkHomes.AccessClosed, ForkHomes.Access(home));
+        Assert.False(ForkHomes.Visit(world, guest, owner));
+        Assert.NotEqual(home.Id, guest.Area?.Id);
+
+        // Only the owner, and only from inside, can change that.
+        Assert.True(ForkHomes.SetAccess(world, owner, ForkHomes.AccessOpen));
+        Assert.Equal(ForkHomes.AccessOpen, ForkHomes.Access(home));
+        Assert.True(ForkHomes.Visit(world, guest, owner));
+        Assert.Equal(home.Id, guest.Area?.Id);
+        Assert.False(ForkHomes.SetAccess(world, guest, ForkHomes.AccessClosed));
+    }
+
+    [Fact]
+    public void TheUpkeepLeavesAnInvitedGuestAloneInAnOpenHome()
+    {
+        var world = NewWorld();
+        var owner = Player(world, "owner");
+        var home = ForkHomes.Enter(world, owner)!;
+        Assert.True(ForkHomes.SetAccess(world, owner, ForkHomes.AccessOpen));
+        var guest = Player(world, "guest");
+        Assert.True(ForkHomes.Visit(world, guest, owner));
+
+        ForkHomes.Sweep(world);
+        Assert.Equal(home.Id, guest.Area?.Id);
+
+        // Closing the house does not throw the guest out on the spot, but the next pass does.
+        Assert.True(ForkHomes.SetAccess(world, owner, ForkHomes.AccessClosed));
+        ForkHomes.Sweep(world);
+        Assert.NotEqual(home.Id, guest.Area?.Id);
+    }
+
+    [Fact]
     public void AHomeSavedByOneWorldComesBackWithItsFurnitureInTheNext()
     {
         var first = NewWorld();
