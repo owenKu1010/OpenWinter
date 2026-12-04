@@ -391,6 +391,8 @@
 | `OpenWinter.ApplyTemplate` | 生物、模板 Label（`fork_template`） | 套上模板（需求 332，PnP）：1 套上，0 不是生物或旧引擎，−1 没有这个模板，−2 已经有，−3 跟身上的模板互斥，−4 种族或类型不合，−5 经典规则，−6 脚本在 OW_ON_TEMPLATE_BEFORE 拦下。包装 `OW_ApplyTemplate` |
 | `OpenWinter.RemoveTemplate` | 生物、模板 Label | 拿掉模板：它的效果、它给的专长（生物原本就有的留着）、它改的类型；1 拿掉，0 本来就没有或被脚本拦下。包装 `OW_RemoveTemplate` |
 | `OpenWinter.ShiftForm` | 生物、形态 Label（`fork_form`，空串＝回到原本样子） | 让生物变成指定形态（需求 363，PnP）：poly 形态是 `polymorph.2da` 的变形，keep 形态不换装备、不挡施法，只改外观与效果。形态效果标签 `OW_FORM_`＋Label，换形态或变回时整批拿掉。变完以该生物为 OBJECT_SELF 跑 race_skin。1 完成，0 不是生物或旧引擎，−1 没有这个形态，−2 已经是，−3 生物的模板没列这个形态（fork_template Forms），−5 经典规则，−6 脚本在 OW_ON_FORM_BEFORE 拦下。包装 `OW_ShiftForm`、`OW_GetForm` |
+| `OpenWinter.InkCloud` | 生物 | 墨汁云（需求 374，PnP）：有整数 `OW_INK_CLOUD`（半径，尺）的水中生物在原地放一团墨汁，持续 60 秒，每游戏日一次，云里的生物受攻击有 50% 失手（遮蔽，规则键 `INK_CLOUD_CONCEALMENT`）。1 放了，0 不是生物或它没有墨汁云，−1 不在水中，−2 今天用过了，−5 经典规则。受伤时在水里会自己放。包装 `OW_InkCloud` |
+| `OpenWinter.Jet` | 生物、要远离的对象（无效＝向后） | 喷射（需求 375，PnP）：有整数 `OW_JET_FT`（尺）的水中生物沿直线冲出这么远，水到头就停，每分钟一次。1 冲了，0 不是生物或没有 `OW_JET_FT`，−1 不在水中，−2 不到一分钟，−5 经典规则。包装 `OW_Jet` |
 | `OpenWinter.HasTemplate` | 生物、模板 Label | 1 有，0 没有。包装 `OW_HasTemplate` |
 | `OpenWinter.CanTakeTemplate` | 生物、模板 Label | 能不能套（不套上）：回答跟 ApplyTemplate 一样，1＝可以。包装 `OW_CanTakeTemplate`；建角介面用 |
 | `OpenWinter.TemplatesFor` | 生物、Kind（0 全部） | 这个生物能套的模板 Label，`;` 隔开，照表的顺序（建角问先天的：Kind 1）；经典规则或选了 PRC8 模板时空字符串。包装 `OW_GetTemplatesFor` |
@@ -1767,6 +1769,8 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_TEMPLATE_RHD_` | 生物整数（需求 363，引擎写）：`OW_TEMPLATE_RHD_`＋Label 大写，模板 RacialHD 给了几级，拿掉模板时退回。别手改 |
 | `OW_TEMPLATE_RHP_` | 生物整数（需求 363，引擎写）：`OW_TEMPLATE_RHP_`＋Label 大写，模板 RacialHD 给了几点基础生命值，拿掉时退回。别手改 |
 | `OW_NATURAL_COUNT` | 生物武器栏物品整数：每轮打几下（不设＝1，0＝不打） |
+| `OW_NATURAL_ALT` `OW_NATURAL_GRAB` `OW_NATURAL_PICK_` | 生物武器栏物品整数：组号（编号 376，鳄的啮咬或尾巴拍击）；同组的生物武器每轮只打一件，其他的攻击不打（急速的额外一击算在选中的那件上）。选哪件：生物整数 `OW_NATURAL_PICK_<组号>`（前缀，1 起算，按栏位顺序）指定的；没指定就是——对手比它小而它没在擒抱人时，带 `OW_NATURAL_GRAB`＝1 的那件（擒抱）；其余取骰子平均较高的。只 PnP |
+| `OW_TRAMPLE` `OW_INK_CLOUD` `OW_JET_FT` `OW_INK_AT` `OW_JET_AT` | 生物：`OW_TRAMPLE` 字串，践踏伤害骰如 `2d6+15`（编号 373）：它移动（冲锋或走路）经过比它小两级以上的敌人（1.5 米内）时，对方做反射豁免，DC＝10＋½生命骰＋力量调整，失败受钝击伤害，成功无事，每个对手每轮一次。`OW_INK_CLOUD` 整数半径（尺）、`OW_JET_FT` 整数尺数，见 `OpenWinter.InkCloud`／`Jet`；`OW_INK_AT`、`OW_JET_AT` 字串是引擎记的上次时间，脚本想重置就清掉。都只 PnP |
 | `OW_MULTIATTACK` | 生物整数：多重攻击，次要天生攻击 −2 |
 | `OW_PRIMARY_AGAIN` | 生物整数：主要天生武器一轮再打一次，−5（需求 280，PHB p.36 动物伙伴不足三种天生攻击时；只在 PnP 下算，减速、单次攻击时没有）。引擎在召出 9 级以上伙伴时设 |
 | `OW_ON_COMPANION_LEVEL` | 模块字串：主人升级时，对在场的动物伙伴执行的脚本（需求 280；让按伙伴等级给的东西立刻更新） |
