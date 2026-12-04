@@ -48,6 +48,26 @@ public partial class Main
             await Form(f, "lycan_" + f);
             await Form("", "lycan_back");
         }
+        // Passive change (request 365 part 5): the real zh_lyc_shift script, run by the module on a full-moon night.
+        var inc = System.IO.Path.GetFullPath(System.IO.Path.Combine(ProjectSettings.GlobalizePath("res://"), "..", "tools", "nwscript"));
+        string? Include(string n) => System.IO.File.Exists(System.IO.Path.Combine(inc, n + ".nss")) ? System.IO.File.ReadAllText(System.IO.Path.Combine(inc, n + ".nss"), Encoding.Latin1) : null;
+        var code = OpenWinter.Game.Scripting.Compiler.NssCompiler.Compile(System.IO.File.ReadAllText(System.IO.Path.Combine(data, "zh_lyc_shift.nss")), "zh_lyc_shift", w.Scripts!.Definitions, Include, out var error);
+        if (code == null) { GD.Print("[lycan] script: " + error); GetTree().Quit(1); return; }
+        w.Scripts.Register("zh_lyc_shift", new OpenWinter.Game.Scripting.NcsProgram("zh_lyc_shift", code));
+        w.Module.Locals.Strings[ForkMoonEvents.ScriptLocal] = "zh_lyc_shift";
+        pc.Locals.Strings[ForkTemplates.ListLocal] = "LycanAcqWolf";
+        int cycle = ForkMoon.Cycle(w);
+        w.Module.Locals.Ints[ForkMoon.OffsetLocal] = (int)(((14 - w.Clock.DayNumber) % cycle + cycle) % cycle);   // a full-moon day today
+        w.Clock.Hour = 12;
+        await Wait(1.5);
+        w.Clock.Hour = 20;
+        await Wait(2.5);
+        GD.Print($"[lycan] full-moon night: night {ForkMoon.IsFullNight(w)} form '{ForkForms.Current(pc)}' forced {pc.Locals.Ints.GetValueOrDefault("ZH_LYC_FORCED")} appearance {pc.AppearanceType}");
+        await Shot(dir, "lycan_moon_night");
+        w.Clock.Day += 1; w.Clock.Hour = 7;
+        await Wait(2.5);
+        GD.Print($"[lycan] dawn: night {ForkMoon.IsFullNight(w)} form '{ForkForms.Current(pc)}' forced {pc.Locals.Ints.GetValueOrDefault("ZH_LYC_FORCED")}");
+        await Shot(dir, "lycan_dawn");
         GetTree().Quit(0);
     }
 }
