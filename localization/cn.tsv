@@ -5794,3 +5794,33 @@ Select the source of the spell you want to craft into the object.	选择要做�
 Which inventory slot would you like to fill the quickslot with?	要用物品栏的哪个位置填入这个快捷栏位？
 Select the Quickslot you would like to fill.	选择要填入的快捷栏位。
 Quickslot #{0}	快捷栏位 #{0}
+DR {0}/{1}	减免 {0}/{1}
+silver	银
+magic	魔法
+Claws and bite	双爪和啮咬
+Casts without speaking	施法不能出声
+Cannot cast spells	不能施法
+Bite 1d6	啮咬 1d6
+Bite 1d4	啮咬 1d4
+Gore 1d8	顶撞 1d8
+Claws 1d8 x2, bite 2d6	双爪 1d8，啮咬 2d6
+at will	随意
+Casts normally	施法照常
+A change takes a standard action.	变身是一个标准动作。
+A form larger than you ruins what you wear.	比你大的形态会撑破你穿的衣甲。
+If you fail to return to human shape, you stay as you are until dawn.	变回人形失败的话，要到天亮才能再变。
+Movement keys	移动按键
+Auto uses WASD with the Modern interface and the original's keys with the Classic one. WASD: W, A, S, D walk relative to the camera. Original: W / S move, A / D turn, Q / E sidestep. The keys can be changed in Controls.	自动：现代界面用 WASD，经典界面用原版按键。WASD：W、A、S、D 相对镜头方向行走，松开即停。原版：W / S 前进后退，A / D 转身，Q / E 侧移。按键可在“按键”页修改。
+Auto	自动
+Original keys	原版按键
+WASD (camera relative)	WASD（相对镜头）
+WASD mode: forward	WASD 模式：向前
+WASD mode: backward	WASD 模式：向后
+WASD mode: left	WASD 模式：向左
+WASD mode: right	WASD 模式：向右
+True third-person mode	真正第三人称模式
+WASD relative to the camera, the camera stays behind you and the mouse turns it. The pointer is hidden and a click acts on the screen centre; hold Alt or open a window to get the pointer back.	WASD 相对镜头移动，镜头固定在身后，鼠标直接转动镜头。鼠标指针会被隐藏，点击作用在屏幕中央；按住 Alt 或打开窗口可取回指针。
+True third-person mode (WASD + mouse look)	真正第三人称模式（WASD + 鼠标转镜头）
+Third-person mode on.	第三人称模式：开
+Third-person mode off.	第三人称模式：关
+Third-person mode keeps the driving camera.	第三人称模式固定使用跟随镜头。

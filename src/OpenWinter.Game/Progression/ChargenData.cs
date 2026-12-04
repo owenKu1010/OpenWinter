@@ -46,6 +46,8 @@ public static class ChargenData
                 races = Split(t.Get(r, "Races")),
                 types = Split(t.Get(r, "Types")),
                 excludes = Split(t.Get(r, "Excludes")),
+                align = Split(t.Get(r, "Align")).Where(x => x != "****").ToArray(),
+                forceAlign = t.Get(r, "ForceAlign").Trim() is var fa && fa != "****" ? fa : "",
             });
         }
         return list.ToArray();
@@ -389,7 +391,7 @@ public static class ChargenData
             // Extra spell slots at chosen levels (fork_extraslot): send extraSlotClass (unless fixed) and extraSlots.
             extraSlots = p.ExtraSlots is { } xs ? new { target = xs.Target, targets = xs.Targets, @fixed = xs.Fixed, count = xs.Count, maxLevel = xs.MaxLevel, highestOnce = xs.HighestOnce } : null,
             domainCount = p.DomainCount,
-            pickDomains = p.PickDomains, pickSchool = p.PickSchool, barredSchools = p.BarredSchools, pickFamiliar = p.PickFamiliar, pickCompanion = p.PickCompanion, companionLevel = p.CompanionLevel, companionRow = p.CompanionRow,
+            pickDomains = p.PickDomains, pickSchool = p.PickSchool, barredSchools = p.BarredSchools, pickFamiliar = p.PickFamiliar, pickCompanion = p.PickCompanion, companionLevel = p.CompanionLevel, companionRow = p.CompanionRow, companionList = p.CompanionList,
             stats = hasClass ? new
             {
                 abilities = Enumerable.Range(0, 6).Select(i => CreatureRules.AbilityScore(w, a, i, baseOnly: true)).ToArray(),

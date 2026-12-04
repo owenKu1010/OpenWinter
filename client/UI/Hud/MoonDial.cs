@@ -16,7 +16,7 @@ public partial class MoonDial : Control
     public ClientSession Session = null!;
 
     // The colours of the plan: moon silver, night blue, and (full-moon days only) dark blood red.
-    static readonly Color Silver = new("C9CCD1"), Night = new("2B3345"), FullRing = new("8C2F2B");
+    public static readonly Color Silver = new("C9CCD1"), Night = new("2B3345"), FullRing = new("8C2F2B");
     const float Box = 22;
 
     int _phase;
@@ -71,40 +71,41 @@ public partial class MoonDial : Control
     public override void _Draw()
     {
         if (!_known) return;
-        var c = new Vector2(Box / 2, Box / 2);
-        float r = Box / 2 - 3;
-        DrawCircle(c, r, Night, true, -1, true);
-        DrawLit(c, r, _phase);
-        DrawArc(c, r, 0, MathF.Tau, 40, Palette.AccentDim, 1f, true);
-        if (_full) DrawArc(c, r + 2f, 0, MathF.Tau, 40, FullRing, 1.8f, true);
+        Paint(this, new Vector2(Box / 2, Box / 2), Box / 2 - 3, _phase, _full);
+    }
+
+    /// <summary>Draws the moon's disc in a phase at a centre (also what the lycanthrope's panel uses).</summary>
+    public static void Paint(CanvasItem ci, Vector2 c, float r, int phase, bool full)
+    {
+        ci.DrawCircle(c, r, Night, true, -1, true);
+        DrawLit(ci, c, r, phase);
+        ci.DrawArc(c, r, 0, MathF.Tau, 40, Palette.AccentDim, 1f, true);
+        if (full) ci.DrawArc(c, r + 2f, 0, MathF.Tau, 40, FullRing, 1.8f, true);
     }
 
     /// <summary>
     /// The lit part of the disc. The phase's 0–7 is the moon's age in eighths: the lit side grows on the right through the
     /// first half (waxing) and shrinks from the right through the second; the terminator is half an ellipse.
     /// </summary>
-    void DrawLit(Vector2 c, float r, int phase)
+    static void DrawLit(CanvasItem ci, Vector2 c, float r, int phase)
     {
         if (phase == 0) return;
-        if (phase == 4) { DrawCircle(c, r, Silver, true, -1, true); return; }
+        if (phase == 4) { ci.DrawCircle(c, r, Silver, true, -1, true); return; }
         bool waxing = phase < 4;
-        // How far the terminator bulges, -1 (lit sliver) to 1 (nearly full): cos of the age's angle.
         float k = MathF.Cos(phase * MathF.PI / 4);   // 1 at new, -1 at full
         const int steps = 24;
         var pts = new List<Vector2>();
         float side = waxing ? 1 : -1;
-        // The limb: the right half when waxing, the left half when waning.
         for (int i = 0; i <= steps; i++)
         {
             float a = -MathF.PI / 2 + MathF.PI * i / steps;
             pts.Add(c + new Vector2(MathF.Cos(a) * r * side, MathF.Sin(a) * r));
         }
-        // The terminator, back from bottom to top.
         for (int i = steps; i >= 0; i--)
         {
             float a = -MathF.PI / 2 + MathF.PI * i / steps;
             pts.Add(c + new Vector2(MathF.Cos(a) * r * k * side, MathF.Sin(a) * r));
         }
-        DrawColoredPolygon(pts.ToArray(), Silver);
+        ci.DrawColoredPolygon(pts.ToArray(), Silver);
     }
 }

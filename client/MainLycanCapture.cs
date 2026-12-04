@@ -4,6 +4,7 @@ using Godot;
 using OpenWinter.Aurora.Resources;
 using OpenWinter.Game.Objects;
 using OpenWinter.Game.Rules;
+using OpenWinter.Game.Combat;
 
 namespace OpenWinter.Client;
 
@@ -68,6 +69,44 @@ public partial class Main
         await Wait(2.5);
         GD.Print($"[lycan] dawn: night {ForkMoon.IsFullNight(w)} form '{ForkForms.Current(pc)}' forced {pc.Locals.Ints.GetValueOrDefault("ZH_LYC_FORCED")}");
         await Shot(dir, "lycan_dawn");
+        GetTree().Quit(0);
+    }
+
+    /// <summary>--capture-lycan-panel dir: the lycanthrope's class panel (as the server describes it) in human, hybrid and animal form, on a full-moon day and not.</summary>
+    async Task CaptureLycanPanel(string dir)
+    {
+        System.IO.Directory.CreateDirectory(dir);
+        Settings.Current.Gameplay.PauseOnFocusLoss = false;
+        Settings.Current.Gameplay.HideClassPanelNotice = true;
+        await Wait(2.0);
+        if (_server?.World is not { } w || w.Get(_session.ControlledId) is not Creature pc) { GetTree().Quit(1); return; }
+        string data = _args.GetValueOrDefault("lycan-data", "");
+        var src = new OpenWinter.Game.Persistence.MemorySource("lycanpanel");
+        src.Set(ResKey.Of("fork_form", ResType.TwoDA), System.IO.File.ReadAllBytes(System.IO.Path.Combine(data, "fork_form.2da")));
+        w.Resources.AddFirst(src); w.Resources.ClearCaches();
+        pc.Feats.AddRange([ClassPanels.FeatLycanHybrid, ClassPanels.FeatLycanAnimal, ClassPanels.FeatLycanHuman]);
+        int cycle = ForkMoon.Cycle(w);
+        void Day(int d) => w.Module.Locals.Ints[ForkMoon.OffsetLocal] = (int)(((d - w.Clock.DayNumber) % cycle + cycle) % cycle);
+        void Feed() => ClassPanel.Receive(System.Text.Json.JsonDocument.Parse(System.Text.Json.JsonSerializer.Serialize(ClassPanels.Wire(w, pc))).RootElement);
+        bool opened = false;
+        async Task One(string template, string form, int day, string name)
+        {
+            pc.Locals.Strings[ForkTemplates.ListLocal] = template;
+            if (pc.Locals.Strings.ContainsKey(ForkForms.FormLocal) || form.Length > 0) ForkForms.Shift(w, pc, form);
+            Day(day);
+            Feed();
+            if (!opened) { ClassPanel.Toggle(); opened = true; }
+            await Wait(1.2);
+            Feed();
+            await Wait(0.8);
+            await Shot(dir, name);
+        }
+        await One("LycanAcqWolf", "", 14, "panel_acq_human_fullmoon");
+        await One("LycanAcqWolf", "AcqWolfHybrid", 5, "panel_acq_hybrid");
+        await One("LycanNatBear", "NatBearAnimal", 20, "panel_nat_animal");
+        await One("LycanAcqTiger", "", 14, "panel_tiger_fullmoon");
+        await One("LycanNatBoar", "NatBoarHybrid", 3, "panel_boar");
+        await One("LycanAcqRat", "", 8, "panel_rat");
         GetTree().Quit(0);
     }
 }

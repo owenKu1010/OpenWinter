@@ -1,0 +1,101 @@
+using OpenWinter.Game;
+using OpenWinter.Game.Combat;
+using OpenWinter.Game.Objects;
+using OpenWinter.Game.Rules;
+using OpenWinter.Game.Scripting;
+using Xunit;
+
+namespace OpenWinter.Tests;
+
+/// <summary>Request 380: fork_feat_grant, the speed/regen columns of fork_feat_gift, fork_sneak, fork_feat_ward and fork_rage.</summary>
+public class ForkFeatGrantTests
+{
+    const int GrantFeat = 39021, GiftFeat = 39022, SneakFeat = 39023, WardFeat = 39024, RageFeat = 39025;
+
+    static (ModuleTransitionTests.Fixture F, World W, Creature Pc) Setup()
+    {
+        var f = new ModuleTransitionTests.Fixture();
+        var (session, _) = f.Join("Kobold");
+        var w = f.Server.World; w.EnableScripts();
+        var src = new OpenWinter.Game.Persistence.MemorySource("feat380");
+        void Table(string name, string text) => src.Set(OpenWinter.Aurora.Resources.ResKey.Of(name, OpenWinter.Aurora.Resources.ResType.TwoDA),
+            System.Text.Encoding.UTF8.GetBytes("2DA V2.0\n\n" + text));
+        Table("fork_feat_grant", $"  Feat Item Type Amount Cond\n0 {GrantFeat} AC deflection 2 ****\n1 {GrantFeat} Initiative untyped 4 ****\n2 {GrantFeat} Will morale 3 Wield:999\n");
+        Table("fork_feat_gift", $"  Feat GrantFly GrantClimb Regen\n0 {GiftFeat} 30 20 2\n");
+        Table("fork_sneak", $"  Feat DiceDiv Energy Immune\n0 {SneakFeat} 2 Positive 11,12\n");
+        Table("fork_feat_ward", $"  Feat Kind Percent\n0 {WardFeat} SNEAK 100\n1 {WardFeat} CRIT 100\n");
+        Table("fork_rage", $"  Feat Str Con Will AC Fatigue Duration Trigger\n0 {RageFeat} 4 2 1 -2 **** **** ****\n");
+        w.Resources.AddFirst(src); w.Resources.ClearCaches();
+        return (f, w, session.Creature!);
+    }
+
+    [DataFact]
+    public void AGrantTableGivesBonusesWhileTheFeatIsHeldAndTheWieldConditionHolds()
+    {
+        var (f, w, pc) = Setup(); using var fx = f;
+        Assert.Equal(0, ForkBonuses.ToArmorClass(w, pc));
+        pc.Feats.Add(GrantFeat);
+        Assert.Equal(2, ForkBonuses.ToArmorClass(w, pc));
+        Assert.Equal(4, ForkBonuses.ToInitiative(w, pc));
+        Assert.Equal(0, ForkBonuses.ToSave(w, pc, 3));   // Will +3 needs a weapon of base item 999 in the main hand
+        pc.Feats.Remove(GrantFeat);
+        Assert.Equal(0, ForkBonuses.ToArmorClass(w, pc));
+    }
+
+    [DataFact]
+    public void AGiftGivesFlyAndClimbSpeedAndRegenerationAndTakesThemBackWithTheFeat()
+    {
+        var (f, w, pc) = Setup(); using var fx = f;
+        pc.Feats.Add(GiftFeat);
+        ForkFeatGifts.Sync(w, pc);
+        Assert.Equal(30, pc.Locals.Ints.GetValueOrDefault("OW_FLY_SPEED"));
+        Assert.Equal(20, pc.Locals.Ints.GetValueOrDefault(CreatureRules.ClimbSpeedLocal));
+        Assert.Contains(pc.Effects, e => e.Tag == ForkFeatGifts.RegenTag && e.Ints[0] == 2);
+        pc.Feats.Remove(GiftFeat);
+        ForkFeatGifts.Sync(w, pc);
+        Assert.Equal(0, pc.Locals.Ints.GetValueOrDefault("OW_FLY_SPEED"));
+        Assert.DoesNotContain(pc.Effects, e => e.Tag == ForkFeatGifts.RegenTag);
+    }
+
+    [DataFact]
+    public void ASneakFeatDividesTheDiceAndNamesAnEnergyAndSetsRacialImmunityAside()
+    {
+        var (f, w, pc) = Setup(); using var fx = f;
+        Assert.Equal(6, ForkSneak.Dice(w, pc, 6));
+        pc.Feats.Add(SneakFeat);
+        Assert.Equal(3, ForkSneak.Dice(w, pc, 6));
+        Assert.Equal(1, ForkSneak.Dice(w, pc, 1));
+        var (div, type, immune) = ForkSneak.Of(w, pc);
+        Assert.Equal((2, CombatK.DamagePositive), (div, type));
+        Assert.Contains(11, immune!);
+        w.Module.Locals.Ints["OW_RULES_CLASSIC"] = 1;
+        Assert.Equal(6, ForkSneak.Dice(w, pc, 6));
+    }
+
+    [DataFact]
+    public void AWardFeatIgnoresSneakAndCriticalHitsAtItsPercent()
+    {
+        var (f, w, pc) = Setup(); using var fx = f;
+        Assert.Equal(0, ForkSneak.Ward(w, pc, "SNEAK"));
+        pc.Feats.Add(WardFeat);
+        Assert.Equal(100, ForkSneak.Ward(w, pc, "sneak"));
+        Assert.Equal(100, ForkSneak.Ward(w, pc, "CRIT"));
+    }
+
+    [DataFact]
+    public void ARageRowAddsItsBonusesOnlyWhileRaging()
+    {
+        var (f, w, pc) = Setup(); using var fx = f;
+        pc.Feats.Add(RageFeat);
+        Assert.Equal(0, ForkBonuses.ToArmorClass(w, pc));
+        Assert.Equal(0, ForkBonuses.ToSave(w, pc, 3));
+        var rage = new Effect { Type = NwRules.EffectAcIncrease, SpellId = CreatureRules.BarbarianRageSpell, DurationType = 1 };
+        pc.Effects.Add(rage);
+        Assert.Equal(-2, ForkBonuses.ToArmorClass(w, pc));
+        Assert.Equal(1, ForkBonuses.ToSave(w, pc, 3));
+        Assert.Equal(4, ForkBonuses.ToAbility(w, pc, 0));
+        Assert.Equal(2, ForkBonuses.ToAbility(w, pc, 2));
+        pc.Effects.Remove(rage);
+        Assert.Equal(0, ForkBonuses.ToArmorClass(w, pc));
+    }
+}
