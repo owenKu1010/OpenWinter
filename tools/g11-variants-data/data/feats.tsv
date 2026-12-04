@@ -10,6 +10,29 @@ Feat	English	Chinese	Prerequisite	Kind	UsesPerDay	SpellNeeded
 28500	Blade Focus	剑刃专攻	天命族裔半精灵战士替换等级	HIT		
 28504	Stone Foe	石之宿敌	石之族裔矮人战士替换等级	FOE		
 28558	Underfoot Stride	地下步伐	龙之族裔狗头人游侠替换等级	TERRAIN		
+28800	Ape Totem Intimidation	猿图腾威吓	猿图腾野蛮人	SKILL		
+28801	Eagle Totem Keen Sight	鹰图腾锐目	鹰图腾野蛮人	SKILL		
+28802	Eagle Totem Lightning Reflexes	鹰图腾闪电反射	鹰图腾野蛮人	SAVE		
+28803	Lion Totem Stealth	狮图腾潜藏	狮图腾野蛮人	SKILL		
+28804	Serpent Totem Poison Resistance	巨蛇图腾抗毒	巨蛇图腾野蛮人	SAVE		
+28805	Serpent Totem Stealth	巨蛇图腾潜行	巨蛇图腾野蛮人	SKILL		
+28806	Whirlwind Rage	旋风狂暴	旋风狂暴野蛮人	RAGE		
+28807	Divine Bard	神圣吟游诗人	神圣吟游诗人	SPELLS		
+28808	Rebuke Dragons	喝斥龙类	龙之魔力 牧师或圣武士	TURN		
+28809	Monastic Cleric	修道牧师	修道牧师	SPELLS		
+28810	Arcane Abjuration Domain	防护领域	领域法师	SPELLS		
+28811	Arcane Antimagic Domain	破魔领域	领域法师	SPELLS		
+28812	Arcane Battle Domain	战斗领域	领域法师	SPELLS		
+28813	Arcane Cold Domain	冻寒领域	领域法师	SPELLS		
+28814	Arcane Conjuration Domain	咒法领域	领域法师	SPELLS		
+28815	Arcane Divination Domain	预言领域	领域法师	SPELLS		
+28816	Arcane Enchantment Domain	惑控领域	领域法师	SPELLS		
+28817	Arcane Evocation Domain	塑能领域	领域法师	SPELLS		
+28818	Arcane Fire Domain	火焰领域	领域法师	SPELLS		
+28819	Arcane Illusion Domain	幻术领域	领域法师	SPELLS		
+28820	Arcane Necromancy Domain	死灵领域	领域法师	SPELLS		
+28821	Arcane Storm Domain	风暴领域	领域法师	SPELLS		
+28822	Arcane Transmutation Domain	变化领域	领域法师	SPELLS		
 28503	Wind Affinity	风之认同	枭人牧师替换等级	SKILL		
 28505	Dragon Smite	斩龙之击	巴哈姆特的祝福（龙裔圣武士替换等级）	FOE		
 28506	Draconic Lore	龙之逸闻知识	龙血亚种诗人替换等级	SKILL		
@@ -156,3 +179,7 @@ Feat	English	Chinese	Prerequisite	Kind	UsesPerDay	SpellNeeded
 28634	SubRilkanRogueL10	幸運反射(EX)	种族替换等级职业特性（见 fork_variant SubRilkanRogueL10）	supernatural		
 28635	SubSkarnMonkL5	防禦洞察(Su)	种族替换等级职业特性（见 fork_variant SubSkarnMonkL5）	supernatural		
 28636	SubSkarnMonkL10	塑魂(Su)	种族替换等级职业特性（见 fork_variant SubSkarnMonkL10）	supernatural		
+28637	BardicSageLore	吟游贤者博学	吟游贤者变体（UA-04），逸闻知识改智力并+2	supernatural		
+28638	DivineBardCasting	神圣吟游施法	神圣吟游诗人变体（UA-05），奥术改神术、感知施法	supernatural		
+28639	SorcererAnimalCompanion	术士动物伙伴	动物伙伴术士变体（UA-29），有效德鲁伊等级=术士等级一半	supernatural		
+28640	WizardAnimalCompanion	法师动物伙伴	动物伙伴法师变体（UA-29），有效德鲁伊等级=法师等级一半	supernatural		

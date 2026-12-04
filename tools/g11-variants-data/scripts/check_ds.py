@@ -5,7 +5,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, 'ds_out')
 BASE = r'E:\Claude\Openwinter\專案資料\prc8-src\nwn\nwnprc\DocGen\trunk\base_nwn_files'
 RACES = r'E:\Claude\Openwinter\專案資料\race_port\b3_work\draft\out\racialtypes.2da'
-FEAT_MIN, FEAT_MAX = 28487, 28659
+FEAT_MIN, FEAT_MAX = 28487, 28899
 KINDS = {'SUBLEVEL', 'FEAT', 'PROF', 'BONUSFEAT', 'CASTING', 'SKILL', 'SCRIPT', 'HD', 'ALT'}
 CATS = {'SLOT', 'TABLE', 'NEW', 'SYS', 'SKIP'}
 problems = []
@@ -102,6 +102,8 @@ def main():
             bad('fork_variant', '%s 是替换等级但 Level 不是数字' % lab)
         if kind == 'SUBLEVEL' and col(h, r, 'Hd') in ('', '****') and col(h, r, 'Bab') in ('', '****', '0') and col(h, r, 'Fort') in ('', '****', '0'):
             bad('fork_variant', '%s 是 SUBLEVEL 但 Hd／Bab／豁免全空——大概该是 ALT' % lab)
+        if kind == 'SUBLEVEL' and col(h, r, 'Races') in ('', '****'):
+            bad('fork_variant', '%s 是 SUBLEVEL 但 Races 空（空＝任何种族都能选）' % lab)
         if 'NEED' in ' '.join(r):
             bad('fork_variant', '%s 含 NEED 占位，不可交' % lab)
         for g0 in ints(col(h, r, 'Gives')):
@@ -189,6 +191,12 @@ def main():
             f = col(h, r, 'Feat')
             if 'Feat' in h and f not in ('', '****') and not (f.isdigit() and known(int(f))):
                 bad(fn, '第 %s 行专长 %s 查不到' % (r[0], f))
+            if any(x in ('NEED', 'unsure') for x in r[1:]):
+                bad(fn, '第 %s 行含 NEED／unsure 占位，不可交（改记 待补内容.tsv）' % r[0])
+            if 'Spell' in h and tname in ('fork_spelllist', 'fork_spellschool', 'fork_spont') and not col(h, r, 'Spell').isdigit():
+                bad(fn, '第 %s 行 Spell「%s」要是 spells.2da 行号，不是标签' % (r[0], col(h, r, 'Spell')))
+            if tname == 'fork_natac':
+                bad(fn, 'fork_natac 只能放无条件天生护甲；有条件的（穿甲、对某类）不要写进来：请逐列在回报说明依据')
             c = col(h, r, 'Class')
             if 'Class' in h and c not in ('', '****') and not (c.isdigit() and int(c) < n_class):
                 bad(fn, '第 %s 行职业 %s 不存在' % (r[0], c))
