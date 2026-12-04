@@ -24,6 +24,7 @@ public static class ForkMithral
     /// <summary>Maximum Dexterity bonus (100 or more: none) after the mithral raise.</summary>
     public static int MaxDex(World w, Item item, int max) => Is(w, item) && max < 100 ? max + DexBonus : max;
 
-    /// <summary>Armour base AC as movement and category judgements see it: one lower (at least 0) for mithral.</summary>
-    public static int LighterAC(World w, Item item, int ac) => Is(w, item) ? Math.Max(0, ac - 1) : ac;
+    /// <summary>Armour base AC as movement and category judgements see it: mithral is one category lighter (heavy 6+ to 5, medium 4-5 to 3, light unchanged).</summary>
+    public static int LighterAC(World w, Item item, int ac) =>
+        !Is(w, item) ? ac : ac >= 6 ? 5 : ac >= 4 ? 3 : ac;   // heavy (6+) counts as medium (top of it), medium (4-5) as light, light stays
 }

@@ -32,7 +32,7 @@ public class MithralTests
         var mith = Wear(w, pc, 8, true);
         Assert.Equal(check - 3, CreatureRules.ArmourCheckPenalty(w, pc));
         Assert.Equal(asf - 10, CreatureRules.ArcaneSpellFailure(w, pc));
-        Assert.Equal(baseAc - 1, CreatureRules.ArmourBaseAC(w, pc));
+        Assert.Equal(baseAc >= 6 ? 5 : baseAc >= 4 ? 3 : baseAc, CreatureRules.ArmourBaseAC(w, pc));
         Assert.Equal(weight / 2, CreatureRules.ItemWeight(w, mith));
         Assert.Equal(CreatureRules.ArmourItemAC(w, plain), CreatureRules.ArmourItemAC(w, mith));   // AC itself unchanged
         Assert.Equal(4, ForkMithral.MaxDex(w, mith, 2));
