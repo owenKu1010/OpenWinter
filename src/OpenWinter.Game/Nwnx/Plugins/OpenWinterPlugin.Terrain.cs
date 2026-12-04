@@ -92,9 +92,11 @@ public static partial class OpenWinterPlugin
         float metres = n.PopFloat(), d = n.PopFloat(), c = n.PopFloat(), b = n.PopFloat(), a = n.PopFloat();
         int shape = n.PopInt();
         if (n.PopObject<Area>() is not { } area) { n.Push(-1); return; }
-        n.Push(shape == 0
+        int made = shape == 0
             ? Rules.ForkTerrain.RaiseGround(area, new System.Numerics.Vector2(a, b), c, metres)
-            : Rules.ForkTerrain.RaiseGround(area, new System.Numerics.Vector2(a, b), new System.Numerics.Vector2(c, d), metres));
+            : Rules.ForkTerrain.RaiseGround(area, new System.Numerics.Vector2(a, b), new System.Numerics.Vector2(c, d), metres);
+        if (made != 0) Rules.ForkHeight.Announce(n.World, area);   // request 399
+        n.Push(made);
     }
 
     /// <summary>LevelGround (push the area and a change's number, 0 for all; pops how many went, -1 not an area).</summary>
@@ -103,7 +105,9 @@ public static partial class OpenWinterPlugin
     {
         int id = n.PopInt();
         if (n.PopObject<Area>() is not { } area) { n.Push(-1); return; }
-        n.Push(Rules.ForkTerrain.LevelGround(area, id));
+        int went = Rules.ForkTerrain.LevelGround(area, id);
+        if (went != 0) Rules.ForkHeight.Announce(n.World, area);
+        n.Push(went);
     }
 
     /// <summary>GroundPatchRemove (push the area and a patch's number, 0 for all; pops how many went, -1 not an area).</summary>
@@ -126,9 +130,11 @@ public static partial class OpenWinterPlugin
         float rise = n.PopFloat(), d = n.PopFloat(), c = n.PopFloat(), b = n.PopFloat(), a = n.PopFloat();
         int shape = n.PopInt();
         if (n.PopObject<Area>() is not { } area) { n.Push(-1); return; }
-        n.Push(shape == 0
+        int made = shape == 0
             ? Rules.ForkHeight.Add(area, new System.Numerics.Vector2(a, b), c, rise)
-            : Rules.ForkHeight.Add(area, new System.Numerics.Vector2(a, b), new System.Numerics.Vector2(c, d), rise));
+            : Rules.ForkHeight.Add(area, new System.Numerics.Vector2(a, b), new System.Numerics.Vector2(c, d), rise);
+        if (made != 0) Rules.ForkHeight.Announce(n.World, area);   // request 399: the players see the new ground
+        n.Push(made);
     }
 
     /// <summary>HeightPatchRemove (push the area and a patch's number, 0 for all; pops how many went, -1 not an area).</summary>
@@ -137,7 +143,9 @@ public static partial class OpenWinterPlugin
     {
         int id = n.PopInt();
         if (n.PopObject<Area>() is not { } area) { n.Push(-1); return; }
-        n.Push(Rules.ForkHeight.Remove(area, id));
+        int went = Rules.ForkHeight.Remove(area, id);
+        if (went != 0) Rules.ForkHeight.Announce(n.World, area);
+        n.Push(went);
     }
 
     /// <summary>GroundRise (push the area, then x and y in metres; pops how far the ground there is raised over the walkmesh, negative lowered; 0 under classic rules or for no area).</summary>

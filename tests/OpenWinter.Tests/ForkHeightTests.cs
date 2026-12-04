@@ -113,4 +113,60 @@ public class ForkHeightTests
         ForkHeight.Add(a, new Vector2(30, 20), 2f, -0.3f);                              // a scrape is not a trench
         Assert.Equal(ForkCover.Degree.None, ForkShooting.CoverOf(w, me, foe));
     }
+    sealed class Notes : IWorldOutput
+    {
+        public readonly List<(string Kind, uint? To, string Json)> Sent = new();
+        public void Speak(GameObject speaker, string text, int volume) { }
+        public void PlayAnimation(GameObject o, int animation, float speed, float duration) { }
+        public void SendMessage(Creature pc, string text) { }
+        public void FloatingText(Creature over, string text, bool toFaction) { }
+        public void Notify(string kind, GameObject? subject, object data, Creature? player = null) =>
+            Sent.Add((kind, player?.Id, System.Text.Json.JsonSerializer.Serialize(data)));
+    }
+
+    [DataFact]
+    public void TheGroundHeightsGoToTheClientOnArrivalAndWhenTheyChange()
+    {
+        var (w, a) = Make();
+        var log = new Notes();
+        w.Output = log;
+        var pc = Spawn(w, a, 5, 5);
+        ForkHeight.SendTo(w, pc, a);
+        Assert.Empty(log.Sent);                                                   // nothing to draw, nothing sent
+        ForkHeight.Announce(w, a);
+        Assert.Equal("{\"patches\":[],\"triggers\":[],\"ground\":[]}", log.Sent[^1].Json);
+        log.Sent.Clear();
+
+        ForkHeight.Add(a, new Vector2(20, 20), 4f, 2f);
+        ForkHeight.Announce(w, a);
+        var (kind, to, json) = Assert.Single(log.Sent);
+        Assert.Equal("ground-heights", kind);
+        Assert.Null(to);
+        Assert.Contains("\"patches\":[{\"id\":1,\"round\":true,\"x0\":20,\"y0\":20,\"x1\":4,\"y1\":0,\"rise\":2}]", json);
+
+        var t = new Trigger { Geometry = [new(1, 1, 0), new(5, 1, 0), new(5, 5, 0)] };
+        w.AddToArea(t, a, new Vector3(3, 3, 0), 0);
+        a.TriggerCache = null;
+        log.Sent.Clear();
+        t.Locals.Floats[ForkHeight.TriggerLocal] = -1.5f;
+        ForkHeight.LocalChanged(w, t, ForkHeight.TriggerLocal);                    // what SetLocalFloat does
+        Assert.Contains("\"triggers\":[{\"id\":" + t.Id + ",\"rise\":-1.5,\"points\":[[1,1,0],[5,1,0],[5,5,0]]}]", Assert.Single(log.Sent).Json);
+        ForkHeight.LocalChanged(w, t, "SOMETHING_ELSE");
+        Assert.Single(log.Sent);
+
+        log.Sent.Clear();
+        ForkHeight.SendTo(w, pc, a);
+        Assert.Equal(pc.Id, Assert.Single(log.Sent).To);                           // on arrival to that player alone
+
+        ForkTerrain.RaiseGround(a, new Vector2(10, 10), 2f, 1f);                   // the walkmesh heights ride along
+        log.Sent.Clear();
+        ForkHeight.Announce(w, a);
+        Assert.Contains("\"ground\":[{\"id\":1,\"round\":true,\"x0\":10,\"y0\":10,\"x1\":2,\"y1\":0,\"rise\":1}]", log.Sent[0].Json);
+
+        w.Module.Locals.Ints["OW_RULES_CLASSIC"] = 1;                              // classic: nothing at all
+        log.Sent.Clear();
+        ForkHeight.Announce(w, a);
+        ForkHeight.SendTo(w, pc, a);
+        Assert.Empty(log.Sent);
+    }
 }

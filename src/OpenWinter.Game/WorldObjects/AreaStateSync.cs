@@ -65,6 +65,7 @@ public sealed class AreaStateSync : IWorldSystem
                     if (tiles[i]) output.Notify("tile-explored", area, new TileExploredNotice(area.Id, i % area.Width, i / area.Width, true), pc);
         }
         ForkFurniture.SendTo(_world, pc, area);
+        Rules.ForkHeight.SendTo(_world, pc, area);   // raised and lowered ground (request 399)
         foreach (var o in area.Objects)
         {
             if (o.VisualTransforms != null)
