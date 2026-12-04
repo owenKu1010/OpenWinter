@@ -35,6 +35,15 @@ public static class NaturalWeapons
     public const string SecondaryLocal = "OW_NATURAL_SECONDARY";
     /// <summary>Creature weapon item local int: how many times it strikes each round (a thoqqua's claws: one item, 3).</summary>
     public const string CountLocal = "OW_NATURAL_COUNT";
+    /// <summary>
+    /// Creature weapon item local int (request 376): a group number. Of the creature weapons in the slots with the same number only
+    /// one is struck with each round (a crocodile's bite or its tail slap); see <see cref="Alternatives"/>.
+    /// </summary>
+    public const string AltLocal = "OW_NATURAL_ALT";
+    /// <summary>Creature weapon item local int: 1 = this one holds the creature's grab, so against a smaller foe it is the pick.</summary>
+    public const string AltGrabLocal = "OW_NATURAL_GRAB";
+    /// <summary>Creature local int OW_NATURAL_PICK_&lt;group&gt;: the 1-based place, in slot order, of the group's weapon the script or player chose; 0 or none leaves it to the creature.</summary>
+    public const string PickLocal = "OW_NATURAL_PICK_";
     /// <summary>Creature local int: Multiattack, secondary natural attacks at -2.</summary>
     public const string MultiattackLocal = "OW_MULTIATTACK";
     public const int MultiattackPenalty = 2;
@@ -50,6 +59,48 @@ public static class NaturalWeapons
 
     /// <summary>The penalty of the creature's secondary natural attacks: -5, or -2 with Multiattack.</summary>
     public static int SecondaryOf(Creature c) => c.Locals.Ints.GetValueOrDefault(MultiattackLocal) != 0 ? MultiattackPenalty : SecondaryPenalty;
+
+    /// <summary>The average of a weapon's monster damage dice (iprp_monstcost); 0 when it has none.</summary>
+    static double Average(World w, Item i)
+    {
+        var costs = w.Resources.TwoDA("iprp_monstcost");
+        foreach (var p in i.Properties)
+            if (p.Type == CombatK.IpMonsterDamage && p.CostTableValue >= 0 && p.CostTableValue < costs.RowCount)
+                return costs.GetInt(p.CostTableValue, "NumDice", 0) * (costs.GetInt(p.CostTableValue, "Die", 0) + 1) / 2.0;
+        return 0;
+    }
+
+    /// <summary>
+    /// Request 376 (tabletop rules): of the creature weapons that share an <see cref="AltLocal"/> number, each round strikes with one: the
+    /// one the creature's <see cref="PickLocal"/> names, else (the one holding the grab, if the foe is smaller and it isn't grappling),
+    /// else the one with the higher average damage. The others' attacks go; an extra attack (haste) that was theirs is the pick's.
+    /// </summary>
+    public static List<PlannedAttack> Alternatives(World w, Creature c, List<PlannedAttack> plan, Creature? foe)
+    {
+        if (!ForkClassRules.Pnp(w) || !plan.Any(p => p.Weapon != null && p.Weapon.Locals.Ints.GetValueOrDefault(AltLocal) > 0)) return plan;
+        var chosen = new Dictionary<int, Item>();
+        foreach (var group in plan.Where(p => p.Weapon != null).Select(p => p.Weapon!).Distinct().GroupBy(i => i.Locals.Ints.GetValueOrDefault(AltLocal)).Where(g => g.Key > 0))
+        {
+            var members = group.ToList();
+            int pick = c.Locals.Ints.GetValueOrDefault(PickLocal + group.Key);
+            Item best;
+            if (pick >= 1 && pick <= members.Count) best = members[pick - 1];
+            else
+            {
+                bool grab = foe != null && foe.Size < c.Size && w.System<CombatSystem>().GrappleHeldBy(c) == null;
+                best = members.OrderByDescending(i => grab && i.Locals.Ints.GetValueOrDefault(AltGrabLocal) != 0 ? 1 : 0).ThenByDescending(i => Average(w, i)).First();
+            }
+            chosen[group.Key] = best;
+        }
+        var result = new List<PlannedAttack>();
+        foreach (var p in plan)
+        {
+            int g = p.Weapon?.Locals.Ints.GetValueOrDefault(AltLocal) ?? 0;
+            if (g <= 0 || !chosen.TryGetValue(g, out var keep) || p.Weapon == keep) { result.Add(p); continue; }
+            if (p.Extra) { p.Weapon = keep; result.Add(p); }
+        }
+        return result;
+    }
 
     static bool Marked(Item i) => i.Locals.Ints.ContainsKey(SecondaryLocal) || i.Locals.Ints.ContainsKey(CountLocal);
     static bool IsSecondary(Item i) => i.Locals.Ints.GetValueOrDefault(SecondaryLocal) != 0;

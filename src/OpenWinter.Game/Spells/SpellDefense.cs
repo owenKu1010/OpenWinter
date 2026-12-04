@@ -162,6 +162,9 @@ public static class SpellDefense
         bool saved = result == CreatureRules.SaveSucceeded;
         if (target is Creature c)
         {
+            // Request 378: a variant that lets it step out of the area it saved against (the script moves it).
+            if (saved && Progression.ForkVariantEffects.LeavesOnSave(w, c))
+                Nwnx.NwnxEvent.Begin(w, Progression.ForkVariantEffects.LeaveEvent, c)?.Add("SPELL", cast?.SpellId ?? spell).Add("CASTER", versus).After();
             if (CreatureRules.HasFeat(w, c, FeatImprovedEvasion, ignoreUses: true)) return saved ? 0 : damage / 2;
             if (CreatureRules.HasFeat(w, c, FeatEvasion, ignoreUses: true)) return saved ? 0 : damage;
         }

@@ -47,7 +47,7 @@ public static class ForkVariants
     /// <summary>Level history entry: taken with variants of the class.</summary>
     public const string MarkField = "OW_Variants";
 
-    static bool Active(World w, Creature c) => Active(w) && c.Locals.Ints.GetValueOrDefault(OffLocal) == 0;
+    public static bool Active(World w, Creature c) => Active(w) && c.Locals.Ints.GetValueOrDefault(OffLocal) == 0;
 
     public static bool Active(World w) => Rules.ForkRaceGaps.Tabletop(w) && Rules.ForkSystems.On(w, Rules.ForkSystems.Variants);
 
