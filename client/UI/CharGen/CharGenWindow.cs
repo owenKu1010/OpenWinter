@@ -631,8 +631,9 @@ public partial class CharGenWindow : UiTheme.Window
             card.Selected = chosen;
             if (!fits || clashes) card.Modulate = new Color(1, 1, 1, 0.5f);
             string label = t.Label;
-            card.Pressed += () => { ToggleTemplate(label); Render(); };
-            card.DoubleClicked += () => { ToggleTemplate(label); Go(+1); };
+            bool blocked = !chosen && (!fits || clashes);   // dimmed cards can't be taken, only a taken one can be put back
+            card.Pressed += () => { if (blocked) return; ToggleTemplate(label); Render(); };
+            card.DoubleClicked += () => { if (blocked) return; ToggleTemplate(label); Go(+1); };
             grid.AddChild(card);
             if (chosen) ShowTemplate(t);
         }
