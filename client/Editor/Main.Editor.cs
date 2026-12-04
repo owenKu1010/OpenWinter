@@ -1,3 +1,4 @@
+using OpenWinter.Game.Scripting;
 using OpenWinter.Client.Editor;
 using Godot;
 
@@ -504,6 +505,56 @@ public partial class Main
         editor.BackFromPlay();
         _areaAfterPlay = null;
         return true;
+    }
+
+    /// <summary>The panel of a stopped script (request 267) is drawn on the front layer while the script waits.</summary>
+    void WireScriptDebug()
+    {
+        ScriptDebugSession.Overlay?.Free(); // the old scene's canvas is gone
+        ScriptDebugSession.Overlay = null;
+        ScriptDebugSession.Stopped = pause =>
+        {
+            var panel = ScriptDebugSession.Overlay ??= new ScriptDebugPanel(_windowLayer.GetCanvas());
+            panel.Show(pause);
+            if (_args.ContainsKey("debug-capture")) DebugCapture(pause);
+        };
+        ScriptDebugSession.Continued = () => ScriptDebugSession.Overlay?.Hide();
+    }
+
+    int _debugStops;
+
+    /// <summary>
+    /// Development (--debug-capture dir [--debug-steps into,over,out,resume]): at each stop, prints where and the variables,
+    /// saves the screen as debug_N.png and takes the next step of the list (the last one repeats; a list ending in
+    /// quit leaves the game).
+    /// </summary>
+    void DebugCapture(ScriptPause pause)
+    {
+        string dir = _args["debug-capture"];
+        Directory.CreateDirectory(dir);
+        int n = ++_debugStops;
+        var f = pause.Frames[0];
+        GD.Print($"[debug] stop {n}: {pause.Script}:{pause.Line} in {f.Function}, breakpoint {pause.AtBreakpoint}, frames {pause.Frames.Count}");
+        foreach (var row in ScriptDebugSession.Overlay!.Lines()) GD.Print($"[debug]   {row}");
+        // The panel lays itself out on the next frames: the picture and the step come after a few redraws.
+        int pumps = 0;
+        ScriptDebugSession.Pumped = () =>
+        {
+            if (++pumps < 4) return;
+            ScriptDebugSession.Pumped = null;
+            GetViewport().GetTexture().GetImage().SavePng(Path.Combine(dir, $"debug_{n}.png"));
+            var steps = (_args.TryGetValue("debug-steps", out var list) ? list : "resume").Split(',');
+            string step = steps[Math.Min(n - 1, steps.Length - 1)];
+            var d = ScriptDebugSession.Debugger;
+            switch (step)
+            {
+                case "into": d.StepInto(); break;
+                case "over": d.StepOver(); break;
+                case "out": d.StepOut(); break;
+                case "quit": GetTree().Quit(); d.Abort(); break;
+                default: d.Resume(); break;
+            }
+        };
     }
 
     /// <summary>At the start: a test play asked for by the editor becomes this run's module.</summary>

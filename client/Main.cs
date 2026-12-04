@@ -626,6 +626,7 @@ public partial class Main : Node3D
     {
         OpenWinter.Client.Diag.FrameLog.Sample(delta);
         if (_session == null) return; // still on the main menu
+        if (_server != null) OpenWinter.Client.Editor.ScriptDebugSession.Attach(_server.World.Scripts); // Editor/ScriptDebugSession.cs: breakpoints set in the editor
         // A loaded game (or area change) replaces the player's view: follow the new one.
         if (_attached && _session.Controlled is { } now && (_cameraControlledId != _session.ControlledId || _camera.Target == null || !IsInstanceValid(_camera.Target))) { _cameraControlledId = _session.ControlledId; _camera.Target = now; _camera.Snap(); }
         if (_attached || _session.Controlled == null) return;

@@ -5632,3 +5632,13 @@ To hybrid 15, to animal 15, back to human 25	变混合形 DC 15，变动物形 D
 You are already in that form.	你已经是这个形态。
 Your clothes and armour burst as you change shape.	变身时，你的衣服和盔甲撑破了。
 You cannot return to human shape until the next dawn.	要到次日清晨才能变回人形。
+# ---- 工具集 第 24 階段（腳本除錯） ----
+Script stopped	脚本已暂停
+Step into	单步进入
+Step over	单步跳过
+Step out	单步跳出
+Abort script	中止脚本
+Call stack	调用堆栈
+Locals	局部变量
+Globals	全局变量
+{0}, line {1}, in {2}; OBJECT_SELF {3}	{0} 第 {1} 行，在 {2}；OBJECT_SELF {3}
