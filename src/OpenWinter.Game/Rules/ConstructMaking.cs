@@ -19,8 +19,8 @@ public static class ConstructMaking
     public static readonly Kind[] Table =
     [
         new("flesh", "Flesh golem", "nw_golflesh", 20000, 10500, 780, 8, ["animatedead", "bullsstrength", "geas", "limitedwish"], [4], 13),
-        new("clay", "Clay golem", "nw_golclay", 40000, 21500, 1540, 11, ["animateobjects", "commune", "resurrection"], [], 15),
-        new("stone", "Stone golem", "nw_golstone", 90000, 50000, 3400, 14, ["antimagic", "geas", "slow", "symbolofstunning"], [], 17),
+        new("clay", "Clay golem", "nw_golclay", 40000, 21500, 1540, 11, ["animateobject", "commune", "resurrection"], [], 15),
+        new("stone", "Stone golem", "nw_golstone", 90000, 50000, 3400, 14, ["antimagic", "geas", "slow", "symbolofstuning"], [], 17),
         new("iron", "Iron golem", "nw_goliron", 150000, 80000, 5600, 16, ["cloudkill", "geas", "limitedwish", "polymorphany"], [25, 26], 20),
     ];
 
