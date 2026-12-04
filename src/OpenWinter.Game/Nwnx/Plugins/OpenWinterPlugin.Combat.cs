@@ -126,6 +126,23 @@ public static partial class OpenWinterPlugin
         n.Push(n.PopObject<Creature>() is { } c ? n.World.System<CombatSystem>().GrappleAction(c, label) : CombatSystem.GrappleActionNotGrappling);
     }
 
+    /// <summary>SpecialAttack (push the user, the fork_specialatk label, the object a sweep opens towards or OBJECT_INVALID; pops the number of creatures affected, or negative: -1 no such row, -2 not for this creature, -3 too small, -4 classic rules, -5 can't act). 接口 403.</summary>
+    [NwnxFunc("OpenWinter", "SpecialAttack")]
+    static void SpecialAttack(NwnxCall n)
+    {
+        var toward = n.PopObject<GameObject>();
+        string label = n.PopString();
+        n.Push(n.PopObject<Creature>() is { } c ? n.World.System<CombatSystem>().SpecialAttack(c, label, toward) : CombatSystem.SpecialAttackCannot);
+    }
+
+    /// <summary>GrappleBreath (push the creature, the Concentration DC or 0 for 20; pops 1 it may breathe or use a spell-like or supernatural ability, 0 it may not). 接口 403.</summary>
+    [NwnxFunc("OpenWinter", "GrappleBreath")]
+    static void GrappleBreath(NwnxCall n)
+    {
+        int dc = n.PopInt();
+        n.Push(n.PopObject<Creature>() is { } c ? n.World.System<CombatSystem>().GrappleBreath(c, dc) : 0);
+    }
+
     /// <summary>SuppressItem (push the item, the seconds, 0 = lift it; pops 1 done, 0 no such item).</summary>
     [NwnxFunc("OpenWinter", "SuppressItem")]
     static void SuppressItem(NwnxCall n)
