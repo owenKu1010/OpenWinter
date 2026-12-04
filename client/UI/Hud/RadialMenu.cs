@@ -127,11 +127,13 @@ public partial class RadialMenu : Control
     System.Numerics.Vector3? _ground;
     Vector2 _centre, _pointer;
     /// <summary>
-    /// Whether a home exists for the player, and whether the player stands in it. The ring's door is labelled from
-    /// this: "Make This Home" before one is claimed, "Go Home" after, "Leave Home" inside. The server owns the truth
+    /// Whether a home exists for the player, whether the player stands in it, and who it is open to (0 nobody, 1 the
+    /// owner's party, 2 anyone). The ring's door is labelled from this: "Make This Home" before one is claimed,
+    /// "Go Home" after, and a sub-ring of the door's settings while inside. The server owns the truth
     /// (<see cref="OpenWinter.Game.Rules.ForkHomes"/>); this is the last word it sent.
     /// </summary>
     bool _homeOwned, _homeInside;
+    int _homeAccess;
     int _tileQuery;
     List<RadialEntry> _tileActions = [];
     int _hover = -1; // wedge index, -2 the centre
@@ -482,9 +484,12 @@ public partial class RadialMenu : Control
         var data = doc.RootElement;
         bool owned = data.ValueKind == JsonValueKind.Object && data.TryGetProperty("owned", out var o) && o.ValueKind == JsonValueKind.True;
         bool inside = data.ValueKind == JsonValueKind.Object && data.TryGetProperty("inside", out var i) && i.ValueKind == JsonValueKind.True;
-        if (owned == _homeOwned && inside == _homeInside) return;
+        int access = data.ValueKind == JsonValueKind.Object && data.TryGetProperty("access", out var a) && a.TryGetInt32(out int level)
+            ? level : 0;
+        if (owned == _homeOwned && inside == _homeInside && access == _homeAccess) return;
         _homeOwned = owned;
         _homeInside = inside;
+        _homeAccess = access;
         if (IsOpen) Rebuild();
     }
 
@@ -1033,8 +1038,10 @@ public partial class RadialMenu : Control
                 list[4] = new RadialEntry { Label = "Cancel Polymorph", Glyph = "cancel", Act = () => Session.Request("cancel-polymorph") };
             // The player's home. The last free wedge, so it never moves one of the original's own entries: control,
             // a familiar and a polymorph all take the same place and all outrank it (a player in another's body is not
-            // choosing where to live). Fork: docs/ and ForkHomes.
-            else if (list[4].Hidden) list[4] = HomeEntry();
+            // choosing where to live). Inside the home the wedge opens a sub-ring instead of leaving at once, because
+            // the way out and the door's setting both have to live somewhere and there is only the one wedge to
+            // spare. Fork: docs/ and ForkHomes.
+            else if (list[4].Hidden) list[4] = _homeInside ? Category("Home", "compass", HomeRing) : HomeEntry();
         }
         else
         {
@@ -1231,6 +1238,30 @@ public partial class RadialMenu : Control
             Act = () => Session.Request("home-enter"),
         };
     }
+
+    /// <summary>
+    /// The door's own ring, opened while the player stands in their home: the way out, and who the house is open to.
+    /// The setting belongs to the server (requests/HomeRequests.cs); each entry sends the level it wants, and the
+    /// ring is rebuilt from the answer, so the level in force reads "As it is now" and cannot be pressed again.
+    /// </summary>
+    List<RadialEntry> HomeRing() =>
+    [
+        new RadialEntry
+        {
+            Label = "Leave Home", Glyph = "exit", Detail = "Back to where you came in",
+            Act = () => Session.Request("home-leave"),
+        },
+        Door("Open to Nobody", 0, "Only you can be here"),
+        Door("Open to Party", 1, "Your associates may come in"),
+        Door("Open to Anyone", 2, "Any player may come in"),
+    ];
+
+    RadialEntry Door(string label, int level, string detail) => new()
+    {
+        Label = label, Glyph = "lock", Detail = _homeAccess == level ? "As it is now" : detail,
+        Disabled = _homeAccess == level,
+        Act = () => Session.Request("home-access", new { level = level }),
+    };
 
     internal static List<RadialEntry> FixedRing(params (int Direction, RadialEntry Entry)[] entries)
     {
