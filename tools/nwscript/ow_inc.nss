@@ -75,6 +75,8 @@ int OW_SkillRankFor(object oCreature, int nSkill, string sPurpose);
 // own, and Bluff, Listen, Sense Motive, Spot and Survival get it too; classic rules: 1 + ranger level / 5). 0 when
 // oTarget is no favoured enemy, and on the old engine.
 int OW_FavoredEnemyBonus(object oCreature, object oTarget);
+// Request 378: feet the creature's feats (fork_feat_speed.2da) add to a movement action of sKind ("Withdraw", "Run" ...); 0 under classic rules.
+int OW_FeatSpeedBonus(object oCreature, string sKind);
 
 // oCreature's rank in nSkill with what counts only against oTarget (favoured enemy, race against race, effects kept to
 // one creature), as an opposed check against it should use; nothing one-time is used up. -1 it can't use the skill; 0
@@ -206,6 +208,10 @@ void OW_PanelNotify(object oPC, string sPanel, string sJson);
 int OW_MoonPhase();
 // TRUE on a full-moon day (three game days by default, the module int OW_MOON_FULL_DAYS).
 int OW_IsFullMoon();
+// TRUE during a full-moon night: after dusk until dawn of a full-moon day (the night belongs to the day it starts on).
+// The module is told when one starts and ends: the module string OW_ON_MOON_NIGHT names a script run then, with the module
+// as OBJECT_SELF; the module int OW_MOON_NIGHT is 1 in a full-moon night. PnP only.
+int OW_IsFullMoonNight();
 
 // 0 the old engine's grapple is in use (ask it), 1 in no grapple, 2 grappling, 3 holding someone pinned, 4 pinned.
 const int OW_GRAPPLE_NONE = 1;
@@ -767,6 +773,14 @@ int OW_SkillRankFor(object oCreature, int nSkill, string sPurpose)
     return NWNXPopInt();
 }
 
+int OW_FeatSpeedBonus(object oCreature, string sKind)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushString(sKind);
+    NWNXCall("NWNX_OpenWinter", "FeatSpeedBonus");
+    return NWNXPopInt();
+}
+
 int OW_FavoredEnemyBonus(object oCreature, object oTarget)
 {
     NWNXPushObject(oCreature);
@@ -809,6 +823,12 @@ int OW_MoonPhase()
 int OW_IsFullMoon()
 {
     NWNXCall("NWNX_OpenWinter", "FullMoon");
+    return NWNXPopInt();
+}
+
+int OW_IsFullMoonNight()
+{
+    NWNXCall("NWNX_OpenWinter", "FullMoonNight");
     return NWNXPopInt();
 }
 
@@ -4693,4 +4713,69 @@ object OW_GetProjectionBody(object oSpirit)
     NWNXPushObject(oSpirit);
     NWNXCall("NWNX_OpenWinter", "ProjectionBody");
     return NWNXPopObject();
+}
+
+// 接口 366. Class variants (the tabletop rules with the VARIANTS system; fork_vslot / fork_variant).
+// The labels of the variants the creature took for the class (class row), ";" between; "" when it has none or the system is off.
+string OW_GetClassVariants(object oCreature, int nClass)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nClass);
+    NWNXCall("NWNX_OpenWinter", "ClassVariants");
+    return NWNXPopString();
+}
+
+// Takes a variant for the class: 1 taken, 0 not a creature, -1 no such variant, -2 wrong class, -3 race, -4 has it already,
+// -5 clashes with one it has, -6 too late (before the first slot it replaces; a substitution level only as that level is
+// taken), -7 classic rules or the system off, -8 alignment, -9 too many substitution levels, -10 domain.
+int OW_AddClassVariant(object oCreature, int nClass, string sLabel)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nClass);
+    NWNXPushString(sLabel);
+    NWNXCall("NWNX_OpenWinter", "AddClassVariant");
+    return NWNXPopInt();
+}
+
+// TRUE when one of the creature's variants takes the place of the class's slot (fork_vslot Slot).
+int OW_GetClassSlotReplaced(object oCreature, int nClass, string sSlot)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nClass);
+    NWNXPushString(sSlot);
+    NWNXCall("NWNX_OpenWinter", "ClassSlotReplaced");
+    return NWNXPopInt();
+}
+
+// 接口 374. A swimmer with the integer OW_INK_CLOUD (radius in feet) lets out its cloud of ink where it is: a minute, once a game
+// day, concealing (50%) whoever stands in it. It does so by itself when hurt in the water. Returns 1 let out, 0 no cloud for it,
+// -1 not in water, -2 already today, -5 classic rules.
+int OW_InkCloud(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "InkCloud");
+    return NWNXPopInt();
+}
+
+// 接口 375. A swimmer with the integer OW_JET_FT (feet) shoots that far in a straight line, away from oFrom (OBJECT_INVALID:
+// backwards), stopping where the water ends; once a minute. Returns 1 gone, 0 no jet for it, -1 not in water, -2 too soon, -5 classic rules.
+int OW_Jet(object oCreature, object oFrom = OBJECT_INVALID)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushObject(oFrom);
+    NWNXCall("NWNX_OpenWinter", "Jet");
+    return NWNXPopInt();
+}
+
+// 接口 384. A creature with the integer OW_STAMPEDE = 1 is one of a herd: this sets its herd running (every such creature within
+// 30 feet that is no enemy and no follower) the same straight way off, away from oFrom (OBJECT_INVALID: the nearest enemy, else
+// backwards), OW_STAMPEDE_FT feet (default 60); they trample what is smaller in the way (OW_TRAMPLE dice, else 2d6; Reflex DC
+// OW_STAMPEDE_DC, default 24, halves). Happens by itself when one of the herd is hurt. Returns how many ran, 0 not a herd member,
+// -5 classic rules.
+int OW_Stampede(object oCreature, object oFrom = OBJECT_INVALID)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushObject(oFrom);
+    NWNXCall("NWNX_OpenWinter", "Stampede");
+    return NWNXPopInt();
 }

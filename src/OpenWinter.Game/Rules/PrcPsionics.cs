@@ -277,6 +277,18 @@ public static class PrcPsionics
         q.Step();
     }
 
+    /// <summary>GetPersistantLocalString: an entry of PRC's persistent arrays ("" when not set).</summary>
+    public static string ReadText(World w, Creature c, string name)
+    {
+        if (!InDatabase(c) || c.Database is not { IsOpen: true } && c.Template.GetStruct("SQLite") == null)
+            return c.Locals.Strings.GetValueOrDefault(name) ?? "";
+        var db = w.System<PersistenceSystem>().CharacterDb(c);
+        if (!HasStore(db)) return c.Locals.Strings.GetValueOrDefault(name) ?? "";
+        using var q = db.PrepareInternal($"SELECT value FROM {Store} WHERE type=4 AND varname=@name");
+        q.BindText(q.ParameterIndex("@name"), name);
+        return q.Step() == SQLitePCL.raw.SQLITE_ROW ? q.Text(0) : "";
+    }
+
     /// <summary>SetPersistantLocalString, for the entries of PRC's persistent arrays.</summary>
     public static void WriteText(World w, Creature c, string name, string value)
     {

@@ -170,7 +170,8 @@ public static class PrcKnownLearning
         var file = w.Resources.TwoDA(ChoiceFile(w, cls));
         int level = Math.Min(Level(w, state, cls), known.RowCount);
         if (level <= 0) return null;
-        var have = CreatureRules.AllFeats(w, owner).Concat(state.Feats).ToHashSet();
+        var feats = CreatureRules.AllFeats(w, owner).Concat(state.Feats).ToHashSet();
+        var native = NativeKnown(owner, cls);
         var rows = new List<(int Row, int Spell, int Level, int Group, int Feat)>();
         for (int row = 0; row < file.RowCount; row++)
         {
@@ -180,6 +181,8 @@ public static class PrcKnownLearning
             if (system == PrcKnownSystem.Utterance && group is < 1 or > 3) continue;
             rows.Add((row, spell, at, group, feat));
         }
+        // Known: in the class's own known spells (learnt here), or by PRC8's feat (learnt in PRC8's window, older saves).
+        bool Has(int feat, int spell) => native.Contains(spell) || feats.Contains(feat);
         var choices = new List<PrcKnownChoice>();
         switch (system)
         {
@@ -191,10 +194,10 @@ public static class PrcKnownLearning
                 int epic = Left(w, owner, system, EpicList, Feats(w, state, EpicExtraInvocation1));
                 // A dragon shaman's grades follow its own level (prc_nui_lv_inc GetRemainingInvocationChoices).
                 int gradeLevel = Math.Min(cls == DragonShaman ? Lvl(state, cls) : level, known.RowCount);
-                var slots = GradeSlots(known, gradeLevel, rows.Where(r => have.Contains(r.Feat)).Select(r => r.Level));
+                var slots = GradeSlots(known, gradeLevel, rows.Where(r => Has(r.Feat, r.Spell)).Select(r => r.Level));
                 foreach (var r in rows)
                 {
-                    if (have.Contains(r.Feat)) continue;
+                    if (Has(r.Feat, r.Spell)) continue;
                     bool open = (own > 0 && SlotFor(slots, r.Level) >= 0) || (extra > 0 && r.Level <= most - 1) || epic > 0;
                     if (open) choices.Add(new PrcKnownChoice(r.Row, r.Spell, r.Level, 0));
                 }
@@ -212,18 +215,18 @@ public static class PrcKnownLearning
                     top[lex] = maxLevels.GetInt(Math.Min(level, maxLevels.RowCount) - 1, columns[lex], 0);
                 }
                 foreach (var r in rows)
-                    if (!have.Contains(r.Feat) && per[r.Group] > 0 && r.Level <= top[r.Group])
+                    if (!Has(r.Feat, r.Spell) && per[r.Group] > 0 && r.Level <= top[r.Group])
                         choices.Add(new PrcKnownChoice(r.Row, r.Spell, r.Level, r.Group));
                 return new PrcKnownOffer(system, cls, 0, 0, 0, top.Values.Max(), per, [], choices);
             }
             default:
             {
                 int own = Left(w, owner, system, cls, known.GetInt(level - 1, "Mysteries", 0));
-                var owned = rows.Where(r => have.Contains(r.Feat)).Select(r => r.Level).ToList();
+                var owned = rows.Where(r => Has(r.Feat, r.Spell)).Select(r => r.Level).ToList();
                 int most = 0;
                 foreach (var r in rows)
                 {
-                    if (have.Contains(r.Feat) || own <= 0 || r.Level > MaxMysteryLevel(cls, level, owned, r.Level)) continue;
+                    if (Has(r.Feat, r.Spell) || own <= 0 || r.Level > MaxMysteryLevel(cls, level, owned, r.Level)) continue;
                     choices.Add(new PrcKnownChoice(r.Row, r.Spell, r.Level, 0));
                     most = Math.Max(most, r.Level);
                 }
@@ -334,10 +337,138 @@ public static class PrcKnownLearning
                 string path = "PRC_PathTotal__" + file.Get(choice.Row, "Path");
                 PrcPsionics.Write(w, c, path, PrcPsionics.Read(w, c, path) + 1);
             }
+            // The class's own known spells: what the book shows and casts.
+            if (c.Classes.FirstOrDefault(x => x.Class == cls) is { } own && !own.KnownSpells[Math.Clamp(choice.Level, 0, 9)].Contains(choice.Spell))
+                own.KnownSpells[Math.Clamp(choice.Level, 0, 9)].Add(choice.Spell);
+            // PRC8's feat on the skin: how the choice was used before the engine cast these itself (接口需求 362, ForkAtWill).
+            if (AtWill(w, cls)) continue;
             foreach (var column in offer.System == PrcKnownSystem.Mystery ? new[] { "IPFeatID" } : ["IPFeatID", "IPFeatID2"])
                 if (file.GetInt(choice.Row, column, -1) is > 0 and var ip) PrcPsionicLearning.Grant(w, skin, ip);
         }
         return true;
+    }
+
+    /// <summary>
+    /// Invocations a level may exchange (Complete Arcane; PRC8's "[Replace]" of inv_invokeconv): from the level that opens lesser
+    /// invocations, each level that teaches the class a new one may also trade one known invocation for another of the same or a
+    /// lower grade. The known ones by grade, and what may replace each grade (the same grade or lower, not known, not chosen now).
+    /// </summary>
+    public static (List<(int Spell, int Level)> Known, Dictionary<int, List<int>> Choices)? Exchange(World w, Creature owner, PrcKnownOffer offer)
+    {
+        if (offer.System != PrcKnownSystem.Invocation || offer.Own <= 0 || offer.MaxLevel < 2) return null;
+        var file = w.Resources.TwoDA(ChoiceFile(w, offer.Class));
+        var known = Known(w, owner, offer.Class).Select(k => (k.Spell, k.Level)).ToList();
+        if (known.Count == 0) return null;
+        var mine = known.Select(k => k.Spell).ToHashSet();
+        var all = new List<(int Spell, int Level)>();
+        for (int row = 0; row < file.RowCount; row++)
+        {
+            int at = file.GetInt(row, "Level", -1), spell = file.GetInt(row, "SpellID", -1);
+            if (at < 1 || at > offer.MaxLevel || spell <= 0 || file.GetInt(row, "IPFeatID", -1) <= 0 || mine.Contains(spell)) continue;
+            all.Add((spell, at));
+        }
+        var choices = new Dictionary<int, List<int>>();
+        foreach (int grade in known.Select(k => k.Level).Distinct())
+            if (all.Where(a => a.Level <= grade).Select(a => a.Spell).Distinct().ToList() is { Count: > 0 } options) choices[grade] = options;
+        return choices.Count == 0 ? null : (known.Where(k => choices.ContainsKey(k.Level)).ToList(), choices);
+    }
+
+    /// <summary>
+    /// Trades a known invocation for another (ReplaceInvocation): in the class's known spells, in PRC8's arrays, and PRC8's feat on
+    /// the skin when the class isn't cast at will. The grade of the one given up, or -1 when nothing changed.
+    /// </summary>
+    public static int Replace(World w, Creature c, int cls, int forget, int learn)
+    {
+        if (SystemOf(cls) != PrcKnownSystem.Invocation || c.Classes.FirstOrDefault(x => x.Class == cls) is not { } cc || forget == learn) return -1;
+        var file = w.Resources.TwoDA(ChoiceFile(w, cls));
+        int oldRow = -1, newRow = -1;
+        for (int row = 0; row < file.RowCount && (oldRow < 0 || newRow < 0); row++)
+        {
+            int spell = file.GetInt(row, "SpellID", -1);
+            if (spell == forget && oldRow < 0) oldRow = row;
+            if (spell == learn && newRow < 0) newRow = row;
+        }
+        if (oldRow < 0 || newRow < 0) return -1;
+        int grade = file.GetInt(oldRow, "Level", 0), newGrade = file.GetInt(newRow, "Level", 0);
+        if (newGrade < 1 || newGrade > grade) return -1;
+        foreach (var l in cc.KnownSpells) l.Remove(forget);
+        if (!cc.KnownSpells[Math.Clamp(newGrade, 0, 9)].Contains(learn)) cc.KnownSpells[Math.Clamp(newGrade, 0, 9)].Add(learn);
+        // PRC8's arrays: the entry naming the old one names the new one (persistant_array_set_string).
+        string text = forget.ToString(System.Globalization.CultureInfo.InvariantCulture), now = learn.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        foreach (int list in new[] { cls, ExtraList, EpicList })
+            for (int hd = 1; hd <= Math.Max(c.TotalLevel, 1); hd++)
+            {
+                string array = ListName(PrcKnownSystem.Invocation, list) + LevelArray(PrcKnownSystem.Invocation) + hd;
+                int size = Math.Max(0, PrcPsionics.Read(w, c, array) - 1);
+                for (int i = 0; i < size; i++)
+                    if (PrcPsionics.ReadText(w, c, array + "_" + i) == text) PrcPsionics.WriteText(w, c, array + "_" + i, now);
+            }
+        if (PrcPsionicLearning.Skin(w, c) is { } skin)
+        {
+            var effects = w.System<EffectSystem>();
+            foreach (var column in new[] { "IPFeatID", "IPFeatID2" })
+                if (file.GetInt(oldRow, column, -1) is > 0 and var ip)
+                    foreach (var p in skin.Properties.Where(p => p.Type == NwRules.IpBonusFeat && p.SubType == ip).ToList()) effects.RemoveItemProperty(skin, p);
+            if (!AtWill(w, cls))
+                foreach (var column in new[] { "IPFeatID", "IPFeatID2" })
+                    if (file.GetInt(newRow, column, -1) is > 0 and var ip) PrcPsionicLearning.Grant(w, skin, ip);
+        }
+        return grade;
+    }
+
+    /// <summary>
+    /// classes.2da ForkAtWill = 1 (接口需求 362): the engine casts the class's known spells itself, without a slot, so no PRC8
+    /// feat is needed to use them.
+    /// </summary>
+    public static bool AtWill(World w, int cls) => Spells.ForkAtWillCasting.Is(w, cls);
+
+    /// <summary>The real spell behind a choice of the class's file (its RealSpellID; the choice's own spell if none).</summary>
+    public static int RealSpell(World w, int cls, int spell)
+    {
+        if (!Handles(w, cls)) return spell;
+        var file = w.Resources.TwoDA(ChoiceFile(w, cls));
+        for (int row = 0; row < file.RowCount; row++)
+            if (file.GetInt(row, "SpellID", -1) == spell)
+                return file.GetInt(row, "RealSpellID", -1) is > 0 and var real ? real : spell;
+        return spell;
+    }
+
+    static HashSet<int> NativeKnown(Creature c, int cls) =>
+        c.Classes.FirstOrDefault(x => x.Class == cls) is { } cc ? cc.KnownSpells.SelectMany(l => l).ToHashSet() : [];
+
+    /// <summary>
+    /// Every choice of the class's file the creature knows: in its known spells or by PRC8's feat. Level is the grade (invocations),
+    /// utterance level or mystery level; Spell the file's SpellID (the class's own spell, whose script uses the real one); Feat
+    /// PRC8's feat casting it.
+    /// </summary>
+    public static List<(int Level, int Spell, int Feat)> Known(World w, Creature c, int cls)
+    {
+        var list = new List<(int, int, int)>();
+        if (!Handles(w, cls)) return list;
+        var file = w.Resources.TwoDA(ChoiceFile(w, cls));
+        var feats = CreatureRules.AllFeats(w, c).ToHashSet();
+        var native = NativeKnown(c, cls);
+        var seen = new HashSet<int>();
+        for (int row = 0; row < file.RowCount; row++)
+        {
+            int at = file.GetInt(row, "Level", -1), feat = file.GetInt(row, "FeatID", -1), spell = file.GetInt(row, "SpellID", -1);
+            if (at is < 1 or > 9 || spell <= 0 || !seen.Add(spell) || !(native.Contains(spell) || feat > 0 && feats.Contains(feat))) continue;
+            list.Add((at, spell, feat));
+        }
+        return list;
+    }
+
+    /// <summary>
+    /// Older saves (and choices made in PRC8's own window) know these by PRC8's feat only: put them in the class's own known spells.
+    /// </summary>
+    public static void MergeKnown(World w, Creature c)
+    {
+        foreach (var cc in c.Classes)
+        {
+            if (SystemOf(cc.Class) == null) continue;
+            foreach (var (level, spell, _) in Known(w, c, cc.Class))
+                if (!cc.KnownSpells[level].Contains(spell)) cc.KnownSpells[level].Add(spell);
+        }
     }
 
     /// <summary>The words the level-up window uses for the choices: "invocation", "utterance", "mystery".</summary>

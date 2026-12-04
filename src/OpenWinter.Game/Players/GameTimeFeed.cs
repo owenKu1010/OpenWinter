@@ -24,10 +24,10 @@ public sealed class GameTimeFeed : IWorldSystem
     public int Order => 100;
 
     /// <summary>Sends the payload again at the next update: the session has a fresh area.</summary>
-    public void Resend(PlayerSession session)
+    public void Resend(PlayerSession session, bool now = true)
     {
         if (_last.TryGetValue(session, out var last)) last.Key = "";
-        _timer = 0;
+        if (now) _timer = 0; // a load keeps the timer as saved: the snapshot of a loaded world matches the one saved
     }
 
     public void Step(float dt)

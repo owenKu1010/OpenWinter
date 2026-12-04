@@ -1,3 +1,4 @@
+using OpenWinter.Client.Gameplay.Logic;
 using System.Text.Json;
 using OpenWinter.Client.Gameplay;
 using OpenWinter.Client.Preferences;
@@ -149,7 +150,9 @@ public partial class LevelUpWindow : UiTheme.Window
             case "levelup-data" when Visible:
             {
                 var root = JsonDocument.Parse(m.Json).RootElement.Clone();
-                _summary = root;
+                // Racial Hit Dice owed: only the racial class, chosen for the player (PRC8 would take any other back).
+                _summary = LockRacialDice(Session, _model, root, out int racial);
+                if (racial >= 0 && _choice.Class != racial) SetClass(racial);
                 FamiliarRule();
                 Render();
                 break;
@@ -286,6 +289,14 @@ public partial class LevelUpWindow : UiTheme.Window
         Validate();
         Render();
         BuildFileUi.Report(this, build, Array.Empty<string>());
+    }
+
+    /// <summary>The summary with only the racial class open while racial Hit Dice are owed (<see cref="RacialHitDice"/>).</summary>
+    internal static JsonElement LockRacialDice(ClientSession session, ChargenModel? model, JsonElement summary, out int racial)
+    {
+        var ecl = session.Content?.Resources.TwoDA("ecl");
+        return RacialHitDice.Lock(summary, (row, column) => ecl?.Get(row, column) ?? "",
+            (left, cls) => UiLanguage.F(RacialHitDice.Reason, left, NwnText.Strip(model?.ClassName(cls) ?? cls.ToString())), out racial);
     }
 
     public void SetClass(int cls)

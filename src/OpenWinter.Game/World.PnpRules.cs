@@ -48,6 +48,8 @@ public enum PnpRule
     LanguageExtras = 57,
     /// <summary>A player of any race may climb rock faces by the Climb skill, and falls on a failed check (<see cref="Rules.ForkClimb"/>). F8, 58: free on zh when written; check before merging.</summary>
     Climb = 58,
+    /// <summary>A form that makes the creature larger ruins the plain armor and clothes it wears (fork_form Gear ruin_if_bigger; request 365). 58 is Climb elsewhere.</summary>
+    FormGearRuin = 59,
 }
 
 public sealed partial class World

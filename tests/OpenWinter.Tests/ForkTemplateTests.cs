@@ -16,7 +16,7 @@ public class ForkTemplateTests
         $"0 Celestial **** **** 2 1 **** **** Fiendish 4 0 0 0 0 0 1 5 magic fire:10;cold:10 disease 5 1 {Darkvision};{Alertness} {Outsider} ****\n" +
         "1 Fiendish **** **** 2 1 **** **** Celestial 0 0 0 0 0 -2 0 0 **** **** **** **** **** **** **** 1\n" +
         "2 DragonOnly **** **** 3 1 **** Dragon **** 0 0 0 0 0 0 0 0 **** **** **** **** **** **** **** ****\n" +
-        "3 Acquired Holy_one **** 1 2 **** **** **** 0 0 0 0 0 0 0 0 **** **** **** **** **** **** **** ****\n";
+        "3 Acquired Holy_one **** 1 2 **** **** **** 0 0 0 0 0 0 0 0 **** **** **** **** **** **** **** **** **** ****\n";
 
     // PRC8's templates.2da, its rows 0 and 1, the second with level adjustment 2
     const string PrcTable = "  LABEL LA\n0 Other 1\n1 Fiendish 2\n";
@@ -315,5 +315,43 @@ public class ForkTemplateTests
         Assert.Equal(0, CreatureRules.TemplateLevels(pc));
         Assert.Equal(level, pc.Template.GetList("LvlStatList").Count);
         Assert.Equal(hp, pc.BaseHitPoints);
+    }
+
+    [DataFact]
+    public void ARegenColumnGivesTaggedFastHealingThatGoesWithTheTemplate()
+    {
+        var table = "2DA V2.0\n\n  Label Name Desc LA Kind Races Types Excludes Str Dex Con Int Wis Cha NatAC DR DRBypass Resist Immune SR SRPerHD Feats Type PrcRow Regen TurnRes Climb\n" +
+            "0 Troll **** **** 0 2 **** **** **** 0 0 0 0 0 0 0 0 **** **** **** **** **** **** **** **** 5 4 1\n" +
+            "1 Plain **** **** 0 2 **** **** **** 0 0 0 0 0 0 0 0 **** **** **** **** **** **** **** **** **** **** ****\n";
+        var (f, w, pc) = Setup(table); using var fx = f;
+        var k = EffectConstants.Of(w);
+        Assert.Equal(ForkTemplates.Done, ForkTemplates.Apply(w, pc, "Plain"));
+        Assert.DoesNotContain(pc.Effects, e => e.Type == k["EFFECT_TYPE_REGENERATE"]);
+        Assert.Equal(ForkTemplates.Done, ForkTemplates.Apply(w, pc, "Troll"));
+        var regen = pc.Effects.Single(e => e.Tag == "OW_TEMPLATE_TROLL" && e.Type == k["EFFECT_TYPE_REGENERATE"]);
+        Assert.Equal(5, regen.Ints[0]);
+        Assert.True(regen.NextTick > 0);
+        Assert.Equal(4, pc.Effects.Single(e => e.Tag == "OW_TEMPLATE_TROLL" && e.Type == k["EFFECT_TYPE_TURN_RESISTANCE_INCREASE"]).Ints[0]);
+        Assert.Equal(1, pc.Locals.Ints[CreatureRules.ClimbLocal]);
+        Assert.Equal(1, ForkTemplates.Remove(w, pc, "Troll"));
+        Assert.DoesNotContain(pc.Effects, e => e.Type == k["EFFECT_TYPE_REGENERATE"]);
+        Assert.False(pc.Locals.Ints.ContainsKey(CreatureRules.ClimbLocal));
+    }
+
+    [DataFact]
+    public void AnAlignColumnRefusesTheWrongAxisAndForceAlignFixesItAndGivesItBack()
+    {
+        var table = "2DA V2.0\n\n  Label Name Desc LA Kind Races Types Excludes Str Dex Con Int Wis Cha NatAC DR DRBypass Resist Immune SR SRPerHD Feats Type PrcRow Regen TurnRes Climb Align ForceAlign\n" +
+            "0 Angel **** **** 0 2 **** **** **** 0 0 0 0 0 0 0 0 **** **** **** **** **** **** **** **** **** **** **** Good;Neutral Good\n";
+        var (f, w, pc) = Setup(table); using var fx = f;
+        pc.GoodEvil = 10;
+        Assert.Equal(ForkTemplates.WrongAlignment, ForkTemplates.CanTake(w, pc, "Angel"));
+        Assert.Equal(ForkTemplates.WrongAlignment, ForkTemplates.Apply(w, pc, "Angel"));
+        Assert.False(ForkTemplates.Has(pc, "Angel"));
+        pc.GoodEvil = 50;
+        Assert.Equal(ForkTemplates.Done, ForkTemplates.Apply(w, pc, "Angel"));
+        Assert.Equal(100, pc.GoodEvil);
+        Assert.Equal(1, ForkTemplates.Remove(w, pc, "Angel"));
+        Assert.Equal(50, pc.GoodEvil);
     }
 }

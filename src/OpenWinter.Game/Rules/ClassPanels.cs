@@ -82,7 +82,7 @@ public static partial class ClassPanels
     /// <summary>Every class that has a panel; each returns null for a character it has nothing to show.</summary>
     public static readonly List<Source> Sources =
     [
-        Dragonkith, Incantatrix, SuddenMetamagic, WarChanter, ExoticWeaponMaster, BearWarrior, Elocater, Kensai,
+        Dragonkith, Incantatrix, SuddenMetamagic, WarChanter, ExoticWeaponMaster, BearWarrior, Lycanthrope, Elocater, Kensai,
         SacredExorcist, RainbowServant, DispassionateWatcher, SavantAboleth, Spellthief, Soulknife, Soulbow, HunterOfTheDead, OccultSlayer, DragonAscendant, Hierophant, Prc35, Switches, StackedLevels,
     ];
 
@@ -92,7 +92,7 @@ public static partial class ClassPanels
     /// </summary>
     public static readonly string[] CoveredClasses =
     [
-        "Dragonkith", "Incantatrix", "War Chanter", "Exotic Weapon Master", "Bear Warrior", "Elocater", "Kensai", "Sacred Exorcist",
+        "Dragonkith", "Incantatrix", "War Chanter", "Exotic Weapon Master", "Bear Warrior", "Lycanthropy", "Elocater", "Kensai", "Sacred Exorcist",
         "Rainbow Servant", "Dispassionate Watcher", "Savant Aboleth", "Spellthief", "Soulknife", "Soulbow", "Hunter of the Dead",
         "Occult Slayer", "Dragon Ascendant", "Arcane Hierophant", "Invisible Blade", "Man-at-Arms", "Elemental Savant (earth)",
         "Rimefire Witch", "Illithid Slayer", "Anti-Paladin", "Streetfighter", "Bowman", "Blood Archer", "Alaghar", "Vigilant",

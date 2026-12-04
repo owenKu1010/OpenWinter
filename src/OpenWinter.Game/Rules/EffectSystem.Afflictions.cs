@@ -42,7 +42,7 @@ public sealed partial class EffectSystem
         if (row < 0 || row >= table.RowCount) return false;
         // A poisoned creature can't be poisoned again, nor a diseased one diseased.
         if (c.Effects.Any(x => x.Type == e.Type && !x.Hidden)) return false;
-        int dc = table.GetInt(row, poison ? "Save_DC" : "First_Save", 10);
+        int dc = !poison && e.Ints[5] > 0 ? e.Ints[5] : table.GetInt(row, poison ? "Save_DC" : "First_Save", 10);
         int saveType = poison ? NwRules.SaveTypePoison : NwRules.SaveTypeDisease;
         if (CreatureRules.RollSave(_world, c, NwRules.SaveFort, dc, saveType, _world.Get(e.Creator), Dice) != CreatureRules.SaveFailed) return false;
         if (!poison)
@@ -115,7 +115,7 @@ public sealed partial class EffectSystem
         bool incubating = e.Ints[2] == 0;
         e.Ints[2] = 1;
         ScheduleDisease(e, clock.TotalMs + 24 * clock.HourMs);
-        int dc = table.GetInt(row, "Subs_Save", table.GetInt(row, "First_Save", 10));
+        int dc = e.Ints[5] > 0 ? e.Ints[5] : table.GetInt(row, "Subs_Save", table.GetInt(row, "First_Save", 10));
         if (CreatureRules.RollSave(_world, c, NwRules.SaveFort, dc, NwRules.SaveTypeDisease, _world.Get(e.Creator), Dice) != CreatureRules.SaveFailed)
         {
             // The second successful save cures it (a failure in between doesn't start the count over).
