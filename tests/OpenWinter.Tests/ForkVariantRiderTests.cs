@@ -26,7 +26,8 @@ public class ForkVariantRiderTests
         Set(ForkVariants.VariantTable,
             "    Label Name Desc Class Kind Replaces Gives Races Excludes System Level Align Max Domain TrapSense Companion LeaveOnSave FoeStep FoeBoost FoeSkills CompanionRow ReplaceSpells PickTable PickGroup PickCount PickFree CompanionList FoeEvery FoeTypes\n" +
             $"0   Rider **** **** {cls} ALT PLAIN **** **** **** **** 0 **** 0 **** 2 4:2+1;3:1 1 3 1 7 2 {replace} vpicks Rider 2 1 1;2 3 {CombatK.FavoredEnemies.First(f => f.Race == 1).Feat}\n" +
-            $"1   Plain **** **** {cls} ALT PLAIN **** **** **** **** 0 **** 0 **** **** **** **** **** **** **** **** **** **** **** **** **** **** **** ****\n");
+            $"1   Plain **** **** {cls} ALT PLAIN **** **** **** **** 0 **** 0 **** **** **** **** **** **** **** **** **** **** **** **** **** **** **** ****\n" +
+            $"2   Listed **** **** {cls} ALT PLAIN **** **** **** **** 0 **** 0 **** **** **** **** **** **** **** **** **** **** **** **** **** 1;2 **** ****\n");
         Set("vpicks", "    Label FeatIndex GrantedOnLevel\n0   A 0 0\n1   B 1 1\n2   C 2 1\n");
         rm.AddFirst(src);
         rm.ClearCaches();
@@ -168,5 +169,19 @@ public class ForkVariantRiderTests
         Assert.Contains(plan.Errors, e => e.Message == "Its variant fixes the animal companion.");
         c.Locals.Strings[ForkVariants.Local + Druid] = "Plain";
         Assert.Empty(ProgressionRules.Plan(w, c, new LevelChoice { Class = Druid, Companion = 1 }, player: false, checkVariables: false).CompanionList);
+    }
+
+    [DataFact]
+    public void AVariantsCompanionListLimitsThePickInALevelUp()
+    {
+        const int Druid = 3;
+        var (w, c) = Make(cls: Druid);
+        c.Locals.Strings[ForkVariants.Local + Druid] = "Listed";
+        var bad = ProgressionRules.Plan(w, c, new LevelChoice { Class = Druid, Companion = 0 }, player: false, checkVariables: false);
+        Assert.True(bad.PickCompanion);
+        Assert.Contains(bad.Errors, e => e.Message == "Its variant limits the animal companion to a few kinds.");
+        Assert.All(bad.CompanionList, k => Assert.Contains(k, new[] { 1, 2 }));
+        var ok = ProgressionRules.Plan(w, c, new LevelChoice { Class = Druid, Companion = 1 }, player: false, checkVariables: false);
+        Assert.DoesNotContain(ok.Errors, e => e.Message == "Its variant limits the animal companion to a few kinds.");
     }
 }
