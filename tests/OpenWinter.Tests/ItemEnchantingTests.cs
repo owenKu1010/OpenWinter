@@ -1,5 +1,7 @@
 using OpenWinter.Aurora.Resources;
 using OpenWinter.Game;
+using OpenWinter.Game.Areas;
+using OpenWinter.Game.Inventory;
 using OpenWinter.Game.Objects;
 using OpenWinter.Game.Rules;
 using OpenWinter.Game.Scripting;
@@ -157,5 +159,65 @@ public class ItemEnchantingTests
         Assert.Equal(33, rods.Count);
         Assert.All(rods, r => Assert.Equal(r.Row, rods.IndexOf(r)));
         Assert.Contains(rods, r => r.Feats.Length > 0);
+    }
+
+    static Creature Maker(World w)
+    {
+        var maker = new Creature();
+        w.Register(maker);
+        var area = new Area(); w.Register(area); w.Areas.Add(area);
+        w.AddToArea(maker, area, new System.Numerics.Vector3(10, 10, 0), 0, exact: true, enterEvent: false);
+        return maker;
+    }
+
+    [Fact]
+    public void AFinishedStaffHasItsSpellsAndFiftyCharges()
+    {
+        var w = Make();
+        var maker = Maker(w);
+        var j = new ItemCreationJobs.Job { Maker = maker.Id, Kind = (int)CraftKind.Staff, CasterLevel = 8, Resref = StaffMaking.Blueprint, Props = "58:6;59:5" };
+        StaffMaking.Finish(w, maker, j);
+        var staff = w.Inventory.AllItems(maker).Single(i => i.BaseItem == StaffMaking.StaffBase);
+        Assert.Equal(50, staff.Charges);
+        Assert.Equal(2, staff.Properties.Count);
+        Assert.All(staff.Properties, p => Assert.Equal(ItemRules.PropCastSpell, p.Type));
+    }
+
+    [Fact]
+    public void AFinishedRodRemembersItsRow()
+    {
+        var w = Make();
+        var maker = Maker(w);
+        var rod = RodMaking.All(w)[1];
+        RodMaking.Finish(w, maker, new ItemCreationJobs.Job { Maker = maker.Id, Kind = (int)CraftKind.Rod, CasterLevel = 17, Resref = RodMaking.Blueprint, Props = rod.Props, Spell = rod.Row });
+        var made = w.Inventory.AllItems(maker).Single(i => i.BaseItem == RodMaking.RodBase);
+        Assert.Equal(rod.Row + 1, ForkRods.RowOf(made) + 1);
+        Assert.NotEmpty(made.Properties);
+    }
+
+    [Fact]
+    public void AGolemBlueprintsAllSpawnBesideTheMaker()
+    {
+        var w = Make();
+        var maker = Maker(w);
+        foreach (var k in ConstructMaking.Table)
+        {
+            int before = maker.Area!.Objects.OfType<Creature>().Count();
+            ConstructMaking.Finish(w, maker, new ItemCreationJobs.Job { Maker = maker.Id, Kind = (int)CraftKind.Construct, Resref = k.Blueprint });
+            Assert.True(maker.Area.Objects.OfType<Creature>().Count() > before, k.Key);
+        }
+    }
+
+    [Fact]
+    public void AnEnchantWorkFinishesOnTheItemAndUnlocksIt()
+    {
+        var w = Make();
+        var maker = Maker(w);
+        var sword = Thing(w, Longsword);
+        ForkItemLock.Set(w, sword, true);
+        var j = new ItemCreationJobs.Job { Maker = maker.Id, Kind = (int)CraftKind.ArmsArmor, CasterLevel = 5, Item = sword.Id, Props = "6,0,2,1,255,0", MasterworkRow = ItemEnchanting.MasterworkRow(w) };
+        ItemEnchanting.Finish(w, maker, j);
+        Assert.False(ForkItemLock.Locked(sword));
+        Assert.Contains(sword.Properties, p => p.Type == IpEnhancement);
     }
 }
