@@ -105,14 +105,37 @@ public static class ForkLanguages
     }
 
     public static bool Missing(World w, Creature c, int language) =>
-        Tabletop(w) && (uint)language < MaxLanguages && !HasLearnt(c, language);
+        Tabletop(w) && (uint)language < MaxLanguages && !HasLearnt(c, language) && !FeatGives(w, c, language);
+
+    /// <summary>
+    /// fork_feat_lang.2da (Feat, Language; request 393, E54), tabletop rules only: a feat that lets its owner speak a language (a
+    /// fork_language row) without learning it. A feat may have several rows.
+    /// </summary>
+    public const string FeatTable = "fork_feat_lang";
+
+    /// <summary>The fork_language rows the creature's feats give it.</summary>
+    public static List<int> FeatRows(World w, Creature c)
+    {
+        var rows = new List<int>();
+        if (!Tabletop(w)) return rows;
+        var t = w.Resources.TwoDA(FeatTable);
+        for (int i = 0; i < t.RowCount; i++)
+            if (t.GetInt(i, "Language", -1) is >= 0 and var language && language < MaxLanguages
+                && CreatureRules.HasFeat(w, c, t.GetInt(i, "Feat", -1), ignoreUses: true)) rows.Add(language);
+        return rows;
+    }
+
+    static bool FeatGives(World w, Creature c, int language) => FeatRows(w, c).Contains(language);
+
+    /// <summary>The languages the creature has learnt or its feats give.</summary>
+    static bool Has(World w, Creature c, int language) => HasLearnt(c, language) || FeatGives(w, c, language);
 
     /// <summary>LANGPICK: of the languages in the bit mask, at least <paramref name="count"/> must be known.</summary>
     public static bool TooFew(World w, Creature c, int among, int count) => TooFew(w, c, Among(among), count);
 
     /// <summary>LANGPICK: of the listed languages, at least <paramref name="count"/> must be known.</summary>
     public static bool TooFew(World w, Creature c, IReadOnlyList<int> among, int count) =>
-        Tabletop(w) && among.Count(l => HasLearnt(c, l)) < count;
+        Tabletop(w) && among.Count(l => Has(w, c, l)) < count;
 
     static List<int> Among(int bits) => Enumerable.Range(0, PerLocal).Where(b => (bits & (1 << b)) != 0).ToList();
 
@@ -233,6 +256,7 @@ public static class ForkLanguages
     {
         if (!Tabletop(w)) return new(Enumerable.Range(0, Math.Min(w.Resources.TwoDA("fork_language").RowCount, MaxLanguages)));
         var own = Learnt(c);
+        own.UnionWith(FeatRows(w, c));
         if (c.IsPC) return own;
         SortedSet<int> With(IEnumerable<int> more) { own.UnionWith(more); return own; }
         // A psicrystal speaks its master's (接口 268), so its telepathic speech has a language to go with.

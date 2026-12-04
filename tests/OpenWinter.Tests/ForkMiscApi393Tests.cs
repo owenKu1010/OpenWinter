@@ -22,6 +22,7 @@ public class ForkMiscApi393Tests
         var source = new MemorySource("test " + name);
         source.Set(ResKey.Of(name, ResType.TwoDA), System.Text.Encoding.ASCII.GetBytes("2DA V2.0\r\n\r\n" + text.Replace("\n", "\r\n")));
         s.W.Resources.AddFirst(source);
+        s.W.Resources.ClearCaches();
     }
 
     static void Swing(Scene s, Creature foe)
@@ -101,5 +102,24 @@ public class ForkMiscApi393Tests
         foe.Plot = false;
         s.Classic();
         Assert.Equal(plain, Hit(false).Total);
+    }
+
+    // ------------------------------------------------------------------ E82
+
+    [DataFact]
+    public void AFeatGivesHitPointsForEachLevelUnderTheTabletopRulesOnly()
+    {
+        using var s = new Scene();
+        Table(s, "fork_feat_hp", "   Feat PerLevel Class\n0  9504 2 ****\n1  9505 3 4\n2  9506 5 99");
+        s.Pc.Classes.First().Level = 4;
+        int levels = s.Pc.TotalLevel;
+        int plain = CreatureRules.HitPointBonus(s.W, s.Pc);
+        s.Pc.Feats.Add(9504);
+        s.Pc.Feats.Add(9506);                                                              // a class it has no levels of: nothing
+        Assert.Equal(plain + 2 * levels, CreatureRules.HitPointBonus(s.W, s.Pc));
+        s.Pc.Feats.Add(9505);
+        Assert.Equal(plain + 2 * levels + 3 * CreatureRules.ClassLevel(s.Pc, 4), CreatureRules.HitPointBonus(s.W, s.Pc));
+        s.Classic();
+        Assert.Equal(plain, CreatureRules.HitPointBonus(s.W, s.Pc));
     }
 }
