@@ -994,6 +994,7 @@ public class ForkCombatApiTests
     {
         using var s = new Scene();
         var foe = s.Foe(2f, 0);
+        s.Pc.Feats.Add(45);                                                                    // martial weapon proficiency: it can be wielded again
         var sword = s.Give(s.Pc, EquipSlot.RightHand, s.Make(Longsword));
         Assert.Equal(CombatSystem.DanceNoWeapon, s.Combat.StartDance(s.Pc));                  // an ordinary sword
         sword.Locals.Ints[CombatSystem.DancingLocal] = 1;
@@ -1010,7 +1011,7 @@ public class ForkCombatApiTests
         Assert.False(CombatSystem.Dancing(s.Pc));
         Assert.True(HitPoints.Current(foe) < hp);                                             // it struck
         Assert.Equal(s.Pc.Id, sword.Possessor);                                               // it is with its owner again
-        Assert.True(s.Pc.Equipment.ContainsValue(sword) || s.Pc.Inventory.Contains(sword));   // back in the hand, or the pack where the scene's test creature can't equip it
+        Assert.Equal(sword, s.Pc.Equipment.GetValueOrDefault(EquipSlot.RightHand));          // and flew back into the hand
     }
 
     [DataFact]
