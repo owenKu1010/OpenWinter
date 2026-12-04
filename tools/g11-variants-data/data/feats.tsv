@@ -1,0 +1,158 @@
+Feat	English	Chinese	Prerequisite	Kind	UsesPerDay	SpellNeeded
+28480	Kobold Spear Focus	狗头人矛专攻	狗头人战士替换等级	HIT		
+28481	Kobold Constitution Improvement	狗头人体质提升	狗头人战士替换等级	ABILITY		
+28482	Kobold Strength Improvement	狗头人力量提升	狗头人战士替换等级	ABILITY		
+28483	Kobold Quick Retreat	狗头人快速撤退	狗头人游荡者替换等级	SPEED		
+28484	Kobold Trap Insight I	狗头人灵机寻阱 I	狗头人游荡者替换等级	SKILL		
+28485	Kobold Trap Insight II	狗头人灵机寻阱 II	狗头人游荡者替换等级	SKILL		
+28486	Kobold Trap Insight III	狗头人灵机寻阱 III	狗头人游荡者替换等级	SKILL		
+28498	Axe Focus	斧头专攻	石之族裔矮人战士替换等级	HIT		
+28500	Blade Focus	剑刃专攻	天命族裔半精灵战士替换等级	HIT		
+28504	Stone Foe	石之宿敌	石之族裔矮人战士替换等级	FOE		
+28558	Underfoot Stride	地下步伐	龙之族裔狗头人游侠替换等级	TERRAIN		
+28503	Wind Affinity	风之认同	枭人牧师替换等级	SKILL		
+28505	Dragon Smite	斩龙之击	巴哈姆特的祝福（龙裔圣武士替换等级）	FOE		
+28506	Draconic Lore	龙之逸闻知识	龙血亚种诗人替换等级	SKILL		
+28507	Draconic Heritage	龙之血脉	龙血亚种术士替换等级	SKILL		
+28508	Heavy Armor Training	重甲训练	矮人战士替换等级	SKILL		
+28509	Prayerful Meditation	虔诚冥想	武僧替换等级	SAVE		
+28510	Mountain Stoutness	山岭气概	歌利亚游荡者替换等级	SAVE		
+28511	Small Stature	大小不重要	半身人武僧替换等级	GRAPPLE		
+28512	Domain Granted Power	领域之力	法师替换等级	GRANT		
+28515	Sense Dragonblood	侦测龙血	龙裔圣武士替换等级	SPELL		
+28516	Lucky Rogue	盗贼的幸运	半身人游荡者替换等级	SAVE		
+28517	Boar Totem Rage	野猪图腾狂暴	图腾野蛮人替换等级	REDUCTION		
+28518	Durable Monk	耐打武僧	武僧替换等级	REDUCTION		
+28519	Berserker Strength	狂战士之力	野蛮人替换等级	REDUCTION		
+28520	Aligned Strike	阵营之击	战士替换等级	REDUCTION		
+28521	Holy Strike	神圣打击	武僧替换等级	REDUCTION		
+28522	Arcane Earthbond	奥术大地连结	矮人术士替换等级	REDUCTION		
+28523	Rock Skin	岩石皮肤	歌利亚野蛮人替换等级	REDUCTION		
+28524	Earth Companion	大地伴侣	歌利亚德鲁伊替换等级	RESIST		
+28525	Disrupting Attack	扰乱攻击	游荡者替换等级	SCRIPT		
+28526	Penetrating Attack	穿透攻击	游荡者替换等级	SCRIPT		
+28527	Divine Companion	神圣伙伴	术士替换等级	CREATURE		
+28528	Aura of Awe	敬畏灵光	半兽人圣武士替换等级	SAVE		
+28529	Dragonscale Husk	龙鳞甲	重甲职业替换等级	RESIST		
+28530	Uncanny Bravery	英勇过人	野蛮人替换等级	SAVE		
+28531	Wasteland Familiar	废土魔宠	术士／法师替换等级	CREATURE		
+28532	Aquatic Familiar	水生魔宠	术士／法师替换等级	CREATURE		
+28533	Polar Familiar	极地魔宠	术士／法师替换等级	CREATURE		
+28513	Abjurer Energy Ward	防护专精：能量守护	防护专精法师替换等级	DAILY	1	NEED
+28534	Abjurer Protective Aura	防护专精：保护灵光	防护专精法师替换等级	DAILY	cl/5	NEED
+28535	Diviner Foreknowledge	预言专精：预知	预言专精法师替换等级	DAILY	cl/5+1	NEED
+28536	Enchanter Lasting Charm	惑控专精：持久惑控	惑控专精法师替换等级	DAILY	cl/2	NEED
+28537	Evoker Energy Substitution	塑能专精：能量转化	塑能专精法师替换等级	DAILY	cl/5	NEED
+28538	Evoker Overcome Resistance	塑能专精：克服抗力	塑能专精法师替换等级	DAILY	cl/2	NEED
+28539	Transmuter Augment Attribute	变化专精：提升属性	变化专精法师替换等级	DAILY	cl/5+1	NEED
+28540	Transmuter Spell Swap	变化专精：转换记忆	变化专精法师替换等级	DAILY	1	NEED
+28541	Lore Song	学识之歌	诗人替换等级	DAILY	cl/2	NEED
+28542	Metamagic Specialist	超魔专家	术士替换等级	DAILY	3+int	NEED
+28543	Intuitive Magic	直觉魔法	法师替换等级	DAILY	int	NEED
+28544	Animate Object	城市之魂：活化物品	德鲁伊替换等级	DAILY	1	NEED
+28514	AuraOfEvil	邪恶灵光	杀戮圣武士职业能力	超自然	0	NEED
+28545	AuraOfResolve	决心圣光	自由圣武士职业能力	超自然	0	NEED
+28546	GnomeCantripTable	侏儒戏法入表	侏儒诗人替换 1 级戏法	标志	0	NEED
+28547	GnomeIllusionTable	侏儒幻术入表	侏儒诗人替换 4 级已知法术	标志	0	NEED
+28548	GnomeRangerSpells	侏儒游侠法术	侏儒游侠替换 2/4 环法术	标志	0	NEED
+28549	HalfElfDiplomacySpells	外交之秘法术	半精灵诗人替换 4 级已知法术	标志	0	NEED
+28550	HalfElfStreetMagic	街头魔法	半精灵巡林客替换法术表	标志	0	NEED
+28551	RaptoranWindTable	风之魔法入表	枭人术士替换 5 级 2 环已知法术	标志	0	NEED
+28552	AuraOfLiberty	自由灵光	精灵圣武士替换勇气灵光	超自然	0	NEED
+28553	Sandwalker	沙行者	德鲁伊／巡林客替换等级奖励	超自然	0	NEED
+28554	HeatEndurance	高温耐力	焦土险境替换等级奖励	特异	0	NEED
+28555	UrbanTracking	城市追踪	城市巡林客替换等级奖励	特异	0	NEED
+28556	WarriorCourage	战斗勇气	牧师战斗变体替换驱散不死	超自然	0	NEED
+28557	DraconicInvocation	龙火邪术	龙之萨满5级替换龙之光环；邪术类法术，随意施放	超自然	0	NEED
+28487	Sub_DwarfSorcerer_L1	奧術大地連結	种族替换等级职业特性（见 fork_variant SubDwarfSorcererL1）	supernatural		NEED
+28488	Sub_GoliathBarbarian_L7	岩石皮膚	种族替换等级职业特性（见 fork_variant SubGoliathBarbarianL7）	supernatural		NEED
+28489	Sub_HalfElfFighter_L2	短刃	种族替换等级职业特性（见 fork_variant SubHalfElfFighterL2）	supernatural		NEED
+28490	Sub_HalfOrcBarbarian_L5	洞察狂暴	种族替换等级职业特性（见 fork_variant SubHalfOrcBarbarianL5）	supernatural		NEED
+28491	Sub_HalflingMonk_L1	散兵戰術	种族替换等级职业特性（见 fork_variant SubHalflingMonkL1）	supernatural		NEED
+28492	Sub_RaptoranFighter_L8	快速飛行	种族替换等级职业特性（见 fork_variant SubRaptoranFighterL8）	supernatural		NEED
+28493	Sub_KoboldRogue_L1	靈機尋阱	种族替换等级职业特性（见 fork_variant SubKoboldRogueL1）	supernatural		NEED
+28494	Sub_SkarnMonk_L1	棘刺攻擊(EX)	种族替换等级职业特性（见 fork_variant SubSkarnMonkL1）	supernatural		NEED
+28495	Sub_DragonbornPaladin_L1	侦測龍血	种族替换等级职业特性（见 fork_variant SubDragonbornPaladinL1）	supernatural		NEED
+28496	Sub_ElfWizard_L1	通才魔法	种族替换等级职业特性（见 fork_variant SubElfWizardL1）	supernatural		NEED
+28497	Sub_HalflingRogue_L3	盜賊的幸運	种族替换等级职业特性（见 fork_variant SubHalflingRogueL3）	supernatural		NEED
+28499	Sub_GoliathRogue_L3	野性感知	种族替换等级职业特性（见 fork_variant SubGoliathRogueL3）	supernatural		NEED
+28501	Sub_GoliathBarbarian_L1	山嶺狂暴	种族替换等级职业特性（见 fork_variant SubGoliathBarbarianL1）	supernatural		NEED
+28502	Sub_HalfOrcPaladin_L1	正義之怒	种族替换等级职业特性（见 fork_variant SubHalfOrcPaladinL1）	supernatural		NEED
+28559	Sub_RilkanRogue_L1	強化夾擊(EX)	种族替换等级职业特性（见 fork_variant SubRilkanRogueL1）	supernatural		NEED
+28560	SubDwarfClericL1	打擊巨人	种族替换等级职业特性（见 fork_variant SubDwarfClericL1）	supernatural		
+28561	SubDwarfClericL4	重錘專家	种族替换等级职业特性（见 fork_variant SubDwarfClericL4）	supernatural		
+28562	SubDwarfClericL8	大地法力	种族替换等级职业特性（见 fork_variant SubDwarfClericL8）	supernatural		
+28563	SubDwarfSorcererL5	岩石之力	种族替换等级职业特性（见 fork_variant SubDwarfSorcererL5）	supernatural		
+28564	SubDwarfSorcererL9	大地冥想	种族替换等级职业特性（见 fork_variant SubDwarfSorcererL9）	supernatural		
+28565	SubGoliathBarbarianL5	護命	种族替换等级职业特性（见 fork_variant SubGoliathBarbarianL5）	supernatural		
+28566	SubGoliathDruidL1	元素鏈接	种族替换等级职业特性（见 fork_variant SubGoliathDruidL1）	supernatural		
+28567	SubGoliathDruidL6	大地伴侶	种族替换等级职业特性（见 fork_variant SubGoliathDruidL6）	supernatural		
+28568	SubGoliathDruidL12	野性變身(地系)	种族替换等级职业特性（见 fork_variant SubGoliathDruidL12）	supernatural		
+28569	SubGoliathRogueL8	護命	种族替换等级职业特性（见 fork_variant SubGoliathRogueL8）	supernatural		
+28570	SubGnomeBardL1	侏儒戲法	种族替换等级职业特性（见 fork_variant SubGnomeBardL1）	supernatural		
+28571	SubGnomeBardL1_2	反制恐懼	种族替换等级职业特性（见 fork_variant SubGnomeBardL1_2）	supernatural		
+28572	SubGnomeBardL3	激發叛逆	种族替换等级职业特性（见 fork_variant SubGnomeBardL3）	supernatural		
+28573	SubGnomeBardL6	幽靈之歌	种族替换等级职业特性（见 fork_variant SubGnomeBardL6）	supernatural		
+28574	SubGnomeBardL11	詩人詭計	种族替换等级职业特性（见 fork_variant SubGnomeBardL11）	supernatural		
+28575	SubGnomeWizardL1	侏儒幻術	种族替换等级职业特性（见 fork_variant SubGnomeWizardL1）	supernatural		
+28576	SubGnomeWizardL5	延時幻術	种族替换等级职业特性（见 fork_variant SubGnomeWizardL5）	supernatural		
+28577	SubGnomeWizardL10	狡詐幻術	种族替换等级职业特性（见 fork_variant SubGnomeWizardL10）	supernatural		
+28578	SubGnomeRangerL4	掘穴動物夥伴	种族替换等级职业特性（见 fork_variant SubGnomeRangerL4）	supernatural		
+28579	SubGnomeRangerL8	侏儒遊俠法術	种族替换等级职业特性（见 fork_variant SubGnomeRangerL8）	supernatural		
+28580	SubHalfElfBardL1	安撫之聲	种族替换等级职业特性（见 fork_variant SubHalfElfBardL1）	supernatural		
+28581	SubHalfElfBardL6	命令	种族替换等级职业特性（见 fork_variant SubHalfElfBardL6）	supernatural		
+28582	SubHalfElfBardL8	外交之秘	种族替换等级职业特性（见 fork_variant SubHalfElfBardL8）	supernatural		
+28583	SubHalfElfFighterL6	困惑嘲弄	种族替换等级职业特性（见 fork_variant SubHalfElfFighterL6）	supernatural		
+28584	SubHalfElfRangerL1	都市追蹤	种族替换等级职业特性（见 fork_variant SubHalfElfRangerL1）	supernatural		
+28585	SubHalfElfRangerL4	街頭魔法	种族替换等级职业特性（见 fork_variant SubHalfElfRangerL4）	supernatural		
+28586	SubHalfElfRangerL13	技能精純	种族替换等级职业特性（见 fork_variant SubHalfElfRangerL13）	supernatural		
+28587	SubHalfOrcBarbarianL2	魯莽重複	种族替换等级职业特性（见 fork_variant SubHalfOrcBarbarianL2）	supernatural		
+28588	SubHalfOrcBarbarianL7	雙手打擊	种族替换等级职业特性（见 fork_variant SubHalfOrcBarbarianL7）	supernatural		
+28589	SubHalfOrcDruidL1	健壯動物夥伴	种族替换等级职业特性（见 fork_variant SubHalfOrcDruidL1）	supernatural		
+28590	SubHalfOrcDruidL4	威嚇動物	种族替换等级职业特性（见 fork_variant SubHalfOrcDruidL4）	supernatural		
+28591	SubHalfOrcDruidL6	強化自然盟友	种族替换等级职业特性（见 fork_variant SubHalfOrcDruidL6）	supernatural		
+28592	SubHalfOrcPaladinL3	敬畏靈光	种族替换等级职业特性（见 fork_variant SubHalfOrcPaladinL3）	supernatural		
+28593	SubHalfOrcPaladinL6	移除疲勞	种族替换等级职业特性（见 fork_variant SubHalfOrcPaladinL6）	supernatural		
+28594	SubElfPaladinL1	遠程破邪斬	种族替换等级职业特性（见 fork_variant SubElfPaladinL1）	supernatural		
+28595	SubElfPaladinL5	獨角獸坐騎	种族替换等级职业特性（见 fork_variant SubElfPaladinL5）	supernatural		
+28596	SubElfRangerL4	精靈獵犬伙伴	种族替换等级职业特性（见 fork_variant SubElfRangerL4）	supernatural		
+28597	SubElfRangerL10	強心殺手	种族替换等级职业特性（见 fork_variant SubElfRangerL10）	supernatural		
+28598	SubElfWizardL3	自然連結	种族替换等级职业特性（见 fork_variant SubElfWizardL3）	supernatural		
+28599	SubElfWizardL5	額外專長	种族替换等级职业特性（见 fork_variant SubElfWizardL5）	supernatural		
+28600	SubHalflingDruidL1	自發施法	种族替换等级职业特性（见 fork_variant SubHalflingDruidL1）	supernatural		
+28601	SubHalflingDruidL1_2	強化連結	种族替换等级职业特性（见 fork_variant SubHalflingDruidL1_2）	supernatural		
+28602	SubHalflingDruidL5	小型野性變身	种族替换等级职业特性（见 fork_variant SubHalflingDruidL5）	supernatural		
+28603	SubHalflingDruidL13	偽裝	种族替换等级职业特性（见 fork_variant SubHalflingDruidL13）	supernatural		
+28604	SubHalflingMonkL2	獎勵專長	种族替换等级职业特性（见 fork_variant SubHalflingMonkL2）	supernatural		
+28605	SubHalflingRogueL1	遠程偷襲	种族替换等级职业特性（见 fork_variant SubHalflingRogueL1）	supernatural		
+28606	SubHalflingRogueL10	狙擊精通	种族替换等级职业特性（见 fork_variant SubHalflingRogueL10）	supernatural		
+28607	SubRaptoranClericL1	氣精通	种族替换等级职业特性（见 fork_variant SubRaptoranClericL1）	supernatural		
+28608	SubRaptoranClericL1_2	風之認同	种族替换等级职业特性（见 fork_variant SubRaptoranClericL1_2）	supernatural		
+28609	SubRaptoranClericL3	氣召喚天賦	种族替换等级职业特性（见 fork_variant SubRaptoranClericL3）	supernatural		
+28610	SubRaptoranClericL7	開啟風門	种族替换等级职业特性（见 fork_variant SubRaptoranClericL7）	supernatural		
+28611	SubRaptoranFighterL1	負重飛行	种族替换等级职业特性（见 fork_variant SubRaptoranFighterL1）	supernatural		
+28612	SubRaptoranFighterL4	空中打擊	种族替换等级职业特性（见 fork_variant SubRaptoranFighterL4）	supernatural		
+28613	SubRaptoranSorcererL1	風之魔法	种族替换等级职业特性（见 fork_variant SubRaptoranSorcererL1）	supernatural		
+28614	SubRaptoranSorcererL1_2	元素魔寵	种族替换等级职业特性（见 fork_variant SubRaptoranSorcererL1_2）	supernatural		
+28615	SubRaptoranSorcererL5	命令風力	种族替换等级职业特性（见 fork_variant SubRaptoranSorcererL5）	supernatural		
+28616	SubRaptoranSorcererL11	飛行法術	种族替换等级职业特性（见 fork_variant SubRaptoranSorcererL11）	supernatural		
+28617	SubSpellscaleBardL3	提振奧術	种族替换等级职业特性（见 fork_variant SubSpellscaleBardL3）	supernatural		
+28618	SubSpellscaleBardL6	優異暗示	种族替换等级职业特性（见 fork_variant SubSpellscaleBardL6）	supernatural		
+28619	SubKoboldRangerL4	兇暴鼬夥伴	种族替换等级职业特性（见 fork_variant SubKoboldRangerL4）	supernatural		
+28620	SubDragonbloodSorcererL4	類法術能力	种族替换等级职业特性（见 fork_variant SubDragonbloodSorcererL4）	supernatural		
+28621	SubDragonbloodSorcererL7	額外已知法術	种族替换等级职业特性（见 fork_variant SubDragonbloodSorcererL7）	supernatural		
+28622	SubDragonbloodClericL1	驅散能量	种族替换等级职业特性（见 fork_variant SubDragonbloodClericL1）	supernatural		
+28623	SubDragonbloodClericL5	能量障壁	种族替换等级职业特性（见 fork_variant SubDragonbloodClericL5）	supernatural		
+28624	SubDragonbloodClericL9	能量支持	种族替换等级职业特性（见 fork_variant SubDragonbloodClericL9）	supernatural		
+28625	SubDragonbornPaladinL5	無畏特殊坐騎	种族替换等级职业特性（见 fork_variant SubDragonbornPaladinL5）	supernatural		
+28626	SubAzurinClericL1	引導魂能(Su)	种族替换等级职业特性（见 fork_variant SubAzurinClericL1）	supernatural		
+28627	SubAzurinClericL4	魂觸武器(Su)	种族替换等级职业特性（见 fork_variant SubAzurinClericL4）	supernatural		
+28628	SubAzurinClericL9	分配魂能(Su)	种族替换等级职业特性（见 fork_variant SubAzurinClericL9）	supernatural		
+28629	SubDusklingBarbarianL1	魂能之速(Su)	种族替换等级职业特性（见 fork_variant SubDusklingBarbarianL1）	supernatural		
+28630	SubDusklingBarbarianL7	魂能防禦(Su)	种族替换等级职业特性（见 fork_variant SubDusklingBarbarianL7）	supernatural		
+28631	SubDusklingBarbarianL11	魂能狂暴(Su)	种族替换等级职业特性（见 fork_variant SubDusklingBarbarianL11）	supernatural		
+28632	SubRilkanRogueL3	逸聞知識(EX)	种族替换等级职业特性（见 fork_variant SubRilkanRogueL3）	supernatural		
+28633	SubRilkanRogueL3_2	獎勵專長	种族替换等级职业特性（见 fork_variant SubRilkanRogueL3_2）	supernatural		
+28634	SubRilkanRogueL10	幸運反射(EX)	种族替换等级职业特性（见 fork_variant SubRilkanRogueL10）	supernatural		
+28635	SubSkarnMonkL5	防禦洞察(Su)	种族替换等级职业特性（见 fork_variant SubSkarnMonkL5）	supernatural		
+28636	SubSkarnMonkL10	塑魂(Su)	种族替换等级职业特性（见 fork_variant SubSkarnMonkL10）	supernatural		

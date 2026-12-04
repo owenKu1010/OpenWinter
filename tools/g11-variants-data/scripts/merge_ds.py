@@ -1,0 +1,99 @@
+"""合并我的正式 2da 与审过的 DS 草稿 -> merged/ 。只读输入。python -X utf8 -I -B merge_ds.py"""
+import os, re, sys
+HERE = os.path.dirname(os.path.abspath(__file__))
+DS = os.path.join(HERE, 'ds_out'); OUT = os.path.join(HERE, 'merged')
+os.makedirs(OUT, exist_ok=True)
+FIX = {('DraconicHeritage', 'SkillAdd'): '16',
+       # 种族替换等级的生命骰以种族书为准（清点-B 第 8 栏），DS 填成了职业骰
+       # DS 第五輪留空的种族行（空＝任何种族都能选，错）：法鳞、歌利亚、龙血
+       ('DraconicLore', 'Races'): '265', ('MountainStoutness', 'Races'): '55', ('DraconicHeritage', 'Races'): '266',
+       ('GnomeFoe', 'Hd'): '8', ('ElfFoe', 'Hd'): '6', ('KoboldFoe', 'Hd'): '8',
+       ('HeavyArmorTrainingDeep', 'Hd'): '12', ('MountainStoutness', 'Hd'): '8', ('SmallStature', 'Hd'): '6'}   # 19 是 UseMagicDevice，法术学是 16
+
+def rd(p):
+    if not os.path.exists(p): return None, []
+    L = [l.rstrip('\r\n') for l in open(p, encoding='utf-8') if l.strip()]
+    h = L[1].split(); rows = []
+    for l in L[2:]:
+        t = re.findall(r'"[^"]*"|\S+', l)
+        rows.append(t[1:])
+    return h, rows
+
+def wr(name, h, rows):
+    out = ['2DA V2.0', '', '  ' + ' '.join(h)]
+    for i, r in enumerate(rows):
+        out.append(' '.join([str(i)] + [x if x else '****' for x in r]))
+    open(os.path.join(OUT, name), 'w', encoding='utf-8', newline='\n').write('\n'.join(out) + '\n')
+
+def merge(name, key):
+    h1, r1 = rd(os.path.join(HERE, name + '.2da'))
+    h2, r2 = rd(os.path.join(DS, name + '.draft.2da'))
+    h = list(h1 or h2)
+    for c in (h2 or []):
+        if c not in h: h.append(c)
+    rows, seen = [], {}
+    for hh, rr in ((h1, r1), (h2, r2)):
+        for r in rr:
+            d = dict(zip(hh, r)); k = tuple(d.get(c) for c in key)
+            if k in seen:
+                if seen[k] != d: print('冲突', name, k)
+                continue
+            seen[k] = d
+            rows.append([d.get(c, '****') for c in h])
+    return h, rows
+
+h, rows = merge('fork_vslot', ('Class', 'Slot'))
+wr('fork_vslot.2da', h, rows)
+h, rows = merge('fork_variant', ('Label',))
+for r in rows:
+    for (lab, c), v in FIX.items():
+        if r[0] == lab: r[h.index(c)] = v
+wr('fork_variant.2da', h, rows)
+for n in ('fork_feat_hit', 'fork_feat_skill', 'fork_foe'):
+    h, rows = merge(n, ('Feat', 'BaseItems') if n == 'fork_feat_hit' else ('Feat', 'Race') if n == 'fork_foe' else ('Feat', 'Skill'))
+    wr(n + '.2da', h, rows)
+for n in ('fork_feat_ability', 'fork_feat_speed', 'fork_feat_terrain'):
+    h, r = rd(os.path.join(HERE, n + '.2da')); wr(n + '.2da', h, r)
+# 其余 DS 表原样带过来（只有 DS 有）
+for f in sorted(os.listdir(DS)):
+    m = re.fullmatch(r'(fork_.+|cls_.+)\.draft\.2da', f)
+    if m and m.group(1) not in ('fork_vslot', 'fork_variant', 'fork_feat_hit', 'fork_feat_skill', 'fork_foe'):
+        h, r = rd(os.path.join(DS, f)); wr(m.group(1) + '.2da', h, r)
+
+# ---- 第二轮抽查后的处理（DS 其他表语义不符，不交付；见 打包需求-G11.md）----
+BASEDIR = r'E:\Claude\Openwinter\專案資料\prc8-src\nwn\nwnprc\DocGen\trunk\base_nwn_files'
+def norm(x): return re.sub(r'[^a-z0-9]', '', x.lower())
+# fork_spelllist 的 Spell 必须是 spells.2da 行号，DS 写了标签：按标签查回行号
+hs, rs = rd(os.path.join(BASEDIR, 'spells.2da')); li = hs.index('Label')
+lab2row = {}
+for i, r in enumerate(rs):
+    lab2row.setdefault(norm(r[li]), i)
+h, rows = rd(os.path.join(OUT, 'fork_spelllist.2da')); si = h.index('Spell'); out = []; miss = []
+for r in rows:
+    k = norm(r[si])
+    if k in lab2row: r[si] = str(lab2row[k]); out.append(r)
+    else: miss.append(r[si])
+wr('fork_spelllist.2da', h, out)
+print('spelllist 行', len(out), '查不到的法术标签', miss)
+# 不交付：占位或语义不符（条件性加值被写成无条件、NEED／unsure 占位、类型对不上）
+for n in ('fork_aura', 'fork_companion', 'fork_form', 'fork_natac', 'fork_resist'):
+    f = os.path.join(OUT, n + '.2da')
+    if os.path.exists(f): os.replace(f, os.path.join(OUT, n + '.不交付.2da'))
+h, rows = rd(os.path.join(OUT, 'fork_feat_save.2da'))
+wr('fork_feat_save.2da', h, [r for r in rows if r[0] not in ('28509', '28510', '28490')])
+# 山岭气概：强韧 +4 是 fork_featbonus 的 FORT，不是 fork_feat_save 的豁免类型
+wr('fork_featbonus.2da', ['Feat', 'Kind', 'Amount'], [['28510', 'FORT', '4']])
+# 自发神术：已知法术「像术士一样」→ 直接用本模组术士的已知表
+hb, rb = rd(os.path.join(BASEDIR, 'cls_spkn_sorc.2da')); wr('cls_spkn_spontdiv.2da', hb, [r[:len(hb)] for r in rb])
+
+# 专长 tsv
+def tsv(p): return [l.rstrip('\r\n').split('\t') for l in open(p, encoding='utf-8') if l.strip()]
+mine = tsv(os.path.join(HERE, 'g11_feats.tsv')); ds = tsv(os.path.join(DS, 'feats.draft.tsv'))
+seen = {}; out = [ds[0]]
+for r in mine[1:] + ds[1:]:
+    if r[0] in seen: continue
+    r = [x.strip() for x in r]
+    if r[0].isdigit() and int(r[0]) >= 28560 and len(r) >= 7 and r[6] == 'NEED': r[6] = ''   # 仅标记专长，不需要法术
+    seen[r[0]] = 1; out.append(r + [''] * (len(ds[0]) - len(r)))
+open(os.path.join(OUT, 'feats.tsv'), 'w', encoding='utf-8', newline='\n').write('\n'.join('\t'.join(r) for r in out) + '\n')
+print('merged 完成：专长', len(out) - 1)
