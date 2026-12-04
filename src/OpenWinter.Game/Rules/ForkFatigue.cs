@@ -17,6 +17,8 @@ namespace OpenWinter.Game.Rules;
 public static class ForkFatigue
 {
     public const string Tag = "OW_FATIGUE", PrcFatigue = "PRCFatigue", PrcExhausted = "PRCExhausted";
+    /// <summary>Tag of the effect (Str/Dex -2) a rage leaves behind (fork_rage Fatigue column, J3): counts as fatigue like PRC8's, with no slowing of its own.</summary>
+    public const string RageFatigue = "OW_RAGE_FATIGUE";
     /// <summary>Creature locals: the steps a rest takes off (0-2), which of the surroundings' causes fatigue it (bits), what is applied now.</summary>
     const string LevelLocal = "OW_FATIGUE", WeatherLocal = "OW_FATIGUE_WEATHER", AppliedLocal = "OW_FATIGUE_APPLIED";
     /// <summary>A local of this kind goes away when the creature rests (<see cref="CreatureRules.Rest"/>).</summary>
@@ -130,7 +132,7 @@ public static class ForkFatigue
         int level = 0;
         foreach (var e in c.Effects)
             if (e.Tag == PrcExhausted) return Exhausted;
-            else if (e.Tag == PrcFatigue) level = Fatigued;
+            else if (e.Tag is PrcFatigue or RageFatigue) level = Fatigued;
         return level;
     }
 
@@ -139,7 +141,7 @@ public static class ForkFatigue
     {
         int level = Level(w, c), prc = Prc(c);
         int penalty = Math.Max(0, Penalty(level) - Penalty(prc));
-        int slow = level < Exhausted || prc == Exhausted ? 0 : prc == Fatigued ? 33 : 50;   // three quarters by a third less is half
+        int slow = level < Exhausted || prc == Exhausted ? 0 : prc == Fatigued && c.Effects.Any(e => e.Tag == PrcFatigue) ? 33 : 50;   // three quarters by a third less is half
         int want = penalty * 100 + slow;
         if (want != c.Locals.Ints.GetValueOrDefault(AppliedLocal))
         {
