@@ -1217,7 +1217,7 @@ PnP 子规则「法术射程」开着时（PHB 第 148 页）：近距＝25 尺�
 
 两套规则都生效。一个法术在某职业的哪一环：先看职业自己的表（SpellTableColumn），再看 fork_spellaccess，最后看下面这些；施法、学法术、准备法术都认。
 
-- 加进法术表：fork_spelllist 一行＝有 Feat（可空）且 Class 到 MinLevel 级（可空）时，Spell 以 SpellLevel 环进到 ToClass 的表。ToClass＝classes.2da 行号、`ARCANE`、`DIVINE`、`ADVANCED`（Class 那一行加施法等级的职业）或空（任何施法职业，显能职业除外）。同一法术有多行取最低环。
+- 加进法术表：fork_spelllist 一行＝有 Feat（可空）且 Class 到 MinLevel 级（可空）时，Spell 以 SpellLevel 环进到 ToClass 的表。ToClass＝classes.2da 行号、`ARCANE`、`DIVINE`、`ADVANCED`（Class 那一行加施法等级的职业）或空（任何施法职业，显能职业除外）。同一法术有多行取最低环。选填栏 Known（需求 380 的 E43）：写 `1` 的行，升级时（等级套用之后，变体或专长给的标记专长已在身上）自动把那个法术算进施法职业的已知法术，不占该职业已知法术表的名额：对每个有已知法术表或法术书的职业（ToClass 符合的），按该行的环把法术加进它的已知法术，已经知道的不重复；没有已知法术表也没有法术书的准备型职业本来就能用整张表，不处理。不是升级时拿到的标记专长（脚本给的）要自己调 `ForkSpellLists.GrantKnown`。降级不收回。
 - 领域当法术表：classes.2da 的 ForkDomainList 写 `1` 或 `2`＝这职业的法术表就是所选领域的法术（domains.2da 的 Level_1～Level_9，按领域里的环），PickDomains 只选这么多个领域（写 `1` 时 Domain2＝−1）。神圣十字军一类。
 - 额外已知法术：fork_spellpick 一行＝升 Class 到 Level 级（Level 空＝每级），有 Feat（可空）时，多学 Count 个法术。学进 ToClass（写法同上；空＝这一级 CastAdvance 选的，否则 Class 加施法等级的，否则施法者等级最高的）。从 Lists 里挑：spells.2da 的栏名用空格或逗号隔开，`OWN` 或空＝学的职业自己的表，`*`＝所有职业的表；不超过 MaxLevel（可空）与能施展的最高环。School（学派字母，可多个）、Descriptor（prc_spells.2da 描述子，十六进制位）写了就只能挑符合其一的。职业表外的法术按它在各表里最低的环学，之后一直算在这个职业的表里（生物字符串变量 OW_SPELLPICK_ 接职业行号，`法术号:环 …`）。地狱裔、崇高秘法师一类。
 - 额外法术位：fork_extraslot 一行＝升 Class 到 Level 级时，给一个能施展 MinSpellLevel 环的施法职业 Count 个额外法术位（奥术职业有填 CountArcane 就用它），每个位放哪一环由玩家选，不超过能施展的最高环；HighestOnce＝`1` 时最高环只能放一个。第一次选定哪个职业之后就固定（整数变量 OW_EXTRASLOT_FOR_ 接 Class 行号）；选的环记在字符串变量 OW_EXTRASLOT_ 接职业行号（`环 环 …`）。法术位明细（Breakdown）多一个 `chosen`。奇术师一类。
@@ -2275,7 +2275,8 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 | `fork_metaquick` | Feat Meta | 有这个专长时，自发施法加上 Meta 里的超魔不再变成整轮动作（PnP 子规则「超魔」开着时；Meta 可多位相加） |
 | `fork_autometa` | Feat Meta MaxLevel | 免升阶的超魔 |
 | `fork_spellaccess` | Feat Column | 可学另一张法术表的法术 |
-| `fork_spelllist` | Feat Class MinLevel Spell SpellLevel ToClass | 把法术以某环加进施法职业的表（见“职业自己表以外的法术”） |
+| `fork_summon` | Feat Class MinLevel Spell Kind Value ForUndead | 主人召出的生物加值（需求 380 的 E30、E46、E73，PnP）：主人有 Feat、Class 到 MinLevel 级、召它的法术是 Spell（都可空，至少写一项或 ForUndead）时，EffectSummonCreature 召出的生物得到加值，一次，紧跟在 Augment Summoning 之后。Kind：STR／DEX／CON／INT／WIS／CHA＝能力加值 Value；HP＝多 Value 点最大生命（现有生命跟着加）；AC＝天生护甲加值；ATTACK＝命中加值；FEAT＝给它专长 Value（feats.2da 行）；TEMPLATE＝给它 fork_template 的标签 Value。ForUndead＝1 只给不死生物（强化所造不死生物）。脚本用 CreateObject 做出来的不算召唤物，不加。C# `ForkSummonBonus` |
+| `fork_spelllist` | Feat Class MinLevel Spell SpellLevel ToClass（选填 Known） | 把法术以某环加进施法职业的表（见“职业自己表以外的法术”） |
 | `fork_spellpick` | Class Level Feat Count ToClass School Descriptor Lists MaxLevel | 升级时多学的已知法术，可从别的表挑 |
 | `fork_extraslot` | Class Level Count CountArcane MinSpellLevel HighestOnce | 升级时给一个施法职业的额外法术位，环由玩家选 |
 | `fork_banschool` | Feat School NoCast | 专长放弃的学派 |
