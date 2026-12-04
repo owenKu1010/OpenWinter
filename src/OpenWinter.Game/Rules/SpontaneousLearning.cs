@@ -177,7 +177,7 @@ public static class SpontaneousLearning
         int added = 0;
         for (int lvl = 0; lvl < 10; lvl++)
         {
-            if (ProgressionRules.KnownCount(w, cc.Class, caster, lvl) <= 0) continue;
+            if (ProgressionRules.KnownCount(w, cc.Class, caster, lvl, c) <= 0) continue;
             foreach (int sp in ProgressionRules.ClassSpells(w, cc.Class, lvl))
                 if (!cc.KnownSpells[lvl].Contains(sp) && !IsForgotten(c, cc.Class, sp)) { cc.KnownSpells[lvl].Add(sp); added++; }
         }
