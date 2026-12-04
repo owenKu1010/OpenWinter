@@ -339,6 +339,12 @@ public partial class DmUi : CanvasLayer
             Board.Show("creature");
             await wait(1.0);
             await shot(dir, "39_dm_board_npc");
+            Board.Show("time");
+            await wait(1.0);
+            await shot(dir, "41_dm_board_time");
+            Board.Show("area");
+            await wait(1.0);
+            await shot(dir, "42_dm_board_area");
             Creator.Open("item");
             await wait(2.0);
             Creator.SelectFirst();

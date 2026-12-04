@@ -52,7 +52,7 @@ public partial class DmBoard : UiTheme.Window
     uint _target;
     ObjectKind _kind = ObjectKind.Creature;
     VBoxContainer? _players, _limbo;
-    Button? _jumpMe, _jumpAll, _vfxGround, _placeHere;
+    Button? _jumpMe, _jumpAll, _vfxGround, _placeHere, _sendTarget, _copyTarget;
     Label? _groundLabel;
     int _hourOfDay = 12, _minuteOfHour;
     /// <summary>物品分頁的藍圖預覽：整個工具台只建一個，換分頁只是搬進搬出，不重建模型。</summary>
@@ -244,7 +244,7 @@ public partial class DmBoard : UiTheme.Window
     {
         _players = null;
         _limbo = null;
-        _jumpMe = _jumpAll = _vfxGround = _placeHere = null;
+        _jumpMe = _jumpAll = _vfxGround = _placeHere = _sendTarget = _copyTarget = null;
         _groundLabel = null;
         foreach (var child in _page.GetChildren())
         {
@@ -309,6 +309,39 @@ public partial class DmBoard : UiTheme.Window
             n => Act(new { action = "give-gold", target = _target, amount = n })), "加入目標的金幣", creature));
         _page.AddChild(give);
 
+        Sec("目標：陣營與外觀");
+        bool npc = creature && !player;
+        var look = Grid(3);
+        foreach (var (name, value) in new[] { ("陣營：敵對", 0), ("陣營：平民", 1), ("陣營：商人", 2), ("陣營：守衛", 3) })
+        {
+            int faction = value;
+            look.AddChild(Btn(name, () => Act(new { action = "set-faction", target = _target, value = faction }),
+                "dm-action set-faction：改成標準陣營（只對非玩家生物）", npc));
+        }
+        look.AddChild(Btn("對玩家聲望…", () => AskSeq("設定聲望", [("標準陣營（0 敵對、1 平民、2 商人、3 守衛）：", "1"), ("該陣營對這位玩家的聲望 0–100：", "50")],
+            a => { if (TryInt(a[0], out var f) && TryInt(a[1], out var amount)) Act(new { action = "set-reputation", target = _target, value = f, amount }); }),
+            "dm-action set-reputation：只對玩家角色", player));
+        look.AddChild(Btn("改外觀…", () => AskSeq("改外觀", [("appearance 列號（-1＝不改）：", "-1"), ("整體縮放（0＝不改，1＝原大）：", "0")],
+            a =>
+            {
+                if (!TryInt(a[0], out var row)) return;
+                var d = new Dictionary<string, object> { ["action"] = "set-appearance", ["target"] = _target, ["value"] = row };
+                if (float.TryParse(a[1].Trim(), out var scale) && scale > 0) d["scale"] = scale;
+                Act(d);
+            }), "dm-action set-appearance：生物或可放置物", has && _kind is ObjectKind.Creature or ObjectKind.Placeable));
+        _page.AddChild(look);
+
+        Sec("目標：標籤與本地變數");
+        var vars = Grid(3);
+        vars.AddChild(Btn("改 tag…", () => Prompt.Ask("改 tag", "新的 tag（最多 63 字）：", "", t => Act(new { action = "set-tag", target = _target, name = t })),
+            "dm-action set-tag", has));
+        vars.AddChild(Btn("設本地變數…", () => AskSeq("設本地變數", [("變數名稱：", ""), ("型別（int／float／string）：", "int"), ("值：", "")],
+            a => Act(new { action = "set-local", target = _target, name = a[0], type = a[1].ToLowerInvariant(), text = a[2] })),
+            "dm-action set-local", has));
+        vars.AddChild(Btn("刪本地變數…", () => Prompt.Ask("刪本地變數", "變數名稱：", "",
+            n => Act(new { action = "set-local", target = _target, name = n, type = "delete", text = "" })), "dm-action set-local type=delete", has));
+        _page.AddChild(vars);
+
         Sec("目標：聊天與連線");
         var chat = Grid(3);
         chat.AddChild(Btn("禁言", () => Act(new { action = "mute", target = _target }), "擋掉目標玩家的聊天（只對玩家）", player));
@@ -317,8 +350,8 @@ public partial class DmBoard : UiTheme.Window
             r => Act(new { action = "boot", target = _target, reason = r })), "斷線並顯示理由（只對玩家）", player));
         _page.AddChild(chat);
 
-        if (creature && !player) Note("目標是 NPC：禁言、解禁、踢出只對玩家角色開放。");
-        Note("找不到對應服務端能力（未做）：改陣營／聲望、改外觀或體型、改屬性值、直接編輯 tag 與本地變數。");
+        if (creature && !player) Note("目標是 NPC：禁言、解禁、踢出、對玩家聲望只對玩家角色開放；陣營只對 NPC 開放。");
+        Note("找不到對應服務端能力（未做）：改屬性值。");
     }
 
     // ------------------------------------------------------------------ 物品
@@ -362,17 +395,20 @@ public partial class DmBoard : UiTheme.Window
         UpdateGround();
 
         Sec("給物與取物");
-        var give = Grid(2);
+        var give = Grid(3);
         give.AddChild(Btn(sel is { } s2 ? $"把「{s2.Name}」給目標" : "把目前藍圖給目標",
             () =>
             {
                 if (Creator.Selected is not { } s) return;
                 Act(new { action = "give-item", target = _target, resref = s.ResRef });
             }, "dm-action give-item：在目標背包建立該藍圖", hasTarget && isItem));
+        give.AddChild(Btn("給目標多份…", () => Ask("給多份", "份數（1–99，可堆疊的會疊在一起）：", "5",
+            n => { if (Creator.Selected is { } s) Act(new { action = "give-item", target = _target, resref = s.ResRef, count = Math.Clamp(n, 1, 99) }); }),
+            "dm-action give-item 帶 count", hasTarget && isItem));
         give.AddChild(Btn("檢視目標…", () => Examine.Examine(_target), "背包在檢視視窗裡，逐件按「Take」取走", hasTarget));
         _page.AddChild(give);
         Note("取走物品（take-item）需要物品 Id，只能從檢視視窗的背包列點「Take」，所以這裡只提供入口。");
-        Note("找不到對應服務端能力（未做）：複製／複寫既有物件、修改藍圖內容、批次給物。");
+        Note("複製既有物件請到「區域」分頁（複製目標到落點）。找不到對應服務端能力（未做）：修改藍圖內容。");
     }
 
     // ------------------------------------------------------------------ 區域
@@ -400,6 +436,11 @@ public partial class DmBoard : UiTheme.Window
         obj.AddChild(Btn("在目標上播放視覺效果…", () => Ask("視覺效果", "visualeffects.2da 列號：", "20",
             n => Act(new { action = "vfx", target = _target, value = n })), "dm-action vfx 搭配 target", has));
         obj.AddChild(Btn("送入 Limbo", () => Act(new { action = "limbo", target = _target }), "把目標移出世界", has));
+        _sendTarget = Btn("目標傳送到落點", () => AtGround("jump-to", true), "dm-action jump-to：目標生物（不能是城主）跳到游標落點，跨區域也行", false);
+        _copyTarget = Btn("複製目標到落點", () => AtGround("copy", true), "dm-action copy：連同本地變數複製到落點（不能是玩家、城主、區域）", false);
+        obj.AddChild(_sendTarget);
+        obj.AddChild(_copyTarget);
+        obj.AddChild(Btn("重新載入區域", () => Act(new { action = "reload-area" }), "dm-action reload-area：把區域腳本做出的狀態重新送給區域內所有玩家"));
         _page.AddChild(obj);
 
         Sec("Limbo");
@@ -412,7 +453,7 @@ public partial class DmBoard : UiTheme.Window
         Lists.Request("dm-limbo");
 
         UpdateGround();
-        Note("找不到對應服務端能力（未做）：重新載入區域、切換區域晝夜環境、建立／刪除區域。");
+        Note("切換區域：用「目標傳送到落點」或玩家分頁的「前往」，帶目標可跨區域。找不到對應服務端能力（未做）：建立／刪除區域。區域狀態不隨存檔。");
     }
 
     void UpdateGround()
@@ -426,6 +467,8 @@ public partial class DmBoard : UiTheme.Window
         if (_jumpAll != null) _jumpAll.Disabled = !has;
         if (_vfxGround != null) _vfxGround.Disabled = !has;
         if (_placeHere != null) _placeHere.Disabled = !has || Creator.Selected == null;
+        if (_sendTarget != null) _sendTarget.Disabled = !has || _target == 0 || _kind != ObjectKind.Creature;
+        if (_copyTarget != null) _copyTarget.Disabled = !has || _target == 0;
         if (_tab == "item" && _groundLabel != null && !has) _groundLabel.Text = "把游標移到地面上，才能放置藍圖。";
     }
 
@@ -449,6 +492,17 @@ public partial class DmBoard : UiTheme.Window
         if (Interaction.GroundPosition is not { } g) return;
         var p = Rendering.Convert.N(g);
         Act(new { action, value, pos = new[] { p.X, p.Y, p.Z } });
+    }
+
+    /// <summary>落點加目標的動作（jump-to、copy）：落點在按下的當下才取。</summary>
+    void AtGround(string action, bool withTarget)
+    {
+        if (Interaction.GroundPosition is not { } g) return;
+        var p = Rendering.Convert.N(g);
+        Act(new Dictionary<string, object>
+        {
+            ["action"] = action, ["target"] = _target, ["pos"] = new[] { p.X, p.Y, p.Z },
+        });
     }
 
     void PlaceHere()
@@ -493,7 +547,24 @@ public partial class DmBoard : UiTheme.Window
         }
         _page.AddChild(weather);
         Note("室內區域的天候由服務端拒絕（Area.IsInterior）。");
-        Note("找不到對應服務端能力（未做）：時間流速、環境光、霧與音景設定。");
+
+        Sec("時間流速");
+        var scale = Ui.HBox(6);
+        scale.AddChild(Btn("暫停時間", () => Act(new { action = "set-time-scale", value = 0 }), "set-time-scale 0：行事曆停住（腳本與設定時刻仍能動它）"));
+        scale.AddChild(Btn("設流速…", () => Ask("時間流速", "真實分鐘／遊戲小時（1 以上；0＝暫停；原版 2）：", "2",
+            n => Act(new { action = "set-time-scale", value = n })), "set-time-scale"));
+        _page.AddChild(scale);
+
+        Sec("區域環境");
+        var env = Grid(3);
+        env.AddChild(Btn("環境光…", () => AskSeq("環境光", [("類型（0 月環境、1 月漫射、2 日環境、3 日漫射）：", "2"), ("顏色 RRGGBB：", "FFFFFF")],
+            a => { if (TryInt(a[0], out var t) && TryColor(a[1], out var c)) Act(new { action = "set-ambient", type = t, color = c }); }), "set-ambient"));
+        env.AddChild(Btn("霧…", () => AskSeq("霧", [("範圍（0 日夜、1 日、2 夜）：", "0"), ("濃度 0–100（-1＝不改）：", "30"), ("顏色 RRGGBB（-1＝不改）：", "-1")],
+            a => { if (TryInt(a[0], out var t) && TryInt(a[1], out var amt) && TryColor(a[2], out var c)) Act(new { action = "set-fog", type = t, amount = amt, color = c }); }), "set-fog"));
+        env.AddChild(Btn("音景…", () => AskSeq("音景", [("白天 ambientsound 列號（-1＝不改）：", "-1"), ("夜晚列號（-1＝不改）：", "-1"), ("音量 0–100：", "50"), ("播放（1 開、0 關）：", "1")],
+            a => { if (TryInt(a[0], out var d) && TryInt(a[1], out var n) && TryInt(a[2], out var v) && TryInt(a[3], out var pl)) Act(new { action = "set-sound", day = d, night = n, volume = v, play = pl }); }), "set-sound"));
+        _page.AddChild(env);
+        Note("區域狀態不隨存檔；暫停時客戶端只會收到新比例與時間。");
     }
 
     // ------------------------------------------------------------------ 玩家
@@ -508,7 +579,7 @@ public partial class DmBoard : UiTheme.Window
         _page.AddChild(_players);
         if (Lists.Players is { } cached) FillPlayers(cached);
         Lists.Request("dm-players");
-        Note("單一玩家移動：召喚是「把他拉到城主身邊」；服務端沒有「把某人送到某座標」，全班可用「區域」的分頁。");
+        Note("單一玩家移動：召喚＝拉到城主身邊；送到落點＝先把游標移到地面再按（面板蓋住的那一格不算），全體玩家用「區域」分頁。");
     }
 
     void FillPlayers(JsonElement list)
@@ -539,6 +610,12 @@ public partial class DmBoard : UiTheme.Window
             row.AddChild(label);
             row.AddChild(RowBtn("前往", () => { Act(new { action = "goto", target = id }); RefreshPlayers(); }));
             row.AddChild(RowBtn("召喚", () => { Act(new { action = "summon", target = id }); }));
+            row.AddChild(RowBtn("送到落點", () =>
+            {
+                if (Interaction.GroundPosition is not { } g) { ChatFeedback("游標下沒有落點。"); return; }
+                var p = Rendering.Convert.N(g);
+                Act(new { action = "jump-to", target = id, pos = new[] { p.X, p.Y, p.Z } });
+            }));
             row.AddChild(RowBtn(muted ? "解禁" : "禁言", () =>
             {
                 Act(new { action = muted ? "unmute" : "mute", target = id });
@@ -611,7 +688,7 @@ public partial class DmBoard : UiTheme.Window
         }
         else Note("尚未指定目標。");
 
-        Note("找不到對應服務端能力（未做）：直接編輯 tag／本地變數、改外觀、複製物件。");
+        Note("改 tag、本地變數、外觀、陣營在「生物」分頁；複製在「區域」分頁。");
     }
 
     // ------------------------------------------------------------------ 通知
@@ -674,6 +751,30 @@ public partial class DmBoard : UiTheme.Window
     /// <summary>不可逆的動作（殺死、摧毀）先問一次；疊在工具台上，Enter 確認、Esc 取消。</summary>
     void Confirm(string title, string message, string confirmText, Action confirm) =>
         ConfirmOverlay.Show(this, title, message, confirmText, confirm, danger: true);
+
+    /// <summary>連問幾個欄位（共用同一個輸入框，一個接一個）；中途關掉就整個取消。</summary>
+    void AskSeq(string title, (string Text, string Initial)[] steps, Action<string[]> done)
+    {
+        var answers = new string[steps.Length];
+        void Step(int i)
+        {
+            if (i == steps.Length) { done(answers); return; }
+            Prompt.Ask(title, steps[i].Text, steps[i].Initial, v => { answers[i] = v; Step(i + 1); });
+        }
+        Step(0);
+    }
+
+    static bool TryInt(string text, out int value) => int.TryParse(text.Trim(), out value);
+
+    /// <summary>顏色：RRGGBB、#RRGGBB、0xRRGGBB，或 -1（不改）。</summary>
+    static bool TryColor(string text, out int value)
+    {
+        text = text.Trim();
+        if (text == "-1") { value = -1; return true; }
+        if (text.StartsWith('#')) text = text[1..];
+        else if (text.StartsWith("0x", StringComparison.OrdinalIgnoreCase)) text = text[2..];
+        return int.TryParse(text, System.Globalization.NumberStyles.HexNumber, null, out value);
+    }
 
     void Act(object payload) => Session.Request("dm-action", payload);
 
