@@ -19,6 +19,7 @@
 
 | ApiLevel | 内容 |
 |---|---|
+| 15 | 需求 417（415 补第 7–13 项）：`WallHidden`、`WallBreakers`、`WallBreakBy`、`WallWeakness`（无形墙、被特定法术破的墙、怕某种伤害的墙）；`EffectMissOnce`（一次未命中）；`Hoist`、`HoistMove`、`HoistDrop`（吊起、搬运、摔下）；`SecretMark`、`SecretFound`、`SecretKnown`（暗门与隐藏物件）；`Illusion`、`IllusionEnd`；通知 `viewpoint`（第二视点）、`illusion`、`illusion-end` |
 | 14 | 真龙的碾压与扫尾：`BigAttack`；`fork_bigattack`（需求 409）；`fork_natural` 增 Dice7、StrHalves、Grab 栏；`fork_dragon` 增 Appearance、Scale 栏（真龙外观与缩放随年龄段，需求 410） |
 | 13 | 地形记号与异地发声：`TerrainMark`、`TerrainRevert`、`TerrainForget`、`SpeakFrom`（龙法术，需求 415）；通知 `rules-info`、`speech-at`（需求 414、415） |
 | 12 | 家園：`HasHome`、`ClaimHome`、`EnterHome`、`SaveHome`、`LeaveHome`、`ForgetHome`、`GiveFurniture`（每人一份住家区域，存整区；家具走物品与置放物的互转，tag 前綴 `OW_FURN_`） |
@@ -198,6 +199,19 @@
 | `OpenWinter.FallDie` | 生物 | 它所在处每 10 尺坠落伤害的骰面：6，重力重 10、轻 4、无重力 0（不会掉）；再取 1。ow_inc：OW_FallDie、OW_FallDamage（见“重力”） |
 | `OpenWinter.MakeWall` | 放置物、长、高、厚（米）、生命值（0＝用它自己的）、秒数（0＝到被打破或移除为止） | 1；0 尺寸不对；-1 不是放置物。接口 241（XPH 星质墙）：把放置物变成一段直墙，见“脚本造的墙” |
 | `OpenWinter.WallBlocks` | 墙、挡移动（0／1）、挡视线（0／1） | 1；0 还不是墙；-1 不是放置物。接口 291（XPH 能量墙），见“脚本造的墙” |
+| `OpenWinter.WallHidden` | 墙、画成无形（0／1） | 1；0 还不是墙；-1 不是放置物。需求 417 第 7 项（力场墙）：墙照样挡路，客户端不画方块；要同时看得穿，另用 WallBlocks。ow_inc 的 `OW_WallHidden`，见“脚本造的墙” |
+| `OpenWinter.WallBreakers` | 墙、法术号文字（"12,34"，空＝没有） | 1；0 不是墙或文字读不懂；-1 不是放置物。伤害带着这些法术号打到这面墙，墙当场倒（石墙怕开凿、力场墙怕解离术）。存在墙的局部字符串里。见“脚本造的墙” |
+| `OpenWinter.WallBreakBy` | 墙、法术号 | 1 墙倒了；0 这个法术不在它的名单里；-1 不是墙。给不走伤害路径的法术脚本（驱散）自己问 |
+| `OpenWinter.WallWeakness` | 墙、DAMAGE_TYPE_* 位、百分比 | 1；0 不是墙或数字不对；-1 不是放置物。那些伤害类型打到墙上算百分之几（冰墙怕火：200；100 拿掉这一行）。见“脚本造的墙” |
+| `OpenWinter.EffectMissOnce` | 种类位（1 近战、2 远程武器、4 接触，相加；0＝全部） | 一次的「未命中」效果，再取 1。身上有这个效果的生物被打，第一下本来会命中的攻击改判未命中，效果随即移除（预知、预兆这类）。要单独套用。ow_inc 的 `OW_EffectMissOnce`，见“持续期间用一次的未命中” |
+| `OpenWinter.Hoist` | 生物、离地尺数（浮点） | 1 吊起了；-1 不是活的生物；-2 它自己会飞。需求 417 第 10 项（反重力、奥提路克念动球）：用它的飞行高度把生物吊在空中（局部整数 OW_FLY），定住它是法术自己的定身效果。0 尺等于放下（同 HoistDrop）。ow_inc 的 `OW_Hoist`，见“吊起与坠落” |
+| `OpenWinter.HoistMove` | 生物、位置 | 1 移了，高度不变；-1 不是生物；-2 位置在别的区域；-3 那里没地方站。ow_inc 的 `OW_HoistMove` |
+| `OpenWinter.HoistDrop` | 生物 | 它受的坠落伤害（0＝没受伤、羽落术不伤）；-1 没被吊着。照书：每 10 尺 1d6、最多 20d6，重力骰与坠落减免照算。ow_inc 的 `OW_HoistDrop` |
+| `OpenWinter.SecretMark` | 门或放置物、搜索难度 | 1；-1 不是门或放置物。需求 417 第 11 项（暗门、隐藏物件）：标成暗物件，没人找到前不通知玩家客户端，位置照旧挡路。难度 0＝变回一般。ow_inc 的 `OW_SecretMark`，见“暗门与隐藏物件” |
+| `OpenWinter.SecretFound` | 暗物件、找到的生物（可无效） | 1 刚找到；2 早就找到了；-1 不是暗物件。找到后所有玩家都看得到（侦测暗门这类法术用）。ow_inc 的 `OW_SecretFound` |
+| `OpenWinter.SecretKnown` | 物件 | 1 已找到或根本不是暗物件；2 还藏着；0＝旧引擎。ow_inc 的 `OW_SecretKnown`（旧引擎当作已知） |
+| `OpenWinter.Illusion` | 施放者（可无效）、位置、种类（`image` 或 `sound`）、文字、半径（米）、秒数（0＝到 IllusionEnd） | 编号（1 起）；0 文字是空的；-1 种类不对；-2 没这个位置。需求 417 第 13 项（鬼魅音效、幻象影像）：引擎记着、通知客户端，见“幻象与第二视点（通知）”。ow_inc 的 `OW_Illusion` |
+| `OpenWinter.IllusionEnd` | 编号 | 1 结束了；0 没在进行。ow_inc 的 `OW_IllusionEnd` |
 | `OpenWinter.SoulBind` | 尸体、宝石、效果 | 把尸体的灵魂困进宝石（效果只取它的施法者等级与法术），再取 1 困住或 0；之后 1。ow_inc 的 `OW_SoulBind`（见“困魂”） |
 | `OpenWinter.SoulBound` | 尸体 | 灵魂还困着＝1、否则 0（放出时清掉变量），再取 1。ow_inc 的 `OW_SoulBound` |
 | `OpenWinter.PsiTempPoints` | 生物、点数、秒数、标签 | 给暂时灵能点，再取 1 给了或 0（同标签留着的不少于它），之后 1。ow_inc 的 `OW_PsiTempPoints`（见“灵能点、灵能集中、显现选项”） |
@@ -946,6 +960,7 @@ PnP 规则且模组有 fork_companion 表（有至少一行）时生效，三件
 - 强制狂野冲动（接口 240，CPsi 混沌裂隙）：生物局部整数 OW_FORCED_SURGE＝冲动的等级（混沌裂隙是每 3 个显能者等级 1 级）。有值时它显现的每个灵能都照 XPH 狂念者的狂野冲动：显能者等级加这么多，强化到这么多点不花点数（超过的照付），不能超载；每次显现有 5%×等级的机率心灵衰竭：恍惚 1 轮，失去等于狂念者等级的灵能点（没有狂念者等级就用这次的显能者等级，是本接口自订）。引擎写给灵能脚本 OW_PSI_SURGE（这次的冲动等级，没有＝0）、OW_PSI_ENERVATED（1＝衰竭了）。放、清由区域效果的进出脚本做（意志豁免、异能抗力脚本自己判）；ow_inc：OW_SetForcedSurge（生物、等级，0＝清掉）、OW_ChaosRiftSurge（显能者等级）。两套规则都看，经典规则下 PRC 自己的灵能不走引擎就不受影响。
 - 脚本造的墙（接口 241，XPH 星质墙）：OpenWinter.MakeWall 把一个放置物变成一段直墙，以它站的点为中心、沿它的朝向摆，长、高、厚照给的。不管模型是什么，引擎在行走网格里给它一个自己的方块：走、飞、爬都过不去，也挡视线（太薄的墙在网格里至少算 0.5 米厚，免得一步跨过去）。玩家看到的也是这个方块，不是放置物原来的模型：服务器在生成消息的 Extra 里送 {"wall":[长,高,厚]}（厚至少 0.5 米），OpenWinter 客户端照尺寸画一块银蓝色、半透明、微微发光的墙；已经在场的放置物变成墙后会重新生成给在场的玩家。蓝图随便给一个放置物即可（原版 NWN 客户端连进来看到的是蓝图的模型）。它不再是静态的，有自己的生命值，可以被攻击、打破；打破或移除后路就通了；时间到自己消失。形状与剩余秒数存在它身上的局部字符串 OW_WALL，随存档，读档或重建地块时引擎照这个把方块放回去。ow_inc：OW_MakeWall（同上）、OW_CreateWall（放置物蓝图、中心地点（墙沿地点的朝向摆）、长、高、厚、每 10 尺一格的生命值、秒数：每 10 尺造一段，各有生命值，传回造了几段）、OW_CreateWallRing（蓝图、中心、半径、高、厚、每格生命值、秒数：围成一圈，球、半球都用这个，因为地面上能挡路的就是这一圈）。星质墙每 10 尺方格每寸厚 10 点生命值、每 4 级厚 1 寸，由灵能脚本自己算。两套规则都一样。
 - 只挡一样的墙（接口 291，XPH 能量墙：不透明但走得过去）：先 MakeWall，再用 OpenWinter.WallBlocks 分别设定挡不挡移动、挡不挡视线。不挡移动的墙走、飞、寻路都当它不在；不挡视线的墙照样挡路但看得过去。走得过去又看不过去的墙，客户端画成几乎不透明。穿墙时的伤害等由能力脚本自己做（例如触发区）。设定跟墙一起存档（墙字符串的第五个数：1 可穿过、2 可看穿、3 两样）。ow_inc：OW_WallBlocks，或 OW_MakeWall、OW_CreateWall、OW_CreateWallRing 最后两个参数 bBlocksMovement、bBlocksSight（默认都 TRUE）。两套规则都一样。
+- 无形墙、被特定法术破的墙、怕某种伤害的墙（需求 417 第 7 项，力场墙、冰墙、石墙）：墙已经能挡路、挡视线、被打破、到时消失、各自存档，这几样是补它的。OW_WallHidden：墙照样挡路，客户端一块方块也不画（生成消息 Extra 的 wall 第四个数多一个位 4；其他 NWN 客户端仍看到蓝图模型）；要连视线也穿过，再用 OW_WallBlocks 把挡视线关掉。OW_WallBreakers：墙的局部字符串 OW_WALL_BREAK 存一串法术号（逗号隔开）；任何带着其中一个法术号（HitPoints.Damage 的 spellId，也就是法术脚本用 EffectDamage 伤害墙，或 NWNX DealDamage 带法术号）打到墙上，墙当场倒；不走伤害的法术（驱散、解离）由它自己的脚本问 OW_WallBreakBy。OW_WallWeakness：墙的局部字符串 OW_WALL_WEAK 存「伤害类型位 百分比」（分号隔开几组）；符合的伤害按百分比放大或缩小（冰墙怕火 200，砌墙的石头对酸 50）。两个局部字符串随墙存档；没设就跟以前一样。两套规则都一样。
 - 别的生物的显能者等级（XPH 赠予能量）：OW_PowerPointsOf 的 3。死了多久（XPH 灵能复活）：生物死时记下局部浮点 OW_DIED_AT（游戏时间秒数），OW_DeadRounds 给死了几整轮。
 - 迅捷、即时灵能：灵能表 Action 填 Swift 或 Immediate。不排队、不引发借机攻击、不做专注检定，扣动作与点数后当场跑脚本；这一轮没有该动作就拒绝、不扣点。即时的可以在别人的回合用。
 - 专长给本职技能：有表上专长的角色，升该职业（Class 空＝任何职业）时把 Skill 当本职技能。只在 PnP。
@@ -1130,6 +1145,34 @@ classes.2da ForkArcaneHands＝1 的职业（眼魔法师）有奥法之手：力
 - 引擎自己问的：攻击检定、接触攻击、豁免、有难度的技能检定（引擎的与脚本的 GetIsSkillSuccessful）。取 20 与没有难度的对抗掷骰不问。属性检定引擎不问：掷属性检定的脚本在失败后调 OW_TakeRerollOnce（生物、16）重掷，或 OW_TakeBonusOnce（生物、16、差多少）拿加值。
 - 跟一般效果一样给期限、驱散、移除、存档；要单独套用（不要连结别的效果）。效果第四个字符串：OW_ONCE_FX| 接 `reroll|0|种类位` 或 `bonus|加值|种类位`。旧引擎给一个什么都不做的效果。
 - 另外：生物变量 OW_REROLL 现在脚本的 GetIsSkillSuccessful 失败时也会重掷（原来只有引擎的技能检定和豁免）。
+
+### 持续期间用一次的未命中（EffectMissOnce）
+
+需求 417 第 9 项（预知时刻、预兆：把一次攻击变成未命中）。
+- OW_EffectMissOnce（种类位）：不显示图示的效果。种类位 1 近战、2 远程武器、4 接触攻击（法术的接触攻击也算），相加，0 或没给＝全部。身上有它的生物被打，第一下本来会命中的攻击改判未命中（战斗回馈 Foreseen），效果随即移除；本来就没中的不用掉它。跟 OW_EffectBonusOnce 一样要单独套用，给期限就到期消失，会被驱散、移除、存档。旧引擎给一个什么都不做的效果。两套规则都有。
+- 「下一次检定的洞察加值」已经有：攻击、豁免、技能、属性检定的一次性加值用 OW_EffectBonusOnce 与 OW_EffectRerollOnce（接口 293）、生物变量 OW_AFTER_BONUS、OW_SKILL_ONCE、OW_CHECK_ONCE、效果标签 OW_NEXT_ATTACK 与 OW_AC_NEXT_INSIGHT（下一次被攻击时的 AC 洞察加值）。这次没有新钩子，只补了「改判未命中」。
+- 只挡远程的伤害减免（防箭术，需求 417 第 8 项）：不用新接口。EffectDamageReduction 的第四个参数非 0＝只对远程攻击算（引擎本来就读它：近战的攻击不被它减免）；与 OW_ReductionBypass 的条件文字合用，例如「10/魔法、只对远程」＝第四个参数给 1、条件文字给 `magic`。
+
+### 吊起与坠落（Hoist、HoistMove、HoistDrop）
+
+需求 417 第 10 项（奥提路克念动球、反重力：抬起、搬运被困的生物，吊到空中再摔下；原来用麻痹代替）。
+- OW_Hoist（生物、尺数）：把不会自己飞的生物升到离地那么高，用的是飞行高度局部整数 OW_FLY（分米），所以客户端把它画在空中，地面规则当它离地；以 2 米／秒升降。局部整数 OW_HOISTED＝1 记着它被吊着。自己会飞的生物回 -2、不动。吊着时不能走动是法术自己的事（定身效果）。
+- OW_HoistMove（生物、位置）：把它（吊着的或被困的）横着搬到同一区域的另一处，保持高度；位置要有地可站。
+- OW_HoistDrop（生物）：放手。照书的坠落伤害：吊得多高，每 10 尺 1d6、最多 20d6（重力骰、坠落减免 OW_FALL_REDUCE、盗贼的缓降与羽落术都照算），一次扣；落地后清掉 OW_FLY 与 OW_HOISTED。回传伤害点数（羽落术、没有重力＝0），没被吊着回 -1。
+- 两套规则都有。吊得很高的生物不会被飞行系统（ForkFlight）收回：只有会飞的生物才归它管。
+
+### 暗门与隐藏物件（SecretMark、SecretFound、SecretKnown）
+
+需求 417 第 11 项（侦测暗门；原来靠本地变量或标签字样判断）。
+- OW_SecretMark（门或放置物、搜索难度）：物件的局部整数 OW_SECRET＝搜索难度（大于 0 才是暗物件）。没人找到前，玩家客户端完全不被告知它的存在（同隐形生物的做法；DM 看得到），但它还在原地，关着的暗门照样挡路。
+- 找到：玩家这边的生物（含随从）每回合在搜索范围内（同陷阱搜索：侦测模式全额、否则减半；难度超过 MAX_NON_ROGUE_DETECT_LEVEL 只有盗贼）对它掷一次搜索检定；脚本也可以用 OW_SecretFound 直接给（侦测暗门术）。找到后局部整数 OW_SECRET_FOUND＝1，所有玩家从此都看得到，随物件存档；找到的玩家看到一行提示。已知的限制：找到是整队共享，不分哪个玩家。
+- OW_SecretKnown：已找到或根本不是暗物件＝1，还藏着＝2。两套规则都有。
+
+### 幻象与第二视点（通知）
+
+需求 417 第 12、13 项。引擎先存状态、发通知；画面与声音是客户端的事，客户端目前还不画。
+- 第二视点（窥视之眼、魔宠之眼）：能看到眼睛所见的部分早就有（玩家局部物件 OW_SEES_WITH 指向一个生物，同一区域；见变量表）。这次新增世界系统 ForkViewpoint，每 0.5 秒给设了 OW_SEES_WITH 的玩家发通知 viewpoint：{eye, x, y, z, facing}（眼睛的物件号、位置含飞行高度、朝向度数），眼睛移动超过 0.25 米或转向超过 5 度才重发；不再有眼睛（拿掉、死了、换区域）发 {eye:0}；客户端也可以送 viewpoint 请求要现状。客户端用它画第二个画面或把镜头移过去。
+- 幻象的影像与声音：OW_Illusion 在某处造一个「影像」或「声音」（鬼魅音效、幻觉影像、程序影像），引擎记着（ForkIllusion），给整个区域发通知 illusion：{id, caster, kind, x, y, z, text, radius, seconds}，结束或时间到发 illusion-end：{id}；客户端送 illusions 请求（进区域时）可取回仍在进行的。检定识破、影像淡化是法术脚本自己的事。改变一个生物的外观（面纱术、高等幻象的伪装）不在这里，用每个观看者各看各的外观（NWNX_Appearance）。
 
 ### 能量伤害骰增减（EffectEnergyDice）
 
@@ -2112,6 +2155,9 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_POSSESS_BAR_` `OW_POSSESS_BAR_ALL` | 宿主：到游戏历第几小时为止那个附身者（`OW_POSSESS_BAR_` 接附身者对象编号的十六进制）或任何附身者不得附身它（整数）。用 `OpenWinter.PossessionBar` 设。 |
 | `OW_PASSAGE_` `OW_PASSAGE_NEXT` | 穿墙通道（需求 92）：区域字符串 `OW_PASSAGE_` 接编号＝起点 xyz、朝向、深度、宽度、剩余秒数、能用的生物编号；模组整数 `OW_PASSAGE_NEXT`＝最后发出的编号。由 `ForkPassage` 写，随存档；不要自己改，用 `OpenWinter.Passage`。 |
 | `OW_WALL` `OW_WALL_AREA` | 脚本造的墙（接口 241）：放置物字符串 `OW_WALL`＝长、高、厚（米）、剩余秒数（0＝不会到期）、可选的第五个数（接口 291：1 可穿过、2 可看穿、3 两样）；区域整数 `OW_WALL_AREA`＝1 表示这区域造过墙（读档后去那里找）。由 `ForkWall` 写，用 `OpenWinter.MakeWall`。 |
+| `OW_WALL_BREAK` `OW_WALL_WEAK` | 墙（放置物）局部字符串（需求 417 第 7 项）：`OW_WALL_BREAK`＝一串法术号（逗号隔开），带这些法术号的伤害打到墙上它当场倒；`OW_WALL_WEAK`＝「DAMAGE_TYPE_* 位 百分比」（分号隔开几组），那些类型的伤害按百分比算。用 `OpenWinter.WallBreakers`、`OpenWinter.WallWeakness` 改，随墙存档。 |
+| `OW_HOISTED` | 生物整数（需求 417 第 10 项）：1＝被 `OpenWinter.Hoist` 吊在空中（高度记在 `OW_FLY`）。引擎写，`HoistDrop` 清。 |
+| `OW_SECRET` `OW_SECRET_FOUND` | 门或放置物整数（需求 417 第 11 项）：`OW_SECRET`＝搜索难度，大于 0 就是暗物件，没人找到前不告知玩家客户端；`OW_SECRET_FOUND`＝1 找到了，所有玩家看得到。用 `OpenWinter.SecretMark`、`OpenWinter.SecretFound` 改，随物件存档。 |
 | `OW_SUMMON_KEEP` | 召唤者整数（接口 246）：套用 `EffectSummonCreature` 那一刻是 1，新召唤物就不赶走原来的，可以同时有好几个（元素侍者多一个、异界同伴第二名、活化植物每 3 级一株）；每个各照自己的效果到期、离开。召唤时读，召唤完就可以清掉；上限由脚本自己算；之后没设的召唤照旧把全部赶走。ow_inc：OW_SummonExtra（召唤者、蓝图、地点、秒数、视觉效果：由召唤者自己套用，用完清掉） |
 | `OW_POSSESSION` | 效果标签：附身者身体上「瘫着、离场」的效果（`ForkPossession` 下，结束时拿掉）。 |
 | `OW_SPELL_FAIL` | 生物：百分比整数（0–100）：它施放用法术位的法术时额外的失败率，加在奥术失败率与 EffectSpellFailure 上（需求 380 E42：抗魔式“让敌方施法有失败率”，脚本给受影响者设、解除时删）。经典规则无效。PnP |
