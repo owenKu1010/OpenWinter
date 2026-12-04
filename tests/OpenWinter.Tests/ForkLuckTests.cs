@@ -183,5 +183,12 @@ public class ForkLuckTests
 
         Assert.True(ForkLuck.SpendFate(w, c, ForkLuck.FateAttack));
         Assert.Equal(2, c.Locals.Ints[ForkLuck.Fate]);
+
+        // A save can't wait: it follows the standing answer (default use).
+        c.Locals.Ints[ForkLuck.FateKinds] = ForkLuck.FateSave;
+        Assert.True(ForkLuck.TakeFate(w, c, ForkLuck.FateSave, 15, null));
+        c.Locals.Ints[ForkLuck.FateSaveUse] = 0;
+        Assert.False(ForkLuck.TakeFate(w, c, ForkLuck.FateSave, 15, null));
+        Assert.Equal(1, c.Locals.Ints[ForkLuck.Fate]);
     }
 }
