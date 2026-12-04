@@ -279,6 +279,21 @@ string OW_AreaPlane(object oArea);
 // A trait of the plane oAreaOrCreature is on, or nDefault where the engine can't say (the numbers are the plane
 // system's, docs/FORK_API.md).
 int OW_PlaneTrait(object oAreaOrCreature, int nTrait, int nDefault = 0);
+// Takes up to nPoints power points from oVictim and gives them to oTaker (OBJECT_INVALID: they are only lost): points
+// oTaker had spent come back first, the rest are temporary points for fSeconds (0.0: until removed). Returns the points
+// taken (0 when oVictim has none, or the old engine). Request 396: for an aura that feeds on others' manifesting; the
+// event OW_ON_POWER_MANIFEST (on the manifester: SPELL_ID, POINTS, CLASS, CASTERLEVEL, TARGET) tells the script when.
+int OW_PowerPointsDrain(object oVictim, object oTaker, int nPoints, float fSeconds = 60.0)
+{
+    NWNXPushObject(oVictim);
+    NWNXPushObject(oTaker);
+    NWNXPushInt(nPoints);
+    NWNXPushFloat(fSeconds);
+    NWNXCall("NWNX_OpenWinter", "PowerPointsDrain");
+    if (NWNXPopInt() != OW_YES) return 0;
+    return NWNXPopInt();
+}
+
 int OW_PlaneTraitOf(string sPlane, int nTrait, int nDefault = 0);
 
 // The plane a creature is native to ("material" unless told otherwise), and telling it. OW_YES, OW_NO, OW_OLD_ENGINE.

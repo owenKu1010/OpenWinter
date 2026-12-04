@@ -51,7 +51,7 @@ public static class ForkBodyMods
             if (t.GetInt(i, "Ability", -1) is >= 0 and <= 5 and var ability) sum += CreatureRules.AbilityModifier(w, c, ability);
             if (t.Get(i, "EachLocal") is { Length: > 0 } each) sum += t.GetInt(i, "Each", 1) * c.Locals.Ints.GetValueOrDefault(each);
         }
-        return sum;
+        return sum + ForkBonuses.ToManeuver(w, c, move);   // request 396: what OW_Grant gave (Grapple, Trip, Bullrush, Disarm)
     }
 
     /// <summary>How many sizes larger the creature counts as for this check (the most of its rows).</summary>

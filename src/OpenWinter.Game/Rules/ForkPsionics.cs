@@ -502,6 +502,31 @@ public static class ForkPsionics
         return true;
     }
 
+    /// <summary>
+    /// NWNX event (no BEFORE/AFTER) on a creature as it manifests a power and the points are paid (request 396): SPELL_ID,
+    /// POINTS (what the manifestation cost, augmenting included), CLASS, CASTERLEVEL, TARGET. A script that finds the
+    /// creatures around it (a Consumption aura) takes points with <see cref="Drain"/>. Not for a power cast from an item.
+    /// </summary>
+    public const string ManifestEvent = "OW_ON_POWER_MANIFEST";
+
+    /// <summary>
+    /// Takes up to <paramref name="points"/> power points from <paramref name="from"/> (all it has if fewer) and gives them to
+    /// <paramref name="to"/> (request 396): first as spent points given back, what is over as temporary points for
+    /// <paramref name="seconds"/> (0: until removed; tag OW_PSI_DRAIN, so one drain's gift replaces a smaller one). Returns what
+    /// was taken. Without a beneficiary the points are only lost.
+    /// </summary>
+    public static int Drain(World w, Creature from, Creature? to, int points, float seconds = 60f)
+    {
+        int taken = Math.Min(Math.Max(0, points), PointsLeft(w, from));
+        if (taken <= 0 || !Spend(w, from, taken)) return 0;
+        if (to == null || to.IsDestroyed) return taken;
+        var pool = ForkRemoteView.PoolOf(to);
+        int owed = Math.Min(taken, pool.Locals.Ints.GetValueOrDefault(LocalSpent));
+        if (owed > 0) GiveBack(to, owed);
+        if (taken > owed) ForkPsiTemp.Give(w, to, taken - owed, seconds, "OW_PSI_DRAIN", from.Id);
+        return taken;
+    }
+
     public static void GiveBack(Creature c, int points)
     {
         c = ForkRemoteView.PoolOf(c);
