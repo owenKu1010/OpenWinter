@@ -53,6 +53,20 @@ public static partial class CreatureRules
     public static int ForkSpellFailure(World w, Creature c) =>
         w.Module.Locals.Ints.GetValueOrDefault(Skills.SkillSystem.ClassicRulesVariable) != 0 ? 0 : Math.Clamp(c.Locals.Ints.GetValueOrDefault(SpellFailLocal), 0, 100);
 
+    /// <summary>
+    /// fork_spellac.2da (E58): Feat, Bonus. The AC a creature with the feat adds only against touch attacks spells and
+    /// rays make (the scripted TouchAttack), not against weapons. Adds up; none under the classic rules.
+    /// </summary>
+    public static int ForkSpellAc(World w, GameObject target)
+    {
+        if (target is not Creature c || w.Module.Locals.Ints.GetValueOrDefault(Skills.SkillSystem.ClassicRulesVariable) != 0) return 0;
+        var t = w.Resources.TwoDA("fork_spellac");
+        int total = 0;
+        for (int r = 0; r < t.RowCount; r++)
+            if (t.GetInt(r, "Feat", -1) is >= 0 and var feat && HasFeat(w, c, feat, ignoreUses: true)) total += t.GetInt(r, "Bonus", 0);
+        return total;
+    }
+
     public const string MagicPossession = "POSSESSION";
 
     /// <summary>

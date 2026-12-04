@@ -38,6 +38,24 @@ public class ForkSpellCastingTests
         return new World(rm);
     }
 
+    [Fact]
+    public void AFeatAddsToAcOnlyAgainstSpellTouchAttacks()
+    {
+        var w = Make();
+        var src = new MemorySource("fork spellac");
+        src.Set(ResKey.Of("fork_spellac", ResType.TwoDA), Encoding.UTF8.GetBytes("2DA V2.0\n\n   Feat Bonus\n0  3 2\n1  4 3\n".Replace("\n", "\r\n")));
+        w.Resources.AddFirst(src);
+        w.Resources.ClearCaches();
+        var c = new Creature();
+        Assert.Equal(0, CreatureRules.ForkSpellAc(w, c));
+        c.Feats.Add(3);
+        Assert.Equal(2, CreatureRules.ForkSpellAc(w, c));
+        c.Feats.Add(4);
+        Assert.Equal(5, CreatureRules.ForkSpellAc(w, c));
+        w.Module.Locals.Ints["OW_RULES_CLASSIC"] = 1;
+        Assert.Equal(0, CreatureRules.ForkSpellAc(w, c));
+    }
+
     static Creature Caster(World w, int spell)
     {
         var c = new Creature();

@@ -67,7 +67,7 @@ public static partial class CreatureRules
         if (level < 0) level = innate;
         int ability = manifest is { } book ? book.Ability
             : info.ClassType != NwRules.ClassInvalid
-            ? PrcCastingAbility.DC(w, info.ClassType)
+            ? PrcCastingAbility.DC(w, c, info.ClassType)
             : NwRules.AbilityCha;
         int mod = ability >= 0 ? AbilityModifier(w, c, ability) : 0;
         return 10 + level + mod + SpellFocusBonus(w, c, info.SpellId) + (manifest != null ? ForkPsionics.DcBonus(c) : ForkRaceWords.SaveDC(w, c, info, level, info.MetaMagicCast))
