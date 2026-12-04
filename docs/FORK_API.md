@@ -1308,6 +1308,8 @@ PnP、新版灵能下：fork_psionics.2da 的选填栏 MantlePrimary＝N 的职�
 
 推到客户端 HUD（需求 364）：通知 game-time（栏位见 NOTIFY.md）：游戏日、时、分、月相 0～7、是否满月日、距下个满月日的天数；玩家登入、进区域送一次，日、小时、月相或满月状态变了才再送；改 OW_MOON_CYCLE、OW_MOON_OFFSET、OW_MOON_FULL_DAYS 也会跟着更新。C#：`GameTimeFeed`、`ForkMoon.DaysToFull`。
 
+聊天栏语言（需求 405）：通知 `speech`（栏位见 notify/player.md）给玩家本人：`{ on, usual, languages: [{row, name}], lie }`。登入、进区域各送一次，之后会说的语言、平常说的语言、巧言术起止、语言规则开关有变才再送。`on`＝语言规则在用（经典规则或关了语言分项为 false，此时 usual -1、languages 空、lie false）；`languages` 只列会说的（只听得懂的不列，巧言术时列全部），`name` 是 fork_language 的 Name（简中）；`lie`＝能不能「当谎话说」（PnP 且没被真言类效果压住）。没有新函数、没有新变量。
+
 满月夜的事件（需求 365 第 5 点，兽化人被动变身）：PnP 才有（设了 OW_RULES_CLASSIC 就不动）。满月夜＝满月日的黄昏之后到黎明（模块的黄昏、黎明小时，夜算在它开始的那个游戏日，午夜后的凌晨仍属前一天）。模块整数 OW_MOON_NIGHT 满月夜里是 1，否则 0；它变了，引擎跑模块字符串 OW_ON_MOON_NIGHT 指的脚本（OBJECT_SELF 是模块，变量已是新值，脚本用 OW_IsFullMoonNight() 或该整数分进入／离开），一次一回；脚本自己去找要变身的生物、做 Control Shape 检定（DC 25，先天的不变）。状态存在模块里，存档读进满月夜中间不会再触发。受伤引发的变身引擎不另做，用战斗事件脚本。C#：`ForkMoonEvents`、`ForkMoon.IsFullNight`。
 
 形态施法限制：生物整数 OW_NO_VERBAL、OW_NO_SOMATIC、OW_NO_MATERIAL（1＝缺这一项成分）。`ForkPreCast.Check` 里（PnP 才查，同 355 的成分检查）：缺的成分法术需要，就放不出来，法术位不动，原因码 verbal、somatic、material，给玩家一句简体中文提示。无声法术免言语成分、静默法术免姿势成分；材料成分＝fork_spellcomp 有金额，或有未标价的 M。C#：`ForkFormCasting.Lacking`。形态表 Cast 栏（none／nov／空）的接线是 J3 的 ForkForms。G10 的 `ForkPreCast.Missing` 合并时，把 `ForkFormCasting.Lacking` 放在同一处（不占金额，先于成分金额检查）。
@@ -1732,6 +1734,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_LOOK_SCALE` | 生物（浮点）：模型缩放倍数，送给客户端画（>0 才算，没设＝1）。建角时照 `fork_race_heads` 的 Scale 写上；脚本可自己设，下次送外观时生效。只是外观，不改体型与触及 |
 | `OW_TELEPATHY` | 生物：心灵感应的尺数（变数或效果标签 `OW_TELEPATHY_100`），范围内与任何有语言的生物互通，说话不过滤。PnP |
 | `OW_SPEAK_LANG` | 生物或物件：现在说哪种语言，`fork_language` 行号＋1（0＝平常的）。生物要会说才算；物件（告示、喇叭）没设就说通用语。PnP |
+| `OW_SPELLHIT_ID` `OW_SPELLHIT_CL` `OW_SPELLHIT_BY` | 模块脚本 `ow_spellhit`（编号 404，PnP 才调；没有这个脚本就不调；经典规则不调）：法术对生物生效后，以目标为 OBJECT_SELF 运行它。目标身上的局部变量：`OW_SPELLHIT_ID`（整数，法术行号）、`OW_SPELLHIT_CL`（整数，施法者等级）、`OW_SPELLHIT_BY`（物件，施法者；自己对自己施放时就是目标本身）。「生效」＝这次施放的法术第一次对该生物施加效果（含视觉效果），且这次施放对它的 ResistSpell／SpellResistanceCheck／SpellImmunityCheck 没有判为抵抗或免疫；每次施放对每个目标只调一次（双生法术各算一次）。脚本跑在法术脚本结束之后的下一帧，三个变量留在目标身上直到下次调用时改写。用法：任务术之类要被破除魔法、移除诅咒解除的效果，在 ow_spellhit 里按法术行号判断 |
 | `OW_WRITTEN_LANG` `OW_WRITTEN_GIST` | 放置物或物品：`OW_WRITTEN_LANG`（整数）＝描述是用哪种语言写的，`fork_language` 行号＋1，读不懂的人检视时看不到原文；`OW_WRITTEN_GIST`（字串，选填）＝只看出大意的人读到的话。PnP（需求 348） |
 | `OW_STORE_KEEPER` | 商店（物件）：店主生物。`OpenStore` 由生物的脚本叫时自动写上，模组也可以自己设；同乡价用（需求 349） |
 | `OW_GLIB` | 生物：流利（区域变数或效果标签 `OW_GLIB_<施法者等级>`），侦测谎言的法术要过施法者等级检定 DC 15＋这个等级 |

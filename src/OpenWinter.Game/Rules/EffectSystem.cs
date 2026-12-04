@@ -91,6 +91,7 @@ public sealed partial class EffectSystem : IWorldSystem
             foreach (var leaf in leaves)
             {
                 if (Refused(target, leaf)) continue;
+                Spells.ForkSpellHit.Applied(_world, effect, target);   // request 404
                 // A hit point change when dying applied as instant becomes a temporary effect that changes a dying
                 // player's hit points by one every |6 / change| seconds (nwmain bleedinst: -1 every
                 // 6 s, -2 every 3 s, -0.5 every 12 s, +2 every 3 s up to 1). Scripts see and remove it like any other.
@@ -122,6 +123,7 @@ public sealed partial class EffectSystem : IWorldSystem
         var instants = leaves.Where(l => IsInstantKind(k, l.Type)).ToList();
         var lasting = leaves.Where(l => !IsInstantKind(k, l.Type)).ToList();
         var landed = lasting.Where(l => !Refused(target, l)).ToList();
+        if (landed.Count > 0 || instants.Count > 0) Spells.ForkSpellHit.Applied(_world, effect, target);   // request 404
         // A link whose every real effect was resisted loses its visuals too.
         if (lasting.Any(l => !IsCosmetic(k, l)) && !landed.Any(l => !IsCosmetic(k, l))) landed.Clear();
         // Native never retains fire-and-forget or projectile visual rows, even when

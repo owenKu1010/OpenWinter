@@ -1123,6 +1123,7 @@ public sealed partial class GameServer : IWorldOutput
         // must get the whole HUD again, or the portrait stays black until something changes.
         World.System<Players.HudFeed>().Resend(s.Creature, now: false);
         World.System<Players.GameTimeFeed>().Resend(s, now: false);
+        World.System<Players.SpeechFeed>().Resend(s, now: false);   // the chat bar's languages (request 405)
         foreach (var other in _sessions)
             if (other != s && other.Area == area) SendSpawn(other, s.Creature);
         if (arriving && _joining != s) AnnounceArea(s, area);
