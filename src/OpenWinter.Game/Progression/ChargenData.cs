@@ -30,6 +30,7 @@ public static class ChargenData
     /// </summary>
     static object[] Templates(World w)
     {
+        if (Rules.ForkMetaMagic.Classic(w)) return Rules.ForkTemplates.PrcChoices(w);   // request 400: PRC8's own templates.2da
         if (!Rules.ForkTemplates.On(w)) return Array.Empty<object>();
         var t = w.Resources.TwoDA(Rules.ForkTemplates.Table);
         var list = new List<object>();
