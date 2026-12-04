@@ -137,11 +137,28 @@ public static class ForkFavoredEnemy
     public static bool Helps(World w, int skill) =>
         skill >= 0 && SkillLabels.Contains(w.Resources.TwoDA("skills").Get(skill, "Label"), StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>The skills it helps this creature: the book's, or the ones its variants name instead (request 379, fork_variant FoeSkills).</summary>
+    public static bool Helps(World w, Creature c, int skill) =>
+        skill >= 0 && (ForkClassRules.Pnp(w) && ForkVariantEffects.FoeSkills(w, c) is { } own ? own.Contains(skill) : Helps(w, skill));
+
     public static int SkillBonus(World w, Creature c, GameObject? target, int skill) =>
-        target is Creature && ForkClassRules.Pnp(w) && Helps(w, skill) ? Bonus(w, c, target) : 0;
+        target is Creature && ForkClassRules.Pnp(w) && Helps(w, c, skill) ? Bonus(w, c, target) : 0;
 
     /// <summary>What one favoured enemy feat gives: 2, and 2 more for each time it was chosen to rise.</summary>
-    public static int Amount(World w, Creature c, int feat) => Step + Step * Chosen(w, c).Count(f => f == feat);
+    public static int Amount(World w, Creature c, int feat) => StepOf(w, c, feat) * (1 + Chosen(w, c).Count(f => f == feat));
+
+    /// <summary>
+    /// What this enemy starts at and each rise adds: 2, or a variant's FoeStep for the races it lists in FoeBoost (request 379, the
+    /// kobold ranger's +3 against elves, dwarves and gnomes).
+    /// </summary>
+    public static int StepOf(World w, Creature c, int feat)
+    {
+        if (!ForkClassRules.Pnp(w)) return Step;
+        int step = ForkVariantEffects.FoeStep(w, c);
+        if (step <= 0) return Step;
+        var boosted = ForkVariantEffects.FoeBoost(w, c);
+        return boosted.Count > 0 && Foes(w).Any(f => f.Feat == feat && f.Race >= 0 && boosted.Contains(f.Race)) ? step : Step;
+    }
 
     /// <summary>How many rises the ranger levels give.</summary>
     public static int Steps(Creature c) => CreatureRules.ClassLevel(c, NwRules.ClassRanger) / LevelsPerStep;
@@ -225,12 +242,12 @@ public static class ForkFavoredEnemy
         }
         else if (pick < 0)
         {
-            Line($"选一种宿敌，加值 +{Step}（还有 {open} 次）");
-            foreach (int f in Owned(w, c)) Button($"feat{f}", $"{FeatName(w, c, f)}  +{Amount(w, c, f)} → +{Amount(w, c, f) + Step}");
+            Line($"选一种宿敌，加值 +{Step}（还有 {open} 次）");   // the rise each shows is its own (StepOf)
+            foreach (int f in Owned(w, c)) Button($"feat{f}", $"{FeatName(w, c, f)}  +{Amount(w, c, f)} → +{Amount(w, c, f) + StepOf(w, c, f)}");
         }
         else
         {
-            Line($"{FeatName(w, c, pick)} 提高到 +{Amount(w, c, pick) + Step}，确定吗？");
+            Line($"{FeatName(w, c, pick)} 提高到 +{Amount(w, c, pick) + StepOf(w, c, pick)}，确定吗？");
             Button($"setfeat{pick}", "确定");
             Button("back", "返回");
         }
