@@ -555,6 +555,19 @@ int OW_HeightPatchRemove(object oArea, int nPatch = 0);
 // under classic rules, and on the old engine.
 float OW_GroundRiseAt(object oArea, vector vAt);
 
+// Remembers oArea's tiles as they are now; returns a mark number (0: not an area, or the old engine).
+int OW_TerrainMark(object oArea);
+
+// Puts the tiles back as nMark had them and uses the mark up. 1 done, -1 no such mark, 2 not an area, 0 old engine.
+int OW_TerrainRevert(object oArea, int nMark);
+
+// Forgets nMark, leaving the area as it is. 1 done, -1 no such mark, 2 not an area, 0 old engine.
+int OW_TerrainForget(object oArea, int nMark);
+
+// oSpeaker says sText (volume TALKVOLUME_*) as if from lAt, a place in its area: heard there, bubble there for a client
+// that knows. 1 spoken, 0 empty text or old engine, 2 bad object or place.
+int OW_SpeakFrom(object oSpeaker, location lAt, string sText, int nVolume = TALKVOLUME_TALK);
+
 // The kind of land where oObject is: "Forest", "Marsh", "Hills", "Mountain", "Desert", "Frozen", "Plains", "Beach",
 // "Rock", "Underground", "Aquatic", "City", or "" for none and under classic rules. An area answers for itself.
 string OW_GetTerrain(object oObject);
@@ -3199,6 +3212,39 @@ float OW_GroundRiseAt(object oArea, vector vAt)
     NWNXPushFloat(vAt.y);
     NWNXCall("NWNX_OpenWinter", "GroundRise");
     return NWNXPopFloat();
+}
+
+int OW_TerrainMark(object oArea)
+{
+    NWNXPushObject(oArea);
+    NWNXCall("NWNX_OpenWinter", "TerrainMark");
+    return NWNXPopInt();
+}
+
+int OW_TerrainRevert(object oArea, int nMark)
+{
+    NWNXPushObject(oArea);
+    NWNXPushInt(nMark);
+    NWNXCall("NWNX_OpenWinter", "TerrainRevert");
+    return NWNXPopInt();
+}
+
+int OW_TerrainForget(object oArea, int nMark)
+{
+    NWNXPushObject(oArea);
+    NWNXPushInt(nMark);
+    NWNXCall("NWNX_OpenWinter", "TerrainForget");
+    return NWNXPopInt();
+}
+
+int OW_SpeakFrom(object oSpeaker, location lAt, string sText, int nVolume = TALKVOLUME_TALK)
+{
+    NWNXPushObject(oSpeaker);
+    NWNXPushLocation(lAt);
+    NWNXPushString(sText);
+    NWNXPushInt(nVolume);
+    NWNXCall("NWNX_OpenWinter", "SpeakFrom");
+    return NWNXPopInt();
 }
 
 string OW_GetTerrain(object oObject)

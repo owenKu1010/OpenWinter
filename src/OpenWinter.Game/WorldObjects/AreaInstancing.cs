@@ -112,6 +112,40 @@ public static class AreaInstancing
         return 1;
     }
 
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Area, Dictionary<int, Net.TileInfo[]>> Marks = new();
+    static int _nextMark;
+
+    /// <summary>Remembers the area's tiles as they are now (request 415, a spell that changes the ground for a while); the mark number, never 0. Marks are not saved with the game.</summary>
+    public static int MarkTerrain(Area area)
+    {
+        int id = ++_nextMark;
+        Marks.GetOrCreateValue(area)[id] = (Net.TileInfo[])area.Tiles.Clone();
+        return id;
+    }
+
+    /// <summary>
+    /// Puts the tiles back as a mark had them, rebuilds the walkmesh and tells the clients, and forgets the mark. 1 done
+    /// (also when nothing differs), -1 there is no such mark (never made, already used, or lost with a reload).
+    /// </summary>
+    public static int RevertTerrain(World world, Area area, int mark)
+    {
+        if (!Marks.TryGetValue(area, out var marks) || !marks.Remove(mark, out var saved) || saved.Length != area.Tiles.Length) return -1;
+        var changed = new List<int>();
+        for (int i = 0; i < saved.Length; i++)
+        {
+            if (area.Tiles[i].Equals(saved[i])) continue;
+            area.Tiles[i] = saved[i];
+            changed.Add(i);
+        }
+        if (changed.Count == 0) return 1;
+        Scripting.Functions.AreaFunctions.TilesChanged(world, area, changed, 4, geometry: true);
+        area.ResetPathfinders();
+        return 1;
+    }
+
+    /// <summary>Forgets a mark without putting anything back. 1 forgotten, -1 no such mark.</summary>
+    public static int ForgetTerrain(Area area, int mark) => Marks.TryGetValue(area, out var m) && m.Remove(mark) ? 1 : -1;
+
     /// <summary>
     /// Makes an area built from data (JsonToObject of the combined area format) a run-time instance with the next
     /// "nw_N" resref. Its objects come with their saved state; no spawn scripts run.
