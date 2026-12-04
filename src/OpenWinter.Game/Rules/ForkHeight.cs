@@ -38,6 +38,48 @@ public static class ForkHeight
         }
     }
 
+
+    /// <summary>The notification kind (request 399): the ground heights the client draws.</summary>
+    public const string Notice = "ground-heights";
+
+    /// <summary>
+    /// The payload of <c>ground-heights</c>, in metres: <c>patches</c> (OW_HEIGHTS: id, round, x0 y0 x1 y1 - a circle is centre x0 y0 and radius x1 - and rise),
+    /// <c>triggers</c> (trigger locals OW_HEIGHT: id, rise, polygon points) and <c>ground</c> (OW_GROUND_HEIGHT, the heights that
+    /// really move the walkmesh and creatures' z, so the client draws them without lifting models again).
+    /// </summary>
+    public static object Data(Area area) => new
+    {
+        patches = Patches(area).Select(p => (object)new { id = p.Id, round = p.Round, x0 = p.X0, y0 = p.Y0, x1 = p.X1, y1 = p.Y1, rise = p.Rise }).ToList(),
+        triggers = (area.TriggerCache ??= area.Objects.OfType<Trigger>().ToArray())
+            .Where(t => t.Locals.Floats.TryGetValue(TriggerLocal, out float r) && float.IsFinite(r) && r != 0)
+            .Select(t => (object)new { id = t.Id, rise = t.Locals.Floats[TriggerLocal], points = t.Geometry.Select(v => new[] { v.X, v.Y, v.Z }).ToList() }).ToList(),
+        ground = ForkTerrain.Rises(area).Select(p => (object)new { id = p.Id, round = p.Round, x0 = p.X0, y0 = p.Y0, x1 = p.X1, y1 = p.Y1, rise = p.Metres }).ToList(),
+    };
+
+    /// <summary>Tells everyone in the area (or one player) the ground heights; nothing under classic rules.</summary>
+    public static void Announce(World w, Area area, Creature? to = null)
+    {
+        if (!w.Pnp(PnpRule.Environment) || w.Output is not { } output) return;
+        output.Notify(Notice, area, Data(area), to);
+    }
+
+    /// <summary>On arrival: sends the player the heights, but only when the area has some.</summary>
+    public static void SendTo(World w, Creature pc, Area area)
+    {
+        if (!w.Pnp(PnpRule.Environment)) return;
+        string ground = area.Locals.Strings.GetValueOrDefault(ForkTerrain.HeightLocal) ?? "";
+        if (ground.Length == 0 && !Marked(area)) return;
+        Announce(w, area, pc);
+    }
+
+    /// <summary>A local was set or deleted: tells the area's players when it is one of the height locals.</summary>
+    public static void LocalChanged(World w, GameObject? on, string name)
+    {
+        Area? area = on switch { Area a => a, Trigger t => t.Area, _ => null };
+        if (area == null) return;
+        if (on is Area ? name is PatchLocal or ForkTerrain.HeightLocal : name == TriggerLocal) Announce(w, area);
+    }
+
     static readonly ConditionalWeakTable<Area, Tuple<string, Patch[]>> Cache = new();
 
     /// <summary>The patches laid in an area (what cannot be read is left out).</summary>

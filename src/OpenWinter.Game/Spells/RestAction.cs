@@ -22,6 +22,8 @@ public sealed class RestAction : GameAction
     const int AnimationSitCross = 7, AnimationPause = 0;
 
     public bool LineOfSightCheck;
+    /// <summary>The animation played while resting (a bed lies down); default sitting cross-legged.</summary>
+    public int Animation = AnimationSitCross;
     public override int ActionType => _ended ? 65535 : 17; // ACTION_INVALID once completed, otherwise ACTION_REST
 
     bool _started, _ended;
@@ -79,7 +81,7 @@ public sealed class RestAction : GameAction
             var nwnx = world.System<Nwnx.NwnxRegistry>().ObjectState(c.Id);
             _remaining = nwnx.TryGetValue("restDuration", out var d) && d.Value is int ms && ms > 0 ? ms / 1000f : Duration(world, c);
             int nwnxAnimation = nwnx.TryGetValue("restAnimation", out var a) && a.Value is int an ? an : -1;
-            if (nwnxAnimation < 0) world.Output?.PlayAnimation(c, AnimationSitCross, 1, _remaining);
+            if (nwnxAnimation < 0) world.Output?.PlayAnimation(c, Animation, 1, _remaining);
             world.System<SpellSystem>().Notify("rest", c, new { state = "started", duration = _remaining, nwnxAnimation });
             return ActionStatus.InProgress;
         }

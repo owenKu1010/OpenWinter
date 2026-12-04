@@ -30,6 +30,7 @@ public static class ForkIncorporeal
         return w.Resources.TwoDA("appearance").GetInt(c.AppearanceType, Column, 0) == 1;
     }
 
+
     public static bool GhostTouch(Item? item) => item != null && item.Locals.Ints.GetValueOrDefault(GhostTouchLocal) != 0;
 
     /// <summary>

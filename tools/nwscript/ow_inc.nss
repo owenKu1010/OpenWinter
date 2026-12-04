@@ -514,6 +514,9 @@ int OW_GroundPatchRect(object oArea, vector vCorner1, vector vCorner2, int nLeve
 
 // Takes away the patch with this number, or with 0 all of oArea's. Returns how many went, -1 not an area.
 int OW_GroundPatchRemove(object oArea, int nPatch = 0);
+int OW_RaiseGround(object oArea, vector vCentre, float fRadius, float fMetres);
+int OW_RaiseGroundRect(object oArea, vector vCorner1, vector vCorner2, float fMetres);
+int OW_LevelGround(object oArea, int nChange = 0);
 
 // Raises ground in oArea over the walkmesh by fRise metres (negative digs a trench or pit), round within fRadius of vCentre.
 // The walkmesh itself is not changed: sight lines start from raised or lowered eyes, a mound above the line stops it, a pit
@@ -3090,6 +3093,40 @@ int OW_GroundPatchRect(object oArea, vector vCorner1, vector vCorner2, int nLeve
     NWNXPushFloat(vCorner2.y);
     NWNXPushInt(nLevel);
     NWNXCall("NWNX_OpenWinter", "GroundPatch");
+    return NWNXPopInt();
+}
+
+int OW_RaiseGround(object oArea, vector vCentre, float fRadius, float fMetres)
+{
+    NWNXPushObject(oArea);
+    NWNXPushInt(0);
+    NWNXPushFloat(vCentre.x);
+    NWNXPushFloat(vCentre.y);
+    NWNXPushFloat(fRadius);
+    NWNXPushFloat(0.0);
+    NWNXPushFloat(fMetres);
+    NWNXCall("NWNX_OpenWinter", "RaiseGround");
+    return NWNXPopInt();
+}
+
+int OW_RaiseGroundRect(object oArea, vector vCorner1, vector vCorner2, float fMetres)
+{
+    NWNXPushObject(oArea);
+    NWNXPushInt(1);
+    NWNXPushFloat(vCorner1.x);
+    NWNXPushFloat(vCorner1.y);
+    NWNXPushFloat(vCorner2.x);
+    NWNXPushFloat(vCorner2.y);
+    NWNXPushFloat(fMetres);
+    NWNXCall("NWNX_OpenWinter", "RaiseGround");
+    return NWNXPopInt();
+}
+
+int OW_LevelGround(object oArea, int nChange = 0)
+{
+    NWNXPushObject(oArea);
+    NWNXPushInt(nChange);
+    NWNXCall("NWNX_OpenWinter", "LevelGround");
     return NWNXPopInt();
 }
 

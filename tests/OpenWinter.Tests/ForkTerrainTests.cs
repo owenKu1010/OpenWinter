@@ -73,6 +73,27 @@ public class ForkTerrainTests
         Assert.Equal(Terrain.Desert, At(w, a));
     }
 
+    [Fact]
+    public void RaisedGroundLiftsTheWalkmeshHeightAndLevelsBack()
+    {
+        var a = new Area();
+        a.Walkmesh.Add(new(0, 0, 0), new(40, 0, 0), new(40, 40, 0), 4, true);
+        a.Walkmesh.Add(new(0, 0, 0), new(40, 40, 0), new(0, 40, 0), 4, true);
+        Assert.Equal(0f, a.Walkmesh.GroundHeight(20, 10, 0)!.Value, 3);
+        int bank = ForkTerrain.RaiseGround(a, new Vector2(20, 10), 3f, 0.6f);                 // a rampart
+        Assert.Equal(1, bank);
+        Assert.Equal(0.6f, a.Walkmesh.GroundHeight(20, 10, 0.6f)!.Value, 3);                  // a creature at the new height stands on it
+        Assert.Equal(0f, a.Walkmesh.GroundHeight(30, 30, 0)!.Value, 3);                       // elsewhere as before
+        int ditch = ForkTerrain.RaiseGround(a, new Vector2(20, 10), 1f, -0.6f);               // a ditch dug into it: they add up
+        Assert.Equal(0f, a.Walkmesh.GroundHeight(20, 10, 0)!.Value, 3);
+        var copy = new Area();
+        copy.Locals.Strings[ForkTerrain.HeightLocal] = a.Locals.Strings[ForkTerrain.HeightLocal];   // a saved game keeps it
+        Assert.Equal(2, ForkTerrain.Rises(copy).Length);
+        Assert.Equal(2, ForkTerrain.LevelGround(a, 0));
+        Assert.Equal(0f, ForkTerrain.HeightChange(a, 20, 10));
+        Assert.Equal(0, ForkTerrain.RaiseGround(a, new Vector2(1, 1), 2f, 0f));               // nothing to raise
+    }
+
     [DataFact]
     public void AScriptLaysDownAndTakesAwayPatchesOfGround()
     {
