@@ -614,7 +614,7 @@ public partial class CharGenWindow : UiTheme.Window
             bool fits = t.Races.Length == 0 || t.Races.Any(x => string.Equals(x, race, StringComparison.OrdinalIgnoreCase));
             bool chosen = _n.Templates.Contains(t.Label, StringComparer.OrdinalIgnoreCase);
             bool clashes = !chosen && _n.Templates.Any(p => t.Excludes.Contains(p, StringComparer.OrdinalIgnoreCase));
-            var card = SelectCard.Create(t.Name, t.LA > 0 ? UiLanguage.F("Level adjustment +{0}", t.LA) : UiLanguage.T("No level adjustment"), PackIcons.Template(TemplateIconCode(t.Label), 80), 40);
+            var card = SelectCard.Create(t.Name, t.LA > 0 ? UiLanguage.F("Level adjustment +{0}", t.LA) : UiLanguage.T("No level adjustment"), PackIcons.Template(TemplateIconCode(t.PrcLabel.Length > 0 ? t.PrcLabel : t.Label), 80), 40);
             card.Trailing.AddChild(Chip.Create(t.LA > 0 ? $"LA +{t.LA}" : UiLanguage.T("LA 0"), t.LA > 0 ? Palette.AccentBright : Palette.TextSecondary, solid: t.LA > 0));
             card.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             card.CustomMinimumSize = new Vector2(0, 92);
@@ -646,7 +646,8 @@ public partial class CharGenWindow : UiTheme.Window
     /// <summary>The icon code (PackIcons.Template) of a template row label: its family, not the row (all half-dragons share one).</summary>
     static string TemplateIconCode(string label)
     {
-        var l = label.ToLowerInvariant();
+        var l = label.ToLowerInvariant().Replace("-", "");
+        if (l == "halfcelest") return "halfcelestial";   // PRC8's template names
         foreach (var family in new[] { "halfcelestial", "halffiend", "halfdragon", "celestial", "fiendish", "lycan", "vampire" })
             if (l.StartsWith(family)) return family;
         return l;
