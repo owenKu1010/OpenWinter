@@ -169,7 +169,7 @@ public static class ForkFeatTables
         var table = CreatureRules.ClassTable(w, cls, "SpellGainTable");
         int row = Math.Min(CreatureRules.CasterLevel(w, c, cls), table.RowCount) - 1;
         if (row < 0 || !int.TryParse(table.Get(row, $"SpellLevel{level}"), out _)) return false;
-        int ability = PrcCastingAbility.Required(w, cls);
+        int ability = PrcCastingAbility.Required(w, c, cls);
         return ability < 0 || CreatureRules.AbilityScore(w, c, ability) >= 10 + level;
     }
 

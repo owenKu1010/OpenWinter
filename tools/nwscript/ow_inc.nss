@@ -1206,6 +1206,15 @@ float OW_SpellRange(object oCreature, int nSpell, int nCasterLevel = -1)
     return NWNXPopFloat();
 }
 
+// The percent oCreature's fork_magic DURATION rows add to the duration of nSpell it casts (0: none; 50 = half as long again).
+int OW_SpellDurationPercent(object oCreature, int nSpell)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nSpell);
+    NWNXCall("NWNX_OpenWinter", "SpellDurationPercent");
+    return NWNXPopInt();
+}
+
 int OW_InNullField(object oCreature, int nKind = OW_NULLFIELD_MAGIC)
 {
     NWNXPushObject(oCreature);

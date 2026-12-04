@@ -128,6 +128,42 @@ public static class ForkVariantEffects
         return rows;
     }
 
+    /// <summary>The fork_variant rows of the variants the creature took of this class (tabletop rules, Variants on).</summary>
+    static List<int> TakenRows(World w, Creature c, int cls)
+    {
+        var rows = new List<int>();
+        if (!ForkVariants.Active(w, c)) return rows;
+        var t = w.Resources.TwoDA(ForkVariants.VariantTable);
+        foreach (var label in ForkVariants.Taken(c, cls))
+            for (int r = 0; r < t.RowCount; r++)
+                if (t.Get(r, "Label").Trim().Equals(label, StringComparison.OrdinalIgnoreCase)) { rows.Add(r); break; }
+        return rows;
+    }
+
+    /// <summary>
+    /// fork_variant column CastAbility (STR, DEX, CON, INT, WIS or CHA; E12): the ability a taken variant makes the class cast with,
+    /// in place of the class's own (the spells' DC, the 10 + spell level to cast and the bonus slots). -1 when no variant says.
+    /// </summary>
+    public static int CastAbility(World w, Creature c, int cls)
+    {
+        var t = w.Resources.TwoDA(ForkVariants.VariantTable);
+        foreach (var r in TakenRows(w, c, cls))
+            if (Rules.NwRules.AbilityFromLabel(t.Get(r, "CastAbility").Trim()) is >= 0 and var ability) return ability;
+        return -1;
+    }
+
+    /// <summary>
+    /// fork_variant column BonusAbility (E56): a second ability whose modifier gives the class's casting extra bonus spell slots, the
+    /// same way as the casting ability does, on top of those. -1 when no variant says.
+    /// </summary>
+    public static int BonusAbility(World w, Creature c, int cls)
+    {
+        var t = w.Resources.TwoDA(ForkVariants.VariantTable);
+        foreach (var r in TakenRows(w, c, cls))
+            if (Rules.NwRules.AbilityFromLabel(t.Get(r, "BonusAbility").Trim()) is >= 0 and var ability) return ability;
+        return -1;
+    }
+
     /// <summary>fork_variant column TrapSense: the whole number the creature's variants add to its trap sense (on top of the classes').</summary>
     public static int TrapSense(World w, Creature c)
     {
