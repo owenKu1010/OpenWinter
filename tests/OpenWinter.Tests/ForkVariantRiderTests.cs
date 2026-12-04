@@ -24,10 +24,10 @@ public class ForkVariantRiderTests
         void Set(string name, string text) => src.Set(ResKey.Of(name, ResType.TwoDA), Encoding.UTF8.GetBytes("2DA V2.0\n\n" + text));
         Set(ForkVariants.SlotTable, $"    Class Slot Name Kind Feats Levels\n0   {Fighter} PLAIN **** FEAT 100 1\n");
         Set(ForkVariants.VariantTable,
-            "    Label Name Desc Class Kind Replaces Gives Races Excludes System Level Align Max Domain TrapSense Companion LeaveOnSave FoeStep FoeBoost FoeSkills CompanionRow ReplaceSpells PickTable PickGroup PickCount PickFree CompanionList FoeEvery FoeTypes TrapFind SearchSkill DisarmSeconds BookFree DomainSlot\n" +
-            $"0   Rider **** **** {cls} ALT PLAIN **** **** **** **** 0 **** 0 **** 2 4:2+1;3:1 1 3 1 7 2 {replace} vpicks Rider 2 1 1;2 3 {CombatK.FavoredEnemies.First(f => f.Race == 1).Feat} 1 17:-5 2 V:2 1\n" +
-            $"1   Plain **** **** {cls} ALT PLAIN **** **** **** **** 0 **** 0 **** **** **** **** **** **** **** **** **** **** **** **** **** **** **** **** **** **** **** **** ****\n" +
-            $"2   Listed **** **** {cls} ALT PLAIN **** **** **** **** 0 **** 0 **** **** **** **** **** **** **** **** **** **** **** **** **** 1;2 **** **** **** **** **** **** ****\n");
+            "    Label Name Desc Class Kind Replaces Gives Races Excludes System Level Align Max Domain TrapSense Companion LeaveOnSave FoeStep FoeBoost FoeSkills CompanionRow ReplaceSpells PickTable PickGroup PickCount PickFree CompanionList FoeEvery FoeTypes TrapFind SearchSkill DisarmSeconds BookFree DomainSlot DisarmMagic\n" +
+            $"0   Rider **** **** {cls} ALT PLAIN **** **** **** **** 0 **** 0 **** 2 4:2+1;3:1 1 3 1 7 2 {replace} vpicks Rider 2 1 1;2 3 {CombatK.FavoredEnemies.First(f => f.Race == 1).Feat} 1 17:-5 2 V:2 1 1\n" +
+            $"1   Plain **** **** {cls} ALT PLAIN **** **** **** **** 0 **** 0 **** **** **** **** **** **** **** **** **** **** **** **** **** **** **** **** **** **** **** **** **** ****\n" +
+            $"2   Listed **** **** {cls} ALT PLAIN **** **** **** **** 0 **** 0 **** **** **** **** **** **** **** **** **** **** **** **** **** 1;2 **** **** **** **** **** **** **** ****\n");
         Set("vpicks", "    Label FeatIndex GrantedOnLevel\n0   A 0 0\n1   B 1 1\n2   C 2 1\n");
         rm.AddFirst(src);
         rm.ClearCaches();
@@ -196,12 +196,14 @@ public class ForkVariantRiderTests
         Assert.Equal("Spot", w.Resources.TwoDA("skills").Get(17, "Label"));
         c.Locals.Strings[ForkVariants.Local + Fighter] = "Plain";
         Assert.False(ForkVariantEffects.TrapFind(w, c));
+        Assert.False(ForkVariantEffects.DisarmMagic(w, c));
         Assert.Empty(ForkVariantEffects.SearchSkills(w, c));
         Assert.Equal(0f, ForkVariantEffects.DisarmSeconds(w, c));
         Assert.Equal(4.5f, skills.TrapSkillDuration(SkillIds.DisableTrap, 0, c));
 
         c.Locals.Strings[ForkVariants.Local + Fighter] = "Rider";
         Assert.True(ForkVariantEffects.TrapFind(w, c));
+        Assert.True(ForkVariantEffects.DisarmMagic(w, c));
         Assert.Equal(new[] { (17, -5) }, ForkVariantEffects.SearchSkills(w, c));
         Assert.Equal(2f, skills.TrapSkillDuration(SkillIds.DisableTrap, 0, c));         // quicker disarms
         Assert.Equal(4.5f, skills.TrapSkillDuration(SkillIds.SetTrap, 0, c));           // setting is not

@@ -212,6 +212,9 @@ public sealed partial class SkillSystem
         // Only rogues disarm traps above DC 35: a fighter disarmed DC 35 but not 36, yet flagged and recovered a DC 36 trap
         // (trap_disarm ROGUE*).
         bool rogueOnly = t.TrapDisarmDCValue > Rule("MAX_NON_ROGUE_DISARM_LEVEL", 35) && CreatureRules.ClassLevel(c, SkillIds.ClassRogue) == 0 && !Progression.ForkVariantEffects.TrapFind(_world, c);
+        // E28 (tabletop): a magical trap (traps.2da ForkMagic 1) is only for rogues, or whoever a variant lets (fork_variant DisarmMagic).
+        if (!_world.ClassicRules && _world.Resources.TwoDA("traps").GetInt(t.TrapBaseType, "ForkMagic", 0) != 0
+            && CreatureRules.ClassLevel(c, SkillIds.ClassRogue) == 0 && !Progression.ForkVariantEffects.DisarmMagic(_world, c)) rogueOnly = true;
         int synergy = Ranks(c, SkillIds.SetTrap) >= Rule("SKILL_DISABLETRAP_SYNERGY_LEVEL", 5) ? Rule("SKILL_DISABLE_TRAP_SYNERGY_BONUS", 2) : 0;
         bool take20 = TakesTwenty(c);
         var r = Check(c, SkillIds.DisableTrap, dc, synergy, take20, trapObject, feedback: false);
