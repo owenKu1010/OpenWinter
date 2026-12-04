@@ -160,7 +160,9 @@ public sealed partial class CreatureCombatRules
         d.TryGetValue((hand, item), out int v) || d.TryGetValue((0, item), out v) || d.TryGetValue((hand, -1), out v) || d.TryGetValue((0, -1), out v) ? v : null;
 
     /// <summary>Undead, constructs and objects ignore critical hits, as does anything with the critical hit immunity.</summary>
-    public bool IsCriticalImmune(AttackContext a) => a.Target is not Creature t || a.Fortified
+    public bool IsCriticalImmune(AttackContext a) => CriticalImmuneCore(a) || a.WardCrit;
+
+    bool CriticalImmuneCore(AttackContext a) => a.Target is not Creature t || a.Fortified
         || t.Race is CombatK.RaceUndead or CombatK.RaceConstruct
         || CreatureRules.IsImmune(_w, t, NwRules.ImmunityCriticalHit, a.Attacker);
 
@@ -168,6 +170,8 @@ public sealed partial class CreatureCombatRules
     /// Undead, constructs and objects ignore sneak attacks, as does anything immune to sneak attacks or, as in the
     /// original, to critical hits, and a plot creature (stealthself: "Bandit : Immune to Sneak Attacks." on a plot dummy).
     /// </summary>
-    public bool IsSneakImmune(AttackContext a) => IsCriticalImmune(a) && !Nwnx.Plugins.NwnxTweaks.Of(_w).SneakAttackIgnoreCritImmunity || a.Target.Plot
-        || CreatureRules.IsImmune(_w, (Creature)a.Target, NwRules.ImmunitySneakAttack, a.Attacker);
+    public bool IsSneakImmune(AttackContext a) =>
+        a.Target is not Creature t || a.Target.Plot || a.Fortified || a.WardSneak
+        || CreatureRules.IsImmune(_w, t, NwRules.ImmunitySneakAttack, a.Attacker)
+        || CriticalImmuneCore(a) && !Nwnx.Plugins.NwnxTweaks.Of(_w).SneakAttackIgnoreCritImmunity && !ForkSneak.Overrides(_w, a.Attacker, t);
 }
