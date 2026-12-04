@@ -111,6 +111,7 @@ public sealed partial class CreatureCombatRules
         if (Has(c, CombatK.FeatEpicProwess)) b += RI("EPIC_PROWESS_ATTACK_BONUS", 1);
         b += ForkFeatTables.Bonus(_w, c, ForkFeatTables.Attack);
         if (!s.Unarmed) b += ForkFeatTables.WeaponHit(_w, c, s.BaseItem);   // request 377
+        b += ForkClassRules.FoeAttackBonus(_w, c, a.Target);                  // request 378
         if (s.Thrown && Has(c, CombatK.FeatGoodAim)) b += RI("GOOD_AIM_MODIFIER", 1);
         if (a.Ranged && Has(c, CombatK.FeatPointBlankShot) && a.Distance <= RF("POINT_BLANK_SHOT_MAX_RANGE", 5f))
             b += RI("POINT_BLANK_SHOT_ATTACK_BONUS", 1);
