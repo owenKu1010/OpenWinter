@@ -274,6 +274,57 @@ public static partial class OpenWinterPlugin
         n.Push(1);
     }
 
+    /// <summary>
+    /// PlaceFamiliar (push the creature, the index (-1: the chosen place) and a new familiarity (-1: only ask); pops the
+    /// familiarity 0 very familiar to 3 viewed once, -1 for no such place, then 1; 2 for no creature).
+    /// </summary>
+    [NwnxFunc("OpenWinter", "PlaceFamiliar")]
+    static void PlaceFamiliar(NwnxCall n)
+    {
+        int set = n.PopInt(), index = n.PopInt();
+        if (n.PopObject<Creature>() is not { } c) { n.Push(2); return; }
+        if (index < 0) index = Rules.ForkPlaces.Picked(c);
+        n.Push(Rules.ForkPlaces.Familiarity(c, index, set));
+        n.Push(1);
+    }
+
+    /// <summary>
+    /// TeleportRoll (push a familiarity 0 very familiar, 1 studied carefully, 2 seen casually, 3 viewed once, 4 a false
+    /// destination; pops the outcome 0 on target, 1 off target, 2 a similar area, 3 never left as a mishap is rolled
+    /// again; then the number of mishaps and the damage each traveller takes; then 1). The classic rules: on target.
+    /// </summary>
+    [NwnxFunc("OpenWinter", "TeleportRoll")]
+    static void TeleportRoll(NwnxCall n)
+    {
+        var (outcome, mishaps, damage) = Rules.ForkTeleport.Settle(n.World.System<Combat.CombatSystem>().Dice, n.PopInt(), n.World.ClassicRules);
+        n.Push(damage);
+        n.Push(mishaps);
+        n.Push(outcome);
+        n.Push(1);
+    }
+
+    /// <summary>
+    /// TeleportOffset (push the trip in miles; pops the step in metres to add to where it was aimed (a random
+    /// one of eight directions, 2d10 multiplied percent of the trip), the percent, then 1). Asked, it rolls under both
+    /// rule sets; the script decides whether it asks.
+    /// </summary>
+    [NwnxFunc("OpenWinter", "TeleportOffset")]
+    static void TeleportOffset(NwnxCall n)
+    {
+        var (percent, step) = Rules.ForkTeleport.OffTargetStep(n.World.System<Combat.CombatSystem>().Dice, n.PopFloat());
+        n.Push(percent);
+        n.Push(new Nwnx.NwnxValue(Nwnx.NwnxType.Vector, step));
+        n.Push(1);
+    }
+
+    /// <summary>PlaneShiftMiles (pops how far from where it was aimed a plane shift lands, five percentile dice, 5–500; 0 under the classic rules; then 1).</summary>
+    [NwnxFunc("OpenWinter", "PlaneShiftMiles")]
+    static void PlaneShiftMiles(NwnxCall n)
+    {
+        n.Push(Rules.ForkTeleport.PlaneShiftMiles(n.World.System<Combat.CombatSystem>().Dice, n.World.ClassicRules));
+        n.Push(1);
+    }
+
     /// <summary>IsPsionic (push the creature; pops 1 for a psionic creature, else 2).</summary>
     [NwnxFunc("OpenWinter", "IsPsionic")]
     static void IsPsionic(NwnxCall n) => n.Push(n.PopObject<Creature>() is { } c && Rules.ForkPsionics.IsPsionic(n.World, c) ? 1 : 2);
