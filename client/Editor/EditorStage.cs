@@ -435,6 +435,7 @@ public partial class EditorStage : Node3D
             {
                 (had.View as ObjectView)?.ApplyUpdate(new UpdateMessage { Position = position, Facing = facing });
                 if (had.View != null) had.View.Visible = !_hidden.Contains(o.Kind);
+                if (o.Kind == AreaObjectKind.Placeable && had.View != null) ApplyLook(had.View, o.Node);
                 continue;
             }
             had.View?.QueueFree();
@@ -455,6 +456,7 @@ public partial class EditorStage : Node3D
                 GD.PrintErr($"[editor] model of {o.Kind} [{o.Index}]: {e.Message}"); // the marker still shows where it is
             }
             if (view != null) { view.Visible = !_hidden.Contains(o.Kind); _models.AddChild(view); }
+            if (o.Kind == AreaObjectKind.Placeable && view != null) ApplyLook(view, o.Node);
             _views[o.Node] = (view, look);
         }
         foreach (var gone in _views.Keys.Where(k => !seen.Contains(k)).ToList())

@@ -83,7 +83,7 @@ public partial class EditorForm : Control
     {
         if (IsQueuedForDeletion()) return;
         // A number being typed counts as typed.
-        foreach (var box in _rows.GetChildren().OfType<SpinBox>()) box.Apply();
+        foreach (var box in _rows.FindChildren("*", "SpinBox", true, false).OfType<SpinBox>().Concat(_rows.GetChildren().OfType<SpinBox>()).Distinct()) box.Apply();
         if (Accept?.Invoke() is { } refused) Note(refused, true);
         else QueueFree();
     }
@@ -103,6 +103,7 @@ public partial class EditorForm : Control
         switch (_rows.GetChildOrNull<Control>(row * 2 + 1))
         {
             case SpinBox box: box.Value = double.Parse(value, System.Globalization.CultureInfo.InvariantCulture); return true;
+            case CheckBox tick: tick.ButtonPressed = value is "1" or "true"; return true;
             case TextEdit edit: edit.Text = value; return true;
             case LineEdit line: line.Text = value; line.EmitSignal(LineEdit.SignalName.TextChanged, value); return true; // as typing does
             case OptionButton list when value.StartsWith('#') && int.TryParse(value[1..], out int at) && at >= 0 && at < list.ItemCount:

@@ -117,6 +117,7 @@ public partial class Main
         if (_args.ContainsKey("editor-twenty")) await CaptureEditorTwenty(dir, editor);
         if (_args.ContainsKey("editor-twentyone")) await CaptureEditorTwentyOne(dir, editor);
         if (_args.ContainsKey("editor-twentytwo")) await CaptureEditorTwentyTwo(dir, editor);
+        if (_args.ContainsKey("editor-twentyfive")) await CaptureEditorTwentyFive(dir, editor);
         if (_args.ContainsKey("editor-mouse")) await CaptureEditorMouse(dir, editor, stage);
         if (_args.TryGetValue("editor-imports", out var importFile)) await CaptureEditorImports(dir, editor, importFile);
 
@@ -143,7 +144,7 @@ public partial class Main
                 await Shot(dir, "editor_5b_saved_again");
             }
             if (!_args.ContainsKey("editor-objects") && !_args.ContainsKey("editor-small") && !_args.ContainsKey("editor-areas") && !_args.ContainsKey("editor-scripts") && !_args.ContainsKey("editor-dialogs")
-                && !_args.ContainsKey("editor-journal") && !_args.ContainsKey("editor-rename") && !_args.ContainsKey("editor-store") && !_args.ContainsKey("editor-sheet") && !_args.ContainsKey("editor-factions") && !_args.ContainsKey("editor-hold") && !_args.ContainsKey("editor-place") && !_args.ContainsKey("editor-more") && !_args.ContainsKey("editor-twenty") && !_args.ContainsKey("editor-twentyone") && !_args.ContainsKey("editor-twentytwo") && !_args.ContainsKey("editor-mouse") && !_args.ContainsKey("editor-imports"))
+                && !_args.ContainsKey("editor-journal") && !_args.ContainsKey("editor-rename") && !_args.ContainsKey("editor-store") && !_args.ContainsKey("editor-sheet") && !_args.ContainsKey("editor-factions") && !_args.ContainsKey("editor-hold") && !_args.ContainsKey("editor-place") && !_args.ContainsKey("editor-more") && !_args.ContainsKey("editor-twenty") && !_args.ContainsKey("editor-twentyone") && !_args.ContainsKey("editor-twentytwo") && !_args.ContainsKey("editor-twentyfive") && !_args.ContainsKey("editor-mouse") && !_args.ContainsKey("editor-imports"))
             {
                 editor.DevUndo();
                 GD.Print($"[editor] undo after save, unsaved changes: {editor.Dirty}");
