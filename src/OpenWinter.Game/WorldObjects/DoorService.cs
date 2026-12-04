@@ -369,6 +369,7 @@ public static class DoorService
             return true;
         }
         Rules.ForkPlanePortals.Use(world, p, by);   // a portal or planar merchant set by locals (G8)
+        ForkFurniture.Use(world, p, by);             // rest, craft, light by locals (request 395)
         ForkSeats.Use(world, p, by);                 // a seat set by OW_SIT (request 394)
         world.RunEvent(p, "OnUsed", new EventContext().Set("UsedBy", by.Id));
         return true;

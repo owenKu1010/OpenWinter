@@ -526,6 +526,17 @@
 | OW_SIT_ANIM | 字符串：`chair`（坐椅，ANIMATION_LOOPING_SIT_CHAIR＝6，默认）、`ground`（地坐，SIT_CROSS＝7）、`lie`（躺，DEAD_BACK＝17，床用，躺下的位置和朝向用上面的偏移和 OW_SIT_FACE）。站起来的落点：先回到坐下前站的地方（离座位 0.05–3 米内）；不知道那里（读档后）时：`chair` 在座位正北 0.6 米（原版量到的）、`ground` 在坐的人面前 0.6 米、`lie` 在坐的人右手边 1 米（下床） |
 | OW_ON_SIT | NWNX_Events 事件（不分 BEFORE／AFTER，订阅名就是这个）：坐下、站起各一次；OBJECT_SELF＝放置物；`GetEventData`：`STATE`（1 坐下，2 站起）、`SITTER`（坐的人，`OBJECT` 同）、`KIND`（chair／ground／lie） |
 
+### 家具的功能（需求 395）
+
+放置物（家园家具就是一般放置物）本地变量，工具集变量面板可设；不碰家园代码，任何放置物都能用。「使用」＝点它或 `ActionInteractObject`／`ActionUseObject`。
+
+| 变量 | 意思 |
+|---|---|
+| OW_REST | 非 0（整数）＝床。使用它：走到旁边，躺下（默认 `lie` 动画；`OW_SIT_ANIM`、`OW_SIT_X/Y/Z`、`OW_SIT_FACE` 照 394 的座位设定），然后照休息钮的规则休息（`RestAction`：战斗中或旁边有敌人拒绝、禁休息区拒绝、`restduration.2da` 时长、结束回复、模块的 OnPlayerRest 事件、PnP 的休息时数照 `PnpRule`），休完或取消就起身；躺着再点一次＝取消并起身。一张床同时一个人。设了 `OW_REST` 的放置物，`OW_SIT` 不再另外坐下（以休息为准）。NPC 使用＝立刻休完。 |
+| OW_CRAFT | 制作站种类（整数，或字符串如 `forge`）。使用它：给使用者发通知 `craft-open`，数据 `{object: 放置物 id, kind: 种类（字符串）}`，客户端／K2 的制作窗口据此打开；引擎不自己开窗口、不检查技能。 |
+| OW_LIGHT | 非 0（整数）＝电灯开关。使用它：切换亮灭（`Placeable.Illuminated`，同 `SetPlaceableIllumination`，且不管 placeables.2da 有没有灯色），发通知 `furniture-light` `{object, on, color, radius}` 并重发 `area-recompute-lighting`（`{placeables:[{id,on}]}`）。**状态存在区域**：区域字符串变量 `OW_LIGHTS_OFF`＝关着的灯，以 `\|` 分隔，每条是 `标签@X,Y,Z`（位置取到 0.01），整区存档（家园）带着走；放置物进区域时（载入、摆放）照这张表还原亮灭，玩家进区域时补发关着的灯与有颜色／半径的灯。没有变量的放置物照旧。 |
+| OW_LIGHT_COLOR、OW_LIGHT_RADIUS | 选填（整数颜色、浮点半径）：原样放进 `furniture-light` 通知，给客户端画灯光；引擎不另外使用。 |
+
 ### 施放（CurrentCast）
 
 法术每生效一次就有一个编号，当时的资料存成不变的一份。`GetCasterLevel`、`GetSpellSaveDC` 读的是施法者最后一个法术，连放两个法术时，前一个的 `DelayCommand` 会读到后一个；拿着编号就不会。原生函数照旧，经典与 PnP 都能用，只回引擎算好的数字。
@@ -2302,6 +2313,12 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_SIT_FACE` | 放置物，浮点：坐的人朝向，加在放置物朝向上（度，默认 180） |
 | `OW_SIT_ANIM` | 放置物，字符串：`chair`／`ground`／`lie`（默认 chair） |
 | `OW_ON_SIT` | NWNX 事件：有人坐下（`STATE` 1）或站起（2），OBJECT_SELF＝放置物，`SITTER`＝坐的人 |
+| `OW_REST` | 放置物：非 0＝床，使用它就躺下休息（需求 395，见〈家具的功能〉） |
+| `OW_CRAFT` | 放置物：制作站种类（整数或字符串），使用它发 `craft-open` 通知 |
+| `OW_LIGHT` | 放置物：非 0＝电灯，使用它切换亮灭 |
+| `OW_LIGHT_COLOR` | 放置物，整数：灯色，原样放进 `furniture-light` 通知 |
+| `OW_LIGHT_RADIUS` | 放置物，浮点：灯的半径，同上 |
+| `OW_LIGHTS_OFF` | 区域字符串（引擎写）：关着的灯，`标签@X,Y,Z` 以 `\|` 分隔，随区域存档 |
 
 ## 变量：内部
 
