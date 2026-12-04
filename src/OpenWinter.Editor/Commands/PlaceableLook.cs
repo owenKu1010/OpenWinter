@@ -88,8 +88,16 @@ public readonly record struct PlaceableSeat(bool Sittable, float X, float Y, flo
 
     public IEditCommand? Write(GffStruct node, Func<string, byte[]> encode, Func<byte[], string> decode, string label = "Change seat")
     {
-        if (this == Read(node, decode)) return null;
+        // Using a seat needs a placeable that can be used: a stool or a bed in the game's own files is not.
+        bool needsUse = Sittable && !(node.Find("Useable") is { Value: uint u } && u != 0);
+        if (this == Read(node, decode) && !needsUse) return null;
         var parts = new List<IEditCommand>();
+        if (needsUse)
+        {
+            var use = new SetFieldCommand(node, "Useable", GffType.Byte, 1u, label);
+            use.Do(); // applied like the rest, to be undone below
+            parts.Add(use);
+        }
         void Remove(string name)
         {
             // The same name can stand twice in a hand-made list: take every one.

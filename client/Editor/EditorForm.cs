@@ -127,7 +127,7 @@ public partial class EditorForm : Control
             case BoxContainer boxes when boxes.GetChildren().OfType<SpinBox>().ToArray() is { Length: > 0 } spins: // several numbers in a row: "a,b"
                 string[] parts = value.Split(',');
                 for (int i = 0; i < parts.Length && i < spins.Length; i++)
-                    if (parts[i].Trim().Length > 0) spins[i].Value = double.Parse(parts[i], System.Globalization.CultureInfo.InvariantCulture);
+                    if (parts[i].Trim().Length > 0) { spins[i].Value = double.Parse(parts[i], System.Globalization.CultureInfo.InvariantCulture); spins[i].GetLineEdit().Text = parts[i].Trim(); }
                 return true;
             default: return false;
         }

@@ -565,7 +565,7 @@ public partial class Main
         _playModule = null;
         _args["module"] = play;
         // The quest capture plays a character no vault holds: the game makes a plain one and skips choosing.
-        if (_playCapture != null && _args.ContainsKey("editor-quest")) _args["character"] = "ow_nobody_pc";
+        if (_playCapture != null && (_args.ContainsKey("editor-quest") || _args.ContainsKey("editor-sit"))) _args["character"] = "ow_nobody_pc";
         if (_playCapture != null) _ = CaptureEditorPlayGame(_playCapture);
     }
 
@@ -591,6 +591,7 @@ public partial class Main
         Directory.CreateDirectory(dir);
         await Wait(8);
         if (_args.ContainsKey("editor-quest") && !await PrepareEditorQuest()) { GetTree().Quit(); return; }
+        if (_args.ContainsKey("editor-sit") && !await PrepareEditorSit()) { GetTree().Quit(); return; }
         _playCapture = dir;
         GD.Print("[editor] test play pressed");
         _editor?.DevTestPlay(_args.ContainsKey("editor-play-here"));
@@ -601,6 +602,7 @@ public partial class Main
     async Task CaptureEditorPlayGame(string dir)
     {
         if (_args.ContainsKey("editor-quest")) { await PlayEditorQuest(dir); return; }
+        if (_args.ContainsKey("editor-sit")) { await PlayEditorSit(dir); return; }
         await Wait(40);
         await Shot(dir, "play_1_game");
         GD.Print($"[editor] in the game: module {_args.GetValueOrDefault("module")}, server {_server != null}");
@@ -610,6 +612,7 @@ public partial class Main
     async Task CaptureEditorPlayBack(string dir)
     {
         if (_args.ContainsKey("editor-quest")) { await CheckEditorQuestBack(dir); return; }
+        if (_args.ContainsKey("editor-sit")) { await Wait(6); await Shot(dir, "sit_back"); GetTree().Quit(); return; }
         await Wait(8);
         await Shot(dir, "play_2_back");
         GD.Print($"[editor] back in the editor: {_editor != null}, module {_editor?.ModulePath}, area {_editor?.ShownArea}, undo {_editor?.DevCanUndo}");

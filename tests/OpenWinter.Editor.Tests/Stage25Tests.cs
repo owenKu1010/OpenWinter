@@ -111,4 +111,23 @@ public sealed class Stage25Tests
         cmd.Undo();
         Assert.Single(VarEdit.Of(p));
     }
+
+    [Fact]
+    public void ASeatMustBeUseable()
+    {
+        var p = Placeable();
+        p.Set("Useable", GffType.Byte, 0u);
+        var cmd = (PlaceableSeat.None with { Sittable = true }).Write(p, Enc, Dec)!;
+        cmd.Do();
+        Assert.Equal(1u, p.Find("Useable")!.Value);
+        cmd.Undo();
+        Assert.Equal(0u, p.Find("Useable")!.Value); // as it was, not removed
+        // Already useable: nothing but the seat variables.
+        p.Set("Useable", GffType.Byte, 1u);
+        var again = (PlaceableSeat.None with { Sittable = true }).Write(p, Enc, Dec)!;
+        again.Do();
+        again.Undo();
+        Assert.Equal(1u, p.Find("Useable")!.Value);
+        Assert.Empty(VarEdit.Of(p));
+    }
 }
