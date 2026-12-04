@@ -455,4 +455,140 @@ public class ForkHomesTests : IDisposable
         Assert.Equal(broken, CampaignDatabase.Get(world, ForkHomes.Campaign, ForkHomes.Broken, pc,
             CampaignDatabase.TypeString, v => v.Text(), null));
     }
+
+    /// <summary>The player in their own home with a chair set down at (8,5); returns the home and the placed chair.</summary>
+    static (Area Home, Placeable Chair) FurnishedHome(World world, Creature pc, ForkHomesTests t)
+    {
+        var home = ForkHomes.Enter(world, pc)!;
+        world.Jump(pc, new Location(home.Id, new Vector3(6, 6, 0), 0));
+        Assert.True(ForkHomes.Place(world, pc, ChairInPack(world, pc), new Location(home.Id, new Vector3(8, 5, 0), 0)));
+        return (home, Assert.Single(home.Objects.OfType<Placeable>(), p => ForkHomes.IsFurniture(p)));
+    }
+
+    [Fact]
+    public void FurnitureCannotBeSetDownOutsideOneOwnHome()
+    {
+        var world = NewWorld();
+        var pc = Player(world, "hero");
+        var item = ChairInPack(world, pc);
+        // In the module's entry area, where nothing is saved: the piece would be lost with the area, or stand there for
+        // everybody, so it is refused and the item stays in the pack.
+        Assert.False(ForkHomes.Place(world, pc, item, pc.Location));
+        Assert.Contains(item, pc.Inventory);
+
+        // Nor in somebody else's open home.
+        var owner = Player(world, "owner");
+        var home = ForkHomes.Enter(world, owner)!;
+        Assert.True(ForkHomes.SetAccess(world, owner, ForkHomes.AccessOpen));
+        var guest = Player(world, "guest");
+        Assert.True(ForkHomes.Visit(world, guest, owner));
+        world.Jump(guest, new Location(home.Id, new Vector3(6, 6, 0), 0));
+        var gift = ChairInPack(world, guest);
+        Assert.False(ForkHomes.Place(world, guest, gift, guest.Location));
+        Assert.Contains(gift, guest.Inventory);
+    }
+
+    [Fact]
+    public void AGuestCannotWalkOffWithTheOwnersFurniture()
+    {
+        var world = NewWorld();
+        var owner = Player(world, "owner");
+        var (home, chair) = FurnishedHome(world, owner, this);
+        Assert.True(ForkHomes.SetAccess(world, owner, ForkHomes.AccessOpen));
+        var guest = Player(world, "guest");
+        Assert.True(ForkHomes.Visit(world, guest, owner));
+
+        Assert.False(ForkHomes.Retrieve(world, guest, chair));
+        Assert.False(chair.IsDestroyed);
+        Assert.False(ForkHomes.Turn(world, guest, chair, 45f));
+        // The owner can.
+        Assert.True(ForkHomes.Retrieve(world, owner, chair));
+        Assert.True(chair.IsDestroyed);
+    }
+
+    [Fact]
+    public void FurnitureStopsAtTheHomesLimitAndAtTheEdgeOfTheRoom()
+    {
+        var world = NewWorld();
+        var pc = Player(world, "hero");
+        var home = ForkHomes.Enter(world, pc)!;
+        world.Jump(pc, new Location(home.Id, new Vector3(6, 6, 0), 0));
+        home.Locals.Ints[ForkHomes.LimitLocal] = 2;
+
+        // The area is 2 x 2 tiles, twenty metres a side: a spot outside it is refused even when within reach.
+        world.Jump(pc, new Location(home.Id, new Vector3(1, 1, 0), 0));
+        var outside = ChairInPack(world, pc);
+        Assert.False(ForkHomes.Place(world, pc, outside, new Location(home.Id, new Vector3(-1, 1, 0), 0)));
+        Assert.Contains(outside, pc.Inventory);
+
+        Assert.True(ForkHomes.Place(world, pc, ChairInPack(world, pc), new Location(home.Id, new Vector3(2, 1, 0), 0)));
+        Assert.True(ForkHomes.Place(world, pc, ChairInPack(world, pc), new Location(home.Id, new Vector3(2, 2, 0), 0)));
+        var third = ChairInPack(world, pc);
+        Assert.False(ForkHomes.Place(world, pc, third, new Location(home.Id, new Vector3(1, 2, 0), 0)));
+        Assert.Contains(third, pc.Inventory);
+        Assert.Equal(2, ForkHomes.Furniture(world, pc).Count);
+        home.Locals.Ints.Remove(ForkHomes.LimitLocal);
+        Assert.Equal(ForkHomes.MaxFurniture, ForkHomes.Limit(home));
+    }
+
+    [Fact]
+    public void AHomeComesBackNamedForItsPlayerAndNotForTheOldSession()
+    {
+        var first = NewWorld();
+        var pc = Player(first, "hero");
+        var home = ForkHomes.Enter(first, pc)!;
+        ForkHomes.Save(first, pc, home);
+
+        var next = NewWorld();
+        var again = Player(next, "hero");
+        var back = ForkHomes.Enter(next, again)!;
+        Assert.Equal(ForkHomes.InstanceTag + again.Id, back.Tag);
+    }
+
+    [Fact]
+    public void AGuestCanLeaveAndTheirWayBackSurvivesVisitingAndGoingHome()
+    {
+        var world = NewWorld();
+        var owner = Player(world, "owner");
+        var home = ForkHomes.Enter(world, owner)!;
+        Assert.True(ForkHomes.SetAccess(world, owner, ForkHomes.AccessOpen));
+        var guest = Player(world, "guest");
+        var startArea = guest.Area!.Id;
+        Assert.True(ForkHomes.Visit(world, guest, owner));
+        Assert.Equal(home.Id, guest.Area?.Id);
+
+        // Going to their own house from inside the host's keeps the way back they came by.
+        var own = ForkHomes.Enter(world, guest)!;
+        Assert.NotEqual(home.Id, own.Id);
+        Assert.True(ForkHomes.Leave(world, guest));
+        Assert.Equal(startArea, guest.Area?.Id);
+
+        // A guest with no house of their own can leave a host's too.
+        var visitor = Player(world, "visitor");
+        Assert.True(ForkHomes.Visit(world, visitor, owner));
+        Assert.True(ForkHomes.Leave(world, visitor));
+        Assert.Equal(startArea, visitor.Area?.Id);
+        Assert.False(home.IsDestroyed, "the owner is still inside");
+    }
+
+    [Fact]
+    public void AHomeSomebodyIsStandingInIsWrittenOutNowAndThenSoACrashLosesLittle()
+    {
+        var first = NewWorld();
+        var pc = Player(first, "hero");
+        var (home, chair) = FurnishedHome(first, pc, this);
+        // Something changes with no save of its own (a script moving a piece); the owner stays at home for hours.
+        chair.FacingDegrees = 123f;
+
+        var upkeep = first.System<ForkHomesSystem>();
+        for (int i = 0; i < ((int)ForkHomesSystem.Interval + 1) * ForkHomesSystem.SaveEvery; i++) upkeep.Step(1f);
+        Assert.Equal(home.Id, pc.Area?.Id);   // nobody was sent out or closed
+
+        // The server dies here: a second world reads what the first wrote.
+        var next = NewWorld();
+        var again = Player(next, "hero");
+        var back = ForkHomes.Enter(next, again)!;
+        var saved = Assert.Single(back.ObjectsOf<Placeable>(), p => ForkHomes.IsFurniture(p));
+        Assert.True(MathF.Abs(saved.FacingDegrees - 123f) < 0.01f, $"came back turned to {saved.FacingDegrees}");
+    }
 }

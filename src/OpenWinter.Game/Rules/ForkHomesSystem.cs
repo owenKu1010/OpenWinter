@@ -20,6 +20,10 @@ public sealed class ForkHomesSystem : IWorldSystem
 
     readonly World _world;
     float _since;
+    int _sweeps;
+
+    /// <summary>Every this many sweeps the homes somebody is standing in are written out too (a minute at 20 s).</summary>
+    public const int SaveEvery = 3;
 
     public ForkHomesSystem(World world) => _world = world;
 
@@ -31,6 +35,7 @@ public sealed class ForkHomesSystem : IWorldSystem
         _since += dt;
         if (_since < Interval) return;
         _since = 0;
-        ForkHomes.Sweep(_world);
+        _sweeps++;
+        ForkHomes.Sweep(_world, _sweeps % SaveEvery == 0);
     }
 }
