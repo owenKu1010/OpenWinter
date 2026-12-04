@@ -206,7 +206,32 @@ public partial class RadialMenu
             ring[3] = ability.Powers.Length == 1 ? Power(ability.Powers[0])
                 : Category("Use", "use", () => ability.Powers.Select(Power).ToList());
         }
+        // In a player's own home, a piece of furniture is put down where they point rather than on their feet.
+        if (_homeInside && item.Info?.Plot != true && ring.FirstOrDefault(e => e.Hidden) is { } free)
+        {
+            free.Hidden = false;
+            free.Disabled = false;
+            free.Label = "Furnish";
+            free.Glyph = "chest";
+            free.Detail = "Put it down where you point; right-click cancels";
+            free.Act = () => Furnish(item);
+        }
         return ring;
+    }
+
+    /// <summary>
+    /// Points once at the floor and sends where. Right-click (a pick with no point) cancels, which is what a player
+    /// expects from every other aiming mode here.
+    /// </summary>
+    void Furnish(ItemEntry item)
+    {
+        uint id = item.Id;
+        Interaction.Targeting = (target, point) =>
+        {
+            Interaction.Targeting = null;
+            if (point is not { } p) return;
+            Session.Request("home-place", new { item = id, x = p.X, y = p.Y, z = p.Z, facing = 0f });
+        };
     }
 
     /// <summary>
