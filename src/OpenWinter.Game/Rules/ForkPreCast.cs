@@ -68,8 +68,10 @@ public static class ForkPreCast
         if (Grappling(w, c))
         {
             // Request 141: while grappling only a spell of one standard action or less can be cast (PHB 3.5 p.156): a longer one is lost.
-            if (ForkCastTimes.Of(w, spell, -1, c).Seconds > StandardAction) return "grappled";
-            if (SpellTable.Somatic(w, spell) && (meta & NwRules.MetaStill) == 0) return "grappled";
+            // A spell-like ability of a creature that keeps its breath (a dragon, request 403) is used with the Concentration check alone.
+            bool keeps = sla && w.System<Combat.CombatSystem>().KeepsBreath(c);
+            if (!keeps && ForkCastTimes.Of(w, spell, -1, c).Seconds > StandardAction) return "grappled";
+            if (!keeps && SpellTable.Somatic(w, spell) && (meta & NwRules.MetaStill) == 0) return "grappled";
             if (!CreatureRules.SkillCheck(w, c, SkillConcentration, GrappleDC + Math.Max(0, spellLevel))) return "grappled";
         }
         if (ForkFormCasting.Lacking(w, c, spell, meta) is { } lackingForm) return lackingForm;

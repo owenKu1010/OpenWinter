@@ -377,6 +377,8 @@
 | `OpenWinter.EncaseFlags` | 生物、旗标（1 伸进灵界、2 不透光，相加） | 设壳的附加性质（见下「包进壳里」），1 成功，0 没有壳 |
 | `OpenWinter.EffectSpellResistanceAgainst` | 数值、描述子位元 | 只对带这些描述子的法术与异能算的法术抗力效果，再取 1。ow_inc 的 OW_EffectSpellResistanceAgainst（见“失效场”后的“条件抗力与解除检定”） |
 | `OpenWinter.GrappleAction` | 抓的人、fork_grappleaction 的 Label | 对正抓着的人做一个特殊擒抱动作（先找压制住的那个）：1 做了，2 事件订阅者拦下，0 用的是旧引擎擒抱；负数做不到：−1 没有这列，−2 没在擒抱，−3 缺专长，−4 要先压制，−5 附着的肢体不够 |
+| `OpenWinter.SpecialAttack` | 使用者、fork_specialatk 的 Label、半圆朝向的物件（可空） | 区域特殊攻击（编号 403，PnP）：龙的碾压、扫尾。回受影响的生物数（0 以上），负数＝拒绝：-1 没这个 Label，-2 这个生物不能用，-3 体型不够，-4 经典规则，-5 死了或不能动作。标准动作。说明见「龙的碾压、扫尾」 |
+| `OpenWinter.GrappleBreath` | 生物、专注 DC（0＝20） | 擒抱中还能不能吐息或用类法术、超自然能力（编号 403）：1 可以（没在擒抱，或擒抱的列带 KeepBreath 且专注检定过了），0 不行。每次叫都由引擎掷一次专注 |
 | `OpenWinter.ForceGrapple` | 施力者、目标、擒抱加值（整个修正值）、选项（sure、pin、check，分号隔开） | 远距力场擒抱（编号 316）：1 成了，2 检定输了，−2 不是生物，−3 现在做不了，−4 没有这个选项（见下「远距力场擒抱」）。ow_inc：OW_ForceGrapple |
 | `OpenWinter.ForceRelease` | 施力者（OBJECT_INVALID＝不管是谁）、被擒抱的生物 | 放开力场擒抱：1 放开了，0 本来没有。ow_inc：OW_ForceRelease |
 | `OpenWinter.SpendAction` | 生物、动作种类（ow_inc 的 OW_ACTION_*：1 标准、2 移动、3 迅捷、4 直觉、5 自由、6 整轮） | 让生物花掉一个动作（编号 299）：1 花了，0 现在没有（讯息告诉玩家原因）。ow_inc：OW_SpendAction。移动动作给 OW_ACTION_MOVE（编号 311，远距之手这类）。只在战斗中、PnP 规则且玩家开着 PnP 动作经济时才会不够，其余总是回 1 |
@@ -1530,6 +1532,20 @@ ow_inc 的 OW_NegativeLevel(目标, 等级数, 强韧 DC, 来源)（编号 216�
 
 夺心魔吸脑（MM p.187）这类只在擒抱里才能做的动作：模组在 fork_grappleaction.2da 列出来，脚本（AI、玩家的选单）用 ow_inc 的 OW_GrappleAction(抓的人, Label) 叫。引擎检查：在擒抱里、专长、要不要先压制、附着的肢体数（OW_GRAPPLE_LIMBS，几根触手黏上由生物自己的脚本记），然后发 OW_ON_GRAPPLE_ACTION_BEFORE 事件（订阅者可拦：心灵屏障之类），记下花掉的动作，跑那一列的脚本（伤害、死亡由脚本自己做），最后发 _AFTER。经典规则没有桌面擒抱，回 0。C#：`CombatSystem.GrappleAction`。
 
+### 龙的碾压、扫尾
+
+编号 403（PnP，MM p.70-71 真龙）。`fork_specialatk.2da` 一行一种攻击，使用者符合 Race 或 Feat、体型够大就能用：脚本 `OW_SpecialAttack(使用者, Label, 朝向)`，或使用表里写的专长（`ForkManeuvers.Use` 看到专长在表里就直接做，A10 的专长不必另写脚本；不是标准动作的写 Action）。
+
+- 碾压（Kind=Crush，Shape 缺省 Body）：龙占的空间里、体型比龙小 TargetSmallerBy 级以上、不是友方的生物，各做一次反射（DC＝吐息 DC）。失败的被压制（龙抓着它，擒抱状态），当下受 Dice＋StrMult×力量调整值的钝击伤害，之后只要压制没断，每轮再受一次。龙保持压制就是一般擒抱（压制每轮要靠擒抱检定续）；龙离开（超出触及）、放手或被挣脱就断。龙跳起或飞行落下的动作引擎不管，由脚本带过去。
+- 扫尾（Kind=TailSweep，Shape=Semicircle）：以龙占用空间边缘中点为圆心、朝外的半圆（缺省朝龙身后，传了朝向物件就朝那边），范围内小 TargetSmallerBy 级以上的生物受伤害，反射过了减半；不抓人。
+- 吐息 DC：`Breath`＝10＋龙族生命骰（龙种族职业等级，没有就总等级）一半＋体质调整值；生物整数 `OW_BREATH_DC` 大于 0 就用它。
+- 书上的伤害表（MM p.70）与取向：碾压 超大型 2d8、巨型 4d6、超巨型 4d8；扫尾 巨型 2d6、超巨型 2d8；尾巴拍击 大型 1d8、超大型 2d6、巨型 2d8、超巨型 4d6。碾压与扫尾不在天生攻击阶梯上，要用 Dice 的体型表写。
+- 啮咬视为擒抱：`fork_grab` 的列填 Weapon（啮咬的 BaseItem）与 KeepBreath＝1；擒抱中吐息、类法术用 `OW_GrappleBreath(生物, DC)` 问。
+
+### 种族的能量免疫与易伤
+
+编号 403（PnP）。`fork_race_energy.2da`：红、黄铜、金龙火焰免疫＋寒冷易伤 50，白龙寒冷免疫＋火焰易伤 50，银龙强酸、寒冷免疫＋火焰易伤 50，黑、绿、赤铜强酸免疫，蓝、青铜电击免疫，各占几行，写法见表格列表。引擎在算伤害免疫时一并加上（`ForkRaceEnergy.Percent`）。
+
 ### 压制物品属性
 
 解除魔法、解除灵能对物品（PHB p.223、XPH p.92：1d4 轮）：ow_inc 的 OW_SuppressItem(物品, 秒数)。期间这件物品的属性全部不算：穿戴者的加值、免疫、武器的强化、命中效果、伤害属性、护甲的命中施法都停；时间到自动恢复，存档保留。0 秒＝马上恢复；重复压制取较长的。没做的：物品价值、鉴定显示仍照原属性；脱下再穿上到下一次检查（最多一秒）之间属性会短暂生效。两种规则都一样。C#：`ForkItemSuppression`。
@@ -2504,7 +2520,9 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 | `fork_grapplemod` | Feat Race Class MinLevel PerLevel ArmorMax FoeSizeMin FoeSize Check Escape Resist HoldOnly（选填 Dice SmallDice DamageType） | 擒抱检定的额外加值：Feat、Race、Class 有填的都要符合（至少填一个），Check 加在所有擒抱检定，Escape 只加在挣脱，Resist 只加在抵抗别人的检定。MinLevel＝该职业至少几级；PerLevel n＝这一列的数值乘以（职业等级 ÷ n）；ArmorMax 0＝要无甲、1＝最多轻甲（没填不限）；FoeSizeMin＝对手要比自己大几级以上；FoeSize＝对手体型至少是哪一级（4＝大型）；HoldOnly＝「只用一个肢体抓」的 −20 减轻多少（多重擒拿 10、强效多重擒拿 20）。同一专长可写多列（例：2 级 +1、4 级再 +1）。可没有这张表；Dice（如 `1d6`，比中型小时用 SmallDice）＝擒抱中造成伤害时另加的伤害骰，DamageType 缺省 2 穿刺（盔甲尖刺、刺修罗的天生利刺） |
 | `fork_onattack` | Feat Race Script When Cooldown | 攻击、冲锋、飞过敌人头上时自动发动的能力（龙的气势凶猛，MM p.309；编号 207）：Feat／Race＝谁有（空＝不限）；Script＝跑在该生物身上；When＝位元 1 攻击、2 冲锋、4 飞过敌人头上（空＝三种都算）；Cooldown＝同一生物这一列再次发动前的秒数（空＝一轮）。见「气势凶猛这类自动发动」。可没有这张表 |
 | `fork_grappleaction` | Label Name Feat Script NeedsPin Limbs Action | 模组列出的特殊擒抱动作（夺心魔的吸脑，MM p.187），脚本用 OW_GrappleAction(抓的人, Label) 叫：Name＝dialog.tlk 字串（给选单用）；Feat＝抓的人要有这个专长（没填谁都行）；Script＝跑在抓的人身上，被抓的在它的本地物件 OW_GRAPPLE_ACTION_HELD；NeedsPin 1＝要先压制住对方；Limbs＝抓的人的 OW_GRAPPLE_LIMBS 至少要这么多；Action＝花掉什么动作（TurnEconomy 编号，没填＝标准动作）。只在桌面擒抱有用。可没有这张表 |
-| `fork_grab` | Feat Race Class Level Appearance Local Hit HoldOnly SmallerBy Bonus Constrict ConstrictStr Trip | 精通擒拿（Improved Grab）与缠勒（Constrict）：符合该列的生物命中并造成伤害后免接触、免借机直接做擒抱检定。Hit＝哪些命中会触发，相加：1 天生武器、2 徒手、4 轻型武器、8 单手武器（没填＝1；蝎尾擒拿填 14）；HoldOnly 1＝只用那个肢体抓（检定 −20，自己不算被擒抱），2＝生物变量 `OW_GRAB_HOLD` 为 1 时才这样；SmallerBy＝目标至少要小几级（缺省 1；0＝同体型也行；−1＝照一般擒抱的上限，最多大一级）；Bonus＝检定加值；Constrict＝擒抱检定成功时的缠勒伤害骰（如 `2d6`）；ConstrictStr＝加几个「半份」力量调整（2＝1 倍、3＝1.5 倍）。可没有这张表，这时只认 `OW_GRAB`。谁有：Feat、Race、Class＋Level、Appearance、Local（生物变量名，不是 0 才算；填了的都要符合；熊、大猫、灰色撕裂兽、双足飞龙、软泥用外形）。Trip 1 的列不是擒抱，是狼的咬：命中后免接触、免借机直接比绊摔，输了不会被反绊 |
+| `fork_specialatk` | Label Race Feat Kind MinSize TargetSmallerBy Shape Radius Save DC Dice Natural StrMult DamageType Action Foes KeepBreath | 落在一片范围上的特殊攻击（编号 403，PnP；龙的碾压、扫尾，MM p.70-71）。Label＝脚本用的名字（`OW_SpecialAttack`）；Race（`racialtypes` 行）、Feat（专长号）至少填一个，填了的都要符合，Feat 填了的专长一使用，引擎就照这一列做（`ForkManeuvers.Use`）；Kind＝`Crush`／`TailSweep`；MinSize＝使用者体型至少（5 超大型、6 巨型、7 超巨型）；TargetSmallerBy＝目标至少小几级（碾压 3、扫尾 4）；Shape＝`Body`（龙自己占的空间，碾压的缺省）或 `Semicircle`（以占用空间边缘中点为圆心，朝外的半圆）；Radius＝尺，数字或体型表 `6=30;7=40`（巨型 30 尺、超巨型 40 尺），Body 不填就是龙占的空间；Save＝`Reflex`（缺省）／`Fort`／`Will`；DC＝`Breath`（10＋龙生命骰一半＋体质调整值，生物整数 `OW_BREATH_DC` 有设就用它）、`Local:变量名`、或数字；Dice＝`2d8` 或体型表 `5=2d8;6=4d6;7=4d8`；Dice 空时 Natural＝`fork_natural` 的行号，用那一列的 NumDice／Die，SizeScale 为 1 就按使用者体型沿天生攻击阶梯移动；StrMult＝再加几倍力量调整值（缺省 0；1.5，向下取整）；DamageType＝DAMAGE_TYPE 位（缺省 1 钝击）；Action＝回合动作数（TurnEconomy，缺省标准动作）；Foes＝0 连友方也算，缺省只算不是友方的；KeepBreath＝1 碾压的擒抱中龙仍可吐息（见 `OW_GrappleBreath`） |
+| `fork_race_energy` | Race Type Immune Vulnerable | 种族自带的能量免疫与易伤（编号 403，PnP）。Race＝`racialtypes` 行（也认盖上的种族 `OW_RACE_OVERLAY` 和生物整数 `OW_DRAGON_KIN`）；Type＝DAMAGE_TYPE 位（16 强酸、32 寒冷、128 电击、256 火焰、2048 音波，可相加）；Immune＝1 免疫（100％）；Vulnerable＝多受几％伤害（书上的易伤 50）。同一种族可有多行，百分数相加（夹在 −100 到 100，跟物品、效果的免疫一起算）。没有这张表，或经典规则，行为照旧 |
+| `fork_grab` | Feat Race Class Level Appearance Local Hit HoldOnly SmallerBy Bonus Constrict ConstrictStr Trip Weapon KeepBreath | 精通擒拿（Improved Grab）与缠勒（Constrict）：符合该列的生物命中并造成伤害后免接触、免借机直接做擒抱检定。Hit＝哪些命中会触发，相加：1 天生武器、2 徒手、4 轻型武器、8 单手武器（没填＝1；蝎尾擒拿填 14）；HoldOnly 1＝只用那个肢体抓（检定 −20，自己不算被擒抱），2＝生物变量 `OW_GRAB_HOLD` 为 1 时才这样；SmallerBy＝目标至少要小几级（缺省 1；0＝同体型也行；−1＝照一般擒抱的上限，最多大一级）；Bonus＝检定加值；Constrict＝擒抱检定成功时的缠勒伤害骰（如 `2d6`）；ConstrictStr＝加几个「半份」力量调整（2＝1 倍、3＝1.5 倍）。可没有这张表，这时只认 `OW_GRAB`。谁有：Feat、Race、Class＋Level、Appearance、Local（生物变量名，不是 0 才算；填了的都要符合；熊、大猫、灰色撕裂兽、双足飞龙、软泥用外形）。Trip 1 的列不是擒抱，是狼的咬：命中后免接触、免借机直接比绊摔，输了不会被反绊。Weapon（编号 403）＝BaseItem 号，填了就只有用这种基础物品的武器命中才触发（龙的啮咬，天生武器栏里的啮咬生物武器），空＝照 Hit；KeepBreath＝1 抓住别人时仍可吐息，类法术与超自然能力要过专注检定（MM p.71；`OW_GrappleBreath` 查，类法术的施放检查对这样的持有者只剩专注检定，不再因姿势成分或施法时间超过标准动作而失败） |
 | `fork_weaponuse` | BaseItem Trip Disarm Drop TwoHand Bash BashLight | 武器可否绊摔、卸除加值、被反绊时可否丢下；TwoHand 1＝桌面规则下当双手武器（刺链）；Bash＝盾击的中型伤害骰（轻盾 3、重盾 4，没有这一栏的盾不能盾击），BashLight 1＝当轻武器。以下只在 PnP：ReachFeet＝长兵器在中型持有者手上的触及（10；鞭 15），持有者的天生触及照比例放大（大型持长柄刀 20 尺），打不到天生触及以内的敌人；Adjacent 1＝近身也能打（刺链、鞭）；NoThreat 1＝不威胁周围、不做借机攻击（鞭）；Provokes 1＝用它攻击像射击一样引发借机（鞭）；Reload 1＝装填是移动动作、2＝整轮动作（轻弩 1、重弩 2、手弩 1、连弩不填），装填引发借机，每轮最多射一发，整轮装填的隔轮才射；RapidReload 0＝快速装填专长对这把无效（没填＝有效，各便宜一级：移动→自由、整轮→移动） |
 | `fork_onhurt` | Feat Script Melee | 有 Feat 的生物被攻击打出伤害（大于 0）时跑 Script：OBJECT_SELF＝受伤者，`GetLastDamager()`＝攻击者，`OW_HIT_DAMAGE` 等变量给这一击的资料。Melee 1＝只算近战。两种规则都有。可没有这张表 |
 | `fork_turnkind` | Feat Race Only | 有 Feat 的生物驱散／震慑时也能影响别种生物（需求 393，E16；只 PnP）：Race＝racialtypes 行（如虫类、龙类），Only 1＝取代不死（这个生物不再影响不死）。同一生物可有多行。可没有这张表 |
@@ -2609,6 +2627,7 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 | `Rules.ForkRaceLooks.PartGender(appearance, row, gender)`、`ResMan.AddOptionalContent`、`Resources.RenamedParts(来源, "y:q")` | 部件式外观实际用哪个性别的部件（'m'／'f'，需求 275）；套用 `fork_optional`（缺的记在 `ResMan.MissingOptional`）；把一个来源的部件资源换种族字母提供 |
 | `CombatSystem.GrappleReplaced` | PnP 且 `fork_maneuver` 有 Grapple 列：擒抱由引擎的新系统处理 |
 | `CombatSystem.GrappleAttempt(c, target, penalty, swing, grab)`、`ImprovedGrab(attacker, target, weapon)`、`GrabOptions` | 发起擒抱（接触、借机、对抗检定、伤害）；怪物命中后的抓取。`GrabOptions`：NoTouch、NoAoo、HoldOnly、Bonus、SmallerBy、Weapon、Constrict 三栏 |
+| `CombatSystem.SpecialAttack(c, label, toward)`、`SpecialAttackByFeat`、`SpecialAttackRowOfFeat`、`KeepsBreath`、`GrappleBreath(c, dc)`；`ForkRaceEnergy.Percent(w, o, damageType)` | 编号 403：区域特殊攻击（碾压、扫尾）、擒抱中还能不能吐息、种族能量免疫；`OpenWinter.SpecialAttack`、`GrappleBreath` 的本体 |
 | `CombatSystem.InGrapple` `IsGrappling` `GrapplingWith` `GrapplePartners` `IsPinned` `PinnedBy` `Pinning` `GrappleBonus` `GrappleRefusal` | 查询：是否在擒抱中、跟谁、被谁压制、擒抱加值、为什么不能抓 |
 | `CombatSystem.ChooseGrapple(c, GrappleOption, spot, target)`、`GrappleChoice`、`GrappleAct`、`GrappleEscape`、`EndGrapple`、`ReleaseGrapple` | 选这一轮各次攻击要做的事（伤害、武器攻击、挣脱、压制、解压制、移动、用对方武器、拔武器、放开、自动）；立刻做一次；结束擒抱 |
 | `CombatSystem.GrappleBegan` `GrapplePinned` `GrappleEnded` | C# 事件；对应的脚本事件在 `接口需求.md` 第 14 项，由 J 线做 |
