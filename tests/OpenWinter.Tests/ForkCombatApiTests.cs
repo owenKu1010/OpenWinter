@@ -14,6 +14,7 @@ using Scene = OpenWinter.Tests.ForkManeuversTests.Scene;
 namespace OpenWinter.Tests;
 
 /// <summary>The combat interfaces other lines asked for: reach weapons, a blade beside a shooter, loading a crossbow, ...</summary>
+[Collection("Static rule toggles")]
 public class ForkCombatApiTests
 {
     const int ShortSword = 0, Longsword = 1, HeavyCrossbow = 6, LightCrossbow = 7, Halberd = 10, Bolt = 25, Whip = 111, Chain = 300;
