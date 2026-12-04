@@ -1281,6 +1281,11 @@ Saved to {0}	已保存到 {0}
 The file is too large to be a build.	文件太大，不是套组文件。
 The file is not valid JSON.	文件内容无法读取（不是有效的 JSON）。
 This is not an OpenWinter build file.	这不是 OpenWinter 的套组文件。
+Taken from level {0} of the plan.	取自规划的第 {0} 级。
+The plan has no levels.	这份规划里没有任何等级。
+The plan has no level for the character's next level.	这份规划没有角色下一级的内容。
+The plan names no class for that level.	规划里那一级没有选职业。
+This plan starts after the character's level; its first level is already behind it.	这份规划的起点已经过了角色目前的等级，它的第一级早就升过了。
 This build file is from another version of OpenWinter.	这个套组文件来自其他版本的 OpenWinter。
 The build names no class.	套组文件里没有职业。
 The build is filled in. Check each step: choices the rules refuse are marked there.	套组已填入。请逐步检查：不符合规则的选择会在该步骤标出。
@@ -5045,7 +5050,6 @@ Pin a class from the class list to see what it still needs and from which level 
 The class table changed since this plan was saved (was {0}). Pin the class again.	保存计划后职业表改过了（原来是 {0}）。请重新钉选。
 Earliest: level {0}	最早：{0} 级
 Not reached in this plan	这个计划内进不了
-No sooner than level {0} (rough lower bound)	最快也要 {0} 级（粗估下限）
 (check yourself)	（需自行确认）
 Script conditions: not checked by the planner; read the class's description.	脚本条件：规划器不检查，请看职业说明。
 A new character has no script variables yet, so script conditions may be stricter in play.	新角色还没有脚本变量，实际游戏中的脚本条件可能更严。
@@ -5908,3 +5912,7 @@ Greater Metamagic Rod: Energy Substitution (fire)	高等超魔权杖：能量替
 Metamagic rods are for the tabletop rules.	超魔权杖只在桌面规则下使用
 Another metamagic rod is ready; use one at a time.	已有一支超魔权杖待命，一次只能用一支
 The rod is ready: your next spell takes its metamagic.	权杖已就绪：你的下一个法术会套上它的超魔
+Simple	简单
+Martial	军用
+Exotic	奇门
+Click to show or hide the feats of this kind.	点击展开或收起这一类专长。

@@ -66,7 +66,6 @@ public static class ClassPlanRequests
                 earliestLevel = t.EarliestLevel,
                 missing = Errors(t.MissingAtEnd),
                 script = Errors(t.ScriptConditions),
-                minimumLevel = t.MinimumLevel,
                 requirements = t.Requirements.Select(q => new { kind = q.Kind, key = q.Key, need = q.Need, have = q.Have, met = q.Met, text = q.Text }).ToArray(),
             }).ToArray(),
             end = result.StartErrors.Count == 0 ? Stats(w, result.End) : null,
