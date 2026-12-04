@@ -24,9 +24,9 @@ public class ForkVariantRiderTests
         void Set(string name, string text) => src.Set(ResKey.Of(name, ResType.TwoDA), Encoding.UTF8.GetBytes("2DA V2.0\n\n" + text));
         Set(ForkVariants.SlotTable, $"    Class Slot Name Kind Feats Levels\n0   {Fighter} PLAIN **** FEAT 100 1\n");
         Set(ForkVariants.VariantTable,
-            "    Label Name Desc Class Kind Replaces Gives Races Excludes System Level Align Max Domain TrapSense Companion LeaveOnSave FoeStep FoeBoost FoeSkills CompanionRow ReplaceSpells PickTable PickGroup PickCount PickFree CompanionList\n" +
-            $"0   Rider **** **** {Fighter} ALT PLAIN **** **** **** **** 0 **** 0 **** 2 4:2+1;3:1 1 3 1 7 2 {replace} vpicks Rider 2 1 1;2\n" +
-            $"1   Plain **** **** {Fighter} ALT PLAIN **** **** **** **** 0 **** 0 **** **** **** **** **** **** **** **** **** **** **** **** **** ****\n");
+            "    Label Name Desc Class Kind Replaces Gives Races Excludes System Level Align Max Domain TrapSense Companion LeaveOnSave FoeStep FoeBoost FoeSkills CompanionRow ReplaceSpells PickTable PickGroup PickCount PickFree CompanionList FoeEvery FoeTypes\n" +
+            $"0   Rider **** **** {Fighter} ALT PLAIN **** **** **** **** 0 **** 0 **** 2 4:2+1;3:1 1 3 1 7 2 {replace} vpicks Rider 2 1 1;2 3 {CombatK.FavoredEnemies.First(f => f.Race == 1).Feat}\n" +
+            $"1   Plain **** **** {Fighter} ALT PLAIN **** **** **** **** 0 **** 0 **** **** **** **** **** **** **** **** **** **** **** **** **** **** **** ****\n");
         Set("vpicks", "    Label FeatIndex GrantedOnLevel\n0   A 0 0\n1   B 1 1\n2   C 2 1\n");
         rm.AddFirst(src);
         rm.ClearCaches();
@@ -128,5 +128,31 @@ public class ForkVariantRiderTests
         var (cw, cc) = Make(classic: true);
         cc.Locals.Strings[ForkVariants.Local + Fighter] = "Rider";
         Assert.Empty(ForkPickGroups.For(cw, cc, Fighter, 1));
+    }
+
+    [DataFact]
+    public void AVariantSetsHowOftenFavouredEnemiesRiseAndWhichMayRise()
+    {
+        var (w, c) = Make();
+        var elf = CombatK.FavoredEnemies.First(f => f.Race == 1).Feat;
+        var orc = CombatK.FavoredEnemies.First(f => f.Race == 14).Feat;
+        c.Classes.Add(new CreatureClass { Class = NwRules.ClassRanger, Level = 6 });
+        c.Feats.Add(elf);
+        c.Feats.Add(orc);
+        Assert.Equal(5, ForkFavoredEnemy.Every(w, c));
+        Assert.Equal(1, ForkFavoredEnemy.Steps(w, c));
+        Assert.Equal([elf, orc], ForkFavoredEnemy.Raisable(w, c));
+
+        c.Locals.Strings[ForkVariants.Local + Fighter] = "Rider";
+        Assert.Equal(3, ForkFavoredEnemy.Every(w, c));                                  // FoeEvery 3: a rise every third ranger level
+        Assert.Equal(2, ForkFavoredEnemy.Steps(w, c));
+        Assert.Equal([elf], ForkFavoredEnemy.Raisable(w, c));                           // FoeTypes: only the elf enemy may rise
+
+        var (cw, cc) = Make(classic: true);
+        cc.Classes.Add(new CreatureClass { Class = NwRules.ClassRanger, Level = 6 });
+        cc.Feats.Add(elf);
+        cc.Locals.Strings[ForkVariants.Local + Fighter] = "Rider";
+        Assert.Equal(5, ForkFavoredEnemy.Every(cw, cc));                                // the classic rules: nothing
+        Assert.Equal([elf], ForkFavoredEnemy.Raisable(cw, cc));
     }
 }
