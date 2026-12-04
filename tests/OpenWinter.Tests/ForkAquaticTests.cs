@@ -139,6 +139,55 @@ public class ForkAquaticTests
     }
 
     [DataFact]
+    public void AVictimThatAsksForAnAttackOfOpportunityButCannotMakeOneStillSaves()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (session, _) = f.Join("Trampled");
+        var w = f.Server.World;
+        var pc = session.Creature!;
+        var origin = pc.Position;
+        pc.Size = 2;
+        pc.Locals.Ints[ForkAquatic.TrampleAooLocal] = 1;                             // asks for it, but is not fighting: no threat
+        var elephant = Spawn(w, pc.Area!, origin + new Vector3(-4, 0, 0), 5, faction: 1);
+        elephant.Locals.Strings[ForkAquatic.TrampleLocal] = "10";
+        var system = w.System<ForkAquatic>();
+        system.Step(1f);
+        elephant.Position = origin + new Vector3(1, 0, 0);
+        int before = pc.CurrentHitPoints;
+        ForkGraft.Die = n => n;                                                      // the best save
+        try { system.Step(1f); } finally { ForkGraft.Die = null; }
+        Assert.Equal(before, pc.CurrentHitPoints);
+    }
+
+    [DataFact]
+    public void AFightingVictimThatAsksForItMakesTheAttackOfOpportunityAndTakesTheDamageWhole()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (session, _) = f.Join("Trampled");
+        var w = f.Server.World;
+        var pc = session.Creature!;
+        var origin = pc.Position;
+                pc.Locals.Ints[ForkAquatic.TrampleAooLocal] = 1;
+        var sword = new Item { BaseItem = 1, StackSize = 1, ResRef = "test_sword", Tag = "test_sword" };
+        w.Register(sword);
+        pc.Inventory.Add(sword);
+        sword.Possessor = pc.Id;
+        w.Inventory.Equip(pc, sword, EquipSlot.RightHand);          // the fixture character may already hold a weapon
+        pc.Size = 2;                                                                 // Small, but only after the sword is in hand
+        var elephant = Spawn(w, pc.Area!, origin + new Vector3(-4, 0, 0), 5, faction: 1);
+        pc.InCombat = true;
+        elephant.Locals.Strings[ForkAquatic.TrampleLocal] = "10";
+        var system = w.System<ForkAquatic>();
+        system.Step(1f);
+        elephant.Position = origin + new Vector3(1, 0, 0);
+        Assert.True(w.System<CombatSystem>().Threatens(pc, elephant));               // armed, fighting and in reach
+        int before = pc.CurrentHitPoints;
+        ForkGraft.Die = n => n;                                                      // the best save would have taken nothing
+        try { system.Step(1f); } finally { ForkGraft.Die = null; }
+        Assert.Equal(before - 10, pc.CurrentHitPoints);
+    }
+
+    [DataFact]
     public void AnInkCloudConcealsWhoStandsInItOncePerDayAndOnlyInWater()
     {
         var (w, area) = Pond();

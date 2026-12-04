@@ -925,7 +925,7 @@ public static partial class CreatureRules
             bonus += Ruleset.Int(w, $"FEAT_EPIC_TOUGHNESS_HP_BONUS_{rank}", 20 * rank);
             break;
         }
-        bonus += ForkFeatTables.Bonus(w, c, ForkFeatTables.HitPoints) + ForkIncarnum.FeatHitPoints(w, c);
+        bonus += ForkFeatTables.Bonus(w, c, ForkFeatTables.HitPoints) + ForkFeatTables.HitPointsPerLevel(w, c) + ForkIncarnum.FeatHitPoints(w, c);
         if (effects && items) bonus += ForkRaceFeats.HitPoints(w, c) - ForkGraft.HitPointCost(w, c);
         return bonus + ForkDragons.HitPoints(w, c) + BaelnornRules.HitPoints(w, c);
     }

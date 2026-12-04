@@ -11,7 +11,58 @@ namespace OpenWinter.Game.Rules;
 /// </summary>
 public static class ForkFeatGifts
 {
-    public const string Table = "fork_feat_gift";
+    public const string Table = "fork_feat_gift", RegenTag = "OW_FEATREGEN", GivenSuffix = "_FEATGIVEN";
+
+    static readonly (string Column, string Local)[] Grants =
+    [
+        ("GrantFly", ForkFlight.SpeedLocal), ("GrantClimb", CreatureRules.ClimbSpeedLocal), ("GrantSwim", "OW_SWIM"), ("GrantBurrow", CreatureRules.BurrowSpeedLocal),
+    ];
+
+    static int Best(World w, Creature c, string column)
+    {
+        var t = w.Resources.TwoDA(Table);
+        int best = 0;
+        for (int r = 0; r < t.RowCount; r++)
+            if (t.GetInt(r, column, 0) is > 0 and var feet && feet > best && c.Feats.Contains(t.GetInt(r, "Feat", -1))) best = feet;
+        return best;
+    }
+
+    /// <summary>Looks at what the feats give that a speed local or an effect holds (request 380); called about once a second.</summary>
+    public static void Sync(World w, Creature c)
+    {
+        var t = w.Resources.TwoDA(Table);
+        if (t.RowCount == 0 || c.IsDestroyed) return;
+        bool on = Combat.ForkClassRules.Pnp(w);
+        var ints = c.Locals.Ints;
+        foreach (var (column, local) in Grants)
+        {
+            int want = on ? Best(w, c, column) : 0;
+            string marker = local + GivenSuffix;
+            int given = ints.GetValueOrDefault(marker), now = ints.GetValueOrDefault(local);
+            if (want == given) continue;
+            if (want > now || given > 0 && now == given)
+            {
+                if (want > 0) ints[local] = want; else ints.Remove(local);
+                c.Locals.Touch(local);
+                if (local == CreatureRules.ClimbSpeedLocal && c.Locals.Ints.GetValueOrDefault(CreatureRules.ClimbLocal) == 0 && want > 0) { ints[CreatureRules.ClimbLocal] = 1; c.Locals.Touch(CreatureRules.ClimbLocal); }
+                else if (local == CreatureRules.ClimbSpeedLocal && want == 0 && ints.GetValueOrDefault(CreatureRules.ClimbLocal) == 1) { ints.Remove(CreatureRules.ClimbLocal); c.Locals.Touch(CreatureRules.ClimbLocal); }
+                if (want > 0) ints[marker] = want; else ints.Remove(marker);
+            }
+            else if (want == 0) ints.Remove(marker);
+            c.Locals.Touch(marker);
+        }
+        int regen = on ? Best(w, c, "Regen") : 0;
+        var have = c.Effects.FirstOrDefault(e => e.Tag == RegenTag);
+        if (have != null && (regen == 0 || have.Ints[0] != regen)) { w.System<EffectSystem>().RemoveWhere(c, e => e.Tag == RegenTag, includeHidden: true); have = null; }
+        if (regen > 0 && have == null)
+        {
+            var k = EffectConstants.Of(w);
+            var e = new Effect { Type = k["EFFECT_TYPE_REGENERATE"], SubType = k.Supernatural, Creator = c.Id, SpellId = -1, Tag = RegenTag };
+            e.Ints[0] = regen;
+            e.Floats[0] = World.HeartbeatInterval;
+            w.System<EffectSystem>().Apply(e, k.Permanent, c, 0);
+        }
+    }
 
     static int Sum(World w, Creature c, string column)
     {

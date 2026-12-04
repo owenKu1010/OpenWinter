@@ -44,7 +44,7 @@ public class ForkNoHandsTests
 
         ForkNoHands.HandItem = (_, _, item) => item == potion;                          // the arcane hand's hook
         try { Assert.True(ForkNoHands.MayUse(w, c, potion)); }
-        finally { ForkNoHands.HandItem = (_, _, _) => false; }
+        finally { ForkNoHands.HandItem = ForkNoHands.DefaultHandItem; }
 
         c.Locals.Ints[ForkNoHands.Local] = -1;                                           // hands after all
         Assert.True(ForkNoHands.MayEquip(w, c, sword, EquipSlot.Index(EquipSlot.RightHand)));

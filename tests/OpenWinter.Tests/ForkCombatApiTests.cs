@@ -718,6 +718,51 @@ public class ForkCombatApiTests
     // ------------------------------------------------------------------ 118: wrapped in a shell
 
     [DataFact]
+    public void ASpellsCorporealDamageMissesAnIncorporealCreatureHalfTheTime()
+    {
+        using var s = new Scene();
+        var ghost = s.Foe(2, 0);
+        ghost.Locals.Ints[ForkIncorporeal.Local] = 1;
+        var fire = new Dictionary<int, int> { [CombatK.DamageFire] = 9, [CombatK.DamagePositive] = 4 };
+        var combat = s.W.System<CombatSystem>();
+        combat.Dice = new ScriptedDice(1, new[] { 50, 51, 1 });
+        var turned = ForkIncorporeal.Corporeal(s.W, ghost, s.Pc, 5, fire);
+        Assert.Equal(0, turned[CombatK.DamageFire]);
+        Assert.Equal(4, turned[CombatK.DamagePositive]);                                     // positive energy always counts
+        Assert.Equal(9, ForkIncorporeal.Corporeal(s.W, ghost, s.Pc, 5, fire)[CombatK.DamageFire]);   // 51: it lands
+        Assert.Equal(9, ForkIncorporeal.Corporeal(s.W, ghost, s.Pc, -1, fire)[CombatK.DamageFire]);  // not a spell: untouched
+    }
+
+    [DataFact]
+    public void AnIncorporealAttackerIgnoresArmourShieldAndNaturalArmour()
+    {
+        using var s = new Scene();
+        var foe = s.Foe(2, 0);
+        foe.Effects.Add(new Effect { Type = NwRules.EffectAcIncrease, DurationType = 1, Ints = { [0] = 5, [1] = NwRules.AcNatural } });
+        foe.Effects.Add(new Effect { Type = NwRules.EffectAcIncrease, DurationType = 1, Ints = { [0] = 3, [1] = NwRules.AcDeflection } });
+        var rules = (CreatureCombatRules)s.W.System<CombatSystem>().Rules;
+        int Ac() => rules.ArmorClass(new AttackContext { World = s.W, Attacker = s.Pc, Target = foe, Dice = s.W.System<CombatSystem>().Dice });
+        int normal = Ac();
+        s.Pc.Locals.Ints[ForkIncorporeal.Local] = 1;
+        Assert.Equal(normal - 5, Ac());                                                       // natural armour gone, deflection stays
+    }
+
+    [DataFact]
+    public void AnEnemysEffectOtherThanDamageLandsOnTheShellNotTheCreature()
+    {
+        using var s = new Scene();
+        var foe = s.Foe(2, 0);
+        var curse = new Effect { Type = NwRules.EffectAbilityDecrease, DurationType = 1, Creator = s.Pc.Id, Ints = { [0] = 0, [1] = 4 } };
+        s.W.System<EffectSystem>().Apply(curse, 1, foe, 60f);
+        Assert.Contains(foe.Effects, e => e.Type == NwRules.EffectAbilityDecrease);          // nothing wrapped: it lands
+        s.W.System<EffectSystem>().RemoveWhere(foe, e => e.Type == NwRules.EffectAbilityDecrease);
+        Assert.True(ForkEncase.Encase(s.W, foe, 8, 20, 0));
+        var again = new Effect { Type = NwRules.EffectAbilityDecrease, DurationType = 1, Creator = s.Pc.Id, Ints = { [0] = 0, [1] = 4 } };
+        s.W.System<EffectSystem>().Apply(again, 1, foe, 60f);
+        Assert.DoesNotContain(foe.Effects, e => e.Type == NwRules.EffectAbilityDecrease);   // in the shell: it is lost
+    }
+
+    [DataFact]
     public void AShellTakesTheDamageLessItsHardnessAndOnlyMentalActionsGetOut()
     {
         using var s = new Scene();

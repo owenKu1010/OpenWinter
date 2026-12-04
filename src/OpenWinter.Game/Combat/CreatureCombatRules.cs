@@ -207,6 +207,9 @@ public sealed partial class CreatureCombatRules : ICombatRules
 
     // ------------------------------------------------------------------ the round
 
+    /// <summary>Creature local int: attacks a round it has beyond its base attack bonus, haste and the rest (request 393, E19; tabletop rules only).</summary>
+    public const string ExtraAttackLocal = "OW_EXTRA_ATTACK";
+
     public IReadOnlyList<PlannedAttack> PlanRound(Creature c)
     {
         var plan = PlanBaseRound(c);
@@ -249,6 +252,8 @@ public sealed partial class CreatureCombatRules : ICombatRules
         if (main == null) extra += BrawlerRules.ExtraAttacks(_w, c, cw.Count);
         if (RapidShotActive(c, main)) extra++;
         if (FlurryActive(c, main)) extra++;
+        // Request 393 (E19): the creature local int OW_EXTRA_ATTACK gives that many more attacks a round (tabletop rules), at the extra attacks' penalties.
+        if (ForkClassRules.Pnp(_w)) extra += Math.Max(0, c.Locals.Ints.GetValueOrDefault(ExtraAttackLocal));
         bool dirty = DirtyFightingActive(c);
         if (dirty) { count = Math.Max(1, RI("DIRTY_FIGHTING_NUM_ATTACKS_PER_ROUND", 1)); extra = 0; }
         // A phase arrow takes the whole round.

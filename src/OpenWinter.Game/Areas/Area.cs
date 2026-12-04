@@ -26,6 +26,7 @@ public sealed partial class Area : GameObject
     public TileInfo[] Tiles = Array.Empty<TileInfo>();
     public float TileHeightStep = 5f;
     public readonly Walkmesh Walkmesh = new();
+    public Area() { Walkmesh.ClimbZone = at => OpenWinter.Game.Rules.ForkTerrain.ClimbMarked(this, at); }
     public readonly List<GameObject> Objects = new();
 
     public bool IsInterior => (Are.GetInt("Flags") & 1) != 0;

@@ -14,6 +14,8 @@ public enum BlowTraits
     Silver = 64, ColdIron = 128, Adamantine = 256, Bludgeoning = 512, Piercing = 1024, Slashing = 2048,
     /// <summary>Damage of a spell: no damage reduction stops it.</summary>
     Spell = 4096,
+    /// <summary>The attacker is not flying (request 393, E53): a reduction that "grounded" overcomes stops only a flier's blows.</summary>
+    Grounded = 8192,
 }
 
 /// <summary>
@@ -254,6 +256,8 @@ public static partial class ForkReduction
 
         if (s.Unarmed) traits |= KiStrike(w, a.Attacker) | Fists(Combat.BrawlerRules.FistPower(w, a.Attacker));
         if (a.CreatureWeapon || s.Creature) traits |= Natural(w, a.Attacker);
+        // Only when a row of the table asks about it, so that the blows of every other game stay what they were.
+        if (!CreatureRules.IsFlying(a.Attacker) && List(w).Values.Any(v => v.Bypass.Names(BlowTraits.Grounded))) traits |= BlowTraits.Grounded;
         return traits;
     }
 

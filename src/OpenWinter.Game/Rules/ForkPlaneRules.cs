@@ -44,6 +44,19 @@ public static class ForkPlaneRules
     /// <summary>Flags of <see cref="IPlaneRules.Travel"/>.</summary>
     public const int Precise = 1, WithPlayers = 2, IgnoreAnchor = 4, MaterialInner = 8;
 
+    /// <summary>The module string variable naming the script that runs after a plane travel arrived (request 148).</summary>
+    public const string ArriveScript = "OW_ON_PLANE_ARRIVE", ArrivedVariable = "OW_PLANE_ARRIVED";
+
+    /// <summary>
+    /// After a plane travel (OW_PlaneTravel) went: the leader's string variable OW_PLANE_ARRIVED holds the plane, and the
+    /// module script named by OW_ON_PLANE_ARRIVE runs with the leader as OBJECT_SELF (a cut scene, a welcome, a trap).
+    /// </summary>
+    public static void Arrived(World w, Creature leader, string plane)
+    {
+        leader.Locals.Strings[ArrivedVariable] = plane;
+        if (w.Module.Locals.Strings.TryGetValue(ArriveScript, out var script) && script.Length > 0) w.Scripts?.Run(script, leader.Id);
+    }
+
     /// <summary>The plane system of this world, or the answers the variables alone give.</summary>
     public static IPlaneRules Of(World w) => w.Systems.OfType<IPlaneRules>().FirstOrDefault() ?? Bare;
 

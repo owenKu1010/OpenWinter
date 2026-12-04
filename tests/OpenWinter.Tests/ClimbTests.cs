@@ -6,6 +6,18 @@ namespace OpenWinter.Tests;
 /// <summary>Climbing rock faces by the Climb skill (tabletop rules): who may, the check and the fall.</summary>
 public class ClimbTests
 {
+    [Fact]
+    public void AMarkedZoneMakesAnySolidGroundClimbable()
+    {
+        var mesh = new OpenWinter.Game.Areas.Walkmesh();
+        mesh.Add(new(0, 0, 0), new(10, 0, 0), new(0, 10, 0), 0, false);          // solid and flat: not a steep face
+        Assert.Null(mesh.Climbing.GroundHeight(2, 2, 0));
+        mesh.ClimbZone = at => at.X < 5;
+        Assert.NotNull(mesh.Climbing.GroundHeight(2, 2, 0));                     // marked: it can be climbed
+        mesh.ClimbZone = at => false;
+        Assert.Null(mesh.Climbing.GroundHeight(2, 2, 0));
+    }
+
     [DataFact]
     public void APlayerClimbsBySkillAndFallsOnABadCheck()
     {

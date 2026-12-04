@@ -14,6 +14,9 @@ public sealed class PickGroup
     /// <summary>Every feat of the group, with the class level it is offered from (0 any).</summary>
     public readonly Dictionary<int, int> Feats = new();
 
+    /// <summary>The picks skip the feats' prerequisites (request 380, fork_variant PickFree).</summary>
+    public bool NoPrereq;
+
     public bool Offers(int feat, int classLevel) => Slots > 0 && Feats.TryGetValue(feat, out int from) && classLevel >= from;
 }
 
@@ -41,7 +44,7 @@ public static class ForkPickGroups
     public static List<PickGroup> For(World w, Creature c, int cls, int level)
     {
         var groups = new List<PickGroup>();
-        if (!On(w, c) || !Rules.ForkSystems.ClassOn(w, cls)) return groups;
+        if (!On(w, c) || !Rules.ForkSystems.ClassOn(w, cls)) { VariantGroups(w, c, cls, level, groups); return groups; }
         var t = w.Resources.TwoDA(Table);
         for (int i = 0; i < t.RowCount; i++)
         {
@@ -63,7 +66,44 @@ public static class ForkPickGroups
                     g.Feats[f] = g.Feats.TryGetValue(f, out int old) ? Math.Min(old, from) : from;
                 }
         }
+        VariantGroups(w, c, cls, level, groups);
         return groups;
+    }
+
+    /// <summary>
+    /// Request 380: the picks a class variant gives in place of what it replaced. fork_variant columns PickTable (a 2da with FeatIndex and
+    /// optionally GrantedOnLevel, like fork_pick's FeatsTable), PickGroup (the group's name or label; the variant's label when empty), PickCount
+    /// (picks each time, 1 when empty; Count too) and PickFree (1: the picks skip the feats' prerequisites). The picks come at the class
+    /// levels of the slots the variant replaces (a substitution level: its own). Tabletop rules, Variants on; the same group as a
+    /// fork_pick row of the class is added to it.
+    /// </summary>
+    static void VariantGroups(World w, Creature c, int cls, int level, List<PickGroup> groups)
+    {
+        if (!ForkVariants.Active(w, c) || !c.Locals.Strings.ContainsKey(ForkVariants.Local + cls)) return;
+        var t = w.Resources.TwoDA(ForkVariants.VariantTable);
+        var slots = ForkVariants.Slots(w, cls);
+        foreach (var label in ForkVariants.Taken(c, cls))
+        {
+            if (ForkVariants.Find(w, label) is not { } v) continue;
+            int row = -1;
+            for (int r = 0; r < t.RowCount && row < 0; r++) if (t.Get(r, "Label").Trim().Equals(v.Label, StringComparison.OrdinalIgnoreCase)) row = r;
+            if (row < 0 || t.Get(row, "PickTable").Trim() is not { Length: > 0 } list || list == "****") continue;
+            string key = t.Get(row, "PickGroup").Trim() is { Length: > 0 } k && k != "****" ? k : v.Label;
+            var g = groups.FirstOrDefault(x => x.Key.Equals(key, StringComparison.OrdinalIgnoreCase));
+            if (g == null) groups.Add(g = new PickGroup { Key = key, Name = v.Name.Length > 0 && v.Name != "****" ? v.Name : key });
+            if (t.GetInt(row, "PickFree", 0) != 0) g.NoPrereq = true;
+            var at = slots.Where(s => v.Replaces.Contains(s.Slot, StringComparer.OrdinalIgnoreCase)).SelectMany(s => s.Levels).ToHashSet();
+            if (v.IsSubLevel && v.Level > 0) at.Add(v.Level);
+            int count = t.GetInt(row, "PickCount", t.GetInt(row, "Count", 1));
+            if (at.Contains(level)) g.Slots += Math.Max(0, count <= 0 ? 1 : count);
+            var feats = w.Resources.TwoDA(list.ToLowerInvariant());
+            for (int r = 0; r < feats.RowCount; r++)
+                if (feats.GetInt(r, "FeatIndex", -1) is int f and >= 0 && ProgressionRules.FeatExists(w, f))
+                {
+                    int from = Math.Max(0, feats.GetInt(r, "GrantedOnLevel", 0));
+                    g.Feats[f] = g.Feats.TryGetValue(f, out int old) ? Math.Min(old, from) : from;
+                }
+        }
     }
 
     /// <summary>The feats the class's groups keep to themselves (its bonus feat slots don't offer them).</summary>
