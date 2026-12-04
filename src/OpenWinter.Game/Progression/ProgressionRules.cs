@@ -160,7 +160,7 @@ public static partial class ProgressionRules
 
     static int CasterTableValue(World w, Creature c, int cls, int level)
     {
-        var t = CreatureRules.ClassTable(w, cls, "SpellGainTable");
+        var t = ForkVariantEffects.CastTable(w, c, cls, "SpellGainTable");   // a class variant may replace the progression (request 367)
         int cl = Math.Min(CreatureRules.CasterLevel(w, c, cls), t.RowCount);
         if (cl <= 0) return -1;
         var raw = t.Get(cl - 1, $"SpellLevel{level}");
@@ -217,7 +217,7 @@ public static partial class ProgressionRules
 
     /// <summary>A class skill of the class, or of the creature's race whatever the class.</summary>
     public static bool IsClassSkill(World w, Creature c, int cls, int skill) =>
-        IsClassSkill(w, cls, skill) || Rules.ForkRaceGaps.ClassSkill(w, Rules.ForkRaceOverlay.TraitRace(c), skill) || Rules.ForkFeatSkills.ClassSkill(w, c, cls, skill);
+        (ForkVariantEffects.ClassSkill(w, c, cls, skill) ?? IsClassSkill(w, cls, skill)) || Rules.ForkRaceGaps.ClassSkill(w, Rules.ForkRaceOverlay.TraitRace(c), skill) || Rules.ForkFeatSkills.ClassSkill(w, c, cls, skill);
 
     /// <summary>A class skill for any of the creature's classes (sets the level + 3 rank cap instead of half).</summary>
     public static bool IsClassSkillForAny(World w, Creature c, int skill) => c.Classes.Any(cc => IsClassSkill(w, c, cc.Class, skill));
@@ -425,9 +425,9 @@ public static partial class ProgressionRules
     // ------------------------------------------------------------------ spells
 
     /// <summary>Spells known count at a class level (cls_spkn_*), 0 if none.</summary>
-    public static int KnownCount(World w, int cls, int classLevel, int spellLevel)
+    public static int KnownCount(World w, int cls, int classLevel, int spellLevel, Creature? c = null)
     {
-        var t = CreatureRules.ClassTable(w, cls, "SpellKnownTable");
+        var t = ForkVariantEffects.CastTable(w, c, cls, "SpellKnownTable");   // c: its class variants may replace the table (request 367)
         if (classLevel <= 0 || t.RowCount == 0) return 0;
         return Math.Max(0, t.GetInt(Math.Min(classLevel, t.RowCount) - 1, $"SpellLevel{spellLevel}"));
     }
@@ -451,9 +451,9 @@ public static partial class ProgressionRules
                 && Rules.PrcSpellLists.Exists(w, cls) && CreatureRules.MemorizesSpells(w, cls)));
 
     /// <summary>The highest spell level a class's gain table gives at a class level (NumSpellLevels - 1, or the last non-empty column).</summary>
-    public static int MaxSpellLevel(World w, int cls, int classLevel)
+    public static int MaxSpellLevel(World w, int cls, int classLevel, Creature? c = null)
     {
-        var t = CreatureRules.ClassTable(w, cls, "SpellGainTable");
+        var t = ForkVariantEffects.CastTable(w, c, cls, "SpellGainTable");
         if (classLevel <= 0 || t.RowCount == 0) return -1;
         int row = Math.Min(classLevel, t.RowCount) - 1;
         if (t.Get(row, "NumSpellLevels").Length > 0) return t.GetInt(row, "NumSpellLevels") - 1;

@@ -196,6 +196,8 @@ public static class LevelApplier
         ForkClassExtend.Levelled(w, c, cls, cc.Level, Math.Min(plan.OwedBonusFeats, Math.Max(0, plan.BonusFeatsUsed - ownSlots)), entry);
         ForkPickGroups.Levelled(w, c, cls, cc.Level, entry);
         ForkVariants.Levelled(w, c, cls, entry);
+        if (ch.SubLevel.Length > 0 || ch.Variants.Count > 0)
+            ForkVariantEffects.Taken(w, c, cls, ch.Variants.Concat(ch.SubLevel.Length > 0 ? [ch.SubLevel] : []));   // OW_ON_VARIANT_<label> (request 367)
         CreatureRules.SyncHitPoints(w, c);
         Combat.ForkStack.LevelGained(w, c);
         Rules.ForkCompanionTables.LevelGained(w, c);
