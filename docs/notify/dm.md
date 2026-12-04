@@ -13,9 +13,15 @@ Sent only to DM clients (except `login-refused`). Requests are in
 | `login-refused` | (raw notify before login) | none | `reason` | DM login with a wrong password; the connection is closed |
 
 Client requests (refused for non-DMs): `dm-palette` {kind}, `dm-spawn` {kind, resref, pos, facing, into?},
-`dm-action` {action, target?, amount?, value?, minute?, pos?, item?, resref?, reason?} with actions
+`dm-action` {action, target?, amount?, value?, minute?, pos?, item?, resref?, reason?, count?, name?, type?, text?, scale?, color?, day?, night?, volume?, play?} with actions
 `heal kill invulnerable immortal ai rest limbo from-limbo lock destroy goto summon jump-point jump-all
 give-xp give-level give-gold give-item take-item vfx possess unpossess appear disappear mute unmute boot
-set-time set-weather`, `dm-examine` {target}, `dm-limbo`, `dm-players`.
+set-time set-weather jump-to copy set-faction set-reputation set-appearance set-tag set-local set-time-scale set-ambient set-fog set-sound reload-area`, `dm-examine` {target}, `dm-limbo`, `dm-players`.
 
 Chat: `ChatChannel.Dm` is TALKVOLUME_SILENT_SHOUT in OnPlayerChat and reaches every DM plus the sender.
+
+Requests 387–389 (verbs added to `dm-action`; each raises `NWNX_ON_DM_<VERB>_BEFORE/AFTER`, a skip cancels it, and a changed target is answered with a quiet `dm-examine`):
+- `give-item` `count` (1–99, default 1): that many copies; stackables stack. `jump-to` {target (a creature, not a DM), pos}: that one creature jumps to the point in the DM's area (event `JUMP_TARGET_TO_POINT`). `copy` {target, pos}: copies the object with its local variables to the point (not a player, DM, area or module; event `COPY`).
+- `set-faction` {target (not a player), value 0–3 standard faction}; `set-reputation` {target (a player), value standard faction, amount 0–100}; `set-appearance` {target (creature or placeable), value (appearance row, -1 leave), scale (above 0: overall scale through visual transform 10)}; `set-tag` {target, name} (cleaned like SetTag, 63 at most); `set-local` {target, name, type int|float|string|delete, text (the value)}.
+- `set-time-scale` {value}: real minutes per game hour, 1 or more; 0 stops the calendar (`GameClock.Paused`; SetTime and scripts still move it; clients are only told the new scale and time). `set-ambient` {type 0 moon ambient, 1 moon diffuse, 2 sun ambient, 3 sun diffuse, color 0xRRGGBB}. `set-fog` {type 0 both/1 day/2 night, amount 0–100 (-1 leave), color (-1 leave)}. `set-sound` {day, night (ambientsound rows, -1 leave), volume 0–100, play 0/1}. `reload-area`: sends the area's script-made state to every player in it again and an `area-reload` notify {what: "all"}.
+

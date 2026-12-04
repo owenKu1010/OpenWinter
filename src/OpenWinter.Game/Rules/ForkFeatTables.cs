@@ -22,6 +22,25 @@ public static class ForkFeatTables
 
     static bool Has(World w, Creature c, int feat) => feat >= 0 && CreatureRules.HasFeat(w, c, feat, ignoreUses: true);
 
+    /// <summary>
+    /// fork_feat_hp.2da (Feat, PerLevel, Class; request 393, E82), tabletop rules only: hit points a feat gives for each level, of
+    /// the class named (a classes.2da row; blank = every level). Amounts of all the feats the creature has add up; Toughness's
+    /// fixed +3 is not this.
+    /// </summary>
+    public static int HitPointsPerLevel(World w, Creature c)
+    {
+        if (!Combat.ForkClassRules.Pnp(w)) return 0;
+        var t = w.Resources.TwoDA("fork_feat_hp");
+        int sum = 0;
+        for (int i = 0; i < t.RowCount; i++)
+        {
+            if (!Has(w, c, t.GetInt(i, "Feat", -1))) continue;
+            int cls = t.GetInt(i, "Class", -1);
+            sum += t.GetInt(i, "PerLevel", 0) * (cls >= 0 ? CreatureRules.ClassLevel(c, cls) : c.TotalLevel);
+        }
+        return sum;
+    }
+
     /// <summary>fork_featbonus.2da (Feat, Kind, Amount): flat bonuses of feats; different feats add up.</summary>
     public static int Bonus(World w, Creature c, string kind)
     {
@@ -169,7 +188,7 @@ public static class ForkFeatTables
         var table = CreatureRules.ClassTable(w, cls, "SpellGainTable");
         int row = Math.Min(CreatureRules.CasterLevel(w, c, cls), table.RowCount) - 1;
         if (row < 0 || !int.TryParse(table.Get(row, $"SpellLevel{level}"), out _)) return false;
-        int ability = PrcCastingAbility.Required(w, cls);
+        int ability = PrcCastingAbility.Required(w, c, cls);
         return ability < 0 || CreatureRules.AbilityScore(w, c, ability) >= 10 + level;
     }
 

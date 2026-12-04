@@ -4,6 +4,9 @@
 // given below and nothing else happens. An older OpenWinter writes one line about it to its log.
 
 // Answers of functions that say yes or no.
+const int OW_SCALE_X = 11;      // SetObjectVisualTransform channels: scale along one axis (default 1, times the uniform scale 10)
+const int OW_SCALE_Y = 12;
+const int OW_SCALE_Z = 13;
 const int OW_OLD_ENGINE = 0;    // the engine doesn't have the function
 const int OW_YES = 1;
 const int OW_NO = 2;
@@ -1204,6 +1207,15 @@ float OW_SpellRange(object oCreature, int nSpell, int nCasterLevel = -1)
     NWNXPushInt(nCasterLevel);
     NWNXCall("NWNX_OpenWinter", "SpellRange");
     return NWNXPopFloat();
+}
+
+// The percent oCreature's fork_magic DURATION rows add to the duration of nSpell it casts (0: none; 50 = half as long again).
+int OW_SpellDurationPercent(object oCreature, int nSpell)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nSpell);
+    NWNXCall("NWNX_OpenWinter", "SpellDurationPercent");
+    return NWNXPopInt();
 }
 
 int OW_InNullField(object oCreature, int nKind = OW_NULLFIELD_MAGIC)

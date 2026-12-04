@@ -188,4 +188,29 @@ public class ClericPreparationTests
         Assert.Equal(before - 2, CreatureRules.SlotsLeft(w, c, 0, 1));
         Assert.True(c.Classes[0].Memorized[1][0].Ready);
     }
+
+    [Fact]
+    public void AFeatLetsAPreparedCasterConvertASpecificSpellIntoAnother()
+    {
+        var w = Make();
+        var src = new MemorySource("fork spont");
+        src.Set(ResKey.Of("fork_spont", ResType.TwoDA), Encoding.UTF8.GetBytes("2DA V2.0\n\n    Feat Class From To Level\n0   900  3     7    2  ****\n"));
+        src.Set(ResKey.Of("feat", ResType.TwoDA), Encoding.UTF8.GetBytes("2DA V2.0\n\n    LABEL SUCCESSOR\n" + string.Concat(Enumerable.Range(0, 901).Select(i => i + "   f" + i + " ****\n"))));
+        w.Resources.AddFirst(src);
+        w.Resources.ClearCaches();
+        var c = Caster(Druid);
+        Assert.Null(Prepare(w, c, 1, 0, NaturesAlly));
+        Assert.Null(Prepare(w, c, 3, 0, CallLightning));
+        CreatureRules.RestoreSpells(w, c);
+        Assert.Null(Convert(w, c, CureLight));                          // no feat: the druid has no such conversion
+        c.Feats.Add(900);
+        var slot = Convert(w, c, CureLight)!;
+        Assert.Equal((3, 0, 1), (slot.SlotLevel, slot.SlotIndex, slot.SpellLevel));   // gave up Call Lightning, not Nature's Ally
+        Assert.Equal((CureLight, 1, 1), SpellSlots.Conversions(w, c, 0).Single(x => x.Spell == CureLight));
+        SpellSlots.Spend(w, c, slot);
+        Assert.Null(Convert(w, c, CureLight));                          // nothing but Nature's Ally left to give up
+        w.Module.Locals.Ints["OW_RULES_CLASSIC"] = 1;
+        c.Classes[0].Memorized[3][0] = (CallLightning, 0, true);
+        Assert.Null(Convert(w, c, CureLight));
+    }
 }
