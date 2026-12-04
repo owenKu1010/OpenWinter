@@ -5794,3 +5794,18 @@ Select the source of the spell you want to craft into the object.	选择要做�
 Which inventory slot would you like to fill the quickslot with?	要用物品栏的哪个位置填入这个快捷栏位？
 Select the Quickslot you would like to fill.	选择要填入的快捷栏位。
 Quickslot #{0}	快捷栏位 #{0}
+DR {0}/{1}	减免 {0}/{1}
+silver	银
+magic	魔法
+Claws and bite	双爪和啮咬
+Casts without speaking	施法不能出声
+Cannot cast spells	不能施法
+Bite 1d6	啮咬 1d6
+Bite 1d4	啮咬 1d4
+Gore 1d8	顶撞 1d8
+Claws 1d8 x2, bite 2d6	双爪 1d8，啮咬 2d6
+at will	随意
+Casts normally	施法照常
+A change takes a standard action.	变身是一个标准动作。
+A form larger than you ruins what you wear.	比你大的形态会撑破你穿的衣甲。
+If you fail to return to human shape, you stay as you are until dawn.	变回人形失败的话，要到天亮才能再变。
