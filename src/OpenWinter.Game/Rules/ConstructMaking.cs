@@ -15,12 +15,12 @@ public static class ConstructMaking
     /// <summary>One construct: price, gold and XP the maker pays (the book's own figures), caster level, spells by name, the skill (-1: none in this game) and its DC.</summary>
     public sealed record Kind(string Key, string Name, string Blueprint, int Price, int Gold, int Xp, int CasterLevel, string[] Spells, int[] Skills, int SkillDc);
 
-    // CraftArmor 25, CraftWeapon 26, Heal 4; clay and stone golems want Craft (sculpture, pottery, stonemasonry), which the game has no skill for.
+    // CraftArmor 25, CraftWeapon 26, Heal 4; clay and stone golems want Craft (sculpting 61, pottery 62, stonemasonry 63: skills.2da rows B added, request 398; the best one counts; before a 507 with those rows nobody can make them).
     public static readonly Kind[] Table =
     [
         new("flesh", "Flesh golem", "nw_golflesh", 20000, 10500, 780, 8, ["animatedead", "bullsstrength", "geas", "limitedwish"], [4], 13),
-        new("clay", "Clay golem", "nw_golclay", 40000, 21500, 1540, 11, ["animateobject", "commune", "resurrection"], [], 15),
-        new("stone", "Stone golem", "nw_golstone", 90000, 50000, 3400, 14, ["antimagic", "geas", "slow", "symbolofstuning"], [], 17),
+        new("clay", "Clay golem", "nw_golclay", 40000, 21500, 1540, 11, ["animateobject", "commune", "resurrection"], [62, 61], 15),
+        new("stone", "Stone golem", "nw_golstone", 90000, 50000, 3400, 14, ["antimagic", "geas", "slow", "symbolofstuning"], [63, 61], 17),
         new("iron", "Iron golem", "nw_goliron", 150000, 80000, 5600, 16, ["cloudkill", "geas", "limitedwish", "polymorphany"], [25, 26], 20),
     ];
 
