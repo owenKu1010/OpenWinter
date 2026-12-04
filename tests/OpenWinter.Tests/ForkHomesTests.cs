@@ -65,6 +65,7 @@ public class ForkHomesTests : IDisposable
             new ErfEntry(HomeArea, ResType.Git, Gff.Write(HomeGit(), "GIT ")),
             new ErfEntry(Chair, ResType.Uti, Gff.Write(ChairItem(), "UTI ")),
             new ErfEntry(Chair, ResType.Utp, Gff.Write(ChairPlaceable(), "UTP ")),
+            new ErfEntry(ForkHomes.StoreBlueprint, ResType.Utp, Gff.Write(StoreBox(), "UTP ")),
             ], "MOD "));
             _moduleWritten = true;
         }
@@ -109,6 +110,12 @@ public class ForkHomesTests : IDisposable
         .SetString("TemplateResRef", Chair).SetString("Tag", ForkHomes.FurnishTag + "chair").SetInt("Appearance", 0)
         .SetLocString("LocalizedName", new LocString("Oak Chair"));
 
+    /// <summary>The module's store box: a placeable with an inventory, which every new home is furnished with.</summary>
+    static GffStruct StoreBox() => new GffStruct()
+        .SetString("TemplateResRef", ForkHomes.StoreBlueprint).SetString("Tag", ForkHomes.StoreTag)
+        .SetInt("Appearance", 0).SetInt("HasInventory", 1).SetList("InventoryList", [])
+        .SetLocString("LocalizedName", new LocString("Store Box"));
+
     /// <summary>A player standing in the module's entry area, playing as <paramref name="name"/>.</summary>
     Creature Player(World world, string name)
     {
@@ -131,6 +138,22 @@ public class ForkHomesTests : IDisposable
         world.Register(item);
         Assert.True(ObjectSerializer.GiveItem(world, c, item));
         return item;
+    }
+
+    [Fact]
+    public void ANewHomeComesWithTheModulesStoreBox()
+    {
+        var world = NewWorld();
+        var pc = Player(world, "hero");
+        var home = ForkHomes.Enter(world, pc);
+
+        Assert.NotNull(home);
+        var box = Assert.Single(home!.ObjectsOf<Placeable>(), p => p.Tag == ForkHomes.StoreTag);
+        // The box is part of the room, not furniture: it cannot be taken back into the pack.
+        Assert.False(ForkHomes.IsFurniture(box));
+        // Coming home again opens the same copy, so the box is not added twice.
+        ForkHomes.Enter(world, pc);
+        Assert.Single(home.ObjectsOf<Placeable>(), p => p.Tag == ForkHomes.StoreTag);
     }
 
     [Fact]

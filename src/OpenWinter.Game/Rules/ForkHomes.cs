@@ -79,6 +79,19 @@ public static class ForkHomes
     /// <summary>The placeable's local string naming the item it is taken back as.</summary>
     public const string FurnitureItem = "OW_FURN_ITEM";
 
+    /// <summary>
+    /// The module blueprint a new home is furnished with: a placeable carrying an inventory, so a player who comes home
+    /// with a full pack has somewhere to put things down. Most modules have no such blueprint, and then a new home is
+    /// simply a room with nothing in it.
+    /// </summary>
+    public const string StoreBlueprint = "ow_store";
+
+    /// <summary>
+    /// The tag of that box. It is part of the area, not furniture: it has no <see cref="FurnitureItem"/>, so it cannot
+    /// be picked up again, and being in the area it is saved with the furniture.
+    /// </summary>
+    public const string StoreTag = "OW_HOME_STORE";
+
     /// <summary>To the player who claims a home.</summary>
     public const string OW_HOME_CLAIMED = "You have claimed a home of your own.";
 
@@ -154,12 +167,14 @@ public static class ForkHomes
         // A saved home that cannot be read used to be replaced by an empty room without a word: the furniture was gone
         // and the player had no way to tell a broken record from a home they had emptied themselves.
         if (home == null && saved is { Length: > 0 }) Keep(w, c, saved);
+        bool fresh = home == null;
         home ??= AreaInstancing.Create(w, Blueprint, InstanceTag + c.Id, "");
         if (home == null)
         {
             Tell(w, c, OW_HOME_NONE);
             return null;
         }
+        if (fresh) FurnishStore(w, home);
         home.Locals.Strings[OwnerLocal] = Uuid(w, c);
         home.Locals.Touch(OwnerLocal);
         home.Locals.Strings[PlayerIdLocal] = CampaignDatabase.PlayerId(w, c);
@@ -293,6 +308,20 @@ public static class ForkHomes
             // held a key was never opened for anybody, and is left standing.
             if (SaveClosed(w, home)) AreaInstancing.Destroy(w, home);
         }
+    }
+
+    /// <summary>
+    /// Puts the module's store box in a home that was just made: a placeable with an inventory, standing just beside the
+    /// spot a player arrives on. A home restored from a save already carries the box it was saved with, so this runs only
+    /// for a new one, and nothing happens when the module has no box to give.
+    /// </summary>
+    static void FurnishStore(World w, Area home)
+    {
+        if (w.Resources.ReadGff(StoreBlueprint, ResType.Utp) is not { } utp) return;
+        Location entry = SpotIn(home);
+        var beside = new Location(entry.Area, entry.Position + new Vector3(1.5f, 0f, 0f), entry.FacingDegrees);
+        if (ObjectSerializer.Deserialize(w, utp, "UTP", beside, null, loadObjectState: true) is not Placeable box) return;
+        box.Tag = StoreTag;
     }
 
     /// <summary>Whether the object is furniture: an item that can be set down, or a placeable that can be taken back.</summary>

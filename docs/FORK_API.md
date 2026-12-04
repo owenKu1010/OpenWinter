@@ -445,6 +445,7 @@
 - 存档读不出来（旧版写坏的档、格式变了）时，原档挪到 `home_broken` 一列并告诉玩家一句，不会静悄悄换成空房间：管理员可以从那一列把旧档捞出来。
 - 家具走「物品 → placeable → 物品」：tag 以 OW_FURN_ 开头的物品在背包里使用＝在角色脚下摆出 OW_FURN_PLACE 指的 placeable 模板并消耗一件；对摆出来的家具使用＝变回物品回背包。摆出来时家具的 tag 沿用物品的 tag（物品没设就用 OW_FURN_ 加物品 resref），收起时靠 placeable 上的 OW_FURN_ITEM。
 - 回来后站的地方是路上那个 tag 为 OW_HOME_ENTRY 的路标，没有就用第一个路标，再没有就用区域中心。
+- 新家会从模板把家具以外的东西原样带来，但如果模块另外放了一个叫 `ow_store` 的 placeable 蓝图（带物品栏的箱子、柜子之类），那么每座新家入口旁会多摆一只，tag 是 OW_HOME_STORE。它属于区域而不属于家具，所以收不进口袋，也跟家具一起存档。模块没有这个蓝图就跳过一次，新家就是一间空房。已经存档的家不会重复摆。
 - 这一批函数是 ApiLevel 11（`OpenWinterPlugin.ApiLevel` 跟着加了 1，版本表有那一行）；脚本可以用 `OW_ApiLevel() >= 11` 判断在不在，也可以直接调用看回传（0＝旧引擎）。
 - 玩家端的入口：径向选单的 4 号位（控制／魔宠／变身都没占用时）会多出「Make This Home／Go Home／Leave Home」，客户端自己发 `home-enter`／`home-leave`，状态由 `home-state` 通知（`Requests/HomeRequests.cs`）。脚本不必自己接这一层。
 
@@ -2063,6 +2064,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_HOME_OWNER` | 区域局部字符串：这是哪个角色的家（UUID，引擎写、脚本只读）。不符的玩家被请出去 |
 | `OW_HOME_PLAYERID` | 区域局部字符串（引擎写）：主人的持久化玩家键（`CampaignDatabase.PlayerId`）。维护轮靠它替已经离开世界的角色存档，因为那时角色物件已经没了 |
 | `OW_HOME_ACCESS` | 区域局部整数（引擎写，主人可改）：谁能进这个家。0＝只有主人（默认）、1＝主人的队友（`AssociateService.AllAssociates`）、2＝任何人。维护轮不再把被允许的访客请出去 |
+| `OW_HOME_STORE` | 置放物 tag（引擎写）：新家里那只仓库箱。它属于区域而不属于家具（没有 OW_FURN_ITEM），所以不会被当成家具收进口袋，并且随区域一起存档。箱子本身来自模块蓝图 `ow_store`，模块没有就跳过一次 |
 | `home` | campaign 数据库 `ow_homes` 的一列：这个角色家的整块区域（CAF，压缩）。引擎写，脚本别改 |
 | `home_broken` | campaign 数据库 `ow_homes` 的一列（引擎写）：一份读不出来的 `home` 被挪到这里再开新家，免得坏档被空房间盖掉。管理员可以从这里把旧档捞出来 |
 | `OW_HOME_ENTRY` | 区域的模板 `ow_home` 里，这个 tag 的路标是回家后站的地方；没有就用第一个路标，再没有就用区域中心 |
