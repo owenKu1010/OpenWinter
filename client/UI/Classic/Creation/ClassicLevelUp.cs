@@ -120,7 +120,7 @@ public partial class ClassicLevelUp : CgFlow
         if (_opening && m.Kind is "levelup-data" or "levelup-result")
         {
             using var doc = JsonDocument.Parse(m.Json);
-            if (m.Kind == "levelup-data") _summary = doc.RootElement.Clone();
+            if (m.Kind == "levelup-data") _summary = UI.CharGen.LevelUpWindow.LockRacialDice(Session, Model, doc.RootElement.Clone(), out _racialClass);
             // The level can't be opened: say why, without the window.
             else if (!doc.RootElement.GetProperty("ok").GetBoolean())
             {
@@ -196,6 +196,8 @@ public partial class ClassicLevelUp : CgFlow
 
     // ------------------------------------------------------------------ class
 
+    int _racialClass = -1;
+
     void OpenClass()
     {
         if (ShowScreen("cg_class") is not { } p || Model == null || _summary is not { } sum) return;
@@ -203,9 +205,10 @@ public partial class ClassicLevelUp : CgFlow
             .Select(c => (Id: c.GetProperty("id").GetInt32(), Available: c.GetProperty("available").GetBoolean()))
             .Where(c => Model.Classes.ContainsKey(c.Id))
             .OrderBy(c => c.Available ? 0 : 1).ThenBy(c => Model.ClassName(c.Id), StringComparer.CurrentCultureIgnoreCase).ToList();
-        int selected = Int("lastClass");
-        if (!rows.Any(r => r.Id == selected)) selected = rows.FirstOrDefault(r => r.Available).Id;
         bool Available(int cls) => rows.Any(r => r.Id == cls && r.Available);
+        // Racial Hit Dice owed: their class (the only one open); else the class of the last level.
+        int selected = _racialClass >= 0 ? _racialClass : Int("lastClass");
+        if (!rows.Any(r => r.Id == selected)) selected = rows.FirstOrDefault(r => r.Available).Id;
         var list = CgList.Attach(p, "ClassListBox");
         var buttons = new Dictionary<int, CgButton>();
         var rowClass = new Dictionary<Control, int>();

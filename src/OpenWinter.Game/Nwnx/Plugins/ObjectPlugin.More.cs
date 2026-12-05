@@ -149,7 +149,7 @@ static partial class ObjectPlugin
         var caster = n.PopObject();
         int spell = SpellFor(caster, n.PopInt());
         if (defender == null || spell < 0) { n.Push(-1); return; }
-        int school = SpellTable.School(n.World, spell);
+        int school = SpellTable.School(n.World, spell, caster);
         int level = SpellDefense.LevelOf(n.World, caster?.LastSpell, spell);
         n.Push(SpellDefense.Immune(n.World, defender, caster, spell, school, level, feedback: true) ? 2 : -1);
     }
@@ -164,7 +164,7 @@ static partial class ObjectPlugin
         int level = n.PopInt();
         int school = n.PopInt();
         if (defender == null || spell < 0) { n.Push(-1); return; }
-        if (school < 0) school = SpellTable.School(n.World, spell);
+        if (school < 0) school = SpellTable.School(n.World, spell, caster);
         if (level < 0) level = SpellDefense.LevelOf(n.World, caster?.LastSpell, spell);
         if (SpellDefense.Absorb(n.World, defender, caster, spell, school, level, limited: false, removeLevels: false, feedback: true)) n.Push(2);
         else if (SpellDefense.Absorb(n.World, defender, caster, spell, school, level, limited: true, removeLevels: true, feedback: true)) n.Push(3);

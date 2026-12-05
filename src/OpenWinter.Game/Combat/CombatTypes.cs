@@ -55,6 +55,8 @@ public sealed class PlannedAttack
     public bool NoStep;
     /// <summary>An attack of opportunity at this creature, made as the round's first swing (<see cref="CombatSystem"/>).</summary>
     public uint OpportunityTarget = GameObject.InvalidId;
+    /// <summary>One of the two rake attacks a grappling creature makes besides its round (request 340): a real blow, not a grapple action.</summary>
+    public bool Rake;
     public override string ToString() => $"{(OffHand ? "off" : "main")} {(Weapon == null ? "unarmed" : Weapon.BaseItem.ToString())} -{Penalty}{(Extra ? " extra" : "")}";
 }
 
@@ -64,6 +66,10 @@ public enum AttackKind { Normal, Opportunity, Cleave, GreatCleave, CircleKick, R
 /// <summary>Everything the rules need to know about one attack. Situation flags are filled by <see cref="ICombatRules.Prepare"/>.</summary>
 public sealed class AttackContext
 {
+    /// <summary>Fortification turned this blow: no critical hit and no sneak attack (set when it is resolved).</summary>
+    public bool Fortified;
+    /// <summary>A feat's ward (fork_feat_ward, request 380) turned this blow's critical hit / sneak attack (rolled when it is resolved).</summary>
+    public bool WardCrit, WardSneak;
     public required World World;
     public required Creature Attacker;
     public required GameObject Target;

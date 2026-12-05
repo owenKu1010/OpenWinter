@@ -54,6 +54,19 @@ public class FamiliarTablesTests
     }
 
     [Fact]
+    public void ANewFamiliarFollowsTheTableThePlayerWasShown()
+    {
+        var w = Make();
+        // The player picked row 0 (the bat) from the classic list; row 0 of PRC's table is blank.
+        var shownClassic = new LevelChoice { PnpFamiliars = false, PnpFamiliarsSet = true, Familiar = 0 };
+        Assert.False(FamiliarTables.NewRule(w, shownClassic));
+        var shownPnp = new LevelChoice { PnpFamiliars = true, PnpFamiliarsSet = true, Familiar = 1 };
+        Assert.True(FamiliarTables.NewRule(w, shownPnp));
+        // A caller that does not say (old clients, scripts) follows the host.
+        Assert.Equal(FamiliarTables.ForNew(w), FamiliarTables.NewRule(w, new LevelChoice()));
+    }
+
+    [Fact]
     public void MissingBlueprintRowsAreRejected()
     {
         var w = Make();

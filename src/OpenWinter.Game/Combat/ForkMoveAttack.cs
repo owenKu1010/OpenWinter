@@ -22,12 +22,29 @@ public sealed partial class CombatSystem
     /// <paramref name="target"/> when the weapon is a melee one, one attack, then to <paramref name="after"/> (if given).
     /// 1 queued, 0 classic rules, -1 no target, -2 can't attack.
     /// </summary>
-    public int MoveAttack(Creature c, Creature? target, Vector3? before, Vector3? after)
+    public int MoveAttack(Creature c, Creature? target, Vector3? before, Vector3? after) => MoveAttack(c, target, before, after, false);
+
+    public const int FlybyNotFlying = -3, FlybyNoFeat = -4;
+
+    /// <summary>
+    /// Flyby Attack (MM p.304, request 427): a flying creature with the feat takes its move, one attack at any point of it, and the rest of
+    /// the move, over its fly speed. Unlike Spring Attack, leaving the foe's reach still draws its attack of opportunity.
+    /// -3 not flying, -4 no Flyby Attack; otherwise as <see cref="MoveAttack(Creature, Creature?, Vector3?, Vector3?)"/>.
+    /// </summary>
+    public int FlybyAttack(Creature c, Creature? target, Vector3? before, Vector3? after)
+    {
+        if (!ForkClassRules.Pnp(_world)) return MoveAttackOldRules;
+        if (!CreatureRules.IsFlying(c)) return FlybyNotFlying;
+        if (!HasFlyby(c)) return FlybyNoFeat;
+        return MoveAttack(c, target, before, after, true);
+    }
+
+    int MoveAttack(Creature c, Creature? target, Vector3? before, Vector3? after, bool flyby)
     {
         if (!ForkClassRules.Pnp(_world)) return MoveAttackOldRules;
         if (target == null || target == c || target.IsDead || target.Area != c.Area || c.Area == null) return MoveAttackNoTarget;
         if (!CanAttack(c)) return MoveAttackCannot;
-        var act = new ForkMoveAttackAction { Target = target.Id, Before = before, After = after };
+        var act = new ForkMoveAttackAction { Target = target.Id, Before = before, After = after, Flyby = flyby };
         if (c.HasPlayer) ActionQueues.EnqueuePlayerTask(_world, c, act);
         else c.Actions.Insert(0, act);
         return MoveAttackQueued;
@@ -51,6 +68,8 @@ public sealed class ForkMoveAttackAction : GameAction
 {
     public uint Target = GameObject.InvalidId;
     public Vector3? Before, After;
+    /// <summary>A Flyby Attack: the fly speed is the limit and the foe attacked keeps its attack of opportunity.</summary>
+    public bool Flyby;
     MoveAction? _move;
     int _phase;
     bool _started;
@@ -77,7 +96,8 @@ public sealed class ForkMoveAttackAction : GameAction
             if (combat.ManeuverBusy(c)) return ActionStatus.InProgress;
             _started = true;
             _last = c.Position;
-            _limit = CreatureRules.LandSpeedFeet(world, c) * CreatureRules.FeetToMeters;
+            int feet = CreatureRules.IsFlying(c) && ForkFlight.SpeedFeet(world, c) is > 0 and var wing ? wing : CreatureRules.LandSpeedFeet(world, c);
+            _limit = feet * CreatureRules.FeetToMeters;
             if (c.HasPlayer) TurnEconomy.Note(world, c, TurnCost);
         }
         _moved += Vector2.Distance(new(c.Position.X, c.Position.Y), new(_last.X, _last.Y));
@@ -102,7 +122,7 @@ public sealed class ForkMoveAttackAction : GameAction
                     if (!combat.ManeuverReaches(c, target)) return ActionStatus.Failed;
                 }
                 Stop(world, c);
-                if (melee) c.Locals.Objects[CombatSystem.SpringFromLocal] = target.Id;
+                if (melee && !Flyby) c.Locals.Objects[CombatSystem.SpringFromLocal] = target.Id;
                 combat.MoveAttackStrike(c, target);
                 _phase = 2;
                 return After == null ? ActionStatus.Done : ActionStatus.InProgress;

@@ -153,7 +153,7 @@ public class ClassPlannerTests
     }
 
     [DataFact]
-    public void TargetsListEachConditionWithItsFiguresAndALowestLevel()
+    public void TargetsListEachConditionWithItsFigures()
     {
         var w = new World(TestData.Module);
         var (start, points) = ClassPlanner.FromExisting(Existing(w, Wizard));
@@ -165,7 +165,6 @@ public class ClassPlannerTests
         Assert.Equal(3, arcane.Need);
         Assert.Equal(2, arcane.Have);  // wizard 3
         Assert.False(arcane.Met);
-        Assert.Equal(6, t.MinimumLevel);
 
         r = ClassPlanner.Run(w, start, points, Choices(w, start, Run((Wizard, 4))), [Ref(w, PaleMaster)], player: false);
         Assert.True(Assert.Single(r.Targets[0].Requirements, q => q.Kind == "arcane").Met);
@@ -177,9 +176,41 @@ public class ClassPlannerTests
         Assert.Equal((5, 1, false), (bab.Need, bab.Have!.Value, bab.Met!.Value));
         Assert.Contains(wm.Requirements, q => q.Kind == "skill" && q.Have is not null);
         Assert.Contains(wm.Requirements, q => q.Kind == "feat" && q.Met == false);
-        Assert.Equal(6, wm.MinimumLevel);
         // The list and the refusals come from the same check.
         Assert.Equal(wm.MissingAtEnd.Select(e => e.Message).Order(), wm.Requirements.Where(q => q.Met == false).Select(q => q.Text).Order());
+    }
+
+    /// <summary>A second-level maneuver asks for one of its discipline; the planner judges it after that pick whatever the order they were made in.</summary>
+    [DataFact]
+    public void AManeuverNeedingAnotherIsFineWhenItIsListedFirst()
+    {
+        var w = new World(TestData.Module);
+        var classes = w.Resources.TwoDA("classes");
+        int sword = Enumerable.Range(0, classes.RowCount).First(i => classes.Get(i, "Label").Equals("Swordsage", StringComparison.OrdinalIgnoreCase));
+        var (start, _) = ClassPlanner.FromExisting(Existing(w, Fighter));
+        var levels = Choices(w, start, Run((sword, 5)));
+        var cur = start;
+        for (int i = 0; i < 4; i++) cur = ProgressionRules.Plan(w, cur, levels[i], player: false, checkVariables: false).After;
+        var last = levels[4];
+        var plan = ProgressionRules.Plan(w, cur, last, player: false, checkVariables: false);
+        var pick = plan.Spells.FirstOrDefault(p => p.Class == sword);
+        if (pick == null || plan.ManeuverSlots < 2) Assert.Fail("early 1 slots=" + plan.ManeuverSlots);   // (this class table gives no maneuvers at this level)
+        var cat = PrcManeuvers.Catalog(w, sword);
+        int disciplines = PrcManeuvers.AllowedDisciplines(sword);
+        var known = cur.Classes.First(c => c.Class == sword).KnownSpells.SelectMany(l => l).ToHashSet();
+        bool Usable(PrcManeuver m) => m.Spell >= 0 && m.Level >= 1 && m.Level <= pick.MaxLevel && (m.Discipline & disciplines) != 0 && m.Type != PrcManeuvers.TypeStance && !known.Contains(m.Spell);
+        // a discipline none of whose maneuvers the character knows yet, with a maneuver that asks for one and one that asks for none
+        var needing = cat.FirstOrDefault(m => Usable(m) && m.Prereq == 1 && !cat.Any(x => x.Discipline == m.Discipline && known.Contains(x.Spell)));
+        if (needing.Spell <= 0) Assert.Fail("early 2 " + string.Join(",", cat.Where(Usable).Select(m => $"L{m.Level}P{m.Prereq}D{m.Discipline}")));
+        var first = cat.FirstOrDefault(m => Usable(m) && m.Discipline == needing.Discipline && m.Prereq == 0);
+        if (first.Spell <= 0) Assert.Fail("early 3");
+        var ch = last.Copy();
+        ch.Spells.Clear();
+        ch.Spells[needing.Level] = [needing.Spell];                 // the dependent pick is listed before the one it needs
+        if (!ch.Spells.TryGetValue(first.Level, out var l)) ch.Spells[first.Level] = l = [];
+        l.Add(first.Spell);
+        var again = ProgressionRules.Plan(w, cur, ch, player: false, checkVariables: false);
+        Assert.DoesNotContain(again.Errors, e => e.Message.StartsWith("Prerequisite not met"));
     }
 
     /// <summary>For every player class, what the list marks unmet is what the engine refuses (variables left out).</summary>
@@ -242,7 +273,6 @@ public class ClassPlannerTests
         Assert.Equal(PaleMaster, r.GetProperty("plan").GetProperty("class").GetInt32());
         Assert.Contains(r.GetProperty("classes").EnumerateArray(), c => c.GetProperty("id").GetInt32() == PaleMaster && c.GetProperty("available").GetBoolean());
         Assert.Equal(6, r.GetProperty("targets")[0].GetProperty("earliestLevel").GetInt32());
-        Assert.Equal(6, r.GetProperty("targets")[0].GetProperty("minimumLevel").GetInt32());
         Assert.Contains(r.GetProperty("targets")[0].GetProperty("requirements").EnumerateArray(), q => q.GetProperty("kind").GetString() == "arcane" && q.GetProperty("met").GetBoolean());
         Assert.Equal(8, r.GetProperty("end").GetProperty("level").GetInt32());
         Assert.Equal(1, r.GetProperty("start").GetProperty("level").GetInt32());

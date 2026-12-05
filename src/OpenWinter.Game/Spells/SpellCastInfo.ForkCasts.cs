@@ -16,4 +16,8 @@ public sealed partial class SpellCastInfo
     public bool PreCastDone;
     /// <summary>A copy of a spell cast by a script (<see cref="Rules.ForkCastAs"/>): its save DC takes <see cref="SpellLevel"/> as given.</summary>
     public bool Copied;
+    /// <summary>A spell-like-ability cast (<see cref="Rules.ForkSpellLikeAbility"/>): its save DC may use another ability than Charisma.</summary>
+    public bool SpellLike;
+    /// <summary>The ability an ability entry names for its save DC (<see cref="SpellAbility.DcAbility"/>), or -1.</summary>
+    public int SlaDcAbility = -1;
 }

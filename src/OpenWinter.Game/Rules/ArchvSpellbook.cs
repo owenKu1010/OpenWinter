@@ -70,6 +70,9 @@ public static class ArchvSpellbook
         if (levelUp && SpontaneousLearning.Handles(w, c.Locals.Ints.GetValueOrDefault(NuiLevelUpClassVar, -1))) return true;
         // PRC8 原版灵能：异能在 OW 的升级界面和「灵能」界面里学（PrcPsionicLearning）。
         if (levelUp && PrcPsionics.Active(w, c.Locals.Ints.GetValueOrDefault(NuiLevelUpClassVar, -1))) return true;
+        // PRC8 的祈唤、真名、暗影奥秘：升级时在 OW 的升级界面里学（PrcKnownLearning），没学满的（新角色第 1 级等）在 OW 法术书里补学，
+        // PRC 的窗口一律不弹（使用者 12-04「操作模式要现代化」）。
+        if (levelUp && PrcKnownLearning.Handles(w, c.Locals.Ints.GetValueOrDefault(NuiLevelUpClassVar, -1))) return true;
         if (ClassIndex(c) < 0) return false;
         return levelUp || string.Equals(windowId, PrcPrepWindowId, StringComparison.OrdinalIgnoreCase);
     }

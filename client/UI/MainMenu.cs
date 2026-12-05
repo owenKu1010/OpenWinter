@@ -418,7 +418,7 @@ public partial class MainMenu : Control
         _screen = null;
         Control screen = id switch
         {
-            "new" => new ModuleBrowser { Paths = _paths, OfferPack = true, Play = m => StartModule(new() { ["module"] = m.Path }) },
+            "new" => new ModuleBrowser { Paths = _paths, OfferPack = true, Play = m => StartModule(Settings.Current.Gameplay.StartAsDm ? new() { ["module"] = m.Path, ["dm"] = "true" } : new() { ["module"] = m.Path }) },
             "editor" => new ModuleBrowser { Paths = _paths, PlayText = "Edit", Heading = ("Module editor", "Choose a module to edit", "The game's own modules open to look at only; yours can be changed and saved"), Play = m => Start?.Invoke(new() { ["editor"] = m.Path }) },
             "load" => new LoadGameScreen { Paths = _paths, Load = LoadSave },
             "multiplayer" => new MultiplayerScreen { Join = args => Start?.Invoke(args) },

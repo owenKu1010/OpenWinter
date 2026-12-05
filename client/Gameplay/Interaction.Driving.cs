@@ -16,6 +16,8 @@ public partial class Interaction
     {
         MouseDriveTarget = null;
         DriveCursor = null;
+        // Turn-based: out of movement, a held mouse stops steering too.
+        if (PlayerInput.MovementLock) { _pressed = _mouseDriving = false; return; }
         if (_leftReleased) { _leftReleased = false; _pressed = _mouseDriving = false; }
         if (Targeting != null || RadialOpen?.Invoke() == true) { _mouseDriving = false; return; }
         if (!_pressed || Suspended || PlayerInput.Blocked || UI.DM.ChatInput.Typing

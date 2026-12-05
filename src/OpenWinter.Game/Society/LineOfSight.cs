@@ -55,13 +55,14 @@ public static class LineOfSight
     /// <summary>Whether the segment between two points (raised to eye level) is unobstructed.</summary>
     public static bool Clear(World world, Area area, Vector3 from, Vector3 to, float marginFrom = 0.3f, float marginTo = 0.3f)
     {
-        var p0 = from + new Vector3(0, 0, EyeHeight);
-        var p1 = to + new Vector3(0, 0, EyeHeight);
+        var p0 = from + new Vector3(0, 0, EyeHeight + Rules.ForkHeight.Offset(world, area, from));   // raised or lowered ground (request 146)
+        var p1 = to + new Vector3(0, 0, EyeHeight + Rules.ForkHeight.Offset(world, area, to));
         var d = p1 - p0;
         float len = d.Length();
         if (len < 1e-4f) return true;
         float tMin = Math.Clamp(marginFrom / len, 0, 1), tMax = Math.Clamp(1 - marginTo / len, 0, 1);
         if (tMin >= tMax) return true;
+        if (Rules.ForkHeight.Block(world, area, from, to, marginFrom, marginTo, p0.Z, p1.Z) != null) return false;
 
         var wm = area.Walkmesh;
         var blocks = SurfaceBlocks(world);
@@ -94,12 +95,14 @@ public static class LineOfSight
     public static List<(float Distance, uint Owner)> Barriers(World world, Area area, Vector3 from, Vector3 to, float marginFrom = 0.3f, float marginTo = 0.3f, Func<GameObject, bool>? also = null)
     {
         var hits = new List<(float, uint)>();
-        var p0 = from + new Vector3(0, 0, EyeHeight);
-        var d = to + new Vector3(0, 0, EyeHeight) - p0;
+        var p0 = from + new Vector3(0, 0, EyeHeight + Rules.ForkHeight.Offset(world, area, from));
+        var p1 = to + new Vector3(0, 0, EyeHeight + Rules.ForkHeight.Offset(world, area, to));
+        var d = p1 - p0;
         float len = d.Length();
         if (len < 1e-4f) return hits;
         float tMin = Math.Clamp(marginFrom / len, 0, 1), tMax = Math.Clamp(1 - marginTo / len, 0, 1);
         if (tMin >= tMax) return hits;
+        if (Rules.ForkHeight.Block(world, area, from, to, marginFrom, marginTo, p0.Z, p1.Z) is { } mound) hits.Add((mound, 0));   // ground that rises above the line
         var wm = area.Walkmesh;
         var blocks = SurfaceBlocks(world);
         var doorSight = _doorSight.GetValue(world, static _ => new DoorSight());

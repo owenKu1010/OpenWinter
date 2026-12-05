@@ -44,7 +44,7 @@ public sealed class ForkOnAttackSystem : IWorldSystem
         for (int r = 0; r < t.RowCount; r++)
         {
             string script = t.Get(r, "Script");
-            if (script.Length == 0 || (t.GetInt(r, "When", WhenAll) & when) == 0) continue;
+            if (script.Length == 0 && t.GetInt(r, "Fear", 0) != 1 || (t.GetInt(r, "When", WhenAll) & when) == 0) continue;   // request 416 (3): Fear 1 = the built-in Frightful Presence
             if (!t.IsEmpty(r, "Feat") && !CreatureRules.HasFeat(_world, c, t.GetInt(r, "Feat", -1), ignoreUses: true)) continue;
             if (!t.IsEmpty(r, "Race") && c.Race != t.GetInt(r, "Race", -1)) continue;
             yield return (r, script, t.GetFloat(r, "Cooldown", 0));
@@ -62,14 +62,16 @@ public sealed class ForkOnAttackSystem : IWorldSystem
     /// </summary>
     public int Trigger(Creature c, Creature? foe, int when)
     {
-        if (!ForkClassRules.Pnp(_world) || c.IsDead || c.IsDestroyed || _world.Scripts == null) return 0;
+        if (!ForkClassRules.Pnp(_world) || c.IsDead || c.IsDestroyed) return 0;
         if (foe != null && (foe == c || !_world.Factions.IsEnemyOf(c, foe))) return 0;
         int ran = 0;
         foreach (var (row, script, cooldown) in Rows(c, when).ToList())
         {
             var key = (c.Id, row);
+            if (script.Length > 0 && _world.Scripts == null) continue;
             if (_ready.TryGetValue(key, out var at) && _world.GameTime < at) continue;
             _ready[key] = _world.GameTime + (cooldown > 0 ? cooldown : CombatSystem.RoundSeconds);
+            if (script.Length == 0) { FrightfulPresence(c, row); ran++; continue; }
             c.Locals.Objects[TargetLocal] = foe?.Id ?? GameObject.InvalidId;
             c.Locals.Ints[EventLocal] = when;
             _world.Scripts.Run(script, c.Id);
@@ -80,7 +82,41 @@ public sealed class ForkOnAttackSystem : IWorldSystem
         return ran;
     }
 
-    /// <summary>A flier passing over a foe: the foe stands under its body, and it flies at least a metre up.</summary>
+    /// <summary>The seconds of game time a creature that was tested is safe from the same creature's presence: a day.</summary>
+    const double FearImmuneSeconds = 24 * 3600;
+    const float FeetToMetres = 0.3048f;
+    readonly Dictionary<(uint Source, uint Target), double> _fearImmune = new();
+
+    /// <summary>
+    /// Request 416 (3), MM p.309 Frightful Presence as a table row (Fear 1, no Script): the enemies of <paramref name="c"/> within FearFeet (default 30)
+    /// that have fewer Hit Dice than it make a Will save (DC 10 + half its levels in the class FearClass, else all its levels, + its Charisma modifier).
+    /// A failure leaves one of 4 Hit Dice or fewer panicked (frightened) and a stronger one shaken (-2 on attacks, saves, skills and ability checks), for
+    /// FearRounds (default 4d6) rounds; success or failure, that creature is safe from it for a day. The save is against fear, so fear immunity counts.
+    /// </summary>
+    void FrightfulPresence(Creature c, int row)
+    {
+        if (c.Area == null) return;
+        var t = _world.Resources.TwoDA(Table);
+        float reach = (t.GetInt(row, "FearFeet", 30) is > 0 and var feet ? feet : 30) * FeetToMetres;
+        int level = t.GetInt(row, "FearClass", -1) is >= 0 and var cls && CreatureRules.ClassLevel(c, cls) is > 0 and var own ? own : c.TotalLevel;
+        int dc = 10 + level / 2 + CreatureRules.AbilityModifier(_world, c, NwRules.AbilityCha);
+        var combat = _world.System<CombatSystem>();
+        var near = new List<Creature>();
+        c.Area.CreatureGrid.Near(c.Position, reach, near);
+        foreach (var foe in near)
+        {
+            if (foe == c || foe.IsDead || foe.IsDestroyed || !_world.Factions.IsEnemyOf(c, foe) || foe.TotalLevel >= c.TotalLevel) continue;
+            if (Vector3.Distance(c.Position, foe.Position) > reach) continue;
+            var key = (c.Id, foe.Id);
+            if (_fearImmune.TryGetValue(key, out var until) && _world.GameTime < until) continue;
+            _fearImmune[key] = _world.GameTime + FearImmuneSeconds;
+            if (combat.SavingThrow(foe, NwRules.SaveWill, dc, NwRules.SaveTypeFear, c) != 0) continue;
+            int rounds = t.GetInt(row, "FearRounds", 0) is > 0 and var fixedRounds ? fixedRounds : combat.Dice.Roll(6) + combat.Dice.Roll(6) + combat.Dice.Roll(6) + combat.Dice.Roll(6);
+            combat.Frighten(c, foe, rounds, panic: foe.TotalLevel <= 4);
+        }
+    }
+
+    /// <summary>A flier passing over a foe:the foe stands under its body, and it flies at least a metre up.</summary>
     void FlyOvers()
     {
         var near = new List<Creature>();

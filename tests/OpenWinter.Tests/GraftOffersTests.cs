@@ -72,4 +72,29 @@ public class GraftOffersTests
     [InlineData("", GraftOffers.Spot.None)]
     [InlineData("SOUL", GraftOffers.Spot.None)]
     public void ASlotIsDrawnWhereItsWordsSay(string slot, GraftOffers.Spot spot) => Assert.Equal(spot, GraftOffers.SpotOf(slot));
+
+    [Theory]
+    [InlineData("ABOLETH", "Aboleth grafts")]
+    [InlineData("Illithid", "Illithid grafts")]
+    [InlineData("MIND_FLAYER", "Illithid grafts")]
+    [InlineData("SILTHILAR", "Silthilar grafts")]
+    [InlineData("YUAN-TI", "Yuan-ti grafts")]
+    [InlineData("KAORTI", "")]
+    public void AKindIsNamedAsTheBookNamesIt(string kind, string key) => Assert.Equal(key, GraftOffers.KindKey(kind));
+
+    [Fact]
+    public void ALabelIsAlsoLookedUpAsWords()
+    {
+        Assert.Equal(["DARKSIGHT_EYES", "Darksight Eyes"], GraftOffers.NameKeys("DARKSIGHT_EYES"));
+        Assert.Equal(["Inksac"], GraftOffers.NameKeys("Inksac"));
+        Assert.Empty(GraftOffers.NameKeys(""));
+    }
+
+    [Fact]
+    public void EveryPlaceHasItsOwnKey()
+    {
+        var keys = Enum.GetValues<GraftOffers.Spot>().Where(s => s != GraftOffers.Spot.None).Select(GraftOffers.SpotKey).ToList();
+        Assert.All(keys, k => Assert.StartsWith("Body part: ", k));
+        Assert.Equal(keys.Count, keys.Distinct().Count());
+    }
 }

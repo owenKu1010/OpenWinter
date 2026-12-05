@@ -42,6 +42,22 @@ public static class ForkOnceEffect
     public static Effect BonusOnce(World w, int bonus, int kinds) => Make(w, BonusKind + "|" + Math.Max(0, bonus).ToString(CultureInfo.InvariantCulture)
         + "|" + (kinds & AllKinds).ToString(CultureInfo.InvariantCulture));
 
+    /// <summary>接口 417 item 9 (foresight: one attack that would hit it is a miss instead): the attacks it covers, added together.</summary>
+    public const int MissMelee = 1, MissRanged = 2, MissTouch = 4, MissAll = MissMelee | MissRanged | MissTouch;
+    const string MissKind = "miss";
+
+    /// <summary>An effect that turns the next attack against its bearer that would hit into a miss (once; <see cref="MissMelee"/> and the like say which attacks).</summary>
+    public static Effect MissOnce(World w, int kinds) => Make(w, MissKind + "|0|" + ((kinds & MissAll) == 0 ? MissAll : kinds & MissAll).ToString(CultureInfo.InvariantCulture));
+
+    /// <summary>An attack of <paramref name="kind"/> that would hit <paramref name="c"/>: whether a kept miss turns it aside (and is now spent).</summary>
+    public static bool TakeMiss(World w, GameObject c, int kind)
+    {
+        var once = Live(w, c).FirstOrDefault(x => x.Kind == MissKind && (x.Covers & kind) != 0);
+        if (once.Effect == null) return false;
+        w.System<EffectSystem>().Remove(c, once.Effect);
+        return true;
+    }
+
     static IEnumerable<(Effect Effect, string Kind, int Bonus, int Covers)> Live(World w, GameObject c)
     {
         if (c.Effects.Count == 0) yield break;
@@ -140,6 +156,15 @@ public static class ForkOnceEffect
     {
         int shortBy = n.PopInt(), kind = n.PopInt();
         n.Push(n.PopObject<Creature>() is { } c ? TakeBonus(n.World, c, kind, shortBy) : 0);
+    }
+
+    /// <summary>EffectMissOnce (push the kinds: 1 melee, 2 ranged, 4 touch, added; 0 or none given = all; pops OW_YES, then the effect).</summary>
+    [Nwnx.NwnxFunc("OpenWinter", "EffectMissOnce")]
+    static void MissCall(Nwnx.NwnxCall n)
+    {
+        int kinds = n.PopInt();
+        n.Push(new Nwnx.NwnxValue(Nwnx.NwnxType.Effect, MissOnce(n.World, kinds)));
+        n.Push(1);
     }
 
     /// <summary>EffectConfirmOnce (pops OW_YES, then the effect).</summary>

@@ -116,6 +116,7 @@ public static partial class ProgressionRules
                 {
                     Add(Spells.ForkDomainSpells.Spell(w, cc.Domain1, level), level);
                     Add(Spells.ForkDomainSpells.Spell(w, cc.Domain2, level), level);
+                    foreach (int extra in ForkVariantEffects.ExtraDomains(w, c, cc.Class)) Add(Spells.ForkDomainSpells.Spell(w, extra, level), level);
                 }
             }
         }
@@ -177,12 +178,17 @@ public static partial class ProgressionRules
         int epic = Classes(w).GetInt(cls, "EpicLevel", -1);
         if (epic > 0 && current >= epic && !(capped && max == 10))
             Rule("CLASSEPIC", FirstEpicLevel, total + 1, total + 1 >= FirstEpicLevel, $"{name} levels past {epic} need an epic character (level {FirstEpicLevel} or higher).");
-        string? monster = Rules.ForkMonsterClass.Refusal(w, c, cls);
+        // The class's own conditions kept in rules code: a monster class's, or the Baelnorn's phylactery stage.
+        string? monster = Rules.ForkMonsterClass.Refusal(w, c, cls) ?? Rules.BaelnornRules.Refusal(w, c, cls);
         Rule("MONSTERCLASS", 1, monster == null ? 1 : 0, monster == null, monster ?? "", waived: monster == null);
+        // A class whose levels aren't all built yet: listed only when it refuses.
+        if (Rules.BaelnornRules.Refusal(w, c, cls) is { } unbuilt) Rule("UNBUILT", 1, 0, false, unbuilt);
         bool aligned = AlignmentAllowed(w, cls, c.LawfulChaotic, c.GoodEvil);
         Rule("ALIGNMENT", 1, aligned ? 1 : 0, aligned, $"Your alignment does not allow {name} levels.", "alignment");
         bool oath = Combat.KensaiRules.BarsLevel(w, c, cls);
         Rule("OATH", 1, oath ? 0 : 1, !oath, $"You have broken your oath and need an atonement before taking {name} levels.", "alignment", waived: !oath);
+        // A fallen class (request 420): listed only when it refuses.
+        if (Rules.ForkFallen.Is(w, c, cls)) Rule("FALLEN", 1, 0, false, $"You have fallen from {name} and need an atonement before taking more levels.", "alignment");
         list.AddRange(TablePrerequisites(w, c, cls, checkVariables));
         return list;
     }
@@ -290,8 +296,9 @@ public static partial class ProgressionRules
                     Amount(i2, CreatureRules.AbilityScore(w, c, i1, baseOnly: true), NeedsAbility(i1, i2), AbilityColumns[i1].ToUpperInvariant());
                     break;
                 case "LANGPICK":
-                    Amount(i2, System.Numerics.BitOperations.PopCount((uint)(c.Locals.Ints.GetValueOrDefault(ForkLanguages.Local) & i1)), NeedsLanguages(w, i1, i2));
-                    p.Met = !ForkLanguages.TooFew(w, c, i1, i2);
+                    var among = ForkLanguages.Among(p1);
+                    Amount(i2, among.Count(l => ForkLanguages.HasLearnt(c, l)), NeedsLanguages(w, among, i2));
+                    p.Met = !ForkLanguages.TooFew(w, c, among, i2);
                     p.Waived = !c.IsPC;
                     break;
                 case "CLASSNOT":

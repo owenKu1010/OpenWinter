@@ -37,6 +37,8 @@ public sealed record StatusEntry
     /// <summary>What a press aims at: 0 nothing, 1 a creature, 2 a place.</summary>
     public int Target { get; init; }
     public string Act { get; init; } = "";
+    /// <summary>The objects the row stands for (the creature of an initiative row).</summary>
+    public uint[] Objects { get; init; } = [];
     public string Disabled { get; init; } = "";
     /// <summary>From the shared list (an initiative order everyone in the area sees alike).</summary>
     public bool Shared { get; init; }
@@ -61,7 +63,7 @@ public sealed record StatusEntry
                         Left = until > 0 ? Math.Max(0, until - now) : 0, On = r.TryGetProperty("on", out var on) && on.ValueKind == JsonValueKind.True,
                         Feat = r.TryGetProperty("feat", out var f) && f.ValueKind == JsonValueKind.Number ? f.GetInt32() : -1,
                         Sub = (int)Num(r, "sub"), Arg = (int)Num(r, "arg"), Target = (int)Num(r, "target"), Act = Str(r, "act"),
-                        Disabled = Str(r, "disabled"), Shared = shared, TitleArgs = Strs(r, "titleArgs"), ValueArgs = Strs(r, "valueArgs"),
+                        Disabled = Str(r, "disabled"), Shared = shared, Objects = Ids(r, "objects"), TitleArgs = Strs(r, "titleArgs"), ValueArgs = Strs(r, "valueArgs"),
                     });
                 }
         return list;
@@ -69,6 +71,8 @@ public sealed record StatusEntry
 
     static string Str(JsonElement e, string k) => e.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : "";
     static double Num(JsonElement e, string k) => e.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.Number ? v.GetDouble() : 0;
+    static uint[] Ids(JsonElement e, string k) => e.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.Array
+        ? v.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.Number).Select(x => x.GetUInt32()).ToArray() : [];
     static string[] Strs(JsonElement e, string k) => e.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.Array
         ? v.EnumerateArray().Select(x => x.ValueKind == JsonValueKind.String ? x.GetString() ?? "" : x.ToString()).ToArray() : [];
 
@@ -117,13 +121,14 @@ public partial class StatusStrip : HFlowContainer
     {
         var rows = StatusEntry.Parse(data);
         _elapsed = 0;
+        TurnFeed.Set(rows.Where(r => r.Group == TurnFeed.Group).ToList());
         // The time alone moves on every message; redraw only when a row changed (timers are recounted below).
         string key = JsonSerializer.Serialize(rows.Select(r => r with { Left = 0 }));
         if (key == _raw) { Retime(rows); return; }
         _raw = key;
         _rows = rows;
         Rebuild();
-        Grouped?.Invoke(_rows.Where(r => r.Group.Length > 0).ToList());
+        Grouped?.Invoke(_rows.Where(r => r.Group.Length > 0 && r.Group != TurnFeed.Group).ToList());
     }
 
     void Retime(List<StatusEntry> rows)

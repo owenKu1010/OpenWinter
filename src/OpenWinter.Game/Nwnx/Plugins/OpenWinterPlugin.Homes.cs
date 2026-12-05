@@ -40,6 +40,13 @@ public static partial class OpenWinterPlugin
     static void LeaveHome(NwnxCall n) => n.Push(n.PopObject<Creature>() is { } c && ForkHomes.Leave(n.World, c) ? 1 : 2);
 
     /// <summary>
+    /// ForgetHome (push the creature; pops 1 its home record was deleted, 2 it was refused: somebody else is in the home).
+    /// For an admin script clearing out a deleted character; nothing calls it by itself.
+    /// </summary>
+    [NwnxFunc("OpenWinter", "ForgetHome")]
+    static void ForgetHome(NwnxCall n) => n.Push(n.PopObject<Creature>() is { } c && ForkHomes.Forget(n.World, c) ? 1 : 2);
+
+    /// <summary>
     /// GiveFurniture (push the creature, then a piece of furniture: an item of its pack to set down where it stands, or
     /// a placeable to take back into its pack; pops 1 done, 2 not furniture or the module lacks the template it names).
     /// </summary>

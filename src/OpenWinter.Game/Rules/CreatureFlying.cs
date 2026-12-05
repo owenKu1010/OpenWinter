@@ -12,6 +12,9 @@ namespace OpenWinter.Game.Rules;
 public static partial class CreatureRules
 {
     public const string FlyLocal = "OW_FLY";
+    /// <summary>Creature int OW_NO_FLY = 1 (request 446: a form without wings): no flight, whatever its Fly local says.</summary>
+    public const string NoFlyLocal = "OW_NO_FLY";
+
     /// <summary>Ledge height a flier crosses in one step (a walker's is 0.9 m).</summary>
     public const float FlyStep = 4f;
     const float ClimbRate = 2f;
@@ -24,7 +27,7 @@ public static partial class CreatureRules
 
     /// <summary>The height (m) the creature is meant to be flying at; 0 when it is not, or is dead.</summary>
     public static float FlyHeight(Creature c) =>
-        c.IsDead || IsBurrowing(c) ? 0 : IsClinging(c) ? ClingHeight(c) : Math.Max(c.Feats.Contains(FeatScornEarth) ? HoverHeight : 0, Math.Max(0, c.Locals.Ints.GetValueOrDefault(FlyLocal)) / 10f);
+        c.IsDead || IsBurrowing(c) || c.Locals.Ints.GetValueOrDefault(NoFlyLocal) != 0 ? 0 : IsClinging(c) ? ClingHeight(c) : Math.Max(c.Feats.Contains(FeatScornEarth) || ForkCloudWalk.Standing(c) ? HoverHeight : 0, Math.Max(0, c.Locals.Ints.GetValueOrDefault(FlyLocal)) / 10f);
 
     public static bool IsFlying(Creature c) => FlyHeight(c) > 0;
 

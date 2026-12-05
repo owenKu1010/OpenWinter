@@ -98,6 +98,10 @@ public sealed partial class InventorySystem
                 if (failure == ForkArmor.Unknown) failure = t.GetInt(baseAc, "ARCANEFAILURE%", 0);
                 if (kind.Length == 0) kind = baseAc == 0 ? "Clothing" : baseAc <= 3 ? "Light" : baseAc <= 5 ? "Medium" : "Heavy";
             }
+            // Mithral (request 419) is applied once, on top of whatever the table or armor.2da said.
+            maxDex = global::OpenWinter.Game.Rules.ForkMithral.MaxDex(_world, item, maxDex);
+            check = -global::OpenWinter.Game.Rules.ForkMithral.Check(_world, item, Math.Abs(check));
+            failure = global::OpenWinter.Game.Rules.ForkMithral.Failure(_world, item, failure);
             armor = new
             {
                 name = ForkArmor.Name(_world, item),
@@ -113,15 +117,13 @@ public sealed partial class InventorySystem
         {
             // The rulebook tells wooden from steel by weight and price; the original baseitems row cannot, so a
             // kind in fork_shield.2da answers first and the baseitems figures stand in for whatever it leaves out.
-            int check = ForkShield.CheckPenalty(_world, item);
-            int failure = ForkShield.SpellFailure(_world, item);
             armor = new
             {
                 name = ForkShield.Name(_world, item),
                 weight = "Shield",
                 maxDex = -1,
-                checkPenalty = check != ForkShield.Unknown ? check : -Math.Abs(bi.GetInt(item.BaseItem, "ArmorCheckPen", 0)),
-                spellFailure = failure != ForkShield.Unknown ? failure : bi.GetInt(item.BaseItem, "ArcaneSpellFailure", 0),
+                checkPenalty = -CreatureRules.ShieldCheck(_world, item),
+                spellFailure = CreatureRules.ShieldFailure(_world, item),
                 exotic = false,
                 druid = ForkShield.Druid(_world, item),
             };
@@ -197,6 +199,8 @@ public sealed partial class InventorySystem
             weight = Rules.WeightTenths(item),
             value = item.Identified ? value : -1,
             plot = item.Plot,
+            // a furniture item: the home's ring offers "Furnish" for these only (ForkHomes.FurniturePlace)
+            furniture = item.Locals.Strings.ContainsKey(ForkHomes.FurniturePlace),
             stolen = item.Stolen,
             cursed = item.Cursed,
             usable,

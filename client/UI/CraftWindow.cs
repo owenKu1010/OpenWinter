@@ -14,7 +14,7 @@ public partial class CraftWindow : Control
     public required ClientSession Session;
     public static Node? Layer;
 
-    PanelContainer _panel = null!;
+    ParchmentSlip _panel = null!;
     VBoxContainer _body = null!;
 
     public override void _Ready()
@@ -23,15 +23,13 @@ public partial class CraftWindow : Control
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         MouseFilter = MouseFilterEnum.Ignore;
         Theme = GameTheme.Theme;
-        _panel = new PanelContainer
+        _panel = new ParchmentSlip
         {
             AnchorLeft = 0.5f, AnchorRight = 0.5f, AnchorTop = 0.5f, AnchorBottom = 0.5f,
-            OffsetLeft = -220, OffsetRight = 220, OffsetTop = -150, OffsetBottom = 150,
+            OffsetLeft = -210, OffsetRight = 210, OffsetTop = -170, OffsetBottom = 170,
         };
-        _panel.AddThemeStyleboxOverride("panel", Styles.Window(20));
         AddChild(_panel);
-        _body = Ui.VBox(Palette.Space3);
-        _panel.AddChild(_body);
+        _body = _panel.Body;
         Session.NotifyReceived += OnNotify;
     }
 
@@ -45,7 +43,7 @@ public partial class CraftWindow : Control
     };
 
     /// <summary>A reason from the rules (English, with its numbers) in the player's language.</summary>
-    static string Problem(string p)
+    internal static string Problem(string p)
     {
         var kind = System.Text.RegularExpressions.Regex.Match(p, @"^A (\w+) takes a spell of level (\d+) or lower\.$");
         if (kind.Success) return UiLanguage.F("A {0} takes a spell of level {1} or lower.", KindName(char.ToUpperInvariant(kind.Groups[1].Value[0]) + kind.Groups[1].Value[1..]), kind.Groups[2].Value);
@@ -61,27 +59,34 @@ public partial class CraftWindow : Control
         using var doc = JsonDocument.Parse(m.Json);
         var d = doc.RootElement;
         foreach (var c in _body.GetChildren()) c.QueueFree();
-        _body.AddChild(Ui.Text(UiLanguage.T("Making a magic item"), Ui.TextStyle.Title, Palette.AccentBright, 22));
+        _body.AddChild(CraftArt.InkText(UiLanguage.T("Making a magic item"), CraftArt.InkMuted, 13, style: Ui.TextStyle.Heading));
         if (m.Kind == "craft-done")
         {
-            _body.AddChild(Ui.Text(UiLanguage.T("The item is finished."), Ui.TextStyle.Body, Palette.Text));
+            _body.AddChild(CraftArt.InkText(UiLanguage.T("The item is finished."), CraftArt.Ink, 19, style: Ui.TextStyle.Title));
+            _panel.Stamp(ParchmentSlip.Seal.Ready);
         }
         else
         {
             string spell = d.TryGetProperty("name", out var n) ? n.GetString() ?? "" : "";
             string kind = KindName(d.GetProperty("kind").GetString() ?? "");
-            _body.AddChild(Ui.Text($"{kind}: {spell}", Ui.TextStyle.Body, Palette.Text));
-            _body.AddChild(Ui.Text(UiLanguage.F("Spell level {0}, caster level {1}", d.GetProperty("level").GetInt32(), d.GetProperty("casterLevel").GetInt32()), Ui.TextStyle.Caption, Palette.TextMuted));
-            _body.AddChild(Ui.Text(UiLanguage.F("Market price {0} gp", d.GetProperty("market").GetInt64()), Ui.TextStyle.Caption, Palette.TextMuted));
-            _body.AddChild(Ui.Text(UiLanguage.F("Cost: {0} gold, {1} experience", d.GetProperty("gold").GetInt32(), d.GetProperty("xp").GetInt32()), Ui.TextStyle.Body, Palette.Text));
+            _body.AddChild(CraftArt.InkText($"{kind}: {spell}", CraftArt.Ink, 19, style: Ui.TextStyle.Title));
+            _body.AddChild(CraftArt.InkText(UiLanguage.F("Spell level {0}, caster level {1}", d.GetProperty("level").GetInt32(), d.GetProperty("casterLevel").GetInt32()), CraftArt.InkMuted, 13));
+            _body.AddChild(CraftArt.Rule());
+            _body.AddChild(CraftArt.Ledger(UiLanguage.T("Market price"), UiLanguage.F("{0} gp", d.GetProperty("market").GetInt64())));
+            _body.AddChild(CraftArt.Ledger(UiLanguage.T("Gold"), UiLanguage.F("{0} gp", d.GetProperty("gold").GetInt32()), CraftArt.InkGold));
+            _body.AddChild(CraftArt.Ledger(UiLanguage.T("Experience"), UiLanguage.F("{0} XP", d.GetProperty("xp").GetInt32()), CraftArt.InkXp));
             int days = d.GetProperty("days").GetInt32();
-            _body.AddChild(Ui.Text(days > 0 ? UiLanguage.F("Work takes {0} days", days) : UiLanguage.T("Done at once"), Ui.TextStyle.Caption, Palette.TextMuted));
+            _body.AddChild(CraftArt.Ledger(UiLanguage.T("Time"), days > 0 ? UiLanguage.F("{0} days of work", days) : UiLanguage.T("Done at once")));
             bool made = d.GetProperty("made").GetBoolean();
             var problems = d.GetProperty("problems").EnumerateArray().Select(p => p.GetString() ?? "").ToList();
-            if (made) _body.AddChild(Ui.Text(days > 0 ? UiLanguage.T("Work begun.") : UiLanguage.T("Item created."), Ui.TextStyle.Body, Palette.AccentBright));
-            foreach (var p in problems) _body.AddChild(Ui.Text(Problem(p), Ui.TextStyle.Body, Palette.Danger));
+            if (made) _body.AddChild(CraftArt.InkText(days > 0 ? UiLanguage.T("Work begun.") : UiLanguage.T("Item created."), CraftArt.InkGold, 16, style: Ui.TextStyle.Strong));
+            if (problems.Count > 0) _body.AddChild(CraftArt.Rule());
+            foreach (var p in problems) _body.AddChild(CraftArt.InkText("✗ " + Problem(p), CraftArt.InkRed, 14));
+            _panel.Stamp(problems.Count > 0 ? ParchmentSlip.Seal.Missing : made ? ParchmentSlip.Seal.Ready : ParchmentSlip.Seal.None);
         }
-        _body.AddChild(Ui.Button(UiLanguage.T("Close"), () => Visible = false));
+        var close = Ui.Button(UiLanguage.T("Close"), () => Visible = false);
+        close.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
+        _body.AddChild(Ui.Pad(close, 0, 6, 0, 0));
         Visible = true;
         MoveToFront();
     }

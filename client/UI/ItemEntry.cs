@@ -21,7 +21,7 @@ public sealed record ItemInfo
     public string ArmorName = "";
     public string? InventorySound;
     public int MaxDex = -1, CheckPenalty, SpellFailure;
-    public bool HasArmor, Plot, Stolen, Cursed, Usable, Learn;
+    public bool HasArmor, Plot, Stolen, Cursed, Usable, Learn, Furniture;
     /// <summary>Wearing it takes an exotic armour proficiency.</summary>
     public bool ArmorExotic;
     /// <summary>A druid may wear it: the rulebooks forbid metal armour to them.</summary>
@@ -45,7 +45,7 @@ public sealed record ItemInfo
             InventorySound = e.TryGetProperty("inventorySound", out var sound) && sound.ValueKind == JsonValueKind.String ? sound.GetString() : null,
             Panel = I("panel", 1), AC = I("ac", -1), Charges = I("charges", -1), Weight = I("weight"), Value = I("value", -1),
             MaxStack = I("maxStack", 1), Width = I("width", 1), Height = I("height", 1), Slots = I("slots"),
-            Plot = B("plot"), Stolen = B("stolen"), Cursed = B("cursed"), Usable = B("usable"), Learn = B("learn"),
+            Plot = B("plot"), Stolen = B("stolen"), Cursed = B("cursed"), Usable = B("usable"), Learn = B("learn"), Furniture = B("furniture"),
         };
         if (e.TryGetProperty("learnClasses", out var lc) && lc.ValueKind == JsonValueKind.Array)
             foreach (var l in lc.EnumerateArray())

@@ -18,7 +18,9 @@ public static partial class ClassPanels
         bool pnp = ForkClassRules.Pnp(w);
         var rows = new List<PanelRow>();
         if (ForkStack.ArmourForbidden(w, pc))
-            rows.Add(Text("Metal armor", "No divine spells or nature powers", PanelSeverity.Bad));
+            rows.Add(ForkStack.LingerHours(w, pc) is > 0 and var linger
+                ? Text("Metal armor", "Taken off: {0} more game hours without divine spells or nature powers", PanelSeverity.Bad, linger.ToString())
+                : Text("Metal armor", "No divine spells or nature powers", PanelSeverity.Bad));
 
         rows.Add(Text("Counts as a druid for the companion", "Level {0}", PanelSeverity.Normal,
             CreatureRules.AssociateLevel(w, pc, NwRules.AssociateCompanion).ToString()));

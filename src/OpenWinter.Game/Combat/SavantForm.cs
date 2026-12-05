@@ -31,6 +31,23 @@ public static class SavantForm
     public static int Element(World w, GameObject? o) =>
         o is Creature c && c.TotalLevel >= SavantLevel && Tabletop(w) && SavantRules.Of(w, c) is { Level: >= SavantLevel } s ? s.Damage : 0;
 
+    /// <summary>Request 424: on any creature (an elemental companion, a monster of the Elemental type), the string Air, Earth or Water gives the matching mastery; OW_BULLRUSH_NO_AOO = 1 gives the push. Tabletop rules only.</summary>
+    public const string MasteryLocal = "OW_MASTERY", BullRushNoAooLocal = "OW_BULLRUSH_NO_AOO";
+
+    /// <summary>The energy whose mastery the creature has: a savant's own form, else the creature string <see cref="MasteryLocal"/> (Air = electrical, Earth = acid, Water = cold). 0: none.</summary>
+    public static int MasteryOf(World w, GameObject? o)
+    {
+        if (Element(w, o) is > 0 and var energy) return energy;
+        if (o is not Creature c || !Tabletop(w) || !c.Locals.Strings.TryGetValue(MasteryLocal, out var name)) return 0;
+        return name.Trim().ToLowerInvariant() switch
+        {
+            "air" => CombatK.DamageElectrical,
+            "earth" => CombatK.DamageAcid,
+            "water" => CombatK.DamageCold,
+            _ => 0,
+        };
+    }
+
     /// <summary>Whether the creature carries the form now (for what has no world at hand).</summary>
     public static bool Shaped(Creature c) => c.Locals.Ints.GetValueOrDefault(Local) != 0;
 
@@ -118,7 +135,7 @@ public static class SavantForm
     /// Earth Mastery: +1 when both touch the ground, -4 against a foe in the air or the water. Water Mastery: +1 when both
     /// touch water, -4 when either touches the ground.
     /// </summary>
-    static int Footing(World w, Creature c, Creature foe) => Element(w, c) switch
+    static int Footing(World w, Creature c, Creature foe) => MasteryOf(w, c) switch
     {
         CombatK.DamageAcid => !OnGround(w, foe) ? -4 : OnGround(w, c) ? 1 : 0,
         CombatK.DamageCold => OnGround(w, c) || OnGround(w, foe) ? -4 : InWater(w, c) && InWater(w, foe) ? 1 : 0,
@@ -129,7 +146,7 @@ public static class SavantForm
     public static int Mastery(AttackContext a)
     {
         if (a.Target is not Creature t || !Tabletop(a.World)) return 0;
-        int air = CreatureRules.IsFlying(a.Attacker) && Element(a.World, t) == CombatK.DamageElectrical ? -1 : 0;
+        int air = CreatureRules.IsFlying(a.Attacker) && MasteryOf(a.World, t) == CombatK.DamageElectrical ? -1 : 0;
         return air + Footing(a.World, a.Attacker, t);
     }
 
@@ -137,7 +154,7 @@ public static class SavantForm
     public static int Shove(World w, Creature c, Creature foe) => Footing(w, c, foe);
 
     /// <summary>Push: an earth savant's bull rush provokes no attack of opportunity.</summary>
-    public static bool Pushes(World w, Creature c) => Element(w, c) == CombatK.DamageAcid;
+    public static bool Pushes(World w, Creature c) => Element(w, c) == CombatK.DamageAcid || Tabletop(w) && c.Locals.Ints.GetValueOrDefault(BullRushNoAooLocal) != 0;
 
     // ------------------------------------------------------------------ others of its kind
 

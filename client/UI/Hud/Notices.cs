@@ -142,7 +142,7 @@ public partial class HudMenu : PanelContainer
             // 视觉仍是 64 的图标，但命中区收窄到实际间距（32），点击才和图标对得上
             const int cell = 32;
             int drawSize = name == "Rest" ? 96 : 64;
-            var b = IconButton.Create(icon, $"{Zh(name)}（{key}）", cell, drawSize, action);
+            var b = IconButton.Create(icon, key.Length > 0 ? $"{Zh(name)}（{key}）" : name == "Home" ? Zh("Claim my home") : Zh(name), cell, drawSize, action);
             // 按钮高度拉满 64，图标才和底框同心
             b.CustomMinimumSize = new Vector2(cell, 64);
             b.Size = new Vector2(cell, 64);
@@ -163,6 +163,12 @@ public partial class HudMenu : PanelContainer
             holder.AddChild(b);
             row.AddChild(holder);
         }
+    }
+
+    /// <summary>A button's tooltip as it changes (the home door: claim, go home, leave).</summary>
+    public void SetTip(string name, string tip)
+    {
+        if (_buttons.TryGetValue(name, out var b)) b.TooltipText = tip;
     }
 
     /// <summary>Highlights a button (e.g. Character when a level-up is waiting).</summary>

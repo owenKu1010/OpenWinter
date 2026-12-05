@@ -128,6 +128,7 @@ public sealed class NullField : IWorldSystem
     public static bool Magic(World w, Creature c) => In(w, c.Area, c.Position, KindMagic);
     /// <summary>Whether psionics fail for the creature where it stands.</summary>
     public static bool Psionic(World w, Creature c) => In(w, c.Area, c.Position, KindPsionic);
+    public static bool Magic(World w, Areas.Area? area, Vector3 position) => In(w, area, position, KindMagic);
     public static bool Magic(World w, Location at) => In(w, w.Get(at.Area) as Areas.Area, at.Position, KindMagic);
     public static bool Psionic(World w, Location at) => In(w, w.Get(at.Area) as Areas.Area, at.Position, KindPsionic);
 

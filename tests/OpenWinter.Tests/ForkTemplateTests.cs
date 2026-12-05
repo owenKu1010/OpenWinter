@@ -16,7 +16,7 @@ public class ForkTemplateTests
         $"0 Celestial **** **** 2 1 **** **** Fiendish 4 0 0 0 0 0 1 5 magic fire:10;cold:10 disease 5 1 {Darkvision};{Alertness} {Outsider} ****\n" +
         "1 Fiendish **** **** 2 1 **** **** Celestial 0 0 0 0 0 -2 0 0 **** **** **** **** **** **** **** 1\n" +
         "2 DragonOnly **** **** 3 1 **** Dragon **** 0 0 0 0 0 0 0 0 **** **** **** **** **** **** **** ****\n" +
-        "3 Acquired Holy_one **** 1 2 **** **** **** 0 0 0 0 0 0 0 0 **** **** **** **** **** **** **** ****\n";
+        "3 Acquired Holy_one **** 1 2 **** **** **** 0 0 0 0 0 0 0 0 **** **** **** **** **** **** **** **** **** ****\n";
 
     // PRC8's templates.2da, its rows 0 and 1, the second with level adjustment 2
     const string PrcTable = "  LABEL LA\n0 Other 1\n1 Fiendish 2\n";
@@ -200,8 +200,158 @@ public class ForkTemplateTests
         Assert.Equal(ForkTemplates.Skipped, ForkTemplates.Apply(w, pc, "Vampire"));
 
         pc.AppearanceType = 4; pc.Gender = 0;                                    // a half-elf wears the human's
-        Assert.Equal(k["VFX_EYES_RED_FLAME_HUMAN_MALE"], ForkTemplates.Visual(k, pc, "EYES_RED_FLAME"));
+        Assert.Equal(k["VFX_EYES_RED_FLAME_HUMAN_MALE"], ForkTemplates.Visual(w, k, pc, "EYES_RED_FLAME"));
         pc.AppearanceType = 6;                                                   // no human yellow-eyes row of its own name: stem only
-        Assert.Equal(k["VFX_EYES_YEL_HUMAN_MALE"], ForkTemplates.Visual(k, pc, "eyes yel"));
+        Assert.Equal(k["VFX_EYES_YEL_HUMAN_MALE"], ForkTemplates.Visual(w, k, pc, "eyes yel"));
+        Assert.Equal(0, ForkTemplates.Visual(w, k, pc, "NO_SUCH_LOOK"));
+    }
+
+    [DataFact]
+    public void ALookFromAPacksOwnVisualEffectsRowIsFoundByItsLabel()
+    {
+        var (f, w, pc) = Setup();
+        using var fx = f;
+        var src = new OpenWinter.Game.Persistence.MemorySource("fangs338");
+        src.Set(OpenWinter.Aurora.Resources.ResKey.Of("visualeffects", OpenWinter.Aurora.Resources.ResType.TwoDA),
+            System.Text.Encoding.ASCII.GetBytes("2DA V2.0\n\n  Label Type_FD\n" + "0 VFX_A F\n1 VFX_B F\n2 VFX_C F\n3 VFX_ZH_FANGS_ELF_FEMALE F\n4 VFX_ZH_FANGS_HUMAN_MALE F\n"));
+        w.Resources.AddFirst(src); w.Resources.ClearCaches();
+        var k = EffectConstants.Of(w);
+        pc.AppearanceType = 1; pc.Gender = 1;
+        Assert.Equal(3, ForkTemplates.Visual(w, k, pc, "ZH_FANGS"));
+        pc.AppearanceType = 4; pc.Gender = 0;                                    // a half-elf: the human's
+        Assert.Equal(4, ForkTemplates.Visual(w, k, pc, "ZH_FANGS"));
+    }
+
+    [DataFact]
+    public void TheModulesSkinScriptRunsAfterATemplateChanges()
+    {
+        var (f, w, pc) = Setup();
+        using var fx = f;
+        ForkCombatApiTests.Script(w, "race_skin", "void main() { SetLocalInt(OBJECT_SELF, \"skin\", GetLocalInt(OBJECT_SELF, \"skin\") + 1); }");
+        string label = "Celestial";
+        Assert.Equal(ForkTemplates.Done, ForkTemplates.Apply(w, pc, label));
+        Assert.Equal(1, pc.Locals.Ints["skin"]);
+        Assert.Equal(1, ForkTemplates.Remove(w, pc, label));
+        Assert.Equal(2, pc.Locals.Ints["skin"]);
+    }
+
+    [DataFact]
+    public void ABlowFromATemplatedCreatureSpreadsItNowOrLater()
+    {
+        var (f, w, pc) = Setup("2DA V2.0\n\n  Label LA Kind Spread SpreadHit SpreadDC SpreadDelay\n" +
+            "0 Biter 0 1 Bitten bite 15+dmg 0\n1 Bitten 0 1 **** **** **** ****\n2 Drainer 0 1 Drained drain 12 2\n3 Drained 0 1 **** **** **** ****\n");
+        using var fx = f;
+        var (s2, _) = f.Join("Victim");
+        var victim = s2.Creature!;
+        Assert.Equal(ForkTemplates.Done, ForkTemplates.Apply(w, pc, "Biter"));
+        Assert.Equal(ForkTemplates.Done, ForkTemplates.Apply(w, pc, "Drainer"));
+        var weapon = new Item { BaseItem = 72 };
+        int seen = 0;
+        Assert.Empty(ForkTemplates.SpreadFrom(w, pc, victim, weapon, true, 4, dc => { seen = dc; return true; }));   // saved
+        Assert.Equal(19, seen);
+        Assert.Empty(ForkTemplates.SpreadFrom(w, pc, victim, weapon, false, 4, dc => false));                         // not a creature weapon
+        Assert.Equal(new[] { "Bitten" }, ForkTemplates.SpreadFrom(w, pc, victim, weapon, true, 4, dc => false));
+        Assert.True(ForkTemplates.Has(victim, "Bitten"));
+        weapon.Locals.Strings[ForkTemplates.HitKindLocal] = "drain";
+        Assert.False(ForkTemplates.SpreadHitMatches("bite", weapon, true));
+        Assert.Equal(new[] { "Drained" }, ForkTemplates.SpreadFrom(w, pc, victim, weapon, true, 4, dc => false));
+        Assert.False(ForkTemplates.Has(victim, "Drained"));                                                           // two game hours later
+        victim.Locals.Strings[ForkTemplates.PendingLocal] = "Drained@0";
+        w.System<ForkTemplates>().Step(10f);
+        Assert.True(ForkTemplates.Has(victim, "Drained"));
+    }
+
+    [Fact]
+    public void NaturalDiceMoveAlongTheLadderWithSize()
+    {
+        Assert.Equal((1, 4), OpenWinter.Game.Combat.NaturalWeapons.Scaled(1, 6, -1));
+        Assert.Equal((1, 8), OpenWinter.Game.Combat.NaturalWeapons.Scaled(1, 6, 1));
+        Assert.Equal((2, 6), OpenWinter.Game.Combat.NaturalWeapons.Scaled(1, 6, 2));
+        Assert.Equal((4, 6), OpenWinter.Game.Combat.NaturalWeapons.Scaled(1, 4, 5));
+        Assert.Equal((1, 2), OpenWinter.Game.Combat.NaturalWeapons.Scaled(1, 4, -2));
+        Assert.Equal((1, 8), OpenWinter.Game.Combat.NaturalWeapons.Scaled(1, 4, 2));
+        Assert.Equal((1, 10), OpenWinter.Game.Combat.NaturalWeapons.Scaled(1, 10, 2));
+    }
+
+    [DataFact]
+    public void ATemplateMayAddRacialHitDiceToACreatureThatIsNotAPlayers()
+    {
+        var (f, w, pc) = Setup("2DA V2.0\n\n  Label LA Kind RacialClass RacialHD\n0 Wolfish 0 1 12 2\n");
+        using var fx = f;
+        var npc = w.Creatures.FromBlueprint("nw_hen_gal_01")!;
+        w.AddToArea(npc, pc.Area!, pc.Position + new System.Numerics.Vector3(2, 0, 0), 0);
+        CreatureRules.EnsureInit(w, npc);
+        int level = npc.TotalLevel, hp = npc.BaseHitPoints;
+        Assert.Equal(ForkTemplates.Done, ForkTemplates.Apply(w, npc, "Wolfish"));
+        Assert.Equal(level + 2, npc.TotalLevel);
+        Assert.True(npc.BaseHitPoints > hp);
+        Assert.Equal(1, ForkTemplates.Remove(w, npc, "Wolfish"));
+        Assert.Equal(level, npc.TotalLevel);
+        Assert.Equal(hp, npc.BaseHitPoints);
+    }
+
+    [DataFact]
+    public void APlayerTakesTheHitDiceAsLevelsThatItsExperienceDoesNotLose()
+    {
+        var (f, w, pc) = Setup("2DA V2.0\n\n  Label LA Kind RacialClass RacialHD\n0 Wolfish 0 1 12 2\n");
+        using var fx = f;
+        CreatureRules.EnsureInit(w, pc);
+        var made = pc.Template.GetList("LvlStatList");                                              // a character made in play has its history; the fixture's has none
+        if (!pc.Template.Has("LvlStatList")) pc.Template.SetList("LvlStatList", made);
+        for (int i = made.Count; i < pc.TotalLevel; i++)
+            made.Add(new OpenWinter.Aurora.Formats.GffStruct().SetRowId("LvlStatClass", pc.Classes[0].Class).SetByte("LvlStatHitDie", 0));
+        int level = pc.TotalLevel, hp = pc.BaseHitPoints, history = pc.Template.GetList("LvlStatList").Count;
+        Assert.Equal(history, level);
+        Assert.Equal(ForkTemplates.Done, ForkTemplates.Apply(w, pc, "Wolfish"));
+        Assert.Equal(level + 2, pc.TotalLevel);
+        Assert.Equal(2, CreatureRules.TemplateLevels(pc));
+        Assert.Equal(level + 2, pc.Template.GetList("LvlStatList").Count);
+        Assert.True(pc.BaseHitPoints > hp);
+        // experience that is only what the player's own levels need keeps the template's
+        CreatureRules.SetXP(w, pc, CreatureRules.XPForLevel(w, level));
+        Assert.Equal(level + 2, pc.TotalLevel);
+        Assert.Equal(1, ForkTemplates.Remove(w, pc, "Wolfish"));
+        Assert.Equal(level, pc.TotalLevel);
+        Assert.Equal(0, CreatureRules.TemplateLevels(pc));
+        Assert.Equal(level, pc.Template.GetList("LvlStatList").Count);
+        Assert.Equal(hp, pc.BaseHitPoints);
+    }
+
+    [DataFact]
+    public void ARegenColumnGivesTaggedFastHealingThatGoesWithTheTemplate()
+    {
+        var table = "2DA V2.0\n\n  Label Name Desc LA Kind Races Types Excludes Str Dex Con Int Wis Cha NatAC DR DRBypass Resist Immune SR SRPerHD Feats Type PrcRow Regen TurnRes Climb\n" +
+            "0 Troll **** **** 0 2 **** **** **** 0 0 0 0 0 0 0 0 **** **** **** **** **** **** **** **** 5 4 1\n" +
+            "1 Plain **** **** 0 2 **** **** **** 0 0 0 0 0 0 0 0 **** **** **** **** **** **** **** **** **** **** ****\n";
+        var (f, w, pc) = Setup(table); using var fx = f;
+        var k = EffectConstants.Of(w);
+        Assert.Equal(ForkTemplates.Done, ForkTemplates.Apply(w, pc, "Plain"));
+        Assert.DoesNotContain(pc.Effects, e => e.Type == k["EFFECT_TYPE_REGENERATE"]);
+        Assert.Equal(ForkTemplates.Done, ForkTemplates.Apply(w, pc, "Troll"));
+        var regen = pc.Effects.Single(e => e.Tag == "OW_TEMPLATE_TROLL" && e.Type == k["EFFECT_TYPE_REGENERATE"]);
+        Assert.Equal(5, regen.Ints[0]);
+        Assert.True(regen.NextTick > 0);
+        Assert.Equal(4, pc.Effects.Single(e => e.Tag == "OW_TEMPLATE_TROLL" && e.Type == k["EFFECT_TYPE_TURN_RESISTANCE_INCREASE"]).Ints[0]);
+        Assert.Equal(1, pc.Locals.Ints[CreatureRules.ClimbLocal]);
+        Assert.Equal(1, ForkTemplates.Remove(w, pc, "Troll"));
+        Assert.DoesNotContain(pc.Effects, e => e.Type == k["EFFECT_TYPE_REGENERATE"]);
+        Assert.False(pc.Locals.Ints.ContainsKey(CreatureRules.ClimbLocal));
+    }
+
+    [DataFact]
+    public void AnAlignColumnRefusesTheWrongAxisAndForceAlignFixesItAndGivesItBack()
+    {
+        var table = "2DA V2.0\n\n  Label Name Desc LA Kind Races Types Excludes Str Dex Con Int Wis Cha NatAC DR DRBypass Resist Immune SR SRPerHD Feats Type PrcRow Regen TurnRes Climb Align ForceAlign\n" +
+            "0 Angel **** **** 0 2 **** **** **** 0 0 0 0 0 0 0 0 **** **** **** **** **** **** **** **** **** **** **** Good;Neutral Good\n";
+        var (f, w, pc) = Setup(table); using var fx = f;
+        pc.GoodEvil = 10;
+        Assert.Equal(ForkTemplates.WrongAlignment, ForkTemplates.CanTake(w, pc, "Angel"));
+        Assert.Equal(ForkTemplates.WrongAlignment, ForkTemplates.Apply(w, pc, "Angel"));
+        Assert.False(ForkTemplates.Has(pc, "Angel"));
+        pc.GoodEvil = 50;
+        Assert.Equal(ForkTemplates.Done, ForkTemplates.Apply(w, pc, "Angel"));
+        Assert.Equal(100, pc.GoodEvil);
+        Assert.Equal(1, ForkTemplates.Remove(w, pc, "Angel"));
+        Assert.Equal(50, pc.GoodEvil);
     }
 }

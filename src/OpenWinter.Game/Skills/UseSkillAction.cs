@@ -169,7 +169,7 @@ public sealed partial class UseSkillAction : ApproachAction
                 if (!can) return ActionStatus.Failed;
                 if (TrapBefore(world, c, on ?? target, needsToMove: false)) return ActionStatus.Failed;
                 Face(world, c, Spot?.Position ?? target.Position);
-                float duration = skills.TrapSkillDuration(Skill, SubSkill);
+                float duration = skills.TrapSkillDuration(Skill, SubSkill, c);
                 _resolveAt = world.ActionGameTime + LeadIn + duration;
                 Nwnx.NwnxTimingBar.Start(world, c, TimingBarId, (int)MathF.Round(duration * 1000));
                 world.Output?.PlayAnimation(c, 12, 1, duration); // ANIMATION_LOOPING_GET_LOW

@@ -52,9 +52,17 @@ public static class ForkPlaneLayer
     public static Areas.Walkmesh EtherealGround(World w, Areas.Area area)
     {
         var wm = area.Walkmesh;
-        wm.SolidToEthereal ??= owner => w.Get((uint)owner) is { } o && Of(w, o) is Ethereal or Force;
+        // A force object (layer Force) stops the ethereal and the incorporeal alike, whether or not the plane traits are on.
+        wm.SolidToEthereal ??= owner => w.Get((uint)owner) is { } o && (Of(w, o) is Ethereal or Force || o is not Creature && o.Locals.Ints.GetValueOrDefault(Local) == Force);
         return wm.Ethereal;
     }
+
+    /// <summary>
+    /// Whether the creature crosses the area as the ethereal do (through walls, closed doors and placeables; see
+    /// <see cref="EtherealGround"/>): on the Ethereal layer, or incorporeal (request 165; MM p.310, tabletop rules only,
+    /// <see cref="Combat.ForkIncorporeal.Passes"/>). Force effects stop both.
+    /// </summary>
+    public static bool CrossesWalls(World w, Creature c) => Of(w, c) == Ethereal || Combat.ForkIncorporeal.Passes(w, c);
 
     /// <summary>Whether the observer can perceive the target as far as layers go.</summary>
     public static bool Sees(World w, GameObject observer, GameObject target)

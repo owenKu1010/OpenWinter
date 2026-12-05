@@ -227,4 +227,25 @@ public class HenchmanChoiceTests
         Assert.NotEmpty(r.GetProperty("errors").EnumerateArray());
         Assert.False(HenchmanChoice.IsManual(s.Hench));
     }
+
+    [DataFact]
+    public void FeatsPrcWouldTakeBackAreFoundBeforeTheLevelIsTaken()
+    {
+        var s = Make();
+        s.Hench.Experience = CreatureRules.XPForLevel(s.World, 2);
+        // PRC's 3.5 two-weapon switch: Two-Weapon Fighting wants dexterity 15, which a fighter built with 10 hasn't.
+        s.World.Module.Locals.Ints["PRC_35_TWO_WEAPON_FIGHTING"] = 1;
+        s.Hench.Abilities[NwRules.AbilityDex] = 10;
+        var choice = new LevelChoice { Class = Fighter };
+        choice.Feats.Add(41);
+        Assert.Equal(new[] { 41 }, PrcRecommend.Conflicts(s.World, s.Hench, choice, 2));
+        s.Hench.Abilities[NwRules.AbilityDex] = 16;
+        Assert.Empty(PrcRecommend.Conflicts(s.World, s.Hench, choice, 2));
+        // Without PRC8 in the game the level-up asks nothing more of a henchman.
+        var plan = ProgressionRules.Plan(s.World, s.Hench, choice);
+        int errors = plan.Errors.Count;
+        HenchmanChoice.PrcFeatErrors(s.World, s.Hench, choice, plan);
+        HenchmanChoice.RefreshPrerequisites(s.World, s.Hench);
+        Assert.Equal(errors, plan.Errors.Count);
+    }
 }

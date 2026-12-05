@@ -16,6 +16,9 @@ public static class UiLanguage
     /// <summary>A translated format string, e.g. F("{0} ready", n); the table holds the template with its {0}.</summary>
     public static string F(string template, params object[] args) => string.Format(T(template), args);
 
+    /// <summary>Whether the interface is in Chinese (the game's "cn").</summary>
+    public static bool IsChinese => TranslationServer.GetLocale().StartsWith("zh", StringComparison.OrdinalIgnoreCase);
+
     /// <summary>Loads localization/&lt;language&gt;.tsv from beside the program (or the repository, in development).</summary>
     public static void Install(string language)
     {

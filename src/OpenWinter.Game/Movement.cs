@@ -41,7 +41,7 @@ public static class Movement
         // A walking speed cap (NWNX_Creature_SetWalkRateCap) holds walking creatures to it whatever their speed effects.
         if (walking && c.Overrides?.WalkRateCap is float cap) speed = MathF.Min(speed, cap);
         // After a 5-foot step a fighter moves no further that round.
-        if (rooted && (Combat.FiveFootStep.Rooted(world, c) || Combat.CombatSystem.GrappleRoots(world, c))) return 0;
+        if (rooted && (Combat.FiveFootStep.Rooted(world, c) || Combat.CombatSystem.GrappleRoots(world, c) || Rules.ForkVortex.Held(c))) return 0;
         return speed;
     }
 
@@ -150,6 +150,8 @@ public static class Movement
             && world.Get(lockId) is { } locked && locked.Area == c.Area)
             c.Facing = MathF.Atan2(locked.Position.Y - c.Position.Y, locked.Position.X - c.Position.X);
         // Coming to a standing stop sets the standing stance: idle out of combat, combat-ready in it (Creature.IdleStance).
+        // An incorporeal creature passes through walls but may not stop inside one (request 165).
+        if (!moved && Combat.ForkIncorporeal.Settle(world, c)) world.MarkChanged(c);
         if (!moved && c.Mode != MovementMode.Stand) c.IdleStance = !c.InCombat;
         if (moved) c.LastWalkAt = world.Time;
         if (moved) Nwnx.NwnxMovement.Moved(world, c);
@@ -165,7 +167,7 @@ public static class Movement
     static Door? ClosedDoorBlocking(World world, Creature c, Vector2 step)
     {
         if (!c.MovePassClosedDoors || step.LengthSquared() < 1e-12f) return null;
-        if (Rules.ForkPlaneLayer.Of(world, c) == Rules.ForkPlaneLayer.Ethereal) return null;   // 接口 330: through doors
+        if (Rules.ForkPlaneLayer.CrossesWalls(world, c)) return null;   // 接口 330: through doors
         var wm = c.Area!.Walkmesh;
         // The authored slab already supplies the native stopping boundary. Test the
         // attempted center step, like other physical walkmesh collisions.

@@ -207,7 +207,7 @@ public partial class RadialMenu
                 : Category("Use", "use", () => ability.Powers.Select(Power).ToList());
         }
         // In a player's own home, a piece of furniture is put down where they point rather than on their feet.
-        if (_homeInside && item.Info?.Plot != true && ring.FirstOrDefault(e => e.Hidden) is { } free)
+        if (_homeInside && item.Info?.Furniture == true && ring.FirstOrDefault(e => e.Hidden) is { } free)
         {
             free.Hidden = false;
             free.Disabled = false;

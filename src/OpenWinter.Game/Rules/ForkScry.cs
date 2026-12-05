@@ -30,6 +30,8 @@ public static class ForkScry
     {
         var where = target is { Area: not null } ? target.Location : at;
         var area = target as Areas.Area ?? w.Get(where.Area) as Areas.Area;
+        // Sigil can't be looked into from outside (Planescape: no spell or power can enter, leave or even observe the city): scrying at it fails.
+        if (ForkSigil.InSigil(area) && !ForkSigil.InSigil(viewer.Area)) return true;
         var told = new List<GameObject>();
         if ((target ?? area) is { } first) told.Add(first);
         if (area != null && target is not Areas.Area)

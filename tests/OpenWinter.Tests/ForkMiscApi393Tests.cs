@@ -1,0 +1,150 @@
+using OpenWinter.Aurora.Formats;
+using OpenWinter.Aurora.Resources;
+using OpenWinter.Game;
+using OpenWinter.Game.Combat;
+using OpenWinter.Game.Objects;
+using OpenWinter.Game.Persistence;
+using OpenWinter.Game.Rules;
+using OpenWinter.Game.Scripting;
+using OpenWinter.Game.Skills;
+using Xunit;
+using Scene = OpenWinter.Tests.ForkManeuversTests.Scene;
+
+namespace OpenWinter.Tests;
+
+/// <summary>Request 393: the small combat, skill and misc interfaces of the fourth variant batch (E-numbers as in the effect list).</summary>
+public class ForkMiscApi393Tests
+{
+    const int Longsword = 1;
+
+    static void Table(Scene s, string name, string text)
+    {
+        var source = new MemorySource("test " + name);
+        source.Set(ResKey.Of(name, ResType.TwoDA), System.Text.Encoding.ASCII.GetBytes("2DA V2.0\r\n\r\n" + text.Replace("\n", "\r\n")));
+        s.W.Resources.AddFirst(source);
+        s.W.Resources.ClearCaches();
+    }
+
+    static void Swing(Scene s, Creature foe)
+    {
+        s.Combat.Dice = new ScriptedDice(1, Enumerable.Repeat(19, 80).ToArray());
+        s.Fight(s.Pc, foe);
+        for (int i = 0; i < 80 && foe.CurrentHitPoints == foe.MaxHitPoints; i++) s.F.Server.Tick(.1f);
+        Assert.True(foe.CurrentHitPoints < foe.MaxHitPoints);
+    }
+
+    // ------------------------------------------------------------------ E59
+
+    [DataFact]
+    public void AFeatPutsAConditionOnATargetThatFailsTheSave()
+    {
+        using var s = new Scene();
+        Table(s, "fork_onhit", "   Feat Effect Save SaveType DC Rounds Chance Melee\n0  9500 NAUSEATED 1 0 99 2 **** ****\n1  9501 SHAKEN 3 0 0 3 **** ****\n");
+        s.Give(s.Pc, EquipSlot.RightHand, s.Make(Longsword));
+        s.Pc.Abilities[NwRules.AbilityStr] = 30;
+        var foe = s.Foe(1.2f, 0);
+        s.Pc.Feats.Add(9500);                                                              // Fortitude against DC 99: fails
+        s.Pc.Feats.Add(9501);                                                              // Will against DC 0: passes
+        Swing(s, foe);
+        Assert.Contains(foe.Effects, e => e.Tag == CombatSystem.NauseatedTag);
+        Assert.DoesNotContain(foe.Effects, e => e.Tag == ForkClassRules.ShakenTag);
+    }
+
+    [DataFact]
+    public void AConditionFromAFeatIsNotPutOnUnderTheClassicRules()
+    {
+        using var s = new Scene();
+        s.Classic();
+        Table(s, "fork_onhit", "   Feat Effect Save SaveType DC Rounds Chance Melee\n0  9500 NAUSEATED 1 0 99 2 **** ****\n");
+        s.Give(s.Pc, EquipSlot.RightHand, s.Make(Longsword));
+        s.Pc.Abilities[NwRules.AbilityStr] = 30;
+        var foe = s.Foe(1.2f, 0);
+        s.Pc.Feats.Add(9500);
+        Swing(s, foe);
+        Assert.DoesNotContain(foe.Effects, e => e.Tag == CombatSystem.NauseatedTag);
+    }
+
+    // ------------------------------------------------------------------ E19
+
+    [DataFact]
+    public void ExtraAttackAddsAttacksToTheRoundUnderTheTabletopRulesOnly()
+    {
+        using var s = new Scene();
+        s.Give(s.Pc, EquipSlot.RightHand, s.Make(Longsword));
+        var rules = (CreatureCombatRules)s.Combat.Rules;
+        int plain = rules.PlanRound(s.Pc).Count;
+        s.Pc.Locals.Ints[CreatureCombatRules.ExtraAttackLocal] = 2;
+        Assert.Equal(plain + 2, rules.PlanRound(s.Pc).Count);
+        Assert.Equal(2, rules.PlanRound(s.Pc).Count(p => p.Extra));
+        s.Classic();
+        Assert.Equal(plain, rules.PlanRound(s.Pc).Count);
+    }
+
+    // ------------------------------------------------------------------ E23
+
+    sealed class HighDice : IDice { public int Roll(int sides) => sides; }
+
+    [DataFact]
+    public void PrecisionDiceAreRolledOnceOnACriticalAndNotAgainstWhatCannotBeStruckPrecisely()
+    {
+        using var s = new Scene();
+        Table(s, "fork_precision", "   Feat Dice Cond\n0  9502 2d6 Melee\n1  9503 3d6 Sneak\n");
+        var sword = s.Give(s.Pc, EquipSlot.RightHand, s.Make(Longsword));
+        var foe = s.Foe(1.2f, 0);
+        DamageRoll Hit(bool critical) => s.Combat.Rules.Damage(s.Combat.Rules.Context(s.Pc, foe, sword, false, new HighDice()), critical);
+        int plain = Hit(false).Total, plainCrit = Hit(true).Total;
+        s.Pc.Feats.Add(9502);
+        s.Pc.Feats.Add(9503);                                                                // Sneak: the foe is not flanked or flat-footed
+        Assert.Equal(plain + 12, Hit(false).Total);
+        Assert.Equal(plainCrit + 12, Hit(true).Total);                                       // not multiplied by the critical
+        foe.Plot = true;                                                                     // a plot creature takes no precision damage
+        Assert.Equal(plain, Hit(false).Total);
+        foe.Plot = false;
+        s.Classic();
+        Assert.Equal(plain, Hit(false).Total);
+    }
+
+    // ------------------------------------------------------------------ E82
+
+    [DataFact]
+    public void AFeatGivesHitPointsForEachLevelUnderTheTabletopRulesOnly()
+    {
+        using var s = new Scene();
+        Table(s, "fork_feat_hp", "   Feat PerLevel Class\n0  9504 2 ****\n1  9505 3 4\n2  9506 5 99");
+        s.Pc.Classes.First().Level = 4;
+        int levels = s.Pc.TotalLevel;
+        int plain = CreatureRules.HitPointBonus(s.W, s.Pc);
+        s.Pc.Feats.Add(9504);
+        s.Pc.Feats.Add(9506);                                                              // a class it has no levels of: nothing
+        Assert.Equal(plain + 2 * levels, CreatureRules.HitPointBonus(s.W, s.Pc));
+        s.Pc.Feats.Add(9505);
+        Assert.Equal(plain + 2 * levels + 3 * CreatureRules.ClassLevel(s.Pc, 4), CreatureRules.HitPointBonus(s.W, s.Pc));
+        s.Classic();
+        Assert.Equal(plain, CreatureRules.HitPointBonus(s.W, s.Pc));
+    }
+
+    // ------------------------------------------------------------------ E27
+
+    [DataFact]
+    public void ACheckCanUseHalfALevelOrAnotherSkillInPlaceOfWhatItHas()
+    {
+        using var s = new Scene();
+        Table(s, "fork_skillsub", "   Feat Skill UseSkill Mode Class Div\n0  9510 6 **** Level 4 2\n1  9511 6 17 Skill **** ****");
+        var skills = s.W.System<SkillSystem>();
+        const int Listen = SkillIds.Listen, Spot = SkillIds.Spot;
+        s.Pc.Classes.First().Level = 8;
+        s.Pc.Skills[Listen] = 0;
+        s.Pc.Skills[Spot] = 0;
+        int plain = skills.Check(s.Pc, Listen, 0, feedback: false).Bonus;
+        s.Pc.Feats.Add(9510);
+        Assert.Equal(plain + 4, skills.Check(s.Pc, Listen, 0, feedback: false).Bonus);       // half of 8 levels in place of no ranks
+        s.Pc.Skills[Listen] = 6;
+        Assert.Equal(plain + 6, skills.Check(s.Pc, Listen, 0, feedback: false).Bonus);       // it only helps: 6 ranks are more than 4
+        s.Pc.Skills[Listen] = 0;
+        s.Pc.Feats.Add(9511);
+        s.Pc.Skills[Spot] = 10;
+        Assert.Equal(skills.Bonus(s.Pc, Spot), skills.Check(s.Pc, Listen, 0, feedback: false).Bonus);   // Spot's modifier in place of Listen's
+        s.Classic();
+        Assert.Equal(plain, skills.Check(s.Pc, Listen, 0, feedback: false).Bonus);
+    }
+}

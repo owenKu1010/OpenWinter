@@ -1,0 +1,3 @@
+Tyranny缺：Corrupt Weapon(1环), Create Water(1环), Detect Poison(1环), Delay Poison(2环), Discern Lies(3环), Heal Mount(3环), Dispel Chaos(4环), Dispel Good(4环)
+BarbarianBard缺：Calm Animals(1环), Detect Snares and Pits(1环), Summon Nature's Ally I(1环), Pass without Trace(2环), Summon Nature's Ally II(2环), Summon Nature's Ally III(3环), Summon Nature's Ally IV(4环), Commune with Nature(5环), Summon Nature's Ally V(5环), Reincarnate(6环), Summon Nature's Ally VI(6环)
+UrbanRanger缺：Comprehend Languages(1环), Detect Secret Doors(1环), Message(1环), Detect Thoughts(2环), Discern Lies(3环), Speak with Dead(3环), Mordenkainen's Faithful Hound(4环)

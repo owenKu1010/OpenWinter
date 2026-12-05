@@ -12,7 +12,12 @@ namespace OpenWinter.Client.Gameplay;
 /// </summary>
 public partial class OrbitCamera : Camera3D
 {
-    public float Distance = 9f, MinDistance = 2.5f, MaxDistance = 30f;
+    /// <summary>
+    /// The original client's own camera limits (its settings' camera.limits: 1 to 25 m; OpenWinter keeps its own farthest, 30 m, and 1 to 89 degrees from
+    /// straight down), which hold for the player's zoom and for scripts' SetCameraFacing alike (visual scene camlimits).
+    /// </summary>
+    public const float DefaultMinDistance = 1f, DefaultMaxDistance = 30f;
+    public float Distance = 9f, MinDistance = DefaultMinDistance, MaxDistance = DefaultMaxDistance;
     public float Pitch = Mathf.DegToRad(-50f);
     public float Yaw;
     public float HeightOffset = DefaultHeight;
@@ -39,8 +44,8 @@ public partial class OrbitCamera : Camera3D
     public float TopPitch = HighestPitch, BottomPitch = LowestPitch;
     /// <summary>The camera mode: the player's setting, or a script's (SetCameraMode) until the setting next changes.</summary>
     public CameraMode Mode = CameraMode.TopDown;
-    /// <summary>Pitch limits (radians below the horizon): highest overhead and lowest.</summary>
-    public static readonly float HighestPitch = -Mathf.Pi / 2, LowestPitch = Mathf.DegToRad(-5);
+    /// <summary>Pitch limits (radians below the horizon): highest overhead and lowest (<see cref="DefaultMinDistance"/>).</summary>
+    public static readonly float HighestPitch = Mathf.DegToRad(-89), LowestPitch = Mathf.DegToRad(-1);
     /// <summary>The driving camera stays above this pitch (the original allows 62° from straight down).</summary>
     static readonly float DrivingLowestPitch = Mathf.DegToRad(-28);
     bool _dragging;
@@ -51,13 +56,33 @@ public partial class OrbitCamera : Camera3D
 
     public override void _Ready()
     {
-        Mode = CameraModes.FromInt(Settings.Current.Gameplay.CameraMode);
+        OnSettings(Settings.Current);
         Settings.Changed += OnSettings;
     }
 
-    public override void _ExitTree() => Settings.Changed -= OnSettings;
+    public override void _ExitTree()
+    {
+        Settings.Changed -= OnSettings;
+        if (_captured) Input.MouseMode = Input.MouseModeEnum.Visible;
+        _captured = false;
+    }
 
-    void OnSettings(GameSettings s) => Mode = CameraModes.FromInt(s.Gameplay.CameraMode);
+    bool _captured;
+
+    /// <summary>True third person: the pointer is captured and moving the mouse turns the camera.</summary>
+    void UpdateMouseLook()
+    {
+        bool want = Settings.Current.Gameplay.ThirdPerson && Target != null && !PlayerInput.Blocked && !UI.DM.ChatInput.Typing
+            && !Input.IsKeyPressed(Key.Alt) && GetWindow().HasFocus()
+            && !UI.WindowStack.Windows.Any(w => GodotObject.IsInstanceValid(w) && w.Visible);
+        if (want == _captured) return;
+        _captured = want;
+        // Captured, the pointer stays where it was: put it on the screen centre first so a click acts there.
+        if (want) GetViewport().WarpMouse(GetViewport().GetVisibleRect().Size / 2);
+        Input.MouseMode = want ? Input.MouseModeEnum.Captured : Input.MouseModeEnum.Visible;
+    }
+
+    void OnSettings(GameSettings s) => Mode = s.Gameplay.ThirdPerson ? CameraMode.Driving : CameraModes.FromInt(s.Gameplay.CameraMode);
 
     public override void _UnhandledInput(InputEvent e)
     {
@@ -71,6 +96,12 @@ public partial class OrbitCamera : Camera3D
                      && UI.UiPointer.IsOverUi(GetViewport())) { }
             else if (mb.ButtonIndex == MouseButton.WheelUp && mb.Pressed) Distance = Math.Max(MinDistance, Distance * 0.9f);
             else if (mb.ButtonIndex == MouseButton.WheelDown && mb.Pressed) Distance = Math.Min(MaxDistance, Distance * 1.1f);
+        }
+        else if (e is InputEventMouseMotion look && _captured)
+        {
+            var g = Settings.Current.Gameplay;
+            if (!NoTurn && look.Relative.X != 0) { Yaw -= look.Relative.X * 0.003f * g.CameraSensitivity; _sinceManualTurn = 0; }
+            if (!NoTilt) Pitch = Math.Clamp(Pitch - look.Relative.Y * 0.003f * g.CameraSensitivity * (g.InvertY ? -1 : 1), TopPitch, BottomPitch);
         }
         else if (e is InputEventMouseMotion mm && _dragging)
         {
@@ -95,6 +126,7 @@ public partial class OrbitCamera : Camera3D
     public override void _Process(double delta)
     {
         _sinceManualTurn += delta;
+        UpdateMouseLook();
         if (!UI.DM.ChatInput.Typing && !PlayerInput.Blocked)
         {
             float speed = Settings.Current.Gameplay.CameraKeySpeed * (float)delta;

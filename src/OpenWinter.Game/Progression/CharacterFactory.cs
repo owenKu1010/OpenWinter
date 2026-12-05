@@ -99,7 +99,17 @@ public static class CharacterFactory
         // Templates chosen at creation (request 332 point 1): refused before anything is built, so a client can tell the
         // player why on the step itself. Their level adjustment counts toward ECL, which is why they are laid on only
         // after the first level is planned.
-        foreach (string label in n.Templates)
+        bool classic = Rules.ForkMetaMagic.Classic(w);   // request 400: classic takes PRC8's templates.2da rows, never fork_template
+        var prcRows = new List<int>();
+        if (classic)
+            foreach (string choice in n.Templates)
+            {
+                int row = Rules.ForkTemplates.PrcRow(w, choice);
+                if (row < 0) errors.Add(new("template", $"{choice} is not a template PRC offers."));
+                else if (prcRows.Contains(row)) errors.Add(new("template", $"{choice} is chosen twice."));
+                else prcRows.Add(row);
+            }
+        else foreach (string label in n.Templates)
         {
             int can = Rules.ForkTemplates.CanTake(w, c, label);
             if (can != Rules.ForkTemplates.Done) errors.Add(TemplateRefusal(label, can));
@@ -116,7 +126,8 @@ public static class CharacterFactory
         ForkLanguages.Learn(c, plan.Languages, n.Level.Languages);
         // Templates after the first level: their feats are additions to what the class gave, and a script may still
         // refuse one through OW_ON_TEMPLATE_BEFORE — in which case the character isn't made.
-        foreach (string label in n.Templates)
+        if (classic) Rules.ForkTemplates.RecordPrc(c, prcRows);   // laid on by PRC's ApplyTemplateToObject at the first entry
+        else foreach (string label in n.Templates)
         {
             int made = Rules.ForkTemplates.Apply(w, c, label);
             if (made != Rules.ForkTemplates.Done) errors.Add(TemplateRefusal(label, made));
@@ -163,6 +174,7 @@ public static class CharacterFactory
         Rules.ForkTemplates.AlreadyHas => $"{label} is already on the character.",
         Rules.ForkTemplates.Excluded => $"{label} can't stand beside another template the character has.",
         Rules.ForkTemplates.WrongRace => $"{label} can't be taken by this race.",
+        Rules.ForkTemplates.WrongAlignment => $"{label} can't be taken with this alignment.",
         Rules.ForkTemplates.Classic => $"{label} is a tabletop template; the classic rules use PRC's instead.",
         Rules.ForkTemplates.Skipped => $"A script refused {label}.",
         _ => $"{label} can't be taken.",

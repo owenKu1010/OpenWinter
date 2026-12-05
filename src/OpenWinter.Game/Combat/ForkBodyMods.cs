@@ -51,7 +51,7 @@ public static class ForkBodyMods
             if (t.GetInt(i, "Ability", -1) is >= 0 and <= 5 and var ability) sum += CreatureRules.AbilityModifier(w, c, ability);
             if (t.Get(i, "EachLocal") is { Length: > 0 } each) sum += t.GetInt(i, "Each", 1) * c.Locals.Ints.GetValueOrDefault(each);
         }
-        return sum;
+        return sum + ForkBonuses.ToManeuver(w, c, move);   // request 396: what OW_Grant gave (Grapple, Trip, Bullrush, Disarm)
     }
 
     /// <summary>How many sizes larger the creature counts as for this check (the most of its rows).</summary>
@@ -76,6 +76,10 @@ public static class ForkBodyMods
     static readonly (int, int)[] PowerfulDice = { (1, 8), (2, 6), (3, 6), (4, 6), (6, 6) };
     const int MediumSize = 3;
 
+    /// <summary>A smite (evil or good) is called for the creature's next attack: a charge with it (fork_charge Need 5).</summary>
+    static bool SmiteCalled(World w, Creature c) =>
+        w.System<CombatSystem>().State(c).PendingFeat is NwRules.FeatSmiteEvil or NwRules.FeatSmiteGood or AntiPaladinRules.FeatSmite;
+
     /// <summary>The creature's charge against this target with this weapon in its main hand (null = bare hands) and that one in the other.</summary>
     public static Charge ChargeOf(World w, Creature c, Creature? target, bool deniedDex, bool unarmed, bool light, bool offWeapon)
     {
@@ -87,11 +91,12 @@ public static class ForkBodyMods
             if (!Fits(w, t, i, c)) continue;
             // Rows of one Group are one thing named twice (the minotaur by its race and by its form): the first counts.
             if (t.Get(i, "Group") is { Length: > 0 } group && !(groups ??= new()).Add(group)) continue;
-            bool met = t.GetInt(i, "Need", 0) switch { 1 => deniedDex, 2 => light, 3 => light && !offWeapon, 4 => unarmed, _ => true };
+            bool met = t.GetInt(i, "Need", 0) switch { 1 => deniedDex, 2 => light, 3 => light && !offWeapon, 4 => unarmed, 5 => SmiteCalled(w, c), _ => true };
             if (!met) continue;
             charge.Attack += t.GetInt(i, "Attack", 0);
             charge.Armor += t.GetInt(i, "AC", 0);
             charge.Flat += t.GetInt(i, "Flat", 0);
+            if (t.GetInt(i, "LevelClass", -1) is >= 0 and var levelClass) charge.Flat += t.GetInt(i, "EachLevelFlat", 0) * CreatureRules.ClassLevel(c, levelClass);
             if (t.Get(i, "EachLocal") is { Length: > 0 } each && c.Locals.Ints.GetValueOrDefault(each) is var points and not 0)
             {
                 charge.Attack += t.GetInt(i, "EachAttack", 0) * points;
