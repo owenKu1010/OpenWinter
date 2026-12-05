@@ -13,7 +13,7 @@ namespace OpenWinter.Game.Rules;
 public static class ConstructMaking
 {
     /// <summary>One construct: price, gold and XP the maker pays (the book's own figures), caster level, spells by name, the skill (-1: none in this game) and its DC.</summary>
-    public sealed record Kind(string Key, string Name, string Blueprint, int Price, int Gold, int Xp, int CasterLevel, string[] Spells, int[] Skills, int SkillDc, int Appearance = -1, int Hp = 0, int ExtraGold = 2500, int ExtraXp = 200, int LargerGold = 25000, int LargerXp = 2000, int MaxExtra = 20, bool NeedsBlueprint = false);
+    public sealed record Kind(string Key, string Name, string Blueprint, int Price, int Gold, int Xp, int CasterLevel, string[] Spells, int[] Skills, int SkillDc, int Appearance = -1, int Hp = 0, int ExtraGold = 2500, int ExtraXp = 200, int LargerGold = 25000, int LargerXp = 2000, int MaxExtra = 20, bool NeedsBlueprint = false, int Align = 0, string Plane = "");
 
     // CraftArmor 25, CraftWeapon 26, Heal 4; clay and stone golems want Craft (sculpting 61, pottery 62, stonemasonry 63: skills.2da rows B added, request 398; the best one counts; before a 507 with those rows nobody can make them).
     public static readonly Kind[] Table =
@@ -28,14 +28,14 @@ public static class ConstructMaking
         // The homunculus (魔造仆役, MM p.153-ish; the "construct servant"): an evolved one has 3-6 HD, each HD over the second costs 2,000 gp more
         // and no XP, and it can't be made larger. Its blueprint comes from Q (zh_homunculus); without it the work is refused.
         new("homunculus", "Homunculus", "zh_homunculus", 2000, 1050, 78, 4, ["arcaneeye", "mirrorimage", "mending"], [61, 62], 12, -1, 11, 2000, 0, 0, 0, 4, true),
-        // MM3 (3R book) golems, each made on a blueprint of its own (from Q, zh_golem_*); without it the work is refused. Their evil/good, plane and Craft
-        // (alchemy, rope, silk) requirements are not asked for here: the game has no such skill or alignment check on the maker.
+        // MM3 (3R book) golems, each made on a blueprint of its own (from Q, zh_golem_*); without it the work is refused. Evil (gloom) and good (prismatic) makers and the plane of shadow are
+        // asked for; the Craft skills the game doesn't have (alchemy, basketweaving, weaving, bookbinding) and Knowledge (the planes) wait for rows in skills.2da (B).
         new("alchemical", "Alchemical golem", "zh_golem_alchem", 70000, 36000, 2720, 14, ["geas", "limitedwish", "poison", "polymorphany"], [], 20, -1, 0, 2500, 200, 25000, 2000, 20, true),
-        new("gloom", "Gloom golem", "zh_golem_gloom", 40000, 25000, 1200, 11, ["crushingdespair", "limitedwish", "planarbinding", "polymorphany"], [61], 21, -1, 0, 2500, 200, 25000, 2000, 20, true),
+        new("gloom", "Gloom golem", "zh_golem_gloom", 40000, 25000, 1200, 11, ["crushingdespair", "limitedwish", "planarbinding", "polymorphany"], [61], 21, -1, 0, 2500, 200, 25000, 2000, 20, true, -1),
         new("mud", "Mud golem", "zh_golem_mud", 65000, 33000, 2560, 14, ["geas", "limitedwish", "polymorphany", "transmuterocktomud"], [62, 61], 15, -1, 0, 2500, 200, 25000, 2000, 20, true),
         new("hangman", "Hangman golem", "zh_golem_hangman", 144000, 72625, 5710, 16, ["animaterope", "geas", "limitedwish", "polymorphany"], [], 20, -1, 0, 2500, 200, 25000, 2000, 20, true),
-        new("prismatic", "Prismatic golem", "zh_golem_prismat", 250000, 150000, 8000, 17, ["greaterplanarbinding", "polymorphany", "prismaticsphere", "wish"], [61], 22, -1, 0, 2500, 200, 25000, 2000, 20, true),
-        new("shadestell", "Shadestell golem", "zh_golem_shadest", 130000, 70000, 4800, 17, ["energydrain", "geas", "limitedwish", "polymorphany", "shadowevocation"], [], 30, -1, 0, 2500, 200, 25000, 2000, 20, true),
+        new("prismatic", "Prismatic golem", "zh_golem_prismat", 250000, 150000, 8000, 17, ["greaterplanarbinding", "polymorphany", "prismaticsphere", "wish"], [61], 22, -1, 0, 2500, 200, 25000, 2000, 20, true, 1),
+        new("shadestell", "Shadestell golem", "zh_golem_shadest", 130000, 70000, 4800, 17, ["energydrain", "geas", "limitedwish", "polymorphany", "shadowevocation"], [25], 30, -1, 0, 2500, 200, 25000, 2000, 20, true, 0, "shadow"),
         new("web", "Web golem", "zh_golem_web", 65000, 33000, 2560, 14, ["geas", "limitedwish", "poison", "polymorphany", "spiderclimb", "web"], [], 20, -1, 0, 2500, 200, 25000, 2000, 20, true),
         new("iron", "Iron golem", "nw_goliron", 150000, 80000, 5600, 16, ["cloudkill", "geas", "limitedwish", "polymorphany"], [25, 26], 20),
     ];
@@ -89,6 +89,9 @@ public static class ConstructMaking
         if (s.NeedCasterLevel && ItemEnchanting.MakerCasterLevel(w, maker) < k.CasterLevel) why.Add($"This needs caster level {k.CasterLevel}.");
         if (k.Skills.Length > 0 && k.Skills.Max(sk => CreatureRules.SkillRank(w, maker, sk)) + 10 < k.SkillDc)
             why.Add($"Putting the body together needs a skill check of {k.SkillDc} (taking ten counts).");
+        if (k.Align == -1 && maker.GoodEvil > 30) why.Add("Only an evil maker can make this.");
+        if (k.Align == 1 && maker.GoodEvil < 70) why.Add("Only a good maker can make this.");
+        if (k.Plane.Length > 0 && ForkPlanes.Of(w, maker) != k.Plane) why.Add("This has to be made on the plane of shadow.");
         if (maker.Gold < gold) why.Add($"You need {gold} gold.");
         if (xp > 0 && maker.Experience - xp < ItemCrafting.XpFloor(w, maker)) why.Add($"You would lose a level; making it takes {xp} XP.");
         if (missing.Count > 0) why.Add("A spell the construct needs isn't at hand.");
