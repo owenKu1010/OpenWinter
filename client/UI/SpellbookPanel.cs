@@ -1612,6 +1612,7 @@ public partial class SpellbookPanel : UiTheme.Window
             if (metas.Count > 0) facts.AddChild(Ui.Stat(UiLanguage.T("Metamagic"), MetaList(info.Metamagic)));
         }
         if (_selected.Meta != 0) facts.AddChild(Ui.Stat(UiLanguage.T("Prepared as"), MetaList(_selected.Meta), Palette.Magic));
+        RenderAmount(facts, _selected.Class, info.Spell);   // request 197: the number a power is manifested with
 
         var scroll = new ScrollContainer { SizeFlagsVertical = SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
         _detail.AddChild(scroll);

@@ -7250,3 +7250,429 @@ The last slot of this level (gold) is kept for a domain spell; no other spell ca
 That slot is kept for a domain spell.	这个法术位留给领域法术。
 Click to prepare it in the gold domain slot.	点击准备到金色的领域法术位。
 The free slot is a gold domain slot: only a domain spell can go there.	空着的是金色领域法术位：只能放领域法术。
+
+# ---- 外观工坊（CCOH 原生化第一批，client/UI/LookWindow.cs）----
+Appearance workshop	外观工坊
+Who	对象
+Whose appearance to change	要改谁的外观
+Equipment	装备
+Changes show here first; nothing is changed until you confirm.	改动先在这里预览，按「确定」才生效。
+Undo changes	还原
+This creature is one whole model: only its scale can change.	这个生物是整体模型，只能改缩放。
+Body parts	身体部件
+Armour covers most of these in play.	穿上护甲后大多会被盖住。
+Scale	缩放
+Nothing worn shows on the body.	身上没有看得见的装备。
+Shape	样式
+Part 0 leaves the body's own part showing.	部件 0 表示露出身体原本的部位。
+Top	上段
+Middle	中段
+Bottom	下段
+Model	模型
+Helmet	头盔
+Cloth 1	布料 1
+Cloth 2	布料 2
+Leather 1	皮革 1
+Leather 2	皮革 2
+Metal 1	金属 1
+Metal 2	金属 2
+Neck (body)	颈部
+{0} of {1}	{0}/{1}
+
+# ---- 外观工坊第二批（CCOH 杂项：特效、刀鞘箭袋、神祇、自动鉴定、时钟；client/UI/LookWindow.Misc.cs、Hud.cs）----
+Effects	特效
+Scabbards	刀鞘
+Scabbards and quivers	刀鞘与箭袋
+Set	设定
+Identify items when picked up	捡起物品时自动鉴定
+The server has not answered: these settings need a newer server.	服务端没有回应：这些设定需要较新的服务端。
+Lasting effects stay on the body until removed here. Click one to add it, click again to remove it.	持续特效会一直留在身上，直到在这里拿掉。点一下加上，再点一下拿掉。
+Glowing eyes	发光眼
+Lights	光源
+Auras and glows	光环与光晕
+Supernatural	超自然
+Supernatural effects cannot be dispelled.	超自然特效不会被驱散。
+Remove all	全部拿掉
+On now	身上现有
+Showing 200 of {0}; search to narrow it.	只显示 {0} 个中的 200 个，请用搜索缩小范围。
+All weapons (default)	所有武器（默认）
+When this weapon is drawn or put away, the wing slot takes the model below (a scabbard, a quiver). Ranged weapons have a second pair for when there is no ammunition. −1 keeps what is there.	拿出或收起这种武器时，翅膀栏换成下面的模型（刀鞘、箭袋）。远程武器另有一组，用在没有箭矢时。「不改」表示保留原样。
+Keep	不改
+Models	模型
+Drawn	拿出时
+Put away	收起时
+Drawn, no ammunition	拿出时（没箭）
+Put away, no ammunition	收起时（没箭）
+Clear this weapon	清除这种武器
+Save for this weapon	为这种武器保存
+Set now	已设定
+{0}: drawn {1}, put away {2}	{0}：拿出 {1}，收起 {2}
+; no ammunition {0} / {1}	；没箭 {0} / {1}
+Game time {0}\nYour time {1}	游戏时间 {0}\n本机时间 {1}
+vfx:EYES	眼
+vfx:LIGHT	光
+vfx:AURA	光环
+vfx:GLOW	光晕
+vfx:PULSE	脉动
+vfx:BRIGHT	明亮
+vfx:MALE	男
+vfx:FEMALE	女
+vfx:BLUE	蓝
+vfx:RED	红
+vfx:GREEN	绿
+vfx:YELLOW	黄
+vfx:YEL	黄
+vfx:WHITE	白
+vfx:WHT	白
+vfx:ORANGE	橙
+vfx:ORG	橙
+vfx:PURPLE	紫
+vfx:PUR	紫
+vfx:CYAN	青
+vfx:CYN	青
+vfx:MAGENTA	洋红
+vfx:BLACK	黑
+vfx:GREY	灰
+vfx:BROWN	棕
+vfx:PINK	粉
+vfx:INDIGO	靛
+vfx:VIOLET	紫罗兰
+vfx:GOLD	金
+vfx:JADE	翠
+vfx:LIME	青柠
+vfx:ROSE	玫瑰
+vfx:TURQUOISE	绿松石
+vfx:LAVENDER	薰衣草
+vfx:PALEBLUE	淡蓝
+vfx:PALEGREEN	淡绿
+vfx:IRIDESCENT	虹彩
+vfx:PRISMATIC	七彩
+vfx:RAINBOW	彩虹
+vfx:HUMAN	人类
+vfx:ELF	精灵
+vfx:DWARF	矮人
+vfx:GNOME	侏儒
+vfx:HALFLING	半身人
+vfx:HALFORC	半兽人
+vfx:TROGLODYTE	穴居人
+vfx:IOUN	艾恩石
+vfx:IOUNSTONE	艾恩石
+vfx:STONE	石
+vfx:STONESKIN	石肤
+vfx:BARKSKIN	树肤
+vfx:ICESKIN	冰肤
+vfx:ARROW	箭
+vfx:ARROWS	箭
+vfx:FLAME	火焰
+vfx:FLAMING	燃烧
+vfx:FIRE	火
+vfx:BURNING	燃烧
+vfx:COLD	寒冷
+vfx:ICE	冰
+vfx:ELECT	电
+vfx:LIGHTNING	闪电
+vfx:ACID	酸
+vfx:SONIC	音波
+vfx:PROT	防护
+vfx:PROTECTION	防护
+vfx:SHIELD	护盾
+vfx:GLOBE	法球
+vfx:SPELLTURNING	法术反转
+vfx:RESISTANCE	抗力
+vfx:MAGIC	魔法
+vfx:MAGICAL	魔法
+vfx:EVIL	邪恶
+vfx:GOOD	善良
+vfx:LAW	守序
+vfx:CHAOS	混乱
+vfx:NEUTRAL	中立
+vfx:HOLY	神圣
+vfx:UNHOLY	邪秽
+vfx:MIND	心灵
+vfx:FEAR	恐惧
+vfx:DARK	黑暗
+vfx:DARKNESS	黑暗
+vfx:SHADOW	阴影
+vfx:SHADOWS	阴影
+vfx:GHOST	幽魂
+vfx:GHOSTLY	幽灵般
+vfx:ETHEREAL	虚体
+vfx:INVISIBILITY	隐形
+vfx:BLUR	模糊
+vfx:FLOATING	漂浮
+vfx:DISK	圆盘
+vfx:STROBE	闪烁
+vfx:SLOW	慢
+vfx:FAST	快
+vfx:DISCO	迪斯科
+vfx:SYMB	符号
+vfx:GLYPH	符文
+vfx:ENERGY	能量
+vfx:NEGATIVE	负能量
+vfx:POSITIVE	正能量
+vfx:DEATH	死亡
+vfx:UNDEAD	不死
+vfx:PSI	灵能
+vfx:PSYCHIC	灵能
+vfx:WEB	蛛网
+vfx:SMOKE	烟
+vfx:MIST	雾
+vfx:CLOUD	云
+vfx:WATER	水
+vfx:BUBBLES	泡泡
+vfx:BLOOD	血
+vfx:SKIN	皮肤
+vfx:HEAD	头
+vfx:CHEST	胸
+vfx:HAND	手
+vfx:FOOT	脚
+vfx:CROWN	冠
+vfx:SPHERE	球
+vfx:PATTERN	图案
+vfx:PARALYZED	麻痹
+vfx:PETRIFY	石化
+vfx:SLEEP	睡眠
+vfx:STUN	震慑
+vfx:SILENCE	沉默
+vfx:ENTANGLE	纠缠
+vfx:FREEDOM	自由
+vfx:SANCTUARY	庇护
+vfx:PIXIEDUST	仙尘
+vfx:DRAGON	龙
+vfx:DRACONIC	龙
+vfx:EPIC	史诗
+vfx:GREATER	高等
+vfx:MINOR	次级
+vfx:MAJOR	主要
+vfx:SMALL	小
+vfx:WEAK	弱
+vfx:SCENE	场景
+vfx:CUTSCENE	过场
+vfx:TILT	倾斜
+vfx:FLAG	旗
+vfx:OF	的
+wing:(None)	无
+wing:Demon	恶魔翼
+wing:Angel	天使翼
+wing:Bat	蝙蝠翼
+wing:Dragon	龙翼
+wing:Butterfly	蝶翼
+wing:Bird	鸟翼
+wing:Backpack	背包
+wing:Backpack, Bedroll	背包（铺盖卷）
+wing:Quiver	箭袋
+wing:Quiver, Empty	箭袋（空）
+wing:Scabbard	刀鞘
+wing:Scabbard, empty	刀鞘（空）
+wing:Scabbard A	刀鞘 A
+wing:Scabbard A, empty	刀鞘 A（空）
+wing:Scabbard B	刀鞘 B
+wing:Scabbard B, empty	刀鞘 B（空）
+wing:Greatsword	巨剑
+wing:Dragon Wing, Brass	黄铜龙翼
+wing:Dragon Wing, Brass 2	黄铜龙翼 2
+wing:Dragon Wing, Bronze	青铜龙翼
+wing:Dragon Wing, Bronze 2	青铜龙翼 2
+wing:Dragon Wing, Copper	赤铜龙翼
+wing:Dragon Wing, Copper 2	赤铜龙翼 2
+wing:Dragon Wing, Silver	银龙翼
+wing:Dragon Wing, Silver 2	银龙翼 2
+wing:Dragon Wing, Gold	金龙翼
+wing:Dragon Wing, Gold 2	金龙翼 2
+wing:Dragon Wing, White	白龙翼
+wing:Dragon Wing, White 2	白龙翼 2
+wing:Dragon Wing, Black	黑龙翼
+wing:Dragon Wing, Black 2	黑龙翼 2
+wing:Dragon Wing, Green	绿龙翼
+wing:Dragon Wing, Green 2	绿龙翼 2
+wing:Dragon Wing, Blue	蓝龙翼
+wing:Dragon Wing, Blue 2	蓝龙翼 2
+wing:Dragon Wing, Red	红龙翼
+wing:Dragon Wing, Red 2	红龙翼 2
+vfx:MOVEMENT	移动
+vfx:INVULVERABILITY	无敌
+vfx:BLACKOUT	昏黑
+vfx:AFFECTING	影响
+vfx:VISAGE	面容
+vfx:ANTI	反
+vfx:ANTILIFE	反生命
+vfx:ANTILIGHT	反光
+vfx:DEATHWARD	死亡结界
+vfx:DIMENSIONANCHOR	次元锚
+vfx:DAYLIGHT	日光
+vfx:DARKVISION	黑暗视觉
+vfx:ULTRAVISION	超视觉
+vfx:LOWLIGHTVISION	微光视觉
+vfx:BLINDVISION	盲视
+vfx:TRUTH	真
+vfx:SIGHT	视
+vfx:SEEN	显形
+vfx:PREMONITION	预知
+vfx:STASIS	静滞
+vfx:TIMELESS	永恒
+vfx:TEMPORAL	时间
+vfx:CAGE	牢笼
+vfx:PRISON	囚笼
+vfx:SHELL	外壳
+vfx:BUFFER	缓冲
+vfx:WALL	墙
+vfx:IRON	铁
+vfx:BRASS	黄铜
+vfx:ELEMENTAL	元素
+vfx:ELEMENTS	元素
+vfx:INFERNO	炼狱
+vfx:LAVA	熔岩
+vfx:STORM	风暴
+vfx:FREEZE	冰冻
+vfx:CHILL	寒意
+vfx:POISON	毒
+vfx:DISEASE	疾病
+vfx:PAIN	痛苦
+vfx:BLIND	目盲
+vfx:DOMINATED	支配
+vfx:PARALYZE	麻痹
+vfx:ROOTED	定身
+vfx:DISPELLING	驱散
+vfx:VENGEANCE	复仇
+vfx:GLORY	荣耀
+vfx:FAITH	信仰
+vfx:SONG	歌
+vfx:BARD	吟游
+vfx:UNEARTHLY	异界
+vfx:MYSTICAL	神秘
+vfx:WEIRD	怪异
+vfx:ODD	怪
+vfx:SHADOWSHIELD	影盾
+vfx:BLUESHIELDPROTECT	蓝盾防护
+vfx:ACIDSHIELD	酸盾
+vfx:FORCEFUL	强力
+vfx:INTERPOSING	阻挡
+vfx:GRASPING	抓握
+vfx:CLENCHED	紧握
+vfx:CRUSHING	碾压
+vfx:FIST	拳
+vfx:BIGBYS	比格比
+vfx:EVARD	伊瓦德
+vfx:LEAF	叶
+vfx:GRASS	草
+vfx:FLIES	苍蝇
+vfx:QUILL	羽毛
+vfx:TRANSPARENT	透明
+vfx:SOLID	实体
+vfx:CLOAK	斗篷
+vfx:BODY	身体
+vfx:FACE	脸
+vfx:STERNUM	胸骨
+vfx:BACK	背
+vfx:LEFT	左
+vfx:RIGHT	右
+vfx:ALL	全部
+vfx:SINGLE	单一
+vfx:MASS	群体
+vfx:PERM	永久
+vfx:TO	到
+vfx:IN	内
+vfx:INSAN	疯狂
+vfx:INTELLECT	智力
+vfx:SAVANT	博学
+vfx:SYNESTHETE	联觉
+vfx:FLEETNESS	迅捷
+vfx:ACCELERATION	加速
+vfx:QUICK	迅速
+vfx:ADAPTATION	适应
+vfx:ANHILIATION	湮灭
+vfx:HUNTER	猎手
+vfx:ANIMAL	动物
+vfx:ACHAIERAI	阿凯拉鸟
+vfx:FORMIAN1	蚁人 1
+vfx:FORMIAN2	蚁人 2
+vfx:SMP	小
+vfx:FLOOR	地面
+vfx:UTTERDARK	极暗
+vfx:DEEPERDARKNESS	深层黑暗
+vfx:DESECRATE	亵渎
+vfx:FORBIDDANCE	禁制
+vfx:ENTROPIC	熵
+vfx:IMP	小恶魔
+vfx:MARK	印记
+vfx:PHASE	相位
+vfx:INCANBLUE	秘蓝
+vfx:LAVENDERGREEN	薰衣草绿
+vfx:PINKGREEN	粉绿
+vfx:SCARLETBLUE	猩红蓝
+vfx:GR	绿
+
+# ---- 坐骑（CCOH 原生化第三批，client/UI/MountWindow.cs）----
+Mounts	坐骑
+Look around	重新查看
+List the creatures near you again	重新列出身边的生物
+Creatures near you. A mount has to be at least one size larger than its rider.	身边的生物。坐骑的体型至少要比骑手大一级。
+Mount	上马
+Dismount	下马
+Nothing near you.	身边没有生物。
+(riding)	（骑乘中）
+Not large enough: a {0} rider needs a larger mount.	不够大：{0}体型的骑手需要更大的坐骑。
+You are riding {0}.	你正骑着{0}。
+You are on foot.	你没有骑乘。
+a creature	一只生物
+The server has not answered: riding needs a newer server.	服务端没有回应：骑乘需要较新的服务端。
+You got down.	你下来了。
+Under the classic rules riding goes through the horse menu, as in the original game.	经典规则下骑乘照原版的马匹菜单进行。
+That creature is not large enough to carry you.	这只生物不够大，载不动你。
+Go closer to it first.	先走近一点。
+You cannot ride here.	这里不能骑乘。
+It will not let you ride it.	它不让你骑。
+You can only do this for yourself and your own companions.	只能替自己和自己的同伴这样做。
+That creature is no longer here.	这只生物已经不在了。
+You cannot ride that.	你骑不了它。
+
+# ---- 需求 462 问一句话／选一个生物（client/UI/PromptWindow.cs）----
+Enter some text.	请输入文字。
+Choose a creature	选择一个生物
+Up to {0} Hit Dice	最多 {0} 生命骰
+{0} Hit Dice	{0} 生命骰
+{0} HD	{0} HD
+There is nothing to choose.	没有可选的。
+
+# ---- 需求 197 显现数值与心力回馈分摊燃烧（client/UI/SpellbookPanel.Amount.cs）----
+Amount	数值
+From {0} to {1} (your manifester level sets the most).	{0} 到 {1}（上限看你的显能者等级）。
+{0}–{1}	{0}–{1}
+Burn it from several abilities: the burns must add up to the amount, and the raised ability cannot be burned. All zero burns one ability as before.	可以分摊到几项属性去烧：各项加起来要等于数值，被提升的那项不能烧。全部填 0 就照旧只烧一项。
+Set burns	设定燃烧
+Burned {0} of {1}	已分配 {0} / {1}
+(the raised ability cannot be burned)	（被提升的那项不能烧）
+This is the ability the power raises.	这是异能要提升的那项属性。
+Variant choices	变体选择
+A class variant of yours leaves a choice still to make.	你有职业变体还留着一样东西没选。
+The choices your class variants leave to you.	你的职业变体留给你选的东西。
+Some class variants leave a choice to you. Pick here; a choice that can be changed later says so.	有些职业变体会留一样东西让你自己选，在这里选；之后还能改选的会注明。
+Nothing to choose: none of your class variants leaves a choice.	没有要选的：你的职业变体都没有留选择。
+To choose	待选
+Choose one cleric domain: you gain its granted power.	选一个牧师领域：获得该领域的赋予能力。
+Choose one spell you know below your highest spell level: you can use it {0} times a day as a spell-like ability. You know one spell fewer of that level and have one slot fewer of it and of the level above. Each time you gain a new spell level you may choose again.	从你已知、低于最高环的法术里选一个：它成为每日 {0} 次的类法术能力。该环已知法术少一个，该环与高一环的法术位各少一个。每开出新的法术环可以改选一次。
+Choose one spell you know below your highest spell level: it becomes a spell-like ability. Each time you gain a new spell level you may choose again.	从你已知、低于最高环的法术里选一个：它成为类法术能力。每开出新的法术环可以改选一次。
+Chosen: {0}	已选：{0}
+Nothing chosen yet.	还没有选。
+You can choose again when you gain a new spell level.	开出新的法术环时可以改选。
+Nothing can be chosen yet.	现在还不能选。
+There is nothing to choose from yet.	现在还没有可选的项目。
+This grafter offers no grafts.	这位移植师不提供移植体。
+You do not carry enough gold to pay for it.	你身上的金币不够付。
+You are too far from the grafter.	你离移植师太远了。
+{0} is taking out {1}: {2} of {3} hours.	{0} 正在拆除{1}：已做 {2}／{3} 小时。
+The grafter has stopped: ask them to sit down to the work again.	移植师停下来了：请他坐回去继续做。
+Ask them to sit down to the work	请移植师继续做
+Let the time pass while the grafter works (alone and out of a fight).	在移植师工作时让时间过去（要独处、不在战斗中）。
+The part of the price not yet worked is paid back.	还没做的那部分价钱会退还给你。
+Commission	委托
+Commission {0}?	委托制作{0}？
+{0} gold, paid now	现付 {0} 金币
+Take out ({0} gold)	拆除（{0} 金币）
+{0} takes out {1} for {2} gold.	{0} 以 {2} 金币为你拆除{1}。
+The grafter has taken the commission and begun the work.	移植师接下委托，开始动工。
+The grafter has begun taking the graft out.	移植师开始拆除移植体。
+The grafter sits down to the work.	移植师坐下继续工作。
+You wait while the grafter works.	你在一旁等候移植师工作。
+The work was left too long: {0} gold returned.	工作搁置太久：退还 {0} 金币。
+Wait	等待

@@ -442,6 +442,14 @@ public partial class Main : Node3D
         hud.OpenCraft = enchant.Open;
         CraftNotice.Watch(_session, hud);
         enchant.VisibilityChanged += () => { if (enchant.Visible) dialog.LeaveFor(); };
+        // CCOH's own version (設計-C-CCOH原生化.md batch 1): not on the HUD until the server's look-* requests exist (request 459).
+        var look = new LookWindow { Session = _session };
+        hud.AddChild(look);
+        look.VisibilityChanged += () => { if (look.Visible) dialog.LeaveFor(); };
+        var mounts = new MountWindow { Session = _session };   // CCOH batch 3 (request 459, J3); not on the HUD yet
+        hud.AddChild(mounts);
+        mounts.VisibilityChanged += () => { if (mounts.Visible) dialog.LeaveFor(); };
+        hud.AddChild(new PromptWindow { Session = _session });   // request 462: a script asks for a line or a creature
         hud.QuickbarSlot2.AddChild(new ActionBar { Session = _session, Casting = Casting, Main = ActionBar, RowPage = 1 });
         hud.QuickbarSlot3.AddChild(new ActionBar { Session = _session, Casting = Casting, Main = ActionBar, RowPage = 2 });
         Spellbook.AddToQuickbar = ActionBar.Add;
@@ -1355,6 +1363,22 @@ public partial class Main : Node3D
         Graft.Receive(UI.GraftWindow.Sample(empty: true));
         await Wait(0.4);
         await Shot(dir, "graft_empty");
+        // Commission mode (request 465): a grafter's offers, then the player's commission under way.
+        const string shop = """
+            {"grafter":77,"name":"萨瑞斯","bearer":0,"gold":20000,"job":-1,"removal":false,"hoursLeft":0,"hoursAll":0,"mine":false,"working":false,
+            "offers":[{"graft":1,"label":"DARKSIGHT_EYES","name":"","kind":"ILLITHID","slot":"EYES","hp":0,"price":12000,"hours":24,"code":1,"suits":true},
+                      {"graft":2,"label":"INKSAC","name":"Inksac","kind":"ABOLETH","slot":"BELLY","hp":0,"price":4500,"hours":8,"code":1,"suits":false},
+                      {"graft":7,"label":"SILTHILAR_HEART","name":"Silthilar Heart","kind":"SILTHILAR","slot":"HEART","hp":0,"price":45500,"hours":46,"code":-7,"suits":true}],
+            "worn":[{"graft":4,"label":"FLEXIBLE_SPINE","name":"Flexible Spine","slot":"BACK","hp":0,"removePrice":600},
+                    {"graft":8,"label":"AMPHIBIOUS_SKIN","name":"Amphibious Skin","slot":"SKIN","hp":0,"removePrice":0}]}
+            """;
+        using (var d = System.Text.Json.JsonDocument.Parse(shop)) Graft.ReceiveShop(UI.GraftWindow.ParseShop(d.RootElement));
+        await Wait(0.5);
+        await Shot(dir, "graft_shop");
+        string busy = shop.Replace("\"job\":-1", "\"job\":1").Replace("\"hoursLeft\":0,\"hoursAll\":0,\"mine\":false", "\"hoursLeft\":15,\"hoursAll\":24,\"mine\":true");
+        using (var d = System.Text.Json.JsonDocument.Parse(busy)) Graft.ReceiveShop(UI.GraftWindow.ParseShop(d.RootElement));
+        await Wait(0.5);
+        await Shot(dir, "graft_shop_job");
         GetTree().Quit();
     }
 
