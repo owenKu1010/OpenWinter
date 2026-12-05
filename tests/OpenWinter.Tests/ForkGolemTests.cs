@@ -228,6 +228,11 @@ public class ForkGolemTests
         Assert.True(SpellDefense.MagicImmune(w, g, null, Shadow));
         Assert.Equal(hp + Math.Max(1, OpenWinter.Game.Spells.SpellTable.Innate(w, Shadow)), g.CurrentHitPoints);   // a point a level
         Assert.True(SpellDefense.MagicImmune(w, g, null, Other));                           // anything else is shrugged off
+        var rope = new MemorySource("rope440");
+        rope.Set(ResKey.Of(ForkGrisgol.FxTable, ResType.TwoDA), System.Text.Encoding.UTF8.GetBytes(string.Join("\n", "2DA V2.0", "", "  Spell Kind Dice Type Rounds Descriptor", "0 54 PARALYZE **** **** 1 ****", "")));
+        w.Resources.AddFirst(rope); w.Resources.ClearCaches();
+        Assert.True(SpellDefense.MagicImmune(w, g, null, 54));                              // Rope Trick-like: held one round
+        Assert.Contains(g.Effects, e => e.Type == EffectConstants.Of(w)["EFFECT_TYPE_PARALYZE"]);
         g.Locals.Strings[ForkSpellDescriptors.ImmuneLocal] = "Shadow";                      // (the row still takes a shadow spell over first)
         Assert.True(ForkSpellDescriptors.Excepts(w, g, null, Shadow));
         Assert.False(ForkSpellDescriptors.Excepts(w, g, null, Other));
