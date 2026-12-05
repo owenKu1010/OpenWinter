@@ -41,7 +41,7 @@ public enum PnpRule
     Sunder = 47, Trip = 48, Disarm = 49, BullRushAndOverrun = 50, Charge = 51, FightingDefensively = 52, AidAnother = 53, ShieldBash = 54, Feint = 55,
     /// <summary>
     /// A caster needs a spell component pouch, or a divine one a holy symbol, for unpriced components (request 331).
-    /// Off unless chosen: its bit in <see cref="World.PnpOff2Variable"/> is set to play it (<see cref="World.PnpOptIn"/>).
+    /// Played unless left out (request 444: it used to be opt-in, so a save that chose it now has it left out and one that never did has it on).
     /// </summary>
     ComponentPouch = 56,
     /// <summary>Of <see cref="Languages"/>: the fork's own language effects (request 349: war cries, parley, kinship in trade, guessing).</summary>
@@ -138,7 +138,7 @@ public sealed partial class World
     /// A rule that is left out unless chosen: its bit says it is played, the other way round from the rest, so that a
     /// module or a save that never heard of it leaves it out.
     /// </summary>
-    public static bool PnpOptIn(PnpRule rule) => rule is PnpRule.ComponentPouch or PnpRule.PartyCarry or PnpRule.PartyLeadership or PnpRule.KoboldRiteFast or PnpRule.PartyXpFull;
+    public static bool PnpOptIn(PnpRule rule) => rule is PnpRule.PartyCarry or PnpRule.PartyLeadership or PnpRule.KoboldRiteFast or PnpRule.PartyXpFull;
 
     /// <summary>Whether the two words of bits leave that rule out; a number out of range is never left out.</summary>
     public static bool PnpLeftOut(int off, int off2, PnpRule rule, int off3 = 0) => PnpOptIn(rule) != ((int)rule switch

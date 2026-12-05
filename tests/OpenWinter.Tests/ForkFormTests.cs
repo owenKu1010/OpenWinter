@@ -190,4 +190,28 @@ public class ForkFormTests
         Assert.Equal(1, ForkTemplates.Remove(w, pc, "Lycan"));
         Assert.Null(ForkTemplates.FormsOf(w, pc));
     }
+
+    /// <summary>Request 446: a true dragon's Change Shape: it keeps its scores and hit points, and loses claws, breath, flight and speed.</summary>
+    [DataFact]
+    public void ADragonInManShapeKeepsItsScoresAndLosesWhatItCannotUse()
+    {
+        var (f, w, pc) = Setup(); using var fx = f;
+        var src = new OpenWinter.Game.Persistence.MemorySource("forms446");
+        src.Set(OpenWinter.Aurora.Resources.ResKey.Of(ForkForms.Table, OpenWinter.Aurora.Resources.ResType.TwoDA),
+            System.Text.Encoding.UTF8.GetBytes(string.Join("\n", "2DA V2.0", "", "  Label Mode Appearance Size Speed Specials Cast", "0 Man keep 6 3 75 OW_NO_NATURAL;OW_NO_BREATH;OW_NO_FLY ****", "")));
+        w.Resources.AddFirst(src); w.Resources.ClearCaches();
+        pc.Locals.Ints[OpenWinter.Game.Rules.CreatureRules.FlyLocal] = 100;
+        Assert.True(OpenWinter.Game.Rules.CreatureRules.IsFlying(pc));
+        int str = pc.Abilities[0], hp = pc.MaxHitPoints;
+        Assert.Equal(ForkForms.Done, ForkForms.Shift(w, pc, "Man"));
+        Assert.Equal(6, pc.AppearanceType);
+        Assert.Equal(str, pc.Abilities[0]);
+        Assert.Equal(hp, pc.MaxHitPoints);
+        Assert.False(OpenWinter.Game.Rules.CreatureRules.IsFlying(pc));
+        Assert.Equal(OpenWinter.Game.Combat.CombatSystem.BreathCannot, w.System<OpenWinter.Game.Combat.CombatSystem>().Breath(pc, "any"));
+        Assert.Equal(1, Tagged(pc, "Man"));                                     // the slower pace
+        Assert.Equal(ForkForms.Done, ForkForms.Shift(w, pc, ""));
+        Assert.True(OpenWinter.Game.Rules.CreatureRules.IsFlying(pc));
+        Assert.False(pc.Locals.Ints.ContainsKey("OW_NO_FLY"));
+    }
 }

@@ -11,6 +11,7 @@ namespace OpenWinter.Game.Rules;
 /// any polymorph; "keep": no polymorph, the creature keeps its gear and its casting, only the looks and the effects change),
 /// Poly (polymorph.2da row, poly mode), Appearance (appearance.2da row, keep mode, **** keeps it), Size (creature size,
 /// keep mode, **** keeps it), Str Dex Con (ability changes: keep mode adds them as effects; poly mode adds them to the creature's own scores, OW_FORM_ADD with OW_FORM_STR/DEX/CON, over the form's own from polymorph.2da),
+/// Speed (request 446: percent of its normal walking speed, 100 or **** unchanged; a dragon in a man's shape walks slower or faster),
 /// NatAC (natural armour), DR and DRBypass (as fork_template: banded by Hit Dice, "5/silver"), Resist ("Fire:5;Cold:5"),
 /// Feats (the form's feats, ";" between, taken off with the form), Natural (fork_natural rows, row number or Label, ";"
 /// between: natural attacks the form adds), Specials (free text a script reads, kept in OW_FORM_SPECIALS), Cast (text for
@@ -31,6 +32,8 @@ public static class ForkForms
     public const string FormLocal = "OW_FORM", SpecialsLocal = "OW_FORM_SPECIALS", CastLocal = "OW_FORM_CAST",
         GearLocal = "OW_FORM_GEAR", ControlLocal = "OW_FORM_CONTROL", FeatsLocal = "OW_FORM_FEATS",
         AppearanceWasLocal = "OW_FORM_APPEARANCE_WAS", AddedLocal = "OW_FORM_ADDED", SpecialIntsLocal = "OW_FORM_SPECIAL_INTS", SpecialTextsLocal = "OW_FORM_SPECIAL_TEXTS", RuinedLocal = "OW_FORM_RUINED", SizeWasLocal = "OW_FORM_SIZE_WAS";
+    /// <summary>Creature int OW_NO_NATURAL = 1 (a form's Specials, request 446): its own natural weapons (the creature slots) are not used; those a form grants are.</summary>
+    public const string NoNaturalLocal = "OW_NO_NATURAL", NoBreathLocal = "OW_NO_BREATH";
     public const string TagPrefix = "OW_FORM_", GrantPrefix = "form/", ChangeEvent = "OW_ON_FORM";
     /// <summary>What Shift answers.</summary>
     public const int Done = 1, NotApplicable = 0, NoSuchForm = -1, AlreadyIn = -2, NotAllowed = -3, Classic = -5, Skipped = -6;
@@ -174,6 +177,7 @@ public static class ForkForms
                 if (Int(w, row, abilities[a]) is not 0 and var by) want.Add(New(by > 0 ? "ABILITY_INCREASE" : "ABILITY_DECREASE", a, Math.Abs(by)));
         }
         if (Int(w, row, "NatAC") is > 0 and var ac) want.Add(New("AC_INCREASE", ac, NwRules.AcNatural));
+        if (Int(w, row, "Speed") is > 0 and not 100 and var pace) want.Add(New(pace > 100 ? "MOVEMENT_SPEED_INCREASE" : "MOVEMENT_SPEED_DECREASE", Math.Abs(pace - 100)));   // request 446
         // A template's FormDR (the book's innate and acquired differ) replaces the form's own: "5/silver", banded like the form's.
         string drCell = Cell(w, row, "DR"), bypassCell = Cell(w, row, "DRBypass");
         if (ForkTemplates.FormCell(w, c, "FormDR") is { } over)

@@ -875,6 +875,13 @@ public sealed partial class EffectSystem : IWorldSystem
         item.Properties.Add(copy);
         if (durationType == k.Temporary) _tempProperties.Add(item);
         _world.MarkChanged(item);
+        LookChanged(item, copy.Type);
+    }
+
+    /// <summary>A property that shows on the item's model (request 448) was added or taken: the one who wears the item is drawn again.</summary>
+    void LookChanged(Item item, int property)
+    {
+        if (property == ItemFactory.PropertyVisualEffect && _world.Get<Creature>(item.Possessor) is { } wearer && wearer.Equipment.ContainsValue(item)) _world.MarkChanged(wearer);
     }
 
     /// <summary>RemoveItemProperty: the stored property (same instance, or the first with identical fields).</summary>
@@ -885,8 +892,10 @@ public sealed partial class EffectSystem : IWorldSystem
         // A property value that was never added itself (the script kept its own copy) matches by content.
         if (i < 0 && ip.DurationType == 0 && ip.ExpiresAt == 0) i = item.Properties.FindIndex(p => SameProperty(p, ip, ignoreDuration: true));
         if (i < 0) return false;
+        int removedType = item.Properties[i].Type;
         item.Properties.RemoveAt(i);
         _world.MarkChanged(item);
+        LookChanged(item, removedType);
         return true;
     }
 
@@ -975,8 +984,10 @@ public sealed partial class EffectSystem : IWorldSystem
         foreach (var item in _tempProperties.ToList())
         {
             if (item.IsDestroyed) { _tempProperties.Remove(item); continue; }
+            bool lookChanged = item.Properties.Any(p => p.DurationType == k.Temporary && now >= p.ExpiresAt && p.Type == ItemFactory.PropertyVisualEffect);
             int removed = item.Properties.RemoveAll(p => p.DurationType == k.Temporary && now >= p.ExpiresAt);
             if (removed > 0) _world.MarkChanged(item);
+            if (lookChanged) LookChanged(item, ItemFactory.PropertyVisualEffect);
             if (!item.Properties.Any(p => p.DurationType == k.Temporary)) _tempProperties.Remove(item);
         }
 
