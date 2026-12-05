@@ -183,4 +183,26 @@ public class ForkSongTests
         ForkSongs.Start(w, bard, Fascinate);
         Assert.Equal(0, ForkSongs.Songs(w, bard).Last().Linger);                 // not named: its own 0
     }
+
+    [DataFact]
+    public void AFeatCastSongThatHasASpellColumnCountsAsPlayingWithoutSpendingAUse()
+    {
+        // Request 456 item 26: the original bard songs (a spell cast as a feat) are rows too, found by their Spell
+        var (w, bard) = Make();
+        Table(w, ForkSongs.SongTable,
+            "   Label     Pool  Feat  Level Perform Concentrate Rounds Linger Range Refrain Script Spell\n" +
+            "0  Courage   ****  ****  1     3       0           0      5      30    0       ****   411\n" +
+            "1  Other     ****  ****  1     3       0           0      0      30    0       ****   ****");
+        Assert.True(ForkSongs.Performs(w, bard, 999));                         // not a song's spell: nothing happens
+        Assert.Empty(ForkSongs.Songs(w, bard));
+        Assert.True(ForkSongs.Performs(w, bard, 411));
+        Assert.Equal(new[] { 0 }, ForkSongs.Songs(w, bard).Select(x => x.Row));
+        Assert.Equal(5, ForkSongs.Uses(w, bard, ForkSongs.Bardic));              // the feat's own use is the engine's
+        Assert.True(ForkSongs.Performs(w, bard, 411));                           // again: still one song
+        Assert.Single(ForkSongs.Songs(w, bard));
+        ForkSongs.Casting(w, bard);
+        Assert.Empty(ForkSongs.Songs(w, bard));                                  // a spell from a slot ends it as any song
+        bard.Effects.Add(new OpenWinter.Game.Scripting.Effect { Type = OpenWinter.Game.Combat.CombatK.EffectSilence });
+        Assert.False(ForkSongs.Performs(w, bard, 411));                          // a silenced singer can't
+    }
 }
