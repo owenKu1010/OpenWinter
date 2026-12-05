@@ -498,6 +498,15 @@ object OW_PathTrap(object oCreature, location lTarget, int nNth = 0);
 // -3 it doesn't tire (undead, construct) or is dead. Old engine: OW_OLD_ENGINE (0), so test OW_ApiLevel() first.
 int OW_Fatigue(object oCreature, int nLevel = 1);
 
+// A fallen class (tabletop rules; Complete Psionic's fallen divine mind). nFall 1 makes nClass (classes.2da row) fallen on
+// oCreature: its class abilities, powers and power points stop, it takes no more levels, weapon and armor proficiency feats
+// stay; 0 restores it (atonement). Returns 1 done, 2 refused (a fall needs levels in the class), -1 classic rules,
+// -2 not a creature. The script decides when a creature falls (changed deity, broken demands).
+int OW_Fallen(object oCreature, int nClass, int nFall = 1);
+
+// 1 oCreature's nClass is fallen, 2 not, -1 classic rules, -2 not a creature.
+int OW_GetFallen(object oCreature, int nClass);
+
 // 0 fresh, 1 fatigued, 2 exhausted, whatever it is from (heat, thirst, PRC's effects too); -1 classic rules, -2 not a creature.
 int OW_GetFatigue(object oCreature);
 
@@ -3057,6 +3066,23 @@ int OW_Fatigue(object oCreature, int nLevel = 1)
     NWNXPushObject(oCreature);
     NWNXPushInt(nLevel);
     NWNXCall("NWNX_OpenWinter", "Fatigue");
+    return NWNXPopInt();
+}
+
+int OW_Fallen(object oCreature, int nClass, int nFall = 1)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nClass);
+    NWNXPushInt(nFall);
+    NWNXCall("NWNX_OpenWinter", "Fallen");
+    return NWNXPopInt();
+}
+
+int OW_GetFallen(object oCreature, int nClass)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nClass);
+    NWNXCall("NWNX_OpenWinter", "FallenOf");
     return NWNXPopInt();
 }
 
