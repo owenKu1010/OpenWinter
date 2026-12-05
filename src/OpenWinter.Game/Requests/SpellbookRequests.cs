@@ -287,8 +287,8 @@ public static class SpellbookRequests
     {
         if (level < 1) yield break;
         foreach (var d in new[] { cc.Domain1, cc.Domain2 }.Concat(Progression.ForkVariantEffects.ExtraDomains(w, c, cc.Class)))   // 416 (9) / 393: a variant's domain
-            foreach (int spell in ForkDomainSpells.Family(w, ForkDomainSpells.Spell(w, d, level)))   // 466: a master's sub-spells with it
-                if (spell >= 0 && SpellTable.Exists(w, spell)) yield return spell;
+            if (ForkDomainSpells.Spell(w, d, level) is int spell and >= 0 && SpellTable.Exists(w, spell))
+                yield return spell;
     }
 
     /// <summary>

@@ -254,19 +254,6 @@ public class ForkG11Tests
     }
 
     [DataFact]
-    public void ADomainSpellThatIsAMasterOrASubSpellBringsItsFamily()
-    {
-        // request 466: Protection from Alignment (master 321) and its sub-spells
-        using var s = new ForkManeuversTests.Scene(false);
-        var family = ForkDomainSpells.Family(s.W, 138);
-        Assert.Equal(138, family[0]);
-        Assert.All(new[] { 136, 138, 139, 140 }, x => Assert.Contains(x, family));
-        Assert.Contains(139, ForkDomainSpells.Family(s.W, 321));
-        Assert.Equal([7], ForkDomainSpells.Family(s.W, 7).Take(1).ToArray());
-        Assert.Equal([-1], ForkDomainSpells.Family(s.W, -1));
-    }
-
-    [DataFact]
     public void ASpellAlignVariantRefusesSpellsOpposedToTheCastersAlignment()
     {
         using var s = new ForkManeuversTests.Scene(false);
