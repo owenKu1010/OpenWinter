@@ -46,3 +46,18 @@ public class ForkCcohMiscTests
         Assert.False(ForkCcohMisc.AutoIdentify(w, b));
     }
 }
+
+/// <summary>Request 198: what a level is expected to give in hit points, for the class planner.</summary>
+public class ExpectedHitPointsTests
+{
+    [DataFact]
+    public void TheFullDieUpToTheMaxLevelThenTheMiddleOfWhatIsRolled()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var w = f.Server.World;
+        Assert.Equal(8, OpenWinter.Game.Progression.LevelApplier.ExpectedHitPoints(w, 1, 8));
+        Assert.Equal(0, OpenWinter.Game.Progression.LevelApplier.ExpectedHitPoints(w, 5, 0));
+        int high = OpenWinter.Game.Progression.LevelApplier.ExpectedHitPoints(w, 30, 8);   // rolls 4 to 8 once past the max-HP levels
+        Assert.Equal(6, high);
+    }
+}
