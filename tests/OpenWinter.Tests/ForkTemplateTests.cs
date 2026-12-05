@@ -51,6 +51,7 @@ public class ForkTemplateTests
         Assert.Equal("Celestial", pc.Locals.Strings[ForkTemplates.ListLocal]);
         // Str +4, natural armour, DR 5/magic, fire and cold 10, disease, SR 5 + 1 per Hit Die
         Assert.Equal(7, Tagged(pc, "Celestial"));
+        Assert.Equal(4, ForkTemplates.AbilityBonus(w, pc, NwRules.AbilityStr));   // the sheet counts it as the character's own (white)
         var k = EffectConstants.Of(w);
         var sr = pc.Effects.Single(e => e.Tag == "OW_TEMPLATE_CELESTIAL" && e.Type == k["EFFECT_TYPE_SPELL_RESISTANCE_INCREASE"]);
         Assert.Equal(5 + Math.Max(1, pc.TotalLevel), sr.Ints[0]);
@@ -73,6 +74,7 @@ public class ForkTemplateTests
 
         Assert.Equal(1, ForkTemplates.Remove(w, pc, "Celestial"));
         Assert.Equal(0, Tagged(pc, "Celestial"));
+        Assert.Equal(0, ForkTemplates.AbilityBonus(w, pc, NwRules.AbilityStr));
         Assert.DoesNotContain(Darkvision, pc.Feats);
         Assert.Contains(Alertness, pc.Feats);
         Assert.Equal(ownType, pc.Locals.Ints.GetValueOrDefault(ForkCreatureType.Local));

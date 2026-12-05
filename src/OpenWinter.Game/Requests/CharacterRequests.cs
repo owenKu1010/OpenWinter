@@ -84,7 +84,7 @@ public static class CharacterRequests
             {
                 name = AbilityNames[i],
                 @base = CreatureRules.AbilityScore(w, c, i, baseOnly: true),
-                plain = CreatureRules.AbilityScore(w, c, i, baseOnly: true) + CreatureRules.SkinAbility(w, c, i),   // what shows white
+                plain = CreatureRules.AbilityScore(w, c, i, baseOnly: true) + CreatureRules.SkinAbility(w, c, i) + Rules.ForkTemplates.AbilityBonus(w, c, i),   // what shows white (the skin, and the templates)
                 score = CreatureRules.AbilityScore(w, c, i),
                 mod = CreatureRules.AbilityModifier(w, c, i),
             }).ToArray(),
