@@ -19,6 +19,7 @@
 
 | ApiLevel | 内容 |
 |---|---|
+| 79 | 需求 456 第 19–34 项盘点：新函数 `OpenWinter.GrappleCheck`（31）、`OpenWinter.InWater`（21）；物品整数 `OW_NATURAL_TOUCH`（33，武器按接触攻击打）；其余项的答复见需求 456 状态 |
 | 78 | 需求 96 后半（神祇给领域）：`fork_deitydomain.2da`（Deity＝角色上的神祇名，别名用 `\|` 隔开，不分大小写；Domain＝领域号；一行一个领域）。表里有该神祇就只给这些领域：建角、升级选领域、套装自动补全两个都要在里面，种族的 Must 领域也要在里面（不然报错）；表没列的神祇或没神祇＝不限。PnP。建角静态数据多一个 `deityDomains`（神祇名→领域号数组，给客户端筛选）。 |
 | 77 | 需求 459 第 3 批（骑乘窗）：客户端请求 `mount` {target, mount}（玩家自己或自己的随从骑到身边大一号的生物上）、`dismount` {target}、`mount-info` {target}；回通知 `mount`（主体＝target，数据 {target, mount, result, rider}）。result＝`ForkMountSystem` 的代码：1 上了、0 经典规则（原版马菜单管）、−1 不行、−2 不够大、−3 不在身边、−4 区域不许、−5 被脚本拒；另 10＝target 不是玩家自己的、11＝没有这个坐骑、2＝下来了。只 PnP。看随从背包：已有，`associate-command` 的 `command`＝ASSOCIATE_COMMAND_INVENTORY。 |
 | 76 | 需求 461 的 1、2、5、6（选填栏，旧资料照读）：① `fork_monclass` 的 `Regen`（该职业等级给的每轮再生点数，由 `ForkFeatGifts.Sync` 每秒一次维持一个带标签的 REGENERATE 效果；表有行就跑，不用 fork_feat_gift 有行）；② `classes.2da` 的 `ForkClassicBonusFeats`（经典规则下读这张奖励专长表代替 `BonusFeatsTable`，Get2DAString 同；书上规则照 `BonusFeatsTable`／`ForkPnpBonusFeats`）；⑤ 被附身者：宿主有对抗附身的加值（抵抗附身专长、fork_class_magic POSSESSION 行、`OW_POSSESSION_SAVE`）时，每轮对附身当时的 DC（记在宿主的 `OW_POSSESSION_DC`）做一次意志豁免，加上该加值，成功就赶出附身者；⑥ `fork_feataction` 的 `Bands`（`Move@14;Swift@18`：从 `Class` 那个职业的这个等级起改用这个动作，`Class` 空＝总等级）、`fork_casttime` 的 `Class`／`MinLevel`／`MaxLevel`（Feat 行只对该职业等级范围内的施放者算，所以「1 小时」可以只到 13 级）。另：需求 118 的星质茧在 PnP 下被打时 AC＝10＋体型修正−5−2（无生命物体）。 |
@@ -222,6 +223,8 @@
 | `OpenWinter.Madness` | 读的生物、豁免难度（0＝19）、来源物件 | 1 中了疯狂诅咒，0 豁免过了、已被诅咒或经典规则。卷匣魔像的卷轴（需求 438，煽动疯狂）：不过意志检定就立刻失去 1 点智力，之后每周再 1 点、不会恢复，智力 0 死亡；遗骸上的物品或放置物的脚本来调它|
 | `OpenWinter.MadnessCure` | 生物 | 1 解除了疯狂诅咒（有限祈愿术的脚本来调）|
 | `OpenWinter.FreeAttack` | 攻击者、目标 | 1 命中、0 没中、−1 没打成（经典规则、够不着、已死）。用主手武器全加值打一次近战，不占动作、不用掉本轮的借机攻击次数、也不引发借机（需求 451，圣念者的审判）
+| `OpenWinter.GrappleCheck` | 甲、乙、甲的额外加值 | 对抗擒抱检定（需求 456 第 31 项，PnP）：甲掷擒抱加值（基本攻击、力量、体型、专长、fork_grapplemod、OW_GRAPPLE_BONUS）加额外加值，乙掷被攻击一方的加值；平手比加值，再平重掷。1 甲赢、0 乙赢、−1 经典规则或没有生物。ow_inc 的 `OW_GrappleCheck` |
+| `OpenWinter.InWater` | 生物 | 1＝在游泳或站在水面（surfacemat 的 IsWater，不含飞行），0 不在，−1 没有生物（需求 456 第 21 项）。ow_inc 的 `OW_InWater` |
 | `OpenWinter.Shapechange` | 生物、外观行、生物蓝图 resref（空＝用外观行）、最多生命骰（0＝不限）、秒数（0＝直到结束或休息）、只限植物 | 0 成功、1 经典规则、2 没这个形态、3 生命骰太多、4 不在 fork_plantforms 里、5 在 fork_form 形态中、6 已是这个样子。任意变身（需求 455，只 PnP）：只换外观与体型，属性、生命值、装备、灵能与法术都留着，所以还能显能；fork_form 的形态或休息会结束它|
 | `OpenWinter.ShapechangeEnd` | 生物 | 1 还回了自己的样子，0 本来就没变 |
 | `OpenWinter.ShapechangePlants` | （无） | fork_plantforms 有几个较小植物形态 |
@@ -2694,6 +2697,8 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 `OW_ENERGY_CHOICE`（生物整数：驱散能量治疗所选的能量，fork_energyheal 的 Type 空时读它，`ForkEnergyHeal`）
 `OW_POSSESSION_DC`（生物：附身开始时存下的豁免难度，`ForkPossession`）
 `OW_SYNERGY_SITUATION`（生物字符串：做检定的脚本设、清，fork_synergy 的 Situation 栏读它，`ForkFavored`）
+
+`OW_NATURAL_TOUCH`（物品整数：≠0＝这件武器（含天生武器）按接触攻击打，PnP，需求 456 第 33 项，`ForkTouchWeapon`）
 
 `OW_NO_AIR_UNTIL`（生物整数：NoAir 函数给的“没有空气”到世界时钟第几秒为止；到期自己清） `OW_NULLFIELD_WINKED`（生物字符串：在失效场里暂时消失的召唤生物要回到的地方） `OW_NULLFIELD_SHAPE_HP`（生物整数：变形被失效场暂停时，形体剩下的额外生命值，恢复时用回这个数，接口 321） `OW_SR_VERSUS`（效果第四个字符串的前缀：条件法术抗力的描述子位元）
 `OW_CRY_FROM` `OW_CRY_AT` `OW_CRY_SAVE`（生物：听懂了哪些敌人的战吼、什么时候、豁免加值还在不在） `OW_CRIED_AT`（生物：这一边上次喊战吼的时间） `OW_PARLEY_TRIED`（生物：谁试过对它喊话停战） `OW_LANG_GUESS_`（生物整数前缀 `OW_LANG_GUESS_<语言>_<说话者标签>`：猜语言的结果） `OW_READ_`（生物整数前缀 `OW_READ_<语言>_<物件标签>`：解读文字的结果，−1 看出了大意，否则是失败时的等级＋1）

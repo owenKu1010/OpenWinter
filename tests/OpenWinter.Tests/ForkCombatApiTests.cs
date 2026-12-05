@@ -1368,6 +1368,21 @@ public class ForkCombatApiTests
     }
 
     [DataFact]
+    public void AScriptedGrappleCheckIsWonByTheSideWithTheBigModifierAndNeedsTheTabletopRules()
+    {
+        using var s = ForkManeuversTests.Grapples();
+        var foe = s.Foe(1.2f, 0);
+        int wins = 0;
+        for (int i = 0; i < 40; i++) wins += s.Combat.GrappleCheck(s.Pc, foe, 100);
+        Assert.Equal(40, wins);                                                       // +100 can't lose
+        for (int i = 0; i < 40; i++) wins += s.Combat.GrappleCheck(s.Pc, foe, -100);
+        Assert.Equal(40, wins);                                                       // -100 can't win
+        Assert.False(SavantFormProbe(s, s.Pc));                                       // no water here
+    }
+
+    static bool SavantFormProbe(Scene s, Creature c) => OpenWinter.Game.Combat.SavantForm.InWater(s.W, c);
+
+    [DataFact]
     public void TheMountRequestsPutTheCharacterOnAMountAndTakeItOff()
     {
         using var s = new Scene();
