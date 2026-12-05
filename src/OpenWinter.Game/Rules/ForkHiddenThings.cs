@@ -13,7 +13,7 @@ namespace OpenWinter.Game.Rules;
 /// it (<c>OpenWinter.SecretFound</c>, a detect spell), <see cref="FoundLocal"/> is set and every player sees it from then
 /// on; the local is saved with the object. DMs always see it. Both rule sets.
 /// </summary>
-public sealed class ForkSecret : IWorldSystem
+public sealed class ForkHiddenThings : IWorldSystem
 {
     public const string DcLocal = "OW_SECRET", FoundLocal = "OW_SECRET_FOUND";
     const float Every = 2f;
@@ -25,7 +25,7 @@ public sealed class ForkSecret : IWorldSystem
     readonly Dictionary<(uint Creature, uint Object), double> _next = new();
     float _wait;
 
-    public ForkSecret(World world) => _world = world;
+    public ForkHiddenThings(World world) => _world = world;
 
     static bool Eligible(GameObject o) => o is Door or Placeable;
 
@@ -89,7 +89,7 @@ public sealed class ForkSecret : IWorldSystem
     static void MarkCall(Nwnx.NwnxCall n)
     {
         int dc = n.PopInt();
-        n.Push(n.PopObject<GameObject>() is { } o && n.World.System<ForkSecret>().Mark(o, dc) ? 1 : -1);
+        n.Push(n.PopObject<GameObject>() is { } o && n.World.System<ForkHiddenThings>().Mark(o, dc) ? 1 : -1);
     }
 
     /// <summary>SecretFound (push the secret object, the creature that found it or the invalid object; pops 1 newly found, 2 already, -1 not a secret object).</summary>
@@ -97,7 +97,7 @@ public sealed class ForkSecret : IWorldSystem
     static void FoundCall(Nwnx.NwnxCall n)
     {
         var by = n.PopObject<Creature>();
-        n.Push(n.PopObject<GameObject>() is { } o ? n.World.System<ForkSecret>().Found(o, by) : -1);
+        n.Push(n.PopObject<GameObject>() is { } o ? n.World.System<ForkHiddenThings>().Found(o, by) : -1);
     }
 
     /// <summary>SecretKnown (push the object; pops 1 found or not secret at all, 2 still hidden).</summary>

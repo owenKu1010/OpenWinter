@@ -263,7 +263,7 @@ public class Request417Tests
     public void ASecretObjectIsHiddenUntilFound()
     {
         var (w, area, _) = Make();
-        var rule = w.System<ForkSecret>();
+        var rule = w.System<ForkHiddenThings>();
         var door = new Door();
         w.Register(door);
         w.AddToArea(door, area, new Vector3(15, 10, 0), 0);
@@ -271,10 +271,10 @@ public class Request417Tests
         w.Register(plain);
         w.AddToArea(plain, area, new Vector3(40, 10, 0), 0);
 
-        Assert.False(ForkSecret.IsHidden(door));
+        Assert.False(ForkHiddenThings.IsHidden(door));
         Assert.Equal(-1, rule.Found(door, null));                   // not a secret one
         Assert.True(rule.Mark(door, 20));
-        Assert.True(ForkSecret.IsHidden(door));
+        Assert.True(ForkHiddenThings.IsHidden(door));
         Assert.False(rule.Mark(new Creature(), 20));
 
         // Searching: the party's people near it roll; far ones and others don't.
@@ -282,27 +282,27 @@ public class Request417Tests
         var far = Person(w, area, new(40, 10, 0), FactionTable.PlayerFaction);
         var rolls = new List<(uint, int)>();
         bool pass = false;
-        ForkSecret.Check = (c, dc) => { rolls.Add((c.Id, dc)); return pass; };
+        ForkHiddenThings.Check = (c, dc) => { rolls.Add((c.Id, dc)); return pass; };
         try
         {
             rule.Step(3f);
-            Assert.True(ForkSecret.IsHidden(door));                 // rolled, failed
+            Assert.True(ForkHiddenThings.IsHidden(door));                 // rolled, failed
             Assert.Equal(new[] { (finder.Id, 20) }, rolls);
             rule.Step(3f);
             Assert.Single(rolls);                                   // not again within a round
             pass = true;
             w.Step(7f);                                             // the round is over
             rule.Step(3f);
-            Assert.False(ForkSecret.IsHidden(door));
+            Assert.False(ForkHiddenThings.IsHidden(door));
         }
-        finally { ForkSecret.Check = null; }
-        Assert.Equal(1, door.Locals.Ints[ForkSecret.FoundLocal]);
+        finally { ForkHiddenThings.Check = null; }
+        Assert.Equal(1, door.Locals.Ints[ForkHiddenThings.FoundLocal]);
         Assert.Equal(2, rule.Found(door, finder));
         Assert.DoesNotContain(rolls, r => r.Item1 == far.Id);
 
         Assert.True(rule.Mark(door, 0));                            // plain again
-        Assert.False(door.Locals.Ints.ContainsKey(ForkSecret.DcLocal));
-        Assert.False(ForkSecret.IsHidden(door));
+        Assert.False(door.Locals.Ints.ContainsKey(ForkHiddenThings.DcLocal));
+        Assert.False(ForkHiddenThings.IsHidden(door));
         Assert.True(rule.Mark(plain, 25));
         Assert.Equal(1, rule.Found(plain, null));
     }
@@ -317,9 +317,9 @@ public class Request417Tests
         w.Register(door);
         w.AddToArea(door, pc.Area!, pc.Position + new Vector3(30, 0, 0), 0);
         Assert.True(OpenWinter.Game.GameServer.Perceives(w, pc, door));
-        w.System<ForkSecret>().Mark(door, 30);
+        w.System<ForkHiddenThings>().Mark(door, 30);
         Assert.False(OpenWinter.Game.GameServer.Perceives(w, pc, door));
-        w.System<ForkSecret>().Found(door, pc);
+        w.System<ForkHiddenThings>().Found(door, pc);
         Assert.True(OpenWinter.Game.GameServer.Perceives(w, pc, door));
     }
 
@@ -327,7 +327,7 @@ public class Request417Tests
     public void HiddenFromClientsGivesReasonBits()
     {
         var (w, area, _) = Make();
-        var rule = w.System<ForkSecret>();
+        var rule = w.System<ForkHiddenThings>();
         var door = new Door();
         w.Register(door);
         w.AddToArea(door, area, new Vector3(15, 10, 0), 0);
@@ -335,19 +335,19 @@ public class Request417Tests
         w.Register(plc);
         w.AddToArea(plc, area, new Vector3(40, 10, 0), 0);
 
-        Assert.Equal(0, ForkSecret.HiddenBits(w, door));
+        Assert.Equal(0, ForkHiddenThings.HiddenBits(w, door));
         plc.Appearance = 479;                                        // placeables.2da: InvisObj
-        Assert.Equal(ForkSecret.ByAppearance, ForkSecret.HiddenBits(w, plc));
+        Assert.Equal(ForkHiddenThings.ByAppearance, ForkHiddenThings.HiddenBits(w, plc));
         plc.Appearance = 15107;                                      // a light with no model is still drawn
-        Assert.Equal(0, ForkSecret.HiddenBits(w, plc));
+        Assert.Equal(0, ForkHiddenThings.HiddenBits(w, plc));
         rule.Mark(door, 20);
-        Assert.Equal(ForkSecret.BySecret, ForkSecret.HiddenBits(w, door));
+        Assert.Equal(ForkHiddenThings.BySecret, ForkHiddenThings.HiddenBits(w, door));
         w.System<OpenWinter.Game.Players.VisibilityOverrides>().Set(GameObject.InvalidId, door.Id, OpenWinter.Game.Players.VisibilityOverrides.HiddenAlways);
-        Assert.Equal(ForkSecret.BySecret | ForkSecret.ByScript, ForkSecret.HiddenBits(w, door));
+        Assert.Equal(ForkHiddenThings.BySecret | ForkHiddenThings.ByScript, ForkHiddenThings.HiddenBits(w, door));
         rule.Found(door, null);
-        Assert.Equal(ForkSecret.ByScript, ForkSecret.HiddenBits(w, door));
+        Assert.Equal(ForkHiddenThings.ByScript, ForkHiddenThings.HiddenBits(w, door));
         w.System<OpenWinter.Game.Players.VisibilityOverrides>().Set(GameObject.InvalidId, door.Id, OpenWinter.Game.Players.VisibilityOverrides.AlwaysVisible);
-        Assert.Equal(0, ForkSecret.HiddenBits(w, door));
+        Assert.Equal(0, ForkHiddenThings.HiddenBits(w, door));
     }
 
     // ------------------------------------------------------------------ 12, 13: notifications
