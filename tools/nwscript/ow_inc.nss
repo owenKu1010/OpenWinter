@@ -1605,8 +1605,9 @@ int OW_TakeOverConcentration(object oTaker, object oFrom)
 // ---------------------------------------------------------------- a copy of a spell (接口 259)
 // oCaster casts nSpell once at nCasterLevel, at once and for nothing: no slot, no power points, nothing known, no casting
 // time. Aimed at oTarget, or at lTarget when oTarget is OBJECT_INVALID. Save DC: 10 + nSpellLevel (-1: the spell's level
-// in nClass's list, else innate) + nClass's casting ability (CLASS_TYPE_INVALID: Charisma). 1 cast, 0 not.
-int OW_CastAs(object oCaster, int nSpell, object oTarget, location lTarget, int nCasterLevel, int nClass = CLASS_TYPE_INVALID, int nSpellLevel = -1)
+// in nClass's list, else innate) + nClass's casting ability (CLASS_TYPE_INVALID: Charisma). nDC above 0 is the save DC instead;
+// fSeconds above 0 cuts every timed effect the copy makes (the spell's own) short at that many seconds. 1 cast, 0 not.
+int OW_CastAs(object oCaster, int nSpell, object oTarget, location lTarget, int nCasterLevel, int nClass = CLASS_TYPE_INVALID, int nSpellLevel = -1, int nDC = 0, float fSeconds = 0.0)
 {
     NWNXPushObject(oCaster);
     NWNXPushInt(nSpell);
@@ -1615,6 +1616,8 @@ int OW_CastAs(object oCaster, int nSpell, object oTarget, location lTarget, int 
     NWNXPushInt(nCasterLevel);
     NWNXPushInt(nClass);
     NWNXPushInt(nSpellLevel);
+    NWNXPushInt(nDC);
+    NWNXPushFloat(fSeconds);
     NWNXCall("NWNX_OpenWinter", "CastAs");
     return NWNXPopInt();
 }
@@ -6374,5 +6377,16 @@ int OW_MessageLinked(object oCreature)
 {
     NWNXPushObject(oCreature);
     NWNXCall("NWNX_OpenWinter", "MessageLinked");
+    return NWNXPopInt();
+}
+
+// Request 456 item 28: the save DC of the spell cast that made oEffect (an effect read with GetFirstEffect or made in the spell's
+// own script), or -1 when it did not come from a cast or the cast is not known. A script that wants to let the creature save again
+// (a fear it shakes off, Song of Hope) saves against this with WillSave(...SAVING_THROW_TYPE_FEAR) and removes the effect.
+// ApiLevel 92.
+int OW_EffectSaveDC(effect eEffect)
+{
+    NWNXPushEffect(eEffect);
+    NWNXCall("NWNX_OpenWinter", "EffectSaveDC");
     return NWNXPopInt();
 }

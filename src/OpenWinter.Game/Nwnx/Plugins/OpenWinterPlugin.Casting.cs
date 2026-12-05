@@ -389,18 +389,19 @@ public static partial class OpenWinterPlugin
     }
     /// <summary>
     /// CastAs (push the caster, spell, target object (invalid: the location), location, caster level, class (-1: none),
-    /// spell level (-1: the class list's, else innate); pops 1 when it goes off): a copy of the spell, cast at once for
+    /// spell level (-1: the class list's, else innate), save DC (0 or less: the usual one), seconds (0 or less: the spell's own); pops 1 when it goes off): a copy of the spell, cast at once for
     /// nothing (Rules.ForkCastAs, 接口 259).
     /// </summary>
     [NwnxFunc("OpenWinter", "CastAs")]
     static void CastAs(NwnxCall n)
     {
-        int level = n.PopInt(), cls = n.PopInt(), cl = n.PopInt();
+        float seconds = n.PopFloat();
+        int dc = n.PopInt(), level = n.PopInt(), cls = n.PopInt(), cl = n.PopInt();
         var at = n.PopLocation();
         var target = n.PopObject();
         int spell = n.PopInt();
         var caster = n.PopObject();
-        n.Push(caster != null && Rules.ForkCastAs.Cast(n.World, caster, spell, target is Areas.Area ? null : target, at, cl, cls, level) ? 1 : 0);
+        n.Push(caster != null && Rules.ForkCastAs.Cast(n.World, caster, spell, target is Areas.Area ? null : target, at, cl, cls, level, dc, seconds) ? 1 : 0);
     }
 
     /// <summary>
@@ -874,4 +875,8 @@ public static partial class OpenWinterPlugin
         var list = n.PopObject() is Areas.Area area ? Rules.ForkAuras.Between(area, from, to, tag) : new();
         n.PushObject(index >= 0 && index < list.Count ? list[index].Id : GameObject.InvalidId);
     }
+
+    /// <summary>EffectSaveDC (push the effect; pops the save DC of the spell cast that made it, -1 when it did not come from a cast or the cast is not known): request 456 item 28.</summary>
+    [NwnxFunc("OpenWinter", "EffectSaveDC")]
+    static void EffectSaveDC(NwnxCall n) => n.Push(n.PopEffect() is { SpellCast: { } cast } ? cast.SaveDC : -1);
 }
