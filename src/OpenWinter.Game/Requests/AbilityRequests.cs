@@ -407,6 +407,47 @@ public static class AbilityRequests
     }
 
     /// <summary>
+    /// "hench-do" { target (the player's own associate), action, object }: orders the associate to do something to a named object
+    /// (request 459 batch 3): attack, openlock, disarm (the Disable Trap skill), heal (the Heal skill, with its healer's kit if it
+    /// carries one). Answers "hench-do" { target, action, object, result }: 1 ordered, 0 refused (not the player's own, no such
+    /// object, not something it may do to it), -1 an action not made yet.
+    /// </summary>
+    [ClientRequest("hench-do")]
+    static void HenchDo(Request r)
+    {
+        var w = r.World;
+        string action = r.Str("action");
+        var who = r.Obj<Creature>("target");
+        var on = w.Get(r.Id("object"));
+        int result = 0;
+        if (who != null && who.Master == r.Player.Id && who.AssociateType != 0 && !who.IsDestroyed && who.Area != null && !who.IsDead && who.Commandable
+            && on != null && on != who && on.Area == who.Area)
+        {
+            switch (action)
+            {
+                case "attack":
+                    if (on is not (Creature or Door or Placeable) || w.RefusesPvp(who, on)) break;
+                    ActionQueues.Clear(w, who);
+                    who.Actions.Add(new AttackAction { Target = on.Id });
+                    w.System<CombatSystem>().Attack(who, on);
+                    result = 1;
+                    break;
+                case "openlock" or "disarm" or "heal":
+                    int skill = action == "openlock" ? SkillIds.OpenLock : action == "disarm" ? SkillIds.DisableTrap : SkillIds.Heal;
+                    if (!ActiveSkillsOf(w).TryGetValue(skill, out var info) || !CreatureRules.HasSkill(w, who, skill) || !Accepts(info.Targets, on, who)) break;
+                    var kit = skill == SkillIds.Heal ? FirstWith(w, who, SkillIds.IpHealersKit) : skill == SkillIds.OpenLock ? FirstWith(w, who, SkillIds.IpThievesTools) : null;
+                    ActionQueues.EnqueuePlayerTask(w, who, new UseSkillAction { Skill = skill, ItemId = kit?.Id ?? GameObject.InvalidId, Target = on.Id, Range = UseSkillAction.RangeFor(skill) });
+                    result = 1;
+                    break;
+                default:
+                    result = -1;
+                    break;
+            }
+        }
+        if (who != null) w.Output?.Notify("hench-do", who, new { target = who.Id, action, @object = on?.Id ?? GameObject.InvalidId, result }, r.Player);
+    }
+
+    /// <summary>
     /// Turns an action mode on or off for a player (the radial's and action bar's mode toggles): only modes the
     /// creature qualifies for; combat modes exclude each other. Clients are told with an "action-mode" notify.
     /// </summary>

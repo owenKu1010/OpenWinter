@@ -1404,6 +1404,25 @@ public class ForkCombatApiTests
     }
 
     [DataFact]
+    public void AHenchmanIsOrderedToAttackANamedFoeOnlyByItsOwnMaster()
+    {
+        using var s = new Scene();
+        var hench = s.Spawn(1f, 0);
+        var other = s.Spawn(-1f, 0);
+        var foe = s.Spawn(3f, 0);
+        hench.Master = s.Pc.Id; hench.AssociateType = 2;
+        string Ask(Creature who, string action, Creature on)
+        {
+            OpenWinter.Game.Requests.ClientRequests.Handle(s.W, s.Pc, "hench-do", System.Text.Json.JsonSerializer.Serialize(new { target = who.Id, action, @object = on.Id }));
+            return action;
+        }
+        Ask(other, "attack", foe);
+        Assert.DoesNotContain(other.Actions.ToList(), x => x is AttackAction);              // not the player's own
+        Ask(hench, "attack", foe);
+        Assert.Contains(hench.Actions.ToList(), x => x is AttackAction at && at.Target == foe.Id);
+    }
+
+    [DataFact]
     public void TheMountRequestsPutTheCharacterOnAMountAndTakeItOff()
     {
         using var s = new Scene();
