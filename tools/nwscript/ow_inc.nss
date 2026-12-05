@@ -620,6 +620,23 @@ int OW_HoistMove(object oCreature, location lAt);
 // counts), -1 when it was not hoisted.
 int OW_HoistDrop(object oCreature);
 
+// 415 item 6 (Command Plants, second use). Makes a plant act for fSeconds as a creature oMaster commands (a dominated
+// associate: follow, attack, guard), and a plant again when the time is up. oPlant is a plant creature or a plant
+// placeable (OW_IsPlantObject); a placeable becomes a creature made from sCreature (its blueprint: pick by the plant's
+// size) and stands again where that creature is. fLeash: metres a rooted plant may stray from where it stood (0 = free);
+// nMaxHD: refuses a creature with more hit dice (0 = no limit). Returns OW_YES (the creature is in oAnimated, which is
+// oPlant itself for a creature), 2 not a plant, -1 bad object or master, -3 too many HD, -4 no blueprint, -6 already
+// someone's, OW_OLD_ENGINE. A dead plant stays dead.
+int OW_AnimatePlant(object oPlant, float fSeconds, object oMaster, string sCreature = "", float fLeash = 0.0, int nMaxHD = 0);
+// The creature the last OW_AnimatePlant made or took; OBJECT_INVALID when it failed.
+object OW_AnimatedPlant();
+// Back to a plant now. OW_YES, OW_NO it was not animated.
+int OW_PlantRest(object oAnimated);
+// Seconds oAnimated stays animated; 0.0 when it isn't.
+float OW_PlantLeft(object oAnimated);
+// OW_YES a plant creature, or a placeable shaped like a plant (or marked with the int OW_PLANT); OW_NO not.
+int OW_IsPlantObject(object oObject);
+
 // 417 item 11. Makes a door or placeable a secret one behind Search DC nDC: players' clients are not told of it until one
 // of them finds it (the trap search), but it stays where it is. nDC 0 makes it plain. 1 done, -1 not a door or placeable.
 int OW_SecretMark(object oObject, int nDC);
@@ -3379,6 +3396,48 @@ int OW_HoistDrop(object oCreature)
 {
     NWNXPushObject(oCreature);
     NWNXCall("NWNX_OpenWinter", "HoistDrop");
+    return NWNXPopInt();
+}
+
+object OW_gAnimatedPlant = OBJECT_INVALID;
+
+int OW_AnimatePlant(object oPlant, float fSeconds, object oMaster, string sCreature = "", float fLeash = 0.0, int nMaxHD = 0)
+{
+    NWNXPushObject(oPlant);
+    NWNXPushFloat(fSeconds);
+    NWNXPushObject(oMaster);
+    NWNXPushString(sCreature);
+    NWNXPushFloat(fLeash);
+    NWNXPushInt(nMaxHD);
+    NWNXCall("NWNX_OpenWinter", "AnimatePlant");
+    int nStatus = NWNXPopInt();
+    OW_gAnimatedPlant = NWNXPopObject();
+    return nStatus;
+}
+
+object OW_AnimatedPlant()
+{
+    return OW_gAnimatedPlant;
+}
+
+int OW_PlantRest(object oAnimated)
+{
+    NWNXPushObject(oAnimated);
+    NWNXCall("NWNX_OpenWinter", "PlantRest");
+    return NWNXPopInt();
+}
+
+float OW_PlantLeft(object oAnimated)
+{
+    NWNXPushObject(oAnimated);
+    NWNXCall("NWNX_OpenWinter", "PlantLeft");
+    return NWNXPopFloat();
+}
+
+int OW_IsPlantObject(object oObject)
+{
+    NWNXPushObject(oObject);
+    NWNXCall("NWNX_OpenWinter", "IsPlantObject");
     return NWNXPopInt();
 }
 

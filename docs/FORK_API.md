@@ -19,6 +19,7 @@
 
 | ApiLevel | 内容 |
 |---|---|
+| 17 | 需求 415 第 6 项：`AnimatePlant`、`PlantRest`、`PlantLeft`、`IsPlantObject`（号令植物第二用法：普通植物与植物生物暂时受施法者指挥） |
 | 15 | 需求 417（415 补第 7–13 项）：`WallHidden`、`WallBreakers`、`WallBreakBy`、`WallWeakness`（无形墙、被特定法术破的墙、怕某种伤害的墙）；`EffectMissOnce`（一次未命中）；`Hoist`、`HoistMove`、`HoistDrop`（吊起、搬运、摔下）；`SecretMark`、`SecretFound`、`SecretKnown`（暗门与隐藏物件）；`Illusion`、`IllusionEnd`；通知 `viewpoint`（第二视点）、`illusion`、`illusion-end` |
 | 14 | 真龙的碾压与扫尾：`BigAttack`；`fork_bigattack`（需求 409）；`fork_natural` 增 Dice7、StrHalves、Grab 栏；`fork_dragon` 增 Appearance、Scale 栏（真龙外观与缩放随年龄段，需求 410） |
 | 13 | 地形记号与异地发声：`TerrainMark`、`TerrainRevert`、`TerrainForget`、`SpeakFrom`（龙法术，需求 415）；通知 `rules-info`、`speech-at`（需求 414、415） |
@@ -207,6 +208,10 @@
 | `OpenWinter.Hoist` | 生物、离地尺数（浮点） | 1 吊起了；-1 不是活的生物；-2 它自己会飞。需求 417 第 10 项（反重力、奥提路克念动球）：用它的飞行高度把生物吊在空中（局部整数 OW_FLY），定住它是法术自己的定身效果。0 尺等于放下（同 HoistDrop）。ow_inc 的 `OW_Hoist`，见“吊起与坠落” |
 | `OpenWinter.HoistMove` | 生物、位置 | 1 移了，高度不变；-1 不是生物；-2 位置在别的区域；-3 那里没地方站。ow_inc 的 `OW_HoistMove` |
 | `OpenWinter.HoistDrop` | 生物 | 它受的坠落伤害（0＝没受伤、羽落术不伤）；-1 没被吊着。照书：每 10 尺 1d6、最多 20d6，重力骰与坠落减免照算。ow_inc 的 `OW_HoistDrop` |
+| `OpenWinter.AnimatePlant` | 植物（植物生物或植物形的放置物）、秒数、主人、放置物变成的生物蓝图、拴绳米数（0＝不限）、最多生命骰（0＝不限） | 状态，再取受指挥的生物：1 好了；2 不是植物；-1 对象或主人不对；-3 生命骰超过上限；-4 放置物没给蓝图；-6 植物生物已在别人麾下。需求 415 第 6 项（号令植物第二用法）。ow_inc 的 `OW_AnimatePlant`（受指挥的生物用 `OW_AnimatedPlant` 取）；见“号令植物的第二用法” |
+| `OpenWinter.PlantRest` | 受指挥的植物 | 1 立刻变回植物（放置物原样立在生物现在站的地方）；2 本来没被指挥。ow_inc 的 `OW_PlantRest` |
+| `OpenWinter.PlantLeft` | 生物 | 还受指挥几秒（浮点）；没有＝0。ow_inc 的 `OW_PlantLeft` |
+| `OpenWinter.IsPlantObject` | 物件 | 1 是植物（植物种族的生物、有 OW_PLANT 的物件、或外观标签含 tree／bush／shrub／vine／plant／flower／mushroom／fern／hedge／weed／sapling／stump 的放置物）；2 不是。ow_inc 的 `OW_IsPlantObject` |
 | `OpenWinter.SecretMark` | 门或放置物、搜索难度 | 1；-1 不是门或放置物。需求 417 第 11 项（暗门、隐藏物件）：标成暗物件，没人找到前不通知玩家客户端，位置照旧挡路。难度 0＝变回一般。ow_inc 的 `OW_SecretMark`，见“暗门与隐藏物件” |
 | `OpenWinter.SecretFound` | 暗物件、找到的生物（可无效） | 1 刚找到；2 早就找到了；-1 不是暗物件。找到后所有玩家都看得到（侦测暗门这类法术用）。ow_inc 的 `OW_SecretFound` |
 | `OpenWinter.SecretKnown` | 物件 | 1 已找到或根本不是暗物件；2 还藏着；0＝旧引擎。ow_inc 的 `OW_SecretKnown`（旧引擎当作已知） |
@@ -1160,6 +1165,15 @@ classes.2da ForkArcaneHands＝1 的职业（眼魔法师）有奥法之手：力
 - OW_HoistMove（生物、位置）：把它（吊着的或被困的）横着搬到同一区域的另一处，保持高度；位置要有地可站。
 - OW_HoistDrop（生物）：放手。照书的坠落伤害：吊得多高，每 10 尺 1d6、最多 20d6（重力骰、坠落减免 OW_FALL_REDUCE、盗贼的缓降与羽落术都照算），一次扣；落地后清掉 OW_FLY 与 OW_HOISTED。回传伤害点数（羽落术、没有重力＝0），没被吊着回 -1。
 - 两套规则都有。吊得很高的生物不会被飞行系统（ForkFlight）收回：只有会飞的生物才归它管。
+
+### 号令植物的第二用法（AnimatePlant、PlantRest、PlantLeft、IsPlantObject）
+
+需求 415 第 6 项。普通植物（树、灌木、藤：放置物）或植物生物暂时当作施法者指挥的生物，时间到变回植物。两套规则都有。
+- 植物生物（种族标签含 Plant，或有局部整数 OW_PLANT 的生物）：编进主人的麾下（受控的随从，跟随、攻击、守卫都用一般随从指令），到时放回原阵营。已有主人的回 -6。
+- 放置物植物：换成脚本给的生物蓝图（由脚本按植物大小选，生命骰上限同样由脚本传入），放置物整个状态存在生物的内部字串里；到时间、被 `PlantRest` 叫停或主人没了，放置物原样立在生物现在站的地方（地面踩得到的碰撞跟着刷新）。生物若被打死，植物就是死了，不复原。
+- 拴绳：根生的植物可限制离开原地的距离（米，从受指挥那一刻站的位置量）；每 0.5 秒查一次，超出就拉回边缘并清掉动作；很小的数就只能就地攻击。0＝不限。
+- 剩余秒数是生物局部浮点 OW_ANIM_LEFT（引擎倒数，存档保留；已被指挥时再给一次＝重设时间）。时间是真实世界时间秒数。
+- 号令植物施法者的用法：法术脚本先 OW_IsPlantObject 找目标，再 OW_AnimatePlant(植物, 秒数, 施法者, 蓝图, 拴绳, 生命骰上限)；法术的豁免、范围、总生命骰数由法术脚本自己算。
 
 ### 暗门与隐藏物件（SecretMark、SecretFound、SecretKnown）
 
@@ -2371,6 +2385,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_TALK_ANIMALS` `OW_TALK_PLANTS` | 生物：能跟动物、植物说话（与动物交谈、与植物交谈） |
 | `OW_PLANT` | 任何物件：算植物，能被与植物交谈问话 |
 | `OW_TALK_` | 动植物或区域：字串 OW_TALK_ 加问题编号（1～4），改写跟动植物说话的那个回答 |
+| `OW_ANIM_LEFT` `OW_ANIM_LEASH` `OW_ANIM_ROOT` | 生物：受 `AnimatePlant` 指挥时剩几秒（浮点）、拴绳米数（浮点，0＝不限）、扎根位置字串 x,y,z；引擎写，`PlantRest` 清。脚本可读 |
 | `OW_AWAY_LEFT` | 生物：`SendAway` 送走后还剩几秒（浮点，引擎倒数；脚本可读，删掉不会让它回来，用 `ComeBack`） |
 | `OW_EPIC_OWED_` | 生物：`OW_EPIC_OWED_<职业列>_<效果>`＝`fork_classextend` 还欠几次选择（`BONUS_FEAT`、Pick 1 的列）。用 `ClassExtendOwed` 问、`ClassExtendPick`／`ClassExtendPaid` 结清；脚本也可直接读 |
 | `OW_WEEK_` | 生物：`OW_WEEK_<专长>`＝每周回复的专长这一周从战役第几小时算起（第一次用掉时记下，满 168 游戏小时次数全回；需求 251）。引擎自己写，脚本只读 |
@@ -2442,7 +2457,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 `OW_CRY_FROM` `OW_CRY_AT` `OW_CRY_SAVE`（生物：听懂了哪些敌人的战吼、什么时候、豁免加值还在不在） `OW_CRIED_AT`（生物：这一边上次喊战吼的时间） `OW_PARLEY_TRIED`（生物：谁试过对它喊话停战） `OW_LANG_GUESS_`（生物整数前缀 `OW_LANG_GUESS_<语言>_<说话者标签>`：猜语言的结果） `OW_READ_`（生物整数前缀 `OW_READ_<语言>_<物件标签>`：解读文字的结果，−1 看出了大意，否则是失败时的等级＋1）
 
 `OW_PNP_OFF` `OW_PNP_OFF2`（模块：关掉的 PnP 子规则，World.PnpRules.cs；0–31 号在 `OW_PNP_OFF`，32–63 号在 `OW_PNP_OFF2`，第 0 位＝32 号；没有 `OW_PNP_OFF2` 的旧存档＝32 号以后都开） `OW_SPK_F_`（生物：自发施法者换掉的法术 `OW_SPK_F_<职业>_<法术>`=1，Rules/SpontaneousLearning.cs） `OW_MANEUVERS_MOVED` `OW_DEATH_PANEL` `OW_DEATH_PANEL_HELP`
-`OW_Bypass`（物品属性栏位，不是局部变量：伤害减免属性的穿透条件，`ReductionBypass` 写的；EngineTypes.cs `ItemProperty.Bypass`） `OW_Barred1` `OW_Barred2` `OW_AgePhys` `OW_AgeMent` `OW_AgeVer`（角色档：年龄已带来的身体、心智阶段 0–3，与年龄是否已按年龄规则选定；ForkAging.cs） `OW_ENERGY_SWAP`（能量替换中造出的放置物，如守卫刻文：伤害类型与施法者） `OW_GreatAbility`（升级记录条目：该级的超凡属性专长已计入属性） `OW_EPIC_SEEN_`（生物：`OW_EPIC_SEEN_<职业列>`＝fork_classextend 已结算到的职业等级） `OW_EPIC_OFF` `OW_PICK_OFF` `OW_PickGroups`（升级记录标记）（合法性检查重放旧等级时内部用）（合法性检查重放旧等级时设） `OW_EpicExt` `OW_EpicOwed`（升级记录条目：该级照 fork_classextend 升、用掉几个欠的奖励专长） `OW_EpicGranted`（角色档清单：登入补上与脚本给的外推专长；ForkClassExtend.cs） `OW_AWAY_PLOT`（生物：送走前的 plot，1 关 2 开，回来时还原；ForkSendAway.cs） `OW_COOP_BY` `OW_COOP_META` `OW_COOP_UNTIL` `OW_TRIGGER_META`
+`OW_Bypass`（物品属性栏位，不是局部变量：伤害减免属性的穿透条件，`ReductionBypass` 写的；EngineTypes.cs `ItemProperty.Bypass`） `OW_Barred1` `OW_Barred2` `OW_AgePhys` `OW_AgeMent` `OW_AgeVer`（角色档：年龄已带来的身体、心智阶段 0–3，与年龄是否已按年龄规则选定；ForkAging.cs） `OW_ENERGY_SWAP`（能量替换中造出的放置物，如守卫刻文：伤害类型与施法者） `OW_GreatAbility`（升级记录条目：该级的超凡属性专长已计入属性） `OW_EPIC_SEEN_`（生物：`OW_EPIC_SEEN_<职业列>`＝fork_classextend 已结算到的职业等级） `OW_EPIC_OFF` `OW_PICK_OFF` `OW_PickGroups`（升级记录标记）（合法性检查重放旧等级时内部用）（合法性检查重放旧等级时设） `OW_EpicExt` `OW_EpicOwed`（升级记录条目：该级照 fork_classextend 升、用掉几个欠的奖励专长） `OW_EpicGranted`（角色档清单：登入补上与脚本给的外推专长；ForkClassExtend.cs） `OW_ANIM_PLANT`（生物：被指挥的放置物植物，整个状态存成 base64，时间到立回去；ForkPlants.cs） `OW_AWAY_PLOT`（生物：送走前的 plot，1 关 2 开，回来时还原；ForkSendAway.cs） `OW_COOP_BY` `OW_COOP_META` `OW_COOP_UNTIL` `OW_TRIGGER_META`
 `OW_NATURAL_DICE`（物品字符串，如 2d8：fork_natural 的天生武器物品自己打的骰，战斗读它在怪物伤害属性之前，因为 iprp_monstcost 不一定有那个骰；需求 409） `OW_DRAGON_LOOK_WAS`（生物整数：真龙套上年龄外观时记的原外观编号＋1，年龄没有外观或龙不是真龙了就还回去；需求 410）
 `OW_CRAFT_JOBS`（模块：进行中的魔法物品制作，ItemCreationJobs 记账） `OW_CRAFT_XP` `OW_CRAFT_CL` `OW_CRAFT_FEAT` `OW_CRAFT_GOLD_PCT` `OW_CRAFT_TIME`（模块：制作魔法物品的五个开关覆盖，ItemCrafting.cs）
 `OW_INC_`（前缀，生物整数：新魂能系统的状态，`ForkIncarnum.Carried` 带进别的模组） `OW_INC_N`（已塑的灵魂融合个数）`OW_INC_M` `OW_INC_C` `OW_INC_K` `OW_INC_L` `OW_INC_E`（前缀，后接序号＝每个已塑融合的融合行号、职业、占据的脉轮位元、链接的脉轮位元、投入的魂能点） `OW_INC_SHAPED`（1＝今天已塑过，休息结束清掉；新角色没有＝可塑） `OW_INC_DOUBLE`（脉轮位元：可以占据、链接两个融合的脉轮，双重脉轮专长写） `OW_INC_DAMAGE`（魂能伤害） `OW_INC_R_`（前缀：后接名字＝非灵魂融合的容器里投入的魂能点，如种族能力、专长） `OW_INC_ESSENTIA` `OW_INC_CAPACITY`（生物整数：种族、专长、物品给的魂能点、给每个容器加的魂容量，不跨模组带，由种族与专长重新算） `OW_INCARNUM_EFFECT` `OW_INC_EFFECTS`（效果标签与生物字符串：魂器给的真效果——AC、法术抗力、先攻、免疫、能量抗性——按魂器与魂能点增减） `OW_INC_RAPID` `OW_INC_REBIND`（生物整数：今天用掉的快速塑魂、重链图腾灵魂融合次数，休息后清零）`OW_INC_FX` `OW_INCARNUM_FX`（生物字符串：魂器给的类型加值的记录；`OW_INCARNUM_FX/` 是它们在 `ForkBonuses` 里的来源前缀） `OW_INC_LINKED_BY`（物品整数：生物号 + 1＝这件物品的魔法被他的脉轮链接压着；`ForkIncarnumLinks` 每 2 秒续 10 秒的物品抑制）
