@@ -780,6 +780,21 @@ public class ForkCombatApiTests
     }
 
     [DataFact]
+    public void BlowsAtACocoonFaceTheArmourClassOfAnInanimateObject()
+    {
+        using var s = new Scene();
+        var foe = s.Foe(2, 0);
+        foe.Abilities[1] = 30;                                                               // a nimble one
+        var rules = (CreatureCombatRules)s.Combat.Rules;
+        int Ac() { var a = rules.Context(s.Pc, foe, null, false, s.Combat.Dice); rules.Prepare(a); return rules.ArmorClass(a); }
+        int before = Ac();
+        Assert.True(ForkEncase.Encase(s.W, foe, 8, 20, 0));
+        int shell = Ac();                                                                    // 10 + size - 5 (Dex 0) - 2 (inanimate)
+        Assert.True(shell < before);
+        Assert.InRange(shell, 2, 4);
+    }
+
+    [DataFact]
     public void AShellTakesTheDamageLessItsHardnessAndOnlyMentalActionsGetOut()
     {
         using var s = new Scene();
