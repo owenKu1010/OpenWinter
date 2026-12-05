@@ -13,10 +13,10 @@ namespace OpenWinter.Client.Gameplay;
 public partial class OrbitCamera : Camera3D
 {
     /// <summary>
-    /// The original client's own camera limits (its settings' camera.limits: 1 to 25 m, and 1 to 89 degrees from
+    /// The original client's own camera limits (its settings' camera.limits: 1 to 25 m; OpenWinter keeps its own farthest, 30 m, and 1 to 89 degrees from
     /// straight down), which hold for the player's zoom and for scripts' SetCameraFacing alike (visual scene camlimits).
     /// </summary>
-    public const float DefaultMinDistance = 1f, DefaultMaxDistance = 25f;
+    public const float DefaultMinDistance = 1f, DefaultMaxDistance = 30f;
     public float Distance = 9f, MinDistance = DefaultMinDistance, MaxDistance = DefaultMaxDistance;
     public float Pitch = Mathf.DegToRad(-50f);
     public float Yaw;
