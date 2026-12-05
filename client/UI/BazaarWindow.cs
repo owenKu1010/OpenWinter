@@ -51,7 +51,7 @@ public partial class BazaarWindow : Control
     /// "prc" PRC8's old components; empty when the server doesn't say. Who may switch it: the player alone, or the host / DM.</summary>
     string _matmode = "";
     bool _canSetMatmode;
-    HBoxContainer _matBar = null!;
+    VBoxContainer _matBar = null!;
     public string Matmode => _matmode;
 
     PanelContainer _panel = null!;
@@ -190,7 +190,7 @@ public partial class BazaarWindow : Control
         search.TextChanged += t => { _search = t.Trim(); FillShelves(); FillWares(); };
         bar.AddChild(search);
         mid.AddChild(bar);
-        _matBar = Ui.HBox(Palette.Space2);
+        _matBar = Ui.VBox(Palette.Space1);
         _matBar.Name = "MatmodeBar";
         mid.AddChild(_matBar);
         var shelfBack = new PanelContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
@@ -245,7 +245,10 @@ public partial class BazaarWindow : Control
         bool show = _shelf == "COMPONENT" && _search.Length == 0 && _matmode.Length > 0 && RulesInfo.Current is not { Classic: true };
         _matBar.Visible = show;
         if (!show) return;
-        _matBar.AddChild(Ui.Text(UiLanguage.T("Components:"), Ui.TextStyle.Caption, Palette.TextSecondary, 13));
+        // Two lines (444 follow-up): the switch and the reminder button on top, the rule's words below at full width.
+        var top = Ui.HBox(Palette.Space2);
+        _matBar.AddChild(top);
+        top.AddChild(Ui.Text(UiLanguage.T("Components:"), Ui.TextStyle.Caption, Palette.TextSecondary, 13));
         foreach (var (mode, name, line) in Matmodes)
         {
             bool on = mode == _matmode;
@@ -261,20 +264,20 @@ public partial class BazaarWindow : Control
                 if (!_canSetMatmode || chosen == _matmode) { FillMatmode(); return; }
                 Session.Request("bazaar-matmode", new { mode = chosen });
             };
-            _matBar.AddChild(b);
+            top.AddChild(b);
         }
         string now = Matmodes.FirstOrDefault(m => m.Mode == _matmode).Line ?? "";
         var said = Ui.Text(UiLanguage.T(now)
             + (_canSetMatmode ? "" : " " + UiLanguage.T("Only the host or a DM can change it.")), Ui.TextStyle.Small, Palette.TextSecondary, 12);
         said.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         said.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        said.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-        _matBar.AddChild(said);
+        top.AddChild(Ui.Spacer());
         // Request 444: whoever ticked "Don't remind me again" on the missing-components card turns it back on here.
         var remind = Ui.Ghost("Remind me again", () => Session.Request("component-remind", new { off = false }));
         remind.Name = "ComponentRemindOn";
         remind.TooltipText = UiLanguage.T("Show the missing-components card again when a spell is held back for want of its components.");
-        _matBar.AddChild(remind);
+        top.AddChild(remind);
+        _matBar.AddChild(said);
     }
 
     void FillShelves()

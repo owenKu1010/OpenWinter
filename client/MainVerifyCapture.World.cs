@@ -512,6 +512,21 @@ public partial class Main
                 await Shot(dir, $"30_eq{step}");
                 continue;
             }
+            if (resref == "drop")
+            {
+                // Request 448: the right-hand weapon dropped, its visual effects lying with it on the ground; a close shot from above.
+                var held = pc.Equipment.TryGetValue(EquipSlot.Bit(4), out var r1) ? r1 : null;
+                GD.Print($"[verify] eq{step}: drop {(held == null ? "nothing (no weapon in the right hand)" : held.Name.Resolve(world.Resources.Talk) + " fx " + string.Join("/", held.Properties.Where(p => p.Type == OpenWinter.Game.Objects.ItemFactory.PropertyVisualEffect).Select(p => p.SubType)))}");
+                if (held != null) _session.Request("drop", new { item = held.Id });
+                await Wait(3);
+                _camera.Distance = 2.0f;
+                _camera.HeightOffset = 0.2f;
+                _camera.Pitch = Mathf.DegToRad(-50);
+                _camera.Snap();
+                await Wait(2);
+                await Shot(dir, $"30_eq{step}");
+                continue;
+            }
             if (resref.StartsWith("vfx="))
             {
                 // Request 448: a visual effect property (iprp_visualfx row) laid on the right-hand weapon for a minute, as a

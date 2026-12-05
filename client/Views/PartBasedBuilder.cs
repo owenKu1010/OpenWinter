@@ -327,18 +327,9 @@ public static partial class PartBasedBuilder
         // Request 448: a weapon's visual effect properties (fire, frost, lightning, acid, sonic, holy, negative; the
         // item's own and those a spell lays on it), as the original draws them: the weapon class's effect model,
         // {class}_fx{iprp_visualfx ModelSuffix} (wblfh_fxfire, wswls_fxholy), held in the same hand.
-        if (weapon && item.VisualEffects.Length > 0)
-        {
-            var fx = content.Resources.TwoDA("iprp_visualfx");
-            foreach (var row in item.VisualEffects.Distinct())
-            {
-                string suffix = fx.Get(row, "ModelSuffix").ToLowerInvariant();
-                if (suffix.Length == 0 || suffix == "****") continue;
-                string name = $"{cls}_fx{suffix}";
-                if (content.Models.Get(name) is { } effect)
-                    AttachRigid(model, effect, bone, content.Tinter, layers, name, equipped: true, scale: scale);
-            }
-        }
+        // The effect models have no animations and no chain or lash nodes (wblfh_fxfire, wwhip_fxfire: two emitters at
+        // the grip), so the original holds them still in the hand for flails and whips too.
+        if (weapon) AttachWeaponEffects(model, item, content, cls, bone, layers, scale);
 
         void Attach(ModelData m, string resref, string tag)
         {
@@ -348,6 +339,21 @@ public static partial class PartBasedBuilder
             var clips = weapon ? AnimatedClips(m, content) : null;
             if (clips != null) AttachAnimated(model, m, bone, content.Tinter, layers, resref, scale, tag + "_", clips);
             else AttachRigid(model, m, bone, content.Tinter, layers, resref, equipped: true, scale: scale);
+        }
+    }
+
+    /// <summary>A weapon's visual effect properties (request 448): {class}_fx{iprp_visualfx ModelSuffix} under <paramref name="bone"/>.</summary>
+    static void AttachWeaponEffects(ModelData model, ItemVisual item, ClientContent content, string cls, string bone, byte[] layers, float scale = 1)
+    {
+        if (item.VisualEffects.Length == 0 || cls.Length == 0) return;
+        var fx = content.Resources.TwoDA("iprp_visualfx");
+        foreach (var row in item.VisualEffects.Distinct())
+        {
+            string suffix = fx.Get(row, "ModelSuffix").ToLowerInvariant();
+            if (suffix.Length == 0 || suffix == "****") continue;
+            string name = $"{cls}_fx{suffix}";
+            if (content.Models.Get(name) is { } effect)
+                AttachRigid(model, effect, bone, content.Tinter, layers, name, equipped: true, scale: scale);
         }
     }
 
