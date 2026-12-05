@@ -22,6 +22,10 @@ public sealed record ItemInfo
     public string? InventorySound;
     public int MaxDex = -1, CheckPenalty, SpellFailure;
     public bool HasArmor, Plot, Stolen, Cursed, Usable, Learn;
+    /// <summary>Wearing it takes an exotic armour proficiency.</summary>
+    public bool ArmorExotic;
+    /// <summary>A druid may wear it: the rulebooks forbid metal armour to them.</summary>
+    public bool ArmorDruid;
     public List<ItemLine> Properties = new();
     public List<ItemLine> Requirements = new();
     /// <summary>这张卷轴现在能抄进哪些职业的法术书（≥2 个时轮盘出二级菜单）。</summary>
@@ -58,6 +62,8 @@ public sealed record ItemInfo
             info.MaxDex = a.TryGetProperty("maxDex", out var md) ? md.GetInt32() : -1;
             info.CheckPenalty = a.TryGetProperty("checkPenalty", out var cp) ? cp.GetInt32() : 0;
             info.SpellFailure = a.TryGetProperty("spellFailure", out var sf) ? sf.GetInt32() : 0;
+            info.ArmorExotic = a.TryGetProperty("exotic", out var ex) && ex.ValueKind == JsonValueKind.True;
+            info.ArmorDruid = a.TryGetProperty("druid", out var dr) && dr.ValueKind == JsonValueKind.True;
         }
         if (e.TryGetProperty("properties", out var props) && props.ValueKind == JsonValueKind.Array)
             foreach (var p in props.EnumerateArray())

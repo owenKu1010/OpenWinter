@@ -109,13 +109,16 @@ public partial class ExaminePanel : UiTheme.Window
         }
         else if (item != null && info?.HasArmor == true && info.ArmorWeight is { Length: > 0 } aw && aw != "Shield") sub = $"{aw} {sub.ToLowerInvariant()}";
         if (sub.Length > 0) titles.AddChild(Ui.Text(sub, Ui.TextStyle.Secondary));
-        if (item != null && (info?.Plot == true || !identified || info?.Stolen == true || info?.Cursed == true))
+        if (item != null && (info?.Plot == true || !identified || info?.Stolen == true || info?.Cursed == true
+            || info?.ArmorExotic == true || info?.ArmorDruid == true))
         {
             var tags = Ui.HBox(6);
             if (info?.Plot == true) tags.AddChild(ItemTooltip.Tag("PLOT", Palette.Plot));
             if (!identified) tags.AddChild(ItemTooltip.Tag("UNIDENTIFIED", Palette.TextSecondary));
             if (info?.Stolen == true) tags.AddChild(ItemTooltip.Tag("STOLEN", Palette.Warning));
             if (info?.Cursed == true) tags.AddChild(ItemTooltip.Tag("CURSED", Palette.Danger));
+            if (info?.ArmorExotic == true) tags.AddChild(ItemTooltip.Tag("EXOTIC", Palette.Warning));
+            if (info?.ArmorDruid == true) tags.AddChild(ItemTooltip.Tag("DRUID", Palette.AccentBright));
             titles.AddChild(tags);
         }
 

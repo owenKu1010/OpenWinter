@@ -105,6 +105,8 @@ public sealed partial class InventorySystem
                 maxDex = maxDex >= 100 ? -1 : maxDex,
                 checkPenalty = check,
                 spellFailure = failure,
+                exotic = ForkArmor.Exotic(_world, item),
+                druid = ForkArmor.Druid(_world, item),
             };
         }
         else if (category == ItemCategory.Shield && valid)
@@ -120,6 +122,8 @@ public sealed partial class InventorySystem
                 maxDex = -1,
                 checkPenalty = check != ForkShield.Unknown ? check : -Math.Abs(bi.GetInt(item.BaseItem, "ArmorCheckPen", 0)),
                 spellFailure = failure != ForkShield.Unknown ? failure : bi.GetInt(item.BaseItem, "ArcaneSpellFailure", 0),
+                exotic = false,
+                druid = ForkShield.Druid(_world, item),
             };
         }
 

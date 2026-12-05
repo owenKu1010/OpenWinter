@@ -205,7 +205,7 @@ public sealed class ItemRules
         else if (Valid(item.BaseItem)) unit = BaseItems.GetInt(item.BaseItem, "TenthLBS") * global::OpenWinter.Game.Rules.ForkWeaponRange.WeightFactor(_world, item.BaseItem, _world.Inventory.Owner(item) as Creature);
         else unit = 0;
         // Spikes bolted to the armour or the shield weigh five pounds more (PHB "Armor Spikes", "Shield Spikes").
-        if (global::OpenWinter.Game.Rules.ForkGear.Spiked(item)) unit += global::OpenWinter.Game.Rules.ForkGear.SpikesTenths;
+        if (global::OpenWinter.Game.Rules.ForkGear.ExtraWeightTenths(_world, item.Template) is var extra && extra > 0) unit += extra;
         float containerReduction = 0, reduced = 1;
         foreach (var p in item.Properties)
         {
@@ -335,6 +335,7 @@ public sealed class ItemRules
         }
         else if (ShieldCost(item) is var shieldCost && shieldCost >= 0) baseCost = shieldCost;
         else baseCost = BaseItems.GetFloat(item.BaseItem, "BaseCost");
+        baseCost += global::OpenWinter.Game.Rules.ForkGear.ExtraCost(_world, item.Template);
         float itemMult = BaseItems.GetFloat(item.BaseItem, "ItemMultiplier", 0);
         if (!includeProperties) return Math.Max(0, (int)(baseCost * itemMult));
         float pos = 0, neg = 0;

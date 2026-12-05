@@ -18,8 +18,9 @@ namespace OpenWinter.Game.Rules;
 /// </para>
 /// <para>
 /// Columns: <c>Label</c>, <c>Name</c>, <c>BaseItem</c>, <c>Material</c> (wood or steel), <c>AC</c>, <c>CheckPenalty</c>,
-/// <c>SpellFailure</c>, <c>Weight</c>, <c>Cost</c>, <c>Kind</c> (buckler, light, heavy, tower). A column left as
-/// <c>****</c> is answered by <c>baseitems.2da</c>, so a table may fix only what differs from it.
+/// <c>SpellFailure</c>, <c>Weight</c>, <c>Cost</c>, <c>Kind</c> (buckler, light, heavy, tower), <c>Druid</c> (1 when a
+/// druid may carry it). A column left as <c>****</c> is answered by <c>baseitems.2da</c>, so a table may fix only what
+/// differs from it.
 /// </para>
 /// </summary>
 public static class ForkShield
@@ -87,6 +88,19 @@ public static class ForkShield
 
     /// <summary>Base price in gold, or <see cref="Unknown"/>.</summary>
     public static int Cost(World w, Item item) => Cell(w, Row(w, item), "Cost");
+
+    /// <summary>
+    /// Whether a druid may carry it: the rulebooks forbid metal armour to them, and a wooden shield is not metal.
+    /// False when the table does not say, since the original engine has no such rule at all.
+    /// </summary>
+    public static bool Druid(World w, Item item)
+    {
+        int row = Row(w, item);
+        if (row == Unknown || Sheet(w) is not { } table) return false;
+        // A table written before the column existed has no such column, and answers no.
+        if (Array.IndexOf(table.Columns, "Druid") < 0) return false;
+        return Cell(w, row, "Druid") == 1;
+    }
 
     /// <summary>buckler, light, heavy or tower; empty when the table does not say.</summary>
     public static string Kind(World w, Item item)

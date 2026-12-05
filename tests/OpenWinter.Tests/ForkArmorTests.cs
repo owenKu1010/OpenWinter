@@ -10,24 +10,39 @@ using Xunit;
 namespace OpenWinter.Tests;
 
 /// <summary>
-/// The twelve armour kinds of the rulebook. The original engine knows an armour only by its AC, so hide, scale mail,
-/// breastplate and banded mail have no way to exist and two armours of one AC cannot differ; this table gives a kind a
-/// name, and an item that names none keeps the old AC-indexed numbers.
+/// The armour kinds of the rulebook and its supplements. The original engine knows an armour only by its AC, so hide,
+/// scale mail, breastplate and banded mail have no way to exist and two armours of one AC cannot differ; this table gives
+/// a kind a name, and an item that names none keeps the old AC-indexed numbers.
 /// </summary>
 public class ForkArmorTests
 {
-    /// <summary>Two pairs of armours that share an AC but not their numbers, and one the original does have.</summary>
+    /// <summary>
+    /// Two pairs of armours that share an AC but not their numbers, one the original does have, and three from the
+    /// supplements (mud, bark, mountain plate) including the two flags the supplements need.
+    /// </summary>
     const string Kinds = """
+2DA V2.0
+
+   Label Name AC MaxDex CheckPenalty SpellFailure Weight Cost Kind Druid Exotic Part
+0 chain_shirt Chain_Shirt 4 4 -2 20 250 100 light 0 0 ****
+1 scale Scale_Mail 4 3 -4 25 300 50 medium 0 0 ****
+2 hide Hide 3 4 -3 20 250 15 medium 1 0 ****
+3 breastplate Breastplate 5 3 -4 25 300 200 medium 0 0 ****
+4 chainmail Chainmail 5 2 -5 30 400 150 medium 0 0 ****
+5 banded 條帶甲 6 1 -6 35 350 250 heavy 0 0 ****
+6 full_plate Full_Plate 8 1 -6 35 500 1500 heavy 0 0 ****
+7 mud 泥甲 1 5 -1 0 80 0 light 1 0 ****
+8 bark 樹皮甲 2 5 -2 15 150 5 light 1 1 ****
+9 mountain_plate 山岳板甲 10 0 -9 60 2250 3250 heavy 0 1 ****
+""";
+
+    /// <summary>A table written before the two flags existed: no Druid or Exotic column at all.</summary>
+    const string OldKinds = """
 2DA V2.0
 
    Label Name AC MaxDex CheckPenalty SpellFailure Weight Cost Kind Part
 0 chain_shirt Chain_Shirt 4 4 -2 20 250 100 light ****
-1 scale Scale_Mail 4 3 -4 25 300 50 medium ****
-2 hide Hide 3 4 -3 20 250 15 medium ****
-3 breastplate Breastplate 5 3 -4 25 300 200 medium ****
-4 chainmail Chainmail 5 2 -5 30 400 150 medium ****
-5 banded 條帶甲 6 1 -6 35 350 250 heavy ****
-6 full_plate Full_Plate 8 1 -6 35 500 1500 heavy ****
+1 bark 樹皮甲 2 5 -2 15 150 5 light ****
 """;
 
     /// <summary>The torso part an armour is built from: part 14 is the original's eight-point armour.</summary>
@@ -69,14 +84,14 @@ public class ForkArmorTests
 """;
 
     /// <summary>A world of loose tables only: no game data, and the armour table is the one under test.</summary>
-    static World Make(bool withTable = true)
+    static World Make(bool withTable = true, string kinds = Kinds)
     {
         string root = Path.GetTempPath();
         var rm = new ResMan(new GamePaths(root, root, "en"));
         var source = new MemorySource("armour kinds");
         source.Set(ResKey.Of("parts_chest", ResType.TwoDA), Encoding.UTF8.GetBytes(PartsChest));
         source.Set(ResKey.Of("armor", ResType.TwoDA), Encoding.UTF8.GetBytes(ArmorTable));
-        if (withTable) source.Set(ResKey.Of(ForkArmor.Table, ResType.TwoDA), Encoding.UTF8.GetBytes(Kinds));
+        if (withTable) source.Set(ResKey.Of(ForkArmor.Table, ResType.TwoDA), Encoding.UTF8.GetBytes(kinds));
         rm.AddFirst(source);
         return new World(rm);
     }
@@ -120,6 +135,52 @@ public class ForkArmorTests
         Assert.Equal(6, CreatureRules.ArmourItemAC(w, Armour("banded")));
         Assert.Equal(-6, CreatureRules.ArmourCheckPenaltyOf(w, Armour("banded")));
         Assert.Equal("條帶甲", ForkArmor.Name(w, Armour("banded")));
+    }
+
+    [Fact]
+    public void TheSupplementsArmoursAreInTheTable()
+    {
+        var w = Make();
+
+        // Mud armour is AC +1 for nothing at all; a bark suit is +2 and a mountain plate is +10, the highest in the books.
+        Assert.Equal(1, CreatureRules.ArmourItemAC(w, Armour("mud")));
+        Assert.Equal(0, ForkArmor.Cost(w, Armour("mud")));
+        Assert.Equal(2, CreatureRules.ArmourItemAC(w, Armour("bark")));
+        Assert.Equal(10, CreatureRules.ArmourItemAC(w, Armour("mountain_plate")));
+        Assert.Equal(-9, CreatureRules.ArmourCheckPenaltyOf(w, Armour("mountain_plate")));
+        Assert.Equal("山岳板甲", ForkArmor.Name(w, Armour("mountain_plate")));
+    }
+
+    [Fact]
+    public void DruidAndExoticAreReadFromTheTable()
+    {
+        var w = Make();
+
+        // A druid may wear bark (and hide, which is the original's own), but not a mountain plate.
+        Assert.True(ForkArmor.Druid(w, Armour("bark")));
+        Assert.True(ForkArmor.Druid(w, Armour("hide")));
+        Assert.False(ForkArmor.Druid(w, Armour("mountain_plate")));
+        Assert.False(ForkArmor.Druid(w, Armour("chain_shirt")));
+
+        // Both bark and mountain plate are exotic; neither of the original's own kinds is.
+        Assert.True(ForkArmor.Exotic(w, Armour("bark")));
+        Assert.True(ForkArmor.Exotic(w, Armour("mountain_plate")));
+        Assert.False(ForkArmor.Exotic(w, Armour("chain_shirt")));
+        Assert.False(ForkArmor.Exotic(w, Armour(null)));
+    }
+
+    [Fact]
+    public void ATableWithoutTheFlagColumnsSaysNoRatherThanFailing()
+    {
+        var w = Make(kinds: OldKinds);
+
+        // The old two columns are read as before.
+        Assert.Equal(4, CreatureRules.ArmourItemAC(w, Armour("chain_shirt")));
+        Assert.Equal(2, CreatureRules.ArmourItemAC(w, Armour("bark")));
+
+        // And the two it never had answer no instead of throwing.
+        Assert.False(ForkArmor.Druid(w, Armour("bark")));
+        Assert.False(ForkArmor.Exotic(w, Armour("bark")));
     }
 
     [Fact]

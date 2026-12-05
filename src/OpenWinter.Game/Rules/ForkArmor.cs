@@ -18,7 +18,8 @@ namespace OpenWinter.Game.Rules;
 /// </para>
 /// <para>
 /// Columns: <c>Label</c>, <c>Name</c>, <c>AC</c>, <c>MaxDex</c>, <c>CheckPenalty</c>, <c>SpellFailure</c>,
-/// <c>Weight</c>, <c>Cost</c>, <c>Kind</c> (light, medium, heavy), <c>Part</c> (torso part numbers, ';' separated).
+/// <c>Weight</c>, <c>Cost</c>, <c>Kind</c> (light, medium, heavy), <c>Druid</c> (1 when a druid may wear it),
+/// <c>Exotic</c> (1 when it takes an exotic proficiency), <c>Part</c> (torso part numbers, ';' separated).
 /// A column left as <c>****</c> is answered by the original <c>armor.2da</c> row, so a table may fix only the ACs that
 /// differ from it.
 /// </para>
@@ -84,6 +85,18 @@ public static class ForkArmor
     /// <summary>Base price in gold, or <see cref="Unknown"/>.</summary>
     public static int Cost(World w, Item item) => Cell(w, Row(w, item), "Cost");
 
+    /// <summary>
+    /// Whether a druid may wear it: the rulebooks forbid metal armour to them, and say which kinds are not metal.
+    /// False when the table does not say, since the original engine has no such rule at all.
+    /// </summary>
+    public static bool Druid(World w, Item item) => Flag(w, Row(w, item), "Druid");
+
+    /// <summary>
+    /// Whether wearing it takes an exotic armour proficiency. False when the table does not say, so a table written
+    /// before the column existed still works.
+    /// </summary>
+    public static bool Exotic(World w, Item item) => Flag(w, Row(w, item), "Exotic");
+
     /// <summary>light, medium or heavy; empty when the table does not say.</summary>
     public static string Kind(World w, Item item)
     {
@@ -108,6 +121,17 @@ public static class ForkArmor
         if (row == Unknown || Sheet(w) is not { } table || row >= table.RowCount) return "";
         string label = table.Get(row, "Label").Trim();
         return label == "****" ? "" : label;
+    }
+
+    /// <summary>
+    /// A yes/no column. A table written before the column existed simply has no such column, and answers no, so adding
+    /// one here never breaks an older table.
+    /// </summary>
+    static bool Flag(World w, int row, string column)
+    {
+        if (row == Unknown || Sheet(w) is not { } table) return false;
+        if (Array.IndexOf(table.Columns, column) < 0) return false;
+        return Cell(w, row, column) == 1;
     }
 
     static int Cell(World w, int row, string column)
