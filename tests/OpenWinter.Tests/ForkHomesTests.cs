@@ -813,4 +813,15 @@ public class ForkHomesTests : IDisposable
         Assert.True(ForkHomes.GoToRoom(world, pc, 0));
         Assert.True(ForkHomes.SetAccess(world, pc, ForkHomes.AccessOpen));
     }
+
+    [Fact]
+    public void AHomeCutFromABareTemplateIsNotPitchDark()
+    {
+        var world = NewWorld();
+        var pc = Player(world, "hero");
+        var home = ForkHomes.Enter(world, pc)!;
+        Assert.NotEqual(0, home.Are.GetInt("SunAmbientColor"));
+        Assert.NotEqual(0, home.Are.GetInt("MoonAmbientColor"));
+        Assert.Equal(0, ForkHomes.RoomOf(home));
+    }
 }

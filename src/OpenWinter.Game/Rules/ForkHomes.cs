@@ -325,6 +325,21 @@ public static class ForkHomes
         return home;
     }
 
+    static readonly string[] LightFields = { "SunAmbientColor", "SunDiffuseColor", "MoonAmbientColor", "MoonDiffuseColor" };
+
+    /// <summary>
+    /// A room whose template names no light at all (every sun and moon colour black) is lit with a plain grey, so a home
+    /// cut from a bare template is not pitch dark. A template that sets any colour keeps its own lighting.
+    /// </summary>
+    static void Light(Area area)
+    {
+        if (LightFields.Any(f => area.Are.GetInt(f) != 0)) return;
+        area.Are.SetDWord("SunAmbientColor", 0x00A0A0A0);
+        area.Are.SetDWord("MoonAmbientColor", 0x00A0A0A0);
+        area.Are.SetDWord("SunDiffuseColor", 0x00808080);
+        area.Are.SetDWord("MoonDiffuseColor", 0x00808080);
+    }
+
     /// <summary>Stamps an area as room <paramref name="room"/> of the player's home.</summary>
     static void Mark(World w, Creature c, Area area, int room)
     {
@@ -334,6 +349,7 @@ public static class ForkHomes
         area.Locals.Touch(PlayerIdLocal);
         area.Locals.Ints[RoomLocal] = room;
         area.Locals.Touch(RoomLocal);
+        Light(area);
     }
 
     /// <summary>Whether the area is this player's home.</summary>
@@ -392,6 +408,7 @@ public static class ForkHomes
             return null;
         }
         if (fresh) FurnishStore(w, home);
+        Light(home);
         home.Locals.Strings[OwnerLocal] = Uuid(w, c);
         home.Locals.Touch(OwnerLocal);
         home.Locals.Strings[PlayerIdLocal] = CampaignDatabase.PlayerId(w, c);
