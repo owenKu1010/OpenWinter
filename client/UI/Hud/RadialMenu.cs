@@ -1111,7 +1111,7 @@ public partial class RadialMenu : Control
             // choosing where to live). Inside the home the wedge opens a sub-ring instead of leaving at once, because
             // the way out and the door's setting both have to live somewhere and there is only the one wedge to
             // spare. Fork: docs/ and ForkHomes.
-            else if (list[4].Hidden) list[4] = _homeInside ? Category("Home", "compass", HomeRing) : HomeEntry();
+            else if (list[4].Hidden) list[4] = _homeInside ? Category("Home", "home", HomeRing) : HomeEntry();
         }
         else
         {
@@ -1320,23 +1320,23 @@ public partial class RadialMenu : Control
             };
         // Homes open to this player: the door becomes a small ring, the way in beside the list of whom to visit.
         if (_homeVisit.Count > 0)
-            return Category("Home", "compass", () =>
+            return Category("Home", "home", () =>
             [
                 _homeOwned || _homeStyles.Count <= 1
                     ? new RadialEntry
                     {
-                        Label = _homeOwned ? "Go Home" : "Make This Home", Glyph = "compass",
+                        Label = _homeOwned ? "Go Home" : "Make This Home", Glyph = "home",
                         Detail = _homeOwned ? "Your own room, as you left it" : "Claim a home of your own",
                         Act = () => Session.Request("home-enter"),
                     }
-                    : Category("Home", "compass", HomePickRing),
+                    : Category("Home", "home", HomePickRing),
                 Category("Visit", "compass", VisitRing),
             ]);
         // More than one style on offer and no home yet: a player picks which one rather than being handed the first.
-        if (!_homeOwned && _homeStyles.Count > 1) return Category("Home", "compass", HomePickRing);
+        if (!_homeOwned && _homeStyles.Count > 1) return Category("Home", "home", HomePickRing);
         return new RadialEntry
         {
-            Label = _homeOwned ? "Go Home" : "Make This Home", Glyph = "compass",
+            Label = _homeOwned ? "Go Home" : "Make This Home", Glyph = "home",
             Detail = _homeOwned ? "Your own room, as you left it" : "Claim a home of your own",
             Act = () => Session.Request("home-enter"),
         };

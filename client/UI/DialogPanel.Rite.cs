@@ -214,7 +214,11 @@ public partial class DialogPanel
     {
         if (_rite == null) return;
         float width = Math.Min(_riteLong ? 1080 : _riteCompact ? 560 : _forge is { Visible: true } ? 880 : 780, Size.X - 64);   // the forge lays more pieces in a row; a codex sits beside the choices
-        _rite.CustomMinimumSize = new Vector2(width, 0);
+        // The handbook keeps one size on every page, so moving between them doesn't jump (PinHandbookFooter).
+        bool book = IsHandbook && _forge is { Visible: true };
+        _rite.CustomMinimumSize = new Vector2(width, book ? HandbookHeight : 0);
+        if (_riteChoices.GetParent() is Control body) body.SizeFlagsVertical = book ? SizeFlags.ExpandFill : SizeFlags.Fill;
+        if (_forge != null) _forge.SizeFlagsVertical = book ? SizeFlags.ExpandFill : SizeFlags.Fill;
         _rite.OffsetLeft = -width / 2;
         _rite.OffsetRight = width / 2;
         _riteText.CustomMinimumSize = new Vector2(width - 50, 0);   // wrap at the card's width before measuring

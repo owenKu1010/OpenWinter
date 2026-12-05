@@ -1089,6 +1089,56 @@ public partial class Main
         await Wait(1.5);
         GD.Print($"[verify] craft: workshop open {bench.Visible}");
         await Shot(dir, "60_craft_hub");
+        // The user, 12-06: the trap recipe did nothing, and the workshop was hard to close. A real mouse click on each.
+        async Task Click(Control c)
+        {
+            var at = c.GetGlobalRect().GetCenter();
+            Input.ParseInputEvent(new InputEventMouseMotion { Position = at, GlobalPosition = at });
+            await Wait(0.1);
+            Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true, Position = at, GlobalPosition = at });
+            await Wait(0.05);
+            Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = false, Position = at, GlobalPosition = at });
+            await Wait(0.6);
+        }
+        if (All(bench).OfType<Button>().FirstOrDefault(b => b.IsVisibleInTree() && b.Name.ToString() == "CraftTrapHub") is { } trap)
+        {
+            GD.Print($"[verify] craft: trap hub disabled {trap.Disabled}, tip \"{trap.TooltipText}\"");
+            await Click(trap);
+            await Wait(1.5);
+            bool talking = All(GetTree().Root).OfType<UI.DialogPanel>().Any(d => d.IsVisibleInTree());
+            GD.Print($"[verify] craft: after the trap hub, workshop {bench.Visible}, dialog {talking}");
+            await Shot(dir, "60b_craft_trap");
+            foreach (var d in All(GetTree().Root).OfType<UI.DialogPanel>().Where(d => d.IsVisibleInTree())) d.Reply?.Invoke(-1);
+            await Wait(0.8);
+        }
+        else GD.Print("[verify] craft: no trap hub button");
+        hud.OpenCraft?.Invoke();
+        await Wait(1.2);
+        if (All(bench).OfType<Button>().FirstOrDefault(b => b.IsVisibleInTree() && b.Name.ToString() == "CraftClose") is { } close)
+        {
+            await Click(close);
+            GD.Print($"[verify] craft: after clicking close, workshop {bench.Visible}");
+        }
+        else GD.Print("[verify] craft: no close button");
+        hud.OpenCraft?.Invoke();
+        await Wait(1.2);
+        Input.ParseInputEvent(new InputEventKey { Keycode = Key.Escape, PhysicalKeycode = Key.Escape, Pressed = true });
+        await Wait(0.1);
+        Input.ParseInputEvent(new InputEventKey { Keycode = Key.Escape, PhysicalKeycode = Key.Escape, Pressed = false });
+        await Wait(0.6);
+        GD.Print($"[verify] craft: after Esc, workshop {bench.Visible}");
+        await Shot(dir, "60c_craft_after_esc");
+        // The handbook closes on Esc (PRC8's conversation opened again when aborted).
+        _session.Request("prc-options");
+        await Wait(1.5);
+        bool bookOpen = All(GetTree().Root).OfType<UI.DialogPanel>().Any(d => d.IsVisibleInTree());
+        Input.ParseInputEvent(new InputEventKey { Keycode = Key.Escape, PhysicalKeycode = Key.Escape, Pressed = true });
+        await Wait(0.1);
+        Input.ParseInputEvent(new InputEventKey { Keycode = Key.Escape, PhysicalKeycode = Key.Escape, Pressed = false });
+        await Wait(1.5);
+        GD.Print($"[verify] craft: handbook open {bookOpen}, after Esc {All(GetTree().Root).OfType<UI.DialogPanel>().Any(d => d.IsVisibleInTree())}");
+        await Shot(dir, "60d_handbook_after_esc");
+        if (!bench.Visible) { hud.OpenCraft?.Invoke(); await Wait(1.2); }
         async Task Page(string request, string shot, Func<Button, bool> pick)
         {
             _session.Request(request);
