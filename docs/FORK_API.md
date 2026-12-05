@@ -20,6 +20,7 @@
 | ApiLevel | 内容 |
 |---|---|
 | 91 | 需求 466：域法术若是主法术（spells.2da `Master`）或是主法术的子法术，整组子法术一起算——自动学会、法术书的域法术位、建角法术页、先决里的「已有法术」、能不能施放都一样（例：防护邪恶 138 带防护善 136、混乱 139、秩序 140；主法术 321）。资料不用改。 |
+| 89 | 需求 440 例外法术（描述符）：新变量 `OW_SPELL_IMMUNE_DESC`、新表 `fork_spelldesc`；`fork_immune_fx` 多 Descriptor 列、Kind HASTE、HEAL 的 Dice 可写 LEVEL（影钢魔像：光亮法术加速 2d4 轮，阴影法术每等级治疗 1 点）。 |
 | 88 | 需求 397 第 1 批（DMG 权杖）：`fork_rod` 表多 4 行（光辉灿烂＝魅力 +4；抵消＝高等解除魔法一日三次；枯萎、毒蛇，行 33–36）。枯萎：命中且造成伤害时意志以外的强韧（DC 17）不过，力量、体质各 1d4 暂时伤害，重击改永久吸取（书上「不造成生命值伤害」没做）；毒蛇：只有邪恶者能用，使用后十分钟内命中使体质 1d10 伤害、一分钟后再 1d10，强韧 DC 14，每周一次。 |
 | 87 | 需求 456 第 11 项（万用法术，UA 变化师）：`fork_spellpick` 加选填栏 `AsSchool`（学派字母）：这一行选的法术对这个角色永远算那个学派（可选禁制学派的、已会的法术），记在生物字符串 `OW_SPELLSCHOOL`（`法术号:字母;…`），施法与专精学派判定读它。数据：法师 5/10/15/20 级各一行（Feat 29001、AsSchool T、Lists OWN） |
 | 86 | 需求 146 补：PnP 难行地面（OW_DIFFICULT、地块、tileset 默认）进寻路：走一格难行地面的代价是 2 倍（极难行 4 倍），绕路更省就绕；不再取直线穿过比两端都差的地面。不受难行影响的生物（飞行、林地步法等）照旧 |
@@ -1931,7 +1932,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 
 ## 变量：公开
 
-`OW_PROMPT_TEXT`（玩家字串：最近一次 PromptText 的答案） `OW_PICKED`（玩家字串：挑中的蓝图 resref） `OW_PICKED_APPEARANCE`（玩家整数：挑中的外观行，-1 没挑） `OW_PROMPT_OK`（玩家整数：1 答了、0 取消） `OW_ROD_ARMED`（物品整数：毒蛇权杖的蛇出现到几秒为止） `OW_ROD_NEXT`（物品整数：毒蛇权杖下次能用的世界日）
+`OW_PROMPT_TEXT`（玩家字串：最近一次 PromptText 的答案） `OW_PICKED`（玩家字串：挑中的蓝图 resref） `OW_PICKED_APPEARANCE`（玩家整数：挑中的外观行，-1 没挑） `OW_PROMPT_OK`（玩家整数：1 答了、0 取消） `OW_SPELL_IMMUNE_DESC`（生物字串，配合 OW_SPELL_IMMUNE：描述符名逗号分隔，这些描述符的法术不被免疫挡掉，如 OW_SPELL_IMMUNE_EXC 按编号；需求 440） `OW_ROD_ARMED`（物品整数：毒蛇权杖的蛇出现到几秒为止） `OW_ROD_NEXT`（物品整数：毒蛇权杖下次能用的世界日）
 
 没写位置的是生物变量；没写类型的是整数。`OW_RULES_CLASSIC` 为 1 时多数不生效。
 
@@ -2905,7 +2906,8 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 | `fork_reaction` | Event Kind Id Cost | 直觉动作能回应什么（需求 429，只 PnP）：Event＝时刻（Any、AttackDeclared、AttackHit、BeforeDamage、BeforeSave、ProvokesOpportunity、FoeMoves、HitPointsZero、FoeCasts、AllyAttacked；Any 每个时刻都算），Kind＝Spell（Id 是 spells.2da 行）或 Feat（Id 是 feat.2da 行），Cost＝动作名（同 fork_feataction，空＝Immediate）。生物有这个法术（能放）或有这个专长（还有次数）才列出；没列的时刻引擎也问不出，回合制那一层在对应时刻自己问 `ForkTurnBased.Reactions(生物, 时刻)`，措手不及（flat-footed）时回拒绝原因。 |
 | `fork_pickcreature` | Resref Name HD Appearance | 让玩家挑一个生物用的名单（需求 462，PickCreature 默认表；HD 或 MaxHD 是生命骰上限，Appearance 外观行） |
 | `fork_plantforms` | Appearance Name MaxHD | 活化植物等变成的较小植物形态（需求 455，美术线填模型清单）：Appearance＝appearance.2da 行，Name＝名字，MaxHD＝这个形态最多容许的生命骰（0＝不限）。OpenWinter.Shapechange 的「只限植物」要求外观在这张表里 |
-| `fork_immune_fx` | Spell Kind Dice Type Rounds | 对有 OW_SPELL_IMMUNE 的生物（魔像）这个法术不是被挡掉而是别的作用（需求 438 卷匣魔像）：Kind＝DAMAGE（Dice 如 2d6、Type 伤害类型名，不豁免：抹消术接触攻击伤害卷匣魔像）、INVISIBLE（Rounds 轮：秘密文页让它隐形如隐身术）、HEAL（Dice 空或 FULL＝全满，或骰子／数字：化石为泥治好泥土魔像）、SLOW（Dice 是轮数如 2d6：化泥为石、中和毒性迟缓魔像，不豁免）。法术行要 P 先有（spells.2da 现在没有抹消术、秘密文页）|
+| `fork_immune_fx` | Spell Kind Dice Type Rounds Descriptor | 对有 OW_SPELL_IMMUNE 的生物（魔像）这个法术不是被挡掉而是别的作用（需求 438 卷匣魔像）：Kind＝DAMAGE（Dice 如 2d6、Type 伤害类型名，不豁免：抹消术接触攻击伤害卷匣魔像）、INVISIBLE（Rounds 轮：秘密文页让它隐形如隐身术）、HEAL（Dice 空或 FULL＝全满，LEVEL＝每法术等级 1 点：阴影法术治疗影钢魔像，或骰子／数字：化石为泥治好泥土魔像）、HASTE（Dice 是轮数如 2d4：光亮效果加速影钢魔像，需求 440）、SLOW（Dice 是轮数如 2d6：化泥为石、中和毒性迟缓魔像，不豁免）。Descriptor 有填（描述符名，逗号分隔任一）＝不按 Spell 编号而是按法术的描述符匹配（需求 440 影钢魔像：Light→HASTE 2d4，Shadow→HEAL LEVEL）。法术行要 P 先有（spells.2da 现在没有抹消术、秘密文页）|
+| `fork_spelldesc` | Spell Descriptor | 法术的描述符补充（需求 440）：prc_spells.2da 的 Descriptor 位有的（Acid Air Chaotic Cold Darkness Death Earth Electricity Evil Fear Fire Force Good LanguageDependent Lawful Light MindAffecting Sonic Water）照读，没有的（Shadow、Negative 等）在这里列：Spell 是 spells.2da 行号，Descriptor 是名字，逗号分隔。缺列＝没有补充。给 `fork_immune_fx` 的 Descriptor 列和 `OW_SPELL_IMMUNE_DESC` 判断用，P 填资料。 |
 | `fork_inc_act` | Feat Kind Class Ability Rounds Min | 魂裔牧师那三种能耗每日次数的东西（需求 428，只 PnP，要开魂能）：Feat＝耗次数的专长（次数在 feat.2da）；Kind＝CHANNEL（引导魂能，自由动作，一轮一次：得 Ability 调整值和 Class 等级÷2 中小的那个〔至少 1〕点临时魂能素，一轮）、TOUCH（魂触武器，移动动作：武器算作自己的阵营，投到容器「SOULTOUCH」里的魂能素是对反阵营的额外伤害，中立不能；Rounds 空＝3＋Class 等级÷2 轮，或写数字）、SHARE（分配魂能，标准动作：牺牲一个 Min 环以上的法术位，自己和 30 尺内友军得环数点魂能素到自己下回合结束；没魂能池的转成每点 1 生命治疗）。Class 空＝总等级 |
 | `fork_energyheal` | Feat Type Mult | 能量治疗（需求 380 E63）：有 Feat 的生物受到 Type（DAMAGE_TYPE_* 号，多种能量用总和）的伤害时，过了免疫、抗力之后的伤害不扣血，改治疗 伤害×Mult（Mult 空＝1，小数舍去）。武器命中不算；经典规则无效。能量牆本身是法术资料（vfx_persistent 的区域效果加脚本），这里只管被该能量打到时治疗 |
 | `fork_spellrange` | Spell Base PerLevel Div Class（选填 Feat） | 法术自己的射程（尺）：Base＋PerLevel×（等级÷Div）；Class 空＝施法者等级（只在 PnP、子规则「法术射程」开着时读）。Feat（选填）：该列只给有这专长的施法者用，且盖过同法术没填 Feat 的列（专长加射程，例：远程法术专长），可同一法术写多列 |

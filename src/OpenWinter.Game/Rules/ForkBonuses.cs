@@ -111,6 +111,8 @@ public static class ForkBonuses
         ("Evil", 0x100), ("Fear", 0x200), ("Fire", 0x400), ("Force", 0x800), ("Good", 0x1000), ("LanguageDependent", 0x2000), ("Lawful", 0x4000),
         ("Light", 0x8000), ("MindAffecting", 0x10000), ("Sonic", 0x20000), ("Water", 0x40000),
     };
+    /// <summary>The prc_spells.2da Descriptor bit of a descriptor name (0 when it has none there: Shadow, Negative and the like come from fork_spelldesc).</summary>
+    public static int DescriptorBit(string name) => DescriptorBits.FirstOrDefault(d => d.Name.Equals(name, StringComparison.OrdinalIgnoreCase)).Bit;
     /// <summary>Request 423: "Penetration|Element:Air" (also Earth, Fire, Water) is no bonus on resistance checks: the creature's blows count as having that element against damage reduction.</summary>
     static readonly string[] Elements = { "Air", "Earth", "Fire", "Water" };
     static readonly string[] ManeuverItems = { "Grapple", "Trip", "Bullrush", "Disarm" };
