@@ -81,6 +81,23 @@ public static partial class OpenWinterPlugin
         n.Push(result);
     }
 
+    /// <summary>
+    /// SendHome (push the creature, the flags as PlaneTravel's; pops what PlaneTravel pops, or -5 when it is not extraplanar where it
+    /// is): the creature goes back to the plane it is native to (ForkPlanes.HomeOf; a player to where it left the Material Plane).
+    /// Request 456 item 30.
+    /// </summary>
+    [NwnxFunc("OpenWinter", "SendHome")]
+    static void SendHome(NwnxCall n)
+    {
+        int flags = n.PopInt();
+        if (n.PopObject<Creature>() is not { } c) { n.Push(ForkPlaneRules.BadArgument); return; }
+        if (!ForkPlanes.IsExtraplanar(n.World, c)) { n.Push(-5); return; }
+        string home = ForkPlanes.HomeOf(n.World, c);
+        int result = ForkPlaneRules.Of(n.World).Travel(c, home, null, flags, 0f);
+        if (result == ForkPlaneRules.Done) ForkPlaneRules.Arrived(n.World, c, home);
+        n.Push(result);
+    }
+
     /// <summary>PlaneDestinationCount (push the creature; pops the status, then the length of its "where to" list).</summary>
     [NwnxFunc("OpenWinter", "PlaneDestinationCount")]
     static void PlaneDestinationCount(NwnxCall n) =>

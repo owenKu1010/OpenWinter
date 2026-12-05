@@ -19,11 +19,12 @@
 
 | ApiLevel | 内容 |
 |---|---|
-| 92 | 需求 466 撤回：Family 与它的三处用法已还原（域法术只给单一法术，不连整组；防护阵营是 G11 资料问题）。另有：需求 456 第 27 项：OW_CastAs 多两个参数——豁免难度、效果持续秒数上限（旧写法不变）。第 24、28 项：掘地结束被推出地面可按距离受伤（变量 OW_BURROW_CRUSH）；脚本函数 OW_EffectSaveDC(效果) 读造出效果的施法的豁免难度（NWNX OpenWinter.EffectSaveDC）。 |
-| 91 | （已在 92 撤回：域法术整组学会不符原书，防护陣營是 G11 资料问题。）需求 466：域法术若是主法术（spells.2da `Master`）或是主法术的子法术，整组子法术一起算——自动学会、法术书的域法术位、建角法术页、先决里的「已有法术」、能不能施放都一样（例：防护邪恶 138 带防护善 136、混乱 139、秩序 140；主法术 321）。资料不用改。 |
+| 97 | 需求 456 第 20、22、30 项：脚本函数 OW_Stabilize(生物)、OW_IsStable(生物)（NWNX OpenWinter.Stabilize、OpenWinter.IsStable，变量 OW_STABLE）；伤害护盾标签可带 BARE、REFLEX=难度、REFLEXNONE=难度（变量 OW_SHIELD）；OW_SendHome(生物, 旗标)（NWNX OpenWinter.SendHome）。 需求 456 第 34 项：feat.2da 栏 ForkRace、ForkMinCasterLevel（专长先决的种族与施法者等级）。 需求 456 第 26 项：fork_song 栏 Spell（原版歌当专长施放时算“正在唱”并问表演干扰）。 |
 | 95 | 需求 456 第 48 项：`fork_grafttype` 选填栏 KnowFeat（有该专长＝会做这类移植体，不看种族）。 |
 | 94 | 需求 440 补：`fork_immune_fx` 新 Kind PARALYZE（Rounds 轮或 Dice，不豁免；绞杀魔像对魔绳术）。 |
 | 93 | 需求 465（NPC 收钱代做移植）：函数 `OpenWinter.GraftShopPanel`／`GraftShopCommission`／`GraftShopPrice`（脚本 `OW_GraftShopPanel` 等）；表 `fork_graftshop`；请求 `graft-shop-offers`、`graft-commission`、`graft-shop-remove`、`graft-shop-cancel`、`graft-shop-resume`、`graft-shop-wait`，通知 `graft-shop-panel`、`graft-shop-offers`，`graft-result` 多 op（commission/remove/cancel/resume/wait/refund）；状态行 `graft/commission`。玩家付全额市价、不付经验；每 1000 gp 一天；取消或放太久（IdleDays）退回没做的部分。 |
+| 92 | 需求 466 撤回：Family 与它的三处用法已还原（域法术只给单一法术，不连整组；防护阵营是 G11 资料问题）。另有：需求 456 第 27 项：OW_CastAs 多两个参数——豁免难度、效果持续秒数上限（旧写法不变）。第 24、28 项：掘地结束被推出地面可按距离受伤（变量 OW_BURROW_CRUSH）；脚本函数 OW_EffectSaveDC(效果) 读造出效果的施法的豁免难度（NWNX OpenWinter.EffectSaveDC）。 |
+| 91 | （已在 92 撤回：域法术整组学会不符原书，防护陣營是 G11 资料问题。）需求 466：域法术若是主法术（spells.2da `Master`）或是主法术的子法术，整组子法术一起算——自动学会、法术书的域法术位、建角法术页、先决里的「已有法术」、能不能施放都一样（例：防护邪恶 138 带防护善 136、混乱 139、秩序 140；主法术 321）。资料不用改。 |
 | 89 | 需求 440 例外法术（描述符）：新变量 `OW_SPELL_IMMUNE_DESC`、新表 `fork_spelldesc`；`fork_immune_fx` 多 Descriptor 列、Kind HASTE、HEAL 的 Dice 可写 LEVEL（影钢魔像：光亮法术加速 2d4 轮，阴影法术每等级治疗 1 点）。 |
 | 88 | 需求 397 第 1 批（DMG 权杖）：`fork_rod` 表多 4 行（光辉灿烂＝魅力 +4；抵消＝高等解除魔法一日三次；枯萎、毒蛇，行 33–36）。枯萎：命中且造成伤害时意志以外的强韧（DC 17）不过，力量、体质各 1d4 暂时伤害，重击改永久吸取（书上「不造成生命值伤害」没做）；毒蛇：只有邪恶者能用，使用后十分钟内命中使体质 1d10 伤害、一分钟后再 1d10，强韧 DC 14，每周一次。 |
 | 87 | 需求 456 第 11 项（万用法术，UA 变化师）：`fork_spellpick` 加选填栏 `AsSchool`（学派字母）：这一行选的法术对这个角色永远算那个学派（可选禁制学派的、已会的法术），记在生物字符串 `OW_SPELLSCHOOL`（`法术号:字母;…`），施法与专精学派判定读它。数据：法师 5/10/15/20 级各一行（Feat 29001、AsSchool T、Lists OWN） |
@@ -300,6 +301,9 @@
 | `OpenWinter.MessageLink` | 施放者、目标、秒数、上限 | 传讯术（需求 457）：把两方连成悄悄话链，期限到了自动解除；施放者最多连上限个（＝施法者等级）。1 连上、4 已连过（重新计时）、2 已满、3 参数不对、5 经典规则（不起作用）。包装 `OW_MessageLink` |
 | `OpenWinter.MessageLinked` | 生物 | 现在连着几个（过期的会被放掉）。包装 `OW_MessageLinked` |
 | `OpenWinter.EffectSaveDC` | 效果 | 造出这个效果的那次施法的豁免难度；不是施法来的或不知道就是 −1（需求 456 第 28 项）。包装 `OW_EffectSaveDC` |
+| `OpenWinter.Stabilize` | 生物 | 1＝瀕死的生物不再流血、保持稳定到站起来为止（流血效果静默结束，之后不接受会扣血的“瀕死生命变化”），0＝没在瀕死。包装 `OW_Stabilize`（需求 456 第 20 项） |
+| `OpenWinter.IsStable` | 生物 | 1＝正瀕死且被稳定着。包装 `OW_IsStable` |
+| `OpenWinter.SendHome` | 生物、旗标（同 PlaneTravel） | 同 PlaneTravel 的回传，另 −5＝它在现在的位面不是异界生物。把生物送回原住的位面（玩家回到它离开物质位面的地方）。包装 `OW_SendHome`（需求 456 第 30 项） |
 | `OpenWinter.PowerPointsOf` | 生物、要什么（0 剩余、1 上限、2 不靠显能职业的那部分、3 最高的显能者等级、4 OW_CL_BONUS 效果现在给的施法者等级加成、5 OW_PSI_ML_BONUS 给的显能者等级加成，需求 212） | 点数（或等级，没有显能职业＝0）；没有生物＝2 |
 | `OpenWinter.DeadRounds` | 生物 | 死了几个整轮（6 秒一轮；活着或没有死亡时间＝−1），再取 1；没有生物＝2。ow_inc 的 `OW_DeadRounds`（见“灵能点、灵能集中、显现选项”） |
 | `OpenWinter.EffectInitiative` | 加值、类型 | 先攻加值效果（负数＝减值），再取 1。ow_inc 的 `OW_EffectInitiative`（见“先攻加值效果”） |
@@ -1073,6 +1077,7 @@ PHB 3.5 p.52–53 魔宠特殊能力，《荒野族裔》p.108 奥术大祭司�
 两种规则都生效（原版吟游诗人的吟唱专长照旧；这里是给新吟唱职业与它们的歌用的共用框架）。依据：《玩家手册》吟唱（第 29–30 页）、《完美奥术》乐之追寻者（第 56–60 页）、《崇善之书》星之歌者（第 78–80 页）。
 
 - fork_song：一列一首歌。Pool 次数池（空＝BARDIC）、Feat 要的专长、Level 要的歌唱等级、Perform 要的表演级数、Concentrate（1＝每轮花标准动作，受伤要过专注检定 DC 10＋伤害）、Rounds 最多几轮（0 不限，−1＝歌唱等级轮）、Linger 停了以后效果再留几轮、Range 英尺（0＝30）、Refrain（1＝有副歌）、Script 脚本。
+- fork_song 的选填栏 Spell（需求 456 第 26 项）：填引擎自己当专长施放的那首歌的法术号（原版吟游诗人歌、战之歌者歌）。施放这个法术时，引擎先问周围的表演干扰（OW_InterferenceCheck 的表演类，失败这次施放就丢了；没咒语的歌手沉默也一样不行），再让这行算“正在唱”：照这行的 Rounds、Concentrate、受击检定、沉默、被别的歌或施法打断来结束，不扣次数也不额外花动作（那是原版专长自己的），法术脚本照常跑。没填 Spell 的行不受影响。
 - fork_songpool：Pool、Class、Feat、Uses。有 Class 的列：该职业等级加进这个池的歌唱等级，每级加 Uses（空＝1）次；只有 Feat 的列：有该专长加 Uses 次（例：额外吟唱）。没有列时 BARDIC＝吟游诗人等级。有原版吟唱专长的生物，BARDIC 池就是那个专长的次数（PnP 下其他职业列的等级也加进去，乐之追寻者、星之歌者的“等级与吟游诗人叠加”就是填这里）；其他池记在整数 OW_UNTIL_REST_SONG_ 加池名，休息清掉。
 - fork_songfeat：Feat、Kind、Bonus。Kind 1 乐之结合（同时唱两首，一个标准动作同时维持）；2 快步前奏（没在唱别的时，用迅捷动作起唱）；3 延长余韵（Linger 多 Bonus 轮）。
 - 起唱花一次与一个标准动作（快步前奏＝迅捷）；耳聋的歌者五分之一会失败（次数照花）；被沉默不能唱。超过能同时唱的数量时，最旧的那首停。
@@ -1155,6 +1160,7 @@ PnP 规则且模组有 fork_companion 表（有至少一行）时生效，三件
 - 视为某显能职业（宝石龙等）：生物变量 OW_PSI_AS_CLASS（classes.2da 行号＋1）、OW_PSI_AS_LEVEL（视为几级）、OW_PSI_AS_POWERS（字符串，`法术号[:位阶],…`）。没有该职业也照它的表算点数与显能者等级（有职业等级时取高的），清单上的灵能可以显现，NPC 的 AI 也会挑。
 - 职业直接给的灵能：资料表 fork_psigrant（Class、Level、Spell、PowerLevel），该职业（或它加显能等级的职业）到这一级就会，不占已知名额；法术书照位阶列出。
 - 灵能自己的花费与时间：灵能表 Cost 栏＝基本点数（空＝2×位阶−1）；Action 可填 Swift、Immediate、Move、Free、FullRound（Round 同 FullRound）。整轮的照整轮施法排队，其余不排队当场显现。
+- 专长先决“种族”“施法者等级”（需求 456 第 34 项）：`feat.2da` 加栏 ForkRace（racialtypes 行号，用分号隔，例 `7;12`；亚种、多种族的角色按职业变体 Races 一样的算法，任何一个对上就行）和 ForkMinCasterLevel（数字：有施法职业，其中最高的施法者等级不低于它；例植入体制作专长填 5）。两套规则都查，不满足报 "requires one of the races: …" 或 "requires caster level N."。
 - 专长先决“显能者等级 N”：`feat.2da` 加栏 ForkMinManifester（数字）。只在 PnP 检查，看升级后任一灵能职业的显能者等级（含推高它的进阶职业；同一级拿到的等级就算），不够时报 "requires manifester level N."；经典规则不查这一栏。例：亲和灵晶填 1，灵晶容纳填 3。
 - 瞬发异能（专长 4944，+6 点，局部 PRC_PsiMeta_Quicken）：改成迅捷动作、当场显现、不引发借机攻击，一轮一次；本来就是迅捷、即时、自由动作的不适用。扩大异能（4943，+4，PRC_PsiMeta_Widen）：脚本的形状范围、造出的效果区域与特效由引擎放大一倍，脚本不要自己再乘。连锁异能（4937，+6，PRC_PsiMeta_Chain）：引擎在 1.5 秒后对主目标 30 尺内的其他目标再跑脚本（至多显能者等级个、上限 20），伤害减半并可反射豁免，不造成伤害的难度 −4。分裂射线（4941，+2，PRC_PsiMeta_Split）：对第二个目标再跑一次脚本。增远异能（+0，PRC_PsiMeta_Enlarge）：射程加倍；模组没有这个专长行，资料在 feat.2da 加一行 LABEL 为 Enlarge_Power 的专长后即生效。每项都消耗一次灵能集中。
 - 哪些灵能能用哪项：灵能表 Meta 栏填了就以它为准（Q 瞬发、W 扩大、C 连锁、S 分裂射线、E 增远，- 全不行）。空着时：瞬发看 Action；扩大都行；连锁、增远要近距、中距、远距；分裂射线一律不行（射线类灵能要在 Meta 写 S）。不适用的专长不花点数、不耗集中。
@@ -1974,6 +1980,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_SPEED` `OW_SWIM` `OW_BURROW` | 自身的陆地、游泳、掘地速度（尺） |
 | `OW_BURROW_WANT` `OW_BURROWING` | 脚本要求掘地；引擎写：现在是否在地下 |
 | `OW_BURROW_CRUSH` | 生物：非 0＝掘地结束时若还在不能待的地方（地下无地面处）被推出到最近的空地，每推出 5 尺受 1d6 钝击伤害（需求 456 第 24 项；不设就只推出、不伤） |
+| `OW_STABLE` | 生物：非 0＝瀕死且被稳定着（`OW_Stabilize` 写，站起来或死了自动清；脚本只读） |
 | `OW_CLIMB` | 大于 0＝蛛行 |
 | `OW_CLIMB_SPEED` | 生物：攀爬速度（尺），能走岩壁、岩架（不含天花板），在上面按这个速度对 30 尺折算。种族用 `racialtypes` 的 ForkPnpClimb。PnP |
 | `OW_CLIMB_DC` `OW_CLIMB_FAST` `OW_CLIMB_ROUND` `OW_CLIMB_OK` | 没有攀爬速度的玩家也能爬岩壁、岩架（PnP，《玩家手册》p.69 攀爬）：在上面每轮（6 秒）攀爬检定。DC＝所在触发范围的整数 `OW_CLIMB_DC`，没有看区域的，再没有看模块的，都没有＝15（粗糙天然岩壁）；触发范围或区域设 −1＝没有抓手，一上去就掉下来；重力（G1 编号 168）以后加在这个 DC 上。加值＝攀爬技能（没有就力量调整值减防具检定减值），再减负重减值。成功该轮四分之一速度前进（生物设 `OW_CLIMB_FAST`＝1 是加速攀爬：检定 −5、半速），差 4 以内原地不动，差 5 以上掉到最近的地面，每 10 尺 1d6（至少 1d6、最多 20d6）；攀爬中受伤马上再检定，没过就掉下来。攀爬中失去对 AC 的敏捷加值与盾牌加值。`OW_CLIMB_ROUND`／`OW_CLIMB_OK` 是生物身上记这一轮检定的内部变数。深水里算游泳不算攀爬。只在走网格本来标为可攀的陡面生效，标了 DC 的地方不会因此变成能爬。尚未还原：抓住坠落的同伴；（需求 193）触发器上的 OW_CLIMB_DC 大于 0 时，那块范围里任何实心地面（不只陡坡）都能用攀爬技能爬，只对触发器有效，整个区域的值不算 |
@@ -2055,6 +2062,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_RIPOSTE` | 生物整数（编号 238，完美还击）：1＝有人近战攻击它而落空时，它马上对攻击者做一次借机攻击；每轮（6 秒）最多一次，只在真的打出借机攻击时才算用掉。要它威胁得到攻击者（在战斗中、手上近战武器、看得见、够得到），也占它这轮的借机攻击次数。远程、接触攻击、打自己的不算 |
 | `OW_LIVING_ARROW` | 生物整数（编号 243，活化箭矢）：1＝它每轮（6 秒）第一发远程攻击无视掩护与隐蔽（不加掩护 AC，隐蔽失手率当 0），同一轮之后的照常。C# `AttackContext.LivingArrow` 标出这一发 |
 | `OW_SHIELD_TAKEN` | **效果标签**（`TagEffect`）：伤害护盾（`EffectDamageShield`）带这个标签时，不按固定值＋骰子，而是把这一击打出的伤害还给攻击者，最多 nDamageAmount（0＝不封顶），类型照 nDamageType（伤痛反馈）。没有标签的伤害护盾：近战打中时攻击者受 nDamageAmount＋nRandomAmount（DAMAGE_BONUS_*）的该类型伤害。只算近战；两种规则都有 |
+| `OW_SHIELD` | **效果标签**：伤害护盾（`EffectDamageShield`）的标签写成 OW_SHIELD 或 OW_SHIELD_TAKEN 后面接限定，用分号隔开（需求 456 第 22 项）：BARE＝只有徒手或天生武器打来的才还伤；REFLEX=难度＝攻击者反射豁免过了只受一半；REFLEXNONE=难度＝过了就不受伤。例（燃烧之肤）：OW_SHIELD;BARE;REFLEX=15。没限定的 OW_SHIELD 就是普通伤害护盾 |
 | `OW_POISON_REDUCE` | 毒素造成的每次伤害减这么多（最少 0）：毒的属性伤害（初次、二次）与毒的脚本（poison.2da Script_1、Script_2）对中毒者造成的生命伤害各自减。与 `fork_poison` 相加。两种规则都有 |
 | `OW_AC_INSIGHT` | **效果标签**（`TagEffect` 包 `EffectACIncrease`）：洞察加值的 AC（预知防御）。几个这种效果只算最高的；失去敏捷加值时（措手不及、无助等）不算；接触攻击也算。只在攻击结算里算，角色卡上的 AC 不显示。两种规则都有。只对陷阱的 AC 用原版的 `VersusTrapEffect` 包起来 |
 | `OW_NO_FLANK` | 1＝不会被夹击：没有夹击加值，也不能因夹击而偷袭（全域视觉）。脚本自己设、自己清。两种规则都有 |

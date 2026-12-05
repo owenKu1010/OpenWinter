@@ -425,6 +425,17 @@ public static partial class ProgressionRules
         // A fork column, tabletop rules only (the classic rules have no manifesters): "manifester level Nth", any class.
         if (t.GetInt(feat, "ForkMinManifester") is > 0 and var ml && Rules.ForkPsionics.On(w) && Rules.ForkPsionics.HighestManifesterLevel(w, after) < ml)
             Fail($"requires manifester level {ml}.");
+        // Request 456 item 34, two fork columns (both rule sets): ForkRace, ";" racialtypes rows (a subrace or one of several races
+        // counts the way a class variant's Races does), and ForkMinCasterLevel, the caster level of the best of its casting classes.
+        if (t.Get(feat, "ForkRace") is { Length: > 0 } races)
+        {
+            var rows = races.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(x => int.TryParse(x, out int r) ? r : -1).Where(r => r >= 0).ToList();
+            if (rows.Count > 0 && !rows.Contains(Rules.ForkRaceOverlay.TraitRace(after)) && !rows.Any(r => Rules.ForkRaceOverlay.Is(after, r)))
+                Fail($"requires one of the races: {string.Join(", ", rows.Select(r => w.Resources.TwoDA("racialtypes").Get(r, "Label")))}.");
+        }
+        if (t.GetInt(feat, "ForkMinCasterLevel") is > 0 and var casterMin
+            && !after.Classes.Any(cc => CreatureRules.IsSpellCaster(w, cc.Class) && CreatureRules.CasterLevel(w, after, cc.Class) >= casterMin))
+            Fail($"requires caster level {casterMin}.");
         // A fork column: the creature types the feat is for ("Dragon", or "Dragon;MagicalBeast"; CreatureRules.TypeNames).
         if (t.Get(feat, "ForkCreatureType") is { Length: > 0 } types
             && !types.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Contains(CreatureRules.CreatureType(w, after), StringComparer.OrdinalIgnoreCase))

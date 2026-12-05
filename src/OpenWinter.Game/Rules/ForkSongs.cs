@@ -278,6 +278,41 @@ public static class ForkSongs
         w.Scripts?.Run(s.Script, c.Id, new Scripting.EventContext());
     }
 
+    /// <summary>
+    /// Request 456 item 26: a song the engine itself casts as a feat (the original bard songs, a war chanter's) is a row of
+    /// fork_song.2da with its spell in the optional Spell column. Casting it asks the performance checks around it (kind 2; a
+    /// failure loses it) and then counts as playing that row for as long as the row says (its Rounds, Concentrate, a hit, silence,
+    /// another song), without spending a use or an action the cast does not already: the spell's own script does the work. False:
+    /// the performance was disrupted, the cast is lost.
+    /// </summary>
+    public static bool Performs(World w, Creature c, int spell)
+    {
+        var t = w.Resources.TwoDA(SongTable);
+        int row = -1;
+        for (int r = 0; r < t.RowCount; r++)
+            if (t.GetInt(r, "Spell", -1) == spell && (t.Get(r, "Label") ?? "") is not ("" or "****")) { row = r; break; }
+        if (row < 0) return true;
+        if (Silent(c)) return false;
+        if (ForkInterference.Check(w, c, ForkInterference.KindPerform, spell)) return false;
+        if (Playing(w, c, row)) return true;
+        int most = HasKind(w, c, KindCombine) ? 2 : 1;
+        while (Songs(w, c).Count >= most) Stop(w, c, Songs(w, c)[0].Row, ReasonReplaced);
+        var list = Of(w).Playing.TryGetValue(c.Id, out var l) ? l : Of(w).Playing[c.Id] = new List<Song>();
+        string pool = PoolOf(w, row);
+        int level = Level(w, c, pool), rounds = t.GetInt(row, "Rounds", 0);
+        list.Add(new Song
+        {
+            Row = row, Level = level, Next = w.Time + Round,
+            MaxRounds = rounds < 0 ? level : rounds,
+            Linger = Math.Max(0, t.GetInt(row, "Linger", 0) + FeatBonus(w, c, KindLinger, row).Bonus),
+            Concentrate = t.GetInt(row, "Concentrate", 0) != 0,
+            Script = (t.Get(row, "Script") ?? "") is var script && script != "****" ? script.ToLowerInvariant() : "",
+        });
+        Run(w, c, list[^1], EventStart);
+        Changed?.Invoke(w, c);
+        return true;
+    }
+
     /// <summary>The creature starts casting a spell from a slot (CastSpellAction): a singer can't cast and sing.</summary>
     public static void Casting(World w, Creature c)
     {

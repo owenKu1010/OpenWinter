@@ -2475,4 +2475,27 @@ public class ForkCombatApiTests
         s.Classic();
         Assert.False(ForkAttach.OnHurt(s.W, weasel, victim, claw, natural: true));
     }
+
+    [DataFact]
+    public void AShieldTaggedBareOnlyAnswersBareHandsAndNaturalWeapons()
+    {
+        using var s = new Scene();
+        Script(s.W, "t_hp2", "void main() { object m = GetModule(); SetLocalInt(m, \"hits\", GetLocalInt(m, \"hits\") + 1); }");
+        var foe = s.Foe(1.2f, 0);
+        var k = EffectConstants.Of(s.W);
+        var fire = new Effect { Type = k["EFFECT_TYPE_ELEMENTALSHIELD"], Tag = "OW_SHIELD;BARE;REFLEX=1" };
+        fire.Ints[0] = 3; fire.Ints[2] = 256;
+        foe.Effects.Add(fire);
+        var sword = s.Give(s.Pc, EquipSlot.RightHand, s.Make(Longsword));
+        sword.Locals.Strings["OW_ONHIT_SCRIPT"] = "t_hp2";
+        s.Pc.Abilities[NwRules.AbilityStr] = 30;
+        s.Pc.MaxHitPoints = s.Pc.CurrentHitPoints = 200;
+        foe.MaxHitPoints = foe.CurrentHitPoints = 500;
+        s.Combat.Dice = new ScriptedDice(1, Enumerable.Repeat(19, 40).ToArray());
+        s.Fight(s.Pc, foe);
+        var m = s.W.Module.Locals;
+        for (int i = 0; i < 60 && !m.Ints.ContainsKey("hits"); i++) s.F.Server.Tick(.1f);
+        Assert.True(m.Ints["hits"] > 0);
+        Assert.Equal(200, s.Pc.CurrentHitPoints);                                           // a sword draws no fire from a bare-hands shield
+    }
 }
