@@ -62,6 +62,11 @@ public enum PnpRule
     /// Off unless chosen: its bit in <see cref="World.PnpOff2Variable"/> is set to play it (<see cref="World.PnpOptIn"/>). 62: 60 and 61 are PartyCarry and PartyLeadership on other lines.
     /// </summary>
     KoboldRiteFast = 62,
+    /// <summary>
+    /// A module's legendary locations (fork_legendloc.2da, area or trigger string OW_LEGEND_LOC) give their rewards (<see cref="Rules.ForkLegendLoc"/>; request 439). On unless left out.
+    /// 63 is the last number: PnpRuleLimit is 64.
+    /// </summary>
+    LegendLocations = 63,
 }
 
 public sealed partial class World
