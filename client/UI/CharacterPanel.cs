@@ -60,7 +60,33 @@ public partial class CharacterPanel : UiTheme.Window
         _content.AddChild(Ui.Text("Loading…", Ui.TextStyle.Secondary));
         CharacterSheetRefresh.Attach(this, Session);
         Session.NotifyReceived += OnNotify;
-        TreeExiting += () => Session.NotifyReceived -= OnNotify;
+        VariantPickWindow.Changed += OnVariantPicks;
+        TreeExiting += () => { Session.NotifyReceived -= OnNotify; VariantPickWindow.Changed -= OnVariantPicks; };
+    }
+
+    /// <summary>The classes and levels the variant choices were last asked for (asked again when they change).</summary>
+    string _variantAsked = "";
+    Button? _variantButton;
+
+    void OnVariantPicks()
+    {
+        if (_variantButton == null || !IsInstanceValid(_variantButton)) return;
+        _variantButton.Visible = VariantPickWindow.Any;
+        _variantButton.Modulate = VariantPickWindow.AnyPending ? Palette.AccentBright : Colors.White;
+        _variantButton.TooltipText = UiLanguage.T(VariantPickWindow.AnyPending
+            ? "A class variant of yours leaves a choice still to make."
+            : "The choices your class variants leave to you.");
+    }
+
+    /// <summary>Asks the server, once per change of classes or levels, what each class's variants leave to choose.</summary>
+    void AskVariantPicks(JsonElement d)
+    {
+        var classes = d.GetProperty("classes").EnumerateArray().Select(c => (Id: I(c, "id"), Level: I(c, "level"))).ToList();
+        string key = Session.ControlledId + "|" + string.Join(";", classes.Select(c => $"{c.Id}:{c.Level}"));
+        if (key == _variantAsked) return;
+        if (_variantAsked.Split('|')[0] != key.Split('|')[0]) VariantPickWindow.ByClass.Clear();   // another character
+        _variantAsked = key;
+        foreach (var c in classes) Session.Request("variant-pick-list", new { @class = c.Id });
     }
 
     public void Toggle()
@@ -87,11 +113,13 @@ public partial class CharacterPanel : UiTheme.Window
             if (Visible) Session.Request("character");
             return;
         }
+        if (m.Kind == VariantPickWindow.Kind) { VariantPickWindow.Take(m); return; }
         if (m.Kind != "character-sheet" || m.Subject != Session.ControlledId) return;
         if (_last?.RootElement.GetRawText() == m.Json) return;
         _last?.Dispose();
         _last = JsonDocument.Parse(m.Json);
         Fill(_last.RootElement);
+        AskVariantPicks(_last.RootElement);
     }
 
     /// <summary>
@@ -279,6 +307,11 @@ public partial class CharacterPanel : UiTheme.Window
             rite.TooltipText = UiLanguage.T("The kobold's Dragon Rite and Greater Dragon Rite (table-top rules).");
             bottom.AddChild(rite);
         }
+        var classIds = d.GetProperty("classes").EnumerateArray().Select(c => I(c, "id")).ToArray();
+        _variantButton = Ui.Button("Variant choices", () => VariantPickWindow.Show(GetParent(), Session, classIds));
+        _variantButton.Name = "VariantChoices";
+        bottom.AddChild(_variantButton);
+        OnVariantPicks();
         _levelUp = Ui.Button("Level Up", () => LevelUpRequested?.Invoke(), "PrimaryButton", "levelup");
         _levelUp.CustomMinimumSize = new Vector2(128, 34);
         _levelUp.TooltipText = UiLanguage.F("You have enough experience to reach level {0}.", level + 1);

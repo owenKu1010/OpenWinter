@@ -7482,3 +7482,36 @@ Set burns	设定燃烧
 Burned {0} of {1}	已分配 {0} / {1}
 (the raised ability cannot be burned)	（被提升的那项不能烧）
 This is the ability the power raises.	这是异能要提升的那项属性。
+Variant choices	变体选择
+A class variant of yours leaves a choice still to make.	你有职业变体还留着一样东西没选。
+The choices your class variants leave to you.	你的职业变体留给你选的东西。
+Some class variants leave a choice to you. Pick here; a choice that can be changed later says so.	有些职业变体会留一样东西让你自己选，在这里选；之后还能改选的会注明。
+Nothing to choose: none of your class variants leaves a choice.	没有要选的：你的职业变体都没有留选择。
+To choose	待选
+Choose one cleric domain: you gain its granted power.	选一个牧师领域：获得该领域的赋予能力。
+Choose one spell you know below your highest spell level: you can use it {0} times a day as a spell-like ability. You know one spell fewer of that level and have one slot fewer of it and of the level above. Each time you gain a new spell level you may choose again.	从你已知、低于最高环的法术里选一个：它成为每日 {0} 次的类法术能力。该环已知法术少一个，该环与高一环的法术位各少一个。每开出新的法术环可以改选一次。
+Choose one spell you know below your highest spell level: it becomes a spell-like ability. Each time you gain a new spell level you may choose again.	从你已知、低于最高环的法术里选一个：它成为类法术能力。每开出新的法术环可以改选一次。
+Chosen: {0}	已选：{0}
+Nothing chosen yet.	还没有选。
+You can choose again when you gain a new spell level.	开出新的法术环时可以改选。
+Nothing can be chosen yet.	现在还不能选。
+There is nothing to choose from yet.	现在还没有可选的项目。
+This grafter offers no grafts.	这位移植师不提供移植体。
+You do not carry enough gold to pay for it.	你身上的金币不够付。
+You are too far from the grafter.	你离移植师太远了。
+{0} is taking out {1}: {2} of {3} hours.	{0} 正在拆除{1}：已做 {2}／{3} 小时。
+The grafter has stopped: ask them to sit down to the work again.	移植师停下来了：请他坐回去继续做。
+Ask them to sit down to the work	请移植师继续做
+Let the time pass while the grafter works (alone and out of a fight).	在移植师工作时让时间过去（要独处、不在战斗中）。
+The part of the price not yet worked is paid back.	还没做的那部分价钱会退还给你。
+Commission	委托
+Commission {0}?	委托制作{0}？
+{0} gold, paid now	现付 {0} 金币
+Take out ({0} gold)	拆除（{0} 金币）
+{0} takes out {1} for {2} gold.	{0} 以 {2} 金币为你拆除{1}。
+The grafter has taken the commission and begun the work.	移植师接下委托，开始动工。
+The grafter has begun taking the graft out.	移植师开始拆除移植体。
+The grafter sits down to the work.	移植师坐下继续工作。
+You wait while the grafter works.	你在一旁等候移植师工作。
+The work was left too long: {0} gold returned.	工作搁置太久：退还 {0} 金币。
+Wait	等待
