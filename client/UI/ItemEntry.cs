@@ -17,6 +17,8 @@ public sealed record ItemInfo
     public string Type = "", Category = "misc", Damage = "", DamageType = "", Critical = "";
     public int Panel = 1, AC = -1, Charges = -1, Weight, Value = -1, MaxStack = 1, Width = 1, Height = 1, Slots;
     public string ArmorWeight = "";
+    /// <summary>The rulebook kind of armour or shield the fork's table names ("全身板甲"), or empty when it names none.</summary>
+    public string ArmorName = "";
     public string? InventorySound;
     public int MaxDex = -1, CheckPenalty, SpellFailure;
     public bool HasArmor, Plot, Stolen, Cursed, Usable, Learn;
@@ -52,6 +54,7 @@ public sealed record ItemInfo
         {
             info.HasArmor = true;
             info.ArmorWeight = a.TryGetProperty("weight", out var w) ? w.GetString() ?? "" : "";
+            info.ArmorName = a.TryGetProperty("name", out var an) ? an.GetString() ?? "" : "";
             info.MaxDex = a.TryGetProperty("maxDex", out var md) ? md.GetInt32() : -1;
             info.CheckPenalty = a.TryGetProperty("checkPenalty", out var cp) ? cp.GetInt32() : 0;
             info.SpellFailure = a.TryGetProperty("spellFailure", out var sf) ? sf.GetInt32() : 0;

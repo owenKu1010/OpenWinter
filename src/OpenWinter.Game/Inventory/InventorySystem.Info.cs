@@ -83,25 +83,45 @@ public sealed partial class InventorySystem
         object? armor = null;
         if (item.BaseItem == ItemRules.BaseItemArmor)
         {
-            var t = res.TwoDA("armor");
-            int baseAc = Rules.BaseAC(item);
-            int maxDex = t.GetInt(baseAc, "DEXBONUS", 100);
+            // A kind the fork_armor.2da table names answers for itself; whatever it leaves as **** is looked
+            // up in the original table by the torso part's AC, so a module may correct one figure and not the rest.
+            int maxDex = ForkArmor.MaxDex(_world, item);
+            int check = ForkArmor.CheckPenalty(_world, item);
+            int failure = ForkArmor.SpellFailure(_world, item);
+            string kind = ForkArmor.Kind(_world, item);
+            if (maxDex == ForkArmor.Unknown || check == ForkArmor.Unknown || failure == ForkArmor.Unknown || kind.Length == 0)
+            {
+                var t = res.TwoDA("armor");
+                int baseAc = Rules.BaseAC(item);
+                if (maxDex == ForkArmor.Unknown) maxDex = t.GetInt(baseAc, "DEXBONUS", 100);
+                if (check == ForkArmor.Unknown) check = t.GetInt(baseAc, "ACCHECK", 0);
+                if (failure == ForkArmor.Unknown) failure = t.GetInt(baseAc, "ARCANEFAILURE%", 0);
+                if (kind.Length == 0) kind = baseAc == 0 ? "Clothing" : baseAc <= 3 ? "Light" : baseAc <= 5 ? "Medium" : "Heavy";
+            }
             armor = new
             {
-                weight = baseAc == 0 ? "Clothing" : baseAc <= 3 ? "Light" : baseAc <= 5 ? "Medium" : "Heavy",
+                name = ForkArmor.Name(_world, item),
+                weight = kind,
                 maxDex = maxDex >= 100 ? -1 : maxDex,
-                checkPenalty = t.GetInt(baseAc, "ACCHECK", 0),
-                spellFailure = t.GetInt(baseAc, "ARCANEFAILURE%", 0),
+                checkPenalty = check,
+                spellFailure = failure,
             };
         }
         else if (category == ItemCategory.Shield && valid)
+        {
+            // The rulebook tells wooden from steel by weight and price; the original baseitems row cannot, so a
+            // kind in fork_shield.2da answers first and the baseitems figures stand in for whatever it leaves out.
+            int check = ForkShield.CheckPenalty(_world, item);
+            int failure = ForkShield.SpellFailure(_world, item);
             armor = new
             {
+                name = ForkShield.Name(_world, item),
                 weight = "Shield",
                 maxDex = -1,
-                checkPenalty = -Math.Abs(bi.GetInt(item.BaseItem, "ArmorCheckPen", 0)),
-                spellFailure = bi.GetInt(item.BaseItem, "ArcaneSpellFailure", 0),
+                checkPenalty = check != ForkShield.Unknown ? check : -Math.Abs(bi.GetInt(item.BaseItem, "ArmorCheckPen", 0)),
+                spellFailure = failure != ForkShield.Unknown ? failure : bi.GetInt(item.BaseItem, "ArcaneSpellFailure", 0),
             };
+        }
 
         // Properties (identified only), with use limitations listed as requirements instead.
         var properties = new List<object>();

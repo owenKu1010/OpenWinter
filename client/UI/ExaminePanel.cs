@@ -102,7 +102,12 @@ public partial class ExaminePanel : UiTheme.Window
         name.AddThemeFontSizeOverride("normal_font_size", Palette.Scaled(22));
         titles.AddChild(name);
         string sub = item != null ? info?.Type ?? "" : subtitle;
-        if (item != null && info?.HasArmor == true && info.ArmorWeight is { Length: > 0 } aw && aw != "Shield") sub = $"{aw} {sub.ToLowerInvariant()}";
+        // "全身板甲 · Heavy": the kind the rulebook names, then the weight class it belongs to.
+        if (item != null && info?.HasArmor == true && info.ArmorName.Length > 0)
+        {
+            sub = info.ArmorWeight is { Length: > 0 } armourKind && armourKind != "Shield" ? $"{info.ArmorName} · {armourKind}" : info.ArmorName;
+        }
+        else if (item != null && info?.HasArmor == true && info.ArmorWeight is { Length: > 0 } aw && aw != "Shield") sub = $"{aw} {sub.ToLowerInvariant()}";
         if (sub.Length > 0) titles.AddChild(Ui.Text(sub, Ui.TextStyle.Secondary));
         if (item != null && (info?.Plot == true || !identified || info?.Stolen == true || info?.Cursed == true))
         {
