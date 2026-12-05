@@ -103,7 +103,9 @@ public static class ForkPsionics
                 if (k.Class != cls && !IsManifester(w, k.Class) && !ForkFallen.Is(w, c, k.Class) && AdvanceTarget(w, c, k.Class) == cls)
                     for (int l = 1; l <= k.Level; l++)
                         if (Raises(w, k.Class, l)) level++;
-        return Math.Max(level, lent);
+        int raw = Math.Max(level, lent);
+        // request 452: a pact paid takes levels off, but a manifester stays one
+        return raw > 0 && ForkRaceGaps.Tabletop(w) ? Math.Max(1, raw - ForkRacePact.ManifesterPenalty(w, c)) : raw;
     }
 
     /// <summary>
