@@ -268,5 +268,8 @@ public class ItemEnchantingTests
         var made = maker.Area!.Objects.OfType<Creature>().First(c => c != maker);
         Assert.Equal(90, made.AppearanceType);
         Assert.Equal(112, made.MaxHitPoints);
+        var amulet = w.Inventory.AllItems(maker).Single(i => i.Locals.Ints.GetValueOrDefault(ConstructMaking.GolemLocal) != 0);
+        Assert.Equal((int)made.Id, amulet.Locals.Ints[ConstructMaking.GolemLocal]);
+        Assert.Equal((int)amulet.Id, made.Locals.Ints[ConstructMaking.AmuletLocal]);
     }
 }

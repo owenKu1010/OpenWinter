@@ -104,6 +104,25 @@ public static class ConstructMaking
         return true;
     }
 
+    public const string AmuletBlueprint = "nw_it_mneck001", GolemLocal = "OW_SG_GOLEM", AmuletLocal = "OW_SG_AMULET";
+
+    /// <summary>
+    /// The shield guardian is made together with its amulet (MM 3.5): whoever wears it is the guardian's master. The amulet and the golem
+    /// point at each other (local ints <see cref="GolemLocal"/> on the amulet, <see cref="AmuletLocal"/> on the golem); the engine side
+    /// (find the master, guard, shield other, spell storing) is request 431.
+    /// </summary>
+    static void BindAmulet(World w, Creature maker, Creature golem)
+    {
+        var amulet = w.Inventory.CreateOn(AmuletBlueprint, maker, 1, "");
+        if (amulet == null) { w.Output?.SendMessage(maker, "The amulet could not be made."); return; }
+        amulet.Properties.Clear();
+        amulet.Name = new OpenWinter.Aurora.Formats.LocString("Shield guardian amulet");
+        amulet.Locals.Ints[GolemLocal] = (int)golem.Id;
+        amulet.Locals.Touch(GolemLocal);
+        golem.Locals.Ints[AmuletLocal] = (int)amulet.Id;
+        golem.Locals.Touch(AmuletLocal);
+    }
+
     /// <summary>The golem stands beside its maker and takes her orders (a henchman, when she has room for one).</summary>
     public static void Finish(World w, Creature maker, ItemCreationJobs.Job j)
     {
@@ -122,6 +141,7 @@ public static class ConstructMaking
             if (kind.Appearance >= 0) { golem.AppearanceType = kind.Appearance; golem.Size = CreatureRules.AppearanceSize(w, kind.Appearance) + golem.SizeShift; }
             if (kind.Hp > 0) golem.MaxHitPoints = golem.CurrentHitPoints = kind.Hp;
         }
+        if (j.Props == "shield") BindAmulet(w, maker, golem);
         if (AssociateService.Count(w, maker, AssociateService.Henchman) < SocietyService.Of(w).MaxHenchmen)
             AssociateService.Add(w, maker, golem, AssociateService.Henchman);
         else w.Output?.SendMessage(maker, "You have no room for another henchman: the construct stands free.");
