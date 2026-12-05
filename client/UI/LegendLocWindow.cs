@@ -87,7 +87,7 @@ public partial class LegendLocWindow : UiTheme.Window
             case "running":
                 Line(UiLanguage.F("{0} of {1} game minutes", Int(d, "done"), Int(d, "need")), Palette.AccentBright);
                 Line(UiLanguage.T("Stay in this place and do not fight; leaving or fighting ends the attempt."), Palette.TextMuted);
-                _body.AddChild(Ui.Button("Give up", () => Act("abandon")));
+                _body.AddChild(Ui.Button("Abandon the place", () => Act("abandon")));
                 break;
             case "choose": Choose(d); break;
         }
