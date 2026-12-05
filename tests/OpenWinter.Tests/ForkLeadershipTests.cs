@@ -50,6 +50,9 @@ public class ForkLeadershipTests
         (int off, int off2) = World.PnpWith(w.PnpOff, w.PnpOff2, PnpRule.PartyLeadership, leftOut: false);
         w.Module.Locals.Ints[World.PnpOffVariable] = off; w.Module.Locals.Ints[World.PnpOff2Variable] = off2;
         Assert.True(w.Pnp(PnpRule.PartyLeadership));
+        Assert.Equal(61, (int)PnpRule.PartyLeadership);                         // 60 is PartyCarry on zh
+        Assert.Equal(1 << 29, w.PnpOff2 & (1 << 29));                            // its bit in OW_PNP_OFF2 is set to play it
+        Assert.Equal(0, w.PnpOff2 & (1 << 28));
         Assert.True(ForkLeadership.Applies(w, pc));
         pc.Locals.Ints.Remove(ForkLeadership.FeatLocal);
         Assert.False(ForkLeadership.Applies(w, pc));                            // no feat
