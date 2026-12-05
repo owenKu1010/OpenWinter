@@ -205,4 +205,36 @@ public class ForkGolemTests
         Assert.InRange(colour, 1, 8);
         Assert.True(colour == 6 ? foe.Effects.Any(e => e.Type == EffectConstants.Of(w)["EFFECT_TYPE_CONFUSED"]) : foe.CurrentHitPoints < hp);
     }
+
+    [DataFact]
+    public void ASpellWithAnImmunityEffectRowHurtsOrHidesTheGolemAndItsScrollsMadden()
+    {
+        var (w, g) = Make();
+        var src = new MemorySource("grisgol438");
+        src.Set(ResKey.Of(ForkGrisgol.FxTable, ResType.TwoDA), System.Text.Encoding.UTF8.GetBytes(string.Join("\n", "2DA V2.0", "", "  Spell Kind Dice Type Rounds",
+            "0 7 DAMAGE 2d6 Magical ****", "1 8 INVISIBLE **** **** 5", "")));
+        w.Resources.AddFirst(src); w.Resources.ClearCaches();
+        g.Locals.Ints[SpellDefense.SpellImmuneLocal] = 1;
+        int hp = g.CurrentHitPoints;
+        Assert.True(SpellDefense.MagicImmune(w, g, null, 7));                      // taken over: Erase hurts it
+        Assert.InRange(hp - g.CurrentHitPoints, 2, 12);
+        Assert.True(SpellDefense.MagicImmune(w, g, null, 8));
+        Assert.Contains(g.Effects, e => e.SpellId == 8);                           // Secret Page: invisible
+        // The scrolls: a reader that fails the save loses Intelligence, a point more each week, and a cure ends it.
+        var reader = w.Creatures.FromTemplate(new GffStruct());
+        reader.Classes.Add(new CreatureClass { Class = 4, Level = 1 });
+        reader.MaxHitPoints = reader.CurrentHitPoints = 20; reader.Abilities[3] = 10;
+        w.Register(reader); CreatureRules.EnsureInit(w, reader);
+        w.AddToArea(reader, g.Area!, new Vector3(6, 2, 0), 0);
+        Assert.True(ForkMadness.Read(w, reader, 99));                               // DC 99: no save holds
+        Assert.Equal(1, ForkMadness.Drained(w, reader));
+        Assert.Equal(9, CreatureRules.AbilityScore(w, reader, NwRules.AbilityInt));
+        Assert.False(ForkMadness.Read(w, reader, 99));                              // already cursed
+        reader.Locals.Ints[ForkMadness.DayLocal] -= 15;                              // two weeks and a day later
+        Assert.Equal(3, ForkMadness.Drained(w, reader));
+        ForkMadness.Refresh(w, reader);
+        Assert.Equal(7, CreatureRules.AbilityScore(w, reader, NwRules.AbilityInt));
+        Assert.True(ForkMadness.Cure(w, reader));
+        Assert.Equal(10, CreatureRules.AbilityScore(w, reader, NwRules.AbilityInt));
+    }
 }

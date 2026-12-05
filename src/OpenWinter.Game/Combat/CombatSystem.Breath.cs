@@ -193,7 +193,28 @@ public sealed partial class CombatSystem
             BreathThen(c, foe, t, row, dc);
             hit++;
         }
+        BreathGround(c, t, row, spot, dir, len, burst, dc);
         return hit;
+    }
+
+    /// <summary>
+    /// Request 440, optional columns Ground (a vfx_persistent.2da row or its LABEL), GroundSpell (the spell whose scripts and save the area borrows) and GroundMinutes: the
+    /// breath leaves an area of effect on the ground in the middle of where it went (the mud golem's grease: the Grease spell's own area, an hour).
+    /// </summary>
+    void BreathGround(Creature c, OpenWinter.Aurora.Formats.TwoDA t, int row, Vector2 spot, Vector2 dir, float len, bool burst, int dc)
+    {
+        string ground = t.Get(row, "Ground");
+        if (ground.Length == 0 || ground == "****" || c.Area == null) return;
+        var table = _world.Resources.TwoDA("vfx_persistent");
+        int aoeRow = int.TryParse(ground, out int n) ? n : -1;
+        for (int r = 0; aoeRow < 0 && r < table.RowCount; r++) if (table.Get(r, "LABEL").Equals(ground, StringComparison.OrdinalIgnoreCase)) aoeRow = r;
+        if (aoeRow < 0) return;
+        var k = EffectConstants.Of(_world);
+        var e = new Effect { Type = k["EFFECT_TYPE_AREA_OF_EFFECT"], SubType = k.Supernatural, Creator = c.Id, SpellId = t.GetInt(row, "GroundSpell", -1), CasterLevel = Math.Max(1, c.TotalLevel) };
+        e.Ints[0] = aoeRow;
+        var middle = burst ? spot : spot + dir * (len / 2);
+        float minutes = t.GetInt(row, "GroundMinutes", 60);
+        _world.System<EffectSystem>().CreateAreaOfEffect(e, c.Area, new Vector3(middle.X, middle.Y, c.Position.Z), c.Facing, null, _world.Time + minutes * 60);
     }
 
     /// <summary>

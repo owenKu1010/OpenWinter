@@ -49,6 +49,7 @@ public static class ForkSneak
         for (int i = 0; i < t.RowCount; i++)
         {
             if (!Has(w, c, t.GetInt(i, "Feat", -1))) continue;
+            if (!SelfHolds(c, t.Get(i, "Self"))) continue;
             foreach (var race in Races(t.Get(i, "Immune"))) (immune ??= []).Add(race);
             if (t.Get(i, "Vs") is { Length: > 0 } vs && vs != "****" && (target is not Creature tc || !Races(vs).Contains(tc.Race))) continue;
             div = Math.Max(div, t.GetInt(i, "DiceDiv", 1));
@@ -57,6 +58,21 @@ public static class ForkSneak
             ranged += t.GetInt(i, "Ranged"); melee += t.GetInt(i, "Melee");
         }
         return (div, type, immune, per, ranged, melee);
+    }
+
+    /// <summary>fork_sneak's optional Self (request 450): a comma list of what the holder's own alignment must be (Good Evil Lawful Chaotic, or Not before one: NotEvil); empty = any.</summary>
+    static bool SelfHolds(Creature c, string list)
+    {
+        foreach (var raw in list.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            if (raw == "****") continue;
+            bool not = raw.StartsWith("Not", StringComparison.OrdinalIgnoreCase);
+            string name = not ? raw[3..] : raw;
+            int align = name.ToLowerInvariant() switch { "good" => NwRules.AlignGood, "evil" => NwRules.AlignEvil, "lawful" => NwRules.AlignLawful, "chaotic" => NwRules.AlignChaotic, _ => -1 };
+            if (align < 0) continue;
+            if (CombatSystem.OfAlignment(c, align) == not) return false;
+        }
+        return true;
     }
 
     /// <summary>Sneak dice after the feats' division.</summary>
