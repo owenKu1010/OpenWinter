@@ -227,6 +227,10 @@ int OW_GrappleCheck(object oFirst, object oSecond, int nBonus = 0);
 // 1 when oCreature swims or stands in water (a surface the surfacemat table marks IsWater), 0 not, -1 no creature.
 int OW_InWater(object oCreature);
 
+// The creature's power resistance (XPH; tabletop rules): its own number, apart from GetSpellResistance, which is spell resistance only. 0 none or the classic rules, -1 no creature.
+// Give it with the creature integer OW_POWER_RESISTANCE (or on a worn item), or the fork_powerres.2da rows; Breach Power Resistance wears it down.
+int OW_GetPowerResistance(object oCreature);
+
 // A psion's shapechange (tabletop rules): oCreature takes the looks and size of appearance row nAppearance, or of the creature blueprint sResRef when it is not "", and
 // keeps its own scores, hit points, gear and powers (it still manifests). nMaxHD: most hit dice of a blueprint (0 = any); fSeconds how long (0 = until OW_ShapechangeEnd or a rest);
 // bPlantsOnly: only the forms of fork_plantforms.2da (the smaller plants of animate plants). 0 done, 1 classic rules, 2 no such form, 3 too many hit dice, 4 not a plant form,
@@ -4463,6 +4467,13 @@ int OW_GrappleCheck(object oFirst, object oSecond, int nBonus = 0)
     NWNXPushObject(oSecond);
     NWNXPushInt(nBonus);
     NWNXCall("NWNX_OpenWinter", "GrappleCheck");
+    return NWNXPopInt();
+}
+
+int OW_GetPowerResistance(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "PowerResistance");
     return NWNXPopInt();
 }
 
