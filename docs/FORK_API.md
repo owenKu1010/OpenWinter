@@ -19,6 +19,7 @@
 
 | ApiLevel | 内容 |
 |---|---|
+| 81 | 需求 397 第 1 批（DMG 权杖）：`fork_rod` 表多 4 行（光辉灿烂＝魅力 +4；抵消＝高等解除魔法一日三次；枯萎、毒蛇，行 33–36）。枯萎：命中且造成伤害时意志以外的强韧（DC 17）不过，力量、体质各 1d4 暂时伤害，重击改永久吸取（书上「不造成生命值伤害」没做）；毒蛇：只有邪恶者能用，使用后十分钟内命中使体质 1d10 伤害、一分钟后再 1d10，强韧 DC 14，每周一次。 |
 | 80 | 需求 197（心力回馈多项属性）：请求 `psi-split {spell, burn:[力,敏,体,智,感,魅]}`，显现时引擎写 `OW_PSI_SPLIT_0`…`OW_PSI_SPLIT_5` 给灵能脚本（见「灵能点、灵能集中、显现选项」）。 |
 | 79 | 需求 462（问玩家一句话／选一个生物）：函数 `OpenWinter.PromptText`、`OpenWinter.PromptAnswer`、`OpenWinter.PickCreature`、`OpenWinter.PickedCreature`、`OpenWinter.PickedLook`、`OpenWinter.PromptOk`（脚本 `OW_PromptText`、`OW_GetPromptText`、`OW_PickCreature`、`OW_GetPicked`、`OW_GetPickedAppearance`、`OW_PromptOk`）。玩家答了就在玩家身上跑回呼脚本；答案存在玩家的局部变量 `OW_PROMPT_TEXT`（文字）、`OW_PICKED`（蓝图 resref）、`OW_PICKED_APPEARANCE`（外观行，没选 -1）、`OW_PROMPT_OK`（1 答了、0 取消）。客户端请求 `prompt-text-answer`、`pick-creature-answer`，通知 `prompt-text`、`pick-creature`。选单默认读表 `fork_pickcreature`（Resref Name HD Appearance），也可传 `fork_plantforms`（Appearance Name MaxHD）。 |
 | 78 | 需求 461 第 3 项（魂能进阶职业的先决类型）：`cls_pres_*` 新 ReqType ESSENTIA／MELDS／CHAKRA（见该表列）；`OW_ENGULF` 吞噬（需求 440，ApiLevel 73 同批）；需求 461 第 4 项：符文之语（`ForkRaceWords`）的犧牲法術位支援 PRC `newspellbook` 的**自發**法術書職業（職業不用準備法術、生物上有 PRC 的 `NewSpellbookMem_<職業號>` 陣列；犧牲＝該法術環的剩餘次數減 1，休息時由 PRC 自己補回）。**準備式的 PRC 法術書**（陣列按法術記數）還不支援：留空／額外法術位照舊只對原生法術位。需求 461 第 7 項不用新做：`OpenWinter.AreaOfEffectBetween`／`OW_AreaOfEffectBetween` 早就能列出直線穿過的力場墙、虹光墙等區域效果，腳本自己決定穿過或 DestroyObject。 |
@@ -1920,7 +1921,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 
 ## 变量：公开
 
-`OW_PROMPT_TEXT`（玩家字串：最近一次 PromptText 的答案） `OW_PICKED`（玩家字串：挑中的蓝图 resref） `OW_PICKED_APPEARANCE`（玩家整数：挑中的外观行，-1 没挑） `OW_PROMPT_OK`（玩家整数：1 答了、0 取消）
+`OW_PROMPT_TEXT`（玩家字串：最近一次 PromptText 的答案） `OW_PICKED`（玩家字串：挑中的蓝图 resref） `OW_PICKED_APPEARANCE`（玩家整数：挑中的外观行，-1 没挑） `OW_PROMPT_OK`（玩家整数：1 答了、0 取消） `OW_ROD_ARMED`（物品整数：毒蛇权杖的蛇出现到几秒为止） `OW_ROD_NEXT`（物品整数：毒蛇权杖下次能用的世界日）
 
 没写位置的是生物变量；没写类型的是整数。`OW_RULES_CLASSIC` 为 1 时多数不生效。
 
