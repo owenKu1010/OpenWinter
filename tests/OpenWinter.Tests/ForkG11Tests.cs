@@ -57,9 +57,7 @@ public class ForkG11Tests
     public void ARageDurationRowCountsEachTimeTheFeatWasTaken()
     {
         using var s = new ForkManeuversTests.Scene(false);
-        Table(s.W, "fork_rage", "   Feat Str Con Will AC Fatigue Duration Trigger
-0 9503 0 0 0 0 0 5 ****
-");
+        Table(s.W, "fork_rage", "   Feat Str Con Will AC Fatigue Duration Trigger\n0 9503 0 0 0 0 0 5 ****\n");
         Assert.Equal(0, ForkRage.ExtraRounds(s.W, s.Pc));
         s.Pc.Feats.Add(9503);
         Assert.Equal(5, ForkRage.ExtraRounds(s.W, s.Pc));
