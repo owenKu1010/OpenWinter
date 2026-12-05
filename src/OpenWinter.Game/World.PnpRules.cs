@@ -52,6 +52,8 @@ public enum PnpRule
     FormGearRuin = 59,
     /// <summary>Not a book rule (W011): a player's carrying capacity counts a share of each henchman's (<see cref="Rules.ForkPartyCarry"/>). Off unless chosen.</summary>
     PartyCarry = 60,
+    /// <summary>Not a book rule: henchmen, cohorts, familiars and summons no longer thin out a player's kill experience (the original divides it by players + associates/4). 61 and 62 are taken on zh-api. Off unless chosen.</summary>
+    PartyXpFull = 63,
 }
 
 public sealed partial class World
@@ -107,7 +109,7 @@ public sealed partial class World
     /// A rule that is left out unless chosen: its bit says it is played, the other way round from the rest, so that a
     /// module or a save that never heard of it leaves it out.
     /// </summary>
-    public static bool PnpOptIn(PnpRule rule) => rule is PnpRule.ComponentPouch or PnpRule.PartyCarry;
+    public static bool PnpOptIn(PnpRule rule) => rule is PnpRule.ComponentPouch or PnpRule.PartyCarry or PnpRule.PartyXpFull;
 
     /// <summary>Whether the two words of bits leave that rule out; a number out of range is never left out.</summary>
     public static bool PnpLeftOut(int off, int off2, PnpRule rule) => PnpOptIn(rule) != ((int)rule switch
