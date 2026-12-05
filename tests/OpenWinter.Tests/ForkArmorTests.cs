@@ -26,7 +26,7 @@ public class ForkArmorTests
 2 hide Hide 3 4 -3 20 250 15 medium ****
 3 breastplate Breastplate 5 3 -4 25 300 200 medium ****
 4 chainmail Chainmail 5 2 -5 30 400 150 medium ****
-5 banded Banded_Mail 6 1 -6 35 350 250 heavy ****
+5 banded 條帶甲 6 1 -6 35 350 250 heavy ****
 6 full_plate Full_Plate 8 1 -6 35 500 1500 heavy ****
 """;
 
@@ -119,7 +119,7 @@ public class ForkArmorTests
         Assert.Equal(5, CreatureRules.ArmourItemAC(w, Armour("breastplate")));
         Assert.Equal(6, CreatureRules.ArmourItemAC(w, Armour("banded")));
         Assert.Equal(-6, CreatureRules.ArmourCheckPenaltyOf(w, Armour("banded")));
-        Assert.Equal("Banded_Mail", ForkArmor.Name(w, Armour("banded")));
+        Assert.Equal("條帶甲", ForkArmor.Name(w, Armour("banded")));
     }
 
     [Fact]

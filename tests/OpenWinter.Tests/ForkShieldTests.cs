@@ -21,9 +21,9 @@ public class ForkShieldTests
 2DA V2.0
 
    Label Name BaseItem Material AC CheckPenalty SpellFailure Weight Cost Kind
-0 light_steel Light_Steel_Shield 14 steel 1 -1 5 60 9 light
+0 light_steel 輕鋼盾 14 steel 1 -1 5 60 9 light
 1 light_wood Light_Wooden_Shield 14 wood 1 -1 5 50 3 light
-2 buckler Buckler 14 **** 1 -1 5 50 15 buckler
+2 buckler 小圓盾 14 **** 1 -1 5 50 15 buckler
 3 heavy_steel Heavy_Steel_Shield 56 steel 2 -2 15 150 20 heavy
 4 heavy_wood Heavy_Wooden_Shield 56 wood 2 -2 15 100 7 heavy
 5 tower Tower_Shield 57 **** 4 -10 50 450 30 tower
@@ -72,7 +72,7 @@ public class ForkShieldTests
     {
         var w = Make();
         // A buckler the original has no base item for, and a tower shield worth the book's +4.
-        Assert.Equal("Buckler", ForkShield.Name(w, Shield(kind: "buckler")));
+        Assert.Equal("小圓盾", ForkShield.Name(w, Shield(kind: "buckler")));
         Assert.Equal(1, CreatureRules.ShieldBaseAC(w, Shield(kind: "buckler")));
         Assert.Equal(4, CreatureRules.ShieldBaseAC(w, Shield(57, kind: "tower")));
         Assert.Equal(-10, CreatureRules.ShieldCheckPenalty(w, Shield(57, kind: "tower")));
