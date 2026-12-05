@@ -6776,3 +6776,15 @@ Soultouched Weapon	魂触武器
 Only an evil creature can use this rod.	只有邪恶的生物才能使用这支权杖
 The rod's snake has been loosed this week.	权杖的毒蛇这周已经放出过了
 The rod's head becomes a viper.	权杖的杖头变成了一条毒蛇
+Grafter: {0}	移植师：{0}
+Grafts {0} can make for you	{0} 能为你制作的移植体
+Price: {0} gold (no experience from you)	售价：{0} 金币（你不必付经验）
+Commission this graft	委托制作这件移植体
+You do not have enough gold.	你的金币不够。
+This grafter is already working on another graft.	这位移植师手上已经有一件移植体在做。
+{0} is working on your graft: {1} of {2} hours.	{0} 正在为你制作移植体：已做 {1}／{2} 小时。
+The grafter needs you nearby for this sitting.	这一次工作需要你待在移植师身边。
+Your graft is ready: stay with the grafter for the eight-hour grafting.	你的移植体做好了：请在移植师身边待满 8 小时完成接上。
+Cancel the commission	取消委托
+Commission cancelled: {0} gold returned.	委托已取消：退还 {0} 金币。
+Have this graft taken out	请移植师拆除这件移植体
