@@ -20,6 +20,7 @@
 | ApiLevel | 内容 |
 |---|---|
 | 31 | 需求 432 第 6 项（区域内转死灵，只 PnP）：圈整数 `OW_ZONE_TURN`；函数 `ZoneMark`。ApiLevel 29、30 是别的线的 |
+| 29 | 需求 432 第 1、5 项（只 PnP）：召唤生物接触挡（函数 `CanTouch`、生物变量 `OW_CONJURED`；魔法圈、圣域用现成的圈）与复活代价（函数 `LoseLevel`、`DeadSince`、`SpellLoss`）。 |
 | 28 | 需求 430（创世术「原地」版）：区域里的圈 zone：函数 `ZoneCreate`、`ZoneRemove`、`ZoneRadius`、`ZoneGrowth`、`ZoneGrowthExtend`、`ZoneOpen`、`ZoneOf`、`ZoneAt`、`ZoneFind`、`ZoneInfo`、`ZoneSetInt`、`ZoneSetFloat`、`ZoneSetString`、`ZoneGetInt`、`ZoneGetFloat`、`ZoneGetString`；圈的边界是行走网格上的一圈墙；圈变量被现有的 `OW_NO_AIR`、`OW_COLD`、`OW_HEAT`、`OW_DIFFICULT`、`OW_TERRAIN` 等规则读到；`OW_ZONES`、`OW_ZONE_WATER` 与圈的雾、天空、天气、音乐变量；通知 `zones`（25–27 由别的线占用） |
 | 27 | 需求 424 补（水元素漩涡，只 PnP）：生物变量 `OW_VORTEX`（能变漩涡）及引擎写的状态；函数 `Vortex`、`VortexRelease`、`VortexHolder`。ApiLevel 23–26 是别的线的 |
 | 26 | 需求 424 补（元素生物）：函数 `Whirlwind`（风元素的旋风）；生物变量 `OW_WHIRLWIND`、`OW_WHIRL_ON`、`OW_WHIRL_READY`、`OW_WHIRL_DC`；`OW_DOUSE` 命中时也对带火焰描述的法术做解除魔法 |
@@ -220,6 +221,10 @@
 | `OpenWinter.RemoveDamageScript` | 物件、标签 | 1＝拿掉了，0＝没有那个标签。ow_inc 的 `OW_RemoveDamageScript` |
 | `OpenWinter.LostLevels` | 生物、几游戏小时内（0＝不限） | 永久失去、还没找回的等级数。ow_inc 的 `OW_LostLevels`（见“负向等级 24 小时后的豁免”） |
 | `OpenWinter.RestoreLostLevel` | 生物、几游戏小时内（0＝不限） | 还回最近一次失去的经验值，回还了多少（0＝没有）。ow_inc 的 `OW_RestoreLostLevel` |
+| `OpenWinter.CanTouch` | 攻击者、防御者 | 防护邪恶／魔法圈／圣域（需求 432，只 PnP）：召唤或 OW_CONJURED 的生物，阵营合 OW_WARD_SUMMONED，或防御者站在挡它的圈里（召唤生物专用的 OW_AddWard），它的天生武器和空手碰不到防御者，回 0；否则 1。法术、远程、手持武器不挡。引擎打近战时自己照这条挡，这个函数给脚本问 |
+| `OpenWinter.LoseLevel` | 生物、等级数 | 永久失去等级（需求 432，复活术用）：记进 OW_LOST_LEVELS，OW_RestoreLostLevel 可还回。回失去几级；1 级的生物改失去 2 点体质（永久效果，标签 OW_LEVELLOSS_CON），回 −1 |
+| `OpenWinter.DeadSince` | 生物 | 死了几个整游戏日（死时记的 OW_DIED_AT；活着或没记＝−1） |
+| `OpenWinter.SpellLoss` | 生物、百分率 | 备妥还没用的法术、自发施法者每环剩下的次数，各以这个百分率失去（休息补回）；回失去几个。经典规则回 0 |
 | `OpenWinter.EffectEnergyDice` | 骰数、距离（米） | 下一个能量伤害能力多／少几个伤害骰的效果，再取 1。ow_inc 的 `OW_EffectEnergyDice`（见“能量伤害骰增减”） |
 | `OpenWinter.VersusCreature` | 效果、生物 | 效果改成只对那个生物算，再取 1。ow_inc 的 `OW_VersusCreature`（见“只对某个生物有效的效果”） |
 | `OpenWinter.MarkUnaware` | 效果、要藏起来的生物 | 效果改成身上带着它的生物察觉不到那个生物，再取 1。ow_inc 的 `OW_EffectUnaware`（见“单一观察者察觉不到某生物”） |
@@ -1991,6 +1996,8 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_SMITE_ONCE` | 生物整数：下一击一次性斩击加的伤害（编号 211，见「一次性斩击」）；打完就清 |
 | `OW_SMITE_ALIGN` | 生物整数：一次性斩击对哪种阵营（ALIGNMENT_*；0＝不限） |
 | `OW_WARD_SUMMONED` | 生物整数：这个阵营（ALIGNMENT_*）的召唤生物用天生武器碰不到它（防护邪恶第三项，编号 213，见「被攻击前的守护」）；0＝没有 |
+| `OW_CONJURED` | 生物整数：非 0＝它算「召唤来的」，不论是不是谁的召唤伙伴；防护邪恶、魔法圈的接触挡把它当召唤生物（需求 432） |
+| `OW_LEVELLOSS_CON` | 效果标签：1 级的生物被 OpenWinter.LoseLevel 夺去 2 点体质时那个永久效果的标签（需求 432）；脚本想还回，就移除带这个标签的效果 |
 | `OW_WARD_NAUSEA_DC` | 生物整数：攻击它的某阵营生物要过的强韧 DC，失败反胃 1d4 轮（至高荣耀）；0＝没有 |
 | `OW_WARD_NAUSEA_ALIGN` | 生物整数：哪种阵营的攻击者要做反胃豁免（ALIGNMENT_*；0＝邪恶） |
 | `OW_NAUSEATED` | **效果标签**：守护给的反胃（EFFECT_TYPE_DAZED）；带着它就不再做反胃豁免 |
