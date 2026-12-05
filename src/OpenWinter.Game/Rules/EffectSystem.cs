@@ -261,7 +261,7 @@ public sealed partial class EffectSystem : IWorldSystem
         // The dedicated server doesn't keep a time stop at all, and nothing freezes (nwserver, cond_timestop);
         // under the tabletop rules it works (ForkTimeStop).
         if (e.Type == k["EFFECT_TYPE_TIMESTOP"]) return target is Creature && ForkTimeStop.Pnp(_world);
-        if (e.Type == k.HitPointChangeWhenDying) return target is Creature { IsPC: true };
+        if (e.Type == k.HitPointChangeWhenDying) return target is Creature { IsPC: true } held && !(e.Floats[0] < 0 && IsStable(held));
         // A Dragon Ascendant keeps its form whatever another does to it; its own magic still works (ForkDragons).
         if ((e.Type == k["EFFECT_TYPE_POLYMORPH"] || e.Type == NwRules.EffectPetrify) && target is Creature form
             && e.Creator != form.Id && ForkDragons.KeepsItsForm(_world, form, e.Type == NwRules.EffectPetrify)) return false;

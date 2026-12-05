@@ -565,6 +565,7 @@ public sealed partial class CastSpellAction : GameAction
         if (!CanAct(world, owner)) return false;
         if (FeatId == NwRules.FeatTurnUndead && owner is Creature featUser
             && !CreatureRules.HasFeat(world, featUser, FeatId)) return false;
+        if (FeatId >= 0 && !IsItem && owner is Creature singer && !Rules.ForkSongs.Performs(world, singer, Spell)) return false;   // request 456 item 26
         BroadcastEvent(world, owner);
         // Casting a spell ends stealth as the casting starts, and GetDetectMode reads 2 from then on
         // (nwserver, stealth_modes; an item's spell ends it when used, in StartCast).
