@@ -1160,7 +1160,7 @@ public static partial class CreatureRules
             {
                 if (ForkDescriptorResistance.Limit(e) is var limit && (limit == 0 || (limit & descriptors) != 0)) best = Math.Max(best, e.Ints[0]);
             }
-            else if (e.Type == NwRules.EffectSpellResistanceDecrease) dec += e.Ints[0];
+            else if (e.Type == NwRules.EffectSpellResistanceDecrease && !(e.Tag == ForkPowerResistance.BreachTag && ForkPowerResistance.On(w))) dec += e.Ints[0];   // request 467: Breach Power Resistance wears the power resistance only
         }
         foreach (var (_, _, p) in EquippedProperties(c))
             if (p.Type == NwRules.IpSpellResistance) best = Math.Max(best, PropertyValue(w, p));

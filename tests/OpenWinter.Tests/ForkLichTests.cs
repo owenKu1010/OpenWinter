@@ -70,6 +70,22 @@ public class ForkLichTests
     }
 
     [DataFact]
+    public void ASpellRowRevertsOnlyWhileTheSpellIsOnItAndPetrificationLiftsToo()
+    {
+        var (w, c) = Make("fork_keepform", "0 **** **** **** 1 **** 1 19026|", " Revert Spell");
+        using var _ = w.Resources;
+        var k = EffectConstants.Of(w);
+        var fx = w.System<EffectSystem>();
+        Assert.False(ForkDragons.RevertsForm(w, c, petrify: true));                                  // the vestige isn't on it
+        fx.Apply(new Effect { Type = k["EFFECT_TYPE_ABILITY_INCREASE"], SpellId = 19026, Creator = c.Id, Ints = { [0] = 0, [1] = 1 } }, k.Permanent, c, 0);
+        Assert.True(ForkDragons.RevertsForm(w, c, petrify: true));
+        fx.Apply(new Effect { Type = NwRules.EffectPetrify, Creator = GameObject.InvalidId }, k.Permanent, c, 0);
+        Assert.Contains(c.Effects, e => e.Type == NwRules.EffectPetrify);
+        for (int i = 0; i < 80; i++) w.Step(0.1f);
+        Assert.DoesNotContain(c.Effects, e => e.Type == NwRules.EffectPetrify);
+    }
+
+    [DataFact]
     public void ABookRowKeepsTheFormFromOthersButNotFromItself()
     {
         var (w, c) = Make("fork_keepform", "0 519 **** **** **** ****|");
