@@ -1,0 +1,8 @@
+2DA V2.0
+
+  Label Mode Poly Appearance Size Str Dex Con NatAC DR DRBypass Resist Feats Natural Specials Cast Gear Control
+0 CityShape poly unsure unsure unsure unsure unsure unsure unsure **** **** **** **** tiny_or_small_vermin_at_8,_animal_or_vermin_swarm_at_12,_large_at_15 **** **** **** ****
+1 EarthElementalShape poly unsure unsure unsure unsure unsure unsure unsure **** **** **** **** earth_elemental_only,_size_limited_by_own_size **** **** **** ****
+2 SpiderShape poly unsure unsure unsure unsure unsure unsure unsure **** **** **** **** spider_or_scorpion,_tiny_at_8,_large_at_8,_huge_at_15 **** **** **** ****
+3 DragonAspect keep **** unsure unsure unsure unsure unsure unsure **** **** **** **** draconic_parts:_breath,_claws,_heart,_brain,_wings **** **** **** ****
+4 RangerWildShape poly unsure unsure unsure unsure unsure unsure unsure **** **** **** **** small_or_medium_animals_only **** **** **** ****

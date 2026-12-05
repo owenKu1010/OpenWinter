@@ -13,7 +13,7 @@ namespace OpenWinter.Client.UI.CharGen;
 /// to fetch a new plan, <see cref="Describe"/> to show an entry's description. The Recommended
 /// action lives in the window's footer (<see cref="WizardFrame.Recommend"/>).
 /// </summary>
-public sealed class LevelSteps
+public sealed partial class LevelSteps
 {
     public required ChargenModel Model;
     public required ClientContent? Content;
@@ -452,6 +452,7 @@ public sealed class LevelSteps
         var pick = plan.Spells.FirstOrDefault(p => p.Needed);
         if (pick == null && !plan.CanSwapSpells) { box.AddChild(Ui.Text("No new spells at this level.", Ui.TextStyle.Secondary)); return box; }
         pick ??= new LevelPlanView.SpellPickView();
+        if (pick.Kind.Length > 0) return KnownSpells(plan, pick, ch);   // invocations, utterances, mysteries: the system's own step
         int picked = ch.Spells.Values.Sum(l => l.Count);
         int needed = pick.AnyLevel > 0 ? pick.AnyLevel : pick.PerLevel.Values.Sum();
         string note = pick.Kind.Length > 0 ? PrcKnownNote(pick, ch)
@@ -712,6 +713,10 @@ public sealed class LevelSteps
     /// Class variants, alternate class features and substitution levels (fork_variant): a card each, "replaces" under the name.
     /// Several can be taken as long as they replace different features; a card that clashes with a taken one is greyed and says
     /// which feature both want. A substitution level takes the place of this class level (only one of them).
+    /// Request 417: tabs as on the class page (every variant / only fully played), a search over names, descriptions and
+    /// replaced features, and the cards grouped as the player picks (by source book, by the feature they replace, or by kind)
+    /// under headings that fold; each card carries its grade in the class page's gold frame, and the book and kind it isn't
+    /// grouped by. The most complete come first, ones held back by an earlier choice last.
     /// </summary>
     void VariantCards(VBoxContainer box, LevelPlanView plan, LevelChoice ch)
     {
@@ -720,42 +725,257 @@ public sealed class LevelSteps
         hint.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         box.AddChild(hint);
         bool Taken(LevelPlanView.VariantView v) => v.SubLevel ? ch.SubLevel == v.Label : ch.Variants.Contains(v.Label);
-        var cards = new List<(LevelPlanView.VariantView V, SelectCard Card)>();
+
+        var empty = Ui.Text("No variant matches. Clear the search or pick \"All variants\".", Ui.TextStyle.Secondary);
+        empty.Visible = false;
+        var groups = new List<(string Key, Control Section, Button Head, Control Grid, string Title, List<(LevelPlanView.VariantView V, SelectCard Card)> Cards)>();
+        var cards = new List<(LevelPlanView.VariantView V, SelectCard Card, Label Status)>();
+        var holder = Ui.VBox(10);
+
+        // The bar: the grade tabs, how to group, the search.
+        var bar = Ui.HBox(6);
+        box.AddChild(bar);
+        var shown = new List<Control>();
+        var none = Ui.Text("This level takes no variant: the class as the book first wrote it. Pick another tab to choose one.", Ui.TextStyle.Secondary);
+        none.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        var tabGroup = new ButtonGroup();
+        var tabs = new List<(string Text, int Mode, string Name)> { (UiLanguage.F("All variants ({0})", plan.Variants.Count), 0, "VariantsAllTab") };
+        if (plan.Variants.Any(v => v.RestoreRank < 3)) tabs.Add((UiLanguage.F("Fully played ({0})", plan.Variants.Count(v => v.RestoreRank == 0)), 1, "VariantsFullTab"));
+        tabs.Add((UiLanguage.T("No variant"), 2, "VariantsNoneTab"));
+        if (VariantsTab == 1 && tabs.Count == 2) VariantsTab = 0;
+        foreach (var (text, mode, name) in tabs)
+        {
+            var tab = new Button { Text = text, ToggleMode = true, ButtonGroup = tabGroup, ButtonPressed = VariantsTab == mode, FocusMode = Control.FocusModeEnum.None, Name = name };
+            if (mode == 2) tab.TooltipText = UiLanguage.T("Take the class as written: clears the variants picked at this level and hides the list.");
+            tab.Pressed += () => { VariantsTab = mode; if (mode == 2) DropAll(); Filter(); };
+            bar.AddChild(tab);
+        }
+        bar.AddChild(new Control { SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Ignore });
+        var groupBy = new OptionButton { FocusMode = Control.FocusModeEnum.None, Name = "VariantsGroupBy", TooltipText = UiLanguage.T("How the variants are grouped") };
+        foreach (var text in new[] { "Group by source book", "Group by replaced feature", "Group by kind" }) groupBy.AddItem(UiLanguage.T(text));
+        groupBy.Selected = VariantsGroupBy;
+        groupBy.ItemSelected += i => { VariantsGroupBy = (int)i; Build(); };
+        bar.AddChild(groupBy);
+        shown.Add(groupBy);
+        var search = new LineEdit
+        {
+            Text = VariantsSearch, PlaceholderText = UiLanguage.T("Search names, descriptions, replaced features"), ClearButtonEnabled = true,
+            CustomMinimumSize = new Vector2(240, 0), Name = "VariantsSearch",
+        };
+        search.TextChanged += t => { VariantsSearch = t; Filter(); };
+        bar.AddChild(search);
+        shown.Add(search);
+        if (plan.Variants.Any(v => v.RestoreRank < 3))
+        {
+            var legend = Ui.Text("Gold \"Fully played\": every ability the book gives is in the game. \"Partly played\": some are, the description lists the rest. Grey \"Marker only\": only its feat for now.", Ui.TextStyle.Caption, Palette.AccentBright);
+            legend.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            box.AddChild(legend);
+            shown.Add(legend);
+        }
+        box.AddChild(holder);
+        box.AddChild(empty);
+        box.AddChild(none);
+        shown.Add(holder);
+
+        // "No variant": nothing this level offers stays picked.
+        void DropAll()
+        {
+            bool any = false;
+            foreach (var v in plan.Variants)
+                if (v.SubLevel ? ch.SubLevel == v.Label : ch.Variants.Contains(v.Label))
+                {
+                    if (v.SubLevel) ch.SubLevel = ""; else ch.Variants.Remove(v.Label);
+                    any = true;
+                }
+            if (any) { Refresh(); Changed?.Invoke(); }
+        }
+
         void Refresh()
         {
-            foreach (var (v, card) in cards)
+            foreach (var (v, card, status) in cards)
             {
                 bool taken = Taken(v);
                 string? why = null;
                 if (!taken)
-                    foreach (var (o, _) in cards)
+                    foreach (var (o, _, _) in cards)
                         if (o != v && Taken(o) && v.ClashWith(o) is { } on) { why = UiLanguage.F("Can't be combined with {0}: both want {1}", o.Name, on); break; }
                 if (why == null && v.Blocked) why = UiLanguage.T("Clashes with a variant already taken");
                 card.Selected = taken;
                 card.Disabled = !taken && why != null;
                 string replaces = v.Replaces.Count > 0 ? UiLanguage.F("Replaces: {0}", string.Join(UiLanguage.T(", "), v.Replaces.Select(r => r.Name))) : "";
                 string kind = v.SubLevel ? UiLanguage.F("Substitution level for class level {0}", v.Level) : "";
-                card.SubtitleLabel!.Text = string.Join('\n', new[] { kind, replaces, why ?? "" }.Where(t => t.Length > 0));
+                status.Text = string.Join('\n', new[] { kind, replaces, why ?? "" }.Where(t => t.Length > 0));
+                status.Visible = status.Text.Length > 0;
+                status.AddThemeColorOverride("font_color", why != null ? Palette.Danger.Lightened(0.2f) : Palette.TextSecondary);
             }
         }
-        foreach (var v in plan.Variants)
+        void Filter()
         {
-            var card = SelectCard.Create(v.Name, " ", null, 0, pad: 10);
-            card.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-            card.TooltipText = v.Desc;
-            var shown = v;
-            card.Pressed += () =>
+            bool off = VariantsTab == 2;
+            foreach (var c in shown) c.Visible = !off;
+            none.Visible = off;
+            if (off) { empty.Visible = false; return; }
+            foreach (var (key, section, head, grid, title, list) in groups)
             {
-                if (card.Disabled) return;
-                if (shown.SubLevel) ch.SubLevel = ch.SubLevel == shown.Label ? "" : shown.Label;
-                else if (!ch.Variants.Remove(shown.Label)) ch.Variants.Add(shown.Label);
-                Refresh();
-                Changed?.Invoke();
-            };
-            cards.Add((v, card));
-            box.AddChild(card);
+                int shown = 0;
+                foreach (var (v, card) in list)
+                {
+                    card.Visible = Taken(v) || (VariantsTab != 1 || v.RestoreRank == 0) && Matches(v, VariantsSearch);
+                    if (card.Visible) shown++;
+                }
+                bool folded = VariantsFolded.Contains(key);
+                section.Visible = shown > 0;
+                grid.Visible = !folded;
+                head.Text = $"{(folded ? "▸" : "▾")}  {title}   {shown}";
+            }
+            empty.Visible = groups.All(g => !g.Section.Visible);
         }
-        Refresh();
+        void Build()
+        {
+            foreach (var child in holder.GetChildren()) child.QueueFree();
+            groups.Clear();
+            cards.Clear();
+            int mode = VariantsGroupBy;
+            IEnumerable<(string Key, string Title, int Order)> KeysOf(LevelPlanView.VariantView v) => mode switch
+            {
+                0 => [(v.Source.Length > 0 ? v.Source : "~", v.Source.Length > 0 ? BookName(v.Source) : UiLanguage.T("Other sources"), v.Source.Length > 0 ? 0 : 1)],
+                1 => v.Replaces.Count > 0 && v.Replaces.Any(r => r.Name.Length > 0)
+                    ? v.Replaces.Where(r => r.Name.Length > 0).Select(r => (r.Name, UiLanguage.F("Replaces {0}", r.Name), 0))
+                    : [("~", UiLanguage.T("Replaces nothing"), 1)],
+                _ => [(v.Kind, KindName(v.Kind), Array.IndexOf(Kinds, v.Kind) is int k and >= 0 ? k : Kinds.Length)],
+            };
+            // A variant replacing two features shows under each; the first group it lands in owns the card's selection all the same.
+            var byGroup = plan.Variants.SelectMany(v => KeysOf(v).Select(k => (k.Key, k.Title, k.Order, V: v)))
+                .GroupBy(x => x.Key).Select(g => (Key: g.Key, g.First().Title, g.First().Order, Items: g.Select(x => x.V).ToList()))
+                .OrderBy(g => g.Order).ThenByDescending(g => g.Items.Count).ThenBy(g => g.Title, StringComparer.CurrentCulture);
+            foreach (var g in byGroup)
+            {
+                string key = mode + ":" + g.Key;
+                var section = Ui.VBox(6);
+                // The heading folds its cards away; a rule runs to the edge.
+                var headRow = Ui.HBox(8);
+                var head = new Button { Flat = true, FocusMode = Control.FocusModeEnum.None, Alignment = HorizontalAlignment.Left, Name = "VariantsGroup", MouseDefaultCursorShape = Control.CursorShape.PointingHand };
+                head.AddThemeFontSizeOverride("font_size", 15);
+                head.AddThemeColorOverride("font_color", Palette.AccentBright);
+                head.AddThemeColorOverride("font_hover_color", Palette.AccentBright.Lightened(0.2f));
+                head.TooltipText = UiLanguage.T("Click to fold or unfold");
+                head.Pressed += () => { if (!VariantsFolded.Remove(key)) VariantsFolded.Add(key); Filter(); };
+                headRow.AddChild(head);
+                headRow.AddChild(new ColorRect { Color = Palette.Accent with { A = 0.3f }, CustomMinimumSize = new Vector2(0, 1), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter, MouseFilter = Control.MouseFilterEnum.Ignore });
+                section.AddChild(headRow);
+                var grid = new GridContainer { Columns = 2, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill };
+                grid.AddThemeConstantOverride("h_separation", 8);
+                grid.AddThemeConstantOverride("v_separation", 8);
+                section.AddChild(grid);
+                holder.AddChild(section);
+                var list = new List<(LevelPlanView.VariantView, SelectCard)>();
+                // The most complete first; those an earlier level already rules out at the end.
+                foreach (var v in g.Items.OrderBy(v => v.Blocked ? 1 : 0).ThenBy(v => v.RestoreRank).ThenBy(v => v.Name, StringComparer.CurrentCulture))
+                {
+                    var (card, status) = VariantCard(v, mode, ch, Taken, () => { Refresh(); Filter(); Changed?.Invoke(); });
+                    cards.Add((v, card, status));
+                    list.Add((v, card));
+                    grid.AddChild(card);
+                }
+                groups.Add((key, section, head, grid, g.Title, list));
+            }
+            Refresh();
+            Filter();
+        }
+        Build();
+    }
+
+    /// <summary>One variant's card: its name, its grade, the book and kind it isn't grouped by, the first words of its description.</summary>
+    (SelectCard Card, Label Status) VariantCard(LevelPlanView.VariantView v, int groupedBy, LevelChoice ch, Func<LevelPlanView.VariantView, bool> taken, Action changed)
+    {
+        var card = SelectCard.Create(v.Name, null, null, 0, pad: 10);
+        card.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        card.TitleLabel.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        card.TitleLabel.AddThemeFontSizeOverride("font_size", 15);
+        card.TooltipText = v.Desc;
+        var tags = new List<(string, Color)>();
+        if (groupedBy != 0 && v.Source.Length > 0) tags.Add((BookName(v.Source), Palette.AccentBright));
+        if (groupedBy != 2) tags.Add((KindName(v.Kind), Palette.TextSecondary));
+        if (tags.Count > 0) card.CornerTags(tags);
+        if (RestoreTag(v.RestoreRank) is { } tag) { card.Trailing.AddChild(tag); card.Trailing.SizeFlagsVertical = Control.SizeFlags.ShrinkBegin; }   // level with the name
+        string plain = NwnText.Strip(v.Desc).Replace('\n', ' ').Trim();
+        if (plain.Length > 0)
+        {
+            var gist = Ui.Text(Tip.Trim(plain, 54), Ui.TextStyle.Caption, Palette.TextMuted, 12);
+            gist.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            gist.MaxLinesVisible = 2;
+            gist.MouseFilter = Control.MouseFilterEnum.Ignore;
+            card.Body.AddChild(gist);
+        }
+        var status = Ui.Text("", Ui.TextStyle.Small, Palette.TextSecondary, 12);
+        status.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        status.MouseFilter = Control.MouseFilterEnum.Ignore;
+        card.Body.AddChild(status);
+        card.Pressed += () =>
+        {
+            if (card.Disabled) return;
+            if (v.SubLevel) ch.SubLevel = ch.SubLevel == v.Label ? "" : v.Label;
+            else if (!ch.Variants.Remove(v.Label)) ch.Variants.Add(v.Label);
+            changed();
+        };
+        return (card, status);
+    }
+
+    static readonly string[] Kinds = ["VARIANT", "ALT", "SUBLEVEL", "RACIAL"];
+    static string KindName(string kind) => UiLanguage.T(kind switch
+    {
+        "VARIANT" => "Class variant", "ALT" => "Alternate class feature", "SUBLEVEL" => "Substitution level", "RACIAL" => "Racial substitution level", _ => "Other variant",
+    });
+
+    /// <summary>A source book's name from fork_variant's Source code (the 3R names in cn.tsv); an unknown code as it is.</summary>
+    static string BookName(string code) => code.ToUpperInvariant() switch
+    {
+        "UA" => UiLanguage.T("Unearthed Arcana"), "PHB2" => UiLanguage.T("Player's Handbook II"), "CW" => UiLanguage.T("Complete Warrior"),
+        "CC" => UiLanguage.T("Complete Champion"), "CM" => UiLanguage.T("Complete Mage"), "CPSI" or "CP" => UiLanguage.T("Complete Psionic"),
+        "ROS" => UiLanguage.T("Races of Stone"), "ROTW" => UiLanguage.T("Races of the Wild"), "ROD" => UiLanguage.T("Races of Destiny"),
+        "ROTD" => UiLanguage.T("Races of the Dragon"), "ROE" => UiLanguage.T("Races of Eberron"), "MOI" => UiLanguage.T("Magic of Incarnum"),
+        "DRM" => UiLanguage.T("Dragon Magic"), "DOTU" or "DRU" => UiLanguage.T("Drow of the Underdark"), "CITY" => UiLanguage.T("Cityscape"),
+        "DSCAPE" or "DUNGEONS" => UiLanguage.T("Dungeonscape"), "SAND" => UiLanguage.T("Sandstorm"), "STORM" => UiLanguage.T("Stormwrack"),
+        "FROST" => UiLanguage.T("Frostburn"), "RPH" or "RLPH" or "RAVENLOFT" => UiLanguage.T("Ravenloft Player's Handbook"),
+        _ => code,
+    };
+
+    /// <summary>The tab, grouping, search and folded groups stay as the player left them while the window is open.</summary>
+    static int VariantsTab;   // 0 all, 1 fully played, 2 none
+    static int VariantsGroupBy;
+    static string VariantsSearch = "";
+    static readonly HashSet<string> VariantsFolded = new();
+
+    /// <summary>Whether a variant's name, description, book or replaced features hold every word typed (any case).</summary>
+    static bool Matches(LevelPlanView.VariantView v, string query)
+    {
+        if (string.IsNullOrWhiteSpace(query)) return true;
+        string hay = string.Join(' ', new[] { v.Name, NwnText.Strip(v.Desc), v.Label, v.Source, v.Source.Length > 0 ? BookName(v.Source) : "", KindName(v.Kind) }.Concat(v.Replaces.Select(r => r.Name)));
+        return query.Split(' ', StringSplitOptions.RemoveEmptyEntries).All(w => hay.Contains(w, StringComparison.CurrentCultureIgnoreCase));
+    }
+
+    /// <summary>A variant's grade, in the class page's gold frame: solid gold fully played, thin gold partly, grey marker only.</summary>
+    static PanelContainer? RestoreTag(int rank)
+    {
+        if (rank > 2) return null;
+        var colour = rank == 2 ? Palette.TextMuted : Palette.AccentBright;
+        var p = new PanelContainer
+        {
+            MouseFilter = Control.MouseFilterEnum.Stop,
+            TooltipText = UiLanguage.T(rank switch
+            {
+                0 => "Every ability the book gives this variant is in the game.",
+                1 => "Some of its abilities are in the game; the description lists what isn't yet.",
+                _ => "Only its marker feat is given for now: the abilities themselves aren't in the game yet.",
+            }),
+            SizeFlagsVertical = Control.SizeFlags.ShrinkBegin,
+        };
+        p.AddThemeStyleboxOverride("panel", Styles.Box(colour with { A = rank == 0 ? 0.22f : 0.08f }, 4, colour with { A = rank == 0 ? 1f : 0.6f }, rank == 0 ? 2 : 1, 7, 1));
+        var l = Ui.Text(UiLanguage.T(rank switch { 0 => "Fully played", 1 => "Partly played", _ => "Marker only" }), Ui.TextStyle.Caption, rank == 0 ? colour.Lightened(0.25f) : colour, 11);
+        l.AddThemeFontOverride("font", Fonts.UiBold);
+        l.HorizontalAlignment = HorizontalAlignment.Center;
+        p.AddChild(l);
+        return p;
     }
 
     static int LevelAdj(ChargenEntry e) => e.Raw.TryGetProperty("levelAdj", out var adj) ? adj.GetInt32() : 0;

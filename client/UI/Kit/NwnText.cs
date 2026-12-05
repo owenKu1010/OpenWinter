@@ -19,6 +19,30 @@ public static class NwnText
 
     static bool IsToken(string s, int i) => i + 5 < s.Length && s[i] == '<' && (s[i + 1] == 'c' || s[i + 1] == 'C') && s[i + 5] == '>';
 
+    /// <summary>
+    /// The kind lines of a description ("(基础职业)", "（进阶职业）", "(起始包)", "(模版职业)", "(Prestige Class)"): a short
+    /// bracketed line alone, among the first lines (the class step puts hit die and skills above it), whose words end in
+    /// 职业, 包 or Class. Returns them and the text without them: the description shows them as tags (the user, 12-04:
+    /// the brackets are ugly).
+    /// </summary>
+    public static (List<string> Tags, string Body) LeadingTags(string text)
+    {
+        var tags = new List<string>();
+        var lines = text.Replace("\r\n", "\n").Split('\n').ToList();
+        for (int i = 0; i < Math.Min(lines.Count, 12); i++)
+        {
+            string line = lines[i].Trim();
+            if (line.Length < 4 || line.Length > 24 || line[0] is not ('(' or '（') || line[^1] is not (')' or '）')) continue;
+            string word = line[1..^1].Trim();
+            if (word.IndexOfAny(['(', ')', '（', '）']) >= 0 || !(word.EndsWith("职业") || word.EndsWith("職業") || word.EndsWith("包") || word.EndsWith("Class", StringComparison.OrdinalIgnoreCase))) continue;
+            tags.Add(word);
+            lines.RemoveAt(i);
+            if (i < lines.Count && lines[i].Trim().Length == 0 && (i == 0 || lines[i - 1].Trim().Length == 0)) lines.RemoveAt(i);
+            i--;
+        }
+        return tags.Count == 0 ? (tags, text) : (tags, string.Join("\n", lines).Trim('\n'));
+    }
+
     /// <summary>Plain text with colour tokens removed.</summary>
     public static string Strip(string s)
     {

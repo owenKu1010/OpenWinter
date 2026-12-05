@@ -84,6 +84,32 @@ public static class SpellbookRequests
         SendBook(r);
     }
 
+    /// <summary>
+    /// Invocations, utterances and mysteries still owed (a new character's first level, or missed before), learnt from the book in
+    /// place of PRC8's level-up window: {action} "learn" {class, spell or real: its real spell}; "path" opens the rite of a completed path's bonus feat.
+    /// Answers with the book.
+    /// </summary>
+    [ClientRequest("prc-known")]
+    static void PrcKnown(Request r)
+    {
+        var w = r.World; var pc = r.Player;
+        switch (r.Str("action"))
+        {
+            case "learn":
+                int cls = r.Int("class"), spell = r.Int("spell");
+                // {real}: the one whose script is that spell (tools and checks name an invocation by its real spell)
+                if (r.Element("real") != null && PrcKnownLearning.Offer(w, pc, pc, cls) is { } offer)
+                    spell = offer.Choices.FirstOrDefault(p => PrcKnownLearning.RealSpell(w, cls, p.Spell) == r.Int("real")).Spell;
+                if (!pc.IsPC || spell <= 0 || !PrcKnownLearning.Learn(w, pc, cls, [spell]))
+                    w.Output?.SendMessage(pc, "现在不能学习这一项。");
+                else PrcKnownLearning.OfferPathBonus(w, pc);
+                break;
+            case "path": PrcKnownLearning.OfferPathBonus(w, pc); break;
+            default: return;
+        }
+        SendBook(r);
+    }
+
     /// <summary>Sets how many extra power points go into each power manifested ({points}). Answers with the spellbook.</summary>
     [ClientRequest("psi-augment")]
     static void Augment(Request r)
@@ -651,7 +677,8 @@ public static class SpellbookRequests
         var res = w.Resources;
         var spells = SpellTable.Table(w);
         var classTable = res.TwoDA("classes");
-        string Name(int spell) => spells.GetInt(spell, "Name", -1) is var s and >= 0 ? res.TlkString(unchecked((uint)s)) : spells.Get(spell, "Label");
+        string Name(int spell) => PrcKnownLearning.NameRef(w, spell) is var own and >= 0 ? res.TlkString(unchecked((uint)own))
+            : spells.GetInt(spell, "Name", -1) is var s and >= 0 ? res.TlkString(unchecked((uint)s)) : spells.Get(spell, "Label");
         var used = new HashSet<int>();
         // 招式（真实效果 spell）→ 招式等级 / 流派，给 info 里的「N 环 · XX流」用
         var maneuverLevels = new Dictionary<int, (int Level, string Discipline)>();
@@ -830,6 +857,8 @@ public static class SpellbookRequests
             foreach (var x in conversions) used.Add(x.Spell);
             var learn = prcPsi ? PrcPsionicLearning.Offer(w, c, c, cl.Class) : null;
             if (learn is { Count: > 0 }) foreach (var choice in learn.Choices) used.Add(choice.Spell);
+            var knownLearn = prcKnown && c.IsPC ? PrcKnownLearning.Offer(w, c, c, cl.Class) : null;
+            if (knownLearn is { Count: > 0 }) foreach (var choice in knownLearn.Choices) used.Add(choice.Spell);
             classes.Add(new
             {
                 @class = cl.Class,
@@ -845,6 +874,14 @@ public static class SpellbookRequests
                 spellDc = SpellDc(w, c, cl.Class, manifest),
                 prcPsi = prcPsi ? PrcPsionics.State(w, c) : null,
                 knownControls = prcKnown ? PrcKnownControls.State(w, c, cl.Class, used) : null,
+                // what is still owed, learnt from the book (no PRC8 window): by group for a truenamer's lexicons
+                knownLearn = knownLearn is { Count: > 0, Choices.Count: > 0 } ? new
+                {
+                    count = knownLearn.Count,
+                    groups = knownLearn.PerGroup.Where(g => g.Value > 0).Select(g => new { group = g.Key, count = g.Value }).ToArray(),
+                    choices = knownLearn.Choices.Select(p => new { spell = p.Spell, level = p.Level, group = p.Group }).ToArray(),
+                } : null,
+                pathBonus = prcKnown && PrcKnownLearning.SystemOf(cl.Class) == PrcKnownSystem.Mystery ? PrcKnownLearning.PathBonusesOwed(w, c) : 0,
                 knownKind = prcKnown && PrcKnownLearning.SystemOf(cl.Class) is { } knownSystem ? PrcKnownLearning.Kind(knownSystem) : null,
                 slotBonus = SlotBonuses(w, c, cl.Class, manifest),
                 ability = manifest is { Ability: >= 0 } psi ? new[] { "STR", "DEX", "CON", "INT", "WIS", "CHA" }[psi.Ability]

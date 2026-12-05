@@ -317,7 +317,7 @@ public static class ChargenData
         if (table.Length == 0) return new { kind, id, name = "", text = "" };
         string text = Tlk(w, table, id, desc);
         if (kind == "spell" && Rules.ForkPreCast.ComponentLine(w, id) is { Length: > 0 } line) text += "\n\n" + line;   // G10: the spell's components
-        return new { kind, id, name = Tlk(w, table, id, name), text };
+        return new { kind, id, name = kind == "spell" ? ProgressionRules.SpellName(w, id) : Tlk(w, table, id, name), text };
     }
 
     /// <summary>The "plan" payload: options for the level, the choice's errors, and the resulting numbers.</summary>
@@ -354,7 +354,9 @@ public static class ChargenData
             variants = p.Variants.Select(v => new
             {
                 label = v.Label, name = v.Name, desc = v.Desc, kind = v.Kind, level = v.Level, result = v.Result, on = v.On,
-                replaces = v.Replaces.Select(r => new { slot = r.Slot, name = r.Name }), excludes = v.Excludes, restore = v.Restore,
+                replaces = v.Replaces.Select(r => new { slot = r.Slot, name = r.Name }), excludes = v.Excludes,
+                restore = v.Restore,   // request 417: FULL / PART / NONE, "" when the table doesn't say
+                source = v.Source,     // the book, as fork_variant's Source code ("" when blank)
             }).ToArray(),
             castAdvance = p.CastAdvanceChoices.Count > 0 ? new { choices = p.CastAdvanceChoices, chosen = p.CastAdvance } : null,
             // A class raising one of each kind (ForkCastAdvance "2"): the divine half, sent as castAdvanceDivine (castAdvance is then the arcane half).

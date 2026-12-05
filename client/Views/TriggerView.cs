@@ -51,6 +51,9 @@ public partial class TriggerView : ObjectView
 
     public bool Hovered => _hovered;
 
+    /// <summary>The polygon's corners in area space (seen from above).</summary>
+    public Vector2[] AreaPolygon => _points.Select(p => p + new Vector2(Position.X, Position.Y)).ToArray();
+
     /// <summary>Whether a point in area space lies inside the polygon (seen from above).</summary>
     public bool Contains(Vector3 areaPoint) => _points.Length >= 3
         && Gameplay.TriggerPolygon.Contains(_flat, new System.Numerics.Vector2(areaPoint.X - Position.X, areaPoint.Y - Position.Y));

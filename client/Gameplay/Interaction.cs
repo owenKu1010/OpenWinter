@@ -73,6 +73,11 @@ public partial class Interaction : Node
     public Action<long, ObjectView>? MenuChosen;
     /// <summary>Opens the radial (context) menu for an object at a screen point; set by the radial menu.</summary>
     public Action<ObjectView, Vector2>? OpenRadial;
+
+    /// <summary>The one acting in a turn-based encounter (the initiative bar points at it): its body stays highlighted (ObjectFx draws it).</summary>
+    public ObjectView? TurnHighlight;
+    /// <summary>The creature of the portrait under the pointer on the initiative bar: highlighted while it is there.</summary>
+    public ObjectView? BoardHover;
     /// <summary>Closes the radial menu if it is open.</summary>
     public Action? CloseRadial;
     /// <summary>Whether the radial menu is showing (the hover name is hidden meanwhile).</summary>
