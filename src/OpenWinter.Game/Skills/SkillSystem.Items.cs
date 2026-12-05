@@ -115,7 +115,11 @@ public sealed partial class SkillSystem
     /// <summary>InventorySystem calls this when a creature acquires an item: players auto-identify by Lore.</summary>
     public void OnAcquired(Creature by, Item item)
     {
-        if (by.IsPC && !item.Identified) TryIdentify(by, item);
+        if (by.IsPC && !item.Identified)
+        {
+            if (OpenWinter.Game.Rules.ForkCcohMisc.AutoIdentify(_world, by)) { item.Identified = true; _world.MarkChanged(item); }   // 459: the player's or the module's setting
+            else TryIdentify(by, item);
+        }
     }
 
     // ------------------------------------------------------------------ use magic device
