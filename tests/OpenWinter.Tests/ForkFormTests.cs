@@ -198,7 +198,7 @@ public class ForkFormTests
         var (f, w, pc) = Setup(); using var fx = f;
         var src = new OpenWinter.Game.Persistence.MemorySource("forms446");
         src.Set(OpenWinter.Aurora.Resources.ResKey.Of(ForkForms.Table, OpenWinter.Aurora.Resources.ResType.TwoDA),
-            System.Text.Encoding.UTF8.GetBytes(string.Join("\n", "2DA V2.0", "", "  Label Mode Appearance Size Speed Specials Cast", "0 Man keep 6 3 75 OW_NO_NATURAL;OW_NO_BREATH;OW_NO_FLY ****", "")));
+            System.Text.Encoding.UTF8.GetBytes(string.Join("\n", "2DA V2.0", "", "  Label Mode Appearance Size Speed Specials Cast", "0 Man keep 6 3 75 OW_NO_NATURAL;OW_NO_BREATH;OW_NO_FLY;OW_ICE_WALK ****", "")));
         w.Resources.AddFirst(src); w.Resources.ClearCaches();
         pc.Locals.Ints[OpenWinter.Game.Rules.CreatureRules.FlyLocal] = 100;
         Assert.True(OpenWinter.Game.Rules.CreatureRules.IsFlying(pc));
@@ -209,9 +209,11 @@ public class ForkFormTests
         Assert.Equal(hp, pc.MaxHitPoints);
         Assert.False(OpenWinter.Game.Rules.CreatureRules.IsFlying(pc));
         Assert.Equal(OpenWinter.Game.Combat.CombatSystem.BreathCannot, w.System<OpenWinter.Game.Combat.CombatSystem>().Breath(pc, "any"));
+        Assert.Equal(1, pc.Locals.Ints[OpenWinter.Game.Rules.ForkIceBalance.WalkLocal]);                  // icewalking rides on the same Specials
         Assert.Equal(1, Tagged(pc, "Man"));                                     // the slower pace
         Assert.Equal(ForkForms.Done, ForkForms.Shift(w, pc, ""));
         Assert.True(OpenWinter.Game.Rules.CreatureRules.IsFlying(pc));
         Assert.False(pc.Locals.Ints.ContainsKey("OW_NO_FLY"));
+        Assert.False(pc.Locals.Ints.ContainsKey("OW_ICE_WALK"));
     }
 }
