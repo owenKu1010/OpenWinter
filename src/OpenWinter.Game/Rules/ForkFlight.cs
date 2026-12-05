@@ -90,7 +90,7 @@ public sealed class ForkFlight : IWorldSystem
     /// <summary>Rounds in a row the creature flies without tiring itself.</summary>
     public static int SafeRounds(Creature c) => Math.Max(1, CreatureRules.Modifier(c.Abilities[NwRules.AbilityCon]));
     /// <summary>Fatigued or exhausted, from flying or anything else.</summary>
-    public static bool IsFatigued(World w, Creature c) => ForkFatigue.Level(w, c) > 0;
+    public static bool IsFatigued(World w, Creature c) => ForkFatigue.Felt(w, c) > 0;
 
     /// <summary>A speed in medium or heavy armour: two thirds, to the next 5 feet (30 becomes 20, 20 becomes 15, 70 becomes 50).</summary>
     public static int ArmouredSpeed(int feet) => (feet * 2 + 14) / 15 * 5;

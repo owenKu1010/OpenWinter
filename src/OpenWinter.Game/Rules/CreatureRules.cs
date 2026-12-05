@@ -291,7 +291,7 @@ public static partial class CreatureRules
                     if (formAdds && e.SpellId == BarbarianRageSpell) break;     // the form's bonus replaces the rage's
                     bonuses.Add(e, e.Ints[1]);
                     break;
-                case NwRules.EffectAbilityDecrease when e.Ints[0] == ability: penalties.Add(e, e.Ints[1]); break;
+                case NwRules.EffectAbilityDecrease when e.Ints[0] == ability && !(e.Tag.Length > 0 && ForkFatigue.IsFatigueEffect(e) && ForkFatigue.Ignoring(w, c)): penalties.Add(e, e.Ints[1]); break;
                 // A curse's Constitution loss sets in a moment after it is applied.
                 case NwRules.EffectCurse when (e.CurseBlockedAbilities & (1 << ability)) == 0
                     && (ability != NwRules.AbilityCon || e.AppliedAt < w.Time):
