@@ -131,7 +131,10 @@ public static class ClassReasonText
 
     static string Words(string value) =>
         string.Join(" 或 ", value.Split(" or ").Select(part => Fixed.GetValueOrDefault(part, part)))
-            .Replace(" (class)", "（职业）").Replace(" (race)", "（种族）").Replace(" (domain)", "（领域）");
+            .Replace(" (class)", "（职业）").Replace(" (race)", "（种族）").Replace(" (domain)", "（领域）")
+            // the rows of a numbered group that name no feat, class or skill (接口 194)
+            .Replace("base attack bonus +", "基础攻击加值 +").Replace("spells of level ", "法术环级 ")
+            .Replace("Fortitude save +", "强韧豁免 +").Replace("Reflex save +", "反射豁免 +").Replace("Will save +", "意志豁免 +");
 
     /// <summary>
     /// One line of a level-up plan's errors (接口 265): a class reason in Chinese by the table, or else the whole line
