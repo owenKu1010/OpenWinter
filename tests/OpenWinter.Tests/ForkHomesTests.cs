@@ -52,9 +52,24 @@ public class ForkHomesTests : IDisposable
     }
 
     /// <summary>A module with an entry area, the area homes are copied from and one piece of furniture.</summary>
-    World NewWorld()
+    World NewWorld(bool withHome = true)
     {
-        string module = Path.Combine(_root, "modules", "homes.mod");
+        string module = Path.Combine(_root, "modules", withHome ? "homes.mod" : "bare.mod");
+        if (!withHome)
+        {
+            // Request 449: a module of somebody else's, with no home area of its own.
+            Directory.CreateDirectory(Path.Combine(_root, "modules"));
+            File.WriteAllBytes(module, Erf.Write([
+                new ErfEntry("module", ResType.Ifo, Gff.Write(ModuleInfo(), "IFO ")),
+                new ErfEntry(Start, ResType.Are, Gff.Write(AreaGff(Start), "ARE ")),
+                new ErfEntry(Start, ResType.Git, Gff.Write(new GffStruct(), "GIT ")),
+            ], "MOD "));
+            var bare = new World(ResMan.ForModule(new GamePaths(_root, _root), module));
+            _worlds.Add(bare);
+            bare.LoadModule();
+            bare.System<PersistenceSystem>().RootOverride = Path.Combine(_root, "writes");
+            return bare;
+        }
         // The module file is written once and then kept open by every world that loads it, so a test that wants a
         // second world (a restart) shares this one instead of writing over it.
         if (!_moduleWritten)
@@ -658,6 +673,19 @@ public class ForkHomesTests : IDisposable
         Assert.Empty(ForkHomes.Visitable(world, guest));
         Assert.True(ForkHomes.SetAccess(world, owner, ForkHomes.AccessOpen));
         Assert.Equal([owner], ForkHomes.Visitable(world, guest));
+    }
+
+    [DataFact]
+    public void AModuleWithNoHomeAreaGetsTheEnginesOwnHome()
+    {
+        var world = NewWorld(withHome: false);
+        Assert.False(world.Resources.Contains(ForkHomes.Blueprint, ResType.Are));
+        var pc = Player(world, "hero");
+        Assert.True(ForkHomes.Claim(world, pc));                                 // not "no home opens for you here"
+        var home = ForkHomes.Enter(world, pc);
+        Assert.NotNull(home);
+        Assert.Contains(home!.Objects, o => o.Tag == ForkHomes.EntryTag);       // the entry waypoint
+        Assert.Contains(home.Objects, o => o.Tag == "OW_HOME_STORE");            // and the chest
     }
 
     [Fact]

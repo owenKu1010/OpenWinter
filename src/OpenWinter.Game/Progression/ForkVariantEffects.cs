@@ -551,11 +551,13 @@ public static class ForkVariantEffects
 
     /// <summary>
     /// fork_variant column ReplaceSpells: "old>new;old>new" spells.2da rows, for a class's own variants: the old spell is no longer on
-    /// the class's list and the new one is, at the level the old one was. Tabletop rules, Variants on.
+    /// the class's list and the new one is, at the level the old one was. Request 453: "old>" only takes the old spell off, and
+    /// ">new@level" only puts the new one on at that level (a ranger's list that grows and loses spells). Tabletop rules, Variants on.
+    /// Level is -1 when the new spell takes the old one's.
     /// </summary>
-    public static List<(int Old, int New)> SpellSwaps(World w, Creature c, int cls)
+    public static List<(int Old, int New, int Level)> SpellSwaps(World w, Creature c, int cls)
     {
-        var swaps = new List<(int, int)>();
+        var swaps = new List<(int, int, int)>();
         if (!ForkVariants.Active(w, c) || !c.Locals.Strings.ContainsKey(ForkVariants.Local + cls)) return swaps;
         var t = w.Resources.TwoDA(ForkVariants.VariantTable);
         foreach (var label in ForkVariants.Taken(c, cls))
@@ -565,7 +567,15 @@ public static class ForkVariantEffects
                     foreach (var pair in t.Get(r, "ReplaceSpells").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
                     {
                         int gt = pair.IndexOf('>');
-                        if (gt > 0 && int.TryParse(pair.AsSpan(0, gt), out int old) && int.TryParse(pair.AsSpan(gt + 1), out int @new)) swaps.Add((old, @new));
+                        if (gt < 0) continue;
+                        string after = pair[(gt + 1)..];
+                        int at = after.IndexOf('@'), level = -1;
+                        if (at >= 0 && !int.TryParse(after.AsSpan(at + 1), out level)) continue;
+                        if (at >= 0) after = after[..at];
+                        bool hasOld = int.TryParse(pair.AsSpan(0, gt), out int old), hasNew = int.TryParse(after, out int @new);
+                        if (hasOld && hasNew) swaps.Add((old, @new, -1));
+                        else if (hasOld && after.Length == 0) swaps.Add((old, -1, -1));
+                        else if (gt == 0 && hasNew && level is >= 0 and <= 9) swaps.Add((-1, @new, level));
                     }
                     break;
                 }

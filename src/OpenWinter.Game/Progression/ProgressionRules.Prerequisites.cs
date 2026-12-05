@@ -91,6 +91,9 @@ public static partial class ProgressionRules
         "CLASSGRP" => $"{ClassName(w, i1)} (class)",
         "RACEGRP" => $"{RaceName(w, i1)} (race)",
         "DOMAINGRP" => $"{DomainName(w, i1)} (domain)",
+        "BABGRP" => $"base attack bonus +{i1}",
+        "SAVEGRP" => $"{SaveName(i1)} save +{i3}",
+        "SPELLGRP" => $"spells of level {i1}",
         _ => $"{SkillName(w, i1)} {i3}",
     };
 
@@ -323,6 +326,10 @@ public static partial class ProgressionRules
                 case "RACEGRP": Yes(c.IsRace(i1), "", MemberName(w, type, i1, i3)); In($"G{i2}"); break;
                 case "DOMAINGRP": Yes(HasDomain(c, i1), "", MemberName(w, type, i1, i3)); In($"G{i2}"); break;
                 case "SKILLGRP": Amount(i3, CreatureRules.SkillRankBase(c, i1), "", MemberName(w, type, i1, i3)); In($"G{i2}"); break;
+                // 194 (rest): a basic attack bonus (P1), a saving throw (P1 which 1-3, P3 the score) or the highest spell level (P1) as one of the rows of group P2
+                case "BABGRP": Amount(i1, Math.Max(CreatureRules.BaseAttackBonus(w, c), ForkDragons.HitDiceAttack(w, c)), "", MemberName(w, type, i1, i3)); In($"G{i2}"); break;
+                case "SAVEGRP" when i1 is >= 1 and <= 3: Amount(i3, CreatureRules.PrerequisiteSave(w, c, i1), "", MemberName(w, type, i1, i3)); In($"G{i2}"); break;
+                case "SPELLGRP": Amount(i1, HighestSpellLevel(w, c, arcaneOnly: false), "", MemberName(w, type, i1, i3)); In($"G{i2}"); break;
                 case "GRPNEED":
                     // how many of numbered group ReqParam1 must hold; says nothing by itself
                     needs[$"G{i1}"] = Math.Max(1, i2);

@@ -42,6 +42,9 @@ public sealed partial class ForkTurnBased
     public TurnRefusal Can(Creature c, TurnActionKind kind, int cost = 0, float feet = 0) =>
         Option(c, kind, cost == 0 ? DefaultCost(kind) : cost, feet).Refusal;
 
+    /// <summary>Off turn, at one moment (request 429): the spells and feats the creature has that answer that moment (<see cref="ForkReactions"/>; the generic list is <see cref="Reactions(Creature)"/>).</summary>
+    public List<ReactionOption> Reactions(Creature c, ReactionEvent ev) => ForkReactions.For(_world, c, ev);
+
     /// <summary>Off turn: an immediate action, a readied action waiting, an attack of opportunity.</summary>
     public List<TurnOption> Reactions(Creature c)
     {

@@ -62,6 +62,7 @@ public static class ForkForms
     public static int Shift(World w, Creature c, string label)
     {
         if (!ForkClassRules.Pnp(w)) return Classic;
+        if (ForkShapechange.Is(c)) ForkShapechange.End(w, c);   // request 455: one change of looks at a time
         label = label.Trim();
         if (label.Equals("none", StringComparison.OrdinalIgnoreCase)) label = "";
         string from = Current(c);
@@ -83,6 +84,7 @@ public static class ForkForms
         }
         int sizeBefore = c.Size;
         if (row >= 0) Enter(w, c, row, label);
+        if (row >= 0 && UntilDawn(w, row)) ArmDawn(w, c, label);
         if (row >= 0) RuinIfBigger(w, c, row, sizeBefore);
         ev?.After();
         w.Scripts?.Run(ForkTemplates.SkinScript, c.Id);
@@ -116,12 +118,34 @@ public static class ForkForms
     /// <summary>Whether the form lasts through a rest (the Rest cell "stay"); otherwise a rest changes the creature back to its normal shape.</summary>
     public static bool Stays(World w, int row) => Cell(w, row, "Rest").Equals("stay", StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>The Rest cell "dawn" (request 363): the form lasts through a rest and ends when the morning comes (the module's dawn hour), not before.</summary>
+    public static bool UntilDawn(World w, int row) => Cell(w, row, "Rest").Equals("dawn", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Changes the creature back at the next dawn hour of the game clock if it is still in this form then. Not kept over a save (a form left over after loading ends at its next rest or shift).</summary>
+    static void ArmDawn(World w, Creature c, string label)
+    {
+        var clock = w.Clock;
+        double hours = clock.DawnHour - clock.HourOfDay;
+        if (hours <= 0) hours += 24;
+        float token = (float)(w.GameTime + hours * clock.HourMs / 1000.0);
+        c.Locals.Floats[DawnLocal] = token;
+        w.After(hours * clock.HourMs / 1000.0, () =>
+        {
+            if (c.Locals.Floats.GetValueOrDefault(DawnLocal) != token || !Current(c).Equals(label, StringComparison.OrdinalIgnoreCase)) return;
+            c.Locals.Floats.Remove(DawnLocal);
+            Shift(w, c, "");
+        }, persist: false);
+    }
+
+    public const string DawnLocal = "OW_FORM_DAWN";
+
     /// <summary>A rest has finished: a form that doesn't stay through it ends.</summary>
     public static void Rested(World w, Creature c)
     {
+        if (ForkShapechange.Is(c)) ForkShapechange.End(w, c);
         if (Current(c) is not { Length: > 0 } label || !ForkClassRules.Pnp(w)) return;
         int row = Row(w, label);
-        if (row >= 0 && Stays(w, row)) return;
+        if (row >= 0 && (Stays(w, row) || UntilDawn(w, row))) return;
         Shift(w, c, "");
     }
 
@@ -136,7 +160,7 @@ public static class ForkForms
 
         if (poly && Int(w, row, "Poly") is var prow && Cell(w, row, "Poly").Length > 0)
         {
-            var e = new Effect { Type = k["EFFECT_TYPE_POLYMORPH"], SubType = Stays(w, row) ? k.Supernatural : k.Extraordinary, Creator = c.Id, SpellId = -1, Tag = tag };
+            var e = new Effect { Type = k["EFFECT_TYPE_POLYMORPH"], SubType = (Stays(w, row) || UntilDawn(w, row)) ? k.Supernatural : k.Extraordinary, Creator = c.Id, SpellId = -1, Tag = tag };
             e.Ints[0] = prow;
             // A form that adds to the creature's own scores (a lycanthrope's animal form, MM: bear +16/+2/+8): Str Dex Con are the additions.
             if (Int(w, row, "Str") != 0 || Int(w, row, "Dex") != 0 || Int(w, row, "Con") != 0)

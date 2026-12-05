@@ -149,7 +149,7 @@ public static partial class OpenWinterPlugin
 {
     /// <summary>
     /// PowerPointsOf (push the creature and what: 0 the points left, 1 the most it can have, 2 those that need no
-    /// manifesting class, 3 its highest manifester level (接口 197); pops the number and 1, or 2 for no creature): the
+    /// manifesting class, 3 its highest manifester level (接口 197), 4 the caster level bonus the OW_CL_BONUS effects give now, 5 the manifester level bonus of OW_PSI_ML_BONUS (212); pops the number and 1, or 2 for no creature): the
     /// fork's psionics (tabletop rules).
     /// </summary>
     [NwnxFunc("OpenWinter", "PowerPointsOf")]
@@ -158,7 +158,8 @@ public static partial class OpenWinterPlugin
         int what = n.PopInt();
         Answer(n, n.PopObject<Creature>() is { } c
             ? what switch { 1 => Rules.ForkPsionics.MaxPoints(n.World, c), 2 => Rules.ForkPsionics.InnatePoints(n.World, c),
-                3 => Rules.ForkPsionics.HighestManifesterLevel(n.World, c), _ => Rules.ForkPsionics.PointsLeft(n.World, c) }
+                3 => Rules.ForkPsionics.HighestManifesterLevel(n.World, c),
+                4 => Rules.ForkLevelBoost.Caster(c), 5 => Rules.ForkLevelBoost.Manifester(c), _ => Rules.ForkPsionics.PointsLeft(n.World, c) }
             : null);
     }
 

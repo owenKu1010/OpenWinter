@@ -453,9 +453,10 @@ public sealed partial class CreatureCombatRules
         // Spellthief: sneak dice given up to steal from the target when the blow lands.
         var (steal, cost) = Rules.ForkSpellthief.Armed(_w, a.Attacker, a.Target, sneak);
         if (steal != 0) { sneak -= cost; d.Steal = steal; }
-        sneak = ForkSneak.Dice(_w, a.Attacker, sneak);
-        int amount = a.Dice.Roll(sneak + death, 6);
-        d.Add(ForkSneak.Of(_w, a.Attacker).Type is > 0 and var energy && ForkClassRules.Pnp(_w) ? energy : baseType, amount);
+        sneak = ForkSneak.Dice(_w, a.Attacker, sneak, a.Target, a.Ranged);
+        int per = ForkSneak.PerDie(_w, a.Attacker, a.Target);   // request 450: a fixed number of points a die
+        int amount = per > 0 ? sneak * per + (death > 0 ? a.Dice.Roll(death, 6) : 0) : a.Dice.Roll(sneak + death, 6);
+        d.Add(ForkSneak.Of(_w, a.Attacker, a.Target).Type is > 0 and var energy && ForkClassRules.Pnp(_w) ? energy : baseType, amount);
         d.Sneak = amount;
         d.DeathAttack = death > 0;
     }

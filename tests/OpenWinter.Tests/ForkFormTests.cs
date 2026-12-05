@@ -216,4 +216,43 @@ public class ForkFormTests
         Assert.False(pc.Locals.Ints.ContainsKey("OW_NO_FLY"));
         Assert.False(pc.Locals.Ints.ContainsKey("OW_ICE_WALK"));
     }
+
+    [DataFact]
+    public void AShapechangeTakesOnlyTheLooksAndTheSmallerPlantsComeFromATable()
+    {
+        var (f, w, pc) = Setup(); using var fx = f;
+        var src = new OpenWinter.Game.Persistence.MemorySource("plants455");
+        src.Set(OpenWinter.Aurora.Resources.ResKey.Of(ForkShapechange.Table, OpenWinter.Aurora.Resources.ResType.TwoDA),
+            System.Text.Encoding.UTF8.GetBytes(string.Join("\n", "2DA V2.0", "", "  Appearance Name MaxHD", "0 6 Treant 4", "")));
+        w.Resources.AddFirst(src); w.Resources.ClearCaches();
+        int app = pc.AppearanceType, size = pc.Size, hp = pc.MaxHitPoints, str = pc.Abilities[0];
+        Assert.Equal(ForkShapechange.Result.NotAllowed, ForkShapechange.Take(w, pc, 7, "", plantsOnly: true));   // not in the plant table
+        Assert.Equal(ForkShapechange.Result.NoSuchForm, ForkShapechange.Take(w, pc, 0, "no_such_blueprint"));
+        Assert.Equal(ForkShapechange.Result.Done, ForkShapechange.Take(w, pc, 6, "", plantsOnly: true));
+        Assert.Equal(6, pc.AppearanceType);
+        Assert.Equal((hp, str), (pc.MaxHitPoints, pc.Abilities[0]));                                          // only the looks changed
+        Assert.True(ForkShapechange.Is(pc));
+        Assert.Equal(ForkShapechange.Result.AlreadyIn, ForkShapechange.Take(w, pc, 6, ""));
+        Assert.True(ForkShapechange.End(w, pc));
+        Assert.Equal((app, size), (pc.AppearanceType, pc.Size));
+        Assert.False(ForkShapechange.End(w, pc));
+        Assert.Equal(ForkShapechange.Result.Done, ForkShapechange.Take(w, pc, 0, "nw_goblina", maxHd: 20, seconds: 6));   // a blueprint's looks, for six seconds
+    }
+
+    [DataFact]
+    public void AFormUntilDawnSurvivesARestAndEndsWhenTheMorningComes()
+    {
+        var (f, w, pc) = Setup(); using var fx = f;
+        var src = new OpenWinter.Game.Persistence.MemorySource("dawn363");
+        src.Set(OpenWinter.Aurora.Resources.ResKey.Of(ForkForms.Table, OpenWinter.Aurora.Resources.ResType.TwoDA),
+            System.Text.Encoding.UTF8.GetBytes(string.Join("\n", "2DA V2.0", "", "  Label Mode Appearance Size Rest", "0 Night keep 6 **** dawn", "")));
+        w.Resources.AddFirst(src); w.Resources.ClearCaches();
+        w.Clock.Set(22, 0, 0, 0);
+        Assert.Equal(ForkForms.Done, ForkForms.Shift(w, pc, "Night"));
+        CreatureRules.Rest(w, pc);
+        Assert.Equal("Night", ForkForms.Current(pc));                                  // a rest does not end it
+        Assert.True(pc.Locals.Floats.ContainsKey(ForkForms.DawnLocal));
+        double hoursToDawn = 8;                                                         // 22:00 to the 6 o'clock dawn
+        Assert.True(pc.Locals.Floats[ForkForms.DawnLocal] - w.GameTime is var left && Math.Abs(left - hoursToDawn * w.Clock.HourMs / 1000.0) < 1.0);
+    }
 }

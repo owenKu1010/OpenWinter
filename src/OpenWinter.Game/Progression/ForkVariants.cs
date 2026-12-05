@@ -14,7 +14,8 @@ public sealed record VariantSlot(int Class, string Slot, string Kind, IReadOnlyL
 public sealed record ClassVariant(string Label, string Name, IReadOnlyList<int> Classes, string Kind,
     IReadOnlyList<string> Replaces, IReadOnlyList<(int Feat, int Level)> Gives, IReadOnlyList<int> Races,
     IReadOnlyList<string> Excludes, string System, int Level = 0, int Hd = 0, int Bab = 0, int Fort = 0, int Ref = 0, int Will = 0,
-    IReadOnlyList<string>? Align = null, int Max = 0, IReadOnlyList<int>? Domains = null, string BabProg = "")
+    IReadOnlyList<string>? Align = null, int Max = 0, IReadOnlyList<int>? Domains = null, string BabProg = "",
+    string SlotLoss = "", string KnownLoss = "", string UsesAdj = "")
 {
     /// <summary>A substitution level: it takes the place of one class level, which it is chosen at.</summary>
     public bool IsSubLevel => Kind == "SUBLEVEL";
@@ -85,9 +86,68 @@ public static class ForkVariants
             }
             list.Add(new ClassVariant(label, t.Get(r, "Name").Trim(), Ints(t.Get(r, "Class")), t.Get(r, "Kind").Trim().ToUpperInvariant(),
                 Words(t.Get(r, "Replaces")), gives, Ints(t.Get(r, "Races")), Words(t.Get(r, "Excludes")), t.Get(r, "System").Trim().ToUpperInvariant(),
-                t.GetInt(r, "Level", 0), t.GetInt(r, "Hd", 0), t.GetInt(r, "Bab", 0), t.GetInt(r, "Fort", 0), t.GetInt(r, "Ref", 0), t.GetInt(r, "Will", 0), Words(t.Get(r, "Align")), t.GetInt(r, "Max", 0), Ints(t.Get(r, "Domain")), t.Get(r, "BabProg").Trim().ToUpperInvariant()));
+                t.GetInt(r, "Level", 0), t.GetInt(r, "Hd", 0), t.GetInt(r, "Bab", 0), t.GetInt(r, "Fort", 0), t.GetInt(r, "Ref", 0), t.GetInt(r, "Will", 0), Words(t.Get(r, "Align")), t.GetInt(r, "Max", 0), Ints(t.Get(r, "Domain")), t.Get(r, "BabProg").Trim().ToUpperInvariant(),
+                CellOrEmpty(t.Get(r, "SlotLoss")), CellOrEmpty(t.Get(r, "KnownLoss")), CellOrEmpty(t.Get(r, "UsesAdj"))));
         }
         return list;
+    }
+
+    static string CellOrEmpty(string cell) => cell.Trim() is var c && c != "****" ? c : "";
+
+    /// <summary>
+    /// Request 453: what the taken variants take off (SlotLoss: spells a day of a spell level; KnownLoss: spells known of a spell
+    /// level), at a class level. The cells are "spellLevel:count@classLevel;…" (count 1 when left out): a loss counts from its
+    /// class level on, for good.
+    /// </summary>
+    public static int Loss(World w, Creature c, int cls, int classLevel, int spellLevel, bool known)
+    {
+        if (!c.Locals.Strings.ContainsKey(Local + cls) || !Active(w, c)) return 0;
+        int sum = 0;
+        foreach (var label in Taken(c, cls))
+            if (Find(w, label) is { } v)
+                foreach (var part in Words(known ? v.KnownLoss : v.SlotLoss))
+                {
+                    int at = part.IndexOf('@'), colon = part.IndexOf(':');
+                    if (colon <= 0 || !int.TryParse(part[..colon], out int level) || level != spellLevel) continue;
+                    string count = at > colon ? part[(colon + 1)..at] : part[(colon + 1)..];
+                    if (!int.TryParse(count, out int n)) n = 1;
+                    if (at > colon && int.TryParse(part[(at + 1)..], out int from) && classLevel < from) continue;
+                    sum += Math.Max(0, n);
+                }
+        return sum;
+    }
+
+    /// <summary>Whether two feats are ranks of one feat (feat.2da SUCCESSOR: Wild Shape 305 &gt; 335 ... 339), so a row naming the first counts for a question about the last.</summary>
+    static bool SameRanks(World w, int a, int b)
+    {
+        if (a == b) return true;
+        var t = w.Resources.TwoDA("feat");
+        bool Reaches(int from, int to)
+        {
+            for (int i = 0, f = from; i < 12 && f >= 0; i++, f = t.GetInt(f, "SUCCESSOR", -1))
+                if (f == to) return true;
+            return false;
+        }
+        return Reaches(a, b) || Reaches(b, a);
+    }
+
+    /// <summary>Request 453: the uses a day (or a week) of a feat the taken variants add or take off (UsesAdj "feat:±N;…").</summary>
+    public static int UsesAdjustment(World w, Creature c, int feat)
+    {
+        if (c.Classes.Count == 0 || !Active(w, c)) return 0;
+        int sum = 0;
+        foreach (var k in c.Classes)
+        {
+            if (!c.Locals.Strings.ContainsKey(Local + k.Class)) continue;
+            foreach (var label in Taken(c, k.Class))
+                if (Find(w, label) is { } v)
+                    foreach (var part in Words(v.UsesAdj))
+                    {
+                        int colon = part.IndexOf(':');
+                        if (colon > 0 && int.TryParse(part[..colon], out int f) && SameRanks(w, f, feat) && int.TryParse(part[(colon + 1)..], out int n)) sum += n;
+                    }
+        }
+        return sum;
     }
 
     public static ClassVariant? Find(World w, string label) =>

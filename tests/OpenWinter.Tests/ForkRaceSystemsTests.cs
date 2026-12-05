@@ -614,6 +614,7 @@ public class ForkRaceSystemsTests
         Assert.Equal(!classic, ForkRacePact.IsPaying(elf));
         Assert.Equal(classic, CreatureRules.HasFeat(w, elf, TreeWalk, ignoreUses: true));
         Assert.Equal(classic ? 0 : 1, ForkRacePact.CasterPenalty(w, elf));
+        Assert.Equal(classic ? 0 : 1, ForkRacePact.ManifesterPenalty(w, elf));   // request 452: no Manifester column, so the Caster number
         Assert.Equal(classic ? will : will - 1, CreatureRules.SavingThrow(w, elf, NwRules.SaveWill));
         Assert.Equal(classic ? 0 : 1, elf.Effects.Count(e => e.Type == NwRules.EffectAttackDecrease && e.Ints[0] == 1));
         OpenWinter.Game.Society.SocietyService.SetLastHostileActor(w, green, elf);          // again: the time starts over, the price stays one

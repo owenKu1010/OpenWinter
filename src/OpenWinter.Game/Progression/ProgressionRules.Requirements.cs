@@ -93,7 +93,7 @@ public static partial class ProgressionRules
                 case "NOTRACE": Add("notrace", $"{i1}", 0, NotRace(w, i1)); break;
                 case "MODVAR": Add("modvar", p1, i2, NeedsModule(p1)); break;
                 case "DOMAIN": Add("domain", $"{i1}", 0, NeedsDomain(w, i1)); break;
-                case "FEATGRP" or "CLASSGRP" or "RACEGRP" or "DOMAINGRP" or "SKILLGRP":
+                case "FEATGRP" or "CLASSGRP" or "RACEGRP" or "DOMAINGRP" or "SKILLGRP" or "BABGRP" or "SAVEGRP" or "SPELLGRP":
                 {
                     var names = numbered.TryGetValue(i2, out var found) ? found : numbered[i2] = [];
                     names.Add(MemberName(w, type, i1, i3));

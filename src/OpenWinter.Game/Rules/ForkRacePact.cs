@@ -6,7 +6,8 @@ namespace OpenWinter.Game.Rules;
 /// <summary>
 /// A race's pact (fork_race_pact.2da): one of the race who attacks or tries to harm a kind of creature pays for it
 /// for a while. Columns: Race, VsRace, VsAppearance (rows with ';' between), VsSubtype, Hours (24 when empty),
-/// Attack, Save, Caster (what comes off attack rolls, saves and caster level) and LoseFeats (feats it can't use
+/// Attack, Save, Caster (what comes off attack rolls, saves and caster level), Manifester (optional: what comes off the manifester
+/// level; empty = the Caster number) and LoseFeats (feats it can't use
 /// meanwhile, ';' between). The Vs columns that are filled all have to fit. Tabletop rules only.
 /// The price is kept as effects tagged OW_PACT_&lt;row&gt;; harming again starts the time over.
 /// </summary>
@@ -87,6 +88,17 @@ public static class ForkRacePact
         if (c.Locals.Ints.GetValueOrDefault(MarkLocal) == 0) return 0;
         var t = w.Resources.TwoDA(Table);
         return Paying(c).ToList().Sum(r => Math.Max(0, t.GetInt(r, "Caster", 0)));
+    }
+
+    /// <summary>
+    /// What comes off the creature's manifester level while it pays (request 452: Dragon Magic takes "caster level or manifester
+    /// level"). The optional column Manifester says it; left empty the Caster number counts here too.
+    /// </summary>
+    public static int ManifesterPenalty(World w, Creature c)
+    {
+        if (c.Locals.Ints.GetValueOrDefault(MarkLocal) == 0) return 0;
+        var t = w.Resources.TwoDA(Table);
+        return Paying(c).ToList().Sum(r => Math.Max(0, t.Get(r, "Manifester").Length > 0 ? t.GetInt(r, "Manifester", 0) : t.GetInt(r, "Caster", 0)));
     }
 
     /// <summary>Whether the creature can't use the feat while it pays.</summary>

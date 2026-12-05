@@ -413,8 +413,15 @@ public static partial class CreatureRules
     }
 
     /// <summary>The highest movement rate factor: the creature's own cap, else MOVEMENT_SPEED_BONUS_DEFAULT_CAP.</summary>
-    public static float MovementRateFactorCap(World w, Creature c) =>
-        c.Overrides is { MovementFactorCap: > 0 } o ? o.MovementFactorCap : Ruleset.Float(w, "MOVEMENT_SPEED_BONUS_DEFAULT_CAP", 1.5f);
+    public static float MovementRateFactorCap(World w, Creature c)
+    {
+        float cap = c.Overrides is { MovementFactorCap: > 0 } o ? o.MovementFactorCap : Ruleset.Float(w, "MOVEMENT_SPEED_BONUS_DEFAULT_CAP", 1.5f);
+        // Request 343: while a Sprint charge runs, the run-up goes at the sprint's multiple of the speed, past the usual cap.
+        return c.Effects.Any(e => e.Tag == SprintRunTag) ? Math.Max(cap, Math.Max(1, c.Locals.Ints.GetValueOrDefault(Combat.CombatSystem.SprintLocal))) : cap;
+    }
+
+    /// <summary>Tag of the speed effect a Sprint charge gives for its run-up (request 343).</summary>
+    public const string SprintRunTag = "OW_SPRINT_RUN";
 
     // Native speed_payload/speed_absolute: below 100 is an additive percentage; 100+ is absolute.
     public static int MovementIncreasePercent(int amount) => amount < 100 ? 100 + amount : amount;
