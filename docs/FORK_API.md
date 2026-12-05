@@ -21,6 +21,7 @@
 |---|---|
 | 92 | 需求 466 撤回：Family 与它的三处用法已还原（域法术只给单一法术，不连整组；防护阵营是 G11 资料问题）。另有：需求 456 第 27 项：OW_CastAs 多两个参数——豁免难度、效果持续秒数上限（旧写法不变）。第 24、28 项：掘地结束被推出地面可按距离受伤（变量 OW_BURROW_CRUSH）；脚本函数 OW_EffectSaveDC(效果) 读造出效果的施法的豁免难度（NWNX OpenWinter.EffectSaveDC）。 |
 | 91 | （已在 92 撤回：域法术整组学会不符原书，防护陣營是 G11 资料问题。）需求 466：域法术若是主法术（spells.2da `Master`）或是主法术的子法术，整组子法术一起算——自动学会、法术书的域法术位、建角法术页、先决里的「已有法术」、能不能施放都一样（例：防护邪恶 138 带防护善 136、混乱 139、秩序 140；主法术 321）。资料不用改。 |
+| 95 | 需求 456 第 48 项：`fork_grafttype` 选填栏 KnowFeat（有该专长＝会做这类移植体，不看种族）。 |
 | 94 | 需求 440 补：`fork_immune_fx` 新 Kind PARALYZE（Rounds 轮或 Dice，不豁免；绞杀魔像对魔绳术）。 |
 | 93 | 需求 465（NPC 收钱代做移植）：函数 `OpenWinter.GraftShopPanel`／`GraftShopCommission`／`GraftShopPrice`（脚本 `OW_GraftShopPanel` 等）；表 `fork_graftshop`；请求 `graft-shop-offers`、`graft-commission`、`graft-shop-remove`、`graft-shop-cancel`、`graft-shop-resume`、`graft-shop-wait`，通知 `graft-shop-panel`、`graft-shop-offers`，`graft-result` 多 op（commission/remove/cancel/resume/wait/refund）；状态行 `graft/commission`。玩家付全额市价、不付经验；每 1000 gp 一天；取消或放太久（IdleDays）退回没做的部分。 |
 | 89 | 需求 440 例外法术（描述符）：新变量 `OW_SPELL_IMMUNE_DESC`、新表 `fork_spelldesc`；`fork_immune_fx` 多 Descriptor 列、Kind HASTE、HEAL 的 Dice 可写 LEVEL（影钢魔像：光亮法术加速 2d4 轮，阴影法术每等级治疗 1 点）。 |
@@ -2946,7 +2947,7 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 | `fork_turnlevel` | Class Offset Divisor | 驱散亡灵等级（接口 352）：一职业一行，等级 L 算 (L − Offset)÷Divisor（Offset、Divisor 空＝0、1），不会小于 0，各行相加。牧师、圣武士、黑守卫、神圣驱魔师引擎自己算，不用列。书上规则的驱散自动加上；脚本用 OW_GetTurnLevel 读 |
 | `fork_keepform` | Class MinLevel Feat Petrify Book | 别人变不了它的形（接口 353）：职业到几级（MinLevel 空＝1）或专长；Petrify＝1 连石化也挡；Book＝1 只在书上规则 |
 | `fork_graft` | Label Type Slot Price XP HP Feats Script RaceReq Spells | 移植体，一行一件（见“移植体”） |
-| `fork_grafttype` | Label Feat CreatorRace Limit Exclusive OneDay IdleDays Reuse WitherDays NotRaces Host Lab | 移植体的类别：制造专长、制造者种族、每身上限、能不能混类、一天工、搁置几天死、拆下再用、装错几天脱落、合适的身体 |
+| `fork_grafttype` | Label Feat CreatorRace Limit Exclusive OneDay IdleDays Reuse WitherDays NotRaces Host Lab KnowFeat | 移植体的类别：制造专长、制造者种族、每身上限、能不能混类、一天工、搁置几天死、拆下再用、装错几天脱落、合适的身体；KnowFeat（选填，专长行号）：有这个专长＝会做这一类，等同 OW_GRAFT_KNOW_<Label>，不看 CreatorRace（需求 456 第 48 项，血肉编织者的改造大师） |
 | `fork_graftpool` | Class Level XP | 移植专用经验池：职业到几级给多少，每个职业取已到的最高一行 |
 | `fork_castshift` | Feat | 真龙的“神圣转变”专长（《龙族大全》龙族神职 1 级）：有其中一个，fork_dragon 的 Caster 栏（按年龄的术士施法者等级）改加到它第一个神术施法职业，或玩家选的那一个（需求 445：生物整数 `OW_CASTSHIFT_CLASS`＝职业行＋1，请求 cast-shift {action: choose, class}，函数 `OpenWinter.ChooseCastShiftClass`；选的职业不在了或没选＝第一个；之后才得到的神术职业也能选）。没有转变：有术士等级就加到术士；没有术士等级就用龙族种族职业（classes.2da 第 18 列）施法——模块要给那一列术士的 SpellCaster、SpellGainTable、SpellKnownTable、SpellTableColumn、SpellcastingAbil、MemorizesSpells、Arcane、CanCastSpontaneously。第 18 列自己的等级（龙的生命骰）不算施法者等级，表里没有的龙用它施不了法。第一次升术士时第 18 列已学的法术搬到术士；长龙生命骰到新年龄那一级当场补已知法术（C# `ForkExtraCasterLevels`） |
 | `fork_subtlemagic` | Feat Base | 狡诈魔法：有该专长的生物施的法术，预言要过 1d20＋施法者等级 对 Base（空＝15）＋那个法术的施法者等级（只在 PnP 读） |
