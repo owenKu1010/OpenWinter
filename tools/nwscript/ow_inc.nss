@@ -581,6 +581,39 @@ int OW_HeightPatchRect(object oArea, vector vCorner1, vector vCorner2, float fRi
 // Takes away the height patch with this number, or with 0 all of oArea's. Returns how many went, -1 not an area.
 int OW_HeightPatchRemove(object oArea, int nPatch = 0);
 
+// Raises (positive fFeet) or lowers (negative) the water in oArea by fFeet feet, round within fRadius metres of vCentre (Control Water).
+// The module has no water depth, so it works as: ground the new surface covers more than 4 feet deep becomes deep water (swimmers swim,
+// others swim or drown as in tabletop rules); water that is left no more than 4 feet deep becomes ground. How deep an area's water is:
+// its float local OW_WATER_DEPTH in feet (10 when not set). Changes add up where they overlap; saved with the area; the clients get
+// the notification "water-level" to draw the water plane. Returns the change's number to take it away with, 0 nothing (fFeet 0, radius
+// 0 or less, classic rules, OW_OLD_ENGINE), -1 not an area. ApiLevel 16.
+int OW_WaterLevel(object oArea, vector vCentre, float fRadius, float fFeet);
+
+// The same for a rectangle between two corners.
+int OW_WaterLevelRect(object oArea, vector vCorner1, vector vCorner2, float fFeet);
+
+// Puts the water back as it was: takes away the change with this number, or with 0 all of oArea's. Returns how many went, -1 not an area.
+int OW_WaterLevelRevert(object oArea, int nChange = 0);
+
+// How many feet the water at vAt (x and y) in oArea is raised (negative: lowered), all changes added. 0.0 for none and on the old engine.
+float OW_WaterLevelAt(object oArea, vector vAt);
+
+// Makes the ground of oArea look painted as sPainting (the text OW_PaintTerrain takes) to players who have not seen through it, while
+// the real ground, the walkmesh and every rule stay as they are (Hallucinatory Terrain, Mirage Arcana). Players in the area are sent the false tiles;
+// so is any who arrives later. Returns the illusion's number (positive), 2 not an area, -1 unknown tileset, -2 unreadable painting,
+// -3 no tiles for it, -4 classic rules, 0 OW_OLD_ENGINE. Not saved: a reload ends it. ApiLevel 16.
+int OW_TerrainIllusion(object oArea, string sPainting);
+
+// oCreature sees through the illusion (its Will save made): its player is sent the real tiles. 1 done, 2 it already did,
+// -1 no such illusion, -2 not a creature, 3 not an area.
+int OW_TerrainIllusionDisbelieve(object oArea, int nIllusion, object oCreature);
+
+// 1 oCreature sees the false ground, 2 it sees the real ground (it saw through it), -1 no such illusion, -2 not a creature, 3 not an area.
+int OW_TerrainIllusionSees(object oArea, int nIllusion, object oCreature);
+
+// Ends the illusion with this number, or with 0 all of oArea's; players who saw it are sent the real tiles. Returns how many ended, -1 not an area.
+int OW_TerrainIllusionEnd(object oArea, int nIllusion = 0);
+
 // How far the ground at vAt (x and y) in oArea is raised over the walkmesh, in metres (negative: lowered). 0.0 for none,
 // under classic rules, and on the old engine.
 float OW_GroundRiseAt(object oArea, vector vAt);
@@ -3321,6 +3354,83 @@ int OW_HeightPatchRemove(object oArea, int nPatch = 0)
     NWNXPushObject(oArea);
     NWNXPushInt(nPatch);
     NWNXCall("NWNX_OpenWinter", "HeightPatchRemove");
+    return NWNXPopInt();
+}
+
+int OW_WaterLevel(object oArea, vector vCentre, float fRadius, float fFeet)
+{
+    NWNXPushObject(oArea);
+    NWNXPushInt(0);
+    NWNXPushFloat(vCentre.x);
+    NWNXPushFloat(vCentre.y);
+    NWNXPushFloat(fRadius);
+    NWNXPushFloat(0.0);
+    NWNXPushFloat(fFeet);
+    NWNXCall("NWNX_OpenWinter", "WaterLevel");
+    return NWNXPopInt();
+}
+
+int OW_WaterLevelRect(object oArea, vector vCorner1, vector vCorner2, float fFeet)
+{
+    NWNXPushObject(oArea);
+    NWNXPushInt(1);
+    NWNXPushFloat(vCorner1.x);
+    NWNXPushFloat(vCorner1.y);
+    NWNXPushFloat(vCorner2.x);
+    NWNXPushFloat(vCorner2.y);
+    NWNXPushFloat(fFeet);
+    NWNXCall("NWNX_OpenWinter", "WaterLevel");
+    return NWNXPopInt();
+}
+
+int OW_WaterLevelRevert(object oArea, int nChange = 0)
+{
+    NWNXPushObject(oArea);
+    NWNXPushInt(nChange);
+    NWNXCall("NWNX_OpenWinter", "WaterLevelRevert");
+    return NWNXPopInt();
+}
+
+float OW_WaterLevelAt(object oArea, vector vAt)
+{
+    NWNXPushObject(oArea);
+    NWNXPushFloat(vAt.x);
+    NWNXPushFloat(vAt.y);
+    NWNXCall("NWNX_OpenWinter", "WaterLevelAt");
+    return NWNXPopFloat();
+}
+
+int OW_TerrainIllusion(object oArea, string sPainting)
+{
+    NWNXPushObject(oArea);
+    NWNXPushString(sPainting);
+    NWNXCall("NWNX_OpenWinter", "TerrainIllusion");
+    return NWNXPopInt();
+}
+
+int OW_TerrainIllusionDisbelieve(object oArea, int nIllusion, object oCreature)
+{
+    NWNXPushObject(oArea);
+    NWNXPushInt(nIllusion);
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "TerrainIllusionDisbelieve");
+    return NWNXPopInt();
+}
+
+int OW_TerrainIllusionSees(object oArea, int nIllusion, object oCreature)
+{
+    NWNXPushObject(oArea);
+    NWNXPushInt(nIllusion);
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "TerrainIllusionSees");
+    return NWNXPopInt();
+}
+
+int OW_TerrainIllusionEnd(object oArea, int nIllusion = 0)
+{
+    NWNXPushObject(oArea);
+    NWNXPushInt(nIllusion);
+    NWNXCall("NWNX_OpenWinter", "TerrainIllusionEnd");
     return NWNXPopInt();
 }
 

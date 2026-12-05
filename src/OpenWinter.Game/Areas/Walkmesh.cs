@@ -192,9 +192,32 @@ public sealed class Walkmesh
             }
     }
 
+    /// <summary>The triangles <see cref="Retag"/> swapped, by index, as they were authored (water level, request 421).</summary>
+    readonly Dictionary<int, Triangle> _retagged = new();
+    Func<Triangle, Triangle?>? _retagWith;
+
+    /// <summary>
+    /// Swaps the flags of tile triangles (owner 0) by <paramref name="change"/> (null keeps one as it is); the authored ones come
+    /// back first, so calling it again with another rule, or with null, undoes the last. How many were swapped.
+    /// </summary>
+    public int Retag(Func<Triangle, Triangle?>? change)
+    {
+        if (_land != null) return _land.Retag(change);
+        foreach (var (i, orig) in _retagged) _triangles[i] = orig;
+        _retagged.Clear();
+        _retagWith = change;
+        if (change != null)
+            for (int i = 0; i < _triangles.Count; i++)
+                if (_triangles[i].Owner == 0 && change(_triangles[i]) is { } now) { _retagged[i] = _triangles[i]; _triangles[i] = now; }
+        GeometryVersion++;
+        Changed(null);
+        return _retagged.Count;
+    }
+
     /// <summary>Removes every triangle (SetTile rebuilds the walkmesh). Disabled owners stay disabled.</summary>
     public void Clear()
     {
+        _retagged.Clear();
         GeometryVersion++;
         Changed(null);
         _triangles.Clear();
@@ -210,9 +233,12 @@ public sealed class Walkmesh
     {
         if (_land != null) return _land.RemoveOwner(owner);
         if (owner == 0 || !_ownerBounds.ContainsKey(owner)) return false;
+        var with = _retagWith;
+        if (_retagged.Count > 0) Retag(null);   // keep the authored flags, not the swapped ones
         var keep = _triangles.Where(t => t.Owner != owner).ToArray();
         Clear();
         foreach (var t in keep) Add(t.A, t.B, t.C, t.Surface, t.Walkable, t.Owner, t.Swimmable, t.Flyable);
+        if (with != null) Retag(with);
         _placeableOwners.Remove(owner);
         _passageOwners.Remove(owner);
         return true;

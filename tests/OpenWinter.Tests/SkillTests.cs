@@ -1614,4 +1614,127 @@ public class SkillTests
         f.World.Module.Locals.Ints[SkillSystem.ClassicRulesVariable] = 1;
         Assert.True(skills.DisableTrap(fighter, Trap(), 0));                             // the classic rules: nothing changes
     }
+
+    [DataFact]
+    public void ControlWaterFloodsAndDrainsThePoolAndPutsItBack()
+    {
+        var f = PoolArea();
+        var area = f.Area;
+        var onLand = f.Spawn("land", 2, 5, Commoner, pc: true);
+        var inPool = f.Spawn("pool", 5, 5, Commoner, pc: true);
+        Assert.False(CreatureRules.IsSwimming(f.World, onLand));
+        Assert.True(CreatureRules.IsSwimming(f.World, inPool));
+        int version = area.Walkmesh.Version;
+
+        // Raise it ten feet over the whole pool area: the land goes under.
+        int up = ForkWater.Add(f.World, area, new Vector2(-1, -1), new Vector2(11, 11), 10f);
+        Assert.True(up > 0);
+        Assert.True(area.Walkmesh.Version > version);
+        Assert.True(CreatureRules.IsSwimming(f.World, onLand));
+        Assert.Equal(10f, ForkWater.Level(area, 2, 5));
+        Assert.Equal(0f, ForkWater.Level(area, 20, 5));
+        Assert.Contains(f.Output.Notes, n => n.Kind == ForkWater.Notice);
+        // A placeable's footprint taken away keeps the flood, and the revert still finds the authored ground.
+        area.Walkmesh.Add(new(1, 1, 0), new(2, 1, 0), new(2, 2, 0), 4, true, 77);
+        Assert.True(area.Walkmesh.RemoveOwner(77));
+        Assert.True(CreatureRules.IsSwimming(f.World, onLand));
+        Assert.Equal(1, ForkWater.Remove(f.World, area, up));
+        Assert.False(CreatureRules.IsSwimming(f.World, onLand));
+        Assert.True(CreatureRules.IsSwimming(f.World, inPool));
+        Assert.False(area.Locals.Strings.ContainsKey(ForkWater.PatchLocal));
+        Assert.Equal(0, ForkWater.Remove(f.World, area, 0));
+
+        // Lower the pool five feet (ten deep: still deep) and then three more (two left: a puddle).
+        int five = ForkWater.Add(f.World, area, new Vector2(4, 0), new Vector2(6, 10), -5f);
+        Assert.True(CreatureRules.IsSwimming(f.World, inPool));
+        int eight = ForkWater.Add(f.World, area, new Vector2(4, 0), new Vector2(6, 10), -3f);
+        Assert.False(CreatureRules.IsSwimming(f.World, inPool));
+        Assert.Equal(-8f, ForkWater.Level(area, 5, 5));
+        Assert.Equal(1, ForkWater.Remove(f.World, area, eight));
+        Assert.True(CreatureRules.IsSwimming(f.World, inPool));
+        Assert.Equal(1, ForkWater.Remove(f.World, area, five));
+
+        // How deep this water is can be said by the area; a shallow pool dries at once.
+        area.Locals.Floats[ForkWater.DepthLocal] = 5f;
+        ForkWater.Add(f.World, area, new Vector2(4, 0), new Vector2(6, 10), -1f);
+        Assert.False(CreatureRules.IsSwimming(f.World, inPool));
+        Assert.Equal(1, ForkWater.Remove(f.World, area, 0));
+        Assert.True(CreatureRules.IsSwimming(f.World, inPool));
+
+        // A circle, nothing laid for nothing, and classic rules.
+        Assert.Equal(0, ForkWater.Add(f.World, area, new Vector2(2, 5), 0f, 10f));
+        Assert.Equal(0, ForkWater.Add(f.World, area, new Vector2(2, 5), 3f, 0f));
+        Assert.True(ForkWater.Add(f.World, area, new Vector2(2, 5), 3f, 10f) > 0);
+        Assert.True(CreatureRules.IsSwimming(f.World, onLand));
+        ForkWater.Remove(f.World, area, 0);
+        f.World.Module.Locals.Ints[SkillSystem.ClassicRulesVariable] = 1;
+        Assert.Equal(0, ForkWater.Add(f.World, area, new Vector2(2, 5), 3f, 10f));
+    }
+
+    [DataFact]
+    public void ATerrainIllusionIsDrawnOnlyForThoseWhoHaveNotSeenThroughIt()
+    {
+        var rm = new ResMan(TestData.Paths);
+        rm.AddBaseGame(includeUserOverride: false);
+        var w = new World(rm);
+        w.Register(w.Module);
+        var output = new RecordingOutput();
+        w.Output = output;
+        var area = AreaInstancing.CreateTerrain(w, "ttr01", 8, 8, "circle=4,4,2,water", "illusion", "Illusion")!;
+        Creature Pc(string tag)
+        {
+            var c = new Creature { Tag = tag, Race = 6, CurrentHitPoints = 20, MaxHitPoints = 20, Name = new LocString(tag) };
+            c.Player = new PlayerSession { Connection = LoopbackConnection.CreatePair().Server, PlayerName = tag, Creature = c };
+            w.AddToArea(c, area, new Vector3(4, 4, 0), 0);
+            return c;
+        }
+        var believer = Pc("believer"); var doubter = Pc("doubter");
+        var real = (TileInfo[])area.Tiles.Clone();
+        int version = area.Walkmesh.Version;
+        int Tiles(Creature to, int from) => output.Notes.Skip(from).Where(n => n.Kind == "area-tiles" && n.Player == to)
+            .Sum(n => System.Text.Json.JsonSerializer.SerializeToElement(n.Data).GetProperty("tiles").GetArrayLength());
+
+        Assert.Equal(-2, ForkTerrainIllusion.Create(w, area, "nonsense"));
+        Assert.Equal(-1, ForkTerrainIllusion.Disbelieve(w, area, 99, doubter));
+        int id = ForkTerrainIllusion.Create(w, area, "rect=0,0,2,2,hill");
+        Assert.True(id > 0);
+        // Both are drawn the false ground; the real tiles and the walkmesh are not touched.
+        Assert.True(Tiles(believer, 0) > 0);
+        Assert.Equal(Tiles(believer, 0), Tiles(doubter, 0));
+        Assert.Equal(real, area.Tiles);
+        Assert.Equal(version, area.Walkmesh.Version);
+        Assert.NotEqual(real[0], ForkTerrainIllusion.TilesFor(area, believer)[0]);
+        Assert.Same(area.Tiles, ForkTerrainIllusion.TilesFor(area, null));
+        Assert.Equal(1, ForkTerrainIllusion.Sees(area, id, doubter));
+
+        // The doubter's Will save: he is sent the real tiles, the other keeps the illusion.
+        int mark = output.Notes.Count;
+        Assert.Equal(1, ForkTerrainIllusion.Disbelieve(w, area, id, doubter));
+        Assert.Equal(2, ForkTerrainIllusion.Disbelieve(w, area, id, doubter));
+        Assert.Equal(Tiles(doubter, 0) / 2, Tiles(doubter, mark));
+        Assert.Equal(0, Tiles(believer, mark));
+        Assert.Equal(2, ForkTerrainIllusion.Sees(area, id, doubter));
+        Assert.Equal(1, ForkTerrainIllusion.Sees(area, id, believer));
+        Assert.Equal(real, ForkTerrainIllusion.TilesFor(area, doubter));
+        Assert.NotEqual(real, ForkTerrainIllusion.TilesFor(area, believer));
+
+        // Ending it sends only those who still saw it the real ground again.
+        mark = output.Notes.Count;
+        Assert.Equal(1, ForkTerrainIllusion.End(w, area, id));
+        Assert.True(Tiles(believer, mark) > 0);
+        Assert.Equal(0, Tiles(doubter, mark));
+        Assert.Equal(-1, ForkTerrainIllusion.Sees(area, id, believer));
+        Assert.Same(area.Tiles, ForkTerrainIllusion.TilesFor(area, believer));
+        Assert.Equal(0, ForkTerrainIllusion.End(w, area, 0));
+
+        // The real ground can still be painted for everyone under a standing illusion, which is then drawn again over it.
+        int again = ForkTerrainIllusion.Create(w, area, "rect=0,0,2,2,hill");
+        mark = output.Notes.Count;
+        Assert.Equal(1, AreaInstancing.PaintTerrain(w, area, "rect=0,0,1,1,water"));
+        Assert.True(Tiles(believer, mark) > 0);
+        Assert.Equal(1, ForkTerrainIllusion.End(w, area, again));
+
+        w.Module.Locals.Ints[SkillSystem.ClassicRulesVariable] = 1;
+        Assert.Equal(-4, ForkTerrainIllusion.Create(w, area, "rect=0,0,2,2,hill"));
+    }
 }
