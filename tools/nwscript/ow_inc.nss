@@ -6404,7 +6404,7 @@ int OW_EffectSaveDC(effect eEffect)
 
 // Request 456 item 20: a dying oCreature stops bleeding and stays stable until it is up: the hit point changes it has while dying
 // end without their last tick, and none that takes hit points lands (the usual way of stopping a bleed brings it back). 1 done,
-// 0 it is not dying. OW_IsStable: 1 while it is dying and held stable. ApiLevel 93.
+// 0 it is not dying. OW_IsStable: 1 while it is dying and held stable. ApiLevel 97.
 int OW_Stabilize(object oCreature)
 {
     NWNXPushObject(oCreature);
@@ -6421,7 +6421,7 @@ int OW_IsStable(object oCreature)
 
 // Request 456 item 30: sends oCreature back to the plane it is native to (a player to where it left the Material Plane). Returns
 // what OW_PlaneTravel returns, and -5 when it is not extraplanar where it is. nFlags as OW_PlaneTravel's (4: an anchor doesn't hold).
-// ApiLevel 93.
+// ApiLevel 97.
 int OW_SendHome(object oCreature, int nFlags = 0)
 {
     NWNXPushObject(oCreature);
