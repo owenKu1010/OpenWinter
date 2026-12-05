@@ -36,6 +36,14 @@ public static class LevelApplier
         return low + rng.Next(die - low + 1);
     }
 
+    /// <summary>What <see cref="HitPointsForLevel"/> gives on average (rounded down): the full die up to MIN_LEVEL_FOR_MAX_HP, else the middle of half the die to the die. For a plan, which does not roll.</summary>
+    public static int ExpectedHitPoints(World w, int newCharacterLevel, int die)
+    {
+        if (die <= 0) return 0;
+        if (newCharacterLevel <= Ruleset.Int(w, "MIN_LEVEL_FOR_MAX_HP", 3)) return die;
+        return (Math.Max(1, die / 2) + die) / 2;
+    }
+
     /// <summary>
     /// Takes the level: class, ability, stat gains, skills, feats, spells, class options, hit points and
     /// the LvlStatList entry. The plan must come from <see cref="ProgressionRules.Plan"/> for the same

@@ -32,6 +32,8 @@ public sealed class SpellSlot
     public int Points, Augment;
     /// <summary>A power's second augmentation (points), the choice it is manifested with and the amount entered for it (接口 197).</summary>
     public int Augment2, Choice, Amount;
+    /// <summary>Request 197: how much of the amount is burned from each ability (Str Dex Con Int Wis Cha), "a,b,c,d,e,f"; empty when none was entered or it does not fit.</summary>
+    public string Split = "";
     public string? Script;
     /// <summary>A power: the feats that ride on this manifestation (<see cref="Rules.ForkPsionics.Option"/>) and the manifester levels overchannelled.</summary>
     public int Options, Overchannel;

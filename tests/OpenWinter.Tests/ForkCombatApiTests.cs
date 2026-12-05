@@ -1368,6 +1368,75 @@ public class ForkCombatApiTests
     }
 
     [DataFact]
+    public void AScriptedGrappleCheckIsWonByTheSideWithTheBigModifierAndNeedsTheTabletopRules()
+    {
+        using var s = ForkManeuversTests.Grapples();
+        var foe = s.Foe(1.2f, 0);
+        int wins = 0;
+        for (int i = 0; i < 40; i++) wins += s.Combat.GrappleCheck(s.Pc, foe, 100);
+        Assert.Equal(40, wins);                                                       // +100 can't lose
+        for (int i = 0; i < 40; i++) wins += s.Combat.GrappleCheck(s.Pc, foe, -100);
+        Assert.Equal(40, wins);                                                       // -100 can't win
+        Assert.False(SavantFormProbe(s, s.Pc));                                       // no water here
+    }
+
+    static bool SavantFormProbe(Scene s, Creature c) => OpenWinter.Game.Combat.SavantForm.InWater(s.W, c);
+
+    [DataFact]
+    public void TheHenchmanSwitchesKeepTheOriginalsBitsAndOnlyAnAssociateOfThePlayerAnswers()
+    {
+        using var s = new Scene();
+        var hench = s.Spawn(1f, 0);
+        var stranger = s.Spawn(-1f, 0);
+        hench.Master = s.Pc.Id; hench.AssociateType = 2;
+        void Ask(Creature c, string kind, object data) => OpenWinter.Game.Requests.ClientRequests.Handle(s.W, s.Pc, kind, System.Text.Json.JsonSerializer.Serialize(data));
+        int Bits(Creature c) => c.Locals.Ints.GetValueOrDefault("NW_ASSOCIATE_MASTER");
+        Ask(stranger, "hench-state", new { target = stranger.Id, flag = 0x8000, on = true });
+        Assert.Equal(0, Bits(stranger));
+        Ask(hench, "hench-state", new { target = hench.Id, flag = 0x8000, on = true });
+        Ask(hench, "hench-state", new { target = hench.Id, flag = 2, on = true });
+        Ask(hench, "hench-state", new { target = hench.Id, flag = 4, on = true });          // distances exclude each other
+        Ask(hench, "hench-state", new { target = hench.Id, flag = 0x10, on = true });
+        Assert.Equal(0x8000 | 4 | 0x10, Bits(hench));
+        Ask(hench, "hench-state", new { target = hench.Id, flag = 0x8000, on = false });
+        Ask(hench, "hench-state", new { target = hench.Id, flag = 0x1234567, on = true });    // not a switch
+        Assert.Equal(4 | 0x10, Bits(hench));
+    }
+
+    [DataFact]
+    public void AHenchmanIsOrderedToAttackANamedFoeOnlyByItsOwnMaster()
+    {
+        using var s = new Scene();
+        var hench = s.Spawn(1f, 0);
+        var other = s.Spawn(-1f, 0);
+        var foe = s.Spawn(3f, 0);
+        hench.Master = s.Pc.Id; hench.AssociateType = 2;
+        string Ask(Creature who, string action, Creature on)
+        {
+            OpenWinter.Game.Requests.ClientRequests.Handle(s.W, s.Pc, "hench-do", System.Text.Json.JsonSerializer.Serialize(new { target = who.Id, action, @object = on.Id }));
+            return action;
+        }
+        Ask(other, "attack", foe);
+        Assert.DoesNotContain(other.Actions.ToList(), x => x is AttackAction);              // not the player's own
+        Ask(hench, "attack", foe);
+        Assert.Contains(hench.Actions.ToList(), x => x is AttackAction at && at.Target == foe.Id);
+    }
+
+    [DataFact]
+    public void AHenchmanFeatOrderGoesOnlyToThePlayersOwnAssociate()
+    {
+        using var s = new Scene();
+        var hench = s.Spawn(1f, 0);
+        var other = s.Spawn(-1f, 0);
+        hench.Master = s.Pc.Id; hench.AssociateType = 2;
+        var answers = new List<int>();
+        void Ask(Creature who) => OpenWinter.Game.Requests.ClientRequests.Handle(s.W, s.Pc, "hench-feat", System.Text.Json.JsonSerializer.Serialize(new { target = who.Id, feat = 99999, @object = s.Pc.Id }));
+        Ask(other);
+        Ask(hench);                                                                    // a feat it doesn't own: asked, then refused by the feat rules; nothing throws
+        Assert.Empty(other.Actions.ToList());
+    }
+
+    [DataFact]
     public void TheMountRequestsPutTheCharacterOnAMountAndTakeItOff()
     {
         using var s = new Scene();

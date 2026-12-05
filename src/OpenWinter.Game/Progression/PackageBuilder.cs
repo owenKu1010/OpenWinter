@@ -54,7 +54,7 @@ public static class PackageBuilder
             int d1 = packages.GetInt(pkg, "Domain1", -1), d2 = packages.GetInt(pkg, "Domain2", -1);
             if (!valid.Contains(d1)) d1 = valid.FirstOrDefault(-1);
             if (!valid.Contains(d2) || d2 == d1) d2 = valid.FirstOrDefault(d => d != d1, -1);
-            (ch.Domain1, ch.Domain2) = Rules.ForkRaceDomain.Pick(w, c.Race, valid, d1, d2, ch.Domain1, ch.Domain2);
+            (ch.Domain1, ch.Domain2) = Rules.ForkRaceDomain.Pick(w, c.Race, valid, d1, d2, ch.Domain1, ch.Domain2, c.Deity);
         }
         if (plan.PickSchool && ch.School < 0) ch.School = Math.Max(0, packages.GetInt(pkg, "School", 0));
         if (plan.PickSchool && ch.Barred.Count == 0) ch.Barred = Rules.ForkSchools.DefaultBarred(w, ch.School);

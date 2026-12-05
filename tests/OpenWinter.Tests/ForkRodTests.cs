@@ -43,11 +43,29 @@ public class ForkRodTests
     }
 
     [DataFact]
+    public void SplendorGivesCharismaAndNegationAGreaterDispellingThreeTimesADay()
+    {
+        var (fx, _, w) = Setup(); using var _ = fx;
+        var t = w.Resources.TwoDA(ForkRods.Table);
+        int splendor = RowOf(w, "Splendor"), negation = RowOf(w, "Negation");
+        Assert.Equal(33, splendor);
+        Assert.Equal(25000, t.GetInt(splendor, "Price", 0));
+        Assert.Equal("0,5,2,4,0,0", t.Get(splendor, "Props"));
+        Assert.Equal(37000, t.GetInt(negation, "Price", 0));
+        Assert.Equal(15, t.GetInt(negation, "CasterLevel", 0));
+        var cast = t.Get(negation, "Props").Split(',');
+        Assert.Equal("15", cast[0]);
+        Assert.Equal("3", cast[2]); Assert.Equal("10", cast[3]);               // three uses a day
+        Assert.Equal(67, w.Resources.TwoDA("iprp_spells").GetInt(int.Parse(cast[1]), "SpellIndex", -1));   // Greater Dispelling
+        Assert.Equal("", t.Get(splendor, "Effect") is "****" ? "" : t.Get(splendor, "Effect"));
+    }
+
+    [DataFact]
     public void TheTableHasTheBooksRodsWithTheirPricesAndLevels()
     {
         var (fx, _, w) = Setup(); using var _ = fx;
         var t = w.Resources.TwoDA(ForkRods.Table);
-        Assert.Equal(33, t.RowCount);
+        Assert.Equal(35, t.RowCount);   // 33 metamagic rods, then the rods that are their properties alone
         int r = RowOf(w, "LesserMetaEmpower");
         Assert.Equal(0, r);
         Assert.Equal(9000, t.GetInt(r, "Price", 0));

@@ -148,6 +148,9 @@ public static class ForkCheat
         return "";
     }
 
+    /// <summary>Rings and amulets are one kind for a swap (the original CCOH's help gives a ring with an amulet as its example); any other item is its slots.</summary>
+    static int Kind(int slots) => slots != 0 && (slots & ~0x380) == 0 ? 0x380 : slots;   // LeftRing 0x80, RightRing 0x100, Neck 0x200
+
     /// <summary>
     /// cheat-swap: the item properties of two items of the same kind (the same equipable slots) change places, and the player pays what the two are
     /// worth more afterwards (refused with "gold" when short). <paramref name="flags"/> swaps the cursed, plot and stolen flags too. Each part is a
@@ -159,7 +162,7 @@ public static class ForkCheat
         if (!Allowed(w, player)) return "disabled";
         if (a == null || b == null || a == b || w.Inventory.Owner(a) != target || w.Inventory.Owner(b) != target) return "no-target";
         var rules = w.Inventory.Rules;
-        if (rules.EquipableSlots(a.BaseItem) != rules.EquipableSlots(b.BaseItem)) return "kind";
+        if (Kind(rules.EquipableSlots(a.BaseItem)) != Kind(rules.EquipableSlots(b.BaseItem))) return "kind";
         int before = rules.GoldValue(a) + rules.GoldValue(b);
         string pa = Read(w, a, "iprp") ?? "", pb = Read(w, b, "iprp") ?? "";
         var (fa, fb) = (a.Properties.ToList(), b.Properties.ToList());

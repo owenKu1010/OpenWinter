@@ -226,6 +226,7 @@ public class ForkGolemTests
         reader.MaxHitPoints = reader.CurrentHitPoints = 20; reader.Abilities[3] = 10;
         w.Register(reader); CreatureRules.EnsureInit(w, reader);
         w.AddToArea(reader, g.Area!, new Vector3(6, 2, 0), 0);
+        w.System<OpenWinter.Game.Combat.CombatSystem>().Dice = new ScriptedDice(1, 1, 1, 1);   // a 20 would save whatever the DC: fixed dice, not the random ones
         Assert.True(ForkMadness.Read(w, reader, 99));                               // DC 99: no save holds
         Assert.Equal(1, ForkMadness.Drained(w, reader));
         Assert.Equal(9, CreatureRules.AbilityScore(w, reader, NwRules.AbilityInt));

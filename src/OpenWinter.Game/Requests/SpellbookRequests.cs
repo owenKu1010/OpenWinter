@@ -166,6 +166,22 @@ public static class SpellbookRequests
         SendBook(r);
     }
 
+    /// <summary>接口 197: how the amount is burned across the abilities ({spell, burn:[Str,Dex,Con,Int,Wis,Cha]}; empty or no burn clears it). Checked when the power is manifested.</summary>
+    [ClientRequest("psi-split")]
+    static void PowerSplit(Request r)
+    {
+        int spell = r.Int("spell", -1);
+        if (spell >= 0 && ForkPsionics.AmountRange(r.World, spell, 99) != null)
+        {
+            string text = "";
+            if (r.Element("burn") is { ValueKind: System.Text.Json.JsonValueKind.Array } a && a.GetArrayLength() == 6
+                && a.EnumerateArray().All(x => x.ValueKind == System.Text.Json.JsonValueKind.Number && x.TryGetInt32(out int n) && n is >= 0 and <= 100))
+                text = string.Join(',', a.EnumerateArray().Select(x => x.GetInt32()));
+            ForkPsionics.SetSplit(r.Player, spell, text);
+        }
+        SendBook(r);
+    }
+
     [ClientRequest("psi-choice")]
     static void PowerChoice(Request r)
     {
