@@ -19,6 +19,7 @@
 
 | ApiLevel | 内容 |
 |---|---|
+| 82 | 需求 146 补：PnP 难行地面（OW_DIFFICULT、地块、tileset 默认）进寻路：走一格难行地面的代价是 2 倍（极难行 4 倍），绕路更省就绕；不再取直线穿过比两端都差的地面。不受难行影响的生物（飞行、林地步法等）照旧 |
 | 81 | 需求 456 第 12 项：`fork_specialatk`（403）加选填栏 `Prone`（1＝没过豁免的被撞倒）、`Half`（扫尾，0＝过豁免不受伤，默认 1 减半），409 的 `fork_bigattack` 独有部分并入；新数据写 403 |
 | 80 | 需求 459 第 3 批补：隨從行為開關（CCOH 的 hench 面板）：请求 `hench-state` {target, flag, on}、`hench-states` {target}、`hench-mode` {target, mode, on}；通知 `hench-states` {target, flags{ranged,retryLocks,disarmTraps,search,stealth,busy}, distance 2\|4\|6\|0, healAt 75\|50\|25\|0}。flag 用原版 NW_ASC_* 数字（0x8000 远程、0x200 重试开锁、0x4000 拆陷阱、0x80 搜索、0x100 潜行；1/2/4 跟随 2/4/6 米、8/0x10/0x20 在 75/50/25% 治疗，两组各自互斥；0x40000000 忙，只能清除），存在随从的本地整数 `NW_ASSOCIATE_MASTER`（原版 AI 读它）。只准玩家自己的随从。`hench-mode` 同 `action-mode`，对象是随从。`hench-do` {target, action, object}（attack 攻击、openlock 开锁、disarm 拆陷阱、heal 治疗；回通知 `hench-do` {target, action, object, result}，1 已下令、0 拒绝、−1 这个动作还没做）；`hench-feat` {target, feat, sub, object 或 pos}（随从用自己的专长，同 `use-feat`；回通知 `hench-do` {target, action:"feat", object, result}，1 已请求、0 不是自己的随从或现在不能动）；还没做：hench-do 的 pickpocket／taunt／empathy／opendoor／lock／pickup／drop |
 | 79 | 需求 456 第 19–34 项盘点：新函数 `OpenWinter.GrappleCheck`（31）、`OpenWinter.InWater`（21）；物品整数 `OW_NATURAL_TOUCH`（33，武器按接触攻击打）；其余项的答复见需求 456 状态 |
