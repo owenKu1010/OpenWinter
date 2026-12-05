@@ -79,6 +79,7 @@ public static partial class CreatureRules
             || Combat.SavantRules.Immune(w, c, immunity) || Combat.AntiPaladinRules.Immune(w, c, immunity)) return true;
         if (immunity == NwRules.ImmunityPoison && ForkMonsterClass.PoisonImmune(w, c)) return true;
         if (ForkElementals.Immune(w, c, immunity)) return true;   // request 424: OW_IMM_SLEEP, OW_IMM_STUN
+        if (ForkFeatImmunity.Immune(w, c, immunity)) return true;   // request 426: fork_feat_immune
         // Immunities versus a race or alignment only count against a matching object.
         foreach (var e in Effects(c))
             if (e.Type == NwRules.EffectImmunity && e.Ints[0] == immunity && EffectQueries.AppliesVersus(e, versus)) return true;

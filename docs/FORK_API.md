@@ -19,6 +19,7 @@
 
 | ApiLevel | 内容 |
 |---|---|
+| 24 | 需求 426（龙裔龙之相）：函数 `OpenWinter.Breath`；表 `fork_breath`（随生命骰长的喷吐：线形、锥形）、`fork_visionhd`（视觉随生命骰分段）、`fork_feat_immune`（专长给的免疫）；`fork_feat_gift` 新栏 GrantFlyMan、GrantGlide、GrantFlyHD、GrantFlyFreeHD；生物整数 `OW_BREATH_TYPE` |
 | 22 | 需求 424（元素生物）：生物变量 `OW_IMM_SLEEP`、`OW_IMM_STUN`（睡眠、震慑免疫）、`OW_MASTERY`（御风土水）、`OW_BULLRUSH_NO_AOO`、`OW_ONHIT_IGNITE`、`OW_DOUSE`、`OW_BURNING`；函数 `Ignite`、`Extinguish`（著火状态） |
 | 21 | 需求 423（元素光环）：`OW_Grant` 新项目 Penetration 的条件 Element（Air、Earth、Fire、Water）：攻击视同带该元素，破除只被该元素破除的伤害减免 |
 | 20 | 需求 421 补（力场、交流光环）：`OW_Grant` 新项目 `IgnoreIncorporealMiss`；`MindLink`（多方心灵链接） |
@@ -421,6 +422,7 @@
 | `OpenWinter.EffectSpellResistanceAgainst` | 数值、描述子位元 | 只对带这些描述子的法术与异能算的法术抗力效果，再取 1。ow_inc 的 OW_EffectSpellResistanceAgainst（见“失效场”后的“条件抗力与解除检定”） |
 | `OpenWinter.GrappleAction` | 抓的人、fork_grappleaction 的 Label | 对正抓着的人做一个特殊擒抱动作（先找压制住的那个）：1 做了，2 事件订阅者拦下，0 用的是旧引擎擒抱；负数做不到：−1 没有这列，−2 没在擒抱，−3 缺专长，−4 要先压制，−5 附着的肢体不够 |
 | `OpenWinter.SpecialAttack` | 使用者、fork_specialatk 的 Label、半圆朝向的物件（可空） | 区域特殊攻击（编号 403，PnP）：龙的碾压、扫尾。回受影响的生物数（0 以上），负数＝拒绝：-1 没这个 Label，-2 这个生物不能用，-3 体型不够，-4 经典规则，-5 死了或不能动作。标准动作。说明见「龙的碾压、扫尾」 |
+| `OpenWinter.Breath` | 使用者、fork_breath 的 Label、喷吐朝向的物件（可空；空＝朝使用者面对的方向）、DAMAGE_TYPE 位（0＝生物整数 OW_BREATH_TYPE，再不然取该列 DamageTypes 的第一个） | 随生命骰成长的喷吐（编号 426，PnP；龙裔「龙之相·心」）。回线内（锥内）的生物数（0 以上），负数＝拒绝：-1 没这个 Label，-2 这个生物不能用，-3 经典规则，-4 死了或不能动作，-5 还在冷却，-6 擒抱中专注检定没过，-7 这个种类不在该列的 DamageTypes，-8 生命骰不够（MinHD）。表里写了 Feat（和 Sub）的专长一使用，引擎就照那一列喷。说明见「随生命骰成长的喷吐」。ow_inc：OW_Breath |
 | `OpenWinter.GrappleBreath` | 生物、专注 DC（0＝20） | 擒抱中还能不能吐息或用类法术、超自然能力（编号 403）：1 可以（没在擒抱，或擒抱的列带 KeepBreath 且专注检定过了），0 不行。每次叫都由引擎掷一次专注 |
 | `OpenWinter.ForceGrapple` | 施力者、目标、擒抱加值（整个修正值）、选项（sure、pin、check，分号隔开） | 远距力场擒抱（编号 316）：1 成了，2 检定输了，−2 不是生物，−3 现在做不了，−4 没有这个选项（见下「远距力场擒抱」）。ow_inc：OW_ForceGrapple |
 | `OpenWinter.ForceRelease` | 施力者（OBJECT_INVALID＝不管是谁）、被擒抱的生物 | 放开力场擒抱：1 放开了，0 本来没有。ow_inc：OW_ForceRelease |
@@ -1633,6 +1635,14 @@ ow_inc 的 OW_NegativeLevel(目标, 等级数, 强韧 DC, 来源)（编号 216�
 - 书上的伤害表（MM p.70）与取向：碾压 超大型 2d8、巨型 4d6、超巨型 4d8；扫尾 巨型 2d6、超巨型 2d8；尾巴拍击 大型 1d8、超大型 2d6、巨型 2d8、超巨型 4d6。碾压与扫尾不在天生攻击阶梯上，要用 Dice 的体型表写。
 - 啮咬视为擒抱：fork_grab 的列填 Weapon（啮咬的 BaseItem）与 KeepBreath＝1；擒抱中吐息、类法术用 OW_GrappleBreath(生物, DC) 问。
 
+### 随生命骰成长的喷吐、视觉分段、专长免疫、翼的飞行（编号 426）
+
+只在 PnP 生效。龙裔的「龙之相」三个专长（心、意、翼）的引擎部分；专长本身的号码与说明在 B 的资料里，这里只给接口。
+
+- 心（喷吐线）：fork_breath.2da 一行一种喷吐，专长（Feat，选填 Sub＝子专长号）或种族（Race）符合就能用。专长一使用，引擎就喷（ForkManeuvers.Use 先看这张表）；脚本用 OW_Breath(使用者, Label, 朝向, 伤害类型)。长度＝LenPerHD×生命骰，不少于 LenMin（缺省 5），不多于 LenMax；伤害＝Dice＋每 PerHD 个生命骰多 DicePer（龙裔心：Dice 1d8、DicePer 1d8、PerHD 3；长度 LenPerHD 5、LenMax 100）；DamageTypes 列出可选的种类（Acid;Cold;Electrical;Fire），本次用哪个由调用参数、再由生物整数 OW_BREATH_TYPE（DAMAGE_TYPE 位）决定，都没有就取第一个；DC 缺省＝10＋一半生命骰＋体质调整值（生物整数 OW_BREATH_DC 大于 0 就用它），豁免缺省反射，过了减半（有回避则不受伤，完善回避失败也减半）。Cooldown 是冷却的回合数骰（1d4，从这次喷完算，每个 Label 各记一个时间）。线内的所有生物都吃（含友方，Foes＝1 才排除友方）；线宽 Width（缺省 5 尺）；Shape＝Cone 时是锥形，Arc 是张角（缺省 90 度）。一般只算引擎的每次使用，每日次数由 fork_feataction、fork_featlevel 那类表另管。生命骰＝角色等级总和或怪物生命骰，取大的。擒抱中要先过专注检定（同 OW_GrappleBreath）。喷完记进回合动作（Action，缺省标准动作）。
+- 意（视觉与免疫）：fork_visionhd.2da（Feat、MinHD、DarkVision、LowLightMult、BlindSense）：对每个持有的专长，取生命骰够得上的、MinHD 最大的那一行；黑暗视觉（尺）、盲感（尺）取各专长中最远的，昏暗视觉倍数（2 以上才算；2＝一般，3、4＝更好）取最大的；和种族、fork_darkvision 的黑暗视觉取大，昏暗视觉倍数和种族的取大（视距、带光距离都照这个倍数，见昏暗光下的视距）。盲感用法同效果形式的 OW_BLINDSENSE：该距离内不用看见或听见就知道对方在哪。免疫：fork_feat_immune.2da（Feat、Immunity、MinHD）：Immunity 写 IMMUNITY_TYPE_ 后面的名字（PARALYSIS、SLEEP、STUN、POISON……）或数字；等同效果或物品给的免疫，效果挂不上。魔法睡眠免疫也可以直接设生物整数 OW_IMM_SLEEP。聆听、搜索、侦察的种族加值用 fork_feat_skill。
+- 翼（飞行、滑翔、俯冲）：飞行系统本来就有（见「飞行模式」）。专长怎么接：fork_feat_gift 的 GrantFly（飞行速度）、GrantFlyMan（机动 1 笨拙至 5 完美）、GrantGlide（滑翔速度，也让坠落只吃 1 个骰）、GrantFlyHD（要几个生命骰才能飞）、GrantFlyFreeHD（几个生命骰起飞行不疲乏），都只在 PnP，同专长多行取最大（两个 HD 栏取最小），失去专长只收回引擎自己给的。疲乏照原有：连续飞行满体质调整值回合（至少 1）就收翅滑翔，每日累计飞行超过 10 分钟疲乏；OW_FLY_FREE_HD 以上不会累。俯冲：飞行中攻击下方生物，高至少 10 尺、距离 30 尺以上、拿穿刺武器就自动俯冲（冲锋，命中伤害加倍）。跳跃 +10：fork_feat_skill 填 Jump。
+
 ### 种族的能量免疫与易伤
 
 编号 403（PnP）。`fork_race_energy.2da`：红、黄铜、金龙火焰免疫＋寒冷易伤 50，白龙寒冷免疫＋火焰易伤 50，银龙强酸、寒冷免疫＋火焰易伤 50，黑、绿、赤铜强酸免疫，蓝、青铜电击免疫，各占几行，写法见表格列表。引擎在算伤害免疫时一并加上（`ForkRaceEnergy.Percent`）。
@@ -1864,6 +1874,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_BAB_FLOOR` | 基本攻击加值至少这么多 |
 | `OW_FORM_ADD` `OW_FORM_STR` `OW_FORM_DEX` `OW_FORM_CON` | 变形在自身属性上加值 |
 | `OW_MIGHTY` | 额外骰数，用掉即清 |
+| `OW_BREATH_TYPE` | 生物，整数（需求 426，PnP）：下一次喷吐用的伤害种类（DAMAGE_TYPE 位：16 强酸、32 寒冷、128 电击、256 火焰），必须在 fork_breath 该列的 DamageTypes 里，不在或没设就用第一个。脚本、选单设；调用 OW_Breath 时给了种类参数就以参数为准 |
 | `OW_GRAB` | 1＝天生武器命中后自动擒抱较小的生物（PnP 且有擒抱资料时走新的擒抱：免接触、免借机，照 `fork_grab` 的缺省值） |
 | `OW_BREATH_DC` | 生物，整数：大于 0 就当作龙的吐息 DC（碾压、扫尾的 DC 取 Breath 时用它；没有就是 10＋龙族生命骰一半＋体质调整值，需求 403） |
 | `OW_GRAB_OFF` | 1＝这个生物命中后不自动抓（玩家或脚本关掉精通擒拿） |
@@ -2511,6 +2522,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 `OW_PLANE_PICK_ENTRY` `OW_PLANE_PICK_NAME` `OW_PSI_ADV_` `OW_PSI_SPENT` `OW_SANCTUM_AREA` `OW_SANCTUM_DAY` `OW_SANCTUM_X` `OW_SANCTUM_Y`
 `OW_FATIGUE`（也是效果标签） `OW_FATIGUE_APPLIED` `OW_FATIGUE_WEATHER` `OW_UNTIL_REST_FATIGUE` `OW_UNTIL_REST_DRY`
 `OW_DRY_HOURS` `OW_HUNGER_HOURS` `OW_THIRST_NL` `OW_HUNGER_NL` `OW_WEATHER_NL`
+`OW_BREATH_NEXT_`（后接 fork_breath 的 Label 小写：喷吐冷却到什么世界时间，浮点，需求 426）
 `OW_RUN_SECS` `OW_RUN_CHECKS` `OW_RUN_LAST` `OW_RUN_REST` `OW_FLY_STATE` `OW_FLY_DAY` `OW_FLY_SECS` `OW_DIVE_AC` `OW_ITEM_DAMAGE` `OW_TOTAL_DEFENSE` `OW_FIGHT_DEFENSIVELY` `OW_SHIELD_BASH` `OW_CHARGE_AC`
 `OW_GRANTS` `OW_PERF`（环境变量）
 `OW_LIED`（生物上次说谎的时间，一轮内算“这一轮说了谎”） `OW_DESICCATION`（生物身上的干枯伤害） `OW_SEEN_THROUGH`（说谎者身上：识破过他唬骗的生物编号）
@@ -2603,6 +2615,9 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 | `fork_spell_effect` | Spell Effect | 法术用的效果型态（需求 416，只 PnP 才有人读，`CreatureRules.SpellEffects`）：Spell＝spells.2da 行，Effect＝型态名，`;` 隔开，同一法术可写多列，名字自订（PARALYSIS、SLEEP、STASIS、STUN 等）。给 fork_feat_save 的 Effect 栏对照用：豁免的是这个法术，它的任一型态在那一行的 Effect 里就加。可没有这张表 |
 | `fork_feat_hp` | Feat PerLevel Class | 有 Feat 的生物每个等级加 PerLevel 点最大生命（需求 393，E82；只 PnP）：Class＝classes.2da 行，只算那个职业的等级（空＝每一级）。同一生物所有符合的行相加；Toughness 的固定 +3 不是这张表。可没有这张表 |
 | `fork_nondetect` | Feat Level Self | 有这个专长的生物恒定防侦测：Level＝防侦测的施法者等级（空或 0＝生命骰），Self 1＝难度 15＋等级（否则 11＋）。对它施放预言系法术、或观察者身上的真知术、识破隐形要看穿它时，施法者掷 1d20＋施法者等级，没过就对它无效（每个效果对每个生物只掷一次）。PnP |
+| `fork_breath` | Label Feat Race Sub MinHD Shape LenPerHD LenMin LenMax Width Arc Dice DicePer PerHD DamageTypes DamageType Save DC Cooldown Action Foes | 随生命骰成长的喷吐（编号 426，PnP；龙裔「龙之相·心」）。Feat、Race 至少填一个，填了的都要符合；Sub＝由哪个子专长号触发（空＝专长本身）；MinHD＝生命骰至少；Shape＝Line（缺省）或 Cone；LenPerHD×生命骰＝长度（尺），LenMin 缺省 5，LenMax 上限；Width（线宽，缺省 5）、Arc（锥张角，缺省 90）；Dice＋每 PerHD 生命骰 DicePer＝伤害骰（`1d8`；PerHD 3＝每 3 个生命骰多一颗）；DamageTypes＝可选种类 `Acid;Cold;Electrical;Fire`（空时用 DamageType 的位）；Save＝Reflex（缺省）、Fort、Will；DC＝`Breath`（缺省）、`Local:变量名` 或数字；Cooldown＝冷却回合骰（`1d4`）；Action＝回合动作号（缺省标准）；Foes＝1 排除友方（缺省都吃）。用法见「随生命骰成长的喷吐、视觉分段、专长免疫、翼的飞行」 |
+| `fork_visionhd` | Feat MinHD DarkVision LowLightMult BlindSense | 视觉随生命骰分段（编号 426，PnP）：每个持有的专长取 MinHD 够得上的最大一行；DarkVision（尺）、BlindSense（尺）取各专长最远，LowLightMult（2、3、4）取最大；与种族、fork_darkvision 的取大 |
+| `fork_feat_immune` | Feat Immunity MinHD | 专长给的免疫（编号 426，PnP）：Immunity＝IMMUNITY_TYPE_ 后的名字（PARALYSIS、SLEEP、STUN……）或数字；MinHD 选填（生命骰至少）；等同效果或物品给的免疫 |
 | `fork_darkvision` | Feat Class MinLevel Feet Extra | 专长或职业等级给的黑暗视觉（Feat 与 Class 至少填一个，都填则都要符合）：本来没有的取符合行里最大的 Feet，其余符合的行（或本来就有的）各加 Extra 尺。PnP；经典不分距离，不读 |
 | `fork_race_skill` | Race Skill Bonus Terrain Material | 种族附条件的技能加值。Terrain＝地形名（`OW_TERRAIN` 那套：Forest、Frozen、Rock、Underground……），生物站在那种地形才有，算进 `GetSkillRank`；Material＝材质名（`;` 分隔多个，不分大小写），只在“关于一件物品”的检定里有：`GetIsSkillSuccessful` 的对象是物品时引擎自己加，脚本自己掷的用 `OpenWinter.SkillBonusFor`。商店算每件物品的价钱时也加：估价（技能 20）有 Material 的行，每 1 点＝那一件的价钱对玩家有利 1%（买价减、卖价加；同开店时脚本那次估价检定的点数算法）。两栏都填＝都要符合；都空＝无效（无条件加值写在专长或外皮）。多行相加。PnP |
 | `fork_trees` | Appearance | 哪些可放置物外观（`placeables` 行号）算树，给 `OpenWinter.NearestTree`、`TreesWithin`。两侧都读 |
@@ -2669,7 +2684,7 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 | `fork_feat_terrain` | Feat Terrain Kind Amount | 专长在某种地面上的效果（需求 393，只 PnP，`ForkFeatTerrain`）。Terrain＝地形名（Forest、Frozen……）、Undergrowth（标成灌木丛的难行地面）、别的字＝区域／触发区的 `OW_GROUND_KIND`（Rubble……），空或 * ＝任何地方。Kind＝Ignore：该地面的难行地形不减速（Amount＝能无视的最高等级 1 或 2，空＝2；接在 `ForkTerrain.Difficulty` 里，走路、冲锋、5 尺步都算）；Initiative：站在那种地形时先攻加 Amount（已接进先攻）；Speed：站在那种地形时陆地速度加 Amount 尺（已接进 `LandSpeedFeet`）。多行相加。引擎还没有碎石地形，那条线要把碎石区设成 `OW_DIFFICULT`＋`OW_GROUND_KIND`=Rubble（或补丁），不用再改这张表。穿林、贴墙、跳跃规则这张表没做 |
 | `fork_feat_speed` | Feat Kind Feet | 专长给某种移动动作的速度加值（需求 378，只 PnP，`ForkFeatTables.SpeedBonus`、脚本 `OW_FeatSpeedBonus(生物, Kind)`，NWNX 函数名 `FeatSpeedBonus`）。Kind＝动作名（Withdraw 撤退、Run、Charge……，由实现那个动作的代码来问），Feet＝加的尺数，各专长相加（狗头人游荡者快速撤退＝Withdraw 5）。引擎目前还没有「撤退」动作，所以这张表只提供查询，实现撤退的人（回合制线）要把这个数加进撤退速度 |
 | `fork_feat_grant` | Feat Item Type Amount Cond | 专长自带的常驻加值（需求 380，只 PnP；就是 `ForkBonuses` 的加值，写法同 `OW_Grant` 的 Item／Type／Amount，不必脚本去给）。Item＝AC、Initiative、Speed、Attack、Damage、属性名 Str…Cha、Will／Fortitude／Reflex／AllSaves、`Skill:行` 等；Type＝加值类型（空或 `****`＝无类型）；Cond＝条件，`****`＝无，可用 `Feat:行`、`Class:行:级`、`Focus`、新的 `Wield:行[,行]`（主手拿的武器是 baseitems 这些行）。同一专长多行互为不同来源。持有专长就算，失去就没有，不存进角色 |
-| `fork_feat_gift` 新栏 | GrantFly GrantClimb GrantSwim GrantBurrow Regen | 专长给没有的移动方式或回复（需求 380，只 PnP）：GrantFly／GrantClimb／GrantSwim／GrantBurrow＝给这个速度（尺），生物本来更快就不动；失去专长时只收回引擎自己给的（记在 `_FEATGIVEN` 结尾的标记整数里，例如 `OW_FLY_SPEED_FEATGIVEN`）；GrantClimb 同时给攀爬能力。Regen＝快速治疗每轮回几点（永久超自然 REGENERATE 效果，标签 `OW_FEATREGEN`，数值变了重给，失去专长收回）。大约每秒看一次专长的得失 |
+| `fork_feat_gift` 新栏 | GrantFly GrantClimb GrantSwim GrantBurrow Regen GrantFlyMan GrantGlide GrantFlyHD GrantFlyFreeHD（后四栏需求 426：机动 1–5、滑翔速度、要几个生命骰才能飞、几个生命骰起飞行不疲乏；前两个取最大，两个 HD 栏取最小，失去专长只收回引擎自己给的） | 专长给没有的移动方式或回复（需求 380，只 PnP）：GrantFly／GrantClimb／GrantSwim／GrantBurrow＝给这个速度（尺），生物本来更快就不动；失去专长时只收回引擎自己给的（记在 `_FEATGIVEN` 结尾的标记整数里，例如 `OW_FLY_SPEED_FEATGIVEN`）；GrantClimb 同时给攀爬能力。Regen＝快速治疗每轮回几点（永久超自然 REGENERATE 效果，标签 `OW_FEATREGEN`，数值变了重给，失去专长收回）。大约每秒看一次专长的得失 |
 | `fork_sneak` | Feat DiceDiv Energy Immune | 改变持有者的偷袭（需求 380，只 PnP）：DiceDiv＝偷袭骰数除以几（向下取整，至少 1 骰；多个专长取最大）；Energy＝偷袭伤害改成这种类型（Acid Cold Fire Electrical Sonic Positive Negative Divine Magical，空＝照武器）；Immune＝racialtypes 行号逗号表，对这些种族不理它们对偷袭的天然免疫（亡灵、构装、免重击；Plot 生物和明确的「免疫偷袭」仍然挡） |
 | `fork_feat_ward` | Feat Kind Percent | 持有者有 Percent％ 的机会无视偷袭（Kind＝SNEAK）或重击（Kind＝CRIT）（需求 380，只 PnP）：每次命中时各掷一次（像防御加固），同类各专长的百分比相加。无视重击不挡偷袭，反之亦然 |
 | `fork_rage` | Feat Str Con Will AC Fatigue Duration Trigger（选填 Ref AttackPenalty ExtraAttack Evasion） | 持有专长的生物在狂暴中（有 288 号狂暴法术的效果）时的额外加值（需求 380，只 PnP）：Str／Con＝属性士气加值，Will＝意志豁免士气加值，AC＝AC 变化（可负，如 −2）。狂暴结束就没有。需求 401 选填：Ref＝反射豁免士气加值（可负），AttackPenalty＝狂暴中所有攻击检定的修正（填负数，如 −2；与其他列一样受 Trigger 限制），ExtraAttack＝狂暴中每轮多几次攻击（1＝多一次，打在最高基础攻击加值上，算延伸攻击；Trigger 不满足不给；只 PnP）。Duration＝狂暴多持续几轮（第一次发现正在狂暴时给狂暴效果加长一次，生物整数 `OW_RAGE_EXTENDED` 记着，狂暴结束清掉；各专长相加）。Fatigue＝狂暴结束后疲惫几轮（力量和敏捷各 −2，效果标签 `OW_RAGE_FATIGUE`，加在狂暴脚本自己给的疲惫之外，各专长相加）。Trigger＝这行的加值还需要的条件（`fork_feat_grant` 的 Cond 写法：`Feat:行`、`Class:行:级`、`Focus`、`Wield:行`），没满足就不给这行的加值，`****`＝没有。需求 416 选填 Evasion：1＝狂暴中才有反射闪避（Evasion），2＝改良反射闪避（旋风狂暴 14 级），不在狂暴中就没有，取各专长中最高的 |
