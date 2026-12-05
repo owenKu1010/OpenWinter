@@ -93,6 +93,15 @@ public static class ForkGrisgol
                 var k = EffectConstants.Of(w);
                 w.System<EffectSystem>().Apply(new Effect { Type = k["EFFECT_TYPE_HASTE"], SubType = k.Magical, Creator = caster?.Id ?? GameObject.InvalidId, SpellId = spell }, k.Temporary, c, (float)(6.0 * rounds));
             }
+            else if (kind.Equals("PARALYZE", StringComparison.OrdinalIgnoreCase))
+            {
+                // Rounds (or Dice, "1d4") are the rounds it is held, no saving throw (Rope Trick holds the strangler golem one round, request 440).
+                var parts = t.Get(r, "Dice").Split('d', 'D');
+                var dice = w.System<CombatSystem>().Dice;
+                int rounds = parts.Length == 2 && int.TryParse(parts[0], out int n) && int.TryParse(parts[1], out int sides) ? dice.Roll(n, sides) : Math.Max(1, t.GetInt(r, "Rounds", 1));
+                var k = EffectConstants.Of(w);
+                w.System<EffectSystem>().Apply(new Effect { Type = k["EFFECT_TYPE_PARALYZE"], SubType = k.Magical, Creator = caster?.Id ?? GameObject.InvalidId, SpellId = spell }, k.Temporary, c, (float)(6.0 * rounds));
+            }
             else if (kind.Equals("INVISIBLE", StringComparison.OrdinalIgnoreCase))
             {
                 var k = EffectConstants.Of(w);
