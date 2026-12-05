@@ -249,13 +249,45 @@ public static class SpellbookRequests
         bool own = Preparable(w, c, ci, baseLevel).Contains(spell);
         bool domain = Preparable(w, c, ci, baseLevel, domainSlot: true).Contains(spell);
         if (!own && !domain) return "You can't prepare that spell in this slot.";
-        if (own && domain) domain = DomainSlots.Reserves(w, c, ci, level) && !DomainSlots.Marked(c, ci, level, slot);
+        // The domain slots of a level are its last slots, fixed: a spell kept for them goes into a free one (whichever slot
+        // was asked for), and any other spell is refused there.
+        var reserved = ReservedSlots(w, c, ci, level);
+        bool forDomainSlot = domain || ForkSpellLists.FeatSlotFeats(c, cls, level).Any(f => ForkSpellLists.IsFeatSpell(w, f, spell));
+        if (reserved.Count > 0)
+        {
+            if (forDomainSlot && !reserved.Contains(slot) && reserved.FirstOrDefault(i => i >= list.Count || list[i].Spell < 0, -1) is >= 0 and var free && CreatureRules.EnsureSlot(w, c, cls, level, free)) slot = free;
+            else if (!forDomainSlot && reserved.Contains(slot)) return "That slot is kept for a domain spell.";
+        }
+        if (own && domain) domain = reserved.Contains(slot) && DomainSlots.Reserves(w, c, ci, level) && !DomainSlots.Marked(c, ci, level, slot);
         if (DomainSlots.Refuses(w, c, ci, level, slot, domain) is { } kept) return kept;
         if (!domain && !ForkSchools.FitsSpecialistSlots(w, c, ci, level, slot, spell)) return "That slot is kept for your specialty school.";
         if (!domain && !ForkSpellLists.FitsFeatSlots(w, c, ci, level, slot, spell)) return "That slot is kept for your domain's spells.";
         list[slot] = (spell, meta, false);
         if (domain) c.DomainSlots.Add((ci, level, slot)); else c.DomainSlots.Remove((ci, level, slot));
         return null;
+    }
+
+    /// <summary>
+    /// The slots of a spell level that are kept for domain spells: the last ones, one for a cleric's domains (when the domain
+    /// slot rule is on) and one for each feat-only slot a variant gave (the Domain Wizard's). None under 5th edition preparation.
+    /// </summary>
+    public static IReadOnlyList<int> ReservedSlots(World w, Creature c, int classIndex, int level)
+    {
+        if (w.FiveESpellPrep) return [];
+        var cc = c.Classes[classIndex];
+        int n = (DomainSlots.Reserves(w, c, classIndex, level) ? 1 : 0) + ForkSpellLists.FeatSlotFeats(c, cc.Class, level).Count;
+        int max = CreatureRules.SpellSlots(w, c, cc.Class, level);
+        if (n == 0 || max == 0) return [];
+        n = Math.Min(n, max);
+        return Enumerable.Range(max - n, n).ToList();
+    }
+
+    /// <summary>Spells of a level that go in its domain slots: the cleric's domain spells and the feats' own.</summary>
+    static List<int> KeptSpells(World w, Creature c, int classIndex, int level, IEnumerable<int> available)
+    {
+        var domain = DomainSpells(w, c.Classes[classIndex], level).ToHashSet();
+        var feats = ForkSpellLists.FeatSlotFeats(c, c.Classes[classIndex].Class, level);
+        return available.Where(s => domain.Contains(s) || feats.Any(f => ForkSpellLists.IsFeatSpell(w, f, s))).ToList();
     }
 
     /// <summary>Spells a class could prepare at a spell level: its spellbook (wizards), its class list, or a domain slot's domain spells.</summary>
@@ -784,12 +816,13 @@ public static class SpellbookRequests
                     }
                     // Every slot in order, empty ones included, for preparing spells.
                     if (!fiveE) left = 0;
+                    var reservedSlots = ReservedSlots(w, c, ci, level);
                     for (int i = 0; i < max; i++)
                     {
                         var m = i < mem.Count ? mem[i] : (Spell: -1, Meta: 0, Ready: false);
                         bool exists = SpellTable.Exists(w, m.Spell);
                         if (!fiveE && exists && m.Ready) left++;
-                        slots.Add(new { index = i, spell = exists ? m.Spell : -1, meta = exists ? m.Meta : 0, metaName = exists && m.Meta != 0 ? MetaName(w, m.Meta) : "", ready = exists && (fiveE || m.Ready), domain = c.DomainSlots.Contains((ci, level, i)) });
+                        slots.Add(new { index = i, spell = exists ? m.Spell : -1, meta = exists ? m.Meta : 0, metaName = exists && m.Meta != 0 ? MetaName(w, m.Meta) : "", ready = exists && (fiveE || m.Ready), domain = c.DomainSlots.Contains((ci, level, i)) || reservedSlots.Contains(i) });
                     }
                     // 没有法术位也列出已学法术（PRC 的书就是这样），方便查看整本书
                     if (true)
@@ -810,7 +843,7 @@ public static class SpellbookRequests
                     }
                 }
                 if (entries.Count > 0 || slots.Count > 0)
-                    levels.Add(new { level, spells = entries, slots, available, max, left, unlimited, fiveE, domainKept = !fiveE && slots.Count > 0 && DomainSlots.Reserves(w, c, ci, level) });
+                    levels.Add(new { level, spells = entries, slots, available, max, left, unlimited, fiveE, domainKept = !fiveE && slots.Count > 0 && ReservedSlots(w, c, ci, level).Count > 0, keptSpells = slots.Count > 0 ? KeptSpells(w, c, ci, level, available) : new List<int>() });
             }
             // 等级标签的悬浮提示：把这一项的等级拆成「谁给了多少」。
             // 施法/显能等级由引擎的 ClassCasterLevel / ManifesterLevel 决定；武术家显示先攻等级（InitiatorLevel）。

@@ -6950,4 +6950,7 @@ Only the host or a DM can change it.	只有主持人或 DM 能更改。
 Places made famous by what happened there, and the lasting gift each gives.	因发生过的事而闻名的地点，以及各自赐予的长久好处。
 Domain	领域
 The gold-marked slot holds this level's domain spell.	金色标记的法术位里放着本环的领域法术。
-One slot of this level is kept for a domain spell: the last free slot takes only a domain spell.	本环保留一个法术位给领域法术：最后一个空位只能放领域法术。
+The last slot of this level (gold) is kept for a domain spell; no other spell can take it.	本环最后一个法术位（金色）留给领域法术，其他法术不能放进去。
+That slot is kept for a domain spell.	这个法术位留给领域法术。
+Click to prepare it in the gold domain slot.	点击准备到金色的领域法术位。
+The free slot is a gold domain slot: only a domain spell can go there.	空着的是金色领域法术位：只能放领域法术。
