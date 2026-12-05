@@ -66,6 +66,7 @@ public sealed partial class GameServer
                 NeutralClericsInflict = old.NeutralClericsInflict,
                 PnpOffChoice = old.PnpOffChoice,
                 PnpOff2Choice = old.PnpOff2Choice,
+                PnpOff3Choice = old.PnpOff3Choice,
                 CharGenRoll = old.CharGenRoll,
                 CampaignFrom = (old.Clock.DayNumber, old.Clock.HourOfDay, old.CampaignHours),
             };

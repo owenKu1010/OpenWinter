@@ -58,8 +58,35 @@ public static class ForkBonuses
     /// </summary>
     const string AcItem = "AC", InitiativeItem = "Initiative", SpeedItem = "Speed", TrainedPrefix = "Trained:", FocusCondition = "Focus";
     const string AttackItem = "Attack", DamageItem = "Damage", AbilityDamageItem = "AbilityDamage";
+    /// <summary>
+    /// Request 396 (psionic domain auras): "Grapple", "Trip", "Bullrush", "Disarm" (a bonus on that maneuver's check, making it
+    /// or resisting it), "CritThreat" (the threat range of the creature's weapons grows by that many numbers, once, not doubled
+    /// by Improved Critical), "HardnessHalf" (any value above 0: what it strikes counts half its hardness) and "Penetration"
+    /// (a bonus on the caster level check to beat spell or power resistance, with conditions on the target after a '|':
+    /// Type:Outsider, Race:row, Subtype:name, Align:Evil, e.g. "Penetration|Type:Outsider").
+    /// </summary>
+    const string CritThreatItem = "CritThreat", HardnessHalfItem = "HardnessHalf", PenetrationItem = "Penetration";
+    /// <summary>
+    /// Request 421 (divine mind auras): "SpellDC" (more on the save DC of the spells and powers the creature casts, the whole
+    /// DC or only those whose descriptors include one of the named, "SpellDC|Descriptor:Light", "SpellDC|Descriptor:Darkness":
+    /// each condition is one descriptor, all to be among the spell's) and "FatigueIgnore" (any value above 0: the creature
+    /// feels none of the harm of fatigue or exhaustion while it lasts; it is still fatigued, FatigueLevel says so).
+    /// </summary>
+    const string SpellDcItem = "SpellDC", FatigueIgnoreItem = "FatigueIgnore", IgnoreIncorporealMissItem = "IgnoreIncorporealMiss", DescriptorPrefix = "Descriptor:";
+    /// <summary>prc_spells.2da Descriptor bits (PRC8's DESCRIPTOR_*) by name.</summary>
+    static readonly (string Name, int Bit)[] DescriptorBits =
+    {
+        ("Acid", 0x1), ("Air", 0x2), ("Chaotic", 0x4), ("Cold", 0x8), ("Darkness", 0x10), ("Death", 0x20), ("Earth", 0x40), ("Electricity", 0x80),
+        ("Evil", 0x100), ("Fear", 0x200), ("Fire", 0x400), ("Force", 0x800), ("Good", 0x1000), ("LanguageDependent", 0x2000), ("Lawful", 0x4000),
+        ("Light", 0x8000), ("MindAffecting", 0x10000), ("Sonic", 0x20000), ("Water", 0x40000),
+    };
+    /// <summary>Request 423: "Penetration|Element:Air" (also Earth, Fire, Water) is no bonus on resistance checks: the creature's blows count as having that element against damage reduction.</summary>
+    static readonly string[] Elements = { "Air", "Earth", "Fire", "Water" };
+    static readonly string[] ManeuverItems = { "Grapple", "Trip", "Bullrush", "Disarm" };
     static readonly string[] Resists = { "Resist:Trip", "Resist:BullRush", "Resist:Overrun" };
-    static readonly string[] BlowConditions = { "Melee", "Ranged", "Natural", "Unarmed", "Weapon", "Incorporeal" };
+    static readonly string[] BlowConditions = { "Melee", "Ranged", "Natural", "Unarmed", "Weapon", "Incorporeal", "VsHurt", "VsAttackerOfAlly", "Charge" };
+    /// <summary>The conditions on the blow itself (the others are about the target alone, and a "Penetration" item may have those).</summary>
+    static readonly string[] OnlyBlows = { "Melee", "Ranged", "Natural", "Unarmed", "Weapon", "VsAttackerOfAlly", "Charge" };
 
     /// <param name="While">The conditions, "Feat:3235;Class:87:5", or "".</param>
     sealed record Bonus(string Source, string Item, string Type, int Value, Lasts Lasts, string While);
@@ -104,7 +131,7 @@ public static class ForkBonuses
     /// baseitems.2da rows in its main hand). Several rows of one feat are different sources.
     /// </summary>
     const string RageTable = "fork_rage", RageCondition = "Rage";
-    static readonly (string Col, string Item, string Type)[] RageColumns = { ("Str", "Str", "morale"), ("Con", "Con", "morale"), ("Will", "Will", "morale"), ("AC", "AC", "untyped") };
+    static readonly (string Col, string Item, string Type)[] RageColumns = { ("Str", "Str", "morale"), ("Con", "Con", "morale"), ("Will", "Will", "morale"), ("AC", "AC", "untyped"), ("Ref", "Reflex", "morale"), ("AttackPenalty", "Attack", "untyped") };
 
     static List<Bonus> Of(World w, Creature c)
     {
@@ -166,7 +193,7 @@ public static class ForkBonuses
         if (Abilities.Concat(Saves).Append(AllSkills).Concat(Checks).Append(AllChecks).Append(AbilityDamageItem).Concat(Resists)
             .FirstOrDefault(n => n.Equals(item, StringComparison.OrdinalIgnoreCase)) is { } name) return name;
         if (BlowItem(w, item) is { } blow) return blow;
-        if (new[] { AcItem, InitiativeItem, SpeedItem }.FirstOrDefault(n => n.Equals(item, StringComparison.OrdinalIgnoreCase)) is { } plain) return plain;
+        if (new[] { AcItem, InitiativeItem, SpeedItem, CritThreatItem, HardnessHalfItem, FatigueIgnoreItem, IgnoreIncorporealMissItem }.Concat(ManeuverItems).FirstOrDefault(n => n.Equals(item, StringComparison.OrdinalIgnoreCase)) is { } plain) return plain;
         if (item.StartsWith(TrainedPrefix, StringComparison.OrdinalIgnoreCase)
             && int.TryParse(item.AsSpan(TrainedPrefix.Length), NumberStyles.None, CultureInfo.InvariantCulture, out int trained)
             && trained < w.Resources.TwoDA("skills").RowCount) return TrainedPrefix + trained.ToString(CultureInfo.InvariantCulture);
@@ -179,14 +206,34 @@ public static class ForkBonuses
     static string? BlowItem(World w, string item)
     {
         var bar = item.Split('|', 2);
-        string? head = new[] { AttackItem, DamageItem }.FirstOrDefault(n => n.Equals(bar[0].Trim(), StringComparison.OrdinalIgnoreCase));
+        string? head = new[] { AttackItem, DamageItem, PenetrationItem, SpellDcItem }.FirstOrDefault(n => n.Equals(bar[0].Trim(), StringComparison.OrdinalIgnoreCase));
         if (head == null) return null;
+        if (head == SpellDcItem)
+        {
+            if (bar.Length == 1 || bar[1].Trim().Length == 0) return head;
+            var named = new List<string>();
+            foreach (var raw in bar[1].Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            {
+                if (!raw.StartsWith(DescriptorPrefix, StringComparison.OrdinalIgnoreCase)
+                    || DescriptorBits.FirstOrDefault(d => d.Name.Equals(raw[DescriptorPrefix.Length..], StringComparison.OrdinalIgnoreCase)).Name is not { } nm) return null;
+                named.Add(DescriptorPrefix + nm);
+            }
+            return named.Count is 0 or > MaxConditions ? null : head + "|" + string.Join(',', named);
+        }
+        bool targetOnly = head == PenetrationItem;
         if (bar.Length == 1 || bar[1].Trim().Length == 0) return head;
         var all = new List<string>();
         foreach (var raw in bar[1].Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
             var p = raw.Split(':', 2);
-            if (p.Length == 1 && BlowConditions.FirstOrDefault(n => n.Equals(raw, StringComparison.OrdinalIgnoreCase)) is { } flag) all.Add(flag);
+            if (p.Length == 1 && BlowConditions.FirstOrDefault(n => n.Equals(raw, StringComparison.OrdinalIgnoreCase)) is { } flag)
+            {
+                if (targetOnly && OnlyBlows.Contains(flag)) return null;
+                all.Add(flag);
+            }
+            else if (head == PenetrationItem && p.Length == 2 && p[0].Equals("Element", StringComparison.OrdinalIgnoreCase)
+                && Elements.FirstOrDefault(n => n.Equals(p[1], StringComparison.OrdinalIgnoreCase)) is { } element) all.Add($"Element:{element}");
+            else if (p.Length == 2 && p[0].Equals("Type", StringComparison.OrdinalIgnoreCase) && p[1].Length > 0 && p[1].All(char.IsAsciiLetter)) all.Add($"Type:{p[1]}");
             else if (p.Length == 2 && p[0].Equals("Race", StringComparison.OrdinalIgnoreCase)
                 && int.TryParse(p[1], NumberStyles.None, CultureInfo.InvariantCulture, out int race) && race < w.Resources.TwoDA("racialtypes").RowCount) all.Add($"Race:{race}");
             else if (p.Length == 2 && p[0].Equals("Subtype", StringComparison.OrdinalIgnoreCase) && p[1].Length > 0 && !p[1].Any(ch => ch is ',' or '|' or '\t' or '\n')) all.Add($"Subtype:{p[1]}");
@@ -198,23 +245,29 @@ public static class ForkBonuses
     }
 
     /// <summary>Whether a blow meets the conditions of an "Attack|…" or "Damage|…" item.</summary>
-    static bool BlowFits(World w, string item, Combat.AttackContext a)
+    static bool BlowFits(World w, string item, Combat.AttackContext a) => Fits(w, item, a.Attacker, a.Target as Creature, a);
+
+    /// <summary>Whether the conditions after the '|' of an item hold; <paramref name="a"/> is null for one that is not about a blow ("Penetration").</summary>
+    static bool Fits(World w, string item, Creature attacker, Creature? t, Combat.AttackContext? a)
     {
         int bar = item.IndexOf('|');
         if (bar < 0) return true;
-        var t = a.Target as Creature;
         foreach (var cond in item[(bar + 1)..].Split(','))
         {
             var p = cond.Split(':', 2);
-            bool natural = a.CreatureWeapon || Combat.NaturalWeapons.Is(a.Weapon);
+            bool natural = a != null && (a.CreatureWeapon || Combat.NaturalWeapons.Is(a.Weapon));
             bool met = p[0] switch
             {
-                "Melee" => !a.Ranged,
-                "Ranged" => a.Ranged,
+                "Melee" => a != null && !a.Ranged,
+                "Ranged" => a != null && a.Ranged,
                 "Natural" => natural,
-                "Unarmed" => a.Unarmed,
-                "Weapon" => a.Weapon != null && !natural,
+                "Unarmed" => a != null && a.Unarmed,
+                "Weapon" => a?.Weapon != null && !natural,
                 "Incorporeal" => t != null && Combat.ForkIncorporeal.Is(w, t),
+                "VsHurt" => t != null && t.CurrentHitPoints < t.MaxHitPoints,
+                "VsAttackerOfAlly" => t != null && AttacksAllyOf(w, attacker, t),
+                "Type" => t != null && CreatureRules.CreatureType(w, t).Equals(p[1], StringComparison.OrdinalIgnoreCase),
+                "Charge" => w.System<Combat.CombatSystem>().Charged(a.Attacker),   // request 416 (5): the attacker charged this round
                 "Race" => t != null && int.TryParse(p[1], out int race) && t.CountsAsRace(race),
                 "Subtype" => t != null && ForkRaceGaps.HasSubtype(w, t, p[1]),
                 "Align" => t != null && Combat.CombatSystem.OfAlignment(t, p[1] switch
@@ -226,6 +279,15 @@ public static class ForkBonuses
             if (!met) return false;
         }
         return true;
+    }
+
+    /// <summary>Request 396: the creature is attacking someone other than <paramref name="me"/> who is a friend of mine (its last swing or the order it has).</summary>
+    static bool AttacksAllyOf(World w, Creature me, Creature foe)
+    {
+        var combat = w.System<Combat.CombatSystem>();
+        foreach (uint id in new[] { combat.SwingTargetOf(foe), combat.TryState(foe)?.Target ?? GameObject.InvalidId })
+            if (id != GameObject.InvalidId && id != me.Id && w.Get(id) is Creature victim && !victim.IsDestroyed && w.Factions.IsFriendOf(me, victim)) return true;
+        return false;
     }
 
     /// <summary>The proper spelling of conditions ("Feat:row", "Class:row" or "Class:row:levels"), or null when one is bad.</summary>
@@ -258,7 +320,8 @@ public static class ForkBonuses
             bool met = p[0] switch
             {
                 "Focus" => PsionicFocus.Has(c),
-                "Rage" => c.Effects.Any(e => e.SpellId == CreatureRules.BarbarianRageSpell),
+                "Rage" => ForkRage.Raging(c),
+                "Mounted" => w.System<Combat.ForkMountSystem>().MountOf(c) is { } mount && mount != c,   // request 416 (5)
                 "Feat" => Number(1) >= 0 && CreatureRules.OwnsFeat(w, c, Number(1)),   // no script events from here
                 "Class" => Number(2) > 0 && CreatureRules.ClassLevel(c, Number(1)) >= Number(2),
                 "Wield" => p.Length > 1 && c.Equipment.GetValueOrDefault(EquipSlot.RightHand) is { } held
@@ -268,6 +331,20 @@ public static class ForkBonuses
             if (!met) return false;
         }
         return true;
+    }
+
+    /// <summary>Whether a creature meets a fork_rage Trigger text (empty / "****" = always); the rage itself is not checked here.</summary>
+    internal static bool MeetsTrigger(World w, Creature c, string trigger) =>
+        trigger.Trim() is { Length: > 0 } t && t != "****" ? Counts(w, c, new Bonus("", "", "", 0, Lasts.Keep, t)) : true;
+
+    /// <summary>
+    /// Request 416 (5): whether the creature meets a condition written as fork_feat_grant's Cond is ("Feat:row;Class:row:levels;Focus;Rage;Mounted;Wield:row"),
+    /// for other tables that want the same conditions (fork_feat_skill's Cond). "" and "****" always hold.
+    /// </summary>
+    public static bool Holds(World w, Creature c, string condition)
+    {
+        condition = condition.Trim();
+        return condition is "" or "****" || Counts(w, c, new Bonus("", "", "", 0, Lasts.Keep, condition));
     }
 
     /// <summary>Gives a bonus (or penalty), replacing what the source gave to the same item; 0 takes it back.</summary>
@@ -355,6 +432,54 @@ public static class ForkBonuses
     /// <summary>What is granted to this attack's damage (request 335), once for each damage roll.</summary>
     public static int ToDamage(World w, Creature c, Combat.AttackContext a) =>
         HasAny(w, c) ? SumWhere(w, c, i => (i == DamageItem || i.StartsWith(DamageItem + "|", StringComparison.Ordinal)) && BlowFits(w, i, a)) : 0;
+
+    /// <summary>What is granted to this maneuver's checks ('g' grapple, 't' trip, 'b' bull rush, 'd' disarm; request 396), making it or resisting it.</summary>
+    public static int ToManeuver(World w, Creature c, char move) =>
+        !HasAny(w, c) ? 0 : move switch
+        {
+            Combat.ForkBodyMods.Grapple => Sum(w, c, ManeuverItems[0], null),
+            Combat.ForkBodyMods.Trip => Sum(w, c, ManeuverItems[1], null),
+            Combat.ForkBodyMods.BullRush => Sum(w, c, ManeuverItems[2], null),
+            Combat.ForkBodyMods.Disarm => Sum(w, c, ManeuverItems[3], null),
+            _ => 0,
+        };
+
+    /// <summary>How many more numbers the creature's weapons threaten on (request 396), never below 0.</summary>
+    public static int ToCritThreat(World w, Creature c) => HasAny(w, c) ? Math.Max(0, Sum(w, c, CritThreatItem, null)) : 0;
+
+    /// <summary>What the creature strikes counts half its hardness (request 396).</summary>
+    public static bool HalvesHardness(World w, Creature c) => HasAny(w, c) && Sum(w, c, HardnessHalfItem, null) > 0;
+
+    /// <summary>On the caster level check to beat this target's spell or power resistance (request 396): the "Penetration" items whose conditions it meets.</summary>
+    public static int ToPenetration(World w, Creature c, GameObject? target) =>
+        HasAny(w, c) ? SumWhere(w, c, i => (i == PenetrationItem || i.StartsWith(PenetrationItem + "|", StringComparison.Ordinal)) && !i.Contains("Element:", StringComparison.Ordinal) && Fits(w, i, c, target as Creature, null)) : 0;
+
+    /// <summary>Request 423 (elements aura): the elements the creature's blows count as having against damage reduction, from "Penetration|Element:X" items (value above 0).</summary>
+    public static BlowTraits GrantedElements(World w, Creature c)
+    {
+        var traits = BlowTraits.None;
+        if (!HasAny(w, c)) return traits;
+        foreach (var element in Elements)
+            if (SumWhere(w, c, i => i == PenetrationItem + "|Element:" + element) > 0) traits |= Enum.Parse<BlowTraits>(element);
+        return traits;
+    }
+
+    /// <summary>Request 421: the "SpellDC" items that count for a spell with these descriptor bits (an item naming descriptors needs all of them).</summary>
+    public static int ToSpellDc(World w, Creature c, int descriptors) =>
+        HasAny(w, c) ? SumWhere(w, c, i =>
+        {
+            if (i == SpellDcItem) return true;
+            if (!i.StartsWith(SpellDcItem + "|", StringComparison.Ordinal)) return false;
+            foreach (var cond in i[(SpellDcItem.Length + 1)..].Split(','))
+                if (DescriptorBits.FirstOrDefault(d => (DescriptorPrefix + d.Name) == cond) is not { Bit: > 0 } d || (descriptors & d.Bit) == 0) return false;
+            return true;
+        }) : 0;
+
+    /// <summary>Request 421: the creature suffers none of the harm of fatigue and exhaustion (Serenity aura).</summary>
+    public static bool IgnoresFatigue(World w, Creature c) => HasAny(w, c) && Sum(w, c, FatigueIgnoreItem, null) > 0;
+
+    /// <summary>Request 421 (force aura): the creature's weapon blows ignore the 50% miss chance of incorporeal targets (value above 0; the nonmagical-weapon immunity stays).</summary>
+    public static bool IgnoresIncorporealMiss(World w, Creature c) => HasAny(w, c) && Sum(w, c, IgnoreIncorporealMissItem, null) > 0;
 
     /// <summary>How much less of each ability damage the creature takes (request 335), never below 0.</summary>
     public static int AbilityDamageReduction(World w, Creature c) => HasAny(w, c) ? Math.Max(0, Sum(w, c, AbilityDamageItem, null)) : 0;

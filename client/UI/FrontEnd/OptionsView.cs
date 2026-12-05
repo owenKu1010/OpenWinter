@@ -589,6 +589,10 @@ public partial class OptionsView : VBoxContainer
         (Game.PnpRule.Familiars, "Familiars", "On: new familiars are the 3.5 ones (bat, cat, hawk, owl, rat, raven, snake, weasel) where the module has them. Off: the game's own (panther, imp, fire mephit and so on). A character's familiar stays what it is."),
         (Game.PnpRule.SpellRange, "Spell ranges", "On: close, medium and long spells reach as far as the caster's level says (25 feet + 5 per two levels, 100 + 10 per level, 400 + 40 per level). Off: as far as the game's table says, whatever the level."),
         (Game.PnpRule.ComponentPouch, "Spell component pouch", "On: players and their henchmen need a spell component pouch to cast spells with unpriced material components or focuses, and divine casters their divine focus (a holy symbol, an unholy symbol for the evil, holly and mistletoe for druids and rangers); without them the spell isn't cast and the slot is kept. Monsters and other creatures are not limited. Off: unpriced components are assumed to be at hand."),
+        (Game.PnpRule.PartyCarry, "Party shares the load", "Not a tabletop rule. On: a player's carrying capacity also counts half of what each henchman could carry for its own Strength, as if they took some of the pack. Off: each carries only their own, as in the book."),
+        // PnpRule.PartyLeadership (61) lives on zh-api until it is merged; the cast reads the same bit.
+        (Game.PnpRule.PartyLeadership, "Leadership companions", "On: a player with the Leadership feat may bring one cohort and followers, as many and of the level the book's Leadership table gives for character level plus Charisma modifier (at most six in all unless the module says otherwise). Followers fight but gain no experience. Off: the module's own limit on companions."),
+        (Game.PnpRule.KoboldRiteFast, "Shorter kobold rite fast", "On: the fast of a kobold's Dragon Rite or Greater Dragon Rite takes one game hour instead of nine days (three in great heat). The 24-hour trance is unchanged. Off: the book's length."),
         (Game.PnpRule.SpellSwap, "Spell exchange", "On: sorcerers, bards, favored souls and the like exchange one known spell only at the levels their class gives (a sorcerer at 4th and every even level), for one of the same level at least two levels below the highest they can cast. Off: one exchange of the same level at any level that brings new spells."),
         (Game.PnpRule.RestHours, "Rest takes eight hours", "On: when every player has finished resting, eight hours pass on the calendar. Off: a rest takes only the moment it lasts."),
         (Game.PnpRule.CampaignTime, "Campaign calendar", "On: the calendar goes on from one module of a campaign to the next. Off: each module starts on its own date."),
@@ -619,6 +623,7 @@ public partial class OptionsView : VBoxContainer
         (Game.PnpRule.PlaneEncounters, "Planar encounters", "On: travellers on the planes can run into what lives there. Off: no such encounters."),
         (Game.PnpRule.LanguageExtras, "Extra language effects", "On: foes cry out in their own tongue and who understands is forewarned, hostile creatures can be talked down, countrymen get better prices, and secret choices can be guessed. Off: none of this."),
         (Game.PnpRule.Climb, "Climbing rock faces", "On: anyone may climb rock faces and ledges by the Climb skill, and falls on a failed check. Off: only climbers (spiders, creatures with a climb speed) go there."),
+        (Game.PnpRule.DruidArmour, "Druid's armour vows", "On: a druid (and the classes held to the same vows) loses divine spells and nature powers in metal armour or with a steel shield, and for 24 hours after taking it off. Off: they may wear any armour."),
         (Game.PnpRule.Sunder, "Sunder", "On: strike a weapon or shield to break it, and repair it later. Off: as PRC8 has it, or not there."),
         (Game.PnpRule.Trip, "Trip", "On: trip follows the tabletop rules. Off: PRC8's own trip."),
         (Game.PnpRule.Disarm, "Disarm", "On: disarm follows the tabletop rules. Off: PRC8's own disarm."),
@@ -635,12 +640,13 @@ public partial class OptionsView : VBoxContainer
     [
         ("Characters and growth", [Game.PnpRule.Languages, Game.PnpRule.Familiars, Game.PnpRule.Aging]),
         ("Combat", [Game.PnpRule.Tumble, Game.PnpRule.FiveFootStep, Game.PnpRule.Maneuvers, Game.PnpRule.Grapple, Game.PnpRule.DamageReduction, Game.PnpRule.AdamantineFists]),
-        ("Magic", [Game.PnpRule.Spellcraft, Game.PnpRule.Metamagic, Game.PnpRule.DomainSlot, Game.PnpRule.Conversion, Game.PnpRule.SpellSwap, Game.PnpRule.SpellRange]),
-        ("Movement", [Game.PnpRule.RaceSpeed, Game.PnpRule.ClassSpeed, Game.PnpRule.ArmourSpeed, Game.PnpRule.Swimming, Game.PnpRule.Flight]),
+        ("Magic", [Game.PnpRule.Spellcraft, Game.PnpRule.Metamagic, Game.PnpRule.DomainSlot, Game.PnpRule.Conversion, Game.PnpRule.SpellSwap, Game.PnpRule.SpellRange, Game.PnpRule.DruidArmour]),
+        ("Movement", [Game.PnpRule.RaceSpeed, Game.PnpRule.ClassSpeed, Game.PnpRule.ArmourSpeed, Game.PnpRule.Swimming, Game.PnpRule.Flight, Game.PnpRule.Climb]),
         ("Senses and surroundings", [Game.PnpRule.Vision, Game.PnpRule.WaterDependency, Game.PnpRule.Environment]),
         ("Survival and time", [Game.PnpRule.Survival, Game.PnpRule.RestHours, Game.PnpRule.CampaignTime]),
         ("Planes", [Game.PnpRule.PlaneTraits]),
         ("Item creation", [Game.PnpRule.CraftXp, Game.PnpRule.CraftCasterLevel, Game.PnpRule.CraftFeat, Game.PnpRule.CraftGold, Game.PnpRule.CraftTime]),
+        ("Convenience", [Game.PnpRule.PartyCarry, Game.PnpRule.PartyLeadership, Game.PnpRule.KoboldRiteFast]),   // PartyXpFull joins when it has a number; not book rules: trade-offs the player may take
     ];
 
     void BuildPnpRules()

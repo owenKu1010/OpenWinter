@@ -118,12 +118,13 @@ public static class CharacterRequests
                 will = CreatureRules.BaseSave(w, c, 3),
             },
             spellResistance = CreatureRules.SpellResistance(w, c),
+            protections = ForkSheetProtections.Of(w, c),
             arcaneFailure = CreatureRules.ArcaneSpellFailure(w, c),
             armourCheckPenalty = CreatureRules.ArmourCheckPenalty(w, c),
             weight = CreatureRules.CarriedWeight(w, c),
             // Carrying capacity in tenths of a pound (encumbrance.2da by Strength).
-            carryNormal = enc.GetInt(str, "Normal", 0),
-            carryHeavy = enc.GetInt(str, "Heavy", 0),
+            carryNormal = enc.GetInt(str, "Normal", 0) + ForkPartyCarry.Extra(w, c).Normal,
+            carryHeavy = enc.GetInt(str, "Heavy", 0) + ForkPartyCarry.Extra(w, c).Heavy,
             // The weapons' attack bonus, damage range and critical (the classic character record's combat summary).
             weapons = Weapons(w, c),
             walkSpeed = c.WalkRate,
@@ -153,6 +154,11 @@ public static class CharacterRequests
                     // feat.2da TOOLSCATEGORIES: 1 combat, 2 active combat, 3 defensive, 4 magical, 5 class/racial, 6 other.
                     category = featTable.GetInt(f, "TOOLSCATEGORIES", 6),
                     description = Tlk("feat", f, "DESCRIPTION"),
+                    // Feats of one kind (Weapon Focus, Improved Critical...) fold into one entry; weapon ones by the weapon's
+                    // proficiency (Simple, Martial, Exotic).
+                    master = featTable.GetInt(f, "MASTERFEAT", -1),
+                    masterName = FeatFamilies.MasterName(w, featTable.GetInt(f, "MASTERFEAT", -1)),
+                    tier = FeatFamilies.Tier(w, f),
                 })
                 .Where(f => f.name.Length > 0).OrderBy(f => f.name).ToArray(),
         };

@@ -153,6 +153,21 @@ public class KillRewardTests
     }
 
     [DataFact]
+    public void PartyXpFullStopsCompanionsThinningTheShare()
+    {
+        var s = new Scene();
+        s.Pc.Experience = 10000;
+        s.Henchman("Bandit", -3, 3); s.Henchman("Fighter", -3, -3);
+        s.Kill(s.Pc, s.Goblin(5));
+        Assert.EndsWith(" 84", s.Log.To("Aluvian Darkstar")[0]);          // the original: 126 / 1.5
+        var (off, off2, off3) = World.PnpWith3(s.World.PnpOff, s.World.PnpOff2, s.World.PnpOff3, PnpRule.PartyXpFull, leftOut: false);
+        s.World.PnpOffChoice = off; s.World.PnpOff2Choice = off2; s.World.PnpOff3Choice = off3;
+        s.Log.Lines.Clear();
+        s.Kill(s.Pc, s.Goblin(5));
+        Assert.EndsWith(" 126", s.Log.To("Aluvian Darkstar")[0]);
+    }
+
+    [DataFact]
     public void AssociatesShareAndTheirKillsCountForTheirMaster()
     {
         var s = new Scene();

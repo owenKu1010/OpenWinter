@@ -129,6 +129,29 @@ public class ForkSpellListTests
         Assert.Equal(-1, CreatureRules.SpellLevelFor(w, pc, Sorcerer, necro));
     }
 
+    /// <summary>
+    /// Exalted Arcanist's Sanctified Spells (BoED p.61, J's reading): the exalted list opens a level or two at a time and, from the
+    /// 5th level, the whole batch counts as known (the data shape in class_port\j_api_tables.py: one open row per spell and a
+    /// Known 1 row at MinLevel 5).
+    /// </summary>
+    [DataFact]
+    public void TheExaltedListOpensByLevelAndCountsAsKnownFromTheFifth()
+    {
+        var (f, w, pc) = Setup((Sorcerer, 1), (Wizard, 1)); using var _ = f;
+        const int Fourth = CureLight;
+        Table(w, "fork_spelllist", "   Feat Class MinLevel Spell SpellLevel ToClass Known\n" +
+            $"0  **** {Wizard} 2 {Fourth} 4 {Sorcerer} 0\n1  **** {Wizard} 5 {Fourth} 4 {Sorcerer} 1\n");
+        Assert.Equal(-1, ForkSpellLists.ListLevel(w, pc, Sorcerer, Fourth));
+        pc.Classes[1].Level = 4;
+        Assert.Equal(4, ForkSpellLists.ListLevel(w, pc, Sorcerer, Fourth));
+        Assert.Equal(0, ForkSpellLists.GrantKnown(w, pc));                                // on the list, not yet known
+        pc.Classes[1].Level = 5;
+        Assert.Equal(4, ForkSpellLists.ListLevel(w, pc, Sorcerer, Fourth));               // the lowest row's level stays
+        Assert.Equal(1, ForkSpellLists.GrantKnown(w, pc));
+        Assert.Contains(Fourth, pc.Classes[0].KnownSpells[4]);
+        Assert.Equal(0, ForkSpellLists.GrantKnown(w, pc));
+    }
+
     [DataFact]
     public void ExtraSlotsGoToChosenLevelsAndOnlyOneToTheHighest()
     {

@@ -460,7 +460,7 @@ public static partial class CreatureRules
         int script = c.Overrides?.BonusSpells.GetValueOrDefault((ClassIndex(c, cls), level)) ?? 0;
         // Extra slots the creature chose for a level it can cast (fork_extraslot: the Wonderworker's).
         int chosen = ForkSpellLists.ChosenSlots(c, cls, level);
-        return new SlotBreakdown(slots, bonus, specialist, items, script, chosen, ForkFeatTables.BonusSlots(w, c, cls, level));
+        return new SlotBreakdown(slots, bonus, specialist, items, script, chosen, ForkFeatTables.BonusSlots(w, c, cls, level) + (level > 0 ? Progression.ForkVariantEffects.DomainSlot(w, c, cls) : 0));
     }
 
     /// <summary>Spell slots per day at a spell level: spell gain table + bonus spells from the casting ability + item bonus slots.</summary>
@@ -518,7 +518,7 @@ public static partial class CreatureRules
             if (domainLevel > 0)
             {
                 if (domainLevel > 9) return 0;
-                if (!Spells.ForkDomainSpells.Grants(w, cc.Domain1, cc.Domain2, domainLevel, spell)) return 0;
+                if (!Spells.ForkDomainSpells.Grants(w, c, cc, domainLevel, spell)) return 0;
                 baseLevel = domainLevel;
             }
             if (baseLevel < 0 || baseLevel > 9) return 0;
@@ -632,7 +632,7 @@ public static partial class CreatureRules
             }
         }
         var ability = c.SpellAbilities.FirstOrDefault(a => a.Spell == spell && a.Ready);
-        if (ability != null) { ability.Ready = false; Combat.ForkCompanion.BreathSpent(w, c); }
+        if (ability != null && !ability.AtWill) { ability.Ready = false; Combat.ForkCompanion.BreathSpent(w, c); }
     }
 
     /// <summary>ReadySpellLevel: 255 readies everything, 0 clears, positive readies that many more, negative un-readies.</summary>

@@ -425,7 +425,7 @@ public sealed partial class CastSpellAction : GameAction
             return ActionStatus.Done;
         }
         var point = AimPoint(world);
-        float range = SpellTable.Range(world, Spell, owner, CasterLevel >= 0 ? CasterLevel : _slot?.CasterLevel ?? 0) * (IsPower && _slot != null ? Rules.ForkPsionics.RangeFactor(_slot.Options) : Has(world, owner, Rules.ForkMetaMagic.Enlarge) ? 2f : 1f);   // Enlarge Spell, Enlarge Power
+        float range = SpellTable.Range(world, Spell, owner, CasterLevel >= 0 ? CasterLevel : (_slot?.CasterLevel ?? 0) + (_slot != null && !IsPower && !IsItem && FeatId < 0 && owner is Creature rc ? Rules.ForkSpellCl.Amount(world, rc, Spell) : 0)) * (IsPower && _slot != null ? Rules.ForkPsionics.RangeFactor(_slot.Options) : Has(world, owner, Rules.ForkMetaMagic.Enlarge) ? 2f : 1f);   // Enlarge Spell, Enlarge Power
         // The spell comes out of another creature or object (Rules.ForkSpellEmitter): range is the emitter's to keep.
         if (!_emitterAsked && !Fake && !IsItem)
         {
@@ -529,8 +529,11 @@ public sealed partial class CastSpellAction : GameAction
     /// <summary>The Sudden metamagic waiting for this cast (not used up until it conjures): it already counts for reach and silence.</summary>
     int Sudden(World world, GameObject owner) =>
         _slot != null && FeatId < 0 && !IsItem && owner is Creature c
-            ? Allowed(world, Rules.ForkMetaMagic.PendingSudden(world, c, Spell, _slot.Meta) | Rules.ForkIncantatrix.PendingInstant(world, c, Spell, _slot.Class, OwnLevel(world, c), _slot.Meta))
+            ? Allowed(world, Rules.ForkMetaMagic.PendingSudden(world, c, Spell, _slot.Meta, SlotLevel(world, c)) | Rules.ForkIncantatrix.PendingInstant(world, c, Spell, _slot.Class, OwnLevel(world, c), _slot.Meta))
             : 0;
+
+    /// <summary>The level of the slot the spell is cast from (a metamagic rod goes by it), else the spell's own level.</summary>
+    int SlotLevel(World world, Creature who) => _slot is { SpellLevel: >= 0 } s ? s.SpellLevel : OwnLevel(world, who);
 
     /// <summary>The spell's own level for the class whose slot casts it.</summary>
     int OwnLevel(World world, Creature who)
@@ -582,7 +585,7 @@ public sealed partial class CastSpellAction : GameAction
         _noQuicken = QuickSpent(world, owner);
         // what this cast mustn't take counts as already there, so a Sudden ability isn't used up on it
         int held = Held(world);
-        int sudden = _slot != null && FeatId < 0 && !IsItem && owner is Creature sc ? Rules.ForkMetaMagic.TakeSudden(world, sc, Spell, meta | held) : 0;   // the Sudden ... feats
+        int sudden = _slot != null && FeatId < 0 && !IsItem && owner is Creature sc ? Rules.ForkMetaMagic.TakeSudden(world, sc, Spell, meta | held, SlotLevel(world, sc)) : 0;   // the Sudden ... feats
         meta |= sudden;
         if (_slot != null && FeatId < 0 && !IsItem && owner is Creature incant)
         {
@@ -615,8 +618,15 @@ public sealed partial class CastSpellAction : GameAction
         bool cheat = _slot == null && Cheat && !Copy && FeatId < 0 && !IsItem && owner is Creature;
         int casterLevel = CasterLevel >= 0 ? CasterLevel : _slot?.CasterLevel
             ?? (cheat ? CheatCasterLevel : SpellSlots.CheatCasterLevel(world, owner, Spell));
+        if (CasterLevel < 0 && _slot != null && !IsPower && !IsItem && FeatId < 0 && owner is Creature clCaster)
+            casterLevel = Math.Max(1, casterLevel + Rules.ForkSpellCl.Amount(world, clCaster, Spell));   // request 402: fork_spellcl
+        // request 408: a spell-like ability (an ability entry, or a feat's innate cast no class slot pays for) at its own caster level
+        bool spellLike = owner is Creature && !IsItem && !IsPower && !Copy && (_slot is { Kind: SlotKind.Ability } || _slot == null && FeatId >= 0 && cls == NwRules.ClassInvalid);
+        if (spellLike && CasterLevel < 0 && Rules.ForkSpellLikeAbility.CasterLevel(world, (Creature)owner) is >= 0 and var slaLevel) casterLevel = slaLevel;
         _info = new SpellCastInfo
         {
+            SpellLike = spellLike,
+            SlaDcAbility = _slot is { Kind: SlotKind.Ability, Ability: { } sla } ? sla.DcAbility : -1,
             SpellId = Spell,
             CasterLevel = Math.Max(1, casterLevel),
             MetaMagic = slotMeta,
@@ -790,7 +800,7 @@ public sealed partial class CastSpellAction : GameAction
         // The engine's own pre-cast checks: grappling, costly components, OW_ON_PRECAST (Rules.ForkPreCast; PnP only).
         if (!Fake && !IsItem && owner is Creature pre && _info != null
             && Rules.ForkPreCast.Check(world, pre, Spell, _info.ClassType, _info.SpellLevel, _info.MetaMagic | AutoMeta(world, owner) | Sudden(world, owner), Target, _slot?.Kind is SlotKind.Ability or SlotKind.Power) is { } preWhy)
-            return Lose(world, owner, preWhy, spend: preWhy is not ("components" or "focus" or "pouch" or "celestial" or "abstinence" or "verbal" or "somatic" or "material"));
+            return Lose(world, owner, preWhy, spend: preWhy is not ("components" or "focus" or "pouch" or "matitems" or "celestial" or "alignment" or "abstinence" or "verbal" or "somatic" or "material"));
         if (!Fake && !IsItem && owner is Creature payer && _info != null && Rules.ForkPreCast.On(world))
         {
             Rules.ForkPreCast.Pay(world, payer, Spell, _info.ClassType, Target, _slot?.Kind is SlotKind.Ability or SlotKind.Power);
@@ -963,6 +973,10 @@ public sealed partial class CastSpellAction : GameAction
             committed.LastCommittedCastClass = _slot?.Kind == SlotKind.Ability ? NwRules.ClassInvalid : _slot?.Class ?? -1;
         // A subscriber can keep the slot (NWNX_ON_DECREMENT_SPELL_COUNT): only a slot really spent is given back later.
         _slotSpent = owner is Creature c && _slot != null && !_polymorphFree && DecrementEvent(world, c);
+        // Request 396: a power was paid for with points; nearby scripts (an aura that drains power points) hear of it.
+        if (_slotSpent && !Fake && !IsItem && _slot!.Kind == SlotKind.Power && owner is Creature manifester)
+            Nwnx.NwnxEvent.Begin(world, Rules.ForkPsionics.ManifestEvent, manifester)?.Add("SPELL_ID", Spell).Add("POINTS", _slot.Points)
+                .Add("CLASS", _slot.Class).Add("CASTERLEVEL", _info?.CasterLevel ?? 0).AddObject("TARGET", Target).Fire();
         if (StolenId > 0 && !Fake && owner is Creature thief) {
             _stolen = Rules.ForkSpellthief.Take(world, thief, StolenId);
             if (_stolen != null) Rules.ForkSpellthief.AbilityUsed(world, thief, _stolen);
@@ -987,11 +1001,13 @@ public sealed partial class CastSpellAction : GameAction
                 "grappled" => "You cannot cast this spell while grappling.",
                 "components" => "You lack the costly components (gold or experience) this spell needs.",
                 "focus" => "你身上没有这个法术需要的法器。",
+                "matitems" => "你背包里没有这个法术需要的材料物品（可以到奇珍集市买，或在集市改材料规则）。",
                 "pouch" => "你身上没有施法材料包（或神术法器圣徽），无法施展有材料成分的法术。",
                 "verbal" => "你现在的形态发不出声音，无法施展有言语成分的法术。",
                 "somatic" => "你现在的形态做不出施法动作，无法施展有姿势成分的法术。",
                 "material" => "你现在的形态拿不了施法材料，无法施展有材料成分的法术。",
                 "celestial" => "只有特定的天界生物才能施展这个法术。",
+                "alignment" => "你的阵营与这个法术的阵营属性不合，无法施展。",
                 "abstinence" => "你身上有属性伤害、吸取或负向等级（或破了节制），无法施展这个需要节制的法术。",
                 "defensive-casting" => world.Resources.TlkString(1768),
                 "catapsi" => Rules.ForkPsionics.StaticFailed,
@@ -1035,7 +1051,7 @@ public sealed partial class CastSpellAction : GameAction
         if (cls < 0) return;
         if (cls == NwRules.ClassInvalid)
         {
-            if (c.SpellAbilities.FirstOrDefault(a => a.Spell == Spell && a.Ready) is { } ability) ability.Ready = false;
+            if (c.SpellAbilities.FirstOrDefault(a => a.Spell == Spell && a.Ready) is { AtWill: false } ability) ability.Ready = false;
             return;
         }
         int ci = c.Classes.FindIndex(x => x.Class == cls);
@@ -1119,7 +1135,7 @@ public sealed partial class CastSpellAction : GameAction
     {
         int chance = 0;
         var classes = world.Resources.TwoDA("classes");
-        bool arcane = _slot != null && _slot.Class != NwRules.ClassInvalid && classes.GetInt(_slot.Class, "Arcane") != 0
+        bool arcane = _slot != null && _slot.Class != NwRules.ClassInvalid && Progression.ForkVariantEffects.IsArcane(world, c, _slot.Class)
             && !Rules.CreatureRules.ChanneledAsDivine(world, c, _slot.Class, Spell)   // channeled from another list
             || _slot == null && UsesSlot && StolenClass >= 0 && classes.GetInt(StolenClass, "Arcane") != 0;   // an arcane spell a Spellthief stole
         if (arcane && !IsPower && classes.GetInt(_slot?.Class ?? StolenClass, "ASF", 1) != 0 && SpellTable.Somatic(world, Spell) && !Has(world, c, NwRules.MetaStill))
@@ -1134,10 +1150,10 @@ public sealed partial class CastSpellAction : GameAction
         chance = Math.Clamp(chance + Rules.CreatureRules.ForkSpellFailure(world, c), 0, 100);
         // Tabletop rules: a class held to the druid's armour casts no divine spells in metal.
         if (_slot != null && _slot.Class != NwRules.ClassInvalid && !IsPower && classes.GetInt(_slot.Class, "SpellCaster") != 0
-            && (classes.GetInt(_slot.Class, "Arcane") == 0 || Rules.CreatureRules.ChanneledAsDivine(world, c, _slot.Class, Spell))
+            && (!Progression.ForkVariantEffects.IsArcane(world, c, _slot.Class) || Rules.CreatureRules.ChanneledAsDivine(world, c, _slot.Class, Spell))
             && Combat.ForkStack.ArmourStopsSpells(world, c, _slot.Class))
         {
-            if (c.IsPC) world.Output?.SendMessage(c, Combat.ForkStack.ArmourMessage);
+            if (c.IsPC) world.Output?.SendMessage(c, Combat.ForkStack.BlockedMessage(world, c));
             return true;
         }
         return chance > 0 && Random.Shared.Next(100) < chance;

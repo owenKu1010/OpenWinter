@@ -316,7 +316,8 @@ public sealed partial class CombatSystem : IWorldSystem
         TurnEconomy.ResetForEncounter(attacker);
         // 九剑：一场遭遇开始时，所有已准备的招式都是未消耗的
         OpenWinter.Game.Rules.PrcManeuvers.RefreshOnEncounterStart(_world, attacker);
-        if (attacker.HasPlayer) TellInitiative(attacker);
+        // Turn-based combat rolls once for the encounter (ForkTurnBased.Begin), so the real-time line would be a second, different number.
+        if (attacker.HasPlayer && !ForkTurnBased.Enabled(_world)) TellInitiative(attacker);
         CombatEntered?.Invoke(attacker, foe);
     }
 
@@ -767,6 +768,9 @@ public sealed partial class CombatSystem : IWorldSystem
     public static bool CanAttack(Creature c, bool defending = false)
     {
         if (!defending && (OpenWinter.Game.Rules.ForkConditions.Pacified(c) || ForkPacified.Is(c) || ForkPacified.NoPhysical(c))) return false;
+        if (OpenWinter.Game.Combat.ForkWhirlwind.Whirling(c)) return false;   // request 424: a whirlwind makes no slam attack
+        if (ForkGolems.IsDisassembled(c)) return false;                          // request 440: a rope golem in its heap
+        if (ForkVortex.InForm(c)) return false;                                  // a whirlpool makes no slam attacks (MM water elemental)
         if (c.IsDead || c.Player?.IsAreaLoading == true || CombatVision.Helpless(c) || OpenWinter.Game.Rules.CreatureRules.IsBurrowing(c) && !OpenWinter.Game.Rules.ForkBurrow.FightingBelow(c)) return false;
         foreach (var e in c.Effects)
             if (e.Type is CombatK.EffectDazed or CombatK.EffectFrightened or CombatK.EffectTurned or CombatK.EffectKnockdown) return false;

@@ -18,8 +18,22 @@ public partial class ModuleBrowser
     /// <summary>The box stays as the player left it while the game runs.</summary>
     static bool _packWanted;
 
-    CheckBox? _packBox;
+    CheckBox? _packBox, _dmBox;
     bool _making;
+
+    /// <summary>New Game's "start as Dungeon Master" box: single player gets the DM toolbar and the DM board (Ctrl+D).
+    /// Remembered in the settings; Main.FrontEnd turns it into --dm.</summary>
+    void AddDmChoice(HBoxContainer actions)
+    {
+        if (!OfferPack) return;
+        _dmBox = new CheckBox
+        {
+            Text = "Start as Dungeon Master (DM tools, Ctrl+D)", ButtonPressed = Settings.Current.Gameplay.StartAsDm, FocusMode = FocusModeEnum.All,
+            TooltipText = "The same as starting with --dm: you play as a Dungeon Master with the DM toolbar and the DM board.",
+        };
+        _dmBox.Toggled += on => Settings.Update(s => s.Gameplay.StartAsDm = on);
+        actions.AddChild(_dmBox);
+    }
 
     void AddPackChoice(HBoxContainer actions)
     {

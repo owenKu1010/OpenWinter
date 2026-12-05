@@ -19,7 +19,10 @@ namespace OpenWinter.Game.Rules;
 /// lycanthrope's does until morning; else a rest changes the creature back).
 /// The form's effects are tagged with the prefix in <see cref="TagPrefix"/> and go as a batch when the form ends. The creature local string
 /// OW_FORM holds the form it is in now (saved with it, so a keep form is still there after a load). After a change the
-/// race_skin script runs with the creature as OBJECT_SELF. OW_ON_FORM_BEFORE (skip it and nothing changes) and
+/// race_skin script runs with the creature as OBJECT_SELF; a poly form that ends has changed the creature back by then (at once, not
+/// after the polymorph's half second), so a script there can set body parts (SetCreatureBodyPart, head, tail) on the creature in its own
+/// shape. The engine never saves or restores body parts, wings or tail: a form puts back only the appearance type, size, race, portrait
+/// and sound set it changed. OW_ON_FORM_BEFORE (skip it and nothing changes) and
 /// OW_ON_FORM_AFTER, with FORM the new label ("" back to normal) and FROM the old one.
 /// </summary>
 public static class ForkForms
@@ -67,7 +70,14 @@ public static class ForkForms
         if (row >= 0 && ForkTemplates.FormsOf(w, c) is { } allowed && !allowed.Contains(label, StringComparer.OrdinalIgnoreCase)) return NotAllowed;
         var ev = Nwnx.NwnxEvent.Begin(w, ChangeEvent, c)?.Add("FORM", label).Add("FROM", from);
         if (ev != null && ev.Before()) return Skipped;
-        if (from.Length > 0) Leave(w, c, from);
+        if (from.Length > 0)
+        {
+            Leave(w, c, from);
+            // A poly form's end otherwise changes the creature back 0.5 s later (EffectSystem.UnpolymorphDelay), long after the script
+            // that asked has gone on: its SetCreatureBodyPart on the "human" creature meets the animal appearance (not part-based) and
+            // is dropped. Change back now, so the creature is whole before OW_ON_FORM_AFTER and race_skin run.
+            w.System<EffectSystem>().FinishPolymorphEnd(c);
+        }
         int sizeBefore = c.Size;
         if (row >= 0) Enter(w, c, row, label);
         if (row >= 0) RuinIfBigger(w, c, row, sizeBefore);

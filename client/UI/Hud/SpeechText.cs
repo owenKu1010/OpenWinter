@@ -26,7 +26,12 @@ public partial class SpeechText : Control
     {
         public required RichTextLabel Label;
         public double Age, Life;
+        /// <summary>Where the words come from when it isn't the speaker (ventriloquism, request 415's speech-at), area space.</summary>
+        public Vector3? At;
     }
+
+    /// <summary>Words a speaker is about to say from elsewhere (speech-at), until the chat line that carries them comes.</summary>
+    readonly Dictionary<uint, (Vector3 At, string Text, ulong Until)> _thrown = new();
 
     readonly Dictionary<uint, Line> _lines = new();
     readonly List<(uint Speaker, Line Line)> _modes = new();
@@ -41,6 +46,17 @@ public partial class SpeechText : Control
 
     void OnNotify(NotifyMessage message)
     {
+        if (message.Kind == "speech-at")
+        {
+            // SpeakFrom (ventriloquism): the server tells where the words will be heard from just before it says them.
+            using var at = JsonDocument.Parse(message.Json);
+            var a = at.RootElement;
+            static float F(JsonElement e, string n) => e.TryGetProperty(n, out var v) && v.TryGetSingle(out float f) ? f : 0;
+            uint teller = a.TryGetProperty("speaker", out var sp) && sp.TryGetUInt32(out uint id) ? id : message.Subject;
+            string said = a.TryGetProperty("text", out var t) ? t.GetString() ?? "" : "";
+            _thrown[teller] = (new Vector3(F(a, "x"), F(a, "y"), F(a, "z")), NwnText.Strip(said).Trim(), Time.GetTicksMsec() + 3000);
+            return;
+        }
         // Mode and lock feedback, and "*Level Up!*" when a level becomes available (xp-changed with feedback).
         if (message.Kind is not ("action-mode" or "lock-feedback" or "xp-changed")) return;
         using var doc = JsonDocument.Parse(message.Json);
@@ -69,7 +85,22 @@ public partial class SpeechText : Control
         if (!Session.Objects.ContainsKey(speaker) || string.IsNullOrWhiteSpace(NwnText.Strip(text))) return;
         if (_lines.Remove(speaker, out var old) && IsInstanceValid(old.Label)) old.Label.QueueFree();
         _lines[speaker] = MakeLine(text, Math.Clamp(NwnText.Strip(text).Length * 0.08, 3, 9));
+        if (_thrown.Remove(speaker, out var thrown) && thrown.Until >= Time.GetTicksMsec()
+            && (thrown.Text.Length == 0 || NwnText.Strip(text).Contains(thrown.Text, StringComparison.Ordinal)))
+            _lines[speaker].At = thrown.At;
         Place(speaker, _lines[speaker]);
+    }
+
+    readonly List<Line> _placed = new();
+
+    /// <summary>Words heard at a place with no one there (a Ghost Sound's words), area space.</summary>
+    public void SayAt(Vector3 at, string text)
+    {
+        if (string.IsNullOrWhiteSpace(NwnText.Strip(text))) return;
+        var line = MakeLine(text, Math.Clamp(NwnText.Strip(text).Length * 0.08, 3, 9));
+        line.At = at;
+        _placed.Add(line);
+        Place(0, line);
     }
 
     Line MakeLine(string text, double life, bool mode = false)
@@ -127,6 +158,14 @@ public partial class SpeechText : Control
             float fade = (float)(line.Life - line.Age);
             line.Label.Modulate = line.Label.Modulate with { A = Math.Clamp(fade / 0.4f, 0, 1) };
         }
+        for (int i = _placed.Count - 1; i >= 0; i--)
+        {
+            var line = _placed[i];
+            line.Age += delta;
+            if (line.Age >= line.Life || !IsInstanceValid(line.Label)) { if (IsInstanceValid(line.Label)) line.Label.QueueFree(); _placed.RemoveAt(i); continue; }
+            Place(0, line);
+            line.Label.Modulate = line.Label.Modulate with { A = Math.Clamp((float)(line.Life - line.Age) / 0.4f, 0, 1) };
+        }
         // Mode messages stack (newest nearest the head); speech retains its own lifetime.
         if (_modes.Count == 0) return;
         var heights = new Dictionary<uint, float>();
@@ -150,9 +189,12 @@ public partial class SpeechText : Control
 
     void Place(uint id, Line line, float offset = 0, bool mode = false)
     {
-        if (!Session.Objects.TryGetValue(id, out var view)) return;
-        var top = mode ? Interaction.HeadTop(view) : Interaction.LabelTop(view);
-        if (Camera.IsPositionBehind(top) || mode && !view.IsVisibleInTree()) { line.Label.Visible = false; return; }
+        Views.ObjectView? view = null;
+        if (line.At == null && !Session.Objects.TryGetValue(id, out view)) return;
+        // Thrown words hang a little above the spot they come from (about head height of someone standing there).
+        var top = line.At is { } at ? Session.Space.ToGlobal(at + new Vector3(0, 0, 1.9f))
+            : mode ? Interaction.HeadTop(view!) : Interaction.LabelTop(view!);
+        if (Camera.IsPositionBehind(top) || mode && view != null && !view.IsVisibleInTree()) { line.Label.Visible = false; return; }
         line.Label.Visible = true;
         var screen = Camera.UnprojectPosition(top);
         var size = line.Label.Size;

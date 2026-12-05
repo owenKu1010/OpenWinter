@@ -88,7 +88,7 @@ public sealed class KillRewards : IWorldSystem
             var counted = members.Where(m => m != victim && !m.IsDead && !m.IsDestroyed && m.CurrentHitPoints > 0
                 && (m == killer || InRange(m, victim))).ToList();
             var players = counted.Where(IsPlayer).ToList();
-            int associates = counted.Count - players.Count;
+            int associates = _world.Pnp(PnpRule.PartyXpFull) ? 0 : counted.Count - players.Count;   // PartyXpFull: companions do not dilute the share
             // No experience for a party member, a player, or a summoned creature, familiar or animal companion
             // (killxp3: a hostile bandit's summoned badger gave nothing, its henchman full experience).
             bool none = members.Contains(victim) || victim.IsPC

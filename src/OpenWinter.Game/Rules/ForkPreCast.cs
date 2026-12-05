@@ -49,6 +49,23 @@ public static class ForkPreCast
     const int SkillConcentration = 1, GrappleDC = 20;
     const float StandardAction = 6f;
 
+    /// <summary>
+    /// Request 432 item 4 (cloud concentration): the int OW_CAST_DC, on an area of effect the caster stands in or on a trigger, zone or area
+    /// that marks the place, is the base DC of a Concentration check to cast any spell there: DC + the spell's level, failing loses the
+    /// spell (PHB p.70 violent weather: 5, vigorous motion 10; Storm of Vengeance's cloud 5). The highest counts. 0: none.
+    /// </summary>
+    public const string CastDcLocal = "OW_CAST_DC";
+
+    public static int CloudDc(Creature c)
+    {
+        if (c.Area is not { } area) return 0;
+        int dc = Math.Max(0, ForkTerrain.Marked(area, c.Position, CastDcLocal));
+        foreach (var o in area.Objects)
+            if (o is AreaOfEffect aoe && !aoe.IsDestroyed && aoe.Locals.Ints.Count > 0 && aoe.Locals.Ints.GetValueOrDefault(CastDcLocal) is > 0 and var here
+                && here > dc && aoe.Contains(c.Position)) dc = here;
+        return dc;
+    }
+
     public static bool On(World w) => Combat.ForkClassRules.Pnp(w) && w.Module.Locals.Ints.GetValueOrDefault(OffLocal) == 0;
 
     /// <summary>Whether the creature is in a grapple: holding or held in this engine's, or marked by PRC8's.</summary>
@@ -68,17 +85,24 @@ public static class ForkPreCast
         if (Grappling(w, c))
         {
             // Request 141: while grappling only a spell of one standard action or less can be cast (PHB 3.5 p.156): a longer one is lost.
-            if (ForkCastTimes.Of(w, spell, -1, c).Seconds > StandardAction) return "grappled";
-            if (SpellTable.Somatic(w, spell) && (meta & NwRules.MetaStill) == 0) return "grappled";
+            // A spell-like ability of a creature that keeps its breath (a dragon, request 403) is used with the Concentration check alone.
+            bool keeps = sla && w.System<Combat.CombatSystem>().KeepsBreath(c);
+            if (!keeps && ForkCastTimes.Of(w, spell, -1, c).Seconds > StandardAction) return "grappled";
+            if (!keeps && SpellTable.Somatic(w, spell) && (meta & NwRules.MetaStill) == 0) return "grappled";
             if (!CreatureRules.SkillCheck(w, c, SkillConcentration, GrappleDC + Math.Max(0, spellLevel))) return "grappled";
         }
+        if (CloudDc(c) is > 0 and var cloud && !CreatureRules.SkillCheck(w, c, SkillConcentration, cloud + Math.Max(0, spellLevel))) return "grappled";   // request 432: under a storm cloud
+        if (w.System<ForkVortex>().Sand(c) > 0 && !CreatureRules.SkillCheck(w, c, SkillConcentration, 15 + Math.Max(0, spellLevel))) return "grappled";   // in the sand of a whirlpool
+        if (ForkVortex.Held(c) && !CreatureRules.SkillCheck(w, c, SkillConcentration, 10 + Math.Max(0, spellLevel))) return "grappled";   // a whirlpool (request 424)
         if (ForkFormCasting.Lacking(w, c, spell, meta) is { } lackingForm) return lackingForm;
+        if (!sla && Progression.ForkVariantEffects.SpellAlignRefuses(w, c, spellClass, spell)) return "alignment";   // request 416 (7)
         if (Pays(w, c) && ForkSystems.On(w, ForkSystems.Components))
         {
             var (gold, xp) = sla ? (0, SpellTable.ComponentXp(w, spell)) : Cost(w, spell, spellClass, c, target);
             if (gold > c.Gold || xp > 0 && c.Experience - xp < CreatureRules.XPForLevel(w, c.TotalLevel)) return "components";
             if (!sla && !HasFocus(w, c, spell, spellClass)) return "focus";            // a spell-like ability needs no focus or pouch
             if (!sla && !HasPouch(w, c, spell, spellClass)) return "pouch";
+            if (!sla && ForkMaterials.Lacking(w, c, spell).Count > 0) return "matitems";            // request 443: the material items of the book rule
         }
         if (ForkSpellRites.Check(w, c, spell) is { } rite) return rite;
         var ev = NwnxEvent.Begin(w, Event, c);
@@ -116,6 +140,7 @@ public static class ForkPreCast
             _ => 0,
         };
         if (units > 0) { gold += perGold * units; xp += perXp * units; }
+        if (gold > 0 && ForkMaterials.NoGold(w, spell)) gold = 0;   // request 443: the items (book) or PRC8 (prc) pay, not the wallet
         if (minXp > 0 && xp > 0 && xp < minXp) xp = minXp;
         int part = spellClass >= 0 ? w.Resources.TwoDA("classes").GetInt(spellClass, "ForkCompToXP", 0) : 0;
         return part > 0 && gold > 0 ? (0, xp + Math.Max(1, gold / part)) : (gold, xp);
@@ -127,7 +152,7 @@ public static class ForkPreCast
     /// </summary>
     public static bool HasFocus(World w, Creature c, int spell, int spellClass = -1)
     {
-        var tags = ForkFocus.Allowed(w, SpellTable.ComponentFocus(w, spell), spellClass).Select(f => ForkFocus.TagOf(w, f)).ToList();
+        var tags = ForkFocus.Allowed(w, SpellTable.ComponentFocus(w, spell), spellClass, c).Select(f => ForkFocus.TagOf(w, f)).ToList();
         return tags.Count == 0 || w.Inventory.AllItems(c).Any(i =>
             tags.Any(tag => i.Tag.Equals(tag, StringComparison.OrdinalIgnoreCase) || i.ResRef.Equals(tag, StringComparison.OrdinalIgnoreCase)));
     }
@@ -157,7 +182,7 @@ public static class ForkPreCast
         var lacks = new List<string>();
         if (!w.Pnp(PnpRule.ComponentPouch)) return lacks;
         var (m, df) = SpellTable.ComponentPouch(w, spell);
-        bool divine = spellClass >= 0 && w.Resources.TwoDA("classes").GetInt(spellClass, "Arcane", 1) == 0;
+        bool divine = spellClass >= 0 && !Progression.ForkVariantEffects.IsArcane(w, c, spellClass);
         bool needPouch = m != 0 && !(divine && df == 2), needSymbol = divine && df != 0;
         if (needPouch && Eschews(w, c, spell, spellClass)) needPouch = false;
         if (needPouch && w.Inventory.FindByTag(c, PouchTag) == null) lacks.Add("施法材料包");
@@ -180,6 +205,7 @@ public static class ForkPreCast
         if (xp > 0 && c.Experience - xp < CreatureRules.XPForLevel(w, c.TotalLevel)) list.Add($"You lack the experience this spell needs: {xp} XP.");
         if (!HasFocus(w, c, spell, spellClass)) list.Add($"You need {ForkFocus.NameOf(w, SpellTable.ComponentFocus(w, spell), spellClass)} to cast this spell.");
         foreach (var name in PouchLacks(w, c, spell, spellClass)) list.Add($"You need {name} to cast this spell.");
+        if (ForkMaterials.Short(w, c, spell) is > 0 and var shortBy) list.Add($"You lack material items worth {shortBy} gp for this spell ({string.Join(", ", ForkMaterials.Tags(w, spell))}).");
         return list;
     }
 
@@ -226,6 +252,7 @@ public static class ForkPreCast
     {
         if (!On(w) || !Pays(w, c) || !ForkSystems.On(w, ForkSystems.Components)) return;
         var (gold, xp) = sla ? (0, SpellTable.ComponentXp(w, spell)) : Cost(w, spell, spellClass, c, target);
+        if (!sla) ForkMaterials.Spend(w, c, spell);
         if (gold > 0) w.Inventory.ChangeGold(c, -Math.Min(gold, c.Gold));
         if (xp > 0) CreatureRules.SetXP(w, c, Math.Max(0, c.Experience - xp));
         c.Locals.Ints.Remove(UnitsLocal);

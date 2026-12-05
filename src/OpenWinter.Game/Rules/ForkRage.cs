@@ -17,13 +17,42 @@ public static class ForkRage
     public const string Table = "fork_rage", ExtendedLocal = "OW_RAGE_EXTENDED", FatigueTag = "OW_RAGE_FATIGUE";
     const float Round = 6f;
 
+    /// <summary>Whether the creature has the barbarian rage's effect on it now.</summary>
+    public static bool Raging(Creature c) => c.Effects.Any(e => e.SpellId == CreatureRules.BarbarianRageSpell);
+
+    /// <summary>
+    /// Request 416 (1), tabletop rules only: the fork_rage Evasion column of a feat the creature holds, while it rages: 1 gives Evasion, 2 Improved Evasion
+    /// (the Whirling Frenzy's Reflex Evasion). 0 when it is not raging or no row says; the highest of the rows.
+    /// </summary>
+    public static int EvasionWhileRaging(World w, Creature c)
+    {
+        var t = w.Resources.TwoDA(Table);
+        if (t.RowCount == 0 || t.ColumnIndex("Evasion") < 0 || !Combat.ForkClassRules.Pnp(w) || !Raging(c)) return 0;
+        int best = 0;
+        for (int r = 0; r < t.RowCount; r++)
+            if (t.GetInt(r, "Evasion", 0) is > 0 and var e && e > best && c.Feats.Contains(t.GetInt(r, "Feat", -1))) best = e;
+        return Math.Min(best, 2);
+    }
+
     public static int ExtraRounds(World w, Creature c)
     {
         var t = w.Resources.TwoDA(Table);
         int rounds = 0;
         for (int r = 0; r < t.RowCount; r++)
-            if (t.GetInt(r, "Duration", 0) is > 0 and var d && c.Feats.Contains(t.GetInt(r, "Feat", -1))) rounds += d;
+            if (t.GetInt(r, "Duration", 0) is > 0 and var d && t.GetInt(r, "Feat", -1) is var feat && c.Feats.Contains(feat)) rounds += d * c.Feats.Count(f => f == feat);
         return rounds;
+    }
+
+    /// <summary>Request 401: attacks a round the rage adds (fork_rage ExtraAttack, 1 = one more at the best base attack bonus), tabletop rules only,
+    /// while the rage is on and the row's Trigger is met; each held feat's row counts.</summary>
+    public static int ExtraAttacks(World w, Creature c)
+    {
+        if (!Combat.ForkClassRules.Pnp(w) || !c.Effects.Any(e => e.SpellId == CreatureRules.BarbarianRageSpell)) return 0;
+        var t = w.Resources.TwoDA(Table);
+        int n = 0;
+        for (int r = 0; r < t.RowCount; r++)
+            if (t.GetInt(r, "ExtraAttack", 0) is > 0 and var x && c.Feats.Contains(t.GetInt(r, "Feat", -1)) && ForkBonuses.MeetsTrigger(w, c, t.Get(r, "Trigger"))) n += x;
+        return n;
     }
 
     public static void Sync(World w, Creature c)

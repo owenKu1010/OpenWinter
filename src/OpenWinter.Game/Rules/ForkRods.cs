@@ -1,0 +1,148 @@
+using System.Runtime.CompilerServices;
+using System.Text;
+using OpenWinter.Aurora.Resources;
+using OpenWinter.Game.Objects;
+
+namespace OpenWinter.Game.Rules;
+
+/// <summary>
+/// Rods (DMG 3.5 "Rods", Magic Item Compendium, Complete Arcane; interface request 397). Every rod a character can make is a row of
+/// <c>fork_rod.2da</c>; the engine has its own table (<see cref="BuiltIn"/>, made on first use) wherever a module has none of that
+/// name, and a module's own always wins. Columns: Key (a short name; also the label), Name (English; localised through the string table),
+/// Price (market gold), CasterLevel, Spells (prerequisite spells.2da rows, comma separated, empty for none), Feats (prerequisite feats,
+/// comma separated), Props (item properties a rod gets when made, "type,sub,cost,costValue,param,paramValue" each, ";" between them),
+/// Effect (what the engine does with the rod when used: "metamagic"; empty for a rod that is only its properties), Meta (the METAMAGIC value
+/// a metamagic rod gives), MaxLevel (the highest spell level it takes), Uses (uses a day).
+/// A made rod is a blank rod (base item 44, blueprint nw_wmgrd002) with the table's properties and the item int <see cref="Local"/> = its row + 1
+/// (0: not a made rod). Rows are only ever appended: items store the number.
+/// <para>
+/// Metamagic rods (DMG p.236): the holder uses the rod (an activated item: Unique Power, three uses a day) and the next spell of a low
+/// enough level (lesser 3, normal 6, greater 9) takes the metamagic without a higher slot. One rod at a time; the holder's own metamagic feats
+/// still apply and are what raise the slot. The rod waits like a Sudden ... feat (<see cref="ForkMetaMagic.PendingSudden"/>) for
+/// <see cref="Window"/> seconds, then lapses (the use is lost, as when a rod is used and no spell follows). Tabletop rules only.
+/// </para>
+/// </summary>
+public static class ForkRods
+{
+    public const string Table = "fork_rod", Local = "OW_ROD", EffectMetamagic = "metamagic";
+    public const string MetaLocal = "OW_ROD_META", MaxLocal = "OW_ROD_MAX", UntilLocal = "OW_ROD_UNTIL";
+    /// <summary>How long a used metamagic rod waits for the spell it is to be applied to.</summary>
+    public const int Window = 60;
+    const string UniquePower = "NW_S3_ActItem01";
+
+    /// <summary>The row of fork_rod a made rod is (-1: it isn't one).</summary>
+    public static int RowOf(Item item) => item.Locals.Ints.GetValueOrDefault(Local) - 1;
+
+    // ------------------------------------------------------------------ the table the engine has of its own
+
+    [ModuleInitializer]
+    internal static void Register() => ResMan.BuiltInTables.TryAdd(Table, BuiltIn);
+
+    sealed record Spec(string Key, string Name, int Meta, int Cl, int[] Prices);
+
+    // 3.5 DMG p.236 and the entries of MIC (Energy Substitution) and Complete Arcane (Chaining): lesser / normal / greater.
+    static readonly Spec[] Specs =
+    [
+        new("Empower", "Empower", 1, 17, [9000, 32500, 73000]),
+        new("Enlarge", "Enlarge", ForkMetaMagic.Enlarge, 17, [3000, 11000, 24500]),
+        new("Extend", "Extend", 2, 17, [3000, 11000, 24500]),
+        new("Maximize", "Maximize", 4, 17, [14000, 54000, 121500]),
+        new("Quicken", "Quicken", 8, 17, [35000, 75500, 170000]),
+        new("Silent", "Silent", 16, 17, [3000, 11000, 24500]),
+        new("Chaining", "Chaining", ForkMetaMagic.Chain, 17, [14000, 54000, 121500]),
+        new("Acid", "Energy Substitution (acid)", ForkMetaMagic.EnergyMeta(1), 17, [2700, 10500, 24300]),
+        new("Cold", "Energy Substitution (cold)", ForkMetaMagic.EnergyMeta(2), 17, [2700, 10500, 24300]),
+        new("Electricity", "Energy Substitution (electricity)", ForkMetaMagic.EnergyMeta(3), 17, [2700, 10500, 24300]),
+        new("Fire", "Energy Substitution (fire)", ForkMetaMagic.EnergyMeta(4), 17, [2700, 10500, 24300]),
+    ];
+    static readonly string[] Tier = ["Lesser", "", "Greater"];
+    static readonly int[] TierMax = [3, 6, 9];
+    static readonly int[] OriginalBit = [1, 2, 4, 8, 16, 32];
+    static readonly int[] OriginalFeat = [11, 12, 25, 29, 33, 37];   // Empower, Extend, Maximize, Quicken, Silent, Still
+
+    /// <summary>The table's text: rows are appended only (item ints keep the number): all the metamagic rods, each as lesser, normal and greater.</summary>
+    public static string BuiltIn(ResMan r)
+    {
+        int unique = UniquePowerRow(r);
+        string props = unique >= 0 ? $"15,{unique},3,10,0,0" : "****";   // Cast Spell: Unique Power, three uses a day
+        var extra = r.TwoDA("fork_metamagic");
+        var sb = new StringBuilder("2DA V2.0\n\n").Append("Key Name Price CasterLevel Spells Feats Props Effect Meta MaxLevel Uses\n");
+        int row = 0;
+        foreach (var spec in Specs)
+            for (int t = 0; t < 3; t++)
+            {
+                int feat = Array.IndexOf(OriginalBit, spec.Meta) is >= 0 and var i ? OriginalFeat[i] : -1;
+                for (int x = 0; feat < 0 && x < extra.RowCount; x++)
+                    if (extra.GetInt(x, "Meta", 0) == ForkMetaMagic.Base(spec.Meta)) feat = extra.GetInt(x, "Feat", -1);
+                string name = (Tier[t].Length > 0 ? Tier[t] + " " : "") + "Metamagic Rod: " + spec.Name;
+                sb.Append(row++).Append(' ').Append(Tier[t]).Append("Meta").Append(spec.Key).Append(" \"").Append(name).Append("\" ")
+                  .Append(spec.Prices[t]).Append(' ').Append(spec.Cl).Append(" **** ")
+                  .Append(feat >= 0 ? feat.ToString() : "****").Append(' ').Append(props).Append(' ')
+                  .Append(EffectMetamagic).Append(' ').Append(spec.Meta).Append(' ').Append(TierMax[t]).Append(" 3\n");
+            }
+        return sb.ToString();
+    }
+
+    /// <summary>The iprp_spells row of the Unique Power (Activate Item) property: the one whose spell's impact script signals the module (-1: none).</summary>
+    public static int UniquePowerRow(ResMan r)
+    {
+        var ip = r.TwoDA("iprp_spells");
+        var spells = r.TwoDA("spells");
+        for (int i = 0; i < ip.RowCount; i++)
+            if (ip.GetInt(i, "SpellIndex", -1) is >= 0 and var s && spells.Get(s, "ImpactScript").Equals(UniquePower, StringComparison.OrdinalIgnoreCase))
+                return i;
+        return -1;
+    }
+
+    // ------------------------------------------------------------------ using a rod
+
+    /// <summary>
+    /// A made rod is used (its Unique Power). A metamagic rod is armed for the next spell; false when it can't be (the tabletop rules are off,
+    /// another rod is waiting), so that no use is spent. True for a made rod with no effect of the engine's: its use is the module's.
+    /// </summary>
+    public static bool Use(World w, GameObject user, Item item)
+    {
+        int row = RowOf(item);
+        if (row < 0) return true;
+        var t = w.Resources.TwoDA(Table);
+        if (row >= t.RowCount || t.Get(row, "Effect") != EffectMetamagic) return true;
+        if (user is not Creature c) return false;
+        if (ForkMetaMagic.Classic(w)) { w.Output?.SendMessage(c, "Metamagic rods are for the tabletop rules."); return false; }
+        if (Waiting(w, c)) { w.Output?.SendMessage(c, "Another metamagic rod is ready; use one at a time."); return false; }
+        int meta = t.GetInt(row, "Meta", 0), max = t.GetInt(row, "MaxLevel", 0);
+        if (meta == 0 || max <= 0) return false;
+        c.Locals.Ints[MetaLocal] = meta;
+        c.Locals.Ints[MaxLocal] = max;
+        c.Locals.Ints[UntilLocal] = (int)w.Time + Window;
+        foreach (var k in new[] { MetaLocal, MaxLocal, UntilLocal }) c.Locals.Touch(k);
+        w.Output?.SendMessage(c, "The rod is ready: your next spell takes its metamagic.");
+        return true;
+    }
+
+    /// <summary>Whether a metamagic rod has been used and not yet applied (it lapses after <see cref="Window"/> seconds).</summary>
+    public static bool Waiting(World w, Creature c)
+    {
+        if (c.Locals.Ints.GetValueOrDefault(MetaLocal) == 0) return false;
+        if (c.Locals.Ints.GetValueOrDefault(UntilLocal) >= (int)w.Time) return true;
+        Spend(c);
+        return false;
+    }
+
+    /// <summary>The metamagic the waiting rod gives a spell of this level (0: none, a spell that can't take it, or one that has it already).</summary>
+    public static int Pending(World w, Creature c, int spell, int slotMeta, int level)
+    {
+        if (!Waiting(w, c)) return 0;
+        int meta = c.Locals.Ints.GetValueOrDefault(MetaLocal), bit = ForkMetaMagic.Base(meta);
+        if (level < 0) level = Spells.SpellTable.Innate(w, spell);
+        if (level > c.Locals.Ints.GetValueOrDefault(MaxLocal)) return 0;
+        if ((ForkMetaMagic.Base(slotMeta) & bit) != 0 || (Spells.SpellTable.MetaMagicMask(w, spell) & bit) != bit) return 0;
+        return meta;
+    }
+
+    /// <summary>The waiting rod is used up.</summary>
+    public static void Spend(Creature c)
+    {
+        foreach (var k in new[] { MetaLocal, MaxLocal, UntilLocal })
+            if (c.Locals.Ints.Remove(k)) c.Locals.Touch(k);
+    }
+}

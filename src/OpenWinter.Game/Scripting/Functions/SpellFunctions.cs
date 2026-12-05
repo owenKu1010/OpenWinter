@@ -217,8 +217,10 @@ static class SpellFunctions
         int level = c.I(3, -1);
         if (level < 0) level = info?.CasterLevel ?? (caster is Creature cr ? SpellSlots.CheatCasterLevel(c.World, cr, SpellArg(c, caster, 2)) : 0);
         level += Combat.SavantRules.Penetration(c.World, caster is AreaOfEffect cloud ? c.World.Get(cloud.Creator) : caster, SpellArg(c, caster, 2));   // Energy Penetration
-        return SpellDefense.ResistanceRoll(c.World, target, caster, level, c.I(4, -1), c.I(5, 1) != 0,
-            spellLevel: SpellArg(c, caster, 2) is >= 0 and var sp ? SpellDefense.LevelOf(c.World, info, sp) : -1, spell: SpellArg(c, caster, 2)) ? 1 : 0;
+        bool resisted = SpellDefense.ResistanceRoll(c.World, target, caster, level, c.I(4, -1), c.I(5, 1) != 0,
+            spellLevel: SpellArg(c, caster, 2) is >= 0 and var sp ? SpellDefense.LevelOf(c.World, info, sp) : -1, spell: SpellArg(c, caster, 2));
+        if (resisted) ForkSpellHit.Resisted(info, target);   // request 404
+        return resisted ? 1 : 0;
     }
 
     [NwFunc("SpellImmunityCheck")]
@@ -229,7 +231,9 @@ static class SpellFunctions
         int spell = SpellArg(c, caster, 2);
         if (spell < 0) return 0;
         int level = SpellDefense.LevelOf(c.World, SpellDefense.InfoFor(c.Self, caster), spell);
-        return SpellDefense.Immune(c.World, target, caster, spell, SpellTable.School(c.World, spell, caster), level, c.I(3, 1) != 0) ? 1 : 0;
+        bool immune = SpellDefense.Immune(c.World, target, caster, spell, SpellTable.School(c.World, spell, caster), level, c.I(3, 1) != 0);
+        if (immune) ForkSpellHit.Resisted(SpellDefense.InfoFor(c.Self, caster), target);   // request 404
+        return immune ? 1 : 0;
     }
 
     static object? Absorption(Call c, bool limited)

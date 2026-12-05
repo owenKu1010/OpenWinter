@@ -96,11 +96,6 @@ public sealed class TargetStatus
     public readonly List<RuleError> ScriptConditions = new();
     /// <summary>The class's conditions at the end of the plan, with the figures where there are any.</summary>
     public readonly List<RequirementStatus> Requirements = new();
-    /// <summary>
-    /// A lower bound on the character level the class can be taken at, from single conditions alone (skill ranks at
-    /// level + 3, base attack +1 a level, spell level L at caster level 2L - 1); skill points and feat slots not counted.
-    /// </summary>
-    public int MinimumLevel = 1;
 }
 
 /// <summary>
@@ -199,7 +194,6 @@ public static partial class ClassPlanner
             }
             s.MissingAtEnd.AddRange(ProgressionRules.ClassErrors(w, cur, t.Row, player, checkVariables: false));
             s.Requirements.AddRange(Requirements(w, cur, t.Row, player));
-            s.MinimumLevel = MinimumLevel(w, t.Row);
             // Script variables that keep the class away now (the start's variables; a new character has none).
             s.ScriptConditions.AddRange(ProgressionRules.Prerequisites(w, start, t.Row, player, checkVariables: true)
                 .Where(p => p.Check == PrerequisiteCheck.Script && p.Blocks)
@@ -283,22 +277,6 @@ public static partial class ClassPlanner
 
     [GeneratedRegex(@"^PRC_(ArcSpell|DivSpell|AllSpell|PsiPower|SneakLevel)(\d)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex PrcVariable();
-
-    /// <summary>See <see cref="TargetStatus.MinimumLevel"/>. Saves aren't counted (feats raise them by any amount).</summary>
-    public static int MinimumLevel(World w, int cls)
-    {
-        // Levels the character must have before it, then the class's own level.
-        int before = ProgressionRules.IsPrestige(w, cls) ? 1 : 0;
-        foreach (var r in ProgressionRules.Requirements(w, cls))
-            before = Math.Max(before, r.Kind switch
-            {
-                "skill" => r.Value - 3,
-                "bab" => r.Value,
-                "arcane" or "spell" or "divine" when r.Value > 0 => 2 * r.Value - 1,
-                _ => 0,
-            });
-        return before + 1;
-    }
 
     /// <summary>Runs a saved plan from its own start (a new character), or from an existing character.</summary>
     public static ClassPlanResult Run(World w, ClassPlanFile plan, Creature? existing = null, int selected = -1, bool player = true)

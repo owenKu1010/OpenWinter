@@ -9,6 +9,7 @@ using Xunit;
 namespace OpenWinter.Tests;
 
 /// <summary>Creature rules: abilities, BAB and saves from the class tables, armour class, feats, skills, XP, alignment, saves.</summary>
+[Collection("Static rule toggles")]
 public class CreatureTests
 {
     static string ScriptsDir()

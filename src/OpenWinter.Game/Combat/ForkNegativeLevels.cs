@@ -144,6 +144,30 @@ public sealed class ForkNegativeLevelSystem : IWorldSystem
         n.Push(n.PopObject<Creature>() is { } c ? n.World.System<ForkNegativeLevelSystem>().RestoreLostLevel(c, hours) : 0);
     }
 
+    /// <summary>
+    /// Takes <paramref name="levels"/> levels away for good (request 432, Raise Dead): recorded like a lost level, so Restoration
+    /// (<see cref="RestoreLostLevel"/>) gives the experience back. A 1st-level creature loses 2 Constitution instead (a permanent
+    /// effect tagged <see cref="ConLossTag"/>), once per level asked for. Returns the levels lost; -1 when only Constitution went.
+    /// </summary>
+    public int LoseLevels(Creature c, int levels)
+    {
+        if (c.IsDestroyed || levels <= 0) return 0;
+        int lost = 0;
+        for (int i = 0; i < levels; i++)
+        {
+            if (LoseLevel(c)) { lost++; continue; }
+            var k = EffectConstants.Of(_world);
+            var e = new Effect { Type = k["EFFECT_TYPE_ABILITY_DECREASE"], SubType = k.Supernatural, Creator = c.Id, Tag = ConLossTag, IgnoreImmunity = true };
+            e.Ints[0] = NwRules.AbilityCon;
+            e.Ints[1] = 2;
+            _world.System<EffectSystem>().Apply(e, k.Permanent, c, 0);
+            if (lost == 0) lost = -1;
+        }
+        return lost;
+    }
+
+    public const string ConLossTag = "OW_LEVELLOSS_CON";
+
     bool LoseLevel(Creature c)
     {
         int before = c.Experience;

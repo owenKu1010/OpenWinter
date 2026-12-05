@@ -99,6 +99,7 @@ public sealed partial class CreatureCombatRules
             for (int f = CombatK.FeatEpicSelfConcealment50; f >= CombatK.FeatEpicSelfConcealment10; f--)
                 if (Has(t, f)) { int n = (f - CombatK.FeatEpicSelfConcealment10 + 1) * 10; best = Math.Max(best, RI($"EPIC_SELF_CONCEALMENT_{n}", n)); break; }
         if (ForkAquatic.Conceals(_w, a.Target)) best = Math.Max(best, RI("INK_CLOUD_CONCEALMENT", 50));   // request 374
+        if (a.Target is Creature sandy) best = Math.Max(best, _w.System<ForkVortex>().Sand(sandy));   // a whirlpool's cloud of sand (request 424)
         if (a.TargetUnseen)
             best = Math.Max(best, HasEffect(a.Attacker, CombatK.EffectBlindness) || HasEffect(a.Attacker, CombatK.EffectDarkness)
                 ? RI("BLIND_MISS_CHANCE", 50) : RI("INVISIBILITY_CONCEALMENT_CHANCE", 50));
@@ -110,6 +111,8 @@ public sealed partial class CreatureCombatRules
         return Math.Clamp(best, 0, 100);
     }
 
+    public const string NaturalCritLocal = "OW_NATURAL_CRIT", NaturalCritMultLocal = "OW_NATURAL_CRITMULT";
+
     /// <summary>
     /// Threat range (baseitems CritThreat, plus as much again for Improved Critical and again for Keen: they stack in
     /// the original; +2 with Ki Critical on the weapon of choice) and multiplier (baseitems CritHitMult, +1 with
@@ -119,6 +122,9 @@ public sealed partial class CreatureCombatRules
     {
         var s = ForkWeaponEnds.Of(a, Stats(a.Weapon));
         var c = a.Attacker;
+        // Request 442: a creature's own weapon (creature weapon, bare hands) with a threat roll (OW_NATURAL_CRIT, 19 = 19-20) and multiplier (OW_NATURAL_CRITMULT) of its own.
+        if ((s.Creature || s.Unarmed) && c.Locals.Ints.GetValueOrDefault(NaturalCritLocal) is > 1 and var natural)
+            s = s with { CritThreat = Math.Max(s.CritThreat, 21 - Math.Min(natural, 20)), CritMult = Math.Max(s.CritMult, c.Locals.Ints.GetValueOrDefault(NaturalCritMultLocal)) };
         int range = s.CritThreat;
         bool keen = Props(a, a.Weapon).Any(p => p.Type == CombatK.IpKeen);
         // Tabletop: a keen arrow, bolt or bullet widens the shot's range as a keen weapon does (Psionic Keen Edge on ammunition).
@@ -140,6 +146,7 @@ public sealed partial class CreatureCombatRules
             if (Has(c, CombatK.FeatKiCritical)) range += RI("KI_CRITICAL_BONUS", 2);
             if (Has(c, CombatK.FeatIncreaseMultiplier)) mult += 1;
         }
+        range += ForkBonuses.ToCritThreat(_w, c);   // request 396: OW_Grant "CritThreat", added once whatever else widens it
         int threat = Math.Clamp(21 - range, 2, 20);
         if (c.Overrides is { } o)
         {

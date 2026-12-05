@@ -223,6 +223,7 @@ public static class WorldSnapshot
             WalkmeshBuilder.Rebuild(world, area);
             area.ResetPathfinder();
         }
+        else if (area.Locals.Strings.ContainsKey(Rules.ForkWater.PatchLocal) && Rules.ForkWater.Apply(area) > 0) area.ResetPathfinder();   // request 421: the module's own walkmesh
         DoorService.SyncWalkmesh(area);
     }
 

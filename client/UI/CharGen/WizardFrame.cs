@@ -12,6 +12,7 @@ public sealed class WizardFrame
 {
     public StepRail Rail = null!;
     public Label Caption = null!, Progress = null!, StepTitle = null!, StepHint = null!, ErrorText = null!, DescTitle = null!;
+    public HFlowContainer DescTags = null!;
     public Bar ProgressBar = null!;
     public VBoxContainer Content = null!, Side = null!, SummaryBox = null!;
     public PanelContainer ErrorPanel = null!, SummaryCard = null!, DescCard = null!;
@@ -147,6 +148,10 @@ public sealed class WizardFrame
         f._expand.AddThemeFontSizeOverride("font_size", Palette.FontSmall);
         f._expand.Toggled += on => { f._summaryHolder.Visible = !on; f._expand.Text = on ? "Restore" : "Expand description"; };
         titleRow.AddChild(f._expand);
+        f.DescTags = new HFlowContainer { Visible = false };
+        f.DescTags.AddThemeConstantOverride("h_separation", 6);
+        f.DescTags.AddThemeConstantOverride("v_separation", 4);
+        descBox.AddChild(f.DescTags);
         descBox.AddChild(new Divider { Color = Palette.AccentDim, Fade = Divider.FadeMode.End, CustomMinimumSize = new Vector2(0, 1) });
         f.Desc = new RichTextLabel { SizeFlagsVertical = Control.SizeFlags.ExpandFill, ScrollActive = true, FitContent = false, BbcodeEnabled = false };
         f.Desc.AddThemeFontOverride("normal_font", Fonts.Reading);
@@ -160,10 +165,32 @@ public sealed class WizardFrame
     public void SetDescription(string title, string text, Texture2D? icon)
     {
         DescTitle.Text = NwnText.Strip(title);
-        Desc.Text = NwnText.Strip(text);
+        var (tags, rest) = NwnText.LeadingTags(NwnText.Strip(text));
+        foreach (var c in DescTags.GetChildren()) { DescTags.RemoveChild(c); c.QueueFree(); }
+        foreach (var tag in tags) DescTags.AddChild(DescTag(tag));
+        DescTags.Visible = tags.Count > 0;
+        Desc.Text = rest;
         Desc.ScrollToLine(0);
         DescIcon.Texture = icon;
         DescIconFrame.Visible = icon != null;
+    }
+
+    /// <summary>A tag of the description ("基础职业", "进阶职业"): a small rounded chip in the kind's colour.</summary>
+    static Control DescTag(string text)
+    {
+        var c = text switch
+        {
+            "进阶职业" or "Prestige Class" => new Color("b48cf0"),
+            "基础职业" or "Base Class" => Palette.AccentBright,
+            "模版职业" or "模板职业" or "Template Class" => new Color("6cc4b8"),
+            _ => Palette.TextSecondary,
+        };
+        var p = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        p.AddThemeStyleboxOverride("panel", Styles.Box(c with { A = 0.12f }, 10, c with { A = 0.45f }, 1, 10, 3));
+        var l = Ui.Text(text, Ui.TextStyle.Caption, c, 13);
+        l.AddThemeFontOverride("font", Fonts.UiMedium);
+        p.AddChild(l);
+        return p;
     }
 
     /// <summary>

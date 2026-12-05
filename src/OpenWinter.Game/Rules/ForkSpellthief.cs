@@ -126,7 +126,7 @@ public static class ForkSpellthief
     {
         if (cls < 0 || cls != Class(w)) return false;
         if (!c.Equipment.TryGetValue(EquipSlot.Chest, out var armour)) return true;
-        int ac = CreatureRules.ArmourItemAC(w, armour);
+        int ac = ForkMithral.LighterAC(w, armour, CreatureRules.ArmourItemAC(w, armour));
         return ac <= 3;   // cloth and the game's light armours (armor.2da rows 0-3: up to studded leather and hide)
     }
 

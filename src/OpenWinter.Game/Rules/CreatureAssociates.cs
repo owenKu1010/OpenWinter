@@ -98,7 +98,7 @@ public static partial class CreatureRules
         if (name.Length > 0) summoned.Name = new LocString(name);
         summoned.Master = master.Id;
         summoned.AssociateType = associateType;
-        summoned.Faction = master.Faction;
+        summoned.Faction = w.Factions.FactionOf(master) ?? master.Faction;
         if (FamiliarStats.MasterOf(w, summoned) != null)
             summoned.CurrentHitPoints = summoned.MaxHitPoints = MaxHitPoints(w, summoned);
         if (!familiar) Combat.ForkStack.Empower(w, master, summoned);

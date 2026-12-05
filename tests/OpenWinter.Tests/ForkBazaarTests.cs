@@ -1,0 +1,94 @@
+using OpenWinter.Aurora.Formats;
+using System.Text.Json;
+using OpenWinter.Aurora.Resources;
+using OpenWinter.Game.Inventory;
+using OpenWinter.Game.Persistence;
+using OpenWinter.Game.Rules;
+using Xunit;
+
+namespace OpenWinter.Tests;
+
+/// <summary>Request 435: the bazaar store built from fork_bazaar.2da.</summary>
+public class ForkBazaarTests
+{
+    static ForkManeuversTests.Scene Setup()
+    {
+        var s = new ForkManeuversTests.Scene();
+        var source = new MemorySource("bazaar");
+        source.Set(ResKey.Of(ForkBazaar.Table, ResType.TwoDA), System.Text.Encoding.ASCII.GetBytes(
+            "2DA V2.0\r\n\r\n   ResRef Shelf Price Source Rules MinLevel\r\n" +
+            "0  @pouch SYSTEM 7 Test **** ****\r\n" +
+            "1  @holysymbol SYSTEM **** Test CLASSIC ****\r\n" +
+            "2  @unholy MATERIAL **** Test **** 99\r\n"));
+        s.W.Resources.AddFirst(source); s.W.Resources.ClearCaches();
+        return s;
+    }
+
+    static JsonElement View(ForkManeuversTests.Scene s) =>
+        JsonSerializer.SerializeToElement(s.W.Inventory.StoreView(ForkBazaar.Of(s.W)!, s.Pc));
+
+    [DataFact]
+    public void TheBazaarIsBuiltFromTheTableAndShowsWhatThePlayerMaySee()
+    {
+        using var s = Setup();
+        Assert.True(ForkBazaar.Available(s.W));
+        var store = ForkBazaar.Of(s.W)!;
+        Assert.Equal(ForkBazaar.StoreTag, store.Tag);
+        Assert.Equal(3, store.Inventory.Count);
+        var view = View(s);
+        Assert.True(view.GetProperty("bazaar").GetBoolean());
+        var items = view.GetProperty("items").EnumerateArray().ToList();
+        Assert.Single(items);                                       // classic-only and level-99 are not shown
+        Assert.Equal("SYSTEM", items[0].GetProperty("shelf").GetString());
+        Assert.Equal("Test", items[0].GetProperty("source").GetString());
+        Assert.Equal(7, items[0].GetProperty("price").GetInt32());   // the table's price for one
+        s.Classic();
+        Assert.Equal(2, View(s).GetProperty("items").GetArrayLength());
+    }
+
+    [DataFact]
+    public void ASwitchRowShowsOnlyWhileItsModuleIntegerIsOn()
+    {
+        using var s = new ForkManeuversTests.Scene();
+        var source = new MemorySource("bazaar switch");
+        source.Set(ResKey.Of(ForkBazaar.Table, ResType.TwoDA), System.Text.Encoding.ASCII.GetBytes(
+            "2DA V2.0\r\n\r\n   ResRef Shelf Price Source Rules MinLevel Switch\r\n" +
+            "0  @pouch SYSTEM 7 Test **** **** ****\r\n" +
+            "1  @unholy COMPONENT 9 Old **** **** PRC_MATERIAL_COMPONENTS\r\n"));
+        s.W.Resources.AddFirst(source); s.W.Resources.ClearCaches();
+        Assert.Single(View(s).GetProperty("items").EnumerateArray());
+        s.W.Module.Locals.Ints["PRC_MATERIAL_COMPONENTS"] = 1;
+        Assert.Equal(2, View(s).GetProperty("items").GetArrayLength());
+        s.W.Module.Locals.Ints["PRC_MATERIAL_COMPONENTS"] = 0;
+        Assert.Single(View(s).GetProperty("items").EnumerateArray());
+    }
+
+    [DataFact]
+    public void TheMaterialRuleDecidesWhoPaysAndTheBazaarShowsItsOwnShelf()
+    {
+        using var s = new ForkManeuversTests.Scene(false);
+        var source = new MemorySource("materialcomp");
+        source.Set(ResKey.Of("prc_spells", ResType.TwoDA), System.Text.Encoding.ASCII.GetBytes(
+            "2DA V2.0\r\n\r\n   Component1 Component2\r\n0  mc_x ****\r\n1  **** ****\r\n"));
+        s.W.Resources.AddFirst(source); s.W.Resources.ClearCaches();
+        Assert.Equal(ForkMaterials.Book, ForkMaterials.Mode(s.W));                        // the tabletop default
+        Assert.True(ForkMaterials.NoGold(s.W, 0));
+        Assert.False(ForkMaterials.NoGold(s.W, 1));                                       // no component in the row: gold stays
+        Assert.False(ForkMaterials.NoGold(s.W, 50));
+        Assert.True(ForkMaterials.Set(s.W, ForkMaterials.Gold));
+        Assert.False(ForkMaterials.NoGold(s.W, 0));
+        Assert.True(ForkMaterials.Set(s.W, ForkMaterials.Prc));
+        Assert.True(ForkMaterials.NoGold(s.W, 0));
+        Assert.False(ForkMaterials.Set(s.W, "nonsense"));
+        Assert.Equal(ForkMaterials.Prc, ForkMaterials.Mode(s.W));
+    }
+
+    [DataFact]
+    public void WithoutTheTableThereIsNoBazaar()
+    {
+        using var s = new ForkManeuversTests.Scene();
+        Assert.False(ForkBazaar.Available(s.W));
+        Assert.Null(ForkBazaar.Of(s.W));
+        Assert.False(ForkBazaar.Open(s.W, s.Pc));
+    }
+}

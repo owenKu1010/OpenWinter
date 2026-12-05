@@ -46,6 +46,7 @@ public static class ForkTerrain
         if (!w.Pnp(PnpRule.Environment)) return Terrain.None;
         foreach (var t in Triggers(area))
             if (Parse(t.Locals.Strings.GetValueOrDefault(TerrainLocal)) is { } marked && t.Contains(at)) return marked;
+        if (Parse(WorldObjects.AreaZones.Text(area, at, TerrainLocal)) is { } zoned) return zoned;   // request 430
         return Parse(area.Locals.Strings.GetValueOrDefault(TerrainLocal)) ?? Guess(w, area);
     }
 
@@ -66,7 +67,28 @@ public static class ForkTerrain
     /// <summary>How difficult the ground is at a place: 0 not, 1 a square costs 2, 2 a square costs 4. Always 0 under classic rules.</summary>
     public static int Difficulty(World w, Area area, Vector3 at)
     {
-        return w.Pnp(PnpRule.DifficultTerrain) ? Math.Clamp(Marked(area, at, DifficultLocal), 0, Heavy) : 0;
+        if (!w.Pnp(PnpRule.DifficultTerrain)) return 0;
+        int marked = Marked(area, at, DifficultLocal);
+        return marked != 0 ? Math.Clamp(marked, 0, Heavy) : Math.Clamp(TilesetGround(w, area).Difficult, 0, Heavy);   // 0 = nothing marked: the tileset's default
+    }
+
+    /// <summary>
+    /// What fork_terrain.2da says of the whole tileset of an area, in the optional columns Ground (the kind of difficult ground,
+    /// as <c>OW_GROUND_KIND</c>: Rubble) and Difficult (1 or 2, as <c>OW_DIFFICULT</c>): a cave tileset whose floor is all rubble.
+    /// Anything marked in the area or a trigger beats it. Empty or absent columns: nothing.
+    /// </summary>
+    public static (string Kind, int Difficult) TilesetGround(World w, Area area)
+    {
+        if (area.Tileset.Length == 0) return ("", 0);
+        var table = w.Resources.TwoDA(Table);
+        for (int r = 0; r < table.RowCount; r++)
+            if (table.Get(r, "Tileset").Equals(area.Tileset, StringComparison.OrdinalIgnoreCase)
+                && (table.GetInt(r, "Difficult") > 0 || table.Get(r, "Ground").Trim() is { Length: > 0 } g && g != "****"))
+            {
+                var kind = table.Get(r, "Ground").Trim();
+                return (kind == "****" ? "" : kind, table.GetInt(r, "Difficult"));
+            }
+        return ("", 0);
     }
 
     /// <summary>
@@ -83,6 +105,7 @@ public static class ForkTerrain
             high = Math.Max(high, here);
             low = Math.Min(low, here);
         }
+        WorldObjects.AreaZones.Mark(area, at, local, ref high, ref low);   // request 430: a zone marks like a trigger
         if (local == DifficultLocal)
             foreach (var p in Patches(area))
             {
@@ -214,6 +237,94 @@ public static class ForkTerrain
         var now = Patches(area);
         var left = id == 0 ? [] : now.Where(p => p.Id != id).ToArray();
         if (left.Length != now.Length) Write(area, left);
+        return now.Length - left.Length;
+    }
+
+    // ---- request 146: raising and lowering the ground (a ditch, a rampart) ----
+
+    /// <summary>
+    /// The area's string local the height changes are kept in (saved with the area): entries joined with ";", each
+    /// "id,c,x,y,radius,metres" or "id,r,x0,y0,x1,y1,metres"; where they overlap the heights add up. The ground there
+    /// (every walkmesh view) lies that many metres higher (or lower, negative) than its geometry; creatures, paths and the
+    /// standing height follow. Line of sight and cover are not changed by them.
+    /// </summary>
+    public const string HeightLocal = "OW_GROUND_HEIGHT";
+
+    public readonly record struct Rise(int Id, bool Round, float X0, float Y0, float X1, float Y1, float Metres)
+    {
+        public bool Contains(float x, float y) => Round ? (x - X0) * (x - X0) + (y - Y0) * (y - Y0) <= X1 * X1 : x >= X0 && x <= X1 && y >= Y0 && y <= Y1;
+
+        public override string ToString()
+        {
+            var inv = System.Globalization.CultureInfo.InvariantCulture;
+            return Round ? string.Create(inv, $"{Id},c,{X0:0.##},{Y0:0.##},{X1:0.##},{Metres:0.##}") : string.Create(inv, $"{Id},r,{X0:0.##},{Y0:0.##},{X1:0.##},{Y1:0.##},{Metres:0.##}");
+        }
+    }
+
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Area, Tuple<string, Rise[]>> RiseCache = new();
+
+    public static Rise[] Rises(Area area)
+    {
+        string text = area.Locals.Strings.GetValueOrDefault(HeightLocal) ?? "";
+        if (text.Length == 0) return [];
+        if (RiseCache.TryGetValue(area, out var had) && ReferenceEquals(had.Item1, text)) return had.Item2;
+        var inv = System.Globalization.CultureInfo.InvariantCulture;
+        var list = new List<Rise>();
+        foreach (string entry in text.Split(';', StringSplitOptions.RemoveEmptyEntries))
+        {
+            string[] f = entry.Split(',');
+            bool round = f.Length == 6 && f[1] == "c";
+            if (!round && !(f.Length == 7 && f[1] == "r")) continue;
+            if (!int.TryParse(f[0], out int id) || !float.TryParse(f[^1], System.Globalization.NumberStyles.Float, inv, out float metres)) continue;
+            var n = new float[4];
+            bool ok = true;
+            for (int i = 2; i < f.Length - 1; i++) ok &= float.TryParse(f[i], System.Globalization.NumberStyles.Float, inv, out n[i - 2]);
+            if (ok) list.Add(new Rise(id, round, n[0], n[1], n[2], n[3], metres));
+        }
+        var rises = list.ToArray();
+        RiseCache.AddOrUpdate(area, Tuple.Create(text, rises));
+        return rises;
+    }
+
+    /// <summary>How much higher (negative: lower) the ground at a point lies than its geometry.</summary>
+    public static float HeightChange(Area area, float x, float y)
+    {
+        float sum = 0;
+        foreach (var r in Rises(area)) if (r.Contains(x, y)) sum += r.Metres;
+        return sum;
+    }
+
+    static int AddRise(Area area, Rise r)
+    {
+        if (MathF.Abs(r.Metres) < 0.01f) return 0;
+        var now = Rises(area);
+        int id = now.Length == 0 ? 1 : now.Max(x => x.Id) + 1;
+        WriteRises(area, now.Append(r with { Id = id, Metres = Math.Clamp(r.Metres, -10f, 10f) }));
+        return id;
+    }
+
+    static void WriteRises(Area area, IEnumerable<Rise> rises)
+    {
+        string text = string.Join(';', rises.Select(p => p.ToString()));
+        if (text.Length == 0) area.Locals.Strings.Remove(HeightLocal); else area.Locals.Strings[HeightLocal] = text;
+        area.Locals.Touch(HeightLocal);
+        area.Walkmesh.HeightsChanged();
+    }
+
+    /// <summary>Raises (or lowers) the ground in a circle; the number to take it back with, 0 for nothing.</summary>
+    public static int RaiseGround(Area area, Vector2 centre, float radius, float metres) =>
+        radius > 0 ? AddRise(area, new Rise(0, true, centre.X, centre.Y, radius, 0, metres)) : 0;
+
+    /// <summary>Raises (or lowers) the ground in a rectangle between two corners.</summary>
+    public static int RaiseGround(Area area, Vector2 a, Vector2 b, float metres) =>
+        AddRise(area, new Rise(0, false, Math.Min(a.X, b.X), Math.Min(a.Y, b.Y), Math.Max(a.X, b.X), Math.Max(a.Y, b.Y), metres));
+
+    /// <summary>Levels the ground again (0: all height changes); how many went.</summary>
+    public static int LevelGround(Area area, int id)
+    {
+        var now = Rises(area);
+        var left = id == 0 ? [] : now.Where(p => p.Id != id).ToArray();
+        if (left.Length != now.Length) WriteRises(area, left);
         return now.Length - left.Length;
     }
 

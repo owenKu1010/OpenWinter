@@ -182,6 +182,12 @@ public sealed partial class CombatSystem
 
     void KnockProne(Creature by, Creature c) => ApplyEffect(MakeEffect("KNOCKDOWN", by), c, ProneSeconds);
 
+    /// <summary>A creature thrown down by another (a crush, request 409), unless it can't be knocked down.</summary>
+    public void Knockdown(Creature by, Creature c)
+    {
+        if (CanFall(c, by) && !HasKnockdown(c)) KnockProne(by, c);
+    }
+
     bool CanFall(Creature c, Creature by) => !CreatureRules.IsImmune(_world, c, NwRules.ImmunityKnockdown, by);
 
     /// <summary>
