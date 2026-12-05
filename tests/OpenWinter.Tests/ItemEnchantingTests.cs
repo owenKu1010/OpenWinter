@@ -309,7 +309,7 @@ public class ItemEnchantingTests
         var table = ConstructMaking.Table;
         Assert.Equal(table.Length, table.Select(k => k.Key).Distinct().Count());
         Assert.All(table, k => Assert.InRange(k.Blueprint.Length, 1, 16));
-        Assert.True(table.Length >= 45);
+        Assert.True(table.Length >= 50);
         Assert.Equal(3, ConstructMaking.Find("soulbreaker")!.Count);
         Assert.All(table.Where(k => k.Key.StartsWith("topiary")), k => Assert.True(k.NeedsBlueprint));
     }

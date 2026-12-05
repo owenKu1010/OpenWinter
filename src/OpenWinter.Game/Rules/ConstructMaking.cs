@@ -85,6 +85,14 @@ public static class ConstructMaking
         B("arbalester", "Arbalester", "zh_con_arbalest", 2500, 1250, 93, 7, ["arcaneeye", "mending"], [61], 14, 2000, 4),
         B("harrier", "Persistent harrier", "zh_con_harrier", 2500, 1250, 93, 7, ["arcaneeye", "mending"], [61], 14, 2000, 4),
         B("chest", "Treasure chest", "zh_con_chest", 2520, 1260, 93, 7, ["arcaneeye", "arcanelock", "mending"], [61], 14, 2000, 4),
+        // The books' spells that have no row in the 3R-to-game name list are left out (the maker is asked for the others); noted in 交接-K2.
+        B("ice", "Ice golem", "zh_con_ice", 60000, 32000, 2320, 10, ["wallofice", "coneofcold"], [61], 15),
+        B("tombstone", "Tombstone golem", "zh_con_tombstone", 135000, 70000, 5200, 14, ["antimagic", "geas", "slayliving", "symbolofstunning"], [63, 61], 17),
+        B("guardgoyle", "Guardgoyle", "zh_con_guardgoyl", 4000, 2500, 120, 7, ["alarm", "fly", "shout", "stoneshape"], [61, 63], 20),
+        B("helmedhorror", "Helmed horror", "zh_con_helmedhor", 75000, 39150, 3000, 15, ["fly", "limitedwish", "spellturning"], [25], 0, 5000 / 2, 7),
+        B("battlehorror", "Battle horror", "zh_con_battlehor", 150000, 76650, 6000, 18, ["fly", "dimensiondoor", "limitedwish", "magicmissile", "spellturning"], [25], 0, 8000 / 2, 7),
+        B("ballista", "Arcane ballista", "zh_con_ballista", 75000, 37000, 2960, 12, ["flameblade", "flamestrike"], [26], 18),
+        B("forcegolem", "Force golem", "zh_con_forcegolm", 50000, 29250, 2000, 12, ["animateobject", "lesserplanarbinding"], [25], 20),
     ];
 
     public static Kind? Find(string key) => Table.FirstOrDefault(k => k.Key == key);
