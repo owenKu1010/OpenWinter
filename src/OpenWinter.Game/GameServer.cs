@@ -1187,7 +1187,7 @@ public sealed partial class GameServer : IWorldOutput
     {
         // Script overrides (NWNX_Visibility) come first; a player always sees their own character.
         if (Visibility.Any && s.Creature != o && Visibility.Hidden(s.Creature?.Id ?? GameObject.InvalidId, s.IsDM, o.Id) is { } forced) return forced;
-        if (o is Door or Placeable) return !s.IsDM && Rules.ForkSecret.IsHidden(o);   // 接口 417 item 11: a secret door or object nobody found
+        if (o is Door or Placeable) return !s.IsDM && Rules.ForkHiddenThings.IsHidden(o);   // 接口 417 item 11: a secret door or object nobody found
         if (o is not Creature c) return false;
         if (c.SentAway) return !s.IsDM && s.Creature != o;   // sent away (ForkSendAway): only DMs and the player see it
         if (c.IsDMUndetectable) return !s.IsDM && c.DMOwner != s;
