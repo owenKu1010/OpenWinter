@@ -41,6 +41,20 @@ public class MithralTests
     }
 
     [DataFact]
+    public void MithralArmourAsksForTheProficiencyOfOneCategoryLighterAndTheCheckCutIsThreeInAll()
+    {
+        var (f, pc, w) = MinstrelEdgeTests.Setup(5, 0); using var _ = f;
+        foreach (int feat in new[] { 2, 3, 4 }) pc.Feats.Remove(feat);
+        pc.Feats.Add(4);                                                                        // medium armour proficiency only
+        var plate = Wear(w, pc, 8, false);
+        Assert.False(w.Inventory.HasProficiency(pc, plate));                                    // heavy armour: needs the heavy feat
+        var mith = Wear(w, pc, 8, true);
+        Assert.True(w.Inventory.HasProficiency(pc, mith));                                      // mithral heavy counts as medium (MIC: also for proficiency)
+        Assert.Equal(CreatureRules.ArmourItemAC(w, plate) >= 0 ? 3 : 0, ForkMithral.Check(w, mith, 6));   // full plate -6 becomes -3, the masterwork -1 already in it
+        Assert.Equal(2, ForkMithral.Check(w, mith, 5));                                          // chain mail -5 becomes -2
+    }
+
+    [DataFact]
     public void ClassicRulesIgnoreMithral()
     {
         var (f, pc, w) = MinstrelEdgeTests.Setup(5, 0, classic: true); using var _ = f;

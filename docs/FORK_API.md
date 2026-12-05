@@ -19,6 +19,7 @@
 
 | ApiLevel | 内容 |
 |---|---|
+| 98 | 需求 419 照原书核对（K2）：秘银护甲的熟练度也按轻一级算（重甲只需中甲熟练，中甲只需轻甲熟练；MIC「移动、擅长及其它限制」）；防具检定减值总共 −3 已含精制品的 −1（引擎本来就不另减，加测试）；重量仍减半；不采 RotW 的秘银表 |
 | 97 | 需求 467（灵能抗力独立于法术抗力，PnP）：生物整数／所穿物品整数 `OW_POWER_RESISTANCE`、表 `fork_powerres`（Feat Race Class MinLevel Value PerLevel）给灵能抗力；灵能力量（`psi_pow_` 脚本或 fork_psionics 的力量表里的）查灵能抗力，法术仍查法术抗力；「穿透灵能抗力」专长降灵能抗力，不再降法术抗力；函数 `OpenWinter.PowerResistance`；角色表多一个 `powerResistance`。经典规则不变 |
 | 96 | 需求 456 第 47 项：`fork_keepform` 加选填栏 `Spell`（身上有这个法术编号的效果就算符合，契灵哈詹提 19026）；`Revert` 列在 `Petrify` 为 1 时石化也落下、一轮后解除（原来只有变形） |
 | 92 | 需求 466 撤回：Family 与它的三处用法已还原（域法术只给单一法术，不连整组；防护阵营是 G11 资料问题）。另有：需求 456 第 27 项：OW_CastAs 多两个参数——豁免难度、效果持续秒数上限（旧写法不变）。第 24、28 项：掘地结束被推出地面可按距离受伤（变量 OW_BURROW_CRUSH）；脚本函数 OW_EffectSaveDC(效果) 读造出效果的施法的豁免难度（NWNX OpenWinter.EffectSaveDC）。 |
