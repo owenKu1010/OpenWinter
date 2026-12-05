@@ -1367,6 +1367,23 @@ public class ForkCombatApiTests
         Assert.Equal(4, classic.ByType[CombatK.DamageCold]);
     }
 
+    [DataFact]
+    public void TheMountRequestsPutTheCharacterOnAMountAndTakeItOff()
+    {
+        using var s = new Scene();
+        var mounts = s.W.System<ForkMountSystem>();
+        var horse = s.Spawn(1f, 0);
+        var stranger = s.Spawn(-1f, 0);
+        CreatureRules.CreatureSize(s.W, s.Pc); CreatureRules.CreatureSize(s.W, horse);
+        horse.Size = s.Pc.Size + 1;
+        OpenWinter.Game.Requests.ClientRequests.Handle(s.W, s.Pc, "mount", System.Text.Json.JsonSerializer.Serialize(new { target = stranger.Id, mount = horse.Id }));
+        Assert.Null(mounts.MountOf(stranger));                                                // not the player's own
+        OpenWinter.Game.Requests.ClientRequests.Handle(s.W, s.Pc, "mount", System.Text.Json.JsonSerializer.Serialize(new { target = s.Pc.Id, mount = horse.Id }));
+        Assert.Same(horse, mounts.MountOf(s.Pc));
+        OpenWinter.Game.Requests.ClientRequests.Handle(s.W, s.Pc, "dismount", System.Text.Json.JsonSerializer.Serialize(new { target = s.Pc.Id }));
+        Assert.Null(mounts.MountOf(s.Pc));
+    }
+
     // ------------------------------------------------------------------ 56: a mount of its own
 
     [DataFact]
