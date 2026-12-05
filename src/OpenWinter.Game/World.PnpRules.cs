@@ -50,6 +50,11 @@ public enum PnpRule
     Climb = 58,
     /// <summary>A form that makes the creature larger ruins the plain armor and clothes it wears (fork_form Gear ruin_if_bigger; request 365). 58 is Climb elsewhere.</summary>
     FormGearRuin = 59,
+    /// <summary>
+    /// A player with the Leadership feat may bring a cohort and followers by the leadership table (<see cref="Rules.ForkLeadership"/>; request 434).
+    /// Off unless chosen: its bit in <see cref="World.PnpOff2Variable"/> is set to play it (<see cref="World.PnpOptIn"/>).
+    /// </summary>
+    PartyLeadership = 60,
 }
 
 public sealed partial class World
@@ -105,7 +110,7 @@ public sealed partial class World
     /// A rule that is left out unless chosen: its bit says it is played, the other way round from the rest, so that a
     /// module or a save that never heard of it leaves it out.
     /// </summary>
-    public static bool PnpOptIn(PnpRule rule) => rule == PnpRule.ComponentPouch;
+    public static bool PnpOptIn(PnpRule rule) => rule is PnpRule.ComponentPouch or PnpRule.PartyLeadership;
 
     /// <summary>Whether the two words of bits leave that rule out; a number out of range is never left out.</summary>
     public static bool PnpLeftOut(int off, int off2, PnpRule rule) => PnpOptIn(rule) != ((int)rule switch
