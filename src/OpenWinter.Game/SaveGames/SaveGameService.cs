@@ -393,6 +393,7 @@ public static class SaveGameService
             NeutralClericsInflict = current.NeutralClericsInflict,
             PnpOffChoice = current.PnpOffChoice,
             PnpOff2Choice = current.PnpOff2Choice,
+            PnpOff3Choice = current.PnpOff3Choice,
             CharGenRoll = current.CharGenRoll,
         };
         var oldPersistence = current.System<PersistenceSystem>();

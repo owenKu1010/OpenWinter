@@ -1,6 +1,7 @@
 using System.Numerics;
 using OpenWinter.Game.Objects;
 using OpenWinter.Game.Rules;
+using OpenWinter.Game.Scripting;
 
 namespace OpenWinter.Game.Combat;
 
@@ -65,6 +66,7 @@ public sealed partial class CombatSystem
 
     bool BreathMay(OpenWinter.Aurora.Formats.TwoDA t, int row, Creature c)
     {
+        if (t.Get(row, "Local") is { Length: > 0 } own && own != "****") return c.Locals.Ints.GetValueOrDefault(own) != 0;   // request 440: a creature the content marked
         int race = t.GetInt(row, "Race", -1), feat = t.GetInt(row, "Feat", -1);
         if (race < 0 && feat < 0) return false;
         if (feat >= 0 && !CreatureRules.HasFeat(_world, c, feat, ignoreUses: true)) return false;
@@ -121,7 +123,7 @@ public sealed partial class CombatSystem
     /// rules, -4 dead or can't act, -5 still cooling down, -6 in a grapple and failed the Concentration check, -7 that type isn't listed,
     /// -8 too few Hit Dice.
     /// </summary>
-    public int Breath(Creature c, string label, GameObject? toward = null, int damageType = 0)
+    public int Breath(Creature c, string label, GameObject? toward = null, int damageType = 0, bool free = false)
     {
         if (!ForkClassRules.Pnp(_world)) return BreathClassic;
         var t = _world.Resources.TwoDA(BreathTable);
@@ -130,7 +132,7 @@ public sealed partial class CombatSystem
         for (int i = 0; i < t.RowCount && row < 0; i++)
             if (string.Equals(t.Get(i, "Label"), label, StringComparison.OrdinalIgnoreCase)) { listed = true; if (BreathMay(t, i, c)) row = i; }
         if (row < 0) return listed ? BreathNotAllowed : BreathNoRow;
-        if (c.Area == null || HitPoints.IsDead(c) || !CanAttack(c)) return BreathCannot;
+        if (c.Area == null || !free && (HitPoints.IsDead(c) || !CanAttack(c))) return BreathCannot;
         int hd = BreathHitDice(c);
         if (hd < t.GetInt(row, "MinHD", 0)) return BreathTooFewHd;
         var types = BreathTypes(t.Get(row, "DamageTypes"));
@@ -139,13 +141,14 @@ public sealed partial class CombatSystem
         int type = damageType != 0 ? damageType : c.Locals.Ints.GetValueOrDefault(BreathTypeLocal);
         if (!types.Contains(type)) type = types[0];
         string cool = BreathNextLocal + t.Get(row, "Label").ToLowerInvariant();
-        if (c.Locals.Floats.GetValueOrDefault(cool) > _world.Time) return BreathCooling;
-        if (GrappleBreath(c) == 0) return BreathGrappled;
+        if (!free && c.Locals.Floats.GetValueOrDefault(cool) > _world.Time) return BreathCooling;
+        if (!free && GrappleBreath(c) == 0) return BreathGrappled;
 
         float len = BreathLength(t, row, hd) * FeetToMeters;
-        bool cone = string.Equals(t.Get(row, "Shape"), "Cone", StringComparison.OrdinalIgnoreCase);
+        bool burst = string.Equals(t.Get(row, "Shape"), "Burst", StringComparison.OrdinalIgnoreCase);   // request 440: all round the user, LenMin feet
+        bool cone = burst || string.Equals(t.Get(row, "Shape"), "Cone", StringComparison.OrdinalIgnoreCase);
         float half = Math.Max(1, t.GetInt(row, "Width", 5)) * FeetToMeters / 2;
-        double arc = Math.Clamp(t.GetInt(row, "Arc", 90), 1, 360) * Math.PI / 180 / 2;
+        double arc = Math.Clamp(burst ? 360 : t.GetInt(row, "Arc", 90), 1, 360) * Math.PI / 180 / 2;
         var spot = new Vector2(c.Position.X, c.Position.Y);
         double angle = c.Facing * Math.PI / 180;
         var way = toward != null && toward != c ? new Vector2(toward.Position.X, toward.Position.Y) - spot : Vector2.Zero;
@@ -164,10 +167,10 @@ public sealed partial class CombatSystem
         int save = t.Get(row, "Save").ToLowerInvariant() switch { "fort" or "fortitude" => NwRules.SaveFort, "will" => NwRules.SaveWill, _ => NwRules.SaveReflex };
         int saveType = BreathSaveType(type);
         bool foesOnly = t.GetInt(row, "Foes", 0) != 0;
-        TurnEconomy.Note(_world, c, t.GetInt(row, "Action", TurnEconomy.Standard));
-        if (BreathDice(t.Get(row, "Cooldown")) is var (cn, cd) && cn > 0)
+        if (!free) TurnEconomy.Note(_world, c, t.GetInt(row, "Action", TurnEconomy.Standard));
+        if (!free && BreathDice(t.Get(row, "Cooldown")) is var (cn, cd) && cn > 0)
         {
-            c.Locals.Floats[cool] = (float)(_world.Time + Dice.Roll(cn, cd) * RoundSeconds);
+            c.Locals.Floats[cool] = (float)(_world.Time + (Dice.Roll(cn, cd) + t.GetInt(row, "CooldownPlus", 0)) * RoundSeconds);
             c.Locals.Touch(cool);
         }
         int hit = 0;
@@ -178,7 +181,7 @@ public sealed partial class CombatSystem
             if (foesOnly && friend) continue;
             var rel = new Vector2(foe.Position.X, foe.Position.Y) - spot;
             float along = Vector2.Dot(rel, dir);
-            if (along < -0.3f || along > len + 0.3f) continue;
+            if (!burst && (along < -0.3f || along > len + 0.3f)) continue;
             if (cone ? rel.Length() > len + 0.3f || rel.LengthSquared() > 0.01f && Math.Acos(Math.Clamp(along / rel.Length(), -1f, 1f)) > arc
                      : Math.Abs(dir.X * rel.Y - dir.Y * rel.X) > half + 0.3f) continue;
             if (!friend) BeginHostility(c, foe);
@@ -186,9 +189,43 @@ public sealed partial class CombatSystem
             int dealt = result == 2 ? 0 : BreathAdjusted(foe, damage, result != 0);
             if (dealt > 0) HitPoints.Damage(_world, foe, c.Id, new Dictionary<int, int> { [type] = dealt }, 0, combat: true);
             TellBoth(c, foe, $"Breath: {dealt} damage{(result == 1 ? " (saved)" : "")}.");
+            BreathThen(c, foe, t, row, dc);
             hit++;
         }
         return hit;
+    }
+
+    /// <summary>
+    /// Request 440, optional columns of a row: ThenSave (Fort, Will, Reflex), ThenDC (a number, or "Con" and the like: the target's own score in that
+    /// ability; empty: the breath's DC), ThenAbility (Str ... Cha) and ThenDamage (a number or dice): a creature in the breath that fails that save
+    /// takes that ability damage (the alchemical golem's fumes).
+    /// </summary>
+    void BreathThen(Creature c, Creature foe, OpenWinter.Aurora.Formats.TwoDA t, int row, int breathDc)
+    {
+        string save = t.Get(row, "ThenSave"), ability = t.Get(row, "ThenAbility"), effect = t.Get(row, "ThenEffect");
+        bool blind = string.Equals(effect, "Blind", StringComparison.OrdinalIgnoreCase);
+        if (save.Length == 0 || save == "****" || !blind && (ability.Length == 0 || ability == "****") || HitPoints.IsDead(foe)) return;
+        int which = Array.FindIndex(["Str", "Dex", "Con", "Int", "Wis", "Cha"], a => a.Equals(ability, StringComparison.OrdinalIgnoreCase));
+        if (which < 0 && !blind) return;
+        string dcText = t.Get(row, "ThenDC");
+        int dc = int.TryParse(dcText, out int fixedDc) ? fixedDc
+            : Array.FindIndex(["Str", "Dex", "Con", "Int", "Wis", "Cha"], a => a.Equals(dcText, StringComparison.OrdinalIgnoreCase)) is >= 0 and var own ? foe.Abilities[own] : breathDc;
+        int kind = save.ToLowerInvariant() switch { "fort" or "fortitude" => NwRules.SaveFort, "will" => NwRules.SaveWill, _ => NwRules.SaveReflex };
+        if (SavingThrow(foe, kind, dc, NwRules.SaveTypePoison, c) != 0) return;
+        string amountText = t.Get(row, "ThenDamage");
+        int amount = BreathDice(amountText) is var (n, die) ? Dice.Roll(n, die) : int.TryParse(amountText, out int flat) ? flat : 0;
+        if (amount <= 0) return;
+        var k = EffectConstants.Of(_world);
+        if (blind)
+        {
+            _world.System<EffectSystem>().Apply(new Effect { Type = k["EFFECT_TYPE_BLINDNESS"], SubType = k.Supernatural, Creator = c.Id, SpellId = -1 }, k.Temporary, foe, amount * RoundSeconds);
+            TellBoth(c, foe, $"Breath: blind for {amount} rounds.");
+            return;
+        }
+        var e = new Effect { Type = k["EFFECT_TYPE_ABILITY_DECREASE"], SubType = k.Supernatural, Creator = c.Id, SpellId = -1 };
+        e.Ints[0] = which; e.Ints[1] = amount; e.Ints[2] = 1;
+        _world.System<EffectSystem>().Apply(e, k.Permanent, foe, 0);
+        TellBoth(c, foe, $"Breath: {amount} {ability} damage.");
     }
 
     /// <summary>What a creature takes of a breath: half on a save, none with Evasion, half with Improved Evasion on a failed save.</summary>

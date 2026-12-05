@@ -25,11 +25,16 @@ public class ForkZoneTests
     sealed class Output : IWorldOutput
     {
         public readonly List<(string Kind, uint To)> Notes = new();
+        public readonly List<(string Kind, string Json)> Sent = new();
         public void Speak(GameObject speaker, string text, int volume) { }
         public void PlayAnimation(GameObject o, int animation, float speed, float duration) { }
         public void SendMessage(Creature pc, string text) { }
         public void FloatingText(Creature over, string text, bool toFaction) { }
-        public void Notify(string kind, GameObject? subject, object data, Creature? player = null) => Notes.Add((kind, player?.Id ?? 0));
+        public void Notify(string kind, GameObject? subject, object data, Creature? player = null)
+        {
+            Notes.Add((kind, player?.Id ?? 0));
+            Sent.Add((kind, System.Text.Json.JsonSerializer.Serialize(data)));
+        }
     }
 
     static (World W, Area Area) Make(bool data = false)
@@ -232,6 +237,65 @@ public class ForkZoneTests
         system.Step(2);
         Assert.Contains(("area-skybox", pc.Id), output.Notes);                    // the area's own back
         Assert.Contains(("area-fog", pc.Id), output.Notes);
+    }
+
+    [DataFact]
+    public void AZoneSetsItsOwnLightAndFogColoursAndDirectionsAndGivesTheAreasBack()
+    {
+        var (w, a) = Make(data: true);
+        var output = new Output();
+        w.Output = output;
+        var pc = Spawn(w, a, 10, 10);
+        pc.Player = new PlayerSession { Connection = new NullConnection(), PlayerName = "pc" };
+        int id = AreaZones.Create(w, a, new Vector2(20, 20), 5f, "");
+        AreaZones.SetInt(a, id, AreaZones.Ambient, 0x112233);
+        AreaZones.SetInt(a, id, AreaZones.SunFogColor, 0xFF0000);
+        AreaZones.SetString(a, id, AreaZones.SunDirection, "0,0,-1");
+        var system = new AreaZones(w);
+        system.Step(2);
+        Assert.DoesNotContain(output.Notes, n => n.Kind is "area-light-color" or "fog-color" or "area-light-direction");
+        AreaZones.SetOpen(w, a, id, true);
+        pc.Position = new Vector3(20, 20, 0);
+        system.Step(2);
+        var lights = output.Sent.Where(s => s.Kind == "area-light-color").ToList();
+        Assert.Equal(2, lights.Count);                                            // moon and sun ambient; no diffuse was set
+        Assert.All(lights, s => Assert.Contains($"\"color\":{0x112233}", s.Json));
+        Assert.Single(output.Sent, s => s.Kind == "fog-color" && s.Json.Contains($"\"color\":{0xFF0000}") && s.Json.Contains("\"fogType\":1"));
+        Assert.Single(output.Sent, s => s.Kind == "area-light-direction" && s.Json.Contains("\"type\":1") && s.Json.Contains("-1"));
+        output.Sent.Clear();
+        system.Step(2);
+        Assert.Empty(output.Sent.Where(s => s.Kind is "area-light-color" or "fog-color" or "area-light-direction"));   // told once
+        pc.Position = new Vector3(5, 5, 0);
+        system.Step(2);
+        Assert.Equal(2, output.Sent.Count(s => s.Kind == "area-light-color"));    // the area's own back
+        Assert.Contains(output.Sent, s => s.Kind == "fog-color");
+    }
+
+    [Fact]
+    public void TheClientsAreToldTheAreasEdgeWhenItAppearsAndGrows()
+    {
+        var (w, a) = Make();
+        var output = new Output();
+        w.Output = output;
+        var system = new AreaBounds(w);
+        system.Step(1);
+        Assert.DoesNotContain(output.Notes, n => n.Kind == "area-bounds");
+        AreaBounds.Set(a, new Vector2(20, 20), 10f);
+        system.Step(1);
+        Assert.Single(output.Sent, s => s.Kind == "area-bounds" && s.Json.Contains("\"radius\":10"));
+        system.Step(1);
+        Assert.Single(output.Sent, s => s.Kind == "area-bounds");                 // not again
+        AreaBounds.Set(a, new Vector2(20, 20), 10.2f);
+        system.Step(1);
+        Assert.Single(output.Sent, s => s.Kind == "area-bounds");                 // under half a metre
+        AreaBounds.Set(a, new Vector2(20, 20), 12f);
+        system.Step(1);
+        Assert.Equal(2, output.Sent.Count(s => s.Kind == "area-bounds"));
+        a.Locals.Strings[AreaBounds.LocalEdge] = "void";
+        Assert.Contains("OW_ZONE_EDGE", System.Text.Json.JsonSerializer.Serialize(AreaBounds.Data(a)));
+        AreaBounds.Set(a, default, 0);
+        system.Step(1);
+        Assert.Contains(output.Sent, s => s.Kind == "area-bounds" && s.Json.Contains("null"));
     }
 
     [Fact]

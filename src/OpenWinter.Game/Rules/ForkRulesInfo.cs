@@ -43,6 +43,8 @@ public sealed class ForkRulesInfo : IWorldSystem
         {
             classic = !Combat.ForkClassRules.Pnp(w),
             bazaar = Inventory.ForkBazaar.Available(w),
+            matmode = ForkMaterials.Mode(w),
+            canSetMatmode = ForkMaterials.CanSet(w, c),
             systems,
             templates,
             la = new { total = ForkTemplates.TotalLA(w, c), pnp = ForkLevelAdjustment.UsesPnp(w, c.Race) },

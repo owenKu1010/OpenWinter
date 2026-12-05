@@ -3,7 +3,7 @@ namespace OpenWinter.Game;
 /// <summary>
 /// A part of the tabletop (PnP) rules that can be left out by itself. The numbers are kept in settings, saved games and
 /// the module variable: never change one. A new one is a new line here, its use in the code, and a line in the
-/// client's options (OptionsView.PnpRules). Numbers 0–31 live in OW_PNP_OFF, 32–63 in OW_PNP_OFF2 (PnpRuleLimit).
+/// client's options (OptionsView.PnpRules). Numbers 0–31 live in OW_PNP_OFF, 32–63 in OW_PNP_OFF2, 64–95 in OW_PNP_OFF3 (PnpRuleLimit).
 /// </summary>
 public enum PnpRule
 {
@@ -64,7 +64,12 @@ public enum PnpRule
     KoboldRiteFast = 62,
     /// <summary>A class held to the druid's armour loses its divine spells and nature powers in metal armour and for 24 hours after (<see cref="Combat.ForkStack.ArmourForbidden"/>). F8, 63 (60 is PartyCarry, 61 PartyLeadership, 62 KoboldRiteFast on zh): 59 is FormGearRuin on zh-api; check before merging.</summary>
     DruidArmour = 63,
-    /// <summary>Not a book rule: henchmen, cohorts, familiars and summons no longer thin out a player's kill experience (the original divides it by players + associates/4). Off unless chosen. 65 (64 is LegendLocations on zh-api): past <see cref="World.PnpRuleLimit"/> here, so it does nothing until zh-api's third word OW_PNP_OFF3 (083b42d9, rules 64-95) is merged; then set it with World.PnpWith3, add it to the options page.</summary>
+    /// <summary>
+    /// A module's legendary locations (fork_legendloc.2da, area or trigger string OW_LEGEND_LOC) give their rewards (<see cref="Rules.ForkLegendLoc"/>; request 439). On unless left out.
+    /// 64: the first number in OW_PNP_OFF3 (63 is DruidArmour, F8, on zh).
+    /// </summary>
+    LegendLocations = 64,
+    /// <summary>Not a book rule: henchmen, cohorts, familiars and summons no longer thin out a player's kill experience (the original divides it by players + associates/4). Off unless chosen. 65: the second number in OW_PNP_OFF3 (64 is LegendLocations).</summary>
     PartyXpFull = 65,
 }
 
@@ -74,10 +79,12 @@ public sealed partial class World
     public const string PnpOffVariable = "OW_PNP_OFF";
     /// <summary>Module local int: a bit for each <see cref="PnpRule"/> 32–63 left out (bit 0 is rule 32).</summary>
     public const string PnpOff2Variable = "OW_PNP_OFF2";
+    /// <summary>Module local int: a bit for each <see cref="PnpRule"/> 64–95 left out (bit 0 is rule 64).</summary>
+    public const string PnpOff3Variable = "OW_PNP_OFF3";
     /// <summary>One more than the highest number a <see cref="PnpRule"/> may have.</summary>
-    public const int PnpRuleLimit = 64;
+    public const int PnpRuleLimit = 96;
 
-    int? _pnpOffChoice, _pnpOff2Choice;
+    int? _pnpOffChoice, _pnpOff2Choice, _pnpOff3Choice;
 
     /// <summary>
     /// The host's choice of what to leave out of rules 0–31 (a bit for each <see cref="PnpRule"/>); null follows the module's variable.
@@ -96,15 +103,25 @@ public sealed partial class World
         set { _pnpOff2Choice = value; ApplyPnpOff(); }
     }
 
+    /// <summary>The same for rules 64–95 (bit 0 is rule 64); null follows the module's variable, which an older save lacks (all on).</summary>
+    public int? PnpOff3Choice
+    {
+        get => _pnpOff3Choice;
+        set { _pnpOff3Choice = value; ApplyPnpOff(); }
+    }
+
     /// <summary>What is left out of rules 0–31 (a bit for each <see cref="PnpRule"/>).</summary>
     public int PnpOff => Module.Locals.Ints.GetValueOrDefault(PnpOffVariable);
 
     /// <summary>What is left out of rules 32–63 (bit 0 is rule 32).</summary>
     public int PnpOff2 => Module.Locals.Ints.GetValueOrDefault(PnpOff2Variable);
 
+    /// <summary>What is left out of rules 64–95 (bit 0 is rule 64).</summary>
+    public int PnpOff3 => Module.Locals.Ints.GetValueOrDefault(PnpOff3Variable);
+
     /// <summary>Whether that part of the tabletop rules is played: never under classic rules, nor while the part it belongs to is left out.</summary>
-    public bool Pnp(PnpRule rule) => !ClassicRules && !PnpLeftOut(PnpOff, PnpOff2, rule)
-        && (PnpParent(rule) is not { } whole || !PnpLeftOut(PnpOff, PnpOff2, whole));
+    public bool Pnp(PnpRule rule) => !ClassicRules && !PnpLeftOut(PnpOff, PnpOff2, rule, PnpOff3)
+        && (PnpParent(rule) is not { } whole || !PnpLeftOut(PnpOff, PnpOff2, whole, PnpOff3));
 
     /// <summary>The part a single piece belongs to; null for a part by itself.</summary>
     public static PnpRule? PnpParent(PnpRule rule) => rule switch
@@ -124,10 +141,11 @@ public sealed partial class World
     public static bool PnpOptIn(PnpRule rule) => rule is PnpRule.ComponentPouch or PnpRule.PartyCarry or PnpRule.PartyLeadership or PnpRule.KoboldRiteFast or PnpRule.PartyXpFull;
 
     /// <summary>Whether the two words of bits leave that rule out; a number out of range is never left out.</summary>
-    public static bool PnpLeftOut(int off, int off2, PnpRule rule) => PnpOptIn(rule) != ((int)rule switch
+    public static bool PnpLeftOut(int off, int off2, PnpRule rule, int off3 = 0) => PnpOptIn(rule) != ((int)rule switch
     {
         >= 0 and < 32 and var n => (off & (1 << n)) != 0,
-        >= 32 and < PnpRuleLimit and var n => (off2 & (1 << (n - 32))) != 0,
+        >= 32 and < 64 and var n => (off2 & (1 << (n - 32))) != 0,
+        >= 64 and < PnpRuleLimit and var n => (off3 & (1 << (n - 64))) != 0,
         _ => false,
     });
 
@@ -137,14 +155,28 @@ public sealed partial class World
         int n = (int)rule;
         if (PnpOptIn(rule)) leftOut = !leftOut;   // its bit says it is played
         if (n is >= 0 and < 32) return (leftOut ? off | 1 << n : off & ~(1 << n), off2);
-        if (n is >= 32 and < PnpRuleLimit) return (off, leftOut ? off2 | 1 << (n - 32) : off2 & ~(1 << (n - 32)));
+        if (n is >= 32 and < 64) return (off, leftOut ? off2 | 1 << (n - 32) : off2 & ~(1 << (n - 32)));
         return (off, off2);
+    }
+
+    /// <summary>The three words of bits with that rule left out or played (<see cref="PnpWith"/> for rules 64–95 too).</summary>
+    public static (int Off, int Off2, int Off3) PnpWith3(int off, int off2, int off3, PnpRule rule, bool leftOut)
+    {
+        int n = (int)rule;
+        if (n is >= 64 and < PnpRuleLimit)
+        {
+            if (PnpOptIn(rule)) leftOut = !leftOut;
+            return (off, off2, leftOut ? off3 | 1 << (n - 64) : off3 & ~(1 << (n - 64)));
+        }
+        var (a, b) = PnpWith(off, off2, rule, leftOut);
+        return (a, b, off3);
     }
 
     void ApplyPnpOff()
     {
         Apply(_pnpOffChoice, PnpOffVariable);
         Apply(_pnpOff2Choice, PnpOff2Variable);
+        Apply(_pnpOff3Choice, PnpOff3Variable);
 
         void Apply(int? choice, string name)
         {

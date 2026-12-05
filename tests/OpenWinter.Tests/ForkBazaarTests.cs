@@ -3,6 +3,7 @@ using System.Text.Json;
 using OpenWinter.Aurora.Resources;
 using OpenWinter.Game.Inventory;
 using OpenWinter.Game.Persistence;
+using OpenWinter.Game.Rules;
 using Xunit;
 
 namespace OpenWinter.Tests;
@@ -43,6 +44,43 @@ public class ForkBazaarTests
         Assert.Equal(7, items[0].GetProperty("price").GetInt32());   // the table's price for one
         s.Classic();
         Assert.Equal(2, View(s).GetProperty("items").GetArrayLength());
+    }
+
+    [DataFact]
+    public void ASwitchRowShowsOnlyWhileItsModuleIntegerIsOn()
+    {
+        using var s = new ForkManeuversTests.Scene();
+        var source = new MemorySource("bazaar switch");
+        source.Set(ResKey.Of(ForkBazaar.Table, ResType.TwoDA), System.Text.Encoding.ASCII.GetBytes(
+            "2DA V2.0\r\n\r\n   ResRef Shelf Price Source Rules MinLevel Switch\r\n" +
+            "0  @pouch SYSTEM 7 Test **** **** ****\r\n" +
+            "1  @unholy COMPONENT 9 Old **** **** PRC_MATERIAL_COMPONENTS\r\n"));
+        s.W.Resources.AddFirst(source); s.W.Resources.ClearCaches();
+        Assert.Single(View(s).GetProperty("items").EnumerateArray());
+        s.W.Module.Locals.Ints["PRC_MATERIAL_COMPONENTS"] = 1;
+        Assert.Equal(2, View(s).GetProperty("items").GetArrayLength());
+        s.W.Module.Locals.Ints["PRC_MATERIAL_COMPONENTS"] = 0;
+        Assert.Single(View(s).GetProperty("items").EnumerateArray());
+    }
+
+    [DataFact]
+    public void TheMaterialRuleDecidesWhoPaysAndTheBazaarShowsItsOwnShelf()
+    {
+        using var s = new ForkManeuversTests.Scene(false);
+        var source = new MemorySource("materialcomp");
+        source.Set(ResKey.Of("prc_spells", ResType.TwoDA), System.Text.Encoding.ASCII.GetBytes(
+            "2DA V2.0\r\n\r\n   Component1 Component2\r\n0  mc_x ****\r\n1  **** ****\r\n"));
+        s.W.Resources.AddFirst(source); s.W.Resources.ClearCaches();
+        Assert.Equal(ForkMaterials.Book, ForkMaterials.Mode(s.W));                        // the tabletop default
+        Assert.True(ForkMaterials.NoGold(s.W, 0));
+        Assert.False(ForkMaterials.NoGold(s.W, 1));                                       // no component in the row: gold stays
+        Assert.False(ForkMaterials.NoGold(s.W, 50));
+        Assert.True(ForkMaterials.Set(s.W, ForkMaterials.Gold));
+        Assert.False(ForkMaterials.NoGold(s.W, 0));
+        Assert.True(ForkMaterials.Set(s.W, ForkMaterials.Prc));
+        Assert.True(ForkMaterials.NoGold(s.W, 0));
+        Assert.False(ForkMaterials.Set(s.W, "nonsense"));
+        Assert.Equal(ForkMaterials.Prc, ForkMaterials.Mode(s.W));
     }
 
     [DataFact]

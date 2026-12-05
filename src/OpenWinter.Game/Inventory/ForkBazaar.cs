@@ -13,14 +13,14 @@ namespace OpenWinter.Game.Inventory;
 /// fork_bazaar.2da: ResRef (a blueprint, or an engine generator: @focus every row of fork_focus, @focus:Label one row, @pouch the
 /// component pouch, @holysymbol, @unholy, @nature), Shelf (SYSTEM, WEAPON, ARMOR, MATERIAL, COMPONENT, SCROLL, EPIC, MISC), Price (**** the
 /// item's own value, else gold for one), Source (a short name for the line that added it), Rules (**** both, PNP or CLASSIC: on sale
-/// under that rule set only), MinLevel (**** none; the buyer's character level before it is shown).
+/// under that rule set only), MinLevel (**** none; the buyer's character level before it is shown), Switch (optional; **** or missing: always; else a module integer's name, request 443: on sale only while it is not 0; or matmode:book, matmode:gold, matmode:prc: on sale only under that material rule, see ForkMaterials).
 /// </para>
 /// <para>PRC8's shops prc_magiccraft (MATERIAL), prc_scrolls (SCROLL) and prc_epicspells (EPIC) are folded in; the epic books are shown only to a caster of level 21 or more.</para>
 /// </summary>
 public static class ForkBazaar
 {
     public const string Table = "fork_bazaar", StoreTag = "ow_bazaar";
-    public const string ShelfLocal = "OW_BAZAAR_SHELF", SourceLocal = "OW_BAZAAR_SOURCE", RulesLocal = "OW_BAZAAR_RULES", MinLevelLocal = "OW_BAZAAR_MINLEVEL";
+    public const string ShelfLocal = "OW_BAZAAR_SHELF", SourceLocal = "OW_BAZAAR_SOURCE", RulesLocal = "OW_BAZAAR_RULES", MinLevelLocal = "OW_BAZAAR_MINLEVEL", SwitchLocal = "OW_BAZAAR_SWITCH";
     public const string EpicShelf = "EPIC";
     static readonly (string ResRef, string Shelf, string Source)[] Prc =
     {
@@ -55,7 +55,7 @@ public static class ForkBazaar
     static void Fill(World w, Store store)
     {
         var inv = w.System<InventorySystem>();
-        void Put(Item item, string shelf, string source, int price, string rules, int minLevel)
+        void Put(Item item, string shelf, string source, int price, string rules, int minLevel, string sw = "")
         {
             w.Register(item);
             item.Infinite = true;
@@ -63,6 +63,7 @@ public static class ForkBazaar
             item.Locals.Strings[SourceLocal] = source;
             if (rules.Length > 0) item.Locals.Strings[RulesLocal] = rules;
             if (minLevel > 0) item.Locals.Ints[MinLevelLocal] = minLevel;
+            if (sw.Length > 0) item.Locals.Strings[SwitchLocal] = sw;
             if (price >= 0) item.AddCost = price - (int)inv.Rules.UnitValue(item, true);
             if (inv.MoveTo(item, store, force: true) == null) w.Destroy(item);
         }
@@ -73,7 +74,8 @@ public static class ForkBazaar
             string rules = Clean(t.Get(r, "Rules")).ToUpperInvariant();
             if (resref.Length == 0 || resref == "****") continue;
             int price = t.GetInt(r, "Price", -1), min = t.GetInt(r, "MinLevel", 0);
-            foreach (var item in Make(w, resref)) Put(item, shelf.Length == 0 ? "MISC" : shelf.ToUpperInvariant(), source, price, rules, min);
+            string sw = t.ColumnIndex("Switch") >= 0 ? Clean(t.Get(r, "Switch")) : "";
+            foreach (var item in Make(w, resref)) Put(item, shelf.Length == 0 ? "MISC" : shelf.ToUpperInvariant(), source, price, rules, min, sw);
         }
         foreach (var (resref, shelf, source) in Prc)
         {
@@ -129,6 +131,9 @@ public static class ForkBazaar
         bool pnp = Combat.ForkClassRules.Pnp(w);
         if (rules == "PNP" && !pnp || rules == "CLASSIC" && pnp) return true;
         if (item.Locals.Ints.GetValueOrDefault(MinLevelLocal) is > 0 and var min && pc.TotalLevel < min) return true;
+        if (item.Locals.Strings.GetValueOrDefault(SwitchLocal) is { Length: > 0 } sw
+            && (sw.StartsWith("matmode:", StringComparison.OrdinalIgnoreCase) ? !ForkMaterials.Mode(w).Equals(sw[8..].Trim(), StringComparison.OrdinalIgnoreCase)
+                : w.Module.Locals.Ints.GetValueOrDefault(sw) == 0)) return true;
         return item.Locals.Strings.GetValueOrDefault(ShelfLocal) == EpicShelf && !EpicCaster(w, pc);
     }
 

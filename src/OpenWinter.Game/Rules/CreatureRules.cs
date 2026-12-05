@@ -112,6 +112,8 @@ public static partial class CreatureRules
                 Ready = !s.Has("SpellFlags") || (s.GetInt("SpellFlags") & 1) != 0,
             });
 
+        ForkGrisgol.Prepare(w, c);                                       // request 438
+
         var classes = t.GetList("ClassList");
         for (int ci = 0; ci < classes.Count && ci < c.Classes.Count; ci++)
         {
@@ -588,6 +590,7 @@ public static partial class CreatureRules
             case NwRules.SaveTypeTrap:
                 if (Has(NwRules.FeatDeneirsEye)) b += R("DENEIRS_EYE_SAVE_BONUS", 2);
                 if (save == NwRules.SaveReflex) b += Combat.ForkRogueClassRules.TrapSave(w, c) + ForkClassCounts.TrapSense(w, c);
+                b += Progression.ForkVariantEffects.TrapGuard(w, c);      // DS-06: every save against a trap
                 break;
         }
         return b;
