@@ -5938,3 +5938,13 @@ Another metamagic rod is ready; use one at a time.	已有一支超魔权杖待�
 The rod is ready: your next spell takes its metamagic.	权杖已就绪：你的下一个法术会套上它的超魔
 Crafting	制作
 Crafting skills (hub)	制作技能（陷阱等）
+Make a potion, scroll or wand	制作药水、卷轴或魔杖
+You have no spell ready to put in an item.	你没有准备好的法术可放进物品。
+What to make	要做什么
+You carry no blank potion, scroll or wand.	你身上没有空白的药水、卷轴或魔杖。
+Pick a spell on the left.	在左边选一个法术。
+The spell you pick is used up from those you have ready, as if you had cast it.	选的法术会像施放过一样，从你准备好的法术里用掉。
+You can't cast this spell.	你不能施放这个法术。
+You need a blank item of that kind.	你需要这种空白物品。
+A spell the item needs isn't at hand.	物品需要的法术没有准备好。
+This spell can't be put into that item.	这个法术不能放进那件物品。

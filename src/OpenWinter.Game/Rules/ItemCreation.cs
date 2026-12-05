@@ -76,13 +76,19 @@ public static class ItemCreation
             foreach (var why in plan.Problems) w.Output?.SendMessage(maker, why);
             return true;
         }
-        int row = SpellRow(w, info.SpellId, plan.CasterLevel);
+        return Complete(w, maker, kind, info.SpellId, info.ClassType, info.CasterLevel, plan, blank);
+    }
+
+    /// <summary>The making itself, once the plan has no problems: the item (or its work) comes into being, the price is paid, the blank is used up.</summary>
+    static bool Complete(World w, Creature maker, CraftKind kind, int spellId, int classType, int casterLevel, Plan plan, Item blank)
+    {
+        int row = SpellRow(w, spellId, plan.CasterLevel);
         if (row < 0) { w.Output?.SendMessage(maker, "This spell can't be put into that item."); return true; }
         string resref = kind switch { CraftKind.Potion => PotionBlueprint, CraftKind.Scroll => ScrollBlueprint, _ => WandBlueprint };
         int charges = 0;
         if (kind == CraftKind.Wand)
         {
-            int classLevels = info.ClassType is >= 0 and < 255 ? CreatureRules.ClassLevel(maker, info.ClassType) : 0;
+            int classLevels = classType is >= 0 and < 255 ? CreatureRules.ClassLevel(maker, classType) : 0;
             charges = ItemCrafting.WandCharges(ItemCrafting.Current(w), classLevels, w.System<Combat.CombatSystem>().Dice.Roll(20));
         }
         if (plan.Quote.Days > 0)
@@ -90,7 +96,7 @@ public static class ItemCreation
             // the work takes days; its first day is this cast
             w.System<ItemCreationJobs>().Add(new ItemCreationJobs.Job
             {
-                Maker = maker.Id, Spell = info.SpellId, SpellRow = row, Kind = (int)kind, CasterLevel = plan.CasterLevel, Charges = charges,
+                Maker = maker.Id, Spell = spellId, SpellRow = row, Kind = (int)kind, CasterLevel = plan.CasterLevel, Charges = charges,
                 Days = plan.Quote.Days, Done = 1, StartMs = w.Clock.TotalMs, Resref = resref,
             });
         }
@@ -105,10 +111,57 @@ public static class ItemCreation
         if (plan.Quote.Gold > 0) w.Inventory.ChangeGold(maker, -plan.Quote.Gold);
         if (plan.Quote.Xp > 0) CreatureRules.SetXP(w, maker, maker.Experience - plan.Quote.Xp);
         if (blank.StackSize > 1) blank.StackSize--; else w.Inventory.DestroyItem(blank);
-        Report(w, maker, info.SpellId, plan, true);
+        Report(w, maker, spellId, plan, true);
         w.Output?.SendMessage(maker, plan.Quote.Days > 0
             ? $"Item work begun: {plan.Quote.Gold} gold, {plan.Quote.Xp} experience; it takes {plan.Quote.Days} days."
             : $"Item created: {plan.Quote.Gold} gold, {plan.Quote.Xp} experience.");
+        return true;
+    }
+
+    /// <summary>The class the maker casts a spell as (the one that has it at the lowest level, the higher class level on a tie) and her caster level in it; (-1, 0) when none.</summary>
+    public static (int Class, int CasterLevel) ClassFor(World w, Creature maker, int spell)
+    {
+        int best = -1, bestLevel = int.MaxValue, bestCl = 0;
+        foreach (var c in maker.Classes)
+        {
+            if (!CreatureRules.IsSpellCaster(w, c.Class)) continue;
+            int level = CreatureRules.SpellLevelForClass(w, c.Class, spell);
+            if (level < 0) continue;
+            int cl = CreatureRules.CasterLevel(w, maker, c.Class);
+            if (level < bestLevel || (level == bestLevel && cl > bestCl)) { best = c.Class; bestLevel = level; bestCl = cl; }
+        }
+        return (best, bestCl);
+    }
+
+    /// <summary>The blank the maker carries for this kind, or null.</summary>
+    public static Item? BlankFor(World w, Creature maker, CraftKind kind)
+    {
+        int baseItem = kind switch { CraftKind.Potion => BlankPotion, CraftKind.Scroll => BlankScroll, _ => BlankWand };
+        return w.Inventory.AllItems(maker).FirstOrDefault(i => i.BaseItem == baseItem);
+    }
+
+    /// <summary>The page's quote: the same plan as casting the spell at a blank, plus the reason when she carries no blank.</summary>
+    public static Plan EvaluateChosen(World w, Creature maker, CraftKind kind, int spell)
+    {
+        var (cls, cl) = ClassFor(w, maker, spell);
+        var plan = Evaluate(w, maker, kind, spell, cls, cl);
+        if (cls < 0) plan.Problems.Add("You can't cast this spell.");
+        else if (SpellRow(w, spell, plan.CasterLevel) < 0) plan.Problems.Add("This spell can't be put into that item.");
+        if (BlankFor(w, maker, kind) == null) plan.Problems.Add("You need a blank item of that kind.");
+        if (!w.System<ItemCreationJobs>().CanCast(maker, spell)) plan.Problems.Add("A spell the item needs isn't at hand.");
+        return plan;
+    }
+
+    /// <summary>The page's start: the same as casting the spell at a blank (the spell is spent from the prepared ones).</summary>
+    public static bool BeginChosen(World w, Creature maker, CraftKind kind, int spell)
+    {
+        var plan = EvaluateChosen(w, maker, kind, spell);
+        if (plan.Problems.Count > 0) { foreach (var why in plan.Problems) w.Output?.SendMessage(maker, why); return false; }
+        var blank = BlankFor(w, maker, kind)!;
+        var (cls, cl) = ClassFor(w, maker, spell);
+        if (!w.System<ItemCreationJobs>().CastDay(maker, spell.ToString())) { w.Output?.SendMessage(maker, "A spell the item needs isn't at hand."); return false; }
+        Report(w, maker, spell, plan, false);
+        Complete(w, maker, kind, spell, cls, cl, plan, blank);
         return true;
     }
 

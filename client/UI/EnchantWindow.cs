@@ -27,7 +27,10 @@ public partial class EnchantWindow : Control
     OptionButton? _sub, _cost, _param;
     string _typeName = "";
     string _filter = "";
-    string _mode = "item";   // item | staff | construct
+    string _mode = "item";   // item | staff | construct | charm (a potion, scroll or wand)
+    string _charmKind = "Potion";
+    (int Spell, string Name, int Level)? _charmSpell;
+    string[] _blanks = [];
     readonly List<(int Spell, string Name, int Level, bool Half)> _picks = new();
     List<(int Spell, string Name, int Level)> _spells = new();
 
@@ -67,6 +70,7 @@ public partial class EnchantWindow : Control
             case "enchant-type": using (var d = JsonDocument.Parse(m.Json)) ShowType(d.RootElement); break;
             case "enchant-quote": _quote = JsonDocument.Parse(m.Json).RootElement.Clone(); BuildRight(); break;
             case "staff-open": using (var d = JsonDocument.Parse(m.Json)) ShowStaff(d.RootElement); break;
+            case "charm-open": using (var d = JsonDocument.Parse(m.Json)) ShowCharm(d.RootElement); break;
             case "construct-open": using (var d = JsonDocument.Parse(m.Json)) ShowConstructs(d.RootElement); break;
             case "enchant-started": Visible = false; break;
         }
@@ -117,6 +121,7 @@ public partial class EnchantWindow : Control
         _mode = "item";
         Frame(UiLanguage.T("Choose an item"));
         _left.AddChild(Ui.Button(UiLanguage.T("Crafting skills (hub)"), () => { Visible = false; Session.Request("craft"); }));
+        _left.AddChild(Ui.Button(UiLanguage.T("Make a potion, scroll or wand"), () => Session.Request("charm-open")));
         _left.AddChild(Ui.Button(UiLanguage.T("Make a staff"), () => Session.Request("staff-open")));
         _left.AddChild(Ui.Button(UiLanguage.T("Make a construct"), () => Session.Request("construct-open")));
         _left.AddChild(Ui.Button(UiLanguage.T("Make a rod"), () => Session.Request("rod-open")));
@@ -263,11 +268,12 @@ public partial class EnchantWindow : Control
     {
         if (_mode == "construct") return;
         if (_mode == "item" && _item == 0) return;
+        if (_mode == "charm" && _charmSpell == null) { foreach (var c in _right.GetChildren()) c.QueueFree(); _right.AddChild(Ui.Section(UiLanguage.T("Order"))); _right.AddChild(Ui.Text(UiLanguage.T("Choose abilities to see the cost."), Ui.TextStyle.Caption, Palette.TextSecondary)); return; }
         foreach (var c in _right.GetChildren()) c.QueueFree();
         _right.AddChild(Ui.Section(UiLanguage.T("Order")));
-        _right.AddChild(Ui.Text(_mode == "staff" ? UiLanguage.T("Staff") : _itemName, Ui.TextStyle.Strong, Palette.AccentBright));
+        _right.AddChild(Ui.Text(_mode == "staff" ? UiLanguage.T("Staff") : _mode == "charm" ? $"{KindLabel(_charmKind)}: {_charmSpell?.Name}" : _itemName, Ui.TextStyle.Strong, Palette.AccentBright));
         foreach (var h in _mode == "staff" ? [] : _have) _right.AddChild(Ui.Text(h, Ui.TextStyle.Caption, Palette.TextMuted));
-        if (_quote is not { } q || (_mode == "item" ? _chosen.Count == 0 : _picks.Count == 0))
+        if (_quote is not { } q || (_mode == "item" ? _chosen.Count == 0 : _mode == "charm" ? false : _picks.Count == 0))
         {
             _right.AddChild(Ui.Text(UiLanguage.T("Choose abilities to see the cost."), Ui.TextStyle.Caption, Palette.TextSecondary));
             return;
@@ -294,11 +300,71 @@ public partial class EnchantWindow : Control
         }
         var start = Ui.Primary(UiLanguage.T("Start work"), () =>
         {
-            if (_mode == "staff") Session.Request("staff-start", new { picks = PickWire() });
+            if (_mode == "charm") Session.Request("charm-start", new { kind = _charmKind, spell = _charmSpell!.Value.Spell });
+            else if (_mode == "staff") Session.Request("staff-start", new { picks = PickWire() });
             else Session.Request("enchant-start", new { item = _item, props = _chosen.Select(c => c.Wire).ToArray() });
         });
         start.Disabled = problems.Count > 0;
         _right.AddChild(start);
+    }
+
+    // ------------------------------------------------------------------ a potion, scroll or wand
+
+    static string KindLabel(string kind) => kind switch { "Potion" => UiLanguage.T("Potion"), "Scroll" => UiLanguage.T("Scroll"), "Wand" => UiLanguage.T("Wand"), _ => kind };
+
+    void ShowCharm(JsonElement d)
+    {
+        _mode = "charm"; _item = 0; _quote = null; _charmSpell = null;
+        _spells = d.GetProperty("spells").EnumerateArray().Select(x => (x.GetProperty("spell").GetInt32(), x.GetProperty("name").GetString() ?? "", x.GetProperty("level").GetInt32())).ToList();
+        _blanks = d.GetProperty("blanks").EnumerateArray().Select(x => x.GetString() ?? "").ToArray();
+        if (!_blanks.Contains(_charmKind) && _blanks.Length > 0) _charmKind = _blanks[0];
+        Frame(UiLanguage.T("Make a potion, scroll or wand"));
+        _left.AddChild(Ui.Button(UiLanguage.T("Back"), () => Session.Request("enchant-pick")));
+        var search = new LineEdit { PlaceholderText = UiLanguage.T("Search spells"), ClearButtonEnabled = true };
+        _left.AddChild(search);
+        var box = Ui.VBox(Palette.Space1);
+        _left.AddChild(box);
+        void Fill()
+        {
+            foreach (var c in box.GetChildren()) c.QueueFree();
+            if (_spells.Count == 0) box.AddChild(Ui.Text(UiLanguage.T("You have no spell ready to put in an item."), Ui.TextStyle.Caption, Palette.TextSecondary));
+            foreach (var sp in _spells.Where(x => search.Text.Length == 0 || x.Name.Contains(search.Text, StringComparison.OrdinalIgnoreCase)))
+            {
+                var spell = sp;
+                var b = Ui.Button($"{spell.Level}  {spell.Name}", () => { _charmSpell = spell; BuildCharmMiddle(); RequestCharmQuote(); });
+                b.Alignment = HorizontalAlignment.Left;
+                b.ClipText = true;
+                box.AddChild(b);
+            }
+        }
+        search.TextChanged += _ => Fill();
+        Fill();
+        BuildCharmMiddle();
+        BuildRight();
+    }
+
+    void BuildCharmMiddle()
+    {
+        foreach (var c in _middle.GetChildren()) c.QueueFree();
+        _middle.AddChild(Ui.Section(UiLanguage.T("What to make")));
+        var kinds = Ui.HBox(Palette.Space2);
+        foreach (var k in new[] { "Potion", "Scroll", "Wand" })
+        {
+            string kind = k;
+            var b = _charmKind == kind ? Ui.Primary(KindLabel(kind), () => { }) : Ui.Button(KindLabel(kind), () => { _charmKind = kind; BuildCharmMiddle(); RequestCharmQuote(); });
+            b.Disabled = !_blanks.Contains(kind);
+            kinds.AddChild(b);
+        }
+        _middle.AddChild(kinds);
+        if (_blanks.Length == 0) _middle.AddChild(Ui.Text(UiLanguage.T("You carry no blank potion, scroll or wand."), Ui.TextStyle.Caption, Palette.Danger));
+        _middle.AddChild(Ui.Text(_charmSpell is { } s ? $"{s.Level}  {s.Name}" : UiLanguage.T("Pick a spell on the left."), Ui.TextStyle.Body, Palette.Text));
+        _middle.AddChild(Ui.Text(UiLanguage.T("The spell you pick is used up from those you have ready, as if you had cast it."), Ui.TextStyle.Caption, Palette.TextMuted));
+    }
+
+    void RequestCharmQuote()
+    {
+        if (_charmSpell is { } s) Session.Request("charm-quote", new { kind = _charmKind, spell = s.Spell });
+        BuildRight();
     }
 
     // ------------------------------------------------------------------ a staff

@@ -220,4 +220,16 @@ public class ItemEnchantingTests
         Assert.False(ForkItemLock.Locked(sword));
         Assert.Contains(sword.Properties, p => p.Type == IpEnhancement);
     }
+
+    [Fact]
+    public void ThePageNeedsABlankAndASpellTheMakerCanCast()
+    {
+        var w = Make();
+        var maker = Maker(w);
+        var plan = ItemCreation.EvaluateChosen(w, maker, CraftKind.Potion, 58);   // fireball
+        Assert.Contains("You can't cast this spell.", plan.Problems);
+        Assert.Contains("You need a blank item of that kind.", plan.Problems);
+        Assert.False(ItemCreation.BeginChosen(w, maker, CraftKind.Potion, 58));
+        Assert.Null(ItemCreation.BlankFor(w, maker, CraftKind.Scroll));
+    }
 }

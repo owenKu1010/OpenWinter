@@ -133,6 +133,42 @@ static class EnchantRequests
         if (StaffMaking.Begin(r.World, r.Player, Picks(r))) r.World.Output?.Notify("enchant-started", r.Player, new { item = 0 }, r.Player);
     }
 
+    // ------------------------------------------------------------------ potions, scrolls and wands
+
+    static CraftKind? CharmKind(Request r) => r.Str("kind") switch { "Potion" => CraftKind.Potion, "Scroll" => CraftKind.Scroll, "Wand" => CraftKind.Wand, _ => null };
+
+    /// <summary>The spells the player could put in a potion, scroll or wand today, and which blanks she carries.</summary>
+    [ClientRequest("charm-open")]
+    static void CharmOpen(Request r)
+    {
+        var w = r.World;
+        var spells = StaffMaking.Candidates(w, r.Player)
+            .Select(c => new { spell = c.Spell, name = SpellName(w, c.Spell), level = c.Level })
+            .OrderBy(c => c.level).ThenBy(c => c.name).ToArray();
+        var blanks = new[] { CraftKind.Potion, CraftKind.Scroll, CraftKind.Wand }.Where(k => ItemCreation.BlankFor(w, r.Player, k) != null).Select(k => k.ToString()).ToArray();
+        w.Output?.Notify("charm-open", r.Player, new { spells, blanks }, r.Player);
+    }
+
+    [ClientRequest("charm-quote")]
+    static void CharmQuote(Request r)
+    {
+        var w = r.World;
+        if (CharmKind(r) is not { } kind) return;
+        var plan = ItemCreation.EvaluateChosen(w, r.Player, kind, r.Int("spell", -1));
+        w.Output?.Notify("enchant-quote", r.Player, new
+        {
+            item = 0, market = (long)plan.Quote.Market, gold = plan.Quote.Gold, xp = plan.Quote.Xp, days = plan.Quote.Days, masterworkGold = 0, plus = 0,
+            casterLevel = plan.CasterLevel, spells = Array.Empty<string[]>(), missing = Array.Empty<string[]>(), problems = plan.Problems, made = false,
+        }, r.Player);
+    }
+
+    [ClientRequest("charm-start")]
+    static void CharmStart(Request r)
+    {
+        if (CharmKind(r) is { } kind && ItemCreation.BeginChosen(r.World, r.Player, kind, r.Int("spell", -1)))
+            r.World.Output?.Notify("enchant-started", r.Player, new { item = 0 }, r.Player);
+    }
+
     // ------------------------------------------------------------------ constructs
 
     /// <summary>Each construct the book lists, with what it would cost this maker and what stands in the way.</summary>
