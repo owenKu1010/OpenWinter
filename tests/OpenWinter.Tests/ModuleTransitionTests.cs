@@ -98,6 +98,24 @@ public class ModuleTransitionTests
     }
 
     [DataFact]
+    public void TheCampaignCalendarAndHourCountRunOnThroughAWholeModuleChange()
+    {
+        // request 158: the part the clock tests leave out, the real StartNewModule
+        using var f = new Fixture();
+        var (session, _) = f.Join("Traveller");
+        var old = f.Server.World;
+        old.Clock.AddHours(50);
+        var hours = old.CampaignHours;
+        var day = old.Clock.DayNumber;
+        Assert.True(hours >= 50);
+        f.Request("destination"); f.Server.Tick(.01f);
+        var next = f.Server.World;
+        Assert.NotSame(old, next);
+        Assert.True(next.CampaignHours >= hours);
+        Assert.True(next.Clock.DayNumber >= day);
+    }
+
+    [DataFact]
     public void ScriptTransfersBothConnectedCharactersAndResendsContentBeforeTheirAreas()
     {
         using var f = new Fixture();
