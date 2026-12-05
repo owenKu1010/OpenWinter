@@ -3,6 +3,7 @@ using System.Text.Json;
 using OpenWinter.Aurora.Resources;
 using OpenWinter.Game.Inventory;
 using OpenWinter.Game.Persistence;
+using OpenWinter.Game.Rules;
 using Xunit;
 
 namespace OpenWinter.Tests;
@@ -63,18 +64,23 @@ public class ForkBazaarTests
     }
 
     [DataFact]
-    public void PrcTakesTheComponentsOnlyWithItsSwitchAndARow()
+    public void TheMaterialRuleDecidesWhoPaysAndTheBazaarShowsItsOwnShelf()
     {
         using var s = new ForkManeuversTests.Scene(false);
         var source = new MemorySource("materialcomp");
         source.Set(ResKey.Of("materialcomp", ResType.TwoDA), System.Text.Encoding.ASCII.GetBytes(
             "2DA V2.0\r\n\r\n   Component1 Component2\r\n0  mc_x ****\r\n1  **** ****\r\n"));
         s.W.Resources.AddFirst(source); s.W.Resources.ClearCaches();
-        Assert.False(OpenWinter.Game.Rules.ForkPreCast.PrcTakesComponents(s.W, 0));      // switch off
-        s.W.Module.Locals.Ints[OpenWinter.Game.Rules.ForkPreCast.PrcSwitch] = 1;
-        Assert.True(OpenWinter.Game.Rules.ForkPreCast.PrcTakesComponents(s.W, 0));
-        Assert.False(OpenWinter.Game.Rules.ForkPreCast.PrcTakesComponents(s.W, 1));      // no component in the row
-        Assert.False(OpenWinter.Game.Rules.ForkPreCast.PrcTakesComponents(s.W, 50));     // no row
+        Assert.Equal(ForkMaterials.Book, ForkMaterials.Mode(s.W));                        // the tabletop default
+        Assert.True(ForkMaterials.NoGold(s.W, 0));
+        Assert.False(ForkMaterials.NoGold(s.W, 1));                                       // no component in the row: gold stays
+        Assert.False(ForkMaterials.NoGold(s.W, 50));
+        Assert.True(ForkMaterials.Set(s.W, ForkMaterials.Gold));
+        Assert.False(ForkMaterials.NoGold(s.W, 0));
+        Assert.True(ForkMaterials.Set(s.W, ForkMaterials.Prc));
+        Assert.True(ForkMaterials.NoGold(s.W, 0));
+        Assert.False(ForkMaterials.Set(s.W, "nonsense"));
+        Assert.Equal(ForkMaterials.Prc, ForkMaterials.Mode(s.W));
     }
 
     [DataFact]
