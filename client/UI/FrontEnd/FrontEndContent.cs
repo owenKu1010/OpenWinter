@@ -139,6 +139,8 @@ public static class FrontEndContent
         public List<string> MissingHaks = new();
         public int LoadScreen, AreaCount;
         public long SizeBytes;
+        /// <summary>When the module file or folder was last written (the browser can sort by it).</summary>
+        public DateTime Modified;
         public bool Read, Readable;
         public bool Official => Group == "Official campaign";
         /// <summary>战役入口（不是磁盘上的模块文件）：标题/描述/封面由界面给定。</summary>
@@ -255,7 +257,7 @@ public static class FrontEndContent
             {
                 var rel = System.IO.Path.GetRelativePath(userModules, dir);
                 if (rel.Count(c => c == System.IO.Path.DirectorySeparatorChar) > 1) continue;   // 最多两级
-                list.Add(new ModuleInfo { Path = dir, Group = "Your modules", RelPath = rel });
+                list.Add(new ModuleInfo { Path = dir, Group = "Your modules", RelPath = rel, Modified = Directory.GetLastWriteTimeUtc(dir) });
             }
             // .mod 文件：同样支持放在子目录里
             foreach (var mod in Directory.EnumerateFiles(userModules, "*.mod", SearchOption.AllDirectories)
@@ -263,7 +265,7 @@ public static class FrontEndContent
             {
                 var rel = System.IO.Path.GetRelativePath(userModules, mod);
                 if (rel.Count(c => c == System.IO.Path.DirectorySeparatorChar) > 2) continue;
-                list.Add(new ModuleInfo { Path = mod, Group = "Your modules", RelPath = rel });
+                list.Add(new ModuleInfo { Path = mod, Group = "Your modules", RelPath = rel, Modified = File.GetLastWriteTimeUtc(mod) });
             }
         }
         var campaign = System.IO.Path.Combine(paths.GameRoot, "data", "nwm");

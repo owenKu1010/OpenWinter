@@ -397,7 +397,11 @@ public static partial class CreatureRules
         {
             if (ownSpeedOfThought && e.SpellId == ForkPsionics.SpellSpeedOfThought) continue;
             if (e.Type == NwRules.EffectMovementSpeedIncrease) up *= MovementIncreasePercent(e.Ints[0]) / 100f;
-            else if (e.Type == NwRules.EffectMovementSpeedDecrease) down *= 1f - Math.Clamp(e.Ints[0], 0, 100) / 100f;
+            else if (e.Type == NwRules.EffectMovementSpeedDecrease)
+            {
+                if (e.Tag.Length > 0 && ForkFatigue.IsFatigueEffect(e) && ForkFatigue.Ignoring(w, c)) continue;   // PRC8's fatigue slows too; a creature that ignores fatigue is not slowed
+                down *= 1f - Math.Clamp(e.Ints[0], 0, 100) / 100f;
+            }
         }
         var (hasted, slowed) = Speed(c);
         if (hasted) up *= 1.5f;

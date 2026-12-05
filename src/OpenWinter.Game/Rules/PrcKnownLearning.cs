@@ -63,6 +63,32 @@ public static class PrcKnownLearning
         _ => "",
     };
 
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<OpenWinter.Aurora.Formats.TwoDA, Dictionary<int, int>> Names = new();
+
+    /// <summary>
+    /// The name strref the class's file gives a choice, where spells.2da names it otherwise: PRC8's spells.2da has Inertial
+    /// Surge (3228) under Defensive Edge's name and Deadly Shade (18596) under its description; PRC8's own window reads the
+    /// class file's Name. -1 when the files agree (or the spell is none of these).
+    /// </summary>
+    public static int NameRef(World w, int spell)
+    {
+        var spells = w.Resources.TwoDA("spells");
+        var map = Names.GetValue(spells, t =>
+        {
+            var m = new Dictionary<int, int>();
+            foreach (int cls in new[] { Warlock, DragonfireAdept, DragonShaman, Truenamer, Shadowcaster, Shadowsmith })
+            {
+                var file = w.Resources.TwoDA(ChoiceFile(w, cls));
+                for (int row = 0; row < file.RowCount; row++)
+                    if (file.GetInt(row, "SpellID", -1) is var sp and > 0 && file.GetInt(row, "Name", -1) is var name and >= 0
+                        && t.GetInt(sp, "Name", -1) != name)
+                        m.TryAdd(sp, name);
+            }
+            return m;
+        });
+        return map.GetValueOrDefault(spell, -1);
+    }
+
     static string KnownFile(World w, int cls) => SystemOf(cls) switch
     {
         PrcKnownSystem.Invocation => "cls_invkn" + Suffix(w, cls),
@@ -469,6 +495,62 @@ public static class PrcKnownLearning
             foreach (var (level, spell, _) in Known(w, c, cc.Class))
                 if (!cc.KnownSpells[level].Contains(spell)) cc.KnownSpells[level].Add(spell);
         }
+    }
+
+    /// <summary>The level history field listing the invocations, utterances or mysteries a level taught (LevelApplier).</summary>
+    public const string LevelField = "OwPrcKnown";
+
+    /// <summary>
+    /// A level lost (CreatureRules.RemoveLevelAt): what it taught leaves the class's known spells. PRC8's prc_onleveldown clears its
+    /// own arrays of invocations and utterances (its heartbeat sees the hit dice drop) but never mysteries: those are cleared here
+    /// as RemoveInvocationsKnownOnLevel does the others (the array of the level, the counts known and of each path).
+    /// </summary>
+    public static void LevelLost(World w, Creature c, int cls, int characterLevel, IReadOnlyList<int> spells)
+    {
+        if (c.Classes.FirstOrDefault(k => k.Class == cls) is { } own)
+            foreach (int spell in spells)
+                foreach (var list in own.KnownSpells) list.Remove(spell);
+        if (SystemOf(cls) != PrcKnownSystem.Mystery || !Handles(w, cls)) return;
+        var file = w.Resources.TwoDA(ChoiceFile(w, cls));
+        string name = ListName(PrcKnownSystem.Mystery, cls), array = name + LevelArray(PrcKnownSystem.Mystery) + characterLevel;
+        int size = Math.Max(0, PrcPsionics.Read(w, c, array) - 1);
+        for (int i = 0; i < size; i++)
+        {
+            if (!int.TryParse(PrcPsionics.ReadText(w, c, array + "_" + i), out int spell)) continue;
+            PrcPsionics.Write(w, c, name + TotalKnown, Math.Max(0, PrcPsionics.Read(w, c, name + TotalKnown) - 1));
+            for (int row = 0; row < file.RowCount; row++)
+                if (file.GetInt(row, "SpellID", -1) == spell)
+                {
+                    string path = "PRC_PathTotal__" + file.Get(row, "Path");
+                    PrcPsionics.Write(w, c, path, Math.Max(0, PrcPsionics.Read(w, c, path) - 1));
+                    break;
+                }
+        }
+        if (size > 0) PrcPsionics.Write(w, c, array, 0);
+    }
+
+    /// <summary>PRC8's rite for the bonus feat of a completed path (shd_pathconv).</summary>
+    public const string PathRite = "shd_pathconv";
+
+    /// <summary>
+    /// Bonus feats a shadowcaster is owed for completed paths (Tome of Magic: a path's three mysteries known gives a bonus feat):
+    /// GetCompletedPaths less GetPathBonusFeats of shd_inc_mystknwn. PRC8 only offered them from its old learning conversation
+    /// (shd_mystconv), which its level-up window replaced, so they are offered here instead.
+    /// </summary>
+    public static int PathBonusesOwed(World w, Creature c)
+    {
+        if (!c.Classes.Any(k => SystemOf(k.Class) == PrcKnownSystem.Mystery)) return 0;
+        int done = 0, had = 0;
+        for (int i = 0; i < 24; i++) if (PrcPsionics.Read(w, c, "PRC_PathTotal__" + i) == 3) done++;
+        for (int i = 1; i < 7; i++) if (PrcPsionics.Read(w, c, "PathBonus" + i) > 0) had++;
+        return Math.Max(0, done - had);
+    }
+
+    /// <summary>Opens the path bonus rite when one is owed (a player in the world). True when it was opened.</summary>
+    public static bool OfferPathBonus(World w, Creature c)
+    {
+        if (!c.IsPC || c.Area == null || PathBonusesOwed(w, c) <= 0) return false;
+        return PrcRites.Start(w.System<Conversations.ConversationService>(), c, PathRite);
     }
 
     /// <summary>The words the level-up window uses for the choices: "invocation", "utterance", "mystery".</summary>

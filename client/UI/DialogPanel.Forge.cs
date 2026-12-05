@@ -39,8 +39,28 @@ public partial class DialogPanel
     }
 
     bool IsForge(DialogMessage m) =>
-        _riteScript.Equals("shd_smith_craft", StringComparison.OrdinalIgnoreCase) && _riteStage == 0
+        (_riteScript.Equals("shd_smith_craft", StringComparison.OrdinalIgnoreCase) && _riteStage == 0 || IsArmoury)
         && m.Replies.Count(r => _riteValues.ContainsKey(r.Index)) >= 3;
+
+    /// <summary>
+    /// A one-time pick of a weapon (a War or Metal domain's, a Favoured Soul's, a Fist of Raziel's, Weapon Aptitude's): the
+    /// forge's rack and anvil as an armoury, the button choosing rather than forging. Their values are baseitems rows, but
+    /// Weapon Aptitude's are prc_weap_items rows + 1.
+    /// </summary>
+    static readonly HashSet<string> Armouries = new(StringComparer.OrdinalIgnoreCase)
+        { "prc_domain_war", "prc_domain_metal", "prc_favsoulweap", "prc_sanc_raziel", "tob_aptitudeconv" };
+
+    bool IsArmoury => Armouries.Contains(_riteScript)
+        && _riteStage == (_riteScript.Equals("tob_aptitudeconv", StringComparison.OrdinalIgnoreCase) ? 1 : 0);
+
+    /// <summary>The baseitems row a choice's value names, or -1 when it is no weapon (Weapon Aptitude's "main hand").</summary>
+    int BaseItemOf(int value, OpenWinter.Aurora.Formats.TwoDA table, OpenWinter.Aurora.Formats.TwoDA? aptitude)
+    {
+        int row = value;
+        if (_riteScript.Equals("tob_aptitudeconv", StringComparison.OrdinalIgnoreCase))
+            row = aptitude?.GetInt(value - 1, "BaseItemsIndex", -1) ?? -1;
+        return row >= 0 && table.GetInt(row, "WeaponType", 0) > 0 ? row : -1;
+    }
 
     readonly record struct Piece(int Index, string Name, int BaseItem, int Armour);
 
@@ -66,13 +86,27 @@ public partial class DialogPanel
 
         var pieces = new List<Piece>();
         var others = new List<(int Index, string Text)>();
+        var table = content.Resources.TwoDA("baseitems");
+        OpenWinter.Aurora.Formats.TwoDA? aptitude = null;
+        if (IsArmoury && _riteScript.Equals("tob_aptitudeconv", StringComparison.OrdinalIgnoreCase))
+            try { aptitude = content.Resources.TwoDA("prc_weap_items"); } catch (Exception) { }
         foreach (var (index, text) in m.Replies)
         {
-            if (_riteValues.TryGetValue(index, out var v))
-                pieces.Add(new Piece(index, NameOf(text), v >= 1001 ? -1 : v, v >= 1001 ? v - 1000 : 0));
-            else others.Add((index, text));
+            if (!_riteValues.TryGetValue(index, out var v)) others.Add((index, text));
+            else if (IsArmoury)
+            {
+                if (BaseItemOf(v, table, aptitude) is var row and >= 0) pieces.Add(new Piece(index, NameOf(text), row, 0));
+                else others.Add((index, text));
+            }
+            else pieces.Add(new Piece(index, NameOf(text), v >= 1001 ? -1 : v, v >= 1001 ? v - 1000 : 0));
         }
-        var table = content.Resources.TwoDA("baseitems");
+        if (pieces.Count == 0)
+        {
+            bool own = ShowRiteLayout(m, theme, _forge);
+            _forge.Visible = own;
+            _riteScroll.Visible = !own;
+            return own;
+        }
         var assets = ClassicAssets.For(content);
         BuildAnvil(pieces, table, assets, theme);
         if (others.Count > 0)
@@ -112,7 +146,7 @@ public partial class DialogPanel
     {
         var row = Ui.HBox(14);
         _forge!.AddChild(row);
-        var grid = new GridContainer { Columns = 6, SizeFlagsVertical = SizeFlags.ShrinkBegin };
+        var grid = new GridContainer { Columns = pieces.Count > 36 ? 9 : 6, SizeFlagsVertical = SizeFlags.ShrinkBegin };   // a long armoury (Weapon Aptitude's 59) in wider rows, so it fits the screen
         grid.AddThemeConstantOverride("h_separation", 4);
         grid.AddThemeConstantOverride("v_separation", 4);
         row.AddChild(grid);
@@ -137,7 +171,7 @@ public partial class DialogPanel
         stats.AddThemeColorOverride("default_color", Palette.Text);
         side.AddChild(stats);
         int chosen = pieces[0].Index;
-        var forge = Ui.Button(UiLanguage.T("Forge from shadow"), () => Reply?.Invoke(chosen));
+        var forge = Ui.Button(UiLanguage.T(IsArmoury ? "Choose this weapon" : "Forge from shadow"), () => Reply?.Invoke(chosen));
         forge.AddThemeStyleboxOverride("normal", Styles.Box(theme.Main with { A = 0.35f }, 2, theme.Main, 1, 12, 8));
         forge.AddThemeStyleboxOverride("hover", Styles.Box(theme.Main with { A = 0.55f }, 2, theme.Ember, 1, 12, 8));
         forge.AddThemeStyleboxOverride("pressed", Styles.Box(theme.Main with { A = 0.7f }, 2, theme.Ember, 1, 12, 8));
@@ -216,6 +250,7 @@ public partial class DialogPanel
         readonly RiteTheme _theme;
         readonly float _scale;
         public bool Anvil;
+        static readonly string[] PartNumbers = ["011", "111", "012", "021", "121", "001", "101"];
         bool _lit;
         public bool Lit { get => _lit; set { _lit = value; QueueRedraw(); } }
 
@@ -255,7 +290,11 @@ public partial class DialogPanel
             }
             string icon = _table.Get(Piece.BaseItem, "DefaultIcon").ToLowerInvariant();
             int model = _table.GetInt(Piece.BaseItem, "ModelType", 0);
-            string[] layers = model == 2 ? [icon + "_b_011", icon + "_m_011", icon + "_t_011"] : [icon];
+            // A three-part weapon's icons by part (_b_, _m_, _t_) and model number: most start at 011, some haks' at 111
+            // (the maul's iwxblma_b_111), so each part takes the first number its icons have.
+            string[] layers = model == 2
+                ? new[] { "b", "m", "t" }.Select(part => PartNumbers.Select(n => $"{icon}_{part}_{n}").FirstOrDefault(r => _assets.Texture(r) != null) ?? $"{icon}_{part}_011").ToArray()
+                : [icon];
             Vector2? canvas = null;
             foreach (var layer in layers)
                 if (_assets.Texture(layer) is { } t) { canvas = t.GetSize(); break; }

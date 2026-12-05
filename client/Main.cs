@@ -358,6 +358,7 @@ public partial class Main : Node3D
         var speech = new UI.HudParts.SpeechText { Session = _session, Camera = _camera, Interaction = _interaction };
         speechLayer.AddChild(speech);
         _session.SpeechReceived += speech.Say;
+        _session.Space.AddChild(new Views.IllusionView { Session = _session, SayAt = speech.SayAt });   // request 417: images and sounds
         AddChild(new UI.HudParts.Cursors { Session = _session, Interaction = _interaction, State = hudState });
         _session.Space.AddChild(new CommandReticle { Session = _session });
         var effects = new Views.EffectPlayer { Session = _session };
@@ -365,6 +366,10 @@ public partial class Main : Node3D
         _session.NotifyReceived += effects.Handle;
         Casting = new SpellCasting { Session = _session, Interaction = _interaction };
         hud.FormSlot.AddChild(new FormAbilityBar { Session = _session, Casting = Casting }); // needs Casting
+        // 需求 183／406: a beholder's eye rays, a row above the form abilities.
+        var eyeSlot = new CenterContainer { Name = "EyeRaySlot", AnchorLeft = 0.5f, AnchorRight = 0.5f, AnchorTop = 1, AnchorBottom = 1, OffsetLeft = -240, OffsetRight = 240, OffsetTop = -286, OffsetBottom = -230, MouseFilter = Control.MouseFilterEnum.Ignore };
+        hud.AddChild(eyeSlot);
+        eyeSlot.AddChild(new UI.EyeRayBar { Session = _session, Casting = Casting });
         Spellbook = SpellbookPanel.Create(_session, Casting);
         // 「快速增益 → 对队友施放」要挑人，队伍名单直接从 HUD 状态取
         Spellbook.PartySource = () => _hudState?.Party ?? (IReadOnlyList<UI.HudParts.Vitals>)Array.Empty<UI.HudParts.Vitals>();
@@ -380,6 +385,18 @@ public partial class Main : Node3D
         ActionBar = new ActionBar { Session = _session, Casting = Casting };
         hud.ActionBarSlot.AddChild(ActionBar);
         hud.TurnSlot.AddChild(new TurnBar { Session = _session });
+        // Turn-based encounter: the initiative bar (top) and the ring of how far the one acting may still walk (under the feet).
+        var initiative = new UI.InitiativeBar { Session = _session };
+        initiative.FocusOn = FocusTurn;
+        initiative.SetTurnHighlight = v => _interaction.TurnHighlight = v;
+        initiative.SetHoverHighlight = v => _interaction.BoardHover = v;
+        initiative.OpenRadial = id =>
+        {
+            if (_session.Objects.TryGetValue(id, out var view) && IsInstanceValid(view))
+                _interaction.OpenRadial?.Invoke(view, GetViewport().GetMousePosition());
+        };
+        hud.InitiativeSlot.AddChild(initiative);
+        hud.AddChild(new UI.TurnRange { Session = _session });
         hud.PowerAttackSlot.AddChild(new PowerAttackChip { Session = _session });
         hud.ExpertiseSlot.AddChild(new PowerAttackChip { Session = _session, Kind = "ea" });
         PowerAttackWindow.Layer = hud;
@@ -407,6 +424,11 @@ public partial class Main : Node3D
         // The key works under both interfaces (the classic one has no button for it); nothing to show, nothing opens.
         _input.ToggleClassPanel = () => { if (ClassPanel.Visible || ClassPanel.Groups.Count > 0) ClassPanel.Toggle(); };
         hud.AddChild(new CraftWindow { Session = _session });
+        hud.AddChild(new UI.HudParts.SecondSight { Session = _session });   // request 417: a far eye's view
+        hud.AddChild(new DragonRiteWindow { Session = _session });   // request 425: the dragonblood rebirth
+        var enchant = new EnchantWindow { Session = _session };
+        hud.AddChild(enchant);
+        hud.OpenCraft = enchant.Open;
         hud.QuickbarSlot2.AddChild(new ActionBar { Session = _session, Casting = Casting, Main = ActionBar, RowPage = 1 });
         hud.QuickbarSlot3.AddChild(new ActionBar { Session = _session, Casting = Casting, Main = ActionBar, RowPage = 2 });
         Spellbook.AddToQuickbar = ActionBar.Add;
@@ -523,6 +545,10 @@ public partial class Main : Node3D
         // Spells an earlier version lost: the server offers them again once the player is in the game.
         hud.AddChild(UI.CharGen.SpellRelearnWindow.Create(_session));
         UI.PackMissingNotice.Watch(_session, hud);
+        UI.HomeIntroNotice.Watch(_session, hud);
+        UI.FatePrompt.Watch(_session, hud);
+        UI.PrcOptionsNotice.Watch(_session, hud);
+        UI.RulesInfo.Watch(_session);
         Character.LevelUpRequested = () => UI.Classic.Creation.ClassicCreation.OpenLevelUp(levelUp.Open);
         hud.OpenCharacter = Character.Toggle;
         hud.OpenInventory = Inventory.Toggle;
@@ -622,10 +648,62 @@ public partial class Main : Node3D
 
     uint _cameraControlledId;
 
+    // Turn-based: the camera glides to whoever acts (an anchor moves to it, then the camera takes the creature itself), and
+    // goes back to the player's own character when they move it. After woodheader358's FocusTurn/GlideToView, rewritten.
+    Node3D? _focusAnchor;
+    Node3D? _focusGoal;
+
+    void FocusTurn(uint id)
+    {
+        if (!_attached || _session == null) return;
+        if (id == 0 || id == _session.ControlledId) { GlideToView(_session.Controlled); return; }
+        if (_session.Objects.TryGetValue(id, out var view) && IsInstanceValid(view)) GlideToView(view);
+    }
+
+    void GlideToView(Node3D? view)
+    {
+        if (view == null) return;
+        if (_focusAnchor != null && IsInstanceValid(_focusAnchor) && _camera.Target == _focusAnchor && _focusGoal == view) return;
+        if (_camera.Target == view && _focusGoal == null) return;
+        _focusGoal = view;
+        if (_focusAnchor == null || !IsInstanceValid(_focusAnchor))
+        {
+            _focusAnchor = new Node3D();
+            _session.Space.AddChild(_focusAnchor);
+            _focusAnchor.Position = _camera.Target is { } t && IsInstanceValid(t) ? t.Position : view.Position;
+        }
+        _camera.Target = _focusAnchor;
+    }
+
     public override void _Process(double delta)
     {
         OpenWinter.Client.Diag.FrameLog.Sample(delta);
         if (_session == null) return; // still on the main menu
+        if (_focusAnchor != null || _focusGoal != null)
+        {
+            bool anchorOk = _focusAnchor != null && IsInstanceValid(_focusAnchor);
+            bool goalOk = _focusGoal != null && IsInstanceValid(_focusGoal) && _focusGoal.IsInsideTree();
+            if (!anchorOk || !goalOk)
+            {
+                // The goal is gone: back to the player, never leave the camera on an anchor.
+                _camera.Target = _session.Controlled is { } back && IsInstanceValid(back) ? back : null;
+                if (anchorOk) _focusAnchor!.QueueFree();
+                _focusAnchor = null;
+                _focusGoal = null;
+            }
+            else
+            {
+                var to = _focusGoal!.Position;
+                if (_focusAnchor!.Position.DistanceTo(to) < 0.15f) { _camera.Target = _focusGoal; _focusGoal = null; _focusAnchor.QueueFree(); _focusAnchor = null; }
+                else _focusAnchor.Position = _focusAnchor.Position.Lerp(to, Mathf.Clamp((float)(6.0 * delta), 0f, 1f));
+            }
+        }
+        // The camera was lent to the bar: a key to move gives it back.
+        if (_attached && _camera.Target != null && _session.Controlled is { } actor && _camera.Target != actor && Gameplay.PlayerInput.KeyInput != Vector2.Zero)
+        {
+            _camera.Target = actor;
+            _camera.Snap();
+        }
         if (_server != null) OpenWinter.Client.Editor.ScriptDebugSession.Attach(_server.World.Scripts); // Editor/ScriptDebugSession.cs: breakpoints set in the editor
         // A loaded game (or area change) replaces the player's view: follow the new one.
         if (_attached && _session.Controlled is { } now && (_cameraControlledId != _session.ControlledId || _camera.Target == null || !IsInstanceValid(_camera.Target))) { _cameraControlledId = _session.ControlledId; _camera.Target = now; _camera.Snap(); }
@@ -1237,6 +1315,14 @@ public partial class Main : Node3D
         Graft.PointAt("EYES");
         await Wait(0.2);
         await Shot(dir, "graft_all");
+        // Tall enough to show every card (the construct ones are at the foot), pointing at the arms.
+        var (size, at) = (Graft.Size, Graft.Position);
+        Graft.Size = new Vector2(860, 880);
+        Graft.Position = ((GetViewport().GetVisibleRect().Size - Graft.Size) / 2).Floor();
+        Graft.PointAt("ARMS");
+        await Wait(0.4);
+        await Shot(dir, "graft_tall");
+        (Graft.Size, Graft.Position) = (size, at);
         Graft.PointAt("SKIN");
         await Wait(0.2);
         await Shot(dir, "graft_taken");

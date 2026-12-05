@@ -1,0 +1,7 @@
+2DA V2.0
+
+  STRREF NAME DESCRIPTION BASERESREF LevelAdj
+0 NEED ElfHoundCompanion Elf_hound_treated_as_an_animal_companion NEED 0
+1 NEED DireWeaselCompanion Dire_weasel_companion_for_kobold_rangers NEED 0
+2 NEED ElementalCompanion Small_elemental_companion,_medium_at_4,_large_at_10,_huge_at_16 NEED 0
+3 NEED PhynxkinCompanion Phynxkin_(dragonkin)_companion NEED 0

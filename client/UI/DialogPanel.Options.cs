@@ -1,0 +1,363 @@
+using Godot;
+using OpenWinter.Client.Gameplay;
+using OpenWinter.Client.Preferences;
+using OpenWinter.Client.UI.Kit;
+using OpenWinter.Net;
+
+namespace OpenWinter.Client.UI;
+
+/// <summary>
+/// PRC8's options (the dynamic conversation prc_switchesc, the PRC Options feat): its first page as an adventurer's
+/// handbook. Each entry the script offers this character becomes a card with its own drawn emblem and a line saying
+/// what it is for, sorted into chapters (the character, companions, magic, the road, the table's rules). The pages
+/// past the first are PRC's own and show as rite cards as before. An entry this table doesn't know still shows, as a
+/// plain card in the last chapter.
+///
+/// The two rule sides differ (request 414, <see cref="RulesInfo"/>): a ribbon says which this game plays; the template
+/// and level adjustment cards say what they do on this side, with a corner tag; under the tabletop rules with the new
+/// templates the template card doesn't open PRC8's templates but lists the character's own (taken at creation or in
+/// play, as 3.5 has it); the table's rules chapter shows each replaced system, the version played and whether it is
+/// locked. Without the notify the handbook is as before.
+/// </summary>
+public partial class DialogPanel
+{
+    const string OptionsScript = "prc_switchesc";
+
+    /// <summary>The entries of the first page by the value PRC8 gives each: chapter, emblem, what it does.</summary>
+    static readonly Dictionary<int, (string Chapter, string Emblem, string Line)> OptionEntries = new()
+    {
+        [9] = ("Your character", "mask", "Take on a template such as half-celestial or lycanthrope: new powers, a level adjustment."),
+        [41] = ("Your character", "scales", "Pay experience to lower your level adjustment, as Unearthed Arcana allows."),
+        [10] = ("Your character", "mirror", "Change your face, hair and body."),
+        [52] = ("Your character", "grip", "Wield a weapon in one hand or two, or a polearm."),
+        [8] = ("Your character", "claw", "Choose which natural weapon strikes first."),
+        [6] = ("Companions", "banner", "Register this character as a cohort others can recruit with Leadership."),
+        [7] = ("Companions", "crown", "Recruit, dismiss and look after your cohorts."),
+        [56] = ("Companions", "moon", "Choose the cohort of a Hathran."),
+        [2] = ("Magic", "star", "Research, learn and forget epic spells, and set your contingencies."),
+        [12] = ("Magic", "burnt", "Wipe the PRC spellbook clean (testing)."),
+        [3] = ("The road", "pouch", "Buy scrolls, components and other common goods."),
+        [4] = ("The road", "lens", "Identify everything in your pack at once."),
+        [42] = ("The road", "map", "Travel to an encounter area to fight for experience."),
+        [35] = ("The road", "sword", "Buy and awaken a legacy weapon (Weapons of Legacy)."),
+        [5] = ("The road", "shade", "Join the Shadowlords of Teflammar, a prerequisite of that class."),
+        [1] = ("The table's rules", "cog", "Change PRC's switches: how its rules play in this game."),
+        [11] = ("The table's rules", "scroll", "Other options: shapes, companions, spells and more."),
+    };
+
+    static readonly string[] OptionChapters = ["Your character", "Companions", "Magic", "The road", "The table's rules"];
+
+    /// <summary>The options' first page as the handbook, when this is it.</summary>
+    bool ShowOptionsHub(DialogMessage m, RiteTheme theme, VBoxContainer into)
+    {
+        if (!_riteScript.Equals(OptionsScript, StringComparison.OrdinalIgnoreCase) || _riteStage != 0) return false;
+        var entries = new List<(int Index, int Value, string Text)>();
+        var rest = new List<(int Index, string Text)>();
+        foreach (var (index, text) in m.Replies)
+        {
+            string shown = ChatPhrases.Dialog(ParseReply(text).Text, UiLanguage.T);
+            if (string.IsNullOrWhiteSpace(shown)) continue;
+            if (_riteValues.TryGetValue(index, out int value) && !IsFooter(shown)) entries.Add((index, value, shown.TrimEnd('。', '.')));
+            else rest.Add((index, shown));
+        }
+        if (entries.Count < 3) return false;
+
+        var scroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, CustomMinimumSize = new Vector2(0, 470), SizeFlagsVertical = SizeFlags.ExpandFill };
+        var pages = Ui.VBox(12);
+        pages.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        scroll.AddChild(pages);
+        into.AddChild(scroll);
+        var info = RulesInfo.Current;
+        if (info != null) pages.AddChild(SideRibbon(info, theme));
+        foreach (string chapter in OptionChapters.Append(""))
+        {
+            var here = entries.Where(e => (OptionEntries.TryGetValue(e.Value, out var o) ? o.Chapter : "") == chapter).ToList();
+            if (chapter.Length == 0) here = entries.Where(e => !OptionEntries.ContainsKey(e.Value)).ToList();
+            var systems = chapter == "The table's rules" && info != null ? info.Systems : [];
+            if (here.Count == 0 && systems.Count == 0) continue;
+            pages.AddChild(ChapterHeading(chapter.Length > 0 ? UiLanguage.T(chapter) : UiLanguage.T("More"), theme));
+            var grid = new GridContainer { Columns = 3, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+            grid.AddThemeConstantOverride("h_separation", 10);
+            grid.AddThemeConstantOverride("v_separation", 10);
+            foreach (var e in here)
+            {
+                var side = Side(e.Value, info);
+                grid.AddChild(OptionCard(e.Index, e.Value, e.Text, theme, side.Line, side.Tag, side.Inert));
+            }
+            foreach (var sys in systems) grid.AddChild(SystemCard(sys, info!, theme));
+            pages.AddChild(grid);
+        }
+        Leftovers(rest, into);
+        return true;
+    }
+
+    /// <summary>What an entry does on this game's side: its line (null: the usual one), the corner tag, and whether it stays shut.</summary>
+    static (string? Line, string? Tag, bool Inert) Side(int value, RulesInfo? info)
+    {
+        if (info == null) return (null, null, false);
+        switch (value)
+        {
+            case 9 when info.Classic:
+                return ("Take on one of PRC8's templates, such as half-celestial or lycanthrope: new powers, a level adjustment.", "Classic", false);
+            case 9 when info.On("TEMPLATES"):
+                string yours = info.Templates.Count == 0 ? UiLanguage.T("none")
+                    : string.Join("、", info.Templates.Select(t => t.La != 0 ? UiLanguage.F("{0} (LA {1:+0;-0})", t.Name, t.La) : t.Name));
+                return (UiLanguage.F("Under the tabletop rules a template is chosen at creation or gained in play: a bite, a curse, a ritual. Yours: {0}.", yours), "Tabletop", true);
+            case 9:
+                return ("Take on one of PRC8's templates (this game plays PRC8's templates).", "PRC8", false);
+            case 41 when info.Classic || !info.PnpLa:
+                return (UiLanguage.F("Pay experience to lower your level adjustment, by PRC8's level adjustment table. Yours now: {0}.", info.La), info.Classic ? "Classic" : "PRC8", false);
+            case 41:
+                return (UiLanguage.F("Pay experience to lower your level adjustment, as Unearthed Arcana allows; your race counts its tabletop number. Yours now: {0}.", info.La), "Tabletop", false);
+            default:
+                return (null, null, false);
+        }
+    }
+
+    /// <summary>The line above the chapters: which rules this game plays.</summary>
+    Control SideRibbon(RulesInfo info, RiteTheme theme)
+    {
+        var box = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore };
+        box.AddThemeStyleboxOverride("panel", Styles.Box(theme.Main with { A = 0.12f }, 4, theme.Main with { A = 0.5f }, 1, 12, 6));
+        var row = Ui.HBox(10);
+        row.MouseFilter = MouseFilterEnum.Ignore;
+        row.AddChild(new OptionEmblem { Kind = info.Classic ? "shield" : "dice", Main = theme.Main, Ember = theme.Ember, CustomMinimumSize = new Vector2(34, 34), MouseFilter = MouseFilterEnum.Ignore });
+        var words = Ui.Text(info.Classic
+                ? UiLanguage.T("This game plays the classic rules: every option here is PRC8's own.")
+                : UiLanguage.T("This game plays the tabletop rules (D&D 3.5): some options follow the books instead of PRC8. Tagged cards say which."),
+            Ui.TextStyle.Caption, theme.Ember.Lightened(0.1f), 13);
+        words.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        words.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        words.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        words.MouseFilter = MouseFilterEnum.Ignore;
+        row.AddChild(words);
+        box.AddChild(row);
+        return box;
+    }
+
+    static readonly Dictionary<string, string> SystemEmblems = new()
+    {
+        ["PSIONICS"] = "mind", ["INCARNUM"] = "soul", ["TEMPLATES"] = "mask", ["COMPONENTS"] = "pouch", ["VARIANTS"] = "branch",
+    };
+
+    /// <summary>A replaced system: the version this game plays, whether that can still change, and the character's own record.</summary>
+    Control SystemCard(RulesInfo.Sys sys, RulesInfo info, RiteTheme theme)
+    {
+        bool newOne = !info.Classic && sys.On;
+        string line = UiLanguage.F("Played: {0}", UiLanguage.T(newOne ? "the new version" : "PRC8's"));
+        if (info.Classic) line += UiLanguage.T(" (the classic rules always play PRC8's)");
+        else if (sys.Locked) line += UiLanguage.T(" · locked for this game");
+        if (sys.Record is bool mine && mine != newOne)
+            line += UiLanguage.F(" · this character was made under {0}", UiLanguage.T(mine ? "the new version" : "PRC8's"));
+        var card = OptionCard(-1, -1, UiLanguage.T(sys.Name.Length > 0 ? sys.Name : sys.Code), theme, line, newOne ? "New" : "PRC8", true,
+            SystemEmblems.GetValueOrDefault(sys.Code, "cog"));
+        card.TooltipText = UiLanguage.T(sys.Desc);
+        return card;
+    }
+
+    Control ChapterHeading(string text, RiteTheme theme)
+    {
+        var row = Ui.HBox(8);
+        var label = Ui.Text(text, Ui.TextStyle.Caption, theme.Ember, 14);
+        row.AddChild(label);
+        var rule = new ColorRect { Color = theme.Main with { A = 0.35f }, CustomMinimumSize = new Vector2(0, 1), SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ShrinkCenter };
+        row.AddChild(rule);
+        return row;
+    }
+
+    Control OptionCard(int index, int value, string text, RiteTheme theme, string? sideLine = null, string? tag = null, bool inert = false, string? emblemKind = null)
+    {
+        var known = OptionEntries.TryGetValue(value, out var entry);
+        var card = new Button { CustomMinimumSize = new Vector2(250, 92), SizeFlagsHorizontal = SizeFlags.ExpandFill, FocusMode = Control.FocusModeEnum.None };
+        card.AddThemeStyleboxOverride("normal", Styles.Box(new Color(0.05f, 0.045f, 0.04f, 0.97f), 4, theme.Main with { A = 0.35f }, 1, 10, 8));
+        card.AddThemeStyleboxOverride("hover", Styles.Box(new Color(0.05f, 0.045f, 0.04f).Lerp(theme.Main, 0.16f), 4, theme.Ember, 1, 10, 8));
+        card.AddThemeStyleboxOverride("pressed", Styles.Box(new Color(0.05f, 0.045f, 0.04f).Lerp(theme.Main, 0.28f), 4, theme.Ember, 2, 10, 8));
+        if (inert)
+        {
+            // Nothing to open here: a card to read, without the pressed look.
+            card.AddThemeStyleboxOverride("hover", Styles.Box(new Color(0.05f, 0.045f, 0.04f).Lerp(theme.Main, 0.08f), 4, theme.Main with { A = 0.5f }, 1, 10, 8));
+            card.AddThemeStyleboxOverride("pressed", Styles.Box(new Color(0.05f, 0.045f, 0.04f).Lerp(theme.Main, 0.08f), 4, theme.Main with { A = 0.5f }, 1, 10, 8));
+            card.MouseDefaultCursorShape = CursorShape.Help;
+        }
+        else card.Pressed += () => Reply?.Invoke(index);
+        var row = Ui.HBox(10);
+        row.MouseFilter = MouseFilterEnum.Ignore;
+        row.SetAnchorsPreset(LayoutPreset.FullRect);
+        row.OffsetLeft = 10; row.OffsetRight = tag != null ? -50 : -10;   // room for the corner tag
+        row.OffsetTop = 8; row.OffsetBottom = -8;
+        var emblem = new OptionEmblem { Kind = emblemKind ?? (known ? entry.Emblem : "scroll"), Main = theme.Main, Ember = theme.Ember, CustomMinimumSize = new Vector2(64, 64), SizeFlagsVertical = SizeFlags.ShrinkCenter, MouseFilter = MouseFilterEnum.Ignore };
+        row.AddChild(emblem);
+        var words = Ui.VBox(3);
+        words.MouseFilter = MouseFilterEnum.Ignore;
+        words.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        var name = Ui.Text(text, Ui.TextStyle.Body, theme.Ember.Lightened(0.2f), 15);
+        name.MouseFilter = MouseFilterEnum.Ignore;
+        name.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        words.AddChild(name);
+        if (known || sideLine != null)
+        {
+            var line = Ui.Text(sideLine != null ? UiLanguage.T(sideLine) : UiLanguage.T(entry.Line), Ui.TextStyle.Caption, Palette.TextSecondary, 12);
+            line.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            line.MouseFilter = MouseFilterEnum.Ignore;
+            words.AddChild(line);
+        }
+        row.AddChild(words);
+        card.AddChild(row);
+        // A button doesn't grow with what it holds: grow it to the words once they have wrapped.
+        float floor = card.CustomMinimumSize.Y;
+        words.MinimumSizeChanged += () => card.CustomMinimumSize = new Vector2(250, Math.Max(floor, words.GetCombinedMinimumSize().Y + 18));
+        if (tag != null)
+        {
+            // The corner tag: which side's rule this card follows.
+            var badge = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore };
+            badge.AddThemeStyleboxOverride("panel", Styles.Box(tag == "Classic" || tag == "PRC8" ? new Color(0.25f, 0.2f, 0.12f, 0.95f) : theme.Main with { A = 0.9f }, 3, null, 0, 6, 1));
+            var word = Ui.Text(UiLanguage.T(tag), Ui.TextStyle.Small, tag == "Classic" || tag == "PRC8" ? theme.Ember : new Color(0.08f, 0.06f, 0.04f), 11);
+            word.MouseFilter = MouseFilterEnum.Ignore;
+            badge.AddChild(word);
+            badge.SetAnchorsPreset(LayoutPreset.TopRight);
+            badge.GrowHorizontal = GrowDirection.Begin;
+            badge.OffsetTop = 4; badge.OffsetRight = -4;
+            card.AddChild(badge);
+        }
+        card.MouseEntered += () => emblem.Lit = true;
+        card.MouseExited += () => emblem.Lit = false;
+        return card;
+    }
+}
+
+/// <summary>An option's emblem, drawn: a medallion with a small picture of what the entry is for.</summary>
+public partial class OptionEmblem : Control
+{
+    public string Kind = "scroll";
+    public Color Main = Colors.Gold, Ember = Colors.White;
+    bool _lit;
+    public bool Lit { get => _lit; set { _lit = value; QueueRedraw(); } }
+
+    public override void _Draw()
+    {
+        var c = Size / 2;
+        float r = MathF.Min(Size.X, Size.Y) / 2 - 2;
+        DrawCircle(c, r, new Color(0.03f, 0.025f, 0.02f, 0.9f));
+        DrawArc(c, r, 0, MathF.Tau, 48, Main with { A = _lit ? 1f : 0.7f }, 2, true);
+        DrawArc(c, r - 4, 0, MathF.Tau, 48, Main with { A = 0.3f }, 1, true);
+        var ink = _lit ? Ember : Ember.Darkened(0.15f);
+        float s = r * 0.55f;
+        Vector2 P(float x, float y) => c + new Vector2(x, y) * s;
+        void Line(float x0, float y0, float x1, float y1, float w = 2) => DrawLine(P(x0, y0), P(x1, y1), ink, w, true);
+        void Poly(params float[] xy)
+        {
+            var pts = new Vector2[xy.Length / 2];
+            for (int i = 0; i < pts.Length; i++) pts[i] = P(xy[2 * i], xy[2 * i + 1]);
+            DrawColoredPolygon(pts, ink with { A = 0.85f });
+        }
+        switch (Kind)
+        {
+            case "mask":   // a theatre mask: a template worn over the self
+                DrawCircle(P(0, 0), s * 0.9f, ink with { A = 0.85f });
+                DrawCircle(P(-0.35f, -0.15f), s * 0.17f, new Color(0.03f, 0.025f, 0.02f));
+                DrawCircle(P(0.35f, -0.15f), s * 0.17f, new Color(0.03f, 0.025f, 0.02f));
+                DrawArc(P(0, 0.25f), s * 0.35f, 0.2f, MathF.PI - 0.2f, 12, new Color(0.03f, 0.025f, 0.02f), 2.5f, true);
+                break;
+            case "scales":
+                Line(0, -0.9f, 0, 0.8f); Line(-0.85f, -0.55f, 0.85f, -0.55f); Line(-0.45f, 0.85f, 0.45f, 0.85f, 3);
+                foreach (float x in new[] { -0.7f, 0.7f })
+                {
+                    Line(x, -0.55f, x - 0.25f, 0.1f, 1.2f); Line(x, -0.55f, x + 0.25f, 0.1f, 1.2f);
+                    DrawArc(P(x, 0.1f), s * 0.27f, 0, MathF.PI, 10, ink, 2, true);
+                }
+                break;
+            case "mirror":
+                DrawArc(P(0, -0.2f), s * 0.62f, 0, MathF.Tau, 32, ink, 2.5f, true);
+                Line(0, 0.42f, 0, 0.95f, 3); Line(-0.3f, 0.95f, 0.3f, 0.95f, 2);
+                Line(-0.25f, -0.45f, -0.05f, -0.65f, 1.5f);
+                break;
+            case "grip":
+                Line(-0.8f, 0.8f, 0.7f, -0.7f, 3); Line(0.35f, -0.85f, 0.85f, -0.35f, 2.5f);
+                DrawCircle(P(-0.3f, 0.3f), s * 0.18f, ink); DrawCircle(P(0.05f, -0.05f), s * 0.18f, ink);
+                break;
+            case "claw":
+                for (int i = -1; i <= 1; i++)
+                {
+                    var pts = new List<Vector2>();
+                    for (int k = 0; k <= 10; k++) { float t = k / 10f; pts.Add(P(i * 0.45f + (t - 0.5f) * 0.5f, -0.8f + t * 1.6f - MathF.Sin(t * MathF.PI) * 0.25f)); }
+                    DrawPolyline(pts.ToArray(), ink, 2.5f, true);
+                }
+                break;
+            case "banner":
+                Line(-0.6f, -0.9f, -0.6f, 0.95f, 2.5f);
+                Poly(-0.6f, -0.85f, 0.7f, -0.85f, 0.45f, -0.4f, 0.7f, 0.05f, -0.6f, 0.05f);
+                break;
+            case "crown":
+                Poly(-0.8f, 0.5f, -0.8f, -0.3f, -0.4f, 0.1f, 0, -0.6f, 0.4f, 0.1f, 0.8f, -0.3f, 0.8f, 0.5f);
+                Line(-0.8f, 0.7f, 0.8f, 0.7f, 3);
+                break;
+            case "moon":
+                DrawCircle(P(0, 0), s * 0.8f, ink with { A = 0.85f });
+                DrawCircle(P(0.35f, -0.2f), s * 0.7f, new Color(0.03f, 0.025f, 0.02f));
+                break;
+            case "star":   // an epic spell: an eight-pointed star over an open book
+                for (int k = 0; k < 8; k++) { float a = k * MathF.Tau / 8; Line(0, -0.25f, MathF.Cos(a) * (k % 2 == 0 ? 0.75f : 0.4f), -0.25f + MathF.Sin(a) * (k % 2 == 0 ? 0.75f : 0.4f), 1.8f); }
+                Line(-0.85f, 0.75f, 0, 0.55f); Line(0, 0.55f, 0.85f, 0.75f);
+                break;
+            case "burnt":
+                Poly(-0.6f, -0.8f, 0.6f, -0.8f, 0.6f, 0.8f, -0.6f, 0.8f);
+                DrawCircle(P(0.15f, 0.2f), s * 0.35f, new Color(0.03f, 0.025f, 0.02f));
+                break;
+            case "pouch":
+                DrawCircle(P(0, 0.25f), s * 0.65f, ink with { A = 0.85f });
+                Poly(-0.35f, -0.35f, 0.35f, -0.35f, 0.2f, -0.75f, -0.2f, -0.75f);
+                Line(-0.5f, -0.35f, 0.5f, -0.35f, 2);
+                break;
+            case "lens":
+                DrawArc(P(-0.15f, -0.15f), s * 0.5f, 0, MathF.Tau, 28, ink, 2.5f, true);
+                Line(0.22f, 0.22f, 0.8f, 0.8f, 4);
+                break;
+            case "map":
+                Poly(-0.85f, -0.6f, -0.3f, -0.8f, 0.3f, -0.6f, 0.85f, -0.8f, 0.85f, 0.6f, 0.3f, 0.8f, -0.3f, 0.6f, -0.85f, 0.8f);
+                var dark = new Color(0.03f, 0.025f, 0.02f);
+                DrawDashedLine(P(-0.6f, 0.4f), P(0.5f, -0.4f), dark, 2, 4);
+                DrawLine(P(0.4f, -0.55f), P(0.65f, -0.3f), dark, 2); DrawLine(P(0.65f, -0.55f), P(0.4f, -0.3f), dark, 2);
+                break;
+            case "sword":
+                Line(0, -0.95f, 0, 0.45f, 3.5f); Line(-0.45f, 0.45f, 0.45f, 0.45f, 3); Line(0, 0.45f, 0, 0.9f, 3);
+                DrawCircle(P(0, -0.2f), s * 0.12f, Main);
+                break;
+            case "shade":
+                Poly(-0.7f, 0.9f, -0.5f, -0.2f, 0, -0.85f, 0.5f, -0.2f, 0.7f, 0.9f);
+                DrawCircle(P(-0.2f, -0.2f), s * 0.08f, Main); DrawCircle(P(0.2f, -0.2f), s * 0.08f, Main);
+                break;
+            case "cog":
+                for (int k = 0; k < 8; k++) { float a = k * MathF.Tau / 8; Line(MathF.Cos(a) * 0.5f, MathF.Sin(a) * 0.5f, MathF.Cos(a) * 0.85f, MathF.Sin(a) * 0.85f, 4); }
+                DrawArc(P(0, 0), s * 0.55f, 0, MathF.Tau, 24, ink, 3, true);
+                DrawCircle(P(0, 0), s * 0.18f, ink);
+                break;
+            case "mind":   // psionics: a head in profile with rings of thought
+                DrawArc(P(-0.1f, 0.05f), s * 0.6f, MathF.PI * 0.55f, MathF.PI * 2.2f, 24, ink, 2.5f, true);
+                Line(-0.45f, 0.55f, -0.35f, 0.9f, 2.5f);
+                for (int k = 1; k <= 3; k++) DrawArc(P(0.35f, -0.35f), s * 0.16f * k, -MathF.PI * 0.45f, MathF.PI * 0.2f, 10, ink with { A = 1f - k * 0.2f }, 1.6f, true);
+                break;
+            case "soul":   // incarnum: a blue soul flame in a gem
+                Poly(0, -0.85f, 0.6f, -0.1f, 0, 0.85f, -0.6f, -0.1f);
+                DrawPolyline(new[] { P(0, 0.45f), P(-0.2f, 0.05f), P(0, -0.45f), P(0.2f, 0.05f), P(0, 0.45f) }, new Color(0.35f, 0.55f, 1f), 2, true);
+                break;
+            case "branch":   // class variants: one trunk, branching ways
+                Line(0, 0.9f, 0, -0.1f, 3); Line(0, -0.1f, -0.6f, -0.75f, 2.5f); Line(0, -0.1f, 0.6f, -0.75f, 2.5f); Line(0, 0.3f, 0.55f, -0.05f, 2);
+                DrawCircle(P(-0.6f, -0.75f), s * 0.12f, ink); DrawCircle(P(0.6f, -0.75f), s * 0.12f, ink); DrawCircle(P(0.55f, -0.05f), s * 0.1f, ink);
+                break;
+            case "dice":   // the tabletop rules: a d20
+                Poly(0, -0.9f, 0.8f, -0.45f, 0.8f, 0.45f, 0, 0.9f, -0.8f, 0.45f, -0.8f, -0.45f);
+                var cut = new Color(0.03f, 0.025f, 0.02f);
+                DrawPolyline(new[] { P(0, -0.45f), P(0.45f, 0.3f), P(-0.45f, 0.3f), P(0, -0.45f) }, cut, 1.6f, true);
+                break;
+            case "shield":   // the classic rules: a shield with a bar
+                Poly(-0.7f, -0.8f, 0.7f, -0.8f, 0.7f, 0.1f, 0, 0.9f, -0.7f, 0.1f);
+                DrawLine(P(-0.7f, -0.2f), P(0.7f, -0.2f), new Color(0.03f, 0.025f, 0.02f), 3);
+                break;
+            default:   // a scroll
+                Poly(-0.55f, -0.7f, 0.55f, -0.7f, 0.55f, 0.7f, -0.55f, 0.7f);
+                var shadow = new Color(0.03f, 0.025f, 0.02f);
+                for (int k = 0; k < 3; k++) DrawLine(P(-0.35f, -0.35f + k * 0.3f), P(0.35f, -0.35f + k * 0.3f), shadow, 1.5f);
+                break;
+        }
+    }
+}

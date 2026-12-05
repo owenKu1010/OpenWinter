@@ -49,6 +49,23 @@ public static class ForkPreCast
     const int SkillConcentration = 1, GrappleDC = 20;
     const float StandardAction = 6f;
 
+    /// <summary>
+    /// Request 432 item 4 (cloud concentration): the int OW_CAST_DC, on an area of effect the caster stands in or on a trigger, zone or area
+    /// that marks the place, is the base DC of a Concentration check to cast any spell there: DC + the spell's level, failing loses the
+    /// spell (PHB p.70 violent weather: 5, vigorous motion 10; Storm of Vengeance's cloud 5). The highest counts. 0: none.
+    /// </summary>
+    public const string CastDcLocal = "OW_CAST_DC";
+
+    public static int CloudDc(Creature c)
+    {
+        if (c.Area is not { } area) return 0;
+        int dc = Math.Max(0, ForkTerrain.Marked(area, c.Position, CastDcLocal));
+        foreach (var o in area.Objects)
+            if (o is AreaOfEffect aoe && !aoe.IsDestroyed && aoe.Locals.Ints.Count > 0 && aoe.Locals.Ints.GetValueOrDefault(CastDcLocal) is > 0 and var here
+                && here > dc && aoe.Contains(c.Position)) dc = here;
+        return dc;
+    }
+
     public static bool On(World w) => Combat.ForkClassRules.Pnp(w) && w.Module.Locals.Ints.GetValueOrDefault(OffLocal) == 0;
 
     /// <summary>Whether the creature is in a grapple: holding or held in this engine's, or marked by PRC8's.</summary>
@@ -74,6 +91,7 @@ public static class ForkPreCast
             if (!keeps && SpellTable.Somatic(w, spell) && (meta & NwRules.MetaStill) == 0) return "grappled";
             if (!CreatureRules.SkillCheck(w, c, SkillConcentration, GrappleDC + Math.Max(0, spellLevel))) return "grappled";
         }
+        if (CloudDc(c) is > 0 and var cloud && !CreatureRules.SkillCheck(w, c, SkillConcentration, cloud + Math.Max(0, spellLevel))) return "grappled";   // request 432: under a storm cloud
         if (w.System<ForkVortex>().Sand(c) > 0 && !CreatureRules.SkillCheck(w, c, SkillConcentration, 15 + Math.Max(0, spellLevel))) return "grappled";   // in the sand of a whirlpool
         if (ForkVortex.Held(c) && !CreatureRules.SkillCheck(w, c, SkillConcentration, 10 + Math.Max(0, spellLevel))) return "grappled";   // a whirlpool (request 424)
         if (ForkFormCasting.Lacking(w, c, spell, meta) is { } lackingForm) return lackingForm;
@@ -104,6 +122,16 @@ public static class ForkPreCast
         return c.IsPC || c.HasPlayer || c.AssociateType == AssociateService.Henchman && TrapSystem.PlayerOf(w, c) != null;
     }
 
+    public const string PrcSwitch = "PRC_MATERIAL_COMPONENTS";
+
+    /// <summary>Request 443: the module has PRC8's old material components on (module integer PRC_MATERIAL_COMPONENTS not 0) and its materialcomp.2da has a row for the spell: the items pay, so no gold is taken.</summary>
+    public static bool PrcTakesComponents(World w, int spell)
+    {
+        if (w.Module.Locals.Ints.GetValueOrDefault(PrcSwitch) == 0) return false;
+        var t = w.Resources.TwoDA("materialcomp");
+        return spell >= 0 && spell < t.RowCount && t.ColumnIndex("Component1") >= 0 && !t.IsEmpty(spell, "Component1");
+    }
+
     /// <summary>
     /// What the spell's components cost a caster of this class: gold and XP as fork_spellcomp has them, or for a class
     /// with classes.2da ForkCompToXP n no gold and the gold's n-th part (at least 1) more XP. A row with Per adds PerGold
@@ -121,6 +149,7 @@ public static class ForkPreCast
             _ => 0,
         };
         if (units > 0) { gold += perGold * units; xp += perXp * units; }
+        if (gold > 0 && PrcTakesComponents(w, spell)) gold = 0;   // request 443: the old PRC8 system takes the items, not the wallet
         if (minXp > 0 && xp > 0 && xp < minXp) xp = minXp;
         int part = spellClass >= 0 ? w.Resources.TwoDA("classes").GetInt(spellClass, "ForkCompToXP", 0) : 0;
         return part > 0 && gold > 0 ? (0, xp + Math.Max(1, gold / part)) : (gold, xp);

@@ -240,7 +240,14 @@ public partial class ClassicSpellbookWindow : ClassicWindow
         }
         bool prc = cls.TryGetProperty("prcPsi", out var psi) && psi.ValueKind == JsonValueKind.Object;
         bool psionics = prc || cls.TryGetProperty("psionic", out var own) && own.ValueKind == JsonValueKind.Object;
-        _title.Text = $"{NwnText.Strip(SpellbookModel.S(cls, "name"))} {(psionics ? UiLanguage.T("Psionics") : a.Tlk(2295))}";
+        // Invocations, utterances, mysteries: the book of the system, by its own name.
+        string knownKind = SpellbookModel.S(cls, "knownKind");
+        string bookName = knownKind switch
+        {
+            "invocation" => UiLanguage.T("Invocations"), "utterance" => UiLanguage.T("Utterances"), "mystery" => UiLanguage.T("Mysteries"),
+            _ => psionics ? UiLanguage.T("Psionics") : a.Tlk(2295),
+        };
+        _title.Text = $"{NwnText.Strip(SpellbookModel.S(cls, "name"))} {bookName}";
         for (int i = 0; i < classes.Count; i++)
         {
             int index = i;
@@ -276,6 +283,20 @@ public partial class ClassicSpellbookWindow : ClassicWindow
             _list.Content.AddChild(settings);
             y += Row;
         }
+        else if (knownKind.Length > 0)
+        {
+            // The blast, the switches and what is still owed are cards of the book's page for the class.
+            int owed = cls.TryGetProperty("knownLearn", out var learn) && learn.ValueKind == JsonValueKind.Object ? SpellbookModel.I(learn, "count") : 0;
+            int path = SpellbookModel.I(cls, "pathBonus");
+            var settings = new TreeRow
+            {
+                Assets = a, Arrow = 0, Icon = a.Texture(SpellbookModel.S(cls, "icon")), Position = new Vector2(0, y), Size = new Vector2(331, Row + 1),
+                Text = owed + path > 0 ? UiLanguage.F("Switches and choices… ({0} still to learn)", owed + path) : UiLanguage.T("Switches and choices…"),
+            };
+            settings.Clicked = () => Ctx.Spellbook.ShowClass(classId);
+            _list.Content.AddChild(settings);
+            y += Row;
+        }
         head.Position = new Vector2(0, y);
         _list.Content.AddChild(head);
         y += Row;
@@ -287,7 +308,9 @@ public partial class ClassicSpellbookWindow : ClassicWindow
                 : current.GetProperty("spells").EnumerateArray().Select(s => SpellbookModel.I(s, "spell")).ToList();
             int left = SpellbookModel.I(current, "left");
             var slots = current.GetProperty("slots").EnumerateArray().ToList();
-            var powers = prc ? current.GetProperty("spells").EnumerateArray()
+            var powers = prc || knownKind.Length > 0 ? current.GetProperty("spells").EnumerateArray()
+                .Where(s => prc || SpellbookModel.I(s, "psiFeat") > 0)
+                .GroupBy(s => SpellbookModel.I(s, "spell")).Select(g => g.First())
                 .ToDictionary(s => SpellbookModel.I(s, "spell"), s => (Feat: SpellbookModel.I(s, "psiFeat"), Sub: SpellbookModel.I(s, "psiSub"))) : null;
             foreach (var spell in spells.Distinct().OrderBy(s => Model.Info.GetValueOrDefault(s).Name))
             {
@@ -297,7 +320,7 @@ public partial class ClassicSpellbookWindow : ClassicWindow
                 {
                     Assets = a, Arrow = 0, Icon = a.Texture(info.Icon), Text = info.Name ?? $"Spell {spell}", Position = new Vector2(0, y), Size = new Vector2(331, Row + 1),
                     Drag = new Godot.Collections.Dictionary { ["kind"] = "spell", ["spell"] = spell, ["class"] = classId, ["arg"] = Model.ArmArg },
-                    Dim = !memorizes && left <= 0,
+                    Dim = !memorizes && left <= 0 && knownKind.Length == 0,   // invocations and the like are not spent from slots
                 };
                 row.Clicked = () =>
                 {

@@ -8,9 +8,9 @@ namespace OpenWinter.Game.Combat;
 /// Turn-based combat joined to the fight itself (a fork addition): a creature going into combat starts an encounter
 /// (<see cref="CombatSystem.CombatEntered"/>, <see cref="Gather"/>), everyone in it but the one whose turn it is stands
 /// still (<see cref="ActGates"/>), and that one's round of attacks begins and ends with its turn
-/// (<see cref="CombatSystem.RoundDriver"/>). A turn lasts as long as six seconds of acting: time spent with nothing
-/// queued does not count, so a player may think. A player ends the turn with <see cref="EndTurn"/>; a creature no
-/// player gives orders to (<see cref="Awaited"/>) ends it when it has nothing left to do. When no two enemies are left the world goes back to real time.
+/// (<see cref="CombatSystem.RoundDriver"/>). A creature no player gives orders to (<see cref="Awaited"/>) has a turn of six seconds of
+/// acting and ends it when it has nothing left to do; a turn that waits for a player has no limit and ends when the player ends
+/// it with <see cref="EndTurn"/>. When no two enemies are left the world goes back to real time.
 /// </summary>
 public sealed partial class ForkTurnBased
 {
@@ -38,6 +38,7 @@ public sealed partial class ForkTurnBased
     CombatSystem Hooked()
     {
         var combat = _world.System<CombatSystem>();
+        TellStatus();
         HoldRules(_order != null);      // after loading a game saved in an encounter
         if (!Listening.TryGetValue(combat, out var who) || !ReferenceEquals(who, this))
         {
@@ -114,7 +115,8 @@ public sealed partial class ForkTurnBased
         bool busy = c.Actions.Count > 0 || !_swingsDone && combat.TargetOf(c) != GameObject.InvalidId;
         bool waits = Awaited(c);
         if (busy) { _acted += dt; _idle = 0; } else if (!waits) _idle += dt;      // a player may think as long as it likes
-        if (_acted >= ForkTurnOrder.RoundSeconds || !waits && !busy && _idle >= IdleSeconds) Next(combat);
+        // A turn that waits for a player ends only when the player says so (EndTurn); the six seconds of acting and the idle pass are for the rest.
+        if (!waits && (_acted >= ForkTurnOrder.RoundSeconds || !busy && _idle >= IdleSeconds)) Next(combat);
     }
 
     /// <summary>The one whose turn it is ends it (the player's button). False when it is not that creature's turn.</summary>

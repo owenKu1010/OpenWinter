@@ -203,6 +203,16 @@ int OW_MoveAttack(object oAttacker, object oTarget, location lBefore, location l
 // Flyby Attack (request 427): a flying creature with the feat (or local OW_FLYBY) moves, makes one attack at any point of the move, moves
 // on, over its fly speed; the foe keeps its attack of opportunity. 1 queued, 0 classic, -1 no target, -2 can't attack, -3 not flying, -4 no feat.
 int OW_FlybyAttack(object oAttacker, object oTarget, location lBefore, location lAfter);
+// Joins two areas edge to edge (request 167): sides 0 north, 1 east, 2 south, 3 west; a creature walking up to the edge steps out of the other area's
+// edge, at x (or y) + fOffset along it. Both ends are saved with the areas. 1 linked, 0 can't, 2 not an area. OW_AreaUnlink takes it away (1 gone, 0 none).
+int OW_AreaLink(object oArea, int nSide, object oOther, int nOtherSide, float fOffset = 0.0);
+int OW_AreaUnlink(object oArea, int nSide);
+// Shield guardian (request 431, PnP): shield other on (nOn 1) or off for the guardian: half of each kind of damage its wearer takes goes to it, while
+// both are within 100 feet. 1 done, 0 can't, -1 classic rules.
+int OW_GuardianShield(object oGuardian, int nOn = 1);
+// Keeps a spell of up to 4th level in the guardian (1 stored, 0 it holds one or too high a level, -1 classic, -2 not a guardian), and lets it go at oTarget (1 cast, 0 none kept).
+int OW_GuardianStore(object oGuardian, int nSpell, int nCasterLevel, int nSaveDc);
+int OW_GuardianRelease(object oGuardian, object oTarget);
 // Contact (request 432, ApiLevel 29): 0 when Protection from Evil (OW_WARD_SUMMONED) or a magic circle / Hallow ward (OW_AddWard, summoned-only)
 // keeps oAttacker's natural weapons and hands off oDefender (a summoned or OW_CONJURED creature of the warded alignment); else 1.
 int OW_CanTouch(object oAttacker, object oDefender);
@@ -212,6 +222,8 @@ int OW_LoseLevel(object oCreature, int nLevels = 1);
 int OW_DeadSince(object oCreature);
 // Each prepared spell still ready, and each use left of a spontaneous caster, is lost with nPercent chance (a rest gives them back). Returns how many.
 int OW_SpellLoss(object oCreature, int nPercent = 50);
+// Raise Dead hit points: sets oCreature's hit points to its Hit Dice (at least 1, at most its maximum) and returns them; 0 dead, -1 classic rules.
+int OW_RaisedHitPoints(object oCreature);
 
 // Throws the melee weapon in oThrower's main hand at oTarget (PHB p.113: 10-foot range increment, five of them, -4 unless
 // the weapon has the local int OW_THROWING 1). It lands by the target unless it has OW_RETURNING 1. Tabletop rules only.
@@ -1808,6 +1820,43 @@ int OW_StripItemMagic(object oItem)
     return NWNXPopInt();
 }
 
+// Request 441 (3): 1 when oItem is an artifact (item integer OW_ARTIFACT, or the Artifact column of its baseitems.2da row); Mordenkainen's Disjunction spares it.
+int OW_IsArtifact(object oItem)
+{
+    NWNXPushObject(oItem);
+    NWNXCall("NWNX_OpenWinter", "IsArtifact");
+    return NWNXPopInt();
+}
+
+// Request 441 (3): 1 when oObject stands in a place where magic fails (an Antimagic Field); an item counts where it lies or its carrier stands.
+int OW_InAntimagic(object oObject)
+{
+    NWNXPushObject(oObject);
+    NWNXCall("NWNX_OpenWinter", "InAntimagic");
+    return NWNXPopInt();
+}
+
+// 接口 439 (legendary locations): oCreature has done what the "script" location sId (a row Id of fork_legendloc.2da) asks. The engine checks the
+// conditions as for any location, gives the reward, or tells the player to choose a feat (notify legend-loc). Returns 1 done, 0 no creature or not a
+// "script" location, -1 the conditions are not met, -5 classic rules. Tabletop rules only.
+int OW_LegendLocComplete(object oCreature, string sId)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushString(sId);
+    NWNXCall("NWNX_OpenWinter", "LegendLoc");
+    return NWNXPopInt();
+}
+
+// Whether the creature holds the legendary location's reward now (earned, and not run out). For what the script applies itself: attitudes, leadership and
+// the like (the engine gives feats, bonuses, rerolls and takes curses off by itself). 1 holds, 0 not.
+int OW_LegendLocHas(object oCreature, string sId)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushString(sId);
+    NWNXCall("NWNX_OpenWinter", "LegendLocHas");
+    return NWNXPopInt();
+}
+
 // Wild empathy (tabletop rules): d20 + druid/ranger/fork_wildempathy levels + Charisma on the attitude table, for an
 // animal (a beast or magical beast of Intelligence 1-2 at -4). bRushed: a full-round action at -10 instead of a minute.
 // Returns the new attitude (1 hostile, 2 unfriendly, 3 indifferent, 4 friendly, 5 helpful; also kept in the target's
@@ -1921,6 +1970,10 @@ const int OW_WARD_EVIL = 1;             // evil creatures
 const int OW_WARD_NOT_GOOD = 2;         // creatures that aren't good
 const int OW_WARD_GOOD = 3;             // good creatures
 const int OW_WARD_NOT_EVIL = 4;         // creatures that aren't evil
+const int OW_WARD_CHAOTIC = 5;          // chaotic creatures (request 441)
+const int OW_WARD_LAWFUL = 6;           // lawful creatures
+const int OW_WARD_NOT_CHAOTIC = 7;      // creatures that aren't chaotic
+const int OW_WARD_NOT_LAWFUL = 8;       // creatures that aren't lawful
 
 // Give oOwner a circle of fFeet that some creatures can't enter of their own will: of nRace (-1 any), with fewer than
 // nMaxHD hit dice (0 any), of nAlign, only summoned ones with bSummoned. Under PnP rules their steps into it don't happen;
@@ -4173,11 +4226,63 @@ int OW_DeadSince(object oCreature)
     return NWNXPopInt();
 }
 
+int OW_RaisedHitPoints(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "RaisedHitPoints");
+    return NWNXPopInt();
+}
+
 int OW_SpellLoss(object oCreature, int nPercent = 50)
 {
     NWNXPushObject(oCreature);
     NWNXPushInt(nPercent);
     NWNXCall("NWNX_OpenWinter", "SpellLoss");
+    return NWNXPopInt();
+}
+
+int OW_AreaLink(object oArea, int nSide, object oOther, int nOtherSide, float fOffset = 0.0)
+{
+    NWNXPushObject(oArea);
+    NWNXPushInt(nSide);
+    NWNXPushObject(oOther);
+    NWNXPushInt(nOtherSide);
+    NWNXPushFloat(fOffset);
+    NWNXCall("NWNX_OpenWinter", "AreaLink");
+    return NWNXPopInt();
+}
+
+int OW_GuardianShield(object oGuardian, int nOn = 1)
+{
+    NWNXPushObject(oGuardian);
+    NWNXPushInt(nOn);
+    NWNXCall("NWNX_OpenWinter", "GuardianShield");
+    return NWNXPopInt();
+}
+
+int OW_GuardianStore(object oGuardian, int nSpell, int nCasterLevel, int nSaveDc)
+{
+    NWNXPushObject(oGuardian);
+    NWNXPushInt(nSpell);
+    NWNXPushInt(nCasterLevel);
+    NWNXPushInt(nSaveDc);
+    NWNXCall("NWNX_OpenWinter", "GuardianStore");
+    return NWNXPopInt();
+}
+
+int OW_GuardianRelease(object oGuardian, object oTarget)
+{
+    NWNXPushObject(oGuardian);
+    NWNXPushObject(oTarget);
+    NWNXCall("NWNX_OpenWinter", "GuardianRelease");
+    return NWNXPopInt();
+}
+
+int OW_AreaUnlink(object oArea, int nSide)
+{
+    NWNXPushObject(oArea);
+    NWNXPushInt(nSide);
+    NWNXCall("NWNX_OpenWinter", "AreaUnlink");
     return NWNXPopInt();
 }
 

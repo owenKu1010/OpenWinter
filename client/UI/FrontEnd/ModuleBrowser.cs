@@ -26,6 +26,18 @@ public partial class ModuleBrowser : VBoxContainer
     HBoxContainer _chips = null!;
     Button _play = null!;
     LineEdit _filter = null!;
+    Button _sortButton = null!;
+    const string SortPath = "user://module-sort.txt";
+    /// <summary>How the local modules are listed: by name or by when they were last updated (newest first). Remembered.</summary>
+    bool _byUpdated = Godot.FileAccess.FileExists(SortPath) && Godot.FileAccess.GetFileAsString(SortPath).Trim() == "updated";
+    bool _sortedAfterRead;
+
+    string SortLabel => _byUpdated ? UiLanguage.T("Sort: updated") : UiLanguage.T("Sort: name");
+
+    /// <summary>The local modules in the chosen order (the folders they sit in stay by name).</summary>
+    IEnumerable<FrontEndContent.ModuleInfo> Ordered(IEnumerable<FrontEndContent.ModuleInfo> list) =>
+        _byUpdated ? list.OrderByDescending(m => m.Modified).ThenBy(m => m.Title, StringComparer.CurrentCultureIgnoreCase)
+                   : list.OrderBy(m => m.Title, StringComparer.CurrentCultureIgnoreCase);
     readonly Dictionary<string, Texture2D?> _art = new(StringComparer.OrdinalIgnoreCase);
     readonly Dictionary<string, Texture2D?> _covers = new(StringComparer.OrdinalIgnoreCase);
     FrontEndContent.CampaignRepo? _repo;
@@ -44,6 +56,16 @@ public partial class ModuleBrowser : VBoxContainer
         _filter.RightIcon = Icons.Get("search", 18);
         _filter.TextChanged += _ => Filter();
         head.AddChild(_filter);
+        _sortButton = Ui.Button(SortLabel, () =>
+        {
+            _byUpdated = !_byUpdated;
+            using (var f = Godot.FileAccess.Open(SortPath, Godot.FileAccess.ModeFlags.Write)) f?.StoreString(_byUpdated ? "updated" : "name");
+            _sortButton.Text = SortLabel;
+            Rebuild();
+        });
+        _sortButton.SizeFlagsVertical = SizeFlags.ShrinkEnd;
+        _sortButton.CustomMinimumSize = new Vector2(0, 36);
+        head.AddChild(_sortButton);
         AddChild(head);
 
         var split = Ui.HBox(Palette.Space5);
@@ -441,7 +463,7 @@ public partial class ModuleBrowser : VBoxContainer
             _list.AddChild(localBody);
 
             // 收藏的模组单独置顶（右键卡片切换）
-            var favorites = custom.Where(m => ModuleFavorites.Has(m.Path)).ToList();
+            var favorites = Ordered(custom.Where(m => ModuleFavorites.Has(m.Path))).ToList();
             custom = custom.Where(m => !ModuleFavorites.Has(m.Path)).ToList();
             if (favorites.Count > 0)
             {
@@ -466,7 +488,7 @@ public partial class ModuleBrowser : VBoxContainer
             {
                 if (g2.Key.Length == 0)
                 {
-                    foreach (var m in g2) AddCard(m, localBody);      // 根目录下的模块直接列出
+                    foreach (var m in Ordered(g2)) AddCard(m, localBody);      // 根目录下的模块直接列出
                     continue;
                 }
                 var body2 = Ui.VBox(Palette.Space2);
@@ -478,14 +500,14 @@ public partial class ModuleBrowser : VBoxContainer
                 {
                     if (g3.Key.Length == 0)
                     {
-                        foreach (var m in g3) AddCard(m, body2);
+                        foreach (var m in Ordered(g3)) AddCard(m, body2);
                         continue;
                     }
                     var body3 = Ui.VBox(Palette.Space2);
                     body3.Visible = false;
                     body2.AddChild(Ui.Pad(Fold("local/" + g2.Key + "/" + g3.Key, g3.Key, body3, Palette.FontBody + 1), 14, 0, 0, 0));
                     body2.AddChild(Ui.Pad(body3, 28, 0, 0, 0));
-                    foreach (var m in g3) AddCard(m, body3);
+                    foreach (var m in Ordered(g3)) AddCard(m, body3);
                 }
             }
         }
@@ -543,6 +565,8 @@ public partial class ModuleBrowser : VBoxContainer
             if (card.Caption != null && m.Official && m.Title.Length > 0) card.Caption.Text = UiLanguage.F("Official chapter · {0}", m.Title);
             if (_selected == m) Select(m);
         }
+        // Names are known now: list the local modules by them (only once, and only if the order depends on them).
+        if (!_byUpdated && !_sortedAfterRead && IsInstanceValid(this)) { _sortedAfterRead = true; Rebuild(); return; }
         // Art needs the base game's textures.
         var content = await FrontEndContent.BaseAsync;
         if (content == null || !IsInstanceValid(this)) return;

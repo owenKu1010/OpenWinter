@@ -222,6 +222,35 @@ public static partial class OpenWinterPlugin
     static void DeadSince(NwnxCall n) =>
         n.Push(n.PopObject<Creature>() is { } c ? Rules.ForkRaiseDead.DeadDays(n.World, c) : -1);
 
+    /// <summary>RaisedHitPoints (push the creature; pops its hit points now: as many as its Hit Dice; 0 dead or none, -1 classic rules). Request 432.</summary>
+    [NwnxFunc("OpenWinter", "RaisedHitPoints")]
+    static void RaisedHitPoints(NwnxCall n) =>
+        n.Push(n.PopObject<Creature>() is { } c ? Rules.ForkRaiseDead.RaisedHitPoints(n.World, c) : 0);
+
+    /// <summary>GuardianShield (push the shield guardian, 1 on or 0 off; pops 1 done, 0 can't: no wearer, too far, not a guardian, -1 classic rules). Request 431.</summary>
+    [NwnxFunc("OpenWinter", "GuardianShield")]
+    static void GuardianShield(NwnxCall n)
+    {
+        bool on = n.PopInt() != 0;
+        n.Push(n.PopObject<Creature>() is { } c ? ForkShieldGuardian.Shield(n.World, c, on) : 0);
+    }
+
+    /// <summary>GuardianStore (push the guardian, the spell, the caster level, the save DC; pops 1 stored, 0 it holds one or the spell is above 4th level, -1 classic, -2 not a guardian). Request 431.</summary>
+    [NwnxFunc("OpenWinter", "GuardianStore")]
+    static void GuardianStore(NwnxCall n)
+    {
+        int dc = n.PopInt(), level = n.PopInt(), spell = n.PopInt();
+        n.Push(n.PopObject<Creature>() is { } c ? ForkShieldGuardian.Store(n.World, c, spell, level, dc) : -2);
+    }
+
+    /// <summary>GuardianRelease (push the guardian, the target; pops 1 cast, 0 it holds none, -1 classic, -2 not a guardian). Request 431.</summary>
+    [NwnxFunc("OpenWinter", "GuardianRelease")]
+    static void GuardianRelease(NwnxCall n)
+    {
+        var target = n.PopObject<GameObject>();
+        n.Push(n.PopObject<Creature>() is { } c ? ForkShieldGuardian.Release(n.World, c, target) : -2);
+    }
+
     /// <summary>SpellLoss (push the creature, the percent chance each prepared spell or use left is lost; pops how many). Request 432.</summary>
     [NwnxFunc("OpenWinter", "SpellLoss")]
     static void SpellLoss(NwnxCall n)
