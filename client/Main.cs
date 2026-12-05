@@ -410,6 +410,7 @@ public partial class Main : Node3D
         var enchant = new EnchantWindow { Session = _session };
         hud.AddChild(enchant);
         hud.OpenCraft = enchant.Open;
+        CraftNotice.ShowOnce(hud);
         hud.QuickbarSlot2.AddChild(new ActionBar { Session = _session, Casting = Casting, Main = ActionBar, RowPage = 1 });
         hud.QuickbarSlot3.AddChild(new ActionBar { Session = _session, Casting = Casting, Main = ActionBar, RowPage = 2 });
         Spellbook.AddToQuickbar = ActionBar.Add;

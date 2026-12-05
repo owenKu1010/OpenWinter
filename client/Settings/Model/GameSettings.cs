@@ -341,6 +341,8 @@ public sealed class InterfaceSettings
     public string LastPromptedUpdate { get; set; } = "";
     /// <summary>The start-up suggestion to install CEP 1/2/3 and Project Q was ticked "don't remind me again".</summary>
     public bool HideAssetPackPrompt { get; set; }
+    /// <summary>The newest crafting-system notice the player ticked "don't show again" on (0: none); a later revamp raises <c>CraftNotice.Version</c> and shows it once more.</summary>
+    public int HideCraftNotice { get; set; }
     /// <summary>The release whose highlights, shown after an update, were ticked "don't remind me again".</summary>
     public string HideNotesRelease { get; set; } = "";
     /// <summary>The release that ran at the last start; see <see cref="GameSettings.RearmNotices"/>.</summary>

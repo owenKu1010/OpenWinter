@@ -6276,3 +6276,7 @@ Grisgol	卷匣魔像
 Its ten spells, one of each level (from those you have ready):	它携带的十个法术，每一环一个（从你准备好的法术里选）：
 Choose one spell of each level, 0 to 9, for it to carry.	为它选十个法术，0 到 9 环各一个。
 You need a lich's phylactery.	你需要一个巫妖的命匣。
+Don't show this again	不再显示
+Crafting has been reworked	制作系统改版了
+Making magic items now follows the 3.5 rules. Open Crafting (the wand button at the bottom right) to make potions, scrolls and wands, enchant finished items, make staves and rods, build constructs (golems, shield guardians, homunculi, the grisgol) and work mithral. Gold, experience, time, prerequisite spells and skills are all as in the book; work takes days and goes on while you are away.	制作魔法物品现在按 3.5 规则进行。点右下角的「制作」（魔杖按钮），可以制作药水、卷轴和魔杖，为成品附魔，制作法杖和权杖，建造构装体（魔像、盾卫、魔造仆役、卷匣魔像），以及加工秘银。金币、经验、时间、先决法术和技能都照原书；制作要花数天，你不在线时也会继续。
+Got it	知道了
