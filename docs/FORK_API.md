@@ -20,7 +20,7 @@
 | ApiLevel | 内容 |
 |---|---|
 | 92 | 需求 466 撤回：Family 与它的三处用法已还原（域法术只给单一法术，不连整组；防护阵营是 G11 资料问题）。另有：需求 456 第 27 项：OW_CastAs 多两个参数——豁免难度、效果持续秒数上限（旧写法不变）。第 24、28 项：掘地结束被推出地面可按距离受伤（变量 OW_BURROW_CRUSH）；脚本函数 OW_EffectSaveDC(效果) 读造出效果的施法的豁免难度（NWNX OpenWinter.EffectSaveDC）。 |
-| 93 | 需求 456 第 20、22、30 项：脚本函数 OW_Stabilize(生物)、OW_IsStable(生物)（NWNX OpenWinter.Stabilize、OpenWinter.IsStable，变量 OW_STABLE）；伤害护盾标签可带 BARE、REFLEX=难度、REFLEXNONE=难度（变量 OW_SHIELD）；OW_SendHome(生物, 旗标)（NWNX OpenWinter.SendHome）。 |
+| 93 | 需求 456 第 20、22、30 项：脚本函数 OW_Stabilize(生物)、OW_IsStable(生物)（NWNX OpenWinter.Stabilize、OpenWinter.IsStable，变量 OW_STABLE）；伤害护盾标签可带 BARE、REFLEX=难度、REFLEXNONE=难度（变量 OW_SHIELD）；OW_SendHome(生物, 旗标)（NWNX OpenWinter.SendHome）。 需求 456 第 34 项：feat.2da 栏 ForkRace、ForkMinCasterLevel（专长先决的种族与施法者等级）。 |
 | 91 | （已在 92 撤回：域法术整组学会不符原书，防护陣營是 G11 资料问题。）需求 466：域法术若是主法术（spells.2da `Master`）或是主法术的子法术，整组子法术一起算——自动学会、法术书的域法术位、建角法术页、先决里的「已有法术」、能不能施放都一样（例：防护邪恶 138 带防护善 136、混乱 139、秩序 140；主法术 321）。资料不用改。 |
 | 89 | 需求 440 例外法术（描述符）：新变量 `OW_SPELL_IMMUNE_DESC`、新表 `fork_spelldesc`；`fork_immune_fx` 多 Descriptor 列、Kind HASTE、HEAL 的 Dice 可写 LEVEL（影钢魔像：光亮法术加速 2d4 轮，阴影法术每等级治疗 1 点）。 |
 | 88 | 需求 397 第 1 批（DMG 权杖）：`fork_rod` 表多 4 行（光辉灿烂＝魅力 +4；抵消＝高等解除魔法一日三次；枯萎、毒蛇，行 33–36）。枯萎：命中且造成伤害时意志以外的强韧（DC 17）不过，力量、体质各 1d4 暂时伤害，重击改永久吸取（书上「不造成生命值伤害」没做）；毒蛇：只有邪恶者能用，使用后十分钟内命中使体质 1d10 伤害、一分钟后再 1d10，强韧 DC 14，每周一次。 |
@@ -1152,6 +1152,7 @@ PnP 规则且模组有 fork_companion 表（有至少一行）时生效，三件
 - 视为某显能职业（宝石龙等）：生物变量 OW_PSI_AS_CLASS（classes.2da 行号＋1）、OW_PSI_AS_LEVEL（视为几级）、OW_PSI_AS_POWERS（字符串，`法术号[:位阶],…`）。没有该职业也照它的表算点数与显能者等级（有职业等级时取高的），清单上的灵能可以显现，NPC 的 AI 也会挑。
 - 职业直接给的灵能：资料表 fork_psigrant（Class、Level、Spell、PowerLevel），该职业（或它加显能等级的职业）到这一级就会，不占已知名额；法术书照位阶列出。
 - 灵能自己的花费与时间：灵能表 Cost 栏＝基本点数（空＝2×位阶−1）；Action 可填 Swift、Immediate、Move、Free、FullRound（Round 同 FullRound）。整轮的照整轮施法排队，其余不排队当场显现。
+- 专长先决“种族”“施法者等级”（需求 456 第 34 项）：`feat.2da` 加栏 ForkRace（racialtypes 行号，用分号隔，例 `7;12`；亚种、多种族的角色按职业变体 Races 一样的算法，任何一个对上就行）和 ForkMinCasterLevel（数字：有施法职业，其中最高的施法者等级不低于它；例植入体制作专长填 5）。两套规则都查，不满足报 "requires one of the races: …" 或 "requires caster level N."。
 - 专长先决“显能者等级 N”：`feat.2da` 加栏 ForkMinManifester（数字）。只在 PnP 检查，看升级后任一灵能职业的显能者等级（含推高它的进阶职业；同一级拿到的等级就算），不够时报 "requires manifester level N."；经典规则不查这一栏。例：亲和灵晶填 1，灵晶容纳填 3。
 - 瞬发异能（专长 4944，+6 点，局部 PRC_PsiMeta_Quicken）：改成迅捷动作、当场显现、不引发借机攻击，一轮一次；本来就是迅捷、即时、自由动作的不适用。扩大异能（4943，+4，PRC_PsiMeta_Widen）：脚本的形状范围、造出的效果区域与特效由引擎放大一倍，脚本不要自己再乘。连锁异能（4937，+6，PRC_PsiMeta_Chain）：引擎在 1.5 秒后对主目标 30 尺内的其他目标再跑脚本（至多显能者等级个、上限 20），伤害减半并可反射豁免，不造成伤害的难度 −4。分裂射线（4941，+2，PRC_PsiMeta_Split）：对第二个目标再跑一次脚本。增远异能（+0，PRC_PsiMeta_Enlarge）：射程加倍；模组没有这个专长行，资料在 feat.2da 加一行 LABEL 为 Enlarge_Power 的专长后即生效。每项都消耗一次灵能集中。
 - 哪些灵能能用哪项：灵能表 Meta 栏填了就以它为准（Q 瞬发、W 扩大、C 连锁、S 分裂射线、E 增远，- 全不行）。空着时：瞬发看 Action；扩大都行；连锁、增远要近距、中距、远距；分裂射线一律不行（射线类灵能要在 Meta 写 S）。不适用的专长不花点数、不耗集中。
