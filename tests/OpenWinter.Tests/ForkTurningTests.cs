@@ -214,4 +214,23 @@ public class ForkTurningTests
         s.Turn();                                                                           // 3 HD would have been destroyed; 8 is out of reach
         Assert.False(z.IsDead || z.IsDestroyed || Has(z, ForkTurning.TurnedTag));
     }
+
+    [DataFact]
+    public void ARavenloftClericWhoTurnedNothingRerollsTheOtherWayAndFacesAPowersCheck()
+    {
+        using var s = new Scene(goodEvil: 100);
+        Table(s, ForkTurning.KindTable, "   Feat Race Only Flee Retry\n0  9600 **** 0 **** 1\n");
+        var strong = s.Dead(5, 20);                                                          // far beyond what a 6th-level cleric turns
+        s.Turn();
+        Assert.Equal(0, s.Pc.Locals.Ints.GetValueOrDefault(ForkTurning.PowersChecksLocal));  // no Retry feat: nothing more happens
+        s.Pc.Feats.Add(9600);
+        Assert.True(ForkTurning.CanRetry(s.W, s.Pc));
+        s.Turn();
+        Assert.Equal(1, s.Pc.Locals.Ints.GetValueOrDefault(ForkTurning.PowersChecksLocal));
+        Assert.False(Has(strong, ForkTurning.TurnedTag));
+        Table(s, ForkTurning.KindTable, "   Feat Race Only Flee Retry\n0  9600 **** 0 **** 6\n");   // a paladin-only row: this cleric does not reroll
+        Assert.False(ForkTurning.CanRetry(s.W, s.Pc));
+        Table(s, ForkTurning.KindTable, "   Feat Race Only Flee Retry\n0  9600 **** 0 **** 6,2\n");
+        Assert.True(ForkTurning.CanRetry(s.W, s.Pc));
+    }
 }

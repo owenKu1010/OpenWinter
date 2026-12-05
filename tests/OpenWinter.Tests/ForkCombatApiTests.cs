@@ -1654,6 +1654,52 @@ public class ForkCombatApiTests
     }
 
     [DataFact]
+    public void AnEngulfedCreatureCannotAttackAndHalfTheBlowsAtTheEngulferGoToIt()
+    {
+        using var s = new Scene();
+        var golem = s.Foe(1.2f, 0);
+        golem.Size = s.Pc.Size + 2;
+        golem.Locals.Ints[CombatSystem.SwallowLocal] = 2;
+        golem.Locals.Ints[CombatSystem.SwallowHoldLocal] = 1;
+        golem.Locals.Ints[CombatSystem.SwallowEngulfLocal] = 1;
+        Assert.True(s.Combat.Swallow(golem, s.Pc));
+        s.Roll(20, 2, 2, 2);
+        var o = s.Combat.Resolve(s.Combat.Rules.Context(s.Pc, golem, null, false, s.Combat.Dice));
+        Assert.False(o.Hit);                                                                 // the engulfed only try to escape
+        Assert.Contains("Swallowed", o.Feedback);
+        var friend = s.Spawn(-1.2f, 0);
+        s.Enemies(friend, s.Pc);
+        golem.CurrentHitPoints = golem.MaxHitPoints = 100;
+        int pcBefore = s.Pc.CurrentHitPoints;
+        s.Roll(20, 10, 10, 10);
+        var hit = s.Combat.Resolve(s.Combat.Rules.Context(friend, golem, null, false, s.Combat.Dice));
+        if (hit.Hit && hit.Dealt >= 2) Assert.True(s.Pc.CurrentHitPoints < pcBefore);        // half of it went inside
+    }
+
+    [DataFact]
+    public void ASwallowedCreatureInAGolemWithNoAirHoldsItsBreathThenDrowns()
+    {
+        using var s = new Scene();
+        var golem = s.Foe(1.2f, 0);
+        golem.Size = s.Pc.Size + 2;
+        golem.Locals.Ints[CombatSystem.SwallowLocal] = 2;
+        golem.Locals.Ints[CombatSystem.SwallowHoldLocal] = 1;
+        Assert.True(s.Combat.Swallow(golem, s.Pc));
+        s.Combat.Digest(s.Pc, golem);
+        Assert.Equal(0, s.Pc.Locals.Ints.GetValueOrDefault(CombatSystem.SwallowBreathLocal)); // this gut has air: nothing counted
+        golem.Locals.Ints[CombatSystem.SwallowSuffocateLocal] = 1;
+        s.Combat.Digest(s.Pc, golem); s.Combat.Digest(s.Pc, golem);
+        Assert.Equal(2, s.Pc.Locals.Ints[CombatSystem.SwallowBreathLocal]);
+        s.Pc.Locals.Ints[CombatSystem.SwallowBreathLocal] = CreatureRules.BreathRounds(s.W, s.Pc);   // the breath is spent
+        Assert.Equal(0, s.Pc.Locals.Ints.GetValueOrDefault(CreatureRules.LocalDrowning));
+        s.Roll(1, 2, 2, 2);
+        s.Combat.Digest(s.Pc, golem);                                                        // the first check, and it fails
+        Assert.Equal(1, s.Pc.Locals.Ints.GetValueOrDefault(CreatureRules.LocalDrowning));
+        s.Combat.Expel(s.Pc);
+        Assert.False(s.Pc.Locals.Ints.ContainsKey(CombatSystem.SwallowBreathLocal));
+    }
+
+    [DataFact]
     public void ASwallowedCreatureIsCarriedInsideHurtEachRoundAndCanCutItsWayOut()
     {
         using var s = new Scene();
