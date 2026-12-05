@@ -142,7 +142,7 @@ public sealed class ForkTemplates(World world) : IWorldSystem
     }
 
     /// <summary>The PRC template list character creation shows under the classic rules, as the client reads it.</summary>
-    public static object[] PrcChoices(World w)
+    public static object[] PrcChoices(World w, Func<int, (bool Can, string Reason)>? test = null)
     {
         var t = w.Resources.TwoDA("templates");
         var list = new List<object>();
@@ -151,21 +151,55 @@ public sealed class ForkTemplates(World world) : IWorldSystem
             if (!PrcListed(w, r)) continue;
             string label = PrcCell(w, r, "Label");
             int type = int.TryParse(PrcCell(w, r, "Type"), out int ty) ? ty : 0;
-            list.Add(new
+            var entry = new Dictionary<string, object>
             {
-                label = r.ToString(System.Globalization.CultureInfo.InvariantCulture),   // what NewCharacter.Templates holds
-                prcLabel = label,
-                row = r,
-                prc = true,
-                name = Text(w, PrcCell(w, r, "Name"), label),
-                description = Text(w, PrcCell(w, r, "Description"), ""),
-                la = int.TryParse(PrcCell(w, r, "LA"), out int la) ? la : 0,
-                kind = type,
-                races = Array.Empty<string>(), types = Array.Empty<string>(), excludes = Array.Empty<string>(),
-                align = Array.Empty<string>(), forceAlign = "",
-            });
+                ["label"] = r.ToString(System.Globalization.CultureInfo.InvariantCulture),   // what NewCharacter.Templates holds
+                ["prcLabel"] = label,
+                ["row"] = r,
+                ["prc"] = true,
+                ["name"] = Text(w, PrcCell(w, r, "Name"), label),
+                ["description"] = Text(w, PrcCell(w, r, "Description"), ""),
+                ["la"] = int.TryParse(PrcCell(w, r, "LA"), out int la) ? la : 0,
+                ["kind"] = type,
+                ["races"] = Array.Empty<string>(), ["types"] = Array.Empty<string>(), ["excludes"] = Array.Empty<string>(),
+                ["align"] = Array.Empty<string>(), ["forceAlign"] = "",
+            };
+            if (test != null) { var (can, why) = test(r); entry["canTake"] = can; entry["reason"] = can ? "" : why; }
+            list.Add(entry);
         }
         return list.ToArray();
+    }
+
+    /// <summary>The module script that is PRC's dry run (<c>ApplyTemplateToObject(row, OBJECT_SELF, FALSE)</c>). Source: tools/nwscript/ow_prc_ttest.nss.</summary>
+    public const string PrcTestScript = "ow_prc_ttest";
+    /// <summary>Locals on the probe creature: the row asked (int), the answer (int, 1 = can be taken), the reason a script gave (string).</summary>
+    public const string PrcTestRowLocal = "OW_PRC_TROW", PrcTestOkLocal = "OW_PRC_TOK", PrcTestWhyLocal = "OW_PRC_TWHY";
+
+    /// <summary>
+    /// Runs PRC's dry run of every listed row on a probe (a throwaway creature with the race, alignment and class chosen so far).
+    /// Without the module script nothing can be said, so every row can be taken, with no reason. The probe is registered only
+    /// while the scripts run and destroyed after, whatever happens.
+    /// </summary>
+    public static object[] PrcChoicesFor(World w, Func<Creature?> makeProbe)
+    {
+        if (w.Scripts == null || !w.Scripts.Exists(PrcTestScript)) return PrcChoices(w, _ => (true, ""));
+        var probe = makeProbe();
+        if (probe == null) return PrcChoices(w, _ => (true, ""));
+        w.Register(probe);
+        try
+        {
+            return PrcChoices(w, row =>
+            {
+                probe.Locals.Ints[PrcTestRowLocal] = row;
+                probe.Locals.Ints.Remove(PrcTestOkLocal);
+                probe.Locals.Strings.Remove(PrcTestWhyLocal);
+                w.Scripts.Run(PrcTestScript, probe.Id);
+                // A script that failed or never answered says nothing against the row.
+                bool ok = w.Scripts.LastRunFailed || !probe.Locals.Ints.TryGetValue(PrcTestOkLocal, out int v) || v != 0;
+                return (ok, probe.Locals.Strings.GetValueOrDefault(PrcTestWhyLocal, ""));
+            });
+        }
+        finally { w.Destroy(probe); }
     }
 
     /// <summary>Remember the PRC rows chosen at creation on the character; they are laid on at the first entry (<see cref="LayPrc"/>).</summary>

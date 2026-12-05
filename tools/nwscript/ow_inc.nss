@@ -180,6 +180,9 @@ int OW_GrappleAction(object oHolder, string sAction);
 // Area special attack of fork_specialatk.2da by label (a dragon's Crush, Tail Sweep; request 403, PnP). The user needs the row's race or feat and size. oToward = where a semicircle opens (OBJECT_INVALID: behind the user). Returns how many creatures it affected (0 or more), or -1 no such label, -2 not for this creature, -3 too small, -4 classic rules, -5 can't act. A feat in the table runs it by itself when used.
 int OW_SpecialAttack(object oUser, string sLabel, object oToward = OBJECT_INVALID);
 
+// Breath of fork_breath.2da by label (a feat's breath that grows with Hit Dice: the dragonborn's Dragon Aspect "heart"; request 426, PnP). oToward = where it goes (OBJECT_INVALID: the way the user faces); nDamageType = a DAMAGE_TYPE_* bit from the row's DamageTypes (0: the creature's local int OW_BREATH_TYPE, else the first). A feat in the table fires it by itself when used. Returns how many creatures were in it (0 or more), or -1 no such label, -2 not for this creature, -3 classic rules, -4 can't act, -5 still cooling down, -6 grappled, -7 that type isn't listed, -8 too few Hit Dice.
+int OW_Breath(object oUser, string sLabel, object oToward = OBJECT_INVALID, int nDamageType = 0);
+
 // May oCreature breathe or use a spell-like or supernatural ability while grappling (a dragon bite's grapple, fork_grab KeepBreath / fork_specialatk KeepBreath)? 1 yes (not grappling, or it keeps its breath and passed the Concentration check of DC nDC, 20 when 0), 0 no. The engine rolls the check each call.
 int OW_GrappleBreath(object oCreature, int nDC = 0);
 
@@ -197,6 +200,9 @@ int OW_Volley(object oShooter, object oTarget1, int nArrows = 2, int bSeparate =
 // out of oTarget's reach draws no attack of opportunity from it. Pass GetLocation(OBJECT_INVALID) to skip a leg.
 // 1 queued, 0 classic rules, -1 no target, -2 can't attack.
 int OW_MoveAttack(object oAttacker, object oTarget, location lBefore, location lAfter);
+// Flyby Attack (request 427): a flying creature with the feat (or local OW_FLYBY) moves, makes one attack at any point of the move, moves
+// on, over its fly speed; the foe keeps its attack of opportunity. 1 queued, 0 classic, -1 no target, -2 can't attack, -3 not flying, -4 no feat.
+int OW_FlybyAttack(object oAttacker, object oTarget, location lBefore, location lAfter);
 
 // Throws the melee weapon in oThrower's main hand at oTarget (PHB p.113: 10-foot range increment, five of them, -4 unless
 // the weapon has the local int OW_THROWING 1). It lands by the target unless it has OW_RETURNING 1. Tabletop rules only.
@@ -4047,6 +4053,16 @@ int OW_SpecialAttack(object oUser, string sLabel, object oToward = OBJECT_INVALI
     return NWNXPopInt();
 }
 
+int OW_Breath(object oUser, string sLabel, object oToward = OBJECT_INVALID, int nDamageType = 0)
+{
+    NWNXPushObject(oUser);
+    NWNXPushString(sLabel);
+    NWNXPushObject(oToward);
+    NWNXPushInt(nDamageType);
+    NWNXCall("NWNX_OpenWinter", "Breath");
+    return NWNXPopInt();
+}
+
 int OW_GrappleBreath(object oCreature, int nDC = 0)
 {
     NWNXPushObject(oCreature);
@@ -4083,6 +4099,16 @@ int OW_MoveAttack(object oAttacker, object oTarget, location lBefore, location l
     NWNXPushLocation(lBefore);
     NWNXPushLocation(lAfter);
     NWNXCall("NWNX_OpenWinter", "MoveAttack");
+    return NWNXPopInt();
+}
+
+int OW_FlybyAttack(object oAttacker, object oTarget, location lBefore, location lAfter)
+{
+    NWNXPushObject(oAttacker);
+    NWNXPushObject(oTarget);
+    NWNXPushLocation(lBefore);
+    NWNXPushLocation(lAfter);
+    NWNXCall("NWNX_OpenWinter", "FlybyAttack");
     return NWNXPopInt();
 }
 

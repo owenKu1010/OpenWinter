@@ -71,11 +71,28 @@ public static class ForkRaceOverlay
         return Done;
     }
 
+    /// <summary>What <see cref="Lay"/> would leave owing for a race: skill points (after the unspent ones pay) and first-level feats.</summary>
+    public static (int SkillDebt, int FeatDebt) Preview(World w, Creature c, int race)
+    {
+        var races = w.Resources.TwoDA("racialtypes");
+        int levels = c.TotalLevel, skills = 0, feats = 0;
+        if (race < 0 || race >= races.RowCount || race == c.Race || levels <= 0) return (0, 0);
+        int perLevel = races.GetInt(c.Race, "ExtraSkillPointsPerLevel") - races.GetInt(race, "ExtraSkillPointsPerLevel");
+        if (perLevel > 0)
+        {
+            int owed = perLevel * (levels - 1 + races.GetInt(c.Race, "FirstLevelSkillPointsMultiplier", 4));
+            skills = Math.Max(0, owed - (int)c.Template.GetInt("SkillPoints"));
+        }
+        int extra = races.GetInt(c.Race, "ExtraFeatsAtFirstLevel") - races.GetInt(race, "ExtraFeatsAtFirstLevel");
+        if (extra > 0) feats = extra;
+        return (skills, feats);
+    }
+
     /// <summary>The one local of a character that goes with it to another module: a VarTable of it, or an empty one.</summary>
     public static List<GffStruct> Carried(Creature c)
     {
         var list = new List<GffStruct>();
-        foreach (string name in new[] { Local, FeatDebtLocal, SkillDebtLocal })
+        foreach (string name in new[] { Local, FeatDebtLocal, SkillDebtLocal, ForkDragonRite.AspectLocal })
             if (c.Locals.Ints.TryGetValue(name, out int v) && v != 0)
                 list.Add(new GffStruct(0).SetString("Name", name).SetDWord("Type", 1).SetInt("Value", v));
         return list;
