@@ -323,6 +323,33 @@ public class Request417Tests
         Assert.True(OpenWinter.Game.GameServer.Perceives(w, pc, door));
     }
 
+    [DataFact]
+    public void HiddenFromClientsGivesReasonBits()
+    {
+        var (w, area, _) = Make();
+        var rule = w.System<ForkSecret>();
+        var door = new Door();
+        w.Register(door);
+        w.AddToArea(door, area, new Vector3(15, 10, 0), 0);
+        var plc = new Placeable { Appearance = 157 };
+        w.Register(plc);
+        w.AddToArea(plc, area, new Vector3(40, 10, 0), 0);
+
+        Assert.Equal(0, ForkSecret.HiddenBits(w, door));
+        plc.Appearance = 479;                                        // placeables.2da: InvisObj
+        Assert.Equal(ForkSecret.ByAppearance, ForkSecret.HiddenBits(w, plc));
+        plc.Appearance = 15107;                                      // a light with no model is still drawn
+        Assert.Equal(0, ForkSecret.HiddenBits(w, plc));
+        rule.Mark(door, 20);
+        Assert.Equal(ForkSecret.BySecret, ForkSecret.HiddenBits(w, door));
+        w.System<OpenWinter.Game.Players.VisibilityOverrides>().Set(GameObject.InvalidId, door.Id, OpenWinter.Game.Players.VisibilityOverrides.HiddenAlways);
+        Assert.Equal(ForkSecret.BySecret | ForkSecret.ByScript, ForkSecret.HiddenBits(w, door));
+        rule.Found(door, null);
+        Assert.Equal(ForkSecret.ByScript, ForkSecret.HiddenBits(w, door));
+        w.System<OpenWinter.Game.Players.VisibilityOverrides>().Set(GameObject.InvalidId, door.Id, OpenWinter.Game.Players.VisibilityOverrides.AlwaysVisible);
+        Assert.Equal(0, ForkSecret.HiddenBits(w, door));
+    }
+
     // ------------------------------------------------------------------ 12, 13: notifications
 
     [DataFact]

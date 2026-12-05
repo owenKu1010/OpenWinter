@@ -213,6 +213,7 @@
 | `OpenWinter.SecretMark` | 门或放置物、搜索难度 | 1；-1 不是门或放置物。需求 417 第 11 项（暗门、隐藏物件）：标成暗物件，没人找到前不通知玩家客户端，位置照旧挡路。难度 0＝变回一般。ow_inc 的 `OW_SecretMark`，见“暗门与隐藏物件” |
 | `OpenWinter.SecretFound` | 暗物件、找到的生物（可无效） | 1 刚找到；2 早就找到了；-1 不是暗物件。找到后所有玩家都看得到（侦测暗门这类法术用）。ow_inc 的 `OW_SecretFound` |
 | `OpenWinter.SecretKnown` | 物件 | 1 已找到或根本不是暗物件；2 还藏着；0＝旧引擎。ow_inc 的 `OW_SecretKnown`（旧引擎当作已知） |
+| `OpenWinter.HiddenFromClients` | 物件 | 位掩码，玩家客户端现在不被告知这个物件的原因，0＝看得到（无效物件、旧引擎也是 0）。1 脚本藏了它（NWNX_Visibility 对所有人设成隐藏、仅 DM 或对玩家隐藏）；2 外观是不可见物件（placeables.2da 标签 InvisObj 或 Invisible 开头的行（第 157、479、15105、15106 行等；只有没模型的灯不算），或一般门模型为空）；4 没人找到的暗物件。需求 422（侦测暗门用）：取 &4 只要引擎暗门，&3 是别的藏法（多半是剧情故意藏的）。ow_inc 的 `OW_HiddenFromClients`；不加 ApiLevel，旧引擎回 0 |
 | `OpenWinter.Illusion` | 施放者（可无效）、位置、种类（`image` 或 `sound`）、文字、半径（米）、秒数（0＝到 IllusionEnd） | 编号（1 起）；0 文字是空的；-1 种类不对；-2 没这个位置。需求 417 第 13 项（鬼魅音效、幻象影像）：引擎记着、通知客户端，见“幻象与第二视点（通知）”。ow_inc 的 `OW_Illusion` |
 | `OpenWinter.IllusionEnd` | 编号 | 1 结束了；0 没在进行。ow_inc 的 `OW_IllusionEnd` |
 | `OpenWinter.SoulBind` | 尸体、宝石、效果 | 把尸体的灵魂困进宝石（效果只取它的施法者等级与法术），再取 1 困住或 0；之后 1。ow_inc 的 `OW_SoulBind`（见“困魂”） |

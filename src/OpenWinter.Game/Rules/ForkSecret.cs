@@ -103,4 +103,50 @@ public sealed class ForkSecret : IWorldSystem
     /// <summary>SecretKnown (push the object; pops 1 found or not secret at all, 2 still hidden).</summary>
     [Nwnx.NwnxFunc("OpenWinter", "SecretKnown")]
     static void KnownCall(Nwnx.NwnxCall n) => n.Push(n.PopObject<GameObject>() is { } o && IsHidden(o) ? 2 : 1);
+
+    /// <summary>HiddenFromClients reason bits.</summary>
+    public const int ByScript = 1, ByAppearance = 2, BySecret = 4;
+
+    /// <summary>
+    /// 接口 422: why players' clients are not told of the object now (0 = they are). 1 a script hides it from players
+    /// (NWNX_Visibility global override HIDDEN, DM_ONLY or ALWAYS_VISIBLE_DM_ONLY), 2 its appearance is the invisible
+    /// one (placeables.2da "Invisible Object", model plc_invisobj; a generic door with an empty model), 4 a secret
+    /// object nobody found yet.
+    /// </summary>
+    public static int HiddenBits(World world, GameObject o)
+    {
+        int bits = 0;
+        var vis = world.System<Players.VisibilityOverrides>();
+        if (vis.Any && vis.Get(GameObject.InvalidId, o.Id) is Players.VisibilityOverrides.HiddenAlways or Players.VisibilityOverrides.DMOnly
+                or Players.VisibilityOverrides.AlwaysVisibleDMOnly) bits |= ByScript;
+        if (AppearanceInvisible(world, o)) bits |= ByAppearance;
+        if (IsHidden(o)) bits |= BySecret;
+        return bits;
+    }
+
+    static bool AppearanceInvisible(World world, GameObject o)
+    {
+        try
+        {
+            if (o is Placeable p)
+            {
+                var t = world.Resources.TwoDA("placeables");
+                if (p.Appearance < 0 || p.Appearance >= t.RowCount) return false;
+                // Rows 157 and 479 (label InvisObj), 15105/15106 (Invisible Barrier/Ground); not the "Light, ..." rows that merely have no model.
+                return string.Equals(t.Get(p.Appearance, "ModelName"), "plc_inv", StringComparison.OrdinalIgnoreCase)
+                    || t.Get(p.Appearance, "Label").StartsWith("Invis", StringComparison.OrdinalIgnoreCase);
+            }
+            if (o is Door d && d.GenericType > 0)
+            {
+                var t = world.Resources.TwoDA("genericdoors");
+                return d.GenericType < t.RowCount && t.IsEmpty(d.GenericType, "ModelName");
+            }
+        }
+        catch (Exception) { }
+        return false;
+    }
+
+    /// <summary>HiddenFromClients (push the object; pops the reason bits, 0 = shown to players; 0 also for an invalid object).</summary>
+    [Nwnx.NwnxFunc("OpenWinter", "HiddenFromClients")]
+    static void HiddenCall(Nwnx.NwnxCall n) => n.Push(n.PopObject<GameObject>() is { } o ? HiddenBits(n.World, o) : 0);
 }

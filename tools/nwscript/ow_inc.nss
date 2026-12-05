@@ -640,6 +640,11 @@ int OW_SecretFound(object oObject, object oFinder = OBJECT_INVALID);
 // OW_YES when oObject is found or is not secret at all, OW_NO when still hidden.
 int OW_SecretKnown(object oObject);
 
+// 422. Why players' clients are not told of oObject now, as bits: 1 a script hides it (NWNX_Visibility, set for everyone),
+// 2 its appearance is the invisible one, 4 a secret object nobody found yet. 0 = players see it (also for an invalid
+// object and on an old engine). Test with &, e.g. (OW_HiddenFromClients(o) & 4) for the secret ones.
+int OW_HiddenFromClients(object oObject);
+
 // 417 item 13. An image or sound that is not there, kept by the engine and sent to clients ("illusion" notify).
 // sKind "image" (sText names a blueprint or appearance to draw) or "sound" (a sound resource, or what is heard); fRadius
 // metres, fSeconds 0.0 = until OW_IllusionEnd. Returns an id (1 up), 0 empty text, -1 bad kind, -2 no such place.
@@ -3429,6 +3434,13 @@ int OW_SecretKnown(object oObject)
     NWNXPushObject(oObject);
     NWNXCall("NWNX_OpenWinter", "SecretKnown");
     return NWNXPopInt() != 2 ? OW_YES : OW_NO;   // an old engine (0) has no secrets
+}
+
+int OW_HiddenFromClients(object oObject)
+{
+    NWNXPushObject(oObject);
+    NWNXCall("NWNX_OpenWinter", "HiddenFromClients");
+    return NWNXPopInt();
 }
 
 int OW_Illusion(object oCaster, location lAt, string sKind, string sText, float fRadius, float fSeconds = 0.0)
