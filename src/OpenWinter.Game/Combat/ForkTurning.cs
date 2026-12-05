@@ -261,6 +261,47 @@ public sealed class ForkTurning : IWorldSystem
             Offer(w, c);
             return;
         }
+        int spent = Pass(c, rebukes);
+        // Ravenloft (request 407, Players Handbook p.48): a good or neutral cleric who turned nothing may reroll as a rebuke (an evil one the other
+        // way round), and either way the Dark Powers check the attempt at 10% (fork_turnkind Retry 1 on a Feat the turner has).
+        if (spent == 0 && CanRetry(w, c))
+        {
+            Tell(c, rebukes ? "驱散失败，改为尝试驱散。" : "驱散失败，改为尝试震慑。");
+            Pass(c, !rebukes);
+            PowersCheck(c);
+        }
+    }
+
+    /// <summary>fork_turnkind.2da Retry (1: any class; or class numbers separated by commas, such as 2 for the cleric only): a row whose Feat the turner has lets a failed turning be rerolled the other way, at the cost of a powers check.</summary>
+    public static bool CanRetry(World w, Creature c)
+    {
+        var t = w.Resources.TwoDA(KindTable);
+        for (int i = 0; i < t.RowCount; i++)
+        {
+            string retry = t.Get(i, "Retry").Trim();
+            if (retry.Length == 0 || retry == "****" || retry == "0" || !CreatureRules.HasFeat(w, c, t.GetInt(i, "Feat", -1), ignoreUses: true)) continue;
+            if (retry == "1") return true;   // 1: any class
+            foreach (var part in retry.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                if (int.TryParse(part, out int cls) && cls != 1 && CreatureRules.ClassLevel(c, cls) > 0) return true;
+        }
+        return false;
+    }
+
+    /// <summary>Ravenloft's powers check at 10%: counted in OW_POWERS_CHECKS, a failure also in OW_POWERS_FAILS (for the module's scripts to answer).</summary>
+    void PowersCheck(Creature c)
+    {
+        c.Locals.Ints[PowersChecksLocal] = c.Locals.Ints.GetValueOrDefault(PowersChecksLocal) + 1;
+        if (D(100) > 10) return;
+        c.Locals.Ints[PowersFailsLocal] = c.Locals.Ints.GetValueOrDefault(PowersFailsLocal) + 1;
+        Tell(c, "黑暗力量察觉了你的举动。");
+    }
+
+    public const string PowersChecksLocal = "OW_POWERS_CHECKS", PowersFailsLocal = "OW_POWERS_FAILS";
+
+    /// <summary>One pass of turning (or rebuking): returns the hit dice it affected.</summary>
+    int Pass(Creature c, bool rebukes)
+    {
+        var w = _world;
         int level = Level(w, c), cha = Charisma(w, c);
         int hallow = (c.Locals.Ints.GetValueOrDefault(HallowLocal) != 0 ? rebukes ? -4 : 4 : 0) + (rebukes ? -ZoneModifier(w, c) : ZoneModifier(w, c));
         int check = D(20) + cha + CheckBonus(w, c) + hallow;
@@ -341,6 +382,7 @@ public sealed class ForkTurning : IWorldSystem
             }
         }
         if (rebukes && commanded > 0) Tell(c, $"号令中的不死生物：{commanded} / {level} 生命骰。");
+        return spent;
     }
 
     Effect New(EffectConstants k, string type, Creature creator, params int[] ints)
