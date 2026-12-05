@@ -59,6 +59,19 @@ public static class ForkBonuses
     const string AcItem = "AC", InitiativeItem = "Initiative", SpeedItem = "Speed", TrainedPrefix = "Trained:", FocusCondition = "Focus";
     const string AttackItem = "Attack", DamageItem = "Damage", AbilityDamageItem = "AbilityDamage";
     /// <summary>
+    /// Request 451: "FallReduce" (feet a fall counts shorter, on top of Slow Fall), "SwimSpeed" (a swim speed in feet, or the best of it and
+    /// the race's), "PowerPointAbility" (that many points more on the manifesting ability, for the extra power points only).
+    /// A "Damage|…" item with the condition "As:Fire" (also Acid, Cold, Electrical, Sonic, Divine, Magical, Negative, Positive) is that many points of
+    /// that type of damage, not plain: it counts against the target's resistance and immunity to it, and isn't in <see cref="ToDamage"/>.
+    /// </summary>
+    const string FallReduceItem = "FallReduce", SwimSpeedItem = "SwimSpeed", PowerPointAbilityItem = "PowerPointAbility", AsPrefix = "As:";
+    static readonly (string Name, int Type)[] DamageTypes =
+    {
+        ("Acid", Combat.CombatK.DamageAcid), ("Cold", Combat.CombatK.DamageCold), ("Divine", Combat.CombatK.DamageDivine),
+        ("Electrical", Combat.CombatK.DamageElectrical), ("Fire", Combat.CombatK.DamageFire), ("Magical", Combat.CombatK.DamageMagical),
+        ("Negative", Combat.CombatK.DamageNegative), ("Positive", Combat.CombatK.DamagePositive), ("Sonic", Combat.CombatK.DamageSonic),
+    };
+    /// <summary>
     /// Request 455 (1): "Immune:Confusion" (and Fear, Sleep, Charm ... the names of IMMUNITY_TYPE_*; any value above 0): the creature is
     /// immune to that while the bonus counts, so with the condition Focus only while it is psionically focused.
     /// </summary>
@@ -76,19 +89,6 @@ public static class ForkBonuses
     /// <summary>Turn-based combat: a creature's turn begins, so what lasted until it ends.</summary>
     public static void TurnBegan(Creature c) => Rounds.GetValue(c, _ => new int[1])[0]++;
     static int Round(Creature c) => Rounds.TryGetValue(c, out var r) ? r[0] : 0;
-    /// <summary>
-    /// Request 451: "FallReduce" (feet a fall counts shorter, on top of Slow Fall), "SwimSpeed" (a swim speed in feet, or the best of it and
-    /// the race's), "PowerPointAbility" (that many points more on the manifesting ability, for the extra power points only).
-    /// A "Damage|…" item with the condition "As:Fire" (also Acid, Cold, Electrical, Sonic, Divine, Magical, Negative, Positive) is that many points of
-    /// that type of damage, not plain: it counts against the target's resistance and immunity to it, and isn't in <see cref="ToDamage"/>.
-    /// </summary>
-    const string FallReduceItem = "FallReduce", SwimSpeedItem = "SwimSpeed", PowerPointAbilityItem = "PowerPointAbility", AsPrefix = "As:";
-    static readonly (string Name, int Type)[] DamageTypes =
-    {
-        ("Acid", Combat.CombatK.DamageAcid), ("Cold", Combat.CombatK.DamageCold), ("Divine", Combat.CombatK.DamageDivine),
-        ("Electrical", Combat.CombatK.DamageElectrical), ("Fire", Combat.CombatK.DamageFire), ("Magical", Combat.CombatK.DamageMagical),
-        ("Negative", Combat.CombatK.DamageNegative), ("Positive", Combat.CombatK.DamagePositive), ("Sonic", Combat.CombatK.DamageSonic),
-    };
     /// <summary>
     /// Request 396 (psionic domain auras): "Grapple", "Trip", "Bullrush", "Disarm" (a bonus on that maneuver's check, making it
     /// or resisting it), "CritThreat" (the threat range of the creature's weapons grows by that many numbers, once, not doubled

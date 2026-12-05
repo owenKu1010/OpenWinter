@@ -1367,6 +1367,23 @@ public class ForkCombatApiTests
         Assert.Equal(4, classic.ByType[CombatK.DamageCold]);
     }
 
+    [DataFact]
+    public void TheMountRequestsPutTheCharacterOnAMountAndTakeItOff()
+    {
+        using var s = new Scene();
+        var mounts = s.W.System<ForkMountSystem>();
+        var horse = s.Spawn(1f, 0);
+        var stranger = s.Spawn(-1f, 0);
+        CreatureRules.CreatureSize(s.W, s.Pc); CreatureRules.CreatureSize(s.W, horse);
+        horse.Size = s.Pc.Size + 1;
+        OpenWinter.Game.Requests.ClientRequests.Handle(s.W, s.Pc, "mount", System.Text.Json.JsonSerializer.Serialize(new { target = stranger.Id, mount = horse.Id }));
+        Assert.Null(mounts.MountOf(stranger));                                                // not the player's own
+        OpenWinter.Game.Requests.ClientRequests.Handle(s.W, s.Pc, "mount", System.Text.Json.JsonSerializer.Serialize(new { target = s.Pc.Id, mount = horse.Id }));
+        Assert.Same(horse, mounts.MountOf(s.Pc));
+        OpenWinter.Game.Requests.ClientRequests.Handle(s.W, s.Pc, "dismount", System.Text.Json.JsonSerializer.Serialize(new { target = s.Pc.Id }));
+        Assert.Null(mounts.MountOf(s.Pc));
+    }
+
     // ------------------------------------------------------------------ 56: a mount of its own
 
     [DataFact]
@@ -1682,6 +1699,52 @@ public class ForkCombatApiTests
         Assert.Equal(s.Combat.Rules.PlanRound(beast).Count, classicMarked);
         s.W.Module.Locals.Ints.Remove("OW_RULES_CLASSIC");
         Assert.Equal(unmarked, s.Combat.Rules.PlanRound(beast).Count);                       // unmarked: as before
+    }
+
+    [DataFact]
+    public void AnEngulfedCreatureCannotAttackAndHalfTheBlowsAtTheEngulferGoToIt()
+    {
+        using var s = new Scene();
+        var golem = s.Foe(1.2f, 0);
+        golem.Size = s.Pc.Size + 2;
+        golem.Locals.Ints[CombatSystem.SwallowLocal] = 2;
+        golem.Locals.Ints[CombatSystem.SwallowHoldLocal] = 1;
+        golem.Locals.Ints[CombatSystem.SwallowEngulfLocal] = 1;
+        Assert.True(s.Combat.Swallow(golem, s.Pc));
+        s.Roll(20, 2, 2, 2);
+        var o = s.Combat.Resolve(s.Combat.Rules.Context(s.Pc, golem, null, false, s.Combat.Dice));
+        Assert.False(o.Hit);                                                                 // the engulfed only try to escape
+        Assert.Contains("Swallowed", o.Feedback);
+        var friend = s.Spawn(-1.2f, 0);
+        s.Enemies(friend, s.Pc);
+        golem.CurrentHitPoints = golem.MaxHitPoints = 100;
+        int pcBefore = s.Pc.CurrentHitPoints;
+        s.Roll(20, 10, 10, 10);
+        var hit = s.Combat.Resolve(s.Combat.Rules.Context(friend, golem, null, false, s.Combat.Dice));
+        if (hit.Hit && hit.Dealt >= 2) Assert.True(s.Pc.CurrentHitPoints < pcBefore);        // half of it went inside
+    }
+
+    [DataFact]
+    public void ASwallowedCreatureInAGolemWithNoAirHoldsItsBreathThenDrowns()
+    {
+        using var s = new Scene();
+        var golem = s.Foe(1.2f, 0);
+        golem.Size = s.Pc.Size + 2;
+        golem.Locals.Ints[CombatSystem.SwallowLocal] = 2;
+        golem.Locals.Ints[CombatSystem.SwallowHoldLocal] = 1;
+        Assert.True(s.Combat.Swallow(golem, s.Pc));
+        s.Combat.Digest(s.Pc, golem);
+        Assert.Equal(0, s.Pc.Locals.Ints.GetValueOrDefault(CombatSystem.SwallowBreathLocal)); // this gut has air: nothing counted
+        golem.Locals.Ints[CombatSystem.SwallowSuffocateLocal] = 1;
+        s.Combat.Digest(s.Pc, golem); s.Combat.Digest(s.Pc, golem);
+        Assert.Equal(2, s.Pc.Locals.Ints[CombatSystem.SwallowBreathLocal]);
+        s.Pc.Locals.Ints[CombatSystem.SwallowBreathLocal] = CreatureRules.BreathRounds(s.W, s.Pc);   // the breath is spent
+        Assert.Equal(0, s.Pc.Locals.Ints.GetValueOrDefault(CreatureRules.LocalDrowning));
+        s.Roll(1, 2, 2, 2);
+        s.Combat.Digest(s.Pc, golem);                                                        // the first check, and it fails
+        Assert.Equal(1, s.Pc.Locals.Ints.GetValueOrDefault(CreatureRules.LocalDrowning));
+        s.Combat.Expel(s.Pc);
+        Assert.False(s.Pc.Locals.Ints.ContainsKey(CombatSystem.SwallowBreathLocal));
     }
 
     [DataFact]
