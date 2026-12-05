@@ -21,6 +21,7 @@
 |---|---|
 | 71 | 需求 438 收尾（卷匣魔像）：表 fork_immune_fx（DAMAGE、INVISIBLE、HEAL、SLOW）、函数 OpenWinter.Madness 与 MadnessCure；需求 440：fork_breath 选填 Ground、GroundSpell、GroundMinutes |
 | 70 | 需求 343、363 收尾：疾驰冲锋的助跑真的按倍数跑；fork_form 的 Rest 可填 dawn（休息不变回，到模组的黎明小时才变回） |
+| 69 | 需求 459 第二批（C 的 CCOH 原生化，雜項）：客户端请求 `deity-set {target,name}`、`vfx-toggle {target,vfx,supernatural}`、`vfx-clear {target}`、`scabbard-set {target,baseItem,onEquip,onUnequip,noAmmoEquip,noAmmoUnequip,clear}`、`autoident-set {on}`、`ccoh-misc-list {target}`，回传通知 `ccoh-misc`（见下「雜項请求」）。 |
 | 68 | 需求 457（传讯术）：脚本函数 `OW_MessageLink(施放者, 目标, 秒数, 上限)`、`OW_MessageLinked(生物)`（NWNX `OpenWinter.MessageLink`、`OpenWinter.MessageLinked`）。链接期间，链内任一方在悄悄话频道说的话只送到链内的人（对方用悄悄话回复同样只给施放者），不再让附近的人听见；仅限桌面规则。链接记在双方生物的字符串局部变量 `OW_MSG_LINK`（"十六进制编号:到期秒;…"），随存档保存。 |
 | 67 | 需求 455（灵能零碎三项）与 453③：`OW_Grant` 的项目加 `Immune:<名>`（Mind Poison Disease Fear Trap Paralysis Blindness Deafness Slow Entangle Silence Stun Sleep Charm Dominate Confusion Cursed Dazed 等，对应 IMMUNITY_TYPE_*，值大于 0 就免疫；配条件 `Focus` 即只在灵能集中时免疫），期限条件 `Until:NextTurn:<ObjectToString(施放者)>`（即时制 6 秒、回合制到施放者下回合开始），脚本函数 `OW_SpendFocus`、`OW_Whisper`（NWNX `OpenWinter.SendWhisper`），`fork_variant.ReplaceSpells` 多两种写法：`旧>`（只拿掉）与 `>新@环级`（只加进）。 |
 | 66 | 需求 453（替换等级的损失）：`fork_variant` 新选填栏 `SlotLoss`（每日法术位）、`KnownLoss`（已知法术数）、`UsesAdj`（专长每日次数加减），需求 452：`fork_race_pact` 新选填栏 `Manifester`（显能者等级惩罚，空＝跟 Caster 同数）。ApiLevel 56–65 是别的线的。 |
@@ -2663,6 +2664,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 `OW_DRAGON_RITE`（生物整数，需求 425：龙裔重生仪式的阶段，1＝进行中、2＝时数满了等玩家选择，0＝没开始；`ForkDragonRite`，进存档） `OW_DRAGON_RITE_FAST` `OW_DRAGON_RITE_SLEEP`（生物整数：斋戒、睡卵已过的时数，单位千分之一游戏小时，各到 24000 为止；被打断就清掉）
 仪式进行中的内部标记（需求 436，`ForkKoboldRite`，生物整数）：`OW_KOBOLD_RITE_STAGE`（1 斋戒、2 入定）、`OW_KOBOLD_RITE_KIND`（1 龙行仪式、2 高等）、`OW_KOBOLD_RITE_GEM`（所选宝石物品号）、`OW_KOBOLD_RITE_HOURS`（这一阶段已过的游戏小时，千分之一为单位）。
 传讯术的链接（需求 457，`ForkMessageLink`）：`OW_MSG_LINK`（生物字串，"十六进制对象号:到期游戏秒;…"，双方各记一份，到期自动放掉，进存档）
+雜項请求的记录（需求 459，`ForkCcohMisc`，进存档）：生物字串 `OW_CCOH_VFX`（视觉效果的 Tag，只供引擎找出玩家自己加的永久特效）、`OW_SCAB_`（后面接基础物品号）与 `OW_SCAB_DEFAULT`（前缀 `OW_SCAB_` 加基础物品号；刀鞘箭袋设定 "装备,卸下,没箭装备,没箭卸下" 四个翅膀号，-1＝不改；DEFAULT 对所有武器）；生物整数 `OW_AUTOIDENT`（玩家自己的自动鉴定开关；没设过就看模组同名整数）
 传奇地点进行中的内部标记（需求 439，`ForkLegendLoc`，生物）：`OW_LEGEND_LOC_RUN`（字串，正在做的地点 Id）、`OW_LEGEND_LOC_MINUTES`（浮点，已过游戏分钟）、`OW_LEGEND_LOC_PICK`（整数，1＝等玩家选专长）、`OW_LEGEND_LOC_RETRY_` 加 Id（整数，检定失败时那项能力分数＋1，须涨过才可再试）。
 
 `OW_NO_AIR_UNTIL`（生物整数：NoAir 函数给的“没有空气”到世界时钟第几秒为止；到期自己清） `OW_NULLFIELD_WINKED`（生物字符串：在失效场里暂时消失的召唤生物要回到的地方） `OW_NULLFIELD_SHAPE_HP`（生物整数：变形被失效场暂停时，形体剩下的额外生命值，恢复时用回这个数，接口 321） `OW_SR_VERSUS`（效果第四个字符串的前缀：条件法术抗力的描述子位元）
@@ -2724,7 +2726,7 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 | `fork_spellpick` | Class Level Feat Count ToClass School Descriptor Lists MaxLevel | 升级时多学的已知法术，可从别的表挑 |
 | `fork_extraslot` | Class Level Count CountArcane MinSpellLevel HighestOnce（选填 Feat OnlyFeatSpells） | 升级时给一个施法职业的额外法术位，环由玩家选。需求 401／402 选填：Feat＝有这个专长（已有，或这一级变体给的）才给这一行；OnlyFeatSpells＝`1` 时这行的位固定在 MinSpellLevel 那一环（Count 个，不用选，HighestOnce 不用，也不查职业已能施展到几环，由 Level 决定何时给），只能放 `fork_spelllist` 里同一个 Feat 的法术（准备法术时其余的位被占满就不能再放别的法术）；位也算进该环的额外位（法术位明细 `chosen`）。记在字符串变量 OW_EXTRASLOT_ 接职业行号（环）和 OW_EXTRASLOTF_ 接职业行号（`环:专长 …`），升级纪录可退回 |
 | `fork_spellcl` | Feat Amount Spell | 需求 402（只 PnP）：有 Feat 的施法者用职业法术位施放 Spell（法术行号；`****` 或空＝`fork_spelllist` 里同一个 Feat 的所有法术）时，施法者等级加 Amount（可负，多行相加，最低 1）。射程、持续时间、伤害骰、穿透法术抗力、解除检定都跟着；物品、专长、灵能的施放不受影响 |
-| `fork_spelllike` | Race Feat Spell AtWill Uses CL（写 AGE＝龙的年龄段序号与术士等级取高） DcAbility MinHD | 需求 412（只 PnP）：种族（`racialtypes.2da` 行号）或专长（`feat.2da` 行号）给的类法术能力表；Race、Feat 填了几个就都要符合（至少填一个），还要生命骰够 MinHD（选填）。Spell＝`spells.2da` 行号；AtWill＝1 隨意施放（用了不扣、休息与否都在），否则每日 Uses 次（空＝1），休息回满。CL 大于 0＝固定施法者等级，否则取生命骰（`OW_SLA_CL` 照样可以拉高）；DcAbility（0 力量…5 魅力，空＝魅力）＝豁免 DC 的属性：10＋法术环数（`spells.2da` Innate）＋调整值。条目进特殊能力列（法术书、施放、`GetHasSpell`），引擎约一秒看一次，所以后来得到的专长、等级会补上，失去的会收回；经典规则下全部收回；不进存档（从表重算）。底栖魔鱼的幻影墙、幻化地貌、持续幻影、预置幻影、投射影像、蒙蔽就是这样登记（施法者等级 16，魅力） |
+| `fork_spelllike` | Race Feat Spell AtWill Uses（可写 AGE＝龙的年龄段序号，需求 460③） CL（写 AGE＝龙的年龄段序号与术士等级取高） DcAbility MinHD | 需求 412（只 PnP）：种族（`racialtypes.2da` 行号）或专长（`feat.2da` 行号）给的类法术能力表；Race、Feat 填了几个就都要符合（至少填一个），还要生命骰够 MinHD（选填）。Spell＝`spells.2da` 行号；AtWill＝1 隨意施放（用了不扣、休息与否都在），否则每日 Uses 次（空＝1），休息回满。CL 大于 0＝固定施法者等级，否则取生命骰（`OW_SLA_CL` 照样可以拉高）；DcAbility（0 力量…5 魅力，空＝魅力）＝豁免 DC 的属性：10＋法术环数（`spells.2da` Innate）＋调整值。条目进特殊能力列（法术书、施放、`GetHasSpell`），引擎约一秒看一次，所以后来得到的专长、等级会补上，失去的会收回；经典规则下全部收回；不进存档（从表重算）。底栖魔鱼的幻影墙、幻化地貌、持续幻影、预置幻影、投射影像、蒙蔽就是这样登记（施法者等级 16，魅力） |
 | `fork_banschool` | Feat School NoCast | 专长放弃的学派 |
 | `fork_pickone` | Class Level Feat School | 该级必须从中选一个专长 |
 | `fork_abiluses` | Feat Base Ability | 每日次数＝Base＋属性调整值 |
@@ -3018,3 +3020,12 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 
 
 - **魂能面板要的资料**（G9，`Players/ForkIncarnumPanel.cs`；不改规则）：请求 `incarnum-state` 回 `incarnum-state` 通知（职业、魂能池、已塑的灵魂融合、可塑清单）；`incarnum-shape`、`incarnum-invest` 走与脚本相同的检查，回 `incarnum-result` 再回新状态。见 NOTIFY.md。
+
+## 雜項请求（需求 459 第二批）
+
+给玩家自己的生物和它的同伴（`target`；别人的一律拒绝并给一行讯息）。每个请求之后都回传通知 `ccoh-misc` `{ target, deity, vfx:[特效号], wings, scabbards:[{baseItem, setting}], autoIdentify }`。
+- `deity-set { target, name }`：改守护神（空＝清除，最多 64 字）。
+- `vfx-toggle { target, vfx, supernatural }`：加上永久视觉效果（visualeffects.2da 号），已有就拿掉；`vfx-clear { target }` 全拿掉（只管玩家自己加的）。
+- `scabbard-set { target, baseItem, onEquip, onUnequip, noAmmoEquip, noAmmoUnequip, clear }`：设某种武器（baseItem＝-1 是对所有武器的默认）装备／卸下时翅膀栏换成哪个模型；远程武器没有箭矢时用 noAmmo 两个；-1＝不改；`clear` 为真是清除。设定存在生物上；装备事件由引擎自己套。
+- `autoident-set { on }`：捡起东西时是否立刻鉴定（玩家自己的开关；没设过就看模组整数 `OW_AUTOIDENT`）。
+- `ccoh-misc-list { target }`：只要状态不改任何东西。

@@ -193,6 +193,8 @@ public class ForkG11Tests
         Assert.Equal([domain], ForkVariantEffects.ExtraDomains(s.W, pc, Cleric));
         Assert.True(ForkDomainSpells.Grants(s.W, pc, cc, 1, spell));
         Assert.False(ForkDomainSpells.Grants(s.W, pc, cc, 2, spell));
+        // the domain slot may prepare it, and the domain counts as held for prerequisites (request 393)
+        Assert.Contains(spell, OpenWinter.Game.Requests.SpellbookRequests.Preparable(s.W, pc, 0, 1, domainSlot: true));
     }
 
     [DataFact]
