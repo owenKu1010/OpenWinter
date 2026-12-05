@@ -101,6 +101,7 @@ public sealed partial class SpellSystem : IWorldSystem
         try { RunImpactScript(caster, info, item, impactScript, full); }
         finally { info.MetaMagic = full; }
         Rules.ForkBurrow.SpellLanded(_world, caster, info);
+        if (caster is Creature rite && info.SpellId == Rules.ForkDragonRite.EntrySpell) Rules.ForkDragonRite.Entered(_world, rite, -1, info.SpellId);   // request 425
     }
 
     void RunImpactScript(GameObject caster, SpellCastInfo info, Item? item, string? impactScript, int full)
