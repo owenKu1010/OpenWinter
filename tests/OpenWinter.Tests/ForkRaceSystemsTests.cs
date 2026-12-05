@@ -244,6 +244,21 @@ public class ForkRaceSystemsTests
     }
 
     [DataFact]
+    public void TheClassicRulesCanReadAnotherBonusFeatTable()
+    {
+        // Request 461, 2: the book's table is BonusFeatsTable, the old numbers ForkClassicBonusFeats
+        var w = Make(classic: false,
+            ("classes", "Label Name BonusFeatsTable ForkClassicBonusFeats EpicLevel\r\n" +
+                        "0 Arms 1 cls_bfeat_book cls_bfeat_old -1\r\n"),
+            ("cls_bfeat_book", "Bonus\r\n0 0\r\n1 0\r\n2 0\r\n"),
+            ("cls_bfeat_old", "Bonus\r\n0 1\r\n1 0\r\n2 4\r\n"));
+        Assert.Equal(0, ProgressionRules.BonusFeatSlots(w, 0, 3));
+        w.Module.Locals.Ints[SkillSystem.ClassicRulesVariable] = 1;
+        Assert.Equal(4, ProgressionRules.BonusFeatSlots(w, 0, 3));
+        Assert.Equal("cls_bfeat_old", ForkPnpClassTables.TwoDAOverride(w, "classes", "BonusFeatsTable", 0));
+    }
+
+    [DataFact]
     public void TheMonsterTableFillsUnsetLocals()
     {
         // Request 200: blueprint row first, then appearance; a creature's own locals stay; Large+ takes the book's reach
@@ -321,6 +336,28 @@ public class ForkRaceSystemsTests
         w.Register(c);
         c.Experience = CreatureRules.XPForLevel(w, 20);
         return (w, c);
+    }
+
+    [DataFact]
+    public void AMonsterClassLevelGivesItsRegenerationAsATaggedEffect()
+    {
+        var table = ("fork_monclass",
+            "Class Level HD Race RacialClass RacialHD Str Dex Con Int Wis Cha Natural DR DRPower SR Cold Fire PoisonSave DRBypass Regen\r\n"
+            + $"0 {Fighter} 1 1 {Human} {Outsider} 2 0 0 0 0 0 0 0 0 **** 0 0 0 0 **** 0\r\n"
+            + $"1 {Fighter} 2 0 **** **** **** 2 0 0 0 0 0 1 0 **** 0 0 0 4 sword 0\r\n"
+            + $"2 {Fighter} 3 1 **** **** **** 4 0 0 0 0 0 3 5 2 12 10 100 100 Silver|good 2\r\n");
+        var w = Make(false, table);
+        var result = CharacterFactory.Build(w, ProgressionTests.Spec(w, Human, Fighter));
+        Assert.True(result.Ok, string.Join("; ", result.Errors));
+        var c = w.Creatures.FromTemplate(Gff.Read(Gff.Write(result.Bic!, "BIC ")));
+        w.Register(c);
+        c.Classes.Single().Level = 3;
+        Assert.Equal(2, ForkMonsterClass.Regeneration(w, c));
+        ForkFeatGifts.Sync(w, c);
+        Assert.Contains(c.Effects, e => e.Tag == ForkFeatGifts.RegenTag && e.Ints[0] == 2);
+        c.Classes.Single().Level = 2;
+        ForkFeatGifts.Sync(w, c);
+        Assert.DoesNotContain(c.Effects, e => e.Tag == ForkFeatGifts.RegenTag);
     }
 
     [DataFact]

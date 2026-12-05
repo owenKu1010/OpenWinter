@@ -36,6 +36,8 @@ public sealed class ForkPossession : IWorldSystem
     public const string BarPrefix = "OW_POSSESS_BAR_", BarAll = "OW_POSSESS_BAR_ALL";
     /// <summary>The tag of the effects that hold the possessor's body.</summary>
     public const string BodyTag = "OW_POSSESSION";
+    /// <summary>Creature local int on the host: the DC the possession was cast at, kept for the break-free save (request 461, 5).</summary>
+    public const string DcLocal = "OW_POSSESSION_DC";
 
     public const int Done = 1, Classic = 2, BadPair = 3, Barred = 4, Resisted = 5, Immune = 6;
     public const string BeginMessage = "Another soul has taken your body.";
@@ -111,6 +113,7 @@ public sealed class ForkPossession : IWorldSystem
         }
 
         if (session != null && !_world.System<FamiliarPossession>().PossessCreature(session, host)) return BadPair;
+        if (dc > 0) host.Locals.Ints[DcLocal] = dc; else host.Locals.Ints.Remove(DcLocal);
         host.Locals.Objects[PossessorLocal] = possessor.Id;
         possessor.Locals.Objects[HostLocal] = host.Id;
         if (tag.Length > 0) host.Locals.Strings[TagLocal] = tag; else host.Locals.Strings.Remove(TagLocal);
@@ -196,11 +199,27 @@ public sealed class ForkPossession : IWorldSystem
         {
             if (_world.Get(id) is not Creature host || !IsPossessed(host)) { _hosts.Remove(id); continue; }
             var possessor = Possessor(_world, host);
+            if (possessor != null && BreaksFree(host, possessor)) { End(host); continue; }
             if (possessor == null || Gone(possessor) || Gone(host) || !Holds(host) || !ForkRaceGaps.Tabletop(_world)
                 || (possessor.FamiliarController is { } s && s.Creature != host)
                 || (possessor.FamiliarController == null && host.Player is { FamiliarMaster: not null }))
                 End(host);
         }
+    }
+
+    readonly Dictionary<uint, double> _tried = new();
+
+    /// <summary>
+    /// Request 461, 5: a host with a bonus against possession (the Resist Possession feat, fork_class_magic POSSESSION rows) gets a Will
+    /// save against the DC the possession was cast at once a round to throw the possessor out (the feat's +2 on it).
+    /// </summary>
+    bool BreaksFree(Creature host, Creature possessor)
+    {
+        int dc = host.Locals.Ints.GetValueOrDefault(DcLocal), bonus = CreatureRules.ForkPossessionBonus(_world, host);
+        if (dc <= 0 || bonus <= 0) return false;
+        if (_tried.TryGetValue(host.Id, out double last) && _world.Time - last < CombatSystem.RoundSeconds) return false;
+        _tried[host.Id] = _world.Time;
+        return CreatureRules.RollSave(_world, host, NwRules.SaveWill, dc, NwRules.SaveTypeAll, possessor, extra: bonus) == CreatureRules.SaveSucceeded;
     }
 
     static bool Holds(Creature host) =>
