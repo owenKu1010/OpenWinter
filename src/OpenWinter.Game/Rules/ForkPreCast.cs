@@ -122,6 +122,16 @@ public static class ForkPreCast
         return c.IsPC || c.HasPlayer || c.AssociateType == AssociateService.Henchman && TrapSystem.PlayerOf(w, c) != null;
     }
 
+    public const string PrcSwitch = "PRC_MATERIAL_COMPONENTS";
+
+    /// <summary>Request 443: the module has PRC8's old material components on (module integer PRC_MATERIAL_COMPONENTS not 0) and its materialcomp.2da has a row for the spell: the items pay, so no gold is taken.</summary>
+    public static bool PrcTakesComponents(World w, int spell)
+    {
+        if (w.Module.Locals.Ints.GetValueOrDefault(PrcSwitch) == 0) return false;
+        var t = w.Resources.TwoDA("materialcomp");
+        return spell >= 0 && spell < t.RowCount && t.ColumnIndex("Component1") >= 0 && !t.IsEmpty(spell, "Component1");
+    }
+
     /// <summary>
     /// What the spell's components cost a caster of this class: gold and XP as fork_spellcomp has them, or for a class
     /// with classes.2da ForkCompToXP n no gold and the gold's n-th part (at least 1) more XP. A row with Per adds PerGold
@@ -139,6 +149,7 @@ public static class ForkPreCast
             _ => 0,
         };
         if (units > 0) { gold += perGold * units; xp += perXp * units; }
+        if (gold > 0 && PrcTakesComponents(w, spell)) gold = 0;   // request 443: the old PRC8 system takes the items, not the wallet
         if (minXp > 0 && xp > 0 && xp < minXp) xp = minXp;
         int part = spellClass >= 0 ? w.Resources.TwoDA("classes").GetInt(spellClass, "ForkCompToXP", 0) : 0;
         return part > 0 && gold > 0 ? (0, xp + Math.Max(1, gold / part)) : (gold, xp);
