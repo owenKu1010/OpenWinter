@@ -156,6 +156,28 @@ public class ForkSpellCastingTests
     }
 
     [DataFact]
+    public void AnEnergyHealRowWithoutATypeFollowsTheCreaturesChosenEnergy()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var w = f.Server.World;
+        var (session, _) = f.Join("Feeder");
+        var pc = session.Creature!;
+        var src = new MemorySource("fork energyheal choice");
+        src.Set(ResKey.Of(ForkEnergyHeal.Table, ResType.TwoDA), Encoding.UTF8.GetBytes("2DA V2.0\n\n   Feat Type Mult Uses\n0  20 **** 1 1\n".Replace("\n", "\r\n")));
+        w.Resources.AddFirst(src);
+        w.Resources.ClearCaches();
+        pc.MaxHitPoints = 50; pc.CurrentHitPoints = 30;
+        pc.Feats.Add(20);
+        HitPoints.Damage(w, pc, pc.Id, 5, 8);
+        Assert.Equal(25, pc.CurrentHitPoints);                                          // no energy chosen: it hurts
+        pc.Locals.Ints[ForkEnergyHeal.ChoiceLocal] = 8;
+        HitPoints.Damage(w, pc, pc.Id, 5, 8);
+        Assert.Equal(30, pc.CurrentHitPoints);                                          // the chosen energy heals
+        HitPoints.Damage(w, pc, pc.Id, 5, 16);
+        Assert.Equal(25, pc.CurrentHitPoints);
+    }
+
+    [DataFact]
     public void AFeatHealsFromAnEnergyInsteadOfBeingHurtByIt()
     {
         using var f = new ModuleTransitionTests.Fixture();

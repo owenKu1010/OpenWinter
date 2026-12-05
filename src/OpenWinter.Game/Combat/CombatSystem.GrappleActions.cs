@@ -43,7 +43,8 @@ public sealed partial class CombatSystem
         int feat = t.GetInt(row, "Feat", -1);
         if (feat >= 0 && !CreatureRules.HasFeat(_world, holder, feat, ignoreUses: true)) return GrappleActionNoFeat;
         if (t.GetInt(row, "NeedsPin", 0) == 1 && PinnedBy(held) != holder) return GrappleActionNoPin;
-        if (holder.Locals.Ints.GetValueOrDefault(GrappleLimbsLocal) < t.GetInt(row, "Limbs", 0)) return GrappleActionNoLimbs;
+        int limbs = Math.Max(holder.Locals.Ints.GetValueOrDefault(GrappleLimbsLocal), _grapples.TryGetValue(holder.Id, out var own) ? own.Grab?.Limbs ?? 0 : 0);   // a script's count, or the fork_grab row's Limbs
+        if (limbs < t.GetInt(row, "Limbs", 0)) return GrappleActionNoLimbs;
         var ev = GrappleEvent("OW_ON_GRAPPLE_ACTION", holder, held)?.Add("ACTION", label);
         if (ev?.Before() == true) return GrappleActionStopped;
         TurnEconomy.Note(_world, holder, t.GetInt(row, "Action", TurnEconomy.Standard));

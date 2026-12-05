@@ -88,7 +88,7 @@ public sealed class ForkTurning : IWorldSystem
     /// What fork_turnlevel.2da adds to the turning level (request 352): one row per class, Class (the class), Offset
     /// (levels that don't count, default 0; the paladin's 3) and Divisor (levels per point, default 1; 2 = half). A
     /// class's level L counts (L − Offset) / Divisor, never below 0. Rows for cleric, paladin, blackguard and sacred
-    /// exorcist are not needed (the engine counts those itself). Both rule sets; scripts read it with OW_GetTurnLevel.
+    /// exorcist are not needed (the engine counts those itself). Optional AllHd 1: a creature with a level of the class counts all its hit dice as L. Both rule sets; scripts read it with OW_GetTurnLevel.
     /// </summary>
     public static int TableLevel(World w, Creature c)
     {
@@ -98,7 +98,9 @@ public sealed class ForkTurning : IWorldSystem
         {
             int cls = t.GetInt(i, "Class", -1);
             if (cls < 0) continue;
-            int level = CreatureRules.ClassLevel(c, cls) - Math.Max(0, t.GetInt(i, "Offset", 0));
+            int has = CreatureRules.ClassLevel(c, cls);
+            if (has > 0 && t.GetInt(i, "AllHd", 0) != 0) has = c.TotalLevel;   // request 456, 16: a creature of the class turns by all its hit dice
+            int level = has - Math.Max(0, t.GetInt(i, "Offset", 0));
             if (level > 0) sum += level / Math.Max(1, t.GetInt(i, "Divisor", 1));
         }
         return sum;

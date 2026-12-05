@@ -508,6 +508,16 @@ public class ForkRaceSystemsTests
         Assert.Equal(60, Feet(3));
     }
 
+    [DataFact]
+    public void AReplacesColumnLetsAClassFeatNotCountAsDarkvisionAlreadyHad()
+    {
+        var w = Make(false, ("fork_darkvision", $"Feat Class MinLevel Feet Extra Replaces\r\n0 **** {Fighter} 1 60 30 228\r\n"));
+        var c = new Creature { Race = Human };
+        c.Classes.Add(new CreatureClass { Class = Fighter, Level = 1 });
+        c.Feats.Add(228);                                                  // the class's feat table gives it
+        Assert.Equal(60, CreatureRules.DarkvisionFeetOf(w, c));            // not 60 + 30: the human had none of its own
+    }
+
     [DataTheory]
     [InlineData(false)]
     [InlineData(true)]
