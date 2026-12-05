@@ -1820,7 +1820,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 
 ### 替换系统每套分开选 PRC8 版或新版：fork_system（接口 285）
 
-新系统替换 PRC8 的某套系统时，每套各选一个版本。**经典规则一律用 PRC8 版**；PnP 规则下照本局的选择，没选就照该系统声明的默认。内置三套：`PSIONICS`（新灵能，默认新版）、`INCARNUM`（新魂能，默认 PRC8 版）、`TEMPLATES`（引擎模板 `fork_template`，默认新版，需求 332；PRC8 版＝它的 templates.2da）。
+新系统替换 PRC8 的某套系统时，每套各选一个版本。**经典规则一律用 PRC8 版**；PnP 规则下照本局的选择，没选就照该系统声明的默认。内置五套（没有 fork_system.2da 就只有这五套）：`PSIONICS`（新灵能，默认新版）、`INCARNUM`（新魂能，默认 PRC8 版）、`TEMPLATES`（引擎模板 `fork_template`，默认新版，需求 332；PRC8 版＝它的 templates.2da）、`COMPONENTS`（新法术成分，默认新版，PRC8 版＝它自己的材料成分开关）、`VARIANTS`（职业变体，默认新版，关＝只有标准职业）。
 
 | 栏（fork_system.2da） | 含义 |
 |---|---|
