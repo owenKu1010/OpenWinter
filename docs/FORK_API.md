@@ -19,6 +19,7 @@
 
 | ApiLevel | 内容 |
 |---|---|
+| 32 | 需求 433（只 PnP）：`fork_ageless` 加 Race、Feat 两栏与模式位 8（年龄身体减值永远算 0）。 |
 | 31 | 需求 432 第 6 项（区域内转死灵，只 PnP）：圈整数 `OW_ZONE_TURN`；函数 `ZoneMark`。ApiLevel 29、30 是别的线的 |
 | 29 | 需求 432 第 1、5 项（只 PnP）：召唤生物接触挡（函数 `CanTouch`、生物变量 `OW_CONJURED`；魔法圈、圣域用现成的圈）与复活代价（函数 `LoseLevel`、`DeadSince`、`SpellLoss`）。 |
 | 28 | 需求 430（创世术「原地」版）：区域里的圈 zone：函数 `ZoneCreate`、`ZoneRemove`、`ZoneRadius`、`ZoneGrowth`、`ZoneGrowthExtend`、`ZoneOpen`、`ZoneOf`、`ZoneAt`、`ZoneFind`、`ZoneInfo`、`ZoneSetInt`、`ZoneSetFloat`、`ZoneSetString`、`ZoneGetInt`、`ZoneGetFloat`、`ZoneGetString`；圈的边界是行走网格上的一圈墙；圈变量被现有的 `OW_NO_AIR`、`OW_COLD`、`OW_HEAT`、`OW_DIFFICULT`、`OW_TERRAIN` 等规则读到；`OW_ZONES`、`OW_ZONE_WATER` 与圈的雾、天空、天气、音乐变量；通知 `zones`（25–27 由别的线占用） |
@@ -2637,7 +2638,7 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 | `fork_lang_mood` | Label Name Words | 听不懂时判断语气：Words 是关键词（`;` 分开，中英都可），句子含其中一个就是这行；Label 为 Question 的那行给问句，Laugh 的那行改用语言的笑声。Name 是显示的语气名。格子可填 strref 或直接写字（`_` 代空格） |
 | `fork_age` | Race Adult Dice1 Dice2 Dice3 Middle Old Venerable MaxDice | 种族的成年年龄、三组职业的起始年龄骰、中年／老年／古稀门槛、最大寿命骰（PnP 子规则「年龄」）；没有列的种族不受年龄影响 |
 | `fork_age_class` | Class Group | 职业算哪一组起始年龄骰（1–3）；没有列的算 2 |
-| `fork_ageless` | Class Level Mode | 职业到该等级起不老：位 1 不再受年龄身体减值（已有的保留）、2 不老死、4 魔法催老无效（永恒之躯＝5） |
+| `fork_ageless` | Class Level Mode Race Feat | 职业到该等级起不老：位 1 不再受年龄身体减值（已有的保留）、2 不老死、4 魔法催老无效（永恒之躯＝5）、8 年龄身体减值永远算 0（已有的也不算；智感魅的增益照给）。需求 433（只 PnP）加两个选填栏：Race（racialtypes.2da 行号）、Feat（feat.2da 行号，可填多个，用分号隔开，或写 3841-3855 这样的范围，有其中任何一个就算）；职业、种族、专长三者任一符合，这一行的 Mode 就算数（职业栏空也行）。龙锻狗头人：Feat 填 3841-3855，Mode 填 8 |
 | `fork_psionics` | Class Book Powers Ability（选填 Disciplines Late MantlePrimary MantleSwap MantleDeity） | 灵能职业；MantlePrimary＝最先持有的几个灵域是主要灵域（炽念使 2），MantleSwap＝可对调主次灵域的职业等级（炽念使 8,15），MantleDeity＝1 灵域只能选神祇的（圣念者），见「灵域的主要与次要」 |
 | `fork_deitymantle` | Deity Feat | 神祇的灵域：神祇名（同角色的 Deity 字段）与灵域专长号，每个灵域一行（圣念者，见「灵域的主要与次要」） |
 | `fork_incarnum` | Class Book Ability Half Aligned | 新魂能系统的塑魂职业：每级表、豁免属性（WIS/CON）、塑魂等级是否减半（天魂者）、灵魂融合是否受阵营描述符限制（魂能师、天魂者）；只在选了新魂能系统时认（`ForkIncarnum`） |

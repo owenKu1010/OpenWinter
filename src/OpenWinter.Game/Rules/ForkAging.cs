@@ -74,6 +74,7 @@ public static class ForkAging
     {
         if ((c.AgePhysical | c.AgeMental) == 0 || !Applies(w, c)) return score;
         int by = Adjustment(ability, c.AgePhysical, c.AgeMental);
+        if (by < 0 && (Ageless(w, c) & NoAgePenalty) != 0) return score;      // request 433: the body's loss is never counted
         return by >= 0 ? score + by : Math.Max(Math.Min(score, 1), score + by);
     }
 
@@ -109,7 +110,7 @@ public static class ForkAging
     }
 
     /// <summary>What a creature's agelessness covers (bits, as OW_AGELESS has them).</summary>
-    public const int NoBodilyLoss = 1, NoOldAgeDeath = 2, NoMagicalAging = 4;
+    public const int NoBodilyLoss = 1, NoOldAgeDeath = 2, NoMagicalAging = 4, NoAgePenalty = 8;
 
     /// <summary>
     /// What the creature's classes make it ageless in (fork_ageless.2da: Class, Level, Mode): Timeless Body (monk 17,
@@ -121,10 +122,34 @@ public static class ForkAging
         var t = w.Resources.TwoDA("fork_ageless");
         int mode = 0;
         for (int i = 0; i < t.RowCount; i++)
-            if (t.GetInt(i, "Class", -1) is int cls and >= 0 && CreatureRules.ClassLevel(c, cls) is int level and > 0
-                && level >= t.GetInt(i, "Level", 1))
-                mode |= t.GetInt(i, "Mode", 0);
+        {
+            bool byClass = t.GetInt(i, "Class", -1) is int cls and >= 0 && CreatureRules.ClassLevel(c, cls) is int level and > 0
+                && level >= t.GetInt(i, "Level", 1);
+            if (byClass || ByRace(t, i, c) || ByFeat(w, t, i, c)) mode |= t.GetInt(i, "Mode", 0);
+        }
         return mode;
+    }
+
+    /// <summary>Request 433: a row's Race column (racialtypes.2da row), for the creature's race as the rules read it.</summary>
+    static bool ByRace(Aurora.Formats.TwoDA t, int row, Creature c) =>
+        t.GetInt(row, "Race", -1) is int race and >= 0 && (c.Race == race || ForkRaceOverlay.TraitRace(c) == race);
+
+    /// <summary>Request 433: a row's Feat column (feat.2da rows split by ";", or a range such as 3841-3855): any one the creature has.</summary>
+    static bool ByFeat(World w, Aurora.Formats.TwoDA t, int row, Creature c)
+    {
+        string cell = t.Get(row, "Feat") ?? "";
+        if (cell.Length == 0 || cell == "****") return false;
+        foreach (string part in cell.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            int dash = part.IndexOf('-', 1);
+            if (dash > 0 && int.TryParse(part[..dash], out int lo) && int.TryParse(part[(dash + 1)..], out int hi))
+            {
+                for (int f = lo; f <= hi && f - lo < 2000; f++)
+                    if (CreatureRules.HasFeat(w, c, f, ignoreUses: true)) return true;
+            }
+            else if (int.TryParse(part, out int one) && CreatureRules.HasFeat(w, c, one, ignoreUses: true)) return true;
+        }
+        return false;
     }
 
     /// <summary>Constitution carries hit points with it.</summary>

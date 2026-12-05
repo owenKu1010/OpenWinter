@@ -184,6 +184,27 @@ public class ForkAgingTests
     }
 
     [DataFact]
+    public void ARaceOrAFeatInTheTableTakesAwayTheBodysLossForGood()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var pc = Person(f, out var w, 80);                  // venerable: a loss of 6 from the body
+        var source = new MemorySource("fork ageless rows");
+        source.Set(ResKey.Of("fork_ageless", ResType.TwoDA), Table("2DA V2.0||   Class Level Mode Race Feat|0 **** **** 8 **** 3841-3855|1 **** **** 8 1 ****|"));
+        w.Resources.AddFirst(source);
+        w.Resources.ClearCaches();
+        int str = CreatureRules.BaseAbility(w, pc, NwRules.AbilityStr), wis = CreatureRules.BaseAbility(w, pc, NwRules.AbilityWis);
+        Assert.Equal(0, ForkAging.Ageless(w, pc));
+        pc.Feats.Add(3850);                                 // one of the range
+        Assert.Equal(ForkAging.NoAgePenalty, ForkAging.Ageless(w, pc));
+        Assert.Equal(str + 6, CreatureRules.BaseAbility(w, pc, NwRules.AbilityStr));   // nothing of the old age's loss, even what was taken
+        Assert.Equal(wis, CreatureRules.BaseAbility(w, pc, NwRules.AbilityWis));        // the mind's gain stays
+        pc.Feats.Remove(3850);
+        Assert.Equal(0, ForkAging.Ageless(w, pc));
+        pc.Race = Elf;                                      // the Race column
+        Assert.Equal(ForkAging.NoAgePenalty, ForkAging.Ageless(w, pc));
+    }
+
+    [DataFact]
     public void ANewCharactersChosenAgeIsKeptWithinTheBooks()
     {
         using var f = new ModuleTransitionTests.Fixture();
