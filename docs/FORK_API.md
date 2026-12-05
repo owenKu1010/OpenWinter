@@ -19,6 +19,7 @@
 
 | ApiLevel | 内容 |
 |---|---|
+| 91 | 需求 466：域法术若是主法术（spells.2da `Master`）或是主法术的子法术，整组子法术一起算——自动学会、法术书的域法术位、建角法术页、先决里的「已有法术」、能不能施放都一样（例：防护邪恶 138 带防护善 136、混乱 139、秩序 140；主法术 321）。资料不用改。 |
 | 88 | 需求 397 第 1 批（DMG 权杖）：`fork_rod` 表多 4 行（光辉灿烂＝魅力 +4；抵消＝高等解除魔法一日三次；枯萎、毒蛇，行 33–36）。枯萎：命中且造成伤害时意志以外的强韧（DC 17）不过，力量、体质各 1d4 暂时伤害，重击改永久吸取（书上「不造成生命值伤害」没做）；毒蛇：只有邪恶者能用，使用后十分钟内命中使体质 1d10 伤害、一分钟后再 1d10，强韧 DC 14，每周一次。 |
 | 87 | 需求 456 第 11 项（万用法术，UA 变化师）：`fork_spellpick` 加选填栏 `AsSchool`（学派字母）：这一行选的法术对这个角色永远算那个学派（可选禁制学派的、已会的法术），记在生物字符串 `OW_SPELLSCHOOL`（`法术号:字母;…`），施法与专精学派判定读它。数据：法师 5/10/15/20 级各一行（Feat 29001、AsSchool T、Lists OWN） |
 | 86 | 需求 146 补：PnP 难行地面（OW_DIFFICULT、地块、tileset 默认）进寻路：走一格难行地面的代价是 2 倍（极难行 4 倍），绕路更省就绕；不再取直线穿过比两端都差的地面。不受难行影响的生物（飞行、林地步法等）照旧 |
@@ -27,7 +28,6 @@
 | 83 | 需求 456 第 19–34 项盘点：新函数 `OpenWinter.GrappleCheck`（31）、`OpenWinter.InWater`（21）；物品整数 `OW_NATURAL_TOUCH`（33，武器按接触攻击打）；其余项的答复见需求 456 状态 |
 | 82 | 需求 96 后半（神祇给领域）：`fork_deitydomain.2da`（Deity＝角色上的神祇名，别名用 `\|` 隔开，不分大小写；Domain＝领域号；一行一个领域）。表里有该神祇就只给这些领域：建角、升级选领域、套装自动补全两个都要在里面，种族的 Must 领域也要在里面（不然报错）；表没列的神祇或没神祇＝不限。PnP。建角静态数据多一个 `deityDomains`（神祇名→领域号数组，给客户端筛选）。 |
 | 81 | 需求 463 与 453（龙血术士 4 级）：`fork_variant` 新选填栏 `Pick`（`DOMAIN`＝`DomainGive` 写 `*` 的域由玩家选；`SPELL:每日次数`＝从职业已知的、低于最高环的法术里选一个变成类法术能力，该环已知法术 −1、该环与高一环各少一个法术位，每开新环可重选），客户端请求 `variant-pick-list {class}`、`variant-pick {class,label,value}`，通知 `variant-picks`（见「变体的选择」）。 |
-| 91 | 需求 466：域法术若是主法术（spells.2da `Master`）或是主法术的子法术，整组子法术一起算——自动学会、法术书的域法术位、建角法术页、先决里的「已有法术」、能不能施放都一样（例：防护邪恶 138 带防护善 136、混乱 139、秩序 140；主法术 321）。资料不用改。 |
 | 80 | 需求 197（心力回馈多项属性）：请求 `psi-split {spell, burn:[力,敏,体,智,感,魅]}`，显现时引擎写 `OW_PSI_SPLIT_0`…`OW_PSI_SPLIT_5` 给灵能脚本（见「灵能点、灵能集中、显现选项」）。 |
 | 79 | 需求 462（问玩家一句话／选一个生物）：函数 `OpenWinter.PromptText`、`OpenWinter.PromptAnswer`、`OpenWinter.PickCreature`、`OpenWinter.PickedCreature`、`OpenWinter.PickedLook`、`OpenWinter.PromptOk`（脚本 `OW_PromptText`、`OW_GetPromptText`、`OW_PickCreature`、`OW_GetPicked`、`OW_GetPickedAppearance`、`OW_PromptOk`）。玩家答了就在玩家身上跑回呼脚本；答案存在玩家的局部变量 `OW_PROMPT_TEXT`（文字）、`OW_PICKED`（蓝图 resref）、`OW_PICKED_APPEARANCE`（外观行，没选 -1）、`OW_PROMPT_OK`（1 答了、0 取消）。客户端请求 `prompt-text-answer`、`pick-creature-answer`，通知 `prompt-text`、`pick-creature`。选单默认读表 `fork_pickcreature`（Resref Name HD Appearance），也可传 `fork_plantforms`（Appearance Name MaxHD）。 |
 | 78 | 需求 461 第 3 项（魂能进阶职业的先决类型）：`cls_pres_*` 新 ReqType ESSENTIA／MELDS／CHAKRA（见该表列）；`OW_ENGULF` 吞噬（需求 440，ApiLevel 73 同批）；需求 461 第 4 项：符文之语（`ForkRaceWords`）的犧牲法術位支援 PRC `newspellbook` 的**自發**法術書職業（職業不用準備法術、生物上有 PRC 的 `NewSpellbookMem_<職業號>` 陣列；犧牲＝該法術環的剩餘次數減 1，休息時由 PRC 自己補回）。**準備式的 PRC 法術書**（陣列按法術記數）還不支援：留空／額外法術位照舊只對原生法術位。需求 461 第 7 項不用新做：`OpenWinter.AreaOfEffectBetween`／`OW_AreaOfEffectBetween` 早就能列出直線穿過的力場墙、虹光墙等區域效果，腳本自己決定穿過或 DestroyObject。 |
