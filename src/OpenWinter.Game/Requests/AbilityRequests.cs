@@ -181,6 +181,7 @@ public static class AbilityRequests
         if (!pc.IsDead && pc.Area != null && r.Int("sub", 0) is var choice and not 0 && CreatureRules.OwnsFeat(w, pc, feat)
             && SubOptions(w, feat).Any(s => s.Id == choice) && Aim(r, out _, out var spot) && w.System<GrappleSystem>().Choose(pc, choice, spot)) return;
         if (pc.IsDead || !pc.Commandable || pc.Area == null) return;
+        if (feat == Rules.ForkDragonRite.EntryFeat && CreatureRules.OwnsFeat(w, pc, feat) && Rules.ForkDragonRite.Entered(w, pc, feat, -1)) return;   // request 425: opens the rite's window
         // DND3R：猛力攻击 / 精通猛力攻击变成「挡位循环」：0 → 1 → … → BAB → 0
         if (Combat.RulesToggles.PnpPowerAttack && (feat == CombatK.FeatPowerAttack || feat == CombatK.FeatImprovedPowerAttack))
         {
