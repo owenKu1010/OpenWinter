@@ -273,6 +273,12 @@ public partial class CharacterPanel : UiTheme.Window
         var planner = Ui.Button("Plan levels", () => ClassPlannerWindow.Show(GetParent(), Session));
         planner.TooltipText = UiLanguage.T("Lay out your next levels and see when a prestige class can be taken.");
         bottom.AddChild(planner);
+        if (S(d, "race").Contains("kobold", StringComparison.OrdinalIgnoreCase) || S(d, "race").Contains("狗头"))
+        {
+            var rite = Ui.Button("Dragon rite", () => KoboldRiteWindow.Show(GetParent(), Session));
+            rite.TooltipText = UiLanguage.T("The kobold's Dragon Rite and Greater Dragon Rite (table-top rules).");
+            bottom.AddChild(rite);
+        }
         _levelUp = Ui.Button("Level Up", () => LevelUpRequested?.Invoke(), "PrimaryButton", "levelup");
         _levelUp.CustomMinimumSize = new Vector2(128, 34);
         _levelUp.TooltipText = UiLanguage.F("You have enough experience to reach level {0}.", level + 1);
