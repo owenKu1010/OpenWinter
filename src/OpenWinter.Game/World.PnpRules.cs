@@ -64,8 +64,8 @@ public enum PnpRule
     KoboldRiteFast = 62,
     /// <summary>A class held to the druid's armour loses its divine spells and nature powers in metal armour and for 24 hours after (<see cref="Combat.ForkStack.ArmourForbidden"/>). F8, 63 (60 is PartyCarry, 61 PartyLeadership, 62 KoboldRiteFast on zh): 59 is FormGearRuin on zh-api; check before merging.</summary>
     DruidArmour = 63,
-    /// <summary>Not a book rule: henchmen, cohorts, familiars and summons no longer thin out a player's kill experience (the original divides it by players + associates/4). Off unless chosen. 64 is past <see cref="World.PnpRuleLimit"/> (0-63 are all taken): it does nothing until J widens the numbers (OW_PNP_OFF3) and this takes the number given.</summary>
-    PartyXpFull = 64,
+    /// <summary>Not a book rule: henchmen, cohorts, familiars and summons no longer thin out a player's kill experience (the original divides it by players + associates/4). Off unless chosen. 65 (64 is LegendLocations on zh-api): past <see cref="World.PnpRuleLimit"/> here, so it does nothing until zh-api's third word OW_PNP_OFF3 (083b42d9, rules 64-95) is merged; then set it with World.PnpWith3, add it to the options page.</summary>
+    PartyXpFull = 65,
 }
 
 public sealed partial class World
