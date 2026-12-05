@@ -700,13 +700,37 @@ public static partial class CreatureRules
         c.Equipment.TryGetValue(EquipSlot.Chest, out var armour) ? ArmourItemAC(w, armour) : 0;
 
     public static int ShieldBaseAC(World w, Creature c) =>
-        c.Equipment.TryGetValue(EquipSlot.LeftHand, out var shield) ? w.Resources.TwoDA("baseitems").GetInt(shield.BaseItem, "BaseAC") : 0;
+        c.Equipment.TryGetValue(EquipSlot.LeftHand, out var shield) ? ShieldBaseAC(w, shield) : 0;
+
+    /// <summary>
+    /// The AC one shield gives: its fork_shield.2da kind when the table names one (the book's tower shield is +4 where the
+    /// base item's is +3), and otherwise the base item's BaseAC.
+    /// </summary>
+    public static int ShieldBaseAC(World w, Item shield)
+    {
+        int said = ForkShield.Ac(w, shield);
+        return said != ForkShield.Unknown ? said : w.Resources.TwoDA("baseitems").GetInt(shield.BaseItem, "BaseAC");
+    }
+
+    /// <summary>The check penalty one shield gives (a negative number, or 0): its fork_shield.2da kind, else baseitems.</summary>
+    public static int ShieldCheckPenalty(World w, Item shield)
+    {
+        int said = ForkShield.CheckPenalty(w, shield);
+        return said != ForkShield.Unknown ? said : w.Resources.TwoDA("baseitems").GetInt(shield.BaseItem, "ArmorCheckPen");
+    }
+
+    /// <summary>The arcane spell failure one shield gives: its fork_shield.2da kind, else baseitems.</summary>
+    public static int ShieldSpellFailure(World w, Item shield)
+    {
+        int said = ForkShield.SpellFailure(w, shield);
+        return said != ForkShield.Unknown ? said : w.Resources.TwoDA("baseitems").GetInt(shield.BaseItem, "ArcaneSpellFailure");
+    }
 
     /// <summary>Which AC type an item's AC bonus property gives, by where it is worn.</summary>
     static int ItemAcType(World w, Item item, int slot) => slot switch
     {
         EquipSlot.Chest => NwRules.AcArmour,
-        EquipSlot.LeftHand when w.Resources.TwoDA("baseitems").GetInt(item.BaseItem, "BaseAC") > 0 => NwRules.AcShield,
+        EquipSlot.LeftHand when ShieldBaseAC(w, item) > 0 => NwRules.AcShield,
         EquipSlot.Neck => NwRules.AcNatural,
         EquipSlot.Boots => NwRules.AcDodge,
         EquipSlot.Arms when item.BaseItem == 78 => NwRules.AcArmour, // bracers
@@ -1050,7 +1074,7 @@ public static partial class CreatureRules
         if (c.Equipment.TryGetValue(EquipSlot.Chest, out var armour))
             penalty += Math.Abs(ArmourCheckPenaltyOf(w, armour));
         if (c.Equipment.TryGetValue(EquipSlot.LeftHand, out var shield))
-            penalty += Math.Abs(w.Resources.TwoDA("baseitems").GetInt(shield.BaseItem, "ArmorCheckPen"));
+            penalty += Math.Abs(ShieldCheckPenalty(w, shield));
         return penalty;
     }
 
@@ -1195,7 +1219,7 @@ public static partial class CreatureRules
             asf += said != ForkArmor.Unknown ? said : w.Resources.TwoDA("armor").GetInt(ac, "ARCANEFAILURE%");
         }
         if (c.Equipment.TryGetValue(EquipSlot.LeftHand, out var shield))
-            asf += w.Resources.TwoDA("baseitems").GetInt(shield.BaseItem, "ArcaneSpellFailure");
+            asf += ShieldSpellFailure(w, shield);
         foreach (var (_, _, p) in EquippedProperties(c))
             if (p.Type == NwRules.IpArcaneSpellFailure) asf += PropertyValue(w, p);
         foreach (var e in Effects(c))

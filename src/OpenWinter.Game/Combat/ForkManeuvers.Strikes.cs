@@ -268,6 +268,12 @@ public sealed partial class CombatSystem
     public bool DisarmAttempt(Creature c, Creature target, int penalty = 0, float swing = 1f)
     {
         if (Creature is not { } r || DisarmedItem(target) is not { } item) return false;
+        // A locked gauntlet keeps the weapon in the hand (PHB "Gauntlet, Locked"): no disarm attempt can take it.
+        if (OpenWinter.Game.Rules.ForkGear.LockedHand(target))
+        {
+            TellBoth(c, target, "Disarm: its gauntlet is locked.");
+            return false;
+        }
         var how = TakeScripted();
         bool improved = ForkManeuvers.Has(_world, c, ForkManeuvers.Kind.ImprovedDisarm);
         bool provokes = how?.NoAoo != true && !improved && Threatens(target, c);

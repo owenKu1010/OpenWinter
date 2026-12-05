@@ -22,6 +22,9 @@ public sealed partial class CreatureCombatRules
         if (KensaiRules.HarmsNothing(a)) return d;                // brilliant energy against undead, constructs, objects
         int mult = AlagharRules.Multiplier(a, (critical ? Math.Max(1, Critical(a).Multiplier) : 1) + ForkFlight.DiveExtra(a) + (a.ViciousStrike ? 1 : 0));
         int baseType = PhysicalType(a, s);
+        // A spiked shield bashes with its spikes (SRD "Shield, Spiked"): the blow is piercing rather than bludgeoning.
+        if (s.Wield == ForkShieldBash.WieldShield && a.Weapon is { } spikedShield && OpenWinter.Game.Rules.ForkGear.Spiked(spikedShield))
+            baseType = CombatK.DamagePiercing;
         var source = DamageSource(a);
 
         // A launcher's enhancement doesn't add damage (only damage power); melee and thrown weapons' does.

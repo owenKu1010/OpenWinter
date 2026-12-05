@@ -199,9 +199,13 @@ public sealed class ItemRules
 
     int WeightTenths(Item item, int depth)
     {
-        float unit = item.BaseItem == BaseItemArmor
-            ? ArmourWeightTenths(item)
-            : Valid(item.BaseItem) ? BaseItems.GetInt(item.BaseItem, "TenthLBS") * global::OpenWinter.Game.Rules.ForkWeaponRange.WeightFactor(_world, item.BaseItem, _world.Inventory.Owner(item) as Creature) : 0;
+        float unit;
+        if (item.BaseItem == BaseItemArmor) unit = ArmourWeightTenths(item);
+        else if (ShieldWeightTenths(item) is var shieldWeight && shieldWeight >= 0) unit = shieldWeight;
+        else if (Valid(item.BaseItem)) unit = BaseItems.GetInt(item.BaseItem, "TenthLBS") * global::OpenWinter.Game.Rules.ForkWeaponRange.WeightFactor(_world, item.BaseItem, _world.Inventory.Owner(item) as Creature);
+        else unit = 0;
+        // Spikes bolted to the armour or the shield weigh five pounds more (PHB "Armor Spikes", "Shield Spikes").
+        if (global::OpenWinter.Game.Rules.ForkGear.Spiked(item)) unit += global::OpenWinter.Game.Rules.ForkGear.SpikesTenths;
         float containerReduction = 0, reduced = 1;
         foreach (var p in item.Properties)
         {
@@ -231,6 +235,25 @@ public sealed class ItemRules
         return said != global::OpenWinter.Game.Rules.ForkArmor.Unknown
             ? said
             : _world.Resources.TwoDA("armor").GetInt(BaseAC(item), "WEIGHT", 0);
+    }
+
+    /// <summary>
+    /// Weight of a shield in tenths of a pound: its fork_shield.2da kind when that says, and otherwise its base item's.
+    /// -1 when this is not a shield at all (nothing else in baseitems has an AC).
+    /// </summary>
+    int ShieldWeightTenths(Item item)
+    {
+        if (!Valid(item.BaseItem) || BaseItems.GetInt(item.BaseItem, "BaseAC") <= 0) return -1;
+        int said = global::OpenWinter.Game.Rules.ForkShield.WeightTenths(_world, item);
+        return said != global::OpenWinter.Game.Rules.ForkShield.Unknown ? said : BaseItems.GetInt(item.BaseItem, "TenthLBS");
+    }
+
+    /// <summary>Base price of a shield: its fork_shield.2da kind when that says, else its base item's; -1 when not a shield.</summary>
+    float ShieldCost(Item item)
+    {
+        if (!Valid(item.BaseItem) || BaseItems.GetInt(item.BaseItem, "BaseAC") <= 0) return -1;
+        int said = global::OpenWinter.Game.Rules.ForkShield.Cost(_world, item);
+        return said != global::OpenWinter.Game.Rules.ForkShield.Unknown ? said : BaseItems.GetFloat(item.BaseItem, "BaseCost");
     }
 
     /// <summary>A column of the property's itempropdef cost table at its cost table value.</summary>
@@ -303,14 +326,15 @@ public sealed class ItemRules
     {
         if (!Valid(item.BaseItem)) return 0;
         float baseCost;
-        if (item.BaseItem != BaseItemArmor) baseCost = BaseItems.GetFloat(item.BaseItem, "BaseCost");
-        else
+        if (item.BaseItem == BaseItemArmor)
         {
             int said = global::OpenWinter.Game.Rules.ForkArmor.Cost(_world, item);
             baseCost = said != global::OpenWinter.Game.Rules.ForkArmor.Unknown
                 ? said
                 : _world.Resources.TwoDA("armor").GetFloat(BaseAC(item), "COST");
         }
+        else if (ShieldCost(item) is var shieldCost && shieldCost >= 0) baseCost = shieldCost;
+        else baseCost = BaseItems.GetFloat(item.BaseItem, "BaseCost");
         float itemMult = BaseItems.GetFloat(item.BaseItem, "ItemMultiplier", 0);
         if (!includeProperties) return Math.Max(0, (int)(baseCost * itemMult));
         float pos = 0, neg = 0;

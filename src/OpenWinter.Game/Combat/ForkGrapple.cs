@@ -575,6 +575,10 @@ public sealed partial class CombatSystem
             int type = t.GetInt(i, "DamageType", DamagePiercing);
             roll.ByType[type] = roll.ByType.GetValueOrDefault(type) + Dice.Roll(n, die);
         }
+        // Spikes bolted to the armour do the same without a fork_grapplemod row (SRD "Armor Spikes"): 1d6 piercing, 1d4
+        // for a Small wearer.
+        if (OpenWinter.Game.Rules.ForkGear.WearingArmourSpikes(c))
+            roll.ByType[DamagePiercing] = roll.ByType.GetValueOrDefault(DamagePiercing) + Dice.Roll(1, c.Size < MediumSize ? 4 : 6);
     }
 
     void GrapplePin(Creature c, Grappler g, Creature foe, int penalty)
