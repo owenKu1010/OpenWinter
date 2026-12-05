@@ -62,6 +62,8 @@ public enum PnpRule
     /// Off unless chosen: its bit in <see cref="World.PnpOff2Variable"/> is set to play it (<see cref="World.PnpOptIn"/>). 62: 60 and 61 are PartyCarry and PartyLeadership on other lines.
     /// </summary>
     KoboldRiteFast = 62,
+    /// <summary>A class held to the druid's armour loses its divine spells and nature powers in metal armour and for 24 hours after (<see cref="Combat.ForkStack.ArmourForbidden"/>). F8, 63 (60 is PartyCarry, 61 PartyLeadership, 62 KoboldRiteFast on zh): 59 is FormGearRuin on zh-api; check before merging.</summary>
+    DruidArmour = 63,
 }
 
 public sealed partial class World

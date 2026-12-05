@@ -208,6 +208,9 @@ public sealed partial class GameServer : IWorldOutput
             c.Player = s;
             s.Creature = c;
             EnterArea(s, area, c.Position, c.Facing, alreadyPlaced: true);
+            // The creature may keep the id it had in the world before (a loaded save): tell the client its bar, abilities and
+            // spell counts are of another world now.
+            World.Output?.Notify("world-replaced", c, new { }, c);
             if (World.Get<Creature>(c.PossessedFamiliar) is { } familiar)
                 World.System<Players.FamiliarPossession>().Possess(s, familiar);
         }

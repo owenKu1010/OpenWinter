@@ -387,6 +387,8 @@ public partial class ActionBar : Control
 
     void OnNotify(NotifyMessage m)
     {
+        // A loaded save may give the same character the same id: load the bar and its counts again.
+        if (m.Kind == "world-replaced" && m.Subject == Session.ControlledId) { ResetControl(Session.ControlledId); return; }
         if (m.Subject != _ownerId || _ownerId != Session.ControlledId) return;
         if (m.Kind == "quickbar-pair-lost")
         {

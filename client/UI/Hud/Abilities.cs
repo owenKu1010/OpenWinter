@@ -156,6 +156,9 @@ public sealed class AbilityBook
     {
         switch (m.Kind)
         {
+            case "world-replaced" when m.Subject == Session.ControlledId:   // a loaded save: what was held is of the old world
+                Reset(Session.ControlledId);
+                break;
             case "abilities" when m.Subject == Session.ControlledId:
                 Parse(m.Json);
                 break;
