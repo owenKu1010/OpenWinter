@@ -21,10 +21,10 @@ public static class ConstructMaking
         new("flesh", "Flesh golem", "nw_golflesh", 20000, 10500, 780, 8, ["animatedead", "bullsstrength", "geas", "limitedwish"], [4], 13),
         new("clay", "Clay golem", "nw_golclay", 40000, 21500, 1540, 11, ["animateobject", "commune", "resurrection"], [62, 61], 15),
         new("stone", "Stone golem", "nw_golstone", 90000, 50000, 3400, 14, ["antimagic", "geas", "slow", "symbolofstuning"], [63, 61], 17),
-        // MM 3.5 (3R book): the shield guardian and the greater stone golem are made on the stone golem's blueprint with their own
+        // MM 3.5 (3R book): the shield guardian and the greater stone golem are made on their own blueprints (the stone golem's when the module lacks them) with their own
         // look and hit points. Discern Location and Shield Other are the book's "感知位置" and "护卫他人".
-        new("shield", "Shield guardian", "nw_golstone", 120000, 65000, 4600, 15, ["limitedwish", "discernlocation", "shieldother"], [25, 26], 16, 90, 112),
-        new("greaterstone", "Greater stone golem", "nw_golstone", 196000, 105000, 7640, 14, ["antimagic", "geas", "slow", "symbolofstuning"], [63, 61], 17, -1, 271),
+        new("shield", "Shield guardian", "zh_shieldguard", 120000, 65000, 4600, 15, ["limitedwish", "discernlocation", "shieldother"], [25, 26], 16, 90, 112),
+        new("greaterstone", "Greater stone golem", "prc_con_ston_40", 196000, 105000, 7640, 14, ["antimagic", "geas", "slow", "symbolofstuning"], [63, 61], 17, -1, 271),
         new("iron", "Iron golem", "nw_goliron", 150000, 80000, 5600, 16, ["cloudkill", "geas", "limitedwish", "polymorphany"], [25, 26], 20),
     ];
 
@@ -109,7 +109,10 @@ public static class ConstructMaking
     {
         if (maker.Area is not { } area) { w.Output?.SendMessage(maker, "The construct is ready, but you have to be in an area to wake it."); return; }
         var pos = maker.Position + new System.Numerics.Vector3(1.5f, 0, 0);
-        if (Scripting.Functions.ObjectFunctions.Spawn(w, 1, j.Resref, area, pos, 0f) is not Creature golem)
+        // the kind's own blueprint, or the stone golem's when the module doesn't have it
+        var spawned = Scripting.Functions.ObjectFunctions.Spawn(w, 1, j.Resref, area, pos, 0f)
+            ?? Scripting.Functions.ObjectFunctions.Spawn(w, 1, "nw_golstone", area, pos, 0f);
+        if (spawned is not Creature golem)
         {
             w.Output?.SendMessage(maker, "The item could not be finished.");
             return;
