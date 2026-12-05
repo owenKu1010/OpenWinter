@@ -7127,3 +7127,14 @@ Light, strong metal; the price is gold	轻而坚的金属；价钱用金币付
 The new systems that replace PRC8's (psionics, incarnum and the like) are off by default: PRC8's own are played.	新系统（替换 PRC8 的灵能、魂能等）默认关闭，一律使用 PRC8 原本的。
 Has variants	有变体
 {0} class variants or alternate class features can be taken at the first level (PnP rules)	本职业有 {0} 个变体或替代职业能力，建角时可选（PnP 规则）
+Clothing (armour)	衣物
+Light (armour)	轻型
+Medium (armour)	中型
+Heavy (armour)	重型
+Double-click to take off	双击脱下
+Right-click for options	右键打开选项
+Double-click to open	双击打开
+Double-click to use	双击使用
+Double-click to equip	双击装备
+Double-click to examine	双击查看
+Drag to move, equip or drop	拖动可移动、装备或丢弃
