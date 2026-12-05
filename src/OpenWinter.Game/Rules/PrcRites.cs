@@ -30,8 +30,59 @@ public static class PrcRites
         ["inv_imbueitemcon"] = "Imbue Item",
         ["inv_et_spellblst"] = "Spell blast: set the quick slots",
         ["inv_et_grblst"] = "Reaching blast: set the quick slots",
+        ["prc_switchesc"] = "PRC options",
         ["prc_scry_conv"] = "Scrying",
         ["prc_chngshp_conv"] = "Change shape",
+        // The PRC conversations a class leans on every day (C, 12-04 inventory, priority 1): the binder's pacts, incarnum's
+        // shaping, binding and essentia, the martial adepts' recovery, the PnP shifter, teleportation, ending one's own spells.
+        ["bnd_bindingcnv"] = "Bind a vestige",
+        ["bnd_expelcnv"] = "Expel a vestige",
+        ["bnd_exploitcnv"] = "Exploit Vestige",
+        ["bnd_anim_metacnv"] = "Vestige metamagic",
+        ["moi_meldshapecnv"] = "Shape soulmelds",
+        ["moi_bindingcnv"] = "Bind soulmelds to chakras",
+        ["moi_essentiacnv"] = "Invest essentia",
+        ["moi_iblade_bind"] = "Bind the incarnum blade",
+        ["moi_inc_rpdcnv"] = "Rapid Meldshaping",
+        ["moi_midnightcnv"] = "Invest essentia in a power",
+        ["moi_ttmbindcnv"] = "Rebind the totem soulmeld",
+        ["tob_ft_rcrcnv"] = "Adaptive Style",
+        ["tob_swd_rcrcnv"] = "Recover a maneuver",
+        ["tob_ft_renewcnv"] = "Psychic Renewal",
+        ["tob_ft_sdnrcrcnv"] = "Sudden Recovery",
+        ["prc_shift_convo"] = "Shifting",
+        ["prc_teleprt_conv"] = "Teleport: choose the place",
+        ["prc_telep_optdlg"] = "Teleport options",
+        ["prc_remo_spl_cv"] = "End your own spells",
+        // One-time choices of a class, race or template (C-PRC對話盤點 priority 2).
+        ["prc_domain_war"] = "War domain: favoured weapon",
+        ["prc_domain_metal"] = "Metal domain: favoured weapon",
+        ["prc_favsoulweap"] = "Favoured Soul: weapon of the deity",
+        ["prc_sanc_raziel"] = "Fist of Raziel: sanctified weapon",
+        ["tob_aptitudeconv"] = "Weapon Aptitude",
+        ["ft_hidntalent_ft"] = "Hidden Talent",
+        ["ft_vowpoverty_ab"] = "Vow of Poverty: ability",
+        ["ft_vowpoverty_ft"] = "Vow of Poverty: exalted feat",
+        ["prc_forsake_abil"] = "Forsaker: ability",
+        ["race_lifepthconv"] = "Life Path",
+        ["race_shfttrt_con"] = "Shifter trait",
+        ["race_spiritfkcon"] = "Spirit Folk heritage",
+        ["prc_fact_splconv"] = "Arcane Dilettante",
+        ["prc_fact_sklconv"] = "Cunning Knowledge",
+        ["prc_fact_cunconv"] = "Cunning Brilliance",
+        ["tmp_c_halfvamp"] = "Half-Vampire",
+    };
+
+    /// <summary>The system of a one-time choice whose prefix does not tell it.</summary>
+    static readonly Dictionary<string, string> Kinds = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["prc_domain_war"] = "divine", ["prc_domain_metal"] = "divine", ["prc_favsoulweap"] = "divine", ["prc_sanc_raziel"] = "divine",
+        ["tob_aptitudeconv"] = "maneuver", ["ft_hidntalent_ft"] = "psionic",
+        ["ft_vowpoverty_ab"] = "exalted", ["ft_vowpoverty_ft"] = "exalted", ["prc_forsake_abil"] = "forsaker",
+        ["race_lifepthconv"] = "heritage", ["race_shfttrt_con"] = "heritage", ["race_spiritfkcon"] = "heritage",
+        ["prc_fact_splconv"] = "factotum", ["prc_fact_sklconv"] = "factotum", ["prc_fact_cunconv"] = "factotum",
+        ["tmp_c_halfvamp"] = "vampire",
+        ["prc_switchesc"] = "options",
     };
 
     static readonly Dictionary<uint, string> Shown = new();
@@ -72,13 +123,15 @@ public static class PrcRites
         {
             var script = index >= 0 && index < s.Offered.Count ? s.Dialog.Replies[s.Offered[index]].Script : "";
             if (SlotOf(script) >= 0) slot = true;
-            else if (!script.Equals("dynconv_next_a", StringComparison.OrdinalIgnoreCase) && !script.Equals("dynconv_prev_a", StringComparison.OrdinalIgnoreCase))
+            else if (!script.Equals("dynconv_next_a", StringComparison.OrdinalIgnoreCase) && !script.Equals("dynconv_prev_a", StringComparison.OrdinalIgnoreCase)
+                && !string.IsNullOrWhiteSpace(text))   // a reply PRC8 leaves blank (an unset token) is not shown
                 kept.Add((index, text));
         }
         if (!slot) return null;
         var all = new List<(int, string)>();
         for (int i = 0; i < size; i++)
-            if (pc.Locals.Strings.GetValueOrDefault(Tokens + "_" + i) is { Length: > 0 } t) all.Add((AllChoices + i, convo.Tokens(t, pc, s.Owner)));
+            if (pc.Locals.Strings.GetValueOrDefault(Tokens + "_" + i) is { Length: > 0 } t && convo.Tokens(t, pc, s.Owner) is { } shown && !string.IsNullOrWhiteSpace(shown))
+                all.Add((AllChoices + i, shown));
         all.AddRange(kept);
         return all;
     }
@@ -108,6 +161,14 @@ public static class PrcRites
         pc.Locals.Ints["DynConv_AllowAbort"] = 0;
         pc.Locals.Strings[ScriptLocal] = script;
         return convo.Start(pc, pc, Base, true);
+    }
+
+    /// <summary>The client's PRC options button (the handbook, DialogPanel.Options): PRC8's options conversation, as its feat opens it.</summary>
+    [Requests.ClientRequest("prc-options")]
+    static void OptionsRequest(Requests.Request r)
+    {
+        if (r.Player is { HasPlayer: true } pc && w(r) is { } convo) Start(convo, pc, "prc_switchesc");
+        static Conversations.ConversationService? w(Requests.Request r) => r.World.Systems.OfType<Conversations.ConversationService>().FirstOrDefault();
     }
 
     /// <summary>Replies at or past this are a rite's choices by their place in ChoiceTokens (<see cref="Unpaged"/>).</summary>
@@ -146,9 +207,16 @@ public static class PrcRites
     /// <summary>The system a script belongs to (its prefix; a shared one, scrying or change shape, the character's).</summary>
     public static string KindOf(World w, Creature pc, string script)
     {
+        if (Kinds.TryGetValue(script, out var known)) return known;
         if (script.StartsWith("true_", StringComparison.OrdinalIgnoreCase)) return "utterance";
         if (script.StartsWith("shd_", StringComparison.OrdinalIgnoreCase)) return "mystery";
         if (script.StartsWith("inv_", StringComparison.OrdinalIgnoreCase)) return "invocation";
+        if (script.StartsWith("bnd_", StringComparison.OrdinalIgnoreCase)) return "binder";
+        if (script.StartsWith("moi_", StringComparison.OrdinalIgnoreCase)) return "incarnum";
+        if (script.StartsWith("tob_", StringComparison.OrdinalIgnoreCase)) return "maneuver";
+        if (script.StartsWith("prc_tele", StringComparison.OrdinalIgnoreCase)) return "teleport";
+        if (script.Equals("prc_shift_convo", StringComparison.OrdinalIgnoreCase)) return "shift";
+        if (script.Equals("prc_remo_spl_cv", StringComparison.OrdinalIgnoreCase)) return "rite";
         foreach (var cc in pc.Classes)
             if (PrcKnownLearning.SystemOf(cc.Class) is { } s) return PrcKnownLearning.Kind(s);
         return "rite";

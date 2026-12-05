@@ -1,6 +1,7 @@
 using OpenWinter.Aurora.Resources;
 using OpenWinter.Game;
 using OpenWinter.Game.Objects;
+using OpenWinter.Game.Progression;
 using OpenWinter.Game.Rules;
 using Xunit;
 using Xunit.Abstractions;
@@ -130,13 +131,73 @@ public class PrcKnownLearningTests(ITestOutputHelper log)
         Assert.True(ArchvSpellbook.SuppressesNui(w, pc, ArchvSpellbook.PrcLevelUpWindowId));
     }
 
-    /// <summary>Something still owed (a new character's first level): PRC8's window is let through to ask for it.</summary>
+    /// <summary>Something still owed (a new character's first level): learnt in the book, PRC8's window stays shut.</summary>
     [PrcFact]
-    public void AnOwedChoiceLetsPrcsWindowThrough()
+    public void AnOwedChoiceIsLearntInTheBook()
     {
         var (f, w, pc, _) = Setup(PrcKnownLearning.Warlock, 1); using var __ = f;
         pc.Locals.Ints[ArchvSpellbook.NuiLevelUpClassVar] = PrcKnownLearning.Warlock;
-        Assert.False(ArchvSpellbook.SuppressesNui(w, pc, ArchvSpellbook.PrcLevelUpWindowId));
+        Assert.True(ArchvSpellbook.SuppressesNui(w, pc, ArchvSpellbook.PrcLevelUpWindowId));
+        var book = System.Text.Json.JsonSerializer.Serialize(OpenWinter.Game.Requests.SpellbookRequests.Describe(w, pc));
+        Assert.Contains("\"knownLearn\":{\"count\":1,", book);
+        int spell = PrcKnownLearning.Offer(w, pc, pc, PrcKnownLearning.Warlock)!.Choices[0].Spell;
+        Assert.True(PrcKnownLearning.Learn(w, pc, PrcKnownLearning.Warlock, [spell]));
+        book = System.Text.Json.JsonSerializer.Serialize(OpenWinter.Game.Requests.SpellbookRequests.Describe(w, pc));
+        Assert.Contains("\"knownLearn\":null", book);
+    }
+
+    /// <summary>PRC8's spells.2da names Inertial Surge as Defensive Edge: the class file's name is used, so the two differ.</summary>
+    [PrcFact]
+    public void AChoiceIsNamedAsItsClassFileNamesIt()
+    {
+        var (f, w, _, _) = Setup(PrcKnownLearning.Truenamer, 1); using var __ = f;
+        Assert.Equal(16828497, PrcKnownLearning.NameRef(w, 3228));
+        Assert.Equal(-1, PrcKnownLearning.NameRef(w, 3225));
+        Assert.NotEqual(ProgressionRules.SpellName(w, 3225), ProgressionRules.SpellName(w, 3228));
+    }
+
+    /// <summary>A level lost takes back what it taught: out of the known spells, and PRC8's mystery counts (PRC8 leaves those).</summary>
+    [PrcFact]
+    public void ALostLevelTakesBackItsMysteries()
+    {
+        var (f, w, pc, _) = Setup(PrcKnownLearning.Shadowcaster, 4); using var __ = f;
+        var two = PrcKnownLearning.Offer(w, pc, pc, PrcKnownLearning.Shadowcaster)!.Choices.Take(2).Select(c => c.Spell).ToList();
+        Assert.True(PrcKnownLearning.Learn(w, pc, PrcKnownLearning.Shadowcaster, two));
+        Assert.Equal(2, PrcPsionics.Read(w, pc, "PRC_MysteryList_136_TotalKnown"));
+        PrcKnownLearning.LevelLost(w, pc, PrcKnownLearning.Shadowcaster, pc.TotalLevel, two);
+        Assert.Equal(0, PrcPsionics.Read(w, pc, "PRC_MysteryList_136_TotalKnown"));
+        Assert.DoesNotContain(pc.Classes[0].KnownSpells.SelectMany(l => l), two.Contains);
+        Assert.Equal(4, PrcKnownLearning.Offer(w, pc, pc, PrcKnownLearning.Shadowcaster)!.Own);   // to learn again
+    }
+
+    /// <summary>Owed at the first level: the level-up's own step (SpellRelearn) offers it, recommends and learns it.</summary>
+    [PrcFact]
+    public void AnOwedChoiceIsLearntOnTheLevelUpStep()
+    {
+        var (f, w, pc, _) = Setup(PrcKnownLearning.Warlock, 1); using var __ = f;
+        Assert.Equal(PrcKnownLearning.Warlock, OpenWinter.Game.Progression.SpellRelearn.OwedClass(w, pc));
+        var none = OpenWinter.Game.Progression.SpellRelearn.Plan(w, pc, PrcKnownLearning.Warlock, []);
+        Assert.Contains(none.Errors, e => e.Code == "spells");                                   // one still to choose
+        var picks = OpenWinter.Game.Progression.SpellRelearn.Recommended(w, pc, PrcKnownLearning.Warlock);
+        Assert.Single(picks.Values.SelectMany(l => l));
+        Assert.True(OpenWinter.Game.Progression.SpellRelearn.Plan(w, pc, PrcKnownLearning.Warlock, picks).Ok);
+        Assert.Empty(OpenWinter.Game.Progression.SpellRelearn.Learn(w, pc, PrcKnownLearning.Warlock, picks));
+        Assert.Equal(1, PrcPsionics.Read(w, pc, "PRC_InvocationList_112_TotalKnown"));
+        Assert.Equal(-1, OpenWinter.Game.Progression.SpellRelearn.OwedClass(w, pc));
+    }
+
+    /// <summary>A path's three mysteries known: a bonus feat is owed (PRC8 offered it only from its old conversation).</summary>
+    [PrcFact]
+    public void ACompletedPathOwesABonusFeat()
+    {
+        var (f, w, pc, _) = Setup(PrcKnownLearning.Shadowcaster, 4); using var __ = f;
+        Assert.Equal(0, PrcKnownLearning.PathBonusesOwed(w, pc));
+        PrcPsionics.Write(w, pc, "PRC_PathTotal__5", 3);
+        PrcPsionics.Write(w, pc, "PRC_PathTotal__6", 2);
+        Assert.Equal(1, PrcKnownLearning.PathBonusesOwed(w, pc));
+        Assert.Contains("\"pathBonus\":1", System.Text.Json.JsonSerializer.Serialize(OpenWinter.Game.Requests.SpellbookRequests.Describe(w, pc)));
+        PrcPsionics.Write(w, pc, "PathBonus1", 23673);
+        Assert.Equal(0, PrcKnownLearning.PathBonusesOwed(w, pc));
     }
 
     /// <summary>A 4th level truenamer: four of the Evolving Mind (up to level 2) and one of the Crafted Tool (level 1).</summary>
@@ -327,6 +388,14 @@ public class PrcKnownLearningTests(ITestOutputHelper log)
         log.WriteLine(json);
         Assert.Contains("\"abilities\":[{\"spell\":3417,\"feat\":2181,\"sub\":0}]", json);
         Assert.Contains("\"dragon\":null", json);
+
+        // A shadowcaster's fundamental (shd_fund_*, a feat with uses) is one of its class abilities.
+        pc.Classes.Clear();
+        pc.Classes.Add(new CreatureClass { Class = PrcKnownLearning.Shadowcaster, Level = 2 });
+        pc.Feats.Add(23665);
+        json = System.Text.Json.JsonSerializer.Serialize(PrcKnownControls.State(w, pc, PrcKnownLearning.Shadowcaster));
+        log.WriteLine(json);
+        Assert.Contains("\"feat\":23665", json);
     }
 
     /// <summary>An utterance still in effect is held by the Law of Sequence: the book shows it not ready, marked.</summary>
@@ -337,9 +406,14 @@ public class PrcKnownLearningTests(ITestOutputHelper log)
         var spell = PrcKnownLearning.Offer(w, pc, pc, PrcKnownLearning.Truenamer)!.Choices.First().Spell;
         Assert.True(PrcKnownLearning.Learn(w, pc, PrcKnownLearning.Truenamer, [spell]));
         Assert.False(PrcKnownControls.InSequence(w, pc, PrcKnownLearning.Truenamer, spell));
-        int real = PrcKnownLearning.RealSpell(w, PrcKnownLearning.Truenamer, spell);
-        int master = w.Resources.TwoDA("spells").GetInt(real, "Master", -1);
-        pc.Locals.Ints[PrcKnownControls.SequenceLocal + (master > 0 ? master : real)] = 1;
+        // As PRC8 marks it (true_inc_truespk GetNormalUtterSpellId): the Master of the real spell cast, the reversed form's
+        // real spell (cls_true_utter RealSpellID of the row's radial) giving the normal one's.
+        var spells = w.Resources.TwoDA("spells");
+        int reversed = spells.GetInt(spell, "SubRadSpell2", -1);
+        Assert.True(reversed > 0);
+        int real = PrcKnownLearning.RealSpell(w, PrcKnownLearning.Truenamer, reversed);
+        Assert.NotEqual(reversed, real);
+        pc.Locals.Ints[PrcKnownControls.SequenceLocal + spells.GetInt(real, "Master", -1)] = 1;
         Assert.True(PrcKnownControls.InSequence(w, pc, PrcKnownLearning.Truenamer, spell));
         var book = System.Text.Json.JsonSerializer.Serialize(OpenWinter.Game.Requests.SpellbookRequests.Describe(w, pc));
         Assert.Contains("\"ready\":0,", book);

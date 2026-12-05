@@ -1,3 +1,4 @@
+using OpenWinter.Client.UI.Kit;
 using OpenWinter.Client.UI.HudParts;
 using Godot;
 
@@ -66,6 +67,17 @@ public partial class ClassicPartyBar : Control
         pvp.Disabled = Ctx.Input.SinglePlayer;
         pvp.DisabledUvShift = new Vector2(0, 0.5625f);
 
+        // The home door, just left of the buttons' top row (the original's bar has no room for a ninth).
+        var buttons = GetChildren().OfType<GuiButton>().Where(b => b.Name.ToString().EndsWith("Button")).ToList();
+        float left = buttons.Min(b => b.Position.X), top = buttons.Min(b => b.Position.Y);
+        _home = new ClassicHomeButton { Assets = assets, Size = new Vector2(24, 24), Position = new Vector2(left - 27, top) };
+        _home.SetMeta(ClassicTooltip.Meta, UiLanguage.T(_homeStatus.Label));
+        _home.Pressed += () => _homeStatus.Act(Ctx.Session);
+        AddChild(_home);
+        Ctx.Session.NotifyReceived += OnHome;
+        TreeExiting += () => Ctx.Session.NotifyReceived -= OnHome;
+        Ctx.Session.Request("home-state");
+
         _effects = new HFlowContainer { Position = new Vector2(-480, 3), Size = new Vector2(476, 40), Alignment = FlowContainer.AlignmentMode.End, MouseFilter = MouseFilterEnum.Ignore };
         PlayerFx.WrapSpacing(_effects, 3);
         _effects.SetMeta("classic_effects", true);
@@ -78,6 +90,16 @@ public partial class ClassicPartyBar : Control
     }
 
     Vector2 Node(string name) => _frame.Node(name) ?? Vector2.Zero;
+
+    ClassicHomeButton _home = null!;
+    HomeStatus _homeStatus = new(false, false, false, false, 0, "", []);
+
+    void OnHome(OpenWinter.Net.NotifyMessage m)
+    {
+        if (HomeStatus.Of(m, Ctx.Session.ControlledId) is not { } home) return;
+        _homeStatus = home;
+        _home.SetMeta(ClassicTooltip.Meta, UiLanguage.T(home.Label));
+    }
 
     /// <summary>The player's portrait (captures hover it).</summary>
     public Control Portrait => _portrait;

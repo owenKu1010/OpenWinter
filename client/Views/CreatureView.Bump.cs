@@ -40,7 +40,20 @@ public partial class CreatureView
         Animator?.EndBump();
     }
 
+    /// <summary>How far the model is drawn over (or under) where the server has it: raised ground (request 146).</summary>
+    float _groundLift;
+
     protected override void UpdatePosition(float delta)
+    {
+        Position -= new Vector3(0, 0, _groundLift);
+        StepPosition(delta);
+        float want = GroundRelief.Current?.Lift(Position.X, Position.Y) ?? 0;
+        _groundLift += (want - _groundLift) * Math.Clamp(delta * 10f, 0, 1);
+        if (MathF.Abs(_groundLift) < 1e-4f && want == 0) _groundLift = 0;
+        Position += new Vector3(0, 0, _groundLift);
+    }
+
+    void StepPosition(float delta)
     {
         if (StepJumpArc(delta)) return;
         if (_bump.Active)

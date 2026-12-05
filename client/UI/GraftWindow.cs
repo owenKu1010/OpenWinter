@@ -52,7 +52,7 @@ public partial class GraftWindow : UiTheme.Window
         w._chart = new GraftBodyChart { SizeFlagsVertical = SizeFlags.ExpandFill };
         left.AddChild(w._chart);
         left.AddChild(Legend(Palette.Flesh, true, "Bears a graft"));
-        left.AddChild(Legend(Palette.Accent, false, "Where the graft pointed at goes"));
+        left.AddChild(Legend(new Color("c8643a"), false, "Where the graft pointed at goes"));
         left.AddChild(new Divider { Color = Palette.AccentDim, Fade = Divider.FadeMode.Both, CustomMinimumSize = new Vector2(0, 1) });
         w._purse = Ui.VBox(Palette.Space1);
         left.AddChild(w._purse);
@@ -125,10 +125,13 @@ public partial class GraftWindow : UiTheme.Window
             new(2, "INKSAC", "Inksac", "ABOLETH", "BELLY", 0, 4500, 360, 360, 72, -3, -1, 0, false),
             new(7, "SILTHILAR_HEART", "Silthilar Heart", "SILTHILAR", "HEART", 0, 45500, 3640, 0, 728, -13, 168, 0, true),
             new(9, "EXTENDED_LEGS", "Extended Legs", "SILTHILAR", "LEGS", 0, 45500, 3640, 1500, 728, -7, -1, 0, true),
+            new(21, "MIGHTY_ARMS", "Mighty Arms", "CONSTRUCT", "ARMS", 0, 9000, 720, 720, 144, 1, -1, 0, true),
+            new(22, "HEART_OF_STEEL", "Heart of Steel", "CONSTRUCT", "HEART", 4, 16000, 1280, 0, 256, -3, -1, 0, true),
         ],
         [
-            new(4, "FLEXIBLE_SPINE", "Flexible Spine", "BACK", 0, 0),
-            new(8, "AMPHIBIOUS_SKIN", "Amphibious Skin", "SKIN", 0, 36),
+            new(4, "FLEXIBLE_SPINE", "Flexible Spine", "BACK", 0, 0, "YUAN-TI"),
+            new(8, "AMPHIBIOUS_SKIN", "Amphibious Skin", "SKIN", 0, 36, "ABOLETH"),
+            new(23, "HEAVY_LEGS", "Heavy Legs", "LEGS", 2, 0, "CONSTRUCT"),
         ]);
 
     void Ask() => _session.Request(OffersKind, new { bearer = _bearer });
@@ -249,21 +252,30 @@ public partial class GraftWindow : UiTheme.Window
 
         foreach (var child in _list.GetChildren()) { _list.RemoveChild(child); child.QueueFree(); }
 
-        _list.AddChild(Ui.Section("Grafts this body bears"));
+        _list.AddChild(GroupHeader(UiLanguage.T("Grafts this body bears"), _data.WornGrafts.Count));
         if (_data.WornGrafts.Count == 0) _list.AddChild(Muted(UiLanguage.T("This body bears no grafts.")));
         foreach (var g in _data.WornGrafts) _list.AddChild(WornRow(g));
 
-        _list.AddChild(Ui.Section("Grafts you can make"));
         var offers = _onlyReady ? _data.Offers.Where(o => o.Ready).ToList() : _data.Offers.ToList();
+        _list.AddChild(GroupHeader(UiLanguage.T("Grafts you can make"), offers.Count));
         if (_data.Offers.Count == 0)
             _list.AddChild(Muted(UiLanguage.T("You know no grafts. Grafts you learn to make, and spare ones you have taken out, appear here.")));
         else if (offers.Count == 0)
             _list.AddChild(Muted(UiLanguage.T("Nothing can be started now. Clear the box above to see why.")));
-        for (int i = 0; i < offers.Count; i++)
-        {
-            if (i > 0) _list.AddChild(new Divider { Color = Palette.Line, Fade = Divider.FadeMode.Both, CustomMinimumSize = new Vector2(0, 1) });
-            _list.AddChild(OfferRow(offers[i]));
-        }
+        foreach (var o in offers) _list.AddChild(OfferRow(o));
+    }
+
+    /// <summary>A part of the ledger: the display face at a readable size, how many, and a hairline after it (as the class panel's group heading).</summary>
+    static Control GroupHeader(string title, int count)
+    {
+        var row = Ui.HBox(10);
+        row.MouseFilter = MouseFilterEnum.Ignore;
+        row.AddChild(Ui.Text(title, Ui.TextStyle.Heading, null, 16));
+        var n = Ui.Text(count.ToString(), Ui.TextStyle.Caption, Palette.TextMuted);
+        n.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        row.AddChild(n);
+        row.AddChild(new Divider { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ShrinkCenter, Fade = Divider.FadeMode.End, Color = Palette.LineStrong });
+        return Ui.Pad(row, 0, Palette.Space2, 0, 0);
     }
 
     /// <summary>A line of the chart's key: a flesh mark or a gold ring, and what it means.</summary>
@@ -330,15 +342,15 @@ public partial class GraftWindow : UiTheme.Window
     }
 
     /// <summary>The name, then where on the body it sits (the panel's one accent) and its kind.</summary>
-    static HBoxContainer TitleLine(string name, string slot, string kind)
+    static HBoxContainer TitleLine(string name, string slot, string kind, bool dim = false)
     {
         var line = Ui.HBox(Palette.Space2);
         // A size up: the bold UI face has no Chinese, so a Chinese name falls back to the regular weight.
-        line.AddChild(Ui.Text(name, Ui.TextStyle.Strong, Palette.AccentBright, 17));
+        line.AddChild(Ui.Text(name, Ui.TextStyle.Strong, dim ? Palette.TextSecondary : Palette.AccentBright, 17));
         if (slot.Length > 0) line.AddChild(ItemTooltip.Tag(SlotName(slot), Palette.Flesh));
         if (kind.Length > 0)
         {
-            var k = Ui.Text(KindName(kind), Ui.TextStyle.Caption, Palette.TextMuted);
+            var k = Ui.Text(KindName(kind), Ui.TextStyle.Caption, GraftArt.Of(kind).Main with { A = dim ? 0.6f : 0.95f });
             k.SizeFlagsVertical = SizeFlags.ShrinkCenter;
             line.AddChild(k);
         }
@@ -347,10 +359,15 @@ public partial class GraftWindow : UiTheme.Window
 
     Control WornRow(GraftOffers.Worn g)
     {
+        var theme = GraftArt.Of(g.Kind);
+        var card = GraftArt.Card(theme, false);
         var row = Ui.HBox(Palette.Space3);
+        row.MouseFilter = MouseFilterEnum.Pass;
+        card.AddChild(row);
+        row.AddChild(new GraftArt.Emblem(theme, false, 40));
         var text = Ui.VBox(2);
         text.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        text.AddChild(TitleLine(GraftName(g.Name, g.Label), g.Slot, ""));
+        text.AddChild(TitleLine(GraftName(g.Name, g.Label), g.Slot, g.Kind));
         if (g.HitPoints > 0) text.AddChild(Line(UiLanguage.F("{0} hit points given up", g.HitPoints), Palette.TextSecondary));
         if (g.WitherLeft > 0) text.AddChild(Line(UiLanguage.F("Drops off in {0} hours", g.WitherLeft), Palette.Warning));
         row.AddChild(text);
@@ -361,9 +378,8 @@ public partial class GraftWindow : UiTheme.Window
         remove.Disabled = _data.Job >= 0;
         if (remove.Disabled) remove.TooltipText = UiLanguage.T(GraftOffers.Reason(-9));
         row.AddChild(remove);
-        row.MouseFilter = MouseFilterEnum.Pass;
-        row.MouseEntered += () => _chart.Point(g.Slot, itsOwn: true);
-        return row;
+        card.MouseEntered += () => _chart.Point(g.Slot, itsOwn: true);
+        return card;
     }
 
     /// <summary>What a graft costs, as words (for the confirmation).</summary>
@@ -402,11 +418,16 @@ public partial class GraftWindow : UiTheme.Window
 
     Control OfferRow(GraftOffers.Offer o)
     {
+        var theme = GraftArt.Of(o.Kind);
+        var card = GraftArt.Card(theme, !o.Ready);
         var row = Ui.HBox(Palette.Space3);
+        row.MouseFilter = MouseFilterEnum.Pass;
+        card.AddChild(row);
+        row.AddChild(new GraftArt.Emblem(theme, !o.Ready));
         var text = Ui.VBox(2);
         text.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         string name = GraftName(o.Name, o.Label);
-        text.AddChild(TitleLine(name, o.Slot, o.Kind));
+        text.AddChild(TitleLine(name, o.Slot, o.Kind, !o.Ready));
         text.AddChild(CostChips(o));
         if (o.Spare > 0) text.AddChild(Line(UiLanguage.F("The spare lives {0} more hours", o.Spare), Palette.Info));
         if (!o.Suits) text.AddChild(Line(UiLanguage.T("This body is not one it is meant for: it will drop off after some days."), Palette.Warning));
@@ -418,8 +439,7 @@ public partial class GraftWindow : UiTheme.Window
         start.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         start.Disabled = !o.Ready;
         row.AddChild(start);
-        row.MouseFilter = MouseFilterEnum.Pass;
-        row.MouseEntered += () => _chart.Point(o.Slot);
-        return row;
+        card.MouseEntered += () => _chart.Point(o.Slot);
+        return card;
     }
 }

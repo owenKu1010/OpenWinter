@@ -68,6 +68,10 @@ public partial class GraftBodyChart : Control
         _ => [],
     };
 
+    /// <summary>The plate's vellum, its darker edge, the iron-gall ink of its lines, and the red the pointed-at place is ringed in.</summary>
+    static readonly Color Vellum = new("cdbb95"), VellumLight = new("e2d4b2"), VellumEdge = new("6b5432"),
+        PlateInk = new("4a3522"), PlateHover = new("a8421e");
+
     public override void _Draw()
     {
         float k = Mathf.Min(Size.X / W, Size.Y / H);
@@ -75,10 +79,25 @@ public partial class GraftBodyChart : Control
         Vector2 P(Vector2 v) => origin + v * k;
         Vector2[] Ps(Vector2[] v) => v.Select(P).ToArray();
 
-        // A graft of the skin, flesh or bone tints the whole body; pointing at one inks the outline gold (red: taken).
+        // The plate: a sheet of vellum, ruled twice at its edge, with a corner mark at each corner, as an anatomist's plate.
+        var sheet = new Rect2(Vector2.One * 2, Size - Vector2.One * 4);
+        DrawRect(new Rect2(sheet.Position + new Vector2(2, 3), sheet.Size), new Color(0, 0, 0, 0.45f));
+        DrawRect(sheet, Vellum);
+        for (int i = 0; i < 6; i++)   // the sheet darker toward its edges
+            DrawRect(sheet.Grow(-i * 3), VellumEdge with { A = 0.07f }, false, 3);
+        DrawRect(sheet.Grow(-7), PlateInk with { A = 0.7f }, false, 1.2f);
+        DrawRect(sheet.Grow(-10), PlateInk with { A = 0.35f }, false, 1);
+        foreach (var corner in new[] { sheet.Position + new Vector2(14, 14), new Vector2(sheet.End.X - 14, sheet.Position.Y + 14),
+                     new Vector2(sheet.Position.X + 14, sheet.End.Y - 14), sheet.End - new Vector2(14, 14) })
+        {
+            DrawLine(corner - new Vector2(4, 0), corner + new Vector2(4, 0), PlateInk with { A = 0.6f }, 1, true);
+            DrawLine(corner - new Vector2(0, 4), corner + new Vector2(0, 4), PlateInk with { A = 0.6f }, 1, true);
+        }
+
+        // A graft of the skin, flesh or bone tints the whole body; pointing at one inks the outline red-gold (red: taken).
         bool wholeWorn = _worn.Contains(Spot.Whole), wholeHover = _hover == Spot.Whole;
-        var fill = wholeWorn ? Palette.Flesh with { A = 0.22f } : Palette.Bg3 with { A = 0.55f };
-        var ink = wholeHover ? (_hoverTaken ? Palette.Danger : Palette.Accent) : Palette.AccentDim;
+        var fill = wholeWorn ? Palette.Flesh with { A = 0.28f } : VellumLight with { A = 0.6f };
+        var ink = wholeHover ? (_hoverTaken ? Palette.Danger : PlateHover) : PlateInk;
         float width = (wholeHover ? 2.2f : 1.4f) * Mathf.Max(1, k);
 
         // The body: limbs first, the torso over them, then the head; each part filled, then inked.
@@ -100,7 +119,7 @@ public partial class GraftBodyChart : Control
             DrawLine(P(foot - new Vector2(8, 0)), P(foot + new Vector2(8, 0)), ink, width * 1.6f, true);
 
         // A few anatomist's lines: the midline and the ribs, faint.
-        var faint = Palette.AccentDim with { A = 0.35f };
+        var faint = PlateInk with { A = 0.3f };
         DrawDashedLine(P(new Vector2(90, 76)), P(new Vector2(90, 172)), faint, Mathf.Max(1, k), 4 * k);
         for (int i = 0; i < 4; i++)
         {
@@ -121,7 +140,7 @@ public partial class GraftBodyChart : Control
         // The graft the pointer is on: a ring where it would go.
         foreach (var m in Marks(_hover))
         {
-            var ring = _hoverTaken ? Palette.Danger : Palette.Accent;
+            var ring = _hoverTaken ? Palette.Danger : PlateHover;
             DrawArc(P(m), 11 * k, 0, Mathf.Tau, 32, ring, 2f * Mathf.Max(1, k), true);
             DrawArc(P(m), 15 * k, 0, Mathf.Tau, 32, ring with { A = 0.3f }, Mathf.Max(1, k), true);
         }

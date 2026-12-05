@@ -884,7 +884,7 @@ public partial class SpellbookPanel : UiTheme.Window
         _hint.Text = "Click a spell to cast it  ·  drag it to the action bar  ·  right-click for its description";
         RenderArm();
         _inCard.Clear();
-        if (_knownKind.Length > 0 && !_buffPage) RenderKnownControls(cls, classId);
+        if (_knownKind.Length > 0 && !_buffPage) { RenderKnownLearn(cls, classId); RenderKnownControls(cls, classId); }
         bool powers = Prc(cls, out var prc);
         if (powers)
         {
@@ -1664,7 +1664,7 @@ public partial class SpellbookPanel : UiTheme.Window
     }
 
     /// <summary>A spell tile: click (on release, when not dragged), right-click, and drag with a spell payload.</summary>
-    partial class SpellTileControl : TipPanel
+    internal partial class SpellTileControl : TipPanel
     {
         public Godot.Collections.Dictionary? Drag;
         public Texture2D? DragIcon;
