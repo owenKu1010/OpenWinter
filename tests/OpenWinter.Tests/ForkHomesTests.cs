@@ -714,4 +714,103 @@ public class ForkHomesTests : IDisposable
         Assert.Equal(startArea, pc.Area?.Id);
         Assert.False(ForkHomes.Owned(world, pc), "a refused entry must not claim a home");
     }
+
+    [Fact]
+    public void ARoomCanBeAddedToTheHomeAndWalkedBetween()
+    {
+        var world = NewWorld();
+        var pc = Player(world, "hero");
+        var (home, chair) = FurnishedHome(world, pc, this);
+
+        Assert.True(ForkHomes.AddRoom(world, pc));
+
+        var room = pc.Area!;
+        Assert.NotEqual(home.Id, room.Id);
+        Assert.True(ForkHomes.Owns(world, pc, room));
+        Assert.Equal(1, ForkHomes.RoomOf(room));
+        Assert.Equal(1, ForkHomes.Rooms(world, pc));
+        Assert.Same(home, ForkHomes.Of(world, pc));
+        Assert.Empty(ForkHomes.Furniture(world, pc));
+
+        Assert.True(ForkHomes.GoToRoom(world, pc, 0));
+        Assert.Equal(home.Id, pc.Area!.Id);
+        Assert.Single(ForkHomes.Furniture(world, pc));
+    }
+
+    [Fact]
+    public void AddedRoomsAreCappedAndOnlyBuiltFromInsideTheHome()
+    {
+        var world = NewWorld();
+        var pc = Player(world, "hero");
+        Assert.False(ForkHomes.AddRoom(world, pc), "not from the street");
+        ForkHomes.Enter(world, pc);
+        for (int n = 0; n < ForkHomes.MaxExtraRooms; n++) Assert.True(ForkHomes.AddRoom(world, pc));
+        Assert.False(ForkHomes.AddRoom(world, pc));
+        Assert.Equal(ForkHomes.MaxExtraRooms, ForkHomes.Rooms(world, pc));
+        Assert.False(ForkHomes.GoToRoom(world, pc, ForkHomes.MaxExtraRooms + 1));
+    }
+
+    [Fact]
+    public void FurnitureInAnAddedRoomSurvivesTheRoomClosingAndReopening()
+    {
+        var world = NewWorld();
+        var pc = Player(world, "hero");
+        ForkHomes.Enter(world, pc);
+        Assert.True(ForkHomes.AddRoom(world, pc));
+        var room = pc.Area!;
+        world.Jump(pc, new Location(room.Id, new Vector3(6, 6, 0), 0));
+        Assert.True(ForkHomes.Place(world, pc, ChairInPack(world, pc), new Location(room.Id, new Vector3(8, 5, 0), 0)));
+        Assert.True(ForkHomes.GoToRoom(world, pc, 0));
+
+        // The empty room is saved and closed by the upkeep while the owner is in the main room.
+        ForkHomes.Sweep(world);
+        Assert.True(room.IsDestroyed);
+
+        Assert.True(ForkHomes.GoToRoom(world, pc, 1));
+        Assert.Equal(1, ForkHomes.RoomOf(pc.Area!));
+        Assert.Single(ForkHomes.Furniture(world, pc));
+    }
+
+    [Fact]
+    public void AddedRoomsComeBackInANewSessionAndAreForgottenWithTheHome()
+    {
+        var first = NewWorld();
+        var pc = Player(first, "hero");
+        ForkHomes.Enter(first, pc);
+        Assert.True(ForkHomes.AddRoom(first, pc));
+        var room = pc.Area!;
+        world(first, pc, room);
+        ForkHomes.Leave(first, pc);
+
+        var next = NewWorld();
+        var again = Player(next, "hero");
+        ForkHomes.Enter(next, again);
+        Assert.Equal(1, ForkHomes.Rooms(next, again));
+        Assert.True(ForkHomes.GoToRoom(next, again, 1));
+        Assert.Single(ForkHomes.Furniture(next, again));
+
+        Assert.True(ForkHomes.Forget(next, again));
+        Assert.Equal(0, ForkHomes.Rooms(next, again));
+        Assert.False(ForkHomes.Owned(next, again));
+    }
+
+    static void world(World w, Creature pc, Area room)
+    {
+        w.Jump(pc, new Location(room.Id, new Vector3(6, 6, 0), 0));
+        Assert.True(ForkHomes.Place(w, pc, ChairInPack(w, pc), new Location(room.Id, new Vector3(8, 5, 0), 0)));
+        ForkHomes.Save(w, pc, room);
+    }
+
+    [Fact]
+    public void GuestsAndTheMainRoomsRulesOnlyTouchTheMainRoom()
+    {
+        var world = NewWorld();
+        var pc = Player(world, "hero");
+        ForkHomes.Enter(world, pc);
+        Assert.True(ForkHomes.AddRoom(world, pc));
+        Assert.False(ForkHomes.SetAccess(world, pc, ForkHomes.AccessOpen), "access is the main room's setting");
+        Assert.False(ForkHomes.Refurbish(world, pc), "an added room is not rebuilt by itself");
+        Assert.True(ForkHomes.GoToRoom(world, pc, 0));
+        Assert.True(ForkHomes.SetAccess(world, pc, ForkHomes.AccessOpen));
+    }
 }

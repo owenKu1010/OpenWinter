@@ -478,7 +478,7 @@
 
 ### 家園（Homes）
 
-玩家住房（`Rules/ForkHomes.cs`）：每个角色一份私人区域实例，服务器拥有全部状态，客户端不用改。模块只要放一个叫 `ow_home` 的区域当模板，其余都在这儿做。
+玩家住房（`Rules/ForkHomes.cs`）：每个角色一份私人区域实例，服务器拥有全部状态，玩家用径向选单操作（下面〈玩家端的入口〉）。模块只要放一个叫 `ow_home` 的区域当模板，其余都在这儿做。
 
 - 家的内容是「整块区域」存下来的（`ObjectSerializer` 的 CAF，压缩后放在 campaign 数据库 `ow_homes` 的 `home` 一列，跟着角色的 UUID 走），不是物件清单；所以摆进去的家具、打开的门都照原样回来。
 - 谁的家写在区域局部字符串 OW_HOME_OWNER（角色的 UUID，PersistenceSystem 给的那串）。进去的人对不上就被送回自己开着的家，没开着的送回模块入口。
@@ -493,6 +493,7 @@
 - 回来后站的地方是路上那个 tag 为 OW_HOME_ENTRY 的路标，没有就用第一个路标，再没有就用区域中心。
 - 新家会从模板把家具以外的东西原样带来，但如果模块另外放了一个叫 `ow_store` 的 placeable 蓝图（带物品栏的箱子、柜子之类），那么每座新家入口旁会多摆一只，tag 是 OW_HOME_STORE。它属于区域而不属于家具，所以收不进口袋，也跟家具一起存档。模块没有这个蓝图就跳过一次，新家就是一间空房。已经存档的家不会重复摆。
 - 这一批函数是 ApiLevel 12（`OpenWinterPlugin.ApiLevel` 跟着加了 1，版本表有那一行）；脚本可以用 `OW_ApiLevel() >= 12` 判断在不在，也可以直接调用看回传（0＝旧引擎）。
+- 多房间（`ForkHomes.AddRoom`／`GoToRoom`，径向「家」→「建造家园」→「添建房间」「房间」，请求 `home-addroom`、`home-room`）：在自己家里可以在主房间之外最多再添建 3 间；新房间是模块 `ow_home_room` 区域的另一份拷贝，模块没有这个区域就用玩家家的房型，各房间互不相通，靠径向菜单走来走去。每间房各自存成 campaign 数据库一列（主房间 `home`，添建的 `home_room_1`…`home_room_3`），添建了几间记在 `home_rooms`；没人在的房间由维护轮存好并关掉，再走进去时按存档开。拜访、访问等级、重整房间都只对主房间；添建的房间不对访客开放。`home-state` 多带 `rooms`、`maxRooms`、`room`（现在站在第几间，不在自己家是 −1）。外面的场景（庭院、户外区域）这一版没有。
 - 玩家端的入口：径向选单的 4 号位（控制／魔宠／变身都没占用时）会多出「Make This Home／Go Home／Leave Home」，客户端自己发 `home-enter`／`home-leave`，状态由 `home-state` 通知（`Requests/HomeRequests.cs`）。脚本不必自己接这一层。
 
 | 函数 | 参数（先压的在前） | 取回 |
@@ -2293,9 +2294,11 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_HOME_OWNER` | 区域局部字符串：这是哪个角色的家（UUID，引擎写、脚本只读）。不符的玩家被请出去 |
 | `OW_HOME_PLAYERID` | 区域局部字符串（引擎写）：主人的持久化玩家键（`CampaignDatabase.PlayerId`）。维护轮靠它替已经离开世界的角色存档，因为那时角色物件已经没了 |
 | `OW_HOME_ACCESS` | 区域局部整数（引擎写，主人可改）：谁能进这个家。0＝只有主人（默认）、1＝主人的队友（`AssociateService.AllAssociates`）、2＝任何人。维护轮不再把被允许的访客请出去 |
+| `OW_HOME_ROOM` | 区域局部整数（引擎写）：这个家区域是家的第几间房，0 或没有＝主房间，1 到 3＝添建的房间。脚本别改 |
 | `OW_HOME_LIMIT` | 区域局部整数（脚本或模块设）：这个家最多摆几件家具，比 `fork_homes` 的 Limit 列和默认 200 优先 |
 | `OW_HOME_STORE` | 置放物 tag（引擎写）：新家里那只仓库箱。它属于区域而不属于家具（没有 OW_FURN_ITEM），所以不会被当成家具收进口袋，并且随区域一起存档。箱子本身来自模块蓝图 `ow_store`，模块没有就跳过一次 |
 | `home` | campaign 数据库 `ow_homes` 的一列：这个角色家的整块区域（CAF，压缩）。引擎写，脚本别改 |
+| `home_rooms`、`home_room_1`…`home_room_3` | campaign 数据库 `ow_homes` 的列（引擎写）：添建了几间房，以及每间添建房间的整块区域（CAF，压缩）。管理员清家用 `ForgetHome` 会一起删。脚本别改 |
 | `home_broken` | campaign 数据库 `ow_homes` 的一列（引擎写）：一份读不出来的 `home` 被挪到这里再开新家，免得坏档被空房间盖掉。管理员可以从这里把旧档捞出来 |
 | `OW_HOME_ENTRY` | 区域的模板 `ow_home` 里，这个 tag 的路标是回家后站的地方；没有就用第一个路标，再没有就用区域中心 |
 | `OW_HOME_BACK` | 生物局部位置（引擎写）：进家前站的地方，离开时回到那里；没设就用模块入口 |

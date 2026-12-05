@@ -135,6 +135,7 @@ public partial class RadialMenu : Control
     bool _homeOwned, _homeInside;
     /// <summary>Whether the player is a guest in somebody else's home, and whether they were already offered one.</summary>
     bool _homeVisiting, _homeOffered;
+    int _homeRooms, _homeMaxRooms = 3, _homeRoom = -1;
     /// <summary>The players whose homes are open to this one, as the server last listed them (names).</summary>
     List<string> _homeVisit = [];
     int _homeAccess;
@@ -513,6 +514,9 @@ public partial class RadialMenu : Control
         bool offered = data.ValueKind == JsonValueKind.Object && data.TryGetProperty("offered", out var off) && off.ValueKind == JsonValueKind.True;
         _homeOffered = offered;
         _homeVisiting = visiting;
+        _homeRooms = data.ValueKind == JsonValueKind.Object && data.TryGetProperty("rooms", out var rm) && rm.TryGetInt32(out int rn) ? rn : 0;
+        _homeMaxRooms = data.ValueKind == JsonValueKind.Object && data.TryGetProperty("maxRooms", out var mr) && mr.TryGetInt32(out int mn) ? mn : 3;
+        _homeRoom = data.ValueKind == JsonValueKind.Object && data.TryGetProperty("room", out var cr) && cr.TryGetInt32(out int rc) ? rc : -1;
         // The first-entry notice belongs to the interface (HomeIntroNotice, tick-away in Settings); this only asks for the
         // state on entry (the request in the constructor) so that notice has something to react to.
         if (owned == _homeOwned && inside == _homeInside && access == _homeAccess && style == _homeStyle) { if (IsOpen) Rebuild(); return; }
@@ -1370,15 +1374,51 @@ public partial class RadialMenu : Control
                 Label = "Leave Home", Glyph = "exit", Detail = "Back to where you came in",
                 Act = () => Session.Request("home-leave"),
             },
-            Door("Open to Nobody", 0, "Only you can be here"),
-            Door("Open to Party", 1, "Your associates may come in"),
-            Door("Open to Anyone", 2, "Any player may come in"),
         };
-        // A piece is aimed at and can land behind the player: the list is how one walks back to it.
-        if (_homeFurniture.Count > 0) ring.Add(Category("Furniture", "chest", FurnitureRing));
-        ring.Add(Category("Rebuild Room", "chest", RefurbishRing));
+        // Who may visit is the main room's setting: the added rooms are never open to guests.
+        if (_homeRoom <= 0)
+        {
+            ring.Add(Door("Open to Nobody", 0, "Only you can be here"));
+            ring.Add(Door("Open to Party", 1, "Your associates may come in"));
+            ring.Add(Door("Open to Anyone", 2, "Any player may come in"));
+        }
+        ring.Add(Category("Build Home", "chest", BuildRing));
         return ring;
     }
+
+    /// <summary>
+    /// Where building lives: another room onto the house, the walk between rooms, the furniture standing in this room and,
+    /// in the main room, starting the room over. Furniture itself is set down from the pack (the item's "Furnish").
+    /// </summary>
+    List<RadialEntry> BuildRing()
+    {
+        var ring = new List<RadialEntry>
+        {
+            new RadialEntry
+            {
+                Label = "Add Room", Glyph = "chest",
+                Detail = _homeRooms >= _homeMaxRooms ? "Your home cannot take another room" : "Build another room onto your home",
+                Disabled = _homeRooms >= _homeMaxRooms,
+                Act = () => Session.Request("home-addroom"),
+            },
+        };
+        if (_homeRooms > 0) ring.Add(Category("Rooms", "compass", RoomsRing));
+        // A piece is aimed at and can land behind the player: the list is how one walks back to it.
+        if (_homeFurniture.Count > 0) ring.Add(Category("Furniture", "chest", FurnitureRing));
+        if (_homeRoom <= 0) ring.Add(Category("Rebuild Room", "chest", RefurbishRing));
+        return ring;
+    }
+
+    /// <summary>The rooms of the home, the main one first; the room the player stands in cannot be chosen.</summary>
+    List<RadialEntry> RoomsRing() =>
+        Enumerable.Range(0, _homeRooms + 1).Select(room => new RadialEntry
+        {
+            Label = room == 0 ? "Main Room" : UiLanguage.T("Room") + " " + (room + 1),
+            Glyph = "compass",
+            Detail = room == _homeRoom ? "You are here" : "Walk to this room",
+            Disabled = room == _homeRoom,
+            Act = () => Session.Request("home-room", new { room }),
+        }).ToList();
 
     /// <summary>Players whose homes are open to this one; the server checks it again when the visit is made.</summary>
     List<RadialEntry> VisitRing() =>

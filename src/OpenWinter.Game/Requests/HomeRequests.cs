@@ -136,6 +136,24 @@ static class HomeRequests
         Send(request.World, request.Player);
     }
 
+    /// <summary>Builds another room onto the player's home from inside it, and walks into it.</summary>
+    [ClientRequest("home-addroom")]
+    static void AddRoom(Request request)
+    {
+        if (!ActionQueues.Accepts(request.Player)) return;
+        ForkHomes.AddRoom(request.World, request.Player);
+        Send(request.World, request.Player);
+    }
+
+    /// <summary>Walks to another room of the player's own home (<c>{room}</c>: 0 the main room, 1.. the added ones).</summary>
+    [ClientRequest("home-room")]
+    static void Room(Request request)
+    {
+        if (!ActionQueues.Accepts(request.Player)) return;
+        ForkHomes.GoToRoom(request.World, request.Player, request.Int("room"));
+        Send(request.World, request.Player);
+    }
+
     /// <summary>The player answered the first-time offer of a home (either way): it is not asked again.</summary>
     [ClientRequest("home-offered")]
     static void Offered(Request request)
@@ -163,6 +181,9 @@ static class HomeRequests
             inside = ForkHomes.Owns(world, player, player.Area),
             visiting = player.Area is { } here && ForkHomes.Owner(here).Length > 0 && !ForkHomes.Owns(world, player, here),
             access = ForkHomes.Access(ForkHomes.Of(world, player)),
+            rooms = ForkHomes.Rooms(world, player),
+            maxRooms = ForkHomes.MaxExtraRooms,
+            room = player.Area is { } mine && ForkHomes.Owns(world, player, mine) ? ForkHomes.RoomOf(mine) : -1,
             styles = ForkHomes.Styles(world),
             style = ForkHomes.Style(world, player),
             offered = ForkHomes.Offered(world, player),
