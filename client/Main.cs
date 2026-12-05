@@ -417,6 +417,9 @@ public partial class Main : Node3D
         Graft = UI.GraftWindow.Create(_session);
         hud.AddChild(Graft);
         hud.AddChild(UI.LegendLocWindow.Create(_session));   // legendary locations (request 439): opens itself when the creature stands in one
+        // the handbook's page for the legendary locations (DialogPanel.HandbookPages): the overview of the nine places; table-top rules only
+        UI.DialogPanel.HandbookPages.Add(new UI.DialogPanel.HandbookPage("The road", "Legendary locations", "Places made famous by what happened there, and the lasting gift each gives.", "map",
+            () => UI.LegendBookWindow.Show(hud), info => info is not { Classic: true }));
         hud.Status.Grouped = rows => ClassPanel.SetStatusGroups(UI.GraftWindow.WithOpenRow(rows), r =>
         {
             if (r.Act == UI.GraftWindow.OpenAct) Graft.Open(0);
