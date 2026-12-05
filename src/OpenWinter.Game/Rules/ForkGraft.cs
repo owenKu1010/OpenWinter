@@ -443,7 +443,7 @@ public static class ForkGraft
     public static bool Place(World w, Creature maker, int graft) =>
         !KindFlag(w, graft, "Lab") || w.Whereabouts(maker).Area is { } area && area.Locals.Ints.GetValueOrDefault(LabLocal) != 0;
 
-    static bool Near(World w, Creature a, Creature b) =>
+    public static bool Near(World w, Creature a, Creature b) =>
         a == b || w.Whereabouts(a).Area is { } area && area == w.Whereabouts(b).Area && System.Numerics.Vector3.Distance(a.Position, b.Position) <= ReachMetres + 0.5f;
 
     /// <summary>Starts the work: pays the gold and the XP and sits down to it. <see cref="Ok"/>, or <see cref="Refusal"/>'s code.</summary>
@@ -485,7 +485,7 @@ public static class ForkGraft
         return Resume(w, surgeon);
     }
 
-    static void Note(World w, Creature maker, Creature bearer, int job, int hours)
+    internal static void Note(World w, Creature maker, Creature bearer, int job, int hours)
     {
         Clear(maker);
         maker.Locals.Ints[JobLocal] = job;
@@ -538,7 +538,7 @@ public static class ForkGraft
         if (job.Bearer is not { IsDead: false } bearer || !Near(w, maker, bearer)) return TooFar;
         if (maker.InCombat || bearer.InCombat) return Fighting;
         if (!Place(w, maker, job.Graft)) return NoPlace;
-        bool spells = !job.Removal && maker.Locals.Ints.GetValueOrDefault(JobSpareLocal) == 0;
+        bool spells = !job.Removal && maker.Locals.Ints.GetValueOrDefault(JobSpareLocal) == 0 && maker.Locals.Ints.GetValueOrDefault(ForkGraftShop.FreeLocal) == 0;   // a grafter hired by the hour has the spells (request 465)
         if (spells && MissingSpell(w, maker, job.Graft) >= 0) return NoSpell;
         if (spells)
             foreach (int spell in Spells(w, job.Graft))
@@ -583,6 +583,7 @@ public static class ForkGraft
         }
         if (Stamp(maker, JobIdleLocal) is > 0 and var dead && dead <= w.Clock.TotalMs)
         {
+            ForkGraftShop.Refund(w, maker);   // request 465: what was paid for the part not made comes back
             Clear(maker);
             NwnxEvent.Begin(w, Event, maker)?.Add("GRAFT", job.Graft).Add("EVENT", Died).Add("MAKER", maker).Add("WITHERED", 0).Fire();
         }
@@ -630,6 +631,7 @@ public static class ForkGraft
         maker.Locals.Strings.Remove(JobNextLocal);
         maker.Locals.Strings.Remove(JobIdleLocal);
         maker.Locals.Objects.Remove(JobOnLocal);
+        ForkGraftShop.Forget(maker);
         if (Sittings.TryGetValue(maker, out var a)) { a.Ended = true; Sittings.Remove(maker); }
     }
 

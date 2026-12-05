@@ -210,6 +210,8 @@ public sealed partial class EffectSystem : IWorldSystem
             leaf.Target = target.Id;
             leaf.AppliedAt = now;
             leaf.ExpiresAt = durationType == k.Temporary ? now + leaf.Duration : 0;
+            if (durationType == k.Temporary && leaf.SpellId >= 0 && ForkCastAs.Cap(_world, leaf.Creator, leaf.SpellId) is >= 0f and var cap && leaf.Duration > cap)
+            { leaf.Duration = cap; leaf.ExpiresAt = now + cap; }   // OW_CastAs with a duration (request 456 item 27)
             leaf.Hidden = hidden;
             if (durationType == k.Permanent && !hidden && Combat.HunterOfTheDeadRules.DrainSeconds(_world, target, leaf) is { } drained)
             {

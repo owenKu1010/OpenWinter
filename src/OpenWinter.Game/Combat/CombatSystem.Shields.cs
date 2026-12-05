@@ -22,6 +22,7 @@ public sealed partial class CombatSystem
         ForkGrisgol.Defend(_world, o.Context, o.Dealt);   // request 438
         ForkGolems.Defend(_world, o.Context, o.Dealt);   // request 440
         ForkGolems.OnHit(_world, o.Context, o.Dealt);
+        if (o.Dealt > 0) ForkRods.OnHit(_world, o);   // request 397: Withering, the Viper
         var a = o.Context;
         if (a.Ranged || a.Target is not Creature tc || a.Attacker == tc || a.Attacker.IsDead) return;
         int shield = EffectConstants.Of(_world)["EFFECT_TYPE_ELEMENTALSHIELD"];
