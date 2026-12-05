@@ -1550,6 +1550,18 @@ int OW_TelepathyLink(object oA, object oB, float fSeconds)
     return NWNXPopInt();
 }
 
+// Request 421: bOn 1 makes a psionic mind link between oA and oB, 0 breaks it (communion aura). Any number of links a creature,
+// no time limit; what a linked creature says aloud reaches all its living partners' players, marked as telepathic. The link is kept in
+// the creatures' locals, so call it again as they enter and leave the aura. 1 done, 0 not (same creature or one missing).
+int OW_MindLink(object oA, object oB, int bOn)
+{
+    NWNXPushObject(oA);
+    NWNXPushObject(oB);
+    NWNXPushInt(bOn);
+    NWNXCall("NWNX_OpenWinter", "MindLink");
+    return NWNXPopInt();
+}
+
 // The creature at the other end of oCreature's telepathic link, or OBJECT_INVALID.
 object OW_TelepathyPartner(object oCreature)
 {

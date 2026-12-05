@@ -1652,11 +1652,14 @@ public sealed partial class GameServer : IWorldOutput
     /// </summary>
     void SendLinked(GameObject speaker, ChatChannel channel, int volume, string text)
     {
-        if (volume is not (0 or 1) || Rules.ForkTelepathyLink.Partner(World, speaker) is not { } partner) return;
+        if (volume is not (0 or 1)) return;
+        var partners = Rules.ForkMindLink.Partners(World, speaker);
+        if (Rules.ForkTelepathyLink.Partner(World, speaker) is { } one && !partners.Contains(one)) partners.Add(one);
+        if (partners.Count == 0) return;
         byte[]? msg = null;
         foreach (var s in _sessions)
         {
-            if (s.Creature != partner && s.PlayerCreature != partner || Hears(s, speaker, volume)) continue;
+            if (!partners.Any(p => s.Creature == p || s.PlayerCreature == p) || Hears(s, speaker, volume)) continue;
             msg ??= new ChatMessage { Speaker = speaker.Id, Channel = channel, SpeakerName = Rules.ForkTelepathyLink.Mark + speaker.Name.Resolve(World.Resources.Talk), Text = text }.Write();
             s.Send(msg);
         }

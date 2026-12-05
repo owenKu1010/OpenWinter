@@ -19,6 +19,7 @@
 
 | ApiLevel | 内容 |
 |---|---|
+| 20 | 需求 421 补（力场、交流光环）：`OW_Grant` 新项目 `IgnoreIncorporealMiss`；`MindLink`（多方心灵链接） |
 | 19 | 水位与地形幻象（需求 421）：`WaterLevel`、`WaterLevelRevert`、`WaterLevelAt`（控水术：水位升降 N 尺，可还原）；`TerrainIllusion`、`TerrainIllusionDisbelieve`、`TerrainIllusionSees`、`TerrainIllusionEnd`（幻景地形、幻象奥秘：只有没识破的人看到画出来的地形，真实地面与行走网格不变）；通知 `water-level`，`area-tiles` 也会单发给某个玩家；`OW_WATER`、`OW_WATER_DEPTH` |
 | 18 | 需求 421（圣念者光环）：`OW_Grant` 新项目 `SpellDC`（可带 `Descriptor:` 条件）与 `FatigueIgnore` |
 | 17 | 需求 415 第 6 项：`AnimatePlant`、`PlantRest`、`PlantLeft`、`IsPlantObject`（号令植物第二用法：普通植物与植物生物暂时受施法者指挥） |
@@ -303,6 +304,7 @@
 | `OpenWinter.TakeOverConcentration` | 接手的生物、原来维持的生物 | 1＝接过来了（法术的效果不动），0＝原来的没在维持或接手的已死 |
 | `OpenWinter.CastAs` | 施法者、法术号、目标物件（无效＝施向地点）、地点、施法者等级、职业（`CLASS_TYPE_INVALID`＝不算职业）、法术环数（−1＝不定） | 1＝照这个施法者等级跑了一次法术脚本，什么都不消耗（复制异能，接口 259）；0＝没有这个法术、施法者不在或目标地点不在任何区域 |
 | `OpenWinter.TelepathyLink` | 生物甲、生物乙、秒数（0 以下＝断开两者的联结） | 1＝联结好（跨区域心灵传话，接口 258）；0＝同一个生物或缺一方 |
+| `OpenWinter.MindLink` | 生物甲、生物乙、1＝链接／0＝解除 | 1＝做好（灵能心灵链接，可多方、无时限，存在两端变量里；需求 421 补）；0＝同一个生物或缺一方 |
 | `OpenWinter.TelepathyPartner` | 生物 | 联结另一端的生物；无效＝没有联结、对方已死或已不在 |
 | `OpenWinter.PsicrystalBond` | 灵晶、主人（无效＝解除） | 1＝结好（接口 257）；0＝灵晶与主人是同一个 |
 | `OpenWinter.PsicrystalOf` | 灵晶或主人 | 主人的灵晶，或灵晶的主人；无效＝没有 |
@@ -931,6 +933,7 @@ PHB 3.5 p.52–53 魔宠特殊能力，《荒野族裔》p.108 奥术大祭司�
 ### 复制异能、心灵传话、灵晶、预备触发与时间回溯（接口 256–259）
 
 - OW_CastAs（接口 259，复制异能一类）：施法者照给的施法者等级把法术脚本跑一次，不花法术位、灵能点、材料或经验，不经施法动作，也不会被打断。给了职业与环数，豁免难度照那个职业的施法属性与那个环数算；没给照施法者自己的算。目标在别的区域、或 NPC 没看见目标时照原版拒绝。
+- OW_MindLink（需求 421 补，扩展灵能手册 120 页交流光环）：两个生物建立或解除心灵链接，一个生物可链接任意多个，不限时间。一端说话（交谈、耳语）时，所有还活着的链接对象的玩家都会收到，标〔心灵传讯〕。记录存在两端的本地字符串，随存档保留；进出光环时由脚本再次调用建立或解除。
 - OW_TelepathyLink（接口 258，XPH p.88 Correspond）：两个生物联结一段秒数。一端说话（交谈、耳语）时，另一端的玩家不论在哪个区域、隔多远都会收到，聊天行开头标〔心灵传讯〕，内容照原话（联结传的是意思，不管语言）。一个生物只有一条联结，新的取代旧的（两端都断）。到期、任一端死亡或不在时断开。记录存在两端的变量里，随存档保留。
 - OW_PsicrystalBond（接口 257，XPH p.21–23、表 2-4）：把一个生物结成主人的灵晶；跟随（随从、召唤）由脚本自己做，这里只管联结。灵晶像魔宠一样：基本攻击加值照主人，基本豁免与技能级数取自己与主人较好的，生命值上限是主人的一半；天生护甲与智力（至少 6）照主人最高显现者等级每两级加一。OW_PsicrystalConcentrate 让灵晶接手主人用 OW_Concentrate 维持的法术：之后打到灵晶才要专注检定，打主人不算；灵晶死亡或无助时结束。
 - 灵晶的其他能力（接口 268，XPH p.21–23、p.63、p.207）：
@@ -1431,6 +1434,7 @@ PRC 的 `PRCGetSaveDC` 自己查法术环数：脚本里写死的几个 spells.2
 - 项目（编号 345，灵域能力）：`AC`（护甲等级，算作偏斜加值，类型照上面规则叠加）、`Initiative`（先攻）、`Speed`（移动速度，单位尺，10＝30 尺的移动多 1/3）、`Trained:技能行`（该技能视同受过训练：GetHasSkill 回 1，没有等级也能用）。条件（`lasts` 里 `;` 后）新增 `Focus`：只在生物灵能集中（`PRC_PsionicFocus`）时算，得到或失去集中立刻跟着变，不必重给，例：`Keep;Focus`。只 PnP。
 - 项目（编号 396，灵域光环；只 PnP）：`Grapple`、`Trip`、`Bullrush`、`Disarm`：这个动作的对抗检定加值，自己发动或抵抗都算（引擎所有擒抱、绊摔、冲撞、卸除的检定都问 `ForkBodyMods.Bonus`，已含它）。`CritThreat`：武器重击威胁范围多这么多数（加在精通重击、锐锋之后，只加一次不翻倍）。`HardnessHalf`：值大于 0＝打门、放置物、有 OW_HARDNESS 的生物时，对方硬度只算一半。`Penetration|条件`：打法术抗力／灵能抗力的施法者等级检定加值，条件写目标：`Type:Outsider`（生物类型名）、`Race:racialtypes 列号`、`Subtype:名`、`Align:Good|Evil|Lawful|Chaotic`，逗号隔开全部符合才算，例如 `Penetration|Type:Outsider`（不写条件＝对谁都加）。`Attack|…`、`Damage|…` 的条件多了 `VsHurt`（目标生命值不满）、`VsAttackerOfAlly`（目标正在打（上一击或现行攻击令）别的、与授予者友好的生物，不含授予者自己）和 `Type:名`，例如 `Damage|VsHurt`。C#：`ForkBonuses.ToManeuver`、`ToCritThreat`、`HalvesHardness`、`ToPenetration`。
 - 项目（编号 421，圣念者光环；只 PnP，ApiLevel 18）：`SpellDC`（这个生物所施法术、异能的豁免 DC 加值；可在 `|` 后接描述条件 `Descriptor:Light`、`Descriptor:Darkness`，逗号隔开，施放的法术描述要全含；可用描述名 Acid Air Chaotic Cold Darkness Death Earth Electricity Evil Fear Fire Force Good LanguageDependent Lawful Light MindAffecting Sonic Water；描述取自 prc_spells.2da 或施法者的 PRC_Descriptor；不带条件＝所有法术）、`FatigueIgnore`（值大于 0＝这个生物不受疲劳与力竭的任何负面效果：属性减值、减速、不能跑与冲锋都不套用，也包括 PRC8 的 PRCFatigue、PRCExhausted 与狂暴后遗症的属性减值；疲劳状态本身保留，疲劳等级照旧回报，收回来源或离开光环后立刻生效）。光暗各给一个来源时两项相加。
+- 项目（编号 421 补，力场光环；只 PnP，ApiLevel 20）：IgnoreIncorporealMiss（值大于 0＝这个生物的武器攻击打虚体目标时无视 50% 失手率；非魔法武器穿过的免疫照旧，幽灵之触不受影响）。
 - 类型：alchemical armor circumstance competence deflection dodge enhancement inherent insight luck morale natural profane racial resistance sacred shield size untyped。
 - 期限：Session（角色离开游戏为止，存档会保留；登入时再给一次）、Rest（休息也清掉）、Keep（跟着角色存）。
 - 条件（ApiLevel 4，接在期限后面，分号隔开，最多 4 个）：`Feat:专长列`、`Class:职业列`、`Class:职业列:最少等级`。全部符合时才算，例如 `Session;Feat:3235`；不符合时自动不算，不必等脚本收回，再符合又算。较旧的引擎对带条件的期限回 −4，脚本照旧办法给。
@@ -2420,6 +2424,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_ON_POWER_MANIFEST` | NWNX 事件（无 BEFORE／AFTER，需求 396），对象＝显能的生物，在灵能点付了、槽扣了之后：SPELL_ID、POINTS（这次花的点数，含加强）、CLASS、CASTERLEVEL、TARGET。物品施放不发。吸取灵能点的光环脚本用它：找附近的生物，调 `OW_PowerPointsDrain`。只桌面规则的灵能点会真的被扣；经典规则下 PRC 自己的池子不经这里 |
 | `OW_WEAPON_COUNTS_AS` | 生物字符串（也可以是效果标签前缀 `OW_WEAPON_COUNTS_AS:Evil;Magic`，两处都算），需求 396：它的每一击对伤害减免算作这些性质：Magic、Epic（含 Magic）、Good、Evil、Lawful、Chaotic、Silver、ColdIron、Adamantine、Bludgeoning、Piercing、Slashing，`;` `,` `+` 隔开，不认得的略过。只桌面规则（经典规则看伤害力，没有性质）。光环类能力（邪恶、善良、混乱、秩序、魔法光环）用 |
 | `OW_PSI_DRAIN` | 暂时灵能点的标签：`OW_PowerPointsDrain` 给拿的人的暂时点数用它（同标签只留不比它小的一份），需求 396 |
+| `OW_MINDLINK` | 生物（字符串）：心灵链接对象的物件号，逗号隔开（需求 421 补，见 OW_MindLink） |
 | `OW_TELEPATHY_LINK` | 生物（物件）：心灵传话联结的另一端（见“复制异能、心灵传话……”）；`OW_TELEPATHY_LINK_LEFT` 存剩下的秒数 |
 | `OW_TELEPATHY_LINK_LEFT` | 生物（浮点）：心灵传话联结剩下的秒数 |
 | `OW_PSICRYSTAL` | 生物（物件）：主人的灵晶 |

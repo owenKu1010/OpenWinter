@@ -72,7 +72,7 @@ public static class ForkBonuses
     /// each condition is one descriptor, all to be among the spell's) and "FatigueIgnore" (any value above 0: the creature
     /// feels none of the harm of fatigue or exhaustion while it lasts; it is still fatigued, FatigueLevel says so).
     /// </summary>
-    const string SpellDcItem = "SpellDC", FatigueIgnoreItem = "FatigueIgnore", DescriptorPrefix = "Descriptor:";
+    const string SpellDcItem = "SpellDC", FatigueIgnoreItem = "FatigueIgnore", IgnoreIncorporealMissItem = "IgnoreIncorporealMiss", DescriptorPrefix = "Descriptor:";
     /// <summary>prc_spells.2da Descriptor bits (PRC8's DESCRIPTOR_*) by name.</summary>
     static readonly (string Name, int Bit)[] DescriptorBits =
     {
@@ -191,7 +191,7 @@ public static class ForkBonuses
         if (Abilities.Concat(Saves).Append(AllSkills).Concat(Checks).Append(AllChecks).Append(AbilityDamageItem).Concat(Resists)
             .FirstOrDefault(n => n.Equals(item, StringComparison.OrdinalIgnoreCase)) is { } name) return name;
         if (BlowItem(w, item) is { } blow) return blow;
-        if (new[] { AcItem, InitiativeItem, SpeedItem, CritThreatItem, HardnessHalfItem, FatigueIgnoreItem }.Concat(ManeuverItems).FirstOrDefault(n => n.Equals(item, StringComparison.OrdinalIgnoreCase)) is { } plain) return plain;
+        if (new[] { AcItem, InitiativeItem, SpeedItem, CritThreatItem, HardnessHalfItem, FatigueIgnoreItem, IgnoreIncorporealMissItem }.Concat(ManeuverItems).FirstOrDefault(n => n.Equals(item, StringComparison.OrdinalIgnoreCase)) is { } plain) return plain;
         if (item.StartsWith(TrainedPrefix, StringComparison.OrdinalIgnoreCase)
             && int.TryParse(item.AsSpan(TrainedPrefix.Length), NumberStyles.None, CultureInfo.InvariantCulture, out int trained)
             && trained < w.Resources.TwoDA("skills").RowCount) return TrainedPrefix + trained.ToString(CultureInfo.InvariantCulture);
@@ -463,6 +463,9 @@ public static class ForkBonuses
 
     /// <summary>Request 421: the creature suffers none of the harm of fatigue and exhaustion (Serenity aura).</summary>
     public static bool IgnoresFatigue(World w, Creature c) => HasAny(w, c) && Sum(w, c, FatigueIgnoreItem, null) > 0;
+
+    /// <summary>Request 421 (force aura): the creature's weapon blows ignore the 50% miss chance of incorporeal targets (value above 0; the nonmagical-weapon immunity stays).</summary>
+    public static bool IgnoresIncorporealMiss(World w, Creature c) => HasAny(w, c) && Sum(w, c, IgnoreIncorporealMissItem, null) > 0;
 
     /// <summary>How much less of each ability damage the creature takes (request 335), never below 0.</summary>
     public static int AbilityDamageReduction(World w, Creature c) => HasAny(w, c) ? Math.Max(0, Sum(w, c, AbilityDamageItem, null)) : 0;

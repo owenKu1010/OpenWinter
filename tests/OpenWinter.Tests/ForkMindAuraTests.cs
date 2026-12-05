@@ -107,4 +107,36 @@ public class ForkMindAuraTests
         Assert.Equal(str, Str(w, c));
         Assert.Equal(ForkFatigue.Fatigued, ForkFatigue.Level(w, c));
     }
+
+    [DataFact]
+    public void IgnoreIncorporealMissFollowsGrantAndRevoke()
+    {
+        var (w, c) = Make(); using var _ = w.Resources;
+        Assert.False(ForkBonuses.IgnoresIncorporealMiss(w, c));
+        Assert.Equal(ForkBonuses.Result.Done, Give(w, c, "aura/force", "IgnoreIncorporealMiss", 1));
+        Assert.True(ForkBonuses.IgnoresIncorporealMiss(w, c));
+        Assert.True(ForkBonuses.Revoke(w, c, "aura/force"));
+        Assert.False(ForkBonuses.IgnoresIncorporealMiss(w, c));
+    }
+
+    [DataFact]
+    public void MindLinkIsManyWayAndEndsWithOneEnd()
+    {
+        var (w, a) = Make(); using var _ = w.Resources;
+        var b = w.Creatures.FromTemplate(new OpenWinter.Aurora.Formats.GffStruct()); w.Register(b);
+        var d = w.Creatures.FromTemplate(new OpenWinter.Aurora.Formats.GffStruct()); w.Register(d);
+        Assert.False(ForkMindLink.Set(a, a, true));
+        Assert.False(ForkMindLink.Set(a, null, true));
+        Assert.True(ForkMindLink.Set(a, b, true));
+        Assert.True(ForkMindLink.Set(a, d, true));
+        Assert.True(ForkMindLink.Set(a, b, true));                                   // again: no duplicate
+        Assert.Equal(2, ForkMindLink.Partners(w, a).Count);
+        Assert.Equal(new[] { a }, ForkMindLink.Partners(w, b));
+        Assert.True(ForkMindLink.Linked(b, a));
+        Assert.True(ForkMindLink.Set(b, a, false));                                  // leaves the aura
+        Assert.False(ForkMindLink.Linked(a, b));
+        Assert.Equal(new[] { d }, ForkMindLink.Partners(w, a));
+        Assert.True(ForkMindLink.Set(a, b, true));                                   // comes back
+        Assert.Equal(2, ForkMindLink.Partners(w, a).Count);
+    }
 }
