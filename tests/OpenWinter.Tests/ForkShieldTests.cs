@@ -17,7 +17,7 @@ namespace OpenWinter.Tests;
 /// </summary>
 public class ForkShieldTests
 {
-    /// <summary The six shield kinds, with the two base items that cover a wooden and a steel version of one size. </summary>
+    /// <summary The six shield kinds, the steel tower shield, the war fan, and the two base items of one size. </summary>
     const string Kinds = """
 2DA V2.0
 
@@ -29,7 +29,9 @@ public class ForkShieldTests
 4 heavy_wood Heavy_Wooden_Shield 56 wood 2 -2 15 100 7 heavy 1
 5 tower Tower_Shield 57 **** 4 -10 50 450 30 tower 1
 6 dastana 達斯塔那小盾 14 **** 1 -1 5 50 25 light 0
-7 shield_hide 獸皮大盾 56 hide 3 -3 30 300 50 heavy 1
+7 shield_hide 生皮盾 56 hide 3 -3 30 300 50 heavy 1
+8 steel_tower 鋼塔盾 57 steel 4 -10 50 1000 75 tower 0
+9 tessen 鐵扇 14 wood 1 0 5 70 12 light 1
 """;
 
     /// <summary>The supplements' bolt-on gear: only its weight and price are applied so far.</summary>
@@ -39,6 +41,8 @@ public class ForkShieldTests
    Label Name Weight Cost Note
 0 camouflage 迷彩 20 300 野外隱藏＋4
 1 stability_weights 配重 300 160 對抗推撞與摔絆的檢定＋4，秘法失敗＋10%
+2 forestwarden_shroud 森之守衛外罩 20 100 灌木叢不影響翻滾與潛行
+3 thistledown_suit 薊毛內襯 0 250 祕法失敗－5％但防具檢定＋1
 """;
 
     /// <summary>A world of loose tables only: no game data, and the tables are the ones under test.</summary>
@@ -157,6 +161,30 @@ public class ForkShieldTests
     }
 
     [Fact]
+    public void TheBooksSteelTowerAndWarFanAreInTheTable()
+    {
+        var w = Make();
+
+        // A steel tower shield is the book's hundred pounds and seventy-five gold, where the tin one is thirty.
+        Assert.Equal(4, CreatureRules.ShieldBaseAC(w, Shield(57, kind: "steel_tower")));
+        Assert.Equal(-10, CreatureRules.ShieldCheckPenalty(w, Shield(57, kind: "steel_tower")));
+        Assert.Equal(50, CreatureRules.ShieldSpellFailure(w, Shield(57, kind: "steel_tower")));
+        Assert.Equal(1000, ForkShield.WeightTenths(w, Shield(57, kind: "steel_tower")));
+        Assert.Equal(75, ForkShield.Cost(w, Shield(57, kind: "steel_tower")));
+
+        // A shield that names no kind still lands on the plain tower row, which the book left at thirty gold.
+        Assert.Equal(5, ForkShield.Row(w, Shield(57)));
+        Assert.Equal(30, ForkShield.Cost(w, Shield(57)));
+
+        // The war fan is small-shield sized and wooden, so only its name picks it out from the light wooden shield.
+        Assert.Equal(1, CreatureRules.ShieldBaseAC(w, Shield(14, kind: "tessen")));
+        Assert.Equal(0, CreatureRules.ShieldCheckPenalty(w, Shield(14, kind: "tessen")));
+        Assert.Equal(12, ForkShield.Cost(w, Shield(14, kind: "tessen")));
+        Assert.Equal("鐵扇", ForkShield.Name(w, Shield(14, kind: "tessen")));
+        Assert.Equal(1, ForkShield.Row(w, Shield(14, material: "wood")));
+    }
+
+    [Fact]
     public void SpikesWeighFiveMorePoundsAndALockedGauntletSaysSo()
     {
         var w = Make();
@@ -195,5 +223,17 @@ public class ForkShieldTests
         unknown.Template.SetString(ForkGear.GearField, "no_such_gear");
         Assert.Equal(0, ForkGear.ExtraWeightTenths(w, unknown.Template));
         Assert.Equal(ForkShield.Unknown, ForkGear.Row(w, unknown.Template));
+
+        // A shroud is two pounds and a hundred gold; the thistle lining costs nothing in weight at all.
+        var shroud = Shield();
+        shroud.Template.SetString(ForkGear.GearField, "forestwarden_shroud");
+        Assert.Equal(20, ForkGear.ExtraWeightTenths(w, shroud.Template));
+        Assert.Equal(100, ForkGear.ExtraCost(w, shroud.Template));
+
+        var lining = Shield();
+        lining.Template.SetString(ForkGear.GearField, "thistledown_suit");
+        Assert.Equal(0, ForkGear.ExtraWeightTenths(w, lining.Template));
+        Assert.Equal(250, ForkGear.ExtraCost(w, lining.Template));
+        Assert.Equal("薊毛內襯", ForkGear.Name(w, lining.Template));
     }
 }

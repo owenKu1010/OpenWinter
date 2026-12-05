@@ -17,8 +17,8 @@ namespace OpenWinter.Tests;
 public class ForkArmorTests
 {
     /// <summary>
-    /// Two pairs of armours that share an AC but not their numbers, one the original does have, and three from the
-    /// supplements (mud, bark, mountain plate) including the two flags the supplements need.
+    /// Two pairs of armours that share an AC but not their numbers, one the original does have, and five from the
+    /// supplements (mud, bark, mountain plate, hooked, clockwork gear) including the two flags the supplements need.
     /// </summary>
     const string Kinds = """
 2DA V2.0
@@ -33,7 +33,9 @@ public class ForkArmorTests
 6 full_plate Full_Plate 8 1 -6 35 500 1500 heavy 0 0 ****
 7 mud 泥甲 1 5 -1 0 80 0 light 1 0 ****
 8 bark 樹皮甲 2 5 -2 15 150 5 light 1 1 ****
-9 mountain_plate 山岳板甲 10 0 -9 60 2250 3250 heavy 0 1 ****
+9 mountain_plate 山脈全身甲 10 0 -9 60 2250 3250 heavy 0 1 ****
+10 hooked 鉤甲 3 4 -2 15 200 65 light 0 1 ****
+11 mechanus_gear 機械齒輪甲 10 0 -10 50 750 1750 heavy 0 1 ****
 """;
 
     /// <summary>A table written before the two flags existed: no Druid or Exotic column at all.</summary>
@@ -148,7 +150,31 @@ public class ForkArmorTests
         Assert.Equal(2, CreatureRules.ArmourItemAC(w, Armour("bark")));
         Assert.Equal(10, CreatureRules.ArmourItemAC(w, Armour("mountain_plate")));
         Assert.Equal(-9, CreatureRules.ArmourCheckPenaltyOf(w, Armour("mountain_plate")));
-        Assert.Equal("山岳板甲", ForkArmor.Name(w, Armour("mountain_plate")));
+        Assert.Equal("山脈全身甲", ForkArmor.Name(w, Armour("mountain_plate")));
+    }
+
+    [Fact]
+    public void TwoArmoursOfOneAcFromDifferentBooksKeepTheirOwnNumbers()
+    {
+        var w = Make();
+
+        // A hooked armour and a light sectioned one are both +3, and a mountain plate and clockwork gear are both +10,
+        // which the original's AC-indexed table could never tell apart.
+        Assert.Equal(3, CreatureRules.ArmourItemAC(w, Armour("hooked")));
+        Assert.Equal(-2, CreatureRules.ArmourCheckPenaltyOf(w, Armour("hooked")));
+        Assert.Equal(4, ForkArmor.MaxDex(w, Armour("hooked")));
+        Assert.Equal(15, ForkArmor.SpellFailure(w, Armour("hooked")));
+        Assert.Equal("light", ForkArmor.Kind(w, Armour("hooked")));
+
+        Assert.Equal(10, CreatureRules.ArmourItemAC(w, Armour("mechanus_gear")));
+        Assert.Equal(-10, CreatureRules.ArmourCheckPenaltyOf(w, Armour("mechanus_gear")));
+        Assert.Equal(50, ForkArmor.SpellFailure(w, Armour("mechanus_gear")));
+        Assert.Equal(750, ForkArmor.WeightTenths(w, Armour("mechanus_gear")));
+
+        // The book armour and the clockwork one are the same +10, and the plate is the dearer and the heavier of the two.
+        Assert.Equal(10, CreatureRules.ArmourItemAC(w, Armour("mountain_plate")));
+        Assert.Equal(-9, CreatureRules.ArmourCheckPenaltyOf(w, Armour("mountain_plate")));
+        Assert.Equal("機械齒輪甲", ForkArmor.Name(w, Armour("mechanus_gear")));
     }
 
     [Fact]
