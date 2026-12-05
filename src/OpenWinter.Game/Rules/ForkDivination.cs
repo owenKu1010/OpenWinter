@@ -102,6 +102,7 @@ public static class ForkDivination
     /// </summary>
     public static bool CanDivine(World w, GameObject? diviner, GameObject target, int casterLevel, GameObject? spellCaster = null)
     {
+        if (diviner != target && ForkDivinationWard.IsWarded(w, target)) return false;      // request 432: Mind Blank, Sequester, Private Sanctum
         var (dc, by) = Difficulty(w, target, spellCaster);
         if (dc <= 0 || (diviner != null && by == diviner.Id)) return true;
         if (casterLevel <= 0) casterLevel = diviner?.LastSpell?.CasterLevel ?? 0;
