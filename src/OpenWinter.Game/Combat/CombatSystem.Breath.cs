@@ -169,7 +169,7 @@ public sealed partial class CombatSystem
         int saveType = BreathSaveType(type);
         bool foesOnly = t.GetInt(row, "Foes", 0) != 0;
         if (!free) TurnEconomy.Note(_world, c, t.GetInt(row, "Action", TurnEconomy.Standard));
-        if (!free && BreathDice(t.Get(row, "Cooldown")) is var (cn, cd) && cn > 0)
+        if (!free && (BreathDice(t.Get(row, "Cooldown")) is var (cn, cd) && cn > 0 || int.TryParse(t.Get(row, "Cooldown"), out cn) && cn > 0 && (cd = 1) > 0))   // "1d4", or a plain number of rounds (request 468 area)
         {
             c.Locals.Floats[cool] = (float)(_world.Time + (Dice.Roll(cn, cd) + t.GetInt(row, "CooldownPlus", 0)) * RoundSeconds);
             c.Locals.Touch(cool);
@@ -190,7 +190,7 @@ public sealed partial class CombatSystem
             int dealt = result == 2 ? 0 : BreathAdjusted(foe, damage, result != 0);
             if (dealt > 0) HitPoints.Damage(_world, foe, c.Id, new Dictionary<int, int> { [type] = dealt }, 0, combat: true);
             TellBoth(c, foe, $"Breath: {dealt} damage{(result == 1 ? " (saved)" : "")}.");
-            BreathThen(c, foe, t, row, dc);
+            BreathThen(c, foe, t, row, dc, result);
             hit++;
         }
         BreathGround(c, t, row, spot, dir, len, burst, dc);
@@ -222,8 +222,16 @@ public sealed partial class CombatSystem
     /// ability; empty: the breath's DC), ThenAbility (Str ... Cha) and ThenDamage (a number or dice): a creature in the breath that fails that save
     /// takes that ability damage (the alchemical golem's fumes).
     /// </summary>
-    void BreathThen(Creature c, Creature foe, OpenWinter.Aurora.Formats.TwoDA t, int row, int breathDc)
+    void BreathThen(Creature c, Creature foe, OpenWinter.Aurora.Formats.TwoDA t, int row, int breathDc, int result)
     {
+        if (string.Equals(t.Get(row, "ThenEffect"), "Petrify", StringComparison.OrdinalIgnoreCase))   // the breath's own save (result 0: failed) turns the body to stone
+        {
+            if (result != 0 || HitPoints.IsDead(foe)) return;
+            var pk = EffectConstants.Of(_world);
+            _world.System<EffectSystem>().Apply(new Effect { Type = pk["EFFECT_TYPE_PETRIFY"], SubType = pk.Supernatural, Creator = c.Id, SpellId = -1 }, pk.Permanent, foe, 0);
+            TellBoth(c, foe, "Breath: turned to stone.");
+            return;
+        }
         string save = t.Get(row, "ThenSave"), ability = t.Get(row, "ThenAbility"), effect = t.Get(row, "ThenEffect");
         bool blind = string.Equals(effect, "Blind", StringComparison.OrdinalIgnoreCase);
         if (save.Length == 0 || save == "****" || !blind && (ability.Length == 0 || ability == "****") || HitPoints.IsDead(foe)) return;
