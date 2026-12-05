@@ -205,7 +205,7 @@ public static class ForkPreCast
         if (xp > 0 && c.Experience - xp < CreatureRules.XPForLevel(w, c.TotalLevel)) list.Add($"You lack the experience this spell needs: {xp} XP.");
         if (!HasFocus(w, c, spell, spellClass)) list.Add($"You need {ForkFocus.NameOf(w, SpellTable.ComponentFocus(w, spell), spellClass)} to cast this spell.");
         foreach (var name in PouchLacks(w, c, spell, spellClass)) list.Add($"You need {name} to cast this spell.");
-        foreach (var tag in ForkMaterials.Lacking(w, c, spell)) list.Add($"You need the material {tag} to cast this spell.");
+        if (ForkMaterials.Short(w, c, spell) is > 0 and var shortBy) list.Add($"You lack material items worth {shortBy} gp for this spell ({string.Join(", ", ForkMaterials.Tags(w, spell))}).");
         return list;
     }
 

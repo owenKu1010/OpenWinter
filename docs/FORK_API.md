@@ -2056,7 +2056,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_BAZAAR_RULES` | 物品字符串：奇珍集市里这件只在哪套规则上架（PNP 或 CLASSIC；没有＝都上架） |
 | `OW_BAZAAR_MINLEVEL` | 物品整数：奇珍集市里这件要买家等级几才看得见（没有＝不限） |
 | `OW_BAZAAR_SWITCH` | 物品字符串（需求 443）：奇珍集市里这件要模组整数这个名字不是 0 才看得见（没有＝不限） |
-| `OW_MATMODE` | 模组字符串（需求 443 改版，存档带）：材料规则，book＝原书（PnP 默认）：背包里要有 materialcomp.2da 该法术行（Component1–4，物品 tag，PRC8 的 mc_* 物品）的材料物品，施法时用掉一个、不扣钱，没有就施法失败（原因 matitems）；该法术没有这一行仍扣金币。gold＝简化：从钱包扣 fork_spellcomp 的金币。prc＝旧版：PRC8 的系统付，引擎不扣金币。没设时：PRC_MATERIAL_COMPONENTS 不是 0 就是 prc，否则 book。奇珍集市里请求 bazaar-matmode {mode} 改它：单人游戏是玩家，多人只有 DM；rules-info 和 store-open（bazaar）多送 matmode、canSetMatmode。fork_bazaar 的 Switch 可填 matmode:book、matmode:gold、matmode:prc（只在这个规则下上架） |
+| `OW_MATMODE` | 模组字符串（需求 443 改版，存档带）：材料规则，book＝原书（PnP 默认）：背包里带着该法术的材料物品（prc_spells.2da 照法术编号的那一行，Component1–4 是物品 tag，PRC8 自己的施法钩也读它；没有这些列就看 materialcomp.2da 里 SpellId 等于法术编号的行），这些物品的总价值要不少于 fork_spellcomp 的金币，施法时从便宜的开始一件件（堆叠一个个）用掉，直到价值够，不扣钱；不够就施法失败（原因 matitems）；该法术没有材料物品仍扣金币。gold＝简化：从钱包扣 fork_spellcomp 的金币。prc＝旧版：PRC8 的系统付，引擎不扣金币。没设时：PRC_MATERIAL_COMPONENTS 不是 0 就是 prc，否则 book。奇珍集市里请求 bazaar-matmode {mode} 改它：单人游戏是玩家，多人只有 DM；rules-info 和 store-open（bazaar）多送 matmode、canSetMatmode。fork_bazaar 的 Switch 可填 matmode:book、matmode:gold、matmode:prc（只在这个规则下上架） |
 | `OW_LEVELLOSS_CON` | 效果标签：1 级的生物被 OpenWinter.LoseLevel 夺去 2 点体质时那个永久效果的标签（需求 432）；脚本想还回，就移除带这个标签的效果 |
 | `OW_WARD_NAUSEA_DC` | 生物整数：攻击它的某阵营生物要过的强韧 DC，失败反胃 1d4 轮（至高荣耀）；0＝没有 |
 | `OW_WARD_NAUSEA_ALIGN` | 生物整数：哪种阵营的攻击者要做反胃豁免（ALIGNMENT_*；0＝邪恶） |
