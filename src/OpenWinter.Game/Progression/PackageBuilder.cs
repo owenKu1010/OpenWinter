@@ -165,12 +165,19 @@ public static class PackageBuilder
 
         if (prc && fillSpells && ch.Spells.Count == 0) FillManeuvers(w, c, ch, player);
 
-        if (ch.Familiar < 0 && packages.GetInt(pkg, "Associate", -1) is int assoc and >= 0)
+        if ((ch.Familiar < 0 || ch.Companion < 0) && packages.GetInt(pkg, "Associate", -1) is int assoc and >= 0)
         {
             plan = ProgressionRules.Plan(w, c, ch, player, checkVariables: player);
-            if (plan.PickFamiliar) ch.Familiar = FamiliarTables.Valid(w, FamiliarTables.Rule(w, c), assoc)
-                ? assoc : FamiliarTables.Default(w, FamiliarTables.Rule(w, c));
-            if (plan.PickCompanion) ch.Companion = Rules.ForkCompanionTables.Allowed(w, assoc, plan.CompanionLevel) ? assoc : Rules.ForkCompanionTables.Default(w);
+            // One the character already has stays (LevelApplier keeps it while the choice is left at -1).
+            if (plan.PickFamiliar && ch.Familiar < 0 && !c.Feats.Contains(NwRules.FeatSummonFamiliar))
+            {
+                // The table the level will be applied with (LevelApplier): the player's shown one for a new familiar.
+                // packages.2da's Associate is a row of the classic hen_familiar; in prc_familiar that row is another animal.
+                bool pnp = FamiliarTables.Rule(w, c, ch);
+                ch.Familiar = !pnp && FamiliarTables.Valid(w, false, assoc) ? assoc : FamiliarTables.Default(w, pnp);
+            }
+            if (plan.PickCompanion && ch.Companion < 0 && !c.Feats.Contains(NwRules.FeatAnimalCompanion))
+                ch.Companion = Rules.ForkCompanionTables.Allowed(w, assoc, plan.CompanionLevel) ? assoc : Rules.ForkCompanionTables.Default(w);
         }
         return ch;
     }

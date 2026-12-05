@@ -20,6 +20,30 @@ namespace OpenWinter.Tests;
 /// </summary>
 public class ClassPrerequisiteTests
 {
+    // The class reasons read their wording from the shipped table, as the client does once it has loaded it.
+    static ClassPrerequisiteTests()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir != null && !File.Exists(Path.Combine(dir.FullName, "localization", "cn.tsv"))) dir = dir.Parent;
+        var table = OpenWinter.Content.UiStrings.Parse(File.ReadLines(Path.Combine(dir!.FullName, "localization", "cn.tsv")));
+        ClassReasonText.Lookup = key => table.TryGetValue(key, out var t) ? t : key;
+    }
+
+    /// <summary>An interface with no table for it (English) shows the server's reasons as they came.</summary>
+    [Fact]
+    public void WithoutATranslationTheReasonsStayAsTheyCame()
+    {
+        var chinese = ClassReasonText.Lookup;
+        try
+        {
+            ClassReasonText.Lookup = key => key;
+            Assert.Equal("Requires STR 13.", ClassReasonText.Chinese("Requires STR 13."));
+            Assert.Equal("requires base attack bonus +4.", ClassReasonText.FeatChinese("requires base attack bonus +4."));
+        }
+        finally { ClassReasonText.Lookup = chinese; }
+        Assert.Equal("需要基本攻击加值 +4", ClassReasonText.FeatChinese("requires base attack bonus +4."));
+    }
+
     const int Fighter = 4, Cleric = 2, Sorcerer = 9, Rogue = 8, Shadowdancer = 27, Human = 6, Elf = 1;
     const int BurningHands = 10, FlameLash = 60, Fireball = 58, FlameStrike = 61, FireStorm = 57, ConeOfCold = 25;
     const int Fire = 0x400, Cold = 0x8;
