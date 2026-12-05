@@ -62,6 +62,7 @@ public static class ChargenData
         var res = w.Resources;
         var races = res.TwoDA("racialtypes");
         var classes = res.TwoDA("classes");
+        var variantCounts = ForkVariants.Active(w) ? ForkVariants.All(w).SelectMany(v => v.Classes).GroupBy(x => x).ToDictionary(g => g.Key, g => g.Count()) : new Dictionary<int, int>();
         var skills = res.TwoDA("skills");
         var feats = res.TwoDA("feat");
         var packages = res.TwoDA("packages");
@@ -127,6 +128,8 @@ public static class ChargenData
                 swapBoth = SpontaneousLearning.SwapsByBookUnderBothRules(w, c), // 经典也照 swap 的等级（盗法者）
                 caster = CreatureRules.IsSpellCaster(w, c),
                 stock = ProgressionRules.IsStockClassRow(c),
+                // How many class variants and alternate features the class has (fork_variant; 0 when the variant system is off): the tag on the class card.
+                variants = variantCounts.GetValueOrDefault(c),
                 // Gives spells: a casting class, or a prestige class whose levels add to a caster level (ArcSpellLvlMod / DivSpellLvlMod). For the list filter.
                 casting = CreatureRules.IsSpellCaster(w, c) || classes.GetInt(c, "ArcSpellLvlMod", 0) > 0 || classes.GetInt(c, "DivSpellLvlMod", 0) > 0,
                 // The tag on the class card, and the classes.2da label the search also finds.

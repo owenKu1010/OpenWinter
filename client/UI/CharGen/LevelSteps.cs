@@ -906,7 +906,14 @@ public sealed partial class LevelSteps
         var tags = new List<(string, Color)>();
         if (groupedBy != 0 && v.Source.Length > 0) tags.Add((BookName(v.Source), Palette.AccentBright));
         if (groupedBy != 2) tags.Add((KindName(v.Kind), Palette.TextSecondary));
-        if (tags.Count > 0) card.CornerTags(tags);
+        if (tags.Count > 0)
+        {
+            card.CornerTags(tags);
+            // The tags sit over the card's top-left corner: leave a line for them above the name instead of drawing over it.
+            var gap = new Control { CustomMinimumSize = new Vector2(0, 16), MouseFilter = Control.MouseFilterEnum.Ignore };
+            card.Body.AddChild(gap);
+            card.Body.MoveChild(gap, 0);
+        }
         if (RestoreTag(v.RestoreRank) is { } tag) { card.Trailing.AddChild(tag); card.Trailing.SizeFlagsVertical = Control.SizeFlags.ShrinkBegin; }   // level with the name
         string plain = NwnText.Strip(v.Desc).Replace('\n', ' ').Trim();
         if (plain.Length > 0)
