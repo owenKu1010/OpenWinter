@@ -19,6 +19,7 @@
 
 | ApiLevel | 内容 |
 |---|---|
+| 53 | 需求 446 补（云上行走，只 PnP）：生物整数 OW_CLOUD_WALK＝1 的生物不算在云雾类区域效果里面（进、出、心跳三个脚本都看不到它，所以吃不到毒、伤害、减速、遮蔽、睡眠），并站在云上：在云里时离地一脚高，能走过底下的坑、水、岩浆；云散了落回地面。哪些区域效果算云雾：vfx_persistent.2da 选填栏 Cloud（1 是、0 否），没填就看 Label 含 FOG、CLOUD、MIST、SMOKE（VFX_PER_FOGSTINK、AOE_PER_SOLID_FOG、VFX_PER_OBSCURING_MIST、INVOKE_AOE_CHILLFOG 等）。墙、油腻、蛛网这类不算，照旧困住它。可以随时设 0 关掉、设 1 开。银龙：`fork_form` 的 Specials 写 OW_CLOUD_WALK（加冰行走用 OW_ICE_WALK）。没做：云里的视线遮蔽对它自己的影响（遮蔽本来就来自进入脚本，不看它的就没有）；没有“云”地形图块，只认区域效果。 |
 | 52 | 需求 447（图腾野蛮人，只 PnP）：变体换掉职业的 TRAP_SENSE 槽时，该职业的陷阱感知加值（等级除以三）不算。ApiLevel 49、50 是别的线的 |
 | 51 | 需求 446（真龙变化形体，只 PnP）：`fork_form` 新栏 Speed；形态的 Specials 里认三个整数 OW_NO_NATURAL、OW_NO_BREATH、OW_NO_FLY。 |
 | 48 | 需求 440 第二、三批（泥土、深黯、虹光、影钢魔像，只 PnP）：生物字串 OW_HIT_ABILITY、OW_BLIND_AURA，整数 OW_PRISM_TOUCH；`fork_breath` 新栏 ThenEffect（Blind）。 |
@@ -2286,6 +2287,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_AUTO_BREATH` `OW_BERSERK` `OW_BERSERKING` `OW_BERSERK_PCT` `OW_ROPE_WHIRL` `OW_GARROTE` | 生物（需求 440，OW_GOLEM＝1 才有自己动的）：字串 OW_AUTO_BREATH（fork_breath 的 Label）＝战斗中目标在射程里就自己喷（受那一行的冷却管）；整数 OW_BERSERK＝1：战斗中每 6 秒狂暴机率加 1%（OW_BERSERK_PCT，引擎写），掷中后写 OW_BERSERKING＝1，之后攻击离它最近的生物，友军也打，没有办法恢复；整数 OW_ROPE_WHIRL＝1：每 1d4 轮，10 尺内有敌人就对每个敌人挥击一次；整数 OW_GARROTE（强韧 DC）：它擒抱的对手，擒抱伤害检定赢 10 以上，活物强韧失败眩晕 1 轮 |
 | `OW_SLA_DC_FIXED` | 生物整数（需求 440，只 PnP）：大于 0＝它所有类法术能力的豁免 DC 就是这个数（蛛网魔像的蛛网 DC 13） |
 | `OW_NO_NATURAL` `OW_NO_BREATH` `OW_NO_FLY` | 生物整数（需求 446，只 PnP；`fork_form` 的 Specials 写 `OW_NO_NATURAL;OW_NO_BREATH;OW_NO_FLY`，形态结束时引擎自己清掉）：1＝不用自己的天生武器（生物武器栏的爪、咬等；形态自己 Natural 栏给的不受影响）、不能喷吐（喷吐函数回 −4）、不能飞（高度算 0，原来的飞行高度变量不动，恢复后继续飞）。真龙变成人形或动物形时用：属性值与生命值是 keep 模式本来就留着的 |
+| `OW_CLOUD_WALK` | 生物整数（需求 446 补，只 PnP；类 `ForkCloudWalk`）：1＝踩着云雾走。在云雾类区域效果里不算“在里面”，也站得上去（见版本表 53）。vfx_persistent.2da 选填栏 Cloud 标哪些行是云雾。可用 `fork_form` 的 Specials 写。 |
 | `OW_HIT_ABILITY` `OW_PRISM_TOUCH` `OW_BLIND_AURA` | 生物（需求 440，只 PnP）：字串 OW_HIT_ABILITY，如 `Cha:1d6:Will:16`（属性、骰子或数字、豁免、DC）＝它的近战伤害命中后，被打的生物（不是亡灵、构装）豁免失败受那个属性伤害（深黯魔像的悲哀之触；毒素咬用 `Str:1d6:Fort:15`，每一击都算，不分咬或爪）。整数 OW_PRISM_TOUCH（豁免 DC）＝虹光之触：它命中的、或徒手打中它的生物，d8 随机一色：红火 5d6、橙酸 5d6、黄电 5d6、绿 10d6（强韧减半）、蓝冷 5d6、靛永久困惑（意志无效）、紫音波 5d6、白力场 5d6。字串 OW_BLIND_AURA，如 `20:8:2d4`（尺：生命骰上限：轮数）＝OW_GOLEM＝1 的它，这范围内生命骰不高于上限的生物靠近时失明那么久，不能豁免，每次靠近一回（虹光躯体）。吞噬用现成的 OW_SWALLOW，绝望音波用现成的 fork_aura（给魔像一个专长、AoE 脚本给 −2）。引擎没做：泥土魔像喷吐留下的油腻、吞噬的窒息 |
 | `OW_ZONES` `OW_ZONE_NEXT` | 区域：圈（需求 430，`ZoneCreate`）。`OW_ZONES` 字符串，用 `;` 隔开，每个圈 `编号,x,y,半径,开,标签,起始半径,起始游戏小时,每天长,长到,到顶后每天长`（米；开＝1 表示边界打开；标签里的 `,` `;` `%` 转义成 `%2C` `%3B` `%25`；起始半径 >0 才在长大）；`OW_ZONE_NEXT` 整数，下一个圈编号用到哪（编号不重用）。引擎写，不要直接改；读不懂的条目当作没有 |
 | `OW_ZONE_TURN` `OW_ZONE_NO_UNDEAD` | 圈整数（用 `ZoneSetInt`，需求 432 第 6 项，只 PnP）：`OW_ZONE_TURN`＝站在圈里的转死灵者的检定修正（圣化 Hallow ＋4、亵渎 Desecrate −4，多圈取最大正值加最小负值）；转死灵与命令死灵（驱散检定里算的「斥退」方向）取相反数；与原有的 `HallowTurn` 生物变量相加。`OW_ZONE_NO_UNDEAD`＝1：引擎不读，只给 P 的造死灵脚本用 `ZoneMark` 问「不死不能在此转化」 |
