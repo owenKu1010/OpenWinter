@@ -270,6 +270,55 @@ public partial class Main
             GetTree().Quit();
             return;
         }
+        if (_args.TryGetValue("nwsync-module", out var nwsyncModule))
+        {
+            // New Game's NWSync library: the module found, downloaded, made, then started (--nwsync-pack, --nwsync-dm tick the boxes).
+            menu.Open("new");
+            await Wait(2.0);
+            if (menu.Screen is UI.FrontEnd.ModuleBrowser browser)
+            {
+                for (int i = 0; i < 600 && !browser.NwSyncListed; i++) await Wait(0.1);
+                await Wait(0.5);
+                bool found = await browser.NwSyncShow(nwsyncModule);
+                GD.Print($"[verify] nwsync listed={browser.NwSyncListed} found={found}");
+                await Wait(2.0);
+                await Shot(dir, "70_nwsync_library");
+                if (found && !_args.ContainsKey("nwsync-look"))
+                {
+                    if (browser.NwSyncPending)
+                    {
+                    browser.PressPlay();
+                    await Wait(8.0);
+                    await Shot(dir, "71_nwsync_downloading");
+                    }
+                    var started = System.Diagnostics.Stopwatch.StartNew();
+                    while (UI.FrontEnd.ModuleBrowser.NwSyncDownloading && started.Elapsed.TotalMinutes < 40) await Wait(1.0);
+                    GD.Print($"[verify] nwsync download {started.Elapsed.TotalSeconds:0}s problem={UI.FrontEnd.ModuleBrowser.NwSyncProblem ?? "none"}");
+                    await Wait(3.0);
+                    await Shot(dir, "72_nwsync_downloaded");
+                    var boxes = browser.FindChildren("*", "CheckBox", true, false).OfType<CheckBox>().ToList();
+                    boxes.First(b => b.Text == "Use the class and race expansion pack").ButtonPressed = _args.ContainsKey("nwsync-pack");
+                    if (boxes.FirstOrDefault(b => b.Text.StartsWith("Start as Dungeon Master")) is { } dm) dm.ButtonPressed = _args.ContainsKey("nwsync-dm");
+                    await Wait(0.5);
+                    await Shot(dir, "73_nwsync_ticked");
+                    browser.PressPlay();
+                    await Wait(0.5);
+                    for (int i = 0; i < 6000 && IsInstanceValid(browser) && browser.PlayBusy; i++) await Wait(0.1);
+                    await Wait(0.5);
+                    if (IsInstanceValid(browser) && _session == null)
+                    {
+                        await Shot(dir, "74_nwsync_notice");
+                        browser.PressPlay();
+                    }
+                    for (int i = 0; i < 3000 && (_session == null || _loading.Showing); i++) await Wait(0.1);
+                    GD.Print($"[verify] nwsync session={_session != null} module={_session?.ModuleName}");
+                    await Wait(3.0);
+                    await Shot(dir, "75_nwsync_started");
+                }
+            }
+            GetTree().Quit();
+            return;
+        }
         if (_args.TryGetValue("pack-module", out var packModule))
         {
             // New Game with the expansion pack box ticked: the list, the pack edition made, the game it starts.

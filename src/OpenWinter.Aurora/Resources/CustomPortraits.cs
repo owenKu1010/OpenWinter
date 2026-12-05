@@ -2,7 +2,7 @@ namespace OpenWinter.Aurora.Resources;
 
 /// <summary>
 /// Portraits that are not rows of portraits.2da: picture files in the user's portraits folder and in the
-/// <c>portraits</c> folder of each subscribed Steam Workshop item. A portrait's resref is its file name without
+/// <c>portraits</c> folder of each subscribed Steam Workshop item, and the po_ pictures of NWN:EE's NWSync cache. A portrait's resref is its file name without
 /// the size letter (h, l, m, s, t) and extension, as the original names them (po_f_ae1_m.tga is po_f_ae1_).
 /// </summary>
 public static class CustomPortraits
@@ -29,6 +29,8 @@ public static class CustomPortraits
             foreach (var file in files)
                 if (ResRef(Path.GetFileName(file)) is { } r) found.Add(r);
         }
+        // And those of the NWSync content NWN:EE has downloaded.
+        found.UnionWith(NwSync.Portraits(paths));
         return found.ToList();
     }
 
