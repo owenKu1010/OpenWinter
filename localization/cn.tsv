@@ -5861,3 +5861,5 @@ Epic	史诗
 , {0} rounds left	，剩 {0} 轮
 , {0} min left	，剩 {0} 分钟
 Not allowed for this character	这个角色不能选
+Leadership companions	统御：多带队友
+On: a player with the Leadership feat may bring one cohort and followers, as many and of the level the book's Leadership table gives for character level plus Charisma modifier (at most six in all unless the module says otherwise). Followers fight but gain no experience. Off: the module's own limit on companions.	开：拥有统御专长的玩家可以带一名部属和若干追随者，人数与等级照原书统御表（按人物等级加魅力调整；模块没另外规定时最多共六人）。追随者会参战，但不获得经验。关：照模块自己的队友上限。
