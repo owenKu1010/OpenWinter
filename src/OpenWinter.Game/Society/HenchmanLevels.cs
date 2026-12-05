@@ -15,7 +15,7 @@ public static class HenchmanLevels
     /// <summary>Returns the creature's new total level, or 0 on failure.</summary>
     public static int LevelUp(World world, Creature c, int cls, bool readyAllSpells, int package)
     {
-        if (c.IsDestroyed) return 0;
+        if (c.IsDestroyed || Rules.ForkLeadership.NoLevels(world, c)) return 0;   // a follower gains no levels (request 434)
         // NWNX_ON_LEVEL_UP_AUTOMATIC around the attempt, whether or not a level is gained (nwnx_events_creature).
         var ev = Nwnx.NwnxEvent.Begin(world, "NWNX_ON_LEVEL_UP_AUTOMATIC", c);
         ev?.Before();

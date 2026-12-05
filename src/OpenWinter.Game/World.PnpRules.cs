@@ -52,6 +52,16 @@ public enum PnpRule
     FormGearRuin = 59,
     /// <summary>Not a book rule (W011): a player's carrying capacity counts a share of each henchman's (<see cref="Rules.ForkPartyCarry"/>). Off unless chosen.</summary>
     PartyCarry = 60,
+    /// <summary>
+    /// A player with the Leadership feat may bring a cohort and followers by the leadership table (<see cref="Rules.ForkLeadership"/>; request 434).
+    /// Off unless chosen: its bit in <see cref="World.PnpOff2Variable"/> is set to play it (<see cref="World.PnpOptIn"/>).
+    /// </summary>
+    PartyLeadership = 61,
+    /// <summary>
+    /// The fast of the kobold's Dragon Rite and Greater Dragon Rite shrinks from 9 days (3 in a warm place) to 1 game hour (<see cref="Rules.ForkKoboldRite"/>; request 436).
+    /// Off unless chosen: its bit in <see cref="World.PnpOff2Variable"/> is set to play it (<see cref="World.PnpOptIn"/>). 62: 60 and 61 are PartyCarry and PartyLeadership on other lines.
+    /// </summary>
+    KoboldRiteFast = 62,
 }
 
 public sealed partial class World
@@ -107,7 +117,7 @@ public sealed partial class World
     /// A rule that is left out unless chosen: its bit says it is played, the other way round from the rest, so that a
     /// module or a save that never heard of it leaves it out.
     /// </summary>
-    public static bool PnpOptIn(PnpRule rule) => rule is PnpRule.ComponentPouch or PnpRule.PartyCarry;
+    public static bool PnpOptIn(PnpRule rule) => rule is PnpRule.ComponentPouch or PnpRule.PartyCarry or PnpRule.PartyLeadership or PnpRule.KoboldRiteFast;
 
     /// <summary>Whether the two words of bits leave that rule out; a number out of range is never left out.</summary>
     public static bool PnpLeftOut(int off, int off2, PnpRule rule) => PnpOptIn(rule) != ((int)rule switch

@@ -203,6 +203,21 @@ int OW_MoveAttack(object oAttacker, object oTarget, location lBefore, location l
 // Flyby Attack (request 427): a flying creature with the feat (or local OW_FLYBY) moves, makes one attack at any point of the move, moves
 // on, over its fly speed; the foe keeps its attack of opportunity. 1 queued, 0 classic, -1 no target, -2 can't attack, -3 not flying, -4 no feat.
 int OW_FlybyAttack(object oAttacker, object oTarget, location lBefore, location lAfter);
+// Joins two areas edge to edge (request 167): sides 0 north, 1 east, 2 south, 3 west; a creature walking up to the edge steps out of the other area's
+// edge, at x (or y) + fOffset along it. Both ends are saved with the areas. 1 linked, 0 can't, 2 not an area. OW_AreaUnlink takes it away (1 gone, 0 none).
+int OW_AreaLink(object oArea, int nSide, object oOther, int nOtherSide, float fOffset = 0.0);
+int OW_AreaUnlink(object oArea, int nSide);
+// Contact (request 432, ApiLevel 29): 0 when Protection from Evil (OW_WARD_SUMMONED) or a magic circle / Hallow ward (OW_AddWard, summoned-only)
+// keeps oAttacker's natural weapons and hands off oDefender (a summoned or OW_CONJURED creature of the warded alignment); else 1.
+int OW_CanTouch(object oAttacker, object oDefender);
+// Takes nLevels levels away for good (recorded, OW_RestoreLostLevel gives them back). Returns the levels lost, -1 when a 1st-level creature lost 2 Con instead.
+int OW_LoseLevel(object oCreature, int nLevels = 1);
+// Whole game days since oCreature died; -1 when alive.
+int OW_DeadSince(object oCreature);
+// Each prepared spell still ready, and each use left of a spontaneous caster, is lost with nPercent chance (a rest gives them back). Returns how many.
+int OW_SpellLoss(object oCreature, int nPercent = 50);
+// Raise Dead hit points: sets oCreature's hit points to its Hit Dice (at least 1, at most its maximum) and returns them; 0 dead, -1 classic rules.
+int OW_RaisedHitPoints(object oCreature);
 
 // Throws the melee weapon in oThrower's main hand at oTarget (PHB p.113: 10-foot range increment, five of them, -4 unless
 // the weapon has the local int OW_THROWING 1). It lands by the target unless it has OW_RETURNING 1. Tabletop rules only.
@@ -1769,6 +1784,36 @@ int OW_CanDivine(object oDiviner, object oTarget, int nCasterLevel = 0, object o
     return NWNXPopInt();
 }
 
+// 接口 432 item 2: wards oObject (creature, item, door, placeable, or an area: everything standing in it is warded too) against
+// divination for nSeconds (below 0: for good, 0: takes the ward off). A Divination spell cast at a warded thing fails outright
+// (Mind Blank, Sequester, Private Sanctum), OW_CanDivine says 0, See Invisibility and True Seeing do not show a warded creature.
+// Its own divinations still work. Returns 1 done, 0 no such object, -5 classic rules (tabletop rules only).
+int OW_SetDivinationWard(object oObject, int nSeconds = -1)
+{
+    NWNXPushObject(oObject);
+    NWNXPushInt(nSeconds);
+    NWNXCall("NWNX_OpenWinter", "DivinationWard");
+    return NWNXPopInt();
+}
+
+// 1 when oObject is warded against divination: its own ward, or that of the area it stands in (tabletop rules only).
+int OW_IsDivinationWarded(object oObject)
+{
+    NWNXPushObject(oObject);
+    NWNXCall("NWNX_OpenWinter", "DivinationWarded");
+    return NWNXPopInt();
+}
+
+// 接口 432 item 3 (Mordenkainen's Disjunction): takes every item property off oItem for good (the temporary ones too); the base item and
+// its look stay, so it is a mundane item now. Returns how many were taken off. The spell script rolls the Will save, the artifact exception
+// and the Antimagic area itself. Both rule sets.
+int OW_StripItemMagic(object oItem)
+{
+    NWNXPushObject(oItem);
+    NWNXCall("NWNX_OpenWinter", "StripItemMagic");
+    return NWNXPopInt();
+}
+
 // Wild empathy (tabletop rules): d20 + druid/ranger/fork_wildempathy levels + Charisma on the attitude table, for an
 // animal (a beast or magical beast of Intelligence 1-2 at -4). bRushed: a full-round action at -10 instead of a minute.
 // Returns the new attitude (1 hostile, 2 unfriendly, 3 indifferent, 4 friendly, 5 helpful; also kept in the target's
@@ -2009,6 +2054,15 @@ effect OW_ShapeAreaOfEffect(effect eAoE, int nShape, float fSize, float fWidth =
     NWNXCall("NWNX_OpenWinter", "ShapeAreaOfEffect");
     if (NWNXPopInt() != OW_YES) return eAoE;
     return NWNXPopEffect();
+}
+
+// 接口 432 item 4: a circular EffectAreaOfEffect of any radius (OW_ShapeAreaOfEffect with the circle): Storm of Vengeance's cloud is
+// 360 ft. = 109.728 m. Metres. To stop ranged weapon attacks across it (the storm: no ranged attacks under it), set the int
+// OW_WIND_ZONE to -1 on the area of effect object once it exists (GetAreaOfEffectObject... the object the effect made): a shot
+// whose line crosses it misses (接口 327). Not in the classic rules, nor on an old engine: eAoE comes back as it was.
+effect OW_AreaOfEffectRadius(effect eAoE, float fRadiusMeters)
+{
+    return OW_ShapeAreaOfEffect(eAoE, 1, fRadiusMeters);
 }
 
 // ---------------------------------------------------------------- hidden areas of effect (ApiLevel 8)
@@ -4102,6 +4156,63 @@ int OW_MoveAttack(object oAttacker, object oTarget, location lBefore, location l
     return NWNXPopInt();
 }
 
+int OW_CanTouch(object oAttacker, object oDefender)
+{
+    NWNXPushObject(oAttacker);
+    NWNXPushObject(oDefender);
+    NWNXCall("NWNX_OpenWinter", "CanTouch");
+    return NWNXPopInt();
+}
+
+int OW_LoseLevel(object oCreature, int nLevels = 1)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nLevels);
+    NWNXCall("NWNX_OpenWinter", "LoseLevel");
+    return NWNXPopInt();
+}
+
+int OW_DeadSince(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "DeadSince");
+    return NWNXPopInt();
+}
+
+int OW_RaisedHitPoints(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "RaisedHitPoints");
+    return NWNXPopInt();
+}
+
+int OW_SpellLoss(object oCreature, int nPercent = 50)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nPercent);
+    NWNXCall("NWNX_OpenWinter", "SpellLoss");
+    return NWNXPopInt();
+}
+
+int OW_AreaLink(object oArea, int nSide, object oOther, int nOtherSide, float fOffset = 0.0)
+{
+    NWNXPushObject(oArea);
+    NWNXPushInt(nSide);
+    NWNXPushObject(oOther);
+    NWNXPushInt(nOtherSide);
+    NWNXPushFloat(fOffset);
+    NWNXCall("NWNX_OpenWinter", "AreaLink");
+    return NWNXPopInt();
+}
+
+int OW_AreaUnlink(object oArea, int nSide)
+{
+    NWNXPushObject(oArea);
+    NWNXPushInt(nSide);
+    NWNXCall("NWNX_OpenWinter", "AreaUnlink");
+    return NWNXPopInt();
+}
+
 int OW_FlybyAttack(object oAttacker, object oTarget, location lBefore, location lAfter)
 {
     NWNXPushObject(oAttacker);
@@ -5551,6 +5662,16 @@ object OW_VortexHolder(object oCreature)
     NWNXPushObject(oCreature);
     NWNXCall("NWNX_OpenWinter", "VortexHolder");
     return NWNXPopObject();
+}
+
+// 接口 432. The sum of the highest positive and the lowest negative value of the zone variable sName among the zones oObject stands in
+// (0 when none): sName "OW_ZONE_TURN" is the turning modifier (Hallow +4, Desecrate -4), "OW_ZONE_NO_UNDEAD" = 1 forbids creating undead.
+int OW_ZoneMark(object oObject, string sName)
+{
+    NWNXPushObject(oObject);
+    NWNXPushString(sName);
+    NWNXCall("NWNX_OpenWinter", "ZoneMark");
+    return NWNXPopInt();
 }
 
 // 接口 409. oCreature crushes ("crush") or sweeps its tail ("sweep"), if fork_bigattack.2da gives it that: every enemy within

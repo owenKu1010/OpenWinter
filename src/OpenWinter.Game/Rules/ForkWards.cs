@@ -62,7 +62,7 @@ public static class ForkWards
             if (c == owner || c.IsDead || c.Master == owner.Id) return false;
             if (Race >= 0 && c.Race != Race) return false;
             if (MaxHD > 0 && c.TotalLevel >= MaxHD) return false;
-            if (SummonedOnly && c.AssociateType != AssociateService.Summoned) return false;
+            if (SummonedOnly && !Combat.CombatSystem.Conjured(c)) return false;
             return Align switch
             {
                 Evil => c.GoodEvil <= 30,
@@ -149,6 +149,19 @@ public static class ForkWards
                     return owner;
         }
         return null;
+    }
+
+    /// <summary>Whether a ward keeps <paramref name="attacker"/> from touching <paramref name="defender"/> (request 432): the defender stands in a circle that bars the attacker, wherever the attacker is. PnP only.</summary>
+    public static bool BlocksContact(World w, Creature attacker, Creature defender)
+    {
+        if (defender.Area == null || attacker.Area != defender.Area || !Combat.ForkClassRules.Pnp(w)) return false;
+        foreach (var owner in Owners(w))
+        {
+            if (owner.Area != defender.Area || owner is Creature { IsDead: true }) continue;
+            foreach (string tag in Tags(owner))
+                if (Get(owner, tag) is { SummonedOnly: true } ward && ward.Holds(owner, defender.Position) && ward.Bars(owner, attacker)) return true;
+        }
+        return false;
     }
 
     /// <summary>Once a second: barred creatures newly inside a ward get its event and script.</summary>
