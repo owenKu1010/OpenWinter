@@ -140,6 +140,8 @@ public partial class Main : Node3D
             (Views.StaticObjectView.StaticLightRange, Views.StaticObjectView.StaticLightAttenuation, Views.StaticObjectView.StaticLightEnergy) = (v[0], v[1], v[2]);
         }
         UI.Kit.Palette.FontScale = Settings.Current.Interface.FontScale;   // the theme takes its sizes from it
+        // NWSync content OpenWinter downloads (New Game's module library) is kept here; NWN:EE's own cache is read too.
+        OpenWinter.Aurora.Resources.NwSync.OwnFolder = ProjectSettings.GlobalizePath("user://nwsync");
         void PlayerContent(Preferences.GameSettings s) =>
             ResMan.UsePlayerContent(s.Gameplay.Workshop, s.Gameplay.PatchHaks);
         PlayerContent(Settings.Current);
@@ -1068,7 +1070,11 @@ public partial class Main : Node3D
         if (gen.Portraits.Count > 2) gen.SetPortrait(gen.Portraits[2].Id);
         await Wait(0.5);
         await Shot(dir, "03_portrait");
-        if (gen.ShowCustomPortraits()) { await Wait(1.5); await Shot(dir, "03b_portrait_custom"); }
+        if (gen.ShowCustomPortraits())
+        {
+            await Wait(1.5); await Shot(dir, "03b_portrait_custom");
+            gen.TurnCustomPortraits(3); await Wait(1.5); await Shot(dir, "03c_portrait_custom_page4");
+        }
         gen.GoTo(UI.CharGen.CharGenWindow.Step.Class);
         gen.SetClass(10);
         await Wait(0.6);

@@ -148,6 +148,10 @@ public static class FrontEndContent
         public string? DisplayTitle, DisplayDesc, IconName;
         /// <summary>封面图（绝对路径，来自官方 repository.json 的 assets）。</summary>
         public string? CoverPath;
+        /// <summary>An entry of the NWSync library: its repository, manifest and version label (Path is empty until its module file is made).</summary>
+        public string? NwSyncRepo, NwSyncManifest, NwSyncVersion, NwSyncName;
+        /// <summary>A library entry played from the Chinese patch's translated copy.</summary>
+        public bool NwSyncChinese;
         public string Title => DisplayTitle ?? (Name.Length > 0 ? Name : FileName);
     }
 
@@ -297,7 +301,9 @@ public static class FrontEndContent
             m.Name = Kit.NwnText.Strip(ifo.GetLocString("Mod_Name").Resolve(talk)).Trim();
             m.Description = Kit.NwnText.Strip(ifo.GetLocString("Mod_Description").Resolve(talk)).Trim();
             m.Haks = ResMan.ModuleHaks(ifo).ToList();
-            m.MissingHaks = m.Haks.Where(h => !File.Exists(paths.Hak(h))).ToList();
+            // A module made from an NWSync download has its haks in the manifest ("nwsync:<sha1>").
+            bool synced = m.Haks.Select(OpenWinter.Aurora.Resources.NwSync.ManifestOfHak).OfType<string>().ToList() is { Count: > 0 } manifests && manifests.All(x => OpenWinter.Aurora.Resources.NwSync.Has(paths, x));
+            m.MissingHaks = synced ? new() : m.Haks.Where(h => !File.Exists(paths.Hak(h))).ToList();
             m.EntryArea = ifo.GetString("Mod_Entry_Area");
             m.AreaCount = ifo.GetList("Mod_Area_list").Count;
             m.MinVersion = ifo.GetString("Mod_MinGameVer");

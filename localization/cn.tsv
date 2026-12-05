@@ -7063,3 +7063,28 @@ Verbal component	言语成分
 Somatic component	姿势成分
 Remind me again	重新开启缺材料提醒
 Show the missing-components card again when a spell is held back for want of its components.	法术因缺材料施放失败时，再次显示提醒小窗。
+First page	第一页
+Previous page	上一页
+Next page	下一页
+Last page	最后一页
+Go to page	跳到第几页
+NWSync module library	NWSync 模组库
+Reading {0}…	正在读取 {0}…
+{0} could not be read: {1}	读不到 {0}：{1}
+Single modules	单独模组
+Downloaded earlier	以前下载的
+Add an NWSync repository address	添加 NWSync 仓库地址
+Author: {0}	作者：{0}
+{0} to download (at most)	最多需下载 {0}
+Stop downloading	停止下载
+Download	下载
+Not downloaded yet. Download fetches it from the NWSync repository; files already on this computer are not fetched again.	尚未下载。点“下载”从 NWSync 仓库取得；电脑上已有的文件不会重复下载。
+This NWSync content has no module in it: it can't be played on its own.	这份 NWSync 内容里没有模组，不能单独游玩。
+Download stopped. Download again to go on from where it stopped.	下载已停止。再点“下载”会从停下的地方继续。
+Download failed: {0}	下载失败：{0}
+Making the module file…	正在生成模组文件…
+Reading the manifest…	正在读取文件清单…
+Downloading: {0} of {1} files, {2} / {3}	下载中：{0} / {1} 个文件，{2} / {3}
+NWSync · not downloaded	NWSync · 未下载
+NWSync · downloaded	NWSync · 已下载
+NWSync · Chinese version on this computer	NWSync · 本地中文版

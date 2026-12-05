@@ -488,6 +488,8 @@ public sealed class GameplaySettings
     public bool Workshop { get; set; } = true;
     /// <summary>Read the patch haks of the user folder's userpatch.ini.</summary>
     public bool PatchHaks { get; set; } = true;
+    /// <summary>The NWSync repositories New Game's module library lists (PRC Presents by default; more are added there).</summary>
+    public List<string> NwSyncRepositories { get; set; } = [OpenWinter.Aurora.Resources.NwSyncRepository.Default];
     /// <summary>
     /// 开卡属性规则：0 = NWN 经典 30 buy（默认）、1 = 掷骰（4d6 去最低，自行分配）、
     /// 2 = 28 buy、3 = 32 buy。见「选项 → 游戏玩法 → DND3R 规则集」。

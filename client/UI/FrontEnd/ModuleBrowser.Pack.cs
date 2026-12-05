@@ -15,8 +15,11 @@ public partial class ModuleBrowser
     /// <summary>Show the box: only a list that starts games has it.</summary>
     public bool OfferPack;
 
-    /// <summary>The box stays as the player left it while the game runs.</summary>
-    static bool _packWanted;
+    /// <summary>
+    /// The box stays as the player left it while the game runs; ticked to begin with, for every module, the original
+    /// campaign and the NWSync library's included (the user, 12-05: "讓種族職業擴充包預設是打勾吧 原版也是 全部都預設打勾").
+    /// </summary>
+    static bool _packWanted = true;
 
     CheckBox? _packBox, _dmBox;
     bool _making;
@@ -51,6 +54,7 @@ public partial class ModuleBrowser
     async void Launch(FrontEndContent.ModuleInfo m)
     {
         if (_making) return;
+        if (NwSyncLaunch(m)) return;
         if (_packBox is not { ButtonPressed: true }) { Play?.Invoke(m); return; }
         if (System.IO.Directory.Exists(m.Path))
         {
