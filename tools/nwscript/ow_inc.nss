@@ -6120,3 +6120,25 @@ int OW_ChooseCastShiftClass(object oCreature, int nClass)
     NWNXCall("NWNX_OpenWinter", "ChooseCastShiftClass");
     return NWNXPopInt();
 }
+
+// Request 457: the Message spell's whisper link (3.5 PHB p.253). Links oCaster and oTarget for fSeconds: while it lasts a line
+// either whispers goes to those linked to it and to nobody else. nMax is the most oCaster may have linked (its caster level).
+// Returns 1 linked, 4 it was linked already (time starts over), 2 oCaster has nMax linked, 3 a bad argument, 5 classic rules
+// (the spell then does nothing). ApiLevel 68.
+int OW_MessageLink(object oCaster, object oTarget, float fSeconds, int nMax)
+{
+    NWNXPushObject(oCaster);
+    NWNXPushObject(oTarget);
+    NWNXPushFloat(fSeconds);
+    NWNXPushInt(nMax);
+    NWNXCall("NWNX_OpenWinter", "MessageLink");
+    return NWNXPopInt();
+}
+
+// How many creatures oCaster is linked to by Message now (links that ran out are let go). ApiLevel 68.
+int OW_MessageLinked(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "MessageLinked");
+    return NWNXPopInt();
+}

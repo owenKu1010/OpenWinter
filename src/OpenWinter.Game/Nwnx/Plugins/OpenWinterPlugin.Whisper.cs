@@ -25,3 +25,25 @@ public static partial class OpenWinterPlugin
         n.Push(1);
     }
 }
+
+public static partial class OpenWinterPlugin
+{
+    /// <summary>
+    /// MessageLink (push the caster, the target, the seconds and the most it may have linked; pops 1 linked, 4 the time started over,
+    /// 2 it has that many already, 3 a bad argument, 5 classic rules): the Message spell (request 457). While it lasts a line the
+    /// caster whispers goes to those linked and to nobody else, and theirs back to the caster.
+    /// </summary>
+    [NwnxFunc("OpenWinter", "MessageLink")]
+    static void MessageLink(NwnxCall n)
+    {
+        int max = n.PopInt();
+        float seconds = n.PopFloat();
+        var target = n.PopObject<Creature>();
+        var caster = n.PopObject<Creature>();
+        n.Push(caster == null || target == null ? Rules.ForkMessageLink.Bad : Rules.ForkMessageLink.Link(n.World, caster, target, seconds, max));
+    }
+
+    /// <summary>MessageLinked (push the creature; pops how many it is linked to now).</summary>
+    [NwnxFunc("OpenWinter", "MessageLinked")]
+    static void MessageLinked(NwnxCall n) => n.Push(n.PopObject<Creature>() is { } c ? Rules.ForkMessageLink.Linked(n.World, c).Count : 0);
+}

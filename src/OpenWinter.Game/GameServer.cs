@@ -469,6 +469,7 @@ public sealed partial class GameServer : IWorldOutput
         var channel = ctx.Int("ChatVolume") switch { 1 => ChatChannel.Whisper, 2 => ChatChannel.Shout, 5 => ChatChannel.Party, 6 => ChatChannel.Tell, 4 => ChatChannel.Dm, _ => ChatChannel.Talk };
         // Players' tells carry no addressee in OpenWinter's chat protocol, so the chat script's GetTarget is OBJECT_INVALID.
         if (Nwnx.Plugins.ChatPlugin.Intercept(World, Nwnx.Plugins.ChatPlugin.Channel(ctx.Int("ChatVolume"), s.IsDM), text, pc)) return;
+        if (channel == ChatChannel.Whisper && !s.IsDM && Rules.ForkMessageLink.Relay(World, pc, text)) return;   // 接口 457: the Message spell's link
         if (channel is ChatChannel.Talk or ChatChannel.Whisper or ChatChannel.Shout && !s.IsDM && Progression.ForkSpeech.Language(World, pc, chat.Language) is >= 0 and var language)
         {
             // Spoken aloud in a language (fork languages): each listener gets the words or foreign ones.
