@@ -888,6 +888,10 @@ public partial class CharGenWindow : UiTheme.Window
         {
             var card = SelectCard.Create(c.Name, UiLanguage.F("d{0} hit die  ·  {1} + INT skill points", c.Int("hitDie"), c.Int("skillPoints")), ChargenModel.Icon(Session.Content, c.Icon), 38);
             card.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            // Every card the same size: a long name or many tags must not widen its column or its row (the name is trimmed, the tooltip has it whole).
+            card.TitleLabel.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+            card.TooltipText = c.Name;
+            card.CustomMinimumSize = new Vector2(0, 66);
             if (Chip.Restored(c.Int("restored")) is { } restoredTag) card.Trailing.AddChild(restoredTag);
             if (c.Bool("caster")) card.Trailing.AddChild(Chip.Create("Spells", Palette.Magic));
             card.Trailing.AddChild(FavoriteStar(c.Id));
