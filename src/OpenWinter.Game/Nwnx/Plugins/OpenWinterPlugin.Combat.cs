@@ -177,6 +177,19 @@ public static partial class OpenWinterPlugin
             : CombatSystem.MoveAttackNoTarget);
     }
 
+    /// <summary>FlybyAttack (push the attacker, the target, the location to go to first, the location to go to after, either with an invalid area to skip it; pops 1 queued, 0 classic, -1 no target, -2 can't attack, -3 not flying, -4 no Flyby Attack). Request 427.</summary>
+    [NwnxFunc("OpenWinter", "FlybyAttack")]
+    static void FlybyAttack(NwnxCall n)
+    {
+        var after = n.PopLocation();
+        var before = n.PopLocation();
+        var target = n.PopObject<Creature>();
+        Vector3? Point(Location l) => l.Area == GameObject.InvalidId || n.World.Get(l.Area) == null ? null : l.Position;
+        n.Push(n.PopObject<Creature>() is { } c
+            ? n.World.System<CombatSystem>().FlybyAttack(c, target, Point(before), Point(after))
+            : CombatSystem.MoveAttackNoTarget);
+    }
+
     /// <summary>SpendAction (push the creature, the TurnEconomy cost 1-6; pops 1 spent, 0 not there).</summary>
     [NwnxFunc("OpenWinter", "SpendAction")]
     static void SpendAction(NwnxCall n)

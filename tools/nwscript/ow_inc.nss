@@ -197,6 +197,9 @@ int OW_Volley(object oShooter, object oTarget1, int nArrows = 2, int bSeparate =
 // out of oTarget's reach draws no attack of opportunity from it. Pass GetLocation(OBJECT_INVALID) to skip a leg.
 // 1 queued, 0 classic rules, -1 no target, -2 can't attack.
 int OW_MoveAttack(object oAttacker, object oTarget, location lBefore, location lAfter);
+// Flyby Attack (request 427): a flying creature with the feat (or local OW_FLYBY) moves, makes one attack at any point of the move, moves
+// on, over its fly speed; the foe keeps its attack of opportunity. 1 queued, 0 classic, -1 no target, -2 can't attack, -3 not flying, -4 no feat.
+int OW_FlybyAttack(object oAttacker, object oTarget, location lBefore, location lAfter);
 
 // Throws the melee weapon in oThrower's main hand at oTarget (PHB p.113: 10-foot range increment, five of them, -4 unless
 // the weapon has the local int OW_THROWING 1). It lands by the target unless it has OW_RETURNING 1. Tabletop rules only.
@@ -4083,6 +4086,16 @@ int OW_MoveAttack(object oAttacker, object oTarget, location lBefore, location l
     NWNXPushLocation(lBefore);
     NWNXPushLocation(lAfter);
     NWNXCall("NWNX_OpenWinter", "MoveAttack");
+    return NWNXPopInt();
+}
+
+int OW_FlybyAttack(object oAttacker, object oTarget, location lBefore, location lAfter)
+{
+    NWNXPushObject(oAttacker);
+    NWNXPushObject(oTarget);
+    NWNXPushLocation(lBefore);
+    NWNXPushLocation(lAfter);
+    NWNXCall("NWNX_OpenWinter", "FlybyAttack");
     return NWNXPopInt();
 }
 
