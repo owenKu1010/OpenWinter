@@ -262,15 +262,15 @@ public static class SpellbookRequests
     public static IReadOnlyList<int> Preparable(World w, Creature c, int classIndex, int level, bool domainSlot = false)
     {
         var cc = c.Classes[classIndex];
-        if (domainSlot) return DomainSpells(w, cc, level).ToList();
+        if (domainSlot) return DomainSpells(w, c, cc, level).ToList();
         IEnumerable<int> spells = ProgressionRules.HasSpellbook(w, cc.Class) ? cc.KnownSpells[level] : CreatureRules.ClassSpellsFor(w, c, cc.Class, level, cc.School);
         return spells.Where(s => SpellTable.Exists(w, s)).Distinct().ToList();
     }
 
-    static IEnumerable<int> DomainSpells(World w, CreatureClass cc, int level)
+    static IEnumerable<int> DomainSpells(World w, Creature c, CreatureClass cc, int level)
     {
         if (level < 1) yield break;
-        foreach (var d in new[] { cc.Domain1, cc.Domain2 })
+        foreach (var d in new[] { cc.Domain1, cc.Domain2 }.Concat(Progression.ForkVariantEffects.ExtraDomains(w, c, cc.Class)))   // 416 (9) / 393: a variant's domain
             if (ForkDomainSpells.Spell(w, d, level) is int spell and >= 0 && SpellTable.Exists(w, spell))
                 yield return spell;
     }
@@ -795,7 +795,7 @@ public static class SpellbookRequests
                     if (true)
                     {
                         available.AddRange(Preparable(w, c, ci, level));
-                        foreach (var s in DomainSpells(w, cl, level)) if (!available.Contains(s)) available.Add(s);
+                        foreach (var s in DomainSpells(w, c, cl, level)) if (!available.Contains(s)) available.Add(s);
                     }
                     foreach (var s in available) used.Add(s);
                 }
