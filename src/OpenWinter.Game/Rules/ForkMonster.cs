@@ -85,6 +85,26 @@ public static class ForkMonster
             if (name.Length == 0 || ints.ContainsKey(name) || strings.ContainsKey(name)) continue;
             if (Number(value, out int n)) ints[name] = n; else strings[name] = value;
         }
+        TemplatesAndForm(w, c, table, row);
+    }
+
+    /// <summary>The creature's integer that says its row's Templates and Form were laid already (kept with the creature, so a load doesn't redo them).</summary>
+    public const string LaidLocal = "OW_MONSTER_TEMPLATED";
+
+    /// <summary>
+    /// Request 372: the row's Templates (fork_template labels, ";") are laid on the creature with <see cref="ForkTemplates.Apply"/>
+    /// (one it has already, or can't take for its race or type or beside another, is passed over), then its Form (a fork_form
+    /// label) is taken with <see cref="ForkForms.Shift"/> (empty: none; already in it: left). Once per creature.
+    /// </summary>
+    static void TemplatesAndForm(World w, Creature c, OpenWinter.Aurora.Formats.TwoDA table, int row)
+    {
+        string templates = table.Get(row, "Templates").Trim(), form = table.Get(row, "Form").Trim();
+        if ((templates.Length == 0 || templates == "****") && (form.Length == 0 || form == "****")) return;
+        if (c.Locals.Ints.ContainsKey(LaidLocal)) return;
+        c.Locals.Ints[LaidLocal] = 1;
+        foreach (string label in templates.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            if (label != "****") ForkTemplates.Apply(w, c, label);
+        if (form.Length > 0 && form != "****") ForkForms.Shift(w, c, form);
     }
 
     /// <summary>A 2DA whole number: decimal or 0x hex.</summary>

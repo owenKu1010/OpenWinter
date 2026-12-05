@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Godot;
+using OpenWinter.Client.Gameplay;
 using OpenWinter.Client.UI.Kit;
 
 namespace OpenWinter.Client.UI;
@@ -25,6 +26,9 @@ public partial class ClassPanelWindow : UiTheme.Window
         public Action? Press { get; init; }
         /// <summary>For an action row: a number for the feat's script (use-feat's "arg"; 0: none).</summary>
         public int Arg { get; init; }
+        /// <summary>The sub a quickbar slot dragged from the row keeps (-1: <see cref="Sub"/>).</summary>
+        public int DragSub { get; init; } = -1;
+        public bool NoDrag { get; init; }
     }
     public sealed record Group(string Id, string Title, Row[] Rows);
 
@@ -51,6 +55,8 @@ public partial class ClassPanelWindow : UiTheme.Window
     string _raw = "";
     double _serverTime, _elapsed;
     VBoxContainer _list = null!;
+    ScrollContainer _scroll = null!;
+    float _fitted;
     readonly List<(Label Label, double Until)> _timers = new();
 
     public static ClassPanelWindow Create()
@@ -60,10 +66,33 @@ public partial class ClassPanelWindow : UiTheme.Window
         w._list = Ui.VBox(Palette.Space2);
         w._list.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         scroll.AddChild(w._list);
+        w._scroll = scroll;
         w.Body.AddChild(scroll);
+        // Drag the bottom-right corner to resize; the －／＋ buttons draw the whole panel smaller or larger. Both are remembered.
+        w.MinSize = new Vector2(360, 240);
+        w.MaxSize = new Vector2(1200, 1400);
+        w.AddResizeHandle();
         w.Rebuild();
+        w.CallDeferred(MethodName.FitHeight);
         return w;
     }
+
+    /// <summary>
+    /// A panel that is shorter than the window shrinks the window to it (a class with one small block no longer sits in a tall empty
+    /// box). Only while the player has not resized it: it follows the size it set itself, or the default height.
+    /// </summary>
+    void FitHeight()
+    {
+        if (_scroll == null || !IsInsideTree()) return;
+        if (_fitted > 0 && Mathf.Abs(Size.Y - _fitted) > 1f) return;                 // the player resized it
+        if (_fitted == 0 && Mathf.Abs(Size.Y - 560) > 1f) return;                    // a saved size from the player
+        float chrome = Size.Y - _scroll.Size.Y;
+        float want = Math.Clamp(_list.GetCombinedMinimumSize().Y + chrome + 8, 240, 560);
+        if (Mathf.Abs(want - Size.Y) < 1f) { _fitted = Size.Y; return; }
+        ResizeTo(new Vector2(Size.X, want));
+        _fitted = want;
+    }
+
 
     public void Toggle()
     {
@@ -83,6 +112,7 @@ public partial class ClassPanelWindow : UiTheme.Window
         _raw = raw;
         _groups = Parse(gs);
         Rebuild();
+        CallDeferred(MethodName.FitHeight);
         Changed?.Invoke();
     }
 
@@ -116,6 +146,8 @@ public partial class ClassPanelWindow : UiTheme.Window
                         ? o.EnumerateArray().Select(x => x.ValueKind == JsonValueKind.Number ? x.GetUInt32() : 0u).ToArray() : [],
                     Target = r.TryGetProperty("target", out var tg) && tg.ValueKind == JsonValueKind.Number ? tg.GetUInt32() : 0,
                     Arg = I(r, "arg"),
+                    DragSub = I(r, "dragSub", -1),
+                    NoDrag = r.TryGetProperty("noDrag", out var nd) && nd.ValueKind == JsonValueKind.True,
                     At = r.TryGetProperty("at", out var at) && at.ValueKind == JsonValueKind.Array && at.GetArrayLength() == 3
                         ? at.EnumerateArray().Select(x => x.GetSingle()).ToArray() : [],
                 }).ToArray()
@@ -151,14 +183,60 @@ public partial class ClassPanelWindow : UiTheme.Window
         foreach (var child in _list.GetChildren()) { _list.RemoveChild(child); child.QueueFree(); }
         if (_groups.Length == 0 && _extra.Length == 0)
         {
-            _list.AddChild(Wrapped(UiLanguage.T("Your classes have nothing to show here."), Palette.TextMuted));
+            _list.AddChild(Wrapped(UiLanguage.T("Your classes have nothing to show here yet. A class panel appears as soon as you take a class that has one."), Palette.TextMuted));
             return;
         }
+        bool first = true;
         foreach (var g in Groups)
         {
-            _list.AddChild(Ui.Section(UiLanguage.T(g.Title)));
-            foreach (var row in g.Rows) _list.AddChild(Draw(row));
+            // Rows of one class sit close; a class from the next starts after a clear gap (spacing groups, not boxes).
+            if (!first) _list.AddChild(new Control { CustomMinimumSize = new Vector2(0, Palette.Space1), MouseFilter = MouseFilterEnum.Ignore });
+            first = false;
+            _list.AddChild(GroupHeader(UiLanguage.T(g.Title)));
+            if (g.Id == "class:lycanthrope" && LycanBlock(g) is { } lycan) _list.AddChild(lycan);
+            foreach (var row in g.Rows) if (!(g.Id == "class:lycanthrope" && LycanHidden(row))) _list.AddChild(Draw(row));
         }
+    }
+
+    // The lycanthrope's group draws its forms as medallions (LycanForms) instead of the form, moon and three button rows.
+    static readonly string[] LycanForm = ["Human form", "Hybrid form", "Animal form"];
+    static bool LycanHidden(Row r) => r.Label is "Form" or "Moon" or "Control Shape" or "Animal" || r.Label.StartsWith("Traits ") || (r.Kind == "action" && LycanForm.Contains(r.Label));
+
+    Control? LycanBlock(Group g)
+    {
+        var form = g.Rows.FirstOrDefault(r => r.Label == "Form"); var moon = g.Rows.FirstOrDefault(r => r.Label == "Moon");
+        if (form == null || moon == null) return null;
+        int current = Math.Max(0, Array.IndexOf(LycanForm, form.Value));
+        int phase = Math.Max(0, Array.IndexOf(MoonDial.PhaseNames, moon.Value));
+        var control = g.Rows.FirstOrDefault(r => r.Label == "Control Shape");
+        string?[] checks = new string?[3]; string?[] reasons = new string?[3]; Action?[] press = new Action?[3];
+        for (int i = 0; i < 3; i++)
+        {
+            var row = g.Rows.FirstOrDefault(r => r.Kind == "action" && r.Label == LycanForm[i]);
+            if (row == null) continue;
+            reasons[i] = row.Disabled;
+            press[i] = () => Use(row);
+        }
+        // The server sends the three numbers as the Control Shape row's args (hybrid, animal, human); none at all for a born lycanthrope.
+        if (control != null && control.Args.Length == 3)
+        {
+            (checks[0], checks[1], checks[2]) = ("DC " + control.Args[2], "DC " + control.Args[0], "DC " + control.Args[1]);
+        }
+        else checks[0] = checks[1] = checks[2] = UiLanguage.T("at will");
+        checks[current] = "";
+        var traits = LycanForm.Select(f => g.Rows.FirstOrDefault(r => r.Label == "Traits " + f)?.Args ?? []).ToArray();
+        var theme = LycanForms.ThemeOf(g.Rows.FirstOrDefault(r => r.Label == "Animal")?.Value ?? "");
+        return new LycanForms(current, moon.Severity == "bad", phase, moon.Value, checks, reasons, press, theme, traits);
+    }
+
+    /// <summary>A class's heading: the display face in the bright accent at a readable size, with a hairline after it (the shared section label is too small to carry a class).</summary>
+    static Control GroupHeader(string title)
+    {
+        var row = Ui.HBox(10);
+        row.MouseFilter = MouseFilterEnum.Ignore;
+        row.AddChild(Ui.Text(title, Ui.TextStyle.Heading, null, 16));
+        row.AddChild(new Divider { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ShrinkCenter, Fade = Divider.FadeMode.End, Color = Palette.LineStrong });
+        return row;
     }
 
     /// <summary>Chinese has no spaces to break at, so it breaks anywhere; other languages break between words.</summary>
@@ -213,11 +291,12 @@ public partial class ClassPanelWindow : UiTheme.Window
                 var sw = new CheckButton
                 {
                     Text = label, ButtonPressed = r.On, Disabled = (r.Feat < 0 && r.Press == null) || r.Disabled.Length > 0,
-                    TooltipText = UiLanguage.T(r.Disabled), SizeFlagsHorizontal = SizeFlags.ExpandFill,
+                    TooltipText = UiLanguage.T(r.Disabled), SizeFlagsHorizontal = SizeFlags.ExpandFill, AutowrapMode = Wrap,
                 };
                 if (r.Max > 0) sw.Text = $"{label}  ({r.Current}/{r.Max})";
                 // The server says whether it went on; until its answer comes the switch keeps what it showed.
                 sw.Toggled += _ => { sw.SetPressedNoSignal(r.On); Use(r); };
+                MakeDraggable(sw, r);
                 box.AddChild(sw);
                 string note = r.Disabled.Length > 0 ? UiLanguage.T(r.Disabled) : value;
                 if (note.Length > 0) box.AddChild(Wrapped(note, r.Disabled.Length > 0 ? Palette.TextMuted : Tint(r.Severity)));
@@ -231,6 +310,8 @@ public partial class ClassPanelWindow : UiTheme.Window
                 button.Disabled = (r.Feat < 0 && r.Press == null) || r.Disabled.Length > 0;
                 button.TooltipText = UiLanguage.T(r.Disabled);
                 button.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+                button.AutowrapMode = Wrap;
+                MakeDraggable(button, r);
                 line.AddChild(button);
                 if (r.Max > 0) line.AddChild(Ui.Text($"{r.Current}/{r.Max}", Ui.TextStyle.Number, r.Current > 0 ? Palette.Text : Palette.Danger));
                 box.AddChild(line);
@@ -249,7 +330,7 @@ public partial class ClassPanelWindow : UiTheme.Window
                     var pick = new Button
                     {
                         Text = "· " + UiLanguage.T(r.Items[i]), Flat = true, Alignment = HorizontalAlignment.Left,
-                        TooltipText = UiLanguage.T("Click to select"), MouseDefaultCursorShape = CursorShape.PointingHand,
+                        TooltipText = UiLanguage.T("Click to select"), MouseDefaultCursorShape = CursorShape.PointingHand, AutowrapMode = Wrap,
                     };
                     pick.AddThemeColorOverride("font_color", Tint(r.Severity));
                     pick.Pressed += () => SelectObject?.Invoke(id);
@@ -287,6 +368,45 @@ public partial class ClassPanelWindow : UiTheme.Window
         menu.PopupHide += menu.QueueFree;
         AddChild(menu);
         menu.Popup(new Rect2I((Vector2I)GetGlobalMousePosition(), Vector2I.Zero));
+    }
+
+    /// <summary>
+    /// The quickbar slot that does what the row's button does, or null when the bar can't keep it. A row whose button asks
+    /// which option first (or turns off when on) is kept as "press the panel's button"; a row with its own number keeps it.
+    /// </summary>
+    public BarSlot? SlotFor(Row r)
+    {
+        if (r.Kind is not ("action" or "toggle") || r.Feat < 0 || r.Press != null || r.NoDrag) return null;
+        var slot = new BarSlot { Kind = "feat", Id = r.Feat, Sub = Math.Max(0, r.DragSub >= 0 ? r.DragSub : r.Sub) };
+        if (StolenSlots.Is(slot.Sub)) return slot;
+        var feat = Book?.Feat(r.Feat);
+        if (r.Arg != 0) slot.Arg = BarSlot.NumberArg + r.Arg;
+        else if (r.Sub <= 0 && feat?.Subs.Length > 0) { slot.Arg = BarSlot.PanelArg; return slot; }
+        // Several rows of one feat would look alike on the bar: the slot keeps the row's label.
+        if (r.Arg != 0 || slot.Sub != 0 && feat?.Subs.Any(s => s.Id == slot.Sub) != true) slot.Name = Fill(r.Label, r.Args);
+        return slot;
+    }
+
+    /// <summary>A quickbar slot kept as "press the panel's button": the row of its feat as the panel has it now.</summary>
+    public void PressSlot(BarSlot s)
+    {
+        var row = Groups.SelectMany(g => g.Rows).FirstOrDefault(r => r.Feat == s.Id && r.Kind is "toggle" or "action" && r.Press == null);
+        if (row == null) { User?.Use(new BarSlot { Kind = "feat", Id = s.Id, Sub = s.Sub }); return; }
+        if (row.Disabled.Length > 0) { User?.Feedback?.Invoke(UiLanguage.T(row.Disabled)); return; }
+        Use(row);
+    }
+
+    /// <summary>Lets the row's button be dragged onto the quickbar (either interface's).</summary>
+    void MakeDraggable(Button button, Row r)
+    {
+        if (SlotFor(r) == null) return;
+        if (r.Disabled.Length == 0) button.TooltipText = UiLanguage.T("Drag onto the quickbar to keep it there");
+        button.SetDragForwarding(Callable.From((Vector2 _) =>
+        {
+            if (User == null || SlotFor(r) is not { } slot) return default;
+            button.SetDragPreview(SlotPreview.Centered(User.Look(slot), User.Session.Content));
+            return Variant.From(slot.ToDrag());
+        }), default, default);
     }
 
     public override void _Process(double delta)

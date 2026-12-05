@@ -19,6 +19,11 @@ namespace OpenWinter.Client.UI.Classic.Creation;
 /// </summary>
 public partial class ClassicCharGen : CgFlow
 {
+    protected override bool OffersLanguageRule => UI.CharGen.LanguageRuleSwitch.Available;
+
+    /// <summary>With the language system's switch offered, the language screen comes up even with nothing to choose.</summary>
+    protected override bool StepWanted(LevelStep s) => s == LevelStep.Languages && Plan != null && OffersLanguageRule || base.StepWanted(s);
+
     public enum MainStep { Gender, Race, Portrait, Class, Alignment, Abilities, Packages, Customize }
     static readonly string[] MainTags = { "GenderButton", "RaceButton", "PortraitButton", "ClassButton", "AlignButton", "AbilitiesButton", "PackagesButton", "CustomizeButton" };
 

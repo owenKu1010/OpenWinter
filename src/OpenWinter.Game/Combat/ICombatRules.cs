@@ -57,7 +57,9 @@ public static class CombatHooks
     {
         var script = world.Resources.TwoDA("spells").Get(spell, "ImpactScript");
         if (script.Length == 0 || world.Scripts == null) return;
-        caster.LastSpell = new SpellCastInfo { SpellId = spell, CasterLevel = casterLevel, CastItem = item.Id };
+        // GetSpellTargetObject / GetSpellTargetLocation read the caster's last spell: without the target, Flame Weapon, Darkfire
+        // and the like (on-hit spells that hurt "the target") would run on nobody.
+        caster.LastSpell = new SpellCastInfo { SpellId = spell, CasterLevel = casterLevel, CastItem = item.Id, Target = target.Id, TargetLocation = target.Location };
         world.Scripts.Run(script, caster.Id, new Scripting.EventContext()
             .Set(Spells.ForkCasts.EventKey, world.System<Spells.ForkCasts>().Record(caster, caster.LastSpell, 0))
             .Set("SpellCastItem", item.Id).Set("SpellId", spell).Set("SpellCaster", caster.Id)

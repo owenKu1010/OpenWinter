@@ -68,7 +68,7 @@ static class CreatureStatFunctions
     {
         null => 1,
         Door d => d.CurrentHitPoints <= 0 ? 1 : 0,
-        _ => Cr(c, 0) is { } cr && (cr.IsDead || cr.CurrentHitPoints <= 0) ? 1 : 0,
+        _ => Cr(c, 0) is { } cr && (cr.IsDead || cr.CurrentHitPoints <= 0 && cr.Ferocious?.Invoke(cr) != true) ? 1 : 0,
     };
 
     [NwFunc("GetLastDamager")] static object? LastDamager(Call c) => c.Obj(0)?.LastDamager ?? GameObject.InvalidId;
@@ -125,7 +125,7 @@ static class CreatureStatFunctions
         return null;
     }
 
-    [NwFunc("GetSpellResistance")] static object? SR(Call c) => Cr(c, 0) is { } cr ? CreatureRules.SpellResistance(c.World, cr) : 0;
+    [NwFunc("GetSpellResistance")] static object? SR(Call c) => Cr(c, 0) is { } cr ? CreatureRules.SpellResistance(c.World, cr, ForkDescriptorResistance.Running(c.World, c.Self, c.Event)) : 0;
     [NwFunc("GetArcaneSpellFailure")] static object? ASF(Call c) => Cr(c, 0) is { } cr ? CreatureRules.ArcaneSpellFailure(c.World, cr) : 0;
 
     [NwFunc("GetTurnResistanceHD")]

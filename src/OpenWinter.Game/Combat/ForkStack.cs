@@ -114,14 +114,27 @@ public static class ForkStack
     {
         var t = w.Resources.TwoDA(FailureTable);
         for (int i = 0; i < t.RowCount; i++)
-            if (ac <= t.GetInt(i, "MaxAC", 0) && (t.GetInt(i, "Metal", 0) == 1 || !IsMetal(armour, ac))
+            if (ac <= t.GetInt(i, "MaxAC", 0) && (t.GetInt(i, "Metal", 0) == 1 || !IsMetal(armour, ac, TorsoOf(armour)))
                 && CreatureRules.HasFeat(w, c, t.GetInt(i, "Feat", -1), ignoreUses: true)) return true;
         return false;
     }
 
-    /// <summary>The item's own word (OW_METAL 1 or -1), or for body armour the game's rule: chain shirt and heavier.</summary>
-    static bool IsMetal(Item item, int ac) =>
-        item.Locals.Ints.GetValueOrDefault(ForkWeatherSystem.MetalLocal) is not 0 and var said ? said > 0 : ac >= 4;
+    /// <summary>
+    /// Whether body armour is metal: the item's own word (OW_METAL 1 or -1) first; otherwise by its torso model. Padded, leather
+    /// and hide armour carry no studs and are not metal (PHB p.35: what a druid may wear); studded leather is (ACBONUS 3, the
+    /// base game's torso 22 and 29, as against the hide armour's 43 and 44), and so is everything from the chain shirt up.
+    /// Armour that is not metal for its make (dragonhide, wood, root) says so with OW_METAL -1 on the item.
+    /// </summary>
+    public static bool IsMetalBody(World w, Item item) => IsMetal(item, CreatureRules.ArmourItemAC(w, item), TorsoOf(item));
+
+    /// <summary>The base game's parts_chest rows of hide armour (ACBONUS 3 like studded leather, which is metal).</summary>
+    static readonly int[] HideTorsos = [43, 44];
+
+    static int TorsoOf(Item item) => item.Template.Has("ArmorPart_Torso") ? (int)CreatureFactory.Wide(item.Template, "ArmorPart_Torso") : -1;
+
+    static bool IsMetal(Item item, int ac, int torso = -1) =>
+        item.Locals.Ints.GetValueOrDefault(ForkWeatherSystem.MetalLocal) is not 0 and var said ? said > 0
+        : ac >= 4 || ac == 3 && Array.IndexOf(HideTorsos, torso) < 0;
 
     // ------------------------------------------------------------------ the druid's armour
     /// <summary>
@@ -131,7 +144,7 @@ public static class ForkStack
     /// </summary>
     public static bool ArmourForbidden(World w, Creature c)
     {
-        if (w.Resources.TwoDA(Table).RowCount == 0 || !ForkClassRules.Pnp(w) || Levels(w, c, DruidArmor) <= 0) return false;
+        if (w.Resources.TwoDA(Table).RowCount == 0 || !ForkClassRules.Pnp(w) || !w.Pnp(PnpRule.DruidArmour) || Levels(w, c, DruidArmor) <= 0) return false;
         return c.Equipment.TryGetValue(EquipSlot.Chest, out var worn) && Offends(w, worn, EquipSlot.Chest)
             || c.Equipment.TryGetValue(EquipSlot.LeftHand, out var held) && Offends(w, held, EquipSlot.LeftHand)
             || c.Locals.Ints.GetValueOrDefault(ArmourUntilLocal) > w.Clock.TotalHours;
@@ -145,7 +158,7 @@ public static class ForkStack
     public static void Unequipped(World w, Creature c, Item item, int bit)
     {
         if (bit is not (EquipSlot.Chest or EquipSlot.LeftHand) || !Offends(w, item, bit)
-            || w.Resources.TwoDA(Table).RowCount == 0 || !ForkClassRules.Pnp(w) || Levels(w, c, DruidArmor) <= 0) return;
+            || w.Resources.TwoDA(Table).RowCount == 0 || !ForkClassRules.Pnp(w) || !w.Pnp(PnpRule.DruidArmour) || Levels(w, c, DruidArmor) <= 0) return;
         c.Locals.Ints[ArmourUntilLocal] = (int)Math.Min(int.MaxValue, w.Clock.TotalHours + ArmourHours);
         if (c.IsPC) w.Output?.SendMessage(c, ArmourAfterMessage);
     }
@@ -172,7 +185,7 @@ public static class ForkStack
     }
 
     static bool Offends(World w, Item item, int bit) => bit == EquipSlot.Chest
-        ? IsMetal(item, CreatureRules.ArmourItemAC(w, item)) : IsMetalShield(item);
+        ? IsMetalBody(w, item) : IsMetalShield(item);
 
     /// <summary>baseitems.2da rows of the game's small and large shields: their cost and weight (9 gp 6 lb, 20 gp 15 lb)
     /// are the PHB's light and heavy steel shields (p.123), while the tower shield is the PHB's great wooden shield.</summary>
@@ -216,6 +229,20 @@ public static class ForkStack
     }
 
     public const string ArmourMessage = "You can't cast divine spells or use your nature powers in metal armor.";
+
+    /// <summary>Whether the metal is still on (armour in the chest slot, a steel shield in the left hand), as opposed to only its 24 hours after.</summary>
+    public static bool MetalWorn(World w, Creature c) =>
+        c.Equipment.TryGetValue(EquipSlot.Chest, out var worn) && Offends(w, worn, EquipSlot.Chest)
+        || c.Equipment.TryGetValue(EquipSlot.LeftHand, out var held) && Offends(w, held, EquipSlot.LeftHand);
+
+    /// <summary>Game hours left of the 24 after the metal came off (0 when none, or while it is still on).</summary>
+    public static int LingerHours(World w, Creature c) =>
+        MetalWorn(w, c) ? 0 : Math.Max(0, c.Locals.Ints.GetValueOrDefault(ArmourUntilLocal) - (int)w.Clock.TotalHours);
+
+    /// <summary>What a blocked cast tells the player: the metal still on, or only the days after taking it off.</summary>
+    public static string BlockedMessage(World w, Creature c) =>
+        LingerHours(w, c) is > 0 and var hours
+            ? $"你已脱下金属护甲，但还要再过 {hours} 游戏小时才能施展神术、使用自然能力。" : ArmourMessage;
 
     // ------------------------------------------------------------------ companion familiar
     /// <summary>The master level the companion's familiar powers follow (arcane caster levels plus the class's), or 0.</summary>
@@ -323,8 +350,24 @@ public static class ForkStack
         public void Dispose() => _kind = outer;
     }
 
-    /// <summary>The race scripts see: the creature's own, but see <see cref="HarmlessScope"/>.</summary>
-    public static int ScriptRace(Creature c) => _kind != 0 && c.AssociateType == NwRules.AssociateCompanion && c.Master == _kind
+    [ThreadStatic] static (uint Creature, int Race) _as;
+
+    /// <summary>While a spell cast on the partner instead of the caster runs, scripts see the partner as the caster's kind
+    /// (PHB p.53: shared even if the spell wouldn't affect its kind). Dispose to end.</summary>
+    public static IDisposable AsRaceScope(Creature c, int race)
+    {
+        var outer = _as;
+        _as = (c.Id, race);
+        return new RaceScope(outer);
+    }
+
+    sealed class RaceScope((uint, int) outer) : IDisposable
+    {
+        public void Dispose() => _as = outer;
+    }
+
+    /// <summary>The race scripts see: the creature's own, but see <see cref="HarmlessScope"/> and <see cref="AsRaceScope"/>.</summary>
+    public static int ScriptRace(Creature c) => _as.Creature == c.Id && _as.Creature != 0 ? _as.Race : _kind != 0 && c.AssociateType == NwRules.AssociateCompanion && c.Master == _kind
         && c.Race == RaceMagicalBeast && c.Locals.Ints.TryGetValue(RaceLocal, out int before) ? before : c.Race;
 
     /// <summary>A companion familiar's spell resistance: master level + 5 from master level 11.</summary>
@@ -346,13 +389,20 @@ public static class ForkStack
     /// </summary>
     public static void Share(World w, Creature caster, SpellCastInfo info, int spell, int feat)
     {
-        if (info.Target != caster.Id || feat >= 0 || FamiliarPowerLevel(w, caster) <= 0) return;
+        if (info.Target != caster.Id || feat >= 0) return;
+        bool familiar = FamiliarPowerLevel(w, caster) > 0;
+        // 280: a druid's or ranger's companion under the PnP table: spells only, and the master may turn it off
+        if (!familiar && !(ForkCompanionTables.Active(w) && SpellTable.UserType(w, spell) == 1)) return;
+        if (ForkClassRules.Pnp(w) && caster.Locals.Ints.GetValueOrDefault(ForkCompanion.ShareOffLocal) != 0) return;
         if (CompanionOf(w, caster) is not { } other || other.Area == null || other.Area != caster.Area
+            || caster.Locals.Objects.GetValueOrDefault(ForkCompanion.DragonLocal, GameObject.InvalidId) == other.Id
             || Vector3.Distance(caster.Position, other.Position) > ForkCompanion.Touch) return;
         var again = info.Copy();
         again.Target = other.Id;
         again.TargetLocation = other.Location;
-        w.System<SpellSystem>().RunImpact(caster, again);
+        // PHB p.36: shared even if the spell wouldn't affect its kind
+        using (ForkClassRules.Pnp(w) ? AsRaceScope(other, caster.Race) : null)
+            w.System<SpellSystem>().RunImpact(caster, again);
         ForkCompanion.MarkShared(other, caster, spell);
     }
 
@@ -361,7 +411,7 @@ public static class ForkStack
     /// 5 feet by the tabletop rules, never under the classic ones.
     /// </summary>
     public static float? SharedReach(World w, Creature companion) =>
-        MasterOf(w, companion) is { } master && FamiliarPowerLevel(w, master) > 0
+        MasterOf(w, companion) is { } master && (FamiliarPowerLevel(w, master) > 0 || ForkCompanionTables.Active(w))
             ? ForkClassRules.Pnp(w) ? ForkCompanion.Touch : float.MaxValue : null;
 
     // ------------------------------------------------------------------ deliver touch spells (PHB p.53)

@@ -21,6 +21,9 @@ public sealed record StatusEntry
     public int Severity { get; init; }
     public string Title { get; init; } = "";
     public string Value { get; init; } = "";
+    /// <summary>What fills the {0}, {1} of <see cref="Title"/> and <see cref="Value"/> (shown as they came).</summary>
+    public string[] TitleArgs { get; init; } = [];
+    public string[] ValueArgs { get; init; } = [];
     public string[] Detail { get; init; } = [];
     public string[] Lines { get; init; } = [];
     public double Current { get; init; }
@@ -60,7 +63,7 @@ public sealed record StatusEntry
                         Left = until > 0 ? Math.Max(0, until - now) : 0, On = r.TryGetProperty("on", out var on) && on.ValueKind == JsonValueKind.True,
                         Feat = r.TryGetProperty("feat", out var f) && f.ValueKind == JsonValueKind.Number ? f.GetInt32() : -1,
                         Sub = (int)Num(r, "sub"), Arg = (int)Num(r, "arg"), Target = (int)Num(r, "target"), Act = Str(r, "act"),
-                        Disabled = Str(r, "disabled"), Shared = shared, Objects = Ids(r, "objects"),
+                        Disabled = Str(r, "disabled"), Shared = shared, Objects = Ids(r, "objects"), TitleArgs = Strs(r, "titleArgs"), ValueArgs = Strs(r, "valueArgs"),
                     });
                 }
         return list;
@@ -76,7 +79,7 @@ public sealed record StatusEntry
     /// <summary>The row as a class panel row (for the groups the status channel sends), timers counted from <paramref name="clock"/>.</summary>
     public ClassPanelWindow.Row ToPanelRow(double clock) => new(
         Kind switch { 1 => "bar", 2 => "timer", 3 => "toggle", 4 => "action", 5 => "list", _ => "text" },
-        Title, Value, [], (int)Current, (int)Max, Left > 0 ? clock + Left : 0, On, Feat, Feat >= 0 ? Sub : -1, Disabled, Lines,
+        TitleArgs.Length > 0 ? ClassPanelWindow.Fill(Title, TitleArgs) : Title, Value, ValueArgs, (int)Current, (int)Max, Left > 0 ? clock + Left : 0, On, Feat, Feat >= 0 ? Sub : -1, Disabled, Lines,
         Severity switch { 1 => "warning", 2 => "bad", _ => "" });
 }
 
@@ -167,13 +170,13 @@ public partial class StatusStrip : HFlowContainer
         frame.AddChild(row);
         var color = r.Severity switch { 1 => Palette.Warning, 2 => Palette.Danger, _ => Palette.Text };
         if (r.Icon.Length > 0 && Icons.Get(r.Icon, 32) != null) row.AddChild(Icons.Rect(r.Icon, 16, color));
-        else if (r.Title.Length > 0) row.AddChild(Ui.Text(UiLanguage.T(r.Title), Ui.TextStyle.Caption, color, 12));
+        else if (r.Title.Length > 0) row.AddChild(Ui.Text(ClassPanelWindow.Fill(r.Title, r.TitleArgs), Ui.TextStyle.Caption, color, 12));
         string value = r.Kind switch
         {
             1 => r.Max > 0 ? $"{r.Current:0}/{r.Max:0}" : $"{r.Current:0}",
             3 => UiLanguage.T(r.On ? "On" : "Off"),
             5 => string.Join(UiLanguage.T(", "), r.Lines.Select(UiLanguage.T)),
-            _ => UiLanguage.T(r.Value),
+            _ => ClassPanelWindow.Fill(r.Value, r.ValueArgs),
         };
         if (value.Length > 0) row.AddChild(Ui.Text(value, Ui.TextStyle.Caption, Palette.TextSecondary, 12));
         if (r.Kind == 2 && r.Left > 0)

@@ -11,6 +11,7 @@ using Xunit;
 namespace OpenWinter.Tests;
 
 /// <summary>OpenWinter's own script interface: asking for it, its script include and its register (docs/FORK_API.md).</summary>
+[Collection("Static rule toggles")]
 public class ForkApiTests
 {
     internal static string RootPath => Root();
@@ -103,6 +104,30 @@ public class ForkApiTests
         Assert.Contains("BaseWill", OpenWinterPlugin.CreatureInfoNames);
         foreach (var name in OpenWinterPlugin.CreatureInfoNames.Concat(OpenWinterPlugin.RuleNames).Concat(OpenWinterPlugin.CastInfoNames).Concat(OpenWinterPlugin.ItemSpellInfoNames))
             Assert.Matches($"(?<![A-Za-z]){name}(?![A-Za-z])", functions);
+    }
+
+    /// <summary>接口 304: ow_inc reads the wind a script set on an area.</summary>
+    [DataFact]
+    public void TheIncludeReadsAnAreasWind()
+    {
+        var w = Scripted(); using var _ = w.Resources;
+        var area = new Game.Areas.Area();
+        w.Register(area);
+        w.Areas.Clear();
+        w.Areas.Add(area);
+        Run(w, """
+            object o = GetModule();
+            object a = GetFirstArea();
+            vector v = OW_AreaWind(a);
+            SetLocalFloat(o, "none", VectorMagnitude(v));
+            SetAreaWind(a, Vector(2.0, 0.0, 0.0), 3.0, 0.0, 0.0);
+            v = OW_AreaWind(a);
+            SetLocalFloat(o, "x", v.x);
+            SetLocalFloat(o, "y", v.y);
+            """);
+        Assert.Equal(0f, w.Module.Locals.Floats.GetValueOrDefault("none"));
+        Assert.Equal(3f, w.Module.Locals.Floats["x"], 3);
+        Assert.Equal(0f, w.Module.Locals.Floats.GetValueOrDefault("y"), 3);
     }
 
     static World Scripted()
@@ -245,11 +270,14 @@ public class ForkApiTests
                 SetLocalInt(o, "turns", OW_Rule("turnactions", -9));
                 SetLocalInt(o, "unknown", OW_Rule("NoSuchRule", -9));
                 SetLocalInt(o, "r30", OW_Rule("Rules30", -9));
+                SetLocalInt(o, "psi", OW_SystemOn("psionics"));
+                SetLocalInt(o, "incarnum", OW_SystemOn("INCARNUM"));
                 """;
             Run(w, ask);
             var ints = w.Module.Locals.Ints;
             Assert.Equal((0, 1, -9), (ints["classic"], ints["turns"], ints["unknown"]));
             Assert.Equal(0, ints["r30"]);                             // 3.5 unless asked
+            Assert.Equal((1, 0), (ints["psi"], ints["incarnum"]));    // request 285: each system's default
             ints["OW_RULES_30"] = 1;
             Run(w, ask);
             Assert.Equal(1, ints["r30"]);
@@ -258,6 +286,7 @@ public class ForkApiTests
             Run(w, ask);
             Assert.Equal((1, 0), (ints["classic"], ints["turns"]));
             Assert.Equal(0, ints["r30"]);                             // the classic rules have no edition
+            Assert.Equal(0, ints["psi"]);                             // and play PRC8's systems
         }
         finally { OpenWinter.Game.Combat.RulesToggles.PnpTurnRules = turns; }
     }

@@ -126,7 +126,7 @@ public static class ForkSpellthief
     {
         if (cls < 0 || cls != Class(w)) return false;
         if (!c.Equipment.TryGetValue(EquipSlot.Chest, out var armour)) return true;
-        int ac = CreatureRules.ArmourItemAC(w, armour);
+        int ac = ForkMithral.LighterAC(w, armour, CreatureRules.ArmourItemAC(w, armour));
         return ac <= 3;   // cloth and the game's light armours (armor.2da rows 0-3: up to studded leather and hide)
     }
 
@@ -728,7 +728,7 @@ public static class ForkSpellthief
     static double SrLeft(World w, Creature c)
     {
         var k = EffectConstants.Of(w);
-        var temporary = c.Effects.Where(e => e.Type == NwRules.EffectSpellResistanceIncrease && e.DurationType == k.Temporary).ToList();
+        var temporary = c.Effects.Where(e => e.Type == NwRules.EffectSpellResistanceIncrease && e.DurationType == k.Temporary && ForkDescriptorResistance.Limit(e) == 0).ToList();
         if (temporary.Count == 0) return c.Effects.Any(e => e.Type == NwRules.EffectSpellResistanceIncrease) || CreatureRules.SpellResistance(w, c) > 0 ? double.PositiveInfinity : 0;
         // Compared with what it would have without them.
         int with = CreatureRules.SpellResistance(w, c), best = temporary.Max(e => e.Ints[0]);

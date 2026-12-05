@@ -427,6 +427,7 @@ public sealed partial class InventorySystem : IWorldSystem
         if (!a.ResRef.Equals(b.ResRef, StringComparison.OrdinalIgnoreCase) || !a.Tag.Equals(b.Tag, StringComparison.Ordinal)) return false;
         if (a.Identified != b.Identified || a.Stolen != b.Stolen || a.Plot != b.Plot || a.Charges != b.Charges || a.Infinite != b.Infinite) return false;
         if (Nwnx.Plugins.NwnxTweaks.Of(_world).CompareVariablesWhenMerging && !SameLocals(a.Locals, b.Locals)) return false;
+        if (!global::OpenWinter.Game.Rules.ForkTempItems.SameLife(a, b)) return false;     // 接口 276
         return PropertyKeys(a).SequenceEqual(PropertyKeys(b));
     }
 
@@ -462,6 +463,8 @@ public sealed partial class InventorySystem : IWorldSystem
         if (item.IsDestroyed || !CanHold(target, item)) return null;
         // A polymorph's own items never leave the creature (they are destroyed when it changes back).
         if (global::OpenWinter.Game.Rules.EffectSystem.IsFormItem(_world, item)) return null;
+        // A locked item (request 360) stays with its owner: no trade, store or chest.
+        if (!force && ForkItemLock.Locked(item) && (target is Item lb ? Owner(lb) ?? target : target) != Owner(item)) return null;
         // Grid room: what matching stacks can't take needs a free place (the given cell, else the first that fits).
         (int X, int Y)? place = null;
         bool goldToCreature = item.BaseItem == ItemRules.BaseItemGold && (target is Creature || target is Item b0 && Owner(b0) is Creature);
@@ -597,7 +600,7 @@ public sealed partial class InventorySystem : IWorldSystem
     {
         EnsureLoaded();
         if (item.IsDestroyed || _world.Get(loc.Area) is not Area area) return false;
-        if (global::OpenWinter.Game.Rules.EffectSystem.IsFormItem(_world, item)) return false;
+        if (global::OpenWinter.Game.Rules.EffectSystem.IsFormItem(_world, item) || ForkItemLock.Locked(item)) return false;
         var oldOwner = Owner(item);
         int loadBefore = Holder(item) is Creature ? VoiceLoadBefore(oldOwner) : -1;
         Detach(item);
@@ -657,12 +660,20 @@ public sealed partial class InventorySystem : IWorldSystem
     /// even when the backpack or bag is full (they wait for room); one the target can't hold at all (a bag
     /// in a bag) is created but left nowhere.
     /// </summary>
-    public Item? CreateOn(string resref, GameObject target, int stackSize, string newTag)
+    public Item? CreateOn(string resref, GameObject target, int stackSize, string newTag, Action<Item>? prepare = null)
     {
         EnsureLoaded();
         if (!HasInventory(target) || stackSize < 1) return null;
         var item = _world.Items.FromBlueprint(resref);
         if (item == null) return null;
+        return CreateOn(item, target, stackSize, newTag, prepare);
+    }
+
+    /// <summary>The same for an item made in code, not yet in the world (a blueprint the engine carries itself).</summary>
+    public Item? CreateOn(Item item, GameObject target, int stackSize = 1, string newTag = "", Action<Item>? prepare = null)
+    {
+        EnsureLoaded();
+        if (!HasInventory(target) || stackSize < 1) return null;
         // CreateItemOnObject makes the item droppable, not pickpocketable (nwserver corpse_drops: on a creature and in
         // a chest; a player's own get both when they take it, below).
         item.Droppable = true;
@@ -670,6 +681,7 @@ public sealed partial class InventorySystem : IWorldSystem
         Normalize(item);
         if (newTag.Length > 0) _world.SetTag(item, newTag);
         item.StackSize = Math.Min(stackSize, Rules.MaxStack(item.BaseItem));
+        prepare?.Invoke(item);                     // before it goes in: what it may stack with can depend on it
         if (!CanHold(target, item)) return item;
         var result = MoveTo(item, target, force: true);
         // An item whose acquisition a subscriber refused stays, held by nothing (nwnx_events_items).
@@ -723,6 +735,7 @@ public sealed partial class InventorySystem : IWorldSystem
               && HasProficiency(c, item) && _world.System<Skills.SkillSystem>().CanUseItem(c, item, out _)
               && Fits(c, item) // too big or too small to wield
               && Game.Rules.ForkNoHands.MayEquip(_world, c, item, slot) // no hands to hold or wear it
+              && !ForkItemLock.Locked(item) // being worked on (request 360)
               && !Combat.ForkSunder.Ruined(item); // broken to pieces, kept for repair (request 161)
         validation?.Add("BEFORE_RESULT", valid).After();
         if (!valid) return false;
@@ -907,8 +920,8 @@ public sealed partial class InventorySystem : IWorldSystem
             creature = target.Id,
             gold = target.Gold,
             weight = Rules.CarriedTenths(target),
-            normalLoad = enc.GetInt(str, "Normal", 0),
-            heavyLoad = enc.GetInt(str, "Heavy", 0),
+            normalLoad = enc.GetInt(str, "Normal", 0) + global::OpenWinter.Game.Rules.ForkPartyCarry.Extra(_world, target).Normal,
+            heavyLoad = enc.GetInt(str, "Heavy", 0) + global::OpenWinter.Game.Rules.ForkPartyCarry.Extra(_world, target).Heavy,
             encumbrance = Rules.Encumbrance(target),
             grid = new { width = BackpackGrid.Width, pageHeight = BackpackGrid.PageHeight, pages = BackpackGrid.Pages },
             bagGrid = new { width = BagGrid.Width, pageHeight = BagGrid.PageHeight, pages = BagGrid.Pages },

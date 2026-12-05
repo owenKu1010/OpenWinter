@@ -49,6 +49,10 @@ public sealed record PanelRow(PanelRowKind Kind, string Label)
     public float[] At { get; init; } = [];
     /// <summary>For an Action row: a number for the feat's script (use-feat's "arg", the local OW_UI_ARG on the user; 0: none).</summary>
     public int Arg { get; init; }
+    /// <summary>The sub a quickbar slot dragged from the row keeps, where <see cref="Sub"/> only means something now (a stolen spell: the spell, not that theft); -1: <see cref="Sub"/>.</summary>
+    public int DragSub { get; init; } = -1;
+    /// <summary>The row can't be kept on the quickbar: what it sends is worked out from the state now (one point more).</summary>
+    public bool NoDrag { get; init; }
     public PanelSeverity Severity { get; init; }
 
     /// <summary>The row as it goes to the client.</summary>
@@ -56,7 +60,7 @@ public sealed record PanelRow(PanelRowKind Kind, string Label)
     {
         kind = Kind.ToString().ToLowerInvariant(), label = Label, value = Value, args = Args, current = Current, max = Max,
         until = Until, on = On, feat = Feat, sub = Sub, disabled = Disabled, items = Items, objects = Objects, target = Target, at = At,
-        arg = Arg, severity = Severity.ToString().ToLowerInvariant(),
+        arg = Arg, dragSub = DragSub, noDrag = NoDrag, severity = Severity.ToString().ToLowerInvariant(),
     };
 }
 
@@ -78,8 +82,20 @@ public static partial class ClassPanels
     /// <summary>Every class that has a panel; each returns null for a character it has nothing to show.</summary>
     public static readonly List<Source> Sources =
     [
-        Dragonkith, Incantatrix, SuddenMetamagic, WarChanter, ExoticWeaponMaster, BearWarrior, Elocater, Kensai,
-        SacredExorcist, RainbowServant, DispassionateWatcher, SavantAboleth, Spellthief, Soulknife, Soulbow, HunterOfTheDead, OccultSlayer, DragonAscendant, Hierophant, StackedLevels,
+        Dragonkith, Incantatrix, SuddenMetamagic, WarChanter, ExoticWeaponMaster, BearWarrior, Lycanthrope, Elocater, Kensai,
+        SacredExorcist, RainbowServant, DispassionateWatcher, SavantAboleth, Spellthief, Soulknife, Soulbow, HunterOfTheDead, OccultSlayer, DragonAscendant, TrueDragon, Hierophant, Prc35, Switches, StackedLevels,
+    ];
+
+    /// <summary>
+    /// The classes that have something in the panel, a section of their own or a switch in the overview (English names): the
+    /// reminder on entering the game lists them. Add a class here when its panel is made.
+    /// </summary>
+    public static readonly string[] CoveredClasses =
+    [
+        "Dragonkith", "Incantatrix", "War Chanter", "Exotic Weapon Master", "Bear Warrior", "Lycanthropy", "Elocater", "Kensai", "Sacred Exorcist",
+        "Rainbow Servant", "Dispassionate Watcher", "Savant Aboleth", "Spellthief", "Soulknife", "Soulbow", "Hunter of the Dead",
+        "Occult Slayer", "Dragon Ascendant", "True Dragon", "Arcane Hierophant", "Invisible Blade", "Man-at-Arms", "Elemental Savant (earth)",
+        "Rimefire Witch", "Illithid Slayer", "Anti-Paladin", "Streetfighter", "Bowman", "Blood Archer", "Alaghar", "Vigilant",
     ];
 
     public static List<PanelGroup> Describe(World w, Creature pc)

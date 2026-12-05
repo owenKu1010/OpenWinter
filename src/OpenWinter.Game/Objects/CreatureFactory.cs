@@ -38,6 +38,7 @@ public sealed class CreatureFactory
             Race = (ushort)s.GetInt("Race"),
             KinOf = race => Nwnx.Plugins.RulesModifiers.ParentRace(_world, race),
             FitsSubtype = (self, tag) => Rules.ForkRaceGaps.Fits(_world, self, tag),
+            Ferocious = self => Rules.ForkFerocity.Fights(_world, self),
             TypeRaceOf = self => Rules.ForkCreatureType.Of(_world, self),
             Portrait = s.GetString("Portrait"),
             PortraitId = (int)s.GetInt("PortraitId"),

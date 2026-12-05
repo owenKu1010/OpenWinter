@@ -63,10 +63,29 @@ public sealed class NuiService : IWorldSystem
     public NuiWindow? Find(Creature player, string id) =>
         id.Length == 0 ? null : Windows(player).FirstOrDefault(w => w.Id == id);
 
+    // 接口 315: a window stays with the creature it was made on; while its player drives another (a remote-viewing
+    // sensor, a possessed familiar) the client is told through that one and its clicks come back to the owner.
+    static Creature Screen(Creature owner) => owner.Player != null ? owner : owner.FamiliarController?.Creature ?? owner;
+
+    Creature Holder(Creature sender, int token) =>
+        Get(sender, token) == null && sender.Player?.FamiliarMaster is { } own && Get(own, token) != null ? own : sender;
+
+    void Tell(Creature owner, string kind, object data)
+    {
+        var screen = Screen(owner);
+        _world.Output?.Notify(kind, screen, data, screen);
+    }
+
+    /// <summary>Closes every window of a creature, on the client too.</summary>
+    public void CloseAll(Creature owner)
+    {
+        foreach (var w in Windows(owner).ToList()) Destroy(owner, w.Token);
+    }
+
     /// <summary>NuiCreate / NuiCreateFromResRef. Returns the token, or 0.</summary>
     public int Create(Creature player, JsonNode? definition, string resref, string id, string eventScript)
     {
-        if (!player.HasPlayer || player.IsDestroyed) return 0;
+        if (!player.HasPlayer && player.FamiliarController == null || player.IsDestroyed) return 0;
         if (definition == null && resref.Length == 0) return 0;
         if (definition != null && definition is not JsonObject) return 0;
         if (Find(player, id) is { } old) Destroy(player, old.Token);
@@ -82,7 +101,7 @@ public sealed class NuiService : IWorldSystem
         foreach (var b in BindsIn(w.Definition)) w.Know(b);
         if (!_windows.TryGetValue(player.Id, out var list)) _windows[player.Id] = list = new List<NuiWindow>();
         list.Add(w);
-        _world.Output?.Notify("nui-open", player, new { token = w.Token, id, resref, window = w.Definition?.DeepClone() }, player);
+        Tell(player, "nui-open", new { token = w.Token, id, resref, window = w.Definition?.DeepClone() });
         return w.Token;
     }
 
@@ -91,7 +110,7 @@ public sealed class NuiService : IWorldSystem
     {
         if (Get(player, token) is not { } w) return;
         _windows[player.Id].Remove(w);
-        _world.Output?.Notify("nui-close", player, new { token }, player);
+        Tell(player, "nui-close", new { token });
     }
 
     /// <summary>Bind names referenced anywhere in a NUI definition ({"bind": "name"} objects).</summary>
@@ -124,7 +143,7 @@ public sealed class NuiService : IWorldSystem
         if (Get(player, token) is not { } w) return;
         w.Know(bind);
         w.Binds[bind] = value?.DeepClone();
-        _world.Output?.Notify("nui-bind", player, new { token, bind, value = value?.DeepClone() }, player);
+        Tell(player, "nui-bind", new { token, bind, value = value?.DeepClone() });
         if (w.Watched.Contains(bind)) RunEvent(w, "watch", bind, -1, null);
     }
 
@@ -134,6 +153,7 @@ public sealed class NuiService : IWorldSystem
     /// </summary>
     public void ClientSetBind(Creature player, int token, string bind, JsonNode? value, int arrayIndex = -1)
     {
+        player = Holder(player, token);
         if (Get(player, token) is not { } w) return;
         w.Know(bind);
         bool changed = !Scripting.Functions.JsonExtraFunctions.Equal(w.Binds[bind], value);
@@ -164,7 +184,7 @@ public sealed class NuiService : IWorldSystem
     {
         if (Get(player, token) is not { } w) return;
         foreach (var b in BindsIn(layout)) w.Know(b);
-        _world.Output?.Notify("nui-group", player, new { token, element, layout = layout?.DeepClone() }, player);
+        Tell(player, "nui-group", new { token, element, layout = layout?.DeepClone() });
     }
 
     /// <summary>
@@ -174,7 +194,9 @@ public sealed class NuiService : IWorldSystem
     /// </summary>
     public void HandleEvent(Creature player, int token, string eventType, string element, int arrayIndex, JsonValue? payload)
     {
+        player = Holder(player, token);
         if (Get(player, token) is not { } w) return;
+        if (w.Id == Rules.ForkFocusShop.WindowId) Rules.ForkFocusShop.Clicked(_world, player, eventType, element);
         if (w.Id == Combat.ForkFavoredEnemy.WindowId) Combat.ForkFavoredEnemy.Clicked(_world, player, eventType, element);
         if (w.Id == Combat.ForkTurning.WindowId) Combat.ForkTurning.Clicked(_world, player, eventType, element);
         if (w.Id == Skills.ForkSurvival.WindowId) Skills.ForkSurvival.Clicked(_world, player, eventType, element);

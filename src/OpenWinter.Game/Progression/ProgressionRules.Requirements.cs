@@ -23,8 +23,8 @@ public static partial class ProgressionRules
     static string NeedsPowers(int level) => $"Requires the ability to manifest level {level} powers.";
     const string NeedsSchool = "Cannot have given up that school of magic.";
     static string NeedsLanguage(World w, int language) => $"Requires the language {ForkLanguages.Name(w, language)}.";
-    static string NeedsLanguages(World w, int among, int count) =>
-        $"Requires {count} of these languages: {string.Join(", ", Enumerable.Range(0, 31).Where(b => (among & (1 << b)) != 0).Select(b => ForkLanguages.Name(w, b)))}.";
+    static string NeedsLanguages(World w, IReadOnlyList<int> among, int count) =>
+        $"Requires {count} of these languages: {string.Join(", ", among.Select(l => ForkLanguages.Name(w, l)))}.";
     static string NotClass(World w, int cls) => $"Cannot be taken by a {ClassName(w, cls)}.";
     static string NeedsSave(int save, int value) => $"Requires a base {SaveName(save)} save of {value}.";
     static string NeedsAlignment(int cells) =>
@@ -111,10 +111,10 @@ public static partial class ProgressionRules
                 case "BLADEDUEL": Add("duel", "", 0, NeedsDuel); break;
                 case "ILLITHIDSLAIN": Add("illithid", "", 0, NeedsIllithid); break;
                 case "UNDERGROUND": Add("underground", "", 0, NeedsOrdeal); break;
-                case "PSIPOINT": if (Combat.ForkClassRules.Pnp(w)) Add("psipoint", "", 0, NeedsPsiPoint); break;
-                case "PSILEVEL": if (Combat.ForkClassRules.Pnp(w)) Add("psilevel", "", i1, NeedsPowers(i1)); break;
+                case "PSIPOINT": if (Rules.ForkPsionics.On(w)) Add("psipoint", "", 0, NeedsPsiPoint); break;
+                case "PSILEVEL": if (Rules.ForkPsionics.On(w)) Add("psilevel", "", i1, NeedsPowers(i1)); break;
                 case "LANG": Add("language", $"{i1}", 0, NeedsLanguage(w, i1)); break;
-                case "LANGPICK": Add("languages", $"{i1}", i2, NeedsLanguages(w, i1, i2)); break;
+                case "LANGPICK": Add("languages", p1.Contains(';') ? p1 : $"{i1}", i2, NeedsLanguages(w, ForkLanguages.Among(p1), i2)); break;
                 case "CLASSNOT": Add("notclass", $"{i1}", 0, NotClass(w, i1)); break;
                 case "SAVE" when i1 is >= 1 and <= 3: Add("save", $"{i1}", i2, NeedsSave(i1, i2)); break;
                 case "ALIGNMENT": Add("alignment", "", AlignmentCells(p1), NeedsAlignment(AlignmentCells(p1))); break;

@@ -182,6 +182,21 @@ public static partial class OpenWinterPlugin
     }
 
     /// <summary>
+    /// PowerPointsDrain (push the victim, the taker (invalid: the points are only lost), the points and the seconds temporary
+    /// points last; pops the points taken and 1, or 2 for no victim; request 396): takes power points from a creature and gives
+    /// them to another, spent points first, the rest as temporary points.
+    /// </summary>
+    [NwnxFunc("OpenWinter", "PowerPointsDrain")]
+    static void PowerPointsDrain(NwnxCall n)
+    {
+        float seconds = n.PopFloat();
+        int points = n.PopInt();
+        var taker = n.PopObject<Creature>();
+        if (n.PopObject<Creature>() is not { } victim) { Answer(n, null); return; }
+        Answer(n, Rules.ForkPsionics.Drain(n.World, victim, taker, points, seconds));
+    }
+
+    /// <summary>
     /// PsionicFocus (push the creature and what to do: 0 ask, 1 expend, 2 gain without a check, 3 gain by the
     /// Concentration check against DC 20, 4 lose it unpaid; pops 1 for focused / expended / gained / lost, else 2).
     /// </summary>
@@ -227,6 +242,17 @@ public static partial class OpenWinterPlugin
         n.Push(Spells.SpellTable.Range(n.World, spell, c, level));
     }
 
+    /// <summary>
+    /// SpellDurationPercent (push the creature and the spell; pops the percent its fork_magic DURATION rows add to the
+    /// duration of that spell, 0 for none).
+    /// </summary>
+    [NwnxFunc("OpenWinter", "SpellDurationPercent")]
+    static void SpellDurationPercent(NwnxCall n)
+    {
+        int spell = n.PopInt();
+        n.Push(n.PopObject<Creature>() is { } c ? Rules.CreatureRules.ForkMagicBonus(n.World, c, Rules.CreatureRules.MagicDuration, spell) : 0);
+    }
+
     /// <summary>InNullField (push the creature and the kind: 1 magic, 2 psionics; pops 1 when that fails where it stands, else 2).</summary>
     [NwnxFunc("OpenWinter", "InNullField")]
     static void InNullField(NwnxCall n)
@@ -260,6 +286,57 @@ public static partial class OpenWinterPlugin
         n.Push(new Nwnx.NwnxValue(Nwnx.NwnxType.Location, has ? Rules.ForkPlaces.Where(n.World, list[index]) : Location.Invalid));
         n.Push(has ? list[index].Name : "");
         n.Push(answer);
+        n.Push(1);
+    }
+
+    /// <summary>
+    /// PlaceFamiliar (push the creature, the index (-1: the chosen place) and a new familiarity (-1: only ask); pops the
+    /// familiarity 0 very familiar to 3 viewed once, -1 for no such place, then 1; 2 for no creature).
+    /// </summary>
+    [NwnxFunc("OpenWinter", "PlaceFamiliar")]
+    static void PlaceFamiliar(NwnxCall n)
+    {
+        int set = n.PopInt(), index = n.PopInt();
+        if (n.PopObject<Creature>() is not { } c) { n.Push(2); return; }
+        if (index < 0) index = Rules.ForkPlaces.Picked(c);
+        n.Push(Rules.ForkPlaces.Familiarity(c, index, set));
+        n.Push(1);
+    }
+
+    /// <summary>
+    /// TeleportRoll (push a familiarity 0 very familiar, 1 studied carefully, 2 seen casually, 3 viewed once, 4 a false
+    /// destination; pops the outcome 0 on target, 1 off target, 2 a similar area, 3 never left as a mishap is rolled
+    /// again; then the number of mishaps and the damage each traveller takes; then 1). The classic rules: on target.
+    /// </summary>
+    [NwnxFunc("OpenWinter", "TeleportRoll")]
+    static void TeleportRoll(NwnxCall n)
+    {
+        var (outcome, mishaps, damage) = Rules.ForkTeleport.Settle(n.World.System<Combat.CombatSystem>().Dice, n.PopInt(), n.World.ClassicRules);
+        n.Push(damage);
+        n.Push(mishaps);
+        n.Push(outcome);
+        n.Push(1);
+    }
+
+    /// <summary>
+    /// TeleportOffset (push the trip in miles; pops the step in metres to add to where it was aimed (a random
+    /// one of eight directions, 2d10 multiplied percent of the trip), the percent, then 1). Asked, it rolls under both
+    /// rule sets; the script decides whether it asks.
+    /// </summary>
+    [NwnxFunc("OpenWinter", "TeleportOffset")]
+    static void TeleportOffset(NwnxCall n)
+    {
+        var (percent, step) = Rules.ForkTeleport.OffTargetStep(n.World.System<Combat.CombatSystem>().Dice, n.PopFloat());
+        n.Push(percent);
+        n.Push(new Nwnx.NwnxValue(Nwnx.NwnxType.Vector, step));
+        n.Push(1);
+    }
+
+    /// <summary>PlaneShiftMiles (pops how far from where it was aimed a plane shift lands, five percentile dice, 5–500; 0 under the classic rules; then 1).</summary>
+    [NwnxFunc("OpenWinter", "PlaneShiftMiles")]
+    static void PlaneShiftMiles(NwnxCall n)
+    {
+        n.Push(Rules.ForkTeleport.PlaneShiftMiles(n.World.System<Combat.CombatSystem>().Dice, n.World.ClassicRules));
         n.Push(1);
     }
 
@@ -336,6 +413,16 @@ public static partial class OpenWinterPlugin
         var b = n.PopObject<Creature>();
         var a = n.PopObject<Creature>();
         n.Push(n.World.System<Rules.ForkTelepathyLink>().Link(a, b, seconds) ? 1 : 0);
+    }
+
+    /// <summary>MindLink (push one creature, the other, 1 link or 0 unlink; pops 1 when done): a psionic mind link kept in both creatures' locals (Rules.ForkMindLink, request 421).</summary>
+    [NwnxFunc("OpenWinter", "MindLink")]
+    static void MindLink(NwnxCall n)
+    {
+        bool on = n.PopInt() != 0;
+        var b = n.PopObject<Creature>();
+        var a = n.PopObject<Creature>();
+        n.Push(Rules.ForkMindLink.Set(a, b, on) ? 1 : 0);
     }
 
     /// <summary>TelepathyPartner (push the creature; pops the one at the other end of its telepathic link, or invalid).</summary>

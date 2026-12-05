@@ -53,11 +53,25 @@ public class FormatTests
     {
         var text = "2DA V2.0\n\n   LABEL   NAME   VALUE\n0  First  \"Two words\"  5\n1  ****  x  ****\n3  Gap  y  7\n";
         var t = TwoDA.Parse(System.Text.Encoding.ASCII.GetBytes(text));
-        Assert.Equal(4, t.RowCount);
+        // As in the original, a row is numbered by its place: the "3" in front of the third line is not read.
+        Assert.Equal(3, t.RowCount);
         Assert.Equal("Two words", t.Get(0, "NAME"));
         Assert.Equal("", t.Get(1, "LABEL"));
-        Assert.Equal(7, t.GetInt(3, "value"));
-        Assert.Equal(3, t.Find("LABEL", "gap"));
+        Assert.Equal(7, t.GetInt(2, "value"));
+        Assert.Equal(2, t.Find("LABEL", "gap"));
+    }
+
+    [Fact]
+    public void TwoDARowsAreCountedByLineWhateverTheirLabels()
+    {
+        // CCOH's options table: comment lines all labelled 0, the end marker last.
+        var text = "2DA V2.0\n\n   Variable TypeID\n0  First 0x400\n0  Comment ****\n0  Setting 0x005\n0  **** 0x010\n";
+        var t = TwoDA.Parse(System.Text.Encoding.ASCII.GetBytes(text));
+        Assert.Equal(4, t.RowCount);
+        Assert.Equal("First", t.Get(0, "Variable"));
+        Assert.Equal("0x005", t.Get(2, "TypeID"));
+        Assert.Equal("0x010", t.Get(3, "TypeID"));
+        Assert.Equal("", t.Get(4, "TypeID"));
     }
 
     [DataFact]

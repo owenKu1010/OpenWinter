@@ -90,7 +90,7 @@ public sealed class ForkFlight : IWorldSystem
     /// <summary>Rounds in a row the creature flies without tiring itself.</summary>
     public static int SafeRounds(Creature c) => Math.Max(1, CreatureRules.Modifier(c.Abilities[NwRules.AbilityCon]));
     /// <summary>Fatigued or exhausted, from flying or anything else.</summary>
-    public static bool IsFatigued(World w, Creature c) => ForkFatigue.Level(w, c) > 0;
+    public static bool IsFatigued(World w, Creature c) => ForkFatigue.Felt(w, c) > 0;
 
     /// <summary>A speed in medium or heavy armour: two thirds, to the next 5 feet (30 becomes 20, 20 becomes 15, 70 becomes 50).</summary>
     public static int ArmouredSpeed(int feet) => (feet * 2 + 14) / 15 * 5;
@@ -405,7 +405,7 @@ public sealed class ForkFlight : IWorldSystem
 
     /// <summary>Ground (or water it swims) to come down on.</summary>
     bool Footing(Creature c) => c.Area is { } a && (a.Walkmesh.GroundHeight(c.Position.X, c.Position.Y, c.Position.Z) != null
-        || CreatureRules.CanSwim(_world, c) && a.Walkmesh.Swimming.GroundHeight(c.Position.X, c.Position.Y, c.Position.Z) != null);
+        || ForkWaterWalk.Crosses(_world, c) && a.Walkmesh.Swimming.GroundHeight(c.Position.X, c.Position.Y, c.Position.Z) != null);
 
     /// <summary>Sinks to the ground unhurt; with no footing below, to the nearest there is.</summary>
     void ComeDown(Creature c)
@@ -471,7 +471,8 @@ public sealed class ForkFlight : IWorldSystem
         Settle(c);
         if (dice <= 0 || die <= 0 || c.IsDead) return;
         Say(c, "You fall to the ground.");
-        HitPoints.Damage(_world, c, GameObject.InvalidId, new Dictionary<int, int> { [CombatK.DamageBludgeoning] = Dice.Roll(dice, die) }, 0);
+        int hurt = ForkGravity.FallHurt(c, Dice.Roll(dice, die));
+        if (hurt > 0) HitPoints.Damage(_world, c, GameObject.InvalidId, new Dictionary<int, int> { [CombatK.DamageBludgeoning] = hurt }, 0);
     }
 
     /// <summary>Not flying any more, whatever its height still is.</summary>

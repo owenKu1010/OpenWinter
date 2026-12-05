@@ -71,6 +71,13 @@ public sealed partial class EffectSystem : IWorldSystem
         if (!effect.IsValid || target.IsDestroyed || _world.System<ForkTimeStop>().Intercept(effect, durationType, target, duration)) return;
         var k = K;
         var leaves = effect.Leaves.Select(l => l.Copy(false)).ToList();
+        // 接口 307: no slipping into the Ethereal Plane out of a shell that reaches there.
+        if (target is Creature shelled && leaves.Any(l => l.Type == Combat.CombatK.EffectEthereal)
+            && Combat.ForkEncase.Has(shelled, Combat.ForkEncase.Ethereal)) return;
+        // 接口 118: a hostile effect aimed at a creature in a shell lands on the shell: damage goes through Absorb, the rest is lost.
+        if (target is Creature wrapped && effect.Creator != wrapped.Id && Combat.ForkEncase.Encased(wrapped) && Combat.ForkEncase.Hostile(_world, effect, wrapped))
+            leaves.RemoveAll(l => l.Type != k.Damage);
+        if (leaves.Count == 0) return;
         foreach (var level in leaves.Where(l => l.Type == NwRules.EffectNegativeLevel)) _world.System<Spells.SpellSystem>().AdjustNegativeLevel(level, target);
         // Every part of a link answers to the link (RemoveEffect with any of them removes them all).
         if (effect.IsLinked) foreach (var leaf in leaves) leaf.ScriptId = effect.ScriptId;
@@ -84,6 +91,7 @@ public sealed partial class EffectSystem : IWorldSystem
             foreach (var leaf in leaves)
             {
                 if (Refused(target, leaf)) continue;
+                Spells.ForkSpellHit.Applied(_world, effect, target);   // request 404
                 // A hit point change when dying applied as instant becomes a temporary effect that changes a dying
                 // player's hit points by one every |6 / change| seconds (nwmain bleedinst: -1 every
                 // 6 s, -2 every 3 s, -0.5 every 12 s, +2 every 3 s up to 1). Scripts see and remove it like any other.
@@ -115,6 +123,7 @@ public sealed partial class EffectSystem : IWorldSystem
         var instants = leaves.Where(l => IsInstantKind(k, l.Type)).ToList();
         var lasting = leaves.Where(l => !IsInstantKind(k, l.Type)).ToList();
         var landed = lasting.Where(l => !Refused(target, l)).ToList();
+        if (landed.Count > 0 || instants.Count > 0) Spells.ForkSpellHit.Applied(_world, effect, target);   // request 404
         // A link whose every real effect was resisted loses its visuals too.
         if (lasting.Any(l => !IsCosmetic(k, l)) && !landed.Any(l => !IsCosmetic(k, l))) landed.Clear();
         // Native never retains fire-and-forget or projectile visual rows, even when
@@ -212,6 +221,7 @@ public sealed partial class EffectSystem : IWorldSystem
             }
             if (durationType == k.Temporary) PersistLanding(leaf);
             if (!Admit(k, leaf, target)) continue;
+            if (!hidden && leaf.Type == NwRules.EffectAbilityDecrease && target is Creature hurt && !AbilityDamageTaken(leaf, hurt)) continue;
             // Native keeps the curse's original payload, but suppresses penalties
             // permanently if ability-decrease immunity is present on application.
             // Constitution is applied separately on the following update.
@@ -252,7 +262,7 @@ public sealed partial class EffectSystem : IWorldSystem
         if (e.Type == k.HitPointChangeWhenDying) return target is Creature { IsPC: true };
         // A Dragon Ascendant keeps its form whatever another does to it; its own magic still works (ForkDragons).
         if ((e.Type == k["EFFECT_TYPE_POLYMORPH"] || e.Type == NwRules.EffectPetrify) && target is Creature form
-            && e.Creator != form.Id && ForkDragons.KeepsItsForm(_world, form)) return false;
+            && e.Creator != form.Id && ForkDragons.KeepsItsForm(_world, form, e.Type == NwRules.EffectPetrify)) return false;
         // A decrease by a negative amount doesn't land (Shadow Essence's EffectAbilityDecrease(STR, -1): cond_poison).
         if (e.Type == k["EFFECT_TYPE_ABILITY_DECREASE"] && e.Ints[1] < 0) return false;
         if (e.Type == k["EFFECT_TYPE_ABILITY_DECREASE"] && target is Creature c && e.Ints[1] > 0)
@@ -262,6 +272,30 @@ public sealed partial class EffectSystem : IWorldSystem
             e.Ints[1] = Math.Min(e.Ints[1], room);
         }
         return true;
+    }
+
+    /// <summary>
+    /// NWNX event on a creature as an ability decrease is about to take hold: ABILITY, AMOUNT, SPELL_ID, CREATOR,
+    /// DURATION_TYPE, SUB_TYPE, TAG. Skipping it keeps the decrease off; a number set as its result is the amount instead.
+    /// </summary>
+    public const string AbilityDamageEvent = "OW_ON_ABILITY_DAMAGE";
+
+    /// <summary>Asks <see cref="AbilityDamageEvent"/>'s listeners; false when nothing of the decrease is left.</summary>
+    bool AbilityDamageTaken(Effect e, Creature c)
+    {
+        // Request 335: less of each ability damage (a lasting decrease) a creature has been granted.
+        if (e.Ints[1] > 0 && e.DurationType == Inventory.ItemRules.DurationPermanent && ForkBonuses.AbilityDamageReduction(_world, c) is > 0 and var less)
+        {
+            e.Ints[1] -= less;
+            if (e.Ints[1] <= 0) return false;
+        }
+        if (e.Ints[1] <= 0 || Nwnx.NwnxEvent.Begin(_world, AbilityDamageEvent, c) is not { } ev) return true;
+        ev.Add("ABILITY", e.Ints[0]).Add("AMOUNT", e.Ints[1]).Add("SPELL_ID", e.SpellId).AddObject("CREATOR", e.Creator)
+            .Add("DURATION_TYPE", e.DurationType).Add("SUB_TYPE", e.SubType & ~7).Add("TAG", e.Tag);
+        if (ev.Fire()) return false;
+        if (ev.HasResult && int.TryParse(ev.Result, out int amount))
+            e.Ints[1] = Math.Min(amount, CreatureRules.AbilityScore(_world, c, e.Ints[0]) - 3);   // never below 3, as before
+        return e.Ints[1] > 0;
     }
 
     bool CurseAbilityImmune(Effect e, GameObject target) => !e.IgnoreImmunity
@@ -422,6 +456,7 @@ public sealed partial class EffectSystem : IWorldSystem
     {
         var k = K;
         double now = _world.RuleTime;
+        ForkUnaware.Applied(_world, e, target);   // 接口 287: the one it hides is lost at once
         if (e.Type == k.VisualEffect)
             Notify("vfx", target, VfxData(e, e.DurationType == k.Temporary ? e.Duration : -1f, e.UniqueId));
         else if (e.Type == k.Beam)
@@ -491,6 +526,7 @@ public sealed partial class EffectSystem : IWorldSystem
         ForkMetaconcert.Removed(_world, e, target);   // 接口 244: a member leaves its metaconcert with its share
         ForkLifeSigns.Removed(_world, e, target);   // 接口 264: the tag's end script
         ForkSpellthief.AuraEnded(_world, target, e);
+        ForkWaterWalk.Removed(_world, e, target);   // 接口 302: back to shore when it can't swim
         if (e.Type == k.HitPointChangeWhenDying && target is Creature { IsDestroyed: false } holder) DyingChangeRemoved(holder, e);
         if (e.Type == k.SummonCreature && _world.Get<Creature>(e.SummonedObject) is { } summon) Unsummon(summon, e.Ints[2]);
         else if (e.Type == k["EFFECT_TYPE_SWARM"]) EndSwarm(e);
@@ -1065,6 +1101,12 @@ public sealed partial class EffectSystem : IWorldSystem
                 aoe.LastSeen[o.Id] = new Vector3(float.NaN);
                 continue;
             }
+            // 接口 321: standing in a field that holds things still, it is out of the area the same way.
+            if (NullField.HoldsArea(_world, aoe, o))
+            {
+                aoe.LastSeen[o.Id] = new Vector3(float.NaN);
+                continue;
+            }
             // Out of time: as it was before, and tested again when time goes on.
             if (o is Creature { OutOfTime: true })
             {
@@ -1138,7 +1180,11 @@ public sealed partial class EffectSystem : IWorldSystem
     /// one link at a time, on d20 + caster level against 11 + the effect's caster level. Best takes the first one
     /// in list order that fails to resist. USE_CREATURE_LEVEL means the caster level of the spell that made the
     /// dispel, and outside a spell nothing is dispelled. The effects go on the next update, not at once.
+    /// 接口 292 (XPH Dispelling Buffer): the target's local int <see cref="DispelDcLocal"/> raises the DC of every
+    /// check against its effects, and the effects of the spell named in <see cref="DispelLastLocal"/> are checked last.
     /// </summary>
+    public const string DispelDcLocal = "OW_DISPEL_DC", DispelLastLocal = "OW_DISPEL_LAST";
+
     void Dispel(Effect e, GameObject target, bool best)
     {
         var k = K;
@@ -1153,15 +1199,38 @@ public sealed partial class EffectSystem : IWorldSystem
                 .GroupBy(x => x.LinkId)
                 .Select(g => (Level: g.Max(x => x.CasterLevel), Effects: g.ToList()))
                 .ToList();
+            int harder = target.Locals.Ints.GetValueOrDefault(DispelDcLocal);
+            if (target.Locals.Ints.GetValueOrDefault(DispelLastLocal) is > 0 and var last)
+                groups = groups.OrderBy(g => g.Effects.Any(x => x.SpellId == last) ? 1 : 0).ToList();
             foreach (var g in groups)
             {
-                if (Random.Shared.Next(1, 21) + level < 11 + g.Level) continue;
+                if (Random.Shared.Next(1, 21) + level < 11 + g.Level + harder) continue;
                 // A dispelled polymorph stays listed until the creature changes back.
                 if (IsPolymorphLink(k, g.Effects)) DeferPolymorphEnd(target, target.Effects.Where(x => x.LinkId == g.Effects[0].LinkId).ToList(), due);
                 else RemoveLinks(target, g.Effects);
                 if (best) break;
             }
         });
+    }
+
+    /// <summary>
+    /// Request 424: a dispel limited to the spells that <paramref name="pick"/> accepts (the magical effects those spells left on the
+    /// target), made now: for each such spell d20 + <paramref name="level"/> against 11 + its caster level (+ OW_DISPEL_DC). Returns how many spells ended.
+    /// </summary>
+    public int DispelSpells(GameObject target, int level, Func<int, bool> pick)
+    {
+        var k = K;
+        var groups = target.Effects
+            .Where(x => !x.Hidden && x.SubType == k.Magical && x.SpellId >= 0 && x.DurationType != k.Instant && pick(x.SpellId))
+            .GroupBy(x => x.SpellId).ToList();
+        int harder = target.Locals.Ints.GetValueOrDefault(DispelDcLocal), ended = 0;
+        foreach (var g in groups)
+        {
+            if (Random.Shared.Next(1, 21) + level < 11 + g.Max(x => x.CasterLevel) + harder) continue;
+            RemoveLinks(target, g.ToList());
+            ended++;
+        }
+        return ended;
     }
 
     /// <summary>
@@ -1235,10 +1304,11 @@ public sealed partial class EffectSystem : IWorldSystem
             Creature? c = adopted ?? early ?? Scripting.Functions.ObjectFunctions.Spawn(_world,
                 (int)ObjectType.Creature, resref, area, location.Position, location.FacingDegrees * MathF.PI / 180f) as Creature;
             if (c == null) return;
-            if (c != master) { c.Master = master.Id; c.AssociateType = summoned; c.Faction = master.Faction; }
+            if (c != master) { c.Master = master.Id; c.AssociateType = summoned; c.Faction = _world.Factions.FactionOf(master) ?? master.Faction; }
             if (!adoption && e.Ints[1] != 0) Notify("appear", c, new { animation = 1 });
             if (!adoption && c != master) CreatureRules.SummonedLine(_world, master);
             if (!adoption && c != master) ForkSummoning.Augment(_world, master, c, e.SpellId);
+            if (!adoption && c != master) ForkSummonBonus.Apply(_world, master, c, e.SpellId);      // fork_summon (request 380: E30, E46, E73)
             e.SummonedObject = c.Id;
         }
         // Adoption keeps the creature in place and ignores arrival delay/animation.

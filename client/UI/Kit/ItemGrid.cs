@@ -121,6 +121,7 @@ public partial class ItemGrid : Control
             if (Badge?.Invoke(item) is { Length: > 0 } badge)
             {
                 var b = Ui.Overlay(badge, 11, Palette.AccentBright);
+                b.AddThemeFontSizeOverride("font_size", 11); // the cell does not grow: nor does its price
                 b.SetAnchorsPreset(LayoutPreset.TopRight);
                 b.OffsetLeft = -60; b.OffsetRight = -3; b.OffsetTop = 1;
                 b.HorizontalAlignment = HorizontalAlignment.Right;

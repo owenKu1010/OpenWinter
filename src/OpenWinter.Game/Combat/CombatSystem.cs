@@ -163,6 +163,10 @@ public sealed partial class CombatSystem : IWorldSystem
         public double DefenceStart = -1;
         public List<PlannedAttack> Plan = new();
         public int NextAttack;
+        /// <summary>Request 340: the round's natural claws that hit one foe (rend), null when none has.</summary>
+        public RendState? Rend;
+        /// <summary>What each hand has hit in this round of attacks.</summary>
+        public HandHits Hands = new();
         /// <summary>Attacks of opportunity swung outside the plan this round (they take the first attack numbers).</summary>
         public int OpportunitySwings;
         public uint LastAttacker = GameObject.InvalidId;
@@ -353,6 +357,9 @@ public sealed partial class CombatSystem : IWorldSystem
         if (HasFeat(c, FeatThug)) bonus += RI("THUG_INITIATIVE_BONUS", 2);
         bonus += c.Overrides?.InitiativeModifier ?? 0;
         bonus += ForkInitiative.Bonus(_world, c);   // 接口 202: initiative bonus effects
+        bonus += OpenWinter.Game.Rules.ForkBonuses.ToInitiative(_world, c);   // request 345
+        bonus += OpenWinter.Game.Rules.ForkLanguageExtras.InitiativeBonus(_world, c);   // request 349 X1
+        bonus += OpenWinter.Game.Rules.ForkFeatTerrain.Initiative(_world, c);   // request 393
         if (ForkClassRules.Pnp(_world)) bonus += ForkClassRules.AbilityCheck(_world, c, NwRules.AbilityDex);   // initiative is a Dexterity check
         return bonus + DervishRules.InitiativeBonus(_world, c) + ForkRogueClassRules.InitiativeBonus(_world, c);
     }
@@ -377,6 +384,23 @@ public sealed partial class CombatSystem : IWorldSystem
                     attacker.Actions.Remove(action);
                 }
             Stop(attacker);
+        }
+    }
+
+    /// <summary>The two stop attacking each other (a parley made, request 349); other fights go on.</summary>
+    public void StopBetween(Creature a, Creature b)
+    {
+        foreach (var (attacker, victim) in new[] { (a, b), (b, a) })
+        {
+            bool aimed = _states.TryGetValue(attacker.Id, out var s) && (s.Target == victim.Id || s.SwingTarget == victim.Id);
+            foreach (var action in attacker.Actions.ToList())
+                if (action is AttackAction attack && attack.Target == victim.Id)
+                {
+                    attack.Cancel(_world, attacker);
+                    attacker.Actions.Remove(action);
+                    aimed = true;
+                }
+            if (aimed) Stop(attacker);
         }
     }
 
@@ -445,6 +469,8 @@ public sealed partial class CombatSystem : IWorldSystem
         TwoHandedWeapons.FreeOffHand(_world, c);
         OpenWinter.Game.Rules.ForkRun.Stop(_world, c);                 // a run ends with an attack
         s.Plan = DervishRules.StartRound(_world, c, Rules.PlanRound(c).ToList());
+        s.Hands = new HandHits();
+        s.Rend = null;
         // An attack of opportunity owed from a cast is this round's first swing, on top of its own attacks.
         if (_world.Get(s.OpportunityNextRound) is Creature owed && owed.Area == c.Area && !owed.IsDead)
             s.Plan.Insert(0, new PlannedAttack { Weapon = Creature is { } rules ? OpportunityWeapon(rules, c) : null, OpportunityTarget = owed.Id });
@@ -737,11 +763,13 @@ public sealed partial class CombatSystem : IWorldSystem
 
     /// <summary>
     /// Creatures that are helpless, dazed, frightened, turned or knocked down don't attack; nor does a calmed or pacified one
-    /// (接口 156, 221), unless only <paramref name="defending"/> itself (parrying, deflecting arrows).
+    /// (接口 156, 221, 294), unless only <paramref name="defending"/> itself (parrying, deflecting arrows).
     /// </summary>
     public static bool CanAttack(Creature c, bool defending = false)
     {
-        if (!defending && (OpenWinter.Game.Rules.ForkConditions.Pacified(c) || ForkPacified.Is(c))) return false;
+        if (!defending && (OpenWinter.Game.Rules.ForkConditions.Pacified(c) || ForkPacified.Is(c) || ForkPacified.NoPhysical(c))) return false;
+        if (OpenWinter.Game.Combat.ForkWhirlwind.Whirling(c)) return false;   // request 424: a whirlwind makes no slam attack
+        if (ForkVortex.InForm(c)) return false;                                  // a whirlpool makes no slam attacks (MM water elemental)
         if (c.IsDead || c.Player?.IsAreaLoading == true || CombatVision.Helpless(c) || OpenWinter.Game.Rules.CreatureRules.IsBurrowing(c) && !OpenWinter.Game.Rules.ForkBurrow.FightingBelow(c)) return false;
         foreach (var e in c.Effects)
             if (e.Type is CombatK.EffectDazed or CombatK.EffectFrightened or CombatK.EffectTurned or CombatK.EffectKnockdown) return false;
@@ -932,6 +960,11 @@ public sealed partial class CombatSystem : IWorldSystem
         ForkFlight.DiveSwing(_world, c, target, a);
         if (Nwnx.Plugins.DamagePlugin.HasAttackEvent(_world, c.Id)) (a.AttackNumber, a.ExtraAttack) = AttackNumber(s.Plan, planned, s.OpportunitySwings);
         if (planned.OpportunityTarget != GameObject.InvalidId) a.Kind = AttackKind.Opportunity;
+        else
+        {
+            a.Hands = s.Hands;
+            a.FullAttack = RoundSwingIsFullAttack(a);
+        }
         if (s.PendingFeat >= 0 && !planned.OffHand)
         {
             ApplyPendingFeat(a, s.PendingFeat, s.PendingSubFeat);

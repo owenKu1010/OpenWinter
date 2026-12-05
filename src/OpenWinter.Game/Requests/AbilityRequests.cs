@@ -181,6 +181,7 @@ public static class AbilityRequests
         if (!pc.IsDead && pc.Area != null && r.Int("sub", 0) is var choice and not 0 && CreatureRules.OwnsFeat(w, pc, feat)
             && SubOptions(w, feat).Any(s => s.Id == choice) && Aim(r, out _, out var spot) && w.System<GrappleSystem>().Choose(pc, choice, spot)) return;
         if (pc.IsDead || !pc.Commandable || pc.Area == null) return;
+        if (feat == Rules.ForkDragonRite.EntryFeat && CreatureRules.OwnsFeat(w, pc, feat) && Rules.ForkDragonRite.Entered(w, pc, feat, -1)) return;   // request 425: opens the rite's window
         // DND3R：猛力攻击 / 精通猛力攻击变成「挡位循环」：0 → 1 → … → BAB → 0
         if (Combat.RulesToggles.PnpPowerAttack && (feat == CombatK.FeatPowerAttack || feat == CombatK.FeatImprovedPowerAttack))
         {
@@ -217,6 +218,14 @@ public static class AbilityRequests
         if (sub != 0 && !ForkSpellthief.IsAbility(feat) && !SubOptions(w, feat, pc).Any(s => s.Id == sub)) return; // only the feat's own sub-radial choices
         // PnP 规则模式：按招式类型 + 例外表算动作消耗（整轮/移动/迅捷/立即/标准）
         int turnCost = r.Int("turnCost", 0);
+        bool fired = false;
+        // Request 326: the feat-use scripts run once, as the attempt is made.
+        bool FiredFeat(World world, Creature c, int f, int s, uint t, int cost)
+        {
+            if (!fired) Rules.ForkFeatUseEvent.Fire(world, c, f, s, t, cost);
+            fired = true;
+            return true;
+        }
         // 客户端没带消耗时，从招式目录推（Type 默认 + PrcManeuvers 的例外表），
         // 这样从动作条、轮盘、快捷施法哪里点进来都一致。
         if (ForkSpellthief.IsAbility(feat)) turnCost = ForkSpellthief.TurnCost(w, pc, feat, sub, w.Get(r.Id("target")));
@@ -225,7 +234,8 @@ public static class AbilityRequests
         if (Rules.ForkFeatActions.Cost(w, pc, feat, sub) is not Combat.TurnEconomy.None and var tabled)
         {
             turnCost = tabled;
-            if (Rules.ForkFeatActions.AtOnce(tabled) && Aim(r, out var onWhat, out var where) && Rules.ForkFeatActions.Use(w, pc, feat, sub, onWhat, where))
+            if (Rules.ForkFeatActions.AtOnce(tabled) && Aim(r, out var onWhat, out var where) && FiredFeat(w, pc, feat, sub, onWhat, tabled)
+                && Rules.ForkFeatActions.Use(w, pc, feat, sub, onWhat, where))
             {
                 w.System<AbilitiesFeed>().Soon(pc);
                 return;
@@ -241,6 +251,8 @@ public static class AbilityRequests
             featWhy = blockedFeat;
         }
         if (!Aim(r, out var target, out var location)) return;
+        if (!fired) Rules.ForkFeatUseEvent.Fire(w, pc, feat, sub, target, turnCost);   // request 326: the attempt
+        if (pc.IsDead || !pc.Commandable) return;
         if (sub != 0 && Combat.ForkManeuvers.Use(w, pc, feat, target, sub)) return;
         if (Combat.ForkClassRules.UseInstantFeat(w, pc, feat, target, location)) return; // at once, so whatever the character is doing goes on
         // Abilities that choose a metamagic happen at once.
@@ -741,12 +753,20 @@ public static class AbilityRequests
             // The player's own radial and her familiar's NW ring offer Possess Familiar (associatesubmenus).
             canPossessFamiliar = AssociateService.Get(w, pc, AssociateService.Familiar, 1) is { } familiar && (o == pc || o == familiar)
                 && Players.FamiliarPossession.CanPossess(w, pc, familiar),
+            // The player's own radial offers Enchant (the enchanting page) when she has a feat for it.
+            canEnchant = o == pc && Rules.ItemEnchanting.CanTry(w, pc),
             familiar = AssociateService.Get(w, pc, AssociateService.Familiar, 1)?.Id ?? GameObject.InvalidId,
             // Party control (a fork addition): the player can take control of this companion of hers, or is controlling one.
             canControl = cr != null && Players.ForkPartyControl.Refusal(w, pc.Player, cr) == null,
             controlling = o == pc && pc.Player is { } own && w.System<Players.ForkPartyControl>().Controlled(own) != null,
             // Her own character while she drives a companion: its radial takes her back.
             controlOwner = cr != null && pc.Player is { PartyControl: true } driving && cr == driving.PlayerCreature && cr != pc,
+            // What that character does meanwhile (the same ring sets it).
+            standInStay = pc.Player is { PartyControl: true, PlayerCreature: { } left } && Players.ForkPartyControl.Flag(left, Players.ForkPartyControl.StandInStay),
+            standInAttack = !(pc.Player is { PartyControl: true, PlayerCreature: { } held } && Players.ForkPartyControl.Flag(held, Players.ForkPartyControl.StandInHoldFire)),
+            // Turn-based combat: who gives this companion its orders on its turn (the same ring changes it).
+            turnsByMe = cr != null && Players.ForkPartyControl.TurnSetting(w, pc, cr) == false,
+            turnsByComputer = cr != null && Players.ForkPartyControl.TurnSetting(w, pc, cr) == true,
             canUnpossessFamiliar = o == pc && pc.Player is { FamiliarMaster: not null, PartyControl: false },
             canCancelPolymorph = o == pc && CancellablePolymorph(w, pc) != null,
         };
@@ -955,6 +975,8 @@ public sealed class AbilitiesFeed : IWorldSystem
             if (_world.Get<Creature>(id) is not { HasPlayer: true } pc || pc.IsDestroyed) { _sent.Remove(id); _spells.Remove(id); _bookVer.Remove(id); continue; }
             // Spells lost to an earlier version are offered again once the player's interface is up.
             Progression.SpellRelearn.Offer(_world, pc);
+            // A module without the expansion pack: say what doesn't work in it.
+            Progression.ForkPackNotice.Offer(_world, pc);
             long t0 = Environment.TickCount64;
             var data = AbilityRequests.Describe(_world, pc);
             var json = System.Text.Json.JsonSerializer.Serialize(data);

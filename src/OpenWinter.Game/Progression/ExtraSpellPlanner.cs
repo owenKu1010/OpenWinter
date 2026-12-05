@@ -1,4 +1,5 @@
 using OpenWinter.Game.Objects;
+using OpenWinter.Aurora.Formats;
 using OpenWinter.Game.Rules;
 
 namespace OpenWinter.Game.Progression;
@@ -14,7 +15,8 @@ namespace OpenWinter.Game.Progression;
 /// Arcanist).</item>
 /// <item>fork_extraslot.2da (Class, Level, Count, CountArcane, MinSpellLevel, HighestOnce): at a level of Class, Count
 /// extra slots (CountArcane for an arcane class) for one casting class that casts MinSpellLevel, each at a level the
-/// player picks, at most one at the highest level when HighestOnce. The first choice fixes the class (Wonderworker).</item>
+/// player picks, at most one at the highest level when HighestOnce. The first choice fixes the class (Wonderworker).
+/// Request 401/402 add Feat (only with that feat) and OnlyFeatSpells 1 (a slot at exactly MinSpellLevel, for that feat's fork_spelllist spells only).</item>
 /// </list>
 /// </summary>
 public static partial class ProgressionRules
@@ -126,8 +128,22 @@ public static partial class ProgressionRules
     {
         var t = w.Resources.TwoDA("fork_extraslot");
         var rows = new List<int>();
+        var granted = ForkVariants.GrantedFeats(w, s, ch.Class, cc.Level);
         for (int row = 0; row < t.RowCount; row++)
-            if (t.GetInt(row, "Class", -1) == ch.Class && (t.Get(row, "Level").Length == 0 || t.GetInt(row, "Level") == cc.Level)) rows.Add(row);
+        {
+            if (t.GetInt(row, "Class", -1) != ch.Class || t.Get(row, "Level").Length != 0 && t.GetInt(row, "Level") != cc.Level) continue;
+            // request 401/402: Feat = only with that feat (held, or given by a variant taken now)
+            if (t.GetInt(row, "Feat", -1) is >= 0 and var feat && !CreatureRules.HasFeat(w, s, feat, ignoreUses: true) && !granted.Contains(feat)) continue;
+            // OnlyFeatSpells 1: a slot at exactly MinSpellLevel, kept for that feat's fork_spelllist spells, nothing for the player to choose
+            if (t.GetInt(row, "OnlyFeatSpells", 0) == 1 && t.GetInt(row, "Feat", -1) is >= 0 and var only)
+            {
+                if (CreatureRules.IsSpellCaster(w, ch.Class) && t.GetInt(row, "MinSpellLevel") is >= 0 and <= 9 and var lv)
+                    for (int i = 0; i < Math.Max(1, t.GetInt(row, "Count", 1)); i++) plan.FeatSlots.Add((ch.Class, lv, only));
+                continue;
+            }
+            rows.Add(row);
+        }
+        foreach (var (fc, fl, ff) in plan.FeatSlots) ForkSpellLists.RecordFeatSlot(s, fc, fl, ff);
         if (rows.Count == 0)
         {
             if (ch.ExtraSlots.Count > 0 || ch.ExtraSlotClass >= 0) plan.Errors.Add(new("extra-slots", "This level gives no extra spell slots."));
@@ -168,8 +184,9 @@ public static partial class ProgressionRules
     }
 
     /// <summary>Takes the level's extra spells known and extra slots (<see cref="LevelApplier"/>), as the plan worked them out.</summary>
-    internal static void ApplyExtras(World w, Creature c, LevelChoice ch, LevelPlan plan, Action<CreatureClass, int, int> learn)
+    internal static ExtrasTaken ApplyExtras(World w, Creature c, LevelChoice ch, LevelPlan plan, Action<CreatureClass, int, int> learn)
     {
+        var taken = new ExtrasTaken();
         for (int i = 0; i < plan.ExtraSpellPicks.Count && i < ch.ExtraSpells.Count; i++)
         {
             var pick = plan.ExtraSpellPicks[i];
@@ -179,11 +196,48 @@ public static partial class ProgressionRules
             {
                 int l = pick.Choices.FirstOrDefault(k => k.Value.Contains(sp), new(-1, new())).Key;
                 if (l < 0) continue;
-                if (CreatureRules.SpellLevelFor(w, c, pick.LearnInto, sp) < 0) ForkSpellLists.RecordPicked(c, pick.LearnInto, sp, l);
+                bool off = CreatureRules.SpellLevelFor(w, c, pick.LearnInto, sp) < 0;
+                if (off) ForkSpellLists.RecordPicked(c, pick.LearnInto, sp, l);
                 learn(into, l, sp);
+                taken.Spells.Add((pick.LearnInto, sp, l, off));
             }
         }
         if (plan.ExtraSlots is { Target: >= 0 } xs)
-            ForkSpellLists.RecordSlots(c, ch.Class, xs.Target, ch.ExtraSlots.Where(l => l >= 0 && l <= xs.MaxLevel).Take(xs.Count));
+        {
+            bool first = ForkSpellLists.SlotTarget(c, ch.Class) < 0;
+            var levels = ch.ExtraSlots.Where(l => l >= 0 && l <= xs.MaxLevel).Take(xs.Count).ToList();
+            ForkSpellLists.RecordSlots(c, ch.Class, xs.Target, levels);
+            taken.SlotClass = xs.Target; taken.SlotRaiser = ch.Class; taken.SlotFirst = first; taken.Slots.AddRange(levels);
+        }
+        foreach (var (fc, fl, ff) in plan.FeatSlots)
+        {
+            ForkSpellLists.RecordFeatSlot(c, fc, fl, ff);
+            taken.FeatSlots.Add((fc, fl, ff));
+        }
+        return taken;
+    }
+
+    /// <summary>What a level took by fork_spellpick and fork_extraslot, written on the level's history entry so taking the level back can give it back.</summary>
+    internal sealed class ExtrasTaken
+    {
+        public readonly List<(int Class, int Spell, int Level, bool Off)> Spells = new();
+        public int SlotClass = -1, SlotRaiser = -1;
+        public bool SlotFirst;
+        public readonly List<int> Slots = new();
+        /// <summary>Feat-only slots (fork_extraslot OnlyFeatSpells): class, spell level, feat.</summary>
+        public readonly List<(int Class, int Level, int Feat)> FeatSlots = new();
+
+        public const string FeatSlotsField = "OwExtraFeatSlots";
+        public const string SpellsField = "OwExtraSpells", SlotClassField = "OwExtraSlotClass", SlotRaiserField = "OwExtraSlotRaiser", SlotFirstField = "OwExtraSlotFirst", SlotsField = "OwExtraSlots";
+
+        public void Write(GffStruct e)
+        {
+            if (Spells.Count > 0)
+                e.SetString(SpellsField, string.Join(" ", Spells.Select(s => $"{s.Class}:{s.Spell}:{s.Level}:{(s.Off ? 1 : 0)}")));
+            if (FeatSlots.Count > 0) e.SetString(FeatSlotsField, string.Join(" ", FeatSlots.Select(s => $"{s.Class}:{s.Level}:{s.Feat}")));
+            if (Slots.Count == 0) return;
+            e.SetInt(SlotClassField, SlotClass); e.SetInt(SlotRaiserField, SlotRaiser); e.SetInt(SlotFirstField, SlotFirst ? 1 : 0);
+            e.SetString(SlotsField, string.Join(" ", Slots));
+        }
     }
 }

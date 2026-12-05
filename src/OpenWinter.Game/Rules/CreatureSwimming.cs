@@ -41,8 +41,8 @@ public static partial class CreatureRules
     public static int ExtraArmourCheckPenalty(World world, Creature c)
     {
         if (c.PolymorphForm != null) return 0;
-        int armour = c.Equipment.TryGetValue(EquipSlot.Chest, out var a) ? Math.Abs(world.Resources.TwoDA("armor").GetInt(ArmourItemAC(world, a), "ACCHECK")) : 0;
-        int shield = c.Equipment.TryGetValue(EquipSlot.LeftHand, out var sh) ? Math.Abs(world.Resources.TwoDA("baseitems").GetInt(sh.BaseItem, "ArmorCheckPen")) : 0;
+        int armour = c.Equipment.TryGetValue(EquipSlot.Chest, out var a) ? ForkMithral.Check(world, a, Math.Abs(world.Resources.TwoDA("armor").GetInt(ArmourItemAC(world, a), "ACCHECK"))) : 0;
+        int shield = c.Equipment.TryGetValue(EquipSlot.LeftHand, out var sh) ? ForkMithral.Check(world, sh, Math.Abs(world.Resources.TwoDA("baseitems").GetInt(sh.BaseItem, "ArmorCheckPen"))) : 0;
         return armour + shield;
     }
 
@@ -101,12 +101,13 @@ public static partial class CreatureRules
 
     /// <summary>The ground of the creature's area as it can move over it.</summary>
     public static Walkmesh GroundFor(World world, Creature c) =>
+        ForkPlaneLayer.CrossesWalls(world, c) ? ForkPlaneLayer.EtherealGround(world, c.Area!) :   // 接口 330
         IsBurrowing(c) ? c.Area!.Walkmesh.Burrowing : Climbs(world, c) ? c.Area!.Walkmesh.Climbing :
-        IsFlying(c) ? c.Area!.Walkmesh.Flying : CanSwim(world, c) ? c.Area!.Walkmesh.Swimming : c.Area!.Walkmesh;
+        IsFlying(c) ? c.Area!.Walkmesh.Flying : ForkWaterWalk.Crosses(world, c) ? c.Area!.Walkmesh.Swimming : c.Area!.Walkmesh;
 
     /// <summary>The creature is a swimmer and has deep water, not walkable ground, under it.</summary>
     public static bool IsSwimming(World world, Creature c) =>
-        c.Area is { } area && CanSwim(world, c) && !IsFlying(c)
+        c.Area is { } area && CanSwim(world, c) && !IsFlying(c) && !ForkWaterWalk.Of(c)
         && area.Walkmesh.GroundHeight(c.Position.X, c.Position.Y, c.Position.Z) == null
         && area.Walkmesh.Swimming.GroundHeight(c.Position.X, c.Position.Y, c.Position.Z) != null;
 

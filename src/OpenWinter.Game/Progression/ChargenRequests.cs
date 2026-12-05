@@ -38,6 +38,7 @@ public static class ChargenRequests
                 case "chargen-validate": Reply("chargen-plan", Validate(w, data)); break;
                 case "chargen-create": Create(server, s, data, Reply); break;
                 case "chargen-associate": Reply("chargen-associate", AssociateSheet(w, data)); break;
+                case "chargen-prc-templates": Reply("chargen-prc-templates", PrcTemplates(w, data)); break;
                 case "chargen-class-prereqs": Reply("chargen-class-prereqs", ClassRequirements(w, data)); break;
                 // The class planner from the creation screen: no character yet, so only plans for a new character.
                 case "classplan": Reply("classplan-result", ClassPlanRequests.Answer(w, null, data)); break;
@@ -50,6 +51,50 @@ public static class ChargenRequests
     }
 
     const int MaxClassesAsked = 8;
+
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<World, Dictionary<string, object[]>> PrcAnswers = new();
+
+    /// <summary>
+    /// Request 400: the classic creation screen's PRC template list (the entries of "chargen-data" templates) judged for the
+    /// build so far ({character: {race, lawChaos, goodEvil, level: {class}}}): each entry also has canTake (false: PRC's
+    /// ApplyTemplateToObject(row, creature, FALSE) refuses a creature with that race, alignment and class) and reason (the text a
+    /// module script gave, empty when unknown). Under the tabletop rules the list is empty. Answers are kept per race, alignment and class.
+    /// </summary>
+    public static object PrcTemplates(World w, JsonElement data)
+    {
+        if (!ForkMetaMagic.Classic(w)) return new { classic = false, templates = Array.Empty<object>() };
+        var n = NewCharacter.FromJson(data.ValueKind == JsonValueKind.Object && data.TryGetProperty("character", out var ch) ? ch : data);
+        if (n.Race < 0 || n.Race >= w.Resources.TwoDA("racialtypes").RowCount) return new { classic = true, templates = ForkTemplates.PrcChoices(w, _ => (true, "")) };
+        int cls = ProgressionRules.ClassExists(w, n.Level.Class) ? n.Level.Class : -1;
+        string key = $"{n.Race}|{n.LawChaos}|{n.GoodEvil}|{cls}";
+        var cache = PrcAnswers.GetOrCreateValue(w);
+        if (!cache.TryGetValue(key, out var list))
+        {
+            list = ForkTemplates.PrcChoicesFor(w, () => Probe(w, n, cls));
+            if (cache.Count >= 256) cache.Clear();
+            cache[key] = list;
+        }
+        return new { classic = true, templates = list };
+    }
+
+    /// <summary>A throwaway creature of the build so far (the caller registers and destroys it).</summary>
+    static Creature? Probe(World w, NewCharacter n, int cls)
+    {
+        try
+        {
+            var c = Blank(w, n);
+            if (cls >= 0)
+            {
+                var plan = ProgressionRules.Plan(w, c, n.Level, player: true);
+                LevelApplier.Apply(w, c, n.Level, plan, ProgressionRules.HitDie(w, cls));
+            }
+            return c;
+        }
+        catch (Exception e) when (e is InvalidOperationException or KeyNotFoundException or IndexOutOfRangeException or ArgumentException or NullReferenceException)
+        {
+            return Blank(w, n);
+        }
+    }
 
     /// <summary>What each class of {classes: [id, ...]} asks for, whoever takes it.</summary>
     static object ClassRequirements(World w, JsonElement data)
@@ -129,7 +174,7 @@ public static class ChargenRequests
     public static object AssociateSheet(World w, JsonElement data)
     {
         string requested = Str(data, "table");
-        string table = requested is "hen_companion" or "prc_familiar" or "hen_familiar" ? requested : "hen_familiar";
+        string table = requested is "hen_companion" or "prc_familiar" or "hen_familiar" or Rules.ForkCompanionTables.Table ? requested : "hen_familiar";
         int id = Int(data, "id"), level = Math.Clamp(Int(data, "level"), 1, Rules.CreatureRules.MaxLevel);
         var t = w.Resources.TwoDA(table);
         string baseRef = id >= 0 && id < t.RowCount ? t.Get(id, "BASERESREF").ToLowerInvariant() : "";

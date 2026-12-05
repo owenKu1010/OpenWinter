@@ -105,7 +105,6 @@ public class RulesChoiceTests
     public void TheHostChoosesIncarnumOnTheSelectionScreenAndItHasNoneUnderTheClassicRules()
     {
         using var f = new ModuleTransitionTests.Fixture();
-        f.Join("Host");
         var w = f.Server.World;
         Assert.False(w.IncarnumWanted);
         Assert.False(w.IncarnumFixedByModule);
@@ -115,10 +114,9 @@ public class RulesChoiceTests
         Assert.True(w.IncarnumWanted);
         Assert.False(OpenWinter.Game.Rules.ForkIncarnum.Enabled(w));
         w.ChooseRules(classic: false);
+        f.Join("Host");
+        w.ChooseIncarnum(false);                                      // fixed once a character is in (request 285)
         f.Request("destination"); f.Server.Tick(.01f);
         Assert.True(OpenWinter.Game.Rules.ForkIncarnum.Enabled(f.Server.World));   // the next chapter keeps it
-        f.Server.World.ChooseIncarnum(false);
-        f.Request("source"); f.Server.Tick(.01f);
-        Assert.False(f.Server.World.IncarnumWanted);
     }
 }

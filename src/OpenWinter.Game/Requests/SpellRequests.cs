@@ -56,10 +56,11 @@ static class SpellRequests
         // A 20th-level Spellthief may pay with stolen energy as an immediate action.
         bool immediate = Rules.ForkSpellthief.PaysImmediately(r.World, r.Player, action);
         if (immediate) castCost = Combat.TurnEconomy.Immediate;
+        else if (Rules.ForkSpellActions.Cost(r.World, r.Player, spell) is not Combat.TurnEconomy.None and var byFeat) castCost = byFeat;   // fork_spellaction
         action.TurnCostOverride = castCost;
         bool queued = false;
         string? why = null;
-        if (Combat.TurnEconomy.Check(r.World, r.Player, castCost, pnp) is { } blocked)
+        if (!action.RidesBonus(r.World, r.Player, castCost) && Combat.TurnEconomy.Check(r.World, r.Player, castCost, pnp) is { } blocked)
         {
             // 本轮动作已用完 → 不拒绝，排队等下一轮开始再放（主人指定的口径）
             if (!pnp) { r.World.Output?.SendMessage(r.Player, blocked); return; }

@@ -52,6 +52,11 @@ reworked screen should use it so the game looks like one product.
 ## Rules
 
 - No raw `new Color(...)` or font sizes in screens; take them from `Palette`.
+- Font sizes follow the "Font size" setting. `Ui.Text/Style/Overlay`, `UiTheme.Label`, `Chip.Create`,
+  `ItemUi.Price/NameLabel` and `MenuEntry.Create` take the size at 100% and scale it themselves: pass a
+  plain number, never `Palette.Font*` (that would scale twice). Where you set a size yourself
+  (`AddThemeFontSizeOverride`, `DrawString`), use `Palette.Font*` or `Palette.Scaled(n)`. Text that sits
+  on a fixed-size cell (item badges, stack counts) stays unscaled.
 - No debug text in the shipping HUD; developer readouts go behind Options → Interface → "Show FPS".
 - Everything usable by mouse must show a tooltip; everything with a key binding shows its key.
 - Windows must work at 1280×720 and scale up (UI scale option); anchor to edges/centre, never absolute

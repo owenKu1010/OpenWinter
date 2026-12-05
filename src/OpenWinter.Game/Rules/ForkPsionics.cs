@@ -20,12 +20,15 @@ public static class ForkPsionics
     /// <summary>Which base class a prestige class raises: OW_PSI_ADV_&lt;prestige&gt; = the base class + 1.</summary>
     public const string LocalAdvance = "OW_PSI_ADV_";
 
+    /// <summary>The fork's psionics are played: tabletop rules and the new version chosen (<see cref="ForkSystems"/>).</summary>
+    public static bool On(World w) => ForkSystems.On(w, ForkSystems.Psionics);
+
     /// <summary>Late: the class levels before it manifests at all (fork_psionics.2da Late; a divine mind's 4).</summary>
     public readonly record struct Book(int Class, string Table, string Powers, int Ability, int Late = 0);
 
     public static Book? BookOf(World w, int cls)
     {
-        if (!ForkClassRules.Pnp(w)) return null;
+        if (!On(w)) return null;
         var t = w.Resources.TwoDA("fork_psionics");
         for (int row = 0; row < t.RowCount; row++)
             if (t.GetInt(row, "Class", -1) == cls)
@@ -58,7 +61,7 @@ public static class ForkPsionics
     /// <summary>Whether a feat may be picked with a level of this class: a discipline only by its class, and only the first.</summary>
     public static bool DisciplineAllowed(World w, int cls, int feat, ICollection<int> have)
     {
-        if (!ForkClassRules.Pnp(w)) return true;
+        if (!On(w)) return true;
         var t = w.Resources.TwoDA("fork_psionics");
         for (int row = 0; row < t.RowCount; row++)
             if (t.GetInt(row, "Class", -1) is >= 0 and var owner && Disciplines(w, owner) is var list && list.Contains(feat))
@@ -91,12 +94,13 @@ public static class ForkPsionics
     /// <summary>The class's own levels plus those of the prestige classes raising it; 0 without the class.</summary>
     public static int ManifesterLevel(World w, Creature c, int cls)
     {
+        if (ForkFallen.Is(w, c, cls)) return 0;    // request 420: a fallen class manifests nothing
         int level = CreatureRules.ClassLevel(c, cls), lent = AsClass(w, c) == cls ? c.Locals.Ints.GetValueOrDefault(LocalAsLevel) : 0;
         if (level <= 0 && lent <= 0 || BookOf(w, cls) is not { } book) return 0;
         if (level > 0) level = Math.Max(0, level - book.Late);    // a late manifester counts from its first manifesting level
         if (level > 0)
             foreach (var k in c.Classes)
-                if (k.Class != cls && !IsManifester(w, k.Class) && AdvanceTarget(w, c, k.Class) == cls)
+                if (k.Class != cls && !IsManifester(w, k.Class) && !ForkFallen.Is(w, c, k.Class) && AdvanceTarget(w, c, k.Class) == cls)
                     for (int l = 1; l <= k.Level; l++)
                         if (Raises(w, k.Class, l)) level++;
         return Math.Max(level, lent);
@@ -123,8 +127,9 @@ public static class ForkPsionics
     public static IEnumerable<int> ClassesOf(World w, Creature c)
     {
         int lent = AsClass(w, c);
+        if (ForkFallen.Is(w, c, lent)) lent = NwRules.ClassInvalid;
         foreach (var k in c.Classes)
-            if (k.Level > 0 && IsManifester(w, k.Class)) { if (k.Class == lent) lent = NwRules.ClassInvalid; yield return k.Class; }
+            if (k.Level > 0 && IsManifester(w, k.Class) && !ForkFallen.Is(w, c, k.Class)) { if (k.Class == lent) lent = NwRules.ClassInvalid; yield return k.Class; }
         if (lent != NwRules.ClassInvalid) yield return lent;
     }
 
@@ -197,7 +202,7 @@ public static class ForkPsionics
     /// <summary>The given and lent powers the creature can manifest now (what its AI may pick from).</summary>
     public static IEnumerable<int> UsableExtraPowers(World w, Creature c)
     {
-        if (!ForkClassRules.Pnp(w) || c.Locals.Ints.GetValueOrDefault(LocalAsClass) == 0 && w.Resources.TwoDA(GrantTable).RowCount == 0
+        if (!On(w) || c.Locals.Ints.GetValueOrDefault(LocalAsClass) == 0 && w.Resources.TwoDA(GrantTable).RowCount == 0
             && !c.Locals.Strings.ContainsKey(ForkMetaconcert.MembersLocal) && !ForkPowerTheft.Lent(c).Any()) yield break;
         foreach (int cls in ClassesOf(w, c).ToList())
             foreach (var p in ExtraPowers(w, c, cls).ToList())
@@ -232,7 +237,7 @@ public static class ForkPsionics
             int ml = ManifesterLevel(w, c, cls);
             total += Row(w, book, ml, "PowerPoints") + Math.Max(0, CreatureRules.Modifier(Score(w, c, book))) * ml / 2;
         }
-        total += InnatePoints(w, c) + (WildTalent(w, c) ? 2 : 0) + TalentPoints(w, c);
+        total += InnatePoints(w, c) + (WildTalent(w, c) ? 2 : 0) + TalentPoints(w, c) + ClassBonusPoints(w, c);
         foreach (var lost in LostPowers(w, c)) total -= BaseCost(w, lost.Spell, lost.Level);
         return Math.Max(0, total);
     }
@@ -243,19 +248,69 @@ public static class ForkPsionics
     public const int FeatPsionicTalent1 = 4835, FeatPsionicTalent10 = 4844, FeatOverchannel = 4826, FeatTalented = 4829,
         FeatEndowment = 4802, FeatGreaterEndowment = 4801, FeatPenetration = 4807, FeatGreaterPenetration = 4806,
         FeatSpecialization = 4805, FeatGreaterSpecialization = 4804,
-        FeatEmpower = 4938, FeatExtend = 4939, FeatMaximize = 4940, FeatTwin = 4942, FeatEpicFocus1 = 4857, FeatEpicFocus10 = 4866;
+        FeatEmpower = 4938, FeatExtend = 4939, FeatMaximize = 4940, FeatTwin = 4942, FeatEpicFocus1 = 4857, FeatEpicFocus10 = 4866,
+        FeatChain = 4937, FeatSplitRay = 4941, FeatWiden = 4943, FeatQuicken = 4944,
+        FeatExpandedKnowledge1 = 4867, FeatExpandedKnowledge10 = 4876;
+    /// <summary>Enlarge Power has no row of its own in the module: the feat.2da row labelled so, once the data has one.</summary>
+    public const string EnlargeFeatLabel = "Enlarge_Power";
     public const string LocalOverchannel = "PRC_Overchannel_Level";
 
     [Flags]
-    public enum Option { None = 0, Empower = 1, Maximize = 2, Extend = 4, Twin = 8, Endow = 16, Penetrate = 32, Specialize = 64, Talented = 128 }
-    const Option Metapsionic = Option.Empower | Option.Maximize | Option.Extend | Option.Twin;
+    public enum Option
+    {
+        None = 0, Empower = 1, Maximize = 2, Extend = 4, Twin = 8, Endow = 16, Penetrate = 32, Specialize = 64, Talented = 128,
+        Quicken = 256, Widen = 512, Chain = 1024, Split = 2048, Enlarge = 4096,
+    }
+    const Option Metapsionic = Option.Empower | Option.Maximize | Option.Extend | Option.Twin
+        | Option.Quicken | Option.Widen | Option.Chain | Option.Split | Option.Enlarge;
+
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Aurora.Formats.TwoDA, System.Runtime.CompilerServices.StrongBox<int>> EnlargeRows = new();
+
+    public static int FeatEnlarge(World w) => EnlargeRows.GetValue(w.Resources.TwoDA("feat"), t =>
+    {
+        for (int row = 0; row < t.RowCount; row++)
+            if (t.Get(row, "LABEL").Equals(EnlargeFeatLabel, StringComparison.OrdinalIgnoreCase)) return new(row);
+        return new(-1);
+    }).Value;
+
+    /// <summary>
+    /// Whether a metapsionic feat can apply to a power. fork_powers.2da Meta, when filled, lists the ones it can
+    /// (Q quicken, W widen, C chain, S split ray, E enlarge; '-' none). Otherwise: quicken a power that isn't already
+    /// quicker than a standard action, widen any, chain and enlarge a power with a range (chain not a touch one), and
+    /// split ray none (only a ray can be split, and nothing else says which power is one).
+    /// </summary>
+    static bool Takes(World w, int spell, Option option)
+    {
+        if (spell < 0) return true;
+        if (option == Option.Quicken && ActionOf(w, spell) is TurnEconomy.Swift or TurnEconomy.Immediate or TurnEconomy.Free) return false;
+        int row = PowerRow(w, spell);
+        string listed = row < 0 ? "" : w.Resources.TwoDA("fork_powers").Get(row, "Meta").Trim();
+        if (listed.Length > 0 && listed != "****")
+            return listed.Contains(option switch { Option.Quicken => 'Q', Option.Widen => 'W', Option.Chain => 'C', Option.Split => 'S', _ => 'E' }, StringComparison.OrdinalIgnoreCase);
+        string range = Spells.SpellTable.Get(w, spell, "Range").Trim().ToUpperInvariant();
+        return option switch
+        {
+            Option.Chain => range is "S" or "M" or "L",
+            Option.Enlarge => range is "S" or "M" or "L",
+            Option.Split => false,
+            _ => true,
+        };
+    }
+
+    /// <summary>The metamagic bits the engine runs a power's script with: widened shapes, chained and split targets.</summary>
+    public static int MetaWord(int options) =>
+        ((options & (int)Option.Widen) != 0 ? ForkMetaMagic.Widen : 0) | ((options & (int)Option.Chain) != 0 ? ForkMetaMagic.Chain : 0)
+        | ((options & (int)Option.Split) != 0 ? ForkMetaMagic.SplitRay : 0);
+
+    /// <summary>How far the manifestation reaches, as a multiple of the power's range (Enlarge Power: twice).</summary>
+    public static float RangeFactor(int options) => (options & (int)Option.Enlarge) != 0 ? 2f : 1f;
 
     static bool Has(World w, Creature c, int feat) => CreatureRules.HasFeat(w, c, feat, ignoreUses: true);
 
     /// <summary>Psionic Talent: 2 points the first time, one more each time after (2, 3, 4...).</summary>
     public static int TalentPoints(World w, Creature c)
     {
-        if (!ForkClassRules.Pnp(w)) return 0;
+        if (!On(w)) return 0;
         int points = 0;
         for (int feat = FeatPsionicTalent1; feat <= FeatPsionicTalent10 && Has(w, c, feat); feat++) points += 2 + feat - FeatPsionicTalent1;
         return points;
@@ -270,14 +325,14 @@ public static class ForkPsionics
     /// <summary>
     /// The feats switched on that this manifestation can pay for, and the points they add. Each expends the psionic
     /// focus, so a manifester has as many as it has foci (one, and one more for each Epic Psionic Focus), taken in
-    /// this order: Empower (+2), Maximize (+4), Extend (+2), Twin (+6), Psionic Endowment, Power Penetration, Power
+    /// this order: Empower (+2), Maximize (+4), Extend (+2), Twin (+6), Quicken (+6), Widen (+4), Chain (+6), Split Psionic Ray (+2), Enlarge (+0),
+    /// Psionic Endowment, Power Penetration, Power
     /// Specialization's ability bonus, Talented (a power of 3rd level or lower, overchannelled).
     /// </summary>
-    public static (Option Options, int Extra) Chosen(World w, Creature c, int level, int overchannel)
+    public static (Option Options, int Extra) Chosen(World w, Creature c, int level, int overchannel, int spell = -1)
     {
-        int foci = 0;
-        if (ForkClassRules.PsionicallyFocused(c))
-            for (foci = 1; foci <= FeatEpicFocus10 - FeatEpicFocus1 + 1 && Has(w, c, FeatEpicFocus1 + foci - 1); foci++) { }
+        int foci = OwnFoci(w, c);
+        if (ForkPsicrystal.FocusFor(w, c) != null) foci++;      // Psicrystal Containment: the crystal's focus besides
         Option options = Option.None;
         int extra = 0;
         void Try(Option option, int feat, string local, int cost)
@@ -289,11 +344,26 @@ public static class ForkPsionics
         Try(Option.Maximize, FeatMaximize, "PRC_PsiMeta_Maximize", 4);
         Try(Option.Extend, FeatExtend, "PRC_PsiMeta_Extend", 2);
         Try(Option.Twin, FeatTwin, "PRC_PsiMeta_Twin", 6);
+        if (Takes(w, spell, Option.Quicken) && w.Time - c.LastQuickCastAt >= Combat.CombatSystem.RoundSeconds) Try(Option.Quicken, FeatQuicken, "PRC_PsiMeta_Quicken", 6);
+        if (Takes(w, spell, Option.Widen)) Try(Option.Widen, FeatWiden, "PRC_PsiMeta_Widen", 4);
+        if (Takes(w, spell, Option.Chain)) Try(Option.Chain, FeatChain, "PRC_PsiMeta_Chain", 6);
+        if (Takes(w, spell, Option.Split)) Try(Option.Split, FeatSplitRay, "PRC_PsiMeta_Split", 2);
+        if (c.Locals.Ints.GetValueOrDefault("PRC_PsiMeta_Enlarge") != 0 && FeatEnlarge(w) is >= 0 and var enlarge && Takes(w, spell, Option.Enlarge))
+            Try(Option.Enlarge, enlarge, "PRC_PsiMeta_Enlarge", 0);
         Try(Option.Endow, FeatEndowment, "PsionicEndowmentActive", 0);
         Try(Option.Penetrate, FeatPenetration, "PowerPenetrationActive", 0);
         Try(Option.Specialize, FeatSpecialization, "PowerSpecializationActive", 0);
         if (overchannel > 0 && level <= 3) Try(Option.Talented, FeatTalented, "TalentedActive", 0);
         return (options, extra);
+    }
+
+    /// <summary>How many times over the creature's own psionic focus can be expended: none unfocused, one, one more per Epic Psionic Focus.</summary>
+    static int OwnFoci(World w, Creature c)
+    {
+        int foci = 0;
+        if (ForkClassRules.PsionicallyFocused(c))
+            for (foci = 1; foci <= FeatEpicFocus10 - FeatEpicFocus1 + 1 && Has(w, c, FeatEpicFocus1 + foci - 1); foci++) { }
+        return foci;
     }
 
     /// <summary>What Psionic Endowment adds to the save DC of the power being manifested.</summary>
@@ -308,11 +378,11 @@ public static class ForkPsionics
 
     /// <summary>Wild Talent (tabletop rules): a reserve of 2 power points, on top of any a class gives.</summary>
     public static bool WildTalent(World w, Creature c) =>
-        ForkClassRules.Pnp(w) && CreatureRules.HasFeat(w, c, FeatWildTalent, ignoreUses: true);
+        On(w) && CreatureRules.HasFeat(w, c, FeatWildTalent, ignoreUses: true);
 
     /// <summary>Speed of Thought (tabletop rules): psionically focused and in no heavy armour (base AC 6 or more).</summary>
     public static bool SpeedOfThought(World w, Creature c) =>
-        ForkClassRules.Pnp(w) && ForkClassRules.PsionicallyFocused(c) && CreatureRules.ArmourBaseAC(w, c) < 6
+        On(w) && ForkClassRules.PsionicallyFocused(c) && CreatureRules.ArmourBaseAC(w, c) < 6
         && CreatureRules.HasFeat(w, c, FeatSpeedOfThought, ignoreUses: true);
 
     /// <summary>
@@ -345,7 +415,7 @@ public static class ForkPsionics
     {
         var lost = new List<(int Class, int Spell, int Level)>();
         int n = NegativeLevels(c);
-        if (n <= 0 || !ForkClassRules.Pnp(w)) return lost;
+        if (n <= 0 || !On(w)) return lost;
         var all = new List<(int Class, int Spell, int Level)>();
         foreach (int cls in ClassesOf(w, c).ToList())
         {
@@ -370,13 +440,35 @@ public static class ForkPsionics
     public const string LocalPsionic = "OW_PSIONIC";
 
     /// <summary>
+    /// 接口 102: bonus power points a non-manifesting class gives (Wonderworker, BoED p.62): fork_psibonus.2da rows
+    /// Class (the class giving them), Base (the manifesting class it adds to) and Divisor; the bonus is (Base levels +
+    /// Class levels) / Divisor, psion 2 and psychic warrior 3. A class gives its best row only: the character picks one
+    /// manifesting class. Tabletop rules only.
+    /// </summary>
+    public static int ClassBonusPoints(World w, Creature c)
+    {
+        if (!On(w)) return 0;
+        var t = w.Resources.TwoDA("fork_psibonus");
+        var best = new Dictionary<int, int>();
+        for (int row = 0; row < t.RowCount; row++)
+        {
+            int giver = t.GetInt(row, "Class", -1), baseClass = t.GetInt(row, "Base", -1), divisor = t.GetInt(row, "Divisor", 0);
+            if (giver < 0 || baseClass < 0 || divisor <= 0) continue;
+            int gl = CreatureRules.ClassLevel(c, giver), bl = CreatureRules.ClassLevel(c, baseClass);
+            if (gl <= 0 || bl <= 0 || ForkFallen.Is(w, c, giver) || ForkFallen.Is(w, c, baseClass)) continue;
+            best[giver] = Math.Max(best.GetValueOrDefault(giver), (gl + bl) / divisor);
+        }
+        return best.Values.Sum();
+    }
+
+    /// <summary>
     /// Power points that need no manifesting class (XPH races: a duergar's 3, an elan's 2...): racialtypes.2da
     /// ForkPnpPowerPoints for the race, fork_psifeats.2da (Feat, Points) for each feat the creature has, and the
     /// OW_PSI_BONUS local. Tabletop rules only. They are part of the one pool: spent and restored with the rest.
     /// </summary>
     public static int InnatePoints(World w, Creature c)
     {
-        if (!ForkClassRules.Pnp(w)) return 0;
+        if (!On(w)) return 0;
         int total = Math.Max(0, w.Resources.TwoDA("racialtypes").GetInt(c.Race, "ForkPnpPowerPoints"));
         var feats = w.Resources.TwoDA("fork_psifeats");
         for (int row = 0; row < feats.RowCount; row++)
@@ -390,7 +482,7 @@ public static class ForkPsionics
     /// </summary>
     public static bool IsPsionic(World w, Creature c) =>
         w.Resources.TwoDA("racialtypes").GetInt(c.Race, "ForkPsionic") == 1 || c.Locals.Ints.GetValueOrDefault(LocalPsionic) != 0
-        || ForkClassRules.Pnp(w) && (ClassesOf(w, c).Any() || MaxPoints(w, c) > 0);
+        || On(w) && (ClassesOf(w, c).Any() || MaxPoints(w, c) > 0);
 
     /// <summary>The points left, temporary ones too (接口 215); a remote-viewing sensor's are its body's (ForkRemoteView.PoolOf, 接口 196).</summary>
     public static int PointsLeft(World w, Creature c)
@@ -410,6 +502,31 @@ public static class ForkPsionics
         c.Locals.Ints[LocalSpent] = c.Locals.Ints.GetValueOrDefault(LocalSpent) + points;
         c.Locals.Touch(LocalSpent);
         return true;
+    }
+
+    /// <summary>
+    /// NWNX event (no BEFORE/AFTER) on a creature as it manifests a power and the points are paid (request 396): SPELL_ID,
+    /// POINTS (what the manifestation cost, augmenting included), CLASS, CASTERLEVEL, TARGET. A script that finds the
+    /// creatures around it (a Consumption aura) takes points with <see cref="Drain"/>. Not for a power cast from an item.
+    /// </summary>
+    public const string ManifestEvent = "OW_ON_POWER_MANIFEST";
+
+    /// <summary>
+    /// Takes up to <paramref name="points"/> power points from <paramref name="from"/> (all it has if fewer) and gives them to
+    /// <paramref name="to"/> (request 396): first as spent points given back, what is over as temporary points for
+    /// <paramref name="seconds"/> (0: until removed; tag OW_PSI_DRAIN, so one drain's gift replaces a smaller one). Returns what
+    /// was taken. Without a beneficiary the points are only lost.
+    /// </summary>
+    public static int Drain(World w, Creature from, Creature? to, int points, float seconds = 60f)
+    {
+        int taken = Math.Min(Math.Max(0, points), PointsLeft(w, from));
+        if (taken <= 0 || !Spend(w, from, taken)) return 0;
+        if (to == null || to.IsDestroyed) return taken;
+        var pool = ForkRemoteView.PoolOf(to);
+        int owed = Math.Min(taken, pool.Locals.Ints.GetValueOrDefault(LocalSpent));
+        if (owed > 0) GiveBack(to, owed);
+        if (taken > owed) ForkPsiTemp.Give(w, to, taken - owed, seconds, "OW_PSI_DRAIN", from.Id);
+        return taken;
     }
 
     public static void GiveBack(Creature c, int points)
@@ -524,19 +641,62 @@ public static class ForkPsionics
     /// </summary>
     public static int ActionOf(World w, int spell)
     {
-        int row = ForkClassRules.Pnp(w) ? PowerRow(w, spell) : -1;
+        int row = On(w) ? PowerRow(w, spell) : -1;
         if (row < 0) return TurnEconomy.None;
         string name = w.Resources.TwoDA("fork_powers").Get(row, "Action");
         if (name.Trim().Equals("round", StringComparison.OrdinalIgnoreCase)) return TurnEconomy.FullRound;
         return ForkFeatActions.CostNamed(name) is (TurnEconomy.Swift or TurnEconomy.Immediate or TurnEconomy.Move or TurnEconomy.Free or TurnEconomy.FullRound) and var cost ? cost : TurnEconomy.None;
     }
 
+    /// <summary>
+    /// 接口 296: the action it takes this manifester, with the augmentation chosen: fork_powers.2da AugmentAction (Standard
+    /// or a name Action takes) instead, once the points of the augmentation reach AugmentActionAt, or those of the second
+    /// kind Augment2ActionAt.
+    /// </summary>
+    public static int ActionOf(World w, int spell, Creature c, int cls = -1)
+    {
+        int plain = ActionOf(w, spell), row = On(w) ? PowerRow(w, spell) : -1;
+        if (row < 0) return plain;
+        var powers = w.Resources.TwoDA("fork_powers");
+        string name = powers.Get(row, "AugmentAction").Trim();
+        int at = powers.GetInt(row, "AugmentActionAt", 0), at2 = powers.GetInt(row, "Augment2ActionAt", 0);
+        if (name.Length == 0 || (at <= 0 && at2 <= 0)) return plain;
+        int with = ClassesOf(w, c).Where(k => (cls < 0 || k == cls) && PowerLevel(w, c, k, BaseOf(w, spell)) >= 1).DefaultIfEmpty(NwRules.ClassInvalid).First();
+        if (with == NwRules.ClassInvalid || FindPowerOf(w, c, with, spell) is not { } power
+            || !(at > 0 && power.Augment >= at || at2 > 0 && power.Augment2 >= at2)) return plain;
+        if (name.Equals("standard", StringComparison.OrdinalIgnoreCase)) return TurnEconomy.None;
+        if (name.Equals("round", StringComparison.OrdinalIgnoreCase)) return TurnEconomy.FullRound;
+        return ForkFeatActions.CostNamed(name) is (TurnEconomy.Swift or TurnEconomy.Immediate or TurnEconomy.Move or TurnEconomy.Free or TurnEconomy.FullRound) and var cost ? cost : plain;
+    }
+
     /// <summary>A power whose manifesting takes the whole round (XPH: manifesting time 1 round): it is cast like a spell, over a full round.</summary>
     public static bool TakesRound(World w, int spell) => ActionOf(w, spell) == TurnEconomy.FullRound;
+    public static bool TakesRound(World w, int spell, Creature c, int cls = -1) => ActionOf(w, spell, c, cls) == TurnEconomy.FullRound;
 
     /// <summary>What a power costs before augmentation: fork_powers.2da Cost when it states one, else 2 x its level - 1.</summary>
     public static int BaseCost(World w, int spell, int level) =>
         PowerRow(w, spell) is int row and >= 0 && w.Resources.TwoDA("fork_powers").GetInt(row, "Cost", 0) is int stated and > 0 ? stated : 2 * level - 1;
+
+    /// <summary>
+    /// 接口 282: <see cref="BonusManifest"/> is set by a script (PnP): the next power of this round that takes no longer
+    /// than a standard action costs no action, as long as no power was manifested earlier in the round
+    /// (<see cref="ManifestedThisRound"/>). The round's end clears both.
+    /// </summary>
+    public const string BonusManifest = "OW_BONUS_MANIFEST", ManifestedThisRound = "OW_POWER_THIS_ROUND";
+
+    /// <summary>Whether a power taking <paramref name="cost"/> (TurnEconomy) would ride the bonus action now.</summary>
+    public static bool BonusReady(World w, Creature c, int cost) =>
+        cost is not (TurnEconomy.FullRound or TurnEconomy.Free) && c.Locals.Ints.GetValueOrDefault(BonusManifest) > 0
+        && c.Locals.Ints.GetValueOrDefault(ManifestedThisRound) == 0 && ForkClassRules.Pnp(w);
+
+    /// <summary>A power is manifested for this action cost: the round has had its power. True when it rides the bonus: no action is to be noted.</summary>
+    public static bool NoteManifest(World w, Creature c, int cost)
+    {
+        bool bonus = BonusReady(w, c, cost);
+        if (bonus) c.Locals.Ints.Remove(BonusManifest);
+        c.Locals.Ints[ManifestedThisRound] = 1;
+        return bonus;
+    }
 
     /// <summary>
     /// Manifests a swift or immediate power at once (XPH manifesting time): it is not queued, draws no attack of
@@ -545,21 +705,28 @@ public static class ForkPsionics
     /// </summary>
     public static bool ManifestAtOnce(World w, Creature c, int spell, int cls, uint target, Location location)
     {
-        int cost = ActionOf(w, spell);
-        if (cost is TurnEconomy.None or TurnEconomy.FullRound) return false;
-        int with = ClassesOf(w, c).Where(k => (cls < 0 || k == cls) && PowerLevel(w, c, k, spell) >= 1).DefaultIfEmpty(NwRules.ClassInvalid).First();
+        int cost = ActionOf(w, spell, c, cls);
+        if (cost is TurnEconomy.None or TurnEconomy.FullRound && (!On(w) || c.Locals.Ints.GetValueOrDefault("PRC_PsiMeta_Quicken") == 0)) return false;
+        int with = ClassesOf(w, c).Where(k => (cls < 0 || k == cls) && PowerLevel(w, c, k, BaseOf(w, spell)) >= 1).DefaultIfEmpty(NwRules.ClassInvalid).First();
         if (with == NwRules.ClassInvalid) return false;
+        if (cost is TurnEconomy.None or TurnEconomy.FullRound)          // Quicken Power: a swift action, if this manifestation takes it
+        {
+            if (FindPowerOf(w, c, with, spell) is not { } quick || (quick.Options & (int)Option.Quicken) == 0) return false;
+            cost = TurnEconomy.Swift;
+        }
         string? why = c.IsDead || c.Area == null ? ""
             : cost != TurnEconomy.Immediate && w.ActGates.Ask(c).HasFlag(ActHold.Hold) ? "It is not your turn: only an immediate action can be taken now."
-            : TurnEconomy.Check(w, c, cost, pnp: true);
+            : BonusReady(w, c, cost) ? null : TurnEconomy.Check(w, c, cost, pnp: true);
         var on = w.Get(target);
         if (why == null && on != null && on != c)
         {
             if (on.Area != c.Area) why = "";
-            else if (System.Numerics.Vector3.Distance(on.Position, c.Position) > Spells.SpellTable.Range(w, spell, c, ManifesterLevel(w, c, with)) + 0.5f) why = "The target is out of range.";
         }
         var power = why == null ? FindPowerOf(w, c, with, spell) : null;
         if (why == null && power == null) why = "You cannot manifest that power now.";
+        if (why == null && on != c && (on != null ? on.Position : w.Get(location.Area) != null ? location.Position : (System.Numerics.Vector3?)null) is { } aim
+            && System.Numerics.Vector3.Distance(aim, c.Position) > Spells.SpellTable.Range(w, spell, c, ManifesterLevel(w, c, with)) * RangeFactor(power!.Options) + 0.5f)
+            why = "The target is out of range.";
         if (why == null && !ForkPsiSenses.PayStatic(w, c, power!)) why = StaticFailed;   // 接口 195
         if (why != null)
         {
@@ -567,18 +734,24 @@ public static class ForkPsionics
             return true;
         }
         Spend(w, c, power!.Points);
-        TurnEconomy.Note(w, c, cost);
+        if (!NoteManifest(w, c, cost)) TurnEconomy.Note(w, c, cost);
+        if ((power.Options & (int)Option.Quicken) != 0) c.LastQuickCastAt = w.Time;
         Publish(w, c, power);
+        if (!ForkRemoteView.Manifests(w, c, power)) return true;        // 接口 313
         var info = new SpellCastInfo
         {
-            SpellId = spell, CasterLevel = Math.Max(1, power.CasterLevel), MetaMagic = NwRules.MetaNone, SaveDC = -1, FeatId = -1,
+            SpellId = spell, CasterLevel = Math.Max(1, power.CasterLevel), MetaMagic = MetaWord(power.Options), SaveDC = -1, FeatId = -1,
             ClassType = power.Class, SpellLevel = power.SpellLevel, Instant = true, PowerPoints = power.Points,
             Target = on?.Id ?? (location.Area == GameObject.InvalidId || w.Get(location.Area) == null ? c.Id : GameObject.InvalidId),
             TargetLocation = on != null ? on.Location : w.Get(location.Area) != null ? location : c.Location,
         };
-        w.System<Spells.SpellSystem>().RunImpact(c, info, impactScript: power.Script);
+        using var onto = Combat.ForkCompanion.Onto(w, c, info, -1, power: true);
+        var cast = onto?.Info ?? info;
+        var shared = ForkPsicrystal.Sharing(w, c, cast);
+        w.System<Spells.SpellSystem>().RunImpact(c, cast, impactScript: power.Script, power: true);
         if ((power.Options & (int)Option.Twin) != 0)                   // Twin Power: the same power again
-            w.System<Spells.SpellSystem>().RunImpact(c, info, impactScript: power.Script);
+            w.System<Spells.SpellSystem>().RunImpact(c, cast, impactScript: power.Script, power: true);
+        shared?.Invoke();
         return true;
     }
 
@@ -599,7 +772,7 @@ public static class ForkPsionics
         int classIndex = c.Classes.FindIndex(k => k.Class == cls);
         int known = BaseOf(w, spell);                                  // a form is known with its base power
         int level = PowerLevel(w, c, cls, known);
-        if (level < 1 || NullField.Psionic(w, c) || PowerLost(w, c, cls, known) || ForkPowerTheft.PowerTaken(c, known)) return null;
+        if (level < 1 || NullField.Psionic(w, c) || PowerLost(w, c, cls, known) || ForkPowerTheft.PowerTaken(c, known) || ForkRemoteView.Spent(c)) return null;
         bool borrowed = IsBorrowed(w, c, cls, known, out bool lent);    // 接口 239, 244: not held to the class's highest level
         if (!borrowed && level > MaxPowerLevel(w, c, cls)) return null;
         var powers = w.Resources.TwoDA("fork_powers");
@@ -610,15 +783,18 @@ public static class ForkPsionics
         // wild surge (chaos rift) adds its own and leaves no room to overchannel.
         int own = Math.Max(1, ManifesterLevel(w, c, cls) + ForkLevelBoost.Manifester(c)), surge = ForcedSurge(c), over = surge > 0 ? 0 : Overchannel(w, c, own);
         int ml = own + over + surge, cost = BaseCost(w, spell, level), step = powers.GetInt(row, "Augment"), step2 = powers.GetInt(row, "Augment2");
-        var (options, extra) = Chosen(w, c, level, over);
-        if (cost + extra > ml) { options &= ~Metapsionic; extra = 0; }     // the whole cost can't pass the manifester level
+        var (options, extra) = Chosen(w, c, level, over, spell);
+        // 接口 313: through a viewpoint a power costs a multiple of its points, and the multiple stays within the manifester level.
+        int factor = ForkRemoteView.CostFactor(c), most = ml / factor;
+        if (cost + extra > most) { options &= ~Metapsionic; extra = 0; }     // the whole cost can't pass the manifester level
         cost += extra;
-        int augment = step > 0 ? Math.Max(0, Math.Min(c.Locals.Ints.GetValueOrDefault(LocalAugment), ml - cost)) / step * step : 0;
+        int augment = step > 0 ? Math.Max(0, Math.Min(c.Locals.Ints.GetValueOrDefault(LocalAugment), most - cost)) / step * step : 0;
         // The second kind takes what the first left: the whole cost stays within the manifester level.
-        int augment2 = step2 > 0 ? Math.Max(0, Math.Min(c.Locals.Ints.GetValueOrDefault(LocalAugment2), ml - cost - augment)) / step2 * step2 : 0;
+        int augment2 = step2 > 0 ? Math.Max(0, Math.Min(c.Locals.Ints.GetValueOrDefault(LocalAugment2), most - cost - augment)) / step2 * step2 : 0;
         // A wild surge's levels augment for nothing (XPH p.33): only what goes past them is paid.
         int paid = cost + augment + augment2 - Math.Min(surge, augment + augment2);
-        if (cost > ml || paid > PointsLeft(w, c)) return null;
+        paid *= factor;
+        if (cost > most || paid > PointsLeft(w, c)) return null;
         return new Spells.SpellSlot
         {
             Kind = Spells.SlotKind.Power, ClassIndex = classIndex, Class = cls, SlotLevel = level, SpellLevel = level,
@@ -649,7 +825,9 @@ public static class ForkPsionics
     /// Leaves on the manifester what a power's script needs: OW_PSI_ML, OW_PSI_LEVEL, OW_PSI_AUGMENT_USED,
     /// OW_PSI_AUGMENT2_USED, OW_PSI_CHOICE, OW_PSI_AMOUNT, and what
     /// its feats do to this manifestation: OW_PSI_META (1 empowered, 2 maximized, 4 extended), OW_PSI_RAY (damage a ray
-    /// or ranged touch power adds: Power Specialization's 2, or the key ability bonus with the focus spent), OW_PSI_NEAR
+    /// or ranged touch power adds: Power Specialization's 2, or the key ability bonus with the focus spent), OW_PSI_AREA
+    /// and OW_PSI_RANGE (2 widened or enlarged, else 1; the engine already doubles shapes, areas of effect and the
+    /// casting range), OW_PSI_TARGETS (1 chained, 2 split: the engine runs the script again on the other targets), OW_PSI_NEAR
     /// (Greater Power Specialization's 2 within 30 feet), OW_PSI_DC and OW_PSI_PEN. Then the manifester pays: the
     /// psionic focus for the feats that expend it, and Overchannel's damage (1d8, 3d8 or 5d8) unless Talented spares it.
     /// </summary>
@@ -662,6 +840,8 @@ public static class ForkPsionics
             ("OW_PSI_ML", power.CasterLevel), ("OW_PSI_LEVEL", power.SpellLevel), ("OW_PSI_AUGMENT_USED", power.Augment),
             ("OW_PSI_AUGMENT2_USED", power.Augment2), ("OW_PSI_CHOICE", power.Choice), ("OW_PSI_AMOUNT", power.Amount),
             ("OW_PSI_META", (int)(options & (Option.Empower | Option.Maximize | Option.Extend))),
+            ("OW_PSI_AREA", options.HasFlag(Option.Widen) ? 2 : 1), ("OW_PSI_RANGE", (int)RangeFactor(power.Options)),
+            ("OW_PSI_TARGETS", (options.HasFlag(Option.Chain) ? 1 : 0) | (options.HasFlag(Option.Split) ? 2 : 0)),
             ("OW_PSI_RAY", !Has(w, c, FeatSpecialization) ? 0 : options.HasFlag(Option.Specialize) ? key : 2),
             ("OW_PSI_NEAR", Has(w, c, FeatGreaterSpecialization) ? 2 : 0),
             ("OW_PSI_DC", !options.HasFlag(Option.Endow) ? 0 : Has(w, c, FeatGreaterEndowment) ? 2 : 1),
@@ -671,7 +851,14 @@ public static class ForkPsionics
             c.Locals.Ints[name] = value;
             c.Locals.Touch(name);
         }
-        if (options != Option.None && c.Locals.Ints.Remove(ForkClassRules.PsionicFocusLocal)) c.Locals.Touch(ForkClassRules.PsionicFocusLocal);
+        if (options != Option.None)
+        {
+            // The manifester's own focus first; the psicrystal's when there is none, or more feats than it pays for.
+            int uses = System.Numerics.BitOperations.PopCount((uint)power.Options);
+            var crystal = uses > OwnFoci(w, c) ? ForkPsicrystal.FocusFor(w, c) : null;
+            if (c.Locals.Ints.Remove(ForkClassRules.PsionicFocusLocal)) c.Locals.Touch(ForkClassRules.PsionicFocusLocal);
+            if (crystal != null) PsionicFocus.Expend(w, crystal);
+        }
         if (power.LentPower >= 0) ForkPowerTheft.Used(w, c, power.LentPower);   // 接口 239: a lent power is manifested once
         if (power.Overchannel > 0 && !options.HasFlag(Option.Talented))
         {
@@ -750,9 +937,72 @@ public static class ForkPsionics
         int count = Row(w, book, after, "PowersKnown") - Row(w, book, after - 1, "PowersKnown");
         int max = MaxPowerLevel(w, c, target);
         var known = c.Classes.First(k => k.Class == target).KnownSpells.SelectMany(l => l).ToHashSet();
-        var choices = PowerList(w, target, c).Where(p => p.Level >= 1 && p.Level <= Math.Min(max, 9) && !known.Contains(p.Spell))
-            .GroupBy(p => p.Level).ToDictionary(g => g.Key, g => g.Select(p => p.Spell).Distinct().ToList());
-        count = Math.Min(count, choices.Values.Sum(l => l.Count));
+        var found = OwnPowers(w, c, target).Where(p => !known.Contains(p.Spell)).ToList();
+        int extra = Math.Min(ExpandedUnused(w, c), 10);
+        if (extra > 0)
+            foreach (var p in ForeignPowers(w, c, target).Where(p => !known.Contains(p.Spell)).ToList()) found.Add(p);
+        else extra = 0;
+        var choices = found.GroupBy(p => p.Level).ToDictionary(g => g.Key, g => g.Select(p => p.Spell).Distinct().ToList());
+        choices = ForkMantles.Filter(w, c, target, choices, known);                        // request 356: primary and secondary mantles
+        count = Math.Min(count + extra, choices.Values.Sum(l => l.Count));
         return count > 0 ? (target, count, choices) : null;
+    }
+
+    static IEnumerable<(int Spell, int Level)> OwnPowers(World w, Creature c, int cls)
+    {
+        int max = Math.Min(MaxPowerLevel(w, c, cls), 9);
+        return PowerList(w, cls, c).Where(p => p.Level >= 1 && p.Level <= max);
+    }
+
+    /// <summary>
+    /// Expanded Knowledge (XPH p.45): the powers from outside the class's list it may add, from any manifesting class's
+    /// list or another discipline's, of up to one level below the highest it can manifest, each at its lowest such level.
+    /// </summary>
+    public static IEnumerable<(int Spell, int Level)> ForeignPowers(World w, Creature c, int cls)
+    {
+        int top = Math.Min(MaxPowerLevel(w, c, cls), 10) - 1;
+        if (top < 1) return Enumerable.Empty<(int, int)>();
+        var own = OwnPowers(w, c, cls).Select(p => p.Spell).ToHashSet();
+        var found = new Dictionary<int, int>();
+        var t = w.Resources.TwoDA("fork_psionics");
+        for (int row = 0; row < t.RowCount; row++)
+        {
+            if (t.GetInt(row, "Class", -1) is not (>= 0 and var other) || BookOf(w, other) is not { } book) continue;
+            var list = w.Resources.TwoDA(book.Powers);
+            for (int i = 0; i < list.RowCount; i++)
+            {
+                if (list.GetInt(i, "FeatID", -1) < 0 || list.GetInt(i, "RealSpellID", -1) is not (>= 0 and var spell) || own.Contains(spell)) continue;
+                int level = list.GetInt(i, "Level");
+                if (level >= 1 && level <= top && (!found.TryGetValue(spell, out int had) || level < had)) found[spell] = level;
+            }
+        }
+        return found.Select(p => (p.Key, p.Value));
+    }
+
+    /// <summary>The level history field: how many of that level's new powers Expanded Knowledge gave.</summary>
+    public const string ExpandedField = "OwExpanded";
+
+    /// <summary>The Expanded Knowledge feats whose power hasn't been picked yet (tabletop rules).</summary>
+    public static int ExpandedUnused(World w, Creature c)
+    {
+        if (!On(w)) return 0;
+        int owned = 0;
+        for (int feat = FeatExpandedKnowledge1; feat <= FeatExpandedKnowledge10; feat++)
+            if (c.Feats.Contains(feat)) owned++;
+        if (owned == 0) return 0;
+        int used = c.Template.GetList("LvlStatList").Sum(e => e.Has(ExpandedField) ? (int)e.GetInt(ExpandedField) : 0);
+        return Math.Max(0, owned - used);
+    }
+
+    /// <summary>
+    /// Whether the powers picked at a level fit its slots: of <paramref name="extra"/> Expanded Knowledge picks and the
+    /// rest the class's own, a power from outside the list needs an Expanded Knowledge pick, and one of the highest
+    /// level the class manifests needs a slot of the class's own.
+    /// </summary>
+    public static bool PicksFit(World w, Creature c, int target, int count, int extra, IReadOnlyCollection<(int Spell, int Level)> picked)
+    {
+        var own = OwnPowers(w, c, target).Select(p => p.Spell).ToHashSet();
+        int max = MaxPowerLevel(w, c, target);
+        return picked.Count(p => !own.Contains(p.Spell)) <= extra && picked.Count(p => p.Level >= max) <= count - extra;
     }
 }

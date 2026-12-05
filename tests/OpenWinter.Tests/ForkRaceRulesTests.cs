@@ -145,6 +145,38 @@ public class ForkRaceRulesTests
         finally { ForkNondetection.Dice = null; }
     }
 
+    /// <summary>接口 309, 325: an item, door or placeable with the local is as hard to divine, under both rule sets.</summary>
+    [Theory]
+    [InlineData(false, 0)]
+    [InlineData(true, 0)]
+    [InlineData(false, 1)]
+    [InlineData(true, 1)]
+    [InlineData(false, 2)]
+    [InlineData(true, 2)]
+    public void AnItemMayHaveNondetectionToo(bool classic, int kind)
+    {
+        var w = Make(classic);
+        GameObject item = kind switch { 1 => new Door(), 2 => new Placeable(), _ => new Item() };
+        w.Register(item);
+        var caster = new Creature { Race = Plain };
+        Assert.Equal(0, ForkNondetection.Difficulty(item));
+        Assert.True(ForkDivination.CanDivine(w, caster, item, 1));
+        item.Locals.Ints[ForkNondetection.LevelLocal] = 9;
+        item.Locals.Ints[ForkNondetection.SelfLocal] = 1;
+        Assert.Equal(24, ForkNondetection.Difficulty(item));
+        try
+        {
+            ForkNondetection.Dice = () => 10;
+            ForkDivination.Dice = () => 10;
+            Assert.True(ForkNondetection.StopsSpell(w, item, caster, SpellTable.SchoolDivination, 13));
+            Assert.False(ForkNondetection.StopsSpell(w, item, caster, SpellTable.SchoolDivination, 14));
+            Assert.False(ForkNondetection.StopsSpell(w, item, caster, SpellTable.SchoolEvocation, 1));
+            Assert.False(ForkDivination.CanDivine(w, caster, item, 13));
+            Assert.True(ForkDivination.CanDivine(w, caster, item, 14));
+        }
+        finally { ForkNondetection.Dice = null; ForkDivination.Dice = null; }
+    }
+
     [DataFact]
     public void NondetectionHidesFromTrueSeeingOnceRolled()
     {

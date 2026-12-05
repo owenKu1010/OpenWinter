@@ -146,6 +146,21 @@ public class ModuleTransitionTests
     }
 
     [DataFact]
+    public void AChapterOfAPackEditionGoesOnToTheCopyBesideIt()
+    {
+        using var f = new Fixture();
+        var (session, _) = f.Join("Copy");
+        var folder = Path.Combine(f.Root, "modules", GamePaths.PackEditionFolder, "set");
+        Directory.CreateDirectory(folder);
+        foreach (var name in new[] { "source", "destination" })
+            File.Copy(f.Module(name), Path.Combine(folder, name + ".mod"));
+        f.Server.Options.ModulePath = Path.Combine(folder, "source.mod");
+        f.Request("destination"); f.Server.Tick(.01f);
+        Assert.Equal("new_area", session.Area!.ResRef);
+        Assert.Equal(Path.Combine(folder, "destination.mod"), f.Server.Options.ModulePath);
+    }
+
+    [DataFact]
     public void MissingAndCorruptDestinationsLeaveTheCurrentWorldAndSessionsPlayable()
     {
         using var f = new Fixture();

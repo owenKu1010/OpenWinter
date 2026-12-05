@@ -134,9 +134,8 @@ public static class SaveGameRequests
         // Script UI belongs to the replaced world: close it on the clients (NUI is not saved, as in NWN).
         var nui = old.System<NuiService>();
         foreach (var s in server.Sessions)
-            if (s.Creature is { } oldPc)
-                foreach (var window in nui.Windows(oldPc).ToList())
-                    old.Output?.Notify("nui-close", oldPc, new { token = window.Token }, oldPc);
+            foreach (var owner in new[] { s.Creature, s.PlayerCreature }.OfType<Creature>().Distinct())   // 接口 315
+                nui.CloseAll(owner);
         var unclaimed = loaded.Restored.Players.ToList();
         server.SwapWorld(loaded.World, session =>
         {

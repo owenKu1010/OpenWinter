@@ -30,6 +30,40 @@ public enum PnpRule
     /// <summary>Spell ranges by caster level. 32 as on zh-api (19 and 20 went to Environment and Survival).</summary>
     SpellRange = 32,
     CraftXp = 26, CraftCasterLevel = 27, CraftFeat = 28, CraftGold = 29, CraftTime = 30,
+    // 33 on: single pieces of a part above (see World.PnpParent). Each is played only while its part is.
+    /// <summary>Of <see cref="Environment"/>.</summary>
+    DifficultTerrain = 33, Gravity = 34, ColdAndHeat = 35, Sunlight = 36, ColdWater = 37, DustStorms = 38, Altitude = 39,
+    /// <summary>Of <see cref="Survival"/>.</summary>
+    HungerAndThirst = 40, Fatigue = 41,
+    /// <summary>Of <see cref="PlaneTraits"/>; time, morphic traits and a layer's gravity stay with the whole.</summary>
+    PlaneAlignment = 42, PlaneEnergy = 43, PlaneMagic = 44, PlaneHazards = 45, PlaneEncounters = 46,
+    /// <summary>Of <see cref="Maneuvers"/>.</summary>
+    Sunder = 47, Trip = 48, Disarm = 49, BullRushAndOverrun = 50, Charge = 51, FightingDefensively = 52, AidAnother = 53, ShieldBash = 54, Feint = 55,
+    /// <summary>
+    /// A caster needs a spell component pouch, or a divine one a holy symbol, for unpriced components (request 331).
+    /// Off unless chosen: its bit in <see cref="World.PnpOff2Variable"/> is set to play it (<see cref="World.PnpOptIn"/>).
+    /// </summary>
+    ComponentPouch = 56,
+    /// <summary>Of <see cref="Languages"/>: the fork's own language effects (request 349: war cries, parley, kinship in trade, guessing).</summary>
+    LanguageExtras = 57,
+    /// <summary>A player of any race may climb rock faces by the Climb skill, and falls on a failed check (<see cref="Rules.ForkClimb"/>). F8, 58: free on zh when written; check before merging.</summary>
+    Climb = 58,
+    /// <summary>A form that makes the creature larger ruins the plain armor and clothes it wears (fork_form Gear ruin_if_bigger; request 365). 58 is Climb elsewhere.</summary>
+    FormGearRuin = 59,
+    /// <summary>Not a book rule (W011): a player's carrying capacity counts a share of each henchman's (<see cref="Rules.ForkPartyCarry"/>). Off unless chosen.</summary>
+    PartyCarry = 60,
+    /// <summary>
+    /// A player with the Leadership feat may bring a cohort and followers by the leadership table (<see cref="Rules.ForkLeadership"/>; request 434).
+    /// Off unless chosen: its bit in <see cref="World.PnpOff2Variable"/> is set to play it (<see cref="World.PnpOptIn"/>).
+    /// </summary>
+    PartyLeadership = 61,
+    /// <summary>
+    /// The fast of the kobold's Dragon Rite and Greater Dragon Rite shrinks from 9 days (3 in a warm place) to 1 game hour (<see cref="Rules.ForkKoboldRite"/>; request 436).
+    /// Off unless chosen: its bit in <see cref="World.PnpOff2Variable"/> is set to play it (<see cref="World.PnpOptIn"/>). 62: 60 and 61 are PartyCarry and PartyLeadership on other lines.
+    /// </summary>
+    KoboldRiteFast = 62,
+    /// <summary>A class held to the druid's armour loses its divine spells and nature powers in metal armour and for 24 hours after (<see cref="Combat.ForkStack.ArmourForbidden"/>). F8, 63 (60 is PartyCarry, 61 PartyLeadership, 62 KoboldRiteFast on zh): 59 is FormGearRuin on zh-api; check before merging.</summary>
+    DruidArmour = 63,
 }
 
 public sealed partial class World
@@ -66,21 +100,40 @@ public sealed partial class World
     /// <summary>What is left out of rules 32–63 (bit 0 is rule 32).</summary>
     public int PnpOff2 => Module.Locals.Ints.GetValueOrDefault(PnpOff2Variable);
 
-    /// <summary>Whether that part of the tabletop rules is played: never under classic rules.</summary>
-    public bool Pnp(PnpRule rule) => !ClassicRules && !PnpLeftOut(PnpOff, PnpOff2, rule);
+    /// <summary>Whether that part of the tabletop rules is played: never under classic rules, nor while the part it belongs to is left out.</summary>
+    public bool Pnp(PnpRule rule) => !ClassicRules && !PnpLeftOut(PnpOff, PnpOff2, rule)
+        && (PnpParent(rule) is not { } whole || !PnpLeftOut(PnpOff, PnpOff2, whole));
+
+    /// <summary>The part a single piece belongs to; null for a part by itself.</summary>
+    public static PnpRule? PnpParent(PnpRule rule) => rule switch
+    {
+        >= PnpRule.DifficultTerrain and <= PnpRule.Altitude => PnpRule.Environment,
+        PnpRule.HungerAndThirst or PnpRule.Fatigue => PnpRule.Survival,
+        >= PnpRule.PlaneAlignment and <= PnpRule.PlaneEncounters => PnpRule.PlaneTraits,
+        >= PnpRule.Sunder and <= PnpRule.Feint => PnpRule.Maneuvers,
+        PnpRule.LanguageExtras => PnpRule.Languages,
+        _ => null,
+    };
+
+    /// <summary>
+    /// A rule that is left out unless chosen: its bit says it is played, the other way round from the rest, so that a
+    /// module or a save that never heard of it leaves it out.
+    /// </summary>
+    public static bool PnpOptIn(PnpRule rule) => rule is PnpRule.ComponentPouch or PnpRule.PartyCarry or PnpRule.PartyLeadership or PnpRule.KoboldRiteFast;
 
     /// <summary>Whether the two words of bits leave that rule out; a number out of range is never left out.</summary>
-    public static bool PnpLeftOut(int off, int off2, PnpRule rule) => (int)rule switch
+    public static bool PnpLeftOut(int off, int off2, PnpRule rule) => PnpOptIn(rule) != ((int)rule switch
     {
         >= 0 and < 32 and var n => (off & (1 << n)) != 0,
         >= 32 and < PnpRuleLimit and var n => (off2 & (1 << (n - 32))) != 0,
         _ => false,
-    };
+    });
 
     /// <summary>The two words of bits with that rule left out (<paramref name="leftOut"/>) or played.</summary>
     public static (int Off, int Off2) PnpWith(int off, int off2, PnpRule rule, bool leftOut)
     {
         int n = (int)rule;
+        if (PnpOptIn(rule)) leftOut = !leftOut;   // its bit says it is played
         if (n is >= 0 and < 32) return (leftOut ? off | 1 << n : off & ~(1 << n), off2);
         if (n is >= 32 and < PnpRuleLimit) return (off, leftOut ? off2 | 1 << (n - 32) : off2 & ~(1 << (n - 32)));
         return (off, off2);

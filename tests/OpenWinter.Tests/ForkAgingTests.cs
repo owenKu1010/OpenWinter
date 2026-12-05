@@ -184,6 +184,48 @@ public class ForkAgingTests
     }
 
     [DataFact]
+    public void ARaceOrAFeatInTheTableTakesAwayTheBodysLossForGood()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var pc = Person(f, out var w, 80);                  // venerable: a loss of 6 from the body
+        var source = new MemorySource("fork ageless rows");
+        source.Set(ResKey.Of("fork_ageless", ResType.TwoDA), Table("2DA V2.0||   Class Level Mode Race Feat|0 **** **** 8 **** 3841-3855|1 **** **** 8 1 ****|"));
+        w.Resources.AddFirst(source);
+        w.Resources.ClearCaches();
+        int str = CreatureRules.BaseAbility(w, pc, NwRules.AbilityStr), wis = CreatureRules.BaseAbility(w, pc, NwRules.AbilityWis);
+        Assert.Equal(0, ForkAging.Ageless(w, pc));
+        pc.Feats.Add(3850);                                 // one of the range
+        Assert.Equal(ForkAging.NoAgePenalty, ForkAging.Ageless(w, pc));
+        Assert.Equal(str + 6, CreatureRules.BaseAbility(w, pc, NwRules.AbilityStr));   // nothing of the old age's loss, even what was taken
+        Assert.Equal(wis, CreatureRules.BaseAbility(w, pc, NwRules.AbilityWis));        // the mind's gain stays
+        pc.Feats.Remove(3850);
+        Assert.Equal(0, ForkAging.Ageless(w, pc));
+        pc.Race = Elf;                                      // the Race column
+        Assert.Equal(ForkAging.NoAgePenalty, ForkAging.Ageless(w, pc));
+    }
+
+    [DataFact]
+    public void AFeatInTheScaleTableStretchesTheYears()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var pc = Person(f, out var w, 60);                  // a human: old age from 53
+        var source = new MemorySource("fork age scale");
+        source.Set(ResKey.Of("fork_age_scale", ResType.TwoDA), Table("2DA V2.0||   Feat Mult Label|0 3841-3845 5 Chromatic|1 3851;3852 10 Metallic|"));
+        w.Resources.AddFirst(source);
+        w.Resources.ClearCaches();
+        Assert.Equal(1, ForkAging.Scale(w, pc));
+        Assert.Equal(ForkAging.Old, ForkAging.Stage(w, pc));
+        pc.Feats.Add(3852);
+        Assert.Equal(10, ForkAging.Scale(w, pc));
+        Assert.Equal(ForkAging.Adult, ForkAging.Stage(w, pc));              // old age now starts at 530
+        pc.Age = 530;
+        Assert.Equal(ForkAging.Old, ForkAging.Stage(w, pc));
+        pc.Feats.Add(3841);
+        Assert.Equal(10, ForkAging.Scale(w, pc));                           // the biggest, not the product
+        Assert.Equal((170, 700), ForkAging.StartingRange(w, Human, Wizard, 10)!.Value);
+    }
+
+    [DataFact]
     public void ANewCharactersChosenAgeIsKeptWithinTheBooks()
     {
         using var f = new ModuleTransitionTests.Fixture();

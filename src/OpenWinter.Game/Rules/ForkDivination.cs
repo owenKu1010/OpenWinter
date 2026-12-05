@@ -29,7 +29,7 @@ public static class ForkDivination
 
     /// <summary>
     /// The difficulty of reaching a creature itself with a divination (0: none). Nondetection (接口 70, ForkNondetection)
-    /// plugs in here.
+    /// plugs in here; left empty it is ForkNondetection.Difficulty.
     /// </summary>
     public static Func<World, Creature, int>? CreatureDifficulty;
 
@@ -91,7 +91,8 @@ public static class ForkDivination
             return (SpellDifficulty(w, spellCaster, cl), spellCaster.Id);
         }
         if (spellCaster == target) return (SpellDifficulty(w, spellCaster, 0), spellCaster.Id);
-        return (target is Creature c && Tabletop(w) ? CreatureDifficulty?.Invoke(w, c) ?? 0 : 0, GameObject.InvalidId);
+        if (target is Item or Door or Placeable) return (ForkNondetection.Difficulty(target), GameObject.InvalidId);   // 接口 309、325
+        return (target is Creature c && Tabletop(w) ? (CreatureDifficulty ?? ForkNondetection.Difficulty)(w, c) : 0, GameObject.InvalidId);
     }
 
     /// <summary>
@@ -101,6 +102,7 @@ public static class ForkDivination
     /// </summary>
     public static bool CanDivine(World w, GameObject? diviner, GameObject target, int casterLevel, GameObject? spellCaster = null)
     {
+        if (diviner != target && ForkDivinationWard.IsWarded(w, target)) return false;      // request 432: Mind Blank, Sequester, Private Sanctum
         var (dc, by) = Difficulty(w, target, spellCaster);
         if (dc <= 0 || (diviner != null && by == diviner.Id)) return true;
         if (casterLevel <= 0) casterLevel = diviner?.LastSpell?.CasterLevel ?? 0;

@@ -136,6 +136,7 @@ public static class ForkShooting
         }
         if (!any) return ForkCover.Degree.Total;
         if (best != ForkCover.Degree.None) return best;
+        if (Rules.ForkHeight.Cover(w, attacker, target) == ForkCover.Degree.Cover) return ForkCover.Degree.Cover;   // a trench or a mound (request 146)
         return SoftCover(w, attacker, target, from, to, along);
     }
 

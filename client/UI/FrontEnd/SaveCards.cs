@@ -44,7 +44,7 @@ public partial class SaveCard : PanelContainer
             frame.AddChild(badgeBox);
         }
         col.AddChild(frame);
-        var name = Ui.Text(e.Name.Length > 0 ? e.Name : "Saved game", Ui.TextStyle.Strong, Palette.Text, Palette.FontBody + 1);
+        var name = Ui.Text(e.Name.Length > 0 ? e.Name : "Saved game", Ui.TextStyle.Strong, Palette.Text, 16);
         name.ClipText = true;
         col.AddChild(name);
         var where = Ui.Text(string.Join(" · ", new[] { e.Player, e.Area }.Where(s => s.Length > 0)), Ui.TextStyle.Small);

@@ -140,10 +140,18 @@ public sealed partial class GameServer : IWorldOutput
         world.Output = this;
         world.DeferAreaEntry = DeferAreaEntry;
         var convo = world.System<Conversations.ConversationService>();
+        // PRC8's own conversations of the invoker, truenamer and shadowcaster: the client shows them as the system's rite panel.
+        convo.Show += (pc, view) =>
+        {
+            if (pc.Player != null && Rules.PrcRites.Style(World, pc, convo.SessionOf(pc), view.Ended) is { } style)
+                Notify("dialog-style", pc, style, pc);
+            if (pc.Player != null && Rules.PrcRites.Choices(convo, pc, view) is { } choices)
+                Notify("rite-choices", pc, choices, pc);
+        };
         convo.Show += (pc, view) => pc.Player?.Send(new DialogMessage
         {
             Owner = view.Owner, Speaker = view.Speaker, SpeakerName = view.SpeakerName, Text = view.Text, Sound = view.Sound,
-            Ended = view.Ended, Replies = view.Replies.ToList(),
+            Ended = view.Ended, Replies = (Rules.PrcRites.Unpaged(convo, pc, view) ?? view.Replies).ToList(),
         }.Write());
         // The original posts every conversation line and chosen answer to the player's chat window (convoend).
         convo.Line += (pc, speaker, text) => pc.Player?.Send(new ChatMessage
@@ -200,6 +208,9 @@ public sealed partial class GameServer : IWorldOutput
             c.Player = s;
             s.Creature = c;
             EnterArea(s, area, c.Position, c.Facing, alreadyPlaced: true);
+            // The creature may keep the id it had in the world before (a loaded save): tell the client its bar, abilities and
+            // spell counts are of another world now.
+            World.Output?.Notify("world-replaced", c, new { }, c);
             if (World.Get<Creature>(c.PossessedFamiliar) is { } familiar)
                 World.System<Players.FamiliarPossession>().Possess(s, familiar);
         }
@@ -359,6 +370,7 @@ public sealed partial class GameServer : IWorldOutput
                 var reply = DialogReplyMessage.Read(r);
                 var conversations = World.System<Conversations.ConversationService>();
                 if (reply.Choice < 0) conversations.Dismiss(s.Creature);
+                else if (Rules.PrcRites.Pick(conversations, s.Creature, reply.Choice)) { }
                 else conversations.Choose(s.Creature, reply.Choice);
                 break;
         }
@@ -447,6 +459,7 @@ public sealed partial class GameServer : IWorldOutput
         if (chat.Channel != ChatChannel.Dm && World.System<DungeonMaster.DungeonMasterSystem>().IsMuted(s)) { SendMessage(pc, "You have been muted by a Dungeon Master."); return; }
         // TALKVOLUME_*: the DM channel is TALKVOLUME_SILENT_SHOUT (4), tells TALKVOLUME_TELL (6).
         int volume = chat.Channel switch { ChatChannel.Whisper => 1, ChatChannel.Shout => 2, ChatChannel.Party => 5, ChatChannel.Tell => 6, ChatChannel.Dm => 4, _ => 0 };
+        if (!s.IsDM && Rules.ForkBeholder.Silenced(World, pc, volume)) { SendMessage(pc, "You are singing a spell and can't speak."); return; }   // 接口 182
         var ctx = new Scripting.EventContext().Set("ChatSpeaker", pc.Id).Set("ChatMessage", chat.Text).Set("ChatVolume", volume);
         World.RunEvent(World.Module, "Mod_OnPlrChat", ctx);
         var text = ctx.Str("ChatMessage");
@@ -557,6 +570,9 @@ public sealed partial class GameServer : IWorldOutput
         if (isEa) return ExpertiseCommand(pc, parts);
         if (!Combat.RulesToggles.PnpPowerAttack)
         {
+            // PRC8's own Power Attack (its /pa: prc_onplayerchat sets PRC_PowerAttack_Level, or opens its window, which the
+            // client shows as its own) when the module has PRC8 and our step is off.
+            if (World.Resources.Contains("prc_nui_pa_trggr", Aurora.Resources.ResType.Ncs)) return false;
             World.Output?.SendMessage(pc, "The Power Attack step is not enabled (Options > Gameplay > D&D 3.5 rule set).");
             return true;
         }
@@ -716,6 +732,10 @@ public sealed partial class GameServer : IWorldOutput
             case "script" when parts.Length > 1:
                 World.Scripts?.Run(parts[1], pc.Id);
                 return true;
+            case "dynconv" when parts.Length > 1:
+                // Development: opens one of PRC8's dynamic conversations (a rite) directly, e.g. /dynconv shd_smith_craft.
+                Rules.PrcRites.Start(World.System<Conversations.ConversationService>(), pc, parts[1]);
+                return true;
         }
         return false;
     }
@@ -738,8 +758,15 @@ public sealed partial class GameServer : IWorldOutput
             target = loot;
             talk = false;
         }
+        // Clicking the seat one is sitting on only stands up (it must not sit down again after the new order clears the old).
+        bool standUpOnly = !talk && target is Placeable seat && WorldObjects.ForkSeats.IsSeat(seat) && pc.SittingOn == seat.Id;
         if (talk || target is not Door || !WorldObjects.DoorRecoveryAction.Pending(pc, target.Id))
             ActionQueues.Clear(World, pc);
+        if (standUpOnly)
+        {
+            if (pc.SittingOn == target.Id) WorldObjects.DoorService.StandUp(World, pc);
+            return;
+        }
         // Clicking the container already being looted closes it without another approach/open.
         // Keep scripted ActionInteractObject behavior separate from this player click toggle.
         if (!talk && target is Placeable && World.System<Requests.ContainerService>().OpenFor(pc) == target)
@@ -989,8 +1016,9 @@ public sealed partial class GameServer : IWorldOutput
         s.PortalWaypoint = "";
         if (area.Walkmesh.HighestGround(pos.X, pos.Y) is { } z) { if (MathF.Abs(z - pos.Z) > 1.5f) pos.Z = z; }
         // An entry point off the walkable ground (inside a building's footprint) moves to the nearest ground, as in the original.
-        else if ((Rules.CreatureRules.CanSwim(World, creature) ? area.Walkmesh.Swimming : area.Walkmesh).NearestWalkable(pos) is { } ground) pos = ground;
+        else if ((Rules.ForkWaterWalk.Crosses(World, creature) ? area.Walkmesh.Swimming : area.Walkmesh).NearestWalkable(pos) is { } ground) pos = ground;
         World.Register(creature);
+        World.LockSystems();                                            // the replaced systems' versions stay as they are now
         // The module's SetTlkOverride strings so far (nwserver sends its list as the player logs in).
         foreach (var (strref, text) in World.TlkOverrides) World.Output?.Notify("tlk-override", creature, new { strref, text }, creature);
         Rules.ManeuverFeats.Migrate(World, creature);   // before scripts ask for them
@@ -1087,7 +1115,9 @@ public sealed partial class GameServer : IWorldOutput
             viewer.Society.NextPerception = -1;
         }
         var sending = Nwnx.NwnxSession.SendingArea(World, s.Creature!, s.PlayerName + "/" + s.PublicKey, area);
-        s.Send(area.Describe(World.Resources.Talk).Write());
+        var described = area.Describe(World.Resources.Talk);
+        described.Tiles = Rules.ForkTerrainIllusion.TilesFor(area, s.Creature);   // request 421
+        s.Send(described.Write());
         sending?.After();
         s.Send(Clock().Write());
         if (!alreadyPlaced) World.AddToArea(s.Creature!, area, position, facing);
@@ -1097,6 +1127,9 @@ public sealed partial class GameServer : IWorldOutput
         // The feed only sends changes, and what it last sent is part of a loaded save: a fresh area (a load included)
         // must get the whole HUD again, or the portrait stays black until something changes.
         World.System<Players.HudFeed>().Resend(s.Creature, now: false);
+        World.System<Players.GameTimeFeed>().Resend(s, now: false);
+        World.System<Players.SpeechFeed>().Resend(s, now: false);   // the chat bar's languages (request 405)
+        World.System<Players.EyeRayFeed>().Resend(s, now: false);   // the row of eyes (request 406)
         foreach (var other in _sessions)
             if (other != s && other.Area == area) SendSpawn(other, s.Creature);
         if (arriving && _joining != s) AnnounceArea(s, area);
@@ -1157,6 +1190,7 @@ public sealed partial class GameServer : IWorldOutput
     {
         // Script overrides (NWNX_Visibility) come first; a player always sees their own character.
         if (Visibility.Any && s.Creature != o && Visibility.Hidden(s.Creature?.Id ?? GameObject.InvalidId, s.IsDM, o.Id) is { } forced) return forced;
+        if (o is Door or Placeable) return !s.IsDM && Rules.ForkHiddenThings.IsHidden(o);   // 接口 417 item 11: a secret door or object nobody found
         if (o is not Creature c) return false;
         if (c.SentAway) return !s.IsDM && s.Creature != o;   // sent away (ForkSendAway): only DMs and the player see it
         if (c.IsDMUndetectable) return !s.IsDM && c.DMOwner != s;
@@ -1165,7 +1199,10 @@ public sealed partial class GameServer : IWorldOutput
 
     bool ConcealedFrom(PlayerSession s, Creature t)
     {
-        if (s.IsDM || s.Creature is not { } viewer || viewer == t || !Concealed(t) || t.IsDead) return false;
+        if (s.IsDM || s.Creature is not { } viewer || viewer == t) return false;
+        if (Rules.ForkUnaware.Of(viewer, t)) return true;   // 接口 287: even a party member or a corpse
+        if (!Rules.ForkPlaneLayer.Sees(World, viewer, t)) return true;   // 接口 330: on a layer of the plane it can't see
+        if (!Concealed(t) || t.IsDead) return false;
         if (viewer.Area == null || viewer.Area != t.Area) return false;
         if (World.System<Skills.SkillSystem>().AlwaysPerceives(viewer, t)) return false;
         // Until the viewer's first perception update in this area there is nothing to show yet.
@@ -1297,6 +1334,11 @@ public sealed partial class GameServer : IWorldOutput
                 _ => ObjectFlags.None,
             };
         }
+        switch (Rules.ForkPlaneLayer.Of(World, c))   // 接口 330: shown see-through; its player sees the plane it is on
+        {
+            case Rules.ForkPlaneLayer.Ethereal: flags |= ObjectFlags.Translucent | ObjectFlags.EtherealView; break;
+            case Rules.ForkPlaneLayer.Shadow: flags |= ObjectFlags.Translucent | ObjectFlags.ShadowView; break;
+        }
         return flags;
     }
 
@@ -1337,7 +1379,8 @@ public sealed partial class GameServer : IWorldOutput
                 msg.Portrait = Portraits.Display(World, c);
                 msg.Flags = (!c.IsDead || c.SelectableWhenDead || World.System<Rules.CorpseSystem>().LootFor(c) != null ? ObjectFlags.Selectable : 0)
                     | (World.System<Rules.CorpseSystem>().LootFor(c) != null ? ObjectFlags.Useable : 0) | (c.IsDead ? ObjectFlags.Dead : 0) | (Convo.IsInConversation(c) ? ObjectFlags.Talking : 0)
-                    | (c.IsDead ? 0 : ConditionFlags(c)) | (c.IsDying ? ObjectFlags.Dying : 0);
+                    | (c.IsDead ? 0 : ConditionFlags(c)) | (c.IsDying ? ObjectFlags.Dying : 0)
+                    | (Rules.ForkWaterWalk.OnWater(World, c) ? ObjectFlags.OnWater : 0);
                 break;
             case Placeable p:
                 msg.Kind = ObjectKind.Placeable;
@@ -1349,7 +1392,11 @@ public sealed partial class GameServer : IWorldOutput
                     | (animState == 3 ? ObjectFlags.Dead : 0);
                 // 接口 241: a scripted wall is drawn as its own box of its size (metres), not the placeable's model.
                 if (WorldObjects.ForkWall.Of(p) is { } wall)
-                    msg.Extra = System.Text.Json.JsonSerializer.Serialize(new { wall = new[] { wall.Length, wall.Height, MathF.Max(wall.Thickness, WorldObjects.ForkWall.MinFootprint) } });
+                {
+                    float thick = MathF.Max(wall.Thickness, WorldObjects.ForkWall.MinFootprint);
+                    // 接口 291: a wall that lets something through says which (the client draws one walked through but not seen through solid)
+                    msg.Extra = System.Text.Json.JsonSerializer.Serialize(new { wall = wall.Open == 0 ? new[] { wall.Length, wall.Height, thick } : new[] { wall.Length, wall.Height, thick, wall.Open } });
+                }
                 break;
             case Door d:
                 msg.Kind = ObjectKind.Door;
@@ -1594,6 +1641,7 @@ public sealed partial class GameServer : IWorldOutput
         foreach (var s in _sessions)
         {
             if (volume != 2 && !Hears(s, speaker, volume)) continue;
+            if (!s.IsDM && s.Creature is { } deaf && Rules.ForkUnaware.Of(deaf, speaker.Id)) continue;   // 接口 287
             string said = s.IsDM || s.Creature is not { } listener ? Progression.ForkSpeech.Understood(World, text, language)
                 : Progression.ForkSpeech.For(World, speaker, listener, text, language);
             if (!s.IsDM && s.Creature is { } who && speaker is Creature liar && Rules.ForkLies.Hunch(World, who, liar)) said += "　*他好像在隐瞒什么*";
@@ -1607,11 +1655,14 @@ public sealed partial class GameServer : IWorldOutput
     /// </summary>
     void SendLinked(GameObject speaker, ChatChannel channel, int volume, string text)
     {
-        if (volume is not (0 or 1) || Rules.ForkTelepathyLink.Partner(World, speaker) is not { } partner) return;
+        if (volume is not (0 or 1)) return;
+        var partners = Rules.ForkMindLink.Partners(World, speaker);
+        if (Rules.ForkTelepathyLink.Partner(World, speaker) is { } one && !partners.Contains(one)) partners.Add(one);
+        if (partners.Count == 0) return;
         byte[]? msg = null;
         foreach (var s in _sessions)
         {
-            if (s.Creature != partner && s.PlayerCreature != partner || Hears(s, speaker, volume)) continue;
+            if (!partners.Any(p => s.Creature == p || s.PlayerCreature == p) || Hears(s, speaker, volume)) continue;
             msg ??= new ChatMessage { Speaker = speaker.Id, Channel = channel, SpeakerName = Rules.ForkTelepathyLink.Mark + speaker.Name.Resolve(World.Resources.Talk), Text = text }.Write();
             s.Send(msg);
         }

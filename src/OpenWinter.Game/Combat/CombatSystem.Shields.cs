@@ -16,6 +16,9 @@ public sealed partial class CombatSystem
 
     void DamageShields(AttackOutcome o)
     {
+        Rend(o);   // request 340
+        BiteHit(o);   // request 365
+        ForkElementals.OnHit(_world, o.Context, o.Dealt);   // request 424
         var a = o.Context;
         if (a.Ranged || a.Target is not Creature tc || a.Attacker == tc || a.Attacker.IsDead) return;
         int shield = EffectConstants.Of(_world)["EFFECT_TYPE_ELEMENTALSHIELD"];
@@ -29,6 +32,15 @@ public sealed partial class CombatSystem
             if (amount <= 0) continue;
             int type = e.Ints[2] > 0 ? e.Ints[2] : 1;
             HitPoints.Damage(_world, a.Attacker, tc.Id, amount, type);
+        }
+        // Request 335: retaliation a script granted; a reach weapon's blow is out of its range.
+        if (a.Weapon != null && !NaturalWeapons.Is(a.Weapon) && ForkWeapons.ReachFeet(_world, a.Weapon) > 5) return;
+        foreach (var r in ForkCombatGrants.RetaliationsOf(tc).ToList())
+        {
+            if (a.Attacker.IsDead) break;
+            int amount = 0;
+            for (int i = 0; i < r.Count; i++) amount += a.Dice.Roll(r.Faces);
+            if (amount > 0) HitPoints.Damage(_world, a.Attacker, tc.Id, amount, r.DamageType);
         }
     }
 }

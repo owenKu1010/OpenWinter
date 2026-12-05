@@ -120,7 +120,7 @@ public static class ItemPropertyRules
             if (ip.Type == imm) pct += Cost(w, "iprp_immuncost", "Value", ip.CostTableValue);
             else if (ip.Type == vul) pct -= Cost(w, "iprp_damvulcost", "Value", ip.CostTableValue);
         }
-        return pct + Combat.SavantRules.ImmunityPercent(w, o, damageType);
+        return pct + Combat.SavantRules.ImmunityPercent(w, o, damageType) + ForkRaceEnergy.Percent(w, o, damageType);
     }
 
     /// <summary>Best damage resistance (HP per hit) from equipped items for one damage type.</summary>

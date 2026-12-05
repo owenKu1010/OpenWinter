@@ -18,7 +18,7 @@ public partial class StaticObjectView : ObjectView
 
     public static StaticObjectView? Create(SpawnMessage spawn, ClientContent content)
     {
-        if (spawn.Kind == ObjectKind.Placeable && WallSize(spawn) is { } wall) return CreateWall(spawn, wall);
+        if (spawn.Kind == ObjectKind.Placeable && WallSize(spawn) is { } wall) return CreateWall(spawn, wall.Size, wall.Open);
         string model = spawn.Kind switch
         {
             ObjectKind.Placeable => content.Resources.TwoDA("placeables").Get(spawn.Appearance.Type, "ModelName"),
@@ -68,8 +68,10 @@ public partial class StaticObjectView : ObjectView
         return view;
     }
 
-    /// <summary>A scripted wall's length, height and thickness in metres (接口 241: spawn Extra {"wall":[l,h,t]}).</summary>
-    static Vector3? WallSize(SpawnMessage spawn)
+    /// <summary>A scripted wall's length, height and thickness in metres, and what it lets through
+    /// (接口 241, 291: spawn Extra {"wall":[l,h,t]} or [l,h,t,open]; open 1 walked through, 2 seen through, bit 4 not drawn —
+    /// request 417 item 7, a wall of force: it blocks all the same, the client draws no box).</summary>
+    static (Vector3 Size, int Open)? WallSize(SpawnMessage spawn)
     {
         if (spawn.Extra.Length == 0 || !spawn.Extra.Contains("\"wall\"")) return null;
         try
@@ -77,22 +79,26 @@ public partial class StaticObjectView : ObjectView
             using var doc = System.Text.Json.JsonDocument.Parse(spawn.Extra);
             if (!doc.RootElement.TryGetProperty("wall", out var w) || w.GetArrayLength() < 3) return null;
             var size = new Vector3(w[0].GetSingle(), w[1].GetSingle(), w[2].GetSingle());
-            return size.X > 0 && size.Y > 0 && size.Z > 0 ? size : null;
+            return size.X > 0 && size.Y > 0 && size.Z > 0 ? (size, w.GetArrayLength() > 3 ? (int)w[3].GetSingle() : 0) : null;
         }
         catch (System.Text.Json.JsonException) { return null; }
     }
 
     /// <summary>Colour of a scripted wall: the silvery, half-clear shimmer of an astral construct.</summary>
     public static Color WallColor = new(0.72f, 0.78f, 0.95f, 0.55f);
+    /// <summary>How solid a wall that is walked through but not seen through is drawn (接口 291).</summary>
+    public static float OpaqueWallAlpha = 0.94f;
 
     /// <summary>
     /// A scripted wall (接口 241) is drawn as a box of its own size instead of the placeable's model: length along its
     /// facing, thickness across, height up from where it stands, the same box the server put in the walkmesh.
     /// </summary>
-    static StaticObjectView CreateWall(SpawnMessage spawn, Vector3 size)
+    static StaticObjectView CreateWall(SpawnMessage spawn, Vector3 size, int open)
     {
         var view = new StaticObjectView();
         view.Init(spawn);
+        if ((open & 4) != 0) return view;   // an unseen wall: nothing to draw, nothing for the camera to bump
+        open &= 3;
         float length = size.X, height = size.Y, thickness = size.Z;
         var box = new MeshInstance3D
         {
@@ -102,7 +108,7 @@ public partial class StaticObjectView : ObjectView
             Position = new Vector3(0, 0, height / 2),
             MaterialOverride = new StandardMaterial3D
             {
-                AlbedoColor = WallColor,
+                AlbedoColor = open == 1 ? new Color(WallColor, OpaqueWallAlpha) : WallColor,
                 Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
                 EmissionEnabled = true,
                 Emission = new Color(WallColor.R, WallColor.G, WallColor.B) * 0.25f,

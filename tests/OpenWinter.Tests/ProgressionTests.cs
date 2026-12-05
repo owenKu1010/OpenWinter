@@ -206,9 +206,9 @@ public class ProgressionTests
         return Path.Combine(dir!.FullName, "tests", "scripts");
     }
 
-    static Fixture LevelFixture(int race = 6, int cls = 4)
+    static Fixture LevelFixture(int race = 6, int cls = 4, string? module = null)
     {
-        var rm = ResMan.ForModule(TestData.Paths, TestData.Config!.Module);
+        var rm = ResMan.ForModule(TestData.Paths, module ?? TestData.Config!.Module);
         rm.Add(new DirectorySource(ScriptsDir()));
         var w = new World(rm);
         w.EnableScripts();
@@ -537,13 +537,16 @@ public class ProgressionTests
         var result = CharacterFactory.Build(w, n);
         var npc = Load(w, result.Bic!);
         w.Register(npc);
-        npc.Experience = CreatureRules.XPForLevel(w, 2);
+        npc.Experience = 0;
         int feats = npc.Feats.Count, skills = npc.Skills.Sum();
         Assert.Equal(2, OpenWinter.Game.Society.HenchmanLevels.LevelUp(w, npc, 255, true, 255));
         Assert.Equal(2, npc.TotalLevel);
         Assert.True(npc.Skills.Sum() > skills || npc.Template.GetInt("SkillPoints") > 0);
         Assert.True(npc.Feats.Count >= feats);
-        // Not enough experience for level 3.
+        // A creature that is not a player needs no experience up to level 40 and keeps what it has (original).
+        for (int level = 3; level <= 40; level++) Assert.Equal(level, OpenWinter.Game.Society.HenchmanLevels.LevelUp(w, npc, 255, true, 255));
+        Assert.Equal(0, npc.Experience);
+        // Past 40 it needs the experience too.
         Assert.Equal(0, OpenWinter.Game.Society.HenchmanLevels.LevelUp(w, npc, 255, true, 255));
     }
 
@@ -725,5 +728,37 @@ public class ProgressionTests
             }
         }
         Assert.Null(ChargenData.AssociateAppearance(w, "no_such_blueprint"));
+    }
+
+    [DataFact]
+    public void ALevelLostForGoodIsRecordedAndCanBeGivenBack()
+    {
+        // 接口 308（用游戏自带的 Prelude，不需要设定模组）
+        var f = LevelFixture(module: Path.Combine(TestData.Config!.GameRoot, "data/nwm/Prelude.nwm"));
+        var w = f.World;
+        var c = f.Pc;
+        c.Experience = CreatureRules.XPForLevel(w, 2);
+        Assert.Empty(LevelUpRequests.LevelUp(w, c, PackageBuilder.Complete(w, c, new LevelChoice { Class = 4 })));
+        int xp = c.Experience;
+        var nl = w.System<OpenWinter.Game.Combat.ForkNegativeLevelSystem>();
+        Assert.Equal(0, nl.LostLevels(c));
+        for (int i = 0; i < 20 && c.TotalLevel == 2; i++)       // a natural 20 saves: try again
+        {
+            Assert.Equal(1, nl.Give(c, 1, 255, null));
+            w.Clock.AddHours(OpenWinter.Game.Combat.ForkNegativeLevelSystem.HoursToSave);
+            nl.SaveDue(c);
+        }
+        Assert.Equal(1, c.TotalLevel);
+        int lost = xp - c.Experience;
+        Assert.True(lost > 0);
+        w.Clock.AddHours(30);
+        Assert.Equal(1, nl.LostLevels(c));
+        Assert.Equal(0, nl.LostLevels(c, 24));
+        Assert.Equal(0, nl.RestoreLostLevel(c, 24));
+        var loaded = Load(w, ObjectSerializer.CreatureGff(w, c, 0, asCharacter: true));      // kept with the character
+        Assert.Equal(1, nl.LostLevels(loaded));
+        Assert.Equal(lost, nl.RestoreLostLevel(c));
+        Assert.Equal(xp, c.Experience);
+        Assert.Equal(0, nl.LostLevels(c));
     }
 }

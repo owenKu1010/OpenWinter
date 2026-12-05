@@ -21,6 +21,9 @@ public static class CombatVision
     {
         if (target is not Creature t) return !Has(observer, CombatK.EffectBlindness);
         if (Has(observer, CombatK.EffectBlindness)) return false;
+        if (observer is Creature mind && ForkUnaware.Of(mind, t)) return false;   // 接口 287
+        if (!ForkPlaneLayer.Sees(world, observer, t)) return false;   // 接口 330
+        if (observer is Creature walled && walled != t && ForkEncase.Has(walled, ForkEncase.Opaque)) return false;   // 接口 307
         // Nothing sees through the ground, either way.
         if (CreatureRules.IsBurrowing(t) || observer is Creature under && CreatureRules.IsBurrowing(under)) return false;
         // nondetection on the target: the observer's True Seeing or See Invisibility may not reach it

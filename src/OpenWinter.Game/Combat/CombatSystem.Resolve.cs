@@ -57,6 +57,7 @@ public sealed partial class CombatSystem
         o.AttackBonus = Rules.AttackBonus(a) + ForkRaceFeats.TakeFavor(_world, att, ForkRaceFeats.FavorAttack);
         if (!IsCoupDeGraceTarget(t)) o.AttackBonus += ForkLuck.TakeLuck(_world, att, ForkLuck.Attack);   // request 100: luck declared before the roll
         o.ArmorClass = Rules.ArmorClass(a);
+        if (tc != null) CreatureRules.UseUpNextArmor(_world, tc, att);          // request 297
         if (IsCoupDeGraceTarget(t))
             return CoupDeGrace(o, aState, tState);
         // A ward on the target stops the attack before the roll (request 213).
@@ -70,13 +71,19 @@ public sealed partial class CombatSystem
             return o.Roll == 20 || (o.Roll != 1 && o.Roll + o.AttackBonus >= o.ArmorClass);
         }
         bool hit = !warded && RollToHit();
-        if (!hit && !warded && a.FixedRoll == 0 && CreatureRules.TakeReroll(_world, att, CreatureRules.RerollAttack)) hit = RollToHit();
+        if (!hit && !warded && a.FixedRoll == 0 && (CreatureRules.TakeReroll(_world, att, CreatureRules.RerollAttack)
+            || ForkOnceEffect.TakeReroll(_world, att, ForkOnceBonus.Attack))) hit = RollToHit();   // 接口 293
         if (!hit && !warded && a.FixedRoll == 0 && SoulbowRules.TakeLucky(a)) { hit = RollToHit(); o.Feedback.Add("Lucky Arrow"); }
         if (!hit && !warded && a.FixedRoll == 0 && SoulknifeRules.TakeLucky(a)) { hit = RollToHit(); o.Feedback.Add("Lucky Blade"); }
         // A bonus kept for after the roll (request 76): used only when it turns this miss into a hit.
         if (!hit && !warded && o.Roll != 1 && ForkOnceBonus.TakeAfter(_world, att, ForkOnceBonus.Attack, o.ArmorClass - o.Roll - o.AttackBonus) is var after and > 0)
         {
             o.AttackBonus += after;
+            hit = true;
+        }
+        if (!hit && !warded && o.Roll != 1 && ForkOnceEffect.TakeBonus(_world, att, ForkOnceBonus.Attack, o.ArmorClass - o.Roll - o.AttackBonus) is var kept and > 0)
+        {
+            o.AttackBonus += kept;
             hit = true;
         }
 
@@ -100,10 +107,20 @@ public sealed partial class CombatSystem
         }
         // An incorporeal target (request 165): nonmagical weapons pass through, magic ones half the time.
         if (hit && tc != null && ForkIncorporeal.Misses(_world, a, Dice) is { } through) { hit = false; o.Feedback.Add(through); }
+        if (hit && ForkRangedWind.Blows(a)) { hit = false; o.Feedback.Add("Wind"); }   // 接口 318: no shot carries through it
+        if (hit && !ForkPlaneLayer.Touches(_world, att, t)) hit = false;   // 接口 330: another layer of the plane
         if (hit && a.Ranged && tc != null && TryDeflect(a, tState)) { o.Deflected = true; hit = false; o.Feedback.Add("Deflect Arrows"); }
         if (hit && OpenWinter.Game.Rules.ForkTimeStop.HeldFrom(t, att)) hit = false;
+        if (hit && OpenWinter.Game.Rules.ForkOnceEffect.TakeMiss(_world, t, a.Ranged ? ForkOnceEffect.MissRanged : ForkOnceEffect.MissMelee)) { hit = false; o.Feedback.Add("Foreseen"); }   // 接口 417 item 9
         bool riposte = false;
         if (hit && !a.Ranged && tc != null && TryParry(o, tState, out riposte)) { o.Parried = true; hit = false; o.Feedback.Add("Parried"); }
+
+        a.Fortified = hit && tc != null && OpenWinter.Game.Rules.BaelnornRules.Fortification(_world, tc) is > 0 and var fortified && Dice.Roll(100) <= fortified;
+        if (hit && tc != null && OpenWinter.Game.Combat.ForkClassRules.Pnp(_world))
+        {
+            if (ForkSneak.Ward(_world, tc, "CRIT") is > 0 and var wc) a.WardCrit = Dice.Roll(100) <= wc;
+            if (ForkSneak.Ward(_world, tc, "SNEAK") is > 0 and var ws) a.WardSneak = Dice.Roll(100) <= ws;
+        }
 
         void Crit()
         {
@@ -160,6 +177,7 @@ public sealed partial class CombatSystem
         // OnPhysicalAttacked comes with the swing, before any damage lands (so it fires for a killing blow too).
         TellAttacked(att, t);
 
+        (Creature Target, Action Reroll)? askFate = null;
         if (hit)
         {
             if (o.Critical) o.Feedback.Add("Critical Hit");
@@ -167,7 +185,7 @@ public sealed partial class CombatSystem
             {
                 o.Damage = Rules.Damage(a, o.Critical);
                 // Request 100, Fate's Proof: the target, knowing what the blow does, makes the attacker roll it again.
-                if (tc != null && a.FixedRoll == 0 && ForkLuck.TakeFate(_world, tc, ForkLuck.FateAttack, o.Damage.Total, att))
+                void FateReroll()
                 {
                     hit = RollToHit();
                     Crit();
@@ -176,7 +194,13 @@ public sealed partial class CombatSystem
                     if (!o.Critical) o.Feedback.Remove("Critical Hit");
                     else if (!o.Feedback.Contains("Critical Hit")) o.Feedback.Add("Critical Hit");
                     o.Feedback.Add("Fate's Proof");
+                    if (o.Damage != null) AddSmiteOnce(o);
+                    if (o.Damage is { Sneak: > 0 } && !o.SneakSituation) o.Feedback.Add(o.Damage.DeathAttack ? "Death Attack" : "Sneak Attack");
                 }
+                if (tc != null && a.FixedRoll == 0 && impactDelay > 0 && ForkLuck.WantsAsk(_world, tc, ForkLuck.FateAttack))
+                    askFate = (tc, FateReroll);          // the player is asked after the swing is told (below), the blow held until the answer
+                else if (tc != null && a.FixedRoll == 0 && ForkLuck.TakeFate(_world, tc, ForkLuck.FateAttack, o.Damage.Total, att))
+                    FateReroll();
                 if (o.Damage != null) AddSmiteOnce(o);   // request 211
                 if (o.Damage is { Sneak: > 0 } && !o.SneakSituation) o.Feedback.Add(o.Damage.DeathAttack ? "Death Attack" : "Sneak Attack");
             }
@@ -187,6 +211,18 @@ public sealed partial class CombatSystem
         {
             // The swing is seen now (animation, sounds); the blow lands later.
             o.Pending = true;
+            if (askFate is { } fate && o.Damage != null)
+            {
+                // Request 100: a player with Fate's Proof set to ask (OW_FATE_WHEN 3) is asked what the blow does; the swing is told, and the
+                // blow lands, when the answer comes (or after FateAskSeconds: no).
+                _world.System<ForkFateAsk>().Ask(fate.Target, att, o.Damage.Total, use =>
+                {
+                    if (use && ForkLuck.SpendFate(_world, fate.Target, ForkLuck.FateAttack)) fate.Reroll();
+                    Report(o);
+                    _world.AfterAction(impactDelay, () => Impact(o, hit, riposte));
+                });
+                return o;
+            }
             Report(o);
             _world.AfterAction(impactDelay, () => Impact(o, hit, riposte));
             return o;
@@ -217,7 +253,9 @@ public sealed partial class CombatSystem
             if (o.Damage != null)
             {
                 if (tc != null) { DefensiveRoll(o, tc); ForkRogueClassRules.StandTough(_world, o, tc); }
-                ApplyHardness(t, o.Damage);
+                if (!o.Damage.Defended) UnarmedAgainstObject(o.Context, o.Damage);
+                if (!o.Damage.Defended && tc != null) MaterialWeakness(o.Context, tc, o.Damage);
+                ApplyHardness(_world, att, t, o.Damage);
                 o.Breakdown = new DamageBreakdown();
                 // Damage a script set got past the defences already; limited resistances and reductions still spend
                 // what they took from the rolled blow.
@@ -250,6 +288,7 @@ public sealed partial class CombatSystem
                 else if (!a.Ranged && o.Dealt > 0 && tc != null && !tc.IsDead && GrappleReplaced) ImprovedGrab(att, tc, a.Weapon, GrabHitKind(att, a.Weapon, false));
                 HitScripts(o);
                 DamageShields(o);
+                ForkTwoWeapon.Landed(_world, o);                       // request 272
                 // A blow that lands puts the attacker back in combat, even after ClearAllActions(TRUE) took it out
                 // between the swing and the blow (nwserver round_idle cut: its idle OnEndCombatRound came 5.85-5.97 s
                 // after the blow; none when the blow missed).
@@ -268,10 +307,13 @@ public sealed partial class CombatSystem
                 StudiedDeathAttack(o);
                 BreachPowerResistance(o);
                 KensaiHit(o);
+                ManAtArmsHit(o);
+                TemplateSpreadHit(o);
                 DisruptingHit(o);
             }
             if (o.Killed && !a.Ranged) HunterOfTheDeadRules.TrueDeath(_world, t, att);
             if (!HitPoints.IsDead(t)) OnHitProperties(o);
+            if (!HitPoints.IsDead(t)) FeatOnHit(o);
             if (!o.Context.Ranged) OpenWinter.Game.Rules.ForkSpellEmitter.Hit(_world, o.Context.Attacker, t);
         }
         else if (a.SpecialAttack != 0 || a.SpecialFeat >= 0) SpecialAttackMissed(o);
@@ -354,6 +396,8 @@ public sealed partial class CombatSystem
     {
         if (t.IsDestroyed || HitPoints.IsDead(t)) return;
         OpenWinter.Game.Rules.ForkTraces.Attacked(_world, att, t);
+        // Before the victim's script, which finds the attacker already an enemy.
+        if (t is Creature victim) Society.AttackReputation.Attacked(_world, att, victim);
         _world.RunEvent(t, t is Creature ? "ScriptAttacked" : "OnMeleeAttacked", new EventContext().Set("Attacker", att.Id));
         // A master's associates hear ASSOCIATE_COMMAND_MASTERUNDERATTACK as its attacker swings (nwserver ai_associate:
         // the stock henchman scripts get it in OnConversation for an NPC master too).
@@ -401,16 +445,28 @@ public sealed partial class CombatSystem
             || e.Type == CombatK.EffectSanctuary || e.Type == CombatK.EffectEthereal;
     }
 
+    /// <summary>Creature local int: its unarmed blows do this many times their damage to doors and placeables, before hardness (2 = double).</summary>
+    public const string UnarmedObjectLocal = "OW_UNARMED_OBJECT_TIMES";
+
+    static void UnarmedAgainstObject(AttackContext a, DamageRoll d)
+    {
+        int times = a.Attacker.Locals.Ints.GetValueOrDefault(UnarmedObjectLocal);
+        if (times <= 1 || !a.Unarmed || a.Target is not (Door or Placeable)) return;
+        if (a.Attacker.Locals.Ints.GetValueOrDefault(UnarmedObjectFullLocal) == 1 && !a.FullAttack) return;
+        foreach (var k in d.ByType.Keys.ToList()) d.ByType[k] *= Math.Min(times, 100);
+    }
+
     /// <summary>Doors and placeables subtract their hardness from each hit.</summary>
-    static void ApplyHardness(GameObject t, DamageRoll d)
+    static void ApplyHardness(World w, Creature attacker, GameObject t, DamageRoll d)
     {
         int hardness = t switch
         {
-            Placeable p => (int)p.Template.GetInt("Hardness"),
-            Door door => (int)door.Template.GetInt("Hardness"),
+            Placeable p => p.Hardness,
+            Door door => door.Hardness,
             _ => 0,
         };
         if (hardness <= 0) return;
+        if (ForkBonuses.HalvesHardness(w, attacker)) hardness /= 2;   // request 396: OW_Grant "HardnessHalf"
         foreach (var k in d.ByType.Keys.OrderBy(k => (k & CombatK.PhysicalDamage) != 0 ? 0 : 1).ToList())
         {
             if (hardness <= 0) break;

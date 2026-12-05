@@ -143,6 +143,7 @@ public static class HitPoints
     {
         if (IsDead(target) || target is Creature { Player.IsAreaLoading: true } || target is not (Creature or Placeable or Door)) return 0;
         if (Indestructible(target) || ForkTimeStop.HeldFrom(target, world.Get(damager))) return 0;
+        if (target is Placeable wallTarget) byType = WorldObjects.ForkWall.Taken(wallTarget, spellId, byType);   // 接口 417 item 7: a wall a spell breaks, damage it fears
         // A creature in a shell (Ectoplasmic Cocoon): the shell takes the damage instead.
         if (target is Creature encased && Combat.ForkEncase.Absorb(world, encased, byType.Values.Where(v => v > 0).Sum())) return 0;
         if (target is Creature init) CreatureRules.EnsureInit(world, init);
@@ -160,6 +161,7 @@ public static class HitPoints
             return 0;
         }
 
+        if (!weaponStyle && !defended && target is Creature ghost) byType = Combat.ForkIncorporeal.Corporeal(world, ghost, world.Get(damager), spellId, byType);   // 接口 165
         // NWNX_Damage: scripted damage meets the damage event before the target's defences, a weapon-style hit after them.
         if (!weaponStyle && !defended && Nwnx.Plugins.DamagePlugin.RunDamageEvent(world, target, damager, byType, spellId) is { } scripted)
         {
@@ -178,6 +180,14 @@ public static class HitPoints
         // Damage a poison's script deals to the poisoned creature is the poison's: less for those it harms less.
         if (target is Creature poisoned && effects.PoisonScripting.Contains(poisoned.Id))
             dealt = ForkPoison.Reduce(world, poisoned, dealt).ToDictionary(kv => kv.Key, kv => kv.Value);
+
+        // fork_energyheal: an energy this creature feeds on heals it instead of harming it.
+        int fed = 0;
+        if (target is Creature && !weaponStyle)
+        {
+            dealt = new Dictionary<int, int>(dealt);
+            fed = ForkEnergyHeal.Convert(world, target, dealt);
+        }
 
         // Weapon hits report their physical damage as base weapon damage, and every type they carried even when
         // nothing of it got through, as the original does.
@@ -202,6 +212,7 @@ public static class HitPoints
             foreach (var (type, amount) in dealt) breakdown.Dealt[type] = amount;
         }
 
+        if (fed > 0) Heal(world, target, fed);
         int total = dealt.Values.Where(v => v > 0).Sum();
         if (total <= 0) return 0;
         Combat.ForkDeeds.Hurt(world, target, damager, combat);
@@ -273,6 +284,9 @@ public static class HitPoints
         return before - Current(target);
     }
 
+    /// <summary>A creature's local int: its hardness (a construct such as a psicrystal).</summary>
+    public const string HardnessLocal = "OW_HARDNESS";
+
     /// <summary>
     /// What of each damage type gets past the target's defences: immunity (vulnerability adds), the best resistance,
     /// then damage reduction against physical damage the power doesn't overcome. With <paramref name="consume"/>
@@ -330,6 +344,22 @@ public static class HitPoints
             if (amount > 0) dealt[type] = dealt.GetValueOrDefault(type) + amount;
         }
 
+        // A creature's hardness (OW_HARDNESS) comes off the whole blow, the physical damage first; adamantine passes any under 20.
+        if (!ignoreReductions && target is Creature hard && hard.Locals.Ints.GetValueOrDefault(HardnessLocal) is > 0 and var hardness
+            && !(hardness < 20 && traits is { } with && (with & BlowTraits.Adamantine) != 0))
+        {
+            if (source is Creature striker && ForkBonuses.HalvesHardness(world, striker)) hardness /= 2;   // request 396: OW_Grant "HardnessHalf"
+            foreach (var type in dealt.Keys.OrderBy(t => (t & PhysicalTypes) != 0 ? 0 : 1).ToList())
+            {
+                int take = Math.Min(hardness, dealt[type]);
+                if (take <= 0) continue;
+                dealt[type] -= take;
+                hardness -= take;
+                if (dealt[type] == 0) dealt.Remove(type);
+                if (breakdown != null) breakdown.Resistance += take;
+            }
+        }
+
         // Damage reduction soaks physical damage the hit's power doesn't overcome.
         if (!ignoreReductions)
         {
@@ -373,6 +403,8 @@ public static class HitPoints
     {
         int hp = Current(target);
         if (hp > 0 || IsDead(target)) return;
+        // Ferocity (request 341): on its feet and fighting until its death threshold.
+        if (target is Creature fierce && hp > DeathThreshold(world, fierce) && ForkFerocity.Fights(world, fierce)) return;
         // 死亡：架势结束（濒死也不再算保持架势）
         if (target is Creature { IsPC: true } stanceDead) OpenWinter.Game.Rules.PrcManeuvers.ClearStances(stanceDead);
         if (target is Creature possessed) world.System<Players.FamiliarPossession>().ReleaseControl(possessed);
@@ -467,6 +499,7 @@ public static class HitPoints
             world.System<KillRewards>().Died(c, killer);
             Combat.HunterOfTheDeadRules.LeaveAura(world, c);
             Combat.ForkDeeds.Died(world, c, killer);
+            ForkRebirth.Died(world, c);   // 接口 354: a bound lich's corpse stays and a new body is due
             Died?.Invoke(c, killer);
             ForkFinalUtterance.Begin(world, c);
             return;

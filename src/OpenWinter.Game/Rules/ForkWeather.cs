@@ -44,7 +44,7 @@ public sealed partial class ForkWeatherSystem : IWorldSystem
     public const int EndureElements = 50, BaseDc = 15;
     public const int HeatEndurance = 5266, ImprovedHeatEndurance = 5265, ColdEndurance = 5318, LightSensitivityFeat = 4700, LightBlindnessFeat = 4701;
     const int Endures = 120, VeryHot = 90, SevereHeat = 110, ExtremeHeat = 140, UnearthlyHeat = 180, BurningHeat = 210;
-    const int Severe = 2, Extreme = 3, Unearthly = 4, Burning = 5, WarmBonus = 5, EndureLevel = 3, ResistanceLevel = 3, Resistant = 5, ShadeLevel = 3, HeatPenalty = -4, MetalArmour = 4;
+    const int Severe = 2, Extreme = 3, Unearthly = 4, Burning = 5, WarmBonus = 5, EndureLevel = 3, ResistanceLevel = 3, Resistant = 5, ShadeLevel = 3, HeatPenalty = -4;
     const float Interval = 0.5f, Round = 6f, RealMinute = 60f, HelperRange = 10f;
     /// <summary>The d4 of Chill Metal and Heat Metal in each of their seven rounds.</summary>
     static readonly int[] MetalDice = [0, 1, 2, 2, 2, 1, 0];
@@ -86,19 +86,20 @@ public sealed partial class ForkWeatherSystem : IWorldSystem
     {
         Hook();
         ForkFatigue.Step(_world, c);
-        bool environment = _world.Pnp(PnpRule.Environment), survival = _world.Pnp(PnpRule.Survival);
+        bool environment = _world.Pnp(PnpRule.Environment), survival = _world.Pnp(PnpRule.HungerAndThirst);
         if (!environment && !survival || ForkFatigue.Immune(c) || c.IsDead)
         {
             Forget(c);
             return;
         }
         if (!environment || !survival) Forget(c, !environment, !survival);
+        if (environment) ForgetLeftOut(c);
         if (c.Area == null) return;
         int degrees = 0, cold = environment ? Cold(c) : 0, heat = environment ? Heat(c, out degrees) : 0;
         bool endures = (cold > 0 || heat > 0) && EffectQueries.HasSpell(c, EndureElements);
-        bool exposed = cold > 0 || heat > 0;
+        bool exposed = (cold > 0 || heat > 0) && _world.Pnp(PnpRule.ColdAndHeat);
         var (parched, starved) = survival && Cared(c) ? Needs(c, seconds, heat) : (false, false);
-        Settle(c, exposed && !(endures && Math.Max(cold, heat) <= EndureLevel), parched, starved);
+        Settle(c, exposed && !(endures && Math.Max(cold, heat) <= EndureLevel) || !_world.Pnp(PnpRule.ColdAndHeat) && _wet.ContainsKey(c.Id), parched, starved);
         if (!environment) return;
         if (Hurt(c, DamageLocal) == 0)
         {
@@ -107,10 +108,41 @@ public sealed partial class ForkWeatherSystem : IWorldSystem
         }
         if (exposed) Expose(c, cold >= heat, Math.Max(cold, heat), degrees, seconds);
         else if (Hurt(c, DamageLocal) == 0) _exposed.Remove(c.Id);
-        if (!c.IsDead) Sun(c, seconds, heat);
-        if (!c.IsDead) Water(c, seconds, cold);
-        if (!c.IsDead) Dust(c, seconds);
-        if (!c.IsDead) Altitude(c, seconds);
+        if (!c.IsDead && _world.Pnp(PnpRule.Sunlight)) Sun(c, seconds, heat);
+        if (!c.IsDead && _world.Pnp(PnpRule.ColdWater)) Water(c, seconds, cold);
+        if (!c.IsDead && _world.Pnp(PnpRule.DustStorms)) Dust(c, seconds);
+        if (!c.IsDead && _world.Pnp(PnpRule.Altitude)) Altitude(c, seconds);
+    }
+
+    /// <summary>Hypothermia and frostbite come from cold weather and from icy water alike.</summary>
+    bool ColdHarms => _world.Pnp(PnpRule.ColdAndHeat) || _world.Pnp(PnpRule.ColdWater);
+
+    /// <summary>Drops what is left of the single pieces of terrain and weather that are left out.</summary>
+    void ForgetLeftOut(Creature c)
+    {
+        if (!_world.Pnp(PnpRule.ColdAndHeat)) _exposed.Remove(c.Id);
+        if (!ColdHarms) { Chill(c, 0); Frostbite(c, false); }
+        if (!_world.Pnp(PnpRule.Sunlight))
+        {
+            _sky.Remove(c.Id);
+            if (c.Effects.Any(e => e.Tag is GlareTag or SnowBlindTag))
+                _world.System<EffectSystem>().RemoveWhere(c, e => e.Tag is GlareTag or SnowBlindTag);
+            foreach (var local in new[] { SunburnLocal, SunburnDamageLocal, SnowBlindChecksLocal })
+                if (c.Locals.Ints.ContainsKey(local)) SetHurt(c, local, 0);
+            foreach (var local in new[] { SunLocal, GlareLeftLocal, SnowGlareLocal })
+                if (c.Locals.Floats.Remove(local)) c.Locals.Touch(local);
+        }
+        if (!_world.Pnp(PnpRule.ColdWater))
+        {
+            _wet.Remove(c.Id);
+            if (c.Locals.Floats.Remove(WetLocal)) c.Locals.Touch(WetLocal);
+        }
+        if (!_world.Pnp(PnpRule.DustStorms)) _dust.Remove(c.Id);
+        if (!_world.Pnp(PnpRule.Altitude))
+        {
+            _air.Remove(c.Id);
+            ForkFatigue.SetCause(_world, c, ForkFatigue.Altitude, false);
+        }
     }
 
     int Mark(Creature c, string local) => Math.Clamp(ForkTerrain.Marked(c.Area!, c.Position, local, lowest: true), 0, Unearthly);
@@ -152,6 +184,9 @@ public sealed partial class ForkWeatherSystem : IWorldSystem
         if (c.Area == null) return false;
         foreach (var t in c.Area.TriggerCache ??= c.Area.Objects.OfType<Trigger>().ToArray())
             if (t.Locals.Ints.GetValueOrDefault(local) > 0 && t.Contains(c.Position)) return !Running(c);
+        int high = 0, low = 0;
+        WorldObjects.AreaZones.Mark(c.Area, c.Position, local, ref high, ref low);   // request 430
+        if (high > 0) return !Running(c);
         return c.Area.Locals.Ints.GetValueOrDefault(local) > 0 && c.Mode == Net.MovementMode.Stand;
     }
 
@@ -278,7 +313,7 @@ public sealed partial class ForkWeatherSystem : IWorldSystem
 
     /// <summary>Whether the creature wears metal armour.</summary>
     public bool WearsMetal(Creature c) => c.Equipment.TryGetValue(EquipSlot.Chest, out var worn)
-        && (worn.Locals.Ints.GetValueOrDefault(MetalLocal) is not 0 and var said ? said > 0 : CreatureRules.ArmourItemAC(_world, worn) >= MetalArmour);
+        && Combat.ForkStack.IsMetalBody(_world, worn);
 
     /// <summary>What the creature adds to its saves against the weather.</summary>
     public int SaveBonus(Creature c, bool cold)

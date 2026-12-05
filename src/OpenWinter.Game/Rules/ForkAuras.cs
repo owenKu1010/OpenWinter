@@ -97,7 +97,7 @@ public static class ForkAuras
     {
         int best = c.Locals.Ints.GetValueOrDefault(TrueSightName);
         foreach (var e in c.Effects)
-            if (e.Tag.Length > TrueSightName.Length + 1 && e.Tag.StartsWith(TrueSightName + "_", StringComparison.Ordinal)
+            if (e.SuppressedType == 0 && e.Tag.Length > TrueSightName.Length + 1 && e.Tag.StartsWith(TrueSightName + "_", StringComparison.Ordinal)
                 && int.TryParse(e.Tag.AsSpan(TrueSightName.Length + 1), NumberStyles.Integer, CultureInfo.InvariantCulture, out int n))
                 best = Math.Max(best, n);
         return Math.Max(0, best);

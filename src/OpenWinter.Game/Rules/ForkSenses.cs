@@ -27,19 +27,50 @@ public static class ForkSenses
         return best;
     }
 
-    public static bool LowLight(World w, Creature c) => w.Pnp(PnpRule.Vision) && Named(c, LowLightName) > 0;
+    public const string StageTable = "fork_visionhd";
+
+    /// <summary>
+    /// What fork_visionhd.2da (Feat, MinHD, DarkVision, LowLightMult, BlindSense; request 426) gives the creature at its Hit Dice: for
+    /// each feat it has, the row with the largest MinHD it reaches; the farthest darkvision and blindsense (feet) and the largest
+    /// low-light multiple (2 and up) of those rows. Tabletop vision rules only.
+    /// </summary>
+    public static (int Dark, int LowLight, int Blind) Stage(World w, Creature c)
+    {
+        if (!w.Pnp(PnpRule.Vision)) return default;
+        var t = w.Resources.TwoDA(StageTable);
+        if (t.RowCount == 0) return default;
+        int hd = Math.Max(c.TotalLevel, ForkMonsterClass.HitDice(w, c));
+        var best = new Dictionary<int, int>();   // feat -> the row with the most MinHD that fits
+        for (int r = 0; r < t.RowCount; r++)
+        {
+            int feat = t.GetInt(r, "Feat", -1), min = t.GetInt(r, "MinHD", 0);
+            if (feat < 0 || hd < min || !CreatureRules.HasFeat(w, c, feat, ignoreUses: true)) continue;
+            if (!best.TryGetValue(feat, out int at) || min >= t.GetInt(at, "MinHD", 0)) best[feat] = r;
+        }
+        int dark = 0, low = 0, blind = 0;
+        foreach (int r in best.Values)
+        {
+            dark = Math.Max(dark, t.GetInt(r, "DarkVision", 0));
+            low = Math.Max(low, t.GetInt(r, "LowLightMult", 0));
+            blind = Math.Max(blind, t.GetInt(r, "BlindSense", 0));
+        }
+        return (dark, low >= 2 ? low : 0, blind);
+    }
+
+    public static bool LowLight(World w, Creature c) => w.Pnp(PnpRule.Vision) && (Named(c, LowLightName) > 0 || Stage(w, c).LowLight >= 2);
 
     public static bool AutoSearch(World w, Creature c) => ForkRaceGaps.Tabletop(w) && Named(c, AutoSearchName) > 0;
 
     public static int BlindsightFeet(World w, Creature c) => w.Pnp(PnpRule.Vision) ? Math.Max(0, Named(c, BlindsightName)) : 0;
 
     /// <summary>Feet within which the creature knows where another is without seeing or hearing it: its blindsense, or its blindsight by name.</summary>
-    public static int PinpointFeet(World w, Creature c) => Math.Max(Math.Max(0, Named(c, BlindsenseName)), BlindsightFeet(w, c));
+    public static int PinpointFeet(World w, Creature c) => Math.Max(Math.Max(Math.Max(0, Named(c, BlindsenseName)), BlindsightFeet(w, c)), Stage(w, c).Blind);
 
     /// <summary>The darkvision in feet once the table's rows are counted, given what the creature has without them.</summary>
     public static int Darkvision(World w, Creature c, int has)
     {
         if (has == int.MaxValue || !w.Pnp(PnpRule.Vision)) return has;
+        has = Math.Max(has, Stage(w, c).Dark);
         var t = w.Resources.TwoDA(DarkvisionTable);
         if (t.RowCount == 0) return has;
         var rows = new List<(int Feet, int Extra)>();

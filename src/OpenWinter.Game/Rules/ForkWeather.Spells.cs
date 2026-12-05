@@ -36,7 +36,7 @@ public sealed partial class ForkWeatherSystem
     /// <summary>A spell has landed on something: a heal or hydrate spell rehydrates a dehydrated creature.</summary>
     public void Landed(GameObject target, int spell)
     {
-        if (target is not Creature c || c.IsDead || !_world.Pnp(PnpRule.Survival) || !Dehydrated(c) || spell < 0) return;
+        if (target is not Creature c || c.IsDead || !_world.Pnp(PnpRule.HungerAndThirst) || !Dehydrated(c) || spell < 0) return;
         string label = _world.Resources.TwoDA("spells").Get(spell, "Label");
         if (string.IsNullOrEmpty(label) || !RehydrateLabels.Any(t => t(label))) return;
         c.Locals.Ints[RehydrateLocal] = 1;

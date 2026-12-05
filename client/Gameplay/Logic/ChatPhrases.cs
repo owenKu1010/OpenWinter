@@ -37,6 +37,7 @@ public static class ChatPhrases
     // 模组脚本拼的「This <物件名> is locked and I cannot open it!」：物件名是中文（例如「门」），整句查表查不到，
     // 只能按模板翻。
     static readonly Regex LockedLine = new(@"^This (.+?) is locked(?: and I cannot open it)?[.!]?$", RegexOptions.IgnoreCase);
+    const string SaveWord = "Save (saving throw)";
     /// <summary>检定标签里的词（"Fortitude Save vs. Death" 这种），逐词翻。</summary>
     static readonly string[] CheckLabelWords =
     {
@@ -132,7 +133,7 @@ public static class ChatPhrases
             if (TemplateRegex(key).Match(line) is { Success: true } hit)
             {
                 var args = new object[PlaceholderCount(key)];
-                for (int i = 0; i < args.Length; i++) args[i] = hit.Groups["g" + i].Value;
+                for (int i = 0; i < args.Length; i++) args[i] = t(hit.Groups["g" + i].Value);
                 return string.Format(t(key), args);
             }
         // A template that starts with its name ("{0} is known."): only one with enough words of its own (request 25)
@@ -171,7 +172,8 @@ public static class ChatPhrases
     {
         if (TemplateRegex(key).Match(line) is not { Success: true } hit) return null;
         var args = new object[PlaceholderCount(key)];
-        for (int i = 0; i < args.Length; i++) args[i] = hit.Groups["g" + i].Value;
+        // A name put into the line (an item, a creature PRC8 names in English) is looked up too; anything else stays as it came.
+        for (int i = 0; i < args.Length; i++) args[i] = t(hit.Groups["g" + i].Value);
         return string.Format(t(key), args);
     }
 
@@ -212,6 +214,8 @@ public static class ChatPhrases
         for (int i = 0; i < words.Length; i++)
         {
             if (Array.IndexOf(CheckLabelWords, words[i]) < 0) continue;
+            // "Save" on its own is the save-game button in the table: in a check label it is a saving throw.
+            if (words[i] == "Save") { if (t(SaveWord) is var save && save != SaveWord) words[i] = save; continue; }
             words[i] = t(words[i]);
         }
         return string.Join(' ', words).Replace(" ", "");   // 中文之间不用空格

@@ -11,7 +11,7 @@ namespace OpenWinter.Client.UI;
 /// The initiative order of a turn-based encounter: a row of portraits, the one acting in the middle (larger, gold frame), those
 /// that already acted this round to its left (greyed), those still to act to its right; dead ones are left out. Names show only
 /// in the pointer's card. The rows come from the status channel (<see cref="TurnFeed"/>; the server's ForkTurnBased.Status.cs).
-/// Ending the turn is the status strip's "End turn" chip (ForkTurnBased.Status.cs), not a button on this bar.
+/// Ending the turn is the status strip's "End turn" chip (ForkTurnBased.Players.cs), not a button on this bar.
 /// Idea and layout after woodheader358's initiative bar (the contributor's fork), written anew on the status channel.
 /// </summary>
 public partial class InitiativeBar : Control

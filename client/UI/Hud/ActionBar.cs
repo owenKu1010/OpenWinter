@@ -88,6 +88,17 @@ public partial class ActionBar : Control
         _classButton.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         row.AddChild(_classButton);
         SyncClassButton();
+        // The graft panel, for a creature that can make grafts (hud self.canGraft); on the main bar only.
+        if (Main == null)
+        {
+            var graft = IconButton.Create("heal", "Grafts: what you can graft onto yourself, and the grafts you bear", 30, 16, () => GraftWindow.Instance?.Open(0));
+            graft.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+            graft.Visible = GraftWindow.CanGraft;
+            void Sync() { if (IsInstanceValid(graft)) graft.Visible = GraftWindow.CanGraft; }
+            GraftWindow.CanGraftChanged += Sync;
+            graft.TreeExiting += () => GraftWindow.CanGraftChanged -= Sync;
+            row.AddChild(graft);
+        }
         if (Main != null)
         {
             // Kept (invisible) so the slots of all rows line up.
@@ -99,7 +110,7 @@ public partial class ActionBar : Control
             }
         }
 
-        _hint = Ui.Text("", Ui.TextStyle.Strong, Palette.AccentBright, Palette.FontSmall);
+        _hint = Ui.Text("", Ui.TextStyle.Strong, Palette.AccentBright, 13);
         _hint.AddThemeStyleboxOverride("normal", Styles.Box(Palette.Bg0 with { A = 0.85f }, 12, Palette.AccentDim, 1, 14, 4, shadow: 8));
         _hint.Visible = false;
         AddChild(_hint);
@@ -316,7 +327,7 @@ public partial class ActionBar : Control
         picks.AddRange(Book.Feats.Where(f => f.Feat < 1089 || f.Feat > 1125).Take(3).Select(f => new BarSlot { Kind = "feat", Id = f.Feat }));
         picks.AddRange(Book.Modes.Where(m => m.Mode > 1).Take(2).Select(m => new BarSlot { Kind = "mode", Id = m.Mode }));
         picks.AddRange(Book.Items.Where(i => i.Usable && i.Powers.Length > 0).GroupBy(i => i.Name).Take(3).Select(g => new BarSlot { Kind = "item", Item = g.First().Item, Name = g.Key }));
-        picks.AddRange(Book.Spells.Where(s => s.Ready > 0).GroupBy(s => s.Spell).Select(g => g.First()).Take(3).Select(s => new BarSlot { Kind = "spell", Id = s.Spell, Class = s.Class }));
+        picks.AddRange(Book.Spells.Where(s => s.Ready > 0).GroupBy(s => s.Spell).Select(g => g.First()).Take(3).Select(BarSlot.ForSpell));
         picks.Add(new BarSlot { Kind = "mode", Id = 1 });
         picks.Add(new BarSlot { Kind = "mode", Id = 0 });
         int i = 0;
@@ -376,6 +387,8 @@ public partial class ActionBar : Control
 
     void OnNotify(NotifyMessage m)
     {
+        // A loaded save may give the same character the same id: load the bar and its counts again.
+        if (m.Kind == "world-replaced" && m.Subject == Session.ControlledId) { ResetControl(Session.ControlledId); return; }
         if (m.Subject != _ownerId || _ownerId != Session.ControlledId) return;
         if (m.Kind == "quickbar-pair-lost")
         {

@@ -85,13 +85,13 @@ public sealed partial class InventorySystem
         {
             var t = res.TwoDA("armor");
             int baseAc = Rules.BaseAC(item);
-            int maxDex = t.GetInt(baseAc, "DEXBONUS", 100);
+            int maxDex = global::OpenWinter.Game.Rules.ForkMithral.MaxDex(_world, item, t.GetInt(baseAc, "DEXBONUS", 100));
             armor = new
             {
                 weight = baseAc == 0 ? "Clothing" : baseAc <= 3 ? "Light" : baseAc <= 5 ? "Medium" : "Heavy",
                 maxDex = maxDex >= 100 ? -1 : maxDex,
-                checkPenalty = t.GetInt(baseAc, "ACCHECK", 0),
-                spellFailure = t.GetInt(baseAc, "ARCANEFAILURE%", 0),
+                checkPenalty = -global::OpenWinter.Game.Rules.ForkMithral.Check(_world, item, Math.Abs(t.GetInt(baseAc, "ACCHECK", 0))),
+                spellFailure = global::OpenWinter.Game.Rules.ForkMithral.Failure(_world, item, t.GetInt(baseAc, "ARCANEFAILURE%", 0)),
             };
         }
         else if (category == ItemCategory.Shield && valid)
@@ -99,14 +99,16 @@ public sealed partial class InventorySystem
             {
                 weight = "Shield",
                 maxDex = -1,
-                checkPenalty = -Math.Abs(bi.GetInt(item.BaseItem, "ArmorCheckPen", 0)),
-                spellFailure = bi.GetInt(item.BaseItem, "ArcaneSpellFailure", 0),
+                checkPenalty = -global::OpenWinter.Game.Rules.ForkMithral.Check(_world, item, Math.Abs(bi.GetInt(item.BaseItem, "ArmorCheckPen", 0))),
+                spellFailure = global::OpenWinter.Game.Rules.ForkMithral.Failure(_world, item, bi.GetInt(item.BaseItem, "ArcaneSpellFailure", 0)),
             };
 
         // Properties (identified only), with use limitations listed as requirements instead.
         var properties = new List<object>();
         var requirements = new List<object>();
         bool usable = false;
+        // Use Magic Device (or the creature's spell list) may get past a limitation it doesn't meet: then nothing shows red.
+        bool passes = viewer != null && _world.System<Skills.SkillSystem>().CanUseItem(viewer, item, out _);
         foreach (var p in item.Properties)
         {
             if (p.DurationType is not (1 or 2)) continue;
@@ -116,7 +118,7 @@ public sealed partial class InventorySystem
             if (text.Length == 0) continue;
             if (p.Type is >= PropUseLimitAlignmentGroup and <= PropUseLimitTerrain)
             {
-                requirements.Add(new { text, met = viewer == null || MeetsLimitation(viewer, item, p.Type) });
+                requirements.Add(new { text, met = viewer == null || passes || MeetsLimitation(viewer, item, p.Type) });
                 continue;
             }
             int uses = MaxUsesPerDay(p);
@@ -171,6 +173,8 @@ public sealed partial class InventorySystem
             weight = Rules.WeightTenths(item),
             value = item.Identified ? value : -1,
             plot = item.Plot,
+            // a furniture item: the home's ring offers "Furnish" for these only (ForkHomes.FurniturePlace)
+            furniture = item.Locals.Strings.ContainsKey(ForkHomes.FurniturePlace),
             stolen = item.Stolen,
             cursed = item.Cursed,
             usable,

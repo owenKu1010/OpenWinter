@@ -59,7 +59,7 @@ public sealed partial class CombatSystem
     void ChooseNpcSunder(Creature c, GameObject target, PlannedAttack planned)
     {
         if (c.IsPC || planned.OffHand || planned.Extra || planned.Penalty != 0 || planned.OpportunityTarget != GameObject.InvalidId
-            || target is not Creature t || _strikes.ContainsKey(c.Id) || !ForkManeuvers.On(_world) || !ForkManeuvers.Lists(_world, ForkManeuvers.Kind.SunderWeapon)
+            || target is not Creature t || _strikes.ContainsKey(c.Id) || !ForkManeuvers.On(_world, ForkManeuvers.Kind.SunderWeapon) || !ForkManeuvers.Lists(_world, ForkManeuvers.Kind.SunderWeapon)
             || c.Equipment.GetValueOrDefault(EquipSlot.RightHand) == null) return;
         int chance = NpcSunderChanceOf(c);
         if (chance <= 0) return;
@@ -86,7 +86,7 @@ public sealed partial class CombatSystem
         ChooseNpcSunder(c, target, planned);
         if (_strikes.Count == 0 || planned.OffHand || planned.OpportunityTarget != GameObject.InvalidId || !_strikes.Remove(c.Id, out var strike)) return false;
         bool sunder = strike.Kind is ForkManeuvers.Kind.SunderWeapon or ForkManeuvers.Kind.SunderShield;   // not one of PRC8's
-        if (strike.Target != target.Id || target is not Creature t || !(sunder ? ForkManeuvers.On(_world) : strike.Kind == ForkManeuvers.Kind.Grapple ? GrappleReplaced : ForkManeuvers.Replaces(_world))) return false;
+        if (strike.Target != target.Id || target is not Creature t || !(sunder ? ForkManeuvers.On(_world, strike.Kind) : strike.Kind == ForkManeuvers.Kind.Grapple ? GrappleReplaced : ForkManeuvers.Replaces(_world, strike.Kind))) return false;
         if (ManeuverRefusal(c, strike.Kind, t) is { } why) { ForkManeuvers.Tell(_world, c, why); return false; }
         State(c).SwingTarget = t.Id;
         State(c).LastSwingAt = _world.Time;
@@ -141,7 +141,8 @@ public sealed partial class CombatSystem
         if (a.Target is not Creature t) return 10;
         var p = CreatureRules.ArmorClass(_world, t, a.Attacker);
         int dex = a.TargetDeniedDex ? Math.Min(0, p.Dex) : p.Dex, dodge = a.TargetDeniedDex ? 0 : p.Dodge;
-        return 10 + p.Size + p.Deflection + dex + dodge - p.Penalty + ForkManeuvers.ArmorModifier(_world, a) + ShieldWard(t);
+        return 10 + p.Size + p.Deflection + dex + dodge - p.Penalty + CreatureRules.InsightArmor(_world, t, a.Attacker, a.TargetDeniedDex)
+            + ForkManeuvers.ArmorModifier(_world, a) + ShieldWard(t);
     }
 
     /// <summary>A Strength check of these maneuvers, or (for the defender) Dexterity if better: 4 for each size from Medium, and being stable.</summary>
@@ -157,7 +158,7 @@ public sealed partial class CombatSystem
         }
         return ability + 4 * (ManeuverSize(c, move) - MediumSize) + (defending ? ForkWeapons.Stability(_world, c, overrun) : 0)
             + ForkClassRules.AbilityCheck(_world, c, which, rolled: true) + ForkBodyMods.Bonus(_world, c, move, defending)
-            + (defending ? ShieldWard(c) : 0);
+            + (defending ? ShieldWard(c) + OpenWinter.Game.Rules.ForkBonuses.ToResist(_world, c, move) : 0);
     }
 
     /// <summary>The creature's size for a maneuver's checks and limits: a size larger with a powerful build (fork_bodymod.2da, Size).</summary>
@@ -181,6 +182,12 @@ public sealed partial class CombatSystem
 
     void KnockProne(Creature by, Creature c) => ApplyEffect(MakeEffect("KNOCKDOWN", by), c, ProneSeconds);
 
+    /// <summary>A creature thrown down by another (a crush, request 409), unless it can't be knocked down.</summary>
+    public void Knockdown(Creature by, Creature c)
+    {
+        if (CanFall(c, by) && !HasKnockdown(c)) KnockProne(by, c);
+    }
+
     bool CanFall(Creature c, Creature by) => !CreatureRules.IsImmune(_world, c, NwRules.ImmunityKnockdown, by);
 
     /// <summary>
@@ -193,10 +200,10 @@ public sealed partial class CombatSystem
     /// The trip of a creature whose bite trips (the wolf): on a hit, an opposed check at once, with no touch attack and
     /// nothing provoked, and the target can't trip it back.
     /// </summary>
-    public bool TripOnHit(Creature c, Creature target)
+    public bool TripOnHit(Creature c, Creature target, int bonus = 0)
     {
         if (target.Size > ManeuverSize(c, ForkBodyMods.Trip) + 1 || !CanFall(target, c)) return false;
-        bool won = WinsOpposed(BodyCheck(c, defending: false), BodyCheck(target, defending: true), out int mine, out int theirs);
+        bool won = WinsOpposed(BodyCheck(c, defending: false) + bonus, BodyCheck(target, defending: true), out int mine, out int theirs);
         if (won) KnockProne(c, target);
         TellBoth(c, target, won ? $"Trip: knocked down ({mine} vs. {theirs})." : $"Trip failed ({mine} vs. {theirs}).");
         return won;
@@ -219,7 +226,7 @@ public sealed partial class CombatSystem
         int bonus = Rules.AttackBonus(a), armor = TouchArmor(a), roll = how?.NoTouch == true ? 20 : Dice.Roll(20);
         bool touched = how?.NoTouch == true || roll == 20 || roll != 1 && roll + bonus >= armor;
         if (touched && how?.NoTouch != true && Rules.Concealment(a) is var pct and > 0 && Dice.Roll(100) <= pct) touched = false;
-        if (how?.NoTouch != true) ShowStrike(a, touched, roll, bonus, armor, swing);
+        if (how?.NoTouch != true) { ShowStrike(a, touched, roll, bonus, armor, swing); CreatureRules.UseUpNextArmor(_world, target, c); }
         if (!touched) { TellBoth(c, target, "Trip: the touch misses."); return false; }
 
         if (WinsOpposed(BodyCheck(c, defending: false) + (improved ? 4 : 0) + (how?.Bonus ?? 0), BodyCheck(target, defending: true), out int mine, out int theirs))
@@ -289,7 +296,7 @@ public sealed partial class CombatSystem
         bool won = roll + bonus > theirs;
         ShowStrike(a, won, roll, bonus, theirs, swing);
         TellBoth(c, target, won ? $"Disarm: disarmed ({roll + bonus} vs. {theirs})." : $"Disarm failed ({roll + bonus} vs. {theirs}).");
-        if (won) return LoseWeapon(target, item, c, bareHanded: weapon == null);
+        if (won) return LoseWeapon(target, item, c, bareHanded: weapon == null && how?.Drop != true);
         if (how?.NoCounter == true || improved || !melee || weapon == null || !CanAttack(target)) return false;
 
         int back = Dice.Roll(20) + Rules.AttackBonus(Rules.Context(target, c, item, false, Dice)) + DisarmModifier(target, item, c) + ForkBodyMods.Bonus(_world, target, ForkBodyMods.Disarm, false);
@@ -298,6 +305,24 @@ public sealed partial class CombatSystem
         TellBoth(c, target, $"Disarmed in return ({back} vs. {keep}).");
         LoseWeapon(c, weapon, target, bareHanded: false);
         return false;
+    }
+
+    /// <summary>
+    /// A disarm by a force (telekinesis): d20 + <paramref name="bonus"/> against the target's opposed attack roll, from
+    /// any area and under either rules; no attack of opportunity, no try in return, and the weapon falls to the ground.
+    /// </summary>
+    public int ForceDisarm(Creature c, Creature target, int bonus)
+    {
+        if (c == target || target.Area == null || HitPoints.IsDead(c) || HitPoints.IsDead(target) || ForkTimeStop.HeldFrom(target, c)
+            || Creature == null || DisarmedItem(target) is not { } item || !target.Disarmable || item.Plot) return ManeuverCannot;
+        BeginHostility(c, target);
+        bool melee = ForkWeapons.IsMelee(_world, item);
+        var held = melee ? item : null;
+        int mine = Dice.Roll(20) + bonus;
+        int theirs = Dice.Roll(20) + Rules.AttackBonus(Rules.Context(target, c, held, false, Dice)) + DisarmModifier(target, held, target) - (melee ? 0 : 4) + ForkBodyMods.Bonus(_world, target, ForkBodyMods.Disarm, true) + ShieldWard(target);
+        bool won = mine > theirs;
+        TellBoth(c, target, won ? $"Disarm: disarmed ({mine} vs. {theirs})." : $"Disarm failed ({mine} vs. {theirs}).");
+        return won && LoseWeapon(target, item, c, bareHanded: false) ? ManeuverDone : ManeuverFailed;
     }
 
     /// <summary>The weapon goes (NWNX_ON_DISARM around it; a skip keeps it): to the ground, or to whoever took it bare-handed.</summary>

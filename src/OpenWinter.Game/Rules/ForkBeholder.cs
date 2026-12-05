@@ -147,6 +147,10 @@ public static class ForkBeholder
         if (sung) c.Locals.Ints[SangLocal] = 1;
     }
 
+    /// <summary>Request 182: a creature that sang a spell this round can't speak aloud (talk, whisper, shout); tabletop rules only.</summary>
+    public static bool Silenced(World w, GameObject speaker, int volume) =>
+        volume is 0 or 1 or 2 && speaker is Creature c && Combat.ForkClassRules.Pnp(w) && Sang(w, c);
+
     /// <summary>The creature sang a spell this round: it can't bite or speak.</summary>
     public static bool Sang(World w, Creature c)
     {
@@ -214,7 +218,7 @@ public static class ForkBeholder
         Expire(w, c);
         if (ArcCount(c, arc) >= PerArc) return ArcFull;
         // Supernatural: nothing where magic doesn't work, at either end (its own open central eye covers what is before it).
-        if (NullField.Magic(w, c) || NullField.Magic(w, new Location(c.Area.Id, target.Position, 0))) return Suppressed;
+        if (NullField.NoSupernatural(c) || NullField.Magic(w, c) || NullField.Magic(w, new Location(c.Area.Id, target.Position, 0))) return Suppressed;
         var ev = NwnxEvent.Begin(w, RayEvent, c);
         if (ev != null && ev.Add("RAY", rayIndex).Add("SPELL_ID", ray.Spell).Add("TARGET", target.Id).Fire()) return Skipped;
 

@@ -207,7 +207,24 @@ public sealed partial class CreatureCombatRules : ICombatRules
 
     // ------------------------------------------------------------------ the round
 
+    /// <summary>Creature local int: attacks a round it has beyond its base attack bonus, haste and the rest (request 393, E19; tabletop rules only).</summary>
+    public const string ExtraAttackLocal = "OW_EXTRA_ATTACK";
+
     public IReadOnlyList<PlannedAttack> PlanRound(Creature c)
+    {
+        var plan = PlanBaseRound(c);
+        // Natural weapons that are one or the other (request 376): the target is the one it is fighting.
+        if (plan.Any(p => p.Weapon != null && p.Weapon.Locals.Ints.ContainsKey(NaturalWeapons.AltLocal)))
+        {
+            uint t = _w.System<CombatSystem>().AttemptedTarget(c);
+            plan = NaturalWeapons.Alternatives(_w, c, plan.ToList(), t != GameObject.InvalidId ? _w.Get(t) as Creature : null);
+        }
+        // Rake (request 340): the grappler's two hind-claw attacks come after the round's own.
+        if (NaturalWeapons.Rake(_w, c, onlyHolding: true) is { Count: > 0 } rake) return plan.Concat(rake).ToList();
+        return plan;
+    }
+
+    IReadOnlyList<PlannedAttack> PlanBaseRound(Creature c)
     {
         CreatureRules.EnsureInit(_w, c);
         var list = new List<PlannedAttack>();
@@ -232,8 +249,12 @@ public sealed partial class CreatureCombatRules : ICombatRules
         int maxBonus = c.Overrides?.MaxBonusAttacks ?? 5;
         // A negative one takes extra attacks away (nwserver nwnx_creature_combat: -1 beside haste leaves one attack).
         extra += Math.Min(modify, maxBonus);
+        if (main == null) extra += BrawlerRules.ExtraAttacks(_w, c, cw.Count);
         if (RapidShotActive(c, main)) extra++;
         if (FlurryActive(c, main)) extra++;
+        // Request 393 (E19): the creature local int OW_EXTRA_ATTACK gives that many more attacks a round (tabletop rules), at the extra attacks' penalties.
+        if (ForkClassRules.Pnp(_w)) extra += Math.Max(0, c.Locals.Ints.GetValueOrDefault(ExtraAttackLocal));
+        extra += ForkRage.ExtraAttacks(_w, c);                              // request 401: fork_rage ExtraAttack
         bool dirty = DirtyFightingActive(c);
         if (dirty) { count = Math.Max(1, RI("DIRTY_FIGHTING_NUM_ATTACKS_PER_ROUND", 1)); extra = 0; }
         // A phase arrow takes the whole round.
@@ -249,16 +270,20 @@ public sealed partial class CreatureCombatRules : ICombatRules
         if (NaturalWeapons.Slots(_w, c, cw, Math.Clamp(extra, 0, Math.Max(5, maxBonus)), single: slowed || dirty) is { } slots) return slots;
         Item? Pick(int i) => cw.Count > 0 ? cw[i % cw.Count] : main ?? fist;
         for (int i = 0; i < count; i++) list.Add(new PlannedAttack { Weapon = Pick(i), Penalty = i * step });
+        if (cw.Count > 0 && !slowed && !dirty && !oneThrow) NaturalWeapons.Again(_w, c, list, cw[0]);   // 280
         // Extra attacks (haste, EffectModifyAttacks, flurry, rapid shot) have their own iterative penalties and come after
         // the normal ones, as in the original (nwnx_damage: a hasted fighter's third swing is its extra attack).
         list.AddRange(Enumerable.Range(0, Math.Clamp(extra, 0, Math.Max(5, maxBonus)))
             .Select(i => new PlannedAttack { Weapon = Pick(i), Extra = true, Penalty = i * step }));
         if (off != null && !dirty)
         {
-            list.Add(new PlannedAttack { Weapon = off, OffHand = true });
             // A crossbow without Rapid Reload is shot as often as CROSSBOW_ATTACKS says, in either hand.
-            if (Has(c, CombatK.FeatImprovedTwoWeaponFighting) && (!Stats(off).IsCrossbow || Has(c, CombatK.FeatRapidReload) || RI("CROSSBOW_ATTACKS", 1) > 1))
-                list.Add(new PlannedAttack { Weapon = off, OffHand = true, Penalty = Math.Max(step, 5) });
+            bool often = !Stats(off).IsCrossbow || Has(c, CombatK.FeatRapidReload) || RI("CROSSBOW_ATTACKS", 1) > 1;
+            int offCount = often && Has(c, CombatK.FeatImprovedTwoWeaponFighting) ? 2 : 1;
+            bool matched = false;
+            if (often) (offCount, matched) = ForkTwoWeapon.OffAttacks(_w, c, offCount, count);     // request 272
+            for (int i = 0; i < offCount; i++)
+                list.Add(new PlannedAttack { Weapon = off, OffHand = true, Penalty = i * (matched ? step : Math.Max(step, 5)) });
         }
         if (!slowed && !dirty && !oneThrow && !FlurryActive(c, main)) list.AddRange(NaturalWeapons.Beside(_w, this, c));
         return list;
@@ -356,8 +381,8 @@ public sealed partial class CreatureCombatRules : ICombatRules
     }
 
     /// <summary>
-    /// Whether a melee attacker flanks the target by position: a creature that threatens the target stands (or has its
-    /// designated square) on the opposite side; the attacker's own designated square counts as well.
+    /// Whether a melee attacker flanks the target by position: another creature that threatens the target stands (or has
+    /// its designated square) opposite where the attacker stands, or opposite the attacker's own designated square.
     /// </summary>
     public bool FlanksByPosition(Creature att, Creature t)
     {
@@ -366,12 +391,12 @@ public sealed partial class CreatureCombatRules : ICombatRules
         var friends = new List<ForkFlanking.Flanker>();
         foreach (var o in t.Area.Objects.OfType<Creature>())
         {
-            if (o == t || o.IsDead) continue;
-            bool threatens = o != att && combat.Threatens(o, t);
-            if (threatens) friends.Add(new(Flat(o.Position), 1, true));
-            if ((threatens || o == att) && FlankSpot(o, t, combat) is { } spot) friends.Add(new(spot, 1, true));
+            if (o == t || o == att || o.IsDead || !combat.Threatens(o, t)) continue;
+            friends.Add(new(Flat(o.Position), 1, true));
+            if (FlankSpot(o, t, combat) is { } spot) friends.Add(new(spot, 1, true));
         }
-        return ForkFlanking.Flanks(Flat(att.Position), 1, Flat(t.Position), friends);
+        return ForkFlanking.Flanks(Flat(att.Position), 1, Flat(t.Position), friends)
+            || FlankSpot(att, t, combat) is { } own && ForkFlanking.Flanks(own, 1, Flat(t.Position), friends);
     }
 
     /// <summary>

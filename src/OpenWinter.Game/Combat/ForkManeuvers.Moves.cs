@@ -40,10 +40,25 @@ public sealed partial class CombatSystem
         if (run < 10 * Foot) return "You are too close to charge.";
         // Its speed on the ground; on the wing, its flying speed.
         int speed = CreatureRules.IsFlying(c) && ForkFlight.SpeedFeet(_world, c) is > 0 and var wing ? wing : CreatureRules.LandSpeedFeet(_world, c);
-        if (run > 2 * speed * Foot) return "Your target is too far away to charge.";
+        if (run > 2 * speed * Foot && !(Sprinting(c) is > 0 and var times && run <= times * speed * Foot)) return "Your target is too far away to charge.";
         if (!LineOfSight.Between(_world, c, t)) return "You can't see your target.";
         if (!ClearWay(c, t)) return "There is no clear way to charge.";
         return null;
+    }
+
+    /// <summary>
+    /// Creature local int: its Sprint (接口 343; MM cheetah): a charge may cover this many times its speed (10), once an hour.
+    /// <see cref="SprintAtLocal"/> is the game time (seconds) of the last such charge. Tabletop rules only.
+    /// </summary>
+    public const string SprintLocal = "OW_SPRINT", SprintAtLocal = "OW_SPRINT_AT";
+    public const int SprintHour = 3600;
+
+    /// <summary>The multiple of its speed the creature's next charge may cover (0: no Sprint, not tabletop rules, or used within the hour).</summary>
+    public int Sprinting(Creature c)
+    {
+        int times = c.Locals.Ints.GetValueOrDefault(SprintLocal);
+        if (times <= 0 || !ForkClassRules.Pnp(_world)) return 0;
+        return c.Locals.Ints.TryGetValue(SprintAtLocal, out int at) && _world.GameTime < at + SprintHour ? 0 : times;
     }
 
     /// <summary>Straight to the target over open ground with nothing slowing it and nobody standing in the way (the helpless don't stop a charge).</summary>
@@ -83,13 +98,19 @@ public sealed partial class CombatSystem
     /// so against a target it could charge now.
     /// </summary>
     public bool NpcCharges(Creature c, Creature target) =>
-        !c.IsPC && c.Player == null && ForkManeuvers.On(_world) && !Charged(c) && !InGrapple(c)
+        !c.IsPC && c.Player == null && ForkManeuvers.On(_world, ForkManeuvers.Kind.Charge) && !Charged(c) && !InGrapple(c)
         && ManeuverRefusal(c, ForkManeuvers.Kind.Charge, target) == null && ChargeOf(c, target).Npc;
 
     /// <summary>A charge begins: -2 AC until the next round (more for a reckless one), and no 5-foot step.</summary>
     public void BeginCharge(Creature c, Creature? target = null)
     {
         _charges[c.Id] = _world.Time;
+        // 接口 343: a charge longer than the ordinary two-speed run-up spends the Sprint (the hour starts now).
+        if (target != null && Sprinting(c) > 0 && RunUp(c, target) > 2 * CreatureRules.LandSpeedFeet(_world, c) * Foot)
+        {
+            c.Locals.Ints[SprintAtLocal] = (int)_world.GameTime;
+            c.Locals.Touch(SprintAtLocal);
+        }
         var effects = _world.System<EffectSystem>();
         effects.RemoveWhere(c, e => e.Tag == ChargeTag);
         var k = EffectConstants.Of(_world);
@@ -127,6 +148,8 @@ public sealed partial class CombatSystem
             .Where(p => p.OpportunityTarget == GameObject.InvalidId && !(p.Weapon != null && r.Stats(p.Weapon).Ranged)).ToList();
         if (pounce == 2 && plan != null)
             plan = plan.Where(p => !p.Extra && p.Penalty == 0).GroupBy(p => p.OffHand).Select(g => g.First()).OrderBy(p => p.OffHand).ToList();
+        // The pounce's full attack includes the two rake attacks (request 340; MM "Rake").
+        if (plan != null && plan.Count > 0 && !plan.Any(p => p.Rake)) plan.AddRange(NaturalWeapons.Rake(_world, c, onlyHolding: false));
         SpendRound(c);
         BeginHostility(c, target);
         int bonus = pounce == 2 && plan is { Count: > 1 } ? 0 : 2 + charge.Attack;
@@ -152,6 +175,7 @@ public sealed partial class CombatSystem
             if (i == 0) (a.ExtraDice, a.ExtraFlat) = (charge.Dice, charge.Flat);
             a.ExtraDamage += extra;
             a.AttackNumber = i + 1;
+            a.FullAttack = true;   // a pounce is a full attack
             if (Resolve(a, 1f).Hit) hit = true;
             number++;
         }
@@ -200,6 +224,7 @@ public sealed partial class CombatSystem
         var way = Heading(c, target);
         if (mine > theirs)
         {
+            if (!MayBeMoved(target, c)) return false;
             // The one that stays where it is pushes 5 feet and no farther.
             bool follows = how?.Follow != false;
             int squares = follows ? Math.Min(1 + (mine - theirs) / 5, Math.Max(1, ForkFlight.SpeedFeet(_world, c) / 5)) : 1, pushed = 0;
@@ -281,7 +306,7 @@ public sealed class ForkMoveAction : GameAction
 
     public override ActionStatus Step(World world, GameObject owner, float dt)
     {
-        if (owner is not Creature c || !ForkManeuvers.On(world) || !CombatSystem.CanAttack(c)) return ActionStatus.Failed;
+        if (owner is not Creature c || !ForkManeuvers.On(world, Maneuver) || !CombatSystem.CanAttack(c)) return ActionStatus.Failed;
         var combat = world.System<CombatSystem>();
         var target = world.Get(Target) as Creature;
         if (!_started)

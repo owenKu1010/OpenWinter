@@ -31,14 +31,15 @@ public partial class DmCreatorWindow : UiTheme.Window
     Tree _tree = null!;
     Label _status = null!;
     Button _place = null!;
+    DmBlueprintPreview? _preview;
 
     public static DmCreatorWindow Create(ClientSession session, Interaction interaction)
     {
-        var w = Create<DmCreatorWindow>("Creator", new Vector2(400, 600));
+        var w = Create<DmCreatorWindow>("Creator", new Vector2(780, 620));
         w.Session = session;
         w.Interaction = interaction;
         w.AnchorLeft = w.AnchorRight = 1;
-        w.OffsetLeft = -420; w.OffsetRight = -20; w.OffsetTop = 70;
+        w.OffsetLeft = -800; w.OffsetRight = -20; w.OffsetTop = 70;
         return w;
     }
 
@@ -57,13 +58,32 @@ public partial class DmCreatorWindow : UiTheme.Window
         _search.FocusExited += () => ChatInputGuard(false);
         top.AddChild(_search);
 
-        _tree = new Tree { SizeFlagsVertical = SizeFlags.ExpandFill, HideRoot = true, SelectMode = Tree.SelectModeEnum.Single };
+        _tree = new Tree { SizeFlagsVertical = SizeFlags.ExpandFill, SizeFlagsHorizontal = SizeFlags.ExpandFill, HideRoot = true, SelectMode = Tree.SelectModeEnum.Single };
         _tree.AddThemeStyleboxOverride("panel", UiTheme.Frame(UiTheme.Slot, 4));
         _tree.AddThemeColorOverride("font_color", UiTheme.Text);
-        _tree.AddThemeFontSizeOverride("font_size", 14);
+        _tree.AddThemeFontSizeOverride("font_size", Palette.Scaled(14));
+        _tree.AddThemeConstantOverride("icon_max_width", Palette.Scaled(22));
         _tree.ItemSelected += OnSelected;
         _tree.ItemActivated += () => { OnSelected(); Place(); };
-        Body.AddChild(_tree);
+
+        // 分類樹在左，選中的藍圖在右邊用 3D 畫出來：城主先看清楚要放什麼，再按 Place。
+        var mid = new HBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
+        mid.AddThemeConstantOverride("separation", 8);
+        Body.AddChild(mid);
+        mid.AddChild(_tree);
+
+        var side = new VBoxContainer { CustomMinimumSize = new Vector2(320, 0) };
+        side.AddThemeConstantOverride("separation", 4);
+        mid.AddChild(side);
+        if (Session.Content is { } content)
+        {
+            _preview = DmBlueprintPreview.Make(content);
+            _preview.Visible = false;
+            side.AddChild(_preview);
+        }
+        var hint = UiTheme.Label("物品、可放置物與生物會顯示模型；其他藍圖沒有模型可看。", 12, UiTheme.Muted);
+        hint.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        side.AddChild(hint);
 
         var bottom = new HBoxContainer();
         bottom.AddThemeConstantOverride("separation", 8);
@@ -136,16 +156,20 @@ public partial class DmCreatorWindow : UiTheme.Window
             item.SetText(0, cr >= 0 ? $"{name}   (CR {cr:0.##})" : name);
             item.SetTooltipText(0, resref);
             item.SetMetadata(0, resref + "|" + name);
+            // 物品有自己的 2D 圖示（i + resref），讓分類清單一眼看得出是什麼。
+            if (Kind == "item" && Session.Content is { } content
+                && CharGen.ChargenModel.Icon(content, "i" + resref) is { } icon)
+                item.SetIcon(0, icon);
             return 1;
         }
         var cat = _tree.CreateItem(parent);
-        cat.SetText(0, name);
         cat.SetCustomColor(0, UiTheme.Title);
         cat.SetSelectable(0, false);
         int count = 0;
         foreach (var child in node.GetProperty("c").EnumerateArray()) count += Add(cat, child, q, depth + 1);
         if (count == 0) { parent.RemoveChild(cat); cat.Free(); return 0; }
-        cat.Collapsed = q.Length == 0 && depth > 0;
+        cat.SetText(0, $"{name}  ({count})");
+        cat.Collapsed = q.Length == 0 && depth > 1;
         return count;
     }
 
@@ -157,6 +181,17 @@ public partial class DmCreatorWindow : UiTheme.Window
         Selected = (Kind, parts[0], parts.Length > 1 ? parts[1] : parts[0]);
         _place.Disabled = false;
         _status.Text = $"{Selected.Value.Name} ({parts[0]})";
+
+        if (_preview == null) return;
+        if (Kind is "item" or "placeable" or "creature")
+        {
+            _preview.Visible = true;
+            _preview.Show(Kind, parts[0], Selected.Value.Name);
+        }
+        else
+        {
+            _preview.Visible = false;
+        }
     }
 
     /// <summary>Selects the first visible blueprint (captures).</summary>

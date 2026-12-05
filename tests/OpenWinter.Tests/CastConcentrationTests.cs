@@ -23,6 +23,7 @@ public class CastConcentrationTests
         {
             var source = new OpenWinter.Game.Persistence.MemorySource("authored cast timing");
             source.Set(ResKey.Of("spells", ResType.TwoDA), System.Text.Encoding.UTF8.GetBytes(spells));
+            SparseRows.Densify(source);
             world.Resources.AddFirst(source);
         }
         var area = new Area { ResRef = "concentration", Width = 4, Height = 4 };

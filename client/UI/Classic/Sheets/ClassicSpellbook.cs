@@ -68,7 +68,7 @@ public sealed class SpellbookModel
     /// <summary>Casts a held stolen spell (by its sub of the cast-stolen-spell feat), aimed as the spell is.</summary>
     public void CastStolen(int sub, int spell)
     {
-        Ctx.Casting.CastStolen(StolenFeat, sub, spell);
+        Ctx.Casting.CastByFeat(StolenFeat, sub, spell);
         Ctx.Hud.GetTree().CreateTimer(2.5).Timeout += Request;
     }
 
@@ -89,6 +89,13 @@ public sealed class SpellbookModel
     public void Cast(int spell, int classId, int meta = 0, bool spontaneous = false)
     {
         Ctx.Casting.Cast(spell, classId, meta, spontaneous);
+        Ctx.Hud.GetTree().CreateTimer(2.5).Timeout += Request;
+    }
+
+    /// <summary>Manifests a PRC8 psionic power with its feat.</summary>
+    public void CastPower(int feat, int sub, int spell)
+    {
+        Ctx.Casting.CastByFeat(feat, sub, spell);
         Ctx.Hud.GetTree().CreateTimer(2.5).Timeout += Request;
     }
 
@@ -231,7 +238,16 @@ public partial class ClassicSpellbookWindow : ClassicWindow
             _title.Text = a.Tlk(2295);
             return;
         }
-        _title.Text = $"{NwnText.Strip(SpellbookModel.S(cls, "name"))} {a.Tlk(2295)}";
+        bool prc = cls.TryGetProperty("prcPsi", out var psi) && psi.ValueKind == JsonValueKind.Object;
+        bool psionics = prc || cls.TryGetProperty("psionic", out var own) && own.ValueKind == JsonValueKind.Object;
+        // Invocations, utterances, mysteries: the book of the system, by its own name.
+        string knownKind = SpellbookModel.S(cls, "knownKind");
+        string bookName = knownKind switch
+        {
+            "invocation" => UiLanguage.T("Invocations"), "utterance" => UiLanguage.T("Utterances"), "mystery" => UiLanguage.T("Mysteries"),
+            _ => psionics ? UiLanguage.T("Psionics") : a.Tlk(2295),
+        };
+        _title.Text = $"{NwnText.Strip(SpellbookModel.S(cls, "name"))} {bookName}";
         for (int i = 0; i < classes.Count; i++)
         {
             int index = i;
@@ -255,6 +271,32 @@ public partial class ClassicSpellbookWindow : ClassicWindow
         var head = new TreeRow { Assets = a, Arrow = _expanded ? 1 : -1, Icon = a.Texture(SpellbookModel.LevelIcon(Model.Level)), Text = a.Tlk(66744), Position = Vector2.Zero, Size = new Vector2(331, Row + 1) };
         head.Clicked = () => { _expanded = !_expanded; Fill(); };
         float y = FillArm(0);
+        if (prc)
+        {
+            // Focus, augmentation and the other settings of PRC8's psionics are on the book's psionic page.
+            var settings = new TreeRow
+            {
+                Assets = a, Arrow = 0, Icon = a.Texture(SpellbookModel.S(cls, "icon")), Position = new Vector2(0, y), Size = new Vector2(331, Row + 1),
+                Text = UiLanguage.F("Focus and augmentation… ({0}/{1} PP)", SpellbookModel.I(psi, "points"), SpellbookModel.I(psi, "maxPoints")),
+            };
+            settings.Clicked = () => Ctx.Spellbook.ShowClass(classId);
+            _list.Content.AddChild(settings);
+            y += Row;
+        }
+        else if (knownKind.Length > 0)
+        {
+            // The blast, the switches and what is still owed are cards of the book's page for the class.
+            int owed = cls.TryGetProperty("knownLearn", out var learn) && learn.ValueKind == JsonValueKind.Object ? SpellbookModel.I(learn, "count") : 0;
+            int path = SpellbookModel.I(cls, "pathBonus");
+            var settings = new TreeRow
+            {
+                Assets = a, Arrow = 0, Icon = a.Texture(SpellbookModel.S(cls, "icon")), Position = new Vector2(0, y), Size = new Vector2(331, Row + 1),
+                Text = owed + path > 0 ? UiLanguage.F("Switches and choices… ({0} still to learn)", owed + path) : UiLanguage.T("Switches and choices…"),
+            };
+            settings.Clicked = () => Ctx.Spellbook.ShowClass(classId);
+            _list.Content.AddChild(settings);
+            y += Row;
+        }
         head.Position = new Vector2(0, y);
         _list.Content.AddChild(head);
         y += Row;
@@ -266,6 +308,10 @@ public partial class ClassicSpellbookWindow : ClassicWindow
                 : current.GetProperty("spells").EnumerateArray().Select(s => SpellbookModel.I(s, "spell")).ToList();
             int left = SpellbookModel.I(current, "left");
             var slots = current.GetProperty("slots").EnumerateArray().ToList();
+            var powers = prc || knownKind.Length > 0 ? current.GetProperty("spells").EnumerateArray()
+                .Where(s => prc || SpellbookModel.I(s, "psiFeat") > 0)
+                .GroupBy(s => SpellbookModel.I(s, "spell")).Select(g => g.First())
+                .ToDictionary(s => SpellbookModel.I(s, "spell"), s => (Feat: SpellbookModel.I(s, "psiFeat"), Sub: SpellbookModel.I(s, "psiSub"))) : null;
             foreach (var spell in spells.Distinct().OrderBy(s => Model.Info.GetValueOrDefault(s).Name))
             {
                 var info = Model.Info.GetValueOrDefault(spell);
@@ -274,7 +320,7 @@ public partial class ClassicSpellbookWindow : ClassicWindow
                 {
                     Assets = a, Arrow = 0, Icon = a.Texture(info.Icon), Text = info.Name ?? $"Spell {spell}", Position = new Vector2(0, y), Size = new Vector2(331, Row + 1),
                     Drag = new Godot.Collections.Dictionary { ["kind"] = "spell", ["spell"] = spell, ["class"] = classId, ["arg"] = Model.ArmArg },
-                    Dim = !memorizes && left <= 0,
+                    Dim = !memorizes && left <= 0 && knownKind.Length == 0,   // invocations and the like are not spent from slots
                 };
                 row.Clicked = () =>
                 {
@@ -286,6 +332,13 @@ public partial class ClassicSpellbookWindow : ClassicWindow
                     else Model.Cast(sp, classId);
                 };
                 row.RightClicked = () => Ctx.Spellbook.AddToQuickbar?.Invoke(sp, classId);
+                if (powers != null && powers.TryGetValue(sp, out var by))
+                {
+                    row.Dim = false;
+                    row.Drag = new Godot.Collections.Dictionary { ["kind"] = "feat", ["id"] = by.Feat, ["feat"] = by.Feat, ["sub"] = by.Sub };
+                    row.Clicked = () => Model.CastPower(by.Feat, by.Sub, sp);
+                    row.RightClicked = () => Ctx.Spellbook.AddSlotToQuickbar?.Invoke(new BarSlot { Kind = "feat", Id = by.Feat, Sub = by.Sub });
+                }
                 _list.Content.AddChild(row);
                 y += Row;
             }

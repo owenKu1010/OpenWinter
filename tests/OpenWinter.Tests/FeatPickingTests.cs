@@ -29,6 +29,17 @@ public class FeatPickingTests
     public void Fits(int feat, int[] chosen, int general, int bonus, bool expected) =>
         Assert.Equal(expected, FeatPicking.Fits(feat, chosen, General, Bonus, general, bonus));
 
+    // A group of one pick (fork_pick): 31 and 32 only through it, 2 also a general feat.
+    [Theory]
+    [InlineData(31, new int[0], 0, 0, true)]
+    [InlineData(32, new[] { 31 }, 1, 1, false)]      // the group's pick is used
+    [InlineData(2, new[] { 31 }, 1, 0, true)]        // takes the general slot
+    [InlineData(31, new[] { 2 }, 1, 0, true)]        // the general feat moves out of the group
+    [InlineData(11, new[] { 31 }, 0, 1, true)]
+    [InlineData(1, new[] { 31 }, 0, 1, false)]
+    public void FitsWithAGroup(int feat, int[] chosen, int general, int bonus, bool expected) =>
+        Assert.Equal(expected, FeatPicking.Fits(feat, chosen, General, Bonus, general, bonus, [(1, new[] { 2, 31, 32 })]));
+
     [Theory]
     [InlineData("Power Attack", "1", "combat")]
     [InlineData("Dodge", "3", "defense")]

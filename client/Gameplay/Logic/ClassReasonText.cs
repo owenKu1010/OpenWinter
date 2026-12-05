@@ -12,6 +12,9 @@ public static class ClassReasonText
     static readonly (Regex Pattern, string Chinese)[] Table =
     [
         R(@"^That class does not exist\.$", "该职业不存在。"),
+        R(@"^Not in the version of its system this game plays\.$", "本局所选的系统版本没有这个职业。"),
+        R(@"^the character's levels are in the new version of (.+); this game plays PRC8's\.$", "角色的等级是用新版「{0}」升的，本局用 PRC8 版，不能再升这套系统的职业。"),
+        R(@"^the character's levels are in PRC8's version of (.+); this game plays the new one\.$", "角色的等级是用 PRC8 版「{0}」升的，本局用新版，不能再升这套系统的职业。"),
         R(@"^(.+) is not available to players\.$", "玩家不能选择{0}。"),
         R(@"^The maximum level has been reached\.$", "已达到最高等级。"),
         R(@"^(.+) is a prestige class and cannot be taken at first level\.$", "{0}是进阶职业，1 级时不能选择。"),
@@ -64,6 +67,7 @@ public static class ClassReasonText
         R(@"^Requires the patron deity: (.+)\.$", "需要守护神：{0}"),
         R(@"^Requires one of: (.+)\.$", "需要以下任一项：{0}"),
         R(@"^Requires (\d+) of: (.+)\.$", "需要以下其中 {0} 项：{1}"),
+        R(@"^Expanded Knowledge gives (\d+) of these powers: only they may come from another list, and they must be below your highest power level\.$", "其中 {0} 个名额来自扩展知识：只有它们能选别的清单的异能，而且位阶要低于你能展现的最高位阶"),
     ];
 
     static (Regex, string) R(string pattern, string chinese) => (new Regex(pattern, RegexOptions.CultureInvariant), chinese);

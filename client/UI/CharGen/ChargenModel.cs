@@ -27,7 +27,16 @@ public sealed class ChargenModel
     public int AbilityMin = 8, AbilityMax = 18, PrimaryMin = 8;
     public int[] Cost = Array.Empty<int>();
     public bool CustomPortraits, Recommended, PnpFamiliarsDefault;
+    /// <summary>The 2da the companions come from (fork_companion under the PnP rules when the module has it).</summary>
+    public string CompanionTable = "hen_companion";
     public int Wings, Tails;
+    /// <summary>
+    /// Templates a character may be created with (request 332 point 1): the inherited ones (Kind 1) of fork_template.2da,
+    /// with what each gives, its level adjustment and the races that may take it. Empty unless the tabletop template
+    /// rules are played — under the classic rules the list is PRC8's own templates.2da (label is the row number, PrcLabel its name there).
+    /// </summary>
+    public sealed record TemplateEntry(string Label, string Name, string Description, int LA, string[] Races, string[] Excludes, string[] Align, string ForceAlign, string PrcLabel = "");
+    public readonly List<TemplateEntry> Templates = new();
     readonly JsonDocument _doc;
 
     ChargenModel(JsonDocument doc) { _doc = doc; }
@@ -85,6 +94,7 @@ public sealed class ChargenModel
         Fill("packages", m.Packages); Fill("domains", m.Domains); Fill("schools", m.Schools); Fill("familiars", m.Familiars);
         Fill("pnpFamiliars", m.PnpFamiliars);
         Fill("companions", m.Companions); Fill("phenotypes", m.Phenotypes); Fill("soundsets", m.SoundSets); Fill("masterfeats", m.MasterFeats);
+        if (S(root, "companionTable") is { Length: > 0 } companionTable) m.CompanionTable = companionTable;
         m.PnpFamiliarsDefault = root.TryGetProperty("pnpFamiliarsDefault", out var pfd) && pfd.ValueKind == JsonValueKind.True;
         foreach (var a in root.GetProperty("alignments").EnumerateArray())
             m.Alignments.Add((a.GetProperty("lawChaos").GetInt32(), a.GetProperty("goodEvil").GetInt32(), S(a, "name")));
@@ -97,6 +107,12 @@ public sealed class ChargenModel
         m.Recommended = !root.TryGetProperty("recommended", out var rec) || rec.ValueKind == JsonValueKind.True;
         m.Wings = root.TryGetProperty("wings", out var wv) ? wv.GetInt32() : 0;
         m.Tails = root.TryGetProperty("tails", out var tv) ? tv.GetInt32() : 0;
+        if (root.TryGetProperty("templates", out var tpl) && tpl.ValueKind == JsonValueKind.Array)
+            foreach (var t in tpl.EnumerateArray())
+                m.Templates.Add(new TemplateEntry(
+                    S(t, "label"), S(t, "name"), S(t, "description"),
+                    t.TryGetProperty("la", out var la) && la.ValueKind == JsonValueKind.Number ? la.GetInt32() : 0,
+                    Strs(t, "races"), Strs(t, "excludes"), Strs(t, "align"), S(t, "forceAlign"), S(t, "prcLabel")));
         return m;
     }
 
@@ -105,6 +121,12 @@ public sealed class ChargenModel
 
     /// <summary>A string field with NWN colour tokens removed.</summary>
     static string S(JsonElement e, string name) => e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? Kit.NwnText.Strip(v.GetString() ?? "") : "";
+
+    /// <summary>A string array field of a chargen entry (the server's ";" lists arrive split).</summary>
+    static string[] Strs(JsonElement e, string name) =>
+        e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Array
+            ? v.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.String).Select(x => x.GetString() ?? "").ToArray()
+            : Array.Empty<string>();
 
     /// <summary>Point-buy cost of a score (the server's table).</summary>
     public int CostOf(int score) => score <= AbilityMin ? 0 : Cost[Math.Min(score - AbilityMin, Cost.Length - 1)];
@@ -123,6 +145,15 @@ public sealed class ChargenModel
     static readonly System.Runtime.CompilerServices.ConditionalWeakTable<ClientContent, Dictionary<string, Texture2D?>> Cache = new();
 
     static Dictionary<string, Texture2D?> CacheFor(ClientContent content) => Cache.GetValue(content, _ => new Dictionary<string, Texture2D?>());
+
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<ClientContent, IReadOnlyList<string>> CustomCache = new();
+
+    /// <summary>
+    /// Portraits from the user's portraits folder and the subscribed Workshop items' portraits folders (not
+    /// portraits.2da rows), as resrefs; read once per content.
+    /// </summary>
+    public static IReadOnlyList<string> CustomPortraitFiles(ClientContent? content) =>
+        content == null ? [] : CustomCache.GetValue(content, c => OpenWinter.Aurora.Resources.CustomPortraits.List(c.Resources.Paths));
 
     /// <summary>
     /// A portrait texture (size letter h/l/m/s/t) cropped to the picture (portraits fill the top 100 of
@@ -227,11 +258,20 @@ public sealed class LevelPlanView
     public List<(string Code, string Message)> Errors = new();
     public int Class = -1, NewLevel, NewClassLevel, HitDie;
     public bool AbilityIncrease, PickDomains, PickSchool, PickFamiliar, PickCompanion;
+    public int CompanionLevel;
     /// <summary>How many schools the chosen specialist must give up.</summary>
     public int BarredSchools;
     /// <summary>A new character's languages: how many to choose, its own ones, and the choice.</summary>
     public int LanguageSlots;
     public List<(int Id, string Name)> OwnLanguages = new(), LanguageChoices = new();
+    /// <summary>The choices the screen folds away (rarer tongues).</summary>
+    public HashSet<int> MinorLanguages = new();
+    /// <summary>The choices shown outright and those under the fold; with no main one among them, all are shown.</summary>
+    public (List<(int Id, string Name)> Main, List<(int Id, string Name)> Other) LanguageGroups()
+    {
+        var main = LanguageChoices.Where(l => !MinorLanguages.Contains(l.Id)).ToList();
+        return main.Count == 0 ? (LanguageChoices, new()) : (main, LanguageChoices.Where(l => MinorLanguages.Contains(l.Id)).ToList());
+    }
     public int SkillAvailable, SkillCarried, SkillGained, SkillSpent, SkillLeft;
     public List<(int Id, int Cost, int Max, int Current, bool ClassSkill)> Skills = new();
 
@@ -240,15 +280,22 @@ public sealed class LevelPlanView
         SkillAvailable - picks.Sum(k => k.Value * (Skills.Any(s => s.Id == k.Key) ? Skills.First(s => s.Id == k.Key).Cost : 2));
 
     public int GeneralSlots, BonusSlots;
+    /// <summary>Groups of picks of their own beside those (fork_pick): the name, the number and what can be taken.</summary>
+    public List<(string Name, int Slots, IReadOnlyCollection<int> Choices)> PickGroups = new();
+    /// <summary>Every feat pick of the level.</summary>
+    public int FeatSlots => GeneralSlots + BonusSlots + PickGroups.Sum(g => g.Slots);
+    /// <summary>The names of the groups that offer a feat ("" for none).</summary>
+    public string GroupsOf(int feat) => string.Join(" / ", PickGroups.Where(g => g.Choices.Contains(feat)).Select(g => g.Name));
     public List<int> Granted = new(), GeneralChoices = new(), BonusChoices = new();
     /// <summary>名额和职业都允许、但前置条件没满足的专长（置灰显示），附原因。</summary>
     public List<(int Feat, bool Bonus, string Why)> LockedChoices = new();
     /// <summary>Whether a feat still fits the general and bonus slots left beside the chosen ones.</summary>
     public bool FeatFits(int feat, IReadOnlyCollection<int> chosen) =>
-        OpenWinter.Client.Gameplay.FeatPicking.Fits(feat, chosen, GeneralChoices, BonusChoices, GeneralSlots, BonusSlots);
+        OpenWinter.Client.Gameplay.FeatPicking.Fits(feat, chosen, GeneralChoices, BonusChoices, GeneralSlots, BonusSlots,
+            PickGroups.Select(g => (g.Slots, g.Choices)).ToList());
 
     /// <summary>The feats that can be taken now: offered at this level, not chosen yet, and with a slot of their kind left.</summary>
-    public IEnumerable<int> FeatOptions(IReadOnlyCollection<int> chosen) => GeneralChoices.Union(BonusChoices).Where(f => FeatFits(f, chosen));
+    public IEnumerable<int> FeatOptions(IReadOnlyCollection<int> chosen) => GeneralChoices.Union(BonusChoices).Union(PickGroups.SelectMany(g => g.Choices)).Where(f => FeatFits(f, chosen));
 
     public List<SpellPickView> Spells = new();
     /// <summary>武术（ToB）：这一级的招式/架势名额，0 表示不是招式职业。</summary>
@@ -284,6 +331,8 @@ public sealed class LevelPlanView
         public int Class, AnyLevel, MaxLevel;
         /// <summary>任选的是「高阶学习」（战法师、魅惑师、恐惧死灵师），不是法术书。</summary>
         public bool AdvancedLearning;
+        /// <summary>PRC8 的祈唤（invocation，按等阶分）、真名（utterance，键是词典 1–3）、暗影奥秘（mystery）；法术与异能为空。</summary>
+        public string Kind = "";
         public Dictionary<int, int> PerLevel = new();
         public Dictionary<int, List<int>> Choices = new(), Granted = new();
         public bool Needed => AnyLevel > 0 || PerLevel.Values.Any(v => v > 0) || Granted.Count > 0;
@@ -300,7 +349,23 @@ public sealed class LevelPlanView
 
     public bool HasLanguages => LanguageSlots > 0;
     public bool HasSpells => Spells.Any(s => s.Needed) || CanSwapSpells;
-    public bool HasOptions => PickDomains || PickSchool || PickFamiliar || PickCompanion || PickCastAdvance;
+    /// <summary>One class variant, alternate class feature or substitution level the level can take (the server's fork_variant offer).</summary>
+    public sealed record VariantView(string Label, string Name, string Desc, string Kind, int Level, int Result,
+        List<(string Slot, string Name)> Replaces, List<string> Excludes, string Restore = "", string Source = "")
+    {
+        public bool SubLevel => Kind == "SUBLEVEL";
+        /// <summary>How much of the book is played (request 417): 0 all of it, 1 part, 2 only the marker feat, 3 not said.</summary>
+        public int RestoreRank => Restore switch { "FULL" => 0, "PART" => 1, "NONE" => 2, _ => 3 };
+        /// <summary>The server held it back because of something taken earlier (ForkVariants.Conflict).</summary>
+        public bool Blocked => Result != 1;
+        /// <summary>The feature both want (or the variant that names the other), null when the two stack.</summary>
+        public string? ClashWith(VariantView b) =>
+            Replaces.FirstOrDefault(x => b.Replaces.Any(y => y.Slot.Equals(x.Slot, StringComparison.OrdinalIgnoreCase))) is { Slot: not null } shared && shared.Slot.Length > 0 ? shared.Name
+            : Excludes.Contains(b.Label, StringComparer.OrdinalIgnoreCase) || b.Excludes.Contains(Label, StringComparer.OrdinalIgnoreCase) ? b.Name
+            : SubLevel && b.SubLevel ? b.Name : null;
+    }
+    public List<VariantView> Variants = new();
+    public bool HasOptions => PickDomains || PickSchool || PickFamiliar || PickCompanion || PickCastAdvance || Variants.Count > 0;
     public IEnumerable<string> ErrorsFor(params string[] codes) => Errors.Where(e => codes.Contains(e.Code)).Select(e => e.Message);
 
     /// <summary>A plan's castAdvance / castAdvanceDivine ({choices, chosen}, absent when the level raises none): fills the choices, returns the chosen.</summary>
@@ -328,12 +393,32 @@ public sealed class LevelPlanView
             PickFamiliar = p.GetProperty("pickFamiliar").GetBoolean(),
             PickCompanion = p.GetProperty("pickCompanion").GetBoolean(),
         };
+        if (p.TryGetProperty("companionLevel", out var companionLevel)) v.CompanionLevel = companionLevel.GetInt32();
         if (p.TryGetProperty("languages", out var tongues) && tongues.ValueKind == JsonValueKind.Object)
         {
             v.LanguageSlots = tongues.GetProperty("slots").GetInt32();
             foreach (var (list, name) in new[] { (v.OwnLanguages, "own"), (v.LanguageChoices, "choices") })
-                foreach (var l in tongues.GetProperty(name).EnumerateArray()) list.Add((l.GetProperty("id").GetInt32(), l.GetProperty("name").GetString() ?? ""));
+                foreach (var l in tongues.GetProperty(name).EnumerateArray())
+                {
+                    string text = l.GetProperty("name").GetString() ?? "";
+                    if (l.TryGetProperty("common", out var common) && common.ValueKind == JsonValueKind.True) text = UiLanguage.F("{0} (everyone uses it)", text);
+                    if (l.TryGetProperty("minor", out var minor) && minor.ValueKind == JsonValueKind.True) v.MinorLanguages.Add(l.GetProperty("id").GetInt32());
+                    list.Add((l.GetProperty("id").GetInt32(), text));
+                }
         }
+        if (p.TryGetProperty("variants", out var vars) && vars.ValueKind == JsonValueKind.Array)
+            foreach (var x in vars.EnumerateArray())
+            {
+                string S(string n) => x.TryGetProperty(n, out var e) && e.ValueKind == JsonValueKind.String ? e.GetString() ?? "" : "";
+                var reps = new List<(string, string)>();
+                if (x.TryGetProperty("replaces", out var rl) && rl.ValueKind == JsonValueKind.Array)
+                    foreach (var r in rl.EnumerateArray()) reps.Add((r.GetProperty("slot").GetString() ?? "", r.GetProperty("name").GetString() ?? ""));
+                var exc = new List<string>();
+                if (x.TryGetProperty("excludes", out var xl) && xl.ValueKind == JsonValueKind.Array)
+                    foreach (var r in xl.EnumerateArray()) exc.Add(r.GetString() ?? "");
+                v.Variants.Add(new VariantView(S("label"), S("name"), S("desc"), S("kind"), x.TryGetProperty("level", out var lv) ? lv.GetInt32() : 0,
+                    x.TryGetProperty("result", out var rs) ? rs.GetInt32() : 1, reps, exc, S("restore").ToUpperInvariant(), S("source")));
+            }
         v.CastAdvanceChosen = CastAdvance(p, "castAdvance", v.CastAdvanceChoices);
         v.CastAdvanceDivineChosen = CastAdvance(p, "castAdvanceDivine", v.CastAdvanceDivineChoices);
         foreach (var e in p.GetProperty("errors").EnumerateArray()) v.Errors.Add((e.GetProperty("code").GetString() ?? "", e.GetProperty("message").GetString() ?? ""));
@@ -351,6 +436,9 @@ public sealed class LevelPlanView
         v.Granted = Ints(f.GetProperty("granted"));
         v.GeneralChoices = Ints(f.GetProperty("generalChoices"));
         v.BonusChoices = Ints(f.GetProperty("bonusChoices"));
+        if (f.TryGetProperty("groups", out var gr) && gr.ValueKind == JsonValueKind.Array)
+            foreach (var g in gr.EnumerateArray())
+                v.PickGroups.Add((g.GetProperty("name").GetString() ?? "", g.GetProperty("slots").GetInt32(), Ints(g.GetProperty("choices"))));
         if (f.TryGetProperty("lockedChoices", out var lk) && lk.ValueKind == JsonValueKind.Array)
             foreach (var l in lk.EnumerateArray())
                 v.LockedChoices.Add((l.GetProperty("feat").GetInt32(), l.GetProperty("bonus").GetBoolean(), l.GetProperty("why").GetString() ?? ""));
@@ -388,6 +476,7 @@ public sealed class LevelPlanView
         {
             var pick = new SpellPickView { Class = s.GetProperty("class").GetInt32(), AnyLevel = s.GetProperty("anyLevel").GetInt32(), MaxLevel = s.GetProperty("maxLevel").GetInt32() };
             pick.AdvancedLearning = s.TryGetProperty("advanced", out var adv) && adv.ValueKind == JsonValueKind.True;
+            pick.Kind = s.TryGetProperty("kind", out var kind) && kind.ValueKind == JsonValueKind.String ? kind.GetString() ?? "" : "";
             foreach (var kv in s.GetProperty("perLevel").EnumerateObject()) pick.PerLevel[int.Parse(kv.Name)] = kv.Value.GetInt32();
             foreach (var kv in s.GetProperty("choices").EnumerateObject()) pick.Choices[int.Parse(kv.Name)] = Ints(kv.Value);
             foreach (var kv in s.GetProperty("granted").EnumerateObject()) pick.Granted[int.Parse(kv.Name)] = Ints(kv.Value);

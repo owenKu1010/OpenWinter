@@ -43,7 +43,7 @@ public class ForkStackTests
         var feat = new StringBuilder("    LABEL SPELLID\n");
         feat.Append($"{Companion} AnimalCompanion 317\n{WildShape} WildShape 401\n{WildShape2} WildShape2 401\n{WildShape3} WildShape3 401\n{IgnoreAsf} IgnoreAsf ****\n{Plain} Plain ****\n{Scry} ScryFamiliar 401\n");
         Set("feat", feat.ToString());
-        Set("parts_chest", "    ACBONUS\n0   0\n1   1\n2   2\n3   3\n4   4\n5   5\n");
+        Set("parts_chest", "    ACBONUS\n0   0\n1   1\n2   2\n3   3\n4   4\n5   5\n" + string.Concat(Enumerable.Range(6, 39).Select(i => $"{i}   {(i is 22 or 29 or 43 or 44 ? 3 : 0)}\n")));
         Set("armor", "    ARCANEFAILURE%\n0   0\n1   5\n2   10\n3   20\n4   20\n5   30\n");
         if (tables)
         {
@@ -58,6 +58,7 @@ public class ForkStackTests
             Set(ForkStack.FailureTable, $"    Feat MaxAC Metal\n0   {IgnoreAsf} 5 0\n");
         }
         Set("spells", "    Label HostileSetting ImpactScript Range\n0   Bless 0 **** T\n1   Hold 1 **** T\n2   Ray 1 **** S\n");
+        SparseRows.Densify(src);
         rm.Add(src);
         var w = new World(rm);
         if (classic) w.Module.Locals.Ints[SkillSystem.ClassicRulesVariable] = 1;
@@ -105,6 +106,8 @@ public class ForkStackTests
         c.Equipment.Remove(EquipSlot.Chest);
         ForkStack.Unequipped(w, c, armour, EquipSlot.Chest);
         Assert.Equal(!classic, ForkStack.ArmourForbidden(w, c));
+        Assert.Equal(classic ? 0 : 24, ForkStack.LingerHours(w, c));
+        Assert.Equal(classic, ForkStack.BlockedMessage(w, c) == ForkStack.ArmourMessage);   // taken off: the message says hours, not "in metal armor"
         w.Clock.AddHours(23);
         Assert.Equal(!classic, ForkStack.ArmourForbidden(w, c));
         w.Clock.AddHours(1);
@@ -114,6 +117,40 @@ public class ForkStackTests
         c.Equipment.Remove(EquipSlot.Chest);
         ForkStack.Unequipped(w, c, hide, EquipSlot.Chest);
         Assert.False(ForkStack.ArmourForbidden(w, c));
+    }
+
+    /// <summary>PHB p.35: padded, leather and hide armour carry no studs; studded leather (the same bonus as hide) and chain shirts do.</summary>
+    [Theory]
+    [InlineData(1, false)]    // padded
+    [InlineData(2, false)]    // leather
+    [InlineData(43, false)]   // hide armour
+    [InlineData(44, false)]
+    [InlineData(22, true)]    // studded leather
+    [InlineData(29, true)]
+    [InlineData(4, true)]     // chain shirt
+    public void ArmourIsMetalByItsModelNotByItsBonusAlone(int torso, bool metal)
+    {
+        var w = Make();
+        var c = Make(w, (Druid, 3), (Wizard, 3), (Hierophant, 4));
+        Wear(c, torso);
+        Assert.Equal(metal, ForkStack.ArmourForbidden(w, c));
+        Wear(c, torso, metal ? -1 : 1);   // the item's own word wins either way
+        Assert.Equal(!metal, ForkStack.ArmourForbidden(w, c));
+    }
+
+    /// <summary>The options' switch for the druid's armour vows: off, metal armour and the 24 hours after hold nothing back.</summary>
+    [Fact]
+    public void TheDruidArmourSwitchLeavesTheVowsOut()
+    {
+        var w = Make();
+        var c = Make(w, (Druid, 3), (Wizard, 3), (Hierophant, 4));
+        Wear(c, 5);
+        Assert.True(ForkStack.ArmourForbidden(w, c));
+        var (off, off2) = World.PnpWith(w.PnpOff, w.PnpOff2, PnpRule.DruidArmour, leftOut: true);
+        w.PnpOffChoice = off;
+        w.PnpOff2Choice = off2;
+        Assert.False(ForkStack.ArmourForbidden(w, c));
+        Assert.False(ForkStack.ArmourStopsSpells(w, c, Druid));
     }
 
     /// <summary>The druid's own row: only druid spells and druid feats, and the hierophant row is not needed for it.</summary>
@@ -207,7 +244,8 @@ public class ForkStackTests
 
     [Theory]
     [InlineData(2, 0, 0)]        // leather: ignored
-    [InlineData(3, 0, 0)]        // hide: ignored
+    [InlineData(43, 0, 0)]       // hide: ignored
+    [InlineData(22, 0, 20)]      // studded leather has metal studs
     [InlineData(4, 0, 20)]       // chain shirt and heavier count as metal
     [InlineData(2, 1, 10)]       // an item marked as metal
     [InlineData(4, -1, 0)]       // a medium armour marked as not metal (dragonhide)
@@ -228,7 +266,7 @@ public class ForkStackTests
         var w = Make();
         var c = Make(w, (Druid, 5), (Wizard, 3), (Hierophant, 1));
         c.Feats.Add(WildShape);
-        Wear(c, 3);
+        Wear(c, 43);
         Assert.False(ForkStack.ArmourForbidden(w, c));
         Assert.False(ForkStack.ArmourForbids(w, c, WildShape));
         Wear(c, 5);
@@ -528,6 +566,7 @@ public class ForkStackTests
         w.EnableScripts();
         var src = new MemorySource("stack rows");
         src.Set(ResKey.Of(ForkStack.Table, ResType.TwoDA), Encoding.UTF8.GetBytes($"2DA V2.0\n\n    Class What Base Match\n0   {Druid} DRUIDARMOR {Druid} ****\n"));
+        SparseRows.Densify(src);
         w.Resources.Add(src);
         if (classic) w.Module.Locals.Ints[SkillSystem.ClassicRulesVariable] = 1;
         var pc = session.Creature!;

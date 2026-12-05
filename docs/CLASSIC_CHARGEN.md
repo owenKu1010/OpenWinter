@@ -102,6 +102,9 @@ single player is paused ("PAUSED" / "UNPAUSED" in red in the chat; the server ke
 
 ## Server rules (measured on nwserver)
 
+- **LevelUpHenchman and experience**: a creature that is not a player needs none, levels up to 40 and keeps the
+  experience it has (parity suite `henchman_xp`). Fork: past 40 it needs the experience, so a script that levels
+  until the call fails still stops. A player character needs the experience (not measured on nwserver).
 - **cls_pres SAVE rows** (EE): ReqParam1 1 / 2 / 3 is Fortitude / Reflex / Will, compared with the class save plus
   the feats' save bonuses (Great Fortitude counts; Constitution and EffectSavingThrowIncrease don't); other save
   types are met; **ALIGN rows block nothing** (parity suite `prog_prereq`). VAR rows bar NPCs' LevelUpHenchman too.

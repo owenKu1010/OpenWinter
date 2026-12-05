@@ -35,6 +35,7 @@ public class SpellSlotBonusTests
         // 3 级法师：0 环 3 个、1 环 2 个、2 环 1 个
         src.Set(ResKey.Of("cls_spgn_wiz", ResType.TwoDA), Encoding.UTF8.GetBytes("2DA V2.0\n\n    SpellLevel0 SpellLevel1 SpellLevel2 SpellLevel3\n0   3 1 0 0\n1   3 2 0 0\n2   3 2 1 0\n"));
         src.Set(ResKey.Of("spells", ResType.TwoDA), Encoding.UTF8.GetBytes("2DA V2.0\n\n    Label Name Innate School Wiz_Sorc\n0   **** **** 0 **** ****\n"));
+        SparseRows.Densify(src);
         rm.Add(src);
         return new World(rm);
     }

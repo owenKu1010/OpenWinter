@@ -98,6 +98,8 @@ public partial class DialogPanel : Control
         Resized += Layout;
         Layout();
         Visible = false;
+        ListenForRites();
+        ListenForRiteChoices();
     }
 
     Control BuildPortrait()
@@ -144,7 +146,7 @@ public partial class DialogPanel : Control
         l.AddThemeFontOverride("normal_font", Fonts.Reading);
         l.AddThemeFontOverride("italics_font", Fonts.ReadingItalic);
         l.AddThemeFontOverride("bold_font", Fonts.ReadingBold);
-        foreach (var f in new[] { "normal_font_size", "italics_font_size", "bold_font_size" }) l.AddThemeFontSizeOverride(f, size);
+        foreach (var f in new[] { "normal_font_size", "italics_font_size", "bold_font_size" }) l.AddThemeFontSizeOverride(f, Palette.Scaled(size));
     }
 
     void Layout()
@@ -161,6 +163,7 @@ public partial class DialogPanel : Control
     /// <summary>Darkens the bottom of the screen from a little above the conversation, and the top edge slightly.</summary>
     void DrawScrim()
     {
+        if (DrawRiteScrim()) return;
         var s = _scrim.Size;
         float top = Math.Clamp(_content.Position.Y - 120, 0, s.Y);
         var ink = new Color(0.015f, 0.016f, 0.024f);
@@ -180,6 +183,8 @@ public partial class DialogPanel : Control
         if (m.Ended) { EndConversation(); return; }
         bool opening = !Visible;
         Visible = true;
+        if (InRite) { ShowRite(m, opening); return; }
+        HideRite();
         _speaker.Text = m.SpeakerName.Length > 0 ? m.SpeakerName : "—";
         SetPortrait(m);
         _text.Text = Markup(ChatPhrases.Dialog(m.Text, UiLanguage.T));
@@ -212,6 +217,8 @@ public partial class DialogPanel : Control
         _revealing = false;
         Visible = false;
         _speakerId = 0;
+        _riteKind = _riteTitle = "";
+        HideRite();
     }
 
     void FinishReveal()
@@ -284,12 +291,12 @@ public partial class DialogPanel : Control
     }
 
     /// <summary>The middle of reply <paramref name="i"/> on screen, if shown (scripted captures).</summary>
-    public Vector2? ReplyPosition(int i) => _replies.GetChildOrNull<Control>(i) is { } c ? c.GetGlobalRect().GetCenter() : null;
+    public Vector2? ReplyPosition(int i) => (_rite is { Visible: true } ? _riteGrid.GetChildOrNull<Control>(i) : _replies.GetChildOrNull<Control>(i)) is { } c ? c.GetGlobalRect().GetCenter() : null;
 
     void Choose(int i)
     {
         if (_replies.GetChildOrNull<ReplyRow>(i) is { } row) row.Flash();
-        Reply?.Invoke(_indexes[i]);
+        Reply?.Invoke(_indexes[i]);   // a rite's tablets answer the same way
     }
 
     // ---- text
@@ -414,7 +421,7 @@ public partial class DialogPanel : Control
             {
                 // Continue / End: quiet spaced capitals, distinct from spoken replies.
                 _label.AddThemeFontOverride("normal_font", Fonts.UiBold);
-                _label.AddThemeFontSizeOverride("normal_font_size", 12);
+                _label.AddThemeFontSizeOverride("normal_font_size", Palette.Scaled(12));
                 _label.Text = kind == ReplyKind.Continue ? UiLanguage.T("C O N T I N U E") + "    ›" : UiLanguage.T("E N D   C O N V E R S A T I O N");
             }
             Recolor();

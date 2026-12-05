@@ -255,6 +255,23 @@ public class PnpCastingTests
         Assert.Equal(32, spells.AdjustDamage(Fire(w, pc, MageArmor, 30), pc).Ints[1]);
     }
 
+    [DataTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void HasteLetsASecondSpellGoOffInTheRoundOnlyUnderTheClassicRules(bool classic)
+    {
+        var (f, w, pc) = Setup(); using var _ = f;
+        if (classic) Classic(w);
+        Wiz(w, pc, 0, 0);
+        pc.Effects.Add(new Effect { Type = NwRules.EffectHaste, DurationType = 2 });
+        Assert.Equal(classic, CastSpellAction.HasteSpeedsCasting(w));
+        Cast(w, pc, 0); Cast(w, pc, 0);
+        Run(f, 5.5f);
+        Assert.Equal(classic, pc.Actions.Count == 0);
+        Run(f, 4f);
+        Assert.Empty(pc.Actions);
+    }
+
     [DataFact]
     public void AQuickenedSpellNeverProvokesByTheBookEvenHasted()
     {
@@ -288,6 +305,20 @@ public class PnpCastingTests
         Assert.False(pc.Locals.Strings.ContainsKey(ForkCastTargets.LocalNext));
         Classic(w);
         Assert.Null(Kept([other.Id]));
+    }
+
+    [DataFact]
+    public void AGrapplingCasterCannotCastAnythingLongerThanAStandardAction()
+    {
+        var (f, w, pc) = Setup(); using var _ = f;
+        var src = new OpenWinter.Game.Persistence.MemorySource("long141");
+        src.Set(OpenWinter.Aurora.Resources.ResKey.Of(ForkCastTimes.Table, OpenWinter.Aurora.Resources.ResType.TwoDA),
+            System.Text.Encoding.ASCII.GetBytes($"2DA V2.0\n\n  Spell Feat Seconds Skip Local\n0 {MageArmor} **** 60 0 ****\n"));
+        w.Resources.AddFirst(src); w.Resources.ClearCaches();
+        pc.Skills[1] = 60;
+        Assert.Null(ForkPreCast.Check(w, pc, MageArmor, Wizard, 1, NwRules.MetaStill, pc.Id));
+        pc.Locals.Ints[GrappleSystem.PrcLocal] = 1;
+        Assert.Equal("grappled", ForkPreCast.Check(w, pc, MageArmor, Wizard, 1, NwRules.MetaStill, pc.Id));   // stilled and sure of the Concentration, but too long
     }
 
     [DataFact]

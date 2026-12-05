@@ -76,8 +76,29 @@ public static class TurnEconomy
             c.Locals.Ints.Remove(key);
         c.Locals.Ints.Remove(ExtraSwift);
         c.Locals.Ints.Remove(ExtraSwiftUsed);
+        c.Locals.Ints.Remove(Rules.ForkPsionics.BonusManifest);             // 接口 282: this round's only
+        c.Locals.Ints.Remove(Rules.ForkPsionics.ManifestedThisRound);
         Rules.ForkBeholder.NewRound(c);
         SoulknifeRules.RoundBegins(c);   // a Defending mind blade's choice for the round (DMG p.225)
+    }
+
+    /// <summary>
+    /// A script makes a creature pay an action (request 299; ow_inc OW_SpendAction): false, with the reason told to
+    /// its player, when this round has none of that kind left. A standard or full-round action also takes what is left
+    /// of the round's attacks. Outside combat and in the classic game it is always there.
+    /// </summary>
+    public static bool Spend(World w, Creature c, int cost)
+    {
+        if (cost is < Standard or > FullRound || c.IsDead) return false;
+        if (Check(w, c, cost, PnpMode && !w.ClassicRules) is { } refusal)
+        {
+            ForkManeuvers.Tell(w, c, refusal);
+            return false;
+        }
+        if (cost == Free) return true;
+        if (c.InCombat && cost is Standard or FullRound) w.System<CombatSystem>().SpendRoundOf(c);
+        Note(w, c, cost);
+        return true;
     }
 
     /// <summary>遭遇开始：等同一次完整的动作刷新。</summary>

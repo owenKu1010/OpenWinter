@@ -232,6 +232,8 @@ public class ClassPanelTests
         Assert.Equal(3, Row(g, "Recklessness -1").Arg);          // the number goes to the script stored + 1, as it keeps it
         Assert.Equal(1, Row(g, "No recklessness").Arg);
         Assert.Equal(0, Row(g, "Set your recklessness").Arg);    // the plain button still opens the script's window
+        Assert.True(Row(g, "Recklessness -1").NoDrag);           // worked out from what you have now: not for the quickbar
+        Assert.False(Row(g, "No recklessness").NoDrag);
 
         w.Module.Locals.Ints["OW_RULES_CLASSIC"] = 1;
         g = ClassPanels.WarChanter(w, pc)!;
@@ -319,6 +321,40 @@ public class ClassPanelTests
     }
 
     [DataFact]
+    public void TheSwitchesPanelShowsEveryClassSwitchAndTheActionBarAgrees()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (a, _) = f.Join("Flipper");
+        var w = f.Server.World; var pc = a.Creature!;
+        Assert.Null(ClassPanels.Switches(w, pc));
+        foreach (int feat in new[] { ForkClassRules.FeatBleeding, ClassPanels.FeatFuriousAssault, ClassPanels.FeatSavantDig, ClassPanels.FeatCerebralImmunity,
+            ClassPanels.FeatFearAura, ClassPanels.FeatHunterDetect, ClassPanels.FeatWithstand })
+            pc.Feats.Add(feat);
+
+        var g = ClassPanels.Switches(w, pc)!;
+        Assert.False(Row(g, "Bleeding Wound").On);
+        Assert.False(Row(g, "Furious Assault").On);
+        Assert.True(Row(g, "Cerebral Immunity").On);                       // holds off until let through
+        Assert.True(Row(g, "Aura of Fear").On);                            // spread until held in
+        Assert.Equal("Takes whichever is likelier", Row(g, "Withstand").Value);
+        Assert.All(g.Rows, r => Assert.Equal(PanelRowKind.Toggle, r.Kind));
+
+        pc.Locals.Ints[ForkClassRules.BleedModeLocal] = 1; pc.Locals.Ints[CreatureRules.BurrowingLocal] = 1;
+        pc.Locals.Ints[ForkPsiClassRules.OpenMindLocal] = 1; pc.Locals.Ints["ZH_AP_AURA_OFF"] = 1; pc.Locals.Ints["ZH_HD_ON"] = 1;
+        pc.Locals.Ints[KensaiRules.WithstandLocal] = 2;
+        g = ClassPanels.Switches(w, pc)!;
+        Assert.True(Row(g, "Bleeding Wound").On);
+        Assert.Equal("Under the ground", Row(g, "Move through earth and stone").Value);
+        Assert.False(Row(g, "Cerebral Immunity").On);
+        Assert.False(Row(g, "Aura of Fear").On);
+        Assert.True(Row(g, "Detect Undead").On);
+        Assert.Equal("Always a Reflex save", Row(g, "Withstand").Value);
+        Assert.True(ClassPanels.FeatState(w, pc, ForkClassRules.FeatBleeding).On);
+        Assert.False(ClassPanels.FeatState(w, pc, ClassPanels.FeatFearAura).On);
+        Assert.Contains(ClassPanels.Describe(w, pc), x => x.Id == "class:switches");
+    }
+
+    [DataFact]
     public void TheExoticWeaponMasterSwitchesFollowTheModeAndTheLocals()
     {
         using var f = new ModuleTransitionTests.Fixture();
@@ -395,6 +431,22 @@ public class ClassPanelTests
     }
 
     [DataFact]
+    public void ThePrc35PanelShowsTheButtonsAndWhatIsRunning()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (a, _) = f.Join("Bowman");
+        var w = f.Server.World; var pc = a.Creature!;
+        Assert.Null(ClassPanels.Prc35(w, pc));
+        pc.Feats.Add(ClassPanels.FeatBowmanFocus); pc.Feats.Add(ClassPanels.FeatBloodPoison);
+        var g = ClassPanels.Prc35(w, pc)!;
+        Assert.Equal(ClassPanels.FeatBowmanFocus, Row(g, "Hold your breath and focus").Feat);
+        Assert.Equal(ClassPanels.FeatBloodPoison, Row(g, "Coat a weapon with poisonous blood").Feat);
+        Assert.False(HasRow(g, "Archer's Focus"));
+        pc.Effects.Add(new Effect { SpellId = 19990, DurationType = 1, ExpiresAt = w.Time + 30 });
+        Assert.True(HasRow(ClassPanels.Prc35(w, pc)!, "Archer's Focus"));
+    }
+
+    [DataFact]
     public void TheBearWarriorElocaterAndKensaiPanelsReadTheirState()
     {
         using var f = new ModuleTransitionTests.Fixture();
@@ -461,6 +513,8 @@ public class ClassPanelTests
         Assert.Equal(3, Row(g, "Stolen spell levels held").Current);
         Assert.Equal(new[] { 0x30000007, 0x30000008 }, g.Rows.Where(r => r.Label == "Cast {0}").Select(r => r.Sub));
         Assert.True(HasRow(g, "Let all stolen spells go"));
+        // Dragged to the quickbar, a held spell is kept by its spell number, not as this one theft.
+        Assert.All(g.Rows.Where(r => r.Label == "Cast {0}"), r => Assert.Equal(OpenWinter.Client.Gameplay.StolenSlots.Sub(58), r.DragSub));
         Assert.Equal("20", Row(g, "Stolen resistance: Cold").Args[0]);
     }
 
@@ -590,5 +644,31 @@ public class ClassPanelTests
 
         Tick(40);
         Assert.Empty(Notifies(client, ClassPanels.NotifyKind));                                // nothing changed, nothing sent
+    }
+    [DataFact]
+    public void TheLycanthropePanelShowsTheFormTheMoonAndTheChangeCost()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (a, _) = f.Join("Wolf");
+        var w = f.Server.World; var pc = a.Creature!;
+        Assert.Null(ClassPanels.Lycanthrope(w, pc));                                           // no template, no panel
+
+        pc.Locals.Strings[ForkTemplates.ListLocal] = "LycanAcqWolf";
+        pc.Feats.AddRange([ClassPanels.FeatLycanHybrid, ClassPanels.FeatLycanAnimal, ClassPanels.FeatLycanHuman]);
+        var g = ClassPanels.Lycanthrope(w, pc)!;
+        Assert.Equal("Human form", Row(g, "Form").Value);
+        Assert.Equal("Moon", Row(g, "Moon").Label);
+        Assert.Contains("back to human", Row(g, "Control Shape").Value);
+        Assert.Equal("You are already in that form.", Row(g, "Human form").Disabled);
+        Assert.Equal("", Row(g, "Hybrid form").Disabled);
+
+        pc.Locals.Strings[ForkForms.FormLocal] = "AcqWolfHybrid";
+        g = ClassPanels.Lycanthrope(w, pc)!;
+        Assert.Equal("Hybrid form", Row(g, "Form").Value);
+        Assert.Equal("You are already in that form.", Row(g, "Hybrid form").Disabled);
+        Assert.Equal("", Row(g, "Human form").Disabled);
+
+        pc.Locals.Strings[ForkTemplates.ListLocal] = "LycanNatWolf";                           // born to it: no check
+        Assert.Equal("You change at will.", Row(ClassPanels.Lycanthrope(w, pc)!, "Control Shape").Value);
     }
 }

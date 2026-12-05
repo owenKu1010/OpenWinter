@@ -144,6 +144,7 @@ public sealed class ForkGraftPanel : IWorldSystem
         var worn = ForkGraft.List(body).Select(graft => new
         {
             graft, label = Cell(w, ForkGraft.Table, graft, "Label"), name = Name(w, graft), slot = Cell(w, ForkGraft.Table, graft, "Slot"),
+            kind = ForkGraft.Kind(w, graft) is >= 0 and var k ? Cell(w, ForkGraft.TypeTable, k, "Label") : "",
             hp = HitPoints(w, graft), witherLeft = ForkGraft.WitherLeft(w, body, graft),
         }).ToList();
         var job = ForkGraft.Job(w, maker);

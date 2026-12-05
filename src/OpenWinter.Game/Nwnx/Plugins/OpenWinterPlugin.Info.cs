@@ -30,6 +30,8 @@ public static partial class OpenWinterPlugin
         ["FlyHover"] = (w, c) => ForkFlight.HasWings(w, c) && ForkFlight.CanHover(w, c) ? 1 : 0,
         ["LightFeet"] = (_, c) => ForkLight.Feet(c),
         ["LevelAdjustment"] = ForkLevelAdjustment.Of,
+        ["TemplateLA"] = ForkTemplates.TemplateLA,
+        ["TotalLA"] = ForkTemplates.TotalLA,
         ["FlyMode"] = (w, c) => ForkFlight.HasMode(w, c) ? ForkFlight.ModeOn(c) ? 2 : 1 : 0,
         ["TempSpellLikeUses"] = (w, c) => ForkTempSpellLike.Count(w, c),
         ["TempSpellLikeSeconds"] = (w, c) => (int)MathF.Ceiling(ForkTempSpellLike.Remaining(w, c)),
@@ -161,6 +163,26 @@ public static partial class OpenWinterPlugin
         n.Push(n.PopObject<Creature>() is { } c ? Rules.ForkFeatLevels.Level(n.World, c, feat) : 0);
     }
 
+    /// <summary>PanelNotify (push the player's creature, the panel name, then the JSON text): a "panel-reply" to that player (Players.ForkPanelBridge).</summary>
+    [NwnxFunc("OpenWinter", "PanelNotify")]
+    static void PanelNotify(NwnxCall n)
+    {
+        string json = n.PopString(), panel = n.PopString();
+        if (n.PopObject<Creature>() is { HasPlayer: true } pc) Players.ForkPanelBridge.Reply(n.World, pc, panel, "", json);
+    }
+
+    /// <summary>MoonPhase (pops the moon's phase 0 to 7, 0 new, 4 full; see Rules.ForkMoon).</summary>
+    [NwnxFunc("OpenWinter", "MoonPhase")]
+    static void MoonPhase(NwnxCall n) => n.Push(Rules.ForkMoon.Phase(n.World));
+
+    /// <summary>FullMoon (pops 1 on a full-moon day, else 0).</summary>
+    [NwnxFunc("OpenWinter", "FullMoon")]
+    static void FullMoon(NwnxCall n) => n.Push(Rules.ForkMoon.IsFull(n.World) ? 1 : 0);
+
+    /// <summary>FullMoonNight (pops 1 during a full-moon night: after dusk until dawn of a full-moon day).</summary>
+    [NwnxFunc("OpenWinter", "FullMoonNight")]
+    static void FullMoonNight(NwnxCall n) => n.Push(Rules.ForkMoon.IsFullNight(n.World) ? 1 : 0);
+
     /// <summary>GrappleState (push the creature; pops 0 the old engine's grapple, 1 in none, 2 grappling, 3 pinning someone, 4 pinned).</summary>
     [NwnxFunc("OpenWinter", "GrappleState")]
     static void GrappleState(NwnxCall n) =>
@@ -176,12 +198,35 @@ public static partial class OpenWinterPlugin
         int index = n.PopInt();
         var combat = n.World.System<CombatSystem>();
         Creature? found = null;
-        if (n.PopObject<Creature>() is { } c && index >= 0 && combat.GrappleReplaced)
+        if (n.PopObject<Creature>() is { } c && index >= 0)
         {
             var first = combat.PinnedBy(c) ?? combat.Pinning(c);
             found = combat.GrapplePartners(c).OrderBy(p => p == first ? 0 : 1).Skip(index).FirstOrDefault();
         }
         n.PushObject(found?.Id ?? GameObject.InvalidId);
+    }
+
+    /// <summary>
+    /// ForceGrapple (push the holder, the target, the grapple modifier, then the options; pops
+    /// <see cref="CombatSystem.ForceGrapple"/>'s answer).
+    /// </summary>
+    [NwnxFunc("OpenWinter", "ForceGrapple")]
+    static void ForceGrapple(NwnxCall n)
+    {
+        string options = n.PopString();
+        int bonus = n.PopInt();
+        var target = n.PopObject<Creature>();
+        var holder = n.PopObject<Creature>();
+        n.Push(n.World.System<CombatSystem>().ForceGrapple(holder, target, bonus, options));
+    }
+
+    /// <summary>ForceRelease (push the holder or OBJECT_INVALID for anyone, then the one held; pops 1 released, 0 not held).</summary>
+    [NwnxFunc("OpenWinter", "ForceRelease")]
+    static void ForceRelease(NwnxCall n)
+    {
+        var held = n.PopObject<Creature>();
+        var holder = n.PopObject<Creature>();
+        n.Push(held != null && n.World.System<CombatSystem>().ForceRelease(held, holder) ? 1 : 0);
     }
 
     /// <summary>CreatureInfo (push the creature, then the name; pops the status, then the number).</summary>
@@ -197,6 +242,10 @@ public static partial class OpenWinterPlugin
     [NwnxFunc("OpenWinter", "Rule")]
     static void Rule(NwnxCall n) =>
         Answer(n, RuleAnswer(n.World, n.PopString()) is { } on ? on ? 1 : 0 : null);
+
+    /// <summary>SystemOn (push a replaced system's code; pops 1 when its new version is played, else 0).</summary>
+    [NwnxFunc("OpenWinter", "SystemOn")]
+    static void SystemOn(NwnxCall n) => n.Push(Rules.ForkSystems.On(n.World, n.PopString().Trim().ToUpperInvariant()) ? 1 : 0);
 
     /// <summary>CurrentCast (pops the number of the spell whose impact script or area of effect is running, -1 none).</summary>
     [NwnxFunc("OpenWinter", "CurrentCast")]

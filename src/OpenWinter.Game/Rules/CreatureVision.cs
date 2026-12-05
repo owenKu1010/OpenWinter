@@ -51,7 +51,7 @@ public static partial class CreatureRules
         bool feat = HasFeat(world, c, FeatDarkvision, ignoreUses: true);
         bool effect = c.Effects.Any(e => e.Type == Combat.CombatK.EffectUltravision);
         // a single creature's own darkvision (a gem dragon's), whatever its race: OW_DARKVISION, in feet
-        int own = c.Locals.Ints.GetValueOrDefault("OW_DARKVISION");
+        int own = ForkSenses.Named(c, "OW_DARKVISION");   // or an effect tagged OW_DARKVISION_60 (request 335)
         if (!feat && !effect && own <= 0) return ForkSenses.Darkvision(world, c, ForkRaceFeats.Darkvision(world, c));
         if (!world.Pnp(PnpRule.Vision)) return int.MaxValue;
         int feet = 0;

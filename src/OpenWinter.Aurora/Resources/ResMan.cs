@@ -7,6 +7,12 @@ namespace OpenWinter.Aurora.Resources;
 public sealed record GamePaths(string GameRoot, string UserRoot, string Language = "en")
 {
     /// <summary>
+    /// The folder under "modules" that holds the copies made to play with the class and race expansion pack.
+    /// They keep their originals' names, so a chapter among them looks for the next one beside itself first.
+    /// </summary>
+    public const string PackEditionFolder = "owpack";
+
+    /// <summary>
     /// One of the user's data folders ("modules", "hak", "override", ...): where nwn.ini's [Alias] moved it, as the
     /// original reads it, otherwise the folder of that name under <see cref="UserRoot"/>.
     /// </summary>
@@ -159,9 +165,9 @@ public sealed partial class ResMan : IDisposable
         var langOvr = Path.Combine(Paths.GameRoot, "lang", Paths.Language, "data", "ovr");
         if (Directory.Exists(langOvr)) Add(new DirectorySource(langOvr));
         Add(new DirectorySource(Path.Combine(Paths.GameRoot, "ovr")));
-        // Loose content folders: user music and portraits, then the install's music, ambient and portraits.
-        foreach (var dir in new[] { Paths.UserFolder("music"), Paths.UserFolder("portraits"),
-                     Path.Combine(Paths.GameRoot, "data", "mus"), Path.Combine(Paths.GameRoot, "data", "amb"), Path.Combine(Paths.GameRoot, "data", "prt") })
+        // Loose content folders: user music and portraits, the Workshop items' portraits, then the install's music, ambient and portraits.
+        foreach (var dir in new[] { Paths.UserFolder("music") }.Concat(CustomPortraits.Folders(Paths)).Concat(new[] {
+                     Path.Combine(Paths.GameRoot, "data", "mus"), Path.Combine(Paths.GameRoot, "data", "amb"), Path.Combine(Paths.GameRoot, "data", "prt") }))
             if (Directory.Exists(dir)) Add(new DirectorySource(dir));
         foreach (var pack in new[] { "Textures_Tpa", "Tiles_Tpa", "xp1_tex_tpa", "xp2_tex_tpa", "GUI_32bit", "XP1_GUI", "xp2_gui" })
         {
@@ -330,8 +336,23 @@ public sealed partial class ResMan : IDisposable
 
     public GffStruct? ReadGff(string resref, ushort type) => Read(resref, type) is { } b ? Gff.Read(b) : null;
 
-    /// <summary>Cached 2DA lookup. Returns an empty table when missing.</summary>
-    public TwoDA TwoDA(string name) => _twoDAs.GetOrAdd(name, n => Read(n, ResType.TwoDA) is { } b ? Formats.TwoDA.Parse(b) : null) ?? Formats.TwoDA.Empty;
+    /// <summary>
+    /// Cached 2DA lookup. Returns an empty table when missing. A name longer than a V1.0 hak's 16 characters is also
+    /// looked for cut to 16, as such a hak stores it (fork_supernatural as fork_supernatura).
+    /// </summary>
+    public TwoDA TwoDA(string name) => _twoDAs.GetOrAdd(name, n =>
+        (Read(n, ResType.TwoDA) ?? (n.Length > MaxShortResRef ? Read(n[..MaxShortResRef], ResType.TwoDA) : null)
+            ?? (BuiltInTables.TryGetValue(n, out var make) ? System.Text.Encoding.UTF8.GetBytes(make(this)) : null)) is { } b
+            ? Formats.TwoDA.Parse(b) : null) ?? Formats.TwoDA.Empty;
+
+    /// <summary>
+    /// Tables the engine supplies where the module has none of that name (a module's own always wins): the text of a 2DA,
+    /// made from the other tables on first use (so it can look up spell and feat numbers by name).
+    /// </summary>
+    public static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Func<ResMan, string>> BuiltInTables = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>The longest name a V1.0 hak or key/bif keeps.</summary>
+    public const int MaxShortResRef = 16;
 
     /// <summary>A tileset's .set file as typed data, parsed once; null when there is none of that name.</summary>
     public Tileset? Tileset(string name) =>

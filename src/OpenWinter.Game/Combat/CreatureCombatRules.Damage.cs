@@ -27,10 +27,11 @@ public sealed partial class CreatureCombatRules
         // A launcher's enhancement doesn't add damage (only damage power); melee and thrown weapons' does.
         int perRoll = StrengthDamage(a, s) + (a.Ranged && !a.Thrown ? 0 : Math.Max(0, Enhancement(a))) + SpecializationDamage(c, s)
             + ModeDamage(a) + FavoredEnemyDamage(a) + EnchantArrow(a) + SmiteDamage(a)
-            + (IsCriticalImmune(a) ? 0 : ForkClassRules.FoeDamageBonus(_w, c, a.Target, a.Ranged, a.Distance)) + a.Insight + a.ExtraDamage + ForkClassRules.ConsecratedPenalty(_w, c)
+            + (IsCriticalImmune(a) ? 0 : ForkClassRules.FoeDamageBonus(_w, c, a.Target, a.Ranged, a.Distance)) + a.Insight + ForkBonuses.ToDamage(_w, c, a) + a.ExtraDamage + ForkClassRules.ConsecratedPenalty(_w, c)
             + DervishRules.DanceBonus(_w, a, s) + ForkRaceWords.DamageBonus(_w, this, a, s) + KensaiRules.LauncherDamage(a, Enhancement(a))
             + SoulbowRules.ArrowDamage(a, Enhancement(a), StrengthDamage(a, s))
-            + HunterOfTheDeadRules.SmiteDamage(a) + Prc35Rules.SniperDamage(a) + AntiPaladinRules.Slaughter(a) + SavantForm.Mastery(a);
+            + HunterOfTheDeadRules.SmiteDamage(a) + Prc35Rules.SniperDamage(a) + AntiPaladinRules.Slaughter(a) + SavantForm.Mastery(a)
+            + ManAtArmsRules.Prowess(a) + ManAtArmsRules.FocusedStrike(a, PowerAttackPenalty(a));
         if (a.Ranged && Has(c, CombatK.FeatPointBlankShot) && a.Distance <= RF("POINT_BLANK_SHOT_MAX_RANGE", 5f))
             perRoll += RI("POINT_BLANK_SHOT_DAMAGE_BONUS", 1);
 
@@ -69,6 +70,7 @@ public sealed partial class CreatureCombatRules
         if (a.ExtraDice != null) foreach (var (count, die) in a.ExtraDice) d.Add(baseType, a.Dice.Roll(count, die));
         if (a.ExtraFlat > 0) d.Add(baseType, a.ExtraFlat);
         if (ForkRaceWords.ExtraDice(_w, this, a) is > 0 and var wordDice) d.Add(baseType, a.Dice.Roll(wordDice, 6));
+        foreach (var (count, faces) in ForkPrecision.Dice(_w, this, a)) d.Add(baseType, a.Dice.Roll(count, faces));   // request 393 (E23)
         if (OccultSlayerRules.BondStrikes(_w, a)) d.Add(baseType, a.Dice.Roll(1, 6));
         KensaiRules.ExtraDamage(a, d, baseType, critical, critical ? Math.Max(1, Critical(a).Multiplier) : 1);
 
@@ -163,11 +165,15 @@ public sealed partial class CreatureCombatRules
         return a.Attacker.SizeShift == 0 ? (count, die) : ForkSizeChange.Dice(count, die, a.Attacker.SizeShift);
     }
 
+    /// <summary>Creature local string such as 1d8: the dice of its unarmed strike, in place of the usual or the monk's (a size change still moves them).</summary>
+    public const string UnarmedDiceLocal = "OW_UNARMED_DICE";
+
     (int Count, int Die) OwnWeaponDiceOf(AttackContext a, WeaponStats s)
     {
         var c = a.Attacker;
         if (s.Unarmed)
         {
+            if (c.Locals.Strings.GetValueOrDefault(UnarmedDiceLocal) is { Length: > 0 } cell && ForkAging.Dice(cell) is { } given) return (given.Count, given.Faces);
             bool small = c.WieldSize <= 2;
             int monk = CreatureRules.ClassLevel(c, NwRules.ClassMonk);
             if (monk > 0)
@@ -182,12 +188,14 @@ public sealed partial class CreatureCombatRules
                 int[] diceDefault = small ? new[] { 1, 1, 1, 1, 2 } : new[] { 1, 1, 1, 1, 1 };
                 int die = RI($"MONK_DAMAGE_TIER_{tiers[tier]}_{(small ? "S" : "")}DAMAGE_DIE", dieDefault[tier]);
                 int dice = small ? RI($"MONK_DAMAGE_TIER_{tiers[tier]}_SDAMAGE_DICE", diceDefault[tier]) : RI("MONK_DAMAGE_TIER_DICE", 1);
-                return (dice, die);
+                return BrawlerRules.Better(_w, c, (dice, die));
             }
-            return (RI("UNARMED_DAMAGE_DICE", 1), small ? RI("UNARMED_SDAMAGE_DIE", 2) : RI("UNARMED_DAMAGE_DIE", 3));
+            return BrawlerRules.Better(_w, c, (RI("UNARMED_DAMAGE_DICE", 1), small ? RI("UNARMED_SDAMAGE_DIE", 2) : RI("UNARMED_DAMAGE_DIE", 3)));
         }
         if (s.Creature)
         {
+            // request 409: a natural weapon of fork_natural says its own dice (a table row of the book, not just what iprp_monstcost lists)
+            if (a.Weapon?.Locals.Strings.GetValueOrDefault(NaturalWeapons.DiceLocal) is { Length: > 0 } own && ForkAging.Dice(own) is { } ownDice) return (ownDice.Count, ownDice.Faces);
             int best = 0;
             ItemProperty? pick = null;
             foreach (var p in Props(a.Weapon))
@@ -283,6 +291,18 @@ public sealed partial class CreatureCombatRules
         return leftStats == null || leftStats.Unarmed || leftStats.Type == 0;
     }
 
+    /// <summary>What Power Attack takes off this melee attack roll (0 when it isn't on); Focused Strike reads it.</summary>
+    int PowerAttackPenalty(AttackContext a)
+    {
+        var c = a.Attacker;
+        if (a.Ranged || !c.HasPlayer) return 0;
+        int paStep = RulesToggles.PnpPowerAttack ? RulesToggles.PowerAttackStep(c) : 0;
+        if (paStep > 0) return paStep;
+        if (InMode(c, CombatK.ModeImprovedPowerAttack) && Has(c, CombatK.FeatImprovedPowerAttack)) return -RI("IMPROVED_POWER_ATTACK_TO_HIT_MODIFIER", -10);
+        if (InMode(c, CombatK.ModePowerAttack) && Has(c, CombatK.FeatPowerAttack)) return -RI("POWER_ATTACK_TO_HIT_MODIFIER", -5);
+        return 0;
+    }
+
     int ModeDamage(AttackContext a)
     {
         var c = a.Attacker;
@@ -303,20 +323,27 @@ public sealed partial class CreatureCombatRules
     /// <summary>Favoured enemy: +1, and +1 more per five ranger levels; by the book each enemy has its own.</summary>
     public int FavoredEnemyBonus(Creature attacker, GameObject target)
     {
-        if (ForkClassRules.Pnp(_w)) return ForkFavoredEnemy.Bonus(_w, attacker, target);
-        if (!FavoredEnemy(attacker, target)) return 0;
-        return 1 + CreatureRules.ClassLevel(attacker, NwRules.ClassRanger) / 5;
+        int ranger = ForkClassRules.Pnp(_w) ? ForkFavoredEnemy.Bonus(_w, attacker, target)
+            : FavoredEnemy(attacker, target) ? 1 + CreatureRules.ClassLevel(attacker, NwRules.ClassRanger) / 5 : 0;
+        // the Ultimate Ranger's own bonus, the same under both rules, where it is the better one
+        return ranger > 0 ? Math.Max(ranger, UltimateRangerRules.FoeBonus(_w, attacker)) : 0;
     }
 
-    int FavoredEnemyDamage(AttackContext a) => FavoredEnemyBonus(a.Attacker, a.Target);
+    /// <summary>The favoured enemy bonus on a weapon hit, with Improved Favored Enemy and Favored Power Attack.</summary>
+    int FavoredEnemyDamage(AttackContext a) =>
+        FavoredEnemyBonus(a.Attacker, a.Target) is > 0 and var bonus ? UltimateRangerRules.FoeDamage(a, bonus, PowerAttackPenalty(a)) : 0;
 
-    /// <summary>Smite: paladin (evil) or blackguard (good) levels, multiplied by Epic Great Smiting.</summary>
+    /// <summary>classes.2da row of the Champion of Bane (PRC 3.5 port), whose levels add to a blackguard's against the good.</summary>
+    const int ClassChampionBane = 523;
+
+    /// <summary>Smite: paladin (evil) or blackguard and champion of Bane (good) levels, multiplied by Epic Great Smiting.</summary>
     int SmiteDamage(AttackContext a)
     {
         if (!SmiteApplies(a)) return 0;
         var c = a.Attacker;
         int level = a.SpecialFeat == AntiPaladinRules.FeatSmite ? AntiPaladinRules.SmiteLevel(a)
-            : Math.Max(1, CreatureRules.ClassLevel(c, a.SpecialFeat == NwRules.FeatSmiteEvil ? NwRules.ClassPaladin : NwRules.ClassBlackguard));
+            : Math.Max(1, a.SpecialFeat == NwRules.FeatSmiteEvil ? CreatureRules.ClassLevel(c, NwRules.ClassPaladin)
+                : CreatureRules.ClassLevel(c, NwRules.ClassBlackguard) + CreatureRules.ClassLevel(c, ClassChampionBane));
         for (int f = CombatK.FeatEpicGreatSmiting10; f >= CombatK.FeatEpicGreatSmiting1; f--)
             if (Has(c, f)) return level * RI($"EPIC_GREAT_SMITING_{f - CombatK.FeatEpicGreatSmiting1 + 1}", f - CombatK.FeatEpicGreatSmiting1 + 2);
         return level;
@@ -423,8 +450,9 @@ public sealed partial class CreatureCombatRules
         // Spellthief: sneak dice given up to steal from the target when the blow lands.
         var (steal, cost) = Rules.ForkSpellthief.Armed(_w, a.Attacker, a.Target, sneak);
         if (steal != 0) { sneak -= cost; d.Steal = steal; }
+        sneak = ForkSneak.Dice(_w, a.Attacker, sneak);
         int amount = a.Dice.Roll(sneak + death, 6);
-        d.Add(baseType, amount);
+        d.Add(ForkSneak.Of(_w, a.Attacker).Type is > 0 and var energy && ForkClassRules.Pnp(_w) ? energy : baseType, amount);
         d.Sneak = amount;
         d.DeathAttack = death > 0;
     }
@@ -457,6 +485,7 @@ public sealed partial class CreatureCombatRules
             int ki = Has(c, CombatK.FeatEpicKiStrike5) ? 5 : Has(c, CombatK.FeatEpicKiStrike4) ? 4 : Has(c, CombatK.FeatKiStrike3) ? 3
                 : Has(c, CombatK.FeatKiStrike2) ? 2 : Has(c, CombatK.FeatKiStrike) ? 1 : 0;
             e = Math.Max(e, ki);
+            if (s.Unarmed) e = Math.Max(e, BrawlerRules.FistPower(_w, c));
             // By the book a 16th-level monk's fists are adamantine: a golem's damage reduction (its hide is +5 to +7) doesn't stop them.
             if (_w.Pnp(PnpRule.AdamantineFists) && Has(c, CombatK.FeatKiStrike3) && a.Target is Creature { Race: CombatK.RaceConstruct }) e = Math.Max(e, 7);
         }

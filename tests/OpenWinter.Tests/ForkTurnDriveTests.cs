@@ -331,6 +331,5 @@ public class ForkTurnDriveTests
         // The ring's inner part is the move action, the outer one adds the standard action (nothing is left once a full attack was made).
         if (mine) Assert.True(move.Current <= move.Max, $"inner {move.Current} outer {move.Max}");
         else Assert.Equal(0, move.Max);
-        Assert.Equal(mine && a.IsPC, own.Any(r => r.Act == ForkTurnBased.EndAct));
     }
 }

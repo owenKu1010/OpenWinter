@@ -22,10 +22,15 @@ public sealed class ContentSync : IDisposable
     /// <summary>A file arrived corrupt (hash mismatch); the download should be retried or abandoned.</summary>
     public string? Error { get; private set; }
 
-    public ContentSync(IReadOnlyList<string> hakDirs, IReadOnlyList<string> tlkDirs, string cacheDir)
+    readonly Func<ContentFile, string?>? _installed;
+
+    /// <param name="installed">Where else the install keeps a file (the Steam Workshop, data/hk); null when nowhere.
+    /// A copy found there is used in place, like any other, when its size and hash match.</param>
+    public ContentSync(IReadOnlyList<string> hakDirs, IReadOnlyList<string> tlkDirs, string cacheDir, Func<ContentFile, string?>? installed = null)
     {
         _hakDirs = hakDirs;
         _tlkDirs = tlkDirs;
+        _installed = installed;
         _cacheDir = cacheDir;
         Directory.CreateDirectory(cacheDir);
     }
@@ -60,8 +65,9 @@ public sealed class ContentSync : IDisposable
             if (!Valid(f)) continue;
             var dirs = f.Kind == ContentKind.Hak ? _hakDirs : f.Kind == ContentKind.Tlk ? _tlkDirs : Array.Empty<string>();
             var ext = Extension(f.Kind);
-            var candidates = dirs.Select(d => Path.Combine(d, f.Name + ext)).Append(CachePath(f));
-            var match = candidates.FirstOrDefault(p => Matches(p, f));
+            var candidates = dirs.Select(d => Path.Combine(d, f.Name + ext))
+                .Concat(new[] { f }.Select(x => _installed?.Invoke(x))).Append(CachePath(f));
+            var match = candidates.FirstOrDefault(p => !string.IsNullOrEmpty(p) && Matches(p, f));
             if (match != null) Resolved[Key(f)] = match;
             else Missing.Add(f);
         }

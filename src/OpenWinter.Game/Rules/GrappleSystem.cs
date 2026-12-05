@@ -220,6 +220,7 @@ public sealed class GrappleSystem : IWorldSystem
         if (!Tabletop(_world) || holder.IsDead || _world.Get(id) is not Creature held || held.IsDead
             || holder.Locals.Ints.GetValueOrDefault(PrcLocal) == 0 || holder.Locals.Objects.GetValueOrDefault(PrcTargetLocal) != id
             || !holder.Locals.Locations.TryGetValue(DragToLocal, out var to) || to.Area != holder.Area?.Id) return;
+        if (!_world.System<Combat.CombatSystem>().MayBeMoved(held, holder)) return;
         Say(holder, Drag(holder, held, to.Position) ? "You drag your opponent along." : "You can't drag your opponent there.");
     }
 
@@ -264,7 +265,8 @@ public sealed class GrappleSystem : IWorldSystem
         if (_world.Time >= _nextNets)
         {
             _nextNets = _world.Time + RoundSeconds;
-            // A hold isn't saved: what a loaded game still carries of one (the mark, the entanglement) goes.
+            Fights.RestoreForceGrapples();   // a hold by force is saved with the one held
+            // Any other hold isn't: what a loaded game still carries of one (the mark, the entanglement) goes.
             foreach (var c in _world.AllObjects.OfType<Creature>().Where(x => x.Locals.Ints.ContainsKey(PrcMarkLocal)).ToList())
             {
                 if (_byHeld.ContainsKey(c.Id) || IsHolding(c) || Fights.InGrapple(c)) continue;

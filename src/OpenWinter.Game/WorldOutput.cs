@@ -42,6 +42,7 @@ public static class WorldSpeech
     /// </summary>
     public static void Speak(this World world, GameObject speaker, string text, int volume)
     {
+        if (Rules.ForkBeholder.Silenced(world, speaker, volume)) return;   // 接口 182: singing a spell
         if (Nwnx.Plugins.ChatPlugin.Intercept(world, Nwnx.Plugins.ChatPlugin.Channel(volume), text, speaker)) return;
         world.Output?.Speak(speaker, text, volume);
     }

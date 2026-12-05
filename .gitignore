@@ -34,3 +34,9 @@ server.json
 __pycache__/
 # Text test models written for parity scenes (the project's own, never game assets).
 !parity/visual/scenes/**/*.mdl
+.gstack/
+
+# Godot editor sidecars and run logs, made on each machine (the few .uid files already in git stay tracked)
+*.uid
+*.import
+client/Godot_*.log

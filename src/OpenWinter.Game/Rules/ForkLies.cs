@@ -27,12 +27,12 @@ public static class ForkLies
     public static bool Lied(World w, Creature c) =>
         c.Locals.Floats.GetValueOrDefault(Local) is > 0 and var at && w.Time - at <= Round;
 
-    public static int SenseMotive(World w, Creature c)
+    public static int SenseMotive(World w, Creature c, Creature? speaker = null)
     {
         var t = w.Resources.TwoDA("skills");
         for (int r = 0; r < t.RowCount; r++)
             if (t.Get(r, "Label").Replace("_", "").Equals("SenseMotive", StringComparison.OrdinalIgnoreCase))
-                return CreatureRules.SkillRank(w, c, r);
+                return CreatureRules.SkillRank(w, c, r) + ForkVersusCreature.SkillBonus(w, c, r, speaker);   // 接口 289
         return CreatureRules.Modifier(CreatureRules.AbilityScore(w, c, NwRules.AbilityWis));
     }
 
@@ -46,7 +46,10 @@ public static class ForkLies
     {
         if (ForkTruthZones.CannotLie(w, speaker)) return false;   // 接口 260: it can't tell the lie at all
         Mark(w, speaker);
-        int bluff = CreatureRules.SkillRank(w, speaker, Skills.SkillIds.Bluff), sense = SenseMotive(w, listener) + doubt;
+        int bluff = CreatureRules.SkillRank(w, speaker, Skills.SkillIds.Bluff) + ForkVersusCreature.SkillBonus(w, speaker, Skills.SkillIds.Bluff, listener),
+            sense = SenseMotive(w, listener, speaker) + doubt
+            - Combat.KensaiRules.DoubtPenalty(w, speaker, listener, Skills.SkillIds.Bluff);   // 278: doubted once, +10 against
+        bluff += ForkLanguageEffects.TakeSkillPenalty(w, speaker, listener, Skills.SkillIds.Bluff);   // request 348 L4: a spoken lie
         int a = Dice() + bluff, b = Dice() + sense;
         bool believed = a > b || a == b && bluff >= sense;
         if (!believed) SawThrough(speaker, listener);
@@ -77,7 +80,7 @@ public static class ForkLies
 
     /// <summary>A hunch (Sense Motive against 20, anyone may try): true when it comes and the speaker has lied this round.</summary>
     public static bool Hunch(World w, Creature listener, Creature speaker) =>
-        listener != speaker && Lied(w, speaker) && Dice() + SenseMotive(w, listener) >= HunchDc;
+        listener != speaker && Lied(w, speaker) && Dice() + SenseMotive(w, listener, speaker) >= HunchDc;
 
     /// <summary>Whether magic of that caster level gets past the creature's glibness: a caster level check against 15 + the glibness's.</summary>
     public static bool Pierces(World w, int casterLevel, Creature target) =>
