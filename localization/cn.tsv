@@ -5059,6 +5059,15 @@ BAB {0}   Fort {1}   Ref {2}   Will {3}	基本攻击 {0}   强韧 {1}   反射 {
 PRC8 scripts may take a level back when it is gained (for example too many choices); the planner can't foresee that.	PRC8 的脚本可能在升级时撤回某一级（例如选项选太多），规划器无法预知。
 Plan levels	规划等级
 Lay out your next levels and see when a prestige class can be taken.	预先排好接下来的等级，看看进阶职业第几级能进。
+
+# ---- 回合制先攻条与动作条（G4，构想取自 woodheader358 的回合制分支）----
+Initiative	先攻
+Initiative  ·  round {0}	先攻  ·  第 {0} 轮
+Initiative  ·  surprise round ({0})	先攻  ·  突袭轮（第 {0} 轮）
+Initiative {0}	先攻值 {0}
+Initiative: {0}	先攻：{0}
+Already acted	已行动
+Move action	移动
 Workshop and custom portraits	创意工坊与自定义肖像
 {0} found (press Enter to filter)	共 {0} 张（按 Enter 筛选）
 Show more ({0} left)	显示更多（还有 {0} 张）
