@@ -6795,3 +6795,56 @@ Druid's armour vows	德鲁伊的护甲誓约
 On: a druid (and the classes held to the same vows) loses divine spells and nature powers in metal armour or with a steel shield, and for 24 hours after taking it off. Off: they may wear any armour.	开：德鲁伊（以及受同样誓约约束的职业）穿金属护甲或持钢盾时，以及脱下后 24 小时内，不能施展神术、使用自然能力。关：可以穿任何护甲。
 Sort: name	排序：名称
 Sort: updated	排序：更新时间
+Legendary locations	传说地点
+Places made famous by what happened there. Visit one, meet what it asks, and it gives a lasting gift. Table-top rules only; a module has to place them.	因发生过的事而闻名的地点。前往其中一处、满足它的要求，就能得到长久的好处。只在纸上规则下有；要由模组放置这些地点。
+Worth	价值
+Asks	要求
+How	激活
+Who may	充能
+Gives	好处
+Bussengeist Haunt	布森吉斯特幽灵谷
+You carry a curse or ill fortune.	你带着诅咒或厄运。
+Describe your trouble aloud at the haunt for at least 10 minutes; you must be able to speak.	在幽灵谷里大声讲述自己的烦恼，至少 10 分钟；必须能说话。
+Anyone may use it, and several at once; each use must settle the ghosts bound here.	任何人都可以用，也可以多人同时；每次都要安抚这里的灵魂。
+The curse is lifted as by break enchantment, but a dark taint then gives -1 on attacks, saves and checks for 7 days and bars rerolls.	诅咒被解除（如同破除结界），但沾上阴暗烙印，7 天内攻击、豁免、检定 −1，且不能重掷。
+Champion's Crown	冠军之冠
+You won a great victory in the arena before the whole crowd, and climbed to the top platform (Climb DC 12).	你在竞技场取得伟大的胜利，赢得全场欢呼，并爬上最高的平台（攀爬 DC 12）。
+Soak in the crowd's praise for 1 minute.	沉浸在人群的崇拜中 1 分钟。
+About three in a city at a time; win again after a year to take it anew.	一座城里同时约三人；一年后再次获胜可重新获得。
++2 on Diplomacy, gather information and Intimidate in that city, and its people are friendly toward you. Lasts one year.	在该城的交涉、收集信息、恐吓检定 +2，居民对你的态度变友好。持续一年。
+Court of Thieves	盗贼宫廷
+You crossed the whole court to the Thieves' Throne.	你穿过整座宫廷来到盗贼王座。
+Take a trinket from the throne.	从王座上取走一件小饰品。
+Anyone may while its place is secret; once the place is common knowledge its power withers.	宫廷位置保密时人人可得；一旦广为人知，好处就会凋零。
+A luck feat (its normal requirements apply). While you carry the trinket, your Charisma bonus counts double for attracting followers as a rogue or bard, and you may double the contracts you can take.	得到一个幸运专长（须满足其先决条件）。带着小饰品时，以游荡者或吟游诗人等级吸引追随者，魅力调整值加倍，能接的地下合约也加倍。
+The Frog God's Fane	蛙神寺
+You found the fane and reached its inner court.	你发现了蛙神寺并到达深处的内庭。
+Meditate on its secrets for at least 10 minutes, then make an Intelligence check (DC 15).	冥想至少 10 分钟，之后做一个智力检定（DC 15）。
+Any number may; one who fails must raise Intelligence permanently before trying again.	人数不限；检定失败者必须先永久提高智力才能再试。
+Skill Focus in a Knowledge skill of your choice, and you may use that skill as if trained. Permanent.	得到所选知识技能的技能专攻，且即使没有等级也能像受训一样使用。永久。
+Heward's Hall	海沃德大厅
+At least 10 ranks in a Perform skill, and a Perform check of DC 30 (no taking 10) in a public show at the hall.	至少一项表演技能 10 级，并在大厅公开演出中通过 DC 30 的表演检定（不能取 10）。
+The place grants its gift as the show ends.	演出结束时，地点立刻赐予好处。
+Only one person each night.	每晚只有一人。
+Skill Focus in the Perform skill you used (or a bardic feat if you already have it), and +2 on Craft checks with matching artist's tools for one year.	得到你所用表演技能的技能专攻（已有则可改选一个吟唱专长），并在相应艺术工具的工艺检定中 +2，持续一年。
+The Highest Spire	最高的尖塔
+On the city's holiday, climb from the foundation to the top without magic.	在城市假日，不借助魔法，从地基一路爬到塔尖。
+The first to finish gains the power at once (Climb DC 15 for the spiral way, DC 25 to stay on top).	第一个完成的人立刻获得力量（螺旋爬 DC 15，停在塔顶 DC 25）。
+Once a champion is named, nobody else may gain it for a year.	一旦选出冠军，一年内其他人都不能再获得。
+Skill Focus (Climb) or Agile Athlete. The champion also gets +2 on Diplomacy in that city and a 10% discount on trade for a year.	技能专攻（攀爬）或灵活竞技。冠军另得：该城交涉 +2，一年内买卖 9 折。
+Iron Wyrm Vault	铁龙之墓
+You got through the vault's defences.	你闯过了宝库的重重防护。
+Hold an item from the vault as proof.	持有一件来自宝库的物品作为证据。
+Anyone who goes in and brings back proof.	任何进入并带回证据的人都可以获得。
+One of: Stealthy, Tactile Trapsmith, or Skill Focus in Disable Device, Hide, Move Silently, Open Lock or Search. Also +2 Diplomacy and gather information with thieves, -2 with guards and nobles. Permanent.	下列专长之一：隐秘、灵敏触觉，或技能专攻（解除装置、躲藏、潜行、开锁、搜索）。另外对盗贼交涉和收集信息 +2，对守卫和贵族 −2。永久。
+Olidammara's Shell	渥利达马拉的外壳
+You hold at least one luck feat.	你至少拥有一个幸运专长。
+Touch the shell and hold it for a round.	触摸外壳并保持一轮。
+Anyone may, but each try rolls 1d6: on a 1 the shell vanishes before you touch it.	任何人都可以，但每次尝试掷 1d6：掷到 1，外壳会在你碰到之前消失。
+Five one-use luck rerolls, which fade after a number of days equal to two d6 multiplied.	得到 5 次一次性的运气重掷；两个 1d6 相乘的天数之后，没用掉的会消失。
+Otyugh Hole	食腐兽洞穴
+Character level 3 or higher.	角色等级 3 级或更高。
+Live through a whole week inside the hole.	在洞里整整熬过一周。
+Only one person a week; if many learn of it, its gift is cheapened and lost.	一周只有一人；知道的人多了，好处就会变廉价并消失。
+One feat: Extend Rage, Iron Will, Menacing Demeanor or Skill Focus (Intimidate). Permanent.	一个专长：持续狂暴、钢铁意志、威胁举止或技能专攻（威吓）。永久。
+Abandon the place	放弃此地
