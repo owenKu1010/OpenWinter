@@ -1,0 +1,45 @@
+Feat	English	Chinese	Prerequisite	Kind
+28920	Paladin of Tyranny: Aura of Evil	专制圣武士：邪恶灵光	专制圣武士：邪恶灵光，力量等于圣武士等级，如同邪恶神祇的牧师	MARKER
+28921	Paladin of Tyranny: Detect Good	专制圣武士：侦测善良	专制圣武士：随意使用侦测善良（类法术）	MARKER
+28922	Paladin of Tyranny: Smite Good	专制圣武士：破善斩	专制圣武士：破善斩（超自然），成长与破邪斩相同	MARKER
+28923	Paladin of Tyranny: Death Touch	专制圣武士：死亡之触	专制圣武士2级：死亡之触（超自然），取代圣疗	MARKER
+28924	Paladin of Tyranny: Aura of Despair	专制圣武士：绝望圣光	专制圣武士3级：绝望圣光（超自然），10尺内敌人所有豁免 -2	MARKER
+28925	Paladin of Tyranny: Rebuke Undead	专制圣武士：斥喝不死生物	专制圣武士4级：斥喝不死生物，取代驱散不死生物	MARKER
+28926	Paladin of Tyranny: Inflict Disease	专制圣武士：引发疾病	专制圣武士6级：引发疾病（类法术），每周次数等于标准圣武士移除疾病的次数	MARKER
+28927	Paladin of Tyranny Spells	专制圣武士法术	专制圣武士：圣武士法术表改为邪恶法术表	SPELLS
+28928	Barbarian Bard Spells	野蛮吟游诗人法术	野蛮吟游诗人：吟游诗人法术表加入自然、野性法术	SPELLS
+28929	Barbarian Bard: Illiteracy	野蛮吟游诗人：文盲	野蛮吟游诗人：与野蛮人一样是文盲，不能使用或抄录卷轴	MARKER
+28930	Urban Tracking	城市追踪	城市巡林客1级：以收集信息追踪目标，取代追踪	MARKER
+28931	Urban Ranger: Swift Tracker	城市巡林客：迅捷追踪者	城市巡林客8级：城市追踪每半小时检定一次且不受 -5 减值	MARKER
+28932	Urban Ranger: Hide in Plain Sight	城市巡林客：躲藏目光（任意区域）	城市巡林客17级：躲藏目光不限自然地形	MARKER
+28933	Urban Ranger Spells	城市巡林客法术	城市巡林客：巡林客法术表加入城市法术	SPELLS
+28934	Urban Ranger Traits	城市巡林客特性	城市巡林客：动物伙伴不大于中型、野性认同仅半级、宿敌可选组织、没有穿林与伪装	MARKER
+28935	Planar Ranger Traits	位面巡林客特性	位面巡林客：对天界或炼狱魔法兽的野性认同无惩罚（对动物 -4）；可选天界或炼狱版本动物伙伴；影响动物的法术也影响天界或炼狱版本动物	MARKER
+28936	Druid Avenger: Rage	德鲁伊复仇者：狂暴	德鲁伊复仇者1级：狂暴(特异)每天1次，每5级多1次；没有高等狂暴、意志坚定、终极狂暴	MARKER
+28937	Druid Avenger: Fast Movement	德鲁伊复仇者：健步如飞	德鲁伊复仇者：基本地面速度 +10 尺(同野蛮人，特异)	MARKER
+28938	Druid Avenger: Tireless Rage	德鲁伊复仇者：不疲狂暴	德鲁伊复仇者17级：狂暴后不再疲乏	MARKER
+28939	Druid Avenger Penalties	德鲁伊复仇者代价	德鲁伊复仇者：没有动物伙伴，不能把法术转换成召唤法术，野性认同检定 -4	MARKER
+28940	Hunter Druid: Wisdom AC and Speed	猎手德鲁伊：无甲防御与速度	猎手德鲁伊：无甲 AC 加值(同武僧，用感知调整值)与快速移动(同武僧)	MARKER
+28941	Hunter Druid: Track	猎手德鲁伊：追踪	猎手德鲁伊：奖励专长追踪；8级起快速追踪(同巡林客)	MARKER
+28942	Hunter Druid: Favored Enemy	猎手德鲁伊：宿敌	猎手德鲁伊：宿敌(同巡林客)	MARKER
+28943	Hunter Barbarian: Favored Enemy	猎人野蛮人：宿敌	猎人野蛮人：宿敌(同巡林客)	MARKER
+28944	Hunter Barbarian: Improved Precise Shot	猎人野蛮人：精通精准射击	猎人野蛮人11级：箭术风格熟稔(精通精准射击)	MARKER
+28945	Thug	暴徒	战士变体暴徒：每级技能点 4+智力；只熟练简易与军用武器和轻甲；城市追踪加入奖励专长表	MARKER
+28946	Combat Sorcerer: Light Armor Casting	战斗术士：轻甲施法	战斗术士：穿轻甲施放术士法术没有奥术失败率	ASF
+28947	Combat Sorcerer: Weapon Proficiency	战斗术士：武器擅长	战斗术士1级：任选一件军用轻武器或单手武器的擅长	MARKER
+28948	Combat Reflexes	战斗反射	武僧战斗方式用：基础没有战斗反射专长行，标记	MARKER
+28949	Improved Feint	精通佯攻	武僧战斗方式用：基础没有精通佯攻专长行，标记	MARKER
+28950	Improved Sunder	精通击破武器	武僧战斗方式用：基础没有精通击破武器专长行，标记	MARKER
+28951	Diehard	顽强	武僧战斗方式用：基础没有顽强专长行，标记	MARKER
+28952	Monk Style Snake Strike: Escape Artist +2	武僧战斗方式蛇击流：脱逃 +2	武僧1级选蛇击流：脱逃检定 +2；6级奖励能力（由闪避专长授予的防御等级闪避加值提高到 +2(先决：平衡 4 级，脱逃 9 级)）未做	MARKER
+28953	Monk Style Wuji (grapple and disarm): Tumble +2	武僧战斗方式无极流：翻滚 +2	武僧1级选无极流：翻滚检定 +2；6级奖励能力（防御式战斗或寓守于攻时，擒抱与卸除武器检定 +2(先决：翻滚 9 级，寓守于攻)）未做	SKILL
+28954	Monk Style Fist and Foot: Balance +2	武僧战斗方式拳脚流：平衡 +2	武僧1级选拳脚流：平衡检定 +2；6级奖励能力（对试图冲撞或绊摔你的对手借机攻击 +2，避免被绊摔或冲撞的检定 +4(先决：平衡 9 级，翻滚 4 级)）未做	SKILL
+28955	Monk Style Hidden Eye: Listen +2	武僧战斗方式隐目流：聆听 +2	武僧1级选隐目流：聆听检定 +2；6级奖励能力（徒手防御战斗、寓守于攻或完全防御时，闪避防御加值再 +1(先决：聆听 9 级，灵敏)）未做	SKILL
+28956	Monk Style Destroying Strike: Intimidate +2	武僧战斗方式灭击流：威吓 +2	武僧1级选灭击流：威吓检定 +2；6级奖励能力（威吓使对手士气受挫后10轮内，对其冲撞与闯越的力量检定 +4(先决：威吓 4 级，表演舞蹈 4 级)）未做	SKILL
+28957	Monk Style Passive (feint): Bluff +2	武僧战斗方式被动流：唬骗 +2	武僧1级选被动流：唬骗检定 +2；6级奖励能力（对失去敏捷加值的对手绊摔的力量检定 +4(先决：唬骗 4 级，察言观色 4 级，技能专攻唬骗)）未做	SKILL
+28958	Monk Style Sleeping Tiger: Hide +2	武僧战斗方式睡虎流：躲藏 +2	武僧1级选睡虎流：躲藏检定 +2；6级奖励能力（每轮一次，对失去敏捷加值的对手轻型武器近战多 1d6(先决：躲藏 9 级，猛力攻击)）未做	SKILL
+28959	Monk Style Eternal (endurance): Concentration +2	武僧战斗方式永恒流：专注 +2	武僧1级选永恒流：专注检定 +2；6级奖励能力（防御式战斗、寓守于攻或完全防御时伤害减免 2/-(先决：专注 9 级)）未做	SKILL
+28960	Wilderness Rogue Special Abilities	荒野游荡者特殊能力	荒野游荡者：特殊能力(10、13、16、19级选取)的可选列表加入穿林(游侠7级)、伪装(游侠13级)、躲藏目光(游侠17级，先决伪装)	MARKER
+28961	Brawler Rogue: Fighter Bonus Feats	正面游荡者：战士奖励专长	正面游荡者：偷袭的每个升级处改为一个战士奖励专长（先决照常）	MARKER
+28962	Shapechanger Ranger	变形者巡林客	巡林客变体：荒野变形(仅限小型或中型动物)与健步如飞，失去战斗风格	MARKER
+28963	Natural Features Wild Shape	自然特征荒野变形	德鲁伊变体：荒野变形改为5/8/11/15级可同时叠加的自然特征（灵活、水生、飞行、元素等），每个特征消耗一次荒野变形	MARKER

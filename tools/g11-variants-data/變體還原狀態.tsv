@@ -37,6 +37,25 @@ ArcaneDomainIllusion	ALT	10	FULL
 ArcaneDomainNecromancy	ALT	10	FULL	
 ArcaneDomainStorm	ALT	10	FULL	
 ArcaneDomainTransmutation	ALT	10	FULL	
+SubAasimarIncarnateL1	SUBLEVEL	76	PART	28840(阿斯莫魂能师替换等级：武器擅长)
+SubAasimarIncarnateL3	SUBLEVEL	76	PART	28841(阿斯莫魂能师替换等级：魂能光辉(Su))
+SubAasimarIncarnateL7	SUBLEVEL	76	PART	28842(阿斯莫魂能师替换等级：共享魂能光辉(Su))
+SubDwarfSoulbornL1	SUBLEVEL	77	PART	28843(矮人天魂者替换等级：打击异端)
+SubDwarfSoulbornL3	SUBLEVEL	77	PART	28844(矮人天魂者替换等级：岩石洞察)
+SubDwarfSoulbornL9	SUBLEVEL	77	PART	28845(矮人天魂者替换等级：共享魂能防护)
+SubElfSoulbornL1	SUBLEVEL	77	PART	28846(精灵天魂者替换等级：打击异端（远程）)
+SubElfSoulbornL2	SUBLEVEL	77	PART	28847(精灵天魂者替换等级：魂能防护)
+SubElfSoulbornL7	SUBLEVEL	77	PART	28848(精灵天魂者替换等级：先祖警觉(Ex))
+SubGnomeIncarnateL1	SUBLEVEL	76	PART	28849(侏儒魂能师替换等级：种族防御(Su))
+SubGnomeIncarnateL2	SUBLEVEL	76	PART	28850(侏儒魂能师替换等级：侦测思想(Sp))
+SubGnomeIncarnateL7	SUBLEVEL	76	PART	28851(侏儒魂能师替换等级：共享魂能光辉)
+SubHalflingTotemistL1	SUBLEVEL	78	PART	28852(半身人图腾师替换等级：昏暗视觉(Su))
+SubHalflingTotemistL3	SUBLEVEL	78	PART	28853(半身人图腾师替换等级：野性精力(Su))
+SubHalflingTotemistL8	SUBLEVEL	78	PART	28854(半身人图腾师替换等级：快速移动(Ex))
+SubTieflingIncarnateL1	SUBLEVEL	76	NONE	28855(提夫林魂能师替换等级：黑暗视觉(Su))
+SubTieflingIncarnateL3	SUBLEVEL	76	NONE	28856(提夫林魂能师替换等级：魂能光辉(Su))
+SubTieflingIncarnateL7	SUBLEVEL	76	NONE	28857(提夫林魂能师替换等级：心灵感应(Su))
+ShamanicInvocation	ALT	143	NONE	28858(萨满邪术)
 GnomeFoe	SUBLEVEL	7	FULL	
 ElfFoe	SUBLEVEL	7	FULL	
 KoboldFoe	SUBLEVEL	7	FULL	
