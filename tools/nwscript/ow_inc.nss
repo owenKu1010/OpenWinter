@@ -5513,6 +5513,18 @@ int OW_Extinguish(object oCreature, int bSpendMove = FALSE)
     return NWNXPopInt();
 }
 
+// 接口 424（旋风）. oCreature (one with the int OW_WHIRLWIND, an air elemental) turns into a whirlwind (bOn = TRUE) or ends it (FALSE).
+// Once every 10 minutes, 1 round per 2 Hit Dice, as fast on the ground as it flies; no slam attacks meanwhile; smaller creatures
+// that touch it make Reflex saves or take damage and are caught up. Returns, for bOn: 1 done, 2 already one, -1 not ready,
+// -2 under water, 0 cannot, -5 classic rules; for FALSE: 1 ended, 0 it was none.
+int OW_Whirlwind(object oCreature, int bOn = TRUE)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(bOn);
+    NWNXCall("NWNX_OpenWinter", "Whirlwind");
+    return NWNXPopInt();
+}
+
 // 接口 409. oCreature crushes ("crush") or sweeps its tail ("sweep"), if fork_bigattack.2da gives it that: every enemy within
 // the reach (and, for the sweep, the half circle behind it) and small enough makes a Reflex save, DC 10 + half its Hit Dice +
 // its Strength modifier, or takes the dice of its size as bludgeoning damage (the row says: half on a save, thrown down on a

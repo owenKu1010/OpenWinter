@@ -11,11 +11,14 @@ namespace OpenWinter.Game.Rules;
 /// OW_MASTERY (creature string Air, Earth or Water) and OW_BULLRUSH_NO_AOO (1): see <see cref="SavantForm"/>, which holds the
 /// masteries, the push and the bull rush checks for the elemental savant too.
 /// OW_ONHIT_IGNITE (creature int, the Reflex DC; 1 = 10 + half the Hit Dice + Constitution modifier): a melee blow that deals
-/// damage sets the target on fire (<see cref="ForkBurning.Ignite"/>) unless it saves; OW_DOUSE (1): such a blow puts the target's fire out.
+/// damage sets the target on fire (<see cref="ForkBurning.Ignite"/>) unless it saves; OW_DOUSE (1): such a blow puts the target's fire out and
+/// dispels the magical fire on it: each spell with the Fire descriptor (prc_spells.2da) running on the target is dispelled on d20 + the
+/// attacker's Hit Dice against 11 + that spell's caster level (a water elemental touching a magical fire source acts as Dispel Magic).
 /// </summary>
 public static class ForkElementals
 {
     public const string ImmuneSleepLocal = "OW_IMM_SLEEP", ImmuneStunLocal = "OW_IMM_STUN", IgniteLocal = "OW_ONHIT_IGNITE", DouseLocal = "OW_DOUSE";
+    public const int FireDescriptor = 0x400;
 
     /// <summary>The creature is immune to this IMMUNITY_TYPE_* because of its own OW_IMM_SLEEP or OW_IMM_STUN.</summary>
     public static bool Immune(World w, Creature c, int immunity)
@@ -25,6 +28,14 @@ public static class ForkElementals
         return local.Length > 0 && c.Locals.Ints.GetValueOrDefault(local) != 0 && ForkRaceGaps.Tabletop(w);
     }
 
+    /// <summary>A douse blow's dispel: the spells with the Fire descriptor running on the target end on d20 + the attacker's Hit Dice against 11 + their caster level. Returns how many ended.</summary>
+    public static int DouseMagicFire(World w, Creature att, Creature target)
+    {
+        if (target.Effects.Count == 0) return 0;
+        int level = Math.Max(ForkMonsterClass.HitDice(w, att), att.TotalLevel);
+        return w.System<EffectSystem>().DispelSpells(target, level, spell => (ForkDescriptorResistance.Descriptors(w, null, spell) & FireDescriptor) != 0);
+    }
+
     /// <summary>A melee blow that dealt damage: OW_DOUSE puts the target's fire out, OW_ONHIT_IGNITE sets it on fire unless it makes a Reflex save.</summary>
     public static void OnHit(World w, AttackContext a, int dealt)
     {
@@ -32,7 +43,11 @@ public static class ForkElementals
         var att = a.Attacker;
         if (att.Locals.Ints.Count == 0) return;
         var fire = w.System<ForkBurning>();
-        if (att.Locals.Ints.GetValueOrDefault(DouseLocal) != 0) fire.Extinguish(t);
+        if (att.Locals.Ints.GetValueOrDefault(DouseLocal) != 0)
+        {
+            fire.Extinguish(t);
+            DouseMagicFire(w, att, t);
+        }
         int dc = att.Locals.Ints.GetValueOrDefault(IgniteLocal);
         if (dc <= 0) return;
         if (dc == 1) dc = 10 + Math.Max(ForkMonsterClass.HitDice(w, att), att.TotalLevel) / 2 + CreatureRules.AbilityModifier(w, att, NwRules.AbilityCon);

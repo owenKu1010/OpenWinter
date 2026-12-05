@@ -19,6 +19,7 @@
 
 | ApiLevel | 内容 |
 |---|---|
+| 26 | 需求 424 补（元素生物）：函数 `Whirlwind`（风元素的旋风）；生物变量 `OW_WHIRLWIND`、`OW_WHIRL_ON`、`OW_WHIRL_READY`、`OW_WHIRL_DC`；`OW_DOUSE` 命中时也对带火焰描述的法术做解除魔法 |
 | 24 | 需求 426（龙裔龙之相）：函数 `OpenWinter.Breath`；表 `fork_breath`（随生命骰长的喷吐：线形、锥形）、`fork_visionhd`（视觉随生命骰分段）、`fork_feat_immune`（专长给的免疫）；`fork_feat_gift` 新栏 GrantFlyMan、GrantGlide、GrantFlyHD、GrantFlyFreeHD；生物整数 `OW_BREATH_TYPE` |
 | 23 | 需求 425（龙裔重生仪式）：生物变量 `OW_DRAGON_ASPECT`（龙之相，进存档、换模组带着）；资料表 `fork_dragonaspect`、`fork_dragonrite`、`fork_dragonblood`；通知 `dragon-rite` 与请求 `dragon-rite`、`dragon-rite-start`、`dragon-rite-abandon`、`dragon-rite-finish`（见 NOTIFY.md） |
 | 22 | 需求 424（元素生物）：生物变量 `OW_IMM_SLEEP`、`OW_IMM_STUN`（睡眠、震慑免疫）、`OW_MASTERY`（御风土水）、`OW_BULLRUSH_NO_AOO`、`OW_ONHIT_IGNITE`、`OW_DOUSE`、`OW_BURNING`；函数 `Ignite`、`Extinguish`（著火状态） |
@@ -464,6 +465,7 @@
 | `OpenWinter.Jet` | 生物、要远离的对象（无效＝向后） | 喷射（需求 375，PnP）：有整数 `OW_JET_FT`（尺）的水中生物沿直线冲出这么远，水到头就停，每分钟一次。1 冲了，0 不是生物或没有 `OW_JET_FT`，−1 不在水中，−2 不到一分钟，−5 经典规则。包装 `OW_Jet` |
 | `OpenWinter.Ignite` | 生物、回合数、点火的对象（可无效） | 著火（需求 424，PnP）：目标著火这么多轮，每轮 1d6 火焰伤害，入水立刻熄灭，火伤害不了它（免疫火）也熄；已著火取较长。1 著火，0 不能（死亡、在水里、不是生物、0 轮），−5 经典规则。包装 `OW_Ignite` |
 | `OpenWinter.Extinguish` | 生物、是否花一个移动动作（1 花、0 免费） | 熄火（需求 424，PnP）：1 熄了，2 本来没著火，−1 没有移动动作，0 不是生物，−5 经典规则。包装 `OW_Extinguish` |
+| `OpenWinter.Whirlwind` | 生物、1 变成旋风或 0 结束旋风 | 风元素的旋风（需求 424，PnP）：有整数 OW_WHIRLWIND 的生物，每 10 分钟可变成旋风一次，持续每 2 生命骰 1 轮（至少 1 轮），地面速度同飞行速度（OW_FLY_SPEED），变成旋风时不做挥击攻击、不威胁周围；比它小一级以上、不是它朋友的生物碰到（5 尺内）每轮一次：反射豁免失败受伤，再一次反射失败被卷起（不能自己移动，敏捷 −4、攻击 −2，每轮自动受同样的伤害；会飞的每轮反射豁免可挣脱）。DC 与伤害按体型（小型 11、1d4，中型 13、1d6，大型 16、2d6，超大型 22、2d8，21、24 生命骰起 25、28）。回 1 已变，2 本来就是，−1 没到 10 分钟，−2 在水里，0 不是能变的生物（或没这个生物）、结束时本来不是旋风，−5 经典规则。结束：1 结束了。包装 `OW_Whirlwind`。水元素的漩涡不是这个系统 |
 | `OpenWinter.HasTemplate` | 生物、模板 Label | 1 有，0 没有。包装 `OW_HasTemplate` |
 | `OpenWinter.CanTakeTemplate` | 生物、模板 Label | 能不能套（不套上）：回答跟 ApplyTemplate 一样，1＝可以。包装 `OW_CanTakeTemplate`；建角介面用 |
 | `OpenWinter.TemplatesFor` | 生物、Kind（0 全部） | 这个生物能套的模板 Label，`;` 隔开，照表的顺序（建角问先天的：Kind 1）；经典规则或选了 PRC8 模板时空字符串。包装 `OW_GetTemplatesFor` |
@@ -2044,7 +2046,8 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_STAMPEDE` `OW_STAMPEDE_DC` `OW_STAMPEDE_FT` | 生物整数（只 PnP，需求 384，`ForkAquatic.Stampede`）：OW_STAMPEDE＝1 是兽群一员。群里一只受伤（血量比上次看少）或脚本调 `OW_Stampede` 时，30 尺（9.144 米）内每只同群、不互为敌人、不是跟随者（Master 无）、还没在冲的，一起朝同一个方向直线狂奔 OW_STAMPEDE_FT 尺（默认 60，约 8 秒）：背向吓到它的东西（脚本给的，否则 20 米内最近的敌人，没有就向后）。冲的时候路上体型至少小一级、不是兽群的生物，每回合一次做反射豁免，DC＝OW_STAMPEDE_DC（默认 24），失败吃伤害骰（生物字符串 `OW_TRAMPLE` 当骰，没有就 2d6）的钝击，成功减半。主要给城主放的兽群，单个跟随者的野牛不触发。脚本 `OW_Stampede(生物, 吓到它的对象)`，NWNX 函数 `Stampede` |
 | `OW_IMM_SLEEP` `OW_IMM_STUN` | 生物整数（需求 424，只 PnP）：1＝免疫睡眠、免疫震慑；与效果或物品给的免疫相同（效果挂不上，显示 Immune to Sleep 一类的字样）。构装、不死、植物、泥怪、元素用 |
 | `OW_MASTERY` `OW_BULLRUSH_NO_AOO` | 生物（需求 424，只 PnP）：`OW_MASTERY` 字符串 Air、Earth、Water＝御风、御土、御水（与元素专家的一样：风，空中的对手攻击与伤害 −1；土，双方着地 +1，对手在空中或水中 −4；水，双方在水中 +1，一方着地 −4；土与水的加值也加在冲撞的对抗检定上）。`OW_BULLRUSH_NO_AOO`＝1：这个生物的冲撞不引发借机攻击 |
-| `OW_ONHIT_IGNITE` `OW_DOUSE` `OW_BURNING` | 生物整数（需求 424，只 PnP）：`OW_ONHIT_IGNITE`＝近战命中造成伤害后，目标做反射豁免（DC 取这个值；1＝10＋½生命骰＋体质调整）失败就著火 1d4 轮。`OW_DOUSE`＝1：这样的命中把目标的火熄掉。`OW_BURNING`：引擎写，1＝正在著火，脚本只读 |
+| `OW_ONHIT_IGNITE` `OW_DOUSE` `OW_BURNING` | 生物整数（需求 424，只 PnP）：`OW_ONHIT_IGNITE`＝近战命中造成伤害后，目标做反射豁免（DC 取这个值；1＝10＋½生命骰＋体质调整）失败就著火 1d4 轮。`OW_DOUSE`＝1：这样的命中把目标的火熄掉，并对目标身上带火焰描述的法术（prc_spells.2da 的 Descriptor 含 Fire，0x400）做解除魔法：每个法术掷 d20＋攻击者生命骰，对 11＋该法术的施法者等级（目标的 `OW_DISPEL_DC` 加高），成功就结束（水元素碰到魔法火源）。`OW_BURNING`：引擎写，1＝正在著火，脚本只读 |
+| `OW_WHIRLWIND` `OW_WHIRL_ON` `OW_WHIRL_READY` `OW_WHIRL_DC` `OW_WHIRL_SPEED` `OW_WHIRLED` | 生物（需求 424，只 PnP，`ForkWhirlwind`）：`OW_WHIRLWIND`（整数）不是 0＝能变旋风（用函数 `Whirlwind`）。`OW_WHIRL_ON`（整数）：引擎写，1＝正是旋风，脚本只读。`OW_WHIRL_READY`（浮点数）：引擎写，下次能变的游戏时间（秒）。`OW_WHIRL_DC`（整数）：大于 0 时取代体型表的豁免 DC。`OW_WHIRL_SPEED`（整数）：引擎自用，变成旋风前的地面速度加 1。`OW_WHIRLED`：被旋风卷起的生物身上两个减值效果的标签 |
 | `OW_TRIP_BITE` | 生物整数：1＝生物武器（咬）命中并造成伤害时，免费绊摔一次：对抗检定 +2，免接触攻击、不引发借机、失败不会被反绊；对方已倒地或体型过大不动作。只在 PnP；有标 `OW_GRAB_TRIGGER` 的天生武器时只认那一把，爪耙（OW_RAKE）不算（狼人狼形与混合形，需求 365；`CombatSystem.BiteHit`） |
 | `OW_BITE_DISEASE` | 生物整数：`disease.2da` 的行号；有这个旋钮时，生物武器命中并造成伤害，目标做强韧豁免，失败得该疾病（已患病者不再得）。DC 用 `OW_BITE_DISEASE_DC`（大于 0 时），否则照原书 10＋生命骰一半＋体质调整。行号 0 也算（所以要「没有」就删掉这个整数）。只在 PnP（鼠人，需求 365） |
 | `OW_BITE_DISEASE_DC` | 生物整数：疾病咬的强韧豁免 DC；0 或没设＝照上一行的原书算法。疾病效果的整数 5 存这个 DC（0＝用 disease.2da 的 First_Save／Subs_Save），之后每天的豁免也用它 |
