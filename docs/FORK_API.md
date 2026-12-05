@@ -19,6 +19,7 @@
 
 | ApiLevel | 内容 |
 |---|---|
+| 21 | 需求 423（元素光环）：`OW_Grant` 新项目 Penetration 的条件 Element（Air、Earth、Fire、Water）：攻击视同带该元素，破除只被该元素破除的伤害减免 |
 | 20 | 需求 421 补（力场、交流光环）：`OW_Grant` 新项目 `IgnoreIncorporealMiss`；`MindLink`（多方心灵链接） |
 | 19 | 水位与地形幻象（需求 421）：`WaterLevel`、`WaterLevelRevert`、`WaterLevelAt`（控水术：水位升降 N 尺，可还原）；`TerrainIllusion`、`TerrainIllusionDisbelieve`、`TerrainIllusionSees`、`TerrainIllusionEnd`（幻景地形、幻象奥秘：只有没识破的人看到画出来的地形，真实地面与行走网格不变）；通知 `water-level`，`area-tiles` 也会单发给某个玩家；`OW_WATER`、`OW_WATER_DEPTH` |
 | 18 | 需求 421（圣念者光环）：`OW_Grant` 新项目 `SpellDC`（可带 `Descriptor:` 条件）与 `FatigueIgnore` |
@@ -1435,6 +1436,7 @@ PRC 的 `PRCGetSaveDC` 自己查法术环数：脚本里写死的几个 spells.2
 - 项目（编号 396，灵域光环；只 PnP）：`Grapple`、`Trip`、`Bullrush`、`Disarm`：这个动作的对抗检定加值，自己发动或抵抗都算（引擎所有擒抱、绊摔、冲撞、卸除的检定都问 `ForkBodyMods.Bonus`，已含它）。`CritThreat`：武器重击威胁范围多这么多数（加在精通重击、锐锋之后，只加一次不翻倍）。`HardnessHalf`：值大于 0＝打门、放置物、有 OW_HARDNESS 的生物时，对方硬度只算一半。`Penetration|条件`：打法术抗力／灵能抗力的施法者等级检定加值，条件写目标：`Type:Outsider`（生物类型名）、`Race:racialtypes 列号`、`Subtype:名`、`Align:Good|Evil|Lawful|Chaotic`，逗号隔开全部符合才算，例如 `Penetration|Type:Outsider`（不写条件＝对谁都加）。`Attack|…`、`Damage|…` 的条件多了 `VsHurt`（目标生命值不满）、`VsAttackerOfAlly`（目标正在打（上一击或现行攻击令）别的、与授予者友好的生物，不含授予者自己）和 `Type:名`，例如 `Damage|VsHurt`。C#：`ForkBonuses.ToManeuver`、`ToCritThreat`、`HalvesHardness`、`ToPenetration`。
 - 项目（编号 421，圣念者光环；只 PnP，ApiLevel 18）：`SpellDC`（这个生物所施法术、异能的豁免 DC 加值；可在 `|` 后接描述条件 `Descriptor:Light`、`Descriptor:Darkness`，逗号隔开，施放的法术描述要全含；可用描述名 Acid Air Chaotic Cold Darkness Death Earth Electricity Evil Fear Fire Force Good LanguageDependent Lawful Light MindAffecting Sonic Water；描述取自 prc_spells.2da 或施法者的 PRC_Descriptor；不带条件＝所有法术）、`FatigueIgnore`（值大于 0＝这个生物不受疲劳与力竭的任何负面效果：属性减值、减速、不能跑与冲锋都不套用，也包括 PRC8 的 PRCFatigue、PRCExhausted 与狂暴后遗症的属性减值；疲劳状态本身保留，疲劳等级照旧回报，收回来源或离开光环后立刻生效）。光暗各给一个来源时两项相加。
 - 项目（编号 421 补，力场光环；只 PnP，ApiLevel 20）：IgnoreIncorporealMiss（值大于 0＝这个生物的武器攻击打虚体目标时无视 50% 失手率；非魔法武器穿过的免疫照旧，幽灵之触不受影响）。
+- 项目（编号 423，元素光环；只 PnP，ApiLevel 21）：`Penetration|Element:Air`（也可 Earth、Fire、Water；值大于 0）：这个生物的武器攻击打伤害减免时，视同带该元素，所以只有那个元素才能破除的减免（元素武器、元素生物，穿透条件写 air／earth／fire／water）被破除；不是抗性检定加值，法术伤害仍不受减免。穿透条件与 的 Bypass 与穿透条件文字都认这四个元素名，武器视同带有的性质列表也认。
 - 类型：alchemical armor circumstance competence deflection dodge enhancement inherent insight luck morale natural profane racial resistance sacred shield size untyped。
 - 期限：Session（角色离开游戏为止，存档会保留；登入时再给一次）、Rest（休息也清掉）、Keep（跟着角色存）。
 - 条件（ApiLevel 4，接在期限后面，分号隔开，最多 4 个）：`Feat:专长列`、`Class:职业列`、`Class:职业列:最少等级`。全部符合时才算，例如 `Session;Feat:3235`；不符合时自动不算，不必等脚本收回，再符合又算。较旧的引擎对带条件的期限回 −4，脚本照旧办法给。

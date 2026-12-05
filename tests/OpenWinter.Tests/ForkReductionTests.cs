@@ -603,4 +603,29 @@ public class ForkReductionTests
         Assert.Equal(1, Soak());                                            // in the air: 1 less
         attacker.Locals.Ints.Remove(CreatureRules.FlyLocal);
     }
+
+    /// <summary>Request 423: OW_Grant "Penetration|Element:Fire" makes the creature's weapons count as fire against a reduction fire overcomes.</summary>
+    [DataFact]
+    public void AGrantedElementOvercomesTheReductionOfThatElementOnly()
+    {
+        var (w, area) = Make();
+        var c = Human(w, area, 2);
+        var sword = Give(w, c, Longsword, 0);
+        var t = Human(w, area, 6);
+        t.Effects.Add(Reduction(w, 10, 1, "fire"));
+        Assert.True(ReductionBypass.Parse("fire|water")!.OvercomeBy(BlowTraits.Water));
+        Assert.False(ForkReduction.WeaponEffective(w, c, sword, t, false));
+        Assert.Equal(ForkBonuses.Result.Done, ForkBonuses.Grant(w, c, "aura/fire", "Penetration|Element:fire", "untyped", 1, "Session"));
+        Assert.Equal(BlowTraits.Fire, ForkBonuses.GrantedElements(w, c));
+        Assert.Equal(0, ForkBonuses.ToPenetration(w, c, t));
+        Assert.True(ForkReduction.WeaponEffective(w, c, sword, t, false));
+        t.Effects.Clear();
+        t.Effects.Add(Reduction(w, 10, 1, "water"));
+        Assert.False(ForkReduction.WeaponEffective(w, c, sword, t, false));
+        Assert.NotEqual(ForkBonuses.Result.Done, ForkBonuses.Grant(w, c, "aura/x", "Penetration|Element:Wood", "untyped", 1, "Session"));
+        Assert.True(ForkBonuses.Revoke(w, c, "aura/fire"));
+        t.Effects.Clear();
+        t.Effects.Add(Reduction(w, 10, 1, "fire"));
+        Assert.False(ForkReduction.WeaponEffective(w, c, sword, t, false));
+    }
 }
