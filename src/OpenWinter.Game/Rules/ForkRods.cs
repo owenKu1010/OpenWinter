@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using System.Numerics;
 using System.Text;
 using OpenWinter.Aurora.Resources;
 using OpenWinter.Game.Combat;
@@ -26,7 +27,7 @@ namespace OpenWinter.Game.Rules;
 /// </summary>
 public static class ForkRods
 {
-    public const string Table = "fork_rod", Local = "OW_ROD", EffectMetamagic = "metamagic", EffectWithering = "withering", EffectViper = "viper";
+    public const string Table = "fork_rod", Local = "OW_ROD", EffectMetamagic = "metamagic", EffectWithering = "withering", EffectViper = "viper", EffectEnemies = "enemies";
     public const string ArmedLocal = "OW_ROD_ARMED", NextLocal = "OW_ROD_NEXT";
     public const string MetaLocal = "OW_ROD_META", MaxLocal = "OW_ROD_MAX", UntilLocal = "OW_ROD_UNTIL";
     /// <summary>How long a used metamagic rod waits for the spell it is to be applied to.</summary>
@@ -86,7 +87,7 @@ public static class ForkRods
         // The rods with no engine effect of their own: what they are is their item properties (DMG p.237-). Rows are only ever appended.
         foreach (var o in Others)
         {
-            string p = o.Props switch { "greater-dispelling" => CastRow(r, 67, 3, 10), "dispel" => CastRow(r, 41, 3, 10), "viper" => "6,0,2,2,0,0;" + (UniquePowerRow(r) is >= 0 and var u ? $"15,{u},3,8,0,0" : "6,0,2,2,0,0"), _ => o.Props };
+            string p = o.Props switch { "greater-dispelling" => CastRow(r, 67, 3, 10), "dispel" => CastRow(r, 41, 3, 10), "unique-3day" => UniquePowerRow(r) is >= 0 and var u3 ? $"15,{u3},3,10,0,0" : "****", "viper" => "6,0,2,2,0,0;" + (UniquePowerRow(r) is >= 0 and var u ? $"15,{u},3,8,0,0" : "6,0,2,2,0,0"), _ => o.Props };
             sb.Append(row++).Append(' ').Append(o.Key).Append(" \"").Append(o.Name).Append("\" ").Append(o.Price).Append(' ').Append(o.Cl).Append(' ')
               .Append(o.Spells.Length > 0 ? o.Spells : "****").Append(" **** ").Append(p).Append(' ').Append(o.Effect.Length > 0 ? o.Effect : "****").Append(" **** **** ****\n");
         }
@@ -107,6 +108,7 @@ public static class ForkRods
         // 7 = enhancement bonus +1 / +2 (cost table 2); "withering" and "viper" are done by OnHit and Use below.
         new("Withering", "Rod of Withering", 25000, 13, "", "6,0,2,1,0,0", EffectWithering),
         new("Viper", "Rod of the Viper", 19000, 10, "", "viper", EffectViper),
+        new("EnemyDetection", "Rod of Enemy Detection", 23500, 10, "186", "unique-3day", EffectEnemies),
     ];
 
     /// <summary>The Cast Spell property of a spell (the iprp_spells row whose SpellIndex it is) with the cost table and value; "****" when there is none.</summary>
@@ -142,6 +144,7 @@ public static class ForkRods
         var t = w.Resources.TwoDA(Table);
         if (row >= t.RowCount) return true;
         if (t.Get(row, "Effect") == EffectViper) return Arm(w, user, item);
+        if (t.Get(row, "Effect") == EffectEnemies) return user is Creature seeker && Detect(w, seeker);
         if (t.Get(row, "Effect") != EffectMetamagic) return true;
         if (user is not Creature c) return false;
         if (ForkMetaMagic.Classic(w)) { w.Output?.SendMessage(c, "Metamagic rods are for the tabletop rules."); return false; }
@@ -153,6 +156,29 @@ public static class ForkRods
         c.Locals.Ints[UntilLocal] = (int)w.Time + Window;
         foreach (var k in new[] { MetaLocal, MaxLocal, UntilLocal }) c.Locals.Touch(k);
         w.Output?.SendMessage(c, "The rod is ready: your next spell takes its metamagic.");
+        return true;
+    }
+
+    public const float DetectRange = 18.3f;   // 60 feet
+
+    /// <summary>
+    /// The Rod of Enemy Detection (DMG p.237): it points to creatures hostile to the holder within 60 feet, unseen, invisible or disguised as they may be, the nearest
+    /// first. The client is told (notify "rod-detect" {count, nearest, list:[{id, bearing, distance}]}, bearing in degrees clockwise from north) and the holder is
+    /// told in a line. One reading a use (the book's ten minutes of throbbing are one look here). False when there is nobody to tell.
+    /// </summary>
+    public static bool Detect(World w, Creature holder)
+    {
+        var found = (holder.Area?.Objects.OfType<Creature>() ?? [])
+            .Where(o => o != holder && !o.IsDead && !o.IsDestroyed && Vector3.Distance(o.Position, holder.Position) <= DetectRange && (w.Factions.IsEnemy(o, holder) || w.Factions.IsEnemy(holder, o)))
+            .OrderBy(o => Vector3.Distance(o.Position, holder.Position)).ToList();
+        var list = found.Select(o =>
+        {
+            var d = o.Position - holder.Position;
+            double bearing = (Math.Atan2(d.X, d.Y) * 180 / Math.PI + 360) % 360;
+            return new { id = o.Id, bearing = (int)Math.Round(bearing), distance = Math.Round(Vector3.Distance(o.Position, holder.Position), 1) };
+        }).ToList();
+        w.Output?.Notify("rod-detect", holder, new { count = list.Count, nearest = list.FirstOrDefault(), list }, holder);
+        w.Output?.SendMessage(holder, list.Count == 0 ? "The rod lies still: no enemies are near." : "The rod throbs in your hand, pointing at your enemies.");
         return true;
     }
 
