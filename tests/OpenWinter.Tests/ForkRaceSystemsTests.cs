@@ -643,6 +643,27 @@ public class ForkRaceSystemsTests
     [DataTheory]
     [InlineData(false)]
     [InlineData(true)]
+    public void ADeityGrantsOnlyItsOwnDomainsToAClericAndTheRacesMustHaveToBeAmongThem(bool classic)
+    {
+        const int Cleric = 2, Air = 0, Animal = 1, War = 2, Death = 3;
+        var w = Make(classic, ("fork_race_domain", $"Race Must Only\r\n0 {Human} {Air} ****\r\n"),
+            ("fork_deitydomain", $"Deity Domain\r\n0 Kossuth|Flame {Animal}\r\n1 Kossuth|Flame {Death}\r\n2 Akadi {Air}\r\n3 Akadi {Animal}\r\n"));
+        var c = w.Creatures.FromTemplate(new GffStruct());
+        c.Race = Human;
+        bool Refused(int d1, int d2) => ProgressionRules.Plan(w, c, new LevelChoice { Class = Cleric, Domain1 = d1, Domain2 = d2 }, player: true).Errors.Any(e => e.Code == "domains");
+        c.Deity = "Akadi";
+        Assert.False(Refused(Air, Animal));
+        Assert.Equal(!classic, Refused(Air, Death));
+        c.Deity = "flame";                                   // an alias, any case; the race's Air is not his
+        Assert.Equal(!classic, Refused(Animal, Death));
+        c.Deity = "Unlisted";
+        Assert.False(Refused(Air, Death));                           // a deity the table doesn't list holds nothing back
+        Assert.Equal(classic ? 0 : 2, ForkRaceDomain.OfDeity(w, "Kossuth").Count);
+    }
+
+    [DataTheory]
+    [InlineData(false)]
+    [InlineData(true)]
     public void HarmingWhatTheRaceSworeToSpareCosts(bool classic)
     {
         const int Dragon = 11, GreenLook = 44, TreeWalk = 5402;
