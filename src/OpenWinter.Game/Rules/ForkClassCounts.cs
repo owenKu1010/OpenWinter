@@ -43,7 +43,7 @@ public static class ForkClassCounts
         if (!On(w)) return 0;
         int n = ExtendAll(w, c, TrapSenseEffect) + Progression.ForkVariantEffects.TrapSense(w, c);          // 378: a variant adds
         foreach (var cc in c.Classes)
-            if (cc.Class is NwRules.ClassBarbarian or ClassRogue) n += Math.Min(cc.Level, TableTop) / 3;
+            if (cc.Class is NwRules.ClassBarbarian or ClassRogue && !Progression.ForkVariants.ReplacesSlot(w, c, cc.Class, TrapSenseEffect)) n += Math.Min(cc.Level, TableTop) / 3;   // 447: a variant may take it away
         return n;
     }
 
