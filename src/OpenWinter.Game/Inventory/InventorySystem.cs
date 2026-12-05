@@ -846,6 +846,7 @@ public sealed partial class InventorySystem : IWorldSystem
     /// <summary>Tells clients a creature's visible equipment changed (slot -1: removed).</summary>
     public void EquipmentChanged(Creature c, Item item, int slot)
     {
+        OpenWinter.Game.Rules.ForkCcohMisc.WeaponMoved(_world, c, item, slot >= 0);   // 459: the sheath or quiver model
         Changed(c);
         _world.MarkChanged(c);
         if (_world.Output == null || c.Area == null) return;
