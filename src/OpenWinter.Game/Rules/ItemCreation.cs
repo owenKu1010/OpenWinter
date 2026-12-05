@@ -79,12 +79,27 @@ public static class ItemCreation
         return Complete(w, maker, kind, info.SpellId, info.ClassType, info.CasterLevel, plan, blank);
     }
 
+    // The blueprints the finished item is made on: the HotU shells first, then the base game's own, for a module that lacks them (the scroll shell is in neither key nor hak).
+    static readonly Dictionary<CraftKind, string[]> Products = new()
+    {
+        [CraftKind.Potion] = [PotionBlueprint, "nw_it_mpotion001"],
+        [CraftKind.Scroll] = [ScrollBlueprint, "nw_it_sparscr001"],
+        [CraftKind.Wand] = [WandBlueprint, "nw_it_mwand001"],
+    };
+
+    /// <summary>The blueprint a finished potion, scroll or wand is made on: the first of its candidates the module has (the first when none is).</summary>
+    public static string Product(World w, CraftKind kind)
+    {
+        var list = Products[kind == CraftKind.Potion || kind == CraftKind.Scroll ? kind : CraftKind.Wand];
+        return list.FirstOrDefault(r => w.Resources.Contains(r, OpenWinter.Aurora.Resources.ResType.Uti)) ?? list[0];
+    }
+
     /// <summary>The making itself, once the plan has no problems: the item (or its work) comes into being, the price is paid, the blank is used up.</summary>
     static bool Complete(World w, Creature maker, CraftKind kind, int spellId, int classType, int casterLevel, Plan plan, Item blank)
     {
         int row = SpellRow(w, spellId, plan.CasterLevel);
         if (row < 0) { w.Output?.SendMessage(maker, "This spell can't be put into that item."); return true; }
-        string resref = kind switch { CraftKind.Potion => PotionBlueprint, CraftKind.Scroll => ScrollBlueprint, _ => WandBlueprint };
+        string resref = Product(w, kind);
         int charges = 0;
         if (kind == CraftKind.Wand)
         {

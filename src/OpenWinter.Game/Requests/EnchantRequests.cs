@@ -177,11 +177,11 @@ static class EnchantRequests
     {
         var w = r.World;
         var items = w.Inventory.AllItems(r.Player)
-            .Select(i => (item: i, gold: ItemMithral.Gold(w, i)))
-            .Where(x => x.gold >= 0 && !ForkItemLock.Locked(x.item))
-            .Select(x => new { id = x.item.Id, name = ItemName(w, x.item), gold = x.gold, afford = r.Player.Gold >= x.gold })
+            .Select(i => (item: i, why: ItemMithral.Reason(w, i), gold: ItemMithral.Gold(w, i)))
+            .Where(x => x.why != null)
+            .Select(x => new { id = x.item.Id, name = ItemName(w, x.item), gold = x.gold, afford = x.why == "" && r.Player.Gold >= x.gold, why = x.why })
             .ToArray();
-        w.Output?.Notify("mithral-open", r.Player, new { items, gold = r.Player.Gold }, r.Player);
+        w.Output?.Notify("mithral-open", r.Player, new { items, gold = r.Player.Gold, classic = w.ClassicRules }, r.Player);
     }
 
     [ClientRequest("mithral-make")]

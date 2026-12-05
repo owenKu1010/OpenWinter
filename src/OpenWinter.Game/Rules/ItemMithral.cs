@@ -40,6 +40,19 @@ public static class ItemMithral
         }
     }
 
+    /// <summary>Why an armor, shield or weapon can't be made of mithral ("": it can; null: it isn't one of those, so the page doesn't list it).</summary>
+    public static string? Reason(World w, Item item)
+    {
+        var kind = ItemPricing.KindOf(w, item.BaseItem);
+        if (kind is not (ItemPricing.ItemKind.Armor or ItemPricing.ItemKind.Shield or ItemPricing.ItemKind.Weapon)) return null;
+        if (w.ClassicRules) return "Tabletop rules only";
+        if (item.StackSize > 1) return "A stack can't be remade";
+        if (ForkMithral.Is(w, item)) return "Already mithral";
+        if (item.Locals.Ints.GetValueOrDefault(Combat.ForkSunder.RuinedLocal) != 0) return "Ruined";
+        if (ForkItemLock.Locked(item)) return "Being worked on";
+        return Gold(w, item) < 0 ? "Not metal or no armor value" : "";
+    }
+
     public static List<string> Problems(World w, Creature maker, Item item)
     {
         var why = new List<string>();

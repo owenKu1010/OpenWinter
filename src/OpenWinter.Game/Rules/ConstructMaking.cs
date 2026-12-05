@@ -16,7 +16,7 @@ public static class ConstructMaking
     // skills.2da rows added by B (skill_port): Craft (alchemy, basketweaving, weaving, bookbinding), Knowledge (the planes), Use Rope.
     public const int SkillAlchemy = 64, SkillBasketweaving = 65, SkillWeaving = 66, SkillBookbinding = 67, SkillPlanes = 58, SkillUseRope = 43;
 
-    public sealed record Kind(string Key, string Name, string Blueprint, int Price, int Gold, int Xp, int CasterLevel, string[] Spells, int[] Skills, int SkillDc, int Appearance = -1, int Hp = 0, int ExtraGold = 2500, int ExtraXp = 200, int LargerGold = 25000, int LargerXp = 2000, int MaxExtra = 20, bool NeedsBlueprint = false, int Align = 0, string Plane = "");
+    public sealed record Kind(string Key, string Name, string Blueprint, int Price, int Gold, int Xp, int CasterLevel, string[] Spells, int[] Skills, int SkillDc, int Appearance = -1, int Hp = 0, int ExtraGold = 2500, int ExtraXp = 200, int LargerGold = 25000, int LargerXp = 2000, int MaxExtra = 20, bool NeedsBlueprint = false, int Align = 0, string Plane = "", int Count = 1);
 
     // CraftArmor 25, CraftWeapon 26, Heal 4; clay and stone golems want Craft (sculpting 61, pottery 62, stonemasonry 63: skills.2da rows B added, request 398; the best one counts; before a 507 with those rows nobody can make them).
     public static readonly Kind[] Table =
@@ -44,11 +44,61 @@ public static class ConstructMaking
         // the work, and a costly spell is paid fifty times over. It needs a lich's phylactery (an item with the local OW_PHYLACTERY = 1; spent). Skill: bookbinding (waits for B).
         new("grisgol", "Grisgol", "zh_golem_grisgol", 210000, 110000, 8000, 19, ["controlundead", "geas", "illusoryscript", "insanity", "limitedwish", "mending", "polymorphany"], [SkillBookbinding], 25, -1, 0, 2500, 200, 0, 0, 0, true),
         new("iron", "Iron golem", "nw_goliron", 150000, 80000, 5600, 16, ["cloudkill", "geas", "limitedwish", "polymorphany"], [25, 26], 20),
+        .. BookConstructs,
+    ];
+
+    // The constructs of the other books of the 3R set (MM3, MM4, MM5, City of Splendors, Libris Mortis, Book of Dragons, Eberron...), each made on a blueprint of its own
+    // from Q ("zh_con_*"; none, no work). Figures are the books' own (see 專案資料/k2_audit/構裝-*.md). A spell the module lacks is waived, as for the others; Craft skills the
+    // game has no row for (woodworking, leatherworking, blacksmithing...) are not asked. Skills: 61 sculpting, 62 pottery, 63 stonemasonry, 25 Craft Armor, 26 Craft Weapon, 4 Heal.
+    static Kind B(string key, string name, string blueprint, int price, int gold, int xp, int cl, string[] spells, int[] skills, int dc, int extraGold = 0, int maxExtra = 0, int count = 1)
+        => new(key, name, blueprint, price, gold, xp, cl, spells, skills, dc, -1, 0, extraGold, 0, 0, 0, maxExtra, true, 0, "", count);
+
+    static Kind[] BookConstructs =>
+    [
+        B("topiary_m", "Topiary guardian (medium)", "zh_con_topiary_m", 20000, 10800, 800, 13, ["awaken", "geas", "limitedwish"], [], 25),
+        B("topiary_l", "Topiary guardian (large)", "zh_con_topiary_l", 60000, 32400, 2400, 13, ["awaken", "geas", "limitedwish"], [], 25),
+        B("topiary_h", "Topiary guardian (huge)", "zh_con_topiary_h", 115000, 62100, 4600, 13, ["awaken", "geas", "limitedwish"], [], 25),
+        B("clocksteed", "Clockwork steed", "zh_con_cl_steed", 2150, 1150, 80, 4, ["animateobject", "mount"], [25, 26], 18),
+        B("clockpony", "Clockwork pony", "zh_con_cl_pony", 2150, 1150, 80, 4, ["animateobject", "mount"], [25, 26], 18),
+        B("clocktinker", "Clockwork tinker", "zh_con_clocktink", 2500, 1250, 68, 5, ["mending", "curelightwounds"], [25, 26], 15, 2000, 3),
+        B("clockroach", "Clockwork roach", "zh_con_cl_roach", 2150, 1075, 80, 4, ["arcaneeye", "melfsacidarrow", "sending"], [25, 26], 14, 2000, 3),
+        B("magmacore", "Magmacore golem", "zh_con_magmacore", 35000, 19650, 1400, 9, ["animateobject", "commune", "lesserplanarbinding"], [61], 10),
+        B("soulbreaker", "Soulbreaker (a set of three)", "zh_con_soulbreak", 70000, 41000, 2800, 9, ["animateobject", "lesserplanarbinding", "shatter"], [25], 15, 0, 0, 3),
+        B("scouringpillar", "Scouring pillar", "zh_con_scourpil", 105000, 52500, 3000, 18, ["insectplague", "animateplants"], [61], 25),
+        B("siege", "Siege golem", "zh_con_siege", 100000, 56000, 4000, 14, ["fabricate", "geas", "limitedwish"], [], 15),
+        B("gravedirt", "Grave dirt golem", "zh_con_gravedirt", 36500, 18250, 1400, 11, ["animateobject", "commune", "resurrection"], [61], 15),
+        B("cadaver", "Cadaver golem", "zh_con_cadaver", 30000, 15750, 1170, 12, ["bullsstrength", "animatedead", "geas", "limitedwish"], [4], 16),
+        B("serpentflesh", "Serpentflesh golem", "zh_con_serpflesh", 20000, 10500, 780, 8, ["animatedead", "bullsstrength", "geas", "limitedwish"], [4], 13),
+        B("dragonbone", "Dragonbone golem", "zh_con_dragbone", 115000, 60000, 4400, 13, ["animatedead", "scare", "geas"], [4], 20),
+        B("drakestone", "Drakestone golem", "zh_con_drakestn", 175000, 95000, 6400, 16, ["animateobject", "antimagic", "fleshtostone", "geas"], [63, 61], 25),
+        B("ironwyrm", "Ironwyrm golem", "zh_con_ironwyrm", 225000, 125000, 8000, 18, ["animateobject", "antimagic", "geas", "incendiarycloud", "limitedwish"], [25, 26], 30),
+        B("coral", "Coral golem", "zh_con_coral", 124000, 78000, 4960, 14, ["geas", "regenerate", "symbolofstunning"], [61], 24),
+        B("crawlingclaw", "Crawling claw swarm", "zh_con_crawlclw", 18000, 9250, 710, 7, ["animatedead", "catsgrace", "lessergeas"], [], 0),
+        B("alchbeetle", "Alchemy beetle", "zh_con_alchbeet", 7000, 4000, 240, 5, ["fireball"], [], 15),
+        B("shadowspy", "Shadow spy", "zh_con_shadowspy", 22000, 11000, 840, 7, ["shadowconjuration", "speakwithdead"], [SkillAlchemy], 15),
+        B("sparkguard", "Spark guardian", "zh_con_sparkgrd", 10000, 7000, 400, 7, ["lightningbolt", "locatecreature", "minorcreation"], [], 16),
+        B("gauntletguard", "Gauntlet guardian", "zh_con_gauntgrd", 20000, 11500, 800, 9, ["fabricate", "locatecreature", "stoneshape"], [], 16),
+        B("bladeguard", "Blade guardian", "zh_con_bladegrd", 30000, 18000, 1200, 11, ["fabricate", "locatecreature", "tenserstransformation"], [], 16),
+        B("wright", "Dedicated wright", "zh_con_wright", 4200, 2100, 160, 7, ["arcaneeye", "fabricate"], [62], 14, 2000, 4),
+        B("messenger", "Expeditious messenger", "zh_con_messngr", 3300, 1650, 126, 7, ["arcaneeye", "sending"], [61], 16, 2000, 4),
+        B("filcher", "Furtive filcher", "zh_con_filcher", 3100, 1550, 118, 7, ["arcaneeye", "shadowconjuration"], [61, 62], 12, 2000, 4),
+        B("ironguard", "Iron defender", "zh_con_ironguard", 2500, 1250, 93, 4, ["arcaneeye", "keenedge", "mirrorimage"], [25, 26], 14, 2000, 4),
+        B("arbalester", "Arbalester", "zh_con_arbalest", 2500, 1250, 93, 7, ["arcaneeye", "mending"], [61], 14, 2000, 4),
+        B("harrier", "Persistent harrier", "zh_con_harrier", 2500, 1250, 93, 7, ["arcaneeye", "mending"], [61], 14, 2000, 4),
+        B("chest", "Treasure chest", "zh_con_chest", 2520, 1260, 93, 7, ["arcaneeye", "arcanelock", "mending"], [61], 14, 2000, 4),
+        // The books' spells that have no row in the 3R-to-game name list are left out (the maker is asked for the others); noted in 交接-K2.
+        B("ice", "Ice golem", "zh_con_ice", 60000, 32000, 2320, 10, ["wallofice", "coneofcold"], [61], 15),
+        B("tombstone", "Tombstone golem", "zh_con_tombstone", 135000, 70000, 5200, 14, ["antimagic", "geas", "slayliving", "symbolofstunning"], [63, 61], 17),
+        B("guardgoyle", "Guardgoyle", "zh_con_guardgoyl", 4000, 2500, 120, 7, ["alarm", "fly", "shout", "stoneshape"], [61, 63], 20),
+        B("helmedhorror", "Helmed horror", "zh_con_helmedhor", 75000, 39150, 3000, 15, ["fly", "limitedwish", "spellturning"], [25], 0, 5000 / 2, 7),
+        B("battlehorror", "Battle horror", "zh_con_battlehor", 150000, 76650, 6000, 18, ["fly", "dimensiondoor", "limitedwish", "magicmissile", "spellturning"], [25], 0, 8000 / 2, 7),
+        B("ballista", "Arcane ballista", "zh_con_ballista", 75000, 37000, 2960, 12, ["flameblade", "flamestrike"], [26], 18),
+        B("forcegolem", "Force golem", "zh_con_forcegolm", 50000, 29250, 2000, 12, ["animateobject", "lesserplanarbinding"], [25], 20),
     ];
 
     public static Kind? Find(string key) => Table.FirstOrDefault(k => k.Key == key);
 
-    static readonly Dictionary<string, int> Fixed = new() { ["geas"] = 20236, ["commune"] = 20237, ["polymorphany"] = 20238 };
+    static readonly Dictionary<string, int> Fixed = new() { ["geas"] = 20236, ["commune"] = 20237, ["polymorphany"] = 20238, ["animaterope"] = 20343 };
 
     /// <summary>The game's spell for a book name: the first spells.2da row whose label (lower case, no punctuation) starts with it, or -1.</summary>
     public static int SpellNamed(World w, string name)
@@ -206,6 +256,10 @@ public static class ConstructMaking
             if (kind.Hp > 0 || extra > 0) golem.MaxHitPoints = golem.CurrentHitPoints = (kind.Hp > 0 ? kind.Hp : golem.MaxHitPoints) + extra * 5;   // each extra d10 hit die: 5 on average (rounded down)
             if (parts.Length > 2 && parts[2] == "1") golem.Size++;   // evolved to the next size
         }
+        for (int more = 1; Find(parts[0]) is { } set && more < set.Count; more++)   // a set (the soulbreakers come three together)
+            if (Scripting.Functions.ObjectFunctions.Spawn(w, 1, j.Resref, area, pos + new System.Numerics.Vector3(0, 1.5f * more, 0), 0f) is Creature mate
+                && AssociateService.Count(w, maker, AssociateService.Henchman) < SocietyService.Of(w).MaxHenchmen)
+                AssociateService.Add(w, maker, mate, AssociateService.Henchman);
         if (parts[0] == "shield") BindAmulet(w, maker, golem);
         if (parts[0] == "grisgol" && parts.Length > 3 && parts[3].Length > 0) { golem.Locals.Strings[GrisgolSpellsLocal] = parts[3]; golem.Locals.Touch(GrisgolSpellsLocal); }
         golem.Locals.Ints[ForkCarryAssociates.Flag] = 1;     // request 454: it follows its maker to the next module
