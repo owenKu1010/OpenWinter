@@ -80,6 +80,8 @@ public static class ForkBonuses
         ("Evil", 0x100), ("Fear", 0x200), ("Fire", 0x400), ("Force", 0x800), ("Good", 0x1000), ("LanguageDependent", 0x2000), ("Lawful", 0x4000),
         ("Light", 0x8000), ("MindAffecting", 0x10000), ("Sonic", 0x20000), ("Water", 0x40000),
     };
+    /// <summary>Request 423: "Penetration|Element:Air" (also Earth, Fire, Water) is no bonus on resistance checks: the creature's blows count as having that element against damage reduction.</summary>
+    static readonly string[] Elements = { "Air", "Earth", "Fire", "Water" };
     static readonly string[] ManeuverItems = { "Grapple", "Trip", "Bullrush", "Disarm" };
     static readonly string[] Resists = { "Resist:Trip", "Resist:BullRush", "Resist:Overrun" };
     static readonly string[] BlowConditions = { "Melee", "Ranged", "Natural", "Unarmed", "Weapon", "Incorporeal", "VsHurt", "VsAttackerOfAlly", "Charge" };
@@ -229,6 +231,8 @@ public static class ForkBonuses
                 if (targetOnly && OnlyBlows.Contains(flag)) return null;
                 all.Add(flag);
             }
+            else if (head == PenetrationItem && p.Length == 2 && p[0].Equals("Element", StringComparison.OrdinalIgnoreCase)
+                && Elements.FirstOrDefault(n => n.Equals(p[1], StringComparison.OrdinalIgnoreCase)) is { } element) all.Add($"Element:{element}");
             else if (p.Length == 2 && p[0].Equals("Type", StringComparison.OrdinalIgnoreCase) && p[1].Length > 0 && p[1].All(char.IsAsciiLetter)) all.Add($"Type:{p[1]}");
             else if (p.Length == 2 && p[0].Equals("Race", StringComparison.OrdinalIgnoreCase)
                 && int.TryParse(p[1], NumberStyles.None, CultureInfo.InvariantCulture, out int race) && race < w.Resources.TwoDA("racialtypes").RowCount) all.Add($"Race:{race}");
@@ -448,7 +452,17 @@ public static class ForkBonuses
 
     /// <summary>On the caster level check to beat this target's spell or power resistance (request 396): the "Penetration" items whose conditions it meets.</summary>
     public static int ToPenetration(World w, Creature c, GameObject? target) =>
-        HasAny(w, c) ? SumWhere(w, c, i => (i == PenetrationItem || i.StartsWith(PenetrationItem + "|", StringComparison.Ordinal)) && Fits(w, i, c, target as Creature, null)) : 0;
+        HasAny(w, c) ? SumWhere(w, c, i => (i == PenetrationItem || i.StartsWith(PenetrationItem + "|", StringComparison.Ordinal)) && !i.Contains("Element:", StringComparison.Ordinal) && Fits(w, i, c, target as Creature, null)) : 0;
+
+    /// <summary>Request 423 (elements aura): the elements the creature's blows count as having against damage reduction, from "Penetration|Element:X" items (value above 0).</summary>
+    public static BlowTraits GrantedElements(World w, Creature c)
+    {
+        var traits = BlowTraits.None;
+        if (!HasAny(w, c)) return traits;
+        foreach (var element in Elements)
+            if (SumWhere(w, c, i => i == PenetrationItem + "|Element:" + element) > 0) traits |= Enum.Parse<BlowTraits>(element);
+        return traits;
+    }
 
     /// <summary>Request 421: the "SpellDC" items that count for a spell with these descriptor bits (an item naming descriptors needs all of them).</summary>
     public static int ToSpellDc(World w, Creature c, int descriptors) =>
