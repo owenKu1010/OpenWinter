@@ -21,7 +21,9 @@ namespace OpenWinter.Game.Combat;
 /// = everyone in the area, else those who are not the user's friends), KeepBreath (Crush: 1 = the crush's grapple lets the
 /// dragon breathe, as <see cref="KeepsBreath"/>). Crush: the failed save pins the target (the user holds it; the damage is
 /// done at once and again every round the pin lasts; keeping the pin is an ordinary grapple check), the pin goes when the
-/// user lets go, moves off or is pinned off. Tail Sweep: the save halves the damage. Tabletop rules only.
+/// user lets go, moves off or is pinned off. Tail Sweep: the save halves the damage (Half 0: a foe that saves takes nothing), and
+/// Prone 1 throws down a foe that fails (the two columns request 409's fork_bigattack had; that table is superseded by this one).
+/// Tabletop rules only.
 /// </summary>
 public sealed partial class CombatSystem
 {
@@ -129,7 +131,8 @@ public sealed partial class CombatSystem
             else
             {
                 int damage = SpecialDamage(c, t, row, size, out _, out _, out _);
-                if (result != 0) damage /= 2;
+                if (result != 0) damage = t.GetInt(row, "Half", 1) != 0 ? damage / 2 : 0;
+                else if (t.GetInt(row, "Prone", 0) != 0) KnockProne(c, foe);
                 if (damage > 0) HitPoints.Damage(_world, foe, c.Id, new Dictionary<int, int> { [type] = damage }, 0, combat: true);
                 TellBoth(c, foe, $"Tail sweep: {damage} damage{(result != 0 ? " (saved)" : "")}.");
                 affected++;
