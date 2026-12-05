@@ -117,6 +117,20 @@ public static class ForkVariants
         return sum;
     }
 
+    /// <summary>Whether two feats are ranks of one feat (feat.2da SUCCESSOR: Wild Shape 305 &gt; 335 ... 339), so a row naming the first counts for a question about the last.</summary>
+    static bool SameRanks(World w, int a, int b)
+    {
+        if (a == b) return true;
+        var t = w.Resources.TwoDA("feat");
+        bool Reaches(int from, int to)
+        {
+            for (int i = 0, f = from; i < 12 && f >= 0; i++, f = t.GetInt(f, "SUCCESSOR", -1))
+                if (f == to) return true;
+            return false;
+        }
+        return Reaches(a, b) || Reaches(b, a);
+    }
+
     /// <summary>Request 453: the uses a day (or a week) of a feat the taken variants add or take off (UsesAdj "feat:±N;…").</summary>
     public static int UsesAdjustment(World w, Creature c, int feat)
     {
@@ -130,7 +144,7 @@ public static class ForkVariants
                     foreach (var part in Words(v.UsesAdj))
                     {
                         int colon = part.IndexOf(':');
-                        if (colon > 0 && int.TryParse(part[..colon], out int f) && f == feat && int.TryParse(part[(colon + 1)..], out int n)) sum += n;
+                        if (colon > 0 && int.TryParse(part[..colon], out int f) && SameRanks(w, f, feat) && int.TryParse(part[(colon + 1)..], out int n)) sum += n;
                     }
         }
         return sum;

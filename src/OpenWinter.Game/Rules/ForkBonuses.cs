@@ -72,6 +72,24 @@ public static class ForkBonuses
         ("Negative", Combat.CombatK.DamageNegative), ("Positive", Combat.CombatK.DamagePositive), ("Sonic", Combat.CombatK.DamageSonic),
     };
     /// <summary>
+    /// Request 455 (1): "Immune:Confusion" (and Fear, Sleep, Charm ... the names of IMMUNITY_TYPE_*; any value above 0): the creature is
+    /// immune to that while the bonus counts, so with the condition Focus only while it is psionically focused.
+    /// </summary>
+    const string ImmunePrefix = "Immune:";
+    static readonly (string Name, int Type)[] ImmunityNames =
+    {
+        ("Mind", 1), ("Poison", 2), ("Disease", 3), ("Fear", 4), ("Trap", 5), ("Paralysis", 6), ("Blindness", 7), ("Deafness", 8), ("Slow", 9), ("Entangle", 10),
+        ("Silence", 11), ("Stun", 12), ("Sleep", 13), ("Charm", 14), ("Dominate", 15), ("Confusion", 16), ("Cursed", 17), ("Dazed", 18), ("AbilityDecrease", 19),
+        ("AttackDecrease", 20), ("DamageDecrease", 21), ("DamageImmunityDecrease", 22), ("AcDecrease", 23), ("MovementSpeedDecrease", 24), ("SavingThrowDecrease", 25),
+        ("SpellResistanceDecrease", 26), ("SkillDecrease", 27), ("Knockdown", 28), ("NegativeLevel", 29), ("SneakAttack", 30), ("CriticalHit", 31), ("DeathMagic", 32),
+    };
+    /// <summary>A bonus that lasts until its giver's next turn (request 455 (2)): the condition Until:NextTurn:&lt;hex object id&gt; becomes Turn:id:round:ms.</summary>
+    const string TurnCondition = "Turn";
+    static readonly ConditionalWeakTable<Creature, int[]> Rounds = new();
+    /// <summary>Turn-based combat: a creature's turn begins, so what lasted until it ends.</summary>
+    public static void TurnBegan(Creature c) => Rounds.GetValue(c, _ => new int[1])[0]++;
+    static int Round(Creature c) => Rounds.TryGetValue(c, out var r) ? r[0] : 0;
+    /// <summary>
     /// Request 396 (psionic domain auras): "Grapple", "Trip", "Bullrush", "Disarm" (a bonus on that maneuver's check, making it
     /// or resisting it), "CritThreat" (the threat range of the creature's weapons grows by that many numbers, once, not doubled
     /// by Improved Critical), "HardnessHalf" (any value above 0: what it strikes counts half its hardness) and "Penetration"
@@ -206,6 +224,8 @@ public static class ForkBonuses
         if (Abilities.Concat(Saves).Append(AllSkills).Concat(Checks).Append(AllChecks).Append(AbilityDamageItem).Concat(Resists)
             .FirstOrDefault(n => n.Equals(item, StringComparison.OrdinalIgnoreCase)) is { } name) return name;
         if (BlowItem(w, item) is { } blow) return blow;
+        if (item.StartsWith(ImmunePrefix, StringComparison.OrdinalIgnoreCase)
+            && ImmunityNames.FirstOrDefault(n => n.Name.Equals(item[ImmunePrefix.Length..].Trim(), StringComparison.OrdinalIgnoreCase)) is { Name: not null } imm) return ImmunePrefix + imm.Name;
         if (new[] { AcItem, InitiativeItem, SpeedItem, FallReduceItem, SwimSpeedItem, PowerPointAbilityItem, CritThreatItem, HardnessHalfItem, FatigueIgnoreItem, IgnoreIncorporealMissItem }.Concat(ManeuverItems).FirstOrDefault(n => n.Equals(item, StringComparison.OrdinalIgnoreCase)) is { } plain) return plain;
         if (item.StartsWith(TrainedPrefix, StringComparison.OrdinalIgnoreCase)
             && int.TryParse(item.AsSpan(TrainedPrefix.Length), NumberStyles.None, CultureInfo.InvariantCulture, out int trained)
@@ -314,6 +334,15 @@ public static class ForkBonuses
         {
             if (part.Equals(FocusCondition, StringComparison.OrdinalIgnoreCase)) { if (all.Count >= MaxConditions) return null; all.Add(FocusCondition); continue; }
             var p = part.Split(':');
+            if (p.Length == 3 && p[0].Equals("Until", StringComparison.OrdinalIgnoreCase) && p[1].Equals("NextTurn", StringComparison.OrdinalIgnoreCase))
+            {
+                if (all.Count >= MaxConditions || !uint.TryParse(p[2], NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out uint id)
+                    || w.Get(id) is not Creature giver) return null;
+                // turn-based: until its next turn begins; real time: its round is six seconds
+                long ms = (long)(w.Time * 1000) + (w.System<Combat.ForkTurnBased>().InEncounter(giver) ? 3_600_000 : 6000);
+                all.Add($"{TurnCondition}:{id}:{Round(giver)}:{ms}");
+                continue;
+            }
             var numbers = new int[p.Length];
             for (int i = 1; i < p.Length; i++)
                 if (!int.TryParse(p[i], NumberStyles.None, CultureInfo.InvariantCulture, out numbers[i])) return null;
@@ -337,6 +366,8 @@ public static class ForkBonuses
             {
                 "Focus" => PsionicFocus.Has(c),
                 "Rage" => ForkRage.Raging(c),
+                "Turn" => p.Length == 4 && uint.TryParse(p[1], out uint giverId) && int.TryParse(p[2], out int round) && long.TryParse(p[3], out long until)
+                    && w.Time * 1000 < until && (w.Get(giverId) is not Creature giver || Round(giver) == round),
                 "Mounted" => w.System<Combat.ForkMountSystem>().MountOf(c) is { } mount && mount != c,   // request 416 (5)
                 "Feat" => Number(1) >= 0 && CreatureRules.OwnsFeat(w, c, Number(1)),   // no script events from here
                 "Class" => Number(2) > 0 && CreatureRules.ClassLevel(c, Number(1)) >= Number(2),
@@ -511,6 +542,15 @@ public static class ForkBonuses
                 if (DescriptorBits.FirstOrDefault(d => (DescriptorPrefix + d.Name) == cond) is not { Bit: > 0 } d || (descriptors & d.Bit) == 0) return false;
             return true;
         }) : 0;
+
+    /// <summary>Request 455 (1): a granted "Immune:..." makes the creature immune to that kind (IMMUNITY_TYPE_*) while it counts.</summary>
+    public static bool Immune(World w, Creature c, int immunity)
+    {
+        if (!HasOwn(c) || !Tabletop(w)) return false;
+        foreach (var (name, type) in ImmunityNames)
+            if (type == immunity) return SumWhere(w, c, i => i == ImmunePrefix + name) > 0;
+        return false;
+    }
 
     /// <summary>Request 421: the creature suffers none of the harm of fatigue and exhaustion (Serenity aura).</summary>
     public static bool IgnoresFatigue(World w, Creature c) => HasAny(w, c) && Sum(w, c, FatigueIgnoreItem, null) > 0;

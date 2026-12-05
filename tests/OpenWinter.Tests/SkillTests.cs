@@ -459,6 +459,7 @@ public class SkillTests
         Assert.NotEqual(far, combat.ChargeHindrance(cat, target));
         combat.BeginCharge(cat, target);                                                       // spends it
         Assert.True(cat.Locals.Ints.ContainsKey(OpenWinter.Game.Combat.CombatSystem.SprintAtLocal));
+        Assert.Equal(10f, OpenWinter.Game.Rules.CreatureRules.MovementRateFactor(f.World, cat), 1);                          // the run-up itself goes ten times as fast
         Assert.Equal(far, combat.ChargeHindrance(cat, target));
         cat.Locals.Ints[OpenWinter.Game.Combat.CombatSystem.SprintAtLocal] -= 3600;            // an hour later
         Assert.NotEqual(far, combat.ChargeHindrance(cat, target));

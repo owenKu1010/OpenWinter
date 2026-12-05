@@ -1,0 +1,49 @@
+using OpenWinter.Game.Objects;
+
+namespace OpenWinter.Game.Nwnx.Plugins;
+
+/// <summary>One-way messages (request 455 (3), Sending and Mass Sending): a line only the one it is for sees.</summary>
+public static partial class OpenWinterPlugin
+{
+    /// <summary>
+    /// SendWhisper (push the speaker, the listener, the text and whether any distance will do; pops 1 delivered, 2 a bad argument,
+    /// 3 the listener has no player to read it, 4 too far: without "any distance" both have to be in the same area). Nobody else
+    /// sees the line, no link between the two is opened; the sender gets nothing back.
+    /// </summary>
+    [NwnxFunc("OpenWinter", "SendWhisper")]
+    static void SendWhisper(NwnxCall n)
+    {
+        bool any = n.PopInt() != 0;
+        string text = n.PopString();
+        var to = n.PopObject<Creature>();
+        var from = n.PopObject<Creature>();
+        if (from == null || to == null || text.Length == 0) { n.Push(2); return; }
+        var player = Players.FamiliarPossession.Told(to)?.Creature;
+        if (player == null) { n.Push(3); return; }
+        if (!any && (from.Area == null || from.Area != to.Area)) { n.Push(4); return; }
+        n.World.Output?.SendMessage(player, $"{(from.DisplayName(n.World.Resources.Talk) is { Length: > 0 } name ? name : from.Tag)}：{text}");
+        n.Push(1);
+    }
+}
+
+public static partial class OpenWinterPlugin
+{
+    /// <summary>
+    /// MessageLink (push the caster, the target, the seconds and the most it may have linked; pops 1 linked, 4 the time started over,
+    /// 2 it has that many already, 3 a bad argument, 5 classic rules): the Message spell (request 457). While it lasts a line the
+    /// caster whispers goes to those linked and to nobody else, and theirs back to the caster.
+    /// </summary>
+    [NwnxFunc("OpenWinter", "MessageLink")]
+    static void MessageLink(NwnxCall n)
+    {
+        int max = n.PopInt();
+        float seconds = n.PopFloat();
+        var target = n.PopObject<Creature>();
+        var caster = n.PopObject<Creature>();
+        n.Push(caster == null || target == null ? Rules.ForkMessageLink.Bad : Rules.ForkMessageLink.Link(n.World, caster, target, seconds, max));
+    }
+
+    /// <summary>MessageLinked (push the creature; pops how many it is linked to now).</summary>
+    [NwnxFunc("OpenWinter", "MessageLinked")]
+    static void MessageLinked(NwnxCall n) => n.Push(n.PopObject<Creature>() is { } c ? Rules.ForkMessageLink.Linked(n.World, c).Count : 0);
+}

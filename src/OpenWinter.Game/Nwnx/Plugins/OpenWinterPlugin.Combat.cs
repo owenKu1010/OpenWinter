@@ -187,6 +187,15 @@ public static partial class OpenWinterPlugin
             : CombatSystem.MoveAttackNoTarget);
     }
 
+    /// <summary>FreeAttack (push the attacker, the target; pops 1 hit, 0 missed, -1 could not be made: classic rules, out of reach or dead). Request 451.</summary>
+    [NwnxFunc("OpenWinter", "FreeAttack")]
+    static void FreeAttack(NwnxCall n)
+    {
+        var target = n.PopObject<Creature>();
+        var c = n.PopObject<Creature>();
+        n.Push(c == null || target == null ? -1 : n.World.System<CombatSystem>().FreeMeleeAttack(c, target) is { } o ? (o.Hit ? 1 : 0) : -1);
+    }
+
     /// <summary>FlybyAttack (push the attacker, the target, the location to go to first, the location to go to after, either with an invalid area to skip it; pops 1 queued, 0 classic, -1 no target, -2 can't attack, -3 not flying, -4 no Flyby Attack). Request 427.</summary>
     [NwnxFunc("OpenWinter", "FlybyAttack")]
     static void FlybyAttack(NwnxCall n)

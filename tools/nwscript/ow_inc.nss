@@ -203,6 +203,27 @@ int OW_MoveAttack(object oAttacker, object oTarget, location lBefore, location l
 // Flyby Attack (request 427): a flying creature with the feat (or local OW_FLYBY) moves, makes one attack at any point of the move, moves
 // on, over its fly speed; the foe keeps its attack of opportunity. 1 queued, 0 classic, -1 no target, -2 can't attack, -3 not flying, -4 no feat.
 int OW_FlybyAttack(object oAttacker, object oTarget, location lBefore, location lAfter);
+
+// One free melee attack by oAttacker on oTarget with its main weapon at full bonus: no action, none of the round's attacks of opportunity used, none provoked.
+// 1 hit, 0 missed, -1 not made (classic rules, out of reach, dead). A psion's justice answers the module event OW_ON_ALLY_ATTACKED (OBJECT_SELF the ally,
+// ATTACKER and VICTIM as event data) with it; the event is raised only for friends within 60 ft who have an AllyAttacked row (event 9 of OW_ReactionCount) in fork_reaction.
+int OW_FreeAttack(object oAttacker, object oTarget);
+
+// A psion's shapechange (tabletop rules): oCreature takes the looks and size of appearance row nAppearance, or of the creature blueprint sResRef when it is not "", and
+// keeps its own scores, hit points, gear and powers (it still manifests). nMaxHD: most hit dice of a blueprint (0 = any); fSeconds how long (0 = until OW_ShapechangeEnd or a rest);
+// bPlantsOnly: only the forms of fork_plantforms.2da (the smaller plants of animate plants). 0 done, 1 classic rules, 2 no such form, 3 too many hit dice, 4 not a plant form,
+// 5 it is in a fork_form form, 6 already in that shape. A fork_form form or a rest ends it too.
+int OW_Shapechange(object oCreature, int nAppearance, string sResRef = "", int nMaxHD = 0, float fSeconds = 0.0, int bPlantsOnly = FALSE);
+// Gives oCreature its own looks back: 1 it had taken another's, 0 not.
+int OW_ShapechangeEnd(object oCreature);
+// The smaller plant forms of fork_plantforms.2da: how many, and the nIndex-th (from 0) as "Appearance:MaxHD:Name", "" past the last.
+int OW_ShapechangePlants();
+string OW_ShapechangePlant(int nIndex);
+
+// The book golem's scrolls (MM3 Grisgol, tabletop rules): oReader reads them: unless it makes a Will save (nDC, 0 = 19) it is cursed with madness: 1 point of Intelligence
+// gone at once and 1 more each week, no healing of it, dead at 0. 1 cursed now, 0 the save held / already cursed / classic rules. OW_MadnessCure (a limited wish) lifts it: 1 if it did.
+int OW_Madness(object oReader, int nDC = 0, object oSource = OBJECT_INVALID);
+int OW_MadnessCure(object oCreature);
 // Joins two areas edge to edge (request 167): sides 0 north, 1 east, 2 south, 3 west; a creature walking up to the edge steps out of the other area's
 // edge, at x (or y) + fOffset along it. Both ends are saved with the areas. 1 linked, 0 can't, 2 not an area. OW_AreaUnlink takes it away (1 gone, 0 none).
 int OW_AreaLink(object oArea, int nSide, object oOther, int nOtherSide, float fOffset = 0.0);
@@ -1871,6 +1892,26 @@ int OW_LegendLocHas(object oCreature, string sId)
     NWNXPushString(sId);
     NWNXCall("NWNX_OpenWinter", "LegendLocHas");
     return NWNXPopInt();
+}
+
+// Request 455 (3): a line only oTo's player sees (Sending, Mass Sending): no link between the two is opened, nobody else
+// hears it, oFrom gets nothing back. For many listeners call it once for each. bAnyDistance FALSE: both must be in the
+// same area. Returns 1 delivered, 2 a bad argument, 3 oTo has no player to read it, 4 too far. ApiLevel 67.
+int OW_Whisper(object oFrom, object oTo, string sText, int bAnyDistance = FALSE)
+{
+    NWNXPushObject(oFrom);
+    NWNXPushObject(oTo);
+    NWNXPushString(sText);
+    NWNXPushInt(bAnyDistance);
+    NWNXCall("NWNX_OpenWinter", "SendWhisper");
+    return NWNXPopInt();
+}
+
+// Request 455 (2): pays with the creature's psionic focus (or its psicrystal's). TRUE when it was paid, FALSE when the
+// creature has none. Same as OW_PsionicFocus(oCreature, OW_PSIONIC_FOCUS_EXPEND).
+int OW_SpendFocus(object oCreature)
+{
+    return OW_PsionicFocus(oCreature, OW_PSIONIC_FOCUS_EXPEND) != 0;
 }
 
 // Wild empathy (tabletop rules): d20 + druid/ranger/fork_wildempathy levels + Charisma on the attitude table, for an
@@ -4339,6 +4380,62 @@ int OW_FlybyAttack(object oAttacker, object oTarget, location lBefore, location 
     return NWNXPopInt();
 }
 
+int OW_FreeAttack(object oAttacker, object oTarget)
+{
+    NWNXPushObject(oAttacker);
+    NWNXPushObject(oTarget);
+    NWNXCall("NWNX_OpenWinter", "FreeAttack");
+    return NWNXPopInt();
+}
+
+int OW_Shapechange(object oCreature, int nAppearance, string sResRef = "", int nMaxHD = 0, float fSeconds = 0.0, int bPlantsOnly = FALSE)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nAppearance);
+    NWNXPushString(sResRef);
+    NWNXPushInt(nMaxHD);
+    NWNXPushFloat(fSeconds);
+    NWNXPushInt(bPlantsOnly);
+    NWNXCall("NWNX_OpenWinter", "Shapechange");
+    return NWNXPopInt();
+}
+
+int OW_ShapechangeEnd(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "ShapechangeEnd");
+    return NWNXPopInt();
+}
+
+int OW_ShapechangePlants()
+{
+    NWNXCall("NWNX_OpenWinter", "ShapechangePlants");
+    return NWNXPopInt();
+}
+
+string OW_ShapechangePlant(int nIndex)
+{
+    NWNXPushInt(nIndex);
+    NWNXCall("NWNX_OpenWinter", "ShapechangePlant");
+    return NWNXPopString();
+}
+
+int OW_Madness(object oReader, int nDC = 0, object oSource = OBJECT_INVALID)
+{
+    NWNXPushObject(oReader);
+    NWNXPushInt(nDC);
+    NWNXPushObject(oSource);
+    NWNXCall("NWNX_OpenWinter", "Madness");
+    return NWNXPopInt();
+}
+
+int OW_MadnessCure(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "MadnessCure");
+    return NWNXPopInt();
+}
+
 int OW_ThrowMelee(object oThrower, object oTarget)
 {
     NWNXPushObject(oThrower);
@@ -6140,5 +6237,27 @@ int OW_ChooseCastShiftClass(object oCreature, int nClass)
     NWNXPushObject(oCreature);
     NWNXPushInt(nClass);
     NWNXCall("NWNX_OpenWinter", "ChooseCastShiftClass");
+    return NWNXPopInt();
+}
+
+// Request 457: the Message spell's whisper link (3.5 PHB p.253). Links oCaster and oTarget for fSeconds: while it lasts a line
+// either whispers goes to those linked to it and to nobody else. nMax is the most oCaster may have linked (its caster level).
+// Returns 1 linked, 4 it was linked already (time starts over), 2 oCaster has nMax linked, 3 a bad argument, 5 classic rules
+// (the spell then does nothing). ApiLevel 68.
+int OW_MessageLink(object oCaster, object oTarget, float fSeconds, int nMax)
+{
+    NWNXPushObject(oCaster);
+    NWNXPushObject(oTarget);
+    NWNXPushFloat(fSeconds);
+    NWNXPushInt(nMax);
+    NWNXCall("NWNX_OpenWinter", "MessageLink");
+    return NWNXPopInt();
+}
+
+// How many creatures oCaster is linked to by Message now (links that ran out are let go). ApiLevel 68.
+int OW_MessageLinked(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "MessageLinked");
     return NWNXPopInt();
 }

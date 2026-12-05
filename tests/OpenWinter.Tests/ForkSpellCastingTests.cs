@@ -151,6 +151,9 @@ public class ForkSpellCastingTests
         Assert.Single(turns.Reactions(pc, ReactionEvent.BeforeSave));
         pc.Feats.Add(77778);
         Assert.Equal(2, turns.Reactions(pc, ReactionEvent.AttackDeclared).Count);          // Any answers every moment
+        Assert.True(ForkReactions.Watches(w, pc));                                          // an Any row watches for attacks on friends too
+        Assert.Equal(9, (int)ReactionEvent.AllyAttacked);                                  // the number scripts pass
+        Assert.Null(w.System<OpenWinter.Game.Combat.CombatSystem>().FreeMeleeAttack(pc, pc));   // it can't reach itself
         w.Module.Locals.Ints["OW_RULES_CLASSIC"] = 1;
         Assert.Empty(turns.Reactions(pc, ReactionEvent.AttackDeclared));                   // tabletop rules only
     }

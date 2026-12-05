@@ -335,6 +335,7 @@ public sealed partial class CombatSystem
         ForkNextAttack.Spend(_world, att, t);   // bonuses for one attack only (smite, Power Strike), hit or miss
         SpendSmiteOnce(att);
         SwallowCut(o);
+        EngulfShare(o);
         ThrownBladeGone(a);
 
         if (riposte && tc != null && !tc.IsDead && !att.IsDead) Riposte(tc, att);
