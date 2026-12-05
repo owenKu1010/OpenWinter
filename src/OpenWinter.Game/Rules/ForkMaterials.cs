@@ -34,36 +34,57 @@ public static class ForkMaterials
         return true;
     }
 
-    /// <summary>The item tags the spell's materialcomp.2da row names (empty: none).</summary>
+    /// <summary>The item tags of the spell's materials: its row of prc_spells.2da (by spell number, Component1 to Component4, as PRC8's own spell hook reads them), else the materialcomp.2da row whose SpellId is the spell. Empty: none.</summary>
     public static List<string> Tags(World w, int spell)
     {
-        var t = w.Resources.TwoDA("materialcomp");
         var list = new List<string>();
-        if (spell < 0 || spell >= t.RowCount) return list;
+        if (spell < 0) return list;
+        var ps = w.Resources.TwoDA("prc_spells");
+        var t = ps.ColumnIndex("Component1") >= 0 && spell < ps.RowCount ? ps : w.Resources.TwoDA("materialcomp");
+        int row = t == ps ? spell : t.Find("SpellId", spell.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        if (row < 0 || row >= t.RowCount) return list;
         for (int i = 1; i <= 4; i++)
-            if (t.ColumnIndex("Component" + i) >= 0 && t.Get(spell, "Component" + i) is { Length: > 0 } tag && tag != "****") list.Add(tag);
+            if (t.ColumnIndex("Component" + i) >= 0 && t.Get(row, "Component" + i) is { Length: > 0 } tag && tag != "****") list.Add(tag.Trim('"'));
         return list;
     }
 
-    /// <summary>Whether the engine takes no gold for the spell: its items pay (book, a row exists) or PRC8 does (prc, a row exists).</summary>
+    /// <summary>Whether the engine takes no gold for the spell: its items pay (book, the spell has materials) or PRC8 does (prc).</summary>
     public static bool NoGold(World w, int spell) => Mode(w) != Gold && Tags(w, spell).Count > 0;
 
-    /// <summary>Under book: the spell's material items the caster lacks (tags); empty when none are needed or all are held.</summary>
-    public static List<string> Lacking(World w, Creature c, int spell)
+    static IEnumerable<Item> Held(World w, Creature c, List<string> tags) =>
+        w.Inventory.AllItems(c).Where(i => !i.IsDestroyed && tags.Any(t => i.Tag.Equals(t, StringComparison.OrdinalIgnoreCase)));
+
+    static double Worth(World w, Item i) => w.Inventory.Rules.UnitValue(i, true) * Math.Max(1, i.StackSize);
+
+    /// <summary>Under book: the gold the caster's material items still fall short of (0 when none are needed or they are worth enough). fork_spellcomp's gold is the price; any item with one of the spell's tags counts for what it is worth.</summary>
+    public static int Short(World w, Creature c, int spell)
     {
-        if (Mode(w) != Book || SpellTable.ComponentGold(w, spell) <= 0) return new();
-        return Tags(w, spell).Where(tag => w.Inventory.FindByTag(c, tag) == null).ToList();
+        int need = SpellTable.ComponentGold(w, spell);
+        if (Mode(w) != Book || need <= 0) return 0;
+        var tags = Tags(w, spell);
+        if (tags.Count == 0) return 0;
+        return Math.Max(0, need - (int)Math.Floor(Held(w, c, tags).Sum(i => Worth(w, i))));
     }
 
-    /// <summary>Under book: uses up one of each of the spell's material items.</summary>
+    /// <summary>The tags of the spell's materials the caster should get (for a message), when <see cref="Short"/> is above 0.</summary>
+    public static List<string> Lacking(World w, Creature c, int spell) => Short(w, c, spell) > 0 ? Tags(w, spell) : new();
+
+    /// <summary>Under book: uses the material items up, one at a time (a stack one by one), until what was used is worth the spell's gold.</summary>
     public static void Spend(World w, Creature c, int spell)
     {
-        if (Mode(w) != Book || SpellTable.ComponentGold(w, spell) <= 0) return;
-        foreach (var tag in Tags(w, spell))
+        int need = SpellTable.ComponentGold(w, spell);
+        if (Mode(w) != Book || need <= 0 || Tags(w, spell) is not { Count: > 0 } tags) return;
+        double paid = 0;
+        foreach (var item in Held(w, c, tags).OrderBy(i => w.Inventory.Rules.UnitValue(i, true)).ToList())
         {
-            if (w.Inventory.FindByTag(c, tag) is not { } item) continue;
-            if (item.StackSize > 1) { item.StackSize--; w.MarkChanged(item); }
-            else w.Inventory.DestroyItem(item);
+            double unit = w.Inventory.Rules.UnitValue(item, true);
+            while (paid < need && !item.IsDestroyed)
+            {
+                paid += unit;
+                if (item.StackSize > 1) { item.StackSize--; w.MarkChanged(item); }
+                else w.Inventory.DestroyItem(item);
+            }
+            if (paid >= need) break;
         }
     }
 
