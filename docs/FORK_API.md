@@ -19,6 +19,10 @@
 
 | ApiLevel | 内容 |
 |---|---|
+| 92 | 需求 466 撤回：Family 与它的三处用法已还原（域法术只给单一法术，不连整组；防护阵营是 G11 资料问题）。另有：需求 456 第 27 项：OW_CastAs 多两个参数——豁免难度、效果持续秒数上限（旧写法不变）。第 24、28 项：掘地结束被推出地面可按距离受伤（变量 OW_BURROW_CRUSH）；脚本函数 OW_EffectSaveDC(效果) 读造出效果的施法的豁免难度（NWNX OpenWinter.EffectSaveDC）。 |
+| 91 | （已在 92 撤回：域法术整组学会不符原书，防护陣營是 G11 资料问题。）需求 466：域法术若是主法术（spells.2da `Master`）或是主法术的子法术，整组子法术一起算——自动学会、法术书的域法术位、建角法术页、先决里的「已有法术」、能不能施放都一样（例：防护邪恶 138 带防护善 136、混乱 139、秩序 140；主法术 321）。资料不用改。 |
+| 89 | 需求 440 例外法术（描述符）：新变量 `OW_SPELL_IMMUNE_DESC`、新表 `fork_spelldesc`；`fork_immune_fx` 多 Descriptor 列、Kind HASTE、HEAL 的 Dice 可写 LEVEL（影钢魔像：光亮法术加速 2d4 轮，阴影法术每等级治疗 1 点）。 |
+| 88 | 需求 397 第 1 批（DMG 权杖）：`fork_rod` 表多 4 行（光辉灿烂＝魅力 +4；抵消＝高等解除魔法一日三次；枯萎、毒蛇，行 33–36）。枯萎：命中且造成伤害时意志以外的强韧（DC 17）不过，力量、体质各 1d4 暂时伤害，重击改永久吸取（书上「不造成生命值伤害」没做）；毒蛇：只有邪恶者能用，使用后十分钟内命中使体质 1d10 伤害、一分钟后再 1d10，强韧 DC 14，每周一次。 |
 | 87 | 需求 456 第 11 项（万用法术，UA 变化师）：`fork_spellpick` 加选填栏 `AsSchool`（学派字母）：这一行选的法术对这个角色永远算那个学派（可选禁制学派的、已会的法术），记在生物字符串 `OW_SPELLSCHOOL`（`法术号:字母;…`），施法与专精学派判定读它。数据：法师 5/10/15/20 级各一行（Feat 29001、AsSchool T、Lists OWN） |
 | 86 | 需求 146 补：PnP 难行地面（OW_DIFFICULT、地块、tileset 默认）进寻路：走一格难行地面的代价是 2 倍（极难行 4 倍），绕路更省就绕；不再取直线穿过比两端都差的地面。不受难行影响的生物（飞行、林地步法等）照旧 |
 | 85 | 需求 456 第 12 项：`fork_specialatk`（403）加选填栏 `Prone`（1＝没过豁免的被撞倒）、`Half`（扫尾，0＝过豁免不受伤，默认 1 减半），409 的 `fork_bigattack` 独有部分并入；新数据写 403 |
@@ -289,6 +293,7 @@
 | `OpenWinter.SendWhisper` | 说话者、听者、文字、是否不限距离 | 单向传话（需求 455，短讯术）：只听者的玩家看到，不开链接；1 送到、2 参数不对、3 听者没有玩家、4 太远（不限距离为否时要同一区域）。包装 `OW_Whisper`；`OW_SpendFocus(生物)`＝用灵能集中付费（包装 PsionicFocus 的 1） |
 | `OpenWinter.MessageLink` | 施放者、目标、秒数、上限 | 传讯术（需求 457）：把两方连成悄悄话链，期限到了自动解除；施放者最多连上限个（＝施法者等级）。1 连上、4 已连过（重新计时）、2 已满、3 参数不对、5 经典规则（不起作用）。包装 `OW_MessageLink` |
 | `OpenWinter.MessageLinked` | 生物 | 现在连着几个（过期的会被放掉）。包装 `OW_MessageLinked` |
+| `OpenWinter.EffectSaveDC` | 效果 | 造出这个效果的那次施法的豁免难度；不是施法来的或不知道就是 −1（需求 456 第 28 项）。包装 `OW_EffectSaveDC` |
 | `OpenWinter.PowerPointsOf` | 生物、要什么（0 剩余、1 上限、2 不靠显能职业的那部分、3 最高的显能者等级、4 OW_CL_BONUS 效果现在给的施法者等级加成、5 OW_PSI_ML_BONUS 给的显能者等级加成，需求 212） | 点数（或等级，没有显能职业＝0）；没有生物＝2 |
 | `OpenWinter.DeadRounds` | 生物 | 死了几个整轮（6 秒一轮；活着或没有死亡时间＝−1），再取 1；没有生物＝2。ow_inc 的 `OW_DeadRounds`（见“灵能点、灵能集中、显现选项”） |
 | `OpenWinter.EffectInitiative` | 加值、类型 | 先攻加值效果（负数＝减值），再取 1。ow_inc 的 `OW_EffectInitiative`（见“先攻加值效果”） |
@@ -416,7 +421,7 @@
 | `OpenWinter.ConcentrationSpell` | 生物 | 它正专注维持的法术号，−1＝没有 |
 | `OpenWinter.EndConcentration` | 生物 | 1＝停止维持了，0＝本来就没有 |
 | `OpenWinter.TakeOverConcentration` | 接手的生物、原来维持的生物 | 1＝接过来了（法术的效果不动），0＝原来的没在维持或接手的已死 |
-| `OpenWinter.CastAs` | 施法者、法术号、目标物件（无效＝施向地点）、地点、施法者等级、职业（`CLASS_TYPE_INVALID`＝不算职业）、法术环数（−1＝不定） | 1＝照这个施法者等级跑了一次法术脚本，什么都不消耗（复制异能，接口 259）；0＝没有这个法术、施法者不在或目标地点不在任何区域 |
+| `OpenWinter.CastAs` | 施法者、法术号、目标物件（无效＝施向地点）、地点、施法者等级、职业（`CLASS_TYPE_INVALID`＝不算职业）、法术环数（−1＝不定）、豁免难度（0＝照常）、秒数（0＝照法术自己的） | 1＝照这个施法者等级跑了一次法术脚本，什么都不消耗（复制异能，接口 259）；0＝没有这个法术、施法者不在或目标地点不在任何区域 |
 | `OpenWinter.TelepathyLink` | 生物甲、生物乙、秒数（0 以下＝断开两者的联结） | 1＝联结好（跨区域心灵传话，接口 258）；0＝同一个生物或缺一方 |
 | `OpenWinter.MindLink` | 生物甲、生物乙、1＝链接／0＝解除 | 1＝做好（灵能心灵链接，可多方、无时限，存在两端变量里；需求 421 补）；0＝同一个生物或缺一方 |
 | `OpenWinter.TelepathyPartner` | 生物 | 联结另一端的生物；无效＝没有联结、对方已死或已不在 |
@@ -1086,7 +1091,7 @@ PHB 3.5 p.52–53 魔宠特殊能力，《荒野族裔》p.108 奥术大祭司�
 
 ### 复制异能、心灵传话、灵晶、预备触发与时间回溯（接口 256–259）
 
-- OW_CastAs（接口 259，复制异能一类）：施法者照给的施法者等级把法术脚本跑一次，不花法术位、灵能点、材料或经验，不经施法动作，也不会被打断。给了职业与环数，豁免难度照那个职业的施法属性与那个环数算；没给照施法者自己的算。目标在别的区域、或 NPC 没看见目标时照原版拒绝。
+- OW_CastAs（接口 259，复制异能一类）：施法者照给的施法者等级把法术脚本跑一次，不花法术位、灵能点、材料或经验，不经施法动作，也不会被打断。给了职业与环数，豁免难度照那个职业的施法属性与那个环数算；没给照施法者自己的算。目标在别的区域、或 NPC 没看见目标时照原版拒绝。（需求 456 第 27 项）可再给豁免难度（大于 0 就用它，例如风暴歌者的难度）和秒数（大于 0 时，这次复制出的法术自己造的限时效果最长只留这么多秒；法术脚本照常算时间，只是被截短）。
 - OW_MindLink（需求 421 补，扩展灵能手册 120 页交流光环）：两个生物建立或解除心灵链接，一个生物可链接任意多个，不限时间。一端说话（交谈、耳语）时，所有还活着的链接对象的玩家都会收到，标〔心灵传讯〕。记录存在两端的本地字符串，随存档保留；进出光环时由脚本再次调用建立或解除。
 - OW_TelepathyLink（接口 258，XPH p.88 Correspond）：两个生物联结一段秒数。一端说话（交谈、耳语）时，另一端的玩家不论在哪个区域、隔多远都会收到，聊天行开头标〔心灵传讯〕，内容照原话（联结传的是意思，不管语言）。一个生物只有一条联结，新的取代旧的（两端都断）。到期、任一端死亡或不在时断开。记录存在两端的变量里，随存档保留。
 - OW_PsicrystalBond（接口 257，XPH p.21–23、表 2-4）：把一个生物结成主人的灵晶；跟随（随从、召唤）由脚本自己做，这里只管联结。灵晶像魔宠一样：基本攻击加值照主人，基本豁免与技能级数取自己与主人较好的，生命值上限是主人的一半；天生护甲与智力（至少 6）照主人最高显现者等级每两级加一。OW_PsicrystalConcentrate 让灵晶接手主人用 OW_Concentrate 维持的法术：之后打到灵晶才要专注检定，打主人不算；灵晶死亡或无助时结束。
@@ -1130,8 +1135,8 @@ PnP 规则且模组有 fork_companion 表（有至少一行）时生效，三件
 - 每次变化发事件：跳过「取得」＝不给；跳过「消耗」＝算已付、集中留着（一次集中付两样的专长用这个）。
 - 灵能生物（第 166 页灵能克星等）：种族栏 ForkPsionic＝1、生物变量标记，或 PnP 下有显能职业、有灵能点。
 - 显现选项：灵能表的 Choices 指向一张小表（Label 字符串号、Value）；玩家在法术书里选（请求 psi-choice，{spell, value}），没选＝第一行。Augment2＝第二种强化每档点数（请求 psi-augment 的 second）；两种强化连同基本花费不超过显能者等级，第二种用第一种剩下的。
-- 显现时填的数值（接口 197，XPH 心力回馈）：灵能表 AmountMin、AmountMax（数字，或 ML＝显能者等级；AmountMax 空＝这个灵能不用填）。玩家在法术书里填（请求 psi-amount，{spell, value}），脚本可写生物变量 OW_PSI_AMOUNT_ 接法术号；没填＝下限，超出就夹在上下限内。显现时引擎写给脚本 OW_PSI_AMOUNT。
-- 心力回馈同时燃烧多项属性（接口 197）：玩家在法术书填「各项属性烧多少」（请求 `psi-split`，`{spell, burn:[力,敏,体,智,感,魅]}`，六个非负整数，空或不给＝清除），存在生物字串 OW_PSI_SPLIT_ （后接法术号），脚本也能写。显现时六个数加起来要等于填的数值、被提升的那项（选项值的十位）不烧、每项不烧到 1 以下，才算数；引擎写给脚本 OW_PSI_SPLIT_0 到 OW_PSI_SPLIT_5（各项烧多少；不合或没填全是 0，这时脚本照旧只烧选项值个位那一项）。A 的 `zh_psi_psyfeed` 脚本要改成：若 `OW_PSI_SPLIT_0..5` 总和＞0 就按各项烧、否则照旧。
+- 显现时填的数值（接口 197，XPH 心力回馈）：灵能表 AmountMin、AmountMax（数字，或 ML＝显能者等级；AmountMax 空＝这个灵能不用填）、Split（1＝可以分摊烧多项属性，见下）。玩家在法术书里填（请求 psi-amount，{spell, value}），脚本可写生物变量 OW_PSI_AMOUNT_ 接法术号；没填＝下限，超出就夹在上下限内。显现时引擎写给脚本 OW_PSI_AMOUNT。
+- 心力回馈同时燃烧多项属性（接口 197）：玩家在法术书填「各项属性烧多少」（请求 `psi-split`，`{spell, burn:[力,敏,体,智,感,魅]}`，六个非负整数，空或不给＝清除），存在生物字串 OW_PSI_SPLIT_ （后接法术号），脚本也能写。显现时灵能表选填栏 Split＝1 的灵能（心力回馈）才收；法术书条目对它们多一个 split（目前的 "a,b,c,d,e,f"，没填给 ""；不能分摊的给 null）。六个数加起来要等于填的数值、被提升的那项（选项值的十位）不烧、每项不烧到 1 以下，才算数；引擎写给脚本 OW_PSI_SPLIT_0 到 OW_PSI_SPLIT_5（各项烧多少；不合或没填全是 0，这时脚本照旧只烧选项值个位那一项）。A 的 `zh_psi_psyfeed` 脚本要改成：若 `OW_PSI_SPLIT_0..5` 总和＞0 就按各项烧、否则照旧。
 - 暂时灵能点（接口 215，XPH 食心）：OW_PsiTempPoints（生物、点数、秒数（0＝直到移除）、标签）。每次给的是一个不显示图示的效果（第四个字符串 OW_PSI_TEMP| 开头），跟一般效果一样会到期、被移除、存档。同标签不叠：不少于旧的剩余就取代，比较小就作废；不同标签相加。桌面规则：算进灵能点、先花暂时的（最早到期的先花），到期剩下的收回；OW_PsiTempPointsLeft 问剩多少。经典规则：直接加进 PRC 的局部 PRC_PowerPoints，效果没了时把没花掉的扣回（那之后点数池掉了多少算先花暂时的；点数池比给时还多＝休息补满过，不扣）。
 - 强制狂野冲动（接口 240，CPsi 混沌裂隙）：生物局部整数 OW_FORCED_SURGE＝冲动的等级（混沌裂隙是每 3 个显能者等级 1 级）。有值时它显现的每个灵能都照 XPH 狂念者的狂野冲动：显能者等级加这么多，强化到这么多点不花点数（超过的照付），不能超载；每次显现有 5%×等级的机率心灵衰竭：恍惚 1 轮，失去等于狂念者等级的灵能点（没有狂念者等级就用这次的显能者等级，是本接口自订）。引擎写给灵能脚本 OW_PSI_SURGE（这次的冲动等级，没有＝0）、OW_PSI_ENERVATED（1＝衰竭了）。放、清由区域效果的进出脚本做（意志豁免、异能抗力脚本自己判）；ow_inc：OW_SetForcedSurge（生物、等级，0＝清掉）、OW_ChaosRiftSurge（显能者等级）。两套规则都看，经典规则下 PRC 自己的灵能不走引擎就不受影响。
 - 脚本造的墙（接口 241，XPH 星质墙）：OpenWinter.MakeWall 把一个放置物变成一段直墙，以它站的点为中心、沿它的朝向摆，长、高、厚照给的。不管模型是什么，引擎在行走网格里给它一个自己的方块：走、飞、爬都过不去，也挡视线（太薄的墙在网格里至少算 0.5 米厚，免得一步跨过去）。玩家看到的也是这个方块，不是放置物原来的模型：服务器在生成消息的 Extra 里送 {"wall":[长,高,厚]}（厚至少 0.5 米），OpenWinter 客户端照尺寸画一块银蓝色、半透明、微微发光的墙；已经在场的放置物变成墙后会重新生成给在场的玩家。蓝图随便给一个放置物即可（原版 NWN 客户端连进来看到的是蓝图的模型）。它不再是静态的，有自己的生命值，可以被攻击、打破；打破或移除后路就通了；时间到自己消失。形状与剩余秒数存在它身上的局部字符串 OW_WALL，随存档，读档或重建地块时引擎照这个把方块放回去。ow_inc：OW_MakeWall（同上）、OW_CreateWall（放置物蓝图、中心地点（墙沿地点的朝向摆）、长、高、厚、每 10 尺一格的生命值、秒数：每 10 尺造一段，各有生命值，传回造了几段）、OW_CreateWallRing（蓝图、中心、半径、高、厚、每格生命值、秒数：围成一圈，球、半球都用这个，因为地面上能挡路的就是这一圈）。星质墙每 10 尺方格每寸厚 10 点生命值、每 4 级厚 1 寸，由灵能脚本自己算。两套规则都一样。
@@ -1930,7 +1935,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 
 ## 变量：公开
 
-`OW_PROMPT_TEXT`（玩家字串：最近一次 PromptText 的答案） `OW_PICKED`（玩家字串：挑中的蓝图 resref） `OW_PICKED_APPEARANCE`（玩家整数：挑中的外观行，-1 没挑） `OW_PROMPT_OK`（玩家整数：1 答了、0 取消）
+`OW_PROMPT_TEXT`（玩家字串：最近一次 PromptText 的答案） `OW_PICKED`（玩家字串：挑中的蓝图 resref） `OW_PICKED_APPEARANCE`（玩家整数：挑中的外观行，-1 没挑） `OW_PROMPT_OK`（玩家整数：1 答了、0 取消） `OW_SPELL_IMMUNE_DESC`（生物字串，配合 OW_SPELL_IMMUNE：描述符名逗号分隔，这些描述符的法术不被免疫挡掉，如 OW_SPELL_IMMUNE_EXC 按编号；需求 440） `OW_ROD_ARMED`（物品整数：毒蛇权杖的蛇出现到几秒为止） `OW_ROD_NEXT`（物品整数：毒蛇权杖下次能用的世界日）
 
 没写位置的是生物变量；没写类型的是整数。`OW_RULES_CLASSIC` 为 1 时多数不生效。
 
@@ -1962,6 +1967,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_WATERWALK` | 生物：非 0＝能在水面行走（接口 302，见“水面行走”） |
 | `OW_SPEED` `OW_SWIM` `OW_BURROW` | 自身的陆地、游泳、掘地速度（尺） |
 | `OW_BURROW_WANT` `OW_BURROWING` | 脚本要求掘地；引擎写：现在是否在地下 |
+| `OW_BURROW_CRUSH` | 生物：非 0＝掘地结束时若还在不能待的地方（地下无地面处）被推出到最近的空地，每推出 5 尺受 1d6 钝击伤害（需求 456 第 24 项；不设就只推出、不伤） |
 | `OW_CLIMB` | 大于 0＝蛛行 |
 | `OW_CLIMB_SPEED` | 生物：攀爬速度（尺），能走岩壁、岩架（不含天花板），在上面按这个速度对 30 尺折算。种族用 `racialtypes` 的 ForkPnpClimb。PnP |
 | `OW_CLIMB_DC` `OW_CLIMB_FAST` `OW_CLIMB_ROUND` `OW_CLIMB_OK` | 没有攀爬速度的玩家也能爬岩壁、岩架（PnP，《玩家手册》p.69 攀爬）：在上面每轮（6 秒）攀爬检定。DC＝所在触发范围的整数 `OW_CLIMB_DC`，没有看区域的，再没有看模块的，都没有＝15（粗糙天然岩壁）；触发范围或区域设 −1＝没有抓手，一上去就掉下来；重力（G1 编号 168）以后加在这个 DC 上。加值＝攀爬技能（没有就力量调整值减防具检定减值），再减负重减值。成功该轮四分之一速度前进（生物设 `OW_CLIMB_FAST`＝1 是加速攀爬：检定 −5、半速），差 4 以内原地不动，差 5 以上掉到最近的地面，每 10 尺 1d6（至少 1d6、最多 20d6）；攀爬中受伤马上再检定，没过就掉下来。攀爬中失去对 AC 的敏捷加值与盾牌加值。`OW_CLIMB_ROUND`／`OW_CLIMB_OK` 是生物身上记这一轮检定的内部变数。深水里算游泳不算攀爬。只在走网格本来标为可攀的陡面生效，标了 DC 的地方不会因此变成能爬。尚未还原：抓住坠落的同伴；（需求 193）触发器上的 OW_CLIMB_DC 大于 0 时，那块范围里任何实心地面（不只陡坡）都能用攀爬技能爬，只对触发器有效，整个区域的值不算 |
@@ -2910,7 +2916,8 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 | `fork_reaction` | Event Kind Id Cost | 直觉动作能回应什么（需求 429，只 PnP）：Event＝时刻（Any、AttackDeclared、AttackHit、BeforeDamage、BeforeSave、ProvokesOpportunity、FoeMoves、HitPointsZero、FoeCasts、AllyAttacked；Any 每个时刻都算），Kind＝Spell（Id 是 spells.2da 行）或 Feat（Id 是 feat.2da 行），Cost＝动作名（同 fork_feataction，空＝Immediate）。生物有这个法术（能放）或有这个专长（还有次数）才列出；没列的时刻引擎也问不出，回合制那一层在对应时刻自己问 `ForkTurnBased.Reactions(生物, 时刻)`，措手不及（flat-footed）时回拒绝原因。 |
 | `fork_pickcreature` | Resref Name HD Appearance | 让玩家挑一个生物用的名单（需求 462，PickCreature 默认表；HD 或 MaxHD 是生命骰上限，Appearance 外观行） |
 | `fork_plantforms` | Appearance Name MaxHD | 活化植物等变成的较小植物形态（需求 455，美术线填模型清单）：Appearance＝appearance.2da 行，Name＝名字，MaxHD＝这个形态最多容许的生命骰（0＝不限）。OpenWinter.Shapechange 的「只限植物」要求外观在这张表里 |
-| `fork_immune_fx` | Spell Kind Dice Type Rounds | 对有 OW_SPELL_IMMUNE 的生物（魔像）这个法术不是被挡掉而是别的作用（需求 438 卷匣魔像）：Kind＝DAMAGE（Dice 如 2d6、Type 伤害类型名，不豁免：抹消术接触攻击伤害卷匣魔像）、INVISIBLE（Rounds 轮：秘密文页让它隐形如隐身术）、HEAL（Dice 空或 FULL＝全满，或骰子／数字：化石为泥治好泥土魔像）、SLOW（Dice 是轮数如 2d6：化泥为石、中和毒性迟缓魔像，不豁免）。法术行要 P 先有（spells.2da 现在没有抹消术、秘密文页）|
+| `fork_immune_fx` | Spell Kind Dice Type Rounds Descriptor | 对有 OW_SPELL_IMMUNE 的生物（魔像）这个法术不是被挡掉而是别的作用（需求 438 卷匣魔像）：Kind＝DAMAGE（Dice 如 2d6、Type 伤害类型名，不豁免：抹消术接触攻击伤害卷匣魔像）、INVISIBLE（Rounds 轮：秘密文页让它隐形如隐身术）、HEAL（Dice 空或 FULL＝全满，LEVEL＝每法术等级 1 点：阴影法术治疗影钢魔像，或骰子／数字：化石为泥治好泥土魔像）、HASTE（Dice 是轮数如 2d4：光亮效果加速影钢魔像，需求 440）、SLOW（Dice 是轮数如 2d6：化泥为石、中和毒性迟缓魔像，不豁免）。Descriptor 有填（描述符名，逗号分隔任一）＝不按 Spell 编号而是按法术的描述符匹配（需求 440 影钢魔像：Light→HASTE 2d4，Shadow→HEAL LEVEL）。法术行要 P 先有（spells.2da 现在没有抹消术、秘密文页）|
+| `fork_spelldesc` | Spell Descriptor | 法术的描述符补充（需求 440）：prc_spells.2da 的 Descriptor 位有的（Acid Air Chaotic Cold Darkness Death Earth Electricity Evil Fear Fire Force Good LanguageDependent Lawful Light MindAffecting Sonic Water）照读，没有的（Shadow、Negative 等）在这里列：Spell 是 spells.2da 行号，Descriptor 是名字，逗号分隔。缺列＝没有补充。给 `fork_immune_fx` 的 Descriptor 列和 `OW_SPELL_IMMUNE_DESC` 判断用，P 填资料。 |
 | `fork_inc_act` | Feat Kind Class Ability Rounds Min | 魂裔牧师那三种能耗每日次数的东西（需求 428，只 PnP，要开魂能）：Feat＝耗次数的专长（次数在 feat.2da）；Kind＝CHANNEL（引导魂能，自由动作，一轮一次：得 Ability 调整值和 Class 等级÷2 中小的那个〔至少 1〕点临时魂能素，一轮）、TOUCH（魂触武器，移动动作：武器算作自己的阵营，投到容器「SOULTOUCH」里的魂能素是对反阵营的额外伤害，中立不能；Rounds 空＝3＋Class 等级÷2 轮，或写数字）、SHARE（分配魂能，标准动作：牺牲一个 Min 环以上的法术位，自己和 30 尺内友军得环数点魂能素到自己下回合结束；没魂能池的转成每点 1 生命治疗）。Class 空＝总等级 |
 | `fork_energyheal` | Feat Type Mult | 能量治疗（需求 380 E63）：有 Feat 的生物受到 Type（DAMAGE_TYPE_* 号，多种能量用总和）的伤害时，过了免疫、抗力之后的伤害不扣血，改治疗 伤害×Mult（Mult 空＝1，小数舍去）。武器命中不算；经典规则无效。能量牆本身是法术资料（vfx_persistent 的区域效果加脚本），这里只管被该能量打到时治疗 |
 | `fork_spellrange` | Spell Base PerLevel Div Class（选填 Feat） | 法术自己的射程（尺）：Base＋PerLevel×（等级÷Div）；Class 空＝施法者等级（只在 PnP、子规则「法术射程」开着时读）。Feat（选填）：该列只给有这专长的施法者用，且盖过同法术没填 Feat 的列（专长加射程，例：远程法术专长），可同一法术写多列 |

@@ -1,3 +1,4 @@
+using OpenWinter.Game.Combat;
 using OpenWinter.Game;
 using OpenWinter.Game.Objects;
 using OpenWinter.Game.Rules;
@@ -60,12 +61,55 @@ public class ForkRodTests
         Assert.Equal("", t.Get(splendor, "Effect") is "****" ? "" : t.Get(splendor, "Effect"));
     }
 
+    static AttackOutcome Blow(World w, Creature by, Creature t, Item rod, bool crit, params int[] dice) =>
+        new() { Critical = crit, Hit = true, Dealt = 3, Context = new AttackContext { World = w, Attacker = by, Target = t, Weapon = rod, Dice = new ScriptedDice(1, dice) } };
+
+    [DataFact]
+    public void WitheringDamagesStrengthAndConstitutionUnlessFortitudeHoldsAndADrainOnACritical()
+    {
+        var (fx, pc, w) = Setup(); using var _ = fx;
+        var rod = MakeRod(w, pc, "Withering");
+        var foe = w.Creatures.FromTemplate(new OpenWinter.Aurora.Formats.GffStruct()); w.Register(foe);
+        foe.MaxHitPoints = foe.CurrentHitPoints = 50; CreatureRules.EnsureInit(w, foe);
+        int str = CreatureRules.AbilityScore(w, foe, NwRules.AbilityStr), con = CreatureRules.AbilityScore(w, foe, NwRules.AbilityCon);
+        w.System<CombatSystem>().Dice = new ScriptedDice(1, 20);               // a natural 20 passes any save
+        ForkRods.OnHit(w, Blow(w, pc, foe, rod, false, 3, 2));
+        Assert.Equal(str, CreatureRules.AbilityScore(w, foe, NwRules.AbilityStr));
+        w.System<CombatSystem>().Dice = new ScriptedDice(1, 1, 1, 1);        // a 1 fails
+        ForkRods.OnHit(w, Blow(w, pc, foe, rod, false, 3, 2));
+        Assert.Equal(str - 3, CreatureRules.AbilityScore(w, foe, NwRules.AbilityStr));
+        Assert.Equal(con - 2, CreatureRules.AbilityScore(w, foe, NwRules.AbilityCon));
+        Assert.Equal(1, foe.Effects.Count(e => e.Type == EffectConstants.Of(w)["EFFECT_TYPE_ABILITY_DECREASE"] && e.Ints[0] == NwRules.AbilityStr && e.Ints[2] == 1));
+        ForkRods.OnHit(w, Blow(w, pc, foe, rod, true, 1, 1));                                       // a critical hit: drained, not damaged
+        Assert.Contains(foe.Effects, e => e.Type == EffectConstants.Of(w)["EFFECT_TYPE_ABILITY_DECREASE"] && e.Ints[0] == NwRules.AbilityStr && e.Ints[2] == 0);
+    }
+
+    [DataFact]
+    public void TheViperNeedsAnEvilUserIsOnceAWeekAndPoisonsOnlyWhileItsSnakeIsOut()
+    {
+        var (fx, pc, w) = Setup(); using var _ = fx;
+        var rod = MakeRod(w, pc, "Viper");
+        var foe = w.Creatures.FromTemplate(new OpenWinter.Aurora.Formats.GffStruct()); w.Register(foe);
+        foe.MaxHitPoints = foe.CurrentHitPoints = 50; CreatureRules.EnsureInit(w, foe);
+        int con = CreatureRules.AbilityScore(w, foe, NwRules.AbilityCon);
+        w.System<CombatSystem>().Dice = new ScriptedDice(1, 1, 1, 1);
+        ForkRods.OnHit(w, Blow(w, pc, foe, rod, false, 4));
+        Assert.Equal(con, CreatureRules.AbilityScore(w, foe, NwRules.AbilityCon));                 // the snake is not out
+        pc.GoodEvil = 80;
+        Assert.False(ForkRods.Use(w, pc, rod));                                                     // not evil
+        pc.GoodEvil = 10;
+        Assert.True(ForkRods.Use(w, pc, rod));
+        Assert.False(ForkRods.Use(w, pc, rod));                                                     // once a week
+        ForkRods.OnHit(w, Blow(w, pc, foe, rod, false, 4));
+        Assert.Equal(con - 4, CreatureRules.AbilityScore(w, foe, NwRules.AbilityCon));
+    }
+
     [DataFact]
     public void TheTableHasTheBooksRodsWithTheirPricesAndLevels()
     {
         var (fx, _, w) = Setup(); using var _ = fx;
         var t = w.Resources.TwoDA(ForkRods.Table);
-        Assert.Equal(35, t.RowCount);   // 33 metamagic rods, then the rods that are their properties alone
+        Assert.Equal(37, t.RowCount);   // 33 metamagic rods, then the rods that are their properties alone
         int r = RowOf(w, "LesserMetaEmpower");
         Assert.Equal(0, r);
         Assert.Equal(9000, t.GetInt(r, "Price", 0));

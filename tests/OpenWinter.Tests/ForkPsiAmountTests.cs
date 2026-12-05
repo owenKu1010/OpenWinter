@@ -69,6 +69,8 @@ public class ForkPsiAmountTests
     public void ABurnSplitAcrossAbilitiesIsKeptOnlyWhenItFits()
     {
         var (w, area, pc) = Make();
+        Assert.True(ForkPsionics.CanSplit(w, Feedback));
+        Assert.False(ForkPsionics.CanSplit(w, Revive));
         ForkPsionics.SetAmount(pc, Feedback, 4);
         ForkPsionics.SetSplit(pc, Feedback, "0,0,0,2,1,1");                         // 4 burned from Int, Wis, Cha
         Assert.Equal("0,0,0,2,1,1", ForkPsionics.SplitOf(w, pc, Feedback, 5));

@@ -79,6 +79,7 @@ public static class SpellDefense
         if (Rules.ForkGrisgol.SpellEffect(w, c, caster, spell)) return true;   // request 438: a spell that does something else to it (Erase hurts the book golem, Secret Page hides it)
         if (c.Locals.Strings.GetValueOrDefault(SpellImmuneExceptLocal) is { Length: > 0 } list
             && list.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Any(t => int.TryParse(t, out int n) && n == spell)) return false;
+        if (Rules.ForkSpellDescriptors.Excepts(w, c, caster, spell)) return false;   // OW_SPELL_IMMUNE_DESC: spells of those descriptors work as on anything
         string spellName = w.Resources.TlkString((uint)SpellTable.Table(w).GetInt(spell, "Name", 0));
         Feedback(w, target, caster, Tlk(w, ImmuneTo, Name(w, target), spellName));
         Feedback(w, target, caster, Tlk(w, AttemptsToResist, Name(w, target), w.Resources.TlkString(MagicImmunity)));

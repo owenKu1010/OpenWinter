@@ -1,7 +1,9 @@
 using System.Runtime.CompilerServices;
 using System.Text;
 using OpenWinter.Aurora.Resources;
+using OpenWinter.Game.Combat;
 using OpenWinter.Game.Objects;
+using OpenWinter.Game.Scripting;
 
 namespace OpenWinter.Game.Rules;
 
@@ -24,7 +26,8 @@ namespace OpenWinter.Game.Rules;
 /// </summary>
 public static class ForkRods
 {
-    public const string Table = "fork_rod", Local = "OW_ROD", EffectMetamagic = "metamagic";
+    public const string Table = "fork_rod", Local = "OW_ROD", EffectMetamagic = "metamagic", EffectWithering = "withering", EffectViper = "viper";
+    public const string ArmedLocal = "OW_ROD_ARMED", NextLocal = "OW_ROD_NEXT";
     public const string MetaLocal = "OW_ROD_META", MaxLocal = "OW_ROD_MAX", UntilLocal = "OW_ROD_UNTIL";
     /// <summary>How long a used metamagic rod waits for the spell it is to be applied to.</summary>
     public const int Window = 60;
@@ -83,14 +86,14 @@ public static class ForkRods
         // The rods with no engine effect of their own: what they are is their item properties (DMG p.237-). Rows are only ever appended.
         foreach (var o in Others)
         {
-            string p = o.Props switch { "greater-dispelling" => CastRow(r, 67, 3, 10), "dispel" => CastRow(r, 41, 3, 10), _ => o.Props };
+            string p = o.Props switch { "greater-dispelling" => CastRow(r, 67, 3, 10), "dispel" => CastRow(r, 41, 3, 10), "viper" => "6,0,2,2,0,0;" + (UniquePowerRow(r) is >= 0 and var u ? $"15,{u},3,8,0,0" : "6,0,2,2,0,0"), _ => o.Props };
             sb.Append(row++).Append(' ').Append(o.Key).Append(" \"").Append(o.Name).Append("\" ").Append(o.Price).Append(' ').Append(o.Cl).Append(' ')
-              .Append(o.Spells.Length > 0 ? o.Spells : "****").Append(" **** ").Append(p).Append(" **** **** **** ****\n");
+              .Append(o.Spells.Length > 0 ? o.Spells : "****").Append(" **** ").Append(p).Append(' ').Append(o.Effect.Length > 0 ? o.Effect : "****").Append(" **** **** ****\n");
         }
         return sb.ToString();
     }
 
-    sealed record Other(string Key, string Name, int Price, int Cl, string Spells, string Props);
+    sealed record Other(string Key, string Name, int Price, int Cl, string Spells, string Props, string Effect = "");
 
     /// <summary>
     /// Rods that are their properties alone. Splendor (DMG p.239): Charisma +4 (the clothes and the pavilion are the module's). Negation (DMG p.238):
@@ -101,6 +104,9 @@ public static class ForkRods
     [
         new("Splendor", "Rod of Splendor", 25000, 12, "", "0,5,2,4,0,0"),
         new("Negation", "Rod of Negation", 37000, 15, "41", "greater-dispelling"),
+        // 7 = enhancement bonus +1 / +2 (cost table 2); "withering" and "viper" are done by OnHit and Use below.
+        new("Withering", "Rod of Withering", 25000, 13, "", "6,0,2,1,0,0", EffectWithering),
+        new("Viper", "Rod of the Viper", 19000, 10, "", "viper", EffectViper),
     ];
 
     /// <summary>The Cast Spell property of a spell (the iprp_spells row whose SpellIndex it is) with the cost table and value; "****" when there is none.</summary>
@@ -134,7 +140,9 @@ public static class ForkRods
         int row = RowOf(item);
         if (row < 0) return true;
         var t = w.Resources.TwoDA(Table);
-        if (row >= t.RowCount || t.Get(row, "Effect") != EffectMetamagic) return true;
+        if (row >= t.RowCount) return true;
+        if (t.Get(row, "Effect") == EffectViper) return Arm(w, user, item);
+        if (t.Get(row, "Effect") != EffectMetamagic) return true;
         if (user is not Creature c) return false;
         if (ForkMetaMagic.Classic(w)) { w.Output?.SendMessage(c, "Metamagic rods are for the tabletop rules."); return false; }
         if (Waiting(w, c)) { w.Output?.SendMessage(c, "Another metamagic rod is ready; use one at a time."); return false; }
@@ -146,6 +154,70 @@ public static class ForkRods
         foreach (var k in new[] { MetaLocal, MaxLocal, UntilLocal }) c.Locals.Touch(k);
         w.Output?.SendMessage(c, "The rod is ready: your next spell takes its metamagic.");
         return true;
+    }
+
+    /// <summary>
+    /// The Rod of the Viper (DMG p.239): only an evil creature can use it; its head turns into a snake for ten minutes, once a week (the item int
+    /// <see cref="ArmedLocal"/> is when it ends, <see cref="NextLocal"/> the day of the world's clock it can be used again). False when it can't.
+    /// </summary>
+    static bool Arm(World w, GameObject user, Item item)
+    {
+        if (user is not Creature c) return false;
+        if (c.GoodEvil > 30) { w.Output?.SendMessage(c, "Only an evil creature can use this rod."); return false; }
+        if (item.Locals.Ints.GetValueOrDefault(NextLocal) > (int)w.Clock.DayNumber) { w.Output?.SendMessage(c, "The rod's snake has been loosed this week."); return false; }
+        item.Locals.Ints[ArmedLocal] = (int)w.Time + 600;
+        item.Locals.Ints[NextLocal] = (int)w.Clock.DayNumber + 7;
+        item.Locals.Touch(ArmedLocal); item.Locals.Touch(NextLocal);
+        w.Output?.SendMessage(c, "The rod's head becomes a viper.");
+        return true;
+    }
+
+    /// <summary>
+    /// A blow of a Rod of Withering or of the Viper (the combat system calls it for every hit that did damage). Withering: 1d4 temporary Strength damage
+    /// and 1d4 Constitution damage unless Fortitude (DC 17) is passed, permanent drain instead on a critical hit (the book's "no hit point damage" is not
+    /// done: the rod strikes as a rod). Viper, while its snake is out: Constitution 1d10 now and again 1d10 a minute later, Fortitude DC 14 each.
+    /// </summary>
+    public static void OnHit(World w, AttackOutcome o)
+    {
+        var a = o.Context;
+        if (a.Ranged || a.Weapon is not { } rod || a.Target is not Creature t || t == a.Attacker || t.IsDead || ForkMetaMagic.Classic(w)) return;
+        int row = RowOf(rod);
+        if (row < 0) return;
+        var table = w.Resources.TwoDA(Table);
+        if (row >= table.RowCount) return;
+        string effect = table.Get(row, "Effect");
+        if (effect == EffectWithering)
+        {
+            if (t.Race is CombatK.RaceUndead or CombatK.RaceConstruct) return;
+            if (w.System<CombatSystem>().SavingThrow(t, NwRules.SaveFort, 17, NwRules.SaveTypeAll, a.Attacker) != 0) return;
+            foreach (int ability in new[] { NwRules.AbilityStr, NwRules.AbilityCon }) Hurt(w, a, t, ability, a.Dice.Roll(4), permanent: o.Critical);
+        }
+        else if (effect == EffectViper && rod.Locals.Ints.TryGetValue(ArmedLocal, out int until) && until >= (int)w.Time)
+        {
+            Venom(w, a, t);
+            uint attacker = a.Attacker.Id, target = t.Id;
+            w.After(60, () =>
+            {
+                if (w.Get(target) is Creature again && !again.IsDead && w.Get(attacker) is Creature by) Venom(w, new AttackContext { World = w, Attacker = by, Target = again, Dice = a.Dice }, again);
+            });
+        }
+    }
+
+    static void Venom(World w, AttackContext a, Creature t)
+    {
+        if (t.Race is CombatK.RaceUndead or CombatK.RaceConstruct) return;
+        if (w.System<CombatSystem>().SavingThrow(t, NwRules.SaveFort, 14, NwRules.SaveTypeAll, a.Attacker) != 0) return;
+        Hurt(w, a, t, NwRules.AbilityCon, a.Dice.Roll(10), permanent: false);
+    }
+
+    static void Hurt(World w, AttackContext a, Creature t, int ability, int amount, bool permanent)
+    {
+        if (amount <= 0) return;
+        var k = EffectConstants.Of(w);
+        var e = new Effect { Type = k["EFFECT_TYPE_ABILITY_DECREASE"], SubType = k.Supernatural, Creator = a.Attacker.Id, SpellId = -1 };
+        e.Ints[0] = ability; e.Ints[1] = amount; e.Ints[2] = permanent ? 0 : 1;
+        w.System<EffectSystem>().Apply(e, k.Permanent, t, 0);
+        w.Output?.SendMessage(t, permanent ? $"Your {ability switch { NwRules.AbilityStr => "Strength", _ => "Constitution" }} is drained: {amount}." : $"{(ability == NwRules.AbilityStr ? "Strength" : "Constitution")} damage: {amount}.");
     }
 
     /// <summary>Whether a metamagic rod has been used and not yet applied (it lapses after <see cref="Window"/> seconds).</summary>
