@@ -276,7 +276,7 @@
 | `OpenWinter.VersusCreature` | 效果、生物 | 效果改成只对那个生物算，再取 1。ow_inc 的 `OW_VersusCreature`（见“只对某个生物有效的效果”） |
 | `OpenWinter.MarkUnaware` | 效果、要藏起来的生物 | 效果改成身上带着它的生物察觉不到那个生物，再取 1。ow_inc 的 `OW_EffectUnaware`（见“单一观察者察觉不到某生物”） |
 | `OpenWinter.MarkWaterWalk` | 效果、1 标记或 0 取消 | 效果改成身上带着它的生物能在水面行走，再取 1。ow_inc 的 `OW_EffectWaterWalk`（见“水面行走”） |
-| `OpenWinter.BigAttack` | 生物、字符串 `crush` 或 `sweep` | 碾压或扫尾（需求 409，PnP，标准动作）：生物要在 `fork_bigattack` 有那一类的列。列的范围（Reach7 尺，扫尾只打背后的半圆）内、比它至少小 FoeSmaller 级的敌人各做反射豁免，DC＝10＋½生命骰＋力量调整，失败受 Dice7 里它体型那格的钝击伤害（再加 StrHalves 份力量；Half 1＝豁免成功减半，否则无事；Prone 1＝失败的被撞倒）。回有几个敌人被卷入，0＝没有这个攻击或附近没有敌人，-5＝经典规则。ow_inc 的 `OW_BigAttack` |
+| `OpenWinter.BigAttack` | 生物、字符串 `crush` 或 `sweep` | 碾压或扫尾（需求 409，PnP，标准动作；**已被编号 403 的 `OpenWinter.SpecialAttack`／`fork_specialatk` 取代，新数据请填 403，409 只为旧数据保留**）：生物要在 `fork_bigattack` 有那一类的列。列的范围（Reach7 尺，扫尾只打背后的半圆）内、比它至少小 FoeSmaller 级的敌人各做反射豁免，DC＝10＋½生命骰＋力量调整，失败受 Dice7 里它体型那格的钝击伤害（再加 StrHalves 份力量；Half 1＝豁免成功减半，否则无事；Prone 1＝失败的被撞倒）。回有几个敌人被卷入，0＝没有这个攻击或附近没有敌人，-5＝经典规则。ow_inc 的 `OW_BigAttack` |
 | `OpenWinter.Stampede` | 生物、对象 | 让这只生物所在的兽群（OW_STAMPEDE＝1）狂奔；回有几只跑了，0＝不是兽群的或没有谁能跑，-5＝经典规则。ow_inc 的 `OW_Stampede`（需求 384） |
 | `OpenWinter.FeatSpeedBonus` | 生物、字符串 | 专长（`fork_feat_speed`）给某种移动动作（Kind：Withdraw、Run、Charge……）的速度加值，单位尺，只 PnP，经典规则回 0。ow_inc 的 `OW_FeatSpeedBonus`（需求 378） |
 | `OpenWinter.FavoredEnemyBonus` | 生物、对象 | 对那个对象的宿敌加值（武器伤害；规则书里每种宿敌各自的，经典规则 1＋游侠等级÷5），不是宿敌取 0。ow_inc 的 `OW_FavoredEnemyBonus`（见“对某个对象的数值”） |
