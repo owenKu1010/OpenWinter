@@ -460,6 +460,8 @@ public sealed class GameplaySettings
     public bool HideHomeNotice { get; set; }
     /// <summary>"Don't remind me again" on the PRC options notice shown on entering the game; for good, like the home notice.</summary>
     public bool HidePrcOptionsNotice { get; set; }
+    /// <summary>"Don't remind me again" on the Adventurer's Handbook notice (the renamed PRC options, 12-05); separate from the old one so it shows once more to everyone.</summary>
+    public bool HideHandbookNotice { get; set; }
     /// <summary>Fate's Proof (request 100) on the player's failed saves: a save can't wait to ask, so this standing answer is sent (fate-save).</summary>
     public bool FateSaveUse { get; set; } = true;
     /// <summary>新遊戲從主選單開始時以城主身分進入（等於命令列的 --dm）：單人也能用城主工具台（Ctrl+D）。</summary>

@@ -6252,7 +6252,7 @@ A stalk is still owed: choose which eye becomes one first.	还欠一只法术柄
 This eye can't fire.	这只眼现在不能射。
 Click, then pick a target (at most three eyes toward one side)	点一下再选目标（同一方向最多三只眼）
 Adventurer's handbook	冒险者手册
-PRC options	PRC 选项
+PRC options	冒险者手册
 Companions	伙伴
 Your character	你的角色
 The road	旅途
@@ -6260,15 +6260,15 @@ The table's rules	桌面规则
 Open the handbook	打开手册
 Buy and awaken a legacy weapon (Weapons of Legacy).	购买并唤醒一件传古武器。
 Buy scrolls, components and other common goods.	购买卷轴、材料等常用物品。
-Change PRC's switches: how its rules play in this game.	修改 PRC 的代码开关：这局游戏里规则怎么运作。
+Change PRC's switches: how its rules play in this game.	修改规则开关：这局游戏里规则怎么运作。
 Change your face, hair and body.	更改你的脸、发型和体型。
 Choose the cohort of a Hathran.	选择哈斯兰的随从。
 Choose which natural weapon strikes first.	选择先出手的主自然武器。
 Identify everything in your pack at once.	一次鉴定背包里所有物品。
 Join the Shadowlords of Teflammar, a prerequisite of that class.	加入泰伏岚阴影之王（该职业的前置条件）。
-Open it any time with the PRC options button at the bottom right, or with the PRC Options feat on your radial menu.	随时可以用右下角的「PRC 选项」按钮打开，或用径向菜单里的 PRC 选项专长。
+Open it any time with the PRC options button at the bottom right, or with the PRC Options feat on your radial menu.	随时可以用右下角的「冒险者手册」按钮打开，或用径向菜单里的「冒险者手册」专长。
 Other options: shapes, companions, spells and more.	其他选项：变身形态、伙伴、法术等。
-PRC8's options are in one handbook: templates and buying off level adjustment, cohorts, epic spells, a shop, identifying your pack, encounter areas, legacy weapons, your looks and the table's rules.	PRC8 的选项都收在这本手册里：模板与买断等级调整、随从、传奇法术、商店、鉴定背包、遭遇区域、传古武器、外貌，以及桌面规则。
+PRC8's options are in one handbook: templates and buying off level adjustment, cohorts, epic spells, a shop, identifying your pack, encounter areas, legacy weapons, your looks and the table's rules.	冒险者的各种选项都收在这本手册里：模板与买断等级调整、随从、传奇法术、商店、鉴定背包、遭遇区域、传古武器、外貌，以及桌面规则。
 Pay experience to lower your level adjustment, as Unearthed Arcana allows.	花经验值降低你的等级调整。
 Recruit, dismiss and look after your cohorts.	招募、遣散和照看你的随从。
 Register this character as a cohort others can recruit with Leadership.	把这个角色登记为随从，让别人用领导力招募。
@@ -6276,19 +6276,19 @@ Research, learn and forget epic spells, and set your contingencies.	研究、学
 Take on a template such as half-celestial or lycanthrope: new powers, a level adjustment.	获得半天界生物、兽化人等模板：新能力，也有等级调整。
 Travel to an encounter area to fight for experience.	前往遭遇区域战斗获取经验。
 Wield a weapon in one hand or two, or a polearm.	设定单手、双手或长柄武器的持握方式。
-Wipe the PRC spellbook clean (testing).	清空 PRC 法术书（测试用）。
-Take on one of PRC8's templates, such as half-celestial or lycanthrope: new powers, a level adjustment.	获得 PRC8 的模板，如半天界生物、兽化人：新能力，也有等级调整。
+Wipe the PRC spellbook clean (testing).	清空旧版法术书（测试用）。
+Take on one of PRC8's templates, such as half-celestial or lycanthrope: new powers, a level adjustment.	获得模板，如半天界生物、兽化人：新能力，也有等级调整。
 {0} (LA {1:+0;-0})	{0}（等级调整 {1:+0;-0}）
 Under the tabletop rules a template is chosen at creation or gained in play: a bite, a curse, a ritual. Yours: {0}.	桌面规则：模板在建角时选，或在冒险中得到（被咬、诅咒、仪式）。现有：{0}。
-Take on one of PRC8's templates (this game plays PRC8's templates).	获得 PRC8 的模板（本场用 PRC8 的模板系统）。
-Pay experience to lower your level adjustment, by PRC8's level adjustment table. Yours now: {0}.	花经验值降低等级调整，按 PRC8 的等级调整表。你现在：{0}。
+Take on one of PRC8's templates (this game plays PRC8's templates).	获得模板（本场用旧版模板系统）。
+Pay experience to lower your level adjustment, by PRC8's level adjustment table. Yours now: {0}.	花经验值降低等级调整，按旧版等级调整表。你现在：{0}。
 Pay experience to lower your level adjustment, as Unearthed Arcana allows; your race counts its tabletop number. Yours now: {0}.	花经验值降低等级调整，照《破译奥秘》；种族按原书数字算。你现在：{0}。
-This game plays the classic rules: every option here is PRC8's own.	本场用经典规则：这里每一项都是 PRC8 原本的做法。
-This game plays the tabletop rules (D&D 3.5): some options follow the books instead of PRC8. Tagged cards say which.	本场用桌面规则（D&D 3.5）：有些选项照原书而不是 PRC8，卡片角上的标签会写明。
+This game plays the classic rules: every option here is PRC8's own.	本场用经典规则：这里每一项都是旧版原本的做法。
+This game plays the tabletop rules (D&D 3.5): some options follow the books instead of PRC8. Tagged cards say which.	本场用桌面规则（D&D 3.5）：有些选项照原书而不是旧版，卡片角上的标签会写明。
 Played: {0}	本场：{0}
 the new version	新版
-PRC8's	PRC8 版
- (the classic rules always play PRC8's)	（经典规则一律用 PRC8 版）
+PRC8's	旧版
+ (the classic rules always play PRC8's)	（经典规则一律用旧版）
  · locked for this game	 · 本场已锁定
  · this character was made under {0}	 · 这个角色是按{0}建立的
 Tabletop	桌面
@@ -6720,3 +6720,102 @@ Epic	史诗
  (spell{0})	（法术{0}）
 , {0} rounds left	，剩 {0} 轮
 , {0} min left	，剩 {0} 分钟
+Old version	旧版
+# 奇珍集市（需求 435）
+Curio Bazaar	奇珍集市
+Wares no campaign sells	任何战役都买不到的货
+New systems	新系统用品
+What the new rules call for	新规则要用的东西
+Arms no campaign sells	战役里买不到的兵器
+Armour & shields	护甲与盾牌
+Mail, plate and bucklers	锁甲、板甲与圆盾
+Materials	材料
+Stock for the workshop	工坊用的原料
+Spell components	法术材料
+Reagents and foci	施法材料与法器
+Scrolls	卷轴
+Spells on paper	写在纸上的法术
+Epic spell books	传奇法术书
+For the greatest casters	给最强大的施法者
+Sundries	杂货
+Everything else	其他种种
+Shelves	货架
+Search all shelves…	在所有货架上搜索…
+{0} · {1} wares	{0} · {1} 件
+Found on every shelf: "{0}"	所有货架上找到：「{0}」
+Nothing on the shelves by that name.	货架上没有叫这个名字的东西。
+This shelf is bare for now.	这个货架暂时是空的。
+The bazaar's ledger	集市账本
+Every ware the new rules call for, and the arms, armour and stock no campaign sells, under one awning. Pick something on the shelves to see its bill.	新规则要用的每样东西，还有战役里买不到的兵器、护甲和原料，都在这顶篷子底下。在货架上挑一件，就能看到它的账单。
+Wares in stock	在售货品
+Your purse	你的钱袋
+Max Dex bonus	最大敏捷加值
+Needs: {0}	需要：{0}
+Price	价格
+Short by {0}.	还差 {0}。
+Wares no campaign sells: what the new rules call for, new arms and armour, materials, components, scrolls.	任何战役都买不到的货：新规则要用的东西、新兵器护甲、材料、法术材料、卷轴。
+# 冒险者手册提醒、龙裔重生入口与错误（12-05）
+Formerly the PRC options	原「PRC 选项」
+The PRC options are now the Adventurer's Handbook: every option in one book of cards, in this game's own windows.	「PRC 选项」现在改叫「冒险者手册」：所有选项都收在这本卡片手册里，用游戏自己的窗口操作。
+Open it any time with the Adventurer's handbook button at the bottom right, or with its feat on your radial menu.	随时可以点右下角的「冒险者手册」按钮打开，或用径向菜单里它的专长。
+Templates, buying off level adjustment, your looks, how you hold a weapon, the dragonblood rebirth	模板、买断等级调整、外貌、武器握法、龙裔重生
+Register as a cohort, recruit and look after cohorts	登记为随从、招募与照顾随从
+Research and learn epic spells, contingencies	研究与学习传奇法术、预置触发
+The Curio Bazaar, identifying your pack, encounter areas, legacy weapons	奇珍集市、鉴定背包、遭遇区域、传古武器
+Which version of each system this game plays, and the rule switches	每个系统本场用哪一版，以及规则开关
+Classic rules	经典规则
+Tabletop rules (D&D 3.5)	桌面规则（D&D 3.5）
+What this game plays	本场用的规则
+The server hasn't said yet which rules this game plays; the handbook shows it on its first page.	服务器还没告知本场用哪套规则；打开手册，第一页会写明。
+Classic rules: every option works the old way (as PRC8 had it): templates from the old template list, level adjustment bought off by the old table. The tabletop-only cards, such as the dragonblood rebirth, don't appear.	经典规则：每个选项都照旧版（原 PRC8）运作：模板用旧版模板列表，买断等级调整照旧版表格。只属于桌面规则的卡片（例如龙裔重生）不会出现。
+Under the tabletop rules instead, options follow the D&D 3.5 books: templates are chosen at creation or come from events, level adjustment is bought off as Unearthed Arcana says, and the rebirth rite is open.	如果改用桌面规则，选项会照 D&D 3.5 原书：模板在建角时选或由游戏事件得到，等级调整照《被遗忘的奥秘》买断，龙裔重生仪式也会开放。
+Tabletop rules: options follow the D&D 3.5 books. Templates are chosen at creation or come from events (Monster Manual), level adjustment is bought off as Unearthed Arcana says, and the dragonblood rebirth is open. Cards tagged New play the book; those tagged Old version still play the old way.	桌面规则：选项照 D&D 3.5 原书。模板在建角时选或由游戏事件得到（《怪物图鉴》），等级调整照《被遗忘的奥秘》买断，龙裔重生开放。标「新版」的卡片照原书，标「旧版」的仍照旧做法。
+Under the classic rules instead, every option works the old way and the tabletop-only cards are hidden.	如果改用经典规则，每个选项都照旧做法，只属于桌面规则的卡片会隐藏。
+New versions played here ({0}): {1}	本场用新版的系统（{0} 个）：{1}
+No system plays its new version here.	本场没有系统用新版。
+Fast a day and sleep a day in an egg, and rise a dragonblood (Races of the Dragon).	斋戒一天、在卵中沉睡一天，醒来成为龙裔（《龙之族裔》）。
+The rite isn't at the choosing yet.	仪式还没到选择的阶段。
+Choose one of the dragon's aspects.	请选择一种龙之相。
+Your race has no dragonblood form to take.	你的种族没有可以转成的龙裔形态。
+The feats to give back don't match what your old race granted.	要退回的专长和原种族给的不符。
+The skill ranks to give back don't add up.	要退回的技能点数对不上。
+That feat can't be traded for that one.	这个专长不能换成那个专长。
+The rebirth couldn't be laid on you; nothing was changed.	重生没能完成，什么都没有改变。
+The rite refused that step.	仪式拒绝了这一步。
+How you hold your weapon	持握方式
+Swing the weapon in your hand with one hand or two. This changes only how the swings look; attack and damage stay as they are.	选择单手或双手挥动手中的武器。只改变挥舞的动作，攻击和伤害不变。
+Nothing to change: hold a melee weapon in your main hand, and nothing in the other hand but a shield or a torch.	现在没有可改的：主手要拿近战武器，副手只能空着、拿盾牌或火把。
+Swing it with one hand, the other hand free.	单手挥动，另一只手空出来。
+Swing it with both hands, as a greatsword.	双手挥动，像巨剑那样。
+Swing it with both hands, as a staff or a polearm.	双手挥动，像长棍或长柄武器那样。
+Set.	已设置。
+Draw the weapon again if the swings haven't changed yet.	如果动作还没变，把武器收起再拔出一次。
+Your first natural weapon	主天生武器
+Which of your natural weapons strikes first in a full attack: the others follow as secondary attacks, or fight unarmed.	全回合攻击时先用哪件天生武器：其余的作为次要攻击跟上；也可以选择徒手。
+No natural weapon first: fists, or the weapon in your hand.	不以天生武器为主：用拳头或手中的武器。
+Strikes first, at your full attack bonus.	最先攻击，用全额攻击加值。
+Encounter areas	遭遇区域
+Areas made to fight in for experience. The EL is the level of character the area is meant for; you come back here when you leave.	专门用来战斗赚经验的区域。EL 是建议的角色等级；离开时会回到这里。
+No encounter area is open in this game.	这局游戏没有开放遭遇区域。
+Encounter level {0}	遭遇等级 {0}
+Go there now? You come back to where you stand when you leave.	现在就去吗？离开时会回到你现在站的地方。
+Set out	出发
+The Shadowlords of Teflammar	泰伏岚阴影之王
+Join the guild of the Shadowlords: the step the Teflammar Shadowlord class asks for before its first level.	加入阴影之王公会：这是进阶职业「泰伏岚阴影之王」第一级之前要完成的一步。
+You gain	你得到
+Membership, for good: the class's requirement is met	永久会籍：满足该职业的前置条件
+Pay and join	付款加入
+You don't have 10,000 gold.	你没有 10000 金币。
+Buy off level adjustment	买断等级调整
+Lower your level adjustment by one, as Unearthed Arcana allows: you pay experience, and later levels cost less.	按《破译奥秘》的规则把等级调整降低 1：支付经验值，以后升级需要的经验更少。
+Lower your level adjustment by one, by PRC8's table: you pay experience, and later levels cost less.	按旧版的表把等级调整降低 1：支付经验值，以后升级需要的经验更少。
+Level adjustment	等级调整
+{0} → {1}	{0} → {1}
+Buy it off	买断
+By the book	原书
+Simplified	简化
+Components:	材料规则：
+Spells use up the components themselves: carry the diamond, the pearl, the incense. Buy them on this shelf.	施法时用掉材料本身：要带着钻石、珍珠、香等。在这个货架上买。
+Costly components are paid from your purse as you cast: nothing to carry.	施法时直接从钱包付有标价的材料钱，不用带材料。
+The old component rules: the old component items on this shelf, used up as you cast.	旧版材料规则：用这个货架上的旧版材料物品，施法时用掉。
+Only the host or a DM can change it.	只有主持人或 DM 能更改。

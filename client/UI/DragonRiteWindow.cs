@@ -95,9 +95,30 @@ public partial class DragonRiteWindow : Control
         if (stage != _stage) { _confirming = false; _step = 0; _feats.Clear(); _skills.Clear(); _aspect = -1; _swapFrom = _swapTo = 0; _swap = false; }
         _stage = stage;
         Build();
+        // A refused finish comes back with the stage and why (J's codes): said in words at the top.
+        if (Str(_data, "error") is { Length: > 0 } error)
+        {
+            var why = Line(ErrorText(error), Ember, 14);
+            why.Name = "RiteError";
+            _body.AddChild(why);
+            _body.MoveChild(why, 0);
+            GD.Print($"[rite] refused: {error}");
+        }
         Visible = true;
         MoveToFront();
     }
+
+    static string ErrorText(string code) => UiLanguage.T(code switch
+    {
+        "NotChoosing" => "The rite isn't at the choosing yet.",
+        "BadAspect" => "Choose one of the dragon's aspects.",
+        "NoRow" => "Your race has no dragonblood form to take.",
+        "BadFeats" => "The feats to give back don't match what your old race granted.",
+        "BadSkills" => "The skill ranks to give back don't add up.",
+        "BadSwap" => "That feat can't be traded for that one.",
+        "NotLaid" => "The rebirth couldn't be laid on you; nothing was changed.",
+        _ => "The rite refused that step.",
+    });
 
     static string Str(JsonElement e, string n) => e.TryGetProperty(n, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : "";
     static int Int(JsonElement e, string n) => e.TryGetProperty(n, out var v) && v.TryGetInt32(out int i) ? i : 0;

@@ -16,6 +16,10 @@ namespace OpenWinter.Client.UI;
 public partial class DialogPanel : Control
 {
     public Action<int>? Reply;
+    /// <summary>Opens the Curio Bazaar (request 435), for the handbook's shop card when the server runs it.</summary>
+    public Action? OpenBazaar;
+    /// <summary>Opens the dragonblood rebirth (request 425), a card of the handbook's "Your character" under the tabletop rules.</summary>
+    public Action? OpenDragonRite;
     /// <summary>For the speaker's portrait (optional).</summary>
     public ClientSession? Session;
     /// <summary>The game camera; conversations leave its target and orbit unchanged.</summary>

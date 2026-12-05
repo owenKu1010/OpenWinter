@@ -280,9 +280,11 @@ public partial class Main
         if (_args.ContainsKey("verify-speech")) await VerifySpeech(dir);
         if (_args.ContainsKey("verify-eyes")) await VerifyEyes(dir);
         if (_args.ContainsKey("verify-prcopt")) await VerifyPrcOptions(dir);
+        if (_args.ContainsKey("verify-handbook")) await VerifyHandbookPages(dir);
         if (_args.ContainsKey("verify-craft")) await VerifyCraft(dir);
         if (_args.ContainsKey("verify-417")) await VerifySpells417(dir);
         if (_args.ContainsKey("verify-zones")) await VerifyZones(dir);
+        if (_args.ContainsKey("verify-bazaar")) await VerifyBazaar(dir);
         if (_args.ContainsKey("verify-dragonrite")) await VerifyDragonRite(dir);
         GD.Print("[verify] done");
         return 0;
@@ -579,9 +581,45 @@ public partial class Main
         await Wait(2.5);
         await Shot(dir, "51_prcopt_classic");
         if (Find(GetTree().Root, n => n is UI.DialogPanel) is UI.DialogPanel open) open.Visible = false;   // the notice shows on entering, before any dialog
+        await Wait(1.0);
+        SendRulesInfo(classic: true);   // after the handbook's own rules-info (prc-options sends the real one)
+        await Wait(0.5);
         UI.PrcOptionsNotice.Show(_session, hud);
         await Wait(1.0);
         await Shot(dir, "51_prcopt_notice");
+        SendRulesInfo(classic: false);
+        UI.PrcOptionsNotice.Show(_session, hud);
+        await Wait(1.0);
+        await Shot(dir, "51_prcopt_notice_pnp");
+    }
+
+    /// <summary>--verify-handbook: the handbook's own pages for PRC8's small steps (grip, natural weapon, encounter areas,
+    /// Shadowlords, level adjustment), each opened from the handbook against the local server's real prc_switchesc.</summary>
+    async Task VerifyHandbookPages(string dir)
+    {
+        if (Spellbook != null) Spellbook.Visible = false;
+        static Node? Find(Node n, Func<Node, bool> what) => what(n) ? n : n.GetChildren().Select(c => Find(c, what)).FirstOrDefault(x => x != null);
+        if (Find(GetTree().Root, n => n is UI.Hud) is not { } hud) return;
+        hud.GetNodeOrNull("PrcOptionsNotice")?.QueueFree();
+        SendRulesInfo(classic: false);
+        foreach (var (entry, name, then) in new (int, string, int)[] { (52, "52_grip", 1), (8, "53_natural", 0), (42, "54_encounter", 10), (5, "55_shadowlord", 0), (41, "56_buyoff", 0) })
+        {
+            _session.Request("prc-options");
+            await Wait(2.5);
+            if (Find(GetTree().Root, n => n is UI.DialogPanel) is not UI.DialogPanel panel) { GD.Print("[verify] handbook: no dialog"); return; }
+            if (!panel.ChooseValue(entry)) { GD.Print($"[verify] handbook: {entry} not offered (offered {string.Join(",", panel.RiteStep.Values)})"); continue; }
+            await Wait(2.0);
+            var step = panel.RiteStep;
+            bool page = Find(panel, n => n.Name == "HandbookConfirm") != null || Find(panel, n => n is UI.OptionEmblem) != null;
+            GD.Print($"[verify] handbook: {entry} → stage {step.Stage}, values {string.Join(",", step.Values)}, page {page}");
+            await Shot(dir, name);
+            if (then != 0 && panel.ChooseValue(then))
+            {
+                await Wait(2.0);
+                GD.Print($"[verify] handbook: {entry} then {then} → stage {panel.RiteStep.Stage}");
+                await Shot(dir, name + "_next");
+            }
+        }
     }
 
     /// <summary>
@@ -629,6 +667,69 @@ public partial class Main
             GD.Print($"[verify] 417: after eye 0 shown {sight?.Visible}");
         }
         else GD.Print("[verify] 417: no other creature for the eye");
+    }
+
+    /// <summary>--verify-bazaar: the Curio Bazaar (request 435). A store of the module stocked with real wares, sent as J's
+    /// server will send it (store-open with bazaar, shelf, source); then a shelf, a ware's bill, a search.</summary>
+    async Task VerifyBazaar(string dir)
+    {
+        if (_server?.World is not { } w || w.Get<OpenWinter.Game.Objects.Creature>(_session.ControlledId) is not { } pc) return;
+        if (Spellbook != null) Spellbook.Visible = false;
+        static IEnumerable<Node> All(Node n) => n.GetChildren().SelectMany(c => All(c).Prepend(c));
+        if (All(GetTree().Root).OfType<UI.Hud>().FirstOrDefault() is { } hud) HidePopups(hud);
+        var store = w.AllObjects.OfType<OpenWinter.Game.Objects.Store>().FirstOrDefault();
+        if (store == null) { GD.Print("[verify] bazaar: no store in the module"); return; }
+        var stock = new (string ResRef, string Shelf, string Source)[]
+        {
+            ("zh_it_mdscale", "SYSTEM", "龙裔重生"), ("zh_g8_forkb", "SYSTEM", "位面旅行"), ("zh_g8_cube", "SYSTEM", "位面旅行"), ("zh_g8_flask", "SYSTEM", "位面旅行"),
+            ("zh_wpn_hookhmr", "WEAPON", "3.5 异种武器"), ("zh_wpn_urgrosh", "WEAPON", "3.5 异种武器"), ("zh_wpn_spkchn", "WEAPON", "3.5 异种武器"), ("zh_wpn_hndxbw", "WEAPON", "3.5 异种武器"),
+            ("zh_g8_m_celest", "WEAPON", "位面材料"), ("zh_g8_m_fire", "WEAPON", "位面材料"), ("zh_g8_m_cania", "WEAPON", "位面材料"),
+            ("nw_aarcl004", "ARMOR", "测试"), ("nw_ashlw001", "ARMOR", "测试"),
+            ("x2_it_cfm_pbottl", "MATERIAL", "打造"), ("x2_it_cfm_bscrl", "MATERIAL", "打造"), ("x2_it_cfm_wand", "MATERIAL", "打造"), ("craft_staff", "MATERIAL", "打造"),
+            ("prc_scr_fireball", "SCROLL", "法术卷轴"), ("nw_it_sparscr003", "SCROLL", "法术卷轴"),
+            ("nw_it_gem005", "COMPONENT", "法术成分"), ("nw_it_gem007", "COMPONENT", "法术成分"), ("nw_it_gem013", "COMPONENT", "法术成分"),
+        };
+        var shelfOf = new Dictionary<uint, (string Shelf, string Source)>();
+        foreach (var it in store.Inventory.ToList()) w.Inventory.DestroyItem(it);
+        foreach (var (res, shelf, source) in stock)
+            if (w.Inventory.CreateOn(res, store, 1, "") is { } made) { made.Infinite = true; shelfOf[made.Id] = (shelf, source); }
+        GD.Print($"[verify] bazaar: stocked {shelfOf.Count} of {stock.Length}");
+        pc.Gold = 2500;
+        string matmode = "book";
+        bool canSet = true;
+        void Send()
+        {
+            var view = System.Text.Json.Nodes.JsonNode.Parse(System.Text.Json.JsonSerializer.Serialize(w.Inventory.StoreView(store, pc)))!.AsObject();
+            view["bazaar"] = true;
+            view["matmode"] = matmode;
+            view["canSetMatmode"] = canSet;
+            foreach (var item in view["items"]!.AsArray())
+                if (shelfOf.TryGetValue(item!["id"]!.GetValue<uint>(), out var s)) { item["shelf"] = s.Shelf; item["source"] = s.Source; }
+            w.Output?.Notify("store-open", store, view, pc);
+        }
+        Send();
+        await Wait(1.5);
+        var bazaar = All(GetTree().Root).OfType<UI.BazaarWindow>().FirstOrDefault();
+        GD.Print($"[verify] bazaar: shown {bazaar?.Visible} wares {bazaar?.Wares.Count} shelf {bazaar?.Shelf}");
+        await Shot(dir, "a0_bazaar");
+        if (bazaar != null && All(bazaar).OfType<Button>().FirstOrDefault(b => b.Name == "ShelfWEAPON") is { } weapons) { weapons.EmitSignal(BaseButton.SignalName.Pressed); await Wait(0.6); }
+        if (bazaar != null && All(bazaar).OfType<Button>().Where(b => b.Name.ToString().StartsWith("Ware")).Skip(4).FirstOrDefault() is { } ware) { ware.EmitSignal(BaseButton.SignalName.Pressed); await Wait(1.5); }
+        GD.Print($"[verify] bazaar: shelf {bazaar?.Shelf} chosen {bazaar?.Chosen}");
+        await Shot(dir, "a1_bazaar_weapon");
+        if (bazaar != null && All(bazaar).OfType<Button>().FirstOrDefault(b => b.Name == "ShelfSYSTEM") is { } sys) { sys.EmitSignal(BaseButton.SignalName.Pressed); await Wait(0.4); }
+        if (bazaar != null && All(bazaar).OfType<Button>().Where(b => b.Name.ToString().StartsWith("Ware")).LastOrDefault() is { } dear) { dear.EmitSignal(BaseButton.SignalName.Pressed); await Wait(1.2); }
+        await Shot(dir, "a2_bazaar_dear");
+        if (bazaar != null && All(bazaar).OfType<LineEdit>().FirstOrDefault(l => l.Name == "BazaarSearch") is { } search) { search.Text = "打造"; search.EmitSignal(LineEdit.SignalName.TextChanged, "打造"); await Wait(0.6); }
+        await Shot(dir, "a3_bazaar_search");
+        if (bazaar != null && All(bazaar).OfType<LineEdit>().FirstOrDefault(l => l.Name == "BazaarSearch") is { } clear) { clear.Text = ""; clear.EmitSignal(LineEdit.SignalName.TextChanged, ""); await Wait(0.4); }
+        if (bazaar != null && All(bazaar).OfType<Button>().FirstOrDefault(b => b.Name == "ShelfCOMPONENT") is { } comps) { comps.EmitSignal(BaseButton.SignalName.Pressed); await Wait(0.6); }
+        GD.Print($"[verify] bazaar: components shelf, matmode {bazaar?.Matmode}, bar {(bazaar == null ? "?" : All(bazaar).Any(n => n.Name == "MatmodeBar" && n is Control { Visible: true }))}");
+        await Shot(dir, "a4_bazaar_matmode");
+        matmode = "gold"; canSet = false;
+        Send();
+        await Wait(1.0);
+        GD.Print($"[verify] bazaar: after resend matmode {bazaar?.Matmode}");
+        await Shot(dir, "a5_bazaar_matmode_locked");
     }
 
     /// <summary>--verify-zones: zone walls (request 430) from <c>zones</c> notifies sent the way J's server does: a mist wall,
@@ -711,6 +812,11 @@ public partial class Main
         if (All(rite!).OfType<Button>().FirstOrDefault(b => b.Name == "RiteNext") is { Disabled: false } next2) { next2.EmitSignal(BaseButton.SignalName.Pressed); await Wait(0.5); }
         if (All(rite!).OfType<CheckBox>().FirstOrDefault() is { } trade) { trade.ButtonPressed = true; await Wait(0.4); }
         await Shot(dir, "84_rite_swap");
+        // J's server refuses a finish with the stage and a code: shown in words at the top.
+        w.Output?.Notify("dragon-rite", pc, new { stage = "choose", choose, error = "BadSkills" }, pc);
+        await Wait(0.8);
+        GD.Print($"[verify] rite: error line {All(rite!).OfType<Label>().Any(l => l.Name == "RiteError")}");
+        await Shot(dir, "85_rite_error");
         GD.Print($"[verify] rite: shown {rite?.Visible}");
     }
 

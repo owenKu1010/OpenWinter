@@ -122,6 +122,7 @@ public partial class ClassicStoreWindow : ClassicWindow
             {
                 using var doc = JsonDocument.Parse(m.Json);
                 var d = doc.RootElement;
+                if (d.TryGetProperty("bazaar", out var bz) && bz.ValueKind == JsonValueKind.True) break;   // the Curio Bazaar has its own window
                 // The original keeps the layout's "Store" title (not the store's name).
                 _store = d.TryGetProperty("store", out var sid) ? sid.GetUInt32() : m.Subject;
                 _stock = d.GetProperty("items").EnumerateArray().Select(e => ItemEntry.From(e)).ToList();
