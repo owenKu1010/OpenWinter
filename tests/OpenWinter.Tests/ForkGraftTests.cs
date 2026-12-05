@@ -517,4 +517,17 @@ public class ForkGraftTests
         Assert.Equal(-1, ForkGraftShop.Cancel(w, pc, g));
     }
 
+
+    [DataFact]
+    public void AGraftMasteryFeatLetsAMakerMakeAKindWhateverItsRace()
+    {
+        var (w, pc) = Setup();
+        const int Mastery = 29207;
+        ForkBeholderTests.Table(w, ForkGraft.TypeTable,
+            "   Label Feat CreatorRace Limit Exclusive OneDay IdleDays Reuse WitherDays NotRaces Host Lab KnowFeat\n" +
+            $"0 SILTH {GraftFeat} 200 2 1 **** **** **** **** **** **** **** {Mastery}\n");
+        Assert.Equal(0, ForkGraft.Knows(w, pc, 0));
+        pc.Feats.Add(Mastery);
+        Assert.Equal(2, ForkGraft.Knows(w, pc, 0));
+    }
 }
