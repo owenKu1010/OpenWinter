@@ -284,6 +284,7 @@ public partial class DmUi : CanvasLayer
         Creator.Search("commoner"); // a peaceful creature, so the town guards leave it alone
         await wait(0.5);
         Creator.SelectFirst();
+        if (Creator.Selected == null) Creator.ForcePreview("creature", "nw_goblina", "Goblin");
         await wait(0.5);
         await shot(dir, "32_dm_creator_search");
 
@@ -348,7 +349,9 @@ public partial class DmUi : CanvasLayer
             Creator.Open("item");
             await wait(2.0);
             Creator.SelectFirst();
-            await wait(0.5);
+            if (Creator.Selected?.Kind != "item") Creator.ForcePreview("item", "nw_wswss001", "Short Sword");
+            await wait(0.8);
+            await shot(dir, "43_dm_creator_item");
             Creator.Close();
             Board.Show("item");
             await wait(1.5);
