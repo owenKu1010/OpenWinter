@@ -276,6 +276,19 @@ public class ForkDragonTests
     }
 
     [DataFact]
+    public void ADragonBelowItsCastingAgeLearnsNoSpellsFromItsHitDice()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var pc = Dragon(f, out var w, 2);                             // a wyrmling: no sorcery yet
+        SorcererTablesOnTheDragonRow(w);
+        CreatureRules.EnsureInit(w, pc);
+        pc.Classes[0].Level = 3;                                      // Hit Dice of the racial row are not sorcerer levels
+        Assert.Equal(0, CreatureRules.CasterLevel(w, pc, ForkDragons.DragonClass));
+        Assert.Empty(ProgressionRules.Plan(w, pc, new LevelChoice { Class = ForkDragons.DragonClass }).Spells);
+        Assert.Null(SpellRelearn.Owed(w, pc, pc.Classes[0]));
+    }
+
+    [DataFact]
     public void APureDragonCastsWithItsRacialClassAndItsFirstSorcererLevelKeepsTheSpells()
     {
         using var f = new ModuleTransitionTests.Fixture();

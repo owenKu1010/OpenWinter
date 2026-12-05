@@ -544,6 +544,20 @@ public sealed class ForkTemplates(World world) : IWorldSystem
 
     // ------------------------------------------------------------------ effects
 
+    /// <summary>
+    /// What the templates add to an ability score (their tagged ability effects, summed). A template is part of what the
+    /// character is, so the sheet counts it as the character's own, white like the creature skin; only effects and items colour a score.
+    /// </summary>
+    public static int AbilityBonus(World w, Creature c, int ability)
+    {
+        var k = EffectConstants.Of(w);
+        int inc = k["EFFECT_TYPE_ABILITY_INCREASE"], dec = k["EFFECT_TYPE_ABILITY_DECREASE"], sum = 0;
+        foreach (var e in c.Effects)
+            if (e.Tag is { } tag && tag.StartsWith(EffectTagPrefix, StringComparison.Ordinal) && e.Ints.Length > 1 && e.Ints[0] == ability)
+                sum += e.Type == inc ? e.Ints[1] : e.Type == dec ? -e.Ints[1] : 0;
+        return sum;
+    }
+
     static void Effects(World w, Creature c, string label, int row)
     {
         var k = EffectConstants.Of(w);
