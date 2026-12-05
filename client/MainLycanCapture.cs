@@ -135,7 +135,7 @@ public partial class Main
         {
             _session.Request("use-feat", new { feat });
             await Wait(2.5);
-            GD.Print($"[lycan-real] {name}: form '{ForkForms.Current(pc)}' appearance {pc.AppearanceType} size {pc.Size} str {CreatureRules.AbilityScore(w, pc, 0)} (base {str}) hybridSkin '{pc.Locals.Strings.GetValueOrDefault("ZH_HYBRID")}'");
+            GD.Print($"[lycan-real] {name}: form '{ForkForms.Current(pc)}' appearance {pc.AppearanceType} size {pc.Size} str {CreatureRules.AbilityScore(w, pc, 0)} (base {str}) hybridSkin '{pc.Locals.Strings.GetValueOrDefault("ZH_HYBRID")}' done '{pc.Locals.Strings.GetValueOrDefault("ZH_HYBRID_DONE")}' head {(pc.BodyParts.Length > 20 ? pc.BodyParts[20] : -1)} parts {pc.BodyParts.Length} head0 {pc.Locals.Ints.GetValueOrDefault("ZH_HEAD0")}");
             await Shot(dir, "real_" + name);
         }
         for (int round = 0; round < 3; round++)
