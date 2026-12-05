@@ -147,8 +147,39 @@ public sealed class Walkmesh
         set { var land = _land ?? this; if (land._limit == value) return; land._limit = value; land.Changed(null); }
     }
     (float X, float Y, float Radius)? _limit;
-    bool Outside(float x, float y) =>
-        (_land ?? this)._limit is { } l && (x - l.X) * (x - l.X) + (y - l.Y) * (y - l.Y) > l.Radius * l.Radius;
+    bool Outside(float x, float y)
+    {
+        var land = _land ?? this;
+        if (land._limit is { } l && (x - l.X) * (x - l.X) + (y - l.Y) * (y - l.Y) > l.Radius * l.Radius) return true;
+        foreach (var r in land._rings)
+        {
+            float d = MathF.Sqrt((x - r.X) * (x - r.X) + (y - r.Y) * (y - r.Y));
+            if (MathF.Abs(d - r.Radius) <= RingHalfWidth) return true;
+        }
+        return false;
+    }
+
+    /// <summary>Half the thickness of the wall a ring (<see cref="Rings"/>) makes, in metres.</summary>
+    public const float RingHalfWidth = 0.3f;
+
+    /// <summary>
+    /// Round walls inside the area (a fork addition, request 430: the edge of a zone): a thin band along each circle that nothing
+    /// stands on or crosses, in every view, so nobody walks, flies or lands across the line either way. The ground on both sides
+    /// is as it was. It stays through <see cref="Clear"/>.
+    /// </summary>
+    public IReadOnlyList<(float X, float Y, float Radius)> Rings
+    {
+        get => (_land ?? this)._rings;
+        set
+        {
+            var land = _land ?? this;
+            var now = value.ToArray();
+            if (land._rings.AsSpan().SequenceEqual(now)) return;
+            land._rings = now;
+            land.Changed(null);
+        }
+    }
+    (float X, float Y, float Radius)[] _rings = [];
 
     /// <summary>Ground in this view.</summary>
     bool Open(in Triangle t) => t.Walkable || (_view is 1 or 2 or 3 or 5 && t.Swimmable) || (_view is 2 or 3 or 5 && t.Flyable)
@@ -567,15 +598,21 @@ public sealed class Walkmesh
                     Cross(a, d, t.C, t.A, ts);
                 }
             }
-        if ((_land ?? this)._limit is { } limit)
+        void CircleCrossings(float cx, float cy, float radius)
         {
             // Where the segment crosses the circle.
-            var o = a - new Vector2(limit.X, limit.Y);
-            float qa = Vector2.Dot(d, d), qb = 2 * Vector2.Dot(o, d), qc = Vector2.Dot(o, o) - limit.Radius * limit.Radius;
+            var o = a - new Vector2(cx, cy);
+            float qa = Vector2.Dot(d, d), qb = 2 * Vector2.Dot(o, d), qc = Vector2.Dot(o, o) - radius * radius;
             float disc = qb * qb - 4 * qa * qc;
             if (disc > 0)
                 foreach (float t in new[] { (-qb - MathF.Sqrt(disc)) / (2 * qa), (-qb + MathF.Sqrt(disc)) / (2 * qa) })
                     if (t > 0 && t < 1) ts.Add(t);
+        }
+        if ((_land ?? this)._limit is { } limit) CircleCrossings(limit.X, limit.Y, limit.Radius);
+        foreach (var ring in (_land ?? this)._rings)
+        {
+            CircleCrossings(ring.X, ring.Y, ring.Radius - RingHalfWidth);
+            CircleCrossings(ring.X, ring.Y, ring.Radius + RingHalfWidth);
         }
         ts.Sort();
         float z = from.Z, prev = 0;
