@@ -19,6 +19,7 @@
 
 | ApiLevel | 内容 |
 |---|---|
+| 27 | 需求 424 补（水元素漩涡，只 PnP）：生物变量 `OW_VORTEX`（能变漩涡）及引擎写的状态；函数 `Vortex`、`VortexRelease`、`VortexHolder`。ApiLevel 23–26 是别的线的 |
 | 22 | 需求 424（元素生物）：生物变量 `OW_IMM_SLEEP`、`OW_IMM_STUN`（睡眠、震慑免疫）、`OW_MASTERY`（御风土水）、`OW_BULLRUSH_NO_AOO`、`OW_ONHIT_IGNITE`、`OW_DOUSE`、`OW_BURNING`；函数 `Ignite`、`Extinguish`（著火状态） |
 | 21 | 需求 423（元素光环）：`OW_Grant` 新项目 Penetration 的条件 Element（Air、Earth、Fire、Water）：攻击视同带该元素，破除只被该元素破除的伤害减免 |
 | 20 | 需求 421 补（力场、交流光环）：`OW_Grant` 新项目 `IgnoreIncorporealMiss`；`MindLink`（多方心灵链接） |
@@ -460,6 +461,9 @@
 | `OpenWinter.Jet` | 生物、要远离的对象（无效＝向后） | 喷射（需求 375，PnP）：有整数 `OW_JET_FT`（尺）的水中生物沿直线冲出这么远，水到头就停，每分钟一次。1 冲了，0 不是生物或没有 `OW_JET_FT`，−1 不在水中，−2 不到一分钟，−5 经典规则。包装 `OW_Jet` |
 | `OpenWinter.Ignite` | 生物、回合数、点火的对象（可无效） | 著火（需求 424，PnP）：目标著火这么多轮，每轮 1d6 火焰伤害，入水立刻熄灭，火伤害不了它（免疫火）也熄；已著火取较长。1 著火，0 不能（死亡、在水里、不是生物、0 轮），−5 经典规则。包装 `OW_Ignite` |
 | `OpenWinter.Extinguish` | 生物、是否花一个移动动作（1 花、0 免费） | 熄火（需求 424，PnP）：1 熄了，2 本来没著火，−1 没有移动动作，0 不是生物，−5 经典规则。包装 `OW_Extinguish` |
+| `OpenWinter.Vortex` | 生物、1 变成漩涡 或 0 恢复原形 | 水元素的漩涡（需求 424，只 PnP，MM 水元素）：变成漩涡后每 2 生命骰持续 1 轮（至少 1 轮），不能挥击、不威胁；接触的比自己小一级以上的生物反射豁免失败受伤再豁免，再失败被卷入。1 成功，2 本来就是，0 没有 OW_VORTEX 或不是生物（恢复原形时：本来不是漩涡），−1 不在水下，−2 10 分钟内用过，−5 经典规则。包装 `OW_Vortex` |
+| `OpenWinter.VortexRelease` | 水元素、被放的生物（无效＝全部） | 水元素把卷入的生物喷出来，回传放了几个；0 没有。包装 `OW_VortexRelease` |
+| `OpenWinter.VortexHolder` | 生物 | 卷着它的水元素，没有回无效物件。包装 `OW_VortexHolder` |
 | `OpenWinter.HasTemplate` | 生物、模板 Label | 1 有，0 没有。包装 `OW_HasTemplate` |
 | `OpenWinter.CanTakeTemplate` | 生物、模板 Label | 能不能套（不套上）：回答跟 ApplyTemplate 一样，1＝可以。包装 `OW_CanTakeTemplate`；建角介面用 |
 | `OpenWinter.TemplatesFor` | 生物、Kind（0 全部） | 这个生物能套的模板 Label，`;` 隔开，照表的顺序（建角问先天的：Kind 1）；经典规则或选了 PRC8 模板时空字符串。包装 `OW_GetTemplatesFor` |
@@ -2029,6 +2033,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_IMM_SLEEP` `OW_IMM_STUN` | 生物整数（需求 424，只 PnP）：1＝免疫睡眠、免疫震慑；与效果或物品给的免疫相同（效果挂不上，显示 Immune to Sleep 一类的字样）。构装、不死、植物、泥怪、元素用 |
 | `OW_MASTERY` `OW_BULLRUSH_NO_AOO` | 生物（需求 424，只 PnP）：`OW_MASTERY` 字符串 Air、Earth、Water＝御风、御土、御水（与元素专家的一样：风，空中的对手攻击与伤害 −1；土，双方着地 +1，对手在空中或水中 −4；水，双方在水中 +1，一方着地 −4；土与水的加值也加在冲撞的对抗检定上）。`OW_BULLRUSH_NO_AOO`＝1：这个生物的冲撞不引发借机攻击 |
 | `OW_ONHIT_IGNITE` `OW_DOUSE` `OW_BURNING` | 生物整数（需求 424，只 PnP）：`OW_ONHIT_IGNITE`＝近战命中造成伤害后，目标做反射豁免（DC 取这个值；1＝10＋½生命骰＋体质调整）失败就著火 1d4 轮。`OW_DOUSE`＝1：这样的命中把目标的火熄掉。`OW_BURNING`：引擎写，1＝正在著火，脚本只读 |
+| `OW_VORTEX` `OW_VORTEX_DC` `OW_VORTEX_DAMAGE` `OW_VORTEX_FORM` `OW_VORTEX_HELD` `OW_VORTEX_READY` | 生物（需求 424，只 PnP，水元素的漩涡）：`OW_VORTEX`＝1 这个生物可以变成漩涡（水下，每 10 分钟一次）；`OW_VORTEX_DC` 整数，覆盖所有豁免 DC（默认按体型：小型 13、中型 15、大型 19、超大型 25，高等 21 生命骰起 28、长老 24 起 31）；`OW_VORTEX_DAMAGE` 字符串如 2d8，覆盖伤害骰（默认小型 1d4、中型 1d6、大型 2d6、超大型起 2d8，钝击）。引擎写、脚本只读：`OW_VORTEX_FORM`＝1 正处于漩涡形态；`OW_VORTEX_HELD`＝1 被漩涡卷住（不能自己走动、敏捷 −4、攻击 −2，施法要专注检定 DC 10＋法术环，每轮受伤并豁免脱身）；`OW_VORTEX_READY` 下次能变的游戏秒。没做：漩涡底部触地卷起的沙尘（隐蔽与更难的专注），以及漩涡移动不引发借机（本引擎移动本身不引发借机） |
 | `OW_TRIP_BITE` | 生物整数：1＝生物武器（咬）命中并造成伤害时，免费绊摔一次：对抗检定 +2，免接触攻击、不引发借机、失败不会被反绊；对方已倒地或体型过大不动作。只在 PnP；有标 `OW_GRAB_TRIGGER` 的天生武器时只认那一把，爪耙（OW_RAKE）不算（狼人狼形与混合形，需求 365；`CombatSystem.BiteHit`） |
 | `OW_BITE_DISEASE` | 生物整数：`disease.2da` 的行号；有这个旋钮时，生物武器命中并造成伤害，目标做强韧豁免，失败得该疾病（已患病者不再得）。DC 用 `OW_BITE_DISEASE_DC`（大于 0 时），否则照原书 10＋生命骰一半＋体质调整。行号 0 也算（所以要「没有」就删掉这个整数）。只在 PnP（鼠人，需求 365） |
 | `OW_BITE_DISEASE_DC` | 生物整数：疾病咬的强韧豁免 DC；0 或没设＝照上一行的原书算法。疾病效果的整数 5 存这个 DC（0＝用 disease.2da 的 First_Save／Subs_Save），之后每天的豁免也用它 |
