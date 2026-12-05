@@ -236,6 +236,25 @@ public class ClassPrerequisiteTests
     }
 
     [DataFact]
+    public void GroupsAlsoTakeAttackBonusSavesAndSpellLevels()
+    {
+        // one of: a feat, a base attack bonus of 20, a fortitude save of 30
+        var w = Make($"""
+            0 a FEATGRP {Dodge} 1 ****
+            1 b BABGRP 20 1 ****
+            2 c SAVEGRP 1 1 30
+            """);
+        var c = Character(w, Human, (Fighter, 5));
+        var refused = Refused(w, c);
+        Assert.Single(refused);
+        Assert.Contains("base attack bonus +20", refused[0]);
+        Assert.Contains("save +30", refused[0]);
+        c.Feats.Add(Dodge);
+        Assert.Empty(Refused(w, c));
+        Assert.Single(ProgressionRules.Requirements(w, Shadowdancer), r => r.Kind == "group");
+    }
+
+    [DataFact]
     public void GenderAndPatronDeityAreAsked()
     {
         var w = Make("0 a GENDER 1 **** ****\n1 b DEITY Hleid|Lady_of_Frost|赫尔德 **** ****\n2 c DEITY \"Auril\" **** ****\n");
