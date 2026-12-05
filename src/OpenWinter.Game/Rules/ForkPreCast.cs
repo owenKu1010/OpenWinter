@@ -102,7 +102,7 @@ public static class ForkPreCast
             if (gold > c.Gold || xp > 0 && c.Experience - xp < CreatureRules.XPForLevel(w, c.TotalLevel)) return "components";
             if (!sla && !HasFocus(w, c, spell, spellClass)) return "focus";            // a spell-like ability needs no focus or pouch
             if (!sla && !HasPouch(w, c, spell, spellClass)) return "pouch";
-            if (!sla && ForkMaterials.Lacking(w, c, spell).Count > 0) return "matitems";            // request 443: the material items of the book rule
+            if (!sla && ForkMaterials.Lacking(w, c, spell, target).Count > 0) return "matitems";            // request 443: the material items of the book rule
         }
         if (ForkSpellRites.Check(w, c, spell) is { } rite) return rite;
         var ev = NwnxEvent.Begin(w, Event, c);
@@ -121,6 +121,20 @@ public static class ForkPreCast
         if (own != 0) return own > 0;
         if (w.Module.Locals.Ints.GetValueOrDefault(PayersLocal) == 1) return true;
         return c.IsPC || c.HasPlayer || c.AssociateType == AssociateService.Henchman && TrapSystem.PlayerOf(w, c) != null;
+    }
+
+    /// <summary>The gold the spell's materials are worth (fork_spellcomp Gold plus PerGold for each unit), before the rule says who pays it; for the book rule's items.</summary>
+    public static int MaterialGold(World w, int spell, Creature? caster, uint target = GameObject.InvalidId)
+    {
+        int gold = SpellTable.ComponentGold(w, spell);
+        var (per, perGold, _, _) = SpellTable.ComponentScale(w, spell);
+        int units = per switch
+        {
+            1 => w.Get<Creature>(target) is { } t ? t.TotalLevel : 0,
+            2 => caster?.Locals.Ints.GetValueOrDefault(UnitsLocal) ?? 0,
+            _ => 0,
+        };
+        return units > 0 ? gold + perGold * units : gold;
     }
 
     /// <summary>
@@ -205,7 +219,7 @@ public static class ForkPreCast
         if (xp > 0 && c.Experience - xp < CreatureRules.XPForLevel(w, c.TotalLevel)) list.Add($"You lack the experience this spell needs: {xp} XP.");
         if (!HasFocus(w, c, spell, spellClass)) list.Add($"You need {ForkFocus.NameOf(w, SpellTable.ComponentFocus(w, spell), spellClass)} to cast this spell.");
         foreach (var name in PouchLacks(w, c, spell, spellClass)) list.Add($"You need {name} to cast this spell.");
-        if (ForkMaterials.Short(w, c, spell) is > 0 and var shortBy) list.Add($"You lack material items worth {shortBy} gp for this spell ({string.Join(", ", ForkMaterials.Tags(w, spell))}).");
+        if (ForkMaterials.Short(w, c, spell, target) is > 0 and var shortBy) list.Add($"You lack material items worth {shortBy} gp for this spell ({string.Join(", ", ForkMaterials.Tags(w, spell))}).");
         return list;
     }
 
@@ -252,7 +266,7 @@ public static class ForkPreCast
     {
         if (!On(w) || !Pays(w, c) || !ForkSystems.On(w, ForkSystems.Components)) return;
         var (gold, xp) = sla ? (0, SpellTable.ComponentXp(w, spell)) : Cost(w, spell, spellClass, c, target);
-        if (!sla) ForkMaterials.Spend(w, c, spell);
+        if (!sla) ForkMaterials.Spend(w, c, spell, target);
         if (gold > 0) w.Inventory.ChangeGold(c, -Math.Min(gold, c.Gold));
         if (xp > 0) CreatureRules.SetXP(w, c, Math.Max(0, c.Experience - xp));
         c.Locals.Ints.Remove(UnitsLocal);
