@@ -19,11 +19,13 @@
 
 | ApiLevel | 内容 |
 |---|---|
+| 102 | 需求 468（冒险者手册里的移植师）：请求 `graft-shops`（回通知 `graft-shops` {shops:[{shop, name, kinds, count, job:{graft, label, name, removal, hoursLeft, hoursAll, working}或 null}]}）、`graft-shop-open` {shop, bearer}（结束 prc_switchesc 对话，通知 `graft-shop-panel` {grafter, bearer, shop}，之后照 465 的请求用这个 grafter）；每个玩家每个 Shop 一个虚拟移植师（不在区域里），名字取 `fork_graftshop` 新栏 Name；各玩家各自一件委托、互不占用；虚拟移植师的活只要求委托对象还活着、不在战斗、没离开开工的区域；委托写进玩家字串、读档后重建；`rules-info` 多 `graftShops`（有 fork_graftshop 表为真）。 |
+| 101 | 需求 397：侦测敌人权杖（`fork_rod` 行 37）：使用后通知 `rod-detect` {count, nearest, list:[{id, bearing 正北顺时针度数, distance 米}]}，60 尺内对持有者有敌意的生物，近者先；一次使用看一次（书上的十分钟没做）。 |
 | 100 | 需求 440 补（第二批构装魔像）：`fork_breath` 的 ThenEffect 新值 Petrify（喷吐豁免没过永久石化）、Cooldown 可填纯数字回合；Line 形状本来就有。 |
 | 99 | 需求 467（灵能抗力独立于法术抗力，PnP）：生物整数／所穿物品整数 `OW_POWER_RESISTANCE`、表 `fork_powerres`（Feat Race Class MinLevel Value PerLevel）给灵能抗力；灵能力量（`psi_pow_` 脚本或 fork_psionics 的力量表里的）查灵能抗力，法术仍查法术抗力；「穿透灵能抗力」专长降灵能抗力，不再降法术抗力；函数 `OpenWinter.PowerResistance`；角色表多一个 `powerResistance`。经典规则不变 |
 | 98 | 需求 419 照原书核对（K2）：秘银护甲的熟练度也按轻一级算（重甲只需中甲熟练，中甲只需轻甲熟练；MIC「移动、擅长及其它限制」）；防具检定减值总共 −3 已含精制品的 −1（引擎本来就不另减，加测试）；重量仍减半；不采 RotW 的秘银表 |
 | 97 | 需求 456 第 20、22、30 项：脚本函数 OW_Stabilize(生物)、OW_IsStable(生物)（NWNX OpenWinter.Stabilize、OpenWinter.IsStable，变量 OW_STABLE）；伤害护盾标签可带 BARE、REFLEX=难度、REFLEXNONE=难度（变量 OW_SHIELD）；OW_SendHome(生物, 旗标)（NWNX OpenWinter.SendHome）。 需求 456 第 34 项：feat.2da 栏 ForkRace、ForkMinCasterLevel（专长先决的种族与施法者等级）。 需求 456 第 26 项：fork_song 栏 Spell（原版歌当专长施放时算“正在唱”并问表演干扰）。 |
-| 96 | 需求 397：侦测敌人权杖（`fork_rod` 行 37）：使用后通知 `rod-detect` {count, nearest, list:[{id, bearing 正北顺时针度数, distance 米}]}，60 尺内对持有者有敌意的生物，近者先；一次使用看一次（书上的十分钟没做）。 |
+| 96 | 需求 456 第 47 项：`fork_keepform` 加选填栏 `Spell`（身上有这个法术编号的效果就算符合，契灵哈詹提 19026）；`Revert` 列在 `Petrify` 为 1 时石化也落下、一轮后解除（原来只有变形） |
 | 95 | 需求 456 第 48 项：`fork_grafttype` 选填栏 KnowFeat（有该专长＝会做这类移植体，不看种族）。 |
 | 94 | 需求 440 补：`fork_immune_fx` 新 Kind PARALYZE（Rounds 轮或 Dice，不豁免；绞杀魔像对魔绳术）。 |
 | 93 | 需求 465（NPC 收钱代做移植）：函数 `OpenWinter.GraftShopPanel`／`GraftShopCommission`／`GraftShopPrice`（脚本 `OW_GraftShopPanel` 等）；表 `fork_graftshop`；请求 `graft-shop-offers`、`graft-commission`、`graft-shop-remove`、`graft-shop-cancel`、`graft-shop-resume`、`graft-shop-wait`，通知 `graft-shop-panel`、`graft-shop-offers`，`graft-result` 多 op（commission/remove/cancel/resume/wait/refund）；状态行 `graft/commission`。玩家付全额市价、不付经验；每 1000 gp 一天；取消或放太久（IdleDays）退回没做的部分。 |
