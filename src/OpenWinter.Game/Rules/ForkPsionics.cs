@@ -237,7 +237,7 @@ public static class ForkPsionics
         {
             if (BookOf(w, cls) is not { } book) continue;
             int ml = ManifesterLevel(w, c, cls);
-            total += Row(w, book, ml, "PowerPoints") + Math.Max(0, CreatureRules.Modifier(Score(w, c, book))) * ml / 2;
+            total += Row(w, book, ml, "PowerPoints") + Math.Max(0, CreatureRules.Modifier(Score(w, c, book) + (book.Ability < 0 ? 0 : ForkBonuses.PowerPointAbility(w, c)))) * ml / 2;   // request 451: Mental Power
         }
         total += InnatePoints(w, c) + (WildTalent(w, c) ? 2 : 0) + TalentPoints(w, c) + ClassBonusPoints(w, c);
         foreach (var lost in LostPowers(w, c)) total -= BaseCost(w, lost.Spell, lost.Level);

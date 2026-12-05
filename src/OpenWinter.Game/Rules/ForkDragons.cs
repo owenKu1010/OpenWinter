@@ -159,7 +159,24 @@ public static class ForkDragons
         for (int i = 0; i < t.RowCount; i++)
         {
             if (petrify && t.GetInt(i, "Petrify", 0) == 0) continue;
+            if (t.GetInt(i, "Revert", 0) != 0) continue;   // request 456, 16: this row lets the change land and undoes it (RevertsForm)
             if (t.GetInt(i, "Book", 0) != 0 && !Combat.ForkClassRules.Pnp(w)) continue;
+            int cls = t.GetInt(i, "Class", -1), feat = t.GetInt(i, "Feat", -1);
+            if (cls < 0 && feat < 0) continue;
+            if (cls >= 0 && CreatureRules.ClassLevel(c, cls) < Math.Max(1, t.GetInt(i, "MinLevel", 1))) continue;
+            if (feat >= 0 && !CreatureRules.HasFeat(w, c, feat, ignoreUses: true)) continue;
+            return true;
+        }
+        return false;
+    }
+
+    /// <summary>Request 456, 16: a fork_keepform row with Revert 1 that fits the creature (Class/MinLevel/Feat, Book as for the others): another's polymorph takes hold but is gone a round later (a hagspawn's).</summary>
+    public static bool RevertsForm(World w, Creature c)
+    {
+        var t = w.Resources.TwoDA(KeepFormTable);
+        for (int i = 0; i < t.RowCount; i++)
+        {
+            if (t.GetInt(i, "Revert", 0) == 0 || t.GetInt(i, "Book", 0) != 0 && !Combat.ForkClassRules.Pnp(w)) continue;
             int cls = t.GetInt(i, "Class", -1), feat = t.GetInt(i, "Feat", -1);
             if (cls < 0 && feat < 0) continue;
             if (cls >= 0 && CreatureRules.ClassLevel(c, cls) < Math.Max(1, t.GetInt(i, "MinLevel", 1))) continue;

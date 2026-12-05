@@ -155,6 +155,23 @@ public static class ForkWards
         return null;
     }
 
+    /// <summary>The circles (centre, metres) of the wards that bar the creature, for its path to go round (request 122; PnP only). A circle that holds the creature is left out.</summary>
+    public static List<(Vector2 Centre, float Radius)>? Circles(World w, Creature c)
+    {
+        if (c.Area == null || !Combat.ForkClassRules.Pnp(w)) return null;
+        var owners = Owners(w);
+        if (owners.Count == 0) return null;
+        List<(Vector2, float)>? list = null;
+        foreach (var owner in owners)
+        {
+            if (owner.Area != c.Area || owner is Creature { IsDead: true }) continue;
+            foreach (string tag in Tags(owner))
+                if (Get(owner, tag) is { } ward && !ward.Holds(owner, c.Position) && ward.Bars(owner, c))
+                    (list ??= new()).Add((new Vector2(owner.Position.X, owner.Position.Y), ward.Feet * Foot));
+        }
+        return list;
+    }
+
     /// <summary>Whether a ward keeps <paramref name="attacker"/> from touching <paramref name="defender"/> (request 432): the defender stands in a circle that bars the attacker, wherever the attacker is. PnP only.</summary>
     public static bool BlocksContact(World w, Creature attacker, Creature defender)
     {

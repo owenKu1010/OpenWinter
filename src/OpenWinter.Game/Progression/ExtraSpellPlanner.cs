@@ -11,7 +11,7 @@ namespace OpenWinter.Game.Progression;
 /// Class (Level empty: every level), with Feat if given, Count extra spells known for a casting class, chosen from Lists
 /// (spells.2da columns; OWN or empty: the learner's own list; *: every class list), up to MaxLevel and the highest level
 /// the learner casts, of one of the School letters or with one of the Descriptor bits (prc_spells.2da) when either is
-/// given. A spell off the learner's list is learnt at its lowest level there and stays on the list (Hellbred, Exalted
+/// given; optional MinLevel (the lowest spell level) and Highest (1: only spells of exactly the highest level, MaxLevel and what the learner casts taken in). A spell off the learner's list is learnt at its lowest level there and stays on the list (Hellbred, Exalted
 /// Arcanist).</item>
 /// <item>fork_extraslot.2da (Class, Level, Count, CountArcane, MinSpellLevel, HighestOnce): at a level of Class, Count
 /// extra slots (CountArcane for an arcane class) for one casting class that casts MinSpellLevel, each at a level the
@@ -79,11 +79,13 @@ public static partial class ProgressionRules
                     level[sp] = mine >= 0 ? mine : low;
                 }
 
+            int minLevel = Math.Max(0, t.GetInt(row, "MinLevel", 0));   // request 456, 7
+            bool highest = t.GetInt(row, "Highest", 0) != 0;
             var pick = new ExtraSpellPick { Row = row, LearnInto = learner, MaxLevel = max };
             int available = 0;
             foreach (var (sp, l) in level.OrderBy(k => k.Value).ThenBy(k => k.Key))
             {
-                if (l > max || !Spells.SpellTable.Exists(w, sp) || spells.GetInt(sp, "UserType", 1) != 1) continue;
+                if (l > max || l < minLevel || (highest && l != max) || !Spells.SpellTable.Exists(w, sp) || spells.GetInt(sp, "UserType", 1) != 1) continue;
                 if (lc.KnownSpells.Any(k => k.Contains(sp)) || chosenAll.Contains(sp)) continue;
                 if (!PickMatches(w, sp, schools, descriptor) || !ForkSchools.MayLearn(w, s, learner, sp)) continue;
                 (pick.Choices.TryGetValue(l, out var list) ? list : pick.Choices[l] = new List<int>()).Add(sp);

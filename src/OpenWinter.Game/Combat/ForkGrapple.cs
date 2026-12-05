@@ -24,6 +24,8 @@ public sealed class GrabOptions
     public int ConstrictDice, ConstrictDie, ConstrictStrHalves;
     /// <summary>fork_grab KeepBreath: the holder may still breathe and use spell-like and supernatural abilities (a Concentration check; <see cref="CombatSystem.GrappleBreath"/>).</summary>
     public bool KeepBreath;
+    /// <summary>fork_grab Limbs (request 456, 13): how many limbs this grab holds with (a mind flayer's four tentacles); fork_grappleaction's Limbs asks for it.</summary>
+    public int Limbs;
 }
 
 /// <summary>
@@ -321,7 +323,7 @@ public sealed partial class CombatSystem
         {
             int hold = t.GetInt(i, "HoldOnly", 0), by = t.GetInt(i, "SmallerBy", 1);
             var grab = new GrabOptions { NoTouch = true, NoAoo = true, HoldOnly = hold == 1 || hold == 2 && c.Locals.Ints.GetValueOrDefault(GrabHoldLocal) == 1,
-                SmallerBy = by < 0 ? null : by, Bonus = t.GetInt(i, "Bonus", 0), ConstrictStrHalves = t.GetInt(i, "ConstrictStr", 0), KeepBreath = t.GetInt(i, "KeepBreath", 0) == 1 };
+                SmallerBy = by < 0 ? null : by, Bonus = t.GetInt(i, "Bonus", 0), ConstrictStrHalves = t.GetInt(i, "ConstrictStr", 0), KeepBreath = t.GetInt(i, "KeepBreath", 0) == 1, Limbs = t.GetInt(i, "Limbs", 0) };
             if (ConstrictOf(t.Get(i, "Constrict")) is var (n, die)) (grab.ConstrictDice, grab.ConstrictDie) = (n, die);
             Constricting(c, grab);
             return grab;

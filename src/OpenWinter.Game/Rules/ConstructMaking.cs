@@ -208,6 +208,7 @@ public static class ConstructMaking
         }
         if (parts[0] == "shield") BindAmulet(w, maker, golem);
         if (parts[0] == "grisgol" && parts.Length > 3 && parts[3].Length > 0) { golem.Locals.Strings[GrisgolSpellsLocal] = parts[3]; golem.Locals.Touch(GrisgolSpellsLocal); }
+        golem.Locals.Ints[ForkCarryAssociates.Flag] = 1;     // request 454: it follows its maker to the next module
         if (AssociateService.Count(w, maker, AssociateService.Henchman) < SocietyService.Of(w).MaxHenchmen)
             AssociateService.Add(w, maker, golem, AssociateService.Henchman);
         else w.Output?.SendMessage(maker, "You have no room for another henchman: the construct stands free.");
