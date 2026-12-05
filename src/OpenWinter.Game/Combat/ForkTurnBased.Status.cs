@@ -5,13 +5,18 @@ namespace OpenWinter.Game.Combat;
 
 /// <summary>
 /// What an encounter tells its players (ForkStatus, requests 38 and 55): the initiative order (shared rows of the group
-/// <see cref="Group"/>), how far the one acting may still walk and which actions it has used (an own row). The client draws the order bar, the ring under the feet and the move pip from them;
+/// <see cref="Group"/>), how far the one acting may still walk and which actions it has used (an own row), and the "End turn" chip of the one
+/// acting (a row of the status strip; answered by <see cref="EndAct"/>). The client draws the order bar, the ring under the feet and the move pip from them;
 /// the rows hold nothing but what the game already shows. Nothing is saved; a loaded encounter says it again.
 /// </summary>
 public sealed partial class ForkTurnBased
 {
     /// <summary>The group of the rows below; the client keeps them out of the status strip and the class panel.</summary>
     public const string Group = "turn";
+
+    /// <summary>The act of the end-turn chip (ForkStatus.OnAction). G6's party-control branch (bc191822) has the same chip, under
+    /// the party-control rules, in ForkTurnBased.Players.cs: when that comes in, this chip and its act go.</summary>
+    public const string EndAct = "ow_turn_end";
 
     /// <summary>Flags of the "turn:move" row's Arg.</summary>
     public const int MyTurn = 1, StandardFree = 2, MoveUsed = 4, SurpriseRound = 8;
@@ -28,6 +33,7 @@ public sealed partial class ForkTurnBased
         Telling.AddOrUpdate(status, this);
         status.Add(OwnRows);
         status.AddShared(OrderRows);
+        status.OnAction(EndAct, (pc, _, _) => { if (_order?.Current == pc.Id) EndTurn(pc); });
     }
 
     // The players' status is worked out again soon: a turn began, ended or changed hands.
@@ -74,5 +80,7 @@ public sealed partial class ForkTurnBased
             Arg = (mine ? MyTurn : 0) | (flags.Used(TurnEconomy.Standard) ? 0 : StandardFree) | (flags.Used(TurnEconomy.Move) ? MoveUsed : 0)
                 | (_order.SurpriseRound ? SurpriseRound : 0),
         };
+        if (mine && pc.IsPC)
+            yield return new StatusRow { Id = "ow_turn", Kind = StatusKind.Action, Title = "End turn", Act = EndAct, Detail = ["End your turn now: the next one in the initiative order acts."] };
     }
 }

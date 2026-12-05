@@ -5008,3 +5008,5 @@ Initiative {0}	先攻值 {0}
 Initiative: {0}	先攻：{0}
 Already acted	已行动
 Move action	移动
+End turn	结束回合
+End your turn now: the next one in the initiative order acts.	现在结束你的回合：先攻顺序里的下一个开始行动。
