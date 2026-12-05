@@ -1837,6 +1837,10 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_TEMPLATE_PRC_MOVED` | 生物：1＝已检查过 PRC8 的旧模板（玩家角色进入新模板的游戏时一次）：PRC 持久整数 `template_N` 有设、且 `fork_template` 的 PrcRow 指到 N 的，删掉 PRC 的标记、从 `template_LA` 扣掉 templates.2da 那一行的 LA，改套引擎的同一个模板（不问先决条件） |
 | `OW_PRC_TEMPLATE` | 生物（字符串，需求 400，引擎写）：经典规则建角选的 PRC8 `templates.2da` 行号，`,` 隔开（`1,4`）；进游戏后 PRC 的 OnEnter 跑完（局部整数 `ONENTER` 没了）、模块有脚本 `ow_prc_templ` 时，引擎以该玩家为 OBJECT_SELF 执行它（脚本对每个行号 `ApplyTemplateToObject(行, OBJECT_SELF)`，源码 `tools/nwscript/ow_prc_templ.nss`），之后清掉本变量。模块没有 `ow_prc_templ` 就不跑、变量留着。只经典规则；PnP 一律只用 `fork_template`，两套互不相见 |
 | `ow_prc_templ` | **模块脚本**（需求 400）：见上条 `OW_PRC_TEMPLATE`；要编译进模块（用 PRC8 的 include），没有它经典建角选的 PRC 模版不会套上 |
+| `ow_prc_ttest` | **模块脚本**（需求 400）：经典规则建角「模版」步骤判断每个 PRC 模版能不能选。引擎对请求 `chargen-prc-templates` 建一个临时生物（已选的种族、阵营、职业），逐行写好下面三个局部变量里的行号后以它为 OBJECT_SELF 执行本脚本；脚本跑 `ApplyTemplateToObject(行, OBJECT_SELF, FALSE)`（只跑 PRC 的 TestScript，不套用）并把结果写回。每次请求用完即毁掉临时生物（不存档、不触发事件、不进区域）；按种族、阵营、职业缓存。模块没有此脚本，则每项都当可选（canTake 真、reason 空）。源码 `tools/nwscript/ow_prc_ttest.nss`；回给客户端的字段见 `docs/notify/progression.md` |
+| `OW_PRC_TROW` | 临时生物（整数，需求 400，引擎写）：要判断的 `templates.2da` 行号，给 `ow_prc_ttest` 读 |
+| `OW_PRC_TOK` | 临时生物（整数，需求 400，`ow_prc_ttest` 写）：1＝能选，0＝不能选；没写或脚本出错当能选 |
+| `OW_PRC_TWHY` | 临时生物（字符串，需求 400，脚本选填）：不能选的原因，原样给客户端的 reason；不写就是原因未知（空） |
 | `OW_TEMPLATE_LA_SENT` | 生物：引擎加进 PRC `template_LA` 的等级调整（玩家角色存在角色数据库 sqlocalsplayer_table，其他生物是局部整数 `template_LA`），PRC 自己的模板照算 |
 | `OW_SIZE_LARGER` `OW_SIZE_SMALLER` | 效果标签：`OpenWinter.SizeChange` 放的两个属性效果。脚本可用标签查或移除（移掉一个另一个跟着走，体型还原），不要自己造同标签的效果 |
 | `OW_OVERLAY_FEAT_DEBT` `OW_OVERLAY_SKILL_DEBT` | 生物：盖上种族时本族多给、还没退的专长数（首级额外专长）与技能点数（每级额外技能点，先扣未用的点，扣不完的记在这里）。退哪个专长、哪些技能由脚本让玩家选（`NWNX_Creature` 的移除专长、设技能等级），退完脚本把数减掉。换模组也带着 |

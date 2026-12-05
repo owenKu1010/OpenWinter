@@ -102,4 +102,82 @@ public class ForkPrcTemplateTests
         ForkTemplates.LayPrc(w, c);                  // the test module has no ow_prc_templ: nothing runs, the list stays
         Assert.Equal("0", c.Locals.Strings[ForkTemplates.PrcPendingLocal]);
     }
+    // ---- request 400 supplement: canTake / reason from PRC's dry run on a throwaway creature ----
+
+    // Stands in for tools/nwscript/ow_prc_ttest.nss (which needs PRC's include): Celestial (1) refuses an evil creature
+    // and says why, Fiendish (0) refuses non-humans; it counts its runs on the module.
+    const string Stub = @"void main(){ object o = OBJECT_SELF; int r = GetLocalInt(o, ""OW_PRC_TROW""); int ok = 1;
+        if (r == 1 && GetAlignmentGoodEvil(o) == ALIGNMENT_EVIL) { ok = 0; SetLocalString(o, ""OW_PRC_TWHY"", ""not evil""); }
+        if (r == 0 && GetRacialType(o) != RACIAL_TYPE_HUMAN) ok = 0;
+        SetLocalInt(o, ""OW_PRC_TOK"", ok);
+        SetLocalInt(GetModule(), ""ran"", GetLocalInt(GetModule(), ""ran"") + 1); }";
+
+    static World Scripted(bool classic, bool withScript = true)
+    {
+        var w = Make(classic);
+        w.Register(w.Module);
+        w.EnableScripts();
+        if (withScript)
+        {
+            var code = OpenWinter.Game.Scripting.Compiler.NssCompiler.Compile(Stub, "ow_prc_ttest", w.Scripts!.Definitions, _ => null, out var error);
+            Assert.True(code != null, error);
+            w.Scripts.Register("ow_prc_ttest", new OpenWinter.Game.Scripting.NcsProgram("ow_prc_ttest", code!));
+        }
+        return w;
+    }
+
+    static System.Text.Json.JsonElement Ask(World w, int race, int goodEvil, int cls = Fighter)
+    {
+        var n = ProgressionTests.Spec(w, race, cls);
+        n.GoodEvil = goodEvil;
+        string json = System.Text.Json.JsonSerializer.Serialize(new { character = n.ToJson() });
+        var data = System.Text.Json.JsonDocument.Parse(json).RootElement;
+        return System.Text.Json.JsonDocument.Parse(System.Text.Json.JsonSerializer.Serialize(ChargenRequests.PrcTemplates(w, data))).RootElement.Clone();
+    }
+
+    [DataFact]
+    public void TheDryRunSetsCanTakeAndReasonPerRaceAndAlignment()
+    {
+        var w = Scripted(classic: true);
+        var evil = Ask(w, Human, 10).GetProperty("templates").EnumerateArray().ToList();
+        Assert.Equal(new[] { 0, 1, 3 }, evil.Select(t => t.GetProperty("row").GetInt32()).ToArray());
+        Assert.True(evil[0].GetProperty("canTake").GetBoolean());
+        Assert.False(evil[1].GetProperty("canTake").GetBoolean());
+        Assert.Equal("not evil", evil[1].GetProperty("reason").GetString());
+        Assert.True(evil[2].GetProperty("canTake").GetBoolean());
+        Assert.Equal("", evil[2].GetProperty("reason").GetString());
+        Assert.Equal("Celestial", evil[1].GetProperty("prcLabel").GetString());      // the rest of the entry is the same
+        var good = Ask(w, Human, 90).GetProperty("templates").EnumerateArray().ToList();
+        Assert.True(good[1].GetProperty("canTake").GetBoolean());
+        var elf = Ask(w, 1, 90).GetProperty("templates").EnumerateArray().ToList();   // elf: no Fiendish, "unknown" reason
+        Assert.False(elf[0].GetProperty("canTake").GetBoolean());
+        Assert.Equal("", elf[0].GetProperty("reason").GetString());
+    }
+
+    [DataFact]
+    public void TheProbeLeavesNoTraceAndAnswersAreCached()
+    {
+        var w = Scripted(classic: true);
+        var before = w.AllObjects.Select(o => o.Id).OrderBy(i => i).ToArray();
+        Ask(w, Human, 10);
+        Assert.Equal(3, w.Module.Locals.Ints["ran"]);                                   // one run per listed row
+        Assert.Equal(before, w.AllObjects.Select(o => o.Id).OrderBy(i => i).ToArray()); // the probe is gone
+        Ask(w, Human, 10);
+        Assert.Equal(3, w.Module.Locals.Ints["ran"]);                                   // same race, alignment, class: cached
+        Ask(w, Human, 90);
+        Assert.Equal(6, w.Module.Locals.Ints["ran"]);
+    }
+
+    [DataFact]
+    public void WithoutTheScriptEveryRowCanBeTakenAndPnpHasNoList()
+    {
+        var w = Scripted(classic: true, withScript: false);
+        var all = Ask(w, 1, 10).GetProperty("templates").EnumerateArray().ToList();
+        Assert.Equal(3, all.Count);
+        Assert.All(all, t => { Assert.True(t.GetProperty("canTake").GetBoolean()); Assert.Equal("", t.GetProperty("reason").GetString()); });
+        Assert.DoesNotContain(Templates(w).EnumerateArray(), t => t.TryGetProperty("canTake", out _));   // chargen-data itself is unchanged
+        var pnp = Ask(Scripted(classic: false), Human, 10);
+        Assert.False(pnp.GetProperty("classic").GetBoolean());
+        Assert.Equal(0, pnp.GetProperty("templates").GetArrayLength());
+    }
 }
