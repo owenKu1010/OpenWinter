@@ -1820,6 +1820,22 @@ int OW_StripItemMagic(object oItem)
     return NWNXPopInt();
 }
 
+// Request 441 (3): 1 when oItem is an artifact (item integer OW_ARTIFACT, or the Artifact column of its baseitems.2da row); Mordenkainen's Disjunction spares it.
+int OW_IsArtifact(object oItem)
+{
+    NWNXPushObject(oItem);
+    NWNXCall("NWNX_OpenWinter", "IsArtifact");
+    return NWNXPopInt();
+}
+
+// Request 441 (3): 1 when oObject stands in a place where magic fails (an Antimagic Field); an item counts where it lies or its carrier stands.
+int OW_InAntimagic(object oObject)
+{
+    NWNXPushObject(oObject);
+    NWNXCall("NWNX_OpenWinter", "InAntimagic");
+    return NWNXPopInt();
+}
+
 // Wild empathy (tabletop rules): d20 + druid/ranger/fork_wildempathy levels + Charisma on the attitude table, for an
 // animal (a beast or magical beast of Intelligence 1-2 at -4). bRushed: a full-round action at -10 instead of a minute.
 // Returns the new attitude (1 hostile, 2 unfriendly, 3 indifferent, 4 friendly, 5 helpful; also kept in the target's
@@ -1933,6 +1949,10 @@ const int OW_WARD_EVIL = 1;             // evil creatures
 const int OW_WARD_NOT_GOOD = 2;         // creatures that aren't good
 const int OW_WARD_GOOD = 3;             // good creatures
 const int OW_WARD_NOT_EVIL = 4;         // creatures that aren't evil
+const int OW_WARD_CHAOTIC = 5;          // chaotic creatures (request 441)
+const int OW_WARD_LAWFUL = 6;           // lawful creatures
+const int OW_WARD_NOT_CHAOTIC = 7;      // creatures that aren't chaotic
+const int OW_WARD_NOT_LAWFUL = 8;       // creatures that aren't lawful
 
 // Give oOwner a circle of fFeet that some creatures can't enter of their own will: of nRace (-1 any), with fewer than
 // nMaxHD hit dice (0 any), of nAlign, only summoned ones with bSummoned. Under PnP rules their steps into it don't happen;

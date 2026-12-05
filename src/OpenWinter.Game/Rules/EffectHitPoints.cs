@@ -148,6 +148,7 @@ public static class HitPoints
         if (target is Creature encased && Combat.ForkEncase.Absorb(world, encased, byType.Values.Where(v => v > 0).Sum())) return 0;
         // Request 431: a shield guardian takes half of what its wearer would.
         if (target is Creature warded) byType = Combat.ForkShieldGuardian.Divert(world, warded, damager, byType);
+        ForkFireInArea.Note(world, target, damager, byType, spellId);   // request 441 (1)
         if (target is Creature init) CreatureRules.EnsureInit(world, init);
         var k = EffectConstants.Of(world);
         var effects = world.System<EffectSystem>();

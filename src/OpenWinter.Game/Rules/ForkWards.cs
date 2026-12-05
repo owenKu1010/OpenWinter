@@ -30,7 +30,7 @@ public static class ForkWards
     public const string LocalTags = "OW_WARD_TAGS", LocalPrefix = "OW_WARD_", TagLocal = "OW_WARD_TAG", OwnerLocal = "OW_WARD_OWNER";
     /// <summary>NWNX event on the barred creature found inside: TAG, OWNER. Not skippable.</summary>
     public const string Event = "OW_ON_WARD_INSIDE";
-    public const int AnyAlign = 0, Evil = 1, NotGood = 2, Good = 3, NotEvil = 4;
+    public const int AnyAlign = 0, Evil = 1, NotGood = 2, Good = 3, NotEvil = 4, Chaotic = 5, Lawful = 6, NotChaotic = 7, NotLawful = 8;
     const float Foot = 0.3048f;
 
     public sealed class Ward
@@ -69,6 +69,10 @@ public static class ForkWards
                 NotGood => c.GoodEvil < 70,
                 Good => c.GoodEvil >= 70,
                 NotEvil => c.GoodEvil > 30,
+                Chaotic => c.LawfulChaotic <= 30,
+                NotLawful => c.LawfulChaotic < 70,
+                Lawful => c.LawfulChaotic >= 70,
+                NotChaotic => c.LawfulChaotic > 30,
                 _ => true,
             };
         }

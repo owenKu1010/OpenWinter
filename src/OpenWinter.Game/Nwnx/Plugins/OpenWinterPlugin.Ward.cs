@@ -29,4 +29,12 @@ public static partial class OpenWinterPlugin
     /// <summary>StripItemMagic (push the item; pops how many item properties were taken off, 0 for none or no item).</summary>
     [NwnxFunc("OpenWinter", "StripItemMagic")]
     static void StripItemMagic(NwnxCall n) => n.Push(n.PopObject<Item>() is { } item ? ForkItemMagic.Strip(n.World, item) : 0);
+
+    /// <summary>IsArtifact (push the item; pops 1 for an artifact: item integer OW_ARTIFACT or the Artifact column of its baseitems.2da row).</summary>
+    [NwnxFunc("OpenWinter", "IsArtifact")]
+    static void IsArtifact(NwnxCall n) => n.Push(n.PopObject<Item>() is { } item && ForkItemMagic.IsArtifact(n.World, item) ? 1 : 0);
+
+    /// <summary>InAntimagic (push the object; pops 1 when it stands in a place where magic fails; an item counts where it lies or its carrier stands).</summary>
+    [NwnxFunc("OpenWinter", "InAntimagic")]
+    static void InAntimagic(NwnxCall n) => n.Push(n.PopObject<GameObject>() is { } o && ForkItemMagic.InAntimagic(n.World, o) ? 1 : 0);
 }

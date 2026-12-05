@@ -46,6 +46,48 @@ public class ForkBazaarTests
     }
 
     [DataFact]
+    public void ASwitchRowShowsOnlyWhileItsModuleIntegerIsOn()
+    {
+        using var s = new ForkManeuversTests.Scene();
+        var source = new MemorySource("bazaar switch");
+        source.Set(ResKey.Of(ForkBazaar.Table, ResType.TwoDA), System.Text.Encoding.ASCII.GetBytes(
+            "2DA V2.0
+
+   ResRef Shelf Price Source Rules MinLevel Switch
+" +
+            "0  @pouch SYSTEM 7 Test **** **** ****
+" +
+            "1  @unholy COMPONENT 9 Old **** **** PRC_MATERIAL_COMPONENTS
+"));
+        s.W.Resources.AddFirst(source); s.W.Resources.ClearCaches();
+        Assert.Single(View(s).GetProperty("items").EnumerateArray());
+        s.W.Module.Locals.Ints["PRC_MATERIAL_COMPONENTS"] = 1;
+        Assert.Equal(2, View(s).GetProperty("items").GetArrayLength());
+        s.W.Module.Locals.Ints["PRC_MATERIAL_COMPONENTS"] = 0;
+        Assert.Single(View(s).GetProperty("items").EnumerateArray());
+    }
+
+    [DataFact]
+    public void PrcTakesTheComponentsOnlyWithItsSwitchAndARow()
+    {
+        using var s = new ForkManeuversTests.Scene(false);
+        var source = new MemorySource("materialcomp");
+        source.Set(ResKey.Of("materialcomp", ResType.TwoDA), System.Text.Encoding.ASCII.GetBytes(
+            "2DA V2.0
+
+   Component1 Component2
+0  mc_x ****
+1  **** ****
+"));
+        s.W.Resources.AddFirst(source); s.W.Resources.ClearCaches();
+        Assert.False(OpenWinter.Game.Rules.ForkPreCast.PrcTakesComponents(s.W, 0));      // switch off
+        s.W.Module.Locals.Ints[OpenWinter.Game.Rules.ForkPreCast.PrcSwitch] = 1;
+        Assert.True(OpenWinter.Game.Rules.ForkPreCast.PrcTakesComponents(s.W, 0));
+        Assert.False(OpenWinter.Game.Rules.ForkPreCast.PrcTakesComponents(s.W, 1));      // no component in the row
+        Assert.False(OpenWinter.Game.Rules.ForkPreCast.PrcTakesComponents(s.W, 50));     // no row
+    }
+
+    [DataFact]
     public void WithoutTheTableThereIsNoBazaar()
     {
         using var s = new ForkManeuversTests.Scene();
