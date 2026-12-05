@@ -350,6 +350,8 @@ public static partial class ProgressionRules
         _ => true,
     };
 
+    const int FeatRebukeDragons = 28808;
+
     public static bool NeverTaken(World w, int feat) => FeatTable(w).GetInt(feat, "MinLevel") >= NeverLevel;
 
     /// <summary>
@@ -375,6 +377,8 @@ public static partial class ProgressionRules
                 Fail($"requires {AbilityColumns[a].ToUpperInvariant()} {t.GetInt(feat, FeatAbilityColumns[a])}.");
         if (t.Get(feat, "MINSPELLLVL").Length > 0 && HighestSpellLevel(w, before ?? after, arcaneOnly: false) < t.GetInt(feat, "MINSPELLLVL"))
             Fail($"requires the ability to cast level {t.GetInt(feat, "MINSPELLLVL")} spells.");
+        // Rebuke Dragons (Dragon Magic, 28808) is a turning of its own: it stands for Turn Undead in other feats' prerequisites (Divine Might).
+        if (have.Contains(FeatRebukeDragons) && !have.Contains(NwRules.FeatTurnUndead)) have = new HashSet<int>(have) { NwRules.FeatTurnUndead };
         foreach (var col in new[] { "PREREQFEAT1", "PREREQFEAT2" })
             if (t.GetInt(feat, col, -1) is int p and >= 0 && !have.Contains(p)) Fail($"requires {FeatName(w, p)}.");
         // A fork column for feats that need more than two others (Sudden Quicken needs six): "29;27440;...", every one of them.

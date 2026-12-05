@@ -118,7 +118,8 @@ public partial class CreatureAnimator : AnimationTree
             _drive.SetInputReset(index, mode != MovementMode.Stand);
             if (mode == MovementMode.Stand) { root.ConnectNode("drive", index, "base"); continue; }
             string clip = DriveClip(mode);
-            if (!HasClip(clip)) clip = Pick(mode is MovementMode.TurnLeft or MovementMode.TurnRight ? profile.Idle : profile.Walk);
+            // A model with no turn-in-place clip (the horse) steps on the spot while it turns; held in its idle pose it looked frozen.
+            if (!HasClip(clip)) clip = Pick(profile.Walk);
             _driveClips[mode] = clip;
             _library.GetAnimation(clip).LoopMode = Godot.Animation.LoopModeEnum.Linear;
             var motion = new AnimationNodeBlendTree();
