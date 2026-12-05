@@ -104,7 +104,11 @@ public partial class CharacterPanel : UiTheme.Window
         int flat = I(weapon, "flat");
         var text = $"{I(weapon, "diceMin")}-{I(weapon, "diceMax")}" + (flat > 0 ? $" + {flat}" : flat < 0 ? $" - {-flat}" : "");
         if (weapon.TryGetProperty("bonuses", out var bonuses) && bonuses.ValueKind == JsonValueKind.Array)
-            foreach (var b in bonuses.EnumerateArray()) text += $", +{S(b, "amount")} {S(b, "type")}";
+            foreach (var b in bonuses.EnumerateArray())
+            {
+                text += $", +{S(b, "amount")} {S(b, "type")}";
+                if (S(b, "vs") is { Length: > 0 } vs) text += " " + UiLanguage.F("vs {0}", UiLanguage.T(vs));
+            }
         return text;
     }
 
