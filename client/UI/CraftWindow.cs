@@ -45,7 +45,7 @@ public partial class CraftWindow : Control
     };
 
     /// <summary>A reason from the rules (English, with its numbers) in the player's language.</summary>
-    static string Problem(string p)
+    internal static string Problem(string p)
     {
         var kind = System.Text.RegularExpressions.Regex.Match(p, @"^A (\w+) takes a spell of level (\d+) or lower\.$");
         if (kind.Success) return UiLanguage.F("A {0} takes a spell of level {1} or lower.", KindName(char.ToUpperInvariant(kind.Groups[1].Value[0]) + kind.Groups[1].Value[1..]), kind.Groups[2].Value);

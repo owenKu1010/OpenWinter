@@ -20,7 +20,7 @@ public partial class Hud : CanvasLayer
     public Interaction Interaction = null!;
     public HudState State = null!;
     /// <summary>Menu actions (set by Main before the HUD enters the tree).</summary>
-    public Action? OpenCharacter, OpenInventory, OpenSpellbook, OpenJournal, OpenMap, Rest, OpenMenu, OpenLevelUp;
+    public Action? OpenCharacter, OpenInventory, OpenSpellbook, OpenJournal, OpenMap, Rest, OpenMenu, OpenLevelUp, OpenCraft;
 
     public PlayerFrame Player = null!;
     public PartyFrames Party = null!;
@@ -164,6 +164,7 @@ public partial class Hud : CanvasLayer
             ("home", "Home", "", () => _home.Act(Session)),
             // PRC8's options as the handbook (DialogPanel.Options); its feat opens the same.
             ("scroll", "PRC options", "", () => Session.Request("prc-options")),
+            ("wand", "Crafting", "", () => OpenCraft?.Invoke()),
             ("rest", "Rest", "R", () => Rest?.Invoke()),
             ("menu", "Game menu", "Esc", () => OpenMenu?.Invoke()),
         ]);

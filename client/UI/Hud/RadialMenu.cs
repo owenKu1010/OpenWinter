@@ -1380,6 +1380,9 @@ public partial class RadialMenu : Control
         if (_book.Mode(1) != null) ring[6] = SlotEntry(new BarSlot { Kind = "mode", Id = 1 }, null);
         if (feats.FirstOrDefault(e => e.Slot?.Id == 303) is { } familiar) { ring[5] = familiar; feats.Remove(familiar); }
         if (Fact("canPossessFamiliar")) ring[5] = FamiliarEntry(true);
+        // Enchant (the enchanting page): only for a maker with a feat for it, in the first free place after the fixed ones.
+        if (Fact("canEnchant") && ring.FindIndex(3, r => r.Hidden) is var enchantAt and >= 0)
+            ring[enchantAt] = new RadialEntry { Label = "Enchant Item", Glyph = "craft", Act = () => Session.Request("enchant-pick") };
         // Keep every additional feat and usable skill accessible; their exact per-class order is measured separately.
         var extra = feats;
         for (int i = 0; i < 8 && extra.Count > 0; i++)
