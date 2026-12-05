@@ -13,6 +13,9 @@ namespace OpenWinter.Game.Rules;
 public static class ConstructMaking
 {
     /// <summary>One construct: price, gold and XP the maker pays (the book's own figures), caster level, spells by name, the skill (-1: none in this game) and its DC.</summary>
+    // skills.2da rows added by B (skill_port): Craft (alchemy, basketweaving, weaving, bookbinding), Knowledge (the planes), Use Rope.
+    public const int SkillAlchemy = 64, SkillBasketweaving = 65, SkillWeaving = 66, SkillBookbinding = 67, SkillPlanes = 58, SkillUseRope = 43;
+
     public sealed record Kind(string Key, string Name, string Blueprint, int Price, int Gold, int Xp, int CasterLevel, string[] Spells, int[] Skills, int SkillDc, int Appearance = -1, int Hp = 0, int ExtraGold = 2500, int ExtraXp = 200, int LargerGold = 25000, int LargerXp = 2000, int MaxExtra = 20, bool NeedsBlueprint = false, int Align = 0, string Plane = "");
 
     // CraftArmor 25, CraftWeapon 26, Heal 4; clay and stone golems want Craft (sculpting 61, pottery 62, stonemasonry 63: skills.2da rows B added, request 398; the best one counts; before a 507 with those rows nobody can make them).
@@ -30,16 +33,16 @@ public static class ConstructMaking
         new("homunculus", "Homunculus", "zh_homunculus", 2000, 1050, 78, 4, ["arcaneeye", "mirrorimage", "mending"], [61, 62], 12, -1, 11, 2000, 0, 0, 0, 4, true),
         // MM3 (3R book) golems, each made on a blueprint of its own (from Q, zh_golem_*); without it the work is refused. Evil (gloom) and good (prismatic) makers and the plane of shadow are
         // asked for; the Craft skills the game doesn't have (alchemy, basketweaving, weaving, bookbinding) and Knowledge (the planes) wait for rows in skills.2da (B).
-        new("alchemical", "Alchemical golem", "zh_golem_alchem", 70000, 36000, 2720, 14, ["geas", "limitedwish", "poison", "polymorphany"], [], 20, -1, 0, 2500, 200, 25000, 2000, 20, true),
-        new("gloom", "Gloom golem", "zh_golem_gloom", 40000, 25000, 1200, 11, ["crushingdespair", "limitedwish", "planarbinding", "polymorphany"], [61], 21, -1, 0, 2500, 200, 25000, 2000, 20, true, -1),
+        new("alchemical", "Alchemical golem", "zh_golem_alchem", 70000, 36000, 2720, 14, ["geas", "limitedwish", "poison", "polymorphany"], [SkillAlchemy], 20, -1, 0, 2500, 200, 25000, 2000, 20, true),
+        new("gloom", "Gloom golem", "zh_golem_gloom", 40000, 25000, 1200, 11, ["crushingdespair", "limitedwish", "planarbinding", "polymorphany"], [SkillPlanes], 21, -1, 0, 2500, 200, 25000, 2000, 20, true, -1),
         new("mud", "Mud golem", "zh_golem_mud", 65000, 33000, 2560, 14, ["geas", "limitedwish", "polymorphany", "transmuterocktomud"], [62, 61], 15, -1, 0, 2500, 200, 25000, 2000, 20, true),
-        new("hangman", "Hangman golem", "zh_golem_hangman", 144000, 72625, 5710, 16, ["animaterope", "geas", "limitedwish", "polymorphany"], [], 20, -1, 0, 2500, 200, 25000, 2000, 20, true),
-        new("prismatic", "Prismatic golem", "zh_golem_prismat", 250000, 150000, 8000, 17, ["greaterplanarbinding", "polymorphany", "prismaticsphere", "wish"], [61], 22, -1, 0, 2500, 200, 25000, 2000, 20, true, 1),
+        new("hangman", "Hangman golem", "zh_golem_hangman", 144000, 72625, 5710, 16, ["animaterope", "geas", "limitedwish", "polymorphany"], [SkillBasketweaving], 20, -1, 0, 2500, 200, 25000, 2000, 20, true),
+        new("prismatic", "Prismatic golem", "zh_golem_prismat", 250000, 150000, 8000, 17, ["greaterplanarbinding", "polymorphany", "prismaticsphere", "wish"], [SkillPlanes], 22, -1, 0, 2500, 200, 25000, 2000, 20, true, 1),
         new("shadestell", "Shadestell golem", "zh_golem_shadest", 130000, 70000, 4800, 17, ["energydrain", "geas", "limitedwish", "polymorphany", "shadowevocation"], [25], 30, -1, 0, 2500, 200, 25000, 2000, 20, true, 0, "shadow"),
-        new("web", "Web golem", "zh_golem_web", 65000, 33000, 2560, 14, ["geas", "limitedwish", "poison", "polymorphany", "spiderclimb", "web"], [], 20, -1, 0, 2500, 200, 25000, 2000, 20, true),
+        new("web", "Web golem", "zh_golem_web", 65000, 33000, 2560, 14, ["geas", "limitedwish", "poison", "polymorphany", "spiderclimb", "web"], [SkillWeaving], 20, -1, 0, 2500, 200, 25000, 2000, 20, true),
         // The grisgol (MM3, lich-powered; the book's "卷匣魔像"): carries ten spells, one of each level 0-9, chosen by its maker; each is a prerequisite cast every day of
         // the work, and a costly spell is paid fifty times over. It needs a lich's phylactery (an item with the local OW_PHYLACTERY = 1; spent). Skill: bookbinding (waits for B).
-        new("grisgol", "Grisgol", "zh_golem_grisgol", 210000, 110000, 8000, 19, ["controlundead", "geas", "illusoryscript", "insanity", "limitedwish", "mending", "polymorphany"], [], 25, -1, 0, 2500, 200, 0, 0, 0, true),
+        new("grisgol", "Grisgol", "zh_golem_grisgol", 210000, 110000, 8000, 19, ["controlundead", "geas", "illusoryscript", "insanity", "limitedwish", "mending", "polymorphany"], [SkillBookbinding], 25, -1, 0, 2500, 200, 0, 0, 0, true),
         new("iron", "Iron golem", "nw_goliron", 150000, 80000, 5600, 16, ["cloudkill", "geas", "limitedwish", "polymorphany"], [25, 26], 20),
     ];
 
@@ -120,7 +123,11 @@ public static class ConstructMaking
             if (!feat) why.Add("Craft Construct needs Craft Magic Arms and Armor and Craft Wondrous Item.");
         }
         if (s.NeedCasterLevel && ItemEnchanting.MakerCasterLevel(w, maker) < k.CasterLevel) why.Add($"This needs caster level {k.CasterLevel}.");
-        if (k.Skills.Length > 0 && k.Skills.Max(sk => CreatureRules.SkillRank(w, maker, sk)) + 10 < k.SkillDc)
+        // A module whose skills.2da lacks these rows (before the rebuild) has no such skill to check; Use Rope with 5 ranks adds 2 to a hangman golem's body.
+        int skillRows = w.Resources.TwoDA("skills").RowCount;
+        var skills = k.Skills.Where(sk => sk < skillRows).ToArray();
+        int bonus = k.Key == "hangman" && SkillUseRope < skillRows && CreatureRules.SkillRank(w, maker, SkillUseRope) >= 5 ? 2 : 0;
+        if (skills.Length > 0 && skills.Max(sk => CreatureRules.SkillRank(w, maker, sk)) + 10 + bonus < k.SkillDc)
             why.Add($"Putting the body together needs a skill check of {k.SkillDc} (taking ten counts).");
         if (k.Align == -1 && maker.GoodEvil > 30) why.Add("Only an evil maker can make this.");
         if (k.Align == 1 && maker.GoodEvil < 70) why.Add("Only a good maker can make this.");
