@@ -1383,6 +1383,27 @@ public class ForkCombatApiTests
     static bool SavantFormProbe(Scene s, Creature c) => OpenWinter.Game.Combat.SavantForm.InWater(s.W, c);
 
     [DataFact]
+    public void TheHenchmanSwitchesKeepTheOriginalsBitsAndOnlyAnAssociateOfThePlayerAnswers()
+    {
+        using var s = new Scene();
+        var hench = s.Spawn(1f, 0);
+        var stranger = s.Spawn(-1f, 0);
+        hench.Master = s.Pc.Id; hench.AssociateType = 2;
+        void Ask(Creature c, string kind, object data) => OpenWinter.Game.Requests.ClientRequests.Handle(s.W, s.Pc, kind, System.Text.Json.JsonSerializer.Serialize(data));
+        int Bits(Creature c) => c.Locals.Ints.GetValueOrDefault("NW_ASSOCIATE_MASTER");
+        Ask(stranger, "hench-state", new { target = stranger.Id, flag = 0x8000, on = true });
+        Assert.Equal(0, Bits(stranger));
+        Ask(hench, "hench-state", new { target = hench.Id, flag = 0x8000, on = true });
+        Ask(hench, "hench-state", new { target = hench.Id, flag = 2, on = true });
+        Ask(hench, "hench-state", new { target = hench.Id, flag = 4, on = true });          // distances exclude each other
+        Ask(hench, "hench-state", new { target = hench.Id, flag = 0x10, on = true });
+        Assert.Equal(0x8000 | 4 | 0x10, Bits(hench));
+        Ask(hench, "hench-state", new { target = hench.Id, flag = 0x8000, on = false });
+        Ask(hench, "hench-state", new { target = hench.Id, flag = 0x1234567, on = true });    // not a switch
+        Assert.Equal(4 | 0x10, Bits(hench));
+    }
+
+    [DataFact]
     public void TheMountRequestsPutTheCharacterOnAMountAndTakeItOff()
     {
         using var s = new Scene();
