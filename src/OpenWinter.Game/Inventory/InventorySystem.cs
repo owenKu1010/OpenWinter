@@ -839,8 +839,21 @@ public sealed partial class InventorySystem : IWorldSystem
     void FireUnequip(Creature c, Item item, int slot)
     {
         if (!c.IsPC && !Nwnx.Plugins.NwnxTweaks.Of(_world).FireEquipEventsForAllCreatures) return; // only for players, like OnPlayerEquipItem
-        _world.RunEvent(_world.Module, "Mod_OnPlrUnEqItm",
-            new EventContext().Set("UnequippedItem", item.Id).Set("UnequippedBy", c.Id).Set("UnequippedSlot", slot));
+        // The original's script still finds the item in its slot while this event runs (PRC's prc_unequip clears the
+        // non-proficiency penalty only when GetItemInSlot(RIGHTHAND) == the item, so with the slot already empty the -4 stayed
+        // on a creature's own weapons). Put it back for the script, take it out again after.
+        int bit = EquipSlot.Bit(slot);
+        bool held = !c.Equipment.ContainsKey(bit);
+        if (held) c.Equipment[bit] = item;
+        try
+        {
+            _world.RunEvent(_world.Module, "Mod_OnPlrUnEqItm",
+                new EventContext().Set("UnequippedItem", item.Id).Set("UnequippedBy", c.Id).Set("UnequippedSlot", slot));
+        }
+        finally
+        {
+            if (held && c.Equipment.TryGetValue(bit, out var still) && still == item) c.Equipment.Remove(bit);
+        }
     }
 
     /// <summary>Tells clients a creature's visible equipment changed (slot -1: removed).</summary>
