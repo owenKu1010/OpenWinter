@@ -6767,6 +6767,30 @@ Enough hit dice	生命骰足够
 A sorcerer level	有术士等级
 The required feat	具备所需专长
 The kobold's Dragon Rite and Greater Dragon Rite (table-top rules).	狗头人的龙行仪式与高等龙行仪式（纸上规则）。
+No companion experience penalty	取消多队友经验惩罚
+On: henchmen, cohorts, followers, familiars and summoned creatures no longer thin out the experience a kill gives you (the original divides it by players plus a quarter for each companion). Off: the original share.	开：雇佣兵、部属、追随者、魔宠与召唤生物不再摊薄你击杀所得的经验（原版按“玩家数＋每个同伴 1/4”均分）。关：照原版。
+Legendary location	传说地点
+You already hold what this place gives.	这个地点的好处你已经得到了。
+At most {0} may hold it at once ({1} now).	同时最多 {0} 人持有（现有 {1} 人）。
+{0} of {1} game minutes	已过 {0} / {1} 游戏分钟
+Stay in this place and do not fight; leaving or fighting ends the attempt.	留在此地、不要战斗；离开或战斗会中断。
+Give up	放弃
+Begin meditating	开始冥想
+Perform	表演
+It begins by itself once the conditions are met.	条件满足后会自动开始。
+Choose the feat this place gives.	选择这个地点赐予的专长。
+Check: {0} DC {1}	检定：{0} DC {1}
+(cannot take 10)	（不能取 10）
+Stay in the place for the whole time.	必须整段时间都待在此地。
+Meditate in the place, then a check ends it.	在此冥想，结束时做一次检定。
+Perform here; one check decides it.	在此表演，一次检定决定。
+The place's own story decides it.	由地点自身的剧情决定。
+Not held before	以前没有得到过
+Level high enough	等级足够
+The place's requirement is met	满足地点的要求
+The place has not lost its power	地点还没有失去力量
+The place is ready again	地点已恢复
+A feat can be chosen	有专长可选
 Taken off: {0} more game hours without divine spells or nature powers	已脱下：还要 {0} 游戏小时不能施展神术、使用自然能力
 Druid's armour vows	德鲁伊的护甲誓约
 On: a druid (and the classes held to the same vows) loses divine spells and nature powers in metal armour or with a steel shield, and for 24 hours after taking it off. Off: they may wear any armour.	开：德鲁伊（以及受同样誓约约束的职业）穿金属护甲或持钢盾时，以及脱下后 24 小时内，不能施展神术、使用自然能力。关：可以穿任何护甲。

@@ -69,6 +69,8 @@ public enum PnpRule
     /// 64: the first number in OW_PNP_OFF3 (63 is DruidArmour, F8, on zh).
     /// </summary>
     LegendLocations = 64,
+    /// <summary>Not a book rule: henchmen, cohorts, familiars and summons no longer thin out a player's kill experience (the original divides it by players + associates/4). Off unless chosen. 65: the second number in OW_PNP_OFF3 (64 is LegendLocations).</summary>
+    PartyXpFull = 65,
 }
 
 public sealed partial class World
@@ -136,7 +138,7 @@ public sealed partial class World
     /// A rule that is left out unless chosen: its bit says it is played, the other way round from the rest, so that a
     /// module or a save that never heard of it leaves it out.
     /// </summary>
-    public static bool PnpOptIn(PnpRule rule) => rule is PnpRule.ComponentPouch or PnpRule.PartyCarry or PnpRule.PartyLeadership or PnpRule.KoboldRiteFast;
+    public static bool PnpOptIn(PnpRule rule) => rule is PnpRule.ComponentPouch or PnpRule.PartyCarry or PnpRule.PartyLeadership or PnpRule.KoboldRiteFast or PnpRule.PartyXpFull;
 
     /// <summary>Whether the two words of bits leave that rule out; a number out of range is never left out.</summary>
     public static bool PnpLeftOut(int off, int off2, PnpRule rule, int off3 = 0) => PnpOptIn(rule) != ((int)rule switch
