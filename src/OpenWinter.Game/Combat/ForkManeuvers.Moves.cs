@@ -110,6 +110,10 @@ public sealed partial class CombatSystem
         {
             c.Locals.Ints[SprintAtLocal] = (int)_world.GameTime;
             c.Locals.Touch(SprintAtLocal);
+            // The run-up itself goes at the multiple of its speed (request 343, 'sprint speed during the charge'): a speed effect for the round.
+            var fast = new Effect { Type = NwRules.EffectMovementSpeedIncrease, SubType = EffectConstants.Of(_world).Extraordinary, Creator = c.Id, Tag = CreatureRules.SprintRunTag };
+            fast.Ints[0] = c.Locals.Ints.GetValueOrDefault(SprintLocal) * 100;
+            _world.System<EffectSystem>().Apply(fast, EffectConstants.Of(_world).Temporary, c, RoundSeconds);
         }
         var effects = _world.System<EffectSystem>();
         effects.RemoveWhere(c, e => e.Tag == ChargeTag);

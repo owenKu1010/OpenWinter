@@ -96,6 +96,11 @@ public class ForkFeatGrantTests
         Assert.Equal(7, ForkSneak.Dice(w, pc, 6, living, ranged: true));         // a ranged die more, none less in melee
         Assert.Equal(5, ForkSneak.Dice(w, pc, 6, living, ranged: false));
         Assert.Equal(1, ForkSneak.Dice(w, pc, 1, living, ranged: false));       // never below one
+        src.Set(OpenWinter.Aurora.Resources.ResKey.Of("fork_sneak", OpenWinter.Aurora.Resources.ResType.TwoDA), System.Text.Encoding.UTF8.GetBytes(string.Join("\n", "2DA V2.0", "",
+            "  Feat DiceDiv Energy Immune Vs Per Ranged Melee Self", $"0 {SneakFeat} 2 **** **** **** **** **** **** NotEvil", "")));
+        w.Resources.ClearCaches();
+        pc.GoodEvil = 80; Assert.Equal(3, ForkSneak.Dice(w, pc, 6, living));      // a creature that is not evil keeps the row
+        pc.GoodEvil = 10; Assert.Equal((NwRules.AlignEvil, true), (CreatureRules.GoodEvil(pc.GoodEvil), OpenWinter.Game.Combat.CombatSystem.OfAlignment(pc, NwRules.AlignEvil))); Assert.Equal(6, ForkSneak.Dice(w, pc, 6, living));      // an evil one loses it
     }
 
     [DataFact]

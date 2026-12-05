@@ -5,7 +5,7 @@ using OpenWinter.Game.Spells;
 namespace OpenWinter.Game.Combat;
 
 /// <summary>Request 429: the moments an immediate action may answer (RC "Immediate Actions", CAd, ToB counters; the names fork_reaction.2da Event uses).</summary>
-public enum ReactionEvent { Any, AttackDeclared, AttackHit, BeforeDamage, BeforeSave, ProvokesOpportunity, FoeMoves, HitPointsZero, FoeCasts }
+public enum ReactionEvent { Any, AttackDeclared, AttackHit, BeforeDamage, BeforeSave, ProvokesOpportunity, FoeMoves, HitPointsZero, FoeCasts, AllyAttacked }
 
 /// <summary>One thing the creature could do in answer: a spell or a feat, the action it costs and why not when it can't.</summary>
 public readonly record struct ReactionOption(string Kind, int Id, int Cost, TurnRefusal Refusal)
@@ -24,6 +24,25 @@ public readonly record struct ReactionOption(string Kind, int Id, int Cost, Turn
 public static class ForkReactions
 {
     public const string Table = "fork_reaction";
+
+    /// <summary>The module event (script OBJECT_SELF the ally, ATTACKER and VICTIM) an attack on a creature raises for each friend within <see cref="AllyReach"/> that has a fork_reaction row for <see cref="ReactionEvent.AllyAttacked"/> (request 451, the psion's justice).</summary>
+    public const string AllyEvent = "OW_ON_ALLY_ATTACKED";
+    public const float AllyReach = 18.288f;   // 60 feet
+
+    /// <summary>Whether this creature could answer an attack on a friend (it has a spell or feat row for it, a cheap test).</summary>
+    public static bool Watches(World w, Creature c) => For(w, c, ReactionEvent.AllyAttacked).Count > 0;
+
+    /// <summary>Raises <see cref="AllyEvent"/> for the friends of the victim who could answer; tabletop rules only.</summary>
+    public static void AllyAttacked(World w, Creature attacker, Creature victim)
+    {
+        if (!ForkClassRules.Pnp(w) || victim.Area == null) return;
+        foreach (var o in victim.Area.Objects.OfType<Creature>().ToList())
+        {
+            if (o == victim || o == attacker || o.IsDead || (o.Position - victim.Position).Length() > AllyReach || !w.Factions.IsFriendOf(o, victim)) continue;
+            if (!Watches(w, o)) continue;
+            Nwnx.NwnxEvent.Begin(w, AllyEvent, o)?.AddObject("ATTACKER", attacker.Id).AddObject("VICTIM", victim.Id).Fire();
+        }
+    }
 
     public static List<ReactionOption> For(World w, Creature c, ReactionEvent ev)
     {
