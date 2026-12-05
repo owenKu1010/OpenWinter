@@ -207,6 +207,33 @@ public class ForkGolemTests
     }
 
     [DataFact]
+    public void ASpellOfADescriptorSpeedsOrMendsTheGolemAndADescriptorExceptionLetsItThrough()
+    {
+        var (w, g) = Make();
+        const int Light = 67, Shadow = 41, Other = 54;
+        var fx = new MemorySource("desc440");
+        fx.Set(ResKey.Of(ForkGrisgol.FxTable, ResType.TwoDA), System.Text.Encoding.UTF8.GetBytes(string.Join("\n", "2DA V2.0", "", "  Spell Kind Dice Type Rounds Descriptor",
+            "0 **** HASTE 2d4 **** **** Light", "1 **** HEAL LEVEL **** **** Shadow", "")));
+        fx.Set(ResKey.Of(ForkSpellDescriptors.Table, ResType.TwoDA), System.Text.Encoding.UTF8.GetBytes(string.Join("\n", "2DA V2.0", "", "  Spell Descriptor",
+            $"0 {Light} Light", $"1 {Shadow} Shadow,Darkness", "")));
+        w.Resources.AddFirst(fx); w.Resources.ClearCaches();
+        g.Locals.Ints[SpellDefense.SpellImmuneLocal] = 1;
+        w.System<CombatSystem>().Dice = new ScriptedDice(1, 1, 1, 1);
+        Assert.True(ForkSpellDescriptors.Has(w, null, Shadow, "Shadow"));
+        Assert.False(ForkSpellDescriptors.Has(w, null, Other, "Shadow"));
+        Assert.True(SpellDefense.MagicImmune(w, g, null, Light));                           // taken over: it is not cast on the golem
+        Assert.Contains(g.Effects, e => e.Type == EffectConstants.Of(w)["EFFECT_TYPE_HASTE"]);
+        g.CurrentHitPoints = g.MaxHitPoints - 20;
+        int hp = g.CurrentHitPoints;
+        Assert.True(SpellDefense.MagicImmune(w, g, null, Shadow));
+        Assert.Equal(hp + Math.Max(1, OpenWinter.Game.Spells.SpellTable.Innate(w, Shadow)), g.CurrentHitPoints);   // a point a level
+        Assert.True(SpellDefense.MagicImmune(w, g, null, Other));                           // anything else is shrugged off
+        g.Locals.Strings[ForkSpellDescriptors.ImmuneLocal] = "Shadow";                      // (the row still takes a shadow spell over first)
+        Assert.True(ForkSpellDescriptors.Excepts(w, g, null, Shadow));
+        Assert.False(ForkSpellDescriptors.Excepts(w, g, null, Other));
+    }
+
+    [DataFact]
     public void ASpellWithAnImmunityEffectRowHurtsOrHidesTheGolemAndItsScrollsMadden()
     {
         var (w, g) = Make();

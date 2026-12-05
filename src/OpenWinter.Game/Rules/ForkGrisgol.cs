@@ -48,7 +48,8 @@ public static class ForkGrisgol
         var t = w.Resources.TwoDA(FxTable);
         for (int r = 0; r < t.RowCount; r++)
         {
-            if (t.GetInt(r, "Spell", -1) != spell) continue;
+            string descriptor = t.Get(r, "Descriptor").Trim();
+            if (descriptor.Length > 0 ? !ForkSpellDescriptors.Has(w, caster, spell, descriptor) : t.GetInt(r, "Spell", -1) != spell) continue;
             string kind = t.Get(r, "Kind").Trim();
             if (kind.Equals("DAMAGE", StringComparison.OrdinalIgnoreCase))
             {
@@ -69,7 +70,8 @@ public static class ForkGrisgol
                 string text = t.Get(r, "Dice").Trim();
                 var parts = text.Split('d', 'D');
                 var dice = w.System<CombatSystem>().Dice;
-                int amount = parts.Length == 2 && int.TryParse(parts[0], out int n) && int.TryParse(parts[1], out int sides) ? dice.Roll(n, sides)
+                int amount = text.Equals("LEVEL", StringComparison.OrdinalIgnoreCase) ? Math.Max(1, Spells.SpellTable.Innate(w, spell))   // a point a level of the spell (the shadestell golem)
+                    : parts.Length == 2 && int.TryParse(parts[0], out int n) && int.TryParse(parts[1], out int sides) ? dice.Roll(n, sides)
                     : int.TryParse(text, out int flat) ? flat : c.MaxHitPoints;
                 HitPoints.Heal(w, c, amount);
             }
@@ -81,6 +83,15 @@ public static class ForkGrisgol
                 int rounds = parts.Length == 2 && int.TryParse(parts[0], out int n) && int.TryParse(parts[1], out int sides) ? dice.Roll(n, sides) : Math.Max(1, t.GetInt(r, "Rounds", 1));
                 var k = EffectConstants.Of(w);
                 w.System<EffectSystem>().Apply(new Effect { Type = k["EFFECT_TYPE_SLOW"], SubType = k.Magical, Creator = caster?.Id ?? GameObject.InvalidId, SpellId = spell }, k.Temporary, c, (float)(6.0 * rounds));
+            }
+            else if (kind.Equals("HASTE", StringComparison.OrdinalIgnoreCase))
+            {
+                // Dice are the rounds (light effects speed the shadestell golem 2d4 rounds, as the Haste spell does).
+                var parts = t.Get(r, "Dice").Split('d', 'D');
+                var dice = w.System<CombatSystem>().Dice;
+                int rounds = parts.Length == 2 && int.TryParse(parts[0], out int n) && int.TryParse(parts[1], out int sides) ? dice.Roll(n, sides) : Math.Max(1, t.GetInt(r, "Rounds", 1));
+                var k = EffectConstants.Of(w);
+                w.System<EffectSystem>().Apply(new Effect { Type = k["EFFECT_TYPE_HASTE"], SubType = k.Magical, Creator = caster?.Id ?? GameObject.InvalidId, SpellId = spell }, k.Temporary, c, (float)(6.0 * rounds));
             }
             else if (kind.Equals("INVISIBLE", StringComparison.OrdinalIgnoreCase))
             {
