@@ -282,6 +282,7 @@ public partial class Main
         if (_args.ContainsKey("verify-prcopt")) await VerifyPrcOptions(dir);
         if (_args.ContainsKey("verify-craft")) await VerifyCraft(dir);
         if (_args.ContainsKey("verify-417")) await VerifySpells417(dir);
+        if (_args.ContainsKey("verify-zones")) await VerifyZones(dir);
         if (_args.ContainsKey("verify-dragonrite")) await VerifyDragonRite(dir);
         GD.Print("[verify] done");
         return 0;
@@ -628,6 +629,35 @@ public partial class Main
             GD.Print($"[verify] 417: after eye 0 shown {sight?.Visible}");
         }
         else GD.Print("[verify] 417: no other creature for the eye");
+    }
+
+    /// <summary>--verify-zones: zone walls (request 430) from <c>zones</c> notifies sent the way J's server does: a mist wall,
+    /// a void wall growing fast, then the mist one opened.</summary>
+    async Task VerifyZones(string dir)
+    {
+        if (_server?.World is not { } w || w.Get<OpenWinter.Game.Objects.Creature>(_session.ControlledId) is not { } pc) return;
+        if (Spellbook != null) Spellbook.Visible = false;
+        static IEnumerable<Node> All(Node n) => n.GetChildren().SelectMany(c => All(c).Prepend(c));
+        if (All(GetTree().Root).OfType<UI.Hud>().FirstOrDefault() is { } hud) HidePopups(hud);
+        var p = pc.Position;
+        object Zone(int id, float x, float y, float r, bool open, float rate, float cap, string edge) => new
+        {
+            id, tag = "verify", x, y, radius = r, open, rate, cap,
+            ints = new Dictionary<string, int>(), floats = new Dictionary<string, float>(),
+            strings = edge.Length > 0 ? new Dictionary<string, string> { ["OW_ZONE_EDGE"] = edge } : new Dictionary<string, string>(),
+        };
+        w.Output?.Notify("zones", pc, new { zones = new[] { Zone(1, p.X - 4.5f, p.Y - 0.5f, 2, false, 0, 0, ""), Zone(2, p.X - 7, p.Y + 6, 2, false, 900, 4, "void") } }, pc);
+        await Wait(1.5);
+        var z = _session.ZoneEdges;
+        GD.Print($"[verify] zones: drawn {z?.Zones.Count()} r1 {z?.RadiusOf(1):0.00} r2 {z?.RadiusOf(2):0.00}");
+        await Shot(dir, "90_zones");
+        await Wait(3);
+        GD.Print($"[verify] zones: after 3 s r2 {z?.RadiusOf(2):0.00}");
+        await Shot(dir, "91_zones_grown");
+        w.Output?.Notify("zones", pc, new { zones = new[] { Zone(1, p.X - 4.5f, p.Y - 0.5f, 2, true, 0, 0, ""), Zone(2, p.X - 7, p.Y + 6, 4, false, 0, 4, "void") } }, pc);
+        await Wait(1.5);
+        GD.Print($"[verify] zones: after open drawn {z?.Zones.Count()} walls {z?.GetChildCount()}");
+        await Shot(dir, "92_zones_open");
     }
 
     /// <summary>--verify-dragonrite: the rebirth rite's screens (request 425), from notifies sent the way J's server will.</summary>
