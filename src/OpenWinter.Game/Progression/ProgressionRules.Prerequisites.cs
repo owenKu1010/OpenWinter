@@ -286,6 +286,25 @@ public static partial class ProgressionRules
                     Amount(i1, c.Classes.Count == 0 ? -1 : c.Classes.Max(k => ForkPsionics.MaxPowerLevel(w, c, k.Class)), NeedsPowers(i1));
                     p.Waived = !ForkPsionics.On(w);
                     break;
+                // incarnum (request 461): ESSENTIA N (the essentia pool), MELDS N (soulmelds the creature can have shaped, best class), CHAKRA name or
+                // bit (a chakra a soulmeld may be bound to: Crown Feet Palm Arm Brow Shoulder Throat Waist Heart Soul Totem, or the number)
+                case "ESSENTIA":
+                    Amount(i1, ForkIncarnum.EssentiaPool(w, c), NeedsEssentia(i1));
+                    p.Waived = !ForkIncarnum.Enabled(w);
+                    break;
+                case "MELDS":
+                    Amount(i1, ForkIncarnum.ClassesOf(w, c).Select(k => ForkIncarnum.MaxMelds(w, c, k)).DefaultIfEmpty(0).Max(), NeedsMelds(i1));
+                    p.Waived = !ForkIncarnum.Enabled(w);
+                    break;
+                case "CHAKRA":
+                {
+                    var chakra = Enum.TryParse<ForkIncarnum.Chakra>(p1, true, out var named) && named != 0 ? named : (ForkIncarnum.Chakra)i1;
+                    var open = ForkIncarnum.Chakra.None;
+                    foreach (int k in ForkIncarnum.ClassesOf(w, c)) open |= ForkIncarnum.LinkableChakras(w, c, k);
+                    Yes((open & chakra) != 0, NeedsChakra(chakra), chakra.ToString());
+                    p.Waived = !ForkIncarnum.Enabled(w);
+                    break;
+                }
                 // fork additions: ALIGNMENT (ReqParam1 the alignments allowed, "LG;NG" or bits LG LN LE NG N NE CG CN CE),
                 // DR (ReqParam1 the amount, ReqParam2 the power it must hold against: 0 "/magic"), ABILITY (ReqParam1 0-5, ReqParam2 the base score).
                 case "ALIGNMENT":

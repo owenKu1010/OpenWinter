@@ -80,7 +80,36 @@ public static class ForkRods
                   .Append(feat >= 0 ? feat.ToString() : "****").Append(' ').Append(props).Append(' ')
                   .Append(EffectMetamagic).Append(' ').Append(spec.Meta).Append(' ').Append(TierMax[t]).Append(" 3\n");
             }
+        // The rods with no engine effect of their own: what they are is their item properties (DMG p.237-). Rows are only ever appended.
+        foreach (var o in Others)
+        {
+            string p = o.Props switch { "greater-dispelling" => CastRow(r, 67, 3, 10), "dispel" => CastRow(r, 41, 3, 10), _ => o.Props };
+            sb.Append(row++).Append(' ').Append(o.Key).Append(" \"").Append(o.Name).Append("\" ").Append(o.Price).Append(' ').Append(o.Cl).Append(' ')
+              .Append(o.Spells.Length > 0 ? o.Spells : "****").Append(" **** ").Append(p).Append(" **** **** **** ****\n");
+        }
         return sb.ToString();
+    }
+
+    sealed record Other(string Key, string Name, int Price, int Cl, string Spells, string Props);
+
+    /// <summary>
+    /// Rods that are their properties alone. Splendor (DMG p.239): Charisma +4 (the clothes and the pavilion are the module's). Negation (DMG p.238):
+    /// the ray is a Greater Dispelling three times a day at caster level 15 (it reaches creatures as well as items here; the book's
+    /// "Limited Wish or Miracle" prerequisite is one spell of two, and the table takes spells as a list of all, so only Dispel Magic is asked).
+    /// </summary>
+    static readonly Other[] Others =
+    [
+        new("Splendor", "Rod of Splendor", 25000, 12, "", "0,5,2,4,0,0"),
+        new("Negation", "Rod of Negation", 37000, 15, "41", "greater-dispelling"),
+    ];
+
+    /// <summary>The Cast Spell property of a spell (the iprp_spells row whose SpellIndex it is) with the cost table and value; "****" when there is none.</summary>
+    static string CastRow(ResMan r, int spell, int costTable, int costValue)
+    {
+        var ip = r.TwoDA("iprp_spells");
+        for (int i = 0; i < ip.RowCount; i++)
+            if (ip.GetInt(i, "SpellIndex", -1) == spell) return $"15,{i},{costTable},{costValue},0,0";
+        return "****";
     }
 
     /// <summary>The iprp_spells row of the Unique Power (Activate Item) property: the one whose spell's impact script signals the module (-1: none).</summary>

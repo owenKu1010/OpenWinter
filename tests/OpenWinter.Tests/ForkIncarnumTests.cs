@@ -886,4 +886,21 @@ public class ForkIncarnumTests
             Assert.Equal(ForkSoulborn.Result.Neutral, ForkSoulborn.Touch(w, pc, 101).Result);
         }
     }
+
+    [DataFact]
+    public void AClassCanAskForEssentiaSoulmeldsAndAChakra()
+    {
+        var (f, w, pc) = Setup((Incarnate, 5)); using var fx = f;
+        var src = new MemorySource("inc prereq");
+        void Table(string name, string text) => src.Set(ResKey.Of(name, ResType.TwoDA), Encoding.ASCII.GetBytes(text.Replace("|", "\r\n")));
+        Table("classes", "2DA V2.0||   Label Name PreReqTable|0 A 1 ****|1 B 1 ****|2 C 1 ****|3 Test 1 zcp_inc|");
+        Table("zcp_inc", "2DA V2.0||   LABEL ReqType ReqParam1 ReqParam2|0 E ESSENTIA 3 ****|1 M MELDS 99 ****|2 P CHAKRA PALM ****|3 B CHAKRA BROW ****|");
+        w.Resources.AddFirst(src); w.Resources.ClearCaches();
+        var rows = OpenWinter.Game.Progression.ProgressionRules.Prerequisites(w, pc, 3).Where(p => p.Row >= 0).ToList();
+        Assert.True(rows.Count > 0, string.Join(",", OpenWinter.Game.Progression.ProgressionRules.Prerequisites(w, pc, 3).Select(p => p.Type + p.Row)));
+        var byType = rows.GroupBy(p => p.Type).ToDictionary(g => g.Key, g => g.First());
+        Assert.True(byType["ESSENTIA"].Met);
+        Assert.False(byType["MELDS"].Met);
+        Assert.Equal(1, rows.Count(p => p.Type == "CHAKRA" && p.Met));   // palm yes, brow no
+    }
 }

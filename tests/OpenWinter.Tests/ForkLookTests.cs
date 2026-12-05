@@ -182,3 +182,72 @@ public class ForkCheatSwapTests
         Assert.True(pc.Gold >= 0);
     }
 }
+
+/// <summary>Request 461 item 4: the words give up a slot of a PRC newspellbook class.</summary>
+public class ForkRaceWordsNewBookTests
+{
+    [DataFact]
+    public void ASpontaneousNewSpellbookClassGivesUpACastOfTheLevelAndTheOtherNothing()
+    {
+        var f = new ModuleTransitionTests.Fixture(); using var fx = f;
+        var (session, _) = f.Join("Kobold");
+        var w = f.Server.World; var pc = session.Creature!;
+        const int Sorcerer = 9;
+        pc.Classes.Clear();
+        pc.Classes.Add(new CreatureClass { Class = Sorcerer, Level = 5 });
+        Assert.Null(ForkRaceWords.NewBook(w, pc, Sorcerer));                     // no PRC array
+        string name = "NewSpellbookMem_" + Sorcerer;
+        OpenWinter.Game.Rules.PrcPsionics.Write(w, pc, name, 11);               // the array exists (size + 1)
+        OpenWinter.Game.Rules.PrcPsionics.WriteText(w, pc, name + "_2", "3");
+        Assert.Equal(name, ForkRaceWords.NewBook(w, pc, Sorcerer));
+        Assert.Equal(3, ForkRaceWords.FreeSlots(w, pc, 0, 2));
+        Assert.True(ForkRaceWords.SpendSlot(w, pc, 2));
+        Assert.Equal(2, ForkRaceWords.FreeSlots(w, pc, 0, 2));
+        Assert.False(ForkRaceWords.SpendSlot(w, pc, 3));
+    }
+}
+
+/// <summary>Request 462: asking a player for a line of text or a creature (ForkPrompt).</summary>
+public class ForkPromptTests
+{
+    [DataFact]
+    public void ATextAnswerIsKeptTrimmedAndAStaleOrCancelledOneIsNot()
+    {
+        var f = new ModuleTransitionTests.Fixture(); using var fx = f;
+        var (session, _) = f.Join("Kobold");
+        var w = f.Server.World; var pc = session.Creature!;
+        Assert.True(ForkPrompt.Text(w, pc, "Name?", 5, ""));
+        Assert.False(ForkPrompt.Answer(w, pc, 12345, false, "x", 0, false));     // not the id asked
+        int id = LastId();
+        Assert.False(ForkPrompt.Answer(w, pc, id, true, "", 0, false));          // the other kind of window
+        Assert.True(ForkPrompt.Answer(w, pc, id, false, "Abcdefgh", 0, false));
+        Assert.Equal("Abcde", pc.Locals.Strings[ForkPrompt.TextLocal]);
+        Assert.Equal(1, pc.Locals.Ints[ForkPrompt.OkLocal]);
+        Assert.False(ForkPrompt.Answer(w, pc, id, false, "again", 0, false));    // answered once only
+        Assert.True(ForkPrompt.Text(w, pc, "Name?", 5, ""));
+        Assert.True(ForkPrompt.Answer(w, pc, LastId(), false, "no", 0, true));
+        Assert.Equal("", pc.Locals.Strings[ForkPrompt.TextLocal]);
+        Assert.Equal(0, pc.Locals.Ints[ForkPrompt.OkLocal]);
+    }
+
+    static int LastId() => ForkPrompt.LastId;
+
+    [DataFact]
+    public void APickListFollowsTheHitDiceAndTheAnswerGivesTheRow()
+    {
+        var f = new ModuleTransitionTests.Fixture(); using var fx = f;
+        var (session, _) = f.Join("Kobold");
+        var w = f.Server.World; var pc = session.Creature!;
+        var source = new OpenWinter.Game.Persistence.MemorySource("pick");
+        source.Set(OpenWinter.Aurora.Resources.ResKey.Of("fork_testpick", OpenWinter.Aurora.Resources.ResType.TwoDA),
+            System.Text.Encoding.ASCII.GetBytes("2DA V2.0\r\n\r\n   Appearance Name MaxHD\r\n0  100 Wolf 2\r\n1  200 Bear 5\r\n"));
+        w.Resources.AddFirst(source); w.Resources.ClearCaches();
+        Assert.Equal(1, ForkPrompt.Pick(w, pc, 3, "", "fork_testpick"));
+        Assert.True(ForkPrompt.Answer(w, pc, LastId(), true, "", 0, false));
+        Assert.Equal(100, pc.Locals.Ints[ForkPrompt.PickedAppearanceLocal]);
+        Assert.Equal(2, ForkPrompt.Pick(w, pc, 0, "", "fork_testpick"));
+        Assert.True(ForkPrompt.Answer(w, pc, LastId(), true, "", 9, false));    // an index outside the list is a cancel
+        Assert.Equal(-1, pc.Locals.Ints[ForkPrompt.PickedAppearanceLocal]);
+        Assert.Equal(0, pc.Locals.Ints[ForkPrompt.OkLocal]);
+    }
+}

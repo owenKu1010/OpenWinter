@@ -208,6 +208,17 @@ int OW_FlybyAttack(object oAttacker, object oTarget, location lBefore, location 
 // 1 hit, 0 missed, -1 not made (classic rules, out of reach, dead). A psion's justice answers the module event OW_ON_ALLY_ATTACKED (OBJECT_SELF the ally,
 // ATTACKER and VICTIM as event data) with it; the event is raised only for friends within 60 ft who have an AllyAttacked row (event 9 of OW_ReactionCount) in fork_reaction.
 int OW_FreeAttack(object oAttacker, object oTarget);
+// Asks the player for a line of text (request 462): a window with sPrompt, at most nMaxChars characters. When the player answers, the script sCallback runs with
+// OBJECT_SELF the player; OW_GetPromptText gives the line ("" when cancelled), OW_PromptOk 1 for an answer, 0 for a cancel. 1 asked, 0 not (no player). A second ask replaces the first.
+int OW_PromptText(object oPlayer, string sPrompt, int nMaxChars, string sCallback);
+string OW_GetPromptText(object oPlayer);
+// Offers the player a list of creatures to pick from (request 462): the rows of table sTable ("" = fork_pickcreature.2da: Resref, Name, HD, Appearance; fork_plantforms.2da works
+// too: Appearance, Name, MaxHD) with at most nMaxHD hit dice (0 = any). Returns how many were offered (-1 could not ask). On the answer sCallback runs with OBJECT_SELF the player;
+// OW_GetPicked is the blueprint resref ("" if none or cancelled), OW_GetPickedAppearance the appearance row (-1), OW_PromptOk 1 or 0.
+int OW_PickCreature(object oPlayer, int nMaxHD, string sCallback, string sTable = "");
+string OW_GetPicked(object oPlayer);
+int OW_GetPickedAppearance(object oPlayer);
+int OW_PromptOk(object oPlayer);
 
 // A psion's shapechange (tabletop rules): oCreature takes the looks and size of appearance row nAppearance, or of the creature blueprint sResRef when it is not "", and
 // keeps its own scores, hit points, gear and powers (it still manifests). nMaxHD: most hit dice of a blueprint (0 = any); fSeconds how long (0 = until OW_ShapechangeEnd or a rest);
@@ -4365,6 +4376,54 @@ int OW_FreeAttack(object oAttacker, object oTarget)
     NWNXPushObject(oAttacker);
     NWNXPushObject(oTarget);
     NWNXCall("NWNX_OpenWinter", "FreeAttack");
+    return NWNXPopInt();
+}
+
+int OW_PromptText(object oPlayer, string sPrompt, int nMaxChars, string sCallback)
+{
+    NWNXPushObject(oPlayer);
+    NWNXPushString(sPrompt);
+    NWNXPushInt(nMaxChars);
+    NWNXPushString(sCallback);
+    NWNXCall("NWNX_OpenWinter", "PromptText");
+    return NWNXPopInt();
+}
+
+string OW_GetPromptText(object oPlayer)
+{
+    NWNXPushObject(oPlayer);
+    NWNXCall("NWNX_OpenWinter", "PromptAnswer");
+    return NWNXPopString();
+}
+
+int OW_PickCreature(object oPlayer, int nMaxHD, string sCallback, string sTable = "")
+{
+    NWNXPushObject(oPlayer);
+    NWNXPushInt(nMaxHD);
+    NWNXPushString(sCallback);
+    NWNXPushString(sTable);
+    NWNXCall("NWNX_OpenWinter", "PickCreature");
+    return NWNXPopInt();
+}
+
+string OW_GetPicked(object oPlayer)
+{
+    NWNXPushObject(oPlayer);
+    NWNXCall("NWNX_OpenWinter", "PickedCreature");
+    return NWNXPopString();
+}
+
+int OW_GetPickedAppearance(object oPlayer)
+{
+    NWNXPushObject(oPlayer);
+    NWNXCall("NWNX_OpenWinter", "PickedLook");
+    return NWNXPopInt();
+}
+
+int OW_PromptOk(object oPlayer)
+{
+    NWNXPushObject(oPlayer);
+    NWNXCall("NWNX_OpenWinter", "PromptOk");
     return NWNXPopInt();
 }
 
