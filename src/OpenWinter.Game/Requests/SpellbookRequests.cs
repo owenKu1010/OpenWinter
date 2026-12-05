@@ -287,8 +287,8 @@ public static class SpellbookRequests
     {
         if (level < 1) yield break;
         foreach (var d in new[] { cc.Domain1, cc.Domain2 }.Concat(Progression.ForkVariantEffects.ExtraDomains(w, c, cc.Class)))   // 416 (9) / 393: a variant's domain
-            if (ForkDomainSpells.Spell(w, d, level) is int spell and >= 0 && SpellTable.Exists(w, spell))
-                yield return spell;
+            foreach (int spell in ForkDomainSpells.Family(w, ForkDomainSpells.Spell(w, d, level)))   // 466: a master's sub-spells with it
+                if (spell >= 0 && SpellTable.Exists(w, spell)) yield return spell;
     }
 
     /// <summary>
@@ -746,7 +746,7 @@ public static class SpellbookRequests
                             spell, meta = 0, ready = can ? Math.Max(1, left / Math.Max(1, ForkPsionics.BaseCost(w, spell, level))) : 0, total = max,
                             choices = ForkPsionics.ChoicesOf(w, spell).Select(x => new { label = x.Label >= 0 ? res.TlkString(unchecked((uint)x.Label)) : x.Value.ToString(), value = x.Value }).ToArray(),
                             choice = ForkPsionics.ChoiceOf(w, c, spell), augment2 = ForkPsionics.Augment2Step(w, spell), action = ForkPsionics.ActionOf(w, spell, c, cl.Class),
-                            amount = AmountEntry(w, c, ci, cl.Class, spell),
+                            amount = AmountEntry(w, c, ci, cl.Class, spell), split = ForkPsionics.CanSplit(w, spell) ? c.Locals.Strings.GetValueOrDefault(ForkPsionics.LocalSplit + spell, "") : null,
                         });
                     }
                 }
