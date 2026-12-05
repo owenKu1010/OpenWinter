@@ -6,6 +6,7 @@ using OpenWinter.Game.Scripting;
 using OpenWinter.Game.Scripting.Compiler;
 using OpenWinter.Game.Skills;
 using OpenWinter.Game.Spells;
+using System.Numerics;
 using Xunit;
 
 namespace OpenWinter.Tests;
@@ -109,5 +110,27 @@ public class ForkDivinationWardTests
         Assert.Equal(0, OpenWinter.Game.Combat.ForkRangedWind.Of(shooter, target));
         cloud.Locals.Ints[OpenWinter.Game.Combat.ForkRangedWind.ZoneLocal] = -1;
         Assert.Equal(OpenWinter.Game.Combat.ForkRangedWind.Impossible, OpenWinter.Game.Combat.ForkRangedWind.Of(shooter, target));
+    }
+
+    [DataFact]
+    public void UnderACloudWithACastDcASpellNeedsAConcentrationCheck()
+    {
+        var (w, area, caster, other) = Make();
+        var k = EffectConstants.Of(w);
+        var e = new Effect { Type = k.AreaOfEffect, SubType = k.Magical };
+        e.Ints[0] = 0;
+        Assert.NotNull(ForkAreaShapes.Shape(e, ForkAreaShapes.Circle, 3, 0, ""));
+        w.System<EffectSystem>().ApplyAtLocation(e, k.Temporary, new Location(area.Id, caster.Position, 0), 60);
+        var cloud = area.Objects.OfType<AreaOfEffect>().Last();
+        Assert.Equal(0, ForkPreCast.CloudDc(caster));
+        cloud.Locals.Ints[ForkPreCast.CastDcLocal] = 100;
+        Assert.Equal(100, ForkPreCast.CloudDc(caster));
+        Assert.Equal("grappled", ForkPreCast.Check(w, caster, 0, 10, 3, 0, GameObject.InvalidId));      // no roll reaches 103
+        cloud.Locals.Ints[ForkPreCast.CastDcLocal] = 1;
+        Assert.Null(ForkPreCast.Check(w, caster, 0, 10, 0, 0, GameObject.InvalidId));                   // DC 1 + 0
+        cloud.Locals.Ints[ForkPreCast.CastDcLocal] = 100;
+        caster.Position = new System.Numerics.Vector3(caster.Position.X + 20, caster.Position.Y, caster.Position.Z);
+        Assert.Equal(0, ForkPreCast.CloudDc(caster));                                                    // outside it
+        Assert.Null(ForkPreCast.Check(w, caster, 0, 10, 3, 0, GameObject.InvalidId));
     }
 }
