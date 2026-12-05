@@ -194,4 +194,19 @@ public class PnpSubRuleTests
         Assert.False(ResMan.UseWorkshopOverrides);      // tests and tools don't read what a machine has installed
         Assert.False(ResMan.UsePatchHaks);
     }
+    [Fact]
+    public void RulesFrom64LiveInTheThirdWord()
+    {
+        var w = Make();
+        Assert.True(w.Pnp(PnpRule.LegendLocations));                                  // on by default, like a save that never heard of it
+        var (off, off2, off3) = World.PnpWith3(0, 0, 0, PnpRule.LegendLocations, leftOut: true);
+        Assert.Equal((0, 0, 1), (off, off2, off3));                                   // rule 64 is bit 0 of OW_PNP_OFF3
+        w.PnpOff3Choice = off3;
+        Assert.False(w.Pnp(PnpRule.LegendLocations));
+        Assert.Equal(1, w.Module.Locals.Ints[World.PnpOff3Variable]);
+        Assert.True(w.Pnp(PnpRule.DruidArmour));                                      // 63 stays in the second word
+        w.PnpOff3Choice = 0;
+        Assert.True(w.Pnp(PnpRule.LegendLocations));
+        Assert.False(w.Module.Locals.Ints.ContainsKey(World.PnpOff3Variable));
+    }
 }

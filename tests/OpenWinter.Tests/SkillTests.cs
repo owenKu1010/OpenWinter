@@ -1616,6 +1616,35 @@ public class SkillTests
     }
 
     [DataFact]
+    public void ATrapBreakerSmashesAFoundTrapWithAMeleeAttackAndSetsItOffOnAMiss()
+    {
+        var f = FlatArea();
+        var combat = f.World.System<OpenWinter.Game.Combat.CombatSystem>();
+        var barbarian = f.Spawn("barb", 20, 20, pc: true);
+        barbarian.Position = new Vector3(20.5f, 20, 0);
+        GameObject Trap(int dc)
+        {
+            var t = TrapSystem.CreateAt(f.World, 0, new Location(f.Area.Id, new Vector3(20, 20, 0), 0), 2f, "BREAK_TRAP", 1, "", "")!;
+            ((ITrappable)t).TrapDisarmDCValue = dc;
+            TrapSystem.SetDetected(f.World, t, barbarian, true);
+            return t;
+        }
+        Assert.Equal(OpenWinter.Game.Combat.CombatSystem.BreakNo, combat.BreakTrap(barbarian, Trap(5)));                       // no Trap Breaker
+        barbarian.Locals.Ints[OpenWinter.Game.Progression.ForkVariantEffects.TrapBreakLocal] = 1;
+        combat.Dice = new OpenWinter.Game.Combat.ScriptedDice(1, 20);
+        var easy = Trap(30);
+        Assert.Equal(OpenWinter.Game.Combat.CombatSystem.BreakDisarmed, combat.BreakTrap(barbarian, easy));                    // a natural 20 beats any DC
+        f.World.Step(0.1f);                                                                                                  // a trigger trap goes a moment later
+        Assert.False(((ITrappable)easy).IsTrapped);
+        OpenWinter.Game.Combat.TurnEconomy.NewRound(barbarian);
+        combat.Dice = new OpenWinter.Game.Combat.ScriptedDice(1, 1);
+        var hard = Trap(5);
+        Assert.Equal(OpenWinter.Game.Combat.CombatSystem.BreakMissed, combat.BreakTrap(barbarian, hard));                      // a roll of 1 loses
+        f.World.Module.Locals.Ints[SkillSystem.ClassicRulesVariable] = 1;
+        Assert.Equal(OpenWinter.Game.Combat.CombatSystem.BreakClassic, combat.BreakTrap(barbarian, Trap(5)));
+    }
+
+    [DataFact]
     public void ControlWaterFloodsAndDrainsThePoolAndPutsItBack()
     {
         var f = PoolArea();

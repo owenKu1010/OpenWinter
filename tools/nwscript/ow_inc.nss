@@ -1820,6 +1820,27 @@ int OW_StripItemMagic(object oItem)
     return NWNXPopInt();
 }
 
+// 接口 439 (legendary locations): oCreature has done what the "script" location sId (a row Id of fork_legendloc.2da) asks. The engine checks the
+// conditions as for any location, gives the reward, or tells the player to choose a feat (notify legend-loc). Returns 1 done, 0 no creature or not a
+// "script" location, -1 the conditions are not met, -5 classic rules. Tabletop rules only.
+int OW_LegendLocComplete(object oCreature, string sId)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushString(sId);
+    NWNXCall("NWNX_OpenWinter", "LegendLoc");
+    return NWNXPopInt();
+}
+
+// Whether the creature holds the legendary location's reward now (earned, and not run out). For what the script applies itself: attitudes, leadership and
+// the like (the engine gives feats, bonuses, rerolls and takes curses off by itself). 1 holds, 0 not.
+int OW_LegendLocHas(object oCreature, string sId)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushString(sId);
+    NWNXCall("NWNX_OpenWinter", "LegendLocHas");
+    return NWNXPopInt();
+}
+
 // Wild empathy (tabletop rules): d20 + druid/ranger/fork_wildempathy levels + Charisma on the attitude table, for an
 // animal (a beast or magical beast of Intelligence 1-2 at -4). bRushed: a full-round action at -10 instead of a minute.
 // Returns the new attitude (1 hostile, 2 unfriendly, 3 indifferent, 4 friendly, 5 helpful; also kept in the target's
@@ -5994,4 +6015,39 @@ string OW_ZoneGetString(object oArea, int nZone, string sName)
     NWNXPushString(sName);
     NWNXCall("NWNX_OpenWinter", "ZoneGetString");
     return NWNXPopString();
+}
+
+// 接口 DS-01. oCreature (Trap Breaker) attacks the found trap oTrap in melee to disarm it. Returns 1 disarmed, 2 missed (the trap went off
+// on it), 0 cannot, -1 no standard action, -5 classic rules.
+int OW_TrapBreak(object oCreature, object oTrap)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushObject(oTrap);
+    NWNXCall("NWNX_OpenWinter", "TrapBreak");
+    return NWNXPopInt();
+}
+
+// 接口 DS-06. The bonus oCreature (Dungeon Crasher) has against traps: to saves (the engine adds it) and to armour class against a trap's attack.
+int OW_TrapGuard(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "TrapGuard");
+    return NWNXPopInt();
+}
+
+// 接口 DS-06. The bonus to oCreature's Strength check to break a door, a wall or the like.
+int OW_BreakBonus(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "BreakBonus");
+    return NWNXPopInt();
+}
+
+// 接口 438. Gives the phylactery golem oGolem the spell-like abilities its string OW_GRISGOL_SPELLS names (one use a day each, caster level 20,
+// save DC 10 + half the spell level). Returns how many were added. Call it after setting the string on a golem that already exists.
+int OW_Grisgol(object oGolem)
+{
+    NWNXPushObject(oGolem);
+    NWNXCall("NWNX_OpenWinter", "Grisgol");
+    return NWNXPopInt();
 }

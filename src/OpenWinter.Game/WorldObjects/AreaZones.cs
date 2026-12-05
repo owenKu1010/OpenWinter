@@ -32,7 +32,16 @@ public sealed class AreaZones : IWorldSystem
     const float Interval = 1f, Grow = 5f, Tolerance = 0.05f, WaterTolerance = 0.5f;
     const string WaterId = "waterId", WaterRadius = "waterR", WaterFeet = "waterFeet";
 
-    static readonly string[] EnvKeys = [SunFog, MoonFog, SkyBox, Weather, MusicDay, MusicNight, MusicBattle];
+    /// <summary>
+    /// The zone's own light (request 430 option; ints 0xRRGGBB, string vectors "x,y,z"): the ambient colour (moon and sun), the diffuse colour, the fog colours and the
+    /// directions of the sun and the moon. A player who walks in is sent them with a fade; one who walks out gets the area's own back (a direction only when the area set one).
+    /// </summary>
+    public const string Ambient = "OW_ZONE_AMBIENT", Diffuse = "OW_ZONE_DIFFUSE", SunFogColor = "OW_ZONE_SUN_FOG_COLOR", MoonFogColor = "OW_ZONE_MOON_FOG_COLOR",
+        SunDirection = "OW_ZONE_SUN_DIR", MoonDirection = "OW_ZONE_MOON_DIR";
+    const float LightFade = 1.5f;
+
+    static readonly string[] EnvKeys = [SunFog, MoonFog, SkyBox, Weather, MusicDay, MusicNight, MusicBattle, Ambient, Diffuse, SunFogColor, MoonFogColor];
+    static readonly string[] EnvStrings = [SunDirection, MoonDirection];
 
     public readonly record struct Zone(int Id, float X, float Y, float Radius, bool Open, string Tag, float R0, int H0, float Rate, float Cap, float Slow)
     {
@@ -374,7 +383,7 @@ public sealed class AreaZones : IWorldSystem
         foreach (var id in _seen.Keys.Where(id => _world.Get<Creature>(id) is not { IsPC: true }).ToList()) _seen.Remove(id);
     }
 
-    static bool HasEnvironment(Area area, int id) => EnvKeys.Any(k => area.Locals.Ints.ContainsKey(Key(id, k)));
+    static bool HasEnvironment(Area area, int id) => EnvKeys.Any(k => area.Locals.Ints.ContainsKey(Key(id, k))) || EnvStrings.Any(k => area.Locals.Strings.ContainsKey(Key(id, k)));
 
     static int EnvironmentZone(Area area, Vector3 at)
     {
@@ -383,6 +392,40 @@ public sealed class AreaZones : IWorldSystem
         foreach (var z in Zones(area))
             if (z.Contains(at.X, at.Y) && z.Radius < small && HasEnvironment(area, z.Id)) { best = z.Id; small = z.Radius; }
         return best;
+    }
+
+    static uint SwapRedBlue(uint c) => ((c & 0xFF) << 16) | (c & 0xFF00) | ((c >> 16) & 0xFF);
+
+    static Vector3? ParseVector(string? text)
+    {
+        var p = (text ?? "").Split(new[] { ',', ';', ' ' }, StringSplitOptions.RemoveEmptyEntries);
+        return p.Length == 3 && float.TryParse(p[0], NumberStyles.Float, CultureInfo.InvariantCulture, out float x) && float.TryParse(p[1], NumberStyles.Float, CultureInfo.InvariantCulture, out float y)
+            && float.TryParse(p[2], NumberStyles.Float, CultureInfo.InvariantCulture, out float z) ? new Vector3(x, y, z) : null;
+    }
+
+    // The light and fog colours and the light directions a zone sets for who stands in it.
+    void LightSwitch(Creature pc, Area area, int was, int now)
+    {
+        if (_world.Output is not { } output) return;
+        bool Set(int zone, string key) => zone != 0 && area.Locals.Ints.ContainsKey(Key(zone, key));
+        bool SetText(int zone, string key) => zone != 0 && area.Locals.Strings.ContainsKey(Key(zone, key));
+        bool Changed(int zone, params string[] keys) => zone != 0 && (Find(area, zone) == null || keys.Any(k => Set(zone, k)));
+        uint Pick(string key, string own) => now != 0 && area.Locals.Ints.TryGetValue(Key(now, key), out int v) ? (uint)v & 0xFFFFFF : SwapRedBlue((uint)area.Are.GetInt(own)) & 0xFFFFFF;
+        foreach (var (type, key, own) in new[] { (0, Ambient, "MoonAmbientColor"), (1, Diffuse, "MoonDiffuseColor"), (2, Ambient, "SunAmbientColor"), (3, Diffuse, "SunDiffuseColor") })
+            if (Set(now, key) || (was != 0 && Changed(was, key)))
+                output.Notify("area-light-color", area, new { colorType = type, color = Pick(key, own), fadeTime = LightFade }, pc);
+        foreach (var (type, key, own) in new[] { (1, SunFogColor, "SunFogColor"), (2, MoonFogColor, "MoonFogColor") })
+            if (Set(now, key) || (was != 0 && Changed(was, key)))
+                output.Notify("fog-color", area, new { fogType = type, color = Pick(key, own), fadeTime = LightFade }, pc);
+        var env = AreaSettings.Of(_world, area);
+        foreach (var (type, key) in new[] { (1, SunDirection), (0, MoonDirection) })
+        {
+            bool here = SetText(now, key);
+            if (!here && !(was != 0 && (Find(area, was) == null || SetText(was, key)))) continue;
+            Vector3? to = here ? ParseVector(area.Locals.Strings[Key(now, key)])
+                : type == 1 ? (env.SunDirectionSet ? env.SunDirection : null) : (env.MoonDirectionSet ? env.MoonDirection : null);
+            if (to is { } d) output.Notify("area-light-direction", area, new { type, direction = new[] { d.X, d.Y, d.Z }, fade = LightFade }, pc);
+        }
     }
 
     void Switch(Creature pc, Area area, int was, int now)
@@ -394,6 +437,7 @@ public sealed class AreaZones : IWorldSystem
         bool Left(params string[] keys) => was != 0 && (Find(area, was) == null || Has(was, keys));
         int Pick(string key, int own) => now != 0 && area.Locals.Ints.TryGetValue(Key(now, key), out int v) ? v : own;
 
+        LightSwitch(pc, area, was, now);
         if (Has(now, SunFog, MoonFog) || Left(SunFog, MoonFog))
             output.Notify("area-fog", area, new { sun = Pick(SunFog, env.SunFog), moon = Pick(MoonFog, env.MoonFog) }, pc);
         if (Has(now, SkyBox) || Left(SkyBox))
