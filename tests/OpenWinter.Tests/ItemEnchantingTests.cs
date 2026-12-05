@@ -272,4 +272,21 @@ public class ItemEnchantingTests
         Assert.Equal((int)made.Id, amulet.Locals.Ints[ConstructMaking.GolemLocal]);
         Assert.Equal((int)amulet.Id, made.Locals.Ints[ConstructMaking.AmuletLocal]);
     }
+
+    [Fact]
+    public void EvolvedConstructsCostMorePerHitDieAndSize()
+    {
+        var w = Make();
+        var maker = Maker(w);
+        var stone = ConstructMaking.Find("stone")!;
+        var plain = ConstructMaking.Evaluate(w, maker, stone);
+        var evolved = ConstructMaking.Evaluate(w, maker, stone, 2, true);
+        Assert.Equal(plain.Gold + 2 * 2500 + 25000, evolved.Gold);   // price +5,000 a die and +50,000 for a size, half in gold
+        Assert.Equal(plain.Xp + 2 * 200 + 2000, evolved.Xp);
+        var hom = ConstructMaking.Find("homunculus")!;
+        var small = ConstructMaking.Evaluate(w, maker, hom);
+        Assert.Equal((1050, 78), (small.Gold, small.Xp));
+        var more = ConstructMaking.Evaluate(w, maker, hom, 3, true);   // can't be made larger; each extra die +2,000 gp, no XP
+        Assert.Equal((1050 + 3 * 2000, 78), (more.Gold, more.Xp));
+    }
 }

@@ -13,7 +13,7 @@ namespace OpenWinter.Game.Rules;
 public static class ConstructMaking
 {
     /// <summary>One construct: price, gold and XP the maker pays (the book's own figures), caster level, spells by name, the skill (-1: none in this game) and its DC.</summary>
-    public sealed record Kind(string Key, string Name, string Blueprint, int Price, int Gold, int Xp, int CasterLevel, string[] Spells, int[] Skills, int SkillDc, int Appearance = -1, int Hp = 0);
+    public sealed record Kind(string Key, string Name, string Blueprint, int Price, int Gold, int Xp, int CasterLevel, string[] Spells, int[] Skills, int SkillDc, int Appearance = -1, int Hp = 0, int ExtraGold = 2500, int ExtraXp = 200, int LargerGold = 25000, int LargerXp = 2000, int MaxExtra = 20, bool NeedsBlueprint = false);
 
     // CraftArmor 25, CraftWeapon 26, Heal 4; clay and stone golems want Craft (sculpting 61, pottery 62, stonemasonry 63: skills.2da rows B added, request 398; the best one counts; before a 507 with those rows nobody can make them).
     public static readonly Kind[] Table =
@@ -25,6 +25,9 @@ public static class ConstructMaking
         // look and hit points. Discern Location and Shield Other are the book's "感知位置" and "护卫他人".
         new("shield", "Shield guardian", "zh_shieldguard", 120000, 65000, 4600, 15, ["limitedwish", "discernlocation", "shieldother"], [25, 26], 16, 90, 112),
         new("greaterstone", "Greater stone golem", "prc_con_ston_40", 196000, 105000, 7640, 14, ["antimagic", "geas", "slow", "symbolofstuning"], [63, 61], 17, -1, 271),
+        // The homunculus (魔造仆役, MM p.153-ish; the "construct servant"): an evolved one has 3-6 HD, each HD over the second costs 2,000 gp more
+        // and no XP, and it can't be made larger. Its blueprint comes from Q (zh_homunculus); without it the work is refused.
+        new("homunculus", "Homunculus", "zh_homunculus", 2000, 1050, 78, 4, ["arcaneeye", "mirrorimage", "mending"], [61, 62], 12, -1, 11, 2000, 0, 0, 0, 4, true),
         new("iron", "Iron golem", "nw_goliron", 150000, 80000, 5600, 16, ["cloudkill", "geas", "limitedwish", "polymorphany"], [25, 26], 20),
     ];
 
@@ -49,11 +52,16 @@ public static class ConstructMaking
 
     public sealed record Plan(Kind Kind, int Gold, int Xp, int Days, List<int[]> Groups, List<int[]> Missing, List<string> Left, List<string> Problems);
 
-    public static Plan Evaluate(World w, Creature maker, Kind k)
+    public static Plan Evaluate(World w, Creature maker, Kind k, int extraHd = 0, bool larger = false)
     {
         var s = ItemCrafting.Current(w);
         var why = new List<string>();
-        int gold = k.Gold * s.GoldPercent / 50, xp = s.SpendXp ? k.Xp : 0, days = s.TakesTime ? Math.Max(1, k.Price / 1000) : 0;
+        extraHd = Math.Clamp(extraHd, 0, k.MaxExtra);
+        if (k.LargerGold == 0) larger = false;   // that one can't be made larger
+        int baseGold = k.Gold + extraHd * k.ExtraGold + (larger ? k.LargerGold : 0);
+        int baseXp = k.Xp + extraHd * k.ExtraXp + (larger ? k.LargerXp : 0);
+        int price = k.Price + extraHd * k.ExtraGold * 2 + (larger ? k.LargerGold * 2 : 0);   // an evolved golem's price rises 5,000 a hit die, 50,000 for a size
+        int gold = baseGold * s.GoldPercent / 50, xp = s.SpendXp ? baseXp : 0, days = s.TakesTime ? Math.Max(1, price / 1000) : 0;
         var left = new List<string>();
         var groups = new List<int[]>();
         foreach (var name in k.Spells)
@@ -75,12 +83,13 @@ public static class ConstructMaking
         if (maker.Gold < gold) why.Add($"You need {gold} gold.");
         if (xp > 0 && maker.Experience - xp < ItemCrafting.XpFloor(w, maker)) why.Add($"You would lose a level; making it takes {xp} XP.");
         if (missing.Count > 0) why.Add("A spell the construct needs isn't at hand.");
+        if (k.NeedsBlueprint && !w.Resources.Contains(k.Blueprint, OpenWinter.Aurora.Resources.ResType.Utc)) why.Add("This construct can't be made in this module yet.");
         return new Plan(k, gold, xp, days, groups, missing, left, why);
     }
 
-    public static bool Begin(World w, Creature maker, Kind k)
+    public static bool Begin(World w, Creature maker, Kind k, int extraHd = 0, bool larger = false)
     {
-        var plan = Evaluate(w, maker, k);
+        var plan = Evaluate(w, maker, k, extraHd, larger);
         if (plan.Problems.Count > 0) { foreach (var m in plan.Problems) w.Output?.SendMessage(maker, m); return false; }
         var jobs = w.System<ItemCreationJobs>();
         string groups = string.Join(';', plan.Groups.Select(g => string.Join(',', g)));
@@ -90,7 +99,7 @@ public static class ConstructMaking
         var job = new ItemCreationJobs.Job
         {
             Maker = maker.Id, Kind = (int)CraftKind.Construct, CasterLevel = k.CasterLevel, Days = plan.Days, Done = 1,
-            StartMs = w.Clock.TotalMs, Resref = k.Blueprint, Groups = groups, Props = k.Key,
+            StartMs = w.Clock.TotalMs, Resref = k.Blueprint, Groups = groups, Props = $"{k.Key}:{Math.Clamp(extraHd, 0, k.MaxExtra)}:{(larger && k.LargerGold > 0 ? 1 : 0)}",
         };
         if (plan.Days > 0)
         {
@@ -128,20 +137,23 @@ public static class ConstructMaking
     {
         if (maker.Area is not { } area) { w.Output?.SendMessage(maker, "The construct is ready, but you have to be in an area to wake it."); return; }
         var pos = maker.Position + new System.Numerics.Vector3(1.5f, 0, 0);
+        var parts = j.Props.Split(':');
         // the kind's own blueprint, or the stone golem's when the module doesn't have it
         var spawned = Scripting.Functions.ObjectFunctions.Spawn(w, 1, j.Resref, area, pos, 0f)
-            ?? Scripting.Functions.ObjectFunctions.Spawn(w, 1, "nw_golstone", area, pos, 0f);
+            ?? (Find(parts[0]) is { NeedsBlueprint: true } ? null : Scripting.Functions.ObjectFunctions.Spawn(w, 1, "nw_golstone", area, pos, 0f));
         if (spawned is not Creature golem)
         {
             w.Output?.SendMessage(maker, "The item could not be finished.");
             return;
         }
-        if (Find(j.Props) is { } kind)
+        if (Find(parts[0]) is { } kind)
         {
             if (kind.Appearance >= 0) { golem.AppearanceType = kind.Appearance; golem.Size = CreatureRules.AppearanceSize(w, kind.Appearance) + golem.SizeShift; }
-            if (kind.Hp > 0) golem.MaxHitPoints = golem.CurrentHitPoints = kind.Hp;
+            int extra = parts.Length > 1 && int.TryParse(parts[1], out int e) ? e : 0;
+            if (kind.Hp > 0 || extra > 0) golem.MaxHitPoints = golem.CurrentHitPoints = (kind.Hp > 0 ? kind.Hp : golem.MaxHitPoints) + extra * 5;   // each extra d10 hit die: 5 on average (rounded down)
+            if (parts.Length > 2 && parts[2] == "1") golem.Size++;   // evolved to the next size
         }
-        if (j.Props == "shield") BindAmulet(w, maker, golem);
+        if (parts[0] == "shield") BindAmulet(w, maker, golem);
         if (AssociateService.Count(w, maker, AssociateService.Henchman) < SocietyService.Of(w).MaxHenchmen)
             AssociateService.Add(w, maker, golem, AssociateService.Henchman);
         else w.Output?.SendMessage(maker, "You have no room for another henchman: the construct stands free.");

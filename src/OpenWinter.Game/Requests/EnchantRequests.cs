@@ -199,12 +199,17 @@ static class EnchantRequests
     static void ConstructOpen(Request r)
     {
         var w = r.World;
+        var evolve = new Dictionary<string, (int Hd, bool Larger)>();
+        if (r.Element("evolve") is { ValueKind: System.Text.Json.JsonValueKind.Array } arr)
+            foreach (var e in arr.EnumerateArray())
+                if (e.GetString()?.Split(':') is { Length: 3 } f && int.TryParse(f[1], out int hd)) evolve[f[0]] = (hd, f[2] == "1");
         var list = ConstructMaking.Table.Select(k =>
         {
-            var plan = ConstructMaking.Evaluate(w, r.Player, k);
+            evolve.TryGetValue(k.Key, out var ev);
+            var plan = ConstructMaking.Evaluate(w, r.Player, k, ev.Hd, ev.Larger);
             return new
             {
-                key = k.Key, name = k.Name, price = k.Price, gold = plan.Gold, xp = plan.Xp, days = plan.Days, casterLevel = k.CasterLevel,
+                key = k.Key, name = k.Name, price = k.Price, maxExtra = k.MaxExtra, canLarger = k.LargerGold > 0, extraHd = Math.Min(ev.Hd, k.MaxExtra), larger = ev.Larger && k.LargerGold > 0, gold = plan.Gold, xp = plan.Xp, days = plan.Days, casterLevel = k.CasterLevel,
                 spells = plan.Groups.Select(g => SpellName(w, g[0])).ToArray(), waived = plan.Left.ToArray(), problems = plan.Problems,
             };
         }).ToArray();
@@ -214,7 +219,7 @@ static class EnchantRequests
     [ClientRequest("construct-start")]
     static void ConstructStart(Request r)
     {
-        if (ConstructMaking.Find(r.Str("key")) is { } k && ConstructMaking.Begin(r.World, r.Player, k))
+        if (ConstructMaking.Find(r.Str("key")) is { } k && ConstructMaking.Begin(r.World, r.Player, k, r.Int("extraHd", 0), r.Int("larger", 0) == 1))
             r.World.Output?.Notify("enchant-started", r.Player, new { item = 0 }, r.Player);
     }
 

@@ -31,6 +31,7 @@ public partial class EnchantWindow : Control
     string _charmKind = "Potion";
     (int Spell, string Name, int Level)? _charmSpell;
     string[] _blanks = [];
+    readonly Dictionary<string, (int Hd, bool Larger)> _evolve = new();   // the extra hit dice and size chosen for each construct
     readonly List<(int Spell, string Name, int Level, bool Half)> _picks = new();
     List<(int Spell, string Name, int Level)> _spells = new();
 
@@ -467,6 +468,8 @@ public partial class EnchantWindow : Control
 
     // ------------------------------------------------------------------ a construct
 
+    void AskConstructs() => Session.Request("construct-open", new { evolve = _evolve.Select(e => $"{e.Key}:{e.Value.Hd}:{(e.Value.Larger ? 1 : 0)}").ToArray() });
+
     void ShowConstructs(JsonElement d)
     {
         _mode = "construct"; _item = 0; _quote = null;
@@ -505,7 +508,23 @@ public partial class EnchantWindow : Control
                 t.AutowrapMode = TextServer.AutowrapMode.WordSmart;
                 card.AddChild(t);
             }
-            Action go = rods ? () => Session.Request("rod-start", new { key = int.Parse(key) }) : () => Session.Request("construct-start", new { key });
+            _evolve.TryGetValue(key, out var ev);
+            if (!rods && k.TryGetProperty("maxExtra", out var maxExtra) && maxExtra.GetInt32() > 0)
+            {
+                var row = Ui.HBox(Palette.Space2);
+                row.AddChild(Ui.Text(UiLanguage.T("Extra hit dice"), Ui.TextStyle.Caption, Palette.TextSecondary));
+                var spin = new SpinBox { MinValue = 0, MaxValue = maxExtra.GetInt32(), Value = ev.Hd, Step = 1 };
+                spin.ValueChanged += v => { _evolve[key] = ((int)v, _evolve.GetValueOrDefault(key).Larger); AskConstructs(); };
+                row.AddChild(spin);
+                if (k.GetProperty("canLarger").GetBoolean())
+                {
+                    var big = new CheckBox { Text = UiLanguage.T("A size larger"), ButtonPressed = ev.Larger, FocusMode = FocusModeEnum.None };
+                    big.Toggled += on => { _evolve[key] = (_evolve.GetValueOrDefault(key).Hd, on); AskConstructs(); };
+                    row.AddChild(big);
+                }
+                card.AddChild(row);
+            }
+            Action go = rods ? () => Session.Request("rod-start", new { key = int.Parse(key) }) : () => Session.Request("construct-start", new { key, extraHd = ev.Hd, larger = ev.Larger ? 1 : 0 });
             var start = Ui.Primary(UiLanguage.T("Start work"), go);
             start.Disabled = problems.Count > 0;
             card.AddChild(start);
