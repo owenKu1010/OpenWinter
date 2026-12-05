@@ -450,7 +450,8 @@ public partial class EnchantWindow : Control
         {
             uint id = it.GetProperty("id").GetUInt32();
             int gold = it.GetProperty("gold").GetInt32();
-            var b = Ui.Button($"{it.GetProperty("name").GetString()}  ({gold})", () => Session.Request("mithral-make", new { item = id }));
+            string why = it.TryGetProperty("why", out var whyElement) ? whyElement.GetString() ?? "" : "";
+            var b = Ui.Button(why.Length > 0 ? $"{it.GetProperty("name").GetString()}  ({UiLanguage.T(why)})" : $"{it.GetProperty("name").GetString()}  ({gold})", () => Session.Request("mithral-make", new { item = id }));
             b.Alignment = HorizontalAlignment.Left;
             b.ClipText = true;
             b.Disabled = !it.GetProperty("afford").GetBoolean();
