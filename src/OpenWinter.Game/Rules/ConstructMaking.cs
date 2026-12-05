@@ -13,7 +13,7 @@ namespace OpenWinter.Game.Rules;
 public static class ConstructMaking
 {
     /// <summary>One construct: price, gold and XP the maker pays (the book's own figures), caster level, spells by name, the skill (-1: none in this game) and its DC.</summary>
-    public sealed record Kind(string Key, string Name, string Blueprint, int Price, int Gold, int Xp, int CasterLevel, string[] Spells, int[] Skills, int SkillDc);
+    public sealed record Kind(string Key, string Name, string Blueprint, int Price, int Gold, int Xp, int CasterLevel, string[] Spells, int[] Skills, int SkillDc, int Appearance = -1, int Hp = 0);
 
     // CraftArmor 25, CraftWeapon 26, Heal 4; clay and stone golems want Craft (sculpting 61, pottery 62, stonemasonry 63: skills.2da rows B added, request 398; the best one counts; before a 507 with those rows nobody can make them).
     public static readonly Kind[] Table =
@@ -21,6 +21,10 @@ public static class ConstructMaking
         new("flesh", "Flesh golem", "nw_golflesh", 20000, 10500, 780, 8, ["animatedead", "bullsstrength", "geas", "limitedwish"], [4], 13),
         new("clay", "Clay golem", "nw_golclay", 40000, 21500, 1540, 11, ["animateobject", "commune", "resurrection"], [62, 61], 15),
         new("stone", "Stone golem", "nw_golstone", 90000, 50000, 3400, 14, ["antimagic", "geas", "slow", "symbolofstuning"], [63, 61], 17),
+        // MM 3.5 (3R book): the shield guardian and the greater stone golem are made on the stone golem's blueprint with their own
+        // look and hit points. Discern Location and Shield Other are the book's "感知位置" and "护卫他人".
+        new("shield", "Shield guardian", "nw_golstone", 120000, 65000, 4600, 15, ["limitedwish", "discernlocation", "shieldother"], [25, 26], 16, 90, 112),
+        new("greaterstone", "Greater stone golem", "nw_golstone", 196000, 105000, 7640, 14, ["antimagic", "geas", "slow", "symbolofstuning"], [63, 61], 17, -1, 271),
         new("iron", "Iron golem", "nw_goliron", 150000, 80000, 5600, 16, ["cloudkill", "geas", "limitedwish", "polymorphany"], [25, 26], 20),
     ];
 
@@ -86,7 +90,7 @@ public static class ConstructMaking
         var job = new ItemCreationJobs.Job
         {
             Maker = maker.Id, Kind = (int)CraftKind.Construct, CasterLevel = k.CasterLevel, Days = plan.Days, Done = 1,
-            StartMs = w.Clock.TotalMs, Resref = k.Blueprint, Groups = groups,
+            StartMs = w.Clock.TotalMs, Resref = k.Blueprint, Groups = groups, Props = k.Key,
         };
         if (plan.Days > 0)
         {
@@ -109,6 +113,11 @@ public static class ConstructMaking
         {
             w.Output?.SendMessage(maker, "The item could not be finished.");
             return;
+        }
+        if (Find(j.Props) is { } kind)
+        {
+            if (kind.Appearance >= 0) { golem.AppearanceType = kind.Appearance; golem.Size = CreatureRules.AppearanceSize(w, kind.Appearance) + golem.SizeShift; }
+            if (kind.Hp > 0) golem.MaxHitPoints = golem.CurrentHitPoints = kind.Hp;
         }
         if (AssociateService.Count(w, maker, AssociateService.Henchman) < SocietyService.Of(w).MaxHenchmen)
             AssociateService.Add(w, maker, golem, AssociateService.Henchman);

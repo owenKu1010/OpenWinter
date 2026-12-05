@@ -254,4 +254,19 @@ public class ItemEnchantingTests
             Assert.Equal(-1, ItemMithral.Gold(w, plate));   // once is enough
         }
     }
+
+    [Fact]
+    public void TheShieldGuardianAndTheGreaterStoneGolemCostWhatTheBookSays()
+    {
+        var shield = ConstructMaking.Find("shield")!;
+        Assert.Equal((120000, 65000, 4600, 15, 112), (shield.Price, shield.Gold, shield.Xp, shield.CasterLevel, shield.Hp));
+        var greater = ConstructMaking.Find("greaterstone")!;
+        Assert.Equal((196000, 105000, 7640, 14, 271), (greater.Price, greater.Gold, greater.Xp, greater.CasterLevel, greater.Hp));
+        var w = Make();
+        var maker = Maker(w);
+        ConstructMaking.Finish(w, maker, new ItemCreationJobs.Job { Maker = maker.Id, Kind = (int)CraftKind.Construct, Resref = shield.Blueprint, Props = shield.Key });
+        var made = maker.Area!.Objects.OfType<Creature>().First(c => c != maker);
+        Assert.Equal(90, made.AppearanceType);
+        Assert.Equal(112, made.MaxHitPoints);
+    }
 }
