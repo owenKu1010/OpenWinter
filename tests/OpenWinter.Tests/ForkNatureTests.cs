@@ -154,4 +154,24 @@ public class ForkNatureTests
         Assert.True(ForkNature.CanTalk(w, speaker, tree));
         Assert.Contains("Wolf", ForkNature.Answer(w, speaker, tree, ForkNature.TopicCreatures));
     }
+
+    [DataFact]
+    public void AnotherAbilityCanTakeTheChoiceOfCharismaInWildEmpathy()
+    {
+        var (w, wizard, wolf) = Make(Wizard);
+        try
+        {
+            ForkNature.Dice = () => 10;
+            wizard.Abilities[NwRules.AbilityStr] = 18;                                 // +4 against Charisma's +2
+            wolf.Locals.Ints[ForkNature.AttitudeLocal] = ForkNature.Unfriendly;
+            Table(w, "fork_wildempathy", "   Feat Class Bonus Ability\n0  ****  10  0 ****");
+            Assert.Equal(NwRules.AbilityCha, ForkNature.Ability(w, wizard));
+            Assert.Equal(17, ForkNature.WildEmpathy(w, wizard, wolf, false).Total);        // 10 + 5 + Charisma 2
+            wolf.Locals.Ints.Remove(ForkNature.TriedLocal + wizard.Id);
+            Table(w, "fork_wildempathy", "   Feat Class Bonus Ability\n0  ****  10  0 0");
+            Assert.Equal(NwRules.AbilityStr, ForkNature.Ability(w, wizard));
+            Assert.Equal(19, ForkNature.WildEmpathy(w, wizard, wolf, false).Total);        // 10 + 5 + Strength 4
+        }
+        finally { ForkNature.Dice = null; }
+    }
 }

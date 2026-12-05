@@ -1,0 +1,263 @@
+using OpenWinter.Game.Inventory;
+using OpenWinter.Game.Objects;
+using OpenWinter.Game.Rules;
+using OpenWinter.Game.Scripting;
+
+namespace OpenWinter.Game.Requests;
+
+/// <summary>
+/// The enchanting page (see ItemEnchanting): the client asks which items can be enchanted, what one can be given, and what a
+/// choice would cost; "enchant-start" begins the work. Answers come as "enchant-*" notifications.
+/// </summary>
+static class EnchantRequests
+{
+    /// <summary>The player's items that can be enchanted now (worn or carried, not already under work).</summary>
+    [ClientRequest("enchant-pick")]
+    static void Pick(Request r)
+    {
+        var w = r.World;
+        var items = w.Inventory.AllItems(r.Player)
+            .Where(i => ItemEnchanting.KindOf(w, i) != null && !ForkItemLock.Locked(i))
+            .Select(i => new { id = i.Id, name = ItemName(w, i), kind = ItemEnchanting.KindOf(w, i)!.Value.ToString(), resref = i.ResRef })
+            .ToArray();
+        w.Output?.Notify("enchant-pick", r.Player, new { items }, r.Player);
+    }
+
+    /// <summary>One item: what it has, and the kinds of ability it may be given.</summary>
+    [ClientRequest("enchant-open")]
+    static void Open(Request r)
+    {
+        var w = r.World;
+        if (r.Obj<Item>("item") is not { } item || w.Inventory.Owner(item) != r.Player) return;
+        var kind = ItemEnchanting.KindOf(w, item);
+        if (kind == null) { w.Output?.SendMessage(r.Player, "This item can't be enchanted."); return; }
+        var types = ItemProperties.Choices(w, item.BaseItem, item)
+            .Select(c => new { type = c.Type, name = TypeName(w, c.Type), subs = c.SubTypes.Length == 1 && c.SubTypes[0] < 0 ? 0 : c.SubTypes.Length })
+            .Where(t => t.name.Length > 0)
+            .ToArray();
+        w.Output?.Notify("enchant-item", r.Player, new
+        {
+            item = item.Id, name = ItemName(w, item), kind = kind.Value.ToString(), resref = item.ResRef,
+            masterwork = !ItemEnchanting.NeedsMasterwork(w, item), masterworkGold = ItemEnchanting.NeedsMasterwork(w, item) ? ItemEnchanting.MasterworkGold(w, item) : 0,
+            have = item.Properties.Where(p => p.Valid).Select(p => Examine.PropertyText(w, p)).Where(t => t.Length > 0).ToArray(),
+            types,
+        }, r.Player);
+    }
+
+    /// <summary>The values one kind of ability takes on this item: its subtypes, its strengths, its parameter.</summary>
+    [ClientRequest("enchant-type")]
+    static void TypeValues(Request r)
+    {
+        var w = r.World;
+        if (r.Obj<Item>("item") is not { } item || w.Inventory.Owner(item) != r.Player) return;
+        int type = r.Int("type", -1);
+        var c = ItemProperties.Choices(w, item.BaseItem, item).FirstOrDefault(x => x.Type == type);
+        if (c == null) return;
+        var def = w.Resources.TwoDA("itempropdef");
+        string sub = def.Get(type, "SubTypeResRef");
+        var costTables = w.Resources.TwoDA("iprp_costtable");
+        var paramTables = w.Resources.TwoDA("iprp_paramtable");
+        string cost = c.CostTable > 0 && c.CostTable < costTables.RowCount ? costTables.Get(c.CostTable, "Name") : "";
+        string param = c.ParamTable >= 0 && c.ParamTable < paramTables.RowCount ? paramTables.Get(c.ParamTable, "TableResRef") : "";
+        object[] Rows(string table, int[] rows) => rows.Length == 1 && rows[0] < 0 ? [] : rows.Select(row => (object)new { row, name = RowName(w, table, row) }).ToArray();
+        w.Output?.Notify("enchant-type", r.Player, new
+        {
+            type, name = TypeName(w, type), costTable = c.CostTable, paramTable = c.ParamTable,
+            subs = Rows(sub, c.SubTypes), costs = Rows(cost, c.CostValues), @params = Rows(param, c.ParamValues),
+        }, r.Player);
+    }
+
+    /// <summary>What the chosen abilities would cost the player, and what stands in the way.</summary>
+    [ClientRequest("enchant-quote")]
+    static void Quote(Request r)
+    {
+        if (!Read(r, out var item, out var added)) return;
+        var w = r.World;
+        var plan = ItemEnchanting.Evaluate(w, r.Player, item, added);
+        w.Output?.Notify("enchant-quote", r.Player, new
+        {
+            item = item.Id, market = (long)plan.Market, gold = plan.Quote.Gold, xp = plan.Quote.Xp, days = plan.Quote.Days,
+            masterworkGold = plan.MasterworkGold, plus = plan.Plus, casterLevel = plan.CasterLevel,
+            spells = plan.Spells.Select(g => g.Select(s => SpellName(w, s)).ToArray()).ToArray(),
+            missing = plan.Missing.Select(g => g.Select(s => SpellName(w, s)).ToArray()).ToArray(),
+            problems = plan.Problems, made = false,
+        }, r.Player);
+    }
+
+    [ClientRequest("enchant-start")]
+    static void Start(Request r)
+    {
+        if (!Read(r, out var item, out var added)) return;
+        bool began = ItemEnchanting.Begin(r.World, r.Player, item, added);
+        if (began) r.World.Output?.Notify("enchant-started", r.Player, new { item = item.Id }, r.Player);
+    }
+
+    // ------------------------------------------------------------------ staves
+
+    /// <summary>The spells the player could put in a staff today.</summary>
+    [ClientRequest("staff-open")]
+    static void StaffOpen(Request r)
+    {
+        var w = r.World;
+        var spells = StaffMaking.Candidates(w, r.Player)
+            .Select(c => new { spell = c.Spell, name = SpellName(w, c.Spell), level = c.Level })
+            .OrderBy(c => c.level).ThenBy(c => c.name).ToArray();
+        w.Output?.Notify("staff-open", r.Player, new { spells }, r.Player);
+    }
+
+    static List<StaffMaking.Pick> Picks(Request r)
+    {
+        var list = new List<StaffMaking.Pick>();
+        if (r.Element("picks") is { ValueKind: System.Text.Json.JsonValueKind.Array } arr)
+            foreach (var e in arr.EnumerateArray())
+                if (e.GetString()?.Split(':') is { Length: 2 } f && int.TryParse(f[0], out int spell)) list.Add(new(spell, f[1] == "1"));
+        return list;
+    }
+
+    [ClientRequest("staff-quote")]
+    static void StaffQuote(Request r)
+    {
+        var w = r.World;
+        var plan = StaffMaking.Evaluate(w, r.Player, Picks(r));
+        w.Output?.Notify("enchant-quote", r.Player, new
+        {
+            item = 0, market = (long)plan.Market, gold = plan.Gold, xp = plan.Xp, days = plan.Days, masterworkGold = StaffMaking.MasterworkGold, plus = 0,
+            casterLevel = plan.CasterLevel, spells = Array.Empty<string[]>(),
+            missing = plan.Missing.Select(g => g.Select(x => SpellName(w, x)).ToArray()).ToArray(), problems = plan.Problems, made = false,
+        }, r.Player);
+    }
+
+    [ClientRequest("staff-start")]
+    static void StaffStart(Request r)
+    {
+        if (StaffMaking.Begin(r.World, r.Player, Picks(r))) r.World.Output?.Notify("enchant-started", r.Player, new { item = 0 }, r.Player);
+    }
+
+    // ------------------------------------------------------------------ potions, scrolls and wands
+
+    static CraftKind? CharmKind(Request r) => r.Str("kind") switch { "Potion" => CraftKind.Potion, "Scroll" => CraftKind.Scroll, "Wand" => CraftKind.Wand, _ => null };
+
+    /// <summary>The spells the player could put in a potion, scroll or wand today, and which blanks she carries.</summary>
+    [ClientRequest("charm-open")]
+    static void CharmOpen(Request r)
+    {
+        var w = r.World;
+        var spells = StaffMaking.Candidates(w, r.Player)
+            .Select(c => new { spell = c.Spell, name = SpellName(w, c.Spell), level = c.Level })
+            .OrderBy(c => c.level).ThenBy(c => c.name).ToArray();
+        var blanks = new[] { CraftKind.Potion, CraftKind.Scroll, CraftKind.Wand }.Where(k => ItemCreation.BlankFor(w, r.Player, k) != null).Select(k => k.ToString()).ToArray();
+        w.Output?.Notify("charm-open", r.Player, new { spells, blanks }, r.Player);
+    }
+
+    [ClientRequest("charm-quote")]
+    static void CharmQuote(Request r)
+    {
+        var w = r.World;
+        if (CharmKind(r) is not { } kind) return;
+        var plan = ItemCreation.EvaluateChosen(w, r.Player, kind, r.Int("spell", -1));
+        w.Output?.Notify("enchant-quote", r.Player, new
+        {
+            item = 0, market = (long)plan.Quote.Market, gold = plan.Quote.Gold, xp = plan.Quote.Xp, days = plan.Quote.Days, masterworkGold = 0, plus = 0,
+            casterLevel = plan.CasterLevel, spells = Array.Empty<string[]>(), missing = Array.Empty<string[]>(), problems = plan.Problems, made = false,
+        }, r.Player);
+    }
+
+    [ClientRequest("charm-start")]
+    static void CharmStart(Request r)
+    {
+        if (CharmKind(r) is { } kind && ItemCreation.BeginChosen(r.World, r.Player, kind, r.Int("spell", -1)))
+            r.World.Output?.Notify("enchant-started", r.Player, new { item = 0 }, r.Player);
+    }
+
+    // ------------------------------------------------------------------ constructs
+
+    /// <summary>Each construct the book lists, with what it would cost this maker and what stands in the way.</summary>
+    [ClientRequest("construct-open")]
+    static void ConstructOpen(Request r)
+    {
+        var w = r.World;
+        var list = ConstructMaking.Table.Select(k =>
+        {
+            var plan = ConstructMaking.Evaluate(w, r.Player, k);
+            return new
+            {
+                key = k.Key, name = k.Name, price = k.Price, gold = plan.Gold, xp = plan.Xp, days = plan.Days, casterLevel = k.CasterLevel,
+                spells = plan.Groups.Select(g => SpellName(w, g[0])).ToArray(), waived = plan.Left.ToArray(), problems = plan.Problems,
+            };
+        }).ToArray();
+        w.Output?.Notify("construct-open", r.Player, new { constructs = list }, r.Player);
+    }
+
+    [ClientRequest("construct-start")]
+    static void ConstructStart(Request r)
+    {
+        if (ConstructMaking.Find(r.Str("key")) is { } k && ConstructMaking.Begin(r.World, r.Player, k))
+            r.World.Output?.Notify("enchant-started", r.Player, new { item = 0 }, r.Player);
+    }
+
+    // ------------------------------------------------------------------ rods
+
+    [ClientRequest("rod-open")]
+    static void RodOpen(Request r)
+    {
+        var w = r.World;
+        var list = RodMaking.All(w).Select(rod =>
+        {
+            var plan = RodMaking.Evaluate(w, r.Player, rod);
+            return new
+            {
+                key = rod.Row, name = rod.Name, price = rod.Price, gold = plan.Gold, xp = plan.Xp, days = plan.Days, casterLevel = rod.CasterLevel,
+                spells = plan.Groups.Select(g => SpellName(w, g[0])).ToArray(), waived = Array.Empty<string>(), problems = plan.Problems,
+            };
+        }).ToArray();
+        w.Output?.Notify("construct-open", r.Player, new { constructs = list, rods = true }, r.Player);
+    }
+
+    [ClientRequest("rod-start")]
+    static void RodStart(Request r)
+    {
+        if (RodMaking.All(r.World).FirstOrDefault(x => x.Row == r.Int("key", -1)) is { } rod && RodMaking.Begin(r.World, r.Player, rod))
+            r.World.Output?.Notify("enchant-started", r.Player, new { item = 0 }, r.Player);
+    }
+
+    static bool Read(Request r, out Item item, out List<ItemProperty> added)
+    {
+        added = new();
+        item = null!;
+        if (r.Obj<Item>("item") is not { } it || r.World.Inventory.Owner(it) != r.Player) return false;
+        item = it;
+        if (r.Element("props") is { ValueKind: System.Text.Json.JsonValueKind.Array } arr)
+            foreach (var e in arr.EnumerateArray())
+                if (e.GetString() is { } text && ItemEnchanting.Parse(text, ItemEnchanting.MakerCasterLevel(r.World, r.Player)) is { } p) added.Add(p);
+        // only what the page may offer for this item
+        var allowed = ItemProperties.Choices(r.World, item.BaseItem, item);
+        added.RemoveAll(p => allowed.All(c => c.Type != p.Type));
+        return true;
+    }
+
+    static string ItemName(World w, Item item) => item.Name.Resolve(w.Resources.Talk) is { Length: > 0 } n ? n : "?";
+
+    static string TypeName(World w, int type)
+    {
+        var def = w.Resources.TwoDA("itempropdef");
+        int nameRef = def.GetInt(type, "GameStrRef", -1);
+        if (nameRef < 0) nameRef = def.GetInt(type, "Name", -1);
+        return nameRef >= 0 ? w.Resources.TlkString(unchecked((uint)nameRef)) : def.Get(type, "Label");
+    }
+
+    static string RowName(World w, string table, int row)
+    {
+        if (table.Length == 0) return row.ToString();
+        var t = w.Resources.TwoDA(table.ToLowerInvariant());
+        if (row < 0 || row >= t.RowCount) return row.ToString();
+        int s = t.GetInt(row, "Name", -1);
+        return s >= 0 && w.Resources.TlkString(unchecked((uint)s)) is { Length: > 0 } text ? text : t.Get(row, "Label");
+    }
+
+    static string SpellName(World w, int spell)
+    {
+        var t = w.Resources.TwoDA("spells");
+        int s = t.GetInt(spell, "Name", -1);
+        return s >= 0 ? Progression.ProgressionRules.StripColors(w.Resources.TlkString(unchecked((uint)s))) : t.Get(spell, "Label");
+    }
+}

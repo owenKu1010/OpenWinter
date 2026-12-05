@@ -68,6 +68,7 @@ public partial class Main
         AddChild(_frontLayer);
         _windowLayer = new CanvasLayer { Layer = 11, Name = "FrontEndWindows" };
         AddChild(_windowLayer);
+        WireScriptDebug();
         _loading = new LoadingScreen { Name = "Loading" };
         AddChild(_loading);
         // The classic interface draws the original's loading screen over it.

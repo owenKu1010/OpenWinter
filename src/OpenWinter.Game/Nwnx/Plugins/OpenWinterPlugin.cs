@@ -13,8 +13,9 @@ namespace OpenWinter.Game.Nwnx.Plugins;
 /// </summary>
 public static partial class OpenWinterPlugin
 {
-    /// <summary>Raised by one whenever docs/FORK_API.md gains something scripts may rely on; never lowered.</summary>
-    public const int ApiLevel = 10;
+    /// <summary>Raised by one whenever docs/FORK_API.md gains something scripts may rely on; never lowered. 12 is the homes (HasHome, ClaimHome, EnterHome, SaveHome, LeaveHome,
+    /// GiveFurniture) and the template rows they were given.</summary>
+    public const int ApiLevel = 42;
 
     /// <summary>ApiLevel (pops the level, at least 1).</summary>
     [NwnxFunc("OpenWinter", "ApiLevel")]
@@ -251,6 +252,19 @@ public static partial class OpenWinterPlugin
         float seconds = n.PopFloat();
         int uses = n.PopInt(), spell = n.PopInt();
         n.Push(n.PopObject<Creature>() is { } c ? ForkTempSpellLike.Give(n.World, c, spell, uses, seconds, level, source) : ForkTempSpellLike.NotApplicable);
+    }
+
+    /// <summary>
+    /// NoAir (push the creature, then the seconds; pops 1 done, 2 not applicable: not a creature, or one that doesn't breathe
+    /// air): request 411, for that long nothing can be breathed where the creature is (a slime cloud). It holds its breath
+    /// twice its Constitution in rounds, then suffocates by the checks of an area with OW_NO_AIR (<see cref="SwimmingSystem.NoAir"/>).
+    /// Seconds 0 or less: it breathes again.
+    /// </summary>
+    [NwnxFunc("OpenWinter", "NoAir")]
+    static void NoAir(NwnxCall n)
+    {
+        float seconds = n.PopFloat();
+        n.Push(n.PopObject<Creature>() is { } c ? SwimmingSystem.NoAir(n.World, c, seconds) : SwimmingSystem.NoAirNotApplicable);
     }
 
     /// <summary>

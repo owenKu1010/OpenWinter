@@ -31,6 +31,24 @@ public sealed partial class CombatSystem
     public const string NauseatedTag = "OW_NAUSEATED";
     public const string AttackedEvent = "OW_ON_ATTACKED";
 
+    /// <summary>Creature local int (request 432): 1 = a magically created creature that counts as conjured whether or not it is anyone's summoned associate.</summary>
+    public const string ConjuredLocal = "OW_CONJURED";
+
+    /// <summary>A summoned associate, or one marked <see cref="ConjuredLocal"/>: what Protection from Evil and the magic circle keep from touching.</summary>
+    public static bool Conjured(Creature c) => c.AssociateType == AssociateService.Summoned || c.Locals.Ints.GetValueOrDefault(ConjuredLocal) != 0;
+
+    /// <summary>
+    /// Whether a conjured creature of the alignment <see cref="WardSummonedLocal"/> names can't lay a natural weapon or hand on
+    /// <paramref name="target"/>: it bears that ward, or it stands in a circle (<see cref="ForkWards"/>, magic circle, Hallow) that bars the
+    /// attacker. Tabletop rules only. Spells and ranged attacks are not stopped.
+    /// </summary>
+    public bool ContactBarred(Creature att, Creature target)
+    {
+        if (!ForkClassRules.Pnp(_world) || att == target || !Conjured(att)) return false;
+        int summoned = target.Locals.Ints.GetValueOrDefault(WardSummonedLocal);
+        return summoned != 0 && OfAlignment(att, summoned) || ForkWards.BlocksContact(_world, att, target);
+    }
+
     /// <summary>A ward on the target stops this attack before the roll: true when the attack fails.</summary>
     bool Warded(AttackOutcome o, Creature target)
     {
@@ -44,9 +62,7 @@ public sealed partial class CombatSystem
             ev.After();
             if (!go) { o.Feedback.Add("Warded"); return true; }
         }
-        int summoned = target.Locals.Ints.GetValueOrDefault(WardSummonedLocal);
-        if (summoned != 0 && !a.Ranged && att.AssociateType == AssociateService.Summoned && OfAlignment(att, summoned)
-            && (a.Weapon == null || (Creature is { } r && r.Stats(a.Weapon).Creature)))
+        if (!a.Ranged && ContactBarred(att, target) && (a.Weapon == null || (Creature is { } r && r.Stats(a.Weapon).Creature)))
         {
             o.Feedback.Add("Warded");
             return true;

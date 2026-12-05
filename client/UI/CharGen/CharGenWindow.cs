@@ -111,7 +111,7 @@ public partial class CharGenWindow : UiTheme.Window
         {
             if (_model != null) BuildFileUi.Save(this, Session, _model, _n.Level, _n.Abilities, _n.LawChaos, _n.GoodEvil, _n.Race);
         };
-        _f.Import.Pressed += () => BuildFileUi.Load(this, Session, ApplyBuild);
+        _f.Import.Pressed += () => BuildFileUi.Load(this, Session, ApplyBuild, 0);
         _f.Rail.StepClicked += i => { if (i < _shownSteps.Count) GoTo(_shownSteps[i]); };
         // The character preview lives in the side column for the whole wizard, so every choice shows on the
         // model as it is made.

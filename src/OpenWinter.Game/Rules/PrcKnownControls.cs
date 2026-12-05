@@ -119,7 +119,7 @@ public static class PrcKnownControls
     static readonly Dictionary<PrcKnownSystem, (int First, int Last)[]> AbilityFeats = new()
     {
         [PrcKnownSystem.Utterance] = [(2177, 2181), (2184, 2194), (1853, 1862), (2167, 2171)],
-        [PrcKnownSystem.Mystery] = [(23801, 23816), (23833, 23834)],
+        [PrcKnownSystem.Mystery] = [(23665, 23672), (23801, 23816), (23833, 23834)],   // the shadowcaster's fundamentals (shd_fund_*), then the prestige classes'
         [PrcKnownSystem.Invocation] = [(23519, 23528), (23541, 23542)],
     };
 
@@ -195,10 +195,19 @@ public static class PrcKnownControls
     public static bool InSequence(World w, Creature c, int cls, int spell)
     {
         if (PrcKnownLearning.SystemOf(cls) != PrcKnownSystem.Utterance) return false;
-        int real = PrcKnownLearning.RealSpell(w, cls, spell);
         var spells = w.Resources.TwoDA("spells");
-        int normal = real > 0 && real < spells.RowCount && spells.GetInt(real, "Master", -1) is > 0 and var m ? m : real;
-        return c.Locals.Ints.GetValueOrDefault(SequenceLocal + normal) != 0;
+        bool Held(int s)
+        {
+            int real = PrcKnownLearning.RealSpell(w, cls, s);
+            int normal = real > 0 && real < spells.RowCount && spells.GetInt(real, "Master", -1) is > 0 and var m ? m : real;
+            return c.Locals.Ints.GetValueOrDefault(SequenceLocal + normal) != 0;
+        }
+        // The book lists the utterance's own row (3225 Defensive Edge), which has no real spell: PRC8 marks the real spell of
+        // its normal form (3526), reached through the row's radial (3226 → 3526).
+        if (Held(spell)) return true;
+        for (int i = 1; i <= 5; i++)
+            if (spell >= 0 && spell < spells.RowCount && spells.GetInt(spell, "SubRadSpell" + i, 0) is > 0 and var sub && Held(sub)) return true;
+        return false;
     }
 
     /// <summary>Appends the variables the controls show, so the book is sent again when a switch or an essence changes.</summary>

@@ -78,6 +78,8 @@ public static partial class CreatureRules
             || Combat.HunterOfTheDeadRules.Immune(w, c, immunity) || Combat.OccultSlayerRules.Immune(c, immunity)
             || Combat.SavantRules.Immune(w, c, immunity) || Combat.AntiPaladinRules.Immune(w, c, immunity)) return true;
         if (immunity == NwRules.ImmunityPoison && ForkMonsterClass.PoisonImmune(w, c)) return true;
+        if (ForkElementals.Immune(w, c, immunity)) return true;   // request 424: OW_IMM_SLEEP, OW_IMM_STUN
+        if (ForkFeatImmunity.Immune(w, c, immunity)) return true;   // request 426: fork_feat_immune
         // Immunities versus a race or alignment only count against a matching object.
         foreach (var e in Effects(c))
             if (e.Type == NwRules.EffectImmunity && e.Ints[0] == immunity && EffectQueries.AppliesVersus(e, versus)) return true;
@@ -176,8 +178,11 @@ public static partial class CreatureRules
             else
             {
                 if (spell < 0) continue;
-                string spells = t.Get(r, "Spells"), school = t.Get(r, "School");
-                if (spells.Length == 0 && school.Length == 0) continue;
+                string spells = t.Get(r, "Spells"), school = t.Get(r, "School"), effect = t.Get(r, "Effect");
+                if (effect is "****") effect = "";
+                if (spells.Length == 0 && school.Length == 0 && effect.Length == 0) continue;
+                // request 416 (2): the kind of effect the spell works (fork_spell_effect.2da): paralysis, sleep, stasis, stun...
+                if (effect.Length > 0 && !SpellEffects(w, spell).Overlaps(effect.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))) continue;
                 if (spells.Length > 0 && !spells.Split(';', StringSplitOptions.TrimEntries).Contains(spell.ToString())) continue;
                 if (school.Length > 0 && !w.Resources.TwoDA("spells").Get(spell, "School").Equals(school, StringComparison.OrdinalIgnoreCase)) continue;
             }
@@ -194,6 +199,21 @@ public static partial class CreatureRules
         }
         if (typed != null) foreach (int best in typed.Values) total += best;
         return total;
+    }
+
+    /// <summary>
+    /// Request 416 (2): the effect kinds a spell works, from fork_spell_effect.2da (Spell, Effect: kind names split by ';', such as PARALYSIS, SLEEP,
+    /// STASIS, STUN; several rows for one spell add up). What a fork_feat_save row's Effect column is matched against; empty for a spell the table does not list.
+    /// </summary>
+    public static HashSet<string> SpellEffects(World w, int spell)
+    {
+        var kinds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var t = w.Resources.TwoDA("fork_spell_effect");
+        if (spell < 0 || t.RowCount == 0) return kinds;
+        for (int r = 0; r < t.RowCount; r++)
+            if (t.GetInt(r, "Spell", -1) == spell)
+                foreach (var k in t.Get(r, "Effect").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)) if (k != "****") kinds.Add(k);
+        return kinds;
     }
 
     /// <summary><see cref="RollSave"/> against a spell: its bonuses, and the immunity a spell can meet.</summary>
@@ -302,7 +322,7 @@ public static partial class CreatureRules
         if (rank == -1 && !HasSkill(w, c, skill)) return false;
         rank += ForkRaceFeats.TakeFavor(w, c, ForkRaceFeats.FavorCheck);
         rank += ForkRaceGaps.SkillVersus(w, c, skill, versus) + Combat.SavantForm.CharismaBonus(w, c, versus, skill);
-        rank += ForkVersusCreature.SkillBonus(w, c, skill, versus);   // 接口 261
+        rank += ForkVersusCreature.SkillBonus(w, c, skill, versus) + ForkFeatTables.SkillVersus(w, c, skill, versus);   // 接口 261, request 416
         rank += Combat.KensaiRules.DoubtPenalty(w, c, versus, skill);   // 278
         rank += ForkLanguageEffects.TakeSkillPenalty(w, c, versus, skill);   // request 348 L2-L4
         rank += w.System<Combat.CombatSystem>().SkillAidBonus(c, skill);

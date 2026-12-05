@@ -14,6 +14,10 @@ public enum BlowTraits
     Silver = 64, ColdIron = 128, Adamantine = 256, Bludgeoning = 512, Piercing = 1024, Slashing = 2048,
     /// <summary>Damage of a spell: no damage reduction stops it.</summary>
     Spell = 4096,
+    /// <summary>The attacker is not flying (request 393, E53): a reduction that "grounded" overcomes stops only a flier's blows.</summary>
+    Grounded = 8192,
+    /// <summary>The blow counts as having an element (request 423: elemental weapons and creatures' reductions name one).</summary>
+    Air = 16384, Earth = 32768, Fire = 65536, Water = 131072,
 }
 
 /// <summary>
@@ -254,6 +258,9 @@ public static partial class ForkReduction
 
         if (s.Unarmed) traits |= KiStrike(w, a.Attacker) | Fists(Combat.BrawlerRules.FistPower(w, a.Attacker));
         if (a.CreatureWeapon || s.Creature) traits |= Natural(w, a.Attacker);
+        traits |= CountsAs(a.Attacker) | ForkBonuses.GrantedElements(w, a.Attacker);   // request 423: OW_Grant "Penetration|Element:Fire"
+        // Only when a row of the table asks about it, so that the blows of every other game stay what they were.
+        if (!CreatureRules.IsFlying(a.Attacker) && List(w).Values.Any(v => v.Bypass.Names(BlowTraits.Grounded))) traits |= BlowTraits.Grounded;
         return traits;
     }
 
@@ -287,6 +294,30 @@ public static partial class ForkReduction
         bool lawful = adamantine || monk >= KiLawfulLevel || Has(CombatK.FeatKiStrike2);
         bool magic = lawful || epic || monk >= KiMagicLevel || Has(CombatK.FeatKiStrike);
         return (magic ? BlowTraits.Magic : 0) | (lawful ? BlowTraits.Lawful : 0) | (adamantine ? BlowTraits.Adamantine : 0) | (epic ? BlowTraits.Epic : 0);
+    }
+
+    /// <summary>Creature string, and the tag prefix of an effect (OW_WEAPON_COUNTS_AS:Evil;Magic): what every blow of the creature counts as against damage reduction (request 396).</summary>
+    public const string CountsAsLocal = "OW_WEAPON_COUNTS_AS", CountsAsTag = CountsAsLocal + ":";
+
+    /// <summary>
+    /// What the creature's weapons count as besides what they are (a "magic circle" aura, a spell like align weapon on the
+    /// creature itself): trait names joined by ';' ',' '+' ('|' too): Magic, Epic, Good, Evil, Lawful, Chaotic, Silver, ColdIron,
+    /// Adamantine, Bludgeoning, Piercing, Slashing, Air, Earth, Fire, Water. The creature string <see cref="CountsAsLocal"/> and the tags of its effects
+    /// are all counted. Names that are not these are ignored. Tabletop rules (the caller).
+    /// </summary>
+    static BlowTraits CountsAs(Creature c)
+    {
+        var traits = BlowTraits.None;
+        void Read(string text)
+        {
+            foreach (var name in text.Split(new[] { ';', ',', '+', '|' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                if (name.All(char.IsAsciiLetter) && Enum.TryParse<BlowTraits>(name, true, out var t) && t != BlowTraits.None && t != BlowTraits.Spell && t != BlowTraits.Grounded)
+                    traits |= t == BlowTraits.Epic ? BlowTraits.Magic | BlowTraits.Epic : t;
+        }
+        if (c.Locals.Strings.TryGetValue(CountsAsLocal, out var own)) Read(own);
+        foreach (var e in c.Effects)
+            if (e.Tag.StartsWith(CountsAsTag, StringComparison.Ordinal)) Read(e.Tag[CountsAsTag.Length..]);
+        return traits;
     }
 
     /// <summary>

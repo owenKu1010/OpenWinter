@@ -113,17 +113,62 @@ public sealed class SwimmingSystem : IWorldSystem
         c.Race is not (Combat.CombatK.RaceUndead or Combat.CombatK.RaceConstruct or 16) && c.Locals.Ints.GetValueOrDefault(LocalNoBreath) == 0
         && !ForkUndeadTraits.Has(c, ForkUndeadTraits.NoBreath);   // 接口 222
 
+    /// <summary>Creature local (seconds on the world clock, as an integer): until then nothing here can be breathed (request 411, <see cref="NoAir"/>).</summary>
+    public const string LocalNoAirUntil = "OW_NO_AIR_UNTIL";
+    public const int NoAirGiven = 1, NoAirNotApplicable = 2;
+    readonly Dictionary<uint, Creature> _smothered = new();
+
+    /// <summary>Whether the creature breathes air: not the undead, constructs, elementals, a creature that doesn't breathe, one that breathes water, or a water-subtype or aquatic one.</summary>
+    public static bool BreathesAir(World w, Creature c) =>
+        Breathes(c) && CreatureRules.NeedsBreath(w, c) && !CreatureRules.BreathesWater(w, c)
+        && !ForkRaceGaps.HasSubtype(w, c, "Water") && !ForkRaceGaps.HasSubtype(w, c, "Aquatic");
+
+    /// <summary>
+    /// Request 411 (a slime cloud in the water): for <paramref name="seconds"/> the creature has no air to breathe, wherever it is.
+    /// If it breathes air it holds its breath and then suffocates by the same checks as <see cref="LocalNoAir"/>; 2 (nothing happens)
+    /// for one that doesn't breathe air. A longer give-time is kept; 0 seconds or less lets it breathe again. Both rule sets.
+    /// </summary>
+    public static int NoAir(World w, Creature c, float seconds)
+    {
+        if (c.IsDestroyed) return NoAirNotApplicable;
+        if (seconds <= 0) { c.Locals.Ints.Remove(LocalNoAirUntil); c.Locals.Touch(LocalNoAirUntil); return NoAirGiven; }
+        if (!BreathesAir(w, c)) return NoAirNotApplicable;
+        int until = (int)Math.Ceiling(w.Time + seconds);
+        if (until > c.Locals.Ints.GetValueOrDefault(LocalNoAirUntil)) { c.Locals.Ints[LocalNoAirUntil] = until; c.Locals.Touch(LocalNoAirUntil); }
+        w.System<SwimmingSystem>()._smothered[c.Id] = c;
+        return NoAirGiven;
+    }
+
+    /// <summary>Request 430: whether the air at a place is gone: a zone's OW_NO_AIR (1 none, -1 air in it) beats the area's.</summary>
+    static bool NoAirAt(Areas.Area area, System.Numerics.Vector3 at)
+    {
+        int high = 0, low = 0;
+        WorldObjects.AreaZones.Mark(area, at, LocalNoAir, ref high, ref low);
+        return high > 0 || low == 0 && area.Locals.Ints.GetValueOrDefault(LocalNoAir) != 0;
+    }
+
+    bool NoAirHere(Creature c) =>
+        c.Area != null && NoAirAt(c.Area, c.Position)
+        || c.Locals.Ints.GetValueOrDefault(LocalNoAirUntil) is > 0 and var until && _world.Time < until && BreathesAir(_world, c);
+
     void StepAirless()
     {
-        bool any = false;
-        foreach (var a in _world.Areas) if (a.Locals.Ints.GetValueOrDefault(LocalNoAir) != 0) { any = true; break; }
+        foreach (var (id, sm) in _smothered.ToList())     // a give that ran out (or its creature gone) is forgotten, dead or alive
+        {
+            int left = sm.IsDestroyed ? 0 : sm.Locals.Ints.GetValueOrDefault(LocalNoAirUntil);
+            if (left > 0 && _world.Time < left) continue;
+            _smothered.Remove(id);
+            if (sm.Locals.Ints.Remove(LocalNoAirUntil)) sm.Locals.Touch(LocalNoAirUntil);
+        }
+        bool any = _smothered.Count > 0;
+        foreach (var a in _world.Areas) if (a.Locals.Ints.GetValueOrDefault(LocalNoAir) != 0 || WorldObjects.AreaZones.Marks(a, LocalNoAir)) { any = true; break; }
         if (!any && !_airless) return;
         _airless = any;
         int round = (int)(_world.Time / CreatureRules.SwimRoundSeconds);
         foreach (var c in _world.AllObjects.OfType<Creature>().ToList())
         {
             var ints = c.Locals.Ints;
-            if (c.IsDead || c.Area == null || c.Area.Locals.Ints.GetValueOrDefault(LocalNoAir) == 0 || !Breathes(c))
+            if (c.IsDead || c.Area == null || !NoAirHere(c) || !Breathes(c))
             {
                 if (ints.ContainsKey(LocalAirRound))
                     foreach (var name in new[] { LocalAirRound, LocalAirCount, CreatureRules.LocalDrowning }) ints.Remove(name);

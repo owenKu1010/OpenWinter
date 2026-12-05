@@ -74,6 +74,10 @@ public sealed partial class EffectSystem : IWorldSystem
         // 接口 307: no slipping into the Ethereal Plane out of a shell that reaches there.
         if (target is Creature shelled && leaves.Any(l => l.Type == Combat.CombatK.EffectEthereal)
             && Combat.ForkEncase.Has(shelled, Combat.ForkEncase.Ethereal)) return;
+        // 接口 118: a hostile effect aimed at a creature in a shell lands on the shell: damage goes through Absorb, the rest is lost.
+        if (target is Creature wrapped && effect.Creator != wrapped.Id && Combat.ForkEncase.Encased(wrapped) && Combat.ForkEncase.Hostile(_world, effect, wrapped))
+            leaves.RemoveAll(l => l.Type != k.Damage);
+        if (leaves.Count == 0) return;
         foreach (var level in leaves.Where(l => l.Type == NwRules.EffectNegativeLevel)) _world.System<Spells.SpellSystem>().AdjustNegativeLevel(level, target);
         // Every part of a link answers to the link (RemoveEffect with any of them removes them all).
         if (effect.IsLinked) foreach (var leaf in leaves) leaf.ScriptId = effect.ScriptId;
@@ -87,6 +91,7 @@ public sealed partial class EffectSystem : IWorldSystem
             foreach (var leaf in leaves)
             {
                 if (Refused(target, leaf)) continue;
+                Spells.ForkSpellHit.Applied(_world, effect, target);   // request 404
                 // A hit point change when dying applied as instant becomes a temporary effect that changes a dying
                 // player's hit points by one every |6 / change| seconds (nwmain bleedinst: -1 every
                 // 6 s, -2 every 3 s, -0.5 every 12 s, +2 every 3 s up to 1). Scripts see and remove it like any other.
@@ -118,6 +123,7 @@ public sealed partial class EffectSystem : IWorldSystem
         var instants = leaves.Where(l => IsInstantKind(k, l.Type)).ToList();
         var lasting = leaves.Where(l => !IsInstantKind(k, l.Type)).ToList();
         var landed = lasting.Where(l => !Refused(target, l)).ToList();
+        if (landed.Count > 0 || instants.Count > 0) Spells.ForkSpellHit.Applied(_world, effect, target);   // request 404
         // A link whose every real effect was resisted loses its visuals too.
         if (lasting.Any(l => !IsCosmetic(k, l)) && !landed.Any(l => !IsCosmetic(k, l))) landed.Clear();
         // Native never retains fire-and-forget or projectile visual rows, even when
@@ -1208,6 +1214,26 @@ public sealed partial class EffectSystem : IWorldSystem
     }
 
     /// <summary>
+    /// Request 424: a dispel limited to the spells that <paramref name="pick"/> accepts (the magical effects those spells left on the
+    /// target), made now: for each such spell d20 + <paramref name="level"/> against 11 + its caster level (+ OW_DISPEL_DC). Returns how many spells ended.
+    /// </summary>
+    public int DispelSpells(GameObject target, int level, Func<int, bool> pick)
+    {
+        var k = K;
+        var groups = target.Effects
+            .Where(x => !x.Hidden && x.SubType == k.Magical && x.SpellId >= 0 && x.DurationType != k.Instant && pick(x.SpellId))
+            .GroupBy(x => x.SpellId).ToList();
+        int harder = target.Locals.Ints.GetValueOrDefault(DispelDcLocal), ended = 0;
+        foreach (var g in groups)
+        {
+            if (Random.Shared.Next(1, 21) + level < 11 + g.Max(x => x.CasterLevel) + harder) continue;
+            RemoveLinks(target, g.ToList());
+            ended++;
+        }
+        return ended;
+    }
+
+    /// <summary>
     /// 接口 246: a master's local int; 1 when EffectSummonCreature is applied keeps the summons it already has (several at
     /// once: an extra elemental servant, a second planar champion, one animated plant per three levels). A script sets it
     /// just before applying the effect and clears it after; how many is the script's own count.
@@ -1278,10 +1304,11 @@ public sealed partial class EffectSystem : IWorldSystem
             Creature? c = adopted ?? early ?? Scripting.Functions.ObjectFunctions.Spawn(_world,
                 (int)ObjectType.Creature, resref, area, location.Position, location.FacingDegrees * MathF.PI / 180f) as Creature;
             if (c == null) return;
-            if (c != master) { c.Master = master.Id; c.AssociateType = summoned; c.Faction = master.Faction; }
+            if (c != master) { c.Master = master.Id; c.AssociateType = summoned; c.Faction = _world.Factions.FactionOf(master) ?? master.Faction; }
             if (!adoption && e.Ints[1] != 0) Notify("appear", c, new { animation = 1 });
             if (!adoption && c != master) CreatureRules.SummonedLine(_world, master);
             if (!adoption && c != master) ForkSummoning.Augment(_world, master, c, e.SpellId);
+            if (!adoption && c != master) ForkSummonBonus.Apply(_world, master, c, e.SpellId);      // fork_summon (request 380: E30, E46, E73)
             e.SummonedObject = c.Id;
         }
         // Adoption keeps the creature in place and ignores arrival delay/animation.

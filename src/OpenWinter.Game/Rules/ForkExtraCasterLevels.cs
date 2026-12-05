@@ -51,7 +51,7 @@ public static class ForkExtraCasterLevels
         if (shifted)
         {
             var classes = w.Resources.TwoDA("classes");
-            var divine = c.Classes.FirstOrDefault(k => k.Class != DragonRow && CreatureRules.IsSpellCaster(w, k.Class) && classes.GetInt(k.Class, "Arcane") == 0);
+            var divine = c.Classes.FirstOrDefault(k => k.Class != DragonRow && CreatureRules.IsSpellCaster(w, k.Class) && !Progression.ForkVariantEffects.IsArcane(w, c, k.Class));
             if (divine != null) return divine.Class;
         }
         if (CreatureRules.ClassLevel(c, NwRules.ClassSorcerer) <= 0 && CreatureRules.ClassLevel(c, DragonRow) > 0

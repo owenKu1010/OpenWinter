@@ -328,7 +328,12 @@ static partial class SocietyFunctions
         if (c.Obj(0) is not Creature master || c.ObjOrSelf(1) is not Creature hench || hench == master) return null;
         if (hench.IsPC || hench.Player?.IsDM == true) return null;
         if (hench.Master == master.Id && hench.AssociateType == AssociateService.Henchman) return null;
-        if (AssociateService.Count(c.World, master, AssociateService.Henchman) >= Service(c).MaxHenchmen) return null;
+        if (Rules.ForkLeadership.Applies(c.World, master)) { if (!Rules.ForkLeadership.Admit(c.World, master, hench)) return null; }   // request 434
+        else
+        {
+            if (AssociateService.Count(c.World, master, AssociateService.Henchman) >= Service(c).MaxHenchmen) return null;
+            Rules.ForkLeadership.Mark(hench, false);
+        }
         AssociateService.Add(c.World, master, hench, AssociateService.Henchman);
         return null;
     }

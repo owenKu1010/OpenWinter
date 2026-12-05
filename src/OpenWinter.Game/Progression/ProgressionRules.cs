@@ -249,7 +249,10 @@ public static partial class ProgressionRules
         int ability = NwRules.AbilityFromLabel(races.Get(Rules.ForkRaceOverlay.TraitRace(after), "SkillPointModifierAbility") is { Length: > 0 } a ? a : "INT");
         if (ability < 0) ability = NwRules.AbilityInt;
         int mod = CreatureRules.Modifier(CreatureRules.AbilityScore(w, after, ability, baseOnly: true) + SkinAbility(w, before ?? after, ability));
-        int pts = Math.Max(1, Classes(w).GetInt(cls, "SkillPointBase") + mod) + races.GetInt(Rules.ForkRaceOverlay.TraitRace(after), "ExtraSkillPointsPerLevel");
+        int basePoints = Classes(w).GetInt(cls, "SkillPointBase");
+        // request 416 (8): a variant of the class gives its own skill points a level (fork_variant SkillPoints)
+        if (ForkVariantEffects.SkillPointBase(w, after, cls, after.Classes.FirstOrDefault(k => k.Class == cls)?.Level ?? 0) is > 0 and var variantBase) basePoints = variantBase;
+        int pts = Math.Max(1, basePoints + mod) + races.GetInt(Rules.ForkRaceOverlay.TraitRace(after), "ExtraSkillPointsPerLevel");
         if (after.TotalLevel == 1) pts *= races.GetInt(after.Race, "FirstLevelSkillPointsMultiplier", 4);
         return Math.Max(0, pts);
     }
@@ -523,5 +526,7 @@ public static partial class ProgressionRules
     public static string RaceName(World w, int race) => Tlk(w, "racialtypes", race, "Name") is { Length: > 0 } n ? n : Races(w).Get(race, "Label");
     public static string FeatName(World w, int feat) => Tlk(w, "feat", feat, "FEAT") is { Length: > 0 } n ? n : FeatTable(w).Get(feat, "LABEL");
     public static string SkillName(World w, int skill) => Tlk(w, "skills", skill, "Name") is { Length: > 0 } n ? n : SkillTable(w).Get(skill, "Label");
-    public static string SpellName(World w, int spell) => Tlk(w, "spells", spell, "Name") is { Length: > 0 } n ? n : w.Resources.TwoDA("spells").Get(spell, "Label");
+    public static string SpellName(World w, int spell) =>
+        Rules.PrcKnownLearning.NameRef(w, spell) is var own and >= 0 && StripColors(w.Resources.TlkString(unchecked((uint)own))) is { Length: > 0 } fixedName ? fixedName
+        : Tlk(w, "spells", spell, "Name") is { Length: > 0 } n ? n : w.Resources.TwoDA("spells").Get(spell, "Label");
 }

@@ -255,10 +255,15 @@ public static partial class CreatureRules
                 foreach (var k in entry.GetList($"KnownList{lvl}"))
                     raisedClasses.FirstOrDefault(r => r.KnownSpells[lvl].Contains((int)k.GetInt("Spell")))?.KnownSpells[lvl].Remove((int)k.GetInt("Spell"));
         foreach (var k in c.Classes) k.CastAdvance = null;
+        // Invocations, utterances and mysteries of the level: out of the class's known spells (PRC8's own arrays: PrcKnownLearning.LevelLost).
+        if (entry.Has(PrcKnownLearning.LevelField))
+            PrcKnownLearning.LevelLost(w, c, cls, at + 1, entry.GetList(PrcKnownLearning.LevelField).Select(k => (int)k.GetInt("Spell")).ToList());
         if (entry.Has("OwSpSwapClass"))
             SpontaneousLearning.UndoSwap(c, (int)entry.GetInt("OwSpSwapClass"), (int)entry.GetInt("OwSpSwapLevel", -1),
                 (int)entry.GetInt("OwSpSwapForget", -1), (int)entry.GetInt("OwSpSwapLearn", -1));
+        ForkSpellLists.TakeBack(c, entry);
         history.RemoveAt(at);
+        Progression.ForkVariantEffects.SetLocals(w, c);   // fork_variant SetLocal: a variant the lost level carried ends (request 418)
         return true;
     }
 

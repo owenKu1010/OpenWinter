@@ -178,13 +178,19 @@ public static partial class SpellSlots
         int level = CreatureRules.SpellLevelFor(w, c, cc.Class, spell);
         if (spontaneous)
         {
-            if (level < 0 || !ConvertsInto(w, c, cc, spell)) return null;
+            int from = -1;
+            if (level < 0 || !ConvertsInto(w, c, cc, spell))
+            {
+                // fork_spont: a feat gives this class a conversion into the spell (a spell outside the class's list too)
+                level = ForkSpont.Level(w, c, cc, spell, out from);
+                if (level < 0) return null;
+            }
             int m = meta == MetaAny ? NwRules.MetaNone : meta;
             if (!AllowsMeta(w, spell, m)) return null;
             if (m != NwRules.MetaNone && !ForkMetaMagic.HasFeats(w, c, m)) return null;
             if (!MayQuickenSpontaneously(w, m)) return null;
             int slotLevel = level + CreatureRules.MetaMagicCost(w, c, m);
-            foreach (var (burntLevel, index) in Burnable(w, c, ci, slotLevel))
+            foreach (var (burntLevel, index) in Burnable(w, c, ci, slotLevel, from))
                 return new SpellSlot
                 {
                     Kind = SlotKind.Memorized, ClassIndex = ci, Class = cc.Class, SlotLevel = burntLevel, SlotIndex = index,
@@ -198,7 +204,7 @@ public static partial class SpellSlots
         if (domain)
         {
             if (domainLevel > 9) return null;
-            if (!ForkDomainSpells.Grants(w, cc.Domain1, cc.Domain2, domainLevel, spell)) return null;
+            if (!ForkDomainSpells.Grants(w, c, cc, domainLevel, spell)) return null;
             level = domainLevel;
         }
         if (level < 0) return null;
@@ -306,7 +312,7 @@ public static partial class SpellSlots
                 c.SpellSlotsLeft[(slot.ClassIndex, slot.SlotLevel)] = Math.Max(0, left - 1);
                 break;
             case SlotKind.Ability:
-                if (slot.Ability != null) { slot.Ability.Ready = false; Combat.ForkCompanion.BreathSpent(w, c); }
+                if (slot.Ability is { AtWill: false }) { slot.Ability.Ready = false; Combat.ForkCompanion.BreathSpent(w, c); }
                 break;
         }
     }

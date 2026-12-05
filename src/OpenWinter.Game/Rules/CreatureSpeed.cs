@@ -39,10 +39,12 @@ public static partial class CreatureRules
         if (world.System<Combat.ForkMountSystem>().MountOf(c) is { } mount && mount != c) return LandSpeedFeet(world, mount);
         int feet = (world.Pnp(PnpRule.RaceSpeed) ? RaceSpeedFeet(world, c) : (int)HumanSpeedFeet) + ForkFeatGifts.Land(world, c);
         if (c.Locals.Ints.GetValueOrDefault(IceSpeedLocal) is > 0 and var skates && ForkTerrain.Of(world, c) == Terrain.Frozen) feet += skates;
+        feet += ForkFeatTerrain.Speed(world, c);   // request 393
         int armour = ArmourBaseAC(world, c);
         bool byClass = world.Pnp(PnpRule.ClassSpeed);
-        if (byClass && armour < HeavyArmour && c.LoadStage < 2 && HasFeat(world, c, FeatBarbarianSpeed, ignoreUses: true)) feet += 10;
-        if (byClass && armour == 0 && c.LoadStage == 0 && HasFeat(world, c, FeatMonkSpeed, ignoreUses: true))
+        if (byClass && armour < HeavyArmour && c.LoadStage < 2 && HasFeat(world, c, FeatBarbarianSpeed, ignoreUses: true)
+            && !Progression.ForkVariants.ReplacesKind(world, c, NwRules.ClassBarbarian, "SPEED")) feet += 10;   // request 416 (6): a variant took the fast movement
+        if (byClass && armour == 0 && c.LoadStage == 0 && HasFeat(world, c, FeatMonkSpeed, ignoreUses: true) && !Progression.ForkVariants.ReplacesKind(world, c, NwRules.ClassMonk, "SPEED"))
             feet += Math.Min(60, ClassLevel(c, NwRules.ClassMonk) / 3 * 10) + ForkClassCounts.MonkSpeed(world, c);   // past the table: MONK_SPEED (request 251)
         if (armour < MediumArmour || !world.Pnp(PnpRule.ArmourSpeed) || !ArmourSlows(world, c, armour)) return feet;
         return (feet * 2 + 14) / 15 * 5;   // two thirds, up to the next 5: 30 becomes 20, 20 becomes 15

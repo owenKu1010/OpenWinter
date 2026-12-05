@@ -22,6 +22,25 @@ public static class ForkFeatTables
 
     static bool Has(World w, Creature c, int feat) => feat >= 0 && CreatureRules.HasFeat(w, c, feat, ignoreUses: true);
 
+    /// <summary>
+    /// fork_feat_hp.2da (Feat, PerLevel, Class; request 393, E82), tabletop rules only: hit points a feat gives for each level, of
+    /// the class named (a classes.2da row; blank = every level). Amounts of all the feats the creature has add up; Toughness's
+    /// fixed +3 is not this.
+    /// </summary>
+    public static int HitPointsPerLevel(World w, Creature c)
+    {
+        if (!Combat.ForkClassRules.Pnp(w)) return 0;
+        var t = w.Resources.TwoDA("fork_feat_hp");
+        int sum = 0;
+        for (int i = 0; i < t.RowCount; i++)
+        {
+            if (!Has(w, c, t.GetInt(i, "Feat", -1))) continue;
+            int cls = t.GetInt(i, "Class", -1);
+            sum += t.GetInt(i, "PerLevel", 0) * (cls >= 0 ? CreatureRules.ClassLevel(c, cls) : c.TotalLevel);
+        }
+        return sum;
+    }
+
     /// <summary>fork_featbonus.2da (Feat, Kind, Amount): flat bonuses of feats; different feats add up.</summary>
     public static int Bonus(World w, Creature c, string kind)
     {
@@ -91,7 +110,17 @@ public static class ForkFeatTables
     /// untyped bonus (the kobold rogue's +2 Search, the bard's +5 Knowledge). Skill is a skills.2da row or its Label; the amounts
     /// of all the feats the creature owns add up, and a skill the creature has no ranks to use stays unusable (the rank sum counts).
     /// </summary>
-    public static int SkillBonus(World w, Creature c, int skill)
+    public static int SkillBonus(World w, Creature c, int skill) => SkillBonus(w, c, skill, null, versusRows: false);
+
+    /// <summary>
+    /// Request 416 (5): the rows of fork_feat_skill that name an opponent in their Versus column (<c>Race:row</c>, <c>Appearance:row</c> or <c>Subtype:name</c>;
+    /// the opponent counts as that, as an animal companion's horse does), for a check made against <paramref name="versus"/> (Handle Animal against a horse).
+    /// Not in the plain rank. Zero when there is no opponent or it is not that kind.
+    /// </summary>
+    public static int SkillVersus(World w, Creature c, int skill, GameObject? versus) =>
+        versus is Creature && versus != c ? SkillBonus(w, c, skill, versus, versusRows: true) : 0;
+
+    static int SkillBonus(World w, Creature c, int skill, GameObject? versus, bool versusRows)
     {
         if (!Combat.ForkClassRules.Pnp(w)) return 0;
         var t = w.Resources.TwoDA("fork_feat_skill");
@@ -102,9 +131,28 @@ public static class ForkFeatTables
         {
             if (!c.Feats.Contains(t.GetInt(i, "Feat", -1))) continue;
             string which = t.Get(i, "Skill").Trim();
-            if (int.TryParse(which, out int row) ? row == skill : skills.Get(skill, "Label").Equals(which, StringComparison.OrdinalIgnoreCase)) sum += t.GetInt(i, "Amount");
+            if (!(int.TryParse(which, out int row) ? row == skill : skills.Get(skill, "Label").Equals(which, StringComparison.OrdinalIgnoreCase))) continue;
+            string against = t.Get(i, "Versus").Trim();
+            if ((against.Length > 0 && against != "****") != versusRows) continue;     // rows with an opponent count only against one
+            if (versusRows && !IsKind(w, versus as Creature, against)) continue;
+            if (t.Get(i, "Cond") is { Length: > 0 } cond && !ForkBonuses.Holds(w, c, cond)) continue;
+            sum += t.GetInt(i, "Amount");
         }
         return sum;
+    }
+
+    static bool IsKind(World w, Creature? other, string spec)
+    {
+        if (other == null) return false;
+        var p = spec.Split(':', 2, StringSplitOptions.TrimEntries);
+        if (p.Length != 2) return false;
+        return p[0].ToLowerInvariant() switch
+        {
+            "race" => int.TryParse(p[1], out int race) && other.CountsAsRace(race),
+            "appearance" => int.TryParse(p[1], out int look) && other.AppearanceType == look,
+            "subtype" => ForkRaceGaps.HasSubtype(w, other, p[1]),
+            _ => false,
+        };
     }
 
     /// <summary>
@@ -169,7 +217,7 @@ public static class ForkFeatTables
         var table = CreatureRules.ClassTable(w, cls, "SpellGainTable");
         int row = Math.Min(CreatureRules.CasterLevel(w, c, cls), table.RowCount) - 1;
         if (row < 0 || !int.TryParse(table.Get(row, $"SpellLevel{level}"), out _)) return false;
-        int ability = PrcCastingAbility.Required(w, cls);
+        int ability = PrcCastingAbility.Required(w, c, cls);
         return ability < 0 || CreatureRules.AbilityScore(w, c, ability) >= 10 + level;
     }
 

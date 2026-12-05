@@ -53,7 +53,9 @@ public sealed partial class ForkTurnBased : IWorldSystem
         foreach (var (c, _) in fighters) TurnEconomy.ResetForEncounter(c);
         _ruleStart = _world.RuleTime;
         HoldRules(true);
+        TellRolls();
         Raise(BeginScript, _area);
+        Poke();
         return true;
     }
 
@@ -66,7 +68,21 @@ public sealed partial class ForkTurnBased : IWorldSystem
         var combat = _world.System<CombatSystem>();
         _order.Join(c.Id, combat.InitiativeModifier(c), combat.Dice);
         TurnEconomy.ResetForEncounter(c);
+        TellRolls(c);
+        Poke();
         return true;
+    }
+
+    // A player sees the initiative of their own character as the original prints it (the line of the real-time rules is left out
+    // while turn-based combat is on, so that there is one number).
+    void TellRolls(Creature? only = null)
+    {
+        foreach (var e in _order!.Entries)
+            if (_world.Get<Creature>(e.Id) is { HasPlayer: true } c && (only == null || only == c))
+            {
+                int roll = e.Total - e.Modifier;
+                _world.Output?.SendFeedback(c, $"{c.DisplayName(_world.Resources.Talk)} : Initiative Roll : {e.Total} : ({roll} + {e.Modifier} = {e.Total})", FeedbackKind.Initiative);
+            }
     }
 
     /// <summary>Back to real time, whatever was going on (also the way out when anything goes wrong).</summary>
@@ -75,6 +91,7 @@ public sealed partial class ForkTurnBased : IWorldSystem
         if (_order == null) return;
         TurnOver();
         Raise(EndScript, _area);
+        Poke();
         foreach (var e in _order.Entries)
             if (_world.Get<Creature>(e.Id) is { } c) TurnEconomy.NewRound(c);
         _order = null;
@@ -166,6 +183,7 @@ public sealed partial class ForkTurnBased : IWorldSystem
         if (e == null || _world.Get<Creature>(e.Id) is not { } c) return null;
         e.Budget.Begin(FlagsOf(c), oneAction: _order!.SurpriseRound);
         Raise(TurnBeginScript, c.Id);
+        Poke();
         return c;
     }
 }

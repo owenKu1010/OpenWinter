@@ -1,0 +1,355 @@
+ID	書	職業	變體名	分類	Status	Label	DS原因	備註
+UA-01	UA	圣武士	专制圣武士(圣武士阵营变体)	TABLE	TODO		PaladinOfSlaughter	[原文:专制圣武士.txt] 破善斩/邪恶灵光/死亡之触/绝望圣光/引发疾病皆无机制；第六轮改走 fork_variant Gives＋feats.draft 
+UA-02	UA	圣武士	杀戮圣武士(圣武士阵营变体)	TABLE	DONE	PaladinOfSlaughter		[原文:杀戮圣武士.txt] 同UA-01；威吓取代表交涉可用SkillAdd/SkillDrop
+UA-03	UA	圣武士	自由圣武士(圣武士阵营变体)	TABLE	DONE	PaladinOfFreedom		[原文:自由圣武士.txt] 法术表可换；决心圣光(免疫胁迫+盟友+4)需新
+UA-04	UA	吟游诗人	吟游贤者	TABLE	TODO		fork_variant	[原文:吟游贤者.txt] 豁免表可改；施法属性改智力无机制；第六轮改走 fork_variant CastAbility
+UA-05	UA	吟游诗人	神圣吟游诗人	TABLE	TODO		fork_variant	[原文:神术诗人.txt] 奥术改神术、改感知施法无机制；第六轮改走 fork_variant GainTable/KnownTable/ReplaceSpel
+UA-06	UA	吟游诗人	野蛮吟游诗人	TABLE	TODO		fork_variant	[原文:野蛮诗人.txt] 文盲与法术表大量增删无机制；第六轮改走 fork_variant GainTable/KnownTable/ReplaceSpell
+UA-07	UA	吟游诗人	无名变体:自然吟游诗人	TABLE	DONE	NatureBard		 动物伙伴用 fork_variant.Companion 1:1（诗人数即有效德鲁伊等级）
+UA-08	UA	巡林客	城市巡林客	TABLE	TODO		fork_variant FoeStep/FoeBoost/FoeSkills	[原文:城市游侠.txt] 城市追踪专长、宿敌选组织无机制；第六轮改走 fork_variant FoeEvery/FoeTypes
+UA-09	UA	巡林客	位面巡林客	TABLE	TODO		fork_variant Companion/CompanionRow	[原文:巡林客变体.txt] 天界/炼狱伙伴版本无机制；第六轮改走 fork_variant CompanionList/CompanionRow
+UA-10	UA	巡林客	无名变体:巡林客(变形者)	TABLE	TODO		表不交付（占位或语义不符，不会恢复），效果改记 待补内容.tsv：fork_form	 荒野变形用 fork_form（小／中型动物），形态数据待补
+UA-11	UA	德鲁伊	德鲁伊复仇者	TABLE	TODO		fork_rage	[原文:德鲁伊变体.txt] 狂暴与健步如飞无机制；第六轮改走 fork_variant Gives＋feats.draft UsesPerDay
+UA-12	UA	德鲁伊	无名变体:猎手德鲁伊	TABLE	TODO		fork_variant FoeStep/FoeBoost/FoeSkills	[原文:无名变体.txt] 无甲AC加值、宿敌、奖励专长无机制；第六轮改走 fork_variant FoeEvery/FoeTypes
+UA-13	UA	德鲁伊	荒野形态变体:自然特征	TABLE	TODO		表不交付（占位或语义不符，不会恢复），效果改记 待补内容.tsv：fork_form	 自然特征是 5/8/11/15 多段可选特征系统，一行形态表达不了，退回 NEW；第六轮改走 fork_form
+UA-14	UA	野蛮人	图腾野蛮人:猿图腾	TABLE	TODO		fork_variant	[原文:野蛮人变体.txt] 攀爬速度无机制；第六轮改走 fork_variant PickTable/PickGroup/PickCount
+UA-15	UA	野蛮人	图腾野蛮人:熊图腾	NEW	TODO-新機制		fork_variant	槽无对应专长，取代不会移掉原特性（快速移动／陷阱感知／直觉闪避是引擎内建，cls_feat_barb.2da 无对应 FeatIndex）；退回 NEW。 [原
+UA-16	UA	野蛮人	图腾野蛮人:野猪图腾	TABLE	DONE	BoarTotemRage		[原文:野蛮人变体.txt] 死硬、狂暴轮数、DR加值无机制；第六轮改走 fork_reduction
+UA-17	UA	野蛮人	图腾野蛮人:龙图腾	TABLE	TODO		fork_variant	[原文:野蛮人变体.txt] 只對麻痺/睡眠的強韌 +2：條件性加值，fork_featbonus 無條件欄 → NEW；第六轮改走 fork_onhit
+UA-18	UA	野蛮人	图腾野蛮人:鹰图腾	NEW	TODO-新機制		fork_variant	槽无对应专长，取代不会移掉原特性（快速移动／陷阱感知／直觉闪避是引擎内建，cls_feat_barb.2da 无对应 FeatIndex）；退回 NEW。 [原
+UA-19	UA	野蛮人	图腾野蛮人:马图腾	NEW	TODO-新機制		fork_variant	槽无对应专长，取代不会移掉原特性（快速移动／陷阱感知／直觉闪避是引擎内建，cls_feat_barb.2da 无对应 FeatIndex）；退回 NEW。 [原
+UA-20	UA	野蛮人	图腾野蛮人:美洲虎图腾	SKIP	SKIP		分类表标 SKIP	[原文:野蛮人变体.txt] 原文「获得即标准野蛮人特性」，无替代内容
+UA-21	UA	野蛮人	图腾野蛮人:狮图腾	NEW	TODO-新機制		fork_variant	槽无对应专长，取代不会移掉原特性（快速移动／陷阱感知／直觉闪避是引擎内建，cls_feat_barb.2da 无对应 FeatIndex）；退回 NEW。 [原
+UA-22	UA	野蛮人	图腾野蛮人:巨蛇图腾	TABLE	TODO		fork_variant	槽无对应专长，取代不会移掉原特性（快速移动／陷阱感知／直觉闪避是引擎内建，cls_feat_barb.2da 无对应 FeatIndex）；退回 NEW。 [原
+UA-23	UA	野蛮人	图腾野蛮人:狼图腾	NEW	TODO-新機制		fork_variant	槽无对应专长，取代不会移掉原特性（快速移动／陷阱感知／直觉闪避是引擎内建，cls_feat_barb.2da 无对应 FeatIndex）；退回 NEW。 [原
+UA-24	UA	野蛮人	狂暴变体:旋风狂暴	TABLE	TODO		fork_rage	[原文:狂暴变体：旋风狂暴.txt] 旋风狂暴的额外攻击与AC闪避无机制；第六轮改走 fork_rage
+UA-25	UA	野蛮人	无名变体:猎人野蛮人	TABLE	TODO		fork_rage	[原文:无名变体.txt] 宿敌与箭术风格线无机制；第六轮改走 fork_variant FoeEvery/FoeTypes
+UA-26	UA	战士	暴徒	TABLE	TODO		fork_variant	[原文:战士变体.txt] 技能點 4+智力、輕甲用 PROF；社會技能用 SkillAdd/SkillDrop。城市追蹤專長：PRC8 feat.2da 查無
+UA-27	UA	战士	无名变体:偷袭战士	TABLE	TODO		fork_sneak	[原文:无名变体.txt] 偷袭无机制(非专长)；第六轮改走 fork_sneak
+UA-28	UA	术士	战斗术士	TABLE	TODO		fork_variant	[原文:术士变体.txt] 逐級 BAB 替換（術士 1/2→3/4）Bab 欄表達不了（只加固定增減）→ NEW；HD d8、輕甲擅長另可做；第六轮改走 fo
+UA-29	UA	术士/法师	无名变体:动物伙伴术士法师	TABLE	TODO		fork_variant Companion/CompanionRow	[原文:无名变体.txt] 动物伙伴用Companion栏，有效等级减半
+UA-30	UA	武僧	战斗方式:蛇击流	NEW	TODO-新機制		fork_variant	待确认 PnP 武僧奖励专长表（基底武僧 1/2/6 级是固定专长 震慑拳39／拨挡飞箭8／精通击倒17，不是可选奖励专长槽）；战斗方式不写草稿，退回 NEW。
+UA-31	UA	武僧	战斗方式:无极流	NEW	TODO-新機制		fork_variant	待确认 PnP 武僧奖励专长表（基底武僧 1/2/6 级是固定专长 震慑拳39／拨挡飞箭8／精通击倒17，不是可选奖励专长槽）；战斗方式不写草稿，退回 NEW。
+UA-32	UA	武僧	战斗方式:拳脚流	NEW	TODO-新機制		fork_variant	待确认 PnP 武僧奖励专长表（基底武僧 1/2/6 级是固定专长 震慑拳39／拨挡飞箭8／精通击倒17，不是可选奖励专长槽）；战斗方式不写草稿，退回 NEW。
+UA-33	UA	武僧	战斗方式:隐目流	NEW	TODO-新機制		fork_variant	待确认 PnP 武僧奖励专长表（基底武僧 1/2/6 级是固定专长 震慑拳39／拨挡飞箭8／精通击倒17，不是可选奖励专长槽）；战斗方式不写草稿，退回 NEW。
+UA-34	UA	武僧	战斗方式:灭击流	NEW	TODO-新機制		fork_variant	待确认 PnP 武僧奖励专长表（基底武僧 1/2/6 级是固定专长 震慑拳39／拨挡飞箭8／精通击倒17，不是可选奖励专长槽）；战斗方式不写草稿，退回 NEW。
+UA-35	UA	武僧	战斗方式:被动流	NEW	TODO-新機制		fork_variant	待确认 PnP 武僧奖励专长表（基底武僧 1/2/6 级是固定专长 震慑拳39／拨挡飞箭8／精通击倒17，不是可选奖励专长槽）；战斗方式不写草稿，退回 NEW。
+UA-36	UA	武僧	战斗方式:睡虎流	NEW	TODO-新機制		fork_variant	待确认 PnP 武僧奖励专长表（基底武僧 1/2/6 级是固定专长 震慑拳39／拨挡飞箭8／精通击倒17，不是可选奖励专长槽）；战斗方式不写草稿，退回 NEW。
+UA-37	UA	武僧	战斗方式:永恒流	NEW	TODO-新機制		fork_variant	待确认 PnP 武僧奖励专长表（基底武僧 1/2/6 级是固定专长 震慑拳39／拨挡飞箭8／精通击倒17，不是可选奖励专长槽）；战斗方式不写草稿，退回 NEW。
+UA-38	UA	武僧	无名变体:耐打武僧	TABLE	TODO		fork_reduction	[原文:无名变体.txt] 伤害减免无机制；第六轮改走 fork_reduction
+UA-39	UA	游荡者	荒野游荡者	NEW	TODO-新機制		fork_variant	[原文:游荡者变体.txt] 技能表可做；特殊能力选单新增穿林/伪装/躲藏目光需新
+UA-40	UA	游荡者	无名变体:正面游荡者	TABLE	TODO		fork_sneak	[原文:无名变体.txt] 以战士奖励专长表取代偷袭需整表替换，无机制；第六轮改走 fork_variant PickTable/PickGroup/PickC
+UA-41	UA	法师	领域法师	TABLE	TODO		fork_domfeat	[原文:法师变体.txt] 领域法术位/自动入书法术/CL+1皆无机制；第六轮改走 fork_variant KnownTable
+UA-42	UA	法师	无名变体:战士化法师	TABLE	TODO		fork_variant	[原文:无名变体.txt] 奖励专长清单整表替换无机制；第六轮改走 fork_variant PickTable/PickGroup/PickCount
+UA-43	UA	法师(防护师)	专精变体:抵抗能量	TABLE	DONE	AbjurerEnergyWard		[原文:法师专精变体.txt] 能量抗力加值无机制；第六轮改走 fork_variant Gives＋feats.draft UsesPerDay
+UA-44	UA	法师(防护师)	专精变体:保护灵光	TABLE	TODO		fork_variant	[原文:法师专精变体.txt] AC偏斜/豁免加值=智力无机制；第六轮改走 fork_variant Gives＋feats.draft UsesPerDay
+UA-45	UA	法师(防护师)	专精变体:自发解除	TABLE	TODO		fork_variant	[原文:法师专精变体.txt] 自发施放解除魔法无机制；第六轮改走 fork_spont
+UA-46	UA	法师(咒法师)	专精变体:迅速召唤	TABLE	TODO		fork_variant	[原文:法师专精变体.txt] 施法时间改为标准动作无机制；第六轮改走 fork_summon
+UA-47	UA	法师(咒法师)	专精变体:进阶召唤	TABLE	TODO		fork_summon	[原文:法师专精变体.txt] 奖励专长清单替换与召唤加值无机制；第六轮改走 fork_summon
+UA-48	UA	法师(咒法师)	专精变体:自发召唤	TABLE	TODO		fork_summon	[原文:法师专精变体.txt] 自发召唤(弃法换召唤)无机制；第六轮改走 fork_summon
+UA-49	UA	法师(预言师)	专精变体:提升警觉	TABLE	TODO		fork_variant	[原文:法师专精变体.txt] 鉴定术10分钟、预言DC+1无机制；第六轮改走 fork_spellaction
+UA-50	UA	法师(预言师)	专精变体:奖励专长列表	TABLE	TODO		fork_variant	[原文:法师专精变体.txt] 奖励专长清单整表替换无机制；第六轮改走 fork_variant PickTable/PickGroup/PickCount
+UA-51	UA	法师(预言师)	专精变体:预知	TABLE	DONE	DivinerForeknowledge		[原文:法师专精变体.txt] 洞察加值=智力、每日次数无机制；第六轮改走 fork_variant Gives＋feats.draft UsesPerDay
+UA-52	UA	法师(惑控师)	专精变体:部属	TABLE	TODO		fork_variant	[原文:法师专精变体.txt] 部属(领导力)无机制；第六轮改走 fork_familiar/CompanionList
+UA-53	UA	法师(惑控师)	专精变体:社交娴熟	TABLE	TODO		fork_variant	[原文:法师专精变体.txt] 本职技能可做；5/10/15/20选一项+2需选择机制；第六轮改走 fork_variant PickTable/PickCou
+UA-54	UA	法师(惑控师)	专精变体:持久惑控	TABLE	DONE	EnchanterLastingCharm		[原文:法师专精变体.txt] 法术延时效果无机制；第六轮改走 fork_variant Gives＋feats.draft UsesPerDay
+UA-55	UA	法师(塑能师)	专精变体:偏好能量	NEW	TODO-新機制		fork_variant	J 判定用 fork_magic／fork_class_magic，但 FORK_API.md 沒有這兩張表（只有 fork_spell_type，是法術類型）
+UA-56	UA	法师(塑能师)	专精变体:能量转化	TABLE	DONE	EvokerEnergySubstitution		[原文:法师专精变体.txt] 施法前换能量类别无机制；第六轮改走 fork_variant Gives＋feats.draft UsesPerDay
+UA-57	UA	法师(塑能师)	专精变体:克服抗力	TABLE	DONE	EvokerOvercomeResistance		[原文:法师专精变体.txt] 忽视能量抗力无机制；第六轮改走 fork_variant Gives＋feats.draft UsesPerDay
+UA-58	UA	法师(幻术师)	专精变体:连环质疑	TABLE	TODO		fork_variant	[原文:法师专精变体.txt] 幻术识破规则改动无机制；第六轮改走 fork_magic（识破规则）
+UA-59	UA	法师(幻术师)	专精变体:阴影塑造者	TABLE	TODO		fork_variant	[原文:法师专精变体.txt] 躲藏加智力、视线躲藏无机制；第六轮改走 fork_skillsub（潜行）
+UA-60	UA	法师(幻术师)	专精变体:幻术掌控	TABLE	TODO		fork_variant	[原文:法师专精变体.txt] 自动加幻术入书无机制；第六轮改走 fork_variant KnownTable
+UA-61	UA	法师(死灵师)	专精变体:骷髅仆从	TABLE	TODO		fork_summon	[原文:法师专精变体.txt] 骷髅仆从(自订召唤物)无机制；第六轮改走 fork_summon（自订仆从）
+UA-62	UA	法师(死灵师)	专精变体:亡灵转化	TABLE	TODO		表不交付（占位或语义不符，不会恢复），效果改记 待补内容.tsv：fork_form	 死灵师不死登神是分等级抗性，属被动表，非形态；第六轮改走 fork_form
+UA-63	UA	法师(死灵师)	专精变体:增强亡灵	TABLE	TODO		fork_variant	[原文:法师专精变体.txt] 增强所造不死无机制；第六轮改走 fork_summon（ForUndead）
+UA-64	UA	法师(变化师)	专精变体:提升属性	TABLE	TODO		条件性效果写不了	[原文:法师专精变体.txt] 每日属性+2无机制；第六轮改走 fork_variant Gives＋feats.draft UsesPerDay
+UA-65	UA	法师(变化师)	专精变体:万用法术	TABLE	TODO		fork_variant	[原文:法师专精变体.txt] 法术视为变化系无机制；第六轮改走 fork_spellschool
+UA-66	UA	法师(变化师)	专精变体:转换记忆	TABLE	DONE	TransmuterSpellSwap		[原文:法师专精变体.txt] 换准备法术无机制；第六轮改走 fork_variant Gives＋feats.draft UsesPerDay
+UA-67	UA	牧师	修道牧师	TABLE	DONE	MonasticCleric		[原文:牧师变体.txt] 逐級 BAB 替換（牧師 3/4→1/2）表達不了 → NEW；HD d6、技能點 6 另可做
+UA-68	UA	牧师	无名变体:战斗牧师	SLOT	DONE	ClericWarrior		[原文:无名变体.txt] 破邪斩与勇气灵光无机制
+UA-69	UA	牧师	自发神术施法者(牧师)	TABLE	DONE	SpontDivCleric		[原文:自发神术变体.txt] 已知制施法：KnownTable 指向 cls_spkn_spontdiv.draft.2da（照原書表2-2 逐級抄，20 級
+UA-70	UA	德鲁伊	自发神术施法者(德鲁伊)	TABLE	DONE	SpontDivDruid		[原文:自发神术变体.txt] 已知制施法：KnownTable 指向 cls_spkn_spontdiv.draft.2da（照原書表2-2 逐級抄，20 級
+UA-71	UA	牧师	房规:自发领域施法(UA边栏)	SKIP	SKIP		分类表标 SKIP	[原文:自发神术变体.txt] UA边栏房规选项(A/B二选一)，非单一特性
+UA-72	UA	巡林客	宿敌变体:偏好自然环境	TABLE	TODO		fork_variant FoeStep/FoeBoost/FoeSkills	[原文:宿敌变体：偏好自然环境.txt] 以自然环境取代宿敌需新机制；第六轮改走 fork_variant FoeEvery/FoeTypes
+UA-73	UA	圣武士	进阶圣武士(整职业替代)	TABLE	TODO		fork_variant	[原文:进阶圣武士.txt] 整職業替代，要 classes.2da 新增一行與專屬 cls 表；第六轮改走 fork_aura
+UA-74	UA	巡林客	进阶巡林客(整职业替代)	TABLE	TODO		fork_variant	[原文:进阶巡林客.txt] 整職業替代，要 classes.2da 新增一行與專屬 cls 表；第六轮改走 fork_variant FoeEvery/Foe
+UA-75	UA	吟游诗人	进阶诗人(整职业替代)	NEW	TODO-新機制		fork_variant	[原文:进阶诗人.txt] 整職業替代，要 classes.2da 新增一行與專屬 cls 表
+UA-76	UA	专家	泛用职业:专家	TABLE	TODO		fork_variant	[原文:专家.txt] 整職業替代，要 classes.2da 新增一行與專屬 cls 表；第六轮改走 fork_variant PickTable/PickG
+UA-77	UA	施法者	泛用职业:施法者	TABLE	TODO		fork_variant	[原文:施法者.txt] 整職業替代，要 classes.2da 新增一行與專屬 cls 表；第六轮改走 fork_variant PickTable/Pick
+UA-78	UA	武者	泛用职业:武者	TABLE	TODO		fork_variant	[原文:武者.txt] 整職業替代，要 classes.2da 新增一行與專屬 cls 表；第六轮改走 fork_variant PickTable/PickG
+UA-79	UA	泛用职业(通用)	泛用职业奖励专长选项(12项职业能力)	TABLE	TODO		原文缺	[無原文] 整職業替代，要 classes.2da 新增一行與專屬 cls 表；第六轮改走 fork_sneak
+UA-80	UA	圣武士	无名变体:猎手圣武士	TABLE	TODO		fork_variant FoeStep/FoeBoost/FoeSkills	[原文:无名变体.txt] 宿敌(限类型)无机制；第六轮改走 fork_variant FoeEvery/FoeTypes
+PHB2-01	PHB2	吟游诗人	百变花招	TABLE	TODO		fork_variant	[原文:吟游诗人.txt] 以半等级代替技能级无机制；第六轮改走 fork_skillsub
+PHB2-02	PHB2	圣武士	冲锋痛击	NEW	TODO-新機制		fork_variant	[原文:圣武士.txt] 冲锋破邪斩加伤无机制
+PHB2-03	PHB2	巡林客	扰乱攻击	TABLE	TODO		fork_variant Companion/CompanionRow	 夹击判定是战斗规则改写，非数据；第六轮改走 fork_familiar.Who＝BOTH
+PHB2-04	PHB2	德鲁伊	自发回春	TABLE	TODO		fork_variant	[原文:德鲁伊.txt] 快速恢复无机制；第六轮改走 fork_aura
+PHB2-05	PHB2	德鲁伊	自然化身	TABLE	TODO		表不交付（占位或语义不符，不会恢复），效果改记 待补内容.tsv：fork_form	 Shapeshift 是 5 个形态线，先写形态表，逐线数据待补
+PHB2-06	PHB2	野蛮人	狂战士之力	TABLE	DONE	BerserkerStrength		[原文:野蛮人.txt] 低血量自动狂暴无机制；第六轮改走 fork_reduction
+PHB2-07	PHB2	战士	躲闪攻击	NEW	TODO-新機制		fork_variant	[原文:战士.txt] 全回合单次攻击+躲闪AC无机制
+PHB2-08	PHB2	战士	反击	NEW	TODO-新機制		fork_variant	[原文:法律与刑法.txt] 反击无机制
+PHB2-09	PHB2	战士	会心一击	NEW	TODO-新機制		fork_variant	[原文:战士.txt] 双倍伤害无机制
+PHB2-10	PHB2	元戎	底力爆发	TABLE	TODO		fork_variant	[原文:元戎.txt] 临时生命无机制；第六轮改走 fork_variant Gives＋feats.draft UsesPerDay
+PHB2-11	PHB2	战法师	学无定式	TABLE	TODO		fork_variant	[原文:战法师.txt] 跨表加已知法术无机制；第六轮改走 fork_spelllist.Known＝1
+PHB2-12	PHB2	心灵武士	灵域武士	SYS	SYS		系统（魂能灵能）	[原文:扩展职业.txt] 灵域取代奖励专长属灵能系统
+PHB2-13	PHB2	心灵武士	魂铸武器	SYS	SYS		系统（魂能灵能）	[原文:扩展职业.txt] 魂铸武器属灵能系统
+PHB2-14	PHB2	斥候	地城专家	TABLE	TODO		fork_variant	[原文:斥候.txt] 攀爬速度与贴墙AC无机制；第六轮改走 fork_feat_gift
+PHB2-15	PHB2	术士	超魔专家	TABLE	DONE	MetamagicSpecialist		[原文:术士.txt] 超魔不增时间无机制；第六轮改走 fork_variant Gives＋feats.draft UsesPerDay
+PHB2-16	PHB2	武僧	乾坤一击	NEW	TODO-新機制		fork_variant	[原文:武僧.txt] 双倍伤害与DC+2无机制
+PHB2-17	PHB2	法师	直觉魔法	TABLE	DONE	IntuitiveMagic		[原文:法师.txt] 8种类法术能力无机制；第六轮改走 fork_variant Gives＋feats.draft UsesPerDay
+PHB2-18	PHB2	游荡剑客	剑刃之盾	TABLE	TODO		fork_variant	[原文:游荡剑客.txt] AC盾牌加值需加值表(未定义)；第六轮改走 fork_natac（Cond）
+PHB2-19	PHB2	游荡者	扰乱攻击	TABLE	TODO		fork_variant	[原文:快速创建人物.txt] AC-5减益无机制；第六轮改走 fork_resist
+PHB2-20	PHB2	牧师	自发领域法术	TABLE	TODO		fork_domfeat	[原文:牧师.txt] 领域法术互换无机制；第六轮改走 fork_feat_gift（Regen）
+PHB2-21	PHB2	邪术师	炼狱火环	TABLE	TODO		fork_variant	[原文:邪术师.txt] 火焰反伤光环无机制；第六轮改走 fork_variant Gives＋feats.draft UsesPerDay
+PHB2-22	PHB2	魔剑客	黑暗伙伴	TABLE	TODO		fork_variant Companion/CompanionRow	[原文:魔剑客.txt] 幻影伙伴无机制；第六轮改走 fork_variant CompanionList/CompanionRow
+PHB2-23	PHB2	天佑者	神之惠	TABLE	TODO		fork_variant	 临时生命分享要给盟友上效果，属脚本；第六轮改走 fork_familiar.Who＝BOTH
+DS-01	DScape	野蛮人	陷阱杀手	NEW	TODO-新機制		fork_variant	[原文:基础职业变体.txt] 寻找陷阱与近战解除无机制
+DS-02	DScape	吟游诗人	学识之歌	TABLE	DONE	LoreSong		[原文:基础职业变体.txt] 洞察加值无机制；第六轮改走 fork_variant Gives＋feats.draft UsesPerDay
+DS-03	DScape	吟游诗人	拟声歌曲	TABLE	TODO		fork_variant	破咒曲是 BardSongs(257) 的内建选项，无独立 FeatIndex，槽无从对应，退回 NEW；第六轮改走 fork_aura
+DS-04	DScape	牧师	神圣复苏	TABLE	TODO		fork_domfeat	[原文:基础职业变体.txt] 牺牲法术位自发施放无机制；第六轮改走 fork_variant GainTable/KnownTable/ReplaceSpel
+DS-05	DScape	德鲁伊	地底行者	TABLE	TODO		fork_variant	[原文:基础职业变体.txt] 只對異怪法術能力的豁免 +4：條件性加值 → NEW；第六轮改走 fork_feat_gift（地形）
+DS-06	DScape	战士	地城横行者	NEW	TODO-新機制		fork_variant	[原文:基础职业变体.txt] 对陷阱AC/破门加值无机制
+DS-07	DScape	武僧	旱地拔葱	NEW	TODO-新機制		fork_variant	[原文:基础职业变体.txt] 立定跳远规则无机制
+DS-08	DScape	武僧	飞檐走壁	TABLE	TODO		fork_variant	[原文:基础职业变体.txt] 垂直跑动无机制；第六轮改走 fork_feat_gift
+DS-09	DScape	圣武士	圣魂	TABLE	TODO		fork_summon	[原文:基础职业变体.txt] 召唤魂(4种)无机制；第六轮改走 fork_variant Gives＋feats.draft UsesPerDay
+DS-10	DScape	巡林客	陷阱专家	NEW	TODO-新機制		fork_variant	[原文:基础职业变体.txt] 寻找陷阱与解除魔法陷阱无机制
+DS-11	DScape	游荡者	巧指	NEW	TODO-新機制		fork_variant	[原文:基础职业变体.txt] 解除装置耗时改动无机制
+DS-12	DScape	游荡者	穿透攻击	TABLE	DONE	PenetratingAttack		[原文:基础职业变体.txt] 偷袭可作用于免疫者无机制；第六轮改走 fork_resist
+DS-13	DScape	术士	法术护盾	TABLE	TODO		fork_variant	[原文:基础职业变体.txt] 吸收伤害护盾无机制；第六轮改走 fork_variant GainTable/KnownTable/ReplaceSpells
+DS-14	DScape	法师	日月法师	TABLE	TODO		fork_variant	[原文:基础职业变体.txt] 日月双法术位无机制；第六轮改走 fork_spellpick
+SAN-01	Sand	野蛮人	废土陷阱感知	NEW	TODO-新機制		fork_variant	[原文:野蛮人.txt] 陷阱感知用于自然灾害需灾害系统
+SAN-02	Sand	野蛮人	额外专长(废土)	TABLE	TODO		fork_variant	[原文:废土矮人.txt] 5级给可选专长清单需选择机制；第六轮改走 fork_rage
+SAN-03	Sand	野蛮人	废土伤害减免	TABLE	TODO		fork_rage	[原文:野蛮人.txt] 对废土生物DR无机制；第六轮改走 fork_variant Gives＋feats.draft UsesPerDay
+SAN-04	Sand	德鲁伊	沙行者(废土)	TABLE	DONE	DruidSandwalker		 沙行者／高温耐力改由新建专长 28553／28554 承接，槽用 cls_feat 实测行号
+SAN-05	Sand	德鲁伊	高温耐力(废土)	TABLE	DONE	DruidHeatEndurance		 沙行者／高温耐力改由新建专长 28553／28554 承接，槽用 cls_feat 实测行号
+SAN-06	Sand	德鲁伊	自然变身(废土害虫)	TABLE	TODO		表不交付（占位或语义不符，不会恢复），效果改记 待补内容.tsv：fork_form	[原文:德鲁伊.txt] 废土害虫形态无机制；第六轮改走 fork_variant Gives＋feats.draft UsesPerDay
+SAN-07	Sand	德鲁伊	废土动物伙伴表	TABLE	TODO		fork_variant Companion/CompanionRow	 伙伴选单属于 fork_variant.CompanionList（FORK_API 未实作），退回 NEW；第六轮改走 fork_variant Compa
+SAN-08	Sand	巡林客	高温耐力(废土)	TABLE	DONE	RangerHeatEndurance		 沙行者／高温耐力改由新建专长 28553／28554 承接，槽用 cls_feat 实测行号
+SAN-09	Sand	巡林客	沙行者(废土)	TABLE	DONE	RangerSandwalker		 沙行者／高温耐力改由新建专长 28553／28554 承接，槽用 cls_feat 实测行号
+SAN-10	Sand	巡林客	废土猎人	TABLE	TODO		fork_variant FoeStep/FoeBoost/FoeSkills	[原文:巡林客.txt] 废土原生宿敌的DR与豁免加值无机制；第六轮改走 fork_reduction
+SAN-11	Sand	圣武士	废土特殊坐骑选单	TABLE	TODO		fork_variant	[原文:圣骑士.txt] 特殊坐骑选单替换（原書：可選雙門齒獸或戰爭駱駝作特殊坐騎）；第六轮改走 fork_variant CompanionRow
+SAN-12	Sand	术士/法师	废土魔宠选单	TABLE	DONE	WastelandFamiliar		[無原文] 魔寵使主人意志 +2：條件性（有魔寵在場）→ NEW；第六轮改走 fork_familiar
+CITY-01	City	德鲁伊	城市化身	TABLE	TODO		表不交付（占位或语义不符，不会恢复），效果改记 待补内容.tsv：fork_form	[原文:职业替代能力.txt] 昆虫/群集形态无机制；第六轮改走 fork_form
+CITY-02	City	德鲁伊	城市之魂	TABLE	TODO		表不交付（占位或语义不符，不会恢复），效果改记 待补内容.tsv：fork_form	[原文:职业替代能力.txt] 活化物品形态无机制；第六轮改走 fork_variant Gives＋feats.draft UsesPerDay
+CITY-03	City	德鲁伊/巡林客	拥挤穿梭	NEW	TODO-新機制		fork_variant	[原文:职业替代能力.txt] 拥挤地形移动规则无机制
+CITY-04	City	野蛮人	凶暴	TABLE	TODO		fork_rage	[原文:不同的城区.txt] 凶暴(力敏加值/远程-2)无机制；第六轮改走 fork_variant Gives＋feats.draft UsesPerDay
+CITY-05	City	德鲁伊/斥候	低调立场	TABLE	TODO		fork_variant	[原文:职业替代能力.txt] 城市藏身规则无机制；第六轮改走 fork_skillsub（潜行）
+CITY-06	City	巡林客/斥候	潜伏者	TABLE	TODO		fork_variant	[原文:职业替代能力.txt] 移动躲藏减值改动无机制；第六轮改走 fork_skillsub（潜行）
+CITY-07	City	德鲁伊	刚硬体力	NEW	TODO-新機制		fork_variant	[原文:职业替代能力.txt] 只對疾病的強韌 +2：條件性加值 → NEW；健胃專長另計
+CITY-08	City	斥候	反击	TABLE	TODO		fork_variant	[原文:职业替代能力.txt] 反击伤害与AC表现加值无机制；第六轮改走 fork_precision
+CITY-09	City	巡林客	敌对组织	TABLE	TODO		fork_variant FoeStep/FoeBoost/FoeSkills	[原文:职业替代能力.txt] 宿敌选组织无机制；第六轮改走 fork_variant FoeEvery/FoeTypes
+CITY-10	City	野蛮人	顶上居民	TABLE	TODO		fork_variant	[原文:职业替代能力.txt] 顶上步行者专长无(unsure)；第六轮改走 fork_variant PickTable/PickFree
+CITY-11	City	任意有可替换技能的职业	在地的城市居民	TABLE	TODO		fork_variant	[原文:职业替代能力.txt] 本职技能四换四，SkillAdd/SkillDrop可做
+CITY-12	City	圣武士	坚守	TABLE	TODO		fork_variant	[原文:职业替代能力.txt] 神恩加值分享无机制；第六轮改走 fork_variant Gives＋feats.draft UsesPerDay
+CITY-13	City	野蛮人	街头战士	TABLE	TODO		fork_reduction	 冲锋系列规则改写，非数据；第六轮改走 fork_familiar.Who＝BOTH
+CITY-14	City	德鲁伊/巡林客	城市伙伴	TABLE	TODO		fork_variant Companion/CompanionRow	 更小更聪明的类魔宠伙伴需要蓝图与规则，非数据；第六轮改走 fork_variant CompanionList/CompanionRow
+CITY-15	City	德鲁伊	城市感知	TABLE	TODO		fork_variant	[原文:职业替代能力.txt] 需新增技能：知识(地方)、察言观色 均不在 skills.2da（原书已核：+2）
+CITY-16	City	巡林客	城市追踪者	NEW	TODO-新機制		fork_variant	 cls_feat_rang.2da 无 Track 行（巡林客追踪未见固定 FeatIndex），槽无从对应，退回 NEW
+CITY-17	City	德鲁伊/巡林客/灵魂巫医	城市之声	TABLE	TODO		条件性效果写不了	[原文:职业替代能力.txt] 跨语言沟通检定无机制；第六轮改走 fork_feat_lang
+STORM-01	Storm	野蛮人	快速移动(水生)	TABLE	TODO		fork_variant	[原文:海战规则.txt] 速度加值改用于游泳需新；第六轮改走 fork_feat_gift
+STORM-02	Storm	武僧	快速移动(水生)	TABLE	TODO		fork_variant	[原文:海战规则.txt] 同上；第六轮改走 fork_feat_gift（Swim）
+STORM-03	Storm	斥候	快速移动(水生)	TABLE	TODO		fork_variant	[原文:海战规则.txt] 同上；第六轮改走 fork_feat_gift（Swim）
+STORM-04	Storm	德鲁伊	穿林(水域)	NEW	TODO-新機制		fork_variant	[原文:变体.txt] 穿林改用于困难水域需新
+STORM-05	Storm	巡林客	穿林(水域)	NEW	TODO-新機制		fork_variant	[原文:变体.txt] 同上
+STORM-06	Storm	武僧	水上漂	TABLE	TODO		fork_variant	[原文:水中危险.txt] 水面行走无机制；第六轮改走 fork_feat_gift
+STORM-07	Storm	圣武士	特殊坐骑(水生)	TABLE	TODO		fork_variant	[原文:变体.txt] 坐骑选单替换(海马/海豚)；第六轮改走 fork_variant CompanionRow
+STORM-08	Storm	德鲁伊	水生动物伙伴表	TABLE	TODO		fork_variant Companion/CompanionRow	 水生伙伴选单同 CompanionList，未实作，退回 NEW；第六轮改走 fork_variant CompanionList/CompanionRow
+STORM-09	Storm	术士/法师	水生魔宠	TABLE	DONE	AquaticFamiliar		[原文:变体.txt] 魔宠选单替换；第六轮改走 fork_familiar
+FROST-01	Frost	野蛮人	陷阱感知(霜落)	NEW	TODO-新機制		fork_variant	[原文:冰霜狂怒者（Frostrager）.txt] 陷阱感知用于雪崩需灾害系统
+FROST-02	Frost	游荡者	霜落地形掌握	TABLE	TODO		fork_variant	[原文:职业.txt] 寒冷地形先攻与速度加值无机制；第六轮改走 fork_feat_grant（地形加值）
+FROST-03	Frost	圣武士	战争角鹿坐骑	TABLE	TODO		原文缺	[無原文] 坐骑选单替换(战争角鹿)；第六轮改走 fork_variant CompanionRow
+FROST-04	Frost	德鲁伊/巡林客	霜落动物伙伴表	TABLE	TODO		fork_variant Companion/CompanionRow	 霜落伙伴选单同 CompanionList，未实作，退回 NEW；第六轮改走 fork_variant CompanionList/CompanionRow
+FROST-05	Frost	术士/法师	极地魔宠	TABLE	DONE	PolarFamiliar		[原文:职业.txt] 魔宠选单替换；第六轮改走 fork_familiar
+CC完美斗士(進階/職業變體)#1	CC完美斗士(進階/職業變體)	野蠻人 Barbarian	靈魂圖騰 Spiritual Totem	TABLE	TODO		fork_variant	[原文:职业变体.txt] 图腾超自然能力(5种)无机制；第六轮改走 fork_skillsub（潜行）
+CC完美斗士(進階/職業變體)#2	CC完美斗士(進階/職業變體)	野蠻人 Barbarian	圖騰顯現 Totem Manifestation	TABLE	TODO		fork_reduction	[原文:职业变体.txt] 每野蠻人等級 +1 HP（隨職業等級成長）＋狐圖騰每階 Dodge +1：成長型 → NEW（見回報規則 2b）；第六轮改走 for
+CC完美斗士(進階/職業變體)#3	CC完美斗士(進階/職業變體)	野蠻人 Barbarian	看見靈魂世界 View the Spirit World	TABLE	TODO		条件性效果写不了	[原文:职业变体.txt] 每日窥视灵魂世界无机制；第六轮改走 fork_variant Gives＋feats.draft UsesPerDay
+CC完美斗士(進階/職業變體)#4	CC完美斗士(進階/職業變體)	吟遊詩人 Bard	治癒讚歌 Healing Hymn	TABLE	TODO		条件性效果写不了	[原文:职业变体.txt] 治疗检定加值无机制；取代的是 BardSongs(257) 内建选项迷魂曲，无独立 FeatIndex，槽无从对应；第六轮改走 fo
+CC完美斗士(進階/職業變體)#5	CC完美斗士(進階/職業變體)	吟遊詩人 Bard	壁壘讚歌 Hymn of Fortification	TABLE	TODO		fork_variant	[原文:职业变体.txt] 防护邪恶式光环无机制；同上，提振技能是 BardSongs 内建选项；第六轮改走 fork_familiar.Who＝BOTH
+CC完美斗士(進階/職業變體)#6	CC完美斗士(進階/職業變體)	牧師 Cleric	醫療之池 Pool of Healing	TABLE	TODO		fork_variant	[原文:职业变体.txt] 圣疗式治疗池无机制；第六轮改走 fork_variant Gives＋feats.draft UsesPerDay
+CC完美斗士(進階/職業變體)#7	CC完美斗士(進階/職業變體)	戰士 Fighter	陣營之擊 Aligned Strike	TABLE	DONE	AlignedStrike		[原文:职业变体.txt] 穿透阵营DR无机制；第六轮改走 fork_reduction
+CC完美斗士(進階/職業變體)#8	CC完美斗士(進階/職業變體)	戰士 Fighter	神之鎧甲 Armor of God	TABLE	TODO		fork_variant	[原文:职业变体.txt] 意志换AC无机制；第六轮改走 fork_feat_grant
+CC完美斗士(進階/職業變體)#9	CC完美斗士(進階/職業變體)	戰士 Fighter	堅定 Resolute	TABLE	TODO		fork_variant	[原文:职业变体.txt] BAB换意志无机制；第六轮改走 fork_feat_grant
+CC完美斗士(進階/職業變體)#10	CC完美斗士(進階/職業變體)	武僧 Monk	神聖打擊 Holy Strike	TABLE	DONE	HolyStrike		[原文:职业变体.txt] 视为善良穿透DR无机制；第六轮改走 fork_reduction
+CC完美斗士(進階/職業變體)#11	CC完美斗士(進階/職業變體)	武僧 Monk	虔誠冥思 Prayerful Meditation	NEW	DONE	PrayerfulMeditation		[原文:职业变体.txt] 只對混亂/道德軸相反生物的豁免 +2：條件性 → NEW
+CC完美斗士(進階/職業變體)#12	CC完美斗士(進階/職業變體)	聖武士 Paladin	神聖戰士 Holy Warrior	TABLE	TODO		fork_variant	[原文:职业变体.txt] 换奖励专长清单并禁用魔法物品，需清单与新限制；第六轮改走 fork_variant PickTable/PickFree
+CC完美斗士(進階/職業變體)#13	CC完美斗士(進階/職業變體)	聖武士 Paladin	地底騎士 Underdark Knight	TABLE	TODO		fork_variant	[原文:职业变体.txt] 5/7/12/15级四段类法术无机制；第六轮改走 fork_variant Gives＋feats.draft UsesPerDay
+CC完美斗士(進階/職業變體)#14	CC完美斗士(進階/職業變體)	遊俠 Ranger	荒野好手 Champion of the Wild	TABLE	TODO		fork_variant	[原文:职业变体.txt] 换奖励专长清单；第六轮改走 fork_variant PickTable/PickFree
+CC完美斗士(進階/職業變體)#15	CC完美斗士(進階/職業變體)	遊俠 Ranger	智靈連結 Spiritual Connection	TABLE	TODO		条件性效果写不了	[原文:职业变体.txt] 动物交谈/植物交谈每日次数无机制；第六轮改走 fork_variant Gives＋feats.draft UsesPerDay
+CC完美斗士(進階/職業變體)#16	CC完美斗士(進階/職業變體)	遊俠 Ranger	智靈引導 Spirit Guide	TABLE	TODO		fork_variant Companion/CompanionRow	[原文:职业变体.txt] 精魂向导加值无机制；第六轮改走 fork_variant Gives＋feats.draft UsesPerDay
+CC完美斗士(進階/職業變體)#17	CC完美斗士(進階/職業變體)	遊蕩者 Rogue	古物收藏 Antiquarian	TABLE	TODO		fork_variant	[原文:职业变体.txt] 鑑定神圣物品无机制；第六轮改走 fork_variant Gives＋feats.draft UsesPerDay
+CC完美斗士(進階/職業變體)#18	CC完美斗士(進階/職業變體)	遊蕩者 Rogue	死亡崩壞 Death's Ruin	TABLE	TODO		fork_sneak	[原文:职业变体.txt] 偷袭可打不死(骰减半)无机制；第六轮改走 fork_sneak（Immune）
+CC完美斗士(進階/職業變體)#19	CC完美斗士(進階/職業變體)	遊蕩者 Rogue	友伴之反射閃避 Friend's Evasion	TABLE	TODO		fork_variant	[原文:职业变体.txt] 分享反射闪避无机制；精通反射闪避是盗贼特殊能力选单，不在 cls_feat 的固定槽上；第六轮改走 fork_familiar.Wh
+CC完美斗士(進階/職業變體)#20	CC完美斗士(進階/職業變體)	遊蕩者 Rogue	神聖潛行者 Holy Stalker	TABLE	TODO		fork_sneak	[原文:职业变体.txt] 正能量替代偷袭无机制；第六轮改走 fork_sneak（Immune）
+CC完美斗士(進階/職業變體)#21	CC完美斗士(進階/職業變體)	術士 Sorcerer	神聖夥伴 Divine Companion	TABLE	DONE	DivineCompanion		[原文:职业变体.txt] 灵体伙伴储能无机制；第六轮改走 fork_resist
+CC完美斗士(進階/職業變體)#22	CC完美斗士(進階/職業變體)	術士 Sorcerer	領域使用 Domain Access	TABLE	TODO		fork_domfeat	[原文:职业变体.txt] 领域法术位无机制；第六轮改走 fork_variant Gives＋feats.draft UsesPerDay
+CC完美斗士(進階/職業變體)#23	CC完美斗士(進階/職業變體)	法師 Wizard	領域之力 Domain Granted Power	TABLE	DONE	DomainGrantedPower		[原文:职业变体.txt] 领域神授能力无机制；第六轮改走 fork_domfeat
+CC完美斗士(進階/職業變體)#24	CC完美斗士(進階/職業變體)	法師 Wizard	自發預言 Spontaneous Divination	TABLE	TODO		fork_variant	[原文:职业变体.txt] 法术位转预言系无机制；第六轮改走 fork_spont
+CW完美戰力(基礎/職業變體)#25	CW完美戰力(基礎/職業變體)	聖武士 Paladin	變體聖武士(無施法) Variant Paladin	TABLE	TODO		fork_variant	[原文:职业变体.txt] 4个替代能力(类法术/超自然)无机制；第六轮改走 fork_variant Gives＋feats.draft UsesPerDay
+CW完美戰力(基礎/職業變體)#26	CW完美戰力(基礎/職業變體)	遊俠 Ranger	變體遊俠(無施法) Variant Ranger	TABLE	TODO		fork_variant	[原文:职业变体.txt] 4个替代能力无机制（原書：變體巡林客（無施法）以特異/超自然/類法術能力換掉施法）；第六轮改走 fork_variant Gives
+CM完美巫師(變體/職業特性)#27	CM完美巫師(變體/職業特性)	野蠻人/遊蕩者	法術感知 Spell Sense	TABLE	TODO		fork_variant	[原文:变体职业特性..txt] 对法术AC闪避加值无机制；第六轮改走 fork_spellac
+CM完美巫師(變體/職業特性)#28	CM完美巫師(變體/職業特性)	吟遊詩人	破法曲 Spellbreak Song	NEW	TODO-新機制		fork_variant	[原文:变体职业特性..txt] 施法失败率光环无机制
+CM完美巫師(變體/職業特性)#29	CM完美巫師(變體/職業特性)	牧師/聖武士	神聖反咒 Divine Counterspell	TABLE	TODO		fork_variant	[原文:变体职业特性..txt] 以解除魔法反制无机制；第六轮改走 fork_variant Gives＋feats.draft UsesPerDay
+CM完美巫師(變體/職業特性)#30	CM完美巫師(變體/職業特性)	牧師	神聖術者 Divine Magician	TABLE	TODO		fork_domfeat	[原文:变体职业特性..txt] 跨表加法术无机制；第六轮改走 fork_spelllist.Known＝1
+CM完美巫師(變體/職業特性)#31	CM完美巫師(變體/職業特性)	德魯伊	元素夥伴 Elemental Companion	TABLE	TODO		fork_variant Companion/CompanionRow	[原文:变体职业特性..txt] 元素伙伴无机制
+CM完美巫師(變體/職業特性)#32	CM完美巫師(變體/職業特性)	戰士	著甲法師 Armored Mage	NEW	TODO-新機制		fork_variant	[原文:变体职业特性..txt] 无视奥术失败率无机制
+CM完美巫師(變體/職業特性)#33	CM完美巫師(變體/職業特性)	武僧	扭魂打擊 Soulwarp Strike	TABLE	TODO		fork_variant	[原文:变体职业特性..txt] 反胃打击无机制；第六轮改走 fork_onhit
+CM完美巫師(變體/職業特性)#34	CM完美巫師(變體/職業特性)	武僧/遊俠/遊蕩者/斥候	法術反射 Spell Reflection	TABLE	TODO		fork_variant	[原文:变体职业特性..txt] 弹回法术无机制；第六轮改走 fork_variant Gives＋feats.draft UsesPerDay
+CM完美巫師(變體/職業特性)#35	CM完美巫師(變體/職業特性)	聖武士	詛咒破除者 Curse Breaker	TABLE	TODO		条件性效果写不了	[原文:变体职业特性..txt] 移除诅咒每周次数无机制；第六轮改走 fork_variant Gives＋feats.draft UsesPerDay
+CM完美巫師(變體/職業特性)#36	CM完美巫師(變體/職業特性)	遊俠	奧法獵人 Arcane Hunter	TABLE	TODO		fork_variant FoeStep/FoeBoost/FoeSkills	[原文:变体职业特性..txt] 宿敌(奥术师)判定无机制；第六轮改走 fork_variant FoeEvery/FoeTypes
+CM完美巫師(變體/職業特性)#37	CM完美巫師(變體/職業特性)	術士	健壯術士 Stalwart Sorcerer	TABLE	TODO		fork_variant	[原文:变体职业特性..txt] 每術士等級 +2 HP（隨等級成長）→ NEW；武器擅長用 PROF、專攻用 fork_feat_hit 可另做；第六轮改走 
+CM完美巫師(變體/職業特性)#38	CM完美巫師(變體/職業特性)	法師	專攻專精法師 Focused Specialist	TABLE	TODO		fork_variant	[原文:变体职业特性..txt] 每环多两个专精法术位无机制；第六轮改走 fork_variant Gives＋feats.draft UsesPerDay
+CM完美巫師(變體/職業特性)#39	CM完美巫師(變體/職業特性)	遊蕩劍客 Swashbuckler	奧術特技 Arcane Stunt	TABLE	TODO		fork_variant	[原文:变体职业特性..txt] 类法术迅捷动作无机制；第六轮改走 fork_variant Gives＋feats.draft UsesPerDay
+CPsi完美靈能(1.基礎,p.5前後)#40	CPsi完美靈能(1.基礎,p.5前後)	心靈術士 Psion	心靈學者 Erudite	SYS	SYS		系统（魂能灵能）	[原文:心灵学者.txt] 靈能：需要原生靈能職業支援「可學習遭遇過的異能」與「靈晶僕（人格碎片）」——異能清單與學習流程
+RoS石之族裔(進階/職業變體)#41	RoS石之族裔(進階/職業變體)	矮人牧師 Dwarf Cleric	打擊巨人 Smite Giants (Su)	TABLE	DONE	SubDwarfClericL1		[原文:职业变体.txt] 打巨人破邪斩无机制；第六轮改走 fork_variant Gives＋feats.draft UsesPerDay
+RoS石之族裔(進階/職業變體)#42	RoS石之族裔(進階/職業變體)	矮人牧師 Dwarf Cleric	重錘專家	TABLE	DONE	SubDwarfClericL4		[原文:职业变体.txt] 军用武器擅長可用PROF；伤害+2无机制；第六轮改走 fork_feat_grant
+RoS石之族裔(進階/職業變體)#43	RoS石之族裔(進階/職業變體)	矮人牧師 Dwarf Cleric	大地法力 (Su)	NEW	DONE	SubDwarfClericL8		J 判定用 fork_magic／fork_class_magic，但 FORK_API.md 沒有這兩張表，施法者等級／顫動感知加值無表可寫；退回 NEW，需
+RoS石之族裔(進階/職業變體)#44	RoS石之族裔(進階/職業變體)	矮人戰士 Dwarf Fighter	斧頭專攻	TABLE	DONE	StoneAxeFocus		[原文:职业变体.txt] 斧类命中+1并视同武器专攻（原書：斧子專攻＝戰斧/手斧/矮人重斧/巨斧/矮人矛斧斧刃 +1，不與武器專攻疊加）
+RoS石之族裔(進階/職業變體)#45	RoS石之族裔(進階/職業變體)	矮人戰士 Dwarf Fighter	種族宿敵	TABLE	DONE	StoneFoe		[原文:职业变体.txt] 三种族伤害+2
+RoS石之族裔(進階/職業變體)#46	RoS石之族裔(進階/職業變體)	矮人戰士 Dwarf Fighter	重甲訓練	NEW	DONE	HeavyArmorTrainingDeep		[原文:职业变体.txt] 穿重甲AC+1需加值表(未定义)
+RoS石之族裔(進階/職業變體)#47	RoS石之族裔(進階/職業變體)	矮人術士 Dwarf Sorcerer	奧術大地連結 (Su)	TABLE	DONE	SubDwarfSorcererL1		[原文:职业变体.txt] 警觉专长+DR1/精金无机制；第六轮改走 fork_reduction
+RoS石之族裔(進階/職業變體)#48	RoS石之族裔(進階/職業變體)	矮人術士 Dwarf Sorcerer	岩石之力 (Su)	TABLE	DONE	SubDwarfSorcererL5		[原文:职业变体.txt] 原书：矮人术士 5 级替换「学会一个 2 级法术」；第六轮改走 fork_spellrange.Feat
+RoS石之族裔(進階/職業變體)#49	RoS石之族裔(進階/職業變體)	矮人術士 Dwarf Sorcerer	大地冥想	TABLE	DONE	SubDwarfSorcererL9		[原文:职业变体.txt] 原书：矮人术士 9 级替换「学会一个 4 级法术」；第六轮改走 fork_variant BonusAbility
+RoS石之族裔(進階/職業變體)#50	RoS石之族裔(進階/職業變體)	歌利亞野蠻人 Goliath Barbarian	山嶺狂暴 (Ex)	TABLE	DONE	SubGoliathBarbarianL1		[原文:职业变体.txt] 狂暴变大型无机制；第六轮改走 fork_rage
+RoS石之族裔(進階/職業變體)#51	RoS石之族裔(進階/職業變體)	歌利亞野蠻人 Goliath Barbarian	護命 (Ex)	TABLE	DONE	SubGoliathBarbarianL5		[原文:职业变体.txt] 25%免偷袭/重击无机制；第六轮改走 fork_feat_ward
+RoS石之族裔(進階/職業變體)#52	RoS石之族裔(進階/職業變體)	歌利亞野蠻人 Goliath Barbarian	岩石皮膚 (Ex)	TABLE	DONE	SubGoliathBarbarianL7		[原文:职业变体.txt] DR2/精金无机制；第六轮改走 fork_reduction
+RoS石之族裔(進階/職業變體)#53	RoS石之族裔(進階/職業變體)	歌利亞德魯伊 Goliath Druid	元素鏈接 (Ex)	TABLE	DONE	SubGoliathDruidL1		[原文:职业变体.txt] 召唤土系高三环无机制；第六轮改走 fork_summon
+RoS石之族裔(進階/職業變體)#54	RoS石之族裔(進階/職業變體)	歌利亞德魯伊 Goliath Druid	大地伴侶 (Ex)	TABLE	DONE	SubGoliathDruidL6		[原文:职业变体.txt] 伙伴改数值无机制；第六轮改走 fork_reduction
+RoS石之族裔(進階/職業變體)#55	RoS石之族裔(進階/職業變體)	歌利亞德魯伊 Goliath Druid	野性變身(地系) (SU)	TABLE	DONE	SubGoliathDruidL12		[原文:石言守卫.txt] 土元素形态无机制
+RoS石之族裔(進階/職業變體)#56	RoS石之族裔(進階/職業變體)	歌利亞遊蕩者 Goliath Rogue	山嶺氣概 (Ex)	TABLE	DONE	MountainStoutness		[原文:职业变体.txt] 强韧+4且免伤无机制；第六轮改走 fork_feat_save（豁免成功无伤）
+RoS石之族裔(進階/職業變體)#57	RoS石之族裔(進階/職業變體)	歌利亞遊蕩者 Goliath Rogue	野性感知 (Ex)	TABLE	DONE	SubGoliathRogueL3		[原文:职业变体.txt] 需新增技能：知识(自然)、生存 均不在 skills.2da；+1 起每 3 级 +1（原书已核）
+RoS石之族裔(進階/職業變體)#58	RoS石之族裔(進階/職業變體)	歌利亞遊蕩者 Goliath Rogue	護命 (Ex)	TABLE	DONE	SubGoliathRogueL8		[原文:职业变体.txt] 25%免偷袭无机制；第六轮改走 fork_feat_ward
+RoS石之族裔(進階/職業變體)#59	RoS石之族裔(進階/職業變體)	侏儒詩人 Gnome Bard	侏儒戲法	TABLE	DONE	SubGnomeBardL1		[原文:职业变体.txt] 法术表增删无机制；改用 fork_spelllist 把法术加进职业表（只加可学，自动已知待确认）
+RoS石之族裔(進階/職業變體)#60	RoS石之族裔(進階/職業變體)	侏儒詩人 Gnome Bard	反制恐懼 (SU)	TABLE	DONE	SubGnomeBardL1_2		[原文:职业变体.txt] 表演代替恐惧豁免无机制；第六轮改走 fork_skillsub
+RoS石之族裔(進階/職業變體)#61	RoS石之族裔(進階/職業變體)	侏儒詩人 Gnome Bard	激發叛逆 (SU)	TABLE	DONE	SubGnomeBardL3		[原文:职业变体.txt] 幻术/心灵+2环境加值无机制；同上，提振技能无 FeatIndex；第六轮改走 fork_familiar.Who＝BOTH
+RoS石之族裔(進階/職業變體)#62	RoS石之族裔(進階/職業變體)	侏儒詩人 Gnome Bard	幽靈之歌 (SU)	TABLE	DONE	SubGnomeBardL6		[原文:职业变体.txt] 战栗/惊惧无机制；第六轮改走 fork_onhit
+RoS石之族裔(進階/職業變體)#63	RoS石之族裔(進階/職業變體)	侏儒詩人 Gnome Bard	詩人詭計	TABLE	DONE	SubGnomeBardL11		[原文:职业变体.txt] 法术表增删无机制；改用 fork_spelllist 把法术加进职业表（只加可学，自动已知待确认）
+RoS石之族裔(進階/職業變體)#64	RoS石之族裔(進階/職業變體)	侏儒幻術師 Gnome Illusionist	侏儒幻術	TABLE	DONE	SubGnomeWizardL1		[原文:信仰.txt] 种族CL与低环准备无机制；第六轮改走 fork_magic（Kind＝DC/DURATION）
+RoS石之族裔(進階/職業變體)#65	RoS石之族裔(進階/職業變體)	侏儒幻術師 Gnome Illusionist	延時幻術 (SU)	TABLE	DONE	SubGnomeWizardL5		[原文:职业变体.txt] 幻术延时无机制；第六轮改走 fork_magic（Kind＝DC/DURATION）
+RoS石之族裔(進階/職業變體)#66	RoS石之族裔(進階/職業變體)	侏儒幻術師 Gnome Illusionist	狡詐幻術 (SU)	TABLE	DONE	SubGnomeWizardL10		[原文:职业变体.txt] 识破DC=11+CL无机制；第六轮改走 fork_magic（Kind＝DC/DURATION）
+RoS石之族裔(進階/職業變體)#67	RoS石之族裔(進階/職業變體)	侏儒遊俠 Gnome Ranger	侏儒宿敵 (Ex)	TABLE	DONE	GnomeFoe		[原文:职业变体.txt] 技能五项可用(隐藏/聆听/潜行/搜索/侦察)；每5级+1需多级；按需求 379 改走 FoeStep／FoeBoost／FoeSki
+RoS石之族裔(進階/職業變體)#68	RoS石之族裔(進階/職業變體)	侏儒遊俠 Gnome Ranger	掘穴動物夥伴 (Ex)	TABLE	DONE	BurrowCompanion		[原文:职业变体.txt] 伙伴有效等级+3无机制（原書：掘穴動物夥伴，有效德魯伊等級＝1/2 遊俠等級 +3）
+RoS石之族裔(進階/職業變體)#69	RoS石之族裔(進階/職業變體)	侏儒遊俠 Gnome Ranger	侏儒遊俠法術	TABLE	DONE	SubGnomeRangerL8		[原文:职业变体.txt] 法术表替换可用ReplaceSpells，但需先确认法术行(unsure)；改用 fork_spelllist 把法术加进职业表（只
+RoD天命族裔(角色選項/種族替換能力)#70	RoD天命族裔(角色選項/種族替換能力)	半精靈吟遊詩人 Half-elf Bard	安撫之聲 (Su)	TABLE	DONE	SubHalfElfBardL1		[原文:种族替换能力.txt] 以交涉检定代替豁免无机制；第六轮改走 fork_spont
+RoD天命族裔(角色選項/種族替換能力)#71	RoD天命族裔(角色選項/種族替換能力)	半精靈吟遊詩人 Half-elf Bard	命令 (Sp)	TABLE	DONE	SubHalfElfBardL6		[原文:定居地.txt] 命令术类法术无机制；第六轮改走 fork_spont
+RoD天命族裔(角色選項/種族替換能力)#72	RoD天命族裔(角色選項/種族替換能力)	半精靈吟遊詩人 Half-elf Bard	外交之秘	TABLE	DONE	SubHalfElfBardL8		[原文:种族替换能力.txt] 法术表增删无机制；改用 fork_spelllist 把法术加进职业表（只加可学，自动已知待确认）
+RoD天命族裔(角色選項/種族替換能力)#73	RoD天命族裔(角色選項/種族替換能力)	半精靈戰士 Half-elf Fighter	劍刃專攻	TABLE	DONE	HalfElfBladeFocus		[原文:种族替换能力.txt] 两武器命中+1视同专攻
+RoD天命族裔(角色選項/種族替換能力)#74	RoD天命族裔(角色選項/種族替換能力)	半精靈戰士 Half-elf Fighter	短刃	TABLE	DONE	SubHalfElfFighterL2		[原文:种族替换能力.txt] 持匕首视为双武器无机制；第六轮改走 fork_feat_grant（双武器）
+RoD天命族裔(角色選項/種族替換能力)#75	RoD天命族裔(角色選項/種族替換能力)	半精靈戰士 Half-elf Fighter	困惑嘲弄	TABLE	DONE	SubHalfElfFighterL6		[原文:种族替换能力.txt] 防御战斗触发唬骗无机制；第六轮改走 fork_feat_grant（Cond）
+RoD天命族裔(角色選項/種族替換能力)#76	RoD天命族裔(角色選項/種族替換能力)	半精靈巡林客 Half-elf Ranger	都市追蹤	SLOT	DONE	SubHalfElfRangerL1		[原文:一般专长.txt] 原书明说「城市追踪」是既有专长（Cityscape/ECS/UA 都有），只需核 PRC8 有无
+RoD天命族裔(角色選項/種族替換能力)#77	RoD天命族裔(角色選項/種族替換能力)	半精靈巡林客 Half-elf Ranger	街頭魔法	TABLE	DONE	SubHalfElfRangerL4		[原文:种族替换能力.txt] 法术表增删无机制；改用 fork_spelllist 把法术加进职业表（只加可学，自动已知待确认）
+RoD天命族裔(角色選項/種族替換能力)#78	RoD天命族裔(角色選項/種族替換能力)	半精靈巡林客 Half-elf Ranger	技能精純	TABLE	DONE	SubHalfElfRangerL13		[原文:种族替换能力.txt] 技能取10新规则无机制；第六轮改走 fork_spellaction
+RoD天命族裔(角色選項/種族替換能力)#79	RoD天命族裔(角色選項/種族替換能力)	半獸人野蠻人 Half-orc Barbarian	魯莽重複 (Su)	TABLE	DONE	SubHalfOrcBarbarianL2		[原文:种族替换能力.txt] 只在衝鋒時：命中 +4、AC −4。條件性加值，fork_featbonus 無條件欄 → NEW（不做無條件近似）；第六轮改走
+RoD天命族裔(角色選項/種族替換能力)#80	RoD天命族裔(角色選項/種族替換能力)	半獸人野蠻人 Half-orc Barbarian	洞察狂暴	TABLE	DONE	SubHalfOrcBarbarianL5		[原文:种族替换能力.txt] 只對幻術的意志 +4：條件性 → NEW；第六轮改走 fork_rage
+RoD天命族裔(角色選項/種族替換能力)#81	RoD天命族裔(角色選項/種族替換能力)	半獸人野蠻人 Half-orc Barbarian	雙手打擊	TABLE	DONE	SubHalfOrcBarbarianL7		[原文:种族替换能力.txt] 双手武器伤害+2无机制；第六轮改走 fork_feat_grant
+RoD天命族裔(角色選項/種族替換能力)#82	RoD天命族裔(角色選項/種族替換能力)	半獸人德魯伊 Half-orc Druid	健壯動物夥伴	TABLE	DONE	SubHalfOrcDruidL1		[原文:种族替换能力.txt] 伙伴得健壮无机制（原書：夥伴得到「健壯」作為獎勵專長）；第六轮改走 fork_variant CompanionList/Com
+RoD天命族裔(角色選項/種族替換能力)#83	RoD天命族裔(角色選項/種族替換能力)	半獸人德魯伊 Half-orc Druid	威嚇動物	TABLE	DONE	SubHalfOrcDruidL4		[原文:种族替换能力.txt] 荒野认同用力量无机制；第六轮改走 fork_wildempathy
+RoD天命族裔(角色選項/種族替換能力)#84	RoD天命族裔(角色選項/種族替換能力)	半獸人德魯伊 Half-orc Druid	強化自然盟友 (Su)	TABLE	DONE	SubHalfOrcDruidL6		[原文:种族替换能力.txt] 召唤物力体+4无机制；强化召唤物属性要给召唤生物上效果，属脚本；第六轮改走 fork_familiar.Who＝BOTH
+RoD天命族裔(角色選項/種族替換能力)#85	RoD天命族裔(角色選項/種族替換能力)	半獸人聖武士 Half-orc Paladin	正義之怒	TABLE	DONE	SubHalfOrcPaladinL1		[原文:种族替换能力.txt] 正义之怒加伤无机制；第六轮改走 fork_feat_grant
+RoD天命族裔(角色選項/種族替換能力)#86	RoD天命族裔(角色選項/種族替換能力)	半獸人聖武士 Half-orc Paladin	敬畏靈光 (Su)	TABLE	DONE	SubHalfOrcPaladinL3		[原文:种族替换能力.txt] 恐惧光环无机制；第六轮改走 fork_resist
+RoD天命族裔(角色選項/種族替換能力)#87	RoD天命族裔(角色選項/種族替換能力)	半獸人聖武士 Half-orc Paladin	移除疲勞 (Sp)	TABLE	DONE	SubHalfOrcPaladinL6		[原文:种族替换能力.txt] 移除疲劳无机制；第六轮改走 fork_variant Gives＋feats.draft UsesPerDay
+RotW荒野族裔(角色選項/種族替換等級)#88	RotW荒野族裔(角色選項/種族替換等級)	精靈聖武士 Elf Paladin	遠程破邪斬 (Su)	NEW	DONE	SubElfPaladinL1		[原文:种族替换等级.txt] 远程破邪斩无机制
+RotW荒野族裔(角色選項/種族替換等級)#89	RotW荒野族裔(角色選項/種族替換等級)	精靈聖武士 Elf Paladin	自由靈光 (Su)	TABLE	DONE	PaladinOfLiberty		[原文:种族替换等级.txt] 惑控豁免+4无机制
+RotW荒野族裔(角色選項/種族替換等級)#90	RotW荒野族裔(角色選項/種族替換等級)	精靈聖武士 Elf Paladin	獨角獸坐騎 (Sp)	TABLE	DONE	SubElfPaladinL5		[原文:种族替换等级.txt] 独角兽坐骑无机制；第六轮改走 fork_variant CompanionRow＋fork_familiar.Who
+RotW荒野族裔(角色選項/種族替換等級)#91	RotW荒野族裔(角色選項/種族替換等級)	精靈巡林客 Elf Ranger	精靈宿敵	TABLE	DONE	ElfFoe		[原文:种族替换等级.txt] 三项+3需分级；技能五项可用；按需求 379 改走 FoeStep／FoeBoost／FoeSkills，不用 fork_foe
+RotW荒野族裔(角色選項/種族替換等級)#92	RotW荒野族裔(角色選項/種族替換等級)	精靈巡林客 Elf Ranger	精靈獵犬伙伴	TABLE	DONE	SubElfRangerL4		[原文:种族替换等级.txt] 精灵猎犬无机制
+RotW荒野族裔(角色選項/種族替換等級)#93	RotW荒野族裔(角色選項/種族替換等級)	精靈巡林客 Elf Ranger	強心殺手	NEW	DONE	SubElfRangerL10		[原文:种族替换等级.txt] 只對卓爾/蛛化精靈法術、蜘蛛毒：條件性 → NEW
+RotW荒野族裔(角色選項/種族替換等級)#94	RotW荒野族裔(角色選項/種族替換等級)	精靈法師 Elf Wizard	通才魔法	TABLE	DONE	SubElfWizardL1		[原文:种族替换等级.txt] 法术书与额外准备无机制；第六轮改走 fork_variant Gives＋feats.draft UsesPerDay
+RotW荒野族裔(角色選項/種族替換等級)#95	RotW荒野族裔(角色選項/種族替換等級)	精靈法師 Elf Wizard	自然連結 (Su)	TABLE	DONE	SubElfWizardL3		[原文:种族替换等级.txt] 魔宠加值加倍无机制；第六轮改走 fork_variant CompanionRow＋fork_familiar.Who
+RotW荒野族裔(角色選項/種族替換等級)#96	RotW荒野族裔(角色選項/種族替換等級)	精靈法師 Elf Wizard	額外專長	TABLE	DONE	SubElfWizardL5		[原文:创建枭人角色.txt] 从弓箭清单选一需清单机制；第六轮改走 fork_variant PickTable/PickFree
+RotW荒野族裔(角色選項/種族替換等級)#97	RotW荒野族裔(角色選項/種族替換等級)	半身人德魯伊 Halfling Druid	自發施法	TABLE	DONE	SubHalflingDruidL1		[原文:窃运者(Luckstealer).txt] 转换清单改动无机制；第六轮改走 fork_variant CompanionList/CompanionRo
+RotW荒野族裔(角色選項/種族替換等級)#98	RotW荒野族裔(角色選項/種族替換等級)	半身人德魯伊 Halfling Druid	強化連結	TABLE	DONE	SubHalflingDruidL1_2		[原文:种族替换等级.txt] 骑术+4与分享技能无机制；第六轮改走 fork_variant CompanionList/CompanionRow
+RotW荒野族裔(角色選項/種族替換等級)#99	RotW荒野族裔(角色選項/種族替換等級)	半身人德魯伊 Halfling Druid	小型野性變身 (Su)	TABLE	DONE	SubHalflingDruidL5		[原文:种族替换等级.txt] 体型限制/次数+1无机制；第六轮改走 fork_variant Gives＋feats.draft UsesPerDay
+RotW荒野族裔(角色選項/種族替換等級)#100	RotW荒野族裔(角色選項/種族替換等級)	半身人德魯伊 Halfling Druid	偽裝	TABLE	DONE	SubHalflingDruidL13		[原文:哨鹰.txt] 任何自然环境躲藏无机制；第六轮改走 fork_skillsub（潜行）
+RotW荒野族裔(角色選項/種族替換等級)#101	RotW荒野族裔(角色選項/種族替換等級)	半身人武僧 Halfling Monk	散兵戰術	TABLE	DONE	SubHalflingMonkL1		[原文:种族替换等级.txt] 移动后伤害+1d6无机制；第六轮改走 fork_precision
+RotW荒野族裔(角色選項/種族替換等級)#102	RotW荒野族裔(角色選項/種族替換等級)	半身人武僧 Halfling Monk	獎勵專長	SLOT	DONE	SubHalflingMonkL2		[原文:科瑞隆·拉瑞斯安的斗士(Champion_of_Corellon_Larethian).txt] 武器娴熟(42)
+RotW荒野族裔(角色選項/種族替換等級)#103	RotW荒野族裔(角色選項/種族替換等級)	半身人武僧 Halfling Monk	大小不重要	NEW	DONE	SmallStature		[原文:种族替换等级.txt] 擒抱+4/震慑DC+4无机制
+RotW荒野族裔(角色選項/種族替換等級)#104	RotW荒野族裔(角色選項/種族替換等級)	半身人遊蕩者 Halfling Rogue	遠程偷襲	TABLE	DONE	SubHalflingRogueL1		[原文:种族替换等级.txt] 远程偷袭额外骰无机制；第六轮改走 fork_sneak
+RotW荒野族裔(角色選項/種族替換等級)#105	RotW荒野族裔(角色選項/種族替換等級)	半身人遊蕩者 Halfling Rogue	盜賊的幸運	TABLE	DONE	SubHalflingRogueL3		[原文:种族替换等级.txt] 重投反射豁免无机制；第六轮改走 fork_feat_save（重投）
+RotW荒野族裔(角色選項/種族替換等級)#106	RotW荒野族裔(角色選項/種族替換等級)	半身人遊蕩者 Halfling Rogue	狙擊精通	TABLE	DONE	SubHalflingRogueL10		[原文:种族替换等级.txt] 狙击躲藏减值无机制；第六轮改走 fork_skillsub（潜行）
+RotW荒野族裔(角色選項/種族替換等級)#107	RotW荒野族裔(角色選項/種族替換等級)	梟人牧師 Raptoran Cleric	氣精通	TABLE	DONE	SubRaptoranClericL1		[原文:种族替换等级.txt] 空中攻击者伤害-1无机制；第六轮改走 fork_reduction（Bypass＝grounded）
+RotW荒野族裔(角色選項/種族替換等級)#108	RotW荒野族裔(角色選項/種族替換等級)	梟人牧師 Raptoran Cleric	風之認同	TABLE	DONE	SubRaptoranClericL1_2		[原文:种族替换等级.txt] 交涉＝Persuade 12 已核；语言无数值表，只能写在角色卡文字
+RotW荒野族裔(角色選項/種族替換等級)#109	RotW荒野族裔(角色選項/種族替換等級)	梟人牧師 Raptoran Cleric	氣召喚天賦	TABLE	DONE	SubRaptoranClericL3		[原文:种族替换等级.txt] 召唤表加风系无机制；第六轮改走 fork_summon
+RotW荒野族裔(角色選項/種族替換等級)#110	RotW荒野族裔(角色選項/種族替換等級)	梟人牧師 Raptoran Cleric	開啟風門	TABLE	DONE	SubRaptoranClericL7		[原文:种族替换等级.txt] 召唤更强风元素无机制；第六轮改走 fork_summon
+RotW荒野族裔(角色選項/種族替換等級)#111	RotW荒野族裔(角色選項/種族替換等級)	梟人戰士 Raptoran Fighter	負重飛行	TABLE	DONE	SubRaptoranFighterL1		[原文:种族替换等级.txt] 中载飞行无机制；第六轮改走 fork_feat_gift
+RotW荒野族裔(角色選項/種族替換等級)#112	RotW荒野族裔(角色選項/種族替換等級)	梟人戰士 Raptoran Fighter	空中打擊	TABLE	DONE	SubRaptoranFighterL4		[原文:种族替换等级.txt] 空中伤害+2无机制；第六轮改走 fork_feat_grant
+RotW荒野族裔(角色選項/種族替換等級)#113	RotW荒野族裔(角色選項/種族替換等級)	梟人戰士 Raptoran Fighter	快速飛行	TABLE	DONE	SubRaptoranFighterL8		[原文:风暴之爪(Stormtalon)_.txt] 飞行速度+10无机制；第六轮改走 fork_feat_gift
+RotW荒野族裔(角色選項/種族替換等級)#114	RotW荒野族裔(角色選項/種族替換等級)	梟人術士 Raptoran Sorcerer	風之魔法	TABLE	DONE	SubRaptoranSorcererL1		[原文:种族替换等级.txt] 风系法术入表无机制；第六轮改走 fork_spelllist.Known＝1
+RotW荒野族裔(角色選項/種族替換等級)#115	RotW荒野族裔(角色選項/種族替換等級)	梟人術士 Raptoran Sorcerer	元素魔寵	TABLE	DONE	SubRaptoranSorcererL1_2		[原文:种族替换等级.txt] 风元素魔宠无机制；第六轮改走 fork_variant CompanionRow＋fork_familiar.Who
+RotW荒野族裔(角色選項/種族替換等級)#116	RotW荒野族裔(角色選項/種族替換等級)	梟人術士 Raptoran Sorcerer	命令風力	TABLE	DONE	SubRaptoranSorcererL5		[原文:种族替换等级.txt] 法术表增删无机制；改用 fork_spelllist 把法术加进职业表（只加可学，自动已知待确认）
+RotW荒野族裔(角色選項/種族替換等級)#117	RotW荒野族裔(角色選項/種族替換等級)	梟人術士 Raptoran Sorcerer	飛行法術	TABLE	DONE	SubRaptoranSorcererL11		[原文:种族替换等级.txt] 施法前后移动无机制；第六轮改走 fork_feat_gift（移动施法）
+DotU幽域卓尔(卓爾的選擇/替代職業特性)#118	DotU幽域卓尔(卓爾的選擇/替代職業特性)	卓爾詩人 Drow Bard	致死學識 Deadly Knowledge	NEW	TODO-新機制		fork_variant	[原文:诗人手册.txt] 用毒训练无机制
+DotU幽域卓尔(卓爾的選擇/替代職業特性)#119	DotU幽域卓尔(卓爾的選擇/替代職業特性)	卓爾牧師 Drow Cleric	蜘蛛大師 Master of Spiders	TABLE	TODO		fork_variant	[原文:替代职业特性.txt] 斥喝虫类无机制；第六轮改走 fork_turnkind
+DotU幽域卓尔(卓爾的選擇/替代職業特性)#120	DotU幽域卓尔(卓爾的選擇/替代職業特性)	卓爾德魯伊 Drow Druid	蜘蛛形態 Spider Shape	TABLE	TODO		表不交付（占位或语义不符，不会恢复），效果改记 待补内容.tsv：fork_form	[原文:source-questions.txt] 蜘蛛形态无机制
+DotU幽域卓尔(卓爾的選擇/替代職業特性)#121	DotU幽域卓尔(卓爾的選擇/替代職業特性)	天佑者 Favored Soul	感知之禱 Sense Prey	TABLE	TODO		表不交付（占位或语义不符，不会恢复），效果改记 待补内容.tsv：fork_resist	J 判定用 fork_magic／fork_class_magic，但 FORK_API.md 沒有這兩張表，施法者等級／顫動感知加值無表可寫；退回 NEW，需
+DotU幽域卓尔(卓爾的選擇/替代職業特性)#122	DotU幽域卓尔(卓爾的選擇/替代職業特性)	卓爾戰士 Drow Fighter	麻雀戰術 Hit-and-Run	TABLE	TODO		fork_variant	[原文:替代职业特性.txt] 先攻+2/敏上伤无机制；第六轮改走 fork_feat_grant（先攻）
+DotU幽域卓尔(卓爾的選擇/替代職業特性)#123	DotU幽域卓尔(卓爾的選擇/替代職業特性)	卓爾遊蕩者 Drow Rogue	用毒 Poison Use	NEW	TODO-新機制		fork_variant	[原文:使用毒物的危险.txt] 用毒训练无机制
+DotU幽域卓尔(卓爾的選擇/替代職業特性)#124	DotU幽域卓尔(卓爾的選擇/替代職業特性)	卓爾遊蕩劍客 Drow Swashbuckler	致命迅捷 Swift and Deadly	NEW	TODO-新機制		fork_variant	[原文:替代职业特性.txt] 双武器命中后快步无机制
+DotU幽域卓尔(卓爾的選擇/替代職業特性)#125	DotU幽域卓尔(卓爾的選擇/替代職業特性)	邪術師 Warlock	蟲族之血 Venomous Blood	NEW	TODO-新機制		fork_variant	[原文:替代职业特性.txt] 只對毒的強韌 +5：條件性 → NEW；淬毒另計
+DotU幽域卓尔(卓爾的選擇/替代職業特性)#126	DotU幽域卓尔(卓爾的選擇/替代職業特性)	卓爾法師 Drow Wizard	卓爾專精(無名)	TABLE	TODO		fork_variant	[原文:替代职业特性.txt] 专精跨学派无机制；第六轮改走 fork_magic（Kind＝DC/DURATION）
+RotD龙之族裔(第六章)#127	RotD龙之族裔(第六章)	法鱗吟遊詩人 Spellscale Bard	龍之逸聞知識	TABLE	DONE	DraconicLore		[原文:法鳞吟游诗人.txt] 逸闻知识属职业特性、不是技能，引擎无对应（原书为诗人知识类加值）；第六轮改走 fork_feat_skill（知识加值）
+RotD龙之族裔(第六章)#128	RotD龙之族裔(第六章)	法鱗吟遊詩人 Spellscale Bard	提振奧術	TABLE	DONE	SubSpellscaleBardL3		[原文:法鳞吟游诗人.txt] 奥术CL+1光环无机制；第六轮改走 fork_familiar.Who＝BOTH
+RotD龙之族裔(第六章)#129	RotD龙之族裔(第六章)	法鱗吟遊詩人 Spellscale Bard	優異暗示	TABLE	DONE	SubSpellscaleBardL6		[原文:法鳞吟游诗人.txt] 暗示DC+2无机制；第六轮改走 fork_spellrange.Feat
+RotD龙之族裔(第六章)#130	RotD龙之族裔(第六章)	狗頭人遊俠 Kobold Ranger	狗頭人宿敵	TABLE	DONE	KoboldFoe		[原文:狗头人巡林客.txt] 精类/矮人/侏儒+3；按需求 379 改走 FoeStep／FoeBoost／FoeSkills，不用 fork_foe＋专属专
+RotD龙之族裔(第六章)#131	RotD龙之族裔(第六章)	狗頭人遊俠 Kobold Ranger	兇暴鼬夥伴	TABLE	DONE	SubKoboldRangerL4		[原文:狗头人巡林客.txt] 凶暴鼬伙伴与法术表无机制（原書：與凶暴鼬夥伴建立長期關係（替代動物夥伴））
+RotD龙之族裔(第六章)#132	RotD龙之族裔(第六章)	狗頭人遊俠 Kobold Ranger	地下步伐	NEW	DONE	KoboldRangerUnderfoot		[原文:狗头人巡林客.txt] 无视碎石地形无机制
+RotD龙之族裔(第六章)#133	RotD龙之族裔(第六章)	狗頭人戰士 Kobold Fighter	矛專攻	TABLE	DONE	KoboldFighter1		 改由 BONUS_1 槽替换（奖励专长选单本身就是槽，无需 FeatIndex），给既有 28480
+RotD龙之族裔(第六章)#134	RotD龙之族裔(第六章)	狗頭人戰士 Kobold Fighter	閃避	NEW	TODO-新機制		fork_variant	 原文只说『闪避(10)』，对应哪个槽（重甲精通？10 级？）不明，退回 NEW
+RotD龙之族裔(第六章)#135	RotD龙之族裔(第六章)	狗頭人戰士 Kobold Fighter	體質提升	TABLE	DONE	KoboldFighter2		 改由 BONUS_2 槽替换，给既有 28481（体质+2）
+RotD龙之族裔(第六章)#136	RotD龙之族裔(第六章)	狗頭人戰士 Kobold Fighter	力量提升	TABLE	DONE	KoboldFighter4		 改由 BONUS_4 槽替换，给既有 28482（力量+2）
+RotD龙之族裔(第六章)#137	RotD龙之族裔(第六章)	狗頭人遊蕩者 Kobold Rogue	快速撤退	NEW	DONE	KoboldRogue1		 盗贼没有对应固定槽（撤退是移动速度，非专长槽），退回 NEW
+RotD龙之族裔(第六章)#138	RotD龙之族裔(第六章)	狗頭人遊蕩者 Kobold Rogue	靈機尋阱	NEW	DONE	SubKoboldRogueL1		 寻阱是引擎内建，cls_feat_rog.2da 无 FeatIndex，退回 NEW
+RotD龙之族裔(第六章)#139	RotD龙之族裔(第六章)	狗頭人遊蕩者 Kobold Rogue	精通陷阱感知	NEW	DONE	KoboldRogue8		 陷阱感知是引擎内建，无 FeatIndex，退回 NEW
+RotD龙之族裔(第六章)#140	RotD龙之族裔(第六章)	狗頭人遊蕩者 Kobold Rogue	蹦跳閃避	NEW	TODO-新機制		fork_variant	 『通过反射可离开』属脚本效果，非槽，退回 NEW
+RotD龙之族裔(第六章)#141	RotD龙之族裔(第六章)	龍血術士 Dragonblood Sorcerer	龍之血脈	NEW	DONE	DraconicHeritage		[原文:战役中的法鳞.txt] 龙之血脉专长无机制
+RotD龙之族裔(第六章)#142	RotD龙之族裔(第六章)	龍血術士 Dragonblood Sorcerer	類法術能力	TABLE	DONE	SubDragonbloodSorcererL4		[原文:种族特征.txt] 已知法术变类法术无机制；第六轮改走 fork_variant Gives＋feats.draft UsesPerDay
+RotD龙之族裔(第六章)#143	RotD龙之族裔(第六章)	龍血術士 Dragonblood Sorcerer	額外已知法術	TABLE	DONE	SubDragonbloodSorcererL7		[原文:龙语词汇学家.txt] 已知法术替换无机制；第六轮改走 fork_spelllist.Known＝1
+RotD龙之族裔(第六章)#144	RotD龙之族裔(第六章)	龍血牧師 Dragonblood Cleric	驅散能量 (Su)	TABLE	DONE	SubDragonbloodClericL1		[原文:战役中的龙源.txt] 能量免疫次数无机制；第六轮改走 fork_variant Gives＋feats.draft UsesPerDay
+RotD龙之族裔(第六章)#145	RotD龙之族裔(第六章)	龍血牧師 Dragonblood Cleric	能量障壁 (Su)	TABLE	DONE	SubDragonbloodClericL5		[原文:龙血牧师.txt] 能量墙无机制；第六轮改走 fork_energyheal
+RotD龙之族裔(第六章)#146	RotD龙之族裔(第六章)	龍血牧師 Dragonblood Cleric	能量支持 (Su)	TABLE	DONE	SubDragonbloodClericL9		[原文:战役中的龙源.txt] 受能量治疗无机制；第六轮改走 fork_energyheal
+RotD龙之族裔(第六章)#147	RotD龙之族裔(第六章)	龍裔聖武士 Dragonborn Paladin	侦測龍血 (Sp)	TABLE	DONE	SubDragonbornPaladinL1		隨意偵測龍血＝專長＋spells.2da 行（不限次數），不需新表；法術行列入待补内容。
+RotD龙之族裔(第六章)#148	RotD龙之族裔(第六章)	龍裔聖武士 Dragonborn Paladin	巴哈姆特的祝福 (Su)	TABLE	DONE	DragonSmite		[原文:龙裔与其他种族.txt] 對邪惡龍與龍血生物：命中 +2、傷害每 2 級 +1；龍可用 fork_foe，龍血亞種無種族行（unsure）
+RotD龙之族裔(第六章)#149	RotD龙之族裔(第六章)	龍裔聖武士 Dragonborn Paladin	無畏特殊坐騎 (Sp)	TABLE	DONE	SubDragonbornPaladinL5		[原文:龙裔圣武士.txt] 坐骑免疫气势无机制；第六轮改走 fork_resist
+DrM龙之魔力(第一章 職業特性)#150	DrM龙之魔力(第一章 職業特性)	德魯伊	龍之儀態 Aspect of the Dragon	TABLE	TODO		fork_variant	[原文:职业特性.txt] 分部位变龙无机制
+DrM龙之魔力(第一章 職業特性)#151	DrM龙之魔力(第一章 職業特性)	遊蕩者	噴吐小偷 Breathstealer	TABLE	TODO		fork_variant	[原文:游荡者手册.txt] 延迟喷吐无机制；第六轮改走 fork_sneak（Immune）
+DrM龙之魔力(第一章 職業特性)#152	DrM龙之魔力(第一章 職業特性)	武僧	龍拳 Draconic Fist	TABLE	TODO		fork_variant	[原文:职业特性.txt] 徒手能量伤害无机制；第六轮改走 fork_variant Gives＋feats.draft UsesPerDay
+DrM龙之魔力(第一章 職業特性)#153	DrM龙之魔力(第一章 職業特性)	可擅長重甲的職業	龍鱗甲 Dragonscale Husk	TABLE	DONE	DragonscaleHusk		[原文:牧师手册.txt] 鳞甲AC与抗力无机制；第六轮改走 fork_resist
+DrM龙之魔力(第一章 職業特性)#154	DrM龙之魔力(第一章 職業特性)	魔劍客/術士/法師	龍化魔寵 Drakken Familiar	TABLE	TODO		fork_variant	[原文:职业特性.txt] 龙化魔宠无机制；第六轮改走 fork_variant CompanionRow＋fork_familiar.Who
+DrM龙之魔力(第一章 職業特性)#155	DrM龙之魔力(第一章 職業特性)	聖武士	龍駒坐騎 Drakkensteed Mount	TABLE	TODO		fork_variant	[原文:职业特性.txt] 龙驹无机制；第六轮改走 fork_variant CompanionRow＋fork_familiar.Who
+DrM龙之魔力(第一章 職業特性)#156	DrM龙之魔力(第一章 職業特性)	天佑者	巴哈姆特/提亞馬特的寵愛	TABLE	TODO		fork_variant	[原文:职业特性.txt] 爪抓与术士法术无机制；第六轮改走 fork_feat_grant（天武）
+DrM龙之魔力(第一章 職業特性)#157	DrM龙之魔力(第一章 職業特性)	吟遊詩人	四面楚歌 Inspire Awe	TABLE	TODO		fork_variant	[原文:诗人手册.txt] 令敌战栗无机制；第六轮改走 fork_onhit
+DrM龙之魔力(第一章 職業特性)#158	DrM龙之魔力(第一章 職業特性)	德魯伊/遊俠	貓龍搭檔 Phynxkin Companion	TABLE	TODO		fork_variant Companion/CompanionRow	[原文:职业特性.txt] 猫龙伙伴无机制
+DrM龙之魔力(第一章 職業特性)#159	DrM龙之魔力(第一章 職業特性)	牧師/聖武士	喝斥龍類 Rebuke Dragons	TABLE	TODO		fork_variant	[原文:职业特性.txt] 喝斥龙无机制；第六轮改走 fork_turnkind
+DrM龙之魔力(第一章 職業特性)#160	DrM龙之魔力(第一章 職業特性)	龍之薩滿	薩滿邪術 Shamanic Invocation	TABLE	TODO		缺职业行（classes.2da 无龙之萨满）	[原文:职业特性.txt] 邪术无机制
+DrM龙之魔力(第一章 職業特性)#161	DrM龙之魔力(第一章 職業特性)	野蠻人/遊蕩者	英勇過人 Uncanny Bravery	TABLE	DONE	UncannyBravery		[原文:职业特性.txt] 免疫龙气势无机制；第六轮改走 fork_resist
+MoI魂之魔法(3角色/4.3種族替換等級)#162	MoI魂之魔法(3角色/4.3種族替換等級)	阿斯莫魂能師 Aasimar Incarnate	武器擅長	SYS	SYS		系统（魂能灵能）	[原文:7.1辉耀骑士.txt] 魂能：需要天魂者（Soulborn）職業本體；此列只是武器擅長與專攻（可用 PROF + fork_feat_hit 表達，但
+MoI魂之魔法(3角色/4.3種族替換等級)#163	MoI魂之魔法(3角色/4.3種族替換等級)	阿斯莫魂能師 Aasimar Incarnate	魂能光輝(Su)	SYS	SYS		系统（魂能灵能）	[原文:3.1魂能师.txt] 魂能：需要「魂能光輝（善良）」——投資魂能點後武器視為善良武器
+MoI魂之魔法(3角色/4.3種族替換等級)#164	MoI魂之魔法(3角色/4.3種族替換等級)	阿斯莫魂能師 Aasimar Incarnate	共享魂能光輝(Su)	SYS	SYS		系统（魂能灵能）	[原文:3.1魂能师.txt] 魂能：需要「共享魂能光輝」——把光輝分享給非邪惡盟友
+MoI魂之魔法(3角色/4.3種族替換等級)#165	MoI魂之魔法(3角色/4.3種族替換等級)	魂裔牧師 Azurin Cleric	引導魂能(Su)	SYS	DONE	SubAzurinClericL1		[原文:7.1辉耀骑士.txt] 魂能：需要「引導魂能」——以驅散次數換額外魂能點（3+魅力 次/日）
+MoI魂之魔法(3角色/4.3種族替換等級)#166	MoI魂之魔法(3角色/4.3種族替換等級)	魂裔牧師 Azurin Cleric	魂觸武器(Su)	SYS	DONE	SubAzurinClericL4		[原文:4.3种族替换等级.txt] 魂能：需要「魂觸武器」——注入魂能點讓武器變成陣營武器
+MoI魂之魔法(3角色/4.3種族替換等級)#167	MoI魂之魔法(3角色/4.3種族替換等級)	魂裔牧師 Azurin Cleric	分配魂能(Su)	SYS	DONE	SubAzurinClericL9		[原文:4.1技能.txt] 魂能：需要「分配魂能」——把自己的魂能點轉給盟友
+MoI魂之魔法(3角色/4.3種族替換等級)#168	MoI魂之魔法(3角色/4.3種族替換等級)	暮精野蠻人 Duskling Barbarian	魂能之速(Su)	SYS	DONE	SubDusklingBarbarianL1		[原文:4.3种族替换等级.txt] 魂能：需要即時計算「投資魂能點 → 速度加值」
+MoI魂之魔法(3角色/4.3種族替換等級)#169	MoI魂之魔法(3角色/4.3種族替換等級)	暮精野蠻人 Duskling Barbarian	魂能防禦(Su)	SYS	DONE	SubDusklingBarbarianL7		[原文:4.3种族替换等级.txt] 魂能：需要「每點魂能 → DR 1/- 與能量抗力」的對應表
+MoI魂之魔法(3角色/4.3種族替換等級)#170	MoI魂之魔法(3角色/4.3種族替換等級)	暮精野蠻人 Duskling Barbarian	魂能狂暴(Su)	SYS	DONE	SubDusklingBarbarianL11		[原文:4.3种族替换等级.txt] 魂能：需要「狂暴時獲得 2 點魂能」的觸發
+MoI魂之魔法(3角色/4.3種族替換等級)#171	MoI魂之魔法(3角色/4.3種族替換等級)	矮人天魂者 Dwarf Soulborn	打擊異端	SYS	SYS		系统（魂能灵能）	[原文:4.3种族替换等级.txt] 魂能：需要天魂者「打擊異端（smite）」；戰錘 +1 可用 fork_feat_hit
+MoI魂之魔法(3角色/4.3種族替換等級)#172	MoI魂之魔法(3角色/4.3種族替換等級)	矮人天魂者 Dwarf Soulborn	岩石洞察	SYS	SYS		系统（魂能灵能）	[原文:4.3种族替换等级.txt] 魂能：需要「依靈魂融合數量給洞察加值」
+MoI魂之魔法(3角色/4.3種族替換等級)#173	MoI魂之魔法(3角色/4.3種族替換等級)	矮人天魂者 Dwarf Soulborn	共享魂能防護	SYS	SYS		系统（魂能灵能）	[原文:3.2天魂者.txt] 魂能：需要「把魂能防護分享給矮人盟友」；原文效果欄空白（unsure）
+MoI魂之魔法(3角色/4.3種族替換等級)#174	MoI魂之魔法(3角色/4.3種族替換等級)	精靈天魂者 Elf Soulborn	打擊異端	SYS	SYS		系统（魂能灵能）	[原文:4.3种族替换等级.txt] 魂能：需要 smite 可用弓（遠程打擊異端）
+MoI魂之魔法(3角色/4.3種族替換等級)#175	MoI魂之魔法(3角色/4.3種族替換等級)	精靈天魂者 Elf Soulborn	魂能防護	SYS	SYS		系统（魂能灵能）	[原文:3.2天魂者.txt] 魂能：需要天魂者「魂能防護」本體；原文效果欄空白（unsure）
+MoI魂之魔法(3角色/4.3種族替換等級)#176	MoI魂之魔法(3角色/4.3種族替換等級)	精靈天魂者 Elf Soulborn	先祖警覺(Ex)	SYS	SYS		系统（魂能灵能）	[原文:4.3种族替换等级.txt] 魂能：需要「依融合數給昏暗視覺與洞察加值」
+MoI魂之魔法(3角色/4.3種族替換等級)#177	MoI魂之魔法(3角色/4.3種族替換等級)	侏儒魂能師 Gnome Incarnate	種族防禦(Su)	SYS	SYS		系统（魂能灵能）	[原文:4.3种族替换等级.txt] 魂能：需要對地精／狗頭人／巨人的條件性防禦加值
+MoI魂之魔法(3角色/4.3種族替換等級)#178	MoI魂之魔法(3角色/4.3種族替換等級)	侏儒魂能師 Gnome Incarnate	侦测思想(Sp)	SYS	SYS		系统（魂能灵能）	[原文:4.3种族替换等级.txt] 魂能：需要冠冕脈輪綁定「每日一次偵測思想」
+MoI魂之魔法(3角色/4.3種族替換等級)#179	MoI魂之魔法(3角色/4.3種族替換等級)	侏儒魂能師 Gnome Incarnate	共享魂能光輝	SYS	SYS		系统（魂能灵能）	[原文:3.1魂能师.txt] 魂能：同 164 的共享光輝；原文效果欄空白（unsure）
+MoI魂之魔法(3角色/4.3種族替換等級)#180	MoI魂之魔法(3角色/4.3種族替換等級)	半身人圖騰師 Halfling Totemist	昏暗視覺(Su)	SYS	SYS		系统（魂能灵能）	[原文:2.2暮精.txt] 魂能：需要以魂能點開啟昏暗視覺；原文效果欄空白（unsure）
+MoI魂之魔法(3角色/4.3種族替換等級)#181	MoI魂之魔法(3角色/4.3種族替換等級)	半身人圖騰師 Halfling Totemist	野性精力(Su)	SYS	SYS		系统（魂能灵能）	[原文:4.3种族替换等级.txt] 魂能：需要圖騰師「野性精力」本體；原文效果欄空白（unsure）
+MoI魂之魔法(3角色/4.3種族替換等級)#182	MoI魂之魔法(3角色/4.3種族替換等級)	半身人圖騰師 Halfling Totemist	快速移動(Ex)	SYS	SYS		系统（魂能灵能）	[原文:7.9阴影门徒.txt] 魂能：圖騰師速度 +10（可用 fork_feat_speed 的 Run 類 Kind）
+MoI魂之魔法(3角色/4.3種族替換等級)#183	MoI魂之魔法(3角色/4.3種族替換等級)	鱗族遊蕩者 Rilkan Rogue	強化夾擊(EX)	SYS	DONE	SubRilkanRogueL1		[原文:4.3种族替换等级.txt] 魂能：夾擊 +4 屬戰鬥規則改寫（Rilkan 魂能種族）
+MoI魂之魔法(3角色/4.3種族替換等級)#184	MoI魂之魔法(3角色/4.3種族替換等級)	鱗族遊蕩者 Rilkan Rogue	逸聞知識(EX)	SYS	DONE	SubRilkanRogueL3		[原文:4.3种族替换等级.txt] 魂能：逸聞知識本體；原文效果欄空白（unsure）
+MoI魂之魔法(3角色/4.3種族替換等級)#185	MoI魂之魔法(3角色/4.3種族替換等級)	鱗族遊蕩者 Rilkan Rogue	獎勵專長	SYS	DONE	SubRilkanRogueL3_2		[原文:2.1魂裔.txt] 魂能：五選一獎勵專長清單（需清單機制）
+MoI魂之魔法(3角色/4.3種族替換等級)#186	MoI魂之魔法(3角色/4.3種族替換等級)	鱗族遊蕩者 Rilkan Rogue	幸運反射(EX)	SYS	DONE	SubRilkanRogueL10		[原文:4.3种族替换等级.txt] 魂能：重投反射（每日次數制）
+MoI魂之魔法(3角色/4.3種族替換等級)#187	MoI魂之魔法(3角色/4.3種族替換等級)	棘民武僧 Skarn Monk	棘刺攻擊(EX)	SYS	DONE	SubSkarnMonkL1		[原文:2.4棘民.txt] 魂能：棘刺視為徒手天武（天武替換）
+MoI魂之魔法(3角色/4.3種族替換等級)#188	MoI魂之魔法(3角色/4.3種族替換等級)	棘民武僧 Skarn Monk	防禦洞察(Su)	SYS	DONE	SubSkarnMonkL5		[原文:4.3种族替换等级.txt] 魂能：魂能點 → AC 洞察加值
+MoI魂之魔法(3角色/4.3種族替換等級)#189	MoI魂之魔法(3角色/4.3種族替換等級)	棘民武僧 Skarn Monk	塑魂(Su)	SYS	DONE	SubSkarnMonkL10		[原文:前言1.txt] 魂能：可用「靈魂融合（soulmeld）」——需要魂融系統
+MoI魂之魔法(3角色/4.3種族替換等級)#190	MoI魂之魔法(3角色/4.3種族替換等級)	提夫林魂能師 Tiefling Incarnate	黑暗視覺(Su)	SYS	SYS		系统（魂能灵能）	[原文:7.3钢魂铸师.txt] 魂能：黑暗視覺本體；原文效果欄空白（unsure）
+MoI魂之魔法(3角色/4.3種族替換等級)#191	MoI魂之魔法(3角色/4.3種族替換等級)	提夫林魂能師 Tiefling Incarnate	魂能光輝(Su)	SYS	SYS		系统（魂能灵能）	[原文:3.1魂能师.txt] 魂能：魂能光輝（提夫林）——非明亮區域隱蔽 20%
+MoI魂之魔法(3角色/4.3種族替換等級)#192	MoI魂之魔法(3角色/4.3種族替換等級)	提夫林魂能師 Tiefling Incarnate	心靈感應(Su)	SYS	SYS		系统（魂能灵能）	[原文:7.5青玉主教.txt] 魂能：100 尺心靈感應
+RoD天命族裔(角色選項/種族替換能力)#193	RoD天命族裔(角色選項/種族替換能力)	都市之魂 Urban Soul(進階職業)	城市連結(Su)/市內傳送(Sp)/城市美化(Sp)	NEW	TODO-新機制		系统（魂能灵能）	[原文:都市之魂.txt] 城内不老/传送/解离塑石无机制
+RoE艾伯倫種族(參考:不歸本檔B範圍)#194	RoE艾伯倫種族(參考:不歸本檔B範圍)	狂念者 Ardent(半獸化人)	狂野自塑/野性回復(Su)/興奮獸化(Su)	SYS	SYS		系统（魂能灵能）	[原文:附录.txt] 靈能：狂念者（Ardent）——百變者能系異能入表

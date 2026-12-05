@@ -40,7 +40,7 @@ public class ForkFamiliarTests
         rm.AddBaseGame(includeUserOverride: false);
         var src = new MemorySource("fork familiar");
         void Table(string name, string text) => src.Set(ResKey.Of(name, ResType.TwoDA), Encoding.UTF8.GetBytes("2DA V2.0\n\n" + text));
-        Table("fork_familiar", "  Feat Class MinLevel Kind Value Param Script Group Range\n" + rows);
+        Table("fork_familiar", "  Feat Class MinLevel Kind Value Param Script Group Range Who\n" + string.Concat(rows.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(l => l.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length == 10 ? l + " ****\n" : l + "\n")));
         Table("prc_spells", "  Descriptor\n0 ****\n1 0x10000\n2 0x400\n");
         Table("fork_psionics", $"  Class Book   Powers   Ability\n0 {Psion}     t_book t_powers INT\n");
         Table("t_book", "  Level PowersKnown MaxPowerLevel PowerPoints\n0 1 3 1 2\n1 2 5 1 6\n2 3 7 2 11\n3 4 9 2 17\n4 5 11 3 25\n");
@@ -216,5 +216,24 @@ public class ForkFamiliarTests
         Assert.Equal((5, 5), (slot.CasterLevel, slot.Points));                         // two steps now fit
         Assert.Equal(3, ForkPsionics.ManifesterLevel(w, c, Psion));
         Assert.Equal((points, top), (ForkPsionics.PointsLeft(w, c), ForkPsionics.MaxPowerLevel(w, c, Psion)));
+    }
+
+    /// <summary>Request 380: a Who column sends rows to the animal companion instead of the familiar; picks (Group) work the same.</summary>
+    [DataFact]
+    public void WhoSendsARowToTheAnimalCompanionAndItsGroupPicksStillWork()
+    {
+        const string companionRows =
+            "0 **** **** **** PICKS      1    ****    **** 1    ****      ****\n" +
+            "1 **** **** **** SIZE       1    ****    **** 1    ****      COMPANION\n" +
+            "2 **** **** **** SIZE       2    ****    **** **** ****      BOTH\n" +
+            "3 **** **** **** SIZE       4    ****    **** **** ****      ****\n";
+        var (w, area) = Make(rows: companionRows);
+        var master = Master(w, area, (Wizard, 3));
+        Assert.Equal([2, 3], ForkFamiliar.Rows(w, master));
+        Assert.Equal([2], ForkFamiliar.Rows(w, master, companion: true));
+        Assert.Equal([1], ForkFamiliar.Options(w, master));
+        Assert.Equal(ForkFamiliar.Done, ForkFamiliar.Pick(w, master, 1, true));
+        Assert.Equal([1, 2], ForkFamiliar.Rows(w, master, companion: true));
+        Assert.Equal([2, 3], ForkFamiliar.Rows(w, master));
     }
 }

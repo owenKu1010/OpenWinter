@@ -62,6 +62,25 @@ public static class ForkNature
         return level > 0 ? (level, bonus) : (0, 0);
     }
 
+    /// <summary>
+    /// The ability whose modifier wild empathy adds (request 393, E70): Charisma, or the Ability (0 Strength .. 5 Charisma) of the
+    /// fork_wildempathy rows that apply to the creature, the best modifier of those.
+    /// </summary>
+    public static int Ability(World w, Creature c)
+    {
+        int best = -1, bestMod = int.MinValue;
+        var t = w.Resources.TwoDA("fork_wildempathy");
+        for (int r = 0; r < t.RowCount; r++)
+        {
+            int feat = t.GetInt(r, "Feat", -1), cls = t.GetInt(r, "Class", -1), ability = t.GetInt(r, "Ability", -1);
+            if (ability is < 0 or > 5 || feat < 0 && cls < 0) continue;
+            if (feat >= 0 && !CreatureRules.HasFeat(w, c, feat, ignoreUses: true)) continue;
+            if (cls >= 0 && CreatureRules.ClassLevel(c, cls) <= 0) continue;
+            if (CreatureRules.AbilityModifier(w, c, ability) is var mod && mod > bestMod) (best, bestMod) = (ability, mod);
+        }
+        return best >= 0 ? best : NwRules.AbilityCha;
+    }
+
     /// <summary>The modifier for wild empathy on this target: 0 an animal, -4 a (magical) beast of Intelligence 1-2, null not possible.</summary>
     public static int? TargetModifier(World w, Creature target)
     {
@@ -104,7 +123,7 @@ public static class ForkNature
         target.Locals.Ints[key] = today;
 
         int from = Attitude(w, target, user), roll = Roll();
-        int total = roll + level + bonus + CreatureRules.AbilityModifier(w, user, NwRules.AbilityCha) + mod - (rushed ? 10 : 0);
+        int total = roll + level + bonus + CreatureRules.AbilityModifier(w, user, Ability(w, user)) + mod - (rushed ? 10 : 0);
         int to = NewAttitude(from, total);
         target.Locals.Ints[AttitudeLocal] = to;
         if (to != from)

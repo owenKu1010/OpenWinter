@@ -78,7 +78,9 @@ static class CreatureAbilityFunctions
         return null;
     }
 
-    [NwFunc("GetSpellLevelByClass")] static object? SpellLevel(Call c) => CreatureRules.SpellLevelForClass(c.World, c.I(0), c.I(1));
+    /// <summary>The level a class casts a spell at; a script's own creature with a variant that swaps spells in that class (request 379, ReplaceSpells) gets its own list.</summary>
+    [NwFunc("GetSpellLevelByClass")]
+    static object? SpellLevel(Call c) => CreatureRules.SpellLevelForCaller(c.World, c.Self, c.I(0), c.I(1));
 
     [NwFunc("GetSpellUsesLeft")]
     static object? SpellUsesLeft(Call c) =>
