@@ -19,6 +19,7 @@
 
 | ApiLevel | 内容 |
 |---|---|
+| 28 | 需求 430（创世术「原地」版）：区域里的圈 zone：函数 `ZoneCreate`、`ZoneRemove`、`ZoneRadius`、`ZoneGrowth`、`ZoneGrowthExtend`、`ZoneOpen`、`ZoneOf`、`ZoneAt`、`ZoneFind`、`ZoneInfo`、`ZoneSetInt`、`ZoneSetFloat`、`ZoneSetString`、`ZoneGetInt`、`ZoneGetFloat`、`ZoneGetString`；圈的边界是行走网格上的一圈墙；圈变量被现有的 `OW_NO_AIR`、`OW_COLD`、`OW_HEAT`、`OW_DIFFICULT`、`OW_TERRAIN` 等规则读到；`OW_ZONES`、`OW_ZONE_WATER` 与圈的雾、天空、天气、音乐变量；通知 `zones`（25–27 由别的线占用） |
 | 24 | 需求 426（龙裔龙之相）：函数 `OpenWinter.Breath`；表 `fork_breath`（随生命骰长的喷吐：线形、锥形）、`fork_visionhd`（视觉随生命骰分段）、`fork_feat_immune`（专长给的免疫）；`fork_feat_gift` 新栏 GrantFlyMan、GrantGlide、GrantFlyHD、GrantFlyFreeHD；生物整数 `OW_BREATH_TYPE` |
 | 23 | 需求 425（龙裔重生仪式）：生物变量 `OW_DRAGON_ASPECT`（龙之相，进存档、换模组带着）；资料表 `fork_dragonaspect`、`fork_dragonrite`、`fork_dragonblood`；通知 `dragon-rite` 与请求 `dragon-rite`、`dragon-rite-start`、`dragon-rite-abandon`、`dragon-rite-finish`（见 NOTIFY.md） |
 | 22 | 需求 424（元素生物）：生物变量 `OW_IMM_SLEEP`、`OW_IMM_STUN`（睡眠、震慑免疫）、`OW_MASTERY`（御风土水）、`OW_BULLRUSH_NO_AOO`、`OW_ONHIT_IGNITE`、`OW_DOUSE`、`OW_BURNING`；函数 `Ignite`、`Extinguish`（著火状态） |
@@ -96,6 +97,22 @@
 | `OpenWinter.TeleportOffset` | 行程（英里，浮点） | 误差的位移（米，向量，八个方向随机）、误差百分比（2d10 两颗相乘），再取 1。包装 `OW_TeleportOffset`，百分比放在模块整数 OW_TELEPORT_PERCENT |
 | `OpenWinter.PlaneShiftMiles` | 无 | 异界传送落点离瞄准处的英里数（五颗百分骰相加，5–500；PHB p.262），再取 1；经典规则 0。包装 `OW_PlaneShiftMiles` |
 | `OpenWinter.AreaBounds` | 区域、圆心 x、圆心 y（米）、半径（米；≤0＝取消） | 1；2 不是区域。圆外不能站、不能走、不能飞过、不能落点（所有移动方式），马上生效并重算寻路；存在区域的浮点变量里，随存档。客户端目前不画边界 |
+| `OpenWinter.ZoneCreate` | 区域、圆心 x、圆心 y（米）、半径（米）、标签 | 区圈编号（1 起）；0 没做成（半径 ≤0）；−1 不是区域。需求 430（创世术、造半位面「原地」版）：在已有区域里造一个圆圈（zone），不切场景。半径至少 1 米，最多到区域最近的一边。圈的边界是行走网格上的一圈薄墙（`Walkmesh.Rings`，宽 0.6 米）：走路、飞行、游泳、落点、寻路都过不去，圈外的人进不来、圈里的人出不去（圈造好时站在墙上的人被推到较近的一侧）；放行用 `ZoneOpen`。圈存在区域字符串变量 `OW_ZONES`，随存档；造出、改动、读档时通知客户端 `zones`（见 notify/world.md）。圈与旧的「真言区」「光区」（接口 260、262）无关。包装 `OW_ZoneCreate` |
+| `OpenWinter.ZoneRemove` | 区域、圈编号 | 1；0 没有这个圈；2 不是区域。拿走圈、它的变量、它造的水。包装 `OW_ZoneRemove` |
+| `OpenWinter.ZoneRadius` | 区域、圈编号、半径（米） | 1；0 没有这个圈；2 不是区域。把半径定下来，长大停止。包装 `OW_ZoneSetRadius` |
+| `OpenWinter.ZoneGrowth` | 区域、圈编号、起始半径、每天长几米、长到多大（半径，米）、到顶后每天长几米 | 1；0 没有这个圈；2 不是区域。同 `AreaGrowth`，只是对一个圈：按日历（游戏小时）长，创世术是每天 1 尺（0.3048 米）到 180 尺，再每周 1 尺；长到区域最近的一边就停。起始半径 ≤0＝停止长大，半径保持。服务器每 5 秒按日历重算；半径变了就通知。包装 `OW_ZoneGrowth` |
+| `OpenWinter.ZoneGrowthExtend` | 区域、圈编号、加几米 | 1；0 没有这个圈或它不在长大；2 不是区域。把「长到多大」加上这么多（再施放创世术 +180 尺），已长的不变。包装 `OW_ZoneGrowthExtend` |
+| `OpenWinter.ZoneOpen` | 区域、圈编号、1＝打开边界 0＝关上 | 1；0 没有这个圈；2 不是区域。打开时谁都能进出（不挡路）；关上时站在圈两侧的人留在原处。脚本用它放行主人与队友：打开、等他们过去、关上（或自己传送）；引擎没有「只放行某些人」的边界，因为行走网格是整个区域共用的。包装 `OW_ZoneOpen` |
+| `OpenWinter.ZoneOf` | 物件 | 物件所在圈的编号，0＝不在任何圈（也不在区域里）。圈套圈取半径最小的。家具摆设用它判断在不在自己的圈里。只看水平位置。包装 `OW_ZoneOf` |
+| `OpenWinter.ZoneAt` | 区域、x、y（米） | 那个地点的圈编号，0 没有。包装 `OW_ZoneAt` |
+| `OpenWinter.ZoneFind` | 区域、标签（空＝任一）、第几个（0 起） | 圈编号；0 没有。包装 `OW_ZoneFind` |
+| `OpenWinter.ZoneInfo` | 区域、圈编号、什么（`radius`、`x`、`y`、`cap`、`rate`、`open`、`growing`、`count`） | 浮点；−1 没有这个圈或这一项，也包括不是区域。`radius` 是现在的半径，`rate` 是现在每天长几米，`count` 是区域有几个圈（圈编号被忽略）。包装 `OW_ZoneInfo` |
+| `OpenWinter.ZoneSetInt` | 区域、圈编号、变量名、值 | 1；0 没有这个圈；2 不是区域。圈自己的本地变量：圈内规则读它，就像读触发区或区域上的同名变量。读得到的有 `OW_NO_AIR`（1 没空气；−1＝在没空气的区域里这个圈有空气）、`OW_COLD`、`OW_HEAT`、`OW_DUST`、`OW_ALTITUDE`、`OW_DRY`、`OW_BARREN`、`OW_DIFFICULT`（1、2；−1 小路）、`OW_SHELTER`、`OW_SHADE`、`OW_UNDERGROWTH`，字符串 `OW_TERRAIN`（凡是规则问「这个地点标了什么」的地方，圈比区域优先，同触发区相加取高）。给 0 或空字符串＝拿掉这个变量。圈变量存在区域本地变量 `ZONE编号:名字`，随存档。包装 `OW_ZoneSetInt` |
+| `OpenWinter.ZoneSetFloat` | 区域、圈编号、变量名、值 | 同 `ZoneSetInt`。浮点的圈专用变量 `OW_ZONE_WATER`：圈内水面升高多少尺（负＝降低），引擎在圈的圆上维持一块 `WaterLevel` 水位，圈长大或缩小时跟着重做（半径变化 0.5 米以上才重做）；只在 PnP 环境规则下作用。包装 `OW_ZoneSetFloat` |
+| `OpenWinter.ZoneSetString` | 区域、圈编号、变量名、值 | 同 `ZoneSetInt`，字符串，例如 `OW_TERRAIN`。包装 `OW_ZoneSetString` |
+| `OpenWinter.ZoneGetInt` | 区域、圈编号、变量名 | 值，没有＝0。包装 `OW_ZoneGetInt` |
+| `OpenWinter.ZoneGetFloat` | 区域、圈编号、变量名 | 值，没有＝0。包装 `OW_ZoneGetFloat` |
+| `OpenWinter.ZoneGetString` | 区域、圈编号、变量名 | 值，没有＝空字符串。包装 `OW_ZoneGetString` |
 | `OpenWinter.GroundPatch` | 区域、形状（0 圆、1 矩形）、四个数（米；圆：圆心 x、y、半径、0；矩形：两个角的 x、y）、难行等级（1 难行、2 极难行、−1 道路） | 地块编号；0 没划（等级 0 或半径 ≤0）；−1 不是区域。脚本在区域里划一块难行地面（需求 146），算法与带 `OW_DIFFICULT` 的触发区完全一样（重叠取最重，道路只在没有更重的时候算；飞行、掘地、游泳者不受影响；只在桌面规则下）。存进区域字符串变量 `OW_GROUND`，随存档。不改地面高度（要高度见 `HeightPatch`）。包装 `OW_GroundPatch`、`OW_GroundPatchRect`。 |
 | `OpenWinter.Age` | 生物、问什么（0 岁数、1 年龄段、2 已套的身体减值段数、3 已套的心智加值段数、4 不老位、5 是否寿终） | 状态，再取数值（需求 157）。年龄段：0 成年或更年轻、1 中年、2 老年、3 古稀；−1＝年龄在这里没有效果（没有年龄系统、经典规则、没有年龄表的种族）。答案来自年龄系统（见下面 `IAgeRules`）。包装 `OW_Age`（常数 `OW_AGE_*`）。 |
 | `OpenWinter.AgeBy` | 生物、年数（负数＝回春）、是否魔法（0／1） | 1 完成；2 被挡（魔法催老而对象有 `OW_AGELESS_NO_MAGIC`）；−1 岁数改了但没有任何后果（没有年龄系统）；−2 不是生物。跨年龄段的属性增减、寿终由年龄系统处理。包装 `OW_AgeBy`。 |
@@ -2178,6 +2195,9 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_COLD` `OW_HEAT` | 区域或触发区：1–3 寒冷、炎热的程度；触发区 −1＝有遮蔽 |
 | `OW_NO_AIR` | 区域：非 0＝没有空气。里面要呼吸的活物先憋气（体质×2 轮，`racialtypes.2da` `ForkPnpBreath` 可改倍数），之后每轮体质检定 DC 10、每轮 +1，失败依次 0 生命、−1、死亡；能在水下呼吸也没用 |
 | `OW_BOUNDS_X` `OW_BOUNDS_Y` `OW_BOUNDS_R` | 区域（浮点）：圆形可走界线的圆心与半径（米），`AreaBounds` 写；脚本直接改也行，半秒内生效 |
+| `OW_ZONES` `OW_ZONE_NEXT` | 区域：圈（需求 430，`ZoneCreate`）。`OW_ZONES` 字符串，用 `;` 隔开，每个圈 `编号,x,y,半径,开,标签,起始半径,起始游戏小时,每天长,长到,到顶后每天长`（米；开＝1 表示边界打开；标签里的 `,` `;` `%` 转义成 `%2C` `%3B` `%25`；起始半径 >0 才在长大）；`OW_ZONE_NEXT` 整数，下一个圈编号用到哪（编号不重用）。引擎写，不要直接改；读不懂的条目当作没有 |
+| `OW_ZONE_WATER` | 圈（浮点，用 `ZoneSetFloat`）：圈内水面升高多少尺，负＝降低。引擎把它做成圈那个圆上的一块 `WaterLevel`，圈长大时重做 |
+| `OW_ZONE_SUN_FOG` `OW_ZONE_MOON_FOG` `OW_ZONE_SKYBOX` `OW_ZONE_WEATHER` `OW_ZONE_MUSIC_DAY` `OW_ZONE_MUSIC_NIGHT` `OW_ZONE_MUSIC_BATTLE` | 圈（整数，用 `ZoneSetInt`；设了才算）：只在圈里生效的雾量（0–255）、天空盒（skyboxes.2da 行）、天气（0 晴 1 雨 2 雪）、背景音乐（ambientmusic.2da 行）。玩家走进圈时引擎单发他一人 `area-fog`、`area-skybox`、`weather`、`area-audio`（同 `NWNX_Player` 的 `UpdateFogAmount` 等），走出（或圈被拿走）时再单发区域本来的值。整个场景就用现有的区域接口（`SetFogAmount`、`SetSkyBox`、`SetWeather`、`MusicBackgroundChangeDay` 等），不必用圈。区域自己后来又改了这些时，圈里的人要走出再走进才换回圈的值 |
 | `OW_GROW_R0` `OW_GROW_RATE` `OW_GROW_CAP` `OW_GROW_SLOW` `OW_GROW_H0` `OW_GROW_EDGE` | 区域：随日历长大的可走界线（需求 167，`AreaGrowth`、`OW_AreaGrowth`）。R0（浮点）＝上次定下的半径（米），RATE＝每天长几米，CAP＝长到多大为止，SLOW＝到顶之后每天长几米，H0（整数）＝从哪一游戏小时起算，EDGE（整数）＝1 表示已长到区域最近的一边。由 `AreaGrowth` 写，每 5 秒与读档时按日历算出半径写进 `OW_BOUNDS_R`；不要直接改，用 `OW_AreaGrowth`／`OW_AreaGrowthExtend` |
 | `OW_GROUND` | 区域（字符串）：脚本划的难行地块，`GroundPatch` 写。用 `;` 隔开，每块 `编号,c,x,y,半径,等级` 或 `编号,r,x0,y0,x1,y1,等级`（米）。读不懂的条目当作没有。 |
 | `OW_HEIGHT` | 触发区（浮点，米）：这片地面比行走网格高（正）或低（负）几米，影响视线与掩蔽，只在桌面规则下（需求 146）。地块盖过触发区 |

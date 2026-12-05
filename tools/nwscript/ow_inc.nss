@@ -5612,3 +5612,193 @@ int OW_AreaGrowthExtend(object oArea, float fMetres)
     NWNXCall("NWNX_OpenWinter", "AreaGrowthExtend");
     return NWNXPopInt() == 1 ? OW_YES : OW_NO;
 }
+
+// 接口 430. Zones: a round piece inside an area (Genesis "in place"), made while the game runs. It has an edge nobody crosses (walking, flying,
+// pathfinding all go round), a radius that can be set or grow by the calendar, and its own variables that the rules read inside it as they
+// read a trigger's (OW_NO_AIR, OW_COLD, OW_HEAT, OW_DIFFICULT, OW_SHELTER, OW_TERRAIN ...). Saved with the area. Zone numbers are 1 and up.
+// The radius is at least 1 m, and no more than reaches the nearest side of the area. Returns the zone's number; 0 when none was made or the
+// engine is old; -1 when oArea is not an area.
+int OW_ZoneCreate(object oArea, vector vCentre, float fRadius, string sTag = "")
+{
+    if (OW_Supports("ZoneCreate") != OW_YES) return 0;
+    NWNXPushObject(oArea);
+    NWNXPushFloat(vCentre.x);
+    NWNXPushFloat(vCentre.y);
+    NWNXPushFloat(fRadius);
+    NWNXPushString(sTag);
+    NWNXCall("NWNX_OpenWinter", "ZoneCreate");
+    return NWNXPopInt();
+}
+
+// 接口 430. Takes a zone away with its variables and its water. OW_YES; OW_NO no such zone; OW_OLD_ENGINE.
+int OW_ZoneRemove(object oArea, int nZone)
+{
+    if (OW_Supports("ZoneRemove") != OW_YES) return OW_OLD_ENGINE;
+    NWNXPushObject(oArea);
+    NWNXPushInt(nZone);
+    NWNXCall("NWNX_OpenWinter", "ZoneRemove");
+    return NWNXPopInt() == 1 ? OW_YES : OW_NO;
+}
+
+// 接口 430. Sets the radius (metres) for good: any growth stops. OW_YES; OW_NO no such zone; OW_OLD_ENGINE.
+int OW_ZoneSetRadius(object oArea, int nZone, float fRadius)
+{
+    if (OW_Supports("ZoneRadius") != OW_YES) return OW_OLD_ENGINE;
+    NWNXPushObject(oArea);
+    NWNXPushInt(nZone);
+    NWNXPushFloat(fRadius);
+    NWNXCall("NWNX_OpenWinter", "ZoneRadius");
+    return NWNXPopInt() == 1 ? OW_YES : OW_NO;
+}
+
+// 接口 430. As OW_AreaGrowth, for a zone: starts at fStart metres now, grows fPerDay metres a day to fCap, then fSlowPerDay a day (Genesis: 1 ft a
+// day to 180 ft, then 1 ft a week). Stops at the nearest side of the area. fStart of 0 or less ends the growth and keeps the radius.
+// OW_YES; OW_NO no such zone; OW_OLD_ENGINE.
+int OW_ZoneGrowth(object oArea, int nZone, float fStart, float fPerDay, float fCap, float fSlowPerDay = 0.0)
+{
+    if (OW_Supports("ZoneGrowth") != OW_YES) return OW_OLD_ENGINE;
+    NWNXPushObject(oArea);
+    NWNXPushInt(nZone);
+    NWNXPushFloat(fStart);
+    NWNXPushFloat(fPerDay);
+    NWNXPushFloat(fCap);
+    NWNXPushFloat(fSlowPerDay);
+    NWNXCall("NWNX_OpenWinter", "ZoneGrowth");
+    return NWNXPopInt() == 1 ? OW_YES : OW_NO;
+}
+
+// 接口 430. Raises the radius a zone's growth grows to by fMetres (casting again): what has grown is kept. OW_YES; OW_NO no such zone or it doesn't grow;
+// OW_OLD_ENGINE.
+int OW_ZoneGrowthExtend(object oArea, int nZone, float fMetres)
+{
+    if (OW_Supports("ZoneGrowthExtend") != OW_YES) return OW_OLD_ENGINE;
+    NWNXPushObject(oArea);
+    NWNXPushInt(nZone);
+    NWNXPushFloat(fMetres);
+    NWNXCall("NWNX_OpenWinter", "ZoneGrowthExtend");
+    return NWNXPopInt() == 1 ? OW_YES : OW_NO;
+}
+
+// 接口 430. Opens (TRUE) or closes (FALSE) the zone's edge: while it is open anybody crosses. A script lets its owner and friends in by opening
+// it, then closing it again; who is across is not moved. OW_YES; OW_NO no such zone; OW_OLD_ENGINE.
+int OW_ZoneOpen(object oArea, int nZone, int bOpen)
+{
+    if (OW_Supports("ZoneOpen") != OW_YES) return OW_OLD_ENGINE;
+    NWNXPushObject(oArea);
+    NWNXPushInt(nZone);
+    NWNXPushInt(bOpen);
+    NWNXCall("NWNX_OpenWinter", "ZoneOpen");
+    return NWNXPopInt() == 1 ? OW_YES : OW_NO;
+}
+
+// 接口 430. The number of the zone an object stands in, 0 when in none (the smallest when zones lie inside each other). For furniture and the like.
+int OW_ZoneOf(object oObject)
+{
+    if (OW_Supports("ZoneOf") != OW_YES) return 0;
+    NWNXPushObject(oObject);
+    NWNXCall("NWNX_OpenWinter", "ZoneOf");
+    return NWNXPopInt();
+}
+
+// 接口 430. The number of the zone at a place of the area (vAt's x and y), 0 for none.
+int OW_ZoneAt(object oArea, vector vAt)
+{
+    if (OW_Supports("ZoneAt") != OW_YES) return 0;
+    NWNXPushObject(oArea);
+    NWNXPushFloat(vAt.x);
+    NWNXPushFloat(vAt.y);
+    NWNXCall("NWNX_OpenWinter", "ZoneAt");
+    return NWNXPopInt();
+}
+
+// 接口 430. The number of the nIndex-th zone (from 0) with the tag, 0 for none; an empty tag means any.
+int OW_ZoneFind(object oArea, string sTag = "", int nIndex = 0)
+{
+    if (OW_Supports("ZoneFind") != OW_YES) return 0;
+    NWNXPushObject(oArea);
+    NWNXPushString(sTag);
+    NWNXPushInt(nIndex);
+    NWNXCall("NWNX_OpenWinter", "ZoneFind");
+    return NWNXPopInt();
+}
+
+// 接口 430. A float about a zone: "radius" (metres, now), "x", "y" (the centre), "cap" (what it grows to), "rate" (metres a day it grows by now),
+// "open" (1 or 0), "growing" (1 or 0); "count" is how many zones the area has (nZone ignored). -1 for no such zone or thing, and on an old engine.
+float OW_ZoneInfo(object oArea, int nZone, string sWhat)
+{
+    if (OW_Supports("ZoneInfo") != OW_YES) return -1.0;
+    NWNXPushObject(oArea);
+    NWNXPushInt(nZone);
+    NWNXPushString(sWhat);
+    NWNXCall("NWNX_OpenWinter", "ZoneInfo");
+    return NWNXPopFloat();
+}
+
+// 接口 430. A zone's own variables. The rules read these names inside the zone as they read a trigger's (or the area's): OW_NO_AIR (1; -1 air in
+// a zone of a no-air area), OW_COLD, OW_HEAT, OW_DUST, OW_DIFFICULT (1, 2; -1 a path), OW_SHELTER, OW_SHADE, OW_TERRAIN (string)...
+// Zone only: OW_ZONE_WATER (float feet the water stands higher inside, negative lower; kept on the zone's circle as it grows),
+// OW_ZONE_SUN_FOG, OW_ZONE_MOON_FOG (0 to 255), OW_ZONE_SKYBOX, OW_ZONE_WEATHER (0 clear, 1 rain, 2 snow), OW_ZONE_MUSIC_DAY, OW_ZONE_MUSIC_NIGHT,
+// OW_ZONE_MUSIC_BATTLE (ambientmusic.2da rows): a player inside is sent these for himself, and the area's own on leaving. Giving 0 (or "") takes
+// a variable away. OW_YES; OW_NO no such zone; OW_OLD_ENGINE.
+int OW_ZoneSetInt(object oArea, int nZone, string sName, int nValue)
+{
+    if (OW_Supports("ZoneSetInt") != OW_YES) return OW_OLD_ENGINE;
+    NWNXPushObject(oArea);
+    NWNXPushInt(nZone);
+    NWNXPushString(sName);
+    NWNXPushInt(nValue);
+    NWNXCall("NWNX_OpenWinter", "ZoneSetInt");
+    return NWNXPopInt() == 1 ? OW_YES : OW_NO;
+}
+
+int OW_ZoneSetFloat(object oArea, int nZone, string sName, float fValue)
+{
+    if (OW_Supports("ZoneSetFloat") != OW_YES) return OW_OLD_ENGINE;
+    NWNXPushObject(oArea);
+    NWNXPushInt(nZone);
+    NWNXPushString(sName);
+    NWNXPushFloat(fValue);
+    NWNXCall("NWNX_OpenWinter", "ZoneSetFloat");
+    return NWNXPopInt() == 1 ? OW_YES : OW_NO;
+}
+
+int OW_ZoneSetString(object oArea, int nZone, string sName, string sValue)
+{
+    if (OW_Supports("ZoneSetString") != OW_YES) return OW_OLD_ENGINE;
+    NWNXPushObject(oArea);
+    NWNXPushInt(nZone);
+    NWNXPushString(sName);
+    NWNXPushString(sValue);
+    NWNXCall("NWNX_OpenWinter", "ZoneSetString");
+    return NWNXPopInt() == 1 ? OW_YES : OW_NO;
+}
+
+int OW_ZoneGetInt(object oArea, int nZone, string sName)
+{
+    if (OW_Supports("ZoneGetInt") != OW_YES) return 0;
+    NWNXPushObject(oArea);
+    NWNXPushInt(nZone);
+    NWNXPushString(sName);
+    NWNXCall("NWNX_OpenWinter", "ZoneGetInt");
+    return NWNXPopInt();
+}
+
+float OW_ZoneGetFloat(object oArea, int nZone, string sName)
+{
+    if (OW_Supports("ZoneGetFloat") != OW_YES) return 0.0;
+    NWNXPushObject(oArea);
+    NWNXPushInt(nZone);
+    NWNXPushString(sName);
+    NWNXCall("NWNX_OpenWinter", "ZoneGetFloat");
+    return NWNXPopFloat();
+}
+
+string OW_ZoneGetString(object oArea, int nZone, string sName)
+{
+    if (OW_Supports("ZoneGetString") != OW_YES) return "";
+    NWNXPushObject(oArea);
+    NWNXPushInt(nZone);
+    NWNXPushString(sName);
+    NWNXCall("NWNX_OpenWinter", "ZoneGetString");
+    return NWNXPopString();
+}
