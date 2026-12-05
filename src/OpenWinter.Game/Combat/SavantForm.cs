@@ -126,7 +126,7 @@ public static class SavantForm
 
     // ------------------------------------------------------------------ the masteries
 
-    static bool InWater(World w, Creature c) => CreatureRules.IsSwimming(w, c)
+    public static bool InWater(World w, Creature c) => CreatureRules.IsSwimming(w, c)
         || !CreatureRules.IsFlying(c) && c.Area is { } a && w.Resources.TwoDA("surfacemat").Get(a.Walkmesh.SurfaceAt(c.Position), "IsWater") == "1";
 
     static bool OnGround(World w, Creature c) => !CreatureRules.IsFlying(c) && !InWater(w, c);

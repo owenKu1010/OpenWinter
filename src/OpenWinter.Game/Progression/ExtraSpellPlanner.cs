@@ -80,14 +80,17 @@ public static partial class ProgressionRules
                 }
 
             int minLevel = Math.Max(0, t.GetInt(row, "MinLevel", 0));   // request 456, 7
+            // request 456, 11 (Universal Spells): AsSchool, a school letter: what is chosen counts as that school for this character
+            // for good, and may be a spell of a barred school or one already known.
+            string asSchool = t.Get(row, "AsSchool").Trim() is { Length: > 0 } letter && letter != "****" ? letter : "";
             bool highest = t.GetInt(row, "Highest", 0) != 0;
             var pick = new ExtraSpellPick { Row = row, LearnInto = learner, MaxLevel = max };
             int available = 0;
             foreach (var (sp, l) in level.OrderBy(k => k.Value).ThenBy(k => k.Key))
             {
                 if (l > max || l < minLevel || (highest && l != max) || !Spells.SpellTable.Exists(w, sp) || spells.GetInt(sp, "UserType", 1) != 1) continue;
-                if (lc.KnownSpells.Any(k => k.Contains(sp)) || chosenAll.Contains(sp)) continue;
-                if (!PickMatches(w, sp, schools, descriptor) || !ForkSchools.MayLearn(w, s, learner, sp)) continue;
+                if (asSchool.Length == 0 && lc.KnownSpells.Any(k => k.Contains(sp)) || chosenAll.Contains(sp)) continue;
+                if (!PickMatches(w, sp, schools, descriptor) || asSchool.Length == 0 && !ForkSchools.MayLearn(w, s, learner, sp)) continue;
                 (pick.Choices.TryGetValue(l, out var list) ? list : pick.Choices[l] = new List<int>()).Add(sp);
                 available++;
             }
@@ -105,7 +108,8 @@ public static partial class ProgressionRules
                 if (l < 0) { plan.Errors.Add(new("extra-spells", $"{SpellName(w, sp)} can't be learnt as an extra spell now.")); continue; }
                 if (++took > pick.Count) continue;
                 if (CreatureRules.SpellLevelFor(w, s, learner, sp) < 0) ForkSpellLists.RecordPicked(s, learner, sp, l);
-                lc.KnownSpells[l].Add(sp);
+                if (!lc.KnownSpells[l].Contains(sp)) lc.KnownSpells[l].Add(sp);
+                if (asSchool.Length > 0) Spells.SpellTable.SetSchool(s, sp, asSchool);
             }
             if (took > pick.Count) plan.Errors.Add(new("extra-spells", $"Only {pick.Count} extra spell(s) can be learnt."));
             else if (took < pick.Count) plan.Errors.Add(new("extra-spells", $"Choose {pick.Count - took} more extra spell(s)."));

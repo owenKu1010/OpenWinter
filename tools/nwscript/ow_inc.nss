@@ -220,6 +220,13 @@ string OW_GetPicked(object oPlayer);
 int OW_GetPickedAppearance(object oPlayer);
 int OW_PromptOk(object oPlayer);
 
+// An opposed grapple check for scripts (tabletop rules): oFirst rolls its grapple modifier (base attack, Strength, size, feats, fork_grapplemod rows, OW_GRAPPLE_BONUS) plus nBonus
+// against oSecond's, which counts what is set against it. 1 the first wins, 0 the second wins, -1 classic rules or no creature.
+int OW_GrappleCheck(object oFirst, object oSecond, int nBonus = 0);
+
+// 1 when oCreature swims or stands in water (a surface the surfacemat table marks IsWater), 0 not, -1 no creature.
+int OW_InWater(object oCreature);
+
 // A psion's shapechange (tabletop rules): oCreature takes the looks and size of appearance row nAppearance, or of the creature blueprint sResRef when it is not "", and
 // keeps its own scores, hit points, gear and powers (it still manifests). nMaxHD: most hit dice of a blueprint (0 = any); fSeconds how long (0 = until OW_ShapechangeEnd or a rest);
 // bPlantsOnly: only the forms of fork_plantforms.2da (the smaller plants of animate plants). 0 done, 1 classic rules, 2 no such form, 3 too many hit dice, 4 not a plant form,
@@ -4444,6 +4451,22 @@ int OW_PromptOk(object oPlayer)
 {
     NWNXPushObject(oPlayer);
     NWNXCall("NWNX_OpenWinter", "PromptOk");
+    return NWNXPopInt();
+}
+
+int OW_GrappleCheck(object oFirst, object oSecond, int nBonus = 0)
+{
+    NWNXPushObject(oFirst);
+    NWNXPushObject(oSecond);
+    NWNXPushInt(nBonus);
+    NWNXCall("NWNX_OpenWinter", "GrappleCheck");
+    return NWNXPopInt();
+}
+
+int OW_InWater(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "InWater");
     return NWNXPopInt();
 }
 

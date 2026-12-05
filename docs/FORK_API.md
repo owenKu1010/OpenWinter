@@ -19,6 +19,12 @@
 
 | ApiLevel | 内容 |
 |---|---|
+| 87 | 需求 456 第 11 项（万用法术，UA 变化师）：`fork_spellpick` 加选填栏 `AsSchool`（学派字母）：这一行选的法术对这个角色永远算那个学派（可选禁制学派的、已会的法术），记在生物字符串 `OW_SPELLSCHOOL`（`法术号:字母;…`），施法与专精学派判定读它。数据：法师 5/10/15/20 级各一行（Feat 29001、AsSchool T、Lists OWN） |
+| 86 | 需求 146 补：PnP 难行地面（OW_DIFFICULT、地块、tileset 默认）进寻路：走一格难行地面的代价是 2 倍（极难行 4 倍），绕路更省就绕；不再取直线穿过比两端都差的地面。不受难行影响的生物（飞行、林地步法等）照旧 |
+| 85 | 需求 456 第 12 项：`fork_specialatk`（403）加选填栏 `Prone`（1＝没过豁免的被撞倒）、`Half`（扫尾，0＝过豁免不受伤，默认 1 减半），409 的 `fork_bigattack` 独有部分并入；新数据写 403 |
+| 84 | 需求 459 第 3 批补：隨從行為開關（CCOH 的 hench 面板）：请求 `hench-state` {target, flag, on}、`hench-states` {target}、`hench-mode` {target, mode, on}；通知 `hench-states` {target, flags{ranged,retryLocks,disarmTraps,search,stealth,busy}, distance 2\|4\|6\|0, healAt 75\|50\|25\|0}。flag 用原版 NW_ASC_* 数字（0x8000 远程、0x200 重试开锁、0x4000 拆陷阱、0x80 搜索、0x100 潜行；1/2/4 跟随 2/4/6 米、8/0x10/0x20 在 75/50/25% 治疗，两组各自互斥；0x40000000 忙，只能清除），存在随从的本地整数 `NW_ASSOCIATE_MASTER`（原版 AI 读它）。只准玩家自己的随从。`hench-mode` 同 `action-mode`，对象是随从。`hench-do` {target, action, object}（attack 攻击、openlock 开锁、disarm 拆陷阱、heal 治疗；回通知 `hench-do` {target, action, object, result}，1 已下令、0 拒绝、−1 这个动作还没做）；`hench-feat` {target, feat, sub, object 或 pos}（随从用自己的专长，同 `use-feat`；回通知 `hench-do` {target, action:"feat", object, result}，1 已请求、0 不是自己的随从或现在不能动）；还没做：hench-do 的 pickpocket／taunt／empathy／opendoor／lock／pickup／drop |
+| 83 | 需求 456 第 19–34 项盘点：新函数 `OpenWinter.GrappleCheck`（31）、`OpenWinter.InWater`（21）；物品整数 `OW_NATURAL_TOUCH`（33，武器按接触攻击打）；其余项的答复见需求 456 状态 |
+| 82 | 需求 96 后半（神祇给领域）：`fork_deitydomain.2da`（Deity＝角色上的神祇名，别名用 `\|` 隔开，不分大小写；Domain＝领域号；一行一个领域）。表里有该神祇就只给这些领域：建角、升级选领域、套装自动补全两个都要在里面，种族的 Must 领域也要在里面（不然报错）；表没列的神祇或没神祇＝不限。PnP。建角静态数据多一个 `deityDomains`（神祇名→领域号数组，给客户端筛选）。 |
 | 81 | 需求 463 与 453（龙血术士 4 级）：`fork_variant` 新选填栏 `Pick`（`DOMAIN`＝`DomainGive` 写 `*` 的域由玩家选；`SPELL:每日次数`＝从职业已知的、低于最高环的法术里选一个变成类法术能力，该环已知法术 −1、该环与高一环各少一个法术位，每开新环可重选），客户端请求 `variant-pick-list {class}`、`variant-pick {class,label,value}`，通知 `variant-picks`（见「变体的选择」）。 |
 | 80 | 需求 197（心力回馈多项属性）：请求 `psi-split {spell, burn:[力,敏,体,智,感,魅]}`，显现时引擎写 `OW_PSI_SPLIT_0`…`OW_PSI_SPLIT_5` 给灵能脚本（见「灵能点、灵能集中、显现选项」）。 |
 | 79 | 需求 462（问玩家一句话／选一个生物）：函数 `OpenWinter.PromptText`、`OpenWinter.PromptAnswer`、`OpenWinter.PickCreature`、`OpenWinter.PickedCreature`、`OpenWinter.PickedLook`、`OpenWinter.PromptOk`（脚本 `OW_PromptText`、`OW_GetPromptText`、`OW_PickCreature`、`OW_GetPicked`、`OW_GetPickedAppearance`、`OW_PromptOk`）。玩家答了就在玩家身上跑回呼脚本；答案存在玩家的局部变量 `OW_PROMPT_TEXT`（文字）、`OW_PICKED`（蓝图 resref）、`OW_PICKED_APPEARANCE`（外观行，没选 -1）、`OW_PROMPT_OK`（1 答了、0 取消）。客户端请求 `prompt-text-answer`、`pick-creature-answer`，通知 `prompt-text`、`pick-creature`。选单默认读表 `fork_pickcreature`（Resref Name HD Appearance），也可传 `fork_plantforms`（Appearance Name MaxHD）。 |
@@ -225,6 +231,8 @@
 | `OpenWinter.Madness` | 读的生物、豁免难度（0＝19）、来源物件 | 1 中了疯狂诅咒，0 豁免过了、已被诅咒或经典规则。卷匣魔像的卷轴（需求 438，煽动疯狂）：不过意志检定就立刻失去 1 点智力，之后每周再 1 点、不会恢复，智力 0 死亡；遗骸上的物品或放置物的脚本来调它|
 | `OpenWinter.MadnessCure` | 生物 | 1 解除了疯狂诅咒（有限祈愿术的脚本来调）|
 | `OpenWinter.FreeAttack` | 攻击者、目标 | 1 命中、0 没中、−1 没打成（经典规则、够不着、已死）。用主手武器全加值打一次近战，不占动作、不用掉本轮的借机攻击次数、也不引发借机（需求 451，圣念者的审判）
+| `OpenWinter.GrappleCheck` | 甲、乙、甲的额外加值 | 对抗擒抱检定（需求 456 第 31 项，PnP）：甲掷擒抱加值（基本攻击、力量、体型、专长、fork_grapplemod、OW_GRAPPLE_BONUS）加额外加值，乙掷被攻击一方的加值；平手比加值，再平重掷。1 甲赢、0 乙赢、−1 经典规则或没有生物。ow_inc 的 `OW_GrappleCheck` |
+| `OpenWinter.InWater` | 生物 | 1＝在游泳或站在水面（surfacemat 的 IsWater，不含飞行），0 不在，−1 没有生物（需求 456 第 21 项）。ow_inc 的 `OW_InWater` |
 | `OpenWinter.Shapechange` | 生物、外观行、生物蓝图 resref（空＝用外观行）、最多生命骰（0＝不限）、秒数（0＝直到结束或休息）、只限植物 | 0 成功、1 经典规则、2 没这个形态、3 生命骰太多、4 不在 fork_plantforms 里、5 在 fork_form 形态中、6 已是这个样子。任意变身（需求 455，只 PnP）：只换外观与体型，属性、生命值、装备、灵能与法术都留着，所以还能显能；fork_form 的形态或休息会结束它|
 | `OpenWinter.ShapechangeEnd` | 生物 | 1 还回了自己的样子，0 本来就没变 |
 | `OpenWinter.ShapechangePlants` | （无） | fork_plantforms 有几个较小植物形态 |
@@ -2703,6 +2711,16 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 变体选择的记录（需求 463、453，`ForkVariantPick`，进存档）：生物字串 `OW_VPICK_`（后接职业号、下划线、变体标签；值＝玩家选的域号，或「法术号@当时最高环」）
 传奇地点进行中的内部标记（需求 439，`ForkLegendLoc`，生物）：`OW_LEGEND_LOC_RUN`（字串，正在做的地点 Id）、`OW_LEGEND_LOC_MINUTES`（浮点，已过游戏分钟）、`OW_LEGEND_LOC_PICK`（整数，1＝等玩家选专长）、`OW_LEGEND_LOC_RETRY_` 加 Id（整数，检定失败时那项能力分数＋1，须涨过才可再试）。
 
+`OW_CARRIED_ASSOCS` `OW_CARRY_ASSOC`（生物：带着随从换区的记录，`ForkCarryAssociates`）
+`OW_CONFUSION_ATTACKER`（生物：困惑时“攻击来源”的记录，`ForkConfusion`）
+`OW_ENERGY_CHOICE`（生物整数：驱散能量治疗所选的能量，fork_energyheal 的 Type 空时读它，`ForkEnergyHeal`）
+`OW_POSSESSION_DC`（生物：附身开始时存下的豁免难度，`ForkPossession`）
+`OW_SYNERGY_SITUATION`（生物字符串：做检定的脚本设、清，fork_synergy 的 Situation 栏读它，`ForkFavored`）
+
+`OW_NATURAL_TOUCH`（物品整数：≠0＝这件武器（含天生武器）按接触攻击打，PnP，需求 456 第 33 项，`ForkTouchWeapon`）
+
+`OW_SPELLSCHOOL`（生物字符串：这个角色自己选定算某学派的法术，`法术号:学派字母;…`，需求 456 第 11 项，`SpellTable.ChosenSchool`）
+
 `OW_NO_AIR_UNTIL`（生物整数：NoAir 函数给的“没有空气”到世界时钟第几秒为止；到期自己清） `OW_NULLFIELD_WINKED`（生物字符串：在失效场里暂时消失的召唤生物要回到的地方） `OW_NULLFIELD_SHAPE_HP`（生物整数：变形被失效场暂停时，形体剩下的额外生命值，恢复时用回这个数，接口 321） `OW_SR_VERSUS`（效果第四个字符串的前缀：条件法术抗力的描述子位元）
 `OW_CRY_FROM` `OW_CRY_AT` `OW_CRY_SAVE`（生物：听懂了哪些敌人的战吼、什么时候、豁免加值还在不在） `OW_CRIED_AT`（生物：这一边上次喊战吼的时间） `OW_PARLEY_TRIED`（生物：谁试过对它喊话停战） `OW_LANG_GUESS_`（生物整数前缀 `OW_LANG_GUESS_<语言>_<说话者标签>`：猜语言的结果） `OW_READ_`（生物整数前缀 `OW_READ_<语言>_<物件标签>`：解读文字的结果，−1 看出了大意，否则是失败时的等级＋1）
 
@@ -2754,6 +2772,7 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 | `fork_metamagic` | Meta Feat Cost Name | 新增的超魔（Meta 从 64 起） |
 | `fork_metacut` | Feat Meta Cut | 专长减少的超魔升阶 |
 | `fork_rod` | Key Name Price CasterLevel Spells Feats Props Effect Meta MaxLevel Uses | 权杖（需求 397）。每一行是一支能打造的权杖；引擎自带一张（`ForkRods.BuiltIn`：DMG p.236 的超魔权杖：强效、延远、延时、极效、瞬发、默发，加 MIC／完美奥术的链发与能量替换〔酸冷电火〕，每种次级／一般／高等，共 33 行），模组有同名表就用模组的。**只往后加行，不改号**。**物品整数 `OW_ROD` ＝ 本表行号 ＋ 1**（0＝不是做出来的权杖；读取时减 1）。权杖是 base 44 空杖（蓝图 `nw_wmgrd002`，属性清空）。Key 短名；Name 英文（走字串表翻译，数字则当 strref）；Price 市价；CasterLevel；Spells 前置法术 spells.2da 行号，逗号分隔，可空；Feats 前置专长（超魔权杖是对应的超魔专长，选填，打造流程可读可不读）；Props 打造后挂上的物品属性，格式 `type,sub,cost,costValue,param,paramValue`，多个用 `;` 隔开，可空（超魔权杖是「施法：独有能力」每日 3 次，让权杖能被「使用」）；Effect 引擎对这支权杖做的事，现在只有 `metamagic`，空＝只有 Props；Meta 超魔权杖给的 METAMAGIC 值（含带数字的，如能量替换）；MaxLevel 能用在几环以下的法术（次级 3、一般 6、高等 9）；Uses 每日次数（目前固定 3，写在 Props 里） |
+| `fork_deitydomain` | Deity Domain | 神祇给的领域（需求 96）：一行一个领域，别名用 `\|` 隔开 |
 | `fork_metaquick` | Feat Meta | 有这个专长时，自发施法加上 Meta 里的超魔不再变成整轮动作（PnP 子规则「超魔」开着时；Meta 可多位相加） |
 | `fork_autometa` | Feat Meta MaxLevel | 免升阶的超魔 |
 | `fork_spellaccess` | Feat Column | 可学另一张法术表的法术 |
