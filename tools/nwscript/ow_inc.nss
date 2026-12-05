@@ -203,6 +203,15 @@ int OW_MoveAttack(object oAttacker, object oTarget, location lBefore, location l
 // Flyby Attack (request 427): a flying creature with the feat (or local OW_FLYBY) moves, makes one attack at any point of the move, moves
 // on, over its fly speed; the foe keeps its attack of opportunity. 1 queued, 0 classic, -1 no target, -2 can't attack, -3 not flying, -4 no feat.
 int OW_FlybyAttack(object oAttacker, object oTarget, location lBefore, location lAfter);
+// Contact (request 432, ApiLevel 29): 0 when Protection from Evil (OW_WARD_SUMMONED) or a magic circle / Hallow ward (OW_AddWard, summoned-only)
+// keeps oAttacker's natural weapons and hands off oDefender (a summoned or OW_CONJURED creature of the warded alignment); else 1.
+int OW_CanTouch(object oAttacker, object oDefender);
+// Takes nLevels levels away for good (recorded, OW_RestoreLostLevel gives them back). Returns the levels lost, -1 when a 1st-level creature lost 2 Con instead.
+int OW_LoseLevel(object oCreature, int nLevels = 1);
+// Whole game days since oCreature died; -1 when alive.
+int OW_DeadSince(object oCreature);
+// Each prepared spell still ready, and each use left of a spontaneous caster, is lost with nPercent chance (a rest gives them back). Returns how many.
+int OW_SpellLoss(object oCreature, int nPercent = 50);
 
 // Throws the melee weapon in oThrower's main hand at oTarget (PHB p.113: 10-foot range increment, five of them, -4 unless
 // the weapon has the local int OW_THROWING 1). It lands by the target unless it has OW_RETURNING 1. Tabletop rules only.
@@ -4099,6 +4108,37 @@ int OW_MoveAttack(object oAttacker, object oTarget, location lBefore, location l
     NWNXPushLocation(lBefore);
     NWNXPushLocation(lAfter);
     NWNXCall("NWNX_OpenWinter", "MoveAttack");
+    return NWNXPopInt();
+}
+
+int OW_CanTouch(object oAttacker, object oDefender)
+{
+    NWNXPushObject(oAttacker);
+    NWNXPushObject(oDefender);
+    NWNXCall("NWNX_OpenWinter", "CanTouch");
+    return NWNXPopInt();
+}
+
+int OW_LoseLevel(object oCreature, int nLevels = 1)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nLevels);
+    NWNXCall("NWNX_OpenWinter", "LoseLevel");
+    return NWNXPopInt();
+}
+
+int OW_DeadSince(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "DeadSince");
+    return NWNXPopInt();
+}
+
+int OW_SpellLoss(object oCreature, int nPercent = 50)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nPercent);
+    NWNXCall("NWNX_OpenWinter", "SpellLoss");
     return NWNXPopInt();
 }
 
