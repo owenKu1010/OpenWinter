@@ -6,7 +6,7 @@ namespace OpenWinter.Game.Rules;
 /// Request 412 (a creature type's spell-like abilities from a table), tabletop rules only: fork_spelllike.2da
 /// (Race, Feat, Spell, AtWill, Uses, CL, DcAbility, MinHD). A creature of the racialtypes row Race, or holding the feat
 /// Feat (give both and it needs both; at least one), with at least MinHD hit dice, has Spell as a spell-like ability:
-/// AtWill 1 = as often as it likes (a use is never spent, resting or not), else Uses uses a day (empty = 1), made ready
+/// AtWill 1 = as often as it likes (a use is never spent, resting or not), else Uses uses a day (empty = 1, "AGE" = the dragon's age category number, request 460), made ready
 /// by resting. CL (above 0) is the caster level, "AGE" the higher of the dragon's age category number and its sorcerer levels, else its hit dice; OW_SLA_CL (<see cref="ForkSpellLikeAbility"/>) still
 /// raises it. DcAbility (0 Strength ... 5 Charisma, empty = Charisma) is the ability whose modifier is in the save DC
 /// (10 + the spell's innate level + the modifier). The entries join the creature's special abilities (the spellbook's
@@ -40,7 +40,7 @@ public static class ForkSpellLikeTable
                     ? Math.Max(ForkDragons.Age(w, c), CreatureRules.ClassLevel(c, NwRules.ClassSorcerer))
                     : t.GetInt(r, "CL", 0);
                 int dc = t.GetInt(r, "DcAbility", -1);
-                want[r] = (spell, atWill, atWill ? 1 : Math.Max(1, t.GetInt(r, "Uses", 1)), cl > 0 ? cl : Math.Max(1, c.TotalLevel), dc is >= 0 and <= 5 ? dc : -1);
+                want[r] = (spell, atWill, atWill ? 1 : Math.Max(1, t.Get(r, "Uses").Trim().Equals("AGE", StringComparison.OrdinalIgnoreCase) ? ForkDragons.Age(w, c) : t.GetInt(r, "Uses", 1)), cl > 0 ? cl : Math.Max(1, c.TotalLevel), dc is >= 0 and <= 5 ? dc : -1);
             }
         bool changed = false;
         foreach (var gone in c.SpellAbilities.Where(a => a.TableRow >= 0 && !want.ContainsKey(a.TableRow)).ToList())
