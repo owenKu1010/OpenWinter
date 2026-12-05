@@ -1278,7 +1278,7 @@ public sealed partial class EffectSystem : IWorldSystem
             Creature? c = adopted ?? early ?? Scripting.Functions.ObjectFunctions.Spawn(_world,
                 (int)ObjectType.Creature, resref, area, location.Position, location.FacingDegrees * MathF.PI / 180f) as Creature;
             if (c == null) return;
-            if (c != master) { c.Master = master.Id; c.AssociateType = summoned; c.Faction = master.Faction; }
+            if (c != master) { c.Master = master.Id; c.AssociateType = summoned; c.Faction = _world.Factions.FactionOf(master) ?? master.Faction; }
             if (!adoption && e.Ints[1] != 0) Notify("appear", c, new { animation = 1 });
             if (!adoption && c != master) CreatureRules.SummonedLine(_world, master);
             if (!adoption && c != master) ForkSummoning.Augment(_world, master, c, e.SpellId);
