@@ -19,6 +19,7 @@
 
 | ApiLevel | 内容 |
 |---|---|
+| 16 | 水位与地形幻象（需求 421）：`WaterLevel`、`WaterLevelRevert`、`WaterLevelAt`（控水术：水位升降 N 尺，可还原）；`TerrainIllusion`、`TerrainIllusionDisbelieve`、`TerrainIllusionSees`、`TerrainIllusionEnd`（幻景地形、幻象奥秘：只有没识破的人看到画出来的地形，真实地面与行走网格不变）；通知 `water-level`，`area-tiles` 也会单发给某个玩家；`OW_WATER`、`OW_WATER_DEPTH` |
 | 15 | 需求 417（415 补第 7–13 项）：`WallHidden`、`WallBreakers`、`WallBreakBy`、`WallWeakness`（无形墙、被特定法术破的墙、怕某种伤害的墙）；`EffectMissOnce`（一次未命中）；`Hoist`、`HoistMove`、`HoistDrop`（吊起、搬运、摔下）；`SecretMark`、`SecretFound`、`SecretKnown`（暗门与隐藏物件）；`Illusion`、`IllusionEnd`；通知 `viewpoint`（第二视点）、`illusion`、`illusion-end` |
 | 14 | 真龙的碾压与扫尾：`BigAttack`；`fork_bigattack`（需求 409）；`fork_natural` 增 Dice7、StrHalves、Grab 栏；`fork_dragon` 增 Appearance、Scale 栏（真龙外观与缩放随年龄段，需求 410） |
 | 13 | 地形记号与异地发声：`TerrainMark`、`TerrainRevert`、`TerrainForget`、`SpeakFrom`（龙法术，需求 415）；通知 `rules-info`、`speech-at`（需求 414、415） |
@@ -119,6 +120,13 @@
 | `OpenWinter.HeightPatch` | 区域、形状（0 圆、1 矩形）、四个数（同 `GroundPatch`）、抬高的米数（负＝挖低，±50 以内） | 地块编号；0 没划（半径 ≤0 或高度 0）；−1 不是区域。脚本在区域里抬高或挖低一块地面（需求 146）：不改行走网格，只给那一带一个高度差；重叠处后划的算。生物的眼睛（视线的两端）按所站处的高度差抬高或降低；比视线高的土堆挡住视线（掩蔽、侦测、法术瞄准都走视线，一并受影响）；挖得 ≥0.75 米的坑里的目标、或两者之间 ≥0.75 米高（高过两人的脚）而没高过视线的土堆，给掩蔽（+4 AC、+2 反射，同 `ForkCover`）。存进区域字符串变量 `OW_HEIGHTS`，随存档。只在桌面规则下。服务器不改生物的 z，客户端要画出地面并把模型抬起来。客户端拿通知 `ground-heights`（需求 399，见 notify/world.md）：进区域送该玩家（有高度才送），地块增删或 `OW_HEIGHT`、`OW_HEIGHTS`、`OW_GROUND_HEIGHT` 改时送区域里所有玩家，内容 `{patches, triggers, ground}`（米；`ground` 是会真的改走路高度的 `RaiseGround` 那份，客户端只画不再另抬）；经典规则不送。包装 `OW_HeightPatch`、`OW_HeightPatchRect`。 |
 | `OpenWinter.HeightPatchRemove` | 区域、地块编号（0＝全部） | 拿掉几块；−1 不是区域。包装 `OW_HeightPatchRemove`。 |
 | `OpenWinter.GroundRise` | 区域、x、y（米） | 那里的地面比行走网格高几米（负＝低），浮点；无区域、经典规则＝0。触发区的 `OW_HEIGHT` 与地块都算。包装 `OW_GroundRiseAt`。 |
+| `OpenWinter.WaterLevel` | 区域、形状（0 圆、1 矩形）、四个数（同 `GroundPatch`）、升高的尺数（负＝降低，±100 以内） | 变更编号；0 没做（0 尺、半径 ≤0、经典规则）；−1 不是区域。控水术（需求 421）：模块没有水深，只有「地」和「深水」两种三角形，所以这样换算：区域的水面＝区域里水三角形高度的中位数（没有水就取该块下最低的地）；升 N 尺＝新水面盖过 4 尺以上的地变深水（会游泳的游，不会的照 `SwimmingSystem` 的游泳与溺水），降 N 尺＝剩下的水不到 4 尺（水深 − N ≤ 4）的水变地（区域的浮点变量 `OW_WATER_DEPTH` 是水深，尺，没设＝10）。重叠处相加；存进区域字符串变量 `OW_WATER`，随存档，重建行走网格（`SetTile`、`PaintTerrain`）后自动补上。拿走变更时行走网格还原成原本的旗标。客户端拿通知 `water-level`（见 notify/world.md）画水面。包装 `OW_WaterLevel`、`OW_WaterLevelRect`。 |
+| `OpenWinter.WaterLevelRevert` | 区域、变更编号（0＝全部） | 拿掉几个；−1 不是区域。水回到原样。包装 `OW_WaterLevelRevert`。 |
+| `OpenWinter.WaterLevelAt` | 区域、x、y（米） | 那里的水位升了几尺（负＝降），所有变更相加，浮点；无区域＝0。包装 `OW_WaterLevelAt`。 |
+| `OpenWinter.TerrainIllusion` | 区域、画法（同 `PaintTerrain`） | 幻象编号（正整数）；2 不是区域；−1 没有这套地砖；−2 画法读不懂；−3 这套地砖拼不出；−4 经典规则（需求 421，幻景地形、幻象奥秘）。区域里没识破它的玩家看到画出来的地形，之后进区域的也是；真实地砖、行走网格、所有规则和位置都不变（不像 `PaintTerrain` 对所有人改）。可以叠好几个，后做的盖在上面。不跟存档走（读档就没了，大家看到真实地形）。包装 `OW_TerrainIllusion`。 |
+| `OpenWinter.TerrainIllusionDisbelieve` | 区域、幻象编号、生物 | 1 这个生物现在看到真实地形了（若是区域里的玩家，立刻单发给他真实地砖）；2 本来就识破了；−1 没有这个幻象；−2 不是生物；3 不是区域。脚本自己掷意志豁免再调。包装 `OW_TerrainIllusionDisbelieve`。 |
+| `OpenWinter.TerrainIllusionSees` | 区域、幻象编号、生物 | 1 看到的是幻象，2 看到真实地形（识破了）；−1 没有这个幻象；−2 不是生物；3 不是区域。包装 `OW_TerrainIllusionSees`。 |
+| `OpenWinter.TerrainIllusionEnd` | 区域、幻象编号（0＝全部） | 结束了几个，看过它的玩家单发真实地砖；−1 不是区域。包装 `OW_TerrainIllusionEnd`。 |
 | `OpenWinter.TerrainMark` | 区域 | 记号编号（正整数）；0＝不是区域。记下区域现在的地砖，之后用 `TerrainRevert` 还原（幻景地形、塑石术这类暂时改地的法术先记再 `PaintTerrain`）。记号不跟存档走。包装 `OW_TerrainMark`。 |
 | `OpenWinter.TerrainRevert` | 区域、记号编号 | 1 地砖已照记号还原（重建行走网格、通知客户端，记号用掉）；−1 没有这个记号（没记过、已用过、读档后失效）；2 不是区域。`HeightPatch` 的地块不归它管，用 `HeightPatchRemove`。包装 `OW_TerrainRevert`。 |
 | `OpenWinter.TerrainForget` | 区域、记号编号 | 1 丢掉记号、区域不动（改动要永久时用）；−1 没有这个记号；2 不是区域。包装 `OW_TerrainForget`。 |
@@ -2123,6 +2131,8 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_HEIGHT` | 触发区（浮点，米）：这片地面比行走网格高（正）或低（负）几米，影响视线与掩蔽，只在桌面规则下（需求 146）。地块盖过触发区 |
 | `OW_HEIGHTS` | 区域（字符串）：脚本抬高或挖低的地块，`HeightPatch` 写。用 `;` 隔开，每块 `编号,c,x,y,半径,高度` 或 `编号,r,x0,y0,x1,y1,高度`（米）。读不懂的条目当作没有 |
 | `OW_GROUND_HEIGHT` | 区域字符串（需求 146，`OpenWinter.RaiseGround`）：升高或降低、**影响走路、寻路和站的高度**的地块（`OW_HEIGHTS` 只影响视线与掩蔽，两份各管各的、名字不冲突），"编号,c,x,y,半径,米" 或 "编号,r,x0,y0,x1,y1,米"，用 ; 隔开，随存档；重叠相加 |
+| `OW_WATER` | 区域（字符串）：脚本升降的水位，`WaterLevel` 写。用 `;` 隔开，每块 `编号,c,x,y,半径,尺` 或 `编号,r,x0,y0,x1,y1,尺`（米、尺）。读不懂的条目当作没有 |
+| `OW_WATER_DEPTH` | 区域（浮点，尺）：这个区域的水有多深（`WaterLevel` 降水时算水会不会干），没设或不是正数＝10 |
 | `OW_UI_ARG` | 生物（整数）：面板里选的数值。客户端 `use-feat` 带 `arg` 时引擎写在使用者身上，专长脚本读完自己清掉（需求 50）。 |
 | `OW_AFTER_BONUS` `OW_AFTER_KINDS` `OW_AFTER_TEXT` | 生物：留到掷骰之后才用的一次性加值（需求 76，只在桌面规则下）。`OW_AFTER_BONUS` 整数 N；`OW_AFTER_KINDS` 位：1 攻击检定（含接触攻击）、2 豁免、4 先攻；`OW_AFTER_TEXT` 字符串＝用掉时给玩家的一行（没写用通用句）。攻击、豁免**失败、而且再加 N 就成功**时自动用掉并改判成功；加了也不够、或骰出自然 1，不用掉。先攻是掷的时候直接加并用掉（同一次进入战斗的显示与回合顺序拿到同一个数）。用掉后三个变量清掉。引擎不分加值类型：与别的洞察加值不叠加要由脚本自己把关。 |
 | `OW_SKILL_ONCE` `OW_SKILL_ONCE_SKILLS` `OW_SKILL_ONCE_TEXT` | 生物：掷骰前宣告、下一次技能检定的一次性加值（需求 76）。`OW_SKILL_ONCE` 整数 N；`OW_SKILL_ONCE_SKILLS` 字符串＝逗号隔开的技能编号（"7,14"；空＝任何技能），不在名单里的检定不动它；`OW_SKILL_ONCE_TEXT` 同上。取 20 的检定与不给反馈的检定不用。 |

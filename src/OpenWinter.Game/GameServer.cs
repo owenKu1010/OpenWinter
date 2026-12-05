@@ -1112,7 +1112,9 @@ public sealed partial class GameServer : IWorldOutput
             viewer.Society.NextPerception = -1;
         }
         var sending = Nwnx.NwnxSession.SendingArea(World, s.Creature!, s.PlayerName + "/" + s.PublicKey, area);
-        s.Send(area.Describe(World.Resources.Talk).Write());
+        var described = area.Describe(World.Resources.Talk);
+        described.Tiles = Rules.ForkTerrainIllusion.TilesFor(area, s.Creature);   // request 421
+        s.Send(described.Write());
         sending?.After();
         s.Send(Clock().Write());
         if (!alreadyPlaced) World.AddToArea(s.Creature!, area, position, facing);

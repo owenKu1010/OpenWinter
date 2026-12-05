@@ -91,24 +91,36 @@ public static class AreaInstancing
     /// </summary>
     public static int PaintTerrain(World world, Area area, string terrain)
     {
+        int code = PlanTerrain(world, area, terrain, out var planned, out var changed);
+        if (code != 1 || changed.Count == 0) return code;
+        foreach (int i in changed) area.Tiles[i] = planned[i];
+        Scripting.Functions.AreaFunctions.TilesChanged(world, area, changed, 4, geometry: true);
+        area.ResetPathfinders();
+        return 1;
+    }
+
+    /// <summary>
+    /// What <see cref="PaintTerrain"/> would make of the tiles, without changing the area: 1 planned (<paramref name="planned"/> has
+    /// every tile, <paramref name="changed"/> the indexes that differ), or the negative codes PaintTerrain gives.
+    /// </summary>
+    internal static int PlanTerrain(World world, Area area, string terrain, out Net.TileInfo[] planned, out List<int> changed)
+    {
+        planned = area.Tiles; changed = [];
         if (world.Resources.Tileset(area.Tileset) is not { } set) return -1;
         var grid = TerrainPainter.Read(set, area.Width, area.Height, i => i < area.Tiles.Length
             ? new TerrainTile(area.Tiles[i].Id, area.Tiles[i].Orientation, area.Tiles[i].Height) : new TerrainTile(-1, 0, 0));
         if (!TerrainPainter.Paint(set, grid, terrain, out _)) return -2;
         if (TerrainPainter.Solve(set, grid) is not { } tiles || tiles.Length != area.Tiles.Length) return -3;
-        var changed = new List<int>();
+        planned = (Net.TileInfo[])area.Tiles.Clone();
         for (int i = 0; i < tiles.Length; i++)
         {
-            ref var t = ref area.Tiles[i];
+            ref var t = ref planned[i];
             // A tile already of the right shape stays as it is (features and hand-set tiles are not reshuffled).
             if (set.Tile(t.Id) is { } now && set.Tile(tiles[i].Id) is { } want && t.Height == tiles[i].Height
                 && now.Rotated(t.Orientation).Corners.Matches(want.Rotated(tiles[i].Orientation).Corners)) continue;
             t.Id = tiles[i].Id; t.Orientation = (byte)tiles[i].Orientation; t.Height = (sbyte)tiles[i].Height;
             changed.Add(i);
         }
-        if (changed.Count == 0) return 1;
-        Scripting.Functions.AreaFunctions.TilesChanged(world, area, changed, 4, geometry: true);
-        area.ResetPathfinders();
         return 1;
     }
 
@@ -272,6 +284,7 @@ public static class WalkmeshBuilder
             }
         }
         DoorService.SyncWalkmesh(area);
+        if (area.Locals.Strings.ContainsKey(Rules.ForkWater.PatchLocal)) Rules.ForkWater.Apply(area);   // request 421
     }
 
     /// <summary>
