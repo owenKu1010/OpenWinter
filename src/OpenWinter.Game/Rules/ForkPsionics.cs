@@ -602,6 +602,10 @@ public static class ForkPsionics
         return text;
     }
 
+    /// <summary>Whether the power's amount may be paid by burning several abilities (fork_powers column Split = 1; the spellbook entry then has "split").</summary>
+    public static bool CanSplit(World w, int spell) =>
+        PowerRow(w, spell) is >= 0 and var row && w.Resources.TwoDA("fork_powers").GetInt(row, "Split", 0) == 1;
+
     public static void SetSplit(Creature c, int spell, string text)
     {
         if (text.Length == 0) c.Locals.Strings.Remove(LocalSplit + spell); else c.Locals.Strings[LocalSplit + spell] = text;
