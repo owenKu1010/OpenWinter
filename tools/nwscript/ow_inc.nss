@@ -1858,6 +1858,26 @@ int OW_LegendLocHas(object oCreature, string sId)
     return NWNXPopInt();
 }
 
+// Request 455 (3): a line only oTo's player sees (Sending, Mass Sending): no link between the two is opened, nobody else
+// hears it, oFrom gets nothing back. For many listeners call it once for each. bAnyDistance FALSE: both must be in the
+// same area. Returns 1 delivered, 2 a bad argument, 3 oTo has no player to read it, 4 too far. ApiLevel 67.
+int OW_Whisper(object oFrom, object oTo, string sText, int bAnyDistance = FALSE)
+{
+    NWNXPushObject(oFrom);
+    NWNXPushObject(oTo);
+    NWNXPushString(sText);
+    NWNXPushInt(bAnyDistance);
+    NWNXCall("NWNX_OpenWinter", "SendWhisper");
+    return NWNXPopInt();
+}
+
+// Request 455 (2): pays with the creature's psionic focus (or its psicrystal's). TRUE when it was paid, FALSE when the
+// creature has none. Same as OW_PsionicFocus(oCreature, OW_PSIONIC_FOCUS_EXPEND).
+int OW_SpendFocus(object oCreature)
+{
+    return OW_PsionicFocus(oCreature, OW_PSIONIC_FOCUS_EXPEND) != 0;
+}
+
 // Wild empathy (tabletop rules): d20 + druid/ranger/fork_wildempathy levels + Charisma on the attitude table, for an
 // animal (a beast or magical beast of Intelligence 1-2 at -4). bRushed: a full-round action at -10 instead of a minute.
 // Returns the new attitude (1 hostile, 2 unfriendly, 3 indifferent, 4 friendly, 5 helpful; also kept in the target's
