@@ -39,6 +39,11 @@ public partial class DmBlueprintPreview : VBoxContainer
         "ArmorPart_RShin", "ArmorPart_LShin", "ArmorPart_RFoot", "ArmorPart_LFoot", "ArmorPart_Robe",
     };
 
+    /// <summary>The backdrop colour; no caption lines; a slow turn (the workshop's display stand uses these).</summary>
+    public Color Backdrop = new(0.05f, 0.055f, 0.065f);
+    public bool Bare, Spin;
+    public bool HasModel => _pivot.GetChildCount() > 0;
+
     ClientContent _content = null!;
     SubViewportContainer _frame = null!;
     SubViewport _viewport = null!;
@@ -85,7 +90,7 @@ public partial class DmBlueprintPreview : VBoxContainer
             Environment = new Godot.Environment
             {
                 BackgroundMode = Godot.Environment.BGMode.Color,
-                BackgroundColor = new Color(0.05f, 0.055f, 0.065f),
+                BackgroundColor = Backdrop,
                 AmbientLightSource = Godot.Environment.AmbientSource.Color,
                 AmbientLightColor = new Color(0.62f, 0.64f, 0.7f),
                 AmbientLightEnergy = 0.9f,
@@ -110,6 +115,13 @@ public partial class DmBlueprintPreview : VBoxContainer
         AddChild(_caption);
         _measure = UiTheme.Label("", 12, UiTheme.Muted);
         AddChild(_measure);
+        _caption.Visible = _measure.Visible = !Bare;
+        if (Bare) _frame.CustomMinimumSize = Vector2.Zero;
+    }
+
+    public override void _Process(double delta)
+    {
+        if (Spin && IsVisibleInTree()) _pivot.RotateZ((float)delta * 0.5f);
     }
 
     void Lamp(float energy, float x, float y, float z, Color color) =>
@@ -146,6 +158,18 @@ public partial class DmBlueprintPreview : VBoxContainer
         var built = ModelBuilder.BuildStatic(data, _content.Materials, shareMeshes: false);
         _pivot.AddChild(built.Root);
         if (glow is { } lit) _pivot.AddChild(Lamp(lit));
+        Frame(built.Root);
+    }
+
+    /// <summary>A creature by its look alone (no blueprint), e.g. an appearance.2da row.</summary>
+    public void ShowLook(Appearance look, string key)
+    {
+        if (key == _shown) return;
+        Clear();
+        _shown = key;
+        if (PartBasedBuilder.Build(look, _content) is not { } data) return;
+        var built = ModelBuilder.BuildStatic(data, _content.Materials, shareMeshes: false);
+        _pivot.AddChild(built.Root);
         Frame(built.Root);
     }
 

@@ -358,6 +358,7 @@ public partial class Main : Node3D
         var speech = new UI.HudParts.SpeechText { Session = _session, Camera = _camera, Interaction = _interaction };
         speechLayer.AddChild(speech);
         _session.SpeechReceived += speech.Say;
+        _session.Space.AddChild(new Views.IllusionView { Session = _session, SayAt = speech.SayAt });   // request 417: images and sounds
         AddChild(new UI.HudParts.Cursors { Session = _session, Interaction = _interaction, State = hudState });
         _session.Space.AddChild(new CommandReticle { Session = _session });
         var effects = new Views.EffectPlayer { Session = _session };
@@ -411,6 +412,8 @@ public partial class Main : Node3D
         // The key works under both interfaces (the classic one has no button for it); nothing to show, nothing opens.
         _input.ToggleClassPanel = () => { if (ClassPanel.Visible || ClassPanel.Groups.Count > 0) ClassPanel.Toggle(); };
         hud.AddChild(new CraftWindow { Session = _session });
+        hud.AddChild(new UI.HudParts.SecondSight { Session = _session });   // request 417: a far eye's view
+        hud.AddChild(new DragonRiteWindow { Session = _session });   // request 425: the dragonblood rebirth
         var enchant = new EnchantWindow { Session = _session };
         hud.AddChild(enchant);
         hud.OpenCraft = enchant.Open;

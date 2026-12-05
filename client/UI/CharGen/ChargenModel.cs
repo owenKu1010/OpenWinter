@@ -351,7 +351,7 @@ public sealed class LevelPlanView
     public bool HasSpells => Spells.Any(s => s.Needed) || CanSwapSpells;
     /// <summary>One class variant, alternate class feature or substitution level the level can take (the server's fork_variant offer).</summary>
     public sealed record VariantView(string Label, string Name, string Desc, string Kind, int Level, int Result,
-        List<(string Slot, string Name)> Replaces, List<string> Excludes, string Restore = "")
+        List<(string Slot, string Name)> Replaces, List<string> Excludes, string Restore = "", string Source = "")
     {
         public bool SubLevel => Kind == "SUBLEVEL";
         /// <summary>How much of the book is played (request 417): 0 all of it, 1 part, 2 only the marker feat, 3 not said.</summary>
@@ -417,7 +417,7 @@ public sealed class LevelPlanView
                 if (x.TryGetProperty("excludes", out var xl) && xl.ValueKind == JsonValueKind.Array)
                     foreach (var r in xl.EnumerateArray()) exc.Add(r.GetString() ?? "");
                 v.Variants.Add(new VariantView(S("label"), S("name"), S("desc"), S("kind"), x.TryGetProperty("level", out var lv) ? lv.GetInt32() : 0,
-                    x.TryGetProperty("result", out var rs) ? rs.GetInt32() : 1, reps, exc, S("restore").ToUpperInvariant()));
+                    x.TryGetProperty("result", out var rs) ? rs.GetInt32() : 1, reps, exc, S("restore").ToUpperInvariant(), S("source")));
             }
         v.CastAdvanceChosen = CastAdvance(p, "castAdvance", v.CastAdvanceChoices);
         v.CastAdvanceDivineChosen = CastAdvance(p, "castAdvanceDivine", v.CastAdvanceDivineChoices);

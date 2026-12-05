@@ -280,6 +280,9 @@ public partial class Main
         if (_args.ContainsKey("verify-speech")) await VerifySpeech(dir);
         if (_args.ContainsKey("verify-eyes")) await VerifyEyes(dir);
         if (_args.ContainsKey("verify-prcopt")) await VerifyPrcOptions(dir);
+        if (_args.ContainsKey("verify-craft")) await VerifyCraft(dir);
+        if (_args.ContainsKey("verify-417")) await VerifySpells417(dir);
+        if (_args.ContainsKey("verify-dragonrite")) await VerifyDragonRite(dir);
         GD.Print("[verify] done");
         return 0;
     }
@@ -580,19 +583,222 @@ public partial class Main
         await Shot(dir, "51_prcopt_notice");
     }
 
+    /// <summary>
+    /// --verify-417: J's notifies for P's spells, sent by the local server as zh-api will (docs/NOTIFY.md): control water
+    /// (water-level), a silent image and a ghost sound (illusion), ventriloquism (speech-at, then the line), and a prying
+    /// eye's second view (viewpoint) on another creature.
+    /// </summary>
+    async Task VerifySpells417(string dir)
+    {
+        if (_server?.World is not { } w || w.Get<OpenWinter.Game.Objects.Creature>(_session.ControlledId) is not { } pc) return;
+        if (Spellbook != null) Spellbook.Visible = false;
+        static IEnumerable<Node> Every(Node n) => n.GetChildren().SelectMany(c => Every(c).Prepend(c));
+        if (Every(GetTree().Root).OfType<UI.Hud>().FirstOrDefault() is { } hud417) HidePopups(hud417);
+        var p = pc.Position;
+        w.Output?.Notify("water-level", pc, new
+        {
+            patches = new object[]
+            {
+                new { id = 1, round = true, x0 = p.X + 2.5f, y0 = p.Y + 1, x1 = 1.6f, y1 = 0f, feet = 3 },
+                new { id = 2, round = false, x0 = p.X - 4.5f, y0 = p.Y - 1.5f, x1 = p.X - 2, y1 = p.Y + 1.5f, feet = -4 },
+            },
+            depth = 10,
+        }, pc);
+        w.Output?.Notify("illusion", pc, new { id = 7, caster = pc.Id, kind = "image", x = p.X + 1.5f, y = p.Y + 2.5f, z = p.Z, text = "88", radius = 0, seconds = 0 }, pc);
+        w.Output?.Notify("illusion", pc, new { id = 8, caster = pc.Id, kind = "sound", x = p.X - 2, y = p.Y + 2, z = p.Z, text = "门后好像有人在走动……", radius = 6, seconds = 0 }, pc);
+        await Wait(1.0);
+        w.Output?.Notify("speech-at", pc, new { speaker = pc.Id, x = p.X + 2, y = p.Y - 2, z = p.Z, text = "快跑！它们来了！", volume = 0 }, pc);
+        w.Output?.Notify("float-text", pc, new { text = "快跑！它们来了！" }, pc);
+        await Wait(1.5);
+        static IEnumerable<Node> All(Node n) => n.GetChildren().SelectMany(c => All(c).Prepend(c));
+        var water = _session.WaterLevels;
+        var ill = All(GetTree().Root).OfType<Views.IllusionView>().FirstOrDefault();
+        GD.Print($"[verify] 417: water patches {water?.Patches.Count} meshes {water?.GetChildCount()}, illusions {ill?.Shown.Count}");
+        await Shot(dir, "70_spells417");
+        var other = _session.Objects.Values.OfType<Views.CreatureView>().FirstOrDefault(v => v.ObjectId != _session.ControlledId);
+        if (other != null && w.Get<OpenWinter.Game.Objects.Creature>(other.ObjectId) is { } eye)
+        {
+            w.Output?.Notify("viewpoint", pc, new { eye = eye.Id, x = eye.Position.X, y = eye.Position.Y, z = eye.Position.Z, facing = 200f }, pc);
+            await Wait(1.5);
+            var sight = All(GetTree().Root).OfType<UI.HudParts.SecondSight>().FirstOrDefault();
+            GD.Print($"[verify] 417: second sight eye {sight?.Eye} shown {sight?.Visible}");
+            await Shot(dir, "71_viewpoint");
+            w.Output?.Notify("viewpoint", pc, new { eye = 0 }, pc);
+            await Wait(0.5);
+            GD.Print($"[verify] 417: after eye 0 shown {sight?.Visible}");
+        }
+        else GD.Print("[verify] 417: no other creature for the eye");
+    }
+
+    /// <summary>--verify-dragonrite: the rebirth rite's screens (request 425), from notifies sent the way J's server will.</summary>
+    async Task VerifyDragonRite(string dir)
+    {
+        if (_server?.World is not { } w || w.Get<OpenWinter.Game.Objects.Creature>(_session.ControlledId) is not { } pc) return;
+        if (Spellbook != null) Spellbook.Visible = false;
+        static IEnumerable<Node> All(Node n) => n.GetChildren().SelectMany(c => All(c).Prepend(c));
+        if (All(GetTree().Root).OfType<UI.Hud>().FirstOrDefault() is { } hud) HidePopups(hud);
+        var rite = All(GetTree().Root).OfType<UI.DragonRiteWindow>().FirstOrDefault();
+        object Checks(bool met) => new[]
+        {
+            new { code = "pnp", ok = true, need = "" }, new { code = "humanoid", ok = true, need = "" }, new { code = "alignment", ok = true, need = "" },
+            new { code = "int", ok = true, need = "" }, new { code = "scale", ok = met, need = met ? "" : "Missing: 1 scale" },
+            new { code = "gold", ok = true, need = "" }, new { code = "gear", ok = met, need = met ? "" : "Take off everything you wear" }, new { code = "once", ok = true, need = "" },
+        };
+        w.Output?.Notify("dragon-rite", pc, new { stage = "check", checks = Checks(false), gold = 100, scales = 1, hours = 48 }, pc);
+        await Wait(1.0);
+        await Shot(dir, "80_rite_check");
+        w.Output?.Notify("dragon-rite", pc, new { stage = "check", checks = Checks(true), gold = 100, scales = 1, hours = 48 }, pc);
+        await Wait(0.8);
+        if (All(rite!).OfType<Button>().FirstOrDefault(b => b.Name == "RiteStart") is { } start) { start.EmitSignal(BaseButton.SignalName.Pressed); await Wait(0.6); }
+        await Shot(dir, "80_rite_confirm");
+        w.Output?.Notify("dragon-rite", pc, new { stage = "running", running = new { fast = 18, sleep = 0 } }, pc);
+        await Wait(0.8);
+        await Shot(dir, "81_rite_running");
+        var choose = new
+        {
+            featDebt = 1, skillDebt = 2,
+            feats = new[] { new { feat = 1, name = "警觉" }, new { feat = 2, name = "坚韧" }, new { feat = 3, name = "闪避" } },
+            skills = new[] { new { skill = 1, name = "交涉", ranks = 4 }, new { skill = 2, name = "察觉", ranks = 2 } },
+            aspects = new[]
+            {
+                new { id = 0, name = "红龙之相", desc = "火焰抗力 5；吐息武器为火焰锥" }, new { id = 1, name = "蓝龙之相", desc = "电击抗力 5；吐息武器为闪电线" },
+                new { id = 2, name = "绿龙之相", desc = "强酸抗力 5；吐息武器为酸液锥" }, new { id = 3, name = "金龙之相", desc = "火焰抗力 5；吐息武器为火焰锥" },
+            },
+            swapFrom = new[] { new { feat = 1, name = "警觉" }, new { feat = 2, name = "坚韧" } },
+            swapTo = new[] { new { feat = 40, name = "龙之血统" }, new { feat = 41, name = "龙之吐息" } },
+        };
+        w.Output?.Notify("dragon-rite", pc, new { stage = "choose", choose }, pc);
+        await Wait(0.8);
+        await Shot(dir, "82_rite_debt");
+        var boxes = All(rite!).OfType<CheckBox>().ToList();
+        if (boxes.Count > 0) { boxes[0].ButtonPressed = true; await Wait(0.3); }
+        foreach (var plus in All(rite!).OfType<Button>().Where(b => b.Text == "+").Take(1).ToList()) { plus.EmitSignal(BaseButton.SignalName.Pressed); await Wait(0.2); }
+        if (All(rite!).OfType<Button>().Where(b => b.Text == "+").FirstOrDefault() is { } again) { again.EmitSignal(BaseButton.SignalName.Pressed); await Wait(0.3); }
+        await Shot(dir, "82_rite_debt_done");
+        if (All(rite!).OfType<Button>().FirstOrDefault(b => b.Name == "RiteNext") is { Disabled: false } next) { next.EmitSignal(BaseButton.SignalName.Pressed); await Wait(0.5); }
+        if (All(rite!).OfType<Button>().FirstOrDefault(b => b.Name == "RiteAspect") is { } aspect) { aspect.EmitSignal(BaseButton.SignalName.Pressed); await Wait(0.4); }
+        await Shot(dir, "83_rite_aspect");
+        if (All(rite!).OfType<Button>().FirstOrDefault(b => b.Name == "RiteNext") is { Disabled: false } next2) { next2.EmitSignal(BaseButton.SignalName.Pressed); await Wait(0.5); }
+        if (All(rite!).OfType<CheckBox>().FirstOrDefault() is { } trade) { trade.ButtonPressed = true; await Wait(0.4); }
+        await Shot(dir, "84_rite_swap");
+        GD.Print($"[verify] rite: shown {rite?.Visible}");
+    }
+
+    /// <summary>Windows that pop up on entering (the PRC options notice, learn a language) and would sit over the shots.</summary>
+    void HidePopups(UI.Hud hud)
+    {
+        static IEnumerable<Node> All(Node n) => n.GetChildren().SelectMany(c => All(c).Prepend(c));
+        hud.GetNodeOrNull("PrcOptionsNotice")?.QueueFree();
+        foreach (var label in All(GetTree().Root).OfType<Label>().Where(l => l.IsVisibleInTree() && l.Text == "学习语言").ToList())
+        {
+            Control top = label;
+            for (Node? n = label.GetParent(); n is Control c && !ReferenceEquals(c, hud); n = c.GetParent()) top = c;
+            if (!ReferenceEquals(top, hud)) top.Visible = false;
+        }
+    }
+
+    /// <summary>--verify-craft: the workshop (the HUD's Crafting button), each recipe page with its first line picked, then the quote slip.</summary>
+    async Task VerifyCraft(string dir)
+    {
+        if (Spellbook != null) Spellbook.Visible = false;
+        static IEnumerable<Node> All(Node n) => n.GetChildren().SelectMany(c => All(c).Prepend(c));
+        if (All(GetTree().Root).OfType<UI.Hud>().FirstOrDefault() is not { } hud || All(GetTree().Root).OfType<UI.EnchantWindow>().FirstOrDefault() is not { } bench) { GD.Print("[verify] craft: no window"); return; }
+        HidePopups(hud);
+        hud.OpenCraft?.Invoke();
+        await Wait(1.5);
+        GD.Print($"[verify] craft: workshop open {bench.Visible}");
+        await Shot(dir, "60_craft_hub");
+        async Task Page(string request, string shot, Func<Button, bool> pick)
+        {
+            _session.Request(request);
+            await Wait(1.5);
+            await Shot(dir, shot);
+            if (All(bench).OfType<Button>().FirstOrDefault(b => b.IsVisibleInTree() && pick(b)) is { } line)
+            {
+                string text = line.Text;
+                line.EmitSignal(BaseButton.SignalName.Pressed);
+                await Wait(1.5);
+                var seal = All(bench).OfType<UI.ParchmentSlip>().FirstOrDefault()?.Current;
+                GD.Print($"[verify] craft: {request} picked \"{text}\", seal {seal}");
+                await Shot(dir, shot + "_pick");
+            }
+            else GD.Print($"[verify] craft: {request} has nothing to pick");
+        }
+        await Page("charm-open", "61_craft_charm", b => b.Text.Contains('环') || b.Text.Contains("Circle"));
+        await Page("staff-open", "62_craft_staff", b => b.Text.Contains('环') || b.Text.Contains("Circle"));
+        await Page("construct-open", "63_craft_construct", b => b.Text.StartsWith('◆') || b.Text.StartsWith('◇'));
+        _session.Request("enchant-pick");
+        await Wait(1.2);
+        if (All(bench).OfType<Button>().FirstOrDefault(b => b.IsVisibleInTree() && b.Name.ToString().StartsWith("CraftItem")) is { } item)
+        {
+            item.EmitSignal(BaseButton.SignalName.Pressed);
+            await Wait(1.5);
+            await Shot(dir, "64_craft_item");
+        }
+        bench.Visible = false;
+        if (_server?.World is { } w && w.Get<OpenWinter.Game.Objects.Creature>(_session.ControlledId) is { } pc)
+        {
+            w.Output?.Notify("craft-quote", pc, new { kind = "Wand", name = "魔法飞弹", level = 1, casterLevel = 1, market = 750, gold = 375, xp = 30, days = 1, made = false,
+                problems = new[] { "You need a blank item of that kind.", "Your caster level is too low." } }, pc);
+            await Wait(1.2);
+            await Shot(dir, "65_craft_quote");
+            w.Output?.Notify("craft-quote", pc, new { kind = "Scroll", name = "魔法飞弹", level = 1, casterLevel = 1, market = 25, gold = 12, xp = 1, days = 0, made = true, problems = Array.Empty<string>() }, pc);
+            await Wait(1.2);
+            await Shot(dir, "65_craft_quote_made");
+        }
+    }
+
     /// <summary>Request 417: the variant cards' grades and groups, then "only fully played".</summary>
     async Task VerifyVariantCards(string dir, Node gen)
     {
         static IEnumerable<Node> All(Node n) => n.GetChildren().SelectMany(c => All(c).Prepend(c));
         var chips = All(gen).OfType<Label>().Select(l => l.Text).Where(t => t is "完整还原" or "部分还原" or "仅标记").GroupBy(t => t).Select(g => $"{g.Key} {g.Count()}");
         GD.Print($"[verify] variants: cards {All(gen).OfType<UI.Kit.SelectCard>().Count(c => c.IsVisibleInTree())}, tags {string.Join(", ", chips)}");
-        if (All(gen).OfType<CheckBox>().FirstOrDefault(b => b.Text == "只看完整还原") is not { } only) { GD.Print("[verify] variants: no filter box"); return; }
-        only.ButtonPressed = true;
+        if (All(gen).OfType<Button>().FirstOrDefault(b => b.Name == "VariantsFullTab") is not { } full
+            || All(gen).OfType<Button>().FirstOrDefault(b => b.Name == "VariantsAllTab") is not { } every) { GD.Print("[verify] variants: no tabs"); return; }
+        full.ButtonPressed = true; full.EmitSignal(BaseButton.SignalName.Pressed);
         await Wait(0.8);
         GD.Print($"[verify] variants: after the filter {All(gen).OfType<UI.Kit.SelectCard>().Count(c => c.IsVisibleInTree())} cards");
         await Shot(dir, "07_options_full");
-        only.ButtonPressed = false;
+        every.ButtonPressed = true; every.EmitSignal(BaseButton.SignalName.Pressed);
         await Wait(0.5);
+        int Shown() => All(gen).OfType<UI.Kit.SelectCard>().Count(c => c.IsVisibleInTree());
+        if (All(gen).OfType<LineEdit>().FirstOrDefault(e => e.Name == "VariantsSearch") is { } search)
+        {
+            search.Text = "Fire"; search.EmitSignal(LineEdit.SignalName.TextChanged, "Fire");
+            await Wait(0.6);
+            GD.Print($"[verify] variants: search \"Fire\" leaves {Shown()} cards");
+            await Shot(dir, "07_options_search");
+            search.Text = ""; search.EmitSignal(LineEdit.SignalName.TextChanged, "");
+            await Wait(0.3);
+        }
+        GD.Print($"[verify] variants: groups {string.Join(" | ", All(gen).OfType<Button>().Where(b => b.Name == "VariantsGroup" && b.IsVisibleInTree()).Select(b => b.Text))}");
+        if (All(gen).OfType<Button>().FirstOrDefault(b => b.Name == "VariantsGroup") is { } first)
+        {
+            first.EmitSignal(BaseButton.SignalName.Pressed);
+            await Wait(0.6);
+            await Shot(dir, "07_options_folded");
+            first.EmitSignal(BaseButton.SignalName.Pressed);
+            await Wait(0.3);
+        }
+        if (All(gen).OfType<Button>().FirstOrDefault(b => b.Name == "VariantsNoneTab") is { } noneTab)
+        {
+            noneTab.ButtonPressed = true; noneTab.EmitSignal(BaseButton.SignalName.Pressed);
+            await Wait(0.6);
+            GD.Print($"[verify] variants: \"no variant\" leaves {Shown()} cards");
+            await Shot(dir, "07_options_none");
+            every.ButtonPressed = true; every.EmitSignal(BaseButton.SignalName.Pressed);
+            await Wait(0.4);
+        }
+        if (All(gen).OfType<OptionButton>().FirstOrDefault(o => o.Name == "VariantsGroupBy") is { } groupBy)
+            foreach (int mode in new[] { 1, 2, 0 })
+            {
+                groupBy.Select(mode); groupBy.EmitSignal(OptionButton.SignalName.ItemSelected, mode);
+                await Wait(0.8);
+                if (mode == 0) break;
+                GD.Print($"[verify] variants: grouped {mode}: {string.Join(" | ", All(gen).OfType<Button>().Where(b => b.Name == "VariantsGroup" && b.IsVisibleInTree()).Select(b => b.Text))}");
+                await Shot(dir, $"07_options_group{mode}");
+            }
     }
 
     /// <summary>The rules-info notify request 414 asks for, from the local server's own ForkSystems (one side or the other for the shot).</summary>

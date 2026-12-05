@@ -18,7 +18,7 @@ static class EnchantRequests
         var w = r.World;
         var items = w.Inventory.AllItems(r.Player)
             .Where(i => ItemEnchanting.KindOf(w, i) != null && !ForkItemLock.Locked(i))
-            .Select(i => new { id = i.Id, name = ItemName(w, i), kind = ItemEnchanting.KindOf(w, i)!.Value.ToString() })
+            .Select(i => new { id = i.Id, name = ItemName(w, i), kind = ItemEnchanting.KindOf(w, i)!.Value.ToString(), resref = i.ResRef })
             .ToArray();
         w.Output?.Notify("enchant-pick", r.Player, new { items }, r.Player);
     }
@@ -37,7 +37,7 @@ static class EnchantRequests
             .ToArray();
         w.Output?.Notify("enchant-item", r.Player, new
         {
-            item = item.Id, name = ItemName(w, item), kind = kind.Value.ToString(),
+            item = item.Id, name = ItemName(w, item), kind = kind.Value.ToString(), resref = item.ResRef,
             masterwork = !ItemEnchanting.NeedsMasterwork(w, item), masterworkGold = ItemEnchanting.NeedsMasterwork(w, item) ? ItemEnchanting.MasterworkGold(w, item) : 0,
             have = item.Properties.Where(p => p.Valid).Select(p => Examine.PropertyText(w, p)).Where(t => t.Length > 0).ToArray(),
             types,

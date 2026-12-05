@@ -6228,12 +6228,9 @@ Alternate class features	替代职业能力
 Substitution levels	替换等级
 Racial substitution levels	种族替换等级
 Other variants	其他变体
-{0} {1}	{0} {1}
 Fully played	完整还原
 Partly played	部分还原
 Marker only	仅标记
-Only fully played	只看完整还原
-Hide the variants whose abilities are only partly made, or only marked.	隐藏能力只做了一部分、或只有标记的变体。
 Every ability the book gives this variant is in the game.	原书给这个变体的能力，游戏里都有。
 Some of its abilities are in the game; the description lists what isn't yet.	部分能力已做进游戏；说明里列出还没做的。
 Only its marker feat is given for now: the abilities themselves aren't in the game yet.	目前只给标记专长，能力本身还没做进游戏。
@@ -6249,3 +6246,114 @@ You can't cast this spell.	你不能施放这个法术。
 You need a blank item of that kind.	你需要这种空白物品。
 A spell the item needs isn't at hand.	物品需要的法术没有准备好。
 This spell can't be put into that item.	这个法术不能放进那件物品。
+All variants ({0})	全部变体（{0}）
+Fully played ({0})	完整还原（{0}）
+Gold "Fully played": every ability the book gives is in the game. "Partly played": some are, the description lists the rest. Grey "Marker only": only its feat for now.	金框「完整还原」：原书给的能力游戏里都有；「部分还原」：做了一部分，说明里列出没做的；灰色「仅标记」：目前只给标记专长。
+Replaces nothing	不取代
+Search names, descriptions, replaced features	搜索名称、说明、取代的能力
+No variant matches. Clear the search or pick "All variants".	没有符合的变体。清空搜索，或选「全部变体」。
+How the variants are grouped	变体的分组方式
+Group by source book	按书籍分组
+Group by replaced feature	按取代的能力分组
+Group by kind	按类型分组
+Replaces {0}	取代：{0}
+Click to fold or unfold	点一下收合或展开
+Class variant	职业变体
+Alternate class feature	替代职业能力
+Substitution level	替换等级
+Racial substitution level	种族替换等级
+Other variant	其他变体
+Unearthed Arcana	破译奥秘
+Player's Handbook II	玩家手册2
+Complete Warrior	完美战士
+Complete Champion	完美斗士
+Complete Mage	完美巫师
+Complete Psionic	完美灵能
+Races of Stone	石之族裔
+Races of the Wild	荒野族裔
+Races of Destiny	天命族裔
+Races of the Dragon	龙之族裔
+Races of Eberron	艾伯伦的种族
+Magic of Incarnum	魂能之书
+Dragon Magic	龙之魔法
+Drow of the Underdark	幽暗地域的卓尔
+Cityscape	城市风光
+Dungeonscape	地城风光
+Sandstorm	沙暴书
+Stormwrack	风暴书
+Frostburn	霜燃书
+Ravenloft Player's Handbook	鸦阁玩家手册
+# 制作工坊（工作台与委托单）
+Workshop	工匠工坊
+Choose what to make	选要做的东西
+Recipes	配方
+Spends a spell you have ready	用掉一个准备好的法术
+Several spells share its charges	几个法术共用充能
+Its powers come from the rod table	效果照权杖表
+A golem that takes your orders	听你号令的魔像
+Traps and the other mundane crafts	陷阱与其他手艺
+Enchant what you carry	附魔身上的物品
+Pick a recipe on the left, or an item to give more abilities. The cost is written here before any work begins.	在左边挑一个配方，或挑一件物品加能力。开工前，花费会先写在这张单子上。
+Back to the recipes	回到配方
+Market price	市价
+{0} gp	{0} 金币
+Needs each day	每天要用的法术
+Still missing	还缺
+Seal: ready	准
+Seal: missing	缺
+Circle {0}	{0}环
+Spell level 3 or lower	3 环以下的法术
+Any spell you can cast	你会施的任何法术
+Spell level 4 or lower, 50 charges	4 环以下，50 发充能
+Pick one in the middle to see its cost.	在中间挑一个就能看到花费。
+Rods	权杖
+Constructs	构装生物
+No variant	不用变体
+Take the class as written: clears the variants picked at this level and hides the list.	照原职业走：清掉这一级选的变体，并收起列表。
+This level takes no variant: the class as the book first wrote it. Pick another tab to choose one.	这一级不取变体，职业照原书本来的样子。想选变体就点其他分页。
+What the far eye sees	远方之眼所见
+# 龙裔重生仪式（需求 425）
+Dragonblood rebirth	龙裔重生
+The terms of the covenant	契约条款
+Played by the tabletop rules	照原书规则（PnP）
+A humanoid	类人生物
+Not evil	非邪恶阵营
+Intelligence 3 or more	智力 3 以上
+A metallic dragon scale	一片金属龙鳞
+100 gold pieces	100 金币
+Nothing worn or held	身上没有穿戴任何装备
+Not reborn before	尚未重生过
+Missing: 1 scale	缺：鳞片 ×1
+Take off everything you wear	先脱下全部装备
+Can't be undone: you are a dragonblood for good. Your size, speed and looks stay those of your birth; some extra feats or skill points from your old race are given back.	不可逆：重生后永久成为龙裔。体型、速度、外观保持原种族；原种族给的部分额外专长或技能点要退回。
+Price: {0} gold and {1} metallic dragon scale · takes {2} hours (a day's fast, then a day asleep in the egg)	代价：{0} 金币与 {1} 片金属龙鳞 · 历时 {2} 小时（一天斋戒，再在卵中睡一天）
+Begin? Once the price is paid, it isn't returned, even if the rite is broken off.	确定开始？代价一旦付出就不退还，仪式中断也一样。
+Begin the rite	开始仪式
+Meet every term first.	先满足全部条款。
+The classic rules have no rebirth rite: a dragonblood is chosen when the character is made.	经典规则没有重生仪式：龙裔要在建角时选。
+The rite is under way	仪式进行中
+The fast	斋戒
+No food or drink, in prayer to the dragon in your blood.	不吃不喝，向血脉中的龙祈祷。
+Asleep in the egg	卵中沉睡
+Wrapped in a shell of hardened mud, you dream of your new self.	裹在硬泥壳中，梦见新的自己。
+Fighting, moving or putting gear on starts the rite over from the beginning. What was paid isn't returned.	战斗、移动或穿上装备都会让仪式从头开始，已付的代价不退还。
+Abandon (nothing returned)	放弃（不退还）
+Not begun	尚未开始
+{0} / 24 hours	已 {0} / 24 小时
+Reborn: step {0} of {1}	重生：第 {0} 步，共 {1} 步
+Give back what your old race granted	退回原种族给的
+A dragonblood doesn't keep the extra feat or skill points of the race it was born to. Choose what goes.	龙裔不保留原种族给的额外专长或技能点。选要退回哪些。
+Feats to give back: {0} / {1}	要退回的专长：{0} / {1}
+Skill points to give back: {0} / {1}	要退回的技能点：{0} / {1}
+{0} (rank {1})	{0}（等级 {1}）
+Choose your dragon aspect	选择你的龙之相
+It can't be changed once chosen.	选定后不能更改。
+Trade a feat (optional)	换一个专长（可选）
+You may trade one feat you have for a 1st-level feat that asks for draconic blood.	可以把一个已有专长换成一个要求龙血的 1 级专长。
+Trade one feat	换一个专长
+(choose)	（请选择）
+Give up	换掉
+Take instead	换成
+Begin the rebirth	确认开始
+Your race can take the rite	你的种族可以进行仪式
+Your race can't take the rite yet	你的种族暂时不能进行仪式
