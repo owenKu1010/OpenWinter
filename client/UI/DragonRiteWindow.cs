@@ -129,8 +129,8 @@ public partial class DragonRiteWindow : Control
 
     void Build()
     {
-        foreach (var c in _body.GetChildren()) c.QueueFree();
-        foreach (var c in _foot.GetChildren()) c.QueueFree();
+        foreach (var c in _body.GetChildren()) { _body.RemoveChild(c); c.QueueFree(); }
+        foreach (var c in _foot.GetChildren()) { _foot.RemoveChild(c); c.QueueFree(); }
         switch (_stage)
         {
             case "running": Running(); break;

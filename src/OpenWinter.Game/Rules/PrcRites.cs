@@ -167,6 +167,8 @@ public static class PrcRites
     [Requests.ClientRequest("prc-options")]
     static void OptionsRequest(Requests.Request r)
     {
+        // The handbook sides its cards by the rules this game plays (request 414): send them along.
+        r.World.Systems.OfType<ForkRulesInfo>().FirstOrDefault()?.Send(r.Player, true);
         if (r.Player is { HasPlayer: true } pc && w(r) is { } convo) Start(convo, pc, "prc_switchesc");
         static Conversations.ConversationService? w(Requests.Request r) => r.World.Systems.OfType<Conversations.ConversationService>().FirstOrDefault();
     }
