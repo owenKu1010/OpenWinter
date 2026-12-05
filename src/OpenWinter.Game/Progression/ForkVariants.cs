@@ -15,7 +15,7 @@ public sealed record ClassVariant(string Label, string Name, IReadOnlyList<int> 
     IReadOnlyList<string> Replaces, IReadOnlyList<(int Feat, int Level)> Gives, IReadOnlyList<int> Races,
     IReadOnlyList<string> Excludes, string System, int Level = 0, int Hd = 0, int Bab = 0, int Fort = 0, int Ref = 0, int Will = 0,
     IReadOnlyList<string>? Align = null, int Max = 0, IReadOnlyList<int>? Domains = null, string BabProg = "",
-    string SlotLoss = "", string KnownLoss = "", string UsesAdj = "")
+    string SlotLoss = "", string KnownLoss = "", string UsesAdj = "", string Pick = "")
 {
     /// <summary>A substitution level: it takes the place of one class level, which it is chosen at.</summary>
     public bool IsSubLevel => Kind == "SUBLEVEL";
@@ -87,7 +87,7 @@ public static class ForkVariants
             list.Add(new ClassVariant(label, t.Get(r, "Name").Trim(), Ints(t.Get(r, "Class")), t.Get(r, "Kind").Trim().ToUpperInvariant(),
                 Words(t.Get(r, "Replaces")), gives, Ints(t.Get(r, "Races")), Words(t.Get(r, "Excludes")), t.Get(r, "System").Trim().ToUpperInvariant(),
                 t.GetInt(r, "Level", 0), t.GetInt(r, "Hd", 0), t.GetInt(r, "Bab", 0), t.GetInt(r, "Fort", 0), t.GetInt(r, "Ref", 0), t.GetInt(r, "Will", 0), Words(t.Get(r, "Align")), t.GetInt(r, "Max", 0), Ints(t.Get(r, "Domain")), t.Get(r, "BabProg").Trim().ToUpperInvariant(),
-                CellOrEmpty(t.Get(r, "SlotLoss")), CellOrEmpty(t.Get(r, "KnownLoss")), CellOrEmpty(t.Get(r, "UsesAdj"))));
+                CellOrEmpty(t.Get(r, "SlotLoss")), CellOrEmpty(t.Get(r, "KnownLoss")), CellOrEmpty(t.Get(r, "UsesAdj")), CellOrEmpty(t.Get(r, "Pick"))));
         }
         return list;
     }
@@ -114,7 +114,7 @@ public static class ForkVariants
                     if (at > colon && int.TryParse(part[(at + 1)..], out int from) && classLevel < from) continue;
                     sum += Math.Max(0, n);
                 }
-        return sum;
+        return sum + ForkVariantPick.Loss(w, c, cls, spellLevel, known);   // request 453: what a picked spell takes off
     }
 
     /// <summary>Whether two feats are ranks of one feat (feat.2da SUCCESSOR: Wild Shape 305 &gt; 335 ... 339), so a row naming the first counts for a question about the last.</summary>
