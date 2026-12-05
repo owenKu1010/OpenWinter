@@ -70,6 +70,7 @@ public partial class EnchantWindow : Control
             case "enchant-type": using (var d = JsonDocument.Parse(m.Json)) ShowType(d.RootElement); break;
             case "enchant-quote": _quote = JsonDocument.Parse(m.Json).RootElement.Clone(); BuildRight(); break;
             case "staff-open": using (var d = JsonDocument.Parse(m.Json)) ShowStaff(d.RootElement); break;
+            case "mithral-open": using (var d = JsonDocument.Parse(m.Json)) ShowMithral(d.RootElement); break;
             case "charm-open": using (var d = JsonDocument.Parse(m.Json)) ShowCharm(d.RootElement); break;
             case "construct-open": using (var d = JsonDocument.Parse(m.Json)) ShowConstructs(d.RootElement); break;
             case "enchant-started": Visible = false; break;
@@ -122,6 +123,7 @@ public partial class EnchantWindow : Control
         Frame(UiLanguage.T("Choose an item"));
         _left.AddChild(Ui.Button(UiLanguage.T("Crafting skills (hub)"), () => { Visible = false; Session.Request("craft"); }));
         _left.AddChild(Ui.Button(UiLanguage.T("Make a potion, scroll or wand"), () => Session.Request("charm-open")));
+        _left.AddChild(Ui.Button(UiLanguage.T("Make an item of mithral"), () => Session.Request("mithral-open")));
         _left.AddChild(Ui.Button(UiLanguage.T("Make a staff"), () => Session.Request("staff-open")));
         _left.AddChild(Ui.Button(UiLanguage.T("Make a construct"), () => Session.Request("construct-open")));
         _left.AddChild(Ui.Button(UiLanguage.T("Make a rod"), () => Session.Request("rod-open")));
@@ -306,6 +308,41 @@ public partial class EnchantWindow : Control
         });
         start.Disabled = problems.Count > 0;
         _right.AddChild(start);
+    }
+
+    // ------------------------------------------------------------------ mithral
+
+    void ShowMithral(JsonElement d)
+    {
+        _mode = "mithral"; _item = 0; _quote = null;
+        Frame(UiLanguage.T("Make an item of mithral"));
+        _left.AddChild(Ui.Button(UiLanguage.T("Back"), () => Session.Request("enchant-pick")));
+        _middle.AddChild(Ui.Section(UiLanguage.T("Choose an item")));
+        var items = d.GetProperty("items").EnumerateArray().ToList();
+        if (items.Count == 0) _middle.AddChild(Ui.Text(UiLanguage.T("You carry no armor, shield or metal weapon to make of mithral."), Ui.TextStyle.Body, Palette.TextSecondary));
+        foreach (var it in items)
+        {
+            uint id = it.GetProperty("id").GetUInt32();
+            int gold = it.GetProperty("gold").GetInt32();
+            var b = Ui.Button($"{it.GetProperty("name").GetString()}  ({gold})", () => Session.Request("mithral-make", new { item = id }));
+            b.Alignment = HorizontalAlignment.Left;
+            b.ClipText = true;
+            b.Disabled = !it.GetProperty("afford").GetBoolean();
+            _middle.AddChild(b);
+        }
+        _right.AddChild(Ui.Section(UiLanguage.T("Mithral")));
+        _right.AddChild(Ui.Stat(UiLanguage.T("Gold"), $"{d.GetProperty("gold").GetInt32()}", Palette.Accent));
+        foreach (var line in new[]
+        {
+            "Mithral armor counts as one category lighter for movement; its check penalty is 3 less, spell failure 10% less and maximum Dexterity 2 more.",
+            "Anything of mithral weighs half and counts as masterwork (the cost is included).",
+            "The price is paid in gold: armor 1,000 / 4,000 / 9,000 (light, medium, heavy), a shield 1,000, any other item 500 per pound.",
+        })
+        {
+            var t = Ui.Text(UiLanguage.T(line), Ui.TextStyle.Caption, Palette.TextMuted);
+            t.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            _right.AddChild(t);
+        }
     }
 
     // ------------------------------------------------------------------ a potion, scroll or wand

@@ -6247,3 +6247,10 @@ dm-examine：屬性、豁免、旗標、本地變數、背包	dm-examine：属�
 城主總面板：所有 DM 動作分頁排開，不必記快捷鍵（Ctrl+D）	城主总面板：所有 DM 动作分页排开，不必记快捷键（Ctrl+D）
 There is no room for it there.	那里放不下。
 You cannot go home in the middle of a fight.	战斗中不能回家。
+Make an item of mithral	用秘银制作物品
+You carry no armor, shield or metal weapon to make of mithral.	你身上没有可以改用秘银制作的护甲、盾牌或金属武器。
+Mithral	秘银
+Mithral armor counts as one category lighter for movement; its check penalty is 3 less, spell failure 10% less and maximum Dexterity 2 more.	秘银护甲在移动上算轻一级；检定减值少 3，奥术失败率少 10%，最大敏捷加值多 2。
+Anything of mithral weighs half and counts as masterwork (the cost is included).	秘银物品重量减半，并视同精制品（成本已含）。
+The price is paid in gold: armor 1,000 / 4,000 / 9,000 (light, medium, heavy), a shield 1,000, any other item 500 per pound.	价格以金币支付：护甲 1,000／4,000／9,000（轻、中、重），盾牌 1,000，其他物品每磅 500。
+This item can't be made of mithral.	这件物品不能用秘银制作。

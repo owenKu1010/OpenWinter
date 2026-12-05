@@ -232,4 +232,26 @@ public class ItemEnchantingTests
         Assert.False(ItemCreation.BeginChosen(w, maker, CraftKind.Potion, 58));
         Assert.Null(ItemCreation.BlankFor(w, maker, CraftKind.Scroll));
     }
+
+    [Fact]
+    public void MithralCostsTheBooksSurchargeAndMarksTheItem()
+    {
+        var w = Make();
+        var maker = Maker(w);
+        var plate = w.Inventory.CreateOn("nw_aarcl012", maker, 1, "");   // full plate
+        var sword = Thing(w, Longsword);
+        Assert.Equal(-1, ItemMithral.Gold(w, Thing(w, Potion)));
+        Assert.Equal(ItemMithral.PerPound * 4, ItemMithral.Gold(w, sword));   // a longsword weighs 4 lb
+        Assert.Contains("The item has to be yours.", ItemMithral.Problems(w, maker, sword));
+        if (plate != null)
+        {
+            int price = ItemMithral.Gold(w, plate);
+            Assert.Contains(price, new[] { ItemMithral.Light, ItemMithral.Medium, ItemMithral.Heavy });
+            maker.Gold = 20000;
+            Assert.True(ItemMithral.Make(w, maker, plate));
+            Assert.True(ForkMithral.Is(w, plate));
+            Assert.Equal(20000 - price, maker.Gold);
+            Assert.Equal(-1, ItemMithral.Gold(w, plate));   // once is enough
+        }
+    }
 }
