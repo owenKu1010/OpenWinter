@@ -439,7 +439,9 @@ public static partial class ProgressionRules
     {
         var t = ForkVariantEffects.CastTable(w, c, cls, "SpellKnownTable");   // c: its class variants may replace the table (request 367)
         if (classLevel <= 0 || t.RowCount == 0) return 0;
-        return Math.Max(0, t.GetInt(Math.Min(classLevel, t.RowCount) - 1, $"SpellLevel{spellLevel}"));
+        int known = t.GetInt(Math.Min(classLevel, t.RowCount) - 1, $"SpellLevel{spellLevel}");
+        if (c != null) known -= ForkVariants.Loss(w, c, cls, classLevel, spellLevel, known: true);   // request 453
+        return Math.Max(0, known);
     }
 
     public static bool HasKnownTable(World w, int cls) => Classes(w).Get(cls, "SpellKnownTable").Length > 0;

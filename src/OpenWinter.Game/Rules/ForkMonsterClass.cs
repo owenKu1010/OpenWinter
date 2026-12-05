@@ -142,6 +142,9 @@ public static class ForkMonsterClass
     public static int NaturalArmor(World w, Creature c) => Value(w, c, "Natural");
     public static int SpellResistance(World w, Creature c) => Value(w, c, "SR");
 
+    /// <summary>Request 461, 1: the Regen column, the hit points a round the class's level gives back (a tagged REGENERATE effect, kept by ForkFeatGifts.Sync about once a second).</summary>
+    public static int Regeneration(World w, Creature c) => Math.Max(0, Value(w, c, "Regen"));
+
     /// <summary>
     /// What overcomes the class's damage reduction by the book, as the DRBypass column writes it (the damage reduction
     /// table's way: magic epic good evil lawful chaotic silver coldiron adamantine bludgeoning piercing slashing, "+" all of

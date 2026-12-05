@@ -110,6 +110,7 @@ public static class ConstructMaking
             w.Output?.SendMessage(maker, "The item could not be finished.");
             return;
         }
+        golem.Locals.Ints[ForkCarryAssociates.Flag] = 1;     // request 454: it follows its maker to the next module
         if (AssociateService.Count(w, maker, AssociateService.Henchman) < SocietyService.Of(w).MaxHenchmen)
             AssociateService.Add(w, maker, golem, AssociateService.Henchman);
         else w.Output?.SendMessage(maker, "You have no room for another henchman: the construct stands free.");

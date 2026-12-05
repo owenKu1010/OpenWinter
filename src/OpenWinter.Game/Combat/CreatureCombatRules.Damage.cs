@@ -40,6 +40,7 @@ public sealed partial class CreatureCombatRules
         for (int m = 0; m < mult; m++)
         {
             d.Add(baseType, DifficultyDice(a, s) + perRoll);
+            foreach (var (typed, amount) in ForkBonuses.TypedDamage(_w, c, a)) d.Add(typed, amount);   // request 451: "Damage|Melee,As:Fire"
             // Tabletop rules (DMG p.224): a property's extra dice (flaming's 1d6) are rolled once, not per multiplier;
             // its flat amounts still multiply. The classic rules roll them all again, as the original does.
             bool flatOnly = pnp && m > 0;

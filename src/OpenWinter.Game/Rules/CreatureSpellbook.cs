@@ -440,6 +440,7 @@ public static partial class CreatureRules
         if (cl <= 0) return none;
         var raw = table.Get(cl - 1, $"SpellLevel{level}");
         if (raw.Length == 0 || !int.TryParse(raw, out int slots)) return none;
+        slots = Math.Max(0, slots - Progression.ForkVariants.Loss(w, c, cls, ClassLevel(c, cls), level, known: false));   // request 453
         // PRC 职业的 classes.2da 没填施法属性：按 PRC 的分组补上（卷宗按感知，见 PrcCastingAbility）
         int ability = PrcCastingAbility.Slots(w, c, cls), required = PrcCastingAbility.Required(w, c, cls);
         if (required >= 0 && AbilityScore(w, c, required) < 10 + level) return none;   // 属性不够：这一环一个位都没有（原口径）

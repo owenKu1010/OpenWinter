@@ -103,7 +103,9 @@ public static class ForkPsionics
                 if (k.Class != cls && !IsManifester(w, k.Class) && !ForkFallen.Is(w, c, k.Class) && AdvanceTarget(w, c, k.Class) == cls)
                     for (int l = 1; l <= k.Level; l++)
                         if (Raises(w, k.Class, l)) level++;
-        return Math.Max(level, lent);
+        int raw = Math.Max(level, lent);
+        // request 452: a pact paid takes levels off, but a manifester stays one
+        return raw > 0 && ForkRaceGaps.Tabletop(w) ? Math.Max(1, raw - ForkRacePact.ManifesterPenalty(w, c)) : raw;
     }
 
     /// <summary>
@@ -235,7 +237,7 @@ public static class ForkPsionics
         {
             if (BookOf(w, cls) is not { } book) continue;
             int ml = ManifesterLevel(w, c, cls);
-            total += Row(w, book, ml, "PowerPoints") + Math.Max(0, CreatureRules.Modifier(Score(w, c, book))) * ml / 2;
+            total += Row(w, book, ml, "PowerPoints") + Math.Max(0, CreatureRules.Modifier(Score(w, c, book) + (book.Ability < 0 ? 0 : ForkBonuses.PowerPointAbility(w, c)))) * ml / 2;   // request 451: Mental Power
         }
         total += InnatePoints(w, c) + (WildTalent(w, c) ? 2 : 0) + TalentPoints(w, c) + ClassBonusPoints(w, c);
         foreach (var lost in LostPowers(w, c)) total -= BaseCost(w, lost.Spell, lost.Level);
@@ -579,6 +581,33 @@ public static class ForkPsionics
         AmountRange(w, spell, ml) is not { } r ? 0
         : c.Locals.Ints.TryGetValue(LocalAmount + spell, out int v) ? Math.Clamp(v, r.Min, r.Max) : r.Min;
 
+    /// <summary>Request 197 (XPH Psychofeedback: the boost is paid by burning any of the other abilities): the entered burn per ability, OW_PSI_SPLIT_&lt;spell&gt; "a,b,c,d,e,f".</summary>
+    public const string LocalSplit = "OW_PSI_SPLIT_";
+
+    /// <summary>
+    /// The burn the manifester entered for a power that takes an amount, as it will be published: six numbers that add up to the
+    /// amount, none taking an ability below 1, the one the choice raises (the choice's tens digit) not burned at all. "" when
+    /// none was entered, or it does not fit: the script then burns the one ability of the choice, as before.
+    /// </summary>
+    public static string SplitOf(World w, Creature c, int spell, int ml)
+    {
+        if (!c.Locals.Strings.TryGetValue(LocalSplit + spell, out var text) || AmountRange(w, spell, ml) == null) return "";
+        var parts = text.Split(',');
+        if (parts.Length != 6 || parts.Any(x => !int.TryParse(x, out int n) || n < 0)) return "";
+        var burn = parts.Select(int.Parse).ToArray();
+        int up = ChoiceOf(w, c, spell) / 10;
+        if (burn.Sum() != AmountOf(w, c, spell, ml) || up is < 0 or > 5 || burn[up] != 0) return "";
+        for (int a = 0; a < 6; a++)
+            if (burn[a] > CreatureRules.AbilityScore(w, c, a) - 1) return "";
+        return text;
+    }
+
+    public static void SetSplit(Creature c, int spell, string text)
+    {
+        if (text.Length == 0) c.Locals.Strings.Remove(LocalSplit + spell); else c.Locals.Strings[LocalSplit + spell] = text;
+        c.Locals.Touch(LocalSplit + spell);
+    }
+
     public static void SetAmount(Creature c, int spell, int value)
     {
         c.Locals.Ints[LocalAmount + spell] = value;
@@ -799,7 +828,7 @@ public static class ForkPsionics
         {
             Kind = Spells.SlotKind.Power, ClassIndex = classIndex, Class = cls, SlotLevel = level, SpellLevel = level,
             CasterLevel = ml, Points = paid, Augment = augment, Augment2 = augment2, Choice = ChoiceOf(w, c, spell),
-            Amount = AmountOf(w, c, spell, ml), Script = powers.Get(row, "Script"), Options = (int)options, Overchannel = over, Surge = surge,
+            Amount = AmountOf(w, c, spell, ml), Split = SplitOf(w, c, spell, ml), Script = powers.Get(row, "Script"), Options = (int)options, Overchannel = over, Surge = surge,
             LentPower = lent ? known : -1,
         };
     }
@@ -850,6 +879,14 @@ public static class ForkPsionics
         {
             c.Locals.Ints[name] = value;
             c.Locals.Touch(name);
+        }
+        {
+            var burn = power.Split.Length > 0 ? power.Split.Split(',').Select(int.Parse).ToArray() : new int[6];
+            for (int ability = 0; ability < 6; ability++)
+            {
+                c.Locals.Ints["OW_PSI_SPLIT_" + ability] = burn[ability];
+                c.Locals.Touch("OW_PSI_SPLIT_" + ability);
+            }
         }
         if (options != Option.None)
         {

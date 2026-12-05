@@ -340,6 +340,10 @@ public class ProgressionTests
         var plan = ProgressionRules.Plan(w, c, PackageBuilder.Complete(w, c, new LevelChoice { Class = 9 }));
         Assert.True(plan.Ok, string.Join("; ", plan.Errors));
         Assert.True(plan.Spells.Single().PerLevel.Sum(k => k.Value) > 0);
+        // request 198: the plan carries the hit points the level is expected to give, and its After has them
+        Assert.Equal(LevelApplier.ExpectedHitPoints(w, plan.NewCharacterLevel, plan.HitDie), plan.HitPointsExpected);
+        Assert.Equal(c.BaseHitPoints + plan.HitPointsExpected, plan.After.BaseHitPoints);
+        Assert.Equal(plan.HitDie, LevelApplier.ExpectedHitPoints(w, 1, plan.HitDie));
         Assert.Empty(LevelUpRequests.LevelUp(w, c, PackageBuilder.Complete(w, c, new LevelChoice { Class = 9 })));
         Assert.Equal(2, c.Classes.Count);
         Assert.NotEmpty(c.Classes[1].KnownSpells[0]);

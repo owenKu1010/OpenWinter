@@ -180,9 +180,11 @@ public static class ForkFamiliar
     }
 
     /// <summary>What the master's saves against a spell gain from its familiar being near (MASTERSAVE rows; the best one).</summary>
-    public static int MasterSaveBonus(World w, Creature master, int spell)
+    public static int MasterSaveBonus(World w, Creature master, int spell, bool mindSave = false)
     {
-        if (spell < 0 || !On(w)) return 0;
+        // Request 456, 10: with mindSave (the save is against a mind-affecting effect) the rows of the mind-affecting descriptor
+        // count for any such effect, a spell or not (spell < 0); a spell's own save of that kind is counted once, in the roll itself.
+        if ((spell < 0 && !mindSave) || !On(w)) return 0;
         var t = w.Resources.TwoDA(Table);
         int best = 0;
         foreach (bool companion in new[] { false, true })      // the familiar's rows and (request 380) the animal companion's
@@ -191,10 +193,20 @@ public static class ForkFamiliar
             foreach (int r in Rows(w, master, companion))
             {
                 if (t.Get(r, "Kind") != "MASTERSAVE") continue;
-                if (t.Get(r, "Param") is { Length: > 0 } bits)
+                string param = t.Get(r, "Param");
+                bool mindRow = param.Length > 0 && (CreatureRules.Hex(param) & 0x10000) != 0;
+                if (spell < 0)
                 {
-                    var spells = w.Resources.TwoDA("prc_spells");
-                    if (spell >= spells.RowCount || (CreatureRules.Hex(spells.Get(spell, "Descriptor")) & CreatureRules.Hex(bits)) == 0) continue;
+                    if (!mindRow) continue;                       // not about a spell: only the mind-affecting rows
+                }
+                else
+                {
+                    if (mindSave && mindRow) continue;            // the save roll counts these once itself
+                    if (param.Length > 0)
+                    {
+                        var spells = w.Resources.TwoDA("prc_spells");
+                        if (spell >= spells.RowCount || (CreatureRules.Hex(spells.Get(spell, "Descriptor")) & CreatureRules.Hex(param)) == 0) continue;
+                    }
                 }
                 int type = companion ? NwRules.AssociateCompanion : NwRules.AssociateFamiliar;
                 associate ??= w.AllObjects.OfType<Creature>().FirstOrDefault(f =>

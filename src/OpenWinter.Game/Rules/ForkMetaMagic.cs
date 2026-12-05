@@ -191,16 +191,27 @@ public static partial class ForkMetaMagic
 
     /// <summary>
     /// The metamagic a spontaneous caster adds without taking the full round (PHB p.88; Book of Exalted Deeds exalted
-    /// arcanist Quick Consecrate and Quick Purify): fork_metaquick.2da (Feat, Meta). Tabletop rules only. Returns METAMAGIC bits.
+    /// arcanist Quick Consecrate and Quick Purify): fork_metaquick.2da (Feat, Meta, optional Uses: 1 = each such cast spends a daily use of the feat, none left = the row doesn't cover it). Tabletop rules only. Returns METAMAGIC bits.
     /// </summary>
     public static int QuickSpontaneous(World w, Creature c)
     {
         var t = w.Resources.TwoDA("fork_metaquick");
         int bits = 0;
         for (int r = 0; r < t.RowCount; r++)
-            if (t.GetInt(r, "Feat", -1) is >= 0 and var feat && CreatureRules.HasFeat(w, c, feat, ignoreUses: true))
+            if (t.GetInt(r, "Feat", -1) is >= 0 and var feat && CreatureRules.HasFeat(w, c, feat, ignoreUses: true)
+                && (t.GetInt(r, "Uses", 0) <= 0 || CreatureRules.RemainingFeatUses(w, c, feat) > 0))   // request 456, 8: Uses 1 = each cast it covers spends a daily use of the feat
                 bits |= t.GetInt(r, "Meta", 0);
         return bits;
+    }
+
+    /// <summary>A spontaneous cast with <paramref name="meta"/> went off quickly: each fork_metaquick row with Uses that covered some of its metamagic spends one daily use of its feat.</summary>
+    public static void SpendQuick(World w, Creature c, int meta)
+    {
+        var t = w.Resources.TwoDA("fork_metaquick");
+        for (int r = 0; r < t.RowCount; r++)
+            if (t.GetInt(r, "Uses", 0) > 0 && t.GetInt(r, "Feat", -1) is >= 0 and var feat && (t.GetInt(r, "Meta", 0) & meta) != 0
+                && CreatureRules.HasFeat(w, c, feat, ignoreUses: true) && CreatureRules.RemainingFeatUses(w, c, feat) > 0)
+                CreatureRules.AdjustFeatUses(w, c, feat, -1);
     }
 
     /// <summary>

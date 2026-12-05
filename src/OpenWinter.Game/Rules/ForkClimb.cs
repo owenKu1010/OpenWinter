@@ -113,6 +113,9 @@ public static class ForkClimb
         c.Area.CreatureGrid.Update(c);
         w.MarkChanged(c);
         w.Output?.SendMessage(c, "You lose your hold and fall!");
+        int reduce = ForkBonuses.FallReduce(w, c);   // request 451
+        feet = Math.Max(0f, feet - reduce);
+        if (reduce > 0 && feet < 10f) return;
         int dice = Math.Clamp((int)(feet / 10f), 1, MaxFallDice), damage = 0, die = ForkGravity.FallDie(w, c);
         for (int i = 0; i < dice; i++) damage += Random.Shared.Next(1, die + 1);
         damage = ForkGravity.FallHurt(c, damage);

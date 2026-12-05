@@ -31,6 +31,21 @@ public class ForkWardTests
     }
 
     [DataFact]
+    public void ABarringWardIsACircleTheBarredOnesPathGoesRound()
+    {
+        var (w, mystic) = Make();
+        var zombie = Add(w, mystic.Area!, 50, CombatK.RaceUndead, 4);
+        var man = Add(w, mystic.Area!, 51, 6, 4);
+        Assert.True(ForkWards.Add(w, mystic, new ForkWards.Ward { Tag = "AURA", Feet = 10, Race = CombatK.RaceUndead, MaxHD = 10 }));
+        var circles = ForkWards.Circles(w, zombie);
+        Assert.NotNull(circles);
+        Assert.Equal(10 * 0.3048f, Assert.Single(circles!).Radius, 3);
+        Assert.Null(ForkWards.Circles(w, man));                                   // it bars the dead only
+        mystic.Position = new(49.5f, 15, 0);                                      // the zombie stands inside: no wall round it
+        Assert.Null(ForkWards.Circles(w, zombie));
+    }
+
+    [DataFact]
     public void BarredCreaturesCantStepInAndAreFoundWhenEngulfed()
     {
         var (w, mystic) = Make();
