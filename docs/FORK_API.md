@@ -20,6 +20,7 @@
 | ApiLevel | 内容 |
 |---|---|
 | 40 | 需求 432 补（云下施法专注）、需求 421 补（PRC8 疲劳的减速也被压）：区域、触发器、圈或区域效果上的整数 `OW_CAST_DC`；`FatigueIgnore` 也不受 PRC8 疲劳效果里的移动减速。法术精通：引擎没有法术书物品，不需新接口。37–39 是 J3 的，41–42 是别的线的 |
+| 39 | 需求 431（盾卫与护符，只 PnP）：函数 `GuardianShield`、`GuardianStore`、`GuardianRelease`；盾卫、护符的变量。 |
 | 38 | 需求 167 第 4 项（区域连结，两套规则）：函数 `AreaLink`、`AreaUnlink`。 |
 | 37 | 需求 432 的复活生命值（只 PnP）：函数 `RaisedHitPoints`。 |
 | 36 | 需求 437（只 PnP）：表 `fork_age_scale`（依专长放大年龄表的年数）。 |
@@ -107,6 +108,9 @@
 | `OpenWinter.AreaGrowthExtend` | 区域、加几米 | 1；0 这个区域没有设长大；2 不是区域。把“长到多大”加上这么多（再施放创世术 +180 尺），已长的不变，之后又按每天的速度长。包装 `OW_AreaGrowthExtend` |
 | `OpenWinter.AreaLink` | 区域、它的边（0 北、1 东、2 南、3 西）、另一个区域、它的边、沿边的位移（米） | 区域连结（需求 167 第 4 项）：把两个区域的边接起来，生物走到这条边就从另一区域对应的边走出来，沿边的位置加上位移（北南边看 x，东西边看 y），往里站 1.4 米；换区不算传送。两端都写进区域的局部变量，随区域存档；两边各只能有一条，再连会换掉旧的。1 连上，0 不行（边不在 0–3、同一个区域、区域没有 tag 或 resref），2 不是区域。ow_inc 的 OW_AreaLink |
 | `OpenWinter.AreaUnlink` | 区域、边 | 拆掉那一边的连结（另一端一起）。1 拆了，0 本来没有，2 不是区域。ow_inc 的 OW_AreaUnlink |
+| `OpenWinter.GuardianShield` | 盾卫、1 开或 0 关 | 护卫他人（需求 431，只 PnP）：配戴者在盾卫 100 尺内时，配戴者受的每种伤害一半改由盾卫承受（没有 AC、豁免加值）；两边离开 100 尺、不在同一区域或盾卫死了就结束。1 做了，0 不行（没人配戴护符、太远、不是盾卫、已死），−1 经典规则。ow_inc 的 OW_GuardianShield |
+| `OpenWinter.GuardianStore` | 盾卫、法术号、施法者等级、豁免 DC | 圈法：存一个 4 环以下的法术。1 存了，0 已经存着一个或环数超过 4，−1 经典规则，−2 不是盾卫。ow_inc 的 OW_GuardianStore |
+| `OpenWinter.GuardianRelease` | 盾卫、目标 | 圈法放出：盾卫对目标施放存着的法术（命令或触发条件由脚本判断），之后可再存。1 放了，0 没存或没目标，−1 经典规则，−2 不是盾卫。ow_inc 的 OW_GuardianRelease |
 | `OpenWinter.PlaceFamiliar` | 生物、第几个（-1＝选中的）、新熟悉度（-1＝只问） | 熟悉度（0 非常熟悉、1 极有研究、2 偶尔见过、3 见过一次；-1 没有那个地点），再取 1；没有生物＝2。存在地点清单里，旧存档的地点都是 0。包装 `OW_PlaceFamiliar`（需求 117） |
 | `OpenWinter.TeleportRoll` | 熟悉度（0–3 同上，4＝查无此地） | 最后结果（0 目标正确、1 目标误差、2 相似地区）、遇难次数、每个人受的伤害，再取 1。PHB p.292 传送术表（百分骰；查无此地用 1d20+80）；遇难＝每人 1d10 伤害并当作查无此地重掷，引擎掷到不是遇难为止，伤害由脚本扣。经典规则一律 0。包装 `OW_TeleportRoll`，遇难次数与伤害放在模块整数 OW_TELEPORT_MISHAPS、OW_TELEPORT_DAMAGE |
 | `OpenWinter.TeleportOffset` | 行程（英里，浮点） | 误差的位移（米，向量，八个方向随机）、误差百分比（2d10 两颗相乘），再取 1。包装 `OW_TeleportOffset`，百分比放在模块整数 OW_TELEPORT_PERCENT |
@@ -2019,6 +2023,14 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_SMITE_ALIGN` | 生物整数：一次性斩击对哪种阵营（ALIGNMENT_*；0＝不限） |
 | `OW_WARD_SUMMONED` | 生物整数：这个阵营（ALIGNMENT_*）的召唤生物用天生武器碰不到它（防护邪恶第三项，编号 213，见「被攻击前的守护」）；0＝没有 |
 | `OW_CONJURED` | 生物整数：非 0＝它算「召唤来的」，不论是不是谁的召唤伙伴；防护邪恶、魔法圈的接触挡把它当召唤生物（需求 432） |
+| `OW_SG_AMULET` | 盾卫的整数：它的护符的物件 id（需求 431，制作线写）。护符被毁、找不到时盾卫停止动作；有护符整数 OW_SG_GOLEM 指到它的护符出现，就接上去恢复 |
+| `OW_SG_GOLEM` | 护符的整数：它的盾卫的物件 id（需求 431，制作线写）；穿着护符（装备栏）的生物就是配戴者，盾卫以它为主人，尽量走到它身边；下了“守护我”命令且在它身边时，所有打配戴者的攻击检定 −2 |
+| `OW_SG_SHARE` | 盾卫的整数：1＝护卫他人开着（引擎写，OpenWinter.GuardianShield 设） |
+| `OW_SG_WARD` | 配戴者的整数：替他分担伤害的盾卫的物件 id（引擎写） |
+| `OW_SG_SPELL` | 盾卫的整数：存着的法术号加 1，0＝没存（引擎写，OpenWinter.GuardianStore 设） |
+| `OW_SG_SPELL_CL` | 盾卫的整数：存着的法术的施法者等级（引擎写） |
+| `OW_SG_SPELL_DC` | 盾卫的整数：存着的法术的豁免 DC（引擎写） |
+| `OW_SG_STOPPED` | 盾卫的整数：1＝护符找不到，正停着不动（引擎写） |
 | `OW_LINKS` | 区域字符串：区域连结的记录，每条「边,另一区域的 tag,它的边,位移」，分号隔开（需求 167；引擎写，用 OpenWinter.AreaLink 设） |
 | `OW_LINK_AT` | 生物浮点：上一次走过区域连结的游戏时间，两秒内不再换区（引擎写） |
 | `OW_BAZAAR_SHELF` | 物品字符串：奇珍集市里这件的货架代码（引擎在建店时写，需求 435） |
