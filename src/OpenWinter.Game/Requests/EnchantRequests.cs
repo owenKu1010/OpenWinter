@@ -181,7 +181,7 @@ static class EnchantRequests
             .Where(x => x.gold >= 0 && !ForkItemLock.Locked(x.item))
             .Select(x => new { id = x.item.Id, name = ItemName(w, x.item), gold = x.gold, afford = r.Player.Gold >= x.gold })
             .ToArray();
-        w.Output?.Notify("mithral-open", r.Player, new { items, gold = r.Player.Gold }, r.Player);
+        w.Output?.Notify("mithral-open", r.Player, new { items, gold = r.Player.Gold, classic = w.ClassicRules }, r.Player);
     }
 
     [ClientRequest("mithral-make")]

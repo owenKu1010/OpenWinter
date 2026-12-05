@@ -439,7 +439,13 @@ public partial class EnchantWindow : Control
         _left.AddChild(Ui.Button(UiLanguage.T("Back"), () => Session.Request("enchant-pick")));
         _middle.AddChild(Ui.Section(UiLanguage.T("Choose an item")));
         var items = d.GetProperty("items").EnumerateArray().ToList();
-        if (items.Count == 0) _middle.AddChild(Ui.Text(UiLanguage.T("You carry no armor, shield or metal weapon to make of mithral."), Ui.TextStyle.Body, Palette.TextSecondary));
+        bool classic = d.TryGetProperty("classic", out var classicFlag) && classicFlag.GetBoolean();
+        if (items.Count == 0)
+        {
+            var none = Ui.Text(UiLanguage.T(classic ? "Working mithral follows the tabletop rules; this game is using the classic ones." : "You carry no armor, shield or metal weapon to make of mithral."), Ui.TextStyle.Body, Palette.TextSecondary);
+            none.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            _middle.AddChild(none);
+        }
         foreach (var it in items)
         {
             uint id = it.GetProperty("id").GetUInt32();
