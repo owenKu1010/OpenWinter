@@ -6071,3 +6071,13 @@ int OW_Grisgol(object oGolem)
     NWNXCall("NWNX_OpenWinter", "Grisgol");
     return NWNXPopInt();
 }
+
+// 接口 440. The rope golem oGolem falls into a heap (bHeap = TRUE; once a day, it can't move or fight, heals 10 a round) or gets up (FALSE).
+// Returns 1 done, 0 cannot, -1 already used today, -5 classic rules.
+int OW_Disassemble(object oGolem, int bHeap = TRUE)
+{
+    NWNXPushObject(oGolem);
+    NWNXPushInt(bHeap);
+    NWNXCall("NWNX_OpenWinter", "Disassemble");
+    return NWNXPopInt();
+}
