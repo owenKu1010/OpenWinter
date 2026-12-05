@@ -644,7 +644,17 @@ public sealed partial class LevelSteps
 
     // ------------------------------------------------------------------ class options
 
+    /// <summary>The class options, scrollable (the variant list alone can be long; without this the wheel did nothing and the lower cards were out of reach).</summary>
     public Control Options()
+    {
+        var scroll = new ScrollContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, Name = "OptionsScroll" };
+        var body = OptionsBody();
+        body.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        scroll.AddChild(body);
+        return scroll;
+    }
+
+    VBoxContainer OptionsBody()
     {
         var box = Ui.VBox(12);
         var plan = Plan();
