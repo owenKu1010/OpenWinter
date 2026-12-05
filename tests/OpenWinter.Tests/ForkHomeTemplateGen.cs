@@ -26,6 +26,8 @@ public class ForkHomeTemplateGen
             .SetInt("Flags", 1).SetInt("NoRest", 0).SetInt("PlayerVsPlayer", 0)
             .SetInt("ModSpotCheck", 0).SetInt("ModListenCheck", 0).SetInt("LoadScreenID", 0)
             .SetInt("ChanceRain", 0).SetInt("ChanceSnow", 0).SetInt("ChanceLightning", 0).SetInt("WindPower", 0)
+            .SetDWord("SunAmbientColor", 0xA0A0A0u).SetDWord("SunDiffuseColor", 0x808080u)
+            .SetDWord("MoonAmbientColor", 0xA0A0A0u).SetDWord("MoonDiffuseColor", 0x808080u)
             .SetInt("DayNightCycle", 0).SetInt("IsNight", 0).SetInt("LightingScheme", 0).SetInt("ShadowOpacity", 60)
             .SetString("OnEnter", "").SetString("OnExit", "").SetString("OnHeartbeat", "").SetString("OnUserDefined", "")
             .SetList("Tile_List", ids.Select(id => new GffStruct().SetInt("Tile_ID", id).SetInt("Tile_Orientation", 0).SetInt("Tile_Height", 0)
