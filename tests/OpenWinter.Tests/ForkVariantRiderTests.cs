@@ -96,7 +96,7 @@ public class ForkVariantRiderTests
         int other = Enumerable.Range(0, spells.RowCount).First(r => spells.GetInt(r, "Ranger", -1) < 0 && spells.Get(r, "Label").Length > 0 && r != old);
         var (sw, sc) = Make(replace: $"{old}>{other}");
         sc.Locals.Strings[ForkVariants.Local + ranger] = "Rider";
-        Assert.Equal([(old, other)], ForkVariantEffects.SpellSwaps(sw, sc, ranger));
+        Assert.Equal([(old, other, -1)], ForkVariantEffects.SpellSwaps(sw, sc, ranger));
         Assert.Equal(-1, CreatureRules.SpellLevelFor(sw, sc, ranger, old));
         Assert.Equal(1, CreatureRules.SpellLevelFor(sw, sc, ranger, other));
         Assert.Contains(other, CreatureRules.ClassSpellsFor(sw, sc, ranger, 1));
@@ -107,6 +107,16 @@ public class ForkVariantRiderTests
         sc.Locals.Strings.Remove(ForkVariants.Local + ranger);
         Assert.Equal(1, CreatureRules.SpellLevelFor(sw, sc, ranger, old));              // without the variant, the list as it was
         Assert.Equal(-1, CreatureRules.SpellLevelFor(sw, sc, ranger, other));
+
+        // request 453: "old>" takes a spell off the list, ">new@level" puts one on at a stated level
+        var (rw, rc) = Make(replace: $"{old}>;>{other}@2");
+        rc.Locals.Strings[ForkVariants.Local + ranger] = "Rider";
+        Assert.Equal([(old, -1, -1), (-1, other, 2)], ForkVariantEffects.SpellSwaps(rw, rc, ranger));
+        Assert.Equal(-1, CreatureRules.SpellLevelFor(rw, rc, ranger, old));
+        Assert.Equal(2, CreatureRules.SpellLevelFor(rw, rc, ranger, other));
+        Assert.Contains(other, CreatureRules.ClassSpellsFor(rw, rc, ranger, 2));
+        Assert.DoesNotContain(other, CreatureRules.ClassSpellsFor(rw, rc, ranger, 1));
+        Assert.DoesNotContain(old, CreatureRules.ClassSpellsFor(rw, rc, ranger, 1));
 
         var (cw, cc) = Make(classic: true);
         cc.Locals.Strings[ForkVariants.Local + Fighter] = "Rider";

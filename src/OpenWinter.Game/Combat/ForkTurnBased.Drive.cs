@@ -142,6 +142,7 @@ public sealed partial class ForkTurnBased
         // Under party control its player goes over to it first (what its AI had queued is dropped).
         _world.System<ForkPartyControl>().TurnStart(c);
         combat.BeginRound(c);
+        Rules.ForkBonuses.TurnBegan(c);   // request 455: what lasted until its next turn ends
         TellTurn();
         // A creature without a player that has nothing queued decides now, as it would at the end of a round.
         if (!Awaited(c) && c.Actions.Count == 0) _world.RunEvent(c, "ScriptEndRound", new EventContext());
