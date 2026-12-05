@@ -98,6 +98,7 @@ public static partial class ForkIncarnum
     /// <summary>Makes the creature's bonuses match its soulmelds, its essentia and its links (only changes what changed).</summary>
     public static void ApplyBonuses(World w, Creature c)
     {
+        ForkSoulborn.Refresh(w, c);
         var want = Bonuses(w, c);
         var fx = want.Where(g => IsEffect(g.Item)).ToList();
         var typed = want.Where(g => !IsEffect(g.Item)).ToList();

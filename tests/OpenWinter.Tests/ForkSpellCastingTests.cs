@@ -97,6 +97,45 @@ public class ForkSpellCastingTests
         Assert.Equal(TurnEconomy.Free, ForkSpellActions.Cost(w, c, Fireball));            // the second row: this spell only
     }
 
+    [Fact]
+    public void ARowWithoutAFeatIsTheSpellsOwnCastingTime()
+    {
+        var w = Make();
+        var src = new MemorySource("fork spellaction 429");
+        src.Set(ResKey.Of(ForkSpellActions.Table, ResType.TwoDA), Encoding.UTF8.GetBytes(string.Join("\n", "2DA V2.0", "", "   Feat Spell School Cost", "0  3 **** I Swift", "1  **** 2 **** Immediate", "")));
+        w.Resources.AddFirst(src);
+        w.Resources.ClearCaches();
+        var c = new Creature();
+        Assert.Equal(TurnEconomy.Immediate, ForkSpellActions.Cost(w, c, Fireball));      // every caster, no feat
+        Assert.Equal(TurnEconomy.None, ForkSpellActions.Cost(w, c, Illusion));
+        c.Feats.Add(3);
+        Assert.Equal(TurnEconomy.Swift, ForkSpellActions.Cost(w, c, Illusion));           // the feat's row first
+    }
+
+    [DataFact]
+    public void TheReactionRegistryAnswersByMomentAndHonoursSurprise()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (session, _) = f.Join("Reactor");
+        var w = f.Server.World; var pc = session.Creature!;
+        var src = new MemorySource("fork reaction 429");
+        src.Set(ResKey.Of(ForkReactions.Table, ResType.TwoDA), Encoding.UTF8.GetBytes(string.Join("\n", "2DA V2.0", "", "   Event Kind Id Cost",
+            "0  AttackDeclared Feat 77777 ****", "1  BeforeSave Feat 77777 ****", "2  Any Feat 77778 Free", "")));
+        w.Resources.AddFirst(src); w.Resources.ClearCaches();
+        var turns = w.System<ForkTurnBased>();
+        Assert.Empty(turns.Reactions(pc, ReactionEvent.AttackDeclared));                  // it has neither feat
+        pc.Feats.Add(77777);
+        var one = Assert.Single(turns.Reactions(pc, ReactionEvent.AttackDeclared));
+        Assert.Equal(("Feat", 77777, TurnEconomy.Immediate), (one.Kind, one.Id, one.Cost));
+        Assert.True(one.Allowed);
+        Assert.Empty(turns.Reactions(pc, ReactionEvent.FoeMoves));                         // another moment
+        Assert.Single(turns.Reactions(pc, ReactionEvent.BeforeSave));
+        pc.Feats.Add(77778);
+        Assert.Equal(2, turns.Reactions(pc, ReactionEvent.AttackDeclared).Count);          // Any answers every moment
+        w.Module.Locals.Ints["OW_RULES_CLASSIC"] = 1;
+        Assert.Empty(turns.Reactions(pc, ReactionEvent.AttackDeclared));                   // tabletop rules only
+    }
+
     [DataFact]
     public void AFeatHealsFromAnEnergyInsteadOfBeingHurtByIt()
     {

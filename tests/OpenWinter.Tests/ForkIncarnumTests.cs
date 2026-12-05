@@ -858,4 +858,32 @@ public class ForkIncarnumTests
         var (f3, w3, top) = Setup((Incarnate, 20), (Fighter, 5)); using var _3 = f3;
         Assert.Equal(26, ForkIncarnum.EssentiaPool(w3, top));                              // 20 + 3 levels past the table: the last row
     }
+
+    [DataFact]
+    public void ASoulbornClericChannelsSoulEnergyTouchesWithItAndSharesIt()
+    {
+        var (f, w, pc) = Setup((Soulborn, 4)); using var _ = f;
+        {
+            var src = new MemorySource("soulborn");
+            src.Set(ResKey.Of("fork_inc_act", ResType.TwoDA), Encoding.ASCII.GetBytes(string.Join("\r\n", "2DA V2.0", "", "  Feat Kind Class Ability Rounds Min",
+                $"0 100 CHANNEL {Soulborn} 5 **** ****", $"1 101 TOUCH {Soulborn} **** **** ****", $"2 102 SHARE {Soulborn} **** **** 5", "")));
+            w.Resources.AddFirst(src); w.Resources.ClearCaches();
+            SetScore(w, pc, NwRules.AbilityCha, 16);
+            Con(w, pc, 14);
+            pc.Feats.Add(100); pc.Feats.Add(101); pc.Feats.Add(102);
+            int basePool = ForkIncarnum.EssentiaPool(w, pc);
+            var (r, n) = ForkSoulborn.Channel(w, pc, 100);
+            Assert.Equal((ForkSoulborn.Result.Done, 2), (r, n));                                  // the least of Cha +3 and 4 ÷ 2
+            Assert.Equal(basePool + 2, ForkIncarnum.EssentiaPool(w, pc));
+            Assert.Equal(ForkSoulborn.Result.Again, ForkSoulborn.Channel(w, pc, 100).Result);     // once a round
+            pc.GoodEvil = 100; pc.LawfulChaotic = 50;                                              // neutral on one axis, good on the other
+            Assert.Equal(ForkSoulborn.Result.Done, ForkSoulborn.Touch(w, pc, 101).Result);
+            Assert.True(ForkSoulborn.TouchOn(w, pc));
+            Assert.Equal("Good", pc.Locals.Strings[ForkReduction.CountsAsLocal]);
+            pc.Locals.Ints[ForkIncarnum.OtherPrefix + ForkSoulborn.TouchReceptacle] = 2;
+            ForkSoulborn.Refresh(w, pc);
+            pc.GoodEvil = 50; pc.LawfulChaotic = 50;
+            Assert.Equal(ForkSoulborn.Result.Neutral, ForkSoulborn.Touch(w, pc, 101).Result);
+        }
+    }
 }

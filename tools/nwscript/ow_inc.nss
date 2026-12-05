@@ -772,6 +772,21 @@ int OW_FamiliarOption(object oMaster, int nIndex);
 
 // How many rows of group nGroup oMaster may pick for its familiar; with nGroup 0, the level its familiar is summoned at.
 int OW_FamiliarPicks(object oMaster, int nGroup = 0);
+
+// Immediate-action answers (fork_reaction.2da; tabletop rules). nEvent: 0 any, 1 attack declared, 2 attack hit, 3 before damage, 4 before a save,
+// 5 provokes an attack of opportunity, 6 a foe moves, 7 hit points fall to 0, 8 a foe casts. How many spells and feats oCreature has that answer it.
+int OW_ReactionCount(object oCreature, int nEvent);
+
+// The nIndex-th (from 0) of them as "Kind:Id:Cost:Allowed": Kind Spell (spells.2da row) or Feat (feat.2da row), Cost the action as the turn rules number it
+// (4 immediate), Allowed 0 when the turn rules refuse it now (surprise, already used). "" past the last, and on the old engine.
+string OW_Reaction(object oCreature, int nEvent, int nIndex);
+
+// The soulborn cleric (fork_inc_act.2da; tabletop rules, incarnum on). nKind 0 channels soul energy for feat nFeat (free action, once a round: essentia for a round),
+// 1 raises the soul touch weapon (move action: the weapons count as oCreature's alignment, the essentia put in the receptacle "SOULTOUCH" is damage against the opposed one),
+// 2 shares soul energy (standard action: gives up the slot of spell nSpell, that many essentia for oCreature and its friends within 30 ft until its next turn; one with no pool is healed instead).
+// Returns "Result:Amount": Result 0 done, 1 not in use, 2 no such feat row, 3 no use left, 4 no action left, 5 neutral (touch), 6 no slot, 7 again this round; Amount the essentia, rounds or slot level.
+string OW_Soulborn(object oCreature, int nFeat, int nKind, int nSpell = 0);
+
 // The nIndex-th (from 0) feat oCreature has of the kinds named (fork_featkind.2da Kind; several joined with "|"),
 // lowest feat number first, -1 past the last. Feats an OW_FEAT_LOSS effect has taken are left out.
 int OW_FeatOfKind(object oCreature, string sKinds, int nIndex);
@@ -3836,6 +3851,33 @@ int OW_FamiliarPicks(object oMaster, int nGroup = 0)
     NWNXPushInt(nGroup);
     NWNXCall("NWNX_OpenWinter", "FamiliarPicks");
     return NWNXPopInt();
+}
+
+int OW_ReactionCount(object oCreature, int nEvent)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nEvent);
+    NWNXCall("NWNX_OpenWinter", "ReactionCount");
+    return NWNXPopInt();
+}
+
+string OW_Reaction(object oCreature, int nEvent, int nIndex)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nEvent);
+    NWNXPushInt(nIndex);
+    NWNXCall("NWNX_OpenWinter", "Reaction");
+    return NWNXPopString();
+}
+
+string OW_Soulborn(object oCreature, int nFeat, int nKind, int nSpell = 0)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nFeat);
+    NWNXPushInt(nKind);
+    NWNXPushInt(nSpell);
+    NWNXCall("NWNX_OpenWinter", "Soulborn");
+    return NWNXPopString();
 }
 
 int OW_FeatOfKind(object oCreature, string sKinds, int nIndex)
