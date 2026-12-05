@@ -59,6 +59,7 @@ public static class ConstructMaking
         B("topiary_l", "Topiary guardian (large)", "zh_con_topiary_l", 60000, 32400, 2400, 13, ["awaken", "geas", "limitedwish"], [], 25),
         B("topiary_h", "Topiary guardian (huge)", "zh_con_topiary_h", 115000, 62100, 4600, 13, ["awaken", "geas", "limitedwish"], [], 25),
         B("clocksteed", "Clockwork steed", "zh_con_cl_steed", 2150, 1150, 80, 4, ["animateobject", "mount"], [25, 26], 18),
+        B("clockpony", "Clockwork pony", "zh_con_cl_pony", 2150, 1150, 80, 4, ["animateobject", "mount"], [25, 26], 18),
         B("clocktinker", "Clockwork tinker", "zh_con_clocktink", 2500, 1250, 68, 5, ["mending", "curelightwounds"], [25, 26], 15, 2000, 3),
         B("clockroach", "Clockwork roach", "zh_con_cl_roach", 2150, 1075, 80, 4, ["arcaneeye", "melfsacidarrow", "sending"], [25, 26], 14, 2000, 3),
         B("magmacore", "Magmacore golem", "zh_con_magmacore", 35000, 19650, 1400, 9, ["animateobject", "commune", "lesserplanarbinding"], [61], 10),
