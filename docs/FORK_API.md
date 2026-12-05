@@ -19,6 +19,7 @@
 
 | ApiLevel | 内容 |
 |---|---|
+| 33 | 需求 434（多带队友，PnP 子规则 PartyLeadership，预设关）：生物整数 `OW_FOLLOWER`，模块整数 `OW_PARTY_LEADERSHIP_MAX`。ApiLevel 32 是别的线的 |
 | 31 | 需求 432 第 6 项（区域内转死灵，只 PnP）：圈整数 `OW_ZONE_TURN`；函数 `ZoneMark`。ApiLevel 29、30 是别的线的 |
 | 29 | 需求 432 第 1、5 项（只 PnP）：召唤生物接触挡（函数 `CanTouch`、生物变量 `OW_CONJURED`；魔法圈、圣域用现成的圈）与复活代价（函数 `LoseLevel`、`DeadSince`、`SpellLoss`）。 |
 | 28 | 需求 430（创世术「原地」版）：区域里的圈 zone：函数 `ZoneCreate`、`ZoneRemove`、`ZoneRadius`、`ZoneGrowth`、`ZoneGrowthExtend`、`ZoneOpen`、`ZoneOf`、`ZoneAt`、`ZoneFind`、`ZoneInfo`、`ZoneSetInt`、`ZoneSetFloat`、`ZoneSetString`、`ZoneGetInt`、`ZoneGetFloat`、`ZoneGetString`；圈的边界是行走网格上的一圈墙；圈变量被现有的 `OW_NO_AIR`、`OW_COLD`、`OW_HEAT`、`OW_DIFFICULT`、`OW_TERRAIN` 等规则读到；`OW_ZONES`、`OW_ZONE_WATER` 与圈的雾、天空、天气、音乐变量；通知 `zones`（25–27 由别的线占用） |
@@ -905,6 +906,7 @@ PHB 3.5 p.52–53 魔宠特殊能力，《荒野族裔》p.108 奥术大祭司�
 - 变动金额（需求 331）：fork_spellcomp 可加 Per PerGold PerXP MinXP 四栏。Per＝1：每个目标生物的生命骰（总等级）加 PerGold 金币、PerXP 经验；Per＝2：每个“单位”加，单位是施法者整数 OW_COMP_UNITS（脚本或对话在施法前设，例如圣居驻留法术的环级、操纵死尸的生命骰、星界投射多带的人数；付完就清掉）。Gold、XP 栏仍是固定部分。MinXP：有经验成本时至少这么多（拟象 1000）。C# `ForkPreCast.Cost(w, spell, class, caster, target)`、`SpellTable.ComponentScale`。
 - 法器（需求 331）：fork_spellcomp 的 Focus 栏＝物品 tag 或蓝图名；付成分的施法者背包或身上要有，不消耗；没有＝不施放、法术位留着（原因 "focus"）。C# `ForkPreCast.HasFocus`、`SpellTable.ComponentFocus`。
 - 施法材料包（需求 331）：PnP 子规则 `PnpRule.ComponentPouch`（第 56 位＝OW_PNP_OFF2 第 24 位），**预设关、位设起来才算开**（跟其他子规则相反，旧存档与没听过的模块都是关）。开着时，付成分的施法者施放 fork_spellcomp M＝1（未标价的材料或法器）的法术，要带 tag OW_COMPONENT_POUCH 的物品（施法材料包，原书 5 金币）；DF＝1＝另需神术法器，神术施法者（classes.2da Arcane＝0）要带 tag OW_HOLY_SYMBOL 的物品（圣徽）；DF＝2＝“M/DF”，神术施法者用圣徽代替材料包。没有＝不施放、法术位留着（原因 "pouch"）。有标价的材料照上面扣钱，不用材料包。选项页 PnP 子规则里有这一项。C# `ForkPreCast.HasPouch`、`SpellTable.ComponentPouch`、`World.PnpOptIn`。
+- 多带队友（需求 434）：PnP 子规则 PartyLeadership（第 60 位＝OW_PNP_OFF2 第 28 位），**预设关、位设起来才算开**（与 ComponentPouch 同样做法）。开着时，有领导力专长（feat.2da LABEL Leadership）的玩家的 AddHenchman 不看模块的队友数，改照 DMG 领导力表：领导力分数＝人物等级＋魅力调整值（25 封顶）；1 名部属（等级不超过表上等级）加追隨者（等级 1–5 各按表上名额）；加入时先试当部属，不行再当追隨者，两者都没位子就不能加入；总数不超过模块整数的上限。已在队里的不会被赶走。追隨者不升级（LevelUpHenchman 回 0）。没有专长的玩家照模块原本的上限。
 - 神术法器分种类与施法免材（G10）：神术法器有三种，圣徽（tag OW_HOLY_SYMBOL，牧师、圣武士）、邪徽（OW_UNHOLY_SYMBOL，阵营为邪恶的牧师、圣武士）、冬青与槲寄生（OW_NATURE_FOCUS，德鲁伊、游侠）；classes.2da 栏 `ForkFocus`（HOLY／UNHOLY／NATURE）可指定某职业用哪种。DF 的检查与材料包发放都按这个种类走；发放记在 OW_POUCH_GIVEN（第 2 位圣徽、第 3 位邪徽、第 4 位冬青槲寄生，对应值 2／4／8）。专长“施法免材”（28460，`ForkPreCast.FeatEschewMaterials`）：材料金额低于 1 金币的法术免带材料包；法器、神术法器、经验成分、1 金币以上的材料不受影响（C# `ForkPreCast.Eschews`）。替换系统 `COMPONENTS`（`ForkSystems.Components`）：默认新版；选 PRC8 版时引擎不查金额、经验、法器、材料包（PRC8 自己的材料成分由模块变量 PRC_MATERIAL_COMPONENTS 管，默认关）。`ForkFocus.Buy(生物, Label)` 付钱换一件法器（脚本或购买界面用）。
 - 开始施法前的成分检查（G10，需求 355 由 G10 自己做）：玩家在法术开始前（还没播施法动作）就被告知缺什么：金币、经验、法器、材料包、神术法器，每项一句消息；缺的是 fork_focus 里有的法器时同时弹出“法器”购买小窗（`ForkFocusShop`，点“购买”＝`ForkFocus.Buy`）。类法术能力与灵能（法术位种类为能力）开始前不查、施法时也不收金币、法器、材料包，只扣经验成分（`Check`／`Pay` 的 `sla` 参数）。C# `ForkPreCast.Missing(w, 施法者, 法术, 职业, 目标)` 回消息清单，空＝不缺（选 PRC8 版成分系统、经典规则、怪物与 NPC 都回空）；施法结束时的 `Check` 仍保留当保险。法术说明（建角与法术书的 chargen-describe）末尾多一行“成分：…”（`ForkPreCast.ComponentLine`，PnP 且新成分系统开着才有）。
 - 材料包与圣徽的发放（需求 333）：子规则 ComponentPouch 开着时，引擎每 3 秒看一次在区域里、活着、要付成分的生物（玩家、玩家操纵的、玩家随从）：有施法职业（classes.2da SpellCaster）没材料包就给一份，有神术施法职业（Arcane＝0）没圣徽就给一份；新角色进入世界、旧存档开着子规则游玩都一样。已经有的不重复给；给过（或本来就有）记在生物整数 OW_POUCH_GIVEN，丢掉不再补。子规则关着完全不给。物品由引擎自己造（杂项小物品，材料包 5 金、圣徽 1 金，名称简中）；模块或 hak 有蓝图 `ow_comppouch`／`ow_holysymbol` 的话改用蓝图（tag 照样改成 OW_COMPONENT_POUCH／OW_HOLY_SYMBOL）。商店要卖：用这两个蓝图名放进商店，或脚本 CreateItemOnObject 后改 tag。C# `ForkComponentPouch.Give`、`Make`；`InventorySystem.CreateOn(Item, …)` 可放程序造的物品。
@@ -2459,6 +2461,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_PRECAST_PAYS` | 生物：1＝这个生物一定付成分，-1＝一定不付（压过 OW_PRECAST_PAYERS；需求 331） |
 | `OW_COMP_UNITS` | 生物：fork_spellcomp Per＝2 的法术算几个单位，施法前由脚本设，付完清掉（需求 331） |
 | `OW_UNHOLY_SYMBOL`、`OW_NATURE_FOCUS` | 物品 tag：邪徽（邪恶的牧师、圣武士要带）、冬青与槲寄生（德鲁伊、游侠要带）；神术法器按职业分种类，见“施法前检查”（G10，`ForkFocus`） |
+| `OW_FOLLOWER` `OW_PARTY_LEADERSHIP_MAX` `OW_LEADERSHIP` | 需求 434（PnP 子规则 PartyLeadership 开着）：`OW_FOLLOWER` 生物整数，1＝这个 Henchman 是追随者（引擎在 AddHenchman 时写；没有这个标记的一律当部属，旧存档不动），追隨者不升級；`OW_PARTY_LEADERSHIP_MAX` 模块整数，有领导力专长的玩家同时带的 Henchman 总数上限（含部属），没设＝6；`OW_LEADERSHIP` 生物整数，1＝当作有领导力专长（给没有这个专长行的内容用） |
 | `OW_COMPONENT_POUCH` | 物品 tag：施法材料包（PnP 子规则 ComponentPouch 开着时，付成分的施法者施放 fork_spellcomp M＝1 的法术要带；需求 331） |
 | `OW_HOLY_SYMBOL` | 物品 tag：圣徽（同上，神术施法者施放 DF 不为 0 的法术要带；需求 331） |
 | `OW_POUCH_GIVEN` | 生物：引擎已发过施法材料包（第 1 位）、圣徽（第 2 位），丢掉不再补（需求 333，`ForkComponentPouch`） |
