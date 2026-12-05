@@ -270,6 +270,11 @@ public partial class BazaarWindow : Control
         said.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         said.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         _matBar.AddChild(said);
+        // Request 444: whoever ticked "Don't remind me again" on the missing-components card turns it back on here.
+        var remind = Ui.Ghost("Remind me again", () => Session.Request("component-remind", new { off = false }));
+        remind.Name = "ComponentRemindOn";
+        remind.TooltipText = UiLanguage.T("Show the missing-components card again when a spell is held back for want of its components.");
+        _matBar.AddChild(remind);
     }
 
     void FillShelves()

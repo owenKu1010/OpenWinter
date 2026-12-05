@@ -557,6 +557,7 @@ public partial class Main : Node3D
         UI.HomeIntroNotice.Watch(_session, hud);
         UI.FatePrompt.Watch(_session, hud);
         UI.PrcOptionsNotice.Watch(_session, hud);
+        UI.ComponentLackNotice.Watch(_session, hud);
         UI.RulesInfo.Watch(_session);
         Character.LevelUpRequested = () => UI.Classic.Creation.ClassicCreation.OpenLevelUp(levelUp.Open);
         hud.OpenCharacter = Character.Toggle;

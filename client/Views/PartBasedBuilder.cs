@@ -324,6 +324,22 @@ public static partial class PartBasedBuilder
             Attach(m, $"{cls}_{P(0):000}", hand);
         }
 
+        // Request 448: a weapon's visual effect properties (fire, frost, lightning, acid, sonic, holy, negative; the
+        // item's own and those a spell lays on it), as the original draws them: the weapon class's effect model,
+        // {class}_fx{iprp_visualfx ModelSuffix} (wblfh_fxfire, wswls_fxholy), held in the same hand.
+        if (weapon && item.VisualEffects.Length > 0)
+        {
+            var fx = content.Resources.TwoDA("iprp_visualfx");
+            foreach (var row in item.VisualEffects.Distinct())
+            {
+                string suffix = fx.Get(row, "ModelSuffix").ToLowerInvariant();
+                if (suffix.Length == 0 || suffix == "****") continue;
+                string name = $"{cls}_fx{suffix}";
+                if (content.Models.Get(name) is { } effect)
+                    AttachRigid(model, effect, bone, content.Tinter, layers, name, equipped: true, scale: scale);
+            }
+        }
+
         void Attach(ModelData m, string resref, string tag)
         {
             // Weapons whose part models (through their supermodels) carry animations keep their node hierarchy, and
