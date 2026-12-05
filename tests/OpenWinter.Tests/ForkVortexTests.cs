@@ -129,4 +129,35 @@ public class ForkVortexTests
         }
         finally { ForkVortex.Underwater = old; }
     }
+
+    [DataFact]
+    public void ABottomWhirlpoolRaisesACloudOfSand()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (session, _) = f.Join("Elemental");
+        var w = f.Server.World; var pc = session.Creature!;
+        Classic(w, false);
+        var foe = w.Creatures.FromBlueprint("nw_goblina")!;
+        w.AddToArea(foe, pc.Area!, pc.Position + new Vector3(1, 0, 0), 0);
+        CreatureRules.CreatureSize(w, pc); CreatureRules.CreatureSize(w, foe);
+        pc.Size = 4;
+        pc.Locals.Ints[ForkVortex.Local] = 1;
+        var v = w.System<ForkVortex>();
+        var old = ForkVortex.Underwater;
+        ForkVortex.Underwater = (_, _) => true;
+        try
+        {
+            Assert.Equal(0, v.Sand(foe));
+            v.Become(pc);
+            Assert.Equal(0, v.Sand(foe));                                       // it does not touch the bottom
+            pc.Locals.Ints[ForkVortex.SandLocal] = 1;
+            Assert.Equal(20, v.Sand(foe));                                      // within 5 feet
+            foe.Position = pc.Position + new Vector3(2.5f, 0, 0);
+            Assert.Equal(50, v.Sand(foe));                                      // farther in
+            foe.Position = pc.Position + new Vector3(4f, 0, 0);
+            Assert.Equal(0, v.Sand(foe));                                       // beyond 40 ft / 4
+            Assert.Equal(0, v.Sand(pc));                                        // the elemental sees out
+        }
+        finally { ForkVortex.Underwater = old; }
+    }
 }

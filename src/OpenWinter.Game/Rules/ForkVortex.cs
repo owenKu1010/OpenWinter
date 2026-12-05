@@ -18,8 +18,8 @@ namespace OpenWinter.Game.Rules;
 /// round all the same). A creature that was not caught, or got out, is not tried again until it has left the whirlpool.
 /// The elemental lets them go whenever it wants (<see cref="Release"/>, OpenWinter.VortexRelease), when its time is up, when it
 /// leaves the water, dies or is dismissed. Optional overrides on the elemental: OW_VORTEX_DC (int: every save), OW_VORTEX_DAMAGE
-/// (string like "2d8"). Damage is bludgeoning. Not done: the cloud of sand and silt a whirlpool that touches the bottom raises
-/// (concealment and a harder Concentration check), and "no attack of opportunity" (movement alone does not provoke here).
+/// (string like "2d8"). Damage is bludgeoning. With OW_VORTEX_SAND = 1 the whirlpool touches the bottom and raises a cloud of sand (<see cref="Sand"/>: concealment, and Concentration DC 15 + spell level inside it).
+/// It provokes no attack of opportunity because movement alone provokes none in this engine.
 /// </summary>
 public sealed class ForkVortex : IWorldSystem
 {
@@ -41,6 +41,30 @@ public sealed class ForkVortex : IWorldSystem
     public int Order => 103;
 
     public bool IsVortex(Creature c) => _forms.ContainsKey(c.Id);
+
+    /// <summary>OW_VORTEX_SAND = 1 on the elemental: its whirlpool touches the bottom and raises a cloud of sand and silt (the engine cannot tell where the floor is under deep water).</summary>
+    public const string SandLocal = "OW_VORTEX_SAND";
+
+    /// <summary>
+    /// The cloud around a whirlpool that touches the bottom: its diameter is half the whirlpool's height (the tallest the size allows: 20, 30,
+    /// 40, 50 ft, 60 ft for a greater or elder). Within 5 feet of the elemental a creature has concealment (20% miss chance), farther in
+    /// total concealment (50%); darkvision does not see through. 0 when not in one. The elemental itself is not hidden by it.
+    /// </summary>
+    public int Sand(Creature c)
+    {
+        if (_forms.Count == 0) return 0;
+        int best = 0;
+        foreach (var id in _forms.Keys)
+        {
+            if (id == c.Id || _w.Get(id) is not Creature e || e.Area != c.Area || e.Locals.Ints.GetValueOrDefault(SandLocal) == 0) continue;
+            int size = CreatureRules.CreatureSize(_w, e), hd = Math.Max(ForkMonsterClass.HitDice(_w, e), e.TotalLevel);
+            float feet = size <= 2 ? 20 : size == 3 ? 30 : size == 4 ? 40 : hd >= 21 ? 60 : 50;
+            float d = Vector2.Distance(new(c.Position.X, c.Position.Y), new(e.Position.X, e.Position.Y));
+            if (d > feet / 4f * 0.3048f) continue;
+            best = Math.Max(best, d <= 5f * 0.3048f ? 20 : 50);
+        }
+        return best;
+    }
 
     /// <summary>The elemental that holds this creature, or null.</summary>
     public Creature? HolderOf(Creature held) =>
