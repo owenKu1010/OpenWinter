@@ -414,6 +414,11 @@ public class ForkRaceSystemsTests
         Assert.Equal(2, c.Effects.Count(e => e.Tag == ForkSizeChange.LargerTag));
         Assert.Equal(armor - 1, CreatureRules.ArmorClass(w, c).Size);
         Assert.Equal(10, CreatureRules.ReachFeet(w, c));
+        float space = PersonalSpace.Radius(w, c);
+        Assert.Equal(space, PersonalSpace.Radius(w, c));
+        ForkSizeChange.End(w, c);
+        Assert.Equal(space / ForkSizeChange.ScaleStep, PersonalSpace.Radius(w, c), 4);   // request 72: the room it takes follows its size
+        Assert.Equal(ForkSizeChange.Done, ForkSizeChange.Change(w, c, 1, 60));
         Assert.Equal(ForkSizeChange.Done, ForkSizeChange.Change(w, c, 1, 60));   // the same again: no further
         Assert.Equal(4, c.Size);
         Assert.Equal(2, c.Effects.Count(e => e.Tag == ForkSizeChange.LargerTag));

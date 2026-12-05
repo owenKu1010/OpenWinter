@@ -102,7 +102,7 @@ public static class ForkRogueClassRules
     public static int SlowFallFeet(World w, Creature c)
     {
         int level = DervishRules.Level(w, c, FeatSlowFall);
-        return level <= 0 || !NextToWall(w, c) ? 0 : level >= 4 ? 30 : 20;
+        return (level <= 0 || !NextToWall(w, c) ? 0 : level >= 4 ? 30 : 20) + ForkBonuses.FallReduce(w, c);   // request 451: and what OW_Grant gave
     }
 
     static bool NextToWall(World w, Creature c)

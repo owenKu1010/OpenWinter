@@ -41,6 +41,7 @@ public sealed partial class CombatSystem
         if (a.Ranged) a.LivingArrow = TakeLivingArrow(att);   // request 243
         // Abilities that go off when the creature attacks (request 207: a dragon's frightful presence).
         if (tc != null) _world.System<ForkOnAttackSystem>().Trigger(att, tc, ForkOnAttackSystem.WhenAttack);
+        if (tc != null) ForkConfusion.NoteAttacked(_world, tc, att);
         NoteShieldBash(a);
         o.Animation = a.Animation ?? Animation(a);
         // Native grunts accompany attempts, including misses, without a fixed

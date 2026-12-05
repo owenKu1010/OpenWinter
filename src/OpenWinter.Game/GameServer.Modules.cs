@@ -47,7 +47,7 @@ public sealed partial class GameServer
                 // Native cross-module transfer uses character persistence: inventory locals survive,
                 // while the PC's module locals, effects and action queue do not.
                 // A race laid over it stays, so do the soulmelds it has shaped, and the rule of the familiar it has is the character's own, as its type is.
-                bic.SetList("VarTable", Rules.ForkRaceOverlay.Carried(actor).Concat(Rules.ForkIncarnum.Carried(actor)).Concat(bic.GetList("VarTable").Where(v => v.GetString("Name") == Rules.FamiliarTables.PnpLocal)).ToList());
+                bic.SetList("VarTable", Rules.ForkRaceOverlay.Carried(actor).Concat(Rules.ForkIncarnum.Carried(actor)).Concat(Rules.ForkCarryAssociates.Pack(old, actor)).Concat(bic.GetList("VarTable").Where(v => v.GetString("Name") == Rules.FamiliarTables.PnpLocal)).ToList());
                 return (Session: s, Bic: bic, actor.VaultFile);
             }).ToList();
             if (transfers.Count == 0) throw new InvalidOperationException("No player characters to transfer.");
@@ -114,6 +114,7 @@ public sealed partial class GameServer
                 actor.VaultFile = vaultFile;
                 SetPlayerSpeeds(actor);
                 EnterWorld(session, actor);
+                Rules.ForkCarryAssociates.Restore(next, actor);   // request 454: the henchmen the player made
             }
             old.System<PersistenceSystem>().Dispose();
             previousResources?.Dispose();

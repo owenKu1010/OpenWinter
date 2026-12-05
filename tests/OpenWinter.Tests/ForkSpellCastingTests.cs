@@ -58,6 +58,25 @@ public class ForkSpellCastingTests
     }
 
     [Fact]
+    public void ASpellAcBonusGrowsWithTheClassAndADodgeOneIsLostWithTheDexBonus()
+    {
+        var w = Make();
+        var src = new MemorySource("fork spellac grow");
+        src.Set(ResKey.Of("fork_spellac", ResType.TwoDA), Encoding.UTF8.GetBytes("2DA V2.0\n\n   Feat Bonus Class Start Every Dodge\n0  3 1 8 3 3 1\n".Replace("\n", "\r\n")));
+        w.Resources.AddFirst(src);
+        w.Resources.ClearCaches();
+        var c = new Creature();
+        c.Feats.Add(3);
+        c.Classes.Add(new CreatureClass { Class = 8, Level = 2 });
+        Assert.Equal(0, CreatureRules.ForkSpellAc(w, c));                       // below Start
+        c.Classes[0].Level = 3;
+        Assert.Equal(1, CreatureRules.ForkSpellAc(w, c));
+        c.Classes[0].Level = 9;
+        Assert.Equal(3, CreatureRules.ForkSpellAc(w, c));                       // 3, 6, 9: three steps
+        Assert.Equal(0, CreatureRules.ForkSpellAc(w, c, deniedDex: true));
+    }
+
+    [Fact]
     public void ASpellCountsAsAnotherSchoolForACasterWithTheFeat()
     {
         var w = Make("    Feat Kind School Bonus\n0   3 DC V 4\n");

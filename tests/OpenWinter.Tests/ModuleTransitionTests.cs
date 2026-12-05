@@ -98,6 +98,37 @@ public class ModuleTransitionTests
     }
 
     [DataFact]
+    public void AMarkedHenchmanFollowsItsMasterToTheNextModuleAndAnUnmarkedOneStays()
+    {
+        // request 454: the golem a player made goes on with the character
+        using var f = new Fixture();
+        var (session, _) = f.Join("Maker");
+        var w = f.Server.World;
+        var master = session.Creature!;
+        Creature Make(string tag, bool carry)
+        {
+            var c = w.Creatures.FromBlueprint("nw_fm_bat01")!;
+            c.Scripts.Clear(); c.Tag = tag;
+            w.AddToArea(c, master.Area!, master.Position, 0);
+            OpenWinter.Game.Society.AssociateService.Add(w, master, c, OpenWinter.Game.Society.AssociateService.Henchman);
+            if (carry) c.Locals.Ints[OpenWinter.Game.Rules.ForkCarryAssociates.Flag] = 1;
+            if (carry) c.Locals.Ints["golem_hp_mark"] = 77;
+            return c;
+        }
+        Make("OWN_GOLEM", true); Make("STORY_PAL", false);
+        f.Request("destination"); f.Server.Tick(.01f);
+        var next = f.Server.World;
+        var now = session.Creature!;
+        Assert.False(now.Locals.Strings.ContainsKey(OpenWinter.Game.Rules.ForkCarryAssociates.Data));
+        var kept = OpenWinter.Game.Society.AssociateService.AllAssociates(next, now);
+        var one = Assert.Single(kept);
+        Assert.Equal("OWN_GOLEM", one.Tag);
+        Assert.Equal(77, one.Locals.Ints["golem_hp_mark"]);
+        Assert.Equal(OpenWinter.Game.Society.AssociateService.Henchman, one.AssociateType);
+        Assert.DoesNotContain(next.AllObjects.OfType<Creature>(), c => c.Tag == "STORY_PAL");
+    }
+
+    [DataFact]
     public void TheCampaignCalendarAndHourCountRunOnThroughAWholeModuleChange()
     {
         // request 158: the part the clock tests leave out, the real StartNewModule

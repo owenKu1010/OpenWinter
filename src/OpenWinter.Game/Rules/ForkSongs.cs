@@ -11,17 +11,17 @@ namespace OpenWinter.Game.Rules;
 /// concentration, refrains, two songs at once and starting one as a swift action. Both rule sets.
 /// <list type="bullet">
 /// <item>fork_song.2da, one row a song: Label, Pool (the daily uses it spends; empty = BARDIC), Feat (needed; **** none),
-/// Level (the pool's song level needed), Perform (Perform ranks needed), Concentrate (1: each round costs a standard
+/// Level (the pool's song level needed), optional Cost (uses a start spends, default 1), Perform (Perform ranks needed), Concentrate (1: each round costs a standard
 /// action and a hit asks for a Concentration check), Rounds (most rounds; 0 no end, -1 one a song level), Linger (rounds
 /// its effects stay after it stops), Range (feet; 0 = 30), Refrain (1: has a refrain), Script (run on the singer).</item>
 /// <item>fork_songpool.2da: Pool, Class, Feat, Uses. A row with a class adds its levels to the pool's song level and
-/// Uses (empty = 1) a level to the daily uses; a row with only a feat adds Uses when the creature has it. Without rows the
+/// Uses (empty = 1) a level to the daily uses (optional Div: the class level is divided by it first, Levels 0: the row adds daily uses only, not song level); a row with only a feat adds Uses when the creature has it. Without rows the
 /// BARDIC pool is the bard's levels. The BARDIC pool of a creature with the Bard Songs feat is that feat's uses (and under
 /// PnP the other classes' rows add to them); any other pool is counted in OW_UNTIL_REST_SONG_&lt;pool&gt;.</item>
-/// <item>fork_songfeat.2da: Feat, Kind (1 combine songs: two at once, kept up by one standard action; 2 subvocalize: a
-/// song starts as a swift action when no other plays; 3 lingering: Bonus more linger rounds).</item>
+/// <item>fork_songfeat.2da: Feat, Kind, optional Songs (for kind 3: only these fork_song rows, split by , or |) (1 combine songs: two at once, kept up by one standard action; 2 subvocalize: a
+/// a second song starts as a swift action while one plays; 3 lingering: Bonus more linger rounds).</item>
 /// </list>
-/// Starting costs a use and a standard action (swift with subvocalize); a deaf singer fails one start in five; a silenced
+/// Starting costs a use and a standard action (swift with subvocalize, for a second song while one plays); a deaf singer fails one start in five; a silenced
 /// one can't sing. A third song (a second without combine songs) ends the oldest. A song stops when the singer casts a
 /// spell from a slot, is silenced, helpless or dead, fails the Concentration check (DC 10 + damage) of a concentration
 /// song, reaches its rounds, or by a script's word. The refrain (a swift action and one more use) needs the song playing.
@@ -84,7 +84,8 @@ public static class ForkSongs
         {
             if (!PoolIs(t.Get(r, "Pool"), pool) || t.GetInt(r, "Class", -1) is not (>= 0 and var cls)) continue;
             rows = true;
-            level += CreatureRules.ClassLevel(c, cls);
+            if (t.GetInt(r, "Levels", 1) == 0) continue;   // request 456, 3: a row that counts only daily uses, not the song level
+            level += CreatureRules.ClassLevel(c, cls) / Math.Max(1, t.GetInt(r, "Div", 1));
         }
         if (!rows && pool == Bardic) level = CreatureRules.ClassLevel(c, NwRules.ClassBard);
         return level;
@@ -105,7 +106,7 @@ public static class ForkSongs
             if (t.GetInt(r, "Class", -1) is >= 0 and var cls)
             {
                 rows = true;
-                if (!(skipBard && cls == NwRules.ClassBard)) uses += CreatureRules.ClassLevel(c, cls) * per;
+                if (!(skipBard && cls == NwRules.ClassBard)) uses += CreatureRules.ClassLevel(c, cls) / Math.Max(1, t.GetInt(r, "Div", 1)) * per;
             }
             else if (t.GetInt(r, "Feat", -1) is >= 0 and var feat && CreatureRules.HasFeat(w, c, feat, ignoreUses: true)) uses += per;
         }
@@ -113,7 +114,22 @@ public static class ForkSongs
         return uses;
     }
 
-    static bool BardFeat(World w, Creature c, string pool) => pool == Bardic && CreatureRules.HasFeat(w, c, NwRules.FeatBardSongs, ignoreUses: true);
+    /// <summary>
+    /// Whether the BARDIC pool is counted by the Bard Songs feat's own uses: only while fork_songpool.2da has no class row for it. PRC8's
+    /// BardSong() (prc_inc_function.nss, run at rest, level up and entering) sets that feat's uses to the count of its own classes and
+    /// so wipes what the table adds (request 456, 2); once the table has class rows for the pool the table is the whole count, the
+    /// feat's uses are left to PRC8's own scripts, and Extra Music and the like are Feat rows of the table.
+    /// </summary>
+    static bool BardFeat(World w, Creature c, string pool) => pool == Bardic && !HasClassRows(w, pool)
+        && CreatureRules.HasFeat(w, c, NwRules.FeatBardSongs, ignoreUses: true);
+
+    static bool HasClassRows(World w, string pool)
+    {
+        var t = w.Resources.TwoDA(PoolTable);
+        for (int r = 0; r < t.RowCount; r++)
+            if (PoolIs(t.Get(r, "Pool"), pool) && t.GetInt(r, "Class", -1) >= 0) return true;
+        return false;
+    }
 
     /// <summary>
     /// Under PnP, what the BARDIC pool's other classes and feats add to the Bard Songs feat's daily uses
@@ -139,13 +155,18 @@ public static class ForkSongs
 
     static bool HasKind(World w, Creature c, int kind) => FeatBonus(w, c, kind) is { Has: true };
 
-    static (bool Has, int Bonus) FeatBonus(World w, Creature c, int kind)
+    /// <summary>The fork_songfeat rows of the kind the creature has; <paramref name="song"/> (a fork_song row, -1 any) filters the rows whose optional Songs column (fork_song row numbers split by , or |) names songs.</summary>
+    static (bool Has, int Bonus) FeatBonus(World w, Creature c, int kind, int song = -1)
     {
         var t = w.Resources.TwoDA(FeatTable);
         bool has = false; int bonus = 0;
         for (int r = 0; r < t.RowCount; r++)
-            if (t.GetInt(r, "Kind", 0) == kind && t.GetInt(r, "Feat", -1) is >= 0 and var f && CreatureRules.HasFeat(w, c, f, ignoreUses: true))
-            { has = true; bonus += t.GetInt(r, "Bonus", 0); }
+        {
+            if (t.GetInt(r, "Kind", 0) != kind || t.GetInt(r, "Feat", -1) is not (>= 0 and var f) || !CreatureRules.HasFeat(w, c, f, ignoreUses: true)) continue;
+            if (song >= 0 && (t.Get(r, "Songs") ?? "") is { Length: > 0 } list && list != "****"
+                && !list.Split(',', '|', ' ').Any(x => int.TryParse(x, out int n) && n == song)) continue;
+            has = true; bonus += t.GetInt(r, "Bonus", 0);
+        }
         return (has, bonus);
     }
 
@@ -171,10 +192,11 @@ public static class ForkSongs
         if (!Knows(w, c, row)) return NotAble;
         if (Silent(c)) return Silenced;
         string pool = PoolOf(w, row);
-        if (Uses(w, c, pool) <= 0) return NoUses;
-        bool alone = Songs(w, c).Count == 0;
-        TurnEconomy.Note(w, c, alone && HasKind(w, c, KindSubvocalize) ? TurnEconomy.Swift : TurnEconomy.Standard);
-        Spend(w, c, pool);
+        int cost = Math.Max(1, t.GetInt(row, "Cost", 1));   // request 456, 3: uses one start spends
+        if (Uses(w, c, pool) < cost) return NoUses;
+        bool second = Songs(w, c).Count == 1;   // request 456: the quick prelude starts a second song while one plays (CAr), not the first
+        TurnEconomy.Note(w, c, second && HasKind(w, c, KindSubvocalize) ? TurnEconomy.Swift : TurnEconomy.Standard);
+        for (int i = 0; i < cost; i++) Spend(w, c, pool);
         // A deaf bard has a 20% chance to fail when he tries to use bardic music (PHB p.30); the use is spent.
         if (Deaf(c) && (Percent?.Invoke() ?? Random.Shared.Next(1, 101)) <= 20) return DeafFailed;
 
@@ -186,7 +208,7 @@ public static class ForkSongs
         {
             Row = row, Level = level, Next = w.Time + Round,
             MaxRounds = rounds < 0 ? level : rounds,
-            Linger = Math.Max(0, t.GetInt(row, "Linger", 0) + FeatBonus(w, c, KindLinger).Bonus),
+            Linger = Math.Max(0, t.GetInt(row, "Linger", 0) + FeatBonus(w, c, KindLinger, row).Bonus),
             Concentrate = t.GetInt(row, "Concentrate", 0) != 0,
             Script = (t.Get(row, "Script") ?? "") is var s && s != "****" ? s.ToLowerInvariant() : "",
         };

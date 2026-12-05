@@ -84,6 +84,36 @@ public class ForkSongTests
     }
 
     [DataFact]
+    public void TheQuickPreludeIsSwiftForASecondSongNotTheFirst()
+    {
+        var (w, bard) = Make();
+        Table(w, ForkSongs.FeatTable, "   Feat Kind Bonus\n0  " + NwRules.FeatAlertness + "  1  ****\n1  40  2  ****");
+        bard.Feats.Add(NwRules.FeatAlertness); bard.Feats.Add(40);
+        Assert.Equal(ForkSongs.Started, ForkSongs.Start(w, bard, Courage));
+        Assert.True(TurnEconomy.Used(bard, TurnEconomy.Standard));                  // the first one takes a standard action
+        Assert.False(TurnEconomy.Used(bard, TurnEconomy.Swift));
+        OpenWinter.Game.Combat.TurnEconomy.NewRound(bard);
+        Assert.Equal(ForkSongs.Started, ForkSongs.Start(w, bard, Fascinate));
+        Assert.True(TurnEconomy.Used(bard, TurnEconomy.Swift));                     // the second, while one plays
+        Assert.False(TurnEconomy.Used(bard, TurnEconomy.Standard));
+    }
+
+    [DataFact]
+    public void TheTablesClassRowsCountTheBardicPoolEvenWhenPrc8ResetsTheBardSongsFeat()
+    {
+        var (w, bard) = Make();
+        bard.Feats.Add(NwRules.FeatBardSongs);
+        bard.Classes.Add(new CreatureClass { Class = Wizard, Level = 3 });
+        Table(w, ForkSongs.PoolTable, "   Pool   Class Feat Uses\n0  BARDIC 1     **** ****\n1  BARDIC 10    **** ****");
+        Assert.Equal(8, ForkSongs.Uses(w, bard, ForkSongs.Bardic));              // the table's count (5 + 3), not the feat's
+        CreatureRules.AdjustFeatUses(w, bard, NwRules.FeatBardSongs, -100);       // what PRC8's BardSong() does first: down to nothing...
+        for (int i = 0; i < 5; i++) CreatureRules.AdjustFeatUses(w, bard, NwRules.FeatBardSongs, 1);   // ...and up to its own five
+        Assert.Equal(8, ForkSongs.Uses(w, bard, ForkSongs.Bardic));              // the other class's levels stay
+        Assert.Equal(ForkSongs.Started, ForkSongs.Start(w, bard, Courage));
+        Assert.Equal(7, ForkSongs.Uses(w, bard, ForkSongs.Bardic));
+    }
+
+    [DataFact]
     public void RoundsRunOutAndAHitBreaksAConcentrationSong()
     {
         var (w, bard) = Make();
@@ -127,5 +157,30 @@ public class ForkSongTests
         Assert.Equal(7, ForkSongs.BardSongBonus(w, bard));                       // what the Bard Songs feat gains (PnP)
         w.Module.Locals.Ints[SkillSystem.ClassicRulesVariable] = 1;
         Assert.Equal(0, ForkSongs.BardSongBonus(w, bard));
+    }
+
+    [DataFact]
+    public void ACostColumnSpendsSeveralUsesAndDivAndLevelsShapeThePool()
+    {
+        var (w, bard) = Make();
+        bard.Classes.Add(new CreatureClass { Class = Wizard, Level = 5 });
+        Table(w, ForkSongs.PoolTable, "   Pool   Class Feat Uses Div Levels\n0  BARDIC 1     **** **** 1   1\n1  BARDIC 10    **** **** 2   0");
+        Assert.Equal(7, ForkSongs.Uses(w, bard, ForkSongs.Bardic));              // 5 + 5/2: the half level counts uses only
+        Assert.Equal(5, ForkSongs.Level(w, bard, ForkSongs.Bardic));             // Levels 0: not the song level
+        Table(w, ForkSongs.SongTable, "   Label Pool Feat Level Perform Concentrate Rounds Linger Range Refrain Script Cost\n0  Big **** **** 1 3 0 0 0 30 0 **** 3");
+        Assert.Equal(ForkSongs.Started, ForkSongs.Start(w, bard, 0));
+        Assert.Equal(4, ForkSongs.Uses(w, bard, ForkSongs.Bardic));              // 7 - 3
+    }
+
+    [DataFact]
+    public void LingeringCanBeLimitedToTheSongsAFeatNames()
+    {
+        var (w, bard) = Make();
+        bard.Feats.Add(424);
+        Table(w, ForkSongs.FeatTable, "   Feat Kind Bonus Songs\n0  424 3 4 0");
+        ForkSongs.Start(w, bard, Courage);
+        Assert.Equal(9, ForkSongs.Songs(w, bard)[0].Linger);                     // 5 + 4
+        ForkSongs.Start(w, bard, Fascinate);
+        Assert.Equal(0, ForkSongs.Songs(w, bard).Last().Linger);                 // not named: its own 0
     }
 }
