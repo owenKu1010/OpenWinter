@@ -68,6 +68,7 @@ public sealed class AreaStateSync : IWorldSystem
         Rules.ForkHeight.SendTo(_world, pc, area);   // raised and lowered ground (request 399)
         Rules.ForkWater.SendTo(_world, pc, area);    // raised and lowered water (request 421)
         AreaZones.SendTo(_world, pc, area);          // zones inside the area (request 430)
+        AreaBounds.SendTo(_world, pc, area);         // the area's round edge (request 430 option)
         foreach (var o in area.Objects)
         {
             if (o.VisualTransforms != null)

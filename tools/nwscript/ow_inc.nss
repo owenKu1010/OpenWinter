@@ -5995,3 +5995,38 @@ string OW_ZoneGetString(object oArea, int nZone, string sName)
     NWNXCall("NWNX_OpenWinter", "ZoneGetString");
     return NWNXPopString();
 }
+
+// 接口 DS-01. oCreature (Trap Breaker) attacks the found trap oTrap in melee to disarm it. Returns 1 disarmed, 2 missed (the trap went off
+// on it), 0 cannot, -1 no standard action, -5 classic rules.
+int OW_TrapBreak(object oCreature, object oTrap)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushObject(oTrap);
+    NWNXCall("NWNX_OpenWinter", "TrapBreak");
+    return NWNXPopInt();
+}
+
+// 接口 DS-06. The bonus oCreature (Dungeon Crasher) has against traps: to saves (the engine adds it) and to armour class against a trap's attack.
+int OW_TrapGuard(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "TrapGuard");
+    return NWNXPopInt();
+}
+
+// 接口 DS-06. The bonus to oCreature's Strength check to break a door, a wall or the like.
+int OW_BreakBonus(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "BreakBonus");
+    return NWNXPopInt();
+}
+
+// 接口 438. Gives the phylactery golem oGolem the spell-like abilities its string OW_GRISGOL_SPELLS names (one use a day each, caster level 20,
+// save DC 10 + half the spell level). Returns how many were added. Call it after setting the string on a golem that already exists.
+int OW_Grisgol(object oGolem)
+{
+    NWNXPushObject(oGolem);
+    NWNXCall("NWNX_OpenWinter", "Grisgol");
+    return NWNXPopInt();
+}

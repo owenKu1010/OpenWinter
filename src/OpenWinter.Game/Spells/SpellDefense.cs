@@ -64,11 +64,27 @@ public static class SpellDefense
         if (spell >= 0 && Absorb(w, target, caster, spell, school, level, limited: true, removeLevels: true, feedback: true)) return ResistedByAbsorption;
         // Inside a place where magic doesn't work no spell touches the creature (PHB Antimagic Field; Rules.NullField).
         if (spell >= 0 && target is Creature nulled && Rules.NullField.Magic(w, nulled)) return ResistedByImmunity;
+        // Request 440: spell immunity of a creature by the book (golems): no spell that allows spell resistance gets through, but those on its exception list.
+        if (spell >= 0 && MagicImmune(w, target, caster, spell)) return ResistedByImmunity;
         int savant = Combat.SavantRules.Penetration(w, caster is AreaOfEffect cloud ? w.Get(cloud.Creator) : caster, spell);   // Energy Penetration
         if (ResistanceRoll(w, target, caster, info.CasterLevel + savant, -1, feedback: true, spellLevel: level, spell: spell)) return ResistedBySR;
         if (ForkLanguageEffects.Shrugs(w, caster, target, spell)) return ResistedByImmunity;   // request 348 L1: no save of its own
         return NotResisted;
     }
+
+    /// <summary>OW_SPELL_IMMUNE (request 440, tabletop rules): the creature is immune to every spell that allows spell resistance, but those whose numbers OW_SPELL_IMMUNE_EXC (string, "," between) lists.</summary>
+    public static bool MagicImmune(World w, GameObject target, GameObject? caster, int spell)
+    {
+        if (target is not Creature c || c.Locals.Ints.GetValueOrDefault(SpellImmuneLocal) == 0 || !Rules.ForkRaceGaps.Tabletop(w)) return false;
+        if (c.Locals.Strings.GetValueOrDefault(SpellImmuneExceptLocal) is { Length: > 0 } list
+            && list.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Any(t => int.TryParse(t, out int n) && n == spell)) return false;
+        string spellName = w.Resources.TlkString((uint)SpellTable.Table(w).GetInt(spell, "Name", 0));
+        Feedback(w, target, caster, Tlk(w, ImmuneTo, Name(w, target), spellName));
+        Feedback(w, target, caster, Tlk(w, AttemptsToResist, Name(w, target), w.Resources.TlkString(MagicImmunity)));
+        return true;
+    }
+
+    public const string SpellImmuneLocal = "OW_SPELL_IMMUNE", SpellImmuneExceptLocal = "OW_SPELL_IMMUNE_EXC";
 
     /// <summary>EffectSpellImmunity (this spell or all spells) and item immunity to the spell, its school, or its level.</summary>
     public static bool Immune(World w, GameObject target, GameObject? caster, int spell, int school, int level, bool feedback)
