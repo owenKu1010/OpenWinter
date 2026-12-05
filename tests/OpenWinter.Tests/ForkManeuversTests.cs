@@ -1454,11 +1454,13 @@ public class ForkManeuversTests
         s.Pc.Feats.Add(RecklessFeat);
         var reckless = s.Combat.ChargeOf(s.Pc, foe);
         Assert.True(reckless.Attack == 2 && reckless.Armor == 2);
-        s.Fight(s.Pc, foe);                                                                // not flat-footed: the penalty is a dodge one
+        s.Fight(s.Pc, foe);                                                                // a plain penalty: it holds when flat-footed too
         int armor = s.Armor(foe, s.Pc);
+        int Caught() { var x = s.Combat.Rules.Context(foe, s.Pc, null, false, s.Combat.Dice); x.TargetDeniedDex = true; return s.Combat.Rules.ArmorClass(x); }
+        int caught = Caught();
         s.Combat.BeginCharge(s.Pc, foe);
         var slow = s.Pc.Effects.Where(e => e.Type == NwRules.EffectAcDecrease).ToList();
-        Assert.True(slow.Count == 1 && slow[0].Ints[0] == 4 && armor - 4 == s.Armor(foe, s.Pc), $"effects {slow.Count} amount {(slow.Count > 0 ? slow[0].Ints[0] : -1)} armor {armor} now {s.Armor(foe, s.Pc)}");
+        Assert.True(slow.Count == 1 && slow[0].Ints[0] == 4 && armor - 4 == s.Armor(foe, s.Pc) && caught - 4 == Caught(), $"effects {slow.Count} amount {(slow.Count > 0 ? slow[0].Ints[0] : -1)} armor {armor} now {s.Armor(foe, s.Pc)}");
         s.Pc.Effects.Clear();
         s.Pc.Feats.Remove(RecklessFeat);
 
