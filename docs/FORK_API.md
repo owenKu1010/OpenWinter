@@ -21,6 +21,7 @@
 |---|---|
 | 71 | 需求 438 收尾（卷匣魔像）：表 fork_immune_fx（DAMAGE、INVISIBLE、HEAL、SLOW）、函数 OpenWinter.Madness 与 MadnessCure；需求 440：fork_breath 选填 Ground、GroundSpell、GroundMinutes |
 | 70 | 需求 343、363 收尾：疾驰冲锋的助跑真的按倍数跑；fork_form 的 Rest 可填 dawn（休息不变回，到模组的黎明小时才变回） |
+| 68 | 需求 457（传讯术）：脚本函数 `OW_MessageLink(施放者, 目标, 秒数, 上限)`、`OW_MessageLinked(生物)`（NWNX `OpenWinter.MessageLink`、`OpenWinter.MessageLinked`）。链接期间，链内任一方在悄悄话频道说的话只送到链内的人（对方用悄悄话回复同样只给施放者），不再让附近的人听见；仅限桌面规则。链接记在双方生物的字符串局部变量 `OW_MSG_LINK`（"十六进制编号:到期秒;…"），随存档保存。 |
 | 67 | 需求 455（灵能零碎三项）与 453③：`OW_Grant` 的项目加 `Immune:<名>`（Mind Poison Disease Fear Trap Paralysis Blindness Deafness Slow Entangle Silence Stun Sleep Charm Dominate Confusion Cursed Dazed 等，对应 IMMUNITY_TYPE_*，值大于 0 就免疫；配条件 `Focus` 即只在灵能集中时免疫），期限条件 `Until:NextTurn:<ObjectToString(施放者)>`（即时制 6 秒、回合制到施放者下回合开始），脚本函数 `OW_SpendFocus`、`OW_Whisper`（NWNX `OpenWinter.SendWhisper`），`fork_variant.ReplaceSpells` 多两种写法：`旧>`（只拿掉）与 `>新@环级`（只加进）。 |
 | 66 | 需求 453（替换等级的损失）：`fork_variant` 新选填栏 `SlotLoss`（每日法术位）、`KnownLoss`（已知法术数）、`UsesAdj`（专长每日次数加减），需求 452：`fork_race_pact` 新选填栏 `Manifester`（显能者等级惩罚，空＝跟 Caster 同数）。ApiLevel 56–65 是别的线的。 |
 | 65 | 需求 455④（任意变身）：函数 OpenWinter.Shapechange 等四个、表 fork_plantforms |
@@ -257,6 +258,8 @@
 | `OpenWinter.LongCastLeft` | 施法者 | 状态，再取长施法还剩几秒（没有＝0） |
 | `OpenWinter.LongCastSkip` | 施法者、1＝不管表与人数（主持人用） | 1＝时间已快转、法术随即放出，2＝不行 |
 | `OpenWinter.SendWhisper` | 说话者、听者、文字、是否不限距离 | 单向传话（需求 455，短讯术）：只听者的玩家看到，不开链接；1 送到、2 参数不对、3 听者没有玩家、4 太远（不限距离为否时要同一区域）。包装 `OW_Whisper`；`OW_SpendFocus(生物)`＝用灵能集中付费（包装 PsionicFocus 的 1） |
+| `OpenWinter.MessageLink` | 施放者、目标、秒数、上限 | 传讯术（需求 457）：把两方连成悄悄话链，期限到了自动解除；施放者最多连上限个（＝施法者等级）。1 连上、4 已连过（重新计时）、2 已满、3 参数不对、5 经典规则（不起作用）。包装 `OW_MessageLink` |
+| `OpenWinter.MessageLinked` | 生物 | 现在连着几个（过期的会被放掉）。包装 `OW_MessageLinked` |
 | `OpenWinter.PowerPointsOf` | 生物、要什么（0 剩余、1 上限、2 不靠显能职业的那部分、3 最高的显能者等级、4 OW_CL_BONUS 效果现在给的施法者等级加成、5 OW_PSI_ML_BONUS 给的显能者等级加成，需求 212） | 点数（或等级，没有显能职业＝0）；没有生物＝2 |
 | `OpenWinter.DeadRounds` | 生物 | 死了几个整轮（6 秒一轮；活着或没有死亡时间＝−1），再取 1；没有生物＝2。ow_inc 的 `OW_DeadRounds`（见“灵能点、灵能集中、显现选项”） |
 | `OpenWinter.EffectInitiative` | 加值、类型 | 先攻加值效果（负数＝减值），再取 1。ow_inc 的 `OW_EffectInitiative`（见“先攻加值效果”） |
@@ -2659,6 +2662,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 
 `OW_DRAGON_RITE`（生物整数，需求 425：龙裔重生仪式的阶段，1＝进行中、2＝时数满了等玩家选择，0＝没开始；`ForkDragonRite`，进存档） `OW_DRAGON_RITE_FAST` `OW_DRAGON_RITE_SLEEP`（生物整数：斋戒、睡卵已过的时数，单位千分之一游戏小时，各到 24000 为止；被打断就清掉）
 仪式进行中的内部标记（需求 436，`ForkKoboldRite`，生物整数）：`OW_KOBOLD_RITE_STAGE`（1 斋戒、2 入定）、`OW_KOBOLD_RITE_KIND`（1 龙行仪式、2 高等）、`OW_KOBOLD_RITE_GEM`（所选宝石物品号）、`OW_KOBOLD_RITE_HOURS`（这一阶段已过的游戏小时，千分之一为单位）。
+传讯术的链接（需求 457，`ForkMessageLink`）：`OW_MSG_LINK`（生物字串，"十六进制对象号:到期游戏秒;…"，双方各记一份，到期自动放掉，进存档）
 传奇地点进行中的内部标记（需求 439，`ForkLegendLoc`，生物）：`OW_LEGEND_LOC_RUN`（字串，正在做的地点 Id）、`OW_LEGEND_LOC_MINUTES`（浮点，已过游戏分钟）、`OW_LEGEND_LOC_PICK`（整数，1＝等玩家选专长）、`OW_LEGEND_LOC_RETRY_` 加 Id（整数，检定失败时那项能力分数＋1，须涨过才可再试）。
 
 `OW_NO_AIR_UNTIL`（生物整数：NoAir 函数给的“没有空气”到世界时钟第几秒为止；到期自己清） `OW_NULLFIELD_WINKED`（生物字符串：在失效场里暂时消失的召唤生物要回到的地方） `OW_NULLFIELD_SHAPE_HP`（生物整数：变形被失效场暂停时，形体剩下的额外生命值，恢复时用回这个数，接口 321） `OW_SR_VERSUS`（效果第四个字符串的前缀：条件法术抗力的描述子位元）
