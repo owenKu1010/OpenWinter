@@ -143,6 +143,7 @@ public static class HitPoints
     {
         if (IsDead(target) || target is Creature { Player.IsAreaLoading: true } || target is not (Creature or Placeable or Door)) return 0;
         if (Indestructible(target) || ForkTimeStop.HeldFrom(target, world.Get(damager))) return 0;
+        if (target is Placeable wallTarget) byType = WorldObjects.ForkWall.Taken(wallTarget, spellId, byType);   // 接口 417 item 7: a wall a spell breaks, damage it fears
         // A creature in a shell (Ectoplasmic Cocoon): the shell takes the damage instead.
         if (target is Creature encased && Combat.ForkEncase.Absorb(world, encased, byType.Values.Where(v => v > 0).Sum())) return 0;
         if (target is Creature init) CreatureRules.EnsureInit(world, init);

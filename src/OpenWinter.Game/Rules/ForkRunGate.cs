@@ -17,7 +17,7 @@ public static class ForkRunGate
     /// <summary>The creature must walk because it is tired. A player moving and not asking to walk is told so, now and then.</summary>
     public static bool Walks(World w, Creature c)
     {
-        if (ForkFatigue.Level(w, c) <= 0) return false;
+        if (ForkFatigue.Felt(w, c) <= 0) return false;
         if (c.HasPlayer && !c.WalkRequested && !c.AlwaysWalk && c.MoveDirection != System.Numerics.Vector3.Zero)
         {
             int told = c.Locals.Ints.GetValueOrDefault(ToldLocal);

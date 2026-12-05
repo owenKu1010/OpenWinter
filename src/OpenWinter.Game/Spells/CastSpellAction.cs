@@ -626,6 +626,7 @@ public sealed partial class CastSpellAction : GameAction
         _info = new SpellCastInfo
         {
             SpellLike = spellLike,
+            SlaDcAbility = _slot is { Kind: SlotKind.Ability, Ability: { } sla } ? sla.DcAbility : -1,
             SpellId = Spell,
             CasterLevel = Math.Max(1, casterLevel),
             MetaMagic = slotMeta,
@@ -799,7 +800,7 @@ public sealed partial class CastSpellAction : GameAction
         // The engine's own pre-cast checks: grappling, costly components, OW_ON_PRECAST (Rules.ForkPreCast; PnP only).
         if (!Fake && !IsItem && owner is Creature pre && _info != null
             && Rules.ForkPreCast.Check(world, pre, Spell, _info.ClassType, _info.SpellLevel, _info.MetaMagic | AutoMeta(world, owner) | Sudden(world, owner), Target, _slot?.Kind is SlotKind.Ability or SlotKind.Power) is { } preWhy)
-            return Lose(world, owner, preWhy, spend: preWhy is not ("components" or "focus" or "pouch" or "celestial" or "abstinence" or "verbal" or "somatic" or "material"));
+            return Lose(world, owner, preWhy, spend: preWhy is not ("components" or "focus" or "pouch" or "celestial" or "alignment" or "abstinence" or "verbal" or "somatic" or "material"));
         if (!Fake && !IsItem && owner is Creature payer && _info != null && Rules.ForkPreCast.On(world))
         {
             Rules.ForkPreCast.Pay(world, payer, Spell, _info.ClassType, Target, _slot?.Kind is SlotKind.Ability or SlotKind.Power);
@@ -1005,6 +1006,7 @@ public sealed partial class CastSpellAction : GameAction
                 "somatic" => "你现在的形态做不出施法动作，无法施展有姿势成分的法术。",
                 "material" => "你现在的形态拿不了施法材料，无法施展有材料成分的法术。",
                 "celestial" => "只有特定的天界生物才能施展这个法术。",
+                "alignment" => "你的阵营与这个法术的阵营属性不合，无法施展。",
                 "abstinence" => "你身上有属性伤害、吸取或负向等级（或破了节制），无法施展这个需要节制的法术。",
                 "defensive-casting" => world.Resources.TlkString(1768),
                 "catapsi" => Rules.ForkPsionics.StaticFailed,
@@ -1048,7 +1050,7 @@ public sealed partial class CastSpellAction : GameAction
         if (cls < 0) return;
         if (cls == NwRules.ClassInvalid)
         {
-            if (c.SpellAbilities.FirstOrDefault(a => a.Spell == Spell && a.Ready) is { } ability) ability.Ready = false;
+            if (c.SpellAbilities.FirstOrDefault(a => a.Spell == Spell && a.Ready) is { AtWill: false } ability) ability.Ready = false;
             return;
         }
         int ci = c.Classes.FindIndex(x => x.Class == cls);

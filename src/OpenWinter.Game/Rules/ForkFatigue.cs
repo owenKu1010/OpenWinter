@@ -39,8 +39,17 @@ public static class ForkFatigue
         return Math.Min(Exhausted, Math.Max(prc, c.Locals.Ints.GetValueOrDefault(LevelLocal)) + weather);
     }
 
+    /// <summary>Request 421 (Serenity aura): the creature is fatigued or exhausted as before, but suffers none of it (OW_Grant FatigueIgnore).</summary>
+    public static bool Ignoring(World w, Creature c) => ForkBonuses.IgnoresFatigue(w, c);
+
+    /// <summary>The level whose harm the creature suffers: <see cref="Level"/>, but 0 while it <see cref="Ignoring"/> fatigue.</summary>
+    public static int Felt(World w, Creature c) => Ignoring(w, c) ? 0 : Level(w, c);
+
+    /// <summary>Whether this ability decrease is a fatigue effect (PRC8's, the engine's, a rage's) a creature that ignores fatigue doesn't feel.</summary>
+    public static bool IsFatigueEffect(Effect e) => e.Tag is Tag or PrcFatigue or PrcExhausted or RageFatigue;
+
     /// <summary>The creature is too tired to run or charge.</summary>
-    public static bool BlocksCharge(World w, Creature c) => Level(w, c) > 0;
+    public static bool BlocksCharge(World w, Creature c) => Felt(w, c) > 0;
 
     /// <summary>The undead and constructs don't tire (nor feel the surroundings).</summary>
     public static bool Immune(Creature c) => c.Race is Combat.CombatK.RaceUndead or Combat.CombatK.RaceConstruct
@@ -88,7 +97,7 @@ public static class ForkFatigue
     }
 
     /// <summary>Follows what happened to the creature since: a rest, an effect cured or added by a script, a rules change, death.</summary>
-    internal static void Step(World w, Creature c)
+    public static void Step(World w, Creature c)
     {
         var ints = c.Locals.Ints;
         int own = ints.GetValueOrDefault(LevelLocal);
@@ -139,7 +148,8 @@ public static class ForkFatigue
     /// <summary>Puts on the creature what its level asks for beyond what PRC8's effects already do.</summary>
     static void Refresh(World w, Creature c, int before)
     {
-        int level = Level(w, c), prc = Prc(c);
+        int shown = Level(w, c), ignoring = Ignoring(w, c) ? 1 : 0;
+        int level = ignoring == 1 ? 0 : shown, prc = ignoring == 1 ? 0 : Prc(c);
         int penalty = Math.Max(0, Penalty(level) - Penalty(prc));
         int slow = level < Exhausted || prc == Exhausted ? 0 : prc == Fatigued && c.Effects.Any(e => e.Tag == PrcFatigue) ? 33 : 50;   // three quarters by a third less is half
         int want = penalty * 100 + slow;
@@ -163,8 +173,8 @@ public static class ForkFatigue
                 if (slow > 0) Add("MOVEMENT_SPEED_DECREASE", slow);
             }
         }
-        if (level != before && c.IsPC && !c.IsDead)
-            w.Output?.SendMessage(c, level switch { Exhausted => "You are exhausted.", Fatigued => "You are fatigued.", _ => "You are no longer fatigued." });
+        if (shown != before && c.IsPC && !c.IsDead)
+            w.Output?.SendMessage(c, shown switch { Exhausted => "You are exhausted.", Fatigued => "You are fatigued.", _ => "You are no longer fatigued." });
     }
 
     static int Penalty(int level) => level switch { 0 => 0, Fatigued => 2, _ => 6 };

@@ -94,12 +94,13 @@ public static class ForkPsionics
     /// <summary>The class's own levels plus those of the prestige classes raising it; 0 without the class.</summary>
     public static int ManifesterLevel(World w, Creature c, int cls)
     {
+        if (ForkFallen.Is(w, c, cls)) return 0;    // request 420: a fallen class manifests nothing
         int level = CreatureRules.ClassLevel(c, cls), lent = AsClass(w, c) == cls ? c.Locals.Ints.GetValueOrDefault(LocalAsLevel) : 0;
         if (level <= 0 && lent <= 0 || BookOf(w, cls) is not { } book) return 0;
         if (level > 0) level = Math.Max(0, level - book.Late);    // a late manifester counts from its first manifesting level
         if (level > 0)
             foreach (var k in c.Classes)
-                if (k.Class != cls && !IsManifester(w, k.Class) && AdvanceTarget(w, c, k.Class) == cls)
+                if (k.Class != cls && !IsManifester(w, k.Class) && !ForkFallen.Is(w, c, k.Class) && AdvanceTarget(w, c, k.Class) == cls)
                     for (int l = 1; l <= k.Level; l++)
                         if (Raises(w, k.Class, l)) level++;
         return Math.Max(level, lent);
@@ -126,8 +127,9 @@ public static class ForkPsionics
     public static IEnumerable<int> ClassesOf(World w, Creature c)
     {
         int lent = AsClass(w, c);
+        if (ForkFallen.Is(w, c, lent)) lent = NwRules.ClassInvalid;
         foreach (var k in c.Classes)
-            if (k.Level > 0 && IsManifester(w, k.Class)) { if (k.Class == lent) lent = NwRules.ClassInvalid; yield return k.Class; }
+            if (k.Level > 0 && IsManifester(w, k.Class) && !ForkFallen.Is(w, c, k.Class)) { if (k.Class == lent) lent = NwRules.ClassInvalid; yield return k.Class; }
         if (lent != NwRules.ClassInvalid) yield return lent;
     }
 
@@ -453,7 +455,7 @@ public static class ForkPsionics
             int giver = t.GetInt(row, "Class", -1), baseClass = t.GetInt(row, "Base", -1), divisor = t.GetInt(row, "Divisor", 0);
             if (giver < 0 || baseClass < 0 || divisor <= 0) continue;
             int gl = CreatureRules.ClassLevel(c, giver), bl = CreatureRules.ClassLevel(c, baseClass);
-            if (gl <= 0 || bl <= 0) continue;
+            if (gl <= 0 || bl <= 0 || ForkFallen.Is(w, c, giver) || ForkFallen.Is(w, c, baseClass)) continue;
             best[giver] = Math.Max(best.GetValueOrDefault(giver), (gl + bl) / divisor);
         }
         return best.Values.Sum();

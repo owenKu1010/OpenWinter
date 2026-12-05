@@ -69,7 +69,7 @@ public partial class StaticObjectView : ObjectView
     }
 
     /// <summary>A scripted wall's length, height and thickness in metres, and what it lets through
-    /// (接口 241, 291: spawn Extra {"wall":[l,h,t]} or [l,h,t,open]; open 1 walked through, 2 seen through).</summary>
+    /// (接口 241, 291: spawn Extra {"wall":[l,h,t]} or [l,h,t,open]; open 1 walked through, 2 seen through, 4 drawn as nothing).</summary>
     static (Vector3 Size, int Open)? WallSize(SpawnMessage spawn)
     {
         if (spawn.Extra.Length == 0 || !spawn.Extra.Contains("\"wall\"")) return null;
@@ -96,6 +96,7 @@ public partial class StaticObjectView : ObjectView
     {
         var view = new StaticObjectView();
         view.Init(spawn);
+        if ((open & 4) != 0) return view;      // 接口 417 item 7: a wall of force is drawn as nothing; the server still stops what it stops
         float length = size.X, height = size.Y, thickness = size.Z;
         var box = new MeshInstance3D
         {

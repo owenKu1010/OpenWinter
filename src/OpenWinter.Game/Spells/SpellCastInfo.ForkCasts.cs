@@ -18,4 +18,6 @@ public sealed partial class SpellCastInfo
     public bool Copied;
     /// <summary>A spell-like-ability cast (<see cref="Rules.ForkSpellLikeAbility"/>): its save DC may use another ability than Charisma.</summary>
     public bool SpellLike;
+    /// <summary>The ability an ability entry names for its save DC (<see cref="SpellAbility.DcAbility"/>), or -1.</summary>
+    public int SlaDcAbility = -1;
 }

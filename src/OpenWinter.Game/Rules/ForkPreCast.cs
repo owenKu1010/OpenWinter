@@ -75,6 +75,7 @@ public static class ForkPreCast
             if (!CreatureRules.SkillCheck(w, c, SkillConcentration, GrappleDC + Math.Max(0, spellLevel))) return "grappled";
         }
         if (ForkFormCasting.Lacking(w, c, spell, meta) is { } lackingForm) return lackingForm;
+        if (!sla && Progression.ForkVariantEffects.SpellAlignRefuses(w, c, spellClass, spell)) return "alignment";   // request 416 (7)
         if (Pays(w, c) && ForkSystems.On(w, ForkSystems.Components))
         {
             var (gold, xp) = sla ? (0, SpellTable.ComponentXp(w, spell)) : Cost(w, spell, spellClass, c, target);

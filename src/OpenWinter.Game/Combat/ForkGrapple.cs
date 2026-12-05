@@ -157,6 +157,7 @@ public sealed partial class CombatSystem
         times = 1;
         int feat = t.GetInt(i, "Feat", -1), race = t.GetInt(i, "Race", -1), cls = t.GetInt(i, "Class", -1);
         if (feat < 0 && race < 0 && cls < 0 || feat >= 0 && !HasFeat(c, feat) || race >= 0 && c.Race != race) return false;
+        if (t.GetInt(i, "Rage", 0) == 1 && !ForkRage.Raging(c)) return false;   // request 416 (1): only while raging
         if (cls >= 0)
         {
             int level = CreatureRules.ClassLevel(c, cls);
@@ -300,7 +301,7 @@ public sealed partial class CombatSystem
         if (weapon != null && weapon.Locals.Ints.ContainsKey(NaturalWeapons.RakeMark)) return false;   // a rake claw (request 340)
         if (hit != HitNatural || Creature is not { } rules) return true;
         var slots = rules.Weapons(attacker).CreatureWeapons;
-        if (!slots.Any(i => i.Locals.Ints.GetValueOrDefault(GrabTriggerLocal) == 1)) return true;
+        if (!slots.Any(i => i.Locals.Ints.GetValueOrDefault(GrabTriggerLocal) == 1) && !NaturalWeapons.GrabMarked(_world, attacker)) return true;
         return weapon != null && weapon.Locals.Ints.GetValueOrDefault(GrabTriggerLocal) == 1;
     }
 

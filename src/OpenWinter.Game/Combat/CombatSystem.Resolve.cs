@@ -111,6 +111,7 @@ public sealed partial class CombatSystem
         if (hit && !ForkPlaneLayer.Touches(_world, att, t)) hit = false;   // 接口 330: another layer of the plane
         if (hit && a.Ranged && tc != null && TryDeflect(a, tState)) { o.Deflected = true; hit = false; o.Feedback.Add("Deflect Arrows"); }
         if (hit && OpenWinter.Game.Rules.ForkTimeStop.HeldFrom(t, att)) hit = false;
+        if (hit && OpenWinter.Game.Rules.ForkOnceEffect.TakeMiss(_world, t, a.Ranged ? ForkOnceEffect.MissRanged : ForkOnceEffect.MissMelee)) { hit = false; o.Feedback.Add("Foreseen"); }   // 接口 417 item 9
         bool riposte = false;
         if (hit && !a.Ranged && tc != null && TryParry(o, tState, out riposte)) { o.Parried = true; hit = false; o.Feedback.Add("Parried"); }
 

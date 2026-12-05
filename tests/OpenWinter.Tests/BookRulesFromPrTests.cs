@@ -47,6 +47,17 @@ public class BookRulesFromPrTests
     }
 
     [DataFact]
+    public void MithralMediumArmourDoesNotSlow()
+    {
+        var w = Make();
+        var plain = Wear(w, Who(4, 1), 4);
+        Assert.Equal(20, CreatureRules.LandSpeedFeet(w, plain));
+        plain.Equipment[EquipSlot.Chest].Locals.Ints[ForkMithral.Local] = 1;          // request 419: one category lighter
+        Assert.Equal(30, CreatureRules.LandSpeedFeet(w, plain));
+        Assert.Equal(20, CreatureRules.LandSpeedFeet(w, Wear(w, Who(4, 1), 8)));
+    }
+
+    [DataFact]
     public void ByTheBookClassesAddFeetAndArmourTakesAThird()
     {
         var w = Make();

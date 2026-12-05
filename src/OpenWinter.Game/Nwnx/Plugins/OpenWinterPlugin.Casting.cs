@@ -415,6 +415,16 @@ public static partial class OpenWinterPlugin
         n.Push(n.World.System<Rules.ForkTelepathyLink>().Link(a, b, seconds) ? 1 : 0);
     }
 
+    /// <summary>MindLink (push one creature, the other, 1 link or 0 unlink; pops 1 when done): a psionic mind link kept in both creatures' locals (Rules.ForkMindLink, request 421).</summary>
+    [NwnxFunc("OpenWinter", "MindLink")]
+    static void MindLink(NwnxCall n)
+    {
+        bool on = n.PopInt() != 0;
+        var b = n.PopObject<Creature>();
+        var a = n.PopObject<Creature>();
+        n.Push(Rules.ForkMindLink.Set(a, b, on) ? 1 : 0);
+    }
+
     /// <summary>TelepathyPartner (push the creature; pops the one at the other end of its telepathic link, or invalid).</summary>
     [NwnxFunc("OpenWinter", "TelepathyPartner")]
     static void TelepathyPartner(NwnxCall n) =>

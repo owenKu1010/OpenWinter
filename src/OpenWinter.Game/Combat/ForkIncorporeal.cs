@@ -56,6 +56,7 @@ public static class ForkIncorporeal
         bool magic = w.System<CombatSystem>().Rules is CreatureCombatRules r
             && (r.Enhancement(a) > 0 || a.Ammo?.Properties.Any(p => p.Valid && p.Type == CombatK.IpEnhancement && p.CostTableValue > 0) == true);
         if (!magic) return "Incorporeal: immune to nonmagical weapons";
+        if (ForkBonuses.IgnoresIncorporealMiss(w, a.Attacker)) return null;
         return dice.Roll(100) <= 50 ? "Incorporeal: 50%" : null;
     }
 

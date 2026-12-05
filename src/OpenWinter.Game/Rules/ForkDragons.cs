@@ -13,6 +13,7 @@ namespace OpenWinter.Game.Rules;
 public static class ForkDragons
 {
     public const int DragonClass = 18;
+    public const string Table = "fork_dragon";
     /// <summary>A +1 weapon overcomes the "magic" of a dragon's damage reduction.</summary>
     const int MagicPower = 1;
     /// <summary>On a dragon that isn't of a player race (a dragon companion): the race in fork_dragon.2da whose ages it grows through.</summary>
@@ -36,10 +37,19 @@ public static class ForkDragons
     public static bool IsTrueDragon(World w, Creature c) => Rows(w, c).Length > 0;
 
     /// <summary>The table row of the dragon's present age, or -1. Fewer Hit Dice than a wyrmling's count as a wyrmling.</summary>
-    static int Row(World w, Creature c)
+    static int Row(World w, Creature c) => c.PolymorphForm != null ? -1 : AgeRow(w, c);
+
+    /// <summary>
+    /// The table row of the age for its look (request 410), and whether the dragon is away from its own shape (polymorphed, or in
+    /// a ForkForms form that has its own appearance), when its look is not the age's to set. Row -1: not a dragon.
+    /// </summary>
+    public static (int Row, bool Away) LookRow(World w, Creature c) =>
+        (AgeRow(w, c), c.PolymorphForm != null || c.Locals.Ints.ContainsKey(ForkForms.AppearanceWasLocal));
+
+    static int AgeRow(World w, Creature c)
     {
         var rows = Rows(w, c);
-        if (rows.Length == 0 || c.PolymorphForm != null) return -1;
+        if (rows.Length == 0) return -1;
         int dice = CreatureRules.ClassLevel(c, DragonClass), at = rows[0].Row;
         foreach (var (hd, row) in rows)
             if (hd <= dice) at = row;
