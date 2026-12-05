@@ -117,8 +117,9 @@ public static partial class ProgressionRules
                 if (!picks) foreach (int spell in CreatureRules.ClassSpellsFor(w, c, cc.Class, level, cc.School)) Add(spell, level);
                 if (level >= 1)
                 {
-                    foreach (int dom in new[] { cc.Domain1, cc.Domain2 }.Concat(ForkVariantEffects.ExtraDomains(w, c, cc.Class)))
-                        foreach (int member in Spells.ForkDomainSpells.Family(w, Spells.ForkDomainSpells.Spell(w, dom, level))) Add(member, level);   // 466: sub-spells too
+                    Add(Spells.ForkDomainSpells.Spell(w, cc.Domain1, level), level);
+                    Add(Spells.ForkDomainSpells.Spell(w, cc.Domain2, level), level);
+                    foreach (int extra in ForkVariantEffects.ExtraDomains(w, c, cc.Class)) Add(Spells.ForkDomainSpells.Spell(w, extra, level), level);
                 }
             }
         }

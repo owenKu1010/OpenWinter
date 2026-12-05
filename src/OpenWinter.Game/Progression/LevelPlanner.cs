@@ -865,7 +865,7 @@ public static partial class ProgressionRules
             Race = c.Race, Subrace = c.Subrace, LawfulChaotic = c.LawfulChaotic, GoodEvil = c.GoodEvil,
             NaturalAC = c.NaturalAC, Experience = c.Experience, RulesInitialised = true,
             StartingPackage = c.StartingPackage, FamiliarType = c.FamiliarType, CompanionType = c.CompanionType,
-            Gender = c.Gender, Deity = c.Deity,
+            Gender = c.Gender, Deity = c.Deity, BaseHitPoints = c.BaseHitPoints,
         };
         // The level history and the unspent skill points, so a plan made from the copy goes on where this one stopped.
         // The entries themselves are shared: nothing here changes one.

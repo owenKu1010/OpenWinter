@@ -58,39 +58,11 @@ public static class ForkDomainSpells
         return w.Resources.TwoDA("domains").GetInt(domain, $"Level_{level}", -1);
     }
 
-    static readonly ConditionalWeakTable<TwoDA, Dictionary<int, List<int>>> Families = new();
-
-    /// <summary>
-    /// Request 466: the spells a domain's spell brings with it. A spell with a Master in spells.2da (Protection from Evil 138, Master 321)
-    /// brings the master's other sub-spells (136, 139, 140); a master brings its sub-spells. The spell itself first; just the spell when it
-    /// has neither.
-    /// </summary>
-    public static List<int> Family(World w, int spell)
-    {
-        var list = new List<int> { spell };
-        if (spell < 0) return list;
-        var table = SpellTable.Table(w);
-        var children = Families.GetValue(table, t =>
-        {
-            var map = new Dictionary<int, List<int>>();
-            for (int r = 0; r < t.RowCount; r++)
-                if (t.GetInt(r, "Master", -1) is >= 0 and var m && t.Get(r, "Label").Length > 0)
-                {
-                    if (!map.TryGetValue(m, out var l)) map[m] = l = new List<int>();
-                    l.Add(r);
-                }
-            return map;
-        });
-        int root = table.GetInt(spell, "Master", -1) is >= 0 and var master ? master : spell;
-        if (children.TryGetValue(root, out var subs)) foreach (int sub in subs) if (!list.Contains(sub)) list.Add(sub);
-        return list;
-    }
-
     /// <summary>One of the two domains grants the spell at exactly this level.</summary>
     public static bool Grants(World w, int domain1, int domain2, int level, int spell)
-        => spell >= 0 && (Family(w, Spell(w, domain1, level)).Contains(spell) || Family(w, Spell(w, domain2, level)).Contains(spell));
+        => spell >= 0 && (Spell(w, domain1, level) == spell || Spell(w, domain2, level) == spell);
 
     /// <summary>Request 416 (9): <see cref="Grants(World, int, int, int, int)"/> for a creature's class, counting the extra domains its variants give it (fork_variant DomainGive).</summary>
     public static bool Grants(World w, Creature c, CreatureClass cc, int level, int spell)
-        => Grants(w, cc.Domain1, cc.Domain2, level, spell) || spell >= 0 && Progression.ForkVariantEffects.ExtraDomains(w, c, cc.Class).Any(d => Family(w, Spell(w, d, level)).Contains(spell));
+        => Grants(w, cc.Domain1, cc.Domain2, level, spell) || spell >= 0 && Progression.ForkVariantEffects.ExtraDomains(w, c, cc.Class).Any(d => Spell(w, d, level) == spell);
 }

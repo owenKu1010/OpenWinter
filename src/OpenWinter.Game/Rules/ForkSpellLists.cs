@@ -128,8 +128,7 @@ public static class ForkSpellLists
         foreach (var dom in new[] { cc.Domain1, cc.Domain2 }.Concat(Progression.ForkVariantEffects.ExtraDomains(w, c, cls)))   // request 416 (9): + the variant's DomainGive
             if (dom >= 0)
                 for (int l = 1; l <= 9; l++)
-                    if (d.GetInt(dom, $"Level_{l}", -1) is int s and >= 0)
-                        foreach (int member in Spells.ForkDomainSpells.Family(w, s)) yield return (member, l);   // 466: a master's sub-spells with it
+                    if (d.GetInt(dom, $"Level_{l}", -1) is int s and >= 0) yield return (s, l);
     }
 
     static Dictionary<int, int> Picked(Creature c, int cls)
