@@ -23,6 +23,7 @@
 | 52 | 需求 447（图腾野蛮人，只 PnP）：变体换掉职业的 TRAP_SENSE 槽时，该职业的陷阱感知加值（等级除以三）不算。ApiLevel 49、50 是别的线的 |
 | 51 | 需求 446（真龙变化形体，只 PnP）：`fork_form` 新栏 Speed；形态的 Specials 里认三个整数 OW_NO_NATURAL、OW_NO_BREATH、OW_NO_FLY。 |
 | 50 | 需求 445（神圣转变选职业）：函数 `CastShiftClass`、`ChooseCastShiftClass`，生物整数 `OW_CASTSHIFT_CLASS`，通知与请求 cast-shift（见 NOTIFY.md）；`fork_spelllike` 的 CL 栏可写 AGE（龙年龄段序号与术士等级取高）。49 是 J3 的 |
+| 49 | 需求 444：PnP 子规则 ComponentPouch 预设开（PnpOptIn 去掉它）；缺材料施法被拒时（材料包、神术法器、原书模式材料物品价值不够）对玩家发通知 component-lack（spell、name、items［kind pouch／symbol、name、price、canBuy］、short＝还差多少金币的材料物品、tags、matmode、gold）；请求 component-buy {kind: pouch|symbol} 直接买；请求 component-remind {off: true|false}，生物整数 OW_NO_COMP_REMIND 记「不再提醒」（随角色存档），开了就不发通知，施法照样被拒并有战斗讯息 |
 | 48 | 需求 440 第二、三批（泥土、深黯、虹光、影钢魔像，只 PnP）：生物字串 OW_HIT_ABILITY、OW_BLIND_AURA，整数 OW_PRISM_TOUCH；`fork_breath` 新栏 ThenEffect（Blind）。 |
 | 47 | 需求 440 第一批（炼金术、绞杀、蛛网魔像，只 PnP）：生物变量 OW_GOLEM 等十几个、`fork_breath` 新栏 Local、CooldownPlus、ThenSave、ThenDC、ThenAbility、ThenDamage 与 Shape 的 Burst，`OW_SLA_DC_FIXED`，函数 `Disassemble`。 |
 | 46 | 需求 443：`fork_bazaar` 选填 Switch 列（模组整数名，不是 0 才上架）、物品字符串 OW_BAZAAR_SWITCH；材料规则三种（见 OW_MATMODE：原书要材料物品、简化扣钱、旧版交 PRC8），集市请求 bazaar-matmode，rules-info 和 store-open 多送 matmode、canSetMatmode，Switch 可填 matmode:book 之类。无新函数 |
@@ -949,7 +950,7 @@ PHB 3.5 p.52–53 魔宠特殊能力，《荒野族裔》p.108 奥术大祭司�
 - 谁要付（需求 331）：只有玩家、玩家操纵的生物、玩家的随从（henchman）付昂贵成分、要法器、要材料包；怪物、NPC、召唤物视为自备（原书假设 NPC 有）。模块整数 OW_PRECAST_PAYERS＝1＝所有施法者都付；生物整数 OW_PRECAST_PAYS＝1 一定付、-1 一定不付（压过前两者）。C# `ForkPreCast.Pays`。
 - 变动金额（需求 331）：fork_spellcomp 可加 Per PerGold PerXP MinXP 四栏。Per＝1：每个目标生物的生命骰（总等级）加 PerGold 金币、PerXP 经验；Per＝2：每个“单位”加，单位是施法者整数 OW_COMP_UNITS（脚本或对话在施法前设，例如圣居驻留法术的环级、操纵死尸的生命骰、星界投射多带的人数；付完就清掉）。Gold、XP 栏仍是固定部分。MinXP：有经验成本时至少这么多（拟象 1000）。C# `ForkPreCast.Cost(w, spell, class, caster, target)`、`SpellTable.ComponentScale`。
 - 法器（需求 331）：fork_spellcomp 的 Focus 栏＝物品 tag 或蓝图名；付成分的施法者背包或身上要有，不消耗；没有＝不施放、法术位留着（原因 "focus"）。C# `ForkPreCast.HasFocus`、`SpellTable.ComponentFocus`。
-- 施法材料包（需求 331）：PnP 子规则 `PnpRule.ComponentPouch`（第 56 位＝OW_PNP_OFF2 第 24 位），**预设关、位设起来才算开**（跟其他子规则相反，旧存档与没听过的模块都是关）。开着时，付成分的施法者施放 fork_spellcomp M＝1（未标价的材料或法器）的法术，要带 tag OW_COMPONENT_POUCH 的物品（施法材料包，原书 5 金币）；DF＝1＝另需神术法器，神术施法者（classes.2da Arcane＝0）要带 tag OW_HOLY_SYMBOL 的物品（圣徽）；DF＝2＝“M/DF”，神术施法者用圣徽代替材料包。没有＝不施放、法术位留着（原因 "pouch"）。有标价的材料照上面扣钱，不用材料包。选项页 PnP 子规则里有这一项。C# `ForkPreCast.HasPouch`、`SpellTable.ComponentPouch`、`World.PnpOptIn`。
+- 施法材料包（需求 331）：PnP 子规则 `PnpRule.ComponentPouch`（第 56 位＝OW_PNP_OFF2 第 24 位），**预设开、位设起来才算关**（需求 444 改：之前是预设关、位设起来才算开；旧存档里选过它的位现在变成「不玩」，没选过的变成玩，不再特别照顾）。开着时，付成分的施法者施放 fork_spellcomp M＝1（未标价的材料或法器）的法术，要带 tag OW_COMPONENT_POUCH 的物品（施法材料包，原书 5 金币）；DF＝1＝另需神术法器，神术施法者（classes.2da Arcane＝0）要带 tag OW_HOLY_SYMBOL 的物品（圣徽）；DF＝2＝“M/DF”，神术施法者用圣徽代替材料包。没有＝不施放、法术位留着（原因 "pouch"）。有标价的材料照上面扣钱，不用材料包。选项页 PnP 子规则里有这一项。C# `ForkPreCast.HasPouch`、`SpellTable.ComponentPouch`、`World.PnpOptIn`。
 - 多带队友（需求 434）：PnP 子规则 PartyLeadership（第 61 位＝OW_PNP_OFF2 第 29 位；第 60 位＝第 28 位在 zh 是 PartyCarry，这里留空），**预设关、位设起来才算开**（与 ComponentPouch 同样做法）。开着时，有领导力专长（feat.2da LABEL Leadership）的玩家的 AddHenchman 不看模块的队友数，改照 DMG 领导力表：领导力分数＝人物等级＋魅力调整值（25 封顶）；1 名部属（等级不超过表上等级）加追隨者（等级 1–5 各按表上名额）；加入时先试当部属，不行再当追隨者，两者都没位子就不能加入；总数不超过模块整数的上限。已在队里的不会被赶走。追隨者不升级（LevelUpHenchman 回 0）。没有专长的玩家照模块原本的上限。
 - 狗头人龙行仪式（需求 436）：PnP 子规则 KoboldRiteFast（第 62 位＝OW_PNP_OFF2 第 30 位），预设关、位设起来才算开：关＝斋戒照原书 9 天（所处地方华氏 40 度以上，即触发器或圈的 OW_HEAT 值 ≥40，为 3 天），开＝斋戒缩成 1 游戏小时；24 小时入定、DC 10／20 专注、宝石价值、永久扣生命、先决条件照原书。
 - 传奇地点（需求 439）：PnP 子规则 LegendLocations（第 64 位＝OW_PNP_OFF3 第 0 位；63 号是 zh 上的 DruidArmour），预设开：模组在区域、触发器或区域效果上设字串 OW_LEGEND_LOC＝fork_legendloc 的 Id，玩家在里面照 Method（imprison 囚禁、meditate 冥想、perform 表演、script 脚本）做完就永久得到 Grant 的奖励；细节见资料表一览与 NOTIFY.md 的 legend-loc。
@@ -2548,6 +2549,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_CASTSHIFT_CLASS` | 神圣转变的选择（需求 445，生物整数）：职业行＋1，没有＝第一个神术职业；请求 cast-shift 或 `ChooseCastShiftClass` 设 |
 | `OW_LEGEND_LOC` `OW_LEGEND_LOC_` `OW_LEGEND_LOC_SPENT_` `OW_LEGEND_LOC_SEEN_` | 传奇地点（需求 439，只 PnP，`ForkLegendLoc`）：`OW_LEGEND_LOC` 区域、触发器或区域效果物件上的字串＝fork_legendloc 的 Id，站进去的玩家可得该地点奖励；`OW_LEGEND_LOC_` 加 Id，生物整数，1＝永久得到，大于 1＝限时的（结束游戏小时＋2）；`OW_LEGEND_LOC_SEEN_` 加 Id（生物整数，得到过）；模组整数 `OW_LEGEND_LOC_SPENT_` 加 Id 不是 0＝这地点的好处没了（脚本设，引擎只读）。模组上另有引擎写的 Id 加 _AT（上次有人得到的游戏小时＋1，一周一人、一夜一人用） |
 | `OW_COMPONENT_POUCH` | 物品 tag：施法材料包（PnP 子规则 ComponentPouch 开着时，付成分的施法者施放 fork_spellcomp M＝1 的法术要带；需求 331） |
+| `OW_NO_COMP_REMIND` | 生物整数（需求 444）：不是 0＝这个玩家不再收到缺材料的 component-lack 通知（请求 component-remind 设；施法照样被拒并有讯息） |
 | `OW_HOLY_SYMBOL` | 物品 tag：圣徽（同上，神术施法者施放 DF 不为 0 的法术要带；需求 331） |
 | `OW_POUCH_GIVEN` | 生物：引擎已发过施法材料包（第 1 位）、圣徽（第 2 位），丢掉不再补（需求 333，`ForkComponentPouch`） |
 | `OW_PRECAST_DONE` | 施法者：通过引擎施法前检查的那次施法，法术脚本跑的时候＝法术号，跑完拿掉。用 `OW_PreCastDone()` 问 |

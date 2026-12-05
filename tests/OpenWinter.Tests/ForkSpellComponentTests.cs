@@ -17,14 +17,14 @@ public class ForkSpellComponentTests
     const int MageArmor = 102, Wizard = 10, Cleric = 2;
 
     [Fact]
-    public void ThePouchIsLeftOutUntilChosen()
+    public void ThePouchIsPlayedUnlessLeftOut()
     {
-        Assert.True(World.PnpLeftOut(0, 0, PnpRule.ComponentPouch));
-        var (off, off2) = World.PnpWith(0, 0, PnpRule.ComponentPouch, leftOut: false);
-        Assert.Equal((0, 1 << (56 - 32)), (off, off2));                       // its bit says it is played
-        Assert.False(World.PnpLeftOut(off, off2, PnpRule.ComponentPouch));
-        Assert.Equal((0, 0), World.PnpWith(off, off2, PnpRule.ComponentPouch, leftOut: true));
-        Assert.False(World.PnpLeftOut(0, 0, PnpRule.SpellRange));             // the others stay played unless left out
+        Assert.False(World.PnpLeftOut(0, 0, PnpRule.ComponentPouch));                          // request 444: on by default
+        var (off, off2) = World.PnpWith(0, 0, PnpRule.ComponentPouch, leftOut: true);
+        Assert.Equal((0, 1 << (56 - 32)), (off, off2));
+        Assert.True(World.PnpLeftOut(off, off2, PnpRule.ComponentPouch));
+        Assert.Equal((0, 0), World.PnpWith(off, off2, PnpRule.ComponentPouch, leftOut: false));
+        Assert.False(World.PnpLeftOut(0, 0, PnpRule.SpellRange));
         Assert.True(World.PnpLeftOut(-1, -1, PnpRule.SpellRange));
     }
 
@@ -129,9 +129,10 @@ public class ForkSpellComponentTests
     }
 
     [DataFact]
-    public void ThePouchOrAHolySymbolOnlyWhenChosen()
+    public void ThePouchOrAHolySymbolUnlessLeftOut()
     {
         var (f, w, pc) = Setup($"  Spell Gold XP M DF\n0 {MageArmor} 0 0 1 2\n"); using var fx = f;
+        w.PnpOff2Choice = World.PnpWith(0, 0, PnpRule.ComponentPouch, leftOut: true).Off2;
         Assert.True(Lands(f, w, pc, Wizard, out _));                           // left out: components at hand
         w.PnpOff2Choice = World.PnpWith(0, 0, PnpRule.ComponentPouch, leftOut: false).Off2;
         Assert.True(w.Pnp(PnpRule.ComponentPouch));
@@ -154,6 +155,7 @@ public class ForkSpellComponentTests
         var (f, w, pc) = Setup("  Spell Gold XP\n"); using var fx = f;
         pc.Classes.Clear();
         pc.Classes.Add(new CreatureClass { Class = Wizard, Level = 3 });
+        w.PnpOff2Choice = World.PnpWith(0, 0, PnpRule.ComponentPouch, leftOut: true).Off2;
         ForkComponentPouch.Give(w, pc);
         Assert.Null(w.Inventory.FindByTag(pc, ForkPreCast.PouchTag));            // left out: nothing in the backpack
         w.PnpOff2Choice = World.PnpWith(0, 0, PnpRule.ComponentPouch, leftOut: false).Off2;

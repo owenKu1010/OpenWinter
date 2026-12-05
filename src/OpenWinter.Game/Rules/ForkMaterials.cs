@@ -57,9 +57,9 @@ public static class ForkMaterials
     static double Worth(World w, Item i) => w.Inventory.Rules.UnitValue(i, true) * Math.Max(1, i.StackSize);
 
     /// <summary>Under book: the gold the caster's material items still fall short of (0 when none are needed or they are worth enough). fork_spellcomp's gold is the price; any item with one of the spell's tags counts for what it is worth.</summary>
-    public static int Short(World w, Creature c, int spell)
+    public static int Short(World w, Creature c, int spell, uint target = GameObject.InvalidId)
     {
-        int need = SpellTable.ComponentGold(w, spell);
+        int need = ForkPreCast.MaterialGold(w, spell, c, target);
         if (Mode(w) != Book || need <= 0) return 0;
         var tags = Tags(w, spell);
         if (tags.Count == 0) return 0;
@@ -67,12 +67,12 @@ public static class ForkMaterials
     }
 
     /// <summary>The tags of the spell's materials the caster should get (for a message), when <see cref="Short"/> is above 0.</summary>
-    public static List<string> Lacking(World w, Creature c, int spell) => Short(w, c, spell) > 0 ? Tags(w, spell) : new();
+    public static List<string> Lacking(World w, Creature c, int spell, uint target = GameObject.InvalidId) => Short(w, c, spell, target) > 0 ? Tags(w, spell) : new();
 
     /// <summary>Under book: uses the material items up, one at a time (a stack one by one), until what was used is worth the spell's gold.</summary>
-    public static void Spend(World w, Creature c, int spell)
+    public static void Spend(World w, Creature c, int spell, uint target = GameObject.InvalidId)
     {
-        int need = SpellTable.ComponentGold(w, spell);
+        int need = ForkPreCast.MaterialGold(w, spell, c, target);
         if (Mode(w) != Book || need <= 0 || Tags(w, spell) is not { Count: > 0 } tags) return;
         double paid = 0;
         foreach (var item in Held(w, c, tags).OrderBy(i => w.Inventory.Rules.UnitValue(i, true)).ToList())
