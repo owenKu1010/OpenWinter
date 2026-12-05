@@ -284,7 +284,11 @@ public static class ForkVariantEffects
         var t = w.Resources.TwoDA(ForkVariants.VariantTable);
         foreach (var r in TakenRows(w, c, cls))
             foreach (var part in t.Get(r, "DomainGive").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-                if (int.TryParse(part, out int d) && d >= 0 && !list.Contains(d)) list.Add(d);
+            {
+                // "*": the domain the player picked for this variant (request 463; ForkVariantPick)
+                int d = part == "*" ? ForkVariantPick.Chosen(c, cls, t.Get(r, "Label").Trim()) : int.TryParse(part, out int n) ? n : -1;
+                if (d >= 0 && !list.Contains(d)) list.Add(d);
+            }
         return list;
     }
 
