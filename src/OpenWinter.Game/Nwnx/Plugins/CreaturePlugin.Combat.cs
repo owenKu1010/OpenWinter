@@ -74,7 +74,7 @@ static partial class CreaturePlugin
     {
         var c = n.PopObject<Creature>();
         if (c == null || c.PolymorphForm != null || !c.Equipment.TryGetValue(EquipSlot.Chest, out var armour)) { n.Push(0); return; }
-        n.Push(-Math.Abs(n.World.Resources.TwoDA("armor").GetInt(CreatureRules.ArmourItemAC(n.World, armour), "ACCHECK")));
+        n.Push(-Math.Abs(CreatureRules.ArmourCheckPenaltyOf(n.World, armour)));
     }
 
     /// <summary>A shield's skill penalty, as a negative number (nwserver: a tower shield -10).</summary>

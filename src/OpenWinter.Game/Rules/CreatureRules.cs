@@ -684,9 +684,13 @@ public static partial class CreatureRules
         public int Total => 10 + Armour + ArmourEnchant + Shield + ShieldEnchant + Dex + Size + Natural + Deflection + Dodge - Penalty;
     }
 
-    /// <summary>Base AC of a piece of body armour (parts_chest.2da ACBONUS of its torso part).</summary>
+    /// <summary>
+    /// Base AC of a piece of body armour: what its kind says in fork_armor.2da when the item names one, and otherwise
+    /// the ACBONUS of its torso part in parts_chest.2da.
+    /// </summary>
     public static int ArmourItemAC(World w, Item item)
     {
+        if (ForkArmor.Ac(w, item) is var kind && kind != ForkArmor.Unknown) return kind;
         if (item.Template.Has("ArmorPart_Torso") || item.Template.Has("xArmorPart_Torso"))
             return w.Resources.TwoDA("parts_chest").GetInt((int)CreatureFactory.Wide(item.Template, "ArmorPart_Torso"), "ACBONUS");
         return 0;
@@ -789,8 +793,13 @@ public static partial class CreatureRules
         int dex = Modifier(AbilityScore(w, c, NwRules.AbilityDex, helpless: helplessDex));
         if (armour != null)
         {
-            var cap = w.Resources.TwoDA("armor").Get(p.Armour, "DEXBONUS");
-            if (cap.Length > 0 && int.TryParse(cap, out int max)) dex = Math.Min(dex, max);
+            int limit = ForkArmor.MaxDex(w, armour);
+            if (limit == ForkArmor.Unknown)
+            {
+                var cap = w.Resources.TwoDA("armor").Get(p.Armour, "DEXBONUS");
+                if (cap.Length > 0 && int.TryParse(cap, out int max)) limit = max;
+            }
+            if (limit >= 0) dex = Math.Min(dex, limit);
         }
         p.Dex = dex + Combat.ForkClassRules.UnfetteredDefense(w, c);       // Invisible Blade: lost with the Dexterity bonus
         p.Size = poly == null ? SizeACModifier(w, c.Size) : 0;
@@ -1023,13 +1032,23 @@ public static partial class CreatureRules
         return ability >= 0 ? AbilityModifier(w, c, ability) : 0;
     }
 
+    /// <summary>
+    /// The check penalty one piece of armour gives (a negative number, or 0): what its fork_armor.2da kind says, and
+    /// otherwise the armor.2da row its AC points at.
+    /// </summary>
+    public static int ArmourCheckPenaltyOf(World w, Item armour)
+    {
+        int said = ForkArmor.CheckPenalty(w, armour);
+        return said != ForkArmor.Unknown ? said : w.Resources.TwoDA("armor").GetInt(ArmourItemAC(w, armour), "ACCHECK");
+    }
+
     /// <summary>Armour check penalty (positive number) from worn armour and shield.</summary>
     public static int ArmourCheckPenalty(World w, Creature c)
     {
         if (Polymorph(w, c) != null) return 0;
         int penalty = 0;
         if (c.Equipment.TryGetValue(EquipSlot.Chest, out var armour))
-            penalty += Math.Abs(w.Resources.TwoDA("armor").GetInt(ArmourItemAC(w, armour), "ACCHECK"));
+            penalty += Math.Abs(ArmourCheckPenaltyOf(w, armour));
         if (c.Equipment.TryGetValue(EquipSlot.LeftHand, out var shield))
             penalty += Math.Abs(w.Resources.TwoDA("baseitems").GetInt(shield.BaseItem, "ArmorCheckPen"));
         return penalty;
@@ -1171,7 +1190,10 @@ public static partial class CreatureRules
         int asf = 0;
         if (!skipArmour && c.Equipment.TryGetValue(EquipSlot.Chest, out var armour) && ArmourItemAC(w, armour) is var ac
             && !Combat.ForkStack.IgnoresArmourFailure(w, c, armour, ac) && !Combat.MinstrelEdgeRules.IgnoresArmourFailure(w, c, ac))
-            asf += w.Resources.TwoDA("armor").GetInt(ac, "ARCANEFAILURE%");
+        {
+            int said = ForkArmor.SpellFailure(w, armour);
+            asf += said != ForkArmor.Unknown ? said : w.Resources.TwoDA("armor").GetInt(ac, "ARCANEFAILURE%");
+        }
         if (c.Equipment.TryGetValue(EquipSlot.LeftHand, out var shield))
             asf += w.Resources.TwoDA("baseitems").GetInt(shield.BaseItem, "ArcaneSpellFailure");
         foreach (var (_, _, p) in EquippedProperties(c))

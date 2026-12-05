@@ -161,11 +161,16 @@ public sealed class ItemRules
 
     // ----- armour class -----
 
-    /// <summary>Base AC of armour (parts_chest ACBONUS of the torso part) or a shield (baseitems BaseAC).</summary>
+    /// <summary>
+    /// Base AC of armour (its fork_armor.2da kind, or else the ACBONUS of its torso part in parts_chest) or a shield
+    /// (baseitems BaseAC).
+    /// </summary>
     public int BaseAC(Item item)
     {
         if (item.BaseItem == BaseItemArmor)
         {
+            if (global::OpenWinter.Game.Rules.ForkArmor.Ac(_world, item) is var kind
+                && kind != global::OpenWinter.Game.Rules.ForkArmor.Unknown) return kind;
             int torso = (int)CreatureFactory.Wide(item.Template, "ArmorPart_Torso");
             return (int)_world.Resources.TwoDA("parts_chest").GetFloat(torso, "ACBONUS");
         }
@@ -195,7 +200,7 @@ public sealed class ItemRules
     int WeightTenths(Item item, int depth)
     {
         float unit = item.BaseItem == BaseItemArmor
-            ? _world.Resources.TwoDA("armor").GetInt(BaseAC(item), "WEIGHT", 0)
+            ? ArmourWeightTenths(item)
             : Valid(item.BaseItem) ? BaseItems.GetInt(item.BaseItem, "TenthLBS") * global::OpenWinter.Game.Rules.ForkWeaponRange.WeightFactor(_world, item.BaseItem, _world.Inventory.Owner(item) as Creature) : 0;
         float containerReduction = 0, reduced = 1;
         foreach (var p in item.Properties)
@@ -214,6 +219,18 @@ public sealed class ItemRules
             total += contents - (long)(contents * Math.Clamp(containerReduction, 0f, 1f));
         }
         return (int)Math.Min(int.MaxValue, total);
+    }
+
+    /// <summary>
+    /// Weight of a piece of body armour in tenths of a pound: its fork_armor.2da kind when that says, and otherwise the
+    /// armor.2da row its AC points at.
+    /// </summary>
+    int ArmourWeightTenths(Item item)
+    {
+        int said = global::OpenWinter.Game.Rules.ForkArmor.WeightTenths(_world, item);
+        return said != global::OpenWinter.Game.Rules.ForkArmor.Unknown
+            ? said
+            : _world.Resources.TwoDA("armor").GetInt(BaseAC(item), "WEIGHT", 0);
     }
 
     /// <summary>A column of the property's itempropdef cost table at its cost table value.</summary>
@@ -285,9 +302,15 @@ public sealed class ItemRules
     public double UnitValue(Item item, bool includeProperties)
     {
         if (!Valid(item.BaseItem)) return 0;
-        float baseCost = item.BaseItem == BaseItemArmor
-            ? _world.Resources.TwoDA("armor").GetFloat(BaseAC(item), "COST")
-            : BaseItems.GetFloat(item.BaseItem, "BaseCost");
+        float baseCost;
+        if (item.BaseItem != BaseItemArmor) baseCost = BaseItems.GetFloat(item.BaseItem, "BaseCost");
+        else
+        {
+            int said = global::OpenWinter.Game.Rules.ForkArmor.Cost(_world, item);
+            baseCost = said != global::OpenWinter.Game.Rules.ForkArmor.Unknown
+                ? said
+                : _world.Resources.TwoDA("armor").GetFloat(BaseAC(item), "COST");
+        }
         float itemMult = BaseItems.GetFloat(item.BaseItem, "ItemMultiplier", 0);
         if (!includeProperties) return Math.Max(0, (int)(baseCost * itemMult));
         float pos = 0, neg = 0;
