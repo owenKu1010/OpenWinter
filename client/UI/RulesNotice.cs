@@ -35,6 +35,7 @@ public partial class RulesNotice : Control
 
     static readonly string[] Classic =
     {
+        "The new systems that replace PRC8's (psionics, incarnum and the like) are off by default: PRC8's own are played.",
         "Only the game's six metamagic feats, and casting as the game plays it.",
         "Spell Focus gives +2, +4 and +6, and spells reach as far as the game's table says.",
         "Known spells are exchanged as the game does it, and prestige classes add spell slots only.",

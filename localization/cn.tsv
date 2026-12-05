@@ -1897,7 +1897,7 @@ Rules	规则
 PnP (by the books)	PnP（照原书）
 Classic (as the game plays)	经典（照游戏性）
 This module sets the rules itself.	这个模组自己设定了规则，不能更改。
-Choose before you enter; saved games and the campaign's later chapters keep the choice.\nPnP: new abilities and systems work as in the tabletop books.\nClassic: closer to how the game plays; many of the tabletop-only parts are off.\nA few things are the same in both. Don't switch for a character already in play.	进游戏前选定；存档和战役后面的章节沿用这个选择。\nPnP：新增的能力与系统照桌上版原书。\n经典：接近原本的游戏玩法，许多只照原书的部分停用。\n有些内容两种规则相同。已经在玩的角色请不要换。
+Choose before you enter; saved games and the campaign's later chapters keep the choice.\nPnP: new abilities and systems work as in the tabletop books.\nClassic: closer to how the game plays; many of the tabletop-only parts are off, and the new systems (psionics, incarnum and the like) are off by default: PRC8's own are used.\nA few things are the same in both. Don't switch for a character already in play.	进游戏前选定；存档和战役后面的章节沿用这个选择。\nPnP：新增的能力与系统照桌上版原书。\n经典：接近原本的游戏玩法，许多只照原书的部分停用，新系统（灵能、魂能等）默认关闭，一律用 PRC8 原本的。\n有些内容两种规则相同。已经在玩的角色请不要换。
 You can choose the rules: PnP or classic	可以选择规则：PnP 或经典
 Pick them with "Rules" at the bottom left of this screen, before you enter the game.	进游戏前，用本画面左下角的“规则”选择。
 PnP (the default, by the books)	PnP（预设，照原书）
@@ -7124,3 +7124,4 @@ NWSync · not downloaded	NWSync · 未下载
 NWSync · downloaded	NWSync · 已下载
 NWSync · Chinese version on this computer	NWSync · 本地中文版
 Light, strong metal; the price is gold	轻而坚的金属；价钱用金币付
+The new systems that replace PRC8's (psionics, incarnum and the like) are off by default: PRC8's own are played.	新系统（替换 PRC8 的灵能、魂能等）默认关闭，一律使用 PRC8 原本的。
