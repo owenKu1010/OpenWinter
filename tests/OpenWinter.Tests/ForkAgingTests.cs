@@ -205,6 +205,27 @@ public class ForkAgingTests
     }
 
     [DataFact]
+    public void AFeatInTheScaleTableStretchesTheYears()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var pc = Person(f, out var w, 60);                  // a human: old age from 53
+        var source = new MemorySource("fork age scale");
+        source.Set(ResKey.Of("fork_age_scale", ResType.TwoDA), Table("2DA V2.0||   Feat Mult Label|0 3841-3845 5 Chromatic|1 3851;3852 10 Metallic|"));
+        w.Resources.AddFirst(source);
+        w.Resources.ClearCaches();
+        Assert.Equal(1, ForkAging.Scale(w, pc));
+        Assert.Equal(ForkAging.Old, ForkAging.Stage(w, pc));
+        pc.Feats.Add(3852);
+        Assert.Equal(10, ForkAging.Scale(w, pc));
+        Assert.Equal(ForkAging.Adult, ForkAging.Stage(w, pc));              // old age now starts at 530
+        pc.Age = 530;
+        Assert.Equal(ForkAging.Old, ForkAging.Stage(w, pc));
+        pc.Feats.Add(3841);
+        Assert.Equal(10, ForkAging.Scale(w, pc));                           // the biggest, not the product
+        Assert.Equal((170, 700), ForkAging.StartingRange(w, Human, Wizard, 10)!.Value);
+    }
+
+    [DataFact]
     public void ANewCharactersChosenAgeIsKeptWithinTheBooks()
     {
         using var f = new ModuleTransitionTests.Fixture();

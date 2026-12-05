@@ -49,20 +49,33 @@ public static class ForkAging
     public static bool Applies(World w, Creature c) => c.IsPC && c.AgeRules > 0 && w.Pnp(PnpRule.Aging) && Ages(w, c.Race);
 
     /// <summary>The stage an age is at for a race: 0 adult, 1 middle age, 2 old, 3 venerable.</summary>
-    public static int StageAt(World w, int race, int age)
+    public static int StageAt(World w, int race, int age, int scale = 1)
     {
         int r = Row(w, race);
         if (r < 0) return Adult;
         var t = w.Resources.TwoDA("fork_age");
         int stage = Adult;
-        if (t.GetInt(r, "Middle", 0) is int middle and > 0 && age >= middle) stage = MiddleAge;
-        if (t.GetInt(r, "Old", 0) is int old and > 0 && age >= old) stage = Old;
-        if (t.GetInt(r, "Venerable", 0) is int venerable and > 0 && age >= venerable) stage = Venerable;
+        if (t.GetInt(r, "Middle", 0) is int middle and > 0 && age >= middle * Math.Max(1, scale)) stage = MiddleAge;
+        if (t.GetInt(r, "Old", 0) is int old and > 0 && age >= old * Math.Max(1, scale)) stage = Old;
+        if (t.GetInt(r, "Venerable", 0) is int venerable and > 0 && age >= venerable * Math.Max(1, scale)) stage = Venerable;
         return stage;
     }
 
     /// <summary>The stage of the creature's years (which may be further than what has come of them).</summary>
-    public static int Stage(World w, Creature c) => StageAt(w, c.Race, c.Age);
+    public static int Stage(World w, Creature c) => StageAt(w, c.Race, c.Age, Scale(w, c));
+
+    /// <summary>
+    /// How many times the years of the race's table are for this creature (request 437, fork_age_scale.2da: Feat, Mult, Label): the
+    /// biggest Mult of the rows whose feats it has, else 1. A kobold of dragon blood lives five or ten times as long.
+    /// </summary>
+    public static int Scale(World w, Creature c)
+    {
+        var t = w.Resources.TwoDA("fork_age_scale");
+        int mult = 1;
+        for (int i = 0; i < t.RowCount; i++)
+            if (t.GetInt(i, "Mult", 1) is int m and > 1 && m > mult && HasAny(w, c, t.Get(i, "Feat") ?? "")) mult = m;
+        return mult;
+    }
 
     /// <summary>What an age does to an ability at these stages: the body's loss, the mind's gain.</summary>
     public static int Adjustment(int ability, int physical, int mental) =>
@@ -135,9 +148,11 @@ public static class ForkAging
         t.GetInt(row, "Race", -1) is int race and >= 0 && (c.Race == race || ForkRaceOverlay.TraitRace(c) == race);
 
     /// <summary>Request 433: a row's Feat column (feat.2da rows split by ";", or a range such as 3841-3855): any one the creature has.</summary>
-    static bool ByFeat(World w, Aurora.Formats.TwoDA t, int row, Creature c)
+    static bool ByFeat(World w, Aurora.Formats.TwoDA t, int row, Creature c) => HasAny(w, c, t.Get(row, "Feat") ?? "");
+
+    /// <summary>Whether the creature has any feat a cell lists (feat.2da rows split by ";", or a range such as 3841-3855).</summary>
+    static bool HasAny(World w, Creature c, string cell)
     {
-        string cell = t.Get(row, "Feat") ?? "";
         if (cell.Length == 0 || cell == "****") return false;
         foreach (string part in cell.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
@@ -188,14 +203,15 @@ public static class ForkAging
     /// than adulthood and one year for each of its starting dice (the book's least), no older than the first year of
     /// venerable age (the book sets no upper end; past that the years left are no longer the player's to know).
     /// </summary>
-    public static (int Min, int Max)? StartingRange(World w, int race, int cls) =>
-        Row(w, race) < 0 ? null : GroupRange(w, race, ClassGroup(w, cls));
+    public static (int Min, int Max)? StartingRange(World w, int race, int cls, int scale = 1) =>
+        Row(w, race) < 0 ? null : GroupRange(w, race, ClassGroup(w, cls), scale);
 
-    static (int Min, int Max) GroupRange(World w, int race, int group)
+    static (int Min, int Max) GroupRange(World w, int race, int group, int scale = 1)
     {
         int r = Row(w, race);
         int min = Value(w, race, "Adult") + (Dice(w.Resources.TwoDA("fork_age").Get(r, DiceColumns[Math.Clamp(group, 1, 3) - 1]))?.Count ?? 0);
-        return (min, Math.Max(min, Value(w, race, "Venerable")));
+        scale = Math.Max(1, scale);   // request 437: a longer-lived creature's years are all the table's times the scale
+        return (min * scale, Math.Max(min, Value(w, race, "Venerable")) * scale);
     }
 
     /// <summary>
@@ -211,6 +227,6 @@ public static class ForkAging
         };
 
     /// <summary>A new character's age: what its player chose, kept within <see cref="StartingRange"/> while these rules are played.</summary>
-    public static int Starting(World w, int race, int cls, int chosen) =>
-        w.Pnp(PnpRule.Aging) && StartingRange(w, race, cls) is var (min, max) ? Math.Clamp(chosen, min, max) : chosen;
+    public static int Starting(World w, int race, int cls, int chosen, int scale = 1) =>
+        w.Pnp(PnpRule.Aging) && StartingRange(w, race, cls, scale) is var (min, max) ? Math.Clamp(chosen, min, max) : chosen;
 }
