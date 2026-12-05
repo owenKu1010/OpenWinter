@@ -37,6 +37,7 @@ public sealed partial class ForkTurnBased
     CombatSystem Hooked()
     {
         var combat = _world.System<CombatSystem>();
+        TellStatus();
         HoldRules(_order != null);      // after loading a game saved in an encounter
         if (!Listening.TryGetValue(combat, out var who) || !ReferenceEquals(who, this))
         {

@@ -312,7 +312,8 @@ public sealed partial class CombatSystem : IWorldSystem
         TurnEconomy.ResetForEncounter(attacker);
         // 九剑：一场遭遇开始时，所有已准备的招式都是未消耗的
         OpenWinter.Game.Rules.PrcManeuvers.RefreshOnEncounterStart(_world, attacker);
-        if (attacker.HasPlayer) TellInitiative(attacker);
+        // Turn-based combat rolls once for the encounter (ForkTurnBased.Begin), so the real-time line would be a second, different number.
+        if (attacker.HasPlayer && !ForkTurnBased.Enabled(_world)) TellInitiative(attacker);
         CombatEntered?.Invoke(attacker, foe);
     }
 

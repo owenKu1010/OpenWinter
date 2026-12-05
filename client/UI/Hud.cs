@@ -39,6 +39,8 @@ public partial class Hud : CanvasLayer
     public CenterContainer QuickbarSlot2 = null!, QuickbarSlot3 = null!;
     /// <summary>回合进度条（一轮 6 秒 + 本回合已用的动作）。</summary>
     public CenterContainer TurnSlot = null!;
+    /// <summary>The initiative order of a turn-based encounter (portraits in turn order, the one acting enlarged).</summary>
+    public Control InitiativeSlot = null!;
     /// <summary>The form's abilities while polymorphed (above the Power Attack and Expertise steps).</summary>
     public CenterContainer FormSlot = null!;
     /// <summary>猛力攻击挡位（点一下关闭）。</summary>
@@ -122,10 +124,15 @@ public partial class Hud : CanvasLayer
         ActionBarSlot.MouseFilter = Control.MouseFilterEnum.Ignore;
         AddChild(ActionBarSlot);
         // 回合进度条：动作条的上一格，居中
-        TurnSlot = new CenterContainer { AnchorLeft = 0.5f, AnchorRight = 0.5f, AnchorTop = 1, AnchorBottom = 1, OffsetLeft = -98, OffsetRight = 98, OffsetTop = -112, OffsetBottom = -86 };
+        TurnSlot = new CenterContainer { AnchorLeft = 0.5f, AnchorRight = 0.5f, AnchorTop = 1, AnchorBottom = 1, OffsetLeft = -112, OffsetRight = 112, OffsetTop = -112, OffsetBottom = -86 };
         TurnSlot.MouseFilter = Control.MouseFilterEnum.Ignore;
         AddChild(TurnSlot);
         UiLayout.Register("turn", UiLanguage.T("Turn actions"), TurnSlot);
+        // The initiative bar: top middle. A plain Control, since a container would shrink the bar to its least width.
+        InitiativeSlot = new Control { AnchorLeft = 0.5f, AnchorRight = 0.5f, AnchorTop = 0, AnchorBottom = 0, OffsetLeft = -660, OffsetRight = 660, OffsetTop = 86, OffsetBottom = 186 };
+        InitiativeSlot.MouseFilter = Control.MouseFilterEnum.Ignore;
+        AddChild(InitiativeSlot);
+        UiLayout.Register("initiative", UiLanguage.T("Initiative"), InitiativeSlot);
         // The form's abilities, above the steps below; only while polymorphed (FormAbilityBar shows itself).
         FormSlot = new CenterContainer { AnchorLeft = 0.5f, AnchorRight = 0.5f, AnchorTop = 1, AnchorBottom = 1, OffsetLeft = -90, OffsetRight = 90, OffsetTop = -224, OffsetBottom = -168 };
         FormSlot.MouseFilter = Control.MouseFilterEnum.Ignore;

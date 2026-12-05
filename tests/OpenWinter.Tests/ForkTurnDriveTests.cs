@@ -306,4 +306,28 @@ public class ForkTurnDriveTests
         Assert.Equal(1, c.Locals.Ints.GetValueOrDefault("short"));   // what is seen comes in the turn
         Assert.Equal(0, c.Locals.Ints.GetValueOrDefault("long"));    // seven seconds of rule time have not gone by
     }
+
+    [DataFact]
+    public void AnEncounterTellsItsPlayersTheOrderTheMove()
+    {
+        var (w, combat, turns, _, a, t) = Fight();
+        var status = w.System<OpenWinter.Game.Players.ForkStatus>();
+        Run(w, 0.2);
+        var idle = status.Rows(a);
+        Assert.DoesNotContain(idle.Shared.Concat(idle.Own), r => r.Group == ForkTurnBased.Group);
+        combat.Attack(a, t);
+        combat.Attack(t, a);
+        Run(w, 0.3);
+        Assert.NotNull(turns.Order);
+        var (own, shared) = status.Rows(a);
+        Assert.Equal(2, shared.Count(r => r.Group == ForkTurnBased.Group));
+        Assert.Single(shared, r => (r.Arg & ForkTurnBased.RowCurrent) != 0);
+        Assert.Contains(shared, r => r.Objects.Single() == a.Id && (r.Arg & ForkTurnBased.RowMine) != 0);
+        var move = Assert.Single(own, r => r.Id == "turn:move");
+        bool mine = turns.Order!.Current == a.Id;
+        Assert.Equal(mine, (move.Arg & ForkTurnBased.MyTurn) != 0);
+        // The ring's inner part is the move action, the outer one adds the standard action (nothing is left once a full attack was made).
+        if (mine) Assert.True(move.Current <= move.Max, $"inner {move.Current} outer {move.Max}");
+        else Assert.Equal(0, move.Max);
+    }
 }
