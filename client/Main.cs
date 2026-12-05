@@ -426,7 +426,12 @@ public partial class Main : Node3D
         _input.ToggleClassPanel = () => { if (ClassPanel.Visible || ClassPanel.Groups.Count > 0) ClassPanel.Toggle(); };
         hud.AddChild(new CraftWindow { Session = _session });
         hud.AddChild(new UI.HudParts.SecondSight { Session = _session });   // request 417: a far eye's view
-        hud.AddChild(new DragonRiteWindow { Session = _session });   // request 425: the dragonblood rebirth
+        var rite = new DragonRiteWindow { Session = _session };   // request 425: the dragonblood rebirth
+        hud.AddChild(rite);
+        var bazaar = new BazaarWindow { Session = _session };   // request 435: the handbook's Curio Bazaar
+        hud.AddChild(bazaar);
+        dialog.OpenBazaar = bazaar.Open;
+        dialog.OpenDragonRite = rite.Open;
         var enchant = new EnchantWindow { Session = _session };
         hud.AddChild(enchant);
         hud.OpenCraft = enchant.Open;

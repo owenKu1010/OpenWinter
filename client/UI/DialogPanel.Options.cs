@@ -47,6 +47,16 @@ public partial class DialogPanel
 
     static readonly string[] OptionChapters = ["Your character", "Companions", "Magic", "The road", "The table's rules"];
 
+    /// <summary>
+    /// A page of the handbook that isn't PRC8's: another line's own window, opened from a card in a chapter (the dragonblood
+    /// rebirth and the bazaar are built in; K's legendary locations add one). Title and Line are UI keys (translated here);
+    /// Shown says whether this character sees it (null: always); Tag is a corner tag ("New", "Old version") or null.
+    /// </summary>
+    public sealed record HandbookPage(string Chapter, string Title, string Line, string Emblem, Action Open, Func<RulesInfo?, bool>? Shown = null, string? Tag = null);
+
+    /// <summary>The extra pages, by any window that wants a card in the handbook (add once, at start).</summary>
+    public static readonly List<HandbookPage> HandbookPages = [];
+
     /// <summary>The options' first page as the handbook, when this is it.</summary>
     bool ShowOptionsHub(DialogMessage m, RiteTheme theme, VBoxContainer into)
     {
@@ -74,7 +84,7 @@ public partial class DialogPanel
             var here = entries.Where(e => (OptionEntries.TryGetValue(e.Value, out var o) ? o.Chapter : "") == chapter).ToList();
             if (chapter.Length == 0) here = entries.Where(e => !OptionEntries.ContainsKey(e.Value)).ToList();
             var systems = chapter == "The table's rules" && info != null ? info.Systems : [];
-            if (here.Count == 0 && systems.Count == 0) continue;
+            if (here.Count == 0 && systems.Count == 0 && !HandbookPages.Any(x => x.Chapter == chapter && (x.Shown?.Invoke(info) ?? true))) continue;
             pages.AddChild(ChapterHeading(chapter.Length > 0 ? UiLanguage.T(chapter) : UiLanguage.T("More"), theme));
             var grid = new GridContainer { Columns = 3, SizeFlagsHorizontal = SizeFlags.ExpandFill };
             grid.AddThemeConstantOverride("h_separation", 10);
@@ -82,9 +92,22 @@ public partial class DialogPanel
             foreach (var e in here)
             {
                 var side = Side(e.Value, info);
+                if (e.Value == 3 && info is { Bazaar: true } && OpenBazaar != null)
+                {
+                    // The shop is the Curio Bazaar now: the new systems' goods, arms, armour and stock, in its own window.
+                    var bazaar = OptionCard(-1, e.Value, UiLanguage.T("Curio Bazaar"), theme, UiLanguage.T("Wares no campaign sells: what the new rules call for, new arms and armour, materials, components, scrolls."), null, false, null, OpenBazaar);
+                    grid.AddChild(bazaar);
+                    continue;
+                }
                 grid.AddChild(OptionCard(e.Index, e.Value, e.Text, theme, side.Line, side.Tag, side.Inert));
             }
             foreach (var sys in systems) grid.AddChild(SystemCard(sys, info!, theme));
+            // The rebirth has no PRC8 entry: the tabletop rules' own rite (request 425), opened here or by its feat.
+            if (chapter == "Your character" && info is { Classic: false } && OpenDragonRite != null)
+                grid.AddChild(OptionCard(-1, -1, UiLanguage.T("Dragonblood rebirth"), theme,
+                    UiLanguage.T("Fast a day and sleep a day in an egg, and rise a dragonblood (Races of the Dragon)."), "New", false, "scales", OpenDragonRite));
+            foreach (var extra in HandbookPages.Where(x => x.Chapter == chapter && (x.Shown?.Invoke(info) ?? true)))
+                grid.AddChild(OptionCard(-1, -1, UiLanguage.T(extra.Title), theme, UiLanguage.T(extra.Line), extra.Tag, false, extra.Emblem, extra.Open));
             pages.AddChild(grid);
         }
         Leftovers(rest, into);
@@ -104,9 +127,9 @@ public partial class DialogPanel
                     : string.Join("、", info.Templates.Select(t => t.La != 0 ? UiLanguage.F("{0} (LA {1:+0;-0})", t.Name, t.La) : t.Name));
                 return (UiLanguage.F("Under the tabletop rules a template is chosen at creation or gained in play: a bite, a curse, a ritual. Yours: {0}.", yours), "Tabletop", true);
             case 9:
-                return ("Take on one of PRC8's templates (this game plays PRC8's templates).", "PRC8", false);
+                return ("Take on one of PRC8's templates (this game plays PRC8's templates).", "Old version", false);
             case 41 when info.Classic || !info.PnpLa:
-                return (UiLanguage.F("Pay experience to lower your level adjustment, by PRC8's level adjustment table. Yours now: {0}.", info.La), info.Classic ? "Classic" : "PRC8", false);
+                return (UiLanguage.F("Pay experience to lower your level adjustment, by PRC8's level adjustment table. Yours now: {0}.", info.La), info.Classic ? "Classic" : "Old version", false);
             case 41:
                 return (UiLanguage.F("Pay experience to lower your level adjustment, as Unearthed Arcana allows; your race counts its tabletop number. Yours now: {0}.", info.La), "Tabletop", false);
             default:
@@ -149,7 +172,7 @@ public partial class DialogPanel
         else if (sys.Locked) line += UiLanguage.T(" · locked for this game");
         if (sys.Record is bool mine && mine != newOne)
             line += UiLanguage.F(" · this character was made under {0}", UiLanguage.T(mine ? "the new version" : "PRC8's"));
-        var card = OptionCard(-1, -1, UiLanguage.T(sys.Name.Length > 0 ? sys.Name : sys.Code), theme, line, newOne ? "New" : "PRC8", true,
+        var card = OptionCard(-1, -1, UiLanguage.T(sys.Name.Length > 0 ? sys.Name : sys.Code), theme, line, newOne ? "New" : "Old version", true,
             SystemEmblems.GetValueOrDefault(sys.Code, "cog"));
         card.TooltipText = UiLanguage.T(sys.Desc);
         return card;
@@ -165,7 +188,7 @@ public partial class DialogPanel
         return row;
     }
 
-    Control OptionCard(int index, int value, string text, RiteTheme theme, string? sideLine = null, string? tag = null, bool inert = false, string? emblemKind = null)
+    Control OptionCard(int index, int value, string text, RiteTheme theme, string? sideLine = null, string? tag = null, bool inert = false, string? emblemKind = null, Action? pressed = null)
     {
         var known = OptionEntries.TryGetValue(value, out var entry);
         var card = new Button { CustomMinimumSize = new Vector2(250, 92), SizeFlagsHorizontal = SizeFlags.ExpandFill, FocusMode = Control.FocusModeEnum.None };
@@ -179,6 +202,7 @@ public partial class DialogPanel
             card.AddThemeStyleboxOverride("pressed", Styles.Box(new Color(0.05f, 0.045f, 0.04f).Lerp(theme.Main, 0.08f), 4, theme.Main with { A = 0.5f }, 1, 10, 8));
             card.MouseDefaultCursorShape = CursorShape.Help;
         }
+        else if (pressed != null) card.Pressed += pressed;
         else card.Pressed += () => Reply?.Invoke(index);
         var row = Ui.HBox(10);
         row.MouseFilter = MouseFilterEnum.Ignore;
@@ -210,8 +234,8 @@ public partial class DialogPanel
         {
             // The corner tag: which side's rule this card follows.
             var badge = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore };
-            badge.AddThemeStyleboxOverride("panel", Styles.Box(tag == "Classic" || tag == "PRC8" ? new Color(0.25f, 0.2f, 0.12f, 0.95f) : theme.Main with { A = 0.9f }, 3, null, 0, 6, 1));
-            var word = Ui.Text(UiLanguage.T(tag), Ui.TextStyle.Small, tag == "Classic" || tag == "PRC8" ? theme.Ember : new Color(0.08f, 0.06f, 0.04f), 11);
+            badge.AddThemeStyleboxOverride("panel", Styles.Box(tag == "Classic" || tag == "Old version" ? new Color(0.25f, 0.2f, 0.12f, 0.95f) : theme.Main with { A = 0.9f }, 3, null, 0, 6, 1));
+            var word = Ui.Text(UiLanguage.T(tag), Ui.TextStyle.Small, tag == "Classic" || tag == "Old version" ? theme.Ember : new Color(0.08f, 0.06f, 0.04f), 11);
             word.MouseFilter = MouseFilterEnum.Ignore;
             badge.AddChild(word);
             badge.SetAnchorsPreset(LayoutPreset.TopRight);
