@@ -1214,6 +1214,26 @@ public sealed partial class EffectSystem : IWorldSystem
     }
 
     /// <summary>
+    /// Request 424: a dispel limited to the spells that <paramref name="pick"/> accepts (the magical effects those spells left on the
+    /// target), made now: for each such spell d20 + <paramref name="level"/> against 11 + its caster level (+ OW_DISPEL_DC). Returns how many spells ended.
+    /// </summary>
+    public int DispelSpells(GameObject target, int level, Func<int, bool> pick)
+    {
+        var k = K;
+        var groups = target.Effects
+            .Where(x => !x.Hidden && x.SubType == k.Magical && x.SpellId >= 0 && x.DurationType != k.Instant && pick(x.SpellId))
+            .GroupBy(x => x.SpellId).ToList();
+        int harder = target.Locals.Ints.GetValueOrDefault(DispelDcLocal), ended = 0;
+        foreach (var g in groups)
+        {
+            if (Random.Shared.Next(1, 21) + level < 11 + g.Max(x => x.CasterLevel) + harder) continue;
+            RemoveLinks(target, g.ToList());
+            ended++;
+        }
+        return ended;
+    }
+
+    /// <summary>
     /// 接口 246: a master's local int; 1 when EffectSummonCreature is applied keeps the summons it already has (several at
     /// once: an extra elemental servant, a second planar champion, one animated plant per three levels). A script sets it
     /// just before applying the effect and clears it after; how many is the script's own count.

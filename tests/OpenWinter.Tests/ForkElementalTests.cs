@@ -1,7 +1,10 @@
 using System.Numerics;
+using System.Text;
+using OpenWinter.Aurora.Resources;
 using OpenWinter.Game;
 using OpenWinter.Game.Combat;
 using OpenWinter.Game.Objects;
+using OpenWinter.Game.Persistence;
 using OpenWinter.Game.Rules;
 using OpenWinter.Game.Scripting;
 using OpenWinter.Game.Skills;
@@ -154,5 +157,77 @@ public class ForkElementalTests
         foe.Locals.Ints.Remove(ForkElementals.DouseLocal);
         ForkElementals.OnHit(w, ctx, 5);
         Assert.False(fire.IsBurning(pc));
+    }
+
+    [DataFact]
+    public void ADouseBlowDispelsTheMagicalFireOnTheTarget()
+    {
+        var rm = ResMan.ForModule(TestData.Paths, Path.Combine(TestData.Config!.GameRoot, "data/nwm/Prelude.nwm"));
+        var src = new MemorySource("douse");
+        src.Set(ResKey.Of("prc_spells", ResType.TwoDA), Encoding.UTF8.GetBytes("2DA V2.0\n\n    Label Descriptor\n0 Plain ****\n1 Burning 400\n2 Frosty 8\n"));
+        rm.AddFirst(src);
+        rm.ClearCaches();
+        var w = new World(rm);
+        var att = new Creature { RulesInitialised = true, BaseHitPoints = 20, CurrentHitPoints = 20, MaxHitPoints = 20 };
+        var target = new Creature { RulesInitialised = true, BaseHitPoints = 20, CurrentHitPoints = 20, MaxHitPoints = 20 };
+        w.Register(att); w.Register(target);
+        var k = EffectConstants.Of(w);
+        Effect Spell(int id, int level) => new() { Type = k["EFFECT_TYPE_ATTACK_INCREASE"], SubType = k.Magical, SpellId = id, CasterLevel = level, Creator = att.Id, Ints = { [0] = 1 } };
+        var fx = w.System<EffectSystem>();
+        fx.Apply(Spell(1, 1), k.Temporary, target, 60);
+        fx.Apply(Spell(2, 1), k.Temporary, target, 60);
+        Assert.Equal(0, fx.DispelSpells(target, 0, _ => false));
+        Assert.Equal(1, fx.DispelSpells(target, 40, id => id == 1));          // d20 + 40 beats 11 + 1
+        Assert.DoesNotContain(target.Effects, e => e.SpellId == 1);
+        Assert.Contains(target.Effects, e => e.SpellId == 2);
+        fx.Apply(Spell(1, 30), k.Temporary, target, 60);
+        Assert.Equal(0, ForkElementals.DouseMagicFire(w, att, target));      // its Hit Dice are too few for caster level 30
+        Assert.Contains(target.Effects, e => e.SpellId == 1);
+        att.Locals.Ints[ForkElementals.DouseLocal] = 1;
+        target.Locals.Ints[EffectSystem.DispelDcLocal] = -100;               // as if it were easy
+        Assert.Equal(1, ForkElementals.DouseMagicFire(w, att, target));
+        Assert.DoesNotContain(target.Effects, e => e.SpellId == 1);
+        Assert.Contains(target.Effects, e => e.SpellId == 2);                // frost is no fire
+    }
+
+    [DataFact]
+    public void AWhirlwindCatchesSmallerCreaturesAndSetsThemDown()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (session, _) = f.Join("Elemental");
+        var w = f.Server.World; var pc = session.Creature!;
+        Classic(w, false);
+        var whirl = w.System<ForkWhirlwind>();
+        var carry = w.System<ForkCarrySystem>();
+        var combat = w.System<CombatSystem>();
+        pc.Size = 4;
+        Assert.Equal(ForkWhirlwind.NotApplicable, whirl.Start(pc));                // no OW_WHIRLWIND
+        pc.Locals.Ints[ForkWhirlwind.WhirlwindLocal] = 1;
+        Classic(w, true);
+        Assert.Equal(ForkWhirlwind.Classic, whirl.Start(pc));
+        Classic(w, false);
+        var foe = Foe(w, pc);
+        CreatureRules.EnsureInit(w, foe);
+        foe.BaseHitPoints = foe.MaxHitPoints = foe.CurrentHitPoints = 500;
+        combat.Dice = new ScriptedDice(1, Enumerable.Repeat(1, 500).ToArray());      // every roll is a 1: every save fails
+        pc.Classes[0].Level = 8;                                                     // 4 rounds as a whirlwind
+        Assert.True(CombatSystem.CanAttack(pc));
+        Assert.Equal(ForkWhirlwind.Done, whirl.Start(pc));
+        Assert.Equal(ForkWhirlwind.AlreadyOn, whirl.Start(pc));
+        Assert.True(ForkWhirlwind.Whirling(pc));
+        Assert.False(CombatSystem.CanAttack(pc));                                  // no slam attacks meanwhile
+        Assert.Equal((16, 2, 6), whirl.Strength(pc));                              // Large
+        w.Step(0.3f);
+        Assert.Same(pc, carry.CarrierOf(foe));
+        Assert.True(foe.CurrentHitPoints < 500);                                   // the first save failed: damage
+        int hp = foe.CurrentHitPoints;
+        w.Step(6.5f);
+        Assert.True(foe.CurrentHitPoints < hp);                                    // and every round
+        Assert.True(whirl.End(pc));
+        Assert.Null(carry.CarrierOf(foe));
+        Assert.False(ForkWhirlwind.Whirling(pc));
+        Assert.True(CombatSystem.CanAttack(pc));
+        Assert.Equal(ForkWhirlwind.NotReady, whirl.Start(pc));                     // once every 10 minutes
+        Assert.False(whirl.End(pc));
     }
 }

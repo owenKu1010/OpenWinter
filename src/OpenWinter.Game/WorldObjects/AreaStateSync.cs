@@ -67,6 +67,7 @@ public sealed class AreaStateSync : IWorldSystem
         ForkFurniture.SendTo(_world, pc, area);
         Rules.ForkHeight.SendTo(_world, pc, area);   // raised and lowered ground (request 399)
         Rules.ForkWater.SendTo(_world, pc, area);    // raised and lowered water (request 421)
+        AreaZones.SendTo(_world, pc, area);          // zones inside the area (request 430)
         foreach (var o in area.Objects)
         {
             if (o.VisualTransforms != null)

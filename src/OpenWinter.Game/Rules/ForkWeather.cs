@@ -184,6 +184,9 @@ public sealed partial class ForkWeatherSystem : IWorldSystem
         if (c.Area == null) return false;
         foreach (var t in c.Area.TriggerCache ??= c.Area.Objects.OfType<Trigger>().ToArray())
             if (t.Locals.Ints.GetValueOrDefault(local) > 0 && t.Contains(c.Position)) return !Running(c);
+        int high = 0, low = 0;
+        WorldObjects.AreaZones.Mark(c.Area, c.Position, local, ref high, ref low);   // request 430
+        if (high > 0) return !Running(c);
         return c.Area.Locals.Ints.GetValueOrDefault(local) > 0 && c.Mode == Net.MovementMode.Stand;
     }
 

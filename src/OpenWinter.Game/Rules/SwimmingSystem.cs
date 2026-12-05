@@ -139,8 +139,16 @@ public sealed class SwimmingSystem : IWorldSystem
         return NoAirGiven;
     }
 
+    /// <summary>Request 430: whether the air at a place is gone: a zone's OW_NO_AIR (1 none, -1 air in it) beats the area's.</summary>
+    static bool NoAirAt(Areas.Area area, System.Numerics.Vector3 at)
+    {
+        int high = 0, low = 0;
+        WorldObjects.AreaZones.Mark(area, at, LocalNoAir, ref high, ref low);
+        return high > 0 || low == 0 && area.Locals.Ints.GetValueOrDefault(LocalNoAir) != 0;
+    }
+
     bool NoAirHere(Creature c) =>
-        c.Area != null && c.Area.Locals.Ints.GetValueOrDefault(LocalNoAir) != 0
+        c.Area != null && NoAirAt(c.Area, c.Position)
         || c.Locals.Ints.GetValueOrDefault(LocalNoAirUntil) is > 0 and var until && _world.Time < until && BreathesAir(_world, c);
 
     void StepAirless()
@@ -153,7 +161,7 @@ public sealed class SwimmingSystem : IWorldSystem
             if (sm.Locals.Ints.Remove(LocalNoAirUntil)) sm.Locals.Touch(LocalNoAirUntil);
         }
         bool any = _smothered.Count > 0;
-        foreach (var a in _world.Areas) if (a.Locals.Ints.GetValueOrDefault(LocalNoAir) != 0) { any = true; break; }
+        foreach (var a in _world.Areas) if (a.Locals.Ints.GetValueOrDefault(LocalNoAir) != 0 || WorldObjects.AreaZones.Marks(a, LocalNoAir)) { any = true; break; }
         if (!any && !_airless) return;
         _airless = any;
         int round = (int)(_world.Time / CreatureRules.SwimRoundSeconds);

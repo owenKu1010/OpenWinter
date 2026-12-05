@@ -48,7 +48,7 @@ public sealed class ForkRulesInfo : IWorldSystem
         };
     }
 
-    void Send(Creature pc, bool always)
+    internal void Send(Creature pc, bool always)
     {
         var data = Describe(_world, pc);
         string json = JsonSerializer.Serialize(data);
@@ -75,6 +75,4 @@ public sealed class ForkRulesInfo : IWorldSystem
     [ClientRequest(NotifyKind)]
     static void Ask(Request r) => r.World.System<ForkRulesInfo>().Send(r.Player, true);
 
-    [ClientRequest("prc-options")]
-    static void AskPrc(Request r) => r.World.System<ForkRulesInfo>().Send(r.Player, true);
 }
