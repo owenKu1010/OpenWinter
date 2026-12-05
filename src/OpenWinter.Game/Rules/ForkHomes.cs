@@ -168,6 +168,30 @@ public static class ForkHomes
     /// <summary>To a player who cannot rebuild the room now.</summary>
     public const string OW_HOME_REFURBISH_BUSY = "Your room cannot be rebuilt while others are in it.";
 
+    /// <summary>The area's integer local giving which room of the home it is: 0 (unset) the main room, 1.. the added ones.</summary>
+    public const string RoomLocal = "OW_HOME_ROOM";
+
+    /// <summary>The campaign column counting how many rooms were added beside the main one.</summary>
+    public const string RoomsName = "home_rooms";
+
+    /// <summary>The campaign column prefix an added room is saved under (then its number): the main room stays under <see cref="Name"/>.</summary>
+    public const string RoomName = "home_room_";
+
+    /// <summary>How many rooms may be added beside the main one.</summary>
+    public const int MaxExtraRooms = 3;
+
+    /// <summary>The module area an added room is a copy of; a module without one uses the home's own style.</summary>
+    public const string RoomBlueprint = "ow_home_room";
+
+    /// <summary>To a player who built a new room.</summary>
+    public const string OW_HOME_ROOM_ADDED = "You build a new room onto your home.";
+
+    /// <summary>To a player whose home already has as many rooms as it may.</summary>
+    public const string OW_HOME_ROOMS_FULL = "Your home cannot take another room.";
+
+    /// <summary>To a player asking to walk to a room that is not there.</summary>
+    public const string OW_HOME_NO_ROOM = "There is no such room in your home.";
+
     public const string OW_HOME_NOT_HERE = "Furniture can only be moved in your own home.";
 
     /// <summary>
@@ -243,8 +267,113 @@ public static class ForkHomes
         string uuid = Uuid(w, c);
         if (uuid.Length == 0) return null;
         foreach (var area in w.Areas)
-            if (Owner(area).Equals(uuid, StringComparison.OrdinalIgnoreCase)) return area;
+            if (Owner(area).Equals(uuid, StringComparison.OrdinalIgnoreCase) && RoomOf(area) == 0) return area;
         return null;
+    }
+
+    /// <summary>Which room of its home the area is: 0 the main room, 1.. the added ones.</summary>
+    public static int RoomOf(Area area) => area.Locals.Ints.GetValueOrDefault(RoomLocal);
+
+    /// <summary>How many rooms the player has added beside the main one.</summary>
+    public static int Rooms(World w, Creature c) =>
+        int.TryParse(CampaignDatabase.Get(w, Campaign, RoomsName, c, CampaignDatabase.TypeString, v => v.Text(), ""), out int n)
+            ? Math.Clamp(n, 0, MaxExtraRooms) : 0;
+
+    /// <summary>The open copy of one room of the player's home; null when that room is closed (saved) or not there.</summary>
+    static Area? OpenRoom(World w, Creature c, int room)
+    {
+        string uuid = Uuid(w, c);
+        if (uuid.Length == 0) return null;
+        foreach (var area in w.Areas)
+            if (Owner(area).Equals(uuid, StringComparison.OrdinalIgnoreCase) && RoomOf(area) == room) return area;
+        return null;
+    }
+
+    /// <summary>The column a room of a home is saved under.</summary>
+    static string ColumnOf(Area area) => RoomOf(area) is > 0 and var room ? RoomName + room : Name;
+
+    /// <summary>
+    /// Builds another room onto the player's home from inside it, and walks the player into it. The room is saved at once,
+    /// so a crash before the first sweep does not lose it. False when the player is not in their own home or the home
+    /// holds as many rooms as it may.
+    /// </summary>
+    public static bool AddRoom(World w, Creature c)
+    {
+        if (c.Area is not { } here || !Owns(w, c, here)) { Tell(w, c, OW_HOME_NOT_HERE); return false; }
+        int rooms = Rooms(w, c);
+        if (rooms >= MaxExtraRooms) { Tell(w, c, OW_HOME_ROOMS_FULL); return false; }
+        int number = rooms + 1;
+        string blueprint = w.Resources.Contains(RoomBlueprint, ResType.Are) ? RoomBlueprint : Style(w, c);
+        if (!w.Resources.Contains(blueprint, ResType.Are)) blueprint = Blueprint;
+        if (AreaInstancing.Create(w, blueprint, InstanceTag + c.Id + "_" + number, "") is not { } room)
+        {
+            Tell(w, c, OW_HOME_NONE);
+            return false;
+        }
+        Mark(w, c, room, number);
+        CampaignDatabase.Set(w, Campaign, RoomsName, c, CampaignDatabase.TypeString, (q, i) => q.BindText(i, number.ToString()));
+        Store(w, CampaignDatabase.PlayerId(w, c), room);
+        Save(w, c, here);
+        Go(w, c, room);
+        Tell(w, c, OW_HOME_ROOM_ADDED);
+        return true;
+    }
+
+    /// <summary>Walks the player to another room of their own home (0 the main room), opening it from its saved copy if need be.</summary>
+    public static bool GoToRoom(World w, Creature c, int room)
+    {
+        if (c.Area is not { } here || !Owns(w, c, here)) return false;
+        if (room < 0 || room > Rooms(w, c)) { Tell(w, c, OW_HOME_NO_ROOM); return false; }
+        if (RoomOf(here) == room) return true;
+        Area? target = OpenRoom(w, c, room);
+        if (target == null)
+        {
+            string? saved = CampaignDatabase.Get(w, Campaign, room == 0 ? Name : RoomName + room, c,
+                CampaignDatabase.TypeString, v => v.Text(), null);
+            if (saved is { Length: > 0 }) target = Restore(w, saved);
+            if (target != null) target.Tag = InstanceTag + c.Id + (room == 0 ? "" : "_" + room);
+            else if (room == 0 && EnterCoreOpen(w, c) is { } fresh) target = fresh;
+            if (target == null) { Tell(w, c, OW_HOME_NO_ROOM); return false; }
+            Mark(w, c, target, room);
+        }
+        Save(w, c, here);
+        Go(w, c, target);
+        return true;
+    }
+
+    /// <summary>The main room opened from nothing (its saved copy is gone): what <see cref="EnterCore"/> builds, without moving the player.</summary>
+    static Area? EnterCoreOpen(World w, Creature c)
+    {
+        var home = AreaInstancing.Create(w, Style(w, c), InstanceTag + c.Id, "") ?? AreaInstancing.Create(w, Blueprint, InstanceTag + c.Id, "");
+        if (home != null) FurnishStore(w, home);
+        return home;
+    }
+
+    static readonly string[] LightFields = { "SunAmbientColor", "SunDiffuseColor", "MoonAmbientColor", "MoonDiffuseColor" };
+
+    /// <summary>
+    /// A room whose template names no light at all (every sun and moon colour black) is lit with a plain grey, so a home
+    /// cut from a bare template is not pitch dark. A template that sets any colour keeps its own lighting.
+    /// </summary>
+    static void Light(Area area)
+    {
+        if (LightFields.Any(f => area.Are.GetInt(f) != 0)) return;
+        area.Are.SetDWord("SunAmbientColor", 0x00A0A0A0);
+        area.Are.SetDWord("MoonAmbientColor", 0x00A0A0A0);
+        area.Are.SetDWord("SunDiffuseColor", 0x00808080);
+        area.Are.SetDWord("MoonDiffuseColor", 0x00808080);
+    }
+
+    /// <summary>Stamps an area as room <paramref name="room"/> of the player's home.</summary>
+    static void Mark(World w, Creature c, Area area, int room)
+    {
+        area.Locals.Strings[OwnerLocal] = Uuid(w, c);
+        area.Locals.Touch(OwnerLocal);
+        area.Locals.Strings[PlayerIdLocal] = CampaignDatabase.PlayerId(w, c);
+        area.Locals.Touch(PlayerIdLocal);
+        area.Locals.Ints[RoomLocal] = room;
+        area.Locals.Touch(RoomLocal);
+        Light(area);
     }
 
     /// <summary>Whether the area is this player's home.</summary>
@@ -303,6 +432,7 @@ public static class ForkHomes
             return null;
         }
         if (fresh) FurnishStore(w, home);
+        Light(home);
         home.Locals.Strings[OwnerLocal] = Uuid(w, c);
         home.Locals.Touch(OwnerLocal);
         home.Locals.Strings[PlayerIdLocal] = CampaignDatabase.PlayerId(w, c);
@@ -341,7 +471,7 @@ public static class ForkHomes
     public static bool SetAccess(World w, Creature c, int level)
     {
         if (level is < AccessClosed or > AccessOpen) return false;
-        if (c.Area is not { } home || !Owns(w, c, home)) return false;
+        if (c.Area is not { } home || !Owns(w, c, home) || RoomOf(home) != 0) return false;
         home.Locals.Ints[AccessLocal] = level;
         Save(w, c, home);
         return true;
@@ -403,7 +533,7 @@ public static class ForkHomes
     {
         if (ObjectSerializer.Serialize(w, area) is not { } caf) return;
         byte[] packed = CompressedBuffer.Wrap("CPDB", Encoding.UTF8.GetBytes(GffJson.ToJson(caf, "CAF ").ToJsonString()));
-        CampaignDatabase.Write(w, Campaign, Name, playerId, CampaignDatabase.TypeString, (q, i) => q.BindBlob(i, packed), compressed: true);
+        CampaignDatabase.Write(w, Campaign, ColumnOf(area), playerId, CampaignDatabase.TypeString, (q, i) => q.BindBlob(i, packed), compressed: true);
     }
 
     /// <summary>
@@ -582,7 +712,7 @@ public static class ForkHomes
     /// </summary>
     public static bool Refurbish(World w, Creature c, string style = "")
     {
-        if (c.Area is not { } home || !Owns(w, c, home)) return false;
+        if (c.Area is not { } home || !Owns(w, c, home) || RoomOf(home) != 0) return false;
         if (home.Objects.OfType<Creature>().Any(o => o.IsPC && o != c && !o.IsDestroyed))
         {
             Tell(w, c, OW_HOME_REFURBISH_BUSY);
@@ -622,7 +752,7 @@ public static class ForkHomes
     {
         var list = new List<Creature>();
         foreach (var home in w.Areas)
-            if (Owner(home).Length > 0 && OwnerOf(w, home) is { } owner && owner != guest && MayStay(w, home, guest))
+            if (Owner(home).Length > 0 && RoomOf(home) == 0 && OwnerOf(w, home) is { } owner && owner != guest && MayStay(w, home, guest))
                 list.Add(owner);
         return list;
     }
@@ -635,13 +765,15 @@ public static class ForkHomes
     /// </summary>
     public static bool Forget(World w, Creature c)
     {
-        if (Of(w, c) is { } open)
-        {
-            if (open.Objects.Any(o => o is Creature { IsPC: true } p && p != c)) return false;
-            if (c.Area == open) Leave(w, c);
-            if (!open.IsDestroyed) AreaInstancing.Destroy(w, open);
-        }
-        foreach (var name in new[] { Name, Broken, StyleName, OfferedName })
+        string uuid = Uuid(w, c);
+        var open = uuid.Length == 0 ? [] : w.Areas.Where(a => Owner(a).Equals(uuid, StringComparison.OrdinalIgnoreCase)).ToList();
+        if (open.Any(h => h.Objects.Any(o => o is Creature { IsPC: true } p && p != c))) return false;
+        if (c.Area is { } here && open.Contains(here)) Leave(w, c);
+        foreach (var room in open)
+            if (!room.IsDestroyed) AreaInstancing.Destroy(w, room);
+        var names = new List<string> { Name, Broken, StyleName, OfferedName, RoomsName };
+        for (int n = 1; n <= MaxExtraRooms; n++) names.Add(RoomName + n);
+        foreach (var name in names)
             CampaignDatabase.Delete(w, Campaign, name, c);
         return true;
     }
