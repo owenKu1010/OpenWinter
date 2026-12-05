@@ -19,6 +19,7 @@
 
 | ApiLevel | 内容 |
 |---|---|
+| 18 | 需求 421（圣念者光环）：`OW_Grant` 新项目 `SpellDC`（可带 `Descriptor:` 条件）与 `FatigueIgnore` |
 | 17 | 需求 415 第 6 项：`AnimatePlant`、`PlantRest`、`PlantLeft`、`IsPlantObject`（号令植物第二用法：普通植物与植物生物暂时受施法者指挥） |
 | 16 | 需求 420（前圣念者）：`Fallen`、`FallenOf`（某职业“堕落”：职业能力、灵能点失效，不能再升，赎罪恢复） |
 | 15 | 需求 417（415 补第 7–13 项）：`WallHidden`、`WallBreakers`、`WallBreakBy`、`WallWeakness`（无形墙、被特定法术破的墙、怕某种伤害的墙）；`EffectMissOnce`（一次未命中）；`Hoist`、`HoistMove`、`HoistDrop`（吊起、搬运、摔下）；`SecretMark`、`SecretFound`、`SecretKnown`（暗门与隐藏物件）；`Illusion`、`IllusionEnd`；通知 `viewpoint`（第二视点）、`illusion`、`illusion-end` |
@@ -1421,6 +1422,7 @@ PRC 的 `PRCGetSaveDC` 自己查法术环数：脚本里写死的几个 spells.2
 - 项目（编号 335，魂器）：`Attack`（攻击检定）、`Damage`（武器伤害，每次伤害骰都加，重击照乘），可在 `|` 后接这一击的条件，逗号隔开、全部符合才算、最多 4 个：`Melee`、`Ranged`、`Natural`（天生武器）、`Unarmed`、`Weapon`（制式武器）、`Race:racialtypes 列号`、`Subtype:亚种名`（如 Cold）、`Align:Good|Evil|Lawful|Chaotic`（目标阵营）、`Incorporeal`（目标虚体），例如 `Damage|Melee,Race:24`（对不死近战伤害）。同类型取最高照下面的叠加规则，各条件的同类型加值也一起只取最高。`AbilityDamage`：每次受属性伤害（永久的属性减少：毒、吸取）少受这么多，扣到 0 就不受。`Resist:Trip`、`Resist:BullRush`、`Resist:Overrun`：抵抗绊摔／冲撞／冲越的对抗检定加值（自己发动时不算）。C#：`ForkBonuses.ToAttack`、`ToDamage`、`AbilityDamageReduction`、`ToResist`。
 - 项目（编号 345，灵域能力）：`AC`（护甲等级，算作偏斜加值，类型照上面规则叠加）、`Initiative`（先攻）、`Speed`（移动速度，单位尺，10＝30 尺的移动多 1/3）、`Trained:技能行`（该技能视同受过训练：GetHasSkill 回 1，没有等级也能用）。条件（`lasts` 里 `;` 后）新增 `Focus`：只在生物灵能集中（`PRC_PsionicFocus`）时算，得到或失去集中立刻跟着变，不必重给，例：`Keep;Focus`。只 PnP。
 - 项目（编号 396，灵域光环；只 PnP）：`Grapple`、`Trip`、`Bullrush`、`Disarm`：这个动作的对抗检定加值，自己发动或抵抗都算（引擎所有擒抱、绊摔、冲撞、卸除的检定都问 `ForkBodyMods.Bonus`，已含它）。`CritThreat`：武器重击威胁范围多这么多数（加在精通重击、锐锋之后，只加一次不翻倍）。`HardnessHalf`：值大于 0＝打门、放置物、有 OW_HARDNESS 的生物时，对方硬度只算一半。`Penetration|条件`：打法术抗力／灵能抗力的施法者等级检定加值，条件写目标：`Type:Outsider`（生物类型名）、`Race:racialtypes 列号`、`Subtype:名`、`Align:Good|Evil|Lawful|Chaotic`，逗号隔开全部符合才算，例如 `Penetration|Type:Outsider`（不写条件＝对谁都加）。`Attack|…`、`Damage|…` 的条件多了 `VsHurt`（目标生命值不满）、`VsAttackerOfAlly`（目标正在打（上一击或现行攻击令）别的、与授予者友好的生物，不含授予者自己）和 `Type:名`，例如 `Damage|VsHurt`。C#：`ForkBonuses.ToManeuver`、`ToCritThreat`、`HalvesHardness`、`ToPenetration`。
+- 项目（编号 421，圣念者光环；只 PnP，ApiLevel 18）：`SpellDC`（这个生物所施法术、异能的豁免 DC 加值；可在 `|` 后接描述条件 `Descriptor:Light`、`Descriptor:Darkness`，逗号隔开，施放的法术描述要全含；可用描述名 Acid Air Chaotic Cold Darkness Death Earth Electricity Evil Fear Fire Force Good LanguageDependent Lawful Light MindAffecting Sonic Water；描述取自 prc_spells.2da 或施法者的 PRC_Descriptor；不带条件＝所有法术）、`FatigueIgnore`（值大于 0＝这个生物不受疲劳与力竭的任何负面效果：属性减值、减速、不能跑与冲锋都不套用，也包括 PRC8 的 PRCFatigue、PRCExhausted 与狂暴后遗症的属性减值；疲劳状态本身保留，疲劳等级照旧回报，收回来源或离开光环后立刻生效）。光暗各给一个来源时两项相加。
 - 类型：alchemical armor circumstance competence deflection dodge enhancement inherent insight luck morale natural profane racial resistance sacred shield size untyped。
 - 期限：Session（角色离开游戏为止，存档会保留；登入时再给一次）、Rest（休息也清掉）、Keep（跟着角色存）。
 - 条件（ApiLevel 4，接在期限后面，分号隔开，最多 4 个）：`Feat:专长列`、`Class:职业列`、`Class:职业列:最少等级`。全部符合时才算，例如 `Session;Feat:3235`；不符合时自动不算，不必等脚本收回，再符合又算。较旧的引擎对带条件的期限回 −4，脚本照旧办法给。

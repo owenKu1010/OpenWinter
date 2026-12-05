@@ -66,6 +66,20 @@ public static class ForkBonuses
     /// Type:Outsider, Race:row, Subtype:name, Align:Evil, e.g. "Penetration|Type:Outsider").
     /// </summary>
     const string CritThreatItem = "CritThreat", HardnessHalfItem = "HardnessHalf", PenetrationItem = "Penetration";
+    /// <summary>
+    /// Request 421 (divine mind auras): "SpellDC" (more on the save DC of the spells and powers the creature casts, the whole
+    /// DC or only those whose descriptors include one of the named, "SpellDC|Descriptor:Light", "SpellDC|Descriptor:Darkness":
+    /// each condition is one descriptor, all to be among the spell's) and "FatigueIgnore" (any value above 0: the creature
+    /// feels none of the harm of fatigue or exhaustion while it lasts; it is still fatigued, FatigueLevel says so).
+    /// </summary>
+    const string SpellDcItem = "SpellDC", FatigueIgnoreItem = "FatigueIgnore", DescriptorPrefix = "Descriptor:";
+    /// <summary>prc_spells.2da Descriptor bits (PRC8's DESCRIPTOR_*) by name.</summary>
+    static readonly (string Name, int Bit)[] DescriptorBits =
+    {
+        ("Acid", 0x1), ("Air", 0x2), ("Chaotic", 0x4), ("Cold", 0x8), ("Darkness", 0x10), ("Death", 0x20), ("Earth", 0x40), ("Electricity", 0x80),
+        ("Evil", 0x100), ("Fear", 0x200), ("Fire", 0x400), ("Force", 0x800), ("Good", 0x1000), ("LanguageDependent", 0x2000), ("Lawful", 0x4000),
+        ("Light", 0x8000), ("MindAffecting", 0x10000), ("Sonic", 0x20000), ("Water", 0x40000),
+    };
     static readonly string[] ManeuverItems = { "Grapple", "Trip", "Bullrush", "Disarm" };
     static readonly string[] Resists = { "Resist:Trip", "Resist:BullRush", "Resist:Overrun" };
     static readonly string[] BlowConditions = { "Melee", "Ranged", "Natural", "Unarmed", "Weapon", "Incorporeal", "VsHurt", "VsAttackerOfAlly", "Charge" };
@@ -177,7 +191,7 @@ public static class ForkBonuses
         if (Abilities.Concat(Saves).Append(AllSkills).Concat(Checks).Append(AllChecks).Append(AbilityDamageItem).Concat(Resists)
             .FirstOrDefault(n => n.Equals(item, StringComparison.OrdinalIgnoreCase)) is { } name) return name;
         if (BlowItem(w, item) is { } blow) return blow;
-        if (new[] { AcItem, InitiativeItem, SpeedItem, CritThreatItem, HardnessHalfItem }.Concat(ManeuverItems).FirstOrDefault(n => n.Equals(item, StringComparison.OrdinalIgnoreCase)) is { } plain) return plain;
+        if (new[] { AcItem, InitiativeItem, SpeedItem, CritThreatItem, HardnessHalfItem, FatigueIgnoreItem }.Concat(ManeuverItems).FirstOrDefault(n => n.Equals(item, StringComparison.OrdinalIgnoreCase)) is { } plain) return plain;
         if (item.StartsWith(TrainedPrefix, StringComparison.OrdinalIgnoreCase)
             && int.TryParse(item.AsSpan(TrainedPrefix.Length), NumberStyles.None, CultureInfo.InvariantCulture, out int trained)
             && trained < w.Resources.TwoDA("skills").RowCount) return TrainedPrefix + trained.ToString(CultureInfo.InvariantCulture);
@@ -190,8 +204,20 @@ public static class ForkBonuses
     static string? BlowItem(World w, string item)
     {
         var bar = item.Split('|', 2);
-        string? head = new[] { AttackItem, DamageItem, PenetrationItem }.FirstOrDefault(n => n.Equals(bar[0].Trim(), StringComparison.OrdinalIgnoreCase));
+        string? head = new[] { AttackItem, DamageItem, PenetrationItem, SpellDcItem }.FirstOrDefault(n => n.Equals(bar[0].Trim(), StringComparison.OrdinalIgnoreCase));
         if (head == null) return null;
+        if (head == SpellDcItem)
+        {
+            if (bar.Length == 1 || bar[1].Trim().Length == 0) return head;
+            var named = new List<string>();
+            foreach (var raw in bar[1].Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            {
+                if (!raw.StartsWith(DescriptorPrefix, StringComparison.OrdinalIgnoreCase)
+                    || DescriptorBits.FirstOrDefault(d => d.Name.Equals(raw[DescriptorPrefix.Length..], StringComparison.OrdinalIgnoreCase)).Name is not { } nm) return null;
+                named.Add(DescriptorPrefix + nm);
+            }
+            return named.Count is 0 or > MaxConditions ? null : head + "|" + string.Join(',', named);
+        }
         bool targetOnly = head == PenetrationItem;
         if (bar.Length == 1 || bar[1].Trim().Length == 0) return head;
         var all = new List<string>();
@@ -423,6 +449,20 @@ public static class ForkBonuses
     /// <summary>On the caster level check to beat this target's spell or power resistance (request 396): the "Penetration" items whose conditions it meets.</summary>
     public static int ToPenetration(World w, Creature c, GameObject? target) =>
         HasAny(w, c) ? SumWhere(w, c, i => (i == PenetrationItem || i.StartsWith(PenetrationItem + "|", StringComparison.Ordinal)) && Fits(w, i, c, target as Creature, null)) : 0;
+
+    /// <summary>Request 421: the "SpellDC" items that count for a spell with these descriptor bits (an item naming descriptors needs all of them).</summary>
+    public static int ToSpellDc(World w, Creature c, int descriptors) =>
+        HasAny(w, c) ? SumWhere(w, c, i =>
+        {
+            if (i == SpellDcItem) return true;
+            if (!i.StartsWith(SpellDcItem + "|", StringComparison.Ordinal)) return false;
+            foreach (var cond in i[(SpellDcItem.Length + 1)..].Split(','))
+                if (DescriptorBits.FirstOrDefault(d => (DescriptorPrefix + d.Name) == cond) is not { Bit: > 0 } d || (descriptors & d.Bit) == 0) return false;
+            return true;
+        }) : 0;
+
+    /// <summary>Request 421: the creature suffers none of the harm of fatigue and exhaustion (Serenity aura).</summary>
+    public static bool IgnoresFatigue(World w, Creature c) => HasAny(w, c) && Sum(w, c, FatigueIgnoreItem, null) > 0;
 
     /// <summary>How much less of each ability damage the creature takes (request 335), never below 0.</summary>
     public static int AbilityDamageReduction(World w, Creature c) => HasAny(w, c) ? Math.Max(0, Sum(w, c, AbilityDamageItem, null)) : 0;
