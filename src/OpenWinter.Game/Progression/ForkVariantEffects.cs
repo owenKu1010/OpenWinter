@@ -344,6 +344,68 @@ public static class ForkVariantEffects
         return rows.Sum(r => (int)Math.Max(0, t.GetInt(r, "DomainSlot", 0)));
     }
 
+    /// <summary>
+    /// The cell of a leveled column of the taken variants, "level:value;level:value" (DS-06): the value of the highest level that the creature's levels
+    /// in the class that took the variant have reached; the best over the variants. <paramref name="text"/> turns a cell part into a number.
+    /// </summary>
+    static int Tiered(World w, Creature c, string column, Func<string, int> number, out string part)
+    {
+        part = "";
+        int best = int.MinValue;
+        var t = w.Resources.TwoDA(ForkVariants.VariantTable);
+        foreach (var cc in c.Classes)
+            foreach (int r in TakenRows(w, c, cc.Class))
+            {
+                int atLevel = -1;
+                foreach (string p in t.Get(r, column).Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                {
+                    int colon = p.IndexOf(':');
+                    if (colon <= 0 || !int.TryParse(p[..colon], out int level) || level > cc.Level || level < atLevel) continue;
+                    atLevel = level;
+                    int v = number(p[(colon + 1)..]);
+                    if (v > best) { best = v; part = p[(colon + 1)..]; }
+                }
+            }
+        return best == int.MinValue ? 0 : best;
+    }
+
+    /// <summary>fork_variant column TrapGuard ("2:2;6:4", DS-06 Dungeon Crasher): the bonus to every saving throw against a trap (the engine adds it) and to armour class against a trap's attack (a trap script that rolls one adds OpenWinter.TrapGuard).</summary>
+    public static int TrapGuard(World w, Creature c) => Tiered(w, c, "TrapGuard", s => int.TryParse(s, out int n) ? n : 0, out _);
+
+    /// <summary>fork_variant column BreakStr ("2:5;6:10", DS-06): the bonus to Strength checks to break doors, walls and the like (a script's break check adds OpenWinter.BreakBonus; the engine has no such check itself).</summary>
+    public static int BreakStr(World w, Creature c) => Tiered(w, c, "BreakStr", s => int.TryParse(s, out int n) ? n : 0, out _);
+
+    /// <summary>
+    /// fork_variant column WallSlam ("2:4d6x2;6:8d6x3", DS-06): a bull rush that wins but is stopped by a wall or something solid does this damage,
+    /// the dice plus the factor times the Strength modifier (when it is positive). Null when no variant gives it.
+    /// </summary>
+    public static (int Dice, int Sides, int Factor)? WallSlam(World w, Creature c)
+    {
+        int score = Tiered(w, c, "WallSlam", s => { var (d, n, f) = ParseSlam(s); return d * n + f * 10; }, out string part);
+        if (part.Length == 0) return null;
+        var (dice, sides, factor) = ParseSlam(part);
+        return dice > 0 ? (dice, sides, factor) : null;
+    }
+
+    static (int Dice, int Sides, int Factor) ParseSlam(string s)
+    {
+        var m = System.Text.RegularExpressions.Regex.Match(s.Trim().ToLowerInvariant(), @"^(\d+)d(\d+)(?:x(\d+))?$");
+        return m.Success ? (int.Parse(m.Groups[1].Value), int.Parse(m.Groups[2].Value), m.Groups[3].Success ? int.Parse(m.Groups[3].Value) : 0) : (0, 0, 0);
+    }
+
+    /// <summary>Creature int: 1 lets it break traps with a melee attack as the variant does (for a script or content without the variant).</summary>
+    public const string TrapBreakLocal = "OW_TRAP_BREAK";
+
+    /// <summary>fork_variant column TrapBreak (1, DS-01 Trap Breaker): the creature may disarm a trap with a melee attack (<see cref="Combat.CombatSystem.BreakTrap"/>).</summary>
+    public static bool TrapBreak(World w, Creature c)
+    {
+        if (c.Locals.Ints.GetValueOrDefault(TrapBreakLocal) != 0 && !w.ClassicRules) return true;
+        var rows = TakenRows(w, c);
+        if (rows.Count == 0) return false;
+        var t = w.Resources.TwoDA(ForkVariants.VariantTable);
+        return rows.Any(r => t.GetInt(r, "TrapBreak", 0) != 0);
+    }
+
     /// <summary>fork_variant column DisarmMagic (1, E28): the variant lets the creature disarm magical traps (traps.2da ForkMagic 1) the way a rogue does.</summary>
     public static bool DisarmMagic(World w, Creature c)
     {

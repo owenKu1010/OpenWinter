@@ -51,14 +51,9 @@ public class ForkBazaarTests
         using var s = new ForkManeuversTests.Scene();
         var source = new MemorySource("bazaar switch");
         source.Set(ResKey.Of(ForkBazaar.Table, ResType.TwoDA), System.Text.Encoding.ASCII.GetBytes(
-            "2DA V2.0
-
-   ResRef Shelf Price Source Rules MinLevel Switch
-" +
-            "0  @pouch SYSTEM 7 Test **** **** ****
-" +
-            "1  @unholy COMPONENT 9 Old **** **** PRC_MATERIAL_COMPONENTS
-"));
+            "2DA V2.0\r\n\r\n   ResRef Shelf Price Source Rules MinLevel Switch\r\n" +
+            "0  @pouch SYSTEM 7 Test **** **** ****\r\n" +
+            "1  @unholy COMPONENT 9 Old **** **** PRC_MATERIAL_COMPONENTS\r\n"));
         s.W.Resources.AddFirst(source); s.W.Resources.ClearCaches();
         Assert.Single(View(s).GetProperty("items").EnumerateArray());
         s.W.Module.Locals.Ints["PRC_MATERIAL_COMPONENTS"] = 1;
@@ -73,12 +68,7 @@ public class ForkBazaarTests
         using var s = new ForkManeuversTests.Scene(false);
         var source = new MemorySource("materialcomp");
         source.Set(ResKey.Of("materialcomp", ResType.TwoDA), System.Text.Encoding.ASCII.GetBytes(
-            "2DA V2.0
-
-   Component1 Component2
-0  mc_x ****
-1  **** ****
-"));
+            "2DA V2.0\r\n\r\n   Component1 Component2\r\n0  mc_x ****\r\n1  **** ****\r\n"));
         s.W.Resources.AddFirst(source); s.W.Resources.ClearCaches();
         Assert.False(OpenWinter.Game.Rules.ForkPreCast.PrcTakesComponents(s.W, 0));      // switch off
         s.W.Module.Locals.Ints[OpenWinter.Game.Rules.ForkPreCast.PrcSwitch] = 1;

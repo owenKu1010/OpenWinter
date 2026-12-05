@@ -231,6 +231,12 @@ public sealed partial class CombatSystem
             for (; pushed < squares && Movement.StepTo(_world, target, way * Square); pushed++)
                 if (follows) Movement.StepTo(_world, c, way * Square);
             TellBoth(c, target, pushed > 0 ? $"Bull rush: pushed back {pushed * 5} feet ({mine} vs. {theirs})." : $"Bull rush: the target has no room to go back ({mine} vs. {theirs}).");
+            if (pushed < squares && Progression.ForkVariantEffects.WallSlam(_world, c) is var (dice, sides, factor))   // DS-06: stopped by a wall, the momentum drives it in
+            {
+                int slam = Dice.Roll(dice, sides) + factor * Math.Max(0, CreatureRules.AbilityModifier(_world, c, NwRules.AbilityStr));
+                HitPoints.Damage(_world, target, c.Id, Math.Max(1, slam), CombatK.DamageBludgeoning);
+                TellBoth(c, target, $"Bull rush: slammed into the wall for {slam} damage.");
+            }
             if (rampaging && pushed > 0 && CanFall(target, c)) KnockProne(c, target);
             return pushed > 0;
         }
