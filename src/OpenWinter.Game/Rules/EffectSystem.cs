@@ -1127,9 +1127,12 @@ public sealed partial class EffectSystem : IWorldSystem
             }
             bool moved = aoe.LastSeen.TryGetValue(o.Id, out var last) && last != o.Position;
             aoe.LastSeen[o.Id] = o.Position;
+            // Request 446: one that walks on clouds is on a cloud or fog, not in it.
+            if (o is Creature walker && o.Id != aoe.AttachedTo && ForkCloudWalk.Treads(_world, aoe, walker, aoe.Contains(o.Position))) continue;
             if (fresh || moved ? aoe.Contains(o.Position) : aoe.Inside.Contains(o.Id)) inside.Add(o.Id);
         }
         foreach (var id in aoe.LastSeen.Keys.Where(id => !present.Contains(id)).ToList()) aoe.LastSeen.Remove(id);
+        ForkCloudWalk.Settle(_world, aoe, present);
         foreach (var id in aoe.Inside.Where(id => !inside.Contains(id)).ToList())
         {
             aoe.Inside.Remove(id);
@@ -1161,6 +1164,7 @@ public sealed partial class EffectSystem : IWorldSystem
     // DestroyObject and expiration both fire exits while the AoE still exists.
     internal void BeforeAreaObjectDestroyed(AreaOfEffect aoe)
     {
+        ForkCloudWalk.ReleaseAll(_world, aoe);
         foreach (var id in aoe.Inside.ToList())
         {
             aoe.Inside.Remove(id);

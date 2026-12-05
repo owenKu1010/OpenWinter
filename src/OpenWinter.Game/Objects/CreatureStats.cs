@@ -68,6 +68,8 @@ public sealed partial class Creature
     public uint Master = GameObject.InvalidId;
     /// <summary>Time is stopped for it (<see cref="Rules.ForkTimeStop"/>).</summary>
     public bool OutOfTime;
+    /// <summary>How many cloud or fog areas of effect it stands in while it walks on clouds (<see cref="Rules.ForkCloudWalk"/>); not saved, found again when the areas are.</summary>
+    internal int CloudsUnder;
     public int AssociateType;
     public bool StealthMode, DetectMode;
     /// <summary>
