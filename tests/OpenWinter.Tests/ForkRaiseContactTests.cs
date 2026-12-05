@@ -65,4 +65,19 @@ public class ForkRaiseContactTests
         Assert.Equal(2, ForkRaiseDead.SpellLoss(s.W, s.Pc, 100));
         Assert.All(cc.Memorized[1], m => Assert.False(m.Ready));
     }
+
+    [DataFact]
+    public void ARaisedCreatureHasAsManyHitPointsAsHitDice()
+    {
+        using var s = new ForkManeuversTests.Scene();
+        s.Pc.MaxHitPoints = 80;
+        s.Pc.CurrentHitPoints = 1;
+        int levels = Math.Max(1, s.Pc.TotalLevel);
+        Assert.Equal(Math.Min(levels, CreatureRules.MaxHitPoints(s.W, s.Pc)), ForkRaiseDead.RaisedHitPoints(s.W, s.Pc));
+        s.Pc.IsDead = true;
+        Assert.Equal(0, ForkRaiseDead.RaisedHitPoints(s.W, s.Pc));
+        s.Pc.IsDead = false;
+        s.Classic();
+        Assert.Equal(-1, ForkRaiseDead.RaisedHitPoints(s.W, s.Pc));
+    }
 }

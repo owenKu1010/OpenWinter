@@ -10,6 +10,21 @@ namespace OpenWinter.Game.Rules;
 /// </summary>
 public static class ForkRaiseDead
 {
+    /// <summary>
+    /// The hit points of a creature brought back by Raise Dead (PHB p.268): as many as it has Hit Dice (its levels after the loss of one),
+    /// at most its maximum, at least 1. Returns what it has now; 0 for a creature that is destroyed or dead. Tabletop rules only (else -1,
+    /// nothing changed).
+    /// </summary>
+    public static int RaisedHitPoints(World w, Creature c)
+    {
+        if (!Combat.ForkClassRules.Pnp(w)) return -1;
+        if (c.IsDestroyed || c.IsDead) return 0;
+        int max = CreatureRules.MaxHitPoints(w, c);
+        c.CurrentHitPoints = Math.Clamp(Math.Max(1, c.TotalLevel), 1, Math.Max(1, max));
+        w.MarkChanged(c);
+        return c.CurrentHitPoints;
+    }
+
     /// <summary>Whole game days since a dead creature died; -1 for one alive or with no time of death.</summary>
     public static int DeadDays(World w, Creature c)
     {

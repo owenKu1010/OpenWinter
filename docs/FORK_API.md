@@ -19,6 +19,8 @@
 
 | ApiLevel | 内容 |
 |---|---|
+| 38 | 需求 167 第 4 项（区域连结，两套规则）：函数 `AreaLink`、`AreaUnlink`。 |
+| 37 | 需求 432 的复活生命值（只 PnP）：函数 `RaisedHitPoints`。 |
 | 36 | 需求 437（只 PnP）：表 `fork_age_scale`（依专长放大年龄表的年数）。 |
 | 35 | 需求 435（奇珍集市）：表 `fork_bazaar`；客户端请求 bazaar，store-open 的 bazaar、shelf、source，rules-info 的 bazaar。 |
 | 34 | 需求 436（狗头人龙行仪式与高等龙行仪式，只 PnP）：PnP 子规则 KoboldRiteFast（第 62 位，预设关）；生物整数 `OW_KOBOLD_RITE`、`OW_KOBOLD_RITE_GREATER`、`OW_KOBOLD_RITE_SPELL`；资料表 `fork_koboldrite`；通知与请求 kobold-rite（见 NOTIFY.md）。ApiLevel 35 起是别的线的 |
@@ -102,6 +104,8 @@
 | `OpenWinter.PaintTerrain` | 区域、画法 | 1 完成；2 不是区域；-1 区域的地砖集读不到；-2 画法读不懂；-3 地砖集接不起来（都没改）。在区域现有地砖显示的格角上再画（同上的命令），重挑地砖、重建行走网格并通知客户端；形状没变的格子保留原地砖。任何区域都能用，不限 `TerrainArea` 建的 |
 | `OpenWinter.AreaGrowth` | 区域、圆心 x、圆心 y（米）、起始半径、每天长几米、长到多大（半径，米）、到顶后每天长几米 | 1；2 不是区域。起始半径 ≤0＝取消。之后 `AreaBounds` 的圆跟日历自己长（创世术：每天 1 尺到 180 尺，再每周 1 尺），长到区域最近的一边就停（区域变量 `OW_GROW_EDGE`＝1），所以不必接第二个区域。ApiLevel 不变，用 `OW_Supports("AreaGrowth")` 查；包装 `OW_AreaGrowth` |
 | `OpenWinter.AreaGrowthExtend` | 区域、加几米 | 1；0 这个区域没有设长大；2 不是区域。把“长到多大”加上这么多（再施放创世术 +180 尺），已长的不变，之后又按每天的速度长。包装 `OW_AreaGrowthExtend` |
+| `OpenWinter.AreaLink` | 区域、它的边（0 北、1 东、2 南、3 西）、另一个区域、它的边、沿边的位移（米） | 区域连结（需求 167 第 4 项）：把两个区域的边接起来，生物走到这条边就从另一区域对应的边走出来，沿边的位置加上位移（北南边看 x，东西边看 y），往里站 1.4 米；换区不算传送。两端都写进区域的局部变量，随区域存档；两边各只能有一条，再连会换掉旧的。1 连上，0 不行（边不在 0–3、同一个区域、区域没有 tag 或 resref），2 不是区域。ow_inc 的 OW_AreaLink |
+| `OpenWinter.AreaUnlink` | 区域、边 | 拆掉那一边的连结（另一端一起）。1 拆了，0 本来没有，2 不是区域。ow_inc 的 OW_AreaUnlink |
 | `OpenWinter.PlaceFamiliar` | 生物、第几个（-1＝选中的）、新熟悉度（-1＝只问） | 熟悉度（0 非常熟悉、1 极有研究、2 偶尔见过、3 见过一次；-1 没有那个地点），再取 1；没有生物＝2。存在地点清单里，旧存档的地点都是 0。包装 `OW_PlaceFamiliar`（需求 117） |
 | `OpenWinter.TeleportRoll` | 熟悉度（0–3 同上，4＝查无此地） | 最后结果（0 目标正确、1 目标误差、2 相似地区）、遇难次数、每个人受的伤害，再取 1。PHB p.292 传送术表（百分骰；查无此地用 1d20+80）；遇难＝每人 1d10 伤害并当作查无此地重掷，引擎掷到不是遇难为止，伤害由脚本扣。经典规则一律 0。包装 `OW_TeleportRoll`，遇难次数与伤害放在模块整数 OW_TELEPORT_MISHAPS、OW_TELEPORT_DAMAGE |
 | `OpenWinter.TeleportOffset` | 行程（英里，浮点） | 误差的位移（米，向量，八个方向随机）、误差百分比（2d10 两颗相乘），再取 1。包装 `OW_TeleportOffset`，百分比放在模块整数 OW_TELEPORT_PERCENT |
@@ -231,6 +235,7 @@
 | `OpenWinter.LoseLevel` | 生物、等级数 | 永久失去等级（需求 432，复活术用）：记进 OW_LOST_LEVELS，OW_RestoreLostLevel 可还回。回失去几级；1 级的生物改失去 2 点体质（永久效果，标签 OW_LEVELLOSS_CON），回 −1 |
 | `OpenWinter.DeadSince` | 生物 | 死了几个整游戏日（死时记的 OW_DIED_AT；活着或没记＝−1） |
 | `OpenWinter.SpellLoss` | 生物、百分率 | 备妥还没用的法术、自发施法者每环剩下的次数，各以这个百分率失去（休息补回）；回失去几个。经典规则回 0 |
+| `OpenWinter.RaisedHitPoints` | 生物 | 复活术的生命值（需求 432，只 PnP）：把活着的生物的生命值设成它的生命骰数（失去一级之后的等级；至少 1，至多上限），回现在的生命值；死着或没有＝0，经典规则＝−1 什么都不动。ow_inc 的 OW_RaisedHitPoints |
 | `OpenWinter.EffectEnergyDice` | 骰数、距离（米） | 下一个能量伤害能力多／少几个伤害骰的效果，再取 1。ow_inc 的 `OW_EffectEnergyDice`（见“能量伤害骰增减”） |
 | `OpenWinter.VersusCreature` | 效果、生物 | 效果改成只对那个生物算，再取 1。ow_inc 的 `OW_VersusCreature`（见“只对某个生物有效的效果”） |
 | `OpenWinter.MarkUnaware` | 效果、要藏起来的生物 | 效果改成身上带着它的生物察觉不到那个生物，再取 1。ow_inc 的 `OW_EffectUnaware`（见“单一观察者察觉不到某生物”） |
@@ -2012,6 +2017,8 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_SMITE_ALIGN` | 生物整数：一次性斩击对哪种阵营（ALIGNMENT_*；0＝不限） |
 | `OW_WARD_SUMMONED` | 生物整数：这个阵营（ALIGNMENT_*）的召唤生物用天生武器碰不到它（防护邪恶第三项，编号 213，见「被攻击前的守护」）；0＝没有 |
 | `OW_CONJURED` | 生物整数：非 0＝它算「召唤来的」，不论是不是谁的召唤伙伴；防护邪恶、魔法圈的接触挡把它当召唤生物（需求 432） |
+| `OW_LINKS` | 区域字符串：区域连结的记录，每条「边,另一区域的 tag,它的边,位移」，分号隔开（需求 167；引擎写，用 OpenWinter.AreaLink 设） |
+| `OW_LINK_AT` | 生物浮点：上一次走过区域连结的游戏时间，两秒内不再换区（引擎写） |
 | `OW_BAZAAR_SHELF` | 物品字符串：奇珍集市里这件的货架代码（引擎在建店时写，需求 435） |
 | `OW_BAZAAR_SOURCE` | 物品字符串：奇珍集市里这件的来源（Source 栏） |
 | `OW_BAZAAR_RULES` | 物品字符串：奇珍集市里这件只在哪套规则上架（PNP 或 CLASSIC；没有＝都上架） |

@@ -222,6 +222,11 @@ public static partial class OpenWinterPlugin
     static void DeadSince(NwnxCall n) =>
         n.Push(n.PopObject<Creature>() is { } c ? Rules.ForkRaiseDead.DeadDays(n.World, c) : -1);
 
+    /// <summary>RaisedHitPoints (push the creature; pops its hit points now: as many as its Hit Dice; 0 dead or none, -1 classic rules). Request 432.</summary>
+    [NwnxFunc("OpenWinter", "RaisedHitPoints")]
+    static void RaisedHitPoints(NwnxCall n) =>
+        n.Push(n.PopObject<Creature>() is { } c ? Rules.ForkRaiseDead.RaisedHitPoints(n.World, c) : 0);
+
     /// <summary>SpellLoss (push the creature, the percent chance each prepared spell or use left is lost; pops how many). Request 432.</summary>
     [NwnxFunc("OpenWinter", "SpellLoss")]
     static void SpellLoss(NwnxCall n)

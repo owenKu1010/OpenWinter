@@ -203,6 +203,10 @@ int OW_MoveAttack(object oAttacker, object oTarget, location lBefore, location l
 // Flyby Attack (request 427): a flying creature with the feat (or local OW_FLYBY) moves, makes one attack at any point of the move, moves
 // on, over its fly speed; the foe keeps its attack of opportunity. 1 queued, 0 classic, -1 no target, -2 can't attack, -3 not flying, -4 no feat.
 int OW_FlybyAttack(object oAttacker, object oTarget, location lBefore, location lAfter);
+// Joins two areas edge to edge (request 167): sides 0 north, 1 east, 2 south, 3 west; a creature walking up to the edge steps out of the other area's
+// edge, at x (or y) + fOffset along it. Both ends are saved with the areas. 1 linked, 0 can't, 2 not an area. OW_AreaUnlink takes it away (1 gone, 0 none).
+int OW_AreaLink(object oArea, int nSide, object oOther, int nOtherSide, float fOffset = 0.0);
+int OW_AreaUnlink(object oArea, int nSide);
 // Contact (request 432, ApiLevel 29): 0 when Protection from Evil (OW_WARD_SUMMONED) or a magic circle / Hallow ward (OW_AddWard, summoned-only)
 // keeps oAttacker's natural weapons and hands off oDefender (a summoned or OW_CONJURED creature of the warded alignment); else 1.
 int OW_CanTouch(object oAttacker, object oDefender);
@@ -212,6 +216,8 @@ int OW_LoseLevel(object oCreature, int nLevels = 1);
 int OW_DeadSince(object oCreature);
 // Each prepared spell still ready, and each use left of a spontaneous caster, is lost with nPercent chance (a rest gives them back). Returns how many.
 int OW_SpellLoss(object oCreature, int nPercent = 50);
+// Raise Dead hit points: sets oCreature's hit points to its Hit Dice (at least 1, at most its maximum) and returns them; 0 dead, -1 classic rules.
+int OW_RaisedHitPoints(object oCreature);
 
 // Throws the melee weapon in oThrower's main hand at oTarget (PHB p.113: 10-foot range increment, five of them, -4 unless
 // the weapon has the local int OW_THROWING 1). It lands by the target unless it has OW_RETURNING 1. Tabletop rules only.
@@ -4173,11 +4179,37 @@ int OW_DeadSince(object oCreature)
     return NWNXPopInt();
 }
 
+int OW_RaisedHitPoints(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "RaisedHitPoints");
+    return NWNXPopInt();
+}
+
 int OW_SpellLoss(object oCreature, int nPercent = 50)
 {
     NWNXPushObject(oCreature);
     NWNXPushInt(nPercent);
     NWNXCall("NWNX_OpenWinter", "SpellLoss");
+    return NWNXPopInt();
+}
+
+int OW_AreaLink(object oArea, int nSide, object oOther, int nOtherSide, float fOffset = 0.0)
+{
+    NWNXPushObject(oArea);
+    NWNXPushInt(nSide);
+    NWNXPushObject(oOther);
+    NWNXPushInt(nOtherSide);
+    NWNXPushFloat(fOffset);
+    NWNXCall("NWNX_OpenWinter", "AreaLink");
+    return NWNXPopInt();
+}
+
+int OW_AreaUnlink(object oArea, int nSide)
+{
+    NWNXPushObject(oArea);
+    NWNXPushInt(nSide);
+    NWNXCall("NWNX_OpenWinter", "AreaUnlink");
     return NWNXPopInt();
 }
 
