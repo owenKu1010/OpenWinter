@@ -7244,3 +7244,9 @@ The rod throbs in your hand, pointing at your enemies.	权杖在你手中跳动�
 Graft Workshop	移植工坊
 Choose a grafter	选择移植师
 {0} is working on your commission	{0} 正在为你制作移植体
+Domain	领域
+The gold-marked slot holds this level's domain spell.	金色标记的法术位里放着本环的领域法术。
+The last slot of this level (gold) is kept for a domain spell; no other spell can take it.	本环最后一个法术位（金色）留给领域法术，其他法术不能放进去。
+That slot is kept for a domain spell.	这个法术位留给领域法术。
+Click to prepare it in the gold domain slot.	点击准备到金色的领域法术位。
+The free slot is a gold domain slot: only a domain spell can go there.	空着的是金色领域法术位：只能放领域法术。

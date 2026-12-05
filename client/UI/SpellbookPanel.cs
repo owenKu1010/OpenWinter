@@ -997,7 +997,7 @@ public partial class SpellbookPanel : UiTheme.Window
         return !personal && (i.TargetType & 2) != 0;
     }
 
-    Control SpellTile(int spell, int classId, int meta, bool ready, string badge, bool castable, Action? onClick = null, string? tooltip = null, bool spontaneous = false)
+    Control SpellTile(int spell, int classId, int meta, bool ready, string badge, bool castable, Action? onClick = null, string? tooltip = null, bool spontaneous = false, bool domain = false)
     {
         var info = _info.GetValueOrDefault(spell);
         // 「快速增益」页里，不能当 buff 用的法术灰掉，也不可拖进清单
@@ -1018,7 +1018,7 @@ public partial class SpellbookPanel : UiTheme.Window
         tile.AddChild(v);
         var iconBox = new Control { CustomMinimumSize = new Vector2(40, 40), SizeFlagsHorizontal = SizeFlags.ShrinkCenter, MouseFilter = MouseFilterEnum.Ignore };
         var frame = new Panel { AnchorRight = 1, AnchorBottom = 1, MouseFilter = MouseFilterEnum.Ignore };
-        frame.AddThemeStyleboxOverride("panel", Styles.Box(new Color(0, 0, 0, 0.5f), 6, meta != 0 ? Palette.Magic : ready ? Palette.LineStrong : Palette.Line, meta != 0 ? 2 : 1, 0));
+        frame.AddThemeStyleboxOverride("panel", Styles.Box(new Color(0, 0, 0, 0.5f), 6, domain ? Palette.Plot : meta != 0 ? Palette.Magic : ready ? Palette.LineStrong : Palette.Line, domain || meta != 0 ? 2 : 1, 0));
         iconBox.AddChild(frame);
         var icon = new TextureRect
         {
@@ -1030,7 +1030,7 @@ public partial class SpellbookPanel : UiTheme.Window
         iconBox.AddChild(icon);
         if (badge.Length > 0)
         {
-            var b = Chip.Create(badge, ready ? Palette.Magic : Palette.TextMuted, solid: ready, fontSize: 10);
+            var b = Chip.Create(badge, domain ? Palette.Plot : ready ? Palette.Magic : Palette.TextMuted, solid: ready, fontSize: 10);
             b.AnchorLeft = b.AnchorRight = 1; b.AnchorTop = b.AnchorBottom = 1;
             b.GrowHorizontal = GrowDirection.Begin; b.GrowVertical = GrowDirection.Begin;
             b.OffsetRight = 4; b.OffsetBottom = 4;
@@ -1316,6 +1316,13 @@ public partial class SpellbookPanel : UiTheme.Window
             int filled = slots.Count(s => I(s, "spell") >= 0);
             bool fiveE = l.TryGetProperty("fiveE", out var fv) && fv.ValueKind == JsonValueKind.True;
             _list.AddChild(LevelHeader(level, filled, slots.Count, fiveE ? UiLanguage.T("Kinds prepared") : UiLanguage.T("Slots filled")));
+            if (l.TryGetProperty("domainKept", out var dk) && dk.ValueKind == JsonValueKind.True)
+            {
+                bool taken = slots.Any(s => s.TryGetProperty("domain", out var d) && d.ValueKind == JsonValueKind.True);
+                var kept = Ui.Text(taken ? UiLanguage.T("The gold-marked slot holds this level's domain spell.") : UiLanguage.T("The last slot of this level (gold) is kept for a domain spell; no other spell can take it."), Ui.TextStyle.Caption, Palette.Plot);
+                kept.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+                _list.AddChild(kept);
+            }
             var slotRow = new HFlowContainer();
             slotRow.AddThemeConstantOverride("h_separation", 6);
             slotRow.AddThemeConstantOverride("v_separation", 6);
@@ -1340,13 +1347,22 @@ public partial class SpellbookPanel : UiTheme.Window
             flow.AddThemeConstantOverride("h_separation", 8);
             flow.AddThemeConstantOverride("v_separation", 8);
             _list.AddChild(flow);
-            int free = slots.Where(s => I(s, "spell") < 0).Select(s => I(s, "index")).DefaultIfEmpty(-1).First();
+            // The domain slots (gold) take only the level's domain spells; the other spells take the plain slots.
+            var keptSpells = l.TryGetProperty("keptSpells", out var ks) && ks.ValueKind == JsonValueKind.Array ? ks.EnumerateArray().Select(x => x.GetInt32()).ToHashSet() : new HashSet<int>();
+            bool IsDomain(JsonElement s) => s.TryGetProperty("domain", out var d) && d.ValueKind == JsonValueKind.True;
+            var freeSlots = slots.Where(s => I(s, "spell") < 0).ToList();
+            int freeDomain = freeSlots.Where(IsDomain).Select(s => I(s, "index")).DefaultIfEmpty(-1).First();
+            int freePlain = freeSlots.Where(s => !IsDomain(s)).Select(s => I(s, "index")).DefaultIfEmpty(-1).First();
             foreach (var sp in available.Where(x => !HiddenSpells.LeftOut(HiddenSpells.Spell, x)).OrderBy(sp => _info.GetValueOrDefault(sp)?.Name))
             {
-                int spell = sp, lvl = level, slot = free;
-                flow.AddChild(SpellTile(sp, classId, _meta, ready: free >= 0, badge: "", castable: false,
+                bool isKept = keptSpells.Contains(sp);
+                // a domain spell prefers a free domain slot and may use a plain one; any other spell never takes a domain slot
+                int spell = sp, lvl = level, slot = isKept ? (freeDomain >= 0 ? freeDomain : freePlain) : freePlain;
+                flow.AddChild(SpellTile(sp, classId, _meta, ready: slot >= 0, badge: isKept ? UiLanguage.T("Domain") : "", castable: false,
                     onClick: () => { if (slot >= 0) Memorize(classId, lvl, slot, spell, _meta); },
-                    tooltip: free >= 0 ? "Click to prepare it in the next free slot." : "Every slot of this level is full: click a prepared slot to empty it."));
+                    tooltip: slot >= 0 ? (isKept && slot == freeDomain ? "Click to prepare it in the gold domain slot." : "Click to prepare it in the next free slot.")
+                        : freeDomain >= 0 ? "The free slot is a gold domain slot: only a domain spell can go there." : "Every slot of this level is full: click a prepared slot to empty it.",
+                    domain: isKept));
             }
         }
     }
@@ -1378,7 +1394,8 @@ public partial class SpellbookPanel : UiTheme.Window
         var info = spell >= 0 ? _info.GetValueOrDefault(spell) : null;
         var b = new TipButton { CustomMinimumSize = new Vector2(52, 52), FocusMode = FocusModeEnum.None, MouseDefaultCursorShape = CursorShape.PointingHand };
         var border = domain ? Palette.Plot : meta != 0 ? Palette.Magic : spell >= 0 ? Palette.LineStrong : Palette.Line;
-        var normal = Styles.Box(spell >= 0 ? new Color(0, 0, 0, 0.5f) : new Color(1, 1, 1, 0.03f), 6, border, 1, 3);
+        // A domain slot is gold-edged, gold-tinted and carries a corner mark, so it cannot be mistaken for a plain slot.
+        var normal = Styles.Box(domain ? Palette.Plot with { A = 0.18f } : spell >= 0 ? new Color(0, 0, 0, 0.5f) : new Color(1, 1, 1, 0.03f), 6, border, domain ? 2 : 1, 3);
         b.AddThemeStyleboxOverride("normal", normal);
         b.AddThemeStyleboxOverride("hover", Styles.Box(Palette.Bg3, 6, Palette.Accent, 1, 3));
         b.AddThemeStyleboxOverride("pressed", Styles.Box(Palette.Bg3, 6, Palette.Accent, 1, 3));
@@ -1411,6 +1428,12 @@ public partial class SpellbookPanel : UiTheme.Window
             plus.AnchorRight = plus.AnchorBottom = 1;
             b.AddChild(plus);
             b.TooltipText = domain ? UiLanguage.T("Empty domain slot: prepare a domain spell") : UiLanguage.F("Empty level-{0} slot: click a spell below to prepare it", LevelName(level));
+        }
+        if (domain)
+        {
+            var tag = Ui.Text(UiLanguage.T("Domain"), Ui.TextStyle.Caption, Palette.Plot, 10);
+            tag.OffsetLeft = 4; tag.OffsetTop = 1; tag.MouseFilter = MouseFilterEnum.Ignore;
+            b.AddChild(tag);
         }
         return b;
     }
