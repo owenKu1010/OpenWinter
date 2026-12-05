@@ -1423,6 +1423,20 @@ public class ForkCombatApiTests
     }
 
     [DataFact]
+    public void AHenchmanFeatOrderGoesOnlyToThePlayersOwnAssociate()
+    {
+        using var s = new Scene();
+        var hench = s.Spawn(1f, 0);
+        var other = s.Spawn(-1f, 0);
+        hench.Master = s.Pc.Id; hench.AssociateType = 2;
+        var answers = new List<int>();
+        void Ask(Creature who) => OpenWinter.Game.Requests.ClientRequests.Handle(s.W, s.Pc, "hench-feat", System.Text.Json.JsonSerializer.Serialize(new { target = who.Id, feat = 99999, @object = s.Pc.Id }));
+        Ask(other);
+        Ask(hench);                                                                    // a feat it doesn't own: asked, then refused by the feat rules; nothing throws
+        Assert.Empty(other.Actions.ToList());
+    }
+
+    [DataFact]
     public void TheMountRequestsPutTheCharacterOnAMountAndTakeItOff()
     {
         using var s = new Scene();

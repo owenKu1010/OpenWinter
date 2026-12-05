@@ -274,6 +274,30 @@ public static class AbilityRequests
         w.System<AbilitiesFeed>().Soon(pc);
     }
 
+    /// <summary>
+    /// "hench-feat" { target (the player's own associate), feat, sub, object or pos }: the associate uses one of its own feats as
+    /// "use-feat" does for the player (request 459 batch 3). Answers "hench-do" { target, action "feat", object, result }: 1 asked
+    /// (the feat itself may still be refused: no uses left, not a feat of the associate), 0 not the player's own or it can't act now.
+    /// </summary>
+    [ClientRequest("hench-feat")]
+    static void HenchFeat(Request r)
+    {
+        var w = r.World;
+        var who = r.Obj<Creature>("target");
+        bool ok = who != null && who.Master == r.Player.Id && who.AssociateType != 0 && !who.IsDestroyed && who.Area != null && !who.IsDead && who.Commandable;
+        if (ok) UseFeat(new Request { World = w, Player = who!, Kind = "use-feat", Data = AsUseFeat(r.Data) });
+        if (who != null) w.Output?.Notify("hench-do", who, new { target = who.Id, action = "feat", @object = r.Id("object"), result = ok ? 1 : 0 }, r.Player);
+    }
+
+    /// <summary>The "hench-feat" data as "use-feat" reads it: its "object" is the feat's target.</summary>
+    static System.Text.Json.JsonElement AsUseFeat(System.Text.Json.JsonElement data)
+    {
+        var map = new Dictionary<string, System.Text.Json.JsonElement>();
+        foreach (var p in data.EnumerateObject()) if (p.Name != "target" && p.Name != "object") map[p.Name] = p.Value;
+        if (data.TryGetProperty("object", out var o)) map["target"] = o;
+        return System.Text.Json.JsonSerializer.SerializeToElement(map);
+    }
+
     /// <summary>Use a skill: {skill, sub (disable trap: 100 flag, 101 recover, 102 examine), target, item (healer's kit, tools, trap kit)}.</summary>
     [ClientRequest("use-skill")]
     static void UseSkill(Request r)
