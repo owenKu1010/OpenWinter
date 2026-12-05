@@ -21,6 +21,7 @@
 |---|---|
 | 92 | 需求 466 撤回：Family 与它的三处用法已还原（域法术只给单一法术，不连整组；防护阵营是 G11 资料问题）。另有：需求 456 第 27 项：OW_CastAs 多两个参数——豁免难度、效果持续秒数上限（旧写法不变）。第 24、28 项：掘地结束被推出地面可按距离受伤（变量 OW_BURROW_CRUSH）；脚本函数 OW_EffectSaveDC(效果) 读造出效果的施法的豁免难度（NWNX OpenWinter.EffectSaveDC）。 |
 | 91 | （已在 92 撤回：域法术整组学会不符原书，防护陣營是 G11 资料问题。）需求 466：域法术若是主法术（spells.2da `Master`）或是主法术的子法术，整组子法术一起算——自动学会、法术书的域法术位、建角法术页、先决里的「已有法术」、能不能施放都一样（例：防护邪恶 138 带防护善 136、混乱 139、秩序 140；主法术 321）。资料不用改。 |
+| 98 | 需求 468（冒险者手册里的移植师）：请求 `graft-shops`（回通知 `graft-shops` {shops:[{shop, name, kinds, count, job:{graft, removal, hoursLeft, hoursAll, working}或 null}]}）、`graft-shop-open` {shop, bearer}（结束 prc_switchesc 对话，通知 `graft-shop-panel` {grafter, bearer, shop}，之后照 465 的请求用这个 grafter）；每个玩家每个 Shop 一个虚拟移植师（不在区域里），名字取 `fork_graftshop` 新栏 Name；各玩家各自一件委托、互不占用；虚拟移植师的活只要求委托对象还活着、不在战斗、没离开开工的区域；委托写进玩家字串、读档后重建；`rules-info` 多 `graftShops`（有 fork_graftshop 表为真）。 |
 | 96 | 需求 397：侦测敌人权杖（`fork_rod` 行 37）：使用后通知 `rod-detect` {count, nearest, list:[{id, bearing 正北顺时针度数, distance 米}]}，60 尺内对持有者有敌意的生物，近者先；一次使用看一次（书上的十分钟没做）。 |
 | 95 | 需求 456 第 48 项：`fork_grafttype` 选填栏 KnowFeat（有该专长＝会做这类移植体，不看种族）。 |
 | 94 | 需求 440 补：`fork_immune_fx` 新 Kind PARALYZE（Rounds 轮或 Dice，不豁免；绞杀魔像对魔绳术）。 |
@@ -1941,7 +1942,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 
 ## 变量：公开
 
-`OW_PROMPT_TEXT`（玩家字串：最近一次 PromptText 的答案） `OW_PICKED`（玩家字串：挑中的蓝图 resref） `OW_PICKED_APPEARANCE`（玩家整数：挑中的外观行，-1 没挑） `OW_PROMPT_OK`（玩家整数：1 答了、0 取消） `OW_SPELL_IMMUNE_DESC`（生物字串，配合 OW_SPELL_IMMUNE：描述符名逗号分隔，这些描述符的法术不被免疫挡掉，如 OW_SPELL_IMMUNE_EXC 按编号；需求 440） `OW_GRAFT_SHOP`（移植师字串：fork_graftshop 的 Shop 名，限定它做哪些；没设＝会的类别全做；需求 465） `OW_GRAFT_JOB_FREE` `OW_GRAFT_JOB_PAID` `OW_GRAFT_JOB_TOTAL` `OW_GRAFT_JOB_PAYER`（移植师身上：这件是雇来做的、收的价、总小时、付钱的人；做完或取消即清；需求 465） `OW_GRAFT_COMMISSION`（身体上：正在为它做移植体的移植师，状态行用） `OW_ROD_ARMED`（物品整数：毒蛇权杖的蛇出现到几秒为止） `OW_ROD_NEXT`（物品整数：毒蛇权杖下次能用的世界日）
+`OW_PROMPT_TEXT`（玩家字串：最近一次 PromptText 的答案） `OW_PICKED`（玩家字串：挑中的蓝图 resref） `OW_PICKED_APPEARANCE`（玩家整数：挑中的外观行，-1 没挑） `OW_PROMPT_OK`（玩家整数：1 答了、0 取消） `OW_SPELL_IMMUNE_DESC`（生物字串，配合 OW_SPELL_IMMUNE：描述符名逗号分隔，这些描述符的法术不被免疫挡掉，如 OW_SPELL_IMMUNE_EXC 按编号；需求 440） `OW_GRAFT_SHOP`（移植师字串：fork_graftshop 的 Shop 名，限定它做哪些；没设＝会的类别全做；需求 465） `OW_GRAFT_JOB_FREE` `OW_GRAFT_JOB_PAID` `OW_GRAFT_JOB_TOTAL` `OW_GRAFT_JOB_PAYER`（移植师身上：这件是雇来做的、收的价、总小时、付钱的人；做完或取消即清；需求 465） `OW_GRAFT_COMMISSION`（身体上：正在为它做移植体的移植师，状态行用） `OW_GRAFT_VIRTUAL` `OW_GRAFT_VAREA`（冒险者手册的虚拟移植师：标记、开工所在区域；需求 468） `OW_GRAFT_WS_`（玩家字串，后接 Shop 名：该移植师的委托，读档后重建；需求 468） `OW_ROD_ARMED`（物品整数：毒蛇权杖的蛇出现到几秒为止） `OW_ROD_NEXT`（物品整数：毒蛇权杖下次能用的世界日）
 
 没写位置的是生物变量；没写类型的是整数。`OW_RULES_CLASSIC` 为 1 时多数不生效。
 
@@ -2917,7 +2918,7 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 | `fork_pickcreature` | Resref Name HD Appearance | 让玩家挑一个生物用的名单（需求 462，PickCreature 默认表；HD 或 MaxHD 是生命骰上限，Appearance 外观行） |
 | `fork_plantforms` | Appearance Name MaxHD | 活化植物等变成的较小植物形态（需求 455，美术线填模型清单）：Appearance＝appearance.2da 行，Name＝名字，MaxHD＝这个形态最多容许的生命骰（0＝不限）。OpenWinter.Shapechange 的「只限植物」要求外观在这张表里 |
 | `fork_immune_fx` | Spell Kind Dice Type Rounds Descriptor | 对有 OW_SPELL_IMMUNE 的生物（魔像）这个法术不是被挡掉而是别的作用（需求 438 卷匣魔像）：Kind＝DAMAGE（Dice 如 2d6、Type 伤害类型名，不豁免：抹消术接触攻击伤害卷匣魔像）、INVISIBLE（Rounds 轮：秘密文页让它隐形如隐身术）、HEAL（Dice 空或 FULL＝全满，LEVEL＝每法术等级 1 点：阴影法术治疗影钢魔像，或骰子／数字：化石为泥治好泥土魔像）、PARALYZE（Rounds 轮，不豁免：绳索戏法麻痹绞杀魔像 1 轮）、HASTE（Dice 是轮数如 2d4：光亮效果加速影钢魔像，需求 440）、SLOW（Dice 是轮数如 2d6：化泥为石、中和毒性迟缓魔像，不豁免）。Descriptor 有填（描述符名，逗号分隔任一）＝不按 Spell 编号而是按法术的描述符匹配（需求 440 影钢魔像：Light→HASTE 2d4，Shadow→HEAL LEVEL）。法术行要 P 先有（spells.2da 现在没有抹消术、秘密文页）|
-| `fork_graftshop` | Shop Graft PriceMult RemovePrice | 移植师的可做清单（需求 465）：移植师的字串 `OW_GRAFT_SHOP` 指到 Shop 名；Graft 是 fork_graft 的 Label，或 `TYPE:` 加 fork_grafttype 的 Label（整类）；PriceMult 售价倍数（空＝1）；RemovePrice 拆除收的金币（空＝免费）。移植师还要会那一类（`OW_GRAFT_KNOW_<Label>`）。没这个表或没设 Shop＝会的类别全做、市价 |
+| `fork_graftshop` | Shop Graft PriceMult RemovePrice（选填 Name） | 移植师的可做清单（需求 465）：移植师的字串 `OW_GRAFT_SHOP` 指到 Shop 名；Graft 是 fork_graft 的 Label，或 `TYPE:` 加 fork_grafttype 的 Label（整类）；PriceMult 售价倍数（空＝1）；RemovePrice 拆除收的金币（空＝免费）。移植师还要会那一类（`OW_GRAFT_KNOW_<Label>`）。Name 是冒险者手册里该移植师的名字（需求 468，同一 Shop 取第一个非空的；没填用 Shop 名）。没这个表或没设 Shop＝会的类别全做、市价 |
 | `fork_spelldesc` | Spell Descriptor | 法术的描述符补充（需求 440）：prc_spells.2da 的 Descriptor 位有的（Acid Air Chaotic Cold Darkness Death Earth Electricity Evil Fear Fire Force Good LanguageDependent Lawful Light MindAffecting Sonic Water）照读，没有的（Shadow、Negative 等）在这里列：Spell 是 spells.2da 行号，Descriptor 是名字，逗号分隔。缺列＝没有补充。给 `fork_immune_fx` 的 Descriptor 列和 `OW_SPELL_IMMUNE_DESC` 判断用，P 填资料。 |
 | `fork_inc_act` | Feat Kind Class Ability Rounds Min | 魂裔牧师那三种能耗每日次数的东西（需求 428，只 PnP，要开魂能）：Feat＝耗次数的专长（次数在 feat.2da）；Kind＝CHANNEL（引导魂能，自由动作，一轮一次：得 Ability 调整值和 Class 等级÷2 中小的那个〔至少 1〕点临时魂能素，一轮）、TOUCH（魂触武器，移动动作：武器算作自己的阵营，投到容器「SOULTOUCH」里的魂能素是对反阵营的额外伤害，中立不能；Rounds 空＝3＋Class 等级÷2 轮，或写数字）、SHARE（分配魂能，标准动作：牺牲一个 Min 环以上的法术位，自己和 30 尺内友军得环数点魂能素到自己下回合结束；没魂能池的转成每点 1 生命治疗）。Class 空＝总等级 |
 | `fork_energyheal` | Feat Type Mult | 能量治疗（需求 380 E63）：有 Feat 的生物受到 Type（DAMAGE_TYPE_* 号，多种能量用总和）的伤害时，过了免疫、抗力之后的伤害不扣血，改治疗 伤害×Mult（Mult 空＝1，小数舍去）。武器命中不算；经典规则无效。能量牆本身是法术资料（vfx_persistent 的区域效果加脚本），这里只管被该能量打到时治疗 |

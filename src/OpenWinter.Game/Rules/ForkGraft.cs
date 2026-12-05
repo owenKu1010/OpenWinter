@@ -442,10 +442,10 @@ public static class ForkGraft
 
     /// <summary>A kind with Lab 1 is worked on only in a quiet, fitted place: an area with the int local OW_GRAFT_LAB.</summary>
     public static bool Place(World w, Creature maker, int graft) =>
-        !KindFlag(w, graft, "Lab") || w.Whereabouts(maker).Area is { } area && area.Locals.Ints.GetValueOrDefault(LabLocal) != 0;
+        ForkGraftWorkshop.IsVirtual(maker) || !KindFlag(w, graft, "Lab") || w.Whereabouts(maker).Area is { } area && area.Locals.Ints.GetValueOrDefault(LabLocal) != 0;
 
     public static bool Near(World w, Creature a, Creature b) =>
-        a == b || w.Whereabouts(a).Area is { } area && area == w.Whereabouts(b).Area && System.Numerics.Vector3.Distance(a.Position, b.Position) <= ReachMetres + 0.5f;
+        ForkGraftWorkshop.IsVirtual(a) ? ForkGraftWorkshop.Present(w, a, b) : a == b || w.Whereabouts(a).Area is { } area && area == w.Whereabouts(b).Area && System.Numerics.Vector3.Distance(a.Position, b.Position) <= ReachMetres + 0.5f;
 
     /// <summary>Starts the work: pays the gold and the XP and sits down to it. <see cref="Ok"/>, or <see cref="Refusal"/>'s code.</summary>
     public static int Begin(World w, Creature maker, Creature bearer, int graft)
@@ -544,6 +544,7 @@ public static class ForkGraft
         if (spells)
             foreach (int spell in Spells(w, job.Graft))
                 if (Ready(w, maker, spell) is { } slot) OpenWinter.Game.Spells.SpellSlots.Spend(w, maker, slot);
+        if (ForkGraftWorkshop.IsVirtual(maker)) ForkGraftWorkshop.Begin(w, maker);
         int hours = Sitting(w, maker);
         maker.Locals.Strings[JobDueLocal] = (w.Clock.TotalMs + hours * w.Clock.HourMs).ToString();
         if (hours >= SittingHours) maker.Locals.Strings[JobNextLocal] = (w.Clock.TotalMs + 24 * w.Clock.HourMs).ToString();

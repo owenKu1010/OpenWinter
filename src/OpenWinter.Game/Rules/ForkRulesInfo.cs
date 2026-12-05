@@ -43,6 +43,7 @@ public sealed class ForkRulesInfo : IWorldSystem
         {
             classic = !Combat.ForkClassRules.Pnp(w),
             bazaar = Inventory.ForkBazaar.Available(w),
+            graftShops = ForkGraftWorkshop.Available(w),
             matmode = ForkMaterials.Mode(w),
             canSetMatmode = ForkMaterials.CanSet(w, c),
             systems,

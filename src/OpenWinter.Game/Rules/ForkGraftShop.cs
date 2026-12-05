@@ -30,7 +30,7 @@ public static class ForkGraftShop
     internal static void Forget(Creature maker)
     {
         if (maker.Locals.Objects.TryGetValue(PayerLocal, out _)) maker.Locals.Objects.Remove(PayerLocal);
-        maker.Locals.Ints.Remove(FreeLocal); maker.Locals.Ints.Remove(PaidLocal); maker.Locals.Ints.Remove(TotalLocal);
+        maker.Locals.Ints.Remove(FreeLocal); maker.Locals.Ints.Remove(PaidLocal); maker.Locals.Ints.Remove(TotalLocal); maker.Locals.Ints.Remove(ForkGraftWorkshop.AreaLocal);
     }
 
     /// <summary>Whether the graft is on offer from the grafter, its price multiplier and what taking one out costs (the first row of the shop that names it).</summary>
@@ -38,7 +38,7 @@ public static class ForkGraftShop
     {
         if (!ForkGraft.Valid(w, graft)) return (false, 1, 0);
         int kind = ForkGraft.Kind(w, graft);
-        if (kind < 0 || ForkGraft.Knows(w, grafter, kind) <= 0) return (false, 1, 0);
+        if (kind < 0 || ForkGraft.Knows(w, grafter, kind) <= 0 && !ForkGraftWorkshop.IsVirtual(grafter)) return (false, 1, 0);
         string shop = grafter.Locals.Strings.GetValueOrDefault(ShopLocal) ?? "";
         var t = w.Resources.TwoDA(Table);
         bool any = false;
