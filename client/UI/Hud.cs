@@ -51,6 +51,7 @@ public partial class Hud : CanvasLayer
     const float RowStep = 66;
     int _extraRows;
     Label _area = null!, _clock = null!, _fps = null!;
+    HBoxContainer _clockRow = null!;
     TextureRect _dayIcon = null!;
     public static bool ShowFps;
 
@@ -124,6 +125,9 @@ public partial class Hud : CanvasLayer
         _clock = Ui.Text("", Ui.TextStyle.Caption, Palette.TextSecondary, 12);
         clockRow.AddChild(_clock);
         clockRow.AddChild(new MoonDial { Session = Session });
+        // CCOH's clock, our way (設計-C-CCOH原生化 #15): hovering the game time shows the computer's own time.
+        clockRow.MouseFilter = Control.MouseFilterEnum.Pass;
+        _clockRow = clockRow;
         _fps = Ui.Text("", Ui.TextStyle.Caption, Palette.TextMuted, 11);
         _fps.HorizontalAlignment = HorizontalAlignment.Right;
         TopRight.AddChild(_fps);
@@ -292,6 +296,7 @@ public partial class Hud : CanvasLayer
         {
             int minutes = (int)area.ClockMinutes;
             _clock.Text = $"{minutes / 60:00}:{minutes % 60:00}";
+            _clockRow.TooltipText = UiLanguage.F("Game time {0}\nYour time {1}", _clock.Text, DateTime.Now.ToString("HH:mm"));
             bool day = minutes >= 6 * 60 && minutes < 18 * 60;
             _dayIcon.Texture = Icons.Get(day ? "sun" : "moon", 32);
             _dayIcon.SelfModulate = day ? Palette.AccentBright : Palette.Info;

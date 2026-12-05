@@ -441,6 +441,14 @@ public partial class Main : Node3D
         hud.AddChild(enchant);
         hud.OpenCraft = enchant.Open;
         enchant.VisibilityChanged += () => { if (enchant.Visible) dialog.LeaveFor(); };
+        // CCOH's own version (設計-C-CCOH原生化.md batch 1): not on the HUD until the server's look-* requests exist (request 459).
+        var look = new LookWindow { Session = _session };
+        hud.AddChild(look);
+        look.VisibilityChanged += () => { if (look.Visible) dialog.LeaveFor(); };
+        var mounts = new MountWindow { Session = _session };   // CCOH batch 3 (request 459, J3); not on the HUD yet
+        hud.AddChild(mounts);
+        mounts.VisibilityChanged += () => { if (mounts.Visible) dialog.LeaveFor(); };
+        hud.AddChild(new PromptWindow { Session = _session });   // request 462: a script asks for a line or a creature
         hud.QuickbarSlot2.AddChild(new ActionBar { Session = _session, Casting = Casting, Main = ActionBar, RowPage = 1 });
         hud.QuickbarSlot3.AddChild(new ActionBar { Session = _session, Casting = Casting, Main = ActionBar, RowPage = 2 });
         Spellbook.AddToQuickbar = ActionBar.Add;

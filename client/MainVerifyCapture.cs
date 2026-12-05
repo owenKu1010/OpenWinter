@@ -288,6 +288,10 @@ public partial class Main
         if (_args.ContainsKey("verify-switches")) await VerifySwitchPages(dir);
         if (_args.ContainsKey("verify-components")) await VerifyComponentCard(dir);
         if (_args.ContainsKey("verify-craft")) await VerifyCraft(dir);
+        if (_args.ContainsKey("verify-look")) await VerifyLook(dir);
+        if (_args.ContainsKey("verify-mount")) await VerifyMount(dir);
+        if (_args.ContainsKey("verify-prompt")) await VerifyPrompt(dir);
+        if (_args.ContainsKey("verify-psi-amount")) await VerifyPsiAmount(dir);
         if (_args.ContainsKey("verify-417")) await VerifySpells417(dir);
         if (_args.ContainsKey("verify-zones")) await VerifyZones(dir);
         if (_args.ContainsKey("verify-bazaar")) await VerifyBazaar(dir);
