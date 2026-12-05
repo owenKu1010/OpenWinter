@@ -7063,3 +7063,5 @@ Verbal component	言语成分
 Somatic component	姿势成分
 Remind me again	重新开启缺材料提醒
 Show the missing-components card again when a spell is held back for want of its components.	法术因缺材料施放失败时，再次显示提醒小窗。
+vs {0}	对{0}
+Some targets	部分目标
