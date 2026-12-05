@@ -200,6 +200,65 @@ public static partial class OpenWinterPlugin
             : CombatSystem.MoveAttackNoTarget);
     }
 
+    /// <summary>CanTouch (push the attacker, the defender; pops 0 when Protection from Evil or a magic circle/Hallow keeps the attacker's natural weapons and hands off the defender, else 1). Request 432.</summary>
+    [NwnxFunc("OpenWinter", "CanTouch")]
+    static void CanTouch(NwnxCall n)
+    {
+        var defender = n.PopObject<Creature>();
+        var attacker = n.PopObject<Creature>();
+        n.Push(attacker != null && defender != null && n.World.System<CombatSystem>().ContactBarred(attacker, defender) ? 0 : 1);
+    }
+
+    /// <summary>LoseLevel (push the creature, the levels; pops the levels lost for good, -1 when a 1st-level creature lost 2 Constitution instead). Request 432.</summary>
+    [NwnxFunc("OpenWinter", "LoseLevel")]
+    static void LoseLevel(NwnxCall n)
+    {
+        int levels = n.PopInt();
+        n.Push(n.PopObject<Creature>() is { } c ? n.World.System<ForkNegativeLevelSystem>().LoseLevels(c, levels) : 0);
+    }
+
+    /// <summary>DeadSince (push the creature; pops the whole game days since it died, -1 alive). Request 432.</summary>
+    [NwnxFunc("OpenWinter", "DeadSince")]
+    static void DeadSince(NwnxCall n) =>
+        n.Push(n.PopObject<Creature>() is { } c ? Rules.ForkRaiseDead.DeadDays(n.World, c) : -1);
+
+    /// <summary>RaisedHitPoints (push the creature; pops its hit points now: as many as its Hit Dice; 0 dead or none, -1 classic rules). Request 432.</summary>
+    [NwnxFunc("OpenWinter", "RaisedHitPoints")]
+    static void RaisedHitPoints(NwnxCall n) =>
+        n.Push(n.PopObject<Creature>() is { } c ? Rules.ForkRaiseDead.RaisedHitPoints(n.World, c) : 0);
+
+    /// <summary>GuardianShield (push the shield guardian, 1 on or 0 off; pops 1 done, 0 can't: no wearer, too far, not a guardian, -1 classic rules). Request 431.</summary>
+    [NwnxFunc("OpenWinter", "GuardianShield")]
+    static void GuardianShield(NwnxCall n)
+    {
+        bool on = n.PopInt() != 0;
+        n.Push(n.PopObject<Creature>() is { } c ? ForkShieldGuardian.Shield(n.World, c, on) : 0);
+    }
+
+    /// <summary>GuardianStore (push the guardian, the spell, the caster level, the save DC; pops 1 stored, 0 it holds one or the spell is above 4th level, -1 classic, -2 not a guardian). Request 431.</summary>
+    [NwnxFunc("OpenWinter", "GuardianStore")]
+    static void GuardianStore(NwnxCall n)
+    {
+        int dc = n.PopInt(), level = n.PopInt(), spell = n.PopInt();
+        n.Push(n.PopObject<Creature>() is { } c ? ForkShieldGuardian.Store(n.World, c, spell, level, dc) : -2);
+    }
+
+    /// <summary>GuardianRelease (push the guardian, the target; pops 1 cast, 0 it holds none, -1 classic, -2 not a guardian). Request 431.</summary>
+    [NwnxFunc("OpenWinter", "GuardianRelease")]
+    static void GuardianRelease(NwnxCall n)
+    {
+        var target = n.PopObject<GameObject>();
+        n.Push(n.PopObject<Creature>() is { } c ? ForkShieldGuardian.Release(n.World, c, target) : -2);
+    }
+
+    /// <summary>SpellLoss (push the creature, the percent chance each prepared spell or use left is lost; pops how many). Request 432.</summary>
+    [NwnxFunc("OpenWinter", "SpellLoss")]
+    static void SpellLoss(NwnxCall n)
+    {
+        int percent = n.PopInt();
+        n.Push(n.PopObject<Creature>() is { } c ? Rules.ForkRaiseDead.SpellLoss(n.World, c, percent) : 0);
+    }
+
     /// <summary>SpendAction (push the creature, the TurnEconomy cost 1-6; pops 1 spent, 0 not there).</summary>
     [NwnxFunc("OpenWinter", "SpendAction")]
     static void SpendAction(NwnxCall n)

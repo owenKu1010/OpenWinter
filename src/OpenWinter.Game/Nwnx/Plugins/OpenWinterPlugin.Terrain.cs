@@ -54,6 +54,26 @@ public static partial class OpenWinterPlugin
         n.Push(n.PopObject<Area>() is not { } area ? 2 : AreaGrowth.Extend(n.World, area, metres) ? 1 : 0);
     }
 
+    /// <summary>AreaLink (push the area, its side 0 north 1 east 2 south 3 west, the other area, its side, the offset in metres along the edge; pops 1 linked, 0 can't, 2 not an area). Request 167.</summary>
+    [NwnxFunc("OpenWinter", "AreaLink")]
+    static void AreaLinkCall(NwnxCall n)
+    {
+        float offset = n.PopFloat();
+        int sideB = n.PopInt();
+        var b = n.PopObject<Area>();
+        int sideA = n.PopInt();
+        var a = n.PopObject<Area>();
+        n.Push(a == null || b == null ? 2 : AreaLinks.Link(a, sideA, b, sideB, offset) ? 1 : 0);
+    }
+
+    /// <summary>AreaUnlink (push the area, the side; pops 1 the link (and its other end) is gone, 0 there was none, 2 not an area). Request 167.</summary>
+    [NwnxFunc("OpenWinter", "AreaUnlink")]
+    static void AreaUnlinkCall(NwnxCall n)
+    {
+        int side = n.PopInt();
+        n.Push(n.PopObject<Area>() is not { } area ? 2 : AreaLinks.Unlink(area, side, n.World) ? 1 : 0);
+    }
+
     /// <summary>AreaBounds (push the area, the centre's x and y in metres, the radius; a radius of 0 or less removes it; pops 1, or 2 not an area).</summary>
     [NwnxFunc("OpenWinter", "AreaBounds")]
     static void AreaBoundsSet(NwnxCall n)

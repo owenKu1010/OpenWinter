@@ -227,6 +227,7 @@ public partial class StorePanel : UiTheme.Window
             {
                 using var doc = JsonDocument.Parse(m.Json);
                 var d = doc.RootElement;
+                if (d.TryGetProperty("bazaar", out var bz) && bz.ValueKind == JsonValueKind.True) break;   // the Curio Bazaar has its own window
                 TitleLabel.Text = d.TryGetProperty("name", out var n) && n.GetString() is { Length: > 0 } name ? NwnText.Strip(name) : "Store";
                 _store = d.TryGetProperty("store", out var sid) ? sid.GetUInt32() : m.Subject;
                 _stock = d.GetProperty("items").EnumerateArray().Select(e => ItemEntry.From(e)).ToList();

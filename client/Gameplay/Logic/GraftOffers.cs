@@ -18,7 +18,7 @@ public sealed record GraftOffers(uint Bearer, long Gold, int Pool, bool Fast, in
     }
 
     /// <summary>One graft the body wears; <see cref="WitherLeft"/> is the hours until it drops off (0: it stays).</summary>
-    public sealed record Worn(int Graft, string Label, string Name, string Slot, int HitPoints, int WitherLeft);
+    public sealed record Worn(int Graft, string Label, string Name, string Slot, int HitPoints, int WitherLeft, string Kind = "");
 
     public const int Ok = 1;
     public static readonly GraftOffers Empty = new(0, 0, 0, false, -1, false, [], []);
@@ -34,7 +34,7 @@ public sealed record GraftOffers(uint Bearer, long Gold, int Pool, bool Fast, in
         var worn = new List<Worn>();
         if (d.TryGetProperty("worn", out var ws) && ws.ValueKind == JsonValueKind.Array)
             foreach (var w in ws.EnumerateArray())
-                worn.Add(new Worn(I(w, "graft", -1), S(w, "label"), S(w, "name"), S(w, "slot"), I(w, "hp"), I(w, "witherLeft")));
+                worn.Add(new Worn(I(w, "graft", -1), S(w, "label"), S(w, "name"), S(w, "slot"), I(w, "hp"), I(w, "witherLeft"), S(w, "kind")));
         // Those it can make now first, then by name; the server's order (the table's) breaks ties.
         var sorted = offers.Select((o, i) => (o, i)).OrderBy(x => x.o.Ready ? 0 : 1).ThenBy(x => x.i).Select(x => x.o).ToList();
         return new GraftOffers(U(d, "bearer"), L(d, "gold"), I(d, "pool"), B(d, "fast"), I(d, "job", -1), B(d, "removal"), sorted, worn);
@@ -130,6 +130,8 @@ public sealed record GraftOffers(uint Bearer, long Gold, int Pool, bool Fast, in
         if (k.Contains("FIEND")) return "Fiendish grafts";
         if (k.Contains("UNDEAD")) return "Undead grafts";
         if (k.Contains("YUANTI")) return "Yuan-ti grafts";
+        if (k.Contains("CONSTRUCT")) return "Construct grafts";
+        if (k.Contains("DRAGON") || k.Contains("DRACONIC")) return "Draconic grafts";
         return "";
     }
 

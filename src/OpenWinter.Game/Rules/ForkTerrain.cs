@@ -46,6 +46,7 @@ public static class ForkTerrain
         if (!w.Pnp(PnpRule.Environment)) return Terrain.None;
         foreach (var t in Triggers(area))
             if (Parse(t.Locals.Strings.GetValueOrDefault(TerrainLocal)) is { } marked && t.Contains(at)) return marked;
+        if (Parse(WorldObjects.AreaZones.Text(area, at, TerrainLocal)) is { } zoned) return zoned;   // request 430
         return Parse(area.Locals.Strings.GetValueOrDefault(TerrainLocal)) ?? Guess(w, area);
     }
 
@@ -104,6 +105,7 @@ public static class ForkTerrain
             high = Math.Max(high, here);
             low = Math.Min(low, here);
         }
+        WorldObjects.AreaZones.Mark(area, at, local, ref high, ref low);   // request 430: a zone marks like a trigger
         if (local == DifficultLocal)
             foreach (var p in Patches(area))
             {

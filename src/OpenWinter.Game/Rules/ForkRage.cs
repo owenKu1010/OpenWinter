@@ -39,7 +39,7 @@ public static class ForkRage
         var t = w.Resources.TwoDA(Table);
         int rounds = 0;
         for (int r = 0; r < t.RowCount; r++)
-            if (t.GetInt(r, "Duration", 0) is > 0 and var d && c.Feats.Contains(t.GetInt(r, "Feat", -1))) rounds += d;
+            if (t.GetInt(r, "Duration", 0) is > 0 and var d && t.GetInt(r, "Feat", -1) is var feat && c.Feats.Contains(feat)) rounds += d * c.Feats.Count(f => f == feat);
         return rounds;
     }
 

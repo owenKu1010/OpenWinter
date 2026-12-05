@@ -165,6 +165,9 @@ public static class ForkVariants
         return Done;
     }
 
+    /// <summary>Request 447: whether a variant of this class replaces the named slot (a totem barbarian gives up trap sense).</summary>
+    public static bool ReplacesSlot(World w, Creature c, int cls, string slot) => c.Locals.Strings.ContainsKey(Local + cls) && Active(w, c) && ReplacedSlots(w, c, cls).Contains(slot);
+
     /// <summary>The slots the creature's variants take the place of, for the class.</summary>
     public static HashSet<string> ReplacedSlots(World w, Creature c, int cls)
     {
@@ -261,8 +264,11 @@ public static class ForkVariants
     }
 
     /// <summary>One variant as the choice screen shows it (<see cref="Offer"/>).</summary>
+    /// <remarks>Restore: fork_variant's optional Restore column (FULL, PART, NONE; "" when blank), how much of the book's
+    /// variant is played (request 417): shown on the card, the rules never read it. Source: the optional Source column, the
+    /// book it comes from as a short code (UA, PHB2, RotW...; "" when blank), for the screen's grouping only.</remarks>
     public sealed record VariantOffer(string Label, string Name, string Desc, string Kind, int Level, int Result, string? On,
-        IReadOnlyList<(string Slot, string Name)> Replaces, IReadOnlyList<string> Excludes, string Restore = "");
+        IReadOnlyList<(string Slot, string Name)> Replaces, IReadOnlyList<string> Excludes, string Restore = "", string Source = "");
 
     /// <summary>
     /// The variants the choice screen offers for a level of the class: those that can be taken now and those only held back by
@@ -280,8 +286,9 @@ public static class ForkVariants
             int row = Enumerable.Range(0, t.RowCount).FirstOrDefault(r => t.Get(r, "Label").Trim().Equals(v.Label, StringComparison.OrdinalIgnoreCase));
             var replaces = v.Replaces.Select(r => (r, Text(w, slots.FirstOrDefault(x => x.Slot.Equals(r, StringComparison.OrdinalIgnoreCase)) is { } sl
                 ? SlotName(w, sl) : "", r.Replace('_', ' ')))).ToList();
-            list.Add(new VariantOffer(v.Label, Text(w, v.Name, v.Label), Text(w, t.Get(row, "Desc"), ""), v.Kind, v.Level, result, on, replaces, v.Excludes,
-                t.Get(row, "Restore").Trim() is { } rs && rs != "****" ? rs.ToUpperInvariant() : ""));
+            string restore = t.Get(row, "Restore").Trim().ToUpperInvariant() is var r and not "****" ? r : "";
+            string source = t.Get(row, "Source").Trim() is var b and not "****" ? b : "";
+            list.Add(new VariantOffer(v.Label, Text(w, v.Name, v.Label), Text(w, t.Get(row, "Desc"), ""), v.Kind, v.Level, result, on, replaces, v.Excludes, restore, source));
         }
         return list;
     }

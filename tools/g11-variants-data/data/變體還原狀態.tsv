@@ -1,0 +1,392 @@
+Label	Kind	Class	Restore	无效果的专长（仅标记，能力未实现）
+KoboldFighter1	SUBLEVEL	4	FULL	
+KoboldFighter2	SUBLEVEL	4	FULL	
+KoboldFighter4	SUBLEVEL	4	FULL	
+KoboldRogue1	SUBLEVEL	8	PART	28483(狗头人快速撤退)
+KoboldRogue3	SUBLEVEL	8	FULL	
+KoboldRogue8	SUBLEVEL	8	FULL	
+StoneAxeFocus	SUBLEVEL	4	FULL	
+StoneFoe	SUBLEVEL	4	FULL	
+HalfElfBladeFocus	SUBLEVEL	4	FULL	
+KoboldRangerUnderfoot	SUBLEVEL	7	FULL	
+TotemApe	ALT	0	PART	
+TotemBear	ALT	0	PART	
+TotemDragon	ALT	0	PART	
+TotemEagle	ALT	0	PART	
+TotemHorse	ALT	0	PART	
+TotemLion	ALT	0	FULL	
+TotemSerpent	ALT	0	PART	
+TotemWolf	ALT	0	PART	29126(狼图腾追踪)
+WhirlwindRage	ALT	0	PART	
+DivineBard	ALT	1	FULL	
+RebukeDragonsCleric	ALT	2	PART	
+RebukeDragonsPaladin	ALT	6	PART	
+RavenloftTurnCleric	ALT	2	PART	
+RavenloftTurnPaladin	ALT	6	FULL	
+MonasticCleric	ALT	2	PART	
+ArcaneDomainAbjuration	ALT	10	FULL	
+ArcaneDomainAntimagic	ALT	10	FULL	
+ArcaneDomainBattle	ALT	10	FULL	
+ArcaneDomainCold	ALT	10	FULL	
+ArcaneDomainConjuration	ALT	10	FULL	
+ArcaneDomainDivination	ALT	10	FULL	
+ArcaneDomainEnchantment	ALT	10	FULL	
+ArcaneDomainEvocation	ALT	10	FULL	
+ArcaneDomainFire	ALT	10	FULL	
+ArcaneDomainIllusion	ALT	10	FULL	
+ArcaneDomainNecromancy	ALT	10	FULL	
+ArcaneDomainStorm	ALT	10	FULL	
+ArcaneDomainTransmutation	ALT	10	FULL	
+SubAasimarIncarnateL1	SUBLEVEL	76	PART	28840(阿斯莫魂能师替换等级：武器擅长)
+SubAasimarIncarnateL3	SUBLEVEL	76	PART	28841(阿斯莫魂能师替换等级：魂能光辉(Su))
+SubAasimarIncarnateL7	SUBLEVEL	76	PART	28842(阿斯莫魂能师替换等级：共享魂能光辉(Su))
+SubDwarfSoulbornL1	SUBLEVEL	77	PART	28843(矮人天魂者替换等级：打击异端)
+SubDwarfSoulbornL3	SUBLEVEL	77	PART	28844(矮人天魂者替换等级：岩石洞察)
+SubDwarfSoulbornL9	SUBLEVEL	77	PART	28845(矮人天魂者替换等级：共享魂能防护)
+SubElfSoulbornL1	SUBLEVEL	77	PART	28846(精灵天魂者替换等级：打击异端（远程）)
+SubElfSoulbornL2	SUBLEVEL	77	PART	28847(精灵天魂者替换等级：魂能防护)
+SubElfSoulbornL7	SUBLEVEL	77	PART	28848(精灵天魂者替换等级：先祖警觉(Ex))
+SubGnomeIncarnateL1	SUBLEVEL	76	PART	28849(侏儒魂能师替换等级：种族防御(Su))
+SubGnomeIncarnateL2	SUBLEVEL	76	PART	28850(侏儒魂能师替换等级：侦测思想(Sp))
+SubGnomeIncarnateL7	SUBLEVEL	76	PART	28851(侏儒魂能师替换等级：共享魂能光辉)
+SubHalflingTotemistL1	SUBLEVEL	78	PART	28852(半身人图腾师替换等级：昏暗视觉(Su))
+SubHalflingTotemistL3	SUBLEVEL	78	PART	28853(半身人图腾师替换等级：野性精力(Su))
+SubHalflingTotemistL8	SUBLEVEL	78	PART	28854(半身人图腾师替换等级：快速移动(Ex))
+SubTieflingIncarnateL1	SUBLEVEL	76	NONE	28855(提夫林魂能师替换等级：黑暗视觉(Su))
+SubTieflingIncarnateL3	SUBLEVEL	76	NONE	28856(提夫林魂能师替换等级：魂能光辉(Su))
+SubTieflingIncarnateL7	SUBLEVEL	76	NONE	28857(提夫林魂能师替换等级：心灵感应(Su))
+ShamanicInvocation	ALT	143	NONE	28858(萨满邪术)
+PaladinOfTyranny	ALT	6	PART	28920(专制圣武士：邪恶灵光);28921(专制圣武士：侦测善良);28922(专制圣武士：破善斩);28923(专制圣武士：死亡之触);28924(专制圣武士：绝望圣光);28925(专制圣武士：斥喝不死生物);28926(专制圣武士：引发疾病)
+BarbarianBard	ALT	1	PART	28929(野蛮吟游诗人：文盲)
+UrbanRanger	ALT	7	PART	28930(城市追踪);28931(城市巡林客：迅捷追踪者);28932(城市巡林客：躲藏目光（任意区域）);28934(城市巡林客特性)
+PlanarRanger	ALT	7	NONE	28935(位面巡林客特性)
+DruidAvenger	ALT	3	PART	28936(德鲁伊复仇者：狂暴);28937(德鲁伊复仇者：健步如飞);28938(德鲁伊复仇者：不疲狂暴);28939(德鲁伊复仇者代价)
+HunterDruid	ALT	3	NONE	28940(猎手德鲁伊：无甲防御与速度);28941(猎手德鲁伊：追踪);28942(猎手德鲁伊：宿敌)
+HunterBarbarian	ALT	0	PART	28943(猎人野蛮人：宿敌);28944(猎人野蛮人：精通精准射击)
+Thug	ALT	4	PART	28945(暴徒)
+SneakFighter	ALT	4	FULL	
+CombatSorcerer	ALT	9	PART	28947(战斗术士：武器擅长)
+MonkStyleSnake	ALT	5	PART	28952(武僧战斗方式蛇击流：脱逃 +2)
+MonkStyleWuji	ALT	5	PART	28948(战斗反射)
+MonkStyleFistFoot	ALT	5	PART	
+MonkStyleHiddenEye	ALT	5	PART	28948(战斗反射)
+MonkStyleDestroying	ALT	5	PART	
+MonkStylePassive	ALT	5	PART	28949(精通佯攻)
+MonkStyleTiger	ALT	5	PART	28950(精通击破武器)
+MonkStyleEternal	ALT	5	PART	28951(顽强)
+WildernessRogue	ALT	8	PART	28960(荒野游荡者特殊能力)
+RogueBrawler	ALT	8	PART	28961(正面游荡者：战士奖励专长)
+RangerShapechanger	ALT	7	NONE	28962(变形者巡林客)
+DruidNaturalFeatures	ALT	3	NONE	28963(自然特征荒野变形)
+WizardWarrior	ALT	10	FULL	
+AbjurerSpontaneousDispelling	ALT	10	NONE	28970(自发解除);28971(自发高等解除)
+ConjurerRapidSummoning	ALT	10	PART	
+ConjurerEnhancedSummoning	ALT	10	PART	28973(进阶召唤：解除难度+2);28975(进阶召唤：解除难度+4)
+ConjurerSpontaneousSummoning	ALT	10	PART	
+DiviningEnhancedAwareness	ALT	10	PART	
+DiviningBonusFeatList	ALT	10	FULL	
+EnchanterCohort	ALT	10	NONE	28979(部属)
+EnchanterSocialProficiency	ALT	10	PART	
+EvokerEnergyAffinity	ALT	10	FULL	
+IllusionistChainsOfDisbelief	ALT	10	NONE	28989(连环质疑)
+IllusionistShadowShaper	ALT	10	PART	28990(阴影塑造者：躲藏加智力);28992(阴影塑造者：视线躲藏);28993(阴影塑造者：融入阴影)
+IllusionistIllusionMastery	ALT	10	NONE	28994(幻术掌控)
+NecromancerSkeletalMinion	ALT	10	NONE	28995(骷髅仆从)
+NecromancerUndeadApotheosis	ALT	10	PART	28997(亡灵转化 II);28999(亡灵转化 IV)
+NecromancerEnhancedUndead	ALT	10	PART	
+TransmuterSpellVersatility	ALT	10	NONE	29001(万用法术)
+RangerFavoredEnvironment	ALT	7	NONE	29002(偏好自然环境)
+PrestigePaladin	ALT	6	NONE	29003(进阶圣武士(整职业替代))
+PrestigeRanger	ALT	7	NONE	29004(进阶巡林客(整职业替代))
+PrestigeBard	ALT	1	NONE	29005(进阶诗人(整职业替代))
+PaladinHunter	ALT	6	NONE	29006(猎手圣武士：宿敌)
+BardicKnack	ALT	1	PART	
+DungeonSpecialist	ALT	63	PART	29012(地城专家贴墙)
+IronConstitution	ALT	3	FULL	
+UrbanSense	ALT	3	PART	
+AquaticFastMovementBarbarian	ALT	0	PART	
+AquaticFastMovementScout	ALT	63	PART	
+FrostfellTerrainMastery	ALT	8	PART	
+WastelandBarbarianFeat	ALT	0	PART	
+CityDwellerBarbarian	ALT	0	PART	
+CityDwellerDruid	ALT	3	PART	
+CityDwellerFighter	ALT	4	PART	
+CityDwellerPaladin	ALT	6	PART	
+CityDwellerRanger	ALT	7	PART	
+TrapSpecialist	ALT	7	FULL	
+UrbanTracker	ALT	7	NONE	28555(城市追踪)
+ChargingSmite	ALT	6	NONE	29019(冲锋痛击)
+DistractingAttackRanger	ALT	7	NONE	29020(扰乱攻击（游侠）)
+SpontaneousRejuvenation	ALT	3	NONE	29021(自发回春)
+Shapeshift	ALT	3	NONE	29022(自然化身)
+ElusiveAttack	ALT	4	NONE	29023(躲闪攻击)
+Counterattack	ALT	4	NONE	29024(反击（战士）)
+OverpoweringAttack	ALT	4	NONE	29025(会心一击)
+AdrenalineBoost	ALT	59	NONE	29026(底力爆发)
+EclecticLearning	ALT	62	NONE	29027(学无定式)
+DecisiveStrike	ALT	5	NONE	29028(乾坤一击)
+ShieldOfBlades	ALT	60	NONE	29029(剑刃之盾)
+SpontaneousDomainCasting	ALT	2	NONE	29030(自发领域法术)
+FiendishFlamewreath	ALT	112	NONE	29031(炼狱火环)
+DarkCompanion	ALT	61	NONE	29032(黑暗伙伴)
+DeitysFavor	ALT	225	NONE	29033(神之惠)
+TrapKiller	ALT	0	NONE	29034(陷阱杀手)
+MimicrySong	ALT	1	NONE	29035(拟声歌曲)
+DivineRestoration	ALT	2	NONE	29036(神圣复苏)
+UnderdarkWalker	ALT	3	NONE	29037(地底行者)
+DungeonCrasher	ALT	4	NONE	29038(地城横行者)
+StandingLeap	ALT	5	NONE	29039(旱地拔葱)
+WallRunner	ALT	5	NONE	29040(飞檐走壁)
+SpiritPaladin	ALT	6	NONE	29041(圣魂)
+NimbleFingers	ALT	8	NONE	29042(巧指)
+SpellShield	ALT	9	NONE	29043(法术护盾)
+SunMoonWizard	ALT	10	NONE	29044(日月法术位)
+WastelandTrapSense	ALT	0	NONE	29045(灾害陷阱感知)
+WastelandDamageReduction	ALT	0	NONE	29046(废土伤害减免)
+WastelandWildShape	ALT	3	NONE	29047(自然变身（废土害虫）)
+WastelandCompanions	ALT	3	NONE	29048(替代伙伴／坐骑选单)
+WastelandHunter	ALT	7	NONE	29049(废土猎人)
+WastelandMount	ALT	6	NONE	29048(替代伙伴／坐骑选单)
+UrbanCompanionDruid	ALT	3	NONE	29048(替代伙伴／坐骑选单)
+UrbanCompanionRanger	ALT	7	NONE	29048(替代伙伴／坐骑选单)
+AquaticMount	ALT	6	NONE	29048(替代伙伴／坐骑选单)
+AquaticCompanions	ALT	3	NONE	29048(替代伙伴／坐骑选单)
+FrostfellHazardSense	ALT	0	NONE	29045(灾害陷阱感知)
+WarMegalocerosMount	ALT	6	NONE	29048(替代伙伴／坐骑选单)
+PolarCompanionsDruid	ALT	3	NONE	29048(替代伙伴／坐骑选单)
+PolarCompanionsRanger	ALT	7	NONE	29048(替代伙伴／坐骑选单)
+SpiritTotemBear	ALT	0	PART	
+SpiritTotemEagle	ALT	0	PART	
+SpiritTotemFox	ALT	0	PART	
+SpiritTotemLion	ALT	0	NONE	29052(灵魂图腾：狮(Su))
+SpiritTotemWolf	ALT	0	NONE	29053(灵魂图腾：狼(Su))
+TotemManifestBear	ALT	0	FULL	
+TotemManifestEagle	ALT	0	NONE	29055(图腾显现：鹰(Su))
+TotemManifestFox	ALT	0	FULL	
+TotemManifestLion	ALT	0	NONE	29057(图腾显现：狮(Su))
+TotemManifestWolf	ALT	0	NONE	29058(图腾显现：狼(Su))
+ViewSpiritWorld	ALT	0	NONE	29059(看见灵魂世界(Su))
+HealingHymn	ALT	1	NONE	29060(治愈赞歌(Sp))
+HymnOfFortification	ALT	1	NONE	29061(壁垒赞歌(Sp))
+PoolOfHealing	ALT	2	NONE	29062(医疗之池(Sp))
+ArmorOfGod	ALT	4	NONE	29063(神之铠甲(Su))
+Resolute	ALT	4	NONE	29064(坚定(Su))
+HolyWarrior	ALT	6	NONE	29065(神圣战士)
+UnderdarkKnight	ALT	6	PART	
+ChampionOfTheWild	ALT	7	NONE	29067(荒野好手)
+SpiritualConnection	ALT	7	NONE	29068(智灵连结(Sp))
+SpiritGuide	ALT	7	NONE	29069(智灵引导)
+DeathsRuin	ALT	8	NONE	29070(死亡崩坏(Su))
+FriendsEvasion	ALT	8	NONE	29071(友伴之反射闪避)
+HolyStalker	ALT	8	NONE	29072(神圣潜行者(Su))
+DomainAccess	ALT	9	NONE	29073(领域使用)
+SpontaneousDivination	ALT	10	NONE	29074(自发预言)
+VariantPaladin	ALT	6	NONE	29075(变体圣武士（无施法）)
+VariantRanger	ALT	7	NONE	29076(变体游侠（无施法）)
+SpellSenseBarbarian	ALT	0	NONE	29077(法术感知(Ex))
+SpellSenseRogue	ALT	8	NONE	29077(法术感知(Ex))
+DivineCounterspellCleric	ALT	2	NONE	29078(神圣反咒(Su))
+DivineCounterspellPaladin	ALT	6	NONE	29078(神圣反咒(Su))
+DivineMagician	ALT	2	NONE	29079(神圣术者)
+ElementalCompanion	ALT	3	NONE	29080(元素伙伴)
+ArmoredMage	ALT	4	NONE	29081(着甲法师)
+SoulwarpStrike	ALT	5	NONE	29082(扭魂打击(Su))
+SpellReflectionMonk	ALT	5	NONE	29083(法术反射(Su))
+SpellReflectionRanger	ALT	7	NONE	29083(法术反射(Su))
+SpellReflectionRogue	ALT	8	NONE	29083(法术反射(Su))
+SpellReflectionScout	ALT	63	NONE	29083(法术反射(Su))
+CurseBreaker	ALT	6	NONE	29084(诅咒破除者(Sp))
+ArcaneHunter	ALT	7	NONE	29085(奥法猎人)
+StalwartSorcerer	ALT	9	PART	
+FocusedSpecialist	ALT	10	NONE	29087(专攻专精法师)
+DrowBardDeadlyKnowledge	ALT	1	NONE	29088(用毒)
+DrowRoguePoisonUse	ALT	8	NONE	29088(用毒)
+DrowClericMasterOfSpiders	ALT	2	PART	
+DrowDruidSpiderShape	ALT	3	NONE	29090(蜘蛛形态)
+FavouredSoulSensePrey	ALT	225	NONE	29091(感知之祷(Su))
+DrowFighterHitAndRun	ALT	4	PART	
+DrowWizardSpecialization	ALT	10	NONE	29093(卓尔专精)
+DragonAspect	ALT	3	NONE	29094(龙之仪态)
+DraconicFist	ALT	5	NONE	29095(龙拳)
+DrakkenFamiliarDuskblade	ALT	62	NONE	29096(龙化魔宠)
+DrakkenFamiliarSorcerer	ALT	9	NONE	29096(龙化魔宠)
+DrakkenFamiliarWizard	ALT	10	NONE	29096(龙化魔宠)
+FavoredOfDragonGod	ALT	225	NONE	29097(巴哈姆特／提亚马特的宠爱)
+InspireAwe	ALT	1	NONE	29098(四面楚歌)
+PhynxkinCompanionDruid	ALT	3	NONE	29099(猫龙搭档)
+PhynxkinCompanionRanger	ALT	7	NONE	29099(猫龙搭档)
+CityShape	ALT	3	NONE	29100(城市化身)
+CrowdWalkerDruid	ALT	3	NONE	29101(拥挤穿梭)
+CrowdWalkerRanger	ALT	7	NONE	29101(拥挤穿梭)
+Ferocity	ALT	0	NONE	29102(凶暴)
+GoToGroundDruid	ALT	3	NONE	29103(低调立场)
+GoToGroundScout	ALT	63	NONE	29103(低调立场)
+HiddenStalkerRanger	ALT	7	NONE	29104(潜伏者)
+HiddenStalkerScout	ALT	63	NONE	29104(潜伏者)
+Riposte	ALT	63	NONE	29105(反击（斥候）)
+RivalOrganization	ALT	7	NONE	29106(敌对组织)
+RoofDweller	ALT	0	NONE	29107(顶上居民)
+StandFast	ALT	6	NONE	29108(坚守)
+StreetFighter	ALT	0	NONE	29109(街头战士)
+VoiceOfTheCityDruid	ALT	3	NONE	29110(城市之声)
+VoiceOfTheCityRanger	ALT	7	NONE	29110(城市之声)
+AquaticFastMovementMonk	ALT	5	PART	
+AquaticWoodlandStrideDruid	ALT	3	NONE	29115(水域穿林)
+AquaticWoodlandStrideRanger	ALT	7	NONE	29115(水域穿林)
+WaterWalking	ALT	5	NONE	29116(水上漂)
+Antiquarian	ALT	8	NONE	29117(古物收藏)
+SpellbreakSong	ALT	1	NONE	29118(破法曲(Su))
+ArcaneStunt	ALT	60	NONE	29119(奥术特技(Sp))
+SwiftAndDeadly	ALT	60	NONE	29120(致命迅捷)
+VenomousBlood	ALT	112	NONE	29121(虫族之血(Su))
+Breathstealer	ALT	8	NONE	29122(喷吐小偷(Ex))
+GnomeFoe	SUBLEVEL	7	FULL	
+ElfFoe	SUBLEVEL	7	FULL	
+KoboldFoe	SUBLEVEL	7	FULL	
+WindAffinity	ALT	2	FULL	
+SpontDivCleric	ALT	2	FULL	
+SpontDivDruid	ALT	3	FULL	
+DragonSmite	SUBLEVEL	6	FULL	
+DraconicLore	SUBLEVEL	1	PART	28506(龙之逸闻知识)
+DraconicHeritage	SUBLEVEL	9	PART	28507(龙之血脉)
+HeavyArmorTrainingDeep	SUBLEVEL	4	PART	28508(重甲训练)
+PrayerfulMeditation	ALT	5	NONE	28509(虔诚冥想)
+MountainStoutness	SUBLEVEL	8	FULL	
+SmallStature	SUBLEVEL	5	FULL	
+DomainGrantedPower	ALT	10	NONE	28512(领域之力)
+SenseDragonblood	ALT	6	NONE	28515(侦测龙血)
+LuckyRogue	ALT	8	NONE	28516(盗贼的幸运)
+BoarTotemRage	ALT	0	NONE	28517(野猪图腾狂暴)
+DurableMonk	ALT	5	NONE	28518(耐打武僧)
+BerserkerStrength	ALT	0	NONE	28519(狂战士之力)
+AlignedStrike	ALT	4	NONE	28520(阵营之击)
+HolyStrike	ALT	5	NONE	28521(神圣打击)
+ArcaneEarthbond	ALT	9	NONE	28522(奥术大地连结)
+RockSkin	ALT	0	NONE	28523(岩石皮肤)
+EarthCompanion	ALT	3	NONE	28524(大地伴侣)
+DisruptingAttack	ALT	8	NONE	28525(扰乱攻击)
+PenetratingAttack	ALT	8	NONE	28526(穿透攻击)
+DivineCompanion	ALT	9	NONE	28527(神圣伙伴)
+AuraOfAwe	ALT	6	NONE	28528(敬畏灵光)
+DragonscaleHusk	ALT	4	NONE	28529(龙鳞甲)
+UncannyBravery	ALT	0	NONE	28530(英勇过人)
+WastelandFamiliar	ALT	9	NONE	28531(废土魔宠)
+AquaticFamiliar	ALT	9	NONE	28532(水生魔宠)
+PolarFamiliar	ALT	9	NONE	28533(极地魔宠)
+AbjurerEnergyWard	ALT	10	NONE	28513(防护专精：能量守护)
+AbjurerProtectiveAura	ALT	10	NONE	28534(防护专精：保护灵光)
+DivinerForeknowledge	ALT	10	NONE	28535(预言专精：预知)
+EnchanterLastingCharm	ALT	10	NONE	28536(惑控专精：持久惑控)
+EvokerEnergySubstitution	ALT	10	NONE	28537(塑能专精：能量转化)
+EvokerOvercomeResistance	ALT	10	NONE	28538(塑能专精：克服抗力)
+TransmuterAugmentAttribute	ALT	10	NONE	28539(变化专精：提升属性)
+TransmuterSpellSwap	ALT	10	NONE	28540(变化专精：转换记忆)
+LoreSong	ALT	1	NONE	28541(学识之歌)
+MetamagicSpecialist	ALT	9	NONE	28542(超魔专家)
+IntuitiveMagic	ALT	10	NONE	28543(直觉魔法)
+AnimateObject	ALT	3	NONE	28544(城市之魂：活化物品)
+PaladinOfSlaughter	ALT	6	NONE	28514(邪恶灵光)
+PaladinOfFreedom	ALT	6	NONE	28545(决心圣光)
+ClericWarrior	ALT	2	NONE	28556(战斗勇气)
+NatureBard	ALT	1	FULL	
+BurrowCompanion	ALT	7	FULL	
+PaladinOfLiberty	SUBLEVEL	6	PART	28552(自由灵光)
+DruidSandwalker	ALT	3	NONE	28553(沙行者)
+DruidHeatEndurance	ALT	3	NONE	28554(高温耐力)
+RangerSandwalker	ALT	7	NONE	28553(沙行者)
+RangerHeatEndurance	ALT	7	NONE	28554(高温耐力)
+SubDwarfClericL1	SUBLEVEL	2	PART	28560(打击巨人)
+SubDwarfClericL4	SUBLEVEL	2	PART	28561(重锤专家)
+SubDwarfClericL8	SUBLEVEL	2	PART	28562(大地法力)
+SubDwarfSorcererL1	SUBLEVEL	9	PART	28487(奥术大地连结)
+SubDwarfSorcererL5	SUBLEVEL	9	PART	28563(岩石之力)
+SubDwarfSorcererL9	SUBLEVEL	9	PART	28564(大地冥想)
+SubGoliathBarbarianL1	SUBLEVEL	0	PART	28501(山岭狂暴)
+SubGoliathBarbarianL5	SUBLEVEL	0	PART	28565(护命)
+SubGoliathBarbarianL7	SUBLEVEL	0	PART	28488(岩石皮肤)
+SubGoliathDruidL1	SUBLEVEL	3	PART	28566(元素链接)
+SubGoliathDruidL6	SUBLEVEL	3	PART	28567(大地伴侣)
+SubGoliathDruidL12	SUBLEVEL	3	PART	28568(野性变身(地系))
+SubGoliathRogueL3	SUBLEVEL	8	PART	28499(野性感知)
+SubGoliathRogueL8	SUBLEVEL	8	PART	28569(护命)
+SubGnomeBardL1	SUBLEVEL	1	PART	28570(侏儒戏法)
+SubGnomeBardL1_2	SUBLEVEL	1	PART	28571(反制恐惧)
+SubGnomeBardL3	SUBLEVEL	1	PART	28572(激发叛逆)
+SubGnomeBardL6	SUBLEVEL	1	PART	28573(幽灵之歌)
+SubGnomeBardL11	SUBLEVEL	1	PART	28574(诗人诡计)
+SubGnomeWizardL1	SUBLEVEL	10	PART	28575(侏儒幻术)
+SubGnomeWizardL5	SUBLEVEL	10	PART	28576(延时幻术)
+SubGnomeWizardL10	SUBLEVEL	10	PART	28577(狡诈幻术)
+SubGnomeRangerL4	SUBLEVEL	7	PART	28578(掘穴动物伙伴)
+SubGnomeRangerL8	SUBLEVEL	7	PART	28579(侏儒游侠法术)
+SubHalfElfBardL1	SUBLEVEL	1	PART	28580(安抚之声)
+SubHalfElfBardL6	SUBLEVEL	1	PART	28581(命令)
+SubHalfElfBardL8	SUBLEVEL	1	PART	28582(外交之秘)
+SubHalfElfFighterL2	SUBLEVEL	4	PART	28489(短刃)
+SubHalfElfFighterL6	SUBLEVEL	4	PART	28583(困惑嘲弄)
+SubHalfElfRangerL1	SUBLEVEL	7	PART	28584(都市追踪)
+SubHalfElfRangerL4	SUBLEVEL	7	PART	28585(街头魔法)
+SubHalfElfRangerL13	SUBLEVEL	7	PART	28586(技能精纯)
+SubHalfOrcBarbarianL2	SUBLEVEL	0	PART	28587(鲁莽重复)
+SubHalfOrcBarbarianL5	SUBLEVEL	0	PART	28490(洞察狂暴)
+SubHalfOrcBarbarianL7	SUBLEVEL	0	PART	28588(双手打击)
+SubHalfOrcDruidL1	SUBLEVEL	3	PART	28589(健壮动物伙伴)
+SubHalfOrcDruidL4	SUBLEVEL	3	PART	28590(威吓动物)
+SubHalfOrcDruidL6	SUBLEVEL	3	PART	28591(强化自然盟友)
+SubHalfOrcPaladinL1	SUBLEVEL	6	PART	28502(正义之怒)
+SubHalfOrcPaladinL3	SUBLEVEL	6	PART	28592(敬畏灵光)
+SubHalfOrcPaladinL6	SUBLEVEL	6	PART	28593(移除疲劳)
+SubElfPaladinL1	SUBLEVEL	6	PART	28594(远程破邪斩)
+SubElfPaladinL5	SUBLEVEL	6	PART	28595(独角兽坐骑)
+SubElfRangerL4	SUBLEVEL	7	PART	28596(精灵猎犬伙伴)
+SubElfRangerL10	SUBLEVEL	7	PART	28597(强心杀手)
+SubElfWizardL1	SUBLEVEL	10	PART	28496(通才魔法)
+SubElfWizardL3	SUBLEVEL	10	PART	28598(自然连结)
+SubElfWizardL5	SUBLEVEL	10	PART	28599(额外专长)
+SubHalflingDruidL1	SUBLEVEL	3	PART	28600(自发施法)
+SubHalflingDruidL1_2	SUBLEVEL	3	PART	28601(强化连结)
+SubHalflingDruidL5	SUBLEVEL	3	PART	28602(小型野性变身)
+SubHalflingDruidL13	SUBLEVEL	3	PART	28603(伪装)
+SubHalflingMonkL1	SUBLEVEL	5	PART	28491(散兵战术)
+SubHalflingMonkL2	SUBLEVEL	5	PART	28604(奖励专长)
+SubHalflingRogueL1	SUBLEVEL	8	PART	28605(远程偷袭)
+SubHalflingRogueL3	SUBLEVEL	8	PART	28497(盗贼的幸运)
+SubHalflingRogueL10	SUBLEVEL	8	PART	28606(狙击精通)
+SubRaptoranClericL1	SUBLEVEL	2	PART	28607(气精通)
+SubRaptoranClericL1_2	SUBLEVEL	2	PART	28608(风之认同)
+SubRaptoranClericL3	SUBLEVEL	2	PART	28609(气召唤天赋)
+SubRaptoranClericL7	SUBLEVEL	2	PART	28610(开启风门)
+SubRaptoranFighterL1	SUBLEVEL	4	PART	28611(负重飞行)
+SubRaptoranFighterL4	SUBLEVEL	4	PART	28612(空中打击)
+SubRaptoranFighterL8	SUBLEVEL	4	FULL	
+SubRaptoranSorcererL1	SUBLEVEL	9	PART	28613(风之魔法)
+SubRaptoranSorcererL1_2	SUBLEVEL	9	PART	28614(元素魔宠)
+SubRaptoranSorcererL5	SUBLEVEL	9	PART	28615(命令风力)
+SubRaptoranSorcererL11	SUBLEVEL	9	PART	28616(飞行法术)
+SubSpellscaleBardL3	SUBLEVEL	1	PART	28617(提振奥术)
+SubSpellscaleBardL6	SUBLEVEL	1	PART	28618(优异暗示)
+SubKoboldRangerL4	SUBLEVEL	7	PART	28619(凶暴鼬伙伴)
+SubKoboldRogueL1	SUBLEVEL	8	FULL	
+SubDragonbloodSorcererL4	SUBLEVEL	9	PART	28620(类法术能力)
+SubDragonbloodSorcererL7	SUBLEVEL	9	PART	28621(额外已知法术)
+SubDragonbloodClericL1	SUBLEVEL	2	PART	28622(驱散能量)
+SubDragonbloodClericL5	SUBLEVEL	2	PART	28623(能量障壁)
+SubDragonbloodClericL9	SUBLEVEL	2	PART	28624(能量支持)
+SubDragonbornPaladinL1	SUBLEVEL	6	PART	28495(侦测龙血)
+SubDragonbornPaladinL5	SUBLEVEL	6	PART	28625(无畏特殊坐骑)
+SubAzurinClericL1	SUBLEVEL	2	PART	28626(引导魂能(Su))
+SubAzurinClericL4	SUBLEVEL	2	PART	28627(魂触武器(Su))
+SubAzurinClericL9	SUBLEVEL	2	PART	28628(分配魂能(Su))
+SubDusklingBarbarianL1	SUBLEVEL	0	PART	28629(魂能之速(Su))
+SubDusklingBarbarianL7	SUBLEVEL	0	PART	28630(魂能防御(Su))
+SubDusklingBarbarianL11	SUBLEVEL	0	PART	28631(魂能狂暴(Su))
+SubRilkanRogueL1	SUBLEVEL	8	PART	28559(强化夹击(EX))
+SubRilkanRogueL3	SUBLEVEL	8	PART	28632(逸闻知识(EX))
+SubRilkanRogueL3_2	SUBLEVEL	8	PART	28633(奖励专长)
+SubRilkanRogueL10	SUBLEVEL	8	PART	28634(幸运反射(EX))
+SubSkarnMonkL1	SUBLEVEL	5	NONE	28494(棘刺攻击(EX))
+SubSkarnMonkL5	SUBLEVEL	5	NONE	28635(防御洞察(Su))
+SubSkarnMonkL10	SUBLEVEL	5	NONE	28636(塑魂(Su))
+BardScholar	ALT	1	PART	28637(吟游贤者博学)
+SorcererAnimalCompanion	ALT	9	PART	28639(术士动物伙伴)
+WizardAnimalCompanion	ALT	10	PART	28640(法师动物伙伴)

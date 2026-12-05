@@ -104,8 +104,60 @@ public partial class CharacterPanel : UiTheme.Window
         int flat = I(weapon, "flat");
         var text = $"{I(weapon, "diceMin")}-{I(weapon, "diceMax")}" + (flat > 0 ? $" + {flat}" : flat < 0 ? $" - {-flat}" : "");
         if (weapon.TryGetProperty("bonuses", out var bonuses) && bonuses.ValueKind == JsonValueKind.Array)
-            foreach (var b in bonuses.EnumerateArray()) text += $", +{S(b, "amount")} {S(b, "type")}";
+            foreach (var b in bonuses.EnumerateArray())
+            {
+                text += $", +{S(b, "amount")} {S(b, "type")}";
+                if (S(b, "vs") is { Length: > 0 } vs) text += " " + UiLanguage.F("vs {0}", UiLanguage.T(vs));
+            }
         return text;
+    }
+
+    /// <summary>Resistances, damage reduction, immunities, fast healing and templates; spell effects carry a tag.</summary>
+    static void AddProtections(Control list, JsonElement d)
+    {
+        if (!d.TryGetProperty("protections", out var p) || p.ValueKind != JsonValueKind.Object) return;
+        string Tag(JsonElement x)
+        {
+            if (!B(x, "temp")) return "";
+            int sec = I(x, "left");
+            string left = sec <= 0 ? "" : sec < 600 ? UiLanguage.F(", {0} rounds left", (sec + 5) / 6) : UiLanguage.F(", {0} min left", (sec + 59) / 60);
+            return left.Length == 0 ? UiLanguage.T(" (spell)") : UiLanguage.F(" (spell{0})", left);
+        }
+        string Join(IEnumerable<string> xs) => string.Join(UiLanguage.T(", "), xs);
+        string Types(string keys) => string.Join(" / ", keys.Split(" / ").Select(UiLanguage.T));
+        if (p.TryGetProperty("templates", out var ts) && ts.ValueKind == JsonValueKind.Array && ts.GetArrayLength() > 0)
+            list.AddChild(StatRow("book", UiLanguage.T("Templates"), Join(ts.EnumerateArray().Select(t => S(t, "name"))),
+                UiLanguage.T("Creature templates applied to this character (lycanthropy, vampirism and the like)."), UiLanguage.T("Templates")));
+        if (p.TryGetProperty("resists", out var rs) && rs.ValueKind == JsonValueKind.Array && rs.GetArrayLength() > 0)
+            list.AddChild(StatRow("magic", UiLanguage.T("Energy resistance"), Join(rs.EnumerateArray().Select(r => Types(S(r, "type")) + " " + I(r, "amount") + Tag(r))),
+                UiLanguage.T("The first points of each listed kind of damage are ignored with every blow."), UiLanguage.T("Energy resistance")));
+        if (p.TryGetProperty("reductions", out var dr) && dr.ValueKind == JsonValueKind.Array && dr.GetArrayLength() > 0)
+            list.AddChild(StatRow("armor", UiLanguage.T("Damage reduction"), Join(dr.EnumerateArray().Select(r => I(r, "amount") + "/" + Bypass(S(r, "bypass")) + (I(r, "pool") > 0 ? UiLanguage.F(" (left {0})", I(r, "pool")) : "") + Tag(r))),
+                UiLanguage.T("Each blow loses this many points unless it is made with the material or magic named after the slash."), UiLanguage.T("Damage reduction")));
+        if (p.TryGetProperty("immunities", out var im) && im.ValueKind == JsonValueKind.Array && im.GetArrayLength() > 0)
+            list.AddChild(StatRow("shield", UiLanguage.T("Immunities"), Join(im.EnumerateArray().Select(x => UiLanguage.T(S(x, "name")) + Tag(x))),
+                UiLanguage.T("Effects of these kinds do not affect you at all."), UiLanguage.T("Immunities")));
+        if (p.TryGetProperty("damageImmunities", out var di) && di.ValueKind == JsonValueKind.Array && di.GetArrayLength() > 0)
+            list.AddChild(StatRow("shield", UiLanguage.T("Damage immunity"), Join(di.EnumerateArray().Select(r => Types(S(r, "type")) + " " + I(r, "percent") + "%" + Tag(r))),
+                UiLanguage.T("This share of each listed kind of damage is ignored."), UiLanguage.T("Damage immunity")));
+        int regen = I(p, "regen");
+        if (regen > 0)
+            list.AddChild(StatRow("heart", UiLanguage.T("Fast healing"), UiLanguage.F("{0} per round", regen),
+                UiLanguage.T("Hit points regained every round, even in combat."), UiLanguage.T("Fast healing")));
+    }
+
+    /// <summary>"silver|coldiron" or "good+silver" in the player's language; "" (any weapon) and "-" (nothing) stay short.</summary>
+    static string Bypass(string text)
+    {
+        if (text.Length == 0) return UiLanguage.T("magic");
+        if (text == "-") return "-";
+        string Name(string t) => UiLanguage.T(t.ToLowerInvariant() switch
+        {
+            "coldiron" => "Cold iron", "silver" => "Silver", "adamantine" => "Adamantine", "magic" => "Magic", "epic" => "Epic",
+            "good" => "Good", "evil" => "Evil", "lawful" => "Lawful", "chaotic" => "Chaotic",
+            "bludgeoning" => "Bludgeoning", "piercing" => "Piercing", "slashing" => "Slashing", _ => t,
+        });
+        return string.Join(UiLanguage.T(" or "), text.Split('|').Select(a => string.Join("+", a.Split('+').Select(Name))));
     }
 
     static string Signed(int v) => v >= 0 ? $"+{v}" : v.ToString();
@@ -225,6 +277,12 @@ public partial class CharacterPanel : UiTheme.Window
         var planner = Ui.Button("Plan levels", () => ClassPlannerWindow.Show(GetParent(), Session));
         planner.TooltipText = UiLanguage.T("Lay out your next levels and see when a prestige class can be taken.");
         bottom.AddChild(planner);
+        if (S(d, "race").Contains("kobold", StringComparison.OrdinalIgnoreCase) || S(d, "race").Contains("狗头"))
+        {
+            var rite = Ui.Button("Dragon rite", () => KoboldRiteWindow.Show(GetParent(), Session));
+            rite.TooltipText = UiLanguage.T("The kobold's Dragon Rite and Greater Dragon Rite (table-top rules).");
+            bottom.AddChild(rite);
+        }
         _levelUp = Ui.Button("Level Up", () => LevelUpRequested?.Invoke(), "PrimaryButton", "levelup");
         _levelUp.CustomMinimumSize = new Vector2(128, 34);
         _levelUp.TooltipText = UiLanguage.F("You have enough experience to reach level {0}.", level + 1);
@@ -402,6 +460,7 @@ public partial class CharacterPanel : UiTheme.Window
         // 多次攻击的完整命中链在上面主手/副手的攻击加值里。
         list.AddChild(StatRow("combat", UiLanguage.T("Base attack"), Signed(bab), UiLanguage.F("{0} attacks per round; extra attacks (haste, flurry and the like) count at the highest bonus.", attacks), UiLanguage.T("Base attack bonus")));
         list.AddChild(StatRow("magic", UiLanguage.T("Spell resistance"), I(d, "spellResistance").ToString(), UiLanguage.T("A hostile spell must roll d20 + caster level to reach this number before it can affect you."), UiLanguage.T("Spell resistance")));
+        AddProtections(list, d);
         int asf = I(d, "arcaneFailure");
         list.AddChild(StatRow("book", "Arcane failure", asf + "%", "The chance that an arcane spell with a somatic component fails because of the armour and shield you wear.", "Arcane failure",
             asf > 0 ? Palette.Warning : null));

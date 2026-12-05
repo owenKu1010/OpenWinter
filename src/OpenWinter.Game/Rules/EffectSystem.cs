@@ -875,6 +875,13 @@ public sealed partial class EffectSystem : IWorldSystem
         item.Properties.Add(copy);
         if (durationType == k.Temporary) _tempProperties.Add(item);
         _world.MarkChanged(item);
+        LookChanged(item, copy.Type);
+    }
+
+    /// <summary>A property that shows on the item's model (request 448) was added or taken: the one who wears the item is drawn again.</summary>
+    void LookChanged(Item item, int property)
+    {
+        if (property == ItemFactory.PropertyVisualEffect && _world.Get<Creature>(item.Possessor) is { } wearer && wearer.Equipment.ContainsValue(item)) _world.MarkChanged(wearer);
     }
 
     /// <summary>RemoveItemProperty: the stored property (same instance, or the first with identical fields).</summary>
@@ -885,8 +892,10 @@ public sealed partial class EffectSystem : IWorldSystem
         // A property value that was never added itself (the script kept its own copy) matches by content.
         if (i < 0 && ip.DurationType == 0 && ip.ExpiresAt == 0) i = item.Properties.FindIndex(p => SameProperty(p, ip, ignoreDuration: true));
         if (i < 0) return false;
+        int removedType = item.Properties[i].Type;
         item.Properties.RemoveAt(i);
         _world.MarkChanged(item);
+        LookChanged(item, removedType);
         return true;
     }
 
@@ -975,8 +984,10 @@ public sealed partial class EffectSystem : IWorldSystem
         foreach (var item in _tempProperties.ToList())
         {
             if (item.IsDestroyed) { _tempProperties.Remove(item); continue; }
+            bool lookChanged = item.Properties.Any(p => p.DurationType == k.Temporary && now >= p.ExpiresAt && p.Type == ItemFactory.PropertyVisualEffect);
             int removed = item.Properties.RemoveAll(p => p.DurationType == k.Temporary && now >= p.ExpiresAt);
             if (removed > 0) _world.MarkChanged(item);
+            if (lookChanged) LookChanged(item, ItemFactory.PropertyVisualEffect);
             if (!item.Properties.Any(p => p.DurationType == k.Temporary)) _tempProperties.Remove(item);
         }
 
@@ -1116,9 +1127,12 @@ public sealed partial class EffectSystem : IWorldSystem
             }
             bool moved = aoe.LastSeen.TryGetValue(o.Id, out var last) && last != o.Position;
             aoe.LastSeen[o.Id] = o.Position;
+            // Request 446: one that walks on clouds is on a cloud or fog, not in it.
+            if (o is Creature walker && o.Id != aoe.AttachedTo && ForkCloudWalk.Treads(_world, aoe, walker, aoe.Contains(o.Position))) continue;
             if (fresh || moved ? aoe.Contains(o.Position) : aoe.Inside.Contains(o.Id)) inside.Add(o.Id);
         }
         foreach (var id in aoe.LastSeen.Keys.Where(id => !present.Contains(id)).ToList()) aoe.LastSeen.Remove(id);
+        ForkCloudWalk.Settle(_world, aoe, present);
         foreach (var id in aoe.Inside.Where(id => !inside.Contains(id)).ToList())
         {
             aoe.Inside.Remove(id);
@@ -1150,6 +1164,7 @@ public sealed partial class EffectSystem : IWorldSystem
     // DestroyObject and expiration both fire exits while the AoE still exists.
     internal void BeforeAreaObjectDestroyed(AreaOfEffect aoe)
     {
+        ForkCloudWalk.ReleaseAll(_world, aoe);
         foreach (var id in aoe.Inside.ToList())
         {
             aoe.Inside.Remove(id);
@@ -1304,7 +1319,7 @@ public sealed partial class EffectSystem : IWorldSystem
             Creature? c = adopted ?? early ?? Scripting.Functions.ObjectFunctions.Spawn(_world,
                 (int)ObjectType.Creature, resref, area, location.Position, location.FacingDegrees * MathF.PI / 180f) as Creature;
             if (c == null) return;
-            if (c != master) { c.Master = master.Id; c.AssociateType = summoned; c.Faction = master.Faction; }
+            if (c != master) { c.Master = master.Id; c.AssociateType = summoned; c.Faction = _world.Factions.FactionOf(master) ?? master.Faction; }
             if (!adoption && e.Ints[1] != 0) Notify("appear", c, new { animation = 1 });
             if (!adoption && c != master) CreatureRules.SummonedLine(_world, master);
             if (!adoption && c != master) ForkSummoning.Augment(_world, master, c, e.SpellId);

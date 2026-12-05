@@ -97,6 +97,7 @@ public sealed partial class InventorySystem
     public object StoreView(Store s, Creature pc)
     {
         var (up, down) = Bonus(s, pc);
+        if (ForkBazaar.IsBazaar(s)) return BazaarView(s, pc, up, down);
         return new
         {
             store = s.Id,
@@ -130,6 +131,44 @@ public sealed partial class InventorySystem
             }).ToArray(),
         };
     }
+
+    /// <summary>The bazaar's window (request 435): the store view with bazaar: true and each item's shelf and source; what this player may not see is left out.</summary>
+    object BazaarView(Store s, Creature pc, int up, int down) => new
+    {
+        store = s.Id,
+        name = s.Name.Resolve(_world.Resources.Talk),
+        markUp = s.MarkUp + up,
+        markDown = s.MarkDown + down,
+        gold = s.Gold,
+        playerGold = pc.Gold,
+        grid = new { width = StoreGrid.Width, pageHeight = StoreGrid.PageHeight, pages = StoreGrid.Pages },
+        categoryPages = s.CategoryPages,
+        maxBuyPrice = s.MaxBuyPrice,
+        identifyCost = s.IdentifyPrice,
+        blackMarket = s.BlackMarket,
+        bazaar = true,
+        matmode = OpenWinter.Game.Rules.ForkMaterials.Mode(_world),
+        canSetMatmode = OpenWinter.Game.Rules.ForkMaterials.CanSet(_world, pc),
+        offers = Items(pc).Where(i => SlotOf(pc, i) < 0).Select(i => new { id = i.Id, price = BuyPrice(s, i, pc) }).ToArray(),
+        items = s.Inventory.Where(i => !i.IsDestroyed && !ForkBazaar.Hides(_world, i, pc)).Select(i => new
+        {
+            id = i.Id,
+            name = i.Name.Resolve(_world.Resources.Talk),
+            resref = i.ResRef,
+            baseItem = i.BaseItem,
+            stack = i.StackSize,
+            panel = i.StorePanel >= 0 ? i.StorePanel : Rules.StorePanel(i.BaseItem),
+            infinite = i.Infinite,
+            identified = i.Identified,
+            price = SellPrice(s, i, pc),
+            icon = Icon(i, pc),
+            x = i.InvX,
+            y = i.InvY,
+            info = ItemInfo(i, pc),
+            shelf = i.Locals.Strings.GetValueOrDefault(ForkBazaar.ShelfLocal) ?? "MISC",
+            source = i.Locals.Strings.GetValueOrDefault(ForkBazaar.SourceLocal) ?? "",
+        }).ToArray(),
+    };
 
     /// <summary>
     /// What the player's race knows of things made of this item's material (fork_race_skill rows with a Material for
@@ -177,7 +216,7 @@ public sealed partial class InventorySystem
     {
         EnsureLoaded();
         Load(s);
-        if (item.IsDestroyed || Owner(item) != s) return false;
+        if (item.IsDestroyed || Owner(item) != s || ForkBazaar.IsBazaar(s) && ForkBazaar.Hides(_world, item, pc)) return false;
         int price = SellPrice(s, item, pc);
         if (pc.Gold < price) return false;
         Item bought = item;

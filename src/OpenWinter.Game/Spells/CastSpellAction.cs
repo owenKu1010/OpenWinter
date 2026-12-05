@@ -337,6 +337,7 @@ public sealed partial class CastSpellAction : GameAction
             {
                 foreach (var line in lacking) Feedback(world, owner, line);
                 Rules.ForkFocusShop.Offer(world, c, Spell, _slot.Class);
+                Rules.ForkMaterialShop.Offer(world, c, Spell, _slot.Class);
                 return false;
             }
             _stalk = _slot.Kind is not (SlotKind.Ability or SlotKind.Power) && Rules.ForkBeholder.StalkClass(world, _slot.Class);
@@ -800,7 +801,7 @@ public sealed partial class CastSpellAction : GameAction
         // The engine's own pre-cast checks: grappling, costly components, OW_ON_PRECAST (Rules.ForkPreCast; PnP only).
         if (!Fake && !IsItem && owner is Creature pre && _info != null
             && Rules.ForkPreCast.Check(world, pre, Spell, _info.ClassType, _info.SpellLevel, _info.MetaMagic | AutoMeta(world, owner) | Sudden(world, owner), Target, _slot?.Kind is SlotKind.Ability or SlotKind.Power) is { } preWhy)
-            return Lose(world, owner, preWhy, spend: preWhy is not ("components" or "focus" or "pouch" or "celestial" or "alignment" or "abstinence" or "verbal" or "somatic" or "material"));
+            return Lose(world, owner, preWhy, spend: preWhy is not ("components" or "focus" or "pouch" or "matitems" or "celestial" or "alignment" or "abstinence" or "verbal" or "somatic" or "material"));
         if (!Fake && !IsItem && owner is Creature payer && _info != null && Rules.ForkPreCast.On(world))
         {
             Rules.ForkPreCast.Pay(world, payer, Spell, _info.ClassType, Target, _slot?.Kind is SlotKind.Ability or SlotKind.Power);
@@ -1001,6 +1002,7 @@ public sealed partial class CastSpellAction : GameAction
                 "grappled" => "You cannot cast this spell while grappling.",
                 "components" => "You lack the costly components (gold or experience) this spell needs.",
                 "focus" => "你身上没有这个法术需要的法器。",
+                "matitems" => "你背包里没有这个法术需要的材料物品（可以到奇珍集市买，或在集市改材料规则）。",
                 "pouch" => "你身上没有施法材料包（或神术法器圣徽），无法施展有材料成分的法术。",
                 "verbal" => "你现在的形态发不出声音，无法施展有言语成分的法术。",
                 "somatic" => "你现在的形态做不出施法动作，无法施展有姿势成分的法术。",
@@ -1152,7 +1154,7 @@ public sealed partial class CastSpellAction : GameAction
             && (!Progression.ForkVariantEffects.IsArcane(world, c, _slot.Class) || Rules.CreatureRules.ChanneledAsDivine(world, c, _slot.Class, Spell))
             && Combat.ForkStack.ArmourStopsSpells(world, c, _slot.Class))
         {
-            if (c.IsPC) world.Output?.SendMessage(c, Combat.ForkStack.ArmourMessage);
+            if (c.IsPC) world.Output?.SendMessage(c, Combat.ForkStack.BlockedMessage(world, c));
             return true;
         }
         return chance > 0 && Random.Shared.Next(100) < chance;

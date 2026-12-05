@@ -92,7 +92,10 @@ public static class LevelApplier
         if (plan.Spells.Any(p => p.Class == cls && p.PrcPowers))
             Rules.PrcPsionicLearning.Learn(w, c, cls, ch.Spells.Values.SelectMany(l => l).ToList());
         if (plan.Spells.Any(p => p.Class == cls && p.PrcKnown != null))
+        {
             Rules.PrcKnownLearning.Learn(w, c, cls, ch.Spells.Values.SelectMany(l => l).ToList());
+            Rules.PrcKnownLearning.OfferPathBonus(w, c);   // a path completed: its bonus feat (shd_pathconv)
+        }
         // 自发施法换法术（术士等）：忘掉一个、学会同环的另一个；忘掉的记账，免得 PRC 的旧数据合并回来
         int swapLevel = -1;
         if (plan.CanSwapSpells && ch.SpellSwapForget >= 0 && ch.SpellSwapLearn >= 0)
@@ -167,6 +170,9 @@ public static class LevelApplier
             e.SetByte("EpicLevel", level > 20 ? 1 : 0);
             foreach (var (lvl, list) in learnt.OrderBy(k => k.Key))
                 e.SetList($"KnownList{lvl}", list.Select(sp => new GffStruct().SetWord("Spell", sp)).ToList());
+            // Invocations, utterances, mysteries learnt at this level: taken back from the known spells when it is lost.
+            if (plan.Spells.Any(p => p.Class == cls && p.PrcKnown != null) && ch.Spells.Values.SelectMany(l => l).Any())
+                e.SetList(Rules.PrcKnownLearning.LevelField, ch.Spells.Values.SelectMany(l => l).Distinct().Select(sp => new GffStruct().SetWord("Spell", sp)).ToList());
             // The spellcasting class this level raised by choice (CreatureRules.CastAdvances).
             if (plan.CastAdvance >= 0) e.SetWord(CreatureRules.CastAdvanceField, plan.CastAdvance);
             if (plan.CastAdvanceDivine >= 0) e.SetWord(CreatureRules.CastAdvanceDivineField, plan.CastAdvanceDivine);

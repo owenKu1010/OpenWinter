@@ -133,7 +133,7 @@ public static class ChatPhrases
             if (TemplateRegex(key).Match(line) is { Success: true } hit)
             {
                 var args = new object[PlaceholderCount(key)];
-                for (int i = 0; i < args.Length; i++) args[i] = hit.Groups["g" + i].Value;
+                for (int i = 0; i < args.Length; i++) args[i] = t(hit.Groups["g" + i].Value);
                 return string.Format(t(key), args);
             }
         // A template that starts with its name ("{0} is known."): only one with enough words of its own (request 25)
@@ -172,7 +172,8 @@ public static class ChatPhrases
     {
         if (TemplateRegex(key).Match(line) is not { Success: true } hit) return null;
         var args = new object[PlaceholderCount(key)];
-        for (int i = 0; i < args.Length; i++) args[i] = hit.Groups["g" + i].Value;
+        // A name put into the line (an item, a creature PRC8 names in English) is looked up too; anything else stays as it came.
+        for (int i = 0; i < args.Length; i++) args[i] = t(hit.Groups["g" + i].Value);
         return string.Format(t(key), args);
     }
 

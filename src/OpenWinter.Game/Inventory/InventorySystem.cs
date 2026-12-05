@@ -853,7 +853,7 @@ public sealed partial class InventorySystem : IWorldSystem
         if (slot >= 0 && !item.HiddenWhenEquipped)
         {
             var v = ItemFactory.Visual(EquipSlot.Bit(slot), item);
-            visual = new { slot = v.Slot, baseItem = v.BaseItem, modelParts = v.ModelParts, colors = v.Colors, armorParts = v.ArmorParts };
+            visual = new { slot = v.Slot, baseItem = v.BaseItem, modelParts = v.ModelParts, colors = v.Colors, armorParts = v.ArmorParts, visualEffects = v.VisualEffects };
         }
         _world.Output.Notify("creature-equipment", c, new { item = item.Id, slot, visual });
     }
@@ -920,8 +920,8 @@ public sealed partial class InventorySystem : IWorldSystem
             creature = target.Id,
             gold = target.Gold,
             weight = Rules.CarriedTenths(target),
-            normalLoad = enc.GetInt(str, "Normal", 0),
-            heavyLoad = enc.GetInt(str, "Heavy", 0),
+            normalLoad = enc.GetInt(str, "Normal", 0) + global::OpenWinter.Game.Rules.ForkPartyCarry.Extra(_world, target).Normal,
+            heavyLoad = enc.GetInt(str, "Heavy", 0) + global::OpenWinter.Game.Rules.ForkPartyCarry.Extra(_world, target).Heavy,
             encumbrance = Rules.Encumbrance(target),
             grid = new { width = BackpackGrid.Width, pageHeight = BackpackGrid.PageHeight, pages = BackpackGrid.Pages },
             bagGrid = new { width = BagGrid.Width, pageHeight = BagGrid.PageHeight, pages = BagGrid.Pages },

@@ -203,6 +203,27 @@ int OW_MoveAttack(object oAttacker, object oTarget, location lBefore, location l
 // Flyby Attack (request 427): a flying creature with the feat (or local OW_FLYBY) moves, makes one attack at any point of the move, moves
 // on, over its fly speed; the foe keeps its attack of opportunity. 1 queued, 0 classic, -1 no target, -2 can't attack, -3 not flying, -4 no feat.
 int OW_FlybyAttack(object oAttacker, object oTarget, location lBefore, location lAfter);
+// Joins two areas edge to edge (request 167): sides 0 north, 1 east, 2 south, 3 west; a creature walking up to the edge steps out of the other area's
+// edge, at x (or y) + fOffset along it. Both ends are saved with the areas. 1 linked, 0 can't, 2 not an area. OW_AreaUnlink takes it away (1 gone, 0 none).
+int OW_AreaLink(object oArea, int nSide, object oOther, int nOtherSide, float fOffset = 0.0);
+int OW_AreaUnlink(object oArea, int nSide);
+// Shield guardian (request 431, PnP): shield other on (nOn 1) or off for the guardian: half of each kind of damage its wearer takes goes to it, while
+// both are within 100 feet. 1 done, 0 can't, -1 classic rules.
+int OW_GuardianShield(object oGuardian, int nOn = 1);
+// Keeps a spell of up to 4th level in the guardian (1 stored, 0 it holds one or too high a level, -1 classic, -2 not a guardian), and lets it go at oTarget (1 cast, 0 none kept).
+int OW_GuardianStore(object oGuardian, int nSpell, int nCasterLevel, int nSaveDc);
+int OW_GuardianRelease(object oGuardian, object oTarget);
+// Contact (request 432, ApiLevel 29): 0 when Protection from Evil (OW_WARD_SUMMONED) or a magic circle / Hallow ward (OW_AddWard, summoned-only)
+// keeps oAttacker's natural weapons and hands off oDefender (a summoned or OW_CONJURED creature of the warded alignment); else 1.
+int OW_CanTouch(object oAttacker, object oDefender);
+// Takes nLevels levels away for good (recorded, OW_RestoreLostLevel gives them back). Returns the levels lost, -1 when a 1st-level creature lost 2 Con instead.
+int OW_LoseLevel(object oCreature, int nLevels = 1);
+// Whole game days since oCreature died; -1 when alive.
+int OW_DeadSince(object oCreature);
+// Each prepared spell still ready, and each use left of a spontaneous caster, is lost with nPercent chance (a rest gives them back). Returns how many.
+int OW_SpellLoss(object oCreature, int nPercent = 50);
+// Raise Dead hit points: sets oCreature's hit points to its Hit Dice (at least 1, at most its maximum) and returns them; 0 dead, -1 classic rules.
+int OW_RaisedHitPoints(object oCreature);
 
 // Throws the melee weapon in oThrower's main hand at oTarget (PHB p.113: 10-foot range increment, five of them, -4 unless
 // the weapon has the local int OW_THROWING 1). It lands by the target unless it has OW_RETURNING 1. Tabletop rules only.
@@ -1769,6 +1790,73 @@ int OW_CanDivine(object oDiviner, object oTarget, int nCasterLevel = 0, object o
     return NWNXPopInt();
 }
 
+// 接口 432 item 2: wards oObject (creature, item, door, placeable, or an area: everything standing in it is warded too) against
+// divination for nSeconds (below 0: for good, 0: takes the ward off). A Divination spell cast at a warded thing fails outright
+// (Mind Blank, Sequester, Private Sanctum), OW_CanDivine says 0, See Invisibility and True Seeing do not show a warded creature.
+// Its own divinations still work. Returns 1 done, 0 no such object, -5 classic rules (tabletop rules only).
+int OW_SetDivinationWard(object oObject, int nSeconds = -1)
+{
+    NWNXPushObject(oObject);
+    NWNXPushInt(nSeconds);
+    NWNXCall("NWNX_OpenWinter", "DivinationWard");
+    return NWNXPopInt();
+}
+
+// 1 when oObject is warded against divination: its own ward, or that of the area it stands in (tabletop rules only).
+int OW_IsDivinationWarded(object oObject)
+{
+    NWNXPushObject(oObject);
+    NWNXCall("NWNX_OpenWinter", "DivinationWarded");
+    return NWNXPopInt();
+}
+
+// 接口 432 item 3 (Mordenkainen's Disjunction): takes every item property off oItem for good (the temporary ones too); the base item and
+// its look stay, so it is a mundane item now. Returns how many were taken off. The spell script rolls the Will save, the artifact exception
+// and the Antimagic area itself. Both rule sets.
+int OW_StripItemMagic(object oItem)
+{
+    NWNXPushObject(oItem);
+    NWNXCall("NWNX_OpenWinter", "StripItemMagic");
+    return NWNXPopInt();
+}
+
+// Request 441 (3): 1 when oItem is an artifact (item integer OW_ARTIFACT, or the Artifact column of its baseitems.2da row); Mordenkainen's Disjunction spares it.
+int OW_IsArtifact(object oItem)
+{
+    NWNXPushObject(oItem);
+    NWNXCall("NWNX_OpenWinter", "IsArtifact");
+    return NWNXPopInt();
+}
+
+// Request 441 (3): 1 when oObject stands in a place where magic fails (an Antimagic Field); an item counts where it lies or its carrier stands.
+int OW_InAntimagic(object oObject)
+{
+    NWNXPushObject(oObject);
+    NWNXCall("NWNX_OpenWinter", "InAntimagic");
+    return NWNXPopInt();
+}
+
+// 接口 439 (legendary locations): oCreature has done what the "script" location sId (a row Id of fork_legendloc.2da) asks. The engine checks the
+// conditions as for any location, gives the reward, or tells the player to choose a feat (notify legend-loc). Returns 1 done, 0 no creature or not a
+// "script" location, -1 the conditions are not met, -5 classic rules. Tabletop rules only.
+int OW_LegendLocComplete(object oCreature, string sId)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushString(sId);
+    NWNXCall("NWNX_OpenWinter", "LegendLoc");
+    return NWNXPopInt();
+}
+
+// Whether the creature holds the legendary location's reward now (earned, and not run out). For what the script applies itself: attitudes, leadership and
+// the like (the engine gives feats, bonuses, rerolls and takes curses off by itself). 1 holds, 0 not.
+int OW_LegendLocHas(object oCreature, string sId)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushString(sId);
+    NWNXCall("NWNX_OpenWinter", "LegendLocHas");
+    return NWNXPopInt();
+}
+
 // Wild empathy (tabletop rules): d20 + druid/ranger/fork_wildempathy levels + Charisma on the attitude table, for an
 // animal (a beast or magical beast of Intelligence 1-2 at -4). bRushed: a full-round action at -10 instead of a minute.
 // Returns the new attitude (1 hostile, 2 unfriendly, 3 indifferent, 4 friendly, 5 helpful; also kept in the target's
@@ -1882,6 +1970,10 @@ const int OW_WARD_EVIL = 1;             // evil creatures
 const int OW_WARD_NOT_GOOD = 2;         // creatures that aren't good
 const int OW_WARD_GOOD = 3;             // good creatures
 const int OW_WARD_NOT_EVIL = 4;         // creatures that aren't evil
+const int OW_WARD_CHAOTIC = 5;          // chaotic creatures (request 441)
+const int OW_WARD_LAWFUL = 6;           // lawful creatures
+const int OW_WARD_NOT_CHAOTIC = 7;      // creatures that aren't chaotic
+const int OW_WARD_NOT_LAWFUL = 8;       // creatures that aren't lawful
 
 // Give oOwner a circle of fFeet that some creatures can't enter of their own will: of nRace (-1 any), with fewer than
 // nMaxHD hit dice (0 any), of nAlign, only summoned ones with bSummoned. Under PnP rules their steps into it don't happen;
@@ -2009,6 +2101,15 @@ effect OW_ShapeAreaOfEffect(effect eAoE, int nShape, float fSize, float fWidth =
     NWNXCall("NWNX_OpenWinter", "ShapeAreaOfEffect");
     if (NWNXPopInt() != OW_YES) return eAoE;
     return NWNXPopEffect();
+}
+
+// 接口 432 item 4: a circular EffectAreaOfEffect of any radius (OW_ShapeAreaOfEffect with the circle): Storm of Vengeance's cloud is
+// 360 ft. = 109.728 m. Metres. To stop ranged weapon attacks across it (the storm: no ranged attacks under it), set the int
+// OW_WIND_ZONE to -1 on the area of effect object once it exists (GetAreaOfEffectObject... the object the effect made): a shot
+// whose line crosses it misses (接口 327). Not in the classic rules, nor on an old engine: eAoE comes back as it was.
+effect OW_AreaOfEffectRadius(effect eAoE, float fRadiusMeters)
+{
+    return OW_ShapeAreaOfEffect(eAoE, 1, fRadiusMeters);
 }
 
 // ---------------------------------------------------------------- hidden areas of effect (ApiLevel 8)
@@ -4102,6 +4203,89 @@ int OW_MoveAttack(object oAttacker, object oTarget, location lBefore, location l
     return NWNXPopInt();
 }
 
+int OW_CanTouch(object oAttacker, object oDefender)
+{
+    NWNXPushObject(oAttacker);
+    NWNXPushObject(oDefender);
+    NWNXCall("NWNX_OpenWinter", "CanTouch");
+    return NWNXPopInt();
+}
+
+int OW_LoseLevel(object oCreature, int nLevels = 1)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nLevels);
+    NWNXCall("NWNX_OpenWinter", "LoseLevel");
+    return NWNXPopInt();
+}
+
+int OW_DeadSince(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "DeadSince");
+    return NWNXPopInt();
+}
+
+int OW_RaisedHitPoints(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "RaisedHitPoints");
+    return NWNXPopInt();
+}
+
+int OW_SpellLoss(object oCreature, int nPercent = 50)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nPercent);
+    NWNXCall("NWNX_OpenWinter", "SpellLoss");
+    return NWNXPopInt();
+}
+
+int OW_AreaLink(object oArea, int nSide, object oOther, int nOtherSide, float fOffset = 0.0)
+{
+    NWNXPushObject(oArea);
+    NWNXPushInt(nSide);
+    NWNXPushObject(oOther);
+    NWNXPushInt(nOtherSide);
+    NWNXPushFloat(fOffset);
+    NWNXCall("NWNX_OpenWinter", "AreaLink");
+    return NWNXPopInt();
+}
+
+int OW_GuardianShield(object oGuardian, int nOn = 1)
+{
+    NWNXPushObject(oGuardian);
+    NWNXPushInt(nOn);
+    NWNXCall("NWNX_OpenWinter", "GuardianShield");
+    return NWNXPopInt();
+}
+
+int OW_GuardianStore(object oGuardian, int nSpell, int nCasterLevel, int nSaveDc)
+{
+    NWNXPushObject(oGuardian);
+    NWNXPushInt(nSpell);
+    NWNXPushInt(nCasterLevel);
+    NWNXPushInt(nSaveDc);
+    NWNXCall("NWNX_OpenWinter", "GuardianStore");
+    return NWNXPopInt();
+}
+
+int OW_GuardianRelease(object oGuardian, object oTarget)
+{
+    NWNXPushObject(oGuardian);
+    NWNXPushObject(oTarget);
+    NWNXCall("NWNX_OpenWinter", "GuardianRelease");
+    return NWNXPopInt();
+}
+
+int OW_AreaUnlink(object oArea, int nSide)
+{
+    NWNXPushObject(oArea);
+    NWNXPushInt(nSide);
+    NWNXCall("NWNX_OpenWinter", "AreaUnlink");
+    return NWNXPopInt();
+}
+
 int OW_FlybyAttack(object oAttacker, object oTarget, location lBefore, location lAfter)
 {
     NWNXPushObject(oAttacker);
@@ -5525,6 +5709,44 @@ int OW_Whirlwind(object oCreature, int bOn = TRUE)
     return NWNXPopInt();
 }
 
+// 接口 424. oCreature (a water elemental with OW_VORTEX = 1) turns into a whirlpool (bOn = TRUE) under water, once every 10 minutes, for
+// 1 round per 2 Hit Dice, or takes its own shape again (bOn = FALSE). Returns 1 done, 2 already one, 0 not able, -1 not under water,
+// -2 used in the last 10 minutes, -5 classic rules.
+int OW_Vortex(object oCreature, int bOn = TRUE)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(bOn);
+    NWNXCall("NWNX_OpenWinter", "Vortex");
+    return NWNXPopInt();
+}
+
+// 接口 424. The whirlpool oElemental lets oVictim go (OBJECT_INVALID: everyone). Returns how many went free.
+int OW_VortexRelease(object oElemental, object oVictim = OBJECT_INVALID)
+{
+    NWNXPushObject(oElemental);
+    NWNXPushObject(oVictim);
+    NWNXCall("NWNX_OpenWinter", "VortexRelease");
+    return NWNXPopInt();
+}
+
+// 接口 424. The water elemental whose whirlpool holds oCreature, OBJECT_INVALID for none.
+object OW_VortexHolder(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "VortexHolder");
+    return NWNXPopObject();
+}
+
+// 接口 432. The sum of the highest positive and the lowest negative value of the zone variable sName among the zones oObject stands in
+// (0 when none): sName "OW_ZONE_TURN" is the turning modifier (Hallow +4, Desecrate -4), "OW_ZONE_NO_UNDEAD" = 1 forbids creating undead.
+int OW_ZoneMark(object oObject, string sName)
+{
+    NWNXPushObject(oObject);
+    NWNXPushString(sName);
+    NWNXCall("NWNX_OpenWinter", "ZoneMark");
+    return NWNXPopInt();
+}
+
 // 接口 409. oCreature crushes ("crush") or sweeps its tail ("sweep"), if fork_bigattack.2da gives it that: every enemy within
 // the reach (and, for the sweep, the half circle behind it) and small enough makes a Reflex save, DC 10 + half its Hit Dice +
 // its Strength modifier, or takes the dice of its size as bludgeoning damage (the row says: half on a save, thrown down on a
@@ -5623,4 +5845,257 @@ int OW_AreaGrowthExtend(object oArea, float fMetres)
     NWNXPushFloat(fMetres);
     NWNXCall("NWNX_OpenWinter", "AreaGrowthExtend");
     return NWNXPopInt() == 1 ? OW_YES : OW_NO;
+}
+
+// 接口 430. Zones: a round piece inside an area (Genesis "in place"), made while the game runs. It has an edge nobody crosses (walking, flying,
+// pathfinding all go round), a radius that can be set or grow by the calendar, and its own variables that the rules read inside it as they
+// read a trigger's (OW_NO_AIR, OW_COLD, OW_HEAT, OW_DIFFICULT, OW_SHELTER, OW_TERRAIN ...). Saved with the area. Zone numbers are 1 and up.
+// The radius is at least 1 m, and no more than reaches the nearest side of the area. Returns the zone's number; 0 when none was made or the
+// engine is old; -1 when oArea is not an area.
+int OW_ZoneCreate(object oArea, vector vCentre, float fRadius, string sTag = "")
+{
+    if (OW_Supports("ZoneCreate") != OW_YES) return 0;
+    NWNXPushObject(oArea);
+    NWNXPushFloat(vCentre.x);
+    NWNXPushFloat(vCentre.y);
+    NWNXPushFloat(fRadius);
+    NWNXPushString(sTag);
+    NWNXCall("NWNX_OpenWinter", "ZoneCreate");
+    return NWNXPopInt();
+}
+
+// 接口 430. Takes a zone away with its variables and its water. OW_YES; OW_NO no such zone; OW_OLD_ENGINE.
+int OW_ZoneRemove(object oArea, int nZone)
+{
+    if (OW_Supports("ZoneRemove") != OW_YES) return OW_OLD_ENGINE;
+    NWNXPushObject(oArea);
+    NWNXPushInt(nZone);
+    NWNXCall("NWNX_OpenWinter", "ZoneRemove");
+    return NWNXPopInt() == 1 ? OW_YES : OW_NO;
+}
+
+// 接口 430. Sets the radius (metres) for good: any growth stops. OW_YES; OW_NO no such zone; OW_OLD_ENGINE.
+int OW_ZoneSetRadius(object oArea, int nZone, float fRadius)
+{
+    if (OW_Supports("ZoneRadius") != OW_YES) return OW_OLD_ENGINE;
+    NWNXPushObject(oArea);
+    NWNXPushInt(nZone);
+    NWNXPushFloat(fRadius);
+    NWNXCall("NWNX_OpenWinter", "ZoneRadius");
+    return NWNXPopInt() == 1 ? OW_YES : OW_NO;
+}
+
+// 接口 430. As OW_AreaGrowth, for a zone: starts at fStart metres now, grows fPerDay metres a day to fCap, then fSlowPerDay a day (Genesis: 1 ft a
+// day to 180 ft, then 1 ft a week). Stops at the nearest side of the area. fStart of 0 or less ends the growth and keeps the radius.
+// OW_YES; OW_NO no such zone; OW_OLD_ENGINE.
+int OW_ZoneGrowth(object oArea, int nZone, float fStart, float fPerDay, float fCap, float fSlowPerDay = 0.0)
+{
+    if (OW_Supports("ZoneGrowth") != OW_YES) return OW_OLD_ENGINE;
+    NWNXPushObject(oArea);
+    NWNXPushInt(nZone);
+    NWNXPushFloat(fStart);
+    NWNXPushFloat(fPerDay);
+    NWNXPushFloat(fCap);
+    NWNXPushFloat(fSlowPerDay);
+    NWNXCall("NWNX_OpenWinter", "ZoneGrowth");
+    return NWNXPopInt() == 1 ? OW_YES : OW_NO;
+}
+
+// 接口 430. Raises the radius a zone's growth grows to by fMetres (casting again): what has grown is kept. OW_YES; OW_NO no such zone or it doesn't grow;
+// OW_OLD_ENGINE.
+int OW_ZoneGrowthExtend(object oArea, int nZone, float fMetres)
+{
+    if (OW_Supports("ZoneGrowthExtend") != OW_YES) return OW_OLD_ENGINE;
+    NWNXPushObject(oArea);
+    NWNXPushInt(nZone);
+    NWNXPushFloat(fMetres);
+    NWNXCall("NWNX_OpenWinter", "ZoneGrowthExtend");
+    return NWNXPopInt() == 1 ? OW_YES : OW_NO;
+}
+
+// 接口 430. Opens (TRUE) or closes (FALSE) the zone's edge: while it is open anybody crosses. A script lets its owner and friends in by opening
+// it, then closing it again; who is across is not moved. OW_YES; OW_NO no such zone; OW_OLD_ENGINE.
+int OW_ZoneOpen(object oArea, int nZone, int bOpen)
+{
+    if (OW_Supports("ZoneOpen") != OW_YES) return OW_OLD_ENGINE;
+    NWNXPushObject(oArea);
+    NWNXPushInt(nZone);
+    NWNXPushInt(bOpen);
+    NWNXCall("NWNX_OpenWinter", "ZoneOpen");
+    return NWNXPopInt() == 1 ? OW_YES : OW_NO;
+}
+
+// 接口 430. The number of the zone an object stands in, 0 when in none (the smallest when zones lie inside each other). For furniture and the like.
+int OW_ZoneOf(object oObject)
+{
+    if (OW_Supports("ZoneOf") != OW_YES) return 0;
+    NWNXPushObject(oObject);
+    NWNXCall("NWNX_OpenWinter", "ZoneOf");
+    return NWNXPopInt();
+}
+
+// 接口 430. The number of the zone at a place of the area (vAt's x and y), 0 for none.
+int OW_ZoneAt(object oArea, vector vAt)
+{
+    if (OW_Supports("ZoneAt") != OW_YES) return 0;
+    NWNXPushObject(oArea);
+    NWNXPushFloat(vAt.x);
+    NWNXPushFloat(vAt.y);
+    NWNXCall("NWNX_OpenWinter", "ZoneAt");
+    return NWNXPopInt();
+}
+
+// 接口 430. The number of the nIndex-th zone (from 0) with the tag, 0 for none; an empty tag means any.
+int OW_ZoneFind(object oArea, string sTag = "", int nIndex = 0)
+{
+    if (OW_Supports("ZoneFind") != OW_YES) return 0;
+    NWNXPushObject(oArea);
+    NWNXPushString(sTag);
+    NWNXPushInt(nIndex);
+    NWNXCall("NWNX_OpenWinter", "ZoneFind");
+    return NWNXPopInt();
+}
+
+// 接口 430. A float about a zone: "radius" (metres, now), "x", "y" (the centre), "cap" (what it grows to), "rate" (metres a day it grows by now),
+// "open" (1 or 0), "growing" (1 or 0); "count" is how many zones the area has (nZone ignored). -1 for no such zone or thing, and on an old engine.
+float OW_ZoneInfo(object oArea, int nZone, string sWhat)
+{
+    if (OW_Supports("ZoneInfo") != OW_YES) return -1.0;
+    NWNXPushObject(oArea);
+    NWNXPushInt(nZone);
+    NWNXPushString(sWhat);
+    NWNXCall("NWNX_OpenWinter", "ZoneInfo");
+    return NWNXPopFloat();
+}
+
+// 接口 430. A zone's own variables. The rules read these names inside the zone as they read a trigger's (or the area's): OW_NO_AIR (1; -1 air in
+// a zone of a no-air area), OW_COLD, OW_HEAT, OW_DUST, OW_DIFFICULT (1, 2; -1 a path), OW_SHELTER, OW_SHADE, OW_TERRAIN (string)...
+// Zone only: OW_ZONE_WATER (float feet the water stands higher inside, negative lower; kept on the zone's circle as it grows),
+// OW_ZONE_SUN_FOG, OW_ZONE_MOON_FOG (0 to 255), OW_ZONE_SKYBOX, OW_ZONE_WEATHER (0 clear, 1 rain, 2 snow), OW_ZONE_MUSIC_DAY, OW_ZONE_MUSIC_NIGHT,
+// OW_ZONE_MUSIC_BATTLE (ambientmusic.2da rows): a player inside is sent these for himself, and the area's own on leaving. Giving 0 (or "") takes
+// a variable away. OW_YES; OW_NO no such zone; OW_OLD_ENGINE.
+int OW_ZoneSetInt(object oArea, int nZone, string sName, int nValue)
+{
+    if (OW_Supports("ZoneSetInt") != OW_YES) return OW_OLD_ENGINE;
+    NWNXPushObject(oArea);
+    NWNXPushInt(nZone);
+    NWNXPushString(sName);
+    NWNXPushInt(nValue);
+    NWNXCall("NWNX_OpenWinter", "ZoneSetInt");
+    return NWNXPopInt() == 1 ? OW_YES : OW_NO;
+}
+
+int OW_ZoneSetFloat(object oArea, int nZone, string sName, float fValue)
+{
+    if (OW_Supports("ZoneSetFloat") != OW_YES) return OW_OLD_ENGINE;
+    NWNXPushObject(oArea);
+    NWNXPushInt(nZone);
+    NWNXPushString(sName);
+    NWNXPushFloat(fValue);
+    NWNXCall("NWNX_OpenWinter", "ZoneSetFloat");
+    return NWNXPopInt() == 1 ? OW_YES : OW_NO;
+}
+
+int OW_ZoneSetString(object oArea, int nZone, string sName, string sValue)
+{
+    if (OW_Supports("ZoneSetString") != OW_YES) return OW_OLD_ENGINE;
+    NWNXPushObject(oArea);
+    NWNXPushInt(nZone);
+    NWNXPushString(sName);
+    NWNXPushString(sValue);
+    NWNXCall("NWNX_OpenWinter", "ZoneSetString");
+    return NWNXPopInt() == 1 ? OW_YES : OW_NO;
+}
+
+int OW_ZoneGetInt(object oArea, int nZone, string sName)
+{
+    if (OW_Supports("ZoneGetInt") != OW_YES) return 0;
+    NWNXPushObject(oArea);
+    NWNXPushInt(nZone);
+    NWNXPushString(sName);
+    NWNXCall("NWNX_OpenWinter", "ZoneGetInt");
+    return NWNXPopInt();
+}
+
+float OW_ZoneGetFloat(object oArea, int nZone, string sName)
+{
+    if (OW_Supports("ZoneGetFloat") != OW_YES) return 0.0;
+    NWNXPushObject(oArea);
+    NWNXPushInt(nZone);
+    NWNXPushString(sName);
+    NWNXCall("NWNX_OpenWinter", "ZoneGetFloat");
+    return NWNXPopFloat();
+}
+
+string OW_ZoneGetString(object oArea, int nZone, string sName)
+{
+    if (OW_Supports("ZoneGetString") != OW_YES) return "";
+    NWNXPushObject(oArea);
+    NWNXPushInt(nZone);
+    NWNXPushString(sName);
+    NWNXCall("NWNX_OpenWinter", "ZoneGetString");
+    return NWNXPopString();
+}
+
+// 接口 DS-01. oCreature (Trap Breaker) attacks the found trap oTrap in melee to disarm it. Returns 1 disarmed, 2 missed (the trap went off
+// on it), 0 cannot, -1 no standard action, -5 classic rules.
+int OW_TrapBreak(object oCreature, object oTrap)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushObject(oTrap);
+    NWNXCall("NWNX_OpenWinter", "TrapBreak");
+    return NWNXPopInt();
+}
+
+// 接口 DS-06. The bonus oCreature (Dungeon Crasher) has against traps: to saves (the engine adds it) and to armour class against a trap's attack.
+int OW_TrapGuard(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "TrapGuard");
+    return NWNXPopInt();
+}
+
+// 接口 DS-06. The bonus to oCreature's Strength check to break a door, a wall or the like.
+int OW_BreakBonus(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "BreakBonus");
+    return NWNXPopInt();
+}
+
+// 接口 438. Gives the phylactery golem oGolem the spell-like abilities its string OW_GRISGOL_SPELLS names (one use a day each, caster level 20,
+// save DC 10 + half the spell level). Returns how many were added. Call it after setting the string on a golem that already exists.
+int OW_Grisgol(object oGolem)
+{
+    NWNXPushObject(oGolem);
+    NWNXCall("NWNX_OpenWinter", "Grisgol");
+    return NWNXPopInt();
+}
+
+// 接口 440. The rope golem oGolem falls into a heap (bHeap = TRUE; once a day, it can't move or fight, heals 10 a round) or gets up (FALSE).
+// Returns 1 done, 0 cannot, -1 already used today, -5 classic rules.
+int OW_Disassemble(object oGolem, int bHeap = TRUE)
+{
+    NWNXPushObject(oGolem);
+    NWNXPushInt(bHeap);
+    NWNXCall("NWNX_OpenWinter", "Disassemble");
+    return NWNXPopInt();
+}
+
+// The divine class (classes.2da row) the transformed dragon's caster levels go to (fork_castshift feat; request 445), or -1 (no creature, no divine
+// transformation, no divine class).
+int OW_GetCastShiftClass(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "CastShiftClass");
+    return NWNXPopInt();
+}
+
+// Chooses that class (a divine spellcasting class the creature has levels in); -1 goes back to the first. 1 done, 0 not such a class.
+int OW_ChooseCastShiftClass(object oCreature, int nClass)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nClass);
+    NWNXCall("NWNX_OpenWinter", "ChooseCastShiftClass");
+    return NWNXPopInt();
 }

@@ -22,12 +22,13 @@ public class ForkVariantRiderTests
         var rm = ResMan.ForModule(TestData.Paths, Path.Combine(TestData.Config!.GameRoot, "data/nwm/Prelude.nwm"));
         var src = new MemorySource("variant riders");
         void Set(string name, string text) => src.Set(ResKey.Of(name, ResType.TwoDA), Encoding.UTF8.GetBytes("2DA V2.0\n\n" + text));
-        Set(ForkVariants.SlotTable, $"    Class Slot Name Kind Feats Levels\n0   {Fighter} PLAIN **** FEAT 100 1\n");
+        Set(ForkVariants.SlotTable, $"    Class Slot Name Kind Feats Levels\n0   {Fighter} PLAIN **** FEAT 100 1\n1   {cls} TRAP_SENSE **** SCRIPT **** ****\n");
         Set(ForkVariants.VariantTable,
-            "    Label Name Desc Class Kind Replaces Gives Races Excludes System Level Align Max Domain TrapSense Companion LeaveOnSave FoeStep FoeBoost FoeSkills CompanionRow ReplaceSpells PickTable PickGroup PickCount PickFree CompanionList FoeEvery FoeTypes TrapFind SearchSkill DisarmSeconds BookFree DomainSlot DisarmMagic\n" +
-            $"0   Rider **** **** {cls} ALT PLAIN **** **** **** **** 0 **** 0 **** 2 4:2+1;3:1 1 3 1 7 2 {replace} vpicks Rider 2 1 1;2 3 {CombatK.FavoredEnemies.First(f => f.Race == 1).Feat} 1 17:-5 2 V:2 1 1\n" +
-            $"1   Plain **** **** {cls} ALT PLAIN **** **** **** **** 0 **** 0 **** **** **** **** **** **** **** **** **** **** **** **** **** **** **** **** **** **** **** **** **** ****\n" +
-            $"2   Listed **** **** {cls} ALT PLAIN **** **** **** **** 0 **** 0 **** **** **** **** **** **** **** **** **** **** **** **** **** 1;2 **** **** **** **** **** **** **** ****\n");
+            "    Label Name Desc Class Kind Replaces Gives Races Excludes System Level Align Max Domain TrapSense Companion LeaveOnSave FoeStep FoeBoost FoeSkills CompanionRow ReplaceSpells PickTable PickGroup PickCount PickFree CompanionList FoeEvery FoeTypes TrapFind SearchSkill DisarmSeconds BookFree DomainSlot DisarmMagic TrapBreak TrapGuard BreakStr WallSlam\n" +
+            $"0   Rider **** **** {cls} ALT PLAIN **** **** **** **** 0 **** 0 **** 2 4:2+1;3:1 1 3 1 7 2 {replace} vpicks Rider 2 1 1;2 3 {CombatK.FavoredEnemies.First(f => f.Race == 1).Feat} 1 17:-5 2 V:2 1 1 1 2:2;6:4 2:5;6:10 2:4d6x2;6:8d6x3\n" +
+            $"1   Plain **** **** {cls} ALT PLAIN **** **** **** **** 0 **** 0 **** **** **** **** **** **** **** **** **** **** **** **** **** **** **** **** **** **** **** **** **** **** **** **** **** ****\n" +
+            $"2   Listed **** **** {cls} ALT PLAIN **** **** **** **** 0 **** 0 **** **** **** **** **** **** **** **** **** **** **** **** **** 1;2 **** **** **** **** **** **** **** **** **** **** **** ****\n" +
+            $"4   Totem **** **** {cls} ALT TRAP_SENSE **** **** **** **** 0 **** 0 **** **** **** **** **** **** **** **** **** **** **** **** **** **** **** **** **** **** **** **** **** **** **** **** **** ****\n");
         Set("vpicks", "    Label FeatIndex GrantedOnLevel\n0   A 0 0\n1   B 1 1\n2   C 2 1\n");
         rm.AddFirst(src);
         rm.ClearCaches();
@@ -267,5 +268,35 @@ public class ForkVariantRiderTests
         Assert.Contains(plan.Errors, e => e.Message == "Choose a domain.");
         var ok = ProgressionRules.Plan(w, c, new LevelChoice { Class = Wizard, Variants = ["Rider"], Domain1 = 0 }, player: false, checkVariables: false);
         Assert.DoesNotContain(ok.Errors, e => e.Message == "Choose a domain.");
+    }
+
+    [DataFact]
+    public void DungeonScapeTrapBreakerAndDungeonCrasherColumnsReadByLevel()
+    {
+        var (w, c) = Make();
+        var fighter = c.Classes.First(k => k.Class == Fighter);
+        Assert.False(ForkVariantEffects.TrapBreak(w, c));
+        c.Locals.Strings[ForkVariants.Local + Fighter] = "Rider";
+        Assert.True(ForkVariantEffects.TrapBreak(w, c));
+        fighter.Level = 1;
+        Assert.Equal(0, ForkVariantEffects.TrapGuard(w, c));
+        Assert.Equal(0, ForkVariantEffects.BreakStr(w, c));
+        Assert.Null(ForkVariantEffects.WallSlam(w, c));
+        fighter.Level = 3;
+        Assert.Equal(2, ForkVariantEffects.TrapGuard(w, c));
+        Assert.Equal(5, ForkVariantEffects.BreakStr(w, c));
+        Assert.Equal((4, 6, 2), ForkVariantEffects.WallSlam(w, c));
+        fighter.Level = 6;
+        Assert.Equal(4, ForkVariantEffects.TrapGuard(w, c));
+        Assert.Equal(10, ForkVariantEffects.BreakStr(w, c));
+        Assert.Equal((8, 6, 3), ForkVariantEffects.WallSlam(w, c));
+        // every saving throw against a trap gets it, others do not
+        int plain = CreatureRules.SavingThrow(w, c, NwRules.SaveFort, NwRules.SaveTypeAll);
+        Assert.Equal(plain + 4, CreatureRules.SavingThrow(w, c, NwRules.SaveFort, NwRules.SaveTypeTrap));
+        Assert.Equal(plain, CreatureRules.SavingThrow(w, c, NwRules.SaveFort, NwRules.SaveTypeFire));
+        var (cw, cc) = Make(classic: true);
+        cc.Locals.Strings[ForkVariants.Local + Fighter] = "Rider";
+        Assert.False(ForkVariantEffects.TrapBreak(cw, cc));
+        Assert.Equal(0, ForkVariantEffects.TrapGuard(cw, cc));
     }
 }

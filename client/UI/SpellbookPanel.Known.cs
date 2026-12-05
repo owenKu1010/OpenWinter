@@ -72,6 +72,42 @@ public partial class SpellbookPanel
         box.AddChild(row);
     }
 
+    /// <summary>
+    /// What is still owed (a new character's first level, or missed before): a line and a button opening the level-up's step to
+    /// learn it (SpellRelearnWindow, in place of PRC8's level-up window); and a completed path's bonus feat.
+    /// </summary>
+    void RenderKnownLearn(JsonElement cls, int classId)
+    {
+        var theme = ThemeOf(_knownKind);
+        int path = cls.TryGetProperty("pathBonus", out var pb) && pb.ValueKind == JsonValueKind.Number ? pb.GetInt32() : 0;
+        bool owed = cls.TryGetProperty("knownLearn", out var learn) && learn.ValueKind == JsonValueKind.Object;
+        if (!owed && path <= 0) return;
+
+        var card = new PanelContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        var frame = KnownCardBox(theme);
+        frame.BorderColor = theme.Ember with { A = 0.7f };   // owed: lit in the ember, not the main hue
+        card.AddThemeStyleboxOverride("panel", frame);
+        var box = Ui.VBox(6);
+        card.AddChild(box);
+        _list.AddChild(card);
+
+        if (path > 0)
+        {
+            var row = Flow();
+            row.AddChild(Ui.Text(UiLanguage.F("Completed paths owe {0} bonus feat(s)", path), Ui.TextStyle.Strong, theme.Ember, 14));
+            Small(row, UiLanguage.T("Choose the bonus feat"), () => Session.Request("prc-known", new { action = "path" }));
+            box.AddChild(row);
+        }
+        if (!owed) return;
+
+        string what = UiLanguage.T(_knownKind switch { "utterance" => "Utterances", "mystery" => "Mysteries", _ => "Invocations" });
+        // Learnt on the level-up's own step (the user, 12-04): the card only says so and opens it.
+        var line = Flow();
+        line.AddChild(KnownTitle(UiLanguage.F("{0} still to learn: {1}", what, I(learn, "count")), theme, null));
+        Small(line, UiLanguage.T("Learn…"), () => Session.Request("spell-relearn-ask", new { @class = classId }));
+        box.AddChild(line);
+    }
+
     /// <summary>The eldritch blast: its dice, the essences in their sockets and the shapes it can take.</summary>
     void RenderBlast(JsonElement blast, int classId, KnownTheme theme)
     {

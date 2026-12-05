@@ -1,0 +1,58 @@
+using System.Text.Json;
+using OpenWinter.Client.Gameplay;
+using OpenWinter.Net;
+
+namespace OpenWinter.Client.UI;
+
+/// <summary>
+/// What this game plays (request 414): the classic rules or the tabletop ones, which version of each replaced system
+/// (ForkSystems), the character's own record of each, its templates and its level adjustment. From the server's
+/// <c>rules-info</c> notify; <see cref="Current"/> is null until one came, and then the PRC options handbook doesn't
+/// tell the two sides apart.
+/// </summary>
+public sealed record RulesInfo(bool Classic, IReadOnlyList<RulesInfo.Sys> Systems, IReadOnlyList<RulesInfo.Tmpl> Templates, int La, bool PnpLa)
+{
+    public sealed record Sys(string Code, string Name, string Desc, bool On, bool Locked, bool? Record);
+    public sealed record Tmpl(string Label, string Name, int La);
+
+    /// <summary>The server runs the Curio Bazaar (request 435): the handbook's shop card opens it.</summary>
+    public bool Bazaar { get; init; }
+
+    public static RulesInfo? Current { get; private set; }
+    public static event Action? Changed;
+
+    public static void Watch(ClientSession session) => session.NotifyReceived += m =>
+    {
+        if (m.Kind != "rules-info" || m.Subject != session.ControlledId) return;
+        Current = Parse(m.Json);
+        Changed?.Invoke();
+    };
+
+    /// <summary>Whether the new version of a system is played (never under the classic rules).</summary>
+    public bool On(string code) => !Classic && Systems.Any(s => s.On && s.Code.Equals(code, StringComparison.OrdinalIgnoreCase));
+
+    public static RulesInfo? Parse(string json)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            var d = doc.RootElement;
+            static string S(JsonElement e, string n) => e.TryGetProperty(n, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : "";
+            static bool B(JsonElement e, string n) => e.TryGetProperty(n, out var v) && v.ValueKind == JsonValueKind.True;
+            static int I(JsonElement e, string n) => e.TryGetProperty(n, out var v) && v.TryGetInt32(out int i) ? i : 0;
+            var systems = new List<Sys>();
+            if (d.TryGetProperty("systems", out var list) && list.ValueKind == JsonValueKind.Array)
+                foreach (var s in list.EnumerateArray())
+                    systems.Add(new Sys(S(s, "code").ToUpperInvariant(), S(s, "name"), S(s, "desc"), B(s, "on"), B(s, "locked"),
+                        s.TryGetProperty("record", out var r) ? r.ValueKind switch { JsonValueKind.True => true, JsonValueKind.False => false, _ => null } : null));
+            var templates = new List<Tmpl>();
+            if (d.TryGetProperty("templates", out var tl) && tl.ValueKind == JsonValueKind.Array)
+                foreach (var t in tl.EnumerateArray())
+                    templates.Add(new Tmpl(S(t, "label"), S(t, "name"), I(t, "la")));
+            int la = 0; bool pnpLa = false;
+            if (d.TryGetProperty("la", out var l) && l.ValueKind == JsonValueKind.Object) { la = I(l, "total"); pnpLa = B(l, "pnp"); }
+            return new RulesInfo(B(d, "classic"), systems, templates, la, pnpLa) { Bazaar = B(d, "bazaar") };
+        }
+        catch (JsonException) { return null; }
+    }
+}

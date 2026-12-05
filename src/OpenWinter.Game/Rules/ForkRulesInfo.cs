@@ -7,7 +7,7 @@ namespace OpenWinter.Game.Rules;
 /// <summary>
 /// Tells a player's client which rules this game really plays (request 414): the "rules-info" notify, to that player only
 /// (subject: the character). It is sent when the player is first seen, when the character enters another area, on the
-/// "rules-info" request (the "prc-options" request is answered with it too), and whenever the content changed (checked
+/// "rules-info" request (PrcRites answers the "prc-options" request with it too), and whenever the content changed (checked
 /// about once a second). Texts are English keys the client translates (cn.tsv), as the class panel's are.
 /// </summary>
 public sealed class ForkRulesInfo : IWorldSystem
@@ -42,13 +42,16 @@ public sealed class ForkRulesInfo : IWorldSystem
         return new
         {
             classic = !Combat.ForkClassRules.Pnp(w),
+            bazaar = Inventory.ForkBazaar.Available(w),
+            matmode = ForkMaterials.Mode(w),
+            canSetMatmode = ForkMaterials.CanSet(w, c),
             systems,
             templates,
             la = new { total = ForkTemplates.TotalLA(w, c), pnp = ForkLevelAdjustment.UsesPnp(w, c.Race) },
         };
     }
 
-    void Send(Creature pc, bool always)
+    internal void Send(Creature pc, bool always)
     {
         var data = Describe(_world, pc);
         string json = JsonSerializer.Serialize(data);
@@ -75,6 +78,4 @@ public sealed class ForkRulesInfo : IWorldSystem
     [ClientRequest(NotifyKind)]
     static void Ask(Request r) => r.World.System<ForkRulesInfo>().Send(r.Player, true);
 
-    [ClientRequest("prc-options")]
-    static void AskPrc(Request r) => r.World.System<ForkRulesInfo>().Send(r.Player, true);
 }

@@ -564,7 +564,10 @@ public sealed partial class CombatSystem
         bool lethal = g.Grab != null || CreatureRules.ClassLevel(c, NwRules.ClassMonk) > 0 || HasFeat(c, CombatK.FeatImprovedUnarmedStrike)
             || Creature?.Weapons(c).CreatureWeapons.Any() == true;
         if (GrappleCheck(c, foe, penalty, lethal ? 0 : -4, out int mine, out int theirs))
+        {
             TellBoth(c, foe, $"Grapple: {GrappleHurt(c, foe, g, grabbing: false)} damage ({mine} vs. {theirs}).");
+            ForkGolems.Garrote(_world, c, foe, mine - theirs);   // request 440
+        }
         else TellBoth(c, foe, $"Grapple: no damage ({mine} vs. {theirs}).");
     }
 
