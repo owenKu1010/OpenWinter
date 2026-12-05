@@ -66,6 +66,21 @@ public class ForkPsiAmountTests
     }
 
     [DataFact]
+    public void ABurnSplitAcrossAbilitiesIsKeptOnlyWhenItFits()
+    {
+        var (w, area, pc) = Make();
+        ForkPsionics.SetAmount(pc, Feedback, 4);
+        ForkPsionics.SetSplit(pc, Feedback, "0,0,0,2,1,1");                         // 4 burned from Int, Wis, Cha
+        Assert.Equal("0,0,0,2,1,1", ForkPsionics.SplitOf(w, pc, Feedback, 5));
+        ForkPsionics.SetSplit(pc, Feedback, "0,0,0,2,1,0");                         // adds up to 3, not 4
+        Assert.Equal("", ForkPsionics.SplitOf(w, pc, Feedback, 5));
+        ForkPsionics.SetSplit(pc, Feedback, "1,0,0,1,1,1");                         // burns the one raised (Str: the choice's tens digit 0)
+        Assert.Equal("", ForkPsionics.SplitOf(w, pc, Feedback, 5));
+        ForkPsionics.SetSplit(pc, Feedback, "");
+        Assert.Equal("", ForkPsionics.SplitOf(w, pc, Feedback, 5));
+    }
+
+    [DataFact]
     public void APowerIsManifestedWithTheAmountEnteredWithinItsBounds()
     {
         var (w, _, pc) = Make();

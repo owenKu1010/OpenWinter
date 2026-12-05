@@ -19,6 +19,7 @@
 
 | ApiLevel | 内容 |
 |---|---|
+| 80 | 需求 197（心力回馈多项属性）：请求 `psi-split {spell, burn:[力,敏,体,智,感,魅]}`，显现时引擎写 `OW_PSI_SPLIT_0`…`OW_PSI_SPLIT_5` 给灵能脚本（见「灵能点、灵能集中、显现选项」）。 |
 | 77 | 需求 459 第 3 批（骑乘窗）：客户端请求 `mount` {target, mount}（玩家自己或自己的随从骑到身边大一号的生物上）、`dismount` {target}、`mount-info` {target}；回通知 `mount`（主体＝target，数据 {target, mount, result, rider}）。result＝`ForkMountSystem` 的代码：1 上了、0 经典规则（原版马菜单管）、−1 不行、−2 不够大、−3 不在身边、−4 区域不许、−5 被脚本拒；另 10＝target 不是玩家自己的、11＝没有这个坐骑、2＝下来了。只 PnP。看随从背包：已有，`associate-command` 的 `command`＝ASSOCIATE_COMMAND_INVENTORY。 |
 | 76 | 需求 461 的 1、2、5、6（选填栏，旧资料照读）：① `fork_monclass` 的 `Regen`（该职业等级给的每轮再生点数，由 `ForkFeatGifts.Sync` 每秒一次维持一个带标签的 REGENERATE 效果；表有行就跑，不用 fork_feat_gift 有行）；② `classes.2da` 的 `ForkClassicBonusFeats`（经典规则下读这张奖励专长表代替 `BonusFeatsTable`，Get2DAString 同；书上规则照 `BonusFeatsTable`／`ForkPnpBonusFeats`）；⑤ 被附身者：宿主有对抗附身的加值（抵抗附身专长、fork_class_magic POSSESSION 行、`OW_POSSESSION_SAVE`）时，每轮对附身当时的 DC（记在宿主的 `OW_POSSESSION_DC`）做一次意志豁免，加上该加值，成功就赶出附身者；⑥ `fork_feataction` 的 `Bands`（`Move@14;Swift@18`：从 `Class` 那个职业的这个等级起改用这个动作，`Class` 空＝总等级）、`fork_casttime` 的 `Class`／`MinLevel`／`MaxLevel`（Feat 行只对该职业等级范围内的施放者算，所以「1 小时」可以只到 13 级）。另：需求 118 的星质茧在 PnP 下被打时 AC＝10＋体型修正−5−2（无生命物体）。 |
 | 75 | 需求 456 的第 8、9、10、13、14、16 项（选填栏，旧资料照读）：`fork_metaquick` 的 `Uses`（1＝每次这样快速自发施法扣该专长一次每日次数，没次数这行不算）；`fork_energyheal` 的 `Uses`（每次被该能量打、转成治疗时扣一次）、`Type` 空＝读生物整数 `OW_ENERGY_CHOICE`（所选的 DAMAGE_TYPE_*）；`fork_familiar` MASTERSAVE 带 Param 0x10000（影响心灵）的行现在对所有影响心灵的豁免都算（不只法术），法术自己的心灵豁免只算一次；`fork_grab` 的 `Limbs`（这个擒抱用几只肢体，fork_grappleaction 的 Limbs 条件读它，也仍读生物整数 `OW_GRAPPLE_LIMBS`，取大者）；`fork_darkvision` 的 `Replaces`（专长号，如 228：这行符合时，职业专长表给的 228 不算「已有」，除非种族自己就给；该行的 Feet／Extra 照没有黑暗视觉的算）；`fork_turnlevel` 的 `AllHd`（1＝有该职业的生物按全部生命骰算）；`fork_keepform` 的 `Revert`（1＝别人的变形照样生效、一轮后自动解除，不算免疫）；经典规则下剑圣（Kensai）的 `fork_weapability` Flag 17–19（幽冥、投掷、返回）不再可选（KensaiQuote 回 WrongWeapon），免得白扣经验。 |
@@ -1112,6 +1113,7 @@ PnP 规则且模组有 fork_companion 表（有至少一行）时生效，三件
 - 灵能生物（第 166 页灵能克星等）：种族栏 ForkPsionic＝1、生物变量标记，或 PnP 下有显能职业、有灵能点。
 - 显现选项：灵能表的 Choices 指向一张小表（Label 字符串号、Value）；玩家在法术书里选（请求 psi-choice，{spell, value}），没选＝第一行。Augment2＝第二种强化每档点数（请求 psi-augment 的 second）；两种强化连同基本花费不超过显能者等级，第二种用第一种剩下的。
 - 显现时填的数值（接口 197，XPH 心力回馈）：灵能表 AmountMin、AmountMax（数字，或 ML＝显能者等级；AmountMax 空＝这个灵能不用填）。玩家在法术书里填（请求 psi-amount，{spell, value}），脚本可写生物变量 OW_PSI_AMOUNT_ 接法术号；没填＝下限，超出就夹在上下限内。显现时引擎写给脚本 OW_PSI_AMOUNT。
+- 心力回馈同时燃烧多项属性（接口 197）：玩家在法术书填「各项属性烧多少」（请求 `psi-split`，`{spell, burn:[力,敏,体,智,感,魅]}`，六个非负整数，空或不给＝清除），存在生物字串 OW_PSI_SPLIT_ （后接法术号），脚本也能写。显现时六个数加起来要等于填的数值、被提升的那项（选项值的十位）不烧、每项不烧到 1 以下，才算数；引擎写给脚本 OW_PSI_SPLIT_0 到 OW_PSI_SPLIT_5（各项烧多少；不合或没填全是 0，这时脚本照旧只烧选项值个位那一项）。A 的 `zh_psi_psyfeed` 脚本要改成：若 `OW_PSI_SPLIT_0..5` 总和＞0 就按各项烧、否则照旧。
 - 暂时灵能点（接口 215，XPH 食心）：OW_PsiTempPoints（生物、点数、秒数（0＝直到移除）、标签）。每次给的是一个不显示图示的效果（第四个字符串 OW_PSI_TEMP| 开头），跟一般效果一样会到期、被移除、存档。同标签不叠：不少于旧的剩余就取代，比较小就作废；不同标签相加。桌面规则：算进灵能点、先花暂时的（最早到期的先花），到期剩下的收回；OW_PsiTempPointsLeft 问剩多少。经典规则：直接加进 PRC 的局部 PRC_PowerPoints，效果没了时把没花掉的扣回（那之后点数池掉了多少算先花暂时的；点数池比给时还多＝休息补满过，不扣）。
 - 强制狂野冲动（接口 240，CPsi 混沌裂隙）：生物局部整数 OW_FORCED_SURGE＝冲动的等级（混沌裂隙是每 3 个显能者等级 1 级）。有值时它显现的每个灵能都照 XPH 狂念者的狂野冲动：显能者等级加这么多，强化到这么多点不花点数（超过的照付），不能超载；每次显现有 5%×等级的机率心灵衰竭：恍惚 1 轮，失去等于狂念者等级的灵能点（没有狂念者等级就用这次的显能者等级，是本接口自订）。引擎写给灵能脚本 OW_PSI_SURGE（这次的冲动等级，没有＝0）、OW_PSI_ENERVATED（1＝衰竭了）。放、清由区域效果的进出脚本做（意志豁免、异能抗力脚本自己判）；ow_inc：OW_SetForcedSurge（生物、等级，0＝清掉）、OW_ChaosRiftSurge（显能者等级）。两套规则都看，经典规则下 PRC 自己的灵能不走引擎就不受影响。
 - 脚本造的墙（接口 241，XPH 星质墙）：OpenWinter.MakeWall 把一个放置物变成一段直墙，以它站的点为中心、沿它的朝向摆，长、高、厚照给的。不管模型是什么，引擎在行走网格里给它一个自己的方块：走、飞、爬都过不去，也挡视线（太薄的墙在网格里至少算 0.5 米厚，免得一步跨过去）。玩家看到的也是这个方块，不是放置物原来的模型：服务器在生成消息的 Extra 里送 {"wall":[长,高,厚]}（厚至少 0.5 米），OpenWinter 客户端照尺寸画一块银蓝色、半透明、微微发光的墙；已经在场的放置物变成墙后会重新生成给在场的玩家。蓝图随便给一个放置物即可（原版 NWN 客户端连进来看到的是蓝图的模型）。它不再是静态的，有自己的生命值，可以被攻击、打破；打破或移除后路就通了；时间到自己消失。形状与剩余秒数存在它身上的局部字符串 OW_WALL，随存档，读档或重建地块时引擎照这个把方块放回去。ow_inc：OW_MakeWall（同上）、OW_CreateWall（放置物蓝图、中心地点（墙沿地点的朝向摆）、长、高、厚、每 10 尺一格的生命值、秒数：每 10 尺造一段，各有生命值，传回造了几段）、OW_CreateWallRing（蓝图、中心、半径、高、厚、每格生命值、秒数：围成一圈，球、半球都用这个，因为地面上能挡路的就是这一圈）。星质墙每 10 尺方格每寸厚 10 点生命值、每 4 级厚 1 寸，由灵能脚本自己算。两套规则都一样。
@@ -2239,6 +2241,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_PSI_META` `OW_PSI_RAY` `OW_PSI_NEAR` `OW_PSI_DC` `OW_PSI_PEN` | 引擎写给灵能脚本：这次显现的超能专长（META：1 强效、2 极效、4 延时；RAY：射线／远程接触加伤；NEAR：30 尺内加伤；DC：难度加值；PEN：穿透加值） |
 | `OW_PSI_AREA` `OW_PSI_RANGE` `OW_PSI_TARGETS` | 引擎写给灵能脚本：AREA、RANGE＝面积、射程倍数（扩大／增远时 2，否则 1）；TARGETS：1 连锁、2 分裂射线（引擎自己对其他目标再跑一次脚本） |
 | `OW_PSI_AMOUNT_` | 后接灵能的法术号：玩家或脚本给该灵能填的数值 |
+| `OW_PSI_SPLIT_` | 生物字串，后接灵能的法术号：心力回馈各项属性烧多少，"力,敏,体,智,感,魅"；显现时合格就以 `OW_PSI_SPLIT_0`…`OW_PSI_SPLIT_5` 写给脚本（整数，不合是 0） |
 | `OW_DIED_AT` | 生物：最近一次死亡时的游戏时间（秒，局部浮点） |
 | `OW_INITIATIVE` | 先攻加值效果第四个字符串的开头（接竖线、`加值`、竖线、`类型`） |
 | `OW_SOUL_BOUND` | 尸体：1＝灵魂困在宝石里（困魂） |
