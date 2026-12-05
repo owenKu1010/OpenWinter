@@ -6688,7 +6688,7 @@ Gargantuan	巨型
 Colossal	超巨型
 Party shares the load	队伍分担负重
 Not a tabletop rule. On: a player's carrying capacity also counts half of what each henchman could carry for its own Strength, as if they took some of the pack. Off: each carries only their own, as in the book.	非跑团规则。开：玩家的负重上限还会加上每名随从按自己力量能背的一半，就像他们帮忙分担了一部分行李。关：像规则书一样，每人只背自己的。
-Templates	模版
+Templates	模板
 Creature templates applied to this character (lycanthropy, vampirism and the like).	附加在这个角色身上的生物模版（兽化、吸血鬼之类）。
 Energy resistance	能量抗力
 The first points of each listed kind of damage are ignored with every blow.	列出的每种伤害，每次受击先减去这些点数。
@@ -6819,3 +6819,101 @@ Spells use up the components themselves: carry the diamond, the pearl, the incen
 Costly components are paid from your purse as you cast: nothing to carry.	施法时直接从钱包付有标价的材料钱，不用带材料。
 The old component rules: the old component items on this shelf, used up as you cast.	旧版材料规则：用这个货架上的旧版材料物品，施法时用掉。
 Only the host or a DM can change it.	只有主持人或 DM 能更改。
+A template is laid over what you are: new powers, and a level adjustment that slows your levels. Greyed ones aren't open to you now; open one to read why.	模板叠加在你原本的身份上：带来新能力，也带来让升级变慢的等级调整。灰色的现在不能取得，点开可以看原因。
+Inherited: only at 1st level	天生模板：只能在 1 级取得
+Acquired: any time	后天模板：随时可以取得
+Other templates	其他模板
+Not open to you now	现在不能取得
+LA +{0}	等调 +{0}
+Take this template? It can't be laid down again.	要取得这个模板吗？取得后不能再去掉。
+This template isn't open to you now: what it asks for is below.	现在不能取得这个模板，条件见下面。
++{0}	+{0}
+Take the template	取得模板
+Half-dragon	半龙
+Choose the dragon whose blood you carry: it sets your breath, your immunity and your colour.	选择你身上流着哪种龙的血：决定你的吐息、免疫和颜色。
+Your bloodline, for good: take it?	选定后永久不变：确定吗？
+Take the bloodline	确定血脉
+Cohorts	随从
+With the Leadership feat a cohort follows you: one recruited from the characters others have saved, or one you make here.	有领导力专长时会有一名随从跟着你：可以从别人登记的角色里招募，也可以在这里新做一个。
+No cohort can join you now: you have as many as your Leadership allows, or one joined today.	现在不能再招随从：你的随从数已到领导力的上限，或者今天已经招过一名。
+From the characters registered as cohorts: their own build, gear and look.	从登记为随从的角色中挑：保留他们原本的配点、装备和外貌。
+Make one here: race, gender, class and alignment; the rest is chosen for them.	在这里新做一个：选种族、性别、职业和阵营，其余的自动安排。
+Remove a saved cohort from the list for good.	把一名已登记的随从从名单上永久删除。
+Delete a saved cohort	删除已登记的随从
+Recruit a saved cohort	招募已登记的随从
+Choose the saved cohort to remove from the list.	选择要从名单上删除的随从。
+Characters registered as cohorts that may follow you: open one to see who they are.	可以跟随你的已登记角色：点开查看详情。
+No saved cohort fits you: they must be of a lower level than you and of a suited alignment.	没有适合你的已登记随从：随从的等级要比你低，阵营也要合适。
+Delete this cohort?	删除这名随从？
+Your new cohort	你的新随从
+Recruit this cohort?	招募这名随从？
+It is gone from the saved list for good; a cohort already following someone stays.	会从名单上永久删除；已经跟着别人的不受影响。
+They join you at once, a few levels below you, and grow as you do.	立即加入，等级比你低几级，会随你一起成长。
+They join you at once and follow you until dismissed.	立即加入，一直跟着你，直到你解散。
+Make the cohort	做出随从
+Recruit	招募
+This cohort can't follow you: too high a level, or an alignment your class won't take.	这名随从不能跟你：等级太高，或阵营不合。
+Choose your cohort's race.	选择随从的种族。
+Choose your cohort's gender.	选择随从的性别。
+Choose your cohort's class. Only the base classes: the cohort's own mind can't play the others.	选择随从的职业。只能选基础职业：随从的 AI 操作不了其他职业。
+Search races…	搜索种族…
+Choose your cohort's alignment. Those the class doesn't allow are left empty.	选择随从的阵营。职业不允许的格子是空的。
+Register as a cohort	登记为随从
+Save this character so that other players with the Leadership feat can recruit them as a cohort: their build, gear and look as they are now.	保存这个角色，让其他有领导力专长的玩家可以把他招为随从：按现在的配点、装备和外貌保存。
+Register	登记
+A Hathran's cohort	哈斯兰的随从
+A Hathran of Rashemen is guarded by a cohort of her people: choose which.	拉什曼的哈斯兰有一名同族随从护卫：选择是哪一种。
+A berserker of Rashemen, to fight at your side.	拉什曼狂战士，在你身边作战。
+A Rashemi wizard, to cast beside you.	拉什曼法师，在你身边施法。
+Epic spells	传奇法术
+Spells past the ninth level, researched from seeds. Up to seven known epic spells sit on your radial menu at a time, ready to cast.	超越九环的法术，由法术种子研究而来。径向菜单上同时最多放七个已掌握的传奇法术，随时可以施放。
+Take a spell off the radial	从径向菜单取下法术
+Ready a spell on the radial	把法术放上径向菜单
+Contingencies	预设法术
+Research an epic spell	研究传奇法术
+Spells you know	已掌握的传奇法术
+Seeds you know	已掌握的法术种子
+Free a place on the radial menu; the spell stays known.	空出径向菜单的位置；法术仍然记得。
+Put a known epic spell on the radial menu, up to seven.	把已掌握的传奇法术放上径向菜单，最多七个。
+Contingent spells waiting on you, such as a contingent resurrection: end them to free their epic spell slots.	正在等待触发的预设法术，例如预设复活：解除后归还占用的传奇法术位。
+Open the research table: spend gold, experience and days to learn a spell whose seeds you know.	打开研究台：花费金币、经验和天数，学会一个你已掌握其种子的法术。
+Every epic spell you have learned, listed in the chat log.	在聊天栏列出你学会的所有传奇法术。
+Every epic seed you have learned, listed in the chat log.	在聊天栏列出你学会的所有法术种子。
+Known epic spells not yet on your radial menu. It holds seven at a time.	已掌握、还没放上径向菜单的传奇法术。径向菜单同时最多放七个。
+Epic spells on your radial menu now. Taken off, a spell stays known and can be readied again.	现在放在径向菜单上的传奇法术。取下后仍然记得，随时可以再放上去。
+Every epic spell you know is already on the radial, or you know none yet: research one first.	你掌握的传奇法术都已经在径向菜单上，或者还没学会任何一个：先去研究。
+No epic spell is on your radial menu.	径向菜单上没有传奇法术。
+Ending a contingency early gives back the epic spell slot it holds.	提前解除预设法术，会归还它占用的传奇法术位。
+No contingency is waiting on you.	你身上没有等待触发的预设法术。
+End every contingent resurrection	解除所有预设复活
+The resurrections waiting for your death end now; their slots come back.	等待你死亡时触发的复活立即结束，法术位归还。
+Spellcraft DC {0}	法术辨识 DC {0}
+Weapons of Legacy	传古武器
+Weapons with a history: you pay to bind one, then perform its rituals as you rise, and it wakes a little more each time. You can hold only one legacy.	有来历的武器：先付钱与它结缘，之后随等级成长举行它的仪式，每次都会唤醒更多力量。你只能拥有一件传古武器。
+Take up a legacy	结缘传古武器
+Study the legacies	研究传古武器
+Buy a legacy weapon, or, if you hold one, perform its next ritual.	购买一件传古武器；已经拥有的话，就举行它的下一个仪式。
+Read the story and powers of every legacy weapon, without buying.	不用购买，阅读每件传古武器的来历和能力。
+Every legacy weapon in this game: open one to read its story.	这个游戏里的所有传古武器：点开一件阅读它的来历。
+The legacies you meet the call of and can pay for. You can hold only one.	你符合召唤条件、又付得起的传古武器。你只能拥有一件。
+No legacy weapon is in this game.	这个游戏里没有传古武器。
+None to take up now: you already hold a legacy, or none you meet the call of is within your gold.	现在没有可以结缘的：你已经拥有一件传古武器，或者符合条件的你都付不起。
+Bind it to you now? It is the only legacy you can hold.	现在与它结缘吗？你只能拥有这一件传古武器。
+A legacy weapon's story and powers.	这件传古武器的来历与能力。
+Take it up	结缘
+Legacy rituals	传古仪式
+Each ritual wakes more of your weapon: the least, the lesser, then the greater. Pay for the next one here.	每个仪式都会唤醒武器更多的力量：初级、次级，然后是高级。在这里支付下一个仪式的费用。
+No ritual to pay for now: all are done, or you lack the gold for the next.	现在没有要支付的仪式：已经全部完成，或者金币不够下一个。
+Least legacy ritual	初级传古仪式
+Lesser legacy ritual	次级传古仪式
+Greater legacy ritual	高级传古仪式
+Code switches (old version)	代码开关（旧版）
+Every switch of the old version's rules code, by its variable name. For most, 0 is off and any other value on. The host's choice holds for everyone in the game.	旧版规则代码的所有开关，按变量名列出。多数开关 0 为关闭，其他值为开启。主机的设置对游戏里所有人生效。
+Load personal_switch.2da	读取 personal_switch.2da
+Set every switch the way the personal_switch.2da table in your override folder says.	按 override 文件夹里 personal_switch.2da 表格的内容设置所有开关。
+Search switches…	搜索开关…
+{0} switches.	共 {0} 个开关。
+Step the value up or down. For most switches, 0 is off and any other value on.	调高或调低数值。多数开关 0 为关闭，其他值为开启。
+Value now	当前值
+{0} (off)	{0}（关闭）
+{0} (on)	{0}（开启）
