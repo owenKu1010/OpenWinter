@@ -206,6 +206,7 @@ public sealed class ItemRules
             else if (p.Type == PropContainerWeight) containerReduction = Math.Max(containerReduction, CostTableFloat(p, "Value", 0));
         }
         unit *= reduced;
+        if (global::OpenWinter.Game.Rules.ForkMithral.Is(_world, item)) unit /= 2;   // request 419: mithral weighs half
         if (item.WeightOverride >= 0) unit = item.WeightOverride;
         long total = (long)unit * Math.Max(1, item.StackSize);
         if (item.Inventory.Count > 0 && depth < 4)
@@ -251,6 +252,8 @@ public sealed class ItemRules
         int str = Math.Clamp(CarryStrength(c), 0, Math.Max(0, t.RowCount - 1));
         int carried = (int)Math.Min(int.MaxValue, CarriedTenths(c) * (double)global::OpenWinter.Game.Rules.ForkGravity.WeightFactor(_world, c));
         int normal = t.GetInt(str, "Normal", int.MaxValue), heavy = t.GetInt(str, "Heavy", int.MaxValue);
+        var (moreNormal, moreHeavy) = global::OpenWinter.Game.Rules.ForkPartyCarry.Extra(_world, c);   // W011, opt-in
+        normal = (int)Math.Min(int.MaxValue, (long)normal + moreNormal); heavy = (int)Math.Min(int.MaxValue, (long)heavy + moreHeavy);
         return carried > heavy ? 2 : carried > normal ? 1 : 0;
     }
 

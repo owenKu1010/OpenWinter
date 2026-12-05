@@ -11,7 +11,7 @@ namespace OpenWinter.Client.Views.WorldFx.Logic;
 /// </summary>
 public sealed class VisualTransformSet
 {
-    public const int Scale = 10, RotateX = 21, RotateY = 22, RotateZ = 23, TranslateX = 31, TranslateY = 32, TranslateZ = 33, AnimationSpeed = 40;
+    public const int Scale = 10, ScaleX = 11, ScaleY = 12, ScaleZ = 13, RotateX = 21, RotateY = 22, RotateZ = 23, TranslateX = 31, TranslateY = 32, TranslateZ = 33, AnimationSpeed = 40;
     public const int ScopeBase = 0;
 
     readonly Dictionary<(int Scope, int Transform), VisualTransform> _channels = new();
@@ -35,12 +35,17 @@ public sealed class VisualTransformSet
         else foreach (var k in _channels.Keys.Where(k => k.Scope == scope).ToList()) _channels.Remove(k);
     }
 
+    /// <summary>A channel's value, or <paramref name="none"/> when nothing has set it (the channels this fork added have no entry in the server's table of defaults).</summary>
+    float ValueOr(int scope, int transform, double now, float none) =>
+        _channels.TryGetValue((scope, transform), out var vt) ? vt.ValueAt(now) : none;
+
     public float Value(int scope, int transform, double now) =>
         _channels.TryGetValue((scope, transform), out var vt) ? vt.ValueAt(now) : VisualTransform.Default(transform);
 
     public VisualPose Pose(int scope, double now) => new(
         Value(scope, Scale, now), Value(scope, RotateX, now), Value(scope, RotateY, now), Value(scope, RotateZ, now),
-        Value(scope, TranslateX, now), Value(scope, TranslateY, now), Value(scope, TranslateZ, now), Value(scope, AnimationSpeed, now));
+        Value(scope, TranslateX, now), Value(scope, TranslateY, now), Value(scope, TranslateZ, now), Value(scope, AnimationSpeed, now),
+        ValueOr(scope, ScaleX, now, 1), ValueOr(scope, ScaleY, now, 1), ValueOr(scope, ScaleZ, now, 1));
 
     /// <summary>True while any channel can still change value (lerping, or repeating forever).</summary>
     public bool Animating(double now) => _channels.Values.Any(vt =>
@@ -48,18 +53,19 @@ public sealed class VisualTransformSet
 }
 
 /// <summary>Visual transform values of one scope: scale factor, rotations in degrees, translation in metres, animation speed factor.</summary>
-public readonly record struct VisualPose(float Scale, float RotateX, float RotateY, float RotateZ, float TranslateX, float TranslateY, float TranslateZ, float AnimationSpeed)
+public readonly record struct VisualPose(float Scale, float RotateX, float RotateY, float RotateZ, float TranslateX, float TranslateY, float TranslateZ, float AnimationSpeed,
+    float ScaleX = 1, float ScaleY = 1, float ScaleZ = 1)
 {
     public static readonly VisualPose Identity = new(1, 0, 0, 0, 0, 0, 0, 1);
 
-    public bool IsIdentity => Scale == 1 && RotateX == 0 && RotateY == 0 && RotateZ == 0 && TranslateX == 0 && TranslateY == 0 && TranslateZ == 0;
+    public bool IsIdentity => Scale == 1 && RotateX == 0 && RotateY == 0 && RotateZ == 0 && TranslateX == 0 && TranslateY == 0 && TranslateZ == 0 && ScaleX == 1 && ScaleY == 1 && ScaleZ == 1;
 
     /// <summary>
-    /// Object-space matrix (row vectors, System.Numerics convention): scale, then rotate X, Y, Z
+    /// Object-space matrix (row vectors, System.Numerics convention): scale (the whole factor times each axis's own), then rotate X, Y, Z
     /// (degrees, about the object's origin at its feet), then translate.
     /// </summary>
     public System.Numerics.Matrix4x4 Matrix() =>
-        System.Numerics.Matrix4x4.CreateScale(Scale)
+        System.Numerics.Matrix4x4.CreateScale(Scale * ScaleX, Scale * ScaleY, Scale * ScaleZ)
         * System.Numerics.Matrix4x4.CreateRotationX(RotateX * MathF.PI / 180f)
         * System.Numerics.Matrix4x4.CreateRotationY(RotateY * MathF.PI / 180f)
         * System.Numerics.Matrix4x4.CreateRotationZ(RotateZ * MathF.PI / 180f)

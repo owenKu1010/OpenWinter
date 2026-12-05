@@ -105,6 +105,7 @@ public partial class ModuleBrowser : VBoxContainer
         actions.Alignment = AlignmentMode.End;
         detail.AddChild(actions);
         AddPackChoice(actions);
+        AddDmChoice(actions);
         _play = Ui.Primary(PlayText, () => { if (_selected != null) Launch(_selected); });
         _play.CustomMinimumSize = new Vector2(200, 46);
         Styles.NwnButtonFrame(_play, primary: true);

@@ -8,6 +8,12 @@ public sealed class SpellAbility
     public bool Ready = true;
     /// <summary>A granted ability used as a swift action (接口 242): quickened, no casting time, the round's swift action.</summary>
     public bool Swift;
+    /// <summary>Cast as often as wanted: a use never spends it (request 412, <see cref="Rules.ForkSpellLikeTable"/>).</summary>
+    public bool AtWill;
+    /// <summary>The ability (0 Strength ... 5 Charisma) whose modifier is in the save DC, or -1 for the engine's own (request 412).</summary>
+    public int DcAbility = -1;
+    /// <summary>The fork_spelllike.2da row that gave this entry, or -1 (request 412).</summary>
+    public int TableRow = -1;
 }
 
 /// <summary>

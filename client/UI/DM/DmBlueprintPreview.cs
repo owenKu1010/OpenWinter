@@ -143,7 +143,7 @@ public partial class DmBlueprintPreview : VBoxContainer
         string shown = name.Length > 0 ? name : resref;
         _caption.Text = $"{shown}  ({resref})";
 
-        var (data, glow) = ModelOf(kind, resref);
+        var (data, glow) = CachedModelOf(kind, resref);
         if (data is null)
         {
             _measure.Text = kind switch
@@ -185,6 +185,20 @@ public partial class DmBlueprintPreview : VBoxContainer
     }
 
     // ------------------------------------------------------------------ 藍圖 → 模型
+
+    /// <summary>Blueprints already read this session (GFF, 2DA lookups, model parse): clicking back and forth in the
+    /// palette, or showing the same blueprint in the board and the creator, does not read it twice.</summary>
+    static readonly Dictionary<string, (ModelData? Model, Color? Glow)> Cache = new();
+
+    (ModelData? Model, Color? Glow) CachedModelOf(string kind, string resref)
+    {
+        string key = kind + "|" + resref;
+        if (Cache.TryGetValue(key, out var hit)) return hit;
+        var made = ModelOf(kind, resref);
+        if (Cache.Count >= 48) Cache.Clear();
+        Cache[key] = made;
+        return made;
+    }
 
     /// <summary>The blueprint's model, and the colour of the light it gives off when it gives any.</summary>
     (ModelData? Model, Color? Glow) ModelOf(string kind, string resref)
@@ -317,7 +331,7 @@ public partial class DmBlueprintPreview : VBoxContainer
         _camera.Position = new Vector3(0, size.Y * 0.22f, dist);
         _camera.LookAt(Vector3.Zero);
         if (_lamp != null) _lamp.OmniRange = Mathf.Max(Mathf.Max(size.X, size.Y), 0.01f) * 2.4f;
-        _measure.Text = $"{size.X:0.00} × {size.Y:0.00} × {size.Z:0.00}（模型座標，公尺）";
+        _measure.Text = UiLanguage.F("{0:0.00} × {1:0.00} × {2:0.00}（模型座標，公尺）", size.X, size.Y, size.Z);
     }
 
     static void Collect(Node3D node, Transform3D parent, ref Aabb? all)

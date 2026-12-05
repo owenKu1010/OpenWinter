@@ -94,12 +94,13 @@ public static class ForkPsionics
     /// <summary>The class's own levels plus those of the prestige classes raising it; 0 without the class.</summary>
     public static int ManifesterLevel(World w, Creature c, int cls)
     {
+        if (ForkFallen.Is(w, c, cls)) return 0;    // request 420: a fallen class manifests nothing
         int level = CreatureRules.ClassLevel(c, cls), lent = AsClass(w, c) == cls ? c.Locals.Ints.GetValueOrDefault(LocalAsLevel) : 0;
         if (level <= 0 && lent <= 0 || BookOf(w, cls) is not { } book) return 0;
         if (level > 0) level = Math.Max(0, level - book.Late);    // a late manifester counts from its first manifesting level
         if (level > 0)
             foreach (var k in c.Classes)
-                if (k.Class != cls && !IsManifester(w, k.Class) && AdvanceTarget(w, c, k.Class) == cls)
+                if (k.Class != cls && !IsManifester(w, k.Class) && !ForkFallen.Is(w, c, k.Class) && AdvanceTarget(w, c, k.Class) == cls)
                     for (int l = 1; l <= k.Level; l++)
                         if (Raises(w, k.Class, l)) level++;
         return Math.Max(level, lent);
@@ -126,8 +127,9 @@ public static class ForkPsionics
     public static IEnumerable<int> ClassesOf(World w, Creature c)
     {
         int lent = AsClass(w, c);
+        if (ForkFallen.Is(w, c, lent)) lent = NwRules.ClassInvalid;
         foreach (var k in c.Classes)
-            if (k.Level > 0 && IsManifester(w, k.Class)) { if (k.Class == lent) lent = NwRules.ClassInvalid; yield return k.Class; }
+            if (k.Level > 0 && IsManifester(w, k.Class) && !ForkFallen.Is(w, c, k.Class)) { if (k.Class == lent) lent = NwRules.ClassInvalid; yield return k.Class; }
         if (lent != NwRules.ClassInvalid) yield return lent;
     }
 
@@ -453,7 +455,7 @@ public static class ForkPsionics
             int giver = t.GetInt(row, "Class", -1), baseClass = t.GetInt(row, "Base", -1), divisor = t.GetInt(row, "Divisor", 0);
             if (giver < 0 || baseClass < 0 || divisor <= 0) continue;
             int gl = CreatureRules.ClassLevel(c, giver), bl = CreatureRules.ClassLevel(c, baseClass);
-            if (gl <= 0 || bl <= 0) continue;
+            if (gl <= 0 || bl <= 0 || ForkFallen.Is(w, c, giver) || ForkFallen.Is(w, c, baseClass)) continue;
             best[giver] = Math.Max(best.GetValueOrDefault(giver), (gl + bl) / divisor);
         }
         return best.Values.Sum();
@@ -500,6 +502,31 @@ public static class ForkPsionics
         c.Locals.Ints[LocalSpent] = c.Locals.Ints.GetValueOrDefault(LocalSpent) + points;
         c.Locals.Touch(LocalSpent);
         return true;
+    }
+
+    /// <summary>
+    /// NWNX event (no BEFORE/AFTER) on a creature as it manifests a power and the points are paid (request 396): SPELL_ID,
+    /// POINTS (what the manifestation cost, augmenting included), CLASS, CASTERLEVEL, TARGET. A script that finds the
+    /// creatures around it (a Consumption aura) takes points with <see cref="Drain"/>. Not for a power cast from an item.
+    /// </summary>
+    public const string ManifestEvent = "OW_ON_POWER_MANIFEST";
+
+    /// <summary>
+    /// Takes up to <paramref name="points"/> power points from <paramref name="from"/> (all it has if fewer) and gives them to
+    /// <paramref name="to"/> (request 396): first as spent points given back, what is over as temporary points for
+    /// <paramref name="seconds"/> (0: until removed; tag OW_PSI_DRAIN, so one drain's gift replaces a smaller one). Returns what
+    /// was taken. Without a beneficiary the points are only lost.
+    /// </summary>
+    public static int Drain(World w, Creature from, Creature? to, int points, float seconds = 60f)
+    {
+        int taken = Math.Min(Math.Max(0, points), PointsLeft(w, from));
+        if (taken <= 0 || !Spend(w, from, taken)) return 0;
+        if (to == null || to.IsDestroyed) return taken;
+        var pool = ForkRemoteView.PoolOf(to);
+        int owed = Math.Min(taken, pool.Locals.Ints.GetValueOrDefault(LocalSpent));
+        if (owed > 0) GiveBack(to, owed);
+        if (taken > owed) ForkPsiTemp.Give(w, to, taken - owed, seconds, "OW_PSI_DRAIN", from.Id);
+        return taken;
     }
 
     public static void GiveBack(Creature c, int points)

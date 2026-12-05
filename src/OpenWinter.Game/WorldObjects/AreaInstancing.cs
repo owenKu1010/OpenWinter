@@ -91,19 +91,62 @@ public static class AreaInstancing
     /// </summary>
     public static int PaintTerrain(World world, Area area, string terrain)
     {
+        int code = PlanTerrain(world, area, terrain, out var planned, out var changed);
+        if (code != 1 || changed.Count == 0) return code;
+        foreach (int i in changed) area.Tiles[i] = planned[i];
+        Scripting.Functions.AreaFunctions.TilesChanged(world, area, changed, 4, geometry: true);
+        area.ResetPathfinders();
+        return 1;
+    }
+
+    /// <summary>
+    /// What <see cref="PaintTerrain"/> would make of the tiles, without changing the area: 1 planned (<paramref name="planned"/> has
+    /// every tile, <paramref name="changed"/> the indexes that differ), or the negative codes PaintTerrain gives.
+    /// </summary>
+    internal static int PlanTerrain(World world, Area area, string terrain, out Net.TileInfo[] planned, out List<int> changed)
+    {
+        planned = area.Tiles; changed = [];
         if (world.Resources.Tileset(area.Tileset) is not { } set) return -1;
         var grid = TerrainPainter.Read(set, area.Width, area.Height, i => i < area.Tiles.Length
             ? new TerrainTile(area.Tiles[i].Id, area.Tiles[i].Orientation, area.Tiles[i].Height) : new TerrainTile(-1, 0, 0));
         if (!TerrainPainter.Paint(set, grid, terrain, out _)) return -2;
         if (TerrainPainter.Solve(set, grid) is not { } tiles || tiles.Length != area.Tiles.Length) return -3;
-        var changed = new List<int>();
+        planned = (Net.TileInfo[])area.Tiles.Clone();
         for (int i = 0; i < tiles.Length; i++)
         {
-            ref var t = ref area.Tiles[i];
+            ref var t = ref planned[i];
             // A tile already of the right shape stays as it is (features and hand-set tiles are not reshuffled).
             if (set.Tile(t.Id) is { } now && set.Tile(tiles[i].Id) is { } want && t.Height == tiles[i].Height
                 && now.Rotated(t.Orientation).Corners.Matches(want.Rotated(tiles[i].Orientation).Corners)) continue;
             t.Id = tiles[i].Id; t.Orientation = (byte)tiles[i].Orientation; t.Height = (sbyte)tiles[i].Height;
+            changed.Add(i);
+        }
+        return 1;
+    }
+
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Area, Dictionary<int, Net.TileInfo[]>> Marks = new();
+    static int _nextMark;
+
+    /// <summary>Remembers the area's tiles as they are now (request 415, a spell that changes the ground for a while); the mark number, never 0. Marks are not saved with the game.</summary>
+    public static int MarkTerrain(Area area)
+    {
+        int id = ++_nextMark;
+        Marks.GetOrCreateValue(area)[id] = (Net.TileInfo[])area.Tiles.Clone();
+        return id;
+    }
+
+    /// <summary>
+    /// Puts the tiles back as a mark had them, rebuilds the walkmesh and tells the clients, and forgets the mark. 1 done
+    /// (also when nothing differs), -1 there is no such mark (never made, already used, or lost with a reload).
+    /// </summary>
+    public static int RevertTerrain(World world, Area area, int mark)
+    {
+        if (!Marks.TryGetValue(area, out var marks) || !marks.Remove(mark, out var saved) || saved.Length != area.Tiles.Length) return -1;
+        var changed = new List<int>();
+        for (int i = 0; i < saved.Length; i++)
+        {
+            if (area.Tiles[i].Equals(saved[i])) continue;
+            area.Tiles[i] = saved[i];
             changed.Add(i);
         }
         if (changed.Count == 0) return 1;
@@ -111,6 +154,9 @@ public static class AreaInstancing
         area.ResetPathfinders();
         return 1;
     }
+
+    /// <summary>Forgets a mark without putting anything back. 1 forgotten, -1 no such mark.</summary>
+    public static int ForgetTerrain(Area area, int mark) => Marks.TryGetValue(area, out var m) && m.Remove(mark) ? 1 : -1;
 
     /// <summary>
     /// Makes an area built from data (JsonToObject of the combined area format) a run-time instance with the next
@@ -238,6 +284,7 @@ public static class WalkmeshBuilder
             }
         }
         DoorService.SyncWalkmesh(area);
+        if (area.Locals.Strings.ContainsKey(Rules.ForkWater.PatchLocal)) Rules.ForkWater.Apply(area);   // request 421
     }
 
     /// <summary>

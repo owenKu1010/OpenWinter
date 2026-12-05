@@ -105,6 +105,8 @@ public static class ForkManeuvers
     /// </summary>
     public static bool Use(World w, Creature c, int feat, uint target, int sub = 0)
     {
+        // A feat that fork_specialatk.2da gives an area attack (a dragon's crush, tail sweep; request 403).
+        if (sub == 0 && w.System<CombatSystem>().SpecialAttackByFeat(c, feat, target)) return true;
         var kind = KindOf(w, feat, sub);
         if (IsPassive(kind)) return false;
         bool played = Played(w, kind);

@@ -204,7 +204,7 @@ public static partial class SpellSlots
         if (domain)
         {
             if (domainLevel > 9) return null;
-            if (!ForkDomainSpells.Grants(w, cc.Domain1, cc.Domain2, domainLevel, spell)) return null;
+            if (!ForkDomainSpells.Grants(w, c, cc, domainLevel, spell)) return null;
             level = domainLevel;
         }
         if (level < 0) return null;
@@ -312,7 +312,7 @@ public static partial class SpellSlots
                 c.SpellSlotsLeft[(slot.ClassIndex, slot.SlotLevel)] = Math.Max(0, left - 1);
                 break;
             case SlotKind.Ability:
-                if (slot.Ability != null) { slot.Ability.Ready = false; Combat.ForkCompanion.BreathSpent(w, c); }
+                if (slot.Ability is { AtWill: false }) { slot.Ability.Ready = false; Combat.ForkCompanion.BreathSpent(w, c); }
                 break;
         }
     }

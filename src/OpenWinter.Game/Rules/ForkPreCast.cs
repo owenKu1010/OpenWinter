@@ -68,11 +68,14 @@ public static class ForkPreCast
         if (Grappling(w, c))
         {
             // Request 141: while grappling only a spell of one standard action or less can be cast (PHB 3.5 p.156): a longer one is lost.
-            if (ForkCastTimes.Of(w, spell, -1, c).Seconds > StandardAction) return "grappled";
-            if (SpellTable.Somatic(w, spell) && (meta & NwRules.MetaStill) == 0) return "grappled";
+            // A spell-like ability of a creature that keeps its breath (a dragon, request 403) is used with the Concentration check alone.
+            bool keeps = sla && w.System<Combat.CombatSystem>().KeepsBreath(c);
+            if (!keeps && ForkCastTimes.Of(w, spell, -1, c).Seconds > StandardAction) return "grappled";
+            if (!keeps && SpellTable.Somatic(w, spell) && (meta & NwRules.MetaStill) == 0) return "grappled";
             if (!CreatureRules.SkillCheck(w, c, SkillConcentration, GrappleDC + Math.Max(0, spellLevel))) return "grappled";
         }
         if (ForkFormCasting.Lacking(w, c, spell, meta) is { } lackingForm) return lackingForm;
+        if (!sla && Progression.ForkVariantEffects.SpellAlignRefuses(w, c, spellClass, spell)) return "alignment";   // request 416 (7)
         if (Pays(w, c) && ForkSystems.On(w, ForkSystems.Components))
         {
             var (gold, xp) = sla ? (0, SpellTable.ComponentXp(w, spell)) : Cost(w, spell, spellClass, c, target);
@@ -127,7 +130,7 @@ public static class ForkPreCast
     /// </summary>
     public static bool HasFocus(World w, Creature c, int spell, int spellClass = -1)
     {
-        var tags = ForkFocus.Allowed(w, SpellTable.ComponentFocus(w, spell), spellClass).Select(f => ForkFocus.TagOf(w, f)).ToList();
+        var tags = ForkFocus.Allowed(w, SpellTable.ComponentFocus(w, spell), spellClass, c).Select(f => ForkFocus.TagOf(w, f)).ToList();
         return tags.Count == 0 || w.Inventory.AllItems(c).Any(i =>
             tags.Any(tag => i.Tag.Equals(tag, StringComparison.OrdinalIgnoreCase) || i.ResRef.Equals(tag, StringComparison.OrdinalIgnoreCase)));
     }
@@ -157,7 +160,7 @@ public static class ForkPreCast
         var lacks = new List<string>();
         if (!w.Pnp(PnpRule.ComponentPouch)) return lacks;
         var (m, df) = SpellTable.ComponentPouch(w, spell);
-        bool divine = spellClass >= 0 && w.Resources.TwoDA("classes").GetInt(spellClass, "Arcane", 1) == 0;
+        bool divine = spellClass >= 0 && !Progression.ForkVariantEffects.IsArcane(w, c, spellClass);
         bool needPouch = m != 0 && !(divine && df == 2), needSymbol = divine && df != 0;
         if (needPouch && Eschews(w, c, spell, spellClass)) needPouch = false;
         if (needPouch && w.Inventory.FindByTag(c, PouchTag) == null) lacks.Add("施法材料包");

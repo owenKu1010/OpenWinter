@@ -14,7 +14,7 @@ public sealed record VariantSlot(int Class, string Slot, string Kind, IReadOnlyL
 public sealed record ClassVariant(string Label, string Name, IReadOnlyList<int> Classes, string Kind,
     IReadOnlyList<string> Replaces, IReadOnlyList<(int Feat, int Level)> Gives, IReadOnlyList<int> Races,
     IReadOnlyList<string> Excludes, string System, int Level = 0, int Hd = 0, int Bab = 0, int Fort = 0, int Ref = 0, int Will = 0,
-    IReadOnlyList<string>? Align = null, int Max = 0, IReadOnlyList<int>? Domains = null)
+    IReadOnlyList<string>? Align = null, int Max = 0, IReadOnlyList<int>? Domains = null, string BabProg = "")
 {
     /// <summary>A substitution level: it takes the place of one class level, which it is chosen at.</summary>
     public bool IsSubLevel => Kind == "SUBLEVEL";
@@ -85,7 +85,7 @@ public static class ForkVariants
             }
             list.Add(new ClassVariant(label, t.Get(r, "Name").Trim(), Ints(t.Get(r, "Class")), t.Get(r, "Kind").Trim().ToUpperInvariant(),
                 Words(t.Get(r, "Replaces")), gives, Ints(t.Get(r, "Races")), Words(t.Get(r, "Excludes")), t.Get(r, "System").Trim().ToUpperInvariant(),
-                t.GetInt(r, "Level", 0), t.GetInt(r, "Hd", 0), t.GetInt(r, "Bab", 0), t.GetInt(r, "Fort", 0), t.GetInt(r, "Ref", 0), t.GetInt(r, "Will", 0), Words(t.Get(r, "Align")), t.GetInt(r, "Max", 0), Ints(t.Get(r, "Domain"))));
+                t.GetInt(r, "Level", 0), t.GetInt(r, "Hd", 0), t.GetInt(r, "Bab", 0), t.GetInt(r, "Fort", 0), t.GetInt(r, "Ref", 0), t.GetInt(r, "Will", 0), Words(t.Get(r, "Align")), t.GetInt(r, "Max", 0), Ints(t.Get(r, "Domain")), t.Get(r, "BabProg").Trim().ToUpperInvariant()));
         }
         return list;
     }
@@ -98,7 +98,7 @@ public static class ForkVariants
         Words(c.Locals.Strings.GetValueOrDefault(Local + cls) ?? "");
 
     /// <summary>The creature's alignment as two letters: L/N/C then G/N/E (TN for true neutral).</summary>
-    static string AlignmentCode(Creature c)
+    internal static string AlignmentCode(Creature c)
     {
         char law = c.LawfulChaotic >= 70 ? 'L' : c.LawfulChaotic <= 30 ? 'C' : 'N', good = c.GoodEvil >= 70 ? 'G' : c.GoodEvil <= 30 ? 'E' : 'N';
         return law == 'N' && good == 'N' ? "TN" : $"{law}{good}";
@@ -161,6 +161,7 @@ public static class ForkVariants
         string name = Local + cls;
         c.Locals.Strings[name] = string.Join(';', Taken(c, cls).Append(v.Label));
         c.Locals.Touch(name);
+        ForkVariantEffects.SetLocals(w, c, v.Label);   // fork_variant SetLocal (request 418)
         return Done;
     }
 
@@ -172,6 +173,17 @@ public static class ForkVariants
         foreach (var label in Taken(c, cls))
             if (Find(w, label) is { } v) set.UnionWith(v.Replaces);
         return set;
+    }
+
+    /// <summary>
+    /// Request 416 (6): whether the creature's variants replace a slot of this Kind of the class (SPEED: the class's fixed speed bonus, a barbarian's fast movement;
+    /// fork_vslot Kind SPEED, no Feats needed). The speed code asks it; it works for any Kind.
+    /// </summary>
+    public static bool ReplacesKind(World w, Creature c, int cls, string kind)
+    {
+        if (!c.Locals.Strings.ContainsKey(Local + cls) || !Active(w, c)) return false;
+        var replaced = ReplacedSlots(w, c, cls);
+        return replaced.Count > 0 && Slots(w, cls).Any(s => s.Kind.Equals(kind, StringComparison.OrdinalIgnoreCase) && replaced.Contains(s.Slot));
     }
 
     /// <summary>The feats of the class the variants replace: a level doesn't give them.</summary>
@@ -214,7 +226,7 @@ public static class ForkVariants
     {
         if (!Active(w, c)) return 0;
         foreach (var label in Taken(c, cls))
-            if (Find(w, label) is { IsSubLevel: true, Hd: > 0 } v && v.Level == classLevel) return v.Hd;
+            if (Find(w, label) is { Hd: > 0 } v && (v.IsSubLevel ? v.Level == classLevel : classLevel >= Math.Max(1, v.Level))) return v.Hd;   // request 401: ALT variants from their Level (empty = 1)
         return 0;
     }
 
@@ -224,10 +236,17 @@ public static class ForkVariants
         if (!c.Locals.Strings.ContainsKey(Local + cls) || !Active(w, c)) return 0;
         int sum = 0;
         foreach (var label in Taken(c, cls))
-            if (Find(w, label) is { IsSubLevel: true } v && classLevel >= v.Level)
+            if (Find(w, label) is { } v && classLevel >= (v.IsSubLevel ? v.Level : Math.Max(1, v.Level)))
+            {
                 sum += what switch { "Bab" => v.Bab, "Fort" => v.Fort, "Ref" => v.Ref, "Will" => v.Will, _ => 0 };
+                // request 401: BabProg HIGH/MEDIUM/LOW (1, 3/4, 1/2 a level) replaces the class's own attack table from the variant's level on
+                if (what == "Bab" && BabRate(v.BabProg) is { } rate)
+                    sum += (int)(classLevel * rate) - Rules.CreatureRules.ClassTable(w, cls, "AttackBonusTable").GetInt(classLevel - 1, "BAB");
+            }
         return sum;
     }
+
+    static double? BabRate(string prog) => prog switch { "HIGH" => 1.0, "MEDIUM" => 0.75, "LOW" => 0.5, _ => null };
 
     /// <summary>The substitution level the creature's history took at a class level (its label), or "".</summary>
     public static string SubLevelAt(World w, Creature c, int cls, int classLevel) =>

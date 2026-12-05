@@ -2,6 +2,7 @@ using System.Text;
 using OpenWinter.Aurora.Formats;
 using OpenWinter.Aurora.Resources;
 using OpenWinter.Game;
+using OpenWinter.Game.Nwnx;
 using OpenWinter.Game.Objects;
 using OpenWinter.Game.Persistence;
 using OpenWinter.Game.Progression;
@@ -26,18 +27,20 @@ public class ForkVariantsTests
             $"1   {Fighter} FAST_MOVE **** FEAT 102 1\n" +
             $"2   {Fighter} UNCANNY **** FEAT 103 2\n");
         Set(ForkVariants.VariantTable,
-            "    Label Name Desc Class Kind Replaces Gives Races Excludes System Level Align Max Domain\n" +
-            $"0   Sense **** **** {Fighter} ALT TRAP_SENSE 200@3 **** **** **** 0 **** 0 ****\n" +
-            $"1   Swift **** **** {Fighter} ALT FAST_MOVE 201@1;202@5 **** **** **** 0 **** 0 ****\n" +
-            $"2   Sense2 **** **** {Fighter} ALT TRAP_SENSE 203@3 **** **** **** 0 **** 0 ****\n" +
-            $"3   ElfOnly **** **** {Fighter} ALT UNCANNY 204@2 {Elf} **** **** 0 **** 0 ****\n" +
-            $"4   Rival **** **** {Fighter} ALT **** **** **** Swift **** 0 **** 0 ****\n" +
-            $"5   Inc **** **** {Fighter} ALT **** **** **** **** INCARNUM 0 **** 0 ****\n" +
-            $"6   Other **** **** {Barbarian} ALT TRAP_SENSE **** **** **** **** 0 **** 0 ****\n" +
-            $"7   LawfulOnly **** **** {Fighter} ALT **** **** **** **** **** 0 LG;LN;LE 0 ****\n" +
-            $"8   Scholar1 **** **** {Fighter} SUBLEVEL **** **** **** **** **** 2 **** 1 ****\n" +
-            $"9   Scholar2 **** **** {Fighter} SUBLEVEL **** **** **** **** **** 4 **** 1 ****\n" +
-            $"10  DomainOnly **** **** {Fighter} ALT **** **** **** **** **** 0 **** 0 5\n");
+            "    Label Name Desc Class Kind Replaces Gives Races Excludes System Level Align Max Domain SetLocal Restore\n" +
+            $"0   Sense **** **** {Fighter} ALT TRAP_SENSE 200@3 **** **** **** 0 **** 0 **** ****\n" +
+            $"1   Swift **** **** {Fighter} ALT FAST_MOVE 201@1;202@5 **** **** **** 0 **** 0 **** ****\n" +
+            $"2   Sense2 **** **** {Fighter} ALT TRAP_SENSE 203@3 **** **** **** 0 **** 0 **** ****\n" +
+            $"3   ElfOnly **** **** {Fighter} ALT UNCANNY 204@2 {Elf} **** **** 0 **** 0 **** ****\n" +
+            $"4   Rival **** **** {Fighter} ALT **** **** **** Swift **** 0 **** 0 **** ****\n" +
+            $"5   Inc **** **** {Fighter} ALT **** **** **** **** INCARNUM 0 **** 0 **** ****\n" +
+            $"6   Other **** **** {Barbarian} ALT TRAP_SENSE **** **** **** **** 0 **** 0 **** ****\n" +
+            $"7   LawfulOnly **** **** {Fighter} ALT **** **** **** **** **** 0 LG;LN;LE 0 **** ****\n" +
+            $"8   Scholar1 **** **** {Fighter} SUBLEVEL **** **** **** **** **** 2 **** 1 **** ****\n" +
+            $"9   Scholar2 **** **** {Fighter} SUBLEVEL **** **** **** **** **** 4 **** 1 **** ****\n" +
+            $"10  DomainOnly **** **** {Fighter} ALT **** **** **** **** **** 0 **** 0 5 **** ****\n" +
+            $"11  Mount **** **** {Fighter} ALT **** **** **** **** **** 0 **** 0 **** string:X3_MOUNT=zh_dk_summon;int:OW_TEST_FLAG=3 PART\n" +
+            $"12  Scholar3 **** **** {Fighter} SUBLEVEL **** **** **** **** **** 3 **** 1 **** string:OW_SCHOLAR=yes ****\n");
         rm.AddFirst(src);
         rm.ClearCaches();
         var w = new World(rm);
@@ -107,6 +110,51 @@ public class ForkVariantsTests
         Assert.Equal(ForkVariants.WrongDomain, ForkVariants.Check(w, c, Fighter, "DomainOnly", 3, 4).Result);
         Assert.Equal(ForkVariants.Done, ForkVariants.Check(w, c, Fighter, "DomainOnly", 3, 5).Result);   // being taken with the domain
         Assert.DoesNotContain(ForkVariants.Offered(w, c, Fighter), o => o.Variant.Label == "DomainOnly" && o.Result == ForkVariants.Done);
+    }
+
+    [DataFact]
+    public void SetLocalIsWrittenWhenTheVariantTakesEffectAndClearedWhenItIsLost()
+    {
+        var (w, c) = Make();
+        c.Classes.Clear(); c.Classes.Add(new CreatureClass { Class = Fighter, Level = 0 });
+        Assert.Equal(ForkVariants.Done, ForkVariants.Choose(w, c, Fighter, "Mount"));
+        Assert.Equal("zh_dk_summon", c.Locals.Strings["X3_MOUNT"]);                          // at once, on the choice
+        Assert.Equal(3, c.Locals.Ints["OW_TEST_FLAG"]);
+        c.Locals.Strings.Remove(ForkVariants.Local + Fighter);                               // the variant is no longer taken
+        ForkVariantEffects.SetLocals(w, c);
+        Assert.False(c.Locals.Strings.ContainsKey("X3_MOUNT"));
+        Assert.False(c.Locals.Ints.ContainsKey("OW_TEST_FLAG"));
+        Assert.False(c.Locals.Strings.ContainsKey(ForkVariantEffects.SetLocalList));
+    }
+
+    [DataFact]
+    public void ASubstitutionLevelSetsItsVariableFromItsLevelOnAndLosingTheLevelClearsIt()
+    {
+        var (w, c) = Make();
+        c.Classes.Clear(); c.Classes.Add(new CreatureClass { Class = Fighter, Level = 2 });
+        Assert.Equal(ForkVariants.Done, ForkVariants.Choose(w, c, Fighter, "Scholar3"));
+        Assert.False(c.Locals.Strings.ContainsKey("OW_SCHOLAR"));                            // level 3 not reached
+        c.Classes[0].Level = 3;
+        ForkVariantEffects.SetLocals(w, c);
+        Assert.Equal("yes", c.Locals.Strings["OW_SCHOLAR"]);
+        c.Classes[0].Level = 2;                                                              // a level taken back
+        ForkVariantEffects.SetLocals(w, c);
+        Assert.False(c.Locals.Strings.ContainsKey("OW_SCHOLAR"));
+    }
+
+    [DataFact]
+    public void SetLocalIsOnlyForTheTabletopRulesAndTheOfferCarriesRestore()
+    {
+        var (w, c) = Make(classic: true);
+        c.Classes.Clear(); c.Classes.Add(new CreatureClass { Class = Fighter, Level = 1 });
+        c.Locals.Strings[ForkVariants.Local + Fighter] = "Mount";
+        ForkVariantEffects.SetLocals(w, c);
+        Assert.False(c.Locals.Strings.ContainsKey("X3_MOUNT"));
+        var (w2, c2) = Make();
+        c2.Classes.Clear(); c2.Classes.Add(new CreatureClass { Class = Fighter, Level = 0 });
+        var offer = ForkVariants.Offer(w2, c2, Fighter);
+        Assert.Equal("PART", offer.Single(o => o.Label == "Mount").Restore);
+        Assert.Equal("", offer.Single(o => o.Label == "Sense").Restore);
     }
 
     /// <summary>The picks have to survive the client's JSON (the screen only changed the object, and the server never saw them).</summary>
@@ -217,6 +265,118 @@ public class ForkVariantsTests
         _ = bab; _ = fort;
     }
 
+    // The first real data (class_port/newsys_g11_variants.py): the kobold fighter's substitution levels 1/2/4 of Dragonborn, with the human standing in for the kobold race row.
+    [DataFact]
+    public void TheKoboldFighterSubstitutionLevelsReplaceTheirSlotsAndGiveTheirFeats()
+    {
+        var rm = ResMan.ForModule(TestData.Paths, Path.Combine(TestData.Config!.GameRoot, "data/nwm/Prelude.nwm"));
+        var classes = rm.TwoDA("classes");
+        string feats = classes.Get(Fighter, "FeatsTable").ToLowerInvariant(), bonus = classes.Get(Fighter, "BonusFeatsTable").ToLowerInvariant();
+        var src = new MemorySource("kobold");
+        void Set(string name, string text) => src.Set(ResKey.Of(name, ResType.TwoDA), Encoding.UTF8.GetBytes("2DA V2.0\n\n" + text));
+        const int SpearFocus = 28480, ConImp = 28481, StrImp = 28482, Dodge = 10;
+        Set(feats, "    FeatIndex List GrantedOnLevel\n");
+        Set(bonus, "    Bonus\n0   1\n1   1\n2   0\n3   1\n");                       // levels 1, 2 and 4 have a bonus feat
+        Set(ForkVariants.SlotTable, "    Class Slot Name Kind Feats Levels\n" +
+            $"0   {Fighter} BONUS_1 **** BONUSFEAT **** 1\n1   {Fighter} BONUS_2 **** BONUSFEAT **** 2\n2   {Fighter} BONUS_4 **** BONUSFEAT **** 4\n" +
+            $"3   {Fighter} MEDIUM_ARMOR **** PROF 4 1\n4   {Fighter} HEAVY_ARMOR **** PROF 2 1\n");
+        Set(ForkVariants.VariantTable, "    Label Name Desc Class Kind Replaces Gives Races Excludes System Level Hd Bab Fort Ref Will\n" +
+            $"0   KoboldFighter1 K1 D1 {Fighter} SUBLEVEL BONUS_1;MEDIUM_ARMOR;HEAVY_ARMOR {SpearFocus}@1;{Dodge}@1 {Human} **** **** 1 0 0 0 0 0\n" +
+            $"1   KoboldFighter2 K2 D2 {Fighter} SUBLEVEL BONUS_2 {ConImp}@2 {Human} **** **** 2 0 0 0 0 0\n" +
+            $"2   KoboldFighter4 K4 D4 {Fighter} SUBLEVEL BONUS_4 {StrImp}@4 {Human} **** **** 4 0 0 0 0 0\n");
+        rm.AddFirst(src); rm.ClearCaches();
+        var w = new World(rm);
+        var result = CharacterFactory.Build(w, ProgressionTests.Spec(w, Human, Fighter));
+        Assert.True(result.Ok, string.Join("; ", result.Errors));
+        var c = w.Creatures.FromTemplate(Gff.Read(Gff.Write(result.Bic!, "BIC ")));
+        w.Register(c);
+        c.Experience = CreatureRules.XPForLevel(w, 10);
+
+        c.Classes.Clear(); c.Classes.Add(new CreatureClass { Class = Fighter, Level = 0 });
+        var l1 = ProgressionRules.Plan(w, c, new LevelChoice { Class = Fighter, SubLevel = "KoboldFighter1" }, player: false);
+        Assert.DoesNotContain(l1.Errors, e => e.Code == "sublevel");
+        Assert.Contains(SpearFocus, l1.AllGrantedFeats);
+        Assert.Contains(Dodge, l1.AllGrantedFeats);
+        Assert.Equal(0, l1.BonusFeatSlots);
+        // a substitution level is for the level it replaces only
+        Assert.Contains(ProgressionRules.Plan(w, c, new LevelChoice { Class = Fighter, SubLevel = "KoboldFighter2" }, player: false).Errors, e => e.Code == "sublevel");
+
+        c.Classes[0].Level = 1;
+        var l2 = ProgressionRules.Plan(w, c, new LevelChoice { Class = Fighter, SubLevel = "KoboldFighter2" }, player: false);
+        Assert.DoesNotContain(l2.Errors, e => e.Code == "sublevel");
+        Assert.Contains(ConImp, l2.AllGrantedFeats);
+        Assert.Equal(0, l2.BonusFeatSlots);
+        Assert.Equal(1, ProgressionRules.Plan(w, c, new LevelChoice { Class = Fighter }, player: false).BonusFeatSlots);
+    }
+
+    // class_port/newsys_g11_variants.py: the kobold rogue's substitution levels 1/3/8 (d4 hit die, feats of its own; human stands in for the kobold)
+    [DataFact]
+    public void TheKoboldRogueSubstitutionLevelsHaveTheirOwnHitDieAndFeats()
+    {
+        const int Rogue = 8, QuickRetreat = 28483, Insight1 = 28484, Insight3 = 28486;
+        var rm = ResMan.ForModule(TestData.Paths, Path.Combine(TestData.Config!.GameRoot, "data/nwm/Prelude.nwm"));
+        var src = new MemorySource("kobold rogue");
+        void Set(string name, string text) => src.Set(ResKey.Of(name, ResType.TwoDA), Encoding.UTF8.GetBytes("2DA V2.0\n\n" + text));
+        Set(ForkVariants.VariantTable, "    Label Name Desc Class Kind Replaces Gives Races Excludes System Level Hd Bab Fort Ref Will TrapSense LeaveOnSave\n" +
+            $"0   KoboldRogue1 R1 D1 {Rogue} SUBLEVEL **** {QuickRetreat}@1;28484@1 {Human} **** **** 1 4 0 0 0 0 **** ****\n" +
+            $"1   KoboldRogue8 R8 D8 {Rogue} SUBLEVEL **** {Insight3}@8 {Human} **** **** 8 4 0 0 0 0 **** 1\n");
+        Set("fork_feat_skill", "    Feat Skill Amount\n0   28484 14 2\n1   28484 2 2\n");
+        rm.AddFirst(src); rm.ClearCaches();
+        var w = new World(rm);
+        var result = CharacterFactory.Build(w, ProgressionTests.Spec(w, Human, Rogue));
+        Assert.True(result.Ok, string.Join("; ", result.Errors));
+        var c = w.Creatures.FromTemplate(Gff.Read(Gff.Write(result.Bic!, "BIC ")));
+        w.Register(c);
+        c.Experience = CreatureRules.XPForLevel(w, 10);
+        c.Classes.Clear(); c.Classes.Add(new CreatureClass { Class = Rogue, Level = 0 });
+        var standard = ProgressionRules.Plan(w, c, new LevelChoice { Class = Rogue }, player: false);
+        var sub = ProgressionRules.Plan(w, c, new LevelChoice { Class = Rogue, SubLevel = "KoboldRogue1" }, player: false);
+        Assert.DoesNotContain(sub.Errors, e => e.Code == "sublevel");
+        Assert.Equal(4, sub.HitDie);
+        Assert.NotEqual(standard.HitDie, sub.HitDie);
+        Assert.Contains(QuickRetreat, sub.AllGrantedFeats);
+        Assert.Contains(Insight1, sub.AllGrantedFeats);
+        Assert.Contains(ProgressionRules.Plan(w, c, new LevelChoice { Class = Rogue, SubLevel = "KoboldRogue8" }, player: false).Errors, e => e.Code == "sublevel");
+        // the feat's skill bonus reads from the table J added
+        int search = CreatureRules.SkillRank(w, c, 14);
+        c.Feats.Add(Insight1);
+        Assert.Equal(search + 2, CreatureRules.SkillRank(w, c, 14));
+    }
+
+    // class_port/newsys_g11_variants.py, from the DeepSeek drafts Claude audited: the dwarf fighter's Axe Focus level (d12, +1 to hit with axes as Weapon Focus)
+    [DataFact]
+    public void TheDwarfFighterAxeFocusLevelHasItsOwnHitDieAndHitsBetterWithAxes()
+    {
+        const int AxeFocus = 28498, BattleAxe = 2, HandAxe = 38, Longsword = 1;
+        var rm = ResMan.ForModule(TestData.Paths, Path.Combine(TestData.Config!.GameRoot, "data/nwm/Prelude.nwm"));
+        var classes = rm.TwoDA("classes");
+        string bonus = classes.Get(Fighter, "BonusFeatsTable").ToLowerInvariant();
+        var src = new MemorySource("dwarf fighter");
+        void Set(string name, string text) => src.Set(ResKey.Of(name, ResType.TwoDA), Encoding.UTF8.GetBytes("2DA V2.0\n\n" + text));
+        Set(bonus, "    Bonus\n0   1\n");
+        Set(ForkVariants.SlotTable, $"    Class Slot Name Kind Feats Levels\n0   {Fighter} BONUS_1 **** BONUSFEAT **** 1\n");
+        Set(ForkVariants.VariantTable, "    Label Name Desc Class Kind Replaces Gives Races Excludes System Level Hd Bab Fort Ref Will\n" +
+            $"0   StoneAxeFocus N D {Fighter} SUBLEVEL BONUS_1 {AxeFocus}@1 {Human} **** **** 1 12 0 0 0 0\n");
+        Set("fork_feat_hit", $"    Feat BaseItems Bonus Focus\n0   {AxeFocus} {BattleAxe};18;{HandAxe};108 1 1\n");
+        rm.AddFirst(src); rm.ClearCaches();
+        var w = new World(rm);
+        var result = CharacterFactory.Build(w, ProgressionTests.Spec(w, Human, Fighter));
+        Assert.True(result.Ok, string.Join("; ", result.Errors));
+        var c = w.Creatures.FromTemplate(Gff.Read(Gff.Write(result.Bic!, "BIC ")));
+        w.Register(c);
+        c.Experience = CreatureRules.XPForLevel(w, 10);
+        c.Classes.Clear(); c.Classes.Add(new CreatureClass { Class = Fighter, Level = 0 });
+        var sub = ProgressionRules.Plan(w, c, new LevelChoice { Class = Fighter, SubLevel = "StoneAxeFocus" }, player: false);
+        Assert.DoesNotContain(sub.Errors, e => e.Code == "sublevel");
+        Assert.Equal(12, sub.HitDie);
+        Assert.Contains(AxeFocus, sub.AllGrantedFeats);
+        Assert.Equal(0, sub.BonusFeatSlots);
+        c.Feats.Add(AxeFocus);
+        Assert.Equal(1, ForkFeatTables.WeaponHit(w, c, BattleAxe));
+        Assert.Equal(1, ForkFeatTables.WeaponHit(w, c, HandAxe));
+        Assert.Equal(0, ForkFeatTables.WeaponHit(w, c, Longsword));
+    }
+
     [DataFact]
     public void ThePlanOffersTheVariantsAndTakesTheOnesTheChoiceNames()
     {
@@ -232,5 +392,37 @@ public class ForkVariantsTests
         var both = ProgressionRules.Plan(w, c, new LevelChoice { Class = Fighter, Variants = ["Sense", "Sense2"] }, player: false);   // the same slot
         Assert.Contains(both.Errors, e => e.Code == "sublevel");
         Assert.Empty(ForkVariants.Taken(c, Fighter));                                                                              // planning takes nothing
+    }
+
+    // Request 366: the three script commands
+    static object? Call(World w, string fn, Creature c, int cls, string? text = null)
+    {
+        var reg = w.System<OpenWinter.Game.Nwnx.NwnxRegistry>();
+        reg.Stack.Push(NwnxValue.Object(c.Id));
+        reg.Stack.Push(NwnxValue.Int(cls));
+        if (text != null) reg.Stack.Push(NwnxValue.String(text));
+        Assert.True(reg.Call("OpenWinter", fn));
+        return reg.Stack.Pop()?.Value;
+    }
+
+    [DataFact]
+    public void TheScriptCommandsTakeAndReadVariants()
+    {
+        var (w, c) = Make(level: 0);
+        c.Classes.Clear();
+        Assert.Equal("", Call(w, "ClassVariants", c, Fighter));
+        Assert.Equal(0, (int)Call(w, "ClassSlotReplaced", c, Fighter, "TRAP_SENSE")!);
+        Assert.Equal(ForkVariants.Done, (int)Call(w, "AddClassVariant", c, Fighter, "Sense")!);
+        Assert.Equal(ForkVariants.AlreadyHas, (int)Call(w, "AddClassVariant", c, Fighter, "Sense")!);
+        Assert.Equal(ForkVariants.NoSuchVariant, (int)Call(w, "AddClassVariant", c, Fighter, "Nothing")!);
+        Assert.Equal(ForkVariants.Conflict, (int)Call(w, "AddClassVariant", c, Fighter, "Sense2")!);
+        Assert.Equal("Sense", Call(w, "ClassVariants", c, Fighter));
+        Assert.Equal(1, (int)Call(w, "ClassSlotReplaced", c, Fighter, "TRAP_SENSE")!);
+        Assert.Equal(0, (int)Call(w, "ClassSlotReplaced", c, Fighter, "FAST_MOVE")!);
+
+        var (cw, cc) = Make(classic: true);
+        cc.Classes.Clear();
+        Assert.Equal(ForkVariants.Off, (int)Call(cw, "AddClassVariant", cc, Fighter, "Sense")!);   // -7
+        Assert.Equal("", Call(cw, "ClassVariants", cc, Fighter));
     }
 }

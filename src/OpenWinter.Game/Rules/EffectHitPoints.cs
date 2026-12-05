@@ -143,6 +143,7 @@ public static class HitPoints
     {
         if (IsDead(target) || target is Creature { Player.IsAreaLoading: true } || target is not (Creature or Placeable or Door)) return 0;
         if (Indestructible(target) || ForkTimeStop.HeldFrom(target, world.Get(damager))) return 0;
+        if (target is Placeable wallTarget) byType = WorldObjects.ForkWall.Taken(wallTarget, spellId, byType);   // 接口 417 item 7: a wall a spell breaks, damage it fears
         // A creature in a shell (Ectoplasmic Cocoon): the shell takes the damage instead.
         if (target is Creature encased && Combat.ForkEncase.Absorb(world, encased, byType.Values.Where(v => v > 0).Sum())) return 0;
         if (target is Creature init) CreatureRules.EnsureInit(world, init);
@@ -346,6 +347,8 @@ public static class HitPoints
         // A creature's hardness (OW_HARDNESS) comes off the whole blow, the physical damage first; adamantine passes any under 20.
         if (!ignoreReductions && target is Creature hard && hard.Locals.Ints.GetValueOrDefault(HardnessLocal) is > 0 and var hardness
             && !(hardness < 20 && traits is { } with && (with & BlowTraits.Adamantine) != 0))
+        {
+            if (source is Creature striker && ForkBonuses.HalvesHardness(world, striker)) hardness /= 2;   // request 396: OW_Grant "HardnessHalf"
             foreach (var type in dealt.Keys.OrderBy(t => (t & PhysicalTypes) != 0 ? 0 : 1).ToList())
             {
                 int take = Math.Min(hardness, dealt[type]);
@@ -355,6 +358,7 @@ public static class HitPoints
                 if (dealt[type] == 0) dealt.Remove(type);
                 if (breakdown != null) breakdown.Resistance += take;
             }
+        }
 
         // Damage reduction soaks physical damage the hit's power doesn't overcome.
         if (!ignoreReductions)

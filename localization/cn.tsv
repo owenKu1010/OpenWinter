@@ -1281,6 +1281,11 @@ Saved to {0}	已保存到 {0}
 The file is too large to be a build.	文件太大，不是套组文件。
 The file is not valid JSON.	文件内容无法读取（不是有效的 JSON）。
 This is not an OpenWinter build file.	这不是 OpenWinter 的套组文件。
+Taken from level {0} of the plan.	取自规划的第 {0} 级。
+The plan has no levels.	这份规划里没有任何等级。
+The plan has no level for the character's next level.	这份规划没有角色下一级的内容。
+The plan names no class for that level.	规划里那一级没有选职业。
+This plan starts after the character's level; its first level is already behind it.	这份规划的起点已经过了角色目前的等级，它的第一级早就升过了。
 This build file is from another version of OpenWinter.	这个套组文件来自其他版本的 OpenWinter。
 The build names no class.	套组文件里没有职业。
 The build is filled in. Check each step: choices the rules refuse are marked there.	套组已填入。请逐步检查：不符合规则的选择会在该步骤标出。
@@ -5045,7 +5050,6 @@ Pin a class from the class list to see what it still needs and from which level 
 The class table changed since this plan was saved (was {0}). Pin the class again.	保存计划后职业表改过了（原来是 {0}）。请重新钉选。
 Earliest: level {0}	最早：{0} 级
 Not reached in this plan	这个计划内进不了
-No sooner than level {0} (rough lower bound)	最快也要 {0} 级（粗估下限）
 (check yourself)	（需自行确认）
 Script conditions: not checked by the planner; read the class's description.	脚本条件：规划器不检查，请看职业说明。
 A new character has no script variables yet, so script conditions may be stricter in play.	新角色还没有脚本变量，实际游戏中的脚本条件可能更严。
@@ -5447,6 +5451,43 @@ You leave your home.	你离开了家。
 Another's home does not open to you.	别人的家不会为你打开。
 You set the furniture down.	你把家具摆了下来。
 You put the furniture away.	你把家具收了起来。
+Your saved home could not be read; it is kept aside and a new one has started.	你保存的家读取不了，已另外存放，并开始了一个新的家。
+This is someone else's home; its owner has not opened it.	这是别人的家，主人还没有向你开放。
+Your home has no room for more furniture.	你的家已经放不下更多家具了。
+Furniture can only be moved in your own home.	家具只能在自己的家里摆放或收起。
+Make This Home	把这里当作家
+Go Home	回家
+Leave Home	离开家
+Home	家
+Furniture	家具
+Furnish	摆放家具
+Take It Back	收起来
+Turn Left	向左转
+Turn Right	向右转
+Open to Nobody	不对外开放
+Open to Party	向队友开放
+Open to Anyone	向所有人开放
+Claim a home of your own	领一个属于自己的家
+Your own room, as you left it	你自己的房间，保持离开时的样子
+Back to where you came in	回到你进来的地方
+As it is now	目前的设置
+Make this your home	选它作为你的家
+Only you can be here	只有你能待在这里
+Your associates may come in	你的同伴可以进来
+Any player may come in	任何玩家都可以进来
+Walk over to it	走过去
+Back into your pack	放回你的背包
+Nudge it anticlockwise	逆时针转一点
+Nudge it clockwise	顺时针转一点
+Put it down where you point; right-click cancels	放在你指的地方；右键取消
+Empty it before you put it away.	里面还有东西，先拿出来再收。
+Your room is rebuilt; the furniture and what was stored are in your pack.	房间已重整；家具和存放的东西都回到了你的背包。
+Your room cannot be rebuilt while others are in it.	别人在房间里时不能重整。
+Rebuild Room	重整房间
+Yes, rebuild it	是，重整
+Furniture and stored things come back to your pack	家具和存放的东西会回到你的背包
+Visit	拜访
+Visit their home	去他的家做客
 
 # ---- 新魂能系统：灵魂融合名（G9）----
 Acrobat Boots	杂技靴
@@ -5633,6 +5674,7 @@ Not for this race	此种族不能选
 Conflicts with a template you took	与已选的模版冲突
 Taken	已选
 No description written for this template.	这个模版还没有写说明。
+A template you took doesn't allow this alignment. Take it off in the template step to be this.	你选的模版不允许这个阵营。想选它，请回到模版一步把模版取消。
 New Moon	新月
 Waxing Crescent	娥眉月
 First Quarter	上弦月
@@ -5657,6 +5699,34 @@ To hybrid 15, to animal 15, back to human 25	变混合形 DC 15，变动物形 D
 You are already in that form.	你已经是这个形态。
 Your clothes and armour burst as you change shape.	变身时，你的衣服和盔甲撑破了。
 You cannot return to human shape until the next dawn.	要到次日清晨才能变回人形。
+# ---- 工具集 第 24 階段（腳本除錯） ----
+Script stopped	脚本已暂停
+Step into	单步进入
+Step over	单步跳过
+Step out	单步跳出
+Abort script	中止脚本
+Call stack	调用堆栈
+Locals	局部变量
+Globals	全局变量
+{0}, line {1}, in {2}; OBJECT_SELF {3}	{0} 第 {1} 行，在 {2}；OBJECT_SELF {3}
+# ---- 工具集 第 25 階段（放置物外觀與座位） ----
+Look and seat…	外观与座位…
+Turns, scales and shifts the selected placeable, and makes it a seat to sit on.	翻转、缩放、移动选中的放置物，并可设为可坐的座位。
+Look and seat	外观与座位
+Turn about X, Y, Z (degrees; 180 about X or Y turns it over)	绕 X、Y、Z 旋转（度；绕 X 或 Y 转 180 度即翻过来）
+Scale, the whole (1 = as it is)	整体缩放（1 = 原样）
+Scale along X, Y, Z (times the whole)	分轴缩放 X、Y、Z（再乘整体缩放）
+Shift X, Y, Z (metres, from where it stands)	位置偏移 X、Y、Z（米，相对原位置）
+Seat	座位
+A character can sit on it (use it)	角色可以坐上去（使用它）
+Seat X, Y, Z (metres from the placeable, turning with it)	座位位置 X、Y、Z（米，相对放置物，随它转向）
+Sitter faces (degrees from the placeable's facing; 180 turns its back to it)	坐者朝向（相对放置物朝向的度数；180 为背对它）
+Sitting how	坐姿
+Chair	坐椅
+Lying (a bed)	躺卧（床）
+The model shows the look at once. The seat only works in the game once the placeable can be used.	模型立即显示外观。座位要放置物可被使用，游戏里才有效。
+Changed the look and seat of {0}. Not saved yet.	已改 {0} 的外观与座位。尚未保存。
+the placeable	放置物
 Your nature bends toward the beast.	你的本性向野兽倾斜。
 Your race's Hit Dice come first: {0} more level(s) of {1}.	要先升完种族生命骰：还要升 {0} 级「{1}」。
 Level {0} utterances	{0} 级言灵
@@ -6014,8 +6084,6 @@ Rogue: Defensive Roll	游荡者：翻躲
 Rogue: Opportunist	游荡者：趁势攻击
 Rogue: Slippery Mind	游荡者：心智灵活
 Rogue: Sneak Attack	游荡者：偷袭
-Go Home	回家
-Leave Home	离开家
 Claim my home	领取我的家
 Back to where you came in.	回到你进来的地方。
 Go to your home.	回到你的家。
@@ -6025,7 +6093,6 @@ Don't remind me again	不再提醒
 Got it	知道了
 You can have a private room that is yours alone. What you put in it stays there, and you can open it to your party or to anyone.	你可以拥有一间只属于自己的房间。放进去的东西会一直留着，也可以开放给队友或所有人。
 Its door is the Home button among the buttons at the bottom right (beside the portrait in the classic interface), and the Home entry on your own radial menu.	入口在右下角那排按钮里的「家」（经典界面在右上角头像旁），自己的环形菜单里也有「家」。
-Home	家
 DR {0}/{1}	减免 {0}/{1}
 silver	银
 magic	魔法
@@ -6041,6 +6108,8 @@ Casts normally	施法照常
 A change takes a standard action.	变身是一个标准动作。
 A form larger than you ruins what you wear.	比你大的形态会撑破你穿的衣甲。
 If you fail to return to human shape, you stay as you are until dawn.	变回人形失败的话，要到天亮才能再变。
+Start as Dungeon Master (DM tools, Ctrl+D)	以城主身份开始（城主工具，Ctrl+D）
+The same as starting with --dm: you play as a Dungeon Master with the DM toolbar and the DM board.	相当于用 --dm 启动：你以城主身份游玩，带城主工具栏和城主工具台。
 Movement keys	移动按键
 Auto uses WASD with the Modern interface and the original's keys with the Classic one. WASD: W, A, S, D walk relative to the camera. Original: W / S move, A / D turn, Q / E sidestep. The keys can be changed in Controls.	自动：现代界面用 WASD，经典界面用原版按键。WASD：W、A、S、D 相对镜头方向行走，松开即停。原版：W / S 前进后退，A / D 转身，Q / E 侧移。按键可在“按键”页修改。
 Auto	自动
@@ -6357,3 +6426,297 @@ Take instead	换成
 Begin the rebirth	确认开始
 Your race can take the rite	你的种族可以进行仪式
 Your race can't take the rite yet	你的种族暂时不能进行仪式
+Simple	简单
+Martial	军用
+Exotic	奇门
+Click to show or hide the feats of this kind.	点击展开或收起这一类专长。
+# DM 城主工具台（DmBoard 等）：繁体字面作键，简体作译文
+生物	生物
+治療、殺死、無敵、不死、AI、休息、經驗、等級、金幣、附身、禁言、踢出	治疗、杀死、无敌、不死、AI、休息、经验、等级、金币、附身、禁言、踢出
+物品	物品
+藍圖給物、在落點建立物件、取走物品（經檢視視窗）	蓝图给物、在落点创建对象、取走物品（经检视窗口）
+區域	区域
+跳躍到游標落點、全體玩家、上鎖、Limbo	跳跃到光标落点、全体玩家、上锁、Limbo
+時間天氣	时间天气
+設定時分與本區域天候	设定时分与本区域天气
+玩家	玩家
+連線玩家：前往、召喚、禁言、踢出	在线玩家：前往、召唤、禁言、踢出
+檢視	检视
+完整檢視目標：屬性、旗標、本地變數、背包	完整检视目标：属性、旗标、本地变量、背包
+城主工具台	城主工具台
+取游標物件	取光标对象
+把目前指標指到的物件釘成目標（面板開著也有效）	把目前指针指到的对象钉成目标（面板开着也有效）
+清除目標	清除目标
+不指定目標	不指定目标
+游標下沒有物件。	光标下没有对象。
+目標：{0}（{1}）	目标：{0}（{1}）
+（未指定）先按「取游標物件」	（未指定）先按「取光标对象」
+目標	目标
+可放置物	可放置物
+門	门
+觸發器	触发器
+路徑點	路径点
+商店	商店
+遭遇	遭遇
+城主本人	城主本人
+現身	现身
+讓玩家看見城主化身	让玩家看见城主化身
+隱身	隐身
+對玩家隱藏城主化身	对玩家隐藏城主化身
+解除附身	解除附身
+放掉附身的生物，相機回到城主化身	放掉附身的生物，相机回到城主化身
+目標：生命與狀態	目标：生命与状态
+治療	治疗
+回滿生命；屍體會先復活	回满生命；尸体会先复活
+殺死	杀死
+殺死目標	杀死目标
+確定要殺死目前的目標嗎？	确定要杀死目前的目标吗？
+劇情與不死生物由服務端擋下	剧情与不死生物由服务端挡下
+強制休息	强制休息
+讓目標休息（回滿法術）	让目标休息（回满法术）
+切換無敵	切换无敌
+切換 plot 旗標：腳本與傷害都不再影響它	切换 plot 旗标：脚本与伤害都不再影响它
+切換不死	切换不死
+會受傷，但不會低於 1 點生命	会受伤，但不会低于 1 点生命
+切換 AI	切换 AI
+關掉 AI 後它站著不動	关掉 AI 后它站着不动
+目標：移動與歸屬	目标：移动与归属
+我過去	我过去
+城主跳到目標旁邊	城主跳到目标旁边
+召喚到此	召唤到此
+把目標拉到城主身邊	把目标拉到城主身边
+附身	附身
+用目標的身體行動（只能附身生物）	用目标的身体行动（只能附身生物）
+送入 Limbo	送入 Limbo
+把目標移出世界，之後可在「區域」帶回	把目标移出世界，之后可在「区域」带回
+摧毀	摧毁
+摧毀目標	摧毁目标
+摧毀是永久刪除，無法復原（送入 Limbo 才找得回來）。確定嗎？	摧毁是永久删除，无法复原（送入 Limbo 才找得回来）。确定吗？
+永久刪除（玩家與城主化身由服務端擋下）	永久删除（玩家与城主化身由服务端挡下）
+目標：給予	目标：给予
+給經驗…	给经验…
+給經驗	给经验
+經驗值（負數收回）：	经验值（负数收回）：
+給等級…	给等级…
+給等級	给等级
+等級增減（負數降級）：	等级增减（负数降级）：
+直接改寫成該等級所需的經驗值	直接改写成该等级所需的经验值
+給金幣…	给金币…
+給金幣	给金币
+金幣（負數收回）：	金币（负数收回）：
+加入目標的金幣	加入目标的金币
+目標：陣營與外觀	目标：阵营与外观
+陣營：敵對	阵营：敌对
+陣營：平民	阵营：平民
+陣營：商人	阵营：商人
+陣營：守衛	阵营：守卫
+dm-action set-faction：改成標準陣營（只對非玩家生物）	dm-action set-faction：改成标准阵营（只对非玩家生物）
+對玩家聲望…	对玩家声望…
+設定聲望	设定声望
+標準陣營（0 敵對、1 平民、2 商人、3 守衛）：	标准阵营（0 敌对、1 平民、2 商人、3 守卫）：
+該陣營對這位玩家的聲望 0–100：	该阵营对这位玩家的声望 0–100：
+dm-action set-reputation：只對玩家角色	dm-action set-reputation：只对玩家角色
+改外觀…	改外观…
+改外觀	改外观
+appearance 列號（-1＝不改）：	appearance 列号（-1＝不改）：
+整體縮放（0＝不改，1＝原大）：	整体缩放（0＝不改，1＝原大）：
+dm-action set-appearance：生物或可放置物	dm-action set-appearance：生物或可放置物
+目標：標籤與本地變數	目标：标签与本地变量
+改 tag…	改 tag…
+改 tag	改 tag
+新的 tag（最多 63 字）：	新的 tag（最多 63 字）：
+設本地變數…	设本地变量…
+設本地變數	设本地变量
+變數名稱：	变量名称：
+型別（int／float／string）：	型别（int／float／string）：
+值：	值：
+刪本地變數…	删本地变量…
+刪本地變數	删本地变量
+目標：聊天與連線	目标：聊天与连接
+禁言	禁言
+擋掉目標玩家的聊天（只對玩家）	挡掉目标玩家的聊天（只对玩家）
+解禁	解禁
+恢復目標玩家的聊天（只對玩家）	恢复目标玩家的聊天（只对玩家）
+踢出…	踢出…
+踢出玩家	踢出玩家
+理由：	理由：
+被城主移出遊戲。	被城主移出游戏。
+斷線並顯示理由（只對玩家）	断开连接并显示理由（只对玩家）
+目標是 NPC：禁言、解禁、踢出、對玩家聲望只對玩家角色開放；陣營只對 NPC 開放。	目标是 NPC：禁言、解禁、踢出、对玩家声望只对玩家角色开放；阵营只对 NPC 开放。
+找不到對應服務端能力（未做）：改屬性值。	找不到对应服务端能力（未做）：改属性值。
+藍圖	蓝图
+瀏覽物品	浏览物品
+物品藍圖：分類樹、搜尋，選中就在右邊畫出模型	物品蓝图：分类树、搜索，选中就在右边画出模型
+瀏覽可放置物	浏览可放置物
+可放置物藍圖：分類樹、搜尋，選中就在右邊畫出模型	可放置物蓝图：分类树、搜索，选中就在右边画出模型
+瀏覽生物	浏览生物
+生物藍圖：分類樹、搜尋，選中就在右邊畫出人形與裝備	生物蓝图：分类树、搜索，选中就在右边画出人形与装备
+目前藍圖：{0}（{1}／{2}）——這個類型沒有模型可看。	目前蓝图：{0}（{1}／{2}）——这个类型没有模型可看。
+目前沒有選取藍圖：按上方「瀏覽物品」「瀏覽可放置物」或「瀏覽生物」，選中就會在這裡畫出模型。	目前没有选取蓝图：按上方「浏览物品」「浏览可放置物」或「浏览生物」，选中就会在这里画出模型。
+放置藍圖到游標落點	放置蓝图到光标落点
+dm-spawn：在游標指到的地面建立藍圖	dm-spawn：在光标指到的地面创建蓝图
+給物與取物	给物与取物
+把「{0}」給目標	把「{0}」给目标
+把目前藍圖給目標	把目前蓝图给目标
+dm-action give-item：在目標背包建立該藍圖	dm-action give-item：在目标背包创建该蓝图
+給目標多份…	给目标多份…
+給多份	给多份
+份數（1–99，可堆疊的會疊在一起）：	份数（1–99，可堆叠的会叠在一起）：
+dm-action give-item 帶 count	dm-action give-item 带 count
+檢視目標…	检视目标…
+背包在檢視視窗裡，逐件按「Take」取走	背包在检视窗口里，逐件按「Take」取走
+取走物品（take-item）需要物品 Id，只能從檢視視窗的背包列點「Take」，所以這裡只提供入口。	取走物品（take-item）需要物品 Id，只能从检视窗口的背包列点「Take」，所以这里只提供入口。
+複製既有物件請到「區域」分頁（複製目標到落點）。找不到對應服務端能力（未做）：修改藍圖內容。	复制既有对象请到「区域」分页（复制目标到落点）。找不到对应服务端能力（未做）：修改蓝图内容。
+游標落點	光标落点
+我跳到落點	我跳到落点
+dm-action jump-point：城主移到落點	dm-action jump-point：城主移到落点
+全體玩家跳到落點	全体玩家跳到落点
+dm-action jump-all：所有非城主玩家移到落點	dm-action jump-all：所有非城主玩家移到落点
+在落點播放視覺效果…	在落点播放视觉效果…
+視覺效果	视觉效果
+visualeffects.2da 列號：	visualeffects.2da 列号：
+dm-action vfx 搭配 pos	dm-action vfx 搭配 pos
+目標物件	目标对象
+切換上鎖	切换上锁
+只能用在門與可放置物	只能用在门与可放置物
+在目標上播放視覺效果…	在目标上播放视觉效果…
+dm-action vfx 搭配 target	dm-action vfx 搭配 target
+把目標移出世界	把目标移出世界
+目標傳送到落點	目标传送到落点
+dm-action jump-to：目標生物（不能是城主）跳到游標落點，跨區域也行	dm-action jump-to：目标生物（不能是城主）跳到光标落点，跨区域也行
+複製目標到落點	复制目标到落点
+dm-action copy：連同本地變數複製到落點（不能是玩家、城主、區域）	dm-action copy：连同本地变量复制到落点（不能是玩家、城主、区域）
+重新載入區域	重新载入区域
+dm-action reload-area：把區域腳本做出的狀態重新送給區域內所有玩家	dm-action reload-area：把区域脚本做出的状态重新送给区域内所有玩家
+重新整理	刷新
+切換區域：用「目標傳送到落點」或玩家分頁的「前往」，帶目標可跨區域。找不到對應服務端能力（未做）：建立／刪除區域。區域狀態不隨存檔。	切换区域：用「目标传送到落点」或玩家分页的「前往」，带目标可跨区域。找不到对应服务端能力（未做）：创建／删除区域。区域状态不随存档。
+游標下地面：{0}	光标下地面：{0}
+把游標移到地面上，才會取得落點。	把光标移到地面上，才会取得落点。
+把游標移到地面上，才能放置藍圖。	把光标移到地面上，才能放置蓝图。
+時刻	时刻
+目前遊戲時刻：{0:00}:{1:00}	目前游戏时刻：{0:00}:{1:00}
+時	时
+分	分
+套用	套用
+dm-action set-time：比目前時刻早則推進到隔天	dm-action set-time：比目前时刻早则推进到隔天
+本區域天候	本区域天气
+晴朗	晴朗
+下雨	下雨
+下雪	下雪
+區域預設	区域默认
+室內區域的天候由服務端拒絕（Area.IsInterior）。	室内区域的天气由服务端拒绝（Area.IsInterior）。
+時間流速	时间流速
+暫停時間	暂停时间
+set-time-scale 0：行事曆停住（腳本與設定時刻仍能動它）	set-time-scale 0：日历停住（脚本与设定时刻仍能动它）
+設流速…	设流速…
+真實分鐘／遊戲小時（1 以上；0＝暫停；原版 2）：	真实分钟／游戏小时（1 以上；0＝暂停；原版 2）：
+區域環境	区域环境
+環境光…	环境光…
+環境光	环境光
+類型（0 月環境、1 月漫射、2 日環境、3 日漫射）：	类型（0 月环境、1 月漫射、2 日环境、3 日漫射）：
+顏色 RRGGBB：	颜色 RRGGBB：
+霧…	雾…
+霧	雾
+範圍（0 日夜、1 日、2 夜）：	范围（0 日夜、1 日、2 夜）：
+濃度 0–100（-1＝不改）：	浓度 0–100（-1＝不改）：
+顏色 RRGGBB（-1＝不改）：	颜色 RRGGBB（-1＝不改）：
+音景…	音景…
+音景	音景
+白天 ambientsound 列號（-1＝不改）：	白天 ambientsound 列号（-1＝不改）：
+夜晚列號（-1＝不改）：	夜晚列号（-1＝不改）：
+音量 0–100：	音量 0–100：
+播放（1 開、0 關）：	播放（1 开、0 关）：
+區域狀態不隨存檔；暫停時客戶端只會收到新比例與時間。	区域状态不随存档；暂停时客户端只会收到新比例与时间。
+連線玩家	在线玩家
+單一玩家移動：召喚＝拉到城主身邊；送到落點＝先把游標移到地面再按（面板蓋住的那一格不算），全體玩家用「區域」分頁。	单一玩家移动：召唤＝拉到城主身边；送到落点＝先把光标移到地面再按（面板盖住的那一格不算），全体玩家用「区域」分页。
+沒有連線玩家。	没有在线玩家。
+前往	前往
+召喚	召唤
+送到落點	送到落点
+游標下沒有落點。	光标下没有落点。
+Limbo 是空的。	Limbo 是空的。
+帶回身邊	带回身边
+檢視目標	检视目标
+dm-examine：屬性、豁免、旗標、本地變數、背包	dm-examine：属性、豁免、旗标、本地变量、背包
+取游標物件並檢視	取光标对象并检视
+重新取一次游標下的物件	重新取一次光标下的对象
+目標摘要	目标摘要
+名稱	名称
+類型	类型
+座標	坐标
+尚未指定目標。	尚未指定目标。
+改 tag、本地變數、外觀、陣營在「生物」分頁；複製在「區域」分頁。	改 tag、本地变量、外观、阵营在「生物」分页；复制在「区域」分页。
+這個物品藍圖沒有模型	这个物品蓝图没有模型
+這個可放置物藍圖沒有模型	这个可放置物蓝图没有模型
+這個生物藍圖沒有模型（外觀類型不在 appearance.2da，或骨架模型不存在）	这个生物蓝图没有模型（外观类型不在 appearance.2da，或骨架模型不存在）
+{0:0.00} × {1:0.00} × {2:0.00}（模型座標，公尺）	{0:0.00} × {1:0.00} × {2:0.00}（模型坐标，米）
+物品、可放置物與生物會顯示模型；其他藍圖沒有模型可看。	物品、可放置物与生物会显示模型；其他蓝图没有模型可看。
+工具台	工具台
+城主總面板：所有 DM 動作分頁排開，不必記快捷鍵（Ctrl+D）	城主总面板：所有 DM 动作分页排开，不必记快捷键（Ctrl+D）
+There is no room for it there.	那里放不下。
+You cannot go home in the middle of a fight.	战斗中不能回家。
+
+# A10 龙：真龙年龄面板
+True Dragon	真龙
+{0}, {1}	{0}，{1}
+Dragon Hit Dice	龙生命骰
+Innate caster level	天生施法者等级
+Sorcerer {0}	术士 {0} 级
+None yet	还没有
+Next age	下一个年龄段
+{0} at {1} Dragon Hit Dice ({2} more)	{0}，需龙生命骰 {1}（还差 {2} 级龙职业）
+Then grows to	那时体型长到
+Then caster level	那时天生施法者等级
+You are as old as a dragon gets	你已经是最老的龙了
+Wyrmling	雏龙
+Very young	极幼龙
+Young	幼龙
+Juvenile	少年龙
+Young adult	青年龙
+Adult	成年龙
+Mature adult	壮年龙
+Old	老龙
+Very old	极老龙
+Ancient	古龙
+Wyrm	上古龙
+Great wyrm	太古龙
+Tiny	微型
+Small	小型
+Large	大型
+Huge	超大型
+Gargantuan	巨型
+Colossal	超巨型
+Party shares the load	队伍分担负重
+Not a tabletop rule. On: a player's carrying capacity also counts half of what each henchman could carry for its own Strength, as if they took some of the pack. Off: each carries only their own, as in the book.	非跑团规则。开：玩家的负重上限还会加上每名随从按自己力量能背的一半，就像他们帮忙分担了一部分行李。关：像规则书一样，每人只背自己的。
+Templates	模版
+Creature templates applied to this character (lycanthropy, vampirism and the like).	附加在这个角色身上的生物模版（兽化、吸血鬼之类）。
+Energy resistance	能量抗力
+The first points of each listed kind of damage are ignored with every blow.	列出的每种伤害，每次受击先减去这些点数。
+Each blow loses this many points unless it is made with the material or magic named after the slash.	每次攻击的伤害减去这些点数，除非攻击用了斜线后面写的材质或魔法。
+Immunities	免疫
+Effects of these kinds do not affect you at all.	这些种类的效果对你完全无效。
+Damage immunity	伤害免疫
+This share of each listed kind of damage is ignored.	列出的每种伤害，按这个比例直接免除。
+Fast healing	快速医疗
+{0} per round	每轮 {0} 点
+Hit points regained every round, even in combat.	每轮恢复的生命值，战斗中也一样。
+Negative energy	负能量
+Positive energy	正能量
+Sleep	睡眠
+Mind-affecting	影响心智
+Entangle	缠绕
+Knockdown	击倒
+Negative levels	负等级
+Sneak attack	偷袭
+Critical hits	重击
+Death effects	死亡效果
+Ability damage	属性伤害
+Silver	银
+Cold iron	冷铁
+Adamantine	精金
+Epic	史诗
+ (spell)	（法术）
+ (left {0})	（还剩 {0}）
+ (spell{0})	（法术{0}）
+, {0} rounds left	，剩 {0} 轮
+, {0} min left	，剩 {0} 分钟

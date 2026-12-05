@@ -263,6 +263,7 @@ public static partial class CreatureRules
                 (int)entry.GetInt("OwSpSwapForget", -1), (int)entry.GetInt("OwSpSwapLearn", -1));
         ForkSpellLists.TakeBack(c, entry);
         history.RemoveAt(at);
+        Progression.ForkVariantEffects.SetLocals(w, c);   // fork_variant SetLocal: a variant the lost level carried ends (request 418)
         return true;
     }
 

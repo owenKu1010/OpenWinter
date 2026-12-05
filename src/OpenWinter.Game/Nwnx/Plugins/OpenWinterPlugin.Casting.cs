@@ -182,6 +182,21 @@ public static partial class OpenWinterPlugin
     }
 
     /// <summary>
+    /// PowerPointsDrain (push the victim, the taker (invalid: the points are only lost), the points and the seconds temporary
+    /// points last; pops the points taken and 1, or 2 for no victim; request 396): takes power points from a creature and gives
+    /// them to another, spent points first, the rest as temporary points.
+    /// </summary>
+    [NwnxFunc("OpenWinter", "PowerPointsDrain")]
+    static void PowerPointsDrain(NwnxCall n)
+    {
+        float seconds = n.PopFloat();
+        int points = n.PopInt();
+        var taker = n.PopObject<Creature>();
+        if (n.PopObject<Creature>() is not { } victim) { Answer(n, null); return; }
+        Answer(n, Rules.ForkPsionics.Drain(n.World, victim, taker, points, seconds));
+    }
+
+    /// <summary>
     /// PsionicFocus (push the creature and what to do: 0 ask, 1 expend, 2 gain without a check, 3 gain by the
     /// Concentration check against DC 20, 4 lose it unpaid; pops 1 for focused / expended / gained / lost, else 2).
     /// </summary>
@@ -398,6 +413,16 @@ public static partial class OpenWinterPlugin
         var b = n.PopObject<Creature>();
         var a = n.PopObject<Creature>();
         n.Push(n.World.System<Rules.ForkTelepathyLink>().Link(a, b, seconds) ? 1 : 0);
+    }
+
+    /// <summary>MindLink (push one creature, the other, 1 link or 0 unlink; pops 1 when done): a psionic mind link kept in both creatures' locals (Rules.ForkMindLink, request 421).</summary>
+    [NwnxFunc("OpenWinter", "MindLink")]
+    static void MindLink(NwnxCall n)
+    {
+        bool on = n.PopInt() != 0;
+        var b = n.PopObject<Creature>();
+        var a = n.PopObject<Creature>();
+        n.Push(Rules.ForkMindLink.Set(a, b, on) ? 1 : 0);
     }
 
     /// <summary>TelepathyPartner (push the creature; pops the one at the other end of its telepathic link, or invalid).</summary>

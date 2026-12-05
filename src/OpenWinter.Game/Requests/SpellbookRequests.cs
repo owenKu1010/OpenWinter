@@ -252,6 +252,7 @@ public static class SpellbookRequests
         if (own && domain) domain = DomainSlots.Reserves(w, c, ci, level) && !DomainSlots.Marked(c, ci, level, slot);
         if (DomainSlots.Refuses(w, c, ci, level, slot, domain) is { } kept) return kept;
         if (!domain && !ForkSchools.FitsSpecialistSlots(w, c, ci, level, slot, spell)) return "That slot is kept for your specialty school.";
+        if (!domain && !ForkSpellLists.FitsFeatSlots(w, c, ci, level, slot, spell)) return "That slot is kept for your domain's spells.";
         list[slot] = (spell, meta, false);
         if (domain) c.DomainSlots.Add((ci, level, slot)); else c.DomainSlots.Remove((ci, level, slot));
         return null;

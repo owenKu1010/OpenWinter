@@ -98,7 +98,11 @@ public sealed class Walkmesh
     /// <summary>The area has no roof: its walls have tops to climb over (indoors what a wall carries is solid to the ceiling).</summary>
     public bool OpenSky { get => _land?.OpenSky ?? _openSky; set { _openSky = value; Changed(null); } }
     bool _openSky;
-    /// <summary>The ground a spider climber crosses (a fork addition): a flier's, steep rock faces, and wall tops under the open sky.</summary>
+    /// <summary>
+    /// The ground a spider climber crosses (a fork addition): a flier's, steep rock faces, and wall tops under the open sky.
+    /// Placeables still stand in its way, as in the walker's: a brazier, chest or table is not a rock face (a player may climb
+    /// by the skill, and then every player is on this ground).
+    /// </summary>
     public Walkmesh Climbing => _view == 3 ? this : (_land ?? this)._climbing ??= new Walkmesh(_land ?? this, 3);
     /// <summary>
     /// The ground as a burrower passes under it (a fork addition): solid rock and walls count, and nothing standing on the
@@ -188,9 +192,32 @@ public sealed class Walkmesh
             }
     }
 
+    /// <summary>The triangles <see cref="Retag"/> swapped, by index, as they were authored (water level, request 421).</summary>
+    readonly Dictionary<int, Triangle> _retagged = new();
+    Func<Triangle, Triangle?>? _retagWith;
+
+    /// <summary>
+    /// Swaps the flags of tile triangles (owner 0) by <paramref name="change"/> (null keeps one as it is); the authored ones come
+    /// back first, so calling it again with another rule, or with null, undoes the last. How many were swapped.
+    /// </summary>
+    public int Retag(Func<Triangle, Triangle?>? change)
+    {
+        if (_land != null) return _land.Retag(change);
+        foreach (var (i, orig) in _retagged) _triangles[i] = orig;
+        _retagged.Clear();
+        _retagWith = change;
+        if (change != null)
+            for (int i = 0; i < _triangles.Count; i++)
+                if (_triangles[i].Owner == 0 && change(_triangles[i]) is { } now) { _retagged[i] = _triangles[i]; _triangles[i] = now; }
+        GeometryVersion++;
+        Changed(null);
+        return _retagged.Count;
+    }
+
     /// <summary>Removes every triangle (SetTile rebuilds the walkmesh). Disabled owners stay disabled.</summary>
     public void Clear()
     {
+        _retagged.Clear();
         GeometryVersion++;
         Changed(null);
         _triangles.Clear();
@@ -206,9 +233,12 @@ public sealed class Walkmesh
     {
         if (_land != null) return _land.RemoveOwner(owner);
         if (owner == 0 || !_ownerBounds.ContainsKey(owner)) return false;
+        var with = _retagWith;
+        if (_retagged.Count > 0) Retag(null);   // keep the authored flags, not the swapped ones
         var keep = _triangles.Where(t => t.Owner != owner).ToArray();
         Clear();
         foreach (var t in keep) Add(t.A, t.B, t.C, t.Surface, t.Walkable, t.Owner, t.Swimmable, t.Flyable);
+        if (with != null) Retag(with);
         _placeableOwners.Remove(owner);
         _passageOwners.Remove(owner);
         return true;
@@ -312,7 +342,7 @@ public sealed class Walkmesh
             if (_view == 5 && (t.Owner == 0 || !Solid(t.Owner))) continue;   // through all but force
             if (passage && (t.Owner == 0 || _closedDoorOwners.Contains(t.Owner))) continue;   // through walls and doors
             bool placeable = t.Owner != 0 && _placeableOwners.Contains(t.Owner);
-            if (placeable && (noPlaceables || _view is 2 or 3) || ignoreClosedDoors && _closedDoorOwners.Contains(t.Owner)) continue;
+            if (placeable && (noPlaceables || _view == 2) || ignoreClosedDoors && _closedDoorOwners.Contains(t.Owner)) continue;
             // Flat footprints (placeables) block at ground level; door footprints are boxes,
             // so any face of theirs up to head height blocks.
             if (t.TryHeightAt(x, y, out float z) && z > best.Value - maxStep + HeightTolerance

@@ -1,0 +1,21 @@
+# 77+ 个只有标签的专长的英文名（按中文名意译，非书中原名；需核对原书时改这里）
+EN = {
+28514:'Aura of Evil',28545:'Aura of Resolve',28546:'Gnome Cantrip Spells',28547:'Gnome Illusion Spells',28548:'Gnome Ranger Spells',
+28549:'Secrets of Diplomacy Spells',28550:'Street Magic',28551:'Wind Magic Spells',28552:'Aura of Liberty',28553:'Sandwalker',
+28554:'Heat Endurance',28555:'Urban Tracking',28556:'Warrior Courage',28557:'Draconic Invocation',
+28560:'Giant Strike',28561:'Mace Specialist',28562:'Earth Power',28563:'Stone Power',28564:'Earth Meditation',
+28565:'Life Ward',28566:'Elemental Link',28567:'Earth Companion',28568:'Wild Shape (Earth)',28569:'Life Ward',
+28570:'Gnome Cantrips',28572:'Inspire Rebellion',28573:'Ghost Song',28574:'Bardic Trickery',28575:'Gnome Illusions',
+28576:'Extended Illusions',28577:'Cunning Illusions',28578:'Burrowing Animal Companion',28579:'Gnome Ranger Spells',
+28580:'Soothing Voice',28581:'Command',28582:'Secrets of Diplomacy',28583:'Confusing Taunt',28584:'Urban Tracking',
+28585:'Street Magic',28586:'Skill Mastery',28587:'Reckless Repetition',28588:'Two-Handed Strike',28589:'Sturdy Animal Companion',
+28590:'Intimidate Animals',28591:'Improved Natural Ally',28592:'Aura of Awe',28593:'Remove Fatigue',28594:'Ranged Smite Evil',
+28595:'Unicorn Mount',28596:'Elf Hound Companion',28597:'Heartseeker Slayer',28598:'Nature Bond',28599:'Bonus Feat',
+28600:'Spontaneous Casting',28602:'Small Wild Shape',28603:'Disguise',28604:'Bonus Feat',28605:'Ranged Sneak Attack',
+28606:'Sniper Mastery',28607:'Air Mastery',28609:'Air Summoning Gift',28610:'Open the Wind Gate',28611:'Burdened Flight',
+28612:'Aerial Strike',28613:'Wind Magic',28615:'Command Winds',28616:'Flight Spells',28617:'Arcane Boost',28618:'Superior Suggestion',
+28619:'Dire Weasel Companion',28620:'Spell-Like Abilities',28621:'Bonus Spells Known',28622:'Dispel Energy',28623:'Energy Barrier',
+28624:'Energy Support',28625:'Fearless Special Mount',28626:'Channel Soulmeld Energy (Su)',28627:'Soultouched Weapon (Su)',28628:'Distribute Soul Energy (Su)',
+28629:'Soul Speed (Su)',28630:'Soul Defense (Su)',28631:'Soul Rage (Su)',28632:'Bardic Lore (Ex)',28634:'Lucky Reflexes (Ex)',
+28635:'Defensive Insight (Su)',28636:'Soul Shaping (Su)',28637:'Bardic Sage Lore',28638:'Divine Bard Casting',
+28639:'Sorcerer Animal Companion',28640:'Wizard Animal Companion'}

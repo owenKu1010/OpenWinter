@@ -113,6 +113,69 @@ public static class ForkVariantEffects
                 w.Scripts.Run(script, c.Id);
     }
 
+    // ---------------------------------------------------------------------------------------------- request 418 (SetLocal)
+
+    /// <summary>Creature local string (engine, internal): the variables fork_variant SetLocal wrote, so they can be cleared.</summary>
+    public const string SetLocalList = "OW_VARIANT_SETLOCALS";
+
+    static IEnumerable<(string Type, string Name, string Value)> ParseSetLocal(string cell)
+    {
+        foreach (var part in cell.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            int colon = part.IndexOf(':'), eq = part.IndexOf('=');
+            if (colon <= 0 || eq <= colon + 1) continue;
+            string type = part[..colon].Trim().ToLowerInvariant();
+            if (type is "string" or "int") yield return (type, part[(colon + 1)..eq].Trim(), part[(eq + 1)..].Trim());
+        }
+    }
+
+    /// <summary>
+    /// fork_variant optional column SetLocal (string:name=value;int:name=value): a taken variant sets these creature
+    /// variables, and they are cleared when it is lost. Brings the creature's variables in line with the variants it holds:
+    /// writes those of every taken variant in effect (a substitution level once the class has reached its Level, any other
+    /// once the class has a level), and clears those an earlier call wrote that no variant gives now (a level taken back, a
+    /// changed variant). The variant a choice has just taken (justTaken, before the level that makes it count is applied) is
+    /// written at once. Only with the Variants system on under the tabletop rules.
+    /// </summary>
+    public static void SetLocals(World w, Creature c, string? justTaken = null)
+    {
+        var t = w.Resources.TwoDA(ForkVariants.VariantTable);
+        string previous = c.Locals.Strings.GetValueOrDefault(SetLocalList) ?? "";
+        if (previous.Length == 0 && t.ColumnIndex("SetLocal") < 0) return;
+        var want = new Dictionary<string, (string Type, string Value)>(StringComparer.Ordinal);
+        if (ForkVariants.Active(w, c))
+            foreach (var key in c.Locals.Strings.Keys.Where(k => k.StartsWith(ForkVariants.Local, StringComparison.Ordinal)).ToList())
+            {
+                if (!int.TryParse(key.AsSpan(ForkVariants.Local.Length), out int cls)) continue;
+                int level = c.Classes.FirstOrDefault(k => k.Class == cls)?.Level ?? 0;
+                foreach (var label in ForkVariants.Taken(c, cls))
+                {
+                    if (ForkVariants.Find(w, label) is not { } v) continue;
+                    if (v.IsSubLevel ? level < v.Level : level < 1 && !label.Equals(justTaken, StringComparison.OrdinalIgnoreCase)) continue;
+                    for (int r = 0; r < t.RowCount; r++)
+                        if (t.Get(r, "Label").Trim().Equals(v.Label, StringComparison.OrdinalIgnoreCase))
+                        {
+                            foreach (var (type, name, value) in ParseSetLocal(t.Get(r, "SetLocal"))) want[name] = (type, value);
+                            break;
+                        }
+                }
+            }
+        foreach (var (type, name, _) in ParseSetLocal(previous))
+            if (!want.ContainsKey(name))
+            {
+                if (type == "int") c.Locals.Ints.Remove(name); else c.Locals.Strings.Remove(name);
+                c.Locals.Touch(name);
+            }
+        foreach (var (name, (type, value)) in want)
+        {
+            if (type == "int") c.Locals.Ints[name] = int.TryParse(value, out int n) ? n : 0; else c.Locals.Strings[name] = value;
+            c.Locals.Touch(name);
+        }
+        string now = string.Join(';', want.Select(kv => $"{kv.Value.Type}:{kv.Key}=0"));
+        if (now.Length == 0) c.Locals.Strings.Remove(SetLocalList); else c.Locals.Strings[SetLocalList] = now;
+        c.Locals.Touch(SetLocalList);
+    }
+
     // ---------------------------------------------------------------------------------------------- request 378 (3, 5, 6)
 
     /// <summary>The fork_variant rows of every variant the creature took, whatever the class and whatever slot it replaces (tabletop rules, Variants on).</summary>
@@ -153,6 +216,26 @@ public static class ForkVariantEffects
     }
 
     /// <summary>
+    /// fork_variant column CastType (ARCANE or DIVINE; request 401): a taken variant makes the class's spells arcane or divine whatever
+    /// classes.2da says (no arcane spell failure, divine feats, focus and pouch rules). 1 arcane, 0 divine, -1 when no variant says.
+    /// </summary>
+    public static int CastType(World w, Creature c, int cls)
+    {
+        var t = w.Resources.TwoDA(ForkVariants.VariantTable);
+        foreach (var r in TakenRows(w, c, cls))
+            switch (t.Get(r, "CastType").Trim().ToUpperInvariant())
+            {
+                case "DIVINE": return 0;
+                case "ARCANE": return 1;
+            }
+        return -1;
+    }
+
+    /// <summary>Whether the creature's casting as this class is arcane: classes.2da's Arcane unless a variant's CastType says otherwise.</summary>
+    public static bool IsArcane(World w, Creature c, int cls) =>
+        CastType(w, c, cls) is >= 0 and var k ? k == 1 : w.Resources.TwoDA("classes").GetInt(cls, "Arcane", 1) != 0;
+
+    /// <summary>
     /// fork_variant column BonusAbility (E56): a second ability whose modifier gives the class's casting extra bonus spell slots, the
     /// same way as the casting ability does, on top of those. -1 when no variant says.
     /// </summary>
@@ -162,6 +245,61 @@ public static class ForkVariantEffects
         foreach (var r in TakenRows(w, c, cls))
             if (Rules.NwRules.AbilityFromLabel(t.Get(r, "BonusAbility").Trim()) is >= 0 and var ability) return ability;
         return -1;
+    }
+
+    /// <summary>prc_spells.2da Descriptor bits of the four alignment descriptors.</summary>
+    const int DescChaotic = 0x4, DescEvil = 0x100, DescGood = 0x1000, DescLawful = 0x4000;
+
+    /// <summary>
+    /// fork_variant column SpellAlign (request 416, 7): 1 = a creature that took the variant for the class it casts in can't cast a spell whose alignment descriptor
+    /// (prc_spells.2da Descriptor: chaotic, evil, good, lawful) is opposed to its own alignment (a lawful caster no chaotic spell, a good one no evil spell;
+    /// the Divine Bard's rule); 2 = also none whose descriptor it does not share. True when this cast is refused. Tabletop rules, Variants system on.
+    /// </summary>
+    public static bool SpellAlignRefuses(World w, Creature c, int spellClass, int spell)
+    {
+        if (spellClass < 0 || spell < 0 || !c.Locals.Strings.ContainsKey(ForkVariants.Local + spellClass)) return false;
+        var t = w.Resources.TwoDA(ForkVariants.VariantTable);
+        int mode = 0;
+        foreach (var r in TakenRows(w, c, spellClass)) mode = Math.Max(mode, t.GetInt(r, "SpellAlign", 0));
+        if (mode <= 0) return false;
+        var p = w.Resources.TwoDA("prc_spells");
+        if (spell >= p.RowCount) return false;
+        int bits = Rules.CreatureRules.Hex(p.Get(spell, "Descriptor"));
+        string code = ForkVariants.AlignmentCode(c);
+        bool lawful = code.StartsWith('L'), chaotic = code.StartsWith('C'), good = code.EndsWith('G'), evil = code.EndsWith('E');
+        if ((bits & DescLawful) != 0 && (chaotic || mode > 1 && !lawful)) return true;
+        if ((bits & DescChaotic) != 0 && (lawful || mode > 1 && !chaotic)) return true;
+        if ((bits & DescGood) != 0 && (evil || mode > 1 && !good)) return true;
+        return (bits & DescEvil) != 0 && (good || mode > 1 && !evil);
+    }
+
+    /// <summary>
+    /// fork_variant column DomainGive (request 416, 9): domains.2da rows (";") a taken variant gives the class as extra domains, over the two it chose: their spells are
+    /// on the class's domain spell list (the class's ForkDomainList) and count as domain spells for slots and casting, as the chosen ones' do. Empty when no variant says.
+    /// </summary>
+    public static List<int> ExtraDomains(World w, Creature c, int cls)
+    {
+        var list = new List<int>();
+        if (!c.Locals.Strings.ContainsKey(ForkVariants.Local + cls)) return list;
+        var t = w.Resources.TwoDA(ForkVariants.VariantTable);
+        foreach (var r in TakenRows(w, c, cls))
+            foreach (var part in t.Get(r, "DomainGive").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                if (int.TryParse(part, out int d) && d >= 0 && !list.Contains(d)) list.Add(d);
+        return list;
+    }
+
+    /// <summary>
+    /// fork_variant column SkillPoints (request 416, 8): the skill points a level of the class gives before the ability modifier, in place of the class's SkillPointBase,
+    /// for a creature that took the variant (the best of its variants), from class level Level of the variant on (0 = from the first). 0 when none says.
+    /// </summary>
+    public static int SkillPointBase(World w, Creature c, int cls, int classLevel)
+    {
+        if (!c.Locals.Strings.ContainsKey(ForkVariants.Local + cls)) return 0;
+        var t = w.Resources.TwoDA(ForkVariants.VariantTable);
+        int best = 0;
+        foreach (var r in TakenRows(w, c, cls))
+            if (t.GetInt(r, "SkillPoints", 0) is > 0 and var points && classLevel >= t.GetInt(r, "Level", 0)) best = Math.Max(best, points);
+        return best;
     }
 
     /// <summary>fork_variant column TrapSense: the whole number the creature's variants add to its trap sense (on top of the classes').</summary>
