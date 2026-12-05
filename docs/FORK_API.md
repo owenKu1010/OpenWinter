@@ -19,6 +19,7 @@
 
 | ApiLevel | 内容 |
 |---|---|
+| 83 | 需求 456 第 11 项（万用法术，UA 变化师）：`fork_spellpick` 加选填栏 `AsSchool`（学派字母）：这一行选的法术对这个角色永远算那个学派（可选禁制学派的、已会的法术），记在生物字符串 `OW_SPELLSCHOOL`（`法术号:字母;…`），施法与专精学派判定读它。数据：法师 5/10/15/20 级各一行（Feat 29001、AsSchool T、Lists OWN） |
 | 82 | 需求 146 补：PnP 难行地面（OW_DIFFICULT、地块、tileset 默认）进寻路：走一格难行地面的代价是 2 倍（极难行 4 倍），绕路更省就绕；不再取直线穿过比两端都差的地面。不受难行影响的生物（飞行、林地步法等）照旧 |
 | 81 | 需求 456 第 12 项：`fork_specialatk`（403）加选填栏 `Prone`（1＝没过豁免的被撞倒）、`Half`（扫尾，0＝过豁免不受伤，默认 1 减半），409 的 `fork_bigattack` 独有部分并入；新数据写 403 |
 | 80 | 需求 459 第 3 批补：隨從行為開關（CCOH 的 hench 面板）：请求 `hench-state` {target, flag, on}、`hench-states` {target}、`hench-mode` {target, mode, on}；通知 `hench-states` {target, flags{ranged,retryLocks,disarmTraps,search,stealth,busy}, distance 2\|4\|6\|0, healAt 75\|50\|25\|0}。flag 用原版 NW_ASC_* 数字（0x8000 远程、0x200 重试开锁、0x4000 拆陷阱、0x80 搜索、0x100 潜行；1/2/4 跟随 2/4/6 米、8/0x10/0x20 在 75/50/25% 治疗，两组各自互斥；0x40000000 忙，只能清除），存在随从的本地整数 `NW_ASSOCIATE_MASTER`（原版 AI 读它）。只准玩家自己的随从。`hench-mode` 同 `action-mode`，对象是随从。`hench-do` {target, action, object}（attack 攻击、openlock 开锁、disarm 拆陷阱、heal 治疗；回通知 `hench-do` {target, action, object, result}，1 已下令、0 拒绝、−1 这个动作还没做）；`hench-feat` {target, feat, sub, object 或 pos}（随从用自己的专长，同 `use-feat`；回通知 `hench-do` {target, action:"feat", object, result}，1 已请求、0 不是自己的随从或现在不能动）；还没做：hench-do 的 pickpocket／taunt／empathy／opendoor／lock／pickup／drop |
@@ -2702,6 +2703,8 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 `OW_SYNERGY_SITUATION`（生物字符串：做检定的脚本设、清，fork_synergy 的 Situation 栏读它，`ForkFavored`）
 
 `OW_NATURAL_TOUCH`（物品整数：≠0＝这件武器（含天生武器）按接触攻击打，PnP，需求 456 第 33 项，`ForkTouchWeapon`）
+
+`OW_SPELLSCHOOL`（生物字符串：这个角色自己选定算某学派的法术，`法术号:学派字母;…`，需求 456 第 11 项，`SpellTable.ChosenSchool`）
 
 `OW_NO_AIR_UNTIL`（生物整数：NoAir 函数给的“没有空气”到世界时钟第几秒为止；到期自己清） `OW_NULLFIELD_WINKED`（生物字符串：在失效场里暂时消失的召唤生物要回到的地方） `OW_NULLFIELD_SHAPE_HP`（生物整数：变形被失效场暂停时，形体剩下的额外生命值，恢复时用回这个数，接口 321） `OW_SR_VERSUS`（效果第四个字符串的前缀：条件法术抗力的描述子位元）
 `OW_CRY_FROM` `OW_CRY_AT` `OW_CRY_SAVE`（生物：听懂了哪些敌人的战吼、什么时候、豁免加值还在不在） `OW_CRIED_AT`（生物：这一边上次喊战吼的时间） `OW_PARLEY_TRIED`（生物：谁试过对它喊话停战） `OW_LANG_GUESS_`（生物整数前缀 `OW_LANG_GUESS_<语言>_<说话者标签>`：猜语言的结果） `OW_READ_`（生物整数前缀 `OW_READ_<语言>_<物件标签>`：解读文字的结果，−1 看出了大意，否则是失败时的等级＋1）
