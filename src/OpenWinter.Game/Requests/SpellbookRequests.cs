@@ -810,7 +810,7 @@ public static class SpellbookRequests
                     }
                 }
                 if (entries.Count > 0 || slots.Count > 0)
-                    levels.Add(new { level, spells = entries, slots, available, max, left, unlimited, fiveE });
+                    levels.Add(new { level, spells = entries, slots, available, max, left, unlimited, fiveE, domainKept = !fiveE && slots.Count > 0 && DomainSlots.Reserves(w, c, ci, level) });
             }
             // 等级标签的悬浮提示：把这一项的等级拆成「谁给了多少」。
             // 施法/显能等级由引擎的 ClassCasterLevel / ManifesterLevel 决定；武术家显示先攻等级（InitiatorLevel）。

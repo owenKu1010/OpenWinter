@@ -1316,6 +1316,13 @@ public partial class SpellbookPanel : UiTheme.Window
             int filled = slots.Count(s => I(s, "spell") >= 0);
             bool fiveE = l.TryGetProperty("fiveE", out var fv) && fv.ValueKind == JsonValueKind.True;
             _list.AddChild(LevelHeader(level, filled, slots.Count, fiveE ? UiLanguage.T("Kinds prepared") : UiLanguage.T("Slots filled")));
+            if (l.TryGetProperty("domainKept", out var dk) && dk.ValueKind == JsonValueKind.True)
+            {
+                bool taken = slots.Any(s => s.TryGetProperty("domain", out var d) && d.ValueKind == JsonValueKind.True);
+                var kept = Ui.Text(taken ? UiLanguage.T("The gold-marked slot holds this level's domain spell.") : UiLanguage.T("One slot of this level is kept for a domain spell: the last free slot takes only a domain spell."), Ui.TextStyle.Caption, Palette.Plot);
+                kept.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+                _list.AddChild(kept);
+            }
             var slotRow = new HFlowContainer();
             slotRow.AddThemeConstantOverride("h_separation", 6);
             slotRow.AddThemeConstantOverride("v_separation", 6);
@@ -1378,7 +1385,8 @@ public partial class SpellbookPanel : UiTheme.Window
         var info = spell >= 0 ? _info.GetValueOrDefault(spell) : null;
         var b = new TipButton { CustomMinimumSize = new Vector2(52, 52), FocusMode = FocusModeEnum.None, MouseDefaultCursorShape = CursorShape.PointingHand };
         var border = domain ? Palette.Plot : meta != 0 ? Palette.Magic : spell >= 0 ? Palette.LineStrong : Palette.Line;
-        var normal = Styles.Box(spell >= 0 ? new Color(0, 0, 0, 0.5f) : new Color(1, 1, 1, 0.03f), 6, border, 1, 3);
+        // A domain slot is gold-edged, gold-tinted and carries a corner mark, so it cannot be mistaken for a plain slot.
+        var normal = Styles.Box(domain ? Palette.Plot with { A = 0.18f } : spell >= 0 ? new Color(0, 0, 0, 0.5f) : new Color(1, 1, 1, 0.03f), 6, border, domain ? 2 : 1, 3);
         b.AddThemeStyleboxOverride("normal", normal);
         b.AddThemeStyleboxOverride("hover", Styles.Box(Palette.Bg3, 6, Palette.Accent, 1, 3));
         b.AddThemeStyleboxOverride("pressed", Styles.Box(Palette.Bg3, 6, Palette.Accent, 1, 3));
@@ -1411,6 +1419,12 @@ public partial class SpellbookPanel : UiTheme.Window
             plus.AnchorRight = plus.AnchorBottom = 1;
             b.AddChild(plus);
             b.TooltipText = domain ? UiLanguage.T("Empty domain slot: prepare a domain spell") : UiLanguage.F("Empty level-{0} slot: click a spell below to prepare it", LevelName(level));
+        }
+        if (domain)
+        {
+            var tag = Ui.Text(UiLanguage.T("Domain"), Ui.TextStyle.Caption, Palette.Plot, 10);
+            tag.OffsetLeft = 4; tag.OffsetTop = 1; tag.MouseFilter = MouseFilterEnum.Ignore;
+            b.AddChild(tag);
         }
         return b;
     }
