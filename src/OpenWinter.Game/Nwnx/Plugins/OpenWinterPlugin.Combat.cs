@@ -135,6 +135,16 @@ public static partial class OpenWinterPlugin
         n.Push(n.PopObject<Creature>() is { } c ? n.World.System<CombatSystem>().SpecialAttack(c, label, toward) : CombatSystem.SpecialAttackCannot);
     }
 
+    /// <summary>Breath (push the user, the fork_breath label, the object the breath goes towards or OBJECT_INVALID, a DAMAGE_TYPE bit or 0; pops how many creatures were in it, or negative: -1 no such row, -2 not for this creature, -3 classic rules, -4 can't act, -5 cooling down, -6 grappled, -7 type not listed, -8 too few Hit Dice). 接口 426.</summary>
+    [NwnxFunc("OpenWinter", "Breath")]
+    static void Breath(NwnxCall n)
+    {
+        int type = n.PopInt();
+        var toward = n.PopObject<GameObject>();
+        string label = n.PopString();
+        n.Push(n.PopObject<Creature>() is { } c ? n.World.System<CombatSystem>().Breath(c, label, toward, type) : CombatSystem.BreathCannot);
+    }
+
     /// <summary>GrappleBreath (push the creature, the Concentration DC or 0 for 20; pops 1 it may breathe or use a spell-like or supernatural ability, 0 it may not). 接口 403.</summary>
     [NwnxFunc("OpenWinter", "GrappleBreath")]
     static void GrappleBreath(NwnxCall n)

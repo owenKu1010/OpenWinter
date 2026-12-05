@@ -13,17 +13,21 @@ public static class ForkFeatGifts
 {
     public const string Table = "fork_feat_gift", RegenTag = "OW_FEATREGEN", GivenSuffix = "_FEATGIVEN";
 
-    static readonly (string Column, string Local)[] Grants =
+    /// <summary>Min: the smallest number wins (Hit Dice needed), not the largest.</summary>
+    static readonly (string Column, string Local, bool Min)[] Grants =
     [
-        ("GrantFly", ForkFlight.SpeedLocal), ("GrantClimb", CreatureRules.ClimbSpeedLocal), ("GrantSwim", "OW_SWIM"), ("GrantBurrow", CreatureRules.BurrowSpeedLocal),
+        ("GrantFly", ForkFlight.SpeedLocal, false), ("GrantClimb", CreatureRules.ClimbSpeedLocal, false), ("GrantSwim", "OW_SWIM", false), ("GrantBurrow", CreatureRules.BurrowSpeedLocal, false),
+        // request 426: the rest of a winged feat's flight (Dragon Aspect, wings): manoeuvrability 1-5, glide speed, Hit Dice to fly, Hit Dice from which flying doesn't tire
+        ("GrantFlyMan", ForkFlight.ManeuverLocal, false), ("GrantGlide", ForkFlight.GlideLocal, false),
+        ("GrantFlyHD", ForkFlight.HitDiceLocal, true), ("GrantFlyFreeHD", ForkFlight.TirelessLocal, true),
     ];
 
-    static int Best(World w, Creature c, string column)
+    static int Best(World w, Creature c, string column, bool min = false)
     {
         var t = w.Resources.TwoDA(Table);
         int best = 0;
         for (int r = 0; r < t.RowCount; r++)
-            if (t.GetInt(r, column, 0) is > 0 and var feet && feet > best && c.Feats.Contains(t.GetInt(r, "Feat", -1))) best = feet;
+            if (t.GetInt(r, column, 0) is > 0 and var feet && (best == 0 || (min ? feet < best : feet > best)) && c.Feats.Contains(t.GetInt(r, "Feat", -1))) best = feet;
         return best;
     }
 
@@ -34,13 +38,13 @@ public static class ForkFeatGifts
         if (t.RowCount == 0 || c.IsDestroyed) return;
         bool on = Combat.ForkClassRules.Pnp(w);
         var ints = c.Locals.Ints;
-        foreach (var (column, local) in Grants)
+        foreach (var (column, local, min) in Grants)
         {
-            int want = on ? Best(w, c, column) : 0;
+            int want = on ? Best(w, c, column, min) : 0;
             string marker = local + GivenSuffix;
             int given = ints.GetValueOrDefault(marker), now = ints.GetValueOrDefault(local);
             if (want == given) continue;
-            if (want > now || given > 0 && now == given)
+            if ((min ? now == 0 || want > 0 && want < now : want > now) || given > 0 && now == given)
             {
                 if (want > 0) ints[local] = want; else ints.Remove(local);
                 c.Locals.Touch(local);
