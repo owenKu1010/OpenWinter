@@ -10,6 +10,19 @@ namespace OpenWinter.Game.Rules;
 /// </summary>
 public static class ForkItemMagic
 {
+    public const string ArtifactLocal = "OW_ARTIFACT";
+
+    /// <summary>Request 441 (3): whether the item is an artifact (its item local integer OW_ARTIFACT is not 0, or the Artifact column of its baseitems.2da row is).</summary>
+    public static bool IsArtifact(World w, Item item) =>
+        item.Locals.Ints.GetValueOrDefault(ArtifactLocal) != 0 || w.Resources.TwoDA("baseitems").GetInt(item.BaseItem, "Artifact", 0) != 0;
+
+    /// <summary>Request 441 (3): whether the object stands in a place where magic fails (an Antimagic Field, see <see cref="NullField"/>); an item counts where it lies or where its carrier stands.</summary>
+    public static bool InAntimagic(World w, GameObject o)
+    {
+        var at = o is Item { Possessor: var p } && p != GameObject.InvalidId && w.Get(p) is { } holder ? holder : o;
+        return NullField.Magic(w, at.Area, at.Position);
+    }
+
     public static int Strip(World w, Item item)
     {
         if (item.IsDestroyed || item.Properties.Count == 0) return 0;

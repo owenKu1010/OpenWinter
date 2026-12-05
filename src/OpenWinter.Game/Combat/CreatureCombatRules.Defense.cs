@@ -111,6 +111,8 @@ public sealed partial class CreatureCombatRules
         return Math.Clamp(best, 0, 100);
     }
 
+    public const string NaturalCritLocal = "OW_NATURAL_CRIT", NaturalCritMultLocal = "OW_NATURAL_CRITMULT";
+
     /// <summary>
     /// Threat range (baseitems CritThreat, plus as much again for Improved Critical and again for Keen: they stack in
     /// the original; +2 with Ki Critical on the weapon of choice) and multiplier (baseitems CritHitMult, +1 with
@@ -120,6 +122,9 @@ public sealed partial class CreatureCombatRules
     {
         var s = ForkWeaponEnds.Of(a, Stats(a.Weapon));
         var c = a.Attacker;
+        // Request 442: a creature's own weapon (creature weapon, bare hands) with a threat roll (OW_NATURAL_CRIT, 19 = 19-20) and multiplier (OW_NATURAL_CRITMULT) of its own.
+        if ((s.Creature || s.Unarmed) && c.Locals.Ints.GetValueOrDefault(NaturalCritLocal) is > 1 and var natural)
+            s = s with { CritThreat = Math.Max(s.CritThreat, 21 - Math.Min(natural, 20)), CritMult = Math.Max(s.CritMult, c.Locals.Ints.GetValueOrDefault(NaturalCritMultLocal)) };
         int range = s.CritThreat;
         bool keen = Props(a, a.Weapon).Any(p => p.Type == CombatK.IpKeen);
         // Tabletop: a keen arrow, bolt or bullet widens the shot's range as a keen weapon does (Psionic Keen Edge on ammunition).
