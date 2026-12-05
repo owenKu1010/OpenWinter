@@ -73,6 +73,7 @@ public sealed partial class GameServer
         s.Area = area;
         World.System<Players.CreatureVisibilityFeed>().Invalidate(s);
         var load = area.Describe(World.Resources.Talk);
+        load.Tiles = Rules.ForkTerrainIllusion.TilesFor(area, pc);   // request 421: what this player has not seen through
         load.LoadToken = ++s.LoadToken;
         s.Send(load.Write());
         s.Send(Clock().Write());

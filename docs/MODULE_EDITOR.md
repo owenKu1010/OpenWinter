@@ -1475,6 +1475,28 @@ does not check items, sounds or other resources a file names.
   - `--editor-twentytwo --editor-mouse`, with mouse events through the window: the figure beside a creature's sheet turned by dragging; a player's answer dragged over the one above it changes places and Undo puts it back; a line's sound plays (`it_coins`); two goods of a store picked with a click and a Ctrl-click and dragged onto the fourth move together, and Undo puts them back. While a drag is on, Godot follows the real pointer, not the events sent: the capture moves the pointer along (`Input.WarpMouse`).
   - `--editor-play <folder> --editor-play-here --editor-quest`: the wizard makes a kill quest whose creature is nowhere, with 77 gold; its conversation goes to the first creature of the area; "Play here" plays a plain character (no vault holds `ow_nobody_pc`). In the game the giver offers, the answer takes the quest (the journal shows it), the next talk sees it done, handing it in gives the 77 gold, and the talk after that is the thanks, a one-liner spoken over the giver as the original does with a first line that has no answers. Back in the editor Undo is still there and takes the conversation off the creature.
 
+## Stage 24: script debugging
+
+Breakpoints are set in the script editor's left gutter and kept in `ScriptDebugSession`, so they survive the editor being
+set aside for a test play. From *Test play* the game attaches the engine's `ScriptDebugger` (request 267) to the script
+machine on each frame, only while a breakpoint is set. The debugger asks the editor for a script's debug information; the
+editor compiles the stored source again and uses the result only when it equals the module's compiled file byte for byte.
+While a script is stopped the game tick waits inside it, so the panel (`ScriptDebugPanel`) draws straight to a canvas item
+and the keys are polled by the debugger's pump: F5 continue, F11 step into, F10 step over, Shift+F11 step out,
+Ctrl+Up/Down choose a call, Esc abort the script. Development: `--debug-script name:line` (with `--editor-quest`),
+`--debug-capture dir`, `--debug-steps over,resume`.
+
+## Stage 25: a placeable's look and seat
+
+*Look and seat…* (object tools; for a selected placeable) turns a placeable about X, Y, Z (180 about X or Y turns it over),
+scales it as a whole and along each axis, shifts it from where it stands, and makes it a seat. The look is stored in the
+area's object file as the flat float fields `OwScale`, `OwScaleX/Y/Z`, `OwRotateX/Y/Z` (degrees) and `OwTranslateX/Y/Z`
+(metres) of the placeable (request 394); a field that is not there is the default, so areas that never used them do not
+change, and fields the editor does not know stay as they were. The seat is the placeable's local variables `OW_SIT`,
+`OW_SIT_X/Y/Z`, `OW_SIT_FACE` and `OW_SIT_ANIM` (`chair`, `ground`, `lie`); a default is not written, and unchecking removes
+all of them. The 3D view shows the look at once (`EditorStage.ApplyLook`, the same matrix the game uses for a visual
+transform); the three axis scales are channels 11–13 of `VisualPose`, default 1. Development: `--editor-twentyfive`.
+
 ## Which encoding a module's text is in
 
 `ModuleEncoding.Survey` classifies every string in every GFF of the module. No non-ASCII text:

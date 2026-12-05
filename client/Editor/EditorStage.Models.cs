@@ -122,6 +122,32 @@ public partial class EditorStage
         return hash.ToHashCode();
     }
 
+    const string BaseMeta = "ow_look_base";
+
+    /// <summary>
+    /// Turns, scales and shifts a placeable's model as its data says (request 394), the way the game does with the
+    /// visual transform: about the model's own origin, in the object's space. The model's parts keep their own
+    /// transform as it was built, so the look can change or go again without building the model anew.
+    /// </summary>
+    static void ApplyLook(Node view, GffStruct node)
+    {
+        var look = PlaceableLook.Read(node);
+        var pose = new OpenWinter.Client.Views.WorldFx.Logic.VisualPose(look.Scale, look.RotateX, look.RotateY, look.RotateZ,
+            look.TranslateX, look.TranslateY, look.TranslateZ, 1, look.ScaleX, look.ScaleY, look.ScaleZ);
+        var xf = OpenWinter.Client.Rendering.Convert.T(pose.Matrix());
+        foreach (var child in view.GetChildren())
+        {
+            if (child is not Node3D n) continue;
+            if (!n.HasMeta(BaseMeta))
+            {
+                if (pose.IsIdentity) continue;
+                n.SetMeta(BaseMeta, n.Transform);
+            }
+            var basis = n.GetMeta(BaseMeta).AsTransform3D();
+            n.Transform = pose.IsIdentity ? basis : xf * basis;
+        }
+    }
+
     /// <summary>
     /// Brings one creature's or item's model in line with its data. The model stands in a
     /// holder the editor moves and turns, so that dragging never builds it again. False when

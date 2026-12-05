@@ -125,7 +125,7 @@ public static class ForkSpellLists
         var cc = c.Classes.FirstOrDefault(k => k.Class == cls);
         if (cc == null) yield break;
         var d = w.Resources.TwoDA("domains");
-        foreach (var dom in new[] { cc.Domain1, cc.Domain2 })
+        foreach (var dom in new[] { cc.Domain1, cc.Domain2 }.Concat(Progression.ForkVariantEffects.ExtraDomains(w, c, cls)))   // request 416 (9): + the variant's DomainGive
             if (dom >= 0)
                 for (int l = 1; l <= 9; l++)
                     if (d.GetInt(dom, $"Level_{l}", -1) is int s and >= 0) yield return (s, l);
@@ -182,6 +182,47 @@ public static class ForkSpellLists
 
     // ------------------------------------------------------------------ extra slots
 
+    /// <summary>String local OW_EXTRASLOTF_&lt;class&gt; (request 402): "level:feat …", one per extra slot that holds only that feat's fork_spelllist spells (also counted in OW_EXTRASLOT_).</summary>
+    public const string FeatSlotLocal = "OW_EXTRASLOTF_";
+
+    /// <summary>The feats of the feat-only extra slots a class has at a spell level, one per slot.</summary>
+    public static List<int> FeatSlotFeats(Creature c, int cls, int level)
+    {
+        var list = new List<int>();
+        if (!c.Locals.Strings.TryGetValue(FeatSlotLocal + cls, out var s)) return list;
+        foreach (var part in s.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+            if (part.Split(':') is [var l, var f] && int.TryParse(l, out int lv) && lv == level && int.TryParse(f, out int feat)) list.Add(feat);
+        return list;
+    }
+
+    /// <summary>Adds one feat-only slot at a spell level (it counts as an extra slot of that level too).</summary>
+    public static void RecordFeatSlot(Creature c, int cls, int level, int feat)
+    {
+        RecordSlots(c, -1, cls, new[] { level }, keepTarget: true);
+        string key = FeatSlotLocal + cls, old = c.Locals.Strings.GetValueOrDefault(key) ?? "";
+        c.Locals.Strings[key] = (old.Length > 0 ? old + " " : "") + $"{level}:{feat}";
+    }
+
+    /// <summary>Whether a spell is on the fork_spelllist rows of the feat.</summary>
+    public static bool IsFeatSpell(World w, int feat, int spell)
+    {
+        foreach (var r in ListRows(w)) if (r.Feat == feat && r.Spell == spell) return true;
+        return false;
+    }
+
+    /// <summary>Whether preparing the spell in that slot still leaves the level's feat-only slots to the feats' own spells.</summary>
+    public static bool FitsFeatSlots(World w, Creature c, int classIndex, int level, int slot, int spell)
+    {
+        var cc = c.Classes[classIndex];
+        var feats = FeatSlotFeats(c, cc.Class, level);
+        if (feats.Count == 0 || feats.Any(f => IsFeatSpell(w, f, spell))) return true;
+        int others = 0;
+        var list = cc.Memorized[level];
+        for (int i = 0; i < list.Count; i++)
+            if (i != slot && list[i].Item1 >= 0 && !c.DomainSlots.Contains((classIndex, level, i)) && !feats.Any(f => IsFeatSpell(w, f, list[i].Item1))) others++;
+        return others < CreatureRules.SpellSlots(w, c, cc.Class, level) - feats.Count;
+    }
+
     /// <summary>The spell levels of the extra slots chosen for a class (fork_extraslot), one entry per slot.</summary>
     public static int[] ChosenSlotLevels(Creature c, int cls)
     {
@@ -199,9 +240,9 @@ public static class ForkSpellLists
     }
 
     /// <summary>Adds chosen extra slots to a class, and fixes the class a raising class gives them to.</summary>
-    public static void RecordSlots(Creature c, int raiser, int cls, IEnumerable<int> levels)
+    public static void RecordSlots(Creature c, int raiser, int cls, IEnumerable<int> levels, bool keepTarget = false)
     {
-        c.Locals.Ints[SlotForLocal + raiser] = cls;
+        if (!keepTarget) c.Locals.Ints[SlotForLocal + raiser] = cls;
         var add = levels.Where(l => l is >= 0 and <= 9).Select(l => l.ToString(CultureInfo.InvariantCulture)).ToList();
         if (add.Count == 0) return;
         string key = SlotLocal + cls;
@@ -222,6 +263,17 @@ public static class ForkSpellLists
                 {
                     c.Classes.FirstOrDefault(k => k.Class == cls)?.KnownSpells[level].Remove(spell);
                     if (off == "1") Unpick(c, cls, spell);
+                }
+        if (entry.Has(Progression.ProgressionRules.ExtrasTaken.FeatSlotsField))
+            foreach (var part in entry.GetString(Progression.ProgressionRules.ExtrasTaken.FeatSlotsField).Split(' ', StringSplitOptions.RemoveEmptyEntries))
+                if (part.Split(':') is [var a, var b, var d] && int.TryParse(a, out int fcls) && int.TryParse(b, out int flevel) && int.TryParse(d, out int ffeat))
+                {
+                    var left = ChosenSlotLevels(c, fcls).ToList(); left.Remove(flevel);
+                    if (left.Count > 0) c.Locals.Strings[SlotLocal + fcls] = string.Join(" ", left.Select(l => l.ToString(CultureInfo.InvariantCulture)));
+                    else c.Locals.Strings.Remove(SlotLocal + fcls);
+                    var feats = (c.Locals.Strings.GetValueOrDefault(FeatSlotLocal + fcls) ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries).ToList();
+                    feats.Remove($"{flevel}:{ffeat}");
+                    if (feats.Count > 0) c.Locals.Strings[FeatSlotLocal + fcls] = string.Join(" ", feats); else c.Locals.Strings.Remove(FeatSlotLocal + fcls);
                 }
         if (!entry.Has(Progression.ProgressionRules.ExtrasTaken.SlotsField)) return;
         int target = (int)entry.GetInt(Progression.ProgressionRules.ExtrasTaken.SlotClassField, -1);

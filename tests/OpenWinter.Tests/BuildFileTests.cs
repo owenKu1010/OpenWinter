@@ -91,4 +91,33 @@ public class BuildFileTests
         Assert.Null(BuildFile.Import(new string(' ', BuildFile.MaxLength + 1), t => Home[t], out var error));
         Assert.Contains("too large", error);
     }
+
+    [Fact]
+    public void AClassPlanGivesTheLevelAfterTheOnesTheCharacterHasTaken()
+    {
+        var plan = new ClassPlanFile { Name = "p", ExistingName = "Testa", ExistingLevel = 3 };
+        plan.Levels.Add(new LevelChoice { Class = 1, Feats = { 2 } });
+        plan.Levels.Add(new LevelChoice { Class = 0, Feats = { 1 } });
+        var text = plan.ToJson().ToJsonString();
+
+        // a character of level 3 takes the plan's first level, one of level 4 its second
+        var first = BuildFile.Import(text, t => Home[t], out var error, 3)!;
+        Assert.Equal((1, 1), (first.Choice.Class, first.PlanLevel));
+        Assert.Equal(new[] { 2 }, first.Choice.Feats);
+        Assert.Equal(0, BuildFile.Import(text, t => Home[t], out error, 4)!.Choice.Class);
+        Assert.Null(BuildFile.Import(text, t => Home[t], out error, 5));       // past its end
+        Assert.Contains("no level", error);
+        Assert.Null(BuildFile.Import(text, t => Home[t], out error, 2));       // already behind the character
+        Assert.Contains("already behind", error);
+        // without a level count (a place that only reads build files) a plan is not one
+        Assert.Null(BuildFile.Import(text, t => Home[t], out error));
+        Assert.Contains("not an OpenWinter build", error);
+
+        // a plan for a new character is level 1 first, with its scores, alignment and race
+        var fresh = new ClassPlanFile { NewStart = new NewCharacter { Race = 1, LawChaos = 20, GoodEvil = 80, Abilities = [8, 14, 14, 16, 12, 10] } };
+        fresh.Levels.Add(new LevelChoice { Class = 1 });
+        var made = BuildFile.Import(fresh.ToJson().ToJsonString(), t => Home[t], out error, 0)!;
+        Assert.Equal((1, 1, 20, 80), (made.Race, made.Choice.Class, made.LawChaos, made.GoodEvil));
+        Assert.Equal(new[] { 8, 14, 14, 16, 12, 10 }, made.Abilities);
+    }
 }

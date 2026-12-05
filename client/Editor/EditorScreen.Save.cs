@@ -128,6 +128,7 @@ public partial class EditorScreen
     {
         if (_module == null || _saving || Play == null) return;
         if (here && _area?.Are == null) { _status.Text = T("Show an area first."); return; }
+        ArmDebugger();
         string path = ModulePath;
         string? area = _area?.ResRef;
         var spot = here ? Stage.Ground(Stage.ScreenCentre, 0) : null;

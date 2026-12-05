@@ -140,6 +140,7 @@ public sealed partial class CreatureCombatRules
             if (Has(c, CombatK.FeatKiCritical)) range += RI("KI_CRITICAL_BONUS", 2);
             if (Has(c, CombatK.FeatIncreaseMultiplier)) mult += 1;
         }
+        range += ForkBonuses.ToCritThreat(_w, c);   // request 396: OW_Grant "CritThreat", added once whatever else widens it
         int threat = Math.Clamp(21 - range, 2, 20);
         if (c.Overrides is { } o)
         {

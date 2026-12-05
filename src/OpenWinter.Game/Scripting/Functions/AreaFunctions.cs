@@ -361,10 +361,12 @@ static class AreaFunctions
     [NwFunc("GetTileOrientation")] static object? TileOrientation(Call c) => TileAt(c, c.L(0)) is var (a, i) ? a.Tiles[i].Orientation : -1;
     [NwFunc("GetTileHeight")] static object? TileHeight(Call c) => TileAt(c, c.L(0)) is var (a, i) ? a.Tiles[i].Height : -1;
 
-    static object TileData(Area a, int i) => new
+    static object TileData(Area a, int i) => TileData(i, a.Tiles[i]);
+
+    internal static object TileData(int i, Net.TileInfo t) => new
     {
-        index = i, id = a.Tiles[i].Id, orientation = (int)a.Tiles[i].Orientation, height = (int)a.Tiles[i].Height,
-        animLoop1 = (a.Tiles[i].AnimLoops & 1) != 0, animLoop2 = (a.Tiles[i].AnimLoops & 2) != 0, animLoop3 = (a.Tiles[i].AnimLoops & 4) != 0,
+        index = i, id = t.Id, orientation = (int)t.Orientation, height = (int)t.Height,
+        animLoop1 = (t.AnimLoops & 1) != 0, animLoop2 = (t.AnimLoops & 2) != 0, animLoop3 = (t.AnimLoops & 4) != 0,
     };
 
     static void TilesChanged(Call c, Area a, List<int> indices, int flags, bool geometry) => TilesChanged(c.World, a, indices, flags, geometry);
@@ -374,6 +376,7 @@ static class AreaFunctions
     {
         if (geometry) WalkmeshBuilder.Rebuild(world, a);
         world.Output?.Notify("area-tiles", a, new { tileset = a.Tileset, flags, tiles = indices.Select(i => TileData(a, i)).ToList() });
+        Rules.ForkTerrainIllusion.RealChanged(world, a, indices);   // request 421: whoever sees an illusion there still does
     }
 
     [NwFunc("SetTile")]

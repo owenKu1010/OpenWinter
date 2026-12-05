@@ -49,6 +49,7 @@ public partial class EditorScreen
         _delete = Tool(change, "Delete", DeleteSelected, "Takes the selected object out of the area. Undo brings it back. Delete");
         _turnLeft = Tool(change, "Turn left", () => TurnSelected(TurnStep), "Turns the selected object 15 degrees counter-clockwise. Q");
         _turnRight = Tool(change, "Turn right", () => TurnSelected(-TurnStep), "Turns the selected object 15 degrees clockwise. E");
+        LookTool(change);
         OutlineTools(change);
         SpawnTools(change);
         return add;
@@ -86,6 +87,7 @@ public partial class EditorScreen
         _duplicate.Disabled = _delete.Disabled = !can || _selectedObject == null;
         _turnLeft.Disabled = _turnRight.Disabled = !can || _selectedObject == null || ObjectEdit.Facing(_selectedObject.Node) == null;
         _entryCopy.Disabled = _entryRemove.Disabled = _module == null || _readOnly || _saving || _entryRow == null;
+        RefreshLookTool();
         RefreshOutlineTools();
         RefreshSpawnTools();
         RefreshAreaTools();

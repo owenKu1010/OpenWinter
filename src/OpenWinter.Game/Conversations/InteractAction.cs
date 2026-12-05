@@ -70,6 +70,7 @@ public sealed class InteractAction : GameAction
                     // A portal or planar merchant set by locals alone (request 266): as DoorService.Use does for a
                     // scripted ActionUseObject, which doesn't come through here.
                     Rules.ForkPlanePortals.Use(world, p, pc);
+                    WorldObjects.ForkFurniture.Use(world, p, pc);   // rest, craft, light by locals (request 395)
                     WorldObjects.ForkSeats.Use(world, p, pc);   // a seat set by OW_SIT (request 394)
                     world.RunEvent(p, "OnUsed", new EventContext().Set("UsedBy", pc.Id));
                     if (dlg.Length > 0 && !convo.IsInConversation(pc)) convo.Start(p, pc, dlg);

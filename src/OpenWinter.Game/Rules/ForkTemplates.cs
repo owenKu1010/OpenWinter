@@ -116,6 +116,113 @@ public sealed class ForkTemplates(World world) : IWorldSystem
         SetInt(c, MovedLocal, 1);
         if (moved) Skin(w, c);
     }
+    // ------------------------------------------------------------------ PRC8's templates under the classic rules (request 400)
+
+    /// <summary>Creature local string: PRC8 templates.2da rows chosen at creation (",") that aren't laid on yet.</summary>
+    public const string PrcPendingLocal = "OW_PRC_TEMPLATE";
+    /// <summary>The module script run for a player (OBJECT_SELF) once PRC's OnEnter is over: it calls ApplyTemplateToObject(row, OBJECT_SELF) for every row of <see cref="PrcPendingLocal"/>. Source: tools/nwscript/ow_prc_templ.nss.</summary>
+    public const string PrcApplyScript = "ow_prc_templ";
+
+    static string PrcCell(World w, int row, string column) => w.Resources.TwoDA("templates").Get(row, column) is var s && s != "****" ? s.Trim() : "";
+
+    /// <summary>Whether PRC8's own template dialog (prc_switchesc AddTemplates) lists the row: it has a MaintainScript.</summary>
+    public static bool PrcListed(World w, int row) =>
+        row >= 0 && row < w.Resources.TwoDA("templates").RowCount && PrcCell(w, row, "MaintainScript").Length > 0;
+
+    /// <summary>The PRC template a creation choice names: its row number, or its Label. -1 if none that PRC lists.</summary>
+    public static int PrcRow(World w, string choice)
+    {
+        choice = choice.Trim();
+        var t = w.Resources.TwoDA("templates");
+        int row = int.TryParse(choice, out int n) ? n : -1;
+        if (row < 0)
+            for (int r = 0; r < t.RowCount; r++)
+                if (string.Equals(PrcCell(w, r, "Label"), choice, StringComparison.OrdinalIgnoreCase)) { row = r; break; }
+        return PrcListed(w, row) ? row : -1;
+    }
+
+    /// <summary>The PRC template list character creation shows under the classic rules, as the client reads it.</summary>
+    public static object[] PrcChoices(World w, Func<int, (bool Can, string Reason)>? test = null)
+    {
+        var t = w.Resources.TwoDA("templates");
+        var list = new List<object>();
+        for (int r = 0; r < t.RowCount; r++)
+        {
+            if (!PrcListed(w, r)) continue;
+            string label = PrcCell(w, r, "Label");
+            int type = int.TryParse(PrcCell(w, r, "Type"), out int ty) ? ty : 0;
+            var entry = new Dictionary<string, object>
+            {
+                ["label"] = r.ToString(System.Globalization.CultureInfo.InvariantCulture),   // what NewCharacter.Templates holds
+                ["prcLabel"] = label,
+                ["row"] = r,
+                ["prc"] = true,
+                ["name"] = Text(w, PrcCell(w, r, "Name"), label),
+                ["description"] = Text(w, PrcCell(w, r, "Description"), ""),
+                ["la"] = int.TryParse(PrcCell(w, r, "LA"), out int la) ? la : 0,
+                ["kind"] = type,
+                ["races"] = Array.Empty<string>(), ["types"] = Array.Empty<string>(), ["excludes"] = Array.Empty<string>(),
+                ["align"] = Array.Empty<string>(), ["forceAlign"] = "",
+            };
+            if (test != null) { var (can, why) = test(r); entry["canTake"] = can; entry["reason"] = can ? "" : why; }
+            list.Add(entry);
+        }
+        return list.ToArray();
+    }
+
+    /// <summary>The module script that is PRC's dry run (<c>ApplyTemplateToObject(row, OBJECT_SELF, FALSE)</c>). Source: tools/nwscript/ow_prc_ttest.nss.</summary>
+    public const string PrcTestScript = "ow_prc_ttest";
+    /// <summary>Locals on the probe creature: the row asked (int), the answer (int, 1 = can be taken), the reason a script gave (string).</summary>
+    public const string PrcTestRowLocal = "OW_PRC_TROW", PrcTestOkLocal = "OW_PRC_TOK", PrcTestWhyLocal = "OW_PRC_TWHY";
+
+    /// <summary>
+    /// Runs PRC's dry run of every listed row on a probe (a throwaway creature with the race, alignment and class chosen so far).
+    /// Without the module script nothing can be said, so every row can be taken, with no reason. The probe is registered only
+    /// while the scripts run and destroyed after, whatever happens.
+    /// </summary>
+    public static object[] PrcChoicesFor(World w, Func<Creature?> makeProbe)
+    {
+        if (w.Scripts == null || !w.Scripts.Exists(PrcTestScript)) return PrcChoices(w, _ => (true, ""));
+        var probe = makeProbe();
+        if (probe == null) return PrcChoices(w, _ => (true, ""));
+        w.Register(probe);
+        try
+        {
+            return PrcChoices(w, row =>
+            {
+                probe.Locals.Ints[PrcTestRowLocal] = row;
+                probe.Locals.Ints.Remove(PrcTestOkLocal);
+                probe.Locals.Strings.Remove(PrcTestWhyLocal);
+                w.Scripts.Run(PrcTestScript, probe.Id);
+                // A script that failed or never answered says nothing against the row.
+                bool ok = w.Scripts.LastRunFailed || !probe.Locals.Ints.TryGetValue(PrcTestOkLocal, out int v) || v != 0;
+                return (ok, probe.Locals.Strings.GetValueOrDefault(PrcTestWhyLocal, ""));
+            });
+        }
+        finally { w.Destroy(probe); }
+    }
+
+    /// <summary>Remember the PRC rows chosen at creation on the character; they are laid on at the first entry (<see cref="LayPrc"/>).</summary>
+    public static void RecordPrc(Creature c, IEnumerable<int> rows)
+    {
+        string list = string.Join(",", rows);
+        if (list.Length == 0) return;
+        c.Locals.Strings[PrcPendingLocal] = list; c.Locals.Touch(PrcPendingLocal);
+    }
+
+    /// <summary>
+    /// A player who entered under the classic rules with PRC rows to take, once PRC's OnEnter is done (its local ONENTER gone):
+    /// run <see cref="PrcApplyScript"/> and clear the list. Without that script in the module nothing is run and the list stays.
+    /// </summary>
+    public static void LayPrc(World w, Creature c)
+    {
+        if (!c.Locals.Strings.TryGetValue(PrcPendingLocal, out var list)) return;
+        if (list.Length == 0) { c.Locals.Strings.Remove(PrcPendingLocal); return; }
+        if (c.Locals.Ints.GetValueOrDefault("ONENTER") != 0 || !w.Resources.Contains(PrcApplyScript, OpenWinter.Aurora.Resources.ResType.Ncs)) return;
+        w.Scripts?.Run(PrcApplyScript, c.Id);
+        c.Locals.Strings.Remove(PrcPendingLocal); c.Locals.Touch(PrcPendingLocal);
+    }
+
     /// <summary>The module script run for the creature after its templates changed (request 357): its looks follow them. Skipped when the module has none.</summary>
     public const string SkinScript = "race_skin";
 
@@ -128,6 +235,12 @@ public sealed class ForkTemplates(World world) : IWorldSystem
     {
         if ((_wait += dt) < Interval) return;
         _wait = 0;
+        if (ForkMetaMagic.Classic(world))
+        {
+            foreach (var c in world.AllObjects.OfType<Creature>().Where(x => x.IsPC && !x.IsDead && x.Area != null && x.Locals.Strings.ContainsKey(PrcPendingLocal)).ToList())
+                LayPrc(world, c);
+            return;
+        }
         if (!On(world)) return;
         foreach (var c in world.AllObjects.OfType<Creature>().Where(x => !x.IsDead && x.Area != null).ToList())
         {

@@ -47,6 +47,13 @@ public static class SpellDefense
     /// <summary>ResistSpell: 0 not resisted, 1 spell resistance, 2 immunity or globe, 3 mantle.</summary>
     public static int Resist(World w, GameObject caster, GameObject target, SpellCastInfo? info)
     {
+        int result = ResistInner(w, caster, target, info);
+        if (result != NotResisted) ForkSpellHit.Resisted(info, target);   // request 404
+        return result;
+    }
+
+    static int ResistInner(World w, GameObject caster, GameObject target, SpellCastInfo? info)
+    {
         // Outside a spell (the caster never cast one) nothing resists, like the original.
         if (info == null) return NotResisted;
         int spell = info.SpellId;
@@ -138,7 +145,7 @@ public static class SpellDefense
         var by = caster is AreaOfEffect aoe ? w.Get(aoe.Creator) : caster;
         int bonus = casterLevel + (by is Creature cc
             ? Penetration(w, cc) + ForkRaceWords.Penetration(w, cc) + Combat.ForkClassRules.FoeSpellPenBonus(w, cc, target)
-              + Rules.ForkPsionics.PenetrationBonus(w, cc) : 0);
+              + Rules.ForkPsionics.PenetrationBonus(w, cc) + Rules.ForkBonuses.ToPenetration(w, cc, target) : 0);   // request 396: OW_Grant "Penetration"
         if (by is Creature next) bonus += Rules.ForkOnceBonus.TakeNext(w, next, "SPELLRESISTANCE", target);   // request 345
         int roll = (random ?? (n => Random.Shared.Next(n)))(20) + 1;
         bool resisted = roll + bonus < sr;
@@ -165,8 +172,9 @@ public static class SpellDefense
             // Request 378: a variant that lets it step out of the area it saved against (the script moves it).
             if (saved && Progression.ForkVariantEffects.LeavesOnSave(w, c))
                 Nwnx.NwnxEvent.Begin(w, Progression.ForkVariantEffects.LeaveEvent, c)?.Add("SPELL", cast?.SpellId ?? spell).Add("CASTER", versus).After();
-            if (CreatureRules.HasFeat(w, c, FeatImprovedEvasion, ignoreUses: true)) return saved ? 0 : damage / 2;
-            if (CreatureRules.HasFeat(w, c, FeatEvasion, ignoreUses: true)) return saved ? 0 : damage;
+            int raging = Rules.ForkRage.EvasionWhileRaging(w, c);   // request 416 (1): fork_rage Evasion
+            if (raging >= 2 || CreatureRules.HasFeat(w, c, FeatImprovedEvasion, ignoreUses: true)) return saved ? 0 : damage / 2;
+            if (raging == 1 || CreatureRules.HasFeat(w, c, FeatEvasion, ignoreUses: true)) return saved ? 0 : damage;
         }
         return saved ? damage / 2 : damage;
     }

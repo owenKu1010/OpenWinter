@@ -117,6 +117,41 @@ public class ForkBeholderTests
         Assert.Equal(ForkBeholder.Done, ForkBeholder.RayState(w, pc, 5));
     }
 
+    sealed class Notes : OpenWinter.Game.IWorldOutput
+    {
+        public readonly List<(string Kind, string Json)> Sent = new();
+        public readonly List<string> Said = new();
+        public void Speak(GameObject speaker, string text, int volume) { }
+        public void PlayAnimation(GameObject o, int animation, float speed, float duration) { }
+        public void SendMessage(Creature pc, string text) => Said.Add(text);
+        public void FloatingText(Creature over, string text, bool toFaction) { }
+        public void Notify(string kind, GameObject? subject, object data, Creature? player = null) =>
+            Sent.Add((kind, System.Text.Json.JsonSerializer.Serialize(data)));
+    }
+
+    [DataFact]
+    public void TheClientIsToldTheEyesAndCanOrderARay()
+    {
+        var (f, w, pc) = Setup(); using var _ = f;
+        pc.Classes[0].Class = 4;
+        var log = new Notes();
+        w.Output = log;
+        var feed = w.System<OpenWinter.Game.Players.EyeRayFeed>();
+        Assert.Equal("{\"rays\":[],\"arcs\":[0,0,0,0],\"owed\":0}", System.Text.Json.JsonSerializer.Serialize(OpenWinter.Game.Players.EyeRayFeed.Data(w, pc)));
+        Rays(w, pc.Race);
+        var front = Dummy(w, pc, 5, 0);
+        var json = System.Text.Json.JsonSerializer.Serialize(OpenWinter.Game.Players.EyeRayFeed.Data(w, pc));
+        Assert.Contains("\"ray\":0,\"spell\":" + MageArmor + ",\"name\":\"Ray0\",\"state\":1,\"feet\":150", json);
+
+        Assert.True(OpenWinter.Game.Requests.ClientRequests.Handle(w, pc, "eye-ray", $"{{\"ray\":0,\"target\":{front.Id}}}"));
+        Assert.Equal(-2, ForkBeholder.RayState(w, pc, 0));
+        Assert.Contains(log.Sent, n => n.Kind == "eye-rays" && n.Json.Contains("\"state\":-2") && n.Json.Contains("\"arcs\":[1,0,0,0]"));
+        log.Sent.Clear();
+        Assert.True(OpenWinter.Game.Requests.ClientRequests.Handle(w, pc, "eye-ray", $"{{\"ray\":0,\"target\":{front.Id}}}"));
+        Assert.Contains(log.Said, t => t.Contains("already fired"));
+        Assert.Single(log.Sent);
+    }
+
     [DataFact]
     public void TheCentralEyeThrowsAConeThatStopsItsOwnRays()
     {

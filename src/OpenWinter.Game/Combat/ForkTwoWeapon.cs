@@ -7,7 +7,7 @@ namespace OpenWinter.Game.Combat;
 public sealed class HandHits
 {
     public readonly HashSet<uint> Main = new(), Off = new();
-    public bool Rent;
+    public bool Rent, Stepped;
 }
 
 /// <summary>
@@ -68,12 +68,24 @@ public static class ForkTwoWeapon
         return ForkManeuvers.InTotalDefense(c) || ForkStances.DefensiveActive(w, c) ? Math.Max(plain, defend) : plain;
     }
 
+    /// <summary>Whether a held feat's row has SwiftStep 1: hitting one foe with both weapons in a round earns a 5-foot step as a swift action (<see cref="FiveFootStep.GrantSwift"/>).</summary>
+    static bool SwiftStepRow(World w, Creature c)
+    {
+        var t = w.Resources.TwoDA(Table);
+        return Rows(w, c).Any(i => t.GetInt(i, "SwiftStep", 0) == 1);
+    }
+
     /// <summary>A melee hit of a round attack landed: rends if now both hands have hit this foe and a feat allows it.</summary>
     public static void Landed(World w, AttackOutcome o)
     {
         var a = o.Context;
         if (a.Hands is not { } hands || a.Ranged || a.CreatureWeapon || a.Target is not Creature target) return;
         (a.OffHand ? hands.Off : hands.Main).Add(target.Id);
+        if (!hands.Stepped && hands.Main.Contains(target.Id) && hands.Off.Contains(target.Id) && SwiftStepRow(w, a.Attacker))
+        {
+            hands.Stepped = true;
+            FiveFootStep.GrantSwift(w, a.Attacker);
+        }
         if (hands.Rent || target.IsDead || !hands.Main.Contains(target.Id) || !hands.Off.Contains(target.Id)) return;
         var att = a.Attacker;
         var t = w.Resources.TwoDA(Table);

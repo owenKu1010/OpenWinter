@@ -33,7 +33,7 @@ public static class ForkRun
     {
         if (!ForkRaceGaps.Tabletop(w)) return "There is no running mode under classic rules.";
         if (c.Locals.Floats.GetValueOrDefault(RestLocal) > w.GameTime) return "You must rest before running again.";
-        if (ForkFatigue.Level(w, c) >= 2) return "You are too exhausted to run.";
+        if (ForkFatigue.Felt(w, c) >= 2) return "You are too exhausted to run.";
         return null;
     }
 

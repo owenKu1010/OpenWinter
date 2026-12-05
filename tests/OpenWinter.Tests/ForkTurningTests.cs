@@ -168,4 +168,50 @@ public class ForkTurningTests
         Assert.True(vermin.IsDead || vermin.IsDestroyed || Has(vermin, ForkTurning.TurnedTag));   // now it reaches vermin too
         Assert.True(undead.IsDead || undead.IsDestroyed || Has(undead, ForkTurning.TurnedTag));
     }
+
+    static void Table(Scene s, string name, string text)
+    {
+        var source = new MemorySource(name);
+        source.Set(ResKey.Of(name, ResType.TwoDA), System.Text.Encoding.ASCII.GetBytes(("2DA V2.0\n\n" + text).Replace("\n", "\r\n")));
+        s.W.Resources.AddFirst(source);
+        s.W.Resources.ClearCaches();
+    }
+
+    [DataFact]
+    public void UndeadTurnedAtTwiceTheLevelFleeAndOnlyDieCornered()
+    {
+        using var s = new Scene(goodEvil: 100);
+        Table(s, ForkTurning.KindTable, "   Feat Race Only Flee\n0  9600 24 0 1\n");
+        var plain = s.Dead(4, 3);
+        s.Pc.Feats.Add(9600);
+        var flee = s.Dead(5, 3);
+        Assert.True(ForkTurning.Flees(s.W, s.Pc, flee));
+        s.Turn();
+        Assert.False(flee.IsDead || flee.IsDestroyed);
+        Assert.True(Has(flee, ForkTurning.TurnedTag));
+        Assert.True(Has(plain, ForkTurning.TurnedTag));
+        var step = s.W.System<ForkTurning>();
+        flee.Position += new Vector3(3, 0, 0);
+        step.Step(0.5f);                                                                    // seen running
+        flee.Position += new Vector3(3, 0, 0);
+        step.Step(0.5f);
+        Assert.False(flee.IsDead || flee.IsDestroyed || flee.CurrentHitPoints <= 0);
+        step.Step(0.5f);                                                                    // and now it has stopped: cornered
+        Assert.True(flee.IsDead || flee.IsDestroyed || flee.CurrentHitPoints <= 0);
+    }
+
+    [DataFact]
+    public void UndeadTurnResistanceComesFromTheTable()
+    {
+        using var s = new Scene(goodEvil: 100);
+        var z = s.Dead(4, 3);
+        Assert.Equal(3, ForkTurning.HitDice(s.W, z));
+        Table(s, ForkTurning.ResistTable, "   Race Feat Local Bonus Wis\n0  24 **** **** 1 0\n1  24 **** OW_LORD 1 1\n");
+        Assert.Equal(4, ForkTurning.HitDice(s.W, z));                                       // all undead +1
+        z.Abilities[NwRules.AbilityWis] = 18;
+        z.Locals.Ints["OW_LORD"] = 1;
+        Assert.Equal(3 + 1 + 4, ForkTurning.HitDice(s.W, z));                               // a lord: +1 more or the Wisdom modifier (+4)
+        s.Turn();                                                                           // 3 HD would have been destroyed; 8 is out of reach
+        Assert.False(z.IsDead || z.IsDestroyed || Has(z, ForkTurning.TurnedTag));
+    }
 }

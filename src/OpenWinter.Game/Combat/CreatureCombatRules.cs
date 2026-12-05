@@ -254,6 +254,7 @@ public sealed partial class CreatureCombatRules : ICombatRules
         if (FlurryActive(c, main)) extra++;
         // Request 393 (E19): the creature local int OW_EXTRA_ATTACK gives that many more attacks a round (tabletop rules), at the extra attacks' penalties.
         if (ForkClassRules.Pnp(_w)) extra += Math.Max(0, c.Locals.Ints.GetValueOrDefault(ExtraAttackLocal));
+        extra += ForkRage.ExtraAttacks(_w, c);                              // request 401: fork_rage ExtraAttack
         bool dirty = DirtyFightingActive(c);
         if (dirty) { count = Math.Max(1, RI("DIRTY_FIGHTING_NUM_ATTACKS_PER_ROUND", 1)); extra = 0; }
         // A phase arrow takes the whole round.

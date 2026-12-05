@@ -206,6 +206,7 @@ public sealed class ItemRules
             else if (p.Type == PropContainerWeight) containerReduction = Math.Max(containerReduction, CostTableFloat(p, "Value", 0));
         }
         unit *= reduced;
+        if (global::OpenWinter.Game.Rules.ForkMithral.Is(_world, item)) unit /= 2;   // request 419: mithral weighs half
         if (item.WeightOverride >= 0) unit = item.WeightOverride;
         long total = (long)unit * Math.Max(1, item.StackSize);
         if (item.Inventory.Count > 0 && depth < 4)

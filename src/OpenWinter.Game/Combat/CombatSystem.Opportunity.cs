@@ -14,15 +14,37 @@ namespace OpenWinter.Game.Combat;
 /// </summary>
 public sealed partial class CombatSystem
 {
-    int _combatReflexes = -2;
+    int _combatReflexes = -2, _flyby = -2;
+    /// <summary>Creature int locals (request 427): 1 = it has Combat Reflexes / Flyby Attack whatever its feat list says (a blueprint without the feat row).</summary>
+    public const string CombatReflexesLocal = "OW_COMBAT_REFLEXES", FlybyLocal = "OW_FLYBY";
 
-    /// <summary>Attacks of opportunity a creature may make per round.</summary>
+    /// <summary>The feat.2da row of a feat some content adds, by LABEL (any of the spellings), or -1.</summary>
+    int AddedFeat(ref int cache, params string[] labels)
+    {
+        if (cache != -2) return cache;
+        cache = -1;
+        if (Creature is { } r)
+            foreach (var l in labels)
+                if (r.FeatByLabel(l) is >= 0 and var f) { cache = f; break; }
+        return cache;
+    }
+
+    /// <summary>Combat Reflexes (PHB p.92): the feat labelled CombatReflexes, or the local <see cref="CombatReflexesLocal"/>.</summary>
+    public bool HasCombatReflexes(Creature c) =>
+        c.Locals.Ints.GetValueOrDefault(CombatReflexesLocal) != 0
+        || AddedFeat(ref _combatReflexes, "CombatReflexes", "COMBAT_REFLEXES", "COMBATREFLEXES") is >= 0 and var f && HasFeat(c, f);
+
+    /// <summary>Flyby Attack (MM p.304): the feat labelled FlybyAttack, or the local <see cref="FlybyLocal"/>.</summary>
+    public bool HasFlyby(Creature c) =>
+        c.Locals.Ints.GetValueOrDefault(FlybyLocal) != 0
+        || AddedFeat(ref _flyby, "FlybyAttack", "Flyby", "FLYBY", "FLY_BY", "FlyByAttack") is >= 0 and var f && HasFeat(c, f);
+
+    /// <summary>Attacks of opportunity a creature may make per round (Combat Reflexes: one more for each point of Dexterity bonus, under tabletop rules).</summary>
     public int MaxAttacksOfOpportunity(Creature c)
     {
         if (ForkManeuvers.InTotalDefense(c)) return 0;
         int n = Math.Max(0, RI("NUM_ATTACKS_OF_OPPORTUNITY", 1));
-        if (_combatReflexes == -2) _combatReflexes = Creature?.FeatByLabel("CombatReflexes") ?? -1;
-        if (_combatReflexes >= 0 && HasFeat(c, _combatReflexes))
+        if (HasCombatReflexes(c))
             n += Math.Max(0, CreatureRules.AbilityModifier(_world, c, NwRules.AbilityDex));
         return n;
     }

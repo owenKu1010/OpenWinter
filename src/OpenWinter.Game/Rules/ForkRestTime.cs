@@ -71,6 +71,7 @@ public static class ForkRestTime
         }
         c.Locals.Ints.Remove(WaitLocal);
         w.Clock.AddHours(hours);
+        ForkDragonRite.Slept(players, hours);
         return true;
     }
 }

@@ -30,6 +30,7 @@ public static class ChargenData
     /// </summary>
     static object[] Templates(World w)
     {
+        if (Rules.ForkMetaMagic.Classic(w)) return Rules.ForkTemplates.PrcChoices(w);   // request 400: PRC8's own templates.2da
         if (!Rules.ForkTemplates.On(w)) return Array.Empty<object>();
         var t = w.Resources.TwoDA(Rules.ForkTemplates.Table);
         var list = new List<object>();
@@ -353,7 +354,7 @@ public static class ChargenData
             variants = p.Variants.Select(v => new
             {
                 label = v.Label, name = v.Name, desc = v.Desc, kind = v.Kind, level = v.Level, result = v.Result, on = v.On,
-                replaces = v.Replaces.Select(r => new { slot = r.Slot, name = r.Name }), excludes = v.Excludes,
+                replaces = v.Replaces.Select(r => new { slot = r.Slot, name = r.Name }), excludes = v.Excludes, restore = v.Restore,
             }).ToArray(),
             castAdvance = p.CastAdvanceChoices.Count > 0 ? new { choices = p.CastAdvanceChoices, chosen = p.CastAdvance } : null,
             // A class raising one of each kind (ForkCastAdvance "2"): the divine half, sent as castAdvanceDivine (castAdvance is then the arcane half).

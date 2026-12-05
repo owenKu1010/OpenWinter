@@ -1112,7 +1112,9 @@ public sealed partial class GameServer : IWorldOutput
             viewer.Society.NextPerception = -1;
         }
         var sending = Nwnx.NwnxSession.SendingArea(World, s.Creature!, s.PlayerName + "/" + s.PublicKey, area);
-        s.Send(area.Describe(World.Resources.Talk).Write());
+        var described = area.Describe(World.Resources.Talk);
+        described.Tiles = Rules.ForkTerrainIllusion.TilesFor(area, s.Creature);   // request 421
+        s.Send(described.Write());
         sending?.After();
         s.Send(Clock().Write());
         if (!alreadyPlaced) World.AddToArea(s.Creature!, area, position, facing);
@@ -1123,6 +1125,8 @@ public sealed partial class GameServer : IWorldOutput
         // must get the whole HUD again, or the portrait stays black until something changes.
         World.System<Players.HudFeed>().Resend(s.Creature, now: false);
         World.System<Players.GameTimeFeed>().Resend(s, now: false);
+        World.System<Players.SpeechFeed>().Resend(s, now: false);   // the chat bar's languages (request 405)
+        World.System<Players.EyeRayFeed>().Resend(s, now: false);   // the row of eyes (request 406)
         foreach (var other in _sessions)
             if (other != s && other.Area == area) SendSpawn(other, s.Creature);
         if (arriving && _joining != s) AnnounceArea(s, area);
@@ -1183,6 +1187,7 @@ public sealed partial class GameServer : IWorldOutput
     {
         // Script overrides (NWNX_Visibility) come first; a player always sees their own character.
         if (Visibility.Any && s.Creature != o && Visibility.Hidden(s.Creature?.Id ?? GameObject.InvalidId, s.IsDM, o.Id) is { } forced) return forced;
+        if (o is Door or Placeable) return !s.IsDM && Rules.ForkHiddenThings.IsHidden(o);   // 接口 417 item 11: a secret door or object nobody found
         if (o is not Creature c) return false;
         if (c.SentAway) return !s.IsDM && s.Creature != o;   // sent away (ForkSendAway): only DMs and the player see it
         if (c.IsDMUndetectable) return !s.IsDM && c.DMOwner != s;
@@ -1647,11 +1652,14 @@ public sealed partial class GameServer : IWorldOutput
     /// </summary>
     void SendLinked(GameObject speaker, ChatChannel channel, int volume, string text)
     {
-        if (volume is not (0 or 1) || Rules.ForkTelepathyLink.Partner(World, speaker) is not { } partner) return;
+        if (volume is not (0 or 1)) return;
+        var partners = Rules.ForkMindLink.Partners(World, speaker);
+        if (Rules.ForkTelepathyLink.Partner(World, speaker) is { } one && !partners.Contains(one)) partners.Add(one);
+        if (partners.Count == 0) return;
         byte[]? msg = null;
         foreach (var s in _sessions)
         {
-            if (s.Creature != partner && s.PlayerCreature != partner || Hears(s, speaker, volume)) continue;
+            if (!partners.Any(p => s.Creature == p || s.PlayerCreature == p) || Hears(s, speaker, volume)) continue;
             msg ??= new ChatMessage { Speaker = speaker.Id, Channel = channel, SpeakerName = Rules.ForkTelepathyLink.Mark + speaker.Name.Resolve(World.Resources.Talk), Text = text }.Write();
             s.Send(msg);
         }

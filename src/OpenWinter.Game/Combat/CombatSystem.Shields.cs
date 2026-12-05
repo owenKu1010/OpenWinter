@@ -18,6 +18,7 @@ public sealed partial class CombatSystem
     {
         Rend(o);   // request 340
         BiteHit(o);   // request 365
+        ForkElementals.OnHit(_world, o.Context, o.Dealt);   // request 424
         var a = o.Context;
         if (a.Ranged || a.Target is not Creature tc || a.Attacker == tc || a.Attacker.IsDead) return;
         int shield = EffectConstants.Of(_world)["EFFECT_TYPE_ELEMENTALSHIELD"];

@@ -111,6 +111,7 @@ public sealed partial class CombatSystem
         if (hit && !ForkPlaneLayer.Touches(_world, att, t)) hit = false;   // 接口 330: another layer of the plane
         if (hit && a.Ranged && tc != null && TryDeflect(a, tState)) { o.Deflected = true; hit = false; o.Feedback.Add("Deflect Arrows"); }
         if (hit && OpenWinter.Game.Rules.ForkTimeStop.HeldFrom(t, att)) hit = false;
+        if (hit && OpenWinter.Game.Rules.ForkOnceEffect.TakeMiss(_world, t, a.Ranged ? ForkOnceEffect.MissRanged : ForkOnceEffect.MissMelee)) { hit = false; o.Feedback.Add("Foreseen"); }   // 接口 417 item 9
         bool riposte = false;
         if (hit && !a.Ranged && tc != null && TryParry(o, tState, out riposte)) { o.Parried = true; hit = false; o.Feedback.Add("Parried"); }
 
@@ -254,7 +255,7 @@ public sealed partial class CombatSystem
                 if (tc != null) { DefensiveRoll(o, tc); ForkRogueClassRules.StandTough(_world, o, tc); }
                 if (!o.Damage.Defended) UnarmedAgainstObject(o.Context, o.Damage);
                 if (!o.Damage.Defended && tc != null) MaterialWeakness(o.Context, tc, o.Damage);
-                ApplyHardness(t, o.Damage);
+                ApplyHardness(_world, att, t, o.Damage);
                 o.Breakdown = new DamageBreakdown();
                 // Damage a script set got past the defences already; limited resistances and reductions still spend
                 // what they took from the rolled blow.
@@ -456,7 +457,7 @@ public sealed partial class CombatSystem
     }
 
     /// <summary>Doors and placeables subtract their hardness from each hit.</summary>
-    static void ApplyHardness(GameObject t, DamageRoll d)
+    static void ApplyHardness(World w, Creature attacker, GameObject t, DamageRoll d)
     {
         int hardness = t switch
         {
@@ -465,6 +466,7 @@ public sealed partial class CombatSystem
             _ => 0,
         };
         if (hardness <= 0) return;
+        if (ForkBonuses.HalvesHardness(w, attacker)) hardness /= 2;   // request 396: OW_Grant "HardnessHalf"
         foreach (var k in d.ByType.Keys.OrderBy(k => (k & CombatK.PhysicalDamage) != 0 ? 0 : 1).ToList())
         {
             if (hardness <= 0) break;

@@ -58,12 +58,12 @@ public static class ForkFocus
     /// that only that kind of caster may use (a scrying mirror for the arcane, a font for the divine); empty or **** for any.
     /// spellClass -1 (not known) lets every alternative through.
     /// </summary>
-    public static IEnumerable<string> Allowed(World w, string focus, int spellClass)
+    public static IEnumerable<string> Allowed(World w, string focus, int spellClass, Creature? c = null)
     {
         foreach (var label in Labels(focus))
         {
             string only = Find(w, label) is >= 0 and int row ? w.Resources.TwoDA(Table).Get(row, "Only").Trim().ToUpperInvariant() : "";
-            bool divine = spellClass >= 0 && w.Resources.TwoDA("classes").GetInt(spellClass, "Arcane", 1) == 0;
+            bool divine = spellClass >= 0 && (c != null ? !Progression.ForkVariantEffects.IsArcane(w, c, spellClass) : w.Resources.TwoDA("classes").GetInt(spellClass, "Arcane", 1) == 0);
             if (spellClass < 0 || only is not ("ARCANE" or "DIVINE") || (only == "DIVINE") == divine) yield return label;
         }
     }

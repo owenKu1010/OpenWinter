@@ -33,7 +33,7 @@ public static partial class CreatureRules
 
         for (int domainLevel = 1; domainLevel <= 9; domainLevel++)
         {
-            if (domainLevel == level || !Spells.ForkDomainSpells.Grants(w, cc.Domain1, cc.Domain2, domainLevel, spell)) continue;
+            if (domainLevel == level || !Spells.ForkDomainSpells.Grants(w, c, cc, domainLevel, spell)) continue;
             // Duplicate selections of the same level contribute once. Native's
             // exact-domain subcounts include these raw values, even 3/6/7;
             // the complete byte matrix proves that this is not the normal mask.
