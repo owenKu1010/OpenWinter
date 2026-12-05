@@ -30,11 +30,11 @@ public class ForkFeatActionsTests
         4   293  10   Swift     ****     Free      9999      ****
         """;
 
-    static (World, Creature) Make(bool classic = false)
+    static (World, Creature) Make(bool classic = false, string? table = null)
     {
         var rm = ResMan.ForModule(TestData.Paths, Path.Combine(TestData.Config!.GameRoot, "data/nwm/Prelude.nwm"));
         var src = new MemorySource("feat actions");
-        src.Set(ResKey.Of(ForkFeatActions.Table, ResType.TwoDA), Encoding.UTF8.GetBytes(TableText.Replace("\r", "")));
+        src.Set(ResKey.Of(ForkFeatActions.Table, ResType.TwoDA), Encoding.UTF8.GetBytes((table ?? TableText).Replace("\r", "")));
         rm.AddFirst(src);
         rm.ClearCaches();
         var w = new World(rm);
@@ -50,6 +50,24 @@ public class ForkFeatActionsTests
         w.AddToArea(c, area, new Vector3(5, 5, 0), 0, exact: true, enterEvent: false);
         Assert.True(CreatureRules.HasFeat(w, c, Rage));
         return (w, c);
+    }
+
+    [DataFact]
+    public void ABandsColumnChangesTheCostByTheClassLevel()
+    {
+        var (w, c) = Make(table: """
+            2DA V2.0
+
+                Feat Sub  Cost      Class Bands
+            0   293  **** FullRound 0     Move@3;Swift@6
+            """);
+        var rage = c.Classes.Single(k => k.Class == Barbarian);
+        rage.Level = 1;
+        Assert.Equal(TurnEconomy.FullRound, ForkFeatActions.Cost(w, c, Rage, 0));
+        rage.Level = 3;
+        Assert.Equal(TurnEconomy.Move, ForkFeatActions.Cost(w, c, Rage, 0));
+        rage.Level = 7;
+        Assert.Equal(TurnEconomy.Swift, ForkFeatActions.Cost(w, c, Rage, 0));
     }
 
     [DataFact]

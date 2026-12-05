@@ -57,7 +57,7 @@ public static class ForkFavoredEnemy
         return k;
     }
 
-    /// <summary>fork_favored.2da (Feat, Race, Kind) adds feats to the game's own and PRC8's oozes and plants.</summary>
+    /// <summary>fork_favored_enemy.2da (Feat, Race, Kind) adds feats to the game's own and PRC8's oozes and plants.</summary>
     static IEnumerable<Foe> Foes(World w)
     {
         foreach (var (feat, race) in CombatK.FavoredEnemies) yield return new(feat, race, FoeKind.None);
@@ -76,8 +76,8 @@ public static class ForkFavoredEnemy
 
     /// <summary>
     /// Under the tabletop rules a ranger can't pick a favoured enemy the book doesn't have: half-elves, half-orcs, beasts and
-    /// shapechangers (those already taken still count, half-elves as elves and so on); and once fork_favored.2da has outsider
-    /// subtypes, not the plain outsider either. Classic rules keep the game's list, without the feats only fork_favored.2da
+    /// shapechangers (those already taken still count, half-elves as elves and so on); and once fork_favored_enemy.2da has outsider
+    /// subtypes, not the plain outsider either. Classic rules keep the game's list, without the feats only fork_favored_enemy.2da
     /// gives (they only work under the tabletop rules).
     /// </summary>
     public static bool Hidden(World w, int feat)

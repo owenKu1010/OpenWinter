@@ -564,6 +564,22 @@ public class ForkCombatApiTests
         Assert.False(ForkConfusion.Act(s.W, foe));                                        // the original's script
     }
 
+    [DataFact]
+    public void AConfusedCreatureThatWasAttackedAttacksItsAttackerNextTurn()
+    {
+        using var s = new Scene();
+        var foe = s.Foe(3f, 0);
+        var other = s.Foe(1.5f, 1f);
+        foe.Effects.Add(new Effect { Type = CombatK.EffectConfused, Creator = s.Pc.Id });
+        ForkConfusion.NoteAttacked(s.W, foe, other);
+        s.Combat.Dice = new FixedDice(60);                                                // would flee from its creator
+        Assert.True(ForkConfusion.Act(s.W, foe));
+        Assert.Equal(other.Id, ((AttackAction)foe.Actions[0]).Target);                    // it hits back instead of rolling
+        Assert.False(foe.Locals.Ints.ContainsKey(ForkConfusion.AttackerLocal));
+        ForkConfusion.Act(s.W, foe);
+        Assert.IsType<MoveAction>(foe.Actions[0]);                                        // the next turn it rolls again
+    }
+
     // ------------------------------------------------------------------ 169: conditions that cost the Dexterity bonus
 
     [DataFact]
@@ -761,6 +777,21 @@ public class ForkCombatApiTests
         var again = new Effect { Type = NwRules.EffectAbilityDecrease, DurationType = 1, Creator = s.Pc.Id, Ints = { [0] = 0, [1] = 4 } };
         s.W.System<EffectSystem>().Apply(again, 1, foe, 60f);
         Assert.DoesNotContain(foe.Effects, e => e.Type == NwRules.EffectAbilityDecrease);   // in the shell: it is lost
+    }
+
+    [DataFact]
+    public void BlowsAtACocoonFaceTheArmourClassOfAnInanimateObject()
+    {
+        using var s = new Scene();
+        var foe = s.Foe(2, 0);
+        foe.Abilities[1] = 30;                                                               // a nimble one
+        var rules = (CreatureCombatRules)s.Combat.Rules;
+        int Ac() { var a = rules.Context(s.Pc, foe, null, false, s.Combat.Dice); rules.Prepare(a); return rules.ArmorClass(a); }
+        int before = Ac();
+        Assert.True(ForkEncase.Encase(s.W, foe, 8, 20, 0));
+        int shell = Ac();                                                                    // 10 + size - 5 (Dex 0) - 2 (inanimate)
+        Assert.True(shell < before);
+        Assert.InRange(shell, 2, 4);
     }
 
     [DataFact]
@@ -1334,6 +1365,23 @@ public class ForkCombatApiTests
         var classic = Crit();
         Assert.Equal(12, classic.ByType[CombatK.DamageFire]);                               // the original rolls it again
         Assert.Equal(4, classic.ByType[CombatK.DamageCold]);
+    }
+
+    [DataFact]
+    public void TheMountRequestsPutTheCharacterOnAMountAndTakeItOff()
+    {
+        using var s = new Scene();
+        var mounts = s.W.System<ForkMountSystem>();
+        var horse = s.Spawn(1f, 0);
+        var stranger = s.Spawn(-1f, 0);
+        CreatureRules.CreatureSize(s.W, s.Pc); CreatureRules.CreatureSize(s.W, horse);
+        horse.Size = s.Pc.Size + 1;
+        OpenWinter.Game.Requests.ClientRequests.Handle(s.W, s.Pc, "mount", System.Text.Json.JsonSerializer.Serialize(new { target = stranger.Id, mount = horse.Id }));
+        Assert.Null(mounts.MountOf(stranger));                                                // not the player's own
+        OpenWinter.Game.Requests.ClientRequests.Handle(s.W, s.Pc, "mount", System.Text.Json.JsonSerializer.Serialize(new { target = s.Pc.Id, mount = horse.Id }));
+        Assert.Same(horse, mounts.MountOf(s.Pc));
+        OpenWinter.Game.Requests.ClientRequests.Handle(s.W, s.Pc, "dismount", System.Text.Json.JsonSerializer.Serialize(new { target = s.Pc.Id }));
+        Assert.Null(mounts.MountOf(s.Pc));
     }
 
     // ------------------------------------------------------------------ 56: a mount of its own
@@ -2123,6 +2171,32 @@ public class ForkCombatApiTests
         int with = Hit();
         Assert.True(ForkBonuses.Revoke(s.W, s.Pc, "meld/"));
         Assert.Equal(with - 2, Hit());
+    }
+
+    [DataFact]
+    public void Request451GrantsFireDamageFallReductionSwimSpeedAndAMentalPowerAbility()
+    {
+        using var s = new Scene();
+        var foe = s.Foe(1.2f, 0);
+        var rules = (CreatureCombatRules)s.Combat.Rules;
+        AttackContext Fist() => rules.Context(s.Pc, foe, null, false, s.Combat.Dice);
+        Assert.Equal(ForkBonuses.Result.Done, ForkBonuses.Grant(s.W, s.Pc, "elem/fire", "Damage|Melee,As:Fire", "untyped", 1, "Session"));
+        Assert.Equal(ForkBonuses.Result.BadItem, ForkBonuses.Grant(s.W, s.Pc, "elem/bad", "Damage|Melee,As:Mud", "untyped", 1, "Session"));
+        Assert.Equal(0, ForkBonuses.ToDamage(s.W, s.Pc, Fist()));                                 // not plain damage
+        Assert.Equal(new[] { (CombatK.DamageFire, 1) }, ForkBonuses.TypedDamage(s.W, s.Pc, Fist()).ToArray());
+        Assert.Equal(ForkBonuses.Result.Done, ForkBonuses.Grant(s.W, s.Pc, "elem/air", "FallReduce", "untyped", 20, "Session"));
+        Assert.Equal(20, ForkBonuses.FallReduce(s.W, s.Pc));
+        Assert.Equal(ForkBonuses.Result.Done, ForkBonuses.Grant(s.W, s.Pc, "elem/water", "SwimSpeed", "untyped", 30, "Session"));
+        Assert.Equal(30, CreatureRules.SwimSpeed(s.W, s.Pc));
+        Assert.Equal(ForkBonuses.Result.Done, ForkBonuses.Grant(s.W, s.Pc, "elem/mind", "PowerPointAbility", "untyped", 2, "Session"));
+        Assert.Equal(2, ForkBonuses.PowerPointAbility(s.W, s.Pc));
+        Assert.Equal(ForkBonuses.Result.Done, ForkBonuses.Grant(s.W, s.Pc, "elem/earth", "Resist:BullRush", "untyped", 4, "Session"));   // Earth's +4 against being bull rushed
+        Assert.Equal(4, ForkBonuses.ToResist(s.W, s.Pc, ForkBodyMods.BullRush));
+        s.Pc.Locals.Ints["OW_FIRE_PROBE"] = 0;
+        int Hit() { s.Roll(19, 1, 1, 1, 1); foe.CurrentHitPoints = foe.MaxHitPoints; return s.Combat.Resolve(Fist()).Dealt; }
+        int with = Hit();
+        Assert.True(ForkBonuses.Revoke(s.W, s.Pc, "elem/fire"));
+        Assert.Equal(with - 1, Hit());                                                             // the fire point is gone
     }
 
     [DataFact]

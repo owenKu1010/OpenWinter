@@ -66,6 +66,28 @@ public static class ForkSenses
     /// <summary>Feet within which the creature knows where another is without seeing or hearing it: its blindsense, or its blindsight by name.</summary>
     public static int PinpointFeet(World w, Creature c) => Math.Max(Math.Max(Math.Max(0, Named(c, BlindsenseName)), BlindsightFeet(w, c)), Stage(w, c).Blind);
 
+    /// <summary>
+    /// Request 456, 14: whether a fork_darkvision row that fits the creature names <paramref name="feat"/> in its optional Replaces column
+    /// (feat numbers split by , or |): the feat a class's feat table gives (228) then doesn't count as the creature's own darkvision,
+    /// unless its race gives it too, and the row's Feet and Extra work as for one that had none.
+    /// </summary>
+    public static bool ReplacesFeat(World w, Creature c, int feat)
+    {
+        var t = w.Resources.TwoDA(DarkvisionTable);
+        if (t.RowCount == 0 || !w.Pnp(PnpRule.Vision) || t.ColumnIndex("Replaces") < 0) return false;
+        for (int r = 0; r < t.RowCount; r++)
+        {
+            if (t.Get(r, "Replaces") is not { Length: > 0 } list || list == "****") continue;
+            if (!list.Split(',', '|', ' ').Any(x => int.TryParse(x, out int n) && n == feat)) continue;
+            int rf = t.GetInt(r, "Feat", -1), cls = t.GetInt(r, "Class", -1);
+            if (rf < 0 && cls < 0) continue;
+            if (rf >= 0 && !CreatureRules.HasFeat(w, c, rf, ignoreUses: true)) continue;
+            if (cls >= 0 && CreatureRules.ClassLevel(c, cls) < Math.Max(1, t.GetInt(r, "MinLevel", 1))) continue;
+            return true;
+        }
+        return false;
+    }
+
     /// <summary>The darkvision in feet once the table's rows are counted, given what the creature has without them.</summary>
     public static int Darkvision(World w, Creature c, int has)
     {

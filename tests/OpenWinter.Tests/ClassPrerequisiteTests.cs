@@ -377,6 +377,42 @@ public class ClassPrerequisiteTests
     }
 
     [DataFact]
+    public void RowsOfOneSynergyGroupCountOnce()
+    {
+        const int Lore = 7, Heal = 4, Spellcraft = 16;
+        var w = Make("0 a FEAT 0 **** ****\n", table => table("fork_synergy", $"""
+               Skill FromSkill Ranks Bonus Feat Pnp Group
+            0  {Lore} {Heal} 5 2 **** **** history
+            1  {Lore} {Spellcraft} 5 3 **** **** history
+            2  {Lore} {Heal} 5 1 **** **** ****
+            """));
+        var c = Character(w, Human, (Fighter, 5));
+        w.Register(c);
+        c.Skills[Lore] = 3;
+        int plain = CreatureRules.SkillRank(w, c, Lore);
+        c.Skills[Heal] = 5; c.Skills[Spellcraft] = 5;
+        Assert.Equal(plain + 3 + 1, CreatureRules.SkillRank(w, c, Lore));     // the group's best (3) once, and the loose row
+    }
+
+    [DataFact]
+    public void ASynergyWithASituationCountsOnlyWhileTheCheckNamesIt()
+    {
+        const int Lore = 7, Heal = 4;
+        var w = Make("0 a FEAT 0 **** ****\n", table => table("fork_synergy", $"""
+               Skill FromSkill Ranks Bonus Feat Pnp Group Situation
+            0  {Lore} {Heal} 5 2 **** **** **** scroll
+            """));
+        var c = Character(w, Human, (Fighter, 5));
+        w.Register(c);
+        c.Skills[Heal] = 5;
+        int plain = CreatureRules.SkillRank(w, c, Lore);
+        c.Locals.Strings[ForkFavored.SituationLocal] = "rope;scroll";
+        Assert.Equal(plain + 2, CreatureRules.SkillRank(w, c, Lore));
+        c.Locals.Strings[ForkFavored.SituationLocal] = "rope";
+        Assert.Equal(plain, CreatureRules.SkillRank(w, c, Lore));
+    }
+
+    [DataFact]
     public void AChangeOfDeityRunsTheFeatsScriptsAgain()
     {
         var w = Make("0 a FEAT 0 **** ****\n", table => table("fork_passive", " Feat Script Pnp\n0 30000 zh_mark ****\n"));

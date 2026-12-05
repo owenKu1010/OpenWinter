@@ -113,6 +113,8 @@ public class ForkFamiliarTests
         Assert.Equal(2, ForkFamiliar.MasterSaveBonus(w, master, MindSpell));
         Assert.Equal(0, ForkFamiliar.MasterSaveBonus(w, master, PlainSpell));
         Assert.Equal(0, ForkFamiliar.MasterSaveBonus(w, master, -1));
+        Assert.Equal(2, ForkFamiliar.MasterSaveBonus(w, master, -1, mindSave: true));      // request 456: any mind-affecting effect, not only a spell
+        Assert.Equal(0, ForkFamiliar.MasterSaveBonus(w, master, MindSpell, mindSave: true)); // a spell's mind save is counted once, by the roll
         int near = CreatureRules.SpellSaveBonus(w, master, MindSpell, null);
         familiar.Position = master.Position + new Vector3(3f, 0, 0);
         Assert.Equal(0, ForkFamiliar.MasterSaveBonus(w, master, MindSpell));

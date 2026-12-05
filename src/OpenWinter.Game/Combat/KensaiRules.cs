@@ -260,6 +260,7 @@ public static class KensaiRules
             var t = Abilities(w);
             int row = choice - 1;
             if (!t.Has(row)) return WrongWeapon;
+            if (!ForkClassRules.Pnp(w) && t.GetInt(row, "Flag", 0) is FlagGhostTouch or FlagThrowing or FlagReturning) return WrongWeapon;   // request 456, 16: the swordsage's own, tabletop only
             if (HasRow(mask, row)) return HasIt;
             if (Math.Max(enhancement, nativeEnhancement) < 1) return NeedsEnhancement;
             if (!Fits(stats, t.GetInt(row, "Kind", 0))) return WrongWeapon;
