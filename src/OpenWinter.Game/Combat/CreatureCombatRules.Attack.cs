@@ -31,7 +31,7 @@ public sealed partial class CreatureCombatRules
         else if (!_w.ClassicRules) ab += ForkFeatTables.Bonus(_w, c, ForkFeatTables.Attack); // "attack rolls" (a fork addition, tabletop rules)
         ab += EffectAttackModifier(a);
         if (!a.Touch) ab += SituationAttackModifier(a); // native touch_states: no weapon-combat situation bonuses/penalties
-        return ab - a.Penalty + a.Modifier;
+        return ab - a.Penalty - ForkShieldGuardian.GuardPenalty(_w, a) + a.Modifier;
     }
 
     /// <summary>Strength for melee, Dexterity for ranged (Wisdom with Zen Archery), Dexterity with Weapon Finesse on a light weapon.</summary>

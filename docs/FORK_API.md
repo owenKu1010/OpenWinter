@@ -19,6 +19,9 @@
 
 | ApiLevel | 内容 |
 |---|---|
+| 42 | 需求 439 B（持续狂暴、威胁举止两专长，只 PnP）：`fork_rage` 的 Duration 现在按「专长选了几次」累加（生物专长表里同一专长出现几次就乘几次），持续狂暴＝一行 Duration 5，可重复选取、效果累加；威胁举止＝`fork_feat_skill` 一行（威吓 +4）不需引擎。灵活竞技（攀爬、跳跃改用力量与敏捷中较高者）＝fork_skillfeat 新增选填列 KeyAbility（属性位 1 力 2 敏 4 体 8 智 16 感 32 魅，加 64 取小 128 取大 256 平均 512 相加；不填 Class 时才读），两个技能各一行 131；攀爬、跳跃技能与三个专长的编号／标签由资料线查 PRC 后填。无新函数、无新名字 |
+| 40 | 需求 432 补（云下施法专注）、需求 421 补（PRC8 疲劳的减速也被压）：区域、触发器、圈或区域效果上的整数 `OW_CAST_DC`；`FatigueIgnore` 也不受 PRC8 疲劳效果里的移动减速。法术精通：引擎没有法术书物品，不需新接口。37–39 是 J3 的，41–42 是别的线的 |
+| 39 | 需求 431（盾卫与护符，只 PnP）：函数 `GuardianShield`、`GuardianStore`、`GuardianRelease`；盾卫、护符的变量。 |
 | 38 | 需求 167 第 4 项（区域连结，两套规则）：函数 `AreaLink`、`AreaUnlink`。 |
 | 37 | 需求 432 的复活生命值（只 PnP）：函数 `RaisedHitPoints`。 |
 | 36 | 需求 437（只 PnP）：表 `fork_age_scale`（依专长放大年龄表的年数）。 |
@@ -106,6 +109,9 @@
 | `OpenWinter.AreaGrowthExtend` | 区域、加几米 | 1；0 这个区域没有设长大；2 不是区域。把“长到多大”加上这么多（再施放创世术 +180 尺），已长的不变，之后又按每天的速度长。包装 `OW_AreaGrowthExtend` |
 | `OpenWinter.AreaLink` | 区域、它的边（0 北、1 东、2 南、3 西）、另一个区域、它的边、沿边的位移（米） | 区域连结（需求 167 第 4 项）：把两个区域的边接起来，生物走到这条边就从另一区域对应的边走出来，沿边的位置加上位移（北南边看 x，东西边看 y），往里站 1.4 米；换区不算传送。两端都写进区域的局部变量，随区域存档；两边各只能有一条，再连会换掉旧的。1 连上，0 不行（边不在 0–3、同一个区域、区域没有 tag 或 resref），2 不是区域。ow_inc 的 OW_AreaLink |
 | `OpenWinter.AreaUnlink` | 区域、边 | 拆掉那一边的连结（另一端一起）。1 拆了，0 本来没有，2 不是区域。ow_inc 的 OW_AreaUnlink |
+| `OpenWinter.GuardianShield` | 盾卫、1 开或 0 关 | 护卫他人（需求 431，只 PnP）：配戴者在盾卫 100 尺内时，配戴者受的每种伤害一半改由盾卫承受（没有 AC、豁免加值）；两边离开 100 尺、不在同一区域或盾卫死了就结束。1 做了，0 不行（没人配戴护符、太远、不是盾卫、已死），−1 经典规则。ow_inc 的 OW_GuardianShield |
+| `OpenWinter.GuardianStore` | 盾卫、法术号、施法者等级、豁免 DC | 圈法：存一个 4 环以下的法术。1 存了，0 已经存着一个或环数超过 4，−1 经典规则，−2 不是盾卫。ow_inc 的 OW_GuardianStore |
+| `OpenWinter.GuardianRelease` | 盾卫、目标 | 圈法放出：盾卫对目标施放存着的法术（命令或触发条件由脚本判断），之后可再存。1 放了，0 没存或没目标，−1 经典规则，−2 不是盾卫。ow_inc 的 OW_GuardianRelease |
 | `OpenWinter.PlaceFamiliar` | 生物、第几个（-1＝选中的）、新熟悉度（-1＝只问） | 熟悉度（0 非常熟悉、1 极有研究、2 偶尔见过、3 见过一次；-1 没有那个地点），再取 1；没有生物＝2。存在地点清单里，旧存档的地点都是 0。包装 `OW_PlaceFamiliar`（需求 117） |
 | `OpenWinter.TeleportRoll` | 熟悉度（0–3 同上，4＝查无此地） | 最后结果（0 目标正确、1 目标误差、2 相似地区）、遇难次数、每个人受的伤害，再取 1。PHB p.292 传送术表（百分骰；查无此地用 1d20+80）；遇难＝每人 1d10 伤害并当作查无此地重掷，引擎掷到不是遇难为止，伤害由脚本扣。经典规则一律 0。包装 `OW_TeleportRoll`，遇难次数与伤害放在模块整数 OW_TELEPORT_MISHAPS、OW_TELEPORT_DAMAGE |
 | `OpenWinter.TeleportOffset` | 行程（英里，浮点） | 误差的位移（米，向量，八个方向随机）、误差百分比（2d10 两颗相乘），再取 1。包装 `OW_TeleportOffset`，百分比放在模块整数 OW_TELEPORT_PERCENT |
@@ -1873,6 +1879,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_CREATURE_TYPE` | 生物：非 0＝它的生物类型改成这个 `racialtypes` 行（16 元素、24 亡灵…；不能是 0）。职业／专长给的用 `fork_creaturetype`。两种规则都认 |
 | `OW_PACT` `OW_PACT_` | 引擎自己用：`fork_race_pact` 的惩罚记成标签 `OW_PACT_<行>` 的超自然临时效果（到期自动收回，脚本可按标签移除来提前解除）；生物区域变量 `OW_PACT`＝受过罚的记号。PnP |
 | `OW_NONDETECT` `OW_NONDETECT_SELF` | 生物、物品、门或置放物（物品见接口 309、门与置放物见接口 325，两套规则；对它施放的预言系法术与 OW_CanDivine 认）：身上防侦测的施法者等级；`OW_NONDETECT_SELF` 非 0＝自己施的（难度 15＋等级，否则 11＋等级）。专长给的用 `fork_nondetect`。PnP |
+| `OW_CAST_DC` | 区域、触发器、圈或区域效果物件上的整数（需求 432 补，只 PnP，`ForkPreCast`）：站在里面施任何法术，要先过专注检定，DC＝这个数＋法术环，失败损失法术（PHB p.70 暴雨风：5，剧烈动作：10；复仇风暴的云：5）。多处取最高；0＝没有。复仇风暴的云：造好后在区域效果物件上设 OW_CAST_DC（再配 OW_WIND_ZONE＝-1 挡远程） |
 | `OW_DIVWARD` | 任何物件（需求 432，只 PnP，`ForkDivinationWard`；SetDivinationWard 写）：浮点数，防占卜到哪个游戏时间为止，−1＝一直有；不要自己写，用函数。区域上有它，站在里面的东西都算被防 |
 | `OW_RACE_OVERLAY` | 生物：盖在身上的种族，值＝`racialtypes` 行号＋1，0＝没有；由 `OpenWinter.RaceOverlay` 写，脚本只读。盖上时：本族的种族专长拿掉、换上那一行的；那一行的属性调整加在本族的上面；天赋职业、亲族（`IsRace`、针对种族的效果）两边都算；每级额外技能点改照那一行；那一行的自动语言加进会的语言（原本会的不拿掉，例：龙语）；亚种保留本族的、再加那一行的（例：龙血）；种族领域（`fork_race_domain`）两边都认，选的领域合本族或那一行任一边即可；其余种族特性栏一律改读那一行，那一行没写就等于没有：没有头、天生武器（`fork_natural` 的 Race 列）、稳固（`fork_stable` 的 Race 列）、黑暗视觉、昏暗视觉、盲视、带光倍数、闭气、离水窒息、水分依赖、渴、寒热豁免、高原适应、遗言、看见以太、种族法术与豁免（fork_magic）、种族本职技能、矮人穿甲不减速、每日次数。照本族不变（《龙族种族》p.10）：体型与触及、正常专长节奏、外观、行走／游泳／攀爬速度、类型、种族生命骰与等级调整。进存档，换模组也带着。种族外皮脚本自己用 `CreatureInfo` 的 RaceOverlay 判断该给哪一族的效果。PnP |
 | `OW_TEMPLATES` | 生物（字符串）：身上的引擎模板，Label 以 `;` 隔开（需求 332）；由 `OpenWinter.ApplyTemplate`／`RemoveTemplate` 写，脚本只读（`OW_GetTemplates`）。进存档 |
@@ -2017,6 +2024,14 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_SMITE_ALIGN` | 生物整数：一次性斩击对哪种阵营（ALIGNMENT_*；0＝不限） |
 | `OW_WARD_SUMMONED` | 生物整数：这个阵营（ALIGNMENT_*）的召唤生物用天生武器碰不到它（防护邪恶第三项，编号 213，见「被攻击前的守护」）；0＝没有 |
 | `OW_CONJURED` | 生物整数：非 0＝它算「召唤来的」，不论是不是谁的召唤伙伴；防护邪恶、魔法圈的接触挡把它当召唤生物（需求 432） |
+| `OW_SG_AMULET` | 盾卫的整数：它的护符的物件 id（需求 431，制作线写）。护符被毁、找不到时盾卫停止动作；有护符整数 OW_SG_GOLEM 指到它的护符出现，就接上去恢复 |
+| `OW_SG_GOLEM` | 护符的整数：它的盾卫的物件 id（需求 431，制作线写）；穿着护符（装备栏）的生物就是配戴者，盾卫以它为主人，尽量走到它身边；下了“守护我”命令且在它身边时，所有打配戴者的攻击检定 −2 |
+| `OW_SG_SHARE` | 盾卫的整数：1＝护卫他人开着（引擎写，OpenWinter.GuardianShield 设） |
+| `OW_SG_WARD` | 配戴者的整数：替他分担伤害的盾卫的物件 id（引擎写） |
+| `OW_SG_SPELL` | 盾卫的整数：存着的法术号加 1，0＝没存（引擎写，OpenWinter.GuardianStore 设） |
+| `OW_SG_SPELL_CL` | 盾卫的整数：存着的法术的施法者等级（引擎写） |
+| `OW_SG_SPELL_DC` | 盾卫的整数：存着的法术的豁免 DC（引擎写） |
+| `OW_SG_STOPPED` | 盾卫的整数：1＝护符找不到，正停着不动（引擎写） |
 | `OW_LINKS` | 区域字符串：区域连结的记录，每条「边,另一区域的 tag,它的边,位移」，分号隔开（需求 167；引擎写，用 OpenWinter.AreaLink 设） |
 | `OW_LINK_AT` | 生物浮点：上一次走过区域连结的游戏时间，两秒内不再换区（引擎写） |
 | `OW_BAZAAR_SHELF` | 物品字符串：奇珍集市里这件的货架代码（引擎在建店时写，需求 435） |
@@ -2766,7 +2781,7 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 | `fork_feat_gift` 新栏 | GrantFly GrantClimb GrantSwim GrantBurrow Regen GrantFlyMan GrantGlide GrantFlyHD GrantFlyFreeHD（后四栏需求 426：机动 1–5、滑翔速度、要几个生命骰才能飞、几个生命骰起飞行不疲乏；前两个取最大，两个 HD 栏取最小，失去专长只收回引擎自己给的） | 专长给没有的移动方式或回复（需求 380，只 PnP）：GrantFly／GrantClimb／GrantSwim／GrantBurrow＝给这个速度（尺），生物本来更快就不动；失去专长时只收回引擎自己给的（记在 `_FEATGIVEN` 结尾的标记整数里，例如 `OW_FLY_SPEED_FEATGIVEN`）；GrantClimb 同时给攀爬能力。Regen＝快速治疗每轮回几点（永久超自然 REGENERATE 效果，标签 `OW_FEATREGEN`，数值变了重给，失去专长收回）。大约每秒看一次专长的得失 |
 | `fork_sneak` | Feat DiceDiv Energy Immune | 改变持有者的偷袭（需求 380，只 PnP）：DiceDiv＝偷袭骰数除以几（向下取整，至少 1 骰；多个专长取最大）；Energy＝偷袭伤害改成这种类型（Acid Cold Fire Electrical Sonic Positive Negative Divine Magical，空＝照武器）；Immune＝racialtypes 行号逗号表，对这些种族不理它们对偷袭的天然免疫（亡灵、构装、免重击；Plot 生物和明确的「免疫偷袭」仍然挡） |
 | `fork_feat_ward` | Feat Kind Percent | 持有者有 Percent％ 的机会无视偷袭（Kind＝SNEAK）或重击（Kind＝CRIT）（需求 380，只 PnP）：每次命中时各掷一次（像防御加固），同类各专长的百分比相加。无视重击不挡偷袭，反之亦然 |
-| `fork_rage` | Feat Str Con Will AC Fatigue Duration Trigger（选填 Ref AttackPenalty ExtraAttack Evasion） | 持有专长的生物在狂暴中（有 288 号狂暴法术的效果）时的额外加值（需求 380，只 PnP）：Str／Con＝属性士气加值，Will＝意志豁免士气加值，AC＝AC 变化（可负，如 −2）。狂暴结束就没有。需求 401 选填：Ref＝反射豁免士气加值（可负），AttackPenalty＝狂暴中所有攻击检定的修正（填负数，如 −2；与其他列一样受 Trigger 限制），ExtraAttack＝狂暴中每轮多几次攻击（1＝多一次，打在最高基础攻击加值上，算延伸攻击；Trigger 不满足不给；只 PnP）。Duration＝狂暴多持续几轮（第一次发现正在狂暴时给狂暴效果加长一次，生物整数 `OW_RAGE_EXTENDED` 记着，狂暴结束清掉；各专长相加）。Fatigue＝狂暴结束后疲惫几轮（力量和敏捷各 −2，效果标签 `OW_RAGE_FATIGUE`，加在狂暴脚本自己给的疲惫之外，各专长相加）。Trigger＝这行的加值还需要的条件（`fork_feat_grant` 的 Cond 写法：`Feat:行`、`Class:行:级`、`Focus`、`Wield:行`），没满足就不给这行的加值，`****`＝没有。需求 416 选填 Evasion：1＝狂暴中才有反射闪避（Evasion），2＝改良反射闪避（旋风狂暴 14 级），不在狂暴中就没有，取各专长中最高的 |
+| `fork_rage` | Feat Str Con Will AC Fatigue Duration Trigger（选填 Ref AttackPenalty ExtraAttack Evasion） | 持有专长的生物在狂暴中（有 288 号狂暴法术的效果）时的额外加值（需求 380，只 PnP）：Str／Con＝属性士气加值，Will＝意志豁免士气加值，AC＝AC 变化（可负，如 −2）。狂暴结束就没有。需求 401 选填：Ref＝反射豁免士气加值（可负），AttackPenalty＝狂暴中所有攻击检定的修正（填负数，如 −2；与其他列一样受 Trigger 限制），ExtraAttack＝狂暴中每轮多几次攻击（1＝多一次，打在最高基础攻击加值上，算延伸攻击；Trigger 不满足不给；只 PnP）。Duration＝狂暴多持续几轮（专长可重复选取，选了几次就乘几次，需求 439；第一次发现正在狂暴时给狂暴效果加长一次，生物整数 `OW_RAGE_EXTENDED` 记着，狂暴结束清掉；各专长相加）。Fatigue＝狂暴结束后疲惫几轮（力量和敏捷各 −2，效果标签 `OW_RAGE_FATIGUE`，加在狂暴脚本自己给的疲惫之外，各专长相加）。Trigger＝这行的加值还需要的条件（`fork_feat_grant` 的 Cond 写法：`Feat:行`、`Class:行:级`、`Focus`、`Wield:行`），没满足就不给这行的加值，`****`＝没有。需求 416 选填 Evasion：1＝狂暴中才有反射闪避（Evasion），2＝改良反射闪避（旋风狂暴 14 级），不在狂暴中就没有，取各专长中最高的 |
 | `fork_feat_hit` | Feat BaseItems Bonus Focus | 对一组武器命中加值的专长（需求 377，只 PnP，`ForkFeatTables.WeaponHit`）。BaseItems＝`baseitems.2da` 行号，`;` 隔开；拥有该专长、用其中武器（非徒手）时命中 +Bonus（算在专长命中加值里，同武器专攻位置）；Focus＝1 时它还当作这些武器的「武器专攻」（`baseitems` 的 WeaponFocusFeat 那个专长）满足 `feat.2da` 的 PREREQFEAT／OrReqFeat／ForkAllFeats 和职业先决（FEAT、FEATOR、FEATGRP），所以免单独选武器专攻就学武器专精；命中加值不因此再加一次武器专攻的 +1（矛专攻） |
 | `fork_form` | Label Mode Poly Appearance Size Str Dex Con NatAC DR DRBypass Resist Feats Natural Specials Cast Gear Control | 形态（需求 363，PnP，`ForkForms`）。Label＝脚本里的名字；Mode：poly＝`polymorph.2da` 的变形（Poly＝行号，属性、外观、装备照那一行），keep＝不变形，保留装备与施法，只改外观与效果；Appearance（`appearance.2da` 行）、Size（体型）只在 keep 用，`****` 不动；Str Dex Con（keep 才用）、NatAC、DR＋DRBypass、Resist 写法同 `fork_template`（含生命骰分段），Feats（`feat.2da` 行，`;`）、Natural（`fork_natural` 的行号或 Label，`;`：形态加的天生攻击）；Specials 写成 `NAME=值;NAME2=值`（只写名字＝1）会同时把它们设成生物整数，值不是整数（`OW_RAKE=1d8`）就设成生物字符串（需求 365），离开形态时都清掉；Gear 含 `ruin_if_bigger` 且形态比原来大（Size 格，没有就看生物体型）时，PnP 子规则 FormGearRuin（第 59 位＝OW_PNP_OFF2 第 27 位，预设开、可关）下毁掉身上的躯干、头、手臂、脚、披风里没有任何物品属性的装备（魔法装备自动合身，任务物品不毁），件数记 `OW_FORM_RUINED`；poly 形态的 Str Dex Con 是加在生物自己分数上的（`OW_FORM_ADD`＋`OW_FORM_STR/DEX/CON`），keep 形态则作为效果；Cast、Gear、Control＝原文存进对应生物字符串给脚本或施法规则读；选填 Rest（poly、keep 都可用）：`stay`＝休息不变回（原书后天变身持续到清晨，形态效果改为休息拿不掉的超自然永久效果），空＝休息完成时变回原样（引擎休息本来就结束变形）。清晨回人形的时间点与事件还没做，由脚本自己 ShiftForm 变回 |
 | `fork_abilityfocus` | Feat Ability Bonus | 能力专攻：有该专长时给特殊能力 Ability（名字自定，如 SLIME、ENSLAVE）的豁免 DC 加 Bonus（空＝2）（C# `ForkAboleth.DcBonus`） |

@@ -109,6 +109,24 @@ public class ForkMindAuraTests
     }
 
     [DataFact]
+    public void FatigueIgnoreAlsoLiftsThePrcFatigueSlowdown()
+    {
+        var (w, c) = Make(); using var _ = w.Resources;
+        var k = EffectConstants.Of(w);
+        var slow = new Effect { Type = NwRules.EffectMovementSpeedDecrease, Tag = ForkFatigue.PrcFatigue, Creator = c.Id };
+        slow.Ints[0] = 25;
+        w.System<EffectSystem>().Apply(slow, k.Permanent, c, 0);
+        Assert.Equal(0.75f, CreatureRules.MovementRateFactor(w, c), 3);
+        var other = new Effect { Type = NwRules.EffectMovementSpeedDecrease, Tag = "SomethingElse", Creator = c.Id };
+        other.Ints[0] = 20;
+        w.System<EffectSystem>().Apply(other, k.Permanent, c, 0);
+        Give(w, c, "aura/serenity", "FatigueIgnore", 1);
+        Assert.Equal(0.8f, CreatureRules.MovementRateFactor(w, c), 3);                 // only the fatigue slowdown is lifted
+        Assert.True(ForkBonuses.Revoke(w, c, "aura/serenity"));
+        Assert.Equal(0.6f, CreatureRules.MovementRateFactor(w, c), 3);
+    }
+
+    [DataFact]
     public void IgnoreIncorporealMissFollowsGrantAndRevoke()
     {
         var (w, c) = Make(); using var _ = w.Resources;

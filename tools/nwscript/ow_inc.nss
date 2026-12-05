@@ -207,6 +207,12 @@ int OW_FlybyAttack(object oAttacker, object oTarget, location lBefore, location 
 // edge, at x (or y) + fOffset along it. Both ends are saved with the areas. 1 linked, 0 can't, 2 not an area. OW_AreaUnlink takes it away (1 gone, 0 none).
 int OW_AreaLink(object oArea, int nSide, object oOther, int nOtherSide, float fOffset = 0.0);
 int OW_AreaUnlink(object oArea, int nSide);
+// Shield guardian (request 431, PnP): shield other on (nOn 1) or off for the guardian: half of each kind of damage its wearer takes goes to it, while
+// both are within 100 feet. 1 done, 0 can't, -1 classic rules.
+int OW_GuardianShield(object oGuardian, int nOn = 1);
+// Keeps a spell of up to 4th level in the guardian (1 stored, 0 it holds one or too high a level, -1 classic, -2 not a guardian), and lets it go at oTarget (1 cast, 0 none kept).
+int OW_GuardianStore(object oGuardian, int nSpell, int nCasterLevel, int nSaveDc);
+int OW_GuardianRelease(object oGuardian, object oTarget);
 // Contact (request 432, ApiLevel 29): 0 when Protection from Evil (OW_WARD_SUMMONED) or a magic circle / Hallow ward (OW_AddWard, summoned-only)
 // keeps oAttacker's natural weapons and hands off oDefender (a summoned or OW_CONJURED creature of the warded alignment); else 1.
 int OW_CanTouch(object oAttacker, object oDefender);
@@ -4202,6 +4208,32 @@ int OW_AreaLink(object oArea, int nSide, object oOther, int nOtherSide, float fO
     NWNXPushInt(nOtherSide);
     NWNXPushFloat(fOffset);
     NWNXCall("NWNX_OpenWinter", "AreaLink");
+    return NWNXPopInt();
+}
+
+int OW_GuardianShield(object oGuardian, int nOn = 1)
+{
+    NWNXPushObject(oGuardian);
+    NWNXPushInt(nOn);
+    NWNXCall("NWNX_OpenWinter", "GuardianShield");
+    return NWNXPopInt();
+}
+
+int OW_GuardianStore(object oGuardian, int nSpell, int nCasterLevel, int nSaveDc)
+{
+    NWNXPushObject(oGuardian);
+    NWNXPushInt(nSpell);
+    NWNXPushInt(nCasterLevel);
+    NWNXPushInt(nSaveDc);
+    NWNXCall("NWNX_OpenWinter", "GuardianStore");
+    return NWNXPopInt();
+}
+
+int OW_GuardianRelease(object oGuardian, object oTarget)
+{
+    NWNXPushObject(oGuardian);
+    NWNXPushObject(oTarget);
+    NWNXCall("NWNX_OpenWinter", "GuardianRelease");
     return NWNXPopInt();
 }
 
