@@ -23,4 +23,21 @@ public static partial class OpenWinterPlugin
         var c = n.PopObject<Creature>();
         n.Push(c != null && ForkLegendLoc.Has(n.World, c, id) ? 1 : 0);
     }
+
+    /// <summary>CastShiftClass (push the creature; pops the class row the transformed dragon's levels go to, -1 none: no creature, no divine transformation, no divine class).</summary>
+    [NwnxFunc("OpenWinter", "CastShiftClass")]
+    static void CastShiftClass(NwnxCall n)
+    {
+        var c = n.PopObject<Creature>();
+        n.Push(c != null && ForkExtraCasterLevels.Shifted(n.World, c) && ForkExtraCasterLevels.DivineClasses(n.World, c).Count > 0 ? ForkExtraCasterLevels.DragonClass(n.World, c) : -1);
+    }
+
+    /// <summary>ChooseCastShiftClass (push the creature, the class row, -1 for the first; pops 1 done, 0 not a divine class the creature has).</summary>
+    [NwnxFunc("OpenWinter", "ChooseCastShiftClass")]
+    static void ChooseCastShiftClass(NwnxCall n)
+    {
+        int cls = n.PopInt();
+        var c = n.PopObject<Creature>();
+        n.Push(c != null && ForkExtraCasterLevels.Choose(n.World, c, cls) ? 1 : 0);
+    }
 }

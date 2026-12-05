@@ -19,6 +19,8 @@
 
 | ApiLevel | 内容 |
 |---|---|
+| 53 | 需求 448（武器元素外观）：`ItemVisual` 多一栏 `VisualEffects`（物品的 Visual Effect 属性，itempropdef 第 84 行，子类型＝iprp_visualfx.2da 行，含法术加的暂时属性），通知 creature-equipment 的 visual 多 `visualEffects`；属性加上、拿掉、到期时穿戴者重新发外观。网络协议 4→5。51、52 是 J6 的 |
+| 50 | 需求 445（神圣转变选职业）：函数 `CastShiftClass`、`ChooseCastShiftClass`，生物整数 `OW_CASTSHIFT_CLASS`，通知与请求 cast-shift（见 NOTIFY.md）；`fork_spelllike` 的 CL 栏可写 AGE（龙年龄段序号与术士等级取高）。49 是 J3 的 |
 | 48 | 需求 440 第二、三批（泥土、深黯、虹光、影钢魔像，只 PnP）：生物字串 OW_HIT_ABILITY、OW_BLIND_AURA，整数 OW_PRISM_TOUCH；`fork_breath` 新栏 ThenEffect（Blind）。 |
 | 47 | 需求 440 第一批（炼金术、绞杀、蛛网魔像，只 PnP）：生物变量 OW_GOLEM 等十几个、`fork_breath` 新栏 Local、CooldownPlus、ThenSave、ThenDC、ThenAbility、ThenDamage 与 Shape 的 Burst，`OW_SLA_DC_FIXED`，函数 `Disassemble`。 |
 | 46 | 需求 443：`fork_bazaar` 选填 Switch 列（模组整数名，不是 0 才上架）、物品字符串 OW_BAZAAR_SWITCH；材料规则三种（见 OW_MATMODE：原书要材料物品、简化扣钱、旧版交 PRC8），集市请求 bazaar-matmode，rules-info 和 store-open 多送 matmode、canSetMatmode，Switch 可填 matmode:book 之类。无新函数 |
@@ -440,6 +442,8 @@
 | `OpenWinter.DivinationWarded` | 物件 | 1＝被防（它自己有防，或所在区域有防），0＝没有。经典规则回 0。ow_inc 的 `OW_IsDivinationWarded` |
 | `OpenWinter.IsArtifact` | 物品 | 需求 441：物品是不是神器（1／0）：物品整数 OW_ARTIFACT 不是 0，或 baseitems.2da 该行选填列 Artifact 不是 0。梅尔法师的失效术用它放过神器 |
 | `OpenWinter.InAntimagic` | 物件 | 需求 441：物件是不是站在魔法失效的地方（1／0，反魔法场，同 NullField）；物品算它躺着的地方或携带者站的地方 |
+| `OpenWinter.CastShiftClass` | 生物 | 神圣转变的龙，施法者等级现在加到哪个职业（classes.2da 行），没有转变或没有神术职业＝−1（需求 445）。ow_inc 的 `OW_GetCastShiftClass` |
+| `OpenWinter.ChooseCastShiftClass` | 生物、职业行（−1＝回到第一个） | 选神圣转变加到哪个神术职业；1 完成，0 生物没有这个神术职业。ow_inc 的 `OW_ChooseCastShiftClass` |
 | `OpenWinter.LegendLocHas` | 生物、地点 Id | 生物现在是否持有传奇地点的奖励（得到了、没到期）：1 是，0 否（需求 439；脚本自己套用态度、领导力之类用）。ow_inc 的 `OW_LegendLocHas` |
 | `OpenWinter.LegendLoc` | 生物、地点 Id（fork_legendloc 的 Id） | 模组脚本宣告生物做完了 Method＝script 的传奇地点（需求 439，只 PnP）：引擎照常查条件，给奖励，或叫玩家选专长。1 完成或待玩家选，0 没有这个生物或不是 script 地点，−1 条件不符，−5 经典规则。ow_inc 的 `OW_LegendLocComplete` |
 | `OpenWinter.StripItemMagic` | 物品 | 梅尔法师的失效术（需求 432，两套规则）：永久去掉物品上所有物品属性（临时的也去），基础物品与外观留着，成了普通物品；回传去掉了几个。豁免、神器例外、反魔法区由法术脚本自己处理。ow_inc 的 `OW_StripItemMagic` |
@@ -2538,6 +2542,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_PARTY_CARRY_PCT` | 模块整数：PnP 子规则 PartyCarry（队伍分担负重，预设关）开着时，玩家的负重上限加上每个活着的随从自己负重上限的这个百分比（没设＝50）；随从自己不加；`ForkPartyCarry` |
 | `OW_FOLLOWER` `OW_PARTY_LEADERSHIP_MAX` `OW_LEADERSHIP` | 需求 434（PnP 子规则 PartyLeadership 开着）：`OW_FOLLOWER` 生物整数，1＝这个 Henchman 是追随者（引擎在 AddHenchman 时写；没有这个标记的一律当部属，旧存档不动），追隨者不升級；`OW_PARTY_LEADERSHIP_MAX` 模块整数，有领导力专长的玩家同时带的 Henchman 总数上限（含部属），没设＝6；`OW_LEADERSHIP` 生物整数，1＝当作有领导力专长（给没有这个专长行的内容用） |
 | `OW_KOBOLD_RITE` `OW_KOBOLD_RITE_GREATER` `OW_KOBOLD_RITE_SPELL` | 生物整数（需求 436，只 PnP，`ForkKoboldRite`）：1＝做过龙行仪式、1＝做过高等龙行仪式、所选法术列号＋1。仪式做完引擎写，旧存档没有＝没做过；脚本可读，也可写来补数据。高等仪式让术士等级视同 +1（法术位、已知法术、施法者等级，不给魔宠等别的益处）；所选的 1 级术士法术成了类法术能力，每天 1 次（有表上的龙力储能专长则 3 次），休息（每日冥想）后恢复，施法者等级＝人物等级 |
+| `OW_CASTSHIFT_CLASS` | 神圣转变的选择（需求 445，生物整数）：职业行＋1，没有＝第一个神术职业；请求 cast-shift 或 `ChooseCastShiftClass` 设 |
 | `OW_LEGEND_LOC` `OW_LEGEND_LOC_` `OW_LEGEND_LOC_SPENT_` `OW_LEGEND_LOC_SEEN_` | 传奇地点（需求 439，只 PnP，`ForkLegendLoc`）：`OW_LEGEND_LOC` 区域、触发器或区域效果物件上的字串＝fork_legendloc 的 Id，站进去的玩家可得该地点奖励；`OW_LEGEND_LOC_` 加 Id，生物整数，1＝永久得到，大于 1＝限时的（结束游戏小时＋2）；`OW_LEGEND_LOC_SEEN_` 加 Id（生物整数，得到过）；模组整数 `OW_LEGEND_LOC_SPENT_` 加 Id 不是 0＝这地点的好处没了（脚本设，引擎只读）。模组上另有引擎写的 Id 加 _AT（上次有人得到的游戏小时＋1，一周一人、一夜一人用） |
 | `OW_COMPONENT_POUCH` | 物品 tag：施法材料包（PnP 子规则 ComponentPouch 开着时，付成分的施法者施放 fork_spellcomp M＝1 的法术要带；需求 331） |
 | `OW_HOLY_SYMBOL` | 物品 tag：圣徽（同上，神术施法者施放 DF 不为 0 的法术要带；需求 331） |
@@ -2685,7 +2690,7 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 | `fork_spellpick` | Class Level Feat Count ToClass School Descriptor Lists MaxLevel | 升级时多学的已知法术，可从别的表挑 |
 | `fork_extraslot` | Class Level Count CountArcane MinSpellLevel HighestOnce（选填 Feat OnlyFeatSpells） | 升级时给一个施法职业的额外法术位，环由玩家选。需求 401／402 选填：Feat＝有这个专长（已有，或这一级变体给的）才给这一行；OnlyFeatSpells＝`1` 时这行的位固定在 MinSpellLevel 那一环（Count 个，不用选，HighestOnce 不用，也不查职业已能施展到几环，由 Level 决定何时给），只能放 `fork_spelllist` 里同一个 Feat 的法术（准备法术时其余的位被占满就不能再放别的法术）；位也算进该环的额外位（法术位明细 `chosen`）。记在字符串变量 OW_EXTRASLOT_ 接职业行号（环）和 OW_EXTRASLOTF_ 接职业行号（`环:专长 …`），升级纪录可退回 |
 | `fork_spellcl` | Feat Amount Spell | 需求 402（只 PnP）：有 Feat 的施法者用职业法术位施放 Spell（法术行号；`****` 或空＝`fork_spelllist` 里同一个 Feat 的所有法术）时，施法者等级加 Amount（可负，多行相加，最低 1）。射程、持续时间、伤害骰、穿透法术抗力、解除检定都跟着；物品、专长、灵能的施放不受影响 |
-| `fork_spelllike` | Race Feat Spell AtWill Uses CL DcAbility MinHD | 需求 412（只 PnP）：种族（`racialtypes.2da` 行号）或专长（`feat.2da` 行号）给的类法术能力表；Race、Feat 填了几个就都要符合（至少填一个），还要生命骰够 MinHD（选填）。Spell＝`spells.2da` 行号；AtWill＝1 隨意施放（用了不扣、休息与否都在），否则每日 Uses 次（空＝1），休息回满。CL 大于 0＝固定施法者等级，否则取生命骰（`OW_SLA_CL` 照样可以拉高）；DcAbility（0 力量…5 魅力，空＝魅力）＝豁免 DC 的属性：10＋法术环数（`spells.2da` Innate）＋调整值。条目进特殊能力列（法术书、施放、`GetHasSpell`），引擎约一秒看一次，所以后来得到的专长、等级会补上，失去的会收回；经典规则下全部收回；不进存档（从表重算）。底栖魔鱼的幻影墙、幻化地貌、持续幻影、预置幻影、投射影像、蒙蔽就是这样登记（施法者等级 16，魅力） |
+| `fork_spelllike` | Race Feat Spell AtWill Uses CL（写 AGE＝龙的年龄段序号与术士等级取高） DcAbility MinHD | 需求 412（只 PnP）：种族（`racialtypes.2da` 行号）或专长（`feat.2da` 行号）给的类法术能力表；Race、Feat 填了几个就都要符合（至少填一个），还要生命骰够 MinHD（选填）。Spell＝`spells.2da` 行号；AtWill＝1 隨意施放（用了不扣、休息与否都在），否则每日 Uses 次（空＝1），休息回满。CL 大于 0＝固定施法者等级，否则取生命骰（`OW_SLA_CL` 照样可以拉高）；DcAbility（0 力量…5 魅力，空＝魅力）＝豁免 DC 的属性：10＋法术环数（`spells.2da` Innate）＋调整值。条目进特殊能力列（法术书、施放、`GetHasSpell`），引擎约一秒看一次，所以后来得到的专长、等级会补上，失去的会收回；经典规则下全部收回；不进存档（从表重算）。底栖魔鱼的幻影墙、幻化地貌、持续幻影、预置幻影、投射影像、蒙蔽就是这样登记（施法者等级 16，魅力） |
 | `fork_banschool` | Feat School NoCast | 专长放弃的学派 |
 | `fork_pickone` | Class Level Feat School | 该级必须从中选一个专长 |
 | `fork_abiluses` | Feat Base Ability | 每日次数＝Base＋属性调整值 |
@@ -2834,7 +2839,7 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 | `fork_graft` | Label Type Slot Price XP HP Feats Script RaceReq Spells | 移植体，一行一件（见“移植体”） |
 | `fork_grafttype` | Label Feat CreatorRace Limit Exclusive OneDay IdleDays Reuse WitherDays NotRaces Host Lab | 移植体的类别：制造专长、制造者种族、每身上限、能不能混类、一天工、搁置几天死、拆下再用、装错几天脱落、合适的身体 |
 | `fork_graftpool` | Class Level XP | 移植专用经验池：职业到几级给多少，每个职业取已到的最高一行 |
-| `fork_castshift` | Feat | 真龙的“神圣转变”专长（《龙族大全》龙族神职 1 级）：有其中一个，fork_dragon 的 Caster 栏（按年龄的术士施法者等级）改加到它第一个神术施法职业。没有转变：有术士等级就加到术士；没有术士等级就用龙族种族职业（classes.2da 第 18 列）施法——模块要给那一列术士的 SpellCaster、SpellGainTable、SpellKnownTable、SpellTableColumn、SpellcastingAbil、MemorizesSpells、Arcane、CanCastSpontaneously。第 18 列自己的等级（龙的生命骰）不算施法者等级，表里没有的龙用它施不了法。第一次升术士时第 18 列已学的法术搬到术士；长龙生命骰到新年龄那一级当场补已知法术（C# `ForkExtraCasterLevels`） |
+| `fork_castshift` | Feat | 真龙的“神圣转变”专长（《龙族大全》龙族神职 1 级）：有其中一个，fork_dragon 的 Caster 栏（按年龄的术士施法者等级）改加到它第一个神术施法职业，或玩家选的那一个（需求 445：生物整数 `OW_CASTSHIFT_CLASS`＝职业行＋1，请求 cast-shift {action: choose, class}，函数 `OpenWinter.ChooseCastShiftClass`；选的职业不在了或没选＝第一个；之后才得到的神术职业也能选）。没有转变：有术士等级就加到术士；没有术士等级就用龙族种族职业（classes.2da 第 18 列）施法——模块要给那一列术士的 SpellCaster、SpellGainTable、SpellKnownTable、SpellTableColumn、SpellcastingAbil、MemorizesSpells、Arcane、CanCastSpontaneously。第 18 列自己的等级（龙的生命骰）不算施法者等级，表里没有的龙用它施不了法。第一次升术士时第 18 列已学的法术搬到术士；长龙生命骰到新年龄那一级当场补已知法术（C# `ForkExtraCasterLevels`） |
 | `fork_subtlemagic` | Feat Base | 狡诈魔法：有该专长的生物施的法术，预言要过 1d20＋施法者等级 对 Base（空＝15）＋那个法术的施法者等级（只在 PnP 读） |
 | `fork_wildempathy` | Feat Class Bonus（选填 Ability） | 野性共鸣：Class 的职业等级算进野性共鸣等级（Feat 空＝都算，填了要有该专长），Bonus 加到检定（只在 PnP 读）。需求 393（E70）选填 Ability（0 力量 … 5 魅力，空＝魅力）：适用的行改用这个属性的调整值代替魅力，多行取最好的 |
 | `fork_skillsub` | Feat Skill UseSkill Mode Class Div | 技能检定可以拿别的东西代替自己的（需求 393，E27；只 PnP）：有 Feat 的生物，Skill（skills.2da 行，空＝所有技能）的检定——Mode＝Skill：改用 UseSkill 的调整值；Mode＝Level：技能等级改算 Class 的职业等级（空＝总等级）÷ Div（空＝1）。只会帮忙：取原本与代替两者较好的，多行取最好的。接在 `SkillSystem.Check`。可没有这张表 |

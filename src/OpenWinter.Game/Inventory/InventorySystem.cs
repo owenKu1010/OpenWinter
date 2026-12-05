@@ -853,7 +853,7 @@ public sealed partial class InventorySystem : IWorldSystem
         if (slot >= 0 && !item.HiddenWhenEquipped)
         {
             var v = ItemFactory.Visual(EquipSlot.Bit(slot), item);
-            visual = new { slot = v.Slot, baseItem = v.BaseItem, modelParts = v.ModelParts, colors = v.Colors, armorParts = v.ArmorParts };
+            visual = new { slot = v.Slot, baseItem = v.BaseItem, modelParts = v.ModelParts, colors = v.Colors, armorParts = v.ArmorParts, visualEffects = v.VisualEffects };
         }
         _world.Output.Notify("creature-equipment", c, new { item = item.Id, slot, visual });
     }
