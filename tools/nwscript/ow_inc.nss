@@ -5466,6 +5466,27 @@ int OW_Stampede(object oCreature, object oFrom = OBJECT_INVALID)
     return NWNXPopInt();
 }
 
+// 接口 424. Sets oCreature on fire for nRounds rounds (1d6 fire damage a round; water puts it out), lit by oSource (may be OBJECT_INVALID).
+// Returns 1 burning, 0 cannot burn (dead, swimming, 0 rounds), -5 classic rules.
+int OW_Ignite(object oCreature, int nRounds, object oSource = OBJECT_INVALID)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nRounds);
+    NWNXPushObject(oSource);
+    NWNXCall("NWNX_OpenWinter", "Ignite");
+    return NWNXPopInt();
+}
+
+// 接口 424. Puts oCreature's fire out; bSpendMove = TRUE makes it spend a move action for it. Returns 1 put out, 2 was not burning,
+// -1 no move action left, 0 not a creature, -5 classic rules.
+int OW_Extinguish(object oCreature, int bSpendMove = FALSE)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(bSpendMove);
+    NWNXCall("NWNX_OpenWinter", "Extinguish");
+    return NWNXPopInt();
+}
+
 // 接口 409. oCreature crushes ("crush") or sweeps its tail ("sweep"), if fork_bigattack.2da gives it that: every enemy within
 // the reach (and, for the sweep, the half circle behind it) and small enough makes a Reflex save, DC 10 + half its Hit Dice +
 // its Strength modifier, or takes the dice of its size as bludgeoning damage (the row says: half on a save, thrown down on a
