@@ -62,6 +62,7 @@ public static class ForkNondetection
     public static bool StopsSpell(World w, GameObject target, GameObject? caster, int school, int casterLevel)
     {
         if (school != Spells.SpellTable.SchoolDivination) return false;
+        if (ForkDivinationWard.IsWarded(w, target) && (caster is AreaOfEffect cloud ? w.Get(cloud.Creator) : caster) != target) return true;   // request 432
         int dc = target is Creature c ? Difficulty(w, c) : Difficulty(target);
         if (dc == 0) return false;
         var by = caster is AreaOfEffect aoe ? w.Get(aoe.Creator) : caster;
@@ -77,6 +78,7 @@ public static class ForkNondetection
     /// </summary>
     public static bool Sees(World w, GameObject observer, Creature target, int effectType)
     {
+        if (observer != target && ForkDivinationWard.Own(w, target)) return false;     // request 432
         int dc = -1;
         foreach (var e in observer.Effects)
         {

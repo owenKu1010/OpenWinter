@@ -15,7 +15,7 @@ public static partial class OpenWinterPlugin
 {
     /// <summary>Raised by one whenever docs/FORK_API.md gains something scripts may rely on; never lowered. 12 is the homes (HasHome, ClaimHome, EnterHome, SaveHome, LeaveHome,
     /// GiveFurniture) and the template rows they were given.</summary>
-    public const int ApiLevel = 32;
+    public const int ApiLevel = 33;
 
     /// <summary>ApiLevel (pops the level, at least 1).</summary>
     [NwnxFunc("OpenWinter", "ApiLevel")]

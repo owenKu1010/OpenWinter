@@ -19,8 +19,10 @@
 
 | ApiLevel | 内容 |
 |---|---|
+| 33 | 需求 434（多带队友，PnP 子规则 PartyLeadership，预设关）：生物整数 `OW_FOLLOWER`，模块整数 `OW_PARTY_LEADERSHIP_MAX`。ApiLevel 32 是别的线的 |
 | 32 | 需求 433（只 PnP）：`fork_ageless` 加 Race、Feat 两栏与模式位 8（年龄身体减值永远算 0）。 |
 | 31 | 需求 432 第 6 项（区域内转死灵，只 PnP）：圈整数 `OW_ZONE_TURN`；函数 `ZoneMark`。ApiLevel 29、30 是别的线的 |
+| 30 | 需求 432（法术核对 2、3、4 项）：函数 `DivinationWard`、`DivinationWarded`（防占卜：Mind Blank、Sequester、Private Sanctum）、`StripItemMagic`（梅尔法师的失效术去掉物品魔法）；变量 `OW_DIVWARD`；ow_inc 的 `OW_AreaOfEffectRadius`（任意半径的区域效果，用现成的自订大小；复仇风暴 360 尺）。29 是别的线的 |
 | 29 | 需求 432 第 1、5 项（只 PnP）：召唤生物接触挡（函数 `CanTouch`、生物变量 `OW_CONJURED`；魔法圈、圣域用现成的圈）与复活代价（函数 `LoseLevel`、`DeadSince`、`SpellLoss`）。 |
 | 28 | 需求 430（创世术「原地」版）：区域里的圈 zone：函数 `ZoneCreate`、`ZoneRemove`、`ZoneRadius`、`ZoneGrowth`、`ZoneGrowthExtend`、`ZoneOpen`、`ZoneOf`、`ZoneAt`、`ZoneFind`、`ZoneInfo`、`ZoneSetInt`、`ZoneSetFloat`、`ZoneSetString`、`ZoneGetInt`、`ZoneGetFloat`、`ZoneGetString`；圈的边界是行走网格上的一圈墙；圈变量被现有的 `OW_NO_AIR`、`OW_COLD`、`OW_HEAT`、`OW_DIFFICULT`、`OW_TERRAIN` 等规则读到；`OW_ZONES`、`OW_ZONE_WATER` 与圈的雾、天空、天气、音乐变量；通知 `zones`（25–27 由别的线占用） |
 | 27 | 需求 424 补（水元素漩涡，只 PnP）：生物变量 `OW_VORTEX`（能变漩涡）及引擎写的状态；函数 `Vortex`、`VortexRelease`、`VortexHolder`。ApiLevel 23–26 是别的线的 |
@@ -413,6 +415,9 @@
 | `OpenWinter.NextSpellDamage` | 生物、数值（0＝清掉）、轮数（0＝用掉为止） | 无。它下一个造成伤害的法术，对每个目标多这么多伤害（见“下个法术加伤”） |
 | `OpenWinter.DetectAlignment` | 看的人、目标、轴（0 守序／混乱，1 善良／邪恶） | 侦测阵营看到的 ALIGNMENT_*（面具等，见“侦测看到的阵营与狡诈魔法”）；不是生物＝−1 |
 | `OpenWinter.CanDivine` | 预言的施法者、目标、施法者等级（0＝他正施的法术）、法术的施法者（无效对象＝看目标本身） | 1 预言有效，0 被挡 |
+| `OpenWinter.DivinationWard` | 物件（生物、物品、门、置放物或区域）、秒数（大于 0 那么久，小于 0 直到收回，0 收回） | 防占卜（需求 432，只 PnP；PHB 防心灵术、隔绝术、私人圣所）：被防的东西身上有那一类（预言系）法术一律失败，不掷施法者等级检定（防侦测要掷）；预言的有效与否问 CanDivine 也回 0；侦测隐形、真视不显示被防的生物。站在被防区域里的东西同样算被防；它自己施的预言不受影响。1 成功，0 没有这个物件，−5 经典规则。ow_inc 的 `OW_SetDivinationWard` |
+| `OpenWinter.DivinationWarded` | 物件 | 1＝被防（它自己有防，或所在区域有防），0＝没有。经典规则回 0。ow_inc 的 `OW_IsDivinationWarded` |
+| `OpenWinter.StripItemMagic` | 物品 | 梅尔法师的失效术（需求 432，两套规则）：永久去掉物品上所有物品属性（临时的也去），基础物品与外观留着，成了普通物品；回传去掉了几个。豁免、神器例外、反魔法区由法术脚本自己处理。ow_inc 的 `OW_StripItemMagic` |
 | `OpenWinter.WildEmpathy` | 用的人、目标、是否赶时间（TRUE＝整轮动作，−10） | 3.5 野性共鸣：成功后目标的态度（1 敌对～5 乐于帮忙）；0 不能对它用（或经典规则），−1 今天已对它试过（见“野性共鸣与跟动植物说话”） |
 | `OpenWinter.NatureTalk` | 说话的人、动物或植物、问题（1 附近的生物，2 危险，3 水，4 陷阱） | 它的回答（简体中文）；不能说话＝空字串 |
 | `OpenWinter.StartSong` | 歌者、歌（fork_song 列） | 1 开始；0 没这首歌；−1 没有次数；−2 不会唱（专长、歌唱等级、表演级数）；−3 被沉默；−4 耳聋失败（次数已花）；−5 已在唱（见“吟唱”） |
@@ -764,6 +769,9 @@ vfx_persistent.2da 的区域效果大小形状固定；PHB 3.5 各法术的“�
 - 画面仍是该列原本的视觉效果（客户端把方格区域画成盖住它的圆）。
 - 经典规则：照旧用表上的固定区域。旧引擎或尺寸为 0：效果原样传回。
 
+- 需求 432 项 4（任意半径的区域，复仇风暴 360 尺＝109.728 米的云）：ow_inc 的 OW_AreaOfEffectRadius(效果, 半径米)＝圆形的自订大小，没有半径上限。云下挡远程武器攻击：区域物件造出来后在它上面设整数 OW_WIND_ZONE 为 −1（接口 327 已有），攻击线穿过这个区域的远程武器攻击就失手。
+
+
 ### 隐藏的区域效果（HideAreaOfEffect）
 
 PHB 3.5 尖石术之类：地面看不出来，要搜索才发现。脚本先把 EffectAreaOfEffect 交给 OW_HideAreaOfEffect(效果, 难度) 再施加（可以跟 OW_ShapeAreaOfEffect 一起用，先后都行）：
@@ -906,6 +914,7 @@ PHB 3.5 p.52–53 魔宠特殊能力，《荒野族裔》p.108 奥术大祭司�
 - 变动金额（需求 331）：fork_spellcomp 可加 Per PerGold PerXP MinXP 四栏。Per＝1：每个目标生物的生命骰（总等级）加 PerGold 金币、PerXP 经验；Per＝2：每个“单位”加，单位是施法者整数 OW_COMP_UNITS（脚本或对话在施法前设，例如圣居驻留法术的环级、操纵死尸的生命骰、星界投射多带的人数；付完就清掉）。Gold、XP 栏仍是固定部分。MinXP：有经验成本时至少这么多（拟象 1000）。C# `ForkPreCast.Cost(w, spell, class, caster, target)`、`SpellTable.ComponentScale`。
 - 法器（需求 331）：fork_spellcomp 的 Focus 栏＝物品 tag 或蓝图名；付成分的施法者背包或身上要有，不消耗；没有＝不施放、法术位留着（原因 "focus"）。C# `ForkPreCast.HasFocus`、`SpellTable.ComponentFocus`。
 - 施法材料包（需求 331）：PnP 子规则 `PnpRule.ComponentPouch`（第 56 位＝OW_PNP_OFF2 第 24 位），**预设关、位设起来才算开**（跟其他子规则相反，旧存档与没听过的模块都是关）。开着时，付成分的施法者施放 fork_spellcomp M＝1（未标价的材料或法器）的法术，要带 tag OW_COMPONENT_POUCH 的物品（施法材料包，原书 5 金币）；DF＝1＝另需神术法器，神术施法者（classes.2da Arcane＝0）要带 tag OW_HOLY_SYMBOL 的物品（圣徽）；DF＝2＝“M/DF”，神术施法者用圣徽代替材料包。没有＝不施放、法术位留着（原因 "pouch"）。有标价的材料照上面扣钱，不用材料包。选项页 PnP 子规则里有这一项。C# `ForkPreCast.HasPouch`、`SpellTable.ComponentPouch`、`World.PnpOptIn`。
+- 多带队友（需求 434）：PnP 子规则 PartyLeadership（第 60 位＝OW_PNP_OFF2 第 28 位），**预设关、位设起来才算开**（与 ComponentPouch 同样做法）。开着时，有领导力专长（feat.2da LABEL Leadership）的玩家的 AddHenchman 不看模块的队友数，改照 DMG 领导力表：领导力分数＝人物等级＋魅力调整值（25 封顶）；1 名部属（等级不超过表上等级）加追隨者（等级 1–5 各按表上名额）；加入时先试当部属，不行再当追隨者，两者都没位子就不能加入；总数不超过模块整数的上限。已在队里的不会被赶走。追隨者不升级（LevelUpHenchman 回 0）。没有专长的玩家照模块原本的上限。
 - 神术法器分种类与施法免材（G10）：神术法器有三种，圣徽（tag OW_HOLY_SYMBOL，牧师、圣武士）、邪徽（OW_UNHOLY_SYMBOL，阵营为邪恶的牧师、圣武士）、冬青与槲寄生（OW_NATURE_FOCUS，德鲁伊、游侠）；classes.2da 栏 `ForkFocus`（HOLY／UNHOLY／NATURE）可指定某职业用哪种。DF 的检查与材料包发放都按这个种类走；发放记在 OW_POUCH_GIVEN（第 2 位圣徽、第 3 位邪徽、第 4 位冬青槲寄生，对应值 2／4／8）。专长“施法免材”（28460，`ForkPreCast.FeatEschewMaterials`）：材料金额低于 1 金币的法术免带材料包；法器、神术法器、经验成分、1 金币以上的材料不受影响（C# `ForkPreCast.Eschews`）。替换系统 `COMPONENTS`（`ForkSystems.Components`）：默认新版；选 PRC8 版时引擎不查金额、经验、法器、材料包（PRC8 自己的材料成分由模块变量 PRC_MATERIAL_COMPONENTS 管，默认关）。`ForkFocus.Buy(生物, Label)` 付钱换一件法器（脚本或购买界面用）。
 - 开始施法前的成分检查（G10，需求 355 由 G10 自己做）：玩家在法术开始前（还没播施法动作）就被告知缺什么：金币、经验、法器、材料包、神术法器，每项一句消息；缺的是 fork_focus 里有的法器时同时弹出“法器”购买小窗（`ForkFocusShop`，点“购买”＝`ForkFocus.Buy`）。类法术能力与灵能（法术位种类为能力）开始前不查、施法时也不收金币、法器、材料包，只扣经验成分（`Check`／`Pay` 的 `sla` 参数）。C# `ForkPreCast.Missing(w, 施法者, 法术, 职业, 目标)` 回消息清单，空＝不缺（选 PRC8 版成分系统、经典规则、怪物与 NPC 都回空）；施法结束时的 `Check` 仍保留当保险。法术说明（建角与法术书的 chargen-describe）末尾多一行“成分：…”（`ForkPreCast.ComponentLine`，PnP 且新成分系统开着才有）。
 - 材料包与圣徽的发放（需求 333）：子规则 ComponentPouch 开着时，引擎每 3 秒看一次在区域里、活着、要付成分的生物（玩家、玩家操纵的、玩家随从）：有施法职业（classes.2da SpellCaster）没材料包就给一份，有神术施法职业（Arcane＝0）没圣徽就给一份；新角色进入世界、旧存档开着子规则游玩都一样。已经有的不重复给；给过（或本来就有）记在生物整数 OW_POUCH_GIVEN，丢掉不再补。子规则关着完全不给。物品由引擎自己造（杂项小物品，材料包 5 金、圣徽 1 金，名称简中）；模块或 hak 有蓝图 `ow_comppouch`／`ow_holysymbol` 的话改用蓝图（tag 照样改成 OW_COMPONENT_POUCH／OW_HOLY_SYMBOL）。商店要卖：用这两个蓝图名放进商店，或脚本 CreateItemOnObject 后改 tag。C# `ForkComponentPouch.Give`、`Make`；`InventorySystem.CreateOn(Item, …)` 可放程序造的物品。
@@ -1855,6 +1864,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_CREATURE_TYPE` | 生物：非 0＝它的生物类型改成这个 `racialtypes` 行（16 元素、24 亡灵…；不能是 0）。职业／专长给的用 `fork_creaturetype`。两种规则都认 |
 | `OW_PACT` `OW_PACT_` | 引擎自己用：`fork_race_pact` 的惩罚记成标签 `OW_PACT_<行>` 的超自然临时效果（到期自动收回，脚本可按标签移除来提前解除）；生物区域变量 `OW_PACT`＝受过罚的记号。PnP |
 | `OW_NONDETECT` `OW_NONDETECT_SELF` | 生物、物品、门或置放物（物品见接口 309、门与置放物见接口 325，两套规则；对它施放的预言系法术与 OW_CanDivine 认）：身上防侦测的施法者等级；`OW_NONDETECT_SELF` 非 0＝自己施的（难度 15＋等级，否则 11＋等级）。专长给的用 `fork_nondetect`。PnP |
+| `OW_DIVWARD` | 任何物件（需求 432，只 PnP，`ForkDivinationWard`；SetDivinationWard 写）：浮点数，防占卜到哪个游戏时间为止，−1＝一直有；不要自己写，用函数。区域上有它，站在里面的东西都算被防 |
 | `OW_RACE_OVERLAY` | 生物：盖在身上的种族，值＝`racialtypes` 行号＋1，0＝没有；由 `OpenWinter.RaceOverlay` 写，脚本只读。盖上时：本族的种族专长拿掉、换上那一行的；那一行的属性调整加在本族的上面；天赋职业、亲族（`IsRace`、针对种族的效果）两边都算；每级额外技能点改照那一行；那一行的自动语言加进会的语言（原本会的不拿掉，例：龙语）；亚种保留本族的、再加那一行的（例：龙血）；种族领域（`fork_race_domain`）两边都认，选的领域合本族或那一行任一边即可；其余种族特性栏一律改读那一行，那一行没写就等于没有：没有头、天生武器（`fork_natural` 的 Race 列）、稳固（`fork_stable` 的 Race 列）、黑暗视觉、昏暗视觉、盲视、带光倍数、闭气、离水窒息、水分依赖、渴、寒热豁免、高原适应、遗言、看见以太、种族法术与豁免（fork_magic）、种族本职技能、矮人穿甲不减速、每日次数。照本族不变（《龙族种族》p.10）：体型与触及、正常专长节奏、外观、行走／游泳／攀爬速度、类型、种族生命骰与等级调整。进存档，换模组也带着。种族外皮脚本自己用 `CreatureInfo` 的 RaceOverlay 判断该给哪一族的效果。PnP |
 | `OW_TEMPLATES` | 生物（字符串）：身上的引擎模板，Label 以 `;` 隔开（需求 332）；由 `OpenWinter.ApplyTemplate`／`RemoveTemplate` 写，脚本只读（`OW_GetTemplates`）。进存档 |
 | `OW_TEMPLATE_` | 效果标签前缀：`OW_TEMPLATE_`＋模板 Label 大写＝模板给的效果（超自然、永久）；引擎每 3 秒补回少掉的（死亡复活、驱散后），模板拿掉时一起拿掉 |
@@ -2460,6 +2470,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_PRECAST_PAYS` | 生物：1＝这个生物一定付成分，-1＝一定不付（压过 OW_PRECAST_PAYERS；需求 331） |
 | `OW_COMP_UNITS` | 生物：fork_spellcomp Per＝2 的法术算几个单位，施法前由脚本设，付完清掉（需求 331） |
 | `OW_UNHOLY_SYMBOL`、`OW_NATURE_FOCUS` | 物品 tag：邪徽（邪恶的牧师、圣武士要带）、冬青与槲寄生（德鲁伊、游侠要带）；神术法器按职业分种类，见“施法前检查”（G10，`ForkFocus`） |
+| `OW_FOLLOWER` `OW_PARTY_LEADERSHIP_MAX` `OW_LEADERSHIP` | 需求 434（PnP 子规则 PartyLeadership 开着）：`OW_FOLLOWER` 生物整数，1＝这个 Henchman 是追随者（引擎在 AddHenchman 时写；没有这个标记的一律当部属，旧存档不动），追隨者不升級；`OW_PARTY_LEADERSHIP_MAX` 模块整数，有领导力专长的玩家同时带的 Henchman 总数上限（含部属），没设＝6；`OW_LEADERSHIP` 生物整数，1＝当作有领导力专长（给没有这个专长行的内容用） |
 | `OW_COMPONENT_POUCH` | 物品 tag：施法材料包（PnP 子规则 ComponentPouch 开着时，付成分的施法者施放 fork_spellcomp M＝1 的法术要带；需求 331） |
 | `OW_HOLY_SYMBOL` | 物品 tag：圣徽（同上，神术施法者施放 DF 不为 0 的法术要带；需求 331） |
 | `OW_POUCH_GIVEN` | 生物：引擎已发过施法材料包（第 1 位）、圣徽（第 2 位），丢掉不再补（需求 333，`ForkComponentPouch`） |
