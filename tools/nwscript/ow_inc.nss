@@ -1769,6 +1769,36 @@ int OW_CanDivine(object oDiviner, object oTarget, int nCasterLevel = 0, object o
     return NWNXPopInt();
 }
 
+// 接口 432 item 2: wards oObject (creature, item, door, placeable, or an area: everything standing in it is warded too) against
+// divination for nSeconds (below 0: for good, 0: takes the ward off). A Divination spell cast at a warded thing fails outright
+// (Mind Blank, Sequester, Private Sanctum), OW_CanDivine says 0, See Invisibility and True Seeing do not show a warded creature.
+// Its own divinations still work. Returns 1 done, 0 no such object, -5 classic rules (tabletop rules only).
+int OW_SetDivinationWard(object oObject, int nSeconds = -1)
+{
+    NWNXPushObject(oObject);
+    NWNXPushInt(nSeconds);
+    NWNXCall("NWNX_OpenWinter", "DivinationWard");
+    return NWNXPopInt();
+}
+
+// 1 when oObject is warded against divination: its own ward, or that of the area it stands in (tabletop rules only).
+int OW_IsDivinationWarded(object oObject)
+{
+    NWNXPushObject(oObject);
+    NWNXCall("NWNX_OpenWinter", "DivinationWarded");
+    return NWNXPopInt();
+}
+
+// 接口 432 item 3 (Mordenkainen's Disjunction): takes every item property off oItem for good (the temporary ones too); the base item and
+// its look stay, so it is a mundane item now. Returns how many were taken off. The spell script rolls the Will save, the artifact exception
+// and the Antimagic area itself. Both rule sets.
+int OW_StripItemMagic(object oItem)
+{
+    NWNXPushObject(oItem);
+    NWNXCall("NWNX_OpenWinter", "StripItemMagic");
+    return NWNXPopInt();
+}
+
 // Wild empathy (tabletop rules): d20 + druid/ranger/fork_wildempathy levels + Charisma on the attitude table, for an
 // animal (a beast or magical beast of Intelligence 1-2 at -4). bRushed: a full-round action at -10 instead of a minute.
 // Returns the new attitude (1 hostile, 2 unfriendly, 3 indifferent, 4 friendly, 5 helpful; also kept in the target's
@@ -2009,6 +2039,15 @@ effect OW_ShapeAreaOfEffect(effect eAoE, int nShape, float fSize, float fWidth =
     NWNXCall("NWNX_OpenWinter", "ShapeAreaOfEffect");
     if (NWNXPopInt() != OW_YES) return eAoE;
     return NWNXPopEffect();
+}
+
+// 接口 432 item 4: a circular EffectAreaOfEffect of any radius (OW_ShapeAreaOfEffect with the circle): Storm of Vengeance's cloud is
+// 360 ft. = 109.728 m. Metres. To stop ranged weapon attacks across it (the storm: no ranged attacks under it), set the int
+// OW_WIND_ZONE to -1 on the area of effect object once it exists (GetAreaOfEffectObject... the object the effect made): a shot
+// whose line crosses it misses (接口 327). Not in the classic rules, nor on an old engine: eAoE comes back as it was.
+effect OW_AreaOfEffectRadius(effect eAoE, float fRadiusMeters)
+{
+    return OW_ShapeAreaOfEffect(eAoE, 1, fRadiusMeters);
 }
 
 // ---------------------------------------------------------------- hidden areas of effect (ApiLevel 8)
