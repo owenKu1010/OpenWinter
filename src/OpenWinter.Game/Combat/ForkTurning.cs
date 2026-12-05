@@ -128,6 +128,17 @@ public sealed class ForkTurning : IWorldSystem
 
     static bool Glory(World w, Creature c) => CreatureRules.HasFeat(w, c, FeatGloryPower, ignoreUses: true) || CreatureRules.HasFeat(w, c, FeatGloryBonus, ignoreUses: true);
 
+    /// <summary>Zone integer (request 432, <c>ZoneSetInt</c>): the modifier to turning undead inside the zone (Hallow +4, Desecrate −4); a rebuking or commanding check gets the opposite. Tabletop rules only.</summary>
+    public const string ZoneTurnLocal = "OW_ZONE_TURN";
+
+    /// <summary>The turning modifier of the zones the turner stands in (the highest positive plus the lowest negative).</summary>
+    public static int ZoneModifier(World w, Creature c)
+    {
+        int high = 0, low = 0;
+        if (c.Area != null && ForkRaceGaps.Tabletop(w)) WorldObjects.AreaZones.Mark(c.Area, c.Position, ZoneTurnLocal, ref high, ref low);
+        return high + low;
+    }
+
     /// <summary>What the check adds to d20 + Charisma, apart from hallow (which depends on turning or rebuking).</summary>
     public static int CheckBonus(World w, Creature c)
     {
@@ -251,7 +262,7 @@ public sealed class ForkTurning : IWorldSystem
             return;
         }
         int level = Level(w, c), cha = Charisma(w, c);
-        int hallow = c.Locals.Ints.GetValueOrDefault(HallowLocal) != 0 ? rebukes ? -4 : 4 : 0;
+        int hallow = (c.Locals.Ints.GetValueOrDefault(HallowLocal) != 0 ? rebukes ? -4 : 4 : 0) + (rebukes ? -ZoneModifier(w, c) : ZoneModifier(w, c));
         int check = D(20) + cha + CheckBonus(w, c) + hallow;
         int max = MaxHitDice(level, check);
         int budget = D(6) + D(6) + level + cha + c.Locals.Ints.GetValueOrDefault(BonusLocal) + (Glory(w, c) ? D(6) : 0);

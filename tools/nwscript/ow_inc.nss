@@ -5553,6 +5553,16 @@ object OW_VortexHolder(object oCreature)
     return NWNXPopObject();
 }
 
+// 接口 432. The sum of the highest positive and the lowest negative value of the zone variable sName among the zones oObject stands in
+// (0 when none): sName "OW_ZONE_TURN" is the turning modifier (Hallow +4, Desecrate -4), "OW_ZONE_NO_UNDEAD" = 1 forbids creating undead.
+int OW_ZoneMark(object oObject, string sName)
+{
+    NWNXPushObject(oObject);
+    NWNXPushString(sName);
+    NWNXCall("NWNX_OpenWinter", "ZoneMark");
+    return NWNXPopInt();
+}
+
 // 接口 409. oCreature crushes ("crush") or sweeps its tail ("sweep"), if fork_bigattack.2da gives it that: every enemy within
 // the reach (and, for the sweep, the half circle behind it) and small enough makes a Reflex save, DC 10 + half its Hit Dice +
 // its Strength modifier, or takes the dice of its size as bludgeoning damage (the row says: half on a save, thrown down on a

@@ -19,6 +19,7 @@
 
 | ApiLevel | 内容 |
 |---|---|
+| 31 | 需求 432 第 6 项（区域内转死灵，只 PnP）：圈整数 `OW_ZONE_TURN`；函数 `ZoneMark`。ApiLevel 29、30 是别的线的 |
 | 28 | 需求 430（创世术「原地」版）：区域里的圈 zone：函数 `ZoneCreate`、`ZoneRemove`、`ZoneRadius`、`ZoneGrowth`、`ZoneGrowthExtend`、`ZoneOpen`、`ZoneOf`、`ZoneAt`、`ZoneFind`、`ZoneInfo`、`ZoneSetInt`、`ZoneSetFloat`、`ZoneSetString`、`ZoneGetInt`、`ZoneGetFloat`、`ZoneGetString`；圈的边界是行走网格上的一圈墙；圈变量被现有的 `OW_NO_AIR`、`OW_COLD`、`OW_HEAT`、`OW_DIFFICULT`、`OW_TERRAIN` 等规则读到；`OW_ZONES`、`OW_ZONE_WATER` 与圈的雾、天空、天气、音乐变量；通知 `zones`（25–27 由别的线占用） |
 | 27 | 需求 424 补（水元素漩涡，只 PnP）：生物变量 `OW_VORTEX`（能变漩涡）及引擎写的状态；函数 `Vortex`、`VortexRelease`、`VortexHolder`。ApiLevel 23–26 是别的线的 |
 | 26 | 需求 424 补（元素生物）：函数 `Whirlwind`（风元素的旋风）；生物变量 `OW_WHIRLWIND`、`OW_WHIRL_ON`、`OW_WHIRL_READY`、`OW_WHIRL_DC`；`OW_DOUSE` 命中时也对带火焰描述的法术做解除魔法 |
@@ -110,6 +111,7 @@
 | `OpenWinter.ZoneFind` | 区域、标签（空＝任一）、第几个（0 起） | 圈编号；0 没有。包装 `OW_ZoneFind` |
 | `OpenWinter.ZoneInfo` | 区域、圈编号、什么（`radius`、`x`、`y`、`cap`、`rate`、`open`、`growing`、`count`） | 浮点；−1 没有这个圈或这一项，也包括不是区域。`radius` 是现在的半径，`rate` 是现在每天长几米，`count` 是区域有几个圈（圈编号被忽略）。包装 `OW_ZoneInfo` |
 | `OpenWinter.ZoneSetInt` | 区域、圈编号、变量名、值 | 1；0 没有这个圈；2 不是区域。圈自己的本地变量：圈内规则读它，就像读触发区或区域上的同名变量。读得到的有 `OW_NO_AIR`（1 没空气；−1＝在没空气的区域里这个圈有空气）、`OW_COLD`、`OW_HEAT`、`OW_DUST`、`OW_ALTITUDE`、`OW_DRY`、`OW_BARREN`、`OW_DIFFICULT`（1、2；−1 小路）、`OW_SHELTER`、`OW_SHADE`、`OW_UNDERGROWTH`，字符串 `OW_TERRAIN`（凡是规则问「这个地点标了什么」的地方，圈比区域优先，同触发区相加取高）。给 0 或空字符串＝拿掉这个变量。圈变量存在区域本地变量 `ZONE编号:名字`，随存档。包装 `OW_ZoneSetInt` |
+| `OpenWinter.ZoneMark` | 物件、圈整数变量名 | 物件所站的所有圈里，这个整数变量的最大正值加最小负值（没有、不在圈里＝0）；引擎的圈变量规则也是这样合并。给脚本问圈标记用，例如 P 的造死灵脚本问 `OW_ZONE_NO_UNDEAD`（圣化 Hallow 设 1，引擎不读，只给脚本问）。包装 `OW_ZoneMark` |
 | `OpenWinter.ZoneSetFloat` | 区域、圈编号、变量名、值 | 同 `ZoneSetInt`。浮点的圈专用变量 `OW_ZONE_WATER`：圈内水面升高多少尺（负＝降低），引擎在圈的圆上维持一块 `WaterLevel` 水位，圈长大或缩小时跟着重做（半径变化 0.5 米以上才重做）；只在 PnP 环境规则下作用。包装 `OW_ZoneSetFloat` |
 | `OpenWinter.ZoneSetString` | 区域、圈编号、变量名、值 | 同 `ZoneSetInt`，字符串，例如 `OW_TERRAIN`。包装 `OW_ZoneSetString` |
 | `OpenWinter.ZoneGetInt` | 区域、圈编号、变量名 | 值，没有＝0。包装 `OW_ZoneGetInt` |
@@ -2205,6 +2207,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_NO_AIR` | 区域：非 0＝没有空气。里面要呼吸的活物先憋气（体质×2 轮，`racialtypes.2da` `ForkPnpBreath` 可改倍数），之后每轮体质检定 DC 10、每轮 +1，失败依次 0 生命、−1、死亡；能在水下呼吸也没用 |
 | `OW_BOUNDS_X` `OW_BOUNDS_Y` `OW_BOUNDS_R` | 区域（浮点）：圆形可走界线的圆心与半径（米），`AreaBounds` 写；脚本直接改也行，半秒内生效 |
 | `OW_ZONES` `OW_ZONE_NEXT` | 区域：圈（需求 430，`ZoneCreate`）。`OW_ZONES` 字符串，用 `;` 隔开，每个圈 `编号,x,y,半径,开,标签,起始半径,起始游戏小时,每天长,长到,到顶后每天长`（米；开＝1 表示边界打开；标签里的 `,` `;` `%` 转义成 `%2C` `%3B` `%25`；起始半径 >0 才在长大）；`OW_ZONE_NEXT` 整数，下一个圈编号用到哪（编号不重用）。引擎写，不要直接改；读不懂的条目当作没有 |
+| `OW_ZONE_TURN` `OW_ZONE_NO_UNDEAD` | 圈整数（用 `ZoneSetInt`，需求 432 第 6 项，只 PnP）：`OW_ZONE_TURN`＝站在圈里的转死灵者的检定修正（圣化 Hallow ＋4、亵渎 Desecrate −4，多圈取最大正值加最小负值）；转死灵与命令死灵（驱散检定里算的「斥退」方向）取相反数；与原有的 `HallowTurn` 生物变量相加。`OW_ZONE_NO_UNDEAD`＝1：引擎不读，只给 P 的造死灵脚本用 `ZoneMark` 问「不死不能在此转化」 |
 | `OW_ZONE_WATER` | 圈（浮点，用 `ZoneSetFloat`）：圈内水面升高多少尺，负＝降低。引擎把它做成圈那个圆上的一块 `WaterLevel`，圈长大时重做 |
 | `OW_ZONE_SUN_FOG` `OW_ZONE_MOON_FOG` `OW_ZONE_SKYBOX` `OW_ZONE_WEATHER` `OW_ZONE_MUSIC_DAY` `OW_ZONE_MUSIC_NIGHT` `OW_ZONE_MUSIC_BATTLE`、字符串 `OW_ZONE_EDGE`（"void"＝客户端画虚空墙，其他或没设＝雾墙） | 圈（整数，用 `ZoneSetInt`；设了才算）：只在圈里生效的雾量（0–255）、天空盒（skyboxes.2da 行）、天气（0 晴 1 雨 2 雪）、背景音乐（ambientmusic.2da 行）。玩家走进圈时引擎单发他一人 `area-fog`、`area-skybox`、`weather`、`area-audio`（同 `NWNX_Player` 的 `UpdateFogAmount` 等），走出（或圈被拿走）时再单发区域本来的值。整个场景就用现有的区域接口（`SetFogAmount`、`SetSkyBox`、`SetWeather`、`MusicBackgroundChangeDay` 等），不必用圈。区域自己后来又改了这些时，圈里的人要走出再走进才换回圈的值 |
 | `OW_GROW_R0` `OW_GROW_RATE` `OW_GROW_CAP` `OW_GROW_SLOW` `OW_GROW_H0` `OW_GROW_EDGE` | 区域：随日历长大的可走界线（需求 167，`AreaGrowth`、`OW_AreaGrowth`）。R0（浮点）＝上次定下的半径（米），RATE＝每天长几米，CAP＝长到多大为止，SLOW＝到顶之后每天长几米，H0（整数）＝从哪一游戏小时起算，EDGE（整数）＝1 表示已长到区域最近的一边。由 `AreaGrowth` 写，每 5 秒与读档时按日历算出半径写进 `OW_BOUNDS_R`；不要直接改，用 `OW_AreaGrowth`／`OW_AreaGrowthExtend` |
