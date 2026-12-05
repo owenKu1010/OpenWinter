@@ -6720,3 +6720,41 @@ Epic	史诗
  (spell{0})	（法术{0}）
 , {0} rounds left	，剩 {0} 轮
 , {0} min left	，剩 {0} 分钟
+Not allowed for this character	这个角色不能选
+Leadership companions	统御：多带队友
+On: a player with the Leadership feat may bring one cohort and followers, as many and of the level the book's Leadership table gives for character level plus Charisma modifier (at most six in all unless the module says otherwise). Followers fight but gain no experience. Off: the module's own limit on companions.	开：拥有统御专长的玩家可以带一名部属和若干追随者，人数与等级照原书统御表（按人物等级加魅力调整；模块没另外规定时最多共六人）。追随者会参战，但不获得经验。关：照模块自己的队友上限。
+Shorter kobold rite fast	缩短狗头人仪式斋戒
+On: the fast of a kobold's Dragon Rite or Greater Dragon Rite takes one game hour instead of nine days (three in great heat). The 24-hour trance is unchanged. Off: the book's length.	开：狗头人龙行仪式与高等龙行仪式的斋戒只要 1 游戏小时，不用 9 天（酷热下 3 天）；24 小时入定不变。关：照原书时长。
+Dragon rite	龙行仪式
+Dragon Rite	龙行仪式
+Greater Dragon Rite	高等龙行仪式
+Only a kobold can undergo the dragon rite.	只有狗头人能进行龙行仪式。
+The dragon rite is a table-top rule; it is not part of the classic rules.	龙行仪式是纸上规则，经典规则里没有。
+Dragon Rite: {0}	龙行仪式：{0}
+Greater Dragon Rite: {0}	高等龙行仪式：{0}
+done	已完成
+not yet	尚未
+fasting	斋戒
+trance	入定
+Dragon Rite under way: {0}	龙行仪式进行中：{0}
+Greater Dragon Rite under way: {0}	高等龙行仪式进行中：{0}
+{0} of {1} game hours	已过 {0} / {1} 游戏小时
+Fighting ends the whole rite. Do not eat or rest in a way that breaks the fast.	战斗会取消整个仪式；斋戒期间不要破斋。
+Stay in this place and do not fight; moving away or leaving the area ends the rite.	入定期间留在原地、不要战斗；离开此地或离开区域会取消仪式。
+Abandon the rite	放弃仪式
+The fast is shortened to one game hour (house option).	斋戒已缩短为 1 游戏小时（选项）。
+The fast takes {0} game hours, then a trance of {1} game hours.	斋戒需 {0} 游戏小时，之后入定 {1} 游戏小时。
+Gem to offer	献上的宝石
+Spell the rite grants	仪式赐予的法术
+Begin the Dragon Rite	开始龙行仪式
+Begin the Greater Dragon Rite	开始高等龙行仪式
+Table-top rules are on	已启用纸上规则
+You are a kobold	你是狗头人
+Not done before	尚未做过
+A gem of enough value in your pack	背包里有价值足够的宝石
+A first-level sorcerer spell chosen	已选一个 1 级术士法术
+The Dragon Rite is done	已完成龙行仪式
+Enough hit dice	生命骰足够
+A sorcerer level	有术士等级
+The required feat	具备所需专长
+The kobold's Dragon Rite and Greater Dragon Rite (table-top rules).	狗头人的龙行仪式与高等龙行仪式（纸上规则）。

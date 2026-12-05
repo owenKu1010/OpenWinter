@@ -159,6 +159,22 @@ public partial class CharGenWindow : UiTheme.Window
                 break;
             }
             case "chargen-class-prereqs": ShowRequirements(m.Json); break;
+            case "chargen-prc-templates":
+            {
+                // Classic rules: which of PRC8's templates this race, alignment and class may take (request 400).
+                using var doc = JsonDocument.Parse(m.Json);
+                _prcTake.Clear();
+                if (doc.RootElement.TryGetProperty("templates", out var list) && list.ValueKind == JsonValueKind.Array)
+                    foreach (var t in list.EnumerateArray())
+                    {
+                        string label = t.TryGetProperty("label", out var l) && l.ValueKind == JsonValueKind.String ? l.GetString() ?? "" : "";
+                        bool ok = !t.TryGetProperty("canTake", out var c) || c.ValueKind != JsonValueKind.False;
+                        string why = t.TryGetProperty("reason", out var r) && r.ValueKind == JsonValueKind.String ? r.GetString() ?? "" : "";
+                        if (label.Length > 0) _prcTake[label] = (ok, why);
+                    }
+                if (_step == Step.Template) Render();
+                break;
+            }
             case "chargen-plan":
             {
                 using var doc = JsonDocument.Parse(m.Json);
@@ -596,9 +612,23 @@ public partial class CharGenWindow : UiTheme.Window
     /// Templates taken at birth (request 332 point 1): the inherited ones this race may take, what each gives and its
     /// level adjustment. Optional — a character with none is the ordinary one the game has always made.
     /// </summary>
+    /// <summary>Classic rules: what the server said about each PRC template for the race, alignment and class chosen so far (label to can-take and why not).</summary>
+    readonly Dictionary<string, (bool Ok, string Why)> _prcTake = new();
+    string _prcAsked = "";
+
     void RenderTemplate()
     {
         var m = _model!;
+        if (m.Templates.Any(t => t.PrcLabel.Length > 0))
+        {
+            // Ask again only when what the answer depends on has changed.
+            string key = $"{_n.Race}|{_n.LawChaos}|{_n.GoodEvil}|{_n.Level.Class}";
+            if (key != _prcAsked && _n.Race >= 0)
+            {
+                _prcAsked = key;
+                Session.Request("chargen-prc-templates", new { character = _n.ToJson() });
+            }
+        }
         var (scroll, grid) = WizardFrame.CardGrid(1);
         var column = Ui.VBox(8);
         column.SizeFlagsVertical = SizeFlags.ExpandFill;
@@ -614,13 +644,17 @@ public partial class CharGenWindow : UiTheme.Window
             bool fits = t.Races.Length == 0 || t.Races.Any(x => string.Equals(x, race, StringComparison.OrdinalIgnoreCase));
             bool chosen = _n.Templates.Contains(t.Label, StringComparer.OrdinalIgnoreCase);
             bool clashes = !chosen && _n.Templates.Any(p => t.Excludes.Contains(p, StringComparer.OrdinalIgnoreCase));
+            bool refused = !chosen && _prcTake.TryGetValue(t.Label, out var take) && !take.Ok;
+            string refusal = refused ? _prcTake[t.Label].Why : "";
+            if (refused) fits = false;
             var card = SelectCard.Create(t.Name, t.LA > 0 ? UiLanguage.F("Level adjustment +{0}", t.LA) : UiLanguage.T("No level adjustment"), PackIcons.Template(TemplateIconCode(t.PrcLabel.Length > 0 ? t.PrcLabel : t.Label), 80), 40);
             card.Trailing.AddChild(Chip.Create(t.LA > 0 ? $"LA +{t.LA}" : UiLanguage.T("LA 0"), t.LA > 0 ? Palette.AccentBright : Palette.TextSecondary, solid: t.LA > 0));
             card.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             card.CustomMinimumSize = new Vector2(0, 92);
             var chips = Ui.HBox(6);
             chips.MouseFilter = MouseFilterEnum.Ignore;
-            if (!fits) chips.AddChild(Chip.Create(UiLanguage.T("Not for this race"), Palette.Danger));
+            if (refused) chips.AddChild(Chip.Create(refusal.Length > 0 ? refusal : UiLanguage.T("Not allowed for this character"), Palette.Danger));
+            else if (!fits) chips.AddChild(Chip.Create(UiLanguage.T("Not for this race"), Palette.Danger));
             else if (clashes) chips.AddChild(Chip.Create(UiLanguage.T("Conflicts with a template you took"), Palette.Danger));
             else if (chosen) chips.AddChild(Chip.Create(UiLanguage.T("Taken"), Palette.Success));
             if (chips.GetChildCount() > 0)
