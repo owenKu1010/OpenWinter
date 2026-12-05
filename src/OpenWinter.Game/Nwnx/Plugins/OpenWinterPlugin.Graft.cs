@@ -191,4 +191,35 @@ public static partial class OpenWinterPlugin
         OpenWinter.Game.Players.ForkGraftPanel.Open(n.World, pc, body ?? pc);
         n.Push(1);
     }
+
+    /// <summary>GraftShopPanel (request 465; push the player's creature, the grafter, the body or invalid for the player; pops 1 when the client was told to open the commission panel, else 2).</summary>
+    [NwnxFunc("OpenWinter", "GraftShopPanel")]
+    static void GraftShopPanel(NwnxCall n)
+    {
+        var body = n.PopObject<Creature>();
+        var grafter = n.PopObject<Creature>();
+        if (n.PopObject<Creature>() is not { HasPlayer: true } pc || grafter == null) { n.Push(2); return; }
+        OpenWinter.Game.Players.ForkGraftShopPanel.Open(n.World, pc, grafter, body ?? pc);
+        n.Push(1);
+    }
+
+    /// <summary>GraftShopCommission (push the payer, the grafter, the body, the graft; pops 1 when the grafter was set to the work and the price taken, else ForkGraft's code).</summary>
+    [NwnxFunc("OpenWinter", "GraftShopCommission")]
+    static void GraftShopCommission(NwnxCall n)
+    {
+        int graft = n.PopInt();
+        var body = n.PopObject<Creature>();
+        var grafter = n.PopObject<Creature>();
+        var payer = n.PopObject<Creature>();
+        n.Push(payer == null || grafter == null || body == null ? ForkGraft.NoSuch : ForkGraftShop.Commission(n.World, payer, grafter, body, graft));
+    }
+
+    /// <summary>GraftShopPrice (push the grafter, the graft; pops the gold it asks, -1 when it does not make that graft).</summary>
+    [NwnxFunc("OpenWinter", "GraftShopPrice")]
+    static void GraftShopPrice(NwnxCall n)
+    {
+        int graft = n.PopInt();
+        var grafter = n.PopObject<Creature>();
+        n.Push(grafter != null && ForkGraftShop.Entry(n.World, grafter, graft).Offered ? ForkGraftShop.Price(n.World, grafter, graft) : -1);
+    }
 }

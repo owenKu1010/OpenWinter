@@ -5301,6 +5301,39 @@ int OW_GraftPanel(object oPC, object oBearer = OBJECT_INVALID)
     return NWNXPopInt() == 1;
 }
 
+// A grafter who makes grafts for pay (request 465). Opens oPC's graft panel in commission mode: what oGrafter makes (the kinds it knows,
+// OW_GRAFT_KNOW_<Label>, narrowed by its string local OW_GRAFT_SHOP = a fork_graftshop.2da Shop name) for oBearer (OBJECT_INVALID: oPC
+// itself) with the price of each. TRUE when oPC is a player's creature.
+int OW_GraftShopPanel(object oPC, object oGrafter, object oBearer = OBJECT_INVALID)
+{
+    NWNXPushObject(oPC);
+    NWNXPushObject(oGrafter);
+    NWNXPushObject(oBearer);
+    NWNXCall("NWNX_OpenWinter", "GraftShopPanel");
+    return NWNXPopInt() == 1;
+}
+
+// oPayer hires oGrafter to make nGraft for oBearer: the whole price in gold is taken from oPayer (no experience, no spells), the work is
+// oGrafter's own. 1 when it was set to the work, else the code of OW_GraftBegin (-7 not enough gold, -9 already busy, -10 too far ...).
+int OW_GraftShopCommission(object oPayer, object oGrafter, object oBearer, int nGraft)
+{
+    NWNXPushObject(oPayer);
+    NWNXPushObject(oGrafter);
+    NWNXPushObject(oBearer);
+    NWNXPushInt(nGraft);
+    NWNXCall("NWNX_OpenWinter", "GraftShopCommission");
+    return NWNXPopInt();
+}
+
+// The gold oGrafter asks for nGraft (the market price times its shop's PriceMult); -1 when it does not make that graft.
+int OW_GraftShopPrice(object oGrafter, int nGraft)
+{
+    NWNXPushObject(oGrafter);
+    NWNXPushInt(nGraft);
+    NWNXCall("NWNX_OpenWinter", "GraftShopPrice");
+    return NWNXPopInt();
+}
+
 // ---------------------------------------------------------------- truth, light, false senses, hidden life (requests 260, 262-264)
 
 // Who can't lie (zone of truth): a creature with the local int OW_NO_LIE, or an effect tagged OW_NO_LIE (it goes
@@ -6360,7 +6393,7 @@ int OW_EffectSaveDC(effect eEffect)
 
 // Request 456 item 20: a dying oCreature stops bleeding and stays stable until it is up: the hit point changes it has while dying
 // end without their last tick, and none that takes hit points lands (the usual way of stopping a bleed brings it back). 1 done,
-// 0 it is not dying. OW_IsStable: 1 while it is dying and held stable. ApiLevel 93.
+// 0 it is not dying. OW_IsStable: 1 while it is dying and held stable. ApiLevel 97.
 int OW_Stabilize(object oCreature)
 {
     NWNXPushObject(oCreature);
@@ -6377,7 +6410,7 @@ int OW_IsStable(object oCreature)
 
 // Request 456 item 30: sends oCreature back to the plane it is native to (a player to where it left the Material Plane). Returns
 // what OW_PlaneTravel returns, and -5 when it is not extraplanar where it is. nFlags as OW_PlaneTravel's (4: an anchor doesn't hold).
-// ApiLevel 93.
+// ApiLevel 97.
 int OW_SendHome(object oCreature, int nFlags = 0)
 {
     NWNXPushObject(oCreature);

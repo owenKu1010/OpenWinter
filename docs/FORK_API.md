@@ -20,8 +20,11 @@
 | ApiLevel | 内容 |
 |---|---|
 | 92 | 需求 466 撤回：Family 与它的三处用法已还原（域法术只给单一法术，不连整组；防护阵营是 G11 资料问题）。另有：需求 456 第 27 项：OW_CastAs 多两个参数——豁免难度、效果持续秒数上限（旧写法不变）。第 24、28 项：掘地结束被推出地面可按距离受伤（变量 OW_BURROW_CRUSH）；脚本函数 OW_EffectSaveDC(效果) 读造出效果的施法的豁免难度（NWNX OpenWinter.EffectSaveDC）。 |
-| 93 | 需求 456 第 20、22、30 项：脚本函数 OW_Stabilize(生物)、OW_IsStable(生物)（NWNX OpenWinter.Stabilize、OpenWinter.IsStable，变量 OW_STABLE）；伤害护盾标签可带 BARE、REFLEX=难度、REFLEXNONE=难度（变量 OW_SHIELD）；OW_SendHome(生物, 旗标)（NWNX OpenWinter.SendHome）。 需求 456 第 34 项：feat.2da 栏 ForkRace、ForkMinCasterLevel（专长先决的种族与施法者等级）。 需求 456 第 26 项：fork_song 栏 Spell（原版歌当专长施放时算“正在唱”并问表演干扰）。 |
+| 97 | 需求 456 第 20、22、30 项：脚本函数 OW_Stabilize(生物)、OW_IsStable(生物)（NWNX OpenWinter.Stabilize、OpenWinter.IsStable，变量 OW_STABLE）；伤害护盾标签可带 BARE、REFLEX=难度、REFLEXNONE=难度（变量 OW_SHIELD）；OW_SendHome(生物, 旗标)（NWNX OpenWinter.SendHome）。 需求 456 第 34 项：feat.2da 栏 ForkRace、ForkMinCasterLevel（专长先决的种族与施法者等级）。 需求 456 第 26 项：fork_song 栏 Spell（原版歌当专长施放时算“正在唱”并问表演干扰）。 |
 | 91 | （已在 92 撤回：域法术整组学会不符原书，防护陣營是 G11 资料问题。）需求 466：域法术若是主法术（spells.2da `Master`）或是主法术的子法术，整组子法术一起算——自动学会、法术书的域法术位、建角法术页、先决里的「已有法术」、能不能施放都一样（例：防护邪恶 138 带防护善 136、混乱 139、秩序 140；主法术 321）。资料不用改。 |
+| 95 | 需求 456 第 48 项：`fork_grafttype` 选填栏 KnowFeat（有该专长＝会做这类移植体，不看种族）。 |
+| 94 | 需求 440 补：`fork_immune_fx` 新 Kind PARALYZE（Rounds 轮或 Dice，不豁免；绞杀魔像对魔绳术）。 |
+| 93 | 需求 465（NPC 收钱代做移植）：函数 `OpenWinter.GraftShopPanel`／`GraftShopCommission`／`GraftShopPrice`（脚本 `OW_GraftShopPanel` 等）；表 `fork_graftshop`；请求 `graft-shop-offers`、`graft-commission`、`graft-shop-remove`、`graft-shop-cancel`、`graft-shop-resume`、`graft-shop-wait`，通知 `graft-shop-panel`、`graft-shop-offers`，`graft-result` 多 op（commission/remove/cancel/resume/wait/refund）；状态行 `graft/commission`。玩家付全额市价、不付经验；每 1000 gp 一天；取消或放太久（IdleDays）退回没做的部分。 |
 | 89 | 需求 440 例外法术（描述符）：新变量 `OW_SPELL_IMMUNE_DESC`、新表 `fork_spelldesc`；`fork_immune_fx` 多 Descriptor 列、Kind HASTE、HEAL 的 Dice 可写 LEVEL（影钢魔像：光亮法术加速 2d4 轮，阴影法术每等级治疗 1 点）。 |
 | 88 | 需求 397 第 1 批（DMG 权杖）：`fork_rod` 表多 4 行（光辉灿烂＝魅力 +4；抵消＝高等解除魔法一日三次；枯萎、毒蛇，行 33–36）。枯萎：命中且造成伤害时意志以外的强韧（DC 17）不过，力量、体质各 1d4 暂时伤害，重击改永久吸取（书上「不造成生命值伤害」没做）；毒蛇：只有邪恶者能用，使用后十分钟内命中使体质 1d10 伤害、一分钟后再 1d10，强韧 DC 14，每周一次。 |
 | 87 | 需求 456 第 11 项（万用法术，UA 变化师）：`fork_spellpick` 加选填栏 `AsSchool`（学派字母）：这一行选的法术对这个角色永远算那个学派（可选禁制学派的、已会的法术），记在生物字符串 `OW_SPELLSCHOOL`（`法术号:字母;…`），施法与专精学派判定读它。数据：法师 5/10/15/20 级各一行（Feat 29001、AsSchool T、Lists OWN） |
@@ -242,6 +245,9 @@
 | `OpenWinter.ShapechangeEnd` | 生物 | 1 还回了自己的样子，0 本来就没变 |
 | `OpenWinter.ShapechangePlants` | （无） | fork_plantforms 有几个较小植物形态 |
 | `OpenWinter.ShapechangePlant` | 第几个（从 0） | 「外观行:最多生命骰:名字」，过了最后一个是空 |
+| `OpenWinter.GraftShopPanel` | 玩家的生物、移植师、身体（无效＝玩家自己） | 1 通知客户端开移植面板的委托模式（需求 465），否则 2 |
+| `OpenWinter.GraftShopCommission` | 付钱的人、移植师、身体、移植体行 | 1 移植师开工且收了全额售价（不收经验、不用法术），否则 ForkGraft 的代码（-7 钱不够、-9 在忙、-10 太远…） |
+| `OpenWinter.GraftShopPrice` | 移植师、移植体行 | 它要的金币（市价×PriceMult），-1＝它不做这件 |
 | `OpenWinter.PromptText` | 玩家、提示、最多字数、回呼脚本 | 1 问了，0 没问（需求 462）。玩家答完在玩家身上跑回呼脚本 |
 | `OpenWinter.PromptAnswer` | 玩家 | 玩家输入的一句话，取消是空 |
 | `OpenWinter.PickCreature` | 玩家、最多生命骰（0＝不限）、回呼脚本、表名（空＝fork_pickcreature） | 列给玩家挑的生物数，-1 问不了 |
@@ -1940,7 +1946,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 
 ## 变量：公开
 
-`OW_PROMPT_TEXT`（玩家字串：最近一次 PromptText 的答案） `OW_PICKED`（玩家字串：挑中的蓝图 resref） `OW_PICKED_APPEARANCE`（玩家整数：挑中的外观行，-1 没挑） `OW_PROMPT_OK`（玩家整数：1 答了、0 取消） `OW_SPELL_IMMUNE_DESC`（生物字串，配合 OW_SPELL_IMMUNE：描述符名逗号分隔，这些描述符的法术不被免疫挡掉，如 OW_SPELL_IMMUNE_EXC 按编号；需求 440） `OW_ROD_ARMED`（物品整数：毒蛇权杖的蛇出现到几秒为止） `OW_ROD_NEXT`（物品整数：毒蛇权杖下次能用的世界日）
+`OW_PROMPT_TEXT`（玩家字串：最近一次 PromptText 的答案） `OW_PICKED`（玩家字串：挑中的蓝图 resref） `OW_PICKED_APPEARANCE`（玩家整数：挑中的外观行，-1 没挑） `OW_PROMPT_OK`（玩家整数：1 答了、0 取消） `OW_SPELL_IMMUNE_DESC`（生物字串，配合 OW_SPELL_IMMUNE：描述符名逗号分隔，这些描述符的法术不被免疫挡掉，如 OW_SPELL_IMMUNE_EXC 按编号；需求 440） `OW_GRAFT_SHOP`（移植师字串：fork_graftshop 的 Shop 名，限定它做哪些；没设＝会的类别全做；需求 465） `OW_GRAFT_JOB_FREE` `OW_GRAFT_JOB_PAID` `OW_GRAFT_JOB_TOTAL` `OW_GRAFT_JOB_PAYER`（移植师身上：这件是雇来做的、收的价、总小时、付钱的人；做完或取消即清；需求 465） `OW_GRAFT_COMMISSION`（身体上：正在为它做移植体的移植师，状态行用） `OW_ROD_ARMED`（物品整数：毒蛇权杖的蛇出现到几秒为止） `OW_ROD_NEXT`（物品整数：毒蛇权杖下次能用的世界日）
 
 没写位置的是生物变量；没写类型的是整数。`OW_RULES_CLASSIC` 为 1 时多数不生效。
 
@@ -2917,7 +2923,8 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 | `fork_reaction` | Event Kind Id Cost | 直觉动作能回应什么（需求 429，只 PnP）：Event＝时刻（Any、AttackDeclared、AttackHit、BeforeDamage、BeforeSave、ProvokesOpportunity、FoeMoves、HitPointsZero、FoeCasts、AllyAttacked；Any 每个时刻都算），Kind＝Spell（Id 是 spells.2da 行）或 Feat（Id 是 feat.2da 行），Cost＝动作名（同 fork_feataction，空＝Immediate）。生物有这个法术（能放）或有这个专长（还有次数）才列出；没列的时刻引擎也问不出，回合制那一层在对应时刻自己问 `ForkTurnBased.Reactions(生物, 时刻)`，措手不及（flat-footed）时回拒绝原因。 |
 | `fork_pickcreature` | Resref Name HD Appearance | 让玩家挑一个生物用的名单（需求 462，PickCreature 默认表；HD 或 MaxHD 是生命骰上限，Appearance 外观行） |
 | `fork_plantforms` | Appearance Name MaxHD | 活化植物等变成的较小植物形态（需求 455，美术线填模型清单）：Appearance＝appearance.2da 行，Name＝名字，MaxHD＝这个形态最多容许的生命骰（0＝不限）。OpenWinter.Shapechange 的「只限植物」要求外观在这张表里 |
-| `fork_immune_fx` | Spell Kind Dice Type Rounds Descriptor | 对有 OW_SPELL_IMMUNE 的生物（魔像）这个法术不是被挡掉而是别的作用（需求 438 卷匣魔像）：Kind＝DAMAGE（Dice 如 2d6、Type 伤害类型名，不豁免：抹消术接触攻击伤害卷匣魔像）、INVISIBLE（Rounds 轮：秘密文页让它隐形如隐身术）、HEAL（Dice 空或 FULL＝全满，LEVEL＝每法术等级 1 点：阴影法术治疗影钢魔像，或骰子／数字：化石为泥治好泥土魔像）、HASTE（Dice 是轮数如 2d4：光亮效果加速影钢魔像，需求 440）、SLOW（Dice 是轮数如 2d6：化泥为石、中和毒性迟缓魔像，不豁免）。Descriptor 有填（描述符名，逗号分隔任一）＝不按 Spell 编号而是按法术的描述符匹配（需求 440 影钢魔像：Light→HASTE 2d4，Shadow→HEAL LEVEL）。法术行要 P 先有（spells.2da 现在没有抹消术、秘密文页）|
+| `fork_immune_fx` | Spell Kind Dice Type Rounds Descriptor | 对有 OW_SPELL_IMMUNE 的生物（魔像）这个法术不是被挡掉而是别的作用（需求 438 卷匣魔像）：Kind＝DAMAGE（Dice 如 2d6、Type 伤害类型名，不豁免：抹消术接触攻击伤害卷匣魔像）、INVISIBLE（Rounds 轮：秘密文页让它隐形如隐身术）、HEAL（Dice 空或 FULL＝全满，LEVEL＝每法术等级 1 点：阴影法术治疗影钢魔像，或骰子／数字：化石为泥治好泥土魔像）、PARALYZE（Rounds 轮，不豁免：绳索戏法麻痹绞杀魔像 1 轮）、HASTE（Dice 是轮数如 2d4：光亮效果加速影钢魔像，需求 440）、SLOW（Dice 是轮数如 2d6：化泥为石、中和毒性迟缓魔像，不豁免）。Descriptor 有填（描述符名，逗号分隔任一）＝不按 Spell 编号而是按法术的描述符匹配（需求 440 影钢魔像：Light→HASTE 2d4，Shadow→HEAL LEVEL）。法术行要 P 先有（spells.2da 现在没有抹消术、秘密文页）|
+| `fork_graftshop` | Shop Graft PriceMult RemovePrice | 移植师的可做清单（需求 465）：移植师的字串 `OW_GRAFT_SHOP` 指到 Shop 名；Graft 是 fork_graft 的 Label，或 `TYPE:` 加 fork_grafttype 的 Label（整类）；PriceMult 售价倍数（空＝1）；RemovePrice 拆除收的金币（空＝免费）。移植师还要会那一类（`OW_GRAFT_KNOW_<Label>`）。没这个表或没设 Shop＝会的类别全做、市价 |
 | `fork_spelldesc` | Spell Descriptor | 法术的描述符补充（需求 440）：prc_spells.2da 的 Descriptor 位有的（Acid Air Chaotic Cold Darkness Death Earth Electricity Evil Fear Fire Force Good LanguageDependent Lawful Light MindAffecting Sonic Water）照读，没有的（Shadow、Negative 等）在这里列：Spell 是 spells.2da 行号，Descriptor 是名字，逗号分隔。缺列＝没有补充。给 `fork_immune_fx` 的 Descriptor 列和 `OW_SPELL_IMMUNE_DESC` 判断用，P 填资料。 |
 | `fork_inc_act` | Feat Kind Class Ability Rounds Min | 魂裔牧师那三种能耗每日次数的东西（需求 428，只 PnP，要开魂能）：Feat＝耗次数的专长（次数在 feat.2da）；Kind＝CHANNEL（引导魂能，自由动作，一轮一次：得 Ability 调整值和 Class 等级÷2 中小的那个〔至少 1〕点临时魂能素，一轮）、TOUCH（魂触武器，移动动作：武器算作自己的阵营，投到容器「SOULTOUCH」里的魂能素是对反阵营的额外伤害，中立不能；Rounds 空＝3＋Class 等级÷2 轮，或写数字）、SHARE（分配魂能，标准动作：牺牲一个 Min 环以上的法术位，自己和 30 尺内友军得环数点魂能素到自己下回合结束；没魂能池的转成每点 1 生命治疗）。Class 空＝总等级 |
 | `fork_energyheal` | Feat Type Mult | 能量治疗（需求 380 E63）：有 Feat 的生物受到 Type（DAMAGE_TYPE_* 号，多种能量用总和）的伤害时，过了免疫、抗力之后的伤害不扣血，改治疗 伤害×Mult（Mult 空＝1，小数舍去）。武器命中不算；经典规则无效。能量牆本身是法术资料（vfx_persistent 的区域效果加脚本），这里只管被该能量打到时治疗 |
@@ -2948,7 +2955,7 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 | `fork_turnlevel` | Class Offset Divisor | 驱散亡灵等级（接口 352）：一职业一行，等级 L 算 (L − Offset)÷Divisor（Offset、Divisor 空＝0、1），不会小于 0，各行相加。牧师、圣武士、黑守卫、神圣驱魔师引擎自己算，不用列。书上规则的驱散自动加上；脚本用 OW_GetTurnLevel 读 |
 | `fork_keepform` | Class MinLevel Feat Petrify Book | 别人变不了它的形（接口 353）：职业到几级（MinLevel 空＝1）或专长；Petrify＝1 连石化也挡；Book＝1 只在书上规则 |
 | `fork_graft` | Label Type Slot Price XP HP Feats Script RaceReq Spells | 移植体，一行一件（见“移植体”） |
-| `fork_grafttype` | Label Feat CreatorRace Limit Exclusive OneDay IdleDays Reuse WitherDays NotRaces Host Lab | 移植体的类别：制造专长、制造者种族、每身上限、能不能混类、一天工、搁置几天死、拆下再用、装错几天脱落、合适的身体 |
+| `fork_grafttype` | Label Feat CreatorRace Limit Exclusive OneDay IdleDays Reuse WitherDays NotRaces Host Lab KnowFeat | 移植体的类别：制造专长、制造者种族、每身上限、能不能混类、一天工、搁置几天死、拆下再用、装错几天脱落、合适的身体；KnowFeat（选填，专长行号）：有这个专长＝会做这一类，等同 OW_GRAFT_KNOW_<Label>，不看 CreatorRace（需求 456 第 48 项，血肉编织者的改造大师） |
 | `fork_graftpool` | Class Level XP | 移植专用经验池：职业到几级给多少，每个职业取已到的最高一行 |
 | `fork_castshift` | Feat | 真龙的“神圣转变”专长（《龙族大全》龙族神职 1 级）：有其中一个，fork_dragon 的 Caster 栏（按年龄的术士施法者等级）改加到它第一个神术施法职业，或玩家选的那一个（需求 445：生物整数 `OW_CASTSHIFT_CLASS`＝职业行＋1，请求 cast-shift {action: choose, class}，函数 `OpenWinter.ChooseCastShiftClass`；选的职业不在了或没选＝第一个；之后才得到的神术职业也能选）。没有转变：有术士等级就加到术士；没有术士等级就用龙族种族职业（classes.2da 第 18 列）施法——模块要给那一列术士的 SpellCaster、SpellGainTable、SpellKnownTable、SpellTableColumn、SpellcastingAbil、MemorizesSpells、Arcane、CanCastSpontaneously。第 18 列自己的等级（龙的生命骰）不算施法者等级，表里没有的龙用它施不了法。第一次升术士时第 18 列已学的法术搬到术士；长龙生命骰到新年龄那一级当场补已知法术（C# `ForkExtraCasterLevels`） |
 | `fork_subtlemagic` | Feat Base | 狡诈魔法：有该专长的生物施的法术，预言要过 1d20＋施法者等级 对 Base（空＝15）＋那个法术的施法者等级（只在 PnP 读） |
