@@ -203,23 +203,35 @@ static class EnchantRequests
         if (r.Element("evolve") is { ValueKind: System.Text.Json.JsonValueKind.Array } arr)
             foreach (var e in arr.EnumerateArray())
                 if (e.GetString()?.Split(':') is { Length: 3 } f && int.TryParse(f[1], out int hd)) evolve[f[0]] = (hd, f[2] == "1");
+        var picks = Spells(r);
+        var choices = ConstructMaking.GrisgolChoices(w, r.Player);
         var list = ConstructMaking.Table.Select(k =>
         {
             evolve.TryGetValue(k.Key, out var ev);
-            var plan = ConstructMaking.Evaluate(w, r.Player, k, ev.Hd, ev.Larger);
+            var plan = ConstructMaking.Evaluate(w, r.Player, k, ev.Hd, ev.Larger, picks);
             return new
             {
-                key = k.Key, name = k.Name, price = k.Price, maxExtra = k.MaxExtra, canLarger = k.LargerGold > 0, extraHd = Math.Min(ev.Hd, k.MaxExtra), larger = ev.Larger && k.LargerGold > 0, gold = plan.Gold, xp = plan.Xp, days = plan.Days, casterLevel = k.CasterLevel,
+                key = k.Key, name = k.Name, price = k.Price, picks = k.Key == "grisgol" ? picks : null, choices = k.Key == "grisgol" ? choices.Select(l => l.Select(c => new { spell = c.Spell, name = SpellName(w, c.Spell) }).ToArray()).ToArray() : null, maxExtra = k.MaxExtra, canLarger = k.LargerGold > 0, extraHd = Math.Min(ev.Hd, k.MaxExtra), larger = ev.Larger && k.LargerGold > 0, gold = plan.Gold, xp = plan.Xp, days = plan.Days, casterLevel = k.CasterLevel,
                 spells = plan.Groups.Select(g => SpellName(w, g[0])).ToArray(), waived = plan.Left.ToArray(), problems = plan.Problems,
             };
         }).ToArray();
         w.Output?.Notify("construct-open", r.Player, new { constructs = list }, r.Player);
     }
 
+    /// <summary>The spells the player picked for a grisgol (a list of spell numbers; empty when none).</summary>
+    static List<int> Spells(Request r)
+    {
+        var list = new List<int>();
+        if (r.Element("spells") is { ValueKind: System.Text.Json.JsonValueKind.Array } arr)
+            foreach (var e in arr.EnumerateArray())
+                if (e.ValueKind == System.Text.Json.JsonValueKind.Number && e.TryGetInt32(out int sp)) list.Add(sp);
+        return list;
+    }
+
     [ClientRequest("construct-start")]
     static void ConstructStart(Request r)
     {
-        if (ConstructMaking.Find(r.Str("key")) is { } k && ConstructMaking.Begin(r.World, r.Player, k, r.Int("extraHd", 0), r.Int("larger", 0) == 1))
+        if (ConstructMaking.Find(r.Str("key")) is { } k && ConstructMaking.Begin(r.World, r.Player, k, r.Int("extraHd", 0), r.Int("larger", 0) == 1, Spells(r)))
             r.World.Output?.Notify("enchant-started", r.Player, new { item = 0 }, r.Player);
     }
 

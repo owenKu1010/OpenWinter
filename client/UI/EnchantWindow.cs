@@ -31,6 +31,7 @@ public partial class EnchantWindow : Control
     string _charmKind = "Potion";
     (int Spell, string Name, int Level)? _charmSpell;
     string[] _blanks = [];
+    readonly int[] _grisPicks = Enumerable.Repeat(-1, 10).ToArray();   // the grisgol's ten spells, by level (-1: none yet)
     readonly Dictionary<string, (int Hd, bool Larger)> _evolve = new();   // the extra hit dice and size chosen for each construct
     readonly List<(int Spell, string Name, int Level, bool Half)> _picks = new();
     List<(int Spell, string Name, int Level)> _spells = new();
@@ -468,7 +469,7 @@ public partial class EnchantWindow : Control
 
     // ------------------------------------------------------------------ a construct
 
-    void AskConstructs() => Session.Request("construct-open", new { evolve = _evolve.Select(e => $"{e.Key}:{e.Value.Hd}:{(e.Value.Larger ? 1 : 0)}").ToArray() });
+    void AskConstructs() => Session.Request("construct-open", new { evolve = _evolve.Select(e => $"{e.Key}:{e.Value.Hd}:{(e.Value.Larger ? 1 : 0)}").ToArray(), spells = _grisPicks.Where(x => x >= 0).ToArray() });
 
     void ShowConstructs(JsonElement d)
     {
@@ -524,7 +525,29 @@ public partial class EnchantWindow : Control
                 }
                 card.AddChild(row);
             }
-            Action go = rods ? () => Session.Request("rod-start", new { key = int.Parse(key) }) : () => Session.Request("construct-start", new { key, extraHd = ev.Hd, larger = ev.Larger ? 1 : 0 });
+            if (!rods && key == "grisgol" && k.TryGetProperty("choices", out var choices) && choices.ValueKind == JsonValueKind.Array)
+            {
+                card.AddChild(Ui.Text(UiLanguage.T("Its ten spells, one of each level (from those you have ready):"), Ui.TextStyle.Caption, Palette.TextSecondary));
+                int level = 0;
+                foreach (var spellsOfLevel in choices.EnumerateArray())
+                {
+                    int lv = level++;
+                    var pick = new OptionButton { FocusMode = FocusModeEnum.None, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+                    pick.AddItem($"{lv}  —");
+                    pick.SetItemMetadata(0, -1);
+                    int selected = 0;
+                    foreach (var sp in spellsOfLevel.EnumerateArray())
+                    {
+                        pick.AddItem($"{lv}  {sp.GetProperty("name").GetString()}");
+                        pick.SetItemMetadata(pick.ItemCount - 1, sp.GetProperty("spell").GetInt32());
+                        if (_grisPicks[lv] == sp.GetProperty("spell").GetInt32()) selected = pick.ItemCount - 1;
+                    }
+                    pick.Select(selected);
+                    pick.ItemSelected += i => { _grisPicks[lv] = (int)pick.GetItemMetadata((int)i); AskConstructs(); };
+                    card.AddChild(pick);
+                }
+            }
+            Action go = rods ? () => Session.Request("rod-start", new { key = int.Parse(key) }) : () => Session.Request("construct-start", new { key, extraHd = ev.Hd, larger = ev.Larger ? 1 : 0, spells = _grisPicks.Where(x => x >= 0).ToArray() });
             var start = Ui.Primary(UiLanguage.T("Start work"), go);
             start.Disabled = problems.Count > 0;
             card.AddChild(start);

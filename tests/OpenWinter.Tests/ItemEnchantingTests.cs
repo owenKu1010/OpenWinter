@@ -289,4 +289,17 @@ public class ItemEnchantingTests
         var more = ConstructMaking.Evaluate(w, maker, hom, 3, true);   // can't be made larger; each extra die +2,000 gp, no XP
         Assert.Equal((1050 + 3 * 2000, 78), (more.Gold, more.Xp));
     }
+
+    [Fact]
+    public void AGrisgolWantsTenSpellsOneOfEachLevelAndAPhylactery()
+    {
+        var w = Make();
+        var maker = Maker(w);
+        var grisgol = ConstructMaking.Find("grisgol")!;
+        var plan = ConstructMaking.Evaluate(w, maker, grisgol);
+        Assert.Contains("Choose one spell of each level, 0 to 9, for it to carry.", plan.Problems);
+        Assert.Contains("You need a lich's phylactery.", plan.Problems);
+        Assert.Equal((210000 / 2 * 0 + 110000, 8000), (plan.Gold + 0, plan.Xp) is var x ? (x.Item1, x.Item2) : (0, 0));
+        Assert.Equal(10, ConstructMaking.GrisgolChoices(w, maker).Length);
+    }
 }

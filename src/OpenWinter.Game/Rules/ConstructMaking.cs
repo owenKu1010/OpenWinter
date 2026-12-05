@@ -37,6 +37,9 @@ public static class ConstructMaking
         new("prismatic", "Prismatic golem", "zh_golem_prismat", 250000, 150000, 8000, 17, ["greaterplanarbinding", "polymorphany", "prismaticsphere", "wish"], [61], 22, -1, 0, 2500, 200, 25000, 2000, 20, true, 1),
         new("shadestell", "Shadestell golem", "zh_golem_shadest", 130000, 70000, 4800, 17, ["energydrain", "geas", "limitedwish", "polymorphany", "shadowevocation"], [25], 30, -1, 0, 2500, 200, 25000, 2000, 20, true, 0, "shadow"),
         new("web", "Web golem", "zh_golem_web", 65000, 33000, 2560, 14, ["geas", "limitedwish", "poison", "polymorphany", "spiderclimb", "web"], [], 20, -1, 0, 2500, 200, 25000, 2000, 20, true),
+        // The grisgol (MM3, lich-powered; the book's "卷匣魔像"): carries ten spells, one of each level 0-9, chosen by its maker; each is a prerequisite cast every day of
+        // the work, and a costly spell is paid fifty times over. It needs a lich's phylactery (an item with the local OW_PHYLACTERY = 1; spent). Skill: bookbinding (waits for B).
+        new("grisgol", "Grisgol", "zh_golem_grisgol", 210000, 110000, 8000, 19, ["controlundead", "geas", "illusoryscript", "insanity", "limitedwish", "mending", "polymorphany"], [], 25, -1, 0, 2500, 200, 0, 0, 0, true),
         new("iron", "Iron golem", "nw_goliron", 150000, 80000, 5600, 16, ["cloudkill", "geas", "limitedwish", "polymorphany"], [25, 26], 20),
     ];
 
@@ -61,7 +64,21 @@ public static class ConstructMaking
 
     public sealed record Plan(Kind Kind, int Gold, int Xp, int Days, List<int[]> Groups, List<int[]> Missing, List<string> Left, List<string> Problems);
 
-    public static Plan Evaluate(World w, Creature maker, Kind k, int extraHd = 0, bool larger = false)
+    public const string PhylacteryLocal = "OW_PHYLACTERY", GrisgolSpellsLocal = "OW_GRISGOL_SPELLS";
+
+    public static Item? Phylactery(World w, Creature maker) =>
+        w.Inventory.AllItems(maker).FirstOrDefault(i => i.Locals.Ints.GetValueOrDefault(PhylacteryLocal) != 0);
+
+    /// <summary>The spells a grisgol of this maker could carry, by spell level 0-9: the ones she can cast today.</summary>
+    public static List<StaffMaking.Candidate>[] GrisgolChoices(World w, Creature maker)
+    {
+        var byLevel = new List<StaffMaking.Candidate>[10];
+        for (int i = 0; i < 10; i++) byLevel[i] = new();
+        foreach (var c in StaffMaking.Candidates(w, maker)) if (c.Level is >= 0 and <= 9) byLevel[c.Level].Add(c);
+        return byLevel;
+    }
+
+    public static Plan Evaluate(World w, Creature maker, Kind k, int extraHd = 0, bool larger = false, IReadOnlyList<int>? picks = null)
     {
         var s = ItemCrafting.Current(w);
         var why = new List<string>();
@@ -77,6 +94,22 @@ public static class ConstructMaking
         {
             int sp = SpellNamed(w, name);
             if (sp < 0) left.Add(name); else groups.Add([sp]);
+        }
+        if (k.Key == "grisgol")
+        {
+            picks ??= [];
+            var levels = picks.Select(sp => StaffMaking.LevelFor(w, maker, sp).Level).ToList();
+            if (picks.Count != 10 || !Enumerable.Range(0, 10).All(l => levels.Count(x => x == l) == 1)) why.Add("Choose one spell of each level, 0 to 9, for it to carry.");
+            else
+            {
+                foreach (var sp in picks)
+                {
+                    var (cg, cx) = ItemCreation.Components(w, sp);   // a costly spell is paid for fifty times over
+                    gold += cg * 50; if (s.SpendXp) xp += cx * 50;
+                    groups.Add([sp]);
+                }
+            }
+            if (Phylactery(w, maker) == null) why.Add("You need a lich's phylactery.");
         }
         var jobs = w.System<ItemCreationJobs>();
         var missing = groups.Where(g => !jobs.CanCast(maker, g[0])).ToList();
@@ -99,19 +132,20 @@ public static class ConstructMaking
         return new Plan(k, gold, xp, days, groups, missing, left, why);
     }
 
-    public static bool Begin(World w, Creature maker, Kind k, int extraHd = 0, bool larger = false)
+    public static bool Begin(World w, Creature maker, Kind k, int extraHd = 0, bool larger = false, IReadOnlyList<int>? picks = null)
     {
-        var plan = Evaluate(w, maker, k, extraHd, larger);
+        var plan = Evaluate(w, maker, k, extraHd, larger, picks);
         if (plan.Problems.Count > 0) { foreach (var m in plan.Problems) w.Output?.SendMessage(maker, m); return false; }
         var jobs = w.System<ItemCreationJobs>();
         string groups = string.Join(';', plan.Groups.Select(g => string.Join(',', g)));
         if (!jobs.CastDay(maker, groups)) { w.Output?.SendMessage(maker, "A spell the construct needs isn't at hand."); return false; }
         if (plan.Gold > 0) w.Inventory.ChangeGold(maker, -plan.Gold);
         if (plan.Xp > 0) CreatureRules.SetXP(w, maker, maker.Experience - plan.Xp);
+        if (k.Key == "grisgol" && Phylactery(w, maker) is { } phylactery) w.Inventory.DestroyItem(phylactery);
         var job = new ItemCreationJobs.Job
         {
             Maker = maker.Id, Kind = (int)CraftKind.Construct, CasterLevel = k.CasterLevel, Days = plan.Days, Done = 1,
-            StartMs = w.Clock.TotalMs, Resref = k.Blueprint, Groups = groups, Props = $"{k.Key}:{Math.Clamp(extraHd, 0, k.MaxExtra)}:{(larger && k.LargerGold > 0 ? 1 : 0)}",
+            StartMs = w.Clock.TotalMs, Resref = k.Blueprint, Groups = groups, Props = $"{k.Key}:{Math.Clamp(extraHd, 0, k.MaxExtra)}:{(larger && k.LargerGold > 0 ? 1 : 0)}:{(k.Key == "grisgol" && picks != null ? string.Join(',', picks) : "")}",
         };
         if (plan.Days > 0)
         {
@@ -166,6 +200,7 @@ public static class ConstructMaking
             if (parts.Length > 2 && parts[2] == "1") golem.Size++;   // evolved to the next size
         }
         if (parts[0] == "shield") BindAmulet(w, maker, golem);
+        if (parts[0] == "grisgol" && parts.Length > 3 && parts[3].Length > 0) { golem.Locals.Strings[GrisgolSpellsLocal] = parts[3]; golem.Locals.Touch(GrisgolSpellsLocal); }
         if (AssociateService.Count(w, maker, AssociateService.Henchman) < SocietyService.Of(w).MaxHenchmen)
             AssociateService.Add(w, maker, golem, AssociateService.Henchman);
         else w.Output?.SendMessage(maker, "You have no room for another henchman: the construct stands free.");
