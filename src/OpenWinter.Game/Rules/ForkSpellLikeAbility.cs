@@ -12,7 +12,7 @@ namespace OpenWinter.Game.Rules;
 /// </summary>
 public static class ForkSpellLikeAbility
 {
-    public const string ClLocal = "OW_SLA_CL", DcAbilityLocal = "OW_SLA_DC_ABILITY", HalfLevelLocal = "OW_SLA_DC_HALF";
+    public const string ClLocal = "OW_SLA_CL", DcAbilityLocal = "OW_SLA_DC_ABILITY", HalfLevelLocal = "OW_SLA_DC_HALF", FixedDcLocal = "OW_SLA_DC_FIXED";
 
     /// <summary>Creature int OW_SLA_DC_HALF above 0 (request 438, tabletop rules): the save DC of its spell-like abilities is 10 plus half the spell level, no ability modifier, as a magic item's.</summary>
     public static bool HalfLevelDc(World w, Creature c) => Combat.ForkClassRules.Pnp(w) && c.Locals.Ints.GetValueOrDefault(HalfLevelLocal) > 0;

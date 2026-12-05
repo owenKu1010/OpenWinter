@@ -5,6 +5,7 @@ using OpenWinter.Game;
 using OpenWinter.Game.Areas;
 using OpenWinter.Game.Combat;
 using OpenWinter.Game.Objects;
+using OpenWinter.Game.Persistence;
 using OpenWinter.Game.Rules;
 using OpenWinter.Game.Scripting;
 using OpenWinter.Game.Spells;
@@ -108,5 +109,100 @@ public class ForkGolemTests
         Assert.True(foe.CurrentHitPoints < hp);                                  // the negative energy
         Assert.Contains(foe.Effects, e => e.Tag == ForkGrisgol.ParalysisTag);
         Assert.Contains(foe.Effects, e => e.Type == EffectConstants.Of(w)["EFFECT_TYPE_ABILITY_DECREASE"]);
+    }
+
+    static Creature Foe(World w, Creature g, float x)
+    {
+        var foe = w.Creatures.FromTemplate(new GffStruct());
+        foe.Classes.Add(new CreatureClass { Class = 4, Level = 1 });
+        foe.Race = 6;
+        foe.MaxHitPoints = foe.CurrentHitPoints = 200;
+        w.Register(foe);
+        CreatureRules.EnsureInit(w, foe);
+        w.AddToArea(foe, g.Area!, g.Position + new Vector3(x, 0, 0), 0);
+        return foe;
+    }
+
+    [DataFact]
+    public void AnAlchemicalGolemBreathesBurstsAndBurnsWhoTouchesIt()
+    {
+        var (w, g) = Make();
+        var src = new MemorySource("breath");
+        src.Set(ResKey.Of("fork_breath", ResType.TwoDA), System.Text.Encoding.ASCII.GetBytes(string.Join("\r\n", "2DA V2.0", "",
+            "   Label Local Shape LenMin Dice DamageTypes DC Cooldown CooldownPlus ThenSave ThenDC ThenAbility ThenDamage",
+            "0 alch OW_ALCH Cone 15 5d6 Acid 21 1d4 1 Fort Con Con 2",
+            "1 rupt OW_ALCH Burst 5 5d6 Acid 21 **** **** Fort Con Con 2", "")));
+        w.Resources.AddFirst(src);
+        w.Resources.ClearCaches();
+        g.Locals.Ints["OW_ALCH"] = 1;
+        g.Locals.Ints[ForkGolems.Local] = 1;
+        g.Locals.Strings[ForkGolems.AcidTouch] = "2d6";
+        g.Locals.Strings[ForkGolems.RuptureBreath] = "rupt";
+        g.Locals.Ints[ForkGolems.Rupture] = 10;
+        g.Locals.Strings[ForkGolems.DeathBreath] = "rupt";
+        var near = Foe(w, g, 1);
+        var combat = w.System<CombatSystem>();
+        combat.Dice = new ScriptedDice(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1);
+        int hp = near.CurrentHitPoints;
+        int hit = combat.Breath(g, "alch", near);
+        Assert.True(hit >= 1);
+        Assert.True(near.CurrentHitPoints < hp);
+        Assert.Contains(near.Effects, e => e.Type == EffectConstants.Of(w)["EFFECT_TYPE_ABILITY_DECREASE"]);   // the fumes
+        Assert.Equal(CombatSystem.BreathCooling, combat.Breath(g, "alch", near));
+        // a blow of 10 or more bursts the skin
+        hp = near.CurrentHitPoints;
+        ForkGolems.Defend(w, new AttackContext { World = w, Attacker = near, Target = g, Dice = combat.Dice }, 12);
+        Assert.True(near.CurrentHitPoints < hp);
+        // a hand on it
+        hp = near.CurrentHitPoints;
+        ForkGolems.Defend(w, new AttackContext { World = w, Attacker = near, Target = g, Dice = combat.Dice }, 3);
+        Assert.True(near.CurrentHitPoints < hp);
+    }
+
+    [DataFact]
+    public void ARopeGolemFallsIntoAHeapOnceADayAndGetsUp()
+    {
+        var (w, g) = Make();
+        g.Locals.Ints[ForkGolems.DisassembleLocal] = 1;
+        var golems = w.System<ForkGolems>();
+        Assert.Equal(ForkGolems.Done, golems.Disassemble(g));
+        Assert.False(CombatSystem.CanAttack(g));
+        Assert.True(golems.Assemble(g));
+        Assert.True(CombatSystem.CanAttack(g));
+        Assert.Equal(ForkGolems.Used, golems.Disassemble(g));
+    }
+
+    [DataFact]
+    public void AGolemsBlowCostsAbilityAndItsBreathBlinds()
+    {
+        var (w, g) = Make();
+        var src = new MemorySource("breath2");
+        src.Set(ResKey.Of("fork_breath", ResType.TwoDA), System.Text.Encoding.ASCII.GetBytes(string.Join("\r\n", "2DA V2.0", "",
+            "   Label Local Shape LenMin DC ThenSave ThenDC ThenEffect ThenDamage", "0 mud OW_MUD Cone 15 17 Reflex 17 Blind 1d3", "")));
+        w.Resources.AddFirst(src);
+        w.Resources.ClearCaches();
+        g.Locals.Ints["OW_MUD"] = 1;
+        g.Locals.Strings[ForkGolems.HitAbility] = "Cha:1d6:Will:16";
+        var foe = Foe(w, g, 1);
+        var combat = w.System<CombatSystem>();
+        combat.Dice = new ScriptedDice(1, 1, 1, 1, 1, 1, 1, 1, 1, 1);
+        Assert.True(combat.Breath(g, "mud", foe) >= 1);
+        Assert.Contains(foe.Effects, e => e.Type == EffectConstants.Of(w)["EFFECT_TYPE_BLINDNESS"]);
+        ForkGolems.OnHit(w, new AttackContext { World = w, Attacker = g, Target = foe, Dice = combat.Dice }, 5);
+        Assert.Contains(foe.Effects, e => e.Type == EffectConstants.Of(w)["EFFECT_TYPE_ABILITY_DECREASE"]);
+    }
+
+    [DataFact]
+    public void APrismaticGolemsTouchIsOneOfEightColoursAndItsBodyDazzlesTheWeak()
+    {
+        var (w, g) = Make();
+        g.Locals.Ints[ForkGolems.PrismTouch] = 20;
+        var foe = Foe(w, g, 1);
+        var combat = w.System<CombatSystem>();
+        combat.Dice = new ScriptedDice(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1);
+        int hp = foe.CurrentHitPoints;
+        int colour = ForkGolems.Prism(w, g, foe, combat.Dice);
+        Assert.InRange(colour, 1, 8);
+        Assert.True(colour == 6 ? foe.Effects.Any(e => e.Type == EffectConstants.Of(w)["EFFECT_TYPE_CONFUSED"]) : foe.CurrentHitPoints < hp);
     }
 }

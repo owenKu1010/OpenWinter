@@ -57,6 +57,7 @@ public static partial class CreatureRules
         var info = caster.LastSpell;
         if (info == null) return 10;
         if (info.SaveDC >= 0) return info.SaveDC;
+        if (info.SpellLike && caster.Locals.Ints.GetValueOrDefault(ForkSpellLikeAbility.FixedDcLocal) is > 0 and var fixedDc && ForkRaceGaps.Tabletop(w)) return fixedDc;   // request 440: a web golem's web, DC 13
         var spells = w.Resources.TwoDA("spells");
         int innate = spells.GetInt(info.SpellId, "Innate");
         if (caster is not Creature c) return 10 + innate;
