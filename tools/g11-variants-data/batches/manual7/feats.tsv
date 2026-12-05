@@ -1,0 +1,51 @@
+Feat	English	Chinese	Prerequisite	Kind
+29050	Spiritual Totem: Eagle (Su)	灵魂图腾：鹰(Su)	CC 完美斗士野蛮人 1 级：搜索与侦察 +4	SKILL
+29051	Spiritual Totem: Fox (Su)	灵魂图腾：狐(Su)	CC 完美斗士野蛮人 1 级：躲藏与潜行 +4	SKILL
+29052	Spiritual Totem: Lion (Su)	灵魂图腾：狮(Su)	CC 完美斗士野蛮人 1 级：猛扑	MARKER
+29053	Spiritual Totem: Wolf (Su)	灵魂图腾：狼(Su)	CC 完美斗士野蛮人 1 级：夹击敌人时命中 +2	MARKER
+29054	Totem Manifestation: Bear (Su)	图腾显现：熊(Su)	CC 完美斗士野蛮人 7 级：每野蛮人等级 +1 生命	HP
+29055	Totem Manifestation: Eagle (Su)	图腾显现：鹰(Su)	CC 完美斗士野蛮人 7 级：搜索与侦察加值增长	MARKER
+29056	Totem Manifestation: Fox (Su)	图腾显现：狐(Su)	CC 完美斗士野蛮人 7 级：闪避加值 AC +1，10/13/16/19 级各再 +1	GRANT
+29057	Totem Manifestation: Lion (Su)	图腾显现：狮(Su)	CC 完美斗士野蛮人 7 级：咆哮使 30 尺内生物颤栗	MARKER
+29058	Totem Manifestation: Wolf (Su)	图腾显现：狼(Su)	CC 完美斗士野蛮人 7 级：追踪专长与生存 +2 神圣加值	MARKER
+29059	View the Spirit World (Su)	看见灵魂世界(Su)	CC 完美斗士野蛮人 5 级：每日 1 次窥视灵魂世界（等于野蛮人等级一半轮）	MARKER
+29060	Healing Hymn (Sp)	治愈赞歌(Sp)	CC 完美斗士吟游诗人 1 级：表演 3 级；盟友医疗法术治疗量加值	MARKER
+29061	Hymn of Fortification (Sp)	壁垒赞歌(Sp)	CC 完美斗士吟游诗人 3 级：表演（歌唱或演讲）6 级；防护邪恶式保护	MARKER
+29062	Pool of Healing (Sp)	医疗之池(Sp)	CC 完美斗士牧师 7 级：每日 5x(1+神术施法等级) 点治疗池，用法同圣疗	MARKER
+29063	Armor of God (Su)	神之铠甲(Su)	CC 完美斗士战士 8 级起偶数级：基础意志豁免换 AC	MARKER
+29064	Resolute (Su)	坚定(Su)	CC 完美斗士战士偶数级：基础攻击减半换意志豁免	MARKER
+29065	Holy Warrior	神圣战士	CC 完美斗士圣武士 1 级：4/8/11/14 级从清单选奖励专长，不能再用魔法物品	MARKER
+29066	Underdark Knight	地底骑士	CC 完美斗士圣武士 5 级：速度 +10 尺；7 级刺石术；12 级土行；15 级任意门	SPEED
+29067	Champion of the Wild	荒野好手	CC 完美斗士游侠 1 级：4/8/11/14 级从清单选奖励专长，不能再用魔法物品	MARKER
+29068	Spiritual Connection (Sp)	智灵连结(Sp)	CC 完美斗士游侠 1 级：每日 3 次动物交谈与植物交谈	MARKER
+29069	Spirit Guide	智灵引导	CC 完美斗士游侠 4 级：精魂向导；自然环境中相关检定神圣加值，每日 1 次问道自然	MARKER
+29070	Death's Ruin (Su)	死亡崩坏(Su)	CC 完美斗士游荡者 3 级：可偷袭不死生物（偷袭骰减半）	MARKER
+29071	Friend's Evasion	友伴之反射闪避	CC 完美斗士游荡者 10/13/16/19 级：邻近同伴获得反射闪避	MARKER
+29072	Holy Stalker (Su)	神圣潜行者(Su)	CC 完美斗士非邪恶游荡者 10/13/16/19 级：偷袭不死生物改造成正能量伤害	MARKER
+29073	Domain Access	领域使用	CC 完美斗士术士 5 级：牧师领域神授能力，每环每日一次领域法术	MARKER
+29074	Spontaneous Divination	自发预言	CC 完美斗士法师 5/10/15/20 级：法术位转预言系法术	MARKER
+29075	Variant Paladin (No Spellcasting)	变体圣武士（无施法）	CW 完美战力圣武士：6 级祝福武器、11 级神圣力量、13 级护理坐骑、16 级圣剑术	MARKER
+29076	Variant Ranger (No Spellcasting)	变体游侠（无施法）	CW 完美战力游侠：6 级健步如飞、11 级自然祝福、13 级医疗之触、16 级自由行动	MARKER
+29077	Spell Sense (Ex)	法术感知(Ex)	CM 完美巫师野蛮人或游荡者 3 级，奥秘知识 1 级：对法术闪避 AC +1，每 3 级再 +1	MARKER
+29078	Divine Counterspell (Su)	神圣反咒(Su)	CM 完美巫师牧师 1 级或圣武士 4 级，奥秘知识 1 级：每日 1+魅力调整值次以意志反制法术	MARKER
+29079	Divine Magician	神圣术者	CM 完美巫师牧师 1 级，奥秘知识 1 级：只选一个领域，每环加一个法师法术（防护、预言、死灵）	MARKER
+29080	Elemental Companion	元素伙伴	CM 完美巫师德鲁伊 1 级，知识（位面）1 级与元素语：以小型元素代替动物伙伴	MARKER
+29081	Armored Mage	着甲法师	CM 完美巫师战士 1 级，奥秘知识 1 级：穿轻甲轻盾时无视所选奥术职业的奥术失败率	MARKER
+29082	Soulwarp Strike (Su)	扭魂打击(Su)	CM 完美巫师武僧 1 级，奥秘知识 1 级：每日武僧等级次，徒手攻击使目标反胃	MARKER
+29083	Spell Reflection (Su)	法术反射(Su)	CM 完美巫师武僧／盗贼 2 级、斥候 5 级、游侠 9 级，奥秘知识 1 级：每日 1+敏捷调整值次反弹法术	MARKER
+29084	Curse Breaker (Sp)	诅咒破除者(Sp)	CM 完美巫师圣武士 6 级，奥秘知识 1 级：每周移除诅咒，12 级起破除结界	MARKER
+29085	Arcane Hunter	奥法猎人	CM 完美巫师游侠 1 级，奥秘知识 1 级：1 级宿敌为奥术施法者与邪术使用者	MARKER
+29086	Stalwart Sorcerer	健壮术士	CM 完美巫师术士 1 级，奥秘知识 1 级：每术士等级 +2 生命	HP
+29087	Focused Specialist	专攻专精法师	CM 完美巫师专精法师 1 级：每环多准备两个专精学派法术	MARKER
+29088	Poison Use	用毒	幽域卓尔诗人或游荡者 1 级：受过用毒训练，淬毒不会毒到自己	MARKER
+29089	Master of Spiders	蜘蛛大师	幽域卓尔牧师 1 级：斥喝或命令虫类	TURN
+29090	Spider Shape	蜘蛛形态	幽域卓尔德鲁伊 5 级：野性变身为变种蜘蛛	MARKER
+29091	Sense Prey (Su)	感知之祷(Su)	幽域天佑者 5 级：每日 3 次颤动感知	MARKER
+29092	Hit-and-Run Tactics	麻雀战术	幽域卓尔战士 1 级：先攻 +2，对措手不及的目标伤害加敏捷	GRANT
+29093	Drow Specialization	卓尔专精	幽域卓尔法师 1 级：专精混乱、胁迫、黑暗、邪恶、恐惧	MARKER
+29094	Aspect of the Dragon	龙之仪态	龙之魔力德鲁伊 5 级：分部位变为龙的样子	MARKER
+29095	Draconic Fist	龙拳	龙之魔力武僧 1 级：每日武僧等级次，徒手攻击加能量伤害	MARKER
+29096	Drakken Familiar	龙化魔宠	龙之魔力魔剑客 4 级／术士或法师 1 级：魔宠有龙的外表与喷吐	MARKER
+29097	Favored of Bahamut/Tiamat	巴哈姆特／提亚马特的宠爱	龙之魔力天佑者 3 级，献身于巴哈姆特或提亚马特	MARKER
+29098	Inspire Awe	四面楚歌	龙之魔力吟游诗人 1 级：表演使敌人战栗	MARKER
+29099	Phynxkin Companion	猫龙搭档	龙之魔力德鲁伊 1 级／游侠 4 级：猫龙动物伙伴	MARKER

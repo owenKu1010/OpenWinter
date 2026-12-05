@@ -1,0 +1,38 @@
+Feat	English	Chinese	Prerequisite	Kind
+28970	Spontaneous Dispelling	自发解除	防护师变体：5级起放弃已准备法术(环数合计4以上，0环不算)自发施放解除魔法	MARKER
+28971	Spontaneous Greater Dispelling	自发高等解除	防护师变体：11级起放弃已准备法术(环数合计7以上)自发施放高等解除魔法	MARKER
+28972	Rapid Summoning	迅速召唤	咒法师变体：召唤怪物术施法时间改为一个标准动作	SPELLACTION
+28973	Enhanced Summoning: Dispel DC +2	进阶召唤：解除难度+2	咒法师变体5级：别人解除你召唤的生物，解除检定 DC +2	MARKER
+28974	Enhanced Summoning: Stats +2	进阶召唤：属性+2	咒法师变体10级：召唤的生物力量与体质 +2（强效召唤之外另加）	SUMMON
+28975	Enhanced Summoning: Dispel DC +4	进阶召唤：解除难度+4	咒法师变体15级：解除检定 DC 再 +2（合计 +4）	MARKER
+28976	Enhanced Summoning: Stats +4	进阶召唤：属性+4	咒法师变体20级：召唤的生物力量与体质再 +2（合计 +4）	SUMMON
+28977	Spontaneous Summoning	自发召唤	咒法师变体：失去一个已准备法术，施放低一环的召唤怪物术	SPONT
+28978	Enhanced Awareness	提升警觉	预言师变体：预言系法术 DC +1，察言观色成为本职技能	DC
+28979	Cohort	部属	惑控师变体：6级起得到一名部属(领导力等级算法，惑控师等级-2)	MARKER
+28980	Social Proficiency: Bluff	社交娴熟：唬骗	惑控师变体5/10/15/20级自选：唬骗 +2	SKILL
+28981	Social Proficiency: Diplomacy	社交娴熟：交涉	惑控师变体5/10/15/20级自选：交涉 +2	SKILL
+28982	Social Proficiency: Intimidate	社交娴熟：威吓	惑控师变体5/10/15/20级自选：威吓 +2	SKILL
+28983	Social Proficiency: Sense Motive	社交娴熟：察言观色	惑控师变体5/10/15/20级自选：察言观色 +2	SKILL
+28984	Energy Affinity: Acid	偏好能量：强酸	塑能师变体：施放强酸塑能系法术时施法者等级 +1	CL
+28985	Energy Affinity: Cold	偏好能量：寒冷	塑能师变体：施放寒冷塑能系法术时施法者等级 +1	CL
+28986	Energy Affinity: Electricity	偏好能量：电击	塑能师变体：施放电击塑能系法术时施法者等级 +1	CL
+28987	Energy Affinity: Fire	偏好能量：火焰	塑能师变体：施放火焰塑能系法术时施法者等级 +1	CL
+28988	Energy Affinity: Sonic	偏好能量：音波	塑能师变体：施放音波塑能系法术时施法者等级 +1	CL
+28989	Chains of Disbelief	连环质疑	幻术师变体：幻术识破规则改动（别人沟通细节不再得 +4；识破后仍需意志豁免）	MARKER
+28990	Shadow Shaper: Hide Intelligence	阴影塑造者：躲藏加智力	幻术师变体5级：躲藏检定另加智力调整值	MARKER
+28991	Shadow Shaper: Illusion DC	阴影塑造者：幻术难度	幻术师变体10级：幻术法术豁免 DC +1	DC
+28992	Shadow Shaper: Hide in Plain Sight	阴影塑造者：视线躲藏	幻术师变体15级：无需自然环境即可视线躲藏	MARKER
+28993	Shadow Shaper: Shadow Blend	阴影塑造者：融入阴影	幻术师变体20级：任何照明给予隐蔽的情形下获得全隐蔽	MARKER
+28994	Illusion Mastery	幻术掌控	幻术师变体：新学的幻术法术视同已应用法术熟稔	MARKER
+28995	Skeletal Minion	骷髅仆从	死灵师变体：1级起得到一个骷髅仆从(生命骰、护甲、力量、敏捷随等级成长)	MARKER
+28996	Undead Apotheosis I	亡灵转化 I	死灵师变体5级：对抗睡眠、震慑、变形、毒素、疾病的豁免 +2	SAVE
+28997	Undead Apotheosis II	亡灵转化 II	死灵师变体10级：对抗属性伤害、属性吸取、能量吸取的豁免 +4	MARKER
+28998	Undead Apotheosis III	亡灵转化 III	死灵师变体15级：对抗睡眠、震慑、变形、毒素、疾病的豁免提升到 +4	SAVE
+28999	Undead Apotheosis IV	亡灵转化 IV	死灵师变体20级：对重击有25%抗力(次级护命盔甲)	MARKER
+29000	Enhanced Undead	增强亡灵	死灵师变体：所造不死生物力量与敏捷 +4 增强加值，每生命骰多2点生命	SUMMON
+29001	Spell Versatility	万用法术	变化师变体5级起：每5级选一个已能施放的法术，永远视为变化系	MARKER
+29002	Favored Environment	偏好自然环境	巡林客变体：以自然环境取代宿敌(1级及每5级选环境，该环境的躲藏、聆听、潜行、侦察、生存与知识 +2，可逐步提升)	MARKER
+29003	Prestige Paladin (class substitution)	进阶圣武士(整职业替代)	进阶圣武士：整个职业替换为15级进阶职业（要有守序善良、基本攻击+4等进入条件）	MARKER
+29004	Prestige Ranger (class substitution)	进阶巡林客(整职业替代)	进阶巡林客：整个职业替换为15级进阶职业	MARKER
+29005	Prestige Bard (class substitution)	进阶诗人(整职业替代)	进阶诗人：整个职业替换为15级进阶职业	MARKER
+29006	Hunter Paladin: Favored Enemy	猎手圣武士：宿敌	猎手圣武士：如同游侠的宿敌，但只能选异怪、龙、巨人、人形怪物、邪恶异界生物或不死生物	MARKER

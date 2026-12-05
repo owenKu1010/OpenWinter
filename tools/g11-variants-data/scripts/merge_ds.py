@@ -3,7 +3,9 @@ import os, re, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 DS = os.path.join(HERE, 'ds_out'); OUT = os.path.join(HERE, 'merged')
 os.makedirs(OUT, exist_ok=True)
-FIX = {('BoarTotemRage', 'Excludes'): 'TotemApe;TotemBear;TotemDragon;TotemEagle;TotemLion;TotemSerpent;TotemWolf',
+FIX = {('SubAzurinClericL1', 'SpellAlign'): '1',   # 魂裔牧师：失去使用与自身阵营不符法术的能力
+       ('ElementalCompanion', 'CompanionList'): '66;67;68;69',   # A11：fork_companion 风66 土67 水68 火69
+       ('BoarTotemRage', 'Excludes'): 'TotemApe;TotemBear;TotemDragon;TotemEagle;TotemLion;TotemSerpent;TotemWolf',
        ('DraconicHeritage', 'SkillAdd'): '16',
        # 种族替换等级的生命骰以种族书为准（清点-B 第 8 栏），DS 填成了职业骰
        # DS 第五輪留空的种族行（空＝任何种族都能选，错）：法鳞、歌利亚、龙血
@@ -31,11 +33,13 @@ def merge(name, key):
     h2, r2 = rd(os.path.join(DS, name + '.draft.2da'))
     h3, r3 = rd(os.path.join(HERE, 'manual', name + '.2da'))
     h4, r4 = rd(os.path.join(HERE, 'manual2', name + '.2da'))
+    h5, r5 = rd(os.path.join(HERE, 'manual3', name + '.2da'))
+    EX = [rd(os.path.join(HERE, 'manual%d' % i, name + '.2da')) for i in range(4, 11)]
     h = list(h1 or h2 or h3 or h4)
-    for c in (h2 or []) + (h3 or []) + (h4 or []):
+    for c in (h2 or []) + (h3 or []) + (h4 or []) + (h5 or []) + [c for hx, _ in EX for c in (hx or [])]:
         if c not in h: h.append(c)
     rows, seen = [], {}
-    for hh, rr in ((h1, r1), (h3, r3), (h4, r4), (h2, r2)):
+    for hh, rr in ((h1, r1), (h3, r3), (h4, r4), (h5, r5)) + tuple(EX) + ((h2, r2),):
         for r in rr:
             d = dict(zip(hh, r)); k = tuple(d.get(c) for c in key)
             if k in seen:
@@ -48,12 +52,17 @@ def merge(name, key):
 h, rows = merge('fork_vslot', ('Class', 'Slot'))
 wr('fork_vslot.2da', h, rows)
 h, rows = merge('fork_variant', ('Label',))
+# 需求 418：龙裔圣武士 5 级龙驹坐骑选了就设字符串变量（Q 的 zh_dk_summon）
+if 'SetLocal' not in h:
+    h.append('SetLocal'); [r.append('****') for r in rows]
+for r in rows:
+    if r[0] == 'SubDragonbornPaladinL5': r[h.index('SetLocal')] = 'string:X3_PALMOUNT_SUMMONOVR=zh_dk_summon'
 for r in rows:
     for (lab, c), v in FIX.items():
         if r[0] == lab: r[h.index(c)] = v
 wr('fork_variant.2da', h, rows)
 for n in ('fork_feat_hit', 'fork_feat_skill', 'fork_foe'):
-    h, rows = merge(n, ('Feat', 'BaseItems') if n == 'fork_feat_hit' else ('Feat', 'Race') if n == 'fork_foe' else ('Feat', 'Skill'))
+    h, rows = merge(n, ('Feat', 'BaseItems') if n == 'fork_feat_hit' else ('Feat', 'Race') if n == 'fork_foe' else ('Feat', 'Skill', 'Cond', 'Versus'))
     wr(n + '.2da', h, rows)
 for n in ('fork_feat_ability', 'fork_feat_speed', 'fork_feat_terrain'):
     h, r = rd(os.path.join(HERE, n + '.2da')); wr(n + '.2da', h, r)
@@ -101,8 +110,8 @@ hh, rr = rd(os.path.join(OUT, 'fork_featbonus.2da')); wr('fork_featbonus.2da', h
 hb, rb = rd(os.path.join(BASEDIR, 'cls_spkn_sorc.2da')); wr('cls_spkn_spontdiv.2da', hb, [r[:len(hb)] for r in rb])
 
 # 专长 tsv
-def tsv(p): return [l.rstrip('\r\n').split('\t') for l in open(p, encoding='utf-8') if l.strip()]
-mine = tsv(os.path.join(HERE, 'g11_feats.tsv')) + tsv(os.path.join(HERE, 'manual', 'feats.tsv'))[1:] + tsv(os.path.join(HERE, 'manual2', 'feats.tsv'))[1:]; ds = tsv(os.path.join(DS, 'feats.draft.tsv'))
+def tsv(p): return [l.rstrip('\r\n').split('\t') for l in open(p, encoding='utf-8') if l.strip()] if os.path.exists(p) else [['']]
+mine = tsv(os.path.join(HERE, 'g11_feats.tsv')) + tsv(os.path.join(HERE, 'manual', 'feats.tsv'))[1:] + tsv(os.path.join(HERE, 'manual2', 'feats.tsv'))[1:] + tsv(os.path.join(HERE, 'manual3', 'feats.tsv'))[1:] + sum([tsv(os.path.join(HERE, 'manual%d' % i, 'feats.tsv'))[1:] for i in range(4, 11)], []); ds = tsv(os.path.join(DS, 'feats.draft.tsv'))
 exec(open(os.path.join(HERE, 'en_names.py'), encoding='utf-8').read())
 seen = {}; out = [ds[0]]
 for r in mine[1:] + ds[1:]:
@@ -113,6 +122,24 @@ for r in mine[1:] + ds[1:]:
     seen[r[0]] = 1; out.append(r + [''] * (len(ds[0]) - len(r)))
 open(os.path.join(OUT, 'feats.tsv'), 'w', encoding='utf-8', newline='\n').write('\n'.join('\t'.join(r) for r in out) + '\n')
 print('merged 完成：专长', len(out) - 1)
+# 批次 manual4..9 的其余效果表：并进 merged/（表头取并集，整行相同不重复）
+for i in range(4, 11):
+    d = os.path.join(HERE, 'manual%d' % i)
+    if not os.path.isdir(d): continue
+    for f in sorted(os.listdir(d)):
+        if not f.endswith('.2da') or f in ('fork_variant.2da', 'fork_vslot.2da'): continue
+        h, r = rd(os.path.join(d, f))
+        oh, orows = rd(os.path.join(OUT, f))
+        H = list(oh or h)
+        for c in h:
+            if c not in H: H.append(c)
+        rows, seen = [], set()
+        for hh, rr in ((oh, orows), (h, r)):
+            for x in rr:
+                d2 = dict(zip(hh or [], x)); row = [d2.get(c, '****') for c in H]
+                if tuple(row) in seen: continue
+                seen.add(tuple(row)); rows.append(row)
+        wr(f, H, rows)
 # 合并后接着算还原度标签（Restore 栏），免得每次重新产生都掉
 import subprocess
 subprocess.run([sys.executable, '-X', 'utf8', '-I', '-B', os.path.join(HERE, 'restore_tag.py')], check=True)
