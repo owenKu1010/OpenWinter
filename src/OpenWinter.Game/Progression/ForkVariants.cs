@@ -165,6 +165,9 @@ public static class ForkVariants
         return Done;
     }
 
+    /// <summary>Request 447: whether a variant of this class replaces the named slot (a totem barbarian gives up trap sense).</summary>
+    public static bool ReplacesSlot(World w, Creature c, int cls, string slot) => c.Locals.Strings.ContainsKey(Local + cls) && Active(w, c) && ReplacedSlots(w, c, cls).Contains(slot);
+
     /// <summary>The slots the creature's variants take the place of, for the class.</summary>
     public static HashSet<string> ReplacedSlots(World w, Creature c, int cls)
     {

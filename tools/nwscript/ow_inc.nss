@@ -6081,3 +6081,21 @@ int OW_Disassemble(object oGolem, int bHeap = TRUE)
     NWNXCall("NWNX_OpenWinter", "Disassemble");
     return NWNXPopInt();
 }
+
+// The divine class (classes.2da row) the transformed dragon's caster levels go to (fork_castshift feat; request 445), or -1 (no creature, no divine
+// transformation, no divine class).
+int OW_GetCastShiftClass(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "CastShiftClass");
+    return NWNXPopInt();
+}
+
+// Chooses that class (a divine spellcasting class the creature has levels in); -1 goes back to the first. 1 done, 0 not such a class.
+int OW_ChooseCastShiftClass(object oCreature, int nClass)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nClass);
+    NWNXCall("NWNX_OpenWinter", "ChooseCastShiftClass");
+    return NWNXPopInt();
+}

@@ -126,6 +126,7 @@ public sealed partial class CombatSystem
     public int Breath(Creature c, string label, GameObject? toward = null, int damageType = 0, bool free = false)
     {
         if (!ForkClassRules.Pnp(_world)) return BreathClassic;
+        if (c.Locals.Ints.GetValueOrDefault(ForkForms.NoBreathLocal) != 0) return BreathCannot;   // request 446: a form without its breath
         var t = _world.Resources.TwoDA(BreathTable);
         int row = -1;
         bool listed = false;

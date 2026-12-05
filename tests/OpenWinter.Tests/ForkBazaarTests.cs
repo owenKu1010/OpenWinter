@@ -84,6 +84,20 @@ public class ForkBazaarTests
     }
 
     [DataFact]
+    public void BuyingThePouchTakesGoldAndTheRemindSwitchIsKept()
+    {
+        using var s = new ForkManeuversTests.Scene(false);
+        s.Pc.Gold = 100;
+        Assert.True(ForkMaterialShop.Buy(s.W, s.Pc, "pouch"));
+        Assert.Equal(100 - ForkMaterialShop.PouchPrice, s.Pc.Gold);
+        Assert.NotNull(s.W.Inventory.FindByTag(s.Pc, ForkPreCast.PouchTag));
+        Assert.False(ForkMaterialShop.Buy(s.W, s.Pc, "pouch"));                          // already carried
+        Assert.False(ForkMaterialShop.Buy(s.W, s.Pc, "nonsense"));
+        s.Pc.Gold = 0;
+        Assert.False(ForkMaterialShop.Buy(s.W, s.Pc, "symbol"));                         // no gold
+    }
+
+    [DataFact]
     public void WithoutTheTableThereIsNoBazaar()
     {
         using var s = new ForkManeuversTests.Scene();

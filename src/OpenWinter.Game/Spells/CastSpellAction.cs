@@ -337,6 +337,7 @@ public sealed partial class CastSpellAction : GameAction
             {
                 foreach (var line in lacking) Feedback(world, owner, line);
                 Rules.ForkFocusShop.Offer(world, c, Spell, _slot.Class);
+                Rules.ForkMaterialShop.Offer(world, c, Spell, _slot.Class);
                 return false;
             }
             _stalk = _slot.Kind is not (SlotKind.Ability or SlotKind.Power) && Rules.ForkBeholder.StalkClass(world, _slot.Class);

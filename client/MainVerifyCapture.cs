@@ -281,6 +281,11 @@ public partial class Main
         if (_args.ContainsKey("verify-eyes")) await VerifyEyes(dir);
         if (_args.ContainsKey("verify-prcopt")) await VerifyPrcOptions(dir);
         if (_args.ContainsKey("verify-handbook")) await VerifyHandbookPages(dir);
+        if (_args.ContainsKey("verify-templates")) await VerifyTemplatePages(dir);
+        if (_args.ContainsKey("verify-cohorts")) await VerifyCohortPages(dir);
+        if (_args.ContainsKey("verify-epic")) await VerifyEpicPages(dir);
+        if (_args.ContainsKey("verify-legacy")) await VerifyLegacyPages(dir);
+        if (_args.ContainsKey("verify-switches")) await VerifySwitchPages(dir);
         if (_args.ContainsKey("verify-craft")) await VerifyCraft(dir);
         if (_args.ContainsKey("verify-417")) await VerifySpells417(dir);
         if (_args.ContainsKey("verify-zones")) await VerifyZones(dir);
@@ -617,6 +622,178 @@ public partial class Main
             {
                 await Wait(2.0);
                 GD.Print($"[verify] handbook: {entry} then {then} → stage {panel.RiteStep.Stage}");
+                await Shot(dir, name + "_next");
+            }
+        }
+    }
+
+    /// <summary>--verify-cohorts: the handbook's cohort pages (PRC_BONUS_COHORTS gives the character room for one): the menu,
+    /// the making of a custom cohort step by step (race, gender, class, alignment, confirm), registering, the Hathran's.</summary>
+    async Task VerifyCohortPages(string dir)
+    {
+        if (Spellbook != null) Spellbook.Visible = false;
+        static Node? Find(Node n, Func<Node, bool> what) => what(n) ? n : n.GetChildren().Select(c => Find(c, what)).FirstOrDefault(x => x != null);
+        if (Find(GetTree().Root, n => n is UI.Hud) is not { } hud) return;
+        hud.GetNodeOrNull("PrcOptionsNotice")?.QueueFree();
+        if (_server?.World is { } w) w.Module.Locals.Ints["PRC_BONUS_COHORTS"] = 1;
+        SendRulesInfo(classic: true);
+        async Task<UI.DialogPanel?> Open()
+        {
+            _session.Request("prc-options");
+            await Wait(2.5);
+            return Find(GetTree().Root, n => n is UI.DialogPanel) as UI.DialogPanel;
+        }
+        async Task Step(UI.DialogPanel panel, int value, string shot)
+        {
+            if (!panel.ChooseValue(value)) { GD.Print($"[verify] cohorts: {value} not offered at stage {panel.RiteStep.Stage} ({string.Join(",", panel.RiteStep.Values)})"); return; }
+            await Wait(2.0);
+            GD.Print($"[verify] cohorts: {value} → stage {panel.RiteStep.Stage}, {panel.RiteStep.Values.Length} values");
+            await Shot(dir, shot);
+        }
+        if (await Open() is not { } p) return;
+        await Step(p, 7, "60_cohorts");
+        await Step(p, 4, "61_cohort_race");
+        await Step(p, 6, "62_cohort_gender");      // racialtypes 6, human
+        await Step(p, 0, "63_cohort_class");       // male
+        await Step(p, 4, "64_cohort_align");       // classes 4, fighter
+        await Step(p, 4, "65_cohort_confirm");     // true neutral
+        if (await Open() is { } p2) await Step(p2, 6, "66_register");
+        if (await Open() is { } p3) await Step(p3, 56, "67_hathran");
+    }
+
+    /// <summary>--verify-epic: the handbook's epic spell pages (stages 3–6) drawn from sample choices, as PRC8 would send
+    /// them: a test character can't be an epic spellcaster (21 hit dice), so this checks the look only.</summary>
+    async Task VerifyEpicPages(string dir)
+    {
+        if (Spellbook != null) Spellbook.Visible = false;
+        static Node? Find(Node n, Func<Node, bool> what) => what(n) ? n : n.GetChildren().Select(c => Find(c, what)).FirstOrDefault(x => x != null);
+        if (Find(GetTree().Root, n => n is UI.Hud) is not { } hud) return;
+        hud.GetNodeOrNull("PrcOptionsNotice")?.QueueFree();
+        SendRulesInfo(classic: true);
+        _session.Request("prc-options");
+        await Wait(2.5);
+        if (Find(GetTree().Root, n => n is UI.DialogPanel) is not UI.DialogPanel panel) return;
+        const int Back = -268435457;
+        // Spell names as PRC8 gives them: the spell feat's name.
+        var names = new List<(string, int)>();
+        if (_session.Content is { } content)
+        {
+            var epic = content.Resources.TwoDA("epicspells");
+            var feat = content.Resources.TwoDA("feat");
+            for (int row = 0; row < Math.Min(epic.RowCount, 9); row++)
+            {
+                int f = epic.GetInt(row, "SpellFeatID", -1);
+                string name = f >= 0 && uint.TryParse(feat.Get(f, "FEAT"), out var str) ? content.Resources.TlkString(str) : epic.Get(row, "LABEL");
+                names.Add((name.Length > 0 ? name : epic.Get(row, "LABEL"), row));
+            }
+        }
+        panel.PreviewStep(3, "请选择。", ("返回", Back), ("从径向菜单移除传奇法术。", 1), ("把传奇法术加入径向菜单。", 2), ("管理生效中的传奇法术：意外复活。", 3),
+            ("研究传奇法术。", 4), ("列出已掌握的传奇法术。", 5), ("列出已掌握的传奇法术种子。", 6));
+        await Wait(1.5);
+        await Shot(dir, "70_epic");
+        panel.PreviewStep(4, "选择要添加的法术。", [.. names, ("返回", Back)]);
+        await Wait(1.5);
+        await Shot(dir, "71_epic_add");
+        panel.PreviewStep(5, "选择要移除的法术。", ("返回", Back));
+        await Wait(1.5);
+        await Shot(dir, "72_epic_remove_none");
+        panel.PreviewStep(6, "选择要解除的预设法术。", ("解除所有预设复活。", 1), ("返回", Back));
+        await Wait(1.5);
+        await Shot(dir, "73_epic_conting");
+        GD.Print($"[verify] epic: {names.Count} sample spells");
+    }
+
+    /// <summary>--verify-switches: the old version's code switches: the list (1), searched, and one switch's value (2) stepped once.</summary>
+    async Task VerifySwitchPages(string dir)
+    {
+        if (Spellbook != null) Spellbook.Visible = false;
+        static Node? Find(Node n, Func<Node, bool> what) => what(n) ? n : n.GetChildren().Select(c => Find(c, what)).FirstOrDefault(x => x != null);
+        if (Find(GetTree().Root, n => n is UI.Hud) is not { } hud) return;
+        hud.GetNodeOrNull("PrcOptionsNotice")?.QueueFree();
+        SendRulesInfo(classic: true);
+        _session.Request("prc-options");
+        await Wait(2.5);
+        if (Find(GetTree().Root, n => n is UI.DialogPanel) is not UI.DialogPanel panel) return;
+        async Task Step(int value, string shot)
+        {
+            if (!panel.ChooseValue(value)) { GD.Print($"[verify] switches: {value} not offered at stage {panel.RiteStep.Stage} ({panel.RiteStep.Values.Length} values)"); return; }
+            await Wait(2.0);
+            GD.Print($"[verify] switches: {value} → stage {panel.RiteStep.Stage}, {panel.RiteStep.Values.Length} values");
+            await Shot(dir, shot);
+        }
+        await Step(1, "80_switches");
+        if (Find(panel, n => n is LineEdit l && l.Name == "SwitchSearch") is LineEdit search)
+        {
+            search.Text = "COHORT";
+            search.EmitSignal(LineEdit.SignalName.TextChanged, search.Text);
+            await Wait(1.0);
+            await Shot(dir, "81_switches_search");
+        }
+        await Step(0, "82_switch_value");
+        await Step(1, "83_switch_plus1");
+    }
+
+    /// <summary>--verify-legacy: the handbook's Weapons of Legacy pages: buy or study (38), the study list (39) and a
+    /// weapon's page (40) for real; the buy list (35), its confirmation (36) and the rituals (37) from sample choices,
+    /// since a test character holds too little gold.</summary>
+    async Task VerifyLegacyPages(string dir)
+    {
+        if (Spellbook != null) Spellbook.Visible = false;
+        static Node? Find(Node n, Func<Node, bool> what) => what(n) ? n : n.GetChildren().Select(c => Find(c, what)).FirstOrDefault(x => x != null);
+        if (Find(GetTree().Root, n => n is UI.Hud) is not { } hud) return;
+        hud.GetNodeOrNull("PrcOptionsNotice")?.QueueFree();
+        SendRulesInfo(classic: true);
+        _session.Request("prc-options");
+        await Wait(2.5);
+        if (Find(GetTree().Root, n => n is UI.DialogPanel) is not UI.DialogPanel panel) return;
+        async Task Step(int value, string shot)
+        {
+            if (!panel.ChooseValue(value)) { GD.Print($"[verify] legacy: {value} not offered at stage {panel.RiteStep.Stage} ({string.Join(",", panel.RiteStep.Values)})"); return; }
+            await Wait(2.0);
+            GD.Print($"[verify] legacy: {value} → stage {panel.RiteStep.Stage}, {panel.RiteStep.Values.Length} values");
+            await Shot(dir, shot);
+        }
+        await Step(35, "74_legacy");
+        await Step(2, "75_legacy_study");
+        int first = panel.RiteStep.Values.Where(v => v > 0).DefaultIfEmpty(-1).Min();
+        if (first > 0) await Step(first, "76_legacy_page");
+        panel.PreviewStep(35, "选择要购买的传古武器。", ("黑弓手之弓", 2), ("璀璨晚星", 3), ("霸凌者拳套", 4), ("骸骨残余", 5));
+        await Wait(1.5);
+        await Shot(dir, "77_legacy_buy");
+        panel.PreviewStep(36, "你已选择：璀璨晚星\n一把闪耀着暮光的晨星锤，传说由一位圣武士在最长的夜里锻造。\n\n确定要这把传古武器吗？", ("是", 1), ("否", 0));
+        await Wait(1.5);
+        await Shot(dir, "78_legacy_confirm");
+        panel.PreviewStep(37, "选择要举行的传古仪式", ("购买次级传古，花费 璀璨晚星，需 13500 金币", 13500));
+        await Wait(1.5);
+        await Shot(dir, "79_legacy_ritual");
+    }
+
+    /// <summary>--verify-templates: the handbook's template pages: the list, an acquired template's page, the half-dragon's
+    /// bloodlines and its confirmation (a 1st-level character, so the inherited ones are open).</summary>
+    async Task VerifyTemplatePages(string dir)
+    {
+        if (Spellbook != null) Spellbook.Visible = false;
+        static Node? Find(Node n, Func<Node, bool> what) => what(n) ? n : n.GetChildren().Select(c => Find(c, what)).FirstOrDefault(x => x != null);
+        if (Find(GetTree().Root, n => n is UI.Hud) is not { } hud) return;
+        hud.GetNodeOrNull("PrcOptionsNotice")?.QueueFree();
+        SendRulesInfo(classic: true);
+        foreach (var (pick, name, then) in new (int, string, int)[] { (25, "57_template_dark", 0), (4, "58_halfdragon", 1) })
+        {
+            _session.Request("prc-options");
+            await Wait(2.5);
+            if (Find(GetTree().Root, n => n is UI.DialogPanel) is not UI.DialogPanel panel) return;
+            if (!panel.ChooseValue(9)) { GD.Print($"[verify] templates: entry not offered ({string.Join(",", panel.RiteStep.Values)})"); return; }
+            await Wait(2.0);
+            GD.Print($"[verify] templates: list stage {panel.RiteStep.Stage}, {panel.RiteStep.Values.Length} values");
+            if (pick == 25) await Shot(dir, "57_templates");
+            if (!panel.ChooseValue(pick)) { GD.Print($"[verify] templates: {pick} not offered"); continue; }
+            await Wait(2.0);
+            GD.Print($"[verify] templates: {pick} → stage {panel.RiteStep.Stage}, values {string.Join(",", panel.RiteStep.Values)}");
+            await Shot(dir, name);
+            if (then != 0 && panel.ChooseValue(then))
+            {
+                await Wait(2.0);
+                GD.Print($"[verify] templates: then {then} → stage {panel.RiteStep.Stage}");
                 await Shot(dir, name + "_next");
             }
         }
