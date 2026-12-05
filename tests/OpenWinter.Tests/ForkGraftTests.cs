@@ -518,6 +518,54 @@ public class ForkGraftTests
     }
 
 
+    // ---- Request 468: the grafters of the handbook ----
+
+    const string Shops468 = "   Shop Graft PriceMult RemovePrice Name\n0 S1 Cheap 1.5 300 Fleshwarper\n1 S1 TYPE:UNDEAD **** **** ****\n2 S2 Cheap **** **** Illithid\n";
+
+    [DataFact]
+    public void AWorkshopGrafterIsMadeForEachPlayerAndShopAndTakesACommissionWithoutBeingNear()
+    {
+        var (w, pc) = Setup();
+        ForkBeholderTests.Table(w, ForkGraftShop.Table, Shops468);
+        Assert.True(ForkGraftWorkshop.Available(w));
+        Assert.Equal(["S1", "S2"], ForkGraftWorkshop.Shops(w).Select(s => s.Shop));
+        Assert.Equal("Fleshwarper", ForkGraftWorkshop.Shops(w)[0].Name);
+        Assert.Equal(["UNDEAD"], ForkGraftWorkshop.Shops(w)[0].Kinds);
+        var g1 = ForkGraftWorkshop.Of(w, pc, "s1")!;
+        Assert.Same(g1, ForkGraftWorkshop.Of(w, pc, "S1"));
+        Assert.NotSame(g1, ForkGraftWorkshop.Of(w, pc, "S2"));
+        Assert.Null(ForkGraftWorkshop.Of(w, pc, "NOPE"));
+        Assert.True(ForkGraftWorkshop.IsMine(g1, pc));
+        pc.Gold = 5000;
+        Assert.Equal(3000, ForkGraftShop.Price(w, g1, Cheap));                                  // the shop's own price
+        Assert.Equal(ForkGraft.Ok, ForkGraftShop.Commission(w, pc, g1, pc, Cheap));              // no grafter standing at hand
+        Assert.Equal(2000, pc.Gold);
+        Assert.Equal(ForkGraft.Ok, ForkGraftShop.Commission(w, pc, ForkGraftWorkshop.Of(w, pc, "S2")!, pc, Cheap)); // another shop, another one
+        Assert.True(ForkGraft.Near(w, g1, pc));
+        pc.InCombat = true;
+        Assert.False(ForkGraft.Near(w, g1, pc));                                                 // not while in a fight
+    }
+
+    [DataFact]
+    public void AWorkshopCommissionComesBackFromThePlayerAfterTheGrafterIsLost()
+    {
+        var (w, pc) = Setup();
+        ForkBeholderTests.Table(w, ForkGraftShop.Table, Shops468);
+        var g = ForkGraftWorkshop.Of(w, pc, "S2")!;
+        pc.Gold = 5000;
+        Assert.Equal(ForkGraft.Ok, ForkGraftShop.Commission(w, pc, g, pc, Cheap));
+        ForkGraftWorkshop.SaveAll(w, pc);
+        Assert.Contains("OW_GRAFT_WS_S2", pc.Locals.Strings.Keys);
+        w.Destroy(g);
+        var back = ForkGraftWorkshop.Of(w, pc, "S2")!;
+        Assert.NotSame(g, back);
+        Assert.Equal(Cheap, ForkGraft.Job(w, back)?.Graft);
+        Assert.Equal(pc, ForkGraft.Job(w, back)?.Bearer);
+        Assert.Equal(2000, ForkGraftShop.Cancel(w, pc, back));
+        ForkGraftWorkshop.Save(w, back, pc);
+        Assert.DoesNotContain("OW_GRAFT_WS_S2", pc.Locals.Strings.Keys);
+    }
+
     [DataFact]
     public void AGraftMasteryFeatLetsAMakerMakeAKindWhateverItsRace()
     {

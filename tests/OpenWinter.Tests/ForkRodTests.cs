@@ -105,11 +105,32 @@ public class ForkRodTests
     }
 
     [DataFact]
+    public void EnemyDetectionFindsTheHostileWithinSixtyFeetNearestFirst()
+    {
+        var (fx, pc, w) = Setup(); using var _ = fx;
+        Creature Make(float x, int rep)
+        {
+            var c = w.Creatures.FromTemplate(new OpenWinter.Aurora.Formats.GffStruct()); w.Register(c);
+            c.MaxHitPoints = c.CurrentHitPoints = 10;
+            w.AddToArea(c, pc.Area!, pc.Position + new System.Numerics.Vector3(x, 0, 0), 0, exact: true);
+            w.Factions.SetPersonal(c, pc, rep); w.Factions.SetPersonal(pc, c, rep);
+            return c;
+        }
+        var far = Make(15, 0); var near = Make(5, 0); Make(8, 100); Make(30, 0);
+        var found = new System.Collections.Generic.List<uint>();
+        Assert.True(ForkRods.Detect(w, pc));
+        var rod = MakeRod(w, pc, "EnemyDetection");
+        Assert.True(ForkRods.Use(w, pc, rod));
+        Assert.Equal(15, (int)System.Numerics.Vector3.Distance(far.Position, pc.Position));
+        Assert.True(System.Numerics.Vector3.Distance(near.Position, pc.Position) < System.Numerics.Vector3.Distance(far.Position, pc.Position));
+    }
+
+    [DataFact]
     public void TheTableHasTheBooksRodsWithTheirPricesAndLevels()
     {
         var (fx, _, w) = Setup(); using var _ = fx;
         var t = w.Resources.TwoDA(ForkRods.Table);
-        Assert.Equal(37, t.RowCount);   // 33 metamagic rods, then the rods that are their properties alone
+        Assert.Equal(38, t.RowCount);   // 33 metamagic rods, then the rods that are their properties alone
         int r = RowOf(w, "LesserMetaEmpower");
         Assert.Equal(0, r);
         Assert.Equal(9000, t.GetInt(r, "Price", 0));

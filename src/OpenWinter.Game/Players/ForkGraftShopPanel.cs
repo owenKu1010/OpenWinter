@@ -34,6 +34,8 @@ public sealed class ForkGraftShopPanel : IWorldSystem
     /// <summary>The body with a graft being made for it by a grafter: how far on (a status row).</summary>
     public static IEnumerable<StatusRow> Rows(World w, Creature pc)
     {
+        ForkGraftWorkshop.Restore(w, pc);
+        ForkGraftWorkshop.SaveAll(w, pc);
         if (!pc.Locals.Objects.TryGetValue(ForkGraftShop.CommissionLocal, out uint id)) yield break;
         if (w.Get<Creature>(id) is not { } grafter || ForkGraft.Job(w, grafter) is not { Removal: false } job || job.Bearer != pc || ForkGraftShop.Payer(grafter) == 0)
         {
@@ -93,12 +95,14 @@ public sealed class ForkGraftShopPanel : IWorldSystem
 
     static void Result(World w, Creature pc, string op, int graft, int code, int gold = 0)
     {
+        ForkGraftWorkshop.SaveAll(w, pc);
         w.Output?.Notify("graft-result", pc, new { op, graft, code, gold }, pc);
         w.System<ForkStatus>().Soon(pc);
     }
 
     static Creature? Grafter(Request r) =>
-        r.Obj<Creature>("grafter") is { IsDestroyed: false, IsDead: false } g && g != r.Player && Near(r, g) ? g : null;
+        r.Obj<Creature>("grafter") is { IsDestroyed: false, IsDead: false } g && g != r.Player
+            && (ForkGraftWorkshop.IsVirtual(g) ? ForkGraftWorkshop.IsMine(g, r.Player) : Near(r, g)) ? g : null;
 
     static bool Near(Request r, Creature other) =>
         r.World.Whereabouts(r.Player).Area is { } here && here == r.World.Whereabouts(other).Area
