@@ -5525,6 +5525,34 @@ int OW_Whirlwind(object oCreature, int bOn = TRUE)
     return NWNXPopInt();
 }
 
+// 接口 424. oCreature (a water elemental with OW_VORTEX = 1) turns into a whirlpool (bOn = TRUE) under water, once every 10 minutes, for
+// 1 round per 2 Hit Dice, or takes its own shape again (bOn = FALSE). Returns 1 done, 2 already one, 0 not able, -1 not under water,
+// -2 used in the last 10 minutes, -5 classic rules.
+int OW_Vortex(object oCreature, int bOn = TRUE)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(bOn);
+    NWNXCall("NWNX_OpenWinter", "Vortex");
+    return NWNXPopInt();
+}
+
+// 接口 424. The whirlpool oElemental lets oVictim go (OBJECT_INVALID: everyone). Returns how many went free.
+int OW_VortexRelease(object oElemental, object oVictim = OBJECT_INVALID)
+{
+    NWNXPushObject(oElemental);
+    NWNXPushObject(oVictim);
+    NWNXCall("NWNX_OpenWinter", "VortexRelease");
+    return NWNXPopInt();
+}
+
+// 接口 424. The water elemental whose whirlpool holds oCreature, OBJECT_INVALID for none.
+object OW_VortexHolder(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "VortexHolder");
+    return NWNXPopObject();
+}
+
 // 接口 409. oCreature crushes ("crush") or sweeps its tail ("sweep"), if fork_bigattack.2da gives it that: every enemy within
 // the reach (and, for the sweep, the half circle behind it) and small enough makes a Reflex save, DC 10 + half its Hit Dice +
 // its Strength modifier, or takes the dice of its size as bludgeoning damage (the row says: half on a save, thrown down on a
