@@ -118,6 +118,7 @@ public static class CharacterRequests
                 will = CreatureRules.BaseSave(w, c, 3),
             },
             spellResistance = CreatureRules.SpellResistance(w, c),
+            powerResistance = Rules.ForkPowerResistance.Value(w, c),
             protections = ForkSheetProtections.Of(w, c),
             arcaneFailure = CreatureRules.ArcaneSpellFailure(w, c),
             armourCheckPenalty = CreatureRules.ArmourCheckPenalty(w, c),

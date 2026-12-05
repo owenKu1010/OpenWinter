@@ -210,6 +210,10 @@ public static partial class OpenWinterPlugin
     [NwnxFunc("OpenWinter", "InWater")]
     static void InWater(NwnxCall n) => n.Push(n.PopObject<Creature>() is { } c ? (SavantForm.InWater(n.World, c) ? 1 : 0) : -1);
 
+    /// <summary>PowerResistance (push the creature; pops its power resistance, 0 none or the classic rules, -1 no creature). Request 467.</summary>
+    [NwnxFunc("OpenWinter", "PowerResistance")]
+    static void PowerResistance(NwnxCall n) => n.Push(n.PopObject<Creature>() is { } c ? Rules.ForkPowerResistance.Value(n.World, c) : -1);
+
     /// <summary>FlybyAttack (push the attacker, the target, the location to go to first, the location to go to after, either with an invalid area to skip it; pops 1 queued, 0 classic, -1 no target, -2 can't attack, -3 not flying, -4 no Flyby Attack). Request 427.</summary>
     [NwnxFunc("OpenWinter", "FlybyAttack")]
     static void FlybyAttack(NwnxCall n)

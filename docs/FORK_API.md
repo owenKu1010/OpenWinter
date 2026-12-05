@@ -19,7 +19,12 @@
 
 | ApiLevel | 内容 |
 |---|---|
+| 98 | 需求 419 照原书核对（K2）：秘银护甲的熟练度也按轻一级算（重甲只需中甲熟练，中甲只需轻甲熟练；MIC「移动、擅长及其它限制」）；防具检定减值总共 −3 已含精制品的 −1（引擎本来就不另减，加测试）；重量仍减半；不采 RotW 的秘银表 |
 | 97 | 需求 456 第 20、22、30 项：脚本函数 OW_Stabilize(生物)、OW_IsStable(生物)（NWNX OpenWinter.Stabilize、OpenWinter.IsStable，变量 OW_STABLE）；伤害护盾标签可带 BARE、REFLEX=难度、REFLEXNONE=难度（变量 OW_SHIELD）；OW_SendHome(生物, 旗标)（NWNX OpenWinter.SendHome）。 需求 456 第 34 项：feat.2da 栏 ForkRace、ForkMinCasterLevel（专长先决的种族与施法者等级）。 需求 456 第 26 项：fork_song 栏 Spell（原版歌当专长施放时算“正在唱”并问表演干扰）。 |
+| 97 | 需求 467（灵能抗力独立于法术抗力，PnP）：生物整数／所穿物品整数 `OW_POWER_RESISTANCE`、表 `fork_powerres`（Feat Race Class MinLevel Value PerLevel）给灵能抗力；灵能力量（`psi_pow_` 脚本或 fork_psionics 的力量表里的）查灵能抗力，法术仍查法术抗力；「穿透灵能抗力」专长降灵能抗力，不再降法术抗力；函数 `OpenWinter.PowerResistance`；角色表多一个 `powerResistance`。经典规则不变 |
+| 96 | 需求 456 第 47 项：`fork_keepform` 加选填栏 `Spell`（身上有这个法术编号的效果就算符合，契灵哈詹提 19026）；`Revert` 列在 `Petrify` 为 1 时石化也落下、一轮后解除（原来只有变形） |
+| 92 | 需求 466 撤回：Family 与它的三处用法已还原（域法术只给单一法术，不连整组；防护阵营是 G11 资料问题）。另有：需求 456 第 27 项：OW_CastAs 多两个参数——豁免难度、效果持续秒数上限（旧写法不变）。第 24、28 项：掘地结束被推出地面可按距离受伤（变量 OW_BURROW_CRUSH）；脚本函数 OW_EffectSaveDC(效果) 读造出效果的施法的豁免难度（NWNX OpenWinter.EffectSaveDC）。 |
+| 91 | （已在 92 撤回：域法术整组学会不符原书，防护陣營是 G11 资料问题。）需求 466：域法术若是主法术（spells.2da `Master`）或是主法术的子法术，整组子法术一起算——自动学会、法术书的域法术位、建角法术页、先决里的「已有法术」、能不能施放都一样（例：防护邪恶 138 带防护善 136、混乱 139、秩序 140；主法术 321）。资料不用改。 |
 | 95 | 需求 456 第 48 项：`fork_grafttype` 选填栏 KnowFeat（有该专长＝会做这类移植体，不看种族）。 |
 | 94 | 需求 440 补：`fork_immune_fx` 新 Kind PARALYZE（Rounds 轮或 Dice，不豁免；绞杀魔像对魔绳术）。 |
 | 93 | 需求 465（NPC 收钱代做移植）：函数 `OpenWinter.GraftShopPanel`／`GraftShopCommission`／`GraftShopPrice`（脚本 `OW_GraftShopPanel` 等）；表 `fork_graftshop`；请求 `graft-shop-offers`、`graft-commission`、`graft-shop-remove`、`graft-shop-cancel`、`graft-shop-resume`、`graft-shop-wait`，通知 `graft-shop-panel`、`graft-shop-offers`，`graft-result` 多 op（commission/remove/cancel/resume/wait/refund）；状态行 `graft/commission`。玩家付全额市价、不付经验；每 1000 gp 一天；取消或放太久（IdleDays）退回没做的部分。 |
@@ -239,6 +244,7 @@
 | `OpenWinter.Madness` | 读的生物、豁免难度（0＝19）、来源物件 | 1 中了疯狂诅咒，0 豁免过了、已被诅咒或经典规则。卷匣魔像的卷轴（需求 438，煽动疯狂）：不过意志检定就立刻失去 1 点智力，之后每周再 1 点、不会恢复，智力 0 死亡；遗骸上的物品或放置物的脚本来调它|
 | `OpenWinter.MadnessCure` | 生物 | 1 解除了疯狂诅咒（有限祈愿术的脚本来调）|
 | `OpenWinter.FreeAttack` | 攻击者、目标 | 1 命中、0 没中、−1 没打成（经典规则、够不着、已死）。用主手武器全加值打一次近战，不占动作、不用掉本轮的借机攻击次数、也不引发借机（需求 451，圣念者的审判）
+| `OpenWinter.PowerResistance` | 生物 | 灵能抗力（需求 467，PnP；经典规则回 0，没有生物回 −1）。ow_inc 的 `OW_GetPowerResistance` |
 | `OpenWinter.GrappleCheck` | 甲、乙、甲的额外加值 | 对抗擒抱检定（需求 456 第 31 项，PnP）：甲掷擒抱加值（基本攻击、力量、体型、专长、fork_grapplemod、OW_GRAPPLE_BONUS）加额外加值，乙掷被攻击一方的加值；平手比加值，再平重掷。1 甲赢、0 乙赢、−1 经典规则或没有生物。ow_inc 的 `OW_GrappleCheck` |
 | `OpenWinter.InWater` | 生物 | 1＝在游泳或站在水面（surfacemat 的 IsWater，不含飞行），0 不在，−1 没有生物（需求 456 第 21 项）。ow_inc 的 `OW_InWater` |
 | `OpenWinter.Shapechange` | 生物、外观行、生物蓝图 resref（空＝用外观行）、最多生命骰（0＝不限）、秒数（0＝直到结束或休息）、只限植物 | 0 成功、1 经典规则、2 没这个形态、3 生命骰太多、4 不在 fork_plantforms 里、5 在 fork_form 形态中、6 已是这个样子。任意变身（需求 455，只 PnP）：只换外观与体型，属性、生命值、装备、灵能与法术都留着，所以还能显能；fork_form 的形态或休息会结束它|
@@ -2745,6 +2751,8 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 
 `OW_SPELLSCHOOL`（生物字符串：这个角色自己选定算某学派的法术，`法术号:学派字母;…`，需求 456 第 11 项，`SpellTable.ChosenSchool`）
 
+`OW_POWER_RESISTANCE`（生物或所穿物品整数：灵能抗力，需求 467，`ForkPowerResistance`）
+
 `OW_NO_AIR_UNTIL`（生物整数：NoAir 函数给的“没有空气”到世界时钟第几秒为止；到期自己清） `OW_NULLFIELD_WINKED`（生物字符串：在失效场里暂时消失的召唤生物要回到的地方） `OW_NULLFIELD_SHAPE_HP`（生物整数：变形被失效场暂停时，形体剩下的额外生命值，恢复时用回这个数，接口 321） `OW_SR_VERSUS`（效果第四个字符串的前缀：条件法术抗力的描述子位元）
 `OW_CRY_FROM` `OW_CRY_AT` `OW_CRY_SAVE`（生物：听懂了哪些敌人的战吼、什么时候、豁免加值还在不在） `OW_CRIED_AT`（生物：这一边上次喊战吼的时间） `OW_PARLEY_TRIED`（生物：谁试过对它喊话停战） `OW_LANG_GUESS_`（生物整数前缀 `OW_LANG_GUESS_<语言>_<说话者标签>`：猜语言的结果） `OW_READ_`（生物整数前缀 `OW_READ_<语言>_<物件标签>`：解读文字的结果，−1 看出了大意，否则是失败时的等级＋1）
 
@@ -2798,6 +2806,7 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 | `fork_metacut` | Feat Meta Cut | 专长减少的超魔升阶 |
 | `fork_rod` | Key Name Price CasterLevel Spells Feats Props Effect Meta MaxLevel Uses | 权杖（需求 397）。每一行是一支能打造的权杖；引擎自带一张（`ForkRods.BuiltIn`：DMG p.236 的超魔权杖：强效、延远、延时、极效、瞬发、默发，加 MIC／完美奥术的链发与能量替换〔酸冷电火〕，每种次级／一般／高等，共 33 行），模组有同名表就用模组的。**只往后加行，不改号**。**物品整数 `OW_ROD` ＝ 本表行号 ＋ 1**（0＝不是做出来的权杖；读取时减 1）。权杖是 base 44 空杖（蓝图 `nw_wmgrd002`，属性清空）。Key 短名；Name 英文（走字串表翻译，数字则当 strref）；Price 市价；CasterLevel；Spells 前置法术 spells.2da 行号，逗号分隔，可空；Feats 前置专长（超魔权杖是对应的超魔专长，选填，打造流程可读可不读）；Props 打造后挂上的物品属性，格式 `type,sub,cost,costValue,param,paramValue`，多个用 `;` 隔开，可空（超魔权杖是「施法：独有能力」每日 3 次，让权杖能被「使用」）；Effect 引擎对这支权杖做的事，现在只有 `metamagic`，空＝只有 Props；Meta 超魔权杖给的 METAMAGIC 值（含带数字的，如能量替换）；MaxLevel 能用在几环以下的法术（次级 3、一般 6、高等 9）；Uses 每日次数（目前固定 3，写在 Props 里） |
 | `fork_deitydomain` | Deity Domain | 神祇给的领域（需求 96）：一行一个领域，别名用 `\|` 隔开 |
+| `fork_powerres` | Feat Race Class MinLevel Value PerLevel | 灵能抗力（需求 467）：符合的行取最大值，Value＋PerLevel×（Class 的等级，没填 Class 就是总等级） |
 | `fork_metaquick` | Feat Meta | 有这个专长时，自发施法加上 Meta 里的超魔不再变成整轮动作（PnP 子规则「超魔」开着时；Meta 可多位相加） |
 | `fork_autometa` | Feat Meta MaxLevel | 免升阶的超魔 |
 | `fork_spellaccess` | Feat Column | 可学另一张法术表的法术 |

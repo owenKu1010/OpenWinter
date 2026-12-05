@@ -265,7 +265,8 @@ public sealed partial class EffectSystem : IWorldSystem
         // A Dragon Ascendant keeps its form whatever another does to it; its own magic still works (ForkDragons).
         if ((e.Type == k["EFFECT_TYPE_POLYMORPH"] || e.Type == NwRules.EffectPetrify) && target is Creature form
             && e.Creator != form.Id && ForkDragons.KeepsItsForm(_world, form, e.Type == NwRules.EffectPetrify)) return false;
-        if (e.Type == k["EFFECT_TYPE_POLYMORPH"] && target is Creature reverting && e.Creator != reverting.Id && ForkDragons.RevertsForm(_world, reverting))
+        if ((e.Type == k["EFFECT_TYPE_POLYMORPH"] || e.Type == NwRules.EffectPetrify) && target is Creature reverting && e.Creator != reverting.Id
+            && ForkDragons.RevertsForm(_world, reverting, e.Type == NwRules.EffectPetrify))
         {
             var kind = e.Type; var maker = e.Creator; int spell = e.SpellId;
             _world.After(6f, () => { foreach (var x in reverting.Effects.Where(x => x.Type == kind && x.Creator == maker && x.SpellId == spell).ToList()) Remove(reverting, x); });   // request 456, 16: back a round later

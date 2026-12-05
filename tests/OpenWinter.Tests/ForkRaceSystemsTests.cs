@@ -664,6 +664,27 @@ public class ForkRaceSystemsTests
     [DataTheory]
     [InlineData(false)]
     [InlineData(true)]
+    public void PowerResistanceIsItsOwnNumberAndBreachingWearsOnlyIt(bool classic)
+    {
+        var w = Make(classic, ("fork_powerres", "Feat Race Class MinLevel Value PerLevel\r\n0 **** **** 2 3 10 1\r\n"));
+        var c = w.Creatures.FromTemplate(new GffStruct());
+        c.Race = Human;
+        c.Classes.Clear();
+        c.Classes.Add(new CreatureClass { Class = 2, Level = 5 });
+        Assert.Equal(classic ? 0 : 15, ForkPowerResistance.Value(w, c));                    // 10 + 1 a level of class 2
+        c.Locals.Ints[ForkPowerResistance.Local] = 30;
+        Assert.Equal(classic ? 0 : 30, ForkPowerResistance.Value(w, c));                    // the best of the sources
+        var k = EffectConstants.Of(w);
+        w.System<EffectSystem>().Apply(new Effect { Type = NwRules.EffectSpellResistanceDecrease, Tag = ForkPowerResistance.BreachTag, Ints = { [0] = 4 }, Creator = c.Id }, k.Permanent, c, 0);
+        Assert.Equal(classic ? 0 : 26, ForkPowerResistance.Value(w, c));
+        c.Locals.Ints.Remove(ForkPowerResistance.Local);
+        Assert.Equal(0, classic ? 0 : CreatureRules.SpellResistance(w, c));                // spell resistance has none to lose
+        Assert.False(ForkPowerResistance.Answers(w, 0));                                    // spell 0 is no power
+    }
+
+    [DataTheory]
+    [InlineData(false)]
+    [InlineData(true)]
     public void HarmingWhatTheRaceSworeToSpareCosts(bool classic)
     {
         const int Dragon = 11, GreenLook = 44, TreeWalk = 5402;

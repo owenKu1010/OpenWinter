@@ -161,27 +161,31 @@ public static class ForkDragons
             if (petrify && t.GetInt(i, "Petrify", 0) == 0) continue;
             if (t.GetInt(i, "Revert", 0) != 0) continue;   // request 456, 16: this row lets the change land and undoes it (RevertsForm)
             if (t.GetInt(i, "Book", 0) != 0 && !Combat.ForkClassRules.Pnp(w)) continue;
-            int cls = t.GetInt(i, "Class", -1), feat = t.GetInt(i, "Feat", -1);
-            if (cls < 0 && feat < 0) continue;
-            if (cls >= 0 && CreatureRules.ClassLevel(c, cls) < Math.Max(1, t.GetInt(i, "MinLevel", 1))) continue;
-            if (feat >= 0 && !CreatureRules.HasFeat(w, c, feat, ignoreUses: true)) continue;
-            return true;
+            if (RowFits(w, c, t, i)) return true;
         }
         return false;
     }
 
+    /// <summary>Whether the creature is what a fork_keepform row names: Class (with MinLevel), Feat, or Spell (request 456, 47: a spell effect of that number on it, a vestige's).</summary>
+    static bool RowFits(World w, Creature c, OpenWinter.Aurora.Formats.TwoDA t, int i)
+    {
+        int cls = t.GetInt(i, "Class", -1), feat = t.GetInt(i, "Feat", -1), spell = t.GetInt(i, "Spell", -1);
+        if (cls < 0 && feat < 0 && spell < 0) return false;
+        if (cls >= 0 && CreatureRules.ClassLevel(c, cls) < Math.Max(1, t.GetInt(i, "MinLevel", 1))) return false;
+        if (feat >= 0 && !CreatureRules.HasFeat(w, c, feat, ignoreUses: true)) return false;
+        if (spell >= 0 && !c.Effects.Any(e => e.SpellId == spell)) return false;
+        return true;
+    }
+
     /// <summary>Request 456, 16: a fork_keepform row with Revert 1 that fits the creature (Class/MinLevel/Feat, Book as for the others): another's polymorph takes hold but is gone a round later (a hagspawn's).</summary>
-    public static bool RevertsForm(World w, Creature c)
+    public static bool RevertsForm(World w, Creature c, bool petrify = false)
     {
         var t = w.Resources.TwoDA(KeepFormTable);
         for (int i = 0; i < t.RowCount; i++)
         {
             if (t.GetInt(i, "Revert", 0) == 0 || t.GetInt(i, "Book", 0) != 0 && !Combat.ForkClassRules.Pnp(w)) continue;
-            int cls = t.GetInt(i, "Class", -1), feat = t.GetInt(i, "Feat", -1);
-            if (cls < 0 && feat < 0) continue;
-            if (cls >= 0 && CreatureRules.ClassLevel(c, cls) < Math.Max(1, t.GetInt(i, "MinLevel", 1))) continue;
-            if (feat >= 0 && !CreatureRules.HasFeat(w, c, feat, ignoreUses: true)) continue;
-            return true;
+            if (petrify && t.GetInt(i, "Petrify", 0) == 0) continue;   // request 456, 47: a row with Petrify 1 lets petrification land and lifts it as well
+            if (RowFits(w, c, t, i)) return true;
         }
         return false;
     }

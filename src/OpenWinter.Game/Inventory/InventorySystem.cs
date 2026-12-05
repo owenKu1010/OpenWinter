@@ -770,7 +770,7 @@ public sealed partial class InventorySystem : IWorldSystem
 
     int ArmorProficiency(Item item)
     {
-        int ac = Rules.BaseAC(item);
+        int ac = global::OpenWinter.Game.Rules.ForkMithral.LighterAC(_world, item, Rules.BaseAC(item));   // request 419: mithral armour counts one category lighter for proficiency too (MIC: movement, proficiency and other limits)
         return ac >= 6 ? 2 : ac >= 4 ? 4 : ac >= 1 ? 3 : -1; // heavy / medium / light; clothing needs none
     }
 
