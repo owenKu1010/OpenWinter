@@ -52,6 +52,7 @@ public partial class DmBlueprintPreview : VBoxContainer
     Camera3D _camera = null!;
     Label _caption = null!;
     Label _measure = null!;
+    Label _stats = null!;
     OmniLight3D? _lamp;
     string _shown = "";
 
@@ -115,7 +116,11 @@ public partial class DmBlueprintPreview : VBoxContainer
         AddChild(_caption);
         _measure = UiTheme.Label("", 12, UiTheme.Muted);
         AddChild(_measure);
-        _caption.Visible = _measure.Visible = !Bare;
+        _stats = UiTheme.Label("", 13, UiTheme.Text);
+        _stats.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _stats.CustomMinimumSize = new Vector2(Preferred.X, 0);
+        AddChild(_stats);
+        _caption.Visible = _measure.Visible = _stats.Visible = !Bare;
         if (Bare) _frame.CustomMinimumSize = Vector2.Zero;
     }
 
@@ -142,6 +147,7 @@ public partial class DmBlueprintPreview : VBoxContainer
         Clear();
         string shown = name.Length > 0 ? name : resref;
         _caption.Text = $"{shown}  ({resref})";
+        _stats.Text = DmBlueprintStats.Describe(_content, kind, resref);
 
         var (data, glow) = CachedModelOf(kind, resref);
         if (data is null)
@@ -155,10 +161,21 @@ public partial class DmBlueprintPreview : VBoxContainer
             return;
         }
 
-        var built = ModelBuilder.BuildStatic(data, _content.Materials, shareMeshes: false);
-        _pivot.AddChild(built.Root);
+        // 生物是帶骨架的蒙皮模型（世界裡走 CreatureView.BuildSkinned）；用靜態建法會把網格散成一團，所以生物走蒙皮、停在綁定姿勢。
+        Node3D root = kind == "creature"
+            ? SkinnedBody(data)
+            : ModelBuilder.BuildStatic(data, _content.Materials, shareMeshes: false).Root;
+        _pivot.AddChild(root);
         if (glow is { } lit) _pivot.AddChild(Lamp(lit));
-        Frame(built.Root);
+        Frame(root);
+    }
+
+    /// <summary>同 CreatureView：骨架要帶動畫清單才會畫出蒙皮網格；停在第一格（綁定姿勢）。</summary>
+    Node3D SkinnedBody(ModelData data)
+    {
+        var source = PartBasedBuilder.AnimationSource(data, _content);
+        var clips = OpenWinter.Aurora.Models.MotionClips.Clips(_content.Models, source, null);
+        return ModelBuilder.BuildSkinned(data, _content.Materials, null, clips.Select(c => c.Animation).ToList(), warm: true);
     }
 
     /// <summary>A creature by its look alone (no blueprint), e.g. an appearance.2da row.</summary>
@@ -182,6 +199,7 @@ public partial class DmBlueprintPreview : VBoxContainer
         }
         _lamp = null;
         _shown = "";
+        if (_stats != null) _stats.Text = "";
     }
 
     // ------------------------------------------------------------------ 藍圖 → 模型
@@ -222,7 +240,14 @@ public partial class DmBlueprintPreview : VBoxContainer
                 // A creature is not one model: the skeleton plus a mesh per body part, plus what it wears and holds.
                 // DmCreatureLook rebuilds the look the way the server builds it from a live creature.
                 if (DmCreatureLook.FromUtc(_content, resref) is not { } look) return (null, null);
-                return (PartBasedBuilder.Build(look, _content), CreatureLight.For(look, _content)?.Color);
+                // 同 CreatureView：MODELTYPE 以 P 開頭才是拼件人形；其餘（哥布林、龍…）是 appearance.2da RACE 欄那個整身模型。
+                var table = _content.Resources.TwoDA("appearance");
+                ModelData? body = table.Get(look.Type, "MODELTYPE").StartsWith("P", StringComparison.OrdinalIgnoreCase)
+                    ? PartBasedBuilder.Build(look, _content)
+                    : _content.Models.Get(table.Get(look.Type, "RACE")) is { } plain
+                        ? PartBasedBuilder.WithHeldItems(_content.Tinter.TintModel(plain, PartBasedBuilder.Layers(look.Colors, null)), look, _content, 0)
+                        : null;
+                return (body, CreatureLight.For(look, _content)?.Color);
 
             default:
                 return (null, null);
