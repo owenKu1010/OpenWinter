@@ -1367,7 +1367,8 @@ int OW_ContingencyFire(object oCreature, string sTag)
 
 // The fork's psionics (tabletop rules). nWhat: 0 power points left, 1 the most the creature can have, 2 those that
 // need no manifesting class (race, feats, the OW_PSI_BONUS local), 3 its highest manifester level (0 for none;
-// ApiLevel 8). -1 for no creature.
+// ApiLevel 8), 4 the caster level bonus its OW_CL_BONUS effects give now, 5 the manifester level bonus of its
+// OW_PSI_ML_BONUS effects (ApiLevel 54). -1 for no creature.
 int OW_PowerPointsOf(object oCreature, int nWhat = 0)
 {
     NWNXPushObject(oCreature);
