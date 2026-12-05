@@ -129,7 +129,7 @@ public class ForkTurnDriveTests
     }
 
     [DataFact]
-    public void APlayersTurnWaitsForThePlayerAndEndsAfterSixSecondsOfActing()
+    public void APlayersTurnWaitsForThePlayerAndEndsOnlyWhenThePlayerSaysSo()
     {
         using var f = new ModuleTransitionTests.Fixture();
         var a = f.Join("One").Session.Creature!;
@@ -158,7 +158,9 @@ public class ForkTurnDriveTests
         Run(w, 3);
         Assert.Equal(other.Id, turns.Order!.Current);
         Assert.Equal(3, turns.TurnSecondsLeft, 1);
-        Run(w, 3.2);                                      // six seconds of acting: the turn is over by itself
+        Run(w, 10);                                       // six seconds and more of acting: a player's turn is not cut short
+        Assert.Equal(other.Id, turns.Order!.Current);
+        Assert.True(turns.EndTurn(other));
         Assert.Equal(first.Id, turns.Order!.Current);
     }
 

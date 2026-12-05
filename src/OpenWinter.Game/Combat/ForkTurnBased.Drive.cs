@@ -7,8 +7,8 @@ namespace OpenWinter.Game.Combat;
 /// Turn-based combat joined to the fight itself (a fork addition): a creature going into combat starts an encounter
 /// (<see cref="CombatSystem.CombatEntered"/>, <see cref="Gather"/>), everyone in it but the one whose turn it is stands
 /// still (<see cref="ActGates"/>), and that one's round of attacks begins and ends with its turn
-/// (<see cref="CombatSystem.RoundDriver"/>). A turn lasts as long as six seconds of acting: time spent with nothing
-/// queued does not count, so a player may think. A player ends the turn with <see cref="EndTurn"/>; a creature without
+/// (<see cref="CombatSystem.RoundDriver"/>). A turn of a creature without a player lasts six seconds of acting; a player's turn has no limit and
+/// ends when the player ends it with <see cref="EndTurn"/>; a creature without
 /// a player ends it when it has nothing left to do. When no two enemies are left the world goes back to real time.
 /// </summary>
 public sealed partial class ForkTurnBased
@@ -110,7 +110,8 @@ public sealed partial class ForkTurnBased
         // Something queued, or an attack order the turn still has attacks for.
         bool busy = c.Actions.Count > 0 || !_swingsDone && combat.TargetOf(c) != GameObject.InvalidId;
         if (busy) { _acted += dt; _idle = 0; } else if (!c.IsPC) _idle += dt;     // a player may think as long as it likes
-        if (_acted >= ForkTurnOrder.RoundSeconds || !c.IsPC && !busy && _idle >= IdleSeconds) Next(combat);
+        // A player's turn ends only when the player says so (EndTurn); the six seconds of acting and the idle pass are for the rest.
+        if (!c.IsPC && (_acted >= ForkTurnOrder.RoundSeconds || !busy && _idle >= IdleSeconds)) Next(combat);
     }
 
     /// <summary>The one whose turn it is ends it (the player's button). False when it is not that creature's turn.</summary>
