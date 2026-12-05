@@ -7,7 +7,7 @@ namespace OpenWinter.Content;
 public static class ForkRelease
 {
     /// <summary>This build's release tag. Bump it in the commit that gets tagged.</summary>
-    public const string Current = "v0.2.0-zh.15";
+    public const string Current = "v0.2.0-zh.14.1";
 
     public const string LatestApi = "https://api.github.com/repos/owenKu1010/OpenWinter/releases/latest";
 
@@ -20,9 +20,9 @@ public static class ForkRelease
     /// <summary>The settings value of the dev channel; the stable channel is "".</summary>
     public const string DevChannel = "dev";
 
-    static readonly Regex Shape = new(@"^v\d{1,6}\.\d{1,6}\.\d{1,6}-zh\.\d{1,6}$", RegexOptions.CultureInvariant);
+    static readonly Regex Shape = new(@"^v\d{1,6}\.\d{1,6}\.\d{1,6}-zh\.\d{1,6}(\.\d{1,6})?$", RegexOptions.CultureInvariant);
     // A dev build is a pre-release of the next version: v0.2.0-zh.5-dev.3.
-    static readonly Regex DevShape = new(@"^v\d{1,6}\.\d{1,6}\.\d{1,6}-zh\.\d{1,6}(-dev\.\d{1,6})?$", RegexOptions.CultureInvariant);
+    static readonly Regex DevShape = new(@"^v\d{1,6}\.\d{1,6}\.\d{1,6}-zh\.\d{1,6}(\.\d{1,6})?(-dev\.\d{1,6})?$", RegexOptions.CultureInvariant);
 
     /// <summary>The codes that switch the update check to the dev channel (the maintainers' main update line).</summary>
     public static bool IsDevCode(string? code) =>
@@ -78,8 +78,10 @@ public static class ForkRelease
     {
         static int[] Numbers(string s)
         {
-            var main = Regex.Match(s, @"^v?\d+\.\d+\.\d+-zh\.\d+").Value;
+            var main = Regex.Match(s, @"^v?\d+\.\d+\.\d+-zh\.\d+(\.\d+)?").Value;
             var numbers = Regex.Matches(main.Length > 0 ? main : s, @"\d+").Select(m => int.Parse(m.Value)).ToList();
+            // zh.14 is zh.14.0: a point release (zh.14.1) comes after it and before zh.15.
+            if (main.Length > 0 && numbers.Count == 4) numbers.Add(0);
             // The pre-release number; a finished release ranks above any of them.
             var pre = Regex.Match(s, @"-(?:dev\.|test)(\d+)$");
             if (main.Length > 0) numbers.Add(pre.Success ? int.Parse(pre.Groups[1].Value) : int.MaxValue);
