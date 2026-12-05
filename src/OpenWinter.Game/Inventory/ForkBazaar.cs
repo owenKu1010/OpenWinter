@@ -13,7 +13,7 @@ namespace OpenWinter.Game.Inventory;
 /// fork_bazaar.2da: ResRef (a blueprint, or an engine generator: @focus every row of fork_focus, @focus:Label one row, @pouch the
 /// component pouch, @holysymbol, @unholy, @nature), Shelf (SYSTEM, WEAPON, ARMOR, MATERIAL, COMPONENT, SCROLL, EPIC, MISC), Price (**** the
 /// item's own value, else gold for one), Source (a short name for the line that added it), Rules (**** both, PNP or CLASSIC: on sale
-/// under that rule set only), MinLevel (**** none; the buyer's character level before it is shown), Switch (optional; **** or missing: always; else a module integer's name, request 443: on sale only while it is not 0, PRC8's old mc_* components under PRC_MATERIAL_COMPONENTS).
+/// under that rule set only), MinLevel (**** none; the buyer's character level before it is shown), Switch (optional; **** or missing: always; else a module integer's name, request 443: on sale only while it is not 0; or matmode:book, matmode:gold, matmode:prc: on sale only under that material rule, see ForkMaterials).
 /// </para>
 /// <para>PRC8's shops prc_magiccraft (MATERIAL), prc_scrolls (SCROLL) and prc_epicspells (EPIC) are folded in; the epic books are shown only to a caster of level 21 or more.</para>
 /// </summary>
@@ -131,7 +131,9 @@ public static class ForkBazaar
         bool pnp = Combat.ForkClassRules.Pnp(w);
         if (rules == "PNP" && !pnp || rules == "CLASSIC" && pnp) return true;
         if (item.Locals.Ints.GetValueOrDefault(MinLevelLocal) is > 0 and var min && pc.TotalLevel < min) return true;
-        if (item.Locals.Strings.GetValueOrDefault(SwitchLocal) is { Length: > 0 } sw && w.Module.Locals.Ints.GetValueOrDefault(sw) == 0) return true;
+        if (item.Locals.Strings.GetValueOrDefault(SwitchLocal) is { Length: > 0 } sw
+            && (sw.StartsWith("matmode:", StringComparison.OrdinalIgnoreCase) ? !ForkMaterials.Mode(w).Equals(sw[8..].Trim(), StringComparison.OrdinalIgnoreCase)
+                : w.Module.Locals.Ints.GetValueOrDefault(sw) == 0)) return true;
         return item.Locals.Strings.GetValueOrDefault(ShelfLocal) == EpicShelf && !EpicCaster(w, pc);
     }
 
