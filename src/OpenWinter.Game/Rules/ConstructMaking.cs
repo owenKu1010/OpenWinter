@@ -30,12 +30,12 @@ public static class ConstructMaking
         new("homunculus", "Homunculus", "zh_homunculus", 2000, 1050, 78, 4, ["arcaneeye", "mirrorimage", "mending"], [61, 62], 12, -1, 11, 2000, 0, 0, 0, 4, true),
         // MM3 (3R book) golems, each made on a blueprint of its own (from Q, zh_golem_*); without it the work is refused. Their evil/good, plane and Craft
         // (alchemy, rope, silk) requirements are not asked for here: the game has no such skill or alignment check on the maker.
-        new("alchemical", "Alchemical golem", "zh_golem_alchemical", 70000, 36000, 2720, 14, ["geas", "limitedwish", "poison", "polymorphany"], [], 20, -1, 0, 2500, 200, 25000, 2000, 20, true),
+        new("alchemical", "Alchemical golem", "zh_golem_alchem", 70000, 36000, 2720, 14, ["geas", "limitedwish", "poison", "polymorphany"], [], 20, -1, 0, 2500, 200, 25000, 2000, 20, true),
         new("gloom", "Gloom golem", "zh_golem_gloom", 40000, 25000, 1200, 11, ["crushingdespair", "limitedwish", "planarbinding", "polymorphany"], [61], 21, -1, 0, 2500, 200, 25000, 2000, 20, true),
         new("mud", "Mud golem", "zh_golem_mud", 65000, 33000, 2560, 14, ["geas", "limitedwish", "polymorphany", "transmuterocktomud"], [62, 61], 15, -1, 0, 2500, 200, 25000, 2000, 20, true),
         new("hangman", "Hangman golem", "zh_golem_hangman", 144000, 72625, 5710, 16, ["animaterope", "geas", "limitedwish", "polymorphany"], [], 20, -1, 0, 2500, 200, 25000, 2000, 20, true),
-        new("prismatic", "Prismatic golem", "zh_golem_prismatic", 250000, 150000, 8000, 17, ["greaterplanarbinding", "polymorphany", "prismaticsphere", "wish"], [61], 22, -1, 0, 2500, 200, 25000, 2000, 20, true),
-        new("shadestell", "Shadestell golem", "zh_golem_shadestell", 130000, 70000, 4800, 17, ["energydrain", "geas", "limitedwish", "polymorphany", "shadowevocation"], [], 30, -1, 0, 2500, 200, 25000, 2000, 20, true),
+        new("prismatic", "Prismatic golem", "zh_golem_prismat", 250000, 150000, 8000, 17, ["greaterplanarbinding", "polymorphany", "prismaticsphere", "wish"], [61], 22, -1, 0, 2500, 200, 25000, 2000, 20, true),
+        new("shadestell", "Shadestell golem", "zh_golem_shadest", 130000, 70000, 4800, 17, ["energydrain", "geas", "limitedwish", "polymorphany", "shadowevocation"], [], 30, -1, 0, 2500, 200, 25000, 2000, 20, true),
         new("web", "Web golem", "zh_golem_web", 65000, 33000, 2560, 14, ["geas", "limitedwish", "poison", "polymorphany", "spiderclimb", "web"], [], 20, -1, 0, 2500, 200, 25000, 2000, 20, true),
         new("iron", "Iron golem", "nw_goliron", 150000, 80000, 5600, 16, ["cloudkill", "geas", "limitedwish", "polymorphany"], [25, 26], 20),
     ];
