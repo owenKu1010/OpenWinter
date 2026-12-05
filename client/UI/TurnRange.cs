@@ -5,7 +5,7 @@ namespace OpenWinter.Client.UI;
 
 /// <summary>
 /// 回合制行动范围（脚下半透明圆）：**两段**。数据来自状态通道（<see cref="TurnFeed"/> 的 turn:move 行）。
-/// 构想取自贡献者 woodheader358 的 TurnRange，按本分支的移动预算重写；不锁 WASD（走超过额度由服务端挡回原位）。
+/// 构想取自贡献者 woodheader358 的 TurnRange，按本分支的移动预算重写；走完额度（含标准动作那一段）就锁 WASD 和按住鼠标走位，并把踏步动作切回站立（使用者 2026-12-05 要求）；服务端另有挡回原位。
 /// <list type="bullet">
 /// <item>内圈 = 这一回合「移动动作」还能走的距离；</item>
 /// <item>外圈 = 再加上「标准动作」还能换来的那一次（移动动作没用完时几乎看不见；标准动作一旦用掉就整段消失）。</item>
@@ -77,6 +77,7 @@ public partial class TurnRange : Node
 
     public override void _ExitTree()
     {
+        Gameplay.PlayerInput.MovementLock = false;
         TurnFeed.Changed -= OnFeed;
         _inner?.QueueFree();
         _outer?.QueueFree();
@@ -135,6 +136,7 @@ public partial class TurnRange : Node
         var me = Session.Controlled;
         if (me == null || !IsInstanceValid(me))
         {
+            Gameplay.PlayerInput.MovementLock = false;
             if (_inner != null) _inner.Visible = false;
             if (_outer != null) _outer.Visible = false;
             return;
@@ -142,6 +144,15 @@ public partial class TurnRange : Node
         float walked = _anchor == Vector3.Zero ? 0f : (me.Position - _anchor).Length() / MetresPerFoot;
         float moveFeet = Math.Max(0f, _anchorMove - walked);
         float totalFeet = Math.Max(0f, _anchorTotal - walked);
+        // Out of movement altogether (the standard action's second move included): no more walking input, and the stepping stops
+        // at once, in the combat stance.
+        bool lockNow = _active && totalFeet <= 0.05f;
+        if (lockNow && !Gameplay.PlayerInput.MovementLock && me is Views.CreatureView cv && cv.Animator is { } an)
+        {
+            an.SetDrive(Net.MovementMode.Stand);
+            an.StopGesture();
+        }
+        Gameplay.PlayerInput.MovementLock = lockNow;
         if (_inner == null || _outer == null) return;
         bool show = _active && totalFeet > 0.05f && me.Visible;
         var basis = new Basis(new Vector3(1, 0, 0), new Vector3(0, 0, 1), new Vector3(0, 1, 0));

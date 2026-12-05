@@ -42,6 +42,10 @@ public partial class PlayerInput : Node
     /// <summary>True while a full-screen menu (game menu, options, loading) has the keyboard: no movement or camera keys.</summary>
     public static bool Blocked { get; set; }
 
+    /// <summary>Turn-based combat: the one acting has walked as far as the turn allows. The movement keys and a held mouse send no more
+    /// movement, so the character stops where it is instead of stepping in place against the server's limit (TurnRange sets it).</summary>
+    public static bool MovementLock { get; set; }
+
     static readonly string[] Gestures = { "greeting", "salute", "tlklaugh", "drink", "taunt" };
     static readonly string[] Attacks = { "nwslashl", "nwkickr", "1hslashr" };
     int _gesture, _attack;
@@ -177,6 +181,7 @@ public partial class PlayerInput : Node
             turn = (Input.IsActionPressed(ActionCatalog.TurnLeft) ? 1 : 0) - (Input.IsActionPressed(ActionCatalog.TurnRight) ? 1 : 0);
         }
         KeyInput = Scripted != null ? Vector2.Zero : input;
+        if (MovementLock && Scripted == null) { input = Vector2.Zero; walk = false; }
         if (Scripted != null)
         {
             var scriptedDir = input.LengthSquared() > 0.01f ? CameraRelative(input.Normalized()) : Vector3.Zero;
