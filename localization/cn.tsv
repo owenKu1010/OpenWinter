@@ -7046,3 +7046,20 @@ Step the value up or down. For most switches, 0 is off and any other value on.	�
 Value now	当前值
 {0} (off)	{0}（关闭）
 {0} (on)	{0}（开启）
+Material components missing	缺少法术材料
+The spell	法术
+The spell wasn't cast: it needs the components its book names, carried in your pack.	法术没有施放：需要原书写明的材料，并带在背包里。
+The spell wasn't cast: it needs a spell component pouch, or a holy symbol for a divine focus.	法术没有施放：需要法术材料包；神圣法器则需要圣徽。
+Components: {0}	成分：{0}
+Holy symbol	圣徽
+Still short {0} gold of components.	材料还差价值 {0} 金币。
+Open the Curio Bazaar	打开奇珍集市
+You have {0} gold.	你有 {0} 金币。
+Material component	材料成分
+Focus component	法器
+Divine focus	神圣法器
+Experience cost	经验消耗
+Verbal component	言语成分
+Somatic component	姿势成分
+Remind me again	重新开启缺材料提醒
+Show the missing-components card again when a spell is held back for want of its components.	法术因缺材料施放失败时，再次显示提醒小窗。

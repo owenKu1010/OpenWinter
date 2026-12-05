@@ -286,6 +286,7 @@ public partial class Main
         if (_args.ContainsKey("verify-epic")) await VerifyEpicPages(dir);
         if (_args.ContainsKey("verify-legacy")) await VerifyLegacyPages(dir);
         if (_args.ContainsKey("verify-switches")) await VerifySwitchPages(dir);
+        if (_args.ContainsKey("verify-components")) await VerifyComponentCard(dir);
         if (_args.ContainsKey("verify-craft")) await VerifyCraft(dir);
         if (_args.ContainsKey("verify-417")) await VerifySpells417(dir);
         if (_args.ContainsKey("verify-zones")) await VerifyZones(dir);
@@ -731,6 +732,73 @@ public partial class Main
         }
         await Step(0, "82_switch_value");
         await Step(1, "83_switch_plus1");
+    }
+
+    /// <summary>--verify-components: the missing-components card (request 444) from sample notifies: the pouch and holy
+    /// symbol to buy, then the book's components short in gold.</summary>
+    async Task VerifyComponentCard(string dir)
+    {
+        static Node? Find(Node n, Func<Node, bool> what) => what(n) ? n : n.GetChildren().Select(c => Find(c, what)).FirstOrDefault(x => x != null);
+        if (Find(GetTree().Root, n => n is UI.Hud) is not { } hud) return;
+        hud.GetNodeOrNull("PrcOptionsNotice")?.QueueFree();
+        UI.ComponentLackNotice.Show(_session, hud, "魔法飞弹",
+            [new("pouch", "法术材料包", 5, true), new("symbol", "圣徽", 1, true)], 0, "book", ["V", "S", "M"], 12);
+        await Wait(1.5);
+        await Shot(dir, "90_component_pouch");
+        UI.ComponentLackNotice.Show(_session, hud, "石肤术",
+            [], 250, "book", ["V", "S", "M"], 40);
+        await Wait(1.5);
+        await Shot(dir, "91_component_short");
+        hud.GetNodeOrNull("ComponentLackNotice")?.QueueFree();
+        GD.Print("[verify] components: shown");
+        await Wait(1);
+        // The real server: its own offer for a spell the character can't cast (no pouch; stoneskin's diamond dust short),
+        // then the card's buttons: buy the pouch, "Don't remind me again", and the offer again (no card now).
+        if (_server?.World is not { } w || w.Get<OpenWinter.Game.Objects.Creature>(_session.ControlledId) is not { } pc) return;
+        string? got = null;
+        void On(NotifyMessage n) { if (n.Kind == "component-lack") got = n.Json; }
+        _session.NotifyReceived += On;
+        w.Inventory.ChangeGold(pc, 300 - pc.Gold);
+        // No pouch, so the card offers one to buy.
+        while (w.Inventory.FindByTag(pc, OpenWinter.Game.Rules.ForkPreCast.PouchTag) is { } pouch) w.Destroy(pouch);
+        GD.Print($"[verify] components: pouch rule {w.Pnp(OpenWinter.Game.PnpRule.ComponentPouch)}, classic {w.ClassicChoice}");
+        foreach (int spell in new[] { 25, 69, 172 })
+        {
+            got = null;
+            OpenWinter.Game.Rules.ForkMaterialShop.Offer(w, pc, spell, 10);
+            await Wait(2);
+            GD.Print($"[verify] components: server offer for spell {spell}: {got ?? "none"}");
+            if (got != null) { await Shot(dir, $"92_component_server_{spell}"); break; }
+        }
+        if (hud.GetNodeOrNull("ComponentLackNotice") is { } card)
+        {
+            static Node? FindIn(Node n, string name) => n.Name == name ? n : n.GetChildren().Select(c => FindIn(c, name)).FirstOrDefault(x => x != null);
+            if (FindIn(card, "Buy_pouch") is Button buy && !buy.Disabled)
+            {
+                buy.EmitSignal(BaseButton.SignalName.Pressed);
+                await Wait(2);
+                GD.Print($"[verify] components: bought pouch: {w.Inventory.FindByTag(pc, OpenWinter.Game.Rules.ForkPreCast.PouchTag) != null}, gold {pc.Gold}");
+            }
+        }
+        // "Don't remind me again" on a fresh card, then the server's offer once more.
+        UI.ComponentLackNotice.Show(_session, hud, "测试", [], 10, "book", [], 0);
+        await Wait(1);
+        static Node? FindNever(Node n) => n is CheckBox { Name: var nm } && nm == "NeverAgain" ? n : n.GetChildren().Select(FindNever).FirstOrDefault(x => x != null);
+        if (hud.GetNodeOrNull("ComponentLackNotice") is { } c2 && FindNever(c2) is CheckBox never)
+        {
+            never.ButtonPressed = true;
+            await Wait(2);
+            GD.Print($"[verify] components: no-remind local {pc.Locals.Ints.GetValueOrDefault(OpenWinter.Game.Rules.ForkMaterialShop.NoRemindLocal)}");
+            c2.QueueFree();
+        }
+        got = null;
+        OpenWinter.Game.Rules.ForkMaterialShop.Offer(w, pc, 172, 10);
+        await Wait(2);
+        GD.Print($"[verify] components: offer after no-remind: {got ?? "none"}");
+        _session.Request("component-remind", new { off = false });
+        await Wait(2);
+        GD.Print($"[verify] components: remind back on, local {pc.Locals.Ints.GetValueOrDefault(OpenWinter.Game.Rules.ForkMaterialShop.NoRemindLocal)}");
+        _session.NotifyReceived -= On;
     }
 
     /// <summary>--verify-legacy: the handbook's Weapons of Legacy pages: buy or study (38), the study list (39) and a
