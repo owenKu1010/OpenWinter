@@ -301,7 +301,7 @@ public static class SpellbookRequests
     /// <summary>Spells of a level that go in its domain slots: the cleric's domain spells and the feats' own.</summary>
     static List<int> KeptSpells(World w, Creature c, int classIndex, int level, IEnumerable<int> available)
     {
-        var domain = DomainSpells(w, c.Classes[classIndex], level).ToHashSet();
+        var domain = DomainSpells(w, c, c.Classes[classIndex], level).ToHashSet();
         var feats = ForkSpellLists.FeatSlotFeats(c, c.Classes[classIndex].Class, level);
         return available.Where(s => domain.Contains(s) || feats.Any(f => ForkSpellLists.IsFeatSpell(w, f, s))).ToList();
     }
