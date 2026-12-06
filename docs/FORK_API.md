@@ -19,6 +19,8 @@
 
 | ApiLevel | 内容 |
 |---|---|
+| 268 | 需求 518（灵晶留在别处，只 PnP 的灵能用）：生物整数 `OW_STAY`＝1 时它的跟随命令（ActionForceFollowObject）原地等着不动（仍是主人的灵晶／魔宠，主人的异能仍可经它施放，设回 0 又跟着走）；发出者（OW_SpellEmitter）是生物时，主人与它超过 `OW_LINK_RANGE`（生物整数，米）就结束这个发出者，REASON `far`；灵晶没设就取 1 英里（1609 米，XPH p.22）。别的发出者没有距离限制。没有新名字。限制：脚本的随从 AI 若自己重新下命令移动，要它别动就得自己查 OW_STAY；遥视的视点距离不在这里管。需求 518、ApiLevel 268 |
+| 269 | 需求 521（集市卖成品权杖）：`fork_bazaar` 的 ResRef 可写 `@rod`（fork_rod 每一行各一件）或 `@rod:<fork_rod 的 Key>`（一行），引擎照该行生成成品权杖（名称、基础物品、属性、施法者等级与打造出来的一样）；Price 栏 `****`＝照 fork_rod 的 Price，写了数字就用数字。Shelf 沿用现有货架代码（MATERIAL，或客户端认得的 ROD）。没有新名字。需求 521、ApiLevel 269 |
 | 262 | 需求 516（fork_gear 配件效果，只 PnP）：`fork_gear` 选填五栏，**全部可 `****`**：`AcCheck`（护甲检定减值加几点，正数＝更差，浮力辅助 1、蓟毛内衬 1）、`ArcaneFail`（奥术失败加几个百分点，配重 10、蓟毛 −5）、`MaxDex`（最大敏捷加减几点，配重 −1；护甲没有敏捷上限时不动）、`Spikes`（1＝穿着时擒抱当甲刺，1d6、小型 1d4：甲刃、破网刺）、`SkillBonus`（`技能:加值;…`，写法同 fork_material，穿着就有的无名加值：骑乘束带 `ride:1`、迷彩 `hide:2`、消音衬里 `movesilently:2`、龙骨 `swim:2`）。物品用 `xGear` 写配件行标签（原有）。限制：藏刃类（甲刃当武器出刀、弓刃、手弩刃、脚刃等）的“视作某武器、攻击 −2、移动动作启动”还没做；其余没有引擎规则的配件留作说明。没有新名字。需求 516、ApiLevel 262 |
 | 261 | 需求 514（泥形怪强酸溶掉防具与武器，只 PnP）：生物整数 `OW_ACID_DISSOLVE`（反射 DC；灰泥怪 16、黑布丁 21；没设＝没有这个特性）、`OW_ACID_MATERIALS`（吃什么，1 金属、2 木、4 有机物（皮革、兽皮、布），加起来；没设＝全吃；灰泥怪 7、橄榄胶冻只吃肉就不设 DC、胶质方块不吃铁＝6）。它打伤了人，或每轮对抓住的人缠绕伤害时，受害者豁免反射，失败则穿着的胸甲（衣服）与盾里它吃得动的材质被溶掉（和被破坏一样，走 OW_ON_ITEM_DESTROYED、留残骸的照留残骸；抓住时 DC 再 +4＝书上装备豁免 −4）；用它吃得动的材质的武器打它，持武器的人豁免反射 DC，失败武器被溶掉；天生武器与拳头不算。材质看物品的 fork_material／材质属性／基础物品，没写就按种类（AC 4 以上的甲、刀剑、金属头的武器是金属，AC 3 以下的甲是有机物，盾、木柄武器、弓是木），石、玻璃、水晶、冰永远不吃。没有新名字；数据由开需求的 G2 在泥形怪蓝图设这两个整数。限制：只处理胸甲与盾，不处理背包里的东西；一击一次豁免。需求 514、ApiLevel 261 |
 | 256 | 需求 508（影绸甲，只 PnP）：`fork_material` 选填三栏 `DimAsfCut`（穿者站在昏暗或黑暗里，奥术失败再减几点，最低 0；护甲与盾都算）、`SkillBonus`（`技能:加值;…`，技能写 skills.2da 的 Label（不分大小写与空格，如 `hide;MoveSilently`）或行号，穿着就有的无名加值）、`DimRegen`（站在昏暗或黑暗里每轮回复几点生命）。亮度新问法 `OW_CreatureInfo(生物, "LightLevel", 2)`：0 黑、1 昏暗、2 明亮。数据由 W 填影绸行（15／hide:2;movesilently:2／1）。需求 508、ApiLevel 256 |
@@ -952,7 +954,7 @@ PHB 3.5：侦测魔法、侦测邪恶、侦测死灵之类穿得过薄墙，被 
 - 射程、到目标的直线都从发出者量；超出或被挡就被拒。目标是物件时还要看得见：选“发出者的感官”就由发出者看（动物），否则由施法者看（植物）。
 - 投射物从发出者飞出；法术脚本里从施法者位置出发的锥形、线形（GetFirstObjectInShape 的 SHAPE_SPELLCONE，或原点传施法者位置／零向量）改从发出者出发。脚本里其他用 OBJECT_SELF 位置自己算的东西不会变。
 - 射程“接触”的法术由发出者握着（握持电荷，PHB p.176）：目标就在发出者 2.5 米内（或就是发出者）当场放出；否则握着，发出者是生物＝它下一次近战命中的生物吃到，是可放置物＝第一个走到 2.5 米内的活生物吃到。一个持有者只握一个，新的取代旧的。OW_HeldCharge 查，OW_HeldChargeEnd 主动放出或丢掉。
-- 事件：OW_ON_SPELL_EMITTER（法术要走发出者之前，可跳过＝照常从施法者放、不扣个数）、OW_ON_SPELL_EMITTER_END（用完、到期、消失、清除、被取代）、OW_ON_HELD_CHARGE（握着的法术要放出，可跳过＝继续握着）。
+- 事件：OW_ON_SPELL_EMITTER（法术要走发出者之前，可跳过＝照常从施法者放、不扣个数）、OW_ON_SPELL_EMITTER_END（用完、到期、消失、清除、被取代、超出距离）、OW_ON_HELD_CHARGE（握着的法术要放出，可跳过＝继续握着）。
 - 限制：握着的电荷没有时限，休息不清；远程接触攻击的检定仍由施法者掷。
 
 ### 长施法时间（LongCast）
@@ -2735,7 +2737,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_ON_SPELL_TURNED` | NWNX 事件（无 BEFORE／AFTER），对象＝有反转的生物：SPELL_ID、CASTER、SPELL_LEVEL、LEVELS_TURNED、PARTIAL、TAG。跳过＝这个法术不反转、不扣池 |
 | `OW_ON_ABILITY_DAMAGE` | NWNX 事件（无 BEFORE／AFTER），对象＝要受属性降低的生物：ABILITY、AMOUNT、SPELL_ID、CREATOR、DURATION_TYPE、SUB_TYPE、TAG。SkipEvent＝不落；SetEventResult 给数字＝改量（编号 290） |
 | `OW_ON_SPELL_EMITTER` | NWNX 事件（无 BEFORE／AFTER），对象＝施法者：EMITTER、SPELL_ID、TARGET、TOUCH、TAG。跳过＝这次照常从施法者放 |
-| `OW_ON_SPELL_EMITTER_END` | NWNX 事件，对象＝施法者：EMITTER、TAG、REASON（used、expired、gone、cleared、replaced） |
+| `OW_ON_SPELL_EMITTER_END` | NWNX 事件，对象＝施法者：EMITTER、TAG、REASON（used、expired、gone、cleared、replaced、far） |
 | `OW_ON_HELD_CHARGE` | NWNX 事件，对象＝持有者：CASTER、SPELL_ID、TARGET、TAG。跳过＝电荷继续握着 |
 | `OW_LONGCAST_LEFT` `OW_LONGCAST_SPELL` | 生物：长施法还剩几秒（进位）、是哪个法术。引擎写，结束或中断就清；脚本只读 |
 | `OW_LONGCAST_AUTO` | 生物或模块：1＝长施法能快转时自动快转 |
@@ -2858,6 +2860,8 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_PSICRYSTAL_DELIVER` | 生物（主人）：1＝触碰范围的灵能由身旁的灵晶代为送达（主人显能者等级 3 起） |
 | `OW_SHARE_ONTO` | 生物（施法者）：1＝射程自身的法术与灵能改施在接触到的伙伴身上（见“复制异能、心灵传话、灵晶”） |
 | `OW_SHARE_ONTO_WITH` | 生物（物件）：脚本指定代替自己承受法术的伙伴（例如坐骑）；没设＝魔宠，其次动物伙伴 |
+| `OW_STAY` | 生物整数：1＝它的跟随命令原地等着不动（需求 518，灵晶留在别处；设回 0 又跟着走） |
+| `OW_LINK_RANGE` | 生物整数（米）：它当发出者时，施法者离它超过这个距离就结束（REASON far；需求 518；灵晶没设＝1 英里） |
 | `OW_PSICRYSTAL_CARRIED` | 生物（灵晶）：1＝主人带在身上，一律算在身旁 |
 | `OW_PSICRYSTAL_CHANNEL` | OW_SpellEmitter 的标签：发出点是自己的灵晶时，不要求施法者看得见它 |
 | `OW_HARDNESS` | 生物：硬度。每一下伤害先扣这么多（先扣物理，再扣能量），在伤害减免之前；精金一类照物品规则可无视小于 20 的硬度 |
@@ -3148,7 +3152,7 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 | `fork_healspells` | Spell | 另外算作治疗法术的法术号（落地时清掉 OW_HEALABLE 效果）；原有的 Cure_*、Heal、Mass_Heal 不必列 |
 | `fork_spellcomp` | Spell Gold XP（可加 Per PerGold PerXP MinXP Focus M DF） | 法术的昂贵材料成分（金额，法器不算）与经验成分；打造卷轴、药水、魔杖的价格要加上（C# `SpellTable.ComponentGold`、`ComponentXp`）。没列的法术＝0。后加的栏（需求 331）：Per＝1 每个目标生命骰、2 每个 OW_COMP_UNITS 单位，加 PerGold 金币、PerXP 经验，MinXP 经验下限；Focus＝要持有的法器（物品 tag 或蓝图名，不消耗）；M＝1 有未标价材料或法器（施法材料包）；DF＝1 另需神术法器、2＝M/DF（见“施法前检查”）。旧表没这些栏＝都 0 |
 | `fork_focus` | Label Name Desc Tag Cost Weight Kind（可加 Only） | 引擎自造的法器物品（不用 .uti；G10）：Kind＝FOCUS 是 fork_spellcomp 的 Focus 栏用 Label 指到的器材（Tag 是物品 tag、Cost 金币、Name／Desc 直接写简中）。没有这一行的 Focus 栏照旧当物品 tag 或蓝图名。Focus 栏写“A|B”＝二选一，持有任一件即可；Only 栏（ARCANE／DIVINE）限定该行只给奥术或神术施法者用（占卜术：奥术用银镜、神术用圣水盆）。C# `ForkFocus.Labels`、`Allowed`；`HasFocus(w, c, 法术, 职业)` 按职业筛选。C# `ForkFocus.Find`、`TagOf`、`Make`、`Buy`。classes.2da 可加栏 `ForkFocus`（HOLY／UNHOLY／NATURE）指定一个职业用哪种神术法器 |
-| `fork_bazaar` | ResRef Shelf Price Source Rules MinLevel（选填 Switch） | 奇珍集市（需求 435，两套规则都有）：一家永远开着的店（tag ow_bazaar，不在任何区域里），货照这张表，无限库存。ResRef＝物品蓝图，或引擎生成器：@focus（fork_focus 每一行）、@focus:标签（只一行）、@pouch（材料包）、@holysymbol（圣徽）、@unholy（邪徽）、@nature（冬青与槲寄生），不用另做 .uti；Shelf＝货架代码（SYSTEM 新系统用品、WEAPON、ARMOR、MATERIAL、COMPONENT、SCROLL、EPIC、MISC，空＝MISC）；Price＝一件的金币价（****＝照物品价值）；Source＝哪个系统或哪条线（简中短字）；Rules＝****（都上架）、PNP 或 CLASSIC（只在那一套规则下上架）；MinLevel＝买家角色等级到了才看得见（****＝不限）。PRC8 的 prc_magiccraft（MATERIAL）、prc_scrolls（SCROLL）、prc_epicspells（EPIC，只给 21 级以上的施法者看）的货自动并进来，Source 写 PRC。客户端请求 bazaar 开店并结束玩家正在开的对话；store-open 多送 bazaar: true，每件多送 shelf、source；rules-info 在有这张表时多送 bazaar: true；买卖照用 store-buy、store-sell、store-close。需求 443 选填 Switch＝模组整数的名字（`****` 或没有这列＝一直上架）：只在这个模组整数不是 0 时玩家才看得见、买得到（PRC8 旧材料成分 mc_* 用 PRC_MATERIAL_COMPONENTS）；材料规则见 OW_MATMODE：原书要背包里有材料物品、不扣钱，旧版交 PRC8，简化才扣钱包（经验成分都照扣） |
+| `fork_bazaar` | ResRef Shelf Price Source Rules MinLevel（选填 Switch） | 奇珍集市（需求 435，两套规则都有）：一家永远开着的店（tag ow_bazaar，不在任何区域里），货照这张表，无限库存。ResRef＝物品蓝图，或引擎生成器：@focus（fork_focus 每一行）、@focus:标签（只一行）、@rod（fork_rod 的每一行各一件成品权杖，按该行的名称、基础物品、属性与施法者等级生成；Price 写了就用它，****＝用 fork_rod 的 Price，需求 521）、@rod:Key（只那一行）、@pouch（材料包）、@holysymbol（圣徽）、@unholy（邪徽）、@nature（冬青与槲寄生），不用另做 .uti；Shelf＝货架代码（SYSTEM 新系统用品、WEAPON、ARMOR、MATERIAL、COMPONENT、SCROLL、EPIC、MISC，空＝MISC）；Price＝一件的金币价（****＝照物品价值）；Source＝哪个系统或哪条线（简中短字）；Rules＝****（都上架）、PNP 或 CLASSIC（只在那一套规则下上架）；MinLevel＝买家角色等级到了才看得见（****＝不限）。PRC8 的 prc_magiccraft（MATERIAL）、prc_scrolls（SCROLL）、prc_epicspells（EPIC，只给 21 级以上的施法者看）的货自动并进来，Source 写 PRC。客户端请求 bazaar 开店并结束玩家正在开的对话；store-open 多送 bazaar: true，每件多送 shelf、source；rules-info 在有这张表时多送 bazaar: true；买卖照用 store-buy、store-sell、store-close。需求 443 选填 Switch＝模组整数的名字（`****` 或没有这列＝一直上架）：只在这个模组整数不是 0 时玩家才看得见、买得到（PRC8 旧材料成分 mc_* 用 PRC_MATERIAL_COMPONENTS）；材料规则见 OW_MATMODE：原书要背包里有材料物品、不扣钱，旧版交 PRC8，简化才扣钱包（经验成分都照扣） |
 | `fork_spellorigin` | First Last Origin | 需求 501：法术来源的人工指定，模块自己有这张表时先看它（行数 0 不看）：列号在 First 到 Last 之间的法术，来源是 Origin（`nwn`、`prc8` 或 `ow`），第一个对上的行算。没有这张表时按资料判断：基础游戏的 spells.2da 有这列＝`nwn`；模块有两层以上的 spells.2da 时，最低一层（PRC8 自己的）有＝`prc8`，没有＝`ow`；只有一层时 19500 列以上＝`ow`，其余＝`prc8`。「有」＝Label 不是 ****。 |
 | `fork_bazaar_switch` | Name Label Default | 奇珍集市里玩家自己勾的上架开关（需求 482）：Name＝模组整数名（`fork_bazaar` 的 Switch 栏用的那个），Label＝简体文字或 strref，Default＝0／1（还没设过时的值）。只有这张表列的整数能被玩家改。模组没有这张表时内置一行 OW_BAZAAR_TECH「出售现代与未来科技武器」Default 0。值存成模组整数（存档带着）；表里列的开关，`fork_bazaar` 的 Switch 看「设过的值，否则 Default」。请求 `bazaar-switch` {name, on}：一个人玩是玩家本人，多人只有主持人或 DM，其他人、表外的名字都被拒；之后重发 store-open。bazaar 的 store-open 多送 `switches`：[{name, label, on, canSet}]（canSet＝这个玩家能不能改）。客户端在集市上方画勾选框。 |
 | `fork_ai_tools` | Name Label Description Params Level Script | 需求 494：给 AI 城主加工具，不写 C#。一行一个工具：Name（snake_case，不能跟别的工具重名）、Label（主机面板上的名字）、Description（英文，给模型看）、Params（参数，JSON 列表 `[{name,type,description,required,min,max,choices}]`，type 是 string／integer／number／boolean／strings／object；2DA 格子里不能有双引号，请用单引号写，文字里不要有撇号）、Level（1–4，实际不低于 3）、Script（模块脚本，最多 16 字）。AI 呼叫时引擎以出手的玩家（没有就模块）为 OBJECT_SELF 跑这支脚本，参数放在它身上的局部变量，结果与拒绝用两个局部字串回报，跑完都清掉。没有这张表就没有这些工具；表后来才进来也会自动读到。读取与检查见 `Capabilities/ModuleToolsCard.cs`。 |

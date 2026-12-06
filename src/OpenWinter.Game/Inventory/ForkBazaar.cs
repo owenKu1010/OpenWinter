@@ -10,7 +10,7 @@ namespace OpenWinter.Game.Inventory;
 /// unending stock. The client opens it with the request "bazaar"; the store-open it gets carries bazaar: true and, for each item, its
 /// shelf and source. Buying and selling are the usual store requests.
 /// <para>
-/// fork_bazaar.2da: ResRef (a blueprint, or an engine generator: @focus every row of fork_focus, @focus:Label one row, @pouch the
+/// fork_bazaar.2da: ResRef (a blueprint, or an engine generator: @focus every row of fork_focus, @focus:Label one row, @rod every row of fork_rod, @rod:Key one (request 521: priced by the row unless Price says), @pouch the
 /// component pouch, @holysymbol, @unholy, @nature), Shelf (SYSTEM, WEAPON, ARMOR, MATERIAL, COMPONENT, SCROLL, EPIC, MISC), Price (**** the
 /// item's own value, else gold for one), Source (a short name for the line that added it), Rules (**** both, PNP or CLASSIC: on sale
 /// under that rule set only), MinLevel (**** none; the buyer's character level before it is shown), Switch (optional; **** or missing: always; else a module integer's name, request 443: on sale only while it is not 0; or matmode:book, matmode:gold, matmode:prc: on sale only under that material rule, see ForkMaterials).
@@ -75,7 +75,13 @@ public static class ForkBazaar
             if (resref.Length == 0 || resref == "****") continue;
             int price = t.GetInt(r, "Price", -1), min = t.GetInt(r, "MinLevel", 0);
             string sw = t.ColumnIndex("Switch") >= 0 ? Clean(t.Get(r, "Switch")) : "";
-            foreach (var item in Make(w, resref)) Put(item, shelf.Length == 0 ? "MISC" : shelf.ToUpperInvariant(), source, price, rules, min, sw);
+            foreach (var item in Make(w, resref))
+            {
+                int cost = price;     // a rod with no price of its own costs the table's (request 521)
+                if (cost < 0 && item.Locals.Ints.GetValueOrDefault(RodMaking.Local) is > 0 and var row
+                    && RodMaking.All(w).FirstOrDefault(x => x.Row == row - 1) is { } rod) cost = rod.Price;
+                Put(item, shelf.Length == 0 ? "MISC" : shelf.ToUpperInvariant(), source, cost, rules, min, sw);
+            }
         }
         foreach (var (resref, shelf, source) in Prc)
         {
@@ -116,6 +122,15 @@ public static class ForkBazaar
                     if (arg.Length > 0 && !t.Get(row, "Label").Equals(arg, StringComparison.OrdinalIgnoreCase)) continue;
                     if (ForkFocus.Make(w, row) is { } f) yield return f;
                 }
+                break;
+            case "rod":
+                foreach (var rod in RodMaking.All(w))
+                    if ((arg.Length == 0 || rod.Key.Equals(arg, StringComparison.OrdinalIgnoreCase)) && RodMaking.Make(w, rod) is { } made)
+                    {
+                        made.Tag = "rod:" + rod.Key;      // rods of one base item with no properties would merge into one stack
+                        made.Identified = true;               // priced by its own value (AddCost counts only for identified items)
+                        yield return made;
+                    }
                 break;
             case "pouch": yield return ForkComponentPouch.Make(w, ForkPreCast.PouchTag); break;
             case "holysymbol": yield return ForkComponentPouch.Make(w, ForkPreCast.HolySymbolTag); break;

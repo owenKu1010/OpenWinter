@@ -98,6 +98,23 @@ public static class RodMaking
         return true;
     }
 
+    /// <summary>
+    /// Request 521: a finished rod of the table's row, as <see cref="Finish"/> makes it but not in anyone's pack (the bazaar sells it): the
+    /// blueprint's item, the row's name, base item and properties (at the row's caster level), the row in <see cref="Local"/>. Null with no blueprint.
+    /// </summary>
+    public static Item? Make(World w, Rod rod)
+    {
+        if (w.Items.FromBlueprint(Blueprint) is not { } made) return null;
+        made.Properties.Clear();
+        if (rod.Name.Length > 0) made.Name = new OpenWinter.Aurora.Formats.LocString(rod.Name);
+        made.Locals.Ints[Local] = rod.Row + 1;
+        if (ForkRods.BaseOf(w, rod.Row) is >= 0 and var baseItem) made.BaseItem = baseItem;
+        made.Locals.Touch(Local);
+        foreach (var text in rod.Props.Split(';', StringSplitOptions.RemoveEmptyEntries))
+            if (ItemEnchanting.Parse(text, rod.CasterLevel) is { } p) made.Properties.Add(p);
+        return made;
+    }
+
     /// <summary>The rod appears in the maker's pack: blank, with the table's properties and its row in <see cref="Local"/>.</summary>
     public static void Finish(World w, Creature maker, ItemCreationJobs.Job j)
     {

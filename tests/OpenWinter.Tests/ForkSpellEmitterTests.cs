@@ -46,6 +46,23 @@ public class ForkSpellEmitterTests
     }
 
     [Fact]
+    public void AnEmitterBeyondItsLinkRangeEndsAndAPsicrystalReachesAMile()
+    {
+        var (w, caster, beast, _) = Make();                       // the beast is 29 m from the caster
+        Assert.True(ForkSpellEmitter.Set(w, caster, beast, 1, 0, true, ""));
+        Assert.NotNull(ForkSpellEmitter.Get(w, caster));          // no limit on a plain emitter
+        beast.Locals.Ints[ForkSpellEmitter.LinkRangeLocal] = 20;
+        Assert.Null(ForkSpellEmitter.Get(w, caster));             // ended: far
+        Assert.True(ForkSpellEmitter.Set(w, caster, beast, 1, 0, true, ""));
+        beast.Locals.Ints[ForkSpellEmitter.LinkRangeLocal] = 40;
+        Assert.NotNull(ForkSpellEmitter.Get(w, caster));
+        beast.Locals.Ints.Remove(ForkSpellEmitter.LinkRangeLocal);
+        beast.Locals.Objects[ForkPsicrystal.Local] = caster.Id;   // its master's psicrystal: a mile
+        Assert.Equal(ForkSpellEmitter.Mile, ForkSpellEmitter.LinkRange(w, beast, caster));
+        Assert.NotNull(ForkSpellEmitter.Get(w, caster));
+    }
+
+    [Fact]
     public void TheSpellIsMeasuredFromTheEmitter()
     {
         var (w, caster, beast, foe) = Make();
