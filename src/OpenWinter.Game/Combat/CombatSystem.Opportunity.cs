@@ -67,7 +67,9 @@ public sealed partial class CombatSystem
         }
         if (!_world.Factions.IsEnemyOf(c, other)) return false;
         if (!CombatHooks.CanSee(_world, c, other)) return false;
-        return Distance2(c, other) <= MeleeReach(c, other) && !InsideReach(c, other, melee);
+        if (Distance2(c, other) > MeleeReach(c, other) || InsideReach(c, other, melee)) return false;
+        // No attack of opportunity against an opponent with cover (PHB p.152), so no threat either: round a corner or over a low wall.
+        return !(ForkShooting.CoverOn(_world) && ForkShooting.CoverOf(_world, c, other) is ForkCover.Degree.Cover or ForkCover.Degree.Total);
     }
 
     /// <summary>

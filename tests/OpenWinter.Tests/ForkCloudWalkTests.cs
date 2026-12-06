@@ -55,6 +55,31 @@ public class ForkCloudWalkTests
     }
 
     [DataFact]
+    public void ACloudWalkerIsStillHiddenByTheFogItStandsOnButNotByAPoisonousCloud()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        using var g = new ModuleTransitionTests.Fixture();
+        var t = f.Server.World.Resources.TwoDA("vfx_persistent");
+        int fog = Enumerable.Range(0, t.RowCount).FirstOrDefault(r => t.Get(r, "LABEL") is var l && (l.Contains("MIST", StringComparison.OrdinalIgnoreCase) || l.Contains("FOG", StringComparison.OrdinalIgnoreCase)) && !l.Contains("STINK", StringComparison.OrdinalIgnoreCase) && !l.Contains("DEATH", StringComparison.OrdinalIgnoreCase) && !l.Contains("POISON", StringComparison.OrdinalIgnoreCase), -1);
+        Assert.True(fog >= 0, string.Join(",", Enumerable.Range(0, t.RowCount).Select(r => t.Get(r, "LABEL"))));
+        var (w, pc, _, aoe, fx) = Cloud(f, fog);
+        w.Module.Locals.Ints.Remove(SkillSystem.ClassicRulesVariable);
+        pc.Locals.Ints[ForkCloudWalk.Local] = 1;
+        Pass(fx, aoe, w);
+        Assert.True(ForkCloudWalk.IsCloud(w, aoe));
+        Assert.True(ForkCloudWalk.Standing(pc), $"row {fog} {t.Get(fog, "LABEL")}");
+        Assert.InRange(ForkCloudWalk.Cover(w, pc), 20, 50);                      // it treads on the mist, and is in it to the eye
+        pc.Locals.Ints[ForkCloudWalk.Local] = 0;
+        Pass(fx, aoe, w);
+        Assert.Equal(0, ForkCloudWalk.Cover(w, pc));                             // anyone else is concealed by the cloud's own effect, not this
+        var (w2, pc2, _, aoe2, fx2) = Cloud(g, 2);                               // the stinking cloud
+        w2.Module.Locals.Ints.Remove(SkillSystem.ClassicRulesVariable);
+        pc2.Locals.Ints[ForkCloudWalk.Local] = 1;
+        Pass(fx2, aoe2, w2);
+        Assert.Equal(0, ForkCloudWalk.Cover(w2, pc2));
+    }
+
+    [DataFact]
     public void OnlyCloudsAreWalkedOnAndTheClassicRulesChangeNothing()
     {
         using var f = new ModuleTransitionTests.Fixture();

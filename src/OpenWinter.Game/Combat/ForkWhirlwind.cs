@@ -17,8 +17,8 @@ namespace OpenWinter.Game.Combat;
 /// flies makes a Reflex save every round to break free (it still takes the damage). The save DC is 11 Small, 13 Medium, 16 Large,
 /// 22 Huge (25 from 21 Hit Dice, 28 from 24); the creature int OW_WHIRL_DC takes its place when it is above 0. When the
 /// whirlwind ends, the creature dies or leaves the area, everyone it holds is set down where the whirlwind is.
-/// Not done: the cloud of dust around a whirlwind on the ground (concealment), the spell-casting Concentration check of
-/// the caught, and the height of the whirlwind (anything within reach of its base is touched).
+/// It stands as tall as its size allows (<see cref="HeightFeet"/>: a creature up its column is touched), raises a cloud of dust round it on the ground (<see cref="Dust"/>: concealment,
+/// and a Concentration check DC 15 + spell level to cast inside), and a creature caught up in it (<see cref="Caught"/>) casts only with a Concentration check of DC 10 + spell level.
 /// The water elemental's whirlpool is not this system.
 /// </summary>
 public sealed class ForkWhirlwind : IWorldSystem
@@ -42,6 +42,36 @@ public sealed class ForkWhirlwind : IWorldSystem
 
     public ForkWhirlwind(World w) => _w = w;
     public int Order => 56;
+
+    const float FootMetres = 0.3048f;
+
+    /// <summary>How tall the whirlwind stands, in feet, by its size (MM 3.5, Elemental, Air: small 20, medium 30, large 40, huge 50, greater and elder 60).</summary>
+    public static float HeightFeet(Creature whirl)
+    {
+        int size = whirl.Size;
+        return size <= 2 ? 20 : size == 3 ? 30 : size == 4 ? 40 : whirl.TotalLevel >= 21 ? 60 : 50;
+    }
+
+    /// <summary>
+    /// The cloud of dust a whirlwind that is on the ground (not flying) raises around itself: its diameter is half its height; within 5 feet of the elemental a creature has concealment
+    /// (20% miss chance), farther in 50%. 0 when not in one; the whirlwind itself is not hidden by it.
+    /// </summary>
+    public int Dust(Creature c)
+    {
+        if (_forms.Count == 0) return 0;
+        int best = 0;
+        foreach (var id in _forms.Keys)
+        {
+            if (id == c.Id || _w.Get(id) is not Creature e || e.Area != c.Area || CreatureRules.IsFlying(e)) continue;
+            float d = System.Numerics.Vector2.Distance(new(c.Position.X, c.Position.Y), new(e.Position.X, e.Position.Y));
+            if (d > HeightFeet(e) / 4f * FootMetres) continue;
+            best = Math.Max(best, d <= 5f * FootMetres ? 20 : 50);
+        }
+        return best;
+    }
+
+    /// <summary>Caught up in a whirlwind (it casts only with a Concentration check).</summary>
+    public static bool Caught(Creature c) => c.Effects.Any(e => e.Tag == SlowTag);
 
     /// <summary>Whether the creature is a whirlwind now (static: the attack rules ask without a world).</summary>
     public static bool Whirling(Creature c) => c.Locals.Ints.Count > 0 && c.Locals.Ints.GetValueOrDefault(OnLocal) != 0;
@@ -191,13 +221,15 @@ public sealed class ForkWhirlwind : IWorldSystem
             }
             if ((form.Round += elapsed) >= Round) { form.Round = 0; Spin(whirl, form); }
             var near = new List<Creature>();
-            whirl.Area.CreatureGrid.Near(whirl.Position, Contact, near);
+            whirl.Area.CreatureGrid.Near(whirl.Position, Math.Max(Contact, HeightFeet(whirl) * FootMetres), near);
             foreach (var c in near)
             {
                 if (c == whirl || c.IsDead || c.IsDestroyed || c.Size > whirl.Size - 1 || _w.Factions.IsFriend(whirl, c)
                     || _w.System<ForkCarrySystem>().CarrierOf(c) != null) continue;
                 if (form.Touched.TryGetValue(c.Id, out double until) && _w.GameTime < until) continue;
-                if (System.Numerics.Vector3.Distance(whirl.Position, c.Position) > Contact) continue;
+                // It has a height: a creature up the column is touched as much as one at its foot (the whirlwind is as tall as its size allows, 20 to 60 feet).
+                float up = c.Position.Z - whirl.Position.Z;
+                if (System.Numerics.Vector2.Distance(new(whirl.Position.X, whirl.Position.Y), new(c.Position.X, c.Position.Y)) > Contact || up < -1f || up > HeightFeet(whirl) * FootMetres) continue;
                 form.Touched[c.Id] = _w.GameTime + Round;
                 Touch(whirl, c);
             }

@@ -10,6 +10,9 @@ namespace OpenWinter.Game.Progression;
 public sealed record CharacterBuildResult(GffStruct? Bic, LevelPlan Plan, List<RuleError> Errors)
 {
     public bool Ok => Errors.Count == 0 && Bic != null;
+
+    /// <summary>The plans of the levels after the first (<see cref="NewCharacter.More"/>), each made on top of the one before; as many as could be planned.</summary>
+    public IReadOnlyList<LevelPlan> MorePlans { get; init; } = [];
 }
 
 /// <summary>
@@ -22,6 +25,9 @@ public static class CharacterFactory
     /// <summary>Clothing every new character wears (the original equips it in the chest slot).</summary>
     public const string StartingClothes = "nw_cloth001";
     const int ChestSlot = 0x2;
+
+    /// <summary>Most levels a new character can be made with (the first and <see cref="NewCharacter.More"/> together; request 483).</summary>
+    public const int MaxCreationLevels = 60;
 
     public static List<RuleError> IdentityErrors(World w, NewCharacter n)
     {
@@ -118,7 +124,25 @@ public static class CharacterFactory
         int rules = errors.Count;
         ForkLanguages.Check(plan.Languages, n.Level.Languages, errors);
         plan.Errors.AddRange(errors.Skip(rules));
-        if (!commit || errors.Count > 0) return new(null, plan, errors);
+        // Request 483: the levels after the first, planned one on top of the other on a scratch character (nothing is made until all are right).
+        var morePlans = new List<LevelPlan>();
+        if (n.More.Count > 0 && errors.Count == 0)
+        {
+            if (n.More.Count + 1 > MaxCreationLevels) errors.Add(new("levels", $"A new character can be made with at most {MaxCreationLevels} levels."));
+            else
+            {
+                var dry = w.Creatures.FromTemplate(BlankTemplate(w, n));
+                LevelApplier.Apply(w, dry, n.Level, ProgressionRules.Plan(w, dry, n.Level, player: true));
+                for (int i = 0; i < n.More.Count && errors.Count == 0; i++)
+                {
+                    var p = ProgressionRules.Plan(w, dry, n.More[i], player: true);
+                    morePlans.Add(p);
+                    foreach (var e in p.Errors) errors.Add(e.Level >= 0 ? e : e with { Level = i + 2 });
+                    if (p.Errors.Count == 0) LevelApplier.Apply(w, dry, n.More[i], p);
+                }
+            }
+        }
+        if (!commit || errors.Count > 0) return new(null, plan, errors) { MorePlans = morePlans };
 
         LevelApplier.Apply(w, c, n.Level, plan);
         ForkLanguages.Learn(c, plan.Languages, n.Level.Languages);
@@ -131,6 +155,18 @@ public static class CharacterFactory
             if (made != Rules.ForkTemplates.Done) errors.Add(TemplateRefusal(label, made));
         }
         if (errors.Count > 0) return new(null, plan, errors);
+        // Request 483: the rest of the levels, each as a level-up of the character as it now is.
+        for (int i = 0; i < n.More.Count; i++)
+        {
+            var p = ProgressionRules.Plan(w, c, n.More[i], player: true);
+            if (p.Errors.Count > 0)
+            {
+                foreach (var e in p.Errors) errors.Add(e.Level >= 0 ? e : e with { Level = i + 2 });
+                return new(null, plan, errors) { MorePlans = morePlans };
+            }
+            LevelApplier.Apply(w, c, n.More[i], p);
+        }
+        if (n.More.Count > 0) c.Experience = Math.Max(c.Experience, CreatureRules.XPForLevel(w, c.TotalLevel));   // the experience the levels stand for
         // Request 21: the race's model scale, kept on the character (a pure look; size and reach stay the race's)
         if (ForkRaceLooks.Defaults(w.Resources.TwoDA(ForkRaceLooks.Table), n.Race, n.Gender).Scale is { } scale)
             c.Locals.Floats[ForkRaceLooks.ScaleLocal] = scale;
@@ -169,7 +205,7 @@ public static class CharacterFactory
             if (eq.Get(r, "Label") is { Length: > 0 } res && w.Resources.Read(res.ToLowerInvariant(), ResType.Uti) != null)
                 items.Add(new GffStruct().SetResRef("InventoryRes", res.ToLowerInvariant()));
         bic.SetList("ItemList", items);
-        return new(bic, plan, errors);
+        return new(bic, plan, errors) { MorePlans = morePlans };
     }
 
     /// <summary>Why a template can't be taken, in words a player reads on the character-creation step.</summary>

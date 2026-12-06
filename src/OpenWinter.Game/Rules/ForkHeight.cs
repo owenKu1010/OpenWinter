@@ -142,7 +142,7 @@ public static class ForkHeight
 
     /// <summary>Whether the area has any marked height at all (a quick way out for the common case).</summary>
     static bool Marked(Area area) =>
-        area.Locals.Strings.ContainsKey(PatchLocal) || (area.TriggerCache ??= area.Objects.OfType<Trigger>().ToArray()).Any(t => t.Locals.Floats.ContainsKey(TriggerLocal));
+        area.Locals.Strings.ContainsKey(PatchLocal) || area.Locals.Strings.ContainsKey(ForkTerrain.HeightLocal) || (area.TriggerCache ??= area.Objects.OfType<Trigger>().ToArray()).Any(t => t.Locals.Floats.ContainsKey(TriggerLocal));
 
     /// <summary>How far the ground at a place is raised (negative: lowered) over the walkmesh, in metres. 0 under classic rules.</summary>
     public static float Offset(World w, Area area, Vector3 at)
@@ -156,6 +156,9 @@ public static class ForkHeight
         return here;
     }
 
+    /// <summary>How far ground that really moves the walkmesh (OW_GROUND_HEIGHT, <see cref="ForkTerrain"/>) lies over its geometry at a place: creatures standing there already have it in their z.</summary>
+    static float Moved(Area area, Vector3 at) => ForkTerrain.HeightChange(area, at.X, at.Y);
+
     /// <summary>
     /// The distance along a sight line (metres, from <paramref name="from"/>) where ground rises above it, or null when none does.
     /// <paramref name="lineFrom"/> and <paramref name="lineTo"/> are the heights of the line at the two ends (the eyes, with
@@ -166,13 +169,15 @@ public static class ForkHeight
         if (!w.Pnp(PnpRule.Environment) || !Marked(area)) return null;
         float len = Vector3.Distance(from, to);
         int steps = Math.Max(2, (int)MathF.Ceiling(len / Sample));
+        // The geometry under the two feet (raised ground that moves the walkmesh is already in the feet's z): ground between rises from there.
+        float baseFrom = from.Z - Moved(area, from), baseTo = to.Z - Moved(area, to);
         for (int i = 1; i < steps; i++)
         {
             float t = (float)i / steps, dist = t * len;
             if (dist < marginFrom || dist > len - marginTo) continue;
             var at = Vector3.Lerp(from, to, t);
-            float rise = Offset(w, area, at);
-            if (rise > 0 && lineFrom + (lineTo - lineFrom) * t < at.Z + rise) return dist;
+            float rise = Offset(w, area, at) + Moved(area, at);
+            if (rise > 0 && lineFrom + (lineTo - lineFrom) * t < baseFrom + (baseTo - baseFrom) * t + rise) return dist;
         }
         return null;
     }
@@ -187,18 +192,22 @@ public static class ForkHeight
     {
         var area = attacker.Area;
         if (area == null || area != target.Area || !w.Pnp(PnpRule.Environment) || !Marked(area)) return Combat.ForkCover.Degree.None;
-        float offA = Offset(w, area, attacker.Position), offT = Offset(w, area, target.Position);
-        if (offT <= -CoverRise && offA > offT + CoverRise / 2) return Combat.ForkCover.Degree.Cover;
         var from = attacker.Position;
         var to = target.Position;
+        // How far each stands above or below the geometry: marked ground, and ground that really moved (a trench dug with OW_RaiseGround is in the feet already).
+        float movedA = Moved(area, from), movedT = Moved(area, to);
+        float offA = Offset(w, area, from) + movedA, offT = Offset(w, area, to) + movedT;
+        if (offT <= -CoverRise && offA > offT + CoverRise / 2) return Combat.ForkCover.Degree.Cover;
         float len = Vector3.Distance(from, to);
         int steps = Math.Max(2, (int)MathF.Ceiling(len / Sample));
-        float feet = Math.Max(from.Z + offA, to.Z + offT);
+        float baseFrom = from.Z - movedA, baseTo = to.Z - movedT;
+        float feet = Math.Max(baseFrom + offA, baseTo + offT);
         for (int i = 1; i < steps; i++)
         {
-            var at = Vector3.Lerp(from, to, (float)i / steps);
-            float rise = Offset(w, area, at);
-            if (rise > 0 && at.Z + rise - feet >= CoverRise) return Combat.ForkCover.Degree.Cover;
+            float t = (float)i / steps;
+            var at = Vector3.Lerp(from, to, t);
+            float rise = Offset(w, area, at) + Moved(area, at);
+            if (rise > 0 && baseFrom + (baseTo - baseFrom) * t + rise - feet >= CoverRise) return Combat.ForkCover.Degree.Cover;
         }
         return Combat.ForkCover.Degree.None;
     }

@@ -113,6 +113,48 @@ public class ForkHeightTests
         ForkHeight.Add(a, new Vector2(30, 20), 2f, -0.3f);                              // a scrape is not a trench
         Assert.Equal(ForkCover.Degree.None, ForkShooting.CoverOf(w, me, foe));
     }
+    [DataFact]
+    public void GroundThatReallyMovedTheWalkmeshBlocksSightAndGivesCoverToo()
+    {
+        // Request 146 / ApiLevel 236: a mound or trench made with OW_RaiseGround (which lifts creatures' z) does what the marked ground does.
+        var (w, a) = Make();
+        var me = Spawn(w, a, 10, 20);
+        var foe = Spawn(w, a, 30, 20);
+        int low = ForkTerrain.RaiseGround(a, new Vector2(18, 15), new Vector2(22, 25), 1.0f);       // knee-high wall of earth
+        Assert.True(LineOfSight.Between(w, me, foe));
+        Assert.Equal(ForkCover.Degree.Cover, ForkShooting.CoverOf(w, me, foe));
+        ForkTerrain.LevelGround(a, low);
+        Assert.Equal(ForkCover.Degree.None, ForkShooting.CoverOf(w, me, foe));
+
+        ForkTerrain.RaiseGround(a, new Vector2(18, 15), new Vector2(22, 25), 2.5f);                  // taller than anyone's eyes
+        Assert.False(LineOfSight.Between(w, me, foe));
+        Assert.Equal(ForkCover.Degree.Total, ForkShooting.CoverOf(w, me, foe));
+        Assert.True(LineOfSight.Between(w, me, Spawn(w, a, 10, 30)));                                 // round it
+        var onTop = Spawn(w, a, 20, 20);
+        onTop.Position = new Vector3(20, 20, 2.5f);                                                    // standing on it: the ground put it there
+        Assert.True(LineOfSight.Between(w, onTop, foe));
+        w.Module.Locals.Ints["OW_RULES_CLASSIC"] = 1;
+        Assert.True(LineOfSight.Between(w, me, foe));
+    }
+
+    [DataFact]
+    public void ATargetInATrenchDugWithRaiseGroundHasCoverFromLevelGroundOnly()
+    {
+        var (w, a) = Make();
+        var me = Spawn(w, a, 10, 20);
+        var foe = Spawn(w, a, 30, 20);
+        ForkTerrain.RaiseGround(a, new Vector2(30, 20), 2f, -1.2f);
+        foe.Position = new Vector3(30, 20, -1.2f);                                                     // down in it
+        Assert.Equal(ForkCover.Degree.Cover, ForkShooting.CoverOf(w, me, foe));
+        Assert.Equal(ForkCover.Degree.None, ForkShooting.CoverOf(w, foe, me));
+        var mate = Spawn(w, a, 30.5f, 20);
+        mate.Position = new Vector3(30.5f, 20, -1.2f);
+        Assert.Equal(ForkCover.Degree.None, ForkShooting.CoverOf(w, mate, foe));
+        ForkTerrain.LevelGround(a, 0);
+        foe.Position = new Vector3(30, 20, 0);
+        Assert.Equal(ForkCover.Degree.None, ForkShooting.CoverOf(w, me, foe));
+    }
+
     sealed class Notes : IWorldOutput
     {
         public readonly List<(string Kind, uint? To, string Json)> Sent = new();

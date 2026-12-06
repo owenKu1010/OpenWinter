@@ -552,6 +552,29 @@ public class ForkRodTests
     }
 
     [DataFact]
+    public void AnImmovableRodDropsWhenMoreThanEightThousandPoundsAreOnIt()
+    {
+        var (fx, pc, w) = Setup(); using var _ = fx;
+        var rod = MakeRod(w, pc, "Immovable");
+        Assert.True(ForkRods.Fix(w, pc, rod, 1f));
+        var load = w.System<ForkRodLoad>();
+        // Nobody on it: no load. Someone standing on it counts by size and what they carry.
+        Assert.Equal(0, ForkRodLoad.Load(w, rod));
+        pc.Position = rod.Position;
+        Assert.True(ForkRodLoad.Load(w, rod) >= ForkRodLoad.BodyPounds(pc));
+        load.Tick();
+        Assert.Equal(1, rod.Locals.Ints[ForkRods.FixedLocal]);                        // a person is nothing to it
+        // Something hung from it by the module: 7,000 pounds and the person are fine; 9,000 is not.
+        rod.Locals.Ints[ForkRodLoad.HangsLocal] = 7000;
+        load.Tick();
+        Assert.Equal(1, rod.Locals.Ints[ForkRods.FixedLocal]);
+        rod.Locals.Ints[ForkRodLoad.HangsLocal] = 9000;
+        load.Tick();
+        Assert.Equal(0, rod.Locals.Ints.GetValueOrDefault(ForkRods.FixedLocal));       // it let go and lies on the ground
+        Assert.False(OpenWinter.Game.Inventory.ForkItemLock.Locked(rod));
+    }
+
+    [DataFact]
     public void SecurityOpensAParadiseOnceADayAndTakesTheHolderAndHerPartyBack()
     {
         var (fx, pc, w) = Setup(); using var _ = fx;
@@ -570,6 +593,48 @@ public class ForkRodTests
         Assert.Equal((int)w.Clock.DayNumber + 7, rod.Locals.Ints[ForkRods.WeekLocal]);
         rod.Locals.Ints[ForkRods.WeekLocal] = (int)w.Clock.DayNumber;               // seven days on
         Assert.True(ForkRods.Use(w, pc, rod));
+    }
+
+    [DataFact]
+    public void AnOpenParadiseIsSavedAndTheLoadedGameKeepsItAndEndsItOnTime()
+    {
+        // request 397 (ApiLevel 226+): the paradise state is in the save, and what the game does with it after a load goes on
+        var (fx, pc, w) = Setup(); using var _ = fx;
+        var rod = MakeRod(w, pc, "Security");
+        var home = pc.Area!;
+        var from = pc.Position;
+        Assert.True(ForkRods.Use(w, pc, rod));
+        var paradise = pc.Area!;
+        Assert.Equal(ForkRodSecurity.Blueprint, paradise.SourceResRef);                       // the engine's own meadow, not a painted default
+        Assert.Equal(8, paradise.Objects.OfType<Placeable>().Count());                       // a fountain, a bench, six trees
+        Assert.Contains(paradise.Objects.OfType<Waypoint>(), o => o.Tag == ForkRodSecurity.EntryTag);
+        uint rodId = rod.Id, pcId = pc.Id, homeId = home.Id;
+        var snapshot = OpenWinter.Game.SaveGames.WorldSnapshot.Capture(w, out var warnings);
+
+        using var g = new ModuleTransitionTests.Fixture();
+        var restored = OpenWinter.Game.SaveGames.WorldSnapshot.Apply(g.Server.World, snapshot);
+        var w2 = g.Server.World;
+        var pc2 = w2.Get<Creature>(pcId)!;
+        var paradise2 = pc2.Area!;
+        Assert.Equal(paradise.Id, paradise2.Id);
+        Assert.NotEqual(homeId, paradise2.Id);
+        Assert.Equal((int)rodId, paradise2.Locals.Ints[ForkRods.SafeRodLocal]);
+        Assert.Equal(paradise.Width, paradise2.Width);
+        Assert.Equal(8, paradise2.Objects.OfType<Placeable>().Count());
+        Assert.DoesNotContain(warnings, x => x.Contains("Paradise") || x.Contains("ForkRod"));
+        Assert.NotNull(paradise2.Walkmesh.GroundHeight(paradise2.Width * 5f, paradise2.Height * 5f, 50f, 100f));
+        Assert.NotEmpty(pc2.Locals.Strings[ForkRods.SafeFromLocal]);
+        // a day goes by and the loaded game heals those in it, and when the days are out sends them home
+        pc2.CurrentHitPoints = Math.Max(1, pc2.CurrentHitPoints - 5);
+        int hurt = pc2.CurrentHitPoints;
+        w2.Clock.AddMilliseconds(24 * w2.Clock.HourMs);
+        w2.System<ForkRodSecurity>().Tick();
+        Assert.True(pc2.CurrentHitPoints > hurt || pc2.CurrentHitPoints == CreatureRules.MaxHitPoints(w2, pc2));
+        Assert.Equal(paradise2.Id, pc2.Area!.Id);                                         // still there: 199 days to go
+        w2.Clock.AddMilliseconds((paradise2.Locals.Ints[ForkRods.SafeUntilLocal] - w2.Clock.DayNumber) * 24 * w2.Clock.HourMs);
+        w2.System<ForkRodSecurity>().Tick();
+        Assert.Equal(homeId, pc2.Area!.Id);
+        Assert.True(System.Numerics.Vector3.Distance(from, pc2.Position) < 0.5f);
     }
 
     // ---- request 397, last batch: flame extinguishing (113) and wonder (114) ----
@@ -700,6 +765,112 @@ public class ForkRodTests
     }
 
     [DataFact]
+    public void TheWonderRodsThoughtsAreTheSurfaceOfTheTargetsMind()
+    {
+        var (fx, pc, w) = Setup(); using var _ = fx;
+        var rod = MakeRod(w, pc, "Wonder");
+        var foe = Near(w, pc, 5);
+        Assert.Contains("toward you", ForkRods.SurfaceThoughts(w, pc, foe));
+        Assert.True(ForkRods.Wonder(w, pc, rod, foe, 23));                                 // 21-25: thoughts
+        HitPoints.Damage(w, foe, pc.Id, 10000, 0);
+        Assert.Contains("dead", ForkRods.SurfaceThoughts(w, pc, foe));
+    }
+
+    [DataFact]
+    public void TheDelusionRodShowsTheUserAFalseSizeForOneRoundAndNobodyElse()
+    {
+        var (fx, pc, w) = Setup(); using var _ = fx;
+        var rod = MakeRod(w, pc, "Wonder");
+        var foe = Near(w, pc, 5);
+        w.System<CombatSystem>().Dice = new ScriptedDice(1, 51);                           // the rod believes it did "enlarge" (row 50-53)
+        Assert.True(ForkRods.Wonder(w, pc, rod, foe, 12));                                 // 11-15: delusion
+        Assert.Equal(ForkSeenAs.MaxScale, ForkSeenAs.Of(w, pc.Id, foe.Id)?.ScalePercent);
+        w.Step(6.5f);
+        Assert.Null(ForkSeenAs.Of(w, pc.Id, foe.Id));                                      // a round later she sees it as it is
+    }
+
+    [DataFact]
+    public void ThePrismaticGolemsHealingGrowsWithTheCasterLevelUpToFifteen()
+    {
+        static IDice Fours() => new ScriptedDice(4, 4, 4, 4, 4);                           // every die shows 4: 3d8 is 12
+        int plain = ForkGrisgol.HealAmount("3d8", Fours(), 7, 6, 200);
+        Assert.InRange(plain, 3, 24);
+        Assert.Equal(plain + 7, ForkGrisgol.HealAmount("3d8+CL:15", Fours(), 7, 6, 200));
+        Assert.Equal(plain + 15, ForkGrisgol.HealAmount("3d8+CL:15", Fours(), 20, 6, 200));   // at most 3d8+15
+        Assert.Equal(plain + 20, ForkGrisgol.HealAmount("3d8+CL", Fours(), 20, 6, 200));
+        Assert.Equal(6, ForkGrisgol.HealAmount("LEVEL", Fours(), 20, 6, 200));
+        Assert.Equal(200, ForkGrisgol.HealAmount("FULL", Fours(), 20, 6, 200));
+        Assert.Equal(30, ForkGrisgol.HealAmount("30", Fours(), 20, 6, 200));
+    }
+
+    [DataFact]
+    public void TheMoralImprintStopsTheServiceOfAGolemOrderedToStrikeTheInnocent()
+    {
+        var (fx, pc, w) = Setup(); using var _ = fx;
+        var golem = Near(w, pc, 2);
+        var innocent = Near(w, pc, 6);
+        pc.GoodEvil = 90;                                                                // a good maker
+        ForkImprint.Take(w, golem, pc, prismatic: true);
+        Assert.Equal(1, golem.Locals.Ints[ForkImprint.WayLocal]);
+        OpenWinter.Game.Society.AssociateService.Add(w, pc, golem, OpenWinter.Game.Society.AssociateService.Henchman);
+        innocent.GoodEvil = 95;                                                          // a good creature that is no enemy of it
+        w.Factions.SetPersonal(innocent, golem, 100); w.Factions.SetPersonal(golem, innocent, 100);
+        Assert.True(ForkImprint.Conflicts(w, golem, innocent));
+        Assert.True(ForkImprint.Refuse(w, golem, innocent));                              // what an attack order runs first
+        Assert.Equal(OpenWinter.Game.Objects.GameObject.InvalidId, golem.Master);          // it stopped serving
+        innocent.GoodEvil = 10;                                                          // an evil one is fair game
+        Assert.False(ForkImprint.Conflicts(w, golem, innocent));
+    }
+
+    [DataFact]
+    public void AWeaponStuckToAWebGolemComesFreeOnlyWithAStrongPull()
+    {
+        var (fx, pc, w) = Setup(); using var _ = fx;
+        var golem = Near(w, pc, 1);
+        var sword = w.Inventory.CreateOn("nw_wswls001", pc, 1, "")!;
+        w.System<OpenWinter.Game.Inventory.InventorySystem>().Detach(sword);
+        w.AddToArea(sword, pc.Area!, golem.Position, 0);
+        sword.Locals.Ints[OpenWinter.Game.Combat.ForkGolems.StuckLocal] = 20; sword.Locals.Ints[OpenWinter.Game.Combat.ForkGolems.StuckToLocal] = (int)golem.Id;
+        OpenWinter.Game.Inventory.ForkItemLock.Set(w, sword, true);
+        w.System<CombatSystem>().Dice = new ScriptedDice(1, 1);                              // a natural 1
+        Assert.Equal(0, OpenWinter.Game.Combat.ForkGolems.Pull(w, pc, sword));
+        Assert.True(OpenWinter.Game.Inventory.ForkItemLock.Locked(sword));
+        w.System<CombatSystem>().Dice = new ScriptedDice(1, 20);
+        pc.Abilities[NwRules.AbilityStr] = 40;                                               // 20 + 15 = 35
+        Assert.Equal(1, OpenWinter.Game.Combat.ForkGolems.Pull(w, pc, sword));
+        Assert.False(OpenWinter.Game.Inventory.ForkItemLock.Locked(sword));
+        Assert.Equal(-1, OpenWinter.Game.Combat.ForkGolems.Pull(w, pc, sword));              // nothing stuck any more
+    }
+
+    [DataFact]
+    public void TheWonderRodDyesTheTargetForAnHourAndItGoesBack()
+    {
+        var (fx, pc, w) = Setup(); using var _ = fx;
+        var rod = MakeRod(w, pc, "Wonder");
+        var foe = Near(w, pc, 5);
+        byte skin = foe.Colors[0], hair = foe.Colors[1];
+        w.System<CombatSystem>().Dice = new ScriptedDice(1, skin == 99 ? 50 : 100);          // a palette number that is not the one it has
+        Assert.True(ForkRods.Wonder(w, pc, rod, foe, 97));                                  // 96-97: a strange colour
+        Assert.NotEqual(skin, foe.Colors[0]);
+        Assert.Equal(foe.Colors[0], foe.Colors[1]);
+        w.Step(3601f);
+        Assert.Equal((skin, hair), (foe.Colors[0], foe.Colors[1]));
+    }
+
+    [DataFact]
+    public void TheWonderRodTurnsTheNearestSmallThingToMistAndTellsTheClients()
+    {
+        var (fx, pc, w) = Setup(); using var _ = fx;
+        var rod = MakeRod(w, pc, "Wonder");
+        var sword = w.Inventory.CreateOn("nw_wswls001", pc, 1, "")!;
+        w.System<OpenWinter.Game.Inventory.InventorySystem>().Detach(sword);
+        w.AddToArea(sword, pc.Area!, pc.Position + new System.Numerics.Vector3(3, 0, 0), 0);
+        Assert.True(ForkRods.Wonder(w, pc, rod, null, 64));                                // 63-65: a small thing turns to mist
+        w.Step(ForkRods.GhostSeconds + 1f);                                                // and is solid again
+        Assert.False(sword.IsDestroyed);
+    }
+
+    [DataFact]
     public void WonderTableCoversEveryRollOnceAndTheSegmentsDoWhatTheyShould()
     {
         var (fx, pc, w) = Setup(); using var _ = fx;
@@ -751,7 +922,8 @@ public class ForkRodTests
         Assert.Equal(size + 1, foe.Size);
         int own = pc.Size;
         Assert.True(ForkRods.Wonder(w, pc, rod, null, 67));                                // the user shrinks, no save
-        Assert.Equal(own - 1, pc.Size);
+        Assert.Equal(Math.Max(1, own - 4), pc.Size);                                       // a twelfth of the height: down to the smallest category
+        Assert.InRange(pc.SizeVisual, 1f / 12f - 0.001f, 1f / 12f + 0.001f);
 
         // gems: ten to forty of them, a gold piece each, lie where they flew; the 5d4 points are shared by those in their way
         int coins = w.AllObjects.OfType<Item>().Count(i => i.BaseItem == OpenWinter.Game.Inventory.ItemRules.BaseItemGold && i.Area != null);

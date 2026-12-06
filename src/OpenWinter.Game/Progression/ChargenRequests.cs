@@ -145,6 +145,8 @@ public static class ChargenRequests
         return new
         {
             plan = ChargenData.Plan(w, result.Plan, auto),
+            morePlans = result.MorePlans.Select(p => ChargenData.Plan(w, p, null)).ToArray(),   // request 483: the levels after the first
+            moreErrors = result.Errors.Where(e => e.Level >= 2).Select(e => new { level = e.Level, code = e.Code, message = e.Message }).ToArray(),
             identity = identity.Select(e => new { code = e.Code, message = e.Message }).ToArray(),
             pointsSpent = ProgressionRules.PointBuyTotal(w, n.Abilities),
             pointsBudget = n.Race >= 0 ? ProgressionRules.PointBuyBudget(w, n.Race) : 0,

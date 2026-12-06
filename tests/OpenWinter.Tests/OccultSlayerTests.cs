@@ -48,6 +48,7 @@ public class OccultSlayerTests
         source.Set(ResKey.Of("hit", ResType.Ncs), code!);
         SparseRows.Densify(source);
         w.Resources.AddFirst(source);
+        w.Resources.ClearCaches();   // the world has read some tables already (a creature with no deity asks fork_psionics)
         pc.Classes.Clear();
         pc.Classes.Add(new CreatureClass { Class = Fighter, Level = level });
         pc.Feats.Add(OccultSlayerRules.FeatDefense);

@@ -30,6 +30,26 @@ public static class ForkCloudWalk
         return false;
     }
 
+    /// <summary>
+    /// The concealment a cloud walker still has from the fog it stands in (MM silver dragon: it treads on the cloud, but it is in it to the eye, so it is hidden as anyone there is):
+    /// 20 percent in a fog or mist, 50 in a solid or acid fog; the stinking, death and other poisonous clouds hide nothing the creature has. Zero for one that is not walking on a cloud.
+    /// </summary>
+    public static int Cover(World w, Creature c)
+    {
+        if (c.CloudsUnder <= 0 || !Walks(w, c) || c.Area == null) return 0;
+        int best = 0;
+        var table = w.Resources.TwoDA("vfx_persistent");
+        foreach (var aoe in c.Area.Objects.OfType<AreaOfEffect>())
+        {
+            if (!aoe.CloudWalkers.Contains(c.Id) || aoe.AoeId < 0 || aoe.AoeId >= table.RowCount) continue;
+            string label = table.Get(aoe.AoeId, "LABEL").ToUpperInvariant();
+            if (label.Contains("STINK") || label.Contains("DEATH") || label.Contains("CAUSTIC") || label.Contains("POISON")) continue;
+            if (label.Contains("SOLID") || label.Contains("ACID")) best = Math.Max(best, 50);
+            else if (label.Contains("FOG") || label.Contains("MIST")) best = Math.Max(best, 20);
+        }
+        return best;
+    }
+
     /// <summary>The creature stands on a cloud right now (it walks on clouds, and one is under it).</summary>
     public static bool Standing(Creature c) => c.CloudsUnder > 0 && c.Locals.Ints.GetValueOrDefault(Local) != 0 && !c.IsDead;
 

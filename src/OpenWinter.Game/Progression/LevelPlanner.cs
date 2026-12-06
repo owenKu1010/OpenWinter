@@ -42,6 +42,8 @@ public sealed class ExtraSpellPick
     public int LearnInto;
     public int Count;
     public int MaxLevel;
+    /// <summary>fork_spellpick AsSchool: the school letter what is chosen counts as for this character (request 456, 11); empty for none.</summary>
+    public string AsSchool = "";
     /// <summary>Learnable spells by the level they are learnt at.</summary>
     public readonly Dictionary<int, List<int>> Choices = new();
 }

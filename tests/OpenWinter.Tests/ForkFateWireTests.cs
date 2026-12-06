@@ -77,5 +77,8 @@ public class ForkFateWireTests
         Assert.Equal(0, me.Locals.Ints[ForkLuck.FateSaveUse]);
         Request("fate-save", new { use = true });
         Assert.Equal(1, me.Locals.Ints[ForkLuck.FateSaveUse]);
+        Request("fate-save", new { use = true, maxMiss = 3, minDc = 16 });
+        Assert.Equal(3, me.Locals.Ints[ForkLuck.FateSaveMaxMiss]);
+        Assert.Equal(16, me.Locals.Ints[ForkLuck.FateSaveMinDc]);
     }
 }

@@ -207,6 +207,39 @@ public class ForkBonusesTests
     }
 
     [DataFact]
+    public void ASkillIsNamedByItsLabelToo()
+    {
+        // request 226: Skill:Balance, Skill:Climb, Skill:SenseMotive (rows a module adds) need no row number
+        var (w, c) = Make(); using var _ = w.Resources;
+        int hide = NwRulesSkill(w, "Hide"), rank = CreatureRules.SkillRank(w, c, hide);
+        Give(w, c, "a", "Skill:hide", "competence", 4);                    // any case
+        Assert.Equal(rank + 4, CreatureRules.SkillRank(w, c, hide));
+        Assert.Equal(4, ForkBonuses.Total(w, c, $"Skill:{hide}"));         // the same item as the row number
+        Assert.Equal(4, ForkBonuses.Total(w, c, "Skill:Hide"));
+        Assert.Equal(hide, ForkBonuses.SkillRowOf(w, "Hide"));
+        Assert.Equal(hide, ForkBonuses.SkillRowOf(w, hide.ToString()));
+        Assert.Equal(-1, ForkBonuses.SkillRowOf(w, "NoSuchSkill"));
+        // a label the module's skills.2da has no row for yet is told apart from a mistake
+        Assert.Equal(ForkBonuses.Result.NoSkill, ForkBonuses.Grant(w, c, "b", "Skill:Balance", "competence", 4, Session));
+        Assert.Equal(ForkBonuses.Result.NoSkill, ForkBonuses.Grant(w, c, "b", "Trained:SenseMotive", "untyped", 1, Session));
+        Assert.Equal(ForkBonuses.Result.BadItem, ForkBonuses.Grant(w, c, "b", "Skill:-1", "competence", 4, Session));
+        Assert.Equal(ForkBonuses.Result.BadItem, ForkBonuses.Grant(w, c, "b", "Skill:", "competence", 4, Session));
+        // once A's rows are there (here a skills.2da of its own) the same call is done, and the skill is the row found by label
+        var src = new MemorySource("skills");
+        var text = new System.Text.StringBuilder("2DA V2.0" + Environment.NewLine + Environment.NewLine + "   Label" + Environment.NewLine);
+        for (int i = 0; i < 41; i++) text.Append(i + " " + (i == 39 ? "Balance" : i == 40 ? "SenseMotive" : "Row" + i) + Environment.NewLine);
+        src.Set(ResKey.Of("skills", ResType.TwoDA), System.Text.Encoding.UTF8.GetBytes(text.ToString()));
+        w.Resources.AddFirst(src);
+        w.Resources.ClearCaches();
+        Assert.Equal(39, ForkBonuses.SkillRowOf(w, "balance"));
+        Give(w, c, "b", "Skill:Balance", "competence", 4);
+        Give(w, c, "b2", "Trained:SenseMotive", "untyped", 1);
+        Assert.Equal(4, ForkBonuses.Total(w, c, "Skill:39"));
+        Assert.True(ForkBonuses.Revoke(w, c, "b"));
+        Assert.Equal(0, ForkBonuses.Total(w, c, "Skill:39") ?? 0);
+    }
+
+    [DataFact]
     public void BadArgumentsAreToldApart()
     {
         var (w, c) = Make(); using var _ = w.Resources;

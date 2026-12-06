@@ -31,7 +31,7 @@ public static class ForkBonuses
         Keep,
     }
 
-    public enum Result { Done = 1, NotApplicable = 2, BadItem = -1, BadType = -2, BadSource = -3, BadDuration = -4 }
+    public enum Result { Done = 1, NotApplicable = 2, BadItem = -1, BadType = -2, BadSource = -3, BadDuration = -4, NoSkill = -5 }
 
     static readonly string[] Types =
     {
@@ -232,13 +232,31 @@ public static class ForkBonuses
         if (item.StartsWith(ImmunePrefix, StringComparison.OrdinalIgnoreCase)
             && ImmunityNames.FirstOrDefault(n => n.Name.Equals(item[ImmunePrefix.Length..].Trim(), StringComparison.OrdinalIgnoreCase)) is { Name: not null } imm) return ImmunePrefix + imm.Name;
         if (new[] { AcItem, InitiativeItem, SpeedItem, FallReduceItem, SwimSpeedItem, PowerPointAbilityItem, CritThreatItem, HardnessHalfItem, FatigueIgnoreItem, IgnoreIncorporealMissItem }.Concat(ManeuverItems).FirstOrDefault(n => n.Equals(item, StringComparison.OrdinalIgnoreCase)) is { } plain) return plain;
-        if (item.StartsWith(TrainedPrefix, StringComparison.OrdinalIgnoreCase)
-            && int.TryParse(item.AsSpan(TrainedPrefix.Length), NumberStyles.None, CultureInfo.InvariantCulture, out int trained)
-            && trained < w.Resources.TwoDA("skills").RowCount) return TrainedPrefix + trained.ToString(CultureInfo.InvariantCulture);
-        return item.StartsWith(SkillPrefix, StringComparison.OrdinalIgnoreCase)
-            && int.TryParse(item.AsSpan(SkillPrefix.Length), NumberStyles.None, CultureInfo.InvariantCulture, out int skill)
-            && skill < w.Resources.TwoDA("skills").RowCount ? SkillPrefix + skill.ToString(CultureInfo.InvariantCulture) : null;
+        if (item.StartsWith(TrainedPrefix, StringComparison.OrdinalIgnoreCase) && SkillRowOf(w, item[TrainedPrefix.Length..]) is >= 0 and var trained)
+            return TrainedPrefix + trained.ToString(CultureInfo.InvariantCulture);
+        return item.StartsWith(SkillPrefix, StringComparison.OrdinalIgnoreCase) && SkillRowOf(w, item[SkillPrefix.Length..]) is >= 0 and var skill
+            ? SkillPrefix + skill.ToString(CultureInfo.InvariantCulture) : null;
     }
+
+    /// <summary>
+    /// The skills.2da row a skill item names (request 226, "Skill:Balance", "Trained:SenseMotive"): the row number, or the Label of a row, the way
+    /// the engine finds the skills a module adds. -1 when there is no such row (a label the module's skills.2da doesn't have yet is
+    /// <see cref="Result.NoSkill"/>, so the script can tell).
+    /// </summary>
+    public static int SkillRowOf(World w, string name)
+    {
+        name = name.Trim();
+        var t = w.Resources.TwoDA("skills");
+        if (name.Length > 0 && name.All(char.IsAsciiDigit)) return int.TryParse(name, NumberStyles.None, CultureInfo.InvariantCulture, out int row) && row < t.RowCount ? row : -1;
+        if (name.Length == 0 || Array.IndexOf(t.Columns, "Label") < 0) return -1;
+        for (int r = 0; r < t.RowCount; r++)
+            if (Skills.SkillSystem.SameLabel(t.Get(r, "Label"), name)) return r;
+        return -1;
+    }
+
+    static bool NamesMissingSkill(World w, string item) =>
+        (item.StartsWith(SkillPrefix, StringComparison.OrdinalIgnoreCase) || item.StartsWith(TrainedPrefix, StringComparison.OrdinalIgnoreCase))
+        && item[(item.IndexOf(':') + 1)..].Trim() is { Length: > 0 } rest && char.IsAsciiLetter(rest[0]) && SkillRowOf(w, rest) < 0;
 
     /// <summary>The proper spelling of "Attack" or "Damage" with conditions on the blow, or null.</summary>
     static string? BlowItem(World w, string item)
@@ -403,7 +421,7 @@ public static class ForkBonuses
     public static Result Grant(World w, Creature c, string source, string item, string type, int value, string lasts)
     {
         if (source.Length is 0 or > MaxSourceLength || source.EndsWith('/') || source.Any(char.IsControl)) return Result.BadSource;
-        if (ItemName(w, item) is not { } name) return Result.BadItem;
+        if (ItemName(w, item) is not { } name) return NamesMissingSkill(w, item) ? Result.NoSkill : Result.BadItem;
         if (Types.FirstOrDefault(t => t.Equals(type, StringComparison.OrdinalIgnoreCase)) is not { } kind) return Result.BadType;
         var parts = lasts.Split(';');
         if (!Enum.GetNames<Lasts>().Contains(parts[0], StringComparer.OrdinalIgnoreCase)) return Result.BadDuration;

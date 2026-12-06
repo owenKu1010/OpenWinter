@@ -19,6 +19,7 @@ static class CombatFunctions
     /// <summary>ActionAttack: queues the attack (or turns the one in progress to the new target) and, as the original does, puts the creature in combat at once.</summary>
     internal static void OrderAttack(World world, GameObject self, GameObject target, bool passive)
     {
+        if (Rules.ForkImprint.Refuse(world, self, target)) return;                      // the prismatic golem's moral imprint (request 440)
         if (AttackAction.Retarget(world, self, target.Id, passive)) return;
         self.Actions.Add(new AttackAction { Target = target.Id, Passive = passive });
         // An order that becomes the current action puts the creature in combat at once: the original's
