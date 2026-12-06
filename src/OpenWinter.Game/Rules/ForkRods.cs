@@ -89,12 +89,12 @@ public static partial class ForkRods
         {
             string p = o.Props switch { "greater-dispelling" => CastRow(r, 67, 3, 10), "dispel" => CastRow(r, 41, 3, 10), "unique-3day" => UniquePowerRow(r) is >= 0 and var u3 ? $"15,{u3},3,10,0,0" : "****", _ when o.Props.Contains("unique-atwill") => o.Props.Replace("unique-atwill", UniquePowerRow(r) is >= 0 and var ua ? $"15,{ua},3,13,0,0" : "****").Replace(";****", ""), "viper" => "6,0,2,2,0,0;" + (UniquePowerRow(r) is >= 0 and var u ? $"15,{u},3,8,0,0" : "6,0,2,2,0,0"), _ => o.Props };
             sb.Append(row++).Append(' ').Append(o.Key).Append(" \"").Append(o.Name).Append("\" ").Append(o.Price).Append(' ').Append(o.Cl).Append(' ')
-              .Append(o.Spells.Length > 0 ? o.Spells : "****").Append(" **** ").Append(p).Append(' ').Append(o.Effect.Length > 0 ? o.Effect : "****").Append(" **** **** **** ").Append(o.Base >= 0 ? o.Base.ToString() : "****").Append(' ').Append(o.Summon.Length > 0 ? o.Summon : "****").Append("\n");
+              .Append(o.Spells.Length > 0 ? o.Spells : "****").Append(" **** ").Append(p).Append(' ').Append(o.Effect.Length > 0 ? o.Effect : "****").Append(" **** **** ").Append(o.Uses >= 0 ? o.Uses.ToString() : "****").Append(' ').Append(o.Base >= 0 ? o.Base.ToString() : "****").Append(' ').Append(o.Summon.Length > 0 ? o.Summon : "****").Append("\n");
         }
         return sb.ToString();
     }
 
-    sealed record Other(string Key, string Name, int Price, int Cl, string Spells, string Props, string Effect = "", int Base = -1, string Summon = "");
+    sealed record Other(string Key, string Name, int Price, int Cl, string Spells, string Props, string Effect = "", int Base = -1, string Summon = "", int Uses = -1);
 
     /// <summary>
     /// Rods that are their properties alone. Splendor (DMG p.239): Charisma +4 (the clothes and the pavilion are the module's). Negation (DMG p.238):
@@ -123,6 +123,9 @@ public static partial class ForkRods
         new("Python", "Rod of the Python", 13000, 10, "", "6,0,2,1,0,0;unique-atwill", EffectPython, 50, "zh_rod_python"),
         new("Immovable", "Immovable Rod", 5000, 10, "", "unique-atwill", EffectImmovable),
         new("Security", "Rod of Security", 61000, 20, "", "unique-atwill", EffectSecurity),
+        // the last batch (ForkRods.Powers4.cs): flame extinguishing wants Pyrotechnics (3680), wonder Confusion (26)
+        new("FlameExtinguishing", "Rod of Flame Extinguishing", 15000, 12, "3680", "unique-atwill", EffectFlame, -1, "", 10),
+        new("Wonder", "Rod of Wonder", 12000, 10, "26", "unique-atwill", EffectWonder),
     ];
 
     /// <summary>The Cast Spell property of a spell (the iprp_spells row whose SpellIndex it is) with the cost table and value; "****" when there is none.</summary>

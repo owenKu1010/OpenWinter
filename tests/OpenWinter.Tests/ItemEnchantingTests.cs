@@ -156,7 +156,7 @@ public class ItemEnchantingTests
     {
         var w = Make();
         var rods = RodMaking.All(w);
-        Assert.Equal(49, rods.Count);   // 33 metamagic rods, then the other rods of the DMG
+        Assert.Equal(51, rods.Count);   // 33 metamagic rods, then the other rods of the DMG
         Assert.All(rods, r => Assert.Equal(r.Row, rods.IndexOf(r)));
         Assert.Contains(rods, r => r.Feats.Length > 0);
     }
