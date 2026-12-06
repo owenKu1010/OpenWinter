@@ -164,6 +164,38 @@ static class EnchantRequests
         if (ScepterMaking.Begin(r.World, r.Player, Picks(r))) r.World.Output?.Notify("enchant-started", r.Player, new { item = 0 }, r.Player);
     }
 
+    // ------------------------------------------------------------------ psionic items (power stone, dorje, tattoo)
+
+    static PsionicItemMaking.Kind PsiKind(Request r) => r.Int("kind", 0) switch { 1 => PsionicItemMaking.Kind.Dorje, 2 => PsionicItemMaking.Kind.Tattoo, _ => PsionicItemMaking.Kind.Stone };
+
+    [ClientRequest("psi-open")]
+    static void PsiOpen(Request r)
+    {
+        var w = r.World;
+        var powers = PsionicItemMaking.Known(w, r.Player)
+            .Select(p => new { spell = p.Spell, name = SpellName(w, p.Spell), level = p.Level })
+            .OrderBy(p => p.level).ThenBy(p => p.name).ToArray();
+        w.Output?.Notify("psi-open", r.Player, new { powers, kind = r.Int("kind", 0) }, r.Player);
+    }
+
+    [ClientRequest("psi-quote")]
+    static void PsiQuote(Request r)
+    {
+        var w = r.World;
+        var plan = PsionicItemMaking.Evaluate(w, r.Player, PsiKind(r), r.Int("spell", -1));
+        w.Output?.Notify("enchant-quote", r.Player, new
+        {
+            item = 0, market = (long)plan.Market, gold = plan.Gold, xp = plan.Xp, days = plan.Days, masterworkGold = 0, plus = 0,
+            casterLevel = plan.ManifesterLevel, spells = Array.Empty<string[]>(), missing = Array.Empty<string[]>(), problems = plan.Problems, made = false,
+        }, r.Player);
+    }
+
+    [ClientRequest("psi-start")]
+    static void PsiStart(Request r)
+    {
+        if (PsionicItemMaking.Begin(r.World, r.Player, PsiKind(r), r.Int("spell", -1))) r.World.Output?.Notify("enchant-started", r.Player, new { item = 0 }, r.Player);
+    }
+
     // ------------------------------------------------------------------ contingent spells
 
     /// <summary>The spells the player could store, who can carry one, and the conditions.</summary>
