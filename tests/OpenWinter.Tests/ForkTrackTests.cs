@@ -1,8 +1,12 @@
 using System.Numerics;
+using System.Text;
+using OpenWinter.Aurora.Formats;
+using OpenWinter.Aurora.Resources;
 using OpenWinter.Game;
 using OpenWinter.Game.Areas;
 using OpenWinter.Game.Combat;
 using OpenWinter.Game.Objects;
+using OpenWinter.Game.Persistence;
 using OpenWinter.Game.Rules;
 using OpenWinter.Game.SaveGames;
 using OpenWinter.Game.Skills;
@@ -388,5 +392,33 @@ public class ForkTrackTests
         Assert.Equal(t.Prints(pc.Area!).Select(p => (p.At, p.Time, p.Creature)), again.Prints(area).Select(p => (p.At, p.Time, p.Creature)));
         var followed = again.FollowedBy(w2.Get<Creature>(pc.Id)!)!;
         Assert.Contains(followed.At, again.Prints(area));            // the same print, not a copy
+    }
+
+    [DataFact]
+    public void AFeatMarkedForkTrackCountsAsTrack()
+    {
+        // Request 416 item 4: the wolf totem barbarian's Track (a feat of its own) is the Track feat.
+        using var f = new ModuleTransitionTests.Fixture();
+        var (w, pc, t) = Start(f);
+        const int Marked = 1;
+        pc.Classes.RemoveAll(x => x.Class == ForkTrails.RangerClass);
+        pc.Feats.Remove(ForkTrails.FeatTrack);
+        pc.Feats.Add(Marked);
+        Assert.False(t.HasTrack(pc));
+        var lines = Encoding.Latin1.GetString(w.Resources.Read("feat", ResType.TwoDA)!).Replace("\r", "").Split('\n').ToList();
+        int header = -1;
+        for (int i = 1; i < lines.Count; i++)
+        {
+            if (lines[i].Trim().Length == 0 || lines[i].StartsWith("DEFAULT", StringComparison.OrdinalIgnoreCase)) continue;
+            if (header < 0) { header = i; lines[i] = lines[i].TrimEnd() + " " + ForkTrails.TrackColumn; continue; }
+            int row = int.Parse(lines[i].TrimStart().Split([' ', '\t'], 2)[0]);
+            lines[i] = lines[i].TrimEnd() + (row == Marked ? " 1" : " ****");
+        }
+        var s = new MemorySource("track feat");
+        s.Set(ResKey.Of("feat", ResType.TwoDA), Encoding.Latin1.GetBytes(string.Join("\r\n", lines)));
+        w.Resources.AddFirst(s);
+        w.Resources.ClearCaches();
+        Assert.Equal([Marked], ForkTrails.TrackFeats(w));
+        Assert.True(t.HasTrack(pc));
     }
 }

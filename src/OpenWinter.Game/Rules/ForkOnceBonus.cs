@@ -75,7 +75,7 @@ public static class ForkOnceBonus
 
     /// <summary>
     /// Request 345 (psionic disciplines: Fate, Liberty, Planes): the creature int OW_NEXT_ROLL_BONUS_ plus a kind, "GRAPPLE"
-    /// (its next grapple check, to start, keep, escape or move in a grapple) or "SPELLRESISTANCE" (its next check to get past
+    /// (its next grapple check, to start, keep, escape or move in a grapple) "SAVE" (its next saving throw, any kind; request 470 item 6, the shadowy halfling's lucky touch; added before the roll, spent win or lose) or "SPELLRESISTANCE" (its next check to get past
     /// a target's spell or power resistance), is added to that check and cleared, win or lose. The string
     /// OW_NEXT_ROLL_VS_ plus the kind, when set, names the creature types (";", as the creature-type names, or race rows)
     /// it counts against: against others it is neither added nor cleared. A skill, save or ability check, or any d20 at all,

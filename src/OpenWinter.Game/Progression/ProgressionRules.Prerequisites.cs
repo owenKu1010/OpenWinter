@@ -282,6 +282,11 @@ public static partial class ProgressionRules
                     Amount(1, ForkPsionics.MaxPoints(w, c), NeedsPsiPoint);
                     p.Waived = !ForkPsionics.On(w);
                     break;
+                // request 472: POWER, ReqParam1 a spells.2da row (a psionic power): some manifesting class of the creature has it (learnt, given or lent)
+                case "POWER":
+                    Yes(ClassesWithPowers(w, c).Any(k => ForkPsionics.PowerLevel(w, c, k, i1) >= 0), NeedsPower(w, i1), SpellName(w, i1));
+                    p.Waived = !ForkPsionics.On(w);
+                    break;
                 case "PSILEVEL":
                     Amount(i1, c.Classes.Count == 0 ? -1 : c.Classes.Max(k => ForkPsionics.MaxPowerLevel(w, c, k.Class)), NeedsPowers(i1));
                     p.Waived = !ForkPsionics.On(w);
