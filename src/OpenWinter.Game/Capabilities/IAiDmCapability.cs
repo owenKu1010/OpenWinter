@@ -38,6 +38,16 @@ public interface IAiDmCapability
     IEnumerable<string> Scene(World w, AiDmParty party) => [];
 }
 
+/// <summary>
+/// A card whose tools can change while the game runs (a module's table of tools). The collector reads its tools again when
+/// <see cref="ToolsVersion"/> is no longer equal to what it was when they were read; a tool whose name another card already has is left out.
+/// </summary>
+public interface IAiDmDynamicCapability : IAiDmCapability
+{
+    /// <summary>Anything that compares equal while the tools are the same (the table object the tools were made from).</summary>
+    object ToolsVersion { get; }
+}
+
 /// <summary>The players of the area a call is about, the one it is about, and the area.</summary>
 public sealed record AiDmParty(IReadOnlyList<Creature> Players, Creature? About, Area? Area);
 

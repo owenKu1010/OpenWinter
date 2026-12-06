@@ -50,31 +50,66 @@ public sealed class AiDmCapabilities
     public IAiDmCapability? Find(string name) => _cards.FirstOrDefault(c => c.Name == name);
 
     /// <summary>The tool of that name and the card it belongs to.</summary>
-    public (IAiDmCapability Card, AiDmToolSpec Tool)? Tool(string name) => _byTool.TryGetValue(name, out var t) ? t : null;
+    public (IAiDmCapability Card, AiDmToolSpec Tool)? Tool(string name)
+    {
+        Sync();
+        return _byTool.TryGetValue(name, out var t) ? t : null;
+    }
 
     /// <summary>Reads every card's tools again (the module changed, or a table of tools was loaded); throws, keeping the old ones, if the result is badly formed.</summary>
     public void Refresh() => Index();
 
+    readonly Dictionary<IAiDmDynamicCapability, object> _versions = new();
+
     void Index()
     {
-        var problems = Problems(_cards);
-        if (problems.Count > 0) throw new InvalidOperationException("AI dungeon master capability cards are badly formed:\n" + string.Join("\n", problems));
+        // The tools of the fixed cards first; a dynamic card's tool whose name is already taken is left out (and said so), so a module's table cannot break the others.
         var tools = new Dictionary<IAiDmCapability, IReadOnlyList<AiDmToolSpec>>();
-        var byTool = new Dictionary<string, (IAiDmCapability, AiDmToolSpec)>();
-        foreach (var card in _cards)
+        var taken = new HashSet<string>();
+        foreach (var card in _cards.Where(c => c is not IAiDmDynamicCapability))
         {
             var list = card.Tools.ToList();
             tools[card] = list;
-            foreach (var t in list) byTool[t.Name] = (card, t);
+            foreach (var t in list) taken.Add(t.Name);
         }
+        foreach (var card in _cards.OfType<IAiDmDynamicCapability>())
+        {
+            _versions[card] = card.ToolsVersion;
+            var list = new List<AiDmToolSpec>();
+            foreach (var t in card.Tools)
+            {
+                if (taken.Add(t.Name)) list.Add(t);
+                else Console.Error.WriteLine($"[aidm] card '{card.Name}': the tool '{t.Name}' is left out because another tool has that name");
+            }
+            tools[card] = list;
+        }
+        var problems = Problems(_cards, c => tools[c]);
+        if (problems.Count > 0) throw new InvalidOperationException("AI dungeon master capability cards are badly formed:\n" + string.Join("\n", problems));
+        var byTool = new Dictionary<string, (IAiDmCapability, AiDmToolSpec)>();
+        foreach (var card in _cards)
+            foreach (var t in tools[card]) byTool[t.Name] = (card, t);
         _tools = tools;
         _byTool = byTool;
+    }
+
+    /// <summary>A dynamic card whose tools changed (a module's table was loaded) is read again before anything is answered. A set that turns out badly formed keeps the old tools.</summary>
+    void Sync()
+    {
+        foreach (var card in _cards.OfType<IAiDmDynamicCapability>())
+        {
+            if (_versions.TryGetValue(card, out var v) && Equals(v, card.ToolsVersion)) continue;
+            try { Index(); }
+            catch (InvalidOperationException ex) { Console.Error.WriteLine("[aidm] " + ex.Message); }
+            return;
+        }
     }
 
     // ---- what is wrong with a set of cards -----------------------------------------------------------------------
 
     /// <summary>Every way the cards are badly formed (empty when they are fine): names, limits, levels, parameters, events.</summary>
-    public static IReadOnlyList<string> Problems(IEnumerable<IAiDmCapability> cards)
+    public static IReadOnlyList<string> Problems(IEnumerable<IAiDmCapability> cards) => Problems(cards, c => c.Tools);
+
+    static IReadOnlyList<string> Problems(IEnumerable<IAiDmCapability> cards, Func<IAiDmCapability, IReadOnlyList<AiDmToolSpec>> toolsOf)
     {
         var problems = new List<string>();
         var cardNames = new HashSet<string>();
@@ -88,7 +123,7 @@ public sealed class AiDmCapabilities
             if (card.Summary.Length > MaxSummaryChars) problems.Add($"card '{name}': the summary is over {MaxSummaryChars} characters");
             if (card.Guide.Length > MaxGuideChars) problems.Add($"card '{name}': the guide is over {MaxGuideChars} characters");
             if (card.Covers == null || card.Covers.Count == 0) problems.Add($"card '{name}': covers nothing (it must name at least one class)");
-            foreach (var t in card.Tools)
+            foreach (var t in toolsOf(card))
             {
                 if (!Snake.IsMatch(t.Name)) problems.Add($"tool name '{t.Name}' (card '{name}') is not lower snake_case");
                 if (!toolNames.Add(t.Name)) problems.Add($"tool '{t.Name}' is used more than once");
@@ -120,16 +155,28 @@ public sealed class AiDmCapabilities
     static bool IsResident(IReadOnlyList<AiDmToolSpec> tools) => tools.Count > 0 && tools.All(t => t.Resident);
 
     /// <summary>One line per card that is not wholly resident, "name — summary", with " *" when it has tools.</summary>
-    public IReadOnlyList<string> Catalog() => _cards.Where(c => !IsResident(_tools[c]))
+    public IReadOnlyList<string> Catalog()
+    {
+        Sync();
+        return CatalogLines();
+    }
+
+    IReadOnlyList<string> CatalogLines() => _cards.Where(c => !IsResident(_tools[c]))
         .Select(c => $"{c.Name} — {c.Summary}" + (_tools[c].Count > 0 ? " *" : "")).ToList();
 
     /// <summary>The tools given every time, those of a level the host has on.</summary>
-    public IReadOnlyList<AiDmToolSpec> ResidentTools(Func<int, bool> levelOn) =>
-        _cards.SelectMany(c => _tools[c]).Where(t => t.Resident && levelOn(t.Level)).ToList();
+    public IReadOnlyList<AiDmToolSpec> ResidentTools(Func<int, bool> levelOn)
+    {
+        Sync();
+        return _cards.SelectMany(c => _tools[c]).Where(t => t.Resident && levelOn(t.Level)).ToList();
+    }
 
     /// <summary>The cards' tools that are not resident (those are given anyway), of a level the host has on.</summary>
-    public IReadOnlyList<AiDmToolSpec> ToolsOf(IEnumerable<IAiDmCapability> cards, Func<int, bool> levelOn) =>
-        cards.SelectMany(c => _tools.TryGetValue(c, out var t) ? t : Array.Empty<AiDmToolSpec>()).Where(t => !t.Resident && levelOn(t.Level)).ToList();
+    public IReadOnlyList<AiDmToolSpec> ToolsOf(IEnumerable<IAiDmCapability> cards, Func<int, bool> levelOn)
+    {
+        Sync();
+        return cards.SelectMany(c => _tools.TryGetValue(c, out var t) ? t : Array.Empty<AiDmToolSpec>()).Where(t => !t.Resident && levelOn(t.Level)).ToList();
+    }
 
     /// <summary>The cards open for this call: the ones the model asked for (<paramref name="opened"/>) and the ones with scene facts.</summary>
     public IReadOnlyList<IAiDmCapability> OpenCards(World w, AiDmParty party, IEnumerable<string> opened)
@@ -169,6 +216,7 @@ public sealed class AiDmCapabilities
     /// <summary>What the model reads when it opens a card: the summary, the guide and each tool with its parameters. Null when there is no such card.</summary>
     public string? Describe(string name)
     {
+        Sync();
         if (Find(name) is not { } card) return null;
         var s = new StringBuilder();
         s.Append(card.Name).Append(": ").Append(card.Summary).Append('\n');
