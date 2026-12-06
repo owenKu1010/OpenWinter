@@ -46,8 +46,14 @@ public static class ForkDomainSpells
         });
     }
 
-    /// <summary>The domain's spell at a level under the rules in force, or -1 when it has none.</summary>
-    public static int Spell(World w, int domain, int level)
+    /// <summary>
+    /// The domain's spell at a level as offered to be prepared as a domain spell: <see cref="Raw"/> unless the book that prints the spell is turned
+    /// off (request 547), when it is -1. A character that already holds the spell keeps casting it (<see cref="Grants(World, int, int, int, int)"/> goes by <see cref="Raw"/>).
+    /// </summary>
+    public static int Spell(World w, int domain, int level) => Raw(w, domain, level) is >= 0 and var s && !ForkBooks.SpellOpen(w, s) ? -1 : Raw(w, domain, level);
+
+    /// <summary>The domain's spell at a level under the rules in force, or -1 when it has none, whatever the books say.</summary>
+    public static int Raw(World w, int domain, int level)
     {
         if (domain < 0 || level is < 1 or > 9) return -1;
         if (ForkClassRules.Pnp(w))
@@ -81,9 +87,9 @@ public static class ForkDomainSpells
 
     /// <summary>One of the two domains grants the spell at exactly this level.</summary>
     public static bool Grants(World w, int domain1, int domain2, int level, int spell)
-        => spell >= 0 && (Spell(w, domain1, level) == spell || Spell(w, domain2, level) == spell);
+        => spell >= 0 && (Raw(w, domain1, level) == spell || Raw(w, domain2, level) == spell);
 
     /// <summary>Request 416 (9): <see cref="Grants(World, int, int, int, int)"/> for a creature's class, counting the extra domains its variants give it (fork_variant DomainGive).</summary>
     public static bool Grants(World w, Creature c, CreatureClass cc, int level, int spell)
-        => Grants(w, cc.Domain1, cc.Domain2, level, spell) || spell >= 0 && Progression.ForkVariantEffects.ExtraDomains(w, c, cc.Class).Any(d => Spell(w, d, level) == spell);
+        => Grants(w, cc.Domain1, cc.Domain2, level, spell) || spell >= 0 && Progression.ForkVariantEffects.ExtraDomains(w, c, cc.Class).Any(d => Raw(w, d, level) == spell);
 }

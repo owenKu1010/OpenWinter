@@ -6168,6 +6168,26 @@ int OW_HasDeed(object oCreature, string sDeed)
     return NWNXPopInt();
 }
 
+// Request 549. The kinds a template class (fork_templateclass.2da Variants: the half-dragon's colours) can be taken as, ';' between,
+// e.g. "Black;Blue;..."; empty for a class with one template. nClass is its classes.2da row.
+string OW_GetTemplateClassChoices(int nClass)
+{
+    NWNXPushInt(nClass);
+    NWNXCall("NWNX_OpenWinter", "TemplateClassChoices");
+    return NWNXPopString();
+}
+
+// Request 549. Chooses the kind (one of the above) oCreature takes the template class nClass as; only before its first level in it.
+// 1 chosen, 0 not one of its kinds or a level is already taken.
+int OW_ChooseTemplateClassKind(object oCreature, int nClass, string sKind)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nClass);
+    NWNXPushString(sKind);
+    NWNXCall("NWNX_OpenWinter", "TemplateClassChoose");
+    return NWNXPopInt();
+}
+
 // Request 548 (XPH p.22). oMaster's psicrystal while the two are still linked: alive, in the same area, within the link range (a mile,
 // or its own OW_LINK_RANGE) even if it stays elsewhere (OW_STAY). OBJECT_INVALID when it has none or it is out of reach.
 object OW_GetLinkedCrystal(object oMaster)

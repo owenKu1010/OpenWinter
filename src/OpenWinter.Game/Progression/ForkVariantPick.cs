@@ -63,7 +63,7 @@ public static class ForkVariantPick
         {
             var t = w.Resources.TwoDA("domains");
             for (int d = 0; d < t.RowCount; d++)
-                if (Spells.ForkDomainSpells.Spell(w, d, 1) >= 0 && Rules.ForkBooks.DomainOpen(w, d)) list.Add(d);
+                if (Spells.ForkDomainSpells.Raw(w, d, 1) >= 0 && Rules.ForkBooks.DomainOpen(w, d)) list.Add(d);
             return list;
         }
         int highest = HighestLevel(w, c, cls);
