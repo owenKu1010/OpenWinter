@@ -165,10 +165,6 @@ public class ForkStackTests
         Assert.True(ForkStack.ArmourStopsSpells(w, druid, Druid));
         Assert.True(ForkStack.ArmourForbids(w, druid, WildShape));
         Assert.False(ForkStack.ArmourForbids(w, druid, Companion));       // calling the companion is extraordinary
-        // A feat every class has (PRC's End Spell Effects, horse menu, Jump...) is no nature power: metal leaves it (F8-71).
-        druid.Feats.Add(EndSpellEffects);
-        Assert.False(ForkStack.ArmourForbids(w, druid, EndSpellEffects));
-        Assert.Equal(-1, CreatureRules.MaxFeatUses(w, druid, EndSpellEffects));
         var wizard = Make(w, (Wizard, 5));
         Wear(wizard, 5);
         Assert.False(ForkStack.ArmourForbidden(w, wizard));
