@@ -428,7 +428,11 @@ public partial class Main : Node3D
             else hud.Status.Press(r);
         });
         // The key works under both interfaces (the classic one has no button for it); nothing to show, nothing opens.
-        _input.ToggleClassPanel = () => { if (ClassPanel.Visible || ClassPanel.Groups.Count > 0) ClassPanel.Toggle(); };
+        _input.ToggleClassPanel = () =>
+        {
+            if (ClassPanel.Visible || ClassPanel.Groups.Count > 0) ClassPanel.Toggle();
+            else _chatLog?.Feedback(OpenWinter.Client.UI.Kit.UiLanguage.T("None of your classes has a panel to show yet. A class panel appears here as soon as you have one of the abilities it shows."));   // pressed K and nothing happened: say why
+        };
         hud.AddChild(new CraftWindow { Session = _session });
         hud.AddChild(new UI.HudParts.SecondSight { Session = _session });   // request 417: a far eye's view
         var rite = new DragonRiteWindow { Session = _session };   // request 425: the dragonblood rebirth

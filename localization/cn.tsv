@@ -5342,7 +5342,6 @@ Bowman	弓手
 Blood Archer	血弓手
 Alaghar	阿拉格
 Vigilant	守夜人
-Prestige class abilities	进阶职业能力
 Archer's Focus	射手专注
 Hold your breath and focus	屏住呼吸专注
 Focused: more Dexterity and extra attacks each round	专注中：敏捷提高，每轮多攻击
@@ -7756,3 +7755,5 @@ Battle horror	恐怖战铠
 Arcane ballista	奥术弩炮
 Force golem	力能魔像
 Clockwork pony	发条矮种马
+{0} of {1} uses left	还剩 {0} 次，共 {1} 次
+None of your classes has a panel to show yet. A class panel appears here as soon as you have one of the abilities it shows.	你的职业暂时没有可显示的面板。拥有面板所显示的职业能力后，面板就会出现。
