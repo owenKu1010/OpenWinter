@@ -276,6 +276,28 @@ public static partial class ProgressionRules
         });
     static readonly ConditionalWeakTable<TwoDA, IReadOnlyDictionary<int, (int, int)>> FeatCache = new();
 
+    sealed record Universal(IReadOnlyDictionary<int, (int Lists, int Granted)> Rogue, HashSet<int> Feats);
+    static readonly ConditionalWeakTable<IReadOnlyDictionary<int, (int Lists, int Granted)>, Universal> UniversalCache = new();
+
+    /// <summary>
+    /// Request 477: a feat PRC puts in every class's feat table (the mount menu 1089, 2285, 2468, 2884, combat stances...) is not an
+    /// ability of any one class: both the fighter's (4) and the rogue's (8) table grant it (the granted list or a granted-on level, as
+    /// <see cref="ClassFeats"/> reads it). Worked out once per pair of tables, until the resources change.
+    /// </summary>
+    public static bool IsUniversalClassFeat(World w, int feat)
+    {
+        var fighter = ClassFeats(w, NwRules.ClassFighter);
+        var rogue = ClassFeats(w, NwRules.ClassRogue);
+        if (!UniversalCache.TryGetValue(fighter, out var cached) || !ReferenceEquals(cached.Rogue, rogue))
+        {
+            static bool Gives(IReadOnlyDictionary<int, (int Lists, int Granted)> t, int f) => t.TryGetValue(f, out var g) && ((g.Lists & 8) != 0 || g.Granted > 0);
+            var both = new HashSet<int>(fighter.Keys.Where(f => Gives(fighter, f) && Gives(rogue, f)));
+            UniversalCache.Remove(fighter);
+            UniversalCache.Add(fighter, cached = new Universal(rogue, both));
+        }
+        return cached.Feats.Contains(feat);
+    }
+
     public static bool FeatExists(World w, int feat) =>
         feat >= 0 && feat < FeatTable(w).RowCount && FeatTable(w).Get(feat, "LABEL").Length > 0 && FeatTable(w).Get(feat, "FEAT").Length > 0;
 

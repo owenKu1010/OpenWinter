@@ -130,7 +130,7 @@ public class ForkRodTests
     {
         var (fx, _, w) = Setup(); using var _ = fx;
         var t = w.Resources.TwoDA(ForkRods.Table);
-        Assert.Equal(49, t.RowCount);   // 33 metamagic rods, then the other rods
+        Assert.Equal(51, t.RowCount);   // 33 metamagic rods, then the other rods
         int r = RowOf(w, "LesserMetaEmpower");
         Assert.Equal(0, r);
         Assert.Equal(9000, t.GetInt(r, "Price", 0));
@@ -412,6 +412,131 @@ public class ForkRodTests
         Assert.True(ForkRods.Use(w, pc, rod));                                       // used again inside: everyone goes back
         Assert.Equal(home, pc.Area);
         Assert.True(System.Numerics.Vector3.Distance(from, pc.Position) < 0.5f);
-        Assert.False(ForkRods.Use(w, pc, rod));                                      // once a day
+        Assert.False(ForkRods.Use(w, pc, rod));                                      // once a week
+        Assert.Equal((int)w.Clock.DayNumber + 7, rod.Locals.Ints[ForkRods.WeekLocal]);
+        rod.Locals.Ints[ForkRods.WeekLocal] = (int)w.Clock.DayNumber;               // seven days on
+        Assert.True(ForkRods.Use(w, pc, rod));
+    }
+
+    // ---- request 397, last batch: flame extinguishing (113) and wonder (114) ----
+
+    static OpenWinter.Game.Objects.AreaOfEffect FireArea(World w, Creature pc, float radius, bool magical, float x = 1)
+    {
+        var t = w.Resources.TwoDA("vfx_persistent");
+        int row = -1;
+        for (int r = 0; r < t.RowCount && row < 0; r++) if (t.Get(r, "LABEL").Contains("FIRE", StringComparison.OrdinalIgnoreCase) && t.Get(r, "SHAPE").StartsWith("C", StringComparison.OrdinalIgnoreCase)) row = r;
+        Assert.True(row >= 0);
+        var e = new OpenWinter.Game.Scripting.Effect { Type = 0, SpellId = magical ? 58 : -1 };
+        e.Ints[0] = row;
+        var aoe = w.System<OpenWinter.Game.Rules.EffectSystem>().CreateAreaOfEffect(e, pc.Area!, pc.Position + new System.Numerics.Vector3(x, 0, 0), 0, null, w.Time + 600)!;
+        aoe.Radius = radius;
+        return aoe;
+    }
+
+    [DataFact]
+    public void FlameExtinguishingPutsOutAPlainSmallFireForNothingAndChargesMoreForTheBigAndTheMagical()
+    {
+        var (fx, pc, w) = Setup(); using var _ = fx;
+        var rod = MakeRod(w, pc, "FlameExtinguishing");
+        Assert.Equal(10, ForkRods.Charges(w, rod));
+        Assert.Equal(12, w.Resources.TwoDA(ForkRods.Table).GetInt(RowOf(w, "FlameExtinguishing"), "CasterLevel", 0));
+        Assert.Equal("3680", w.Resources.TwoDA(ForkRods.Table).Get(RowOf(w, "FlameExtinguishing"), "Spells"));
+        Assert.Empty(ForkRods.FlameOptions(w, pc, rod));                                   // nothing burns
+        Assert.False(ForkRods.Use(w, pc, rod));
+
+        var small = FireArea(w, pc, 1f, false);
+        Assert.Equal(0, ForkRods.AreaCost(small));
+        var opts = ForkRods.FlameOptions(w, pc, rod);
+        var o = Assert.Single(opts);
+        Assert.True(ForkRods.Quench(w, pc, rod, o));
+        Assert.Equal(10, ForkRods.Charges(w, rod));                                        // free
+        Assert.True(small.IsDestroyed);
+
+        var big = FireArea(w, pc, 3f, false); var magic = FireArea(w, pc, 1f, true, 2); var bigMagic = FireArea(w, pc, 3f, true, -2);
+        Assert.Equal(1, ForkRods.AreaCost(big)); Assert.Equal(1, ForkRods.AreaCost(magic)); Assert.Equal(2, ForkRods.AreaCost(bigMagic));
+        Assert.True(ForkRods.Quench(w, pc, rod, ForkRods.FlameOptions(w, pc, rod).Single(x => x.Id == big.Id)));
+        Assert.Equal(9, ForkRods.Charges(w, rod));
+        Assert.True(ForkRods.Quench(w, pc, rod, ForkRods.FlameOptions(w, pc, rod).Single(x => x.Id == bigMagic.Id)));
+        Assert.Equal(7, ForkRods.Charges(w, rod));
+        Assert.True(ForkRods.Use(w, pc, rod));                                             // asks which (prompt-choice)
+    }
+
+    [DataFact]
+    public void FlameExtinguishingPutsOutABurningCreatureAndStrikesAFireCreatureForSixDiceAndThreeShots()
+    {
+        var (fx, pc, w) = Setup(); using var _ = fx;
+        var rod = MakeRod(w, pc, "FlameExtinguishing");
+        var fire = w.System<ForkBurning>();
+        Assert.True(fire.Ignite(pc, 5, null));
+        var option = Assert.Single(ForkRods.FlameOptions(w, pc, rod), x => x.Kind == ForkRods.FlameKind.Creature);
+        Assert.Equal(0, option.Cost);
+        Assert.True(ForkRods.Quench(w, pc, rod, option));
+        Assert.False(fire.IsBurning(pc));
+
+        var salamander = Near(w, pc, 2, -100);
+        salamander.Locals.Strings[ForkRaceGaps.SubtypeLocal] = "Fire";
+        var strike = Assert.Single(ForkRods.FlameOptions(w, pc, rod), x => x.Kind == ForkRods.FlameKind.FireCreature);
+        Assert.Equal(3, strike.Cost);
+        int hp = salamander.CurrentHitPoints;
+        w.System<CombatSystem>().Dice = new ScriptedDice(1, 20, 4, 4, 4, 4, 4, 4);      // the touch hits (20), 6d6 = 24
+        Assert.True(ForkRods.Quench(w, pc, rod, strike));
+        Assert.Equal(7, ForkRods.Charges(w, rod));
+        Assert.True(salamander.CurrentHitPoints <= hp - 24 + 6);                           // 24, less what it resists
+    }
+
+    [DataFact]
+    public void FlameExtinguishingNeedsTheShotsAndTheTabletopRules()
+    {
+        var (fx, pc, w) = Setup(); using var _ = fx;
+        var rod = MakeRod(w, pc, "FlameExtinguishing");
+        var bigMagic = FireArea(w, pc, 3f, true);
+        rod.Locals.Ints[ForkRods.UsedLocal] = 9; rod.Locals.Ints[ForkRods.UsedDayLocal] = (int)w.Clock.DayNumber;
+        Assert.Equal(1, ForkRods.Charges(w, rod));
+        Assert.Empty(ForkRods.FlameOptions(w, pc, rod));                                   // costs 2, has 1
+        Assert.False(ForkRods.Quench(w, pc, rod, new ForkRods.FlameOption("x", ForkRods.FlameKind.Area, bigMagic.Id, 2)));
+        Assert.False(bigMagic.IsDestroyed);
+        rod.Locals.Ints[ForkRods.UsedDayLocal] = (int)w.Clock.DayNumber - 1;               // a new day: ten again
+        Assert.Equal(10, ForkRods.Charges(w, rod));
+        w.Module.Locals.Ints[OpenWinter.Game.Skills.SkillSystem.ClassicRulesVariable] = 1;
+        Assert.False(ForkRods.Use(w, pc, rod));                                            // the classic rules: it does nothing
+        Assert.False(bigMagic.IsDestroyed);
+    }
+
+    [DataFact]
+    public void WonderTableCoversEveryRollOnceAndTheSegmentsDoWhatTheyShould()
+    {
+        var (fx, pc, w) = Setup(); using var _ = fx;
+        var rod = MakeRod(w, pc, "Wonder");
+        Assert.Equal("26", w.Resources.TwoDA(ForkRods.Table).Get(RowOf(w, "Wonder"), "Spells"));      // Confusion
+        var t = w.Resources.TwoDA(ForkRods.WonderTable);
+        Assert.Equal(22, t.RowCount);
+        for (int roll = 1; roll <= 100; roll++)
+            Assert.Equal(1, Enumerable.Range(0, t.RowCount).Count(r => roll >= t.GetInt(r, "Min", 1) && roll <= t.GetInt(r, "Max", 0)));
+        var foe = Near(w, pc, 5);
+        // 01-05 slow, 37-46 lightning bolt, 70-79 fireball: spells, cast through the spell system (the impact scripts are the module's)
+        var spells = w.System<OpenWinter.Game.Spells.SpellSystem>();
+        w.System<CombatSystem>().Dice = new ScriptedDice(1, 1);                           // every save fails
+        Assert.True(ForkRods.Wonder(w, pc, rod, foe, 3));
+        Assert.Equal(1, spells.ImpactRunsOf(ConstructMaking.SpellNamed(w, "Slow")));
+        Assert.True(ForkRods.Wonder(w, pc, rod, foe, 40));
+        Assert.Equal(1, spells.ImpactRunsOf(ConstructMaking.SpellNamed(w, "Lightning_Bolt")));
+        Assert.True(ForkRods.Wonder(w, pc, rod, foe, 75));
+        Assert.Equal(1, spells.ImpactRunsOf(ConstructMaking.SpellNamed(w, "Fireball")));
+        Assert.Equal(0, spells.ImpactRunsOf(ConstructMaking.SpellNamed(w, "Faerie_Fire")));
+        // 98-100 petrify: a failed save stones the target, a second time brings it back
+        w.System<CombatSystem>().Dice = new ScriptedDice(1, 1);
+        Assert.True(ForkRods.Wonder(w, pc, rod, foe, 99));
+        Assert.Contains(foe.Effects, e => e.Type == EffectConstants.Of(w)["EFFECT_TYPE_PETRIFY"]);
+        w.System<CombatSystem>().Dice = new ScriptedDice(1, 1);
+        Assert.True(ForkRods.Wonder(w, pc, rod, foe, 100));
+        Assert.DoesNotContain(foe.Effects, e => e.Type == EffectConstants.Of(w)["EFFECT_TYPE_PETRIFY"]);
+        // a passed save keeps it away
+        w.System<CombatSystem>().Dice = new ScriptedDice(1, 20);
+        Assert.True(ForkRods.Wonder(w, pc, rod, foe, 98));
+        Assert.DoesNotContain(foe.Effects, e => e.Type == EffectConstants.Of(w)["EFFECT_TYPE_PETRIFY"]);
+        // the classic rules: the rod does nothing; and no roll outside the table
+        Assert.False(ForkRods.Wonder(w, pc, rod, foe, 101));
+        w.Module.Locals.Ints[OpenWinter.Game.Skills.SkillSystem.ClassicRulesVariable] = 1;
+        Assert.False(ForkRods.Use(w, pc, rod));
     }
 }
