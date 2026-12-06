@@ -19,6 +19,8 @@
 
 | ApiLevel | 内容 |
 |---|---|
+| 255 | 需求 506（随机天气与风，DMG 第三章「天气」表 3-23、3-24；只 PnP，跟「环境」那一项走，经典不做）：新系统 `ForkRandomWeather`。每个露天区域（不是室内、不是地下）每游戏小时（模块整数 `OW_WEATHER_HOURS`：没设＝1，别的数＝隔那么多小时，-1＝不做）照它的气候（区域整数 `OW_CLIMATE`：1 寒带、2 温带＝没设、3 沙漠）掷一次随机天气表，把结果写进区域整数：`OW_WIND`（英里／时）、`OW_WIND_DIR`（1–360，每次掷都转一点，最多 45 度）、`OW_WAVES`（1 平静到 20 英里、2 有浪 21–50、3 风暴浪 51 以上）、沙尘暴时 `OW_DUST`＝1（暴风过去就收掉；设计者自己设的不动），另有给脚本看的 `OW_WEATHER`（哪一种天气，见下）与 `OW_WEATHER_PRECIP`（降水哪一种）。区域整数 `OW_WEATHER_FIXED` 非 0＝设计者自己管，不动。风暴持续的小时数照书，期间不会被新掷出的天气换掉（风速与风向每次掷仍会变）。不新增脚本函数。见「随机天气与风」一节。 |
+| 254 | 需求 505（操作队友时存档，读档后接着操作）：存档记下每位玩家正在操作哪个队友（存档里每位玩家那一项多一个 `control`，指向队友；没有这一项的旧存档读出来仍是主角）。读档后所有物件和玩家都就位了，对每位玩家各自调 `ForkPartyControl.Resume(session, creature)`：队友还在、还是她的队友、活着、同一区域、规则没关（`Refusal` 同一套判断），就照平常操作队友接上（她自己的角色挂上代管，回合制的「战斗前操作谁」记录本来就随存档，战斗结束照样交回）；队友已经不见了、死了、不再是她的队友或进不去，就留在主角身上并给她一行提示。多人时各人各自接。魔宠（Familiar）若是用队友操作操作的，读档后接回的也是队友操作，不会变成魔宠附身。不新增变量与脚本函数，经典与 PnP 一样；见「引擎接口」表的 `ForkPartyControl.Resume` 一行。 |
 | 251 | 需求 503（飞行升降时播起降／滑翔／俯冲片段，接 502）：外观在 `fork_motion_app` 里有飞行（`Motion` 1）的行时，服务器按名字对客户端播片段：离地（飞行高度高于悬停，或 ForkFlight 的状态，坠落也算）播一次 `ow_takeoff`；回到地面（降落、下沉到地、被击落着地）播一次 `ow_land`；滑翔播 `ow_glide` 循环、俯冲播 `ow_dive` 循环（俯冲优先于滑翔），结束时发空名字让客户端停掉循环；循环在起飞片段的 1.5 秒后才开始。模型里没有该片段就什么也不播；表里没有的外观完全不动；第一次看到时已经在空中的生物不补播起飞。经典与 PnP 都送，C# `ForkFlightClips`、`ForkFlight.IsDiving`；客户端 `ow_` 开头的动作移动时不被打断，空名字结束循环。 |
 | 250 | 需求 502（龙飞行动画的客户端接口）：新表 `fork_motion_app`（欄 `Appearance Motion Model1`–`Model4`）按外观指定动作模型，先于 `fork_motion` 的行；外观在这张表里有行时，简单模型（龙）也借片段（借来模型动的节点有八成以上是本体骨架的节点才借）；借来的模型里本体没有、名字以 `ow_` 开头的片段（`ow_takeoff`、`ow_land`、`ow_glide`、`ow_dive` 等）也一并带进来，脚本 `PlayCustomAnimation` 找得到。C# `MotionClips.ForAppearance`、`Fits`，`Candidates`／`Source` 多一个外观参数。没有这张表、或外观不在表里时一切照旧。 |
 | 249 | 需求 397（惊异权杖「半透明」，不照书清单）：最近的小东西（地上的物品或 30 尺内的放置物）变成半透明一分钟：新通知 `obj-alpha` {id, alpha, seconds}（alpha 0–1，1＝不透明；时间到了再发一次 alpha 1），客户端有物件透明度接口才生效，没有就看不出变化；C# `ForkRods.GhostSeconds`。青草、叶子等 O5 的特效编号到了再接。 |
@@ -1433,6 +1435,17 @@ classes.2da ForkArcaneHands＝1 的职业（眼魔法师）有奥法之手：力
 - 穿过的风区（接口 327，XPH 控制气流）：区域里任何物件（区域效果、置放物、路径点）带整数变量 OW_WIND_ZONE（写法相同）就是一块风区：以它为圆心、浮点变量 OW_WIND_ZONE_RADIUS（米）为半径的圆；没设半径的区域效果用它自己的形状。射手到目标的直线（从上往下看）经过风区就受它的风，不管两边站在哪里。随物件存档。
 - 几股风不叠加，取最重的一股。
 
+### 随机天气与风（RandomWeather）
+
+接口 506（DMG 第三章「天气」，表 3-23 随机天气、表 3-24 风力效果；SRD 的 Weather 同一套）。只在 PnP 规则下，跟「地形与天气」（环境）那一项走；经典不做，风仍由设计者与脚本手设。
+
+- 谁会掷：每个露天区域（Flags 里不是室内、也不是地下），每个游戏小时一次；模块整数 OW_WEATHER_HOURS 可改间隔（小时数），-1＝不做。区域整数 OW_WEATHER_FIXED 非 0 的区域不动，留给设计者。读档时天气的进度（风暴还剩多久）随存档；没有天气的旧存档在第一次掷之前是平静。
+- 表（寒带／温带／沙漠）：百分骰 01–70 正常（平静；依季节，我们算平静；炎热平静）；71–80 异常（热浪 01–30 或骤寒 31–100；热浪 01–50 或骤寒 51–100；刮风）；81–90 恶劣（降水；降水；刮风）；91–99 风暴（冰雪暴；雷暴或冰雪暴；沙尘暴）；100 强烈风暴（风雪暴；暴风、风雪暴、飓风或龙卷风各四分之一；豪雨）。冰雪暴与风雪暴、雪与雪雨只在会结冰时有：寒带，或温带的冬天（月份 12、1、2）；不结冰时冰雪暴改雷暴、风雪暴改暴风、雪改雨、雪雨改雨。
+- 风速（英里／时）：平静 0–10（正常、热浪、骤寒、降水、豪雨），刮风 11–30，风暴（雷暴、冰雪暴、沙尘暴）31–50，暴风与风雪暴 51–74，飓风 75–174，龙卷风 175–300，都是在范围里随机。书上没有直接给强烈沙尘暴（风暴级风力、少数）的几率，所以不做；设计者要有，自己写 OW_WIND 与 OW_DUST（区域整数 OW_WEATHER_FIXED 留给自己）。
+- 持续：降水与豪雨 2d4 小时，风暴（沙尘暴、冰雪暴、雷暴）2d4-1 小时，暴风 1d6 小时，风雪暴 1d3 天，飓风 24–48 小时（对一地真正有影响的时间），龙卷风 1d6×10 分钟；十次雷暴有一次自带一场龙卷风，在雷暴期间的某个时刻起 1d6×10 分钟，这段时间风速是龙卷风的，之后回到雷暴的风。持续期间新的一掷不会换掉它，只是风速与风向跟着变。结束就回到平静，OW_DUST 一并收掉。热浪与骤寒书上没给持续时间，每次掷都重来。
+- OW_WEATHER（脚本读）：0 正常、1 热浪、2 骤寒、3 刮风、4 降水、5 雷暴、6 冰雪暴、7 沙尘暴、8 暴风、9 风雪暴、10 飓风、11 龙卷风、12 豪雨。OW_WEATHER_PRECIP：1 雾（降水里 01–30）、2 雨（31–90）、3 雪、4 雪雨（91–100）。温度（热浪＋10 度、骤寒−10 度）与降水的画面、声音都不由这个系统做，脚本读 OW_WEATHER 自己处理。
+- 变量与读它的东西：OW_WIND、OW_WIND_DIR、OW_WAVES 是飞行、游泳读的那三个整数（区域、触发器、模块都可以设，这里只写区域）。书上的风力效果（强风吹倒小东西等）由读风的地方处理。
+
 ### 最近的事（Trace）
 
 接口 253、254、255（XPH 侦测传送、追踪传送、阅读物体、心灵占卜、超能感应；两套规则都有）。引擎记“谁、什么时候、在哪里、做了什么”，同一份纪录三种问法：
@@ -2102,6 +2115,11 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_PARTY_STANDIN_STAY` | 玩家角色（随存档）：非 0＝操作队友时，她自己的角色原地等候；没设＝跟随。一般由客户端的选项写入 |
 | `OW_PARTY_STANDIN_NO_ATTACK` | 玩家角色（随存档）：非 0＝操作队友时，她自己的角色不主动出手；没设＝照常出手。一般由客户端的选项写入 |
 | `OW_PARTY_TURN_COMPUTER` | 队友（随存档）：非 0＝回合制里它的回合交给电脑；没设＝操作队友开着时由主人下令（轮到它时操作自动切过去）。一般由队友环形菜单写入（请求 `party-control-turns { target, computer }`，事实 `turnsByMe`、`turnsByComputer`） |
+| `OW_WEATHER_HOURS` | 模块整数（接口 506）：随机天气每几个游戏小时掷一次，没设＝1，-1＝不做，见“随机天气与风” |
+| `OW_CLIMATE` | 区域整数：气候，1 寒带、2 温带（没设）、3 沙漠，随机天气按它掷表 |
+| `OW_WEATHER_FIXED` | 区域整数：非 0＝这个区域的天气与风由设计者管，随机天气不动 |
+| `OW_WIND` `OW_WIND_DIR` `OW_WAVES` | 区域整数：风速（英里／时）、风向（1–360）、浪（1 平静、2 有浪、3 风暴）；随机天气每次掷都写这三个，设计者与脚本也可以手设 |
+| `OW_WEATHER` `OW_WEATHER_PRECIP` | 区域整数（随机天气写，脚本读）：天气种类（0 正常、1 热浪、2 骤寒、3 刮风、4 降水、5 雷暴、6 冰雪暴、7 沙尘暴、8 暴风、9 风雪暴、10 飓风、11 龙卷风、12 豪雨）与降水种类（1 雾、2 雨、3 雪、4 雪雨） |
 | `OW_PRC_MANEUVERS` | 模块：1＝PRC8 原有的战斗动作照跑 PRC 脚本，没设＝用引擎的 |
 | `OW_INCARNUM` | 模块：魂能系统的版本选择，1 新版、2 PRC8 版、没设＝默认（PRC8 版）；经典规则下无效；新系统（引擎内的魂能：魂能点、灵魂融合、脉轮、魂能专长）已可用，部分灵魂融合与职业能力还没做完。见“替换系统”（接口 285） |
 | `OW_SYS_` | 模块，前缀：后接系统代号（如 `OW_SYS_PSIONICS`），1 新版、2 PRC8 版、没设＝默认（接口 285） |
@@ -3265,6 +3283,8 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 | `FamiliarPossession.ControlCompanion(session, target)`、`Release(session)`、`FamiliarPossession.Companion(session)`；`Creature.IsPC`、`IsControlled`、`HasPlayer`；`PlayerSession.PartyControl` | 队友操作（需求 78）：玩家改去操作一个队友，自己的角色仍是「玩家角色」。`IsPC`＝是不是某位玩家自己的角色（操作队友时本尊仍是，被操作的队友不是；规则、剧情、存档、`GetIsPC` 都看它）；`IsControlled`＝现在有没有连线在操作它（输入、镜头、面板）；`HasPlayer`＝两者任一（发给玩家的提示、玩家式的移动与攻击、视野都看它）。`ControlCompanion` 与魔宠附身不同：本尊受伤不会交还操作、可以从队友 A 直接换到队友 B、被操作的队友能开自己的物品栏、`GetIsPossessedFamiliar` 回 0、目标在别的区域时连线跟过去。谁可以操作谁由调用方判断（引擎只挡：自己、别的玩家角色、已有人操作的、死的、DM、正在附身魔宠时）。`Release` 交还操作。限制：魔宠附身（`Possess`、`PossessCreature`）行为不变；存档读回时不会自动恢复队友操作；本尊没人操作时站着不动，要它跟随、还手就给它 `ForkStandIn`（需求 80，见下一行）；被操作的队友不跑会下动作的 AI 事件（`World.DrivenSkip`：心跳、察觉、被攻击、受伤、回合结束、被挡、被施法、对话、物品栏被动、休息；死亡、生成、自定义事件照跑；需求 79）；每个生物自己的快捷栏还没有（需求 81）。 |
 | `FamiliarPossession.CanControl(session, target)`、`ControlGate`（`Func<PlayerSession, Creature, bool>?`） | 队友操作的名单资讯（需求 81）：`CanControl`＝这位玩家现在能不能切过去（`ControlCompanion` 接得下、与她的角色同队、`ControlGate` 同意）；`ControlGate` 由管规则的线挂，null＝同队都行，不进存档、读档后重挂。通知 `party` 的每个成员多三栏：`canControl`、`controlledBy`（正在操作它的玩家名，没有＝空字串；被留下的本尊是空）、`byMe`；换操作对象时会重送。快捷列本来就按生物存（`Creature.QuickbarEdits`）：操作队友时 `quickbar`／`quickbar-set` 读写的是队友自己的，随生物存档（`QBList`），召唤物消失就没了 |
 | `ForkStandIn`（`w.System<ForkStandIn>()`）：`Set(c, leader, mode, attack, distance)`、`Clear(c)`、`Has(c)`、`Of(c)`；`StandInMode.Follow`／`Stay` | 没人操作的生物的内建代管（需求 80），不靠模组脚本：`Follow` 跟在 `leader` 后面（`distance` 米，默认 3），`Stay` 原地不动；`attack` 为真时，它自己或 `leader` 进入战斗后，对看得见、离它或 `leader` 15 米内最近的敌人做普通攻击。不放法术、不用物品、不开门开箱。有连线在操作它时什么都不做（所以可以先设好再切走）；它手上别的动作（玩家离开前排的、脚本下的）先做完才跟随，但开打时会清掉队列去攻击。`Clear` 拿掉代管并停掉它开的跟随，已经开始的攻击不打断。写给「玩家去操作队友时的本尊」，但任何生物都能设。限制：不存档；敌人只看阵营与视线，不看威胁高低；目标死了下一次判断（0.5 秒一次）才换；`leader` 在别的区域时等在原地；何时设、何时清由调用方决定（引擎不会在 `ControlCompanion`／`Release` 里自动开关）。 |
+| `ForkRandomWeather`（`w.System<ForkRandomWeather>()`）：`Pick(area)`、`WindOf(kind)`、`ForkRandomWeather.Hours(w)`、`Outdoors(area)`、`Climate(area)`、`WavesOf(wind)`、`Weather.*`（天气种类常数）、`Dice` | 随机天气与风（需求 506）：`Pick` 照区域的气候掷一次表 3-23 回天气种类；`WindOf` 回那种天气的风速；`Hours` 回掷的间隔（0＝不做）；`Outdoors` 是不是露天；`Climate` 回 1／2／3；`WavesOf` 风速对应的浪；`Dice` 给测试换骰子。系统自己每秒看一次游戏时间，不用另调；读区域整数就行 |
+| `ForkPartyControl.Resume(session, creature)`、`ForkPartyControl.DrivenBy(owner)`；`WorldSnapshot.Restored.PartyControl`；`GameServer.SwapWorld(next, creatureFor, drivenBy)` | 操作队友的存档与读档（需求 505）。`DrivenBy(owner)`＝这位玩家角色现在操作的队友（没有回 null），存档时写进她那一项的 `control`；`Restored.PartyControl`＝读档读出的「玩家角色→队友」；`SwapWorld` 第三个参数（可不给）按玩家角色回它的队友，全员就位后对每位调 `Resume`。`Resume` 回 true＝接上了；false＝队友不见了、死了或不能再操作，留在主角身上并提示一行（`Resume(session, null)` 一样）。自己写读档流程的，读完存档后用 `SwapWorld` 的这个参数即可，不用另接 |
 | `FamiliarPossession.Own(c)`、`Driven(c)`、`Told(c)` | 队友操作中「是不是玩家」的分辨（需求 188）。`Own`＝被操作的队友背后那位玩家自己的角色（不是被操作的队友就回它自己；魔宠附身回魔宠自己）；`Driven`＝是不是队友操作中被操作的那个队友；`Told`＝发给这个生物的通知送到哪条连线（它自己的；队友操作中没人操作的本尊送到操作者那条；魔宠附身的主人不送，与原版相同）。引擎照这个分法改了：①`Notify` 给本尊的通知（经验、HUD、陷阱、潜行可见、取得物品、对话介面、升级结果等）操作中照样送到；②休息按钮操作中改让本尊休息（队友不再走瞬间休息的 NPC 路径）；③升级请求操作中把队友当「她的跟班」处理（`HenchmanChoice` 的模组开关、手动开关、只限跟班照旧把关），不再当成自己升；④猛力攻击／专家／疾风连击／速射的模式加值、九剑回合开始回招，被操作的队友也算；⑤潜行可见度、陷阱显示按「现在操作的那个生物」算，本尊侦测到的陷阱操作队友时仍看得到，检视陷阱成功会开视窗；⑥被操作的队友可以和 NPC 对话（距离按它算），但 `GetPCSpeaker` 回本尊、对话行的任务日志记在本尊（剧情状态留在玩家角色身上）；`GetLastSpeaker` 仍是开口的那个队友；⑦只限玩家的遭遇，被操作的队友踩到也触发；⑧操作中可对自己其他队友下令、开他们的背包换装（以本尊为主人判断）；⑨修会求助（`ForkOrders.Owed`）只挡「现在有人操作的」，留在原地的本尊可以被要求。限制：对话里脚本用 `GetPCSpeaker` 做的技能检定用的是本尊的技能；脚本直接下的 `ActionRest` 对被操作的队友仍是瞬间休息；被操作的队友自己的 HUD 血条不另送；切换操作对象时陷阱、潜行的显示不会立刻重送（下一次变化才更新）；击中变慢半秒的玩家近战节奏仍只算本尊。都没在游戏里看过，只有单元测试。 |
 | `FamiliarPossession.DrivableBy(session, target)`、`Dominates(world, session, target)`；`EffectSystem.HeldOnlyByDomination(target)`、`DriveUnlock(c)`、`DriveRelock(c)` | 操作自己支配来的生物（需求 191）。`DrivableBy`＝这条连线切过去之后它听不听她的：本来就可指令，或者挡住它的只有支配、而且它是她的角色（或她队友链上）的受支配同伴（`AssociateType` 5）。`ControlCompanion` 接手这样的生物时解开支配的「不可指令」锁，`Release` 或换去别的队友时，支配还在就锁回去；操作中支配结束照原本规则恢复可指令。晕眩、麻痹、睡眠、石化、倒地、困惑、恐惧、魅惑、驱散等状态照旧锁住（这些状态结束后不会把锁还给支配）；别人下的支配不算。限制：支配之前脚本下的 `SetCommandable(FALSE)` 照旧挡，支配落地之后才下的分不出来（会被当成支配的锁解开）；支配解除后要不要交还操作由调用方判断（引擎不自动 `Release`）。 |
 | `WalkmeshBuilder.Refresh(world, placeable, was = null)`；`Walkmesh.RemoveOwner(owner)`；`WalkmeshBuilder.Blocks(placeable)`、`WalkmeshBuilder.NoWalkmesh` | 执行中的摆设自己更新行走网格（需求 190）：`CreateObject` 造出来、`DestroyObject` 删掉、`SetFacing`／`SetFacingPoint`、NWNX `SetPosition`／`SetFacing`／`SetAppearance`／`AddToArea` 之后，引擎只把那一个摆设的阻挡面拿掉再照现在的位置、朝向、外观放回去，不整区重建（地砖、其他摆设、门的几何不重算，只重做索引并重置寻路快取）。没有 PWK 的外观（看不见的物件、特效用摆设）不产生也不花时间。脚本不用再靠原地 `AddToArea` 来重建，删除前也不用先挪到地下。限制：直接改 `Position` 的其他途径（例如别的插件）要自己叫 `Refresh`；已经站在新摆设范围里的生物不会被挤开；没在游戏里看过，只有单元测试。 |
