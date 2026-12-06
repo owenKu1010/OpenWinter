@@ -37,6 +37,7 @@ public static class ForkSystems
         new(Incarnum, "New incarnum", "Magic of Incarnum in the engine: essentia, soulmelds, chakras and incarnum feats. Some soulmelds and class abilities are not finished yet. Off: PRC8's incarnum.", false),
         new(Templates, "New templates", "Templates (celestial, fiendish, half-dragon, lycanthrope...) by the engine's fork_template: they change what the creature is, and their level adjustment counts. Off: PRC8's templates.", true),
         new(Components, "New spell components", "Spell components by the engine's fork_spellcomp (PHB 3.5): costly materials and XP, focuses, divine focuses, Eschew Materials. Off: PRC8's material components (its own module switch, off unless a module sets it).", true),
+        new(Combat.ForkCombatFocus.System, "New combat form feats", "Combat Focus and the combat form feats (Player's Handbook II) in the engine: Will, Combat Stability, Combat Defense, Combat Vigor and Combat Awareness's blindsight. Combat Strike. Off: PRC8's scripts.", false),
         new(Variants, "New class variants", "Class variants, alternate class features and substitution levels (Unearthed Arcana, the Complete books, the race books): a variant takes the place of some of a class's features, and variants that replace different features stack. Off: the standard classes only.", true),
     ];
 

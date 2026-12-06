@@ -215,7 +215,9 @@ public sealed partial class CreatureCombatRules
                 return (t.GetInt(pick.CostTableValue, "NumDice"), t.GetInt(pick.CostTableValue, "Die"));
             }
         }
-        if (s.Wield == ForkShieldBash.WieldShield && s.NumDice == 1) return ForkShieldBash.Dice(s.Die, c.Size);
+        // Shield spikes make the bash one die larger (PHB table 7-5: light spiked shield 1d4, heavy 1d6 for a Medium wielder).
+        if (s.Wield == ForkShieldBash.WieldShield && s.NumDice == 1)
+            return ForkShieldBash.Dice(s.Die, c.Size + (OpenWinter.Game.Rules.ForkGear.Spiked(a.Weapon) ? 1 : 0));
         return (s.NumDice, s.Die);
     }
 

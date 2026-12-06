@@ -1361,6 +1361,54 @@ public class ForkCombatApiTests
         Assert.Equal(0, ForkShooting.CoverSave(s.W, foe, s.Pc, null));
     }
 
+    [DataFact]
+    public void CombatFocusStartsOnTheFirstHitAndGivesTheFormsTheirBonuses()
+    {
+        // PHB2 75-77: focus from the first hit of an encounter, 10 rounds + 1 for each other form, once an encounter.
+        using var s = Weapons();
+        var pc = s.Pc;
+        var foe = s.Foe(2f, 0);
+        var other = s.Foe(-2f, 0);
+        s.Combat.Attack(pc, other);                                                          // Dodge goes to someone else
+        pc.Feats.Add(CombatK.FeatDodge);
+        foreach (int f in new[] { ForkCombatFocus.FeatFocus, ForkCombatFocus.FeatStability, ForkCombatFocus.FeatDefense, ForkCombatFocus.FeatVigor, ForkCombatFocus.FeatAwareness })
+            pc.Feats.Add(f);
+        int will = CreatureRules.SavingThrow(s.W, pc, NwRules.SaveWill);
+        int resist = ForkBodyMods.Bonus(s.W, pc, ForkBodyMods.Trip, true);
+        int ac = s.Combat.Rules.ArmorClass(s.Combat.Rules.Context(foe, pc, null, false, s.Combat.Dice));
+        ForkCombatFocus.OnHit(s.W, pc);
+        Assert.False(ForkCombatFocus.Focused(s.W, pc));                                      // PRC8's version unless the game picks the new one
+        s.W.Module.Locals.Ints[ForkSystems.Variable(ForkCombatFocus.System)] = ForkSystems.New;
+        ForkCombatFocus.OnHit(s.W, pc);
+        Assert.True(ForkCombatFocus.Focused(s.W, pc));
+        Assert.Equal(will + 4, CreatureRules.SavingThrow(s.W, pc, NwRules.SaveWill));        // five forms: +4
+        Assert.Equal(resist + 8, ForkBodyMods.Bonus(s.W, pc, ForkBodyMods.Trip, true));
+        Assert.Equal(ac + 2, s.Combat.Rules.ArmorClass(s.Combat.Rules.Context(foe, pc, null, false, s.Combat.Dice)));   // Dodge against it too, +1
+        Assert.Equal(5, ForkCombatFocus.Blindsight(s.W, pc));
+        Assert.Contains(pc.Effects, e => e.Tag == ForkCombatFocus.Tag && e.Ints[0] == 4);    // Combat Vigor: fast healing 4
+        float until = pc.Locals.Floats[ForkCombatFocus.UntilLocal];
+        Assert.Equal(14 * CombatSystem.RoundSeconds, until - (float)s.W.Time, 2);           // 10 + 4 other forms
+        pc.Locals.Floats[ForkCombatFocus.UntilLocal] = (float)s.W.Time;                     // it ran out
+        ForkCombatFocus.OnHit(s.W, pc);
+        Assert.False(ForkCombatFocus.Focused(s.W, pc));                                      // once an encounter
+        Assert.Equal(will, CreatureRules.SavingThrow(s.W, pc, NwRules.SaveWill));
+        ForkCombatFocus.OnLeave(pc);
+        ForkCombatFocus.OnHit(s.W, pc);
+        Assert.True(ForkCombatFocus.Focused(s.W, pc));                                       // the next encounter
+
+        // Combat Strike: ends the focus for +the forms (six now) to attack and damage this round.
+        Assert.False(ForkCombatFocus.Strike(s.W, pc));                                       // not without the feat
+        pc.Feats.Add(ForkCombatFocus.FeatStrike);
+        Assert.True(ForkClassRules.UseInstantFeat(s.W, pc, ForkCombatFocus.FeatStrike, GameObject.InvalidId, default));
+        Assert.False(ForkCombatFocus.Focused(s.W, pc));
+        Assert.DoesNotContain(pc.Effects, e => e.Tag == ForkCombatFocus.Tag);
+        Assert.Equal(6, ForkBonuses.Total(s.W, pc, "Attack"));
+        Assert.Equal(6, ForkBonuses.Total(s.W, pc, "Damage"));
+        Assert.Equal(will, CreatureRules.SavingThrow(s.W, pc, NwRules.SaveWill));
+        Assert.True(ForkCombatFocus.Strike(s.W, pc));                                        // again: no focus, nothing more
+        Assert.Equal(6, ForkBonuses.Total(s.W, pc, "Attack"));
+    }
+
     // ------------------------------------------------------------------ 14: maneuvers and grapples for scripts
 
     static int Ask(Scene s, Creature a, Creature t, string action, int bonus = 0, string options = "")
