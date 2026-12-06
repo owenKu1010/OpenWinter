@@ -191,6 +191,22 @@ public class NwnxObjectsTests
     }
 
     [DataFact]
+    public void SetMaxHitPointsSetsTheRolledHitPointsAndLasts()
+    {
+        var (world, r) = Setup(baseGame: true);
+        var c = world.Creatures.FromTemplate(new GffStruct().SetString("Tag", "AC").SetShort("HitPoints", 15)
+            .SetShort("CurrentHitPoints", 15).SetShort("MaxHitPoints", 15));
+        world.Register(c);
+        int max = OpenWinter.Game.Rules.CreatureRules.MaxHitPoints(world, c);
+        // an astral construct's Buff: GetMaxHitPoints + 5, then a heal of 5
+        Call(r, "Object", "SetMaxHitPoints", NwnxValue.Int(max + 5), NwnxValue.Object(c.Id));
+        OpenWinter.Game.Rules.CreatureRules.SyncHitPoints(world, c);
+        Assert.Equal(max + 5, OpenWinter.Game.Rules.CreatureRules.MaxHitPoints(world, c));
+        Assert.Equal(max + 5, c.MaxHitPoints);
+        Assert.Equal(max + 5, c.CurrentHitPoints);
+    }
+
+    [DataFact]
     public void FeatModifiersFollowTheFeatsACreatureGainsAndLoses()
     {
         var (world, r) = Setup(baseGame: true);
