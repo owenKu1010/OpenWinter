@@ -55,28 +55,59 @@ public class FeatPickingTests
     [Theory]
     [InlineData("法术强效", "4", "meta", "meta")]
     [InlineData("驱散亡灵", "5", "divine", "divine")]
+    [InlineData("武器专攻", "1", "weapon", "weapon")]
+    [InlineData("狂暴", "5", "class:12", "class")]
+    [InlineData("传奇健壮", "3", "epic", "epic")]
     [InlineData("魂能专攻", "6", "incarnum", "incarnum")]
     [InlineData("Dodge", "3", "", "defense")]
     [InlineData("Dodge", "3", "whatever", "defense")]
     public void TheServersKindDecidesTheTab(string name, string category, string kind, string expected) =>
         Assert.Equal(expected, FeatPicking.TabOf(name, category, kind));
 
-    /// <summary>FeatKinds sorts by label and name: the module's metamagic feats first, then incarnum, psionic, divine.</summary>
-    [Theory]
-    [InlineData(1, "法术强效", "meta")]
-    [InlineData(2, "魂能核心", "incarnum")]
-    [InlineData(3, "灵能拳", "psionic")]
-    [InlineData(4, "驱散亡灵", "divine")]
-    [InlineData(5, "Dodge", "")]
-    public void FeatKindsFollowTheLabelAndName(int feat, string name, string expected)
+    /// <summary>The kinds the level-up list folds by: each feat's label, name, category, spell and granting class decide.</summary>
+    static readonly (string Label, string Name, string Category, int Spell, string Kind)[] KindCases =
+    {
+        ("Dodge", "闪避", "3", -1, "defense"),
+        ("PowerAttack", "猛力攻击", "2", -1, "combat"),
+        ("WeaponFocus", "武器专攻（长剑）", "1", -1, "weapon"),
+        ("EpicWeaponFocus", "传奇武器专攻（长剑）", "1", -1, "epic"),
+        ("ArmorProf", "擅长护甲（重型）", "3", -1, "armor"),
+        ("EnergyRes", "元素抵抗，火焰 I", "3", -1, "resist"),
+        ("SkillFocus", "技能专攻（唬骗）", "6", -1, "skill"),
+        ("SpellFocus", "专攻法术（塑能系法术）", "4", -1, "cast"),
+        ("Empower", "法术强效", "4", -1, "meta"),
+        ("Rage", "狂暴", "5", -1, "class:3"),
+        ("Plague", "疫病术", "5", 317, "spell"),
+        ("Tool3", "玩家工具3", "6", -1, "tool"),
+        ("FavEnemy", "宿敌：兽人", "6", -1, "enemy"),
+        ("CraftWand", "制作魔杖", "6", -1, "craft"),
+        ("WildShape", "野性变形", "5", -1, "shape"),
+        ("Misc", "杂项", "6", -1, "other"),
+        ("Protection_Domain_Power", "防护领域", "6", -1, "divine"),
+        ("SoulmeldCore", "魂能核心", "6", -1, "incarnum"),
+        ("PsiFist", "灵能拳", "1", -1, "psionic"),
+        ("Plain5", "无名职业能力", "5", -1, "class"),
+    };
+
+    [Fact]
+    public void FeatKindsFollowTheLabelNameCategoryAndGrantingClass()
     {
         var rm = new OpenWinter.Aurora.Resources.ResMan(new OpenWinter.Aurora.Resources.GamePaths("", ""));
         var src = new OpenWinter.Game.Persistence.MemorySource("kinds");
-        src.Set(OpenWinter.Aurora.Resources.ResKey.Of("feat", OpenWinter.Aurora.Resources.ResType.TwoDA), System.Text.Encoding.UTF8.GetBytes(
-            "2DA V2.0\n\n    LABEL\n0   Zero\n1   Empower\n2   SoulmeldCore\n3   PsiFist\n4   TurnUndead\n5   Dodge\n"));
+        void Set(string name, string text) => src.Set(OpenWinter.Aurora.Resources.ResKey.Of(name, OpenWinter.Aurora.Resources.ResType.TwoDA), System.Text.Encoding.UTF8.GetBytes("2DA V2.0\n\n" + text));
+        Set("feat", "    LABEL TOOLSCATEGORIES SPELLID\n" + string.Concat(KindCases.Select((c, i) => $"{i}   {c.Label} {c.Category} {c.Spell}\n")));
+        Set("classes", "    Label FeatsTable\n0   None ****\n1   None ****\n2   None ****\n3   Barb cls_feat_test\n");
+        Set("cls_feat_test", "    FeatLabel FeatIndex List\n0   Rage 9 3\n");
         rm.Add(src);
         var w = new OpenWinter.Game.World(rm);
-        Assert.Equal(expected, OpenWinter.Game.Progression.FeatKinds.Of(w, feat, name, new HashSet<int>()));
-        Assert.Equal("meta", OpenWinter.Game.Progression.FeatKinds.Of(w, 5, "Dodge", new HashSet<int> { 5 }));
+        var kinds = new HashSet<int>();
+        var classOf = OpenWinter.Game.Progression.FeatKinds.ClassOf(w);
+        Assert.Equal(3, classOf[9]);
+        for (int i = 0; i < KindCases.Length; i++)
+            Assert.Equal(KindCases[i].Kind, OpenWinter.Game.Progression.FeatKinds.Of(w, i, KindCases[i].Name, kinds, classOf));
+        Assert.Equal("meta", OpenWinter.Game.Progression.FeatKinds.Of(w, 0, "闪避", new HashSet<int> { 0 }, classOf));   // the module's metamagic list
+        // every kind it gives is a tab of its own (a class one is the class tab)
+        foreach (var c in KindCases.Select(c => c.Kind).Distinct())
+            Assert.Contains(FeatPicking.Tabs, t => t.Key == FeatPicking.TabOf("x", "", c));
     }
 }

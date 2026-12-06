@@ -134,6 +134,9 @@ public sealed class ChargenModel
     /// <summary>The feat step tab a feat is listed on (<see cref="OpenWinter.Client.Gameplay.FeatPicking.Tabs"/>).</summary>
     public string FeatTab(int id) => OpenWinter.Client.Gameplay.FeatPicking.TabOf(FeatName(id), Feats.GetValueOrDefault(id)?.Str("category") ?? "", Feats.GetValueOrDefault(id)?.Str("kind") ?? "");
 
+    /// <summary>The folding group a feat is listed under: its tab, or "class:N" for a feat of class N's table.</summary>
+    public string FeatGroup(int id) => Feats.GetValueOrDefault(id)?.Str("kind") is { } k && k.StartsWith("class:", StringComparison.Ordinal) ? k : FeatTab(id);
+
     public string FeatName(int id) => Feats.TryGetValue(id, out var f) ? f.Name : $"Feat {id}";
     public string SpellName(int id) => Spells.TryGetValue(id, out var s) ? s.Name : $"Spell {id}";
     public string SkillName(int id) => Skills.TryGetValue(id, out var s) ? s.Name : $"Skill {id}";

@@ -65,6 +65,7 @@ public static class ChargenData
         var skills = res.TwoDA("skills");
         var feats = res.TwoDA("feat");
         var metaFeats = FeatKinds.MetaFeats(w);
+        var featClass = FeatKinds.ClassOf(w);
         var packages = res.TwoDA("packages");
         var domains = res.TwoDA("domains");
         var schools = res.TwoDA("spellschools");
@@ -157,7 +158,7 @@ public static class ChargenData
                 name = ProgressionRules.FeatName(w, f),
                 icon = feats.Get(f, "ICON").ToLowerInvariant(),
                 category = feats.Get(f, "TOOLSCATEGORIES"),
-                kind = FeatKinds.Of(w, f, ProgressionRules.FeatName(w, f), metaFeats),
+                kind = FeatKinds.Of(w, f, ProgressionRules.FeatName(w, f), metaFeats, featClass),
                 master = feats.GetInt(f, "MASTERFEAT", -1),
             }).ToArray(),
             // Master feats group their sub-feats in the classic feat list (Weapon Focus: one row, its weapons in a popup).
