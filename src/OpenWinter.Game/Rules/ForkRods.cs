@@ -25,9 +25,9 @@ namespace OpenWinter.Game.Rules;
 /// <see cref="Window"/> seconds, then lapses (the use is lost, as when a rod is used and no spell follows). Tabletop rules only.
 /// </para>
 /// </summary>
-public static class ForkRods
+public static partial class ForkRods
 {
-    public const string Table = "fork_rod", Local = "OW_ROD", EffectMetamagic = "metamagic", EffectWithering = "withering", EffectViper = "viper", EffectEnemies = "enemies";
+    public const string Table = "fork_rod", Local = "OW_ROD", EffectMetamagic = "metamagic", EffectWithering = "withering", EffectViper = "viper", EffectEnemies = "enemies", EffectMetal = "metal", EffectCancel = "cancel", EffectRule = "rule", EffectThunder = "thunder";
     public const string ArmedLocal = "OW_ROD_ARMED", NextLocal = "OW_ROD_NEXT";
     public const string MetaLocal = "OW_ROD_META", MaxLocal = "OW_ROD_MAX", UntilLocal = "OW_ROD_UNTIL";
     /// <summary>How long a used metamagic rod waits for the spell it is to be applied to.</summary>
@@ -87,7 +87,7 @@ public static class ForkRods
         // The rods with no engine effect of their own: what they are is their item properties (DMG p.237-). Rows are only ever appended.
         foreach (var o in Others)
         {
-            string p = o.Props switch { "greater-dispelling" => CastRow(r, 67, 3, 10), "dispel" => CastRow(r, 41, 3, 10), "unique-3day" => UniquePowerRow(r) is >= 0 and var u3 ? $"15,{u3},3,10,0,0" : "****", "viper" => "6,0,2,2,0,0;" + (UniquePowerRow(r) is >= 0 and var u ? $"15,{u},3,8,0,0" : "6,0,2,2,0,0"), _ => o.Props };
+            string p = o.Props switch { "greater-dispelling" => CastRow(r, 67, 3, 10), "dispel" => CastRow(r, 41, 3, 10), "unique-3day" => UniquePowerRow(r) is >= 0 and var u3 ? $"15,{u3},3,10,0,0" : "****", _ when o.Props.Contains("unique-atwill") => o.Props.Replace("unique-atwill", UniquePowerRow(r) is >= 0 and var ua ? $"15,{ua},3,13,0,0" : "****").Replace(";****", ""), "viper" => "6,0,2,2,0,0;" + (UniquePowerRow(r) is >= 0 and var u ? $"15,{u},3,8,0,0" : "6,0,2,2,0,0"), _ => o.Props };
             sb.Append(row++).Append(' ').Append(o.Key).Append(" \"").Append(o.Name).Append("\" ").Append(o.Price).Append(' ').Append(o.Cl).Append(' ')
               .Append(o.Spells.Length > 0 ? o.Spells : "****").Append(" **** ").Append(p).Append(' ').Append(o.Effect.Length > 0 ? o.Effect : "****").Append(" **** **** ****\n");
         }
@@ -109,6 +109,11 @@ public static class ForkRods
         new("Withering", "Rod of Withering", 25000, 13, "", "6,0,2,1,0,0", EffectWithering),
         new("Viper", "Rod of the Viper", 19000, 10, "", "viper", EffectViper),
         new("EnemyDetection", "Rod of Enemy Detection", 23500, 10, "186", "unique-3day", EffectEnemies),
+        // request 397, second batch (ForkRods.Powers.cs): their Unique Power can be used at will, the limits are the engine's.
+        new("MetalDetection", "Rod of Metal and Mineral Detection", 10500, 9, "", "unique-atwill", EffectMetal),
+        new("Cancellation", "Rod of Cancellation", 11000, 17, "", "unique-atwill", EffectCancel),
+        new("Rulership", "Rod of Rulership", 60000, 20, "", "unique-atwill", EffectRule),
+        new("ThunderLightning", "Rod of Thunder and Lightning", 33000, 9, "", "6,0,2,2,0,0;unique-atwill", EffectThunder),
     ];
 
     /// <summary>The Cast Spell property of a spell (the iprp_spells row whose SpellIndex it is) with the cost table and value; "****" when there is none.</summary>
@@ -137,7 +142,7 @@ public static class ForkRods
     /// A made rod is used (its Unique Power). A metamagic rod is armed for the next spell; false when it can't be (the tabletop rules are off,
     /// another rod is waiting), so that no use is spent. True for a made rod with no effect of the engine's: its use is the module's.
     /// </summary>
-    public static bool Use(World w, GameObject user, Item item)
+    public static bool Use(World w, GameObject user, Item item, GameObject? target = null)
     {
         int row = RowOf(item);
         if (row < 0) return true;
@@ -145,6 +150,7 @@ public static class ForkRods
         if (row >= t.RowCount) return true;
         if (t.Get(row, "Effect") == EffectViper) return Arm(w, user, item);
         if (t.Get(row, "Effect") == EffectEnemies) return user is Creature seeker && Detect(w, seeker);
+        if (user is Creature holder && Power(w, holder, item, t.Get(row, "Effect"), target) is { } done) return done;
         if (t.Get(row, "Effect") != EffectMetamagic) return true;
         if (user is not Creature c) return false;
         if (ForkMetaMagic.Classic(w)) { w.Output?.SendMessage(c, "Metamagic rods are for the tabletop rules."); return false; }
@@ -218,6 +224,7 @@ public static class ForkRods
             if (w.System<CombatSystem>().SavingThrow(t, NwRules.SaveFort, 17, NwRules.SaveTypeAll, a.Attacker) != 0) return;
             foreach (int ability in new[] { NwRules.AbilityStr, NwRules.AbilityCon }) Hurt(w, a, t, ability, a.Dice.Roll(4), permanent: o.Critical);
         }
+        else if (effect == EffectThunder) Strike(w, a, rod, t);
         else if (effect == EffectViper && rod.Locals.Ints.TryGetValue(ArmedLocal, out int until) && until >= (int)w.Time)
         {
             Venom(w, a, t);

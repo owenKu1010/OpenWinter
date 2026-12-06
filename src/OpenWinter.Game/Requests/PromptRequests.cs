@@ -8,6 +8,9 @@ static class PromptRequests
     [ClientRequest("prompt-text-answer")]
     static void Text(Request r) => ForkPrompt.Answer(r.World, r.Player, r.Int("id"), pick: false, r.Str("text"), -1, r.Bool("cancel"));
 
+    [ClientRequest("prompt-choice-answer")]
+    static void Choice(Request r) => ForkPrompt.AnswerChoice(r.Player, r.Int("id"), r.Int("index", -1), r.Bool("cancel"));
+
     [ClientRequest("pick-creature-answer")]
     static void Pick(Request r) => ForkPrompt.Answer(r.World, r.Player, r.Int("id"), pick: true, "", r.Int("index", -1), r.Bool("cancel"));
 }

@@ -130,7 +130,7 @@ public class ForkRodTests
     {
         var (fx, _, w) = Setup(); using var _ = fx;
         var t = w.Resources.TwoDA(ForkRods.Table);
-        Assert.Equal(38, t.RowCount);   // 33 metamagic rods, then the rods that are their properties alone
+        Assert.Equal(42, t.RowCount);   // 33 metamagic rods, then the other rods
         int r = RowOf(w, "LesserMetaEmpower");
         Assert.Equal(0, r);
         Assert.Equal(9000, t.GetInt(r, "Price", 0));
@@ -199,5 +199,89 @@ public class ForkRodTests
         w.Module.Locals.Ints["OW_RULES_CLASSIC"] = 1;
         var again = MakeRod(w, pc, "MetaEmpower");
         Assert.False(w.Inventory.UseItemProperty(pc, again, again.Properties[0], pc.Id, pc.Location, decrement: true));
+    }
+
+    // ---- request 397, second batch ----
+
+    static Creature Near(World w, Creature pc, float x, int rep = 0)
+    {
+        var c = w.Creatures.FromTemplate(new OpenWinter.Aurora.Formats.GffStruct()); w.Register(c);
+        c.MaxHitPoints = c.CurrentHitPoints = 60;
+        CreatureRules.EnsureInit(w, c);
+        w.AddToArea(c, pc.Area!, pc.Position + new System.Numerics.Vector3(x, 0, 0), 0, exact: true);
+        w.Factions.SetPersonal(c, pc, rep); w.Factions.SetPersonal(pc, c, rep);
+        return c;
+    }
+
+    [DataFact]
+    public void MetalDetectionWeighsTheMetalNearAndNotTheWood()
+    {
+        var (fx, pc, w) = Setup(); using var _ = fx;
+        var sword = w.Inventory.CreateOn("nw_wswls001", pc, 1, "")!;
+        var staff = w.Inventory.CreateOn("nw_wdbqs001", pc, 1, "")!;
+        Assert.True(ForkRods.MetalPounds(w, sword) > 0);
+        Assert.Equal(0, ForkRods.MetalPounds(w, staff));
+        var near = Near(w, pc, 3, 100);
+        w.Inventory.CreateOn("nw_wswls001", near, 1, "");
+        near.Locals.Strings[ForkRods.MineralLocal] = "iron";
+        near.Locals.Ints[ForkRods.MineralMassLocal] = 200;
+        var rod = MakeRod(w, pc, "MetalDetection");
+        Assert.Equal("13", w.Resources.TwoDA(ForkRods.Table).Get(RowOf(w, "MetalDetection"), "Props").Split(',')[3]);   // at will
+        Assert.True(ForkRods.Use(w, pc, rod));
+    }
+
+    [DataFact]
+    public void CancellationDrainsAnItemThatFailsItsSaveAndIsSpent()
+    {
+        var (fx, pc, w) = Setup(); using var _ = fx;
+        var rod = MakeRod(w, pc, "Cancellation");
+        var ring = MakeRod(w, pc, "Splendor");
+        Assert.NotEmpty(ring.Properties);
+        w.System<CombatSystem>().Dice = new ScriptedDice(1, 20);                // 20 + 2 < 23: the item lying alone fails
+        Assert.True(ForkRods.Use(w, pc, rod, ring));
+        Assert.Empty(ring.Properties);
+        Assert.True(rod.IsDestroyed);
+        Assert.False(ForkRods.Use(w, pc, MakeRod(w, pc, "Cancellation"), null));   // nothing touched
+    }
+
+    [DataFact]
+    public void RulershipRulesTheCreaturesNearUntilItIsUsedAgain()
+    {
+        var (fx, pc, w) = Setup(); using var _ = fx;
+        var foe = Near(w, pc, 5);
+        var far = Near(w, pc, 60);
+        var rod = MakeRod(w, pc, "Rulership");
+        int dominated = EffectConstants.Of(w)["EFFECT_TYPE_DOMINATED"];
+        Assert.True(ForkRods.Use(w, pc, rod));
+        Assert.Contains(foe.Effects, e => e.Type == dominated);
+        Assert.DoesNotContain(far.Effects, e => e.Type == dominated);              // beyond 120 feet
+        Assert.True(ForkRods.Use(w, pc, rod));
+        Assert.DoesNotContain(foe.Effects, e => e.Type == dominated);
+        Assert.Equal(0, rod.Locals.Ints.GetValueOrDefault(ForkRods.RulingLocal));
+        rod.Locals.Ints[ForkRods.MinutesLocal] = ForkRods.RuleMinutes;
+        Assert.False(ForkRods.Use(w, pc, rod));                                       // its 500 minutes are gone
+        Assert.True(rod.IsDestroyed);
+    }
+
+    [DataFact]
+    public void ThunderAndLightningChoosesAPowerAndEachIsOnceADay()
+    {
+        var (fx, pc, w) = Setup(); using var _ = fx;
+        var foe = Near(w, pc, 4);
+        var rod = MakeRod(w, pc, "ThunderLightning");
+        w.System<CombatSystem>().Dice = new ScriptedDice(1, 1);                    // every save fails
+        Assert.True(ForkRods.Use(w, pc, rod, foe));                                 // asks which power
+        Assert.True(ForkPrompt.AnswerChoice(pc, ForkPrompt.LastId, 2, false));      // the thunderclap
+        Assert.True(foe.CurrentHitPoints < 60);
+        Assert.Contains(foe.Effects, e => e.Type == EffectConstants.Of(w)["EFFECT_TYPE_DEAF"]);
+        Assert.False(ForkRods.Thunder(w, pc, rod, 2, foe));                         // once a day
+        Assert.False(ForkRods.Thunder(w, pc, rod, 3, foe));                         // it spent the day's thunderclap
+        Assert.True(ForkRods.Thunder(w, pc, rod, 0, foe));
+        ForkRods.OnHit(w, Blow(w, pc, foe, rod, false, 1, 1, 1));
+        Assert.Contains(foe.Effects, e => e.Type == EffectConstants.Of(w)["EFFECT_TYPE_STUNNED"]);
+        int hp = foe.CurrentHitPoints;
+        Assert.True(ForkRods.Thunder(w, pc, rod, 1, foe));
+        ForkRods.OnHit(w, Blow(w, pc, foe, rod, false, 3, 3));
+        Assert.Equal(hp - 6, foe.CurrentHitPoints);                                  // 2d6 electricity
     }
 }
