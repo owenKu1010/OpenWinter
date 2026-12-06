@@ -230,7 +230,8 @@ public static partial class CreatureRules
         if (CasterOf(w, versus) is { } caster) dc += ForkMetaMagic.SaveDcBonus(w, caster, spell) + Combat.SavantRules.SaveDcBonus(w, caster, spell);   // Cooperative and Sanctum Spell
         int extra = SpellSaveBonus(w, c, spell, versus, save, saveType) + SpellcraftSaveBonus(w, c) + (resonance?.Penalty ?? 0)
             + LucidBuffer(w, c, saveType != NwRules.SaveTypeMind && AffectsMind(w, spell)) + bonus
-            + ForkLanguageEffects.TakeSaveBonus(w, c, versus, spell);   // request 348 L1
+            + ForkLanguageEffects.TakeSaveBonus(w, c, versus, spell)   // request 348 L1
+            + (save == NwRules.SaveReflex ? Combat.ForkShooting.CoverSave(w, c, versus, cast) : 0);   // cover, PHB p.151
         if (Combat.KensaiRules.Withstand(w, c, save, dc, saveType, versus, spell, extra) is { } withstood) return withstood;
         int result = RollSave(w, target, save, dc, saveType, versus, extra: extra);
         // Absorb Spell: a Spellthief that saved against a spell aimed at it may take the spell instead of its effect.

@@ -188,11 +188,13 @@ public static class ForkHeight
     /// between them whose top is at least <see cref="CoverRise"/> over both bodies' feet but still below the line of sight
     /// (a mound above the line stops it altogether, which <see cref="Society.LineOfSight"/> sees).
     /// </summary>
-    public static Combat.ForkCover.Degree Cover(World w, Creature attacker, GameObject target)
+    public static Combat.ForkCover.Degree Cover(World w, Creature attacker, GameObject target) =>
+        attacker.Area is { } area ? Cover(w, area, attacker.Position, target) : Combat.ForkCover.Degree.None;
+
+    /// <summary>The same from a point on the ground (where a spell bursts, PHB p.151 "Cover and Reflex Saves").</summary>
+    public static Combat.ForkCover.Degree Cover(World w, Area area, Vector3 from, GameObject target)
     {
-        var area = attacker.Area;
-        if (area == null || area != target.Area || !w.Pnp(PnpRule.Environment) || !Marked(area)) return Combat.ForkCover.Degree.None;
-        var from = attacker.Position;
+        if (area != target.Area || !w.Pnp(PnpRule.Environment) || !Marked(area)) return Combat.ForkCover.Degree.None;
         var to = target.Position;
         // How far each stands above or below the geometry: marked ground, and ground that really moved (a trench dug with OW_RaiseGround is in the feet already).
         float movedA = Moved(area, from), movedT = Moved(area, to);
