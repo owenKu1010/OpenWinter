@@ -379,7 +379,7 @@ public sealed partial class World
         if (Get(loc.Area) is not Area area) return;
         // 临时诊断：谁把谁跳到哪里（排查「一动就被传送回去」这类问题）
         if (o is Creature dbg && dbg.IsPC)
-            Console.WriteLine($"[jump] {dbg.Name} {o.Area?.ResRef} -> {area.ResRef} at {loc.Position.X:0.0},{loc.Position.Y:0.0},{loc.Position.Z:0.0}");
+            Console.WriteLine($"[jump] {dbg.DisplayName(Resources.Talk)} {o.Area?.ResRef} -> {area.ResRef} at {loc.Position.X:0.0},{loc.Position.Y:0.0},{loc.Position.Z:0.0}");
         if (o is Creature { IsPC: true } jumper) System<Requests.BarterService>().Interrupt(jumper);
         // Landing from a jump is a standing stop: the idle stance out of combat (Creature.IdleStance).
         if (o is Creature lander) lander.IdleStance = !lander.InCombat;
@@ -428,7 +428,7 @@ public sealed partial class World
             else t.Inside.Remove(c.Id);
         }
         // 临时诊断
-        if (c.IsPC) Console.WriteLine($"[seed] {c.Name} in {area.ResRef} at {c.Position.X:0.0},{c.Position.Y:0.0},{c.Position.Z:0.0} seeded={seeded}/{triggers.Length}");
+        if (c.IsPC) Console.WriteLine($"[seed] {c.DisplayName(Resources.Talk)} in {area.ResRef} at {c.Position.X:0.0},{c.Position.Y:0.0},{c.Position.Z:0.0} seeded={seeded}/{triggers.Length}");
     }
 
     /// <summary>
@@ -757,7 +757,7 @@ public sealed partial class World
             else if (inside && t.Inside.Add(c.Id))
             {
                 // 临时诊断：记录触发器进入（谁、哪个触发器、跑哪个脚本）
-                Console.WriteLine($"[trig] {c.Name} entered '{t.Tag}' in {area.ResRef} script='{t.Script("ScriptOnEnter")}' at {c.Position.X:0.0},{c.Position.Y:0.0},{c.Position.Z:0.0}");
+                Console.WriteLine($"[trig] {c.DisplayName(Resources.Talk)} entered '{t.Tag}' in {area.ResRef} script='{t.Script("ScriptOnEnter")}' at {c.Position.X:0.0},{c.Position.Y:0.0},{c.Position.Z:0.0}");
                 RunEvent(t, "ScriptOnEnter", new EventContext().Set("Entering", c.Id));
                 TriggerEntered?.Invoke(t, c);
             }

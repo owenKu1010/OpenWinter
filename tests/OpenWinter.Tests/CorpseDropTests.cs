@@ -223,6 +223,34 @@ public sealed class CorpseDropTests
         Assert.NotNull(g.World.System<CorpseSystem>().LootFor(full));
     }
 
+    /// <summary>
+    /// A dead creature's gold drops as a pile in its bag, on a lootable body and on an ordinary one, even when nothing
+    /// it carries is droppable (nwserver corpse_gold; Swordflight's bandits turn their gold pouch into gold as they spawn).
+    /// </summary>
+    [DataFact]
+    public void ADeadCreaturesGoldIsLeftInItsBag()
+    {
+        var g = new Game();
+        var lootable = g.Spawn(new GffStruct().SetByte("Lootable", 1).SetDWord("Gold", 25)
+            .SetList("ItemList", [Ref(0, "InventoryRes", "nw_it_mpotion001")]), 10);
+        var plain = g.Spawn(new GffStruct().SetDWord("Gold", 25), 20);
+        g.World.Inventory.AddGold(plain, 7);
+        HitPoints.Kill(g.World, lootable, GameObject.InvalidId);
+        HitPoints.Kill(g.World, plain, GameObject.InvalidId);
+        g.Run(3);
+        Assert.False(lootable.IsDestroyed);
+        Assert.Equal(0, lootable.Gold);
+        var bag = g.World.System<CorpseSystem>().LootFor(lootable)!;
+        var coins = Assert.Single(g.World.Inventory.Items(bag));
+        Assert.Equal(("nw_it_gold001", 25), (coins.ResRef, coins.StackSize));
+        Assert.Equal("nw_it_mpotion001", Assert.Single(g.World.Inventory.Items(lootable)).ResRef);
+        Assert.Empty(g.BagsNear(new Vector3(20, 20, 0)));
+        g.Run(3);
+        Assert.True(plain.IsDestroyed);
+        var left = Assert.Single(g.World.Inventory.Items(Assert.Single(g.BagsNear(new Vector3(20, 20, 0)))));
+        Assert.Equal(("nw_it_gold001", 32), (left.ResRef, left.StackSize));
+    }
+
     /// <summary>A chest that is bashed open leaves what it held in a bag where it stood; an empty one leaves nothing.</summary>
     [Fact]
     public void ABashedContainerLeavesWhatItHeld()

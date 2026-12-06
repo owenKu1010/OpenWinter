@@ -6,7 +6,7 @@ namespace OpenWinter.Game.Rules;
 /// <summary>
 /// What happens to the dead: a destroyable creature's corpse lingers for its decay time
 /// (DecayTime, ms, never less than five seconds), then fades; its droppable items are left behind in a body bag
-/// (bodybag.2da: the creature's BodyBag row picks the bag's appearance and name). Lootable
+/// (bodybag.2da: the creature's BodyBag row picks the bag's appearance and name), its gold with them. Lootable
 /// bodies with something to drop remain and expose an invisible inventory after falling; with nothing to drop they
 /// decay like any other. Empty bags disappear when closed. Player characters never decay.
 /// </summary>
@@ -68,9 +68,12 @@ public sealed class CorpseSystem : IWorldSystem
         // Creature weapons and hides (slots 14-17) are part of the creature, never loot.
         var equipped = corpse.Equipment.Where(kv => EquipSlot.Worn(kv.Key)).Select(kv => kv.Value);
         var drops = inv.Items(corpse).Concat(equipped).Where(i => i.Droppable && !corpse.Equipment.Any(kv => kv.Value == i && !EquipSlot.Worn(kv.Key))).Distinct().ToList();
+        // The creature's gold drops too, as a pile in the bag, whatever its items' flags say (nwserver
+        // corpse_gold: gold from the blueprint or given by a script, on a lootable body and on an ordinary one).
+        bool gold = corpse.Gold > 0;
         // A lootable body with nothing to drop is an ordinary corpse: it goes when its lifetime is up (nwserver
         // corpse_drops "flags": Lootable 1, nothing droppable, gone after five seconds with no bag).
-        if (corpse.Lootable && drops.Count == 0 && !_ordinary.Contains(corpse.Id))
+        if (corpse.Lootable && drops.Count == 0 && !gold && !_ordinary.Contains(corpse.Id))
         {
             if (!corpse.IsDestroyable) { _lootPrepared.Add(corpse.Id); return; }
             _ordinary.Add(corpse.Id);
@@ -79,12 +82,20 @@ public sealed class CorpseSystem : IWorldSystem
         }
         bool lootable = corpse.Lootable && !_ordinary.Contains(corpse.Id);
         _ordinary.Remove(corpse.Id);
-        if (drops.Count > 0 && corpse.Area is { } area)
+        if ((drops.Count > 0 || gold) && corpse.Area is { } area)
         {
             var bag = BodyBag(corpse);
             _world.Register(bag);
             _world.AddToArea(bag, area, corpse.Position, corpse.Facing);
             foreach (var item in drops) inv.MoveTo(item, bag, actor: corpse, merge: false);
+            // Last in, so first when a script goes through the bag, as in the original.
+            if (gold && _world.Items.FromBlueprint("nw_it_gold001") is { } coins)
+            {
+                coins.StackSize = corpse.Gold;
+                _world.Register(coins);
+                inv.MoveTo(coins, bag, actor: corpse, merge: false);
+                corpse.Gold = 0;
+            }
             if (lootable)
             {
                 bag.Locals.Objects[CorpseLink] = corpse.Id;

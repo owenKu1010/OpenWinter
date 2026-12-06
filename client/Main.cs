@@ -1101,7 +1101,8 @@ public partial class Main : Node3D
         await Wait(0.3);
         await Shot(dir, "01_gender");
         gen.GoTo(UI.CharGen.CharGenWindow.Step.Race);
-        gen.SetRace(1);
+        // --chargen-race N: a race the server allows (a drow-only NWSync world has no elves).
+        gen.SetRace(int.TryParse(_args.GetValueOrDefault("chargen-race"), out var captureRace) ? captureRace : 1);
         await Wait(0.4);
         await Shot(dir, "02_race");
         gen.ShowRefined(true);
