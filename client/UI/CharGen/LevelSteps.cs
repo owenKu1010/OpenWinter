@@ -21,6 +21,10 @@ public sealed partial class LevelSteps
     public required Func<LevelPlanView?> Plan;
     public Action? Changed;
     public Action<string, int>? Describe;
+    /// <summary>Shows a title and text in the description pane (a variant's full text: the cards only carry its first words).</summary>
+    public Action<string, string>? DescribeText;
+    /// <summary>The variant whose text the pane shows (kept across the redraw a click causes).</summary>
+    public static string DescribedVariant = "";
     /// <summary>Asks the server to fill one part ("skills", "feats", "spells") from the class package.</summary>
     public Action<string>? Recommend;
     /// <summary>发请求给服务器（伙伴/魔宠的属性用 chargen-associate）；不设就不显示属性。</summary>
@@ -692,8 +696,12 @@ public sealed partial class LevelSteps
     VBoxContainer OptionsBody()
     {
         var box = Ui.VBox(12);
+        box.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        var scroll = new ScrollContainer { SizeFlagsVertical = Control.SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, Name = "OptionsScroll" };
+        scroll.AddChild(box);
+        WizardFrame.KeepScroll(scroll, ScrollMemory, "options");   // a click redraws the step: back to where it was, not the top
         var plan = Plan();
-        if (plan == null) return box;
+        if (plan == null) return scroll;
         var ch = Choice();
         if (plan.Variants.Count > 0) VariantCards(box, plan, ch);   // first: what a variant replaces decides the rest
         if (plan.PickDomains)
@@ -751,7 +759,10 @@ public sealed partial class LevelSteps
                     plan.CastAdvanceDivineChoices, ch.CastAdvanceDivine >= 0 ? ch.CastAdvanceDivine : plan.CastAdvanceDivineChosen, v => ch.CastAdvanceDivine = v);
         }
         if (!plan.HasOptions) box.AddChild(Ui.Text("No class options at this level.", Ui.TextStyle.Secondary));
-        return box;
+        // After the redraw the host may have put its own help back: show the variant being read again.
+        if (DescribedVariant.Length > 0 && plan.Variants.FirstOrDefault(v => v.Label == DescribedVariant) is { } shown)
+            Callable.From(() => DescribeVariant(shown)).CallDeferred();
+        return scroll;
     }
 
     /// <summary>
@@ -932,11 +943,28 @@ public sealed partial class LevelSteps
     }
 
     /// <summary>One variant's card: its name, its grade, the book and kind it isn't grouped by, the first words of its description.</summary>
+    void DescribeVariant(LevelPlanView.VariantView v)
+    {
+        DescribedVariant = v.Label;
+        string replaces = v.Replaces.Count > 0 ? UiLanguage.F("Replaces: {0}", string.Join(UiLanguage.T(", "), v.Replaces.Select(r => r.Name))) : "";
+        string kind = v.SubLevel ? UiLanguage.F("Substitution level for class level {0}", v.Level) : KindName(v.Kind);
+        string book = v.Source.Length > 0 ? BookName(v.Source) : "";
+        string text = string.Join("\n\n", new[] { v.Desc, replaces, string.Join("  ·  ", new[] { kind, book }.Where(t => t.Length > 0)) }.Where(t => t.Length > 0));
+        DescribeText?.Invoke(v.Name, text);
+    }
+
     (SelectCard Card, Label Status) VariantCard(LevelPlanView.VariantView v, int groupedBy, LevelChoice ch, Func<LevelPlanView.VariantView, bool> taken, Action changed)
     {
         var card = SelectCard.Create(v.Name, null, null, 0, pad: 10);
+        // Every card the same size (the grid's rows and columns stayed uneven when a description or status line came and went):
+        // one fixed footprint, the text clipped to its lines.
         card.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
+        card.SizeFlagsVertical = Control.SizeFlags.Fill;
+        card.CustomMinimumSize = new Vector2(300, 132);
+        card.ClipContents = true;
         card.TitleLabel.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        card.TitleLabel.MaxLinesVisible = 2;
+        card.TitleLabel.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
         card.TitleLabel.AddThemeFontSizeOverride("font_size", 15);
         card.TooltipText = v.Desc;
         var tags = new List<(string, Color)>();
@@ -957,15 +985,20 @@ public sealed partial class LevelSteps
             var gist = Ui.Text(Tip.Trim(plain, 54), Ui.TextStyle.Caption, Palette.TextMuted, 12);
             gist.AutowrapMode = TextServer.AutowrapMode.WordSmart;
             gist.MaxLinesVisible = 2;
+            gist.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
             gist.MouseFilter = Control.MouseFilterEnum.Ignore;
             card.Body.AddChild(gist);
         }
         var status = Ui.Text("", Ui.TextStyle.Small, Palette.TextSecondary, 12);
         status.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        status.MaxLinesVisible = 3;
+        status.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
         status.MouseFilter = Control.MouseFilterEnum.Ignore;
         card.Body.AddChild(status);
+        card.MouseEntered += () => DescribeVariant(v);   // the right pane carries the whole text
         card.Pressed += () =>
         {
+            DescribeVariant(v);
             if (card.Disabled) return;
             if (v.SubLevel) ch.SubLevel = ch.SubLevel == v.Label ? "" : v.Label;
             else if (!ch.Variants.Remove(v.Label)) ch.Variants.Add(v.Label);

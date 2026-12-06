@@ -141,7 +141,7 @@ public partial class LevelUpWindow : UiTheme.Window
                 _steps = new LevelSteps
                 {
                     Model = _model, Content = Session.Content, Choice = () => _choice, Plan = () => _plan,
-                    Changed = () => { Validate(); Render(); }, Describe = Describe, Recommend = Recommend,
+                    Changed = () => { Validate(); Render(); }, Describe = Describe, DescribeText = (title, text) => _f.SetDescription(title, text, null), Recommend = Recommend,
                     Request = (kind, data) => Session.Request(kind, data),
                 };
                 FamiliarRule();

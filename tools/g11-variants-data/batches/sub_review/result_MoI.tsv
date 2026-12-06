@@ -1,0 +1,29 @@
+Label	Verdict	ReplacedFeature	ExistingSlot	NewSlotProposal	BookQuote	Note
+SubAasimarIncarnateL1	ENHANCE				这一特性不取代任何魂能师原有的特性	
+SubAasimarIncarnateL3	ENHANCE				除了一般增益之外(无取代说明)	book gives no replacement text; only adds good-aligned weapon bypass
+SubAasimarIncarnateL7	ENHANCE				是在原有的共享魂能光辉上增加了一些内容	
+SubDwarfSoulbornL1	ENHANCE				不取代标准天魂者使用打击异端的能力	
+SubDwarfSoulbornL3	ENHANCE				(无取代说明)	book gives no replacement text; adds Insight bonus; treated as ENHANCE
+SubDwarfSoulbornL9	ENHANCE				不取代标准天魂者使用共享魂能防护	
+SubElfSoulbornL1	ENHANCE				不取代标准天魂者使用打击异端的能力	
+SubElfSoulbornL2	ENHANCE				不取代标准天魂者魂能防护的能力	
+SubElfSoulbornL7	REPLACE_NOSLOT	额外专长(天魂者7级)		Soulborn|BONUS_7|BONUSFEAT||7	取代了标准天魂者在7级时的额外专长	no cls_feat file for Soulborn in PRC DocGen; Soulborn has no slots; feat row not verified
+SubGnomeIncarnateL1	REPLACE_NOSLOT	侦测异端(1级)		Incarnate|DETECT_EVIL|SCRIPT||1	取代了标准魂能师1级的侦测异端能力	no cls_feat file for Incarnate; no feat row looked up
+SubGnomeIncarnateL2	ENHANCE				不取代任何标准魂能师的职业特性	
+SubGnomeIncarnateL7	ENHANCE				并不取代魂能师原本的共享魂能光辉	
+SubHalflingTotemistL1	ENHANCE				不取代任何图腾师的职业特性	
+SubHalflingTotemistL3	REPLACE_NOSLOT	图腾防护		Totemist|TOTEM_PROTECTION|SCRIPT||3	取代了标准图腾师的图腾防护特性	book does not state the standard level of the replaced feature; level 3 assumed from variant level; no cls_feat file for Totemist
+SubHalflingTotemistL8	REPLACE_NOSLOT	图腾脉轮重新链接(8级)		Totemist|TOTEM_CHAKRA_REBIND|SCRIPT||8	取代了标准图腾师8级时的图腾脉轮重新链接	book: rebind is delayed to level 12 (one fewer use/day); module level 8 per book; feature not a feat row
+SubTieflingIncarnateL1	ENHANCE				不取代标准魂能师的职业特性	
+SubTieflingIncarnateL3	ENHANCE				是对标准魂能光辉的增加，不改动原本内容	
+SubTieflingIncarnateL7	REPLACE_NOSLOT	共享魂能光辉(7级)		Incarnate|SHARE_INCARNUM_RADIANCE|SCRIPT||7	取代了标准魂能师7级共享魂能光辉能力	no cls_feat file for Incarnate
+SubAzurinClericL1	REPLACE_SLOT	驱散/呵斥不死生物	TURN_UNDEAD		取代了标准牧师的驱散/呵斥不死生物	book: still counts as Turn Undead for feat prerequisites/uses (standard action); also alignment spell restriction replaces cleric's spell restriction (no slot)
+SubAzurinClericL4	REPLACE_NOSLOT	4级额外2级法术位(永久少一个2级法术位)			取代了牧师升到4级时获得的额外2级法术位	spell-slot change only (permanent -1 level-2 slot), not a feat; no slot proposed; needs spell-slot hook
+SubAzurinClericL9	REPLACE_SLOT	自发释放5级或更高治疗法术	SPONT_CURE		取代了标准牧师自发释放5级或更高治疗法术	partial: only the 5th-level+ spontaneous cure part of SPONT_CURE is lost, not the whole slot
+SubRilkanRogueL1	REPLACE_SLOT	1级偷袭	ROG_SNEAK_1		取代了标准游荡者在1级时的偷袭	sneak attack delayed: 1d6 at level 3, then continues as if standard (shifted); ROG_SNEAK_3.. progression must shift down by one step
+SubRilkanRogueL3	REPLACE_SLOT	陷阱感知	TRAP_SENSE_3		取代了标准游荡者3级时的陷阱感知	book: loses all later Trap Sense from rogue levels too (TRAP_SENSE slot lv3;6;9...); Rilkan L3 also gives sneak attack 1d6 (from L1 variant) and bonus feat
+SubRilkanRogueL3_2	ENHANCE				(无取代说明)	book gives no replacement text for bonus feat
+SubRilkanRogueL10	REPLACE_SLOT	10级特殊能力及精通反射闪避	BONUS_10;IMPROVED_EVASION		取代了标准游荡者10级获得的特殊能力	book also denies Improved Evasion from rogue levels; CRIPPLING_STRIKE lv10 slot may also be the 'special ability' - doubtful which of BONUS_10/CRIPPLING_STRIKE
+SubSkarnMonkL1	REPLACE_NOSLOT	徒手打击		Monk|UNARMED_STRIKE|SCRIPT||1	取代了标准武僧1级获得的徒手打击	no unarmed-strike slot exists for class 5; fork_vslot has no matching name
+SubSkarnMonkL5	REPLACE_SLOT	5级及其后每5级的AC加值	MONK_AC		取代了标准武僧5级及其后每5级获得的AC加值	Wis bonus to AC stays; only the level-scaling AC bonus replaced; partial of MONK_AC
+SubSkarnMonkL10	REPLACE_SLOT	斗气击(守序)	KI_STRIKE		取代标准武僧10级获得的斗气击(守序)	KI_STRIKE slot is lv10 (module); only the lawful step is replaced, later ki strike steps not addressed by book
