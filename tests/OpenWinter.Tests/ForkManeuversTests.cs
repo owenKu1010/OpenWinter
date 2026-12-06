@@ -1343,6 +1343,70 @@ public class ForkManeuversTests
 
     const int GrappleHitLight = 4, GrappleHitOneHanded = 8;
 
+    // ------------------------------------------------------------------ set against a charge
+
+    const int Trident = 95;
+
+    static Scene Braced()
+    {
+        var s = Strikes();
+        var source = new MemorySource("fork set against charge");
+        source.Set(ResKey.Of("fork_weaponuse", ResType.TwoDA), System.Text.Encoding.ASCII.GetBytes(
+            "2DA V2.0\n\n   BaseItem Trip Disarm Drop SetAgainstCharge\n0  95 0 0 0 1\n1  1 0 0 0 0\n"));
+        source.Set(ResKey.Of("fork_maneuver", ResType.TwoDA), System.Text.Encoding.ASCII.GetBytes(
+            "2DA V2.0\n\n   Feat Spell Kind\n0  **** 3479 Charge\n"));
+        s.W.Resources.AddFirst(source);
+        return s;
+    }
+
+    /// <summary>What the scene's PC's blow does to a fresh foe with these rolls: a hit, then the damage dice at 1.</summary>
+    static int Blow(int weapon, bool set)
+    {
+        using var s = Braced();
+        var foe = s.Foe(1.2f, 0);
+        var held = s.Give(s.Pc, EquipSlot.RightHand, s.Make(weapon));
+        s.Combat.Dice = Then(18);
+        var a = s.Combat.Rules.Context(s.Pc, foe, held, false, s.Combat.Dice);
+        a.SetAgainstCharge = set;
+        s.Combat.Resolve(a);
+        return 500 - foe.CurrentHitPoints;
+    }
+
+    [DataFact]
+    public void AWeaponSetAgainstAChargeStrikesTheChargerFirstForDoubleDamage()
+    {
+        int plain = Blow(Trident, false);
+        Assert.True(plain > 0);
+        Assert.Equal(2 * plain, Blow(Trident, true));
+
+        using var s = Braced();
+        var foe = s.Foe(1.2f, 0);
+        var trident = s.Give(s.Pc, EquipSlot.RightHand, s.Make(Trident));
+        Assert.Same(trident, s.Combat.SetWeapon(s.Pc));                                  // standing ready, nothing under way
+        s.Combat.Dice = Then(18);
+        s.Combat.ChargeAttack(foe, s.Pc);                                                  // the charger then misses on 1s
+        Assert.Equal(500 - 2 * plain, foe.CurrentHitPoints);
+
+        // Busy with an attack of its own: not set, unless a script says it holds the spear anyway.
+        foe.CurrentHitPoints = 500;
+        s.Combat.State(s.Pc).Target = foe.Id;
+        Assert.Null(s.Combat.SetWeapon(s.Pc));
+        s.Pc.Locals.Ints[CombatSystem.SetChargeLocal] = 1;
+        Assert.Same(trident, s.Combat.SetWeapon(s.Pc));
+        s.Pc.Locals.Ints.Remove(CombatSystem.SetChargeLocal);
+        s.Combat.State(s.Pc).Target = GameObject.InvalidId;
+
+        s.Give(s.Pc, EquipSlot.RightHand, s.Make(Longsword));                              // a sword can't be set
+        Assert.Null(s.Combat.SetWeapon(s.Pc));
+        s.Combat.Dice = Then(18);
+        int before = foe.CurrentHitPoints;
+        s.Combat.ChargeAttack(foe, s.Pc);
+        Assert.Equal(before, foe.CurrentHitPoints);
+        s.Give(s.Pc, EquipSlot.RightHand, trident);
+        s.Classic();
+        Assert.Null(s.Combat.SetWeapon(s.Pc));
+    }
+
     // ------------------------------------------------------------------ what race, feats and form add (fork_bodymod, fork_charge)
 
     const int BuildFeat = 9200, TripperFeat = 9201, RhinoFeat = 9202, RecklessFeat = 9203, PounceFeat = 9204, LightPounceFeat = 9205, PairFeat = 9206, PowerfulFeat = 9207;

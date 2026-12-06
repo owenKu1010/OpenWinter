@@ -53,6 +53,7 @@ public sealed partial class CombatSystem
         var charge = charging ? ChargeOf(c, target) : new ForkBodyMods.Charge();
         SpendRound(c);
         BeginHostility(c, target);
+        if (charging && !MeetCharge(c, target)) return false;
         var a = Rules.Context(c, target, shield, true, Dice);
         a.Modifier += (charging ? 2 + charge.Attack - ForkPsiClassRules.SidestepBonus(_world, a) : 0) - r.TwoWeaponModifier(a);
         if (charging) (a.ExtraDice, a.ExtraFlat) = (charge.Dice, charge.Flat);

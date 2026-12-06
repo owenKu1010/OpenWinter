@@ -39,6 +39,9 @@ public static class ForkWeapons
     public static int DisarmBonus(World w, Item? weapon) => Use(w, weapon, "Disarm");
     public static bool DropsToStayUp(World w, Item? weapon) => Use(w, weapon, "Drop") == 1;
 
+    /// <summary>A weapon that can be set against a charge for double damage (fork_weaponuse SetAgainstCharge 1; PHB p.113). Tabletop rules only.</summary>
+    public static bool SetsAgainstCharge(World w, Item? weapon) => weapon != null && ForkClassRules.Pnp(w) && Use(w, weapon, "SetAgainstCharge") == 1;
+
     /// <summary>
     /// Whether the weapon's damage is nonlethal by nature rather than by a script's local int (fork_weaponuse Nonlethal):
     /// a sap, a whip, bolas or a net, PHB p.113. Read only under the tabletop rules, so the classics keep hitting for
