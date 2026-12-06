@@ -224,7 +224,7 @@ public static class DMRequests
     }
 
     /// <summary>
-    /// <c>dm-home</c> {area, action}: <c>save</c> writes the home out as it stands, <c>clear</c> takes its furniture
+    /// <c>dm-home</c> {area, action}: <c>save</c> writes the home out as it stands, <c>forget</c> deletes the owner's home for good (owner online), <c>clear</c> takes its furniture
     /// away, <c>reset</c> writes it out and then destroys the loaded area so the owner gets a fresh copy of the
     /// blueprint next time (a reset only goes through when nobody is inside — DestroyArea refuses those).
     /// </summary>
@@ -243,6 +243,16 @@ public static class DMRequests
                 foreach (var piece in home.Objects.OfType<Placeable>()
                     .Where(p => p.Tag.StartsWith(ForkHomes.FurnishTag, StringComparison.Ordinal)).ToList())
                     r.World.Destroy(piece);
+                break;
+            case "forget":
+                // Gives the character's home up for good (saved room, style, rooms, yard): the owner has to be online, since
+                // the saved copy is keyed by the character; refused while anyone else stands in any room of it.
+                {
+                    string part = home.Tag[ForkHomes.InstanceTag.Length..];
+                    if (part.IndexOf('_') is > 0 and var cut) part = part[..cut];
+                    if (uint.TryParse(part, out var ownerId) && r.World.Get(ownerId) is Creature owner)
+                        ForkHomes.Forget(r.World, owner);
+                }
                 break;
             case "reset":
                 if (ForkHomes.SaveClosed(r.World, home)) WorldObjects.AreaInstancing.Destroy(r.World, home);

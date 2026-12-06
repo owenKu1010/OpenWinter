@@ -767,6 +767,7 @@ public partial class DmBoard : UiTheme.Window
             row.AddChild(Btn("存檔", () => Home(area, "save"), "dm-home save：把這間家現在的樣子寫進資料庫"));
             row.AddChild(Btn("清空家具", () => Home(area, "clear"), "dm-home clear：搬走這間家的所有家具"));
             row.AddChild(Btn("重置", () => Home(area, "reset"), "dm-home reset：先存檔再摧毀載入的區域，主人下次回家拿到模板的新房間；有人在內時拒絕"));
+            row.AddChild(Btn("刪除家園", () => Home(area, "forget"), "dm-home forget：永久刪掉這個角色的家（存檔、房型、添建的房間與庭院）；主人要在線、別人在內時拒絕。刪了就沒了"));
             _homes.AddChild(row);
         }
     }
