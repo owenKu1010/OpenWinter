@@ -25,6 +25,8 @@
 | 173 | 需求 485 ③：医疗子学派治疗减半。`fork_heal` 的 Kind＝SPELL 行：治疗效果（EffectHeal）来自匹配的法术（可按 School／Descriptor／Subschool 筛，同 `fork_magic`；都空＝所有法术；没有法术号的治疗只匹配没有筛选的行），数值乘 Percent％（取最低一行；在强力、扩大等调整之后）。机关人填 Race 149、Subschool 医疗的位值、Percent 50。 |
 | 172 | 需求 485 ②：活体构装不自然回复生命。`fork_heal` 的 Kind＝NATURAL 行：休息不再把生命补满（法术位、专长次数照恢复，非致命伤害照清）；治疗法术、再生效果照常。 |
 | 171 | 需求 485 ①：`fork_fortify` 表（只 PnP）：Race（racialtypes 行）、Feat、Class＋MinLevel（有就都要符合，至少写一项）、Percent：重击与偷袭有这个机率落空变成普通攻击，取最高一行；机关人 25％。贝诺巫妖的等级本来的护命仍有效，两者取大（也可以在这张表写 Class 519 MinLevel 2→25、3→50）。 |
+| 163 | 需求 76 第二批（只 PnP）：同类加值不叠加再接上护甲等级、伤害、速度、临时生命。①护甲等级：游戏本来分的五种（护甲、盾牌、天生、偏斜、闪避）照旧；效果或物品属性的加值如果是别的类型（增强、洞察、士气、幸运、神圣…，由标记、`fork_bonus_type` 的 Stat 写 AC，或物品列 ForkBonusType 说了算）进一个池，同类取最大，加到偏斜那一栏；脚本 Grant 给护甲等级的加值与同类型的已有加值取最大（偏斜、护甲、盾牌、天生也算进去）。②伤害：效果的伤害加值（DAMAGE_BONUS 那种）有类型的，按伤害种类分开，同类取最大；没类型的照旧相加。③速度：效果的移动速度加成有类型的，同类取最大百分比，不同类型相加；Grant 的速度（尺）与之取最大（30 尺＝100％）。④临时生命：同一法术（同一法术号）再落到身上，不再相加，取最高那一个取代；不同法术照旧相加（3.5 FAQ）；法术抗力本来就取最好的，不改。 |
+| 162 | 需求 76（同类加值不叠加，只 PnP，第一批：能力、豁免、技能、攻击）：同一个数值上，同一种类型（增强、洞察、士气、幸运…）的加值只取最大一个；闪避、情境、无类型各来源相加（同一来源只算一次）；罚值照旧相加。类型的出处：效果上的标记 OW_BT（新函数 `MarkBonusType`、ow_inc 的 `OW_EffectBonusType(效果, 类型)`）；没有标记就看法术在新表 `fork_bonus_type` 里的行；物品属性看 `itempropdef.2da` 的选填列 `ForkBonusType`，没有就是增强（开了装备同类取最高时，与以前一样）。谁都没写类型的加值照旧（同一法术取最大、不同法术相加）；生物皮肤、生物武器栏位上的不动；NWNX NoStack 设了规则的那一类仍由它管。脚本给的 `Grant` 本来就分类型，现在也和同类型的效果、物品取最大（不再各算各的）。经典规则、旧存档不变。AC、伤害、速度、临时生命、法术抗力是第二批。 |
 | 161 | 需求 484（冒险者手册改名）：客户端请求 `handbook` 与旧的 `prc-options` 一样（送 `rules-info`、开 PRC8 选项对话），旧名留着给旧客户端；对话标题 prc_switchesc 由 "PRC options" 改为 "Adventurer's handbook"（PRC8 脚本文件名不动）。162–… 之间的号是别的线的。 |
 | 145 | 不照书补回（踩踏、陷阱攻击、破门）：①踩踏照原书——比它小一级就算（原来小两级）、反射豁免成功伤害减半（原来无伤）、对手可选借机攻击（−4）或豁免，选择写在对手的生物整数 `OW_TRAMPLE_AOO`（1 借机、0 豁免），没填时玩家豁免、非玩家自己挑好的（豁免过不了七成就还手）。②陷阱攻击掷骰（只 PnP）：traps.2da 选填列 `ForkAttack`（攻击加值）或陷阱物件整数 `OW_TRAP_ATTACK`，有了就在陷阱触发时掷 d20＋加值对受害者 AC（天然 20 必中、1 必失；AC 含陷阱感知与破墙者的陷阱防护加值），结果留在陷阱整数 `OW_TRAP_HIT`；没中就不跑陷阱脚本。函数 `OpenWinter.TrapAttack` 给自己掷的陷阱脚本。③破门（只 PnP）：函数 `OpenWinter.ForceOpen` 用力量检定撞开锁住的门或容器，标准动作，DC 取物件整数 `OW_BREAK_DC`、没有就按硬度（5 以下 16、7 以下 23、更高 28），加力量调整、体型（每大一级 +4）、`BreakStr`；成功门被撞毁、容器只开锁。 |
 | 144 | 不照书补回（擒抱中施法）：擒抱中要施放施法时间超过一个标准动作的法术，一开始就拒绝，不再「试了才失败、法术失去」；`ForkPreCast.Check` 回 `grappledslow`，`CastSpellAction` 不扣施法位、提示一句中文。其他擒抱施法限制（姿势成分要定身、专注 DC 20＋法术环级）不变。 |
@@ -506,6 +508,7 @@
 | `OpenWinter.WardBars` | 拥有者、标签、生物 | 1＝这个范围挡它 |
 | `OpenWinter.SensedDirection` | 生物 | 它最后感知到的法术或跳跃在哪个方向（东、西北……；这＝就在身上） |
 | `OpenWinter.MarkCondition` | 效果、状态名、难度、豁免种类 | 1，然后是标好的效果（每个连结的效果都标上这个状态；见“着迷与不适”）。ow_inc 的 `OW_EffectSickened`、`OW_EffectFascinated` 用它 |
+| `OpenWinter.MarkBonusType` | 效果、类型名（enhancement、insight、morale、luck、resistance、competence、sacred、profane、deflection、natural、size、armor、shield、racial、alchemical、inherent、dodge、circumstance、untyped） | 1，然后是标好的效果（每个连结的效果都标上这个类型）；0 不是书里的类型（效果不动）。见“同类加值不叠加”。ow_inc 的 OW_EffectBonusType 用它 |
 | `OpenWinter.HasCondition` | 生物、状态名 | 1＝有，2＝没有 |
 | `OpenWinter.EndCondition` | 生物、状态名、谁解除的 | 1＝有拿掉，2＝本来没有。盟友用标准动作把着迷的人摇醒就用这个 |
 | `OpenWinter.ShapeAreaOfEffect` | 效果、形状（1 圆、2 长方形、3 一组方格）、尺寸、宽、方格 | 1，然后是标好尺寸的效果；2＝尺寸不对（见“自订大小的区域效果”）。ow_inc 的 `OW_ShapeAreaOfEffect` |
@@ -943,6 +946,17 @@ PHB 3.5 词汇表的着迷（fascinated）与不适（sickened），用游戏原
 - 法术、施法者等级、创造者照法术脚本的效果；整个连结一起拿掉。免疫目眩（心灵效果）就免疫着迷。
 - 经典规则：只有游戏原有效果（目眩、各项减值），引擎不另外结束着迷、属性检定不另扣。旧引擎上 OW_MarkCondition 原样传回效果。
 - 其他状态也可以用 OW_MarkCondition 自己组、OW_HasCondition 查，但引擎只认 FASCINATED、SICKENED、CALMED 的规则。
+
+### 同类加值不叠加（需求 76，ApiLevel 162）
+
+3.5《玩家手册》p.171「综合魔法效果」：同一数值上，同一种类型的加值只取最大一个；不同类型相加；闪避、情境加值（和没有类型的）来自不同来源时相加；罚值相加。只在 PnP 规则下，经典规则、旧存档都与以前一样。
+
+- 第一批管能力值、豁免、技能、攻击；第二批（ApiLevel 163）管护甲等级、伤害、速度、临时生命。护甲等级只处理游戏五种以外的类型（五种本来就分开），伤害按伤害种类分开，速度按百分比，临时生命同一法术取最高。法术效果、物品属性、Grant（OW_Grant）三边放进同一个池，同类型取最大，再进上限。
+- 给效果标类型：OW_EffectBonusType(eEffect, "insight")（效果连结里每一个都标）。不是书里的类型原样传回效果。标记放在效果的第 4 个字符串（OW_BT），所以一个效果不能同时标状态和类型（罚值本来也不用）。
+- 不想改脚本：在 fork_bonus_type.2da 填法术的类型（Spell Type 选填 Stat）。表里没有的法术照旧，所以可以分批填。
+- 物品：itempropdef.2da 加选填列 ForkBonusType。没有就是增强，开了装备同类取最高（RulesToggles.PnpItemNoStack）才分类型；生物皮肤、生物武器栏位的属性不动。
+- 有 NWNX NoStack 规则的那一类（能力、技能、豁免、攻击）仍由它管，引擎的类型池不介入。
+- 同一来源（同一个法术、同一件物品）在“可相加”的类型（闪避、情境、无类型）里只算一次。
 
 ### 自订大小的区域效果（ShapeAreaOfEffect）
 
@@ -2668,6 +2682,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_SENSED_BY` `OW_SENSED_SPELL` `OW_SENSED_AT` | 生物：引擎写，最后感知到的施法者或被移动者（物件）、法术号（−1＝跳跃）、地点 |
 | `OW_ON_SENSE_SPELL` | NWNX 事件（无 BEFORE／AFTER），对象＝感知到的生物：CASTER、SPELL_ID（−1 跳跃）。不能跳过 |
 | `OW_COND` | 效果的第 4 个字符串：`OW_COND:状态名\|难度\|豁免`，引擎标的状态（着迷、不适）。脚本不要改 |
+| `OW_BT` | 效果的第 4 个字符串：`OW_BT:类型名`，脚本用 OW_EffectBonusType 标的加值类型。脚本不要改（与 OW_COND 共用这一格，同一个效果只有一个） |
 | `OW_ON_FASCINATION_END` | NWNX 事件（无 BEFORE／AFTER），对象＝着迷结束的生物：REASON（DAMAGE、ATTACK、SPELL、THREAT、SCRIPT）、BY。不能跳过 |
 | `OW_SHAPE` | 区域效果的第 4 个字符串（跟 `OW_HIDE` 等标记用 `~` 隔开）：`OW_SHAPE:C\|半径`、`OW_SHAPE:R\|长\|宽`、`OW_SHAPE:G\|边长\|方格`（米），OW_ShapeAreaOfEffect 写。脚本不要自己拼 |
 | `OW_HIDE` | 区域效果的第 4 个字符串：`OW_HIDE:搜索难度`（跟 `OW_SHAPE` 等标记用 `~` 隔开），OW_HideAreaOfEffect 写。脚本不要自己拼 |
@@ -2913,6 +2928,8 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 | `fork_weapons` | Label Name Borrow Prof Hands DmgS DmgM CritRange CritMult RangeFt WeightTenths Cost Type Special Source Note | 扩展书新增的武器（`Rules/ForkWeaponKind.cs`），不占 `baseitems.2da` 的行。物品做成 `Borrow` 那个 base item（外观、熟练、专长沿用它），再用 `xWeaponType` 写 `Label`（或行号）。**重量、价钱、伤害骰、暴击范围与倍数、射程增量、伤害类型都生效**（只 PnP，经典规则照 base item；需求 480，`Rules/ForkWeaponStats.cs`）：`DmgS`（小型及更小的持武者）、`DmgM`（中型及更大）写 `1d6` 或平点 `1`，双头武器两端写 `1d8/1d6`（一个数就是两端一样）；`CritRange` 写最低威胁点数（`19`，`18/20` 读作 18）；`CritMult` 可写 `2/3`（双头武器两端各自的倍数）；`Type` 写 `B`、`P`、`S`，两个字母：双头武器且伤害写了两端时是两端各自的类型（`S/P`＝主端砍、副端刺），否则是同时（`P/S`＝刺砍，`B/P`、`B/S` 同理，`B/S` 用新的武器类型码 6）；读不懂的（`火`、`1d4或1d6` 等）退回 base item。写了 `或` 的格（`1d4或1d6`、`P或S`、`P/S或S`）是持用者择一（离别鉤的鉤尖与剑刃之类）：物品整数 `OW_WEAPON_MODE`＝0 取第一个、1 取第二个，没设取最后一个（通常是较强的）；伤害写了 `或` 时，`Type` 要么也写 `或`（逐个对应），要么写同样个数的字母（逐个对应）。熟练、武器专攻、强化重击等专长仍算在 `Borrow` 的 base item 上（已知取舍）。`RangeFt` 大于 0 时是射程增量（尺），取代 base item 的 `fork_weaponrange`。`Special` 栏没接。物品说明里的伤害、暴击、伤害类型也跟着表。`****`＝书上没给，退回借用的 base item |
 | `fork_material` | Label Name Light Medium Heavy Shield Weapon PerLb Hardness HpInch WeightPct AsfCut CheckCut DexUp Lighter Druid Armor Weap Note（选填 PriceMult Masterwork AmmoAdd MagicAdd） | 扩展书的特殊材料（`Rules/ForkMaterial.cs`）：秘银、精金、黑木、龙皮、玻璃钢等。物品用 `xMaterial` 写 `Label`；旧的 `OW_MITHRAL`＝1 仍等于 `mithral`（表里有这一行就用表，没有用内置数字）。Light／Medium／Heavy／Shield／Weapon 是加价（护甲按轻中重），PerLb 每磅加价；WeightPct 重量百分比（50＝一半）；AsfCut 奥术失败减几点；CheckCut 检定减值减几点（最少 0）；DexUp 最大敏捷加几（无上限不变）；Lighter 1＝护甲类别轻一级；Druid 1＝不是金属（德鲁伊可穿）。需求 481 选填三栏：PriceMult＝价格倍数（百分比，200＝普通品的两倍，只乘物品自己的基础价；材料的固定加价（Light…Weapon、PerLb、AmmoAdd、MagicAdd）一律在乘完基础物品的价格倍数（baseitems ItemMultiplier）之后才加，所以长剑的精金是 +3000；`****`或 0 以下不变）；Masterwork＝1 表示原书的倍数是「同类精制品」的倍数（龙皮、幾丁质、荒木护甲），精制品附加价（护甲与盾 150、武器 300、弹药每件 6）也一起乘，物品已带精制品性质（品质 86）则不再加；AmmoAdd＝弹药每件加几金币（箭、弩矢、弹丸；精金 60、鍍银 2…），写了它的材料，弹药不再付 Weapon 栏的加价；MagicAdd＝物品带任何魔法性质时多加几金币（寒铁、深红陨晶 2000，只 PnP）。`****`＝不变。经典规则不理会材料。价格、重量、检定、奥术失败、敏捷上限、德鲁伊判定都读这张表，硬度与每寸生命值只记录不使用 |
 | `fork_weapons` | Label Name Borrow Prof Hands DmgS DmgM CritRange CritMult RangeFt WeightTenths Cost Type Special Source Note | 扩展书新增的武器（`Rules/ForkWeaponKind.cs`），不占 `baseitems.2da` 的行。物品做成 `Borrow` 那个 base item（外观、熟练、专长沿用它），再用 `xWeaponType` 写 `Label`（或行号）。**目前只有重量与价钱生效**；伤害、暴击、射程由 `ForkWeaponKind` 提供，战斗还没接（接口需求 480）。`****`＝书上没给，退回借用的 base item |
+| `fork_bonus_type` | Spell Type（选填 Stat） | 需求 76（只 PnP）：法术的加值是什么类型。Spell＝spells.2da 行，Type＝增强、洞察、士气等 19 种之一（英文小写名，见 `OW_EffectBonusType`），Stat＝Ability、Skill、Save、Attack、AC、Damage、Speed 之一只管这一类数值，不写或 `****` 管全部（同一个法术可有一行全部、再加几行单独的，单独的优先）。表里没有的法术照旧（同法术取最大、不同法术相加）。 |
+| `itempropdef`（选填列 `ForkBonusType`） | ForkBonusType | 需求 76（只 PnP）：物品属性的加值类型（19 种之一）。没写：增强（开了 `PnpItemNoStack` 时同类取最高）。只对装备栏位的能力、豁免、技能、攻击、护甲等级加值有效；生物皮肤栏位不动。 |
 | `fork_fortify` | Race Feat Class MinLevel Percent | 需求 485（只 PnP）：谁有轻度强化（护命）：重击、偷袭有 Percent％ 落空。Race＝racialtypes 行，Feat，Class＋MinLevel（等级够）；写了几项就都要符合，至少写一项；取最高一行。机关人 Race 149 Percent 25。引擎也认贝诺巫妖等级自带的护命，取大。 |
 | `fork_heal` | Race Feat Class MinLevel Kind Percent（选填 School Descriptor Subschool） | 需求 485（只 PnP）：活体构装一类的治疗与倒下规则。谁（Race／Feat／Class＋MinLevel，同 `fork_fortify`）；Kind：NATURAL 休息不回生命；SPELL 治疗效果（来自匹配的法术）乘 Percent％（School、Descriptor、Subschool 用法同 `fork_magic`，医疗子学派的位值用 prc_spells 的 Subschool；没填筛选＝所有治疗；取最低）；INERT 生命 0 站着但每轮只能一个移动或标准动作（disabled）、−1 到 −9 inert（昏迷无助、不流血），玩家被定住，世界里的生物挂麻痹效果（标签 OW_INERT）。整张表缺＝不变。机关人 Race 149 各一行。 |
 | `fork_gear` | Label Name Weight Cost Note | 加挂在护甲或盾上的扩展书配件（`Rules/ForkGear.cs`）：快速着装束带、骑乘束带、盾鞘、族徽、甲刃、浮力辅助、迷彩、消音衬里、鳍片、龙骨、破网刺、配重。物品用 `xGear` 写字串指 `Label`，`Weight`（十分之一磅）与 `Cost` 直接加到该物品的重量与价钱上。`Note` 是这一件该做什么（例如配重对推撞＋2、最大敏捷－1、秘法失败＋10%），**引擎目前只加重量与价钱，效果还没接**。甲刺、盾刺与锁定护手不在这张表里，它们是 `xSpikes`／`xLockedGauntlet` 两个开关。表不存在时只认那两个开关 |

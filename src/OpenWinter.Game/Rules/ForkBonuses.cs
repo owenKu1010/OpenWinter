@@ -38,6 +38,9 @@ public static class ForkBonuses
         "alchemical", "armor", "circumstance", "competence", "deflection", "dodge", "enhancement", "inherent", "insight",
         "luck", "morale", "natural", "profane", "racial", "resistance", "sacred", "shield", "size", "untyped",
     };
+    /// <summary>Is this one of the book's bonus types.</summary>
+    public static bool IsType(string type) => Array.IndexOf(Types, type) >= 0;
+
     static readonly string[] Abilities = { "Str", "Dex", "Con", "Int", "Wis", "Cha" };
     static readonly string[] Saves = { "AllSaves", "Fortitude", "Reflex", "Will" };
     const string AllSkills = "AllSkills", SkillPrefix = "Skill:", Enhancement = "enhancement";
@@ -443,40 +446,40 @@ public static class ForkBonuses
             : Array.IndexOf(Checks, name) >= 0 ? AllChecks : null);
     }
 
-    public static int ToSave(World w, Creature c, int save) => HasAny(w, c) && save is >= 1 and <= 3 ? Sum(w, c, Saves[save], Saves[0]) : 0;
+    public static int ToSave(World w, Creature c, int save, Func<string, int>? have = null) => HasAny(w, c) && save is >= 1 and <= 3 ? Sum(w, c, Saves[save], Saves[0], have: have) : 0;
 
-    public static int ToSkill(World w, Creature c, int skill) =>
-        HasAny(w, c) ? Sum(w, c, SkillPrefix + skill.ToString(CultureInfo.InvariantCulture), AllSkills) : 0;
+    public static int ToSkill(World w, Creature c, int skill, Func<string, int>? have = null) =>
+        HasAny(w, c) ? Sum(w, c, SkillPrefix + skill.ToString(CultureInfo.InvariantCulture), AllSkills, have: have) : 0;
 
     /// <summary>What is granted to a check of one ability (0 Strength … 5 Charisma), "Check:All" included.</summary>
     public static int ToCheck(World w, Creature c, int ability) =>
         HasAny(w, c) && ability is >= 0 and <= 5 ? Sum(w, c, Checks[ability], AllChecks) : 0;
 
-    public static int ToAbility(World w, Creature c, int ability)
+    public static int ToAbility(World w, Creature c, int ability, Func<string, int>? have = null)
     {
         if (!HasAny(w, c)) return 0;
         int worn = 0;
         if (Of(w, c).Any(b => b.Item == Abilities[ability] && b.Type == Enhancement && b.Value > 0))
             foreach (var (_, slot, p) in CreatureRules.EquippedProperties(c))
                 if (slot != EquipSlot.CreatureArmour && p.Type == NwRules.IpAbilityBonus && p.SubType == ability) worn += CreatureRules.PropertyValue(w, p);
-        return Sum(w, c, Abilities[ability], null, worn);
+        return Sum(w, c, Abilities[ability], null, worn, have);
     }
 
     /// <summary>The "AC" items' total (request 345), which armour class adds as a deflection bonus.</summary>
-    public static int ToArmorClass(World w, Creature c) => HasAny(w, c) ? Sum(w, c, AcItem, null) : 0;
+    public static int ToArmorClass(World w, Creature c, Func<string, int>? have = null) => HasAny(w, c) ? Sum(w, c, AcItem, null, have: have) : 0;
 
     public static int ToInitiative(World w, Creature c) => HasAny(w, c) ? Sum(w, c, InitiativeItem, null) : 0;
 
     /// <summary>The "Speed" items' total in feet; movement counts it as that part of a 30-foot move more.</summary>
-    public static int ToSpeed(World w, Creature c) => HasAny(w, c) ? Sum(w, c, SpeedItem, null) : 0;
+    public static int ToSpeed(World w, Creature c, Func<string, int>? have = null) => HasAny(w, c) ? Sum(w, c, SpeedItem, null, have: have) : 0;
 
     /// <summary>Some item grants use of the skill as if trained (request 345).</summary>
     public static bool Trained(World w, Creature c, int skill) =>
         HasAny(w, c) && SumWhere(w, c, i => i == TrainedPrefix + skill.ToString(CultureInfo.InvariantCulture)) > 0;
 
     /// <summary>What is granted to this attack's roll (request 335): the "Attack" items whose conditions the blow meets.</summary>
-    public static int ToAttack(World w, Creature c, Combat.AttackContext a) =>
-        HasAny(w, c) ? SumWhere(w, c, i => (i == AttackItem || i.StartsWith(AttackItem + "|", StringComparison.Ordinal)) && BlowFits(w, i, a)) : 0;
+    public static int ToAttack(World w, Creature c, Combat.AttackContext a, Func<string, int>? have = null) =>
+        HasAny(w, c) ? SumWhere(w, c, i => (i == AttackItem || i.StartsWith(AttackItem + "|", StringComparison.Ordinal)) && BlowFits(w, i, a), have: have) : 0;
 
     /// <summary>What is granted to this attack's damage (request 335), once for each damage roll.</summary>
     public static int ToDamage(World w, Creature c, Combat.AttackContext a) =>
@@ -575,9 +578,9 @@ public static class ForkBonuses
 
     /// <param name="also">A second item that counts to the same thing (all saves, all skills).</param>
     /// <param name="worn">An enhancement bonus the creature already has from items.</param>
-    static int Sum(World w, Creature c, string item, string? also, int worn = 0) => SumWhere(w, c, i => i == item || i == also, worn);
+    static int Sum(World w, Creature c, string item, string? also, int worn = 0, Func<string, int>? have = null) => SumWhere(w, c, i => i == item || i == also, worn, have);
 
-    static int SumWhere(World w, Creature c, Func<string, bool> item, int worn = 0)
+    static int SumWhere(World w, Creature c, Func<string, bool> item, int worn = 0, Func<string, int>? have = null)
     {
         if (!HasAny(w, c) || !Tabletop(w)) return 0;
         int total = 0;
@@ -587,7 +590,7 @@ public static class ForkBonuses
             bool adds = type.Key is "dodge" or "circumstance" or "untyped";
             // one source: its best bonus and its worst penalty
             var bonuses = type.Where(b => b.Value > 0).GroupBy(b => b.Source).Select(s => s.Max(b => b.Value)).ToList();
-            if (bonuses.Count > 0) total += adds ? bonuses.Sum() : type.Key == Enhancement ? Math.Max(0, bonuses.Max() - worn) : bonuses.Max();
+            if (bonuses.Count > 0) total += adds ? bonuses.Sum() : type.Key == Enhancement ? Math.Max(0, bonuses.Max() - Math.Max(worn, have?.Invoke(type.Key) ?? 0)) : Math.Max(0, bonuses.Max() - (have?.Invoke(type.Key) ?? 0));
         }
         foreach (var source in now.Where(b => b.Value < 0).GroupBy(b => b.Source))
             total += source.Min(b => b.Value);

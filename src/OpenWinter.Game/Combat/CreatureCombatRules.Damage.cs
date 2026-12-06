@@ -403,13 +403,30 @@ public sealed partial class CreatureCombatRules
     int EffectDamage(AttackContext a, DamageRoll d, int baseType, int limit)
     {
         int added = 0;
+        // Request 76: damage bonuses with a type (a marked effect, a spell in fork_bonus_type) count the largest of a type, by kind of damage.
+        Dictionary<int, ForkBonusTypes.Pool>? typed = null;
+        bool typing = ForkBonusTypes.NewPool(_w, penalty: false, ruled: false) != null;
         foreach (var e in a.Attacker.Effects)
         {
             if (e.Type != CombatK.EffectDamageIncrease || !EffectQueries.AppliesVersus(e, a.Target) || !ForkNextAttack.Fits(e, a.Target)) continue;
             if (added >= limit) break;
             int type = e.Ints[1];
+            if (typing && ForkBonusTypes.OfEffect(_w, e, ForkBonusTypes.Damage) is { } btype)
+            {
+                typed ??= new();
+                if (!typed.TryGetValue(type, out var pool)) typed[type] = pool = new();
+                pool.Add(btype, ForkBonusTypes.SourceOf(e), RollDamageCost(a.Dice, e.Ints[0]));
+                continue;
+            }
+            Put(type, Math.Min(RollDamageCost(a.Dice, e.Ints[0]), limit - added));
+        }
+        if (typed != null)
+            foreach (var (type, pool) in typed) if (Math.Min(pool.Total, limit - added) is > 0 and var amount) Put(type, amount);
+        return added;
+
+        void Put(int type, int amount)
+        {
             bool physical = type == CombatK.DamageBaseWeapon || type == 0 || (type & CombatK.PhysicalDamage) != 0;
-            int amount = Math.Min(RollDamageCost(a.Dice, e.Ints[0]), limit - added);
             if (physical) d.Add(baseType, amount);
             else
             {
@@ -418,7 +435,6 @@ public sealed partial class CreatureCombatRules
             }
             added += amount;
         }
-        return added;
     }
 
     /// <summary>Sneak attack dice the attacker has (the best feat of each chain), and death attack dice.</summary>

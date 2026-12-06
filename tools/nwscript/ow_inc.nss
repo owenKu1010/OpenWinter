@@ -2102,6 +2102,20 @@ string OW_SensedDirection(object oCreature)
     return NWNXPopString();
 }
 
+// Marks every effect of eEffect as giving bonuses of the 3.5 type sType (enhancement, insight, morale, luck, resistance,
+// competence, sacred, profane, deflection, natural, size, armor, shield, racial, alchemical, inherent, dodge, circumstance,
+// untyped), for the same-type-no-stack rule (PnP rules; the fork_bonus_type table types a spell without a script):
+// of one number (ability, saving throw, skill, attack) only the largest of a type counts; dodge, circumstance and untyped add.
+// On an old engine, or for a name that is not a type, eEffect comes back as it was.
+effect OW_EffectBonusType(effect eEffect, string sType)
+{
+    NWNXPushEffect(eEffect);
+    NWNXPushString(sType);
+    NWNXCall("NWNX_OpenWinter", "MarkBonusType");
+    if (NWNXPopInt() != OW_YES) return eEffect;
+    return NWNXPopEffect();
+}
+
 // 3.5 conditions (PHB glossary). On an old engine these are the game's own effects without the engine's extras.
 const string OW_CONDITION_FASCINATED = "FASCINATED";
 const string OW_CONDITION_SICKENED = "SICKENED";

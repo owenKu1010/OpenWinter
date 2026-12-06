@@ -230,6 +230,13 @@ public sealed partial class EffectSystem : IWorldSystem
             if (leaf.Type == NwRules.EffectCurse)
                 leaf.CurseBlockedAbilities = CurseAbilityImmune(leaf, target) ? 0x3f : 0;
             if (IsAffliction(k, leaf.Type) && !Afflict(k, leaf, target, extra, scripts)) continue;
+            // Request 76 (3.5 FAQ): temporary hit points of one effect don't add up when it lands again; the highest number applies in place of the rest.
+            if (!hidden && leaf.Type == NwRules.EffectTemporaryHitpoints && leaf.SpellId >= 0 && Combat.ForkClassRules.Pnp(_world)
+                && target.Effects.FirstOrDefault(o => o != leaf && o.Type == NwRules.EffectTemporaryHitpoints && o.SpellId == leaf.SpellId && !o.Hidden) is { } sameSpell)
+            {
+                if (sameSpell.Ints[0] >= leaf.Ints[0]) continue;
+                Remove(target, sameSpell);
+            }
             target.Effects.Insert(EffectOrder.InsertAt(target.Effects, leaf.Type), leaf);
             _tracked.Add(target);
             added.Add(leaf);
