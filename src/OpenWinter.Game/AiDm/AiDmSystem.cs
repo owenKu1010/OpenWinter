@@ -40,6 +40,9 @@ public sealed class AiDmSystem : IWorldSystem
         public AiDmDirector? Director;
         public bool Listening, TookOver, RecapShown;
         public float ClockCheck, Quiet;
+        /// <summary>The one request waiting for the player's yes or no, and for how many seconds it has waited.</summary>
+        public (AiDmTrigger Trigger, AiDmToolCall Call, string Text)? Consent;
+        public float ConsentAge;
     }
 
     /// <summary>How the host switched the DM on for a server, so the world a loaded game brings in takes it over.</summary>
@@ -59,6 +62,8 @@ public sealed class AiDmSystem : IWorldSystem
     bool _listening { get => H.Listening; set => H.Listening = value; }
 
     public AiDmDirector? Director { get => H.Director; private set => H.Director = value; }
+    /// <summary>What carries the DM's actions out in this world; null while the DM is off.</summary>
+    public AiDmWorldExecutor? Executor => H.Executor;
     /// <summary>The players, for worlds without a server (tests).</summary>
     public Func<IEnumerable<Creature>>? PlayersOverride;
     public int Order => 60;
@@ -98,7 +103,7 @@ public sealed class AiDmSystem : IWorldSystem
             if (settings.Enabled) Setups.Add(server, new Setup(settings, provider, logFolder, clock));
         }
         if (!settings.Enabled) return;
-        var executor = _executor = new AiDmWorldExecutor(_world, settings, Players, Note);
+        var executor = _executor = new AiDmWorldExecutor(_world, settings, Players, Note) { AskConsent = AskConsent };
         if (!_listening) { _listening = true; _world.AiCapabilities.Notified += OnNote; }   // not in the constructor: the cards are collected from the finished world
         Director = new AiDmDirector(settings, provider ?? AiDmDirector.CreateProvider(settings), executor, logFolder != null ? new AiDmLog(logFolder) : null, clock);
         Director.Answered += OnAnswered;
@@ -161,6 +166,7 @@ public sealed class AiDmSystem : IWorldSystem
         {
             case ChatChannel.Dm:
                 Note(pc.Area, $"{Name(pc)} (to you, the DM): {text}");
+                if (Undone(pc, text) || Answered(pc, text)) break;
                 var pact = Campaign.Pact;
                 if (pact.Asked && !pact.Done)
                 {
@@ -252,10 +258,65 @@ public sealed class AiDmSystem : IWorldSystem
         return why;
     }
 
+    /// <summary>How long a request for consent waits for the player's answer, in seconds, before it lapses.</summary>
+    public const float ConsentSeconds = 300;
+    static readonly HashSet<string> YesWords = ["同意", "好", "好的", "可以", "行", "是", "yes", "y", "ok", "准", "批准"];
+    static readonly HashSet<string> NoWords = ["拒绝", "拒絕", "不", "不行", "不要", "不可以", "否", "no", "n", "不同意"];
+    static readonly HashSet<string> UndoWords = ["撤销", "撤銷", "撤回", "undo"];
+    static string Word(string text) => text.Trim().TrimEnd('。', '.', '！', '!', '~', '～').ToLowerInvariant();
+
+    /// <summary>A tool that needs consent was called: the player is asked on the DM channel. One request at a time.</summary>
+    string? AskConsent(AiDmTrigger trigger, AiDmToolCall call, string text)
+    {
+        if (H.Consent != null) return "another request is still waiting for the player's answer";
+        if (_world.Get(trigger.Player) is not Creature pc || !Players().Contains(pc)) return "there is no player to ask";
+        H.Consent = (trigger, call, text);
+        H.ConsentAge = 0;
+        _world.Output?.SendMessage(pc, $"【城主】（需要你的同意）{text} 在城主频道回复「同意」或「拒绝」。");
+        Note(pc.Area, $"You asked {Name(pc)} for consent to {call.Name}: {text}");
+        return null;
+    }
+
+    /// <summary>The player's yes or no to the waiting request. False when the line is neither.</summary>
+    bool Answered(Creature pc, string text)
+    {
+        if (H.Consent is not { } asked || _executor == null) return false;
+        string word = Word(text);
+        bool yes = YesWords.Contains(word);
+        if (!yes && !NoWords.Contains(word)) return false;
+        H.Consent = null;
+        if (!yes)
+        {
+            Note(pc.Area, $"{Name(pc)} refused your request ({asked.Call.Name}).");
+            _world.Output?.SendMessage(pc, "【城主】好，那就不这么做。");
+            Ask(new AiDmTrigger(true, pc.Id, "consent refused"), $"{Name(pc)} said no to your request ({asked.Call.Name}: {asked.Text}). It was not done and must not be asked again soon. Carry on another way, briefly.");
+            return true;
+        }
+        string? why = _executor.RunConsented(asked.Trigger with { Player = pc.Id }, asked.Call, out string result);
+        Note(pc.Area, why == null ? $"{Name(pc)} agreed; {asked.Call.Name} is done{(result.Length > 0 ? ": " + result : "")}." : $"{Name(pc)} agreed, but {asked.Call.Name} could not be done: {why}");
+        if (why != null) _world.Output?.SendMessage(pc, "【城主】（没能办到，情况已经变了。）");
+        Ask(new AiDmTrigger(true, pc.Id, "consent given"), why == null
+            ? $"{Name(pc)} agreed to your request ({asked.Call.Name}: {asked.Text}) and it is now done{(result.Length > 0 ? ": " + result : "")}. Tell what follows in a sentence or two."
+            : $"{Name(pc)} agreed to your request ({asked.Call.Name}), but it could not be done: {why}. Say so briefly and carry on.");
+        return true;
+    }
+
+    /// <summary>"撤销" on the DM channel takes back the DM's last action that can be taken back. No model call.</summary>
+    bool Undone(Creature pc, string text)
+    {
+        if (!UndoWords.Contains(Word(text))) return false;
+        var caps = _world.AiCapabilities;
+        var last = caps.History.FirstOrDefault(h => h.CanUndo && !h.Undone);
+        string? why = last == null ? "nothing" : caps.Undo(last.Id);
+        if (why == null) Note(pc.Area, $"{Name(pc)} took back your action {last!.Tool} ({last.UndoLabel}). It no longer stands.");
+        _world.Output?.SendMessage(pc, last == null ? "【城主】没有可以撤销的动作。" : why == null ? "【城主】已撤销我上一个动作。" : "【城主】这个动作现在无法撤销。");
+        return true;
+    }
+
     /// <summary>Session zero: put once to a new game's player. One free answer on the DM channel covers it; the model sorts it into the agreement.</summary>
     public const string SessionZero = "【城主】开始之前，想先听听你想要怎样的冒险。请在城主频道用一两句话告诉我："
         + "①偏好探索、战斗还是剧情；②基调（英雄、黑暗、轻松……）；③难度（轻松／普通／困难）；④你的角色来自哪里、在意什么；⑤有什么内容不想遇到。"
-        + "不想回答就说「跳过」，之后也随时可以改。";
+        + "不想回答就说「跳过」，之后也随时可以改。我做的事若不合意，在城主频道说「撤销」就能收回上一个动作。";
     static readonly HashSet<string> SkipWords = ["跳过", "跳過", "skip", "略过", "不用"];
 
     /// <summary>How many answered calls go by before the DM is asked to write a summary (sooner when the party rests).</summary>
@@ -328,6 +389,11 @@ public sealed class AiDmSystem : IWorldSystem
                 Campaign.Pact.Asked = true;
                 foreach (var pc in Players()) _world.Output?.SendMessage(pc, SessionZero);
             }
+        }
+        if (H.Consent is { } lapsing && (H.ConsentAge += dt) >= ConsentSeconds)
+        {
+            H.Consent = null;
+            if (_world.Get(lapsing.Trigger.Player) is Creature who) Note(who.Area, $"Your request ({lapsing.Call.Name}) went unanswered and lapsed; it was not done.");
         }
         // A long quiet: with someone playing and no fight on, the DM is asked once whether to stir things. Silence is a fine answer.
         H.Quiet += dt;

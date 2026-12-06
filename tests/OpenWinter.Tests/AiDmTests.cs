@@ -930,6 +930,71 @@ public class AiDmTests
         Assert.Equal(AiDmSettings.LocalTimeoutSeconds, l.TimeoutSeconds);
     }
 
+    [Fact]
+    public void A_tool_that_needs_consent_is_put_to_the_player_with_the_models_own_sentence_and_runs_only_when_agreed()
+    {
+        var w = Bare();
+        var risky = new RiskyCard();
+        var caps = new AiDmCapabilities(w, [new NarrationCard(), risky]);
+        (AiDmToolCall Call, string Text)? asked = null;
+        var exec = new AiDmWorldExecutor(w, On(), () => [], cards: caps) { AskConsent = (_, call, text) => { asked = (call, text); return null; } };
+        var tool = Assert.Single(exec.Tools(Asked), t => t.Name == "take_item");
+        Assert.Contains(AiDmWorldExecutor.ConsentParam, tool.Required);
+        Assert.Contains("tell_player' is needed", exec.Check(Asked, Call("take_item", "{}")));
+        Assert.Contains("object id", exec.Check(Asked, Call("take_item", """{"tell_player":"我要拿走 #1a2b 的剑。"}""")));
+        Assert.Null(exec.Check(Asked, Call("take_item", """{"tell_player":"我想拿走你的佩剑，作为抵押。"}""")));
+        Assert.Null(asked);
+        Assert.Equal(AiDmWorldExecutor.Waiting, exec.Execute(Asked, Call("take_item", """{"tell_player":"我想拿走你的佩剑，作为抵押。"}""")));
+        Assert.False(risky.Ran);
+        Assert.Equal("我想拿走你的佩剑，作为抵押。", asked!.Value.Text);
+        Assert.False(asked.Value.Call.Args.TryGetProperty(AiDmWorldExecutor.ConsentParam, out _));
+        Assert.Null(exec.RunConsented(Asked, asked.Value.Call, out _));
+        Assert.True(risky.Ran);
+    }
+
+    [DataFact]
+    public void The_player_answers_a_request_or_takes_an_action_back_on_the_DM_channel()
+    {
+        using var g = new Game();
+        var pc = g.Join();
+        g.Settle();
+        var scenes = new List<string>();
+        g.Provider.Answer = r => { scenes.Add(r.Scene); return Task.FromResult(new AiDmReply(AiDmStop.Ok, "", [], 10, 5)); };
+        var t = new AiDmTrigger(true, pc.Id, "x");
+        var deed = Call("narrate", JsonSerializer.Serialize(new { text = "商人收下了你的佩剑。" }));
+        // Asked: the player sees the sentence, nothing is done, and a second request must wait.
+        Assert.Null(g.Sys.Executor!.AskConsent!(t, deed, "我想让商人收走你的佩剑作抵押。"));
+        Assert.Contains("still waiting", g.Sys.Executor.AskConsent(t, deed, "再来一个。"));
+        g.Tick();
+        Assert.Single(g.Seen, x => x.Contains("（需要你的同意）我想让商人收走你的佩剑作抵押。"));
+        Assert.DoesNotContain(g.Seen, x => x.Contains("商人收下了你的佩剑。"));
+        // An ordinary line is not an answer; the request keeps waiting.
+        g.Say(OpenWinter.Net.ChatChannel.Dm, "等等，他是谁？");
+        g.Settle();
+        Assert.DoesNotContain(g.Seen, x => x.Contains("商人收下了你的佩剑。"));
+        g.Say(OpenWinter.Net.ChatChannel.Dm, "同意。");
+        g.Settle();
+        Assert.Contains(g.Seen, x => x.Contains("商人收下了你的佩剑。"));
+        Assert.Contains(scenes, s => s.Contains("agreed to your request (narrate"));
+        // Refused: not done, and the DM is told.
+        Assert.Null(g.Sys.Executor.AskConsent(t, Call("narrate", JsonSerializer.Serialize(new { text = "不该出现的一句。" })), "我想再拿走你的盾。"));
+        g.Say(OpenWinter.Net.ChatChannel.Dm, "拒绝");
+        g.Settle();
+        Assert.DoesNotContain(g.Seen, x => x.Contains("不该出现的一句。"));
+        Assert.Contains(scenes, s => s.Contains("said no to your request"));
+        // 撤销: the last action that can be taken back, without a call to the model.
+        var npc = g.Npc(pc, "");
+        Assert.Null(g.Sys.Executor.Execute(t, Call("npc_follow", JsonSerializer.Serialize(new { npc = "#" + npc.Id.ToString("x"), whom = "#" + pc.Id.ToString("x") }))));
+        int before = scenes.Count;
+        g.Say(OpenWinter.Net.ChatChannel.Dm, "撤销");
+        g.Settle();
+        Assert.Equal(before, scenes.Count);
+        Assert.Contains(g.Seen, x => x.Contains("已撤销我上一个动作"));
+        g.Say(OpenWinter.Net.ChatChannel.Dm, "撤销");
+        g.Settle();
+        Assert.Contains(g.Seen, x => x.Contains("没有可以撤销的动作"));
+    }
+
     [DataFact]
     public void Skipping_session_zero_costs_no_call()
     {
