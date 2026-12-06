@@ -52,6 +52,12 @@ public static class ForkForms
         return -1;
     }
 
+    /// <summary>A creature that dies in a form is in its natural shape again (the book: "when killed, a shapechanged creature reverts to its natural form"); tabletop rules.</summary>
+    public static void RevertOnDeath(World w, Creature c)
+    {
+        if (Current(c).Length > 0) Shift(w, c, "");
+    }
+
     /// <summary>
     /// Request 470 item 4 (a pureblood yuan-ti's Alternate Form, a viper of tiny to large size): fork_form's optional Spell
     /// column, a spells.2da row. When the creature casts that spell (a spell-like ability, at will through fork_spelllike) it

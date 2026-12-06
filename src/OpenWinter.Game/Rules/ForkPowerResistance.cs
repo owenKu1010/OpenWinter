@@ -49,7 +49,8 @@ public static class ForkPowerResistance
             if (race >= 0 && !c.CountsAsRace(race)) continue;
             if (cls >= 0 && CreatureRules.ClassLevel(c, cls) < Math.Max(1, t.GetInt(i, "MinLevel", 1))) continue;
             int levels = cls >= 0 ? CreatureRules.ClassLevel(c, cls) : c.Classes.Sum(k => k.Level);
-            best = Math.Max(best, t.GetInt(i, "Value", 0) + t.GetInt(i, "PerLevel", 0) * levels);
+            // PerHD: that much more for each hit die (class levels less those of a monster class that give none)
+            best = Math.Max(best, t.GetInt(i, "Value", 0) + t.GetInt(i, "PerLevel", 0) * levels + t.GetInt(i, "PerHD", 0) * ForkMonsterClass.HitDice(w, c));
         }
         return best;
     }

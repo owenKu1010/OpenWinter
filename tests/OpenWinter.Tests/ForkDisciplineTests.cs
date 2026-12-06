@@ -73,6 +73,11 @@ public class ForkDisciplineTests
         Assert.Equal(1, CreatureRules.RollSave(w, pc, 1, dc, random: _ => 9));
         Assert.False(pc.Locals.Ints.ContainsKey("OW_NEXT_ROLL_BONUS_SAVE"));
         Assert.Equal(0, CreatureRules.RollSave(w, pc, 1, dc, random: _ => 9));       // spent
+        // OW_NEXT_ROLL_VS_SAVE: a source of another type neither adds nor clears it
+        pc.Locals.Ints["OW_NEXT_ROLL_BONUS_SAVE"] = 2;
+        pc.Locals.Strings["OW_NEXT_ROLL_VS_SAVE"] = "Outsider";
+        Assert.Equal(0, CreatureRules.RollSave(w, pc, 1, dc, versus: pc, random: _ => 9));
+        Assert.Equal(2, pc.Locals.Ints["OW_NEXT_ROLL_BONUS_SAVE"]);
     }
 
     [DataFact]
