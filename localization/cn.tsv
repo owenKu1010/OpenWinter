@@ -8830,3 +8830,9 @@ ClassReason: requires a level of {0} or {1}.	需要{0}等级或「{1}」专长
 You must take a Dragon Heritage first.	你必须先有「龙之血脉」专长。
 You need Dragontouched or a level of Sorcerer for Heritage.	「龙之血脉」需要术士等级或「龙触者」专长。
 You cannot select more than one Draconic Heritage.	「龙之血脉」只能选一个。
+PRC8's template option works only in a game that plays PRC8's templates.	这个选项只在玩旧版模板的游戏里生效。
+ Next new game: {0}.	下一场新游戏：{0}
+the new templates	新版模板
+PRC8's templates	旧版模板
+ Press to switch.	（点卡片切换）
+In multiplayer the host's settings decide. The options' Replaced systems page has the same switch.	多人游戏以主机的设置为准。选项里「替换系统」页也有同一个开关。
