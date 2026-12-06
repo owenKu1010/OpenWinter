@@ -202,6 +202,7 @@ public sealed class ItemRules
         float unit;
         if (item.BaseItem == BaseItemArmor) unit = ArmourWeightTenths(item);
         else if (ShieldWeightTenths(item) is var shieldWeight && shieldWeight >= 0) unit = shieldWeight;
+        else if (global::OpenWinter.Game.Rules.ForkWeaponKind.WeightTenths(_world, item) is var kindWeight && kindWeight >= 0) unit = kindWeight;
         else if (Valid(item.BaseItem)) unit = BaseItems.GetInt(item.BaseItem, "TenthLBS") * global::OpenWinter.Game.Rules.ForkWeaponRange.WeightFactor(_world, item.BaseItem, _world.Inventory.Owner(item) as Creature);
         else unit = 0;
         // Spikes bolted to the armour or the shield weigh five pounds more (PHB "Armor Spikes", "Shield Spikes").
@@ -215,7 +216,7 @@ public sealed class ItemRules
             else if (p.Type == PropContainerWeight) containerReduction = Math.Max(containerReduction, CostTableFloat(p, "Value", 0));
         }
         unit *= reduced;
-        if (global::OpenWinter.Game.Rules.ForkMithral.Is(_world, item)) unit /= 2;   // request 419: mithral weighs half
+        unit = unit * global::OpenWinter.Game.Rules.ForkMithral.WeightPct(_world, item) / 100;   // request 419: mithral weighs half
         if (item.WeightOverride >= 0) unit = item.WeightOverride;
         long total = (long)unit * Math.Max(1, item.StackSize);
         if (item.Inventory.Count > 0 && depth < 4)
@@ -255,6 +256,28 @@ public sealed class ItemRules
         if (!Valid(item.BaseItem) || BaseItems.GetInt(item.BaseItem, "BaseAC") <= 0) return -1;
         int said = global::OpenWinter.Game.Rules.ForkShield.Cost(_world, item);
         return said != global::OpenWinter.Game.Rules.ForkShield.Unknown ? said : BaseItems.GetFloat(item.BaseItem, "BaseCost");
+    }
+
+    /// <summary>
+    /// What the item's special material (fork_material.2da) adds to its base price: a flat sum by armour weight class, shield
+    /// or weapon, plus a sum per pound where the book prices it that way. Zero for ordinary iron and for the classic rules.
+    /// </summary>
+    float MaterialPrice(Item item)
+    {
+        var rules = global::OpenWinter.Game.Rules.ForkMaterial.Row(_world, item);
+        if (rules == global::OpenWinter.Game.Rules.ForkMaterial.Unknown || _world.ClassicRules) return 0;
+        if (item.BaseItem == BaseItemArmor)
+        {
+            int ac = BaseAC(item), tenths = ArmourWeightTenths(item);
+            string kind = global::OpenWinter.Game.Rules.ForkArmor.Kind(_world, item);
+            string column = kind.Length > 0 ? (kind.StartsWith("l", StringComparison.OrdinalIgnoreCase) ? "Light" : kind.StartsWith("m", StringComparison.OrdinalIgnoreCase) ? "Medium" : "Heavy")
+                : ac <= 3 ? "Light" : ac <= 5 ? "Medium" : "Heavy";
+            return global::OpenWinter.Game.Rules.ForkMaterial.PriceAdded(_world, item, column, tenths / 10);
+        }
+        if (ShieldWeightTenths(item) is var shield && shield >= 0)
+            return global::OpenWinter.Game.Rules.ForkMaterial.PriceAdded(_world, item, "Shield", shield / 10);
+        int pounds = Valid(item.BaseItem) ? BaseItems.GetInt(item.BaseItem, "TenthLBS") / 10 : 0;
+        return global::OpenWinter.Game.Rules.ForkMaterial.PriceAdded(_world, item, "Weapon", pounds);
     }
 
     /// <summary>A column of the property's itempropdef cost table at its cost table value.</summary>
@@ -337,8 +360,10 @@ public sealed class ItemRules
                 : _world.Resources.TwoDA("armor").GetFloat(BaseAC(item), "COST");
         }
         else if (ShieldCost(item) is var shieldCost && shieldCost >= 0) baseCost = shieldCost;
+        else if (global::OpenWinter.Game.Rules.ForkWeaponKind.Cost(_world, item) is var kindCost && kindCost >= 0) baseCost = kindCost;
         else baseCost = BaseItems.GetFloat(item.BaseItem, "BaseCost");
         baseCost += global::OpenWinter.Game.Rules.ForkGear.ExtraCost(_world, item.Template);
+        baseCost += MaterialPrice(item);
         float itemMult = BaseItems.GetFloat(item.BaseItem, "ItemMultiplier", 0);
         if (!includeProperties) return Math.Max(0, (int)(baseCost * itemMult));
         float pos = 0, neg = 0;

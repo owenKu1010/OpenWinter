@@ -97,6 +97,8 @@ public static class ForkArmor
     /// </summary>
     public static bool? Metal(World w, Item item)
     {
+        // A special material says first: dragonhide, darkwood and bone are not metal, adamantine and mithral are.
+        if (ForkMaterial.Of(w, item) is { } material && ForkMaterial.Sheet(w) is not null && ForkMaterial.Row(w, item) != ForkMaterial.Unknown && material.NotMetal) return false;
         int row = Row(w, item);
         if (row == Unknown || Sheet(w) is not { } table || Array.IndexOf(table.Columns, "Druid") < 0) return null;
         int druid = Cell(w, row, "Druid");

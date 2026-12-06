@@ -13,18 +13,22 @@ public static class ForkMithral
     public const string Local = "OW_MITHRAL";
     public const int AsfCut = 10, CheckCut = 3, DexBonus = 2;
 
-    public static bool Is(World w, Item? item) => item != null && !w.ClassicRules && item.Locals.Ints.GetValueOrDefault(Local) == 1;
+    /// <summary>Whether the item is of a material that changes armour numbers or weight (mithral, or any fork_material row); false under classic rules.</summary>
+    public static bool Is(World w, Item? item) => ForkMaterial.Of(w, item) != null;
 
-    /// <summary>Check penalty (positive) after the mithral cut.</summary>
-    public static int Check(World w, Item item, int penalty) => Is(w, item) ? Math.Max(0, penalty - CheckCut) : penalty;
+    /// <summary>Check penalty (positive) after the material's cut.</summary>
+    public static int Check(World w, Item item, int penalty) => ForkMaterial.Of(w, item) is { } m ? Math.Max(0, penalty - m.CheckCut) : penalty;
 
-    /// <summary>Arcane spell failure percent after the mithral cut.</summary>
-    public static int Failure(World w, Item item, int percent) => Is(w, item) ? Math.Max(0, percent - AsfCut) : percent;
+    /// <summary>Arcane spell failure percent after the material's cut.</summary>
+    public static int Failure(World w, Item item, int percent) => ForkMaterial.Of(w, item) is { } m ? Math.Max(0, percent - m.AsfCut) : percent;
 
-    /// <summary>Maximum Dexterity bonus (100 or more: none) after the mithral raise.</summary>
-    public static int MaxDex(World w, Item item, int max) => Is(w, item) && max < 100 ? max + DexBonus : max;
+    /// <summary>Maximum Dexterity bonus (100 or more: none) after the material's raise.</summary>
+    public static int MaxDex(World w, Item item, int max) => ForkMaterial.Of(w, item) is { } m && max < 100 ? max + m.DexUp : max;
 
-    /// <summary>Armour base AC as movement and category judgements see it: mithral is one category lighter (heavy 6+ to 5, medium 4-5 to 3, light unchanged).</summary>
+    /// <summary>The item's weight in percent of the normal (50 for mithral).</summary>
+    public static int WeightPct(World w, Item item) => ForkMaterial.Of(w, item)?.WeightPct ?? 100;
+
+    /// <summary>Armour base AC as movement and category judgements see it: a "lighter" material is one category lighter (heavy 6+ to 5, medium 4-5 to 3, light unchanged).</summary>
     public static int LighterAC(World w, Item item, int ac) =>
-        !Is(w, item) ? ac : ac >= 6 ? 5 : ac >= 4 ? 3 : ac;   // heavy (6+) counts as medium (top of it), medium (4-5) as light, light stays
+        ForkMaterial.Of(w, item) is not { Lighter: true } ? ac : ac >= 6 ? 5 : ac >= 4 ? 3 : ac;   // heavy (6+) counts as medium (top of it), medium (4-5) as light, light stays
 }
