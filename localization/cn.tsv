@@ -9246,3 +9246,19 @@ This needs manifester level {0}.	这需要显能者等级 {0}。
 A tattoo holds a power of level {0} at most.	灵能纹身最多存 {0} 级的异能。
 Only a power that aims at a creature can go in a tattoo.	只有以生物为目标的异能才能做成纹身。
 This power can't be put into that item.	这个异能不能存进那种物品。
+Poisons	毒药
+Craft (poison)	制作（毒药）
+This module has no Craft (poison) skill.	这个模组里没有「制作（毒药）」技能。
+Ammunition	弹药
+Composite bow strength rating	复合弓力量等级
+None (plain bow)	无（普通弓）
+Make new	新做一件
+Copy a magic item	复制魔法物品
+Make a copy	做一件复制品
+A copy is a second making: a new plain item enchanted with the same abilities, at the book's price in gold, experience and days. Its special material is not copied.	复制品等于再做一件：买一件普通物品，附上同样的能力，价钱、经验和工期照原书。特殊材质不会被复制。
+You carry no magic item that can be copied.	你身上没有可以复制的魔法物品。
+{0} gold, {1} experience, {2} days	{0} 金币、{1} 经验值、{2} 天
+This item can't be copied in this module.	这个模组里复制不了这件物品。
+Days	天数
+Abilities copied	复制的能力
+Plain weapons, armor, ammunition, alchemy and poisons: made by hand, one check a week	普通武器、护甲、弹药、炼金物品与毒药：亲手做，每周检定一次

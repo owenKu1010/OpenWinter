@@ -122,4 +122,67 @@ public class MundaneCraftTests
         Assert.Equal(20, mw.MasterworkCheckDc);
         Assert.True(mw.RawGp > plain.RawGp);
     }
+
+    [Fact]
+    public void ACompositeBowCostsAHundredPerPointAndRaisesTheDc()
+    {
+        var w = Make();
+        var maker = Maker(w); maker.Gold = 5000;
+        w.Module.Locals.Ints[ItemCrafting.VarTime] = 1;
+        string bow = "item:" + MundaneCraft.Longbow;
+        var plain = MundaneCraft.Evaluate(w, maker, bow, "", false, false);
+        var strong = MundaneCraft.Evaluate(w, maker, bow, "", false, false, 3);
+        Assert.Equal(plain.PriceGp + 300, strong.PriceGp);
+        Assert.Equal(15 + 6, strong.Dc);
+        Assert.Equal(3, strong.Mighty);
+        Assert.Equal(0, MundaneCraft.Evaluate(w, maker, "item:1", "", false, false, 3).Mighty);   // a sword takes no strength rating
+    }
+
+    [Fact]
+    public void AmmunitionIsABatchOfTwentyAndTheMasterworkPartCostsSixEach()
+    {
+        var w = Make();
+        var maker = Maker(w); maker.Gold = 5000;
+        w.Module.Locals.Ints[ItemCrafting.VarTime] = 1;
+        var option = MundaneCraft.AmmoOptions(w).FirstOrDefault(o => o.BaseItem == MundaneCraft.Arrow);
+        Assert.NotNull(option);
+        var plan = MundaneCraft.Evaluate(w, maker, option!.Key, "", true, false);
+        Assert.Equal(120, plan.MasterworkGp);
+        w.Module.Locals.Ints[ItemCrafting.VarTime] = 0;
+        maker.Skills[MundaneCraft.SkillWeapon] = 40;
+        Assert.True(MundaneCraft.Begin(w, maker, option.Key, "", false, false));
+        Assert.Contains(w.Inventory.AllItems(maker), i => i.BaseItem == MundaneCraft.Arrow && i.StackSize == 20);
+    }
+
+    [Fact]
+    public void AnAlchemicalItemNeedsTheAlchemySkillRowOfTheModule()
+    {
+        var w = Make();
+        var maker = Maker(w); maker.Gold = 500;
+        var acid = MundaneCraft.AlchemicalOptions(w).FirstOrDefault(o => o.Resref == "x1_wmgrenade001");
+        if (acid == null) return;   // a base game without the expansion has no flask
+        var plan = MundaneCraft.Evaluate(w, maker, acid.Key, "", false, false);
+        Assert.Equal(10, plan.PriceGp);
+        Assert.Equal(15, plan.Dc);
+        if (MundaneCraft.SkillRows(w, "CraftAlchemy").Length == 0) Assert.Contains("This module has no Craft (alchemy) skill.", plan.Problems);
+    }
+
+    [Fact]
+    public void ACopyBuysAPlainItemAndEnchantsItLikeTheTemplateWithoutItsQualityOrMaterial()
+    {
+        var w = Make();
+        var maker = Maker(w); maker.Gold = 100000;
+        var sword = new Item { BaseItem = Longsword };
+        w.Register(sword);
+        sword.Properties.Add(ItemEnchanting.Parse("6,0,2,1,255,0")!);
+        sword.Properties.Add(ItemEnchanting.Parse("86,0,2,1,255,0")!);   // quality: not copied
+        w.Inventory.CreateOn(sword, maker, 1, "");
+        var template = MundaneClone.Templates(w, maker).First(i => i.BaseItem == Longsword);
+        var abilities = MundaneClone.Abilities(template);
+        Assert.Single(abilities);
+        Assert.Equal(6, abilities[0].Type);
+        var q = MundaneClone.Evaluate(w, maker, template);
+        Assert.True(q.PlainGold > 0);
+        Assert.True(q.Plan.Quote.Gold > 0);
+    }
 }
