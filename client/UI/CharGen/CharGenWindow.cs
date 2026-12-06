@@ -170,8 +170,12 @@ public partial class CharGenWindow : UiTheme.Window
                         string label = t.TryGetProperty("label", out var l) && l.ValueKind == JsonValueKind.String ? l.GetString() ?? "" : "";
                         bool ok = !t.TryGetProperty("canTake", out var c) || c.ValueKind != JsonValueKind.False;
                         string why = t.TryGetProperty("reason", out var r) && r.ValueKind == JsonValueKind.String ? r.GetString() ?? "" : "";
+                        if (!ok && why.Length == 0 && doc.RootElement.TryGetProperty("classic", out var cl) && cl.ValueKind == JsonValueKind.False)
+                            why = UiLanguage.T("Not for this race");      // tabletop: the race or its creature type (F8-75)
                         if (label.Length > 0) _prcTake[label] = (ok, why);
                     }
+                // one taken before the race changed and no longer allowed is put back, so the build isn't refused at the end
+                if (_n.Templates.RemoveAll(l => _prcTake.TryGetValue(l, out var take) && !take.Ok) > 0) KeepAlignmentLegal();
                 if (_step == Step.Template) Render();
                 break;
             }
@@ -619,9 +623,10 @@ public partial class CharGenWindow : UiTheme.Window
     void RenderTemplate()
     {
         var m = _model!;
-        if (m.Templates.Any(t => t.PrcLabel.Length > 0))
+        if (m.Templates.Count > 0)
         {
-            // Ask again only when what the answer depends on has changed.
+            // Ask again only when what the answer depends on has changed. Classic rules: PRC's ruling for race, alignment and
+            // class; tabletop (F8-75): whether the race and its creature type may take each (fork_template Races and Types).
             string key = $"{_n.Race}|{_n.LawChaos}|{_n.GoodEvil}|{_n.Level.Class}";
             if (key != _prcAsked && _n.Race >= 0)
             {

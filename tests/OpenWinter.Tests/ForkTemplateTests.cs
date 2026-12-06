@@ -102,6 +102,21 @@ public class ForkTemplateTests
         Assert.Equal(1, npc.Locals.Ints[ForkTemplates.PrcLaName]);
     }
 
+    /// <summary>F8-75: the creation screen hears, per inherited template, whether the race chosen may take it (Types too), and dims the rest.</summary>
+    [DataFact]
+    public void TheCreationScreenHearsWhichTemplatesTheRaceMayTake()
+    {
+        var (f, w, _) = Setup(); using var fx = f;
+        string Ask(int race) => System.Text.Json.JsonSerializer.Serialize(OpenWinter.Game.Progression.ChargenRequests.PrcTemplates(w,
+            System.Text.Json.JsonDocument.Parse($"{{\"character\":{{\"race\":{race}}}}}").RootElement));
+        var human = System.Text.Json.JsonDocument.Parse(Ask(6)).RootElement;
+        Assert.False(human.GetProperty("classic").GetBoolean());
+        var take = human.GetProperty("templates").EnumerateArray().ToDictionary(t => t.GetProperty("label").GetString()!, t => t.GetProperty("canTake").GetBoolean());
+        Assert.Equal(new[] { "Celestial", "Fiendish", "DragonOnly" }, take.Keys);   // inherited ones only
+        Assert.True(take["Celestial"]);
+        Assert.False(take["DragonOnly"]);                                            // a human isn't a dragon
+    }
+
     [DataFact]
     public void CharacterCreationAsksWhichTemplatesTheCharacterMayTake()
     {
