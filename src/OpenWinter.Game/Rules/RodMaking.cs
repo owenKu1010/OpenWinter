@@ -89,6 +89,7 @@ public static class RodMaking
         {
             if (rod.Name.Length > 0) made.Name = new OpenWinter.Aurora.Formats.LocString(rod.Name);
             made.Locals.Ints[Local] = rod.Row + 1;   // 0 = not a made rod
+            if (ForkRods.BaseOf(w, rod.Row) is >= 0 and var baseItem) made.BaseItem = baseItem;   // a rod that is a mace (request 397)
             made.Locals.Touch(Local);
         }
         foreach (var text in j.Props.Split(';', StringSplitOptions.RemoveEmptyEntries))

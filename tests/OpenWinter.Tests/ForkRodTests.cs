@@ -130,7 +130,7 @@ public class ForkRodTests
     {
         var (fx, _, w) = Setup(); using var _ = fx;
         var t = w.Resources.TwoDA(ForkRods.Table);
-        Assert.Equal(42, t.RowCount);   // 33 metamagic rods, then the other rods
+        Assert.Equal(46, t.RowCount);   // 33 metamagic rods, then the other rods
         int r = RowOf(w, "LesserMetaEmpower");
         Assert.Equal(0, r);
         Assert.Equal(9000, t.GetInt(r, "Price", 0));
@@ -283,5 +283,79 @@ public class ForkRodTests
         Assert.True(ForkRods.Thunder(w, pc, rod, 1, foe));
         ForkRods.OnHit(w, Blow(w, pc, foe, rod, false, 3, 3));
         Assert.Equal(hp - 6, foe.CurrentHitPoints);                                  // 2d6 electricity
+    }
+
+    // ---- request 397, third batch ----
+
+    [DataFact]
+    public void AbsorptionDrawsInASpellAimedAtTheBearerAndPaysForASpellOfHerOwn()
+    {
+        var (fx, pc, w) = Setup(); using var _ = fx;
+        var foe = Near(w, pc, 4);
+        var rod = MakeRod(w, pc, "Absorption");
+        Assert.True(ForkRods.Absorb(w, foe, new SpellCastInfo { SpellId = 107, Target = pc.Id, SpellLevel = 1 }));   // magic missile
+        Assert.False(ForkRods.Absorb(w, foe, new SpellCastInfo { SpellId = Fireball, Target = pc.Id, SpellLevel = 3 }));   // aimed at a place
+        Assert.False(ForkRods.Absorb(w, pc, new SpellCastInfo { SpellId = 107, Target = pc.Id, SpellLevel = 1 }));   // her own
+        Assert.Equal(1, rod.Locals.Ints[ForkRods.StoredLocal]);
+        Assert.False(ForkRods.PayFromRod(w, pc, OpenWinter.Game.Spells.SlotKind.Memorized, 1));   // not released
+        Assert.True(ForkRods.Use(w, pc, rod));
+        Assert.False(ForkRods.PayFromRod(w, pc, OpenWinter.Game.Spells.SlotKind.Memorized, 2));   // too little; the release is gone
+        Assert.True(ForkRods.Use(w, pc, rod));
+        Assert.True(ForkRods.PayFromRod(w, pc, OpenWinter.Game.Spells.SlotKind.Memorized, 1));
+        Assert.Equal(0, rod.Locals.Ints[ForkRods.StoredLocal]);
+        rod.Locals.Ints[ForkRods.AbsorbedLocal] = ForkRods.AbsorbMax;
+        Assert.False(ForkRods.Absorb(w, foe, new SpellCastInfo { SpellId = 107, Target = pc.Id, SpellLevel = 1 }));   // fifty levels taken
+    }
+
+    [DataFact]
+    public void AlertnessIsAMaceThatHelpsInitiativeAndSoundsTheAlarm()
+    {
+        var (fx, pc, w) = Setup(); using var _ = fx;
+        var rod = MakeRod(w, pc, "Alertness");
+        Assert.Equal(9, ForkRods.BaseOf(w, RowOf(w, "Alertness")));
+        rod.BaseItem = 9;
+        int before = w.System<CombatSystem>().Initiative(pc);
+        pc.Equipment[EquipSlot.RightHand] = rod;                                    // held (the fixture character may not be able to equip it)
+        Assert.Equal(before + 1, w.System<CombatSystem>().Initiative(pc));
+        Assert.True(ForkRods.Use(w, pc, rod));
+        Assert.True(ForkPrompt.AnswerChoice(pc, ForkPrompt.LastId, 0, false));
+    }
+
+    [DataFact]
+    public void FlailingBecomesADireFlailAndBackAndShieldsOnceADay()
+    {
+        var (fx, pc, w) = Setup(); using var _ = fx;
+        var rod = MakeRod(w, pc, "Flailing");
+        Assert.True(ForkRods.Flail(w, pc, rod, 1));
+        Assert.Equal(32, rod.BaseItem);
+        Assert.Contains(rod.Properties, p => p.Type == 6 && p.CostTableValue == 3);
+        Assert.True(ForkRods.Flail(w, pc, rod, 0));
+        Assert.Equal(44, rod.BaseItem);
+        Assert.DoesNotContain(rod.Properties, p => p.Type == 6);
+        Assert.Contains(rod.Properties, p => p.Type == 15);                         // its Unique Power stays
+        Assert.True(ForkRods.Flail(w, pc, rod, 2));
+        Assert.Contains(pc.Effects, e => e.Type == EffectConstants.Of(w)["EFFECT_TYPE_AC_INCREASE"]);
+        Assert.False(ForkRods.Flail(w, pc, rod, 2));                                // once a day
+    }
+
+    [DataFact]
+    public void LordlyMightTakesItsFormsAndDrainsAndFrightens()
+    {
+        var (fx, pc, w) = Setup(); using var _ = fx;
+        var foe = Near(w, pc, 2);
+        var rod = MakeRod(w, pc, "LordlyMight");
+        Assert.True(ForkRods.Lordly(w, pc, rod, 4, null));
+        Assert.Equal(1, rod.BaseItem);                                              // flaming longsword
+        Assert.Contains(rod.Properties, p => p.Type == 16 && p.SubType == 10);
+        Assert.True(ForkRods.Lordly(w, pc, rod, 5, null));
+        Assert.Contains(rod.Properties, p => p.Type == 6 && p.CostTableValue == 4);
+        Assert.True(ForkRods.Lordly(w, pc, rod, 3, null));
+        Assert.Equal(9, rod.BaseItem);
+        Assert.Contains(rod.Properties, p => p.Type == 6 && p.CostTableValue == 1);
+        w.System<CombatSystem>().Dice = new ScriptedDice(1, 1);                    // saves fail
+        Assert.True(ForkRods.Lordly(w, pc, rod, 1, null));
+        Assert.Contains(foe.Effects, e => e.Type == EffectConstants.Of(w)["EFFECT_TYPE_FRIGHTENED"]);
+        Assert.False(ForkRods.Lordly(w, pc, rod, 1, null));                         // once a day
+        Assert.False(ForkRods.Lordly(w, pc, rod, 2, null));                         // nobody touched
     }
 }
