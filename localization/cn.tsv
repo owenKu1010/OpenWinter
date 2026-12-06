@@ -8842,3 +8842,13 @@ The share of hit points has to be between 1 and 99.	生命值比例必须在 1 �
 Whoever carries it has to be you or a follower beside you.	携带者必须是你自己或身边的跟随者。
 That creature already carries as many as it has hit dice.	那个生物携带的暂效法术已经和它的生命骰一样多。
 A spell it needs isn't at hand.	它需要的法术手边没有。
+A skull this size holds a spell of level {0} at most.	这个大小的头骨最多存 {0} 环法术。
+Make a skull talisman	制作头骨护符
+A spell in a runed skull; whoever breaks it is the spell's target	把法术存进刻满符文的头骨，谁砸碎它，谁就是法术的目标
+Skull talisman	头骨护符
+Size of the skull	头骨大小
+Small skull	小型头骨
+Medium skull	中型头骨
+Large skull	大型头骨
+Choose the size of the skull.	请选择头骨大小。
+Only a spell that aims at a creature can go in a skull.	只有以生物为目标的法术才能存进头骨。

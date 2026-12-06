@@ -389,6 +389,17 @@ public class ItemEnchantingTests
     }
 
     [Fact]
+    public void ASkullTalismanHoldsASpellOfAsHighALevelAsItsSkullAllows()
+    {
+        var w = Make();
+        var maker = Maker(w);
+        Assert.Contains("Choose the spell to store.", SkullTalismanMaking.Evaluate(w, maker, -1, 1).Problems);
+        Assert.Equal(3, SkullTalismanMaking.Skulls[0].MaxLevel);
+        Assert.Equal(6, SkullTalismanMaking.Skulls[1].MaxLevel);
+        Assert.Equal(9, SkullTalismanMaking.Skulls[2].MaxLevel);
+    }
+
+    [Fact]
     public void TheShieldGuardianAndTheGreaterStoneGolemCostWhatTheBookSays()
     {
         var shield = ConstructMaking.Find("shield")!;

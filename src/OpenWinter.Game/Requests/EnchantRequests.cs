@@ -168,6 +168,39 @@ static class EnchantRequests
             r.World.Output?.Notify("enchant-started", r.Player, new { item = 0 }, r.Player);
     }
 
+    // ------------------------------------------------------------------ skull talismans
+
+    [ClientRequest("skull-open")]
+    static void SkullOpen(Request r)
+    {
+        var w = r.World;
+        var spells = SkullTalismanMaking.Candidates(w, r.Player)
+            .Select(c => new { spell = c.Spell, name = SpellName(w, c.Spell), level = c.Level })
+            .OrderBy(c => c.level).ThenBy(c => c.name).ToArray();
+        var skulls = SkullTalismanMaking.Skulls.Select(k => new { size = k.Size, name = k.Name, maxLevel = k.MaxLevel }).ToArray();
+        w.Output?.Notify("skull-open", r.Player, new { spells, skulls }, r.Player);
+    }
+
+    [ClientRequest("skull-quote")]
+    static void SkullQuote(Request r)
+    {
+        var w = r.World;
+        var plan = SkullTalismanMaking.Evaluate(w, r.Player, r.Int("spell", -1), r.Int("size", 0));
+        w.Output?.Notify("enchant-quote", r.Player, new
+        {
+            item = 0, market = (long)plan.Market, gold = plan.Gold, xp = plan.Xp, days = plan.Days, masterworkGold = 0, plus = 0,
+            casterLevel = plan.CasterLevel, spells = Array.Empty<string[]>(),
+            missing = plan.Missing.Select(g => g.Select(x => SpellName(w, x)).ToArray()).ToArray(), problems = plan.Problems, made = false,
+        }, r.Player);
+    }
+
+    [ClientRequest("skull-start")]
+    static void SkullStart(Request r)
+    {
+        if (SkullTalismanMaking.Begin(r.World, r.Player, r.Int("spell", -1), r.Int("size", 0)))
+            r.World.Output?.Notify("enchant-started", r.Player, new { item = 0 }, r.Player);
+    }
+
     // ------------------------------------------------------------------ potions, scrolls and wands
 
     static CraftKind? CharmKind(Request r) => r.Str("kind") switch { "Potion" => CraftKind.Potion, "Scroll" => CraftKind.Scroll, "Wand" => CraftKind.Wand, _ => null };
