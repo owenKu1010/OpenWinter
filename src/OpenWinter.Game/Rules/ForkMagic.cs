@@ -146,6 +146,8 @@ public static partial class CreatureRules
         return null;
     }
 
+    internal static bool SpellMatchesRow(World w, Creature? caster, Aurora.Formats.TwoDA t, int row, int spell) => SpellMatches(w, caster, t, row, spell);
+
     static bool SpellMatches(World w, Creature? caster, Aurora.Formats.TwoDA t, int row, int spell)
     {
         string school = t.Get(row, "School");

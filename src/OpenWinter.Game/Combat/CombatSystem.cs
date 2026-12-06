@@ -470,6 +470,7 @@ public sealed partial class CombatSystem : IWorldSystem
         TwoHandedWeapons.FreeOffHand(_world, c);
         OpenWinter.Game.Rules.ForkRun.Stop(_world, c);                 // a run ends with an attack
         s.Plan = DervishRules.StartRound(_world, c, Rules.PlanRound(c).ToList());
+        if (s.Plan.Count > 1 && OpenWinter.Game.Rules.ForkConstruct.Disabled(_world, c)) s.Plan.RemoveRange(1, s.Plan.Count - 1);   // request 485: disabled, one swing
         s.Hands = new HandHits();
         s.Rend = null;
         // An attack of opportunity owed from a cast is this round's first swing, on top of its own attacks.
