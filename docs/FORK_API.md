@@ -19,6 +19,7 @@
 
 | ApiLevel | 内容 |
 |---|---|
+| 117 | 需求 476（行为修正，无新名字）：建角时的年龄也照 `fork_age_scale` 的倍率——服务器在角色拿到专长后再夹年龄（龙裔狗头人可到原上限的 5 或 10 倍）；`ForkAging.ScaleOf` 算同一个倍率；建角信息（race 的 `aging`）多一栏 `scales: [{feats:[专长…], mult}]`（Mult 大于 1 的行），客户端选了专长后年龄范围与阶段按选中的最大 mult 放大，旧服务器没有这栏就照旧。只 PnP。 |
 | 108 | 需求 471（星质导师快速创造，只 PnP）：`fork_spellaction` 加选填栏 Uses（要专长剩余次数，施放时扣）、Local（施法者整数局部变量不为 0 才算）；符合的行取代 `fork_powers` 的 Action（整轮异能可改标准动作）。 |
 | 107 | 需求 470①：`fork_spelllike` 的 CL 栏可写 HALF（或 HD/2）＝生命骰一半，无条件舍去，最少 1（吉斯洋基人、吉斯泽莱人）。106 是别线的。 |
 | 105 | 需求 457（种族级的玩家选择）：表 fork_race_choice（Race Group Feat Count Min NoneLA Name）；脚本函数 OW_RacePick、OW_RacePicked、OW_RacePickFinished（NWNX OpenWinter.RacePick、OpenWinter.RacePicked、OpenWinter.RacePickFinished）；请求 race-pick-list、race-pick 与通知 race-picks；变量 OW_RACEPICK_。见“种族的选择”。 |

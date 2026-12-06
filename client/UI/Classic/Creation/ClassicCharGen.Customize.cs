@@ -212,7 +212,7 @@ public partial class ClassicCharGen
         var race = Model.Races.GetValueOrDefault(_n.Race);
         // A name is generated, the race's age and biography filled in, when the screen first opens (c45).
         if (_n.FirstName.Length == 0) GenerateName();
-        if (_n.Age < 0) _n.Age = Model.DefaultAge(_n.Race, _n.Level.Class);
+        if (_n.Age < 0) _n.Age = Model.DefaultAge(_n.Race, _n.Level.Class, _n.Level.Feats);
         if (_n.Description.Length == 0) _n.Description = race?.Str("biography") ?? "";
         LineEdit? Line(string tag, int max)
         {
@@ -226,7 +226,7 @@ public partial class ClassicCharGen
         var age = Line("AgeEdit", 4);
         if (first != null) { first.Text = _n.FirstName; first.TextChanged += t => _n.FirstName = t; }
         if (last != null) { last.Text = _n.LastName; last.TextChanged += t => _n.LastName = t; }
-        if (age != null) { age.Text = _n.Age.ToString(); age.TooltipText = Model.AgeHint(_n.Race, _n.Level.Class); age.TextChanged += t => _n.Age = int.TryParse(t, out var v) ? v : -1; }
+        if (age != null) { age.Text = _n.Age.ToString(); age.TooltipText = Model.AgeHint(_n.Race, _n.Level.Class, _n.Level.Feats); age.TextChanged += t => _n.Age = int.TryParse(t, out var v) ? v : -1; }
         if (p.Get<GuiList>("DescEdit") is { } descBox)
         {
             descBox.Bar.Visible = false;

@@ -1665,8 +1665,8 @@ public partial class CharGenWindow : UiTheme.Window
         }
         Field("First name", _n.FirstName, t => _n.FirstName = t, placeholder: "Required", required: true);
         Field("Last name", _n.LastName, t => _n.LastName = t, placeholder: "Optional");
-        Field("Age", _n.Age >= 0 ? _n.Age.ToString() : _model!.DefaultAge(_n.Race, _n.Level.Class).ToString(), t => _n.Age = int.TryParse(t, out var a) ? a : -1, 4);
-        if (_model!.AgeHint(_n.Race, _n.Level.Class) is { Length: > 0 } ageHint)
+        Field("Age", _n.Age >= 0 ? _n.Age.ToString() : _model!.DefaultAge(_n.Race, _n.Level.Class, _n.Level.Feats).ToString(), t => _n.Age = int.TryParse(t, out var a) ? a : -1, 4);
+        if (_model!.AgeHint(_n.Race, _n.Level.Class, _n.Level.Feats) is { Length: > 0 } ageHint)
         {
             grid.AddChild(new Control());
             var hint = Ui.Text(ageHint, Ui.TextStyle.Caption, Palette.TextSecondary);

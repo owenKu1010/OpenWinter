@@ -3,6 +3,7 @@ using OpenWinter.Aurora.Resources;
 using OpenWinter.Game;
 using OpenWinter.Game.Objects;
 using OpenWinter.Game.Persistence;
+using OpenWinter.Game.Progression;
 using OpenWinter.Game.Rules;
 using Xunit;
 
@@ -241,7 +242,101 @@ public class ForkAgingTests
         Assert.NotNull(ForkAging.ChargenInfo(w, Human));
         // what the character screen is sent: each race's least age per class group, the most, and the stages
         string sent = System.Text.Json.JsonSerializer.Serialize(OpenWinter.Game.Progression.ChargenData.Static(w));
-        Assert.Contains("\"aging\":{\"min\":[16,16,17],\"max\":70,\"stages\":[35,53,70]}", sent);
+        Assert.Contains("\"aging\":{\"min\":[16,16,17],\"max\":70,\"stages\":[35,53,70]", sent);   // (scales follow)
         Assert.Contains("\"ageGroup\":3", sent);
+    }
+
+    [DataFact]
+    public void ANewCharactersYearsAreScaledByTheFeatsItWillHave()
+    {
+        // Request 476: the clamp and the character screen use the feats the new character gets, not the ones it has yet to be given
+        using var f = new ModuleTransitionTests.Fixture();
+        var pc = Person(f, out var w, 60);
+        var source = new MemorySource("fork age scale 476");
+        source.Set(ResKey.Of("fork_age_scale", ResType.TwoDA), Table("2DA V2.0||   Feat Mult Label|0 3841-3845 5 Chromatic|1 3851;3852 10 Metallic|2 3860 1 None|"));
+        w.Resources.AddFirst(source);
+        w.Resources.ClearCaches();
+        Assert.Equal(1, ForkAging.ScaleOf(w, Array.Empty<int>()));
+        Assert.Equal(10, ForkAging.ScaleOf(w, new[] { 3852, 3841 }));                  // the biggest, not the product
+        Assert.Equal(5, ForkAging.ScaleOf(w, new[] { 3843 }));                         // a range
+        Assert.Equal(1, ForkAging.ScaleOf(w, new[] { 3860 }));                         // Mult 1 changes nothing
+        Assert.Equal(70, ForkAging.Starting(w, Human, Wizard, 600));                   // no such feat: clamped to venerable
+        Assert.Equal(600, ForkAging.Starting(w, Human, Wizard, 600, ForkAging.ScaleOf(w, new[] { 3852 })));
+        Assert.Equal(700, ForkAging.Starting(w, Human, Wizard, 9000, ForkAging.ScaleOf(w, new[] { 3852 })));
+        pc.Feats.Add(3852);
+        Assert.Equal(ForkAging.Scale(w, pc), ForkAging.ScaleOf(w, new[] { 3852 }));    // the same rule for a made creature
+
+        // the character screen is told each row's feats and Mult (Mult 1 rows left out), with the rules on only
+        string sent = System.Text.Json.JsonSerializer.Serialize(ForkAging.ChargenInfo(w, Human));
+        Assert.Contains("\"scales\":[{\"feats\":[3841,3842,3843,3844,3845],\"mult\":5},{\"feats\":[3851,3852],\"mult\":10}]", sent);
+        w.PnpOffChoice = 1 << (int)PnpRule.Aging;
+        Assert.Null(ForkAging.ChargenInfo(w, Human));
+        w.PnpOffChoice = 0;
+
+        // a character that exists keeps its stage: no scale feat, no change
+        pc.Feats.Remove(3852);
+        pc.Age = 60;
+        Assert.Equal(ForkAging.Old, ForkAging.Stage(w, pc));
+    }
+
+    [DataFact]
+    public void ADragonForgedKoboldChosenAt700IsMiddleAgedWithNoBodilyLoss()
+    {
+        // Request 476 (the player's report): the 120-year clamp kept a metallic dragon-forged kobold an adult, with no stage at all
+        using var f = new ModuleTransitionTests.Fixture();
+        var pc = Person(f, out var w, 20);
+        var source = new MemorySource("kobold forged");
+        source.Set(ResKey.Of("fork_age", ResType.TwoDA), Table("2DA V2.0||   Race Adult Dice1 Dice2 Dice3 Middle Old Venerable MaxDice|0 6 15 1d4 1d6 2d6 60 90 120 2d20|"));
+        source.Set(ResKey.Of("fork_age_scale", ResType.TwoDA), Table("2DA V2.0||   Feat Mult Label|0 3841-3845 5 Chromatic|1 3851-3855 10 Metallic|"));
+        source.Set(ResKey.Of("fork_ageless", ResType.TwoDA), Table("2DA V2.0||   Feat Mode|0 3851-3855 8|"));
+        w.Resources.AddFirst(source);
+        w.Resources.ClearCaches();
+        int plain = ForkAging.Starting(w, Human, Fighter, 700);
+        Assert.Equal(120, plain);                                                       // no dragon feat: clamped to venerable
+        int scale = ForkAging.ScaleOf(w, new[] { 3852 });
+        Assert.Equal(700, ForkAging.Starting(w, Human, Fighter, 700, scale));           // with it the chosen age stands
+        var young = Scores(w, pc);
+        pc.Feats.Add(3852);
+        ForkAging.SetAge(w, pc, 700);
+        Assert.Equal(ForkAging.MiddleAge, ForkAging.Stage(w, pc));                         // middle age starts at 600, old at 900
+        Assert.Equal(young[NwRules.AbilityStr], CreatureRules.BaseAbility(w, pc, NwRules.AbilityStr));   // metallic: nothing taken from the body
+        foreach (int mind in new[] { NwRules.AbilityInt, NwRules.AbilityWis, NwRules.AbilityCha })
+            Assert.Equal(young[mind] + 1, CreatureRules.BaseAbility(w, pc, mind));      // the mind's +1 stays
+    }
+
+    [DataFact]
+    public void CharacterCreationKeepsTheAgeTheScaleFeatsAllow()
+    {
+        // Request 476 (the player's report), through the real character factory: a feat the new character is given scales the years its player may choose
+        var rm = new ResMan(TestData.Paths);
+        rm.AddBaseGame(includeUserOverride: false);
+        var w = new World(rm);
+        var n = ProgressionTests.Spec(w, Human, Fighter);
+        Assert.NotEmpty(n.Level.Feats);
+        int forged = n.Level.Feats[0];                                                   // stands in for the dragon-forging feat
+        n.Age = 700;
+        void Tables(int scaleFeat)
+        {
+            var source = new MemorySource("age 476 " + scaleFeat);
+            source.Set(ResKey.Of("fork_age", ResType.TwoDA), Table("2DA V2.0||   Race Adult Dice1 Dice2 Dice3 Middle Old Venerable MaxDice|0 6 15 1d4 1d6 2d6 60 90 120 2d20|"));
+            source.Set(ResKey.Of("fork_age_scale", ResType.TwoDA), Table($"2DA V2.0||   Feat Mult Label|0 {scaleFeat} 10 Forged|"));
+            w.Resources.AddFirst(source);
+            w.Resources.ClearCaches();
+        }
+        Creature Make()
+        {
+            var r = CharacterFactory.Build(w, n);
+            Assert.True(r.Ok, string.Join("; ", r.Errors));
+            return w.Creatures.FromTemplate(r.Bic!);
+        }
+        Tables(99999);                                                                   // a feat it does not have: the plain table's venerable age
+        var plain = Make();
+        Assert.Equal(120, plain.Age);
+        Tables(forged);
+        var long_ = Make();
+        Assert.Equal(700, long_.Age);                                                    // the chosen age stands
+        Assert.Equal(ForkAging.MiddleAge, ForkAging.Stage(w, long_));                    // middle age starts at 600
+        n.Age = 9000;
+        Assert.Equal(1200, Make().Age);                                                  // and goes no further than the scaled venerable age
     }
 }

@@ -136,6 +136,13 @@ public static class CharacterFactory
         // Request 21: the race's model scale, kept on the character (a pure look; size and reach stay the race's)
         if (ForkRaceLooks.Defaults(w.Resources.TwoDA(ForkRaceLooks.Table), n.Race, n.Gender).Scale is { } scale)
             c.Locals.Floats[ForkRaceLooks.ScaleLocal] = scale;
+        // Request 476: the age chosen is kept within what the feats the character now has allow (fork_age_scale: a dragon-blooded
+        // kobold lives five or ten times as long); BlankTemplate could only clamp it before the feats were given.
+        if (Rules.ForkAging.Scale(w, c) is > 1 and var lived)
+        {
+            int age = Rules.ForkAging.Starting(w, n.Race, n.Level.Class, n.Age >= 0 ? n.Age : w.Resources.TwoDA("racialtypes").GetInt(n.Race, "AGE"), lived);
+            if (age != c.Age) { Rules.ForkAging.SetAge(w, c, age); c.Template.SetInt("Age", age); }
+        }
         c.CurrentHitPoints = c.MaxHitPoints;
         c.StartingPackage = StartingPackage(w, n);
         var t = c.Template;

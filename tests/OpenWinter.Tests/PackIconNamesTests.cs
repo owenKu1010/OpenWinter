@@ -80,4 +80,21 @@ public class PackIconNamesTests
         Assert.Equal("moon_7", PackIconNames.MoonFiles(-1, false, false, 22).Phase[0]);
         Assert.Equal("moon_1", PackIconNames.MoonFiles(9, false, false, 22).Phase[0]);
     }
+
+    [Fact]
+    public void TheCharacterScreensAgeRangeGrowsByTheBiggestPickedScale()
+    {
+        // request 476 (AgeScale lives with the other Godot-free gameplay logic)
+        var rows = new[] { new AgeScale.Row(new[] { 3841, 3842 }, 5), new AgeScale.Row(new[] { 3851 }, 10) };
+        Assert.Equal(1, AgeScale.Mult(rows, new[] { 12 }));
+        Assert.Equal(5, AgeScale.Mult(rows, new[] { 12, 3842 }));
+        Assert.Equal(10, AgeScale.Mult(rows, new[] { 3842, 3851 }));            // the biggest, not the product
+        Assert.Equal(1, AgeScale.Mult(null, new[] { 3851 }));                   // an older server sends no scales
+        var same = AgeScale.Apply((16, 70, new[] { 35, 53, 70 }), 1);
+        Assert.Equal((16, 70), (same.Min, same.Max));
+        Assert.Equal(new[] { 35, 53, 70 }, same.Stages);
+        var big = AgeScale.Apply((16, 70, new[] { 35, 53, 70 }), 10);
+        Assert.Equal((160, 700), (big.Min, big.Max));
+        Assert.Equal(new[] { 350, 530, 700 }, big.Stages);
+    }
 }
