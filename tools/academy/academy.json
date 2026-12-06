@@ -143,7 +143,8 @@
           "onUsed": "ow_ac_talk",
           "strings": {
             "DIALOG": "ow_ac_t_hall"
-          }
+          },
+          "model": 255
         },
         {
           "tag": "NPC_H_TRAINER",
@@ -158,7 +159,8 @@
           "onUsed": "ow_ac_talk",
           "strings": {
             "DIALOG": "ow_ac_trainer"
-          }
+          },
+          "model": 400
         },
         {
           "tag": "NPC_H_VAULT",
@@ -203,7 +205,8 @@
           "onUsed": "ow_ac_talk",
           "strings": {
             "DIALOG": "ow_ac_portal"
-          }
+          },
+          "model": 239
         },
         {
           "tag": "NPC_H_PLANE",
@@ -218,7 +221,8 @@
           "onUsed": "ow_ac_talk",
           "strings": {
             "DIALOG": "ow_ac_plane"
-          }
+          },
+          "model": 428
         },
         {
           "tag": "SH_H_DESK",
@@ -597,7 +601,8 @@
           },
           "ints": {
             "STATION": 0
-          }
+          },
+          "model": 255
         },
         {
           "tag": "BT_T_RULES",
@@ -635,7 +640,8 @@
           },
           "ints": {
             "STATION": 1
-          }
+          },
+          "model": 255
         },
         {
           "tag": "SG_T_GOAL",
@@ -668,7 +674,8 @@
           "ints": {
             "STATION": 3,
             "TOKEN": 9020
-          }
+          },
+          "model": 255
         },
         {
           "tag": "NPC_T_4",
@@ -691,7 +698,8 @@
           "ints": {
             "STATION": 4,
             "TOKEN": 9022
-          }
+          },
+          "model": 255
         },
         {
           "tag": "NPC_T_8",
@@ -709,7 +717,8 @@
           },
           "ints": {
             "STATION": 8
-          }
+          },
+          "model": 255
         },
         {
           "tag": "NPC_T_2",
@@ -729,7 +738,8 @@
           },
           "ints": {
             "STATION": 2
-          }
+          },
+          "model": 255
         },
         {
           "tag": "NPC_T_5",
@@ -749,7 +759,8 @@
           },
           "ints": {
             "STATION": 5
-          }
+          },
+          "model": 255
         },
         {
           "tag": "NPC_T_6",
@@ -769,7 +780,8 @@
           },
           "ints": {
             "STATION": 6
-          }
+          },
+          "model": 255
         },
         {
           "tag": "NPC_T_7",
@@ -792,7 +804,8 @@
           "ints": {
             "STATION": 7,
             "TOKEN": 9024
-          }
+          },
+          "model": 255
         }
       ],
       "creatures": [
@@ -914,7 +927,8 @@
           "onUsed": "ow_ac_talk",
           "strings": {
             "DIALOG": "ow_ac_dummy"
-          }
+          },
+          "model": 211
         }
       ],
       "creatures": [
@@ -1246,7 +1260,8 @@
           "onUsed": "ow_ac_talk",
           "strings": {
             "DIALOG": "ow_ac_spell"
-          }
+          },
+          "model": 245
         },
         {
           "tag": "SG_S_R8",
@@ -1312,7 +1327,7 @@
             37
           ],
           "facing": 0,
-          "name": "说明牌：施法成分",
+          "name": "讲解员：施法成分",
           "description": "材料、法器、材料包、圣徽，还有牧师的领域位。",
           "onUsed": "ow_ac_talk",
           "strings": {
@@ -1321,7 +1336,8 @@
             "POUCH_DESC": "装着各种不值钱的施法材料。PnP 规则下，有没标价材料的法术要带着它才能施放。",
             "SYMBOL_NAME": "圣徽",
             "SYMBOL_DESC": "神术施法者的法器。PnP 规则下，牧师、圣武士施放要神术法器的法术时要带着。"
-          }
+          },
+          "model": 232
         }
       ],
       "creatures": [
@@ -1803,7 +1819,8 @@
           "onUsed": "ow_ac_talk",
           "strings": {
             "DIALOG": "ow_ac_psi"
-          }
+          },
+          "model": 423
         },
         {
           "tag": "NPC_PS_NEW",
@@ -1814,12 +1831,13 @@
             18
           ],
           "facing": 200,
-          "name": "说明牌：灵能新项目",
+          "name": "讲解员：灵能新项目",
           "description": "学异能、心力回馈、主次灵域、灵能抗力。",
           "onUsed": "ow_ac_talk",
           "strings": {
             "DIALOG": "ow_ac_psinew"
-          }
+          },
+          "model": 424
         }
       ],
       "creatures": [
@@ -2124,7 +2142,8 @@
             "T9": "9：巨魔狂战士（原版 10 级）",
             "R10": "nw_balorboss",
             "T10": "10：巴洛魔首领（原版 13 级）"
-          }
+          },
+          "model": 213
         }
       ],
       "pvp": 2
@@ -2182,7 +2201,8 @@
           "onUsed": "ow_ac_talk",
           "strings": {
             "DIALOG": "ow_ac_dark"
-          }
+          },
+          "model": 212
         },
         {
           "tag": "SG_N_60",
@@ -2346,7 +2366,8 @@
           "onUsed": "ow_ac_talk",
           "strings": {
             "DIALOG": "ow_ac_study"
-          }
+          },
+          "model": 240
         },
         {
           "tag": "PL_R_CHEST",
@@ -2460,7 +2481,8 @@
           "onUsed": "ow_ac_talk",
           "strings": {
             "DIALOG": "ow_ac_move"
-          }
+          },
+          "model": 251
         },
         {
           "tag": "SG_M_10",
@@ -2533,12 +2555,13 @@
             10
           ],
           "facing": 160,
-          "name": "说明牌：动作模型",
+          "name": "讲解员：动作模型",
           "description": "飞行、游泳、攀爬、被擒抱的动作。",
           "onUsed": "ow_ac_talk",
           "strings": {
             "DIALOG": "ow_ac_motion"
-          }
+          },
+          "model": 250
         }
       ],
       "creatures": [
@@ -2614,7 +2637,8 @@
           "onUsed": "ow_ac_talk",
           "strings": {
             "DIALOG": "ow_ac_low"
-          }
+          },
+          "model": 210
         }
       ]
     },
@@ -2916,7 +2940,8 @@
           "onUsed": "ow_ac_talk",
           "strings": {
             "DIALOG": "ow_ac_terr"
-          }
+          },
+          "model": 214
         }
       ],
       "flags": 4
@@ -2967,12 +2992,13 @@
             12
           ],
           "facing": 270,
-          "name": "火位面：说明牌",
+          "name": "火位面：讲解员",
           "description": "看这个位面的特性，恢复，回庭院。",
           "onUsed": "ow_ac_talk",
           "strings": {
             "DIALOG": "ow_ac_pdesk"
-          }
+          },
+          "model": 429
         },
         {
           "tag": "PF_BACK",
@@ -3037,12 +3063,13 @@
             12
           ],
           "facing": 270,
-          "name": "水位面：说明牌",
+          "name": "水位面：讲解员",
           "description": "看这个位面的特性，恢复，回庭院。",
           "onUsed": "ow_ac_talk",
           "strings": {
             "DIALOG": "ow_ac_pdesk"
-          }
+          },
+          "model": 67
         },
         {
           "tag": "PW_BACK",
@@ -3107,12 +3134,13 @@
             12
           ],
           "facing": 270,
-          "name": "以太位面：说明牌",
+          "name": "以太位面：讲解员",
           "description": "看这个位面的特性，恢复，回庭院。",
           "onUsed": "ow_ac_talk",
           "strings": {
             "DIALOG": "ow_ac_pdesk"
-          }
+          },
+          "model": 246
         },
         {
           "tag": "PE_BACK",
@@ -3177,12 +3205,13 @@
             13
           ],
           "facing": 270,
-          "name": "说明牌：人物",
+          "name": "讲解员：人物",
           "description": "年龄、疲劳、状态栏。",
           "onUsed": "ow_ac_talk",
           "strings": {
             "DIALOG": "ow_ac_sys_a"
-          }
+          },
+          "model": 267
         },
         {
           "tag": "NPC_Y_DESKB",
@@ -3193,12 +3222,13 @@
             20
           ],
           "facing": 270,
-          "name": "说明牌：场地与关系",
+          "name": "讲解员：场地与关系",
           "description": "难行地块、可走边界、无空气室、阶级与支配。",
           "onUsed": "ow_ac_talk",
           "strings": {
             "DIALOG": "ow_ac_sys_b"
-          }
+          },
+          "model": 268
         },
         {
           "tag": "NPC_Y_HOME",
@@ -3209,14 +3239,15 @@
             23
           ],
           "facing": 270,
-          "name": "说明牌：家园",
+          "name": "讲解员：家园",
           "description": "每个角色一个自己的家：领、进、摆家具。",
           "onUsed": "ow_ac_talk",
           "strings": {
             "DIALOG": "ow_ac_home",
             "CHAIR_NAME": "家具：椅子",
             "CHAIR_DESC": "学院送的家具。在自己的家园里使用，就会把椅子摆在你站的地方；在家里对椅子用右键环可以转向、缩放或收回背包。"
-          }
+          },
+          "model": 233
         },
         {
           "tag": "NPC_Y_BAZAAR",
@@ -3227,12 +3258,13 @@
             20
           ],
           "facing": 270,
-          "name": "说明牌：奇珍集市",
+          "name": "讲解员：奇珍集市",
           "description": "集市在哪里打开、材料规则怎么切。",
           "onUsed": "ow_ac_talk",
           "strings": {
             "DIALOG": "ow_ac_bazaar"
-          }
+          },
+          "model": 234
         },
         {
           "tag": "NPC_Y_SONG",
@@ -3243,12 +3275,13 @@
             13
           ],
           "facing": 270,
-          "name": "说明牌：歌唱",
+          "name": "讲解员：歌唱",
           "description": "学院歌者唱激励勇气给你听，也可以自己试唱。",
           "onUsed": "ow_ac_talk",
           "strings": {
             "DIALOG": "ow_ac_song"
-          }
+          },
+          "model": 256
         },
         {
           "tag": "NPC_Y_INC",
@@ -3259,12 +3292,13 @@
             11
           ],
           "facing": 270,
-          "name": "说明牌：魂能",
+          "name": "讲解员：魂能",
           "description": "新版魂能怎么开、怎么用。",
           "onUsed": "ow_ac_talk",
           "strings": {
             "DIALOG": "ow_ac_incarnum"
-          }
+          },
+          "model": 269
         }
       ],
       "creatures": [
@@ -3349,12 +3383,13 @@
             12
           ],
           "facing": 270,
-          "name": "说明牌",
+          "name": "讲解员",
           "description": "没有空气：先憋气，之后每轮检定。",
           "onUsed": "ow_ac_talk",
           "strings": {
             "DIALOG": "ow_ac_vac"
-          }
+          },
+          "model": 270
         }
       ]
     },
@@ -3405,12 +3440,13 @@
             12
           ],
           "facing": 270,
-          "name": "巴托位面·寒冷层：说明牌",
-          "description": "这个位面的说明牌，可以看特性、回庭院。",
+          "name": "巴托位面·寒冷层：讲解员",
+          "description": "这个位面的讲解员，可以看特性、回庭院。",
           "onUsed": "ow_ac_talk",
           "strings": {
             "DIALOG": "ow_ac_pdesk"
-          }
+          },
+          "model": 392
         },
         {
           "tag": "PB_BACK",
@@ -3475,12 +3511,13 @@
             12
           ],
           "facing": 270,
-          "name": "边狱：说明牌",
-          "description": "这个位面的说明牌，可以看特性、回庭院。",
+          "name": "边狱：讲解员",
+          "description": "这个位面的讲解员，可以看特性、回庭院。",
           "onUsed": "ow_ac_talk",
           "strings": {
             "DIALOG": "ow_ac_pdesk"
-          }
+          },
+          "model": 154
         },
         {
           "tag": "PL_BACK",
@@ -3562,12 +3599,13 @@
             12
           ],
           "facing": 270,
-          "name": "喧闹界：说明牌",
-          "description": "这个位面的说明牌，可以看特性、回庭院。",
+          "name": "喧闹界：讲解员",
+          "description": "这个位面的讲解员，可以看特性、回庭院。",
           "onUsed": "ow_ac_talk",
           "strings": {
             "DIALOG": "ow_ac_pdesk"
-          }
+          },
+          "model": 220
         },
         {
           "tag": "PP_BACK",
@@ -3632,12 +3670,13 @@
             12
           ],
           "facing": 270,
-          "name": "哈迪斯：说明牌",
-          "description": "这个位面的说明牌，可以看特性、回庭院。",
+          "name": "哈迪斯：讲解员",
+          "description": "这个位面的讲解员，可以看特性、回庭院。",
           "onUsed": "ow_ac_talk",
           "strings": {
             "DIALOG": "ow_ac_pdesk"
-          }
+          },
+          "model": 231
         },
         {
           "tag": "PH_BACK",
@@ -3648,7 +3687,7 @@
           ],
           "facing": 0,
           "name": "回程位面门：庭院",
-          "description": "点一下回物质位面的庭院。回程门不要门钥。哈迪斯的束缚对位面门同样有效，被缠住时请用说明牌回去。",
+          "description": "点一下回物质位面的庭院。回程门不要门钥。哈迪斯的束缚对位面门同样有效，被缠住时请用讲解员回去。",
           "strings": {
             "OW_PLANE_PORTAL": "material",
             "OW_PLANE_PORTAL_TO": "WP_H_START"
@@ -3705,12 +3744,13 @@
             12
           ],
           "facing": 270,
-          "name": "外域·离尖塔 450 英里：说明牌",
-          "description": "这个位面的说明牌，可以看特性、回庭院。",
+          "name": "外域·离尖塔 450 英里：讲解员",
+          "description": "这个位面的讲解员，可以看特性、回庭院。",
           "onUsed": "ow_ac_talk",
           "strings": {
             "DIALOG": "ow_ac_pdesk"
-          }
+          },
+          "model": 257
         },
         {
           "tag": "PO_BACK",
@@ -3767,12 +3807,13 @@
             12
           ],
           "facing": 270,
-          "name": "位面门廊：说明牌",
+          "name": "位面门廊：讲解员",
           "description": "门、商人、门钥，和去各个位面的按钮。",
           "onUsed": "ow_ac_talk",
           "strings": {
             "DIALOG": "ow_ac_gdesk"
-          }
+          },
+          "model": 410
         },
         {
           "tag": "PG_FIRE",
@@ -3829,14 +3870,15 @@
             14
           ],
           "facing": 270,
-          "name": "说明牌：更多位面",
+          "name": "讲解员：更多位面",
           "description": "十八个位面一个按钮就到，到了身边有回程门。",
           "onUsed": "ow_ac_talk",
           "strings": {
             "DIALOG": "ow_ac_pmore",
             "BACK_NAME": "回程位面门：学院庭院",
             "BACK_DESC": "学院放的回程门：点一下回物质位面的学院庭院。"
-          }
+          },
+          "model": 271
         },
         {
           "tag": "PG_SIGIL",
@@ -3912,12 +3954,13 @@
             13
           ],
           "facing": 270,
-          "name": "说明牌：制作",
+          "name": "讲解员：制作",
           "description": "药水、卷轴、魔杖、附魔、法杖、秘银、构装。",
           "onUsed": "ow_ac_talk",
           "strings": {
             "DIALOG": "ow_ac_craft"
-          }
+          },
+          "model": 249
         }
       ],
       "creatures": [
@@ -3974,12 +4017,13 @@
             14
           ],
           "facing": 300,
-          "name": "说明牌：种族仪式",
+          "name": "讲解员：种族仪式",
           "description": "龙裔重生仪式、狗头人龙行仪式。",
           "onUsed": "ow_ac_talk",
           "strings": {
             "DIALOG": "ow_ac_rite"
-          }
+          },
+          "model": 301
         },
         {
           "tag": "NPC_RC_VAR",
@@ -3990,12 +4034,146 @@
             17
           ],
           "facing": 240,
-          "name": "说明牌：职业变体",
+          "name": "讲解员：职业变体",
           "description": "变体与替换等级。",
           "onUsed": "ow_ac_talk",
           "strings": {
             "DIALOG": "ow_ac_variant"
+          },
+          "model": 272
+        }
+      ],
+      "creatures": []
+    },
+    {
+      "resref": "ac_graft",
+      "tag": "AC_GRAFT",
+      "name": "移植工坊",
+      "tileset": "trm02",
+      "ground": 5,
+      "flags": 4,
+      "terrain": {
+        "T": "trees",
+        "G": "grass"
+      },
+      "map": [
+        "TGGGT",
+        "GGGGG",
+        "GGGGG",
+        "GGGGG",
+        "TGGGT"
+      ],
+      "waypoints": [
+        {
+          "tag": "WP_G_START",
+          "at": [
+            24,
+            6
+          ],
+          "facing": 90
+        }
+      ],
+      "placeables": [
+        {
+          "tag": "NPC_G_DESK",
+          "template": "plc_billboard1",
+          "appearance": 139,
+          "at": [
+            21,
+            13
+          ],
+          "facing": 270,
+          "model": 248,
+          "name": "讲解员：移植",
+          "description": "移植是什么、自己做、找移植师、邪恶移植师。",
+          "onUsed": "ow_ac_talk",
+          "strings": {
+            "DIALOG": "ow_ac_graft",
+            "WORD_GOOD": "善良",
+            "WORD_NEUTRAL": "中立"
           }
+        }
+      ],
+      "people": [
+        {
+          "template": "zh_gs_constr",
+          "at": [
+            28,
+            15
+          ],
+          "facing": 230
+        },
+        {
+          "template": "zh_gs_flesh",
+          "at": [
+            14,
+            22
+          ],
+          "facing": 300
+        },
+        {
+          "template": "zh_gs_illit",
+          "at": [
+            10,
+            27
+          ],
+          "facing": 330
+        },
+        {
+          "template": "zh_gs_abol",
+          "at": [
+            13,
+            32
+          ],
+          "facing": 0
+        },
+        {
+          "template": "zh_gs_yuan",
+          "at": [
+            18,
+            28
+          ],
+          "facing": 280
+        },
+        {
+          "template": "zh_gs_necro",
+          "at": [
+            19,
+            35
+          ],
+          "facing": 300
+        },
+        {
+          "template": "zh_gs_wyrm",
+          "at": [
+            31,
+            21
+          ],
+          "facing": 250
+        },
+        {
+          "template": "zh_gs_aerenal",
+          "at": [
+            36,
+            24
+          ],
+          "facing": 220
+        },
+        {
+          "template": "zh_gs_elem",
+          "at": [
+            32,
+            29
+          ],
+          "facing": 260
+        },
+        {
+          "template": "zh_gs_eldeen",
+          "at": [
+            37,
+            32
+          ],
+          "facing": 200
         }
       ],
       "creatures": []
@@ -4448,7 +4626,8 @@
             12,
             13,
             15,
-            16
+            16,
+            17
           ]
         }
       ],
@@ -4536,6 +4715,11 @@
           "text": "种族厅。",
           "script": "ow_ac_go_race",
           "entries": []
+        },
+        {
+          "text": "移植工坊。",
+          "entries": [],
+          "script": "ow_ac_go_graft"
         }
       ]
     },
@@ -5291,21 +5475,29 @@
             31,
             32,
             34,
-            37
+            37,
+            40
           ]
         },
         {
-          "text": "位面传送门在庭院东边。可以去火位面、水位面、以太位面三个小场地，每一个里面有说明牌：看这里的位面特性、治疗、休息、清除效果、回庭院。\nPnP 规则下位面特性才会起作用，经典规则只是换个地方。\n以太位面的说明牌还有「创世术试验材料」：经验升到 20 万，给 10 万金币；水晶球算在施法材料包里，不用另外准备。创世术已进游戏（9 环，经验 5000）：PnP 只能在以太位面施放、施法一周，经典哪里都能立刻完成。",
+          "text": "位面传送门在庭院东边。可以去火位面、水位面、以太位面三个小场地，每一个里面有讲解员：看这里的位面特性、治疗、休息、清除效果、回庭院。\nPnP 规则下位面特性才会起作用，经典规则只是换个地方。\n以太位面的讲解员还有「创世术试验材料」：经验升到 20 万，给 10 万金币；水晶球算在施法材料包里，不用另外准备。创世术已进游戏（9 环，经验 5000）：PnP 只能在以太位面施放、施法一周，经典哪里都能立刻完成。",
           "replies": [
             35,
             36
           ]
         },
         {
-          "text": "制作工坊（传送人那里去）：一块说明牌，给全部制作专长、经验、金币，给长剑试附魔、链甲衫试秘银，讲法杖、构装、权杖。旁边站着一尊石魔像当构装的样子。\n施法场的「施法成分」牌讲材料、法器、材料包、圣徽和牧师的领域位；灵能场、机动场也各多了一块新牌。\n种族厅（传送人那里去）：「种族仪式」牌讲龙裔重生仪式（可以领龙鳞、金币和仪式专长）和狗头人龙行仪式；「职业变体」牌讲变体与替换等级。",
+          "text": "制作工坊（传送人那里去）：一位讲解员，给全部制作专长、经验、金币，给长剑试附魔、链甲衫试秘银，讲法杖、构装、权杖。旁边站着一尊石魔像当构装的样子。\n施法场的「施法成分」牌讲材料、法器、材料包、圣徽和牧师的领域位；灵能场、机动场也各多了一块新牌。\n种族厅（传送人那里去）：「种族仪式」牌讲龙裔重生仪式（可以领龙鳞、金币和仪式专长）和狗头人龙行仪式；「职业变体」牌讲变体与替换等级。",
           "replies": [
             11,
             9
+          ]
+        },
+        {
+          "text": "移植工坊（传送人那里去）：十位移植师站成两群，左边四位邪恶的会拒绝善良角色；讲解员讲移植怎么算，给构装移植专长和金币，能打开自己的移植面板，也能把阵营改成善良再改回来。构装移植师卖的「强力手臂」最便宜，适合先试。",
+          "replies": [
+            38,
+            39
           ]
         }
       ],
@@ -5504,9 +5696,25 @@
           "entries": []
         },
         {
-          "text": "制作工坊、种族厅与新牌子。",
+          "text": "制作工坊、种族厅与新讲解员。",
           "entries": [
             10
+          ]
+        },
+        {
+          "text": "回上一页。",
+          "entries": [
+            8
+          ]
+        },
+        {
+          "text": "再见。",
+          "entries": []
+        },
+        {
+          "text": "移植工坊。",
+          "entries": [
+            11
           ]
         }
       ]
@@ -8163,6 +8371,168 @@
         },
         {
           "text": "不用了。",
+          "entries": []
+        }
+      ]
+    },
+    "ow_ac_graft": {
+      "starts": [
+        0
+      ],
+      "entries": [
+        {
+          "text": "移植工坊：把活的部件长进身体，装上就一直有效。两套规则都一样，由移植表决定。这里站着十位移植师，左边一群是邪恶的，右边一群不挑人；你也可以自己学会做。",
+          "replies": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8
+          ]
+        },
+        {
+          "text": "移植（《疯狂领主》《亡者之书》《魔鬼之书》《艾伯伦魔法》《龙之种族》）：每件移植体占身体的一个部位（头、皮肤、手臂、腿……），同一部位只能有一件。戴着移植体要让出一些生命值，这不是伤害，治不好，拆掉才还回来。\n龙类、不朽、元素、植物、构装五种每个身体最多 5 件，而且只能装其中一种。有的移植体只给某些种族；也有不合身体也能装、几天后自己脱落的种类。",
+          "replies": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8
+          ]
+        },
+        {
+          "text": "给了你「移植血肉（构装）」专长（构装不限种族）、经验和金币。\n自己做：先付市价一半的金币和经验（移植经验池先付），每 1000 金市价要做一天 8 小时；身体（你或同伴）要在旁边。中途被打断这一次就白做，但付过的不会丢；一般人一天只能坐下来做一次。选「打开我的移植面板」看能做什么。",
+          "replies": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8
+          ]
+        },
+        {
+          "text": "找移植师：对着移植师说话，选「我想做移植，或者拆除移植」，就会打开委托面板。\n价钱是市价（乘上店里的倍数），一次付清，不花你的经验和法术；移植师每 1000 金市价做 8 小时，你（或同伴）要在旁边。中途放弃，没做完的部分退钱。拆除按店里的拆除价，没写就免费。\n右前方的构装移植师卖的「强力手臂」只要 1000 金，最适合先试。",
+          "replies": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8
+          ]
+        },
+        {
+          "text": "灵吸怪、底栖魔鱼、蛇人、死灵四位移植师是邪恶的：善良阵营的角色去找他们，会被一口回绝。\n可以在这里把阵营改成善良去试，试完再改回中立。",
+          "replies": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8
+          ]
+        },
+        {
+          "text": "你的阵营现在是：<CUSTOM9122>。",
+          "replies": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8
+          ]
+        },
+        {
+          "text": "已经叫移植面板打开了。",
+          "replies": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8
+          ]
+        }
+      ],
+      "replies": [
+        {
+          "text": "移植是什么？",
+          "entries": [
+            1
+          ]
+        },
+        {
+          "text": "我自己来做（给我构装移植专长、经验和金币）。",
+          "entries": [
+            2
+          ],
+          "script": "ow_ac_gf_feat"
+        },
+        {
+          "text": "打开我的移植面板。",
+          "entries": [
+            6
+          ],
+          "script": "ow_ac_gf_panel"
+        },
+        {
+          "text": "找移植师代做怎么算？",
+          "entries": [
+            3
+          ]
+        },
+        {
+          "text": "邪恶的移植师为什么不理我？",
+          "entries": [
+            4
+          ]
+        },
+        {
+          "text": "把我的阵营改成善良。",
+          "entries": [
+            5
+          ],
+          "script": "ow_ac_gf_good"
+        },
+        {
+          "text": "把我的阵营改回中立。",
+          "entries": [
+            5
+          ],
+          "script": "ow_ac_gf_neut"
+        },
+        {
+          "text": "回庭院。",
+          "entries": [],
+          "script": "ow_ac_go_start"
+        },
+        {
+          "text": "够了。",
           "entries": []
         }
       ]
