@@ -131,6 +131,30 @@ public class ForkSpellCastingTests
         Assert.Equal(TurnEconomy.Swift, ForkSpellActions.Cost(w, c, Illusion));           // the feat's row first
     }
 
+    [Fact]
+    public void ARowCanAskForTheFeatsUsesAndALocal()
+    {
+        // request 471: Uses (the feat must have uses left; casting by the row spends them) and Local (must not be 0)
+        var w = Make();
+        var src = new MemorySource("fork spellaction 471");
+        src.Set(ResKey.Of(ForkSpellActions.Table, ResType.TwoDA), Encoding.UTF8.GetBytes(string.Join("\r\n", "2DA V2.0", "", "   Feat Spell School Cost Uses Local", $"0  5 {Fireball} **** Standard 1 OW_TEST_SCULPT", "")));
+        src.Set(ResKey.Of("feat", ResType.TwoDA), Encoding.UTF8.GetBytes(string.Join("\r\n", "2DA V2.0", "", "   LABEL USESPERDAY", "0 A ****", "1 B ****", "2 C ****", "3 D ****", "4 E ****", "5 Quick 2", "")));
+        w.Resources.AddFirst(src);
+        w.Resources.ClearCaches();
+        var c = new Creature();
+        c.Feats.Add(5);
+        Assert.Equal(TurnEconomy.None, ForkSpellActions.Cost(w, c, Fireball));           // the local is 0
+        c.Locals.Ints["OW_TEST_SCULPT"] = 1;
+        Assert.Equal(TurnEconomy.Standard, ForkSpellActions.Cost(w, c, Fireball));
+        ForkSpellActions.Spend(w, c, Fireball);
+        Assert.Equal(1, CreatureRules.RemainingFeatUses(w, c, 5));
+        ForkSpellActions.Spend(w, c, Fireball);
+        Assert.Equal(0, CreatureRules.RemainingFeatUses(w, c, 5));
+        Assert.Equal(TurnEconomy.None, ForkSpellActions.Cost(w, c, Fireball));           // no uses left: the row no longer counts
+        ForkSpellActions.Spend(w, c, Fireball);
+        Assert.Equal(0, CreatureRules.RemainingFeatUses(w, c, 5));
+    }
+
     [DataFact]
     public void TheReactionRegistryAnswersByMomentAndHonoursSurprise()
     {

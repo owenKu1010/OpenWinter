@@ -6429,3 +6429,32 @@ int OW_SendHome(object oCreature, int nFlags = 0)
     NWNXCall("NWNX_OpenWinter", "SendHome");
     return NWNXPopInt();
 }
+
+// Request 457: the picks a race leaves to the player (fork_race_choice.2da). OW_RacePick picks nFeat in sGroup for oCreature
+// (-1 finishes the group with what is picked): 1 done, 2 no such group or option, 3 already finished, 4 as many picked as allowed,
+// 5 classic rules (every option is given), 6 too few to finish. OW_RacePicked: what it picked there ("feat,feat"; "" nothing).
+// OW_RacePickFinished: TRUE once the group is finished. ApiLevel 105.
+int OW_RacePick(object oCreature, string sGroup, int nFeat)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushString(sGroup);
+    NWNXPushInt(nFeat);
+    NWNXCall("NWNX_OpenWinter", "RacePick");
+    return NWNXPopInt();
+}
+
+string OW_RacePicked(object oCreature, string sGroup)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushString(sGroup);
+    NWNXCall("NWNX_OpenWinter", "RacePicked");
+    return NWNXPopString();
+}
+
+int OW_RacePickFinished(object oCreature, string sGroup)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushString(sGroup);
+    NWNXCall("NWNX_OpenWinter", "RacePickFinished");
+    return NWNXPopInt();
+}

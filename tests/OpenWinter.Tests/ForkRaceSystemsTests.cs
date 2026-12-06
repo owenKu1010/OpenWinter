@@ -740,4 +740,43 @@ public class ForkRaceSystemsTests
         Assert.Equal(value * (50 + percent) / 100, w.Inventory.BuyPrice(store, stone, c));
         Assert.Equal(value * 50 / 100, buy);
     }
+
+    [DataFact]
+    public void ARacesPicksGiveTheChosenFeatsUnderTabletopAndAllUnderClassic()
+    {
+        // Request 457: a dromite picks one of four resistances; a feyri may finish with none for +2 level adjustment
+        var w = Make(classic: false,
+            ("fork_race_choice", "Race Group Feat Count Min NoneLA Name\r\n0 5 CHITIN 2000 1 **** **** Chitin\r\n1 5 CHITIN 2001 **** **** **** ****\r\n2 5;6 SLA 2010 2 0 2 ****\r\n3 5 SLA 2011 **** **** **** ****\r\n4 5 SLA 2012 **** **** **** ****\r\n"),
+            ("racialtypes", "Label ForkPnpLA\r\n0 A ****\r\n1 B ****\r\n2 C ****\r\n3 D ****\r\n4 E ****\r\n5 Dromite 1\r\n6 Other ****\r\n"));
+        var c = new Creature { Race = 5 };
+        var groups = ForkRaceChoice.Groups(w, c);
+        Assert.Equal(new[] { "CHITIN", "SLA" }, groups.Select(g => g.Id));
+        Assert.Equal(("Chitin", 1, 1), (groups[0].Name, groups[0].Count, groups[0].Min));
+        Assert.Equal(new[] { 2010, 2011, 2012 }, groups[1].Feats);
+        Assert.Empty(ForkRaceChoice.Feats(w, c));                                         // nothing until picked
+
+        Assert.Equal(ForkRaceChoice.Bad, ForkRaceChoice.Choose(w, c, "CHITIN", 2010));    // not an option of that group
+        Assert.Equal(ForkRaceChoice.TooFew, ForkRaceChoice.Choose(w, c, "chitin", -1));
+        Assert.Equal(ForkRaceChoice.Done, ForkRaceChoice.Choose(w, c, "chitin", 2001));
+        Assert.Equal(ForkRaceChoice.Finished, ForkRaceChoice.Choose(w, c, "CHITIN", 2000));   // one only, and final
+        Assert.Equal(new[] { 2001 }, ForkRaceChoice.Feats(w, c));
+        Assert.Contains(2001, CreatureRules.AllFeats(w, c));                              // counts as the creature's own
+
+        Assert.Equal(1, ForkLevelAdjustment.Of(w, c));
+        Assert.Equal(ForkRaceChoice.Done, ForkRaceChoice.Choose(w, c, "SLA", -1));         // finished with none
+        Assert.Equal(3, ForkLevelAdjustment.Of(w, c));                                    // +2
+        Assert.Equal("-", c.Locals.Strings["OW_RACEPICK_SLA"]);
+
+        var d = new Creature { Race = 6 };                                                // shares the SLA group's first row only
+        Assert.Equal(ForkRaceChoice.Done, ForkRaceChoice.Choose(w, d, "SLA", 2010));
+        Assert.Equal(ForkRaceChoice.Done, ForkRaceChoice.Choose(w, d, "SLA", -1));         // finished early with one
+        Assert.Equal(new[] { 2010 }, ForkRaceChoice.Feats(w, d));
+        Assert.Equal(0, ForkRaceChoice.ExtraLA(w, d));
+
+        w.Module.Locals.Ints[SkillSystem.ClassicRulesVariable] = 1;                       // classic: every option, no picking
+        var e = new Creature { Race = 5 };
+        Assert.Equal(new[] { 2000, 2001, 2010, 2011, 2012 }, ForkRaceChoice.Feats(w, e));
+        Assert.Equal(ForkRaceChoice.Classic, ForkRaceChoice.Choose(w, e, "CHITIN", 2000));
+        Assert.Equal(0, ForkRaceChoice.ExtraLA(w, c));
+    }
 }

@@ -986,6 +986,8 @@ public sealed partial class CastSpellAction : GameAction
             _stolen = Rules.ForkSpellthief.Take(world, thief, StolenId);
             if (_stolen != null) Rules.ForkSpellthief.AbilityUsed(world, thief, _stolen);
         }
+        // Request 471: a fork_spellaction row with Uses spends the feat's uses.
+        if (!Fake && !IsItem && FeatId < 0 && owner is Creature byRow) Rules.ForkSpellActions.Spend(world, byRow, Spell);
         if (!Fake && FeatId == NwRules.FeatTurnUndead && owner is Creature featUser)
             CreatureRules.AdjustFeatUses(world, featUser, FeatId, -1);
     }
