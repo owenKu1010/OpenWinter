@@ -264,6 +264,7 @@ public static class ConstructMaking
                 AssociateService.Add(w, maker, mate, AssociateService.Henchman);
         if (parts[0] == "shield") BindAmulet(w, maker, golem);
         if (parts[0] == "grisgol" && parts.Length > 3 && parts[3].Length > 0) { golem.Locals.Strings[GrisgolSpellsLocal] = parts[3]; golem.Locals.Touch(GrisgolSpellsLocal); }
+        ForkImprint.Take(w, golem, maker, parts[0] == "prismatic");     // the prismatic golem takes its maker's morality (request 440)
         golem.Locals.Ints[ForkCarryAssociates.Flag] = 1;     // request 454: it follows its maker to the next module
         if (AssociateService.Count(w, maker, AssociateService.Henchman) < SocietyService.Of(w).MaxHenchmen)
             AssociateService.Add(w, maker, golem, AssociateService.Henchman);

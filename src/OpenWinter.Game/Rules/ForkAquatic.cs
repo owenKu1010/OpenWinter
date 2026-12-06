@@ -123,6 +123,12 @@ public sealed class ForkAquatic : IWorldSystem
         int hp = c.CurrentHitPoints;
         bool hurt = _herdHp.TryGetValue(c.Id, out int was) && hp < was;
         _herdHp[c.Id] = hp;
+        // A herd member that is frightened (a fear spell, an effect of fear) is scared as much as one that is hurt (MM: "stampede when frightened"), and runs from whoever did it.
+        if (!hurt && c.Effects.FirstOrDefault(e => e.Type == CombatK.EffectFrightened) is { } scare && !(_running.TryGetValue(c.Id, out double scared) && _w.Time < scared))
+        {
+            Stampede(_w, c, _w.Get(scare.Creator));
+            return;
+        }
         if (hurt && !(_running.TryGetValue(c.Id, out double until) && _w.Time < until)) Stampede(_w, c, null);
     }
 
@@ -153,13 +159,29 @@ public sealed class ForkAquatic : IWorldSystem
             if (m != source && (w.Factions.IsEnemyOf(source, m) || w.Factions.IsEnemyOf(m, source))) continue;
             if (self._running.TryGetValue(m.Id, out double until) && w.Time < until) continue;
             int feet = m.Locals.Ints.GetValueOrDefault(StampedeFeetLocal) is > 0 and var f ? f : 60;
-            var to = new Vector3(m.Position.X + dir.X * feet * FeetToMetres, m.Position.Y + dir.Y * feet * FeetToMetres, m.Position.Z);
+            var to = Destination(area, m.Position, dir, feet * FeetToMetres);
             self._running[m.Id] = w.Time + StampedeSeconds;
             ActionQueues.Clear(w, m);
             m.Actions.Add(new MoveAction { Target = to, Run = true });
             ran++;
         }
         return ran;
+    }
+
+    /// <summary>
+    /// Where a running herd member heads: the point <paramref name="metres"/> away along <paramref name="dir"/>, set onto the ground the walkmesh has; when there is none there (a wall, a cliff, a lake)
+    /// the direction is turned a little each way (30, 60, 90 degrees) until there is, so the herd bends round what is in its way instead of running into it. The straight point when nowhere is walkable.
+    /// </summary>
+    static Vector3 Destination(Area area, Vector3 from, Vector2 dir, float metres)
+    {
+        foreach (float turn in new[] { 0f, 30f, -30f, 60f, -60f, 90f, -90f })
+        {
+            float a = turn * MathF.PI / 180f, cos = MathF.Cos(a), sin = MathF.Sin(a);
+            var d = new Vector2(dir.X * cos - dir.Y * sin, dir.X * sin + dir.Y * cos);
+            var p = new Vector3(from.X + d.X * metres, from.Y + d.Y * metres, from.Z);
+            if (area.Walkmesh.NearestWalkable(p, 2f) is { } ground && Vector2.Distance(new Vector2(ground.X, ground.Y), new Vector2(p.X, p.Y)) <= 2f) return ground;
+        }
+        return new Vector3(from.X + dir.X * metres, from.Y + dir.Y * metres, from.Z);
     }
 
     void StampedeTrample(Creature c, Area area)

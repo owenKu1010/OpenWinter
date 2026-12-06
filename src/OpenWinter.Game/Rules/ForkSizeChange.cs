@@ -22,28 +22,39 @@ public static class ForkSizeChange
 
     static bool Ours(Effect e) => e.Tag is LargerTag or SmallerTag;
 
-    /// <summary>The step the creature's effects ask for, leaving one of them out (the one being removed).</summary>
-    static int Wanted(Creature c, Effect? without = null)
+    /// <summary>The size categories and the drawn scale the creature's effects ask for, leaving one of them out (the one being removed). An effect that carries neither (older ones) is one step, drawn twice as large or half.</summary>
+    static (int Steps, float Scale) Wanted(Creature c, Effect? without = null)
     {
         foreach (var e in c.Effects)
-            if (e != without && Ours(e)) return e.Tag == LargerTag ? 1 : -1;
-        return 0;
+        {
+            if (e == without || !Ours(e)) continue;
+            int sign = e.Tag == LargerTag ? 1 : -1;
+            return (e.Ints[2] != 0 ? sign * e.Ints[2] : sign, e.Ints[3] > 0 ? e.Ints[3] / 1000f : MathF.Pow(ScaleStep, sign));
+        }
+        return (0, 1f);
     }
 
-    /// <summary>Changes the size by a step (+1, -1) for the seconds. 1 done; 2 can't be (polymorphed, no such size); 3 the opposite change was on and both ended.</summary>
-    public static int Change(World w, Creature c, int step, float seconds, uint creator = GameObject.InvalidId, int casterLevel = 0)
+    /// <summary>
+    /// Changes the size by steps (+1, -1; a rod of wonder's shrink takes four) for the seconds. The categories stop at the smallest and the largest, and the model is drawn
+    /// <paramref name="scale"/> times its size (0: twice as large a step up, half a step down, for as many steps as asked). 1 done; 2 can't be (polymorphed, no such size,
+    /// nothing to change); 3 the opposite change was on and both ended.
+    /// </summary>
+    public static int Change(World w, Creature c, int step, float seconds, uint creator = GameObject.InvalidId, int casterLevel = 0, float scale = 0f)
     {
-        if (step is not (1 or -1) || seconds <= 0 || c.PolymorphForm != null) return NotApplicable;
+        if (step == 0 || Math.Abs(step) > 8 || seconds <= 0 || c.PolymorphForm != null) return NotApplicable;
         CreatureRules.EnsureInit(w, c);
         Sync(w, c);
         var effects = w.System<EffectSystem>();
-        if (c.SizeShift == -step)
+        string opposite = step > 0 ? SmallerTag : LargerTag;
+        if (c.Effects.Any(e => e.Tag == opposite))
         {
             End(w, c);
             return Countered;
         }
         int own = c.Size - c.SizeShift;
-        if (own + step is < Smallest or > Largest) return NotApplicable;
+        int steps = Math.Clamp(own + step, Smallest, Largest) - own;                  // the categories stop at the ends
+        if (steps == 0 && scale <= 0f) return NotApplicable;
+        if (scale <= 0f) scale = MathF.Pow(ScaleStep, step);
         End(w, c);                                                       // the same way again: the new one replaces it
         var k = EffectConstants.Of(w);
         string tag = step > 0 ? LargerTag : SmallerTag;
@@ -54,10 +65,12 @@ public static class ForkSizeChange
                                 CasterLevel = Math.Max(0, casterLevel) };
             e.Ints[0] = ability;
             e.Ints[1] = 2;
+            e.Ints[2] = Math.Abs(steps);
+            e.Ints[3] = Math.Clamp((int)MathF.Round(scale * 1000f), 1, 1000000);
             effects.Apply(e, k.Temporary, c, seconds);
         }
         Sync(w, c);
-        return c.SizeShift == step ? Done : NotApplicable;               // an immunity kept both effects off
+        return c.Effects.Any(Ours) ? Done : NotApplicable;               // an immunity kept both effects off
     }
 
     /// <summary>Ends the change now.</summary>
@@ -78,12 +91,14 @@ public static class ForkSizeChange
     /// <summary>Makes the size what the effects on the creature say (also after a load, which brings the effects but the creature's own size).</summary>
     public static void Sync(World w, Creature c, Effect? without = null)
     {
-        int want = c.PolymorphForm != null ? 0 : Wanted(c, without);
-        if (want == c.SizeShift) return;
+        var (want, scale) = c.PolymorphForm != null ? (0, 1f) : Wanted(c, without);
+        float was = c.SizeVisual == 0f ? 1f : c.SizeVisual;
+        if (want == c.SizeShift && Math.Abs(scale - was) < 1e-4f) return;
         int by = want - c.SizeShift;
         c.Size += by;
         c.SizeShift = want;
-        CreatureRules.Scale(w, c, MathF.Pow(ScaleStep, by));
+        c.SizeVisual = scale == 1f ? 0f : scale;
+        if (Math.Abs(scale - was) > 1e-4f) CreatureRules.Scale(w, c, scale / was);
     }
 
     /// <summary>The die a weapon rolls a size step up or down (DMG tables 2-2 and 2-3).</summary>

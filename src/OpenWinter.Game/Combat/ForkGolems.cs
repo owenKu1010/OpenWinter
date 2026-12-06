@@ -54,6 +54,29 @@ public sealed class ForkGolems : IWorldSystem
 
     public static bool IsDisassembled(Creature c) => c.Locals.Ints.GetValueOrDefault(Disassembled) != 0;
 
+    public const string StuckLocal = "OW_STUCK_DC", StuckToLocal = "OW_STUCK_TO";
+
+    /// <summary>
+    /// A creature within reach pulls a weapon stuck to a golem (OW_STICKY) free: a Strength check against the difficulty it stuck with (<c>OW_STUCK_DC</c>, 20 for the web golem), tearing it off
+    /// with the slime; the weapon is let go where it lies. 1 freed, 0 the check failed, -1 nothing stuck there or too far. A golem that is gone lets go of it by itself (the request frees it at once).
+    /// </summary>
+    public static int Pull(World w, Creature c, Item item)
+    {
+        int dc = item.Locals.Ints.GetValueOrDefault(StuckLocal);
+        if (item.IsDestroyed || dc <= 0 || item.Area != c.Area || System.Numerics.Vector3.Distance(item.Position, c.Position) > 3f) return -1;
+        var golem = w.Get<Creature>((uint)item.Locals.Ints.GetValueOrDefault(StuckToLocal));
+        if (golem != null && !golem.IsDead && !golem.IsDestroyed)
+        {
+            int roll = w.System<CombatSystem>().Dice.Roll(20) + CreatureRules.AbilityModifier(w, c, NwRules.AbilityStr);
+            if (roll < dc) { ForkManeuvers.Tell(w, c, $"The weapon will not come free ({roll} against {dc})."); return 0; }
+        }
+        item.Locals.Ints.Remove(StuckLocal); item.Locals.Ints.Remove(StuckToLocal);
+        item.Locals.Touch(StuckLocal); item.Locals.Touch(StuckToLocal);
+        Inventory.ForkItemLock.Set(w, item, false);
+        ForkManeuvers.Tell(w, c, "The weapon comes free of the slime.");
+        return 1;
+    }
+
     /// <summary>A melee blow on the golem (<see cref="CombatSystem"/> calls it after the blow lands).</summary>
     public static void Defend(World w, AttackContext a, int dealt)
     {
@@ -71,6 +94,10 @@ public sealed class ForkGolems : IWorldSystem
             {
                 w.System<InventorySystem>().Detach(stuck);
                 w.AddToArea(stuck, golem.Area!, golem.Position, 0);
+                // MM3 web golem: the weapon is held fast to the body and has to be pulled free with a Strength check against the same difficulty (Pull); it can't be taken till then.
+                stuck.Locals.Ints[StuckLocal] = dc; stuck.Locals.Ints[StuckToLocal] = (int)golem.Id;
+                stuck.Locals.Touch(StuckLocal); stuck.Locals.Touch(StuckToLocal);
+                Inventory.ForkItemLock.Set(w, stuck, true);
                 ForkManeuvers.Tell(w, att, "Your weapon sticks to the golem and is torn from your hand.");
             }
             else if (bare) w.System<GrappleSystem>().Begin(golem, att, 20, 1);

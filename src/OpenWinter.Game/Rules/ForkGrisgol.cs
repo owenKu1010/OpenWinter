@@ -39,11 +39,35 @@ public static class ForkGrisgol
     public const string FxTable = "fork_immune_fx";
 
     /// <summary>
+    /// What a HEAL row's Dice column gives: "LEVEL" a point a level of the spell (the shadestell golem), "3d8" dice, "3d8+CL" dice and a point for each caster level,
+    /// "3d8+CL:15" the same up to 15 of them (the prismatic golem and prismatic spray: 3d8+1/CL, at most 3d8+15), a plain number, anything else (and FULL) all its hit points.
+    /// </summary>
+    public static int HealAmount(string text, IDice dice, int casterLevel, int spellLevel, int maxHitPoints)
+    {
+        text = text.Trim();
+        if (text.Equals("LEVEL", StringComparison.OrdinalIgnoreCase)) return spellLevel;
+        string[] plus = text.Split('+', 2);
+        var parts = plus[0].Split('d', 'D');
+        if (parts.Length == 2 && int.TryParse(parts[0], out int n) && int.TryParse(parts[1], out int sides))
+        {
+            int total = dice.Roll(n, sides);
+            if (plus.Length == 2 && plus[1].StartsWith("CL", StringComparison.OrdinalIgnoreCase))
+            {
+                int cap = plus[1].Length > 3 && plus[1][2] == ':' && int.TryParse(plus[1][3..], out int c) ? c : int.MaxValue;
+                total += Math.Min(Math.Max(0, casterLevel), cap);
+            }
+            else if (plus.Length == 2 && int.TryParse(plus[1], out int flat)) total += flat;
+            return total;
+        }
+        return int.TryParse(text, out int number) ? number : maxHitPoints;
+    }
+
+    /// <summary>
     /// Request 438 (MM3 Grisgol): a spell with a row in fork_immune_fx.2da (Spell, Kind, Dice, Type, Rounds, optional Local: a creature integer that must not be 0 for the row to count, and such a row beats the ones without it) does that to a creature with spell immunity
     /// (OW_SPELL_IMMUNE) instead of being shrugged off, whatever else it would do: Kind DAMAGE (Dice such as 2d6, Type a damage type name, no saving throw, "a touch
     /// attack with Erase hurts the golem 2d6") or INVISIBLE (Rounds: "Secret Page makes it invisible as the spell invisibility does"). True when it took the spell over.
     /// </summary>
-    public static bool SpellEffect(World w, Creature c, GameObject? caster, int spell)
+    public static bool SpellEffect(World w, Creature c, GameObject? caster, int spell, int casterLevel = 0)
     {
         var t = w.Resources.TwoDA(FxTable);
         // request 469/126: a row with Local (a creature integer, as in fork_charge) is only for creatures where it is not 0 and then beats the rows without one for the same spell,
@@ -74,12 +98,10 @@ public static class ForkGrisgol
             {
                 // Dice "FULL" (or empty): all its hit points back (Stone to Flesh's mud, the golem's vat); dice or a number: that much.
                 string text = t.Get(r, "Dice").Trim();
-                var parts = text.Split('d', 'D');
-                var dice = w.System<CombatSystem>().Dice;
-                int amount = text.Equals("LEVEL", StringComparison.OrdinalIgnoreCase) ? Math.Max(1, Spells.SpellTable.Innate(w, spell))   // a point a level of the spell (the shadestell golem)
-                    : parts.Length == 2 && int.TryParse(parts[0], out int n) && int.TryParse(parts[1], out int sides) ? dice.Roll(n, sides)
-                    : int.TryParse(text, out int flat) ? flat : c.MaxHitPoints;
+                int amount = HealAmount(text, w.System<CombatSystem>().Dice, casterLevel, Math.Max(1, Spells.SpellTable.Innate(w, spell)), c.MaxHitPoints);
                 HitPoints.Heal(w, c, amount);
+                // Column Ends (1): the spell is spent on it ("a prismatic wall or sphere heals them, then the effect ends"): the area the spell made goes.
+                if (t.GetInt(r, "Ends", 0) != 0 && caster is AreaOfEffect spent && !spent.IsDestroyed) w.After(0, () => { if (!spent.IsDestroyed) w.Destroy(spent); }, persist: false);
             }
             else if (kind.Equals("SLOW", StringComparison.OrdinalIgnoreCase))
             {

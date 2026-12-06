@@ -20,7 +20,7 @@ namespace OpenWinter.Game.Rules;
 /// OW_ROD_FIXED; it can't be picked up). The requests "rod-release" {item} (within 3 m: it falls to the ground and can be taken) and
 /// "rod-push" {item} (a DC 30 Strength check moves it 10 feet the pusher's way) and the notify "rod-fixed" {item, fixed, x, y, z} to
 /// those who see it, with the load it holds (<see cref="ImmovableLoad"/>, 8,000 pounds) and the push DC; it is pushed ten feet a round at most (item int OW_ROD_PUSHED).
-/// The engine has no weight on things standing or hanging on a rod: what the load is worth is for the client and the module's own areas (the notify's <c>load</c>).</item>
+/// The load is counted by <see cref="ForkRodLoad"/>: creatures standing on the rod (body by size and what they carry) and the item int OW_ROD_HANGS, pounds hung from it; over the load the rod drops (notify <c>overload</c> is the pounds).</item>
 /// <item>Security: once a week (seven days; item int OW_ROD_WEEK), used, it opens a paradise of its own (a new rural area, not a demiplane: it doesn't grow, no one else can
 /// come in, it is gone when it is left) and takes the holder and her party in the area within 30 feet, at most 199 others. They stay
 /// 200 days divided by how many went (game days), heal twice the natural rate (2 hit points a Hit Die a day) and are reached by nothing
@@ -156,13 +156,14 @@ public static partial class ForkRods
         rod.Locals.Ints[FixedLocal] = 1;
         rod.Locals.Touch(FixedLocal);
         ForkItemLock.Set(w, rod, true);
+        w.System<ForkRodLoad>().Watch(rod);
         Tell(w, rod);
         w.Output?.SendMessage(c, "The rod stays where you let it go.");
         return true;
     }
 
-    static void Tell(World w, Item rod) =>
-        w.Output?.Notify("rod-fixed", rod, new { item = rod.Id, @fixed = rod.Locals.Ints.GetValueOrDefault(FixedLocal) != 0, x = rod.Position.X, y = rod.Position.Y, z = rod.Position.Z, load = ImmovableLoad, pushDc = ImmovableDc });
+    static void Tell(World w, Item rod, int overload = 0) =>
+        w.Output?.Notify("rod-fixed", rod, new { item = rod.Id, @fixed = rod.Locals.Ints.GetValueOrDefault(FixedLocal) != 0, x = rod.Position.X, y = rod.Position.Y, z = rod.Position.Z, load = ImmovableLoad, pushDc = ImmovableDc, overload });
 
     static Item? FixedNear(World w, Creature c, uint id) =>
         w.Get<Item>(id) is { IsDestroyed: false } rod && rod.Locals.Ints.GetValueOrDefault(FixedLocal) != 0 && rod.Area == c.Area && Vector3.Distance(rod.Position, c.Position) <= 4f ? rod : null;
@@ -171,12 +172,18 @@ public static partial class ForkRods
     public static bool ReleaseFixed(World w, Creature c, uint id)
     {
         if (FixedNear(w, c, id) is not { } rod) return false;
+        Drop(w, rod, 0);
+        return true;
+    }
+
+    /// <summary>The rod lets go (released, or <paramref name="overload"/> pounds were more than it holds): it falls to the ground and can be taken. The notify says <c>overload</c> when that was why.</summary>
+    internal static void Drop(World w, Item rod, int overload)
+    {
         rod.Locals.Ints.Remove(FixedLocal); rod.Locals.Touch(FixedLocal);
         ForkItemLock.Set(w, rod, false);
         if (rod.Area?.Walkmesh.GroundHeight(rod.Position.X, rod.Position.Y, rod.Position.Z, 5f) is { } ground) rod.Position = rod.Position with { Z = ground };
         w.MarkChanged(rod);
-        Tell(w, rod);
-        return true;
+        Tell(w, rod, overload);
     }
 
     /// <summary>A creature pushes a fixed rod: a Strength check against DC 30 moves it 10 feet its way. 1 moved, 0 it didn't, -1 no rod in reach.</summary>

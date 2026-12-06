@@ -44,6 +44,8 @@ public sealed partial class Creature
     public int Size = 3;
     /// <summary>The step a passing size change (ForkSizeChange) has put Size off the creature's own; never saved.</summary>
     public int SizeShift;
+    /// <summary>How much larger the model is drawn than its own because of a passing size change (0: not at all, as 1); never saved.</summary>
+    public float SizeVisual;
     /// <summary>The size its weapons are held at: they change size with it, so its own.</summary>
     public int WieldSize => Size - SizeShift;
     public float ChallengeRating;

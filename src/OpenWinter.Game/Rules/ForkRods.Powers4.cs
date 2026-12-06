@@ -286,6 +286,47 @@ public static partial class ForkRods
         });
     }
 
+    public const string DyedLocal = "OW_ROD_DYED";
+    /// <summary>How long a thing turned to mist by the rod of wonder stays see-through, seconds.</summary>
+    public const float GhostSeconds = 60f;
+
+    /// <summary>The creature's skin and hair take a colour (a palette number) for the seconds, then go back to what they were; everyone who sees it is shown the change.</summary>
+    public static void Recolour(World w, Creature c, byte colour, float seconds)
+    {
+        if (c.Colors.Length < 2) return;
+        if (!c.Locals.Strings.ContainsKey(DyedLocal)) c.Locals.Strings[DyedLocal] = c.Colors[0] + "," + c.Colors[1];   // what to go back to (kept if dyed again meanwhile)
+        c.Locals.Touch(DyedLocal);
+        c.Colors[0] = colour; c.Colors[1] = colour;
+        Reshow(w, c);
+        w.After(seconds, () =>
+        {
+            if (c.IsDestroyed || !c.Locals.Strings.Remove(DyedLocal, out string? was)) return;
+            var parts = was.Split(',');
+            if (parts.Length == 2 && byte.TryParse(parts[0], out byte skin) && byte.TryParse(parts[1], out byte hair)) { c.Colors[0] = skin; c.Colors[1] = hair; }
+            Reshow(w, c);
+        });
+    }
+
+    static void Reshow(World w, Creature c)
+    {
+        w.MarkChanged(c);
+        if (w.Output is GameServer server && c.Area != null)
+            foreach (var viewer in c.Area.Objects.OfType<Creature>().Where(v => v.HasPlayer).ToList()) server.Reshow(viewer, c);
+    }
+
+    /// <summary>What a mind has on its surface: whom it means to strike, or how it feels about the one reading it (hostile, wary, easy, friendly), as one line.</summary>
+    public static string SurfaceThoughts(World w, Creature reader, Creature mind)
+    {
+        string name = mind.Name.Resolve(w.Resources.Talk);
+        if (mind.IsDead) return $"{name} thinks nothing: it is dead.";
+        if (CreatureRules.AbilityScore(w, mind, NwRules.AbilityInt) < 3) return $"{name} has no thoughts a mind could read: only hunger and fear.";
+        var goal = w.Get(w.System<CombatSystem>().AttemptedTarget(mind));
+        if (goal != null) return goal == reader ? $"{name} thinks only of striking you down." : $"{name} thinks of fighting {goal.Name.Resolve(w.Resources.Talk)}.";
+        int feeling = w.Factions.ReputationOf(mind, reader);
+        string how = feeling < 0 ? "no feeling" : feeling <= 10 ? "hatred" : feeling <= 89 ? "no great feeling" : "good will";
+        return $"{name} has {how} toward you and no plan beyond the moment.";
+    }
+
     /// <summary>The rod of wonder works the d% roll (at the user's own target, or in front of her). True when it did something (or told what).</summary>
     public static bool Wonder(World w, Creature user, Item rod, GameObject? target, int roll, bool delusion = false)
     {
@@ -314,10 +355,17 @@ public static partial class ForkRods
             case "Delude":
                 if (delusion) return true;
                 int believed = WonderRow(w, combat.Dice.Roll(100));
-                w.Output?.SendMessage(user, $"You believe the rod did something else: {(believed >= 0 ? t.Get(believed, "Kind") : "nothing")}.");   // not as the book: only the belief, for one round
+                w.Output?.SendMessage(user, $"You believe the rod did something else: {(believed >= 0 ? t.Get(believed, "Kind") : "nothing")}.");
+                // The false picture is the user's alone, for one round (ForkSeenAs): a size change she believes she saw is shown on the target; the rest is only told.
+                if (believed >= 0 && t.Get(believed, "Kind") == "Size" && t.Get(believed, "Arg") == "enlarge" && target is Creature seen && seen != user)
+                {
+                    ForkSeenAs.Set(w, user, seen, -1, "", ForkSeenAs.MaxScale, -1);
+                    w.After(6, () => { if (!seen.IsDestroyed && !user.IsDestroyed) ForkSeenAs.Set(w, user, seen, -1, "", 0, -1); }, persist: false);
+                }
                 return true;
             case "Thoughts":
-                w.Output?.SendMessage(user, target is Creature ? "You catch the surface of a mind's thoughts." : "The rod finds no mind to read.");   // not as the book: no text
+                // Detect thoughts as the book has it for the rod: the surface thoughts of the target (its fight and how it feels about the user; not the deep mind).
+                w.Output?.SendMessage(user, target is Creature mind ? SurfaceThoughts(w, user, mind) : "The rod finds no mind to read.");
                 return true;
             case "Rain":
             {
@@ -366,7 +414,7 @@ public static partial class ForkRods
                 var who = arg == "shrink" ? user : target as Creature;
                 if (who == null) return true;
                 if (arg != "shrink" && combat.SavingThrow(who, NwRules.SaveFort, dc, NwRules.SaveTypeAll, user) != 0) return true;   // a passed Fortitude save keeps it away
-                if (ForkSizeChange.Change(w, who, arg == "shrink" ? -1 : 1, 600f, user.Id, 10) != ForkSizeChange.Done) w.Output?.SendMessage(user, "The rod's magic finds no change to make in that size.");
+                if (ForkSizeChange.Change(w, who, arg == "shrink" ? -4 : 1, 600f, user.Id, 10, arg == "shrink" ? 1f / 12f : 0f) != ForkSizeChange.Done) w.Output?.SendMessage(user, "The rod's magic finds no change to make in that size.");
                 return true;
             }
             case "Gems":
@@ -389,6 +437,27 @@ public static partial class ForkRods
                 var petrified = stone.Effects.FirstOrDefault(e => e.Type == k["EFFECT_TYPE_PETRIFY"]);
                 if (petrified != null) w.System<EffectSystem>().Remove(stone, petrified);
                 else w.System<EffectSystem>().Apply(new Effect { Type = k["EFFECT_TYPE_PETRIFY"], SubType = k.Magical, Creator = user.Id, SpellId = -1 }, k.Permanent, stone, 0);
+                return true;
+            }
+            case "Nothing" when arg == "gaseous":
+            {
+                // The nearest small thing (an item on the ground or a placeable within 30 feet) turns ghostly and see-through for a minute (ten rounds): the notify obj-alpha {id, alpha, seconds}
+                // tells the clients (they draw it as they can: a client without the transparency interface shows no change), and it is told again at 1 when the time is up.
+                var thing = area.Objects.Where(o => o is Item { IsDestroyed: false } or Placeable { IsDestroyed: false } && o != rod && Vector3.Distance(o.Position, user.Position) <= 9.144f)
+                    .OrderBy(o => Vector3.Distance(o.Position, user.Position)).FirstOrDefault();
+                if (thing == null) { w.Output?.SendMessage(user, "A small thing nearby turns to mist, but there is nothing near."); return true; }
+                w.Output?.Notify("obj-alpha", thing, new { id = thing.Id, alpha = 0.25f, seconds = GhostSeconds });
+                w.Output?.SendMessage(user, "A small thing nearby turns to mist.");
+                w.After(GhostSeconds, () => { if (!thing.IsDestroyed) w.Output?.Notify("obj-alpha", thing, new { id = thing.Id, alpha = 1f, seconds = 0f }); }, persist: false);
+                return true;
+            }
+            case "Nothing" when arg == "colour":
+            {
+                // The target (the user when there is none) turns a bright new colour, skin and hair, for an hour (DMG: "the target's skin and hair change colour"); everyone sees it.
+                var dyed = target as Creature ?? user;
+                var pick = combat.Dice.Roll(176) - 1;
+                Recolour(w, dyed, (byte)pick, 3600f);
+                w.Output?.SendMessage(user, "A strange colour washes over " + (dyed == user ? "you" : dyed.Name.Resolve(w.Resources.Talk)) + ".");
                 return true;
             }
             default:   // Nothing: what the game has no picture for (grass, a ghostly object, leaves, a new colour) is only told
