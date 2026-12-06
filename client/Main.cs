@@ -612,6 +612,7 @@ public partial class Main : Node3D
         UI.ComponentLackNotice.Watch(_session, hud);
         UI.RodDetectNotice.Watch(_session, hud);   // request 397: what a detecting rod found
         Views.ObjAlpha.Watch(_session, hud);
+        UI.MundaneCraftWindow.Watch(_session);   // U line: ordinary items made with the Craft skill
         UI.TrapCraftWindow.Watch(_session);   // request 500: the trap crafting list   // J6: obj-alpha, an object turned translucent for a while
         UI.RulesInfo.Watch(_session);
         Character.LevelUpRequested = () => UI.Classic.Creation.ClassicCreation.OpenLevelUp(levelUp.Open);
