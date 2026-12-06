@@ -27,7 +27,15 @@ public static class ForkFallen
 
     /// <summary>Whether the class is fallen on the creature (tabletop rules; classic rules never know a fall).</summary>
     public static bool Is(World w, Creature c, int cls) =>
-        cls >= 0 && c.Locals.Ints.GetValueOrDefault(Prefix + cls) != 0 && ForkRaceGaps.Tabletop(w);
+        cls >= 0 && ForkRaceGaps.Tabletop(w) && (c.Locals.Ints.GetValueOrDefault(Prefix + cls) != 0 || LostItsDeity(w, c, cls));
+
+    /// <summary>
+    /// A class whose mantles come from a deity (the divine mind, <see cref="ForkMantles.ByDeity"/>) with no deity left to draw on is the book's
+    /// "ex-divine mind" (CPsi: one who goes against the deity's demands loses all the class's abilities and cannot advance until an atonement):
+    /// a creature that has levels in it and no deity counts as fallen, and is whole again the moment it is given one.
+    /// </summary>
+    static bool LostItsDeity(World w, Creature c, int cls) =>
+        c.Deity.Length == 0 && c.Classes.Any(k => k.Class == cls && k.Level > 0) && ForkMantles.ByDeity(w, cls);
 
     /// <summary>Whether any class of the creature is fallen.</summary>
     public static bool Any(World w, Creature c)

@@ -340,6 +340,8 @@ public static partial class CreatureRules
     {
         if ((uint)ability > 5) return 0;
         EnsureInit(w, c);
+        // Magic jar (request 98): the possessor's own Intelligence, Wisdom and Charisma, in the host's body.
+        if (ability >= NwRules.AbilityInt && Players.ForkPossession.JarredMind(w, c) is { } owner && owner != c) return AbilityScore(w, owner, ability, baseOnly, effects, helpless, items);
         int b = BaseAbility(w, c, ability);
         if (baseOnly) return b;
         // A helpless creature (held, stunned, asleep, entangled, petrified) has a Dexterity of 3.
@@ -464,6 +466,8 @@ public static partial class CreatureRules
     /// <summary>Base attack bonus from the class attack tables (pre-epic levels) plus +1 per two epic levels.</summary>
     public static int BaseAttackBonus(World w, Creature c)
     {
+        // Magic jar (PHB): the possessor keeps its own base attack bonus in the host's body.
+        if (Players.ForkPossession.JarredMind(w, c) is { } owner && owner != c) return BaseAttackBonus(w, owner);
         if (c.Overrides is { BaseAttackBonus: > 0 } o) return o.BaseAttackBonus;
         if (FamiliarStats.BondMaster(w, c) is { } master) return BaseAttackBonus(w, master);
         var (pre, epic) = LevelSplit(c);
@@ -517,6 +521,8 @@ public static partial class CreatureRules
     public static int BaseSave(World w, Creature c, int save)
     {
         if (save < 1 || save > 3) return 0;
+        // Magic jar (PHB): the possessor keeps its own base save bonuses in the host's body.
+        if (Players.ForkPossession.JarredMind(w, c) is { } owner && owner != c) return BaseSave(w, owner, save);
         var (pre, epic) = LevelSplit(c);
         int total = 0;
         foreach (var (cls, lvl) in pre)
@@ -667,10 +673,17 @@ public static partial class CreatureRules
         if (saveType != NwRules.SaveTypeAll) total += FeatSaveBonus(w, c, save, saveType);
         if (save == NwRules.SaveWill) total += Combat.KensaiRules.WarlordBonus(w, c);
         if (save == NwRules.SaveReflex) total += Combat.UltimateRangerRules.Grace(w, c);
+        if (save == NwRules.SaveReflex && saveType != NwRules.SaveTypeTrap && IsTerrainHazard(w, versus)) total += Combat.ForkRogueClassRules.TrapSave(w, c) + ForkClassCounts.TrapSense(w, c);   // 380 E28: trap sense also against lava, quicksand, avalanche
         var (inc, dec) = SaveAdjustments(w, c, save, saveType, versus);
         return total + Clamp(inc, dec, w.Limits.SavingThrowBonus, w.Limits.SavingThrowBonus) + ForkBonuses.ToSave(w, c, save)
             + FamiliarTables.MasterBonus(w, c, "sv", save);
     }
+
+    public const string TerrainHazardLocal = "OW_TERRAIN_HAZARD";
+
+    /// <summary>Request 380 E28: whether the source of a save is a natural hazard (lava, quicksand, an avalanche: the object's integer OW_TERRAIN_HAZARD is not 0), which a character with trap sense also resists. Tabletop rules only.</summary>
+    public static bool IsTerrainHazard(World w, GameObject? versus) =>
+        versus != null && versus.Locals.Ints.GetValueOrDefault(TerrainHazardLocal) != 0 && ForkRaceGaps.Tabletop(w);
 
     static readonly string[] StaticSaveFields = { "", "Fort", "Ref", "Will" };
 
@@ -917,7 +930,7 @@ public static partial class CreatureRules
         dodge += Combat.UltimateRangerRules.DodgeAgainst(w, c, versus);
         int monk = ClassLevel(c, NwRules.ClassMonk);
         if ((monk > 0 || Has(NwRules.FeatMonkAcBonus)) && p.Armour == 0 && p.Shield == 0)
-            dodge += Math.Max(0, AbilityModifier(w, c, NwRules.AbilityWis)) + monk / 5;
+            dodge += Math.Max(0, AbilityModifier(w, c, NwRules.AbilityWis)) + (Progression.ForkVariantEffects.MonkAcScaleLost(w, c) ? 0 : monk / 5);   // 453 (2b): a variant may give up the part that grows with levels
 
         p.Natural = natural + best[NwRules.AcNatural] + speedAc;
         if (c.Effects.Any(e => e.Tag == NoNaturalArmorTag)) p.Natural = speedAc;

@@ -93,13 +93,20 @@ public sealed class ForkOnAttackSystem : IWorldSystem
     /// A failure leaves one of 4 Hit Dice or fewer panicked (frightened) and a stronger one shaken (-2 on attacks, saves, skills and ability checks), for
     /// FearRounds (default 4d6) rounds; success or failure, that creature is safe from it for a day. The save is against fear, so fear immunity counts.
     /// </summary>
+    /// <summary>The save DC of Frightful Presence for a table row: 10 + half the levels of FearClass (a prestige class's levels past 10 count half: request 226, 传奇外推), else all its levels, + its Charisma modifier.</summary>
+    public int FrightDc(Creature c, int row)
+    {
+        var t = _world.Resources.TwoDA(Table);
+        int level = t.GetInt(row, "FearClass", -1) is >= 0 and var cls && Progression.ForkClassExtend.DCLevel(_world, c, cls) is > 0 and var own ? own : c.TotalLevel;
+        return 10 + level / 2 + CreatureRules.AbilityModifier(_world, c, NwRules.AbilityCha);
+    }
+
     void FrightfulPresence(Creature c, int row)
     {
         if (c.Area == null) return;
         var t = _world.Resources.TwoDA(Table);
         float reach = (t.GetInt(row, "FearFeet", 30) is > 0 and var feet ? feet : 30) * FeetToMetres;
-        int level = t.GetInt(row, "FearClass", -1) is >= 0 and var cls && CreatureRules.ClassLevel(c, cls) is > 0 and var own ? own : c.TotalLevel;
-        int dc = 10 + level / 2 + CreatureRules.AbilityModifier(_world, c, NwRules.AbilityCha);
+        int dc = FrightDc(c, row);
         var combat = _world.System<CombatSystem>();
         var near = new List<Creature>();
         c.Area.CreatureGrid.Near(c.Position, reach, near);

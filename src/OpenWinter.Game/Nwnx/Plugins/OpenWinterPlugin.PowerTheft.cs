@@ -79,6 +79,23 @@ public static partial class OpenWinterPlugin
         });
     }
 
+    /// <summary>MetaconcertMember (push creature, index; pops the nth member of the concert it is in, 0 its conductor, or OBJECT_INVALID). 接口 244 追加五.</summary>
+    [NwnxFunc("OpenWinter", "MetaconcertMember")]
+    static void MetaconcertMember(NwnxCall n)
+    {
+        int index = n.PopInt();
+        var m = n.PopObject<Creature>() is { } c ? ForkMetaconcert.MemberAt(n.World, c, index) : null;
+        n.PushObject(m?.Id ?? GameObject.InvalidId);
+    }
+
+    /// <summary>MetaconcertSpendXp (push creature, the experience cost; pops what was spent, split among the members of its concert, or -1 when one could not pay without losing a level, 0 when it is in no concert of two or more). 接口 244 追加五.</summary>
+    [NwnxFunc("OpenWinter", "MetaconcertSpendXp")]
+    static void MetaconcertSpendXp(NwnxCall n)
+    {
+        int xp = n.PopInt();
+        n.Push(n.PopObject<Creature>() is { } c ? ForkMetaconcert.SpendXp(n.World, c, xp) : 0);
+    }
+
     /// <summary>ParasiteAct (push creature; pops the power its personality parasite manifested now, -1 for none).</summary>
     [NwnxFunc("OpenWinter", "ParasiteAct")]
     static void ParasiteAct(NwnxCall n) =>

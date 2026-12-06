@@ -121,4 +121,19 @@ public class ForkMantleTests
         pc.Deity = "";
         Assert.False(ForkMantles.DeityAllows(w, pc, Psion, Secondary));
     }
+
+    [DataFact]
+    public void ADivineMindWithNoDeityIsAnExDivineMindAndWholeAgainWhenItHasOne()
+    {
+        var (f, w, pc) = Setup("0 1 100 100 28020\n1 1 200 200 28021\n", "**** 1"); using var _ = f;
+        Assert.False(ForkFallen.Is(w, pc, Psion));                                             // it follows kord
+        pc.Deity = "";
+        Assert.True(ForkFallen.Is(w, pc, Psion));                                              // no deity: it has lost the class's abilities
+        Assert.True(ForkFallen.Any(w, pc));
+        pc.Deity = "kord";
+        Assert.False(ForkFallen.Is(w, pc, Psion));                                             // atoned: whole again
+        pc.Deity = "";
+        w.Module.Locals.Ints[OpenWinter.Game.Skills.SkillSystem.ClassicRulesVariable] = 1;
+        Assert.False(ForkFallen.Is(w, pc, Psion));                                             // classic rules know no fall
+    }
 }
