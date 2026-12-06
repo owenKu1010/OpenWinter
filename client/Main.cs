@@ -460,6 +460,7 @@ public partial class Main : Node3D
         hud.AddChild(Hench);
         hud.OpenHench = () => { if (Hench.Visible) Hench.Visible = false; else Hench.Open(); };
         Hench.VisibilityChanged += () => { if (Hench.Visible) dialog.LeaveFor(); };
+        UI.RodFixed.Watch(_session);   // request 397: the immovable rod's Release and Push on the radial menu
         UI.CheatWindow.Party = UI.GraftWindow.Party;   // CCOH batch 4: cheat console and transform (request 459, FORK_API 73)
         hud.OpenCheat = () => UI.CheatWindow.Toggle(hud, _session);
         hud.AddChild(new PromptWindow { Session = _session });   // request 462: a script asks for a line or a creature

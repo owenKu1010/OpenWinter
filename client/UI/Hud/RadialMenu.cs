@@ -1215,6 +1215,13 @@ public partial class RadialMenu : Control
                 list[2] = Icon(new RadialEntry { Label = "Equip", Glyph = "weapon", Act = () => Session.Request("equip-ground", new { item = t.ObjectId }) }, "ir_equip_r");
             if (Fact("equipOffhand"))
                 list[6] = Icon(new RadialEntry { Label = "Equip Offhand", Glyph = "offhand", Act = () => Session.Request("equip-ground", new { item = t.ObjectId, offhand = true }) }, "ir_equip_l");
+            // An immovable rod set in the air (request 397, rod-fixed): it cannot be picked up, only let go of or pushed.
+            if (RodFixed.Is(t.ObjectId))
+            {
+                list[4] = new RadialEntry { Label = "Release", Glyph = "pickup", Detail = "Let it fall (within 4 m)", Act = () => Session.Request("rod-release", new { item = t.ObjectId }) };
+                list[5] = new RadialEntry { Label = "Stand on it", Glyph = "move", Detail = "It bears up to 8,000 pounds", Act = () => RodFixed.StandOn(Session, t.ObjectId) };
+                list[3] = new RadialEntry { Label = "Push", Glyph = "fist", Detail = "Strength check 30: it moves 10 feet the way you face", Act = () => Session.Request("rod-push", new { item = t.ObjectId }) };
+            }
         }
         if (!self && t.Kind == ObjectKind.Creature)
         {
