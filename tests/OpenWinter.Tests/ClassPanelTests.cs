@@ -671,4 +671,28 @@ public class ClassPanelTests
         pc.Locals.Strings[ForkTemplates.ListLocal] = "LycanNatWolf";                           // born to it: no check
         Assert.Equal("You change at will.", Row(ClassPanels.Lycanthrope(w, pc)!, "Control Shape").Value);
     }
+
+    [DataFact]
+    public void TheClassQuestsGroupReadsTheLedgerAndOffersTheWayIn()
+    {
+        const string table = "2DA V2.0\n\n    Quest    Class    Title    Desc    Progress    Steps    Done    Feat    NeedFeat\n0    testq    0    ****    ****    ****    2    ****    27520    ****\n";
+        OpenWinter.Aurora.Resources.ResMan.BuiltInTables["fork_questrow"] = _ => table;
+        try
+        {
+            using var f = new ModuleTransitionTests.Fixture();
+            var (session, _) = f.Join("Quester");
+            var w = f.Server.World; var pc = session.Creature!;
+            var g = ClassPanels.ClassQuests(w, pc)!;
+            Assert.Equal("Go to the trial", g.Rows.Last().Label);
+            Assert.Equal(27520, g.Rows.Last().Feat);                                    // the button is on offer before the quest is taken
+            Assert.True(ClassPanels.Offers(w, pc, 27520));
+            Assert.False(ClassPanels.Offers(w, pc, 27521));                             // a feat no button offers can't be asked for
+            var ledger = new Item { Tag = ClassPanels.QuestLedgerTag };
+            ledger.Locals.Ints["ZQ_testq"] = 2;
+            pc.Equipment[EquipSlot.Neck] = ledger;
+            g = ClassPanels.ClassQuests(w, pc)!;
+            Assert.DoesNotContain(g.Rows, r => r.Kind == PanelRowKind.Action);          // done: no way in
+        }
+        finally { OpenWinter.Aurora.Resources.ResMan.BuiltInTables.TryRemove("fork_questrow", out _); }
+    }
 }

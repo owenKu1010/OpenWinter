@@ -202,14 +202,17 @@ public static class AbilityRequests
             SetMode(w, pc, mode, !pc.ActionModes.Contains(mode));
             return;
         }
-        if (!IsActiveFeat(w, feat) || !CreatureRules.OwnsFeat(w, pc, feat)) return;
+        // A feat the character doesn't own but its class panel offers on a button now (the panel is worked out here, so a client can't ask
+        // for any other): a hidden entry feat such as the trial of a class quest. It is used without being owned or spending a use.
+        bool granted = IsActiveFeat(w, feat) && !CreatureRules.OwnsFeat(w, pc, feat) && Rules.ClassPanels.Offers(w, pc, feat);
+        if (!IsActiveFeat(w, feat) || !(granted || CreatureRules.OwnsFeat(w, pc, feat))) return;
         // 招式：必须在准配备里（十字军看本回合授予）、且本场遭遇没消耗过
         if (!Rules.PrcManeuvers.CanUse(w, pc, feat, out string maneuverWhy))
         {
             if (maneuverWhy.Length > 0) w.Output?.SendMessage(pc, maneuverWhy);
             return;
         }
-        if (!CreatureRules.HasFeat(w, pc, feat) && !ForkSpellthief.Running(w, pc, feat))
+        if (!granted && !CreatureRules.HasFeat(w, pc, feat) && !ForkSpellthief.Running(w, pc, feat))
         {
             w.Output?.SendMessage(pc, $"You have no uses of {FeatName(w, feat)} left.");
             return;
@@ -261,7 +264,7 @@ public static class AbilityRequests
         if (ForkSpellthief.Use(w, pc, feat, sub, target, location, nextRound: queueFeat)) { w.System<AbilitiesFeed>().Soon(pc); return; }
         var featAction = new Scripting.Functions.UseFeatAction
         {
-            Feat = feat, SubFeat = sub, Target = target, TargetLocation = location,
+            Feat = feat, SubFeat = sub, Target = target, TargetLocation = location, Granted = granted,
             // 这一下用的动作类型（标准/移动/迅捷/立即），由上面推导出来
             CostOverride = turnCost,
         };
