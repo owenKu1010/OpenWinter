@@ -43,22 +43,37 @@ public sealed partial class ForkFlight
     /// <summary>
     /// Holds a flier that has turned more than its maneuverability lets it to the sharpest turn it may make: the way it went this tick is turned
     /// back toward the way it was going, and the next tick the movement goes on from there, so it flies a curve. One that circles a goal it can't turn
-    /// into for a whole turn is let pivot. A creature that stands still (or hovers) may go any way; a dive is straight.
+    /// into for a whole turn is let pivot once; a dive is straight; a wall in the way leaves the movement as it was. Turning in place (the table's
+    /// "Turn in place"): perfect fliers turn freely, good ones up to 90 degrees and average ones up to 45 at the cost of 5 feet of the round's flight;
+    /// poor and clumsy fliers that don't hover can't at all and keep their heading while they stand. Good fliers may also fly backward (the table's
+    /// "Reverse") for 5 feet of the round's flight; perfect ones turn as they please anyway.
     /// </summary>
     void LimitTurn(Creature c, Flight f, float flat)
     {
         int man = Maneuver(_world, c);
-        if (Int(c, StateLocal) == Sinking || man == Perfect || _dives.ContainsKey(c.Id)) { f.HasHeading = false; return; }
+        if (Int(c, StateLocal) == Sinking || man == Perfect || _dives.ContainsKey(c.Id)) { f.HasHeading = false; f.Heading = default; return; }
+        bool hovers = CanHover(_world, c);
         if (flat < MinStep)
         {
-            if (++f.Still >= (CanHover(_world, c) ? 1 : StallTicks)) { f.HasHeading = false; f.Turned = 0; }
+            // Only a flier that may turn on the spot forgets the way it was going while it stands.
+            if (++f.Still >= (hovers ? 1 : StallTicks) && (hovers || man >= Average)) { f.HasHeading = false; f.Turned = 0; f.Reversing = false; }
             return;
         }
         f.Still = 0;
         var dir = new Vector2(c.Position.X - f.At.X, c.Position.Y - f.At.Y) / flat;
-        if (f.HasHeading)
+        if (!f.HasHeading && f.Heading != default) dir = Pivot(c, f, dir, flat, man);
+        else if (f.HasHeading)
         {
             float angle = MathF.Atan2(f.Heading.X * dir.Y - f.Heading.Y * dir.X, Vector2.Dot(f.Heading, dir)), allowed = TurnAllowed(man, flat);
+            if (man == Good && MathF.Abs(angle) > BackwardAngle)
+            {
+                // Flying backward: the facing stays, the cost is paid once.
+                if (!f.Reversing) f.Moved = Math.Max(0, f.Moved - ReverseCost);
+                f.Reversing = true;
+                f.Turned = 0;
+                return;
+            }
+            f.Reversing = false;
             if (MathF.Abs(angle) <= allowed) f.Turned = 0;
             else if (f.Turned >= MathF.Tau) f.Turned = 0;
             else
@@ -72,19 +87,61 @@ public sealed partial class ForkFlight
         f.HasHeading = true;
     }
 
+    const float BackwardAngle = 2.6f, ReverseCost = 5 * MetresPerFoot;
+
+    /// <summary>Moving off after standing still: a turn in place costs 5 feet of the round's flight, and good fliers make 90 degrees of it, average ones 45.</summary>
+    Vector2 Pivot(Creature c, Flight f, Vector2 dir, float flat, int man)
+    {
+        float angle = MathF.Atan2(f.Heading.X * dir.Y - f.Heading.Y * dir.X, Vector2.Dot(f.Heading, dir)), most = (man >= Good ? 90f : 45f) * MathF.PI / 180f;
+        if (MathF.Abs(angle) < 0.09f) return dir;
+        f.Moved = Math.Max(0, f.Moved - ReverseCost);
+        if (MathF.Abs(angle) <= most) return dir;
+        var held = Turn(f.Heading, MathF.Sign(angle) * most);
+        return Steer(c, f, held, flat, face: true) ? held : dir;
+    }
+
+    // ------------------------------------------------------------------ climbing and diving
+    /// <summary>The steepest a flier may climb (tangent of the angle; SRD Table: Maneuverability): any for good and perfect, 60 degrees for average, 45 for poor and clumsy.</summary>
+    public static float UpSlope(int maneuver) => maneuver >= Good ? float.PositiveInfinity : maneuver == Average ? MathF.Tan(MathF.PI / 3) : 1f;
+
+    /// <summary>The steepest it may dive: any, except for poor and clumsy fliers, 45 degrees.</summary>
+    public static float DownSlope(int maneuver) => maneuver <= Poor ? 1f : float.PositiveInfinity;
+
+    /// <summary>Level flight (feet) an average, poor or clumsy flier needs between a descent and a climb: 5, 10 or 20.</summary>
+    public static int LevelFeet(int maneuver) => maneuver switch { Average => 5, Poor => 10, Clumsy => 20, _ => 0 };
+
+    /// <summary>
+    /// Keeps the height the movement changed in this tick to the angle the flier may climb or dive at over the ground it covered, and makes it fly
+    /// level for a while between a descent and a climb. A launch (the first metre off the ground) and coming down on purpose are free; good and
+    /// perfect fliers are not held.
+    /// </summary>
+    void LimitClimb(Creature c, Flight f, float flat)
+    {
+        int man = Maneuver(_world, c);
+        if (man >= Good || Int(c, StateLocal) == Sinking || f.Falling) return;
+        float d = c.FlightAltitude - f.Altitude;
+        if (MathF.Abs(d) < 0.001f) { f.Need = Math.Max(0, f.Need - flat); return; }
+        if (d > 0)
+        {
+            if (f.Altitude < LaunchHeight) return;
+            // Held level: the ground it covers while it wants to climb counts toward the level flight it owes.
+            float allowed = f.Need <= 0 ? flat * UpSlope(man) : 0;
+            f.Need = Math.Max(0, f.Need - flat);
+            if (d > allowed) c.FlightAltitude = f.Altitude + allowed;
+            return;
+        }
+        f.Need = LevelFeet(man) * MetresPerFoot;
+        float steep = flat * DownSlope(man);
+        if (-d > steep) c.FlightAltitude = f.Altitude - steep;
+    }
+
+    const float LaunchHeight = 1f;
+
     /// <summary>Puts the creature <paramref name="length"/> metres from where it was at the last tick, the way of <paramref name="dir"/>; false where it can't go.</summary>
     bool Steer(Creature c, Flight f, Vector2 dir, float length, bool face)
     {
-        if (c.Area is not { } area) return false;
-        var ground = CreatureRules.GroundFor(_world, c);
-        var to = new Vector3(f.At.X + dir.X * length, f.At.Y + dir.Y * length, c.Position.Z);
-        if (ground.GroundHeight(to.X, to.Y, to.Z) is not { } h) return false;
-        to.Z = h;
-        if (ground.ClosedDoorBetween(f.At, to, CreatureRules.FlyStep) != 0 || ground.Trace(f.At, to, CreatureRules.FlyStep) < 0.999f) return false;
-        c.Position = to;
-        if (face) c.Facing = MathF.Atan2(dir.Y, dir.X) * 180f / MathF.PI;
-        area.CreatureGrid.Update(c);
-        _world.MarkChanged(c);
+        if (!ForkWind.Shift(_world, c, f.At, dir, length)) return false;
+        if (face) c.Facing = MathF.Atan2(dir.Y, dir.X);
         return true;
     }
 

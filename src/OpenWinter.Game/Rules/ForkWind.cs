@@ -16,8 +16,8 @@ namespace OpenWinter.Game.Rules;
 /// severe one (31 mph) stormy.</item>
 /// </list>
 /// The d20 SRD (Weather: Table: Wind Effects) gives a wind's force, the save against it and what it does to a creature of each size; a flier
-/// counts as one size smaller. The Swim skill's DC is 10 in calm water, 15 in rough and 20 in stormy (SRD, Skills: Swim). What a wind does to
-/// ground creatures, ranged attacks, flames and listening, and a tornado that sucks creatures in, are not kept.
+/// counts as one size smaller. The Swim skill's DC is 10 in calm water, 15 in rough and 20 in stormy (SRD, Skills: Swim). Ground creatures,
+/// and a tornado's funnel, are <see cref="ForkWindSystem"/>'s; ranged attacks take <see cref="RangedModifier"/>. Flames and listening are not kept.
 /// </summary>
 public static class ForkWind
 {
@@ -81,6 +81,34 @@ public static class ForkWind
         if (degrees == 0) degrees = 1 + (int)(area.Id * 137u % 360u);
         float rad = degrees * MathF.PI / 180f;
         return new Vector2(MathF.Cos(rad), MathF.Sin(rad));
+    }
+
+    /// <summary>
+    /// What the wind does to a ranged attack from where the attacker stands (SRD Table: Wind Effects, normal weapons): -2 in a strong wind, -4 in a
+    /// severe one, impossible from a windstorm on (a -20 here, so only a natural 20 hits).
+    /// </summary>
+    public static int RangedModifier(World w, Creature c)
+    {
+        if (c.Area is not { } area || !ForkRaceGaps.Tabletop(w)) return 0;
+        return Force(Speed(w, area, c.Position)) switch { Strong => -2, Severe => -4, >= Windstorm => -20, _ => 0 };
+    }
+
+    /// <summary>
+    /// Moves a creature <paramref name="length"/> metres from <paramref name="from"/> the way of <paramref name="dir"/> over the ground it walks (or flies)
+    /// on; false, and nothing moved, where there is no ground or a wall or a closed door is in the way.
+    /// </summary>
+    public static bool Shift(World w, Creature c, Vector3 from, Vector2 dir, float length)
+    {
+        if (c.Area is not { } area) return false;
+        var ground = CreatureRules.GroundFor(w, c);
+        var to = new Vector3(from.X + dir.X * length, from.Y + dir.Y * length, c.Position.Z);
+        if (ground.GroundHeight(to.X, to.Y, to.Z) is not { } h) return false;
+        to.Z = h;
+        if (ground.ClosedDoorBetween(from, to, CreatureRules.FlyStep) != 0 || ground.Trace(from, to, CreatureRules.FlyStep) < 0.999f) return false;
+        c.Position = to;
+        area.CreatureGrid.Update(c);
+        w.MarkChanged(c);
+        return true;
     }
 
     /// <summary>The water where a creature is: 1 calm, 2 rough, 3 stormy.</summary>

@@ -23,8 +23,8 @@ namespace OpenWinter.Game.Rules;
 /// takes off is still the script's or the AI's (OW_FLY_WANT).
 /// The rules are the d20 SRD's (Movement, Special Abilities: Fly; Environment: Falling), and for tiring wings and gliding the
 /// raptoran's and dragonborn's. A creature that doesn't have perfect maneuverability can't turn as it pleases but along the SRD's turning
-/// rates (ForkFlight.Air.cs); the roof of an interior or underground area (the ceiling table, request 58) keeps it low; wind blows it off
-/// course (ForkWind); a friend aloft may catch it as it falls. Climb angles and the level flight between a descent and a climb are not kept.
+/// rates and climb and dive angles (ForkFlight.Air.cs); the roof of an interior or underground area (the ceiling table, request 58) keeps it low; wind blows it off
+/// course (ForkWind); a friend aloft may catch it as it falls.
 /// </summary>
 public sealed partial class ForkFlight : IWorldSystem
 {
@@ -52,9 +52,10 @@ public sealed partial class ForkFlight : IWorldSystem
         public bool Falling;
         /// <summary>The way it was going on the ground (unit vector) and for how long it has stood still, in ticks; how far it has been held to its turn.</summary>
         public Vector2 Heading;
-        public bool HasHeading;
+        public bool HasHeading, Reversing;
         public int Still;
-        public float Turned;
+        /// <summary>Level flight (m) it still owes after a descent before it may climb.</summary>
+        public float Turned, Need;
         /// <summary>Metres the wind still blows it, and the way.</summary>
         public float Push;
         public Vector2 PushDir;
@@ -268,6 +269,7 @@ public sealed partial class ForkFlight : IWorldSystem
         if (flat > Jumped) flat = 0;       // a jump, not flight
         f.Moved += MathF.Sqrt(flat * flat + MathF.Pow(c.FlightAltitude - f.Altitude, 2));
         LimitTurn(c, f, flat);
+        LimitClimb(c, f, flat);
         f.At = c.Position;
         f.Altitude = c.FlightAltitude;
         if (f.Push > 0) Blow(c, f, dt);

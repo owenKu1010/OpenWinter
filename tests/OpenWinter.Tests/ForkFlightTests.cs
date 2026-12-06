@@ -472,7 +472,7 @@ public class ForkFlightTests
     [DataFact]
     public void AnAverageFlierMustCurveButAPerfectOneTurnsOnTheSpot()
     {
-        foreach (int man in new[] { ForkFlight.Average, ForkFlight.Perfect })
+        foreach (int man in new[] { ForkFlight.Average, ForkFlight.Good, ForkFlight.Perfect })
         {
             using var s = new Sky(man, speed: 40);
             s.Want();
@@ -480,7 +480,7 @@ public class ForkFlightTests
             for (int i = 0; i < 6; i++) { s.Pc.Position += new Vector3(0.4f, 0, 0); s.World.Step(0.25f); }
             float peak = s.Pc.Position.X;
             for (int i = 0; i < 4; i++) { s.Pc.Position += new Vector3(-0.4f, 0, 0); s.World.Step(0.25f); }
-            if (man == ForkFlight.Perfect) Assert.True(s.Pc.Position.X < peak - 1f, "a perfect flier turns round at once");
+            if (man != ForkFlight.Average) Assert.True(s.Pc.Position.X < peak - 1f, "a perfect flier turns round at once and a good one flies backward");
             else
             {
                 Assert.True(s.Pc.Position.X > peak, "an average flier goes on ahead round its turn");
@@ -646,5 +646,135 @@ public class ForkFlightTests
         // Caught or not (a Reflex save decides), a fall of 9 m is 3 dice at most and a catch leaves no more than nonlethal damage.
         int lost = before - HitPoints.Current(s.Pc);
         Assert.True(lost == 0 || lost == ForkFlight.FallDice(9f, false), $"lost {lost}");
+    }
+
+    // ------------------------------------------------------------------ angles, ground wind, ranged attacks, a tornado
+    [Theory]
+    [InlineData(ForkFlight.Perfect, 0, false, false)]
+    [InlineData(ForkFlight.Good, 0, false, false)]
+    [InlineData(ForkFlight.Average, 5, true, false)]
+    [InlineData(ForkFlight.Poor, 10, true, true)]
+    [InlineData(ForkFlight.Clumsy, 20, true, true)]
+    public void ClimbAndDiveAnglesAndLevelFlightFollowTheSrdTable(int man, int level, bool limitedUp, bool limitedDown)
+    {
+        Assert.Equal(level, ForkFlight.LevelFeet(man));
+        Assert.Equal(limitedUp, float.IsFinite(ForkFlight.UpSlope(man)));
+        Assert.Equal(limitedDown, float.IsFinite(ForkFlight.DownSlope(man)));
+    }
+
+    [Fact]
+    public void AnAverageFlierClimbsAtSixtyDegreesAndAPoorOneAtFortyFive()
+    {
+        Assert.Equal(MathF.Tan(MathF.PI / 3), ForkFlight.UpSlope(ForkFlight.Average), 3);
+        Assert.Equal(1f, ForkFlight.UpSlope(ForkFlight.Poor), 3);
+        Assert.Equal(1f, ForkFlight.DownSlope(ForkFlight.Clumsy), 3);
+    }
+
+    [DataFact]
+    public void APoorFlierClimbsOnlyAsFastAsItMovesForwardButAGoodOneDoesNot()
+    {
+        (float, float) Altitude(int man)
+        {
+            using var s = new Sky(man, speed: 40);
+            s.Want();
+            float x = s.Pc.Position.X;
+            s.Pass(4, moving: 0.4f);
+            return (s.Pc.FlightAltitude, Math.Abs(s.Pc.Position.X - x));
+        }
+        Assert.InRange(Altitude(ForkFlight.Good).Item1, 3.5f, 4.6f);
+        var (up, forward) = Altitude(ForkFlight.Poor);
+        Assert.InRange(up, 1f, 4.2f);
+        Assert.True(up <= 1.1f + 4 * 0.4f + forward + 0.5f, $"{up} up for {forward} forward");   // a metre of launch, then no more up than forward
+    }
+
+    [DataFact]
+    public void AWindOnTheGroundChecksKnocksDownOrRollsAway()
+    {
+        using var s = new Sky();
+        s.Pc.Size = 3;
+        s.Pc.Area!.Are.SetDWord("Flags", 0u);
+        s.World.Module.Locals.Ints[ForkWind.DirectionLocal] = 360;
+        var wind = s.World.System<ForkWindSystem>();
+        wind.Dice = new Ones();
+        wind.SaveOverride = (_, _) => true;                              // the system itself always keeps its feet; the test calls the wind by hand
+        bool Down() => s.Pc.Effects.Any(e => e.Type == CombatK.EffectKnockdown);
+        float x = s.Pc.Position.X;
+        s.World.Module.Locals.Ints[ForkWind.WindLocal] = 40;            // severe: a medium creature is only checked
+        wind.BlowAbout(s.Pc, saved: true);
+        s.Pass(2);
+        Assert.Equal(x, s.Pc.Position.X, 1);
+        wind.BlowAbout(s.Pc, saved: false);
+        s.Pass(2);
+        Assert.InRange(s.Pc.Position.X - x, 1.2f, 1.8f);                // back 5 feet
+        Assert.False(Down());
+        s.World.Module.Locals.Ints[ForkWind.WindLocal] = 60;            // a windstorm: knocked down
+        wind.BlowAbout(s.Pc, saved: false);
+        Assert.True(Down());
+        s.Pass(7);
+        Assert.False(Down());
+        x = s.Pc.Position.X;
+        s.World.Module.Locals.Ints[ForkWind.WindLocal] = 100;           // a hurricane: blown away
+        wind.BlowAbout(s.Pc, saved: false);
+        s.Pass(2);
+        Assert.True(Down());
+        Assert.InRange(s.Pc.Position.X - x, 2.5f, 3.3f);                // 1d4 x 10 feet, a one
+        Assert.Equal(1, Nonlethal.Of(s.Pc));
+    }
+
+    [DataFact]
+    public void WindSpoilsRangedAttacksFromAStrongWindOnAndNothingIndoors()
+    {
+        using var s = new Sky();
+        var area = s.Pc.Area!;
+        area.Are.SetDWord("Flags", 0u);
+        foreach (var (mph, modifier) in new[] { (5, 0), (25, -2), (40, -4), (60, -20), (100, -20) })
+        {
+            s.World.Module.Locals.Ints[ForkWind.WindLocal] = mph;
+            Assert.Equal(modifier, ForkWind.RangedModifier(s.World, s.Pc));
+        }
+        area.Are.SetDWord("Flags", 1u);
+        Assert.Equal(0, ForkWind.RangedModifier(s.World, s.Pc));
+    }
+
+    Creature Funnel(Sky s, float metres)
+    {
+        var funnel = s.World.Creatures.FromBlueprint("nw_hen_gal_01")!;
+        s.World.AddToArea(funnel, s.Pc.Area!, s.Pc.Position + new Vector3(metres, 0, 0), 0);
+        funnel.Tag = ForkWindSystem.TornadoTag;
+        return funnel;
+    }
+
+    [DataFact]
+    public void ATornadoSucksInThoseThatFailTheSaveAndSparesThoseThatDont()
+    {
+        using var s = new Sky();
+        var wind = s.World.System<ForkWindSystem>();
+        wind.Dice = new Ones();
+        Funnel(s, 20f);
+        wind.SaveOverride = (_, _) => true;
+        float x = s.Pc.Position.X;
+        s.Pass(2);
+        Assert.Equal(x, s.Pc.Position.X, 1);                            // it made the save
+        wind.SaveOverride = (c, dc) => c != s.Pc;
+        s.Pass(7);
+        Assert.True(s.Pc.Position.X - x > 2f, $"it was sucked toward the funnel: {s.Pc.Position.X - x}");
+    }
+
+    [DataFact]
+    public void ATornadoWhirlsAndThrowsOutWhatItTouches()
+    {
+        using var s = new Sky();
+        var wind = s.World.System<ForkWindSystem>();
+        wind.Dice = new Ones();
+        HitPoints.Heal(s.World, s.Pc, 100);
+        int before = HitPoints.Current(s.Pc);
+        Funnel(s, 2f);
+        s.Pass(1);
+        Assert.Equal(90, s.Get(CreatureRules.FlyLocal));                // whirled nine metres up
+        Assert.Equal(before - 6, HitPoints.Current(s.Pc));              // 6d6 a round, at one a die
+        s.Pass(8);
+        Assert.Equal(0, s.Get(CreatureRules.FlyLocal));
+        Assert.Equal(0f, s.Pc.FlightAltitude);
+        Assert.Equal(before - 6 - ForkFlight.FallDice(ForkWindSystem.WhirlHeight, false), HitPoints.Current(s.Pc));   // and falling from there
     }
 }
