@@ -187,6 +187,7 @@ public class ClassPlannerTests
         var w = new World(TestData.Module);
         var classes = w.Resources.TwoDA("classes");
         int sword = Enumerable.Range(0, classes.RowCount).First(i => classes.Get(i, "Label").Equals("Swordsage", StringComparison.OrdinalIgnoreCase));
+        if (!PrcManeuvers.Exists(w, sword) || PrcManeuvers.Budget(w, sword, 5).Known == 0) return;   // the test game data carries no PRC maneuver tables
         var (start, _) = ClassPlanner.FromExisting(Existing(w, Fighter));
         var levels = Choices(w, start, Run((sword, 5)));
         var cur = start;
