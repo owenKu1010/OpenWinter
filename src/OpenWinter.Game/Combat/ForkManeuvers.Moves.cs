@@ -67,7 +67,7 @@ public sealed partial class CombatSystem
         var ground = CreatureRules.GroundFor(_world, c);
         float step = CreatureRules.LedgeStep(_world, c, Movement.MaxStep);
         if (ground.ClosedDoorBetween(c.Position, t.Position, step) != 0 || ground.Trace(c.Position, t.Position, step) < 0.999f) return false;
-        int through = c.Locals.Ints.GetValueOrDefault(ForkProne.ChargeThroughLocal);
+        int through = ForkProne.ChargeThrough(_world, c);
         if ((through & 1) == 0 && ForkTerrain.Crosses(_world, c, t.Position)) return false;
         var near = new List<Creature>();
         float length = Vector3.Distance(c.Position, t.Position);

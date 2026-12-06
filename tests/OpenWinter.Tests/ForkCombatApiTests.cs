@@ -883,6 +883,27 @@ public class ForkCombatApiTests
     // ------------------------------------------------------------------ 91: prone, getting up, charging through
 
     [DataFact]
+    public void AFeatInTheProneTableDoesWhatTheLocalsDoOnlyWhileUnburdened()
+    {
+        using var s = new Scene();
+        Table(s, "fork_proneclass", "   Feat StandCost NoAoO NoPenalty ChargeThrough Unburdened\n0  44 5 1 **** **** 1\n1  45 **** **** 1 **** 1\n2  46 **** **** **** 3 ****\n");
+        s.W.Resources.ClearCaches();
+        var near = s.Foe(-1.2f, 0);
+        near.InCombat = true;
+        Assert.Equal(1, ForkProne.StandUp(s.W, s.Pc));                                    // no feat: an ordinary stand
+        TurnEconomy.NewRound(s.Pc);
+        Assert.Equal(0, ForkProne.ChargeThrough(s.W, s.Pc));
+        s.Pc.Feats.Add(44); s.Pc.Feats.Add(45); s.Pc.Feats.Add(46);
+        Assert.Equal(0, ForkProne.StandUp(s.W, s.Pc));                                    // Kip Up: free, no attack of opportunity
+        Assert.False(TurnEconomy.Used(s.Pc, TurnEconomy.Move));
+        Assert.True(ForkProne.NoPenalty(s.W, s.Pc));
+        Assert.Equal(3, ForkProne.ChargeThrough(s.W, s.Pc));                              // no Unburdened condition on that row
+        s.Pc.LoadStage = 1;                                                               // a medium load: the Unburdened rows stop
+        Assert.False(ForkProne.NoPenalty(s.W, s.Pc));
+        Assert.Equal(3, ForkProne.ChargeThrough(s.W, s.Pc));
+    }
+
+    [DataFact]
     public void StandingUpIsAMoveActionThatProvokesUnlessTheCreatureSaysOtherwise()
     {
         using var s = new Scene();
