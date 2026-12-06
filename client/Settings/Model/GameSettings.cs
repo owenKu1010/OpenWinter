@@ -482,6 +482,8 @@ public sealed class GameplaySettings
     public bool PnpExpertise { get; set; }
     /// <summary>DND3R 重击范围扩大不叠加（锐锋/冲击武器/精通重击只算一次，武器大师的 Ki Critical 仍叠加）。</summary>
     public bool PnpCritNoStack { get; set; }
+    /// <summary>Haste does not speed up casting (one spell a round, as in 3.5), under either rule set. Off: as the rules in force say.</summary>
+    public bool HasteNoDoubleCast { get; set; }
     /// <summary>Tabletop rules: neutral clerics convert prepared spells into inflict spells instead of cures (the host's).</summary>
     public bool NeutralClericsInflict { get; set; }
     /// <summary>The parts of the tabletop rules left out (the host's): a bit for each PnpRule.</summary>

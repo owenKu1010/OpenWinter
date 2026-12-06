@@ -85,6 +85,7 @@ public static partial class OpenWinterPlugin
         ["PowerAttack"] = _ => RulesToggles.PnpPowerAttack,
         ["Expertise"] = _ => RulesToggles.PnpExpertise,
         ["CritNoStack"] = _ => RulesToggles.PnpCritNoStack,
+        ["HasteNoDoubleCast"] = _ => RulesToggles.HasteNoDoubleCast,
         ["Familiars"] = w => FamiliarTables.ForNew(w),
         ["Aging"] = w => w.Pnp(PnpRule.Aging),
         ["LooseManeuverRecovery"] = _ => RulesToggles.LooseManeuverRecovery,

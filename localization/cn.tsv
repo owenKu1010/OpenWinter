@@ -5010,7 +5010,7 @@ Languages (PnP only)	语言系统（只在PnP规则下）
 Characters learn languages: speech in a language you don't know can't be understood. Under classic rules everybody understands everything.	角色要学语言：用你不会的语言说的话，你看不懂。经典规则下所有人都听得懂一切。
 Only dwarves, elves, gnomes, halflings, half-elves, half-orcs and humans are sure to know Common. With the current data pack other races don't get it by themselves, and townsfolk may show up as dots.	只有矮人、精灵、侏儒、半身人、半精灵、半兽人和人类一定会通用语。用目前的资料包，其他种族不会自动学会，NPC的台词可能显示成点号。
 What to do: choose Common on the language page of character creation, or in the "Learn a Language" window that comes up in the game. It takes a free pick from an Intelligence bonus, or skill points.	解决办法：建角时在语言页选“通用语”，或在游戏里弹出的“学习语言”窗口中选。需要智力加值给的免费名额，或花技能点。
-To play without languages: Options, Gameplay, D&D 3.5 rule set, PnP sub-rules, Languages.	不想用语言系统：选项 → 游戏玩法 → D&D 3.5 规则集 → PnP 子规则 → 语言，把它关掉。
+To play without languages: Options, Gameplay, Rules, Languages.	不想用语言系统：选项 → 游戏玩法 → 规则 → 语言，把它关掉。
 Scroll down for more ▼	往下滚动看更多 ▼
 New psionics	新灵能系统
 Power points, powers and psionic classes by the Expanded Psionics Handbook. Off: PRC8's psionics.	灵能点、异能与灵能职业按《扩展灵能手册》。关闭：用 PRC8 的灵能。
@@ -5251,7 +5251,7 @@ Languages: off	语言系统：关
 [-] Other languages ({0})	[-] 其他语言（{0}）
 [+] Other languages ({0})	[+] 其他语言（{0}）
 The language system is off: there is nothing to choose here.	语言系统已关闭：这一步没有要选的。
-The language system is part of the PnP rules.\n\nOn: a new character speaks its race's languages and chooses one more for each point of Intelligence bonus; later levels can buy more with skill points; some prestige classes ask for languages; what is said in a language nobody in your party knows can't be understood.\n\nOff: no languages are learnt, no class asks for them, and everything said is understood.\n\nThis is the same switch as Options, Gameplay, D&D 3.5 rule set, PnP sub-rules, Languages: changing either one changes both. In multiplayer the host's setting decides.	语言系统是 PnP 规则的一部分。\n\n开启：新角色会说种族自带的语言，每点智力调整值可以多选一种；之后升级可以用技能点再学；部分进阶职业要求语言；队伍里没人会的语言，听了也不懂。\n\n关闭：不学语言，职业不要求语言，所有话都听得懂。\n\n这和「选项 → 游戏玩法 → D&D 3.5 规则集 → PnP 子规则 → 语言」是同一个开关：改任何一边，两边一起变。多人游戏以房主的设定为准。
+The language system is part of the PnP rules.\n\nOn: a new character speaks its race's languages and chooses one more for each point of Intelligence bonus; later levels can buy more with skill points; some prestige classes ask for languages; what is said in a language nobody in your party knows can't be understood.\n\nOff: no languages are learnt, no class asks for them, and everything said is understood.\n\nThis is the same switch as Options, Gameplay, Rules, Languages: changing either one changes both. In multiplayer the host's setting decides.	语言系统是 PnP 规则的一部分。\n\n开启：新角色会说种族自带的语言，每点智力调整值可以多选一种；之后升级可以用技能点再学；部分进阶职业要求语言；队伍里没人会的语言，听了也不懂。\n\n关闭：不学语言，职业不要求语言，所有话都听得懂。\n\n这和「选项 → 游戏玩法 → 规则 → 语言」是同一个开关：改任何一边，两边一起变。多人游戏以房主的设定为准。
 You begin a long casting: {0} hour(s). Doing anything else loses the spell.	开始长时间施法：{0} 小时。期间做别的事，该法术就会失去。
 You begin a long casting: {0} minute(s). Doing anything else loses the spell.	开始长时间施法：{0} 分钟。期间做别的事，该法术就会失去。
 You begin a long casting: {0} seconds. Doing anything else loses the spell.	开始长时间施法：{0} 秒。期间做别的事，该法术就会失去。
@@ -8889,3 +8889,7 @@ the new templates	新版模板
 PRC8's templates	旧版模板
  Press to switch.	（点卡片切换）
 In multiplayer the host's settings decide. The options' Replaced systems page has the same switch.	多人游戏以主机的设置为准。选项里「替换系统」页也有同一个开关。
+On: the ability score rule also offers rolling (4d6, drop the lowest), six rolls placed as you like, racial bonuses on top. Off by default. In multiplayer the host's setting decides.	打开后，属性生成规则会多出掷骰（4d6 去最低）：掷六组数自由分配，种族加值另算。默认关。多人游戏以主机设置为准。
+Every rule in one place: the parts of the tabletop (PnP) rules, which can each be left out by itself (then played as in the classic game), the D&D 3.5 behaviours and the convenience switches, each under its heading. Finer rules (◆) apply under either rule set.	所有规则集中在这一页：PnP（桌面）规则的各个部分（可以逐项关掉，关掉的部分照经典玩法）、D&D 3.5 的各项改动和便利性开关，都按分类放在各自的标题下。细项规则（◆）两种规则集下都有效。
+Haste does not speed up casting	加速术不加快施法
+On: a hasted caster casts at the usual pace, one spell a round, under either rule set; Haste still gives the extra attack, speed and bonuses. Under the tabletop rules the sub-rule "Quickened and spontaneous metamagic" already does this. Off: as the rules in force say (the original game lets a hasted caster cast twice a round).	开：不管用哪套规则，被加速的施法者都照平常的速度施法，一轮一个法术；加速术仍给额外一次攻击、移动速度和各种加值。照桌面规则时，子规则「瞬发与自发超魔」本来就是这样。关：照当前规则（原版游戏里被加速的施法者一轮能施法两次）。

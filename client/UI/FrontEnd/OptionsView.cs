@@ -541,52 +541,128 @@ public partial class OptionsView : VBoxContainer
         Rebuild();
     }
 
-    /// <summary>DND3R 规则集：按 D&amp;D 3.5 重做的几项行为，各自独立开关。</summary>
-    void BuildDnd3r()
+    /// <summary>
+    /// A setting that is not a tabletop sub-rule or a finer rule but belongs among them on the rules page (the former
+    /// "D&amp;D 3.5 rule set" and "Convenience" pages, W018): under its heading, searchable, and counted as changed when it
+    /// is not what a fresh install has.
+    /// </summary>
+    sealed record Extra(string Heading, string Title, string Text, Func<bool> Changed, Action Build, Game.PnpRule? After = null);
+
+    List<Extra> RuleExtras()
     {
         var i = _work.Interface;
         var g = _work.Gameplay;
-        if (Mods.MayRoll(_work))
-            Choice(UiLanguage.T("Ability score rule"), UiLanguage.T("Classic NWN is 30-point buy; 28 and 32 points are the buy levels tabletop groups use; rolling is 3.5's 4d6 drop the lowest, six rolls placed as you like, racial bonuses on top."),
-                new List<(int, string)> { (0, UiLanguage.T("NWN classic (30-point buy)")), (1, UiLanguage.T("Roll (4d6, drop the lowest)")), (2, UiLanguage.T("28-point buy")), (3, UiLanguage.T("32-point buy")) },
-                g.PnpCharGenRule, v => g.PnpCharGenRule = v);
-        else
-            Choice(UiLanguage.T("Ability score rule"), UiLanguage.T("Classic NWN is 30-point buy; 28 and 32 points are the buy levels tabletop groups use. Rolling (4d6, drop the lowest) is offered once it is turned on among the convenience rules."),
-                new List<(int, string)> { (0, UiLanguage.T("NWN classic (30-point buy)")), (2, UiLanguage.T("28-point buy")), (3, UiLanguage.T("32-point buy")) },
-                g.PnpCharGenRule == 1 ? 0 : g.PnpCharGenRule, v => g.PnpCharGenRule = v);
-        Choice(UiLanguage.T("Turn action rules"), UiLanguage.T("NWN classic: you may interrupt attacks to cast at will; the bar only advises. PnP (experimental): D&D 3.5 limits apply: one standard, swift and immediate action per round, and no standard action after starting a full attack."),
-            new List<(int, string)> { (0, UiLanguage.T("NWN classic (advise only)")), (1, UiLanguage.T("PnP (experimental)")) }, i.TurnRules, v => i.TurnRules = v);
-        Toggle(UiLanguage.T("Loose warblade recovery"), UiLanguage.T("On: a swift action is enough to recover maneuvers (no melee attack needed first this round). Off follows PnP: you must have attacked this round to use the swift action, otherwise it costs a standard action."), i.LooseManeuverRecovery, v => i.LooseManeuverRecovery = v);
-        Toggle(UiLanguage.T("Armour and shield bonus fix"), UiLanguage.T("Base AC and the enchantment count as one armour (shield) bonus, and only the highest of a type counts. For example +1 full plate = armour bonus 9, and Mage Armour (+4) no longer stacks on top. Classic rules ignore it."),
-            g.PnpArmorBonus, v => g.PnpArmorBonus = v);
-        Toggle(UiLanguage.T("Item bonuses do not stack"), UiLanguage.T("3.5: ability, saving throw and skill bonuses on items only count the highest item for each score. For example a +6 Dexterity belt and +6 Dexterity bracers give +6, not +12; two +3 resistance cloaks give +3. Spells are unchanged. Off follows the original: they add up to the cap."),
-            g.PnpItemNoStack, v => g.PnpItemNoStack = v);
-        Toggle(UiLanguage.T("Critical threat ranges do not stack"), UiLanguage.T("3.5: Keen Edge, impact weapons (the blunt Keen Edge) and Improved Critical all \"double the range\" and count once; a weapon master's Ki Critical (+2 range) is a bonus and still stacks with them. Off follows the original."),
-            g.PnpCritNoStack, v => g.PnpCritNoStack = v);
-        Toggle(UiLanguage.T("Neutral clerics convert to inflict spells"), UiLanguage.T("PnP rules: good clerics give up prepared spells for cures and evil ones for inflict spells; a neutral cleric does one or the other. On: inflict. Off: cures. Classic rules ignore it. In multiplayer the host's setting decides."),
-            g.NeutralClericsInflict, v => g.NeutralClericsInflict = v);
-        Toggle(UiLanguage.T("Expertise (chosen steps)"), UiLanguage.T("3.5 rule: each -1 to hit buys +1 AC, up to 5. Off uses the original's fixed -5/+5 (Improved: -10/+10)."),
-            g.PnpExpertise, v => g.PnpExpertise = v);
-        Toggle(UiLanguage.T("Power Attack (chosen steps)"), UiLanguage.T("3.5 rule: each -1 to hit buys +1 damage, up to your BAB; +2 with a two-handed grip (including two hands on a double weapon), no damage bonus for light weapons. Off uses the original's fixed -5/+5 (Improved: -10/+10)."),
-            g.PnpPowerAttack, v => g.PnpPowerAttack = v);
-        PnpRulesRow();
-        Row(UiLanguage.T("Replaced systems"), UiLanguage.T("Where a new system replaces one of PRC8's, choose which of the two a new game plays."),
-            Ui.Ghost(UiLanguage.T("Open settings…"), () => SubPage(UiLanguage.T("Replaced systems"), BuildSystems)));
-        Choice(UiLanguage.T("Forced racial Hit Dice"), UiLanguage.T("Monster Manual, Monsters as Races: a race with racial Hit Dice (drider, wemic and the like) has all of them from the start. On: such a character takes every racial Hit Die in its racial class before any other class, and on entering the game gets the experience to go up through them at once, choosing feats and skills. Off: as the race's own rules (a monster class a level at a time, or none). A new game takes it; a module may decide."),
-            new List<(int, string)> { (2, UiLanguage.T("With the tabletop rules")), (1, UiLanguage.T("Always")), (0, UiLanguage.T("Never")) },
-            g.RacialHitDice, v => g.RacialHitDice = v);
-        var presets = Ui.HBox(Palette.Space3);
-        presets.AddChild(Ui.Button("Copy these rules", CopyRules));
-        presets.AddChild(Ui.Button("Paste rules", PasteRules));
-        _content.AddChild(presets);
+        var c = _work.Convenience;
+        var di = new InterfaceSettings();
+        var dg = new GameplaySettings();
+        var dc = new ConvenienceSettings();
+        bool convenience = OpenWinter.Client.Mods.Enabled(OpenWinter.Client.Mods.Convenience);
+        var list = new List<Extra>();
+        void Add(string heading, string title, string text, Func<bool> changed, Action build, Game.PnpRule? after = null) =>
+            list.Add(new Extra(heading, title, text, changed, build, after));
+
+        const string growth = "Characters and growth", combat = "Combat", magic = "Magic";
+
+        // ability scores: one entry; rolling is offered when the convenience switch (or the pack) allows it
+        string abilityHint = Mods.MayRoll(_work)
+            ? "Classic NWN is 30-point buy; 28 and 32 points are the buy levels tabletop groups use; rolling is 3.5's 4d6 drop the lowest, six rolls placed as you like, racial bonuses on top."
+            : "Classic NWN is 30-point buy; 28 and 32 points are the buy levels tabletop groups use. Rolling (4d6, drop the lowest) is offered once it is turned on among the convenience rules.";
+        Add(growth, "Ability score rule", abilityHint, () => g.PnpCharGenRule != dg.PnpCharGenRule, () =>
+        {
+            if (Mods.MayRoll(_work))
+                Choice(UiLanguage.T("Ability score rule"), UiLanguage.T(abilityHint),
+                    new List<(int, string)> { (0, UiLanguage.T("NWN classic (30-point buy)")), (1, UiLanguage.T("Roll (4d6, drop the lowest)")), (2, UiLanguage.T("28-point buy")), (3, UiLanguage.T("32-point buy")) },
+                    g.PnpCharGenRule, v => g.PnpCharGenRule = v);
+            else
+                Choice(UiLanguage.T("Ability score rule"), UiLanguage.T(abilityHint),
+                    new List<(int, string)> { (0, UiLanguage.T("NWN classic (30-point buy)")), (2, UiLanguage.T("28-point buy")), (3, UiLanguage.T("32-point buy")) },
+                    g.PnpCharGenRule == 1 ? 0 : g.PnpCharGenRule, v => g.PnpCharGenRule = v);
+        });
+        if (convenience)
+            Add(growth, "Roll for ability scores", "On: the ability score rule also offers rolling (4d6, drop the lowest), six rolls placed as you like, racial bonuses on top. Off by default. In multiplayer the host's setting decides.",
+                () => c.CharGenRoll != dc.CharGenRoll, () => Toggle(UiLanguage.T("Roll for ability scores"),
+                    UiLanguage.T("On: the ability score rule also offers rolling (4d6, drop the lowest), six rolls placed as you like, racial bonuses on top. Off by default. In multiplayer the host's setting decides."),
+                    c.CharGenRoll, v => c.CharGenRoll = v));
+        const string racialHint = "Monster Manual, Monsters as Races: a race with racial Hit Dice (drider, wemic and the like) has all of them from the start. On: such a character takes every racial Hit Die in its racial class before any other class, and on entering the game gets the experience to go up through them at once, choosing feats and skills. Off: as the race's own rules (a monster class a level at a time, or none). A new game takes it; a module may decide.";
+        Add(growth, "Forced racial Hit Dice", racialHint, () => g.RacialHitDice != dg.RacialHitDice, () =>
+            Choice(UiLanguage.T("Forced racial Hit Dice"), UiLanguage.T(racialHint),
+                new List<(int, string)> { (2, UiLanguage.T("With the tabletop rules")), (1, UiLanguage.T("Always")), (0, UiLanguage.T("Never")) },
+                g.RacialHitDice, v => g.RacialHitDice = v));
+
+        const string turnHint = "NWN classic: you may interrupt attacks to cast at will; the bar only advises. PnP (experimental): D&D 3.5 limits apply: one standard, swift and immediate action per round, and no standard action after starting a full attack.";
+        Add(combat, "Turn action rules", turnHint, () => i.TurnRules != di.TurnRules, () =>
+            Choice(UiLanguage.T("Turn action rules"), UiLanguage.T(turnHint),
+                new List<(int, string)> { (0, UiLanguage.T("NWN classic (advise only)")), (1, UiLanguage.T("PnP (experimental)")) }, i.TurnRules, v => i.TurnRules = v));
+        const string looseHint = "On: a swift action is enough to recover maneuvers (no melee attack needed first this round). Off follows PnP: you must have attacked this round to use the swift action, otherwise it costs a standard action.";
+        Add(combat, "Loose warblade recovery", looseHint, () => i.LooseManeuverRecovery != di.LooseManeuverRecovery, () =>
+            Toggle(UiLanguage.T("Loose warblade recovery"), UiLanguage.T(looseHint), i.LooseManeuverRecovery, v => i.LooseManeuverRecovery = v));
+        const string armourHint = "Base AC and the enchantment count as one armour (shield) bonus, and only the highest of a type counts. For example +1 full plate = armour bonus 9, and Mage Armour (+4) no longer stacks on top. Classic rules ignore it.";
+        Add(combat, "Armour and shield bonus fix", armourHint, () => g.PnpArmorBonus != dg.PnpArmorBonus, () =>
+            Toggle(UiLanguage.T("Armour and shield bonus fix"), UiLanguage.T(armourHint), g.PnpArmorBonus, v => g.PnpArmorBonus = v));
+        const string itemHint = "3.5: ability, saving throw and skill bonuses on items only count the highest item for each score. For example a +6 Dexterity belt and +6 Dexterity bracers give +6, not +12; two +3 resistance cloaks give +3. Spells are unchanged. Off follows the original: they add up to the cap.";
+        Add(combat, "Item bonuses do not stack", itemHint, () => g.PnpItemNoStack != dg.PnpItemNoStack, () =>
+            Toggle(UiLanguage.T("Item bonuses do not stack"), UiLanguage.T(itemHint), g.PnpItemNoStack, v => g.PnpItemNoStack = v));
+        const string critHint = "3.5: Keen Edge, impact weapons (the blunt Keen Edge) and Improved Critical all \"double the range\" and count once; a weapon master's Ki Critical (+2 range) is a bonus and still stacks with them. Off follows the original.";
+        Add(combat, "Critical threat ranges do not stack", critHint, () => g.PnpCritNoStack != dg.PnpCritNoStack, () =>
+            Toggle(UiLanguage.T("Critical threat ranges do not stack"), UiLanguage.T(critHint), g.PnpCritNoStack, v => g.PnpCritNoStack = v));
+        const string expertiseHint = "3.5 rule: each -1 to hit buys +1 AC, up to 5. Off uses the original's fixed -5/+5 (Improved: -10/+10).";
+        Add(combat, "Expertise (chosen steps)", expertiseHint, () => g.PnpExpertise != dg.PnpExpertise, () =>
+            Toggle(UiLanguage.T("Expertise (chosen steps)"), UiLanguage.T(expertiseHint), g.PnpExpertise, v => g.PnpExpertise = v));
+        const string powerHint = "3.5 rule: each -1 to hit buys +1 damage, up to your BAB; +2 with a two-handed grip (including two hands on a double weapon), no damage bonus for light weapons. Off uses the original's fixed -5/+5 (Improved: -10/+10).";
+        Add(combat, "Power Attack (chosen steps)", powerHint, () => g.PnpPowerAttack != dg.PnpPowerAttack, () =>
+            Toggle(UiLanguage.T("Power Attack (chosen steps)"), UiLanguage.T(powerHint), g.PnpPowerAttack, v => g.PnpPowerAttack = v));
+
+        const string hasteHint = "On: a hasted caster casts at the usual pace, one spell a round, under either rule set; Haste still gives the extra attack, speed and bonuses. Under the tabletop rules the sub-rule \"Quickened and spontaneous metamagic\" already does this. Off: as the rules in force say (the original game lets a hasted caster cast twice a round).";
+        Add(magic, "Haste does not speed up casting", hasteHint, () => g.HasteNoDoubleCast != dg.HasteNoDoubleCast, () =>
+            Toggle(UiLanguage.T("Haste does not speed up casting"), UiLanguage.T(hasteHint), g.HasteNoDoubleCast, v => g.HasteNoDoubleCast = v));
+        const string neutralHint = "PnP rules: good clerics give up prepared spells for cures and evil ones for inflict spells; a neutral cleric does one or the other. On: inflict. Off: cures. Classic rules ignore it. In multiplayer the host's setting decides.";
+        Add(magic, "Neutral clerics convert to inflict spells", neutralHint, () => g.NeutralClericsInflict != dg.NeutralClericsInflict, () =>
+            Toggle("　└ " + UiLanguage.T("Neutral clerics convert to inflict spells"), UiLanguage.T(neutralHint), g.NeutralClericsInflict, v => g.NeutralClericsInflict = v), Game.PnpRule.Conversion);
+
+        // the convenience pack's switches (only where the pack is installed)
+        if (convenience)
+        {
+            const string cantripHint = "Level 0 slots only limit how many kinds can be prepared or learned, not how often they are cast. Only for player characters, using this fork's casting system.";
+            Add(magic, "Cantrips (level 0) unlimited", cantripHint, () => c.UnlimitedCantrips != dc.UnlimitedCantrips, () =>
+                Toggle(UiLanguage.T("Cantrips (level 0) unlimited"),
+                    UiLanguage.T(cantripHint)
+                    + UiLanguage.T("Metamagic cantrips still take a higher slot and are spent as usual; prepared casters must still memorize them; a level 0 row cannot hold two of the same cantrip;")
+                    + UiLanguage.T("a spontaneous caster's level 0 pool no longer drops, and the count shows ∞."),
+                    c.UnlimitedCantrips, v => c.UnlimitedCantrips = v));
+            const string archivistHint = "An Archivist levelling up chooses from every entry of cls_spell_archv (including Advanced Learning and pure arcane),";
+            Add(magic, "Archivist: choose from the whole table", archivistHint, () => c.ArchvAllSpells != dc.ArchvAllSpells, () =>
+                Toggle(UiLanguage.T("Archivist: choose from the whole table"),
+                    UiLanguage.T(archivistHint)
+                    + UiLanguage.T("not just the AL=0 cleric/normal table. Only level-up choices change; scribing scrolls still follows the divine-only rule.")
+                    + UiLanguage.T("Off by default; turning it on does not clear non-catalog spells an old save already learned."),
+                    c.ArchvAllSpells, v => c.ArchvAllSpells = v));
+            const string fiveEHint = "Prepared casters (wizard, cleric, druid, paladin, ranger, archivist and so on) prepare spell kinds only; a level cannot hold the same spell twice;";
+            Add(magic, "5th edition style preparation", fiveEHint, () => c.FiveESpellPrep != dc.FiveESpellPrep, () =>
+                Toggle(UiLanguage.T("5th edition style preparation"),
+                    UiLanguage.T(fiveEHint)
+                    + UiLanguage.T("casting any prepared spell spends one slot of the level that spell actually takes,")
+                    + UiLanguage.T("not a specific prepared copy. Metamagic spends the slot level it takes when cast; while preparing you can still filter spells by metamagic."),
+                    c.FiveESpellPrep, v => c.FiveESpellPrep = v));
+            Add(magic, "Quick buff: instant casting", "On: the spells of a quick-buff plan land at once instead of being cast one by one (no casting time or animation). They still spend real slots, with that slot's caster level and metamagic. In multiplayer the host's setting decides. Off by default.", () => c.BuffInstant != dc.BuffInstant, () =>
+                Toggle(UiLanguage.T("Quick buff: instant casting"), UiLanguage.T("On: the spells of a quick-buff plan land at once instead of being cast one by one (no casting time or animation). They still spend real slots, with that slot's caster level and metamagic. In multiplayer the host's setting decides. Off by default."), c.BuffInstant, v => c.BuffInstant = v));
+            const string epicHint = "BAB from epic levels counts towards the number of attacks: every +5 total BAB adds an attack, no longer stopping at 4.";
+            Add(combat, "Epic attack count (NWN2)", epicHint, () => c.EpicAttacks != dc.EpicAttacks, () =>
+                Toggle(UiLanguage.T("Epic attack count (NWN2)"),
+                    UiLanguage.T(epicHint)
+                    + UiLanguage.T("For example a level 40 pure fighter with BAB 30 gets 6 attacks (+30/+25/+20/+15/+10/+5).")
+                    + UiLanguage.T("Monks lose the NWN1 3-point fast progression and iterate in 5-point steps like everyone else.")
+                    + UiLanguage.T("Extra attacks from feats, spells, haste and so on are not included; the crossbow cap stays as it was."),
+                    c.EpicAttacks, v => c.EpicAttacks = v));
+        }
+        return list;
     }
 
-    /// <summary>The way into the PnP sub-rules, both on the gameplay page and under the D&amp;D 3.5 rule set.</summary>
+    /// <summary>The way into the rules page (PnP sub-rules, D&amp;D 3.5 behaviours, convenience switches).</summary>
     void PnpRulesRow() =>
-        Row(UiLanguage.T("PnP sub-rules"), UiLanguage.T("Each part of the tabletop (PnP) rules can be left out by itself; that part is then played as in the classic game. Under each heading are its finer rules (◆), which apply under either rule set."),
+        Row(UiLanguage.T("Rules"), UiLanguage.T("Every rule in one place: the parts of the tabletop (PnP) rules, which can each be left out by itself (then played as in the classic game), the D&D 3.5 behaviours and the convenience switches, each under its heading. Finer rules (◆) apply under either rule set."),
             Ui.Ghost(UiLanguage.T("Open settings…"), OpenPnpSubPage));
 
-    void OpenPnpSubPage() => SubPage(UiLanguage.T("PnP sub-rules"), BuildPnpRules);
+    void OpenPnpSubPage() => SubPage(UiLanguage.T("Rules"), BuildPnpRules);
 
     /// <summary>Goes straight to the PnP sub-rules, from the character selection screen.</summary>
     public void ShowPnpRules()
@@ -727,7 +803,13 @@ public partial class OptionsView : VBoxContainer
         tools.AddChild(changed);
         tools.AddChild(Ui.Button(UiLanguage.T("Finer rules to their defaults"), () => { g.PrcSwitches = ""; Changed(rebuild: true); }));
         _content.AddChild(tools);
+        var more = Ui.HBox(Palette.Space3);
+        more.AddChild(Ui.Button("Copy these rules", CopyRules));
+        more.AddChild(Ui.Button("Paste rules", PasteRules));
+        more.AddChild(Ui.Ghost(UiLanguage.T("Replaced systems") + "…", () => SubPage(UiLanguage.T("Replaced systems"), BuildSystems)));
+        _content.AddChild(more);
 
+        _extrasBuilt = false;
         var headings = RuleHeadings();
         if (_rulesHeading == null || !headings.Contains(_rulesHeading)) _rulesHeading = headings[0];
         bool filtering = _rulesSearch.Trim().Length > 0 || _rulesChangedOnly;
@@ -803,6 +885,17 @@ public partial class OptionsView : VBoxContainer
         return Matches(UiLanguage.T(name), UiLanguage.T(text)) && (!_rulesChangedOnly || Game.World.PnpLeftOut(g.PnpOff, g.PnpOff2, rule));
     }
 
+    bool ExtraShown(Extra e) =>
+        Matches(UiLanguage.T(e.Title), UiLanguage.T(e.Text)) && (!_rulesChangedOnly || e.Changed());
+
+    bool _extrasBuilt;
+    List<Extra> _extras = [];
+    List<Extra> Extras()
+    {
+        if (!_extrasBuilt) { _extras = RuleExtras(); _extrasBuilt = true; }
+        return _extras;
+    }
+
     bool FinerShown(Game.Rules.PrcSwitchInfo e, Dictionary<string, int> chosen) =>
         Matches(UiLanguage.T(e.Title), UiLanguage.T(e.Text), e.Name) && (!_rulesChangedOnly || chosen.ContainsKey(e.Name));
 
@@ -810,7 +903,7 @@ public partial class OptionsView : VBoxContainer
         Game.Rules.PrcSwitchCatalog.All.Where(e => e.Shown && e.Group == heading);
 
     int Count(string heading, Dictionary<string, int> chosen, bool filtering) =>
-        filtering ? PartsOf(heading).Count(PartShown) + FinerOf(heading).Count(e => FinerShown(e, chosen)) : 0;
+        filtering ? PartsOf(heading).Count(PartShown) + FinerOf(heading).Count(e => FinerShown(e, chosen)) + Extras().Count(x => x.Heading == heading && ExtraShown(x)) : 0;
 
     /// <summary>Lays out one heading; returns how many rules it showed.</summary>
     int Heading(string heading, Dictionary<string, int> chosen, bool filtering)
@@ -822,11 +915,13 @@ public partial class OptionsView : VBoxContainer
         if (filtering)
         {
             var parts = PartsOf(heading).Where(PartShown).ToList();
-            if (parts.Count + finer.Count == 0) return 0;
+            var plus = Extras().Where(x => x.Heading == heading && ExtraShown(x)).ToList();
+            if (parts.Count + finer.Count + plus.Count == 0) return 0;
             Section(UiLanguage.T(heading));
             foreach (var rule in parts) PnpToggle(rule, Game.World.PnpParent(rule) is { } parent && parent != rule ? "　└ " : "", false);
+            foreach (var x in plus) x.Build();
             foreach (var e in finer) FinerRule(e, chosen);
-            return parts.Count + finer.Count;
+            return parts.Count + finer.Count + plus.Count;
         }
         Section(UiLanguage.T(heading));
         foreach (var rule in rules)
@@ -837,7 +932,9 @@ public partial class OptionsView : VBoxContainer
             // the single pieces mean nothing while the whole is off, so they are hidden then (their choices are kept)
             if (!Game.World.PnpLeftOut(g.PnpOff, g.PnpOff2, rule))
                 foreach (var piece in pieces) { PnpToggle(piece.Rule, "　└ ", false); shown++; }
+            foreach (var x in Extras().Where(x => x.Heading == heading && x.After == rule)) { x.Build(); shown++; }
         }
+        foreach (var x in Extras().Where(x => x.Heading == heading && x.After == null)) { x.Build(); shown++; }
         if (finer.Count == 0) return shown;
         // under the parts the finer rules fold; a heading of finer rules alone shows them
         bool open = rules.Length == 0 || _finerOpen.Contains(heading);
@@ -940,7 +1037,7 @@ public partial class OptionsView : VBoxContainer
         {
             ["format"] = RulesFormat, ["version"] = 1,
             ["chargen"] = g.PnpCharGenRule, ["turnRules"] = _work.Interface.TurnRules, ["looseRecovery"] = _work.Interface.LooseManeuverRecovery,
-            ["armorBonus"] = g.PnpArmorBonus, ["critNoStack"] = g.PnpCritNoStack, ["neutralCleric"] = g.NeutralClericsInflict, ["pnpOff"] = g.PnpOff, ["pnpOff2"] = g.PnpOff2, ["systems"] = g.Systems,
+            ["armorBonus"] = g.PnpArmorBonus, ["critNoStack"] = g.PnpCritNoStack, ["hasteNoDoubleCast"] = g.HasteNoDoubleCast, ["neutralCleric"] = g.NeutralClericsInflict, ["pnpOff"] = g.PnpOff, ["pnpOff2"] = g.PnpOff2, ["systems"] = g.Systems,
             ["expertise"] = g.PnpExpertise, ["powerAttack"] = g.PnpPowerAttack, ["prcSwitches"] = g.PrcSwitches, ["racialHitDice"] = g.RacialHitDice,
         }));
         _status.Text = "The rules are on the clipboard.";
@@ -964,6 +1061,7 @@ public partial class OptionsView : VBoxContainer
             _work.Interface.LooseManeuverRecovery = Is("looseRecovery", _work.Interface.LooseManeuverRecovery);
             g.PnpArmorBonus = Is("armorBonus", g.PnpArmorBonus);
             g.PnpCritNoStack = Is("critNoStack", g.PnpCritNoStack);
+            g.HasteNoDoubleCast = Is("hasteNoDoubleCast", g.HasteNoDoubleCast);
             g.NeutralClericsInflict = Is("neutralCleric", g.NeutralClericsInflict);
             int Bits(string key, int now, int mask) =>   // a mask may use bit 31 (PlaneTraits), so no n >= 0 test
                 r.TryGetProperty(key, out var v) && v.ValueKind == System.Text.Json.JsonValueKind.Number && v.TryGetInt32(out int n) && (n & ~mask) == 0 ? n : now;
@@ -1000,38 +1098,6 @@ public partial class OptionsView : VBoxContainer
         _content.AddChild(Ui.Text(UiLanguage.T("Takes effect next time you enter a game; characters already cleaned are not scanned again."), Ui.TextStyle.Small));
     }
 
-
-    void BuildConvenience()
-    {
-        var c = _work.Convenience;
-        Toggle(UiLanguage.T("Cantrips (level 0) unlimited"),
-            UiLanguage.T("Level 0 slots only limit how many kinds can be prepared or learned, not how often they are cast. Only for player characters, using this fork's casting system.")
-            + UiLanguage.T("Metamagic cantrips still take a higher slot and are spent as usual; prepared casters must still memorize them; a level 0 row cannot hold two of the same cantrip;")
-            + UiLanguage.T("a spontaneous caster's level 0 pool no longer drops, and the count shows ∞."),
-            c.UnlimitedCantrips, v => c.UnlimitedCantrips = v);
-        Toggle(UiLanguage.T("Epic attack count (NWN2)"),
-            UiLanguage.T("BAB from epic levels counts towards the number of attacks: every +5 total BAB adds an attack, no longer stopping at 4.")
-            + UiLanguage.T("For example a level 40 pure fighter with BAB 30 gets 6 attacks (+30/+25/+20/+15/+10/+5).")
-            + UiLanguage.T("Monks lose the NWN1 3-point fast progression and iterate in 5-point steps like everyone else.")
-            + UiLanguage.T("Extra attacks from feats, spells, haste and so on are not included; the crossbow cap stays as it was."),
-            c.EpicAttacks, v => c.EpicAttacks = v);
-        Toggle(UiLanguage.T("Archivist: choose from the whole table"),
-            UiLanguage.T("An Archivist levelling up chooses from every entry of cls_spell_archv (including Advanced Learning and pure arcane),")
-            + UiLanguage.T("not just the AL=0 cleric/normal table. Only level-up choices change; scribing scrolls still follows the divine-only rule.")
-            + UiLanguage.T("Off by default; turning it on does not clear non-catalog spells an old save already learned."),
-            c.ArchvAllSpells, v => c.ArchvAllSpells = v);
-        Toggle(UiLanguage.T("5th edition style preparation"),
-            UiLanguage.T("Prepared casters (wizard, cleric, druid, paladin, ranger, archivist and so on) prepare spell kinds only; a level cannot hold the same spell twice;")
-            + UiLanguage.T("casting any prepared spell spends one slot of the level that spell actually takes,")
-            + UiLanguage.T("not a specific prepared copy. Metamagic spends the slot level it takes when cast; while preparing you can still filter spells by metamagic."),
-            c.FiveESpellPrep, v => c.FiveESpellPrep = v);
-        Toggle(UiLanguage.T("Quick buff: instant casting"),
-            UiLanguage.T("On: the spells of a quick-buff plan land at once instead of being cast one by one (no casting time or animation). They still spend real slots, with that slot's caster level and metamagic. In multiplayer the host's setting decides. Off by default."),
-            c.BuffInstant, v => c.BuffInstant = v);
-        Toggle(UiLanguage.T("Roll for ability scores"),
-            UiLanguage.T("On: the ability score rule of the D&D 3.5 rule set also offers rolling (4d6, drop the lowest), six rolls placed as you like, racial bonuses on top. Off by default. In multiplayer the host's setting decides."),
-            c.CharGenRoll, v => c.CharGenRoll = v);
-    }
 
     /// <summary>快捷施法窗口的四项设置（从「界面」页 → 快捷施法进入）。</summary>
     void BuildQuickCast()
@@ -1257,12 +1323,6 @@ public partial class OptionsView : VBoxContainer
         Choice("Game difficulty", DifficultyNote,
             new List<(int, string)> { (1, "Easy"), (2, "Normal"), (3, "D&D Hardcore Rules"), (4, "Very Difficult") }, g.Difficulty, v => g.Difficulty = v);
         PnpRulesRow();
-        Row(UiLanguage.T("D&D 3.5 rule set"), UiLanguage.T("Turn actions, armour and shield bonus, power attack: behaviours remade after D&D 3.5, each with its own switch"),
-            Ui.Ghost(UiLanguage.T("Open settings…"), () => SubPage(UiLanguage.T("D&D 3.5 rule set"), BuildDnd3r)));
-        // 便利性调整（选装 mod 包）：装了 mods/convenience.txt 才出现这一行，包里的开关默认全关
-        if (OpenWinter.Client.Mods.Enabled(OpenWinter.Client.Mods.Convenience))
-            Row(UiLanguage.T("Convenience"), UiLanguage.T("A group of convenience rules (mods) bundled with this fork; the switches are on the sub page, all off by default"),
-                Ui.Ghost(UiLanguage.T("Open settings…"), () => SubPage(UiLanguage.T("Convenience"), BuildConvenience)));
         Row(UiLanguage.T("Clean up old engine data"), UiLanguage.T("Old saves (from the PRC engine) made every archivist spell a feat, so the feat list is huge. This removes the ones already moved to the native system. Maneuver feats always move to the spellbook."),
             Ui.Ghost(UiLanguage.T("Open settings…"), () => SubPage(UiLanguage.T("Clean up old engine data"), BuildLegacyCleanup)));
         Row(UiLanguage.T("AI Dungeon Master"), UiLanguage.T("A language model narrates, voices characters without their own dialogue and answers on the DM channel in games you host. Off by default; needs a key or a local model"),

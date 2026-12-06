@@ -129,6 +129,7 @@ public static class AbilityRequests
         Combat.RulesToggles.PnpPowerAttack = r.Bool("powerAttack");
         Combat.RulesToggles.PnpExpertise = r.Bool("expertise");
         Combat.RulesToggles.PnpCritNoStack = r.Bool("critNoStack");
+        Combat.RulesToggles.HasteNoDoubleCast = r.Bool("hasteNoDoubleCast");
         Combat.RulesToggles.LooseManeuverRecovery = r.Bool("looseManeuverRecovery");
         Combat.RulesToggles.ArchvFeatCleanup = r.Element("archvFeatCleanup") is { ValueKind: System.Text.Json.JsonValueKind.False } ? false : true;
     }
