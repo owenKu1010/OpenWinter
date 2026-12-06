@@ -5429,9 +5429,12 @@ Double-click to equip	双击装备
 Double-click to examine	双击查看
 Drag to move, equip or drop	拖动可移动、装备或丢弃
 
-# ---- 旧版（PRC8）脚本开关、强制种族生命骰（F8，2026-12-06，专案资料/prc_switches/gen.py）----
+# ---- 规则细项（原 PRC8 模组开关，并入 PnP 子规则页）、强制种族生命骰（F8，2026-12-06，专案资料/prc_switches/gen.py）----
 Show spell resistance roll details	显示法术抗力检定细节
 When on, the caster sees the roll against the target's spell resistance in detail. 0 (default): no details shown.	开启后，施法者会看到对抗目标法术抗力时的掷骰与数值。0（默认）：不显示。
+Component items	要材料物品
+Gold instead	改扣金币
+Both	两者都要
 Material components	材料成分
 1: spells need the material component items listed in materialcomp.2da; 2: gold is deducted instead; 3: both. Slows casting. 0 (default): no material components.	1：法术需要 materialcomp.2da 列出的材料成分物品；2：改为扣除金币；3：两者都要。会让施法变慢。0（默认）：不需要材料成分。
 Hide spell components shop	关闭法术材料商店
@@ -5540,6 +5543,7 @@ Bards cast in light armor	诗人轻甲施法
 Bards have no arcane spell failure when casting in light armor. 0 (default): normal arcane spell failure.	吟游诗人穿轻甲施法时没有奥术失效率。0（默认）：正常奥术失效率。
 No starting daisho for samurai	武士不送传家大小刀
 Complete Warrior samurai do not get the plain katana and wakizashi at 1st level. 0 (default): they get them.	《完全战士》武士 1 级时不再获得普通武士刀与肋差。0（默认）：会获得。
+Default (4)	默认（4）
 Soul Eater max soul slaves	噬魂者灵魂奴隶上限
 Number of wight henchmen a Soul Eater can have from Soul Slave; -1 allows none. 0 (default): 4.	噬魂者“灵魂奴隶”能力最多可拥有的尸妖佣兵数；-1 表示一个也不能有。0（默认）：4。
 Werewolf hybrid uses shifter code	狼人混合形态用变形者代码
@@ -5592,6 +5596,10 @@ ECL counts XP, not level	ECL 按经验计算
 Effective level is the level your current XP would give, so banking XP without leveling doesn't help. 0 (default): your actual level.	有效等级按目前经验应有的等级计算，避免囤积经验不升级。0（默认）：按实际等级。
 Disable demilich	关闭半巫妖
 Stops the demilich; the Lich class has only 4 levels. 0 (default): demilich available.	不能成为半巫妖，巫妖职业只有 4 级。0（默认）：可成为半巫妖。
+Laboratory; all epic spells sold	可去实验室，卖全部传奇法术
+Laboratory; only the HotU epic spells sold	可去实验室，只卖古城之谜的传奇法术
+Laboratory without the merchant	可去实验室，没有商人
+No laboratory	不能去实验室
 Epic Spell Laboratory access	传奇法术实验室
 0 (default): you can teleport to the Epic Spell Laboratory and its merchant sells all epic spells and new wizard scrolls. 1: only HotU epic spells. 2: no merchant. 3: no teleport.	0（默认）：可传送到传奇法术实验室，商人出售全部传奇法术和新法师卷轴。1：只卖古城阴影的传奇法术。2：没有商人。3：不能传送。
 No scrolls at the laboratory	实验室不卖卷轴
@@ -5604,6 +5612,11 @@ Supply-based rest	需补给才能休息
 Turns on the included supply-based rest system by demitious. 0 (default): off.	开启随附的 demitious 补给休息系统。0（默认）：关。
 Tabletop rest healing	桌面规则休息回复
 Resting only restores hit points equal to your level. 0 (default): full heal.	休息只恢复等同于角色等级的生命值。0（默认）：完全恢复。
+Once a day (24 hours)	每 24 小时一次
+Every 16 hours	每 16 小时一次
+1 hour per level between rests	两次休息间隔每级 1 小时
+2 hours per level	每级 2 小时
+3 hours per level	每级 3 小时
 Rest frequency limit	休息频率限制
 Limits how often you can rest: -1 once per 24 hours; -2 once per 16 hours; 1 or more = that many hours per character level between rests. 0 (default): no limit.	限制休息频率：-1 每 24 小时一次；-2 每 16 小时一次；1 以上＝两次休息间隔为每角色等级该数值小时。0（默认）：不限制。
 Tabletop spell schools	桌面规则法术学派
@@ -5642,6 +5655,8 @@ Necrotic Termination permadeath	坏死终结永久死亡
 Enables Necrotic Termination's permanent death and XP cost. 0 (default): off.	开启坏死终结法术的永久死亡与经验花费。0（默认）：关。
 Aligned spells shift alignment	阵营法术改变阵营
 Casting spells with an alignment descriptor shifts your alignment. 0 (default): off.	施放带阵营描述的法术会使阵营偏移。0（默认）：关。
+Anyone casts; alignment shifts	都能施放，阵营偏移
+Alignment shifts; some classes can't cast	阵营偏移，部分职业不能施放
 Opposed-alignment spells	相反阵营法术
 Spells of an opposed alignment: 1 all classes may cast but alignment shifts; 2 shifts and some classes (cleric, favored soul...) can't cast; 3 can't cast. 0 (default): off.	施放相反阵营的法术：1 都能施放但阵营偏移；2 偏移，且牧师、天佑者等部分职业不能施放；3 不能施放。0（默认）：关。
 Free cohorts	免费部属
@@ -5656,8 +5671,6 @@ Cohorts start without gear	部属不带初始装备
 Cohorts no longer start with gear. 0 (default): they get starting gear.	部属不再带初始装备。0（默认）：带装备。
 Slings add Strength	投石索加力量
 All equipped slings get free Mighty +20, so Strength adds to damage as on the tabletop. 0 (default): off.	所有装备的投石索免费获得强力 +20，伤害可加力量，同桌面规则。0（默认）：关。
-NPC XP pool	NPC 经验值
-Set on an NPC: turned into real XP when it spawns, so it can spend XP on epic spells and the like. 0 (default): none.	设在 NPC 身上，生成时转为真正经验值，供传奇法术等消耗经验的功能使用。0（默认）：无。
 Fast travel out of combat	非战斗快速移动
 99% speed boost out of combat. May leave characters too fast when combat starts. 0 (default): off.	非战斗时移动速度提升 99%，进入战斗时可能仍然过快。0（默认）：关。
 Discipline bonus vs knockdown	训练有素加值
@@ -5680,6 +5693,7 @@ Wild shape keeps gloves and bracers	野兽形态保留手套护腕
 When wild shaped, monk gloves merge with creature weapons and bracers merge with the creature hide. 0 (default): they don't.	野兽形态时，武僧手套并入生物武器，护腕并入生物皮肤。0（默认）：不并入。
 Tabletop bleeding and death	桌面规则濒死流血
 Turns on the PRC bleeding and death system. Only works if the module has no other dying/death scripts. 0 (default): off.	开启 PRC 的濒死流血与死亡系统；模组没有其他濒死／死亡脚本时才有效。0（默认）：关。
+Die at once	直接死亡
 Bleeding interval (seconds)	流血间隔（秒）
 With the death system on, seconds between bleeding steps (tabletop: 1 round, 6 seconds). 0 (default): no bleeding, characters just die.	死亡系统开启时，每次流血之间的秒数（桌面规则为 1 轮，即 6 秒）。0（默认）：不流血，直接死亡。
 Damage while bleeding	流血伤害
@@ -5700,6 +5714,8 @@ Automatic combat animations	自动战斗动作
 Players' combat animations change automatically based on equipped weapons and class. 0 (default): off.	玩家的战斗动作依装备武器与职业自动切换。0（默认）：关。
 Automatic NPC combat animations	NPC 自动战斗动作
 NPCs' combat animations change automatically based on weapons and class; can be set module-wide or on single NPCs. 0 (default): off.	NPC 的战斗动作依武器与职业自动切换，可设在整个模组或个别 NPC 上。0（默认）：关。
+Default (90 seconds)	默认（90 秒）
+No wait	不用等
 Animation change delay (minutes)	切换动作间隔（分钟）
 Minutes players must wait between changing combat animations, to stop spamming; -1 means no delay. 0 (default): 90 seconds.	切换战斗动作之间须等待的分钟数，防止频繁切换；-1 表示不用等。0（默认）：90 秒。
 Uses of a poisoned item	毒物品可用次数
@@ -5724,10 +5740,14 @@ Astral Construct looks from table	星质构装体外观读表
 Astral Construct appearances come from ac_appearances.2da instead of the values built into the script. 0 (default): built-in.	星质构装体外观改由 ac_appearances.2da 决定，而不是脚本内建值。0（默认）：内建值。
 Astral Construct duration multiplier	星质构装体时长倍数
 Multiplies Astral Construct duration: 10 = 1 minute per manifester level, 600 = 1 hour per level. 0 (default): normal duration.	星质构装体持续时间乘以此值：10＝每显能者等级 1 分钟，600＝每等级 1 小时。0（默认）：正常时长。
+Default (24 hours)	默认（24 小时）
 Astral Seed immobility (x1000)	星界种子定身（×1000）
 Scales the 24-hour immobility after Astral Seed respawn: value/1000 times the duration; any negative value makes it 2 seconds. 0 (default): 24 hours.	调整星界种子复生后 24 小时的不能动时间：乘以数值/1000；任何负值则只有 2 秒。0（默认）：24 小时。
 No XP loss on Astral Seed respawn	星界种子复生不掉经验
 Respawning through Astral Seed costs no XP. 0 (default): you lose one level's worth of XP.	通过星界种子复生不损失经验。0（默认）：损失一级的经验。
+As the power says (relevel)	照异能原文（降级重升）
+Reselect powers only	只重选异能
+Reselect powers; 25 XP a level	只重选异能，每级 25 经验
 Limited Psychic Reformation	限制心灵重塑
 Nonzero: Psychic Reformation only lets you reselect some chosen powers instead of rebuilding the character; 2 also cuts the XP cost to 25 per level. 0 (default): as the power describes.	非 0：心灵重塑只能重选部分已选异能，不能重建整个角色；2 另外把经验花费降为每级 25。0（默认）：照异能说明。
 Tabletop Rapid Metabolism	桌面规则快速代谢
@@ -5828,6 +5848,12 @@ Arbitrary item properties	任意物品属性
 Crafting allows any item property and uses NWN item costs, not tabletop. 0 (default): tabletop properties and costs.	制作可使用任意物品属性，并采用无冬原版物品价格而非桌面规则。0（默认）：桌面规则属性与价格。
 Mundane crafting cost scale (%)	普通物品制作花费（%）
 Scales item costs for mundane item crafting, in percent. 0 (default): 100.	按百分比调整普通（非魔法）物品制作的花费。0（默认）：100。
+Default (an hour)	默认（1 小时）
+No time	不花时间
+A round	1 轮
+A turn (a minute)	1 回合（1 分钟）
+An hour	1 小时
+A day	1 天
 Crafting time per 1000 gp	每千金币制作时间
 Time needed per 1000 gp of market price: 1 none, 2 one round, 3 one turn, 4 one hour, 5 one day. 0 (default): 1 hour per 1000 gp.	每 1000 金币市价所需的制作时间：1 不需时间，2 一轮，3 一分钟，4 一小时，5 一天。0（默认）：每 1000 金币 1 小时。
 Stored teleport locations	可存传送地点数
@@ -5840,6 +5866,7 @@ PRC XP system	PRC 经验系统
 Uses the PRC XP system with the DMG/ELH XP tables (dmgxp.2da); no XP for encounters more than 8 off your ECL. May unbalance existing modules. 0 (default): off.	使用 PRC 经验系统与《城主指南》《传奇手册》经验表（dmgxp.2da）；挑战等级与 ECL 差 8 以上不给经验。可能打乱现有模组平衡。0（默认）：关。
 PRC XP uses NWN table	PRC 经验用原版表
 The PRC XP system uses NWN's xptable.2da instead of dmgxp.2da. 0 (default): dmgxp.2da.	PRC 经验系统改用无冬原版 xptable.2da，而不是 dmgxp.2da。0（默认）：dmgxp.2da。
+Default (×1)	默认（×1）
 XP multiplier (x100)	经验倍率（×100）
 Multiplier for final XP in the PRC XP system; divided by 100, so 100 = 1.0. Can also be set on single players. 0 (default): 1.0.	PRC 经验系统最终经验的倍率，数值除以 100，100 即 1.0；也可设在个别玩家身上。0（默认）：1.0。
 Group XP bonus (%)	组队经验加成（%）
@@ -5870,12 +5897,14 @@ Hide 'too far for XP' messages	隐藏距离过远提示
 Turns off the messages about being too far away to gain XP. 0 (default): shown.	关闭“距离太远无法获得经验”的提示。0（默认）：显示。
 Must be in same area for XP	同区域才得经验
 Players must be in the same area as the defeated creature to gain XP; discourages power-levelling. 0 (default): off.	玩家须与被击败生物在同一区域才能获得经验，防止带人刷级。0（默认）：关。
+No limit	不限
 Max distance for XP	得经验最远距离
 Players farther than this distance get no XP; discourages power-levelling. 0 (default): no limit.	距离超过此值的玩家不获得经验，防止带人刷级。0（默认）：不限。
 Max level difference for XP	得经验最大等级差
 Players whose level differs from the killer's by more than this get no XP; discourages power-levelling. 0 (default): no limit.	与击杀者等级相差超过此值的玩家不获得经验，防止带人刷级。0（默认）：不限。
 XP to NPC-only factions	无玩家阵营给经验
 NPCs get XP when no players are in their faction; may lag with many NPCs in one faction. 0 (default): off.	阵营中没有玩家时，NPC 也获得经验；同阵营 NPC 很多时可能卡顿。0（默认）：关。
+Default (×2)	默认（×2）
 Truename CR multiplier (x100)	真名挑战等级倍率（×100）
 CR multiplier in the Evolving Mind utterance DC, (CR x multiplier) + 15; divided by 100, e.g. 150 = 1.5. 0 (default): 2, as on the tabletop.	心智演化之语 DC＝（挑战等级 × 倍率）＋15 中的倍率，数值除以 100，如 150 即 1.5。0（默认）：2，同桌面规则。
 Truenamer level bonus divisor	真名师等级加值除数
@@ -5890,8 +5919,10 @@ Perfected Map DC constant	完美地图 DC 常数
 Constant in the Perfected Map DC, constant + (2 x utterance level). 0 (default): 25, as on the tabletop.	完美地图 DC＝常数＋（2 × 真言等级）中的常数。0（默认）：25，同桌面规则。
 Perfected Map DC multiplier	完美地图 DC 倍数
 Multiplier in the Perfected Map DC, 25 + (multiplier x utterance level). 0 (default): 2, as on the tabletop.	完美地图 DC＝25＋（倍数 × 真言等级）中的倍数。0（默认）：2，同桌面规则。
+Default (6 seconds)	默认（6 秒）
 Seconds to contact a vestige	接触契灵秒数
 How many seconds contacting a vestige takes; values under 6 are ignored. 0 (default): standard time.	接触契灵所需秒数，小于 6 的值无效。0（默认）：标准时间。
+Default (12 seconds)	默认（12 秒）
 Seconds to bind a vestige	缔结契灵秒数
 How many seconds binding a vestige takes; values under 12 are ignored. 0 (default): standard time.	缔结契灵所需秒数，小于 12 的值无效。0（默认）：标准时间。
 Debug messages	调试信息
@@ -5900,24 +5931,16 @@ Remove friendly spells in duration panel	时效面板可移除友方法术
 Players can remove spells cast on them by friendly players through the duration panel, not just their own. 0 (default): only their own.	玩家可在持续时间面板移除友方玩家施加在自己身上的法术，而不只自己的。0（默认）：只能移除自己的。
 See hostile spell durations	显示敌方法术时长
 Players can see the duration of hostile spells on them. 0 (default): not shown.	玩家可看到身上敌对法术的持续时间。0（默认）：不显示。
-Epic spells	传奇法术
-Classes and races	职业与种族
-Shifter	变形者
-Psionics (old version)	灵能（旧版）
-Truenaming	真名
-Binding	契灵
-Combat animations	战斗动作外观
-General rules	一般规则
-Dying and death	濒死与死亡
-Summons and companions	召唤与伙伴
-Appearance and items	外观与物品
-Item creation (old version)	物品制作（旧版）
-Teleportation	传送
-Effect durations window	效果时间窗口
-Debugging	除错
+Display and convenience	显示与便利
 Forced racial Hit Dice	强制种族生命骰
 Monster Manual, Monsters as Races: a race with racial Hit Dice (drider, wemic and the like) has all of them from the start. On: such a character takes every racial Hit Die in its racial class before any other class, and on entering the game gets the experience to go up through them at once, choosing feats and skills. Off: as the race's own rules (a monster class a level at a time, or none). A new game takes it; a module may decide.	《怪物图鉴》“以怪物为种族”：有种族生命骰的种族（蛛化精灵、狮人等）一开始就拥有全部种族生命骰。开：这类角色必须先在种族职业拿满全部种族生命骰，才能拿其他职业；进入游戏时直接给足经验，可立刻在升级窗口逐级升上去，自选专长与技能。关：照该种族原本的做法（怪物职业逐级，或没有）。新游戏生效；模组可自行决定。
-Legacy script switches	旧版脚本开关
-The module switches of the old (PRC8) scripts that still play a part in this game, each with what it does.	旧版（PRC8）脚本在本游戏仍起作用的模组开关，逐项附说明。
-These are the old scripts' own switches. A value changed here is written to the module each time one loads (a new game, the next module, a saved game), unless the module sets that switch itself; it stands over the tabletop rules' own value for it. In multiplayer the host's settings decide. Switches the native systems have taken over are not listed.	这些是旧版脚本自己的开关。这里改的值，每次载入模组（新游戏、战役下一章、读档）都会写进模组，除非模组自己设了那个开关；它优先于桌面规则为该开关定的值。多人游戏以主机设置为准。已被原生系统取代的开关不列出。
-Restore all defaults	全部恢复默认
+With the tabletop rules	随桌面规则
+Always	一律
+Never	从不
+The parts of the tabletop rules apply while the rules on the character selection screen are PnP; under the classic rules all of them are off. The finer rules under each heading (marked ◆) apply under either; the tabletop rules start them at the book's value where the book has one. A module that sets one itself keeps its own. In multiplayer the host's settings decide.	桌面规则的各项只在建角画面选了 PnP 规则时有效；经典规则下全部关闭。每个标题下的细项（标 ◆）两种规则都适用；书上有写的，桌面规则下从照书的值开始。模组自己设了的细项照模组。多人游戏以主机的设置为准。
+Finer rules to their defaults	细项全部恢复默认
+By the book: {0}.	照书：{0}。
+{0} seconds	{0} 秒
+{0} minutes	{0} 分钟
+{0} hours	{0} 小时
+Each part of the tabletop (PnP) rules can be left out by itself; that part is then played as in the classic game. Under each heading are its finer rules (◆), which apply under either rule set.	桌面（PnP）规则的每一项都可以单独不用；不用的那一项就照经典玩法。每个标题下还有细项（◆），两种规则都适用。

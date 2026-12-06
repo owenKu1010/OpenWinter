@@ -550,8 +550,6 @@ public partial class OptionsView : VBoxContainer
         Choice(UiLanguage.T("Forced racial Hit Dice"), UiLanguage.T("Monster Manual, Monsters as Races: a race with racial Hit Dice (drider, wemic and the like) has all of them from the start. On: such a character takes every racial Hit Die in its racial class before any other class, and on entering the game gets the experience to go up through them at once, choosing feats and skills. Off: as the race's own rules (a monster class a level at a time, or none). A new game takes it; a module may decide."),
             new List<(int, string)> { (2, UiLanguage.T("With the tabletop rules")), (1, UiLanguage.T("Always")), (0, UiLanguage.T("Never")) },
             g.RacialHitDice, v => g.RacialHitDice = v);
-        Row(UiLanguage.T("Legacy script switches"), UiLanguage.T("The module switches of the old (PRC8) scripts that still play a part in this game, each with what it does."),
-            Ui.Ghost(UiLanguage.T("Open settings…"), () => SubPage(UiLanguage.T("Legacy script switches"), BuildPrcSwitches)));
         var presets = Ui.HBox(Palette.Space3);
         presets.AddChild(Ui.Button("Copy these rules", CopyRules));
         presets.AddChild(Ui.Button("Paste rules", PasteRules));
@@ -560,7 +558,7 @@ public partial class OptionsView : VBoxContainer
 
     /// <summary>The way into the PnP sub-rules, both on the gameplay page and under the D&amp;D 3.5 rule set.</summary>
     void PnpRulesRow() =>
-        Row(UiLanguage.T("PnP sub-rules"), UiLanguage.T("Each part of the tabletop (PnP) rules can be left out by itself; that part is then played as in the classic game."),
+        Row(UiLanguage.T("PnP sub-rules"), UiLanguage.T("Each part of the tabletop (PnP) rules can be left out by itself; that part is then played as in the classic game. Under each heading are its finer rules (◆), which apply under either rule set."),
             Ui.Ghost(UiLanguage.T("Open settings…"), OpenPnpSubPage));
 
     void OpenPnpSubPage() => SubPage(UiLanguage.T("PnP sub-rules"), BuildPnpRules);
@@ -653,9 +651,13 @@ public partial class OptionsView : VBoxContainer
     void BuildPnpRules()
     {
         var g = _work.Gameplay;
-        var note = Ui.Text(UiLanguage.T("These apply while the rules on the character selection screen are PnP; under the classic rules all of them are off. In multiplayer the host's settings decide."), Ui.TextStyle.Small);
+        var note = Ui.Text(UiLanguage.T("The parts of the tabletop rules apply while the rules on the character selection screen are PnP; under the classic rules all of them are off. The finer rules under each heading (marked ◆) apply under either; the tabletop rules start them at the book's value where the book has one. A module that sets one itself keeps its own. In multiplayer the host's settings decide."), Ui.TextStyle.Small);
         note.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _content.AddChild(note);
+        var reset = Ui.HBox(Palette.Space3);
+        reset.AddChild(Ui.Button(UiLanguage.T("Finer rules to their defaults"), () => { g.PrcSwitches = ""; Changed(rebuild: true); }));
+        _content.AddChild(reset);
+        var chosen = g.PrcSwitchChoices();
         foreach (var (title, rules) in PnpGroups)
         {
             Section(UiLanguage.T(title));
@@ -667,7 +669,55 @@ public partial class OptionsView : VBoxContainer
                 if (!Game.World.PnpLeftOut(g.PnpOff, g.PnpOff2, rule))
                     foreach (var piece in pieces) PnpToggle(piece.Rule, "　└ ", false);
             }
+            FinerRules(title, chosen);
         }
+        foreach (var group in Game.Rules.PrcSwitchCatalog.Groups.Where(x => !PnpGroups.Any(p => p.Title == x)))
+            if (Game.Rules.PrcSwitchCatalog.All.Any(e => e.Shown && e.Group == group))
+            {
+                Section(UiLanguage.T(group));
+                FinerRules(group, chosen);
+            }
+    }
+
+    /// <summary>
+    /// The finer rules of a heading: the module switches the scripts read (Game.Rules.PrcSwitchCatalog). A value is the host's:
+    /// written to the module each time one loads, unless the module sets the switch itself.
+    /// </summary>
+    void FinerRules(string group, Dictionary<string, int> chosen)
+    {
+        var g = _work.Gameplay;
+        bool tabletop = !g.ClassicRules;
+        foreach (var e in Game.Rules.PrcSwitchCatalog.All.Where(e => e.Shown && e.Group == group))
+        {
+            string name = e.Name;
+            int now = chosen.TryGetValue(name, out int v) ? v : e.Start(tabletop);
+            string label = "◆ " + UiLanguage.T(e.Title);
+            string text = UiLanguage.T(e.Text);
+            if (e.Book is { } book)
+                text += " " + string.Format(UiLanguage.T("By the book: {0}."), e.IsToggle ? UiLanguage.T(book != 0 ? "On" : "Off") : FinerValue(e, book));
+            if (e.IsToggle) Toggle(label, text, now != 0, on => g.ChoosePrcSwitch(name, on ? 1 : 0));
+            else if (e.Values is { } values)
+                Choice(label, text, values.Select(x => (x.Value, UiLanguage.T(x.Name))).ToList(), now, x => g.ChoosePrcSwitch(name, x));
+            else
+            {
+                float step = e.Unit is "x100" or "%" && e.Max - e.Min >= 100 ? 5 : e.Unit == "x1000" ? 50 : Math.Max(1, (e.Max - e.Min) / 100);
+                Slider(label, text, now, e.Min, e.Max, step, x => FinerValue(e, (int)x), x => g.ChoosePrcSwitch(name, (int)x));
+            }
+        }
+    }
+
+    /// <summary>A finer rule's number as it reads: its own words for 0 and the marked values, then the unit.</summary>
+    static string FinerValue(Game.Rules.PrcSwitchInfo e, int value)
+    {
+        if (value != 0 || e.ZeroIs == "")
+            if (e.Marks?.Any(m => m.Value == value) != true)
+                switch (e.Unit)
+                {
+                    case "s": return string.Format(UiLanguage.T("{0} seconds"), value);
+                    case "min": return string.Format(UiLanguage.T("{0} minutes"), value);
+                    case "h": return string.Format(UiLanguage.T("{0} hours"), value);
+                }
+        return UiLanguage.T(e.Show(value));
     }
 
     void PnpToggle(Game.PnpRule rule, string indent, bool whole)
@@ -693,41 +743,6 @@ public partial class OptionsView : VBoxContainer
         {
             string code = s.Code;
             Toggle(UiLanguage.T(s.Name), UiLanguage.T(s.Description), chosen.TryGetValue(code, out bool on) ? on : s.DefaultNew, v => g.ChooseSystem(code, v));
-        }
-    }
-
-    /// <summary>
-    /// PRC8's module switches that still decide something here (Game.Rules.PrcSwitchCatalog), by group. A value is the
-    /// host's: written to the module each time one loads, unless the module sets the switch itself.
-    /// </summary>
-    void BuildPrcSwitches()
-    {
-        var g = _work.Gameplay;
-        var note = Ui.Text(UiLanguage.T("These are the old scripts' own switches. A value changed here is written to the module each time one loads (a new game, the next module, a saved game), unless the module sets that switch itself; it stands over the tabletop rules' own value for it. In multiplayer the host's settings decide. Switches the native systems have taken over are not listed."), Ui.TextStyle.Small);
-        note.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-        _content.AddChild(note);
-        var reset = Ui.HBox(Palette.Space3);
-        reset.AddChild(Ui.Button(UiLanguage.T("Restore all defaults"), () => { g.PrcSwitches = ""; Changed(rebuild: true); }));
-        _content.AddChild(reset);
-        var chosen = g.PrcSwitchChoices();
-        foreach (var group in Game.Rules.PrcSwitchCatalog.Groups)
-        {
-            var entries = Game.Rules.PrcSwitchCatalog.All.Where(e => e.Shown && e.Group == group).ToList();
-            if (entries.Count == 0) continue;
-            Section(UiLanguage.T(group));
-            foreach (var e in entries)
-            {
-                string name = e.Name;
-                int now = chosen.TryGetValue(name, out int v) ? v : e.Default;
-                if (e.IsToggle) Toggle(UiLanguage.T(e.Title), UiLanguage.T(e.Text), now != 0, on => g.ChoosePrcSwitch(name, on ? 1 : 0));
-                else if (e.Values is { } values)
-                    Choice(UiLanguage.T(e.Title), UiLanguage.T(e.Text), values.Select(x => (x.Value, UiLanguage.T(x.Name))).ToList(), now, x => g.ChoosePrcSwitch(name, x));
-                else
-                {
-                    float step = Math.Max(1, (e.Max - e.Min) / 100);
-                    Slider(UiLanguage.T(e.Title), UiLanguage.T(e.Text), now, e.Min, e.Max, step, x => ((int)x).ToString(), x => g.ChoosePrcSwitch(name, (int)x));
-                }
-            }
         }
     }
 

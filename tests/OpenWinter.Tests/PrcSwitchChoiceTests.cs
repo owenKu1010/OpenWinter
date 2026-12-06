@@ -148,6 +148,19 @@ public class PrcSwitchChoiceTests
         foreach (var name in new[] { "PRC_PNP_RACIAL_SPEED", "PRC_PNP_ARMOR_SPEED", "PRC_XP_USE_SIMPLE_RACIAL_HD", "PRC_POWER_ATTACK" })
             Assert.False(PrcSwitchCatalog.Find(name)!.Shown, name);
         Assert.Equal(new Dictionary<string, int> { ["PRC_MULTISUMMON"] = 1 }, PrcSwitchCatalog.Parse("PRC_MULTISUMMON=1;PRC_POWER_ATTACK=1;NOPE=3;PRC_PNP_TRUESEEING=0"));
+        // the book's value: the tabletop rules start there, and a choice of the old default against it is kept
+        var summon = PrcSwitchCatalog.Find("PRC_MULTISUMMON")!;
+        Assert.Equal((1, 0), (summon.Start(tabletop: true), summon.Start(tabletop: false)));
+        Assert.Equal(new Dictionary<string, int> { ["PRC_MULTISUMMON"] = 0 }, PrcSwitchCatalog.Parse("PRC_MULTISUMMON=0"));
+        // numbers read as what they are
+        var xp = PrcSwitchCatalog.Find("PRC_XP_SLIDER_x100")!;
+        Assert.Equal(("Default (×1)", "×1.5"), (xp.Show(0), xp.Show(150)));
+        Assert.Equal("None", PrcSwitchCatalog.Find("PRC_SOUL_EATER_MAX_SLAVES")!.Show(-1));
+        Assert.Equal("Every 16 hours", PrcSwitchCatalog.Find("PRC_PNP_REST_LIMIT")!.Values!.Single(v => v.Value == -2).Name);
+        // a builder's NPC value is not a setting
+        Assert.False(PrcSwitchCatalog.Find("PRC_NPC_XP")!.Shown);
+        // every shown heading is one the options page has, and the sub-rules page's headings come first
+        Assert.Equal(["Characters and growth", "Combat", "Magic", "Movement", "Senses and surroundings", "Survival and time", "Planes", "Item creation"], PrcSwitchCatalog.Groups.Take(8));
     }
 }
 
