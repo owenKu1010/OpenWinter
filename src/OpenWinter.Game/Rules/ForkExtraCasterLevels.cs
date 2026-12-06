@@ -103,6 +103,12 @@ public static class ForkExtraCasterLevels
     /// <summary>The creature's own levels in the class that count as caster levels: none for the dragons' racial class.</summary>
     public static int OwnLevels(Creature c, int cls) => cls == DragonRow ? 0 : CreatureRules.ClassLevel(c, cls);
 
+    /// <summary>
+    /// As <see cref="OwnLevels(Creature,int)"/>, and a monster class that casts at part of its level (fork_monclass CastLevel: the winged
+    /// serpent casts as a bard of half its class level, Planar Handbook p.25) counts the row's caster levels instead (request 561; tabletop rules).
+    /// </summary>
+    public static int OwnLevels(World w, Creature c, int cls) => ForkMonsterClass.CasterLevel(w, c, cls) is >= 0 and var part ? part : OwnLevels(c, cls);
+
     /// <summary>Whether the class casts for this creature: any spellcasting class but the dragons' racial class, which casts only with innate levels.</summary>
     public static bool Casts(World w, Creature c, int cls) => cls != DragonRow || For(w, c, cls) > 0;
 
