@@ -21,7 +21,7 @@ public static class ForkStack
 {
     public const string Table = "fork_stack", FailureTable = "fork_asf";
     public const string Companion = "COMPANION", Familiar = "FAMILIAR", CompanionFamiliar = "COMPFAMILIAR", CompanionFeat = "COMPFEAT", Feats = "FEATS", DruidArmor = "DRUIDARMOR";
-    const int FeatImprovedEvasion = 212, RaceMagicalBeast = 19, ResistanceFrom = 11, SpeakMasterFrom = 5, SpeakKindFrom = 7;
+    const int FeatImprovedEvasion = 212, RaceMagicalBeast = 19, RaceAnimal = 8,ResistanceFrom = 11, SpeakMasterFrom = 5, SpeakKindFrom = 7;
     const string RaceLocal = "OW_COMPANION_RACE";
 
     /// <summary>The creature's levels in the classes with a row for <paramref name="what"/> (and that Base and Match, when given).</summary>
@@ -147,7 +147,18 @@ public static class ForkStack
         if (w.Resources.TwoDA(Table).RowCount == 0 || !ForkClassRules.Pnp(w) || !w.Pnp(PnpRule.DruidArmour) || Levels(w, c, DruidArmor) <= 0) return false;
         return c.Equipment.TryGetValue(EquipSlot.Chest, out var worn) && Offends(w, worn, EquipSlot.Chest)
             || c.Equipment.TryGetValue(EquipSlot.LeftHand, out var held) && Offends(w, held, EquipSlot.LeftHand)
-            || c.Locals.Ints.GetValueOrDefault(ArmourUntilLocal) > w.Clock.TotalHours;
+            || AfterArmour(w, c);
+    }
+
+    /// <summary>Within the 24 hours after the metal came off. A mark more than 24 hours ahead of the clock (the clock went
+    /// back: another module, an older save) can't be waited out, so it is dropped.</summary>
+    static bool AfterArmour(World w, Creature c)
+    {
+        int until = c.Locals.Ints.GetValueOrDefault(ArmourUntilLocal);
+        if (until <= w.Clock.TotalHours) return false;
+        if (until - w.Clock.TotalHours <= ArmourHours) return true;
+        c.Locals.Ints.Remove(ArmourUntilLocal);
+        return false;
     }
 
     /// <summary>The game hour (GameClock.TotalHours) until which armour taken off still holds the creature's powers back.</summary>
@@ -203,6 +214,7 @@ public static class ForkStack
         if (!ArmourForbidden(w, c)) return false;
         var feats = w.Resources.TwoDA("feat");
         if (feats.GetInt(feat, "SPELLID", -1) < 0 || feat is NwRules.FeatAnimalCompanion or NwRules.FeatSummonFamiliar) return false;   // calling them is extraordinary
+        if (feat == PrcDruidShifting.FeatTrueForm) return false;   // the way back out of a shape is never taken away
         var t = w.Resources.TwoDA(Table);
         string label = feats.Get(feat, "LABEL");
         for (int i = 0; i < t.RowCount; i++)
@@ -220,15 +232,32 @@ public static class ForkStack
             }
             else if (t.Get(i, "What").Equals(DruidArmor, StringComparison.OrdinalIgnoreCase))
             {
+                // Only the class's own powers: a feat another of the creature's classes (one not held to the vows) also
+                // lists (PRC's shared rows: combat maneuvers, ending one's own spells...) stays.
                 var granted = CreatureRules.ClassTable(w, cls, "FeatsTable");
                 for (int r = 0; r < granted.RowCount; r++)
-                    if (granted.GetInt(r, "FeatIndex", -1) == feat) return true;
+                    if (granted.GetInt(r, "FeatIndex", -1) == feat) return !FromOtherClass(w, c, t, feat);
             }
         }
         return false;
     }
 
-    public const string ArmourMessage = "You can't cast divine spells or use your nature powers in metal armor.";
+    static bool FromOtherClass(World w, Creature c, OpenWinter.Aurora.Formats.TwoDA t, int feat)
+    {
+        foreach (var cl in c.Classes)
+        {
+            bool vowed = false;
+            for (int i = 0; i < t.RowCount && !vowed; i++)
+                vowed = t.GetInt(i, "Class", -1) == cl.Class && t.Get(i, "What").Equals(DruidArmor, StringComparison.OrdinalIgnoreCase);
+            if (vowed) continue;
+            var granted = CreatureRules.ClassTable(w, cl.Class, "FeatsTable");
+            for (int r = 0; r < granted.RowCount; r++)
+                if (granted.GetInt(r, "FeatIndex", -1) == feat) return true;
+        }
+        return false;
+    }
+
+    public const string ArmourMessage ="You can't cast divine spells or use your nature powers in metal armor.";
 
     /// <summary>Whether the metal is still on (armour in the chest slot, a steel shield in the left hand), as opposed to only its 24 hours after.</summary>
     public static bool MetalWorn(World w, Creature c) =>
@@ -288,7 +317,8 @@ public static class ForkStack
         else companion.Locals.Ints.Remove(ForkFamiliarBond.MasterLocal);
         if (level >= SpeakKindFrom) companion.Locals.Ints[ForkFamiliarBond.KindLocal] = ForkFamiliarBond.AppearanceBase + companion.AppearanceType;
         else companion.Locals.Ints.Remove(ForkFamiliarBond.KindLocal);
-        if (companion.Race == RaceMagicalBeast) return;
+        // Races of the Wild: the animal becomes a magical beast. Any other companion (an elemental) keeps its type.
+        if (companion.Race != RaceAnimal) return;
         companion.Locals.Ints[RaceLocal] = companion.Race;
         companion.Race = RaceMagicalBeast;
     }
