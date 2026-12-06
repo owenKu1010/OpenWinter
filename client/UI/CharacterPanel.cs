@@ -972,7 +972,11 @@ public partial class CharacterPanel : UiTheme.Window
         Fact("Race", S(d, "baseRace") is { Length: > 0 } br ? br : S(d, "race"));
         Fact("Subrace", S(d, "subrace"));
         Fact("Gender", S(d, "gender"));
-        Fact("Age", I(d, "age") > 0 ? I(d, "age").ToString() : "");
+        Fact("Age", I(d, "age") > 0
+            ? (I(d, "ageStage") is >= 1 and <= 3 and var stage
+                ? UiLanguage.F("{0} ({1})", I(d, "age"), UiLanguage.T(stage switch { 1 => "middle age", 2 => "old", _ => "venerable" }))
+                : I(d, "age").ToString())
+            : "");
         Fact("Deity", S(d, "deity") is { Length: > 0 } deity ? deity : "None");
         Fact("Alignment", S(d, "alignment"));
 

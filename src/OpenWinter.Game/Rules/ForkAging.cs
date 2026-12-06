@@ -149,6 +149,25 @@ public static class ForkAging
         Changed(w, c);
     }
 
+    /// <summary>The age at which the creature is venerable (its race's, with its years' scale); 0 for a race that doesn't age.</summary>
+    public static int VenerableAt(World w, Creature c) => Value(w, c.Race, "Venerable") * Math.Max(1, Scale(w, c));
+
+    /// <summary>
+    /// The years past venerable age it will live: the race's MaxDice (a number of dice, or CHA for a kobold's Charisma bonus
+    /// in years) rolled, times its years' scale. -1 when the race has none (it doesn't die of its years).
+    /// </summary>
+    public static int LifeRoll(World w, Creature c)
+    {
+        int r = Row(w, c.Race);
+        if (r < 0) return -1;
+        string cell = w.Resources.TwoDA("fork_age").Get(r, "MaxDice") ?? "";
+        int years;
+        if (cell.Equals("CHA", StringComparison.OrdinalIgnoreCase)) years = Math.Max(1, CreatureRules.BaseAbility(w, c, NwRules.AbilityCha));
+        else if (Dice(cell) is var (count, faces)) { years = 0; for (int i = 0; i < count; i++) years += Random.Shared.Next(faces) + 1; }
+        else return -1;
+        return Math.Max(1, years * Math.Max(1, Scale(w, c)));
+    }
+
     /// <summary>What a creature's agelessness covers (bits, as OW_AGELESS has them).</summary>
     public const int NoBodilyLoss = 1, NoOldAgeDeath = 2, NoMagicalAging = 4, NoAgePenalty = 8;
 
@@ -160,7 +179,7 @@ public static class ForkAging
     public static int Ageless(World w, Creature c)
     {
         var t = w.Resources.TwoDA("fork_ageless");
-        int mode = 0;
+        int mode = c.Locals.Ints.GetValueOrDefault(ForkAgeRules.AgelessVariable);   // what a script declared (MakeAgeless)
         for (int i = 0; i < t.RowCount; i++)
         {
             bool byClass = t.GetInt(i, "Class", -1) is int cls and >= 0 && CreatureRules.ClassLevel(c, cls) is int level and > 0
