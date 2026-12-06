@@ -130,7 +130,7 @@ public class ForkRodTests
     {
         var (fx, _, w) = Setup(); using var _ = fx;
         var t = w.Resources.TwoDA(ForkRods.Table);
-        Assert.Equal(38, t.RowCount);   // 33 metamagic rods, then the rods that are their properties alone
+        Assert.Equal(46, t.RowCount);   // 33 metamagic rods, then the other rods
         int r = RowOf(w, "LesserMetaEmpower");
         Assert.Equal(0, r);
         Assert.Equal(9000, t.GetInt(r, "Price", 0));
@@ -199,5 +199,163 @@ public class ForkRodTests
         w.Module.Locals.Ints["OW_RULES_CLASSIC"] = 1;
         var again = MakeRod(w, pc, "MetaEmpower");
         Assert.False(w.Inventory.UseItemProperty(pc, again, again.Properties[0], pc.Id, pc.Location, decrement: true));
+    }
+
+    // ---- request 397, second batch ----
+
+    static Creature Near(World w, Creature pc, float x, int rep = 0)
+    {
+        var c = w.Creatures.FromTemplate(new OpenWinter.Aurora.Formats.GffStruct()); w.Register(c);
+        c.MaxHitPoints = c.CurrentHitPoints = 60;
+        CreatureRules.EnsureInit(w, c);
+        w.AddToArea(c, pc.Area!, pc.Position + new System.Numerics.Vector3(x, 0, 0), 0, exact: true);
+        w.Factions.SetPersonal(c, pc, rep); w.Factions.SetPersonal(pc, c, rep);
+        return c;
+    }
+
+    [DataFact]
+    public void MetalDetectionWeighsTheMetalNearAndNotTheWood()
+    {
+        var (fx, pc, w) = Setup(); using var _ = fx;
+        var sword = w.Inventory.CreateOn("nw_wswls001", pc, 1, "")!;
+        var staff = w.Inventory.CreateOn("nw_wdbqs001", pc, 1, "")!;
+        Assert.True(ForkRods.MetalPounds(w, sword) > 0);
+        Assert.Equal(0, ForkRods.MetalPounds(w, staff));
+        var near = Near(w, pc, 3, 100);
+        w.Inventory.CreateOn("nw_wswls001", near, 1, "");
+        near.Locals.Strings[ForkRods.MineralLocal] = "iron";
+        near.Locals.Ints[ForkRods.MineralMassLocal] = 200;
+        var rod = MakeRod(w, pc, "MetalDetection");
+        Assert.Equal("13", w.Resources.TwoDA(ForkRods.Table).Get(RowOf(w, "MetalDetection"), "Props").Split(',')[3]);   // at will
+        Assert.True(ForkRods.Use(w, pc, rod));
+    }
+
+    [DataFact]
+    public void CancellationDrainsAnItemThatFailsItsSaveAndIsSpent()
+    {
+        var (fx, pc, w) = Setup(); using var _ = fx;
+        var rod = MakeRod(w, pc, "Cancellation");
+        var ring = MakeRod(w, pc, "Splendor");
+        Assert.NotEmpty(ring.Properties);
+        w.System<CombatSystem>().Dice = new ScriptedDice(1, 20);                // 20 + 2 < 23: the item lying alone fails
+        Assert.True(ForkRods.Use(w, pc, rod, ring));
+        Assert.Empty(ring.Properties);
+        Assert.True(rod.IsDestroyed);
+        Assert.False(ForkRods.Use(w, pc, MakeRod(w, pc, "Cancellation"), null));   // nothing touched
+    }
+
+    [DataFact]
+    public void RulershipRulesTheCreaturesNearUntilItIsUsedAgain()
+    {
+        var (fx, pc, w) = Setup(); using var _ = fx;
+        var foe = Near(w, pc, 5);
+        var far = Near(w, pc, 60);
+        var rod = MakeRod(w, pc, "Rulership");
+        int dominated = EffectConstants.Of(w)["EFFECT_TYPE_DOMINATED"];
+        Assert.True(ForkRods.Use(w, pc, rod));
+        Assert.Contains(foe.Effects, e => e.Type == dominated);
+        Assert.DoesNotContain(far.Effects, e => e.Type == dominated);              // beyond 120 feet
+        Assert.True(ForkRods.Use(w, pc, rod));
+        Assert.DoesNotContain(foe.Effects, e => e.Type == dominated);
+        Assert.Equal(0, rod.Locals.Ints.GetValueOrDefault(ForkRods.RulingLocal));
+        rod.Locals.Ints[ForkRods.MinutesLocal] = ForkRods.RuleMinutes;
+        Assert.False(ForkRods.Use(w, pc, rod));                                       // its 500 minutes are gone
+        Assert.True(rod.IsDestroyed);
+    }
+
+    [DataFact]
+    public void ThunderAndLightningChoosesAPowerAndEachIsOnceADay()
+    {
+        var (fx, pc, w) = Setup(); using var _ = fx;
+        var foe = Near(w, pc, 4);
+        var rod = MakeRod(w, pc, "ThunderLightning");
+        w.System<CombatSystem>().Dice = new ScriptedDice(1, 1);                    // every save fails
+        Assert.True(ForkRods.Use(w, pc, rod, foe));                                 // asks which power
+        Assert.True(ForkPrompt.AnswerChoice(pc, ForkPrompt.LastId, 2, false));      // the thunderclap
+        Assert.True(foe.CurrentHitPoints < 60);
+        Assert.Contains(foe.Effects, e => e.Type == EffectConstants.Of(w)["EFFECT_TYPE_DEAF"]);
+        Assert.False(ForkRods.Thunder(w, pc, rod, 2, foe));                         // once a day
+        Assert.False(ForkRods.Thunder(w, pc, rod, 3, foe));                         // it spent the day's thunderclap
+        Assert.True(ForkRods.Thunder(w, pc, rod, 0, foe));
+        ForkRods.OnHit(w, Blow(w, pc, foe, rod, false, 1, 1, 1));
+        Assert.Contains(foe.Effects, e => e.Type == EffectConstants.Of(w)["EFFECT_TYPE_STUNNED"]);
+        int hp = foe.CurrentHitPoints;
+        Assert.True(ForkRods.Thunder(w, pc, rod, 1, foe));
+        ForkRods.OnHit(w, Blow(w, pc, foe, rod, false, 3, 3));
+        Assert.Equal(hp - 6, foe.CurrentHitPoints);                                  // 2d6 electricity
+    }
+
+    // ---- request 397, third batch ----
+
+    [DataFact]
+    public void AbsorptionDrawsInASpellAimedAtTheBearerAndPaysForASpellOfHerOwn()
+    {
+        var (fx, pc, w) = Setup(); using var _ = fx;
+        var foe = Near(w, pc, 4);
+        var rod = MakeRod(w, pc, "Absorption");
+        Assert.True(ForkRods.Absorb(w, foe, new SpellCastInfo { SpellId = 107, Target = pc.Id, SpellLevel = 1 }));   // magic missile
+        Assert.False(ForkRods.Absorb(w, foe, new SpellCastInfo { SpellId = Fireball, Target = pc.Id, SpellLevel = 3 }));   // aimed at a place
+        Assert.False(ForkRods.Absorb(w, pc, new SpellCastInfo { SpellId = 107, Target = pc.Id, SpellLevel = 1 }));   // her own
+        Assert.Equal(1, rod.Locals.Ints[ForkRods.StoredLocal]);
+        Assert.False(ForkRods.PayFromRod(w, pc, OpenWinter.Game.Spells.SlotKind.Memorized, 1));   // not released
+        Assert.True(ForkRods.Use(w, pc, rod));
+        Assert.False(ForkRods.PayFromRod(w, pc, OpenWinter.Game.Spells.SlotKind.Memorized, 2));   // too little; the release is gone
+        Assert.True(ForkRods.Use(w, pc, rod));
+        Assert.True(ForkRods.PayFromRod(w, pc, OpenWinter.Game.Spells.SlotKind.Memorized, 1));
+        Assert.Equal(0, rod.Locals.Ints[ForkRods.StoredLocal]);
+        rod.Locals.Ints[ForkRods.AbsorbedLocal] = ForkRods.AbsorbMax;
+        Assert.False(ForkRods.Absorb(w, foe, new SpellCastInfo { SpellId = 107, Target = pc.Id, SpellLevel = 1 }));   // fifty levels taken
+    }
+
+    [DataFact]
+    public void AlertnessIsAMaceThatHelpsInitiativeAndSoundsTheAlarm()
+    {
+        var (fx, pc, w) = Setup(); using var _ = fx;
+        var rod = MakeRod(w, pc, "Alertness");
+        Assert.Equal(9, ForkRods.BaseOf(w, RowOf(w, "Alertness")));
+        rod.BaseItem = 9;
+        int before = w.System<CombatSystem>().Initiative(pc);
+        pc.Equipment[EquipSlot.RightHand] = rod;                                    // held (the fixture character may not be able to equip it)
+        Assert.Equal(before + 1, w.System<CombatSystem>().Initiative(pc));
+        Assert.True(ForkRods.Use(w, pc, rod));
+        Assert.True(ForkPrompt.AnswerChoice(pc, ForkPrompt.LastId, 0, false));
+    }
+
+    [DataFact]
+    public void FlailingBecomesADireFlailAndBackAndShieldsOnceADay()
+    {
+        var (fx, pc, w) = Setup(); using var _ = fx;
+        var rod = MakeRod(w, pc, "Flailing");
+        Assert.True(ForkRods.Flail(w, pc, rod, 1));
+        Assert.Equal(32, rod.BaseItem);
+        Assert.Contains(rod.Properties, p => p.Type == 6 && p.CostTableValue == 3);
+        Assert.True(ForkRods.Flail(w, pc, rod, 0));
+        Assert.Equal(44, rod.BaseItem);
+        Assert.DoesNotContain(rod.Properties, p => p.Type == 6);
+        Assert.Contains(rod.Properties, p => p.Type == 15);                         // its Unique Power stays
+        Assert.True(ForkRods.Flail(w, pc, rod, 2));
+        Assert.Contains(pc.Effects, e => e.Type == EffectConstants.Of(w)["EFFECT_TYPE_AC_INCREASE"]);
+        Assert.False(ForkRods.Flail(w, pc, rod, 2));                                // once a day
+    }
+
+    [DataFact]
+    public void LordlyMightTakesItsFormsAndDrainsAndFrightens()
+    {
+        var (fx, pc, w) = Setup(); using var _ = fx;
+        var foe = Near(w, pc, 2);
+        var rod = MakeRod(w, pc, "LordlyMight");
+        Assert.True(ForkRods.Lordly(w, pc, rod, 4, null));
+        Assert.Equal(1, rod.BaseItem);                                              // flaming longsword
+        Assert.Contains(rod.Properties, p => p.Type == 16 && p.SubType == 10);
+        Assert.True(ForkRods.Lordly(w, pc, rod, 5, null));
+        Assert.Contains(rod.Properties, p => p.Type == 6 && p.CostTableValue == 4);
+        Assert.True(ForkRods.Lordly(w, pc, rod, 3, null));
+        Assert.Equal(9, rod.BaseItem);
+        Assert.Contains(rod.Properties, p => p.Type == 6 && p.CostTableValue == 1);
+        w.System<CombatSystem>().Dice = new ScriptedDice(1, 1);                    // saves fail
+        Assert.True(ForkRods.Lordly(w, pc, rod, 1, null));
+        Assert.Contains(foe.Effects, e => e.Type == EffectConstants.Of(w)["EFFECT_TYPE_FRIGHTENED"]);
+        Assert.False(ForkRods.Lordly(w, pc, rod, 1, null));                         // once a day
+        Assert.False(ForkRods.Lordly(w, pc, rod, 2, null));                         // nobody touched
     }
 }

@@ -7756,3 +7756,47 @@ Battle horror	恐怖战铠
 Arcane ballista	奥术弩炮
 Force golem	力能魔像
 Clockwork pony	发条矮种马
+Rod of Metal and Mineral Detection	金属与矿物侦测权杖
+Rod of Cancellation	取消权杖
+Rod of Rulership	统御权杖
+Rod of Thunder and Lightning	雷电权杖
+This rod is for the tabletop rules.	这支权杖只在桌面规则下有效。
+The rod lies still: there is no metal near.	权杖静静地躺在手里：附近没有金属。
+The rod pulls toward the largest mass of metal.	权杖拉着你的手，指向最大的一堆金属。
+Touch an item, or a creature that holds one.	请对着一件物品，或拿着物品的生物使用。
+The item resists the rod.	物品抵挡住了权杖。
+The rod drains the item of its magic and turns brittle.	权杖抽干了物品的魔力，自己也变得脆裂。
+You release those you ruled.	你放开了受你统御的生物。
+The rod crumbles to dust.	权杖化为尘土。
+Creatures bow to your rule: {0}.	臣服于你的生物：{0}。
+Thunder: your next blow stuns	雷鸣：下一击震慑对手
+Lightning: your next blow sparks	闪电：下一击放出电花
+Thunderclap	雷鸣爆
+Thunder and lightning	雷电齐发
+That power of the rod is spent for now.	权杖的这项能力现在用不了。
+The rod rumbles: strike within the round.	权杖隆隆作响：这一轮内出手。
+The rod crackles: strike within the round.	权杖噼啪作响：这一轮内出手。
+Rod of Absorption	吸收权杖
+Rod of Alertness	警觉权杖
+Rod of Flailing	连枷权杖
+Rod of Lordly Might	领主之力权杖
+The rod absorbs a spell of level {0}: {1} levels stored, {2} more it can take.	权杖吸收了一个 {0} 环法术：现存 {1} 环，还能再吸 {2} 环。
+The rod holds {0} spell levels and can still absorb {1}.	权杖现存 {0} 环法术能量，还能再吸 {1} 环。
+Your next spell draws on the rod's energy.	你的下一个法术将使用权杖的能量。
+The rod holds too little energy for that spell.	权杖的能量不够施放这个法术。
+Detect Good	侦测善良
+Detect Law	侦测守序
+Discern Lies	识破谎言
+Light	光亮术
+See Invisibility	识破隐形
+Alarm: sense those who mean you harm	警报：察觉想伤害你的人
+Rod form	权杖形态
+Dire flail form	巨型连枷形态
+Protection: +4 to armour class and saves	防护：护甲等级与豁免 +4
+Hold person (touch)	定身（接触）
+Drain (touch)	吸取（接触）
+Mace form	轻锤形态
+Flaming longsword form	烈焰长剑形态
+Battleaxe form	战斧形态
+Spear form	短矛形态
+Touch a creature.	请对着一个生物使用。

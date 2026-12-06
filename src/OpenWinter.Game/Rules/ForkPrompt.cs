@@ -25,6 +25,8 @@ public static class ForkPrompt
         public int Max;
         public string Callback = "";
         public List<(string Resref, string Name, int Hd, int Appearance)> List = new();
+        public Action<int>? Then;
+        public int Options;
     }
 
     static readonly ConditionalWeakTable<Creature, Pending> Waiting = new();
@@ -66,10 +68,33 @@ public static class ForkPrompt
         return p.List.Count;
     }
 
+    /// <summary>
+    /// Request 397 (rods with several powers): the engine asks the player to choose one of some lines (notify <c>prompt-choice</c>
+    /// {id, prompt, options:[{index, text}]}, answered by the request <c>prompt-choice-answer</c> {id, index, cancel}); <paramref name="then"/>
+    /// gets the index, or nothing when cancelled. The lines are English, localized by the client like any line. False with no player.
+    /// </summary>
+    public static bool Choose(World w, Creature player, string prompt, IReadOnlyList<string> options, Action<int> then)
+    {
+        if (!player.HasPlayer || w.Output == null || options.Count == 0) return false;
+        var p = new Pending { Id = ++_next, Then = then, Options = options.Count };
+        Waiting.AddOrUpdate(player, p);
+        w.Output.Notify("prompt-choice", player, new { id = p.Id, prompt, options = options.Select((o, i) => new { index = i, text = o }).ToList() }, player);
+        return true;
+    }
+
+    /// <summary>The answer to <see cref="Choose"/>; false when nothing of that id is waiting.</summary>
+    public static bool AnswerChoice(Creature player, int id, int index, bool cancel)
+    {
+        if (!Waiting.TryGetValue(player, out var p) || p.Id != id || p.Then == null) return false;
+        Waiting.Remove(player);
+        if (!cancel && index >= 0 && index < p.Options) p.Then(index);
+        return true;
+    }
+
     /// <summary>The player's answer: runs the callback. False when it answers nothing that is waiting (a stale id, the other kind of window).</summary>
     public static bool Answer(World w, Creature player, int id, bool pick, string text, int index, bool cancel)
     {
-        if (!Waiting.TryGetValue(player, out var p) || p.Id != id || p.IsPick != pick) return false;
+        if (!Waiting.TryGetValue(player, out var p) || p.Id != id || p.IsPick != pick || p.Then != null) return false;
         Waiting.Remove(player);
         bool ok = !cancel;
         if (pick)
