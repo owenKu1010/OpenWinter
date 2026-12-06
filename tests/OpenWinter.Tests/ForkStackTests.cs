@@ -22,7 +22,7 @@ namespace OpenWinter.Tests;
 public class ForkStackTests
 {
     const int Druid = 3, Ranger = 7, Wizard = 10, Hierophant = 60;
-    const int WildShape = 305, WildShape2 = 335, WildShape3 = 336, Companion = 199, IgnoreAsf = 500, Plain = 501, Scry = 502;
+    const int WildShape = 305, WildShape2 = 335, WildShape3 = 336, Companion = 199, IgnoreAsf = 500, Plain = 501, Scry = 502, EndSpellEffects = 503;
 
     static World Make(bool classic = false, bool tables = true, string? rows = null)
     {
@@ -33,15 +33,20 @@ public class ForkStackTests
     Name Label SpellCaster Arcane MemorizesSpells SpellGainTable SpellcastingAbil FeatsTable
 0   -1 0 **** **** **** **** **** ****
 3   -1 Druid 1 0 1 cls_spgn **** cls_feat_druid
+4   -1 Fighter 0 0 **** **** **** cls_feat_fight
 7   -1 Ranger 1 0 1 cls_spgn **** ****
+8   -1 Rogue 0 0 **** **** **** cls_feat_rogue
 10  -1 Wizard 1 1 1 cls_spgn **** ****
 60  -1 Hierophant 0 0 **** **** **** cls_feat_hiero
 """);
         Set("cls_spgn", "    SpellLevel0 SpellLevel1 SpellLevel2 SpellLevel3\n0   3 1 **** ****\n1   3 2 **** ****\n2   3 2 1 ****\n3   3 3 2 ****\n4   3 3 2 1\n");
-        Set("cls_feat_druid", $"    FeatLabel FeatIndex List GrantedOnLevel\n0   Comp {Companion} 3 1\n1   WS {WildShape} 3 5\n2   WS2 {WildShape2} 3 6\n3   WS3 {WildShape3} 3 7\n");
+        Set("cls_feat_druid", $"    FeatLabel FeatIndex List GrantedOnLevel\n0   Comp {Companion} 3 1\n1   WS {WildShape} 3 5\n2   WS2 {WildShape2} 3 6\n3   WS3 {WildShape3} 3 7\n4   End {EndSpellEffects} 3 1\n");
+        // PRC gives End Spell Effects (and the horse menu, Jump...) to every class.
+        Set("cls_feat_fight", $"    FeatLabel FeatIndex List GrantedOnLevel\n0   End {EndSpellEffects} 3 1\n");
+        Set("cls_feat_rogue", $"    FeatLabel FeatIndex List GrantedOnLevel\n0   End {EndSpellEffects} 3 1\n");
         Set("cls_feat_hiero", $"    FeatLabel FeatIndex List GrantedOnLevel\n0   Asf {IgnoreAsf} 3 1\n");
         var feat = new StringBuilder("    LABEL SPELLID\n");
-        feat.Append($"{Companion} AnimalCompanion 317\n{WildShape} WildShape 401\n{WildShape2} WildShape2 401\n{WildShape3} WildShape3 401\n{IgnoreAsf} IgnoreAsf ****\n{Plain} Plain ****\n{Scry} ScryFamiliar 401\n");
+        feat.Append($"{Companion} AnimalCompanion 317\n{WildShape} WildShape 401\n{WildShape2} WildShape2 401\n{WildShape3} WildShape3 401\n{IgnoreAsf} IgnoreAsf ****\n{Plain} Plain ****\n{Scry} ScryFamiliar 401\n{EndSpellEffects} EndSpellEffects 401\n");
         Set("feat", feat.ToString());
         Set("parts_chest", "    ACBONUS\n0   0\n1   1\n2   2\n3   3\n4   4\n5   5\n" + string.Concat(Enumerable.Range(6, 39).Select(i => $"{i}   {(i is 22 or 29 or 43 or 44 ? 3 : 0)}\n")));
         Set("armor", "    ARCANEFAILURE%\n0   0\n1   5\n2   10\n3   20\n4   20\n5   30\n");
@@ -163,6 +168,10 @@ public class ForkStackTests
         Assert.True(ForkStack.ArmourStopsSpells(w, druid, Druid));
         Assert.True(ForkStack.ArmourForbids(w, druid, WildShape));
         Assert.False(ForkStack.ArmourForbids(w, druid, Companion));       // calling the companion is extraordinary
+        // A feat every class has (PRC's End Spell Effects, horse menu, Jump...) is no nature power: metal leaves it (F8-71).
+        druid.Feats.Add(EndSpellEffects);
+        Assert.False(ForkStack.ArmourForbids(w, druid, EndSpellEffects));
+        Assert.Equal(-1, CreatureRules.MaxFeatUses(w, druid, EndSpellEffects));
         var wizard = Make(w, (Wizard, 5));
         Wear(wizard, 5);
         Assert.False(ForkStack.ArmourForbidden(w, wizard));

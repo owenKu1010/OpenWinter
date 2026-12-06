@@ -220,11 +220,28 @@ public static class ForkStack
             }
             else if (t.Get(i, "What").Equals(DruidArmor, StringComparison.OrdinalIgnoreCase))
             {
+                if (Universal(w, feat)) continue;
                 var granted = CreatureRules.ClassTable(w, cls, "FeatsTable");
                 for (int r = 0; r < granted.RowCount; r++)
                     if (granted.GetInt(r, "FeatIndex", -1) == feat) return true;
             }
         }
+        return false;
+    }
+
+    const int ClassFighter = 4, ClassRogue = 8;
+
+    /// <summary>
+    /// A feat every class gets (PRC puts the horse menu, End Spell Effects, Jump, the maneuvers... in every class's feat
+    /// table): the fighter's and the rogue's tables both grant it. It is nobody's nature power, and metal armour leaves it.
+    /// </summary>
+    static bool Universal(World w, int feat) => Grants(w, ClassFighter, feat) && Grants(w, ClassRogue, feat);
+
+    static bool Grants(World w, int cls, int feat)
+    {
+        var table = CreatureRules.ClassTable(w, cls, "FeatsTable");
+        for (int r = 0; r < table.RowCount; r++)
+            if (table.GetInt(r, "FeatIndex", -1) == feat) return true;
         return false;
     }
 
