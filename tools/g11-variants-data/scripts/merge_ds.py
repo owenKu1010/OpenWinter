@@ -4,6 +4,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 DS = os.path.join(HERE, 'ds_out'); OUT = os.path.join(HERE, 'merged')
 os.makedirs(OUT, exist_ok=True)
 FIX = {
+       ('SubElfRangerL4', 'CompanionAdd'): '63',   # 需求 507（J4 ApiLevel 252）：精灵猎犬（RotW 精灵巡林客 4 级「可以选」，多一个选项；fork_companion 63）
+       ('PhynxkinCompanionDruid', 'CompanionRow'): '64', ('PhynxkinCompanionRanger', 'CompanionRow'): '64',   # 猫龙（DrM）取代动物伙伴：固定 fork_companion 第 64 行（A5 的 companions.py）
        # 种族替换等级「取代」的职业特性（原书逐条查过；有对应 fork_vslot 槽的才填）：歌利亚、半兽人、暮精野蛮人，半精灵战士
        ('SubGoliathBarbarianL5', 'Replaces'): 'UNCANNY_DODGE2', ('SubGoliathBarbarianL7', 'Replaces'): 'DAMAGE_REDUCTION',
        ('SubGoliathRogueL8', 'Replaces'): 'UNCANNY_DODGE2',
@@ -109,6 +111,10 @@ FIX = {
        ('SubDragonbornPaladinL5', 'Bab'): '-1',
        ('SubDragonbornPaladinL5', 'Desc'): '无畏特殊坐骑：特殊坐骑免疫龙之气势（龙族的恐慌光环）。此替换等级的基本攻击加值比标准圣武士少 1。',
        ('SubHalfOrcDruidL6', 'UsesAdj'): '305:-1',
+       ('SubAzurinClericL1', 'Counts'): '294',            # J4 ApiLevel 206：算有驱散不死的先决条件
+       ('SubAzurinClericL9', 'SpontCureLevel'): '5',      # 5环以上不能换成治疗
+       ('SubSkarnMonkL5', 'MonkAcLoss'): '1',            # 鳞族（Skarn）武僧5级：去掉随武僧等级增长的AC加值（感知部分留）
+       ('SubHalflingDruidL5', 'WildSize'): '-1',          # 野性变身体型限制 -1 级
        ('SubHalflingDruidL5', 'UsesAdj'): '305:1',
        ('LuckyRogue', 'Replaces'): 'TRAP_SENSE',   # 书：取代标准游荡者的陷阱感知（RotW，查书 12-06）
        ('DraconicLore', 'Replaces'): 'BARDIC_KNOWLEDGE',   # 书：RotD 表 6-12 1 级用龙之逸闻知识取代逸闻知识
@@ -123,11 +129,11 @@ FIX = {
        ('DomainAccess', 'DomainGive'): '*',   # 463：玩家自选一个牧师域（J4 ApiLevel 81）
        ('DomainAccess', 'Pick'): 'DOMAIN',
        ('SubDragonbloodSorcererL4', 'Pick'): 'SPELL:3',   # 453：玩家选一个已知非最高环法术变每日3次类法术能力，引擎算损失
-       ('DomainAccess', 'Desc'): '领域使用：术士5级取代新学已知法术。玩家选一个牧师域（须是所信神的领域），获得该域神授能力，并获得该域法术。选域已实装。尚未实作：每个法术环位少一个已知法术（目前不扣）；域法术每环每天一次的施放方式也还没确认。需奥秘知识。',
+       ('DomainAccess', 'Desc'): '领域使用：术士5级取代新学已知法术。玩家选一个牧师域（须是所信神的领域），获得该域神授能力，并获得该域法术。选域与神授能力已实装。尚未实作：每个能施展的法术环位少一个已知法术（目前不扣）；术士没有领域位，「每个能施展的法术环位每天可施展一次该域法术」的次数是否照书生效还没确认。需奥秘知识。',
        ('SubDragonbloodSorcererL4', 'Desc'): '类法术能力：玩家从已知法术中选一个非最高环的法术，变成每天3次的类法术能力（施法者等级＝术士等级）；该环已知法术少一个，该环与高一环各少一个法术位；每次能用新法术环位时可改选。需昂贵材料、经验值或器材的法术不能选。',
        ('SubAzurinClericL1', 'Replaces'): 'TURN_UNDEAD',
        ('SubAzurinClericL1', 'Desc'): '引导魂能：自由动作，每轮一次，得到魅力调整值与牧师等级一半中较小者（至少1）点临时魂能素，持续1轮；每天3＋魅力调整值次。取代驱散不死（原书仍算驱散不死的前提与次数，本作目前不再有驱散不死专长）。需开启魂能。',
-       ('SubAzurinClericL4', 'Desc'): '魂触武器：移动动作，武器算作与自己阵营相同的阵营武器（中立者不能用），持续3＋牧师等级一半轮，投入的魂能素对反阵营生物加伤；每天3＋魅力调整值次。取代4级额外的2环法术位（该法术位的损失尚未实装）。需开启魂能。',
+       ('SubAzurinClericL4', 'Desc'): '魂触武器：移动动作，武器算作与自己阵营相同的阵营武器（中立者不能用），持续3＋牧师等级一半轮，投入的魂能素对反阵营生物加伤；每天3＋魅力调整值次。取代4级额外的2环法术位（从牧师 4 级起每天少一个 2 环法术位）。需开启魂能。',
        ('SubAzurinClericL9', 'Desc'): '分配魂能：标准动作，牺牲一个5环以上法术位，自己与30尺内盟友得到等于环数的魂能素至你下回合结束；没有魂能池的盟友每点恢复1生命值。取代5环以上自发施放治疗（尚未去掉：目前没有取代任何位，仍可自发施放治疗）。需开启魂能。',
        ('DeathsRuin', 'Desc'): '死亡崩坏：游荡者3级失去陷阱感知及其后续优势（不是寻找陷阱）。可对不死生物偷袭，但偷袭骰数减半（向下取整，至少1骰）。超自然能力。',
        ('HolyStalker', 'Desc'): '神圣潜行者：非邪恶游荡者10/13/16/19级之一失去削弱攻击。符合偷袭条件时攻击不死生物，每个偷袭骰改对其造成2点正能量伤害（致命攻击骰仍照掷）。超自然能力。',
@@ -193,7 +199,7 @@ h, rows = merge('fork_vslot', ('Class', 'Slot'))
 wr('fork_vslot.2da', h, rows)
 h, rows = merge('fork_variant', ('Label',))
 # 需求 453（J4 zh-api-cast，ApiLevel 66）：法术位／已知法术损失与每日次数加减的选填栏
-for _c in ('SlotLoss', 'KnownLoss', 'UsesAdj', 'Pick'):
+for _c in ('SlotLoss', 'KnownLoss', 'UsesAdj', 'Pick', 'Counts', 'MonkAcLoss', 'WildSize', 'SpontCureLevel', 'CompanionAdd'):
     if _c not in h:
         h.append(_c); [r.append('****') for r in rows]
 # 需求 418：龙裔圣武士 5 级龙驹坐骑选了就设字符串变量（Q 的 zh_dk_summon）
@@ -247,6 +253,11 @@ DESC_SUFFIX = {'SubDwarfClericL4': '（代价：从本职业 4 级起每天少 1
 for r in rows:
     sf = DESC_SUFFIX.get(r[0])
     if sf and not r[h.index('Desc')].endswith(sf.replace(' ', '_')): r[h.index('Desc')] += sf.replace(' ', '_')
+import desc_tail_zh
+sys.path.insert(0, os.path.join(HERE, '..', '..', 'new_classes')); import g11_zh  # A 的 g11_zh.V 已整格覆盖 Desc 的变体不用在这里译
+_missing = desc_tail_zh.missing([(r[0], r[h.index('Desc')]) for r in rows if not (g11_zh.V.get(r[0]) and g11_zh.V[r[0]][1])])
+assert not _missing, '说明里有英文注释却没有译文（补 desc_tail_zh.py）：%s' % _missing
+for r in rows: r[h.index('Desc')] = desc_tail_zh.apply(r[0], r[h.index('Desc')])
 wr('fork_variant.2da', h, rows)
 for n in ('fork_feat_hit', 'fork_feat_skill', 'fork_foe'):
     h, rows = merge(n, ('Feat', 'BaseItems') if n == 'fork_feat_hit' else ('Feat', 'Race') if n == 'fork_foe' else ('Feat', 'Skill', 'Cond', 'Versus'))
