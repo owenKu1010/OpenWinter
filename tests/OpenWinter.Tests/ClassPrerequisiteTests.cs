@@ -21,26 +21,15 @@ namespace OpenWinter.Tests;
 public class ClassPrerequisiteTests
 {
     // The class reasons read their wording from the shipped table, as the client does once it has loaded it.
-    static ClassPrerequisiteTests()
-    {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        while (dir != null && !File.Exists(Path.Combine(dir.FullName, "localization", "cn.tsv"))) dir = dir.Parent;
-        var table = OpenWinter.Content.UiStrings.Parse(File.ReadLines(Path.Combine(dir!.FullName, "localization", "cn.tsv")));
-        ClassReasonText.Lookup = key => table.TryGetValue(key, out var t) ? t : key;
-    }
+    static ClassPrerequisiteTests() => ClassReasonTable.Install();
 
     /// <summary>An interface with no table for it (English) shows the server's reasons as they came.</summary>
     [Fact]
     public void WithoutATranslationTheReasonsStayAsTheyCame()
     {
-        var chinese = ClassReasonText.Lookup;
-        try
-        {
-            ClassReasonText.Lookup = key => key;
-            Assert.Equal("Requires STR 13.", ClassReasonText.Chinese("Requires STR 13."));
-            Assert.Equal("requires base attack bonus +4.", ClassReasonText.FeatChinese("requires base attack bonus +4."));
-        }
-        finally { ClassReasonText.Lookup = chinese; }
+        // Its own empty table: the shared one stays as other tests (run alongside) need it.
+        Assert.Equal("Requires STR 13.", ClassReasonText.Chinese("Requires STR 13.", key => key));
+        Assert.Equal("requires base attack bonus +4.", ClassReasonText.FeatChinese("requires base attack bonus +4.", key => key));
         Assert.Equal("需要基本攻击加值 +4", ClassReasonText.FeatChinese("requires base attack bonus +4."));
     }
 

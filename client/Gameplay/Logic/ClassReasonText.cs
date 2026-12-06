@@ -93,11 +93,17 @@ public static class ClassReasonText
     ];
 
     /// <summary>The reasons a feat is locked, one per line, in the interface's language (a line with no pattern stays as it came).</summary>
-    public static string FeatChinese(string reasons) =>
-        string.Join("\n", reasons.Split('\n').Select(line => Translate(FeatTable, line)));
+    public static string FeatChinese(string reasons) => FeatChinese(reasons, Lookup);
+
+    /// <summary>As <see cref="FeatChinese(string)"/>, with the given table instead of the interface's.</summary>
+    public static string FeatChinese(string reasons, Func<string, string> lookup) =>
+        string.Join("\n", reasons.Split('\n').Select(line => Translate(FeatTable, line, lookup)));
 
     /// <summary>A class reason in the interface's language; as it came when no pattern or no translation has it.</summary>
-    public static string Chinese(string reason) => Translate(Table, reason);
+    public static string Chinese(string reason) => Translate(Table, reason, Lookup);
+
+    /// <summary>As <see cref="Chinese(string)"/>, with the given table instead of the interface's.</summary>
+    public static string Chinese(string reason, Func<string, string> lookup) => Translate(Table, reason, lookup);
 
     /// <summary>
     /// The table's entries are "ClassReason: " and the template, so that the general templates ("Requires {0} {1}.") are
@@ -110,13 +116,13 @@ public static class ClassReasonText
 
     // The first pattern that matches: its template's translation (localization/cn.tsv) with the captured parts. An English
     // interface finds no translation and keeps the server's sentence, its English words included, as it is.
-    static string Translate((Regex Pattern, string Template)[] table, string reason)
+    static string Translate((Regex Pattern, string Template)[] table, string reason, Func<string, string> lookup)
     {
         foreach (var (pattern, template) in table)
         {
             var m = pattern.Match(reason);
             if (!m.Success) continue;
-            string key = Prefix + template, local = Lookup(key);
+            string key = Prefix + template, local = lookup(key);
             if (local == key) return reason;
             var args = m.Groups.Cast<Group>().Skip(1)
                 .Select(g => g.Value switch { "Fortitude" => "强韧", "Reflex" => "反射", "Will" => "意志", var v => Words(v) })
