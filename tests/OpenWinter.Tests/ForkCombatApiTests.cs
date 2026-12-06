@@ -162,6 +162,76 @@ public class ForkCombatApiTests
         Assert.Equal(light, quick);                                                       // Rapid Reload: a move action
     }
 
+    // ------------------------------------------------------------------ 504: a crossbow in one hand
+
+    const int SmallShield = 14;
+
+    static void OneHandCrossbows(Scene s) => Table(s, "fork_weaponrange",
+        "   BaseItem Feet Increments OneHand OneHandPenalty OneHandLight SizeWeight\n0  7 80 10 **** 2 1 ****\n1  6 100 10 **** 4 **** ****\n");
+
+    int ShotBonus(Scene s, Item crossbow)
+    {
+        var foe = s.Foe(8f, 0);
+        var a = s.Combat.Rules.Context(s.Pc, foe, crossbow, false, s.Combat.Dice);
+        return s.Combat.Rules.AttackBonus(a);
+    }
+
+    [DataTheory]
+    [InlineData(LightCrossbow, 2)]
+    [InlineData(HeavyCrossbow, 4)]
+    public void ACrossbowShotFromOneHandTakesItsPenaltyAndTwoHandsTakeNone(int crossbow, int penalty)
+    {
+        using var s = Weapons();
+        OneHandCrossbows(s);
+        var bow = s.Give(s.Pc, EquipSlot.RightHand, s.Make(crossbow));
+        int both = ShotBonus(s, bow);
+        var shield = s.Give(s.Pc, EquipSlot.LeftHand, s.Make(SmallShield));
+        Assert.Equal(both - penalty, ShotBonus(s, bow));
+        Assert.Equal(penalty, ForkWeaponRange.OneHandPenalty(s.W, s.Pc, bow));
+        s.Pc.Equipment.Remove(EquipSlot.LeftHand);
+        Assert.Equal(both, ShotBonus(s, bow));
+        s.Classic();
+        s.Give(s.Pc, EquipSlot.LeftHand, shield);
+        Assert.Equal(both, ShotBonus(s, bow));                                             // the classic game: as it was
+    }
+
+    [DataFact]
+    public void ACrossbowAllowsAShieldInTheOtherHandOnlyWhereTheTableSaysSo()
+    {
+        using var s = Weapons();
+        var bow = s.Make(HeavyCrossbow);
+        OneHandCrossbows(s);
+        Assert.False(s.W.Inventory.Rules.IsTwoHanded(HeavyCrossbow, s.Pc));                // now a shield may go beside it
+        Assert.False(s.W.Inventory.Rules.IsTwoHanded(LightCrossbow, s.Pc));
+        s.Classic();
+        Assert.True(s.W.Inventory.Rules.IsTwoHanded(HeavyCrossbow, s.Pc));                 // not in the classic game
+        s.W.Module.Locals.Ints.Remove("OW_RULES_CLASSIC");
+        Assert.Equal(ForkSunder.Grip.OneHanded, ForkWeapons.GripOf(s.W, s.Pc, bow));
+        Assert.Equal(ForkSunder.Grip.Light, ForkWeapons.GripOf(s.W, s.Pc, s.Make(LightCrossbow)));
+    }
+
+    [DataFact]
+    public void ACrossbowIsLoadedOnlyWithTheOtherHandFree()
+    {
+        int Count(bool shield)
+        {
+            using var s = Weapons();
+            OneHandCrossbows(s);
+            var foe = s.Foe(8f, 0);
+            s.Pc.Feats.Add(44); s.Pc.Feats.Add(45); s.Pc.Feats.Add(46);
+            s.Give(s.Pc, EquipSlot.RightHand, s.Make(LightCrossbow));
+            if (shield) s.Give(s.Pc, EquipSlot.LeftHand, s.Make(SmallShield));
+            s.Give(s.Pc, EquipSlot.Bolts, s.Make(Bolt)).StackSize = 99;
+            int shots = 0;
+            s.Combat.AttackResolved += o => { if (o.Context.Attacker == s.Pc && !o.OutOfAmmo) shots++; };
+            s.Fight(s.Pc, foe);
+            for (int i = 0; i < 235; i++) s.F.Server.Tick(.1f);
+            return shots;
+        }
+        Assert.InRange(Count(false), 4, 5);
+        Assert.Equal(1, Count(true));                                                      // the first shot, then no hand to load with
+    }
+
     // ------------------------------------------------------------------ 54: grapple tables
 
     [DataFact]
