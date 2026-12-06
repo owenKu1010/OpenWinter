@@ -52,6 +52,10 @@ public partial class BazaarWindow : Control
     string _matmode = "";
     bool _canSetMatmode;
     VBoxContainer _matBar = null!;
+    /// <summary>The shelf switches the player may tick (request 482, ApiLevel 129): store-open's switches, e.g. OW_BAZAAR_TECH.</summary>
+    public sealed record Switch(string Name, string Label, bool On, bool CanSet);
+    readonly List<Switch> _switches = new();
+    HFlowContainer _switchBar = null!;
     public string Matmode => _matmode;
 
     PanelContainer _panel = null!;
@@ -109,6 +113,13 @@ public partial class BazaarWindow : Control
                 _gold = d.TryGetProperty("playerGold", out var g) && g.TryGetInt32(out int pg) ? pg : 0;
                 _matmode = d.TryGetProperty("matmode", out var mm) ? mm.GetString() ?? "" : "";
                 _canSetMatmode = d.TryGetProperty("canSetMatmode", out var cm) && cm.ValueKind == JsonValueKind.True;
+                _switches.Clear();
+                if (d.TryGetProperty("switches", out var sws) && sws.ValueKind == JsonValueKind.Array)
+                    foreach (var sw in sws.EnumerateArray())
+                        _switches.Add(new Switch(sw.TryGetProperty("name", out var sn) ? sn.GetString() ?? "" : "",
+                            sw.TryGetProperty("label", out var sl) ? sl.GetString() ?? "" : "",
+                            sw.TryGetProperty("on", out var so) && so.ValueKind == JsonValueKind.True,
+                            sw.TryGetProperty("canSet", out var sc) && sc.ValueKind == JsonValueKind.True));
                 _wares.Clear();
                 if (d.TryGetProperty("items", out var items))
                     foreach (var e in items.EnumerateArray())
@@ -161,6 +172,10 @@ public partial class BazaarWindow : Control
         head.AddChild(close);
         root.AddChild(head);
         root.AddChild(new CraftArt.Stitching { CustomMinimumSize = new Vector2(0, 4) });
+        // Shelf switches (request 482): wares the player chooses to have on sale.
+        _switchBar = new HFlowContainer { Name = "BazaarSwitches", Visible = false };
+        _switchBar.AddThemeConstantOverride("h_separation", Palette.Space4);
+        root.AddChild(_switchBar);
 
         var cols = Ui.HBox(Palette.Space4);
         cols.SizeFlagsVertical = SizeFlags.ExpandFill;
@@ -223,9 +238,24 @@ public partial class BazaarWindow : Control
         right.AddChild(_slip);
     }
 
+    void FillSwitches()
+    {
+        foreach (var c in _switchBar.GetChildren()) { _switchBar.RemoveChild(c); c.QueueFree(); }
+        _switchBar.Visible = _switches.Count > 0;
+        foreach (var s in _switches)
+        {
+            var box = new CheckBox { Name = $"BazaarSwitch_{s.Name}", Text = s.Label.Length > 0 ? s.Label : s.Name, ButtonPressed = s.On, Disabled = !s.CanSet, FocusMode = FocusModeEnum.None };
+            box.TooltipText = UiLanguage.T(s.CanSet ? "Ticked: these wares are on sale." : "Only the host or a DM can change this.");
+            string name = s.Name;
+            box.Toggled += on => Session.Request("bazaar-switch", new { name, on });
+            _switchBar.AddChild(box);
+        }
+    }
+
     void Refresh()
     {
         _purse.Text = ItemUi.Gp(_gold);
+        FillSwitches();
         FillShelves();
         FillWares();
         WriteBill();

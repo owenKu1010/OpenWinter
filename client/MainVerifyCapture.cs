@@ -298,6 +298,7 @@ public partial class Main
         if (_args.ContainsKey("verify-cheat")) await VerifyCheat(dir);
         if (_args.ContainsKey("verify-race-pick")) await VerifyRacePick(dir);
         if (_args.ContainsKey("verify-rod-stand")) await VerifyRodStand(dir);
+        if (_args.ContainsKey("verify-extra-rings")) await VerifyExtraRings(dir);
         if (_args.ContainsKey("verify-417")) await VerifySpells417(dir);
         if (_args.ContainsKey("verify-zones")) await VerifyZones(dir);
         if (_args.ContainsKey("verify-bazaar")) await VerifyBazaar(dir);
@@ -958,6 +959,8 @@ public partial class Main
             view["bazaar"] = true;
             view["matmode"] = matmode;
             view["canSetMatmode"] = canSet;
+            // request 482 (ApiLevel 129): the shelf switches, as J4's server sends them
+            if (!view.ContainsKey("switches")) view["switches"] = System.Text.Json.Nodes.JsonNode.Parse("""[{"name":"OW_BAZAAR_TECH","label":"出售现代与未来科技武器","on":false,"canSet":true},{"name":"OW_BAZAAR_TEST","label":"（测试）只有主持人能改","on":true,"canSet":false}]""");
             foreach (var item in view["items"]!.AsArray())
                 if (shelfOf.TryGetValue(item!["id"]!.GetValue<uint>(), out var s)) { item["shelf"] = s.Shelf; item["source"] = s.Source; }
             w.Output?.Notify("store-open", store, view, pc);
