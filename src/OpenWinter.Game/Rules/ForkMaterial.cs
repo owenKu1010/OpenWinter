@@ -1,0 +1,73 @@
+using OpenWinter.Aurora.Formats;
+using OpenWinter.Game.Objects;
+
+namespace OpenWinter.Game.Rules;
+
+/// <summary>
+/// The special materials of the rulebooks (mithral, adamantine, darkwood, dragonhide, glassteel, …) as one table instead of
+/// one hard-coded rule each. An item names its material in <see cref="MaterialField"/> (a row label of
+/// <c>fork_material.2da</c>); the old integer local <c>OW_MITHRAL</c> = 1 still means "mithral" and is answered by the
+/// table's <c>mithral</c> row when it has one, and by the built-in numbers when it has not.
+/// <para>
+/// Columns: <c>Label</c>, <c>Name</c>, <c>Light</c>, <c>Medium</c>, <c>Heavy</c>, <c>Shield</c> (price added to armour of that
+/// weight class or to a shield), <c>Weapon</c> (price added to a weapon), <c>PerLb</c> (price added per pound to anything
+/// else), <c>Hardness</c>, <c>HpInch</c>, <c>WeightPct</c> (100 = unchanged, 50 = half), <c>AsfCut</c> (arcane failure
+/// points removed), <c>CheckCut</c> (check penalty points removed, never below none), <c>DexUp</c> (maximum Dexterity bonus
+/// added; no cap stays no cap), <c>Lighter</c> (1 = armour counts as one weight class lighter), <c>Druid</c> (1 = not metal),
+/// <c>Armor</c>, <c>Weap</c> (1 = may be made of it), <c>Note</c>. A column left as <c>****</c> means no change, so a table
+/// may fill only what the book says. Classic rules ignore all of it, like mithral always did.
+/// </para>
+/// </summary>
+public static class ForkMaterial
+{
+    public const string Table = "fork_material";
+    public const string MaterialField = "xMaterial";
+    public const int Unknown = -1;
+
+    /// <summary>What a material does to the numbers; every field already resolved (no <c>****</c> left).</summary>
+    public sealed record Effect(string Label, int AsfCut, int CheckCut, int DexUp, bool Lighter, int WeightPct, bool NotMetal);
+
+    /// <summary>The built-in mithral, used for <c>OW_MITHRAL</c> when the module ships no table row for it.</summary>
+    static readonly Effect BuiltInMithral = new("mithral", ForkMithral.AsfCut, ForkMithral.CheckCut, ForkMithral.DexBonus, true, 50, false);
+
+    public static TwoDA? Sheet(World w) => w.Resources.TwoDA(Table) is { RowCount: > 0 } table ? table : null;
+
+    /// <summary>The table row an item's material points at, or <see cref="Unknown"/>.</summary>
+    public static int Row(World w, Item item)
+    {
+        if (Sheet(w) is not { } table) return Unknown;
+        string said = item.Template.GetString(MaterialField, "").Trim();
+        if (said.Length == 0 && item.Locals.Ints.GetValueOrDefault(ForkMithral.Local) == 1) said = "mithral";
+        if (said.Length == 0) return Unknown;
+        for (int row = 0; row < table.RowCount; row++)
+            if (string.Equals(table.Get(row, "Label").Trim(), said, StringComparison.OrdinalIgnoreCase)) return row;
+        return Unknown;
+    }
+
+    /// <summary>The effect of the item's material, or null for none (and always null under the classic rules).</summary>
+    public static Effect? Of(World w, Item? item)
+    {
+        if (item == null || w.ClassicRules) return null;
+        int row = Row(w, item);
+        if (row != Unknown && Sheet(w) is { } table)
+            return new Effect(table.Get(row, "Label").Trim(), Number(table, row, "AsfCut"), Number(table, row, "CheckCut"),
+                Number(table, row, "DexUp"), Number(table, row, "Lighter") == 1, Number(table, row, "WeightPct", 100), Number(table, row, "Druid") == 1);
+        return item.Locals.Ints.GetValueOrDefault(ForkMithral.Local) == 1 ? BuiltInMithral : null;
+    }
+
+    /// <summary>The price the material adds to an armour (by weight class 0 light, 1 medium, 2 heavy), shield or weapon, in gold.</summary>
+    public static int PriceAdded(World w, Item item, string column, int pounds)
+    {
+        if (w.ClassicRules || Row(w, item) is var row && row == Unknown || Sheet(w) is not { } table) return 0;
+        int flat = Number(table, row, column);
+        return flat + Number(table, row, "PerLb") * Math.Max(0, pounds);
+    }
+
+    static int Number(TwoDA table, int row, string column, int fallback = 0)
+    {
+        if (Array.IndexOf(table.Columns, column) < 0) return fallback;
+        string cell = table.Get(row, column).Trim();
+        return cell.Length == 0 || cell == "****" ? fallback
+            : int.TryParse(cell, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int value) ? value : fallback;
+    }
+}

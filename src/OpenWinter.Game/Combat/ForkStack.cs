@@ -125,7 +125,9 @@ public static class ForkStack
     /// base game's torso 22 and 29, as against the hide armour's 43 and 44), and so is everything from the chain shirt up.
     /// Armour that is not metal for its make (dragonhide, wood, root) says so with OW_METAL -1 on the item.
     /// </summary>
-    public static bool IsMetalBody(World w, Item item) => IsMetal(item, CreatureRules.ArmourItemAC(w, item), TorsoOf(item));
+    public static bool IsMetalBody(World w, Item item) =>
+        item.Locals.Ints.GetValueOrDefault(ForkWeatherSystem.MetalLocal) == 0 && ForkArmor.Metal(w, item) is { } table
+            ? table : IsMetal(item, CreatureRules.ArmourItemAC(w, item), TorsoOf(item));
 
     /// <summary>The base game's parts_chest rows of hide armour (ACBONUS 3 like studded leather, which is metal).</summary>
     static readonly int[] HideTorsos = [43, 44];
@@ -196,7 +198,8 @@ public static class ForkStack
     }
 
     static bool Offends(World w, Item item, int bit) => bit == EquipSlot.Chest
-        ? IsMetalBody(w, item) : IsMetalShield(item);
+        ? IsMetalBody(w, item)
+        : item.Locals.Ints.GetValueOrDefault(ForkWeatherSystem.MetalLocal) == 0 && ForkShield.Metal(w, item) is { } table ? table : IsMetalShield(item);
 
     /// <summary>baseitems.2da rows of the game's small and large shields: their cost and weight (9 gp 6 lb, 20 gp 15 lb)
     /// are the PHB's light and heavy steel shields (p.123), while the tower shield is the PHB's great wooden shield.</summary>

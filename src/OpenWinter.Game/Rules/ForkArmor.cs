@@ -92,6 +92,20 @@ public static class ForkArmor
     public static bool Druid(World w, Item item) => Flag(w, Row(w, item), "Druid");
 
     /// <summary>
+    /// Whether the table says the armour is metal (the opposite of its Druid flag): true or false when the table has a
+    /// Druid column and a row for this armour, null when it does not say, so the caller keeps its old guess.
+    /// </summary>
+    public static bool? Metal(World w, Item item)
+    {
+        // A special material says first: dragonhide, darkwood and bone are not metal, adamantine and mithral are.
+        if (ForkMaterial.Of(w, item) is { } material && ForkMaterial.Sheet(w) is not null && ForkMaterial.Row(w, item) != ForkMaterial.Unknown && material.NotMetal) return false;
+        int row = Row(w, item);
+        if (row == Unknown || Sheet(w) is not { } table || Array.IndexOf(table.Columns, "Druid") < 0) return null;
+        int druid = Cell(w, row, "Druid");
+        return druid == Unknown ? null : druid != 1;
+    }
+
+    /// <summary>
     /// Whether wearing it takes an exotic armour proficiency. False when the table does not say, so a table written
     /// before the column existed still works.
     /// </summary>

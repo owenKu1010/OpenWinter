@@ -7,10 +7,10 @@ namespace OpenWinter.Game.Rules;
 /// The pieces of gear the rulebooks bolt onto other gear. The core book gives three (SRD "Armor Spikes", "Shield
 /// Spikes", "Gauntlet, Locked"):
 /// <list type="bullet">
-/// <item>Armour spikes: five pounds, 10 gp, and a point of piercing damage when the wearer grapples or body-checks.</item>
-/// <item>Shield spikes: five pounds, 10 gp, and a point of piercing damage on a shield bash. A shield cannot carry spikes
+/// <item>Armour spikes (PHB table): ten pounds, 50 gp, and 1d6 piercing (1d4 for a Small wearer) when the wearer grapples.</item>
+/// <item>Shield spikes: five pounds, 10 gp, and the shield bash becomes piercing. A shield cannot carry spikes
 /// and be used as armour spikes at the same time, which is what carrying only one shield already means.</item>
-/// <item>A locked gauntlet: five pounds, 8 gp; the weapon in that hand cannot be knocked out of it, and the hand is spent
+/// <item>A locked gauntlet: five pounds, 8 gp (a plain gauntlet is two pounds, 2 gp); the weapon in that hand cannot be knocked out of it, and the hand is spent
 /// (it can hold the weapon and nothing else), which is why taking it off takes a full-round action.</item>
 /// </list>
 /// The supplements add a dozen more, and they are the same shape: a thing bolted onto armour or a shield that costs a
@@ -29,14 +29,20 @@ public static class ForkGear
     /// <summary>Set on a gauntlet that locks around the weapon.</summary>
     public const string LockedField = "xLockedGauntlet";
 
-    /// <summary>Weight the spikes add, in tenths of a pound (five pounds).</summary>
+    /// <summary>Weight shield spikes add, in tenths of a pound (five pounds).</summary>
     public const int SpikesTenths = 50;
 
-    /// <summary>The extra piercing damage spikes deal, per blow.</summary>
-    public const int SpikesDamage = 1;
+    /// <summary>Weight armour spikes add, in tenths of a pound (ten pounds, PHB).</summary>
+    public const int ArmourSpikesTenths = 100;
 
-    /// <summary>Weight a locked gauntlet has that a plain one has not, in tenths of a pound.</summary>
-    public const int LockedTenths = 50;
+    /// <summary>Price armour spikes add, in gold; shield spikes add <see cref="ShieldSpikesCost"/>.</summary>
+    public const int ArmourSpikesCost = 50, ShieldSpikesCost = 10;
+
+    /// <summary>What a locked gauntlet has over a plain one (5 lb and 8 gp against 2 lb and 2 gp): tenths of a pound and gold.</summary>
+    public const int LockedTenths = 30, LockedCost = 6;
+
+    /// <summary>The base item of body armour.</summary>
+    const int ArmourBaseItem = 16;
 
     /// <summary>The module table of the bolt-on gear the supplements add.</summary>
     public const string Table = "fork_gear";
@@ -67,7 +73,8 @@ public static class ForkGear
     /// </summary>
     public static int ExtraWeightTenths(World w, GffStruct template)
     {
-        int extra = Spiked(template) ? SpikesTenths : 0;
+        int extra = Spiked(template) ? (template.GetInt("BaseItem", 0) == ArmourBaseItem ? ArmourSpikesTenths : SpikesTenths) : 0;
+        if (Locked(template)) extra += LockedTenths;
         int row = Row(w, template);
         if (row == Unknown || Sheet(w) is not { } table) return extra;
         return extra + Math.Max(0, table.GetInt(row, "Weight", 0));
@@ -76,9 +83,11 @@ public static class ForkGear
     /// <summary>What the gear adds to the item's price, in gold. Zero when it carries nothing.</summary>
     public static int ExtraCost(World w, GffStruct template)
     {
+        int extra = Spiked(template) ? (template.GetInt("BaseItem", 0) == ArmourBaseItem ? ArmourSpikesCost : ShieldSpikesCost) : 0;
+        if (Locked(template)) extra += LockedCost;
         int row = Row(w, template);
-        if (row == Unknown || Sheet(w) is not { } table) return 0;
-        return Math.Max(0, table.GetInt(row, "Cost", 0));
+        if (row == Unknown || Sheet(w) is not { } table) return extra;
+        return extra + Math.Max(0, table.GetInt(row, "Cost", 0));
     }
 
     /// <summary>The table's name for the gear ("迷彩"), empty when it names none.</summary>

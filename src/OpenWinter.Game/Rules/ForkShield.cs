@@ -77,6 +77,17 @@ public static class ForkShield
     /// <summary>The shield's AC bonus, or <see cref="Unknown"/> when the table does not say (then baseitems does).</summary>
     public static int Ac(World w, Item item) => Cell(w, Row(w, item), "AC");
 
+    /// <summary>
+    /// The most Dexterity bonus the shield allows (the tower shield's +2), or <see cref="Unknown"/> when the table has no
+    /// MaxDex column or the row leaves it as ****. 100 means no limit.
+    /// </summary>
+    public static int MaxDex(World w, Item item)
+    {
+        int row = Row(w, item);
+        if (row == Unknown || Sheet(w) is not { } table || Array.IndexOf(table.Columns, "MaxDex") < 0) return Unknown;
+        return Cell(w, row, "MaxDex");
+    }
+
     /// <summary>The armour check penalty, as a negative number or 0, or <see cref="Unknown"/>.</summary>
     public static int CheckPenalty(World w, Item item) => Cell(w, Row(w, item), "CheckPenalty");
 
@@ -100,6 +111,15 @@ public static class ForkShield
         // A table written before the column existed has no such column, and answers no.
         if (Array.IndexOf(table.Columns, "Druid") < 0) return false;
         return Cell(w, row, "Druid") == 1;
+    }
+
+    /// <summary>Whether the table says the shield is metal (not Druid); null when it does not say.</summary>
+    public static bool? Metal(World w, Item item)
+    {
+        int row = Row(w, item);
+        if (row == Unknown || Sheet(w) is not { } table || Array.IndexOf(table.Columns, "Druid") < 0) return null;
+        int druid = Cell(w, row, "Druid");
+        return druid == Unknown ? null : druid != 1;
     }
 
     /// <summary>buckler, light, heavy or tower; empty when the table does not say.</summary>

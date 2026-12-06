@@ -245,4 +245,32 @@ public class ForkArmorTests
         Assert.Equal("banded", ForkArmor.Label(w, 5));
         Assert.Equal(6, CreatureRules.ArmourItemAC(w, armour));
     }
+
+    [Fact]
+    public void TheDruidColumnDecidesWhetherArmourIsMetal()
+    {
+        var w = Make();
+        // Bark and hide are not metal even where their AC would call them so; mountain plate and a chain shirt are.
+        Assert.False(ForkArmor.Metal(w, Armour("bark")));
+        Assert.False(ForkArmor.Metal(w, Armour("hide")));
+        Assert.True(ForkArmor.Metal(w, Armour("mountain_plate")));
+        Assert.True(ForkArmor.Metal(w, Armour("chain_shirt")));
+        Assert.False(OpenWinter.Game.Combat.ForkStack.IsMetalBody(w, Armour("bark")));
+        Assert.True(OpenWinter.Game.Combat.ForkStack.IsMetalBody(w, Armour("mountain_plate")));
+        // Silent where the table is: an armour naming no kind keeps the old AC-based guess.
+        Assert.Null(ForkArmor.Metal(w, Armour(null)));
+    }
+
+    [Fact]
+    public void BoltOnGearCostsWhatThePlayersHandbookSays()
+    {
+        var w = Make();
+        var armoured = Armour("chain_shirt");
+        armoured.Template.SetInt(ForkGear.SpikesField, 1).SetInt("BaseItem", 16);
+        Assert.Equal(100, ForkGear.ExtraWeightTenths(w, armoured.Template));   // armour spikes: 10 lb
+        Assert.Equal(50, ForkGear.ExtraCost(w, armoured.Template));            // 50 gp
+        var gauntlet = new GffStruct(0).SetInt(ForkGear.LockedField, 1);
+        Assert.Equal(ForkGear.LockedTenths, ForkGear.ExtraWeightTenths(w, gauntlet));
+        Assert.Equal(ForkGear.LockedCost, ForkGear.ExtraCost(w, gauntlet));
+    }
 }

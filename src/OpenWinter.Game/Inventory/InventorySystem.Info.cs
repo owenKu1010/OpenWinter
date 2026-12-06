@@ -121,7 +121,8 @@ public sealed partial class InventorySystem
             {
                 name = ForkShield.Name(_world, item),
                 weight = "Shield",
-                maxDex = -1,
+                maxDex = ForkShield.MaxDex(_world, item) is var shieldDex and >= 0 and < 100
+                    ? global::OpenWinter.Game.Rules.ForkMithral.MaxDex(_world, item, shieldDex) : -1,
                 checkPenalty = -CreatureRules.ShieldCheck(_world, item),
                 spellFailure = CreatureRules.ShieldFailure(_world, item),
                 exotic = false,
