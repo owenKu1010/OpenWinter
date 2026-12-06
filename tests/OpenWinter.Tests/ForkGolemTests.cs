@@ -299,8 +299,8 @@ public class ForkGolemTests
     {
         var src = new MemorySource("rockshot");
         src.Set(ResKey.Of("fork_breath", ResType.TwoDA), System.Text.Encoding.ASCII.GetBytes(string.Join("\n", "2DA V2.0", "",
-            "   Label Local Shape LenMin Width Dice StrMod Save DC Cooldown Ammo AimDC",
-            "0 rockshot OW_ROCKSHOT Hurl 200 5 6d6 1 Reflex 15 1 3d4 15", "")));
+            "   Label Local Shape LenMin Width Dice StrMod Save DC Cooldown Ammo AimDC Reload BigHD BigDice",
+            "0 rockshot OW_ROCKSHOT Hurl 200 5 6d6 1 Reflex 15 1 3d4 15 **** **** ****", "")));
         w.Resources.AddFirst(src);
         w.Resources.ClearCaches();
     }
@@ -513,5 +513,61 @@ public class ForkGolemTests
         Assert.Equal(1, g.Skills[7]);                                                           // the three ranks came from the one it named, not from the highest (skill 5)
         Assert.Equal(9, g.Skills[5]);
         Assert.IsType<WaitAction>(g.Actions[^1]);                                               // a full round: nothing else for six seconds
+    }
+
+    [DataFact]
+    public void ARockStaysOnItsSquareOnceItHitAndEachEarlierMissAddsTwoToTheNextCheck()
+    {
+        var (w, g) = Make();
+        var src = new MemorySource("rockaim");
+        int bab = CreatureRules.BaseAttackBonus(w, g);
+        int intMod = CreatureRules.AbilityScore(w, g, NwRules.AbilityInt) > 0 ? CreatureRules.AbilityModifier(w, g, NwRules.AbilityInt) : 0;
+        int dc = 10 + bab + intMod + 2;                                                      // a 10 misses by 2: and hits once it has missed one time
+        src.Set(ResKey.Of("fork_breath", ResType.TwoDA), System.Text.Encoding.ASCII.GetBytes(string.Join("\n", "2DA V2.0", "",
+            "   Label Local Shape LenMin Width Dice StrMod Save DC Cooldown Ammo AimDC",
+            $"0 rockshot OW_ROCKSHOT Hurl 200 5 6d6 0 Reflex 15 **** **** {dc}", "")));
+        w.Resources.AddFirst(src); w.Resources.ClearCaches();
+        g.Locals.Ints["OW_ROCKSHOT"] = 1;
+        var foe = Foe(w, g, 30);
+        var combat = w.System<CombatSystem>();
+        combat.Dice = new ScriptedDice(1, 10, 1, 7, 3, 3, 3, 3, 3, 3, 1);                   // the check 10 misses, the direction 1
+        Assert.Equal(0, combat.Breath(g, "rockshot", foe));
+        Assert.Equal(200, foe.CurrentHitPoints);
+        Assert.Equal(1, g.Locals.Ints[CombatSystem.HurlMisses + "rockshot"]);
+        g.Locals.Floats.Clear();
+        combat.Dice = new ScriptedDice(1, 10, 3, 3, 3, 3, 3, 3, 1);                          // the same 10, and one miss behind it: +2, it lands
+        Assert.Equal(1, combat.Breath(g, "rockshot", foe));
+        Assert.Equal(182, foe.CurrentHitPoints);
+        g.Locals.Floats.Clear();
+        combat.Dice = new ScriptedDice(1, 1, 3, 3, 3, 3, 3, 3, 1);                           // a 1 would miss, but it is on the square now and stays on it
+        Assert.Equal(1, combat.Breath(g, "rockshot", foe));
+        Assert.Equal(166, foe.CurrentHitPoints);                                          // no check was rolled: the 1 went into the damage dice (1+3x5)
+        g.Locals.Floats.Clear();
+        var other = Foe(w, g, 60);                                                            // another target: aimed again, the check is rolled again
+        combat.Dice = new ScriptedDice(1, 1, 1);
+        Assert.Equal(0, combat.Breath(g, "rockshot", other));
+        Assert.Equal(200, other.CurrentHitPoints);
+    }
+
+    [DataFact]
+    public void ARockBreaksWhatIsInItsSquareLoadsForTwoMoveActionsAndTheHugeOnesThrow6d8()
+    {
+        var (w, g) = Make();
+        var src = new MemorySource("rockbig");
+        src.Set(ResKey.Of("fork_breath", ResType.TwoDA), System.Text.Encoding.ASCII.GetBytes(string.Join("\n", "2DA V2.0", "",
+            "   Label Local Shape LenMin Width Dice StrMod Save DC Cooldown AimDC Reload BigHD BigDice",
+            "0 rockshot OW_ROCKSHOT Hurl 200 5 6d6 0 Reflex 15 1 5 2 1 6d8", "")));
+        w.Resources.AddFirst(src); w.Resources.ClearCaches();
+        g.Locals.Ints["OW_ROCKSHOT"] = 1;
+        var foe = Foe(w, g, 30);
+        var crate = new Placeable { HitPoints = 100, CurrentHitPoints = 100 };
+        w.AddToArea(crate, g.Area!, g.Position + new Vector3(30, 0, 0), 0);
+        var combat = w.System<CombatSystem>();
+        combat.Dice = new ScriptedDice(1, 20, 8, 8, 8, 8, 8, 8, 1);                           // 6d8, all eights: 48 (the Hit Dice are enough for the big dice)
+        Assert.Equal(1, combat.Breath(g, "rockshot", foe));
+        Assert.Equal(152, foe.CurrentHitPoints);
+        Assert.True(crate.CurrentHitPoints < 100);                                            // "creatures and objects"
+        Assert.IsType<WaitAction>(g.Actions[^1]);                                             // two move actions to load it again
+        Assert.Equal(CombatSystem.BreathCooling, combat.Breath(g, "rockshot", foe));
     }
 }
