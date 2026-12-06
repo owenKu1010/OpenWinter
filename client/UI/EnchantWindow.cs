@@ -475,6 +475,9 @@ public partial class EnchantWindow : Control
             _left.AddChild(tab);
         }
         _middle.AddChild(Ui.Section(UiLanguage.T("Choose an item")));
+        var hint = Ui.Text(UiLanguage.T("This page remakes an armor, shield or weapon you carry. Get the plain item first; the price shown is only the extra the material costs."), Ui.TextStyle.Caption, Palette.TextMuted);
+        hint.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _middle.AddChild(hint);
         var items = d.GetProperty("items").EnumerateArray().ToList();
         bool classic = d.TryGetProperty("classic", out var classicFlag) && classicFlag.GetBoolean();
         if (items.Count == 0)
