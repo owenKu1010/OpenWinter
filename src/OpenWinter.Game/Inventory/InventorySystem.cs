@@ -1,5 +1,6 @@
 using OpenWinter.Game.Areas;
 using OpenWinter.Game.Objects;
+using OpenWinter.Game.Rules;
 using OpenWinter.Game.Scripting;
 
 namespace OpenWinter.Game.Inventory;
@@ -988,6 +989,8 @@ public sealed partial class InventorySystem : IWorldSystem
     public string[] Icon(Item item, Creature? viewer = null)
     {
         if (SpellScrollIcon(item) is { } spell) return [spell];
+        // A weapon from fork_weapons.2da with an icon of its own (接口 510) is drawn with it whole, as a simple item is.
+        if (ForkWeaponKind.Icon(_world, item) is { Length: > 0 } own && HasIcon(own)) return [own];
         var bi = _world.Resources.TwoDA("baseitems");
         string cls = bi.Get(item.BaseItem, "ItemClass").ToLowerInvariant();
         int type = int.TryParse(bi.Get(item.BaseItem, "ModelType"), out var t) ? t : 0;
