@@ -296,6 +296,8 @@ public partial class Main
         if (_args.ContainsKey("verify-hench-window")) await VerifyHenchWindow(dir);
         if (_args.ContainsKey("verify-real-api")) await VerifyRealApi(dir);
         if (_args.ContainsKey("verify-cheat")) await VerifyCheat(dir);
+        if (_args.ContainsKey("verify-race-pick")) await VerifyRacePick(dir);
+        if (_args.ContainsKey("verify-rod-stand")) await VerifyRodStand(dir);
         if (_args.ContainsKey("verify-417")) await VerifySpells417(dir);
         if (_args.ContainsKey("verify-zones")) await VerifyZones(dir);
         if (_args.ContainsKey("verify-bazaar")) await VerifyBazaar(dir);

@@ -61,15 +61,24 @@ public partial class CharacterPanel : UiTheme.Window
         CharacterSheetRefresh.Attach(this, Session);
         Session.NotifyReceived += OnNotify;
         VariantPickWindow.Changed += OnVariantPicks;
-        TreeExiting += () => { Session.NotifyReceived -= OnNotify; VariantPickWindow.Changed -= OnVariantPicks; };
+        RacePickWindow.Changed += OnVariantPicks;
+        TreeExiting += () => { Session.NotifyReceived -= OnNotify; VariantPickWindow.Changed -= OnVariantPicks; RacePickWindow.Changed -= OnVariantPicks; };
     }
 
     /// <summary>The classes and levels the variant choices were last asked for (asked again when they change).</summary>
     string _variantAsked = "";
-    Button? _variantButton;
+    Button? _variantButton, _raceButton;
+    /// <summary>The creature the racial choices were last asked for (request 457).</summary>
+    uint _raceAsked;
 
     void OnVariantPicks()
     {
+        if (_raceButton != null && IsInstanceValid(_raceButton))
+        {
+            _raceButton.Visible = RacePickWindow.Any;
+            _raceButton.Modulate = RacePickWindow.AnyPending ? Palette.AccentBright : Colors.White;
+            _raceButton.TooltipText = UiLanguage.T(RacePickWindow.AnyPending ? "Your race leaves a choice still to make." : "The choices your race leaves to you.");
+        }
         if (_variantButton == null || !IsInstanceValid(_variantButton)) return;
         _variantButton.Visible = VariantPickWindow.Any;
         _variantButton.Modulate = VariantPickWindow.AnyPending ? Palette.AccentBright : Colors.White;
@@ -83,6 +92,7 @@ public partial class CharacterPanel : UiTheme.Window
     {
         var classes = d.GetProperty("classes").EnumerateArray().Select(c => (Id: I(c, "id"), Level: I(c, "level"))).ToList();
         string key = Session.ControlledId + "|" + string.Join(";", classes.Select(c => $"{c.Id}:{c.Level}"));
+        if (_raceAsked != Session.ControlledId) { _raceAsked = Session.ControlledId; Session.Request("race-pick-list", new { }); }
         if (key == _variantAsked) return;
         if (_variantAsked.Split('|')[0] != key.Split('|')[0]) VariantPickWindow.ByClass.Clear();   // another character
         _variantAsked = key;
@@ -114,6 +124,7 @@ public partial class CharacterPanel : UiTheme.Window
             return;
         }
         if (m.Kind == VariantPickWindow.Kind) { VariantPickWindow.Take(m); return; }
+        if (m.Kind == RacePickWindow.Kind) { RacePickWindow.Take(m); return; }
         if (m.Kind != "character-sheet" || m.Subject != Session.ControlledId) return;
         if (_last?.RootElement.GetRawText() == m.Json) return;
         _last?.Dispose();
@@ -311,6 +322,9 @@ public partial class CharacterPanel : UiTheme.Window
         _variantButton = Ui.Button("Variant choices", () => VariantPickWindow.Show(GetParent(), Session, classIds));
         _variantButton.Name = "VariantChoices";
         bottom.AddChild(_variantButton);
+        _raceButton = Ui.Button("Racial choices", () => RacePickWindow.Show(GetParent(), Session));
+        _raceButton.Name = "RaceChoices";
+        bottom.AddChild(_raceButton);
         OnVariantPicks();
         _levelUp = Ui.Button("Level Up", () => LevelUpRequested?.Invoke(), "PrimaryButton", "levelup");
         _levelUp.CustomMinimumSize = new Vector2(128, 34);
