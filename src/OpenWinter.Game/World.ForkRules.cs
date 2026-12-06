@@ -39,5 +39,7 @@ public sealed partial class World
         LoadSystemChoices();
         ApplyRulesChoice();
         ApplyPnpOff();
+        LoadPrcSwitchChoices();
+        LoadRacialHitDiceChoice();
     }
 }

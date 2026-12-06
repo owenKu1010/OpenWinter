@@ -70,6 +70,8 @@ public sealed partial class GameServer
                 CampaignFrom = (old.Clock.DayNumber, old.Clock.HourOfDay, old.CampaignHours),
             };
             old.CarrySystems(next);
+            foreach (var (k, v) in old.PrcSwitchChoices) next.PrcSwitchChoices[k] = v;
+            next.RacialHitDiceChoice = old.RacialHitDiceFixedByModule ? old.RacialHitDiceChoice : old.RacialHitDiceMode;
             next.System<PersistenceSystem>().RootOverride = old.System<PersistenceSystem>().RootOverride;
             if (old.Scripts != null)
             {

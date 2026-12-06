@@ -172,7 +172,7 @@ public sealed partial class ResMan : IDisposable
         foreach (var pack in new[] { "Textures_Tpa", "Tiles_Tpa", "xp1_tex_tpa", "xp2_tex_tpa", "GUI_32bit", "XP1_GUI", "xp2_gui" })
         {
             var path = Path.Combine(Paths.GameRoot, "data", "txpk", pack + ".erf");
-            if (File.Exists(path)) Add(new ErfSource(path));
+            if (File.Exists(path)) AddArchive(path);
         }
         foreach (var key in new[] { Path.Combine("lang", Paths.Language, "data", "nwn_base_loc.key"), Path.Combine("data", "nwn_base.key") })
         {
@@ -205,7 +205,7 @@ public sealed partial class ResMan : IDisposable
             foreach (var hak in ModuleHaks(ifo))
             {
                 var path = paths.Hak(hak);
-                if (File.Exists(path)) rm.Add(new ErfSource(path));
+                if (File.Exists(path)) rm.AddArchive(path);
                 else rm.MissingHaks.Add(hak);
             }
             rm.Add(module);
@@ -234,7 +234,7 @@ public sealed partial class ResMan : IDisposable
         foreach (var hak in haks)
         {
             var path = downloaded != null && downloaded.TryGetValue("hak:" + hak, out var got) ? got : paths.Hak(hak);
-            if (File.Exists(path)) rm.Add(new ErfSource(path));
+            if (File.Exists(path)) rm.AddArchive(path);
             else rm.MissingHaks.Add(hak);
         }
         foreach (var package in modulePackages ?? Array.Empty<string>())

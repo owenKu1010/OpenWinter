@@ -9,7 +9,8 @@ namespace OpenWinter.Game.Rules;
 /// <c>fork_prcsw_pnp.2da</c> (Switch, PnP, Rules30) gives the value such a read returns while the tabletop rules are
 /// on: PnP for 3.5, Rules30 under OW_RULES_30 (<c>****</c> there = the PnP value; <c>****</c> in PnP = leave the switch
 /// alone). The module's own variable isn't changed, and stands again under OW_RULES_CLASSIC. A module that wants its own
-/// value for one switch sets the module local int <c>OW_PRCSWITCH_KEEP_&lt;Switch&gt;</c> to 1.
+/// value for one switch sets the module local int <c>OW_PRCSWITCH_KEEP_&lt;Switch&gt;</c> to 1. A value the host chose in the
+/// options (<see cref="World.PrcSwitchChoices"/>) stands over the book's too.
 /// </summary>
 public static class ForkPrcSwitches
 {
@@ -39,6 +40,7 @@ public static class ForkPrcSwitches
         if (!map.TryGetValue(name, out var entry) || !ForkSystems.Allows(w, entry.System)) return false;
         if ((ForkEdition.Is30(w) ? entry.Old : entry.Pnp) is not { } by) return false;
         if (w.Module.Locals.Ints.GetValueOrDefault(KeepPrefix + name) != 0) return false;
+        if (w.PrcSwitchByHost(name)) return false;   // the host's own value (World.PrcSwitchChoices) stands over the book's
         value = by;
         return true;
     }

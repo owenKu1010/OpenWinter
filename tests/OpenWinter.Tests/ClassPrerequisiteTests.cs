@@ -99,7 +99,7 @@ public class ClassPrerequisiteTests
         var align = rows.Single(p => p.Type == "ALIGN");
         Assert.True(align.Check == PrerequisiteCheck.None && !align.Blocks);
         // The class's own rules come first, each measured.
-        Assert.Equal(["PLAYERCLASS", "LEVELCAP", "FIRSTLEVEL", "CLASSCOUNT", "CLASSMAX", "MONSTERCLASS", "ALIGNMENT", "OATH"], rows.TakeWhile(p => p.Row < 0).Select(p => p.Type));
+        Assert.Equal(["PLAYERCLASS", "LEVELCAP", "FIRSTLEVEL", "CLASSCOUNT", "CLASSMAX", "RACIALHD", "MONSTERCLASS", "ALIGNMENT", "OATH"], rows.TakeWhile(p => p.Row < 0).Select(p => p.Type));
         Assert.All(rows.Where(p => p.Row < 0), p => Assert.Equal("class", p.Source));
         Assert.Equal(2, rows.Single(p => p.Type == "CLASSCOUNT").Have);
         Assert.Equal(4, rows.Single(p => p.Type == "LEVELCAP").Have);

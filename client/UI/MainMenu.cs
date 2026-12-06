@@ -369,6 +369,27 @@ public partial class MainMenu : Control
     /// </summary>
     void StartModule(Dictionary<string, string> choice)
     {
+        // A damaged hak or texture pack (a copy that didn't finish) stops the load, unless the player, told which files and
+        // what goes wrong without them, chooses to go in anyway: then those files are left out.
+        var damaged = ResMan.DamagedContent(Paths, choice["module"]);
+        if (damaged.Count == 0) { StartIfInstalled(choice); return; }
+        string list = string.Join("\n", damaged.Select(d => "• " + System.IO.Path.GetFileName(d.Path) + "\n   " + UiLanguage.T(d.Kind switch
+        {
+            ResMan.DamagedKind.ModuleHak => "A hak of this module: creatures, items and areas can look wrong and have wrong numbers. Don't keep a save made this way.",
+            ResMan.DamagedKind.PatchHak => "A patch hak (userpatch.ini): what it changes won't be there.",
+            _ => "A texture pack of the game: textures, tiles or the interface can be missing or white. Verify the game files in Steam to repair it.",
+        })));
+        Dialogs.Confirm(this, UiLanguage.T("Damaged files"),
+            UiLanguage.F("These files are damaged (a copy or download that didn't finish) and can't be read:\n{0}\n\nThe game can start without them, but you may run into the problems above. Go in anyway?", list),
+            UiLanguage.T("Play anyway"), () =>
+            {
+                foreach (var d in damaged) ResMan.GoWithout.Add(d.Path);
+                StartIfInstalled(choice);
+            }, danger: true);
+    }
+
+    void StartIfInstalled(Dictionary<string, string> choice)
+    {
         var missing = ResMan.MissingContent(Paths, choice["module"]);
         if (missing.Count == 0) { Start?.Invoke(choice); return; }
         const int shown = 8;

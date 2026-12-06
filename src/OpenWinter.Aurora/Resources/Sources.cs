@@ -96,6 +96,12 @@ public sealed class ErfSource : IResourceSource, IDisposable
                 _entries[ResKey.Of(resref, type)] = (offset, (int)size, compressed);
             }
         }
+        catch (InvalidDataException e)
+        {
+            // Name the file: a player who can't start a module needs to know which hak or pack is damaged (a copy cut short).
+            _handle.Dispose();
+            throw new InvalidDataException($"{e.Message} {path}", e);
+        }
         catch
         {
             _handle.Dispose();

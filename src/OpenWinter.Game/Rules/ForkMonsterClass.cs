@@ -130,6 +130,10 @@ public static class ForkMonsterClass
     /// <summary>Why the creature can't take a level in the class, or null (tabletop rules): another race's class, or its own isn't finished.</summary>
     public static string? Refusal(World w, Creature c, int cls)
     {
+        // Forced racial Hit Dice: the race takes its racial class whole instead (ForkRacialHitDice), and the monster
+        // class's table gives what it has at that many Hit Dice (Of).
+        if (ForkRacialHitDice.Applies(w, c))
+            return Classes(w).TryGetValue(cls, out var whole) && whole.Race == c.Race ? "Racial Hit Dice are forced: the race's Hit Dice are taken whole, not as a monster class." : null;
         if (!Tabletop(w)) return null;
         if (Classes(w).TryGetValue(cls, out var rows) && rows.Race >= 0 && rows.Race != c.Race) return "That class is for another race.";
         if (Unfinished(w, c) is >= 0 and var own && own != cls) return "The levels of your race's class must be finished first.";

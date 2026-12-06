@@ -395,6 +395,7 @@ public static class SaveGameService
             PnpOff2Choice = current.PnpOff2Choice,
             CharGenRoll = current.CharGenRoll,
         };
+        foreach (var (k, v) in current.PrcSwitchChoices) world.PrcSwitchChoices[k] = v;   // the host's PRC switches go on to a loaded game
         var oldPersistence = current.System<PersistenceSystem>();
         var persistence = world.System<PersistenceSystem>();
         persistence.RootOverride = oldPersistence.RootOverride;

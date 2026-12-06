@@ -479,6 +479,23 @@ public sealed class GameplaySettings
     public string Systems { get; set; } = "";
     /// <summary>What <see cref="Systems"/> replaces: 1 = the new incarnum. Read from older settings files only.</summary>
     public int IncarnumRules { get; set; }
+    /// <summary>The host's values for PRC8's module switches that differ from their defaults, as "NAME=value;NAME=value"
+    /// (Game.Rules.PrcSwitchCatalog); written to the module each time one loads (World.PrcSwitchChoices).</summary>
+    public string PrcSwitches { get; set; } = "";
+    /// <summary>Forced racial Hit Dice (Monster Manual "Monsters as Races"): a race with racial Hit Dice takes all of them first.
+    /// 2 (the default) = while the tabletop rules are played, 1 = always, 0 = never; a new game takes it.</summary>
+    public int RacialHitDice { get; set; } = OpenWinter.Game.Rules.ForkRacialHitDice.TabletopOnly;
+
+    public Dictionary<string, int> PrcSwitchChoices() => OpenWinter.Game.Rules.PrcSwitchCatalog.Parse(PrcSwitches);
+
+    /// <summary>Sets one PRC switch; the value the chosen rules play anyway (the book's under the tabletop rules, else the default) takes it off the list.</summary>
+    public void ChoosePrcSwitch(string name, int value)
+    {
+        var map = PrcSwitchChoices();
+        if (OpenWinter.Game.Rules.PrcSwitchCatalog.Find(name) is { } e && value != e.Start(!ClassicRules)) map[name] = value;
+        else map.Remove(name);
+        PrcSwitches = OpenWinter.Game.Rules.PrcSwitchCatalog.Format(map);
+    }
 
     public Dictionary<string, bool> SystemChoices()
     {
@@ -507,6 +524,8 @@ public sealed class GameplaySettings
         if (CameraMode is < 0 or > 2) CameraMode = 1;
         if (Difficulty is < 1 or > 4) Difficulty = 1;
         Systems ??= "";
+        if (RacialHitDice is < 0 or > 2) RacialHitDice = OpenWinter.Game.Rules.ForkRacialHitDice.TabletopOnly;
+        PrcSwitches = OpenWinter.Game.Rules.PrcSwitchCatalog.Format(PrcSwitchChoices());   // names no longer listed, or values out of range, go
         if (IncarnumRules == 1 && !SystemChoices().ContainsKey("INCARNUM")) ChooseSystem("INCARNUM", true);
         IncarnumRules = 0;
     }

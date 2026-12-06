@@ -547,6 +547,11 @@ public partial class OptionsView : VBoxContainer
         PnpRulesRow();
         Row(UiLanguage.T("Replaced systems"), UiLanguage.T("Where a new system replaces one of PRC8's, choose which of the two a new game plays."),
             Ui.Ghost(UiLanguage.T("Open settings…"), () => SubPage(UiLanguage.T("Replaced systems"), BuildSystems)));
+        Choice(UiLanguage.T("Forced racial Hit Dice"), UiLanguage.T("Monster Manual, Monsters as Races: a race with racial Hit Dice (drider, wemic and the like) has all of them from the start. On: such a character takes every racial Hit Die in its racial class before any other class, and on entering the game gets the experience to go up through them at once, choosing feats and skills. Off: as the race's own rules (a monster class a level at a time, or none). A new game takes it; a module may decide."),
+            new List<(int, string)> { (2, UiLanguage.T("With the tabletop rules")), (1, UiLanguage.T("Always")), (0, UiLanguage.T("Never")) },
+            g.RacialHitDice, v => g.RacialHitDice = v);
+        Row(UiLanguage.T("Legacy script switches"), UiLanguage.T("The module switches of the old (PRC8) scripts that still play a part in this game, each with what it does."),
+            Ui.Ghost(UiLanguage.T("Open settings…"), () => SubPage(UiLanguage.T("Legacy script switches"), BuildPrcSwitches)));
         var presets = Ui.HBox(Palette.Space3);
         presets.AddChild(Ui.Button("Copy these rules", CopyRules));
         presets.AddChild(Ui.Button("Paste rules", PasteRules));
@@ -691,6 +696,41 @@ public partial class OptionsView : VBoxContainer
         }
     }
 
+    /// <summary>
+    /// PRC8's module switches that still decide something here (Game.Rules.PrcSwitchCatalog), by group. A value is the
+    /// host's: written to the module each time one loads, unless the module sets the switch itself.
+    /// </summary>
+    void BuildPrcSwitches()
+    {
+        var g = _work.Gameplay;
+        var note = Ui.Text(UiLanguage.T("These are the old scripts' own switches. A value changed here is written to the module each time one loads (a new game, the next module, a saved game), unless the module sets that switch itself; it stands over the tabletop rules' own value for it. In multiplayer the host's settings decide. Switches the native systems have taken over are not listed."), Ui.TextStyle.Small);
+        note.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _content.AddChild(note);
+        var reset = Ui.HBox(Palette.Space3);
+        reset.AddChild(Ui.Button(UiLanguage.T("Restore all defaults"), () => { g.PrcSwitches = ""; Changed(rebuild: true); }));
+        _content.AddChild(reset);
+        var chosen = g.PrcSwitchChoices();
+        foreach (var group in Game.Rules.PrcSwitchCatalog.Groups)
+        {
+            var entries = Game.Rules.PrcSwitchCatalog.All.Where(e => e.Shown && e.Group == group).ToList();
+            if (entries.Count == 0) continue;
+            Section(UiLanguage.T(group));
+            foreach (var e in entries)
+            {
+                string name = e.Name;
+                int now = chosen.TryGetValue(name, out int v) ? v : e.Default;
+                if (e.IsToggle) Toggle(UiLanguage.T(e.Title), UiLanguage.T(e.Text), now != 0, on => g.ChoosePrcSwitch(name, on ? 1 : 0));
+                else if (e.Values is { } values)
+                    Choice(UiLanguage.T(e.Title), UiLanguage.T(e.Text), values.Select(x => (x.Value, UiLanguage.T(x.Name))).ToList(), now, x => g.ChoosePrcSwitch(name, x));
+                else
+                {
+                    float step = Math.Max(1, (e.Max - e.Min) / 100);
+                    Slider(UiLanguage.T(e.Title), UiLanguage.T(e.Text), now, e.Min, e.Max, step, x => ((int)x).ToString(), x => g.ChoosePrcSwitch(name, (int)x));
+                }
+            }
+        }
+    }
+
     const string RulesFormat = "openwinter-ruleset";
 
     /// <summary>Puts this page's choices on the clipboard, for another player.</summary>
@@ -702,7 +742,7 @@ public partial class OptionsView : VBoxContainer
             ["format"] = RulesFormat, ["version"] = 1,
             ["chargen"] = g.PnpCharGenRule, ["turnRules"] = _work.Interface.TurnRules, ["looseRecovery"] = _work.Interface.LooseManeuverRecovery,
             ["armorBonus"] = g.PnpArmorBonus, ["critNoStack"] = g.PnpCritNoStack, ["neutralCleric"] = g.NeutralClericsInflict, ["pnpOff"] = g.PnpOff, ["pnpOff2"] = g.PnpOff2, ["systems"] = g.Systems,
-            ["expertise"] = g.PnpExpertise, ["powerAttack"] = g.PnpPowerAttack,
+            ["expertise"] = g.PnpExpertise, ["powerAttack"] = g.PnpPowerAttack, ["prcSwitches"] = g.PrcSwitches, ["racialHitDice"] = g.RacialHitDice,
         }));
         _status.Text = "The rules are on the clipboard.";
     }
@@ -738,6 +778,9 @@ public partial class OptionsView : VBoxContainer
             }
             g.PnpExpertise = Is("expertise", g.PnpExpertise);
             g.PnpPowerAttack = Is("powerAttack", g.PnpPowerAttack);
+            if (r.TryGetProperty("prcSwitches", out var prc) && prc.ValueKind == System.Text.Json.JsonValueKind.String)
+                g.PrcSwitches = Game.Rules.PrcSwitchCatalog.Format(Game.Rules.PrcSwitchCatalog.Parse(prc.GetString()));
+            g.RacialHitDice = Of("racialHitDice", g.RacialHitDice, 2);
             Changed(rebuild: true);
             _status.Text = "The rules were taken from the clipboard.";
         }
