@@ -165,25 +165,39 @@ public static class ItemMaterials
         var why = Problems(w, maker, item, material);
         if (why.Count > 0) { foreach (var m in why) w.Output?.SendMessage(maker, m); return false; }
         int gold = Gold(w, item, material);
+        w.Inventory.ChangeGold(maker, -gold);
+        ApplyMaterial(w, item, material);
+        w.Output?.SendMessage(maker, $"Item created: {gold} gold, 0 experience.");
+        return true;
+    }
+
+    /// <summary>
+    /// Remakes the item of the material with no charge, no ownership check and no message (the caller has taken the money and checked
+    /// <see cref="Reason"/>). False: nothing done (mithral goes through <see cref="ItemMithral"/>, or the item doesn't suit the material).
+    /// </summary>
+    public static bool Apply(World w, Item item, string material)
+    {
+        if (material == Mithral || Gold(w, item, material) < 0) return false;
+        ApplyMaterial(w, item, material);
+        return true;
+    }
+
+    static void ApplyMaterial(World w, Item item, string material)
+    {
         if (IsTable(material))
         {
-            w.Inventory.ChangeGold(maker, -gold);
             item.Locals.Strings[ForkMaterial.MaterialLocal] = material;
             item.Locals.Touch(ForkMaterial.MaterialLocal);
-            w.Output?.SendMessage(maker, $"Item created: {gold} gold, 0 experience.");
-            return true;
+            return;
         }
         int row = material switch { Adamantine => AdamantineRow, ColdIron => ColdIronRow, _ => AlchemicalSilverRow };
         int costTable = w.Resources.TwoDA("itempropdef").GetInt(IpMaterial, "CostTableResRef", 0);
-        w.Inventory.ChangeGold(maker, -gold);
         item.Properties.Add(new ItemProperty
         {
             Type = IpMaterial, SubType = 0, CostTable = costTable, CostTableValue = row, Param1 = ItemPropertyRules.NoParam,
             DurationType = ItemRules.DurationPermanent, OnItem = true,
         });
         if (material == Adamantine && ItemEnchanting.NeedsMasterwork(w, item)) ItemEnchanting.Apply(w, item, [], ItemEnchanting.MasterworkRow(w), 0);
-        w.Output?.SendMessage(maker, $"Item created: {gold} gold, 0 experience.");
-        return true;
     }
 
     // ------------------------------------------------------------------ a new item of the material
