@@ -523,6 +523,25 @@ public class ForkCombatApiTests
     }
 
     [DataFact]
+    public void ASystemsNewVersionSkipsThePrcScriptsItReplaces()
+    {
+        using var s = new Scene();
+        Table(s, "fork_system", "   Code Name Desc Default PrcScripts\n0  TESTSYS Test **** 1 t_skip_me;t_other\n");
+        s.W.Resources.ClearCaches();
+        Script(s.W, "t_skip_me", "void main() { SetLocalInt(GetModule(), \"ran\", GetLocalInt(GetModule(), \"ran\") + 1); }");
+        Script(s.W, "t_keep", "void main() { SetLocalInt(GetModule(), \"kept\", 1); }");
+        Assert.True(ForkSystems.On(s.W, "TESTSYS"), "on");
+        Assert.True(ForkSystems.ReplacesScript(s.W, "t_skip_me"), "replaces");
+        s.W.Scripts!.Run("t_skip_me", s.Pc.Id);
+        s.W.Scripts.Run("t_keep", s.Pc.Id);
+        Assert.Equal(0, s.W.Module.Locals.Ints.GetValueOrDefault("ran"));          // the new version is played: left out
+        Assert.Equal(1, s.W.Module.Locals.Ints.GetValueOrDefault("kept"));         // not on the list: runs
+        s.W.Module.Locals.Ints[ForkSystems.Variable("TESTSYS")] = ForkSystems.Prc;
+        s.W.Scripts.Run("t_skip_me", s.Pc.Id);
+        Assert.Equal(1, s.W.Module.Locals.Ints.GetValueOrDefault("ran"));          // PRC8's version: runs
+    }
+
+    [DataFact]
     public void ABlowThatHurtsRunsTheWeaponsScriptAndTheTargetsOwn()
     {
         using var s = new Scene();
