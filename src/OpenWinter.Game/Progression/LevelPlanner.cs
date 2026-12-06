@@ -379,7 +379,7 @@ public static partial class ProgressionRules
                 plan.GrantedFeats.Add(f);
                 s.Feats.Add(f);
             }
-        plan.GeneralFeatSlots = (plan.HitDie == 0 ? 0 : GeneralFeatSlots(w, s.Race, Rules.ForkMonsterClass.HitDice(w, s)))
+        plan.GeneralFeatSlots = (plan.HitDie == 0 ? 0 : GeneralFeatSlots(w, s.Race, Rules.ForkMonsterClass.HitDice(w, s)) + Rules.ForkDraconicRepair.OwedTo(before))
             + ForkFeatTables.ExtraFeats(w, ch.Feats.Where(f => !s.Feats.Contains(f) && IsBonusFeat(w, cls, f, cc.Level) && ForkIncantatrix.PickAllowed(w, s, cls, cc.Level, f)));
         foreach (int f in ForkClassExtend.DueFeats(w, s, cls, cc.Level))   // features past the class's table (fork_classextend)
         {

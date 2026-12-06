@@ -619,6 +619,24 @@ public partial class Main
             await Shot(dir, "51_prcopt_template_switched");
         }
         else GD.Print("[verify] prcopt: no template switch card");
+        // F8-81: the template list beside it.
+        if (Find(GetTree().Root, n => n is Label l && l.IsVisibleInTree() && l.Text == UI.Kit.UiLanguage.T("Templates at a glance")) is Label glance
+            && glance.GetParent()?.GetParent()?.GetParent() is Button glanceCard)
+        {
+            glanceCard.EmitSignal(BaseButton.SignalName.Pressed);
+            await Wait(0.8);
+            GD.Print($"[verify] prcopt: template list rows {UI.RulesInfo.Current?.Catalog.Count ?? 0}");
+            await Shot(dir, "51_prcopt_template_list");
+            if (Find(GetTree().Root, n => n is ScrollContainer sc && sc.GetParent()?.GetParent() is UI.TemplateGuideNotice) is ScrollContainer tl)
+            {
+                tl.ScrollVertical = 100000;
+                await Wait(0.4);
+                await Shot(dir, "51_prcopt_template_list_end");
+            }
+            if (Find(GetTree().Root, n => n is UI.TemplateGuideNotice) is Node list) list.QueueFree();
+            await Wait(0.3);
+        }
+        else GD.Print("[verify] prcopt: no template list card");
         await HoverAt(new Vector2(640, 420));
         await Wait(0.6);
         await Shot(dir, "51_prcopt_hover");
@@ -1324,6 +1342,7 @@ public partial class Main
                 locked = w.SystemsLocked || w.SystemFixedByModule(s.Code), record = OpenWinter.Game.Rules.ForkSystems.Record(pc, s.Code),
             }).ToList(),
             templates,
+            catalog = classic ? [] : OpenWinter.Game.Rules.ForkTemplates.Catalog(w, pc),
             la = new { total = OpenWinter.Game.Rules.ForkLevelAdjustment.Of(w, pc), pnp = !classic },
         }, pc);
     }

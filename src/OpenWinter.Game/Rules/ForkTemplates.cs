@@ -349,6 +349,39 @@ public sealed class ForkTemplates(World world) : IWorldSystem
     /// <summary>The creature's whole level adjustment: its race's and its templates'.</summary>
     public static int TotalLA(World w, Creature c) => ForkLevelAdjustment.Of(w, c) + TemplateLA(w, c);
 
+    /// <summary>
+    /// F8-81 (the user, 12-07: the handbook's template card should explain itself): every template of fork_template with how it is
+    /// gained in play — Kind 1 at creation only; a Kind 2 one from the blows of the templates whose Spread names it (with that hit:
+    /// bite, drain); Kind 3 by the module's own events — and whether this creature could take it now (<see cref="CanTake"/>).
+    /// Empty while the tabletop templates aren't played.
+    /// </summary>
+    public static object[] Catalog(World w, Creature c)
+    {
+        if (!On(w)) return [];
+        var t = w.Resources.TwoDA(Table);
+        var from = new Dictionary<string, List<(string Name, string Hit)>>(StringComparer.OrdinalIgnoreCase);
+        for (int r = 0; r < t.RowCount; r++)
+            if (Cell(w, r, "Spread") is { Length: > 0 } spread && Kind(w, r) != KindEvent)
+            {
+                if (!from.TryGetValue(spread, out var list)) from[spread] = list = [];
+                if (!list.Any(x => x.Name == Name(w, r))) list.Add((Name(w, r), Cell(w, r, "SpreadHit").ToLowerInvariant()));
+            }
+        var all = new List<object>();
+        for (int r = 0; r < t.RowCount; r++)
+        {
+            string label = Label(w, r);
+            if (label.Length == 0) continue;
+            var sources = from.GetValueOrDefault(label) ?? [];
+            all.Add(new
+            {
+                label, name = Name(w, r), kind = Kind(w, r), la = LA(w, r),
+                from = sources.Select(s => s.Name).ToArray(), hit = sources.Select(s => s.Hit).FirstOrDefault(h => h.Length > 0) ?? "",
+                can = CanTake(w, c, label),
+            });
+        }
+        return all.ToArray();
+    }
+
     /// <summary>Whether the creature may take the template; <see cref="Done"/> or why not.</summary>
     public static int CanTake(World w, Creature c, string label)
     {

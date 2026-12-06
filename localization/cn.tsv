@@ -8836,3 +8836,22 @@ the new templates	新版模板
 PRC8's templates	旧版模板
  Press to switch.	（点卡片切换）
 In multiplayer the host's settings decide. The options' Replaced systems page has the same switch.	多人游戏以主机的设置为准。选项里「替换系统」页也有同一个开关。
+Draconic feats taken without a Draconic Heritage were taken away; this level-up gives a feat to choose for each.	没有「龙之血脉」却选了的龙脉专长已经拿掉；这次升级每拿掉一个，就多一个专长可以重选。
+Templates at a glance	模板一览
+Every template, how it is gained in play, and whether you could have it.	全部模板、在游戏里怎么得到、你现在能不能有。
+Templates under the tabletop rules	桌面规则下的模板
+A template isn't bought here: an inherited one is chosen when the character is made, an acquired one comes from what happens to you in play. PRC8's template option works only in a game that plays PRC8's templates.	这里不能直接买模板：先天模板在建角时选，后天模板要在游戏里遭遇才会得到。PRC8 的模板选项只在玩旧版模板的游戏里生效。
+This game doesn't play the tabletop templates.	本场不玩桌面规则的模板。
+Inherited templates: chosen at character creation only, a made character can't add one	先天模板（只能在建角时选，角色建好后不能再加）
+Acquired templates	后天模板
+Templates from events	事件给的模板
+Acquired: from the {0} of a {1}, unless a Fortitude save resists it.	后天：被{1}{0}，强韧豁免没过就会得到。
+drain	吸取能量
+bite	咬伤
+Acquired: nothing in this game gives it yet; a module's script can.	后天：游戏里还没有得到的途径，模组脚本可以给。
+Gained by a module's events (its scripts).	由模组的事件（脚本）给。
+You have it.	你已经有了。
+Your character could gain it.	你的角色可以得到。
+It can't stand beside a template you have.	和你已有的模板冲突。
+Your race or creature type can't have it.	你的种族或生物类型不能有。
+Your alignment can't have it.	你的阵营不能有。
