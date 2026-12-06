@@ -910,6 +910,82 @@ public class ForkCombatApiTests
     }
 
     [DataFact]
+    public void ABalanceCheckOnANarrowSurfaceCostsFiveAtFullSpeedAndTenTumblingUnlessQuick()
+    {
+        using var s = new Scene();
+        var pc = s.Pc;
+        pc.MaxHitPoints = pc.CurrentHitPoints = 100;
+        Assert.False(ForkBalance.Balancing(s.W, pc));
+        pc.Area!.Locals.Ints[ForkBalance.DcLocal] = 15;
+        Assert.True(ForkBalance.Balancing(s.W, pc));
+        int walk = ForkBalance.Bonus(s.W, pc, full: false);
+        Assert.Equal(walk - 5, ForkBalance.Bonus(s.W, pc, full: true));
+        pc.Locals.Ints[ForkBalance.TumbleLocal] = 1;
+        Assert.Equal(walk - 10, ForkBalance.Bonus(s.W, pc, full: true));
+        pc.Locals.Ints[ForkBalance.QuickLocal] = 1;                                        // Quick Acrobatics: no movement penalty
+        Assert.Equal(walk, ForkBalance.Bonus(s.W, pc, full: true));
+        pc.Locals.Ints.Remove(ForkBalance.TumbleLocal);
+        Assert.True(ForkBalance.Check(s.W, pc, 15 - walk, full: true));
+        Assert.False(ForkBalance.Check(s.W, pc, 12 - walk, full: true));                   // short by 3: it stops
+        Assert.False(ForkProne.Prone(pc));
+        Assert.False(ForkBalance.Check(s.W, pc, 5 - walk, full: true));                    // short by 10: a fall
+        Assert.True(ForkProne.Prone(pc));
+        pc.Area.Locals.Ints.Remove(ForkBalance.DcLocal);
+    }
+
+    [DataFact]
+    public void HurtWhileBalancingChecksAgainAndASteadyStanceAddsItsLevelsAndKeepsTheDexterity()
+    {
+        using var s = new Scene();
+        var pc = s.Pc;
+        pc.MaxHitPoints = pc.CurrentHitPoints = 100;
+        pc.Area!.Locals.Ints[ForkBalance.DcLocal] = 40;                                    // impossible: any re-check fails
+        Assert.True(ForkBalance.LosesDex(s.W, pc));
+        pc.Locals.Ints[ForkBalance.SteadyLocal] = 50;                                      // 50 levels' worth of bonus
+        Assert.False(ForkBalance.LosesDex(s.W, pc));
+        ForkBalance.TookDamage(s.W, pc);
+        Assert.False(ForkProne.Prone(pc));
+        pc.Locals.Ints.Remove(ForkBalance.SteadyLocal);
+        ForkBalance.TookDamage(s.W, pc);
+        Assert.True(ForkProne.Prone(pc));
+        pc.Area.Locals.Ints.Remove(ForkBalance.DcLocal);
+    }
+
+    [DataFact]
+    public void AFeintRowCanAskForABladeInHandOnceARoundAndAFeatMakesItTakeTen()
+    {
+        using var s = new Scene();
+        Table(s, "fork_blade", "   BaseItem\n0  1\n");
+        Table(s, "fork_maneuver", "   Feat Spell Kind NeedBlade PerRound Take10Feat\n0  27040 **** Feint 1 1 27041\n");
+        s.W.Resources.ClearCaches();
+        int row = ForkManeuvers.RowOf(s.W, 27040);
+        Assert.Equal(0, row);
+        Assert.NotNull(s.W.System<CombatSystem>().FeintRowRefusal(s.Pc, 27040, row));      // bare-handed
+        s.Give(s.Pc, EquipSlot.RightHand, s.Make(Longsword));
+        Assert.Null(s.W.System<CombatSystem>().FeintRowRefusal(s.Pc, 27040, row));
+        s.W.System<CombatSystem>().NoteFeintRow(s.Pc, 27040);
+        Assert.NotNull(s.W.System<CombatSystem>().FeintRowRefusal(s.Pc, 27040, row));      // once a round
+    }
+
+    [DataFact]
+    public void AKneelingOrSittingCreatureFightsAtMinusTwoAndIsPlusTwoToHitInMelee()
+    {
+        using var s = new Scene();
+        var foe = s.Foe(1.2f, 0);
+        var rules = (CreatureCombatRules)s.W.System<CombatSystem>().Rules;
+        int Mod(Creature a, Creature t, bool ranged = false) => rules.SituationAttackModifier(new AttackContext { World = s.W, Attacker = a, Target = t, Ranged = ranged, Dice = s.W.System<CombatSystem>().Dice });
+        int stand = Mod(s.Pc, foe), rangedStand = Mod(s.Pc, foe, ranged: true);
+        s.Pc.Locals.Ints[ForkProne.PostureLocal] = ForkProne.Kneeling;
+        Assert.Equal(stand - 2, Mod(s.Pc, foe));
+        foe.Locals.Ints[ForkProne.PostureLocal] = ForkProne.Sitting;
+        s.Pc.Locals.Ints.Remove(ForkProne.PostureLocal);
+        Assert.Equal(stand + 2, Mod(s.Pc, foe));
+        Assert.Equal(rangedStand - 2, Mod(s.Pc, foe, ranged: true));
+        foe.Locals.Ints[ForkProne.NoPenaltyLocal] = 1;
+        Assert.Equal(stand, Mod(s.Pc, foe));
+    }
+
+    [DataFact]
     public void AFeatInTheProneTableDoesWhatTheLocalsDoOnlyWhileUnburdened()
     {
         using var s = new Scene();
@@ -1987,6 +2063,20 @@ public class ForkCombatApiTests
         for (int i = 0; i < 70; i++) s.F.Server.Tick(.1f);
         s.W.Module.Locals.Ints[OpenWinter.Game.Skills.SkillSystem.ClassicRulesVariable] = 1;
         Assert.Equal(0, fx.Trigger(s.Pc, foe, ForkOnAttackSystem.WhenFlyOver));             // classic: used by hand
+    }
+
+    [DataFact]
+    public void AHitScriptIsToldWhetherTheBlowWasACriticalAndWhichWeaponStruck()
+    {
+        using var s = new Scene();
+        Script(s.W, "t_hit", "void main() { object m = GetModule(); SetLocalInt(m, \"hit_crit\", GetLocalInt(OBJECT_SELF, \"OW_ONATTACK_CRIT\") + 10); SetLocalInt(m, \"hit_slot\", GetLocalInt(OBJECT_SELF, \"OW_ONATTACK_SLOT\")); }");
+        s.Pc.Locals.Strings[ForkOnAttackSystem.ScriptLocal] = "t_hit";
+        s.Pc.Locals.Ints[ForkOnAttackSystem.WhenLocal] = ForkOnAttackSystem.WhenHit;
+        var foe = s.Foe(1.5f, 0);
+        s.W.System<ForkOnAttackSystem>().Trigger(s.Pc, foe, ForkOnAttackSystem.WhenHit, 4, critical: true, slot: 2);
+        Assert.Equal(11, s.W.Module.Locals.Ints["hit_crit"]);
+        Assert.Equal(2, s.W.Module.Locals.Ints["hit_slot"]);
+        Assert.False(s.Pc.Locals.Ints.ContainsKey(ForkOnAttackSystem.CritLocal));
     }
 
     // ------------------------------------------------------------------ 211: one smite; 213: wards; 216: negative levels

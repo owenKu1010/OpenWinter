@@ -543,7 +543,7 @@ public sealed partial class CombatSystem
                 }
                 else GrappleDamage(c, g, foe, penalty);
                 break;
-            case GrappleOption.DrawWeapon: GrappleDraw(c, g, foe, penalty); break;
+            case GrappleOption.DrawWeapon: GrappleDraw(c, g, foe, penalty, swing); break;
             default: GrappleDamage(c, g, foe, penalty); break;
         }
     }
@@ -685,14 +685,19 @@ public sealed partial class CombatSystem
         return won;
     }
 
-    void GrappleDraw(Creature c, Grappler g, Creature foe, int penalty)
+    void GrappleDraw(Creature c, Grappler g, Creature foe, int penalty, float swing = 1f)
     {
         var weapon = _world.Inventory.AllItems(c).FirstOrDefault(i => !i.IsDestroyed && !c.Equipment.Values.Contains(i) && ForkWeapons.IsMelee(_world, i)
             && ForkWeapons.GripOf(_world, c, i) == ForkSunder.Grip.Light);
         if (weapon == null) { ForkManeuvers.Tell(_world, c, "You carry no light weapon to draw."); g.Choice = GrappleOption.Auto; return; }
+        // Request 575 (PHB p.156): drawing is a move action, so it spends the round's move action and the attack goes on with the weapon; without a move action left there is no drawing.
+        if (TurnEconomy.Used(c, TurnEconomy.Move)) { ForkManeuvers.Tell(_world, c, "You have no move action left to draw a weapon."); GrappleDamage(c, g, foe, penalty); return; }
+        TurnEconomy.Note(_world, c, TurnEconomy.Move);
         if (!GrappleCheck(c, foe, penalty, 0, out int mine, out int theirs)) { ForkManeuvers.Tell(_world, c, $"Grapple: you can't get at your weapon ({mine} vs. {theirs})."); return; }
-        if (_world.Inventory.Equip(c, weapon, EquipSlot.RightHand)) g.Choice = GrappleOption.Attack;
+        bool drawn = _world.Inventory.Equip(c, weapon, EquipSlot.RightHand);
+        if (drawn) g.Choice = GrappleOption.Attack;
         ForkManeuvers.Tell(_world, c, $"Grapple: weapon drawn ({mine} vs. {theirs}).");
+        if (drawn) GrappleStrike(c, foe, weapon, penalty, swing);
     }
 
     /// <summary>

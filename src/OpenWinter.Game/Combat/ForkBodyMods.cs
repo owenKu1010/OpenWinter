@@ -97,6 +97,7 @@ public static class ForkBodyMods
             charge.Attack += t.GetInt(i, "Attack", 0);
             charge.Armor += t.GetInt(i, "AC", 0);
             charge.Flat += t.GetInt(i, "Flat", 0);
+            if (t.GetInt(i, "StrHalves", 0) is > 0 and var halves) charge.Flat += CreatureRules.AbilityModifier(w, c, NwRules.AbilityStr) * halves / 2;   // request 572: 3 = one and a half times the Strength modifier
             if (t.GetInt(i, "LevelClass", -1) is >= 0 and var levelClass) charge.Flat += t.GetInt(i, "EachLevelFlat", 0) * CreatureRules.ClassLevel(c, levelClass);
             if (t.Get(i, "EachLocal") is { Length: > 0 } each && c.Locals.Ints.GetValueOrDefault(each) is var points and not 0)
             {

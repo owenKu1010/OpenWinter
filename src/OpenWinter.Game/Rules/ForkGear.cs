@@ -111,6 +111,9 @@ public static class ForkGear
     /// <summary>The gear does what armour spikes do when the wearer grapples (<c>Spikes</c> = 1: armour razors, netcutter spikes).</summary>
     public static bool Spikes(World w, Item? item) => Column(w, item, "Spikes") == 1;
 
+    /// <summary>The gear is shield spikes (<c>ShieldSpikes</c> = 1, request 555): the shield's bash goes up a die and pierces.</summary>
+    public static bool ShieldSpikes(World w, Item? item) => Column(w, item, "ShieldSpikes") == 1;
+
     /// <summary>The unnamed bonus to a skill the gear on the creature's worn items gives (<c>SkillBonus</c>, "skill:bonus;…" as for materials).</summary>
     public static int SkillBonus(World w, Creature c, int skill)
     {

@@ -67,4 +67,19 @@ public class ForkSwiftStepChargeTests
         s.Combat.State(s.Pc).PendingFeat = NwRules.FeatSmiteEvil;
         Assert.Equal(14, Rush().Flat);                                     // +2 for each of 7 paladin levels
     }
+
+    [DataFact]
+    public void AChargeWithStrHalvesAddsThatManyHalvesOfTheStrengthModifier()
+    {
+        using var s = Setup();
+        var source = new MemorySource("572");
+        source.Set(ResKey.Of("fork_charge", ResType.TwoDA), System.Text.Encoding.ASCII.GetBytes(
+            "2DA V2.0"+"\r\n\r\n"+"   Feat Race Class Level Appearance Spell Local Attack AC Dice Flat Powerful Pounce Need Npc Group StrHalves"+"\r\n" +
+            $"0  {SmiteCharge} **** **** **** **** **** **** **** **** **** 1 **** **** **** **** **** 3"+"\r\n"));
+        s.W.Resources.AddFirst(source); s.W.Resources.ClearCaches();
+        var foe = s.Foe(6f, 0);
+        s.Pc.Feats.Add(SmiteCharge);
+        s.Pc.Abilities[NwRules.AbilityStr] = 18;                          // +4
+        Assert.Equal(1 + 6, ForkBodyMods.ChargeOf(s.W, s.Pc, foe, false, false, false, false).Flat);   // Flat 1, and one and a half times +4
+    }
 }
