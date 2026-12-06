@@ -18,7 +18,8 @@ public static class ForkWeapons
     /// </summary>
     public static ForkSunder.Grip GripOf(World w, Creature wielder, Item? weapon, bool otherEnd = false)
     {
-        if (weapon == null || otherEnd || ForkWeaponRange.OneHanded(w, weapon.BaseItem)) return ForkSunder.Grip.Light;
+        if (weapon == null || otherEnd || ForkWeaponRange.LightShooter(w, weapon.BaseItem)) return ForkSunder.Grip.Light;
+        if (ForkWeaponRange.OneHanded(w, weapon.BaseItem)) return ForkSunder.Grip.OneHanded;   // a crossbow shot from one hand (request 504)
         var t = w.Resources.TwoDA("baseitems");
         if (SoulknifeRules.TwoHanded(w, wielder, weapon) is { } blade)   // a mind blade is its wielder's size
             return blade ? ForkSunder.Grip.TwoHanded : weapon.BaseItem is 0 or SoulknifeRules.ThrownBlade ? ForkSunder.Grip.Light : ForkSunder.Grip.OneHanded;

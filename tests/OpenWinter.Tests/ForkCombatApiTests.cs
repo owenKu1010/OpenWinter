@@ -162,6 +162,118 @@ public class ForkCombatApiTests
         Assert.Equal(light, quick);                                                       // Rapid Reload: a move action
     }
 
+    // ------------------------------------------------------------------ 504: a crossbow in one hand
+
+    const int SmallShield = 14;
+
+    static void OneHandCrossbows(Scene s) => Table(s, "fork_weaponrange",
+        "   BaseItem Feet Increments OneHand OneHandPenalty OneHandLight SizeWeight\n0  7 80 10 **** 2 1 ****\n1  6 100 10 **** 4 **** ****\n");
+
+    int ShotBonus(Scene s, Item crossbow)
+    {
+        var foe = s.Foe(8f, 0);
+        var a = s.Combat.Rules.Context(s.Pc, foe, crossbow, false, s.Combat.Dice);
+        return s.Combat.Rules.AttackBonus(a);
+    }
+
+    [DataTheory]
+    [InlineData(LightCrossbow, 2)]
+    [InlineData(HeavyCrossbow, 4)]
+    public void ACrossbowShotFromOneHandTakesItsPenaltyAndTwoHandsTakeNone(int crossbow, int penalty)
+    {
+        using var s = Weapons();
+        OneHandCrossbows(s);
+        var bow = s.Give(s.Pc, EquipSlot.RightHand, s.Make(crossbow));
+        int both = ShotBonus(s, bow);
+        var shield = s.Give(s.Pc, EquipSlot.LeftHand, s.Make(SmallShield));
+        Assert.Equal(both - penalty, ShotBonus(s, bow));
+        Assert.Equal(penalty, ForkWeaponRange.OneHandPenalty(s.W, s.Pc, bow));
+        s.Pc.Equipment.Remove(EquipSlot.LeftHand);
+        Assert.Equal(both, ShotBonus(s, bow));
+        s.Classic();
+        s.Give(s.Pc, EquipSlot.LeftHand, shield);
+        Assert.Equal(both, ShotBonus(s, bow));                                             // the classic game: as it was
+    }
+
+    [DataFact]
+    public void ACrossbowAllowsAShieldInTheOtherHandOnlyWhereTheTableSaysSo()
+    {
+        using var s = Weapons();
+        var bow = s.Make(HeavyCrossbow);
+        OneHandCrossbows(s);
+        Assert.False(s.W.Inventory.Rules.IsTwoHanded(HeavyCrossbow, s.Pc));                // now a shield may go beside it
+        Assert.False(s.W.Inventory.Rules.IsTwoHanded(LightCrossbow, s.Pc));
+        s.Classic();
+        Assert.True(s.W.Inventory.Rules.IsTwoHanded(HeavyCrossbow, s.Pc));                 // not in the classic game
+        s.W.Module.Locals.Ints.Remove("OW_RULES_CLASSIC");
+        Assert.Equal(ForkSunder.Grip.OneHanded, ForkWeapons.GripOf(s.W, s.Pc, bow));
+        Assert.Equal(ForkSunder.Grip.Light, ForkWeapons.GripOf(s.W, s.Pc, s.Make(LightCrossbow)));
+    }
+
+    [DataFact]
+    public void ACrossbowIsLoadedOnlyWithTheOtherHandFree()
+    {
+        int Count(bool shield)
+        {
+            using var s = Weapons();
+            OneHandCrossbows(s);
+            var foe = s.Foe(8f, 0);
+            s.Pc.Feats.Add(44); s.Pc.Feats.Add(45); s.Pc.Feats.Add(46);
+            s.Give(s.Pc, EquipSlot.RightHand, s.Make(LightCrossbow));
+            if (shield) s.Give(s.Pc, EquipSlot.LeftHand, s.Make(SmallShield));
+            s.Give(s.Pc, EquipSlot.Bolts, s.Make(Bolt)).StackSize = 99;
+            int shots = 0;
+            s.Combat.AttackResolved += o => { if (o.Context.Attacker == s.Pc && !o.OutOfAmmo) shots++; };
+            s.Fight(s.Pc, foe);
+            for (int i = 0; i < 235; i++) s.F.Server.Tick(.1f);
+            return shots;
+        }
+        Assert.InRange(Count(false), 4, 5);
+        Assert.Equal(1, Count(true));                                                      // the first shot, then no hand to load with
+    }
+
+    // ------------------------------------------------------------------ 509: weapon proficiency categories
+
+    int SwordBonus(Scene s, Item weapon) => s.Combat.Rules.AttackBonus(s.Combat.Rules.Context(s.Pc, s.Foe(1.2f, 0), weapon, false, s.Combat.Dice));
+
+    [DataFact]
+    public void AWeaponOfAnUntrainedCategoryTakesMinusFourAndAnyListedFeatMakesItGood()
+    {
+        using var s = Weapons();
+        Table(s, "fork_weaponprof", "   BaseItem Category Feat Also\n0  0 1 **** 777\n1  1 Martial **** ****\n2  2 3 **** ****\n");
+        s.Pc.Feats.Clear();
+        var shortSword = s.Make(ShortSword);
+        var longsword = s.Make(Longsword);
+        int simple = SwordBonus(s, shortSword), martial = SwordBonus(s, longsword);
+        s.Pc.Feats.Add(ForkWeaponProf.FeatSimple);
+        Assert.Equal(simple + 4, SwordBonus(s, shortSword));
+        Assert.Equal(martial, SwordBonus(s, longsword));                                   // simple is not martial
+        s.Pc.Feats.Remove(ForkWeaponProf.FeatSimple);
+        s.Pc.Feats.Add(777);                                                               // a class or race feat that counts
+        Assert.Equal(simple + 4, SwordBonus(s, shortSword));
+        s.Pc.Feats.Add(ForkWeaponProf.FeatMartial);
+        Assert.Equal(martial + 4, SwordBonus(s, longsword));
+        s.Classic();
+        Assert.Empty(ForkWeaponProf.Feats(s.W, longsword));                                // the classic game: the base item's own ReqFeat as ever
+    }
+
+    [DataFact]
+    public void AWeaponOfTheKindTableAsksForItsOwnProfColumn()
+    {
+        using var s = Weapons();
+        Table(s, "fork_weapons", "   Label Name Borrow Prof\n0  oddblade Oddblade 1 Exotic\n");
+        Table(s, "fork_weaponprof", "   BaseItem Category Feat Also\n0  1 Simple **** ****\n");
+        s.Pc.Feats.Clear();
+        var template = new GffStruct(0).SetInt("BaseItem", Longsword).SetString(ForkWeaponKind.KindField, "oddblade");
+        var odd = s.W.Items.FromTemplate(template);
+        var plain = s.Make(Longsword);
+        s.Pc.Feats.Add(ForkWeaponProf.FeatSimple);
+        int plainBonus = SwordBonus(s, plain), oddBonus = SwordBonus(s, odd);
+        Assert.Equal(plainBonus - 4, oddBonus);                                            // exotic, and simple is no use
+        s.Pc.Feats.Add(ForkWeaponProf.FeatExotic);
+        Assert.Equal(plainBonus, SwordBonus(s, odd));
+    }
+
     // ------------------------------------------------------------------ 54: grapple tables
 
     [DataFact]

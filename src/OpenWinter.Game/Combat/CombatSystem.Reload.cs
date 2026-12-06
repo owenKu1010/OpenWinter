@@ -30,6 +30,12 @@ public sealed partial class CombatSystem
         int cost = ForkWeapons.ReloadCost(_world, c, weapon);
         s.Unloaded = GameObject.InvalidId;
         if (cost == ForkWeapons.ReloadNone) return true;
+        if (!ForkWeaponRange.CanLoad(_world, c, weapon))
+        {
+            s.Unloaded = weapon.Id;
+            ForkManeuvers.Tell(_world, c, "You need a free hand to load this weapon.");
+            return false;
+        }
         if (c.Area != null)
             foreach (var o in c.Area.Objects.ToList())
                 if (o is Creature foe && Threatens(foe, c)) AttackOfOpportunity(foe, c);

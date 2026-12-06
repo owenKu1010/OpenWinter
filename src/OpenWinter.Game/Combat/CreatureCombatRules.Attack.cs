@@ -123,7 +123,8 @@ public sealed partial class CreatureCombatRules
                 b += RI("OFFENSIVE_TRAINING_MODIFIER", 1);
             if (Has(c, CombatK.FeatEpicBaneOfEnemies) && FavoredEnemy(c, t)) b += RI("EPIC_BANE_OF_ENEMIES_ATTACK_BONUS", 2);
         }
-        if (!s.Unarmed && !s.Creature && s.ProficiencyFeats.Length > 0 && !s.ProficiencyFeats.Any(f => Has(c, f)) && !SoulbowRules.IsShot(a) && !SoulknifeRules.IsStrike(a)) b -= 4;
+        if (!s.Unarmed && !s.Creature && !SoulbowRules.IsShot(a) && !SoulknifeRules.IsStrike(a)
+            && (ForkWeaponProf.Feats(_w, a.Weapon) is { Length: > 0 } listed ? listed : s.ProficiencyFeats) is { Length: > 0 } needed && !needed.Any(f => Has(c, f))) b -= 4;   // request 509: the tabletop categories, over the base item's ReqFeat
         // 猴爪：副手拿着东西、单手使「太大才双手」的武器时，攻击 -2（PRC 脚本里的 SetCompositeAttackBonus
         // 在 OpenWinter 没有实现，所以由规则层出这一条）。
         if (!a.Ranged && TwoHandedWeapons.UsesMonkeyGrip(_w, c)
@@ -171,7 +172,7 @@ public sealed partial class CreatureCombatRules
         if (pairedThrow) off = main;
         if (off == null) return 0;
         bool light = pairedThrow || SoulknifeRules.Paired(_w, c, off) || (Stats(off).Wield == ForkShieldBash.WieldShield ? ForkShieldBash.Light(_w, off.BaseItem)
-            : ForkWeaponRange.OneHanded(_w, off.BaseItem) || Stats(off).IsDouble || Stats(off).Size < c.WieldSize || DervishRules.LightScimitar(_w, c, Stats(off)));
+            : ForkWeaponRange.LightShooter(_w, off.BaseItem) || Stats(off).IsDouble || Stats(off).Size < c.WieldSize || DervishRules.LightScimitar(_w, c, Stats(off)));
         int m = a.OffHand ? RI("OFFHAND_NORMAL_OFFHAND_ATTACK_PENALTY", -10) : RI("ONHAND_NORMAL_OFFHAND_ATTACK_PENALTY", -6);
         if (light) m += RI("LIGHT_OFFHAND_WEAPON_BONUS", 2);
         if (Has(c, CombatK.FeatTwoWeaponFighting)) m += RI("TWO_WEAPON_FIGHTING_BONUS", 2);
