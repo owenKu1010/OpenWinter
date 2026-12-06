@@ -71,7 +71,7 @@ public static class ForkSchools
     }
 
     /// <summary>Whether the creature may add the spell to what its class knows.</summary>
-    public static bool MayLearn(World w, Creature c, int cls, int spell) => !Banned(w, c, cls, spell, casting: false) && ForkBooks.SpellOpen(w, spell);
+    public static bool MayLearn(World w, Creature c, int cls, int spell) => !Banned(w, c, cls, spell, casting: false) && ForkBooks.SpellOpen(w, spell) && !ForkElementCaster.Barred(w, c, cls, spell);
 
     /// <summary>Whether the creature may cast a spell it already knows from that class.</summary>
     public static bool MayCast(World w, Creature c, int cls, int spell) => !Banned(w, c, cls, spell, casting: true);

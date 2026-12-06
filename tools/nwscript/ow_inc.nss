@@ -6188,6 +6188,28 @@ int OW_ChooseTemplateClassKind(object oCreature, int nClass, string sKind)
     return NWNXPopInt();
 }
 
+// Request 554. The sects of an element caster class (the shugenja, fork_sect.2da) and the elements each lets one prefer:
+// "label:air,earth;label:fire;...". nClass is its classes.2da row; empty for a class that is not one (fork_elemcaster.2da).
+string OW_GetElementChoices(int nClass)
+{
+    NWNXPushInt(nClass);
+    NWNXCall("NWNX_OpenWinter", "ElementChoices");
+    return NWNXPopString();
+}
+
+// Request 554. oCreature takes the sect sSect and the preferred element sElement (air, earth, fire, water) of the class nClass, once.
+// From then on its level-ups add the sect's spells, refuse the opposed element and ask for the preferred one.
+// 1 chosen, 0 not an element class, -1 no such sect, -2 the sect does not allow the element, -3 already chosen.
+int OW_ChooseElement(object oCreature, int nClass, string sSect, string sElement)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nClass);
+    NWNXPushString(sSect);
+    NWNXPushString(sElement);
+    NWNXCall("NWNX_OpenWinter", "ElementChoose");
+    return NWNXPopInt();
+}
+
 // Request 548 (XPH p.22). oMaster's psicrystal while the two are still linked: alive, in the same area, within the link range (a mile,
 // or its own OW_LINK_RANGE) even if it stays elsewhere (OW_STAY). OBJECT_INVALID when it has none or it is out of reach.
 object OW_GetLinkedCrystal(object oMaster)
