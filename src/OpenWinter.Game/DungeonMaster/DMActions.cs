@@ -51,6 +51,28 @@ public static class DMActions
         return true;
     });
 
+    /// <summary>The longest line <see cref="Say"/> sends (characters).</summary>
+    public const int SayMaxLength = 1000;
+
+    /// <summary>
+    /// Request 487: an NPC speaks without being possessed — a creature that is not a player, a DM avatar or dead, or a placeable or door.
+    /// <paramref name="volume"/> is the talk volume: 0 talk, 1 whisper, 2 shout. The words take the road of <c>World.Speak</c> (SpeakString):
+    /// the chat script may skip them, languages and eavesdropping and the listening creatures' OnConversation work as for any speech.
+    /// Raises NWNX_ON_DM_SAY_BEFORE/_AFTER (NUM_TARGETS, TARGET_1, TEXT, VOLUME); a skipped BEFORE says nothing.
+    /// </summary>
+    public static bool Say(World w, PlayerSession s, GameObject target, string text, int volume = 0)
+    {
+        if (!CanSay(target, text, volume)) return false;
+        text = text.Length > SayMaxLength ? text[..SayMaxLength] : text;
+        var data = DungeonMasterSystem.Targets(target); data["TEXT"] = text; data["VOLUME"] = I(volume);
+        return Single(w, s, "SAY", data, () => { w.Speak(target, text, volume); return true; });
+    }
+
+    /// <summary>Whether <see cref="Say"/> may make this object speak these words.</summary>
+    public static bool CanSay(GameObject target, string text, int volume) =>
+        text.Trim().Length > 0 && volume is >= 0 and <= 2 && !target.IsDestroyed
+        && target is Placeable or Door or Creature { IsPC: false, IsDead: false, DMOwner: null };
+
     /// <summary>Jet: the creature shoots backwards through the water with its jet (request 385); false when it has none, is not in water or used it within a minute.</summary>
     public static bool Jet(World w, PlayerSession s, GameObject target) => Group(w, s, "JET", target, () =>
         target is Creature c && Rules.ForkAquatic.Jet(w, c, null) == Rules.ForkAquatic.Done);

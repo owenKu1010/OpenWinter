@@ -16,7 +16,7 @@ Client requests (refused for non-DMs): `dm-palette` {kind}, `dm-spawn` {kind, re
 `dm-action` {action, target?, amount?, value?, minute?, pos?, item?, resref?, reason?, count?, name?, type?, text?, scale?, color?, day?, night?, volume?, play?} with actions
 `heal kill invulnerable immortal ai rest limbo from-limbo lock destroy goto summon jump-point jump-all
 give-xp give-level give-gold give-item take-item vfx possess unpossess appear disappear mute unmute boot
-set-time set-weather jump-to copy set-faction set-reputation set-appearance set-tag set-local set-time-scale set-ambient set-fog set-sound reload-area`, `dm-examine` {target}, `dm-limbo`, `dm-players`.
+set-time set-weather jump-to copy set-faction set-reputation set-appearance set-tag set-local set-time-scale set-ambient set-fog set-sound reload-area say`, `dm-examine` {target}, `dm-limbo`, `dm-players`.
 
 Chat: `ChatChannel.Dm` is TALKVOLUME_SILENT_SHOUT in OnPlayerChat and reaches every DM plus the sender.
 
@@ -25,3 +25,4 @@ Requests 387–389 (verbs added to `dm-action`; each raises `NWNX_ON_DM_<VERB>_B
 - `set-faction` {target (not a player), value 0–3 standard faction}; `set-reputation` {target (a player), value standard faction, amount 0–100}; `set-appearance` {target (creature or placeable), value (appearance row, -1 leave), scale (above 0: overall scale through visual transform 10)}; `set-tag` {target, name} (cleaned like SetTag, 63 at most); `set-local` {target, name, type int|float|string|delete, text (the value)}.
 - `set-time-scale` {value}: real minutes per game hour, 1 or more; 0 stops the calendar (`GameClock.Paused`; SetTime and scripts still move it; clients get the new scale and time, and a `clock-paused` notify {paused} to stop or restart their own clock). `set-ambient` {type 0 moon ambient, 1 moon diffuse, 2 sun ambient, 3 sun diffuse, color 0xRRGGBB}. `set-fog` {type 0 both/1 day/2 night, amount 0–100 (-1 leave), color (-1 leave)}. `set-sound` {day, night (ambientsound rows, -1 leave), volume 0–100, play 0/1}. `reload-area`: sends the area's script-made state to every player in it again and an `area-reload` notify {what: "all"}.
 
+Request 487: `say` {target (a living non-player creature that is not a DM avatar, a placeable or a door), text (1000 characters at most), volume 0 talk/1 whisper/2 shout} makes that object speak without possession, by the road of `World.Speak` (chat script, languages, eavesdropping, listeners' OnConversation). Event `SAY` (`NUM_TARGETS`, `TARGET_1`, `TEXT`, `VOLUME`); a skip says nothing. C#: `DMActions.Say(world, session, target, text, volume)`.
