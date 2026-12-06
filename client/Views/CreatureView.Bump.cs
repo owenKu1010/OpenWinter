@@ -47,7 +47,8 @@ public partial class CreatureView
     {
         Position -= new Vector3(0, 0, _groundLift);
         StepPosition(delta);
-        float want = GroundRelief.Current?.Lift(Position.X, Position.Y) ?? 0;
+        float want = (GroundRelief.Current?.Lift(Position.X, Position.Y) ?? 0)
+            + UI.RodFixed.Lift(ObjectId, Position.X, Position.Y, Position.Z);   // standing on an immovable rod (request 397)
         _groundLift += (want - _groundLift) * Math.Clamp(delta * 10f, 0, 1);
         if (MathF.Abs(_groundLift) < 1e-4f && want == 0) _groundLift = 0;
         Position += new Vector3(0, 0, _groundLift);

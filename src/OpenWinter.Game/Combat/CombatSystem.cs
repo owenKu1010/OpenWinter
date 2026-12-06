@@ -145,6 +145,8 @@ public sealed partial class CombatSystem : IWorldSystem
         /// <summary>GetAttackTarget: the target of the creature's last swing, until its attack order is cleared or the
         /// target dies (nwserver ai_queries: invalid while it walks up and after ClearAllActions, set again at the next swing).</summary>
         public uint SwingTarget = GameObject.InvalidId;
+        /// <summary>Whom it swung at lately and when (request 396, aura "against one who attacked an ally last round"): newest last, kept for a round.</summary>
+        public readonly List<(uint Id, double At)> Recent = new();
         /// <summary>Start of the current round of attacks (-1 for none); it ends after <see cref="RoundLength"/>.</summary>
         public double RoundStart = -1;
         public float RoundLength = RoundSeconds;
@@ -360,6 +362,7 @@ public sealed partial class CombatSystem : IWorldSystem
         bonus += OpenWinter.Game.Rules.ForkBonuses.ToInitiative(_world, c);   // request 345
         bonus += OpenWinter.Game.Rules.ForkLanguageExtras.InitiativeBonus(_world, c);   // request 349 X1
         bonus += OpenWinter.Game.Rules.ForkFeatTerrain.Initiative(_world, c);   // request 393
+        bonus += OpenWinter.Game.Rules.ForkRods.Initiative(_world, c);   // request 397: Rod of Alertness
         if (ForkClassRules.Pnp(_world)) bonus += ForkClassRules.AbilityCheck(_world, c, NwRules.AbilityDex);   // initiative is a Dexterity check
         return bonus + DervishRules.InitiativeBonus(_world, c) + ForkRogueClassRules.InitiativeBonus(_world, c);
     }
@@ -436,6 +439,13 @@ public sealed partial class CombatSystem : IWorldSystem
     /// GetAttackTarget (see <see cref="CombatState.SwingTarget"/>); also none for a creature that can't move whose target
     /// is out of its reach (<see cref="ReportedTarget"/>).
     /// </summary>
+    /// <summary>How long (s) a creature counts as having attacked someone: a round.</summary>
+    public const double RecentSeconds = 6;
+
+    /// <summary>Those the creature swung at within the last round (request 396).</summary>
+    public IEnumerable<uint> AttackedRecently(GameObject o) =>
+        _states.TryGetValue(o.Id, out var s) ? s.Recent.Where(r => _world.Time - r.At <= RecentSeconds).Select(r => r.Id).ToList() : Enumerable.Empty<uint>();
+
     public uint SwingTargetOf(GameObject o)
     {
         if (!_states.TryGetValue(o.Id, out var s) || _world.Get(s.SwingTarget) == null) return GameObject.InvalidId;
@@ -469,6 +479,7 @@ public sealed partial class CombatSystem : IWorldSystem
         TwoHandedWeapons.FreeOffHand(_world, c);
         OpenWinter.Game.Rules.ForkRun.Stop(_world, c);                 // a run ends with an attack
         s.Plan = DervishRules.StartRound(_world, c, Rules.PlanRound(c).ToList());
+        if (s.Plan.Count > 1 && OpenWinter.Game.Rules.ForkConstruct.Disabled(_world, c)) s.Plan.RemoveRange(1, s.Plan.Count - 1);   // request 485: disabled, one swing
         s.Hands = new HandHits();
         s.Rend = null;
         // An attack of opportunity owed from a cast is this round's first swing, on top of its own attacks.
@@ -985,6 +996,8 @@ public sealed partial class CombatSystem : IWorldSystem
         if (a.Ranged && a.Weapon is { } bow && !ReloadBeforeShot(c, s, bow)) return;
         s.SwingTarget = target.Id;
         s.LastSwingAt = _world.Time;
+        s.Recent.RemoveAll(r => _world.Time - r.At > RecentSeconds);
+        s.Recent.Add((target.Id, _world.Time));
         Resolve(a, swing, a.Ranged ? RangedImpactDelay(a.Distance) : ImpactDelay);
         if (a.Ranged && a.Weapon is { } shot && ForkWeapons.ReloadCost(_world, c, shot) != ForkWeapons.ReloadNone) s.Unloaded = shot.Id;
     }

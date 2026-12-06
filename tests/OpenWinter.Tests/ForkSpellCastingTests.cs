@@ -58,6 +58,25 @@ public class ForkSpellCastingTests
     }
 
     [Fact]
+    public void ASpellAcBonusGrowsWithTheClassAndADodgeOneIsLostWithTheDexBonus()
+    {
+        var w = Make();
+        var src = new MemorySource("fork spellac grow");
+        src.Set(ResKey.Of("fork_spellac", ResType.TwoDA), Encoding.UTF8.GetBytes("2DA V2.0\n\n   Feat Bonus Class Start Every Dodge\n0  3 1 8 3 3 1\n".Replace("\n", "\r\n")));
+        w.Resources.AddFirst(src);
+        w.Resources.ClearCaches();
+        var c = new Creature();
+        c.Feats.Add(3);
+        c.Classes.Add(new CreatureClass { Class = 8, Level = 2 });
+        Assert.Equal(0, CreatureRules.ForkSpellAc(w, c));                       // below Start
+        c.Classes[0].Level = 3;
+        Assert.Equal(1, CreatureRules.ForkSpellAc(w, c));
+        c.Classes[0].Level = 9;
+        Assert.Equal(3, CreatureRules.ForkSpellAc(w, c));                       // 3, 6, 9: three steps
+        Assert.Equal(0, CreatureRules.ForkSpellAc(w, c, deniedDex: true));
+    }
+
+    [Fact]
     public void ASpellCountsAsAnotherSchoolForACasterWithTheFeat()
     {
         var w = Make("    Feat Kind School Bonus\n0   3 DC V 4\n");
@@ -95,6 +114,94 @@ public class ForkSpellCastingTests
         Assert.Equal(TurnEconomy.None, ForkSpellActions.Cost(w, c, Fireball));           // not an illusion
         c.Feats.Add(4);
         Assert.Equal(TurnEconomy.Free, ForkSpellActions.Cost(w, c, Fireball));            // the second row: this spell only
+    }
+
+    [Fact]
+    public void ARowWithoutAFeatIsTheSpellsOwnCastingTime()
+    {
+        var w = Make();
+        var src = new MemorySource("fork spellaction 429");
+        src.Set(ResKey.Of(ForkSpellActions.Table, ResType.TwoDA), Encoding.UTF8.GetBytes(string.Join("\n", "2DA V2.0", "", "   Feat Spell School Cost", "0  3 **** I Swift", "1  **** 2 **** Immediate", "")));
+        w.Resources.AddFirst(src);
+        w.Resources.ClearCaches();
+        var c = new Creature();
+        Assert.Equal(TurnEconomy.Immediate, ForkSpellActions.Cost(w, c, Fireball));      // every caster, no feat
+        Assert.Equal(TurnEconomy.None, ForkSpellActions.Cost(w, c, Illusion));
+        c.Feats.Add(3);
+        Assert.Equal(TurnEconomy.Swift, ForkSpellActions.Cost(w, c, Illusion));           // the feat's row first
+    }
+
+    [Fact]
+    public void ARowCanAskForTheFeatsUsesAndALocal()
+    {
+        // request 471: Uses (the feat must have uses left; casting by the row spends them) and Local (must not be 0)
+        var w = Make();
+        var src = new MemorySource("fork spellaction 471");
+        src.Set(ResKey.Of(ForkSpellActions.Table, ResType.TwoDA), Encoding.UTF8.GetBytes(string.Join("\r\n", "2DA V2.0", "", "   Feat Spell School Cost Uses Local", $"0  5 {Fireball} **** Standard 1 OW_TEST_SCULPT", "")));
+        src.Set(ResKey.Of("feat", ResType.TwoDA), Encoding.UTF8.GetBytes(string.Join("\r\n", "2DA V2.0", "", "   LABEL USESPERDAY", "0 A ****", "1 B ****", "2 C ****", "3 D ****", "4 E ****", "5 Quick 2", "")));
+        w.Resources.AddFirst(src);
+        w.Resources.ClearCaches();
+        var c = new Creature();
+        c.Feats.Add(5);
+        Assert.Equal(TurnEconomy.None, ForkSpellActions.Cost(w, c, Fireball));           // the local is 0
+        c.Locals.Ints["OW_TEST_SCULPT"] = 1;
+        Assert.Equal(TurnEconomy.Standard, ForkSpellActions.Cost(w, c, Fireball));
+        ForkSpellActions.Spend(w, c, Fireball);
+        Assert.Equal(1, CreatureRules.RemainingFeatUses(w, c, 5));
+        ForkSpellActions.Spend(w, c, Fireball);
+        Assert.Equal(0, CreatureRules.RemainingFeatUses(w, c, 5));
+        Assert.Equal(TurnEconomy.None, ForkSpellActions.Cost(w, c, Fireball));           // no uses left: the row no longer counts
+        ForkSpellActions.Spend(w, c, Fireball);
+        Assert.Equal(0, CreatureRules.RemainingFeatUses(w, c, 5));
+    }
+
+    [DataFact]
+    public void TheReactionRegistryAnswersByMomentAndHonoursSurprise()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (session, _) = f.Join("Reactor");
+        var w = f.Server.World; var pc = session.Creature!;
+        var src = new MemorySource("fork reaction 429");
+        src.Set(ResKey.Of(ForkReactions.Table, ResType.TwoDA), Encoding.UTF8.GetBytes(string.Join("\n", "2DA V2.0", "", "   Event Kind Id Cost",
+            "0  AttackDeclared Feat 77777 ****", "1  BeforeSave Feat 77777 ****", "2  Any Feat 77778 Free", "")));
+        w.Resources.AddFirst(src); w.Resources.ClearCaches();
+        var turns = w.System<ForkTurnBased>();
+        Assert.Empty(turns.Reactions(pc, ReactionEvent.AttackDeclared));                  // it has neither feat
+        pc.Feats.Add(77777);
+        var one = Assert.Single(turns.Reactions(pc, ReactionEvent.AttackDeclared));
+        Assert.Equal(("Feat", 77777, TurnEconomy.Immediate), (one.Kind, one.Id, one.Cost));
+        Assert.True(one.Allowed);
+        Assert.Empty(turns.Reactions(pc, ReactionEvent.FoeMoves));                         // another moment
+        Assert.Single(turns.Reactions(pc, ReactionEvent.BeforeSave));
+        pc.Feats.Add(77778);
+        Assert.Equal(2, turns.Reactions(pc, ReactionEvent.AttackDeclared).Count);          // Any answers every moment
+        Assert.True(ForkReactions.Watches(w, pc));                                          // an Any row watches for attacks on friends too
+        Assert.Equal(9, (int)ReactionEvent.AllyAttacked);                                  // the number scripts pass
+        Assert.Null(w.System<OpenWinter.Game.Combat.CombatSystem>().FreeMeleeAttack(pc, pc));   // it can't reach itself
+        w.Module.Locals.Ints["OW_RULES_CLASSIC"] = 1;
+        Assert.Empty(turns.Reactions(pc, ReactionEvent.AttackDeclared));                   // tabletop rules only
+    }
+
+    [DataFact]
+    public void AnEnergyHealRowWithoutATypeFollowsTheCreaturesChosenEnergy()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var w = f.Server.World;
+        var (session, _) = f.Join("Feeder");
+        var pc = session.Creature!;
+        var src = new MemorySource("fork energyheal choice");
+        src.Set(ResKey.Of(ForkEnergyHeal.Table, ResType.TwoDA), Encoding.UTF8.GetBytes("2DA V2.0\n\n   Feat Type Mult Uses\n0  20 **** 1 1\n".Replace("\n", "\r\n")));
+        w.Resources.AddFirst(src);
+        w.Resources.ClearCaches();
+        pc.MaxHitPoints = 50; pc.CurrentHitPoints = 30;
+        pc.Feats.Add(20);
+        HitPoints.Damage(w, pc, pc.Id, 5, 8);
+        Assert.Equal(25, pc.CurrentHitPoints);                                          // no energy chosen: it hurts
+        pc.Locals.Ints[ForkEnergyHeal.ChoiceLocal] = 8;
+        HitPoints.Damage(w, pc, pc.Id, 5, 8);
+        Assert.Equal(30, pc.CurrentHitPoints);                                          // the chosen energy heals
+        HitPoints.Damage(w, pc, pc.Id, 5, 16);
+        Assert.Equal(25, pc.CurrentHitPoints);
     }
 
     [DataFact]

@@ -32,6 +32,8 @@ public sealed class GameSettings
     public ProfileSettings Profile { get; set; } = new();
     /// <summary>便利性调整（本项目的"mod"）：默认全关，在选项的二级菜单里开关。</summary>
     public ConvenienceSettings Convenience { get; set; } = new();
+    /// <summary>The AI Dungeon Master of games this player hosts (single player): off by default.</summary>
+    public AiDmOptions AiDm { get; set; } = new();
 
     static readonly JsonSerializerOptions Json = new()
     {
@@ -472,8 +474,6 @@ public sealed class GameplaySettings
     public bool PnpArmorBonus { get; set; } = true;
     /// <summary>DND3R 装备加值不叠加：装备的属性、豁免、技能加值同一项只取最高一件（默认关，同原版相加）。</summary>
     public bool PnpItemNoStack { get; set; }
-    /// <summary>DND3R PnP 魔宠：使用 PRC 的 prc_familiar（3.5 标准魔宠）；关闭时用 NWN 的 hen_familiar（皮克精等）。</summary>
-    public bool PnpFamiliars { get; set; }
     /// <summary>DND3R 原生猛力攻击：可选挡位，-N 命中 / +N 伤害（双手 +2N，轻型武器无加成）。</summary>
     public bool PnpPowerAttack { get; set; }
     /// <summary>DND3R 寓守于攻：可选挡位，-N 命中 / +N AC（上限 5）。</summary>
@@ -502,6 +502,23 @@ public sealed class GameplaySettings
     public string Systems { get; set; } = "";
     /// <summary>What <see cref="Systems"/> replaces: 1 = the new incarnum. Read from older settings files only.</summary>
     public int IncarnumRules { get; set; }
+    /// <summary>The host's values for PRC8's module switches that differ from their defaults, as "NAME=value;NAME=value"
+    /// (Game.Rules.PrcSwitchCatalog); written to the module each time one loads (World.PrcSwitchChoices).</summary>
+    public string PrcSwitches { get; set; } = "";
+    /// <summary>Forced racial Hit Dice (Monster Manual "Monsters as Races"): a race with racial Hit Dice takes all of them first.
+    /// 2 (the default) = while the tabletop rules are played, 1 = always, 0 = never; a new game takes it.</summary>
+    public int RacialHitDice { get; set; } = OpenWinter.Game.Rules.ForkRacialHitDice.TabletopOnly;
+
+    public Dictionary<string, int> PrcSwitchChoices() => OpenWinter.Game.Rules.PrcSwitchCatalog.Parse(PrcSwitches);
+
+    /// <summary>Sets one PRC switch; the value the chosen rules play anyway (the book's under the tabletop rules, else the default) takes it off the list.</summary>
+    public void ChoosePrcSwitch(string name, int value)
+    {
+        var map = PrcSwitchChoices();
+        if (OpenWinter.Game.Rules.PrcSwitchCatalog.Find(name) is { } e && value != e.Start(!ClassicRules)) map[name] = value;
+        else map.Remove(name);
+        PrcSwitches = OpenWinter.Game.Rules.PrcSwitchCatalog.Format(map);
+    }
 
     public Dictionary<string, bool> SystemChoices()
     {
@@ -530,12 +547,67 @@ public sealed class GameplaySettings
         if (CameraMode is < 0 or > 2) CameraMode = 1;
         if (Difficulty is < 1 or > 4) Difficulty = 1;
         Systems ??= "";
+        if (RacialHitDice is < 0 or > 2) RacialHitDice = OpenWinter.Game.Rules.ForkRacialHitDice.TabletopOnly;
+        PrcSwitches = OpenWinter.Game.Rules.PrcSwitchCatalog.Format(PrcSwitchChoices());   // names no longer listed, or values out of range, go
         if (IncarnumRules == 1 && !SystemChoices().ContainsKey("INCARNUM")) ChooseSystem("INCARNUM", true);
         IncarnumRules = 0;
     }
 }
 
 /// <summary>Remembered between sessions: player name and the servers joined lately.</summary>
+/// <summary>
+/// The host's AI Dungeon Master options (Options → Gameplay → AI Dungeon Master). The key is kept in this
+/// computer's settings file only; it is sent to the chosen provider and nowhere else.
+/// </summary>
+public sealed class AiDmOptions
+{
+    public bool Enabled { get; set; }
+    /// <summary>0 = Claude (Anthropic), 1 = an OpenAI-compatible server (a local model or another cloud), 2 = DeepSeek, 3 = Command Code.</summary>
+    public int Provider { get; set; }
+    public const int Claude = 0, Other = 1, DeepSeek = 2, CommandCode = 3;
+
+    /// <summary>The server address a provider choice means: fixed for the named clouds, the typed one otherwise.</summary>
+    public static string EndpointOf(int provider, string typed) => provider switch
+    {
+        DeepSeek => OpenWinter.Game.AiDm.AiDmSettings.DeepSeekEndpoint,
+        CommandCode => OpenWinter.Game.AiDm.AiDmSettings.CommandCodeEndpoint,
+        _ => typed,
+    };
+
+    /// <summary>The model name a provider choice starts with; empty where the host must type one.</summary>
+    public static string DefaultModel(int provider, bool planning) => provider switch
+    {
+        Claude => planning ? "claude-opus-5-5" : "claude-sonnet-5-5",
+        DeepSeek => OpenWinter.Game.AiDm.AiDmSettings.DeepSeekModel,
+        CommandCode => OpenWinter.Game.AiDm.AiDmSettings.CommandCodeModel,
+        _ => "",
+    };
+
+    public static int TimeoutOf(int provider, bool planning) => provider switch
+    {
+        Claude => planning ? 60 : 30,
+        Other => OpenWinter.Game.AiDm.AiDmSettings.LocalTimeoutSeconds,
+        _ => OpenWinter.Game.AiDm.AiDmSettings.CloudTimeoutSeconds,
+    };
+    public string Model { get; set; } = "claude-sonnet-5-5";
+    public string Endpoint { get; set; } = "http://localhost:11434/v1";
+    public string ApiKey { get; set; } = "";
+    /// <summary>Permission levels: 1 narration is always on with the DM; 2 NPCs; 3 encounters and environment; 4 quests and rewards.</summary>
+    public bool Npcs { get; set; } = true;
+    public bool Encounters { get; set; }
+    public bool Rewards { get; set; }
+    public int CallsPerMinute { get; set; } = 6;
+    /// <summary>Thousands of tokens a day; 0 = no cap.</summary>
+    public int DailyKiloTokens { get; set; } = 500;
+    /// <summary>The second, larger model for the rare planning calls (summaries, clocks, session zero). Off = the everyday model does those too.</summary>
+    public bool PlanEnabled { get; set; }
+    public int PlanProvider { get; set; }
+    public string PlanModel { get; set; } = "claude-opus-5-5";
+    public string PlanEndpoint { get; set; } = "http://localhost:11434/v1";
+    /// <summary>Empty = the everyday model's key, when both are on the same provider.</summary>
+    public string PlanApiKey { get; set; } = "";
+}
+
 /// <summary>
 /// 便利性调整：本项目自带的一小组「mod」式规则开关。默认全关，进去（选项 → 便利性调整）才生效。
 /// </summary>

@@ -31,7 +31,7 @@ public sealed partial class ResMan
         {
             var path = GamePaths.Find(Path.Combine(Paths.UserRoot, "patch"), name + ".hak") ?? Paths.Hak(name);
             if (!File.Exists(path)) { MissingPatchHaks.Add(name); continue; }
-            Add(new ErfSource(path));
+            AddArchive(path);
             PatchHaks.Add(name);
         }
     }

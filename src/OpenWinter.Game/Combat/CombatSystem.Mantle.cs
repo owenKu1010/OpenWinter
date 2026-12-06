@@ -24,10 +24,13 @@ public sealed partial class CombatSystem
     readonly Dictionary<uint, double> _perfectRiposte = new();
     readonly Dictionary<uint, double> _livingArrow = new();
 
-    /// <summary>Whether this blow's damage is all nonlethal by <see cref="NonlethalWeaponLocal"/>.</summary>
-    public static bool NonlethalWeapon(AttackContext a) =>
+    /// <summary>
+    /// Whether this blow's damage is all nonlethal: a local int on the weapon or on the creature, or a weapon that is
+    /// nonlethal by nature (fork_weaponuse Nonlethal — a sap, a whip, bolas, a net; PHB p.113).
+    /// </summary>
+    public static bool NonlethalWeapon(World w, AttackContext a) =>
         a.Weapon != null && !a.CreatureWeapon
-            ? a.Weapon.Locals.Ints.GetValueOrDefault(NonlethalWeaponLocal) != 0
+            ? a.Weapon.Locals.Ints.GetValueOrDefault(NonlethalWeaponLocal) != 0 || ForkWeapons.Nonlethal(w, a.Weapon)
             : a.Attacker.Locals.Ints.GetValueOrDefault(NonlethalWeaponLocal) != 0;
 
     /// <summary>Once a round: true when <paramref name="id"/> has not been used in the last round, and marks it used.</summary>

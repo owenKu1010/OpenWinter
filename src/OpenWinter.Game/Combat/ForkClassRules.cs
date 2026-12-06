@@ -1,5 +1,6 @@
 using OpenWinter.Aurora.Formats;
 using OpenWinter.Game.Objects;
+using OpenWinter.Game.Progression;
 using OpenWinter.Game.Rules;
 using OpenWinter.Game.Scripting;
 using OpenWinter.Game.Skills;
@@ -98,6 +99,7 @@ public static class ForkClassRules
             for (int i = 0; i < t.RowCount; i++)
             {
                 int feat = t.GetInt(i, "FeatIndex", -1), at = t.GetInt(i, "GrantedOnLevel", -1);
+                if (!ProgressionRules.RowApplies(w, t, i)) continue;
                 if (at < 1 || at > level || !(feat == CombatK.FeatUncannyDodge1 || feat is >= CombatK.FeatUncannyDodge2 and <= CombatK.FeatUncannyDodge6)) continue;
                 count++;
                 levels += level;
@@ -503,8 +505,8 @@ public static class ForkClassRules
             if (table.GetInt(i, "Feat", -1) is >= 0 and var feat && !c.Feats.Contains(feat)) c.Feats.Add(feat);
     }
 
-    /// <summary>Shaken (Show Off): -2 on ability checks: here opposed Strength and grapple checks, initiative, the Strength swim and the drowning checks.</summary>
-    public static int AbilityCheckPenalty(Creature c) => (c.Effects.Any(e => e.Tag == ShakenTag) ? -2 : 0) + Rules.ForkConditions.AbilityCheckPenalty(c);
+    /// <summary>Shaken (the SHAKEN condition of <see cref="Rules.ForkConditions"/>, or a ZH_Shaken effect; Show Off, fear auras, Frighten): -2 on ability checks: here opposed Strength and grapple checks, initiative, the Strength swim and the drowning checks.</summary>
+    public static int AbilityCheckPenalty(Creature c) => (Rules.ForkConditions.IsShaken(c) ? -2 : 0) + Rules.ForkConditions.AbilityCheckPenalty(c);
 
     /// <summary>
     /// What a creature adds to a check of one ability besides the ability's own modifier (request 64): the shaken

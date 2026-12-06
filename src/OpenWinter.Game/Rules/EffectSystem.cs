@@ -210,6 +210,8 @@ public sealed partial class EffectSystem : IWorldSystem
             leaf.Target = target.Id;
             leaf.AppliedAt = now;
             leaf.ExpiresAt = durationType == k.Temporary ? now + leaf.Duration : 0;
+            if (durationType == k.Temporary && leaf.SpellId >= 0 && ForkCastAs.Cap(_world, leaf.Creator, leaf.SpellId) is >= 0f and var cap && leaf.Duration > cap)
+            { leaf.Duration = cap; leaf.ExpiresAt = now + cap; }   // OW_CastAs with a duration (request 456 item 27)
             leaf.Hidden = hidden;
             if (durationType == k.Permanent && !hidden && Combat.HunterOfTheDeadRules.DrainSeconds(_world, target, leaf) is { } drained)
             {
@@ -228,6 +230,13 @@ public sealed partial class EffectSystem : IWorldSystem
             if (leaf.Type == NwRules.EffectCurse)
                 leaf.CurseBlockedAbilities = CurseAbilityImmune(leaf, target) ? 0x3f : 0;
             if (IsAffliction(k, leaf.Type) && !Afflict(k, leaf, target, extra, scripts)) continue;
+            // Request 76 (3.5 FAQ): temporary hit points of one effect don't add up when it lands again; the highest number applies in place of the rest.
+            if (!hidden && leaf.Type == NwRules.EffectTemporaryHitpoints && leaf.SpellId >= 0 && Combat.ForkClassRules.Pnp(_world)
+                && target.Effects.FirstOrDefault(o => o != leaf && o.Type == NwRules.EffectTemporaryHitpoints && o.SpellId == leaf.SpellId && !o.Hidden) is { } sameSpell)
+            {
+                if (sameSpell.Ints[0] >= leaf.Ints[0]) continue;
+                Remove(target, sameSpell);
+            }
             target.Effects.Insert(EffectOrder.InsertAt(target.Effects, leaf.Type), leaf);
             _tracked.Add(target);
             added.Add(leaf);
@@ -259,10 +268,16 @@ public sealed partial class EffectSystem : IWorldSystem
         // The dedicated server doesn't keep a time stop at all, and nothing freezes (nwserver, cond_timestop);
         // under the tabletop rules it works (ForkTimeStop).
         if (e.Type == k["EFFECT_TYPE_TIMESTOP"]) return target is Creature && ForkTimeStop.Pnp(_world);
-        if (e.Type == k.HitPointChangeWhenDying) return target is Creature { IsPC: true };
+        if (e.Type == k.HitPointChangeWhenDying) return target is Creature { IsPC: true } held && !(e.Floats[0] < 0 && IsStable(held));
         // A Dragon Ascendant keeps its form whatever another does to it; its own magic still works (ForkDragons).
         if ((e.Type == k["EFFECT_TYPE_POLYMORPH"] || e.Type == NwRules.EffectPetrify) && target is Creature form
             && e.Creator != form.Id && ForkDragons.KeepsItsForm(_world, form, e.Type == NwRules.EffectPetrify)) return false;
+        if ((e.Type == k["EFFECT_TYPE_POLYMORPH"] || e.Type == NwRules.EffectPetrify) && target is Creature reverting && e.Creator != reverting.Id
+            && ForkDragons.RevertsForm(_world, reverting, e.Type == NwRules.EffectPetrify))
+        {
+            var kind = e.Type; var maker = e.Creator; int spell = e.SpellId;
+            _world.After(6f, () => { foreach (var x in reverting.Effects.Where(x => x.Type == kind && x.Creator == maker && x.SpellId == spell).ToList()) Remove(reverting, x); });   // request 456, 16: back a round later
+        }
         // A decrease by a negative amount doesn't land (Shadow Essence's EffectAbilityDecrease(STR, -1): cond_poison).
         if (e.Type == k["EFFECT_TYPE_ABILITY_DECREASE"] && e.Ints[1] < 0) return false;
         if (e.Type == k["EFFECT_TYPE_ABILITY_DECREASE"] && target is Creature c && e.Ints[1] > 0)
@@ -425,7 +440,7 @@ public sealed partial class EffectSystem : IWorldSystem
         var k = K;
         bool alive = !HitPoints.IsDead(target);
         e = ForkUndeadTraits.Invert(_world, e, target);   // 接口 222: healing hurts, negative energy heals
-        if (e.Type == k.Heal) ApplyHeal(_world.System<Spells.SpellSystem>().AdjustHeal(e, target), target);
+        if (e.Type == k.Heal) ApplyHeal(ForkConstruct.Heal(_world, _world.System<Spells.SpellSystem>().AdjustHeal(e, target), target), target);
         // A negative amount deals 1 point, like the original.
         else if (e.Type == k.Damage) ApplyDamage(_world.System<Spells.SpellSystem>().AdjustDamage(e, target), target);
         else if (e.Type == k.Death) HitPoints.Kill(_world, target, e.Creator, e.Ints[0] != 0);

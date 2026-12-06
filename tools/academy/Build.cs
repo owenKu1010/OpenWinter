@@ -9,7 +9,9 @@ using OpenWinter.Game.Scripting.Compiler;
 sealed record ModuleSpec(string Name, string Description, List<string> Haks, string Tlk, string Entry, Dictionary<string, string> Events, Dictionary<string, int> Ints);
 sealed record PointSpec(string Tag, float[] At, float Facing, string Ground = "walk", Dictionary<string, int>? Ints = null, Dictionary<string, string>? Strings = null);
 sealed record PlaceableSpec(string Tag, string Template, float[] At, float Facing, string Name, string Description = "", int Appearance = -1,
-    string OnUsed = "", string Conversation = "", Dictionary<string, string>? Strings = null, Dictionary<string, int>? Ints = null);
+    string OnUsed = "", string Conversation = "", Dictionary<string, string>? Strings = null, Dictionary<string, int>? Ints = null, int Model = -1);
+/// <summary>A creature put down just as its blueprint (from a hak) makes it: its tag, scripts, conversation and locals kept.</summary>
+sealed record PersonSpec(string Template, float[] At, float Facing = 270);
 /// <summary>A rectangle on the ground, by its middle; ints tell its script what it stands for.</summary>
 sealed record TriggerSpec(string Tag, float[] At, float[] Size, string OnEnter, Dictionary<string, int>? Ints = null);
 sealed record JournalEntrySpec(int Id, string Text, bool End = false);
@@ -25,7 +27,7 @@ sealed record CreatureSpec(string Tag, string Template, string Name, int Hp, int
 sealed record TestSpec(string Id, string Area, float[] At, float Facing, List<string> Targets, int Level, string Rules, string Do, string Expect, string Button = "");
 sealed record AreaSpec(string Resref, string Tag, string Name, string Tileset, Dictionary<string, string> Terrain, List<string> Map,
     List<PointSpec>? Waypoints = null, List<PlaceableSpec>? Placeables = null, Dictionary<string, int>? Ints = null, float Ground = 0, List<StoreSpec>? Stores = null, List<CreatureSpec>? Creatures = null,
-    List<TriggerSpec>? Triggers = null, string OnEnter = "", bool Night = false, int Pvp = 1, int Flags = 0, Dictionary<string, string>? Strings = null);
+    List<TriggerSpec>? Triggers = null, List<PersonSpec>? People = null, string OnEnter = "", bool Night = false, int Pvp = 1, int Flags = 0, Dictionary<string, string>? Strings = null);
 sealed record NodeSpec(string Text, string Script = "", string Active = "", List<int>? Replies = null, List<int>? Entries = null);
 sealed record DialogSpec(List<int> Starts, List<NodeSpec> Entries, List<NodeSpec> Replies);
 sealed record AcademySpec(ModuleSpec Module, List<AreaSpec> Areas, Dictionary<string, DialogSpec> Dialogs, List<TestSpec> Tests, List<JournalSpec>? Journal = null);
@@ -73,7 +75,7 @@ static class Build
         if (tags.GroupBy(t => t).FirstOrDefault(g => g.Count() > 1) is { } twice) throw new InvalidDataException($"tag used twice: {twice.Key}");
         foreach (var area in spec.Areas)
         {
-            var (are, git) = Area(area, rm);
+            var (are, git) = Area(area, area.People is { Count: > 0 } ? HakResources(paths, spec) : rm);
             Add(area.Resref, "are", Gff.Write(are, "ARE "));
             Add(area.Resref, "git", Gff.Write(git, "GIT "));
             var gic = new GffStruct();
@@ -224,7 +226,18 @@ static class Build
                 .SetFloat("XOrientation", MathF.Cos(facing)).SetFloat("YOrientation", MathF.Sin(facing))
                 .SetList("VarTable", Variables(p.Ints, p.Strings)));
         }
-        foreach (var p in a.Placeables ?? []) git.GetList("Placeable List").Add(Placeable(p, rm, a.Ground));
+        foreach (var p in a.Placeables ?? [])
+            if (p.Model >= 0) git.GetList("Creature List").Add(Person(p, rm, a.Ground));
+            else git.GetList("Placeable List").Add(Placeable(p, rm, a.Ground));
+        foreach (var p in a.People ?? [])
+        {
+            var g = Gff.Read(rm.Read(p.Template, ResType.Utc) ?? throw new FileNotFoundException(p.Template + ".utc"));
+            float facing = Radians(p.Facing);
+            g.StructType = 4;
+            g.SetFloat("XPosition", p.At[0]).SetFloat("YPosition", p.At[1]).SetFloat("ZPosition", a.Ground)
+                .SetFloat("XOrientation", MathF.Cos(facing)).SetFloat("YOrientation", MathF.Sin(facing));
+            git.GetList("Creature List").Add(g);
+        }
         foreach (var t in a.Triggers ?? [])
         {
             float x = t.Size[0] / 2, y = t.Size[1] / 2;
@@ -284,6 +297,40 @@ static class Build
             .SetDWord("DecayTime", 5000).SetList("VarTable", Variables(c.Ints, null));
         if (target) g.SetResRef("ScriptSpawn", "ow_ac_tg").SetResRef("ScriptDeath", "ow_ac_tgdead").SetResRef("ScriptAttacked", "ow_ac_tghit").SetResRef("ScriptDamaged", "ow_ac_tgcalm").SetResRef("ScriptSpellAt", "ow_ac_tgspell").SetResRef("ScriptHeartbeat", "ow_ac_tgcalm");
         return g;
+    }
+
+    /// <summary>
+    /// A desk or a helper with a model (appearance.2da row) is a person, not a placeable: a plot creature of the Friend
+    /// faction, with no scripts but ow_ac_npc on its conversation, which opens the same dialog its placeable's OnUsed would.
+    /// </summary>
+    static GffStruct Person(PlaceableSpec p, ResMan rm, float ground)
+    {
+        var g = Gff.Read(rm.Read("nw_shopkeep", ResType.Utc) ?? throw new FileNotFoundException("nw_shopkeep.utc"));
+        g.StructType = 4;
+        foreach (var label in new[] { "ItemList", "Equip_ItemList", "SpecAbilityList" }) g.SetList(label, []);
+        foreach (var f in g.Fields.Where(f => f.Type == GffType.ResRef && f.Label.StartsWith("Script", StringComparison.Ordinal))) f.Value = "";
+        var ints = new Dictionary<string, int>(p.Ints ?? []);
+        if (p.OnUsed == "ow_ac_t_talk") ints["AC_TUTOR"] = 1;
+        else if (p.OnUsed != "ow_ac_talk") throw new InvalidDataException($"{p.Tag}: a person opens its dialog by ow_ac_talk or ow_ac_t_talk, not {p.OnUsed}");
+        float facing = Radians(p.Facing);
+        g.SetString("Tag", p.Tag).SetResRef("TemplateResRef", "").SetLocString("FirstName", new LocString(p.Name)).SetLocString("LastName", new LocString(""))
+            .SetLocString("Description", new LocString(p.Description)).SetResRef("Conversation", "").SetResRef("ScriptDialogue", "ow_ac_npc")
+            .SetWord("Appearance_Type", (ushort)p.Model).SetWord("FactionID", 5).SetByte("Plot", 1).SetByte("Lootable", 0).SetByte("NoPermDeath", 1)
+            .SetList("VarTable", Variables(ints, p.Strings))
+            .SetFloat("XPosition", p.At[0]).SetFloat("YPosition", p.At[1]).SetFloat("ZPosition", ground)
+            .SetFloat("XOrientation", MathF.Cos(facing)).SetFloat("YOrientation", MathF.Sin(facing));
+        return g;
+    }
+
+    static ResMan? _hakResources;
+    /// <summary>The module's haks before the base game: people come from blueprints in them.</summary>
+    static ResMan HakResources(GamePaths paths, AcademySpec spec)
+    {
+        if (_hakResources != null) return _hakResources;
+        _hakResources = new ResMan(paths);
+        foreach (var hak in spec.Module.Haks.Select(h => paths.Hak(h)).Where(File.Exists)) _hakResources.Add(new ErfSource(hak));
+        _hakResources.AddBaseGame(includeUserOverride: false);
+        return _hakResources;
     }
 
     static GffStruct Placeable(PlaceableSpec p, ResMan rm, float ground)
@@ -380,7 +427,7 @@ static class Build
     {
         var points = spec.Areas.SelectMany(a =>
             (a.Waypoints ?? []).Select(w => new { tag = w.Tag, kind = "waypoint", area = a.Resref, x = w.At[0], y = w.At[1], facing = w.Facing, ground = w.Ground })
-            .Concat((a.Placeables ?? []).Select(p => new { tag = p.Tag, kind = "placeable", area = a.Resref, x = p.At[0], y = p.At[1], facing = p.Facing, ground = "walk" }))
+            .Concat((a.Placeables ?? []).Select(p => new { tag = p.Tag, kind = p.Model >= 0 ? "person" : "placeable", area = a.Resref, x = p.At[0], y = p.At[1], facing = p.Facing, ground = "walk" }))
             .Concat((a.Creatures ?? []).Where(c => c.At != null).Select(c => new { tag = c.Tag, kind = "creature", area = a.Resref, x = c.At![0], y = c.At[1], facing = c.Facing, ground = "walk" })));
         var json = new JsonSerializerOptions { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
         File.WriteAllText(path, JsonSerializer.Serialize(points, json));

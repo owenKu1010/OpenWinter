@@ -1,5 +1,6 @@
 using System.Numerics;
 using OpenWinter.Game.Objects;
+using OpenWinter.Game.Progression;
 using OpenWinter.Game.Rules;
 using OpenWinter.Game.Skills;
 
@@ -79,7 +80,7 @@ public static class ForkRogueClassRules
             int level = CreatureRules.ClassLevel(c, cls);
             var t = CreatureRules.ClassTable(w, cls, "FeatsTable");
             for (int i = 0; i < t.RowCount; i++)
-                if (t.GetInt(i, "FeatIndex", -1) == FeatEvasion && t.GetInt(i, "GrantedOnLevel", -1) is >= 1 and var at && at <= level) return true;
+                if (ProgressionRules.RowApplies(w, t, i) && t.GetInt(i, "FeatIndex", -1) == FeatEvasion && t.GetInt(i, "GrantedOnLevel", -1) is >= 1 and var at && at <= level) return true;
         }
         return false;
     }
@@ -102,7 +103,7 @@ public static class ForkRogueClassRules
     public static int SlowFallFeet(World w, Creature c)
     {
         int level = DervishRules.Level(w, c, FeatSlowFall);
-        return level <= 0 || !NextToWall(w, c) ? 0 : level >= 4 ? 30 : 20;
+        return (level <= 0 || !NextToWall(w, c) ? 0 : level >= 4 ? 30 : 20) + ForkBonuses.FallReduce(w, c);   // request 451: and what OW_Grant gave
     }
 
     static bool NextToWall(World w, Creature c)

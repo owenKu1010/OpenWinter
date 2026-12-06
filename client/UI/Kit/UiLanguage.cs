@@ -32,13 +32,16 @@ public static class UiLanguage
         var translation = new Translation { Locale = locale };
         var table = UiStrings.Parse(System.IO.File.ReadLines(file));
         foreach (var (source, text) in table) translation.AddMessage(source, text);
+        // The reasons a class or feat can't be taken (ClassReasonText): their own keys, read from the same table.
+        OpenWinter.Client.Gameplay.ClassReasonText.Lookup = key => table.TryGetValue(key, out var t) ? t : key;
         // Server lines with numbers or names in them are matched against the table's templates (see ChatPhrases.Line); longest first.
         OpenWinter.Client.Gameplay.ChatPhrases.Templates = table.Keys
-            .Where(k => System.Text.RegularExpressions.Regex.IsMatch(k, @"\{\d+\}") && k.Length >= 12 && !k.StartsWith("{"))
+            .Where(k => System.Text.RegularExpressions.Regex.IsMatch(k, @"\{\d+\}") && k.Length >= 12 && !k.StartsWith("{") && !k.StartsWith(OpenWinter.Client.Gameplay.ClassReasonText.Prefix))
             .OrderByDescending(k => k.Length).ToList();
         // Conversations (request 25) also take the templates that start with a name, if they have words enough of their own.
         OpenWinter.Client.Gameplay.ChatPhrases.DialogTemplates = table.Keys
-            .Where(k => System.Text.RegularExpressions.Regex.IsMatch(k, @"\{\d+\}") && OpenWinter.Client.Gameplay.ChatPhrases.Literal(k) >= 4)
+            .Where(k => System.Text.RegularExpressions.Regex.IsMatch(k, @"\{\d+\}") && OpenWinter.Client.Gameplay.ChatPhrases.Literal(k) >= 4
+                && !k.StartsWith(OpenWinter.Client.Gameplay.ClassReasonText.Prefix))
             .OrderByDescending(k => k.Length).ToList();
         TranslationServer.AddTranslation(translation);
         TranslationServer.SetLocale(locale);

@@ -247,6 +247,24 @@ public class MalformedInputTests
         }
     }
 
+    [Fact]
+    public void AnErfCutShortNamesItsFile()
+    {
+        // A player whose copy of a hak was cut short can't start any module: the message has to say which file.
+        string dir = Directory.CreateTempSubdirectory("ow-cut-erf").FullName;
+        try
+        {
+            string path = Path.Combine(dir, "cut_short.hak");
+            File.WriteAllBytes(path, ValidErf("HAK ")[..170]);
+            var e = Assert.Throws<InvalidDataException>(() => new ErfSource(path));
+            Assert.Contains("cut_short.hak", e.Message);
+        }
+        finally
+        {
+            try { Directory.Delete(dir, true); } catch (IOException) { }
+        }
+    }
+
     internal static (byte[] Key, byte[] Bif) ValidKeyBif(string bifName = "data\\test.bif")
     {
         var payloads = new[] { Encoding.ASCII.GetBytes("2DA V2.0\n\n   Label\n0  one\n"), new byte[] { 9, 8, 7, 6 } };

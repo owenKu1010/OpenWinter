@@ -27,6 +27,9 @@ public static class ForkShooting
 
     static bool On(World w) => ForkClassRules.Pnp(w) && w.Module.Locals.Ints.GetValueOrDefault(OffLocal) != 1;
 
+    /// <summary>Cover (PHB ch. 8) is played: the shooting rules are on and so is the Positioning part of the tabletop rules (<see cref="PnpRule.Positioning"/>).</summary>
+    public static bool CoverOn(World w) => On(w) && w.Pnp(PnpRule.Positioning);
+
     static IEnumerable<GameObject> Sources(AttackContext a)
     {
         yield return a.Attacker;
@@ -154,11 +157,18 @@ public static class ForkShooting
     /// <summary>Half the width of a creature's body in metres: a quarter of its space, 0.4 m for Medium and smaller.</summary>
     static float Shoulder(World w, Creature c) => SpaceFeet(CreatureRules.CreatureSize(w, c)) * Foot / 4 + 0.02f;
 
-    /// <summary>What cover adds to the target's armour class against this shot: 4, or 0.</summary>
+    /// <summary>
+    /// What cover adds to the target's armour class against this attack: 4, or 0. A shot has cover from walls and from creatures in the way;
+    /// a blow in melee only from walls, as when one of the two stands round a corner or behind a low wall (PHB p.150-151, soft cover is for
+    /// shots only). Not at all unless the Positioning part is played.
+    /// </summary>
     public static int CoverArmor(World w, AttackContext a)
     {
-        if (!a.Ranged || !On(w) || a.Target is not Creature || a.LivingArrow) return 0;   // a living arrow goes round (request 243)
-        var cover = CoverOf(w, a.Attacker, a.Target, walls: !Phases(w, a));
-        return cover is ForkCover.Degree.None or ForkCover.Degree.Total || IgnoresCover(w, a) ? 0 : 4;
+        if (!CoverOn(w) || a.Target is not Creature target || a.LivingArrow) return 0;   // a living arrow goes round (request 243)
+        var cover = CoverOf(w, a.Attacker, a.Target, walls: !a.Ranged || !Phases(w, a));
+        if (!a.Ranged && cover == ForkCover.Degree.Soft) return 0;
+        int bonus = cover is ForkCover.Degree.None or ForkCover.Degree.Total || IgnoresCover(w, a) ? 0 : 4;
+        // A feat's cover from the walls round the target (fork_feat_terrain WallCover): against blows in melee, and it doesn't add to cover.
+        return a.Ranged || bonus >= 4 ? bonus : Math.Max(bonus, Rules.ForkFeatTerrain.WallCover(w, target));
     }
 }

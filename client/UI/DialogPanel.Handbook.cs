@@ -57,6 +57,37 @@ public partial class DialogPanel
     /// <summary>The extra pages, by any window that wants a card in the handbook (add once, at start).</summary>
     public static readonly List<HandbookPage> HandbookPages = [];
 
+    /// <summary>This rite is the Adventurer's Handbook (its first page or one of its pages).</summary>
+    bool IsHandbook => _riteScript.Equals(OptionsScript, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Every page of the handbook the same size as its first (the user, 12-06: "再點擊裡面的子選項 他本身頁面不會置底 不流暢"):
+    /// the page's words scroll from the top in the room the card has, and its buttons (the trailing right-aligned row:
+    /// 离开, 否, 买断 ...) stay at the foot where the first page has 离开. The card's height is set in FitRite.
+    /// </summary>
+    void PinHandbookFooter(VBoxContainer into)
+    {
+        var kids = into.GetChildren().OfType<Control>().ToList();
+        if (kids.Count == 0) return;
+        Control? foot = kids[^1] is HBoxContainer { Alignment: BoxContainer.AlignmentMode.End } row && kids.Count > 1 ? row : null;
+        var body = kids.Where(k => k != foot).ToList();
+        if (body.Count == 1 && body[0] is ScrollContainer own) own.SizeFlagsVertical = SizeFlags.ExpandFill;   // the first page scrolls itself
+        else
+        {
+            var scroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, SizeFlagsVertical = SizeFlags.ExpandFill, SizeFlagsHorizontal = SizeFlags.ExpandFill, Name = "HandbookPageScroll" };
+            var page = Ui.VBox(10);
+            page.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            scroll.AddChild(page);
+            foreach (var k in body) { into.RemoveChild(k); page.AddChild(k); }
+            into.AddChild(scroll);
+            into.MoveChild(scroll, 0);
+        }
+    }
+
+    /// <summary>The handbook card's height: the first page's, on every page.</summary>
+    /// It ends above the HUD's bottom bars (quickbar, the menu row): the handbook now sits under the HUD (Underneath).
+    float HandbookHeight => Math.Min(Math.Min(GetViewportRect().Size.Y * 0.74f, 680), GetViewportRect().Size.Y * 0.84f - 160);
+
     /// <summary>The options' first page as the handbook, when this is it.</summary>
     bool ShowOptionsHub(DialogMessage m, RiteTheme theme, VBoxContainer into)
     {
@@ -72,7 +103,7 @@ public partial class DialogPanel
         }
         if (entries.Count < 3) return false;
 
-        var scroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, CustomMinimumSize = new Vector2(0, 470), SizeFlagsVertical = SizeFlags.ExpandFill };
+        var scroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, CustomMinimumSize = new Vector2(0, 300), SizeFlagsVertical = SizeFlags.ExpandFill };   // the card's height (HandbookHeight) gives it the rest
         var pages = Ui.VBox(12);
         pages.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         scroll.AddChild(pages);
@@ -92,6 +123,14 @@ public partial class DialogPanel
             foreach (var e in here)
             {
                 var side = Side(e.Value, info);
+                if (e.Value == 10 && OpenLook != null)
+                {
+                    // PRC8's appearance pages (510–595) are the appearance workshop now: body, head, wings, tail, portrait
+                    // and the look of what is worn, with a 3D preview (CCOH batch 1, request 459).
+                    grid.AddChild(OptionCard(-1, e.Value, UiLanguage.T("Appearance workshop"), theme,
+                        UiLanguage.T("Change your face, hair and body, your portrait, and the look of what you wear."), null, false, "mirror", OpenLook));
+                    continue;
+                }
                 if (e.Value == 3 && info is { Bazaar: true } && OpenBazaar != null)
                 {
                     // The shop is the Curio Bazaar now: the new systems' goods, arms, armour and stock, in its own window.

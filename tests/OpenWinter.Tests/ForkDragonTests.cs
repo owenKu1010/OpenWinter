@@ -241,6 +241,21 @@ public class ForkDragonTests
         var ability = pc.SpellAbilities.First(x => x.TableRow >= 0);
         Assert.Equal(Math.Max(Math.Max(1, ForkDragons.Age(w, pc)), 2), ability.CasterLevel);
 
+        // request 460: Uses may be AGE, as many uses a day as the age category number
+        var uses = new MemorySource("fork spelllike age uses");
+        uses.Set(ResKey.Of(ForkSpellLikeTable.Table, ResType.TwoDA), Table($"2DA V2.0||   Feat Spell AtWill Uses CL|0 {Transformation} 0 0 AGE 1|"));
+        w.Resources.AddFirst(uses); w.Resources.ClearCaches();
+        ForkSpellLikeTable.Sync(w, pc);
+        Assert.Equal(Math.Max(1, ForkDragons.Age(w, pc)), pc.SpellAbilities.Count(x => x.TableRow >= 0));
+
+        // request 470: CL HALF (or HD/2) is half the hit dice, at least 1
+        var half = new MemorySource("fork spelllike half");
+        half.Set(ResKey.Of(ForkSpellLikeTable.Table, ResType.TwoDA), Table($"2DA V2.0||   Feat Spell AtWill Uses CL|0 {Transformation} 0 1 1 HALF|1 {Transformation} 0 1 1 HD/2|"));
+        w.Resources.AddFirst(half); w.Resources.ClearCaches();
+        ForkSpellLikeTable.Sync(w, pc);
+        Assert.All(pc.SpellAbilities.Where(x => x.TableRow >= 0), a => Assert.Equal(Math.Max(1, pc.TotalLevel / 2), a.CasterLevel));
+        Assert.Equal(2, pc.SpellAbilities.Count(x => x.TableRow >= 0));
+
         // other systems add theirs
         Func<World, Creature, int, int> more = (_, _, cls) => cls == NwRules.ClassCleric ? 5 : 0;
         ForkExtraCasterLevels.Providers.Add(more);
@@ -266,6 +281,19 @@ public class ForkDragonTests
         var source = new MemorySource("dragon row casts");
         source.Set(ResKey.Of("classes", ResType.TwoDA), Encoding.Latin1.GetBytes(string.Join("\n", lines)));
         w.Resources.AddFirst(source); w.Resources.ClearCaches();
+    }
+
+    [DataFact]
+    public void ADragonBelowItsCastingAgeLearnsNoSpellsFromItsHitDice()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var pc = Dragon(f, out var w, 2);                             // a wyrmling: no sorcery yet
+        SorcererTablesOnTheDragonRow(w);
+        CreatureRules.EnsureInit(w, pc);
+        pc.Classes[0].Level = 3;                                      // Hit Dice of the racial row are not sorcerer levels
+        Assert.Equal(0, CreatureRules.CasterLevel(w, pc, ForkDragons.DragonClass));
+        Assert.Empty(ProgressionRules.Plan(w, pc, new LevelChoice { Class = ForkDragons.DragonClass }).Spells);
+        Assert.Null(SpellRelearn.Owed(w, pc, pc.Classes[0]));
     }
 
     [DataFact]
@@ -312,5 +340,46 @@ public class ForkDragonTests
         pc.Classes[0].Level = 15;
         var later = ProgressionRules.Plan(w, pc, new LevelChoice { Class = ForkDragons.DragonClass });
         Assert.Equal(NwRules.ClassSorcerer, Assert.Single(later.Spells).LearnInto);
+    }
+
+    [DataFact]
+    public void ADragonsLevelAdjustmentFollowsItsAgeUnderTabletopRules()
+    {
+        // Request 478: fork_dragon.2da LA, the age's total level adjustment (MM: black 3/3/3/4 then none from young adult, blue 4/4/5/0)
+        using var f = new ModuleTransitionTests.Fixture();
+        var (session, _) = f.Join("Drake");
+        var w = f.Server.World;
+        var source = new MemorySource("fork dragon la");
+        source.Set(ResKey.Of("fork_dragon", ResType.TwoDA), Table("2DA V2.0||   Race HD Age LA|"
+            + "0 6 4 0 3|1 6 7 1 3|2 6 10 2 3|3 6 13 3 4|4 6 16 4 0|5 7 4 0 4|6 7 7 1 4|7 7 10 2 5|8 7 13 3 0|9 8 4 0 ****|10 8 7 1 2|"));
+        w.Resources.AddFirst(source);
+        w.Resources.ClearCaches();
+        Creature Drake(int race, int dice)
+        {
+            var c = new Creature { Race = (ushort)race };
+            c.Classes.Add(new CreatureClass { Class = ForkDragons.DragonClass, Level = dice });
+            return c;
+        }
+        int ecl = w.Resources.TwoDA("ecl").GetInt(Race, "LA", 0);
+        foreach (var (dice, la) in new[] { (4, 3), (7, 3), (10, 3), (13, 4), (16, 0), (30, 0) })
+            Assert.Equal(la, ForkLevelAdjustment.Of(w, Drake(Race, dice)));              // black: each age's own
+        Assert.Equal(new[] { 4, 4, 5, 0 }, new[] { 4, 7, 10, 13 }.Select(d => ForkLevelAdjustment.Of(w, Drake(7, d))).ToArray());   // blue: none at 13 dice
+        Assert.Equal(ForkLevelAdjustment.OfRace(w, 8), ForkLevelAdjustment.Of(w, Drake(8, 4)));      // **** keeps the old source
+        Assert.Equal(2, ForkLevelAdjustment.Of(w, Drake(8, 7)));
+        Assert.Equal(w.Resources.TwoDA("ecl").GetInt(1, "LA", 0), ForkLevelAdjustment.Of(w, new Creature { Race = (ushort)1 }));   // a race with no dragon rows: as before
+
+        var young = Drake(Race, 13);
+
+        // classic rules: ecl.2da's, whatever the age
+        w.Module.Locals.Ints[OpenWinter.Game.Skills.SkillSystem.ClassicRulesVariable] = 1;
+        Assert.Equal(ecl, ForkLevelAdjustment.Of(w, young));
+    }
+
+    [DataFact]
+    public void WithoutAnLaColumnADragonKeepsItsRacesAdjustment()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var pc = Dragon(f, out var w, 14);                                           // the table has no LA column
+        Assert.Equal(ForkLevelAdjustment.OfRace(w, Race), ForkLevelAdjustment.Of(w, pc));
     }
 }

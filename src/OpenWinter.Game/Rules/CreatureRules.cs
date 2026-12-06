@@ -231,16 +231,25 @@ public static partial class CreatureRules
         // 3.5：装备的属性加值都是增强加值，同类只取最高（RulesToggles.PnpItemNoStack）。
         readonly bool _bestItem;
         int _item;
+        // Request 76: bonuses with a type (an effect marked, a spell in fork_bonus_type, an item's property) count by it; null off the tabletop rules.
+        readonly World _w;
+        readonly string _stat;
+        public readonly ForkBonusTypes.Pool? Typed;
 
         public SpellBonuses(World w, Nwnx.Plugins.NoStackPlugin.Category category, bool penalty, bool bestItem = false)
         {
             _rules = Nwnx.Plugins.NoStackPlugin.For(w, category, penalty);
             if (_rules != null) _entries = new();
             _bestItem = bestItem;
+            _w = w;
+            _stat = category switch { Nwnx.Plugins.NoStackPlugin.Category.Ability => ForkBonusTypes.Ability, Nwnx.Plugins.NoStackPlugin.Category.Skill => ForkBonusTypes.Skill,
+                Nwnx.Plugins.NoStackPlugin.Category.SavingThrow => ForkBonusTypes.Save, _ => ForkBonusTypes.Attack };
+            Typed = ForkBonusTypes.NewPool(w, penalty, _rules != null);
         }
 
         public void Add(Effect e, int value)
         {
+            if (Typed != null && ForkBonusTypes.OfEffect(_w, e, _stat) is { } type) { Typed.Add(type, ForkBonusTypes.SourceOf(e), value); return; }
             if (_entries != null) { _entries.Add((e.SpellId, e.Creator, value)); return; }
             if (e.SpellId < 0) { _loose += value; return; }
             _bySpell ??= new Dictionary<int, int>();
@@ -249,14 +258,15 @@ public static partial class CreatureRules
 
         /// <summary>An equipped item's property: these all add up, unless a NoStack rule says otherwise.</summary>
         /// <param name="slot">装备栏位；生物栏位（PRC 皮肤、生物武器）上的是种族/职业的固有加值，开关下照旧相加。</param>
-        public void AddItem(Item item, int value, int slot = 0)
+        public void AddItem(Item item, int value, int slot = 0, ItemProperty? prop = null)
         {
+            if (Typed != null && prop != null && slot < EquipSlot.CreatureLeft && ForkBonusTypes.OfProperty(_w, prop, _bestItem) is { } type) { Typed.Add(type, "i" + item.Id, value); return; }
             if (_entries != null) _entries.Add((-1, item.Id, value));
             else if (_bestItem && slot < EquipSlot.CreatureLeft) _item = Math.Max(_item, value);
             else _loose += value;
         }
 
-        public int Total => _rules != null ? _rules.Total(_entries!) : _loose + _item + (_bySpell?.Values.Sum() ?? 0);
+        public int Total => _rules != null ? _rules.Total(_entries!) : _loose + _item + (_bySpell?.Values.Sum() ?? 0) + (Typed?.Total ?? 0);
     }
 
     /// <summary>Total item and effect adjustments to an ability: (bonus, penalty), both positive.</summary>
@@ -279,7 +289,11 @@ public static partial class CreatureRules
             e.Prop.Type == NwRules.IpAbilityBonus ? PropertyValue(w, e.Prop)
             : e.Prop.Type == NwRules.IpDecreasedAbility ? -Math.Abs(PropertyValue(w, e.Prop)) : 0);
 
-    public static (int Bonus, int Penalty) AbilityAdjustments(World w, Creature c, int ability, bool effects = true, bool items = true)
+    public static (int Bonus, int Penalty) AbilityAdjustments(World w, Creature c, int ability, bool effects = true, bool items = true) =>
+        AbilityAdjustments(w, c, ability, effects, items, out _);
+
+    /// <summary>As above, with the bonuses that have a type (request 76), for a script's Grant bonuses to count against.</summary>
+    internal static (int Bonus, int Penalty) AbilityAdjustments(World w, Creature c, int ability, bool effects, bool items, out ForkBonusTypes.Pool? typed)
     {
         int dec = 0;
         bool formAdds = effects && ability is NwRules.AbilityStr or NwRules.AbilityCon && AddingForm(w, c);
@@ -303,11 +317,12 @@ public static partial class CreatureRules
         foreach (var (item, slot, p) in items ? EquippedProperties(c) : Enumerable.Empty<(Item, int, ItemProperty)>())
         {
             if (p.SubType != ability) continue;
-            if (p.Type == NwRules.IpAbilityBonus) bonuses.AddItem(item, PropertyValue(w, p), slot);
+            if (p.Type == NwRules.IpAbilityBonus) bonuses.AddItem(item, PropertyValue(w, p), slot, p);
             else if (p.Type == NwRules.IpDecreasedAbility) penalties.AddItem(item, Math.Abs(PropertyValue(w, p)));
         }
         int inc = bonuses.Total;
         dec += penalties.Total;
+        typed = bonuses.Typed;
         return (Math.Max(0, inc), Math.Max(0, dec));
     }
 
@@ -340,13 +355,15 @@ public static partial class CreatureRules
     {
         if ((uint)ability > 5) return 0;
         EnsureInit(w, c);
+        // Magic jar (request 98): the possessor's own Intelligence, Wisdom and Charisma, in the host's body.
+        if (ability >= NwRules.AbilityInt && Players.ForkPossession.JarredMind(w, c) is { } owner && owner != c) return AbilityScore(w, owner, ability, baseOnly, effects, helpless, items);
         int b = BaseAbility(w, c, ability);
         if (baseOnly) return b;
         // A helpless creature (held, stunned, asleep, entangled, petrified) has a Dexterity of 3.
         if (effects && helpless && ability == NwRules.AbilityDex && IsHelpless(c) && !Nwnx.Plugins.NwnxTweaks.Of(w).AlwaysReturnFullDexStat) return 3;
-        var (inc, dec) = AbilityAdjustments(w, c, ability, effects, items);
+        var (inc, dec) = AbilityAdjustments(w, c, ability, effects, items, out var typed);
         int total = b + Clamp(inc, dec, w.Limits.AbilityBonus, w.Limits.AbilityPenalty);
-        if (effects) total += ForkBonuses.ToAbility(w, c, ability);
+        if (effects) total += ForkBonuses.ToAbility(w, c, ability, ForkBonusTypes.HaveFn(typed));
         return Math.Max(3, total);
     }
 
@@ -392,11 +409,14 @@ public static partial class CreatureRules
             o.MovementFactorRemovedAt = null;
         }
         float up = 1f, down = 1f;
+        var typedSpeed = ForkBonusTypes.NewPool(w, penalty: false, ruled: false);   // request 76: speed bonuses with a type (a percent over the base)
         bool ownSpeedOfThought = ForkPsionics.On(w);         // the engine gives that feat's speed itself (ForkPsionics)
         foreach (var e in c.Effects)
         {
             if (ownSpeedOfThought && e.SpellId == ForkPsionics.SpellSpeedOfThought) continue;
-            if (e.Type == NwRules.EffectMovementSpeedIncrease) up *= MovementIncreasePercent(e.Ints[0]) / 100f;
+            if (e.Type == NwRules.EffectMovementSpeedIncrease && typedSpeed != null && ForkBonusTypes.OfEffect(w, e, ForkBonusTypes.Speed) is { } speedType)
+                typedSpeed.Add(speedType, ForkBonusTypes.SourceOf(e), MovementIncreasePercent(e.Ints[0]) - 100);
+            else if (e.Type == NwRules.EffectMovementSpeedIncrease) up *= MovementIncreasePercent(e.Ints[0]) / 100f;
             else if (e.Type == NwRules.EffectMovementSpeedDecrease)
             {
                 if (e.Tag.Length > 0 && ForkFatigue.IsFatigueEffect(e) && ForkFatigue.Ignoring(w, c)) continue;   // PRC8's fatigue slows too; a creature that ignores fatigue is not slowed
@@ -407,14 +427,22 @@ public static partial class CreatureRules
         if (hasted) up *= 1.5f;
         if (slowed) down *= 0.5f;
         up *= ClassicClassSpeed(w, c);
-        if (ForkBonuses.ToSpeed(w, c) is not 0 and var feet) up *= Math.Max(0.1f, 1f + feet / 30f);
+        if (typedSpeed != null && !typedSpeed.Empty) up *= Math.Max(0.1f, 1f + typedSpeed.Total / 100f);
+        if (ForkBonuses.ToSpeed(w, c, typedSpeed == null ? null : t => typedSpeed.Have(t) * 3 / 10) is not 0 and var feet) up *= Math.Max(0.1f, 1f + feet / 30f);   // 30 feet is 100 percent
         up = Math.Min(up, MovementRateFactorCap(w, c));
         return Math.Max(up * down, Ruleset.Float(w, "MOVEMENT_SPEED_PENALTY_CAP", 0.125f));
     }
 
     /// <summary>The highest movement rate factor: the creature's own cap, else MOVEMENT_SPEED_BONUS_DEFAULT_CAP.</summary>
-    public static float MovementRateFactorCap(World w, Creature c) =>
-        c.Overrides is { MovementFactorCap: > 0 } o ? o.MovementFactorCap : Ruleset.Float(w, "MOVEMENT_SPEED_BONUS_DEFAULT_CAP", 1.5f);
+    public static float MovementRateFactorCap(World w, Creature c)
+    {
+        float cap = c.Overrides is { MovementFactorCap: > 0 } o ? o.MovementFactorCap : Ruleset.Float(w, "MOVEMENT_SPEED_BONUS_DEFAULT_CAP", 1.5f);
+        // Request 343: while a Sprint charge runs, the run-up goes at the sprint's multiple of the speed, past the usual cap.
+        return c.Effects.Any(e => e.Tag == SprintRunTag) ? Math.Max(cap, Math.Max(1, c.Locals.Ints.GetValueOrDefault(Combat.CombatSystem.SprintLocal))) : cap;
+    }
+
+    /// <summary>Tag of the speed effect a Sprint charge gives for its run-up (request 343).</summary>
+    public const string SprintRunTag = "OW_SPRINT_RUN";
 
     // Native speed_payload/speed_absolute: below 100 is an additive percentage; 100+ is absolute.
     public static int MovementIncreasePercent(int amount) => amount < 100 ? 100 + amount : amount;
@@ -457,6 +485,8 @@ public static partial class CreatureRules
     /// <summary>Base attack bonus from the class attack tables (pre-epic levels) plus +1 per two epic levels.</summary>
     public static int BaseAttackBonus(World w, Creature c)
     {
+        // Magic jar (PHB): the possessor keeps its own base attack bonus in the host's body.
+        if (Players.ForkPossession.JarredMind(w, c) is { } owner && owner != c) return BaseAttackBonus(w, owner);
         if (c.Overrides is { BaseAttackBonus: > 0 } o) return o.BaseAttackBonus;
         if (FamiliarStats.BondMaster(w, c) is { } master) return BaseAttackBonus(w, master);
         var (pre, epic) = LevelSplit(c);
@@ -510,6 +540,8 @@ public static partial class CreatureRules
     public static int BaseSave(World w, Creature c, int save)
     {
         if (save < 1 || save > 3) return 0;
+        // Magic jar (PHB): the possessor keeps its own base save bonuses in the host's body.
+        if (Players.ForkPossession.JarredMind(w, c) is { } owner && owner != c) return BaseSave(w, owner, save);
         var (pre, epic) = LevelSplit(c);
         int total = 0;
         foreach (var (cls, lvl) in pre)
@@ -597,7 +629,10 @@ public static partial class CreatureRules
     }
 
     /// <summary>Item and effect save adjustments (bonus, penalty) for a save; a save type adds the bonuses specific to it.</summary>
-    internal static (int Bonus, int Penalty) SaveAdjustments(World w, Creature c, int save, int saveType, GameObject? versus)
+    internal static (int Bonus, int Penalty) SaveAdjustments(World w, Creature c, int save, int saveType, GameObject? versus) =>
+        SaveAdjustments(w, c, save, saveType, versus, out _);
+
+    internal static (int Bonus, int Penalty) SaveAdjustments(World w, Creature c, int save, int saveType, GameObject? versus, out ForkBonusTypes.Pool? typed)
     {
         int dec = 0;
         var bonuses = new SpellBonuses(w, Nwnx.Plugins.NoStackPlugin.Category.SavingThrow, penalty: false, bestItem: Combat.RulesToggles.PnpItemNoStack);
@@ -626,7 +661,7 @@ public static partial class CreatureRules
                 {
                     int type = p.SubType >= 0 && p.SubType < SaveVsToType.Length ? SaveVsToType[p.SubType] : -1;
                     if (type < 0 || !Applies(NwRules.SaveAll, type)) continue;
-                    if (p.Type == NwRules.IpSaveBonus) bonuses.AddItem(item, PropertyValue(w, p), slot); else penalties.AddItem(item, Math.Abs(PropertyValue(w, p)));
+                    if (p.Type == NwRules.IpSaveBonus) bonuses.AddItem(item, PropertyValue(w, p), slot, p); else penalties.AddItem(item, Math.Abs(PropertyValue(w, p)));
                     break;
                 }
                 case NwRules.IpSaveBonusSpecific or NwRules.IpDecreasedSavesSpecific:
@@ -634,13 +669,14 @@ public static partial class CreatureRules
                     // IP_CONST_SAVEBASETYPE: 1 fortitude, 2 will, 3 reflex.
                     int s = p.SubType switch { 1 => NwRules.SaveFort, 2 => NwRules.SaveWill, 3 => NwRules.SaveReflex, 0 => NwRules.SaveAll, _ => -1 };
                     if (s < 0 || !Applies(s, NwRules.SaveTypeAll)) continue;
-                    if (p.Type == NwRules.IpSaveBonusSpecific) bonuses.AddItem(item, PropertyValue(w, p), slot); else penalties.AddItem(item, Math.Abs(PropertyValue(w, p)));
+                    if (p.Type == NwRules.IpSaveBonusSpecific) bonuses.AddItem(item, PropertyValue(w, p), slot, p); else penalties.AddItem(item, Math.Abs(PropertyValue(w, p)));
                     break;
                 }
             }
         }
         int inc = bonuses.Total;
         dec += penalties.Total;
+        typed = bonuses.Typed;
         return (Math.Max(0, inc), Math.Max(0, dec));
     }
 
@@ -660,10 +696,17 @@ public static partial class CreatureRules
         if (saveType != NwRules.SaveTypeAll) total += FeatSaveBonus(w, c, save, saveType);
         if (save == NwRules.SaveWill) total += Combat.KensaiRules.WarlordBonus(w, c);
         if (save == NwRules.SaveReflex) total += Combat.UltimateRangerRules.Grace(w, c);
-        var (inc, dec) = SaveAdjustments(w, c, save, saveType, versus);
-        return total + Clamp(inc, dec, w.Limits.SavingThrowBonus, w.Limits.SavingThrowBonus) + ForkBonuses.ToSave(w, c, save)
+        if (save == NwRules.SaveReflex && saveType != NwRules.SaveTypeTrap && IsTerrainHazard(w, versus)) total += Combat.ForkRogueClassRules.TrapSave(w, c) + ForkClassCounts.TrapSense(w, c);   // 380 E28: trap sense also against lava, quicksand, avalanche
+        var (inc, dec) = SaveAdjustments(w, c, save, saveType, versus, out var typed);
+        return total + Clamp(inc, dec, w.Limits.SavingThrowBonus, w.Limits.SavingThrowBonus) + ForkBonuses.ToSave(w, c, save, ForkBonusTypes.HaveFn(typed))
             + FamiliarTables.MasterBonus(w, c, "sv", save);
     }
+
+    public const string TerrainHazardLocal = "OW_TERRAIN_HAZARD";
+
+    /// <summary>Request 380 E28: whether the source of a save is a natural hazard (lava, quicksand, an avalanche: the object's integer OW_TERRAIN_HAZARD is not 0), which a character with trap sense also resists. Tabletop rules only.</summary>
+    public static bool IsTerrainHazard(World w, GameObject? versus) =>
+        versus != null && versus.Locals.Ints.GetValueOrDefault(TerrainHazardLocal) != 0 && ForkRaceGaps.Tabletop(w);
 
     static readonly string[] StaticSaveFields = { "", "Fort", "Ref", "Will" };
 
@@ -695,9 +738,13 @@ public static partial class CreatureRules
         public int Total => 10 + Armour + ArmourEnchant + Shield + ShieldEnchant + Dex + Size + Natural + Deflection + Dodge - Penalty;
     }
 
-    /// <summary>Base AC of a piece of body armour (parts_chest.2da ACBONUS of its torso part).</summary>
+    /// <summary>
+    /// Base AC of a piece of body armour: what its kind says in fork_armor.2da when the item names one, and otherwise
+    /// the ACBONUS of its torso part in parts_chest.2da.
+    /// </summary>
     public static int ArmourItemAC(World w, Item item)
     {
+        if (ForkArmor.Ac(w, item) is var kind && kind != ForkArmor.Unknown) return kind;
         if (item.Template.Has("ArmorPart_Torso") || item.Template.Has("xArmorPart_Torso"))
             return w.Resources.TwoDA("parts_chest").GetInt((int)CreatureFactory.Wide(item.Template, "ArmorPart_Torso"), "ACBONUS");
         return 0;
@@ -707,13 +754,37 @@ public static partial class CreatureRules
         c.Equipment.TryGetValue(EquipSlot.Chest, out var armour) ? ForkMithral.LighterAC(w, armour, ArmourItemAC(w, armour)) : 0;   // category: mithral one lighter (request 419)
 
     public static int ShieldBaseAC(World w, Creature c) =>
-        c.Equipment.TryGetValue(EquipSlot.LeftHand, out var shield) ? w.Resources.TwoDA("baseitems").GetInt(shield.BaseItem, "BaseAC") : 0;
+        c.Equipment.TryGetValue(EquipSlot.LeftHand, out var shield) ? ShieldBaseAC(w, shield) : 0;
+
+    /// <summary>
+    /// The AC one shield gives: its fork_shield.2da kind when the table names one (the book's tower shield is +4 where the
+    /// base item's is +3), and otherwise the base item's BaseAC.
+    /// </summary>
+    public static int ShieldBaseAC(World w, Item shield)
+    {
+        int said = ForkShield.Ac(w, shield);
+        return said != ForkShield.Unknown ? said : w.Resources.TwoDA("baseitems").GetInt(shield.BaseItem, "BaseAC");
+    }
+
+    /// <summary>The check penalty one shield gives (a negative number, or 0): its fork_shield.2da kind, else baseitems.</summary>
+    public static int ShieldCheckPenalty(World w, Item shield)
+    {
+        int said = ForkShield.CheckPenalty(w, shield);
+        return said != ForkShield.Unknown ? said : w.Resources.TwoDA("baseitems").GetInt(shield.BaseItem, "ArmorCheckPen");
+    }
+
+    /// <summary>The arcane spell failure one shield gives: its fork_shield.2da kind, else baseitems.</summary>
+    public static int ShieldSpellFailure(World w, Item shield)
+    {
+        int said = ForkShield.SpellFailure(w, shield);
+        return said != ForkShield.Unknown ? said : w.Resources.TwoDA("baseitems").GetInt(shield.BaseItem, "ArcaneSpellFailure");
+    }
 
     /// <summary>Which AC type an item's AC bonus property gives, by where it is worn.</summary>
     static int ItemAcType(World w, Item item, int slot) => slot switch
     {
         EquipSlot.Chest => NwRules.AcArmour,
-        EquipSlot.LeftHand when w.Resources.TwoDA("baseitems").GetInt(item.BaseItem, "BaseAC") > 0 => NwRules.AcShield,
+        EquipSlot.LeftHand when ShieldBaseAC(w, item) > 0 => NwRules.AcShield,
         EquipSlot.Neck => NwRules.AcNatural,
         EquipSlot.Boots => NwRules.AcDodge,
         EquipSlot.Arms when item.BaseItem == 78 => NwRules.AcArmour, // bracers
@@ -800,15 +871,24 @@ public static partial class CreatureRules
         int dex = Modifier(AbilityScore(w, c, NwRules.AbilityDex, helpless: helplessDex));
         if (armour != null)
         {
-            var cap = w.Resources.TwoDA("armor").Get(p.Armour, "DEXBONUS");
-            if (cap.Length > 0 && int.TryParse(cap, out int max)) dex = Math.Min(dex, ForkMithral.MaxDex(w, armour, max));
+            int limit = ForkArmor.MaxDex(w, armour);
+            if (limit == ForkArmor.Unknown)
+            {
+                var cap = w.Resources.TwoDA("armor").Get(p.Armour, "DEXBONUS");
+                if (cap.Length > 0 && int.TryParse(cap, out int max)) limit = max;
+            }
+            if (limit >= 0) dex = Math.Min(dex, ForkMithral.MaxDex(w, armour, limit));
         }
+        // A shield may cap Dexterity too (PHB: the tower shield, +2); the lower of the two caps applies.
+        if (c.Equipment.TryGetValue(EquipSlot.LeftHand, out var capShield) && ForkShield.MaxDex(w, capShield) is var shieldCap and >= 0)
+            dex = Math.Min(dex, ForkMithral.MaxDex(w, capShield, shieldCap));
         p.Dex = dex + Combat.ForkClassRules.UnfetteredDefense(w, c);       // Invisible Blade: lost with the Dexterity bonus
         p.Size = poly == null ? SizeACModifier(w, c.Size) : 0;
 
         // Bonuses of one type don't stack (best applies) except dodge; so do penalties. Each comes off its own type.
         int[] best = new int[5], worst = new int[5];
         int dodge = 0, dodgePenalty = 0;
+        var typedAc = ForkBonusTypes.NewPool(w, penalty: false, ruled: false);   // request 76: the bonus types AC has no slot for (insight, luck, morale, …)
         bool grace = HasUnearthlyGrace(w, c);
         bool pnpArmour = Combat.RulesToggles.PnpArmorBonus && !w.ClassicRules;   // the original adds them
         foreach (var e in Effects(c))
@@ -818,6 +898,8 @@ public static partial class CreatureRules
             if (!EffectQueries.AppliesVersus(e, versus)) continue;
             if (grace && e.SpellId == SpellUnearthlyGrace) continue;   // UnearthlyGrace
             if (e.Type == NwRules.EffectAcIncrease && e.Tag is InsightArmorTag or NextInsightTag) continue;   // counted by the attack (InsightArmor)
+            if (typedAc != null && e.Type == NwRules.EffectAcIncrease && ForkBonusTypes.OfEffect(w, e, ForkBonusTypes.ArmorClass) is { } acType && !ForkBonusTypes.NativeAc(acType))
+            { typedAc.Add(acType, ForkBonusTypes.SourceOf(e), e.Ints[0]); continue; }
             int type = Math.Clamp(e.Ints[1], 0, 4);
             if (e.Type == NwRules.EffectAcDecrease)
             {
@@ -835,6 +917,8 @@ public static partial class CreatureRules
             if (ip.Type == NwRules.IpAcBonus)
             {
                 int type = ItemAcType(w, item, slot), v = PropertyValue(w, ip);
+                if (typedAc != null && slot < EquipSlot.CreatureLeft && ForkBonusTypes.OfProperty(w, ip, false) is { } itemType && !ForkBonusTypes.NativeAc(itemType))
+                { typedAc.Add(itemType, "i" + item.Id, v); continue; }
                 if (bashed && slot == EquipSlot.LeftHand && type == NwRules.AcShield) continue;   // the shield is out of the way
                 // DND3R：装备自身的基础 AC 和它的附魔是**同一个**护甲（盾牌）加值。
                 // 比如 +1 全身甲 = 8 基础 + 1 附魔 = 护甲加值 9（而不是 8 和 1 两个池子）。
@@ -874,7 +958,7 @@ public static partial class CreatureRules
         dodge += Combat.UltimateRangerRules.DodgeAgainst(w, c, versus);
         int monk = ClassLevel(c, NwRules.ClassMonk);
         if ((monk > 0 || Has(NwRules.FeatMonkAcBonus)) && p.Armour == 0 && p.Shield == 0)
-            dodge += Math.Max(0, AbilityModifier(w, c, NwRules.AbilityWis)) + monk / 5;
+            dodge += Math.Max(0, AbilityModifier(w, c, NwRules.AbilityWis)) + (Progression.ForkVariantEffects.MonkAcScaleLost(w, c) ? 0 : monk / 5);   // 453 (2b): a variant may give up the part that grows with levels
 
         p.Natural = natural + best[NwRules.AcNatural] + speedAc;
         if (c.Effects.Any(e => e.Tag == NoNaturalArmorTag)) p.Natural = speedAc;
@@ -895,7 +979,13 @@ public static partial class CreatureRules
         if (Combat.ForkTwoWeapon.ShieldBonus(w, c) is > 0 and var twin) p.Shield = Math.Max(p.Shield, twin - p.ShieldEnchant);
         p.Shield = Math.Max(p.Shield, Combat.BrawlerRules.Block(w, c));
         if (ForkClimb.Climbing(w, c)) p.Shield = p.ShieldEnchant = 0;     // both hands on the wall
-        p.Deflection = Math.Max(Math.Max(best[NwRules.AcDeflection], ForkDragons.Deflection(w, c)), UnearthlyGrace(w, c)) - worst[NwRules.AcDeflection] + Combat.DervishRules.ArmorBonus(w, c) + ForkBonuses.ToArmorClass(w, c);   // like it, kept against touch and when flat-footed
+        int deflection = Math.Max(Math.Max(best[NwRules.AcDeflection], ForkDragons.Deflection(w, c)), UnearthlyGrace(w, c));
+        // A script's Grant to AC is typed too: it counts against what the same type already gives (request 76).
+        Func<string, int>? have = typedAc == null ? null : t => t switch
+        {
+            "deflection" => deflection, "armor" => p.Armour + p.ArmourEnchant, "shield" => p.Shield + p.ShieldEnchant, "natural" => p.Natural, _ => typedAc.Have(t),
+        };
+        p.Deflection = deflection - worst[NwRules.AcDeflection] + Combat.DervishRules.ArmorBonus(w, c) + ForkBonuses.ToArmorClass(w, c, have) + (typedAc?.Total ?? 0);   // like it, kept against touch and when flat-footed
         p.Dodge = Math.Min(dodge, Ruleset.Int(w, "MAX_AC_DODGE_MOD", 20)) - dodgePenalty + Combat.ForkRogueClassRules.DodgeBonus(w, c);
         p.Penalty = worst[NwRules.AcNatural] + worst[NwRules.AcArmour] + worst[NwRules.AcShield];
         return p;
@@ -1035,15 +1125,41 @@ public static partial class CreatureRules
         return ability >= 0 ? AbilityModifier(w, c, ability) : 0;
     }
 
+    /// <summary>
+    /// The check penalty one piece of armour gives (a negative number, or 0): what its fork_armor.2da kind says, and
+    /// otherwise the armor.2da row its AC points at.
+    /// </summary>
+    public static int ArmourCheckPenaltyOf(World w, Item armour)
+    {
+        int said = ForkArmor.CheckPenalty(w, armour);
+        return said != ForkArmor.Unknown ? said : w.Resources.TwoDA("armor").GetInt(ArmourItemAC(w, armour), "ACCHECK");
+    }
+
+    /// <summary>The armour's check penalty as a positive number, after the mithral cut (the table's figure is the source; mithral applies once, here).</summary>
+    public static int ArmourCheck(World w, Item armour) => ForkMithral.Check(w, armour, Math.Abs(ArmourCheckPenaltyOf(w, armour)));
+
+    /// <summary>The shield's check penalty as a positive number, after the mithral cut.</summary>
+    public static int ShieldCheck(World w, Item shield) => ForkMithral.Check(w, shield, Math.Abs(ShieldCheckPenalty(w, shield)));
+
+    /// <summary>The armour's arcane spell failure after the mithral cut: its fork_armor.2da kind, else the armor.2da row.</summary>
+    public static int ArmourFailure(World w, Item armour)
+    {
+        int said = ForkArmor.SpellFailure(w, armour);
+        return ForkMithral.Failure(w, armour, said != ForkArmor.Unknown ? said : w.Resources.TwoDA("armor").GetInt(ArmourItemAC(w, armour), "ARCANEFAILURE%"));
+    }
+
+    /// <summary>The shield's arcane spell failure after the mithral cut.</summary>
+    public static int ShieldFailure(World w, Item shield) => ForkMithral.Failure(w, shield, ShieldSpellFailure(w, shield));
+
     /// <summary>Armour check penalty (positive number) from worn armour and shield.</summary>
     public static int ArmourCheckPenalty(World w, Creature c)
     {
         if (Polymorph(w, c) != null) return 0;
         int penalty = 0;
         if (c.Equipment.TryGetValue(EquipSlot.Chest, out var armour))
-            penalty += ForkMithral.Check(w, armour, Math.Abs(w.Resources.TwoDA("armor").GetInt(ArmourItemAC(w, armour), "ACCHECK")));
+            penalty += ArmourCheck(w, armour);
         if (c.Equipment.TryGetValue(EquipSlot.LeftHand, out var shield))
-            penalty += ForkMithral.Check(w, shield, Math.Abs(w.Resources.TwoDA("baseitems").GetInt(shield.BaseItem, "ArmorCheckPen")));
+            penalty += ShieldCheck(w, shield);
         return penalty;
     }
 
@@ -1131,12 +1247,12 @@ public static partial class CreatureRules
         foreach (var (item, slot, p) in EquippedProperties(c))
         {
             if (p.SubType != skill && p.SubType != NwRules.SkillAll) continue;
-            if (p.Type == NwRules.IpSkillBonus) bonuses.AddItem(item, PropertyValue(w, p), slot);
+            if (p.Type == NwRules.IpSkillBonus) bonuses.AddItem(item, PropertyValue(w, p), slot, p);
             else if (p.Type == NwRules.IpDecreasedSkill) penalties.AddItem(item, Math.Abs(PropertyValue(w, p)));
         }
         int inc = bonuses.Total;
         dec += penalties.Total;
-        return total + Clamp(Math.Max(0, inc), Math.Max(0, dec), w.Limits.SkillBonus, w.Limits.SkillBonus) + ForkBonuses.ToSkill(w, c, skill)
+        return total + Clamp(Math.Max(0, inc), Math.Max(0, dec), w.Limits.SkillBonus, w.Limits.SkillBonus) + ForkBonuses.ToSkill(w, c, skill, ForkBonusTypes.HaveFn(bonuses.Typed))
             + FamiliarTables.MasterBonus(w, c, "sk", skill);
     }
 
@@ -1153,7 +1269,7 @@ public static partial class CreatureRules
             {
                 if (ForkDescriptorResistance.Limit(e) is var limit && (limit == 0 || (limit & descriptors) != 0)) best = Math.Max(best, e.Ints[0]);
             }
-            else if (e.Type == NwRules.EffectSpellResistanceDecrease) dec += e.Ints[0];
+            else if (e.Type == NwRules.EffectSpellResistanceDecrease && !(e.Tag == ForkPowerResistance.BreachTag && ForkPowerResistance.On(w))) dec += e.Ints[0];   // request 467: Breach Power Resistance wears the power resistance only
         }
         foreach (var (_, _, p) in EquippedProperties(c))
             if (p.Type == NwRules.IpSpellResistance) best = Math.Max(best, PropertyValue(w, p));
@@ -1169,6 +1285,7 @@ public static partial class CreatureRules
         }
         best = Math.Max(Math.Max(Math.Max(Math.Max(best, feat), ForkDragons.SpellResistance(w, c)), Combat.ForkStack.SpellResistance(w, c)), ForkMonsterClass.SpellResistance(w, c));
         best = Math.Max(best, ForkAbsorbSR.Value(w, c));
+        best = Math.Max(best, ForkSpellResTable.Value(w, c));   // request 470 item 2: fork_spellres, PnP
         // A spell resistance a script set stands until the creature's spell resistance effects change, and then is
         // gone (nwserver nwnx_creature_spells: 15 set, 20 from an effect, 0 once it ended).
         if (c.Overrides?.SpellResistance is int set)
@@ -1185,9 +1302,9 @@ public static partial class CreatureRules
         int asf = 0;
         if (!skipArmour && c.Equipment.TryGetValue(EquipSlot.Chest, out var armour) && ArmourItemAC(w, armour) is var ac
             && !Combat.ForkStack.IgnoresArmourFailure(w, c, armour, ForkMithral.LighterAC(w, armour, ac)) && !Combat.MinstrelEdgeRules.IgnoresArmourFailure(w, c, ForkMithral.LighterAC(w, armour, ac)))
-            asf += ForkMithral.Failure(w, armour, w.Resources.TwoDA("armor").GetInt(ac, "ARCANEFAILURE%"));
+            asf += ArmourFailure(w, armour);
         if (c.Equipment.TryGetValue(EquipSlot.LeftHand, out var shield))
-            asf += ForkMithral.Failure(w, shield, w.Resources.TwoDA("baseitems").GetInt(shield.BaseItem, "ArcaneSpellFailure"));
+            asf += ShieldFailure(w, shield);
         foreach (var (_, _, p) in EquippedProperties(c))
             if (p.Type == NwRules.IpArcaneSpellFailure) asf += PropertyValue(w, p);
         foreach (var e in Effects(c))

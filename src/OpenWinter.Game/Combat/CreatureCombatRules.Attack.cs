@@ -194,6 +194,7 @@ public sealed partial class CreatureCombatRules
         var bonusRule = Nwnx.Plugins.NoStackPlugin.For(_w, Nwnx.Plugins.NoStackPlugin.Category.AttackBonus, penalty: false);
         var penaltyRule = Nwnx.Plugins.NoStackPlugin.For(_w, Nwnx.Plugins.NoStackPlugin.Category.AttackBonus, penalty: true);
         var bonuses = bonusRule != null ? new List<(int, uint, int)>() : null;
+        var typed = ForkBonusTypes.NewPool(_w, penalty: false, ruled: bonusRule != null);   // request 76
         var penalties = penaltyRule != null ? new List<(int, uint, int)>() : null;
         // Touch attacks don't count bonuses versus the target's race or alignment (parity suite fx_versus).
         var versus = a.Touch ? null : a.Target;
@@ -202,7 +203,8 @@ public sealed partial class CreatureCombatRules
             switch (e.Type)
             {
                 case CombatK.EffectAttackIncrease when (e.Ints[1] == CombatK.AttackBonusMisc || e.Ints[1] == hand) && EffectQueries.AppliesVersus(e, versus) && ForkNextAttack.Fits(e, a.Target):
-                    if (bonuses != null) bonuses.Add((e.SpellId, e.Creator, e.Ints[0])); else inc += e.Ints[0];
+                    if (typed != null && ForkBonusTypes.OfEffect(_w, e, ForkBonusTypes.Attack) is { } btype) typed.Add(btype, ForkBonusTypes.SourceOf(e), e.Ints[0]);
+                    else if (bonuses != null) bonuses.Add((e.SpellId, e.Creator, e.Ints[0])); else inc += e.Ints[0];
                     break;
                 case CombatK.EffectAttackDecrease when (e.Ints[1] == CombatK.AttackBonusMisc || e.Ints[1] == hand) && EffectQueries.AppliesVersus(e, versus):
                     if (penalties != null) penalties.Add((e.SpellId, e.Creator, e.Ints[0])); else dec += e.Ints[0];
@@ -211,6 +213,7 @@ public sealed partial class CreatureCombatRules
             }
         }
         if (bonuses != null) inc = bonusRule!.Total(bonuses);
+        if (typed != null) { inc += typed.Total; a.TypedAttack = typed; }
         if (penalties != null) dec = penaltyRule!.Total(penalties);
         // Slowed: -2 (measured on the original).
         if (CreatureRules.IsSlowed(a.Attacker)) dec += 2;
@@ -229,8 +232,8 @@ public sealed partial class CreatureCombatRules
         if (a.AttackerUnseen) m += RI("INVISIBILITY_ATTACK_BONUS", 2);
         if (HasEffect(a.Attacker, CombatK.EffectBlindness)) m += RI("NOSIGHT_TARGET_PENALTY", -4);
         if (a.Flanked) m += RI("FLANK_ATTACK_BONUS", 2);
-        m += a.Insight + ForkBonuses.ToAttack(_w, a.Attacker, a) + ForkClassRules.ConsecratedPenalty(_w, a.Attacker) + DervishRules.DanceBonus(_w, a, ForkWeaponEnds.Of(a, Stats(a.Weapon))) + ForkRaceWords.AttackBonus(_w, this, a)
-            + KensaiRules.WarlordBonus(_w, a.Attacker) + ForkWeaponRange.AttackModifier(_w, a) + ForkShooting.IntoMeleePenalty(_w, a)
+        m += Math.Max(a.Insight, ForkAttune.Bonus(_w, a)) + ForkBonuses.ToAttack(_w, a.Attacker, a, ForkBonusTypes.HaveFn(a.TypedAttack)) + ForkClassRules.ConsecratedPenalty(_w, a.Attacker) + DervishRules.DanceBonus(_w, a, ForkWeaponEnds.Of(a, Stats(a.Weapon))) + ForkRaceWords.AttackBonus(_w, this, a)
+            + KensaiRules.WarlordBonus(_w, a.Attacker) + ForkWeaponRange.AttackModifier(_w, a) + ForkShooting.IntoMeleePenalty(_w, a) + ForkWeapons.LethalAsNonlethalPenalty(_w, a)
             + Prc35Rules.BloodBow(a) + AntiPaladinRules.Slaughter(a) + SavantForm.Mastery(a) + AlagharRules.StrikeAttack(a) + ManAtArmsRules.Prowess(a);
         if (a.Target is Creature t)
         {

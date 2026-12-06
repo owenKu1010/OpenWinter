@@ -9,7 +9,7 @@ namespace OpenWinter.Client.UI;
 /// <summary>
 /// The moon on the HUD's clock line (request 364): a small round dial drawn in eight phases from the server's "game-time"
 /// notify, with a ring in dark red on a full-moon day, and a tooltip for the phase and the days to the next full moon.
-/// Drawn in code so it needs no art; hidden until the server has sent the moon once (an editor, a headless world).
+/// Drawn from the shipped moon icons (ui/moon, request 475) when they are there, else in code; hidden until the server has sent the moon once (an editor, a headless world).
 /// </summary>
 public partial class MoonDial : Control
 {
@@ -17,7 +17,7 @@ public partial class MoonDial : Control
 
     // The colours of the plan: moon silver, night blue, and (full-moon days only) dark blood red.
     public static readonly Color Silver = new("C9CCD1"), Night = new("2B3345"), FullRing = new("8C2F2B");
-    const float Box = 22;
+    const float Box = 22;   // changing it is all the HUD needs to show a larger moon: the _l and _xl art is wired
 
     int _phase;
     bool _full, _known;
@@ -71,7 +71,12 @@ public partial class MoonDial : Control
     public override void _Draw()
     {
         if (!_known) return;
-        Paint(this, new Vector2(Box / 2, Box / 2), Box / 2 - 3, _phase, _full);
+        // Request 475: the shipped art when the files are there (the Colour icons setting picks the set; a full-moon day adds the ring);
+        // else the dial draws itself.
+        var (icon, ring) = PackIcons.Moon(_phase, _full, (int)Box);
+        if (icon == null) { Paint(this, new Vector2(Box / 2, Box / 2), Box / 2 - 3, _phase, _full); return; }
+        DrawTextureRect(icon, new Rect2(0, 0, Box, Box), false);
+        if (ring != null) DrawTextureRect(ring, new Rect2(0, 0, Box, Box), false);
     }
 
     /// <summary>Draws the moon's disc in a phase at a centre (also what the lycanthrope's panel uses).</summary>

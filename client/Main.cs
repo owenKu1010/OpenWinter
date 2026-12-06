@@ -34,6 +34,7 @@ public partial class Main : Node3D
     public ExaminePanel Examine = null!;
     public ClassPanelWindow ClassPanel = null!;
     public UI.GraftWindow Graft = null!;
+    public UI.HenchWindow Hench = null!;
     Interaction _interaction = null!;
     public SpellCasting Casting = null!;
     public SpellbookPanel Spellbook = null!;
@@ -234,6 +235,8 @@ public partial class Main : Node3D
             world.PnpOffChoice = Settings.Current.Gameplay.PnpOff;
             world.PnpOff2Choice = Settings.Current.Gameplay.PnpOff2;
             world.NeutralClericsInflict = Settings.Current.Gameplay.NeutralClericsInflict;
+            // PRC8's module switches: the host's values are written each time a module loads, a saved game's too.
+            foreach (var (name, value) in Settings.Current.Gameplay.PrcSwitchChoices()) world.PrcSwitchChoices[name] = value;
             {
                 void Convenience(Preferences.GameSettings s)
                 {
@@ -247,6 +250,8 @@ public partial class Main : Node3D
                     _server.World.PnpOffChoice = s.Gameplay.PnpOff;
                     _server.World.PnpOff2Choice = s.Gameplay.PnpOff2;
                     _server.World.NeutralClericsInflict = s.Gameplay.NeutralClericsInflict;
+                    var prc = s.Gameplay.PrcSwitchChoices();
+                    if (!prc.OrderBy(p => p.Key).SequenceEqual(_server.World.PrcSwitchChoices.OrderBy(p => p.Key))) _server.World.ChoosePrcSwitches(prc);
                 }
                 Settings.Changed += Convenience;
                 TreeExiting += () => Settings.Changed -= Convenience;
@@ -262,6 +267,7 @@ public partial class Main : Node3D
             // A loaded game keeps the rules it was saved with; a new one starts with the player's choice.
             if (!_args.ContainsKey("load")) world.ClassicChoice = Settings.Current.Gameplay.ClassicRules;
             if (!_args.ContainsKey("load")) world.TurnBasedChoice = Settings.Current.Gameplay.TurnBased;
+            if (!_args.ContainsKey("load")) world.RacialHitDiceChoice = Settings.Current.Gameplay.RacialHitDice;
             if (!_args.ContainsKey("load"))
                 foreach (var (code, newVersion) in Settings.Current.Gameplay.SystemChoices()) world.SystemChoices[code] = newVersion;
             world.LoadModule();
@@ -284,6 +290,42 @@ public partial class Main : Node3D
                 LoadOnLogin = _args.GetValueOrDefault("load"), // Load Game / Continue from the main menu
             });
             GD.Print($"[server] module loaded: {world.Areas.Count} areas in {sw.ElapsedMilliseconds} ms");
+            // The AI Dungeon Master: off unless config/local.json has an enabled "aiDm" object.
+            // The Options page wins when it is switched on; otherwise the file (for hosts who set it up by hand).
+            {
+                var aiDm = world.System<OpenWinter.Game.AiDm.AiDmSystem>();
+                string aiDmLogs = System.IO.Path.Combine(cfg.WriteRoot ?? cfg.UserRoot, "logs");
+                var o = Settings.Current.AiDm;
+                if (!o.Enabled) aiDm.ConfigureFromFile(cfg.SourcePath, aiDmLogs);
+                else
+                    try
+                    {
+                        bool[] levels = [true, o.Npcs, o.Encounters, o.Rewards];
+                        aiDm.Configure(new OpenWinter.Game.AiDm.AiDmSettings
+                        {
+                            Plan = !o.PlanEnabled || o.PlanModel.Trim().Length == 0 ? null : new OpenWinter.Game.AiDm.AiDmSettings
+                            {
+                                Enabled = true,
+                                Provider = o.PlanProvider != 0 ? OpenWinter.Game.AiDm.AiDmProviderKind.OpenAiCompatible : OpenWinter.Game.AiDm.AiDmProviderKind.Anthropic,
+                                Model = o.PlanModel.Trim(), Endpoint = OpenWinter.Client.Preferences.AiDmOptions.EndpointOf(o.PlanProvider, o.PlanEndpoint),
+                                ApiKey = o.PlanApiKey.Length > 0 || o.PlanProvider != o.Provider ? o.PlanApiKey : o.ApiKey,
+                                Levels = levels, MaxOutputTokens = 2000, Effort = "medium",
+                                TimeoutSeconds = OpenWinter.Client.Preferences.AiDmOptions.TimeoutOf(o.PlanProvider, planning: true),
+                                MaxCallsPerMinute = Math.Clamp(o.CallsPerMinute, 1, 60),
+                                DailyTokenBudget = Math.Max(0, o.DailyKiloTokens) * 1000L,
+                            },
+                            Enabled = true,
+                            Provider = o.Provider != 0 ? OpenWinter.Game.AiDm.AiDmProviderKind.OpenAiCompatible : OpenWinter.Game.AiDm.AiDmProviderKind.Anthropic,
+                            Model = o.Model, Endpoint = OpenWinter.Client.Preferences.AiDmOptions.EndpointOf(o.Provider, o.Endpoint), ApiKey = o.ApiKey,
+                            Levels = levels,
+                            TimeoutSeconds = OpenWinter.Client.Preferences.AiDmOptions.TimeoutOf(o.Provider, planning: false),
+                            MaxCallsPerMinute = Math.Clamp(o.CallsPerMinute, 1, 60),
+                            DailyTokenBudget = Math.Max(0, o.DailyKiloTokens) * 1000L,
+                        }, null, aiDmLogs);
+                        GD.Print($"[aidm] on (options): {o.Provider switch { 0 => "Claude", 2 => "DeepSeek", 3 => "Command Code", _ => "local/other" }}, model {o.Model}");
+                    }
+                    catch (Exception e) { GD.PushWarning($"[aidm] not started: {e.Message}"); }   // e.g. no key at all: the game still starts
+            }
             if (int.TryParse(_args.GetValueOrDefault("hour"), out var hour)) world.Clock.Set(hour, 0, 0, 0);
             var (loop, serverEnd) = LoopbackConnection.CreatePair();
             _server.Accept(serverEnd);
@@ -412,6 +454,14 @@ public partial class Main : Node3D
         hud.AddChild(ClassPanel);
         ClassPanelNotice.Watch(ClassPanel, hud);
         _session.NotifyReceived += m => { if (m.Kind == ClassPanelWindow.NotifyKind) ClassPanel.Receive(System.Text.Json.JsonDocument.Parse(m.Json).RootElement); };
+        // A script's EndGame (a chapter's last conversation: "EndGame("")" after ExportSingleCharacter) ends the
+        // module for everyone and goes back to the main menu; the ending movie is not played. A moment first, so
+        // the export message can be read.
+        _session.NotifyReceived += m =>
+        {
+            if (m.Kind != "end-game") return;
+            GetTree().CreateTimer(2.0).Timeout += ExitToMainMenu;
+        };
         ActionBar.ClassPanel = ClassPanel;
         // The status channel (ForkStatus): rows without a group are the strip's chips, rows with one join the class panel.
         hud.Status.User = ClassPanel.User;
@@ -422,13 +472,21 @@ public partial class Main : Node3D
         // the handbook's page for the legendary locations (DialogPanel.HandbookPages): the overview of the nine places; table-top rules only
         UI.DialogPanel.HandbookPages.Add(new UI.DialogPanel.HandbookPage("The road", "Legendary locations", "Places made famous by what happened there, and the lasting gift each gives.", "map",
             () => UI.LegendBookWindow.Show(hud), info => info is not { Classic: true }));
+        // request 468: the grafters' workshops, chosen from the handbook (both rules), opening the graft panel's commission mode
+        UI.DialogPanel.HandbookPages.Add(new UI.DialogPanel.HandbookPage("Your character", "Graft Workshop", "Choose a grafter", "heal",
+            () => Graft.OpenWorkshops(), info => info is { GraftShops: true }));
+        UI.GraftWindow.Party = () => hudState.Party.Where(p => !p.Dead && p.Id != _session.ControlledId).Select(p => (p.Id, p.Name));
         hud.Status.Grouped = rows => ClassPanel.SetStatusGroups(UI.GraftWindow.WithOpenRow(rows), r =>
         {
             if (r.Act == UI.GraftWindow.OpenAct) Graft.Open(0);
             else hud.Status.Press(r);
         });
         // The key works under both interfaces (the classic one has no button for it); nothing to show, nothing opens.
-        _input.ToggleClassPanel = () => { if (ClassPanel.Visible || ClassPanel.Groups.Count > 0) ClassPanel.Toggle(); };
+        _input.ToggleClassPanel = () =>
+        {
+            if (ClassPanel.Visible || ClassPanel.Groups.Count > 0) ClassPanel.Toggle();
+            else _chatLog?.Feedback(OpenWinter.Client.UI.Kit.UiLanguage.T("None of your classes has a panel to show yet. A class panel appears here as soon as you have one of the abilities it shows."));   // pressed K and nothing happened: say why
+        };
         hud.AddChild(new CraftWindow { Session = _session });
         hud.AddChild(new UI.HudParts.SecondSight { Session = _session });   // request 417: a far eye's view
         var rite = new DragonRiteWindow { Session = _session };   // request 425: the dragonblood rebirth
@@ -440,7 +498,27 @@ public partial class Main : Node3D
         var enchant = new EnchantWindow { Session = _session };
         hud.AddChild(enchant);
         hud.OpenCraft = enchant.Open;
-        CraftNotice.ShowOnce(hud);
+        CraftNotice.Watch(_session, hud);
+        enchant.VisibilityChanged += () => { if (enchant.Visible) dialog.LeaveFor(); };
+        // CCOH's own version (設計-C-CCOH原生化.md batch 1; request 459): on the HUD's menu buttons
+        var look = new LookWindow { Session = _session };
+        hud.AddChild(look);
+        look.VisibilityChanged += () => { if (look.Visible) dialog.LeaveFor(); };
+        var mounts = new MountWindow { Session = _session };   // CCOH batch 3 (request 459, J3)
+        hud.AddChild(mounts);
+        hud.OpenLook = () => { if (look.Visible) look.Visible = false; else look.Open(); };
+        dialog.OpenLook = look.Open;   // the handbook's appearance card (its eighth batch)
+        hud.OpenMount = () => { if (mounts.Visible) mounts.Visible = false; else mounts.Open(); };
+        mounts.VisibilityChanged += () => { if (mounts.Visible) dialog.LeaveFor(); };
+        Hench = new HenchWindow { Session = _session, State = hudState };   // request 459 batch 3 (J3, ApiLevel 84)
+        hud.AddChild(Hench);
+        hud.OpenHench = () => { if (Hench.Visible) Hench.Visible = false; else Hench.Open(); };
+        Hench.VisibilityChanged += () => { if (Hench.Visible) dialog.LeaveFor(); };
+        UI.RodFixed.Watch(_session);   // request 397: the immovable rod's Release and Push on the radial menu
+        UI.CheatWindow.Party = UI.GraftWindow.Party;   // CCOH batch 4: cheat console and transform (request 459, FORK_API 73)
+        hud.OpenCheat = () => UI.CheatWindow.Toggle(hud, _session);
+        hud.OpenAiDm = () => UI.AiDmWindow.Toggle(hud, _session);
+        hud.AddChild(new PromptWindow { Session = _session });   // request 462: a script asks for a line or a creature
         hud.QuickbarSlot2.AddChild(new ActionBar { Session = _session, Casting = Casting, Main = ActionBar, RowPage = 1 });
         hud.QuickbarSlot3.AddChild(new ActionBar { Session = _session, Casting = Casting, Main = ActionBar, RowPage = 2 });
         Spellbook.AddToQuickbar = ActionBar.Add;
@@ -559,8 +637,11 @@ public partial class Main : Node3D
         UI.PackMissingNotice.Watch(_session, hud);
         UI.HomeIntroNotice.Watch(_session, hud);
         UI.FatePrompt.Watch(_session, hud);
-        UI.PrcOptionsNotice.Watch(_session, hud);
+        UI.HandbookNotice.Watch(_session, hud);
         UI.ComponentLackNotice.Watch(_session, hud);
+        UI.RodDetectNotice.Watch(_session, hud);   // request 397: what a detecting rod found
+        Views.ObjAlpha.Watch(_session, hud);
+        UI.TrapCraftWindow.Watch(_session);   // request 500: the trap crafting list   // J6: obj-alpha, an object turned translucent for a while
         UI.RulesInfo.Watch(_session);
         Character.LevelUpRequested = () => UI.Classic.Creation.ClassicCreation.OpenLevelUp(levelUp.Open);
         hud.OpenCharacter = Character.Toggle;
@@ -789,6 +870,8 @@ public partial class Main : Node3D
         else if (_args.TryGetValue("capture-visual", out var visualDir)) _ = CaptureVisual(visualDir);
         else if (_args.TryGetValue("capture-shaders", out var shadersDir)) _ = CaptureShaders(shadersDir);
         else if (_args.TryGetValue("capture-classic-sheets", out var sheetsDir)) _ = UI.Classic.Sheets.SheetsCapture.Run(sheetsDir, Shot, Wait, () => GetTree().Quit());
+        else if (_args.TryGetValue("capture-aidm", out var aiDmDir)) _ = CaptureAiDm(aiDmDir);
+        else if (_args.TryGetValue("capture-aidm-panel", out var aiDmPanelDir)) _ = CaptureAiDmPanel(aiDmPanelDir);
         else if (_args.TryGetValue("capture-dm", out var dmDir)) _ = _dm.Capture(dmDir, Shot, Wait, () => GetTree().Quit());
         else if (_args.TryGetValue("capture-style-switch", out var switchDir)) _ = UI.Classic.StyleSwitchCapture.Run(switchDir, new UI.Classic.StyleSwitchCapture.PlayerInputHandle(_input), Shot, Wait, () => GetTree().Quit());
         else if (_args.TryGetValue("capture-classic-hud", out var classicHudDir)) _ = UI.Classic.ClassicHudCapture.Run(classicHudDir, Shot, Wait, () => GetTree().Quit());
@@ -1059,7 +1142,8 @@ public partial class Main : Node3D
         await Wait(0.3);
         await Shot(dir, "01_gender");
         gen.GoTo(UI.CharGen.CharGenWindow.Step.Race);
-        gen.SetRace(1);
+        // --chargen-race N: a race the server allows (a drow-only NWSync world has no elves).
+        gen.SetRace(int.TryParse(_args.GetValueOrDefault("chargen-race"), out var captureRace) ? captureRace : 1);
         await Wait(0.4);
         await Shot(dir, "02_race");
         gen.ShowRefined(true);
@@ -1354,6 +1438,32 @@ public partial class Main : Node3D
         Graft.Receive(UI.GraftWindow.Sample(empty: true));
         await Wait(0.4);
         await Shot(dir, "graft_empty");
+        // Commission mode (request 465): a grafter's offers, then the player's commission under way.
+        const string shop = """
+            {"grafter":77,"name":"萨瑞斯","bearer":0,"gold":20000,"job":-1,"removal":false,"hoursLeft":0,"hoursAll":0,"mine":false,"working":false,
+            "offers":[{"graft":1,"label":"DARKSIGHT_EYES","name":"","kind":"ILLITHID","slot":"EYES","hp":0,"price":12000,"hours":24,"code":1,"suits":true},
+                      {"graft":2,"label":"INKSAC","name":"Inksac","kind":"ABOLETH","slot":"BELLY","hp":0,"price":4500,"hours":8,"code":1,"suits":false},
+                      {"graft":7,"label":"SILTHILAR_HEART","name":"Silthilar Heart","kind":"SILTHILAR","slot":"HEART","hp":0,"price":45500,"hours":46,"code":-7,"suits":true}],
+            "worn":[{"graft":4,"label":"FLEXIBLE_SPINE","name":"Flexible Spine","slot":"BACK","hp":0,"removePrice":600},
+                    {"graft":8,"label":"AMPHIBIOUS_SKIN","name":"Amphibious Skin","slot":"SKIN","hp":0,"removePrice":0}]}
+            """;
+        using (var d = System.Text.Json.JsonDocument.Parse(shop)) Graft.ReceiveShop(UI.GraftWindow.ParseShop(d.RootElement));
+        await Wait(0.5);
+        await Shot(dir, "graft_shop");
+        string busy = shop.Replace("\"job\":-1", "\"job\":1").Replace("\"hoursLeft\":0,\"hoursAll\":0,\"mine\":false", "\"hoursLeft\":15,\"hoursAll\":24,\"mine\":true");
+        using (var d = System.Text.Json.JsonDocument.Parse(busy)) Graft.ReceiveShop(UI.GraftWindow.ParseShop(d.RootElement));
+        await Wait(0.5);
+        await Shot(dir, "graft_shop_job");
+        // The handbook's Graft Workshop (request 468): the grafters, one with the player's commission under way.
+        const string shops = """
+            {"shops":[{"shop":"FLESHWEAVER","name":"血肉编织者","kinds":["ABOLETH","SILTHILAR"],"count":14,"job":{"graft":7,"label":"SILTHILAR_HEART","name":"","hoursLeft":30,"hoursAll":46,"removal":false,"working":true}},
+                      {"shop":"ILLITHID","name":"灵吸怪移植师","kinds":["ILLITHID"],"count":9,"job":null},
+                      {"shop":"CONSTRUCT","name":"构装移植师","kinds":["CONSTRUCT"],"count":6,"job":null}]}
+            """;
+        Graft.OpenWorkshops();
+        using (var d = System.Text.Json.JsonDocument.Parse(shops)) Graft.ReceiveShops(UI.GraftWindow.ParseShops(d.RootElement));
+        await Wait(0.5);
+        await Shot(dir, "graft_workshops");
         GetTree().Quit();
     }
 

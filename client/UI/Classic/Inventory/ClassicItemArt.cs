@@ -27,7 +27,7 @@ public static partial class ClassicItemArt
         4 => "inv_slot_right",
         5 => "inv_slot_left",
         6 => "inv_slot_cloak",
-        7 or 8 => "inv_slot_ring",
+        7 or 8 or 18 or 19 => "inv_slot_ring",   // 18, 19: the Extra Rings feat (request 474)
         9 => "inv_slot_amulet",
         10 => "inv_slot_belt",
         11 => "inv_slot_arrow",

@@ -11,6 +11,34 @@ public static class CraftNotice
 {
     public const int Version = 1;
 
+    static bool _watched;
+
+    /// <summary>
+    /// Waits until the character is in the world (the HUD is built while the player is still choosing or creating a character,
+    /// where this must not appear), then shows it once a run, after the handbook and home notices are gone so they don't stack.
+    /// </summary>
+    public static void Watch(Gameplay.ClientSession session, Node parent)
+    {
+        session.AreaLoaded += () =>
+        {
+            if (_watched) return;
+            _watched = true;
+            Later(parent, 0);
+        };
+    }
+
+    static void Later(Node parent, int tries)
+    {
+        if (!GodotObject.IsInstanceValid(parent)) return;
+        var timer = parent.GetTree().CreateTimer(tries == 0 ? 4.0 : 1.0);
+        timer.Timeout += () =>
+        {
+            if (!GodotObject.IsInstanceValid(parent)) return;
+            if ((parent.GetNodeOrNull("PrcOptionsNotice") != null || parent.GetNodeOrNull("HomeIntroNotice") != null) && tries < 600) { Later(parent, tries + 1); return; }
+            ShowOnce(parent);
+        };
+    }
+
     public static void ShowOnce(Node parent)
     {
         if (Settings.Locked || Settings.Current.Interface.HideCraftNotice >= Version) return;

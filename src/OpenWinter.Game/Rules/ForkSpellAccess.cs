@@ -40,10 +40,14 @@ public static partial class CreatureRules
     public static int SpellLevelFor(World w, Creature c, int cls, int spell)
     {
         // Request 379: a variant's ReplaceSpells (old>new) takes the old spell off the class's list and puts the new one on at its level.
-        foreach (var (old, @new) in Progression.ForkVariantEffects.SpellSwaps(w, c, cls))
+        foreach (var (old, @new, stated) in Progression.ForkVariantEffects.SpellSwaps(w, c, cls))
         {
-            if (spell == old) return -1;
-            if (spell == @new && SpellLevelForClass(w, cls, old) is >= 0 and var at) return at;
+            if (old >= 0 && spell == old) return -1;
+            if (@new >= 0 && spell == @new)
+            {
+                if (stated >= 0) return stated;
+                if (old >= 0 && SpellLevelForClass(w, cls, old) is >= 0 and var at) return at;
+            }
         }
         int own = SpellLevelForClass(w, cls, spell);
         if (own >= 0) return own;
@@ -62,8 +66,8 @@ public static partial class CreatureRules
         if (Progression.ForkVariantEffects.SpellSwaps(w, c, cls) is { Count: > 0 } swaps)
         {
             var kept = own.Where(s => !swaps.Any(x => x.Old == s)).ToList();
-            foreach (var (old, @new) in swaps)
-                if (SpellLevelForClass(w, cls, old) == level && !kept.Contains(@new)
+            foreach (var (old, @new, stated) in swaps)
+                if (@new >= 0 && (stated >= 0 ? stated : old >= 0 ? SpellLevelForClass(w, cls, old) : -1) == level && !kept.Contains(@new)
                     && (school < 0 || Spells.SpellTable.School(w, @new) == school)) kept.Add(@new);
             own = kept;
         }

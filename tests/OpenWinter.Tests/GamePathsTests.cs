@@ -97,6 +97,48 @@ public class GamePathsTests
             Assert.Equal(["gone1", "gone2"], ResMan.MissingContent(paths, lacking));
             Assert.Empty(ResMan.MissingContent(paths, Module("plain", "", "here")));
             Assert.Empty(ResMan.MissingContent(paths, Path.Combine(root, "absent.mod")));
+            // A terminator written into the field ("ddf_zh\0", the Chinese editions of the premium modules) ends the name.
+            var terminated = Module("terminated", "words\0", "here\0");
+            Assert.Empty(ResMan.MissingContent(paths, terminated));
+            Assert.Equal("words", ResMan.ModuleTlk(Gff.Read(File.ReadAllBytes(Path.Combine(terminated, "module.ifo")))));
+        }
+        finally { Directory.Delete(root, true); }
+    }
+
+    [Fact]
+    public void ADamagedHakStopsTheModuleUntilThePlayerAgreesToGoWithoutIt()
+    {
+        var root = Directory.CreateTempSubdirectory("openwinter-damaged").FullName;
+        try
+        {
+            var user = Path.Combine(root, "user");
+            Directory.CreateDirectory(Path.Combine(user, "hak"));
+            var paths = new GamePaths(Path.Combine(root, "game"), user);
+            var hak = Erf.Write(new List<ErfEntry> { new("thing", 2017, new byte[] { 1, 2, 3 }), new("other", 2017, new byte[] { 4 }) },
+                "HAK ", 0, new Dictionary<int, string>(), new DateTime(2020, 1, 1));
+            File.WriteAllBytes(Path.Combine(user, "hak", "good.hak"), hak);
+            string cut = Path.Combine(user, "hak", "cut.hak");
+            File.WriteAllBytes(cut, hak[..170]);    // a copy that didn't finish
+            var folder = Path.Combine(root, "mod");
+            Directory.CreateDirectory(folder);
+            var ifo = new GffStruct().SetList("Mod_HakList", [.. new[] { "good", "cut" }.Select(h => new GffStruct { StructType = 8 }.SetString("Mod_Hak", h))]);
+            File.WriteAllBytes(Path.Combine(folder, "module.ifo"), Gff.Write(ifo, "IFO "));
+
+            var damaged = ResMan.DamagedContent(paths, folder);
+            var only = Assert.Single(damaged);
+            Assert.Equal((Path.GetFullPath(cut), ResMan.DamagedKind.ModuleHak), only);
+            // still an error by default...
+            var e = Assert.Throws<InvalidDataException>(() => ResMan.ForModule(paths, folder));
+            Assert.Contains("cut.hak", e.Message);
+            // ...and the module starts without that file once the player said so
+            ResMan.GoWithout.Add(only.Path);
+            try
+            {
+                using var rm = ResMan.ForModule(paths, folder);
+                Assert.Equal([cut], rm.LeftOut);
+                Assert.NotNull(rm.Read("thing", ResType.FromExtension("2da")));
+            }
+            finally { ResMan.GoWithout.Remove(only.Path); }
         }
         finally { Directory.Delete(root, true); }
     }

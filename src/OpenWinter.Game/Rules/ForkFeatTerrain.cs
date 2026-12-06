@@ -10,7 +10,10 @@ namespace OpenWinter.Game.Rules;
 /// word as the kind of difficult ground a trigger or area names with the string local <see cref="GroundKindLocal"/> (Rubble: the
 /// rubble terrain of another line sets it), or * / empty for anywhere. Kind: Ignore (difficult ground of that Terrain doesn't slow
 /// the creature; Amount is the worst level ignored, 1 or 2, empty = 2), Initiative (Amount added to initiative while standing
-/// there), Speed (Amount feet added to land speed while standing there). Amounts of all the feats the creature owns add up.
+/// there), Speed (Amount feet added to land speed while standing there), WallCover (Dungeonscape's Tunnel Fighter, the Mountain Warfare feat:
+/// while standing with walls on at least <see cref="WallSidesNeeded"/> sides the creature has Amount (2) cover against melee attacks, which doesn't add to the
+/// cover it already has; Terrain narrows where). Amounts of all the feats the creature owns add up, except WallCover, where the best counts.
+/// Woodland Stride is Kind Ignore with Terrain Undergrowth (Amount 1: only the ordinary kind of difficult ground). A Jump kind isn't here: the game has no Jump skill.
 /// </summary>
 public static class ForkFeatTerrain
 {
@@ -42,6 +45,32 @@ public static class ForkFeatTerrain
             if (t.Get(i, "Kind").Trim().Equals(kind, StringComparison.OrdinalIgnoreCase) && c.Feats.Contains(t.GetInt(i, "Feat", -1))
                 && Here(w, area, c.Position, t.Get(i, "Terrain"), false)) sum += t.GetInt(i, "Amount");
         return sum;
+    }
+
+    /// <summary>How many walls a creature has round it for <see cref="Kind"/> WallCover: sides (of the four compass points) with no ground to stand on within its space.</summary>
+    public const int WallSidesNeeded = 2;
+    const float WallReach = 0.8f;
+
+    public static int WallSides(Creature c)
+    {
+        if (c.Area == null) return 0;
+        int sides = 0;
+        foreach (var (dx, dy) in new[] { (1f, 0f), (-1f, 0f), (0f, 1f), (0f, -1f) })
+            if (c.Area.Walkmesh.GroundHeight(c.Position.X + dx * WallReach, c.Position.Y + dy * WallReach, c.Position.Z, noPlaceables: false) == null) sides++;
+        return sides;
+    }
+
+    /// <summary>The cover bonus (armour class) the creature's feats give against a melee attack where it stands: 0 unless walls are round it.</summary>
+    public static int WallCover(World w, Creature c)
+    {
+        if (c.Area is not { } area || !Combat.ForkClassRules.Pnp(w)) return 0;
+        var t = w.Resources.TwoDA(Table);
+        int best = 0;
+        for (int i = 0; i < t.RowCount; i++)
+            if (t.Get(i, "Kind").Trim().Equals("WallCover", StringComparison.OrdinalIgnoreCase) && c.Feats.Contains(t.GetInt(i, "Feat", -1))
+                && t.GetInt(i, "Amount") > best && Here(w, area, c.Position, t.Get(i, "Terrain"), false) && WallSides(c) >= WallSidesNeeded)
+                best = t.GetInt(i, "Amount");
+        return best;
     }
 
     /// <summary>Initiative the creature's feats add where it stands.</summary>

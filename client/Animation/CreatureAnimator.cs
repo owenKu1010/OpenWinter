@@ -118,7 +118,8 @@ public partial class CreatureAnimator : AnimationTree
             _drive.SetInputReset(index, mode != MovementMode.Stand);
             if (mode == MovementMode.Stand) { root.ConnectNode("drive", index, "base"); continue; }
             string clip = DriveClip(mode);
-            if (!HasClip(clip)) clip = Pick(mode is MovementMode.TurnLeft or MovementMode.TurnRight ? profile.Idle : profile.Walk);
+            // A model with no turn-in-place clip (the horse) steps on the spot while it turns; held in its idle pose it looked frozen.
+            if (!HasClip(clip)) clip = Pick(profile.Walk);
             _driveClips[mode] = clip;
             _library.GetAnimation(clip).LoopMode = Godot.Animation.LoopModeEnum.Linear;
             var motion = new AnimationNodeBlendTree();
@@ -443,7 +444,9 @@ public partial class CreatureAnimator : AnimationTree
         UpdateCastSequence();
         UpdateDrive((float)delta);
         _actionMoveGrace -= (float)delta;
-        if (_actionEnd > 0 && (_clock >= _actionEnd || GroundSpeed > 0.3f && _actionMoveGrace <= 0)
+        // 接口 503: a flier's own clips (ow_takeoff, ow_land, ow_glide, ow_dive) go on while it moves.
+        bool movesWithIt = _actionClip.Animation.ToString().StartsWith("ow_", StringComparison.Ordinal);
+        if (_actionEnd > 0 && (_clock >= _actionEnd || GroundSpeed > 0.3f && _actionMoveGrace <= 0 && !movesWithIt)
             && !(GroundSpeed <= 0.3f && EndCustomSequence()))
             StopAction(recoverSitting: GroundSpeed <= 0.3f);
         // StopAction fades out only a one-shot the graph is already playing. One fired in the same frame (a model

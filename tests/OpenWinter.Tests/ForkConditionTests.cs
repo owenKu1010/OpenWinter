@@ -53,6 +53,42 @@ public class ForkConditionTests
         Assert.False(ForkConditions.End(w, c, ForkConditions.Sickened));
     }
 
+    /// <summary>Request 141: shaken is a condition of the engine's, whoever made it: a script's linked effect, a ZH_Shaken effect of the old kind, or Frighten.</summary>
+    [DataFact]
+    public void ShakenIsAConditionThatCostsTwoOnEveryAbilityCheckOnceAndEndsWhole()
+    {
+        var (w, c) = Make();
+        Give(w, c, ForkConditions.Shaken, -1, "ATTACK_DECREASE", "SAVING_THROW_DECREASE");
+        Assert.True(ForkConditions.Has(c, ForkConditions.Shaken));
+        for (int ability = 0; ability < 6; ability++) Assert.Equal(-2, ForkClassRules.AbilityCheck(w, c, ability));
+        Assert.True(ForkConditions.End(w, c, ForkConditions.Shaken));
+        Assert.Empty(c.Effects);
+        Assert.Equal(0, ForkClassRules.AbilityCheckPenalty(c));
+
+        // An effect of the old kind, only tagged, is shaken too; shaken twice over costs two once; sickened on top costs two more.
+        var k = EffectConstants.Of(w);
+        w.System<EffectSystem>().Apply(new Effect { Type = k["EFFECT_TYPE_ATTACK_DECREASE"], SubType = k.Magical, Tag = ForkClassRules.ShakenTag }, k.Temporary, c, 60);
+        Assert.True(ForkConditions.IsShaken(c));
+        Assert.Equal(-2, ForkClassRules.AbilityCheckPenalty(c));
+        Give(w, c, ForkConditions.Shaken, -1, "SAVING_THROW_DECREASE");
+        Assert.Equal(-2, ForkClassRules.AbilityCheckPenalty(c));
+        Give(w, c, ForkConditions.Sickened, -1, "ATTACK_DECREASE");
+        Assert.Equal(-4, ForkClassRules.AbilityCheckPenalty(c));
+    }
+
+    [DataFact]
+    public void FrightenWithoutPanicMakesTheShakenConditionAndEndingItTakesAllThreePieces()
+    {
+        var (w, c) = Make();
+        w.System<CombatSystem>().Frighten(c, c, 2, panic: false);
+        Assert.True(ForkConditions.Has(c, ForkConditions.Shaken));
+        Assert.Equal(-2, ForkClassRules.AbilityCheck(w, c, NwRules.AbilityStr));
+        Assert.True(c.Effects.Count >= 3);
+        Assert.True(ForkConditions.End(w, c, ForkConditions.Shaken));
+        Assert.Empty(c.Effects);
+        Assert.Equal(0, ForkClassRules.AbilityCheck(w, c, NwRules.AbilityStr));
+    }
+
     [DataFact]
     public void ObviousThreatsEndAFascination()
     {

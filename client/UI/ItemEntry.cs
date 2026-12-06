@@ -17,9 +17,15 @@ public sealed record ItemInfo
     public string Type = "", Category = "misc", Damage = "", DamageType = "", Critical = "";
     public int Panel = 1, AC = -1, Charges = -1, Weight, Value = -1, MaxStack = 1, Width = 1, Height = 1, Slots;
     public string ArmorWeight = "";
+    /// <summary>The rulebook kind of armour or shield the fork's table names ("全身板甲"), or empty when it names none.</summary>
+    public string ArmorName = "";
     public string? InventorySound;
     public int MaxDex = -1, CheckPenalty, SpellFailure;
     public bool HasArmor, Plot, Stolen, Cursed, Usable, Learn, Furniture;
+    /// <summary>Wearing it takes an exotic armour proficiency.</summary>
+    public bool ArmorExotic;
+    /// <summary>A druid may wear it: the rulebooks forbid metal armour to them.</summary>
+    public bool ArmorDruid;
     public List<ItemLine> Properties = new();
     public List<ItemLine> Requirements = new();
     /// <summary>这张卷轴现在能抄进哪些职业的法术书（≥2 个时轮盘出二级菜单）。</summary>
@@ -52,9 +58,12 @@ public sealed record ItemInfo
         {
             info.HasArmor = true;
             info.ArmorWeight = a.TryGetProperty("weight", out var w) ? w.GetString() ?? "" : "";
+            info.ArmorName = a.TryGetProperty("name", out var an) ? an.GetString() ?? "" : "";
             info.MaxDex = a.TryGetProperty("maxDex", out var md) ? md.GetInt32() : -1;
             info.CheckPenalty = a.TryGetProperty("checkPenalty", out var cp) ? cp.GetInt32() : 0;
             info.SpellFailure = a.TryGetProperty("spellFailure", out var sf) ? sf.GetInt32() : 0;
+            info.ArmorExotic = a.TryGetProperty("exotic", out var ex) && ex.ValueKind == JsonValueKind.True;
+            info.ArmorDruid = a.TryGetProperty("druid", out var dr) && dr.ValueKind == JsonValueKind.True;
         }
         if (e.TryGetProperty("properties", out var props) && props.ValueKind == JsonValueKind.Array)
             foreach (var p in props.EnumerateArray())

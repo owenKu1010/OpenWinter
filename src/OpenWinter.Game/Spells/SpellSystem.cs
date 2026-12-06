@@ -71,6 +71,7 @@ public sealed partial class SpellSystem : IWorldSystem
     {
         // A stored spell that waits on a spell being aimed at its bearer goes off first.
         Rules.ForkContingency.Aimed(_world, caster, info);
+        if (Rules.ForkRods.Absorb(_world, caster, info)) return;   // request 397: a Rod of Absorption draws it in
         // Spell turning: the spell may come back on its caster, land on both or be lost.
         foreach (var landing in Rules.ForkSpellTurning.Divert(_world, caster, info, _world.System<Combat.CombatSystem>().Dice))
         {
@@ -204,6 +205,8 @@ public sealed partial class SpellSystem : IWorldSystem
             Target = target?.Id ?? GameObject.InvalidId,
             TargetLocation = target != null ? TargetLocationOf(target) : location,
         };
+        int mastery = Rules.ForkEberronFeats.Wand(_world, user, item);   // request 474: Wand Mastery
+        info.SaveDC += mastery; info.CasterLevel += mastery;
         if (user is Creature c) c.LastItemCasterLevel = info.CasterLevel;
         RunImpact(user, info, item);
     }
@@ -274,6 +277,7 @@ public sealed partial class SpellSystem : IWorldSystem
         foreach (var c in caster.Area.Objects.OfType<Creature>().ToList())
         {
             if (c == caster || c.IsDead || c.Actions.Count == 0 || c.Actions[0] is not CounterSpellAction cs || cs.Target != caster.Id) continue;
+            if (Rules.ForkRods.CounterFire(_world, c, info, info.TargetLocation.Position != default ? info.TargetLocation.Position : _world.Get(info.Target)?.Position ?? caster.Position)) { cs.Countered = true; Notify("spell-countered", caster, new { spell = info.SpellId, counter = info.SpellId, by = c.Id }); return c; }
             if (!CreatureRules.SkillCheck(_world, c, 16, 15 + level)) continue; // SKILL_SPELLCRAFT
             var candidates = new List<int> { info.SpellId, SpellTable.Counter1(_world, info.SpellId), SpellTable.Counter2(_world, info.SpellId) };
             for (int i = 0; i < DispelLadder.Length; i++)

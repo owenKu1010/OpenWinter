@@ -491,6 +491,8 @@ public sealed partial class CastSpellAction : GameAction
             if (Fake || Instant || IsItem || owner is not Creature) return false;
             LongLeft = Rules.ForkCastTimes.Begin(world, owner, Spell, FeatId, _conjureSeconds + _castSeconds);
             if (LongLeft <= 0) return false;
+            // A grappled caster can't begin it at all (request 144): StartCast refuses it, unspent.
+            if (owner is Creature grappled && Rules.ForkPreCast.TooSlowToBegin(world, grappled, Spell, _slot?.Kind is SlotKind.Ability or SlotKind.Power)) { LongLeft = 0; return false; }
             // The spell is committed from here: breaking off loses it.
             if (StaticRefuses(world, owner)) { LongLeft = 0; return false; }   // StartCast loses it, unspent
             Spend(world, owner);
@@ -565,6 +567,7 @@ public sealed partial class CastSpellAction : GameAction
         if (!CanAct(world, owner)) return false;
         if (FeatId == NwRules.FeatTurnUndead && owner is Creature featUser
             && !CreatureRules.HasFeat(world, featUser, FeatId)) return false;
+        if (FeatId >= 0 && !IsItem && owner is Creature singer && !Rules.ForkSongs.Performs(world, singer, Spell)) return false;   // request 456 item 26
         BroadcastEvent(world, owner);
         // Casting a spell ends stealth as the casting starts, and GetDetectMode reads 2 from then on
         // (nwserver, stealth_modes; an item's spell ends it when used, in StartCast).
@@ -600,6 +603,9 @@ public sealed partial class CastSpellAction : GameAction
         if (_slot != null && FeatId < 0 && !IsItem && owner is Creature planar)
             meta |= world.System<Rules.ForkPlaneSystem>().Magic.Enhancement(planar, Spell, _slot.SpellLevel) & (_noQuicken ? ~NwRules.MetaQuicken : ~0);
         int slotMeta = meta;
+        if (!Fake && _slot != null && FeatId < 0 && !IsItem && !IsPower && owner is Creature quickMeta && world.Pnp(PnpRule.Metamagic)
+            && (_slot.Kind == SlotKind.Known || _slot.Spontaneous) && _slot.Meta != NwRules.MetaNone)
+            Rules.ForkMetaMagic.SpendQuick(world, quickMeta, _slot.Meta);   // request 456, 8
         meta |= AutoMeta(world, owner);   // free metamagic from the Automatic ... Spell feats; scripts still see the slot's own
         if (!Fake && !IsItem && (_slot != null || StolenId > 0) && FeatId < 0 && (meta & NwRules.MetaQuicken) != 0 && owner is Creature quickener)
             quickener.LastQuickCastAt = world.Time;
@@ -801,7 +807,7 @@ public sealed partial class CastSpellAction : GameAction
         // The engine's own pre-cast checks: grappling, costly components, OW_ON_PRECAST (Rules.ForkPreCast; PnP only).
         if (!Fake && !IsItem && owner is Creature pre && _info != null
             && Rules.ForkPreCast.Check(world, pre, Spell, _info.ClassType, _info.SpellLevel, _info.MetaMagic | AutoMeta(world, owner) | Sudden(world, owner), Target, _slot?.Kind is SlotKind.Ability or SlotKind.Power) is { } preWhy)
-            return Lose(world, owner, preWhy, spend: preWhy is not ("components" or "focus" or "pouch" or "matitems" or "celestial" or "alignment" or "abstinence" or "verbal" or "somatic" or "material"));
+            return Lose(world, owner, preWhy, spend: preWhy is not ("grappledslow" or "components" or "focus" or "pouch" or "matitems" or "celestial" or "alignment" or "abstinence" or "verbal" or "somatic" or "material"));
         if (!Fake && !IsItem && owner is Creature payer && _info != null && Rules.ForkPreCast.On(world))
         {
             Rules.ForkPreCast.Pay(world, payer, Spell, _info.ClassType, Target, _slot?.Kind is SlotKind.Ability or SlotKind.Power);
@@ -930,6 +936,7 @@ public sealed partial class CastSpellAction : GameAction
             world.System<SpellSystem>().RunImpact(caster, cast, impactScript: script, power: IsPower);
             if (IsPower && (_slot!.Options & (int)Rules.ForkPsionics.Option.Twin) != 0)             // Twin Power: the same power again
                 world.System<SpellSystem>().RunImpact(caster, cast, impactScript: script, power: true);
+            if (caster is Creature shifter) Rules.ForkForms.BySpell(world, shifter, Spell);   // request 470 item 4: fork_form Spell
             shared?.Invoke();
             if (caster is Creature sharer) Combat.ForkCompanion.Share(world, sharer, cast, Spell, FeatId);
             if (caster is Creature master) Combat.ForkStack.Share(world, master, cast, Spell, FeatId);
@@ -973,7 +980,9 @@ public sealed partial class CastSpellAction : GameAction
         if (!Fake && !IsItem && owner is Creature committed)
             committed.LastCommittedCastClass = _slot?.Kind == SlotKind.Ability ? NwRules.ClassInvalid : _slot?.Class ?? -1;
         // A subscriber can keep the slot (NWNX_ON_DECREMENT_SPELL_COUNT): only a slot really spent is given back later.
-        _slotSpent = owner is Creature c && _slot != null && !_polymorphFree && DecrementEvent(world, c);
+        _slotSpent = owner is Creature c && _slot != null && !_polymorphFree
+            && (Fake || IsItem || FeatId >= 0 || !Rules.ForkRods.PayFromRod(world, c, _slot.Kind, _slot.SpellLevel))   // request 397: a Rod of Absorption pays
+            && DecrementEvent(world, c);
         // Request 396: a power was paid for with points; nearby scripts (an aura that drains power points) hear of it.
         if (_slotSpent && !Fake && !IsItem && _slot!.Kind == SlotKind.Power && owner is Creature manifester)
             Nwnx.NwnxEvent.Begin(world, Rules.ForkPsionics.ManifestEvent, manifester)?.Add("SPELL_ID", Spell).Add("POINTS", _slot.Points)
@@ -982,6 +991,8 @@ public sealed partial class CastSpellAction : GameAction
             _stolen = Rules.ForkSpellthief.Take(world, thief, StolenId);
             if (_stolen != null) Rules.ForkSpellthief.AbilityUsed(world, thief, _stolen);
         }
+        // Request 471: a fork_spellaction row with Uses spends the feat's uses.
+        if (!Fake && !IsItem && FeatId < 0 && owner is Creature byRow) Rules.ForkSpellActions.Spend(world, byRow, Spell);
         if (!Fake && FeatId == NwRules.FeatTurnUndead && owner is Creature featUser)
             CreatureRules.AdjustFeatUses(world, featUser, FeatId, -1);
     }
@@ -1000,6 +1011,7 @@ public sealed partial class CastSpellAction : GameAction
                 "failure" or "deaf" => "Spell failed!",
                 "countered" => "Your spell was countered.",
                 "grappled" => "You cannot cast this spell while grappling.",
+                "grappledslow" => "你被擒抱住，无法施展施法时间超过一个标准动作的法术。",
                 "components" => "You lack the costly components (gold or experience) this spell needs.",
                 "focus" => "你身上没有这个法术需要的法器。",
                 "matitems" => "你背包里没有这个法术需要的材料物品（可以到奇珍集市买，或在集市改材料规则）。",

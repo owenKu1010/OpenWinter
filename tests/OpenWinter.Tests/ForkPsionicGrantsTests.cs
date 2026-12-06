@@ -44,6 +44,39 @@ public class ForkPsionicGrantsTests
     }
 
     [DataFact]
+    public void APactPaidTakesLevelsOffTheManifesterButLeavesOne()
+    {
+        // request 452: Dragon Magic's Forestlord pact costs "caster level or manifester level"
+        var (f, w, pc) = Setup("", psionLevel: 5); using var _ = f;
+        var pact = new MemorySource("pact");
+        pact.Set(ResKey.Of("fork_race_pact", ResType.TwoDA), Encoding.ASCII.GetBytes("2DA V2.0\r\n\r\n  Race VsRace VsAppearance VsSubtype Hours Attack Save Caster Manifester LoseFeats\r\n0 6 11 **** **** 24 1 1 1 2 ****\r\n"));
+        w.Resources.AddFirst(pact);
+        w.Resources.ClearCaches();
+        var dragon = w.Creatures.FromTemplate(new OpenWinter.Aurora.Formats.GffStruct());
+        dragon.Race = 11;
+        Assert.Equal(5, ForkPsionics.ManifesterLevel(w, pc, Psion));
+        OpenWinter.Game.Society.SocietyService.SetLastHostileActor(w, dragon, pc);
+        Assert.Equal(3, ForkPsionics.ManifesterLevel(w, pc, Psion));        // the Manifester column: 2 off
+    }
+
+    [DataFact]
+    public void AClassCanAskForAPowerTheCreatureHas()
+    {
+        // Request 472: cls_pres ReqType POWER, ReqParam1 a spells.2da row; learnt, given and lent powers all count.
+        var (f, w, pc) = Setup("", psionLevel: 5, grants: $"0 {Psion} 1 {MageArmor} 1\n"); using var _ = f;
+        var src = new MemorySource("power prereq");
+        void Table(string name, string text) => src.Set(ResKey.Of(name, ResType.TwoDA), Encoding.ASCII.GetBytes(text.Replace("|", "\r\n")));
+        Table("classes", "2DA V2.0||   Label Name PreReqTable|0 A 1 ****|1 B 1 ****|2 C 1 ****|3 D 1 ****|4 E 1 ****|5 F 1 ****|6 G 1 ****|7 H 1 ****|8 I 1 ****|9 J 1 ****|10 Test 1 zcp_pow|");
+        Table("zcp_pow", $"2DA V2.0||   LABEL ReqType ReqParam1 ReqParam2|0 Given POWER {MageArmor} ****|1 Not POWER {Haste} ****|");
+        w.Resources.AddFirst(src); w.Resources.ClearCaches();
+        var rows = OpenWinter.Game.Progression.ProgressionRules.Prerequisites(w, pc, 10).Where(p => p.Row >= 0 && p.Type == "POWER").ToList();
+        Assert.Equal(2, rows.Count);
+        Assert.True(rows[0].Met);                                    // the psigrant gives it
+        Assert.False(rows[1].Met);                                   // not known: in the list of what is missing
+        Assert.False(rows[0].Waived);
+    }
+
+    [DataFact]
     public void ACreatureTreatedAsAPsionManifestsWithoutTheClass()
     {
         var (f, w, pc) = Setup($"0 {MageArmor} nw_s0_magearm 0 **** **** **** ****\n1 {Haste} nw_s0_haste 0 **** **** **** ****\n"); using var _ = f;

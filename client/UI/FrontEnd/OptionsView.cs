@@ -129,6 +129,14 @@ public partial class OptionsView : VBoxContainer
         return b;
     }
 
+    /// <summary>For captures: the Gameplay page's AI Dungeon Master sub-page, with the planning model's rows open.</summary>
+    public void ShowAiDm()
+    {
+        Show(Page.Gameplay);
+        _work.AiDm.PlanEnabled = true;
+        SubPage(UiLanguage.T("AI Dungeon Master"), BuildAiDm);
+    }
+
     public void Show(Page page)
     {
         _page = page;
@@ -257,9 +265,24 @@ public partial class OptionsView : VBoxContainer
         return s;
     }
 
+    /// <summary>While set (the PnP sub-rules page), a row's hint is its hover tooltip instead of a line under the label.</summary>
+    bool _hintsAsTips;
+
+    /// <summary>A row whose tooltip wraps (Godot's own runs a long text out in one line).</summary>
+    sealed partial class TipRow : PanelContainer
+    {
+        public override GodotObject _MakeCustomTooltip(string forText)
+        {
+            var l = Ui.Text(forText, Ui.TextStyle.Caption, Palette.Text);
+            l.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            l.CustomMinimumSize = new Vector2(Math.Min(460, 40 + forText.Length * 7), 0);
+            return l;
+        }
+    }
+
     Control Row(string label, string? hint, Control control)
     {
-        var row = new PanelContainer();
+        var row = _hintsAsTips ? new TipRow() : new PanelContainer();
         var normal = Styles.Box(Colors.Transparent, Palette.RadiusSmall, null, 0, 12, 7);
         var hover = Styles.Box(new Color(1, 1, 1, 0.035f), Palette.RadiusSmall, null, 0, 12, 7);
         row.AddThemeStyleboxOverride("panel", normal);
@@ -271,7 +294,12 @@ public partial class OptionsView : VBoxContainer
         text.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         text.MouseFilter = MouseFilterEnum.Ignore;
         text.AddChild(Ui.Text(label, Ui.TextStyle.Body));
-        if (hint != null)
+        if (hint != null && _hintsAsTips)
+        {
+            row.TooltipText = hint;
+            row.MouseFilter = MouseFilterEnum.Stop;
+        }
+        else if (hint != null)
         {
             var hl = Ui.Text(hint, Ui.TextStyle.Caption, Palette.TextMuted);
             hl.AutowrapMode = TextServer.AutowrapMode.WordSmart;
@@ -533,8 +561,6 @@ public partial class OptionsView : VBoxContainer
             g.PnpArmorBonus, v => g.PnpArmorBonus = v);
         Toggle(UiLanguage.T("Item bonuses do not stack"), UiLanguage.T("3.5: ability, saving throw and skill bonuses on items only count the highest item for each score. For example a +6 Dexterity belt and +6 Dexterity bracers give +6, not +12; two +3 resistance cloaks give +3. Spells are unchanged. Off follows the original: they add up to the cap."),
             g.PnpItemNoStack, v => g.PnpItemNoStack = v);
-        Toggle(UiLanguage.T("PnP familiars (3.5)"), UiLanguage.T("On: familiar choice uses PRC's prc_familiar table (bat, cat, hawk, owl, rat, raven, snake, weasel), treated as 3.5 familiars. Off: NWN's classic hen_familiar (pixie, imp, fire or ice bat and so on)."),
-            g.PnpFamiliars, v => g.PnpFamiliars = v);
         Toggle(UiLanguage.T("Critical threat ranges do not stack"), UiLanguage.T("3.5: Keen Edge, impact weapons (the blunt Keen Edge) and Improved Critical all \"double the range\" and count once; a weapon master's Ki Critical (+2 range) is a bonus and still stacks with them. Off follows the original."),
             g.PnpCritNoStack, v => g.PnpCritNoStack = v);
         Toggle(UiLanguage.T("Neutral clerics convert to inflict spells"), UiLanguage.T("PnP rules: good clerics give up prepared spells for cures and evil ones for inflict spells; a neutral cleric does one or the other. On: inflict. Off: cures. Classic rules ignore it. In multiplayer the host's setting decides."),
@@ -546,6 +572,9 @@ public partial class OptionsView : VBoxContainer
         PnpRulesRow();
         Row(UiLanguage.T("Replaced systems"), UiLanguage.T("Where a new system replaces one of PRC8's, choose which of the two a new game plays."),
             Ui.Ghost(UiLanguage.T("Open settings…"), () => SubPage(UiLanguage.T("Replaced systems"), BuildSystems)));
+        Choice(UiLanguage.T("Forced racial Hit Dice"), UiLanguage.T("Monster Manual, Monsters as Races: a race with racial Hit Dice (drider, wemic and the like) has all of them from the start. On: such a character takes every racial Hit Die in its racial class before any other class, and on entering the game gets the experience to go up through them at once, choosing feats and skills. Off: as the race's own rules (a monster class a level at a time, or none). A new game takes it; a module may decide."),
+            new List<(int, string)> { (2, UiLanguage.T("With the tabletop rules")), (1, UiLanguage.T("Always")), (0, UiLanguage.T("Never")) },
+            g.RacialHitDice, v => g.RacialHitDice = v);
         var presets = Ui.HBox(Palette.Space3);
         presets.AddChild(Ui.Button("Copy these rules", CopyRules));
         presets.AddChild(Ui.Button("Paste rules", PasteRules));
@@ -554,7 +583,7 @@ public partial class OptionsView : VBoxContainer
 
     /// <summary>The way into the PnP sub-rules, both on the gameplay page and under the D&amp;D 3.5 rule set.</summary>
     void PnpRulesRow() =>
-        Row(UiLanguage.T("PnP sub-rules"), UiLanguage.T("Each part of the tabletop (PnP) rules can be left out by itself; that part is then played as in the classic game."),
+        Row(UiLanguage.T("PnP sub-rules"), UiLanguage.T("Each part of the tabletop (PnP) rules can be left out by itself; that part is then played as in the classic game. Under each heading are its finer rules (◆), which apply under either rule set."),
             Ui.Ghost(UiLanguage.T("Open settings…"), OpenPnpSubPage));
 
     void OpenPnpSubPage() => SubPage(UiLanguage.T("PnP sub-rules"), BuildPnpRules);
@@ -583,8 +612,8 @@ public partial class OptionsView : VBoxContainer
         (Game.PnpRule.ArmourSpeed, "Armour speed", "On: medium and heavy armour slow everyone but dwarves to two thirds. Off: armour doesn't slow."),
         (Game.PnpRule.DomainSlot, "Domain slot", "On: a cleric keeps one slot of each level for a domain spell. Off: domain spells take any of the level's slots."),
         (Game.PnpRule.Conversion, "Spontaneous conversion", "On: good clerics convert into cures, evil ones into inflict spells, druids into summons, from that level or higher. Off: clerics into both, from the same level only, and druids not at all."),
-        (Game.PnpRule.AdamantineFists, "Adamantine fists", "On: a 16th-level monk's fists count as adamantine against golems. Off: as +3 weapons."),
-        (Game.PnpRule.DamageReduction, "Damage reduction", "On: damage reduction is overcome by what the blow is (magic, epic, silver, cold iron, adamantine, alignment, damage type), and a spell's damage ignores it. Off: by the weapon's +N, as in the original."),
+        (Game.PnpRule.AdamantineFists, "Adamantine fists", "For when damage reduction goes by the weapon's +N (the damage reduction rule off): on, a 16th-level monk's fists count as adamantine against golems; off, as +3 weapons. With the damage reduction rule on, ki strike is the book's either way."),
+        (Game.PnpRule.DamageReduction, "Damage reduction", "On: damage reduction is overcome by what the blow is (magic, epic, silver, cold iron, adamantine, alignment, damage type), and a spell's damage ignores it; a monk's fists count as magic from 4th level, lawful from 10th and adamantine from 16th. Off: by the weapon's +N, as in the original."),
         (Game.PnpRule.Maneuvers, "Combat maneuvers", "On: sunder, trip, disarm, bull rush, overrun, charge, total defense, aid another and shield bash follow the tabletop rules, with what races, feats and monsters add to them. Off: the ones PRC8 has are its own, and the others are not there."),
         (Game.PnpRule.Familiars, "Familiars", "On: new familiars are the 3.5 ones (bat, cat, hawk, owl, rat, raven, snake, weasel) where the module has them. Off: the game's own (panther, imp, fire mephit and so on). A character's familiar stays what it is."),
         (Game.PnpRule.SpellRange, "Spell ranges", "On: close, medium and long spells reach as far as the caster's level says (25 feet + 5 per two levels, 100 + 10 per level, 400 + 40 per level). Off: as far as the game's table says, whatever the level."),
@@ -649,24 +678,222 @@ public partial class OptionsView : VBoxContainer
         ("Convenience", [Game.PnpRule.PartyCarry, Game.PnpRule.PartyLeadership, Game.PnpRule.KoboldRiteFast]),   // PartyXpFull joins when it has a number; not book rules: trade-offs the player may take
     ];
 
+    // The PnP sub-rules page (F8 2026-12-06, the user: too much to scroll once the finer rules joined it): one heading at a
+    // time chosen on the left, the finer rules folded under the parts, a search over every heading, and a filter for what
+    // was changed; what a rule does shows on hover.
+    string? _rulesHeading;
+    string _rulesSearch = "";
+    bool _rulesChangedOnly;
+    readonly HashSet<string> _finerOpen = new();
+
+    /// <summary>The page's headings: the sub-rules' own, then the finer rules' other groups that have something shown.</summary>
+    static List<string> RuleHeadings() =>
+        PnpGroups.Select(p => p.Title)
+            .Concat(Game.Rules.PrcSwitchCatalog.Groups.Where(x => PnpGroups.All(p => p.Title != x) && Game.Rules.PrcSwitchCatalog.All.Any(e => e.Shown && e.Group == x)))
+            .ToList();
+
+    /// <summary>For the --options-pnp capture: one heading, its finer rules open or a search, then shown.</summary>
+    public void ShowRulesFor(string heading, bool finerOpen, string search = "", bool changedOnly = false)
+    {
+        _rulesHeading = heading;
+        if (finerOpen) _finerOpen.Add(heading); else _finerOpen.Remove(heading);
+        _rulesSearch = search;
+        _rulesChangedOnly = changedOnly;
+        Rebuild();
+    }
+
     void BuildPnpRules()
     {
         var g = _work.Gameplay;
-        var note = Ui.Text(UiLanguage.T("These apply while the rules on the character selection screen are PnP; under the classic rules all of them are off. In multiplayer the host's settings decide."), Ui.TextStyle.Small);
+        var note = Ui.Text(UiLanguage.T("Parts of the tabletop rules apply while the rules on the character selection screen are PnP; under the classic rules they are off. Finer rules (◆) apply under either, starting at the book's value under the tabletop rules. Hover over a rule to read what it does. In multiplayer the host's settings decide."), Ui.TextStyle.Small);
         note.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _content.AddChild(note);
-        foreach (var (title, rules) in PnpGroups)
+
+        // search, the changed-only filter, and the reset
+        var tools = Ui.HBox(Palette.Space3);
+        var search = new LineEdit { Text = _rulesSearch, PlaceholderText = UiLanguage.T("Search the rules…"), ClearButtonEnabled = true, SizeFlagsHorizontal = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, 34) };
+        search.TextChanged += t =>
         {
-            Section(UiLanguage.T(title));
-            foreach (var rule in rules)
+            _rulesSearch = t;
+            Callable.From(() =>
             {
-                var pieces = PnpRules.Where(x => Game.World.PnpParent(x.Rule) == rule).ToList();
-                PnpToggle(rule, "", pieces.Count > 0);
-                // the single pieces mean nothing while the whole is off, so they are hidden then (their choices are kept)
-                if (!Game.World.PnpLeftOut(g.PnpOff, g.PnpOff2, rule))
-                    foreach (var piece in pieces) PnpToggle(piece.Rule, "　└ ", false);
-            }
+                Rebuild(true);
+                if (FindSearch(_content) is { } box) { box.GrabFocus(); box.CaretColumn = box.Text.Length; }
+            }).CallDeferred();
+        };
+        tools.AddChild(search);
+        var changed = new CheckButton { Text = UiLanguage.T("Only what I changed"), ButtonPressed = _rulesChangedOnly, FocusMode = FocusModeEnum.All };
+        changed.Toggled += on => { _rulesChangedOnly = on; Callable.From(() => Rebuild(false)).CallDeferred(); };
+        tools.AddChild(changed);
+        tools.AddChild(Ui.Button(UiLanguage.T("Finer rules to their defaults"), () => { g.PrcSwitches = ""; Changed(rebuild: true); }));
+        _content.AddChild(tools);
+
+        var headings = RuleHeadings();
+        if (_rulesHeading == null || !headings.Contains(_rulesHeading)) _rulesHeading = headings[0];
+        bool filtering = _rulesSearch.Trim().Length > 0 || _rulesChangedOnly;
+        var chosen = g.PrcSwitchChoices();
+
+        // two columns: the headings, and what is under the one chosen (or everything the filter finds)
+        var body = Ui.HBox(Palette.Space4);
+        body.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _content.AddChild(body);
+        var list = Ui.VBox(2);
+        list.CustomMinimumSize = new Vector2(190, 0);
+        body.AddChild(list);
+        var group = new ButtonGroup();
+        foreach (var h in headings)
+        {
+            int n = Count(h, chosen, filtering);
+            var b = new Button
+            {
+                Text = UiLanguage.T(h) + (filtering ? $"  ({n})" : ""), ToggleMode = true, ButtonGroup = group, ButtonPressed = !filtering && h == _rulesHeading,
+                Alignment = HorizontalAlignment.Left, ThemeTypeVariation = "GhostButton", FocusMode = FocusModeEnum.All, Disabled = filtering && n == 0,
+            };
+            string heading = h;
+            b.Pressed += () => { _rulesHeading = heading; _rulesSearch = ""; _rulesChangedOnly = false; Callable.From(() => Rebuild(false)).CallDeferred(); };
+            list.AddChild(b);
         }
+        body.AddChild(new VSeparator());
+        var right = Ui.VBox(Palette.Space2);
+        right.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        body.AddChild(right);
+
+        var page = _content;
+        _content = right;
+        _hintsAsTips = true;
+        try
+        {
+            int shown = 0;
+            foreach (var h in filtering ? headings : new List<string> { _rulesHeading })
+                shown += Heading(h, chosen, filtering);
+            if (shown == 0) _content.AddChild(Ui.Text(UiLanguage.T("Nothing matches."), Ui.TextStyle.Small, Palette.TextMuted));
+        }
+        finally
+        {
+            _content = page;
+            _hintsAsTips = false;
+        }
+    }
+
+    static LineEdit? FindSearch(Node n)
+    {
+        foreach (var child in n.GetChildren())
+            if (child is LineEdit l) return l;
+            else if (FindSearch(child) is { } found) return found;
+        return null;
+    }
+
+    bool Matches(string name, string text, string code = "")
+    {
+        string q = _rulesSearch.Trim();
+        return q.Length == 0 || name.Contains(q, StringComparison.OrdinalIgnoreCase) || text.Contains(q, StringComparison.OrdinalIgnoreCase)
+            || code.Contains(q, StringComparison.OrdinalIgnoreCase);
+    }
+
+    IEnumerable<Game.PnpRule> PartsOf(string heading) =>
+        PnpGroups.FirstOrDefault(p => p.Title == heading).Rules is { } rules
+            ? rules.SelectMany(r => PnpRules.Where(x => Game.World.PnpParent(x.Rule) == r).Select(x => x.Rule).Prepend(r))
+            : [];
+
+    bool PartShown(Game.PnpRule rule)
+    {
+        var g = _work.Gameplay;
+        var (_, name, text) = PnpRules.First(x => x.Rule == rule);
+        return Matches(UiLanguage.T(name), UiLanguage.T(text)) && (!_rulesChangedOnly || Game.World.PnpLeftOut(g.PnpOff, g.PnpOff2, rule));
+    }
+
+    bool FinerShown(Game.Rules.PrcSwitchInfo e, Dictionary<string, int> chosen) =>
+        Matches(UiLanguage.T(e.Title), UiLanguage.T(e.Text), e.Name) && (!_rulesChangedOnly || chosen.ContainsKey(e.Name));
+
+    static IEnumerable<Game.Rules.PrcSwitchInfo> FinerOf(string heading) =>
+        Game.Rules.PrcSwitchCatalog.All.Where(e => e.Shown && e.Group == heading);
+
+    int Count(string heading, Dictionary<string, int> chosen, bool filtering) =>
+        filtering ? PartsOf(heading).Count(PartShown) + FinerOf(heading).Count(e => FinerShown(e, chosen)) : 0;
+
+    /// <summary>Lays out one heading; returns how many rules it showed.</summary>
+    int Heading(string heading, Dictionary<string, int> chosen, bool filtering)
+    {
+        var g = _work.Gameplay;
+        var rules = PnpGroups.FirstOrDefault(p => p.Title == heading).Rules ?? [];
+        var finer = FinerOf(heading).Where(e => !filtering || FinerShown(e, chosen)).ToList();
+        int shown = 0;
+        if (filtering)
+        {
+            var parts = PartsOf(heading).Where(PartShown).ToList();
+            if (parts.Count + finer.Count == 0) return 0;
+            Section(UiLanguage.T(heading));
+            foreach (var rule in parts) PnpToggle(rule, Game.World.PnpParent(rule) is { } parent && parent != rule ? "　└ " : "", false);
+            foreach (var e in finer) FinerRule(e, chosen);
+            return parts.Count + finer.Count;
+        }
+        Section(UiLanguage.T(heading));
+        foreach (var rule in rules)
+        {
+            var pieces = PnpRules.Where(x => Game.World.PnpParent(x.Rule) == rule).ToList();
+            PnpToggle(rule, "", pieces.Count > 0);
+            shown++;
+            // the single pieces mean nothing while the whole is off, so they are hidden then (their choices are kept)
+            if (!Game.World.PnpLeftOut(g.PnpOff, g.PnpOff2, rule))
+                foreach (var piece in pieces) { PnpToggle(piece.Rule, "　└ ", false); shown++; }
+        }
+        if (finer.Count == 0) return shown;
+        // under the parts the finer rules fold; a heading of finer rules alone shows them
+        bool open = rules.Length == 0 || _finerOpen.Contains(heading);
+        if (rules.Length > 0)
+        {
+            int changedHere = finer.Count(e => chosen.ContainsKey(e.Name));
+            string label = string.Format(UiLanguage.T(open ? "◆ Finer rules ({0}) ▾" : "◆ Finer rules ({0}) ▸"), finer.Count)
+                + (changedHere > 0 ? "  " + string.Format(UiLanguage.T("{0} changed"), changedHere) : "");
+            var fold = Ui.Ghost(label, () =>
+            {
+                if (!_finerOpen.Remove(heading)) _finerOpen.Add(heading);
+                Callable.From(() => Rebuild(true)).CallDeferred();
+            });
+            fold.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
+            _content.AddChild(fold);
+        }
+        if (open)
+            foreach (var e in finer) { FinerRule(e, chosen); shown++; }
+        return shown;
+    }
+
+    /// <summary>
+    /// A finer rule: a module switch the scripts read (Game.Rules.PrcSwitchCatalog). A value is the host's: written to the
+    /// module each time one loads, unless the module sets the switch itself.
+    /// </summary>
+    void FinerRule(Game.Rules.PrcSwitchInfo e, Dictionary<string, int> chosen)
+    {
+        var g = _work.Gameplay;
+        bool tabletop = !g.ClassicRules;
+        string name = e.Name;
+        int now = chosen.TryGetValue(name, out int v) ? v : e.Start(tabletop);
+        string label = "◆ " + UiLanguage.T(e.Title) + (chosen.ContainsKey(name) ? " •" : "");
+        string text = UiLanguage.T(e.Text);
+        if (e.Book is { } book)
+            text += " " + string.Format(UiLanguage.T("By the book: {0}."), e.IsToggle ? UiLanguage.T(book != 0 ? "On" : "Off") : FinerValue(e, book));
+        if (e.IsToggle) Toggle(label, text, now != 0, on => g.ChoosePrcSwitch(name, on ? 1 : 0));
+        else if (e.Values is { } values)
+            Choice(label, text, values.Select(x => (x.Value, UiLanguage.T(x.Name))).ToList(), now, x => g.ChoosePrcSwitch(name, x));
+        else
+        {
+            float step = e.Unit is "x100" or "%" && e.Max - e.Min >= 100 ? 5 : e.Unit == "x1000" ? 50 : Math.Max(1, (e.Max - e.Min) / 100);
+            Slider(label, text, now, e.Min, e.Max, step, x => FinerValue(e, (int)x), x => g.ChoosePrcSwitch(name, (int)x));
+        }
+    }
+
+    /// <summary>A finer rule's number as it reads: its own words for 0 and the marked values, then the unit.</summary>
+    static string FinerValue(Game.Rules.PrcSwitchInfo e, int value)
+    {
+        if (value != 0 || e.ZeroIs == "")
+            if (e.Marks?.Any(m => m.Value == value) != true)
+                switch (e.Unit)
+                {
+                    case "s": return string.Format(UiLanguage.T("{0} seconds"), value);
+                    case "min": return string.Format(UiLanguage.T("{0} minutes"), value);
+                    case "h": return string.Format(UiLanguage.T("{0} hours"), value);
+                }
+        return UiLanguage.T(e.Show(value));
     }
 
     void PnpToggle(Game.PnpRule rule, string indent, bool whole)
@@ -705,7 +932,7 @@ public partial class OptionsView : VBoxContainer
             ["format"] = RulesFormat, ["version"] = 1,
             ["chargen"] = g.PnpCharGenRule, ["turnRules"] = _work.Interface.TurnRules, ["looseRecovery"] = _work.Interface.LooseManeuverRecovery,
             ["armorBonus"] = g.PnpArmorBonus, ["critNoStack"] = g.PnpCritNoStack, ["neutralCleric"] = g.NeutralClericsInflict, ["pnpOff"] = g.PnpOff, ["pnpOff2"] = g.PnpOff2, ["systems"] = g.Systems,
-            ["expertise"] = g.PnpExpertise, ["powerAttack"] = g.PnpPowerAttack,
+            ["expertise"] = g.PnpExpertise, ["powerAttack"] = g.PnpPowerAttack, ["prcSwitches"] = g.PrcSwitches, ["racialHitDice"] = g.RacialHitDice,
         }));
         _status.Text = "The rules are on the clipboard.";
     }
@@ -741,6 +968,9 @@ public partial class OptionsView : VBoxContainer
             }
             g.PnpExpertise = Is("expertise", g.PnpExpertise);
             g.PnpPowerAttack = Is("powerAttack", g.PnpPowerAttack);
+            if (r.TryGetProperty("prcSwitches", out var prc) && prc.ValueKind == System.Text.Json.JsonValueKind.String)
+                g.PrcSwitches = Game.Rules.PrcSwitchCatalog.Format(Game.Rules.PrcSwitchCatalog.Parse(prc.GetString()));
+            g.RacialHitDice = Of("racialHitDice", g.RacialHitDice, 2);
             Changed(rebuild: true);
             _status.Text = "The rules were taken from the clipboard.";
         }
@@ -929,6 +1159,87 @@ public partial class OptionsView : VBoxContainer
     const string DifficultyNote = "Single player. Easy: enemies' weapons hit you for less, yours hit harder, no critical hits on you. "
         + "Normal: no critical hits on you. Hardcore: full rules; your area spells can hurt your companions. Very Difficult: enemies' weapons hit harder.";
 
+    /// <summary>A text field in a settings row; <paramref name="secret"/> hides what is typed (a key).</summary>
+    Control TextRow(string label, string? hint, string value, Action<string> set, bool secret = false, string placeholder = "")
+    {
+        var edit = new LineEdit { Text = value, Secret = secret, PlaceholderText = placeholder, FocusMode = FocusModeEnum.All, SelectAllOnFocus = true };
+        edit.TextChanged += t => { set(t.Trim()); Changed(); };
+        return Row(label, hint, edit);
+    }
+
+    /// <summary>The host's AI Dungeon Master (Gameplay → AI Dungeon Master). Takes effect with the next game started from the menu.</summary>
+    static List<(int, string)> AiDmProviders() =>
+    [
+        (AiDmOptions.Claude, UiLanguage.T("Claude (cloud)")), (AiDmOptions.DeepSeek, UiLanguage.T("DeepSeek (cloud)")),
+        (AiDmOptions.CommandCode, UiLanguage.T("Command Code (cloud)")), (AiDmOptions.Other, UiLanguage.T("Local model or other")),
+    ];
+
+    static string AiDmModelHint(int provider) => provider switch
+    {
+        AiDmOptions.Claude => UiLanguage.T("The Claude model id. A larger model narrates better and costs more; a smaller one is faster and cheaper."),
+        AiDmOptions.DeepSeek => UiLanguage.T("The DeepSeek model id: deepseek-flash is fast and cheap, deepseek-v4-pro is larger."),
+        AiDmOptions.CommandCode => UiLanguage.T("A model id from Command Code's model list, such as deepseek/deepseek-v4-flash. Only models served on the chat completions route work here; its Claude models do not."),
+        _ => UiLanguage.T("The model's name on your server, for example the name shown by 'ollama list'."),
+    };
+
+    static string AiDmKeyHint(int provider) => provider switch
+    {
+        AiDmOptions.Claude => UiLanguage.T("Your Anthropic API key. It is saved in this computer's settings file as plain text and sent only to Anthropic. What players say and their character names are sent with each call."),
+        AiDmOptions.DeepSeek => UiLanguage.T("Your DeepSeek API key. It is saved in this computer's settings file as plain text and sent only to DeepSeek. What players say and their character names are sent with each call."),
+        AiDmOptions.CommandCode => UiLanguage.T("Your Command Code API key, made on its API keys page. On the Go plan the API is paid from credits, not from the plan's allowance. It is saved in this computer's settings file as plain text and sent only to Command Code. What players say and their character names are sent with each call."),
+        _ => UiLanguage.T("Only if your server asks for one; a local model usually needs none. Saved in this computer's settings file as plain text."),
+    };
+
+    void BuildAiDm()
+    {
+        var a = _work.AiDm;
+        Toggle(UiLanguage.T("AI Dungeon Master"),
+            UiLanguage.T("On: in single player games you start, an AI Dungeon Master describes each new area, answers what you say on the DM channel, and speaks for nearby characters that have no dialogue of their own. Takes effect with the next game you start."),
+            a.Enabled, v => a.Enabled = v);
+        Section(UiLanguage.T("Model"));
+        Choice(UiLanguage.T("Where the model runs"),
+            UiLanguage.T("Claude, DeepSeek and Command Code are clouds: each needs its own API key or subscription and is billed by its provider. Local or other: any server that speaks the OpenAI chat format, such as Ollama or LM Studio on this computer (free, nothing leaves it), or another cloud."),
+            AiDmProviders(), a.Provider, v =>
+            {
+                // The model name belongs to the provider it was written for, and so does the key.
+                if (v != a.Provider) { a.Model = AiDmOptions.DefaultModel(v, planning: false); a.ApiKey = ""; }
+                a.Provider = v;
+            }, rebuild: true);
+        TextRow(UiLanguage.T("Model name"), AiDmModelHint(a.Provider), a.Model, v => a.Model = v);
+        if (a.Provider == 1)
+            TextRow(UiLanguage.T("Server address"), UiLanguage.T("The server's base address ending in /v1. Ollama's default is http://localhost:11434/v1."), a.Endpoint, v => a.Endpoint = v);
+        TextRow(UiLanguage.T("API key"),
+            AiDmKeyHint(a.Provider), a.ApiKey, v => a.ApiKey = v, secret: true, placeholder: a.Provider == 0 ? "sk-ant-…" : a.Provider >= 2 ? "sk-…" : "");
+        Section(UiLanguage.T("Planning model"));
+        Toggle(UiLanguage.T("Use a second model for planning"),
+            UiLanguage.T("A few calls plan the campaign: the recap of what happened, background clocks, the opening. They are rare and gain the most from a larger model. Off: the model above does those too."),
+            a.PlanEnabled, v => { a.PlanEnabled = v; Changed(rebuild: true); });
+        if (a.PlanEnabled)
+        {
+            Choice(UiLanguage.T("Where the planning model runs"), UiLanguage.T("May differ from the everyday model: for example a local model for everyday play and Claude for planning."),
+                AiDmProviders(), a.PlanProvider, v =>
+                {
+                    if (v != a.PlanProvider) { a.PlanModel = AiDmOptions.DefaultModel(v, planning: true); a.PlanApiKey = ""; }
+                    a.PlanProvider = v;
+                }, rebuild: true);
+            TextRow(UiLanguage.T("Planning model name"), UiLanguage.T("The model id or the name on your server, as for the model above."), a.PlanModel, v => a.PlanModel = v);
+            if (a.PlanProvider == 1)
+                TextRow(UiLanguage.T("Planning server address"), UiLanguage.T("The server's base address ending in /v1. Ollama's default is http://localhost:11434/v1."), a.PlanEndpoint, v => a.PlanEndpoint = v);
+            TextRow(UiLanguage.T("Planning API key"), UiLanguage.T("Leave empty to use the key above when both models run in the same place. Saved in this computer's settings file as plain text."),
+                a.PlanApiKey, v => a.PlanApiKey = v, secret: true, placeholder: a.PlanProvider == 0 ? "sk-ant-…" : a.PlanProvider >= 2 ? "sk-…" : "");
+        }
+        Section(UiLanguage.T("What it may do"));
+        _content.AddChild(Ui.Text(UiLanguage.T("Narration and answering on the DM channel are always part of it. The engine checks every action against these switches; nothing a player types can widen them."), Ui.TextStyle.Small));
+        Toggle(UiLanguage.T("Speak for characters"), UiLanguage.T("Characters without a dialogue of their own may answer when you talk near them. Characters with scripted dialogue always keep it."), a.Npcs, v => a.Npcs = v);
+        Toggle(UiLanguage.T("Encounters and environment"), UiLanguage.T("May bring in creatures within the encounter budget of the 3.5 rules for your party."), a.Encounters, v => a.Encounters = v);
+        Toggle(UiLanguage.T("Quests and rewards"), UiLanguage.T("May write journal quests and give experience and gold within caps set by your level."), a.Rewards, v => a.Rewards = v);
+        Section(UiLanguage.T("Limits"));
+        Slider(UiLanguage.T("Calls per minute"), UiLanguage.T("The most times a minute the model is called."), a.CallsPerMinute, 1, 20, 1, v => $"{v:0}", v => a.CallsPerMinute = (int)v);
+        Slider(UiLanguage.T("Daily token budget"), UiLanguage.T("When this many tokens have been used in a day the AI Dungeon Master stops until tomorrow. 0 means no cap."), a.DailyKiloTokens, 0, 5000, 50,
+            v => v <= 0 ? UiLanguage.T("No cap") : UiLanguage.F("{0}k tokens", (int)v), v => a.DailyKiloTokens = (int)v);
+        _content.AddChild(Ui.Text(UiLanguage.T("Each call is logged (reason, tokens, actions) in the logs folder of your game data as aidm-date.jsonl. The key is never written there."), Ui.TextStyle.Small));
+    }
+
     void BuildGameplay()
     {
         var g = _work.Gameplay;
@@ -945,6 +1256,8 @@ public partial class OptionsView : VBoxContainer
                 Ui.Ghost(UiLanguage.T("Open settings…"), () => SubPage(UiLanguage.T("Convenience"), BuildConvenience)));
         Row(UiLanguage.T("Clean up old engine data"), UiLanguage.T("Old saves (from the PRC engine) made every archivist spell a feat, so the feat list is huge. This removes the ones already moved to the native system. Maneuver feats always move to the spellbook."),
             Ui.Ghost(UiLanguage.T("Open settings…"), () => SubPage(UiLanguage.T("Clean up old engine data"), BuildLegacyCleanup)));
+        Row(UiLanguage.T("AI Dungeon Master"), UiLanguage.T("A language model narrates, voices characters without their own dialogue and answers on the DM channel in games you host. Off by default; needs a key or a local model"),
+            Ui.Ghost(UiLanguage.T("Open settings…"), () => SubPage(UiLanguage.T("AI Dungeon Master"), BuildAiDm)));
         Section("Added content");
         Toggle("Steam Workshop", "Reads the Workshop items you subscribe to: their override folders, and their haks for modules that need them. Takes effect with the next module.", g.Workshop, v => g.Workshop = v);
         Toggle("Patch haks (userpatch.ini)", "Loads the haks listed in your Neverwinter Nights folder's userpatch.ini over every module's own. Takes effect with the next module.", g.PatchHaks, v => g.PatchHaks = v);

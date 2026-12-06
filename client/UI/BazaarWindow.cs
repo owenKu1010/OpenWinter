@@ -32,7 +32,16 @@ public partial class BazaarWindow : Control
         ("MISC", "bag", "Sundries", "Everything else"),
     ];
 
-    public sealed record Ware(ItemEntry Item, string ResRef, string Shelf, string Source);
+    public sealed record Ware(ItemEntry Item, string ResRef, string Shelf, string Source)
+    {
+        /// <summary>Where the spell of a scroll comes from (request 501): "ow" our new spells, "nwn" the original game's, "prc8" PRC8's; "" unknown.</summary>
+        public string Origin { get; init; } = "";
+    }
+
+    /// <summary>The scroll shelf split by where its spells come from (the user, 12-06 "卷軸商店分類新增加的法術跟原有的法術 prc8的法術").</summary>
+    static readonly (string Code, string Name)[] Origins = [("", "All spells"), ("ow", "New spells"), ("nwn", "Original spells"), ("prc8", "Old version spells")];
+    string _origin = "";
+    HFlowContainer _originBar = null!;
 
     /// <summary>The server marks PRC8's own shops' goods "PRC" (ForkBazaar.Prc); players never see "PRC" (the user, 12-05), so it reads 旧版.</summary>
     static string SourceText(string source) =>
@@ -51,7 +60,11 @@ public partial class BazaarWindow : Control
     /// "prc" PRC8's old components; empty when the server doesn't say. Who may switch it: the player alone, or the host / DM.</summary>
     string _matmode = "";
     bool _canSetMatmode;
-    HBoxContainer _matBar = null!;
+    VBoxContainer _matBar = null!;
+    /// <summary>The shelf switches the player may tick (request 482, ApiLevel 129): store-open's switches, e.g. OW_BAZAAR_TECH.</summary>
+    public sealed record Switch(string Name, string Label, bool On, bool CanSet);
+    readonly List<Switch> _switches = new();
+    HFlowContainer _switchBar = null!;
     public string Matmode => _matmode;
 
     PanelContainer _panel = null!;
@@ -109,13 +122,21 @@ public partial class BazaarWindow : Control
                 _gold = d.TryGetProperty("playerGold", out var g) && g.TryGetInt32(out int pg) ? pg : 0;
                 _matmode = d.TryGetProperty("matmode", out var mm) ? mm.GetString() ?? "" : "";
                 _canSetMatmode = d.TryGetProperty("canSetMatmode", out var cm) && cm.ValueKind == JsonValueKind.True;
+                _switches.Clear();
+                if (d.TryGetProperty("switches", out var sws) && sws.ValueKind == JsonValueKind.Array)
+                    foreach (var sw in sws.EnumerateArray())
+                        _switches.Add(new Switch(sw.TryGetProperty("name", out var sn) ? sn.GetString() ?? "" : "",
+                            sw.TryGetProperty("label", out var sl) ? sl.GetString() ?? "" : "",
+                            sw.TryGetProperty("on", out var so) && so.ValueKind == JsonValueKind.True,
+                            sw.TryGetProperty("canSet", out var sc) && sc.ValueKind == JsonValueKind.True));
                 _wares.Clear();
                 if (d.TryGetProperty("items", out var items))
                     foreach (var e in items.EnumerateArray())
                         _wares.Add(new Ware(ItemEntry.From(e),
                             e.TryGetProperty("resref", out var r) ? r.GetString() ?? "" : "",
                             e.TryGetProperty("shelf", out var s) ? (s.GetString() ?? "MISC").ToUpperInvariant() : "MISC",
-                            SourceText(e.TryGetProperty("source", out var src) ? src.GetString() ?? "" : "")));
+                            SourceText(e.TryGetProperty("source", out var src) ? src.GetString() ?? "" : ""))
+                        { Origin = e.TryGetProperty("spellOrigin", out var so2) ? (so2.GetString() ?? "").ToLowerInvariant() : "" });
                 _serverClosed = false;
                 if (!Visible)
                 {
@@ -161,6 +182,10 @@ public partial class BazaarWindow : Control
         head.AddChild(close);
         root.AddChild(head);
         root.AddChild(new CraftArt.Stitching { CustomMinimumSize = new Vector2(0, 4) });
+        // Shelf switches (request 482): wares the player chooses to have on sale.
+        _switchBar = new HFlowContainer { Name = "BazaarSwitches", Visible = false };
+        _switchBar.AddThemeConstantOverride("h_separation", Palette.Space4);
+        root.AddChild(_switchBar);
 
         var cols = Ui.HBox(Palette.Space4);
         cols.SizeFlagsVertical = SizeFlags.ExpandFill;
@@ -190,9 +215,12 @@ public partial class BazaarWindow : Control
         search.TextChanged += t => { _search = t.Trim(); FillShelves(); FillWares(); };
         bar.AddChild(search);
         mid.AddChild(bar);
-        _matBar = Ui.HBox(Palette.Space2);
+        _matBar = Ui.VBox(Palette.Space1);
         _matBar.Name = "MatmodeBar";
         mid.AddChild(_matBar);
+        _originBar = new HFlowContainer { Name = "ScrollOrigins", Visible = false };
+        _originBar.AddThemeConstantOverride("h_separation", Palette.Space2);
+        mid.AddChild(_originBar);
         var shelfBack = new PanelContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
         shelfBack.AddThemeStyleboxOverride("panel", CraftArt.Pocket(8));
         mid.AddChild(shelfBack);
@@ -223,9 +251,24 @@ public partial class BazaarWindow : Control
         right.AddChild(_slip);
     }
 
+    void FillSwitches()
+    {
+        foreach (var c in _switchBar.GetChildren()) { _switchBar.RemoveChild(c); c.QueueFree(); }
+        _switchBar.Visible = _switches.Count > 0;
+        foreach (var s in _switches)
+        {
+            var box = new CheckBox { Name = $"BazaarSwitch_{s.Name}", Text = s.Label.Length > 0 ? s.Label : s.Name, ButtonPressed = s.On, Disabled = !s.CanSet, FocusMode = FocusModeEnum.None };
+            box.TooltipText = UiLanguage.T(s.CanSet ? "Ticked: these wares are on sale." : "Only the host or a DM can change this.");
+            string name = s.Name;
+            box.Toggled += on => Session.Request("bazaar-switch", new { name, on });
+            _switchBar.AddChild(box);
+        }
+    }
+
     void Refresh()
     {
         _purse.Text = ItemUi.Gp(_gold);
+        FillSwitches();
         FillShelves();
         FillWares();
         WriteBill();
@@ -245,7 +288,10 @@ public partial class BazaarWindow : Control
         bool show = _shelf == "COMPONENT" && _search.Length == 0 && _matmode.Length > 0 && RulesInfo.Current is not { Classic: true };
         _matBar.Visible = show;
         if (!show) return;
-        _matBar.AddChild(Ui.Text(UiLanguage.T("Components:"), Ui.TextStyle.Caption, Palette.TextSecondary, 13));
+        // Two lines (444 follow-up): the switch and the reminder button on top, the rule's words below at full width.
+        var top = Ui.HBox(Palette.Space2);
+        _matBar.AddChild(top);
+        top.AddChild(Ui.Text(UiLanguage.T("Components:"), Ui.TextStyle.Caption, Palette.TextSecondary, 13));
         foreach (var (mode, name, line) in Matmodes)
         {
             bool on = mode == _matmode;
@@ -261,20 +307,20 @@ public partial class BazaarWindow : Control
                 if (!_canSetMatmode || chosen == _matmode) { FillMatmode(); return; }
                 Session.Request("bazaar-matmode", new { mode = chosen });
             };
-            _matBar.AddChild(b);
+            top.AddChild(b);
         }
         string now = Matmodes.FirstOrDefault(m => m.Mode == _matmode).Line ?? "";
         var said = Ui.Text(UiLanguage.T(now)
             + (_canSetMatmode ? "" : " " + UiLanguage.T("Only the host or a DM can change it.")), Ui.TextStyle.Small, Palette.TextSecondary, 12);
         said.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         said.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        said.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-        _matBar.AddChild(said);
+        top.AddChild(Ui.Spacer());
         // Request 444: whoever ticked "Don't remind me again" on the missing-components card turns it back on here.
         var remind = Ui.Ghost("Remind me again", () => Session.Request("component-remind", new { off = false }));
         remind.Name = "ComponentRemindOn";
         remind.TooltipText = UiLanguage.T("Show the missing-components card again when a spell is held back for want of its components.");
-        _matBar.AddChild(remind);
+        top.AddChild(remind);
+        _matBar.AddChild(said);
     }
 
     void FillShelves()
@@ -300,11 +346,33 @@ public partial class BazaarWindow : Control
     IEnumerable<Ware> Shown() => _search.Length > 0
         ? _wares.Where(w => ItemText.Clean(w.Item.Name).Contains(_search, StringComparison.OrdinalIgnoreCase)
             || w.Source.Contains(_search, StringComparison.OrdinalIgnoreCase))
-        : _wares.Where(w => w.Shelf == _shelf);
+        : _wares.Where(w => w.Shelf == _shelf && (_shelf != "SCROLL" || _origin.Length == 0 || w.Origin == _origin));
+
+    /// <summary>On the scroll shelf, the chips that split it by the spells' origin (only when the server says where they come from).</summary>
+    void FillOrigins()
+    {
+        foreach (var c in _originBar.GetChildren()) { _originBar.RemoveChild(c); c.QueueFree(); }
+        var scrolls = _wares.Where(w => w.Shelf == "SCROLL").ToList();
+        bool show = _shelf == "SCROLL" && _search.Length == 0 && scrolls.Any(w => w.Origin.Length > 0);
+        _originBar.Visible = show;
+        if (!show) { _origin = ""; return; }
+        foreach (var (code, name) in Origins)
+        {
+            int n = code.Length == 0 ? scrolls.Count : scrolls.Count(w => w.Origin == code);
+            if (code.Length > 0 && n == 0) continue;
+            string chosen = code;
+            var chip = Ui.Button($"{UiLanguage.T(name)}  {n}", () => { _origin = chosen; FillWares(); });
+            chip.Name = "Origin" + (code.Length > 0 ? code : "all");
+            chip.ToggleMode = true;
+            chip.ButtonPressed = _origin == code;
+            _originBar.AddChild(chip);
+        }
+    }
 
     void FillWares()
     {
         FillMatmode();
+        FillOrigins();
         foreach (var c in _grid.GetChildren()) { _grid.RemoveChild(c); c.QueueFree(); }
         var shelf = Shelves.FirstOrDefault(s => s.Code == _shelf);
         _shelfTitle.Text = _search.Length > 0 ? UiLanguage.F("Found on every shelf: \"{0}\"", _search) : UiLanguage.T(shelf.Name ?? "Sundries");

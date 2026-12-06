@@ -113,6 +113,7 @@ public static class SpellTable
     {
         string letter = Get(w, spell, "School");
         if (spell < 0 || w.Module.Locals.Ints.GetValueOrDefault(Skills.SkillSystem.ClassicRulesVariable) != 0) return letter;
+        if (caster != null && ChosenSchool(caster, spell) is { } chosen) return chosen;
         var t = w.Resources.TwoDA(SchoolTable);
         for (int r = 0; r < t.RowCount; r++)
         {
@@ -122,6 +123,35 @@ public static class SpellTable
             return to;
         }
         return letter;
+    }
+
+    /// <summary>The creature string that keeps the spells a character chose to count as a school (request 456, 11): "spell:letter;spell:letter".</summary>
+    public const string ChosenSchoolLocal = "OW_SPELLSCHOOL";
+
+    /// <summary>The school letter the character made of this spell, or null.</summary>
+    public static string? ChosenSchool(GameObject who, int spell)
+    {
+        if (!who.Locals.Strings.TryGetValue(ChosenSchoolLocal, out var text) || text.Length == 0) return null;
+        foreach (var part in text.Split(';', StringSplitOptions.RemoveEmptyEntries))
+            if (part.Split(':') is [var s, var l] && int.TryParse(s, out int n) && n == spell && l.Length > 0) return l;
+        return null;
+    }
+
+    /// <summary>Makes the spell count as the school for the character for good (replacing an earlier choice for it).</summary>
+    public static void SetSchool(GameObject who, int spell, string letter)
+    {
+        var kept = who.Locals.Strings.GetValueOrDefault(ChosenSchoolLocal, "").Split(';', StringSplitOptions.RemoveEmptyEntries).Where(p => !p.StartsWith(spell + ":")).ToList();
+        kept.Add(spell + ":" + letter);
+        who.Locals.Strings[ChosenSchoolLocal] = string.Join(";", kept);
+        who.Locals.Touch(ChosenSchoolLocal);
+    }
+
+    /// <summary>Takes back what <see cref="SetSchool"/> chose for the spell: it counts as its own school again.</summary>
+    public static void ClearSchool(GameObject who, int spell)
+    {
+        var kept = who.Locals.Strings.GetValueOrDefault(ChosenSchoolLocal, "").Split(';', StringSplitOptions.RemoveEmptyEntries).Where(p => !p.StartsWith(spell + ":")).ToList();
+        if (kept.Count > 0) who.Locals.Strings[ChosenSchoolLocal] = string.Join(";", kept); else who.Locals.Strings.Remove(ChosenSchoolLocal);
+        who.Locals.Touch(ChosenSchoolLocal);
     }
 
     /// <summary>SPELL_SCHOOL_* of a spell as this caster casts it (<see cref="SchoolLetter"/>).</summary>

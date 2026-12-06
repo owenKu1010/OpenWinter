@@ -42,6 +42,8 @@ public sealed class ExtraSpellPick
     public int LearnInto;
     public int Count;
     public int MaxLevel;
+    /// <summary>fork_spellpick AsSchool: the school letter what is chosen counts as for this character (request 456, 11); empty for none.</summary>
+    public string AsSchool = "";
     /// <summary>Learnable spells by the level they are learnt at.</summary>
     public readonly Dictionary<int, List<int>> Choices = new();
 }
@@ -70,6 +72,8 @@ public sealed class LevelPlan
     /// <summary>When a companion is picked: the master's companion level after this level, nothing taken off (request 280).</summary>
     public int CompanionLevel;
     public int HitDie;
+    /// <summary>Request 198: the hit points the level is expected to give (<see cref="LevelApplier.ExpectedHitPoints"/>); <see cref="After"/> has them added to its base hit points.</summary>
+    public int HitPointsExpected;
     public bool AbilityIncrease;
     public int SkillPointsCarried, SkillPointsGained, SkillPointsSpent;
     public int SkillPointsAvailable => SkillPointsCarried + SkillPointsGained;
@@ -130,6 +134,11 @@ public sealed class LevelPlan
     public int CompanionRow = -1;
     /// <summary>The rows a taken variant limits the companion to (request 380, fork_variant CompanionList); empty none.</summary>
     public List<int> CompanionList = new();
+    /// <summary>Without such a variant: the rows that come only with one (<see cref="ForkVariantEffects.VariantOnlyCompanions"/>), not offered.</summary>
+    public List<int> CompanionHidden = new();
+    /// <summary>Whether this companion row may be picked at this level, by the variant limits above.</summary>
+    public bool CompanionOffered(int row) =>
+        CompanionRow >= 0 ? row == CompanionRow : CompanionList.Count > 0 ? CompanionList.Contains(row) : !CompanionHidden.Contains(row);
     /// <summary>How many domains <see cref="PickDomains"/> asks for: 2, or 1 for a class whose list is one domain.</summary>
     public int DomainCount = 2;
     /// <summary>How many schools a specialist of the chosen school must give up at this level (0: none).</summary>
@@ -186,6 +195,9 @@ public static partial class ProgressionRules
         plan.HitDie = ForkVariants.HitDieAt(w, s, cls, cc.Level) is > 0 and var subDie ? subDie : HitDie(w, cls, cc.Level);
         // A monster class level without a Hit Die gives nothing that goes by Hit Dice, and the others count the dice.
         bool empty = plan.HitDie == 0;
+        // request 198: the hit points this level is expected to give (the planner does not roll): the full die where the game gives it, else the middle of what it rolls
+        plan.HitPointsExpected = LevelApplier.ExpectedHitPoints(w, plan.NewCharacterLevel, plan.HitDie);
+        s.BaseHitPoints += plan.HitPointsExpected;
         int dice = Rules.ForkMonsterClass.HitDice(w, s);
         bool firstClassLevel = cc.Level == 1;
 
@@ -280,10 +292,18 @@ public static partial class ProgressionRules
             if (ch.Companion >= 0 && !plan.CompanionList.Contains(ch.Companion)) plan.Errors.Add(new("companion", "Its variant limits the animal companion to a few kinds."));
             else if (ch.Companion >= 0 && !Rules.ForkCompanionTables.Allowed(w, ch.Companion, plan.CompanionLevel)) plan.Errors.Add(new("companion", Rules.CreatureRules.CompanionTooStrong));
         }
-        else if (plan.PickCompanion && ch.Companion >= 0 && !Rules.ForkCompanionTables.Valid(w, ch.Companion))
-            plan.Errors.Add(new("companion", "That animal companion is not available."));
-        else if (plan.PickCompanion && ch.Companion >= 0 && !Rules.ForkCompanionTables.Allowed(w, ch.Companion, plan.CompanionLevel))
-            plan.Errors.Add(new("companion", Rules.CreatureRules.CompanionTooStrong));
+        else if (plan.PickCompanion)
+        {
+            // F8-74: a variant's own companions (the druid's elementals) are not for a master without that variant
+            plan.CompanionHidden = ForkVariantEffects.VariantOnlyCompanions(w).OrderBy(k => k).ToList();
+            if (ch.Companion < 0) { }
+            else if (plan.CompanionHidden.Contains(ch.Companion))
+                plan.Errors.Add(new("companion", "That animal companion comes only with a class variant."));
+            else if (!Rules.ForkCompanionTables.Valid(w, ch.Companion))
+                plan.Errors.Add(new("companion", "That animal companion is not available."));
+            else if (!Rules.ForkCompanionTables.Allowed(w, ch.Companion, plan.CompanionLevel))
+                plan.Errors.Add(new("companion", Rules.CreatureRules.CompanionTooStrong));
+        }
         return plan;
     }
 
@@ -860,7 +880,7 @@ public static partial class ProgressionRules
             Race = c.Race, Subrace = c.Subrace, LawfulChaotic = c.LawfulChaotic, GoodEvil = c.GoodEvil,
             NaturalAC = c.NaturalAC, Experience = c.Experience, RulesInitialised = true,
             StartingPackage = c.StartingPackage, FamiliarType = c.FamiliarType, CompanionType = c.CompanionType,
-            Gender = c.Gender, Deity = c.Deity,
+            Gender = c.Gender, Deity = c.Deity, BaseHitPoints = c.BaseHitPoints,
         };
         // The level history and the unspent skill points, so a plan made from the copy goes on where this one stopped.
         // The entries themselves are shared: nothing here changes one.

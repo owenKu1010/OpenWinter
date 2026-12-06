@@ -82,8 +82,13 @@ public partial class CreatureView : ObjectView
         var animSource = PartBasedBuilder.AnimationSource(model, content);
         // Flying, swimming, climbing, grappled: the skeleton stays, the clips of the same names come from another
         // animation model when one is installed (MotionClips). Only part-based looks, whose skeleton is a_ba's.
-        var motion = spawn.Appearance.Motion != 0 && modelType.StartsWith("P")
-            ? OpenWinter.Aurora.Models.MotionClips.Source(content.Models, content.Resources, spawn.Appearance.Motion) : null;
+        // 接口 502: a simple model (a dragon) borrows too when fork_motion_app.2da names models for its appearance and
+        // the model has the same nodes.
+        var motion = spawn.Appearance.Motion != 0
+            ? OpenWinter.Aurora.Models.MotionClips.Source(content.Models, content.Resources, spawn.Appearance.Motion, row) : null;
+        if (motion != null && !modelType.StartsWith("P")
+            && (OpenWinter.Aurora.Models.MotionClips.ForAppearance(content.Resources, row, spawn.Appearance.Motion).Count == 0
+                || !OpenWinter.Aurora.Models.MotionClips.Fits(content.Models, animSource, motion))) motion = null;
         var clips = OpenWinter.Aurora.Models.MotionClips.Clips(content.Models, animSource, motion);
         var animations = clips.Select(c => (c.Name, c.Animation, c.Inherited)).ToList();
         var scales = clips.ToDictionary(c => c.Name, c => c.Scale, StringComparer.OrdinalIgnoreCase);
@@ -222,6 +227,7 @@ public partial class CreatureView : ObjectView
     public override void PlayAnimation(PlayAnimationMessage m)
     {
         if (Animator == null) return;
+        if (m.Animation.Length == 0) { Animator.StopAction(); return; }   // 接口 503: an empty name ends a loop
         if (m.Animation.Equals("drink", StringComparison.OrdinalIgnoreCase)) ShowDrinkBottle();
         if (m.Gesture) Animator.PlayGesture(m.Animation, m.Duration);
         else Animator.PlayAction(m.Animation, m.Duration);

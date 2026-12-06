@@ -29,7 +29,7 @@ public static class ForkNature
     public const string AttitudeLocal = "OW_ATTITUDE", DomesticLocal = "OW_DOMESTIC", TriedLocal = "OW_EMPATHY_",
         TalkAnimalsLocal = "OW_TALK_ANIMALS", TalkPlantsLocal = "OW_TALK_PLANTS", PlantLocal = "OW_PLANT", AnswerLocal = "OW_TALK_";
     public const int Hostile = 1, Unfriendly = 2, Indifferent = 3, Friendly = 4, Helpful = 5;
-    public const int TopicCreatures = 1, TopicDanger = 2, TopicWater = 3, TopicTraps = 4;
+    public const int TopicCreatures = 1, TopicDanger = 2, TopicWater = 3, TopicTraps = 4, TopicPassed = 5;
     public const int DruidClass = 3, RangerClass = 7;
     const float Reach = 30f;
 
@@ -211,6 +211,15 @@ public static class ForkNature
                 var traps = area.Objects.Where(o => o is ITrappable { IsTrapped: true } && Near(o, target))
                     .OrderBy(o => Distance(o, target)).Take(4).Select(o => Direction(o, target)).Distinct().ToList();
                 return traps.Count == 0 ? "附近没有什么奇怪的东西。" : "那边有奇怪的东西：" + string.Join("、", traps.Select(d => d + "边")) + "。";
+            }
+            case TopicPassed:
+            {
+                // 105: "what passed through here": who came into or left the area in the hours the world keeps (ForkTraces: OW_TRACE_HOURS, default 24), newest first, the speaker left out.
+                var seen = ForkTraces.Of(w, area, ForkTraceKind.Enter | ForkTraceKind.Leave)
+                    .Where(t => t.Actor != speaker.Id && t.Actor != target.Id && t.ActorName.Length > 0)
+                    .GroupBy(t => t.ActorName).Take(5)
+                    .Select(g => $"{g.Key}（约 {Math.Max(1, (int)Math.Round(ForkTraces.AgeSeconds(w, g.First()) * 1000 / w.Clock.HourMs))} 小时前{((g.First().Kind & ForkTraceKind.Leave) != 0 ? "离开" : "来到")}）").ToList();
+                return seen.Count == 0 ? "最近没有谁经过这里。" : "最近经过这里的：" + string.Join("，", seen) + "。";
             }
             default:
                 return "它听不懂你问什么。";

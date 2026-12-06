@@ -69,4 +69,30 @@ public class ForkCastAsTests
         Assert.False(ForkCastAs.Cast(w, c, -1, foe, Location.Invalid, 9));
         Assert.False(ForkCastAs.Cast(w, c, Spell, null, Location.Invalid, 9));
     }
+
+    [DataFact]
+    public void ASaveDcCanBeGivenAndATimedEffectCanBeCutShort()
+    {
+        var (w, c, foe) = Make();
+        var m = w.Module.Locals.Ints;
+        c.Society.Seen.Add(foe.Id);
+        Assert.True(ForkCastAs.Cast(w, c, Spell, foe, Location.Invalid, 5, NwRules.ClassWizard, 5, 31));
+        Assert.Equal(31, m["dc"]);                                    // the DC asked for, not the wizard's
+
+        Script(w, SpellTable.ImpactScript(w, Spell),
+            "ApplyEffectToObject(DURATION_TYPE_TEMPORARY, EffectAbilityIncrease(ABILITY_STRENGTH, 2), GetSpellTargetObject(), 600.0);");
+        Assert.True(ForkCastAs.Cast(w, c, Spell, foe, Location.Invalid, 5, NwRules.ClassInvalid, -1, 27, 12f));
+        var e = foe.Effects.Where(x => x.Type == NwRules.EffectAbilityIncrease).ToList();
+        Assert.Single(e);
+        Assert.Equal(27, e[0].SpellCast?.SaveDC);                     // what OW_EffectSaveDC reads
+        Assert.Equal(12f, e[0].Duration);                             // 600 s cut to the 12 s asked for
+        Assert.True(e[0].ExpiresAt <= w.RuleTime + 12.01);
+
+        var (w2, c2, foe2) = Make();                                  // a new world: no cap waiting
+        c2.Society.Seen.Add(foe2.Id);
+        Script(w2, SpellTable.ImpactScript(w2, Spell),
+            "ApplyEffectToObject(DURATION_TYPE_TEMPORARY, EffectAbilityIncrease(ABILITY_STRENGTH, 2), GetSpellTargetObject(), 600.0);");
+        Assert.True(ForkCastAs.Cast(w2, c2, Spell, foe2, Location.Invalid, 5));
+        Assert.Contains(foe2.Effects, x => x.Type == NwRules.EffectAbilityIncrease && x.Duration == 600f);   // without a cap: 600 s
+    }
 }

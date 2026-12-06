@@ -459,6 +459,7 @@ public class SkillTests
         Assert.NotEqual(far, combat.ChargeHindrance(cat, target));
         combat.BeginCharge(cat, target);                                                       // spends it
         Assert.True(cat.Locals.Ints.ContainsKey(OpenWinter.Game.Combat.CombatSystem.SprintAtLocal));
+        Assert.Equal(10f, OpenWinter.Game.Rules.CreatureRules.MovementRateFactor(f.World, cat), 1);                          // the run-up itself goes ten times as fast
         Assert.Equal(far, combat.ChargeHindrance(cat, target));
         cat.Locals.Ints[OpenWinter.Game.Combat.CombatSystem.SprintAtLocal] -= 3600;            // an hour later
         Assert.NotEqual(far, combat.ChargeHindrance(cat, target));
@@ -583,6 +584,46 @@ public class SkillTests
         Assert.Equal(1, effects.RemoveWhere(player, e => e.SpellId == 18072));
         swimming.Round(player, 1, 1);                                    // still under: the count starts at one
         Assert.Equal(1, ints[CreatureRules.LocalBreath]);
+    }
+
+    /// <summary>Breathing water from an item (DMG ch. 7): a row of fork_waterbreath.2da with an Item, in the slot it names, carried when Pack is 1, and not once switched off.</summary>
+    [DataFact]
+    public void AnItemOfTheWaterBreathTableLetsTheWearerBreatheWaterAndNeedNoAirIfItSaysSo()
+    {
+        var f = PoolArea();
+        var player = f.Spawn("diver", 5, 5, Commoner, pc: true);
+        var w = f.World;
+        var table = new MemorySource("fork_waterbreath");
+        table.Set(ResKey.Of("fork_waterbreath", ResType.TwoDA), System.Text.Encoding.ASCII.GetBytes(
+            "2DA V2.0\r\n\r\n   Spell Item Slot Pack Air\r\n0  **** helm_deep 0 0 0\r\n1  **** necklace_adapt **** 0 1\r\n2  **** pearl **** 1 0\r\n"));
+        w.Resources.AddFirst(table); w.Resources.ClearCaches();
+        Item Make(string tag) { var i = new Item { Tag = tag, ResRef = tag }; w.Register(i); return i; }
+
+        Assert.False(CreatureRules.BreathesWater(w, player));
+        var helm = Make("helm_deep");
+        player.Equipment[EquipSlot.Neck] = helm;                                          // the wrong slot: the helm goes on the head (slot 0)
+        Assert.False(CreatureRules.BreathesWater(w, player));
+        player.Equipment.Remove(EquipSlot.Neck);
+        player.Equipment[EquipSlot.Head] = helm;
+        Assert.True(CreatureRules.BreathesWater(w, player));
+        Assert.True(CreatureRules.NeedsBreath(w, player));                                // water only: it still breathes air
+        helm.Locals.Ints["OW_WB_OFF"] = 1;                                                // the command word switched it off
+        Assert.False(CreatureRules.BreathesWater(w, player));
+
+        var pearl = Make("PEARL");
+        player.Inventory.Add(pearl);                                                      // Pack 1: carrying it is enough, whatever the case of the tag
+        Assert.True(CreatureRules.BreathesWater(w, player));
+        player.Inventory.Remove(pearl);
+        Assert.False(CreatureRules.BreathesWater(w, player));
+        var necklace = Make("necklace_adapt");
+        player.Inventory.Add(necklace);                                                   // a necklace in the pack does nothing
+        Assert.False(CreatureRules.BreathesWater(w, player));
+        player.Inventory.Remove(necklace);
+        player.Equipment[EquipSlot.Neck] = necklace;
+        Assert.True(CreatureRules.BreathesWater(w, player));
+        Assert.False(CreatureRules.NeedsBreath(w, player));                               // Air 1: no air needed, in a vacuum too
+        player.Equipment.Remove(EquipSlot.Neck);
+        Assert.True(CreatureRules.NeedsBreath(w, player));
     }
 
     [Theory]
@@ -1642,6 +1683,81 @@ public class SkillTests
         Assert.Equal(OpenWinter.Game.Combat.CombatSystem.BreakMissed, combat.BreakTrap(barbarian, hard));                      // a roll of 1 loses
         f.World.Module.Locals.Ints[SkillSystem.ClassicRulesVariable] = 1;
         Assert.Equal(OpenWinter.Game.Combat.CombatSystem.BreakClassic, combat.BreakTrap(barbarian, Trap(5)));
+    }
+
+    [DataFact]
+    public void ATrapWithAnAttackBonusRollsToHitAndATrapSenseHolderIsHarderToHitAndAMissLeavesTheScriptUnrun()
+    {
+        var f = FlatArea();
+        var victim = f.Spawn("victim", 20.5f, 20, pc: true);
+        GameObject Trap(int bonus)
+        {
+            var t = TrapSystem.CreateAt(f.World, 0, new Location(f.Area.Id, new Vector3(20, 20, 0), 0), 2f, "ATK_TRAP", 1, "", "")!;
+            if (bonus > -100) t.Locals.Ints[TrapSystem.AttackLocal] = bonus;
+            return t;
+        }
+        int ac = CreatureRules.ArmorClass(f.World, victim, null).Total;
+        void Die(int n) => OpenWinter.Game.Rules.ForkConditions.D20 = () => n;
+        try
+        {
+            Die(10);
+            Assert.Equal(TrapSystem.AttackNone, TrapSystem.Attack(f.World, Trap(-1000), victim));            // no bonus given: no attack roll, as before
+            Assert.Equal(TrapSystem.AttackHit, TrapSystem.Attack(f.World, Trap(ac - 10), victim));             // 10 + bonus = its armour class: hits
+            Assert.Equal(TrapSystem.AttackMissed, TrapSystem.Attack(f.World, Trap(ac - 11), victim));
+            Die(20); Assert.Equal(TrapSystem.AttackHit, TrapSystem.Attack(f.World, Trap(-50), victim));          // a natural 20 hits whatever
+            Die(1); Assert.Equal(TrapSystem.AttackMissed, TrapSystem.Attack(f.World, Trap(50), victim));        // and a 1 misses
+            var miss = Trap(ac - 11);
+            Die(10);
+            TrapSystem.Fire(f.World, miss, victim);
+            Assert.Equal(0, miss.Locals.Ints[TrapSystem.AttackResultLocal]);
+            // A barbarian of level 6 has trap sense +2, which counts on its armour class against the trap's attack as well.
+            victim.Classes.Add(new CreatureClass { Class = NwRules.ClassBarbarian, Level = 6 });
+            int guarded = CreatureRules.ArmorClass(f.World, victim, null).Total + TrapSystem.AttackArmour(f.World, victim);
+            Assert.Equal(ac + 2, guarded);
+            Assert.Equal(TrapSystem.AttackMissed, TrapSystem.Attack(f.World, Trap(ac - 10), victim));
+            f.World.Module.Locals.Ints[SkillSystem.ClassicRulesVariable] = 1;
+            Assert.Equal(TrapSystem.AttackNone, TrapSystem.Attack(f.World, Trap(50), victim));               // the classic rules: none
+        }
+        finally { OpenWinter.Game.Rules.ForkConditions.D20 = null; }
+    }
+
+    [DataFact]
+    public void ALockedDoorGivesWayToAStrengthCheckAndAContainerOnlyUnlocks()
+    {
+        var f = FlatArea();
+        var combat = f.World.System<OpenWinter.Game.Combat.CombatSystem>();
+        var pc = f.Spawn("strong", 20, 20, pc: true);
+        var door = new Door { Tag = "locked_door", Locked = true, Hardness = 5, HitPoints = 10, CurrentHitPoints = 10 };
+        f.World.AddToArea(door, f.Area, new Vector3(21, 20, 0), 0);
+        var chest = new Placeable { Tag = "locked_chest", Locked = true, Hardness = 5, HitPoints = 10, CurrentHitPoints = 10 };
+        f.World.AddToArea(chest, f.Area, new Vector3(20, 21, 0), 0);
+        Assert.Equal(16, OpenWinter.Game.Combat.CombatSystem.BreakDc(door));
+        door.Hardness = 8;
+        Assert.Equal(28, OpenWinter.Game.Combat.CombatSystem.BreakDc(door));
+        door.Locals.Ints[OpenWinter.Game.Combat.CombatSystem.BreakDcLocal] = 21;
+        Assert.Equal(21, OpenWinter.Game.Combat.CombatSystem.BreakDc(door));
+        try
+        {
+            OpenWinter.Game.Rules.ForkConditions.D20 = () => 1;                                               // a natural 1 holds
+            OpenWinter.Game.Combat.TurnEconomy.NewRound(pc);
+            Assert.Equal(OpenWinter.Game.Combat.CombatSystem.ForceHeld, combat.ForceOpen(pc, door));
+            Assert.True(door.Locked);
+            OpenWinter.Game.Rules.ForkConditions.D20 = () => 20;
+            OpenWinter.Game.Combat.TurnEconomy.NewRound(pc);
+            Assert.Equal(OpenWinter.Game.Combat.CombatSystem.ForceOpened, combat.ForceOpen(pc, door));
+            Assert.False(door.Locked);
+            Assert.True(door.Broken);
+            OpenWinter.Game.Combat.TurnEconomy.NewRound(pc);
+            Assert.Equal(OpenWinter.Game.Combat.CombatSystem.ForceCannot, combat.ForceOpen(pc, door));       // already broken
+            Assert.Equal(OpenWinter.Game.Combat.CombatSystem.ForceOpened, combat.ForceOpen(pc, chest));
+            Assert.False(chest.Locked);
+            Assert.False(chest.IsDestroyed);
+            chest.Locked = true;
+            OpenWinter.Game.Combat.TurnEconomy.NewRound(pc);
+            f.World.Module.Locals.Ints[SkillSystem.ClassicRulesVariable] = 1;
+            Assert.Equal(OpenWinter.Game.Combat.CombatSystem.ForceClassic, combat.ForceOpen(pc, chest));
+        }
+        finally { OpenWinter.Game.Rules.ForkConditions.D20 = null; }
     }
 
     [DataFact]

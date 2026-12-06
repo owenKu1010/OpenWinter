@@ -52,6 +52,7 @@ public class SoulbowTests
         Table("t_sbpowers", $"2DA V2.0\n\n  Label Level FeatID RealSpellID\n0 power 1 100 {Power}\n");
         if (shared != null) Table("fork_weaponability", shared);
         w.Resources.AddFirst(source);
+        w.Resources.ClearCaches();   // the world has read some tables already (a creature with no deity asks fork_psionics)
         pc.Feats.Add(SoulbowRules.FeatMindArrow);
         pc.Classes.Clear();
         pc.Classes.Add(new CreatureClass { Class = Fighter, Level = soulbow });
@@ -568,6 +569,7 @@ public class SoulbowTests
         var source = new MemorySource("powers");
         source.Set(ResKey.Of("spells", ResType.TwoDA), System.Text.Encoding.ASCII.GetBytes("2DA V2.0\r\n\r\n  Label ImpactScript\r\n0 a psi_pow_thick\r\n1 b nw_s0_aid\r\n2 c ****\r\n"));
         w.Resources.AddFirst(source);
+        w.Resources.ClearCaches();   // the world has read some tables already (a creature with no deity asks fork_psionics)
         Assert.Equal((true, false, false), (SoulbowRules.IsPower(w, 0), SoulbowRules.IsPower(w, 1), SoulbowRules.IsPower(w, 2)));
     }
 

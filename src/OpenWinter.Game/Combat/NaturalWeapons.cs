@@ -301,6 +301,9 @@ public static class NaturalWeapons
     /// <summary>StrHalves on a fork_natural row: how much of the Strength modifier the damage gets, in halves (1 half, 2 all, 3 one and a half; 0 or none: as it is for the kind of attack).</summary>
     static int StrHalves(TwoDA t, int row) => Math.Clamp(t.GetInt(row, "StrHalves", 0), 0, 4);
 
+    /// <summary>iprp_onhit row of an on hit poison (the poison.2da row in Param1).</summary>
+    public const int PoisonOnHit = 19;
+
     /// <summary>Item local string NdM (request 409): the dice a natural weapon strikes with, read before its monster damage property (which only has the dice iprp_monstcost lists).</summary>
     public const string DiceLocal = "OW_NATURAL_DICE";
 
@@ -315,6 +318,8 @@ public static class NaturalWeapons
         item = MakeWeapon(w, baseItem, nDice, die, strength, t.GetInt(row, "Name", w.Resources.TwoDA("baseitems").GetInt(baseItem, "Name", -1)));
         item.Locals.Strings[DiceLocal] = $"{nDice}d{die}";
         if (t.GetInt(row, "Grab", 0) != 0) item.Locals.Ints[CombatSystem.GrabTriggerLocal] = 1;
+        // Request 470 item 4: Poison, a poison.2da row the bite carries (a viper's); each hit poisons as an on hit poison property does.
+        if (t.GetInt(row, "Poison", -1) is >= 0 and var poison) item.Properties.Add(new ItemProperty { Type = CombatK.IpOnHit, SubType = PoisonOnHit, Param1Value = poison });
         if (t.GetInt(row, "DamageType", -1) is >= 0 and var kind && t.GetInt(row, "DamageDice", 0) is > 0 and var more)
             item.Properties.Add(new ItemProperty { Type = CombatK.IpDamageBonus, SubType = kind, CostTableValue = more });
         if (t.Get(row, "Kind") is { } kind2 && kind2 != "****" && kind2.Trim() != "")

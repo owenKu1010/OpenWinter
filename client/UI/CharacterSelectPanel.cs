@@ -327,7 +327,7 @@ public partial class CharacterSelectPanel : Control
             _rules.Disabled = Rules.FixedByModule();
             _rules.TooltipText = UiLanguage.T(Rules.FixedByModule()
                 ? "This module sets the rules itself."
-                : "Choose before you enter; saved games and the campaign's later chapters keep the choice.\nPnP: new abilities and systems work as in the tabletop books.\nClassic: closer to how the game plays; many of the tabletop-only parts are off.\nA few things are the same in both. Don't switch for a character already in play.");
+                : "Choose before you enter; saved games and the campaign's later chapters keep the choice.\nPnP: new abilities and systems work as in the tabletop books.\nClassic: closer to how the game plays; many of the tabletop-only parts are off, and the new systems (psionics, incarnum and the like) are off by default: PRC8's own are used.\nA few things are the same in both. Don't switch for a character already in play.");
         }
         RefreshTurnBased();
         _heroes.Clear();

@@ -8,13 +8,23 @@ namespace OpenWinter.Game.Combat;
 /// engine rolls d% for the confused creature on each heartbeat (once a round), player or not:
 /// 01-10 attack the one who confused it (the effect's creator), 11-20 act normally, 21-50 babble (do nothing),
 /// 51-70 flee from the one who confused it, 71-100 attack the nearest creature. When the creator isn't there to attack
-/// or flee from, the creature attacks the nearest one instead. The roll is left on the creature's local int
+/// or flee from, the creature attacks the nearest one instead. One that was attacked since its last turn attacks its attacker instead of rolling (PHB p.210). The roll is left on the creature's local int
 /// <see cref="RollLocal"/> for scripts. The classic rules keep the original's script.
 /// </summary>
 public static class ForkConfusion
 {
     /// <summary>Creature int: this round's d% roll (1-100), 0 when it isn't confused.</summary>
-    public const string RollLocal = "OW_CONFUSION_ROLL";
+    public const string RollLocal = "OW_CONFUSION_ROLL", AttackerLocal = "OW_CONFUSION_ATTACKER";
+
+    /// <summary>
+    /// Request 114: a confused creature that is attacked attacks its attacker on its next turn, as long as it is still confused
+    /// (PHB p.210; the table's roll is skipped that turn). Called as an attack is resolved; the attacker is kept in a creature int.
+    /// </summary>
+    public static void NoteAttacked(World w, Creature target, Creature attacker)
+    {
+        if (target == attacker || !ForkClassRules.Pnp(w) || !target.Effects.Any(e => e.Type == CombatK.EffectConfused)) return;
+        target.Locals.Ints[AttackerLocal] = (int)attacker.Id;
+    }
 
     /// <summary>What the confused creature does this round.</summary>
     public enum Choice { AttackCreator, Normal, Babble, Flee, AttackNearest }
@@ -38,6 +48,13 @@ public static class ForkConfusion
         var confusion = c.Effects.LastOrDefault(e => e.Type == CombatK.EffectConfused);
         if (confusion == null) return false;
         var combat = w.System<CombatSystem>();
+        if (c.Locals.Ints.Remove(AttackerLocal, out int by) && w.Get<Creature>((uint)by) is { IsDead: false, IsDestroyed: false } hitter && hitter != c && hitter.Area == c.Area && c.Area != null)
+        {
+            c.Locals.Ints.Remove(RollLocal);
+            ActionQueues.Clear(w, c);
+            c.Actions.Add(new AttackAction { Target = hitter.Id });
+            return true;
+        }
         int roll = combat.Dice.Roll(100);
         c.Locals.Ints[RollLocal] = roll;
         var choice = Of(roll);

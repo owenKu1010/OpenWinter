@@ -17,6 +17,8 @@ public sealed record RulesInfo(bool Classic, IReadOnlyList<RulesInfo.Sys> System
 
     /// <summary>The server runs the Curio Bazaar (request 435): the handbook's shop card opens it.</summary>
     public bool Bazaar { get; init; }
+    /// <summary>The server runs graft workshops (request 468): the handbook's Graft Workshop card lists the grafters.</summary>
+    public bool GraftShops { get; init; }
 
     public static RulesInfo? Current { get; private set; }
     public static event Action? Changed;
@@ -51,7 +53,7 @@ public sealed record RulesInfo(bool Classic, IReadOnlyList<RulesInfo.Sys> System
                     templates.Add(new Tmpl(S(t, "label"), S(t, "name"), I(t, "la")));
             int la = 0; bool pnpLa = false;
             if (d.TryGetProperty("la", out var l) && l.ValueKind == JsonValueKind.Object) { la = I(l, "total"); pnpLa = B(l, "pnp"); }
-            return new RulesInfo(B(d, "classic"), systems, templates, la, pnpLa) { Bazaar = B(d, "bazaar") };
+            return new RulesInfo(B(d, "classic"), systems, templates, la, pnpLa) { Bazaar = B(d, "bazaar"), GraftShops = B(d, "graftShops") };
         }
         catch (JsonException) { return null; }
     }

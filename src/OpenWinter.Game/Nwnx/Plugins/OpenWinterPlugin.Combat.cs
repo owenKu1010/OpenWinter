@@ -145,6 +145,17 @@ public static partial class OpenWinterPlugin
         n.Push(n.PopObject<Creature>() is { } c ? n.World.System<CombatSystem>().Breath(c, label, toward, type) : CombatSystem.BreathCannot);
     }
 
+    /// <summary>AbsorbBody (push the golem, the body, the fork_absorb Part, 1 to take the ability the part gives instead of the one it has, the skills it gives up first (skills.2da rows or LABELs, commas; empty: the highest); pops 1 done, -1 no row for the part, -2 not a body it can take, -3 classic rules, -4 it can't act, -5 not an absorbing creature (OW_ABSORB_FLESH 1)). 接口 469 第 3 项, PnP.</summary>
+    [NwnxFunc("OpenWinter", "AbsorbBody")]
+    static void AbsorbBody(NwnxCall n)
+    {
+        string lose = n.PopString();
+        bool takeNew = n.PopInt() != 0;
+        string part = n.PopString();
+        var body = n.PopObject<Creature>();
+        n.Push(n.PopObject<Creature>() is { } golem ? Rules.ForkAbsorb.Absorb(n.World, golem, body, part, takeNew, lose) : Rules.ForkAbsorb.Cannot);
+    }
+
     /// <summary>GrappleBreath (push the creature, the Concentration DC or 0 for 20; pops 1 it may breathe or use a spell-like or supernatural ability, 0 it may not). 接口 403.</summary>
     [NwnxFunc("OpenWinter", "GrappleBreath")]
     static void GrappleBreath(NwnxCall n)
@@ -186,6 +197,33 @@ public static partial class OpenWinterPlugin
             ? n.World.System<CombatSystem>().MoveAttack(c, target, Point(before), Point(after))
             : CombatSystem.MoveAttackNoTarget);
     }
+
+    /// <summary>FreeAttack (push the attacker, the target; pops 1 hit, 0 missed, -1 could not be made: classic rules, out of reach or dead). Request 451.</summary>
+    [NwnxFunc("OpenWinter", "FreeAttack")]
+    static void FreeAttack(NwnxCall n)
+    {
+        var target = n.PopObject<Creature>();
+        var c = n.PopObject<Creature>();
+        n.Push(c == null || target == null ? -1 : n.World.System<CombatSystem>().FreeMeleeAttack(c, target) is { } o ? (o.Hit ? 1 : 0) : -1);
+    }
+
+    /// <summary>GrappleCheck (push the first creature, the second, the first one's extra bonus; pops 1 the first wins, 0 the second wins, -1 classic rules or no creature). Request 456 item 31.</summary>
+    [NwnxFunc("OpenWinter", "GrappleCheck")]
+    static void GrappleCheck(NwnxCall n)
+    {
+        int bonus = n.PopInt();
+        var b = n.PopObject<Creature>();
+        var a = n.PopObject<Creature>();
+        n.Push(a == null || b == null ? -1 : n.World.System<CombatSystem>().GrappleCheck(a, b, bonus));
+    }
+
+    /// <summary>InWater (push the creature; pops 1 swimming or standing in water, 0 not, -1 no creature). Request 456 item 21.</summary>
+    [NwnxFunc("OpenWinter", "InWater")]
+    static void InWater(NwnxCall n) => n.Push(n.PopObject<Creature>() is { } c ? (SavantForm.InWater(n.World, c) ? 1 : 0) : -1);
+
+    /// <summary>PowerResistance (push the creature; pops its power resistance, 0 none or the classic rules, -1 no creature). Request 467.</summary>
+    [NwnxFunc("OpenWinter", "PowerResistance")]
+    static void PowerResistance(NwnxCall n) => n.Push(n.PopObject<Creature>() is { } c ? Rules.ForkPowerResistance.Value(n.World, c) : -1);
 
     /// <summary>FlybyAttack (push the attacker, the target, the location to go to first, the location to go to after, either with an invalid area to skip it; pops 1 queued, 0 classic, -1 no target, -2 can't attack, -3 not flying, -4 no Flyby Attack). Request 427.</summary>
     [NwnxFunc("OpenWinter", "FlybyAttack")]

@@ -99,7 +99,7 @@ public static class OccultSlayerRules
         w.System<PersistenceSystem>().ByUuid(uuid) is Item item && w.System<InventorySystem>().Owner(item) == c;
 
     /// <summary>Properties that are no magic: limits on who uses the item, weight, quality, material, looks, tools and traps.</summary>
-    static bool IsMundane(int type) => type is 55 or 62 or 63 or 64 or 65 or 66 or 70 or 79 or 80 or 81 or 83 or 86;
+    public static bool IsMundane(int type) => type is 55 or 62 or 63 or 64 or 65 or 66 or 70 or 79 or 80 or 81 or 83 or 86;
 
     static bool LabelIs(World w, string table, int row, params string[] words)
     {

@@ -31,7 +31,7 @@ public static class ForkForms
     public const string Table = "fork_form";
     public const string FormLocal = "OW_FORM", SpecialsLocal = "OW_FORM_SPECIALS", CastLocal = "OW_FORM_CAST",
         GearLocal = "OW_FORM_GEAR", ControlLocal = "OW_FORM_CONTROL", FeatsLocal = "OW_FORM_FEATS",
-        AppearanceWasLocal = "OW_FORM_APPEARANCE_WAS", AddedLocal = "OW_FORM_ADDED", SpecialIntsLocal = "OW_FORM_SPECIAL_INTS", SpecialTextsLocal = "OW_FORM_SPECIAL_TEXTS", RuinedLocal = "OW_FORM_RUINED", SizeWasLocal = "OW_FORM_SIZE_WAS";
+        AppearanceWasLocal = "OW_FORM_APPEARANCE_WAS", AddedLocal = "OW_FORM_ADDED", SpecialIntsLocal = "OW_FORM_SPECIAL_INTS", SpecialTextsLocal = "OW_FORM_SPECIAL_TEXTS", RuinedLocal = "OW_FORM_RUINED", DroppedLocal = "OW_FORM_DROPPED", SizeWasLocal = "OW_FORM_SIZE_WAS";
     /// <summary>Creature int OW_NO_NATURAL = 1 (a form's Specials, request 446): its own natural weapons (the creature slots) are not used; those a form grants are.</summary>
     public const string NoNaturalLocal = "OW_NO_NATURAL", NoBreathLocal = "OW_NO_BREATH";
     public const string TagPrefix = "OW_FORM_", GrantPrefix = "form/", ChangeEvent = "OW_ON_FORM";
@@ -52,6 +52,31 @@ public static class ForkForms
         return -1;
     }
 
+    /// <summary>A creature that dies in a form is in its natural shape again (the book: "when killed, a shapechanged creature reverts to its natural form"); tabletop rules.</summary>
+    public static void RevertOnDeath(World w, Creature c)
+    {
+        if (Current(c).Length > 0) Shift(w, c, "");
+    }
+
+    /// <summary>
+    /// Request 470 item 4 (a pureblood yuan-ti's Alternate Form, a viper of tiny to large size): fork_form's optional Spell
+    /// column, a spells.2da row. When the creature casts that spell (a spell-like ability, at will through fork_spelllike) it
+    /// takes the form, or, already in it, changes back. Tabletop rules (Shift answers Classic otherwise). What Shift answered,
+    /// or NotApplicable when no form names the spell.
+    /// </summary>
+    public static int BySpell(World w, Creature c, int spell)
+    {
+        var t = w.Resources.TwoDA(Table);
+        if (spell < 0 || !t.Columns.Any(x => x.Equals("Spell", StringComparison.OrdinalIgnoreCase))) return NotApplicable;
+        for (int r = 0; r < t.RowCount; r++)
+        {
+            if (Int(w, r, "Spell") != spell || Cell(w, r, "Spell").Length == 0) continue;
+            string label = Cell(w, r, "Label");
+            return Shift(w, c, string.Equals(Current(c), label, StringComparison.OrdinalIgnoreCase) ? "" : label);
+        }
+        return NotApplicable;
+    }
+
     /// <summary>The label of the form the creature is in, "" when in none.</summary>
     public static string Current(Creature c) => c.Locals.Strings.GetValueOrDefault(FormLocal) ?? "";
 
@@ -62,6 +87,7 @@ public static class ForkForms
     public static int Shift(World w, Creature c, string label)
     {
         if (!ForkClassRules.Pnp(w)) return Classic;
+        if (ForkShapechange.Is(c)) ForkShapechange.End(w, c);   // request 455: one change of looks at a time
         label = label.Trim();
         if (label.Equals("none", StringComparison.OrdinalIgnoreCase)) label = "";
         string from = Current(c);
@@ -83,7 +109,9 @@ public static class ForkForms
         }
         int sizeBefore = c.Size;
         if (row >= 0) Enter(w, c, row, label);
+        if (row >= 0 && UntilDawn(w, row)) ArmDawn(w, c, label);
         if (row >= 0) RuinIfBigger(w, c, row, sizeBefore);
+        if (row >= 0) DropWorn(w, c, row);
         ev?.After();
         w.Scripts?.Run(ForkTemplates.SkinScript, c.Id);
         w.MarkChanged(c);
@@ -113,15 +141,60 @@ public static class ForkForms
         if (n > 0) SetInt(c, RuinedLocal, n); else Forget(c, RuinedLocal);
     }
 
+    /// <summary>
+    /// A form whose Gear cell says drop_worn (a snake, a bird: no body to wear anything on) lets every piece of gear it cannot wear
+    /// or carry fall to the ground where the creature stands (MM glossary, Alternate Form: "gear the new form cannot wear or carry
+    /// falls to the ground in the creature's space"): body, head, arms, feet, back, hands, rings, belt and ammunition,
+    /// magic or not, kept whole (unlike ruin_if_bigger). The amulet (round the neck, it can hang on a snake) and plot items stay. Unless the rule
+    /// PnpRule.FormGearRuin is left out. Changing back does not pick it up again.
+    /// The creature's integer OW_FORM_DROPPED says how many fell, for the script of the event.
+    /// </summary>
+    static void DropWorn(World w, Creature c, int row)
+    {
+        if (!w.Pnp(PnpRule.FormGearRuin)) return;
+        if (!List(Cell(w, row, "Gear").Replace(',', ';')).Any(x => x.Equals("drop_worn", StringComparison.OrdinalIgnoreCase))) return;
+        int n = 0;
+        foreach (int slot in new[] { EquipSlot.Chest, EquipSlot.Head, EquipSlot.Arms, EquipSlot.Boots, EquipSlot.Cloak, EquipSlot.RightHand, EquipSlot.LeftHand,
+            EquipSlot.LeftRing, EquipSlot.RightRing, EquipSlot.Belt, EquipSlot.Arrows, EquipSlot.Bullets, EquipSlot.Bolts })
+            if (c.Equipment.GetValueOrDefault(slot) is { Plot: false, IsDestroyed: false } item)
+            {
+                w.Inventory.Unequip(c, item, force: true);
+                if (w.Inventory.Drop(item, c.Location, c)) n++;
+            }
+        if (n > 0) SetInt(c, DroppedLocal, n); else Forget(c, DroppedLocal);
+    }
+
     /// <summary>Whether the form lasts through a rest (the Rest cell "stay"); otherwise a rest changes the creature back to its normal shape.</summary>
     public static bool Stays(World w, int row) => Cell(w, row, "Rest").Equals("stay", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>The Rest cell "dawn" (request 363): the form lasts through a rest and ends when the morning comes (the module's dawn hour), not before.</summary>
+    public static bool UntilDawn(World w, int row) => Cell(w, row, "Rest").Equals("dawn", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Changes the creature back at the next dawn hour of the game clock if it is still in this form then. Not kept over a save (a form left over after loading ends at its next rest or shift).</summary>
+    static void ArmDawn(World w, Creature c, string label)
+    {
+        var clock = w.Clock;
+        double hours = clock.DawnHour - clock.HourOfDay;
+        if (hours <= 0) hours += 24;
+        float token = (float)(w.GameTime + hours * clock.HourMs / 1000.0);
+        c.Locals.Floats[DawnLocal] = token;
+        w.After(hours * clock.HourMs / 1000.0, () =>
+        {
+            if (c.Locals.Floats.GetValueOrDefault(DawnLocal) != token || !Current(c).Equals(label, StringComparison.OrdinalIgnoreCase)) return;
+            c.Locals.Floats.Remove(DawnLocal);
+            Shift(w, c, "");
+        }, persist: false);
+    }
+
+    public const string DawnLocal = "OW_FORM_DAWN";
 
     /// <summary>A rest has finished: a form that doesn't stay through it ends.</summary>
     public static void Rested(World w, Creature c)
     {
+        if (ForkShapechange.Is(c)) ForkShapechange.End(w, c);
         if (Current(c) is not { Length: > 0 } label || !ForkClassRules.Pnp(w)) return;
         int row = Row(w, label);
-        if (row >= 0 && Stays(w, row)) return;
+        if (row >= 0 && (Stays(w, row) || UntilDawn(w, row))) return;
         Shift(w, c, "");
     }
 
@@ -136,7 +209,7 @@ public static class ForkForms
 
         if (poly && Int(w, row, "Poly") is var prow && Cell(w, row, "Poly").Length > 0)
         {
-            var e = new Effect { Type = k["EFFECT_TYPE_POLYMORPH"], SubType = Stays(w, row) ? k.Supernatural : k.Extraordinary, Creator = c.Id, SpellId = -1, Tag = tag };
+            var e = new Effect { Type = k["EFFECT_TYPE_POLYMORPH"], SubType = (Stays(w, row) || UntilDawn(w, row)) ? k.Supernatural : k.Extraordinary, Creator = c.Id, SpellId = -1, Tag = tag };
             e.Ints[0] = prow;
             // A form that adds to the creature's own scores (a lycanthrope's animal form, MM: bear +16/+2/+8): Str Dex Con are the additions.
             if (Int(w, row, "Str") != 0 || Int(w, row, "Dex") != 0 || Int(w, row, "Con") != 0)
@@ -261,7 +334,7 @@ public static class ForkForms
         foreach (var name in List(c.Locals.Strings.GetValueOrDefault(SpecialTextsLocal) ?? "")) Forget(c, name);
         if (c.Locals.Ints.ContainsKey(AddedLocal))
             foreach (var name in new[] { CreatureRules.FormAddLocal, "OW_FORM_STR", "OW_FORM_DEX", "OW_FORM_CON", AddedLocal }) Forget(c, name);
-        foreach (var name in new[] { FormLocal, RuinedLocal, FeatsLocal, SpecialIntsLocal, SpecialTextsLocal, SpecialsLocal, CastLocal, GearLocal, ControlLocal }) Forget(c, name);
+        foreach (var name in new[] { FormLocal, RuinedLocal, DroppedLocal, FeatsLocal, SpecialIntsLocal, SpecialTextsLocal, SpecialsLocal, CastLocal, GearLocal, ControlLocal }) Forget(c, name);
     }
 
     static void Set(Creature c, string name, string value) { c.Locals.Strings[name] = value; c.Locals.Touch(name); }

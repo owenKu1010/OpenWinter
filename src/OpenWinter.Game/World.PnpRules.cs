@@ -17,7 +17,7 @@ public enum PnpRule
     DamageReduction = 25,
     /// <summary>The combat maneuvers (sunder, trip, disarm, bull rush, overrun, charge, total defense, aid another, shield bash, repair) and what goes with them; grapple is <see cref="Grapple"/>.</summary>
     Maneuvers = 22,
-    /// <summary>Flanking by position and cover. Kept for them: nothing reads it yet.</summary>
+    /// <summary>Flanking by position and cover (PHB ch. 8): the attackers' places decide flanking (the original goes by whom the target attacks), and walls, low obstacles, creatures in the way and trenches or mounds give cover (+4 armour class, no attack of opportunity against it).</summary>
     Positioning = 23,
     Aging = 21,   // 18–25 are shared out between the new-system lines; crafting takes 26–30
     /// <summary>The planes have their traits (G8). 18 is SpellSwap on zh; the master line gave this 31.</summary>

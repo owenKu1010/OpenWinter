@@ -42,6 +42,7 @@ public static partial class ForkIncarnum
     {
         c.Locals.Ints.Remove(LocalRapid);
         c.Locals.Ints.Remove(LocalRebind);
+        ActivatedRested(c);
     }
 
     /// <summary>
@@ -117,7 +118,7 @@ public static partial class ForkIncarnum
             int cls = t.GetInt(row, "Class", -1);
             if (CreatureRules.ClassLevel(c, cls) < t.GetInt(row, "Level", 0) || BookOf(w, cls) == null || t.Get(row, "Align") != align) continue;
             int n = 0;
-            foreach (var name in t.Get(row, "Items").Split('|', StringSplitOptions.RemoveEmptyEntries))
+            foreach (var name in Items(t.Get(row, "Items")))
                 if (SkillItem(w, name) is { } item) yield return new Given($"{BonusSource}A{row}/{n++}", item, t.Get(row, "Type"), t.GetInt(row, "Flat", 1));
         }
     }

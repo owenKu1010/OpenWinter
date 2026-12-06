@@ -284,7 +284,11 @@ public static class ForkVariantEffects
         var t = w.Resources.TwoDA(ForkVariants.VariantTable);
         foreach (var r in TakenRows(w, c, cls))
             foreach (var part in t.Get(r, "DomainGive").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-                if (int.TryParse(part, out int d) && d >= 0 && !list.Contains(d)) list.Add(d);
+            {
+                // "*": the domain the player picked for this variant (request 463; ForkVariantPick)
+                int d = part == "*" ? ForkVariantPick.Chosen(c, cls, t.Get(r, "Label").Trim()) : int.TryParse(part, out int n) ? n : -1;
+                if (d >= 0 && !list.Contains(d)) list.Add(d);
+            }
         return list;
     }
 
@@ -300,6 +304,59 @@ public static class ForkVariantEffects
         foreach (var r in TakenRows(w, c, cls))
             if (t.GetInt(r, "SkillPoints", 0) is > 0 and var points && classLevel >= t.GetInt(r, "Level", 0)) best = Math.Max(best, points);
         return best;
+    }
+
+    /// <summary>
+    /// fork_variant column Counts (request 428, 不照书清单·追加五): the feats ("28626;..." or a single one) the creature still counts as having for other feats' prerequisites after its
+    /// variant replaced the slot that gave them (the Soulborn cleric gives up Turn Undead and still counts as having it). Tabletop rules, Variants on; it adds no feat and no uses.
+    /// </summary>
+    public static HashSet<int> CountsAs(World w, Creature c)
+    {
+        var feats = new HashSet<int>();
+        var rows = TakenRows(w, c);
+        if (rows.Count == 0) return feats;
+        var t = w.Resources.TwoDA(ForkVariants.VariantTable);
+        foreach (var r in rows)
+            foreach (var part in t.Get(r, "Counts").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                if (int.TryParse(part, out int feat) && feat >= 0) feats.Add(feat);
+        return feats;
+    }
+
+    /// <summary>
+    /// fork_variant column MonkAcLoss (request 453 (2b), 不照书清单·追加五): 1 = the creature's variant takes away the part of the monk's AC bonus that grows with the monk's levels
+    /// (one more per five levels), keeping the Wisdom part (the scaled kobold monk of 5th level). Tabletop rules, Variants on.
+    /// </summary>
+    public static bool MonkAcScaleLost(World w, Creature c) => AnyColumn(w, c, "MonkAcLoss", v => v != 0);
+
+    /// <summary>fork_variant column WildSize (453 (2b)): the whole number the creature's variants add to the size limit of its wild shape, in size classes (−1: one class smaller than the druid's level allows, the halfling druid of 5th level). The engine holds no size limit of its own; the wild shape script asks.</summary>
+    public static int WildShapeSizeAdjust(World w, Creature c)
+    {
+        int n = 0;
+        var rows = TakenRows(w, c);
+        if (rows.Count == 0) return 0;
+        var t = w.Resources.TwoDA(ForkVariants.VariantTable);
+        foreach (var r in rows) n += t.GetInt(r, "WildSize", 0);
+        return n;
+    }
+
+    /// <summary>fork_variant column SpontCureLevel (453 (2b)): the lowest spell level whose spells the creature may no longer give up for a cure spell (the Soulborn cleric of 9th level: 5), the lowest of its variants'; 0 when none says. The engine has no spontaneous cure of its own; the casting script asks.</summary>
+    public static int SpontaneousCureLimit(World w, Creature c)
+    {
+        int low = 0;
+        var rows = TakenRows(w, c);
+        if (rows.Count == 0) return 0;
+        var t = w.Resources.TwoDA(ForkVariants.VariantTable);
+        foreach (var r in rows)
+            if (t.GetInt(r, "SpontCureLevel", 0) is > 0 and var lv) low = low == 0 ? lv : Math.Min(low, lv);
+        return low;
+    }
+
+    static bool AnyColumn(World w, Creature c, string column, Func<int, bool> test)
+    {
+        var rows = TakenRows(w, c);
+        if (rows.Count == 0) return false;
+        var t = w.Resources.TwoDA(ForkVariants.VariantTable);
+        return rows.Any(r => test(t.GetInt(r, column, 0)));
     }
 
     /// <summary>fork_variant column TrapSense: the whole number the creature's variants add to its trap sense (on top of the classes').</summary>
@@ -551,11 +608,13 @@ public static class ForkVariantEffects
 
     /// <summary>
     /// fork_variant column ReplaceSpells: "old>new;old>new" spells.2da rows, for a class's own variants: the old spell is no longer on
-    /// the class's list and the new one is, at the level the old one was. Tabletop rules, Variants on.
+    /// the class's list and the new one is, at the level the old one was. Request 453: "old>" only takes the old spell off, and
+    /// ">new@level" only puts the new one on at that level (a ranger's list that grows and loses spells). Tabletop rules, Variants on.
+    /// Level is -1 when the new spell takes the old one's.
     /// </summary>
-    public static List<(int Old, int New)> SpellSwaps(World w, Creature c, int cls)
+    public static List<(int Old, int New, int Level)> SpellSwaps(World w, Creature c, int cls)
     {
-        var swaps = new List<(int, int)>();
+        var swaps = new List<(int, int, int)>();
         if (!ForkVariants.Active(w, c) || !c.Locals.Strings.ContainsKey(ForkVariants.Local + cls)) return swaps;
         var t = w.Resources.TwoDA(ForkVariants.VariantTable);
         foreach (var label in ForkVariants.Taken(c, cls))
@@ -565,7 +624,15 @@ public static class ForkVariantEffects
                     foreach (var pair in t.Get(r, "ReplaceSpells").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
                     {
                         int gt = pair.IndexOf('>');
-                        if (gt > 0 && int.TryParse(pair.AsSpan(0, gt), out int old) && int.TryParse(pair.AsSpan(gt + 1), out int @new)) swaps.Add((old, @new));
+                        if (gt < 0) continue;
+                        string after = pair[(gt + 1)..];
+                        int at = after.IndexOf('@'), level = -1;
+                        if (at >= 0 && !int.TryParse(after.AsSpan(at + 1), out level)) continue;
+                        if (at >= 0) after = after[..at];
+                        bool hasOld = int.TryParse(pair.AsSpan(0, gt), out int old), hasNew = int.TryParse(after, out int @new);
+                        if (hasOld && hasNew) swaps.Add((old, @new, -1));
+                        else if (hasOld && after.Length == 0) swaps.Add((old, -1, -1));
+                        else if (gt == 0 && hasNew && level is >= 0 and <= 9) swaps.Add((-1, @new, level));
                     }
                     break;
                 }
@@ -579,5 +646,29 @@ public static class ForkVariantEffects
     {
         var t = w.Resources.TwoDA(ForkVariants.VariantTable);
         return TakenRows(w, c).SelectMany(r => Numbers(t.Get(r, "CompanionList"))).Distinct().ToList();
+    }
+
+    /// <summary>Whether a variant the creature took of this class names its companions (CompanionList or CompanionRow).</summary>
+    public static bool NamesCompanions(World w, Creature c, int cls)
+    {
+        var t = w.Resources.TwoDA(ForkVariants.VariantTable);
+        return TakenRows(w, c, cls).Any(r => Numbers(t.Get(r, "CompanionList")).Count > 0 || t.GetInt(r, "CompanionRow", -1) >= 0);
+    }
+
+    /// <summary>
+    /// The animal companion rows some variant's CompanionList or CompanionRow names (a druid's elementals): they come only with
+    /// that variant, so a master who didn't take one may not have them. Empty with the system off.
+    /// </summary>
+    public static HashSet<int> VariantOnlyCompanions(World w)
+    {
+        var rows = new HashSet<int>();
+        if (!ForkVariants.Active(w)) return rows;
+        var t = w.Resources.TwoDA(ForkVariants.VariantTable);
+        for (int r = 0; r < t.RowCount; r++)
+        {
+            rows.UnionWith(Numbers(t.Get(r, "CompanionList")));
+            if (t.GetInt(r, "CompanionRow", -1) is >= 0 and var row) rows.Add(row);
+        }
+        return rows;
     }
 }

@@ -63,8 +63,11 @@ public static partial class ForkIncarnum
     public static List<(string Container, string Name, int Capacity)> FeatContainers(World w, Creature c)
     {
         var t = w.Resources.TwoDA(FeatTable);
-        return OwnedFeats(w, c).Where(f => f.Kind == "CONTAINER")
+        var list = OwnedFeats(w, c).Where(f => f.Kind == "CONTAINER")
             .Select(f => (ContainerOf(f.Feat), t.Get(f.Row, "Name") is { Length: > 0 } n and not "****" ? n : t.Get(f.Row, "Label"), OtherCapacity(w, c))).ToList();
+        // The soulborn cleric's soul touch weapon is a receptacle while it is raised (request 428): no fork_inc_feat row, so the panel lists it here.
+        if (ForkSoulborn.TouchOn(w, c)) list.Add((ForkSoulborn.TouchReceptacle, "Soultouched Weapon", OtherCapacity(w, c)));
+        return list;
     }
 
     /// <summary>The hit points the feats give (Heart of Incarnum, Incarnum-Fortified Body).</summary>
@@ -77,7 +80,7 @@ public static partial class ForkIncarnum
             if (f.Kind == "HEART") hp += Pool(w, c);
         }
         if (Owned(w, c, "FORTIFIED") > 0) hp += 2 * Owned(w, c, "CONTAINER");
-        return hp;
+        return hp + MeldHitPoints(w, c);
     }
 
     /// <summary>The bonuses the feats give: an opened chakra's small one, and an incarnum feat's for the essentia in it.</summary>
@@ -91,7 +94,7 @@ public static partial class ForkIncarnum
             int value = t.GetInt(f.Row, "Flat") + t.GetInt(f.Row, "Per") * (f.Kind == "CONTAINER" ? others.GetValueOrDefault(ContainerOf(f.Feat)) : 0);
             if (value == 0) continue;
             int n = 0;
-            foreach (var name in t.Get(f.Row, "Items").Split('|', StringSplitOptions.RemoveEmptyEntries))
+            foreach (var name in Items(t.Get(f.Row, "Items")))
                 if (SkillItem(w, name) is { } item) yield return new Given($"{BonusSource}F{f.Feat}/{n++}", item, t.Get(f.Row, "Type"), value);
         }
     }

@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using OpenWinter.Game.Combat;
 using OpenWinter.Game.Objects;
 using OpenWinter.Game.Scripting;
@@ -23,13 +24,36 @@ public static partial class ForkIncarnum
 
     static string? SkillItem(World w, string name)
     {
-        if (IsEffect(name)) return name;
+        if (IsEffect(name) || IsGrant(name) || IsHitPoints(name)) return name;
         if (!name.Equals("Check", StringComparison.OrdinalIgnoreCase) && !name.Contains(':') && w.Resources.TwoDA("skills").Find("Label", name) is >= 0 and var row)
             return "Skill:" + row;
-        return name.Contains(':') || NwRulesNames.Contains(name, StringComparer.OrdinalIgnoreCase) ? name : null;
+        return name.Contains(':') || NwRulesNames.Contains(name.Split('|')[0], StringComparer.OrdinalIgnoreCase) ? name : null;
     }
 
-    static readonly string[] NwRulesNames = ["Str", "Dex", "Con", "Int", "Wis", "Cha", "AllSaves", "Fortitude", "Reflex", "Will", "AllSkills"];
+    static readonly string[] BlowWords = ["Melee", "Ranged", "Natural", "Unarmed", "Weapon", "Charge", "Incorporeal", "VsHurt", "VsAttackerOfAlly", "Focus"];
+
+    /// <summary>
+    /// The items of an Items cell, split at '|'; a part that is only conditions on a blow ("Melee", "Ranged,Weapon", "Race:24",
+    /// "Align:Evil", "As:Fire") stays with the "Attack" or "Damage" before it, so "Damage|Melee|Spot" is two items.
+    /// </summary>
+    static IEnumerable<string> Items(string cell)
+    {
+        string? held = null;
+        foreach (var part in cell.Split('|', StringSplitOptions.RemoveEmptyEntries))
+        {
+            bool condition = held != null && part.Split(',').All(p => BlowWords.Contains(p, StringComparer.OrdinalIgnoreCase)
+                || p.StartsWith("Race:", StringComparison.OrdinalIgnoreCase) || p.StartsWith("Subtype:", StringComparison.OrdinalIgnoreCase)
+                || p.StartsWith("Align:", StringComparison.OrdinalIgnoreCase) || p.StartsWith("As:", StringComparison.OrdinalIgnoreCase)
+                || p.StartsWith("Type:", StringComparison.OrdinalIgnoreCase));
+            if (condition) { held += "|" + part; continue; }
+            if (held != null) yield return held;
+            held = part;
+        }
+        if (held != null) yield return held;
+    }
+
+    static readonly string[] NwRulesNames = ["Str", "Dex", "Con", "Int", "Wis", "Cha", "AllSaves", "Fortitude", "Reflex", "Will", "AllSkills",
+        "Attack", "Damage", "Speed", "SwimSpeed", "Grapple", "Trip", "Bullrush", "Disarm", "CritThreat", "AbilityDamage", "FallReduce"];
 
     static List<Given> Bonuses(World w, Creature c)
     {
@@ -37,6 +61,7 @@ public static partial class ForkIncarnum
         if (!Enabled(w) || InDeadMagic(w, c)) return list;
         list.AddRange(FeatBonuses(w, c));
         list.AddRange(AbilityBonuses(w, c));
+        list.AddRange(ActivatedBonuses(w, c));
         var t = w.Resources.TwoDA(BonusTable);
         if (t.RowCount == 0) return list;
         var shaped = ShapedMelds(c);
@@ -52,10 +77,10 @@ public static partial class ForkIncarnum
                 if (!Enum.TryParse<Chakra>(when[5..], true, out var k) || (s.Links & k) == 0) continue;
             }
             else if (!when.Equals("ALWAYS", StringComparison.OrdinalIgnoreCase)) continue;
-            int value = t.GetInt(row, "Flat") + t.GetInt(row, "Per") * s.Essentia;
-            if (value == 0) continue;
+            int value = t.GetInt(row, "Flat") + t.GetInt(row, "Per") * Counted(w, c, s);
+            if (value == 0) continue;   // a natural attack has Flat 1: there with no essentia
             int n = 0;
-            foreach (var name in t.Get(row, "Items").Split('|', StringSplitOptions.RemoveEmptyEntries))
+            foreach (var name in Items(t.Get(row, "Items")))
                 if (SkillItem(w, name) is { } item) list.Add(new Given($"{BonusSource}{at}/{row}/{n++}", item, t.Get(row, "Type"), value));
         }
         return list;
@@ -67,7 +92,93 @@ public static partial class ForkIncarnum
     static bool IsEffect(string item) =>
         item.Equals("AC", StringComparison.OrdinalIgnoreCase) || item.Equals("SR", StringComparison.OrdinalIgnoreCase) ||
         item.Equals("Initiative", StringComparison.OrdinalIgnoreCase) || item.StartsWith("Immune:", StringComparison.OrdinalIgnoreCase) ||
-        item.StartsWith("Resist:", StringComparison.OrdinalIgnoreCase);
+        (item.StartsWith("Resist:", StringComparison.OrdinalIgnoreCase) && DamageOf(item[7..]) != 0);
+
+    /// <summary>
+    /// Items that are neither a typed bonus nor an effect of their own (request 335): "Natural:&lt;fork_natural row&gt;", a natural attack
+    /// with (value − 1) more damage dice, so Flat 1 and Per 1 is a die more per essentia; "Retaliate:&lt;faces&gt;:&lt;Acid, Cold, Electrical,
+    /// Fire, Sonic&gt;", value dice of that damage to whoever hits in melee; "Sense:&lt;Darkvision, LowLight, Blindsense, Blindsight&gt;", the
+    /// sense of value feet (LowLight: any value).
+    /// </summary>
+    /// <summary>
+    /// "HitPoints": that many hit points more (not temporary, gone with the soulmeld); "HitPoints:Level": the value for each meldshaper
+    /// level of the soulmeld's class. Counted by <see cref="CreatureRules"/> through <see cref="MeldHitPoints"/>, not given as a bonus.
+    /// </summary>
+    static bool IsHitPoints(string item) => item.StartsWith("HitPoints", StringComparison.OrdinalIgnoreCase);
+
+    public static int MeldHitPoints(World w, Creature c)
+    {
+        if (!Enabled(w) || InDeadMagic(w, c)) return 0;
+        var t = w.Resources.TwoDA(BonusTable);
+        if (t.RowCount == 0) return 0;
+        var shaped = ShapedMelds(c);
+        if (shaped.Count == 0) return 0;
+        int hp = 0;
+        for (int row = 0; row < t.RowCount; row++)
+        {
+            string items = t.Get(row, "Items");
+            if (!items.StartsWith("HitPoints", StringComparison.OrdinalIgnoreCase)) continue;
+            string label = t.Get(row, "Meld");
+            int at = shaped.FindIndex(x => MeldOf(w, x.Meld) is { } m && string.Equals(m.Label, label, StringComparison.OrdinalIgnoreCase));
+            if (at < 0) continue;
+            var s = shaped[at];
+            string when = t.Get(row, "When");
+            if (when.StartsWith("LINK:", StringComparison.OrdinalIgnoreCase) && (!Enum.TryParse<Chakra>(when[5..], true, out var k) || (s.Links & k) == 0)) continue;
+            int value = t.GetInt(row, "Flat") + t.GetInt(row, "Per") * Counted(w, c, s);
+            hp += items.EndsWith(":Level", StringComparison.OrdinalIgnoreCase) ? value * MeldshaperLevel(w, c, s.Class) : value;
+        }
+        return hp;
+    }
+
+    static bool IsGrant(string item) => item.StartsWith("Natural:", StringComparison.OrdinalIgnoreCase) ||
+        item.StartsWith("Retaliate:", StringComparison.OrdinalIgnoreCase) || item.StartsWith("Sense:", StringComparison.OrdinalIgnoreCase);
+
+    public const string GrantSource = "OW_INCARNUM_CG/", LocalSenses = "OW_INC_SENSES";
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Creature, StrongBox<string>> Granted = new();
+
+    static string? SenseName(string sense) => sense.ToLowerInvariant() switch
+    {
+        "darkvision" => "OW_DARKVISION", "lowlight" => ForkSenses.LowLightName, "blindsense" => ForkSenses.BlindsenseName,
+        "blindsight" => ForkSenses.BlindsightName, _ => null,
+    };
+
+    // Natural attacks and retaliation are held by ForkCombatGrants (not saved: redone when the bonuses are); senses are tagged effects.
+    static void ApplyGrants(World w, Creature c, List<Given> grants)
+    {
+        var combat = grants.Where(g => !g.Item.StartsWith("Sense:", StringComparison.OrdinalIgnoreCase)).ToList();
+        string held = string.Join(';', combat.Select(g => $"{g.Source}={g.Item}={g.Value}"));
+        // Not saved: after a load the grants are gone though the record is the same, so the counts are checked too.
+        bool same = held == (Granted.TryGetValue(c, out var h) ? h.Value : "")
+            && Combat.ForkCombatGrants.NaturalsOf(c).Count + Combat.ForkCombatGrants.RetaliationsOf(c).Count >= combat.Count;
+        if (!same) { Combat.ForkCombatGrants.Revoke(c, GrantSource); Granted.AddOrUpdate(c, new StrongBox<string>(held)); }
+        var senses = new List<string>();
+        foreach (var g in grants)
+        {
+            if (same && !g.Item.StartsWith("Sense:", StringComparison.OrdinalIgnoreCase)) continue;
+            var p = g.Item.Split(':');
+            if (p[0].Equals("Natural", StringComparison.OrdinalIgnoreCase) && int.TryParse(p[1], out int row))
+                Combat.ForkCombatGrants.GrantNatural(w, c, GrantSource + g.Source, row, Math.Max(0, g.Value - 1));
+            else if (p[0].Equals("Retaliate", StringComparison.OrdinalIgnoreCase) && p.Length == 3 && int.TryParse(p[1], out int faces) && DamageOf(p[2]) is > 0 and var type)
+                Combat.ForkCombatGrants.GrantRetaliation(c, GrantSource + g.Source, g.Value, faces, type);
+            else if (p[0].Equals("Sense", StringComparison.OrdinalIgnoreCase) && SenseName(p[1]) is { } name)
+                senses.Add(name == ForkSenses.LowLightName ? name : name + "_" + g.Value);
+        }
+        senses.Sort(StringComparer.Ordinal);
+        string sign = string.Join(';', senses);
+        var had = c.Locals.Strings.GetValueOrDefault(LocalSenses, "").Split(';', StringSplitOptions.RemoveEmptyEntries).ToHashSet();
+        if (sign == c.Locals.Strings.GetValueOrDefault(LocalSenses, "") && senses.All(s => c.Effects.Any(e => e.Creator == c.Id && e.Tag == s))) return;
+        var system = w.System<EffectSystem>();
+        system.RemoveWhere(c, e => e.Creator == c.Id && had.Contains(e.Tag), includeHidden: true);
+        var k = EffectConstants.Of(w);
+        foreach (var s in senses)
+        {
+            // A carrier that does nothing itself: armour class +0, the tag is what the senses read.
+            var e = new Effect { Type = NwRules.EffectAcIncrease, SubType = k.Extraordinary, Creator = c.Id, Tag = s };
+            e.Ints[1] = NwRules.AcDodge; e.Ints[2] = NwRules.AcVsDamageTypeAll;
+            system.Apply(e, k.Permanent, c, 0);
+        }
+        if (sign.Length == 0) c.Locals.Strings.Remove(LocalSenses); else c.Locals.Strings[LocalSenses] = sign;
+    }
 
     static int AcKind(string type) => type.ToLowerInvariant() switch
     {
@@ -81,13 +192,18 @@ public static partial class ForkIncarnum
         "morale" => 1, "insight" => 2, "luck" => 3, "competence" => 4, "enhancement" => 5, "sacred" => 7, "profane" => 8, _ => 0,
     };
 
-    static int ImmunityOf(string name) => name.ToLowerInvariant() switch
-    {
-        "mind" => NwRules.ImmunityMind, "poison" => NwRules.ImmunityPoison, "disease" => NwRules.ImmunityDisease,
-        "fear" => NwRules.ImmunityFear, "paralysis" => NwRules.ImmunityParalysis, "sleep" => NwRules.ImmunitySleep,
-        "death" => NwRules.ImmunityDeath, "abilitydecrease" => NwRules.ImmunityAbilityDecrease, "criticalhit" => NwRules.ImmunityCriticalHit, "knockdown" => NwRules.ImmunityKnockdown,
-        _ => NwRules.ImmunityNone,
-    };
+    // IMMUNITY_TYPE_* by name (as ForkBonuses' "Immune:" names; Death and DeathMagic are the same).
+    static readonly string[] ImmunityNames =
+    [
+        "", "Mind", "Poison", "Disease", "Fear", "Trap", "Paralysis", "Blindness", "Deafness", "Slow", "Entangle", "Silence", "Stun", "Sleep", "Charm",
+        "Dominate", "Confusion", "Cursed", "Dazed", "AbilityDecrease", "AttackDecrease", "DamageDecrease", "DamageImmunityDecrease", "AcDecrease",
+        "MovementSpeedDecrease", "SavingThrowDecrease", "SpellResistanceDecrease", "SkillDecrease", "Knockdown", "NegativeLevel", "SneakAttack",
+        "CriticalHit", "DeathMagic",
+    ];
+
+    static int ImmunityOf(string name) =>
+        name.Equals("Death", StringComparison.OrdinalIgnoreCase) ? NwRules.ImmunityDeath
+            : Math.Max(NwRules.ImmunityNone, Array.FindIndex(ImmunityNames, n => n.Length > 0 && n.Equals(name, StringComparison.OrdinalIgnoreCase)));
 
     static int DamageOf(string name) => name.ToLowerInvariant() switch
     {
@@ -98,9 +214,11 @@ public static partial class ForkIncarnum
     /// <summary>Makes the creature's bonuses match its soulmelds, its essentia and its links (only changes what changed).</summary>
     public static void ApplyBonuses(World w, Creature c)
     {
+        ForkSoulborn.Refresh(w, c);
         var want = Bonuses(w, c);
         var fx = want.Where(g => IsEffect(g.Item)).ToList();
-        var typed = want.Where(g => !IsEffect(g.Item)).ToList();
+        var grants = want.Where(g => IsGrant(g.Item)).ToList();
+        var typed = want.Where(g => !IsEffect(g.Item) && !IsGrant(g.Item) && !IsHitPoints(g.Item)).ToList();
         string sign = string.Join(';', typed.Select(g => $"{g.Source}={g.Item}={g.Type}={g.Value}"));
         if (sign != c.Locals.Strings.GetValueOrDefault(LocalBonuses, ""))
         {
@@ -109,6 +227,7 @@ public static partial class ForkIncarnum
             if (sign.Length == 0) c.Locals.Strings.Remove(LocalBonuses); else c.Locals.Strings[LocalBonuses] = sign;
         }
         ApplyEffects(w, c, fx);
+        ApplyGrants(w, c, grants);
     }
 
     // The effects are real ones (the engine works out what counts); redone only if they are not as wanted.

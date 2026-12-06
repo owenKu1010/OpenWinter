@@ -22,7 +22,7 @@ public class ForkPsiAmountTests
         Table("fork_psionics", $" Class Book Powers Ability\n0 {Psion} t_book t_powers INT\n");
         Table("t_book", " PowersKnown MaxPowerLevel PowerPoints\n0 3 1 2\n1 5 1 6\n2 7 2 11\n3 9 2 17\n4 11 3 25\n5 13 3 35\n");
         Table("t_powers", $" Label Level FeatID RealSpellID\n0 feedback 1 100 {Feedback}\n1 revive 1 101 {Revive}\n");
-        Table("fork_powers", $" Spell Script Augment AmountMin AmountMax\n0 {Feedback} a 0 1 ML\n1 {Revive} b 0 **** ****\n");
+        Table("fork_powers", $" Spell Script Augment AmountMin AmountMax Split\n0 {Feedback} a 0 1 ML 1\n1 {Revive} b 0 **** **** ****\n");
         rm.AddFirst(source);
         var w = new World(rm);
         w.Register(w.Module);
@@ -63,6 +63,23 @@ public class ForkPsiAmountTests
         Assert.Equal(2, HitPoints.DeadRounds(w, victim));
         victim.IsDead = false;                                                    // raised
         Assert.Equal(-1, HitPoints.DeadRounds(w, victim));
+    }
+
+    [DataFact]
+    public void ABurnSplitAcrossAbilitiesIsKeptOnlyWhenItFits()
+    {
+        var (w, area, pc) = Make();
+        Assert.True(ForkPsionics.CanSplit(w, Feedback));
+        Assert.False(ForkPsionics.CanSplit(w, Revive));
+        ForkPsionics.SetAmount(pc, Feedback, 4);
+        ForkPsionics.SetSplit(pc, Feedback, "0,0,0,2,1,1");                         // 4 burned from Int, Wis, Cha
+        Assert.Equal("0,0,0,2,1,1", ForkPsionics.SplitOf(w, pc, Feedback, 5));
+        ForkPsionics.SetSplit(pc, Feedback, "0,0,0,2,1,0");                         // adds up to 3, not 4
+        Assert.Equal("", ForkPsionics.SplitOf(w, pc, Feedback, 5));
+        ForkPsionics.SetSplit(pc, Feedback, "1,0,0,1,1,1");                         // burns the one raised (Str: the choice's tens digit 0)
+        Assert.Equal("", ForkPsionics.SplitOf(w, pc, Feedback, 5));
+        ForkPsionics.SetSplit(pc, Feedback, "");
+        Assert.Equal("", ForkPsionics.SplitOf(w, pc, Feedback, 5));
     }
 
     [DataFact]

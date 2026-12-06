@@ -35,7 +35,7 @@ public static class ForkFeatGifts
     public static void Sync(World w, Creature c)
     {
         var t = w.Resources.TwoDA(Table);
-        if (t.RowCount == 0 || c.IsDestroyed) return;
+        if (c.IsDestroyed) return;
         bool on = Combat.ForkClassRules.Pnp(w);
         var ints = c.Locals.Ints;
         foreach (var (column, local, min) in Grants)
@@ -55,7 +55,7 @@ public static class ForkFeatGifts
             else if (want == 0) ints.Remove(marker);
             c.Locals.Touch(marker);
         }
-        int regen = on ? Best(w, c, "Regen") : 0;
+        int regen = Math.Max(on ? Best(w, c, "Regen") : 0, ForkMonsterClass.Regeneration(w, c));   // request 461, 1: a monster class's Regen column too
         var have = c.Effects.FirstOrDefault(e => e.Tag == RegenTag);
         if (have != null && (regen == 0 || have.Ints[0] != regen)) { w.System<EffectSystem>().RemoveWhere(c, e => e.Tag == RegenTag, includeHidden: true); have = null; }
         if (regen > 0 && have == null)

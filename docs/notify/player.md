@@ -27,7 +27,8 @@ area; "all" means every connected player (`World.NotifyAll`).
 | `mouse-cursor` | area | the object | `cursor` (MOUSECURSOR_*, -1 = default) | SetObjectMouseCursor |
 | `ui-discovery` | area | the object | `mask` (OBJECT_UI_DISCOVERY_*) | SetObjectUiDiscoveryMask |
 | `text-bubble` | area | the object | `mode` (OBJECT_UI_TEXT_BUBBLE_OVERRIDE_*), `text` | SetObjectTextBubbleOverride |
-| `journal` | player | the PC | `tag`, `state`, `name`, `text`, `end`, `priority`, `picture`, `xp`, `day`, `time` (ms of day), `removed` = false; or `tag`, `removed` = true | Journal quest added/updated or removed |
+| `journal` | player | the PC | `tag`, `state`, `name`, `text`, `end`, `priority`, `picture`, `xp`, `day`, `time` (ms of day), `removed` = false; or `tag`, `removed` = true | Journal quest added/updated or removed. A dynamic quest (request 490) comes the same way with `tag` `dyn:<id>`, and in addition `dynamic` = true, `source` (who gave it) and `failed` (state 2); `end` is true for done and failed |
+| `narrate` | player | the PC | `text`, `style` (0 plain, 1 scene title, 2 DM whisper), `from` (name shown, default 城主) | Narration from the dungeon master or a script (`World.Narrate`, `OW_Narrate`, dm-action `narrate`; request 488). The same text also arrives as a chat-log message. The client shows it apart from chat (a banner). |
 | `nui-open` | player | the PC | `token`, `id`, `resref` (NuiCreateFromResRef) or `window` (NUI json) | Open a NUI window |
 | `nui-close` | player | the PC | `token` | Close a NUI window (NuiDestroy or replaced by a window with the same id) |
 | `nui-bind` | player | the PC | `token`, `bind`, `value` (json) | Bind value set by the server |

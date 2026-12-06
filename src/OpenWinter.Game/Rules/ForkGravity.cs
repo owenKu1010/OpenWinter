@@ -64,7 +64,7 @@ public static class ForkGravity
     /// falls back on Strength) +2 in heavy gravity and -2 in light.
     /// </summary>
     public static int ClimbDc(World w, Creature c) =>
-        w.System<Skills.SkillSystem>().Added("Climb") >= 0 ? 0 : Of(w, c) switch { Gravity.Heavy => 2, Gravity.Light => -2, _ => 0 };
+        w.System<Skills.SkillSystem>().Found("Climb") >= 0 ? 0 : Of(w, c) switch { Gravity.Heavy => 2, Gravity.Light => -2, _ => 0 };
 
     /// <summary>Whether the creature floats where it is: no gravity, or subjective gravity (it moves by falling where it will).</summary>
     public static bool Floats(World w, Creature c) => Of(w, c) is Gravity.None or Gravity.Subjective;

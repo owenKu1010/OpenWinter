@@ -103,7 +103,14 @@ static partial class ObjectPlugin
         int hp = n.PopInt();
         switch (o)
         {
-            case Creature c: c.MaxHitPoints = hp; break;
+            // The original sets the object's base hit points (m_nBaseHitPoints), the creature's rolled hit dice: Constitution
+            // and feats still go on top. Setting the maximum itself lasted only until the next sync worked it out again
+            // (an astral construct's Buff healed but never raised the maximum).
+            case Creature c:
+                Rules.CreatureRules.EnsureInit(n.World, c);
+                c.BaseHitPoints = hp;
+                Rules.CreatureRules.SyncHitPoints(n.World, c);
+                break;
             case Placeable p: p.HitPoints = hp; break;
             case Door d: d.HitPoints = hp; break;
         }

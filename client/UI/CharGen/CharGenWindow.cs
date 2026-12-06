@@ -136,11 +136,11 @@ public partial class CharGenWindow : UiTheme.Window
         {
             case "chargen-data":
                 _model = ChargenModel.Parse(m.Json);
-                _n.Level.PnpFamiliars = (_model.PnpFamiliarsDefault || Settings.Current.Gameplay.PnpFamiliars) && _model.PnpFamiliars.Count > 0;
+                _n.Level.PnpFamiliars = _model.PnpFamiliarsDefault && _model.PnpFamiliars.Count > 0;   // the host's rule (PnpRule.Familiars)
                 _steps = new LevelSteps
                 {
                     Model = _model, Content = Session.Content, Choice = () => _n.Level, Plan = () => _plan,
-                    Changed = () => { Validate(); Render(); }, Describe = Describe, Recommend = part => Recommend(part),
+                    Changed = () => { Validate(); Render(); }, Describe = Describe, DescribeText = (title, text) => SetDescription(title, text), Recommend = part => Recommend(part),
                     Request = (kind, data) => Session.Request(kind, data),
                     ExplainLanguages = () => SetDescription(LanguageRuleSwitch.Title, UiLanguage.T(LanguageRuleSwitch.Explanation)),
                 };
@@ -170,8 +170,12 @@ public partial class CharGenWindow : UiTheme.Window
                         string label = t.TryGetProperty("label", out var l) && l.ValueKind == JsonValueKind.String ? l.GetString() ?? "" : "";
                         bool ok = !t.TryGetProperty("canTake", out var c) || c.ValueKind != JsonValueKind.False;
                         string why = t.TryGetProperty("reason", out var r) && r.ValueKind == JsonValueKind.String ? r.GetString() ?? "" : "";
+                        if (!ok && why.Length == 0 && doc.RootElement.TryGetProperty("classic", out var cl) && cl.ValueKind == JsonValueKind.False)
+                            why = UiLanguage.T("Not for this race");      // tabletop: the race or its creature type (F8-75)
                         if (label.Length > 0) _prcTake[label] = (ok, why);
                     }
+                // one taken before the race changed and no longer allowed is put back, so the build isn't refused at the end
+                if (_n.Templates.RemoveAll(l => _prcTake.TryGetValue(l, out var take) && !take.Ok) > 0) KeepAlignmentLegal();
                 if (_step == Step.Template) Render();
                 break;
             }
@@ -619,9 +623,10 @@ public partial class CharGenWindow : UiTheme.Window
     void RenderTemplate()
     {
         var m = _model!;
-        if (m.Templates.Any(t => t.PrcLabel.Length > 0))
+        if (m.Templates.Count > 0)
         {
-            // Ask again only when what the answer depends on has changed.
+            // Ask again only when what the answer depends on has changed. Classic rules: PRC's ruling for race, alignment and
+            // class; tabletop (F8-75): whether the race and its creature type may take each (fork_template Races and Types).
             string key = $"{_n.Race}|{_n.LawChaos}|{_n.GoodEvil}|{_n.Level.Class}";
             if (key != _prcAsked && _n.Race >= 0)
             {
@@ -1120,17 +1125,22 @@ public partial class CharGenWindow : UiTheme.Window
         {
             var card = SelectCard.Create(c.Name, UiLanguage.F("d{0} hit die  ·  {1} + INT skill points", c.Int("hitDie"), c.Int("skillPoints")), ChargenModel.Icon(Session.Content, c.Icon), 38);
             card.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-            if (Chip.Restored(c.Int("restored")) is { } restoredTag) card.Trailing.AddChild(restoredTag);
-            if (c.Bool("caster")) card.Trailing.AddChild(Chip.Create("Spells", Palette.Magic));
+            // Every card the same size: a long name or many tags must not widen its column or its row (the name is trimmed, the tooltip has it whole).
+            card.TitleLabel.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+            card.TooltipText = c.Name;
+            card.CustomMinimumSize = new Vector2(0, 66);
+            if (Chip.Restored(c.Int("restored")) is { } restoredTag) card.Chips.AddChild(restoredTag);
+            if (c.Bool("caster")) card.Chips.AddChild(Chip.Create("Spells", Palette.Magic));
+            if (c.Int("variants") > 0) card.Chips.AddChild(Chip.Create("Has variants", Palette.Accent, tooltip: UiLanguage.F("{0} class variants or alternate class features can be taken at the first level (PnP rules)", c.Int("variants"))));
             card.Trailing.AddChild(FavoriteStar(c.Id));
-            if (m.Races.GetValueOrDefault(_n.Race)?.Int("favored", -1) == c.Id) card.Trailing.AddChild(Chip.Create("Favoured", Palette.Accent, tooltip: "Your race's favoured class: no multiclass experience penalty"));
+            if (m.Races.GetValueOrDefault(_n.Race)?.Int("favored", -1) == c.Id) card.Chips.AddChild(Chip.Create("Favoured", Palette.Accent, tooltip: "Your race's favoured class: no multiclass experience penalty"));
             card.Selected = c.Id == _n.Level.Class;
             int id = c.Id;
             if (c.Bool("prestige"))
             {
                 // Browsing only: shows the class's description without choosing it.
                 card.Disabled = true;
-                card.Trailing.AddChild(Chip.Create("Prestige", Palette.Plot));
+                card.Chips.AddChild(Chip.Create("Prestige", Palette.Plot));
                 var entry = c;
                 card.Pressed += () => ShowPrestige(entry);
             }
@@ -1731,8 +1741,8 @@ public partial class CharGenWindow : UiTheme.Window
         }
         Field("First name", _n.FirstName, t => _n.FirstName = t, placeholder: "Required", required: true);
         Field("Last name", _n.LastName, t => _n.LastName = t, placeholder: "Optional");
-        Field("Age", _n.Age >= 0 ? _n.Age.ToString() : _model!.DefaultAge(_n.Race, _n.Level.Class).ToString(), t => _n.Age = int.TryParse(t, out var a) ? a : -1, 4);
-        if (_model!.AgeHint(_n.Race, _n.Level.Class) is { Length: > 0 } ageHint)
+        Field("Age", _n.Age >= 0 ? _n.Age.ToString() : _model!.DefaultAge(_n.Race, _n.Level.Class, _n.Level.Feats).ToString(), t => _n.Age = int.TryParse(t, out var a) ? a : -1, 4);
+        if (_model!.AgeHint(_n.Race, _n.Level.Class, _n.Level.Feats) is { Length: > 0 } ageHint)
         {
             grid.AddChild(new Control());
             var hint = Ui.Text(ageHint, Ui.TextStyle.Caption, Palette.TextSecondary);

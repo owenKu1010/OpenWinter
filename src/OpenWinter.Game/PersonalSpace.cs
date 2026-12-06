@@ -81,12 +81,15 @@ namespace OpenWinter.Game
             c.SpaceAppearance = c.AppearanceType;
         }
 
+        /// <summary>Request 72/32: a creature a size category larger or smaller for a while (OpenWinter.SizeChange) takes up as much more or less room, as its model is drawn.</summary>
+        static float SizeFactor(Creature c) => c.SizeShift == 0 ? 1f : MathF.Pow(Rules.ForkSizeChange.ScaleStep, c.SizeShift);
+
         /// <summary>PERSPACE: the creature's own size against walls, and the step of the free spot search.</summary>
         public static float Radius(World world, Creature c)
         {
             if (c.Overrides?.PersonalSpace is float set) return set;
             Radii(world, c);
-            return c.SpaceRadius;
+            return c.SpaceRadius * SizeFactor(c);
         }
 
         /// <summary>CREPERSPACE: how far other creatures keep from this one (the two values add up).</summary>
@@ -94,7 +97,7 @@ namespace OpenWinter.Game
         {
             if (c.Overrides?.CreaturePersonalSpace is float set) return set;
             Radii(world, c);
-            return c.SpaceCreature;
+            return c.SpaceCreature * SizeFactor(c);
         }
 
         public static bool IsGhost(Creature c)
@@ -344,11 +347,12 @@ namespace OpenWinter.Game
         public static List<(Vector2 Centre, float Radius)>? Obstacles(World world, Creature c, GameObject? target)
         {
             var area = c.Area;
-            if (area == null || IsGhost(c) || c.Society.Seen.Count + c.Society.Heard.Count == 0) return null;
+            var wards = area == null ? null : Rules.ForkWards.Circles(world, c);   // request 122: a ward that bars it is a wall for its path
+            if (area == null || IsGhost(c) || c.Society.Seen.Count + c.Society.Heard.Count == 0) return wards;
             float own = CreatureSpace(world, c);
             var near = NearBuffer();
             area.CreatureGrid.Near(c.Position, PlanRange, near);
-            List<(Vector2, float)>? list = null;
+            List<(Vector2, float)>? list = wards;
             foreach (var o in near)
             {
                 // Planning is for scripted movement, which goes around busy or non-friendly creatures, and round players

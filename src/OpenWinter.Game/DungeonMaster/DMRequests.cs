@@ -55,6 +55,14 @@ public static class DMRequests
             "immortal" when target != null => DMActions.ToggleImmortal(w, s, target),
             "ai" when target != null => DMActions.ToggleAI(w, s, target),
             "rest" when target != null => DMActions.ForceRest(w, s, target),
+            "say" when target != null => DMActions.Say(w, s, target, r.Str("text"), r.Int("volume")),   // request 487: an NPC speaks
+            "emote" when target != null => DMActions.Emote(w, s, target, r.Int("value", -1), r.Float("amount")),                  // request 487
+            "move-to" when target != null => DMActions.MoveTo(w, s, target, r.Vec("pos"), r.Int("value") != 0),
+            "follow" when target != null && w.Get(r.Id("item")) is { } leader => DMActions.Follow(w, s, target, leader),
+            "attack" when target != null && w.Get(r.Id("item")) is { } victim => DMActions.Attack(w, s, target, victim),
+            "stop" when target != null => DMActions.Stop(w, s, target),
+            "narrate" => DMActions.Narrate(w, s, r.Str("text"), target, r.Int("value"), r.Str("name")),   // request 488
+            "check" when target != null => DMActions.Check(w, s, target, r.Str("type"), r.Int("value", -1), r.Int("amount"), r.Str("text")),   // request 491
             "jet" when target != null => DMActions.Jet(w, s, target),      // request 385: the creature's jet (OW_JET_FT), by hand
             "limbo" when target != null => DMActions.Limbo(w, s, target),
             "lock" when target != null => DMActions.ToggleLock(w, s, target),
@@ -205,7 +213,10 @@ public static class DMRequests
         var talk = r.World.Resources.Talk;
         var list = r.World.Areas.Where(a => a.Tag.StartsWith(ForkHomes.InstanceTag, StringComparison.Ordinal)).Select(a =>
         {
-            uint ownerId = uint.TryParse(a.Tag[ForkHomes.InstanceTag.Length..], out var id) ? id : 0;
+            string ownerPart = a.Tag[ForkHomes.InstanceTag.Length..];
+            // An added room or the yard is tagged <owner id>_<number>.
+            if (ownerPart.IndexOf('_') is > 0 and var cut) ownerPart = ownerPart[..cut];
+            uint ownerId = uint.TryParse(ownerPart, out var id) ? id : 0;
             var owner = r.World.Get(ownerId);
             return new
             {
@@ -221,7 +232,7 @@ public static class DMRequests
     }
 
     /// <summary>
-    /// <c>dm-home</c> {area, action}: <c>save</c> writes the home out as it stands, <c>clear</c> takes its furniture
+    /// <c>dm-home</c> {area, action}: <c>save</c> writes the home out as it stands, <c>forget</c> deletes the owner's home for good (owner online), <c>clear</c> takes its furniture
     /// away, <c>reset</c> writes it out and then destroys the loaded area so the owner gets a fresh copy of the
     /// blueprint next time (a reset only goes through when nobody is inside — DestroyArea refuses those).
     /// </summary>
@@ -240,6 +251,16 @@ public static class DMRequests
                 foreach (var piece in home.Objects.OfType<Placeable>()
                     .Where(p => p.Tag.StartsWith(ForkHomes.FurnishTag, StringComparison.Ordinal)).ToList())
                     r.World.Destroy(piece);
+                break;
+            case "forget":
+                // Gives the character's home up for good (saved room, style, rooms, yard): the owner has to be online, since
+                // the saved copy is keyed by the character; refused while anyone else stands in any room of it.
+                {
+                    string part = home.Tag[ForkHomes.InstanceTag.Length..];
+                    if (part.IndexOf('_') is > 0 and var cut) part = part[..cut];
+                    if (uint.TryParse(part, out var ownerId) && r.World.Get(ownerId) is Creature owner)
+                        ForkHomes.Forget(r.World, owner);
+                }
                 break;
             case "reset":
                 if (ForkHomes.SaveClosed(r.World, home)) WorldObjects.AreaInstancing.Destroy(r.World, home);

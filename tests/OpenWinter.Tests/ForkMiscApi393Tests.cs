@@ -51,6 +51,26 @@ public class ForkMiscApi393Tests
     }
 
     [DataFact]
+    public void AnArmedRowNeedsTheDeclaredBlowAndASavedTargetGetsTheOnSaveCondition()
+    {
+        using var s = new Scene();
+        Table(s, "fork_onhit", "   Feat Effect Save SaveType DC Rounds Chance Melee Armed OnSave\n0  9500 NAUSEATED 1 0 0 2 **** **** OW_ARMED SHAKEN\n");
+        s.Give(s.Pc, EquipSlot.RightHand, s.Make(Longsword));
+        s.Pc.Abilities[NwRules.AbilityStr] = 30;
+        var foe = s.Foe(1.2f, 0);
+        s.Pc.Feats.Add(9500);
+        s.Pc.Locals.Ints["OW_ARMED"] = 0;
+        Swing(s, foe);
+        Assert.Empty(foe.Effects.Where(e => e.Tag == CombatSystem.NauseatedTag || e.Tag == ForkClassRules.ShakenTag));   // not declared: nothing
+        foe.CurrentHitPoints = foe.MaxHitPoints;
+        s.Pc.Locals.Ints["OW_ARMED"] = 1;
+        Swing(s, foe);
+        Assert.Contains(foe.Effects, e => e.Tag == ForkClassRules.ShakenTag);      // DC 0: the save holds, the OnSave condition goes on
+        Assert.DoesNotContain(foe.Effects, e => e.Tag == CombatSystem.NauseatedTag);
+        Assert.Equal(0, s.Pc.Locals.Ints["OW_ARMED"]);                              // the declaration is used up
+    }
+
+    [DataFact]
     public void AConditionFromAFeatIsNotPutOnUnderTheClassicRules()
     {
         using var s = new Scene();

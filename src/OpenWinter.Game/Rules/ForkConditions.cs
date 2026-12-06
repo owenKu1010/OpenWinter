@@ -28,7 +28,7 @@ namespace OpenWinter.Game.Rules;
 /// </summary>
 public static class ForkConditions
 {
-    public const string Fascinated = "FASCINATED", Sickened = "SICKENED", Calmed = "CALMED", Mark = "OW_COND:";
+    public const string Fascinated = "FASCINATED", Sickened = "SICKENED", Shaken = "SHAKEN", Calmed = "CALMED", Mark = "OW_COND:";
     /// <summary>NWNX event on the creature whose calm ended: REASON (DAMAGE, ATTACK, SPELL, SCRIPT), BY.</summary>
     public const string CalmEndEvent = "OW_ON_CALM_END";
     /// <summary>NWNX event on the creature whose fascination ended: REASON (DAMAGE, ATTACK, SPELL, THREAT, SCRIPT), BY.</summary>
@@ -63,6 +63,9 @@ public static class ForkConditions
         kind = Clean(kind);
         return c.Effects.Any(e => Is(e, kind));
     }
+
+    /// <summary>Whether the creature is shaken: the SHAKEN condition (<see cref="Shaken"/>), or an effect tagged ZH_Shaken as older scripts made it.</summary>
+    public static bool IsShaken(GameObject c) => Has(c, Shaken) || c.Effects.Any(e => e.Tag == Combat.ForkClassRules.ShakenTag);
 
     /// <summary>Sickened: -2 on ability checks (PnP only; the callers check the rules).</summary>
     public static int AbilityCheckPenalty(Creature c) => Has(c, Sickened) ? -2 : 0;

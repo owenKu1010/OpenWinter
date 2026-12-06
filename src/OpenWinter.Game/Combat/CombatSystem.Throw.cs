@@ -1,3 +1,4 @@
+using OpenWinter.Game.Inventory;
 using OpenWinter.Game.Objects;
 using OpenWinter.Game.Rules;
 
@@ -47,6 +48,31 @@ public sealed partial class CombatSystem
         var o = Resolve(a, 1f);
         if (!back && !weapon.IsDestroyed)
             _world.Inventory.Drop(weapon, new Location(target.Area!.Id, target.Position, 0), c);
+        else if (back && !weapon.IsDestroyed)
+            SendBack(c, weapon);
         return o.Hit ? ThrowHit : ThrowMiss;
+    }
+
+    /// <summary>
+    /// A returning weapon has been thrown (DMG p.226: "It returns to the thrower just before the thrower's next turn, and therefore can't
+    /// be used again until then"): it leaves the hand for the pack, where it can't be worn or used (<see cref="ForkItemLock.InFlight"/>),
+    /// and a round later comes back to the main hand, or stays in the pack when the hand is taken. Tabletop rules only.
+    /// </summary>
+    public void SendBack(Creature c, Item weapon)
+    {
+        if (weapon.IsDestroyed || ForkItemLock.InFlight(weapon)) return;
+        if (_world.Inventory.Owner(weapon) != c) return;
+        if (InventorySystem.SlotOf(c, weapon) >= 0) _world.Inventory.Unequip(c, weapon, force: true);
+        ForkItemLock.SetInFlight(weapon, true);
+        _world.After(RoundSeconds, () => ComeBack(c, weapon), persist: false);
+    }
+
+    /// <summary>The returning weapon arrives (a round after the throw): back in the main hand if it is empty.</summary>
+    public void ComeBack(Creature c, Item weapon)
+    {
+        if (!ForkItemLock.InFlight(weapon)) return;
+        ForkItemLock.SetInFlight(weapon, false);
+        if (weapon.IsDestroyed || c.IsDestroyed || HitPoints.IsDead(c) || _world.Inventory.Owner(weapon) != c) return;
+        if (!c.Equipment.ContainsKey(EquipSlot.RightHand)) _world.Inventory.Equip(c, weapon, EquipSlot.Index(EquipSlot.RightHand), force: true);
     }
 }

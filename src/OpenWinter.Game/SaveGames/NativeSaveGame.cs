@@ -108,6 +108,7 @@ public static class NativeSaveGame
             PnpOff3Choice = current.PnpOff3Choice,
             CharGenRoll = current.CharGenRoll,
         };
+        foreach (var (k, v) in current.PrcSwitchChoices) world.PrcSwitchChoices[k] = v;   // the host's PRC switches go on to a loaded game
         var oldPersistence = current.System<PersistenceSystem>();
         var persistence = world.System<PersistenceSystem>();
         persistence.RootOverride = oldPersistence.RootOverride;

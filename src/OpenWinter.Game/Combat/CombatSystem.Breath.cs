@@ -24,7 +24,8 @@ public sealed partial class CombatSystem
 {
     public const string BreathTable = "fork_breath", BreathTypeLocal = "OW_BREATH_TYPE", BreathNextLocal = "OW_BREATH_NEXT_";
     /// <summary>Breath's answers: the number it hit (0 or more), or a refusal.</summary>
-    public const int BreathNoRow = -1, BreathNotAllowed = -2, BreathClassic = -3, BreathCannot = -4, BreathCooling = -5, BreathGrappled = -6, BreathBadType = -7, BreathTooFewHd = -8;
+    public const int BreathNoRow = -1, BreathNotAllowed = -2, BreathClassic = -3, BreathCannot = -4, BreathCooling = -5, BreathGrappled = -6, BreathBadType = -7, BreathTooFewHd = -8, BreathNoAmmo = -9;
+    public const string AmmoLocal = "OW_AMMO_";
 
     static readonly (string Name, int Type, int Save)[] BreathKinds =
     [
@@ -136,8 +137,9 @@ public sealed partial class CombatSystem
         if (c.Area == null || !free && (HitPoints.IsDead(c) || !CanAttack(c))) return BreathCannot;
         int hd = BreathHitDice(c);
         if (hd < t.GetInt(row, "MinHD", 0)) return BreathTooFewHd;
+        bool hurl = string.Equals(t.Get(row, "Shape"), "Hurl", StringComparison.OrdinalIgnoreCase);   // request 469: a rock thrown at a square (the siege golem)
         var types = BreathTypes(t.Get(row, "DamageTypes"));
-        if (types.Count == 0) types.Add(t.GetInt(row, "DamageType", CombatK.DamageFire));
+        if (types.Count == 0) types.Add(t.GetInt(row, "DamageType", hurl ? CombatK.DamageBludgeoning : CombatK.DamageFire));
         if (damageType != 0 && !types.Contains(damageType)) return BreathBadType;
         int type = damageType != 0 ? damageType : c.Locals.Ints.GetValueOrDefault(BreathTypeLocal);
         if (!types.Contains(type)) type = types[0];
@@ -145,12 +147,22 @@ public sealed partial class CombatSystem
         if (!free && c.Locals.Floats.GetValueOrDefault(cool) > _world.Time) return BreathCooling;
         if (!free && GrappleBreath(c) == 0) return BreathGrappled;
 
+        if (hurl && toward == null) return BreathCannot;
+        string ammoKey = AmmoLocal + t.Get(row, "Label").ToLowerInvariant();
+        if (hurl && BreathDice(t.Get(row, "Ammo")) is var (an, ad))
+        {
+            if (!c.Locals.Ints.ContainsKey(ammoKey)) { c.Locals.Ints[ammoKey] = Dice.Roll(an, ad); c.Locals.Touch(ammoKey); }   // as many as it was made with, rolled when it first throws
+            if (c.Locals.Ints[ammoKey] <= 0) return BreathNoAmmo;
+        }
         float len = BreathLength(t, row, hd) * FeetToMeters;
         bool burst = string.Equals(t.Get(row, "Shape"), "Burst", StringComparison.OrdinalIgnoreCase);   // request 440: all round the user, LenMin feet
         bool cone = burst || string.Equals(t.Get(row, "Shape"), "Cone", StringComparison.OrdinalIgnoreCase);
         float half = Math.Max(1, t.GetInt(row, "Width", 5)) * FeetToMeters / 2;
         double arc = Math.Clamp(burst ? 360 : t.GetInt(row, "Arc", 90), 1, 360) * Math.PI / 180 / 2;
         var spot = new Vector2(c.Position.X, c.Position.Y);
+        Vector2? impact = null;
+        if (hurl) impact = HurlImpact(c, toward!, t, row, len, hd);
+        if (hurl && c.Locals.Ints.ContainsKey(ammoKey)) { c.Locals.Ints[ammoKey]--; c.Locals.Touch(ammoKey); }
         double angle = c.Facing * Math.PI / 180;
         var way = toward != null && toward != c ? new Vector2(toward.Position.X, toward.Position.Y) - spot : Vector2.Zero;
         var dir = way.LengthSquared() > 0.01f ? Vector2.Normalize(way) : new Vector2((float)Math.Cos(angle), (float)Math.Sin(angle));
@@ -158,21 +170,29 @@ public sealed partial class CombatSystem
         // the same dice for everyone in it
         int dice = 0, die = 8;
         if (BreathDice(t.Get(row, "Dice")) is var (n0, d0)) (dice, die) = (n0, d0);
+        if (BreathDice(t.Get(row, "BigDice")) is var (nb, db) && hd >= t.GetInt(row, "BigHD", int.MaxValue)) (dice, die) = (nb, db);   // 469: the siege golem of 31 Hit Dice or more throws 6d8
         if (BreathDice(t.Get(row, "DicePer")) is var (n1, d1) && t.GetInt(row, "PerHD", 0) is > 0 and var per)
         {
             if (t.Get(row, "Dice").Length == 0 || BreathDice(t.Get(row, "Dice")) == null) die = d1;
             dice += n1 * (hd / per);
         }
         int damage = dice > 0 ? Dice.Roll(dice, die) : 0;
+        if (hurl && t.GetInt(row, "StrMod", 0) != 0) damage += CreatureRules.AbilityModifier(_world, c, NwRules.AbilityStr);   // "6d6 + the Strength modifier"
         int dc = SpecialDc(c, t.Get(row, "DC"));
         int save = t.Get(row, "Save").ToLowerInvariant() switch { "fort" or "fortitude" => NwRules.SaveFort, "will" => NwRules.SaveWill, _ => NwRules.SaveReflex };
         int saveType = BreathSaveType(type);
         bool foesOnly = t.GetInt(row, "Foes", 0) != 0;
         if (!free) TurnEconomy.Note(_world, c, t.GetInt(row, "Action", TurnEconomy.Standard));
-        if (!free && BreathDice(t.Get(row, "Cooldown")) is var (cn, cd) && cn > 0)
+        if (!free && (BreathDice(t.Get(row, "Cooldown")) is var (cn, cd) && cn > 0 || int.TryParse(t.Get(row, "Cooldown"), out cn) && cn > 0 && (cd = 1) > 0))   // "1d4", or a plain number of rounds (request 468 area)
         {
             c.Locals.Floats[cool] = (float)(_world.Time + (Dice.Roll(cn, cd) + t.GetInt(row, "CooldownPlus", 0)) * RoundSeconds);
             c.Locals.Touch(cool);
+        }
+        if (hurl && !free && t.GetInt(row, "Reload", 0) is > 0 and var moves)   // 469: loading takes this many move actions (3 seconds each): the golem does nothing else meanwhile, and what it does after slows its next throw
+        {
+            float secs = moves * RoundSeconds / 2;
+            c.Locals.Floats[cool] = (float)(_world.Time + secs); c.Locals.Touch(cool);
+            c.Actions.Insert(Math.Min(1, c.Actions.Count), new WaitAction { Remaining = secs });
         }
         int hit = 0;
         foreach (var o in c.Area.Objects.ToArray())
@@ -180,20 +200,91 @@ public sealed partial class CombatSystem
             if (o is not Creature foe || foe == c || HitPoints.IsDead(foe) || foe.Area != c.Area) continue;
             bool friend = _world.Factions.IsFriendOf(c, foe);
             if (foesOnly && friend) continue;
+            if (impact is { } hit2)
+            {
+                if (Vector2.Distance(new Vector2(foe.Position.X, foe.Position.Y), hit2) > half + 0.3f) continue;   // only the square it lands on
+            }
             var rel = new Vector2(foe.Position.X, foe.Position.Y) - spot;
             float along = Vector2.Dot(rel, dir);
-            if (!burst && (along < -0.3f || along > len + 0.3f)) continue;
-            if (cone ? rel.Length() > len + 0.3f || rel.LengthSquared() > 0.01f && Math.Acos(Math.Clamp(along / rel.Length(), -1f, 1f)) > arc
-                     : Math.Abs(dir.X * rel.Y - dir.Y * rel.X) > half + 0.3f) continue;
+            if (impact == null && !burst && (along < -0.3f || along > len + 0.3f)) continue;
+            if (impact == null && (cone ? rel.Length() > len + 0.3f || rel.LengthSquared() > 0.01f && Math.Acos(Math.Clamp(along / rel.Length(), -1f, 1f)) > arc
+                     : Math.Abs(dir.X * rel.Y - dir.Y * rel.X) > half + 0.3f)) continue;
             if (!friend) BeginHostility(c, foe);
             int result = SavingThrow(foe, save, dc, saveType, c);
             int dealt = result == 2 ? 0 : BreathAdjusted(foe, damage, result != 0);
             if (dealt > 0) HitPoints.Damage(_world, foe, c.Id, new Dictionary<int, int> { [type] = dealt }, 0, combat: true);
             TellBoth(c, foe, $"Breath: {dealt} damage{(result == 1 ? " (saved)" : "")}.");
-            BreathThen(c, foe, t, row, dc);
+            BreathThen(c, foe, t, row, dc, result);
             hit++;
         }
+        if (impact is { } square)
+            foreach (var o in c.Area.Objects.ToArray())   // 469: "all creatures and objects in the target square": the objects take it all, there is no saving throw for them
+                if ((o is Placeable { Static: false } || o is Door) && !o.Plot && !o.IsDestroyed && Vector2.Distance(new Vector2(o.Position.X, o.Position.Y), square) <= half + 0.3f && damage > 0)
+                    HitPoints.Damage(_world, o, c.Id, damage, type);
+        BreathGround(c, t, row, spot, dir, len, burst, dc);
         return hit;
+    }
+
+    public const string HurlTarget = "OW_HURL_TARGET_", HurlMisses = "OW_HURL_MISSES_", HurlHit = "OW_HURL_HIT_";
+
+    /// <summary>
+    /// A Hurl row (request 469: the siege golem's rock; tabletop rules, DMG "Catapult, Heavy" and table 3-26): where the rock lands. The operator's check is d20 + base attack bonus +
+    /// Intelligence modifier (none for a mindless creature) + the table's modifiers (the target square out of sight −6; after a miss +2 for each earlier miss up to +10 when it can see where the
+    /// nearest one fell, +1 for each up to +5 when only a spotter can) and the range penalty (−2 for each increment past the first, "as usual") against AimDC (15). Once on the square it
+    /// lands there every time until the creature aims at another target. A miss falls 3 squares (15 feet) for each range increment the target is away, in a direction rolled on d8 (1 back
+    /// towards the thrower, then clockwise). LenMin is the range increment in feet; farther than ten of them is out of reach.
+    /// </summary>
+    Vector2 HurlImpact(Creature c, GameObject target, OpenWinter.Aurora.Formats.TwoDA t, int row, float incrementMeters, int hd)
+    {
+        var from = new Vector2(c.Position.X, c.Position.Y);
+        var to = new Vector2(target.Position.X, target.Position.Y);
+        string label = t.Get(row, "Label").ToLowerInvariant();
+        var ints = c.Locals.Ints;
+        if (ints.GetValueOrDefault(HurlTarget + label) != (int)target.Id)
+        {
+            ints[HurlTarget + label] = (int)target.Id; ints[HurlMisses + label] = 0; ints[HurlHit + label] = 0;   // aiming at another: it starts over
+            c.Locals.Touch(HurlTarget + label); c.Locals.Touch(HurlMisses + label); c.Locals.Touch(HurlHit + label);
+        }
+        if (ints[HurlHit + label] != 0) return to;
+        float away = Vector2.Distance(from, to);
+        int increments = incrementMeters > 0 ? Math.Max(0, (int)Math.Ceiling(away / incrementMeters) - 1) : 0;
+        int dc = t.GetInt(row, "AimDC", 15);
+        int misses = ints[HurlMisses + label];
+        int mod = CreatureRules.BaseAttackBonus(_world, c) - 2 * increments;
+        if (CreatureRules.AbilityScore(_world, c, NwRules.AbilityInt) > 0) mod += CreatureRules.AbilityModifier(_world, c, NwRules.AbilityInt);
+        bool sees = CombatVision.CanSee(_world, c, target);
+        if (!sees) mod -= 6;
+        if (misses > 0)
+        {
+            if (sees) mod += Math.Min(10, 2 * misses);
+            else if (c.Area!.Objects.OfType<Creature>().Any(s => s != c && !HitPoints.IsDead(s) && _world.Factions.IsFriendOf(c, s) && CombatVision.CanSee(_world, s, target))) mod += Math.Min(5, misses);   // a spotter points
+        }
+        if (Dice.Roll(20) + mod >= dc) { ints[HurlHit + label] = 1; ints[HurlMisses + label] = 0; c.Locals.Touch(HurlHit + label); c.Locals.Touch(HurlMisses + label); return to; }
+        ints[HurlMisses + label] = misses + 1; c.Locals.Touch(HurlMisses + label);
+        int way = Dice.Roll(8);
+        double back = Math.Atan2(from.Y - to.Y, from.X - to.X) - (way - 1) * Math.PI / 4;   // clockwise from "back"
+        float off = 15 * FeetToMeters * (increments + 1);
+        return to + new Vector2((float)Math.Cos(back), (float)Math.Sin(back)) * off;
+    }
+
+    /// <summary>
+    /// Request 440, optional columns Ground (a vfx_persistent.2da row or its LABEL), GroundSpell (the spell whose scripts and save the area borrows) and GroundMinutes: the
+    /// breath leaves an area of effect on the ground in the middle of where it went (the mud golem's grease: the Grease spell's own area, an hour).
+    /// </summary>
+    void BreathGround(Creature c, OpenWinter.Aurora.Formats.TwoDA t, int row, Vector2 spot, Vector2 dir, float len, bool burst, int dc)
+    {
+        string ground = t.Get(row, "Ground");
+        if (ground.Length == 0 || ground == "****" || c.Area == null) return;
+        var table = _world.Resources.TwoDA("vfx_persistent");
+        int aoeRow = int.TryParse(ground, out int n) ? n : -1;
+        for (int r = 0; aoeRow < 0 && r < table.RowCount; r++) if (table.Get(r, "LABEL").Equals(ground, StringComparison.OrdinalIgnoreCase)) aoeRow = r;
+        if (aoeRow < 0) return;
+        var k = EffectConstants.Of(_world);
+        var e = new Effect { Type = k["EFFECT_TYPE_AREA_OF_EFFECT"], SubType = k.Supernatural, Creator = c.Id, SpellId = t.GetInt(row, "GroundSpell", -1), CasterLevel = Math.Max(1, c.TotalLevel) };
+        e.Ints[0] = aoeRow;
+        var middle = burst ? spot : spot + dir * (len / 2);
+        float minutes = t.GetInt(row, "GroundMinutes", 60);
+        _world.System<EffectSystem>().CreateAreaOfEffect(e, c.Area, new Vector3(middle.X, middle.Y, c.Position.Z), c.Facing, null, _world.Time + minutes * 60);
     }
 
     /// <summary>
@@ -201,8 +292,16 @@ public sealed partial class CombatSystem
     /// ability; empty: the breath's DC), ThenAbility (Str ... Cha) and ThenDamage (a number or dice): a creature in the breath that fails that save
     /// takes that ability damage (the alchemical golem's fumes).
     /// </summary>
-    void BreathThen(Creature c, Creature foe, OpenWinter.Aurora.Formats.TwoDA t, int row, int breathDc)
+    void BreathThen(Creature c, Creature foe, OpenWinter.Aurora.Formats.TwoDA t, int row, int breathDc, int result)
     {
+        if (string.Equals(t.Get(row, "ThenEffect"), "Petrify", StringComparison.OrdinalIgnoreCase))   // the breath's own save (result 0: failed) turns the body to stone
+        {
+            if (result != 0 || HitPoints.IsDead(foe)) return;
+            var pk = EffectConstants.Of(_world);
+            _world.System<EffectSystem>().Apply(new Effect { Type = pk["EFFECT_TYPE_PETRIFY"], SubType = pk.Supernatural, Creator = c.Id, SpellId = -1 }, pk.Permanent, foe, 0);
+            TellBoth(c, foe, "Breath: turned to stone.");
+            return;
+        }
         string save = t.Get(row, "ThenSave"), ability = t.Get(row, "ThenAbility"), effect = t.Get(row, "ThenEffect");
         bool blind = string.Equals(effect, "Blind", StringComparison.OrdinalIgnoreCase);
         if (save.Length == 0 || save == "****" || !blind && (ability.Length == 0 || ability == "****") || HitPoints.IsDead(foe)) return;

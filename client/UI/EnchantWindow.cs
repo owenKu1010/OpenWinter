@@ -120,6 +120,7 @@ public partial class EnchantWindow : Control
         head.AddChild(CraftArt.Plate(icon, UiLanguage.T("Workshop"), subtitle));
         head.AddChild(Ui.Spacer());
         var close = Ui.Ghost(UiLanguage.T("Close"), () => Visible = false);
+        close.Name = "CraftClose";
         close.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         head.AddChild(close);
         root.AddChild(head);
@@ -219,7 +220,10 @@ public partial class EnchantWindow : Control
         _left.AddChild(CraftArt.Recipe("power", UiLanguage.T("Make a rod"), UiLanguage.T("Its powers come from the rod table"), () => Session.Request("rod-open")));
         _left.AddChild(CraftArt.Recipe("cog", UiLanguage.T("Make an item of a special material"), UiLanguage.T("Mithral, adamantine, cold iron or alchemical silver; the price is gold"), () => Session.Request("mithral-open")));
         _left.AddChild(CraftArt.Recipe("cog", UiLanguage.T("Make a construct"), UiLanguage.T("A golem that takes your orders"), () => Session.Request("construct-open")));
-        _left.AddChild(CraftArt.Recipe("trap", UiLanguage.T("Crafting skills (hub)"), UiLanguage.T("Traps and the other mundane crafts"), () => { Visible = false; Session.Request("craft"); }));
+        // Request 500 (J3): traps in their own window, the ones you can't make grey with the reason (the user, 12-06).
+        var trap = CraftArt.Recipe("trap", UiLanguage.T("Craft a trap"), UiLanguage.T("Traps and the other mundane crafts"), () => { Visible = false; TrapCraftWindow.Show(GetParent(), Session); });
+        trap.Name = "CraftTrapHub";
+        _left.AddChild(trap);
         _middle.AddChild(CraftArt.Heading(UiLanguage.T("Enchant what you carry")));
         var items = d.GetProperty("items").EnumerateArray().ToList();
         if (items.Count == 0)

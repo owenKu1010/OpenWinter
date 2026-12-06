@@ -212,6 +212,11 @@ public sealed class NewCharacter
     /// </summary>
     public List<string> Templates = new();
     public LevelChoice Level = new();
+    /// <summary>
+    /// The levels after the first, taken at creation (request 483: a race with forced racial Hit Dice is made with all of them): one choice for each, in order.
+    /// The server checks them one on top of the other and builds the character in one go, as if the player had levelled up that many times.
+    /// </summary>
+    public List<LevelChoice> More = new();
 
     public static NewCharacter FromJson(JsonElement e)
     {
@@ -240,6 +245,8 @@ public sealed class NewCharacter
         if (Ints(e, "bodyParts") is { } parts) n.BodyParts = parts;
         if (Ints(e, "colors") is { Length: 4 } col) n.Colors = col;
         if (e.TryGetProperty("level", out var lvl)) n.Level = LevelChoice.FromJson(lvl);
+        if (e.TryGetProperty("moreLevels", out var more) && more.ValueKind == JsonValueKind.Array)
+            foreach (var m in more.EnumerateArray().Take(CharacterFactory.MaxCreationLevels)) n.More.Add(LevelChoice.FromJson(m));
         return n;
     }
 
@@ -265,7 +272,7 @@ public sealed class NewCharacter
         firstName = FirstName, lastName = LastName, gender = Gender, race = Race, subrace = Subrace, deity = Deity,
         description = Description, age = Age, portraitId = PortraitId, portrait = Portrait, lawChaos = LawChaos, goodEvil = GoodEvil,
         abilities = Abilities, abilityRule = AbilityRule, appearance = Appearance, phenotype = Phenotype, bodyParts = BodyParts, colors = Colors,
-        wings = Wings, tail = Tail, soundSet = SoundSet, templates = Templates, level = Level.ToJson(),
+        wings = Wings, tail = Tail, soundSet = SoundSet, templates = Templates, level = Level.ToJson(), moreLevels = More.Select(m => m.ToJson()).ToList(),
     };
 }
 

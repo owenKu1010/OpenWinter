@@ -156,9 +156,37 @@ public class ItemEnchantingTests
     {
         var w = Make();
         var rods = RodMaking.All(w);
-        Assert.Equal(33, rods.Count);
+        Assert.Equal(51, rods.Count);   // 33 metamagic rods, then the other rods of the DMG
         Assert.All(rods, r => Assert.Equal(r.Row, rods.IndexOf(r)));
         Assert.Contains(rods, r => r.Feats.Length > 0);
+    }
+
+    [Fact]
+    public void ARodOfWonderIsMadeOnlyByAChaoticMakerAndOnlyInTheTabletopRules()
+    {
+        var w = Make();
+        var wonder = RodMaking.All(w).Single(r => r.Key == "Wonder");
+        Assert.Equal("C", wonder.Align);
+        Assert.All(RodMaking.All(w).Where(r => r.Key != "Wonder"), r => Assert.Equal("", r.Align));
+        const string bad = "Your alignment doesn't suit making this rod.";
+        var maker = new Creature();
+        w.Register(maker);
+        maker.LawfulChaotic = 90;
+        Assert.Contains(bad, RodMaking.Evaluate(w, maker, wonder).Problems);
+        maker.LawfulChaotic = 50;                                                      // neutral is not chaotic
+        Assert.Contains(bad, RodMaking.Evaluate(w, maker, wonder).Problems);
+        maker.LawfulChaotic = 10;
+        Assert.DoesNotContain(bad, RodMaking.Evaluate(w, maker, wonder).Problems);
+        Assert.DoesNotContain(bad, RodMaking.Evaluate(w, maker, RodMaking.All(w)[0]).Problems);   // no Align: anyone
+        // the letters: CE wants chaotic and evil, "L G" alternatives of two axes both asked
+        Assert.True(RodMaking.Suits("CE", new Creature { LawfulChaotic = 10, GoodEvil = 10 }));
+        Assert.False(RodMaking.Suits("CE", new Creature { LawfulChaotic = 10, GoodEvil = 90 }));
+        Assert.True(RodMaking.Suits("LC", new Creature { LawfulChaotic = 90, GoodEvil = 90 }));   // lawful or chaotic, good free
+        Assert.True(RodMaking.Suits("N", new Creature { LawfulChaotic = 50, GoodEvil = 50 }));
+        Assert.True(RodMaking.Suits("****", maker));
+        w.Module.Locals.Ints["OW_RULES_CLASSIC"] = 1;
+        maker.LawfulChaotic = 90;
+        Assert.DoesNotContain(bad, RodMaking.Evaluate(w, maker, wonder).Problems);       // the classic rules ask nothing
     }
 
     static Creature Maker(World w)

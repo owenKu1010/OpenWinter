@@ -42,7 +42,7 @@ public sealed partial class CombatSystem
     {
         int total = CreatureRules.BaseAttackBonus(_world, target) + target.Locals.Ints.GetValueOrDefault(SenseMotiveLocal);
         int skill = _world.Module.Locals.Ints.GetValueOrDefault(SenseMotiveSkillVariable, -1);
-        if (skill < 0 && _world.System<Skills.SkillSystem>().Added(SenseMotiveLabel) is var row and >= 0)
+        if (skill < 0 && _world.System<Skills.SkillSystem>().Found(SenseMotiveLabel) is var row and >= 0)
             return total + CreatureRules.SkillRank(_world, target, row, SenseMotivePurpose)   // a real skill: Wisdom, ranks, effects
                 + ForkVersusCreature.SkillBonus(_world, target, row, feinter);   // 接口 289: and what counts only against this one
         total += CreatureRules.AbilityModifier(_world, target, NwRules.AbilityWis);

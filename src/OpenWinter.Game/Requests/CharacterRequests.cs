@@ -1,5 +1,6 @@
 using OpenWinter.Game.Combat;
 using OpenWinter.Game.Objects;
+using OpenWinter.Game.Progression;
 using OpenWinter.Game.Rules;
 
 namespace OpenWinter.Game.Requests;
@@ -52,6 +53,8 @@ public static class CharacterRequests
         int level = c.TotalLevel;
         var skillTable = res.TwoDA("skills");
         var featTable = res.TwoDA("feat");
+        var metaFeats = FeatKinds.MetaFeats(w);
+        var featClass = FeatKinds.ClassOf(w);
         var enc = res.TwoDA("encumbrance");
         int str = Math.Clamp(CreatureRules.AbilityScore(w, c, NwRules.AbilityStr), 0, Math.Max(0, enc.RowCount - 1));
         // 本轮每一击的命中加值：主手一条链、副手一条链（顺序与真正出招一致）
@@ -84,7 +87,7 @@ public static class CharacterRequests
             {
                 name = AbilityNames[i],
                 @base = CreatureRules.AbilityScore(w, c, i, baseOnly: true),
-                plain = CreatureRules.AbilityScore(w, c, i, baseOnly: true) + CreatureRules.SkinAbility(w, c, i),   // what shows white
+                plain = CreatureRules.AbilityScore(w, c, i, baseOnly: true) + CreatureRules.SkinAbility(w, c, i) + Rules.ForkTemplates.AbilityBonus(w, c, i),   // what shows white (the skin, and the templates)
                 score = CreatureRules.AbilityScore(w, c, i),
                 mod = CreatureRules.AbilityModifier(w, c, i),
             }).ToArray(),
@@ -118,6 +121,7 @@ public static class CharacterRequests
                 will = CreatureRules.BaseSave(w, c, 3),
             },
             spellResistance = CreatureRules.SpellResistance(w, c),
+            powerResistance = Rules.ForkPowerResistance.Value(w, c),
             protections = ForkSheetProtections.Of(w, c),
             arcaneFailure = CreatureRules.ArcaneSpellFailure(w, c),
             armourCheckPenalty = CreatureRules.ArmourCheckPenalty(w, c),
@@ -159,6 +163,13 @@ public static class CharacterRequests
                     master = featTable.GetInt(f, "MASTERFEAT", -1),
                     masterName = FeatFamilies.MasterName(w, featTable.GetInt(f, "MASTERFEAT", -1)),
                     tier = FeatFamilies.Tier(w, f),
+                    // The finer kind the level-up list folds by (metamagic, divine, "class:N"...), and the class's name for "class:N".
+                    kind = FeatKinds.Of(w, f, Tlk("feat", f, "FEAT"), metaFeats, featClass),
+                })
+                .Select(f => new
+                {
+                    f.id, f.name, f.icon, f.category, f.description, f.master, f.masterName, f.tier, f.kind,
+                    kindName = f.kind.StartsWith("class:", StringComparison.Ordinal) && int.TryParse(f.kind[6..], out int cls) ? Tlk("classes", cls, "Name") : "",
                 })
                 .Where(f => f.name.Length > 0).OrderBy(f => f.name).ToArray(),
         };

@@ -62,10 +62,22 @@ public static class ForkRaceWords
     {
         if (ci < 0 || ci >= c.Classes.Count || level is < 1 or > 9) return 0;
         var cc = c.Classes[ci];
+        if (NewBook(w, c, cc.Class) is { } book) return Math.Max(0, int.TryParse(PrcPsionics.ReadText(w, c, $"{book}_{level}"), out int left) ? left : 0);
         if (!CreatureRules.IsSpellCaster(w, cc.Class)) return 0;
         if (!CreatureRules.MemorizesSpells(w, cc.Class) || w.FiveESpellPrep) return CreatureRules.SlotsLeft(w, c, ci, level);
         int filled = cc.Memorized[level].Count(m => m.Spell >= 0);
         return Math.Max(0, CreatureRules.SpellSlots(w, c, cc.Class, level) - filled - c.Locals.Ints.GetValueOrDefault($"{SpentLocal}{ci}_{level}"));
+    }
+
+    /// <summary>
+    /// Request 461 item 4: the name of the array PRC's newspellbook keeps the class's casts left in (PRC inc_newspellbook, "NewSpellbookMem_" + the
+    /// class; one entry per spell level for a spontaneous book, written as a persistant_array_ string list), or null when the creature has no
+    /// such array for the class or the class prepares its spells (a prepared PRC book keeps counts per spell, not per level, and is not supported).
+    /// </summary>
+    public static string? NewBook(World w, Creature c, int cls)
+    {
+        string name = "NewSpellbookMem_" + cls.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        return PrcPsionics.Read(w, c, name) > 0 && !CreatureRules.MemorizesSpells(w, cls) ? name : null;
     }
 
     /// <summary>Gives up one slot of the level.</summary>
@@ -75,6 +87,11 @@ public static class ForkRaceWords
         for (int ci = 0; ci < c.Classes.Count; ci++)
         {
             if (FreeSlots(w, c, ci, level) <= 0) continue;
+            if (NewBook(w, c, c.Classes[ci].Class) is { } book)
+            {
+                PrcPsionics.WriteText(w, c, $"{book}_{level}", (FreeSlots(w, c, ci, level) - 1).ToString(System.Globalization.CultureInfo.InvariantCulture));
+                return true;
+            }
             if (!CreatureRules.MemorizesSpells(w, c.Classes[ci].Class) || w.FiveESpellPrep)
                 c.SpellSlotsLeft[(ci, level)] = Math.Max(0, CreatureRules.SlotsLeft(w, c, ci, level) - 1);
             else Set(c, $"{SpentLocal}{ci}_{level}", c.Locals.Ints.GetValueOrDefault($"{SpentLocal}{ci}_{level}") + 1);

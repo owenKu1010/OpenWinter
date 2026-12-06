@@ -62,8 +62,11 @@ public static class ChargenData
         var res = w.Resources;
         var races = res.TwoDA("racialtypes");
         var classes = res.TwoDA("classes");
+        var variantCounts = ForkVariants.Active(w) ? ForkVariants.All(w).SelectMany(v => v.Classes).GroupBy(x => x).ToDictionary(g => g.Key, g => g.Count()) : new Dictionary<int, int>();
         var skills = res.TwoDA("skills");
         var feats = res.TwoDA("feat");
+        var metaFeats = FeatKinds.MetaFeats(w);
+        var featClass = FeatKinds.ClassOf(w);
         var packages = res.TwoDA("packages");
         var domains = res.TwoDA("domains");
         var schools = res.TwoDA("spellschools");
@@ -77,9 +80,10 @@ public static class ChargenData
             pointBuy = new
             {
                 min, max,
-                primaryMin = Ruleset.Int(w, "CHARGEN_BASE_ABILITY_MIN_PRIMARY", min),
+                primaryMin = min,   // the original's primary-ability minimum is dropped (CharacterFactory.AbilityErrors)
                 cost = Enumerable.Range(min, max - min + 1).Select(s => ProgressionRules.PointBuyCost(w, s)).ToArray(),
             },
+            deityDomains = Rules.ForkRaceDomain.AllDeities(w),
             templates = Templates(w),
             races = Enumerable.Range(0, races.RowCount).Where(r => races.GetInt(r, "PlayerRace") == 1 && races.Get(r, "Name").Length > 0).Select(r => new
             {
@@ -127,6 +131,8 @@ public static class ChargenData
                 swapBoth = SpontaneousLearning.SwapsByBookUnderBothRules(w, c), // 经典也照 swap 的等级（盗法者）
                 caster = CreatureRules.IsSpellCaster(w, c),
                 stock = ProgressionRules.IsStockClassRow(c),
+                // How many class variants and alternate features the class has (fork_variant; 0 when the variant system is off): the tag on the class card.
+                variants = variantCounts.GetValueOrDefault(c),
                 // Gives spells: a casting class, or a prestige class whose levels add to a caster level (ArcSpellLvlMod / DivSpellLvlMod). For the list filter.
                 casting = CreatureRules.IsSpellCaster(w, c) || classes.GetInt(c, "ArcSpellLvlMod", 0) > 0 || classes.GetInt(c, "DivSpellLvlMod", 0) > 0,
                 // The tag on the class card, and the classes.2da label the search also finds.
@@ -156,6 +162,7 @@ public static class ChargenData
                 name = ProgressionRules.FeatName(w, f),
                 icon = feats.Get(f, "ICON").ToLowerInvariant(),
                 category = feats.Get(f, "TOOLSCATEGORIES"),
+                kind = FeatKinds.Of(w, f, ProgressionRules.FeatName(w, f), metaFeats, featClass),
                 master = feats.GetInt(f, "MASTERFEAT", -1),
             }).ToArray(),
             // Master feats group their sub-feats in the classic feat list (Weapon Focus: one row, its weapons in a popup).
@@ -285,6 +292,7 @@ public static class ChargenData
         var races = w.Resources.TwoDA("racialtypes");
         var own = new List<object>();
         var others = new List<object>();
+        var rest = new List<object>();
         for (int r = 0; r < t.RowCount; r++)
         {
             var baseRes = t.Get(r, "BaseResRef");
@@ -294,7 +302,11 @@ public static class ChargenData
             var entry = new { id = r, resref = "po_" + baseRes.ToLowerInvariant() };
             if (pr == race) own.Add(entry);
             else if (pr < races.RowCount && races.GetInt(pr, "PlayerRace") == 1) others.Add(entry);
+            else rest.Add(entry);
         }
+        // A server whose only playable races have no portraits of their own (a drow-only world: the faces all
+        // belong to races it switched off) still needs a list to pick from.
+        if (own.Count + others.Count == 0) others = rest;
         return new { race, gender, portraits = own.Concat(others).ToList() };
     }
 
@@ -396,7 +408,7 @@ public static class ChargenData
             // Extra spell slots at chosen levels (fork_extraslot): send extraSlotClass (unless fixed) and extraSlots.
             extraSlots = p.ExtraSlots is { } xs ? new { target = xs.Target, targets = xs.Targets, @fixed = xs.Fixed, count = xs.Count, maxLevel = xs.MaxLevel, highestOnce = xs.HighestOnce } : null,
             domainCount = p.DomainCount,
-            pickDomains = p.PickDomains, pickSchool = p.PickSchool, barredSchools = p.BarredSchools, pickFamiliar = p.PickFamiliar, pickCompanion = p.PickCompanion, companionLevel = p.CompanionLevel, companionRow = p.CompanionRow, companionList = p.CompanionList,
+            pickDomains = p.PickDomains, pickSchool = p.PickSchool, barredSchools = p.BarredSchools, pickFamiliar = p.PickFamiliar, pickCompanion = p.PickCompanion, companionLevel = p.CompanionLevel, companionRow = p.CompanionRow, companionList = p.CompanionList, companionHidden = p.CompanionHidden,
             stats = hasClass ? new
             {
                 abilities = Enumerable.Range(0, 6).Select(i => CreatureRules.AbilityScore(w, a, i, baseOnly: true)).ToArray(),

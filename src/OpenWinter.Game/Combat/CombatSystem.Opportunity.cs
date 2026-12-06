@@ -67,7 +67,9 @@ public sealed partial class CombatSystem
         }
         if (!_world.Factions.IsEnemyOf(c, other)) return false;
         if (!CombatHooks.CanSee(_world, c, other)) return false;
-        return Distance2(c, other) <= MeleeReach(c, other) && !InsideReach(c, other, melee);
+        if (Distance2(c, other) > MeleeReach(c, other) || InsideReach(c, other, melee)) return false;
+        // No attack of opportunity against an opponent with cover (PHB p.152), so no threat either: round a corner or over a low wall.
+        return !(ForkShooting.CoverOn(_world) && ForkShooting.CoverOf(_world, c, other) is ForkCover.Degree.Cover or ForkCover.Degree.Total);
     }
 
     /// <summary>
@@ -226,6 +228,18 @@ public sealed partial class CombatSystem
     /// </summary>
     public bool OpportunityWithPenalty(Creature c, Creature target, int penalty) =>
         ForkClassRules.Pnp(_world) && Threatens(c, target) && AttackOfOpportunityNow(c, target, penalty) != null;
+
+    /// <summary>
+    /// One free melee attack with the main weapon at full bonus (request 451): it costs no action, uses none of the round's attacks of opportunity and
+    /// draws none itself (an attack of opportunity kind provokes nothing). Null when the target is not in reach or either is dead; tabletop rules only.
+    /// </summary>
+    public AttackOutcome? FreeMeleeAttack(Creature c, Creature target)
+    {
+        if (!ForkClassRules.Pnp(_world) || c.IsDead || target.IsDead || HitPoints.IsDead(target) || Creature is not { } r || !Threatens(c, target)) return null;
+        var a = Rules.Context(c, target, OpportunityWeapon(r, c), false, Dice);
+        a.Kind = AttackKind.Opportunity;
+        return Resolve(a);
+    }
 
     AttackOutcome? AttackOfOpportunityNow(Creature c, Creature target, int penalty = 0)
     {

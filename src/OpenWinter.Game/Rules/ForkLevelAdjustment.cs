@@ -24,8 +24,11 @@ public static class ForkLevelAdjustment
     /// <summary>The race's level adjustment under the rules in play: ForkPnpLA (tabletop, when filled), else ecl.2da's LA.</summary>
     public static int OfRace(World w, int race) => Pnp(w, race) ?? w.Resources.TwoDA("ecl").GetInt(race, "LA", 0);
 
-    /// <summary>The creature's race's level adjustment (its own race row; templates and buy-offs are PRC's to add).</summary>
-    public static int Of(World w, Creature c) => OfRace(w, c.Race);
+    /// <summary>The creature's race's level adjustment (its own race row, and what its race picks add, request 457; templates and buy-offs are PRC's to add).</summary>
+    public static int Of(World w, Creature c) => (DragonAge(w, c) ?? OfRace(w, c.Race)) + ForkRaceChoice.ExtraLA(w, c);   // 478: a true dragon's age; 457: a pick finished with none
+
+    /// <summary>Request 478: a true dragon's level adjustment at its present age (fork_dragon.2da LA, tabletop rules only), null when it has none.</summary>
+    static int? DragonAge(World w, Creature c) => ForkRaceGaps.Tabletop(w) ? ForkDragons.AgeLA(w, c) : null;
 
     /// <summary>What Get2DAString answers in place of the file for ecl.2da's LA under tabletop rules; null to read the file.</summary>
     public static string? TwoDAOverride(World w, string table, string column, int row) =>

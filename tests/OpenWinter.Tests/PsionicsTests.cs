@@ -368,4 +368,27 @@ public class PsionicsTests
         ForkPsionics.Publish(w, pc, plain, _ => 0);
         Assert.Equal((0, 0), (pc.Locals.Ints[ForkPsionics.LocalSurgeUsed], pc.Locals.Ints[ForkPsionics.LocalEnervated]));
     }
+
+    [DataFact]
+    public void AFeatCanAskForARaceAndACasterLevel()
+    {
+        // Request 456 item 34: feat.2da ForkRace and ForkMinCasterLevel
+        var (f, w, pc) = Setup(); using var _ = f;
+        var source = new MemorySource("fork race feats");
+        Table(source, "feat", "  LABEL FEAT ForkRace ForkMinCasterLevel\n0 Elfy 1 1;4 ****\n1 Caster 2 **** 5\n2 Plain 3 **** ****\n");
+        w.Resources.AddFirst(source);
+        w.Resources.ClearCaches();
+        bool Ok(int feat) => ProgressionRules.FeatPrerequisiteErrors(w, pc, feat, new HashSet<int>()).Count == 0;
+        pc.Race = 2;
+        Assert.False(Ok(0));
+        Assert.StartsWith("requires one of the races", ProgressionRules.FeatPrerequisiteErrors(w, pc, 0, new HashSet<int>())[0].Message.Split(": ", 2)[1]);
+        pc.Race = 4;
+        Assert.True(Ok(0));
+        Levels(pc, (10, 3));                                     // a wizard
+        Assert.False(Ok(1));
+        Assert.EndsWith("requires caster level 5.", ProgressionRules.FeatPrerequisiteErrors(w, pc, 1, new HashSet<int>())[0].Message);
+        Levels(pc, (10, 5));
+        Assert.True(Ok(1));
+        Assert.True(Ok(2));
+    }
 }

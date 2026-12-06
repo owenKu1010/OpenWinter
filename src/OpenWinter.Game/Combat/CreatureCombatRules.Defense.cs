@@ -14,6 +14,7 @@ public sealed partial class CreatureCombatRules
         3 => CombatK.DamageSlashing,
         4 => CombatK.DamagePiercing | CombatK.DamageSlashing,
         5 => CombatK.DamageBludgeoning | CombatK.DamagePiercing,
+        OpenWinter.Game.Rules.ForkWeaponStats.BludgeoningSlashing => CombatK.DamageBludgeoning | CombatK.DamageSlashing,
         _ => CombatK.DamageBludgeoning,
     };
 
@@ -36,6 +37,8 @@ public sealed partial class CreatureCombatRules
         // Weapon combat retains Dexterity under paralysis/stun/sleep; scripted touch attacks use the
         // helpless score of 3 (native touch_states), while only entanglement does so for weapons.
         var parts = CreatureRules.ArmorClass(_w, t, a.Attacker, WeaponDamageBits(ForkWeaponEnds.Of(a, Stats(a.Weapon))), helplessDex: a.Touch || HasEffect(t, CombatK.EffectEntangle));
+        // An ectoplasmic cocoon is an inanimate object around the creature (XPH p.94; SRD, objects: 10 + size, Dexterity 0 is -5, inanimate another -2): the blows fall on it.
+        if (ForkClassRules.Pnp(_w) && ForkEncase.Encased(t)) return 10 + parts.Size - 7;
         int insight = ForkRaceWords.ArmorClass(_w, t);
         // An insight bonus from an effect (Defensive Precognition) is lost with the Dexterity bonus; insight bonuses don't stack.
         insight = Math.Max(insight, CreatureRules.InsightArmor(_w, t, a.Attacker, a.TargetDeniedDex));
@@ -99,6 +102,8 @@ public sealed partial class CreatureCombatRules
             for (int f = CombatK.FeatEpicSelfConcealment50; f >= CombatK.FeatEpicSelfConcealment10; f--)
                 if (Has(t, f)) { int n = (f - CombatK.FeatEpicSelfConcealment10 + 1) * 10; best = Math.Max(best, RI($"EPIC_SELF_CONCEALMENT_{n}", n)); break; }
         if (ForkAquatic.Conceals(_w, a.Target)) best = Math.Max(best, RI("INK_CLOUD_CONCEALMENT", 50));   // request 374
+        if (a.Target is Creature walker) best = Math.Max(best, ForkCloudWalk.Cover(_w, walker));   // a cloud walker is still in the fog it stands on (request 446)
+        if (a.Target is Creature dusty) best = Math.Max(best, _w.System<ForkWhirlwind>().Dust(dusty));   // a whirlwind's cloud of dust (request 424)
         if (a.Target is Creature sandy) best = Math.Max(best, _w.System<ForkVortex>().Sand(sandy));   // a whirlpool's cloud of sand (request 424)
         if (a.TargetUnseen)
             best = Math.Max(best, HasEffect(a.Attacker, CombatK.EffectBlindness) || HasEffect(a.Attacker, CombatK.EffectDarkness)

@@ -33,7 +33,7 @@ public sealed class ForkGolems : IWorldSystem
     public const string Local = "OW_GOLEM", AcidTouch = "OW_ACID_TOUCH", Rupture = "OW_RUPTURE", RuptureBreath = "OW_RUPTURE_BREATH", DeathBreath = "OW_DEATH_BREATH",
         AutoBreath = "OW_AUTO_BREATH", Berserk = "OW_BERSERK", Berserking = "OW_BERSERKING", BerserkPercent = "OW_BERSERK_PCT", RopeWhirl = "OW_ROPE_WHIRL",
         GarroteLocal = "OW_GARROTE", DisassembleLocal = "OW_DISASSEMBLE", Disassembled = "OW_DISASSEMBLED", DisassembleDay = "OW_DISASSEMBLE_DAY", Sticky = "OW_STICKY",
-        HeapTag = "OW_GOLEM_HEAP", HitAbility = "OW_HIT_ABILITY", PrismTouch = "OW_PRISM_TOUCH", BlindAura = "OW_BLIND_AURA";
+        HeapTag = "OW_GOLEM_HEAP", HitAbility = "OW_HIT_ABILITY", SoiledWound = "OW_SOILED_WOUND", PrismTouch = "OW_PRISM_TOUCH", BlindAura = "OW_BLIND_AURA";
     public const float Round = 6f, Interval = 1f, TenFeet = 3.048f;
     public const int Done = 1, Not = 0, Used = -1, Classic = -5;
 
@@ -54,6 +54,29 @@ public sealed class ForkGolems : IWorldSystem
 
     public static bool IsDisassembled(Creature c) => c.Locals.Ints.GetValueOrDefault(Disassembled) != 0;
 
+    public const string StuckLocal = "OW_STUCK_DC", StuckToLocal = "OW_STUCK_TO";
+
+    /// <summary>
+    /// A creature within reach pulls a weapon stuck to a golem (OW_STICKY) free: a Strength check against the difficulty it stuck with (<c>OW_STUCK_DC</c>, 20 for the web golem), tearing it off
+    /// with the slime; the weapon is let go where it lies. 1 freed, 0 the check failed, -1 nothing stuck there or too far. A golem that is gone lets go of it by itself (the request frees it at once).
+    /// </summary>
+    public static int Pull(World w, Creature c, Item item)
+    {
+        int dc = item.Locals.Ints.GetValueOrDefault(StuckLocal);
+        if (item.IsDestroyed || dc <= 0 || item.Area != c.Area || System.Numerics.Vector3.Distance(item.Position, c.Position) > 3f) return -1;
+        var golem = w.Get<Creature>((uint)item.Locals.Ints.GetValueOrDefault(StuckToLocal));
+        if (golem != null && !golem.IsDead && !golem.IsDestroyed)
+        {
+            int roll = w.System<CombatSystem>().Dice.Roll(20) + CreatureRules.AbilityModifier(w, c, NwRules.AbilityStr);
+            if (roll < dc) { ForkManeuvers.Tell(w, c, $"The weapon will not come free ({roll} against {dc})."); return 0; }
+        }
+        item.Locals.Ints.Remove(StuckLocal); item.Locals.Ints.Remove(StuckToLocal);
+        item.Locals.Touch(StuckLocal); item.Locals.Touch(StuckToLocal);
+        Inventory.ForkItemLock.Set(w, item, false);
+        ForkManeuvers.Tell(w, c, "The weapon comes free of the slime.");
+        return 1;
+    }
+
     /// <summary>A melee blow on the golem (<see cref="CombatSystem"/> calls it after the blow lands).</summary>
     public static void Defend(World w, AttackContext a, int dealt)
     {
@@ -71,6 +94,10 @@ public sealed class ForkGolems : IWorldSystem
             {
                 w.System<InventorySystem>().Detach(stuck);
                 w.AddToArea(stuck, golem.Area!, golem.Position, 0);
+                // MM3 web golem: the weapon is held fast to the body and has to be pulled free with a Strength check against the same difficulty (Pull); it can't be taken till then.
+                stuck.Locals.Ints[StuckLocal] = dc; stuck.Locals.Ints[StuckToLocal] = (int)golem.Id;
+                stuck.Locals.Touch(StuckLocal); stuck.Locals.Touch(StuckToLocal);
+                Inventory.ForkItemLock.Set(w, stuck, true);
                 ForkManeuvers.Tell(w, att, "Your weapon sticks to the golem and is torn from your hand.");
             }
             else if (bare) w.System<GrappleSystem>().Begin(golem, att, 20, 1);
@@ -89,6 +116,13 @@ public sealed class ForkGolems : IWorldSystem
     {
         if (dealt <= 0 || a.Ranged || a.Target is not Creature t || t == a.Attacker || t.IsDead || !On(w)) return;
         if (a.Attacker.Locals.Ints.GetValueOrDefault(PrismTouch) > 0) Prism(w, a.Attacker, t, a.Dice);
+        if (a.Attacker.Locals.Strings.GetValueOrDefault(SoiledWound) is { Length: > 0 } soil && t.Race is not (CombatK.RaceUndead or CombatK.RaceConstruct) && Dice(soil) is var (sn, sd))
+        {
+            // request 469 (LM grave dirt golem, Soiled Wound): the grave dirt in the wound does the dice again, as negative energy, in the next round
+            int extra = a.Dice.Roll(sn, sd);
+            uint by = a.Attacker.Id;
+            w.After(Round, () => { if (!t.IsDead && !t.IsDestroyed) HitPoints.Damage(w, t, by, extra, CombatK.DamageNegative); });
+        }
         if (a.Attacker.Locals.Strings.GetValueOrDefault(HitAbility) is not { Length: > 0 } spec || t.Race is CombatK.RaceUndead or CombatK.RaceConstruct) return;
         var p = spec.Split(':', StringSplitOptions.TrimEntries);
         if (p.Length < 4 || !int.TryParse(p[3], out int dc)) return;

@@ -283,6 +283,7 @@ public sealed class PerceptionSystem : IWorldSystem
         Ranges(c, out float sight, out float hearing);
         hearing = MathF.Max(hearing, Math.Max(Rules.ForkSenses.PinpointFeet(_world, c), Combat.ForkRogueClassRules.Blindsense(_world, c)) * Rules.CreatureRules.FeetToMeters);
         float dimSight = Rules.ForkDimSight.ObserverRange(_world, c, sight);
+        float tremor = Rules.ForkBurrow.TremorMetres(_world, c);   // request 469: feels what stands on the ground nearby
         bool trueSeeing = Has(c, EffectTrueSeeing);
         bool blind = Blind(c, trueSeeing) || Combat.ForkEncase.Has(c, Combat.ForkEncase.Opaque);   // 接口 307
         bool canHear = !Has(c, EffectDeaf) && !Has(c, EffectSilence);
@@ -308,7 +309,7 @@ public sealed class PerceptionSystem : IWorldSystem
             // under the ground: a foe has no way to notice it (friends still know where it is)
             if (Rules.CreatureRules.IsBurrowing(t) && _world.Factions.ReputationOf(c, t) <= FactionTable.HostileTo) continue;
             float dist = Vector3.Distance(c.Position, t.Position);
-            if (dist > (brightened ? sight * 2 : sight) && dist > hearing) continue;
+            if (dist > (brightened ? sight * 2 : sight) && dist > hearing && dist > tremor) continue;
             // In an interior area a creature in a room sealed off from the observer's is neither seen nor heard;
             // sound still carries to the neighbouring tiles (SoundCarries).
             bool roomsAllow = rooms == null || rooms.AllowsPerception(area, c.Position, t.Position);
@@ -346,8 +347,10 @@ public sealed class PerceptionSystem : IWorldSystem
             }
             else
             {
-                sees = lookable && los && (wasSeen || !t.StealthMode || truly || skills.AlwaysPerceives(c, t)
-                    || skills.Rank(t, Skills.SkillIds.Hide) == 0 || skills.RevealedSeen(c, t) || Detection(skills, c, t, invisible, spot: true, dist));
+                // A creature that holds still as something it is not (OW_MOTIONLESS_DC) is found only by a Spot check against that DC.
+                bool motionless = skills.MotionlessDC(t) > 0;
+                sees = lookable && los && (wasSeen || !motionless && (!t.StealthMode || truly || skills.Rank(t, Skills.SkillIds.Hide) == 0)
+                    || skills.AlwaysPerceives(c, t) || skills.RevealedSeen(c, t) || Detection(skills, c, t, invisible, spot: true, dist));
                 // An invisible creature, or anything near a blind observer, is heard only at close range.
                 bool closeOnly = blind || invisible;
                 hears = canHear && !silenced && audible && dist <= hearing && (!closeOnly || dist <= CloseRange(c, t))
@@ -357,16 +360,20 @@ public sealed class PerceptionSystem : IWorldSystem
             // A player's character doesn't hear an invisible creature, whatever its Move Silently (visual scenes
             // stealthview and stealthself).
             if (hears && c.HasPlayer && invisible && (Has(t, EffectInvisibility) || Has(t, EffectImprovedInvisibility))) hears = false;
+            // A creature holding still as something else (OW_MOTIONLESS_DC) makes no sound either, until it is found.
+            if (hears && !sees && skills.MotionlessDC(t) > 0 && !skills.AlwaysPerceives(c, t)) hears = false;
             // Blindsense (a fork addition, the creature local OW_BLINDSENSE in feet): it pinpoints a creature this close
             // by other senses. It doesn't see it, so concealment still applies.
             if (!hears && roomsAllow && Math.Max(Rules.ForkSenses.PinpointFeet(_world, c), Combat.ForkRogueClassRules.Blindsense(_world, c)) is > 0 and var sense
                 && dist <= sense * Rules.CreatureRules.FeetToMeters) hears = true;
+            // Tremorsense (OW_TREMOR in feet, tabletop rules): the same, for what stands on the ground; it does not see it either.
+            if (!hears && roomsAllow && Rules.ForkBurrow.Tremors(c, t, tremor)) hears = true;
             if (sensor) (sees, hears) = (!blind && los && inSight && roomsAllow, false);
             if (sees) seen.Add(t.Id);
             if (hears) heard.Add(t.Id);
         }
         s.PerceptionArea = area.Id;
-        Apply(c, seen, heard, MathF.Max(sight, hearing));
+        Apply(c, seen, heard, MathF.Max(MathF.Max(sight, hearing), tremor));
     }
 
     /// <summary>

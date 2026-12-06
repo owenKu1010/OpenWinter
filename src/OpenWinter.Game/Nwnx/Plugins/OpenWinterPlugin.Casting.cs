@@ -149,7 +149,7 @@ public static partial class OpenWinterPlugin
 {
     /// <summary>
     /// PowerPointsOf (push the creature and what: 0 the points left, 1 the most it can have, 2 those that need no
-    /// manifesting class, 3 its highest manifester level (接口 197); pops the number and 1, or 2 for no creature): the
+    /// manifesting class, 3 its highest manifester level (接口 197), 4 the caster level bonus the OW_CL_BONUS effects give now, 5 the manifester level bonus of OW_PSI_ML_BONUS (212); pops the number and 1, or 2 for no creature): the
     /// fork's psionics (tabletop rules).
     /// </summary>
     [NwnxFunc("OpenWinter", "PowerPointsOf")]
@@ -158,7 +158,8 @@ public static partial class OpenWinterPlugin
         int what = n.PopInt();
         Answer(n, n.PopObject<Creature>() is { } c
             ? what switch { 1 => Rules.ForkPsionics.MaxPoints(n.World, c), 2 => Rules.ForkPsionics.InnatePoints(n.World, c),
-                3 => Rules.ForkPsionics.HighestManifesterLevel(n.World, c), _ => Rules.ForkPsionics.PointsLeft(n.World, c) }
+                3 => Rules.ForkPsionics.HighestManifesterLevel(n.World, c),
+                4 => Rules.ForkLevelBoost.Caster(c), 5 => Rules.ForkLevelBoost.Manifester(c), _ => Rules.ForkPsionics.PointsLeft(n.World, c) }
             : null);
     }
 
@@ -388,18 +389,19 @@ public static partial class OpenWinterPlugin
     }
     /// <summary>
     /// CastAs (push the caster, spell, target object (invalid: the location), location, caster level, class (-1: none),
-    /// spell level (-1: the class list's, else innate); pops 1 when it goes off): a copy of the spell, cast at once for
+    /// spell level (-1: the class list's, else innate), save DC (0 or less: the usual one), seconds (0 or less: the spell's own); pops 1 when it goes off): a copy of the spell, cast at once for
     /// nothing (Rules.ForkCastAs, 接口 259).
     /// </summary>
     [NwnxFunc("OpenWinter", "CastAs")]
     static void CastAs(NwnxCall n)
     {
-        int level = n.PopInt(), cls = n.PopInt(), cl = n.PopInt();
+        float seconds = n.PopFloat();
+        int dc = n.PopInt(), level = n.PopInt(), cls = n.PopInt(), cl = n.PopInt();
         var at = n.PopLocation();
         var target = n.PopObject();
         int spell = n.PopInt();
         var caster = n.PopObject();
-        n.Push(caster != null && Rules.ForkCastAs.Cast(n.World, caster, spell, target is Areas.Area ? null : target, at, cl, cls, level) ? 1 : 0);
+        n.Push(caster != null && Rules.ForkCastAs.Cast(n.World, caster, spell, target is Areas.Area ? null : target, at, cl, cls, level, dc, seconds) ? 1 : 0);
     }
 
     /// <summary>
@@ -610,6 +612,32 @@ public static partial class OpenWinterPlugin
     static void SongList(NwnxCall n) =>
         n.Push(n.PopObject() is Creature c ? string.Join(",", Rules.ForkSongs.Songs(n.World, c).Select(s => s.Row)) : "");
 
+    /// <summary>OpenWinter.WildShapeSizeAdjust(creature): what the creature's variants add to the size limit of its wild shape, in size classes (−1: one class smaller).</summary>
+    [NwnxFunc("OpenWinter", "WildShapeSizeAdjust")]
+    static void WildShapeSizeAdjust(NwnxCall n) =>
+        n.Push(n.PopObject() is Creature c ? Progression.ForkVariantEffects.WildShapeSizeAdjust(n.World, c) : 0);
+
+    /// <summary>OpenWinter.SpontaneousCureLimit(creature): the lowest spell level the creature's variant forbids giving up for a cure spell (0: none).</summary>
+    [NwnxFunc("OpenWinter", "SpontaneousCureLimit")]
+    static void SpontaneousCureLimit(NwnxCall n) =>
+        n.Push(n.PopObject() is Creature c ? Progression.ForkVariantEffects.SpontaneousCureLimit(n.World, c) : 0);
+
+    /// <summary>OpenWinter.PowersCheck(creature, percent): a Ravenloft powers check for a dubious act; 1 failed, 0 passed (or not tabletop rules).</summary>
+    [NwnxFunc("OpenWinter", "PowersCheck")]
+    static void PowersCheck(NwnxCall n)
+    {
+        int percent = n.PopInt();
+        n.Push(n.PopObject() is Creature c && Combat.ForkTurning.PowersCheckFor(n.World, c, percent) ? 1 : 0);
+    }
+
+    /// <summary>OpenWinter.PowersChance(creature, percent): the failure chance in percent of a powers check at that percent for the creature (doubled for a good or neutral Ravenloft cleric).</summary>
+    [NwnxFunc("OpenWinter", "PowersChance")]
+    static void PowersChance(NwnxCall n)
+    {
+        int percent = n.PopInt();
+        n.Push(n.PopObject() is Creature c ? Combat.ForkTurning.PowersChance(n.World, c, percent) : 0);
+    }
+
     [NwnxFunc("OpenWinter", "SongHears")]
     static void SongHears(NwnxCall n)
     {
@@ -689,6 +717,18 @@ public static partial class OpenWinterPlugin
         string kind = n.PopString();
         var e = n.PopEffect() ?? new Scripting.Effect();
         n.Push(new NwnxValue(NwnxType.Effect, Rules.ForkConditions.MarkEffect(e, kind, dc, save)));
+        n.Push(1);
+    }
+
+    /// <summary>MarkBonusType (push the effect, the type; pops OW_YES then the marked effect, or OW_NO when the type is not one of the book's).</summary>
+    [NwnxFunc("OpenWinter", "MarkBonusType")]
+    static void MarkBonusType(NwnxCall n)
+    {
+        string type = n.PopString();
+        var e = n.PopEffect() ?? new Scripting.Effect();
+        var marked = Rules.ForkBonusTypes.MarkEffect(e, type);
+        if (marked == null) { n.Push(0); return; }
+        n.Push(new NwnxValue(NwnxType.Effect, marked));
         n.Push(1);
     }
 
@@ -873,4 +913,8 @@ public static partial class OpenWinterPlugin
         var list = n.PopObject() is Areas.Area area ? Rules.ForkAuras.Between(area, from, to, tag) : new();
         n.PushObject(index >= 0 && index < list.Count ? list[index].Id : GameObject.InvalidId);
     }
+
+    /// <summary>EffectSaveDC (push the effect; pops the save DC of the spell cast that made it, -1 when it did not come from a cast or the cast is not known): request 456 item 28.</summary>
+    [NwnxFunc("OpenWinter", "EffectSaveDC")]
+    static void EffectSaveDC(NwnxCall n) => n.Push(n.PopEffect() is { SpellCast: { } cast } ? cast.SaveDC : -1);
 }

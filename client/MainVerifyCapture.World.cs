@@ -27,6 +27,40 @@ public partial class Main
         await Wait(0.8);
     }
 
+    /// <summary>--verify-vfx 813,814,...: plays /vfx on the player one row at a time with a close camera, shots at 0.4, 2 and 6 s.</summary>
+    async Task VerifyVfx(string dir, string rows, bool cast = false)
+    {
+        _camera.Target = _session.Controlled;
+        _camera.Distance = 3.2f; _camera.Pitch = Mathf.DegToRad(-12); _camera.HeightOffset = 1.2f; _camera.Yaw = 0.5f;
+        _camera.Snap();
+        await Wait(1.5);
+        foreach (var r in rows.Split(',', StringSplitOptions.RemoveEmptyEntries))
+        {
+            await Shot(dir, $"vfx{r}_0_before");
+            if (cast)
+            {
+                _session.Send(new ChatSendMessage { Text = $"/cast {r}" }.Write());
+                foreach (var t in new[] { 0.4, 0.7, 0.8, 0.9, 1.0 }) { await Wait(t); await Shot(dir, $"cast{r}_t{t:0.0}"); }
+                GD.Print($"[verify] cast {r} sampled");
+                await Wait(2.0);
+                continue;
+            }
+            _session.Send(new ChatSendMessage { Text = $"/vfx {r}" }.Write());
+            if (_args.ContainsKey("verify-dense"))
+            {
+                for (int i = 1; i <= 15; i++) { await Wait(0.2); await Shot(dir, $"vfx{r}_d{i:00}"); }
+                GD.Print($"[verify] vfx {r} dense");
+                await Wait(2.0);
+                continue;
+            }
+            await Wait(0.4); await Shot(dir, $"vfx{r}_1");
+            await Wait(1.6); await Shot(dir, $"vfx{r}_2");
+            await Wait(4.0); await Shot(dir, $"vfx{r}_3_late");
+            GD.Print($"[verify] vfx {r} played");
+            await Wait(2.0);
+        }
+    }
+
     static IEnumerable<T> VerifyVisible<T>(Node root) where T : Control => root.FindChildren("*", "", true, false).OfType<T>().Where(c => GodotObject.IsInstanceValid(c) && !c.IsQueuedForDeletion() && c.IsVisibleInTree());
 
     /// <summary>
@@ -512,6 +546,21 @@ public partial class Main
                 await Shot(dir, $"30_eq{step}");
                 continue;
             }
+            if (resref == "drop")
+            {
+                // Request 448: the right-hand weapon dropped, its visual effects lying with it on the ground; a close shot from above.
+                var held = pc.Equipment.TryGetValue(EquipSlot.Bit(4), out var r1) ? r1 : null;
+                GD.Print($"[verify] eq{step}: drop {(held == null ? "nothing (no weapon in the right hand)" : held.Name.Resolve(world.Resources.Talk) + " fx " + string.Join("/", held.Properties.Where(p => p.Type == OpenWinter.Game.Objects.ItemFactory.PropertyVisualEffect).Select(p => p.SubType)))}");
+                if (held != null) _session.Request("drop", new { item = held.Id });
+                await Wait(3);
+                _camera.Distance = 2.0f;
+                _camera.HeightOffset = 0.2f;
+                _camera.Pitch = Mathf.DegToRad(-50);
+                _camera.Snap();
+                await Wait(2);
+                await Shot(dir, $"30_eq{step}");
+                continue;
+            }
             if (resref.StartsWith("vfx="))
             {
                 // Request 448: a visual effect property (iprp_visualfx row) laid on the right-hand weapon for a minute, as a
@@ -533,7 +582,7 @@ public partial class Main
                     GD.Print($"[verify] eq{step}: visual effect {row} on {held.Name.Resolve(world.Resources.Talk)}");
                 }
                 // The notice off the screen and the camera close in front, so the blade is seen.
-                foreach (var notice in GetTree().Root.FindChildren("PrcOptionsNotice", "", true, false)) notice.QueueFree();
+                foreach (var notice in GetTree().Root.FindChildren("HandbookNotice", "", true, false)) notice.QueueFree();
                 _camera.Yaw = (_session.Controlled?.Rotation.Z ?? 0) + Mathf.Pi;
                 _camera.Distance = 2.4f;
                 _camera.HeightOffset = 1.1f;

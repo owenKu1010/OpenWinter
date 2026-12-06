@@ -73,6 +73,37 @@ public class ForkFeatGrantTests
     }
 
     [DataFact]
+    public void ASneakRowWithVsOnlyChangesTheBlowAgainstThoseRacesAndPerFixesTheDie()
+    {
+        var (f, w, pc) = Setup(); using var fx = f;
+        var src = new OpenWinter.Game.Persistence.MemorySource("sneak450");
+        src.Set(OpenWinter.Aurora.Resources.ResKey.Of("fork_sneak", OpenWinter.Aurora.Resources.ResType.TwoDA), System.Text.Encoding.UTF8.GetBytes(string.Join("\n", "2DA V2.0", "",
+            "  Feat DiceDiv Energy Immune Vs Per Ranged Melee",
+            $"0 {SneakFeat} 2 Positive 24 24 2 **** ****",
+            $"1 39030 1 **** **** **** **** 1 -1", "")));
+        w.Resources.AddFirst(src); w.Resources.ClearCaches();
+        var undead = w.Creatures.FromBlueprint("nw_goblina")!; undead.Race = 24;
+        var living = w.Creatures.FromBlueprint("nw_goblina")!; living.Race = 6;
+        pc.Feats.Add(SneakFeat);
+        Assert.Equal(3, ForkSneak.Dice(w, pc, 6, undead));                       // against the undead: half the dice
+        Assert.Equal(6, ForkSneak.Dice(w, pc, 6, living));                       // against the living: as before
+        Assert.Equal(CombatK.DamagePositive, ForkSneak.Of(w, pc, undead).Type);
+        Assert.Equal(0, ForkSneak.Of(w, pc, living).Type);
+        Assert.Equal(2, ForkSneak.PerDie(w, pc, undead));                        // two points a die
+        Assert.Equal(0, ForkSneak.PerDie(w, pc, living));
+        Assert.Contains(24, ForkSneak.Of(w, pc, living).Immune!);                // the immunity row is a race list by itself
+        pc.Feats.Add(39030);
+        Assert.Equal(7, ForkSneak.Dice(w, pc, 6, living, ranged: true));         // a ranged die more, none less in melee
+        Assert.Equal(5, ForkSneak.Dice(w, pc, 6, living, ranged: false));
+        Assert.Equal(1, ForkSneak.Dice(w, pc, 1, living, ranged: false));       // never below one
+        src.Set(OpenWinter.Aurora.Resources.ResKey.Of("fork_sneak", OpenWinter.Aurora.Resources.ResType.TwoDA), System.Text.Encoding.UTF8.GetBytes(string.Join("\n", "2DA V2.0", "",
+            "  Feat DiceDiv Energy Immune Vs Per Ranged Melee Self", $"0 {SneakFeat} 2 **** **** **** **** **** **** NotEvil", "")));
+        w.Resources.ClearCaches();
+        pc.GoodEvil = 80; Assert.Equal(3, ForkSneak.Dice(w, pc, 6, living));      // a creature that is not evil keeps the row
+        pc.GoodEvil = 10; Assert.Equal((NwRules.AlignEvil, true), (CreatureRules.GoodEvil(pc.GoodEvil), OpenWinter.Game.Combat.CombatSystem.OfAlignment(pc, NwRules.AlignEvil))); Assert.Equal(6, ForkSneak.Dice(w, pc, 6, living));      // an evil one loses it
+    }
+
+    [DataFact]
     public void AWardFeatIgnoresSneakAndCriticalHitsAtItsPercent()
     {
         var (f, w, pc) = Setup(); using var fx = f;

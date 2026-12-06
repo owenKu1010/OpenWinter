@@ -62,7 +62,7 @@ public partial class DialogPanel
             36 => WolPage(said, all, theme, into, true),
             40 => WolPage(said, all, theme, into, false),
             37 => WolRituals(all, theme, into),
-            _ => false,
+            _ => ShowShapesPage(all, said, theme, into),   // 21–29, 44–45, 50–51: DialogPanel.HandbookShapes.cs
         };
         if (shown)
         {

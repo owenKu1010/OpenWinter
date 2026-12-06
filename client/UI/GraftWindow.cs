@@ -92,6 +92,9 @@ public partial class GraftWindow : UiTheme.Window
     public void Open(uint bearer)
     {
         _bearer = bearer == 0 ? _session.ControlledId : bearer;
+        _grafter = 0;
+        _shop = null;
+        _workshops = false;
         _note.Visible = false;
         Ask();
         if (Position == Vector2.Zero) Position = ((GetViewportRect().Size - Size) / 2).Floor();
@@ -134,7 +137,11 @@ public partial class GraftWindow : UiTheme.Window
             new(23, "HEAVY_LEGS", "Heavy Legs", "LEGS", 2, 0, "CONSTRUCT"),
         ]);
 
-    void Ask() => _session.Request(OffersKind, new { bearer = _bearer });
+    void Ask()
+    {
+        if (_grafter != 0) _session.Request(ShopOffersKind, new { grafter = _grafter, bearer = _bearer });
+        else _session.Request(OffersKind, new { bearer = _bearer });
+    }
 
     void OnNotify(OpenWinter.Net.NotifyMessage m)
     {
@@ -146,6 +153,8 @@ public partial class GraftWindow : UiTheme.Window
             if (can != CanGraft) { CanGraft = can; CanGraftChanged?.Invoke(); }
             return;
         }
+        if (m.Kind is ShopPanelKind or ShopOffersKind) { OnShopNotify(m); return; }
+        if (m.Kind == ShopsKind) { using var shops = JsonDocument.Parse(m.Json); ReceiveShops(ParseShops(shops.RootElement)); return; }
         if (m.Kind is not (PanelKind or OffersKind or ResultKind)) return;
         using var doc = JsonDocument.Parse(m.Json);
         var d = doc.RootElement;
@@ -156,6 +165,9 @@ public partial class GraftWindow : UiTheme.Window
                 break;
             case OffersKind:
                 Receive(GraftOffers.Parse(d));
+                break;
+            case ResultKind when _grafter != 0 || (d.TryGetProperty("op", out var shopOp) && shopOp.GetString() == "refund"):
+                ShopResult(d);
                 break;
             case ResultKind:
                 int code = d.TryGetProperty("code", out var c) && c.ValueKind == JsonValueKind.Number ? c.GetInt32() : 0;
@@ -183,6 +195,7 @@ public partial class GraftWindow : UiTheme.Window
 
     string Reason(int code, int missingSpell)
     {
+        if (_grafter != 0 && ShopReason(code) is { Length: > 0 } shop) return UiLanguage.T(shop);
         string key = GraftOffers.Reason(code);
         if (code != -13) return UiLanguage.T(key);
         string spell = missingSpell >= 0 ? SpellName(missingSpell) : "";
@@ -225,7 +238,9 @@ public partial class GraftWindow : UiTheme.Window
 
     void Rebuild()
     {
-        _who.Text = UiLanguage.F("Grafting for: {0}", BodyName());
+        if (_workshops) { BuildWorkshops(); return; }
+        _only.Visible = true;
+        _who.Text = _shop is { } who ? UiLanguage.F("Grafter: {0}", who.Name) + "   ·   " + UiLanguage.F("Grafting for: {0}", BodyName()) : UiLanguage.F("Grafting for: {0}", BodyName());
         _chart.Point("");
         foreach (var child in _purse.GetChildren()) { _purse.RemoveChild(child); child.QueueFree(); }
         _purse.AddChild(Stat("gold", Palette.Accent, UiLanguage.F("Gold {0}", _data.Gold), "The gold you carry"));
@@ -235,7 +250,8 @@ public partial class GraftWindow : UiTheme.Window
 
         foreach (var child in _job.GetChildren()) { _job.RemoveChild(child); child.QueueFree(); }
         _job.Visible = _data.Job >= 0;
-        if (_data.Job >= 0)
+        if (_shop != null) ShopJob();
+        else if (_data.Job >= 0)
         {
             string what = GraftName(_data.Offers.FirstOrDefault(o => o.Graft == _data.Job)?.Name ?? _data.WornGrafts.FirstOrDefault(g => g.Graft == _data.Job)?.Name ?? "", $"#{_data.Job}");
             var line = Ui.Text(UiLanguage.F(_data.Removal ? "Under way: taking out {0}" : "Under way: making {0}", what), Ui.TextStyle.Body, Palette.Warning);
@@ -257,8 +273,10 @@ public partial class GraftWindow : UiTheme.Window
         foreach (var g in _data.WornGrafts) _list.AddChild(WornRow(g));
 
         var offers = _onlyReady ? _data.Offers.Where(o => o.Ready).ToList() : _data.Offers.ToList();
-        _list.AddChild(GroupHeader(UiLanguage.T("Grafts you can make"), offers.Count));
-        if (_data.Offers.Count == 0)
+        _list.AddChild(GroupHeader(_shop is { } shop ? UiLanguage.F("Grafts {0} can make for you", shop.Name) : UiLanguage.T("Grafts you can make"), offers.Count));
+        if (_shop != null && _data.Offers.Count == 0)
+            _list.AddChild(Muted(UiLanguage.T("This grafter offers no grafts.")));
+        else if (_data.Offers.Count == 0)
             _list.AddChild(Muted(UiLanguage.T("You know no grafts. Grafts you learn to make, and spare ones you have taken out, appear here.")));
         else if (offers.Count == 0)
             _list.AddChild(Muted(UiLanguage.T("Nothing can be started now. Clear the box above to see why.")));
@@ -371,6 +389,12 @@ public partial class GraftWindow : UiTheme.Window
         if (g.HitPoints > 0) text.AddChild(Line(UiLanguage.F("{0} hit points given up", g.HitPoints), Palette.TextSecondary));
         if (g.WitherLeft > 0) text.AddChild(Line(UiLanguage.F("Drops off in {0} hours", g.WitherLeft), Palette.Warning));
         row.AddChild(text);
+        if (_shop != null)
+        {
+            if (ShopRemoveButton(g) is { } paid) row.AddChild(paid);
+            card.MouseEntered += () => _chart.Point(g.Slot, itsOwn: true);
+            return card;
+        }
         var remove = Ui.Ghost(UiLanguage.T("Take out"), () => Dialogs.Confirm(this, UiLanguage.T("Take out"),
             UiLanguage.F("Taking out {0} is 8 hours of work at one sitting.", GraftName(g.Name, g.Label)), UiLanguage.T("Take out"),
             () => _session.Request("graft-remove", new { bearer = _bearer, graft = g.Graft })));
@@ -433,6 +457,12 @@ public partial class GraftWindow : UiTheme.Window
         if (!o.Suits) text.AddChild(Line(UiLanguage.T("This body is not one it is meant for: it will drop off after some days."), Palette.Warning));
         if (!o.Ready) text.AddChild(Line(Reason(o.Code, o.MissingSpell), Palette.Danger));
         row.AddChild(text);
+        if (_shop != null)
+        {
+            row.AddChild(ShopCommissionButton(o, name));
+            card.MouseEntered += () => _chart.Point(o.Slot);
+            return card;
+        }
         var start = Ui.Primary(UiLanguage.T("Begin"), () => Dialogs.Confirm(this, UiLanguage.F("Make {0}?", name),
             Cost(o), UiLanguage.T("Begin"), () => _session.Request("graft-begin", new { bearer = _bearer, graft = o.Graft })));
         start.CustomMinimumSize = new Vector2(96, 40);

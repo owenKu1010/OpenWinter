@@ -73,6 +73,51 @@ public class MotionClipsTests
     }
 
     [DataFact]
+    public void AnAppearanceOwnRowComesFirstAndClipsNamedOwAreBroughtIn()
+    {
+        var source = Skeletons();
+        source.Set(ResKey.Of("ow_dragon", ResType.Mdl), Model("ow_dragon", "NULL", 1f, "pause1", "walk"));
+        source.Set(ResKey.Of("ow_dflight", ResType.Mdl), Model("ow_dflight", "NULL", 1f, "pause1", "ow_takeoff", "ow_land", "glide"));
+        source.Set(ResKey.Of("fork_motion", ResType.TwoDA), Encoding.ASCII.GetBytes(
+            "2DA V2.0\n\n  Label Model1 Model2 Model3 Model4\n0 None **** **** **** ****\n1 Flying ow_fly **** **** ****\n"));
+        source.Set(ResKey.Of("fork_motion_app", ResType.TwoDA), Encoding.ASCII.GetBytes(
+            "2DA V2.0\n\n  Appearance Motion Model1 Model2 Model3 Model4\n0 1584 1 ow_absent ow_dflight **** ****\n1 1585 2 ow_fly **** **** ****\n"));
+        using var rm = Resources(source);
+        var models = new ModelCache(rm);
+        Assert.Equal(new[] { "ow_absent", "ow_dflight" }, MotionClips.Candidates(rm, Appearance.MotionFlying, 1584));
+        Assert.Equal(new[] { "ow_fly" }, MotionClips.Candidates(rm, Appearance.MotionFlying, 1700));   // not listed: fork_motion
+        Assert.Empty(MotionClips.ForAppearance(rm, 1700, Appearance.MotionFlying));
+        Assert.Empty(MotionClips.ForAppearance(rm, 1584, Appearance.MotionSwimming));
+        var chosen = MotionClips.Source(models, rm, Appearance.MotionFlying, 1584)!;
+        Assert.Same(models.Get("ow_dflight"), chosen);
+
+        var dragon = models.Get("ow_dragon")!;
+        var clips = MotionClips.Clips(models, dragon, chosen).ToDictionary(c => c.Name, StringComparer.OrdinalIgnoreCase);
+        Assert.Same(chosen.Animations["pause1"], clips["pause1"].Animation);
+        Assert.False(clips.ContainsKey("glide"));                               // not named ow_: left behind, as before
+        Assert.Same(chosen.Animations["ow_takeoff"], clips["ow_takeoff"].Animation);
+        Assert.True(clips["ow_land"].Borrowed);
+        Assert.Equal(1f, clips["ow_land"].Scale, 5);
+        Assert.Equal(new[] { "ow_land", "ow_takeoff", "pause1", "walk" }, clips.Keys.Order(StringComparer.OrdinalIgnoreCase));
+    }
+
+    [DataFact]
+    public void ABorrowedModelFitsOnlyWhenItMovesTheNodesOfTheSkeleton()
+    {
+        var source = Skeletons();
+        source.Set(ResKey.Of("ow_alien", ResType.Mdl), Encoding.ASCII.GetBytes(
+            "newmodel ow_alien\nsetsupermodel ow_alien NULL\nbeginmodelgeom ow_alien\nnode dummy rootdummy\n  parent NULL\nendnode\nendmodelgeom ow_alien\n"
+            + "newanim walk ow_alien\n  length 1\n  node dummy tentacle\n    parent NULL\n    positionkey 1\n      0 0 0 1\n  endnode\ndoneanim walk ow_alien\ndonemodel ow_alien\n"));
+        source.Set(ResKey.Of("ow_still", ResType.Mdl), Model("ow_still", "NULL", 1f));
+        using var rm = Resources(source);
+        var models = new ModelCache(rm);
+        var ba = models.Get("ow_ba")!;
+        Assert.True(MotionClips.Fits(models, ba, models.Get("ow_fly")!));           // moves rootdummy, which ow_ba has
+        Assert.False(MotionClips.Fits(models, ba, models.Get("ow_alien")!));        // moves a node ow_ba lacks
+        Assert.False(MotionClips.Fits(models, ba, models.Get("ow_still")!));        // no clips at all
+    }
+
+    [DataFact]
     public void TheFirstInstalledModelOfTheListIsUsed()
     {
         var source = Skeletons();

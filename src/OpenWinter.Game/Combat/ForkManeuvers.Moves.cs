@@ -110,13 +110,17 @@ public sealed partial class CombatSystem
         {
             c.Locals.Ints[SprintAtLocal] = (int)_world.GameTime;
             c.Locals.Touch(SprintAtLocal);
+            // The run-up itself goes at the multiple of its speed (request 343, 'sprint speed during the charge'): a speed effect for the round.
+            var fast = new Effect { Type = NwRules.EffectMovementSpeedIncrease, SubType = EffectConstants.Of(_world).Extraordinary, Creator = c.Id, Tag = CreatureRules.SprintRunTag };
+            fast.Ints[0] = c.Locals.Ints.GetValueOrDefault(SprintLocal) * 100;
+            _world.System<EffectSystem>().Apply(fast, EffectConstants.Of(_world).Temporary, c, RoundSeconds);
         }
         var effects = _world.System<EffectSystem>();
         effects.RemoveWhere(c, e => e.Tag == ChargeTag);
         var k = EffectConstants.Of(_world);
         var e = new Effect { Type = NwRules.EffectAcDecrease, SubType = k.Extraordinary, Creator = c.Id, Tag = ChargeTag };
         e.Ints[0] = 2 + (target == null ? 0 : ChargeOf(c, target).Armor);
-        e.Ints[1] = NwRules.AcDodge;
+        e.Ints[1] = NwRules.AcDeflection;   // a plain penalty, not a dodge one: it stays when the charger is caught flat-footed or touched
         effects.Apply(e, k.Temporary, c, RoundSeconds);
     }
 

@@ -84,4 +84,26 @@ public class ForkVariantsRealDataTests(ITestOutputHelper output)
         Assert.Equal(ForkVariants.Done, ForkVariants.Choose(w, c, Barbarian, "TotemApe"));
         Assert.NotEqual(ForkVariants.Done, ForkVariants.Check(w, c, Barbarian, "TotemBear").Result);
     }
+
+    [DataFact]
+    public void AGoliathSubstitutionLevelTakesImprovedUncannyDodgeAwayAndTheRogueOneHasASlotToo()
+    {
+        var (w, c) = Make();
+        c.Classes.Clear();
+        Assert.Contains("UNCANNY_DODGE2", ForkVariants.Find(w, "SubGoliathBarbarianL5")!.Replaces);
+        Assert.Contains("DAMAGE_REDUCTION", ForkVariants.Find(w, "SubGoliathBarbarianL7")!.Replaces);
+        Assert.Contains("UNCANNY_DODGE2", ForkVariants.Find(w, "SubGoliathRogueL8")!.Replaces);
+        Assert.Contains(ForkVariants.Slots(w, 8), s => s.Slot == "UNCANNY_DODGE2" && s.Feats.Contains(251));
+    }
+
+    [DataFact]
+    public void TheRilkanRogueLevelOneDelaysSneakAttackByTwoLevels()
+    {
+        var (w, c) = Make();
+        var v = ForkVariants.Find(w, "SubRilkanRogueL1")!;
+        Assert.Equal(10, v.Replaces.Count);                                          // every sneak attack step of the standard rogue
+        Assert.Contains((221, 3), v.Gives);                                          // first 1d6 at 3, then one step per two levels
+        Assert.Contains((352, 19), v.Gives);
+        Assert.DoesNotContain(v.Gives, g => g.Feat == 353);                          // the last standard step would come after level 20
+    }
 }

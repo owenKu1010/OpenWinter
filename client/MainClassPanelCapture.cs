@@ -29,6 +29,9 @@ public partial class Main
             pc.Locals.Ints[ForkIncantatrix.InstantLocal] = 4; pc.Locals.Ints[ForkMetaMagic.SuddenLocal] = 4;
             void Feed() => ClassPanel.Receive(JsonDocument.Parse(JsonSerializer.Serialize(ClassPanels.Wire(w, pc))).RootElement);
             Settings.Current.Gameplay.HideClassPanelNotice = false;   // in memory only: the player's own file is not touched
+            // Other first-time reminders (the PRC options, the handbook, homes...) would cover the panel: in memory, they are gone.
+            await Wait(1.0);
+            foreach (var n in AllNodes(GetTree().Root).Where(n => n.GetType().Name.EndsWith("Notice") && n is not UI.ClassPanelNotice).ToList()) n.QueueFree();
             Feed();
             await Wait(1.0);
             await Shot(dir, "class_panel_notice");
@@ -96,6 +99,8 @@ public partial class Main
                 ints["OW_STH_1_ID"] = 2; ints["OW_STH_1_SPELL"] = 107; ints["OW_STH_1_LEVEL"] = 1; ints["OW_STH_1_CL"] = 5; ints["OW_STH_1_KIND"] = 1; pc.Locals.Floats["OW_STH_1_END"] = (float)w.Time + 40;
                 ints["OW_STH_RES_TYPE"] = 32; ints["OW_STH_RES_AMOUNT"] = 20; pc.Locals.Floats["OW_STH_RES_END"] = (float)w.Time + 50;
             });
+            CheckClassPanelWiring(w, pc, dir);
+            await ShootEachClassAlone(w, pc, dir);
             // The spellbook's stolen spells page (the real "spellbook" notify: it needs no new channel).
             if (ClassPanel.Visible) ClassPanel.Toggle();
             _input.ToggleSpellbook?.Invoke();

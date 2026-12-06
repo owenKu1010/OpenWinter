@@ -42,7 +42,8 @@ foreach ($sub in 'hak', 'tlk', 'override', 'development', 'portraits') {
         if ($cur) { [IO.File]::Delete($dst) }
         [IO.Directory]::CreateDirectory((Split-Path $dst -Parent)) | Out-Null
         # hak files are real copies: a hard link would hold the real hak open and block the build that rewrites it
-        if ($sub -eq 'hak' -or -not [OwVerify.Native]::CreateHardLink($dst, $f.FullName, [IntPtr]::Zero)) { Copy-Item -LiteralPath $f.FullName $dst }
+        # tlk too: a build that rewrites the real tlk in place would change a hard link under the running client
+        if ($sub -eq 'hak' -or $sub -eq 'tlk' -or -not [OwVerify.Native]::CreateHardLink($dst, $f.FullName, [IntPtr]::Zero)) { Copy-Item -LiteralPath $f.FullName $dst }
     }
 }
 Copy-Item "$docs\modules\$Module" "$user\modules\$Module" -Force   # a real copy

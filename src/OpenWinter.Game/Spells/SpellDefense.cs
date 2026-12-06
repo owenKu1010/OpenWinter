@@ -65,7 +65,7 @@ public static class SpellDefense
         // Inside a place where magic doesn't work no spell touches the creature (PHB Antimagic Field; Rules.NullField).
         if (spell >= 0 && target is Creature nulled && Rules.NullField.Magic(w, nulled)) return ResistedByImmunity;
         // Request 440: spell immunity of a creature by the book (golems): no spell that allows spell resistance gets through, but those on its exception list.
-        if (spell >= 0 && MagicImmune(w, target, caster, spell)) return ResistedByImmunity;
+        if (spell >= 0 && MagicImmune(w, target, caster, spell, info.CasterLevel)) return ResistedByImmunity;
         int savant = Combat.SavantRules.Penetration(w, caster is AreaOfEffect cloud ? w.Get(cloud.Creator) : caster, spell);   // Energy Penetration
         if (ResistanceRoll(w, target, caster, info.CasterLevel + savant, -1, feedback: true, spellLevel: level, spell: spell)) return ResistedBySR;
         if (ForkLanguageEffects.Shrugs(w, caster, target, spell)) return ResistedByImmunity;   // request 348 L1: no save of its own
@@ -73,11 +73,13 @@ public static class SpellDefense
     }
 
     /// <summary>OW_SPELL_IMMUNE (request 440, tabletop rules): the creature is immune to every spell that allows spell resistance, but those whose numbers OW_SPELL_IMMUNE_EXC (string, "," between) lists.</summary>
-    public static bool MagicImmune(World w, GameObject target, GameObject? caster, int spell)
+    public static bool MagicImmune(World w, GameObject target, GameObject? caster, int spell, int casterLevel = 0)
     {
         if (target is not Creature c || c.Locals.Ints.GetValueOrDefault(SpellImmuneLocal) == 0 || !Rules.ForkRaceGaps.Tabletop(w)) return false;
+        if (Rules.ForkGrisgol.SpellEffect(w, c, caster, spell, casterLevel)) return true;   // request 438: a spell that does something else to it (Erase hurts the book golem, Secret Page hides it)
         if (c.Locals.Strings.GetValueOrDefault(SpellImmuneExceptLocal) is { Length: > 0 } list
             && list.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Any(t => int.TryParse(t, out int n) && n == spell)) return false;
+        if (Rules.ForkSpellDescriptors.Excepts(w, c, caster, spell)) return false;   // OW_SPELL_IMMUNE_DESC: spells of those descriptors work as on anything
         string spellName = w.Resources.TlkString((uint)SpellTable.Table(w).GetInt(spell, "Name", 0));
         Feedback(w, target, caster, Tlk(w, ImmuneTo, Name(w, target), spellName));
         Feedback(w, target, caster, Tlk(w, AttemptsToResist, Name(w, target), w.Resources.TlkString(MagicImmunity)));
@@ -156,7 +158,7 @@ public static class SpellDefense
     public static bool ResistanceRoll(World w, GameObject target, GameObject caster, int casterLevel, int spellResistance, bool feedback, Func<int, int>? random = null, int spellLevel = -1, int spell = -1)
     {
         int sr = spellResistance >= 0 ? spellResistance : target is Creature tc
-            ? CreatureRules.SpellResistance(w, tc, Rules.ForkDescriptorResistance.Descriptors(w, caster is AreaOfEffect cloud ? w.Get(cloud.Creator) : caster, spell)) : 0;
+            ? Rules.ForkPowerResistance.Answers(w, spell) ? Rules.ForkPowerResistance.Value(w, tc) : CreatureRules.SpellResistance(w, tc, Rules.ForkDescriptorResistance.Descriptors(w, caster is AreaOfEffect cloud ? w.Get(cloud.Creator) : caster, spell)) : 0;
         if (sr <= 0) return false;
         var by = caster is AreaOfEffect aoe ? w.Get(aoe.Creator) : caster;
         int bonus = casterLevel + (by is Creature cc

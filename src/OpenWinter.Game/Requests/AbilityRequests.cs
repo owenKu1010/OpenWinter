@@ -274,6 +274,30 @@ public static class AbilityRequests
         w.System<AbilitiesFeed>().Soon(pc);
     }
 
+    /// <summary>
+    /// "hench-feat" { target (the player's own associate), feat, sub, object or pos }: the associate uses one of its own feats as
+    /// "use-feat" does for the player (request 459 batch 3). Answers "hench-do" { target, action "feat", object, result }: 1 asked
+    /// (the feat itself may still be refused: no uses left, not a feat of the associate), 0 not the player's own or it can't act now.
+    /// </summary>
+    [ClientRequest("hench-feat")]
+    static void HenchFeat(Request r)
+    {
+        var w = r.World;
+        var who = r.Obj<Creature>("target");
+        bool ok = who != null && who.Master == r.Player.Id && who.AssociateType != 0 && !who.IsDestroyed && who.Area != null && !who.IsDead && who.Commandable;
+        if (ok) UseFeat(new Request { World = w, Player = who!, Kind = "use-feat", Data = AsUseFeat(r.Data) });
+        if (who != null) w.Output?.Notify("hench-do", who, new { target = who.Id, action = "feat", @object = r.Id("object"), result = ok ? 1 : 0 }, r.Player);
+    }
+
+    /// <summary>The "hench-feat" data as "use-feat" reads it: its "object" is the feat's target.</summary>
+    static System.Text.Json.JsonElement AsUseFeat(System.Text.Json.JsonElement data)
+    {
+        var map = new Dictionary<string, System.Text.Json.JsonElement>();
+        foreach (var p in data.EnumerateObject()) if (p.Name != "target" && p.Name != "object") map[p.Name] = p.Value;
+        if (data.TryGetProperty("object", out var o)) map["target"] = o;
+        return System.Text.Json.JsonSerializer.SerializeToElement(map);
+    }
+
     /// <summary>Use a skill: {skill, sub (disable trap: 100 flag, 101 recover, 102 examine), target, item (healer's kit, tools, trap kit)}.</summary>
     [ClientRequest("use-skill")]
     static void UseSkill(Request r)
@@ -382,7 +406,7 @@ public static class AbilityRequests
             item = item.Id, name = item.Name.Resolve(r.World.Resources.Talk), icon = inv.Icon(item, r.Player), stack = item.StackSize,
             equippable = inv.Rules.EquipableSlots(item.BaseItem) != 0, equipped = r.Player.Equipment.ContainsValue(item),
             slot = Inventory.InventorySystem.SlotOf(r.Player, item),
-            equipSlots = inv.Rules.EquipableSlots(item.BaseItem),
+            equipSlots = inv.SlotMask(r.Player, item),
         }, r.Player);
     }
 
@@ -404,6 +428,47 @@ public static class AbilityRequests
         if (!(t is Creature prey && Rules.ForkFlight.DiveOnAttack(r.World, r.Player, prey)))
             r.Player.Actions.Add(new AttackAction { Target = t.Id });
         r.World.System<CombatSystem>().Attack(r.Player, t);
+    }
+
+    /// <summary>
+    /// "hench-do" { target (the player's own associate), action, object }: orders the associate to do something to a named object
+    /// (request 459 batch 3): attack, openlock, disarm (the Disable Trap skill), heal (the Heal skill, with its healer's kit if it
+    /// carries one). Answers "hench-do" { target, action, object, result }: 1 ordered, 0 refused (not the player's own, no such
+    /// object, not something it may do to it), -1 an action not made yet.
+    /// </summary>
+    [ClientRequest("hench-do")]
+    static void HenchDo(Request r)
+    {
+        var w = r.World;
+        string action = r.Str("action");
+        var who = r.Obj<Creature>("target");
+        var on = w.Get(r.Id("object"));
+        int result = 0;
+        if (who != null && who.Master == r.Player.Id && who.AssociateType != 0 && !who.IsDestroyed && who.Area != null && !who.IsDead && who.Commandable
+            && on != null && on != who && on.Area == who.Area)
+        {
+            switch (action)
+            {
+                case "attack":
+                    if (on is not (Creature or Door or Placeable) || w.RefusesPvp(who, on)) break;
+                    ActionQueues.Clear(w, who);
+                    who.Actions.Add(new AttackAction { Target = on.Id });
+                    w.System<CombatSystem>().Attack(who, on);
+                    result = 1;
+                    break;
+                case "openlock" or "disarm" or "heal":
+                    int skill = action == "openlock" ? SkillIds.OpenLock : action == "disarm" ? SkillIds.DisableTrap : SkillIds.Heal;
+                    if (!ActiveSkillsOf(w).TryGetValue(skill, out var info) || !CreatureRules.HasSkill(w, who, skill) || !Accepts(info.Targets, on, who)) break;
+                    var kit = skill == SkillIds.Heal ? FirstWith(w, who, SkillIds.IpHealersKit) : skill == SkillIds.OpenLock ? FirstWith(w, who, SkillIds.IpThievesTools) : null;
+                    ActionQueues.EnqueuePlayerTask(w, who, new UseSkillAction { Skill = skill, ItemId = kit?.Id ?? GameObject.InvalidId, Target = on.Id, Range = UseSkillAction.RangeFor(skill) });
+                    result = 1;
+                    break;
+                default:
+                    result = -1;
+                    break;
+            }
+        }
+        if (who != null) w.Output?.Notify("hench-do", who, new { target = who.Id, action, @object = on?.Id ?? GameObject.InvalidId, result }, r.Player);
     }
 
     /// <summary>
@@ -712,7 +777,7 @@ public static class AbilityRequests
         int rep = o is Creature ? w.Factions.ReputationOf(o, pc) : 50;
         var cr = o as Creature;
         var groundItem = o as Item;
-        int equipmentSlots = groundItem == null ? 0 : w.Inventory.Rules.EquipableSlots(groundItem.BaseItem);
+        int equipmentSlots = groundItem == null ? 0 : w.Inventory.SlotMask(pc, groundItem);
         return new
         {
             id = o.Id,

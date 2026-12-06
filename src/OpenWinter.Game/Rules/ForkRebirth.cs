@@ -125,9 +125,9 @@ public sealed class ForkRebirth : IWorldSystem
         corpse.Locals.Strings.Remove(AnchorLocal);                // the old one is no longer bound; the new one is
         body.Locals.Strings.Remove(AtLocal);
         body.IsDead = false;
-        foreach (var item in body.Equipment.Where(kv => EquipSlot.Index(kv.Key) < 14).Select(kv => kv.Value).Concat(body.Inventory).ToList())
+        foreach (var item in body.Equipment.Where(kv => EquipSlot.Worn(kv.Key)).Select(kv => kv.Value).Concat(body.Inventory).ToList())
             _w.Destroy(item);
-        foreach (var slot in body.Equipment.Keys.Where(s => EquipSlot.Index(s) < 14).ToList()) body.Equipment.Remove(slot);
+        foreach (var slot in body.Equipment.Keys.Where(s => EquipSlot.Worn(s)).ToList()) body.Equipment.Remove(slot);
         body.Inventory.Clear();
         body.Gold = 0;
         body.CurrentHitPoints = body.MaxHitPoints;

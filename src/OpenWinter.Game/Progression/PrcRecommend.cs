@@ -118,7 +118,7 @@ public static class PrcRecommend
         int best = -1, bestLevel = 0;
         for (int r = 0; r < table.RowCount; r++)
         {
-            if (table.GetInt(r, "List", -1) != 2) continue;
+            if (table.GetInt(r, "List", -1) != 2 || !ProgressionRules.RowApplies(w, table, r)) continue;
             int f = table.GetInt(r, "FeatIndex", -1);
             var label = feats.Get(f, "LABEL");
             int target = feats.GetInt(f, "MinLevelClass", -1);

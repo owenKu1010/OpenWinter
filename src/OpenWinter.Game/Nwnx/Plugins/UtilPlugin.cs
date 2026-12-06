@@ -51,7 +51,7 @@ static class UtilPlugin
     [NwnxFunc(P, "GetModuleFile")]
     static void ModuleFile(NwnxCall n) => n.Push(ModulePath(n.World) is { } path ? Path.GetFileNameWithoutExtension(path.TrimEnd('/', '\\')) : "");
 
-    [NwnxFunc(P, "GetModuleTlkFile")] static void ModuleTlk(NwnxCall n) => n.Push(n.World.Module.Ifo.GetString("Mod_CustomTlk"));
+    [NwnxFunc(P, "GetModuleTlkFile")] static void ModuleTlk(NwnxCall n) => n.Push(OpenWinter.Aurora.Resources.ResMan.ModuleTlk(n.World.Module.Ifo));
 
     /// <summary>SetCustomToken's value for everyone (token numbers below 1 hold nothing).</summary>
     [NwnxFunc(P, "GetCustomToken")]

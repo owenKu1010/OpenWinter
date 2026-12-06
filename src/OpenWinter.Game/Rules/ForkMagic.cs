@@ -55,15 +55,25 @@ public static partial class CreatureRules
 
     /// <summary>
     /// fork_spellac.2da (E58): Feat, Bonus. The AC a creature with the feat adds only against touch attacks spells and
-    /// rays make (the scripted TouchAttack), not against weapons. Adds up; none under the classic rules.
+    /// rays make (the scripted TouchAttack), not against weapons. Adds up; none under the classic rules. Optional (request 456, 6): Class with Start and Every (the bonus is Bonus times 1 plus a step each Every levels of that class from Start), Dodge 1 (not counted when the target has lost its Dex bonus).
     /// </summary>
-    public static int ForkSpellAc(World w, GameObject target)
+    public static int ForkSpellAc(World w, GameObject target, bool deniedDex = false)
     {
         if (target is not Creature c || w.Module.Locals.Ints.GetValueOrDefault(Skills.SkillSystem.ClassicRulesVariable) != 0) return 0;
         var t = w.Resources.TwoDA("fork_spellac");
         int total = 0;
         for (int r = 0; r < t.RowCount; r++)
-            if (t.GetInt(r, "Feat", -1) is >= 0 and var feat && HasFeat(w, c, feat, ignoreUses: true)) total += t.GetInt(r, "Bonus", 0);
+        {
+            if (t.GetInt(r, "Feat", -1) is not (>= 0 and var feat) || !HasFeat(w, c, feat, ignoreUses: true)) continue;
+            if (deniedDex && t.GetInt(r, "Dodge", 0) != 0) continue;     // request 456, 6: a dodge bonus is lost with the Dex bonus
+            int bonus = t.GetInt(r, "Bonus", 0);
+            if (t.GetInt(r, "Class", -1) is >= 0 and var cls)             // grows with the class: Bonus at Start (default 1), one more each Every (default 3) levels after
+            {
+                int level = ClassLevel(c, cls), start = Math.Max(1, t.GetInt(r, "Start", 1)), every = Math.Max(1, t.GetInt(r, "Every", 3));
+                bonus = level < start ? 0 : bonus * (1 + (level - start) / every);
+            }
+            total += bonus;
+        }
         return total;
     }
 
@@ -135,6 +145,8 @@ public static partial class CreatureRules
         }
         return null;
     }
+
+    internal static bool SpellMatchesRow(World w, Creature? caster, Aurora.Formats.TwoDA t, int row, int spell) => SpellMatches(w, caster, t, row, spell);
 
     static bool SpellMatches(World w, Creature? caster, Aurora.Formats.TwoDA t, int row, int spell)
     {

@@ -94,6 +94,7 @@ public static class HitPoints
         world.MarkChanged(target);
         world.Output?.Notify("hp-change", target, new { target = target.Id, amount = now - cur, type = 0, combat = false });
         if (cur <= 0 && now > 0 && target is Creature { IsPC: true } risen) StopDying(world, risen);
+        if (cur < 0 && now >= 0 && target is Creature { IsPC: false } upAgain) ForkConstruct.Up(world, upAgain);   // request 485: no longer inert
         return now - cur;
     }
 
@@ -408,6 +409,8 @@ public static class HitPoints
         if (hp > 0 || IsDead(target)) return;
         // Ferocity (request 341): on its feet and fighting until its death threshold.
         if (target is Creature fierce && hp > DeathThreshold(world, fierce) && ForkFerocity.Fights(world, fierce)) return;
+        // Request 485: a living construct at 0 is disabled and at -1 to -9 inert (a creature of the world falls paralysed, a player is held stable below), and does not die until its threshold.
+        if (target is Creature { IsPC: false } inert && hp > DeathThreshold(world, inert) && ForkConstruct.Inert(world, inert)) { ForkConstruct.Down(world, inert, hp < 0); return; }
         // 死亡：架势结束（濒死也不再算保持架势）
         if (target is Creature { IsPC: true } stanceDead) OpenWinter.Game.Rules.PrcManeuvers.ClearStances(stanceDead);
         if (target is Creature possessed) world.System<Players.FamiliarPossession>().ReleaseControl(possessed);
@@ -416,7 +419,9 @@ public static class HitPoints
             if (before > 0)
             {
                 StartDying(world, pc);
+                if (ForkConstruct.Inert(world, pc)) world.System<EffectSystem>().Stabilize(pc);   // request 485: inert, not bleeding
                 world.After(0, () => world.RunEvent(world.Module, "Mod_OnPlrDying", new EventContext().Set("PlayerDying", pc.Id).Set("Killer", killer)));
+                world.Events.Downed(pc, killer);   // 接口 498
             }
             return;
         }
@@ -477,6 +482,7 @@ public static class HitPoints
                 && (e.SubType != k.Unyielding || EffectSystem.IsStateEffect(k, e)));
             // A polymorphed creature changes back as it dies.
             world.System<EffectSystem>().EndPolymorphNow(c);
+            ForkForms.RevertOnDeath(world, c);   // request 470 item 4: any fork_form form ends with the creature (PnP)
             world.MarkChanged(c);
             // Native soundsets use slot 18 for the automatic death cry, without chat text.
             WorldObjects.VoiceService.Play(world, c, 18, caption: false);
@@ -505,6 +511,7 @@ public static class HitPoints
             ForkRebirth.Died(world, c);   // 接口 354: a bound lich's corpse stays and a new body is due
             Combat.ForkGolems.Died(world, c);   // request 440
             Died?.Invoke(c, killer);
+            world.Events.Died(c, killer);   // 接口 489
             ForkFinalUtterance.Begin(world, c);
             return;
         }
@@ -520,6 +527,8 @@ public static class HitPoints
         world.After(0, () =>
         {
             world.RunEvent(target, "OnDeath", new EventContext().Set("Killer", killer));
+            // What a bashed chest held lies where it stood.
+            if (target is Placeable { IsDestroyed: false } container) world.System<CorpseSystem>().LeaveRemains(container);
             world.Destroy(target);
         });
     }
