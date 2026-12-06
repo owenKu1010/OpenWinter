@@ -287,8 +287,9 @@ public static partial class CreatureRules
         else
         {
             Nonlethal.Clear(w, c);
-            // Full hit points: the maximum (a creature over it, as a polymorph can leave one, comes down to it).
-            c.CurrentHitPoints = c.MaxHitPoints;
+            // Full hit points: the maximum (a creature over it, as a polymorph can leave one, comes down to it); a living construct heals nothing by resting (request 485).
+            c.CurrentHitPoints = ForkConstruct.NoNaturalHealing(w, c) ? Math.Min(c.CurrentHitPoints, c.MaxHitPoints) : c.MaxHitPoints;
+            if (c.CurrentHitPoints >= 0 && !c.IsPC) ForkConstruct.Up(w, c);
         }
         RestoreSpells(w, c);
         RestoreFeatUses(w, c);

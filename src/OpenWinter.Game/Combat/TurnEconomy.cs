@@ -113,6 +113,12 @@ public static class TurnEconomy
         if (!pnp) return null;
         // 战斗外没有「轮」这回事：不限制、也不排队（脱战状态下标准/迅捷/立即随便用）
         if (!c.InCombat) return null;
+        // Request 485: a living construct at 0 hit points is disabled (MM3, ECS): a move or a standard action each round, never both, no full-round action.
+        if (OpenWinter.Game.Rules.ForkConstruct.Disabled(w, c))
+        {
+            if (cost == FullRound) return "You are disabled and cannot take a full-round action.";
+            if (cost is Standard or Move && (Used(c, Standard) || Used(c, Move))) return "You are disabled: one move or standard action a round.";
+        }
         var s = w.System<CombatSystem>().TryState(c);
         // 本轮已经开始全力攻击：整轮动作被占掉，余下的攻击没打完之前不能再做标准动作
         if (cost == Standard && s is { RoundStart: >= 0 } && s.NextAttack < s.Plan.Count)
