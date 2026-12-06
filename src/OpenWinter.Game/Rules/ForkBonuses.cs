@@ -250,7 +250,7 @@ public static class ForkBonuses
         if (name.Length > 0 && name.All(char.IsAsciiDigit)) return int.TryParse(name, NumberStyles.None, CultureInfo.InvariantCulture, out int row) && row < t.RowCount ? row : -1;
         if (name.Length == 0 || Array.IndexOf(t.Columns, "Label") < 0) return -1;
         for (int r = 0; r < t.RowCount; r++)
-            if (string.Equals(t.Get(r, "Label"), name, StringComparison.OrdinalIgnoreCase)) return r;
+            if (Skills.SkillSystem.SameLabel(t.Get(r, "Label"), name)) return r;
         return -1;
     }
 
