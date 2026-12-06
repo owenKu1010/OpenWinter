@@ -300,12 +300,24 @@ public partial class Main : Node3D
                 else
                     try
                     {
+                        bool[] levels = [true, o.Npcs, o.Encounters, o.Rewards];
                         aiDm.Configure(new OpenWinter.Game.AiDm.AiDmSettings
                         {
+                            Plan = !o.PlanEnabled || o.PlanModel.Trim().Length == 0 ? null : new OpenWinter.Game.AiDm.AiDmSettings
+                            {
+                                Enabled = true,
+                                Provider = o.PlanProvider == 1 ? OpenWinter.Game.AiDm.AiDmProviderKind.OpenAiCompatible : OpenWinter.Game.AiDm.AiDmProviderKind.Anthropic,
+                                Model = o.PlanModel.Trim(), Endpoint = o.PlanEndpoint,
+                                ApiKey = o.PlanApiKey.Length > 0 || o.PlanProvider != o.Provider ? o.PlanApiKey : o.ApiKey,
+                                Levels = levels, MaxOutputTokens = 2000, Effort = "medium",
+                                TimeoutSeconds = o.PlanProvider == 1 ? OpenWinter.Game.AiDm.AiDmSettings.LocalTimeoutSeconds : 60,
+                                MaxCallsPerMinute = Math.Clamp(o.CallsPerMinute, 1, 60),
+                                DailyTokenBudget = Math.Max(0, o.DailyKiloTokens) * 1000L,
+                            },
                             Enabled = true,
                             Provider = o.Provider == 1 ? OpenWinter.Game.AiDm.AiDmProviderKind.OpenAiCompatible : OpenWinter.Game.AiDm.AiDmProviderKind.Anthropic,
                             Model = o.Model, Endpoint = o.Endpoint, ApiKey = o.ApiKey,
-                            Levels = [true, o.Npcs, o.Encounters, o.Rewards],
+                            Levels = levels,
                             TimeoutSeconds = o.Provider == 1 ? OpenWinter.Game.AiDm.AiDmSettings.LocalTimeoutSeconds : 30,
                             MaxCallsPerMinute = Math.Clamp(o.CallsPerMinute, 1, 60),
                             DailyTokenBudget = Math.Max(0, o.DailyKiloTokens) * 1000L,

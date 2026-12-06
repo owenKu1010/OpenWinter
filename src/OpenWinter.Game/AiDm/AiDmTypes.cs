@@ -26,8 +26,12 @@ public interface IAiDmProvider
 }
 
 /// <summary>Why the DM is being called. A player's question is never held back by the proactive cooldown.</summary>
-/// <param name="FollowUp">The second half of one turn (the model opened a capability and goes on); not held by the cooldown and never followed up again.</param>
-public sealed record AiDmTrigger(bool AskedByPlayer, uint Player, string Reason, bool FollowUp = false);
+/// <param name="Depth">0 for a turn's first call; 1 and 2 for its later halves (the model opened a capability, or a roll came back, and it goes on). Those are not held by the cooldown, and a turn has no fourth call.</param>
+public sealed record AiDmTrigger(bool AskedByPlayer, uint Player, string Reason, int Depth = 0)
+{
+    public const int MaxDepth = 2;
+    public bool FollowUp => Depth > 0;
+}
 
 /// <summary>The DM's hands in the world (game thread): which tools a call gets, whether a requested action would be accepted, and doing it. Check and Execute return null, or why not.</summary>
 public interface IAiDmExecutor

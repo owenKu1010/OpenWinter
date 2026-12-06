@@ -20,16 +20,45 @@ public sealed class AiDmSystem : IWorldSystem
 
     readonly World _world;
     readonly Dictionary<uint, List<string>> _recent = new();
-    AiDmSettings _settings = new();
-    string? _system;
-    (AiDmTrigger Trigger, string Now)? _waiting;
-    (AiDmTrigger Trigger, string Now)? _asked;
-    readonly List<string> _toOpen = [];
-    readonly List<string> _goOn = [];
-    AiDmWorldExecutor? _executor;
-    bool _listening;
+    /// <summary>What the DM has given on its own authority, by "character name|xp or gold|level", for the reward card's caps. Kept with the saved game.</summary>
+    public readonly Dictionary<string, int> Given = new();
+    /// <summary>The DM's notes on its campaign. Kept with the saved game.</summary>
+    public AiDmCampaign Campaign = new();
 
-    public AiDmDirector? Director { get; private set; }
+    /// <summary>
+    /// Everything that belongs to the host and this run rather than to the game: the settings (with the API key), the
+    /// provider, the call in flight. A saved game stores every field of a world system, so none of this may be a field
+    /// here: it would put the key into save files. It hangs off the instance in a static table instead.
+    /// </summary>
+    sealed class Host
+    {
+        public AiDmSettings Settings = new();
+        public string? System;
+        public (AiDmTrigger Trigger, string Now)? Waiting, Asked;
+        public readonly List<string> ToOpen = [], GoOn = [];
+        public AiDmWorldExecutor? Executor;
+        public AiDmDirector? Director;
+        public bool Listening, TookOver, RecapShown;
+        public float ClockCheck;
+    }
+
+    /// <summary>How the host switched the DM on for a server, so the world a loaded game brings in takes it over.</summary>
+    sealed record Setup(AiDmSettings Settings, IAiDmProvider? Provider, string? LogFolder, Func<DateTime>? Clock);
+
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<AiDmSystem, Host> Hosts = new();
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<GameServer, Setup> Setups = new();
+    Host H => Hosts.GetOrCreateValue(this);
+
+    AiDmSettings _settings { get => H.Settings; set => H.Settings = value; }
+    string? _system { get => H.System; set => H.System = value; }
+    (AiDmTrigger Trigger, string Now)? _waiting { get => H.Waiting; set => H.Waiting = value; }
+    (AiDmTrigger Trigger, string Now)? _asked { get => H.Asked; set => H.Asked = value; }
+    List<string> _toOpen => H.ToOpen;
+    List<string> _goOn => H.GoOn;
+    AiDmWorldExecutor? _executor { get => H.Executor; set => H.Executor = value; }
+    bool _listening { get => H.Listening; set => H.Listening = value; }
+
+    public AiDmDirector? Director { get => H.Director; private set => H.Director = value; }
     /// <summary>The players, for worlds without a server (tests).</summary>
     public Func<IEnumerable<Creature>>? PlayersOverride;
     public int Order => 60;
@@ -62,6 +91,11 @@ public sealed class AiDmSystem : IWorldSystem
         _asked = null;
         _toOpen.Clear();
         _goOn.Clear();
+        if (_world.Output is GameServer server)
+        {
+            Setups.Remove(server);
+            if (settings.Enabled) Setups.Add(server, new Setup(settings, provider, logFolder, clock));
+        }
         if (!settings.Enabled) return;
         var executor = _executor = new AiDmWorldExecutor(_world, settings, Players, Note);
         if (!_listening) { _listening = true; _world.AiCapabilities.Notified += OnNote; }   // not in the constructor: the cards are collected from the finished world
@@ -126,19 +160,33 @@ public sealed class AiDmSystem : IWorldSystem
         {
             case ChatChannel.Dm:
                 Note(pc.Area, $"{Name(pc)} (to you, the DM): {text}");
+                var pact = Campaign.Pact;
+                if (pact.Asked && !pact.Done)
+                {
+                    // The first thing said after the questions is taken as the answer; the questions are not asked twice.
+                    pact.Done = true;
+                    if (SkipWords.Contains(text.Trim().TrimEnd('。', '.', '！', '!').ToLowerInvariant()))
+                    {
+                        _world.Output?.SendMessage(pc, "【城主】好，那就直接开始。想到什么随时在城主频道告诉我。");
+                        break;
+                    }
+                    Ask(new AiDmTrigger(true, pc.Id, "session zero"), $"{Name(pc)} answers your questions before play (what kind of game they want, the tone, how hard, their character's background, what they do not want to meet): \"{text}\". Record it with set_agreement, then tell them in a sentence or two what you understood and that the game begins. If it is not an answer to those questions, just reply to it.");
+                    break;
+                }
                 Ask(new AiDmTrigger(true, pc.Id, "dm channel"), $"{Name(pc)} speaks to you, the DM: \"{text}\"");
                 break;
             case ChatChannel.Talk or ChatChannel.Whisper or ChatChannel.Shout:
                 Note(pc.Area, $"{Name(pc)}: {text}");
                 if (channel == ChatChannel.Talk && _settings.LevelOn(2) && Listener(pc))
-                    Ask(new AiDmTrigger(true, pc.Id, "spoke near an npc"), $"{Name(pc)} says aloud: \"{text}\". An NPC without scripted dialogue who hears this may answer, if they would.");
+                    Ask(new AiDmTrigger(true, pc.Id, "spoke near an npc"), $"{Name(pc)} says aloud: \"{text}\". An NPC without scripted dialogue, or one of the party's companions, who hears this may answer, if they would.");
                 break;
         }
     }
 
     /// <summary>Whether an NPC the DM may voice stands within earshot.</summary>
     bool Listener(Creature pc) => pc.Area!.ObjectsOf<Creature>().Any(c =>
-        c != pc && c.Conversation.Length == 0 && Vector3.Distance(c.Position, pc.Position) <= Earshot
+        c != pc && (c.Conversation.Length == 0 || c.Master == pc.Id && c.AssociateType == OpenWinter.Game.Society.AssociateService.Henchman && !c.IsDead)
+        && Vector3.Distance(c.Position, pc.Position) <= Earshot
         && DungeonMaster.DMActions.CanSay(c, "x", 0) && !_world.Factions.IsEnemy(c, pc));
 
     void OnEnter(Creature pc, Area area, bool firstTime)
@@ -164,16 +212,18 @@ public sealed class AiDmSystem : IWorldSystem
     {
         if (Director == null) return;
         Note(pc.Area, $"{Name(pc)} finished resting.");
+        if (Campaign.SinceSummary >= SummaryAtRest) { Summarize(pc); return; }
         Ask(new AiDmTrigger(false, pc.Id, "rested"), $"{Name(pc)} has just finished resting. If something would have changed meanwhile, say so briefly; otherwise do nothing.");
     }
 
-    void Ask(AiDmTrigger trigger, string now, IReadOnlyCollection<string>? opened = null)
+    string? Ask(AiDmTrigger trigger, string now, IReadOnlyCollection<string>? opened = null)
     {
-        if (Director == null || _executor == null || _world.Get(trigger.Player) is not Creature { Area: { } area } pc) return;
+        if (Director == null || _executor == null || _world.Get(trigger.Player) is not Creature { Area: { } area } pc) return "off";
         var party = new List<Creature> { pc };
         party.AddRange(Players().Where(p => p != pc && p.Area == area));
         var scene = AiDmScene.Read(_world, party);
         if (_recent.TryGetValue(area.Id, out var lines)) scene.Recent.AddRange(lines);
+        scene.Remembered.AddRange(Campaign.Relevant(scene.Party.Concat(scene.Nearby).Select(b => b.Name), _world.Events.GameHours));
         scene.Now = now;
         var caps = _world.AiCapabilities;
         foreach (var (card, facts) in caps.SceneFacts(_world, _executor.Party(trigger)))
@@ -183,9 +233,35 @@ public sealed class AiDmSystem : IWorldSystem
         string? why = Director.Request(trigger, _system, scene.Render());
         _executor.Opened = [];
         if (why == null) _asked = (trigger, now);
-        if (why == null || !trigger.AskedByPlayer) return;
-        if (why == "busy") _waiting = (trigger, now);   // the newest question waits for the call in flight; an older one is dropped
-        else if (Sorry(why) is { } sorry) _world.Output?.SendMessage(pc, sorry);
+        if (why != null && trigger.AskedByPlayer)
+        {
+            if (why == "busy") _waiting = (trigger, now);   // the newest question waits for the call in flight; an older one is dropped
+            else if (Sorry(why) is { } sorry) _world.Output?.SendMessage(pc, sorry);
+        }
+        return why;
+    }
+
+    /// <summary>Session zero: put once to a new game's player. One free answer on the DM channel covers it; the model sorts it into the agreement.</summary>
+    public const string SessionZero = "【城主】开始之前，想先听听你想要怎样的冒险。请在城主频道用一两句话告诉我："
+        + "①偏好探索、战斗还是剧情；②基调（英雄、黑暗、轻松……）；③难度（轻松／普通／困难）；④你的角色来自哪里、在意什么；⑤有什么内容不想遇到。"
+        + "不想回答就说「跳过」，之后也随时可以改。";
+    static readonly HashSet<string> SkipWords = ["跳过", "跳過", "skip", "略过", "不用"];
+
+    /// <summary>How many answered calls go by before the DM is asked to write a summary (sooner when the party rests).</summary>
+    public const int SummaryEvery = 20, SummaryAtRest = 6;
+
+    /// <summary>Asks for the summary of what has happened, with the planning model when the host set one. It skips the cooldown: it is bookkeeping, not chatter.</summary>
+    void Summarize(Creature pc)
+    {
+        if (Director == null || _executor == null || pc.Area is not { } area) return;
+        var scene = AiDmScene.Read(_world, [pc]);
+        if (_recent.TryGetValue(area.Id, out var lines)) scene.Recent.AddRange(lines);
+        scene.Remembered.AddRange(Campaign.Relevant([], _world.Events.GameHours));
+        scene.Now = $"Bookkeeping, not a scene: call {NotesCard.SummaryTool} with the summary of what has happened since \"So far\" above, and remember any fact, person or thread you have not noted yet. Say nothing to the players.";
+        _system ??= AiDmPrompt.System(_settings, _world.Module.Name.Resolve(_world.Resources.Talk), "", _executor.Catalogue());
+        _executor.Opened = ["notes"];
+        if (Director.Request(new AiDmTrigger(false, pc.Id, "summary", AiDmTrigger.MaxDepth), _system, scene.Render(), plan: true) == null) Campaign.SinceSummary = 0;
+        _executor.Opened = [];
     }
 
     static string? Sorry(string why) => why switch
@@ -204,25 +280,57 @@ public sealed class AiDmSystem : IWorldSystem
             var results = _goOn.ToList();
             _toOpen.Clear();
             _goOn.Clear();
-            if (!trigger.FollowUp && _asked is { } asked && asked.Trigger == trigger)
+            if (trigger.Depth < AiDmTrigger.MaxDepth && _asked is { } asked && asked.Trigger == trigger)
             {
                 string more = asked.Now;
                 if (results.Count > 0) more += "\n" + string.Join("\n", results);
                 if (names.Count > 0)
                     more += "\nYou opened these capabilities; their tools are available now:\n" + string.Join("\n", names.Select(n => _world.AiCapabilities.Describe(n)).Where(d => d != null));
-                Ask(trigger with { FollowUp = true }, more, names);
+                Ask(trigger with { Depth = trigger.Depth + 1 }, more, names);
                 return;
             }
         }
         // A player who asked and got nothing because the call failed is told so, rather than left waiting.
         if (trigger.AskedByPlayer && reply.Stop is AiDmStop.Error or AiDmStop.Refused && _world.Get(trigger.Player) is Creature pc)
             _world.Output?.SendMessage(pc, "【城主】（暂时无法回应，请稍后再试。）");
+        if (ran > 0 && trigger.Reason != "summary" && ++Campaign.SinceSummary >= SummaryEvery && _world.Get(trigger.Player) is Creature who) Summarize(who);
     }
 
     public void Step(float dt)
     {
-        if (Director == null) return;
+        if (Director == null)
+        {
+            // The world of a loaded game: the host's switch for this server carries over.
+            if (H.TookOver || _world.Output is not GameServer server || !Setups.TryGetValue(server, out var setup)) return;
+            H.TookOver = true;
+            Configure(setup.Settings, setup.Provider, setup.LogFolder, setup.Clock);
+            if (Director == null) return;
+        }
         Director.Pump();
+        if (!H.RecapShown && Players().Any(p => p.Area != null))
+        {
+            H.RecapShown = true;
+            if (Campaign.Summaries.Count > 0)
+                foreach (var pc in Players()) _world.Output?.SendMessage(pc, "【前情提要】" + Campaign.Summaries[^1]);
+            else if (!Campaign.Pact.Asked)
+            {
+                Campaign.Pact.Asked = true;
+                foreach (var pc in Players()) _world.Output?.SendMessage(pc, SessionZero);
+            }
+        }
+        if ((H.ClockCheck -= dt) <= 0)
+        {
+            H.ClockCheck = 3f;
+            double hours = _world.Events.GameHours;
+            foreach (var clock in Campaign.Clocks.Where(c => !c.Fired && c.Due <= hours).ToList())
+            {
+                if (Players().FirstOrDefault(p => p.Area != null) is not { } pc) break;
+                Note(pc.Area, $"The clock '{clock.Id}' ran out: {clock.Text}");
+                // Held by the gate: it stays unfired and is tried again, so a clock is never lost to the cooldown.
+                clock.Fired = Ask(new AiDmTrigger(false, pc.Id, "clock " + clock.Id), $"Your clock '{clock.Id}' has just run out: {clock.Text}. Bring it into the world now, as the party would come to know of it; if they could not know yet, note it and say nothing.") == null;
+                break;
+            }
+        }
         if (_waiting is { } w && !Director.Busy)
         {
             _waiting = null;

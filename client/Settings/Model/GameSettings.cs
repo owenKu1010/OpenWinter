@@ -574,6 +574,13 @@ public sealed class AiDmOptions
     public int CallsPerMinute { get; set; } = 6;
     /// <summary>Thousands of tokens a day; 0 = no cap.</summary>
     public int DailyKiloTokens { get; set; } = 500;
+    /// <summary>The second, larger model for the rare planning calls (summaries, clocks, session zero). Off = the everyday model does those too.</summary>
+    public bool PlanEnabled { get; set; }
+    public int PlanProvider { get; set; }
+    public string PlanModel { get; set; } = "claude-opus-5-5";
+    public string PlanEndpoint { get; set; } = "http://localhost:11434/v1";
+    /// <summary>Empty = the everyday model's key, when both are on the same provider.</summary>
+    public string PlanApiKey { get; set; } = "";
 }
 
 /// <summary>

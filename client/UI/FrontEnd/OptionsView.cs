@@ -1020,11 +1020,30 @@ public partial class OptionsView : VBoxContainer
             a.Provider == 0 ? UiLanguage.T("Your Anthropic API key. It is saved in this computer's settings file as plain text and sent only to Anthropic. What players say and their character names are sent with each call.")
                 : UiLanguage.T("Only if your server asks for one; a local model usually needs none. Saved in this computer's settings file as plain text."),
             a.ApiKey, v => a.ApiKey = v, secret: true, placeholder: a.Provider == 0 ? "sk-ant-…" : "");
+        Section(UiLanguage.T("Planning model"));
+        Toggle(UiLanguage.T("Use a second model for planning"),
+            UiLanguage.T("A few calls plan the campaign: the recap of what happened, background clocks, the opening. They are rare and gain the most from a larger model. Off: the model above does those too."),
+            a.PlanEnabled, v => { a.PlanEnabled = v; Changed(rebuild: true); });
+        if (a.PlanEnabled)
+        {
+            Choice(UiLanguage.T("Where the planning model runs"), UiLanguage.T("May differ from the everyday model: for example a local model for everyday play and Claude for planning."),
+                new List<(int, string)> { (0, UiLanguage.T("Claude (cloud)")), (1, UiLanguage.T("Local model or other")) }, a.PlanProvider, v =>
+                {
+                    a.PlanProvider = v;
+                    if (v == 0 && !a.PlanModel.StartsWith("claude", StringComparison.OrdinalIgnoreCase)) a.PlanModel = "claude-opus-5-5";
+                    else if (v == 1 && a.PlanModel.StartsWith("claude", StringComparison.OrdinalIgnoreCase)) a.PlanModel = "";
+                }, rebuild: true);
+            TextRow(UiLanguage.T("Planning model name"), UiLanguage.T("The model id or the name on your server, as for the model above."), a.PlanModel, v => a.PlanModel = v);
+            if (a.PlanProvider == 1)
+                TextRow(UiLanguage.T("Planning server address"), UiLanguage.T("The server's base address ending in /v1. Ollama's default is http://localhost:11434/v1."), a.PlanEndpoint, v => a.PlanEndpoint = v);
+            TextRow(UiLanguage.T("Planning API key"), UiLanguage.T("Leave empty to use the key above when both models run in the same place. Saved in this computer's settings file as plain text."),
+                a.PlanApiKey, v => a.PlanApiKey = v, secret: true, placeholder: a.PlanProvider == 0 ? "sk-ant-…" : "");
+        }
         Section(UiLanguage.T("What it may do"));
         _content.AddChild(Ui.Text(UiLanguage.T("Narration and answering on the DM channel are always part of it. The engine checks every action against these switches; nothing a player types can widen them."), Ui.TextStyle.Small));
         Toggle(UiLanguage.T("Speak for characters"), UiLanguage.T("Characters without a dialogue of their own may answer when you talk near them. Characters with scripted dialogue always keep it."), a.Npcs, v => a.Npcs = v);
-        Toggle(UiLanguage.T("Encounters and environment"), UiLanguage.T("May bring in creatures within an encounter budget and change the weather. Not available yet in this version."), a.Encounters, v => a.Encounters = v);
-        Toggle(UiLanguage.T("Quests and rewards"), UiLanguage.T("May write journal quests and give experience and gold within caps. Not available yet in this version."), a.Rewards, v => a.Rewards = v);
+        Toggle(UiLanguage.T("Encounters and environment"), UiLanguage.T("May bring in creatures within the encounter budget of the 3.5 rules for your party."), a.Encounters, v => a.Encounters = v);
+        Toggle(UiLanguage.T("Quests and rewards"), UiLanguage.T("May write journal quests and give experience and gold within caps set by your level."), a.Rewards, v => a.Rewards = v);
         Section(UiLanguage.T("Limits"));
         Slider(UiLanguage.T("Calls per minute"), UiLanguage.T("The most times a minute the model is called."), a.CallsPerMinute, 1, 20, 1, v => $"{v:0}", v => a.CallsPerMinute = (int)v);
         Slider(UiLanguage.T("Daily token budget"), UiLanguage.T("When this many tokens have been used in a day the AI Dungeon Master stops until tomorrow. 0 means no cap."), a.DailyKiloTokens, 0, 5000, 50,

@@ -527,7 +527,8 @@ public class AiDmTests
         OpenWinter.Net.LoopbackConnection? _client;
         uint _me;
 
-        public Game(Action<AiDmSettings>? change = null)
+        /// <param name="zero">Leave session zero unasked; otherwise the fixture starts past it, so the first DM line is an ordinary one.</param>
+        public Game(Action<AiDmSettings>? change = null, bool zero = false)
         {
             var resources = new OpenWinter.Aurora.Resources.ResMan(TestData.Paths);
             resources.AddBaseGame(includeUserOverride: false);
@@ -539,6 +540,7 @@ public class AiDmTests
             World.Areas.Add(Home);
             Server = new OpenWinter.Game.GameServer(World, new OpenWinter.Game.ServerOptions { StartArea = "aidm_home", Vault = OpenWinter.Net.VaultMode.Local });
             Sys = World.System<AiDmSystem>();
+            Sys.Campaign.Pact.Asked = Sys.Campaign.Pact.Done = !zero;
             Sys.Configure(On(change), Provider);
         }
 
@@ -615,13 +617,13 @@ public class AiDmTests
         g.Provider.Answer = r =>
         {
             scenes.Add(r.Scene);
-            // The model keeps opening: only the first is followed up, so this cannot loop.
+            // The model keeps opening: a turn has at most three calls, so this cannot loop.
             return Task.FromResult(new AiDmReply(AiDmStop.Ok, "", [Call("open_capability", """{"name":"npc"}""")], 10, 5));
         };
         g.Say(OpenWinter.Net.ChatChannel.Dm, "那个人是谁？");
         g.Settle();
         g.Settle();
-        Assert.Equal(2, scenes.Count);
+        Assert.Equal(1 + AiDmTrigger.MaxDepth, scenes.Count);
         Assert.DoesNotContain("You opened these capabilities", scenes[0]);
         Assert.Contains("You opened these capabilities", scenes[1]);
         Assert.Contains("npc_say", scenes[1]);
@@ -696,6 +698,262 @@ public class AiDmTests
         Assert.Contains("quest_update", exec.Tools(t).Select(x => x.Name));
         Assert.Null(g.World.AiCapabilities.Undo(g.World.AiCapabilities.History[0].Id));
         Assert.Null(journal.Dynamic(pc, "missing_miller"));
+    }
+
+    [DataFact]
+    public void The_oracle_rolls_in_the_open_and_its_answer_goes_back_without_the_question()
+    {
+        using var g = new Game();
+        g.Join();
+        g.Settle();
+        var scenes = new List<string>();
+        g.Provider.Answer = r =>
+        {
+            scenes.Add(r.Scene);
+            return Task.FromResult(scenes.Count == 1
+                ? new AiDmReply(AiDmStop.Ok, "", [Call("ask_oracle", """{"question":"Is the gate guarded tonight?","likelihood":4}""")], 10, 5)
+                : new AiDmReply(AiDmStop.Ok, "", [], 10, 5));
+        };
+        g.Say(OpenWinter.Net.ChatChannel.Dm, "城门有人守着吗？");
+        g.Settle();
+        g.Settle();
+        Assert.Equal(2, scenes.Count);
+        Assert.Contains("The oracle on \"Is the gate guarded tonight?\":", scenes[1]);
+        var shown = Assert.Single(g.Seen, t => t.Contains("【神谕】"));
+        Assert.DoesNotContain("gate", shown);
+    }
+
+    [Fact]
+    public void Campaign_notes_keep_within_their_limits_and_pick_what_matters_now()
+    {
+        var c = new AiDmCampaign();
+        for (int i = 0; i < AiDmCampaign.MaxFacts + 5; i++) c.Fact("fact " + i);
+        c.Fact("fact 84");
+        Assert.Equal(AiDmCampaign.MaxFacts, c.Facts.Count);
+        Assert.Equal("fact 5", c.Facts[0]);
+        c.SetPerson("Mira", "Innkeeper; owes the party a favour.");
+        c.SetPerson("mira", "Innkeeper; now distrusts the party.");
+        Assert.Single(c.People);
+        c.SetThread("missing-caravan", "A caravan never arrived.", true);
+        c.SetThread("old", "Done with.", true);
+        c.SetThread("old", "", false);
+        Assert.True(c.SetClock("flood", "The river breaks its banks.", 30));
+        for (int i = 0; i < AiDmCampaign.MaxClocks - 1; i++) Assert.True(c.SetClock("c" + i, "x", 100));
+        Assert.False(c.SetClock("one-too-many", "x", 100));
+        Assert.True(c.SetClock("flood", "The river breaks its banks.", 40));   // moving one is not a new one
+        c.Summary("队伍抵达了河谷镇。");
+        var lines = c.Relevant(["Mira the Innkeeper"], 28);
+        Assert.Equal("So far: 队伍抵达了河谷镇。", lines[0]);
+        Assert.Contains(lines, l => l.StartsWith("Open thread 'missing-caravan'"));
+        Assert.DoesNotContain(lines, l => l.Contains("'old'"));
+        Assert.Contains(lines, l => l.StartsWith("Clock 'flood' (12 game hours left)"));
+        Assert.Contains(lines, l => l == "About Mira: Innkeeper; now distrusts the party.");
+        Assert.True(lines.Count <= 24);
+        Assert.Equal("Fact: fact 84", lines[^1]);
+    }
+
+    [DataFact]
+    public void A_saved_game_holds_the_campaign_and_never_the_key()
+    {
+        const string key = "sk-test-NEVER-IN-A-SAVE-12345";
+        using var g = new Game(s => { s.ApiKey = key; s.Plan = new AiDmSettings { Enabled = true, ApiKey = key + "-plan" }; });
+        var pc = g.Join();
+        g.Provider.Answer = _ => Task.FromResult(new AiDmReply(AiDmStop.Ok, "", [Call("remember", """{"kind":"fact","text":"The mill burned down last winter."}""")], 10, 5));
+        g.Say(OpenWinter.Net.ChatChannel.Dm, "这里发生过什么？");
+        g.Settle();
+        Assert.Equal(["The mill burned down last winter."], g.Sys.Campaign.Facts);
+        string text = OpenWinter.Game.SaveGames.WorldSnapshot.Capture(g.World, out _).ToJsonString();
+        Assert.DoesNotContain("NEVER-IN-A-SAVE", text);
+        Assert.DoesNotContain("apiKey", text, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("The mill burned down last winter.", text);
+        // No field of the system may hold host state: a saved game stores every one of them.
+        var allowed = new[] { typeof(OpenWinter.Game.World), typeof(AiDmCampaign), typeof(Dictionary<string, int>), typeof(Dictionary<uint, List<string>>), typeof(Func<IEnumerable<OpenWinter.Game.Objects.Creature>>) };
+        foreach (var f in typeof(AiDmSystem).GetFields(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic))
+            Assert.True(allowed.Contains(f.FieldType), $"AiDmSystem.{f.Name} ({f.FieldType.Name}) would be written into saved games");
+
+        // Loading it: a new world, which takes the host's switch over and still knows the campaign.
+        var next = new OpenWinter.Game.World(g.World.Resources);
+        next.Register(next.Module);
+        next.EnableScripts();
+        var restored = OpenWinter.Game.SaveGames.WorldSnapshot.Apply(next, (System.Text.Json.Nodes.JsonObject)System.Text.Json.Nodes.JsonNode.Parse(text)!);
+        var again = Assert.Single(restored.Players).Creature;
+        g.Server.SwapWorld(next, _ => again);
+        var sys = next.System<AiDmSystem>();
+        Assert.NotSame(g.Sys, sys);
+        Assert.Null(sys.Director);
+        g.Tick();
+        Assert.NotNull(sys.Director);
+        Assert.Equal(["The mill burned down last winter."], sys.Campaign.Facts);
+        string? scene = null;
+        g.Provider.Answer = r => { scene = r.Scene; return Task.FromResult(new AiDmReply(AiDmStop.Ok, "", [], 10, 5)); };
+        g.Say(OpenWinter.Net.ChatChannel.Dm, "磨坊还在吗？");
+        var until = DateTime.UtcNow.AddSeconds(5);
+        while (scene == null && DateTime.UtcNow < until) { g.Tick(2); Thread.Sleep(5); }
+        Assert.Contains("Fact: The mill burned down last winter.", scene);
+    }
+
+    [DataFact]
+    public void A_clock_that_runs_out_comes_back_to_the_dungeon_master_and_a_summary_greets_the_player()
+    {
+        using var g = new Game(s => s.ProactiveCooldownSeconds = 0);
+        var pc = g.Join();
+        g.Settle();
+        var exec = new AiDmWorldExecutor(g.World, On(), () => [pc]) { Opened = ["notes"] };
+        var t = new AiDmTrigger(true, pc.Id, "x");
+        Assert.Null(exec.Execute(t, Call("set_clock", """{"id":"flood","text":"The river breaks its banks.","hours":3}""")));
+        Assert.Null(exec.Execute(t, Call("write_summary", """{"text":"队伍抵达了河谷镇，听说上游连日大雨。"}""")));
+        Assert.Contains("needed", exec.Check(t, Call("remember", """{"kind":"person","text":"x"}""")));
+        var scenes = new List<string>();
+        g.Provider.Answer = r => { scenes.Add(r.Scene); return Task.FromResult(new AiDmReply(AiDmStop.Ok, "", [], 10, 5)); };
+        for (int i = 0; i < 120; i++) g.Tick();
+        g.Settle();
+        Assert.DoesNotContain(scenes, s => s.Contains("has just run out"));
+        g.World.Clock.AddMilliseconds(4 * g.World.Clock.HourMs);
+        for (int i = 0; i < 120 && scenes.Count == 0; i++) g.Tick();
+        g.Settle();
+        Assert.Contains(scenes, s => s.Contains("Your clock 'flood' has just run out: The river breaks its banks."));
+        Assert.True(g.Sys.Campaign.Clocks.Single().Fired);
+    }
+
+    [DataFact]
+    public void Session_zero_is_asked_once_and_the_answer_becomes_the_agreement()
+    {
+        using var g = new Game(zero: true);
+        var pc = g.Join();
+        g.Settle();
+        Assert.Single(g.Seen, t => t == AiDmSystem.SessionZero);
+        string? now = null;
+        g.Provider.Answer = r =>
+        {
+            now ??= r.Scene;
+            return Task.FromResult(new AiDmReply(AiDmStop.Ok, "", r.Scene.Contains("answers your questions before play")
+                ? [Call("set_agreement", """{"style":"mostly story, some combat","difficulty":"easy","avoid":["spiders"," Spiders ","torture"]}""")] : [], 10, 5));
+        };
+        g.Say(OpenWinter.Net.ChatChannel.Dm, "剧情为主，简单一点，不要蜘蛛和酷刑。");
+        g.Settle();
+        Assert.Contains("answers your questions before play", now);
+        var pact = g.Sys.Campaign.Pact;
+        Assert.True(pact.Done);
+        Assert.Equal("mostly story, some combat", pact.Style);
+        Assert.Equal(["spiders", "torture"], pact.Avoid);
+        Assert.Equal("easy", pact.Difficulty);
+        // What a local model actually sent in play: the player's own word for the difficulty. The limits must not be lost over it.
+        var exec = new AiDmWorldExecutor(g.World, On(), () => [pc]);
+        Assert.Null(exec.Execute(new AiDmTrigger(true, pc.Id, "x"), Call("set_agreement", """{"difficulty":"普通","avoid":["蜘蛛"]}""")));
+        Assert.Equal("normal", pact.Difficulty);
+        Assert.Contains("蜘蛛", pact.Avoid);
+        Assert.Null(exec.Execute(new AiDmTrigger(true, pc.Id, "x"), Call("set_agreement", """{"difficulty":"whatever","tone":"light"}""")));
+        Assert.Equal("normal", pact.Difficulty);
+        pact.Avoid.Remove("蜘蛛");
+        pact.Difficulty = "easy";
+        // It is in every scene from now on, and the encounter limit follows the difficulty.
+        string? later = null;
+        g.Provider.Answer = r => { later = r.Scene; return Task.FromResult(new AiDmReply(AiDmStop.Ok, "", [], 10, 5)); };
+        g.Say(OpenWinter.Net.ChatChannel.Dm, "我看看四周。");
+        g.Settle();
+        Assert.Contains("NEVER bring into the game", later);
+        Assert.Contains("spiders; torture", later);
+        Assert.DoesNotContain("answers your questions before play", later);
+        var party = new OpenWinter.Game.Capabilities.AiDmParty([pc], pc, g.Home);
+        var budget = OpenWinter.Game.Rules.ForkEncounterBudget.Budget(g.World, [pc]);
+        int easy = EncounterCard.Limit(g.World, party, budget);
+        pact.Difficulty = "hard";
+        Assert.True(EncounterCard.Limit(g.World, party, budget) >= easy);
+        Assert.True(EncounterCard.Limit(g.World, party, budget) <= budget.Hard);
+        Assert.Single(g.Seen, t => t == AiDmSystem.SessionZero);
+    }
+
+    [DataFact]
+    public void Skipping_session_zero_costs_no_call()
+    {
+        using var g = new Game(zero: true);
+        g.Join();
+        g.Settle();
+        int calls = 0;
+        g.Provider.Answer = _ => { calls++; return Task.FromResult(new AiDmReply(AiDmStop.Ok, "", [], 10, 5)); };
+        g.Say(OpenWinter.Net.ChatChannel.Dm, "跳过。");
+        g.Settle();
+        Assert.Equal(0, calls);
+        Assert.True(g.Sys.Campaign.Pact.Done);
+        Assert.Contains(g.Seen, t => t.Contains("直接开始"));
+    }
+
+    [DataFact]
+    public void A_companion_gets_a_persona_and_speaks_but_a_stranger_does_not_pass_for_one()
+    {
+        using var g = new Game();
+        var pc = g.Join();
+        var friend = g.Npc(pc, "has_a_script");
+        var stranger = g.Npc(pc, "");
+        OpenWinter.Game.Society.AssociateService.Add(g.World, pc, friend, OpenWinter.Game.Society.AssociateService.Henchman);
+        var exec = new AiDmWorldExecutor(g.World, On(), () => [pc]);
+        var t = new AiDmTrigger(true, pc.Id, "x");
+        string id = "#" + friend.Id.ToString("x");
+        Assert.Contains("not one of the party's companions", exec.Check(t, Call("companion_say", JsonSerializer.Serialize(new { companion = "#" + stranger.Id.ToString("x"), text = "嗨" }))));
+        Assert.Contains("scripted dialogue", exec.Check(t, Call("npc_say", JsonSerializer.Serialize(new { npc = id, text = "嗨" }))));
+        var card = g.World.AiCapabilities.Find("companions")!;
+        var party = new OpenWinter.Game.Capabilities.AiDmParty([pc], pc, g.Home);
+        Assert.Contains("has no persona yet", Assert.Single(card.Scene(g.World, party)));
+        Assert.Null(exec.Execute(t, Call("set_persona", JsonSerializer.Serialize(new { companion = id, persona = "A blunt sellsword who distrusts wizards." }))));
+        Assert.Contains("A blunt sellsword who distrusts wizards.", Assert.Single(card.Scene(g.World, party)));
+        Assert.Null(exec.Execute(t, Call("companion_say", JsonSerializer.Serialize(new { companion = id, text = "这主意不怎么样。" }))));
+        Assert.Contains("A blunt sellsword", OpenWinter.Game.SaveGames.WorldSnapshot.Capture(g.World, out _).ToJsonString());
+    }
+
+    [DataFact]
+    public void An_encounter_is_listed_spawned_within_the_budget_and_can_be_taken_back()
+    {
+        using var g = new Game(s => s.Levels = [true, true, true, true]);
+        var pc = g.Join();
+        var exec = new AiDmWorldExecutor(g.World, On(s => s.Levels = [true, true, true, true]), () => [pc]);
+        var t = new AiDmTrigger(true, pc.Id, "x");
+        string at = "#" + pc.Id.ToString("x");
+        Assert.Contains("level 3 is off", new AiDmWorldExecutor(g.World, On(), () => [pc]).Check(t, Call("spawn_encounter", JsonSerializer.Serialize(new { blueprints = new[] { "nw_goblina" }, near = at }))));
+        Assert.Null(exec.Execute(t, Call("list_creatures", """{"max_cr":1,"contains":"goblin"}""")));
+        Assert.Contains("nw_goblina", g.World.AiCapabilities.History[0].Result);
+        Assert.Contains("Encounter budget", g.World.AiCapabilities.History[0].Result);
+        Assert.Contains("not a creature blueprint", exec.Check(t, Call("spawn_encounter", JsonSerializer.Serialize(new { blueprints = new[] { "no_such_thing" }, near = at }))));
+        // A level 1 character alone against eight dragons is over any budget.
+        Assert.Contains("over the limit", exec.Check(t, Call("spawn_encounter", JsonSerializer.Serialize(new { blueprints = Enumerable.Repeat("nw_drgred003", 8), near = at }))));
+        // Alone at level 1 the limit is encounter level 1: one goblin (CR 1/2... a single creature is its own rating) fits, a CR 3 creature does not.
+        var budget = OpenWinter.Game.Rules.ForkEncounterBudget.Budget(g.World, [pc]);
+        Assert.Equal(Math.Max(1, budget.Fair - 1), EncounterCard.Limit(g.World, exec.Party(t), budget));
+        int before = g.Home.ObjectsOf<OpenWinter.Game.Objects.Creature>().Count();
+        Assert.Null(exec.Execute(t, Call("spawn_encounter", JsonSerializer.Serialize(new { blueprints = new[] { "nw_goblina" }, near = at }))));
+        Assert.Equal(before + 1, g.Home.ObjectsOf<OpenWinter.Game.Objects.Creature>().Count());
+        Assert.Null(g.World.AiCapabilities.Undo(g.World.AiCapabilities.History[0].Id));
+        g.Tick();
+        Assert.Equal(before, g.Home.ObjectsOf<OpenWinter.Game.Objects.Creature>().Count(c => !c.IsDestroyed));
+    }
+
+    [DataFact]
+    public void Story_awards_are_capped_per_award_and_per_level_and_can_be_taken_back()
+    {
+        using var g = new Game(s => s.Levels = [true, true, true, true]);
+        var pc = g.Join();
+        var exec = new AiDmWorldExecutor(g.World, On(s => s.Levels = [true, true, true, true]), () => [pc]);
+        var t = new AiDmTrigger(true, pc.Id, "x");
+        string who = "#" + pc.Id.ToString("x");
+        int level = pc.TotalLevel, perAward = RewardsCard.XpPerAward(level), perLevel = RewardsCard.XpPerLevel(g.World, level);
+        Assert.Contains("too much", exec.Check(t, Call("give_xp", JsonSerializer.Serialize(new { amount = perAward + 1, reason = "x" }))));
+        int xp = pc.Experience;
+        Assert.Null(exec.Execute(t, Call("give_xp", JsonSerializer.Serialize(new { amount = perAward, reason = "解开了谜题" }))));
+        Assert.Equal(xp + perAward, pc.Experience);
+        Assert.Null(g.World.AiCapabilities.Undo(g.World.AiCapabilities.History[0].Id));
+        Assert.Equal(xp, pc.Experience);
+        // Award after award, the level's cap ends it.
+        int given = 0;
+        while (exec.Execute(t, Call("give_xp", JsonSerializer.Serialize(new { amount = 1, reason = "x" }))) == null && given < 100000) given++;
+        Assert.True(given <= perLevel);
+        if (pc.TotalLevel == level) Assert.Equal(perLevel, given);
+
+        int gold = pc.Gold, most = RewardsCard.GoldPerAward(g.World, level);
+        Assert.NotNull(exec.Check(t, Call("give_gold", JsonSerializer.Serialize(new { player = who, amount = most + 1, reason = "x" }))));
+        if (most > 0)
+        {
+            Assert.Null(exec.Execute(t, Call("give_gold", JsonSerializer.Serialize(new { player = who, amount = most, reason = "酬金" }))));
+            Assert.Equal(gold + most, pc.Gold);
+        }
     }
 
     [DataFact]

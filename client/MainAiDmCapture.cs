@@ -26,6 +26,11 @@ public partial class Main
         }
         await Settle("entered");
         await Shot(dir, "01_entered");
+        // Session zero: the first line on the DM channel answers the opening questions.
+        _session.Send(new ChatSendMessage { Channel = ChatChannel.Dm, Text = "我喜欢探索和剧情，战斗少一点；基调轻松些；难度普通。我的角色是从北地来的学徒，想找失踪的老师。不要出现蜘蛛。" }.Write());
+        await Wait(1.0);
+        await Settle("answered session zero");
+        await Shot(dir, "00_session_zero");
         _session.Send(new ChatSendMessage { Channel = ChatChannel.Dm, Text = "这里是什么地方？我接下来该做什么？" }.Write());
         await Wait(1.0);
         await Settle("asked the DM");
@@ -41,6 +46,11 @@ public partial class Main
         await Wait(1.0);
         await Settle("after the check");
         await Shot(dir, "04_check");
+        var c = _server.World.System<AiDmSystem>().Campaign;
+        GD.Print($"[aidm] agreement: {string.Join(" | ", c.Pact.Lines())}");
+        GD.Print($"[aidm] notes: {c.Facts.Count} facts, {c.People.Count} people, {c.Threads.Count} threads, {c.Clocks.Count} clocks, {c.Companions.Count} companions");
+        foreach (string f in c.Facts) GD.Print("[aidm] fact: " + f);
+        foreach (var who in c.People) GD.Print($"[aidm] person: {who.Name}: {who.Notes}");
         GetTree().Quit();
     }
 }
