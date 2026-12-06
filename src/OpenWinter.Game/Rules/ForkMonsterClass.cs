@@ -61,7 +61,7 @@ public static class ForkMonsterClass
 
     /// <summary>Whether that level of the class gives no Hit Die.</summary>
     public static bool EmptyLevel(World w, int cls, int classLevel) =>
-        BaelnornRules.EmptyLevel(w, cls) || Classes(w).TryGetValue(cls, out var rows) && rows.Rows.TryGetValue(classLevel, out int r) && w.Resources.TwoDA(Table).GetInt(r, "HD", 1) == 0;
+        BaelnornRules.EmptyLevel(w, cls) || ForkTemplateClass.EmptyLevel(w, cls) || Classes(w).TryGetValue(cls, out var rows) && rows.Rows.TryGetValue(classLevel, out int r) && w.Resources.TwoDA(Table).GetInt(r, "HD", 1) == 0;
 
     /// <summary>The creature's monster class and the level it counts as having in it, or (-1, 0).</summary>
     public static (int Class, int Level) Of(World w, Creature c)
@@ -110,7 +110,7 @@ public static class ForkMonsterClass
     /// <summary>Hit Dice: the creature's levels less those of a monster class that give none.</summary>
     public static int HitDice(World w, Creature c)
     {
-        int total = c.TotalLevel - BaelnornRules.EmptyDice(w, c);
+        int total = c.TotalLevel - BaelnornRules.EmptyDice(w, c) - ForkTemplateClass.EmptyDice(w, c);
         var all = Classes(w);
         if (all.Count == 0) return total;
         foreach (var cc in c.Classes)
