@@ -174,7 +174,7 @@ public sealed partial class ResMan : IDisposable
         foreach (var pack in new[] { "Textures_Tpa", "Tiles_Tpa", "xp1_tex_tpa", "xp2_tex_tpa", "GUI_32bit", "XP1_GUI", "xp2_gui" })
         {
             var path = Path.Combine(Paths.GameRoot, "data", "txpk", pack + ".erf");
-            if (File.Exists(path)) Add(new ErfSource(path));
+            if (File.Exists(path)) AddArchive(path);
         }
         foreach (var key in new[] { Path.Combine("lang", Paths.Language, "data", "nwn_base_loc.key"), Path.Combine("data", "nwn_base.key") })
         {

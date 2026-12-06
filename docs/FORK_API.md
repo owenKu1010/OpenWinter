@@ -2575,6 +2575,9 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_HENCH_MANUAL` | 队友：1＝由玩家选升级，`LevelUpHenchman` 不升它，只回答会到的等级 |
 | `OW_HENCH_NO_CHOICE` | 模块：1＝玩家不能替队友选升级 |
 | `OW_PRCSWITCH_KEEP_` | 模块，前缀：后接 PRC 开关名，非 0＝这个开关照模块自己设的值，不照 `fork_prcsw_pnp` |
+| `OW_PRCSW_HOST` | 模块，字符串（引擎写）：主机在选项页「旧版脚本开关」设过的开关名，分号分隔。这些开关每次载入模块由引擎写成主机的值，桌面规则下 `fork_prcsw_pnp` 不再改它们；模块自己设的（`OW_PRCSWITCH_KEEP_`＝1 或模块档案里有该变量）不写 |
+| `OW_PRCSW_FIXED` | 模块，字符串（引擎写）：首次载入时模块档案自己设了的 PRC 开关名，读档时据此仍不覆盖 |
+| `OW_RACIAL_HD_FORCED` | 模块，非 0＝强制种族生命骰（《怪物图鉴》以怪物为种族）：ecl.2da 有 RaceClass／RaceHD 的种族先拿满种族职业才能拿别的职业，进场一次给足经验（生物变量 `OW_RACIAL_HD_XP` 记已给）；有怪物职业的种族不能拿怪物职业。模块档案自己设了就照模块，否则照主机选项（默认关） |
 | `OW_PLANE` | 区域，字符串：所在位面名；没设＝`material`。脚本请用 `OW_AreaPlane` |
 | `OW_HOME_PLANE` | 生物，字符串：母位面名；没设＝`material`。脚本请用 `OW_HomePlane`／`OW_MakeHomePlane` |
 | `OW_PLANE_LAYER` | 区域，字符串：所在的层（如 `cania`）；层的特性先于位面的（`fork_plane_layers.2da`，再看内建的层）。见 `Rules/ForkPlanes.cs` |

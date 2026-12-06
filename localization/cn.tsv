@@ -115,6 +115,11 @@ Missing files	缺少文件
 {0} and {1} more	{0} 等，另外还有 {1} 个
 This module needs {0} hak or tlk files that aren't installed:\n{1}\n\nWithout them, creatures, items and areas can look wrong and have wrong numbers. Don't keep a save made this way.	这个模块需要的 hak 或 tlk 文件有 {0} 个没有安装：\n{1}\n\n缺少这些文件，生物、物品和区域可能显示错误，数值也会出错。请不要保留这样产生的存档。
 Play anyway	仍然开始
+Damaged files	文件损坏
+These files are damaged (a copy or download that didn't finish) and can't be read:\n{0}\n\nThe game can start without them, but you may run into the problems above. Go in anyway?	下面这些文件损坏了（复制或下载没有完成），读不出来：\n{0}\n\n不用它们也能开始，但可能会遇到上面说的问题。确定要进去吗？
+A hak of this module: creatures, items and areas can look wrong and have wrong numbers. Don't keep a save made this way.	这个模组的 hak：生物、物品和区域可能显示错误，数值也会出错。请不要保留这样产生的存档。
+A patch hak (userpatch.ini): what it changes won't be there.	补丁 hak（userpatch.ini 里列的）：它改的内容不会生效。
+A texture pack of the game: textures, tiles or the interface can be missing or white. Verify the game files in Steam to repair it.	游戏自带的材质包：贴图、地块或界面可能缺失或变成白块。请在 Steam 里验证游戏文件完整性来修复。
 Missing hak files: {0}. Their content will be absent.	缺少 hak 文件：{0}。这些文件的内容不会出现。
 Neverwinter by night	无冬城之夜
 Neverwinter, City Core	无冬城中心区
@@ -7224,6 +7229,8 @@ ClassReason: Requires the patron deity: {0}.	需要守护神：{0}
 ClassReason: Requires one of: {0}.	需要以下任一项：{0}
 ClassReason: Requires {0} of: {1}.	需要以下其中 {0} 项：{1}
 ClassReason: Expanded Knowledge gives {0} of these powers: only they may come from another list, and they must be below your highest power level.	其中 {0} 个名额来自扩展知识：只有它们能选别的清单的异能，而且位阶要低于你能展现的最高位阶
+ClassReason: Your race's Hit Dice come first: {0} more level(s) of {1}.	种族生命骰要先拿完：还要 {0} 级{1}。
+ClassReason: Racial Hit Dice are forced: the race's Hit Dice are taken whole, not as a monster class.	已开启强制种族生命骰：种族生命骰整组拿，不走怪物职业。
 ClassReason: requires base attack bonus +{0}.	需要基本攻击加值 +{0}
 ClassReason: requires {0} {1}.	需要{0} {1}
 ClassReason: requires the ability to cast level {0} spells.	需要能施放 {0} 级法术
@@ -8109,3 +8116,494 @@ Share with allies	分享给盟友
 No ally within reach.	附近没有可以触碰的盟友。
 Your alignment does not allow it.	你的阵营不允许这样做。
 No action left.	没有可用的动作了。
+
+# ---- 旧版（PRC8）脚本开关、强制种族生命骰（F8，2026-12-06，专案资料/prc_switches/gen.py）----
+Show spell resistance roll details	显示法术抗力检定细节
+When on, the caster sees the roll against the target's spell resistance in detail. 0 (default): no details shown.	开启后，施法者会看到对抗目标法术抗力时的掷骰与数值。0（默认）：不显示。
+Material components	材料成分
+1: spells need the material component items listed in materialcomp.2da; 2: gold is deducted instead; 3: both. Slows casting. 0 (default): no material components.	1：法术需要 materialcomp.2da 列出的材料成分物品；2：改为扣除金币；3：两者都要。会让施法变慢。0（默认）：不需要材料成分。
+Hide spell components shop	关闭法术材料商店
+When on, the 'spell material components' shop is removed from the PRC options conversation. 0 (default): the shop is offered.	开启后，PRC 选项对话中不再提供“法术材料成分”商店。0（默认）：提供该商店。
+Tabletop True Seeing	桌面规则真知术
+True Seeing no longer sees stealthed creatures; it gives See Invisibility, Ultravision and a Spot bonus instead (spell, power and Dragon Disciple). 0 (default): NWN True Seeing.	真知术不再看破潜行生物，改为给予识破隐形、超视觉和侦察加值（法术、异能及红龙龙脉术士都适用）。0（默认）：无冬原版真知术。
+True Seeing Spot bonus	真知术侦察加值
+Spot bonus granted by tabletop True Seeing (needs the tabletop True Seeing option). 0 (default): +15.	桌面规则真知术给予的侦察加值（需开启桌面规则真知术）。0（默认）：+15。
+Uncapped Greater Restoration	高级复原术不设上限
+Removes the cap the PRC added to Greater Restoration. 0 (default): the PRC cap applies.	移除 PRC 给高级复原术加的上限。0（默认）：保留 PRC 上限。
+Uncapped Heal	医疗术不设上限
+Removes the cap the PRC added to Heal. 0 (default): the PRC cap applies.	移除 PRC 给医疗术加的上限。0（默认）：保留 PRC 上限。
+Uncapped Mass Heal	群体治疗不设上限
+Removes the cap the PRC added to Mass Heal. 0 (default): the PRC cap applies.	移除 PRC 给群体治疗加的上限。0（默认）：保留 PRC 上限。
+Uncapped Harm	重伤术不设上限
+Removes the cap the PRC added to Harm. 0 (default): the PRC cap applies.	移除 PRC 给重伤术加的上限。0（默认）：保留 PRC 上限。
+Uncapped Neutralize Poison	中和毒性不设上限
+Removes the cap the PRC added to Neutralize Poison. 0 (default): the PRC cap applies.	移除 PRC 给中和毒性加的上限。0（默认）：保留 PRC 上限。
+Uncapped Remove Disease	移除疾病不设上限
+Removes the cap the PRC added to Remove Disease. 0 (default): the PRC cap applies.	移除 PRC 给移除疾病加的上限。0（默认）：保留 PRC 上限。
+3.5 Spell Focus	3.5 版专攻法术
+Spell Focus feats give the 3.5 edition bonuses instead of the 3.0 ones. 0 (default): 3.0 bonuses.	专攻法术专长改用 3.5 版加值，而不是 3.0 版。0（默认）：3.0 版加值。
+Permanent Blindness/Deafness	目盲耳聋永久
+The Blindness/Deafness effect is permanent, as on the tabletop. 0 (default): normal duration.	目盲术/耳聋术的效果为永久，同桌面规则。0（默认）：普通持续时间。
+Caltrops duration (seconds)	铁蒺藜持续秒数
+How long caltrops last, in seconds. 0 (default): permanent.	铁蒺藜持续的秒数。0（默认）：永久。
+NWN Time Stop duration	时间停止用原版时长
+Time Stop lasts the NWN time (9 seconds, 18 for the greater version) instead of tabletop 1d4+1 (2d4+2) rounds. 0 (default): tabletop duration.	时间停止改用无冬原版时长（9 秒，高等版 18 秒），而不是桌面规则的 1d4+1（2d4+2）轮。0（默认）：桌面规则时长。
+Local Time Stop	时间停止只限本区域
+Time Stop only affects the caster's area, not the rest of the module. Areas of effect keep acting and durations keep running. 0 (default): whole module.	时间停止只影响施法者所在区域，不影响模组其他区域；范围效果仍会作用，持续时间照常流逝。0（默认）：影响整个模组。
+No hostile acts in Time Stop	时间停止中禁止敌对
+The caster cannot take hostile actions during Time Stop (needs local Time Stop). 0 (default): no such limit.	时间停止期间施法者不能做任何敌对行动（需开启时间停止只限本区域）。0（默认）：不限制。
+Blank screen when time-stopped	被停止时黑屏
+Stopped players see nothing while time is stopped; it may look like the game froze (needs local Time Stop). 0 (default): off.	被时间停止的玩家在期间什么都看不到，可能像游戏卡死（需开启时间停止只限本区域）。0（默认）：关。
+Tabletop Mind Blank	桌面规则心智屏障
+Mind Blank lasts 24 hours and targets only one creature, instead of 1 turn per caster level. 0 (default): NWN version.	心智屏障持续 24 小时且只作用于一个生物，而不是每施法者等级 1 分钟。0（默认）：无冬原版。
+Tabletop Elemental Swarm	桌面规则元素集群
+Elemental Swarm creates several elementals at once instead of NWN's one-after-another summons. Only works with multiple summons on. 0 (default): NWN version.	元素集群一次召出多个元素，而不是原版的依次召唤；需开启多重召唤才生效。0（默认）：无冬原版。
+Tabletop fear auras (not implemented)	桌面规则恐惧灵光（未实现）
+Meant to make a creature that saves against a fear aura immune to it for 24 hours. Not implemented yet. 0 (default): off.	原意是通过豁免的生物 24 小时内不再受该恐惧灵光影响，尚未实现。0（默认）：关。
+Tabletop Tenser's Transformation	桌面规则谭森变形术
+Tenser's Transformation gives ability bonuses instead of a polymorph. 0 (default): polymorph version.	谭森变形术改为给予属性加值，而不是变形。0（默认）：变形版本。
+Tabletop Black Blade of Disaster	桌面规则灾厄黑刃
+A weaker, more tabletop-accurate Black Blade of Disaster; the caster must concentrate to keep it. 0 (default): standard version.	较弱、更贴近桌面规则的灾厄黑刃，施法者必须专注维持。0（默认）：一般版本。
+Tabletop Find Traps	桌面规则寻找陷阱
+Find Traps only reveals traps, it does not disarm them. 0 (default): NWN version.	寻找陷阱只显示陷阱，不会解除。0（默认）：无冬原版。
+Tabletop Darkness	桌面规则黑暗术
+Darkness cast on a creature becomes a moving area tied to an item. 0 (default): NWN Darkness.	对生物施放黑暗术时，会变成依附在物品上、随之移动的范围效果。0（默认）：无冬原版。
+NWN Invisibility	原版隐形术
+Invisibility and Improved Invisibility use the NWN versions. 0 (default): PRC versions.	隐形与高级隐形改用无冬原版。0（默认）：PRC 版本。
+3.5 Darkness	3.5 版黑暗术
+Darkness gives 20% concealment (3.5 edition) instead of NWN darkness. 0 (default): NWN darkness.	黑暗术改为给予 20% 隐蔽（3.5 版），而不是原版黑暗。0（默认）：原版黑暗。
+Tabletop Animate Dead	桌面规则操纵死尸
+Undead summons are permanent, but you may control at most 4 HD per caster level in total. No corpse needed. Also affects Ghoul Gauntlet. 0 (default): NWN version.	亡灵召唤物永久存在，但总计最多每施法者等级 4 HD；不要求尸体。也适用于食尸鬼之手。0（默认）：无冬原版。
+Symbol hit point limit	象征类法术生命值上限
+Hit point limit for Symbol of Death, Symbol of Fear and Symbol of Stunning. 0 (default): 150.	死亡象征、恐惧象征、震慑象征的生命值上限。0（默认）：150。
+3.5 Word spells	3.5 版真言类法术
+'Word' spells (e.g. Word of Faith) use 3.5 rules: effects scale against caster level rather than fixed HD thresholds, stronger at high level. 0 (default): 3.0 rules.	信仰真言等“真言”类法术改用 3.5 版：按施法者等级而非固定 HD 门槛判定，高等级时更强。0（默认）：3.0 版。
+Created undead are uncontrolled	制造的亡灵不受控
+Undead from Create Undead and Create Greater Undead are not under the caster's control, and are created permanently. 0 (default): controlled.	亡灵召唤与高级亡灵召唤造出的不死生物不受施法者控制，且永久存在。0（默认）：受控。
+Created undead are permanent	制造的亡灵永久
+Undead from Create Undead and Create Greater Undead are not removed on resting and the like. 0 (default): they can be removed.	亡灵召唤与高级亡灵召唤造出的不死生物不会因休息等原因消失。0（默认）：会消失。
+No HD cap for Sleep	睡眠无 HD 上限
+Sleep and Deep Slumber have no limit on the target's HD. 0 (default): HD limit applies.	睡眠与深度睡眠不再限制目标 HD。0（默认）：有 HD 上限。
+1.65 death immunity rule	1.65 死亡免疫规则
+Implosion, Phantasmal Killer and Weird are stopped by death immunity (1.65 behaviour), on top of the extra immunities of 1.66. 0 (default): off.	内爆术、魅影杀手、怪影杀手会被死亡免疫挡下（1.65 行为），另外仍保留 1.66 增加的免疫。0（默认）：关。
+Cap spell DC	限制法术 DC 上限
+Puts a maximum on the save DC of spells cast by any creature or player; the maximum is set by the spell DC cap value. 0 (default): no cap.	给所有生物与玩家施法的豁免 DC 设上限，上限取“法术 DC 上限值”。0（默认）：不设上限。
+Spell DC cap value	法术 DC 上限值
+The highest spell save DC allowed when the DC cap is on (e.g. 99). 0 (default): not set.	开启 DC 上限时允许的最高法术豁免 DC（例如 99）。0（默认）：未设定。
+First-class caster level rule	施法者等级加到首个职业
+Prestige class caster levels add to your first spellcasting class instead of the highest one (e.g. Bard 2/Wizard 4/Elemental Savant 6: Bard 8, Wizard 4). 0 (default): highest class (Bard 2, Wizard 10).	进阶职业的施法者等级加到第一个施法职业，而不是最高的那个（例：诗人2/法师4/元素学者6 得诗人8、法师4）。0（默认）：加到最高职业（诗人2、法师10）。
+Claws of the Bebilith destroy items	狩魔蛛之爪摧毁物品
+Claws of the Bebilith destroy items instead of just unequipping them. 0 (default): items are only unequipped.	狩魔蛛之爪会摧毁物品，而不只是卸下。0（默认）：只卸下。
+Auto-identify on pickup	拾取时自动鉴定
+Unidentified items are identified automatically when picked up, following normal Lore rules. 0 (default): off.	拾取未鉴定物品时自动鉴定，仍按一般传闻技能规则判定。0（默认）：关。
+Auto-unidentify when given away	转手时取消鉴定
+Identified items become unidentified when they pass to a new owner who is not friendly or neutral (not for stores). 0 (default): off.	已鉴定物品转到非友好也非中立的新持有者手中时（商店除外），变回未鉴定。0（默认）：关。
+Stronger Apocalypse from the Sky	天启降临加强伤害
+Apocalypse from the Sky deals 40d4 damage instead of 10d6. 0 (default): 10d6.	天启降临造成 40d4 伤害，而不是 10d6。0（默认）：10d6。
+New Imbue Arrow	新版灌法箭
+Arcane Archers just cast the spell at an arrow in their inventory to imbue it. 0 (default): they get NWN's Imbue Arrow as a bonus feat.	魔射手只要对背包里的箭施放法术即可灌法。0（默认）：获得无冬原版灌法箭作为奖励专长。
+Dragon Disciple size ability changes	红龙龙脉术士体型属性变化
+The Dragon Disciple's size increases at levels 15 and 25 also give the ability changes of the new size. Natural weapon damage grows either way. 0 (default): no ability changes.	红龙龙脉术士在 15 级与 25 级体型变大时，同时获得新体型对应的属性变化；天生武器伤害无论如何都会提升。0（默认）：无属性变化。
+Samurai may sacrifice stolen items	武士可献祭赃物
+Samurai can sacrifice stolen items. 0 (default): stolen items cannot be sacrificed.	武士可以献祭偷来的物品。0（默认）：不能献祭赃物。
+Samurai may sacrifice unidentified items	武士可献祭未鉴定物品
+Samurai can sacrifice unidentified items and get their full value. 0 (default): not allowed.	武士可以献祭未鉴定的物品，并获得全额价值。0（默认）：不允许。
+Samurai sacrifice value (x100)	武士献祭价值倍率（×100）
+Scales the value of items a samurai sacrifices; divided by 100, so 100 = 1.0. 0 (default): not set.	调整武士献祭物品的价值，数值除以 100 使用，100 即 1.0 倍。0（默认）：未设定。
+Samurai max value (x100)	武士价值上限倍率（×100）
+Scales the maximum value a samurai can have; divided by 100, so 100 = 1.0. 0 (default): not set.	调整武士可拥有的最大价值，数值除以 100 使用，100 即 1.0 倍。0（默认）：未设定。
+Orc Warlord cohort	兽人战争领主部属
+The Orc Warlord gets one extra cohort, which must be some kind of orc, instead of multiple summons. 0 (default): multiple summons.	兽人战争领主获得一名额外部属（必须是某种兽人），而不是多个召唤物。0（默认）：多个召唤物。
+Disable lich Alter Self	关闭巫妖变身能力
+Disables the Lich's Alter Self ability (originally a workaround for a Hordes of the Underdark quest). 0 (default): ability available.	关闭巫妖的改变自我能力（原本是为古城阴影的任务做的变通）。0（默认）：可用。
+Smaller True Necromancer aura	真死灵师灵光简化
+Reduces the True Necromancer's aura visual effects; the aura works the same. 0 (default): full visuals.	减少真死灵师灵光的视觉效果，功能不变。0（默认）：完整视觉效果。
+Thrallherd uses Leadership	奴役者改用领导力
+The Thrallherd uses the Leadership cohort system instead of its own summons; it still cannot take Leadership, Epic Leadership or Legendary Commander. 0 (default): own summons.	奴役者改用领导力部属系统，而不是自己的召唤物；仍不能选领导力、传奇领导力、传奇指挥官。0（默认）：自己的召唤物。
+Spellfire can't absorb own spells	咒火不能吸收自身法术
+Spellfire wielders cannot absorb their own spells or powers. 0 (default): they can.	咒火使用者不能吸收自己的法术或异能。0（默认）：可以。
+Spellfire can't drain scrolls/potions	咒火不能吸收卷轴药水
+Spellfire Channelers cannot absorb from scrolls or potions. 0 (default): they can.	咒火使者不能从卷轴或药水吸收能量。0（默认）：可以。
+Bards cast in light armor	诗人轻甲施法
+Bards have no arcane spell failure when casting in light armor. 0 (default): normal arcane spell failure.	吟游诗人穿轻甲施法时没有奥术失效率。0（默认）：正常奥术失效率。
+No starting daisho for samurai	武士不送传家大小刀
+Complete Warrior samurai do not get the plain katana and wakizashi at 1st level. 0 (default): they get them.	《完全战士》武士 1 级时不再获得普通武士刀与肋差。0（默认）：会获得。
+Soul Eater max soul slaves	噬魂者灵魂奴隶上限
+Number of wight henchmen a Soul Eater can have from Soul Slave; -1 allows none. 0 (default): 4.	噬魂者“灵魂奴隶”能力最多可拥有的尸妖佣兵数；-1 表示一个也不能有。0（默认）：4。
+Werewolf hybrid uses shifter code	狼人混合形态用变形者代码
+The Werewolf hybrid form uses the PRC shifter shapechange code. 0 (default): NWN polymorph.	狼人混合形态改用 PRC 变形者的变身代码。0（默认）：无冬原版变形。
+Tabletop shifter max bonus	桌面规则变形者加值上限
+Maximum bonus for the tabletop shifter shifting systems; any value above 0. 0 (default): not set.	桌面规则变形者变身系统的加值上限，需大于 0。0（默认）：未设定。
+Chickens follow commoners	平民招来小鸡
+A player with commoner levels spawns a chicken every six seconds; each lasts this many hours. 0 (default): no chickens.	有平民等级的玩家每 6 秒冒出一只小鸡，每只持续此数值的小时数。0（默认）：没有小鸡。
+Reth Dekala aura hits hostiles only	瑞斯德卡拉灵光只伤敌人
+The Reth Dekala's vilefire aura only affects hostile creatures. 0 (default): all creatures in melee range.	瑞斯德卡拉的邪火灵光只影响敌对生物。0（默认）：影响近战范围内所有生物。
+No templates from options conversation	关闭对话选模板
+Players can no longer pick templates through the PRC options conversation. 0 (default): allowed.	玩家不能再通过 PRC 选项对话选择模板。0（默认）：可以。
+No Weapons of Legacy from conversation	关闭对话选传承武器
+Players can no longer pick Weapons of Legacy through the PRC options conversation. 0 (default): allowed.	玩家不能再通过 PRC 选项对话选择传承武器。0（默认）：可以。
+Weapon of Legacy without encounter	传承武器免打遭遇区
+A Weapon of Legacy no longer requires defeating its encounter area. 0 (default): the encounter must be beaten.	获得传承武器不再需要打通对应的遭遇区域。0（默认）：需要打通。
+Epic spells cost XP	传奇法术消耗经验
+Casting epic spells costs XP. Default: on (set at module load).	施放传奇法术需要消耗经验值。默认：开（载入模组时设定）。
+Take 10 when researching	研究时取 10
+Casters take 10 on the check when researching epic spells. 0 (default): they roll.	研究传奇法术时检定固定取 10。0（默认）：掷骰。
+Use primary casting ability	用主要施法属性
+Epic spells use the caster's primary ability (Wisdom for divine, Intelligence or Charisma for arcane). 0 (default): off.	传奇法术使用施法者的主要属性（神术用感知，奥术视情况用智力或魅力）。0（默认）：关。
+Epic spell backlash damage	传奇法术反噬伤害
+Epic spells deal backlash damage to the caster when the spell says so. Default: on (set at module load).	法术写明有反噬时，传奇法术会对施法者造成反噬伤害。默认：开（载入模组时设定）。
+School foci change epic DC	学派专攻影响传奇 DC
+Spell school focus feats change the research and casting DC of epic spells. Default: on (set at module load).	法术学派专攻专长会改变传奇法术的研究与施法 DC。默认：开（载入模组时设定）。
+Research gold per DC	研究金币倍率
+Gold cost to research an epic spell is its DC times this value. Default: 9000, as on the tabletop (set at module load).	研究传奇法术的金币花费＝法术 DC × 此值。默认：9000，同桌面规则（载入模组时设定）。
+Research XP divisor	研究经验除数
+The researched spell's gold cost is divided by this to get its XP cost. Default: 25 (set at module load).	研究法术的金币花费除以此值得出经验花费。默认：25（载入模组时设定）。
+Gold lost on failed research	研究失败损失金币
+On a failed research attempt, the full gold cost divided by this value is lost. Default: 2, i.e. half (set at module load).	研究失败时损失的金币＝全部花费除以此值。默认：2，即一半（载入模组时设定）。
+Seed book destruction chance	种子书销毁几率
+Chance out of 100 that an epic spell seed book is destroyed when learned. Default: 50 (set at module load).	学习传奇法术种子时，种子书被销毁的百分比几率。默认：50（载入模组时设定）。
+Tabletop Unimpinged	桌面规则无阻术
+The epic spell gives 100% immunity for 20 hours instead of 50% for caster level + 10 rounds. 0 (default): weaker version.	此传奇法术给予 100% 免疫、持续 20 小时，而不是 50%、持续施法者等级＋10 轮。0（默认）：较弱版本。
+Tabletop Impenetrability	桌面规则坚不可摧
+Tabletop Dullblades	桌面规则钝器障碍
+Tabletop Champion's Valor	桌面规则勇者之勇
+Champion's Valor lasts 20 hours instead of rounds per level. 0 (default): rounds per level.	勇者之勇持续 20 小时，而不是每等级若干轮。0（默认）：每等级若干轮。
+No epic spell learning by conversation	关闭对话学传奇法术
+Epic spells can no longer be learned through the PRC options conversation. Works without disabling the defaults. 0 (default): allowed.	不能再通过 PRC 选项对话学习传奇法术；不需要另外关闭默认值。0（默认）：可以。
+Staffs use wielder's caster level	法杖用持有者施法者等级
+Spells cast from a magic staff use the wielder's caster level if it is higher than the item's. 0 (default): the item's caster level.	从魔法杖施放的法术，若持有者施法者等级比物品高，就用持有者的。0（默认）：用物品的施法者等级。
+Wand equip rule (defunct)	魔杖装备规则（已废弃）
+No longer used: wands must always be equipped to be used. Was meant to drop that requirement.	已不再使用：魔杖一律要装备才能使用。原本用来取消这项要求。
+NPCs use player spell hooks	NPC 同玩家施法检查
+NPCs go through the same spell hook checks as players. 0 (default): only players do.	NPC 施法时也走玩家的法术挂钩检查。0（默认）：只有玩家会。
+ECL counts XP, not level	ECL 按经验计算
+Effective level is the level your current XP would give, so banking XP without leveling doesn't help. 0 (default): your actual level.	有效等级按目前经验应有的等级计算，避免囤积经验不升级。0（默认）：按实际等级。
+Disable demilich	关闭半巫妖
+Stops the demilich; the Lich class has only 4 levels. 0 (default): demilich available.	不能成为半巫妖，巫妖职业只有 4 级。0（默认）：可成为半巫妖。
+Epic Spell Laboratory access	传奇法术实验室
+0 (default): you can teleport to the Epic Spell Laboratory and its merchant sells all epic spells and new wizard scrolls. 1: only HotU epic spells. 2: no merchant. 3: no teleport.	0（默认）：可传送到传奇法术实验室，商人出售全部传奇法术和新法师卷轴。1：只卖古城阴影的传奇法术。2：没有商人。3：不能传送。
+No scrolls at the laboratory	实验室不卖卷轴
+The Epic Spell Laboratory no longer sells scrolls. 0 (default): scrolls are sold.	传奇法术实验室不再出售卷轴。0（默认）：出售。
+Tabletop zero-ability effects	属性归零桌面效果
+An ability score reaching 0 has its tabletop special effects. 0 (default): off.	属性值降到 0 时产生桌面规则的特殊效果。0（默认）：关。
+Ability burn heals on rest	属性燃耗休息恢复
+Ability burn heals one point per rest instead of one point per 24 real hours. 0 (default): per 24 real hours.	属性燃耗每次休息恢复 1 点，而不是每 24 现实小时 1 点。0（默认）：每 24 现实小时。
+Supply-based rest	需补给才能休息
+Turns on the included supply-based rest system by demitious. 0 (default): off.	开启随附的 demitious 补给休息系统。0（默认）：关。
+Tabletop rest healing	桌面规则休息回复
+Resting only restores hit points equal to your level. 0 (default): full heal.	休息只恢复等同于角色等级的生命值。0（默认）：完全恢复。
+Rest frequency limit	休息频率限制
+Limits how often you can rest: -1 once per 24 hours; -2 once per 16 hours; 1 or more = that many hours per character level between rests. 0 (default): no limit.	限制休息频率：-1 每 24 小时一次；-2 每 16 小时一次；1 以上＝两次休息间隔为每角色等级该数值小时。0（默认）：不限制。
+Tabletop spell schools	桌面规则法术学派
+Wizards use tabletop spell schools instead of NWN's (they must be generalists, which isn't enforced). 0 (default): NWN schools.	法师改用桌面规则的法术学派，而不是原版的（须为通才，但无法强制）。0（默认）：无冬原版学派。
+Somatic components need a free hand	姿势成分需要空手
+Spells with somatic components need a free hand: at most a small shield in the off hand and no dual wielding (ranged and two-handed weapons are fine). 0 (default): no check.	有姿势成分的法术需要一只空手：副手最多只拿小盾，不能双持（远程与双手武器可以）。0（默认）：不检查。
+Using items needs a free hand	使用物品需要空手
+Using an item you haven't equipped needs a free hand: at most a small shield in the off hand and no dual wielding (ranged and two-handed weapons are fine). 0 (default): no check.	使用未装备的物品需要一只空手：副手最多只拿小盾，不能双持（远程与双手武器可以）。0（默认）：不检查。
+Multiple summons	多重召唤
+A new summon does not dismiss the earlier ones. Many summons or tight spaces can cause lag. 0 (default): one summon at a time.	再次召唤不会让先前的召唤物消失；召唤物多或空间狭窄时可能卡顿。0（默认）：一次一个。
+Summons last rounds per level	召唤物每等级一轮
+Summons last a number of rounds equal to caster level instead of 24 hours or other timings. 0 (default): normal durations.	召唤物持续轮数等于施法者等级，而不是 24 小时等原本时长。0（默认）：原本时长。
+NWN Plant domain power	原版植物领域能力
+Uses the NWN version of the Plant domain power (turn vermin). 0 (default): PRC version.	植物领域能力改用无冬原版（驱散虫类）。0（默认）：PRC 版本。
+NWN Animal domain power	原版动物领域能力
+Uses the NWN version of the Animal domain power (better summons). 0 (default): PRC version.	动物领域能力改用无冬原版（更强的召唤）。0（默认）：PRC 版本。
+Tabletop animal companions	桌面规则动物伙伴
+Animal companions follow tabletop rules instead of NWN's. 0 (default): NWN rules.	动物伙伴按桌面规则，而不是无冬原版。0（默认）：无冬原版。
+No feeding familiars	关闭喂食魔宠
+You can no longer heal NWN familiars by feeding them through conversation. 0 (default): feeding allowed.	不能再通过对话喂食来治疗原版魔宠。0（默认）：可以喂食。
+Spell sharing for all companions	所有伙伴共享法术
+All familiars and animal companions can share spells. 0 (default): only tabletop and bonded familiars, paladin mounts and healer celestial companions.	所有魔宠与动物伙伴都能共享法术。0（默认）：只有桌面规则魔宠、契约魔宠、圣武士坐骑与治疗师天界伙伴。
+Witches can't learn from scrolls	巫女不能从卷轴学法术
+Witches can no longer learn spells from scrolls. 0 (default): allowed.	巫女不能再从卷轴学习法术。0（默认）：可以。
+3.5 Two-Weapon Fighting	3.5 版双武器攻击
+Having Two-Weapon Fighting automatically grants Ambidexterity as a bonus feat. 0 (default): NWN standard.	拥有双武器攻击时自动获得双巧手作为奖励专长。0（默认）：无冬原版。
+Ignore 'disarmable' flag	无视可卸除武器标记
+Disarm ignores the 'disarmable' flag on NPCs. 0 (default): NWN standard.	卸除武器无视 NPC 身上的“可被卸除武器”标记。0（默认）：无冬原版。
+No petrification panel	石化时不弹界面
+On hardcore difficulty, the panel no longer pops up automatically when a player is petrified. 0 (default): it pops up.	在硬核规则难度下玩家被石化时，不再自动弹出界面。0（默认）：会弹出。
+No required domains	取消领域强制
+Removes domain requirements, e.g. fire genasi need not take the Fire domain. 0 (default): enforced.	取消领域强制，例如火元素裔不必选火领域。0（默认）：强制。
+Tabletop Holy Avenger	桌面规则神圣复仇者
+Holy Avenger properties become tabletop: for paladins +5, +2d6 divine vs evil, Dispel Magic at paladin level; for others +2. 0 (default): NWN properties.	神圣复仇者改为桌面规则属性：圣武士得 +5、对邪恶 +2d6 神圣伤害、以圣武士等级施放解除魔法；其他人只有 +2。0（默认）：原版属性。
+Necrotic Termination permadeath	坏死终结永久死亡
+Enables Necrotic Termination's permanent death and XP cost. 0 (default): off.	开启坏死终结法术的永久死亡与经验花费。0（默认）：关。
+Aligned spells shift alignment	阵营法术改变阵营
+Casting spells with an alignment descriptor shifts your alignment. 0 (default): off.	施放带阵营描述的法术会使阵营偏移。0（默认）：关。
+Opposed-alignment spells	相反阵营法术
+Spells of an opposed alignment: 1 all classes may cast but alignment shifts; 2 shifts and some classes (cleric, favored soul...) can't cast; 3 can't cast. 0 (default): off.	施放相反阵营的法术：1 都能施放但阵营偏移；2 偏移，且牧师、天佑者等部分职业不能施放；3 不能施放。0（默认）：关。
+Free cohorts	免费部属
+Gives this many free cohorts, as with Leadership, e.g. to simulate a player party; they have no -2 level lag. 0 (default): none.	给予此数量的免费部属（如同领导力），可模拟玩家队伍；它们没有落后 2 级的限制。0（默认）：无。
+No custom cohorts	禁用自定义部属
+Custom cohorts cannot be used. 0 (default): allowed.	不能使用自定义部属。0（默认）：可以。
+No standard cohorts	禁用标准部属
+Standard cohorts cannot be used. 0 (default): allowed.	不能使用标准部属。0（默认）：可以。
+No registering custom cohorts	禁止登记自定义部属
+Custom cohorts cannot be registered. 0 (default): allowed.	不能登记自定义部属。0（默认）：可以。
+Cohorts start without gear	部属不带初始装备
+Cohorts no longer start with gear. 0 (default): they get starting gear.	部属不再带初始装备。0（默认）：带装备。
+Slings add Strength	投石索加力量
+All equipped slings get free Mighty +20, so Strength adds to damage as on the tabletop. 0 (default): off.	所有装备的投石索免费获得强力 +20，伤害可加力量，同桌面规则。0（默认）：关。
+NPC XP pool	NPC 经验值
+Set on an NPC: turned into real XP when it spawns, so it can spend XP on epic spells and the like. 0 (default): none.	设在 NPC 身上，生成时转为真正经验值，供传奇法术等消耗经验的功能使用。0（默认）：无。
+Fast travel out of combat	非战斗快速移动
+99% speed boost out of combat. May leave characters too fast when combat starts. 0 (default): off.	非战斗时移动速度提升 99%，进入战斗时可能仍然过快。0（默认）：关。
+Discipline bonus vs knockdown	训练有素加值
+Characters with 0 ranks in Discipline get a Discipline bonus equal to their BAB. 0 (default): off.	训练有素技能 0 级的角色获得等同于基本攻击加值的训练有素加值。0（默认）：关。
+Remove player speed edge	取消玩家速度优势
+Removes the NWN speed edge (about 1/7 faster) players have over NPCs. 0 (default): players stay faster.	取消无冬原版中玩家比 NPC 快约七分之一的速度优势。0（默认）：保留。
+Enforce racial appearance	强制种族外观
+Characters use the appearance defined for their race in racialtypes.2da. 0 (default): off.	角色使用 racialtypes.2da 中为种族定义的外观。0（默认）：关。
+Restore appearance on enter	进入时恢复外观
+Restores the character's true appearance on entering the module (against the NWN horse scripts). May clash with some clothing haks. 0 (default): use the End PnP Polymorph feat.	进入模组时恢复角色真实外观（应对原版坐骑脚本）；可能与部分服装扩展包冲突。0（默认）：用“结束桌面变形”专长恢复。
+Racial pickup script for all NPCs	所有 NPC 跑种族拾取脚本
+The racial item-acquire script runs for every NPC, not only those with a player master. Uses much more CPU. 0 (default): only NPCs with a player master.	种族的拾取物品脚本对所有 NPC 都执行，而不只是有玩家主人的；更耗 CPU。0（默认）：只限有玩家主人的。
+No cloak recolouring	斗篷不自动上色
+Old (pre-1.68) cloaks you acquire are no longer randomly recoloured. 0 (default): they are recoloured.	获得的旧版（1.68 前）斗篷不再随机上色。0（默认）：会上色。
+No scroll class-limit update	卷轴不更新职业限制
+Class use limits on scrolls and wands are no longer updated automatically. 0 (default): you can use any scroll/wand whose spell is on your class list.	不再自动更新卷轴与魔杖的职业使用限制。0（默认）：法术在你职业法术表上的卷轴魔杖都能用。
+No appearance options	关闭外观更改选项
+Removes all appearance-changing options from the PRC options conversation. 0 (default): available.	PRC 选项对话中移除所有更改外观的选项。0（默认）：可用。
+Wild shape keeps gloves and bracers	野兽形态保留手套护腕
+When wild shaped, monk gloves merge with creature weapons and bracers merge with the creature hide. 0 (default): they don't.	野兽形态时，武僧手套并入生物武器，护腕并入生物皮肤。0（默认）：不并入。
+Tabletop bleeding and death	桌面规则濒死流血
+Turns on the PRC bleeding and death system. Only works if the module has no other dying/death scripts. 0 (default): off.	开启 PRC 的濒死流血与死亡系统；模组没有其他濒死／死亡脚本时才有效。0（默认）：关。
+Bleeding interval (seconds)	流血间隔（秒）
+With the death system on, seconds between bleeding steps (tabletop: 1 round, 6 seconds). 0 (default): no bleeding, characters just die.	死亡系统开启时，每次流血之间的秒数（桌面规则为 1 轮，即 6 秒）。0（默认）：不流血，直接死亡。
+Damage while bleeding	流血伤害
+Damage taken each round while bleeding (tabletop: 1). 0 (default): 0.	流血时每轮受到的伤害（桌面规则为 1）。0（默认）：0。
+Damage while stable	稳定时伤害
+Damage taken each round while stable (tabletop: 0). 0 (default): 0.	稳定状态每轮受到的伤害（桌面规则为 0）。0（默认）：0。
+Healing while stable	稳定时回复
+Healing each round while stable (tabletop: 0). 0 (default): 0.	稳定状态每轮回复的生命值（桌面规则为 0）。0（默认）：0。
+Chance to stabilise	稳定下来的几率
+Percent chance each round that a bleeding character becomes stable (tabletop: 10). 0 (default): 0%.	流血角色每轮转为稳定的百分比几率（桌面规则为 10）。0（默认）：0%。
+Chance to resume bleeding	再次流血的几率
+Percent chance each round that a stable character starts bleeding again (tabletop: 0). 0 (default): 0%.	稳定角色每轮重新流血的百分比几率（桌面规则为 0）。0（默认）：0%。
+Chance to recover from stable	稳定后好转的几率
+Percent chance each round that a stable character improves to disabled (tabletop: 10). 0 (default): 0%.	稳定角色每轮好转为失能状态的百分比几率（桌面规则为 10）。0（默认）：0%。
+Combat animation feats	战斗动作专长
+Players get radial feats to change their combat animations. 0 (default): off.	玩家获得可在环形菜单切换战斗动作的专长。0（默认）：关。
+Automatic combat animations	自动战斗动作
+Players' combat animations change automatically based on equipped weapons and class. 0 (default): off.	玩家的战斗动作依装备武器与职业自动切换。0（默认）：关。
+Automatic NPC combat animations	NPC 自动战斗动作
+NPCs' combat animations change automatically based on weapons and class; can be set module-wide or on single NPCs. 0 (default): off.	NPC 的战斗动作依武器与职业自动切换，可设在整个模组或个别 NPC 上。0（默认）：关。
+Animation change delay (minutes)	切换动作间隔（分钟）
+Minutes players must wait between changing combat animations, to stop spamming; -1 means no delay. 0 (default): 90 seconds.	切换战斗动作之间须等待的分钟数，防止频繁切换；-1 表示不用等。0（默认）：90 秒。
+Uses of a poisoned item	毒物品可用次数
+How many times a poisoned item works, or the number of dice rolled if a die size is set. 0 (default): 1.	下毒物品生效的次数；若设了骰子大小，则为掷骰个数。0（默认）：1。
+Poisoned item uses die	毒物品次数骰
+Die size rolled to decide how many times a poisoned item works; below 2 no roll is made. 0 (default): no dice.	决定下毒物品生效次数所掷骰子的面数；小于 2 则不掷骰。0（默认）：不掷骰。
+Only sharp weapons can be poisoned	只有利器能涂毒
+Only weapons that deal slashing or piercing damage can be poisoned. 0 (default): all weapons.	只有造成挥砍或穿刺伤害的武器能涂毒。0（默认）：所有武器。
+Any poison on weapons	任何毒都能涂武器
+Inhaled and ingested poisons can also be put on weapons. 0 (default): only contact and injury poisons.	吸入型与吞食型毒药也能涂在武器上。0（默认）：只有接触型与伤口型毒药。
+Dexterity check to apply poison	涂毒用敏捷检定
+Applying poison to a weapon needs a Dexterity check against the poison's handling DC; Use Poison always passes. 0 (default): flat 5% failure, as in the DMG.	给武器涂毒要做敏捷检定对抗毒药的处理 DC，有使用毒药专长必定成功。0（默认）：固定 5% 失败率，同《城主指南》。
+Hits per poisoned weapon	毒武器生效次数
+How many hits the poison works for on a weapon, or the number of dice rolled if a die size is set. 0 (default): 1.	武器上的毒能生效的命中次数；若设了骰子大小，则为掷骰个数。0（默认）：1。
+Poisoned weapon hits die	毒武器次数骰
+Die size rolled to decide how many hits the weapon poison works for; below 2 no roll is made. 0 (default): no dice.	决定武器毒生效命中次数所掷骰子的面数；小于 2 则不掷骰。0（默认）：不掷骰。
+Clean poisoned items before equipping	装备前先擦毒
+A creature equipping a poisoned item first tries to clean it. 0 (default): it equips it directly and is poisoned.	生物装备下了毒的物品时会先尝试擦拭干净。0（默认）：直接装备并中毒。
+Poison crafting needs ingredients	制毒需要材料
+Crafting poisons requires ingredients. 0 (default): only gold and XP.	制作毒药需要材料。0（默认）：只需金币与经验。
+Astral Construct looks from table	星质构装体外观读表
+Astral Construct appearances come from ac_appearances.2da instead of the values built into the script. 0 (default): built-in.	星质构装体外观改由 ac_appearances.2da 决定，而不是脚本内建值。0（默认）：内建值。
+Astral Construct duration multiplier	星质构装体时长倍数
+Multiplies Astral Construct duration: 10 = 1 minute per manifester level, 600 = 1 hour per level. 0 (default): normal duration.	星质构装体持续时间乘以此值：10＝每显能者等级 1 分钟，600＝每等级 1 小时。0（默认）：正常时长。
+Astral Seed immobility (x1000)	星界种子定身（×1000）
+Scales the 24-hour immobility after Astral Seed respawn: value/1000 times the duration; any negative value makes it 2 seconds. 0 (default): 24 hours.	调整星界种子复生后 24 小时的不能动时间：乘以数值/1000；任何负值则只有 2 秒。0（默认）：24 小时。
+No XP loss on Astral Seed respawn	星界种子复生不掉经验
+Respawning through Astral Seed costs no XP. 0 (default): you lose one level's worth of XP.	通过星界种子复生不损失经验。0（默认）：损失一级的经验。
+Limited Psychic Reformation	限制心灵重塑
+Nonzero: Psychic Reformation only lets you reselect some chosen powers instead of rebuilding the character; 2 also cuts the XP cost to 25 per level. 0 (default): as the power describes.	非 0：心灵重塑只能重选部分已选异能，不能重建整个角色；2 另外把经验花费降为每级 25。0（默认）：照异能说明。
+Tabletop Rapid Metabolism	桌面规则快速代谢
+Rapid Metabolism heals Hit Dice + Constitution modifier every 24 hours. 0 (default): 1 + Constitution modifier every minute.	快速代谢每 24 小时回复生命骰数＋体质调整值。0（默认）：每分钟回复 1＋体质调整值。
+Improved Metapsionics on total	精通超能按总和减免
+Improved Metapsionics reduces the summed cost of all metapsionics on a power. 0 (default): it reduces each metapsionic separately.	精通超能的减免套用在一次显能所有超能费用的总和上。0（默认）：对每个超能分别减免。
+Shifting compares CR	变身比较挑战等级
+Tabletop shifting compares your HD to the target's CR. 0 (default): to the target's HD.	桌面规则变身时以你的 HD 比较目标的挑战等级。0（默认）：比较目标 HD。
+Shifting: no Huge or larger forms	变身禁止超大或更大体型
+Shifting into creatures of size Huge or larger is not allowed. 0 (default): allowed.	不允许变身成超大或更大体型的生物。0（默认）：允许。
+Shifting: no Large forms	变身禁止大型体型
+Shifting into creatures of size Large is not allowed. 0 (default): allowed.	不允许变身成大型体型的生物。0（默认）：允许。
+Shifting: no Medium forms	变身禁止中型体型
+Shifting into creatures of size Medium is not allowed. 0 (default): allowed.	不允许变身成中型体型的生物。0（默认）：允许。
+Shifting: no Small forms	变身禁止小型体型
+Shifting into creatures of size Small is not allowed. 0 (default): allowed.	不允许变身成小型体型的生物。0（默认）：允许。
+Shifting: no Tiny or smaller forms	变身禁止微型或更小体型
+Shifting into creatures of size Tiny or smaller is not allowed. 0 (default): allowed.	不允许变身成微型或更小体型的生物。0（默认）：允许。
+Shifting: no Outsider forms	变身禁止异界生物
+Shifting into creatures of type Outsider is not allowed. 0 (default): allowed.	不允许变身成异界生物类生物。0（默认）：允许。
+Shifting: no Elemental forms	变身禁止元素
+Shifting into creatures of type Elemental is not allowed. 0 (default): allowed.	不允许变身成元素类生物。0（默认）：允许。
+Shifting: no Construct forms	变身禁止构装生物
+Shifting into creatures of type Construct is not allowed. 0 (default): allowed.	不允许变身成构装生物类生物。0（默认）：允许。
+Shifting: no Undead forms	变身禁止不死生物
+Shifting into creatures of type Undead is not allowed. 0 (default): allowed.	不允许变身成不死生物类生物。0（默认）：允许。
+Shifting: no Dragon forms	变身禁止龙
+Shifting into creatures of type Dragon is not allowed. 0 (default): allowed.	不允许变身成龙类生物。0（默认）：允许。
+Shifting: no Aberration forms	变身禁止异怪
+Shifting into creatures of type Aberration is not allowed. 0 (default): allowed.	不允许变身成异怪类生物。0（默认）：允许。
+Shifting: no Ooze forms	变身禁止泥形怪物
+Shifting into creatures of type Ooze is not allowed. 0 (default): allowed.	不允许变身成泥形怪物类生物。0（默认）：允许。
+Shifting: no Magical Beast forms	变身禁止魔法生物
+Shifting into creatures of type Magical Beast is not allowed. 0 (default): allowed.	不允许变身成魔法生物类生物。0（默认）：允许。
+Shifting: no Giant forms	变身禁止巨人
+Shifting into creatures of type Giant is not allowed. 0 (default): allowed.	不允许变身成巨人类生物。0（默认）：允许。
+Shifting: no Vermin forms	变身禁止虫类生物
+Shifting into creatures of type Vermin is not allowed. 0 (default): allowed.	不允许变身成虫类生物类生物。0（默认）：允许。
+Shifting: no Beast forms	变身禁止野兽
+Shifting into creatures of type Beast is not allowed. 0 (default): allowed.	不允许变身成野兽类生物。0（默认）：允许。
+Shifting: no Animal forms	变身禁止动物
+Shifting into creatures of type Animal is not allowed. 0 (default): allowed.	不允许变身成动物类生物。0（默认）：允许。
+Shifting: no Monstrous Humanoid forms	变身禁止人形怪物
+Shifting into creatures of type Monstrous Humanoid is not allowed. 0 (default): allowed.	不允许变身成人形怪物类生物。0（默认）：允许。
+Shifting: no Humanoid forms	变身禁止类人生物
+Shifting into creatures of type Humanoid is not allowed. 0 (default): allowed.	不允许变身成类人生物类生物。0（默认）：允许。
+Crits don't multiply elemental damage	重击不乘元素伤害
+In scripted combat, critical hits do not multiply elemental melee damage from effects. 0 (default): they do.	脚本战斗中，重击不倍增效果带来的近战元素伤害。0（默认）：会倍增。
+No sneak attack with spells	法术不触发偷袭
+Touch and ray spell attacks no longer add sneak attack damage. 0 (default): they do.	接触与射线类法术攻击不再附加偷袭伤害。0（默认）：会附加。
+3.5 unarmed damage	3.5 版徒手伤害
+Uses the 3.5 edition unarmed damage progression. 0 (default): 3.0 progression.	使用 3.5 版徒手伤害成长。0（默认）：3.0 版。
+Size from appearance	按外观决定体型
+Uses appearance size instead of racial size, so class and spell size bonuses count. 0 (default): racial size.	使用外观体型而不是种族体型，职业与法术带来的体型变化也会计入。0（默认）：种族体型。
+NWN monk attacks	原版武僧攻击次数
+Restores the NWN monk attack progression, up to 6 monk attacks per round. 0 (default): PRC progression.	恢复无冬原版武僧攻击成长，每轮最多 6 次。0（默认）：PRC 成长。
+Finesse only light weapons	武器娴熟只限轻武器
+Only light weapons (one size smaller than you) can be finessed, so small races finesse only tiny weapons. 0 (default): off.	只有轻武器（比自己小一级）能用武器娴熟，小体型种族只能娴熟微型武器。0（默认）：关。
+Combat debug messages	战斗调试信息
+Shows detailed attack and damage roll info for scripted combat. 0 (default): off.	显示脚本战斗中攻击与伤害掷骰的详细信息。0（默认）：关。
+NWN Divine Power	原版神能
+Uses the NWN version of Divine Power (bonus attacks at full attack bonus). 0 (default): PRC version.	神能改用无冬原版（额外攻击使用完整攻击加值）。0（默认）：PRC 版本。
+Switch to closer melee target	近战换更近目标
+PRC combat may switch to a better, closer target in melee (never for ranged). 0 (default): off.	PRC 战斗可在近战中改打更合适、更近的目标（远程不换）。0（默认）：关。
+No coup de grace on first attack	关闭首击最后一击
+Disables the coup de grace on the first attack of the round. 0 (default): allowed.	关闭每轮第一击的最后一击。0（默认）：允许。
+Flame Weapon bonus damage cap	火焰武器固定伤害上限
+Cap on the non-dice damage of Flame Weapon; not recommended above 10. 0 (default): 10.	火焰武器非骰子部分伤害的上限，建议不超过 10。0（默认）：10。
+Darkfire bonus damage cap	暗火术固定伤害上限
+Cap on the non-dice damage of Darkfire; not recommended above 10. 0 (default): 10.	暗火术非骰子部分伤害的上限，建议不超过 10。0（默认）：10。
+Cap attack bonus	攻击加值设上限
+Attack bonus is capped as in the base game. 0 (default): uncapped.	攻击加值和原版游戏一样有上限。0（默认）：不设上限。
+Disable PRC crafting	关闭 PRC 制作
+Completely disables the PRC crafting system. 0 (default): enabled.	完全关闭 PRC 制作系统。0（默认）：开启。
+Disable epic crafting	关闭传奇制作
+Disables epic crafting. 0 (default): enabled.	关闭传奇级制作。0（默认）：开启。
+Rods use crafter's caster level	权杖用制作者施法者等级
+Crafted rods get the creator's caster level, and metamagic can apply. 0 (default): off.	制作的权杖采用制作者的施法者等级，并可套用超魔。0（默认）：关。
+Staffs use crafter's caster level	法杖用制作者施法者等级
+Crafted staffs get the creator's caster level, and metamagic can apply. 0 (default): off.	制作的法杖采用制作者的施法者等级，并可套用超魔。0（默认）：关。
+Scepters use crafter's caster level	手杖用制作者施法者等级
+Crafted scepters get the creator's caster level, and metamagic can apply. 0 (default): off.	制作的手杖采用制作者的施法者等级，并可套用超魔。0（默认）：关。
+Infusions use crafter's caster level	法注用制作者施法者等级
+Herbal infusions get the creator's caster level, and metamagic can apply. 0 (default): off.	法注采用制作者的施法者等级，并可套用超魔。0（默认）：关。
+Optional herbs for infusions	法注可选草药
+Enables the optional tabletop herbs for creating infusions, each keyed to a spell level and school (Masters of the Wild p.33). 0 (default): off.	启用桌面规则的可选草药来制作法注，每种对应一个法术等级与学派（《荒野大师》第 33 页）。0（默认）：关。
+Always have crafting base items	总有制作底材
+Characters with a crafting feat always have the matching base item in their inventory. 0 (default): off.	有制作专长的角色背包里总会有对应的底材物品。0（默认）：关。
+Infusion cost modifier	法注花费系数
+Cost modifier for spells infused into herbs. 0 (default): 25.	把法术灌注进法注草药的花费系数。0（默认）：25。
+Rod cost modifier	权杖花费系数
+Cost modifier for spells crafted into rods; a second spell costs 75%, a third or more 50%. 0 (default): 750.	把法术制作成权杖的花费系数；第二个法术 75%，第三个以上 50%。0（默认）：750。
+Scepter cost modifier	手杖花费系数
+Cost modifier for spells crafted into scepters; a second spell costs 75%. 0 (default): 750.	把法术制作成手杖的花费系数；第二个法术 75%。0（默认）：750。
+Staff cost modifier	法杖花费系数
+Cost modifier for spells crafted into staffs; a second spell costs 75%, a third or more 50%. 0 (default): 750.	把法术制作成法杖的花费系数；第二个法术 75%，第三个以上 50%。0（默认）：750。
+Arbitrary item properties	任意物品属性
+Crafting allows any item property and uses NWN item costs, not tabletop. 0 (default): tabletop properties and costs.	制作可使用任意物品属性，并采用无冬原版物品价格而非桌面规则。0（默认）：桌面规则属性与价格。
+Mundane crafting cost scale (%)	普通物品制作花费（%）
+Scales item costs for mundane item crafting, in percent. 0 (default): 100.	按百分比调整普通（非魔法）物品制作的花费。0（默认）：100。
+Crafting time per 1000 gp	每千金币制作时间
+Time needed per 1000 gp of market price: 1 none, 2 one round, 3 one turn, 4 one hour, 5 one day. 0 (default): 1 hour per 1000 gp.	每 1000 金币市价所需的制作时间：1 不需时间，2 一轮，3 一分钟，4 一小时，5 一天。0（默认）：每 1000 金币 1 小时。
+Stored teleport locations	可存传送地点数
+Maximum number of teleport destinations a player can store. 0 (default): 50.	玩家最多能储存的传送目的地数量。0（默认）：50。
+Disable teleportation	禁用传送
+All spells, powers and effects with the Teleportation descriptor fail. 0 (default): they work.	所有带“传送”描述的法术、异能与效果都会失败。0（默认）：正常。
+Simple level adjustment XP	简易等级调整经验
+Adjusts the XP a character gets by its level adjustment; ignores racial hit dice and works with other XP systems. 0 (default): off.	按等级调整修改角色获得的经验，不计种族生命骰，可与其他经验系统并用。0（默认）：关。
+PRC XP system	PRC 经验系统
+Uses the PRC XP system with the DMG/ELH XP tables (dmgxp.2da); no XP for encounters more than 8 off your ECL. May unbalance existing modules. 0 (default): off.	使用 PRC 经验系统与《城主指南》《传奇手册》经验表（dmgxp.2da）；挑战等级与 ECL 差 8 以上不给经验。可能打乱现有模组平衡。0（默认）：关。
+PRC XP uses NWN table	PRC 经验用原版表
+The PRC XP system uses NWN's xptable.2da instead of dmgxp.2da. 0 (default): dmgxp.2da.	PRC 经验系统改用无冬原版 xptable.2da，而不是 dmgxp.2da。0（默认）：dmgxp.2da。
+XP multiplier (x100)	经验倍率（×100）
+Multiplier for final XP in the PRC XP system; divided by 100, so 100 = 1.0. Can also be set on single players. 0 (default): 1.0.	PRC 经验系统最终经验的倍率，数值除以 100，100 即 1.0；也可设在个别玩家身上。0（默认）：1.0。
+Group XP bonus (%)	组队经验加成（%）
+Groups get (size - 1) x this percent extra XP; e.g. 10 gives a party of 4 +30%. 0 (default): no bonus.	组队可多得（人数－1）× 此百分比的经验，例如设 10 时 4 人队伍多得 30%。0（默认）：无加成。
+NPC ECL instead of CR	NPC 以 ECL 计算
+Uses NPCs' ECL instead of their CR for XP. ECL weighs per-day abilities more than CR. 0 (default): CR.	计算经验时用 NPC 的 ECL 代替挑战等级；ECL 比挑战等级更看重每日次数能力。0（默认）：挑战等级。
+Add racial HD to ECL always	ECL 一律加种族生命骰
+ECL = level adjustment + racial hit dice even if the character doesn't have them, penalising powerful races much more than the tabletop. 0 (default): off.	ECL＝等级调整＋种族生命骰，即使角色并没有这些生命骰，对强势种族的惩罚远超桌面规则。0（默认）：关。
+Party count weight: player character	玩家角色计入人数
+How much each player character counts toward party size when dividing XP; divided by 100, so 100 = 1.0. 0 (default): not set.	分配经验时每个玩家角色算作几名队员；数值除以 100，100 即 1 人。0（默认）：未设定。
+Party count weight: henchman	佣兵计入人数
+How much each henchman counts toward party size when dividing XP; divided by 100, so 100 = 1.0. 0 (default): not set.	分配经验时每个佣兵算作几名队员；数值除以 100，100 即 1 人。0（默认）：未设定。
+Party count weight: dominated creature	被支配生物计入人数
+How much each dominated creature counts toward party size when dividing XP; divided by 100, so 100 = 1.0. 0 (default): not set.	分配经验时每个被支配生物算作几名队员；数值除以 100，100 即 1 人。0（默认）：未设定。
+Party count weight: animal companion	动物伙伴计入人数
+How much each animal companion counts toward party size when dividing XP; divided by 100, so 100 = 1.0. 0 (default): not set.	分配经验时每个动物伙伴算作几名队员；数值除以 100，100 即 1 人。0（默认）：未设定。
+Party count weight: familiar	魔宠计入人数
+How much each familiar counts toward party size when dividing XP; divided by 100, so 100 = 1.0. 0 (default): not set.	分配经验时每个魔宠算作几名队员；数值除以 100，100 即 1 人。0（默认）：未设定。
+Party count weight: summoned creature	召唤生物计入人数
+How much each summoned creature counts toward party size when dividing XP; divided by 100, so 100 = 1.0. 0 (default): not set.	分配经验时每个召唤生物算作几名队员；数值除以 100，100 即 1 人。0（默认）：未设定。
+Party count weight: other associate	其他同伴计入人数
+How much each other associate counts toward party size when dividing XP; divided by 100, so 100 = 1.0. 0 (default): not set.	分配经验时每个其他同伴算作几名队员；数值除以 100，100 即 1 人。0（默认）：未设定。
+Set XP directly	直接设定经验
+XP is set directly instead of given, bypassing any NWN interference. 0 (default): given normally.	直接设定经验值而不是给予，避开原版可能的干预。0（默认）：正常给予。
+NPCs gain XP	NPC 获得经验
+NPCs also receive XP. 0 (default): they don't.	NPC 也会获得经验。0（默认）：不会。
+Hide 'too far for XP' messages	隐藏距离过远提示
+Turns off the messages about being too far away to gain XP. 0 (default): shown.	关闭“距离太远无法获得经验”的提示。0（默认）：显示。
+Must be in same area for XP	同区域才得经验
+Players must be in the same area as the defeated creature to gain XP; discourages power-levelling. 0 (default): off.	玩家须与被击败生物在同一区域才能获得经验，防止带人刷级。0（默认）：关。
+Max distance for XP	得经验最远距离
+Players farther than this distance get no XP; discourages power-levelling. 0 (default): no limit.	距离超过此值的玩家不获得经验，防止带人刷级。0（默认）：不限。
+Max level difference for XP	得经验最大等级差
+Players whose level differs from the killer's by more than this get no XP; discourages power-levelling. 0 (default): no limit.	与击杀者等级相差超过此值的玩家不获得经验，防止带人刷级。0（默认）：不限。
+XP to NPC-only factions	无玩家阵营给经验
+NPCs get XP when no players are in their faction; may lag with many NPCs in one faction. 0 (default): off.	阵营中没有玩家时，NPC 也获得经验；同阵营 NPC 很多时可能卡顿。0（默认）：关。
+Truename CR multiplier (x100)	真名挑战等级倍率（×100）
+CR multiplier in the Evolving Mind utterance DC, (CR x multiplier) + 15; divided by 100, e.g. 150 = 1.5. 0 (default): 2, as on the tabletop.	心智演化之语 DC＝（挑战等级 × 倍率）＋15 中的倍率，数值除以 100，如 150 即 1.5。0（默认）：2，同桌面规则。
+Truenamer level bonus divisor	真名师等级加值除数
+Gives a DC bonus equal to truenamer level divided by this value (2 = half level). 0 (default): no bonus, as on the tabletop.	给予等于真名师等级除以此值的 DC 加值（2＝一半等级）。0（默认）：无加值，同桌面规则。
+Truename DC constant	真名 DC 常数
+Constant in the truename DC, (CR x multiplier) + constant. 0 (default): 15, as on the tabletop.	真名 DC＝（挑战等级 × 倍率）＋常数 中的常数。0（默认）：15，同桌面规则。
+Turn off Law of Sequence	关闭顺序法则
+Set to 1 to turn off the Law of Sequence. 0 (default): on, as on the tabletop.	设为 1 关闭顺序法则。0（默认）：开启，同桌面规则。
+Turn off Law of Resistance	关闭抗拒法则
+Set to 1 to turn off the Law of Resistance. 0 (default): on, as on the tabletop.	设为 1 关闭抗拒法则。0（默认）：开启，同桌面规则。
+Perfected Map DC constant	完美地图 DC 常数
+Constant in the Perfected Map DC, constant + (2 x utterance level). 0 (default): 25, as on the tabletop.	完美地图 DC＝常数＋（2 × 真言等级）中的常数。0（默认）：25，同桌面规则。
+Perfected Map DC multiplier	完美地图 DC 倍数
+Multiplier in the Perfected Map DC, 25 + (multiplier x utterance level). 0 (default): 2, as on the tabletop.	完美地图 DC＝25＋（倍数 × 真言等级）中的倍数。0（默认）：2，同桌面规则。
+Seconds to contact a vestige	接触契灵秒数
+How many seconds contacting a vestige takes; values under 6 are ignored. 0 (default): standard time.	接触契灵所需秒数，小于 6 的值无效。0（默认）：标准时间。
+Seconds to bind a vestige	缔结契灵秒数
+How many seconds binding a vestige takes; values under 12 are ignored. 0 (default): standard time.	缔结契灵所需秒数，小于 12 的值无效。0（默认）：标准时间。
+Debug messages	调试信息
+Turns on PRC debug output. 0 (default): off.	开启 PRC 调试输出。0（默认）：关。
+Remove friendly spells in duration panel	时效面板可移除友方法术
+Players can remove spells cast on them by friendly players through the duration panel, not just their own. 0 (default): only their own.	玩家可在持续时间面板移除友方玩家施加在自己身上的法术，而不只自己的。0（默认）：只能移除自己的。
+See hostile spell durations	显示敌方法术时长
+Players can see the duration of hostile spells on them. 0 (default): not shown.	玩家可看到身上敌对法术的持续时间。0（默认）：不显示。
+Classes and races	职业与种族
+Shifter	变形者
+Psionics (old version)	灵能（旧版）
+Truenaming	真名
+Binding	契灵
+Combat animations	战斗动作外观
+General rules	一般规则
+Dying and death	濒死与死亡
+Summons and companions	召唤与伙伴
+Appearance and items	外观与物品
+Item creation (old version)	物品制作（旧版）
+Effect durations window	效果时间窗口
+Debugging	除错
+Forced racial Hit Dice	强制种族生命骰
+Monster Manual, Monsters as Races: a race with racial Hit Dice (drider, wemic and the like) has all of them from the start. On: such a character takes every racial Hit Die in its racial class before any other class, and on entering the game gets the experience to go up through them at once, choosing feats and skills. Off: as the race's own rules (a monster class a level at a time, or none). A new game takes it; a module may decide.	《怪物图鉴》“以怪物为种族”：有种族生命骰的种族（蛛化精灵、狮人等）一开始就拥有全部种族生命骰。开：这类角色必须先在种族职业拿满全部种族生命骰，才能拿其他职业；进入游戏时直接给足经验，可立刻在升级窗口逐级升上去，自选专长与技能。关：照该种族原本的做法（怪物职业逐级，或没有）。新游戏生效；模组可自行决定。
+Legacy script switches	旧版脚本开关
+The module switches of the old (PRC8) scripts that still play a part in this game, each with what it does.	旧版（PRC8）脚本在本游戏仍起作用的模组开关，逐项附说明。
+These are the old scripts' own switches. A value changed here is written to the module each time one loads (a new game, the next module, a saved game), unless the module sets that switch itself; it stands over the tabletop rules' own value for it. In multiplayer the host's settings decide. Switches the native systems have taken over are not listed.	这些是旧版脚本自己的开关。这里改的值，每次载入模组（新游戏、战役下一章、读档）都会写进模组，除非模组自己设了那个开关；它优先于桌面规则为该开关定的值。多人游戏以主机设置为准。已被原生系统取代的开关不列出。
+Restore all defaults	全部恢复默认

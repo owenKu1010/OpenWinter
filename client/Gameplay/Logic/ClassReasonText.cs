@@ -35,6 +35,8 @@ public static class ClassReasonText
         R(@"^The levels of your race's class must be finished first\.$", "The levels of your race's class must be finished first."),
         R(@"^A race's class is begun at first level\.$", "A race's class is begun at first level."),
         R(@"^Your race begins in its own class\.$", "Your race begins in its own class."),
+        R(@"^Your race's Hit Dice come first: (\d+) more level\(s\) of (.+)\.$", "Your race's Hit Dice come first: {0} more level(s) of {1}."),
+        R(@"^Racial Hit Dice are forced: the race's Hit Dice are taken whole, not as a monster class\.$", "Racial Hit Dice are forced: the race's Hit Dice are taken whole, not as a monster class."),
         R(@"^(.+) levels past (\d+) are epic: they need character level 21\.$", "{0} levels past {1} are epic: they need character level 21."),
         R(@"^Your alignment does not allow (.+) levels\.$", "Your alignment does not allow {0} levels."),
         R(@"^Requires the feat (.+)\.$", "Requires the feat {0}."),

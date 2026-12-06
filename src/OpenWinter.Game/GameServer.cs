@@ -1028,6 +1028,7 @@ public sealed partial class GameServer : IWorldOutput
         Rules.ForkAging.Settle(World, creature);
         Combat.SoulknifeRules.Migrate(World, creature);
         Progression.ForkClassExtend.Settle(World, creature);   // features past the class tables (fork_classextend)
+        Rules.ForkRacialHitDice.Grant(World, creature);       // forced racial Hit Dice: the experience for them, once
         World.RunEvent(World.Module, "Mod_OnClientEntr", new Scripting.EventContext().Set("Entering", creature.Id));
         Progression.ForkLanguages.Offer(World, creature, entering: true);
         Combat.ForkFavoredEnemy.Offer(World, creature);
