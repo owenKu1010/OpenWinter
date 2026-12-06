@@ -594,4 +594,28 @@ public static class ForkVariantEffects
         var t = w.Resources.TwoDA(ForkVariants.VariantTable);
         return TakenRows(w, c).SelectMany(r => Numbers(t.Get(r, "CompanionList"))).Distinct().ToList();
     }
+
+    /// <summary>Whether a variant the creature took of this class names its companions (CompanionList or CompanionRow).</summary>
+    public static bool NamesCompanions(World w, Creature c, int cls)
+    {
+        var t = w.Resources.TwoDA(ForkVariants.VariantTable);
+        return TakenRows(w, c, cls).Any(r => Numbers(t.Get(r, "CompanionList")).Count > 0 || t.GetInt(r, "CompanionRow", -1) >= 0);
+    }
+
+    /// <summary>
+    /// The animal companion rows some variant's CompanionList or CompanionRow names (a druid's elementals): they come only with
+    /// that variant, so a master who didn't take one may not have them. Empty with the system off.
+    /// </summary>
+    public static HashSet<int> VariantOnlyCompanions(World w)
+    {
+        var rows = new HashSet<int>();
+        if (!ForkVariants.Active(w)) return rows;
+        var t = w.Resources.TwoDA(ForkVariants.VariantTable);
+        for (int r = 0; r < t.RowCount; r++)
+        {
+            rows.UnionWith(Numbers(t.Get(r, "CompanionList")));
+            if (t.GetInt(r, "CompanionRow", -1) is >= 0 and var row) rows.Add(row);
+        }
+        return rows;
+    }
 }

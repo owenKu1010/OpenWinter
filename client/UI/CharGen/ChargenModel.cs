@@ -269,6 +269,15 @@ public sealed class LevelPlanView
     public int Class = -1, NewLevel, NewClassLevel, HitDie;
     public bool AbilityIncrease, PickDomains, PickSchool, PickFamiliar, PickCompanion;
     public int CompanionLevel;
+    /// <summary>
+    /// Which companions the level may pick (fork_variant): the one a taken variant fixes (-1 none), else the few its list allows
+    /// (empty: no limit), else all but those that come only with a variant.
+    /// </summary>
+    public int CompanionRow = -1;
+    public List<int> CompanionList = new(), CompanionHidden = new();
+    /// <summary>Whether this companion row may be picked at this level, by those limits.</summary>
+    public bool CompanionOffered(int row) =>
+        CompanionRow >= 0 ? row == CompanionRow : CompanionList.Count > 0 ? CompanionList.Contains(row) : !CompanionHidden.Contains(row);
     /// <summary>How many schools the chosen specialist must give up.</summary>
     public int BarredSchools;
     /// <summary>A new character's languages: how many to choose, its own ones, and the choice.</summary>
@@ -404,6 +413,10 @@ public sealed class LevelPlanView
             PickCompanion = p.GetProperty("pickCompanion").GetBoolean(),
         };
         if (p.TryGetProperty("companionLevel", out var companionLevel)) v.CompanionLevel = companionLevel.GetInt32();
+        if (p.TryGetProperty("companionRow", out var companionRow) && companionRow.TryGetInt32(out int fixedRow)) v.CompanionRow = fixedRow;
+        foreach (var (list, name) in new[] { (v.CompanionList, "companionList"), (v.CompanionHidden, "companionHidden") })
+            if (p.TryGetProperty(name, out var rows) && rows.ValueKind == JsonValueKind.Array)
+                foreach (var r in rows.EnumerateArray()) if (r.TryGetInt32(out int k)) list.Add(k);
         if (p.TryGetProperty("languages", out var tongues) && tongues.ValueKind == JsonValueKind.Object)
         {
             v.LanguageSlots = tongues.GetProperty("slots").GetInt32();

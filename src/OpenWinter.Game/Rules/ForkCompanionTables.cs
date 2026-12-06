@@ -38,9 +38,13 @@ public static class ForkCompanionTables
     public static bool Allowed(World w, int row, int level) => Valid(w, row) && (LevelAdj(w, row) is var adj && (adj == 0 || level - adj >= 1));
 
     /// <summary>The first row anyone with a companion may have.</summary>
-    public static int Default(World w)
+    public static int Default(World w) => Default(w, _ => true);
+
+    /// <summary>The first row anyone with a companion may have among those <paramref name="offered"/> allows (F8-74: not a variant's own).</summary>
+    public static int Default(World w, Func<int, bool> offered)
     {
         var t = w.Resources.TwoDA(For(w));
+        for (int r = 0; r < t.RowCount; r++) if (Valid(w, r) && LevelAdj(w, r) == 0 && offered(r)) return r;
         for (int r = 0; r < t.RowCount; r++) if (Valid(w, r) && LevelAdj(w, r) == 0) return r;
         return 0;
     }
