@@ -33,10 +33,12 @@ public static class ForkWeaponRange
 
     /// <summary>
     /// This weapon's range increment in metres for this shooter: a thrown mind blade's own (30 feet, though it is carried as
-    /// a throwing axe), else its base item's. 0 when it has none (or the rules are classic).
+    /// a throwing axe), else the fork_weapons.2da row's (request 480), else its base item's. 0 when it has none (or the rules are classic).
     /// </summary>
     public static float Increment(World w, Creature shooter, Item weapon) =>
-        SoulknifeRules.RangeFeet(w, shooter, weapon) is > 0 and var feet ? (ForkClassRules.Pnp(w) ? feet * MetresPerFoot : 0) : Increment(w, weapon.BaseItem);
+        SoulknifeRules.RangeFeet(w, shooter, weapon) is > 0 and var feet ? (ForkClassRules.Pnp(w) ? feet * MetresPerFoot : 0)
+        : ForkClassRules.Pnp(w) && ForkWeaponKind.RangeFeet(w, weapon) is > 0 and var kindFeet ? kindFeet * MetresPerFoot   // request 480: a supplement weapon's own increment
+        : Increment(w, weapon.BaseItem);
 
     /// <summary>A base item's range increment in metres; 0 when it has none (or the rules are classic).</summary>
     public static float Increment(World w, int baseItem) => Math.Max(0, PnpValue(w, baseItem, "Feet")) * MetresPerFoot;

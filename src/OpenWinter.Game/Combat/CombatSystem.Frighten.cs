@@ -10,10 +10,20 @@ public sealed partial class CombatSystem
     {
         float seconds = Math.Max(1, rounds) * RoundSeconds;
         if (panic) { ApplyEffect(MakeEffect("FRIGHTENED", source), victim, seconds); return; }
+        ApplyShaken(source, victim, seconds);
+    }
+
+    /// <summary>
+    /// Shaken (PHB 3.5): -2 on attack rolls, saving throws and skill checks, and on ability checks. It is a condition of the engine's
+    /// (<see cref="ForkConditions.Shaken"/>): every piece is marked, so the creature counts as shaken for every ability check the engine
+    /// throws, and OW_HasCondition and OW_EndCondition find and end it whole.
+    /// </summary>
+    void ApplyShaken(Creature source, Creature victim, float seconds)
+    {
         var shaken = MakeEffect("ATTACK_DECREASE", source, 2, CombatK.AttackBonusMisc);
         shaken.Tag = ForkClassRules.ShakenTag;
-        ApplyEffect(shaken, victim, seconds);
-        ApplyEffect(MakeEffect("SAVING_THROW_DECREASE", source, NwRules.SaveAll, 2, NwRules.SaveTypeAll), victim, seconds);
-        ApplyEffect(MakeEffect("SKILL_DECREASE", source, NwRules.SkillAll, 2), victim, seconds);
+        ApplyEffect(ForkConditions.MarkEffect(shaken, ForkConditions.Shaken, 0, 0), victim, seconds);
+        ApplyEffect(ForkConditions.MarkEffect(MakeEffect("SAVING_THROW_DECREASE", source, NwRules.SaveAll, 2, NwRules.SaveTypeAll), ForkConditions.Shaken, 0, 0), victim, seconds);
+        ApplyEffect(ForkConditions.MarkEffect(MakeEffect("SKILL_DECREASE", source, NwRules.SkillAll, 2), ForkConditions.Shaken, 0, 0), victim, seconds);
     }
 }

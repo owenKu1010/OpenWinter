@@ -719,6 +719,8 @@ public class KensaiTests
         combat.AttackResolved += o => penalty = o.Context.Penalty;
         Assert.NotEqual(CombatSystem.ThrowNoWeapon, combat.ThrowMelee(pc, foe));
         Assert.Equal(0, penalty);
+        Assert.True(OpenWinter.Game.Inventory.ForkItemLock.InFlight(sword));          // on its way back (request 143)
+        combat.ComeBack(pc, sword);
         Assert.Equal(sword, pc.Equipment.GetValueOrDefault(EquipSlot.RightHand));      // came back
 
         sword.Locals.Strings["ZH_KS_OWNER"] = "someone else";

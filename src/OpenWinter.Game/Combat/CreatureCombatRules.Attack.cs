@@ -230,7 +230,7 @@ public sealed partial class CreatureCombatRules
         if (HasEffect(a.Attacker, CombatK.EffectBlindness)) m += RI("NOSIGHT_TARGET_PENALTY", -4);
         if (a.Flanked) m += RI("FLANK_ATTACK_BONUS", 2);
         m += Math.Max(a.Insight, ForkAttune.Bonus(_w, a)) + ForkBonuses.ToAttack(_w, a.Attacker, a) + ForkClassRules.ConsecratedPenalty(_w, a.Attacker) + DervishRules.DanceBonus(_w, a, ForkWeaponEnds.Of(a, Stats(a.Weapon))) + ForkRaceWords.AttackBonus(_w, this, a)
-            + KensaiRules.WarlordBonus(_w, a.Attacker) + ForkWeaponRange.AttackModifier(_w, a) + ForkShooting.IntoMeleePenalty(_w, a)
+            + KensaiRules.WarlordBonus(_w, a.Attacker) + ForkWeaponRange.AttackModifier(_w, a) + ForkShooting.IntoMeleePenalty(_w, a) + ForkWeapons.LethalAsNonlethalPenalty(_w, a)
             + Prc35Rules.BloodBow(a) + AntiPaladinRules.Slaughter(a) + SavantForm.Mastery(a) + AlagharRules.StrikeAttack(a) + ManAtArmsRules.Prowess(a);
         if (a.Target is Creature t)
         {

@@ -14,6 +14,7 @@ public sealed partial class CreatureCombatRules
         3 => CombatK.DamageSlashing,
         4 => CombatK.DamagePiercing | CombatK.DamageSlashing,
         5 => CombatK.DamageBludgeoning | CombatK.DamagePiercing,
+        OpenWinter.Game.Rules.ForkWeaponStats.BludgeoningSlashing => CombatK.DamageBludgeoning | CombatK.DamageSlashing,
         _ => CombatK.DamageBludgeoning,
     };
 

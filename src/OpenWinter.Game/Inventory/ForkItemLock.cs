@@ -12,7 +12,19 @@ public static class ForkItemLock
 {
     public const string Local = "OW_LOCKED";
 
-    public static bool Locked(Item item) => item.Locals.Ints.GetValueOrDefault(Local) != 0;
+    public static bool Locked(Item item) => item.Locals.Ints.GetValueOrDefault(Local) != 0 || InFlight(item);
+
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Item, object> Flying = new();
+
+    /// <summary>A returning weapon thrown and on its way back (request 143): kept in the pack and locked until it returns. Not saved: a game saved meanwhile finds it in the pack.</summary>
+    public static bool InFlight(Item item) => Flying.TryGetValue(item, out _);
+
+    /// <summary>Sets or ends the flight of a returning weapon.</summary>
+    public static void SetInFlight(Item item, bool flying)
+    {
+        if (flying) Flying.AddOrUpdate(item, Flying);
+        else Flying.Remove(item);
+    }
 
     /// <summary>Locks (taking the item off its wearer first) or unlocks it.</summary>
     public static void Set(World w, Item item, bool locked)

@@ -3,6 +3,7 @@ using OpenWinter.Aurora.Formats;
 using OpenWinter.Aurora.Resources;
 using OpenWinter.Game;
 using OpenWinter.Game.Combat;
+using OpenWinter.Game.Inventory;
 using OpenWinter.Game.Objects;
 using OpenWinter.Game.Persistence;
 using OpenWinter.Game.Rules;
@@ -1036,10 +1037,19 @@ public class ForkCombatApiTests
         Assert.Equal(CombatSystem.ThrowNoWeapon, s.Combat.ThrowMelee(s.Pc, foe));
 
         var back = s.Give(s.Pc, EquipSlot.RightHand, s.Make(Longsword));
+        foreach (int col in new[] { "ReqFeat0", "ReqFeat1", "ReqFeat2", "ReqFeat3", "ReqFeat4" }.Select(c => s.W.Resources.TwoDA("baseitems").GetInt(Longsword, c, -1)).Where(f => f >= 0))
+            s.Pc.Feats.Add(col);                                                              // trained, so it can be taken in hand again
         back.Locals.Ints[CombatSystem.ReturningLocal] = 1;
         back.Locals.Ints[CombatSystem.ThrowingLocal] = 1;
         s.Roll(20, 20, 20);
         Assert.Equal(CombatSystem.ThrowHit, s.Combat.ThrowMelee(s.Pc, foe));
+        // DMG p.226: it comes back just before the thrower's next turn, and can't be used again until then (request 143)
+        Assert.NotEqual(back, s.Pc.Equipment.GetValueOrDefault(EquipSlot.RightHand));
+        Assert.True(ForkItemLock.InFlight(back));
+        Assert.False(s.W.Inventory.Equip(s.Pc, back, EquipSlot.Index(EquipSlot.RightHand)));
+        Assert.Equal(CombatSystem.ThrowNoWeapon, s.Combat.ThrowMelee(s.Pc, foe));           // nothing in hand to throw again
+        for (int i = 0; i < 65; i++) s.F.Server.Tick(.1f);
+        Assert.False(ForkItemLock.InFlight(back));
         Assert.Equal(back, s.Pc.Equipment.GetValueOrDefault(EquipSlot.RightHand));         // came back
 
         s.Classic();
@@ -1908,10 +1918,10 @@ public class ForkCombatApiTests
         var foe = s.Foe(1.2f, 0);
         var sword = s.Give(foe, EquipSlot.RightHand, s.Make(Longsword));
         int hp = s.Pc.CurrentHitPoints;
-        AttackOutcome Hit(Item? w) { s.Roll(Enumerable.Repeat(15, 20).ToArray()); return s.Combat.Resolve(s.Combat.Rules.Context(foe, s.Pc, w, false, s.Combat.Dice)); }
+        AttackOutcome Hit(Item? w, int die = 15) { s.Roll(Enumerable.Repeat(die, 20).ToArray()); return s.Combat.Resolve(s.Combat.Rules.Context(foe, s.Pc, w, false, s.Combat.Dice)); }
 
         sword.Locals.Ints[CombatSystem.NonlethalWeaponLocal] = 1;
-        Assert.True(Hit(sword).Hit);
+        Assert.True(Hit(sword, 20).Hit);                                                      // a lethal weapon made nonlethal takes -4 to hit (request 142): only a 20 is sure
         Assert.Equal(hp, s.Pc.CurrentHitPoints);                                              // no lethal damage
         int soft = Nonlethal.Of(s.Pc);
         Assert.True(soft > 0);

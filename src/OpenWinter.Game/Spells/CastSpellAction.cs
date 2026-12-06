@@ -491,6 +491,8 @@ public sealed partial class CastSpellAction : GameAction
             if (Fake || Instant || IsItem || owner is not Creature) return false;
             LongLeft = Rules.ForkCastTimes.Begin(world, owner, Spell, FeatId, _conjureSeconds + _castSeconds);
             if (LongLeft <= 0) return false;
+            // A grappled caster can't begin it at all (request 144): StartCast refuses it, unspent.
+            if (owner is Creature grappled && Rules.ForkPreCast.TooSlowToBegin(world, grappled, Spell, _slot?.Kind is SlotKind.Ability or SlotKind.Power)) { LongLeft = 0; return false; }
             // The spell is committed from here: breaking off loses it.
             if (StaticRefuses(world, owner)) { LongLeft = 0; return false; }   // StartCast loses it, unspent
             Spend(world, owner);
@@ -805,7 +807,7 @@ public sealed partial class CastSpellAction : GameAction
         // The engine's own pre-cast checks: grappling, costly components, OW_ON_PRECAST (Rules.ForkPreCast; PnP only).
         if (!Fake && !IsItem && owner is Creature pre && _info != null
             && Rules.ForkPreCast.Check(world, pre, Spell, _info.ClassType, _info.SpellLevel, _info.MetaMagic | AutoMeta(world, owner) | Sudden(world, owner), Target, _slot?.Kind is SlotKind.Ability or SlotKind.Power) is { } preWhy)
-            return Lose(world, owner, preWhy, spend: preWhy is not ("components" or "focus" or "pouch" or "matitems" or "celestial" or "alignment" or "abstinence" or "verbal" or "somatic" or "material"));
+            return Lose(world, owner, preWhy, spend: preWhy is not ("grappledslow" or "components" or "focus" or "pouch" or "matitems" or "celestial" or "alignment" or "abstinence" or "verbal" or "somatic" or "material"));
         if (!Fake && !IsItem && owner is Creature payer && _info != null && Rules.ForkPreCast.On(world))
         {
             Rules.ForkPreCast.Pay(world, payer, Spell, _info.ClassType, Target, _slot?.Kind is SlotKind.Ability or SlotKind.Power);
@@ -1009,6 +1011,7 @@ public sealed partial class CastSpellAction : GameAction
                 "failure" or "deaf" => "Spell failed!",
                 "countered" => "Your spell was countered.",
                 "grappled" => "You cannot cast this spell while grappling.",
+                "grappledslow" => "你被擒抱住，无法施展施法时间超过一个标准动作的法术。",
                 "components" => "You lack the costly components (gold or experience) this spell needs.",
                 "focus" => "你身上没有这个法术需要的法器。",
                 "matitems" => "你背包里没有这个法术需要的材料物品（可以到奇珍集市买，或在集市改材料规则）。",
