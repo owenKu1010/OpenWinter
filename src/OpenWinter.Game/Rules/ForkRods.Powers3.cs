@@ -18,7 +18,7 @@ namespace OpenWinter.Game.Rules;
 /// OW_ROD_FIXED; it can't be picked up). The requests "rod-release" {item} (within 3 m: it falls to the ground and can be taken) and
 /// "rod-push" {item} (a DC 30 Strength check moves it 10 feet the pusher's way) and the notify "rod-fixed" {item, fixed, x, y, z} to
 /// those who see it. Not done: the 8,000 pounds it holds (what stands on it is the client's to draw and the engine doesn't know).</item>
-/// <item>Security: once a day, used, it opens a paradise of its own (a new rural area, not a demiplane: it doesn't grow, no one else can
+/// <item>Security: once a week (seven days; item int OW_ROD_WEEK), used, it opens a paradise of its own (a new rural area, not a demiplane: it doesn't grow, no one else can
 /// come in, it is gone when it is left) and takes the holder and her party in the area within 30 feet, at most 199 others. They stay
 /// 200 days divided by how many went (game days), heal twice the natural rate (2 hit points a Hit Die a day) and are reached by nothing
 /// outside; when the time is up, or the holder uses it again inside, everyone is back where they stood. Creature string OW_ROD_SAFE_FROM
@@ -157,7 +157,7 @@ public static partial class ForkRods
     public static bool Secure(World w, Creature c, Item rod)
     {
         if (c.Area is { } inside && inside.Locals.Ints.GetValueOrDefault(SafeRodLocal) == (int)rod.Id) { Leave(w, inside); return true; }
-        if (Spent(w, rod, "secure")) { w.Output?.SendMessage(c, "That power of the rod is spent for now."); return false; }
+        if (rod.Locals.Ints.GetValueOrDefault(WeekLocal) > (int)w.Clock.DayNumber) { w.Output?.SendMessage(c, "That power of the rod is spent for now."); return false; }   // once a week
         if (c.Area is not { } here) return false;
         var going = new List<Creature> { c };
         going.AddRange(here.Objects.OfType<Creature>()
@@ -167,7 +167,8 @@ public static partial class ForkRods
         {
             w.Output?.SendMessage(c, "The rod finds no paradise to open."); return false;
         }
-        Spend(w, rod, "secure");
+        rod.Locals.Ints[WeekLocal] = (int)w.Clock.DayNumber + 7;
+        rod.Locals.Touch(WeekLocal);
         int days = Math.Max(1, SafeDays / going.Count);
         paradise.Locals.Ints[SafeRodLocal] = (int)rod.Id;
         paradise.Locals.Ints[SafeUntilLocal] = (int)w.Clock.DayNumber + days;

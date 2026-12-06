@@ -412,7 +412,10 @@ public class ForkRodTests
         Assert.True(ForkRods.Use(w, pc, rod));                                       // used again inside: everyone goes back
         Assert.Equal(home, pc.Area);
         Assert.True(System.Numerics.Vector3.Distance(from, pc.Position) < 0.5f);
-        Assert.False(ForkRods.Use(w, pc, rod));                                      // once a day
+        Assert.False(ForkRods.Use(w, pc, rod));                                      // once a week
+        Assert.Equal((int)w.Clock.DayNumber + 7, rod.Locals.Ints[ForkRods.WeekLocal]);
+        rod.Locals.Ints[ForkRods.WeekLocal] = (int)w.Clock.DayNumber;               // seven days on
+        Assert.True(ForkRods.Use(w, pc, rod));
     }
 
     // ---- request 397, last batch: flame extinguishing (113) and wonder (114) ----
