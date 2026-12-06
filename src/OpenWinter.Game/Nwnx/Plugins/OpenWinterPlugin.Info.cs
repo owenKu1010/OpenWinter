@@ -67,6 +67,7 @@ public static partial class OpenWinterPlugin
         ["LiedThisRound"] = (w, c) => Rules.ForkLies.Lied(w, c) ? 1 : 0,
         ["CannotLie"] = (w, c) => Rules.ForkTruthZones.CannotLie(w, c) ? 1 : 0,   // 接口 260
         ["LightPercent"] = (w, c) => Rules.ForkAreaLight.At(w, c),                // 接口 262
+        ["LightLevel"] = (w, c) => Rules.ForkLightLevel.Of(w, c),                 // 需求 508: 0 dark, 1 dim, 2 bright
         ["LifeHidden"] = (_, c) => Rules.ForkLifeSigns.Hidden(c) ? 1 : 0,         // 接口 264
         ["Desiccation"] = (w, c) => Rules.ForkDesiccation.Of(w, c),
         ["LanguageCount"] = (w, _) => Math.Min(w.Resources.TwoDA("fork_language").RowCount, Progression.ForkLanguages.MaxLanguages),

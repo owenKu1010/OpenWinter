@@ -5518,7 +5518,8 @@ int OW_AreaLight(object oAoE, int nPercent)
 }
 
 // The light at a spot in percent (100 where no zone changes it, and on an old engine). For a creature:
-// OW_CreatureInfo(oCreature, "LightPercent", 100).
+// OW_CreatureInfo(oCreature, "LightPercent", 100). Request 508: how well lit the place a creature stands is, 0 dark, 1 dim,
+// 2 bright: OW_CreatureInfo(oCreature, "LightLevel", 2) (the area integer OW_LIGHT_LEVEL says it for an interior).
 int OW_LightAt(object oArea, vector vPosition)
 {
     if (OW_Supports("LightAt") != OW_YES) return 100;
