@@ -19,6 +19,16 @@ public static partial class OpenWinterPlugin
         n.Push(n.PopObject<Creature>() is { } c ? ForkRebirth.Bind(n.World, c, tag, dice) : ForkRebirth.Refused);
     }
 
+    /// <summary>RevenantBind (push the creature, the dice of days, the level check's DC, the home's tag; pops 1 bound, 2 bound but the book rules are off, 3 not for a player's character or no creature): Rules.ForkRebirth.BindFree (request 533c).</summary>
+    [NwnxFunc("OpenWinter", "RevenantBind")]
+    static void RevenantBind(NwnxCall n)
+    {
+        string home = n.PopString();
+        int dc = n.PopInt();
+        string days = n.PopString();
+        n.Push(n.PopObject<Creature>() is { } c ? ForkRebirth.BindFree(n.World, c, days, dc, home) : ForkRebirth.Refused);
+    }
+
     /// <summary>RebirthHours (push the corpse; pops the hours until it rises, 0 when it isn't waiting): Rules.ForkRebirth.Hours.</summary>
     [NwnxFunc("OpenWinter", "RebirthHours")]
     static void RebirthHours(NwnxCall n) => n.Push(n.PopObject<Creature>() is { } c ? ForkRebirth.Hours(n.World, c) : 0);
