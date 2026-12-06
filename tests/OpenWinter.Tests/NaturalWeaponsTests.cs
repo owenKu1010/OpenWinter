@@ -192,4 +192,41 @@ public class NaturalWeaponsTests
         Assert.Equal(Claw, slam.BaseItem);
         Assert.Contains(slam.Properties, p => p.Type == 16 && p.SubType == Fire && p.CostTableValue == D6);
     }
+
+    [DataFact]
+    public void AClassRowWithAMaxLevelIsOnlyOnInsideItsRange()
+    {
+        var w = Make();
+        var source = new MemorySource("ranges");
+        source.Set(ResKey.Of("fork_natural", ResType.TwoDA), Encoding.ASCII.GetBytes(
+            "2DA V2.0\r\n\r\n Race Name BaseItem Count NumDice Die Secondary Armed Feat Class MinLevel MaxLevel\r\n"
+            + $"0 **** **** {Claw} 1 1 6 0 0 **** {Fighter} 3 8\r\n1 **** **** {Claw} 1 2 6 0 0 **** {Fighter} 9 ****\r\n"));
+        w.Resources.AddFirst(source);
+        var c = Someone(w, 6);
+        c.Classes.Single().Level = 5;
+        Assert.Equal(1, Rules(w).Stats(NaturalWeapons.Single(w, Rules(w), c)!).NumDice);
+        c.Classes.Single().Level = 9;
+        Assert.Equal(2, Rules(w).Stats(NaturalWeapons.Single(w, Rules(w), c)!).NumDice);
+    }
+
+    const string CRLF = "\r\n";
+    [DataFact]
+    public void AnImprovedNaturalAttackMovesTheDiceUpTheLadderForOneKindOrAll()
+    {
+        var w = Make();
+        var source = new MemorySource("improved");
+        source.Set(ResKey.Of("fork_natural", ResType.TwoDA), Encoding.ASCII.GetBytes(
+            "2DA V2.0"+CRLF+CRLF+" Race Name BaseItem Count NumDice Die Secondary Armed Kind"+CRLF
+            + $"0 {Biter} **** {Bite} 1 1 6 0 1 bite"+CRLF));
+        source.Set(ResKey.Of("fork_naturalup", ResType.TwoDA), Encoding.ASCII.GetBytes("2DA V2.0"+CRLF+CRLF+" Feat Kind Steps"+CRLF+"0 5400 bite ****"+CRLF));
+        w.Resources.AddFirst(source);
+        var c = Someone(w, Biter);
+        var table = w.Resources.TwoDA("fork_natural");
+        Assert.Equal(0, NaturalWeapons.StepUp(w, c, table, 0));
+        c.Feats.Add(5400);
+        Assert.Equal(1, NaturalWeapons.StepUp(w, c, table, 0));
+        c.Locals.Ints[NaturalWeapons.StepLocal] = 1;
+        Assert.Equal(2, NaturalWeapons.StepUp(w, c, table, 0));
+    }
+
 }

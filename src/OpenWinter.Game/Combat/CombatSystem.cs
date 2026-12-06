@@ -948,6 +948,15 @@ public sealed partial class CombatSystem : IWorldSystem
         { CombatK.ModePowerAttack, CombatK.ModeImprovedPowerAttack, CombatK.ModeExpertise, CombatK.ModeImprovedExpertise, CombatK.ModeParry,
           CombatK.ModeDefensiveCast };
 
+    /// <summary>Request 574 (PHB p.150–151, total cover): under the tabletop rules a shot or a throw needs a line to the target; a wall or a shut door that blocks it all stops the attack, and the shooter is told.</summary>
+    bool NoSight(Creature c, GameObject target)
+    {
+        if (!ForkClassRules.Pnp(_world) || target.Area != c.Area || target is not Objects.Creature) return false;
+        if (Society.LineOfSight.Between(_world, c, target)) return false;
+        ForkManeuvers.Tell(_world, c, "There is no line of sight to the target.");
+        return true;
+    }
+
     /// <summary>Makes one planned attack of the round, applying a queued special attack to the first main-hand attack.</summary>
     void PerformPlanned(Creature c, GameObject target, PlannedAttack planned, float swing)
     {
@@ -977,6 +986,7 @@ public sealed partial class CombatSystem : IWorldSystem
         if (!DervishRules.StepToStrike(_world, c, target, planned, s.Plan.Skip(s.NextAttack - 1).Count(p => !p.NoStep))) return;   // no room to dance: no attack
         var a = Rules.Context(c, target, weapon, planned.OffHand, Dice);
         a.Penalty = planned.Penalty;
+        if (a.Ranged && NoSight(c, target)) return;   // request 574: nothing to shoot at, as nothing can be seen through the wall
         // A feint (Invisible Blade) lasts for one attack: the context above already took its effect.
         if (target is Creature feinted && ForkClassRules.Feinted(c, feinted)) feinted.Locals.Objects.Remove(ForkClassRules.FeintByLocal);
         if (!planned.OffHand && !planned.Extra && planned.OpportunityTarget == GameObject.InvalidId && s.Plan.Count > 0 && ReferenceEquals(s.Plan[0], planned) && target is Creature victim)

@@ -108,7 +108,7 @@ public sealed partial class CreatureCombatRules : ICombatRules
     };
 
     /// <summary>baseitems.2da data for a weapon; the unarmed strike for null.</summary>
-    public WeaponStats Stats(Item? weapon) => weapon == null ? UnarmedStats : ForkWeaponStats.Of(_w, weapon, Stats(weapon.BaseItem));
+    public WeaponStats Stats(Item? weapon) => weapon == null ? UnarmedStats : ForkShieldBash.Stats(_w, ForkWeaponStats.Of(_w, weapon, Stats(weapon.BaseItem)), weapon);
 
     public WeaponStats Stats(int baseItem)
     {
@@ -361,7 +361,7 @@ public sealed partial class CreatureCombatRules : ICombatRules
         uint theirTarget = _w.System<CombatSystem>().TargetOf(t);
         a.FlatFooted = theirTarget == GameObject.InvalidId || ForkRaceFeats.FlatFooted(_w, t);
         a.TargetDeniedDex = DeniedDex(t, a.AttackerUnseen, a.FlatFooted) || ForkClassRules.Feinted(att, t) || _w.System<CombatSystem>().GrappleDeniesDex(t, att)
-            || ForkRun.LosesDex(_w, t) || ForkClimb.LosesDex(_w, t) || ForkDeniedDex.Denied(_w, t);
+            || ForkRun.LosesDex(_w, t) || ForkClimb.LosesDex(_w, t) || ForkBalance.LosesDex(_w, t) || ForkDeniedDex.Denied(_w, t);
         // Tabletop rules: by where everyone stands (ForkFlanking), melee only; the original: whom the target attacks.
         a.Flanked = ForkClassRules.Pnp(_w) && _w.Pnp(PnpRule.Positioning)
             ? !a.Ranged && FlanksByPosition(att, t) && IsFlanked(a)

@@ -52,6 +52,20 @@ public sealed partial class CombatSystem
         return total + CreatureRules.PurposeSkillBonus(_world, target, skill >= 0 ? skill : NwRules.SkillAll, SenseMotivePurpose);
     }
 
+    readonly Dictionary<(uint, int), double> _feintFeatUsed = new();
+
+    /// <summary>Request 545: why a feint made with the feat in fork_maneuver row <paramref name="row"/> can't be made now, or null: NeedBlade 1 wants a fork_blade weapon in the main hand, PerRound 1 once a round.</summary>
+    public string? FeintRowRefusal(Creature c, int feat, int row)
+    {
+        var t = _world.Resources.TwoDA("fork_maneuver");
+        if (t.GetInt(row, "NeedBlade", 0) == 1 && !ForkClassRules.IsBlade(_world, Creature?.Weapons(c).Main)) return "You need a dagger-type blade in hand for that.";
+        if (t.GetInt(row, "PerRound", 0) == 1 && _feintFeatUsed.TryGetValue((c.Id, feat), out var at) && _world.Time - at < RoundSeconds) return "You have already done that this round.";
+        return null;
+    }
+
+    /// <summary>The feint made with this feat goes off: it counts for the round (request 545).</summary>
+    public void NoteFeintRow(Creature c, int feat) { if (feat > 0) _feintFeatUsed[(c.Id, feat)] = _world.Time; }
+
     /// <summary>What a feint costs <paramref name="c"/> (TurnEconomy).</summary>
     public int FeintCost(Creature c)
     {

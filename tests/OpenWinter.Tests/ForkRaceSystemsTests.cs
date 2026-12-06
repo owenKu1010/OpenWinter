@@ -422,6 +422,9 @@ public class ForkRaceSystemsTests
         Assert.Equal(5, ForkMonsterClass.DamageReduction(w, c, 1));
         Assert.Equal(0, ForkMonsterClass.DamageReduction(w, c, 2));           // a +2 weapon overcomes it
         Assert.Equal("silver|good", ForkMonsterClass.DamageReductionBypass(w, c));
+        Assert.Equal(5, ForkMonsterClass.DamageReduction(w, c, ForkReduction.Blow(w, 5, BlowTraits.None, 0)));   // request 556: the bypass text decides, not the power
+        Assert.Equal(0, ForkMonsterClass.DamageReduction(w, c, ForkReduction.Blow(w, 0, BlowTraits.Silver, 0)));
+        Assert.Equal(0, ForkMonsterClass.DamageReduction(w, c, ForkReduction.Blow(w, 0, BlowTraits.Good, 0)));
         c.Classes.Single().Level = 2;
         Assert.Null(ForkMonsterClass.DamageReductionBypass(w, c));            // "sword" is no trait
         c.Classes.Single().Level = 3;

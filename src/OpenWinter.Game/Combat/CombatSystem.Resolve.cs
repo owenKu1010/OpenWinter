@@ -345,7 +345,7 @@ public sealed partial class CombatSystem
         Report(o);
         AttackResolved?.Invoke(o);
         if (o.Hit && o.Dealt > 0 && tc is { IsDead: false, IsDestroyed: false } && !HitPoints.IsDead(tc))
-            _world.System<ForkOnAttackSystem>().Trigger(att, tc, ForkOnAttackSystem.WhenHit, o.Dealt);   // request 533b: a touch that hit
+            _world.System<ForkOnAttackSystem>().Trigger(att, tc, ForkOnAttackSystem.WhenHit, o.Dealt, o.Critical, HitSlot(att, a));   // request 533b: a touch that hit
         OpenWinter.Game.Rules.ForkConditions.Attacked(_world, att, o.Context.Target);   // an attack ends a fascination (PnP)
         ForkNextAttack.Spend(_world, att, t);   // bonuses for one attack only (smite, Power Strike), hit or miss
         SpendSmiteOnce(att);
@@ -891,5 +891,19 @@ public sealed partial class CombatSystem
         int Base(int slot) => c.Equipment.GetValueOrDefault(slot) is { } item ? item.BaseItem : -1;
         return WeaponStances.For(_world.Resources.TwoDA("baseitems"), c.WieldSize, Base(EquipSlot.RightHand), Base(EquipSlot.LeftHand),
             monkeyGrip: TwoHandedWeapons.UsesMonkeyGrip(_world, c), oneHandShooter: row => ForkWeaponRange.OneHanded(_world, row));
+    }
+
+    /// <summary>Request 557-1: which weapon struck, as <see cref="ForkOnAttackSystem.SlotLocal"/> says: 1 main hand, 2 off hand, 3 and up its natural weapons in order.</summary>
+    int HitSlot(Creature c, AttackContext a)
+    {
+        if (a.OffHand) return 2;
+        if (!a.CreatureWeapon || a.Weapon == null) return 1;
+        int n = 0;
+        foreach (var item in c.Equipment.OrderBy(p => p.Key).Select(p => p.Value))
+        {
+            if (item == a.Weapon) return 3 + n;
+            if (Creature?.Stats(item).Creature == true) n++;
+        }
+        return 3;
     }
 }

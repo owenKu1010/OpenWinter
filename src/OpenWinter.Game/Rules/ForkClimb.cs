@@ -69,7 +69,7 @@ public static class ForkClimb
     }
 
     /// <summary>Climbing costs the Dexterity bonus to AC, and the shield's (both hands are on the wall).</summary>
-    public static bool LosesDex(World w, Creature c) => Climbing(w, c);
+    public static bool LosesDex(World w, Creature c) => Climbing(w, c) && ForkBalance.Steady(c) <= 0;
 
     /// <summary>This round's check, rolled the first time it is asked: whether the climber moves.</summary>
     static bool ThisRound(World w, Creature c)
@@ -86,7 +86,7 @@ public static class ForkClimb
     {
         int dc = Dc(w, c);
         if (dc == NoHolds) { Fall(w, c); return false; }
-        int outcome = Outcome(roll + Bonus(w, c) - (Fast(c) ? FastPenalty : 0), dc);
+        int outcome = Outcome(roll + Bonus(w, c) - (Fast(c) && !ForkBalance.Quick(c) ? FastPenalty : 0), dc);
         c.Locals.Ints[PassLocal] = outcome == 0 ? 1 : 0;
         if (outcome == 1) w.Output?.SendMessage(c, "You can't find a hold and make no headway.");
         if (outcome == 2) Fall(w, c);
@@ -98,7 +98,7 @@ public static class ForkClimb
     {
         if (_falling || !Climbing(w, c)) return;     // a fall's own damage is not a new reason to fall
         int dc = Dc(w, c);
-        if (dc == NoHolds || Dice() + Bonus(w, c) < dc) Fall(w, c);
+        if (dc == NoHolds || Dice() + Bonus(w, c) + ForkBalance.Steady(c) < dc) Fall(w, c);
     }
 
     /// <summary>Falls off the rock face to the nearest ground: 1d6 for each 10 feet, at least 1d6 (the die is gravity's, <see cref="ForkGravity.FallDie"/>).</summary>

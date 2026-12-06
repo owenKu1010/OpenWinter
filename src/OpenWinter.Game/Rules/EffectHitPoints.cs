@@ -266,7 +266,7 @@ public static class HitPoints
         // So does it a fascinated one (PnP; ForkConditions).
         if (total > 0) ForkConditions.TookDamage(world, target, world.Get(damager));
         // Hurt on a rock face: a Climb check or a fall (tabletop rules).
-        if (!noDamage && total > 0 && target is Creature climber) ForkClimb.TookDamage(world, climber);
+        if (!noDamage && total > 0 && target is Creature climber) { ForkClimb.TookDamage(world, climber); ForkBalance.TookDamage(world, climber); }
 
         reported ??= dealt;
         CreatureRules.RecordDamage(target, world.Get(damager), reported);

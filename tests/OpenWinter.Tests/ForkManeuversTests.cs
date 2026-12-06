@@ -1243,6 +1243,23 @@ public class ForkManeuversTests
     static ScriptedDice Then(params int[] first) => new(1, first.Concat(Enumerable.Repeat(1, 60)).ToArray());
 
     [DataFact]
+    public void ASpikedShieldBashesOneDieUpAndPiercesWithTheCriticalStillTwice()
+    {
+        using var s = Feats();
+        var shield = s.Give(s.Pc, EquipSlot.LeftHand, s.Make(LargeShield));
+        var rules = (CreatureCombatRules)s.Combat.Rules;
+        var plain = rules.Stats(shield);
+        Assert.Equal(2, plain.Type);
+        shield.Template.SetInt(OpenWinter.Game.Rules.ForkGear.SpikesField, 1);
+        var spiked = rules.Stats(shield);
+        Assert.Equal(plain.Die == 3 ? 4 : plain.Die == 4 ? 6 : plain.Die, spiked.Die);
+        Assert.Equal(1, spiked.Type);
+        Assert.Equal(plain.CritMult, spiked.CritMult);
+        s.Classic();
+        Assert.Equal(plain.Die, rules.Stats(shield).Die);                                  // tabletop rules only
+    }
+
+    [DataFact]
     public void ShieldWardAddsTheShieldToTouchAcAndToResistingTheManeuvers()
     {
         using var s = Feats();
