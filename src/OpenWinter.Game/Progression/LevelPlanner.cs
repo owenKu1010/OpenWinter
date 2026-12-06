@@ -553,8 +553,21 @@ public static partial class ProgressionRules
                 int need = !fill
                     ? KnownCount(w, cls, knownLevel, lvl, s) - Math.Min(givenBefore, cc.KnownSpells[lvl].Count)
                     : KnownCount(w, cls, knownLevel, lvl, s) - cc.KnownSpells[lvl].Count;
+                // Request 554: the sect's spell of this level is learnt without a choice and takes one of the known places.
+                if (need > 0 && Spells.ForkElementCaster.SectSpell(w, s, cls, lvl) is >= 0 and var sectSpell && !cc.KnownSpells[lvl].Contains(sectSpell))
+                {
+                    if (!pick.Granted.TryGetValue(lvl, out var gl)) pick.Granted[lvl] = gl = new();
+                    gl.Add(sectSpell);
+                    need--;
+                }
                 if (need <= 0) continue;
-                var options = CreatureRules.ClassSpellsFor(w, s, cls, lvl).Where(sp => !cc.KnownSpells[lvl].Contains(sp) && ForkSchools.MayLearn(w, s, cls, sp)).ToList();
+                var options = CreatureRules.ClassSpellsFor(w, s, cls, lvl).Where(sp => !cc.KnownSpells[lvl].Contains(sp) && !(pick.Granted.GetValueOrDefault(lvl)?.Contains(sp) ?? false) && ForkSchools.MayLearn(w, s, cls, sp)).ToList();
+                // Once the picks left are only the ones the preferred element still asks for, nothing else is offered.
+                if (Spells.ForkElementCaster.Shortfall(w, s, cls, cc.Level, lvl, cc.KnownSpells[lvl]) is > 0 and var lack && lack >= need)
+                {
+                    string pref = Spells.ForkElementCaster.Preferred(s, cls);
+                    options = options.Where(sp => Spells.ForkElementCaster.ElementOf(w, sp) == pref).ToList();
+                }
                 pick.PerLevel[lvl] = Math.Min(need, options.Count);
                 pick.Choices[lvl] = options;
             }
@@ -624,6 +637,9 @@ public static partial class ProgressionRules
             int got = ch.Spells.GetValueOrDefault(lvl)?.Count ?? 0;
             if (got < n) plan.Errors.Add(new("spells", $"Choose {n - got} more level {lvl} spell(s)."));
         }
+        foreach (var (lvl, n) in pick.PerLevel)
+            if (Spells.ForkElementCaster.Shortfall(w, s, cls, cc.Level, lvl, cc.KnownSpells[lvl]) is > 0 and var lack)
+                plan.Errors.Add(new("spells", $"Level {lvl} spells: {lack} more of your preferred element are needed."));
         if (pick.AnyLevel > 0 && anyPicked != pick.AnyLevel)
             plan.Errors.Add(new("spells", anyPicked < pick.AnyLevel ? $"Choose {pick.AnyLevel - anyPicked} more spell(s) for your spellbook." : $"Only {pick.AnyLevel} new spells can be learnt."));
         foreach (var (lvl, list) in pick.Granted) cc.KnownSpells[lvl].AddRange(list);

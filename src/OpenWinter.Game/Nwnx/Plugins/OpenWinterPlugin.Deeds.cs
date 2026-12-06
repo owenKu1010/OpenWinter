@@ -34,4 +34,18 @@ public static partial class OpenWinterPlugin
         int cls = n.PopInt();
         n.Push(n.PopObject<Creature>() is { } c && ForkTemplateClass.ChooseAndSync(n.World, c, cls, kind) ? 1 : 0);
     }
+
+    /// <summary>ElementChoices (push the class row; pops "sect:element,element;..."): Spells.ForkElementCaster.Choices.</summary>
+    [NwnxFunc("OpenWinter", "ElementChoices")]
+    static void ElementChoices(NwnxCall n) => n.Push(Spells.ForkElementCaster.Choices(n.World, n.PopInt()));
+
+    /// <summary>ElementChoose (push the creature, the class row, the sect label, the element; pops 1 chosen, 0 not an element class, -1 bad sect, -2 bad element, -3 already chosen): Spells.ForkElementCaster.Choose.</summary>
+    [NwnxFunc("OpenWinter", "ElementChoose")]
+    static void ElementChoose(NwnxCall n)
+    {
+        string element = n.PopString();
+        string sect = n.PopString();
+        int cls = n.PopInt();
+        n.Push(n.PopObject<Creature>() is { } c ? Spells.ForkElementCaster.Choose(n.World, c, cls, sect, element) : 0);
+    }
 }
