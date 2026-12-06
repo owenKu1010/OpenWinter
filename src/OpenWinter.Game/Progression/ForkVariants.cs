@@ -257,6 +257,9 @@ public static class ForkVariants
         if (replaced.Count == 0) return feats;
         foreach (var s in Slots(w, cls))
             if (s.Kind is "FEAT" or "PROF" && replaced.Contains(s.Slot)) feats.UnionWith(s.Feats);
+        // F8-74: a variant that names the companions it allows (CompanionList / CompanionRow: a druid's elementals) changes which
+        // companion the class has, not whether it has one, so the companion feat that summons it stays
+        if (feats.Contains(Rules.NwRules.FeatAnimalCompanion) && ForkVariantEffects.NamesCompanions(w, c, cls)) feats.Remove(Rules.NwRules.FeatAnimalCompanion);
         return feats;
     }
 

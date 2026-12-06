@@ -737,7 +737,9 @@ public sealed partial class LevelSteps
         if (plan.PickCompanion)
         {
             // request 280: a stronger companion only once the master's level is above what it takes off
-            var companions = Model.Companions.Where(e => LevelAdj(e.Value) is var adj && (adj == 0 || plan.CompanionLevel - adj >= 1))
+            // F8-74: and only those its variants allow (a druid's elementals come with Elemental Companion and nothing else)
+            var companions = Model.Companions.Where(e => plan.CompanionOffered(e.Key))
+                .Where(e => LevelAdj(e.Value) is var adj && (adj == 0 || plan.CompanionLevel - adj >= 1))
                 .ToDictionary(e => e.Key, e => e.Value);
             AssociateRow(box, "Animal companion", Model.CompanionTable, companions, ch.Companion, v => ch.Companion = v, ch.CompanionName, n => ch.CompanionName = n);
         }

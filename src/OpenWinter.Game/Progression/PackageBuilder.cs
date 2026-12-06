@@ -177,7 +177,9 @@ public static class PackageBuilder
                 ch.Familiar = !pnp && FamiliarTables.Valid(w, false, assoc) ? assoc : FamiliarTables.Default(w, pnp);
             }
             if (plan.PickCompanion && ch.Companion < 0 && !c.Feats.Contains(NwRules.FeatAnimalCompanion))
-                ch.Companion = Rules.ForkCompanionTables.Allowed(w, assoc, plan.CompanionLevel) ? assoc : Rules.ForkCompanionTables.Default(w);
+                ch.Companion = plan.CompanionRow >= 0 ? plan.CompanionRow       // F8-74: within what the variants allow
+                    : plan.CompanionOffered(assoc) && Rules.ForkCompanionTables.Allowed(w, assoc, plan.CompanionLevel) ? assoc
+                    : Rules.ForkCompanionTables.Default(w, plan.CompanionOffered);
         }
         return ch;
     }
