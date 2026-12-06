@@ -612,6 +612,32 @@ public static partial class OpenWinterPlugin
     static void SongList(NwnxCall n) =>
         n.Push(n.PopObject() is Creature c ? string.Join(",", Rules.ForkSongs.Songs(n.World, c).Select(s => s.Row)) : "");
 
+    /// <summary>OpenWinter.WildShapeSizeAdjust(creature): what the creature's variants add to the size limit of its wild shape, in size classes (−1: one class smaller).</summary>
+    [NwnxFunc("OpenWinter", "WildShapeSizeAdjust")]
+    static void WildShapeSizeAdjust(NwnxCall n) =>
+        n.Push(n.PopObject() is Creature c ? Progression.ForkVariantEffects.WildShapeSizeAdjust(n.World, c) : 0);
+
+    /// <summary>OpenWinter.SpontaneousCureLimit(creature): the lowest spell level the creature's variant forbids giving up for a cure spell (0: none).</summary>
+    [NwnxFunc("OpenWinter", "SpontaneousCureLimit")]
+    static void SpontaneousCureLimit(NwnxCall n) =>
+        n.Push(n.PopObject() is Creature c ? Progression.ForkVariantEffects.SpontaneousCureLimit(n.World, c) : 0);
+
+    /// <summary>OpenWinter.PowersCheck(creature, percent): a Ravenloft powers check for a dubious act; 1 failed, 0 passed (or not tabletop rules).</summary>
+    [NwnxFunc("OpenWinter", "PowersCheck")]
+    static void PowersCheck(NwnxCall n)
+    {
+        int percent = n.PopInt();
+        n.Push(n.PopObject() is Creature c && Combat.ForkTurning.PowersCheckFor(n.World, c, percent) ? 1 : 0);
+    }
+
+    /// <summary>OpenWinter.PowersChance(creature, percent): the failure chance in percent of a powers check at that percent for the creature (doubled for a good or neutral Ravenloft cleric).</summary>
+    [NwnxFunc("OpenWinter", "PowersChance")]
+    static void PowersChance(NwnxCall n)
+    {
+        int percent = n.PopInt();
+        n.Push(n.PopObject() is Creature c ? Combat.ForkTurning.PowersChance(n.World, c, percent) : 0);
+    }
+
     [NwnxFunc("OpenWinter", "SongHears")]
     static void SongHears(NwnxCall n)
     {
@@ -691,6 +717,18 @@ public static partial class OpenWinterPlugin
         string kind = n.PopString();
         var e = n.PopEffect() ?? new Scripting.Effect();
         n.Push(new NwnxValue(NwnxType.Effect, Rules.ForkConditions.MarkEffect(e, kind, dc, save)));
+        n.Push(1);
+    }
+
+    /// <summary>MarkBonusType (push the effect, the type; pops OW_YES then the marked effect, or OW_NO when the type is not one of the book's).</summary>
+    [NwnxFunc("OpenWinter", "MarkBonusType")]
+    static void MarkBonusType(NwnxCall n)
+    {
+        string type = n.PopString();
+        var e = n.PopEffect() ?? new Scripting.Effect();
+        var marked = Rules.ForkBonusTypes.MarkEffect(e, type);
+        if (marked == null) { n.Push(0); return; }
+        n.Push(new NwnxValue(NwnxType.Effect, marked));
         n.Push(1);
     }
 

@@ -298,6 +298,25 @@ public sealed class ForkTurning : IWorldSystem
         Tell(c, "黑暗力量察觉了你的举动。");
     }
 
+    /// <summary>Request 407, the Ravenloft clerics' other dubious acts: the chance, in percent, that a powers check at <paramref name="percent"/> fails for this creature.
+    /// A good or neutral cleric who may reroll a turning (fork_turnkind Retry) fails it at double the chance (never above 100); evil ones and everyone else at the stated one. 0 under classic rules.</summary>
+    public static int PowersChance(World w, Creature c, int percent)
+    {
+        if (percent <= 0 || !ForkRaceGaps.Tabletop(w)) return 0;
+        return c.GoodEvil > 30 && CanRetry(w, c) ? Math.Min(100, percent * 2) : Math.Min(100, percent);
+    }
+
+    /// <summary>The check itself (OpenWinter.PowersCheck): rolled against <see cref="PowersChance"/>, counted in OW_POWERS_CHECKS, a failure also in OW_POWERS_FAILS. Returns true when it failed.</summary>
+    public static bool PowersCheckFor(World w, Creature c, int percent)
+    {
+        int chance = PowersChance(w, c, percent);
+        if (chance <= 0) return false;
+        c.Locals.Ints[PowersChecksLocal] = c.Locals.Ints.GetValueOrDefault(PowersChecksLocal) + 1;
+        if (w.System<CombatSystem>().Dice.Roll(100) > chance) return false;
+        c.Locals.Ints[PowersFailsLocal] = c.Locals.Ints.GetValueOrDefault(PowersFailsLocal) + 1;
+        return true;
+    }
+
     public const string PowersChecksLocal = "OW_POWERS_CHECKS", PowersFailsLocal = "OW_POWERS_FAILS";
 
     /// <summary>One pass of turning (or rebuking): returns the hit dice it affected.</summary>

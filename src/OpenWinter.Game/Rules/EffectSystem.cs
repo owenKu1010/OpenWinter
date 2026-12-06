@@ -230,6 +230,13 @@ public sealed partial class EffectSystem : IWorldSystem
             if (leaf.Type == NwRules.EffectCurse)
                 leaf.CurseBlockedAbilities = CurseAbilityImmune(leaf, target) ? 0x3f : 0;
             if (IsAffliction(k, leaf.Type) && !Afflict(k, leaf, target, extra, scripts)) continue;
+            // Request 76 (3.5 FAQ): temporary hit points of one effect don't add up when it lands again; the highest number applies in place of the rest.
+            if (!hidden && leaf.Type == NwRules.EffectTemporaryHitpoints && leaf.SpellId >= 0 && Combat.ForkClassRules.Pnp(_world)
+                && target.Effects.FirstOrDefault(o => o != leaf && o.Type == NwRules.EffectTemporaryHitpoints && o.SpellId == leaf.SpellId && !o.Hidden) is { } sameSpell)
+            {
+                if (sameSpell.Ints[0] >= leaf.Ints[0]) continue;
+                Remove(target, sameSpell);
+            }
             target.Effects.Insert(EffectOrder.InsertAt(target.Effects, leaf.Type), leaf);
             _tracked.Add(target);
             added.Add(leaf);
@@ -433,7 +440,7 @@ public sealed partial class EffectSystem : IWorldSystem
         var k = K;
         bool alive = !HitPoints.IsDead(target);
         e = ForkUndeadTraits.Invert(_world, e, target);   // 接口 222: healing hurts, negative energy heals
-        if (e.Type == k.Heal) ApplyHeal(_world.System<Spells.SpellSystem>().AdjustHeal(e, target), target);
+        if (e.Type == k.Heal) ApplyHeal(ForkConstruct.Heal(_world, _world.System<Spells.SpellSystem>().AdjustHeal(e, target), target), target);
         // A negative amount deals 1 point, like the original.
         else if (e.Type == k.Damage) ApplyDamage(_world.System<Spells.SpellSystem>().AdjustDamage(e, target), target);
         else if (e.Type == k.Death) HitPoints.Kill(_world, target, e.Creator, e.Ints[0] != 0);

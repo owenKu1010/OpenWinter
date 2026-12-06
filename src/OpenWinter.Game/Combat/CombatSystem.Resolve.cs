@@ -116,7 +116,7 @@ public sealed partial class CombatSystem
         bool riposte = false;
         if (hit && !a.Ranged && tc != null && TryParry(o, tState, out riposte)) { o.Parried = true; hit = false; o.Feedback.Add("Parried"); }
 
-        a.Fortified = hit && tc != null && OpenWinter.Game.Rules.BaelnornRules.Fortification(_world, tc) is > 0 and var fortified && Dice.Roll(100) <= fortified;
+        a.Fortified = hit && tc != null && OpenWinter.Game.Rules.ForkConstruct.Fortify(_world, tc) is > 0 and var fortified && Dice.Roll(100) <= fortified;
         if (hit && tc != null && OpenWinter.Game.Combat.ForkClassRules.Pnp(_world))
         {
             if (ForkSneak.Ward(_world, tc, "CRIT") is > 0 and var wc) a.WardCrit = Dice.Roll(100) <= wc;
@@ -667,7 +667,7 @@ public sealed partial class CombatSystem
             int imm = CreatureRules.ImmunityForSaveType(saveType);
             if (imm > 0 && CreatureRules.IsImmune(_world, c, imm, versus)) return 2;
         }
-        int bonus = CreatureRules.SavingThrow(_world, target, save, saveType) + HunterOfTheDeadRules.SaveBonus(_world, target, versus);
+        int bonus = CreatureRules.SavingThrow(_world, target, save, saveType, versus) + HunterOfTheDeadRules.SaveBonus(_world, target, versus);   // versus: the source of the save (a trap, a hazard, an enemy)
         int roll = Dice.Roll(20);
         return roll == 20 || (roll != 1 && roll + bonus >= dc) ? 1 : 0;
     }

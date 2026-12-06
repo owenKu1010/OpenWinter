@@ -14,6 +14,17 @@ public partial class Main
         System.IO.Directory.CreateDirectory(dir);
         await Wait(3);
         _menu!.Open("options");
+        if (_args.ContainsKey("options-aidm"))
+        {
+            // --options-aidm: the AI Dungeon Master sub-page, top and scrolled to the planning model and switches.
+            FindOptions(_menu)!.ShowAiDm();
+            await Wait(0.8);
+            await Shot(dir, "aidm_1");
+            static ScrollContainer? Scroll(Node n) => n as ScrollContainer ?? n.GetChildren().Select(Scroll).FirstOrDefault(x => x != null);
+            if (Scroll(FindOptions(_menu)!) is { } sc) { sc.ScrollVertical = 520; await Wait(0.5); await Shot(dir, "aidm_2"); sc.ScrollVertical = 1100; await Wait(0.5); await Shot(dir, "aidm_3"); }
+            GetTree().Quit(0);
+            return;
+        }
         FindOptions(_menu)!.Show(OptionsView.Page.Gameplay);
         await Wait(0.6);
         await Shot(dir, (Settings.Current.Interface.Classic ? "classic" : "modern") + "_gameplay");

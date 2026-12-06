@@ -290,6 +290,42 @@ public partial class Main : Node3D
                 LoadOnLogin = _args.GetValueOrDefault("load"), // Load Game / Continue from the main menu
             });
             GD.Print($"[server] module loaded: {world.Areas.Count} areas in {sw.ElapsedMilliseconds} ms");
+            // The AI Dungeon Master: off unless config/local.json has an enabled "aiDm" object.
+            // The Options page wins when it is switched on; otherwise the file (for hosts who set it up by hand).
+            {
+                var aiDm = world.System<OpenWinter.Game.AiDm.AiDmSystem>();
+                string aiDmLogs = System.IO.Path.Combine(cfg.WriteRoot ?? cfg.UserRoot, "logs");
+                var o = Settings.Current.AiDm;
+                if (!o.Enabled) aiDm.ConfigureFromFile(cfg.SourcePath, aiDmLogs);
+                else
+                    try
+                    {
+                        bool[] levels = [true, o.Npcs, o.Encounters, o.Rewards];
+                        aiDm.Configure(new OpenWinter.Game.AiDm.AiDmSettings
+                        {
+                            Plan = !o.PlanEnabled || o.PlanModel.Trim().Length == 0 ? null : new OpenWinter.Game.AiDm.AiDmSettings
+                            {
+                                Enabled = true,
+                                Provider = o.PlanProvider == 1 ? OpenWinter.Game.AiDm.AiDmProviderKind.OpenAiCompatible : OpenWinter.Game.AiDm.AiDmProviderKind.Anthropic,
+                                Model = o.PlanModel.Trim(), Endpoint = o.PlanEndpoint,
+                                ApiKey = o.PlanApiKey.Length > 0 || o.PlanProvider != o.Provider ? o.PlanApiKey : o.ApiKey,
+                                Levels = levels, MaxOutputTokens = 2000, Effort = "medium",
+                                TimeoutSeconds = o.PlanProvider == 1 ? OpenWinter.Game.AiDm.AiDmSettings.LocalTimeoutSeconds : 60,
+                                MaxCallsPerMinute = Math.Clamp(o.CallsPerMinute, 1, 60),
+                                DailyTokenBudget = Math.Max(0, o.DailyKiloTokens) * 1000L,
+                            },
+                            Enabled = true,
+                            Provider = o.Provider == 1 ? OpenWinter.Game.AiDm.AiDmProviderKind.OpenAiCompatible : OpenWinter.Game.AiDm.AiDmProviderKind.Anthropic,
+                            Model = o.Model, Endpoint = o.Endpoint, ApiKey = o.ApiKey,
+                            Levels = levels,
+                            TimeoutSeconds = o.Provider == 1 ? OpenWinter.Game.AiDm.AiDmSettings.LocalTimeoutSeconds : 30,
+                            MaxCallsPerMinute = Math.Clamp(o.CallsPerMinute, 1, 60),
+                            DailyTokenBudget = Math.Max(0, o.DailyKiloTokens) * 1000L,
+                        }, null, aiDmLogs);
+                        GD.Print($"[aidm] on (options): {(o.Provider == 1 ? "local/other" : "Claude")}, model {o.Model}");
+                    }
+                    catch (Exception e) { GD.PushWarning($"[aidm] not started: {e.Message}"); }   // e.g. no key at all: the game still starts
+            }
             if (int.TryParse(_args.GetValueOrDefault("hour"), out var hour)) world.Clock.Set(hour, 0, 0, 0);
             var (loop, serverEnd) = LoopbackConnection.CreatePair();
             _server.Accept(serverEnd);
@@ -823,6 +859,7 @@ public partial class Main : Node3D
         else if (_args.TryGetValue("capture-visual", out var visualDir)) _ = CaptureVisual(visualDir);
         else if (_args.TryGetValue("capture-shaders", out var shadersDir)) _ = CaptureShaders(shadersDir);
         else if (_args.TryGetValue("capture-classic-sheets", out var sheetsDir)) _ = UI.Classic.Sheets.SheetsCapture.Run(sheetsDir, Shot, Wait, () => GetTree().Quit());
+        else if (_args.TryGetValue("capture-aidm", out var aiDmDir)) _ = CaptureAiDm(aiDmDir);
         else if (_args.TryGetValue("capture-dm", out var dmDir)) _ = _dm.Capture(dmDir, Shot, Wait, () => GetTree().Quit());
         else if (_args.TryGetValue("capture-style-switch", out var switchDir)) _ = UI.Classic.StyleSwitchCapture.Run(switchDir, new UI.Classic.StyleSwitchCapture.PlayerInputHandle(_input), Shot, Wait, () => GetTree().Quit());
         else if (_args.TryGetValue("capture-classic-hud", out var classicHudDir)) _ = UI.Classic.ClassicHudCapture.Run(classicHudDir, Shot, Wait, () => GetTree().Quit());

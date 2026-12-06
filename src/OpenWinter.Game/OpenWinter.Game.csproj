@@ -14,6 +14,7 @@
     <InternalsVisibleTo Include="OpenWinter.Game.Tests" />
   </ItemGroup>
   <ItemGroup>
+    <PackageReference Include="Anthropic" Version="13.17.0" />
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.14" />
     <PackageReference Include="MySqlConnector" Version="2.6.2" />
     <PackageReference Include="Npgsql" Version="10.0.3" />

@@ -12,7 +12,7 @@ namespace OpenWinter.Game
         /// <summary>World fields a save handles itself rather than by reflection.</summary>
         internal static readonly HashSet<string> SnapshotExcludedFields = new(StringComparer.Ordinal)
         {
-            nameof(_objects), nameof(Systems), nameof(_timers), nameof(_actionTimers), nameof(_timerSeq), nameof(_inventory), nameof(Output), nameof(_spawnQueue), nameof(ActGateList),
+            nameof(_objects), nameof(Systems), nameof(_timers), nameof(_actionTimers), nameof(_timerSeq), nameof(_inventory), nameof(Output), nameof(_spawnQueue), nameof(ActGateList), nameof(_events),
         };
 
         internal uint NextObjectId { get => _nextId; set => _nextId = value; }

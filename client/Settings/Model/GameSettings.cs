@@ -32,6 +32,8 @@ public sealed class GameSettings
     public ProfileSettings Profile { get; set; } = new();
     /// <summary>便利性调整（本项目的"mod"）：默认全关，在选项的二级菜单里开关。</summary>
     public ConvenienceSettings Convenience { get; set; } = new();
+    /// <summary>The AI Dungeon Master of games this player hosts (single player): off by default.</summary>
+    public AiDmOptions AiDm { get; set; } = new();
 
     static readonly JsonSerializerOptions Json = new()
     {
@@ -553,6 +555,34 @@ public sealed class GameplaySettings
 }
 
 /// <summary>Remembered between sessions: player name and the servers joined lately.</summary>
+/// <summary>
+/// The host's AI Dungeon Master options (Options → Gameplay → AI Dungeon Master). The key is kept in this
+/// computer's settings file only; it is sent to the chosen provider and nowhere else.
+/// </summary>
+public sealed class AiDmOptions
+{
+    public bool Enabled { get; set; }
+    /// <summary>0 = Claude (Anthropic), 1 = an OpenAI-compatible server (a local model or another cloud).</summary>
+    public int Provider { get; set; }
+    public string Model { get; set; } = "claude-sonnet-5-5";
+    public string Endpoint { get; set; } = "http://localhost:11434/v1";
+    public string ApiKey { get; set; } = "";
+    /// <summary>Permission levels: 1 narration is always on with the DM; 2 NPCs; 3 encounters and environment; 4 quests and rewards.</summary>
+    public bool Npcs { get; set; } = true;
+    public bool Encounters { get; set; }
+    public bool Rewards { get; set; }
+    public int CallsPerMinute { get; set; } = 6;
+    /// <summary>Thousands of tokens a day; 0 = no cap.</summary>
+    public int DailyKiloTokens { get; set; } = 500;
+    /// <summary>The second, larger model for the rare planning calls (summaries, clocks, session zero). Off = the everyday model does those too.</summary>
+    public bool PlanEnabled { get; set; }
+    public int PlanProvider { get; set; }
+    public string PlanModel { get; set; } = "claude-opus-5-5";
+    public string PlanEndpoint { get; set; } = "http://localhost:11434/v1";
+    /// <summary>Empty = the everyday model's key, when both are on the same provider.</summary>
+    public string PlanApiKey { get; set; } = "";
+}
+
 /// <summary>
 /// 便利性调整：本项目自带的一小组「mod」式规则开关。默认全关，进去（选项 → 便利性调整）才生效。
 /// </summary>

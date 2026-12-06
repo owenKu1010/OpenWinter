@@ -242,7 +242,7 @@ public sealed partial class World
         if (o is Area entered && !o.IsDestroyed)
         {
             entered.NoteEntryEvent(field, ctx);
-            if (field == "OnEnter") Rules.ForkPlaces.Entered(this, entered, ctx.Obj("Entering"));
+            if (field == "OnEnter") { Rules.ForkPlaces.Entered(this, entered, ctx.Obj("Entering")); Events.AreaEntered(entered, ctx.Obj("Entering")); }
         }
         if (o is Door or Placeable && !o.IsDestroyed) o.NoteActor(field, ctx);
         if (Scripts == null || o.IsDestroyed) return 0;

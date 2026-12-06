@@ -230,11 +230,11 @@ public sealed class DungeonMasterSystem : IWorldSystem
     // ------------------------------------------------------------------ NWNX DM action events
 
     /// <summary>Runs NWNX_ON_DM_&lt;evt&gt;_BEFORE; true if a subscriber skipped the action.</summary>
-    public bool Before(Creature dm, string evt, Dictionary<string, string> data) =>
-        EventsPlugin.Signal(_world, $"NWNX_ON_DM_{evt}_BEFORE", dm, data).Skipped;
+    public bool Before(GameObject? dm, string evt, Dictionary<string, string> data) =>
+        EventsPlugin.Signal(_world, $"NWNX_ON_DM_{evt}_BEFORE", dm ?? _world.Module, data).Skipped;
 
-    public void After(Creature dm, string evt, Dictionary<string, string> data) =>
-        EventsPlugin.Signal(_world, $"NWNX_ON_DM_{evt}_AFTER", dm, data);
+    public void After(GameObject? dm, string evt, Dictionary<string, string> data) =>
+        EventsPlugin.Signal(_world, $"NWNX_ON_DM_{evt}_AFTER", dm ?? _world.Module, data);
 
     /// <summary>Object ids as NWNX event data writes them (ObjectToString: hex).</summary>
     public static string Hex(uint id) => id.ToString("x", CultureInfo.InvariantCulture);

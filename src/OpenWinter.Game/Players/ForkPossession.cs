@@ -38,6 +38,14 @@ public sealed class ForkPossession : IWorldSystem
     public const string BodyTag = "OW_POSSESSION";
     /// <summary>Creature local int on the host: the DC the possession was cast at, kept for the break-free save (request 461, 5).</summary>
     public const string DcLocal = "OW_POSSESSION_DC";
+    /// <summary>Magic jar (不照书清单·追加五, request 98): an int on the possessor, set before the possession begins: not 0 = it keeps its own Intelligence, Wisdom and Charisma in the host's body, and the host's own soul is held in the jar (<see cref="JarLocal"/> on the host) until it ends.</summary>
+    public const string MindLocal = "OW_POSSESS_MIND";
+    /// <summary>On the host while a possessor with <see cref="MindLocal"/> holds it: its soul is in the jar and the possessor's mind is in its body.</summary>
+    public const string JarLocal = "OW_SOUL_IN_JAR";
+
+    /// <summary>The possessor whose mind a host has now (its Intelligence, Wisdom and Charisma are the possessor's), or null.</summary>
+    public static Creature? JarredMind(World w, Creature host) =>
+        host.Locals.Ints.ContainsKey(JarLocal) && host.Locals.Objects.ContainsKey(PossessorLocal) ? Possessor(w, host) : null;
 
     public const int Done = 1, Classic = 2, BadPair = 3, Barred = 4, Resisted = 5, Immune = 6;
     public const string BeginMessage = "Another soul has taken your body.";
@@ -115,6 +123,7 @@ public sealed class ForkPossession : IWorldSystem
         if (session != null && !_world.System<FamiliarPossession>().PossessCreature(session, host)) return BadPair;
         if (dc > 0) host.Locals.Ints[DcLocal] = dc; else host.Locals.Ints.Remove(DcLocal);
         host.Locals.Objects[PossessorLocal] = possessor.Id;
+        if (possessor.Locals.Ints.GetValueOrDefault(MindLocal) != 0) host.Locals.Ints[JarLocal] = 1; else host.Locals.Ints.Remove(JarLocal);
         possessor.Locals.Objects[HostLocal] = host.Id;
         if (tag.Length > 0) host.Locals.Strings[TagLocal] = tag; else host.Locals.Strings.Remove(TagLocal);
         if (session == null)
@@ -150,6 +159,7 @@ public sealed class ForkPossession : IWorldSystem
         {
             _hosts.Remove(host.Id);
             host.Locals.Objects.Remove(PossessorLocal);
+            host.Locals.Ints.Remove(JarLocal);
             host.Locals.Strings.Remove(TagLocal);
             if (host.Player is { FamiliarMaster: { } master } && master == possessor) _world.System<FamiliarPossession>().ReleaseControl(host);
             if (ForkDomination.Is(host) && possessor != null && ForkDomination.Lord(_world, host) == possessor) _world.System<ForkDomination>().End(host);

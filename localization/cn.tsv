@@ -8686,3 +8686,43 @@ Only what I changed	只看已改动的
 ◆ Finer rules ({0}) ▾	◆ 细项（{0} 项）▾
 {0} changed	已改 {0} 项
 That animal companion comes only with a class variant.	这种动物伙伴要选了对应的职业变体才能选。
+AI Dungeon Master	AI 城主
+A language model narrates, voices characters without their own dialogue and answers on the DM channel in games you host. Off by default; needs a key or a local model	由语言模型在你主持的游戏里旁白、替没有自带对话的角色说话，并在 DM 频道回答你。默认关闭；需要密钥或本机模型
+On: in single player games you start, an AI Dungeon Master describes each new area, answers what you say on the DM channel, and speaks for nearby characters that have no dialogue of their own. Takes effect with the next game you start.	开启：在你开始的单人游戏里，AI 城主会描述每个新到的区域、回答你在 DM 频道说的话，并替附近没有自带对话的角色开口。下次开始游戏时生效。
+Where the model runs	模型在哪里运行
+Claude: Anthropic's cloud, needs an API key and is billed by use. Local or other: any server that speaks the OpenAI chat format, such as Ollama or LM Studio on this computer (free, nothing leaves it), or another cloud.	Claude：Anthropic 的云端，需要 API 密钥，按用量收费。本机或其他：任何使用 OpenAI 聊天格式的服务，例如本机的 Ollama、LM Studio（免费，内容不外传），或其他云端。
+Claude (cloud)	Claude（云端）
+Local model or other	本机模型或其他
+Model name	模型名称
+The Claude model id. A larger model narrates better and costs more; a smaller one is faster and cheaper.	Claude 的模型编号。大模型叙事更好、更贵；小模型更快、更便宜。
+The model's name on your server, for example the name shown by 'ollama list'.	模型在你的服务上的名称，例如“ollama list”显示的名字。
+The server's base address ending in /v1. Ollama's default is http://localhost:11434/v1.	服务的基础地址，以 /v1 结尾。Ollama 默认是 http://localhost:11434/v1。
+API key	API 密钥
+Your Anthropic API key. It is saved in this computer's settings file as plain text and sent only to Anthropic. What players say and their character names are sent with each call.	你的 Anthropic API 密钥。它以明文保存在这台电脑的设置文件里，只会发送给 Anthropic。每次调用会附带玩家说的话和角色名。
+Only if your server asks for one; a local model usually needs none. Saved in this computer's settings file as plain text.	服务要求时才填；本机模型通常不需要。以明文保存在这台电脑的设置文件里。
+What it may do	它可以做什么
+Narration and answering on the DM channel are always part of it. The engine checks every action against these switches; nothing a player types can widen them.	旁白和在 DM 频道回答是固定功能。引擎会按这些开关检查每个动作；玩家输入的任何话都无法放宽它们。
+Speak for characters	替角色说话
+Characters without a dialogue of their own may answer when you talk near them. Characters with scripted dialogue always keep it.	你在附近说话时，没有自带对话的角色可能会回应。有脚本对话的角色始终保留原对话。
+Encounters and environment	遭遇与环境
+May bring in creatures within the encounter budget of the 3.5 rules for your party.	可以依照 3.5 版规则为你的队伍计算的遭遇预算，把生物带进场景。
+Quests and rewards	任务与奖励
+May write journal quests and give experience and gold within caps set by your level.	可以写入日志任务，并在依等级设定的上限内给予经验与金币。
+Limits	限制
+Calls per minute	每分钟调用次数
+The most times a minute the model is called.	每分钟最多调用模型的次数。
+Daily token budget	每日 token 额度
+When this many tokens have been used in a day the AI Dungeon Master stops until tomorrow. 0 means no cap.	一天内用到这么多 token 后，AI 城主会停到明天。0 表示不设上限。
+No cap	不设上限
+{0}k tokens	{0} 千 token
+Each call is logged (reason, tokens, actions) in the logs folder of your game data as aidm-date.jsonl. The key is never written there.	每次调用都会记录（原因、token、动作）在游戏数据的 logs 文件夹里，文件名为 aidm-日期.jsonl。密钥不会写入其中。
+Planning model	规划模型
+Use a second model for planning	规划改用第二个模型
+A few calls plan the campaign: the recap of what happened, background clocks, the opening. They are rare and gain the most from a larger model. Off: the model above does those too.	少数调用负责规划整场战役：前情提要、背景时钟、开场。这类调用很少，用大模型效果最明显。关闭时由上面的模型一并处理。
+Where the planning model runs	规划模型在哪里运行
+May differ from the everyday model: for example a local model for everyday play and Claude for planning.	可以和日常模型不同，例如日常用本机模型、规划用 Claude。
+Planning model name	规划模型名称
+The model id or the name on your server, as for the model above.	模型 id 或你服务器上的模型名称，填法同上面的模型。
+Planning server address	规划模型服务器地址
+Planning API key	规划模型 API 密钥
+Leave empty to use the key above when both models run in the same place. Saved in this computer's settings file as plain text.	两个模型在同一处运行时，留空即使用上面的密钥。以明文保存在这台电脑的设置文件里。

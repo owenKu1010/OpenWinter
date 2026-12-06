@@ -479,6 +479,7 @@ public sealed partial class GameServer : IWorldOutput
             SendSpoken(pc, channel, channel == ChatChannel.Whisper ? 1 : channel == ChatChannel.Shout ? 2 : 0, text, language);
             SendLinked(pc, channel, channel == ChatChannel.Whisper ? 1 : channel == ChatChannel.Shout ? 2 : 0, text);
             Society.SocietyService.OnChat(World, pc, text, ctx.Int("ChatVolume"));
+            World.Events.ChatSent(pc, channel, text);   // 接口 489
             return;
         }
         var msg = new ChatMessage { Speaker = pc.Id, Channel = channel, SpeakerName = pc.Name.Resolve(World.Resources.Talk), Text = text }.Write();
@@ -501,6 +502,7 @@ public sealed partial class GameServer : IWorldOutput
         else BroadcastHeard(pc, channel == ChatChannel.Whisper ? 1 : 0, msg, s.IsDM, split);
         if (channel is ChatChannel.Talk or ChatChannel.Whisper && !s.IsDM) SendLinked(pc, channel, channel == ChatChannel.Whisper ? 1 : 0, text);
         Society.SocietyService.OnChat(World, pc, text, ctx.Int("ChatVolume"));
+        World.Events.ChatSent(pc, channel, text);   // 接口 489
     }
 
     /// <summary>
