@@ -4,6 +4,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 DS = os.path.join(HERE, 'ds_out'); OUT = os.path.join(HERE, 'merged')
 os.makedirs(OUT, exist_ok=True)
 FIX = {
+       ('SubElfRangerL4', 'CompanionAdd'): '63',   # 需求 507（J4 ApiLevel 252）：精灵猎犬（RotW 精灵巡林客 4 级「可以选」，多一个选项；fork_companion 63）
+       ('PhynxkinCompanionDruid', 'CompanionRow'): '64', ('PhynxkinCompanionRanger', 'CompanionRow'): '64',   # 猫龙（DrM）取代动物伙伴：固定 fork_companion 第 64 行（A5 的 companions.py）
        # 种族替换等级「取代」的职业特性（原书逐条查过；有对应 fork_vslot 槽的才填）：歌利亚、半兽人、暮精野蛮人，半精灵战士
        ('SubGoliathBarbarianL5', 'Replaces'): 'UNCANNY_DODGE2', ('SubGoliathBarbarianL7', 'Replaces'): 'DAMAGE_REDUCTION',
        ('SubGoliathRogueL8', 'Replaces'): 'UNCANNY_DODGE2',
@@ -109,6 +111,10 @@ FIX = {
        ('SubDragonbornPaladinL5', 'Bab'): '-1',
        ('SubDragonbornPaladinL5', 'Desc'): '无畏特殊坐骑：特殊坐骑免疫龙之气势（龙族的恐慌光环）。此替换等级的基本攻击加值比标准圣武士少 1。',
        ('SubHalfOrcDruidL6', 'UsesAdj'): '305:-1',
+       ('SubAzurinClericL1', 'Counts'): '294',            # J4 ApiLevel 206：算有驱散不死的先决条件
+       ('SubAzurinClericL9', 'SpontCureLevel'): '5',      # 5环以上不能换成治疗
+       ('SubSkarnMonkL5', 'MonkAcLoss'): '1',            # 鳞族（Skarn）武僧5级：去掉随武僧等级增长的AC加值（感知部分留）
+       ('SubHalflingDruidL5', 'WildSize'): '-1',          # 野性变身体型限制 -1 级
        ('SubHalflingDruidL5', 'UsesAdj'): '305:1',
        ('LuckyRogue', 'Replaces'): 'TRAP_SENSE',   # 书：取代标准游荡者的陷阱感知（RotW，查书 12-06）
        ('DraconicLore', 'Replaces'): 'BARDIC_KNOWLEDGE',   # 书：RotD 表 6-12 1 级用龙之逸闻知识取代逸闻知识
@@ -193,7 +199,7 @@ h, rows = merge('fork_vslot', ('Class', 'Slot'))
 wr('fork_vslot.2da', h, rows)
 h, rows = merge('fork_variant', ('Label',))
 # 需求 453（J4 zh-api-cast，ApiLevel 66）：法术位／已知法术损失与每日次数加减的选填栏
-for _c in ('SlotLoss', 'KnownLoss', 'UsesAdj', 'Pick'):
+for _c in ('SlotLoss', 'KnownLoss', 'UsesAdj', 'Pick', 'Counts', 'MonkAcLoss', 'WildSize', 'SpontCureLevel', 'CompanionAdd'):
     if _c not in h:
         h.append(_c); [r.append('****') for r in rows]
 # 需求 418：龙裔圣武士 5 级龙驹坐骑选了就设字符串变量（Q 的 zh_dk_summon）
@@ -247,6 +253,11 @@ DESC_SUFFIX = {'SubDwarfClericL4': '（代价：从本职业 4 级起每天少 1
 for r in rows:
     sf = DESC_SUFFIX.get(r[0])
     if sf and not r[h.index('Desc')].endswith(sf.replace(' ', '_')): r[h.index('Desc')] += sf.replace(' ', '_')
+import desc_tail_zh
+sys.path.insert(0, os.path.join(HERE, '..', '..', 'new_classes')); import g11_zh  # A 的 g11_zh.V 已整格覆盖 Desc 的变体不用在这里译
+_missing = desc_tail_zh.missing([(r[0], r[h.index('Desc')]) for r in rows if not (g11_zh.V.get(r[0]) and g11_zh.V[r[0]][1])])
+assert not _missing, '说明里有英文注释却没有译文（补 desc_tail_zh.py）：%s' % _missing
+for r in rows: r[h.index('Desc')] = desc_tail_zh.apply(r[0], r[h.index('Desc')])
 wr('fork_variant.2da', h, rows)
 for n in ('fork_feat_hit', 'fork_feat_skill', 'fork_foe'):
     h, rows = merge(n, ('Feat', 'BaseItems') if n == 'fork_feat_hit' else ('Feat', 'Race') if n == 'fork_foe' else ('Feat', 'Skill', 'Cond', 'Versus'))

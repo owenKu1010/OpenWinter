@@ -24,7 +24,7 @@ for r in V:
     bad = [g for g in gives if g not in ok]
     extra = [c for c in EXTRA if v.get(c, '****') != '****']
     stats = v['Kind'] == 'SUBLEVEL' and any(v.get(c, '****') not in ('****', '0') for c in ('Hd', 'Bab', 'Fort', 'Ref', 'Will'))
-    dp = bool(re.search(r'not_modelled|not_modeled|are_not|is_not|\(not', v['Desc']))
+    dp = bool(re.search(r'not_modelled|not_modeled|are_not|is_not|\(not|尚未实作|尚未实装', v['Desc']))
     s = 'FULL' if (not bad) and not dp and (gives or extra or stats) else ('PART' if ok or extra or stats else 'NONE')
     res[v['Label']] = s; rows.append((v['Label'], v['Kind'], v['Class'], s, ';'.join('%s(%s)' % (g, feats.get(g, '?')) for g in bad)))
 # Source（书码）：先取 對照表-精確.tsv 的“書”栏开头英数字，对不上的手写／混合标签用下表
