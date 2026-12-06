@@ -598,7 +598,9 @@ public sealed partial class CombatSystem
         }
         if (!grabbing) GrappleSpikes(c, roll);
         if (roll.ByType.Count == 0) return 0;
-        return HitPoints.Damage(_world, foe, c.Id, roll.ByType, roll.Power, combat: true, unresisted: roll.Unresisted);
+        int dealt = HitPoints.Damage(_world, foe, c.Id, roll.ByType, roll.Power, combat: true, unresisted: roll.Unresisted);
+        if (!grabbing && dealt > 0) ForkDissolve.Armour(_world, c, foe, held: true);     // request 514: an ooze's acid on the one it holds
+        return dealt;
     }
 
     /// <summary>What the fork_grapplemod rows of the creature add to the damage it deals in a grapple (armor spikes: 1d6 piercing, 1d4 for a Small one).</summary>
@@ -617,7 +619,7 @@ public sealed partial class CombatSystem
         }
         // Spikes bolted to the armour do the same without a fork_grapplemod row (SRD "Armor Spikes"): 1d6 piercing, 1d4
         // for a Small wearer.
-        if (OpenWinter.Game.Rules.ForkGear.WearingArmourSpikes(c))
+        if (OpenWinter.Game.Rules.ForkGear.WearingArmourSpikes(_world, c))
             roll.ByType[DamagePiercing] = roll.ByType.GetValueOrDefault(DamagePiercing) + Dice.Roll(1, c.Size < MediumSize ? 4 : 6);
     }
 

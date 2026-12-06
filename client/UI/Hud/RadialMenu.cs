@@ -1436,6 +1436,12 @@ public partial class RadialMenu : Control
             ring.Add(Door("Open to Anyone", 2, "Any player may come in"));
         }
         ring.Add(Category("Build Home", "chest", BuildRing));
+        // The how-to shown the first time in (HomeGuideNotice), for whenever the player wants it again.
+        ring.Add(new RadialEntry
+        {
+            Label = "How It Works", Glyph = "book", Detail = "Where everything in your home is",
+            Act = () => { if (GetParent() is { } over) HomeGuideNotice.Show(over); },
+        });
         return ring;
     }
 

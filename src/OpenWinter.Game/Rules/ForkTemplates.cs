@@ -31,7 +31,7 @@ namespace OpenWinter.Game.Rules;
 /// adjustment is added to PRC8's persistent "template_LA" (the one its experience and ECL count, inc_ecl GetTotalLA),
 /// what was added remembered in <see cref="PrcLaLocal"/>, so PRC's own templates still count beside them.
 /// </summary>
-public sealed class ForkTemplates(World world) : IWorldSystem
+public sealed partial class ForkTemplates(World world) : IWorldSystem
 {
     public const string Table = "fork_template";
     public const string ListLocal = "OW_TEMPLATES", EffectTagPrefix = "OW_TEMPLATE_", PrcLaLocal = "OW_TEMPLATE_LA_SENT";
@@ -233,6 +233,7 @@ public sealed class ForkTemplates(World world) : IWorldSystem
 
     public void Step(float dt)
     {
+        MadnessStep(dt);                                          // request 536
         if ((_wait += dt) < Interval) return;
         _wait = 0;
         if (ForkMetaMagic.Classic(world))
@@ -391,6 +392,7 @@ public sealed class ForkTemplates(World world) : IWorldSystem
         var list = Of(c);
         list.Add(own);
         SetList(c, list);
+        ReplaceFeats(w, c, own, row);                             // request 533a: FeatsReplace, only its own feats are left
         // Feats: those it gives that the creature hadn't, so that taking it away leaves the creature's own.
         var given = new List<int>();
         foreach (var s in List(Cell(w, row, "Feats")))
@@ -403,13 +405,9 @@ public sealed class ForkTemplates(World world) : IWorldSystem
         }
         if (Int(w, row, "Incorporeal") == 1 && c.Locals.Ints.GetValueOrDefault(OpenWinter.Game.Combat.ForkIncorporeal.Local) == 0)
             SetInt(c, OpenWinter.Game.Combat.ForkIncorporeal.Local, 1);   // request 533b: it is incorporeal while it carries the template
-        if (Cell(w, row, "ForceAlign").ToLowerInvariant() is var force && (force == "good" || force == "evil"))
-        {
-            // 需求 393: the template fixes the good-evil axis; the value it was is noted to put back
-            if (!c.Locals.Ints.ContainsKey(AlignGivenPrefix + own.ToUpperInvariant())) SetInt(c, AlignGivenPrefix + own.ToUpperInvariant(), c.GoodEvil + 1);
-            c.GoodEvil = force == "good" ? 100 : 0;
-        }
+        ForceAlignment(w, c, own, row);                           // 需求 393, 536: the axes it fixes
         GiveRacial(w, c, own, row);
+        RebuildHitDice(w, c, own, row);                           // request 533a: HitDie, HDDrop, HDMult of a creature that isn't a player's
         Refresh(w, c);
     }
 
@@ -507,19 +505,13 @@ public sealed class ForkTemplates(World world) : IWorldSystem
         SetList(c, list);
         int row = Row(w, own);
         RemoveEffects(w, c, own);
-        string alignKey = AlignGivenPrefix + own.ToUpperInvariant();
-        if (c.Locals.Ints.TryGetValue(alignKey, out int wasAlign))
-        {
-            ForgetInt(c, alignKey);
-            string forced = row >= 0 ? Cell(w, row, "ForceAlign").ToLowerInvariant() : "";
-            int forcedValue = forced == "good" ? 100 : 0;
-            bool another = list.Any(l => Row(w, l) is >= 0 and var r && Cell(w, r, "ForceAlign").Length > 0);
-            if (!another && c.GoodEvil == forcedValue) c.GoodEvil = Math.Clamp(wasAlign - 1, 0, 100);   // only if nothing has moved it since
-        }
+        ReleaseAlignment(w, c, own, row, list);                   // only if nothing has moved it since
         string featsKey = FeatsLocalPrefix + own.ToUpperInvariant();
         foreach (var s in List(c.Locals.Strings.GetValueOrDefault(featsKey) ?? ""))
             if (int.TryParse(s, out int feat)) c.Feats.Remove(feat);
         Forget(c, featsKey);
+        RestoreFeats(c, own);                                     // request 533a
+        RestoreHitDice(w, c, own);
         TakeRacial(w, c, own);
         // The type: the one before the first template that changed it, once no template left changes it.
         int stillTyped = list.Select(l => Row(w, l)).Where(r => r >= 0).Select(r => Int(w, r, "Type")).LastOrDefault(t => t > 0);
@@ -532,6 +524,7 @@ public sealed class ForkTemplates(World world) : IWorldSystem
         }
         if (Int(w, row, "Incorporeal") == 1 && !list.Select(l => Row(w, l)).Any(r => r >= 0 && Int(w, r, "Incorporeal") == 1)) ForgetInt(c, OpenWinter.Game.Combat.ForkIncorporeal.Local);
         SyncPrc(w, c);
+        Sync(w, c);
         ev?.After();
         Skin(w, c);
         return 1;
@@ -543,6 +536,7 @@ public sealed class ForkTemplates(World world) : IWorldSystem
         foreach (var label in Of(c))
             if (Row(w, label) is >= 0 and var row) Effects(w, c, label, row);
         SyncPrc(w, c);
+        Sync(w, c);                                               // request 533a: SetAbility, NoSkills, SingleAction
     }
 
     // ------------------------------------------------------------------ effects
@@ -577,12 +571,13 @@ public sealed class ForkTemplates(World world) : IWorldSystem
         string[] abilities = ["Str", "Dex", "Con", "Int", "Wis", "Cha"];
         for (int a = 0; a < 6; a++)
             if (Int(w, row, abilities[a]) is not 0 and var by) New(by > 0 ? "ABILITY_INCREASE" : "ABILITY_DECREASE", a, Math.Abs(by));
-        if (Int(w, row, "NatAC") is > 0 and var ac) New("AC_INCREASE", ac, NwRules.AcNatural);
+        if (Int(w, row, "NatAC") + BySize(Cell(w, row, "NatACBySize"), c.Size) is > 0 and var ac) New("AC_INCREASE", ac, NwRules.AcNatural);   // NatACBySize: request 533a
+        foreach (var (skill, amount) in SkillMods(w, row)) New(amount > 0 ? "SKILL_INCREASE" : "SKILL_DECREASE", skill, Math.Abs(amount));
         int hd = Math.Max(1, c.TotalLevel);
         if (Banded(Cell(w, row, "DR"), hd) is > 0 and var dr)
         {
             var e = New("DAMAGE_REDUCTION", dr, 1, 0);
-            if (Cell(w, row, "DRBypass") is { Length: > 0 } bypass && ForkReduction.WithBypass(w, e, bypass).Copy is Effect made)
+            if (BandedText(Cell(w, row, "DRBypass"), hd) is { Length: > 0 } bypass && ForkReduction.WithBypass(w, e, bypass).Copy is Effect made)
             {
                 made.Tag = tag; made.SubType = k.Supernatural;
                 want[^1] = made;
@@ -599,7 +594,7 @@ public sealed class ForkTemplates(World world) : IWorldSystem
             if (Constant(k, "IMMUNITY_TYPE_", name) is { } type) New("IMMUNITY", type);
             else if (Constant(k, "DAMAGE_TYPE_", name) is { } energy) New("DAMAGE_IMMUNITY_INCREASE", energy, 100);   // immunity to an energy
         }
-        if (Int(w, row, "Regen") is > 0 and var regen) New("REGENERATE", regen).Floats[0] = World.HeartbeatInterval;   // fast healing: that many points a round (需求 390)
+        if (RegenAt(w, row, hd) is > 0 and var regen) New("REGENERATE", regen).Floats[0] = World.HeartbeatInterval;   // fast healing: that many points a round (需求 390)
         if (Int(w, row, "TurnRes") is not 0 and var turn) New(turn > 0 ? "TURN_RESISTANCE_INCREASE" : "TURN_RESISTANCE_DECREASE", Math.Abs(turn));   // 需求 391
         if (Int(w, row, "Climb") is not 0 and var climb && c.Locals.Ints.GetValueOrDefault(CreatureRules.ClimbLocal) == 0
             && !c.Locals.Ints.ContainsKey(ClimbGivenPrefix + label.ToUpperInvariant()))

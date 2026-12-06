@@ -705,7 +705,7 @@ public partial class OptionsView : VBoxContainer
     void BuildPnpRules()
     {
         var g = _work.Gameplay;
-        var note = Ui.Text(UiLanguage.T("Parts of the tabletop rules apply while the rules on the character selection screen are PnP; under the classic rules they are off. Finer rules (◆) apply under either, starting at the book's value under the tabletop rules. Hover over a rule to read what it does. In multiplayer the host's settings decide."), Ui.TextStyle.Small);
+        var note = Ui.Text(UiLanguage.T("Parts of the tabletop rules apply while the rules on the character selection screen are PnP; under the classic rules they are off. Finer rules (◆) apply under either, starting at the book's value under the tabletop rules. Each rule says what it does; under a finer rule, whether it works, its default and the book's value. In multiplayer the host's settings decide."), Ui.TextStyle.Small);
         note.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _content.AddChild(note);
 
@@ -760,7 +760,8 @@ public partial class OptionsView : VBoxContainer
 
         var page = _content;
         _content = right;
-        _hintsAsTips = true;
+        // The user, 12-07: the rules' words must be readable without hovering ("有的描述不夠清楚根本看不懂開關是幹嘛的").
+        _hintsAsTips = false;
         try
         {
             int shown = 0;
@@ -870,8 +871,16 @@ public partial class OptionsView : VBoxContainer
         int now = chosen.TryGetValue(name, out int v) ? v : e.Start(tabletop);
         string label = "◆ " + UiLanguage.T(e.Title) + (chosen.ContainsKey(name) ? " •" : "");
         string text = UiLanguage.T(e.Text);
-        if (e.Book is { } book)
-            text += " " + string.Format(UiLanguage.T("By the book: {0}."), e.IsToggle ? UiLanguage.T(book != 0 ? "On" : "Off") : FinerValue(e, book));
+        string Said(int x) => e.IsToggle ? UiLanguage.T(x != 0 ? "On" : "Off") : FinerValue(e, x);
+        // Whether it does anything and where it starts, on a line of its own (the user, 12-07: "到底有沒有效還是默認").
+        var facts = new List<string>
+        {
+            UiLanguage.T(e.Use == Game.Rules.PrcSwitchUse.Debug ? "Only for finding faults" : "Works: the scripts read it"),
+            string.Format(UiLanguage.T("Default: {0}"), Said(e.Default)),
+        };
+        if (e.Book is { } book) facts.Add(string.Format(UiLanguage.T("By the book (the tabletop start): {0}"), Said(book)));
+        if (chosen.ContainsKey(name)) facts.Add(UiLanguage.T("You changed it"));
+        text += "\n" + string.Join(" · ", facts);
         if (e.IsToggle) Toggle(label, text, now != 0, on => g.ChoosePrcSwitch(name, on ? 1 : 0));
         else if (e.Values is { } values)
             Choice(label, text, values.Select(x => (x.Value, UiLanguage.T(x.Name))).ToList(), now, x => g.ChoosePrcSwitch(name, x));
@@ -1167,7 +1176,7 @@ public partial class OptionsView : VBoxContainer
         return Row(label, hint, edit);
     }
 
-    /// <summary>The host's AI Dungeon Master (Gameplay → AI Dungeon Master). Takes effect with the next game started from the menu.</summary>
+    /// <summary>The host's AI Dungeon Master (Gameplay → AI Dungeon Master). Takes effect in the running local game (Main.AiDm.cs).</summary>
     static List<(int, string)> AiDmProviders() =>
     [
         (AiDmOptions.Claude, UiLanguage.T("Claude (cloud)")), (AiDmOptions.DeepSeek, UiLanguage.T("DeepSeek (cloud)")),
@@ -1194,7 +1203,7 @@ public partial class OptionsView : VBoxContainer
     {
         var a = _work.AiDm;
         Toggle(UiLanguage.T("AI Dungeon Master"),
-            UiLanguage.T("On: in single player games you start, an AI Dungeon Master describes each new area, answers what you say on the DM channel, and speaks for nearby characters that have no dialogue of their own. Takes effect with the next game you start."),
+            UiLanguage.T("On: in single player games you start, an AI Dungeon Master describes each new area, answers what you say on the DM channel, and speaks for nearby characters that have no dialogue of their own. Takes effect at once in a game you are hosting, a moment after you change it."),
             a.Enabled, v => a.Enabled = v);
         Section(UiLanguage.T("Model"));
         Choice(UiLanguage.T("Where the model runs"),

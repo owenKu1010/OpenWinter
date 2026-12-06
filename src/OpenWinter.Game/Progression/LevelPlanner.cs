@@ -193,6 +193,7 @@ public static partial class ProgressionRules
             if (refused != null) plan.Errors.Add(new("sublevel", refused));
         }
         plan.HitDie = ForkVariants.HitDieAt(w, s, cls, cc.Level) is > 0 and var subDie ? subDie : HitDie(w, cls, cc.Level);
+        if (plan.HitDie > 0 && Rules.ForkTemplates.HitDieOver(w, c) is > 0 and var templateDie) plan.HitDie = templateDie;   // request 533a: a template makes every new Hit Die that die
         // A monster class level without a Hit Die gives nothing that goes by Hit Dice, and the others count the dice.
         bool empty = plan.HitDie == 0;
         // request 198: the hit points this level is expected to give (the planner does not roll): the full die where the game gives it, else the middle of what it rolls
@@ -288,14 +289,16 @@ public static partial class ProgressionRules
         }
         else if (plan.PickCompanion && ForkVariantEffects.CompanionList(w, s) is { Count: > 0 } kinds)
         {
-            plan.CompanionList = kinds.Where(k => Rules.ForkCompanionTables.Valid(w, k)).ToList();
+            plan.CompanionList = kinds.Union(ForkVariantEffects.CompanionsAdded(w, s)).Where(k => Rules.ForkCompanionTables.Valid(w, k)).ToList();
             if (ch.Companion >= 0 && !plan.CompanionList.Contains(ch.Companion)) plan.Errors.Add(new("companion", "Its variant limits the animal companion to a few kinds."));
             else if (ch.Companion >= 0 && !Rules.ForkCompanionTables.Allowed(w, ch.Companion, plan.CompanionLevel)) plan.Errors.Add(new("companion", Rules.CreatureRules.CompanionTooStrong));
         }
         else if (plan.PickCompanion)
         {
             // F8-74: a variant's own companions (the druid's elementals) are not for a master without that variant
-            plan.CompanionHidden = ForkVariantEffects.VariantOnlyCompanions(w).OrderBy(k => k).ToList();
+            // (request 507: a variant's added companions are offered to whoever took it)
+            var added = ForkVariantEffects.CompanionsAdded(w, s);
+            plan.CompanionHidden = ForkVariantEffects.VariantOnlyCompanions(w).Where(k => !added.Contains(k)).OrderBy(k => k).ToList();
             if (ch.Companion < 0) { }
             else if (plan.CompanionHidden.Contains(ch.Companion))
                 plan.Errors.Add(new("companion", "That animal companion comes only with a class variant."));

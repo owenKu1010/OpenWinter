@@ -39,6 +39,9 @@ public sealed partial class Creature
     public int Age;
     /// <summary>ForkAging: the stages (0 to 3) the body and the mind have come to with age, and whether the age counts yet (0: a character from before those rules).</summary>
     public int AgePhysical, AgeMental, AgeRules;
+    /// <summary>ForkAgeSystem: the hours into the year of age that have passed, and the years past venerable age it will live (rolled once; 0 until then).</summary>
+    public float AgeHours;
+    public int AgeLife;
     public string Subrace = "", Deity = "";
     public int SoundSet;
     public int Size = 3;
@@ -141,6 +144,8 @@ public sealed partial class Creature
         AgePhysical = (int)Math.Clamp(s.GetInt("OW_AgePhys"), 0, 3);
         AgeMental = (int)Math.Clamp(s.GetInt("OW_AgeMent"), 0, 3);
         AgeRules = (int)s.GetInt("OW_AgeVer");
+        AgeHours = s.GetFloat("OW_AgeHrs");
+        AgeLife = (int)s.GetInt("OW_AgeLife");
         Subrace = s.GetString("Subrace");
         Deity = s.GetString("Deity");
         SoundSet = (int)s.GetInt("SoundSetFile");

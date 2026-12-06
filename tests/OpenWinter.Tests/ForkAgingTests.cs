@@ -339,4 +339,109 @@ public class ForkAgingTests
         n.Age = 9000;
         Assert.Equal(1200, Make().Age);                                                  // and goes no further than the scaled venerable age
     }
+
+    /// <summary>The calendar goes on by so many hours and the age system sees it.</summary>
+    static void Pass(World w, long hours)
+    {
+        var system = w.System<ForkAgeSystem>();
+        system.Step(0);                       // notes where the calendar stands
+        w.Clock.AddHours((int)hours);
+        system.Step(0);
+    }
+
+    [DataFact]
+    public void AYearOfTheCalendarIsAYearOlder()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var pc = Person(f, out var w, 34);
+        Pass(w, 24 * 364);
+        Assert.Equal(34, pc.Age);                        // not yet a year
+        Pass(w, 24);
+        Assert.Equal(35, pc.Age);
+        Assert.Equal((1, 1), (pc.AgePhysical, pc.AgeMental));   // and with it, middle age
+        w.Module.Locals.Floats[ForkAgeSystem.RateVariable] = 2f;
+        Pass(w, 24 * 183);                                // twice as fast
+        Assert.Equal(36, pc.Age);
+        pc.Locals.Floats[ForkAgeRules.FactorVariable] = 2f;   // years twice as long for it
+        Pass(w, 24 * 183);
+        Assert.Equal(36, pc.Age);
+        Pass(w, 24 * 183);
+        Assert.Equal(37, pc.Age);
+        w.PnpOffChoice = 1 << (int)PnpRule.Aging;         // rules off: time passes, years don't count
+        Pass(w, 24 * 3650);
+        Assert.Equal(37, pc.Age);
+    }
+
+    [DataFact]
+    public void OldAgeKillsOnlyWhereTheModuleAsksAndNothingRaisesIt()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var pc = Person(f, out var w, 69);
+        Pass(w, 24 * 365 * 5);
+        Assert.Equal(74, pc.Age);
+        Assert.False(pc.IsDead);                          // death of old age is off unless the module turns it on
+        w.Module.Locals.Ints[ForkAgeSystem.DeathVariable] = 1;
+        pc.AgeLife = 3;                                    // 3 years past venerable age (70)
+        Assert.Equal(ForkAgeRules.Done, ForkAgeRules.Of(w).AgeBy(pc, 1, false));
+        Assert.True(pc.IsDead);                           // 75 is 73 or more
+        Assert.True(ForkAgeSystem.DiedOfAge(pc));
+        Assert.True(ForkAgeRules.Of(w).Info(pc).Expired);
+        HitPoints.Resurrect(w, pc);
+        Assert.True(pc.IsDead);                           // nothing brings it back
+    }
+
+    [DataFact]
+    public void ScriptsAgeAndRejuvenateAndAreRefusedWhereSpared()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var pc = Person(f, out var w, 40);
+        var age = ForkAgeRules.Of(w);
+        Assert.IsType<ForkAgeSystem>(age);
+        var info = age.Info(pc);
+        Assert.Equal((40, 1, 1, 1), (info.Years, info.Category, info.Physical, info.Mental));
+        Assert.Equal(ForkAgeRules.Done, age.AgeBy(pc, 20, magical: true));   // 60: old
+        Assert.Equal((2, 2), (pc.AgePhysical, pc.AgeMental));
+        age.SetAgeless(pc, ForkAgeRules.NoMagicalAgeing, 1f);
+        Assert.Equal(ForkAgeRules.Refused, age.AgeBy(pc, 20, magical: true));
+        Assert.Equal(60, pc.Age);
+        Assert.Equal(ForkAgeRules.Done, age.AgeBy(pc, 20, magical: false));
+        Assert.Equal(80, pc.Age);
+        Assert.Equal(3, age.Info(pc).Category);
+        Assert.Equal(ForkAgeRules.Done, age.AgeBy(pc, -50, magical: true));  // made younger: that age's, and no more
+        Assert.Equal((30, 0, 0), (pc.Age, pc.AgePhysical, pc.AgeMental));
+    }
+
+    sealed class Asked : IWorldOutput
+    {
+        public readonly List<string> Prompts = new(), Said = new();
+        public void Speak(GameObject speaker, string text, int volume) { }
+        public void PlayAnimation(GameObject o, int animation, float speed, float duration) { }
+        public void SendMessage(Creature pc, string text) => Said.Add(text);
+        public void FloatingText(Creature over, string text, bool toFaction) { }
+        public void Notify(string kind, GameObject? subject, object data, Creature? player = null)
+        {
+            if (kind == "prompt-text") Prompts.Add(System.Text.Json.JsonDocument.Parse(System.Text.Json.JsonSerializer.Serialize(data)).RootElement.GetProperty("prompt").GetString()!);
+        }
+    }
+
+    [DataFact]
+    public void ACharacterFromBeforeIsAskedItsAgeOnceItSaysAndThenItCounts()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var pc = Person(f, out var w, 20);
+        pc.AgeRules = 0; pc.AgePhysical = pc.AgeMental = 0;      // made before the age rules
+        pc.Classes.Clear(); pc.Classes.Add(new CreatureClass { Class = Fighter, Level = 1 });
+        var asked = new Asked();
+        w.Output = asked;
+        ForkAging.AskLegacy(w, pc);
+        Assert.Single(asked.Prompts);
+        Assert.Contains("16–70", asked.Prompts[0]);
+        Assert.True(ForkPrompt.Answer(w, pc, ForkPrompt.LastId, false, "", -1, true));   // closed: nothing set
+        Assert.Equal(0, pc.AgeRules);
+        ForkAging.AskLegacy(w, pc);
+        ForkPrompt.Answer(w, pc, ForkPrompt.LastId, false, "60", -1, false);
+        Assert.Equal((60, ForkAging.Version, 2, 2), (pc.Age, pc.AgeRules, pc.AgePhysical, pc.AgeMental));
+        ForkAging.AskLegacy(w, pc);                               // its age counts now: not asked again
+        Assert.Equal(2, asked.Prompts.Count);
+    }
 }

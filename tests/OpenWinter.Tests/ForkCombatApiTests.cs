@@ -246,7 +246,7 @@ public class ForkCombatApiTests
     }
 
     [DataFact]
-    public void AWeaponSetAgainstAChargeStrikesTheChargerOnceForDoubleDamage()
+    public void AWeaponBracedOnPurposeCountsAsReadiedForTheChargeMeetingUntilItMoves()
     {
         using var s = new Scene();
         Table(s, "fork_weaponuse", "   BaseItem SetAgainstCharge\n0  0 1\n");
@@ -258,14 +258,32 @@ public class ForkCombatApiTests
         s.Give(s.Pc, EquipSlot.RightHand, s.Make(ShortSword));
         Assert.Equal(CombatSystem.BraceSet, s.Combat.SetAgainstCharge(s.Pc));
         Assert.True(s.Combat.IsBraced(s.Pc));
+        // Busy with an attack of its own, the braced creature still counts as readied: MeetCharge (request 535's neighbour, G2's) strikes.
+        s.Combat.State(s.Pc).Target = foe.Id;
+        Assert.NotNull(s.Combat.SetWeapon(s.Pc));
+        s.Pc.Position += new System.Numerics.Vector3(20, 0, 0);                                     // it walked off: no longer set
+        Assert.False(s.Combat.IsBraced(s.Pc));
+        Assert.Null(s.Combat.SetWeapon(s.Pc));
+    }
+
+    [DataFact]
+    public void ABracedBystanderStrikesAChargerOnceForDoubleDamageAndNotTheOneChargedAgain()
+    {
+        using var s = new Scene();
+        Table(s, "fork_weaponuse", "   BaseItem SetAgainstCharge\n0  0 1\n");
+        s.Give(s.Pc, EquipSlot.RightHand, s.Make(ShortSword));
+        var charger = s.Foe(1.2f, 0);
+        Assert.Equal(CombatSystem.BraceSet, s.Combat.SetAgainstCharge(s.Pc));
         var struck = new List<AttackContext>();
         s.Combat.AttackResolved += o => { if (o.Context.Attacker == s.Pc) struck.Add(o.Context); };
         s.Roll(Enumerable.Repeat(15, 20).ToArray());
-        s.Combat.StrikeCharger(foe);
+        s.Combat.StrikeCharger(charger, s.Pc);                                                   // the one charged is MeetCharge's
+        Assert.Empty(struck);
+        s.Combat.StrikeCharger(charger, null);
         Assert.Single(struck);
-        Assert.True(struck[0].AgainstCharge);
+        Assert.True(struck[0].SetAgainstCharge);
         Assert.False(s.Combat.IsBraced(s.Pc));                                                      // used up
-        s.Combat.StrikeCharger(foe);
+        s.Combat.StrikeCharger(charger, null);
         Assert.Single(struck);
     }
 
@@ -1572,6 +1590,53 @@ public class ForkCombatApiTests
         Assert.False(s.W.Pnp(PnpRule.Positioning));
         Assert.Equal(0, ForkShooting.CoverArmor(s.W, ctx()));
         Assert.True(s.Combat.Threatens(s.Pc, foe));
+    }
+
+    [DataFact]
+    public void AReachBlowPastSomeoneHasSoftCoverAndImprovedCoverDoubles()
+    {
+        // PHB p.150-151: a melee attack at one who isn't adjacent counts cover as a ranged one does; improved cover is +8.
+        using var s = Archer(out _);
+        var sword = s.Give(s.Pc, EquipSlot.RightHand, s.Make(Longsword));
+        var p = s.Pc.Position;
+        var far = s.Foe(3f, 0);
+        var ctx = () => s.Combat.Rules.Context(s.Pc, far, sword, false, s.Combat.Dice);
+        Assert.True(s.Combat.ReachBlow(s.Pc, far));
+        Assert.False(s.Combat.ReachBlow(s.Pc, s.Foe(0, 1.2f)));
+        Assert.Equal(0, ForkShooting.CoverArmor(s.W, ctx()));
+        var between = s.Spawn(1.5f, 0);                                            // someone in the way
+        Assert.Equal(ForkCover.Degree.Soft, ForkShooting.CoverOf(s.W, s.Pc, far));
+        Assert.Equal(4, ForkShooting.CoverArmor(s.W, ctx()));
+        between.Position += new Vector3(0, 5f, 0);
+
+        var near = s.Foe(1.4f, 0);
+        ForkHeight.Add(s.Pc.Area!, new Vector2(p.X + 0.3f, p.Y - 1f), new Vector2(p.X + 1.1f, p.Y + 1f), 1.0f);   // a low wall
+        var blow = () => s.Combat.Rules.Context(s.Pc, near, sword, false, s.Combat.Dice);
+        Assert.Equal(4, ForkShooting.CoverArmor(s.W, blow()));
+        near.Locals.Ints[ForkShooting.ImprovedCoverLocal] = 1;                              // an arrow slit
+        Assert.Equal(8, ForkShooting.CoverArmor(s.W, blow()));
+    }
+
+    [DataFact]
+    public void CoverGivesPlusTwoOnReflexSavesAgainstWhatComesFromBeyondIt()
+    {
+        // PHB p.151 "Cover and Reflex Saves": +2 against what bursts or comes from the far side; +4 behind improved cover.
+        using var s = Archer(out _);
+        var p = s.Pc.Position;
+        var foe = s.Foe(4f, 0);
+        Assert.Equal(0, ForkShooting.CoverSave(s.W, foe, s.Pc, null));                     // nothing in the way
+        ForkHeight.Add(s.Pc.Area!, new Vector2(p.X + 1.5f, p.Y - 2f), new Vector2(p.X + 2.3f, p.Y + 2f), 1.0f);   // a low wall between
+        Assert.Equal(2, ForkShooting.CoverSave(s.W, foe, s.Pc, null));                     // a line from the caster
+        var burst = new SpellCastInfo { TargetLocation = new Location(foe.Area!.Id, foe.Position + new Vector3(2f, 0, 0), 0) };
+        Assert.Equal(0, ForkShooting.CoverSave(s.W, foe, s.Pc, burst));                    // bursts on its own side of the wall
+        var behind = new SpellCastInfo { TargetLocation = new Location(foe.Area!.Id, p, 0) };
+        Assert.Equal(2, ForkShooting.CoverSave(s.W, foe, s.Pc, behind));
+        Assert.Equal(2, ForkShooting.CoverSave(s.W, foe, s.Pc, new SpellCastInfo { TargetLocation = new Location(foe.Area!.Id, foe.Position, 0) }));   // aimed at it: from the caster
+        s.Spawn(3f, 0);                                                                    // creatures give none
+        foe.Locals.Ints[ForkShooting.ImprovedCoverLocal] = 1;
+        Assert.Equal(4, ForkShooting.CoverSave(s.W, foe, s.Pc, null));
+        s.W.Module.Locals.Ints[World.PnpOffVariable] = 1 << (int)PnpRule.Positioning;
+        Assert.Equal(0, ForkShooting.CoverSave(s.W, foe, s.Pc, null));
     }
 
     // ------------------------------------------------------------------ 14: maneuvers and grapples for scripts

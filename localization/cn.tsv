@@ -6007,10 +6007,100 @@ Arcane Dilettante	业余奥术师
 Cunning Knowledge	狡黠知识
 Cunning Brilliance	诡诈荣光
 Half-Vampire	半吸血鬼
-Divine gift	神赐
+Divine magic	神术
 Exalted vow	崇高誓言
 Forsaker	弃魔者
 Racial heritage	种族血统
+Limited Wish	有限许愿术
+Limited Wish: choose a spell	有限许愿术：选择法术
+Limited Wish: choose an invocation	有限许愿术：选择邪术
+Power Leech	能量吸取
+Animal Affinity	仿生术
+Psychofeedback	心力回馈
+Call Weaponry	召唤武器
+Noble's Favour: call a weapon	贵族恩惠：召唤武器
+True Resurrection	完全复生术
+Risen Reunited	复生重聚
+Blood of the Martyr	殉道者之血
+Ancestral Daisho	家传宝刀
+Siphon Spell Power	汲取法力
+Expanded Spell Knowledge	扩展法术知识
+Jade Phoenix Mage: choose a spell	玉凤法师：选择法术
+Enlightened Fist: choose a spell	启迪之拳：选择法术
+Metabreath	超喷吐
+Armor Enhancement	强化防具
+Weapon Augmentation	强化武器
+Choose the option to cast	选择要施放的分项
+Arcane magic	奥术
+Choose one	择一
+A limited wish lets you create nearly any type of effect. What would you wish for?	有限许愿术几乎能造出任何效果。你想许什么愿？
+Duplicate a sorcerer/wizard spell of 6th level or lower (allowed school).	复制一个 6 环或更低的术士/法师法术（非禁止学派）
+Duplicate any other spell of 5th level or lower (allowed school).	复制其他任一 5 环或更低的法术（非禁止学派）
+Duplicate a sorcerer/wizard spell of 5th level or lower (even prohibited school).	复制一个 5 环或更低的术士/法师法术（可为禁止学派）
+Duplicate any other spell of 4th level or lower (even prohibited school).	复制其他任一 4 环或更低的法术（可为禁止学派）
+Choose a warlock invocation:	选择一个邪术：
+Which class spell list would you like to draw from?	要从哪个职业的法术列表中选？
+Sorcerer / Wizard	术士 / 法师
+Choose a spell:	选择一个法术：
+Select the Ability Score you would like to boost.	选择要提升的属性。
+Select the Ability Score you would like to burn for this power.	选择要为这个异能燃烧的属性。
+You have selected {0} as the ability to boost.	你选择提升{0}。
+You have selected {0} as the ability to burn.	你选择燃烧{0}。
+You have selected {0} as the value.	你选择的数值是 {0}。
+Add 1	加 1
+Add 5	加 5
+Add 10	加 10
+Subtract 1	减 1
+Subtract 5	减 5
+Subtract 10	减 10
+Finished	完成
+How much would you like to burn and increase your stat by?	要燃烧多少来提升属性？
+If you select a value higher than your manifester level, it will be set to your manifester leve.	选的数值高于你的显能者等级时，会改为你的显能者等级。
+Your manifester level is {0}	你的显能者等级是 {0}
+Your current value is {0}	目前数值是 {0}
+Select the Weapon Type you would like to call.	选择要召唤的武器种类。
+You have selected {0} as your chosen weapon.	你选择的武器是{0}。
+Which ally would you like to resurrect?	要复活哪位队友？
+You have selected {0} as the ally to resurrect.	你选择复活{0}。
+Which character would you like to resurrect?	要复活哪个角色？
+You have selected {0} as the character to resurrect.	你选择复活{0}。
+How much would you like to heal your ally by?	要为队友治疗多少？
+The minimum you can heal your ally is 20.	最少治疗 20 点。
+You cannot heal more than your current hitpoint total.	治疗量不能超过你目前的生命值。
+You have selected {0} as the value to heal.	你选择治疗 {0} 点。
+You have invoked the power of your ancestral daisho. What would you like to do?	你唤起了家传宝刀的力量。要做什么？
+[Sacrifice one or more items]	献祭一件或多件物品
+[Improve an ancestral weapon]	强化一把家传武器
+Which type of weapon would you like to improve?	要强化哪种武器？
+[Katana]	武士刀
+[Wakizashi (short sword)]	肋差（短剑）
+Go back.	返回。
+Which type of itemproperty do you wish to add?	要加哪一类物品属性？
+Which subtype of itemproperty do you wish to add?	要加哪一个子类？
+Which variation of itemproperty do you wish to add?	要加哪一种变化？
+Which value of itemproperty do you wish to add?	要加多少数值？
+You are attempting to add {0}	你正要加上{0}
+You cannot add this because it would lower the value of your weapon.	不能加：会降低武器的价值。
+You cannot add this because it would cost more than you have sacrificed ({0} vs {1})	不能加：花费超过你献祭的总值（{0} 对 {1}）
+You cannot add this because it would bring the total value above your limit ({0} vs {1})	不能加：总价值会超过上限（{0} 对 {1}）
+This will cost {0} from your sacrificed total of {1}	这会从你献祭的 {1} 中花掉 {0}
+This cost is too great at the moment	目前花费太高
+Choose the level of the first spell you wish to expend	选择要消耗的第一个法术的环级
+Choose the level of the second spell you wish to expend. You have selected {0} as the level of your first spell to expend	选择要消耗的第二个法术的环级。第一个法术你选了 {0} 环
+By expending a spell of level {0} and a spell of level {1}, you can prepare a spell of {2} level	消耗一个 {0} 环和一个 {1} 环法术，可以准备一个 {2} 环法术
+Choose the level of spell to add to your spontaneous spells known.	选择要加入自发已知法术的环级。
+Choose the spell you wish to learn. It will be added to your Sorcerer's spells known.	选择要学的法术，它会加入你的术士已知法术。
+*Done*	*完成*
+*Selected Spell: {0}*	*已选法术：{0}*
+Select an armor enhancement:	选择一种防具强化：
+Apply {0} to the armor?	把{0}加到防具上？
+Select a weapon augmentation:	选择一种武器强化：
+Select a racial type.	选择一个种族类型。
+Apply {0} to the weapon?	把{0}加到武器上？
+You need {0}gp worth of rare spices and minerals.	你需要价值 {0} 金币的稀有香料与矿物。
+You need {0}gp worth of rare ointments.	你需要价值 {0} 金币的稀有药膏。
+Select the subradial option you would like to cast.	选择要施放的分项。
+You have selected {0} as the subradial to cast.	你选择施放{0}。
 Factotum	杂学士
 Choose this weapon	选择这件武器
 Select your Deity's favoured weapon.	选择你所信仰神祇的偏好武器。
@@ -8679,7 +8769,7 @@ By the book: {0}.	照书：{0}。
 {0} minutes	{0} 分钟
 {0} hours	{0} 小时
 Each part of the tabletop (PnP) rules can be left out by itself; that part is then played as in the classic game. Under each heading are its finer rules (◆), which apply under either rule set.	桌面（PnP）规则的每一项都可以单独不用；不用的那一项就照经典玩法。每个标题下还有细项（◆），两种规则都适用。
-Parts of the tabletop rules apply while the rules on the character selection screen are PnP; under the classic rules they are off. Finer rules (◆) apply under either, starting at the book's value under the tabletop rules. Hover over a rule to read what it does. In multiplayer the host's settings decide.	桌面规则的各项只在建角画面选了 PnP 规则时有效，经典规则下关闭。细项（◆）两种规则都适用，桌面规则下从照书的值开始。鼠标停在规则上可看说明。多人游戏以主机的设置为准。
+Parts of the tabletop rules apply while the rules on the character selection screen are PnP; under the classic rules they are off. Finer rules (◆) apply under either, starting at the book's value under the tabletop rules. Each rule says what it does; under a finer rule, whether it works, its default and the book's value. In multiplayer the host's settings decide.	桌面规则的各项只在建角画面选了 PnP 规则时有效，经典规则下关闭。细项（◆）两种规则都适用，桌面规则下从照书的值开始。每条规则下面写了作用；细项另写有没有效、默认值和照书的值。多人游戏以主机的设置为准。
 Search the rules…	搜索规则…
 Only what I changed	只看已改动的
 ◆ Finer rules ({0}) ▸	◆ 细项（{0} 项）▸
@@ -8688,7 +8778,7 @@ Only what I changed	只看已改动的
 That animal companion comes only with a class variant.	这种动物伙伴要选了对应的职业变体才能选。
 AI Dungeon Master	AI 城主
 A language model narrates, voices characters without their own dialogue and answers on the DM channel in games you host. Off by default; needs a key or a local model	由语言模型在你主持的游戏里旁白、替没有自带对话的角色说话，并在 DM 频道回答你。默认关闭；需要密钥或本机模型
-On: in single player games you start, an AI Dungeon Master describes each new area, answers what you say on the DM channel, and speaks for nearby characters that have no dialogue of their own. Takes effect with the next game you start.	开启：在你开始的单人游戏里，AI 城主会描述每个新到的区域、回答你在 DM 频道说的话，并替附近没有自带对话的角色开口。下次开始游戏时生效。
+On: in single player games you start, an AI Dungeon Master describes each new area, answers what you say on the DM channel, and speaks for nearby characters that have no dialogue of their own. Takes effect at once in a game you are hosting, a moment after you change it.	开启：在你开始的单人游戏里，AI 城主会描述每个新到的区域、回答你在 DM 频道说的话，并替附近没有自带对话的角色开口。在你当主机的游戏里改完稍等片刻就生效，不用重开。
 Where the model runs	模型在哪里运行
 Claude, DeepSeek and Command Code are clouds: each needs its own API key or subscription and is billed by its provider. Local or other: any server that speaks the OpenAI chat format, such as Ollama or LM Studio on this computer (free, nothing leaves it), or another cloud.	Claude、DeepSeek、Command Code 都是云端服务：各自需要 API 密钥或订阅，由各家计费。本机或其他：任何使用 OpenAI 聊天格式的服务器，例如这台电脑上的 Ollama 或 LM Studio（免费，数据不离开本机），或其他云端。
 Claude (cloud)	Claude（云端）
@@ -8759,6 +8849,23 @@ Deadly traps	致命陷阱
 Epic traps	史诗陷阱
 materials lost {0}%	损失材料 {0}%
 Craft Trap	制作陷阱
+Each switch says what it does and whether it does anything in this game: "Works", "Tabletop: fixed" (the tabletop rules set it, so your value counts only under the classic rules) or "No effect". Hover for the whole text, open one to change it.	每个开关都写了作用，以及在本游戏里有没有效：“有效”、“桌面规则固定”（桌面规则下由规则决定，你设的值只在经典规则下算）或“无作用”。鼠标停在上面看全文，点进去修改。
+Search switches (name or what it does)…	搜索开关（名称或作用）…
+Works	有效
+Tabletop: fixed	桌面规则固定
+No effect	无作用
+No description yet.	暂无说明。
+Does it work	有没有效
+When unset	没设时
+0 (off), unless the module sets it	0（关），除非模组自己设了
+Under the tabletop rules this is fixed at {0} (3.0 rules: {1}); what you set here counts only under the classic rules.	桌面规则下固定为 {0}（3.0 规则：{1}）；你在这里设的值只在经典规则下算。
+Under the tabletop rules this is fixed at {0}; what you set here counts only under the classic rules.	桌面规则下固定为 {0}；你在这里设的值只在经典规则下算。
+Under the tabletop rules the engine works out this speed itself (the Race speed and Armour speed sub-rules), so this reads as off; it counts under the classic rules.	桌面规则下由引擎自己算这项速度（子规则“种族速度”“护甲速度”），这个开关读起来是关；经典规则下才照开关。
+Under the tabletop rules the material-cost mode chosen at the bazaar decides; this switch counts only when that mode is PRC's.	桌面规则下由奇珍集市选的材料成本方式决定；只有选了 PRC 方式时这个开关才算。
+No effect: this game's character creation replaces PRC's conversation character creator.	无作用：本游戏的建角界面取代了 PRC 的对话建角。
+No effect: it needs the LetoScript program, which this game doesn't run.	无作用：需要 LetoScript 外部程序，本游戏不跑它。
+No effect: no PRC script reads it.	无作用：没有任何 PRC 脚本读取它。
+Works: PRC's scripts read it.	有效：PRC 的脚本会读取它。
 DeepSeek (cloud)	DeepSeek（云端）
 Command Code (cloud)	Command Code（云端）
 The DeepSeek model id: deepseek-flash is fast and cheap, deepseek-v4-pro is larger.	DeepSeek 的模型 id：deepseek-flash 又快又便宜，deepseek-v4-pro 更大。
@@ -8815,3 +8922,85 @@ Spoke as a companion	替同伴说了话
 Noted who a companion is	记下了同伴的为人
 Resume the DM	让城主继续
 Only you hear this	只有你听得见
+How It Works	使用说明
+Where everything in your home is	家里各项功能在哪里
+Getting around your home	家园使用说明
+Everything here is on your own radial menu: right-click your character and open Home.	家里的功能都在你自己的环形菜单里：右键点击你的角色，打开「家」。
+Leave Home takes you back to where you came in. Companions that came in with you go back with you.	「离开家」会带你回到进来的地方，跟你进来的随从也会一起回去。
+Open to Nobody, Open to Party, Open to Anyone: who may come in. Your boxes keep what you put in them; Build Home can open them to guests.	「不对外开放／向队友开放／向所有人开放」决定谁能进来。箱子里放的东西会一直留着；在「建造家园」里可以让访客打开箱子。
+Build Home: Add Room and Add Yard cost gold, Rooms walks you between them, and Furniture Shop sells pieces (it needs the expansion pack).	「建造家园」：「添建房间」和「添建庭院」要花金币，「房间」可以在各房间之间走动，「家具商店」可以买家具（需要扩展包）。
+To set a piece down, right-click it in your pack, choose Furnish and point at the floor. Right-click a piece in the room to turn it or take it back; Build Home's Furniture walks you to one you lost.	要摆家具，就在背包里右键点击家具，选「摆放家具」再点地面。右键点击房间里的家具可以「向左转」「向右转」或「收起来」；找不到摆好的家具时，用「建造家园」里的「家具」走过去。
+Right-click a companion here and choose Stay Here to leave it in your home. Bring Along takes it with you again.	在家里右键点击随从，选「留在这里」就会让它留在家里；选「一起走」它就会再跟着你。
+ClassReason: requires a Draconic Heritage feat.	需要先有一个「龙之血脉」专长
+ClassReason: allows only one Draconic Heritage.	「龙之血脉」只能选一个
+ClassReason: requires a level of {0} or {1}.	需要{0}等级或「{1}」专长
+You must take a Dragon Heritage first.	你必须先有「龙之血脉」专长。
+You need Dragontouched or a level of Sorcerer for Heritage.	「龙之血脉」需要术士等级或「龙触者」专长。
+You cannot select more than one Draconic Heritage.	「龙之血脉」只能选一个。
+You have reached middle age.	你到了中年。
+You have grown old.	你老了。
+You have reached venerable age.	你已到古稀之年。
+You have died of old age.	你寿终正寝了。
+Its years are done: nothing brings it back.	它阳寿已尽，什么也救不回来。
+middle age	中年
+old	老年
+venerable	古稀
+{0} ({1})	{0}（{1}）
+This page remakes an armor, shield or weapon you carry. Get the plain item first; the price shown is only the extra the material costs.	此页是把你身上带着的护甲、盾牌或武器改用特殊原料重做。请先备好一件普通的成品；列出的价格只是原料多收的部分。
+Make a new item	制作一件新的
+Remake an item I carry	改造身上的物品
+This page makes a new armor, shield or weapon of the material. The price shown is the plain item's own price plus the material's extra.	这一页用所选原料新制作一件护甲、盾牌或武器。显示的价格是普通物品本身的价钱加上原料的加价。
+No plain item to make from was found.	找不到可以拿来制作的普通物品。
+Only for finding faults	仅用于排查问题
+Works: the scripts read it	有效：脚本会读取
+Default: {0}	默认：{0}
+By the book (the tabletop start): {0}	照原书（桌面规则起始值）：{0}
+You changed it	你改过
+Wind: strong, {0} mph.	风：强风，{0} 英里／时。
+Wind: severe, {0} mph.	风：烈风，{0} 英里／时。
+Wind: windstorm, {0} mph.	风：风暴，{0} 英里／时。
+Wind: hurricane, {0} mph.	风：飓风，{0} 英里／时。
+Wind: tornado, {0} mph.	风：龙卷风，{0} 英里／时。
+The wind pushes you back!	风把你向后吹去！
+The wind batters you and blows you back!	狂风把你吹得东倒西歪，向后退去！
+The wind tears at you and hurls you away!	狂风撕扯着你，把你远远抛开！
+You catch your falling friend.	你接住了坠落的同伴。
+A friend catches you as you fall.	你坠落时被同伴接住了。
+You can't reach your falling friend in time.	你来不及接住坠落的同伴。
+The wind knocks you down!	你被风吹倒了！
+The wind sweeps you off your feet and rolls you along!	狂风把你掀翻，滚出老远！
+The tornado sucks you in!	龙卷风把你吸了过去！
+The tornado picks you up!	龙卷风把你卷上了天！
+The tornado batters you!	龙卷风把你抛来甩去！
+The tornado hurls you out!	龙卷风把你远远甩了出去！
+PRC8's template option works only in a game that plays PRC8's templates.	这个选项只在玩旧版模板的游戏里生效。
+ Next new game: {0}.	下一场新游戏：{0}
+the new templates	新版模板
+PRC8's templates	旧版模板
+ Press to switch.	（点卡片切换）
+In multiplayer the host's settings decide. The options' Replaced systems page has the same switch.	多人游戏以主机的设置为准。选项里「替换系统」页也有同一个开关。
+The AI Dungeon Master could not start: {0}	AI 城主没能启动：{0}
+Check the provider, the model name and the key under Options, Gameplay, AI Dungeon Master.	请到「选项 → 游戏 → AI 城主」检查模型来源、模型名称和密钥。
+You are not hosting this game, so the AI Dungeon Master is the host's to switch on.	这局不是你当主机，AI 城主要由主机打开。
+The material doesn't suit this item	这种原料不适合这件物品
+The price is what the material table adds to the item's price (gold); an item can be of only one special material.	价格是原料表给这件物品加的价钱（金币）；一件物品只能用一种特殊原料。
+Make a contingent spell	制作暂效法术
+A spell stored in a creature, let off when something happens to it	把一个法术存进生物身上，它出事时自动生效
+Contingent spell	暂效法术
+You have no spell ready to store.	你没有备好可以存进去的法术。
+Who carries it	谁来携带
+When it goes off	什么时候触发
+Share of hit points (for the first condition)	生命值比例（用于第一个条件）
+Hit points fall below a share	生命值降到某个比例以下
+Hit in melee	被近战击中
+A spell is aimed at it	有法术瞄准了它
+Fighting starts	战斗开始
+Knocked down, asleep or dying	倒地、睡着或濒死
+Grappled	被擒抱
+Charmed, confused, frightened, dominated, held, dazed or stunned	被魅惑、混乱、恐惧、支配、麻痹、眩晕或震慑
+Choose the spell to store.	请选择要存的法术。
+Choose when it goes off.	请选择触发条件。
+The share of hit points has to be between 1 and 99.	生命值比例必须在 1 到 99 之间。
+Whoever carries it has to be you or a follower beside you.	携带者必须是你自己或身边的跟随者。
+That creature already carries as many as it has hit dice.	那个生物携带的暂效法术已经和它的生命骰一样多。
+A spell it needs isn't at hand.	它需要的法术手边没有。

@@ -359,6 +359,8 @@ public static partial class ObjectSerializer
         Sync(s, "OW_AgePhys", GffType.Byte, c.AgePhysical, 0);
         Sync(s, "OW_AgeMent", GffType.Byte, c.AgeMental, 0);
         Sync(s, "OW_AgeVer", GffType.Byte, c.AgeRules, 0);
+        SyncFloat(s, "OW_AgeHrs", c.AgeHours, 0);
+        Sync(s, "OW_AgeLife", GffType.Int, c.AgeLife, 0);
         Str(s, "Subrace", GffType.ExoString, c.Subrace);
         Str(s, "Deity", GffType.ExoString, c.Deity);
         Sync(s, "SoundSetFile", GffType.Word, Rules.EffectSystem.Polymorph(c)?.OldSoundSet ?? c.SoundSet, 0);

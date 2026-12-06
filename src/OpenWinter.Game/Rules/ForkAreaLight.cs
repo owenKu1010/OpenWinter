@@ -99,3 +99,28 @@ public static class ForkAreaLight
         && !(CreatureRules.NightSightOf(w, observer) == NightSight.Dark && apart <= CreatureRules.DarkvisionFeetOf(w, observer) * (double)CreatureRules.FeetToMeters)
         && CreatureRules.BlindsightFeet(w, observer) * (double)CreatureRules.FeetToMeters < apart;
 }
+
+/// <summary>
+/// Request 508: how well lit the place a creature stands is: 0 dark, 1 dim (shadowy: night outdoors, or a zone at half light or
+/// less), 2 normal or bright. The place says it by the area's integer local <see cref="AreaLocal"/> (0, 1 or 2; an interior a
+/// script keeps dark or dim) or, unset, by the clock (outdoors at night is dim, <see cref="ForkDimSight.Dim"/>); a creature that
+/// carries a light or glows (<see cref="ForkLight"/>) stands in normal light of its own; a light-changing area of effect
+/// (<see cref="ForkAreaLight"/>) at 0% makes it dark and at 50% or less dim, whatever else. Both rule sets alike.
+/// </summary>
+public static class ForkLightLevel
+{
+    public const string AreaLocal = "OW_LIGHT_LEVEL";
+    public const int Dark = 0, Dim = 1, Bright = 2;
+
+    public static int Of(World w, GameObject o)
+    {
+        int level = o.Area is { } area && area.Locals.Ints.TryGetValue(AreaLocal, out int said) ? Math.Clamp(said, Dark, Bright)
+            : ForkDimSight.Dim(w, o.Area) ? Dim : Bright;
+        if (level < Bright && o is Creature c && (ForkLight.Feet(c) > 0 || ForkDimSight.CarriesLight(w, c))) level = Bright;
+        int zone = ForkAreaLight.At(w, o);
+        return Math.Min(level, zone <= 0 ? Dark : zone <= 50 ? Dim : Bright);
+    }
+
+    /// <summary>Whether the place is dim or dark.</summary>
+    public static bool Dimly(World w, GameObject o) => Of(w, o) <= Dim;
+}

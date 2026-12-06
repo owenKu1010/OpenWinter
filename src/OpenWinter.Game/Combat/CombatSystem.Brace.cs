@@ -7,10 +7,10 @@ namespace OpenWinter.Game.Combat;
 /// <summary>
 /// A weapon set against a charge (request 522; PHB p.113 "Ready", p.116 spear and longspear: "if you ready it against a charge,
 /// it deals double damage"). A creature whose main weapon has fork_weaponuse SetAgainstCharge 1 sets it with
-/// <see cref="SetAgainstCharge"/> (a standard action); for a round, until it moves more than a step or attacks, the first
-/// enemy charging at it that comes within the weapon's reach is struck at once (the readied attack, not an attack of opportunity),
-/// double damage if it hits. Any charge counts (the charge maneuver, a player's or a creature's own); a ranged weapon can't be
-/// set. The engine sets nothing for creatures nobody plays: a script's or an AI's business. Tabletop rules only.
+/// <see cref="SetAgainstCharge"/> (a standard action) for a round (until it moves more than a step). The blow itself is
+/// the one <see cref="MeetCharge"/> already makes when a charge comes at one who is readied (an idle creature, or OW_SET_CHARGE 1):
+/// a braced creature counts as readied even while it fights, so a script or a player's menu can ask for it. One strike, double
+/// damage once. A ranged weapon can't be set. Tabletop rules only.
 /// </summary>
 public sealed partial class CombatSystem
 {
@@ -28,32 +28,39 @@ public sealed partial class CombatSystem
         return BraceSet;
     }
 
-    /// <summary>Whether <paramref name="c"/> has a weapon set against a charge now.</summary>
-    public bool IsBraced(Creature c) => TryState(c) is { Braced: not null };
+    /// <summary>
+    /// Whether <paramref name="c"/> has set its weapon on purpose: for a round, until it moves more than a step. The strike
+    /// itself is <see cref="MeetCharge"/>'s (<see cref="SetWeapon"/> counts a braced creature as readied even while it fights).
+    /// </summary>
+    public bool IsBraced(Creature c)
+    {
+        if (TryState(c) is not { Braced: { } braced } s) return false;
+        if (_world.RuleTime <= braced.Until && !c.IsDead && Vector3.Distance(c.Position, braced.From) <= ReadyStep) return true;
+        s.Braced = null;
+        return false;
+    }
 
-    /// <summary>A creature charges: whoever has set a weapon against it, and reaches and sees it, strikes now, for double damage.</summary>
-    public void StrikeCharger(Creature charger)
+    /// <summary>
+    /// A creature charges <paramref name="target"/>: whoever else has set a weapon against a charge (<see cref="SetAgainstCharge"/>),
+    /// reaches and sees the charger, strikes once now, double damage (the flag <see cref="AttackContext.SetAgainstCharge"/>).
+    /// The target itself is <see cref="MeetCharge"/>'s, so nobody strikes twice for one charge.
+    /// </summary>
+    public void StrikeCharger(Creature charger, Creature target)
     {
         if (charger.Area is not { } area || Creature is not { } r) return;
         foreach (var o in area.Objects.ToArray())
         {
             if (charger.IsDead || charger.Area != area) return;
-            if (o is not Creature c || c == charger || TryState(c) is not { Braced: { } braced } s) continue;
-            if (_world.RuleTime > braced.Until || c.IsDead || Vector3.Distance(c.Position, braced.From) > ReadyStep)
-            {
-                s.Braced = null;
-                continue;
-            }
+            if (o is not Creature c || c == charger || c == target || !IsBraced(c)) continue;
             if (!CanAttack(c) || !_world.Factions.IsEnemyOf(c, charger) || !CombatHooks.CanSee(_world, c, charger)) continue;
-            if (r.Weapons(c).Main is not { } weapon || !ForkWeapons.SetsAgainstCharge(_world, weapon)) { s.Braced = null; continue; }
-            if (Distance2(c, charger) > MeleeReach(c, charger)) continue;
-            s.Braced = null;
-            bool idle = TargetOf(c) == GameObject.InvalidId && !(c.Actions.Count > 0 && c.Actions[0] is AttackAction);
+            if (r.Weapons(c).Main is not { } weapon || !ForkWeapons.SetsAgainstCharge(_world, weapon)) { State(c).Braced = null; continue; }
+            if (Distance2(c, charger) > MeetCharge_Reach(c, charger)) continue;
+            State(c).Braced = null;
             var a = Rules.Context(c, charger, weapon, false, Dice);
-            a.AgainstCharge = true;
+            a.SetAgainstCharge = true;
             Resolve(a);
-            if (idle && !c.IsDead && !charger.IsDead && !HitPoints.IsDead(charger))
-                c.Actions.Insert(0, new AttackAction { Target = charger.Id });
         }
     }
+
+    float MeetCharge_Reach(Creature c, Creature charger) => MeleeReach(c, charger);
 }

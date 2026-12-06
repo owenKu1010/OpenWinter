@@ -483,7 +483,7 @@ public sealed partial class CombatSystem : IWorldSystem
         TwoHandedWeapons.FreeOffHand(_world, c);
         OpenWinter.Game.Rules.ForkRun.Stop(_world, c);                 // a run ends with an attack
         s.Plan = DervishRules.StartRound(_world, c, Rules.PlanRound(c).ToList());
-        if (s.Plan.Count > 1 && OpenWinter.Game.Rules.ForkConstruct.Disabled(_world, c)) s.Plan.RemoveRange(1, s.Plan.Count - 1);   // request 485: disabled, one swing
+        if (s.Plan.Count > 1 && (OpenWinter.Game.Rules.ForkConstruct.Disabled(_world, c) || OpenWinter.Game.Rules.ForkTemplates.SingleAction(c))) s.Plan.RemoveRange(1, s.Plan.Count - 1);   // request 485: disabled, one swing (533a: a zombie, single actions only)
         s.Hands = new HandHits();
         s.Rend = null;
         // An attack of opportunity owed from a cast is this round's first swing, on top of its own attacks.
@@ -866,6 +866,16 @@ public sealed partial class CombatSystem : IWorldSystem
 
     /// <summary>How far a creature can be and still hit in melee: a little beyond where it stands to fight.</summary>
     public float MeleeReach(Creature c, GameObject target) => MeleeDistance(c, target) + 0.5f + OpenWinter.Game.Rules.CreatureRules.ExtraReach(_world, c);
+
+    /// <summary>
+    /// A melee blow at one who isn't adjacent: farther than it would reach without its reach weapon and its own long reach
+    /// (cover then counts as for a shot, PHB p.150).
+    /// </summary>
+    public bool ReachBlow(Creature c, GameObject target)
+    {
+        var weapon = Creature is { } r ? ForkWeapons.MeleeInHand(_world, r, c, out _) : null;
+        return Distance2(c, target) > MeleeReach(c, target) - ForkWeapons.ExtraReach(_world, c, weapon) - OpenWinter.Game.Rules.CreatureRules.ExtraReach(_world, c);
+    }
 
     /// <summary>
     /// Inside the reach of a weapon that only strikes at a distance (a longspear: fork_weaponuse ReachFeet without

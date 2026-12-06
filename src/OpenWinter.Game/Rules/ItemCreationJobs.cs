@@ -171,6 +171,7 @@ public sealed class ItemCreationJobs : IWorldSystem
         if (j.Kind == (int)CraftKind.Staff) { StaffMaking.Finish(_world, maker, j); return; }
         if (j.Kind == (int)CraftKind.Rod) { RodMaking.Finish(_world, maker, j); return; }
         if (j.Kind == (int)CraftKind.Construct) { ConstructMaking.Finish(_world, maker, j); return; }
+        if (j.Kind == (int)CraftKind.Contingent) { ContingentMaking.Finish(_world, maker, j); return; }
         var made = _world.Inventory.CreateOn(j.Resref, maker, 1, "");
         if (made == null) { _world.Output?.SendMessage(maker, "The item could not be finished."); return; }
         made.Properties.RemoveAll(p => p.Type == ItemRules.PropCastSpell);

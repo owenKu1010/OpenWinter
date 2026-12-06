@@ -290,42 +290,9 @@ public partial class Main : Node3D
                 LoadOnLogin = _args.GetValueOrDefault("load"), // Load Game / Continue from the main menu
             });
             GD.Print($"[server] module loaded: {world.Areas.Count} areas in {sw.ElapsedMilliseconds} ms");
-            // The AI Dungeon Master: off unless config/local.json has an enabled "aiDm" object.
-            // The Options page wins when it is switched on; otherwise the file (for hosts who set it up by hand).
-            {
-                var aiDm = world.System<OpenWinter.Game.AiDm.AiDmSystem>();
-                string aiDmLogs = System.IO.Path.Combine(cfg.WriteRoot ?? cfg.UserRoot, "logs");
-                var o = Settings.Current.AiDm;
-                if (!o.Enabled) aiDm.ConfigureFromFile(cfg.SourcePath, aiDmLogs);
-                else
-                    try
-                    {
-                        bool[] levels = [true, o.Npcs, o.Encounters, o.Rewards];
-                        aiDm.Configure(new OpenWinter.Game.AiDm.AiDmSettings
-                        {
-                            Plan = !o.PlanEnabled || o.PlanModel.Trim().Length == 0 ? null : new OpenWinter.Game.AiDm.AiDmSettings
-                            {
-                                Enabled = true,
-                                Provider = o.PlanProvider != 0 ? OpenWinter.Game.AiDm.AiDmProviderKind.OpenAiCompatible : OpenWinter.Game.AiDm.AiDmProviderKind.Anthropic,
-                                Model = o.PlanModel.Trim(), Endpoint = OpenWinter.Client.Preferences.AiDmOptions.EndpointOf(o.PlanProvider, o.PlanEndpoint),
-                                ApiKey = o.PlanApiKey.Length > 0 || o.PlanProvider != o.Provider ? o.PlanApiKey : o.ApiKey,
-                                Levels = levels, MaxOutputTokens = 2000, Effort = "medium",
-                                TimeoutSeconds = OpenWinter.Client.Preferences.AiDmOptions.TimeoutOf(o.PlanProvider, planning: true),
-                                MaxCallsPerMinute = Math.Clamp(o.CallsPerMinute, 1, 60),
-                                DailyTokenBudget = Math.Max(0, o.DailyKiloTokens) * 1000L,
-                            },
-                            Enabled = true,
-                            Provider = o.Provider != 0 ? OpenWinter.Game.AiDm.AiDmProviderKind.OpenAiCompatible : OpenWinter.Game.AiDm.AiDmProviderKind.Anthropic,
-                            Model = o.Model, Endpoint = OpenWinter.Client.Preferences.AiDmOptions.EndpointOf(o.Provider, o.Endpoint), ApiKey = o.ApiKey,
-                            Levels = levels,
-                            TimeoutSeconds = OpenWinter.Client.Preferences.AiDmOptions.TimeoutOf(o.Provider, planning: false),
-                            MaxCallsPerMinute = Math.Clamp(o.CallsPerMinute, 1, 60),
-                            DailyTokenBudget = Math.Max(0, o.DailyKiloTokens) * 1000L,
-                        }, null, aiDmLogs);
-                        GD.Print($"[aidm] on (options): {o.Provider switch { 0 => "Claude", 2 => "DeepSeek", 3 => "Command Code", _ => "local/other" }}, model {o.Model}");
-                    }
-                    catch (Exception e) { GD.PushWarning($"[aidm] not started: {e.Message}"); }   // e.g. no key at all: the game still starts
-            }
+            // The AI Dungeon Master: the Options page, or config/local.json for hosts who set it up by hand (Main.AiDm.cs).
+            ApplyAiDm();
+            Settings.Changed += OnAiDmOptions;
             if (int.TryParse(_args.GetValueOrDefault("hour"), out var hour)) world.Clock.Set(hour, 0, 0, 0);
             var (loop, serverEnd) = LoopbackConnection.CreatePair();
             _server.Accept(serverEnd);
@@ -636,6 +603,7 @@ public partial class Main : Node3D
         hud.AddChild(UI.CharGen.SpellRelearnWindow.Create(_session));
         UI.PackMissingNotice.Watch(_session, hud);
         UI.HomeIntroNotice.Watch(_session, hud);
+        UI.HomeGuideNotice.Watch(_session, hud);
         UI.FatePrompt.Watch(_session, hud);
         UI.HandbookNotice.Watch(_session, hud);
         UI.ComponentLackNotice.Watch(_session, hud);

@@ -208,10 +208,73 @@ public class ForkDragonRiteTests
         Assert.False(pc.Locals.Ints.ContainsKey(ForkRaceOverlay.FeatDebtLocal));
         Assert.Equal(0, ForkDragonRite.Stage(pc));
         Assert.Equal(0, pc.AgePhysical + pc.AgeMental);
+        Assert.Equal(ForkAging.Version, pc.AgeRules);            // it still grows old (the book only clears the years' marks)
         Assert.Contains(ForkRaceOverlay.Carried(pc), s => s.GetString("Name") == ForkDragonRite.AspectLocal);
         Assert.Equal("done", JsonDocument.Parse(JsonSerializer.Serialize(ForkDragonRite.Describe(w, pc))).RootElement.GetProperty("stage").GetString());
         Assert.Contains(ForkDragonRite.Checks(w, pc), k => k is { Code: "once", Ok: false });
         Assert.Equal(ForkDragonRite.Refusal.NotChoosing, ForkDragonRite.Finish(w, pc, new([], [], 0, 0, 0)));
+    }
+
+    /// <summary>A human of that age, old and worn, who has done the rite (Races of the Dragon p.10), with this fork_age.</summary>
+    static (ModuleTransitionTests.Fixture F, World W, Creature Pc) Reborn(string ages, int age)
+    {
+        var (f, w, pc) = Make();
+        w.Resources.AddFirst(Tables(("fork_age", ages)));
+        w.Resources.ClearCaches();
+        Running(w, pc);
+        pc.Template.SetWord("SkillPoints", 0);
+        pc.Feats.AddRange([200, 201, 202]);
+        pc.Skills[Search] = 100;
+        pc.AgeRules = ForkAging.Version;
+        pc.Age = age;
+        ForkAging.Settle(w, pc);
+        Hours(w, pc, 30);
+        pc.IsResting = true;
+        Hours(w, pc, 30);
+        pc.IsResting = false;
+        var (skillDebt, _) = ForkRaceOverlay.Preview(w, pc, Dwarf);
+        Assert.Equal(ForkDragonRite.Refusal.None, ForkDragonRite.Finish(w, pc, new([200], [(Search, skillDebt)], 1, 0, 0)));
+        return (f, w, pc);
+    }
+
+    const string HumanAges = "Race Adult Dice1 Dice2 Dice3 Middle Old Venerable MaxDice\r\n0 6 15 1d4 1d6 2d6 35 53 70 2d20\r\n";
+    const string DragonbornAges = HumanAges + "1 0 0 1d4 1d6 2d6 200 300 400 2d100\r\n";
+
+    [DataFact]
+    public void RebirthWipesTheYearsMarksButTheDragonbornGrowsOldAgainByItsOwnTable()
+    {
+        // Races of the Dragon p.10 (age, Table 1-1): an adult whatever it was before; middle age at 200 years, old at 300, venerable at 400.
+        var (f, w, pc) = Reborn(DragonbornAges, 75);
+        using var _ = f;
+        Assert.Equal(ForkAging.Version, pc.AgeRules);            // still ages: nothing in the book stops it
+        Assert.Equal(0, pc.AgePhysical + pc.AgeMental);          // the marks of the old body's years are gone
+        Assert.Equal(0, pc.Age);                                 // its years begin from the egg
+        Assert.True(ForkAging.Applies(w, pc));
+        Assert.False(ForkAging.Settle(w, pc));                   // the human's venerable age is not put back
+        Assert.Equal(ForkAging.Adult, ForkAging.Stage(w, pc));
+
+        pc.Age = 199;
+        Assert.False(ForkAging.Settle(w, pc));
+        pc.Age = 200;
+        Assert.True(ForkAging.Settle(w, pc));
+        Assert.Equal((ForkAging.MiddleAge, ForkAging.MiddleAge), (pc.AgePhysical, pc.AgeMental));
+        pc.Age = 400;
+        Assert.True(ForkAging.Settle(w, pc));
+        Assert.Equal(ForkAging.Venerable, pc.AgePhysical);
+    }
+
+    [DataFact]
+    public void RebirthWithoutADragonbornAgeRowCountsTheOldRacesTableFromAdulthood()
+    {
+        var (f, w, pc) = Reborn(HumanAges, 75);
+        using var _ = f;
+        Assert.Equal(ForkAging.Version, pc.AgeRules);
+        Assert.Equal(15, pc.Age);                                // a new adult, as its race's table has adults
+        Assert.Equal(0, pc.AgePhysical + pc.AgeMental);
+        Assert.False(ForkAging.Settle(w, pc));
+        pc.Age = 35;
+        Assert.True(ForkAging.Settle(w, pc));
+        Assert.Equal(ForkAging.MiddleAge, pc.AgeMental);
     }
 
     [DataFact]
