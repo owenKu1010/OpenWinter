@@ -124,12 +124,13 @@ public static partial class ClassPanels
     public static string Emblem(World w, PanelGroup g)
     {
         static string Key(string s) => new([.. s.ToLowerInvariant().Where(char.IsLetterOrDigit)]);
+        static bool Same(string label, string title) => label.Length > 0 && (label == title || (label.Length >= 8 && title.Length >= 8 && (label.StartsWith(title) || title.StartsWith(label))));   // "DispassionateWatcherOfChrone" is the "Dispassionate Watcher" panel
         static string Art(string s) => s.Length > 0 && s != "****" ? s : "";
         string title = Key(g.Title);
         var classes = w.Resources.TwoDA("classes");
         for (int i = 0; i < classes.RowCount; i++)
         {
-            if (Key(classes.Get(i, "Label")) != title && Key(Tlk(w, classes.GetInt(i, "Name", -1), "")) != title) continue;
+            if (!Same(Key(classes.Get(i, "Label")), title) && !Same(Key(Tlk(w, classes.GetInt(i, "Name", -1), "")), title)) continue;
             if (Art(classes.Get(i, "Icon")) is { Length: > 0 } icon) return icon;
         }
         var feats = w.Resources.TwoDA("feat");
