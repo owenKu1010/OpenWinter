@@ -12,7 +12,7 @@ namespace OpenWinter.Client.UI;
 /// 中间的 3D 预览即时跟着变，按「确定」才送给服务端（接口需求 459：look-body、look-item）。
 /// 「角色」页：头、体型、翅膀、尾巴、18 个身体部件、肤发纹身颜色、缩放。「装备」页：选一件穿着的装备，
 /// 盔甲 18 部件加长袍、武器上中下三段、头盔盾牌披风的模型号，与 6 种材质颜色。
-/// 服务端接口还没有之前不从 HUD 开（工作流 §21），只由 --verify-look 打开。
+/// 从 HUD 右下的「外观工坊」按钮打开（zh-api 已并入，look-* 接真服务端：LookWindow.Server.cs）。
 /// </summary>
 public partial class LookWindow : Control
 {
@@ -100,7 +100,8 @@ public partial class LookWindow : Control
         var foot = Ui.HBox(10);
         foot.Alignment = BoxContainer.AlignmentMode.End;
         root.AddChild(foot);
-        foot.AddChild(Ui.Text("Changes show here first; nothing is changed until you confirm.", Ui.TextStyle.Caption, Palette.TextSecondary));
+        _result = Ui.Text("Changes show here first; nothing is changed until you confirm.", Ui.TextStyle.Caption, Palette.TextSecondary);
+        foot.AddChild(_result);
         foot.AddChild(Ui.Spacer());
         var reset = Ui.Ghost("Undo changes", Reset);
         reset.Name = "LookReset";
@@ -131,6 +132,8 @@ public partial class LookWindow : Control
         _look = Copy(_original);
         _item = _look.Equipment.Count > 0 ? 0 : -1;
         _misc = null;
+        _items.Clear();
+        Session.Request("look-open", new { target = id });
         Session.Request("ccoh-misc-list", new { target = id });
         Page(_page);
     }
@@ -150,26 +153,9 @@ public partial class LookWindow : Control
     /// <summary>Sends the changes (interface request 459). Only what differs from the original goes.</summary>
     void Confirm()
     {
-        var a = _look;
-        if (!Same(a, _original, gear: false))
-            Session.Request("look-body", new
-            {
-                target = _subject, head = (int)(a.BodyParts.Length > 0 ? a.BodyParts[0] : 1), pheno = (int)a.Phenotype, wings = a.Wings, tail = a.Tail,
-                parts = a.BodyParts.Select(p => (int)p).ToArray(), colors = a.Colors.Select(c => (int)c).ToArray(), scale = a.Scale,
-            });
-        for (int i = 0; i < a.Equipment.Count && i < _original.Equipment.Count; i++)
-        {
-            var (now, was) = (a.Equipment[i], _original.Equipment[i]);
-            if (now.ModelParts.SequenceEqual(was.ModelParts) && now.Colors.SequenceEqual(was.Colors) && now.ArmorParts.SequenceEqual(was.ArmorParts)) continue;
-            Session.Request("look-item", new
-            {
-                target = _subject, slot = now.Slot,
-                parts = now.ModelParts.Select(p => (int)p).ToArray(), colors = now.Colors.Select(c => (int)c).ToArray(),
-                armorParts = now.ArmorParts.Select(p => (int)p).ToArray(),
-            });
-        }
-        _original = Copy(a);
-        Visible = false;
+        Say(UiLanguage.T("Sent: the server answers below."), Palette.TextSecondary);
+        SendChanges();
+        _original = Copy(_look);
     }
 
     static bool Same(Appearance x, Appearance y, bool gear) =>

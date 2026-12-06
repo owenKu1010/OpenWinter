@@ -10,7 +10,8 @@ namespace OpenWinter.Client.UI;
 /// 权杖的侦测结果（需求 397，J6；FORK_API 101、103）：通知 rod-detect。没有 kind＝侦测敌人
 /// {count, nearest, list:[{id, bearing 正北顺时针度数, distance 米}]}（60 尺内敌意生物）；kind "metal"＝金属与矿物侦测，
 /// 每项多 mass（磅）与 mineral。画面上方一张卡：共几个、最近几米，再逐项写方位（由 bearing 换成八方位）与距离，
-/// 金属版加重量与「矿物」。12 秒后自己收起，也可以按关闭。还没在小地图上标记（要小地图的标记接口）。
+/// 金属版加重量与「矿物」。12 秒后自己收起，也可以按关闭。
+/// 小地图与大地图同时给每一项画一个闪动的圈 6 秒（MapView.Sense；知道那个物件就跟着它，不知道就用方位与距离推算）。
 /// </summary>
 public partial class RodDetectNotice : PanelContainer
 {
@@ -31,12 +32,12 @@ public partial class RodDetectNotice : PanelContainer
     {
         session.NotifyReceived += m =>
         {
-            if (m.Kind == "rod-detect") Show(over, m);
+            if (m.Kind == "rod-detect") Show(over, m, session);
         };
     }
 
     /// <summary>Shows the card for a rod-detect notify (also --verify-rod-detect).</summary>
-    public static void Show(Node over, NotifyMessage m)
+    public static void Show(Node over, NotifyMessage m, ClientSession? session = null)
     {
         using var doc = JsonDocument.Parse(m.Json);
         var d = doc.RootElement;
@@ -48,6 +49,9 @@ public partial class RodDetectNotice : PanelContainer
                 hits.Add(new Hit(h.TryGetProperty("id", out var id) && id.TryGetUInt32(out var u) ? u : 0, Num(h, "bearing"), Num(h, "distance"), Num(h, "mass"),
                     h.TryGetProperty("mineral", out var mi) && mi.ValueKind == JsonValueKind.True));
         int count = d.TryGetProperty("count", out var c) && c.TryGetInt32(out var n) ? n : hits.Count;
+        // The minimap and the map mark each one for a few seconds (from where the player stands now).
+        if (session?.Controlled is { } me)
+            Map.MapView.Sense(hits.Select(h => (h.Id, h.Bearing, h.Distance)), new Vector2(me.Position.X, me.Position.Y), metal);
         over.GetNodeOrNull("RodDetectNotice")?.Free();
         over.AddChild(new RodDetectNotice(metal, count, Num(d, "nearest"), hits) { Name = "RodDetectNotice" });
     }

@@ -12,7 +12,7 @@ namespace OpenWinter.Client.UI;
 /// 坐骑（CCOH 原生化第三批，接口需求 459 第三批，J3）：列出身边的生物，选一只看 3D 预览，按「上马」骑上去（服务端判断体型、
 /// 距离、区域），「下马」下来。服务端回 mount 通知，结果码照 docs/FORK_API.md：1 上了、2 下来了、0 经典规则（原版马匹菜单管）、
 /// −1 不行、−2 不够大、−3 不在身边、−4 这里不许骑、−5 被拒、10 不是你的、11 没这只坐骑。只在桌面规则下有用。
-/// 服务端接口还没进这条线之前不从 HUD 开（工作流 §21），只由 --verify-mount 打开。
+/// 从 HUD 右下的按钮打开（zh-api 已并入）。
 /// </summary>
 public partial class MountWindow : Control
 {
