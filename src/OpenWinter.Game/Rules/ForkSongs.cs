@@ -282,7 +282,7 @@ public static class ForkSongs
     /// Request 456 item 26: a song the engine itself casts as a feat (the original bard songs, a war chanter's) is a row of
     /// fork_song.2da with its spell in the optional Spell column. Casting it asks the performance checks around it (kind 2; a
     /// failure loses it) and then counts as playing that row for as long as the row says (its Rounds, Concentrate, a hit, silence,
-    /// another song), without spending a use or an action the cast does not already: the spell's own script does the work. False:
+    /// another song), and runs the row's Script with OW_SONG_EVENT 1 at the start, 2 each round and 3 at the stop (tabletop rules only), without spending a use or an action the cast does not already: the spell's own script does the work. False:
     /// the performance was disrupted, the cast is lost.
     /// </summary>
     public static bool Performs(World w, Creature c, int spell)
@@ -291,7 +291,7 @@ public static class ForkSongs
         int row = -1;
         for (int r = 0; r < t.RowCount; r++)
             if (t.GetInt(r, "Spell", -1) == spell && (t.Get(r, "Label") ?? "") is not ("" or "****")) { row = r; break; }
-        if (row < 0) return true;
+        if (row < 0 || !ForkClassRules.Pnp(w)) return true;   // request 456 item 49: under classic rules a song is just its spell
         if (Silent(c)) return false;
         if (ForkInterference.Check(w, c, ForkInterference.KindPerform, spell)) return false;
         if (Playing(w, c, row)) return true;

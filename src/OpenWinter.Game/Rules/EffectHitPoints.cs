@@ -477,6 +477,7 @@ public static class HitPoints
                 && (e.SubType != k.Unyielding || EffectSystem.IsStateEffect(k, e)));
             // A polymorphed creature changes back as it dies.
             world.System<EffectSystem>().EndPolymorphNow(c);
+            ForkForms.RevertOnDeath(world, c);   // request 470 item 4: any fork_form form ends with the creature (PnP)
             world.MarkChanged(c);
             // Native soundsets use slot 18 for the automatic death cry, without chat text.
             WorldObjects.VoiceService.Play(world, c, 18, caption: false);

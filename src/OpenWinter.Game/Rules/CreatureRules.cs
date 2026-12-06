@@ -1235,6 +1235,7 @@ public static partial class CreatureRules
         }
         best = Math.Max(Math.Max(Math.Max(Math.Max(best, feat), ForkDragons.SpellResistance(w, c)), Combat.ForkStack.SpellResistance(w, c)), ForkMonsterClass.SpellResistance(w, c));
         best = Math.Max(best, ForkAbsorbSR.Value(w, c));
+        best = Math.Max(best, ForkSpellResTable.Value(w, c));   // request 470 item 2: fork_spellres, PnP
         // A spell resistance a script set stands until the creature's spell resistance effects change, and then is
         // gone (nwserver nwnx_creature_spells: 15 set, 20 from an effect, 0 once it ended).
         if (c.Overrides?.SpellResistance is int set)

@@ -70,7 +70,7 @@ public static partial class ForkRods
         int unique = UniquePowerRow(r);
         string props = unique >= 0 ? $"15,{unique},3,10,0,0" : "****";   // Cast Spell: Unique Power, three uses a day
         var extra = r.TwoDA("fork_metamagic");
-        var sb = new StringBuilder("2DA V2.0\n\n").Append("Key Name Price CasterLevel Spells Feats Props Effect Meta MaxLevel Uses Base\n");
+        var sb = new StringBuilder("2DA V2.0\n\n").Append("Key Name Price CasterLevel Spells Feats Props Effect Meta MaxLevel Uses Base Summon\n");
         int row = 0;
         foreach (var spec in Specs)
             for (int t = 0; t < 3; t++)
@@ -82,19 +82,19 @@ public static partial class ForkRods
                 sb.Append(row++).Append(' ').Append(Tier[t]).Append("Meta").Append(spec.Key).Append(" \"").Append(name).Append("\" ")
                   .Append(spec.Prices[t]).Append(' ').Append(spec.Cl).Append(" **** ")
                   .Append(feat >= 0 ? feat.ToString() : "****").Append(' ').Append(props).Append(' ')
-                  .Append(EffectMetamagic).Append(' ').Append(spec.Meta).Append(' ').Append(TierMax[t]).Append(" 3 ****\n");
+                  .Append(EffectMetamagic).Append(' ').Append(spec.Meta).Append(' ').Append(TierMax[t]).Append(" 3 **** ****\n");
             }
         // The rods with no engine effect of their own: what they are is their item properties (DMG p.237-). Rows are only ever appended.
         foreach (var o in Others)
         {
             string p = o.Props switch { "greater-dispelling" => CastRow(r, 67, 3, 10), "dispel" => CastRow(r, 41, 3, 10), "unique-3day" => UniquePowerRow(r) is >= 0 and var u3 ? $"15,{u3},3,10,0,0" : "****", _ when o.Props.Contains("unique-atwill") => o.Props.Replace("unique-atwill", UniquePowerRow(r) is >= 0 and var ua ? $"15,{ua},3,13,0,0" : "****").Replace(";****", ""), "viper" => "6,0,2,2,0,0;" + (UniquePowerRow(r) is >= 0 and var u ? $"15,{u},3,8,0,0" : "6,0,2,2,0,0"), _ => o.Props };
             sb.Append(row++).Append(' ').Append(o.Key).Append(" \"").Append(o.Name).Append("\" ").Append(o.Price).Append(' ').Append(o.Cl).Append(' ')
-              .Append(o.Spells.Length > 0 ? o.Spells : "****").Append(" **** ").Append(p).Append(' ').Append(o.Effect.Length > 0 ? o.Effect : "****").Append(" **** **** **** ").Append(o.Base >= 0 ? o.Base.ToString() : "****").Append("\n");
+              .Append(o.Spells.Length > 0 ? o.Spells : "****").Append(" **** ").Append(p).Append(' ').Append(o.Effect.Length > 0 ? o.Effect : "****").Append(" **** **** **** ").Append(o.Base >= 0 ? o.Base.ToString() : "****").Append(' ').Append(o.Summon.Length > 0 ? o.Summon : "****").Append("\n");
         }
         return sb.ToString();
     }
 
-    sealed record Other(string Key, string Name, int Price, int Cl, string Spells, string Props, string Effect = "", int Base = -1);
+    sealed record Other(string Key, string Name, int Price, int Cl, string Spells, string Props, string Effect = "", int Base = -1, string Summon = "");
 
     /// <summary>
     /// Rods that are their properties alone. Splendor (DMG p.239): Charisma +4 (the clothes and the pavilion are the module's). Negation (DMG p.238):
@@ -119,6 +119,10 @@ public static partial class ForkRods
         new("Alertness", "Rod of Alertness", 85000, 11, "", "6,0,2,1,0,0;unique-atwill", EffectAlert, 9),
         new("Flailing", "Rod of Flailing", 50000, 9, "", "unique-atwill", EffectFlail),
         new("LordlyMight", "Rod of Lordly Might", 70000, 19, "", "6,0,2,1,0,0;unique-atwill", EffectLordly, 9),
+        // the fourth batch (ForkRods.Powers3.cs); the python is a quarterstaff, its snake Q's blueprint
+        new("Python", "Rod of the Python", 13000, 10, "", "6,0,2,1,0,0;unique-atwill", EffectPython, 50, "zh_rod_python"),
+        new("Immovable", "Immovable Rod", 5000, 10, "", "unique-atwill", EffectImmovable),
+        new("Security", "Rod of Security", 61000, 20, "", "unique-atwill", EffectSecurity),
     ];
 
     /// <summary>The Cast Spell property of a spell (the iprp_spells row whose SpellIndex it is) with the cost table and value; "****" when there is none.</summary>

@@ -243,10 +243,18 @@ public class ForkDragonTests
 
         // request 460: Uses may be AGE, as many uses a day as the age category number
         var uses = new MemorySource("fork spelllike age uses");
-        uses.Set(ResKey.Of(ForkSpellLikeTable.Table, ResType.TwoDA), Table($"2DA V2.0||   Feat Spell AtWill Uses CL|0 {Transformation} 0 AGE 1|"));
+        uses.Set(ResKey.Of(ForkSpellLikeTable.Table, ResType.TwoDA), Table($"2DA V2.0||   Feat Spell AtWill Uses CL|0 {Transformation} 0 0 AGE 1|"));
         w.Resources.AddFirst(uses); w.Resources.ClearCaches();
         ForkSpellLikeTable.Sync(w, pc);
         Assert.Equal(Math.Max(1, ForkDragons.Age(w, pc)), pc.SpellAbilities.Count(x => x.TableRow >= 0));
+
+        // request 470: CL HALF (or HD/2) is half the hit dice, at least 1
+        var half = new MemorySource("fork spelllike half");
+        half.Set(ResKey.Of(ForkSpellLikeTable.Table, ResType.TwoDA), Table($"2DA V2.0||   Feat Spell AtWill Uses CL|0 {Transformation} 0 1 1 HALF|1 {Transformation} 0 1 1 HD/2|"));
+        w.Resources.AddFirst(half); w.Resources.ClearCaches();
+        ForkSpellLikeTable.Sync(w, pc);
+        Assert.All(pc.SpellAbilities.Where(x => x.TableRow >= 0), a => Assert.Equal(Math.Max(1, pc.TotalLevel / 2), a.CasterLevel));
+        Assert.Equal(2, pc.SpellAbilities.Count(x => x.TableRow >= 0));
 
         // other systems add theirs
         Func<World, Creature, int, int> more = (_, _, cls) => cls == NwRules.ClassCleric ? 5 : 0;

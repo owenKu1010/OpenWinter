@@ -21,6 +21,8 @@ public static partial class ProgressionRules
     const string NeedsOrdeal = "Requires having explored underground alone and earned half a level's experience within a week, or having gone a year without sunlight.";
     const string NeedsPsiPoint = "Requires a power point reserve of at least 1.";
     static string NeedsPowers(int level) => $"Requires the ability to manifest level {level} powers.";
+    static string NeedsPower(World w, int spell) => $"Requires the ability to manifest {SpellName(w, spell)}.";
+    static IEnumerable<int> ClassesWithPowers(World w, Creature c) => Rules.ForkPsionics.ClassesOf(w, c);
     static string NeedsEssentia(int n) => $"Requires an essentia pool of at least {n}.";
     static string NeedsMelds(int n) => $"Requires the ability to shape {n} soulmelds.";
     static string NeedsChakra(Rules.ForkIncarnum.Chakra chakra) => $"Requires being able to bind a soulmeld to the {chakra} chakra.";
@@ -115,6 +117,7 @@ public static partial class ProgressionRules
                 case "ILLITHIDSLAIN": Add("illithid", "", 0, NeedsIllithid); break;
                 case "UNDERGROUND": Add("underground", "", 0, NeedsOrdeal); break;
                 case "PSIPOINT": if (Rules.ForkPsionics.On(w)) Add("psipoint", "", 0, NeedsPsiPoint); break;
+                case "POWER": if (Rules.ForkPsionics.On(w)) Add("power", $"{i1}", 0, NeedsPower(w, i1)); break;
                 case "PSILEVEL": if (Rules.ForkPsionics.On(w)) Add("psilevel", "", i1, NeedsPowers(i1)); break;
                 case "ESSENTIA": if (Rules.ForkIncarnum.Enabled(w)) Add("essentia", "", i1, NeedsEssentia(i1)); break;
                 case "MELDS": if (Rules.ForkIncarnum.Enabled(w)) Add("melds", "", i1, NeedsMelds(i1)); break;

@@ -8,6 +8,12 @@ static class PromptRequests
     [ClientRequest("prompt-text-answer")]
     static void Text(Request r) => ForkPrompt.Answer(r.World, r.Player, r.Int("id"), pick: false, r.Str("text"), -1, r.Bool("cancel"));
 
+    [ClientRequest("rod-release")]
+    static void RodRelease(Request r) => ForkRods.ReleaseFixed(r.World, r.Player, (uint)r.Int("item"));
+
+    [ClientRequest("rod-push")]
+    static void RodPush(Request r) => ForkRods.PushFixed(r.World, r.Player, (uint)r.Int("item"));
+
     [ClientRequest("prompt-choice-answer")]
     static void Choice(Request r) => ForkPrompt.AnswerChoice(r.Player, r.Int("id"), r.Int("index", -1), r.Bool("cancel"));
 

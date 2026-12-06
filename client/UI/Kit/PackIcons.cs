@@ -34,6 +34,19 @@ public static class PackIcons
     /// <summary>The icon of a creature template on the character creation template step (<c>celestial</c>, <c>halfdragon</c>, ...).</summary>
     public static Texture2D? Template(string code, int pixels = 0) => Get("tm_" + code, pixels);
 
+    /// <summary>The HUD moon's pictures (request 475): the phase's icon and, on a full-moon day, the ring; null for what has no file (then the dial draws itself).</summary>
+    public static (Texture2D? Phase, Texture2D? Ring) Moon(int phase, bool full, int pixels)
+    {
+        var files = PackIconNames.MoonFiles(phase, Settings.Current.Interface.ColourIcons, full, pixels);
+        return (First(files.Phase), First(files.Ring));
+        static Texture2D? First(IReadOnlyList<string> names)
+        {
+            foreach (var file in names)
+                if (Load(PackIconNames.MoonSet.Folder, file) is { } tex) return tex;
+            return null;
+        }
+    }
+
     static Texture2D? Load(string folder, string file)
     {
         string key = folder + "/" + file;
