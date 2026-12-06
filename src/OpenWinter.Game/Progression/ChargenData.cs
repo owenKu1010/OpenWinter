@@ -187,7 +187,7 @@ public static class ChargenData
                 description = Tlk(w, "packages", p, "Description"),
                 @class = packages.GetInt(p, "ClassID", -1),
             }).ToArray(),
-            domains = Enumerable.Range(0, domains.RowCount).Where(d => domains.Get(d, "Label").Length > 0 && domains.Get(d, "Name").Length > 0).Select(d => new
+            domains = Enumerable.Range(0, domains.RowCount).Where(d => domains.Get(d, "Label").Length > 0 && domains.Get(d, "Name").Length > 0 && Rules.ForkBooks.DomainOpen(w, d)).Select(d => new
             {
                 id = d,
                 name = Tlk(w, "domains", d, "Name"),

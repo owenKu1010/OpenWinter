@@ -72,6 +72,7 @@ public sealed partial class GameServer
             };
             old.CarrySystems(next);
             foreach (var (k, v) in old.PrcSwitchChoices) next.PrcSwitchChoices[k] = v;
+            old.CarryBooks(next);
             next.RacialHitDiceChoice = old.RacialHitDiceFixedByModule ? old.RacialHitDiceChoice : old.RacialHitDiceMode;
             next.System<PersistenceSystem>().RootOverride = old.System<PersistenceSystem>().RootOverride;
             if (old.Scripts != null)

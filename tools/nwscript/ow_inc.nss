@@ -6149,6 +6149,24 @@ int OW_SetRebirth(object oCreature, string sAnchorTag, string sDays = "1d10")
     return NWNXPopInt();
 }
 
+// Request 548 (XPH p.22). oMaster's psicrystal while the two are still linked: alive, in the same area, within the link range (a mile,
+// or its own OW_LINK_RANGE) even if it stays elsewhere (OW_STAY). OBJECT_INVALID when it has none or it is out of reach.
+object OW_GetLinkedCrystal(object oMaster)
+{
+    NWNXPushObject(oMaster);
+    NWNXCall("NWNX_OpenWinter", "LinkedCrystal");
+    return NWNXPopObject();
+}
+
+// Request 548. oMaster goes to where its linked psicrystal is (clears its actions first). 1 it went, 0 it has no linked psicrystal.
+// The script gives the rule's own limits (a power's cost, once a day...) and checks the tabletop rules.
+int OW_JumpToCrystal(object oMaster)
+{
+    NWNXPushObject(oMaster);
+    NWNXCall("NWNX_OpenWinter", "JumpToCrystal");
+    return NWNXPopInt();
+}
+
 // Request 533c. Binds oCreature (not a player's character) to rise again without an object, the way of a ghost (MM p.147): it
 // comes back sDays dice of days after dying ("2d4"; empty unbinds) if 1d20 plus its Hit Dice reaches nDC (0: no check), where
 // the object tagged sHomeTag stands, or else where its corpse lies. A failed check: it just dies. The same returns as OW_SetRebirth;
