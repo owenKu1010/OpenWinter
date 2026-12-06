@@ -348,7 +348,7 @@ static class Check
         void Use(string tag)
         {
             dialogs.Clear();
-            client.Send(new ActionRequestMessage { Action = ActionKind.Use, Target = server.World.ByTag(tag).First().Id }.Write());
+            client.Send(new ActionRequestMessage { Action = ActionKind.Use, Target = server.World.ByTag(tag).OrderBy(o => o.Area == Pc().Area ? 0 : 1).First().Id }.Write());   // the one in sight first, as a player clicks it
         }
         void Talk(string tag, params string[] choices)
         {
@@ -439,15 +439,19 @@ static class Check
         {
             Whole();
             server.World.Inventory.CloseStore(Pc());
-            Use($"SH_H_{i}");
-            for (int k = 0; k < 1500 && server.World.Inventory.SessionOf(Pc())?.Store?.Tag != $"ST_H_{i}"; k++)
+            // One market counter for the ten shops (12-06 layout): its conversation names each shop.
+            string shopName = server.World.ByTag($"ST_H_{i}").OfType<Store>().First().Name.Resolve(rm.Talk);
+            Use("SH_H_DESK");
+            for (int k = 0; k < 600 && dialogs.LastOrDefault() is not { Ended: false }; k++)
             {
                 Whole(); Sim(0.1f);
                 // The path finder sometimes leaves the player standing by a neighbour; a player would step round.
-                if (k == 400) { Nss($"AssignCommand(OBJECT_SELF, JumpToObject(GetObjectByTag(\"SH_H_{i}\")));"); Sim(1); Use($"SH_H_{i}"); }
+                if (k == 300) { Nss("AssignCommand(OBJECT_SELF, JumpToObject(GetObjectByTag(\"SH_H_DESK\")));"); Sim(1); Use("SH_H_DESK"); }
             }
+            Choose("SH_H_DESK", shopName);
+            for (int k = 0; k < 50 && server.World.Inventory.SessionOf(Pc())?.Store?.Tag != $"ST_H_{i}"; k++) { Whole(); Sim(0.1f); }
             var store = server.World.Inventory.SessionOf(Pc())?.Store;
-            Ok(store?.Tag == $"ST_H_{i}" && store.Inventory.Count > 0, $"shop {i} is open: {store?.Tag} {store?.Name.Resolve(rm.Talk)}, {store?.Inventory.Count} items" + (store?.Tag == $"ST_H_{i}" ? "" : $"; pc {Pc().Position} away {Away("SH_H_" + i):0.0} hp {Pc().CurrentHitPoints} dead {Pc().IsDead}{Held()} gold {Pc().Gold} items {Pc().Inventory.Count} fx {string.Join(",", Pc().Effects.Select(e => e.Type + "/" + e.SubType + "/s" + e.SpellId))}"));
+            Ok(store?.Tag == $"ST_H_{i}" && store.Inventory.Count > 0, $"shop {i} is open from the market counter: {store?.Tag} {store?.Name.Resolve(rm.Talk)}, {store?.Inventory.Count} items" + (store?.Tag == $"ST_H_{i}" ? "" : $"; pc {Pc().Position} away {Away("SH_H_DESK"):0.0} hp {Pc().CurrentHitPoints} dead {Pc().IsDead}{Held()} gold {Pc().Gold} items {Pc().Inventory.Count}"));
         }
         {
             var store = server.World.ByTag("ST_H_10").OfType<Store>().First();
@@ -504,6 +508,7 @@ static class Check
             Ok(Pc().Area?.ResRef == resref, $"the portal goes to {resref} ({Pc().Area?.ResRef})");
         }
         // One choice of a desk; what it offers is kept, and the conversation closed if it is still open.
+        string lastPage = "";   // the text of the page the last desk choice led to
         void Desk(string tag, string choice)
         {
             Whole();
@@ -514,6 +519,7 @@ static class Check
             for (int i = 0; i < 300 && dialogs.LastOrDefault() is not { Ended: false }; i++) { Whole(); Sim(0.5f); }
             if (dialogs.LastOrDefault() is { Ended: false } open) deskWords.AddRange(open.Replies.Select(r => r.Text));
             Choose(tag, choice);
+            lastPage = dialogs.LastOrDefault() is { Ended: false } page ? page.Text : "";
             if (dialogs.LastOrDefault() is { Ended: false, Replies.Count: > 0 } still) Choose(tag, still.Replies[^1].Text);
         }
         void Targets(string resref)
@@ -697,6 +703,14 @@ static class Check
             Sim(5);
             Ok(!OpenWinter.Game.Rules.CreatureRules.IsBurrowing(Pc()), "and comes up again");
             Desk("NPC_M_DESK", "收回");
+            // M2 batch 2 (12-06): the motion desk sets the motion set the client plays (both rules).
+            foreach (var (word, n) in new[] { ("飞行动作", 1), ("游泳动作", 2), ("攀爬动作", 3), ("被擒抱的动作", 4), ("交回引擎", 0) })
+            {
+                Desk("NPC_M_MOTION", word);
+                Ok(Pc().Locals.Ints.GetValueOrDefault("OW_MOTION") == n && log.Any(l => l.Contains("academy|motion " + n)), $"the motion desk: {word} sets OW_MOTION {n}");
+            }
+            Desk("NPC_M_MOTION", "擒抱怎么玩");
+            Ok(lastPage.Contains("PRC8") && lastPage.Contains("引擎"), "and tells who runs the grapple under each rule set");
             Desk("NPC_M_DESK", "回庭院");
             Sim(3);
             Ok(Pc().Area?.ResRef == "ac_hall", "the mobility ground's desk leads back to the hall");
@@ -763,6 +777,12 @@ static class Check
         Ok(log.Any(l => l.Contains("psi focus 1")), "psionic focus is gained");
         Desk("NPC_PS_DESK", "消耗灵能专注");
         Ok(log.Any(l => l.Contains("psi focus 0")), "and expended");
+        // M2 batch 2 (12-06): the desk of the newer psionic items, pages only.
+        foreach (var (word, must) in new[] { ("学异能", "PRC8"), ("心力回馈", "属性"), ("主要与次要灵域", "8、15 级"), ("灵能抗力", "法术抗力") })
+        {
+            Desk("NPC_PS_NEW", word);
+            Ok(lastPage.Contains(must), $"the new psionics desk: {word}");
+        }
         Desk("NPC_PS_DESK", "回庭院");
         Sim(3);
         Ok(Pc().Area?.ResRef == "ac_hall", "the psionics desk leads back to the hall");
@@ -845,6 +865,33 @@ static class Check
         }
         // from the hall on to the gate through its own page
 
+        // M2 (12-06): Sigil's door and eighteen more planes from the gate, each with a portal home set beside the player.
+        void ToGate() { Use("NPC_H_PLANE"); Sim(40); Choose("NPC_H_PLANE", "位面门廊"); Sim(3); }
+        void BackHome(string from)
+        {
+            var gate = Pc().Area?.Objects.OfType<Placeable>().FirstOrDefault(p => p.Tag == "AC_BACK");
+            Ok(gate != null && gate.Name.Resolve(rm.Talk).Contains("回程"), $"{from}: a portal home stands by the player ({Pc().Area?.ResRef})");
+            if (gate == null) { Nss("AssignCommand(OBJECT_SELF, JumpToObject(GetWaypointByTag(\"WP_H_START\")));"); Sim(3); return; }
+            UseHere("AC_BACK");
+            Sim(3);
+            Ok(Pc().Area?.ResRef == "ac_hall", $"{from}: the portal home leads to the hall ({Pc().Area?.ResRef}; {Away("AC_BACK"):0.0} m from it, gate at {gate.Position}, pc at {Pc().Position}, usable {gate.Useable}; " + string.Join(" | ", log.TakeLast(6)) + ")");
+            if (Pc().Area?.ResRef != "ac_hall") { Nss("AssignCommand(OBJECT_SELF, JumpToObject(GetWaypointByTag(\"WP_H_START\")));"); Sim(3); }
+            Restore(Pc());
+        }
+        ToGate();
+        UseHere("PG_SIGIL");
+        Sim(6);
+        Ok(Pc().Area?.Locals.Ints.GetValueOrDefault("OW_SIGIL") == 1, $"the Sigil door goes to Sigil ({Pc().Area?.ResRef}, made from owp_sigil)");
+        BackHome("sigil");
+        foreach (var (plane, word) in new[] { ("shadow", "幽影界"), ("astral", "星界"), ("air", "气元素"), ("earth", "土元素"), ("positive", "正能量"), ("negative", "负能量"), ("ysgard", "约瑟园"), ("abyss", "无底深渊"), ("carceri", "卡瑟利"), ("gehenna", "焦炎地狱"), ("acheron", "修罗场"), ("mechanus", "机械境"), ("arcadia", "世外桃源"), ("celestia", "天堂山"), ("bytopia", "双生天堂"), ("elysium", "极乐境"), ("beastlands", "万兽园"), ("arborea", "奔放之野") })
+        {
+            ToGate();
+            Desk("NPC_PG_MORE", "去" + word);
+            Sim(5);
+            Ok(log.Any(l => l.Contains("academy|plane visit " + plane + " 1")) && ForkPlanes.Of(server.World, Pc()) == plane, $"{plane}: the desk sends there ({Pc().Area?.ResRef}, plane {ForkPlanes.Of(server.World, Pc())})");
+            BackHome(plane);
+        }
+
         // The new-systems ground: age, fatigue, status strip, ground patches, bounds, orders, domination, no air.
         Portal("新系统", "ac_sys");
         {
@@ -896,9 +943,113 @@ static class Check
             Desk("NPC_V_DESK", "出去");
             Sim(3);
             Ok(Pc().Area?.ResRef == "ac_sys", "and the desk leads out in time");
+
+            // M2 (12-06): homes, the curio bazaar, songs and incarnum, each with its desk. Both rules.
+            Desk("NPC_Y_HOME", "给我一件家具");
+            var chair = Pc().Inventory.FirstOrDefault(o => o.Tag == "OW_FURN_AC_CHAIR");
+            Ok(chair != null && chair.Locals.Strings.GetValueOrDefault("OW_FURN_PLACE") == "plc_chair" && chair.Name.Resolve(rm.Talk).Contains("椅子"), $"the home desk gives a chair to set down ({chair?.Name.Resolve(rm.Talk)})");
+            Desk("NPC_Y_HOME", "给我一个家园");
+            Sim(5);
+            Ok(L("home claim 1 enter OW_HOME_") && Pc().Area?.Tag.StartsWith("OW_HOME_") == true, $"a home is claimed and entered ({Pc().Area?.ResRef} {Pc().Area?.Tag}): " + log.LastOrDefault(l => l.Contains("academy|home claim")));
+            Nss("NWNXPushObject(OBJECT_SELF); NWNXPushObject(GetItemPossessedBy(OBJECT_SELF, \"OW_FURN_AC_CHAIR\")); NWNXCall(\"NWNX_OpenWinter\", \"GiveFurniture\"); SetLocalInt(OBJECT_SELF, \"AC_T\", NWNXPopInt());");
+            Sim(1);
+            Ok(Pc().Locals.Ints.GetValueOrDefault("AC_T") == 1 && Pc().Area!.Objects.OfType<Placeable>().Any(p => p.ResRef == "plc_chair"), $"the chair is set down in the home ({Pc().Locals.Ints.GetValueOrDefault("AC_T")})");
+            Nss("NWNXPushObject(OBJECT_SELF); NWNXCall(\"NWNX_OpenWinter\", \"LeaveHome\"); SetLocalInt(OBJECT_SELF, \"AC_T\", NWNXPopInt());");
+            Sim(5);
+            Ok(Pc().Area?.ResRef == "ac_sys", $"leaving the home comes back to the ground ({Pc().Area?.ResRef})");
+            Desk("NPC_Y_HOME", "我有没有家园");
+            Ok(L("home has 1"), "and the home is still there to come back to");
+
+            Desk("NPC_Y_BAZAAR", "5000");
+            Ok(L("gold "), "the bazaar desk gives gold");
+            Ok(server.World.Resources.TwoDA("fork_bazaar").RowCount > 100, $"the bazaar's table is there ({server.World.Resources.TwoDA("fork_bazaar").RowCount} rows)");
+
+            Desk("NPC_Y_SONG", "请学院歌者");
+            Ok(L("singer sings 1"), "the academy singer sings Inspire Courage: " + log.LastOrDefault(l => l.Contains("academy|singer")));
+            Ok(One("TG_Y_SINGER").Master == Pc().Id, "and follows the player as a henchman");
+            Desk("NPC_Y_SONG", "看我现在");
+            Ok(L("song show level 0") && log.Any(l => l.Contains("academy|song show") && l.Contains("hears 1")), "a fighter has no song level, and hears the singer: " + log.LastOrDefault(l => l.Contains("academy|song show")));
+            Desk("NPC_Y_SONG", "我自己唱");
+            Ok(L("I sing -2"), "a fighter can't sing it himself (no song level): " + log.LastOrDefault(l => l.Contains("academy|I sing")));
+            Desk("NPC_Y_SONG", "停下");
+            Ok(L("songs stopped 1"), "the songs stop");
+            Sim(2);
+            Ok(One("TG_Y_SINGER").Master != Pc().Id, "and the singer is let go");
+
+            Desk("NPC_Y_INC", "看这一局");
+            bool incOn = ForkSystems.On(server.World, ForkSystems.Incarnum);
+            Ok(L($"incarnum on {(incOn ? 1 : 0)} classic {(classic ? 1 : 0)} levels 0") && (!classic || !incOn), $"the incarnum desk tells the game's choice (new incarnum {incOn})");
+
             Desk("NPC_Y_DESKB", "回庭院");
             Sim(3);
             Ok(Pc().Area?.ResRef == "ac_hall", "the new-systems ground leads back to the hall");
+        }
+
+        // M2 batch 2 (12-06): the craft workshop. Both rules; the caster level, mithral and time are the tabletop rules' own.
+        Portal("制作工坊", "ac_craft");
+        {
+            var sw = server.World;
+            Go("WP_C_START", 15);
+            Ok(server.World.ByTag("TG_C_GOLEM").OfType<Creature>().Any(g => sw.Factions.IsFriend(g, Pc())), "the workshop's stone golem stands as a friend");
+            Desk("NPC_C_DESK", "全部制作专长");
+            Ok(new[] { 944, 945, 946, 2920, 2925, 2926, 2927, 2928, 2929 }.All(f => Pc().Feats.Contains(f)) && log.Any(l => l.Contains("academy|craft feats 4")), "the craft desk gives the nine crafting feats");
+            Ok(lastPage.Contains("施法者等级"), "and says the tabletop rules also want the character's own caster level");
+            var flesh = ConstructMaking.Evaluate(sw, Pc(), ConstructMaking.Find("flesh")!);
+            Ok(!flesh.Problems.Any(p => p.Contains("Craft Construct") || p.Contains("feat")) && flesh.Problems.Any(p => p.Contains("caster level")) == !classic,
+                $"a flesh golem: {flesh.Gold} gold, {flesh.Xp} XP, {flesh.Days} days; {string.Join(" / ", flesh.Problems)}");
+            Desk("NPC_C_DESK", "长剑");
+            var sword = Pc().Inventory.LastOrDefault(i => i.ResRef == "nw_wswls001");
+            Ok(sword != null && ItemEnchanting.KindOf(sw, sword) != null, $"a longsword to enchant ({(sword == null ? "none" : ItemEnchanting.KindOf(sw, sword)?.ToString())})");
+            Desk("NPC_C_DESK", "链甲衫");
+            var shirt = Pc().Inventory.LastOrDefault(i => i.ResRef == "nw_aarcl012");
+            if (shirt == null) Ok(false, "the craft desk gives a chain shirt");
+            else if (classic) Ok(ItemMithral.Reason(sw, shirt) == "Tabletop rules only", "classic rules: no mithral");
+            else
+            {
+                int gold = Pc().Gold;
+                bool made = ItemMithral.Make(sw, Pc(), shirt);
+                Ok(made && ForkMithral.Is(sw, shirt) && Pc().Gold < gold, $"PnP: the chain shirt is remade of mithral for {gold - Pc().Gold} gold");
+            }
+            foreach (var (word, must) in new[] { ("法杖怎么做", "12"), ("构装怎么做", "护符"), ("权杖呢", "施法者等级 9 以上") })
+            {
+                Desk("NPC_C_DESK", word);
+                Ok(lastPage.Contains(must), $"the craft desk: {word}");
+            }
+            Ok(RodMaking.All(sw).Count > 0, $"the rods page has rods to make: {RodMaking.All(sw).Count}");
+            Pc().Gold = 2_000; sw.System<OpenWinter.Game.Inventory.EncumbranceSystem>().Update(Pc());   // the coins would weigh the player down under the tabletop rules
+            Desk("NPC_C_DESK", "回庭院");
+            Sim(3);
+            Ok(Pc().Area?.ResRef == "ac_hall", "the workshop's desk leads back to the hall");
+        }
+
+        // M2 batch 3 (12-06): the race hall: the rites (tabletop rules) and class variants.
+        Portal("种族厅", "ac_race");
+        {
+            var sw = server.World;
+            Go("WP_RC_START", 15);
+            Desk("NPC_RC_RITE", "龙鳞");
+            bool scale = Pc().Inventory.Any(i => i.ResRef == ForkDragonRite.ScaleResRef);
+            Ok(Pc().Feats.Contains(ForkDragonRite.EntryFeat) && scale, $"the rites desk gives the rite's feat and a dragon scale ({log.LastOrDefault(l => l.Contains("academy|rite scale"))})");
+            var checks = ForkDragonRite.Checks(sw, Pc());
+            string riteSaid = string.Join(" ", checks.Select(k => k.Code + (k.Ok ? "+" : "-")));
+            if (classic) Ok(checks.Any(k => k.Code == "pnp" && !k.Ok), "classic rules: no rite of rebirth: " + riteSaid);
+            else Ok(checks.Where(k => k.Code is "pnp" or "humanoid" or "int" or "scale" or "gold" or "once").All(k => k.Ok), "PnP: what the desk can give for the rite of rebirth is there: " + riteSaid);
+            foreach (var (word, must) in new[] { ("龙裔重生仪式是什么", "48 个游戏小时"), ("狗头人龙行仪式", "DC 10"), ("密语侏儒", "还没进") })
+            {
+                Desk("NPC_RC_RITE", word);
+                Ok(lastPage.Contains(must), $"the rites desk: {word}");
+            }
+            Desk("NPC_RC_VAR", "暴徒");
+            string thug = log.LastOrDefault(l => l.Contains("academy|variant thug")) ?? "";
+            Ok(classic ? thug.EndsWith("thug -7") : thug.Length > 0 && !thug.EndsWith("thug -7"), $"the variants desk tries the fighter's Thug: {thug[(thug.IndexOf("academy|") + 8)..]}");
+            Ok(lastPage.Contains("结果代码") && !lastPage.Contains("CUSTOM"), "and shows the answer");
+            Desk("NPC_RC_VAR", "看我选了");
+            Ok(log.Any(l => l.Contains("academy|variants [")) && !lastPage.Contains("CUSTOM"), $"the variants desk tells the player's variants: {log.LastOrDefault(l => l.Contains("academy|variants ["))}");
+            Desk("NPC_RC_VAR", "替换等级");
+            Ok(lastPage.Contains("升级画面"), "the variants desk tells the replacement levels");
+            Desk("NPC_RC_RITE", "回庭院");
+            Sim(3);
+            Ok(Pc().Area?.ResRef == "ac_hall", "the race hall's desk leads back to the hall");
         }
 
         Portal("专题厅", "ac_study");
@@ -936,10 +1087,37 @@ static class Check
             Nss("SetLocalInt(OBJECT_SELF, \"AC_T\", GetSpellResistance(GetObjectByTag(\"TG_S_SR\")));");
             Ok(Pc().Locals.Ints.GetValueOrDefault("AC_T") == 25, $"TG_S_SR: spell resistance {Pc().Locals.Ints.GetValueOrDefault("AC_T")}");
             Ok(Race("TG_S_UNDEAD") == 24, "the undead target is undead");
+            // M2 batch 2 (12-06): the components desk hands out a pouch and a holy symbol; with them the fireball (unpriced
+            // material components) is cast under PnP as a player casts it, nobody let off.
+            string before = ForkPreCast.Check(server.World, Pc(), 58, -1, 3, 0, GameObject.InvalidId) ?? "none";
+            Desk("NPC_S_COMP", "材料包");
+            Ok(Pc().Inventory.Any(o => o.Tag == ForkPreCast.PouchTag) && Pc().Inventory.Any(o => o.Tag == ForkPreCast.HolySymbolTag) && log.Any(l => l.Contains("academy|components given 1")), "the components desk gives a spell component pouch and a holy symbol");
+            string after = ForkPreCast.Check(server.World, Pc(), 58, -1, 3, 0, GameObject.InvalidId) ?? "none";
+            Ok(after == "none" && before == (classic ? "none" : "pouch"), $"the fireball's pre-cast answer: {before} without the pouch, {after} with it");
+            Desk("NPC_S_COMP", "领域位");
+            Ok(lastPage.Contains("领域位") && lastPage.Contains("金边"), "the components desk tells the domain slot");
+            {
+                // The gold-edged domain slot: a cleric of level 5 (made for this check, then taken away) keeps the last slot of level 1 for domain spells.
+                var sw = server.World;
+                var cl = new Creature { Tag = "AC_CLERIC", Name = new OpenWinter.Aurora.Formats.LocString("cl") };
+                sw.AddToArea(cl, Pc().Area!, new Vector3(4, 4, 0), 0);
+                CreatureRules.EnsureInit(sw, cl);
+                cl.Abilities[4] = 18;
+                int dom = -1;
+                for (int dd = 0; dd < 40 && dom < 0; dd++) if (OpenWinter.Game.Spells.ForkDomainSpells.Spell(sw, dd, 1) >= 0) dom = dd;
+                cl.Classes.Add(new CreatureClass { Class = 2, Level = 5, Domain1 = dom, Domain2 = dom });
+                CreatureRules.EnsureInit(sw, cl);
+                var held = SpellbookRequests.ReservedSlots(sw, cl, 0, 1);
+                int slots = CreatureRules.SpellSlots(sw, cl, 2, 1);
+                bool on = sw.Pnp(PnpRule.DomainSlot);
+                Ok(dom >= 0 && (on ? held.SequenceEqual(new[] { slots - 1 }) : held.Count == 0) && (!classic || !on), $"the domain slot (rule {(on ? "on" : "off")}): a cleric 5 with {slots} first-level slots keeps [{string.Join(",", held)}] for domain {dom}");
+                sw.Destroy(cl);
+            }
             Desk("NPC_S_DESK", "不用了");
             Go("WP_B6", 10);
             var near = Enumerable.Range(1, 9).Select(i => "TG_S_C" + i).ToList();
             var was = near.Concat(["TG_S_W1", "TG_S_W2", "TG_S_FRIEND1"]).ToDictionary(t => t, t => One(t).CurrentHitPoints);
+            // Since G10 (12-04) a player pays the spell's components under PnP: the pouch from the components desk above covers the fireball.
             Nss("AssignCommand(OBJECT_SELF, ActionCastSpellAtLocation(SPELL_FIREBALL, GetLocation(GetObjectByTag(\"TG_S_C5\")), METAMAGIC_ANY, TRUE));");
             Sim(8);
             Ok(near.All(t => One(t).CurrentHitPoints < was[t]), "a fireball takes in all nine: " + string.Join(" ", near.Select(t => was[t] - One(t).CurrentHitPoints)) + $" (the friend: {was["TG_S_FRIEND1"] - One("TG_S_FRIEND1").CurrentHitPoints})");
