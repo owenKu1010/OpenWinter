@@ -179,7 +179,7 @@ public partial class Hud : CanvasLayer
             // The compass of its seal (scroll.svg is journal.svg: the user, 12-06 "冒險者手冊icon跟其他功能的圖標重複").
             ("compass", "Adventurer's handbook", "", () => Session.Request("prc-options")),
             ("wand", "Crafting", "", () => OpenCraft?.Invoke()),
-            ("cloak", "Appearance workshop", "", () => OpenLook?.Invoke()),
+            // The appearance workshop opens from the handbook's appearance card only (the user, 12-06 "外觀工坊應該直接在冒險者手冊點就好 不必要在右下角").
             ("animal", "Mounts", "", () => OpenMount?.Invoke()),
             ("party", "Companions", "", () => OpenHench?.Invoke()),
             // CCOH batch 4 (request 459, FORK_API 73): the server answers "disabled" unless a single-player host or a DM

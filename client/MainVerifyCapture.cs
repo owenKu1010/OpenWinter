@@ -304,7 +304,10 @@ public partial class Main
         if (_args.ContainsKey("verify-cheat")) await VerifyCheat(dir);
         if (_args.ContainsKey("verify-race-pick")) await VerifyRacePick(dir);
         if (_args.ContainsKey("verify-rod-stand")) await VerifyRodStand(dir);
+        if (_args.ContainsKey("verify-obj-alpha")) await VerifyObjAlpha(dir);
         if (_args.ContainsKey("verify-extra-rings")) await VerifyExtraRings(dir);
+        if (_args.ContainsKey("verify-natural")) await VerifyNatural(dir);
+        if (_args.ContainsKey("verify-trapcraft")) await VerifyTrapCraft(dir);
         if (_args.ContainsKey("verify-417")) await VerifySpells417(dir);
         if (_args.ContainsKey("verify-zones")) await VerifyZones(dir);
         if (_args.ContainsKey("verify-bazaar")) await VerifyBazaar(dir);
@@ -598,6 +601,16 @@ public partial class Main
         await HoverAt(new Vector2(640, 420));
         await Wait(0.6);
         await Shot(dir, "51_prcopt_hover");
+        // A window a handbook card opens comes up above the handbook (the user, 12-06 "彈窗應該要在最上面").
+        if (Find(GetTree().Root, n => n is UI.DialogPanel) is UI.DialogPanel book && book.OpenLook != null)
+        {
+            book.OpenLook();
+            await Wait(1.2);
+            GD.Print($"[verify] prcopt: dialog layer {(book.GetParent() as CanvasLayer)?.Layer}");
+            await Shot(dir, "51_prcopt_look_on_top");
+            if (Find(GetTree().Root, n => n is UI.LookWindow) is Control lw) lw.Visible = false;
+            await Wait(0.3);
+        }
         SendRulesInfo(classic: true);
         await Wait(0.5);
         _session.Request("prc-options");
@@ -948,13 +961,13 @@ public partial class Main
             ("zh_g8_m_celest", "WEAPON", "位面材料"), ("zh_g8_m_fire", "WEAPON", "位面材料"), ("zh_g8_m_cania", "WEAPON", "位面材料"),
             ("nw_aarcl004", "ARMOR", "测试"), ("nw_ashlw001", "ARMOR", "测试"),
             ("x2_it_cfm_pbottl", "MATERIAL", "打造"), ("x2_it_cfm_bscrl", "MATERIAL", "打造"), ("x2_it_cfm_wand", "MATERIAL", "打造"), ("craft_staff", "MATERIAL", "打造"),
-            ("prc_scr_fireball", "SCROLL", "法术卷轴"), ("nw_it_sparscr003", "SCROLL", "法术卷轴"),
+            ("prc_scr_fireball", "SCROLL", "法术卷轴"), ("nw_it_sparscr003", "SCROLL", "法术卷轴"), ("nw_it_sparscr002", "SCROLL", "法术卷轴"),
             ("nw_it_gem005", "COMPONENT", "法术成分"), ("nw_it_gem007", "COMPONENT", "法术成分"), ("nw_it_gem013", "COMPONENT", "法术成分"),
         };
-        var shelfOf = new Dictionary<uint, (string Shelf, string Source)>();
+        var shelfOf = new Dictionary<uint, (string Shelf, string Source, string Origin)>();
         foreach (var it in store.Inventory.ToList()) w.Inventory.DestroyItem(it);
         foreach (var (res, shelf, source) in stock)
-            if (w.Inventory.CreateOn(res, store, 1, "") is { } made) { made.Infinite = true; shelfOf[made.Id] = (shelf, source); }
+            if (w.Inventory.CreateOn(res, store, 1, "") is { } made) { made.Infinite = true; shelfOf[made.Id] = (shelf, source, res.StartsWith("prc_") ? "prc8" : res.EndsWith("002") ? "ow" : "nwn"); }
         GD.Print($"[verify] bazaar: stocked {shelfOf.Count} of {stock.Length}");
         pc.Gold = 2500;
         string matmode = "book";
@@ -968,7 +981,12 @@ public partial class Main
             // request 482 (ApiLevel 129): the shelf switches, as J4's server sends them
             if (!view.ContainsKey("switches")) view["switches"] = System.Text.Json.Nodes.JsonNode.Parse("""[{"name":"OW_BAZAAR_TECH","label":"出售现代与未来科技武器","on":false,"canSet":true},{"name":"OW_BAZAAR_TEST","label":"（测试）只有主持人能改","on":true,"canSet":false}]""");
             foreach (var item in view["items"]!.AsArray())
-                if (shelfOf.TryGetValue(item!["id"]!.GetValue<uint>(), out var s)) { item["shelf"] = s.Shelf; item["source"] = s.Source; }
+                if (shelfOf.TryGetValue(item!["id"]!.GetValue<uint>(), out var s))
+                {
+                    item["shelf"] = s.Shelf; item["source"] = s.Source;
+                    // request 501 (made up here): where a scroll's spell comes from
+                    if (s.Shelf == "SCROLL") item["spellOrigin"] = s.Origin;
+                }
             w.Output?.Notify("store-open", store, view, pc);
         }
         Send();
@@ -987,6 +1005,13 @@ public partial class Main
         await Shot(dir, "a3_bazaar_search");
         if (bazaar != null && All(bazaar).OfType<LineEdit>().FirstOrDefault(l => l.Name == "BazaarSearch") is { } clear) { clear.Text = ""; clear.EmitSignal(LineEdit.SignalName.TextChanged, ""); await Wait(0.4); }
         if (bazaar != null && All(bazaar).OfType<Button>().FirstOrDefault(b => b.Name == "ShelfCOMPONENT") is { } comps) { comps.EmitSignal(BaseButton.SignalName.Pressed); await Wait(0.6); }
+        if (bazaar != null && All(bazaar).OfType<Button>().FirstOrDefault(b => b.Name == "ShelfSCROLL") is { } scrolls) { scrolls.EmitSignal(BaseButton.SignalName.Pressed); await Wait(0.6); }
+        GD.Print($"[verify] bazaar: scroll origins bar {(bazaar == null ? "?" : All(bazaar).Any(n => n.Name == "ScrollOrigins" && n is Control { Visible: true }))}, chips {(bazaar == null ? 0 : All(bazaar).Count(n => n.Name.ToString().StartsWith("Origin")))}");
+        await Shot(dir, "a3b_bazaar_scrolls");
+        if (bazaar != null && All(bazaar).OfType<Button>().FirstOrDefault(b => b.Name == "Originprc8") is { } old) { old.EmitSignal(BaseButton.SignalName.Pressed); await Wait(0.6); }
+        GD.Print($"[verify] bazaar: old-version scrolls shown {(bazaar == null ? 0 : All(bazaar).Count(n => n.Name.ToString().StartsWith("Ware") && n is Control { Visible: true }))}");
+        await Shot(dir, "a3c_bazaar_scrolls_old");
+        if (bazaar != null && All(bazaar).OfType<Button>().FirstOrDefault(b => b.Name == "ShelfCOMPONENT") is { } comps2) { comps2.EmitSignal(BaseButton.SignalName.Pressed); await Wait(0.6); }
         GD.Print($"[verify] bazaar: components shelf, matmode {bazaar?.Matmode}, bar {(bazaar == null ? "?" : All(bazaar).Any(n => n.Name == "MatmodeBar" && n is Control { Visible: true }))}");
         await Shot(dir, "a4_bazaar_matmode");
         matmode = "gold"; canSet = false;
@@ -1127,6 +1152,17 @@ public partial class Main
             bool talking = All(GetTree().Root).OfType<UI.DialogPanel>().Any(d => d.IsVisibleInTree());
             GD.Print($"[verify] craft: after the trap hub, workshop {bench.Visible}, dialog {talking}");
             await Shot(dir, "60b_craft_trap");
+            if (_args.TryGetValue("verify-trap-path", out var trapPath))   // e.g. 3,0: replies to walk into the trap list
+            {
+                int n = 0;
+                if (Nui != null) Nui.Visible = false;   // the "learn a language" window a new character gets
+                foreach (var pick in trapPath.Split(',', StringSplitOptions.RemoveEmptyEntries))
+                {
+                    foreach (var d in All(GetTree().Root).OfType<UI.DialogPanel>().Where(d => d.IsVisibleInTree())) d.Reply?.Invoke(int.Parse(pick));
+                    await Wait(1.2);
+                    await Shot(dir, $"60b_craft_trap_{++n}");
+                }
+            }
             foreach (var d in All(GetTree().Root).OfType<UI.DialogPanel>().Where(d => d.IsVisibleInTree())) d.Reply?.Invoke(-1);
             await Wait(0.8);
         }

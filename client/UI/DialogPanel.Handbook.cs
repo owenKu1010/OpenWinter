@@ -85,7 +85,8 @@ public partial class DialogPanel
     }
 
     /// <summary>The handbook card's height: the first page's, on every page.</summary>
-    float HandbookHeight => Math.Min(GetViewportRect().Size.Y * 0.74f, 680);
+    /// It ends above the HUD's bottom bars (quickbar, the menu row): the handbook now sits under the HUD (Underneath).
+    float HandbookHeight => Math.Min(Math.Min(GetViewportRect().Size.Y * 0.74f, 680), GetViewportRect().Size.Y * 0.84f - 160);
 
     /// <summary>The options' first page as the handbook, when this is it.</summary>
     bool ShowOptionsHub(DialogMessage m, RiteTheme theme, VBoxContainer into)
@@ -102,7 +103,7 @@ public partial class DialogPanel
         }
         if (entries.Count < 3) return false;
 
-        var scroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, CustomMinimumSize = new Vector2(0, 470), SizeFlagsVertical = SizeFlags.ExpandFill };
+        var scroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, CustomMinimumSize = new Vector2(0, 300), SizeFlagsVertical = SizeFlags.ExpandFill };   // the card's height (HandbookHeight) gives it the rest
         var pages = Ui.VBox(12);
         pages.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         scroll.AddChild(pages);

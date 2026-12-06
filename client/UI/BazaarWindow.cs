@@ -32,7 +32,16 @@ public partial class BazaarWindow : Control
         ("MISC", "bag", "Sundries", "Everything else"),
     ];
 
-    public sealed record Ware(ItemEntry Item, string ResRef, string Shelf, string Source);
+    public sealed record Ware(ItemEntry Item, string ResRef, string Shelf, string Source)
+    {
+        /// <summary>Where the spell of a scroll comes from (request 501): "ow" our new spells, "nwn" the original game's, "prc8" PRC8's; "" unknown.</summary>
+        public string Origin { get; init; } = "";
+    }
+
+    /// <summary>The scroll shelf split by where its spells come from (the user, 12-06 "卷軸商店分類新增加的法術跟原有的法術 prc8的法術").</summary>
+    static readonly (string Code, string Name)[] Origins = [("", "All spells"), ("ow", "New spells"), ("nwn", "Original spells"), ("prc8", "Old version spells")];
+    string _origin = "";
+    HFlowContainer _originBar = null!;
 
     /// <summary>The server marks PRC8's own shops' goods "PRC" (ForkBazaar.Prc); players never see "PRC" (the user, 12-05), so it reads 旧版.</summary>
     static string SourceText(string source) =>
@@ -126,7 +135,8 @@ public partial class BazaarWindow : Control
                         _wares.Add(new Ware(ItemEntry.From(e),
                             e.TryGetProperty("resref", out var r) ? r.GetString() ?? "" : "",
                             e.TryGetProperty("shelf", out var s) ? (s.GetString() ?? "MISC").ToUpperInvariant() : "MISC",
-                            SourceText(e.TryGetProperty("source", out var src) ? src.GetString() ?? "" : "")));
+                            SourceText(e.TryGetProperty("source", out var src) ? src.GetString() ?? "" : ""))
+                        { Origin = e.TryGetProperty("spellOrigin", out var so2) ? (so2.GetString() ?? "").ToLowerInvariant() : "" });
                 _serverClosed = false;
                 if (!Visible)
                 {
@@ -208,6 +218,9 @@ public partial class BazaarWindow : Control
         _matBar = Ui.VBox(Palette.Space1);
         _matBar.Name = "MatmodeBar";
         mid.AddChild(_matBar);
+        _originBar = new HFlowContainer { Name = "ScrollOrigins", Visible = false };
+        _originBar.AddThemeConstantOverride("h_separation", Palette.Space2);
+        mid.AddChild(_originBar);
         var shelfBack = new PanelContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
         shelfBack.AddThemeStyleboxOverride("panel", CraftArt.Pocket(8));
         mid.AddChild(shelfBack);
@@ -333,11 +346,33 @@ public partial class BazaarWindow : Control
     IEnumerable<Ware> Shown() => _search.Length > 0
         ? _wares.Where(w => ItemText.Clean(w.Item.Name).Contains(_search, StringComparison.OrdinalIgnoreCase)
             || w.Source.Contains(_search, StringComparison.OrdinalIgnoreCase))
-        : _wares.Where(w => w.Shelf == _shelf);
+        : _wares.Where(w => w.Shelf == _shelf && (_shelf != "SCROLL" || _origin.Length == 0 || w.Origin == _origin));
+
+    /// <summary>On the scroll shelf, the chips that split it by the spells' origin (only when the server says where they come from).</summary>
+    void FillOrigins()
+    {
+        foreach (var c in _originBar.GetChildren()) { _originBar.RemoveChild(c); c.QueueFree(); }
+        var scrolls = _wares.Where(w => w.Shelf == "SCROLL").ToList();
+        bool show = _shelf == "SCROLL" && _search.Length == 0 && scrolls.Any(w => w.Origin.Length > 0);
+        _originBar.Visible = show;
+        if (!show) { _origin = ""; return; }
+        foreach (var (code, name) in Origins)
+        {
+            int n = code.Length == 0 ? scrolls.Count : scrolls.Count(w => w.Origin == code);
+            if (code.Length > 0 && n == 0) continue;
+            string chosen = code;
+            var chip = Ui.Button($"{UiLanguage.T(name)}  {n}", () => { _origin = chosen; FillWares(); });
+            chip.Name = "Origin" + (code.Length > 0 ? code : "all");
+            chip.ToggleMode = true;
+            chip.ButtonPressed = _origin == code;
+            _originBar.AddChild(chip);
+        }
+    }
 
     void FillWares()
     {
         FillMatmode();
+        FillOrigins();
         foreach (var c in _grid.GetChildren()) { _grid.RemoveChild(c); c.QueueFree(); }
         var shelf = Shelves.FirstOrDefault(s => s.Code == _shelf);
         _shelfTitle.Text = _search.Length > 0 ? UiLanguage.F("Found on every shelf: \"{0}\"", _search) : UiLanguage.T(shelf.Name ?? "Sundries");

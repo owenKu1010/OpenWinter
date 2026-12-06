@@ -631,6 +631,8 @@ public partial class Main : Node3D
         UI.HandbookNotice.Watch(_session, hud);
         UI.ComponentLackNotice.Watch(_session, hud);
         UI.RodDetectNotice.Watch(_session, hud);   // request 397: what a detecting rod found
+        Views.ObjAlpha.Watch(_session, hud);
+        UI.TrapCraftWindow.Watch(_session);   // request 500: the trap crafting list   // J6: obj-alpha, an object turned translucent for a while
         UI.RulesInfo.Watch(_session);
         Character.LevelUpRequested = () => UI.Classic.Creation.ClassicCreation.OpenLevelUp(levelUp.Open);
         hud.OpenCharacter = Character.Toggle;

@@ -82,6 +82,8 @@ public partial class InventoryPanel : UiTheme.Window
     /// <summary>The player's creature can wear a third and fourth ring (the Extra Rings feat; false from an older server).</summary>
     public bool ExtraRings { get; private set; }
     HBoxContainer? _extraRings;
+    IconButton? _naturalButton;
+    NaturalItemsWindow? _natural;
 
     public static InventoryPanel Create(ClientSession session)
     {
@@ -161,6 +163,12 @@ public partial class InventoryPanel : UiTheme.Window
         ammo.SizeFlagsVertical = SizeFlags.ShrinkEnd;
         foreach (var (slot, icon, name) in AmmoRow) ammo.AddChild(MakeEquipSlot(slot, icon, name, 46));
         bottom.AddChild(ammo);
+        // The skin and natural weapons (slots 14–17) in their own window (the user, 12-06).
+        _naturalButton = IconButton.Create("animal", "Natural items: your skin and natural weapons", 40, 22, OpenNatural);
+        _naturalButton.Name = "NaturalItemsButton";
+        _naturalButton.SizeFlagsVertical = SizeFlags.ShrinkEnd;
+        _naturalButton.Visible = NaturalItemsWindow.Any(this);
+        bottom.AddChild(_naturalButton);
         v.AddChild(bottom);
         return card;
     }
@@ -398,6 +406,7 @@ public partial class InventoryPanel : UiTheme.Window
                 BagContents = all.Where(i => i.Bag != 0).GroupBy(i => i.Bag).ToDictionary(g => g.Key, g => g.ToList());
                 // a ring left in 18/19 while the feat is gone (the server takes it off within seconds) still shows
                 if (_extraRings != null && IsInstanceValid(_extraRings)) _extraRings.Visible = ExtraRings || Equipped.Keys.Any(k => k is 18 or 19);
+                if (_naturalButton != null && IsInstanceValid(_naturalButton)) _naturalButton.Visible = NaturalItemsWindow.Any(this);
                 Rebuild();
                 Changed?.Invoke();
                 break;
@@ -639,6 +648,19 @@ public partial class InventoryPanel : UiTheme.Window
         box.AddChild(slider);
         ConfirmOverlay.Show(this, UiLanguage.T("Split stack"), UiLanguage.F("How many {0} go into the new stack?", item.Name), UiLanguage.T("Split"),
             () => Session.Request("item-split", new { item = item.Id, count = (int)slider.Value }), box);
+    }
+
+    /// <summary>Opens the natural items window (skin, claws, bite) beside the inventory.</summary>
+    public void OpenNatural()
+    {
+        if (_natural == null || !IsInstanceValid(_natural))
+        {
+            _natural = NaturalItemsWindow.Create(this);
+            GetParent().AddChild(_natural);
+        }
+        _natural.Open();
+        var size = _natural.Size;
+        _natural.Position = new Vector2(Math.Max(16, Position.X - size.X - 12), Position.Y + 40);
     }
 
     /// <summary>Opens a bag (container item) in the backpack in its own small grid window.</summary>
