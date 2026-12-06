@@ -97,6 +97,8 @@ public static class ForkPreCast
         }
         if (CloudDc(c) is > 0 and var cloud && !CreatureRules.SkillCheck(w, c, SkillConcentration, cloud + Math.Max(0, spellLevel))) return "grappled";   // request 432: under a storm cloud
         if (w.System<ForkVortex>().Sand(c) > 0 && !CreatureRules.SkillCheck(w, c, SkillConcentration, 15 + Math.Max(0, spellLevel))) return "grappled";   // in the sand of a whirlpool
+        if (w.System<Combat.ForkWhirlwind>().Dust(c) > 0 && !CreatureRules.SkillCheck(w, c, SkillConcentration, 15 + Math.Max(0, spellLevel))) return "grappled";   // in a whirlwind's dust (request 424)
+        if (Combat.ForkWhirlwind.Caught(c) && !CreatureRules.SkillCheck(w, c, SkillConcentration, 10 + Math.Max(0, spellLevel))) return "grappled";   // caught up in it
         if (ForkVortex.Held(c) && !CreatureRules.SkillCheck(w, c, SkillConcentration, 10 + Math.Max(0, spellLevel))) return "grappled";   // a whirlpool (request 424)
         if (ForkFormCasting.Lacking(w, c, spell, meta) is { } lackingForm) return lackingForm;
         if (!sla && Progression.ForkVariantEffects.SpellAlignRefuses(w, c, spellClass, spell)) return "alignment";   // request 416 (7)

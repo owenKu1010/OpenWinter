@@ -11,7 +11,7 @@ namespace OpenWinter.Game.Rules;
 /// <para>
 /// <b>Eye rays</b>: fork_eyeray.2da lists a race's rays (Race, Ray 0-9, Spell, Save, DCAbility, CL, Name, and optionally
 /// Feet (150), Touch (1 = a ranged touch attack first; the default) and DC (a fixed difficulty)). Each small eye fires
-/// once a round as a free action (<see cref="Fire"/>), at most three eyes into one quarter (front, left, back, right of
+/// once a round as a free action (<see cref="Fire"/>), at most three eyes into one quarter (front, left, back, right, above and below
 /// where the creature faced when the round's first eye was used). The ray runs the spell's impact script at the row's
 /// caster level (the creature's hit dice when blank) and a save difficulty of 10 + half its hit dice + the ability's
 /// modifier (Charisma when blank). A ray is a supernatural ability: it fails where magic does (<see cref="NullField"/>),
@@ -80,10 +80,15 @@ public static class ForkBeholder
         c.Locals.Floats[RoundFacing] = c.Facing;
     }
 
-    /// <summary>The quarter a point lies in, by where the creature faced as the round's first eye was used: 0 front, 1 left, 2 back, 3 right; -1 for itself.</summary>
+    /// <summary>
+    /// The arc a point lies in, by where the creature faced as the round's first eye was used: 0 front, 1 left, 2 back, 3 right, and 4 above and 5 below it when the point is
+    /// more than 45 degrees up or down (the eyes look in every direction, not only round it; MM 3.5); -1 for itself.
+    /// </summary>
     public static int ArcOf(Creature c, Vector3 point)
     {
-        float dx = point.X - c.Position.X, dy = point.Y - c.Position.Y;
+        float dx = point.X - c.Position.X, dy = point.Y - c.Position.Y, dz = point.Z - c.Position.Z;
+        float flat = MathF.Sqrt(dx * dx + dy * dy);
+        if (MathF.Abs(dz) > flat && MathF.Abs(dz) > 0.1f) return dz > 0 ? 4 : 5;
         if (dx * dx + dy * dy < 0.01f) return -1;
         float facing = c.Locals.Floats.TryGetValue(RoundFacing, out float f) ? f : c.Facing;
         float a = MathF.Atan2(dy, dx) - facing;
@@ -99,7 +104,7 @@ public static class ForkBeholder
         if (arc >= 0) c.Locals.Ints[ArcsLocal] = c.Locals.Ints.GetValueOrDefault(ArcsLocal) + (1 << (arc * 4));
     }
 
-    /// <summary>How many eyes (rays and spell stalks together) have borne on a quarter this round.</summary>
+    /// <summary>How many eyes (rays and spell stalks together) have borne on an arc (0–5, see ArcOf) this round.</summary>
     public static int ArcUsed(World w, Creature c, int arc) { Expire(w, c); return ArcCount(c, arc); }
 
     // ---- stalks ----
@@ -266,6 +271,9 @@ public static class ForkBeholder
         Begin(w, c);
         c.Locals.Ints[ToggledLocal] = 1;
         NullField.SetCone(w, c, want ? kind : 0, w.Resources.TwoDA("racialtypes").GetFloat(c.Race, "ForkNullConeFeet", 150f));
+        // The cone holds still what is already in it, as an antimagic field does (MM 3.5: spells and magic items there, summoned creatures too; 接口 298).
+        if (want) { c.Locals.Ints[NullField.SuppressLocal] = 1; c.Locals.Touch(NullField.SuppressLocal); }
+        else { c.Locals.Ints.Remove(NullField.SuppressLocal); c.Locals.Touch(NullField.SuppressLocal); }
         return Done;
     }
 

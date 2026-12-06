@@ -26,12 +26,12 @@ public static partial class OpenWinterPlugin
         n.Push(n.PopObject<Creature>() is { } c ? ForkBeholder.RayState(n.World, c, ray) : 0);
     }
 
-    /// <summary>EyeArcUsed (push the creature, the quarter 0 front, 1 left, 2 back, 3 right; pops how many eyes bore on it this round).</summary>
+    /// <summary>EyeArcUsed (push the creature, the arc 0 front, 1 left, 2 back, 3 right, 4 above, 5 below; pops how many eyes bore on it this round).</summary>
     [NwnxFunc("OpenWinter", "EyeArcUsed")]
     static void EyeArcUsed(NwnxCall n)
     {
         int arc = n.PopInt();
-        n.Push(n.PopObject<Creature>() is { } c && arc is >= 0 and < 4 ? ForkBeholder.ArcUsed(n.World, c, arc) : 0);
+        n.Push(n.PopObject<Creature>() is { } c && arc is >= 0 and < 6 ? ForkBeholder.ArcUsed(n.World, c, arc) : 0);
     }
 
     /// <summary>Stalk (push the creature, the ray 0-9, 1 to make its eye a spell stalk or 0 to give the ray back; pops 1, or 2 for no such eye).</summary>

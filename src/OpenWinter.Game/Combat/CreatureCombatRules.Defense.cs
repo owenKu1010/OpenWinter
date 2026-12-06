@@ -102,6 +102,8 @@ public sealed partial class CreatureCombatRules
             for (int f = CombatK.FeatEpicSelfConcealment50; f >= CombatK.FeatEpicSelfConcealment10; f--)
                 if (Has(t, f)) { int n = (f - CombatK.FeatEpicSelfConcealment10 + 1) * 10; best = Math.Max(best, RI($"EPIC_SELF_CONCEALMENT_{n}", n)); break; }
         if (ForkAquatic.Conceals(_w, a.Target)) best = Math.Max(best, RI("INK_CLOUD_CONCEALMENT", 50));   // request 374
+        if (a.Target is Creature walker) best = Math.Max(best, ForkCloudWalk.Cover(_w, walker));   // a cloud walker is still in the fog it stands on (request 446)
+        if (a.Target is Creature dusty) best = Math.Max(best, _w.System<ForkWhirlwind>().Dust(dusty));   // a whirlwind's cloud of dust (request 424)
         if (a.Target is Creature sandy) best = Math.Max(best, _w.System<ForkVortex>().Sand(sandy));   // a whirlpool's cloud of sand (request 424)
         if (a.TargetUnseen)
             best = Math.Max(best, HasEffect(a.Attacker, CombatK.EffectBlindness) || HasEffect(a.Attacker, CombatK.EffectDarkness)

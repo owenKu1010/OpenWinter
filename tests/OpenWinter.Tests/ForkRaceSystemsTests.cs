@@ -445,7 +445,7 @@ public class ForkRaceSystemsTests
         w.Register(c);
         var effects = w.System<EffectSystem>();
         int armor = CreatureRules.ArmorClass(w, c).Size;
-        Assert.Equal(ForkSizeChange.NotApplicable, ForkSizeChange.Change(w, c, 2, 60));
+        Assert.Equal(ForkSizeChange.NotApplicable, ForkSizeChange.Change(w, c, 0, 60));          // no step is nothing to change
         Assert.Equal(ForkSizeChange.Done, ForkSizeChange.Change(w, c, 1, 60));
         Assert.Equal((4, 1, 3), (c.Size, c.SizeShift, c.WieldSize));       // what it holds grew with it
         Assert.Equal(2, c.Effects.Count(e => e.Tag == ForkSizeChange.LargerTag));

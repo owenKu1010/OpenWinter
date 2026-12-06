@@ -52,6 +52,7 @@ public sealed class EyeRayFeed : IWorldSystem
                 feet = table.GetFloat(r.Row, "Feet", 150f),
             }).ToList(),
             arcs = new[] { 0, 1, 2, 3 }.Select(a => ForkBeholder.ArcUsed(w, c, a)).ToArray(),
+            above = ForkBeholder.ArcUsed(w, c, 4), below = ForkBeholder.ArcUsed(w, c, 5),
             owed = ForkBeholder.StalksOwed(w, c),
         };
     }
