@@ -1,4 +1,7 @@
+using System.Numerics;
+using OpenWinter.Aurora.Formats;
 using OpenWinter.Game.Areas;
+using OpenWinter.Game.Objects;
 
 namespace OpenWinter.Game.Rules;
 
@@ -24,6 +27,11 @@ namespace OpenWinter.Game.Rules;
 /// with each roll). The book gives no cold or snow for the open ground of a temperate area by itself; freezing is a cold climate, or
 /// a temperate one in the months of winter (month 12, 1 and 2). Temperature (heat wave, cold snap) is left to the designer, who
 /// reads <see cref="WeatherLocal"/>.
+/// 接口 542: while a tornado lasts (the weather itself, or the one a thunderstorm brings) the area holds a funnel: a placeable tagged
+/// <see cref="FunnelTag"/> (what ForkWindSystem's pulling and tossing look for) at a random place, which goes the way the wind blows at
+/// about 30 miles an hour (SRD Weather) for as long as the tornado lasts, and is taken away when it ends. Its pulling and
+/// whirling reaches (<see cref="PullLocal"/>, <see cref="RadiusLocal"/>), speed and look come from the first row of fork_tornado.2da
+/// (Pull, Radius in metres; Speed in metres a second; Appearance, a placeables.2da row, the invisible one until there is a model).
 /// </summary>
 public sealed class ForkRandomWeather : IWorldSystem
 {
@@ -36,6 +44,12 @@ public sealed class ForkRandomWeather : IWorldSystem
     /// <summary>Area int: 1 cold, 2 temperate (also none), 3 desert. An area int: not 0, the designer's own, left alone.</summary>
     public const string ClimateLocal = "OW_CLIMATE", FixedLocal = "OW_WEATHER_FIXED";
     public const int Cold = 1, Temperate = 2, Desert = 3;
+    /// <summary>接口 542: the funnel's tag, its reach locals (ForkWindSystem reads them), the local that marks it as the weather's own, and the table that tunes it.</summary>
+    public const string FunnelTag = "OW_TORNADO", PullLocal = "OW_TORNADO_PULL", RadiusLocal = "OW_TORNADO_RADIUS", FunnelLocal = "OW_TORNADO_WEATHER", FunnelTable = "fork_tornado";
+    /// <summary>30 miles an hour in metres a second, and the placeable look of nothing (placeables.2da InvisObj) a funnel has until a model is given.</summary>
+    public const float FunnelSpeed = 13.4112f;
+    public const int FunnelAppearance = 157;
+    const float TileMetres = 10f;
 
     /// <summary>What the weather is, as <see cref="WeatherLocal"/> has it.</summary>
     public static class Weather
@@ -98,8 +112,11 @@ public sealed class ForkRandomWeather : IWorldSystem
 
     bool Freezing(Area a) => Climate(a) == Cold || Climate(a) == Temperate && _world.Clock.Month is 12 or 1 or 2;
 
+    float _move;
+
     public void Step(float dt)
     {
+        if ((_move += dt) >= 0.5f) { float moved = _move; _move = 0; MoveFunnels(moved); }
         if ((_wait += dt) < 1) return;
         _wait = 0;
         int hours = Hours(_world);
@@ -120,6 +137,52 @@ public sealed class ForkRandomWeather : IWorldSystem
             }
             else if (s.EndsMs != 0 && now >= s.EndsMs) Begin(area, s, Weather.Normal, now);   // it blew itself out
             else if (s.TornadoTo != 0) Write(area, s);
+            Funnel(area, s, now);
+        }
+    }
+
+    /// <summary>接口 542: the funnel of the area's tornado, or null.</summary>
+    public static Placeable? FunnelOf(Area area) =>
+        area.Objects.OfType<Placeable>().FirstOrDefault(p => p.Tag == FunnelTag && p.Locals.Ints.GetValueOrDefault(FunnelLocal) != 0 && !p.IsDestroyed);
+
+    /// <summary>Puts the funnel in the area while a tornado lasts and takes it away when it is over.</summary>
+    void Funnel(Area area, State s, long now)
+    {
+        bool tornado = s.Kind == Weather.Tornado && now < s.EndsMs || TornadoNow(s);
+        var funnel = FunnelOf(area);
+        if (!tornado) { if (funnel != null) { _world.Destroy(funnel); } return; }
+        if (funnel != null) return;
+        var table = _world.Resources.TwoDA(FunnelTable);
+        bool has = table.RowCount > 0;
+        float width = Math.Max(1, area.Width) * TileMetres, height = Math.Max(1, area.Height) * TileMetres;
+        Vector3 at = new(width / 2, height / 2, 0);
+        for (int tries = 0; tries < 30; tries++)
+        {
+            float x = Dice(1000) / 1000f * width, y = Dice(1000) / 1000f * height;
+            if (area.Walkmesh.HighestGround(x, y) is { } z) { at = new Vector3(x, y, z); break; }
+        }
+        var p = new Placeable { Tag = FunnelTag, Name = new LocString("Tornado"), Appearance = has ? table.GetInt(0, "Appearance", FunnelAppearance) : FunnelAppearance, Static = false };
+        p.Template.SetInt("Appearance", p.Appearance);
+        p.Locals.Ints[FunnelLocal] = 1;
+        if (has && table.GetFloat(0, "Pull", 0) is > 0 and var pull) p.Locals.Floats[PullLocal] = pull;
+        if (has && table.GetFloat(0, "Radius", 0) is > 0 and var radius) p.Locals.Floats[RadiusLocal] = radius;
+        _world.Register(p);
+        _world.AddToArea(p, area, at, 0f, exact: true, enterEvent: false);
+    }
+
+    /// <summary>The funnel goes the way the wind blows (OW_WIND_DIR, 1-360 degrees from east counter-clockwise), at its speed; past the edge of the area it comes in on the other side.</summary>
+    void MoveFunnels(float dt)
+    {
+        foreach (var area in _world.Areas)
+        {
+            if (FunnelOf(area) is not { } funnel) continue;
+            float speed = _world.Resources.TwoDA(FunnelTable) is { RowCount: > 0 } t && t.GetFloat(0, "Speed", 0) is > 0 and var s ? s : FunnelSpeed;
+            float a = area.Locals.Ints.GetValueOrDefault(WindDirLocal) * MathF.PI / 180f;
+            float width = Math.Max(1, area.Width) * TileMetres, height = Math.Max(1, area.Height) * TileMetres;
+            float x = funnel.Position.X + MathF.Cos(a) * speed * dt, y = funnel.Position.Y + MathF.Sin(a) * speed * dt;
+            x = (x % width + width) % width; y = (y % height + height) % height;
+            float z = area.Walkmesh.HighestGround(x, y) ?? funnel.Position.Z;
+            _world.Jump(funnel, new Location(area.Id, new Vector3(x, y, z), funnel.FacingDegrees), teleport: false);
         }
     }
 
