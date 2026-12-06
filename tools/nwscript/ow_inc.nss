@@ -5999,6 +5999,25 @@ int OW_SetRebirth(object oCreature, string sAnchorTag, string sDays = "1d10")
     return NWNXPopInt();
 }
 
+// Request 551. Notes the deed sDeed (a Deed label of fork_deed.2da) as done for the player's character oPC: the way a class's
+// "has done this" prerequisite (ReqType DEED) is met by a story event. 1 noted, 0 not a player or no such deed in the table.
+int OW_DeedDone(object oPC, string sDeed)
+{
+    NWNXPushObject(oPC);
+    NWNXPushString(sDeed);
+    NWNXCall("NWNX_OpenWinter", "DeedDone");
+    return NWNXPopInt();
+}
+
+// Request 551. 1 if oCreature has done the deed sDeed (a HoardValue deed counts what it carries now), 0 if not.
+int OW_HasDeed(object oCreature, string sDeed)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushString(sDeed);
+    NWNXCall("NWNX_OpenWinter", "DeedHas");
+    return NWNXPopInt();
+}
+
 // Request 548 (XPH p.22). oMaster's psicrystal while the two are still linked: alive, in the same area, within the link range (a mile,
 // or its own OW_LINK_RANGE) even if it stays elsewhere (OW_STAY). OBJECT_INVALID when it has none or it is out of reach.
 object OW_GetLinkedCrystal(object oMaster)

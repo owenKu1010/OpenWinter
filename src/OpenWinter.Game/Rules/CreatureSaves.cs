@@ -239,6 +239,9 @@ public static partial class CreatureRules
         return result;
     }
 
+    /// <summary>The name of a SAVING_THROW_TYPE_* number ("Fear"), or empty.</summary>
+    internal static string SaveTypeLabel(int saveType) => saveType > 0 && saveType < SaveTypeNames.Length ? SaveTypeNames[saveType] : "";
+
     static readonly string[] SaveNames = { "", "Fortitude", "Reflex", "Will" };
     static readonly string[] SaveTypeNames =
     {
@@ -317,6 +320,7 @@ public static partial class CreatureRules
         }
         if (!ok && saveType == NwRules.SaveTypeFear && target is Creature shaken) ok = w.System<Skills.SkillSystem>().ResistFear(shaken, dc);
         rolled?.Invoke(roll, bonus);   // request 491: what the check came to (a request for one wants the numbers)
+        if (!ok) Combat.ForkDeedTable.SaveFailed(w, target, saveType);   // request 551
         return ok ? SaveSucceeded : SaveFailed;
     }
 
