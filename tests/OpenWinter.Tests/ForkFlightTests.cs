@@ -777,28 +777,4 @@ public class ForkFlightTests
         Assert.Equal(0f, s.Pc.FlightAltitude);
         Assert.Equal(before - 6 - ForkFlight.FallDice(ForkWindSystem.WhirlHeight, false), HitPoints.Current(s.Pc));   // and falling from there
     }
-
-    [DataFact]
-    public void TheOptionalWindIsOffUntilAskedForAndThenBlowsInEveryOpenSkyArea()
-    {
-        using var s = new Sky();
-        var area = s.Pc.Area!;
-        area.Are.SetDWord("Flags", 0u);
-        int Mph() => ForkWind.Speed(s.World, area, s.Pc.Position);
-        Assert.Equal(0, Mph());                                          // the default: no weather
-        s.World.PnpOffChoice = 1 << (int)PnpRule.Wind;
-        Assert.True(s.World.RandomWind);
-        var seen = new HashSet<int>();
-        for (int h = 0; h < 600; h += 3) { s.World.Clock.AddHours(3); int mph = Mph(); Assert.InRange(mph, 0, 60); seen.Add(ForkWind.Force(mph)); }
-        Assert.True(seen.Count >= 3, "it changes through the day: " + string.Join(",", seen));
-        Assert.Equal(Mph(), Mph());                                      // and holds for a while
-        s.World.Module.Locals.Ints[ForkWind.WindLocal] = 25;             // the module's own wind wins
-        Assert.Equal(25, Mph());
-        s.World.Module.Locals.Ints.Remove(ForkWind.WindLocal);
-        area.Are.SetDWord("Flags", 1u);
-        Assert.Equal(0, Mph());                                          // nothing indoors
-        area.Are.SetDWord("Flags", 0u);
-        s.World.Module.Locals.Ints[OpenWinter.Game.Skills.SkillSystem.ClassicRulesVariable] = 1;
-        Assert.False(s.World.RandomWind);                                // nor under classic rules
-    }
 }

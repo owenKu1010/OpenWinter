@@ -568,7 +568,6 @@ public partial class OptionsView : VBoxContainer
         (Game.PnpRule.RestHours, "Rest takes eight hours", "On: when every player has finished resting, eight hours pass on the calendar. Off: a rest takes only the moment it lasts."),
         (Game.PnpRule.CampaignTime, "Campaign calendar", "On: the calendar goes on from one module of a campaign to the next. Off: each module starts on its own date."),
         (Game.PnpRule.Flight, "Flight", "On: races and abilities with wings fly by the book: fly speed, maneuverability, tiring, gliding, falling and diving. Off: winged races leap instead, as under the classic rules. Spells and abilities that only lift you off the ground stay either way."),
-        (Game.PnpRule.Wind, "Wind", "On: every open-sky area without a wind set by the module gets one that changes through the day: mostly calm or light, sometimes strong or severe. Wind pushes fliers and creatures on the ground about, spoils ranged attacks and roughens the water. Off (the default): no wind unless the module sets one."),
     ];
 
     void BuildPnpRules()
@@ -579,13 +578,6 @@ public partial class OptionsView : VBoxContainer
         _content.AddChild(note);
         foreach (var (rule, name, text) in PnpRules)
         {
-            if (rule == Game.PnpRule.Wind)
-            {
-                // The one rule that is off unless chosen: its bit set means on.
-                int on = 1 << (int)rule;
-                Toggle(UiLanguage.T(name), UiLanguage.T(text), (g.PnpOff & on) != 0, now => g.PnpOff = now ? g.PnpOff | on : g.PnpOff & ~on);
-                continue;
-            }
             int bit = 1 << (int)rule;
             Toggle(UiLanguage.T(name), UiLanguage.T(text), (g.PnpOff & bit) == 0, on => g.PnpOff = on ? g.PnpOff & ~bit : g.PnpOff | bit);
         }
