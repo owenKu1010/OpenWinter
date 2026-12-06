@@ -156,6 +156,7 @@ public sealed partial class CombatSystem
         if (plan != null && plan.Count > 0 && !plan.Any(p => p.Rake)) plan.AddRange(NaturalWeapons.Rake(_world, c, onlyHolding: false));
         SpendRound(c);
         BeginHostility(c, target);
+        if (!MeetCharge(c, target)) return 0;
         int bonus = pounce == 2 && plan is { Count: > 1 } ? 0 : 2 + charge.Attack;
         bool hit = false;
         int number = 0;
@@ -218,6 +219,7 @@ public sealed partial class CombatSystem
         bool improved = ForkManeuvers.Has(_world, c, ForkManeuvers.Kind.ImprovedBullRush);
         bool provokes = how?.NoAoo != true && !improved && !SavantForm.Pushes(_world, c) && Threatens(target, c);
         BeginHostility(c, target);
+        if (charging && !MeetCharge(c, target)) return false;
         if (provokes) AttackOfOpportunity(target, c);
         if (HitPoints.IsDead(c) || !CanAttack(c)) return false;
 
