@@ -200,6 +200,15 @@ int OW_BraceAgainstCharge(object oCreature);
 // by an OW_ON_GRAPPLE_ACTION subscriber (ACTION "fling").
 int OW_Fling(object oHolder, object oHeld, object oToward = OBJECT_INVALID);
 
+// oCreature falls fMetres (request 541; tabletop rules; PHB p.303: 1d6 for each 10 feet, at most 20d6, the die gravity's), nSource where the fall came from:
+// OW_FALL_CLIMB 1 a lost hold, OW_FALL_FLIGHT 2 a flight that ended, OW_FALL_PUSH 3 a knockback, trap door or ledge, OW_FALL_RELEASED 4 an effect lifted, a mount's throw.
+// The fall is eased first (feather fall, Slow Fall, FallReduce, the percent of OW_FALL_REDUCE, the flight systems' catch). The damage it took: 0 none or the classic rules, -1 no creature, -2 a bad source.
+int OW_Fall(object oCreature, float fMetres, int nSource);
+const int OW_FALL_CLIMB = 1;
+const int OW_FALL_FLIGHT = 2;
+const int OW_FALL_PUSH = 3;
+const int OW_FALL_RELEASED = 4;
+
 // Wraps oCreature in a shell (Ectoplasmic Cocoon) of nHardness and nHitPoints for fSeconds (0 = until broken): damage
 // meant for it hits the shell (less the hardness) and breaks it at 0; inside it can't move and only uses powers,
 // spell-like abilities and spells with no verbal or somatic part. The shell's hit points are on its local int OW_ENCASE_HP.
@@ -4367,6 +4376,15 @@ int OW_ExtractCount(object oHolder)
 {
     NWNXPushObject(oHolder);
     NWNXCall("NWNX_OpenWinter", "ExtractCount");
+    return NWNXPopInt();
+}
+
+int OW_Fall(object oCreature, float fMetres, int nSource)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushFloat(fMetres);
+    NWNXPushInt(nSource);
+    NWNXCall("NWNX_OpenWinter", "Fall");
     return NWNXPopInt();
 }
 

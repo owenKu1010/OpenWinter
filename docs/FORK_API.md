@@ -462,6 +462,7 @@
 | `OpenWinter.UndeadTraits` | 生物、部分（0＝任一） | 生物有没有这部分不死特性（种族是不死生物，或带这效果），再取 1 或 0；之后 1。ow_inc 的 `OW_HasUndeadTraits` |
 | `OpenWinter.UndeadCreationBlocked` | 地点 | 这里能不能制造或召唤不死生物：在祝圣术范围里，或 20 尺内有没被亵渎压住的崇圣存在，就是 1；再取 1。ow_inc 的 `OW_UndeadCreationBlocked`（见“祝圣与亵渎”） |
 | `OpenWinter.GravityAt` | 地点 | 那里的重力：0 正常、1 重、2 轻、3 无、4 客观定向、5 主观定向；再取 1。ow_inc：OW_GravityAt（见“重力”） |
+| `OpenWinter.Fall` | 生物、浮点数 米、整数 来源 | 统一坠落入口（需求 541，PnP；PHB p.303 每 10 尺 1d6、最多 20d6，骰面照重力）：来源 1 攀爬失手、2 飞行结束、3 推落（击退、陷阱门、悬崖）、4 解除或松手（效果解除、天花板攀附松手、悬吊放下、坐骑甩落）。先减免：羽落（标签 OW_FEATHER_FALL 的效果）、无重力、职业的缓落、FallReduce 加值、OW_FALL_REDUCE 百分比、C# 的 `ForkFall.Absorb` 处理者（接住、水面缓冲）；再扣伤害（钝击，无视减伤）。返回伤害：0 没有或经典规则、−1 没有生物、−2 来源错。ow_inc：OW_Fall、常数 OW_FALL_CLIMB／FLIGHT／PUSH／RELEASED。C#：`ForkFall.Fall(世界, 生物, 米, 来源, minDice, wingsHold, roll)`、`ForkFall.Absorb` 事件（返回 true＝这次摔落被接住、不扣伤害）。攀爬失手、飞行落地、悬吊放下、天花板松手都已走这个入口。 |
 | `OpenWinter.FallDie` | 生物 | 它所在处每 10 尺坠落伤害的骰面：6，重力重 10、轻 4、无重力 0（不会掉）；再取 1。ow_inc：OW_FallDie、OW_FallDamage（见“重力”） |
 | `OpenWinter.MakeWall` | 放置物、长、高、厚（米）、生命值（0＝用它自己的）、秒数（0＝到被打破或移除为止） | 1；0 尺寸不对；-1 不是放置物。接口 241（XPH 星质墙）：把放置物变成一段直墙，见“脚本造的墙” |
 | `OpenWinter.WallBlocks` | 墙、挡移动（0／1）、挡视线（0／1） | 1；0 还不是墙；-1 不是放置物。接口 291（XPH 能量墙），见“脚本造的墙” |

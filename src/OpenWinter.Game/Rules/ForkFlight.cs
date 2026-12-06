@@ -499,13 +499,10 @@ public sealed partial class ForkFlight : IWorldSystem
             return;
         }
         int dice = FallDice(f.FellFrom - Combat.ForkRogueClassRules.SlowFallFeet(_world, c) * MetresPerFoot, Stat(_world, c, GlideLocal, "Glide") > 0 && !IsBound(c) && CanCarry(c));
-        int die = ForkGravity.FallDie(_world, c);    // d6, or gravity's (接口 168): d10 heavy, d4 light, none in no gravity
         if (dice > 0 && !c.IsDead && Catch(c, f.FellFrom)) { Settle(c); return; }
         Settle(c);
-        if (dice <= 0 || die <= 0 || c.IsDead) return;
-        Say(c, "You fall to the ground.");
-        int hurt = ForkGravity.FallHurt(c, Dice.Roll(dice, die));
-        if (hurt > 0) HitPoints.Damage(_world, c, GameObject.InvalidId, new Dictionary<int, int> { [CombatK.DamageBludgeoning] = hurt }, 0);
+        if (dice <= 0 || c.IsDead) return;
+        ForkFall.Fall(_world, c, f.FellFrom, FallSource.Flight, wingsHold: Stat(_world, c, GlideLocal, "Glide") > 0 && !IsBound(c) && CanCarry(c), roll: Dice.Roll);   // request 541
     }
 
     /// <summary>Not flying any more, whatever its height still is.</summary>

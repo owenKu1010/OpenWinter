@@ -883,6 +883,33 @@ public class ForkCombatApiTests
     // ------------------------------------------------------------------ 91: prone, getting up, charging through
 
     [DataFact]
+    public void EveryFallGoesThroughOneEntryThatEasesItBeforeTheDamage()
+    {
+        using var s = new Scene();
+        int Hp() => s.Pc.CurrentHitPoints;
+        s.Pc.CurrentHitPoints = s.Pc.MaxHitPoints = 500;
+        int die = 0, count = 0;
+        Func<int, int, int> loaded = (n, d) => { count = n; die = d; return 7; };
+        Assert.Equal(7, ForkFall.Fall(s.W, s.Pc, 30 * CreatureRules.FeetToMeters, FallSource.Push, roll: loaded));
+        Assert.Equal((3, 6), (count, die));                                               // 30 feet: 3d6
+        Assert.Equal(493, Hp());
+        Assert.Equal(7, ForkFall.Fall(s.W, s.Pc, 900 * CreatureRules.FeetToMeters, FallSource.Released, roll: loaded));
+        Assert.Equal(20, count);                                                          // at most 20d6
+        Assert.Equal(0, ForkFall.Fall(s.W, s.Pc, 5 * CreatureRules.FeetToMeters, FallSource.Push, roll: loaded));   // under ten feet: nothing
+        Assert.Equal(7, ForkFall.Fall(s.W, s.Pc, 5 * CreatureRules.FeetToMeters, FallSource.Climb, minDice: 1, roll: loaded));   // the climber's one die
+        Assert.Equal(1, count);
+        s.Pc.Locals.Ints[ForkGravity.FallReduceLocal] = 50;                               // half off
+        Assert.Equal(3, ForkFall.Fall(s.W, s.Pc, 30 * CreatureRules.FeetToMeters, FallSource.Push, roll: loaded));
+        s.Pc.Locals.Ints.Remove(ForkGravity.FallReduceLocal);
+        bool asked = false;
+        bool Catch(World w, Creature c, float m, FallSource src) { asked = src == FallSource.Flight; return true; }
+        ForkFall.Absorb += Catch;
+        try { Assert.Equal(0, ForkFall.Fall(s.W, s.Pc, 30 * CreatureRules.FeetToMeters, FallSource.Flight, roll: loaded)); }
+        finally { ForkFall.Absorb -= Catch; }
+        Assert.True(asked);
+    }
+
+    [DataFact]
     public void AFeatInTheProneTableDoesWhatTheLocalsDoOnlyWhileUnburdened()
     {
         using var s = new Scene();

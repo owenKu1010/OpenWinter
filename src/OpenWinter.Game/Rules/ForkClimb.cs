@@ -22,6 +22,8 @@ public static class ForkClimb
     const double Round = 6.0;
     const int Bludgeoning = 1;
     [ThreadStatic] static bool _falling;
+    /// <summary>True while a fall (<see cref="ForkFall"/>) deals its damage: no new reason to fall.</summary>
+    internal static bool Falling { get => _falling; set => _falling = value; }
 
     public static Func<int> Dice = () => Random.Shared.Next(20) + 1;
     /// <summary>What gravity adds to a climb's DC (+2 heavy, -2 light, where the skill doesn't carry it already).</summary>
@@ -114,15 +116,6 @@ public static class ForkClimb
         w.MarkChanged(c);
         w.Output?.SendMessage(c, "You lose your hold and fall!");
         if (w.System<ForkFlight>().Catch(c, feet * CreatureRules.FeetToMeters)) return;      // a friend aloft may catch it
-        int reduce = ForkBonuses.FallReduce(w, c);   // request 451
-        feet = Math.Max(0f, feet - reduce);
-        if (reduce > 0 && feet < 10f) return;
-        int dice = Math.Clamp((int)(feet / 10f), 1, MaxFallDice), damage = 0, die = ForkGravity.FallDie(w, c);
-        for (int i = 0; i < dice; i++) damage += Random.Shared.Next(1, die + 1);
-        damage = ForkGravity.FallHurt(c, damage);
-        if (damage <= 0) return;
-        _falling = true;
-        try { HitPoints.Damage(w, c, GameObject.InvalidId, new Dictionary<int, int> { [Bludgeoning] = damage }, 0, ignoreReductions: true); }
-        finally { _falling = false; }
+        ForkFall.Fall(w, c, feet * CreatureRules.FeetToMeters, FallSource.Climb, minDice: 1);   // request 541: one entry for every fall
     }
 }
