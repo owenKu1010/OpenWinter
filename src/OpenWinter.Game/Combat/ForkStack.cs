@@ -1,5 +1,6 @@
 using System.Numerics;
 using OpenWinter.Game.Objects;
+using OpenWinter.Game.Progression;
 using OpenWinter.Game.Rules;
 using OpenWinter.Game.Spells;
 
@@ -59,7 +60,7 @@ public static class ForkStack
             for (int r = 0; r < granted.RowCount; r++)
             {
                 int feat = granted.GetInt(r, "FeatIndex", -1), at = granted.GetInt(r, "GrantedOnLevel", -1);
-                if (feat < 0 || granted.GetInt(r, "List", -1) != 3 || at < 1 || at > own + more) continue;
+                if (feat < 0 || granted.GetInt(r, "List", -1) != 3 || at < 1 || at > own + more || !ProgressionRules.RowApplies(w, granted, r)) continue;
                 if (!feats.Get(feat, "LABEL").Contains(match, StringComparison.OrdinalIgnoreCase)) continue;
                 if (!c.Feats.Contains(feat) && !due.Contains(feat)) due.Add(feat);
             }
@@ -239,7 +240,7 @@ public static class ForkStack
                 // lists (PRC's shared rows: combat maneuvers, ending one's own spells...) stays.
                 var granted = CreatureRules.ClassTable(w, cls, "FeatsTable");
                 for (int r = 0; r < granted.RowCount; r++)
-                    if (granted.GetInt(r, "FeatIndex", -1) == feat) return !FromOtherClass(w, c, t, feat);
+                    if (granted.GetInt(r, "FeatIndex", -1) == feat && ProgressionRules.RowApplies(w, granted, r)) return !FromOtherClass(w, c, t, feat);
             }
         }
         return false;

@@ -1,5 +1,6 @@
 using System.Numerics;
 using OpenWinter.Game.Objects;
+using OpenWinter.Game.Progression;
 using OpenWinter.Game.Rules;
 using OpenWinter.Game.Skills;
 
@@ -79,7 +80,7 @@ public static class ForkRogueClassRules
             int level = CreatureRules.ClassLevel(c, cls);
             var t = CreatureRules.ClassTable(w, cls, "FeatsTable");
             for (int i = 0; i < t.RowCount; i++)
-                if (t.GetInt(i, "FeatIndex", -1) == FeatEvasion && t.GetInt(i, "GrantedOnLevel", -1) is >= 1 and var at && at <= level) return true;
+                if (ProgressionRules.RowApplies(w, t, i) && t.GetInt(i, "FeatIndex", -1) == FeatEvasion && t.GetInt(i, "GrantedOnLevel", -1) is >= 1 and var at && at <= level) return true;
         }
         return false;
     }

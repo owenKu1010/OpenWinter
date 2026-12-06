@@ -205,6 +205,8 @@ public sealed partial class SpellSystem : IWorldSystem
             Target = target?.Id ?? GameObject.InvalidId,
             TargetLocation = target != null ? TargetLocationOf(target) : location,
         };
+        int mastery = Rules.ForkEberronFeats.Wand(_world, user, item);   // request 474: Wand Mastery
+        info.SaveDC += mastery; info.CasterLevel += mastery;
         if (user is Creature c) c.LastItemCasterLevel = info.CasterLevel;
         RunImpact(user, info, item);
     }

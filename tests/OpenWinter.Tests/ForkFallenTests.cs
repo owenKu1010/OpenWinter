@@ -116,6 +116,37 @@ public class ForkFallenTests
     }
 
     [DataFact]
+    public void AClassFeatRowCanBeForOneRuleSetOnly()
+    {
+        // Request 473: cls_feat_* optional column ForkRules, CLASSIC or PNP (empty, **** or no column: both).
+        var (f, w, pc) = Setup(); using var _ = f;
+        const int Fighter = 4;
+        string name = w.Resources.TwoDA("classes").Get(Fighter, "FeatsTable").ToLowerInvariant();
+        var src = new MemorySource("feat rules");
+        void Feats(string header, string rows) =>
+            src.Set(ResKey.Of(name, ResType.TwoDA), Encoding.ASCII.GetBytes("2DA V2.0\r\n\r\n  FeatLabel FeatIndex List GrantedOnLevel" + header + "\r\n" + rows.Replace("|", "\r\n")));
+        Feats(" ForkRules", "0 a 7001 0 **** CLASSIC|1 b 7002 0 **** pnp|2 c 7003 0 **** ****|3 d 7004 0 **** |4 e 7005 3 2 CLASSIC|5 f 7006 3 2 PNP|");
+        w.Resources.AddFirst(src);
+        w.Resources.ClearCaches();
+        bool Has(int feat) => ProgressionRules.ClassFeats(w, Fighter).ContainsKey(feat);
+        w.Module.Locals.Ints[SkillSystem.ClassicRulesVariable] = 0;
+        Assert.False(Has(7001)); Assert.True(Has(7002));                         // PnP: the PNP row, not the CLASSIC one
+        Assert.True(Has(7003)); Assert.True(Has(7004));                          // **** and empty: both
+        Assert.False(Has(7005)); Assert.True(Has(7006));                         // a CLASSIC granted-on-level row is not given in PnP
+        Assert.Equal(2, ProgressionRules.ClassFeats(w, Fighter)[7006].Granted);
+        w.Module.Locals.Ints[SkillSystem.ClassicRulesVariable] = 1;              // the same world, the other rules
+        Assert.True(Has(7001)); Assert.False(Has(7002));
+        Assert.True(Has(7003)); Assert.True(Has(7004));
+        Assert.True(Has(7005)); Assert.False(Has(7006));
+        // a table with no ForkRules column reads as before, in both rule sets
+        Feats("", "0 a 7001 0 ****|1 b 7002 3 1|");
+        w.Resources.ClearCaches();
+        Assert.True(Has(7001)); Assert.True(Has(7002));
+        w.Module.Locals.Ints[SkillSystem.ClassicRulesVariable] = 0;
+        Assert.True(Has(7001)); Assert.True(Has(7002));
+    }
+
+    [DataFact]
     public void TheClassicRulesNeverFall()
     {
         var (f, w, pc) = Setup(); using var _ = f;
