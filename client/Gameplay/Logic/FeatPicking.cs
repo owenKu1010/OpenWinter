@@ -5,16 +5,24 @@ namespace OpenWinter.Client.Gameplay;
 /// </summary>
 public static class FeatPicking
 {
-    /// <summary>The tabs in order: a key and its English label.</summary>
+    /// <summary>The tabs in order: a key and its English label. Every feat lands on one of them.</summary>
     public static readonly (string Key, string Label)[] Tabs =
     [
-        ("all", "All"), ("combat", "Combat"), ("defense", "Defensive"), ("cast", "Casting"),
-        ("psionic", "Psionic"), ("class", "Class and racial"), ("other", "Other"),
+        ("all", "All"), ("combat", "Combat"), ("weapon", "Weapons"), ("armor", "Armor and shields"), ("defense", "Defensive"),
+        ("resist", "Resistances"), ("skill", "Skills"), ("cast", "Casting"), ("meta", "Metamagic"), ("divine", "Divine"),
+        ("incarnum", "Incarnum"), ("psionic", "Psionic"), ("spell", "Spell-like abilities"), ("shape", "Shapechange"),
+        ("craft", "Item creation"), ("enemy", "Favored enemy"), ("epic", "Epic feats"), ("class", "Class and racial"),
+        ("tool", "Tools"), ("other", "Other"),
     ];
 
-    /// <summary>A feat's tab: psionic feats go by their name (feat.2da has no category for them), the rest by TOOLSCATEGORIES.</summary>
-    public static string TabOf(string name, string category)
+    /// <summary>
+    /// A feat's tab: the server's kind first ("class:N", a feat of class N's table, is the "class" tab and a group of its own in
+    /// the folded list), a psionic name next for a server that sends none, the rest by TOOLSCATEGORIES.
+    /// </summary>
+    public static string TabOf(string name, string category, string kind = "")
     {
+        if (kind.StartsWith("class:", StringComparison.Ordinal)) return "class";
+        if (Array.Exists(Tabs, t => t.Key == kind && kind != "all")) return kind;
         if (name.Contains("灵能") || name.Contains("Psionic", StringComparison.OrdinalIgnoreCase) || name.Contains("Psion", StringComparison.OrdinalIgnoreCase)) return "psionic";
         int.TryParse(category, out int cat);
         return cat switch { 1 or 2 => "combat", 3 => "defense", 4 => "cast", 5 => "class", _ => "other" };

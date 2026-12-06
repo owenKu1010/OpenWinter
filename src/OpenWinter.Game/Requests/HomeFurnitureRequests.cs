@@ -39,6 +39,8 @@ static class HomeFurnitureRequests
             Reset = r.Bool("reset"),
         };
         ForkHomeFurniture.Apply(r.World, piece, change);
+        // Saved at once: a ring has no "done" to press, and a crash after a nudge should not lose it.
+        if (r.Player.Area is { } home) ForkHomes.Save(r.World, r.Player, home);
         Reply(r, true, "", piece);
     }
 

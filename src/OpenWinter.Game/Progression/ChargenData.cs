@@ -62,8 +62,11 @@ public static class ChargenData
         var res = w.Resources;
         var races = res.TwoDA("racialtypes");
         var classes = res.TwoDA("classes");
+        var variantCounts = ForkVariants.Active(w) ? ForkVariants.All(w).SelectMany(v => v.Classes).GroupBy(x => x).ToDictionary(g => g.Key, g => g.Count()) : new Dictionary<int, int>();
         var skills = res.TwoDA("skills");
         var feats = res.TwoDA("feat");
+        var metaFeats = FeatKinds.MetaFeats(w);
+        var featClass = FeatKinds.ClassOf(w);
         var packages = res.TwoDA("packages");
         var domains = res.TwoDA("domains");
         var schools = res.TwoDA("spellschools");
@@ -128,6 +131,8 @@ public static class ChargenData
                 swapBoth = SpontaneousLearning.SwapsByBookUnderBothRules(w, c), // 经典也照 swap 的等级（盗法者）
                 caster = CreatureRules.IsSpellCaster(w, c),
                 stock = ProgressionRules.IsStockClassRow(c),
+                // How many class variants and alternate features the class has (fork_variant; 0 when the variant system is off): the tag on the class card.
+                variants = variantCounts.GetValueOrDefault(c),
                 // Gives spells: a casting class, or a prestige class whose levels add to a caster level (ArcSpellLvlMod / DivSpellLvlMod). For the list filter.
                 casting = CreatureRules.IsSpellCaster(w, c) || classes.GetInt(c, "ArcSpellLvlMod", 0) > 0 || classes.GetInt(c, "DivSpellLvlMod", 0) > 0,
                 // The tag on the class card, and the classes.2da label the search also finds.
@@ -157,6 +162,7 @@ public static class ChargenData
                 name = ProgressionRules.FeatName(w, f),
                 icon = feats.Get(f, "ICON").ToLowerInvariant(),
                 category = feats.Get(f, "TOOLSCATEGORIES"),
+                kind = FeatKinds.Of(w, f, ProgressionRules.FeatName(w, f), metaFeats, featClass),
                 master = feats.GetInt(f, "MASTERFEAT", -1),
             }).ToArray(),
             // Master feats group their sub-feats in the classic feat list (Weapon Focus: one row, its weapons in a popup).

@@ -265,7 +265,7 @@ public sealed partial class CombatSystem
                 ForkDeeds.Blow(a);
                 // A merciful mind arrow or weapon, or one made nonlethal (request 237): the damage lands on a cushion of hit points
                 // that is taken away again, and what got through counts as nonlethal.
-                var soft = tc != null && (SoulbowRules.Merciful(a) || KensaiRules.Merciful(a) || NonlethalWeapon(a)) && !HitPoints.TakesNoDamage(tc) ? tc : null;
+                var soft = tc != null && (SoulbowRules.Merciful(a) || KensaiRules.Merciful(a) || NonlethalWeapon(_world, a)) && !HitPoints.TakesNoDamage(tc) ? tc : null;
                 if (soft != null) CreatureRules.EnsureInit(_world, soft);      // its first wound sets its hit points; not onto the cushion
                 int before = soft?.CurrentHitPoints ?? 0;
                 if (soft != null) soft.CurrentHitPoints = before + MercyCushion;

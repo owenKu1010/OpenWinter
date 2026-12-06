@@ -56,6 +56,27 @@ public static class PrcRecommend
         return 0;
     }
 
+
+    /// <summary>What <see cref="Weigh"/> measures a level against: the caster level and spell level the character has after the level
+    /// (prestige advancement left out), its markers, the marshal's auras, the dexterity PRC's two-weapon rules look at.</summary>
+    public static (int CasterLevel, int SpellLevel, Markers? Markers, (int Minor, int Major) Auras, int Dexterity) Inputs(World w, Creature c, int cls, int newClassLevel)
+    {
+        var castLevels = c.Classes.Select(k => (k.Class, Level: k.Class == cls ? k.Level + 1 : k.Level)).ToList();
+        if (!castLevels.Any(k => k.Class == cls)) castLevels.Add((cls, 1));
+        castLevels = castLevels.Where(k => CreatureRules.IsSpellCaster(w, k.Class)).ToList();
+        return (castLevels.Select(k => k.Level).DefaultIfEmpty(0).Max(),
+            castLevels.Select(k => ProgressionRules.MaxSpellLevel(w, k.Class, k.Level)).DefaultIfEmpty(-1).Max(),
+            MarkersOf(w, c, cls), MarshalAuras(w, newClassLevel), TwoWeaponDexterity(w, c));
+    }
+
+    /// <summary>The feats picked for a level that PRC's level-up check would take the level back for (what the recommended choices avoid).</summary>
+    public static List<int> Conflicts(World w, Creature c, LevelChoice ch, int newClassLevel)
+    {
+        var (casterLevel, spellLevel, markers, auras, dexterity) = Inputs(w, c, ch.Class, newClassLevel);
+        var held = c.Feats.Concat(ch.Feats).ToList();
+        return ch.Feats.Distinct().Where(f => Weigh(ch.Class, newClassLevel, f, held.Where(o => o != f).ToHashSet(), casterLevel, auras, dexterity, spellLevel, markers) < 0).ToList();
+    }
+
     /// <summary>The dexterity PRC's 3.5 two-weapon rules look at: the base score, or no limit while its switch is off.</summary>
     public static int TwoWeaponDexterity(World w, Creature c) =>
         w.Module.Locals.Ints.GetValueOrDefault("PRC_35_TWO_WEAPON_FIGHTING") != 0 ? CreatureRules.BaseAbility(w, c, NwRules.AbilityDex) : int.MaxValue;

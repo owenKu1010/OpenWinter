@@ -10,7 +10,7 @@ public partial class Dialogs : Control
 {
     Action? _yes, _no;
 
-    public static Dialogs Confirm(Node parent, string title, string text, string confirm, Action onConfirm, bool danger = false, string cancel = "Cancel", Action? onCancel = null)
+    public static Dialogs Confirm(Node parent, string title, string text, string confirm, Action onConfirm, bool danger = false, string cancel = "Cancel", Action? onCancel = null, Control? extra = null)
     {
         var d = new Dialogs { _yes = onConfirm, _no = onCancel, MouseFilter = MouseFilterEnum.Stop, ZIndex = 100, Theme = GameTheme.Theme };
         d.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
@@ -32,6 +32,7 @@ public partial class Dialogs : Control
         body.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         body.CustomMinimumSize = new Vector2(392, 0);
         col.AddChild(body);
+        if (extra != null) col.AddChild(extra);
         col.AddChild(new Control { CustomMinimumSize = new Vector2(0, 6) });
         var row = Ui.HBox(Palette.Space2);
         row.Alignment = BoxContainer.AlignmentMode.End;

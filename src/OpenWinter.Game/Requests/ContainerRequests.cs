@@ -36,6 +36,8 @@ public sealed class ContainerService : IWorldSystem
     void Open(Creature pc, GameObject holder)
     {
         if (!pc.HasPlayer) return;
+        // In somebody else's home the boxes are the owner's unless the owner left them open.
+        if (holder is Placeable && !Rules.ForkHomes.MayOpen(_world, pc, holder)) return;
         if (OpenFor(pc) is { } previous && previous != holder) Close(pc);
         _open[pc.Id] = holder.Id;
         _openedAt[pc.Id] = pc.Position;

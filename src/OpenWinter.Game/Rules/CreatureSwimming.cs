@@ -41,8 +41,8 @@ public static partial class CreatureRules
     public static int ExtraArmourCheckPenalty(World world, Creature c)
     {
         if (c.PolymorphForm != null) return 0;
-        int armour = c.Equipment.TryGetValue(EquipSlot.Chest, out var a) ? ForkMithral.Check(world, a, Math.Abs(world.Resources.TwoDA("armor").GetInt(ArmourItemAC(world, a), "ACCHECK"))) : 0;
-        int shield = c.Equipment.TryGetValue(EquipSlot.LeftHand, out var sh) ? ForkMithral.Check(world, sh, Math.Abs(world.Resources.TwoDA("baseitems").GetInt(sh.BaseItem, "ArmorCheckPen"))) : 0;
+        int armour = c.Equipment.TryGetValue(EquipSlot.Chest, out var a) ? ArmourCheck(world, a) : 0;
+        int shield = c.Equipment.TryGetValue(EquipSlot.LeftHand, out var sh) ? ShieldCheck(world, sh) : 0;
         return armour + shield;
     }
 

@@ -85,14 +85,10 @@ public static class PackageBuilder
             plan = ProgressionRules.Plan(w, c, ch, player, checkVariables: player);
             // The caster level and spell level the character has after this level (prestige advancement left out:
             // a feat it would allow is only left to the player).
-            var castLevels = c.Classes.Select(k => (k.Class, Level: k.Class == cls ? k.Level + 1 : k.Level)).ToList();
-            if (!castLevels.Any(k => k.Class == cls)) castLevels.Add((cls, 1));
-            castLevels = castLevels.Where(k => CreatureRules.IsSpellCaster(w, k.Class)).ToList();
-            int casterLevel = castLevels.Select(k => k.Level).DefaultIfEmpty(0).Max();
-            int spellLevel = castLevels.Select(k => ProgressionRules.MaxSpellLevel(w, k.Class, k.Level)).DefaultIfEmpty(-1).Max();
-            var markers = prc ? PrcRecommend.MarkersOf(w, c, cls) : null;
-            var auras = prc ? PrcRecommend.MarshalAuras(w, plan.NewClassLevel) : default;
-            int dexterity = prc ? PrcRecommend.TwoWeaponDexterity(w, c) : int.MaxValue;
+            var (casterLevel, spellLevel, markers0, auras0, dexterity0) = PrcRecommend.Inputs(w, c, cls, plan.NewClassLevel);
+            var markers = prc ? markers0 : null;
+            var auras = prc ? auras0 : default;
+            int dexterity = prc ? dexterity0 : int.MaxValue;
             var group = Rules.ForkIncantatrix.PickOne(w, ch.Class, plan.NewClassLevel);
             if (group.Count > 0 && group.FirstOrDefault(plan.BonusFeatChoices.Contains, -1) is >= 0 and var required) ch.Feats.Add(required);
             // A psion's discipline (the fork's own psionics): the package's preferred one, else the first; never two.
@@ -169,12 +165,19 @@ public static class PackageBuilder
 
         if (prc && fillSpells && ch.Spells.Count == 0) FillManeuvers(w, c, ch, player);
 
-        if (ch.Familiar < 0 && packages.GetInt(pkg, "Associate", -1) is int assoc and >= 0)
+        if ((ch.Familiar < 0 || ch.Companion < 0) && packages.GetInt(pkg, "Associate", -1) is int assoc and >= 0)
         {
             plan = ProgressionRules.Plan(w, c, ch, player, checkVariables: player);
-            if (plan.PickFamiliar) ch.Familiar = FamiliarTables.Valid(w, FamiliarTables.Rule(w, c), assoc)
-                ? assoc : FamiliarTables.Default(w, FamiliarTables.Rule(w, c));
-            if (plan.PickCompanion) ch.Companion = Rules.ForkCompanionTables.Allowed(w, assoc, plan.CompanionLevel) ? assoc : Rules.ForkCompanionTables.Default(w);
+            // One the character already has stays (LevelApplier keeps it while the choice is left at -1).
+            if (plan.PickFamiliar && ch.Familiar < 0 && !c.Feats.Contains(NwRules.FeatSummonFamiliar))
+            {
+                // The table the level will be applied with (LevelApplier): the player's shown one for a new familiar.
+                // packages.2da's Associate is a row of the classic hen_familiar; in prc_familiar that row is another animal.
+                bool pnp = FamiliarTables.Rule(w, c, ch);
+                ch.Familiar = !pnp && FamiliarTables.Valid(w, false, assoc) ? assoc : FamiliarTables.Default(w, pnp);
+            }
+            if (plan.PickCompanion && ch.Companion < 0 && !c.Feats.Contains(NwRules.FeatAnimalCompanion))
+                ch.Companion = Rules.ForkCompanionTables.Allowed(w, assoc, plan.CompanionLevel) ? assoc : Rules.ForkCompanionTables.Default(w);
         }
         return ch;
     }

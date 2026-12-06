@@ -20,6 +20,19 @@ namespace OpenWinter.Tests;
 /// </summary>
 public class ClassPrerequisiteTests
 {
+    // The class reasons read their wording from the shipped table, as the client does once it has loaded it.
+    static ClassPrerequisiteTests() => ClassReasonTable.Install();
+
+    /// <summary>An interface with no table for it (English) shows the server's reasons as they came.</summary>
+    [Fact]
+    public void WithoutATranslationTheReasonsStayAsTheyCame()
+    {
+        // Its own empty table: the shared one stays as other tests (run alongside) need it.
+        Assert.Equal("Requires STR 13.", ClassReasonText.Chinese("Requires STR 13.", key => key));
+        Assert.Equal("requires base attack bonus +4.", ClassReasonText.FeatChinese("requires base attack bonus +4.", key => key));
+        Assert.Equal("需要基本攻击加值 +4", ClassReasonText.FeatChinese("requires base attack bonus +4."));
+    }
+
     const int Fighter = 4, Cleric = 2, Sorcerer = 9, Rogue = 8, Shadowdancer = 27, Human = 6, Elf = 1;
     const int BurningHands = 10, FlameLash = 60, Fireball = 58, FlameStrike = 61, FireStorm = 57, ConeOfCold = 25;
     const int Fire = 0x400, Cold = 0x8;

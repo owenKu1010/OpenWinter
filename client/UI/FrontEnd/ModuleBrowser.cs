@@ -140,6 +140,7 @@ public partial class ModuleBrowser : VBoxContainer
         BuildCards();
         if (_modules.Count == 0) _description.Text = "No modules found. Put modules (.mod files or module folders) in your Neverwinter Nights modules folder.";
         _ = DescribeAll();
+        NwSyncStart();
     }
 
     /// <summary>Cover art from the official repository (absolute path), cached.</summary>
@@ -205,6 +206,8 @@ public partial class ModuleBrowser : VBoxContainer
             bool tutor = !m.Official && IsTutorial(m);
             var caption = Ui.Text(
                 tutor ? "Tutorial module (OW_Academy)"
+                : m.NwSyncChinese ? "NWSync · Chinese version on this computer"
+                : m.NwSyncManifest != null ? (NwPending(m) ? "NWSync · not downloaded" : "NWSync · downloaded")
                 : m.Synthetic ? "Campaign · all chapters"
                 : m.Official ? "Official chapter"
                 : System.IO.Directory.Exists(m.Path) ? "Module folder" : "Module file",
@@ -225,7 +228,7 @@ public partial class ModuleBrowser : VBoxContainer
                 else if (e.IsActionPressed("ui_accept")) Launch(module);
             };
             card.FocusEntered += () => Select(module);
-            if (!m.Official)
+            if (!m.Official && m.Path.Length > 0)
                 card.GuiInput += e =>
                 {
                     if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Right })
@@ -270,7 +273,8 @@ public partial class ModuleBrowser : VBoxContainer
         }
 
         var official = _modules.Where(m => m.Official).ToList();
-        var custom = _modules.Where(m => !m.Official).ToList();
+        // The NWSync library's module files show in the library, not under the local modules.
+        var custom = _modules.Where(m => !m.Official && !IsNwSyncFile(m)).ToList();
 
         // The tutorial module sits above everything, outside the folded "Local modules", with a line pointing at
         // it. Its file and module name stay plain ASCII (other names have failed to save), so the title is ours.
@@ -512,6 +516,8 @@ public partial class ModuleBrowser : VBoxContainer
             }
         }
 
+        NwSyncGroups((m, into) => AddCard(m, into), (key, title, body, size, framed, open) => Fold(key, title, body, size, framed, open));
+
         if (_modules.Count > 0) Select(tutorial ?? (official.Count > 0 ? official[0] : _modules[0]));
     }
 
@@ -527,7 +533,8 @@ public partial class ModuleBrowser : VBoxContainer
     {
         var q = _filter.Text.Trim();
         foreach (var (m, card, _, _, _) in _cards)
-            card.Visible = q.Length == 0 || m.Title.Contains(q, StringComparison.OrdinalIgnoreCase) || m.FileName.Contains(q, StringComparison.OrdinalIgnoreCase);
+            card.Visible = q.Length == 0 || m.Title.Contains(q, StringComparison.OrdinalIgnoreCase) || m.FileName.Contains(q, StringComparison.OrdinalIgnoreCase)
+                || (m.NwSyncName?.Contains(q, StringComparison.OrdinalIgnoreCase) ?? false);
     }
 
     public void Select(FrontEndContent.ModuleInfo m)
@@ -550,6 +557,7 @@ public partial class ModuleBrowser : VBoxContainer
         else _description.Text = "Reading module…";
         _heroImage.Texture = Cover(m.CoverPath) ?? (m.IconName != null ? Icons.Get(m.IconName, 1024) : _art.GetValueOrDefault(m.Path));
         FrontEndUi.FadeIn(_heroImage, 0.25);
+        NwSyncSelected(m);
     }
 
     async Task DescribeAll()

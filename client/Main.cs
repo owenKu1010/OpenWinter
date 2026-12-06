@@ -34,6 +34,7 @@ public partial class Main : Node3D
     public ExaminePanel Examine = null!;
     public ClassPanelWindow ClassPanel = null!;
     public UI.GraftWindow Graft = null!;
+    public UI.HenchWindow Hench = null!;
     Interaction _interaction = null!;
     public SpellCasting Casting = null!;
     public SpellbookPanel Spellbook = null!;
@@ -140,6 +141,8 @@ public partial class Main : Node3D
             (Views.StaticObjectView.StaticLightRange, Views.StaticObjectView.StaticLightAttenuation, Views.StaticObjectView.StaticLightEnergy) = (v[0], v[1], v[2]);
         }
         UI.Kit.Palette.FontScale = Settings.Current.Interface.FontScale;   // the theme takes its sizes from it
+        // NWSync content OpenWinter downloads (New Game's module library) is kept here; NWN:EE's own cache is read too.
+        OpenWinter.Aurora.Resources.NwSync.OwnFolder = ProjectSettings.GlobalizePath("user://nwsync");
         void PlayerContent(Preferences.GameSettings s) =>
             ResMan.UsePlayerContent(s.Gameplay.Workshop, s.Gameplay.PatchHaks);
         PlayerContent(Settings.Current);
@@ -416,6 +419,14 @@ public partial class Main : Node3D
         // The graft panel (request 234): a script opens it ("graft-panel"); the class panel's Grafts group gets a button for it.
         Graft = UI.GraftWindow.Create(_session);
         hud.AddChild(Graft);
+        hud.AddChild(UI.LegendLocWindow.Create(_session));   // legendary locations (request 439): opens itself when the creature stands in one
+        // the handbook's page for the legendary locations (DialogPanel.HandbookPages): the overview of the nine places; table-top rules only
+        UI.DialogPanel.HandbookPages.Add(new UI.DialogPanel.HandbookPage("The road", "Legendary locations", "Places made famous by what happened there, and the lasting gift each gives.", "map",
+            () => UI.LegendBookWindow.Show(hud), info => info is not { Classic: true }));
+        // request 468: the grafters' workshops, chosen from the handbook (both rules), opening the graft panel's commission mode
+        UI.DialogPanel.HandbookPages.Add(new UI.DialogPanel.HandbookPage("Your character", "Graft Workshop", "Choose a grafter", "heal",
+            () => Graft.OpenWorkshops(), info => info is { GraftShops: true }));
+        UI.GraftWindow.Party = () => hudState.Party.Where(p => !p.Dead && p.Id != _session.ControlledId).Select(p => (p.Id, p.Name));
         hud.Status.Grouped = rows => ClassPanel.SetStatusGroups(UI.GraftWindow.WithOpenRow(rows), r =>
         {
             if (r.Act == UI.GraftWindow.OpenAct) Graft.Open(0);
@@ -425,10 +436,33 @@ public partial class Main : Node3D
         _input.ToggleClassPanel = () => { if (ClassPanel.Visible || ClassPanel.Groups.Count > 0) ClassPanel.Toggle(); };
         hud.AddChild(new CraftWindow { Session = _session });
         hud.AddChild(new UI.HudParts.SecondSight { Session = _session });   // request 417: a far eye's view
-        hud.AddChild(new DragonRiteWindow { Session = _session });   // request 425: the dragonblood rebirth
+        var rite = new DragonRiteWindow { Session = _session };   // request 425: the dragonblood rebirth
+        hud.AddChild(rite);
+        var bazaar = new BazaarWindow { Session = _session };   // request 435: the handbook's Curio Bazaar
+        hud.AddChild(bazaar);
+        dialog.OpenBazaar = bazaar.Open;
+        dialog.OpenDragonRite = rite.Open;
         var enchant = new EnchantWindow { Session = _session };
         hud.AddChild(enchant);
         hud.OpenCraft = enchant.Open;
+        CraftNotice.Watch(_session, hud);
+        enchant.VisibilityChanged += () => { if (enchant.Visible) dialog.LeaveFor(); };
+        // CCOH's own version (設計-C-CCOH原生化.md batch 1; request 459): on the HUD's menu buttons
+        var look = new LookWindow { Session = _session };
+        hud.AddChild(look);
+        look.VisibilityChanged += () => { if (look.Visible) dialog.LeaveFor(); };
+        var mounts = new MountWindow { Session = _session };   // CCOH batch 3 (request 459, J3)
+        hud.AddChild(mounts);
+        hud.OpenLook = () => { if (look.Visible) look.Visible = false; else look.Open(); };
+        hud.OpenMount = () => { if (mounts.Visible) mounts.Visible = false; else mounts.Open(); };
+        mounts.VisibilityChanged += () => { if (mounts.Visible) dialog.LeaveFor(); };
+        Hench = new HenchWindow { Session = _session, State = hudState };   // request 459 batch 3 (J3, ApiLevel 84)
+        hud.AddChild(Hench);
+        hud.OpenHench = () => { if (Hench.Visible) Hench.Visible = false; else Hench.Open(); };
+        Hench.VisibilityChanged += () => { if (Hench.Visible) dialog.LeaveFor(); };
+        UI.CheatWindow.Party = UI.GraftWindow.Party;   // CCOH batch 4: cheat console and transform (request 459, FORK_API 73)
+        hud.OpenCheat = () => UI.CheatWindow.Toggle(hud, _session);
+        hud.AddChild(new PromptWindow { Session = _session });   // request 462: a script asks for a line or a creature
         hud.QuickbarSlot2.AddChild(new ActionBar { Session = _session, Casting = Casting, Main = ActionBar, RowPage = 1 });
         hud.QuickbarSlot3.AddChild(new ActionBar { Session = _session, Casting = Casting, Main = ActionBar, RowPage = 2 });
         Spellbook.AddToQuickbar = ActionBar.Add;
@@ -548,6 +582,8 @@ public partial class Main : Node3D
         UI.HomeIntroNotice.Watch(_session, hud);
         UI.FatePrompt.Watch(_session, hud);
         UI.PrcOptionsNotice.Watch(_session, hud);
+        UI.ComponentLackNotice.Watch(_session, hud);
+        UI.RodDetectNotice.Watch(_session, hud);   // request 397: what a detecting rod found
         UI.RulesInfo.Watch(_session);
         Character.LevelUpRequested = () => UI.Classic.Creation.ClassicCreation.OpenLevelUp(levelUp.Open);
         hud.OpenCharacter = Character.Toggle;
@@ -1058,7 +1094,11 @@ public partial class Main : Node3D
         if (gen.Portraits.Count > 2) gen.SetPortrait(gen.Portraits[2].Id);
         await Wait(0.5);
         await Shot(dir, "03_portrait");
-        if (gen.ShowCustomPortraits()) { await Wait(1.5); await Shot(dir, "03b_portrait_custom"); }
+        if (gen.ShowCustomPortraits())
+        {
+            await Wait(1.5); await Shot(dir, "03b_portrait_custom");
+            gen.TurnCustomPortraits(3); await Wait(1.5); await Shot(dir, "03c_portrait_custom_page4");
+        }
         gen.GoTo(UI.CharGen.CharGenWindow.Step.Class);
         gen.SetClass(10);
         await Wait(0.6);
@@ -1337,6 +1377,32 @@ public partial class Main : Node3D
         Graft.Receive(UI.GraftWindow.Sample(empty: true));
         await Wait(0.4);
         await Shot(dir, "graft_empty");
+        // Commission mode (request 465): a grafter's offers, then the player's commission under way.
+        const string shop = """
+            {"grafter":77,"name":"萨瑞斯","bearer":0,"gold":20000,"job":-1,"removal":false,"hoursLeft":0,"hoursAll":0,"mine":false,"working":false,
+            "offers":[{"graft":1,"label":"DARKSIGHT_EYES","name":"","kind":"ILLITHID","slot":"EYES","hp":0,"price":12000,"hours":24,"code":1,"suits":true},
+                      {"graft":2,"label":"INKSAC","name":"Inksac","kind":"ABOLETH","slot":"BELLY","hp":0,"price":4500,"hours":8,"code":1,"suits":false},
+                      {"graft":7,"label":"SILTHILAR_HEART","name":"Silthilar Heart","kind":"SILTHILAR","slot":"HEART","hp":0,"price":45500,"hours":46,"code":-7,"suits":true}],
+            "worn":[{"graft":4,"label":"FLEXIBLE_SPINE","name":"Flexible Spine","slot":"BACK","hp":0,"removePrice":600},
+                    {"graft":8,"label":"AMPHIBIOUS_SKIN","name":"Amphibious Skin","slot":"SKIN","hp":0,"removePrice":0}]}
+            """;
+        using (var d = System.Text.Json.JsonDocument.Parse(shop)) Graft.ReceiveShop(UI.GraftWindow.ParseShop(d.RootElement));
+        await Wait(0.5);
+        await Shot(dir, "graft_shop");
+        string busy = shop.Replace("\"job\":-1", "\"job\":1").Replace("\"hoursLeft\":0,\"hoursAll\":0,\"mine\":false", "\"hoursLeft\":15,\"hoursAll\":24,\"mine\":true");
+        using (var d = System.Text.Json.JsonDocument.Parse(busy)) Graft.ReceiveShop(UI.GraftWindow.ParseShop(d.RootElement));
+        await Wait(0.5);
+        await Shot(dir, "graft_shop_job");
+        // The handbook's Graft Workshop (request 468): the grafters, one with the player's commission under way.
+        const string shops = """
+            {"shops":[{"shop":"FLESHWEAVER","name":"血肉编织者","kinds":["ABOLETH","SILTHILAR"],"count":14,"job":{"graft":7,"label":"SILTHILAR_HEART","name":"","hoursLeft":30,"hoursAll":46,"removal":false,"working":true}},
+                      {"shop":"ILLITHID","name":"灵吸怪移植师","kinds":["ILLITHID"],"count":9,"job":null},
+                      {"shop":"CONSTRUCT","name":"构装移植师","kinds":["CONSTRUCT"],"count":6,"job":null}]}
+            """;
+        Graft.OpenWorkshops();
+        using (var d = System.Text.Json.JsonDocument.Parse(shops)) Graft.ReceiveShops(UI.GraftWindow.ParseShops(d.RootElement));
+        await Wait(0.5);
+        await Shot(dir, "graft_workshops");
         GetTree().Quit();
     }
 

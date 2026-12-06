@@ -169,6 +169,33 @@ static class EnchantRequests
             r.World.Output?.Notify("enchant-started", r.Player, new { item = 0 }, r.Player);
     }
 
+    // ------------------------------------------------------------------ mithral
+
+    /// <summary>Which special material the page is on ("material": mithral, adamantine, coldiron, silver; mithral when missing).</summary>
+    static string Material(Request r) => ItemMaterials.All.Contains(r.Str("material")) ? r.Str("material") : ItemMaterials.Mithral;
+
+    /// <summary>The player's armor, shields and weapons, with the price of making each of the material or why it can't be.</summary>
+    [ClientRequest("mithral-open")]
+    static void MithralOpen(Request r)
+    {
+        var w = r.World;
+        string material = Material(r);
+        var items = w.Inventory.AllItems(r.Player)
+            .Select(i => (item: i, why: ItemMaterials.Reason(w, i, material), gold: ItemMaterials.Gold(w, i, material)))
+            .Where(x => x.why != null)
+            .Select(x => new { id = x.item.Id, name = ItemName(w, x.item), gold = x.gold, afford = x.why == "" && r.Player.Gold >= x.gold, why = x.why })
+            .ToArray();
+        w.Output?.Notify("mithral-open", r.Player, new { items, material, gold = r.Player.Gold, classic = w.ClassicRules }, r.Player);
+    }
+
+    [ClientRequest("mithral-make")]
+    static void MithralMake(Request r)
+    {
+        if (r.Obj<Item>("item") is not { } item) return;
+        ItemMaterials.Make(r.World, r.Player, item, Material(r));
+        MithralOpen(r);
+    }
+
     // ------------------------------------------------------------------ constructs
 
     /// <summary>Each construct the book lists, with what it would cost this maker and what stands in the way.</summary>
@@ -176,22 +203,39 @@ static class EnchantRequests
     static void ConstructOpen(Request r)
     {
         var w = r.World;
+        var evolve = new Dictionary<string, (int Hd, bool Larger)>();
+        if (r.Element("evolve") is { ValueKind: System.Text.Json.JsonValueKind.Array } arr)
+            foreach (var e in arr.EnumerateArray())
+                if (e.GetString()?.Split(':') is { Length: 3 } f && int.TryParse(f[1], out int hd)) evolve[f[0]] = (hd, f[2] == "1");
+        var picks = Spells(r);
+        var choices = ConstructMaking.GrisgolChoices(w, r.Player);
         var list = ConstructMaking.Table.Select(k =>
         {
-            var plan = ConstructMaking.Evaluate(w, r.Player, k);
+            evolve.TryGetValue(k.Key, out var ev);
+            var plan = ConstructMaking.Evaluate(w, r.Player, k, ev.Hd, ev.Larger, picks);
             return new
             {
-                key = k.Key, name = k.Name, price = k.Price, gold = plan.Gold, xp = plan.Xp, days = plan.Days, casterLevel = k.CasterLevel,
+                key = k.Key, name = k.Name, price = k.Price, picks = k.Key == "grisgol" ? picks : null, choices = k.Key == "grisgol" ? choices.Select(l => l.Select(c => new { spell = c.Spell, name = SpellName(w, c.Spell) }).ToArray()).ToArray() : null, maxExtra = k.MaxExtra, canLarger = k.LargerGold > 0, extraHd = Math.Min(ev.Hd, k.MaxExtra), larger = ev.Larger && k.LargerGold > 0, gold = plan.Gold, xp = plan.Xp, days = plan.Days, casterLevel = k.CasterLevel,
                 spells = plan.Groups.Select(g => SpellName(w, g[0])).ToArray(), waived = plan.Left.ToArray(), problems = plan.Problems,
             };
         }).ToArray();
         w.Output?.Notify("construct-open", r.Player, new { constructs = list }, r.Player);
     }
 
+    /// <summary>The spells the player picked for a grisgol (a list of spell numbers; empty when none).</summary>
+    static List<int> Spells(Request r)
+    {
+        var list = new List<int>();
+        if (r.Element("spells") is { ValueKind: System.Text.Json.JsonValueKind.Array } arr)
+            foreach (var e in arr.EnumerateArray())
+                if (e.ValueKind == System.Text.Json.JsonValueKind.Number && e.TryGetInt32(out int sp)) list.Add(sp);
+        return list;
+    }
+
     [ClientRequest("construct-start")]
     static void ConstructStart(Request r)
     {
-        if (ConstructMaking.Find(r.Str("key")) is { } k && ConstructMaking.Begin(r.World, r.Player, k))
+        if (ConstructMaking.Find(r.Str("key")) is { } k && ConstructMaking.Begin(r.World, r.Player, k, r.Int("extraHd", 0), r.Int("larger", 0) == 1, Spells(r)))
             r.World.Output?.Notify("enchant-started", r.Player, new { item = 0 }, r.Player);
     }
 

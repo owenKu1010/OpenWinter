@@ -280,9 +280,25 @@ public partial class Main
         if (_args.ContainsKey("verify-speech")) await VerifySpeech(dir);
         if (_args.ContainsKey("verify-eyes")) await VerifyEyes(dir);
         if (_args.ContainsKey("verify-prcopt")) await VerifyPrcOptions(dir);
+        if (_args.ContainsKey("verify-handbook")) await VerifyHandbookPages(dir);
+        if (_args.ContainsKey("verify-templates")) await VerifyTemplatePages(dir);
+        if (_args.ContainsKey("verify-cohorts")) await VerifyCohortPages(dir);
+        if (_args.ContainsKey("verify-epic")) await VerifyEpicPages(dir);
+        if (_args.ContainsKey("verify-legacy")) await VerifyLegacyPages(dir);
+        if (_args.ContainsKey("verify-switches")) await VerifySwitchPages(dir);
+        if (_args.ContainsKey("verify-components")) await VerifyComponentCard(dir);
         if (_args.ContainsKey("verify-craft")) await VerifyCraft(dir);
+        if (_args.ContainsKey("verify-look")) await VerifyLook(dir);
+        if (_args.ContainsKey("verify-mount")) await VerifyMount(dir);
+        if (_args.ContainsKey("verify-prompt")) await VerifyPrompt(dir);
+        if (_args.ContainsKey("verify-psi-amount")) await VerifyPsiAmount(dir);
+        if (_args.ContainsKey("verify-variant-pick")) await VerifyVariantPick(dir);
+        if (_args.ContainsKey("verify-hench-window")) await VerifyHenchWindow(dir);
+        if (_args.ContainsKey("verify-real-api")) await VerifyRealApi(dir);
+        if (_args.ContainsKey("verify-cheat")) await VerifyCheat(dir);
         if (_args.ContainsKey("verify-417")) await VerifySpells417(dir);
         if (_args.ContainsKey("verify-zones")) await VerifyZones(dir);
+        if (_args.ContainsKey("verify-bazaar")) await VerifyBazaar(dir);
         if (_args.ContainsKey("verify-dragonrite")) await VerifyDragonRite(dir);
         GD.Print("[verify] done");
         return 0;
@@ -579,9 +595,284 @@ public partial class Main
         await Wait(2.5);
         await Shot(dir, "51_prcopt_classic");
         if (Find(GetTree().Root, n => n is UI.DialogPanel) is UI.DialogPanel open) open.Visible = false;   // the notice shows on entering, before any dialog
+        await Wait(1.0);
+        SendRulesInfo(classic: true);   // after the handbook's own rules-info (prc-options sends the real one)
+        await Wait(0.5);
         UI.PrcOptionsNotice.Show(_session, hud);
         await Wait(1.0);
         await Shot(dir, "51_prcopt_notice");
+        SendRulesInfo(classic: false);
+        UI.PrcOptionsNotice.Show(_session, hud);
+        await Wait(1.0);
+        await Shot(dir, "51_prcopt_notice_pnp");
+    }
+
+    /// <summary>--verify-handbook: the handbook's own pages for PRC8's small steps (grip, natural weapon, encounter areas,
+    /// Shadowlords, level adjustment), each opened from the handbook against the local server's real prc_switchesc.</summary>
+    async Task VerifyHandbookPages(string dir)
+    {
+        if (Spellbook != null) Spellbook.Visible = false;
+        static Node? Find(Node n, Func<Node, bool> what) => what(n) ? n : n.GetChildren().Select(c => Find(c, what)).FirstOrDefault(x => x != null);
+        if (Find(GetTree().Root, n => n is UI.Hud) is not { } hud) return;
+        hud.GetNodeOrNull("PrcOptionsNotice")?.QueueFree();
+        SendRulesInfo(classic: false);
+        foreach (var (entry, name, then) in new (int, string, int)[] { (52, "52_grip", 1), (8, "53_natural", 0), (42, "54_encounter", 10), (5, "55_shadowlord", 0), (41, "56_buyoff", 0) })
+        {
+            _session.Request("prc-options");
+            await Wait(2.5);
+            if (Find(GetTree().Root, n => n is UI.DialogPanel) is not UI.DialogPanel panel) { GD.Print("[verify] handbook: no dialog"); return; }
+            if (!panel.ChooseValue(entry)) { GD.Print($"[verify] handbook: {entry} not offered (offered {string.Join(",", panel.RiteStep.Values)})"); continue; }
+            await Wait(2.0);
+            var step = panel.RiteStep;
+            bool page = Find(panel, n => n.Name == "HandbookConfirm") != null || Find(panel, n => n is UI.OptionEmblem) != null;
+            GD.Print($"[verify] handbook: {entry} → stage {step.Stage}, values {string.Join(",", step.Values)}, page {page}");
+            await Shot(dir, name);
+            if (then != 0 && panel.ChooseValue(then))
+            {
+                await Wait(2.0);
+                GD.Print($"[verify] handbook: {entry} then {then} → stage {panel.RiteStep.Stage}");
+                await Shot(dir, name + "_next");
+            }
+        }
+    }
+
+    /// <summary>--verify-cohorts: the handbook's cohort pages (PRC_BONUS_COHORTS gives the character room for one): the menu,
+    /// the making of a custom cohort step by step (race, gender, class, alignment, confirm), registering, the Hathran's.</summary>
+    async Task VerifyCohortPages(string dir)
+    {
+        if (Spellbook != null) Spellbook.Visible = false;
+        static Node? Find(Node n, Func<Node, bool> what) => what(n) ? n : n.GetChildren().Select(c => Find(c, what)).FirstOrDefault(x => x != null);
+        if (Find(GetTree().Root, n => n is UI.Hud) is not { } hud) return;
+        hud.GetNodeOrNull("PrcOptionsNotice")?.QueueFree();
+        if (_server?.World is { } w) w.Module.Locals.Ints["PRC_BONUS_COHORTS"] = 1;
+        SendRulesInfo(classic: true);
+        async Task<UI.DialogPanel?> Open()
+        {
+            _session.Request("prc-options");
+            await Wait(2.5);
+            return Find(GetTree().Root, n => n is UI.DialogPanel) as UI.DialogPanel;
+        }
+        async Task Step(UI.DialogPanel panel, int value, string shot)
+        {
+            if (!panel.ChooseValue(value)) { GD.Print($"[verify] cohorts: {value} not offered at stage {panel.RiteStep.Stage} ({string.Join(",", panel.RiteStep.Values)})"); return; }
+            await Wait(2.0);
+            GD.Print($"[verify] cohorts: {value} → stage {panel.RiteStep.Stage}, {panel.RiteStep.Values.Length} values");
+            await Shot(dir, shot);
+        }
+        if (await Open() is not { } p) return;
+        await Step(p, 7, "60_cohorts");
+        await Step(p, 4, "61_cohort_race");
+        await Step(p, 6, "62_cohort_gender");      // racialtypes 6, human
+        await Step(p, 0, "63_cohort_class");       // male
+        await Step(p, 4, "64_cohort_align");       // classes 4, fighter
+        await Step(p, 4, "65_cohort_confirm");     // true neutral
+        if (await Open() is { } p2) await Step(p2, 6, "66_register");
+        if (await Open() is { } p3) await Step(p3, 56, "67_hathran");
+    }
+
+    /// <summary>--verify-epic: the handbook's epic spell pages (stages 3–6) drawn from sample choices, as PRC8 would send
+    /// them: a test character can't be an epic spellcaster (21 hit dice), so this checks the look only.</summary>
+    async Task VerifyEpicPages(string dir)
+    {
+        if (Spellbook != null) Spellbook.Visible = false;
+        static Node? Find(Node n, Func<Node, bool> what) => what(n) ? n : n.GetChildren().Select(c => Find(c, what)).FirstOrDefault(x => x != null);
+        if (Find(GetTree().Root, n => n is UI.Hud) is not { } hud) return;
+        hud.GetNodeOrNull("PrcOptionsNotice")?.QueueFree();
+        SendRulesInfo(classic: true);
+        _session.Request("prc-options");
+        await Wait(2.5);
+        if (Find(GetTree().Root, n => n is UI.DialogPanel) is not UI.DialogPanel panel) return;
+        const int Back = -268435457;
+        // Spell names as PRC8 gives them: the spell feat's name.
+        var names = new List<(string, int)>();
+        if (_session.Content is { } content)
+        {
+            var epic = content.Resources.TwoDA("epicspells");
+            var feat = content.Resources.TwoDA("feat");
+            for (int row = 0; row < Math.Min(epic.RowCount, 9); row++)
+            {
+                int f = epic.GetInt(row, "SpellFeatID", -1);
+                string name = f >= 0 && uint.TryParse(feat.Get(f, "FEAT"), out var str) ? content.Resources.TlkString(str) : epic.Get(row, "LABEL");
+                names.Add((name.Length > 0 ? name : epic.Get(row, "LABEL"), row));
+            }
+        }
+        panel.PreviewStep(3, "请选择。", ("返回", Back), ("从径向菜单移除传奇法术。", 1), ("把传奇法术加入径向菜单。", 2), ("管理生效中的传奇法术：意外复活。", 3),
+            ("研究传奇法术。", 4), ("列出已掌握的传奇法术。", 5), ("列出已掌握的传奇法术种子。", 6));
+        await Wait(1.5);
+        await Shot(dir, "70_epic");
+        panel.PreviewStep(4, "选择要添加的法术。", [.. names, ("返回", Back)]);
+        await Wait(1.5);
+        await Shot(dir, "71_epic_add");
+        panel.PreviewStep(5, "选择要移除的法术。", ("返回", Back));
+        await Wait(1.5);
+        await Shot(dir, "72_epic_remove_none");
+        panel.PreviewStep(6, "选择要解除的预设法术。", ("解除所有预设复活。", 1), ("返回", Back));
+        await Wait(1.5);
+        await Shot(dir, "73_epic_conting");
+        GD.Print($"[verify] epic: {names.Count} sample spells");
+    }
+
+    /// <summary>--verify-switches: the old version's code switches: the list (1), searched, and one switch's value (2) stepped once.</summary>
+    async Task VerifySwitchPages(string dir)
+    {
+        if (Spellbook != null) Spellbook.Visible = false;
+        static Node? Find(Node n, Func<Node, bool> what) => what(n) ? n : n.GetChildren().Select(c => Find(c, what)).FirstOrDefault(x => x != null);
+        if (Find(GetTree().Root, n => n is UI.Hud) is not { } hud) return;
+        hud.GetNodeOrNull("PrcOptionsNotice")?.QueueFree();
+        SendRulesInfo(classic: true);
+        _session.Request("prc-options");
+        await Wait(2.5);
+        if (Find(GetTree().Root, n => n is UI.DialogPanel) is not UI.DialogPanel panel) return;
+        async Task Step(int value, string shot)
+        {
+            if (!panel.ChooseValue(value)) { GD.Print($"[verify] switches: {value} not offered at stage {panel.RiteStep.Stage} ({panel.RiteStep.Values.Length} values)"); return; }
+            await Wait(2.0);
+            GD.Print($"[verify] switches: {value} → stage {panel.RiteStep.Stage}, {panel.RiteStep.Values.Length} values");
+            await Shot(dir, shot);
+        }
+        await Step(1, "80_switches");
+        if (Find(panel, n => n is LineEdit l && l.Name == "SwitchSearch") is LineEdit search)
+        {
+            search.Text = "COHORT";
+            search.EmitSignal(LineEdit.SignalName.TextChanged, search.Text);
+            await Wait(1.0);
+            await Shot(dir, "81_switches_search");
+        }
+        await Step(0, "82_switch_value");
+        await Step(1, "83_switch_plus1");
+    }
+
+    /// <summary>--verify-components: the missing-components card (request 444) from sample notifies: the pouch and holy
+    /// symbol to buy, then the book's components short in gold.</summary>
+    async Task VerifyComponentCard(string dir)
+    {
+        static Node? Find(Node n, Func<Node, bool> what) => what(n) ? n : n.GetChildren().Select(c => Find(c, what)).FirstOrDefault(x => x != null);
+        if (Find(GetTree().Root, n => n is UI.Hud) is not { } hud) return;
+        hud.GetNodeOrNull("PrcOptionsNotice")?.QueueFree();
+        UI.ComponentLackNotice.Show(_session, hud, "魔法飞弹",
+            [new("pouch", "法术材料包", 5, true), new("symbol", "圣徽", 1, true)], 0, "book", ["V", "S", "M"], 12);
+        await Wait(1.5);
+        await Shot(dir, "90_component_pouch");
+        UI.ComponentLackNotice.Show(_session, hud, "石肤术",
+            [], 250, "book", ["V", "S", "M"], 40);
+        await Wait(1.5);
+        await Shot(dir, "91_component_short");
+        hud.GetNodeOrNull("ComponentLackNotice")?.QueueFree();
+        GD.Print("[verify] components: shown");
+        await Wait(1);
+        // The real server: its own offer for a spell the character can't cast (no pouch; stoneskin's diamond dust short),
+        // then the card's buttons: buy the pouch, "Don't remind me again", and the offer again (no card now).
+        if (_server?.World is not { } w || w.Get<OpenWinter.Game.Objects.Creature>(_session.ControlledId) is not { } pc) return;
+        string? got = null;
+        void On(NotifyMessage n) { if (n.Kind == "component-lack") got = n.Json; }
+        _session.NotifyReceived += On;
+        w.Inventory.ChangeGold(pc, 300 - pc.Gold);
+        // No pouch, so the card offers one to buy.
+        while (w.Inventory.FindByTag(pc, OpenWinter.Game.Rules.ForkPreCast.PouchTag) is { } pouch) w.Destroy(pouch);
+        GD.Print($"[verify] components: pouch rule {w.Pnp(OpenWinter.Game.PnpRule.ComponentPouch)}, classic {w.ClassicChoice}");
+        foreach (int spell in new[] { 25, 69, 172 })
+        {
+            got = null;
+            OpenWinter.Game.Rules.ForkMaterialShop.Offer(w, pc, spell, 10);
+            await Wait(2);
+            GD.Print($"[verify] components: server offer for spell {spell}: {got ?? "none"}");
+            if (got != null) { await Shot(dir, $"92_component_server_{spell}"); break; }
+        }
+        if (hud.GetNodeOrNull("ComponentLackNotice") is { } card)
+        {
+            static Node? FindIn(Node n, string name) => n.Name == name ? n : n.GetChildren().Select(c => FindIn(c, name)).FirstOrDefault(x => x != null);
+            if (FindIn(card, "Buy_pouch") is Button buy && !buy.Disabled)
+            {
+                buy.EmitSignal(BaseButton.SignalName.Pressed);
+                await Wait(2);
+                GD.Print($"[verify] components: bought pouch: {w.Inventory.FindByTag(pc, OpenWinter.Game.Rules.ForkPreCast.PouchTag) != null}, gold {pc.Gold}");
+            }
+        }
+        // "Don't remind me again" on a fresh card, then the server's offer once more.
+        UI.ComponentLackNotice.Show(_session, hud, "测试", [], 10, "book", [], 0);
+        await Wait(1);
+        static Node? FindNever(Node n) => n is CheckBox { Name: var nm } && nm == "NeverAgain" ? n : n.GetChildren().Select(FindNever).FirstOrDefault(x => x != null);
+        if (hud.GetNodeOrNull("ComponentLackNotice") is { } c2 && FindNever(c2) is CheckBox never)
+        {
+            never.ButtonPressed = true;
+            await Wait(2);
+            GD.Print($"[verify] components: no-remind local {pc.Locals.Ints.GetValueOrDefault(OpenWinter.Game.Rules.ForkMaterialShop.NoRemindLocal)}");
+            c2.QueueFree();
+        }
+        got = null;
+        OpenWinter.Game.Rules.ForkMaterialShop.Offer(w, pc, 172, 10);
+        await Wait(2);
+        GD.Print($"[verify] components: offer after no-remind: {got ?? "none"}");
+        _session.Request("component-remind", new { off = false });
+        await Wait(2);
+        GD.Print($"[verify] components: remind back on, local {pc.Locals.Ints.GetValueOrDefault(OpenWinter.Game.Rules.ForkMaterialShop.NoRemindLocal)}");
+        _session.NotifyReceived -= On;
+    }
+
+    /// <summary>--verify-legacy: the handbook's Weapons of Legacy pages: buy or study (38), the study list (39) and a
+    /// weapon's page (40) for real; the buy list (35), its confirmation (36) and the rituals (37) from sample choices,
+    /// since a test character holds too little gold.</summary>
+    async Task VerifyLegacyPages(string dir)
+    {
+        if (Spellbook != null) Spellbook.Visible = false;
+        static Node? Find(Node n, Func<Node, bool> what) => what(n) ? n : n.GetChildren().Select(c => Find(c, what)).FirstOrDefault(x => x != null);
+        if (Find(GetTree().Root, n => n is UI.Hud) is not { } hud) return;
+        hud.GetNodeOrNull("PrcOptionsNotice")?.QueueFree();
+        SendRulesInfo(classic: true);
+        _session.Request("prc-options");
+        await Wait(2.5);
+        if (Find(GetTree().Root, n => n is UI.DialogPanel) is not UI.DialogPanel panel) return;
+        async Task Step(int value, string shot)
+        {
+            if (!panel.ChooseValue(value)) { GD.Print($"[verify] legacy: {value} not offered at stage {panel.RiteStep.Stage} ({string.Join(",", panel.RiteStep.Values)})"); return; }
+            await Wait(2.0);
+            GD.Print($"[verify] legacy: {value} → stage {panel.RiteStep.Stage}, {panel.RiteStep.Values.Length} values");
+            await Shot(dir, shot);
+        }
+        await Step(35, "74_legacy");
+        await Step(2, "75_legacy_study");
+        int first = panel.RiteStep.Values.Where(v => v > 0).DefaultIfEmpty(-1).Min();
+        if (first > 0) await Step(first, "76_legacy_page");
+        panel.PreviewStep(35, "选择要购买的传古武器。", ("黑弓手之弓", 2), ("璀璨晚星", 3), ("霸凌者拳套", 4), ("骸骨残余", 5));
+        await Wait(1.5);
+        await Shot(dir, "77_legacy_buy");
+        panel.PreviewStep(36, "你已选择：璀璨晚星\n一把闪耀着暮光的晨星锤，传说由一位圣武士在最长的夜里锻造。\n\n确定要这把传古武器吗？", ("是", 1), ("否", 0));
+        await Wait(1.5);
+        await Shot(dir, "78_legacy_confirm");
+        panel.PreviewStep(37, "选择要举行的传古仪式", ("购买次级传古，花费 璀璨晚星，需 13500 金币", 13500));
+        await Wait(1.5);
+        await Shot(dir, "79_legacy_ritual");
+    }
+
+    /// <summary>--verify-templates: the handbook's template pages: the list, an acquired template's page, the half-dragon's
+    /// bloodlines and its confirmation (a 1st-level character, so the inherited ones are open).</summary>
+    async Task VerifyTemplatePages(string dir)
+    {
+        if (Spellbook != null) Spellbook.Visible = false;
+        static Node? Find(Node n, Func<Node, bool> what) => what(n) ? n : n.GetChildren().Select(c => Find(c, what)).FirstOrDefault(x => x != null);
+        if (Find(GetTree().Root, n => n is UI.Hud) is not { } hud) return;
+        hud.GetNodeOrNull("PrcOptionsNotice")?.QueueFree();
+        SendRulesInfo(classic: true);
+        foreach (var (pick, name, then) in new (int, string, int)[] { (25, "57_template_dark", 0), (4, "58_halfdragon", 1) })
+        {
+            _session.Request("prc-options");
+            await Wait(2.5);
+            if (Find(GetTree().Root, n => n is UI.DialogPanel) is not UI.DialogPanel panel) return;
+            if (!panel.ChooseValue(9)) { GD.Print($"[verify] templates: entry not offered ({string.Join(",", panel.RiteStep.Values)})"); return; }
+            await Wait(2.0);
+            GD.Print($"[verify] templates: list stage {panel.RiteStep.Stage}, {panel.RiteStep.Values.Length} values");
+            if (pick == 25) await Shot(dir, "57_templates");
+            if (!panel.ChooseValue(pick)) { GD.Print($"[verify] templates: {pick} not offered"); continue; }
+            await Wait(2.0);
+            GD.Print($"[verify] templates: {pick} → stage {panel.RiteStep.Stage}, values {string.Join(",", panel.RiteStep.Values)}");
+            await Shot(dir, name);
+            if (then != 0 && panel.ChooseValue(then))
+            {
+                await Wait(2.0);
+                GD.Print($"[verify] templates: then {then} → stage {panel.RiteStep.Stage}");
+                await Shot(dir, name + "_next");
+            }
+        }
     }
 
     /// <summary>
@@ -629,6 +920,69 @@ public partial class Main
             GD.Print($"[verify] 417: after eye 0 shown {sight?.Visible}");
         }
         else GD.Print("[verify] 417: no other creature for the eye");
+    }
+
+    /// <summary>--verify-bazaar: the Curio Bazaar (request 435). A store of the module stocked with real wares, sent as J's
+    /// server will send it (store-open with bazaar, shelf, source); then a shelf, a ware's bill, a search.</summary>
+    async Task VerifyBazaar(string dir)
+    {
+        if (_server?.World is not { } w || w.Get<OpenWinter.Game.Objects.Creature>(_session.ControlledId) is not { } pc) return;
+        if (Spellbook != null) Spellbook.Visible = false;
+        static IEnumerable<Node> All(Node n) => n.GetChildren().SelectMany(c => All(c).Prepend(c));
+        if (All(GetTree().Root).OfType<UI.Hud>().FirstOrDefault() is { } hud) HidePopups(hud);
+        var store = w.AllObjects.OfType<OpenWinter.Game.Objects.Store>().FirstOrDefault();
+        if (store == null) { GD.Print("[verify] bazaar: no store in the module"); return; }
+        var stock = new (string ResRef, string Shelf, string Source)[]
+        {
+            ("zh_it_mdscale", "SYSTEM", "龙裔重生"), ("zh_g8_forkb", "SYSTEM", "位面旅行"), ("zh_g8_cube", "SYSTEM", "位面旅行"), ("zh_g8_flask", "SYSTEM", "位面旅行"),
+            ("zh_wpn_hookhmr", "WEAPON", "3.5 异种武器"), ("zh_wpn_urgrosh", "WEAPON", "3.5 异种武器"), ("zh_wpn_spkchn", "WEAPON", "3.5 异种武器"), ("zh_wpn_hndxbw", "WEAPON", "3.5 异种武器"),
+            ("zh_g8_m_celest", "WEAPON", "位面材料"), ("zh_g8_m_fire", "WEAPON", "位面材料"), ("zh_g8_m_cania", "WEAPON", "位面材料"),
+            ("nw_aarcl004", "ARMOR", "测试"), ("nw_ashlw001", "ARMOR", "测试"),
+            ("x2_it_cfm_pbottl", "MATERIAL", "打造"), ("x2_it_cfm_bscrl", "MATERIAL", "打造"), ("x2_it_cfm_wand", "MATERIAL", "打造"), ("craft_staff", "MATERIAL", "打造"),
+            ("prc_scr_fireball", "SCROLL", "法术卷轴"), ("nw_it_sparscr003", "SCROLL", "法术卷轴"),
+            ("nw_it_gem005", "COMPONENT", "法术成分"), ("nw_it_gem007", "COMPONENT", "法术成分"), ("nw_it_gem013", "COMPONENT", "法术成分"),
+        };
+        var shelfOf = new Dictionary<uint, (string Shelf, string Source)>();
+        foreach (var it in store.Inventory.ToList()) w.Inventory.DestroyItem(it);
+        foreach (var (res, shelf, source) in stock)
+            if (w.Inventory.CreateOn(res, store, 1, "") is { } made) { made.Infinite = true; shelfOf[made.Id] = (shelf, source); }
+        GD.Print($"[verify] bazaar: stocked {shelfOf.Count} of {stock.Length}");
+        pc.Gold = 2500;
+        string matmode = "book";
+        bool canSet = true;
+        void Send()
+        {
+            var view = System.Text.Json.Nodes.JsonNode.Parse(System.Text.Json.JsonSerializer.Serialize(w.Inventory.StoreView(store, pc)))!.AsObject();
+            view["bazaar"] = true;
+            view["matmode"] = matmode;
+            view["canSetMatmode"] = canSet;
+            foreach (var item in view["items"]!.AsArray())
+                if (shelfOf.TryGetValue(item!["id"]!.GetValue<uint>(), out var s)) { item["shelf"] = s.Shelf; item["source"] = s.Source; }
+            w.Output?.Notify("store-open", store, view, pc);
+        }
+        Send();
+        await Wait(1.5);
+        var bazaar = All(GetTree().Root).OfType<UI.BazaarWindow>().FirstOrDefault();
+        GD.Print($"[verify] bazaar: shown {bazaar?.Visible} wares {bazaar?.Wares.Count} shelf {bazaar?.Shelf}");
+        await Shot(dir, "a0_bazaar");
+        if (bazaar != null && All(bazaar).OfType<Button>().FirstOrDefault(b => b.Name == "ShelfWEAPON") is { } weapons) { weapons.EmitSignal(BaseButton.SignalName.Pressed); await Wait(0.6); }
+        if (bazaar != null && All(bazaar).OfType<Button>().Where(b => b.Name.ToString().StartsWith("Ware")).Skip(4).FirstOrDefault() is { } ware) { ware.EmitSignal(BaseButton.SignalName.Pressed); await Wait(1.5); }
+        GD.Print($"[verify] bazaar: shelf {bazaar?.Shelf} chosen {bazaar?.Chosen}");
+        await Shot(dir, "a1_bazaar_weapon");
+        if (bazaar != null && All(bazaar).OfType<Button>().FirstOrDefault(b => b.Name == "ShelfSYSTEM") is { } sys) { sys.EmitSignal(BaseButton.SignalName.Pressed); await Wait(0.4); }
+        if (bazaar != null && All(bazaar).OfType<Button>().Where(b => b.Name.ToString().StartsWith("Ware")).LastOrDefault() is { } dear) { dear.EmitSignal(BaseButton.SignalName.Pressed); await Wait(1.2); }
+        await Shot(dir, "a2_bazaar_dear");
+        if (bazaar != null && All(bazaar).OfType<LineEdit>().FirstOrDefault(l => l.Name == "BazaarSearch") is { } search) { search.Text = "打造"; search.EmitSignal(LineEdit.SignalName.TextChanged, "打造"); await Wait(0.6); }
+        await Shot(dir, "a3_bazaar_search");
+        if (bazaar != null && All(bazaar).OfType<LineEdit>().FirstOrDefault(l => l.Name == "BazaarSearch") is { } clear) { clear.Text = ""; clear.EmitSignal(LineEdit.SignalName.TextChanged, ""); await Wait(0.4); }
+        if (bazaar != null && All(bazaar).OfType<Button>().FirstOrDefault(b => b.Name == "ShelfCOMPONENT") is { } comps) { comps.EmitSignal(BaseButton.SignalName.Pressed); await Wait(0.6); }
+        GD.Print($"[verify] bazaar: components shelf, matmode {bazaar?.Matmode}, bar {(bazaar == null ? "?" : All(bazaar).Any(n => n.Name == "MatmodeBar" && n is Control { Visible: true }))}");
+        await Shot(dir, "a4_bazaar_matmode");
+        matmode = "gold"; canSet = false;
+        Send();
+        await Wait(1.0);
+        GD.Print($"[verify] bazaar: after resend matmode {bazaar?.Matmode}");
+        await Shot(dir, "a5_bazaar_matmode_locked");
     }
 
     /// <summary>--verify-zones: zone walls (request 430) from <c>zones</c> notifies sent the way J's server does: a mist wall,
@@ -711,6 +1065,11 @@ public partial class Main
         if (All(rite!).OfType<Button>().FirstOrDefault(b => b.Name == "RiteNext") is { Disabled: false } next2) { next2.EmitSignal(BaseButton.SignalName.Pressed); await Wait(0.5); }
         if (All(rite!).OfType<CheckBox>().FirstOrDefault() is { } trade) { trade.ButtonPressed = true; await Wait(0.4); }
         await Shot(dir, "84_rite_swap");
+        // J's server refuses a finish with the stage and a code: shown in words at the top.
+        w.Output?.Notify("dragon-rite", pc, new { stage = "choose", choose, error = "BadSkills" }, pc);
+        await Wait(0.8);
+        GD.Print($"[verify] rite: error line {All(rite!).OfType<Label>().Any(l => l.Name == "RiteError")}");
+        await Shot(dir, "85_rite_error");
         GD.Print($"[verify] rite: shown {rite?.Visible}");
     }
 
@@ -738,6 +1097,56 @@ public partial class Main
         await Wait(1.5);
         GD.Print($"[verify] craft: workshop open {bench.Visible}");
         await Shot(dir, "60_craft_hub");
+        // The user, 12-06: the trap recipe did nothing, and the workshop was hard to close. A real mouse click on each.
+        async Task Click(Control c)
+        {
+            var at = c.GetGlobalRect().GetCenter();
+            Input.ParseInputEvent(new InputEventMouseMotion { Position = at, GlobalPosition = at });
+            await Wait(0.1);
+            Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = true, Position = at, GlobalPosition = at });
+            await Wait(0.05);
+            Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = false, Position = at, GlobalPosition = at });
+            await Wait(0.6);
+        }
+        if (All(bench).OfType<Button>().FirstOrDefault(b => b.IsVisibleInTree() && b.Name.ToString() == "CraftTrapHub") is { } trap)
+        {
+            GD.Print($"[verify] craft: trap hub disabled {trap.Disabled}, tip \"{trap.TooltipText}\"");
+            await Click(trap);
+            await Wait(1.5);
+            bool talking = All(GetTree().Root).OfType<UI.DialogPanel>().Any(d => d.IsVisibleInTree());
+            GD.Print($"[verify] craft: after the trap hub, workshop {bench.Visible}, dialog {talking}");
+            await Shot(dir, "60b_craft_trap");
+            foreach (var d in All(GetTree().Root).OfType<UI.DialogPanel>().Where(d => d.IsVisibleInTree())) d.Reply?.Invoke(-1);
+            await Wait(0.8);
+        }
+        else GD.Print("[verify] craft: no trap hub button");
+        hud.OpenCraft?.Invoke();
+        await Wait(1.2);
+        if (All(bench).OfType<Button>().FirstOrDefault(b => b.IsVisibleInTree() && b.Name.ToString() == "CraftClose") is { } close)
+        {
+            await Click(close);
+            GD.Print($"[verify] craft: after clicking close, workshop {bench.Visible}");
+        }
+        else GD.Print("[verify] craft: no close button");
+        hud.OpenCraft?.Invoke();
+        await Wait(1.2);
+        Input.ParseInputEvent(new InputEventKey { Keycode = Key.Escape, PhysicalKeycode = Key.Escape, Pressed = true });
+        await Wait(0.1);
+        Input.ParseInputEvent(new InputEventKey { Keycode = Key.Escape, PhysicalKeycode = Key.Escape, Pressed = false });
+        await Wait(0.6);
+        GD.Print($"[verify] craft: after Esc, workshop {bench.Visible}");
+        await Shot(dir, "60c_craft_after_esc");
+        // The handbook closes on Esc (PRC8's conversation opened again when aborted).
+        _session.Request("prc-options");
+        await Wait(1.5);
+        bool bookOpen = All(GetTree().Root).OfType<UI.DialogPanel>().Any(d => d.IsVisibleInTree());
+        Input.ParseInputEvent(new InputEventKey { Keycode = Key.Escape, PhysicalKeycode = Key.Escape, Pressed = true });
+        await Wait(0.1);
+        Input.ParseInputEvent(new InputEventKey { Keycode = Key.Escape, PhysicalKeycode = Key.Escape, Pressed = false });
+        await Wait(1.5);
+        GD.Print($"[verify] craft: handbook open {bookOpen}, after Esc {All(GetTree().Root).OfType<UI.DialogPanel>().Any(d => d.IsVisibleInTree())}");
+        await Shot(dir, "60d_handbook_after_esc");
+        if (!bench.Visible) { hud.OpenCraft?.Invoke(); await Wait(1.2); }
         async Task Page(string request, string shot, Func<Button, bool> pick)
         {
             _session.Request(request);

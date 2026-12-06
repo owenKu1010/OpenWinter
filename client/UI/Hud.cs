@@ -21,6 +21,8 @@ public partial class Hud : CanvasLayer
     public HudState State = null!;
     /// <summary>Menu actions (set by Main before the HUD enters the tree).</summary>
     public Action? OpenCharacter, OpenInventory, OpenSpellbook, OpenJournal, OpenMap, Rest, OpenMenu, OpenLevelUp, OpenCraft;
+    /// <summary>CCOH's own version (request 459): the appearance workshop, mounts and the companions' behaviour.</summary>
+    public Action? OpenLook, OpenMount, OpenHench, OpenCheat;
 
     public PlayerFrame Player = null!;
     public PartyFrames Party = null!;
@@ -51,6 +53,7 @@ public partial class Hud : CanvasLayer
     const float RowStep = 66;
     int _extraRows;
     Label _area = null!, _clock = null!, _fps = null!;
+    HBoxContainer _clockRow = null!;
     TextureRect _dayIcon = null!;
     public static bool ShowFps;
 
@@ -124,6 +127,9 @@ public partial class Hud : CanvasLayer
         _clock = Ui.Text("", Ui.TextStyle.Caption, Palette.TextSecondary, 12);
         clockRow.AddChild(_clock);
         clockRow.AddChild(new MoonDial { Session = Session });
+        // CCOH's clock, our way (設計-C-CCOH原生化 #15): hovering the game time shows the computer's own time.
+        clockRow.MouseFilter = Control.MouseFilterEnum.Pass;
+        _clockRow = clockRow;
         _fps = Ui.Text("", Ui.TextStyle.Caption, Palette.TextMuted, 11);
         _fps.HorizontalAlignment = HorizontalAlignment.Right;
         TopRight.AddChild(_fps);
@@ -170,8 +176,14 @@ public partial class Hud : CanvasLayer
             // The home door (HomeStatus): claim a home, go home or leave it; the radial ring's slot can be taken.
             ("home", "Home", "", () => _home.Act(Session)),
             // PRC8's options as the handbook (DialogPanel.Options); its feat opens the same.
-            ("scroll", "PRC options", "", () => Session.Request("prc-options")),
+            // The compass of its seal (scroll.svg is journal.svg: the user, 12-06 "冒險者手冊icon跟其他功能的圖標重複").
+            ("compass", "PRC options", "", () => Session.Request("prc-options")),
             ("wand", "Crafting", "", () => OpenCraft?.Invoke()),
+            ("cloak", "Appearance workshop", "", () => OpenLook?.Invoke()),
+            ("animal", "Mounts", "", () => OpenMount?.Invoke()),
+            ("party", "Companions", "", () => OpenHench?.Invoke()),
+            // CCOH batch 4 (request 459, FORK_API 73): the server answers "disabled" unless a single-player host or a DM
+            ("dice", "Cheat console", "", () => OpenCheat?.Invoke()),
             ("rest", "Rest", "R", () => Rest?.Invoke()),
             ("menu", "Game menu", "Esc", () => OpenMenu?.Invoke()),
         ]);
@@ -291,6 +303,7 @@ public partial class Hud : CanvasLayer
         {
             int minutes = (int)area.ClockMinutes;
             _clock.Text = $"{minutes / 60:00}:{minutes % 60:00}";
+            _clockRow.TooltipText = UiLanguage.F("Game time {0}\nYour time {1}", _clock.Text, DateTime.Now.ToString("HH:mm"));
             bool day = minutes >= 6 * 60 && minutes < 18 * 60;
             _dayIcon.Texture = Icons.Get(day ? "sun" : "moon", 32);
             _dayIcon.SelfModulate = day ? Palette.AccentBright : Palette.Info;

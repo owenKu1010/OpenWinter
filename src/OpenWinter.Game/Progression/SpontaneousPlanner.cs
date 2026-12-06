@@ -37,7 +37,8 @@ static class SpontaneousPlanner
         // PnP（3.5 / PRC 新法术书）：已知法术按施法者等级（进阶职业推高的也算）；
         // 经典（原版 NWN，parity prestige_casting）：按本职的职业等级。
         int casterBefore = w.ClassicRules ? into.Level - 1 : CreatureRules.CasterLevel(w, before, target);
-        int casterAfter = w.ClassicRules ? into.Level : Math.Max(into.Level, CreatureRules.CasterLevel(w, s, target));
+        // A pure dragon's racial row counts Hit Dice, not sorcerer levels: what it knows follows its age (CasterLevel), never its Hit Dice (OwnLevels is 0 for it).
+        int casterAfter = w.ClassicRules ? into.Level : Math.Max(ForkExtraCasterLevels.OwnLevels(s, target), CreatureRules.CasterLevel(w, s, target));
 
         var pick = new SpellPick { Class = cls, LearnInto = target == cls ? -1 : target };
         bool knowsAll = SpontaneousLearning.KnowsAll(w, target);

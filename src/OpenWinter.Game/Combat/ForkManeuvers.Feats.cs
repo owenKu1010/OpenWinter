@@ -6,7 +6,7 @@ namespace OpenWinter.Game.Combat;
 /// <summary>
 /// The feats that better the maneuvers (tabletop rules), PRC8's feats with the engine's own rules (fork_maneuver.2da names
 /// them): Shield Ward (PH2 p.82), Shield Charge and Shield Slam (CW p.105), Awesome Blow (MM p.303), Earth's Embrace (CW
-/// p.97), Scorpion's Grasp (PRC8's feat; its book not yet checked). Sidestep Charge is <see cref="ForkPsiClassRules.SidestepBonus"/>.
+/// p.97), Scorpion's Grasp (Sandstorm; PRC8 has the feat too). Sidestep Charge is <see cref="ForkPsiClassRules.SidestepBonus"/>.
 /// </summary>
 public sealed partial class CombatSystem
 {

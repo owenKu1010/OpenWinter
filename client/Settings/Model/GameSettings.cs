@@ -341,6 +341,8 @@ public sealed class InterfaceSettings
     public string LastPromptedUpdate { get; set; } = "";
     /// <summary>The start-up suggestion to install CEP 1/2/3 and Project Q was ticked "don't remind me again".</summary>
     public bool HideAssetPackPrompt { get; set; }
+    /// <summary>The newest crafting-system notice the player ticked "don't show again" on (0: none); a later revamp raises <c>CraftNotice.Version</c> and shows it once more.</summary>
+    public int HideCraftNotice { get; set; }
     /// <summary>The release whose highlights, shown after an update, were ticked "don't remind me again".</summary>
     public string HideNotesRelease { get; set; } = "";
     /// <summary>The release that ran at the last start; see <see cref="GameSettings.RearmNotices"/>.</summary>
@@ -460,6 +462,8 @@ public sealed class GameplaySettings
     public bool HideHomeNotice { get; set; }
     /// <summary>"Don't remind me again" on the PRC options notice shown on entering the game; for good, like the home notice.</summary>
     public bool HidePrcOptionsNotice { get; set; }
+    /// <summary>"Don't remind me again" on the Adventurer's Handbook notice (the renamed PRC options, 12-05); separate from the old one so it shows once more to everyone.</summary>
+    public bool HideHandbookNotice { get; set; }
     /// <summary>Fate's Proof (request 100) on the player's failed saves: a save can't wait to ask, so this standing answer is sent (fate-save).</summary>
     public bool FateSaveUse { get; set; } = true;
     /// <summary>新遊戲從主選單開始時以城主身分進入（等於命令列的 --dm）：單人也能用城主工具台（Ctrl+D）。</summary>
@@ -468,8 +472,6 @@ public sealed class GameplaySettings
     public bool PnpArmorBonus { get; set; } = true;
     /// <summary>DND3R 装备加值不叠加：装备的属性、豁免、技能加值同一项只取最高一件（默认关，同原版相加）。</summary>
     public bool PnpItemNoStack { get; set; }
-    /// <summary>DND3R PnP 魔宠：使用 PRC 的 prc_familiar（3.5 标准魔宠）；关闭时用 NWN 的 hen_familiar（皮克精等）。</summary>
-    public bool PnpFamiliars { get; set; }
     /// <summary>DND3R 原生猛力攻击：可选挡位，-N 命中 / +N 伤害（双手 +2N，轻型武器无加成）。</summary>
     public bool PnpPowerAttack { get; set; }
     /// <summary>DND3R 寓守于攻：可选挡位，-N 命中 / +N AC（上限 5）。</summary>
@@ -486,6 +488,8 @@ public sealed class GameplaySettings
     public bool Workshop { get; set; } = true;
     /// <summary>Read the patch haks of the user folder's userpatch.ini.</summary>
     public bool PatchHaks { get; set; } = true;
+    /// <summary>The NWSync repositories New Game's module library lists (PRC Presents by default; more are added there).</summary>
+    public List<string> NwSyncRepositories { get; set; } = [OpenWinter.Aurora.Resources.NwSyncRepository.Default];
     /// <summary>
     /// 开卡属性规则：0 = NWN 经典 30 buy（默认）、1 = 掷骰（4d6 去最低，自行分配）、
     /// 2 = 28 buy、3 = 32 buy。见「选项 → 游戏玩法 → DND3R 规则集」。

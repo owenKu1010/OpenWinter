@@ -7,6 +7,11 @@ public class ForkReleaseTests
 {
     [Theory]
     [InlineData("v0.2.0-zh.2", "v0.2.0-zh.1", true)]
+    [InlineData("v0.2.0-zh.14.1", "v0.2.0-zh.14", true)]
+    [InlineData("v0.2.0-zh.14", "v0.2.0-zh.14.1", false)]
+    [InlineData("v0.2.0-zh.15", "v0.2.0-zh.14.1", true)]
+    [InlineData("v0.2.0-zh.14.1", "v0.2.0-zh.14.1", false)]
+    [InlineData("v0.2.0-zh.14.2", "v0.2.0-zh.14.1", true)]
     [InlineData("v0.2.0-zh.10", "v0.2.0-zh.9", true)]
     [InlineData("v0.3.0-zh.1", "v0.2.0-zh.9", true)]
     [InlineData("v0.2.0-zh.2", "v0.2.0-zh.2", false)]
@@ -92,6 +97,6 @@ public class ForkReleaseTests
         Assert.Null(ForkRelease.TagOf("""{"message":"Not Found"}"""));
         Assert.Null(ForkRelease.TagOf("[]"));
         Assert.Null(ForkRelease.TagOf("not json"));
-        Assert.Matches(@"^v\d+\.\d+\.\d+-zh\.\d+$", ForkRelease.Current);
+        Assert.Matches(@"^v\d+\.\d+\.\d+-zh\.\d+(\.\d+)?$", ForkRelease.Current);
     }
 }

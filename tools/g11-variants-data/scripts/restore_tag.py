@@ -27,8 +27,34 @@ for r in V:
     dp = bool(re.search(r'not_modelled|not_modeled|are_not|is_not|\(not', v['Desc']))
     s = 'FULL' if (not bad) and not dp and (gives or extra or stats) else ('PART' if ok or extra or stats else 'NONE')
     res[v['Label']] = s; rows.append((v['Label'], v['Kind'], v['Class'], s, ';'.join('%s(%s)' % (g, feats.get(g, '?')) for g in bad)))
+# Source（书码）：先取 對照表-精確.tsv 的“書”栏开头英数字，对不上的手写／混合标签用下表
+import csv, os
+SRC = {}
+for x in list(csv.reader(open('對照表-精確.tsv', encoding='utf-8'), delimiter='	'))[1:]:
+    b = re.match(r'[A-Za-z0-9]+', x[1])
+    if not b: continue
+    code = {'CITY': 'City', 'DS': 'DScape', 'SAN': 'Sand', 'STORM': 'Storm', 'FROST': 'Frost'}.get(b.group(0), b.group(0))
+    for lab in re.split(r'[;,\s]+', x[6]):
+        if lab: SRC[lab] = code
+MANUAL = {'KoboldRogue3': 'RotD', 'ShamanicInvocation': 'DrM', 'WhirlwindRage': 'UA', 'DivineBard': 'UA', 'RebukeDragonsCleric': 'DrM', 'RebukeDragonsPaladin': 'DrM',
+          'RavenloftTurnCleric': 'RPH', 'RavenloftTurnPaladin': 'RPH', 'WindAffinity': 'RotW', 'SenseDragonblood': 'RotD', 'LuckyRogue': 'RotW',
+          'DurableMonk': 'UA', 'ArcaneEarthbond': 'RoS', 'RockSkin': 'RoS', 'EarthCompanion': 'RoS', 'DisruptingAttack': 'PHB2', 'AuraOfAwe': 'RoD',
+          'AbjurerProtectiveAura': 'UA', 'TransmuterAugmentAttribute': 'UA', 'AnimateObject': 'City', 'SubGnomeRangerL4': 'RoS', 'BardScholar': 'UA',
+          'SorcererAnimalCompanion': 'UA', 'WizardAnimalCompanion': 'UA'}
+for k in V:
+    pass
+
+exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'auto_source.py'), encoding='utf-8').read())
+def source(lab):
+    if lab in MANUAL: return MANUAL[lab]
+    if lab in AUTO: return AUTO[lab]
+    if lab.startswith(('Totem', 'ArcaneDomain')): return 'UA'
+    if re.match(r'Sub\w+(Incarnate|Soulborn|Totemist)L\d+$', lab): return 'MoI'
+    return SRC.get(lab, '****')
 print(collections.Counter(res.values()))
 open('變體還原狀態.tsv', 'w', encoding='utf-8', newline='\n').write('Label\tKind\tClass\tRestore\t无效果的专长（仅标记，能力未实现）\n' + '\n'.join('\t'.join(x) for x in rows) + '\n')
-out = ['2DA V2.0', '', '  ' + ' '.join(h + ['Restore'])]
-for i, r in enumerate(V): out.append(' '.join([str(i)] + r + [res[r[0]]]))
+if 'Source' in h: i = h.index('Source'); h = h[:i]; V = [r[:i] for r in V]
+out = ['2DA V2.0', '', '  ' + ' '.join(h + ['Restore', 'Source'])]
+for i, r in enumerate(V): out.append(' '.join([str(i)] + r + [res[r[0]], source(r[0])]))
+print('Source 未对上：', [r[0] for r in V if source(r[0]) == '****'])
 open('merged/fork_variant.2da', 'w', encoding='utf-8', newline='\n').write('\n'.join(out) + '\n')

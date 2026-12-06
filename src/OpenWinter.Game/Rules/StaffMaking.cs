@@ -84,7 +84,7 @@ public static class StaffMaking
             compGold += g * 50 / perUse; compXp += x * 50 / perUse;
         }
         var q = ItemCrafting.Cost(market, s, compXp);
-        q = q with { Gold = q.Gold + MasterworkGold + compGold };
+        q = ItemCrafting.ForMaker(w, maker, q with { Gold = q.Gold + MasterworkGold + compGold });
         int makerCl = ItemEnchanting.MakerCasterLevel(w, maker);
         if (s.NeedFeat && !CreatureRules.HasFeat(w, maker, ItemCrafting.FeatStaff)) why.Add("You don't have the feat to make this.");
         if (s.NeedCasterLevel)

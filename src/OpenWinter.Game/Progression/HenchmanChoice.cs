@@ -55,6 +55,30 @@ public static class HenchmanChoice
         return (true, IsManual(c!), IsManual(c!) && Refusal(w, player, c) == null && CreatureRules.CanLevelUp(w, c!));
     }
 
+    /// <summary>Whether PRC8's level-up rules apply to this creature's levels: the tabletop rules, PRC8 in the game, a creature that is not a player character.</summary>
+    static bool PrcRules(World w, Creature c) => !c.IsPC && !Rules.ForkMetaMagic.Classic(w) && PrcRecommend.Applies(w);
+
+    /// <summary>
+    /// PRC8's prerequisite variables (PRC_Prereq..., PRC_ArcSpell...) are worked out by its prc_prereq script, which a player runs
+    /// at every level and on entering. A henchman never does, so its variables would read 0 (met) for every condition only a script can
+    /// answer: run it before its classes are offered or a level is taken.
+    /// </summary>
+    public static void RefreshPrerequisites(World w, Creature c)
+    {
+        if (PrcRules(w, c) && w.Scripts is { } scripts) scripts.Run("prc_prereq", c.Id);
+    }
+
+    /// <summary>
+    /// What PRC8's level-up check (prc_enforce_feat and its kin) would take the level back for, found before the level is taken: PRC
+    /// runs that check on a player after the fact, and nothing runs it on a henchman. Adds a refusal for each feat that does not fit.
+    /// </summary>
+    public static void PrcFeatErrors(World w, Creature c, LevelChoice ch, LevelPlan plan)
+    {
+        if (!PrcRules(w, c) || plan.NewClassLevel <= 0) return;
+        foreach (int f in PrcRecommend.Conflicts(w, c, ch, plan.NewClassLevel))
+            plan.Errors.Add(new("prc-feat", "PRC's level-up rules would take this level back for one of the chosen feats.", Feat: f));
+    }
+
     /// <summary>Player rules, except that a henchman goes on in a class of its own that players can't take.</summary>
     public static bool PlayerRules(World w, Creature c, int cls) =>
         c.IsPC || ProgressionRules.IsPlayerClass(w, cls) || CreatureRules.ClassLevel(c, cls) == 0;

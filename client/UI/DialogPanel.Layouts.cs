@@ -27,6 +27,7 @@ public partial class DialogPanel
     bool ShowRiteLayout(DialogMessage m, RiteTheme theme, VBoxContainer into)
     {
         if (ShowOptionsHub(m, theme, into)) return true;   // PRC8's options, first page: the handbook
+        if (ShowHandbookPage(m, theme, into)) return true;   // and its pages (DialogPanel.HandbookPages.cs)
         var plain = m.Replies.Select(r => (r.Index, Raw: ParseReply(r.Text).Text)).ToList();
         if (_riteScript.Equals("true_gate_conv", StringComparison.OrdinalIgnoreCase)
             && plain.Count(r => Planes.Any(p => p.Members.Contains(r.Raw))) >= 4)

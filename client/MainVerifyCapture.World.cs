@@ -512,6 +512,52 @@ public partial class Main
                 await Shot(dir, $"30_eq{step}");
                 continue;
             }
+            if (resref == "drop")
+            {
+                // Request 448: the right-hand weapon dropped, its visual effects lying with it on the ground; a close shot from above.
+                var held = pc.Equipment.TryGetValue(EquipSlot.Bit(4), out var r1) ? r1 : null;
+                GD.Print($"[verify] eq{step}: drop {(held == null ? "nothing (no weapon in the right hand)" : held.Name.Resolve(world.Resources.Talk) + " fx " + string.Join("/", held.Properties.Where(p => p.Type == OpenWinter.Game.Objects.ItemFactory.PropertyVisualEffect).Select(p => p.SubType)))}");
+                if (held != null) _session.Request("drop", new { item = held.Id });
+                await Wait(3);
+                _camera.Distance = 2.0f;
+                _camera.HeightOffset = 0.2f;
+                _camera.Pitch = Mathf.DegToRad(-50);
+                _camera.Snap();
+                await Wait(2);
+                await Shot(dir, $"30_eq{step}");
+                continue;
+            }
+            if (resref.StartsWith("vfx="))
+            {
+                // Request 448: a visual effect property (iprp_visualfx row) laid on the right-hand weapon for a minute, as a
+                // spell would; "vfx=-" takes them all off. The server sends the wearer's look again.
+                var held = pc.Equipment.TryGetValue(EquipSlot.Bit(4), out var r0) ? r0 : null;
+                var fxs = world.System<OpenWinter.Game.Rules.EffectSystem>();
+                if (held == null) GD.Print($"[verify] eq{step}: no weapon in the right hand");
+                else if (resref == "vfx=-")
+                {
+                    held.Properties.RemoveAll(p => p.Type == OpenWinter.Game.Objects.ItemFactory.PropertyVisualEffect);
+                    world.MarkChanged(pc);
+                    GD.Print($"[verify] eq{step}: visual effects off");
+                }
+                else
+                {
+                    int row = int.Parse(resref[4..]);
+                    held.Properties.RemoveAll(p => p.Type == OpenWinter.Game.Objects.ItemFactory.PropertyVisualEffect);
+                    fxs.AddItemProperty(held, new OpenWinter.Game.Scripting.ItemProperty { Type = OpenWinter.Game.Objects.ItemFactory.PropertyVisualEffect, SubType = row }, 1, 60);
+                    GD.Print($"[verify] eq{step}: visual effect {row} on {held.Name.Resolve(world.Resources.Talk)}");
+                }
+                // The notice off the screen and the camera close in front, so the blade is seen.
+                foreach (var notice in GetTree().Root.FindChildren("PrcOptionsNotice", "", true, false)) notice.QueueFree();
+                _camera.Yaw = (_session.Controlled?.Rotation.Z ?? 0) + Mathf.Pi;
+                _camera.Distance = 2.4f;
+                _camera.HeightOffset = 1.1f;
+                _camera.Pitch = Mathf.DegToRad(-8);
+                _camera.Snap();
+                await Wait(3);
+                await Shot(dir, $"30_eq{step}");
+                continue;
+            }
             if (resref == "info")
             {
                 // feats that matter here, with the uses the server says are left

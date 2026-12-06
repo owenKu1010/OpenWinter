@@ -79,6 +79,7 @@ public partial class DialogPanel
             bool own = ShowRiteLayout(m, theme, _forge);
             _forge.Visible = own;
             _riteScroll.Visible = !own;
+            if (own && IsHandbook) PinHandbookFooter(_forge);
             return own;
         }
         _forge.Visible = true;

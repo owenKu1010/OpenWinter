@@ -1709,7 +1709,6 @@ Put the highest value in the pool on this ability	把池子里最高的值放到
 Swap a maneuver:	换招式：
 (no swap)	（不换）
 maneuver	招式
-PnP familiars (3.5)	PnP 魔宠（3.5）
 On: bat, cat, hawk, owl, rat, raven, snake, weasel (PRC's prc_familiar).\nOff: the classic NWN familiars such as pixie, imp, fire or ice bat.	打开：蝙蝠、猫、鹰、猫头鹰、老鼠、渡鸦、蛇、黄鼠狼（PRC 的 prc_familiar）。\n关闭：皮克精、小恶魔、火/冰魔蝠等 NWN 经典魔宠。
 This module has no prc_familiar table; only the classic NWN familiars are available.	当前模块没有 prc_familiar 表，只能使用 NWN 经典魔宠。
 Ability rule: point buy (NWN)	属性规则：点购（NWN）
@@ -1736,7 +1735,6 @@ Loose warblade recovery	放宽的军道恢复
 On: a swift action is enough to recover maneuvers (no melee attack needed first this round). Off follows PnP: you must have attacked this round to use the swift action, otherwise it costs a standard action.	开启时：只要还有迅捷动作就能用迅捷动作恢复军道招式（不再要求本轮先做一次近战攻击）。关闭则按 PnP：必须本轮攻击过才能走迅捷，否则只能花标准动作停下。
 Armour and shield bonus fix	护甲 / 盾牌加值修正
 Base AC and the enchantment count as one armour (shield) bonus, and only the highest of a type counts. For example +1 full plate = armour bonus 9, and Mage Armour (+4) no longer stacks on top. Classic rules ignore it.	装备的基础 AC 和它的附魔算作同一个护甲（盾牌）加值，同类型只取最高。例：+1 全身甲 = 护甲加值 9，法师护甲（+4）不再额外叠加。经典规则不受此项影响。
-On: familiar choice uses PRC's prc_familiar table (bat, cat, hawk, owl, rat, raven, snake, weasel), treated as 3.5 familiars. Off: NWN's classic hen_familiar (pixie, imp, fire or ice bat and so on).	开：魔宠选择使用 PRC 的 prc_familiar 表（蝙蝠、猫、鹰、猫头鹰、老鼠、渡鸦、蛇、黄鼠狼），按 3.5 魔宠处理。关：用 NWN 经典 hen_familiar（皮克精、小恶魔、火/冰魔蝠等）。
 Critical threat ranges do not stack	重击范围扩大不叠加
 3.5: Keen Edge, impact weapons (the blunt Keen Edge) and Improved Critical all "double the range" and count once; a weapon master's Ki Critical (+2 range) is a bonus and still stacks with them. Off follows the original.	3.5：锐锋术、冲击武器（钝器版锐锋）、精通重击都是「范围翻倍」，只算一次；武器大师的斗气灭（+2 范围）属于加值，仍与它们叠加。关闭时按原版，全部叠加（20/x2 会变成 14-20）。
 Expertise (chosen steps)	寓守于攻（可选挡位）
@@ -1897,7 +1895,7 @@ Rules	规则
 PnP (by the books)	PnP（照原书）
 Classic (as the game plays)	经典（照游戏性）
 This module sets the rules itself.	这个模组自己设定了规则，不能更改。
-Choose before you enter; saved games and the campaign's later chapters keep the choice.\nPnP: new abilities and systems work as in the tabletop books.\nClassic: closer to how the game plays; many of the tabletop-only parts are off.\nA few things are the same in both. Don't switch for a character already in play.	进游戏前选定；存档和战役后面的章节沿用这个选择。\nPnP：新增的能力与系统照桌上版原书。\n经典：接近原本的游戏玩法，许多只照原书的部分停用。\n有些内容两种规则相同。已经在玩的角色请不要换。
+Choose before you enter; saved games and the campaign's later chapters keep the choice.\nPnP: new abilities and systems work as in the tabletop books.\nClassic: closer to how the game plays; many of the tabletop-only parts are off, and the new systems (psionics, incarnum and the like) are off by default: PRC8's own are used.\nA few things are the same in both. Don't switch for a character already in play.	进游戏前选定；存档和战役后面的章节沿用这个选择。\nPnP：新增的能力与系统照桌上版原书。\n经典：接近原本的游戏玩法，许多只照原书的部分停用，新系统（灵能、魂能等）默认关闭，一律用 PRC8 原本的。\n有些内容两种规则相同。已经在玩的角色请不要换。
 You can choose the rules: PnP or classic	可以选择规则：PnP 或经典
 Pick them with "Rules" at the bottom left of this screen, before you enter the game.	进游戏前，用本画面左下角的“规则”选择。
 PnP (the default, by the books)	PnP（预设，照原书）
@@ -2491,7 +2489,7 @@ On: a barbarian moves 10 feet more, a monk 10 more per three levels, to 60. Off:
 On: medium and heavy armour slow everyone but dwarves to two thirds. Off: armour doesn't slow.	开：除矮人外，穿中甲、重甲的人速度降为三分之二。关：护甲不减速。
 On: a cleric keeps one slot of each level for a domain spell. Off: domain spells take any of the level's slots.	开：牧师每一环留一个法术位给领域法术。关：领域法术可放进该环任何法术位。
 On: good clerics convert into cures, evil ones into inflict spells, druids into summons, from that level or higher. Off: clerics into both, from the same level only, and druids not at all.	开：善良牧师转换成治疗、邪恶牧师转换成造成伤害、德鲁伊转换成召唤，可用同环或更高环。关：牧师两种都能转，但只能用同环；德鲁伊不能转换。
-On: a 16th-level monk's fists count as adamantine against golems. Off: as +3 weapons.	开：16 级武僧的拳头对付魔像等构装生物时视为精金武器。关：视为 +3 武器。
+For when damage reduction goes by the weapon's +N (the damage reduction rule off): on, a 16th-level monk's fists count as adamantine against golems; off, as +3 weapons. With the damage reduction rule on, ki strike is the book's either way.	用于伤害减免按武器 +N 判定时（「伤害减免」子规则关闭）：开，16 级武僧的拳头对付魔像等构装生物时视为精金武器；关，视为 +3 武器。「伤害减免」子规则开启时，气击一律照原书。
 Familiars	魔宠
 On: new familiars are the 3.5 ones (bat, cat, hawk, owl, rat, raven, snake, weasel) where the module has them. Off: the game's own (panther, imp, fire mephit and so on). A character's familiar stays what it is.	开：新魔宠用 3.5 的（蝙蝠、猫、鹰、猫头鹰、鼠、渡鸦、蛇、鼬），模组有的话。关：用游戏原本的（黑豹、小恶魔、火妖等）。已有的魔宠不变。
 Flight	飞行
@@ -2551,6 +2549,7 @@ Not while one of you is dead.	你和队友都活着才能升级。
 Not in combat.	战斗中不能这么做。
 Your henchman is talking.	队友正在对话。
 Your henchman is polymorphed.	队友正在变形。
+PRC's level-up rules would take this level back for one of the chosen feats.	PRC 的升级规则会因所选的某个专长收回这一级，请换一个专长。
 {0} can gain a level.	{0} 可以升级了。
 Choose henchman's levels	由我选队友的升级
 Henchman levels itself	队友自动升级（点一下改回由模组决定）
@@ -4679,7 +4678,7 @@ On: characters must eat and drink, and hardship tires and exhausts them until th
 Hours pass while you rest.	休息期间过了几个小时。
 The hours will pass once every player has rested.	等所有玩家都休息完成后，时间才会推进。
 Damage reduction	伤害减免
-On: damage reduction is overcome by what the blow is (magic, epic, silver, cold iron, adamantine, alignment, damage type), and a spell's damage ignores it. Off: by the weapon's +N, as in the original.	开：伤害减免看这一击的性质（魔法、传奇、银、寒铁、精金、阵营、伤害类型）能否穿透，法术造成的伤害不受影响。关：照原版按武器的 +N 判定。
+On: damage reduction is overcome by what the blow is (magic, epic, silver, cold iron, adamantine, alignment, damage type), and a spell's damage ignores it; a monk's fists count as magic from 4th level, lawful from 10th and adamantine from 16th. Off: by the weapon's +N, as in the original.	开：伤害减免看这一击的性质（魔法、传奇、银、寒铁、精金、阵营、伤害类型）能否穿透，法术造成的伤害不受影响；武僧的拳头 4 级起视为魔法、10 级起视为守序、16 级起视为精金。关：照原版按武器的 +N 判定。
 Age {0}–{1}. Middle age {2}, old {3}, venerable {4}: Str, Dex and Con −1/−3/−6, Int, Wis and Cha +1/+2/+3.	年龄 {0}–{1}。中年 {2}、老年 {3}、古稀 {4}：力量、敏捷、体质 −1／−3／−6，智力、感知、魅力 +1／+2／+3。
 You can't do that.	你不能这么做。
 Party control is off here.	这里不能操作队友。
@@ -4984,7 +4983,7 @@ Metamagic and casting follow the books: one quickened spell a round, spontaneous
 Spell Focus gives +1, +2 and +3 to save DCs, and spells reach as far as the caster's level says.	法术专攻让豁免难度+1／+2／+3；法术射程按施法者等级计算。
 Sorcerers, bards and the like exchange a known spell only at the levels their class gives; prestige classes that raise their casting also give them known spells.	术士、吟游诗人等只能在职业规定的等级替换已知法术；提升其施法能力的进阶职业也会增加已知法术。
 Races follow the books: darkvision has a range, races have their own land speeds, anyone can swim by Swim checks, water races dry out, winged races really fly, and characters feel their age.	种族照原书：黑暗视觉有距离；各族有自己的陆地速度；任何人都能靠游泳检定下水；水栖种族离水太久会受害；有翼种族能真正飞行；年纪会影响属性。
-Damage reduction is overcome by what the blow is (magic, silver, cold iron, adamantine, alignment, damage type); a 16th-level monk's fists count as adamantine against golems.	伤害减免要看攻击的性质才能穿透（魔法、银、寒铁、精金、阵营、伤害类型）；16级武僧的拳头对付魔像时视为精金武器。
+Damage reduction is overcome by what the blow is (magic, silver, cold iron, adamantine, alignment, damage type); a monk's fists count as magic from 4th level, lawful from 10th and adamantine from 16th.	伤害减免要看攻击的性质才能穿透（魔法、银、寒铁、精金、阵营、伤害类型）；武僧的拳头 4 级起视为魔法、10 级起视为守序、16 级起视为精金。
 Combat: there is a 5-foot step; sunder, trip, disarm, bull rush, overrun, charge, total defense, aid another and shield bash follow the tabletop rules; grapples go on round after round. Not every button is there yet.	战斗：有5尺快步；击破、绊摔、卸除、冲撞、冲越、冲锋、全防御、协助、盾击照桌上版规则；擒抱逐轮持续并可选动作。部分按钮还不齐全。
 Skills have their tabletop uses; Tumble gives no AC, and Spellcraft no bonus on saves against spells.	技能有桌上版的用途；翻滚不加AC，法术辨识不加对法术的豁免。
 New familiars are the 3.5 ones where the module has them.	新召得的魔宠是3.5版的魔宠（模组有提供时）。
@@ -6261,7 +6260,7 @@ A stalk is still owed: choose which eye becomes one first.	还欠一只法术柄
 This eye can't fire.	这只眼现在不能射。
 Click, then pick a target (at most three eyes toward one side)	点一下再选目标（同一方向最多三只眼）
 Adventurer's handbook	冒险者手册
-PRC options	PRC 选项
+PRC options	冒险者手册
 Companions	伙伴
 Your character	你的角色
 The road	旅途
@@ -6269,15 +6268,15 @@ The table's rules	桌面规则
 Open the handbook	打开手册
 Buy and awaken a legacy weapon (Weapons of Legacy).	购买并唤醒一件传古武器。
 Buy scrolls, components and other common goods.	购买卷轴、材料等常用物品。
-Change PRC's switches: how its rules play in this game.	修改 PRC 的代码开关：这局游戏里规则怎么运作。
+Change PRC's switches: how its rules play in this game.	修改规则开关：这局游戏里规则怎么运作。
 Change your face, hair and body.	更改你的脸、发型和体型。
 Choose the cohort of a Hathran.	选择哈斯兰的随从。
 Choose which natural weapon strikes first.	选择先出手的主自然武器。
 Identify everything in your pack at once.	一次鉴定背包里所有物品。
 Join the Shadowlords of Teflammar, a prerequisite of that class.	加入泰伏岚阴影之王（该职业的前置条件）。
-Open it any time with the PRC options button at the bottom right, or with the PRC Options feat on your radial menu.	随时可以用右下角的「PRC 选项」按钮打开，或用径向菜单里的 PRC 选项专长。
+Open it any time with the PRC options button at the bottom right, or with the PRC Options feat on your radial menu.	随时可以用右下角的「冒险者手册」按钮打开，或用径向菜单里的「冒险者手册」专长。
 Other options: shapes, companions, spells and more.	其他选项：变身形态、伙伴、法术等。
-PRC8's options are in one handbook: templates and buying off level adjustment, cohorts, epic spells, a shop, identifying your pack, encounter areas, legacy weapons, your looks and the table's rules.	PRC8 的选项都收在这本手册里：模板与买断等级调整、随从、传奇法术、商店、鉴定背包、遭遇区域、传古武器、外貌，以及桌面规则。
+PRC8's options are in one handbook: templates and buying off level adjustment, cohorts, epic spells, a shop, identifying your pack, encounter areas, legacy weapons, your looks and the table's rules.	冒险者的各种选项都收在这本手册里：模板与买断等级调整、随从、传奇法术、商店、鉴定背包、遭遇区域、传古武器、外貌，以及桌面规则。
 Pay experience to lower your level adjustment, as Unearthed Arcana allows.	花经验值降低你的等级调整。
 Recruit, dismiss and look after your cohorts.	招募、遣散和照看你的随从。
 Register this character as a cohort others can recruit with Leadership.	把这个角色登记为随从，让别人用领导力招募。
@@ -6285,19 +6284,19 @@ Research, learn and forget epic spells, and set your contingencies.	研究、学
 Take on a template such as half-celestial or lycanthrope: new powers, a level adjustment.	获得半天界生物、兽化人等模板：新能力，也有等级调整。
 Travel to an encounter area to fight for experience.	前往遭遇区域战斗获取经验。
 Wield a weapon in one hand or two, or a polearm.	设定单手、双手或长柄武器的持握方式。
-Wipe the PRC spellbook clean (testing).	清空 PRC 法术书（测试用）。
-Take on one of PRC8's templates, such as half-celestial or lycanthrope: new powers, a level adjustment.	获得 PRC8 的模板，如半天界生物、兽化人：新能力，也有等级调整。
+Wipe the PRC spellbook clean (testing).	清空旧版法术书（测试用）。
+Take on one of PRC8's templates, such as half-celestial or lycanthrope: new powers, a level adjustment.	获得模板，如半天界生物、兽化人：新能力，也有等级调整。
 {0} (LA {1:+0;-0})	{0}（等级调整 {1:+0;-0}）
 Under the tabletop rules a template is chosen at creation or gained in play: a bite, a curse, a ritual. Yours: {0}.	桌面规则：模板在建角时选，或在冒险中得到（被咬、诅咒、仪式）。现有：{0}。
-Take on one of PRC8's templates (this game plays PRC8's templates).	获得 PRC8 的模板（本场用 PRC8 的模板系统）。
-Pay experience to lower your level adjustment, by PRC8's level adjustment table. Yours now: {0}.	花经验值降低等级调整，按 PRC8 的等级调整表。你现在：{0}。
+Take on one of PRC8's templates (this game plays PRC8's templates).	获得模板（本场用旧版模板系统）。
+Pay experience to lower your level adjustment, by PRC8's level adjustment table. Yours now: {0}.	花经验值降低等级调整，按旧版等级调整表。你现在：{0}。
 Pay experience to lower your level adjustment, as Unearthed Arcana allows; your race counts its tabletop number. Yours now: {0}.	花经验值降低等级调整，照《破译奥秘》；种族按原书数字算。你现在：{0}。
-This game plays the classic rules: every option here is PRC8's own.	本场用经典规则：这里每一项都是 PRC8 原本的做法。
-This game plays the tabletop rules (D&D 3.5): some options follow the books instead of PRC8. Tagged cards say which.	本场用桌面规则（D&D 3.5）：有些选项照原书而不是 PRC8，卡片角上的标签会写明。
+This game plays the classic rules: every option here is PRC8's own.	本场用经典规则：这里每一项都是旧版原本的做法。
+This game plays the tabletop rules (D&D 3.5): some options follow the books instead of PRC8. Tagged cards say which.	本场用桌面规则（D&D 3.5）：有些选项照原书而不是旧版，卡片角上的标签会写明。
 Played: {0}	本场：{0}
 the new version	新版
-PRC8's	PRC8 版
- (the classic rules always play PRC8's)	（经典规则一律用 PRC8 版）
+PRC8's	旧版
+ (the classic rules always play PRC8's)	（经典规则一律用旧版）
  · locked for this game	 · 本场已锁定
  · this character was made under {0}	 · 这个角色是按{0}建立的
 Tabletop	桌面
@@ -6664,6 +6663,54 @@ dm-examine：屬性、豁免、旗標、本地變數、背包	dm-examine：属�
 城主總面板：所有 DM 動作分頁排開，不必記快捷鍵（Ctrl+D）	城主总面板：所有 DM 动作分页排开，不必记快捷键（Ctrl+D）
 There is no room for it there.	那里放不下。
 You cannot go home in the middle of a fight.	战斗中不能回家。
+Mithral	秘银
+Make an item of a special material	用特殊原料制作物品
+Mithral, adamantine, cold iron or alchemical silver; the price is gold	秘银、精金、冷铁或炼金银；价钱用金币付
+Alchemical silver	炼金银
+Working special materials follows the tabletop rules; this game is using the classic ones.	加工特殊原料按桌面规则进行；这局用的是经典规则。
+You carry no armor, shield or weapon.	你身上没有护甲、盾牌或武器。
+Already of a special material	已经是特殊原料
+Not metal or no armor value	不是金属，或没有护甲值
+Not metal armor or a metal weapon	不是金属护甲或金属武器
+Only a metal weapon	只能是金属武器
+This item can't be made of that material.	这件物品不能用这种原料制作。
+An item can be of only one special material.	一件物品只能用一种特殊原料。
+An adamantine weapon gets past damage reduction that adamantine overcomes and is harder to break.	精金武器能突破精金可破的伤害减免，也更难被破坏。
+Adamantine armor and weapons count as masterwork (the cost is included).	精金护甲和武器算作精制品（费用已含在内）。
+The price is paid in gold: armor 5,000 / 10,000 / 15,000 (light, medium, heavy), a metal weapon 3,000. The book gives no price for a shield.	价钱用金币付：护甲 5,000 / 10,000 / 15,000（轻、中、重），金属武器 3,000。书上没给盾牌的价钱。
+A cold iron weapon gets past damage reduction that cold iron overcomes (fey and demons).	冷铁武器能突破冷铁可破的伤害减免（精类和恶魔）。
+Only a metal weapon. It costs twice as much: the price is paid in gold, the weapon's own price again, and 2,000 more if it is already magic.	只能是金属武器。价钱翻倍：用金币再付一次武器本身的价钱，已附魔的再加 2,000。
+An alchemical silver weapon gets past damage reduction that silver overcomes (devils and lycanthropes).	炼金银武器能突破银可破的伤害减免（魔鬼和兽化人）。
+Only a metal weapon. The price is paid in gold: a light weapon 20, a one-handed weapon 90, a two-handed weapon 180.	只能是金属武器。价钱用金币付：轻型武器 20，单手武器 90，双手武器 180。
+Mithral armor counts as one category lighter for movement; its check penalty is 3 less, spell failure 10% less and maximum Dexterity 2 more.	秘银护甲在移动上算轻一级；检定减值少 3，奥术失败率少 10%，最大敏捷加值多 2。
+Anything of mithral weighs half and counts as masterwork (the cost is included).	秘银物品重量减半，并视同精制品（成本已含）。
+The price is paid in gold: armor 1,000 / 4,000 / 9,000 (light, medium, heavy), a shield 1,000, any other item 500 per pound.	价格以金币支付：护甲 1,000／4,000／9,000（轻、中、重），盾牌 1,000，其他物品每磅 500。
+This item can't be made of mithral.	这件物品不能用秘银制作。
+Shield guardian	盾卫
+Greater stone golem	高等石魔像
+Shield guardian amulet	盾卫护符
+The amulet could not be made.	护符制作失败。
+Homunculus	魔造仆役
+Extra hit dice	额外生命骰
+A size larger	体型加大一级
+This construct can't be made in this module yet.	这个模组里还不能制作这种构装。
+Alchemical golem	炼金术魔像
+Gloom golem	深黯魔像
+Mud golem	泥土魔像
+Hangman golem	绞杀魔像
+Prismatic golem	虹光魔像
+Shadestell golem	影钢魔像
+Web golem	蛛网魔像
+Only an evil maker can make this.	只有邪恶的制作者才能制作这个。
+Only a good maker can make this.	只有善良的制作者才能制作这个。
+This has to be made on the plane of shadow.	这个必须在阴影位面制作。
+Grisgol	卷匣魔像
+Its ten spells, one of each level (from those you have ready):	它携带的十个法术，每一环一个（从你准备好的法术里选）：
+Choose one spell of each level, 0 to 9, for it to carry.	为它选十个法术，0 到 9 环各一个。
+You need a lich's phylactery.	你需要一个巫妖的命匣。
+Don't show this again	不再显示
+Crafting has been reworked	制作系统改版了
+Making magic items now follows the 3.5 rules. Open Crafting (the wand button at the bottom right) to make potions, scrolls and wands, enchant finished items, make staves and rods, build constructs (golems, shield guardians, homunculi, the grisgol) and work mithral. Gold, experience, time, prerequisite spells and skills are all as in the book; work takes days and goes on while you are away.	制作魔法物品现在按 3.5 规则进行。点右下角的「制作」（魔杖按钮），可以制作药水、卷轴和魔杖，为成品附魔，制作法杖和权杖，建造构装体（魔像、盾卫、魔造仆役、卷匣魔像），以及加工秘银。金币、经验、时间、先决法术和技能都照原书；制作要花数天，你不在线时也会继续。
 
 # A10 龙：真龙年龄面板
 True Dragon	真龙
@@ -6697,7 +6744,7 @@ Gargantuan	巨型
 Colossal	超巨型
 Party shares the load	队伍分担负重
 Not a tabletop rule. On: a player's carrying capacity also counts half of what each henchman could carry for its own Strength, as if they took some of the pack. Off: each carries only their own, as in the book.	非跑团规则。开：玩家的负重上限还会加上每名随从按自己力量能背的一半，就像他们帮忙分担了一部分行李。关：像规则书一样，每人只背自己的。
-Templates	模版
+Templates	模板
 Creature templates applied to this character (lycanthropy, vampirism and the like).	附加在这个角色身上的生物模版（兽化、吸血鬼之类）。
 Energy resistance	能量抗力
 The first points of each listed kind of damage are ignored with every blow.	列出的每种伤害，每次受击先减去这些点数。
@@ -6767,12 +6814,432 @@ Enough hit dice	生命骰足够
 A sorcerer level	有术士等级
 The required feat	具备所需专长
 The kobold's Dragon Rite and Greater Dragon Rite (table-top rules).	狗头人的龙行仪式与高等龙行仪式（纸上规则）。
+No companion experience penalty	取消多队友经验惩罚
+On: henchmen, cohorts, followers, familiars and summoned creatures no longer thin out the experience a kill gives you (the original divides it by players plus a quarter for each companion). Off: the original share.	开：雇佣兵、部属、追随者、魔宠与召唤生物不再摊薄你击杀所得的经验（原版按“玩家数＋每个同伴 1/4”均分）。关：照原版。
+Legendary location	传说地点
+You already hold what this place gives.	这个地点的好处你已经得到了。
+At most {0} may hold it at once ({1} now).	同时最多 {0} 人持有（现有 {1} 人）。
+{0} of {1} game minutes	已过 {0} / {1} 游戏分钟
+Stay in this place and do not fight; leaving or fighting ends the attempt.	留在此地、不要战斗；离开或战斗会中断。
+Begin meditating	开始冥想
+Perform	表演
+It begins by itself once the conditions are met.	条件满足后会自动开始。
+Choose the feat this place gives.	选择这个地点赐予的专长。
+Check: {0} DC {1}	检定：{0} DC {1}
+(cannot take 10)	（不能取 10）
+Stay in the place for the whole time.	必须整段时间都待在此地。
+Meditate in the place, then a check ends it.	在此冥想，结束时做一次检定。
+Perform here; one check decides it.	在此表演，一次检定决定。
+The place's own story decides it.	由地点自身的剧情决定。
+Not held before	以前没有得到过
+Level high enough	等级足够
+The place's requirement is met	满足地点的要求
+The place has not lost its power	地点还没有失去力量
+The place is ready again	地点已恢复
+A feat can be chosen	有专长可选
 Taken off: {0} more game hours without divine spells or nature powers	已脱下：还要 {0} 游戏小时不能施展神术、使用自然能力
 Druid's armour vows	德鲁伊的护甲誓约
 On: a druid (and the classes held to the same vows) loses divine spells and nature powers in metal armour or with a steel shield, and for 24 hours after taking it off. Off: they may wear any armour.	开：德鲁伊（以及受同样誓约约束的职业）穿金属护甲或持钢盾时，以及脱下后 24 小时内，不能施展神术、使用自然能力。关：可以穿任何护甲。
 Sort: name	排序：名称
 Sort: updated	排序：更新时间
+Legendary locations	传说地点
+Places made famous by what happened there. Visit one, meet what it asks, and it gives a lasting gift. Table-top rules only; a module has to place them.	因发生过的事而闻名的地点。前往其中一处、满足它的要求，就能得到长久的好处。只在纸上规则下有；要由模组放置这些地点。
+Worth	价值
+Asks	要求
+How	激活
+Who may	充能
+Gives	好处
+Bussengeist Haunt	布森吉斯特幽灵谷
+You carry a curse or ill fortune.	你带着诅咒或厄运。
+Describe your trouble aloud at the haunt for at least 10 minutes; you must be able to speak.	在幽灵谷里大声讲述自己的烦恼，至少 10 分钟；必须能说话。
+Anyone may use it, and several at once; each use must settle the ghosts bound here.	任何人都可以用，也可以多人同时；每次都要安抚这里的灵魂。
+The curse is lifted as by break enchantment, but a dark taint then gives -1 on attacks, saves and checks for 7 days and bars rerolls.	诅咒被解除（如同破除结界），但沾上阴暗烙印，7 天内攻击、豁免、检定 −1，且不能重掷。
+Champion's Crown	冠军之冠
+You won a great victory in the arena before the whole crowd, and climbed to the top platform (Climb DC 12).	你在竞技场取得伟大的胜利，赢得全场欢呼，并爬上最高的平台（攀爬 DC 12）。
+Soak in the crowd's praise for 1 minute.	沉浸在人群的崇拜中 1 分钟。
+About three in a city at a time; win again after a year to take it anew.	一座城里同时约三人；一年后再次获胜可重新获得。
++2 on Diplomacy, gather information and Intimidate in that city, and its people are friendly toward you. Lasts one year.	在该城的交涉、收集信息、恐吓检定 +2，居民对你的态度变友好。持续一年。
+Court of Thieves	盗贼宫廷
+You crossed the whole court to the Thieves' Throne.	你穿过整座宫廷来到盗贼王座。
+Take a trinket from the throne.	从王座上取走一件小饰品。
+Anyone may while its place is secret; once the place is common knowledge its power withers.	宫廷位置保密时人人可得；一旦广为人知，好处就会凋零。
+A luck feat (its normal requirements apply). While you carry the trinket, your Charisma bonus counts double for attracting followers as a rogue or bard, and you may double the contracts you can take.	得到一个幸运专长（须满足其先决条件）。带着小饰品时，以游荡者或吟游诗人等级吸引追随者，魅力调整值加倍，能接的地下合约也加倍。
+The Frog God's Fane	蛙神寺
+You found the fane and reached its inner court.	你发现了蛙神寺并到达深处的内庭。
+Meditate on its secrets for at least 10 minutes, then make an Intelligence check (DC 15).	冥想至少 10 分钟，之后做一个智力检定（DC 15）。
+Any number may; one who fails must raise Intelligence permanently before trying again.	人数不限；检定失败者必须先永久提高智力才能再试。
+Skill Focus in a Knowledge skill of your choice, and you may use that skill as if trained. Permanent.	得到所选知识技能的技能专攻，且即使没有等级也能像受训一样使用。永久。
+Heward's Hall	海沃德大厅
+At least 10 ranks in a Perform skill, and a Perform check of DC 30 (no taking 10) in a public show at the hall.	至少一项表演技能 10 级，并在大厅公开演出中通过 DC 30 的表演检定（不能取 10）。
+The place grants its gift as the show ends.	演出结束时，地点立刻赐予好处。
+Only one person each night.	每晚只有一人。
+Skill Focus in the Perform skill you used (or a bardic feat if you already have it), and +2 on Craft checks with matching artist's tools for one year.	得到你所用表演技能的技能专攻（已有则可改选一个吟唱专长），并在相应艺术工具的工艺检定中 +2，持续一年。
+The Highest Spire	最高的尖塔
+On the city's holiday, climb from the foundation to the top without magic.	在城市假日，不借助魔法，从地基一路爬到塔尖。
+The first to finish gains the power at once (Climb DC 15 for the spiral way, DC 25 to stay on top).	第一个完成的人立刻获得力量（螺旋爬 DC 15，停在塔顶 DC 25）。
+Once a champion is named, nobody else may gain it for a year.	一旦选出冠军，一年内其他人都不能再获得。
+Skill Focus (Climb) or Agile Athlete. The champion also gets +2 on Diplomacy in that city and a 10% discount on trade for a year.	技能专攻（攀爬）或灵活竞技。冠军另得：该城交涉 +2，一年内买卖 9 折。
+Iron Wyrm Vault	铁龙之墓
+You got through the vault's defences.	你闯过了宝库的重重防护。
+Hold an item from the vault as proof.	持有一件来自宝库的物品作为证据。
+Anyone who goes in and brings back proof.	任何进入并带回证据的人都可以获得。
+One of: Stealthy, Tactile Trapsmith, or Skill Focus in Disable Device, Hide, Move Silently, Open Lock or Search. Also +2 Diplomacy and gather information with thieves, -2 with guards and nobles. Permanent.	下列专长之一：隐秘、灵敏触觉，或技能专攻（解除装置、躲藏、潜行、开锁、搜索）。另外对盗贼交涉和收集信息 +2，对守卫和贵族 −2。永久。
+Olidammara's Shell	渥利达马拉的外壳
+You hold at least one luck feat.	你至少拥有一个幸运专长。
+Touch the shell and hold it for a round.	触摸外壳并保持一轮。
+Anyone may, but each try rolls 1d6: on a 1 the shell vanishes before you touch it.	任何人都可以，但每次尝试掷 1d6：掷到 1，外壳会在你碰到之前消失。
+Five one-use luck rerolls, which fade after a number of days equal to two d6 multiplied.	得到 5 次一次性的运气重掷；两个 1d6 相乘的天数之后，没用掉的会消失。
+Otyugh Hole	食腐兽洞穴
+Character level 3 or higher.	角色等级 3 级或更高。
+Live through a whole week inside the hole.	在洞里整整熬过一周。
+Only one person a week; if many learn of it, its gift is cheapened and lost.	一周只有一人；知道的人多了，好处就会变廉价并消失。
+One feat: Extend Rage, Iron Will, Menacing Demeanor or Skill Focus (Intimidate). Permanent.	一个专长：持续狂暴、钢铁意志、威胁举止或技能专攻（威吓）。永久。
+Abandon the place	放弃此地
+Old version	旧版
+# 奇珍集市（需求 435）
+Curio Bazaar	奇珍集市
+Wares no campaign sells	任何战役都买不到的货
+New systems	新系统用品
+What the new rules call for	新规则要用的东西
+Arms no campaign sells	战役里买不到的兵器
+Armour & shields	护甲与盾牌
+Mail, plate and bucklers	锁甲、板甲与圆盾
+Materials	材料
+Stock for the workshop	工坊用的原料
+Spell components	法术材料
+Reagents and foci	施法材料与法器
+Scrolls	卷轴
+Spells on paper	写在纸上的法术
+Epic spell books	传奇法术书
+For the greatest casters	给最强大的施法者
+Sundries	杂货
+Everything else	其他种种
+Shelves	货架
+Search all shelves…	在所有货架上搜索…
+{0} · {1} wares	{0} · {1} 件
+Found on every shelf: "{0}"	所有货架上找到：「{0}」
+Nothing on the shelves by that name.	货架上没有叫这个名字的东西。
+This shelf is bare for now.	这个货架暂时是空的。
+The bazaar's ledger	集市账本
+Every ware the new rules call for, and the arms, armour and stock no campaign sells, under one awning. Pick something on the shelves to see its bill.	新规则要用的每样东西，还有战役里买不到的兵器、护甲和原料，都在这顶篷子底下。在货架上挑一件，就能看到它的账单。
+Wares in stock	在售货品
+Your purse	你的钱袋
+Max Dex bonus	最大敏捷加值
+Needs: {0}	需要：{0}
+Price	价格
+Short by {0}.	还差 {0}。
+Wares no campaign sells: what the new rules call for, new arms and armour, materials, components, scrolls.	任何战役都买不到的货：新规则要用的东西、新兵器护甲、材料、法术材料、卷轴。
+# 冒险者手册提醒、龙裔重生入口与错误（12-05）
+Formerly the PRC options	原「PRC 选项」
+The PRC options are now the Adventurer's Handbook: every option in one book of cards, in this game's own windows.	「PRC 选项」现在改叫「冒险者手册」：所有选项都收在这本卡片手册里，用游戏自己的窗口操作。
+Open it any time with the Adventurer's handbook button at the bottom right, or with its feat on your radial menu.	随时可以点右下角的「冒险者手册」按钮打开，或用径向菜单里它的专长。
+Templates, buying off level adjustment, your looks, how you hold a weapon, the dragonblood rebirth	模板、买断等级调整、外貌、武器握法、龙裔重生
+Register as a cohort, recruit and look after cohorts	登记为随从、招募与照顾随从
+Research and learn epic spells, contingencies	研究与学习传奇法术、预置触发
+The Curio Bazaar, identifying your pack, encounter areas, legacy weapons	奇珍集市、鉴定背包、遭遇区域、传古武器
+Which version of each system this game plays, and the rule switches	每个系统本场用哪一版，以及规则开关
+Classic rules	经典规则
+Tabletop rules (D&D 3.5)	桌面规则（D&D 3.5）
+What this game plays	本场用的规则
+The server hasn't said yet which rules this game plays; the handbook shows it on its first page.	服务器还没告知本场用哪套规则；打开手册，第一页会写明。
+Classic rules: every option works the old way (as PRC8 had it): templates from the old template list, level adjustment bought off by the old table. The tabletop-only cards, such as the dragonblood rebirth, don't appear.	经典规则：每个选项都照旧版（原 PRC8）运作：模板用旧版模板列表，买断等级调整照旧版表格。只属于桌面规则的卡片（例如龙裔重生）不会出现。
+Under the tabletop rules instead, options follow the D&D 3.5 books: templates are chosen at creation or come from events, level adjustment is bought off as Unearthed Arcana says, and the rebirth rite is open.	如果改用桌面规则，选项会照 D&D 3.5 原书：模板在建角时选或由游戏事件得到，等级调整照《被遗忘的奥秘》买断，龙裔重生仪式也会开放。
+Tabletop rules: options follow the D&D 3.5 books. Templates are chosen at creation or come from events (Monster Manual), level adjustment is bought off as Unearthed Arcana says, and the dragonblood rebirth is open. Cards tagged New play the book; those tagged Old version still play the old way.	桌面规则：选项照 D&D 3.5 原书。模板在建角时选或由游戏事件得到（《怪物图鉴》），等级调整照《被遗忘的奥秘》买断，龙裔重生开放。标「新版」的卡片照原书，标「旧版」的仍照旧做法。
+Under the classic rules instead, every option works the old way and the tabletop-only cards are hidden.	如果改用经典规则，每个选项都照旧做法，只属于桌面规则的卡片会隐藏。
+New versions played here ({0}): {1}	本场用新版的系统（{0} 个）：{1}
+No system plays its new version here.	本场没有系统用新版。
+Fast a day and sleep a day in an egg, and rise a dragonblood (Races of the Dragon).	斋戒一天、在卵中沉睡一天，醒来成为龙裔（《龙之族裔》）。
+The rite isn't at the choosing yet.	仪式还没到选择的阶段。
+Choose one of the dragon's aspects.	请选择一种龙之相。
+Your race has no dragonblood form to take.	你的种族没有可以转成的龙裔形态。
+The feats to give back don't match what your old race granted.	要退回的专长和原种族给的不符。
+The skill ranks to give back don't add up.	要退回的技能点数对不上。
+That feat can't be traded for that one.	这个专长不能换成那个专长。
+The rebirth couldn't be laid on you; nothing was changed.	重生没能完成，什么都没有改变。
+The rite refused that step.	仪式拒绝了这一步。
+How you hold your weapon	持握方式
+Swing the weapon in your hand with one hand or two. This changes only how the swings look; attack and damage stay as they are.	选择单手或双手挥动手中的武器。只改变挥舞的动作，攻击和伤害不变。
+Nothing to change: hold a melee weapon in your main hand, and nothing in the other hand but a shield or a torch.	现在没有可改的：主手要拿近战武器，副手只能空着、拿盾牌或火把。
+Swing it with one hand, the other hand free.	单手挥动，另一只手空出来。
+Swing it with both hands, as a greatsword.	双手挥动，像巨剑那样。
+Swing it with both hands, as a staff or a polearm.	双手挥动，像长棍或长柄武器那样。
+Set.	已设置。
+Draw the weapon again if the swings haven't changed yet.	如果动作还没变，把武器收起再拔出一次。
+Your first natural weapon	主天生武器
+Which of your natural weapons strikes first in a full attack: the others follow as secondary attacks, or fight unarmed.	全回合攻击时先用哪件天生武器：其余的作为次要攻击跟上；也可以选择徒手。
+No natural weapon first: fists, or the weapon in your hand.	不以天生武器为主：用拳头或手中的武器。
+Strikes first, at your full attack bonus.	最先攻击，用全额攻击加值。
+Encounter areas	遭遇区域
+Areas made to fight in for experience. The EL is the level of character the area is meant for; you come back here when you leave.	专门用来战斗赚经验的区域。EL 是建议的角色等级；离开时会回到这里。
+No encounter area is open in this game.	这局游戏没有开放遭遇区域。
+Encounter level {0}	遭遇等级 {0}
+Go there now? You come back to where you stand when you leave.	现在就去吗？离开时会回到你现在站的地方。
+Set out	出发
+The Shadowlords of Teflammar	泰伏岚阴影之王
+Join the guild of the Shadowlords: the step the Teflammar Shadowlord class asks for before its first level.	加入阴影之王公会：这是进阶职业「泰伏岚阴影之王」第一级之前要完成的一步。
+You gain	你得到
+Membership, for good: the class's requirement is met	永久会籍：满足该职业的前置条件
+Pay and join	付款加入
+You don't have 10,000 gold.	你没有 10000 金币。
+Buy off level adjustment	买断等级调整
+Lower your level adjustment by one, as Unearthed Arcana allows: you pay experience, and later levels cost less.	按《破译奥秘》的规则把等级调整降低 1：支付经验值，以后升级需要的经验更少。
+Lower your level adjustment by one, by PRC8's table: you pay experience, and later levels cost less.	按旧版的表把等级调整降低 1：支付经验值，以后升级需要的经验更少。
+Level adjustment	等级调整
+{0} → {1}	{0} → {1}
+Buy it off	买断
+By the book	原书
+Simplified	简化
+Components:	材料规则：
+Spells use up the components themselves: carry the diamond, the pearl, the incense. Buy them on this shelf.	施法时用掉材料本身：要带着钻石、珍珠、香等。在这个货架上买。
+Costly components are paid from your purse as you cast: nothing to carry.	施法时直接从钱包付有标价的材料钱，不用带材料。
+The old component rules: the old component items on this shelf, used up as you cast.	旧版材料规则：用这个货架上的旧版材料物品，施法时用掉。
+Only the host or a DM can change it.	只有主持人或 DM 能更改。
+Places made famous by what happened there, and the lasting gift each gives.	因发生过的事而闻名的地点，以及各自赐予的长久好处。
+A template is laid over what you are: new powers, and a level adjustment that slows your levels. Greyed ones aren't open to you now; open one to read why.	模板叠加在你原本的身份上：带来新能力，也带来让升级变慢的等级调整。灰色的现在不能取得，点开可以看原因。
+Inherited: only at 1st level	天生模板：只能在 1 级取得
+Acquired: any time	后天模板：随时可以取得
+Other templates	其他模板
+Not open to you now	现在不能取得
+LA +{0}	等调 +{0}
+Take this template? It can't be laid down again.	要取得这个模板吗？取得后不能再去掉。
+This template isn't open to you now: what it asks for is below.	现在不能取得这个模板，条件见下面。
++{0}	+{0}
+Take the template	取得模板
+Half-dragon	半龙
+Choose the dragon whose blood you carry: it sets your breath, your immunity and your colour.	选择你身上流着哪种龙的血：决定你的吐息、免疫和颜色。
+Your bloodline, for good: take it?	选定后永久不变：确定吗？
+Take the bloodline	确定血脉
+Cohorts	随从
+With the Leadership feat a cohort follows you: one recruited from the characters others have saved, or one you make here.	有领导力专长时会有一名随从跟着你：可以从别人登记的角色里招募，也可以在这里新做一个。
+No cohort can join you now: you have as many as your Leadership allows, or one joined today.	现在不能再招随从：你的随从数已到领导力的上限，或者今天已经招过一名。
+From the characters registered as cohorts: their own build, gear and look.	从登记为随从的角色中挑：保留他们原本的配点、装备和外貌。
+Make one here: race, gender, class and alignment; the rest is chosen for them.	在这里新做一个：选种族、性别、职业和阵营，其余的自动安排。
+Remove a saved cohort from the list for good.	把一名已登记的随从从名单上永久删除。
+Delete a saved cohort	删除已登记的随从
+Recruit a saved cohort	招募已登记的随从
+Choose the saved cohort to remove from the list.	选择要从名单上删除的随从。
+Characters registered as cohorts that may follow you: open one to see who they are.	可以跟随你的已登记角色：点开查看详情。
+No saved cohort fits you: they must be of a lower level than you and of a suited alignment.	没有适合你的已登记随从：随从的等级要比你低，阵营也要合适。
+Delete this cohort?	删除这名随从？
+Your new cohort	你的新随从
+Recruit this cohort?	招募这名随从？
+It is gone from the saved list for good; a cohort already following someone stays.	会从名单上永久删除；已经跟着别人的不受影响。
+They join you at once, a few levels below you, and grow as you do.	立即加入，等级比你低几级，会随你一起成长。
+They join you at once and follow you until dismissed.	立即加入，一直跟着你，直到你解散。
+Make the cohort	做出随从
+Recruit	招募
+This cohort can't follow you: too high a level, or an alignment your class won't take.	这名随从不能跟你：等级太高，或阵营不合。
+Choose your cohort's race.	选择随从的种族。
+Choose your cohort's gender.	选择随从的性别。
+Choose your cohort's class. Only the base classes: the cohort's own mind can't play the others.	选择随从的职业。只能选基础职业：随从的 AI 操作不了其他职业。
+Search races…	搜索种族…
+Choose your cohort's alignment. Those the class doesn't allow are left empty.	选择随从的阵营。职业不允许的格子是空的。
+Register as a cohort	登记为随从
+Save this character so that other players with the Leadership feat can recruit them as a cohort: their build, gear and look as they are now.	保存这个角色，让其他有领导力专长的玩家可以把他招为随从：按现在的配点、装备和外貌保存。
+Register	登记
+A Hathran's cohort	哈斯兰的随从
+A Hathran of Rashemen is guarded by a cohort of her people: choose which.	拉什曼的哈斯兰有一名同族随从护卫：选择是哪一种。
+A berserker of Rashemen, to fight at your side.	拉什曼狂战士，在你身边作战。
+A Rashemi wizard, to cast beside you.	拉什曼法师，在你身边施法。
+Epic spells	传奇法术
+Spells past the ninth level, researched from seeds. Up to seven known epic spells sit on your radial menu at a time, ready to cast.	超越九环的法术，由法术种子研究而来。径向菜单上同时最多放七个已掌握的传奇法术，随时可以施放。
+Take a spell off the radial	从径向菜单取下法术
+Ready a spell on the radial	把法术放上径向菜单
+Contingencies	预设法术
+Research an epic spell	研究传奇法术
+Spells you know	已掌握的传奇法术
+Seeds you know	已掌握的法术种子
+Free a place on the radial menu; the spell stays known.	空出径向菜单的位置；法术仍然记得。
+Put a known epic spell on the radial menu, up to seven.	把已掌握的传奇法术放上径向菜单，最多七个。
+Contingent spells waiting on you, such as a contingent resurrection: end them to free their epic spell slots.	正在等待触发的预设法术，例如预设复活：解除后归还占用的传奇法术位。
+Open the research table: spend gold, experience and days to learn a spell whose seeds you know.	打开研究台：花费金币、经验和天数，学会一个你已掌握其种子的法术。
+Every epic spell you have learned, listed in the chat log.	在聊天栏列出你学会的所有传奇法术。
+Every epic seed you have learned, listed in the chat log.	在聊天栏列出你学会的所有法术种子。
+Known epic spells not yet on your radial menu. It holds seven at a time.	已掌握、还没放上径向菜单的传奇法术。径向菜单同时最多放七个。
+Epic spells on your radial menu now. Taken off, a spell stays known and can be readied again.	现在放在径向菜单上的传奇法术。取下后仍然记得，随时可以再放上去。
+Every epic spell you know is already on the radial, or you know none yet: research one first.	你掌握的传奇法术都已经在径向菜单上，或者还没学会任何一个：先去研究。
+No epic spell is on your radial menu.	径向菜单上没有传奇法术。
+Ending a contingency early gives back the epic spell slot it holds.	提前解除预设法术，会归还它占用的传奇法术位。
+No contingency is waiting on you.	你身上没有等待触发的预设法术。
+End every contingent resurrection	解除所有预设复活
+The resurrections waiting for your death end now; their slots come back.	等待你死亡时触发的复活立即结束，法术位归还。
+Spellcraft DC {0}	法术辨识 DC {0}
+Weapons of Legacy	传古武器
+Weapons with a history: you pay to bind one, then perform its rituals as you rise, and it wakes a little more each time. You can hold only one legacy.	有来历的武器：先付钱与它结缘，之后随等级成长举行它的仪式，每次都会唤醒更多力量。你只能拥有一件传古武器。
+Take up a legacy	结缘传古武器
+Study the legacies	研究传古武器
+Buy a legacy weapon, or, if you hold one, perform its next ritual.	购买一件传古武器；已经拥有的话，就举行它的下一个仪式。
+Read the story and powers of every legacy weapon, without buying.	不用购买，阅读每件传古武器的来历和能力。
+Every legacy weapon in this game: open one to read its story.	这个游戏里的所有传古武器：点开一件阅读它的来历。
+The legacies you meet the call of and can pay for. You can hold only one.	你符合召唤条件、又付得起的传古武器。你只能拥有一件。
+No legacy weapon is in this game.	这个游戏里没有传古武器。
+None to take up now: you already hold a legacy, or none you meet the call of is within your gold.	现在没有可以结缘的：你已经拥有一件传古武器，或者符合条件的你都付不起。
+Bind it to you now? It is the only legacy you can hold.	现在与它结缘吗？你只能拥有这一件传古武器。
+A legacy weapon's story and powers.	这件传古武器的来历与能力。
+Take it up	结缘
+Legacy rituals	传古仪式
+Each ritual wakes more of your weapon: the least, the lesser, then the greater. Pay for the next one here.	每个仪式都会唤醒武器更多的力量：初级、次级，然后是高级。在这里支付下一个仪式的费用。
+No ritual to pay for now: all are done, or you lack the gold for the next.	现在没有要支付的仪式：已经全部完成，或者金币不够下一个。
+Least legacy ritual	初级传古仪式
+Lesser legacy ritual	次级传古仪式
+Greater legacy ritual	高级传古仪式
+Code switches (old version)	代码开关（旧版）
+Every switch of the old version's rules code, by its variable name. For most, 0 is off and any other value on. The host's choice holds for everyone in the game.	旧版规则代码的所有开关，按变量名列出。多数开关 0 为关闭，其他值为开启。主机的设置对游戏里所有人生效。
+Load personal_switch.2da	读取 personal_switch.2da
+Set every switch the way the personal_switch.2da table in your override folder says.	按 override 文件夹里 personal_switch.2da 表格的内容设置所有开关。
+Search switches…	搜索开关…
+{0} switches.	共 {0} 个开关。
+Step the value up or down. For most switches, 0 is off and any other value on.	调高或调低数值。多数开关 0 为关闭，其他值为开启。
+Value now	当前值
+{0} (off)	{0}（关闭）
+{0} (on)	{0}（开启）
+Material components missing	缺少法术材料
+The spell	法术
+The spell wasn't cast: it needs the components its book names, carried in your pack.	法术没有施放：需要原书写明的材料，并带在背包里。
+The spell wasn't cast: it needs a spell component pouch, or a holy symbol for a divine focus.	法术没有施放：需要法术材料包；神圣法器则需要圣徽。
+Components: {0}	成分：{0}
+Holy symbol	圣徽
+Still short {0} gold of components.	材料还差价值 {0} 金币。
+Open the Curio Bazaar	打开奇珍集市
+You have {0} gold.	你有 {0} 金币。
+Material component	材料成分
+Focus component	法器
+Divine focus	神圣法器
+Experience cost	经验消耗
+Verbal component	言语成分
+Somatic component	姿势成分
+Remind me again	重新开启缺材料提醒
+Show the missing-components card again when a spell is held back for want of its components.	法术因缺材料施放失败时，再次显示提醒小窗。
+vs {0}	对{0}
+Some targets	部分目标
+First page	第一页
+Previous page	上一页
+Next page	下一页
+Last page	最后一页
+Go to page	跳到第几页
+NWSync module library	NWSync 模组库
+Reading {0}…	正在读取 {0}…
+{0} could not be read: {1}	读不到 {0}：{1}
+Single modules	单独模组
+Downloaded earlier	以前下载的
+Add an NWSync repository address	添加 NWSync 仓库地址
+Author: {0}	作者：{0}
+{0} to download (at most)	最多需下载 {0}
+Stop downloading	停止下载
+Download	下载
+Not downloaded yet. Download fetches it from the NWSync repository; files already on this computer are not fetched again.	尚未下载。点“下载”从 NWSync 仓库取得；电脑上已有的文件不会重复下载。
+This NWSync content has no module in it: it can't be played on its own.	这份 NWSync 内容里没有模组，不能单独游玩。
+Download stopped. Download again to go on from where it stopped.	下载已停止。再点“下载”会从停下的地方继续。
+Download failed: {0}	下载失败：{0}
+Making the module file…	正在生成模组文件…
+Reading the manifest…	正在读取文件清单…
+Downloading: {0} of {1} files, {2} / {3}	下载中：{0} / {1} 个文件，{2} / {3}
+NWSync · not downloaded	NWSync · 未下载
+NWSync · downloaded	NWSync · 已下载
+NWSync · Chinese version on this computer	NWSync · 本地中文版
+Light, strong metal; the price is gold	轻而坚的金属；价钱用金币付
+The new systems that replace PRC8's (psionics, incarnum and the like) are off by default: PRC8's own are played.	新系统（替换 PRC8 的灵能、魂能等）默认关闭，一律使用 PRC8 原本的。
+Has variants	有变体
+{0} class variants or alternate class features can be taken at the first level (PnP rules)	本职业有 {0} 个变体或替代职业能力，建角时可选（PnP 规则）
+Clothing (armour)	衣物
+Light (armour)	轻型
+Medium (armour)	中型
+Heavy (armour)	重型
+Double-click to take off	双击脱下
+Right-click for options	右键打开选项
+Double-click to open	双击打开
+Double-click to use	双击使用
+Double-click to equip	双击装备
+Double-click to examine	双击查看
+Drag to move, equip or drop	拖动可移动、装备或丢弃
 Soultouched Weapon	魂触武器
+The abilities add up to more than +10.	这些能力加起来超过 +10。
+The blank item can't be made into this.	这个空白物品做不成这个。
+Build Home	建造家园
+Add Room	添建房间
+Build another room onto your home	给你的家添建一个房间
+Your home cannot take another room	你的家无法再添建房间
+Rooms	房间
+Main Room	主房间
+Room	房间
+Walk to this room	走到这个房间
+You are here	你在这里
+You build a new room onto your home.	你给家添建了一个新房间。
+Your home cannot take another room.	你的家无法再添建房间。
+There is no such room in your home.	你的家里没有这个房间。
+
+# ---- 职业／专长条件原因（ClassReasonText：服务端英文原句的样板）----
+ClassReason: That class does not exist.	该职业不存在。
+ClassReason: Not in the version of its system this game plays.	本局所选的系统版本没有这个职业。
+ClassReason: the character's levels are in the new version of {0}; this game plays PRC8's.	角色的等级是用新版「{0}」升的，本局用 PRC8 版，不能再升这套系统的职业。
+ClassReason: the character's levels are in PRC8's version of {0}; this game plays the new one.	角色的等级是用 PRC8 版「{0}」升的，本局用新版，不能再升这套系统的职业。
+ClassReason: {0} is not available to players.	玩家不能选择{0}。
+ClassReason: The maximum level has been reached.	已达到最高等级。
+ClassReason: {0} is a prestige class and cannot be taken at first level.	{0}是进阶职业，1 级时不能选择。
+ClassReason: A character can have at most {0} classes.	一个角色最多只能兼 {0} 个职业。
+ClassReason: {0} has a maximum of {1} levels.	{0}最多 {1} 级。
+ClassReason: {0} levels past {1} need an epic character (level {2} or higher).	{0}超过 {1} 级的部分要史诗角色（{2} 级以上）。
+ClassReason: You have broken your oath and need an atonement before taking {0} levels.	你破了誓言，要先赎罪才能再升{0}。
+ClassReason: Requires a power point reserve of at least 1.	需要至少 1 点灵能点
+ClassReason: Requires having once lost a level or ability points to an undead's draining.	需要曾被不死生物吸走等级或属性值
+ClassReason: Requires having beaten a worthy opponent in single combat with nothing but daggers, kukris or punching daggers.	需要曾只用匕首、反曲刀或拳刃单挑击败可敬的对手
+ClassReason: Requires having slain an illithid, alone or in a party of no more than six.	需要曾独自或在不超过六人的队伍中杀死一只夺心魔
+ClassReason: Requires having explored underground alone and earned half a level's experience within a week, or having gone a year without sunlight.	需要曾独自在地底探索、一周内赚到半级经验，或一年不见阳光
+ClassReason: Requires the alignment: {0}.	需要阵营：{0}
+ClassReason: Requires damage reduction {0}/{1}.	需要伤害减免 {0}/{1}
+ClassReason: Requires {0} {1}.	需要{0} {1}
+ClassReason: That class is for another race.	这是别的种族的职业。
+ClassReason: The levels of your race's class must be finished first.	要先升完你种族的职业等级。
+ClassReason: A race's class is begun at first level.	种族职业只能从 1 级开始。
+ClassReason: Your race begins in its own class.	你的种族要从自己的种族职业开始。
+ClassReason: {0} levels past {1} are epic: they need character level 21.	{0}超过 {1} 级属于传奇等级，角色要到 21 级才能继续。
+ClassReason: Your alignment does not allow {0} levels.	你的阵营不能选择{0}。
+ClassReason: Requires the feat {0}.	需要专长：{0}
+ClassReason: Requires {0} ranks in {1} of these skills: {2}.	需要以下技能中的 {1} 种达到 {0} 级：{2}
+ClassReason: Requires {0} of these feats: {1}.	需要以下专长中的 {0} 个：{1}
+ClassReason: Requires {0} different spells of the school {1}, one of them of level {2} or higher.	需要能施放 {0} 种不同的{1}法术，其中至少一种为 {2} 级或更高
+ClassReason: Requires {0} ranks in {1}.	需要技能{1} {0} 级
+ClassReason: Requires a base attack bonus of +{0}.	需要基本攻击加值 +{0}
+ClassReason: This class is not allowed here ({0}).	需满足脚本条件，见职业说明（{0}）
+ClassReason: Requires the ability to cast level {0} arcane spells.	需要能施放 {0} 级奥术
+ClassReason: Requires the ability to cast level {0} spells.	需要能施放 {0} 级法术
+ClassReason: Requires the ability to cast level {0} divine spells.	需要能施放 {0} 级神术
+ClassReason: Requires the ability to cast {0}.	需要能施放：{0}
+ClassReason: Requires the ability to manifest level {0} powers.	需要能展现 {0} 级异能
+ClassReason: Requires sneak attack +{0}d6.	需要偷袭 +{0}d6
+ClassReason: Has more conditions of its own: see the class's description.	另有脚本条件，见职业说明
+ClassReason: Cannot be taken by a {0}.	{0}不能选择
+ClassReason: Requires a base {0} save of {1}.	需要基础{0}豁免 {1}
+ClassReason: Requires one of the feats: {0}.	需要以下任一专长：{0}
+ClassReason: Requires the race: {0}.	需要种族：{0}
+ClassReason: Requires a level in: {0}.	需要以下任一职业等级：{0}
+ClassReason: Requires the language {0}.	需要语言：{0}
+ClassReason: Requires {0} of these languages: {1}.	需要会以下语言中的 {0} 种：{1}
+ClassReason: Cannot have given up that school of magic.	不能放弃该学派
+ClassReason: Requires {0} spells of the descriptor {1}, one of them of level {2} or higher.	需要会 {0} 个{1}描述符的法术，其中一个至少 {2} 级
+ClassReason: Requires {0} spells of the descriptor {1}.	需要会 {0} 个{1}描述符的法术
+ClassReason: Cannot be taken by the race {0}.	种族{0}不能选择
+ClassReason: This class is not allowed in this module ({0}).	本模组不开放此职业（{0}）
+ClassReason: Requires the domain {0}.	需要领域：{0}
+ClassReason: Requires the gender: {0}.	需要性别：{0}
+ClassReason: Requires the patron deity: {0}.	需要守护神：{0}
+ClassReason: Requires one of: {0}.	需要以下任一项：{0}
+ClassReason: Requires {0} of: {1}.	需要以下其中 {0} 项：{1}
+ClassReason: Expanded Knowledge gives {0} of these powers: only they may come from another list, and they must be below your highest power level.	其中 {0} 个名额来自扩展知识：只有它们能选别的清单的异能，而且位阶要低于你能展现的最高位阶
+ClassReason: requires base attack bonus +{0}.	需要基本攻击加值 +{0}
+ClassReason: requires {0} {1}.	需要{0} {1}
+ClassReason: requires the ability to cast level {0} spells.	需要能施放 {0} 级法术
+ClassReason: requires one of {0}.	需要以下任一专长：{0}
+ClassReason: requires {0} ranks in {1}.	需要技能{1} {0} 级
+ClassReason: requires access to {0}.	需要能学习技能：{0}
+ClassReason: requires character level {0}.	需要角色等级 {0}
+ClassReason: requires {0} level {1}.	需要{0} {1} 级
+ClassReason: only available up to level {0}.	只有 {0} 级以下才能选
+ClassReason: requires a base Fortitude save of {0}.	需要基础强韧豁免 {0}
+ClassReason: requires an epic level.	需要史诗等级
+ClassReason: only under the PnP rules.	只有 PnP 规则能选
+ClassReason: only under the classic rules.	只有经典规则能选
+ClassReason: requires {0}.	需要专长：{0}
 Only an evil creature can use this rod.	只有邪恶的生物才能使用这支权杖
 The rod's snake has been loosed this week.	权杖的毒蛇这周已经放出过了
 The rod's head becomes a viper.	权杖的杖头变成了一条毒蛇
@@ -6793,6 +7260,574 @@ The rod throbs in your hand, pointing at your enemies.	权杖在你手中跳动�
 Graft Workshop	移植工坊
 Choose a grafter	选择移植师
 {0} is working on your commission	{0} 正在为你制作移植体
+Domain	领域
+The gold-marked slot holds this level's domain spell.	金色标记的法术位里放着本环的领域法术。
+The last slot of this level (gold) is kept for a domain spell; no other spell can take it.	本环最后一个法术位（金色）留给领域法术，其他法术不能放进去。
+That slot is kept for a domain spell.	这个法术位留给领域法术。
+Click to prepare it in the gold domain slot.	点击准备到金色的领域法术位。
+The free slot is a gold domain slot: only a domain spell can go there.	空着的是金色领域法术位：只能放领域法术。
+
+# ---- 外观工坊（CCOH 原生化第一批，client/UI/LookWindow.cs）----
+Appearance workshop	外观工坊
+Who	对象
+Whose appearance to change	要改谁的外观
+Equipment	装备
+Changes show here first; nothing is changed until you confirm.	改动先在这里预览，按「确定」才生效。
+Undo changes	还原
+This creature is one whole model: only its scale can change.	这个生物是整体模型，只能改缩放。
+Body parts	身体部件
+Armour covers most of these in play.	穿上护甲后大多会被盖住。
+Scale	缩放
+Nothing worn shows on the body.	身上没有看得见的装备。
+Shape	样式
+Part 0 leaves the body's own part showing.	部件 0 表示露出身体原本的部位。
+Top	上段
+Middle	中段
+Bottom	下段
+Model	模型
+Helmet	头盔
+Cloth 1	布料 1
+Cloth 2	布料 2
+Leather 1	皮革 1
+Leather 2	皮革 2
+Metal 1	金属 1
+Metal 2	金属 2
+Neck (body)	颈部
+{0} of {1}	{0}/{1}
+
+# ---- 外观工坊第二批（CCOH 杂项：特效、刀鞘箭袋、神祇、自动鉴定、时钟；client/UI/LookWindow.Misc.cs、Hud.cs）----
+Effects	特效
+Scabbards	刀鞘
+Scabbards and quivers	刀鞘与箭袋
+Set	设定
+Identify items when picked up	捡起物品时自动鉴定
+The server has not answered: these settings need a newer server.	服务端没有回应：这些设定需要较新的服务端。
+Lasting effects stay on the body until removed here. Click one to add it, click again to remove it.	持续特效会一直留在身上，直到在这里拿掉。点一下加上，再点一下拿掉。
+Glowing eyes	发光眼
+Lights	光源
+Auras and glows	光环与光晕
+Supernatural	超自然
+Supernatural effects cannot be dispelled.	超自然特效不会被驱散。
+Remove all	全部拿掉
+On now	身上现有
+Showing 200 of {0}; search to narrow it.	只显示 {0} 个中的 200 个，请用搜索缩小范围。
+All weapons (default)	所有武器（默认）
+When this weapon is drawn or put away, the wing slot takes the model below (a scabbard, a quiver). Ranged weapons have a second pair for when there is no ammunition. −1 keeps what is there.	拿出或收起这种武器时，翅膀栏换成下面的模型（刀鞘、箭袋）。远程武器另有一组，用在没有箭矢时。「不改」表示保留原样。
+Keep	不改
+Models	模型
+Drawn	拿出时
+Put away	收起时
+Drawn, no ammunition	拿出时（没箭）
+Put away, no ammunition	收起时（没箭）
+Clear this weapon	清除这种武器
+Save for this weapon	为这种武器保存
+Set now	已设定
+{0}: drawn {1}, put away {2}	{0}：拿出 {1}，收起 {2}
+; no ammunition {0} / {1}	；没箭 {0} / {1}
+Game time {0}\nYour time {1}	游戏时间 {0}\n本机时间 {1}
+vfx:EYES	眼
+vfx:LIGHT	光
+vfx:AURA	光环
+vfx:GLOW	光晕
+vfx:PULSE	脉动
+vfx:BRIGHT	明亮
+vfx:MALE	男
+vfx:FEMALE	女
+vfx:BLUE	蓝
+vfx:RED	红
+vfx:GREEN	绿
+vfx:YELLOW	黄
+vfx:YEL	黄
+vfx:WHITE	白
+vfx:WHT	白
+vfx:ORANGE	橙
+vfx:ORG	橙
+vfx:PURPLE	紫
+vfx:PUR	紫
+vfx:CYAN	青
+vfx:CYN	青
+vfx:MAGENTA	洋红
+vfx:BLACK	黑
+vfx:GREY	灰
+vfx:BROWN	棕
+vfx:PINK	粉
+vfx:INDIGO	靛
+vfx:VIOLET	紫罗兰
+vfx:GOLD	金
+vfx:JADE	翠
+vfx:LIME	青柠
+vfx:ROSE	玫瑰
+vfx:TURQUOISE	绿松石
+vfx:LAVENDER	薰衣草
+vfx:PALEBLUE	淡蓝
+vfx:PALEGREEN	淡绿
+vfx:IRIDESCENT	虹彩
+vfx:PRISMATIC	七彩
+vfx:RAINBOW	彩虹
+vfx:HUMAN	人类
+vfx:ELF	精灵
+vfx:DWARF	矮人
+vfx:GNOME	侏儒
+vfx:HALFLING	半身人
+vfx:HALFORC	半兽人
+vfx:TROGLODYTE	穴居人
+vfx:IOUN	艾恩石
+vfx:IOUNSTONE	艾恩石
+vfx:STONE	石
+vfx:STONESKIN	石肤
+vfx:BARKSKIN	树肤
+vfx:ICESKIN	冰肤
+vfx:ARROW	箭
+vfx:ARROWS	箭
+vfx:FLAME	火焰
+vfx:FLAMING	燃烧
+vfx:FIRE	火
+vfx:BURNING	燃烧
+vfx:COLD	寒冷
+vfx:ICE	冰
+vfx:ELECT	电
+vfx:LIGHTNING	闪电
+vfx:ACID	酸
+vfx:SONIC	音波
+vfx:PROT	防护
+vfx:PROTECTION	防护
+vfx:SHIELD	护盾
+vfx:GLOBE	法球
+vfx:SPELLTURNING	法术反转
+vfx:RESISTANCE	抗力
+vfx:MAGIC	魔法
+vfx:MAGICAL	魔法
+vfx:EVIL	邪恶
+vfx:GOOD	善良
+vfx:LAW	守序
+vfx:CHAOS	混乱
+vfx:NEUTRAL	中立
+vfx:HOLY	神圣
+vfx:UNHOLY	邪秽
+vfx:MIND	心灵
+vfx:FEAR	恐惧
+vfx:DARK	黑暗
+vfx:DARKNESS	黑暗
+vfx:SHADOW	阴影
+vfx:SHADOWS	阴影
+vfx:GHOST	幽魂
+vfx:GHOSTLY	幽灵般
+vfx:ETHEREAL	虚体
+vfx:INVISIBILITY	隐形
+vfx:BLUR	模糊
+vfx:FLOATING	漂浮
+vfx:DISK	圆盘
+vfx:STROBE	闪烁
+vfx:SLOW	慢
+vfx:FAST	快
+vfx:DISCO	迪斯科
+vfx:SYMB	符号
+vfx:GLYPH	符文
+vfx:ENERGY	能量
+vfx:NEGATIVE	负能量
+vfx:POSITIVE	正能量
+vfx:DEATH	死亡
+vfx:UNDEAD	不死
+vfx:PSI	灵能
+vfx:PSYCHIC	灵能
+vfx:WEB	蛛网
+vfx:SMOKE	烟
+vfx:MIST	雾
+vfx:CLOUD	云
+vfx:WATER	水
+vfx:BUBBLES	泡泡
+vfx:BLOOD	血
+vfx:SKIN	皮肤
+vfx:HEAD	头
+vfx:CHEST	胸
+vfx:HAND	手
+vfx:FOOT	脚
+vfx:CROWN	冠
+vfx:SPHERE	球
+vfx:PATTERN	图案
+vfx:PARALYZED	麻痹
+vfx:PETRIFY	石化
+vfx:SLEEP	睡眠
+vfx:STUN	震慑
+vfx:SILENCE	沉默
+vfx:ENTANGLE	纠缠
+vfx:FREEDOM	自由
+vfx:SANCTUARY	庇护
+vfx:PIXIEDUST	仙尘
+vfx:DRAGON	龙
+vfx:DRACONIC	龙
+vfx:EPIC	史诗
+vfx:GREATER	高等
+vfx:MINOR	次级
+vfx:MAJOR	主要
+vfx:SMALL	小
+vfx:WEAK	弱
+vfx:SCENE	场景
+vfx:CUTSCENE	过场
+vfx:TILT	倾斜
+vfx:FLAG	旗
+vfx:OF	的
+wing:(None)	无
+wing:Demon	恶魔翼
+wing:Angel	天使翼
+wing:Bat	蝙蝠翼
+wing:Dragon	龙翼
+wing:Butterfly	蝶翼
+wing:Bird	鸟翼
+wing:Backpack	背包
+wing:Backpack, Bedroll	背包（铺盖卷）
+wing:Quiver	箭袋
+wing:Quiver, Empty	箭袋（空）
+wing:Scabbard	刀鞘
+wing:Scabbard, empty	刀鞘（空）
+wing:Scabbard A	刀鞘 A
+wing:Scabbard A, empty	刀鞘 A（空）
+wing:Scabbard B	刀鞘 B
+wing:Scabbard B, empty	刀鞘 B（空）
+wing:Greatsword	巨剑
+wing:Dragon Wing, Brass	黄铜龙翼
+wing:Dragon Wing, Brass 2	黄铜龙翼 2
+wing:Dragon Wing, Bronze	青铜龙翼
+wing:Dragon Wing, Bronze 2	青铜龙翼 2
+wing:Dragon Wing, Copper	赤铜龙翼
+wing:Dragon Wing, Copper 2	赤铜龙翼 2
+wing:Dragon Wing, Silver	银龙翼
+wing:Dragon Wing, Silver 2	银龙翼 2
+wing:Dragon Wing, Gold	金龙翼
+wing:Dragon Wing, Gold 2	金龙翼 2
+wing:Dragon Wing, White	白龙翼
+wing:Dragon Wing, White 2	白龙翼 2
+wing:Dragon Wing, Black	黑龙翼
+wing:Dragon Wing, Black 2	黑龙翼 2
+wing:Dragon Wing, Green	绿龙翼
+wing:Dragon Wing, Green 2	绿龙翼 2
+wing:Dragon Wing, Blue	蓝龙翼
+wing:Dragon Wing, Blue 2	蓝龙翼 2
+wing:Dragon Wing, Red	红龙翼
+wing:Dragon Wing, Red 2	红龙翼 2
+vfx:MOVEMENT	移动
+vfx:INVULVERABILITY	无敌
+vfx:BLACKOUT	昏黑
+vfx:AFFECTING	影响
+vfx:VISAGE	面容
+vfx:ANTI	反
+vfx:ANTILIFE	反生命
+vfx:ANTILIGHT	反光
+vfx:DEATHWARD	死亡结界
+vfx:DIMENSIONANCHOR	次元锚
+vfx:DAYLIGHT	日光
+vfx:DARKVISION	黑暗视觉
+vfx:ULTRAVISION	超视觉
+vfx:LOWLIGHTVISION	微光视觉
+vfx:BLINDVISION	盲视
+vfx:TRUTH	真
+vfx:SIGHT	视
+vfx:SEEN	显形
+vfx:PREMONITION	预知
+vfx:STASIS	静滞
+vfx:TIMELESS	永恒
+vfx:TEMPORAL	时间
+vfx:CAGE	牢笼
+vfx:PRISON	囚笼
+vfx:SHELL	外壳
+vfx:BUFFER	缓冲
+vfx:WALL	墙
+vfx:IRON	铁
+vfx:BRASS	黄铜
+vfx:ELEMENTAL	元素
+vfx:ELEMENTS	元素
+vfx:INFERNO	炼狱
+vfx:LAVA	熔岩
+vfx:STORM	风暴
+vfx:FREEZE	冰冻
+vfx:CHILL	寒意
+vfx:POISON	毒
+vfx:DISEASE	疾病
+vfx:PAIN	痛苦
+vfx:BLIND	目盲
+vfx:DOMINATED	支配
+vfx:PARALYZE	麻痹
+vfx:ROOTED	定身
+vfx:DISPELLING	驱散
+vfx:VENGEANCE	复仇
+vfx:GLORY	荣耀
+vfx:FAITH	信仰
+vfx:SONG	歌
+vfx:BARD	吟游
+vfx:UNEARTHLY	异界
+vfx:MYSTICAL	神秘
+vfx:WEIRD	怪异
+vfx:ODD	怪
+vfx:SHADOWSHIELD	影盾
+vfx:BLUESHIELDPROTECT	蓝盾防护
+vfx:ACIDSHIELD	酸盾
+vfx:FORCEFUL	强力
+vfx:INTERPOSING	阻挡
+vfx:GRASPING	抓握
+vfx:CLENCHED	紧握
+vfx:CRUSHING	碾压
+vfx:FIST	拳
+vfx:BIGBYS	比格比
+vfx:EVARD	伊瓦德
+vfx:LEAF	叶
+vfx:GRASS	草
+vfx:FLIES	苍蝇
+vfx:QUILL	羽毛
+vfx:TRANSPARENT	透明
+vfx:SOLID	实体
+vfx:CLOAK	斗篷
+vfx:BODY	身体
+vfx:FACE	脸
+vfx:STERNUM	胸骨
+vfx:BACK	背
+vfx:LEFT	左
+vfx:RIGHT	右
+vfx:ALL	全部
+vfx:SINGLE	单一
+vfx:MASS	群体
+vfx:PERM	永久
+vfx:TO	到
+vfx:IN	内
+vfx:INSAN	疯狂
+vfx:INTELLECT	智力
+vfx:SAVANT	博学
+vfx:SYNESTHETE	联觉
+vfx:FLEETNESS	迅捷
+vfx:ACCELERATION	加速
+vfx:QUICK	迅速
+vfx:ADAPTATION	适应
+vfx:ANHILIATION	湮灭
+vfx:HUNTER	猎手
+vfx:ANIMAL	动物
+vfx:ACHAIERAI	阿凯拉鸟
+vfx:FORMIAN1	蚁人 1
+vfx:FORMIAN2	蚁人 2
+vfx:SMP	小
+vfx:FLOOR	地面
+vfx:UTTERDARK	极暗
+vfx:DEEPERDARKNESS	深层黑暗
+vfx:DESECRATE	亵渎
+vfx:FORBIDDANCE	禁制
+vfx:ENTROPIC	熵
+vfx:IMP	小恶魔
+vfx:MARK	印记
+vfx:PHASE	相位
+vfx:INCANBLUE	秘蓝
+vfx:LAVENDERGREEN	薰衣草绿
+vfx:PINKGREEN	粉绿
+vfx:SCARLETBLUE	猩红蓝
+vfx:GR	绿
+
+# ---- 坐骑（CCOH 原生化第三批，client/UI/MountWindow.cs）----
+Mounts	坐骑
+Look around	重新查看
+List the creatures near you again	重新列出身边的生物
+Creatures near you. A mount has to be at least one size larger than its rider.	身边的生物。坐骑的体型至少要比骑手大一级。
+Mount	上马
+Dismount	下马
+Nothing near you.	身边没有生物。
+(riding)	（骑乘中）
+Not large enough: a {0} rider needs a larger mount.	不够大：{0}体型的骑手需要更大的坐骑。
+You are riding {0}.	你正骑着{0}。
+You are on foot.	你没有骑乘。
+a creature	一只生物
+The server has not answered: riding needs a newer server.	服务端没有回应：骑乘需要较新的服务端。
+You got down.	你下来了。
+Under the classic rules riding goes through the horse menu, as in the original game.	经典规则下骑乘照原版的马匹菜单进行。
+That creature is not large enough to carry you.	这只生物不够大，载不动你。
+Go closer to it first.	先走近一点。
+You cannot ride here.	这里不能骑乘。
+It will not let you ride it.	它不让你骑。
+You can only do this for yourself and your own companions.	只能替自己和自己的同伴这样做。
+That creature is no longer here.	这只生物已经不在了。
+You cannot ride that.	你骑不了它。
+
+# ---- 需求 462 问一句话／选一个生物（client/UI/PromptWindow.cs）----
+Enter some text.	请输入文字。
+Choose a creature	选择一个生物
+Up to {0} Hit Dice	最多 {0} 生命骰
+{0} Hit Dice	{0} 生命骰
+{0} HD	{0} HD
+There is nothing to choose.	没有可选的。
+
+# ---- 需求 197 显现数值与心力回馈分摊燃烧（client/UI/SpellbookPanel.Amount.cs）----
+Amount	数值
+From {0} to {1} (your manifester level sets the most).	{0} 到 {1}（上限看你的显能者等级）。
+{0}–{1}	{0}–{1}
+Burn it from several abilities: the burns must add up to the amount, and the raised ability cannot be burned. All zero burns one ability as before.	可以分摊到几项属性去烧：各项加起来要等于数值，被提升的那项不能烧。全部填 0 就照旧只烧一项。
+Set burns	设定燃烧
+Burned {0} of {1}	已分配 {0} / {1}
+(the raised ability cannot be burned)	（被提升的那项不能烧）
+This is the ability the power raises.	这是异能要提升的那项属性。
+Variant choices	变体选择
+A class variant of yours leaves a choice still to make.	你有职业变体还留着一样东西没选。
+The choices your class variants leave to you.	你的职业变体留给你选的东西。
+Some class variants leave a choice to you. Pick here; a choice that can be changed later says so.	有些职业变体会留一样东西让你自己选，在这里选；之后还能改选的会注明。
+Nothing to choose: none of your class variants leaves a choice.	没有要选的：你的职业变体都没有留选择。
+To choose	待选
+Choose one cleric domain: you gain its granted power.	选一个牧师领域：获得该领域的赋予能力。
+Choose one spell you know below your highest spell level: you can use it {0} times a day as a spell-like ability. You know one spell fewer of that level and have one slot fewer of it and of the level above. Each time you gain a new spell level you may choose again.	从你已知、低于最高环的法术里选一个：它成为每日 {0} 次的类法术能力。该环已知法术少一个，该环与高一环的法术位各少一个。每开出新的法术环可以改选一次。
+Choose one spell you know below your highest spell level: it becomes a spell-like ability. Each time you gain a new spell level you may choose again.	从你已知、低于最高环的法术里选一个：它成为类法术能力。每开出新的法术环可以改选一次。
+Chosen: {0}	已选：{0}
+Nothing chosen yet.	还没有选。
+You can choose again when you gain a new spell level.	开出新的法术环时可以改选。
+Nothing can be chosen yet.	现在还不能选。
+There is nothing to choose from yet.	现在还没有可选的项目。
+This grafter offers no grafts.	这位移植师不提供移植体。
+You do not carry enough gold to pay for it.	你身上的金币不够付。
+You are too far from the grafter.	你离移植师太远了。
+{0} is taking out {1}: {2} of {3} hours.	{0} 正在拆除{1}：已做 {2}／{3} 小时。
+The grafter has stopped: ask them to sit down to the work again.	移植师停下来了：请他坐回去继续做。
+Ask them to sit down to the work	请移植师继续做
+Let the time pass while the grafter works (alone and out of a fight).	在移植师工作时让时间过去（要独处、不在战斗中）。
+The part of the price not yet worked is paid back.	还没做的那部分价钱会退还给你。
+Commission	委托
+Commission {0}?	委托制作{0}？
+{0} gold, paid now	现付 {0} 金币
+Take out ({0} gold)	拆除（{0} 金币）
+{0} takes out {1} for {2} gold.	{0} 以 {2} 金币为你拆除{1}。
+The grafter has taken the commission and begun the work.	移植师接下委托，开始动工。
+The grafter has begun taking the graft out.	移植师开始拆除移植体。
+The grafter sits down to the work.	移植师坐下继续工作。
+You wait while the grafter works.	你在一旁等候移植师工作。
+The work was left too long: {0} gold returned.	工作搁置太久：退还 {0} 金币。
+Wait	等待
+# DM 工具台 藍圖數值摘要
+種族	种族
+職業	职业
+生命	生命
+自然護甲	自然护甲
+挑戰等級	挑战等级
+力	力
+敏	敏
+體	体
+智	智
+感	感
+魅	魅
+豁免加值	豁免加值
+專長數	专长数
+法術能力	法术能力
+攜帶物品	携带物品
+基礎物品	基础物品
+價值	价值
+堆疊	堆叠
+充能	充能
+劇情物品	剧情物品
+詛咒	诅咒
+贓物	赃物
+未鑑定	未鉴定
+屬性	属性
+沒有魔法屬性	没有魔法属性
+硬度	硬度
+豁免	豁免
+有容器	有容器
+可使用	可使用
+上鎖（開鎖 DC {0}）	上锁（开锁 DC {0}）
+有陷阱	有陷阱
+劇情物	剧情物
+靜態	静态
+一般可放置物	一般可放置物
+Working mithral follows the tabletop rules; this game is using the classic ones.	加工秘银按桌面规则进行；这局用的是经典规则。
+Tabletop rules only	仅桌面规则
+A stack can't be remade	叠放的物品不能改做
+Ruined	已毁坏
+Being worked on	正在加工
+Topiary guardian (medium)	植园守卫（中型）
+Topiary guardian (large)	植园守卫（大型）
+Topiary guardian (huge)	植园守卫（超大型）
+Clockwork steed	发条战马
+Clockwork tinker	发条修理匠
+Clockwork roach	时械蟑螂
+Magmacore golem	熔核魔像
+Soulbreaker (a set of three)	碎魂杀手（三个一组）
+Scouring pillar	木贼支柱
+Siege golem	攻城魔像
+Grave dirt golem	墓土魔像
+Cadaver golem	尸体魔像
+Serpentflesh golem	蛇肉魔像
+Dragonbone golem	龙骨魔像
+Drakestone golem	龙石魔像
+Ironwyrm golem	铁龙魔像
+Coral golem	珊瑚魔像
+Crawling claw swarm	蠕行之爪（集群）
+Alchemy beetle	炼金甲虫
+Shadow spy	影子间谍
+Spark guardian	星火护卫
+Gauntlet guardian	钢拳护卫
+Blade guardian	尖刃护卫
+Dedicated wright	专职工匠
+Expeditious messenger	迅捷信使
+Furtive filcher	鬼祟神偷
+Iron defender	钢铁守卫
+Arbalester	劲弩手
+Persistent harrier	执着的猎兔犬
+Treasure chest	百宝箱
+Ice golem	冰魔像
+Tombstone golem	墓碑魔像
+Guardgoyle	守卫石像鬼
+Helmed horror	恐怖铠甲
+Battle horror	恐怖战铠
+Arcane ballista	奥术弩炮
+Force golem	力能魔像
+Clockwork pony	发条矮种马
+Companion	伙伴
+Orders	命令
+something	某个东西
+{0} m	{0} 米
+Prefer ranged attacks	优先远程攻击
+Fights with a bow or a thrown weapon when it can.	能用弓或投掷武器时就用远程作战。
+Keep trying locks	开锁失败再试
+Tries a lock again when the first attempt fails.	第一次开锁失败时会再试。
+Disarm traps it finds	拆除发现的陷阱
+Goes to work on the traps it spots.	看到陷阱就去拆。
+Search as it goes	边走边搜索
+Walks in search mode: slower, but finds traps and hidden doors.	以搜索模式行走：比较慢，但能找出陷阱和暗门。
+Move stealthily	潜行移动
+Walks hidden and silent when it can.	能潜行时就隐身静默地走。
+You have no companions with you.	你身边没有伙伴。
+Asking how it behaves… (this needs a newer server)	正在询问它的行为设定…（需要较新的服务端）
+It is busy with something of its own and will not take orders.	它正忙着自己的事，不会听命令。
+Stop that	叫它停下
+Follow distance	跟随距离
+Heal when hurt below	生命低于多少时治疗
+(as it likes)	（由它自己决定）
+On your selected target: {0}	对你选中的目标：{0}
+Select a target in the world first (a door, a chest, a trap, a creature).	先在场景里选中一个目标（门、箱子、陷阱或生物）。
+Attack it	攻击它
+Open the lock	开锁
+Disarm the trap	拆除陷阱
+Heal it	治疗它
+It moves to attack.	它上前攻击。
+It goes to work on the lock.	它去开锁了。
+It goes to disarm the trap.	它去拆陷阱了。
+It goes to heal them.	它去治疗了。
+It does as you ask.	它照你说的做了。
+It cannot do that yet.	它还不会做这件事。
+It will not or cannot do that now.	它现在不肯或不能这么做。
+Who it is for	为谁移植
+A companion has to be near you (within 10 m) when the work begins.	开工时同伴要在你身边（10 米内）。
+Asking which grafters take commissions…	正在询问哪些移植师接受委托…
+Makes {0} kinds of graft	能做 {0} 种移植体
+{0} of {1} hours	已做 {0}／{1} 小时
+stopped	已停工
+Choose one.	请选择一项。
+north	正北
+northeast	东北
+east	正东
+southeast	东南
+south	正南
+southwest	西南
+west	正西
+northwest	西北
+mineral	矿物
+Metal and minerals sensed	侦测到金属与矿物
+Enemies sensed	侦测到敌人
+No metal or minerals within 30 feet.	30 尺内没有金属或矿物。
+No enemies within 60 feet.	60 尺内没有敌人。
+{0} in all, the nearest {1:0.#} m away	共 {0} 个，最近的在 {1:0.#} 米外
+{0}, {1:0.#} m	{0}，{1:0.#} 米
+{0:0.#} lb	{0:0.#} 磅
+and {0} more	还有 {0} 个
 Rod of Metal and Mineral Detection	金属与矿物侦测权杖
 Rod of Cancellation	取消权杖
 Rod of Rulership	统御权杖
@@ -6813,6 +7848,64 @@ Thunder and lightning	雷电齐发
 That power of the rod is spent for now.	权杖的这项能力现在用不了。
 The rod rumbles: strike within the round.	权杖隆隆作响：这一轮内出手。
 The rod crackles: strike within the round.	权杖噼啪作响：这一轮内出手。
+Sent: the server answers below.	已送出，结果会显示在这里。
+This game does not allow changing appearances.	这个游戏不允许更改外观。
+That item is no longer worn.	那件物品已经不在身上了。
+The change was refused.	更改被拒绝。
+Changed; these did not fit and were left: {0}	已更改；以下不适用，保持原样：{0}
+The server has not said which item that is: open the workshop again.	服务端还没告诉我是哪件物品：请重新打开外观工坊。
+Cheat console	作弊台
+1–40	1～40
+a number, e.g. 6000	一个数字，例如 6000
+a number	一个数字
+Transform	变形
+Log	记录
+(worn)	（穿戴中）
+0 chaotic – 100 lawful	0 混乱 – 100 守序
+0 evil – 100 good	0 邪恶 – 100 善良
+A plot creature cannot be harmed or killed.	剧情生物不会受伤，也不会死。
+Also swap the cursed, plot and stolen flags	连诅咒、剧情、赃物标记一起互换
+Asking for your pack…	正在取得你的背包…
+Back to normal	恢复原状
+Changes how the target looks in the world (size, turn, offset); it is logged like any other change.	改变目标在世界里的样子（大小、转向、位移）；跟其他改动一样会记下来。
+Depth	厚度
+Done. It is in the log and can be undone.	完成。已记录，可以还原。
+Droppable	可掉落
+Experience and gold	经验与金币
+Flags	标记
+Give	给予
+Good and evil	善恶
+Items: only your own pack is listed (choose yourself as the target).	物品：只列出你自己的背包（目标请选自己）。
+Law and chaos	守序与混乱
+No feat by that name.	没有这个名字的专长。
+No stores in this module (or the server has not answered).	这个模组没有商店（或服务端还没回答）。
+Not enough gold to pay the difference.	金币不够支付差价。
+Nothing changed yet.	还没有任何改动。
+Only a single-player host or a DM can use the cheat console.	只有单人游戏的主机或 DM 能用作弊台。
+Pickpocketable	可被扒窃
+Raise (m)	抬高（米）
+Set ranks	设定级数
+Sets the experience to that level's threshold; you still choose the levels yourself.	把经验设成该等级的门槛；升级仍由你自己选。
+Single-player host or DM only. Every change is logged and can be undone.	只限单人主机或 DM。每个改动都会记录，可以还原。
+Swap properties	互换属性
+Swap the magic of two items of the same kind (both in the pack or worn). You pay what the pair is worth more afterwards.	互换两件同类物品的魔法（在背包或穿戴中都行）。换完后两件变贵的差价由你支付。
+Swap with the item chosen above	与上面选的物品互换
+Take away	移除
+Takes damage but never drops below 1 hit point.	会受伤，但生命值不会低于 1。
+That is no longer here.	目标已经不在了。
+That value is not allowed.	不允许这个数值。
+The server does not know that change.	服务端不认得这项改动。
+The two items are not of the same kind.	两件物品不是同一类。
+There is nothing to undo.	没有可以还原的改动。
+Tilt forward	前后倾斜
+Tilt sideways	左右倾斜
+Turn (degrees)	转向（度）
+Undo the last change	还原上一个改动
+Unidentify	取消鉴定
+Width	宽度
+Nothing was changed.	没有改动任何数值。
+Offset east	向东位移
+Offset north	向北位移
 Rod of Absorption	吸收权杖
 Rod of Alertness	警觉权杖
 Rod of Flailing	连枷权杖
@@ -6849,6 +7942,51 @@ The rod stays where you let it go.	权杖停在你松手的地方，纹丝不动
 The rod doesn't move ({0} against {1}).	权杖纹丝不动（{0}，需要 {1}）。
 The rod finds no paradise to open.	权杖找不到可以打开的乐园。
 The rod opens a paradise for {0}: {1} days.	权杖为 {0} 人打开了一处乐园：{1} 天。
+Add Yard	添建庭院
+Lay out a yard beside your home ({0} gold)	在家旁边辟一座庭院（{0} 金币）
+Build another room onto your home ({0} gold)	给你的家添建一个房间（{0} 金币）
+Yard	庭院
+Furniture Shop	家具商店
+Open Boxes to Guests	对访客开放箱子
+Close Boxes to Guests	不对访客开放箱子
+Only you may open the boxes	只有你能打开箱子
+Guests may open the boxes in your home	访客可以打开你家里的箱子
+Go Through	走过去
+To the next room	去另一间房
+Stay Here	留在这里
+Your companion waits in this room	你的同伴在这间房里等着
+Bring Along	一起走
+A companion that stayed comes with you again	留下的同伴重新跟着你
+You do not have enough gold for that.	你的金币不够。
+Rooms are built from your main room.	添建要在主房间里进行。
+You lay out a yard beside your home.	你在家旁边辟出了一座庭院。
+No yard can be laid out here.	这里辟不出庭院。
+The furniture is in your pack.	家具已放进你的背包。
+This belongs to the owner of the house.	这是这座房子主人的东西。
+You cannot go home with enemies nearby.	附近有敌人，不能回家。
+Your companion stays here.	你的同伴留在这里。
+Your companion comes with you.	你的同伴跟着你走。
+拖曳轉動，滾輪拉近臉部	拖曳转动，滚轮拉近脸部
+這個生物藍圖沒有外觀	这个生物蓝图没有外观
+…另 {0} 項	…另 {0} 项
+Search name or resref (English works too)	搜索名称或 resref（也可用英文）
+陣營傾向	阵营倾向
+護甲等級（約）	护甲等级（约）
+基本攻擊	基本攻击
+近戰攻擊	近战攻击
+遠程攻擊	远程攻击
+武器	武器
+徒手	徒手
+法術	法术
+守序善良	守序善良
+守序中立	守序中立
+守序邪惡	守序邪恶
+中立善良	中立善良
+絕對中立	绝对中立
+中立邪惡	中立邪恶
+混亂善良	混乱善良
+混亂中立	混乱中立
+混亂邪惡	混乱邪恶
 Rod of Flame Extinguishing	火焰扑灭权杖
 Rod of Wonder	惊异权杖
 There is no fire here the rod can put out.	这里没有权杖能扑灭的火。
@@ -6869,6 +8007,31 @@ A small thing nearby turns to mist.	附近一件小东西变成了雾气。
 Leaves sprout on the target.	目标身上长出了叶子。
 A strange colour washes over you.	一种奇异的颜色从你身上掠过。
 Your alignment doesn't suit making this rod.	你的阵营不适合打造这支权杖。
+Click a feat to read its full description.	点一下专长，可以看它的完整说明。
+Adjust	调整
+Slide East	向东挪
+Slide West	向西挪
+Slide North	向北挪
+Slide South	向南挪
+A quarter metre along the room	沿房间挪四分之一米
+Raise	抬高
+A little higher off the floor	离地面高一点
+A little lower	低一点
+Size: Small	尺寸：小
+Size: Large	尺寸：大
+Size: Huge	尺寸：特大
+Three quarters of its size	缩成四分之三
+One and a quarter times its size	放大到一又四分之一倍
+Twice its size	放大到两倍
+Reset Size and Tilt	尺寸与倾斜复原
+Back to its own size, level on the floor	回到原尺寸，平放在地上
 You have studied your weapon long enough to feel attuned to it.	你研究这把武器的时间够长了，已与它配合默契。
 Without the Extra Rings feat you can wear only two rings: the ring was taken off.	没有「额外戒指」专长只能戴两枚戒指：这枚戒指已被摘下。
 Without the Extra Rings feat you can wear only two rings, and your pack is full: the ring fell at your feet.	没有「额外戒指」专长只能戴两枚戒指，而且背包已满：这枚戒指掉在了你脚边。
+Armor and shields	护甲与盾牌
+Resistances	抗性
+Shapechange	变形
+Favored enemy	宿敌
+Tools	工具
+Spell-like abilities	类法术能力
+Epic feats	传奇专长

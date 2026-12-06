@@ -136,11 +136,11 @@ public partial class CharGenWindow : UiTheme.Window
         {
             case "chargen-data":
                 _model = ChargenModel.Parse(m.Json);
-                _n.Level.PnpFamiliars = (_model.PnpFamiliarsDefault || Settings.Current.Gameplay.PnpFamiliars) && _model.PnpFamiliars.Count > 0;
+                _n.Level.PnpFamiliars = _model.PnpFamiliarsDefault && _model.PnpFamiliars.Count > 0;   // the host's rule (PnpRule.Familiars)
                 _steps = new LevelSteps
                 {
                     Model = _model, Content = Session.Content, Choice = () => _n.Level, Plan = () => _plan,
-                    Changed = () => { Validate(); Render(); }, Describe = Describe, Recommend = part => Recommend(part),
+                    Changed = () => { Validate(); Render(); }, Describe = Describe, DescribeText = (title, text) => SetDescription(title, text), Recommend = part => Recommend(part),
                     Request = (kind, data) => Session.Request(kind, data),
                     ExplainLanguages = () => SetDescription(LanguageRuleSwitch.Title, UiLanguage.T(LanguageRuleSwitch.Explanation)),
                 };
@@ -792,9 +792,13 @@ public partial class CharGenWindow : UiTheme.Window
         return b;
     }
 
-    /// <summary>How many Workshop and custom portraits are shown before "Show more", and the name filter.</summary>
-    int _customShown = CustomPage;
+    /// <summary>
+    /// The page of Workshop and custom portraits shown (the user, 12-05: "因為太多每次都要點\"更多\" 改成頁數"), -1 until
+    /// first drawn (then the page holding the chosen portrait), and the name filter.
+    /// </summary>
+    int _customPage = -1;
     string _customFilter = "";
+    bool _customJump;
     const int CustomPage = 120;
 
     /// <summary>
@@ -813,32 +817,86 @@ public partial class CharGenWindow : UiTheme.Window
         box.RemoveChild(grid0);
         box.AddChild(col);
         col.AddChild(grid0);
-        col.AddChild(Ui.Section("Workshop and custom portraits"));
+        var section = Ui.Section("Workshop and custom portraits");
+        col.AddChild(section);
+        if (_customJump)
+        {
+            // A page turned: back to this section's heading (the pager under the grid would leave it at the bottom).
+            _customJump = false;
+            var bar0 = scroll.GetVScrollBar();
+            ulong until = 0;
+            bar0.Changed += () =>
+            {
+                if (until == 0) until = Time.GetTicksMsec() + 300;
+                if (Time.GetTicksMsec() <= until && section.IsInsideTree()) bar0.Value = section.GetGlobalPosition().Y - box.GetGlobalPosition().Y;
+            };
+        }
         var bar = Ui.HBox(10);
         var filter = new LineEdit { Text = _customFilter, PlaceholderText = UiLanguage.T("Filter by name"), CustomMinimumSize = new Vector2(220, 0), ClearButtonEnabled = true };
-        filter.TextSubmitted += t => { _customFilter = t.Trim().ToLowerInvariant(); _customShown = CustomPage; Render(); };
+        filter.TextSubmitted += t => { _customFilter = t.Trim().ToLowerInvariant(); _customPage = 0; Render(); };
         bar.AddChild(filter);
         var hits = _customFilter.Length == 0 ? all : all.Where(r => r.Contains(_customFilter, StringComparison.Ordinal)).ToList();
         bar.AddChild(Ui.Text(UiLanguage.F("{0} found (press Enter to filter)", hits.Count), Ui.TextStyle.Caption, Palette.TextMuted));
         col.AddChild(bar);
+        int pages = Math.Max(1, (hits.Count + CustomPage - 1) / CustomPage);
+        if (_customPage < 0)
+        {
+            // First drawn: the page with the chosen portrait on it, else the first.
+            int at = _n.PortraitId < 0 ? hits.IndexOf(_n.Portrait) : -1;
+            _customPage = at >= 0 ? at / CustomPage : 0;
+        }
+        _customPage = Math.Clamp(_customPage, 0, pages - 1);
+        if (pages > 1) col.AddChild(CustomPager(pages));
         var grid = new HFlowContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         grid.AddThemeConstantOverride("h_separation", 10);
         grid.AddThemeConstantOverride("v_separation", 10);
         col.AddChild(grid);
-        foreach (var resref in hits.Take(_customShown))
+        foreach (var resref in hits.Skip(_customPage * CustomPage).Take(CustomPage))
         {
             var tex = ChargenModel.Portrait(Session.Content, resref, "l");
             if (tex == null) continue;
             var r = resref;
             grid.AddChild(PortraitButton(tex, resref, _n.PortraitId < 0 && _n.Portrait == resref, () => { _n.PortraitId = -1; _n.Portrait = r; Render(); }));
         }
-        if (hits.Count > _customShown)
+        if (pages > 1) col.AddChild(CustomPager(pages));
+    }
+
+    /// <summary>
+    /// The pages of custom portraits: first, previous, the page numbers near this one (a box to type any page), next,
+    /// last. Above and under the grid, so a page is turned from either end.
+    /// </summary>
+    Control CustomPager(int pages)
+    {
+        var row = new HFlowContainer { Name = "PortraitPager" };
+        row.AddThemeConstantOverride("h_separation", 4);
+        row.AddThemeConstantOverride("v_separation", 4);
+        void Go(int page) { _customPage = Math.Clamp(page, 0, pages - 1); _customJump = true; Render(); }
+        Button Step(string text, int page, bool enabled, string tip)
         {
-            var more = Ui.Button(UiLanguage.F("Show more ({0} left)", hits.Count - _customShown));
-            more.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
-            more.Pressed += () => { _customShown += CustomPage; Render(); };
-            col.AddChild(more);
+            var b = Ui.Button(text, () => Go(page), "GhostButton");
+            b.FocusMode = FocusModeEnum.None;
+            b.Disabled = !enabled;
+            b.TooltipText = UiLanguage.T(tip);
+            return b;
         }
+        row.AddChild(Step("«", 0, _customPage > 0, "First page"));
+        row.AddChild(Step("‹", _customPage - 1, _customPage > 0, "Previous page"));
+        int from = Math.Max(0, Math.Min(_customPage - 3, pages - 7)), to = Math.Min(pages - 1, from + 6);
+        for (int p = from; p <= to; p++)
+        {
+            int page = p;
+            var b = Ui.Button((p + 1).ToString(), () => Go(page), p == _customPage ? "PrimaryButton" : "GhostButton");
+            b.FocusMode = FocusModeEnum.None;
+            b.CustomMinimumSize = new Vector2(34, 0);
+            row.AddChild(b);
+        }
+        row.AddChild(Step("›", _customPage + 1, _customPage < pages - 1, "Next page"));
+        row.AddChild(Step("»", pages - 1, _customPage < pages - 1, "Last page"));
+        var jump = new SpinBox { MinValue = 1, MaxValue = pages, Value = _customPage + 1, CustomMinimumSize = new Vector2(80, 0), TooltipText = UiLanguage.T("Go to page") };
+        jump.ValueChanged += v => Go((int)v - 1);
+        row.AddChild(jump);
+        row.AddChild(Ui.Text(UiLanguage.F("Page {0} of {1}", _customPage + 1, pages), Ui.TextStyle.Caption, Palette.TextMuted));
+        return row;
     }
 
     /// <summary>For screenshots: picks the first Workshop or custom portrait and scrolls the portrait list to it.</summary>
@@ -851,6 +909,14 @@ public partial class CharGenWindow : UiTheme.Window
         _scrolls[$"portraits:{_n.Race}/{_n.Gender}"] = 1_000_000; // the bar stops at its end
         Render();
         return true;
+    }
+
+    /// <summary>For screenshots: turns the custom portraits to a page (from 0) as the pager would.</summary>
+    public void TurnCustomPortraits(int page)
+    {
+        _customPage = page;
+        _customJump = true;
+        Render();
     }
 
     public void SetPortrait(int id)
@@ -1054,8 +1120,13 @@ public partial class CharGenWindow : UiTheme.Window
         {
             var card = SelectCard.Create(c.Name, UiLanguage.F("d{0} hit die  ·  {1} + INT skill points", c.Int("hitDie"), c.Int("skillPoints")), ChargenModel.Icon(Session.Content, c.Icon), 38);
             card.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            // Every card the same size: a long name or many tags must not widen its column or its row (the name is trimmed, the tooltip has it whole).
+            card.TitleLabel.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+            card.TooltipText = c.Name;
+            card.CustomMinimumSize = new Vector2(0, 66);
             if (Chip.Restored(c.Int("restored")) is { } restoredTag) card.Trailing.AddChild(restoredTag);
             if (c.Bool("caster")) card.Trailing.AddChild(Chip.Create("Spells", Palette.Magic));
+            if (c.Int("variants") > 0) card.Trailing.AddChild(Chip.Create("Has variants", Palette.Accent, tooltip: UiLanguage.F("{0} class variants or alternate class features can be taken at the first level (PnP rules)", c.Int("variants"))));
             card.Trailing.AddChild(FavoriteStar(c.Id));
             if (m.Races.GetValueOrDefault(_n.Race)?.Int("favored", -1) == c.Id) card.Trailing.AddChild(Chip.Create("Favoured", Palette.Accent, tooltip: "Your race's favoured class: no multiclass experience penalty"));
             card.Selected = c.Id == _n.Level.Class;

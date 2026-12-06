@@ -60,7 +60,7 @@ public static class RodMaking
     {
         var s = ItemCrafting.Current(w);
         var why = new List<string>();
-        var q = ItemCrafting.Cost(rod.Price, s);
+        var q = ItemCrafting.ForMaker(w, maker, ItemCrafting.Cost(rod.Price, s));
         if (s.NeedFeat && !CreatureRules.HasFeat(w, maker, ItemCrafting.FeatRod)) why.Add("You don't have the feat to make this.");
         if (s.NeedFeat && rod.Feats.Any(f => !CreatureRules.HasFeat(w, maker, f))) why.Add("You don't have the feat to make this.");
         int needCl = Math.Max(ItemCrafting.FeatCasterLevel(CraftKind.Rod), rod.CasterLevel);
