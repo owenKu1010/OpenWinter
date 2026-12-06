@@ -576,7 +576,7 @@ public class ForkIncantatrixTests
                 SpellId = Fireball, CasterLevel = 10, MetaMagic = meta, Target = goblin.Id, TargetLocation = goblin.Location, ClassType = Wizard, SpellLevel = 3,
             });
             var hits = new List<int>();
-            void Hit(GameObject target, uint source, IReadOnlyDictionary<int, int> by, int total) { if (target.Id == goblin.Id) hits.Add(total); }
+            void Hit(GameObject target, uint source, IReadOnlyDictionary<int, int> by, int total) { if (ReferenceEquals(target, goblin)) hits.Add(total); }
             var (last, at) = (w, fx);
             HitPoints.Damaged += Hit;
             try
@@ -636,7 +636,7 @@ public class ForkIncantatrixTests
         w.AddToArea(second, pc.Area!, first.Position + new Vector3(2, 0, 0), 0);
         first.IsImmortal = second.IsImmortal = true; pc.Plot = true;
         var one = new List<int>(); var two = new List<int>();
-        void Hit(GameObject target, uint source, IReadOnlyDictionary<int, int> by, int total) { if (target.Id == first.Id) one.Add(total); if (target.Id == second.Id) two.Add(total); }
+        void Hit(GameObject target, uint source, IReadOnlyDictionary<int, int> by, int total) { if (ReferenceEquals(target, first)) one.Add(total); if (ReferenceEquals(target, second)) two.Add(total); }
         HitPoints.Damaged += Hit;
         try
         {
@@ -759,7 +759,7 @@ public class ForkIncantatrixTests
         goblin.BaseHitPoints = goblin.MaxHitPoints = goblin.CurrentHitPoints = 9000;
         goblin.IsImmortal = true;
         var hits = new List<int>();
-        void Hit(GameObject target, uint source, IReadOnlyDictionary<int, int> by, int total) { if (target.Id == goblin.Id) hits.Add(total); }
+        void Hit(GameObject target, uint source, IReadOnlyDictionary<int, int> by, int total) { if (ReferenceEquals(target, goblin)) hits.Add(total); }
         void Cast(int level = 10, int spell = Fireball) => w.System<SpellSystem>().RunImpact(pc, new SpellCastInfo
         {
             SpellId = spell, CasterLevel = level, Target = goblin.Id, TargetLocation = goblin.Location, ClassType = Wizard, SpellLevel = 3,
