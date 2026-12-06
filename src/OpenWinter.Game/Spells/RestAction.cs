@@ -137,7 +137,7 @@ public sealed class RestAction : GameAction
 
     static void ModuleEvent(World world, Creature c, int type)
     {
-        if (c.IsPC) world.RunEvent(world.Module, "Mod_OnPlrRest", new EventContext().Set("Rester", c.Id).Set("RestEventType", type));
+        if (c.IsPC) { world.RunEvent(world.Module, "Mod_OnPlrRest", new EventContext().Set("Rester", c.Id).Set("RestEventType", type)); world.Events.Rest(c, type); }   // 接口 489/498
     }
 
     /// <summary>Rest time from restduration.2da (milliseconds by hit dice).</summary>
