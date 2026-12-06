@@ -55,8 +55,7 @@ public sealed class ForkIceBalance(World world) : IWorldSystem
     public int Check(Creature c, Func<int, int>? random = null)
     {
         if (!Due(c)) return -1;
-        var skills = world.Resources.TwoDA("skills");
-        int skill = skills.Find("Label", "Balance");
+        int skill = world.System<Skills.SkillSystem>().Found("Balance");
         if (skill < 0) skill = SkillIds.Tumble;
         int dc = world.Module.Locals.Ints.GetValueOrDefault(DcLocal) is > 0 and var own ? own : DefaultDc;
         int rank = Math.Max(0, CreatureRules.SkillRank(world, c, skill, Purpose));
