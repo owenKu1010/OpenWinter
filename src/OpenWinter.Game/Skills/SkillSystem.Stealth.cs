@@ -225,6 +225,16 @@ public sealed partial class SkillSystem
 
     // ------------------------------------------------------------------ checks
 
+    /// <summary>Creature int (request 469, a topiary guardian; tabletop rules): while it stands still and is not fighting it looks like what it imitates, and an observer must beat this DC with Spot to see it for what it is.</summary>
+    public const string MotionlessDcLocal = "OW_MOTIONLESS_DC";
+
+    /// <summary>The DC of <see cref="MotionlessDcLocal"/> that holds now, or 0 (no variable, moving, in combat, or the classic rules).</summary>
+    public int MotionlessDC(Creature hider)
+    {
+        int dc = hider.Locals.Ints.GetValueOrDefault(MotionlessDcLocal);
+        return dc > 0 && PnpRules && Still(hider) && !hider.InCombat ? dc : 0;
+    }
+
     /// <summary>
     /// Whether <paramref name="observer"/> spots stealthy <paramref name="hider"/> now (perception has made sure it is
     /// in Spot range and sight, not invisible to it, and the observer isn't blind). A tie goes to the hider. There is no
@@ -249,8 +259,8 @@ public sealed partial class SkillSystem
         int spot = Rank(observer, SkillIds.Spot) + ForkClassRules.FoeSkillBonus(_world, observer, hider, SkillIds.Spot);
         int total = (ActiveObserver(_world, observer) ? spot : spot / 2) + DiceOf(observer).Spot
             + (int)(observer.Area?.Are.GetInt("ModSpotCheck") ?? 0)
-            - DiceOf(hider).Hide - Rank(hider, SkillIds.Hide);
-        total += Situation(observer, hider);
+            - (MotionlessDC(hider) is > 0 and var motionless ? motionless : DiceOf(hider).Hide + Rank(hider, SkillIds.Hide));
+        total += Situation(observer, hider) + (MotionlessDC(hider) > 0 ? StillHiderPenalty : 0);   // the DC is the whole of it
         total += SpotSizeBetween(CreatureRules.CreatureSize(_world, hider), CreatureRules.CreatureSize(_world, observer));
         return total + NightModifier(observer, hider) - Rules.ForkAreaLight.HideBonus(_world, hider);   // 接口 262: a darkened zone hides
     }

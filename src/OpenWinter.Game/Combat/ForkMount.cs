@@ -22,6 +22,11 @@ public sealed class ForkMountSystem : IWorldSystem
     public const string RiderLocal = "OW_RIDER";
     /// <summary>Area local int 1: nobody may mount here (indoors, a cave).</summary>
     public const string NoMountingLocal = "OW_NO_MOUNTING";
+    /// <summary>
+    /// Creature int 1 (request 469, a clockwork steed; PnP): it acts only while a rider who can act sits on it. With nobody on it,
+    /// or a rider who is dead or helpless (held, stunned, asleep, petrified...), it stands still and does not swing.
+    /// </summary>
+    public const string NeedsRiderLocal = "OW_NEEDS_RIDER";
     public const string MountEvent = "OW_ON_MOUNT", DismountEvent = "OW_ON_DISMOUNT";
     public const int OldRules = 0, Mounted = 1, CantMount = -1, TooSmall = -2, TooFar = -3, NotHere = -4, Refused = -5;
     public const int ReasonScript = 0, ReasonDeath = 1, ReasonApart = 2;
@@ -31,8 +36,11 @@ public sealed class ForkMountSystem : IWorldSystem
     readonly World _world;
     readonly Dictionary<uint, uint> _mountOf = new();   // rider -> mount
     float _rescan;
+    int _needRider;   // how many creatures carry NeedsRiderLocal (counted at each rescan)
 
-    public ForkMountSystem(World world) { _world = world; }
+    readonly Func<GameObject, ActHold> _gate;
+
+    public ForkMountSystem(World world) { _world = world; _gate = Gate; }
     public int Order => 57;
 
     public Creature? MountOf(Creature rider) => _mountOf.TryGetValue(rider.Id, out var m) ? _world.Get<Creature>(m) : null;
@@ -119,13 +127,34 @@ public sealed class ForkMountSystem : IWorldSystem
     void Rescan()
     {
         var p = _world.System<PersistenceSystem>();
+        int needs = 0;
         foreach (var o in _world.AllObjects.ToList())
         {
+            if (o is Creature { IsDestroyed: false } n && n.Locals.Ints.GetValueOrDefault(NeedsRiderLocal) != 0) needs++;
             if (o is not Creature rider || rider.IsDestroyed || _mountOf.ContainsKey(rider.Id)) continue;
             if (rider.Locals.Strings.GetValueOrDefault(MountLocal) is not { Length: > 0 } uuid) continue;
             if (p.ByUuid(uuid) is Creature mount && !mount.IsDestroyed && !_mountOf.ContainsValue(mount.Id)) _mountOf[rider.Id] = mount.Id;
             else rider.Locals.Strings.Remove(MountLocal);
         }
+        _needRider = needs;
+    }
+
+    /// <summary>Whether a creature that needs a rider has none who can act (see <see cref="NeedsRiderLocal"/>).</summary>
+    public bool Unridden(Creature mount)
+    {
+        if (mount.Locals.Ints.GetValueOrDefault(NeedsRiderLocal) == 0 || !ForkClassRules.Pnp(_world)) return false;
+        var rider = RiderOf(mount);
+        return rider == null || rider.IsDead || rider.IsDestroyed || CreatureRules.IsHelpless(rider);
+    }
+
+    ActHold Gate(GameObject o) => o is Creature c && Unridden(c) ? ActHold.Hold : ActHold.None;
+
+    void KeepGate()
+    {
+        bool want = _needRider > 0 && ForkClassRules.Pnp(_world);
+        bool has = _world.ActGates.Asks(_gate);
+        if (want && !has) _world.ActGates.Add(_gate);
+        else if (!want && has) _world.ActGates.Remove(_gate);
     }
 
     public void Step(float dt)
@@ -134,6 +163,7 @@ public sealed class ForkMountSystem : IWorldSystem
         {
             _rescan = RescanSeconds;
             Rescan();
+            KeepGate();
         }
         if (_mountOf.Count == 0) return;
         foreach (var (riderId, mountId) in _mountOf.ToList())
