@@ -2630,6 +2630,10 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_ICE_WALK` | 生物：整数，1＝在冰面（`Frozen` 地形）上跑动不用做平衡检定（PnP；需求 124／91，冰上行走、冰爪）。类 `ForkIceBalance`。 |
 | `OW_ICE_DC` | 模组：整数，冰面平衡检定的 DC，没设＝10（PnP；DMG p.90）。生物在 `Frozen` 地形上以超过半速（跑动）移动时，每回合（6 秒）掷一次 d20＋平衡（skills.2da 标签 Balance 的行，没有就用 Tumble；效果标签 `OW_VS:balance` 只加在这里），失败就倒地一回合（需求 91 的击倒，起身照 `OW_STANDUP_*`）。飞行、掘地、游泳、悬浮者不受影响。经典规则：无。 |
 | `OW_CEILING_M` | 区域：浮点（或整数），米。这张地图的天花板高度，盖过 `fork_ceiling` 表；没设又不在表里＝3 米。夹在 1.5–60 之间（需求 58）。 |
+| `OW_NO_CATCH` | 生物：整数。设了就不会被空中的朋友接住（接住是 PnP 的房规：摔落时有朋友在空中，改受 1d6 非致命伤；G3，6631e76a）。 |
+| `OW_TORNADO` | 放置物或生物的标签（不是变量）：带这个标签的东西就是一个龙卷风，会把附近的生物卷起来（G3 风与浪，6631e76a）。 |
+| `OW_TORNADO_PULL` | 龙卷风上：整数，吸力，没设＝30（G3，6631e76a）。 |
+| `OW_TORNADO_RADIUS` | 龙卷风上：整数或浮点，作用半径（米），没设＝4.5（G3，6631e76a）。 |
 | `OW_CLING_HEIGHT` | 生物：整数，十分之一米。倒挂在天花板时的高度，引擎在它上去时量好写入、下来时删掉；只读。 |
 | `OW_PASSIVE_FEAT` `OW_PASSIVE_HAS` `OW_PASSIVE_WHY` | 生物：只在 `fork_passive` 的脚本执行期间有。专长编号；1＝给、0＝收回；原因 1 进入世界（加入、读档、生成）2 得到专长 3 等级变了 4 休息完 5 复活 6 变形结束 7 失去专长 8 规则切换 9 脚本要求（`OpenWinter.PassiveAgain`）10 守护神变了（Deity 字段与上次看到的不同）。 |
 | `OW_STOCKED` | 商店：字符串，`fork_storestock` 已经补进去的物品蓝图（`\|a\|b\|`）。引擎写，随存档；删掉＝下次打开再补一次。 |
