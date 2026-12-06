@@ -6210,6 +6210,57 @@ int OW_ChooseElement(object oCreature, int nClass, string sSect, string sElement
     return NWNXPopInt();
 }
 
+// Request 557 (DMG p.292). Gives oTarget the disease nDisease: a row of fork_disease.2da (Id column) or else of disease.2da. It takes hold
+// only on a failed Fortitude save against nDC (0 = the table's); then after the incubation it saves every day, a failure deals the row's
+// ability damage, two successes cure it (Cures column), Remove Disease and the Heal skill cure it, an ability left at the minimum runs the
+// row's Zero script. oSource is who gave it. 1 it took hold, 0 not (immune, saved, already diseased, no such disease).
+int OW_Infect(object oTarget, int nDisease, object oSource = OBJECT_INVALID, int nDC = 0)
+{
+    NWNXPushObject(oTarget);
+    NWNXPushInt(nDisease);
+    NWNXPushObject(oSource);
+    NWNXPushInt(nDC);
+    NWNXCall("NWNX_OpenWinter", "Infect");
+    return NWNXPopInt();
+}
+
+// Request 557 (PHB, Heal). oHealer makes a Heal check against oPatient's disease; until the next daily save the patient may use that total
+// in place of the save. Returns the total, -1 when the patient has no disease.
+int OW_TreatDisease(object oHealer, object oPatient)
+{
+    NWNXPushObject(oHealer);
+    NWNXPushObject(oPatient);
+    NWNXCall("NWNX_OpenWinter", "TreatDisease");
+    return NWNXPopInt();
+}
+
+// Request 557. Opens a bleeding wound on oTarget: nPerRound hit points off every round, wounds stack. Stopped by a Heal check of 10 or any
+// healing effect (a cure spell). 1 opened, 0 it can't bleed (dead, immune to critical hits).
+int OW_Wound(object oTarget, int nPerRound, object oSource = OBJECT_INVALID)
+{
+    NWNXPushObject(oTarget);
+    NWNXPushObject(oSource);
+    NWNXPushInt(nPerRound);
+    NWNXCall("NWNX_OpenWinter", "Wound");
+    return NWNXPopInt();
+}
+
+// Request 557. The hit points a round oTarget is losing to bleeding wounds.
+int OW_GetWoundRate(object oTarget)
+{
+    NWNXPushObject(oTarget);
+    NWNXCall("NWNX_OpenWinter", "WoundRate");
+    return NWNXPopInt();
+}
+
+// Request 557. Stops all bleeding on oTarget (the same as a Heal check of 10 or a cure spell). Returns how many wounds ended.
+int OW_StopWounds(object oTarget)
+{
+    NWNXPushObject(oTarget);
+    NWNXCall("NWNX_OpenWinter", "StopWounds");
+    return NWNXPopInt();
+}
+
 // Request 548 (XPH p.22). oMaster's psicrystal while the two are still linked: alive, in the same area, within the link range (a mile,
 // or its own OW_LINK_RANGE) even if it stays elsewhere (OW_STAY). OBJECT_INVALID when it has none or it is out of reach.
 object OW_GetLinkedCrystal(object oMaster)
