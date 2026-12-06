@@ -371,4 +371,25 @@ public class ForkTemplateTests
         Assert.Equal(1, ForkTemplates.Remove(w, pc, "Angel"));
         Assert.Equal(50, pc.GoodEvil);
     }
+
+    /// <summary>F8-81: the handbook's template list says how each is gained (a spread names its source and hit) and whether the PC could.</summary>
+    [DataFact]
+    public void TheCatalogSaysHowEachTemplateIsGained()
+    {
+        var (f, w, pc) = Setup("2DA V2.0\n\n  Label Name Kind LA Types Spread SpreadHit\n" +
+            "0 Biter **** 1 3 **** Bitten bite\n1 Bitten **** 2 2 **** **** ****\n2 Nobody **** 2 1 Dragon **** ****\n");
+        using var _f = f;
+        string json = System.Text.Json.JsonSerializer.Serialize(ForkTemplates.Catalog(w, pc));
+        using var doc = System.Text.Json.JsonDocument.Parse(json);
+        var rows = doc.RootElement.EnumerateArray().ToDictionary(e => e.GetProperty("label").GetString()!);
+        Assert.Equal(3, rows.Count);
+        Assert.Equal("Biter", rows["Bitten"].GetProperty("from")[0].GetString());
+        Assert.Equal("bite", rows["Bitten"].GetProperty("hit").GetString());
+        Assert.Equal(ForkTemplates.Done, rows["Bitten"].GetProperty("can").GetInt32());
+        Assert.Equal(ForkTemplates.WrongRace, rows["Nobody"].GetProperty("can").GetInt32());   // a human is no dragon
+        Assert.Equal(0, rows["Biter"].GetProperty("from").GetArrayLength());
+
+        w.Module.Locals.Ints["OW_RULES_CLASSIC"] = 1;
+        Assert.Empty(ForkTemplates.Catalog(w, pc));
+    }
 }

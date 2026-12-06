@@ -415,7 +415,7 @@ public static partial class ProgressionRules
     public const int FirstDraconicHeritage = 3872, LastDraconicHeritage = 3886, FeatDragontouched = 3889;
 
     /// <summary>The draconic feats that need a heritage first (prc_enforce_feat DraconicFeats: skin, knowledge, vigor, armor, persuasion, claw, presence, power, resistance, arcane grace, breath).</summary>
-    static readonly HashSet<int> NeedHeritage = [3887, 3888, 3890, 3891, 3892, 3893, 3894, 3895, 3896, 3898, 3899];
+    internal static readonly HashSet<int> NeedHeritage = [3887, 3888, 3890, 3891, 3892, 3893, 3894, 3895, 3896, 3898, 3899];
 
     /// <summary>
     /// F8-79 (a gold dragon refused its second level with "You must take a Dragon Heritage first."): what PRC8's level-up
@@ -426,7 +426,9 @@ public static partial class ProgressionRules
     static void DraconicErrors(World w, Creature after, int feat, ICollection<int> have, Action<string> fail)
     {
         bool isHeritage = feat is >= FirstDraconicHeritage and <= LastDraconicHeritage;
-        if (!isHeritage && !NeedHeritage.Contains(feat) || !PrcRecommend.Applies(w)) return;
+        // F8-81: the engine's own draconic feats (Draconic Toughness, Draconic Flight) ask for a heritage whatever the scripts.
+        bool own = !isHeritage && Rules.ForkDraconicFeats.IsOwn(w, feat);
+        if (!own && (!isHeritage && !NeedHeritage.Contains(feat) || !PrcRecommend.Applies(w))) return;
         bool HasHeritage(bool other) => have.Any(f => f is >= FirstDraconicHeritage and <= LastDraconicHeritage && (!other || f != feat));
         if (!isHeritage)
         {
