@@ -81,6 +81,7 @@ public sealed partial class GameServer
             }
             next.LoadModule();
             Players.ForkPartyControl.Carry(old, next);
+            Rules.ForkTemplates.CarryFree(old, next);   // F8-82
             if (next.FindArea(next.Module.EntryArea) == null)
                 throw new InvalidDataException("Module has no valid entry area.");
             var characters = transfers.Select(t => (t.Session,

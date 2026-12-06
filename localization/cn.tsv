@@ -8855,3 +8855,10 @@ Your character could gain it.	你的角色可以得到。
 It can't stand beside a template you have.	和你已有的模板冲突。
 Your race or creature type can't have it.	你的种族或生物类型不能有。
 Your alignment can't have it.	你的阵营不能有。
+Let players take templates here (host option; the tabletop rules don't)	允许玩家在这里直接选模板（主持人选项；桌面规则本身不允许）
+The host lets players take templates here: a template you could have shows a Take button. Its level adjustment counts at once, and it can't be put down.	主持人已允许在这里直接选模板：你能拿的模板旁边会有「选择」按钮。选了之后等级调整立刻生效，而且不能取消。
+Take a template	选择模板
+Take {0}? Its level adjustment ({1:+0;-0;0}) counts at once, and it can't be put down.	确定选择{0}？等级调整（{1:+0;-0;0}）立刻生效，而且不能取消。
+You now have the template; its level adjustment counts from now on.	你获得了这个模板，等级调整从现在开始计算。
+That template can't be taken now.	现在不能选这个模板。
+Take it	选择

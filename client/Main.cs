@@ -274,6 +274,9 @@ public partial class Main : Node3D
             // Party control: a new game starts with the player's choice (a saved game keeps its own, a module variable decides).
             if (!_args.ContainsKey("load") && !OpenWinter.Game.Players.ForkPartyControl.FixedByModule(world))
                 OpenWinter.Game.Players.ForkPartyControl.Choose(world, Settings.Current.Gameplay.PartyControl);
+            // F8-82: the host's free template picking, the same way.
+            if (!_args.ContainsKey("load") && !OpenWinter.Game.Rules.ForkTemplates.FreeFixedByModule(world))
+                OpenWinter.Game.Rules.ForkTemplates.ChooseFree(world, Settings.Current.Gameplay.FreeTemplates);
             _server = new GameServer(world, new ServerOptions
             {
                 StartArea = _args.GetValueOrDefault("area"), // the module's entry point unless --area
