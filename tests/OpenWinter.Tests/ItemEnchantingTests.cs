@@ -400,6 +400,20 @@ public class ItemEnchantingTests
     }
 
     [Fact]
+    public void AScepterCostsSevenFiftyForTheDearestSpellAndThreeSeventyFiveForTheOther()
+    {
+        // the book's silver ankh: two level-4 and level-? spells at caster level 10 is checked by the formula, not by a table
+        Assert.Equal(750m * 7 * 10, ScepterMaking.Market([7], 10));
+        Assert.Equal(750m * 4 * 10 + 375m * 3 * 10, ScepterMaking.Market([3, 4], 10));
+        Assert.Equal(1, ScepterMaking.ChargesPerUse(4));
+        Assert.Equal(2, ScepterMaking.ChargesPerUse(5));
+        var w = Make();
+        var maker = Maker(w);
+        Assert.Contains("Choose at least one spell to put in the scepter.", ScepterMaking.Evaluate(w, maker, []).Problems);
+        Assert.Contains("A scepter holds two spells at most.", ScepterMaking.Evaluate(w, maker, [new(0, false), new(1, false), new(2, false)]).Problems);
+    }
+
+    [Fact]
     public void TheShieldGuardianAndTheGreaterStoneGolemCostWhatTheBookSays()
     {
         var shield = ConstructMaking.Find("shield")!;
