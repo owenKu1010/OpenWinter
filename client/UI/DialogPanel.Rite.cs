@@ -136,6 +136,7 @@ public partial class DialogPanel
         var theme = RiteColours(_riteKind);
         _content.Visible = false;
         _rite!.Visible = true;
+        Underneath(true);
         _scrim.QueueRedraw();
 
         var frame = Styles.Box(theme.Deep, 4, theme.Main with { A = 0.5f }, 1, 24, 18, shadow: 28, shadowAlpha: 0.75f);
@@ -243,8 +244,19 @@ public partial class DialogPanel
         _rite.ResetSize();
     }
 
+    /// <summary>
+    /// A rite card (the handbook and the other restyled PRC8 windows) sits under the HUD's windows, so a window one of its
+    /// choices opens (appearance workshop, bazaar, racial choices…) comes up on top of it (the user, 12-06 "彈窗應該要在最上面").
+    /// A spoken conversation keeps its own layer above the HUD and the script fades.
+    /// </summary>
+    void Underneath(bool under)
+    {
+        if (GetParent() is CanvasLayer layer) layer.Layer = under ? -1 : 6;
+    }
+
     void HideRite()
     {
+        Underneath(false);
         if (_rite != null) _rite.Visible = false;
         if (_forge != null) _forge.Visible = false;
         _content.Visible = true;
