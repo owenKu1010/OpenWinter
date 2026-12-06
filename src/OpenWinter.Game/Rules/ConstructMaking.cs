@@ -32,6 +32,7 @@ public static class ConstructMaking
     public static int SpellNamed(World w, string name)
     {
         var t = w.Resources.TwoDA("spells");
+        name = new string(name.Where(char.IsLetter).ToArray()).ToLowerInvariant();   // "Hold_Person" is looked for as its label is, letters only
         // rows P gave for the spells the 507 gets (request 398); used when the table has them
         if (Fixed.TryGetValue(name, out int fixedRow) && fixedRow < t.RowCount && !t.IsEmpty(fixedRow, "Name")) return fixedRow;
         for (int r = 0; r < t.RowCount; r++)

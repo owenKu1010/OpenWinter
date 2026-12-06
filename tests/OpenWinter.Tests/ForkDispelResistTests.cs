@@ -25,8 +25,6 @@ public class ForkDispelResistTests
         return (w, pc);
     }
 
-    static bool Mind(string hex) => hex.StartsWith("0x", StringComparison.OrdinalIgnoreCase) && (Convert.ToInt32(hex, 16) & 0x10000) != 0;
-
     static void Wait(World w, int seconds) { for (int i = 0; i < seconds; i++) w.Step(1f); }
 
     [DataFact]
@@ -38,12 +36,13 @@ public class ForkDispelResistTests
         Assert.Equal(0, CreatureRules.SpellResistance(w, pc));
         Assert.Equal(0, CreatureRules.SpellResistance(w, pc, 0x400));
         Assert.Equal(40, CreatureRules.SpellResistance(w, pc, 0x10000));
+        // the descriptors come from the caster's own PRC_Descriptor when it has one, so the test needs none of the game's prc_spells rows
         var caster = new Creature();
-        var t = w.Resources.TwoDA("prc_spells");
-        int mind = Enumerable.Range(0, t.RowCount).First(r => Mind(t.Get(r, "Descriptor")));
-        int other = Enumerable.Range(0, t.RowCount).First(r => !Mind(t.Get(r, "Descriptor")));
-        Assert.True(SpellDefense.ResistanceRoll(w, pc, caster, 1, -1, false, _ => 0, spell: mind));
-        Assert.False(SpellDefense.ResistanceRoll(w, pc, caster, 1, -1, false, _ => 0, spell: other));
+        caster.Locals.Ints["PRC_Descriptor"] = 0x10000;                                  // mind-affecting
+        Assert.True(SpellDefense.ResistanceRoll(w, pc, caster, 1, -1, false, _ => 0, spell: 1));
+        caster.Locals.Ints["PRC_Descriptor"] = 0x400;                                    // another descriptor
+        Assert.False(SpellDefense.ResistanceRoll(w, pc, caster, 1, -1, false, _ => 0, spell: 1));
+        caster.Locals.Ints.Remove("PRC_Descriptor");
         Assert.False(SpellDefense.ResistanceRoll(w, pc, caster, 1, -1, false, _ => 0));
     }
 

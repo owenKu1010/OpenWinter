@@ -14,7 +14,7 @@ public static class RodMaking
     public const string Table = "fork_rod", Local = "OW_ROD", Blueprint = "nw_wmgrd002";
     public const int RodBase = 44;
 
-    public sealed record Rod(int Row, string Key, string Name, int Price, int CasterLevel, int[] Spells, string Props, int[] Feats);
+    public sealed record Rod(int Row, string Key, string Name, int Price, int CasterLevel, int[] Spells, string Props, int[] Feats, string Align = "");
 
     public static List<Rod> All(World w)
     {
@@ -29,11 +29,29 @@ public static class RodMaking
                 var feats = t.Get(r, "Feats").Split(',', StringSplitOptions.RemoveEmptyEntries).Select(x => int.TryParse(x, out int n) ? n : -1).Where(n => n >= 0).ToArray();
                 string name = t.Get(r, "Name");
                 if (int.TryParse(name, out int strref)) name = w.Resources.TlkString(unchecked((uint)strref));
-                list.Add(new Rod(r, t.Get(r, "Key"), name, t.GetInt(r, "Price", 0), t.GetInt(r, "CasterLevel", 9), spells, t.IsEmpty(r, "Props") ? "" : t.Get(r, "Props"), feats));
+                list.Add(new Rod(r, t.Get(r, "Key"), name, t.GetInt(r, "Price", 0), t.GetInt(r, "CasterLevel", 9), spells, t.IsEmpty(r, "Props") ? "" : t.Get(r, "Props"), feats, t.IsEmpty(r, "Align") ? "" : t.Get(r, "Align")));
             }
         }
         catch (Exception) { }   // no table: no rods
         return list;
+    }
+
+    /// <summary>
+    /// The optional Align column of fork_rod: the alignments the maker must have, as letters (C chaotic, L lawful, G good, E evil, N neutral on either axis);
+    /// the letters of one axis are alternatives, an axis with none asked is free. Empty or **** : any. The rod of wonder has C.
+    /// </summary>
+    public static bool Suits(string wanted, Creature maker)
+    {
+        if (wanted.Length == 0 || wanted == "****") return true;
+        wanted = wanted.ToUpperInvariant();
+        bool Axis(int value, char high, char low, char other1, char other2)
+        {
+            bool asks = wanted.Contains(high) || wanted.Contains(low);
+            if (!asks && !wanted.Contains('N')) return true;
+            if (!asks && (wanted.Contains(other1) || wanted.Contains(other2))) return true;   // the N is for the other axis
+            return wanted.Contains(value >= 70 ? high : value <= 30 ? low : 'N');
+        }
+        return Axis(maker.LawfulChaotic, 'L', 'C', 'G', 'E') && Axis(maker.GoodEvil, 'G', 'E', 'L', 'C');
     }
 
     public sealed record Plan(Rod Rod, int Gold, int Xp, int Days, List<int[]> Groups, List<int[]> Missing, List<string> Problems);
@@ -47,6 +65,7 @@ public static class RodMaking
         if (s.NeedFeat && rod.Feats.Any(f => !CreatureRules.HasFeat(w, maker, f))) why.Add("You don't have the feat to make this.");
         int needCl = Math.Max(ItemCrafting.FeatCasterLevel(CraftKind.Rod), rod.CasterLevel);
         if (s.NeedCasterLevel && ItemEnchanting.MakerCasterLevel(w, maker) < needCl) why.Add($"This needs caster level {needCl}.");
+        if (!ForkMetaMagic.Classic(w) && !Suits(rod.Align, maker)) why.Add("Your alignment doesn't suit making this rod.");
         if (maker.Gold < q.Gold) why.Add($"You need {q.Gold} gold.");
         if (q.Xp > 0 && maker.Experience - q.Xp < ItemCrafting.XpFloor(w, maker)) why.Add($"You would lose a level; making it takes {q.Xp} XP.");
         var jobs = w.System<ItemCreationJobs>();
