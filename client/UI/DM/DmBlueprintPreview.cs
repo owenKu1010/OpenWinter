@@ -48,6 +48,9 @@ public partial class DmBlueprintPreview : VBoxContainer
     Label _caption = null!;
     Label _measure = null!;
     Label _stats = null!;
+    /// <summary>生物另用角色建立那個預覽（真正的 CreatureView：待機動畫、手持物、依骨架取景、可拖曳轉動）。</summary>
+    PanelContainer _creatureBox = null!;
+    CharGen.CreaturePreview _creature = null!;
     OmniLight3D? _lamp;
     string _shown = "";
 
@@ -106,6 +109,12 @@ public partial class DmBlueprintPreview : VBoxContainer
         _camera = new Camera3D { Fov = 30, Current = true };
         _space.AddChild(_camera);
 
+        _creatureBox = new PanelContainer { CustomMinimumSize = Preferred, SizeFlagsVertical = SizeFlags.ExpandFill, Visible = false };
+        _creatureBox.AddThemeStyleboxOverride("panel", new StyleBoxFlat { BgColor = new Color(0.05f, 0.055f, 0.065f) });
+        _creature = new CharGen.CreaturePreview { Content = _content, Interactive = true, SizeFlagsVertical = SizeFlags.ExpandFill };
+        _creatureBox.AddChild(_creature);
+        AddChild(_creatureBox);
+
         _caption = UiTheme.Label("", 13, UiTheme.Text);
         _caption.ClipText = true;
         AddChild(_caption);
@@ -137,6 +146,24 @@ public partial class DmBlueprintPreview : VBoxContainer
         _caption.Text = $"{shown}  ({resref})";
         _stats.Text = DmBlueprintStats.Describe(_content, kind, resref);
 
+        bool creature = kind == "creature";
+        _frame.Visible = !creature;
+        _creatureBox.Visible = creature;
+        if (creature)
+        {
+            if (DmCreatureLook.FromUtc(_content, resref) is { } look)
+            {
+                _creature.Show(look);
+                _measure.Text = UiLanguage.T("拖曳轉動，滾輪拉近臉部");
+            }
+            else
+            {
+                _creatureBox.Visible = false;
+                _measure.Text = UiLanguage.T("這個生物藍圖沒有外觀");
+            }
+            return;
+        }
+
         var (data, glow) = CachedModelOf(kind, resref);
         if (data is null)
         {
@@ -144,26 +171,15 @@ public partial class DmBlueprintPreview : VBoxContainer
             {
                 "item" => "這個物品藍圖沒有模型",
                 "placeable" => "這個可放置物藍圖沒有模型",
-                _ => "這個生物藍圖沒有模型（外觀類型不在 appearance.2da，或骨架模型不存在）",
+                _ => "",
             };
             return;
         }
 
-        // 生物是帶骨架的蒙皮模型（世界裡走 CreatureView.BuildSkinned）；用靜態建法會把網格散成一團，所以生物走蒙皮、停在綁定姿勢。
-        Node3D root = kind == "creature"
-            ? SkinnedBody(data)
-            : ModelBuilder.BuildStatic(data, _content.Materials, shareMeshes: false).Root;
+        Node3D root = ModelBuilder.BuildStatic(data, _content.Materials, shareMeshes: false).Root;
         _pivot.AddChild(root);
         if (glow is { } lit) _pivot.AddChild(Lamp(lit));
         Frame(root);
-    }
-
-    /// <summary>同 CreatureView：骨架要帶動畫清單才會畫出蒙皮網格；停在第一格（綁定姿勢）。</summary>
-    Node3D SkinnedBody(ModelData data)
-    {
-        var source = PartBasedBuilder.AnimationSource(data, _content);
-        var clips = OpenWinter.Aurora.Models.MotionClips.Clips(_content.Models, source, null);
-        return ModelBuilder.BuildSkinned(data, _content.Materials, null, clips.Select(c => c.Animation).ToList(), warm: true);
     }
 
     public void Clear()
@@ -211,19 +227,6 @@ public partial class DmBlueprintPreview : VBoxContainer
                 return string.IsNullOrEmpty(model)
                     ? (null, null)
                     : (_content.Models.Get(model), PlaceableLight(appearance));
-
-            case "creature":
-                // A creature is not one model: the skeleton plus a mesh per body part, plus what it wears and holds.
-                // DmCreatureLook rebuilds the look the way the server builds it from a live creature.
-                if (DmCreatureLook.FromUtc(_content, resref) is not { } look) return (null, null);
-                // 同 CreatureView：MODELTYPE 以 P 開頭才是拼件人形；其餘（哥布林、龍…）是 appearance.2da RACE 欄那個整身模型。
-                var table = _content.Resources.TwoDA("appearance");
-                ModelData? body = table.Get(look.Type, "MODELTYPE").StartsWith("P", StringComparison.OrdinalIgnoreCase)
-                    ? PartBasedBuilder.Build(look, _content)
-                    : _content.Models.Get(table.Get(look.Type, "RACE")) is { } plain
-                        ? PartBasedBuilder.WithHeldItems(_content.Tinter.TintModel(plain, PartBasedBuilder.Layers(look.Colors, null)), look, _content, 0)
-                        : null;
-                return (body, CreatureLight.For(look, _content)?.Color);
 
             default:
                 return (null, null);

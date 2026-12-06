@@ -75,6 +75,35 @@ static class DmBlueprintStats
         return sb.ToString().ReplaceLineEndings("\n");
     }
 
+    const string NL = "\n";
+
+    /// <summary>一條物品屬性：名稱＋子類型＋數值（itempropdef 的 SubTypeResRef 與 iprp_costtable 指到的表），像「增強加值 +2」「傷害加值 火 1d6」。</summary>
+    static string Property(ClientContent c, GffStruct p)
+    {
+        int row = (int)p.GetInt("PropertyName");
+        var def = c.Resources.TwoDA("itempropdef");
+        string text = NameOf(c, "itempropdef", row);
+        string subTable = def.Get(row, "SubTypeResRef");
+        if (subTable.Length > 0 && subTable != "****")
+        {
+            int sub = (int)p.GetInt("Subtype");
+            var t = c.Resources.TwoDA(subTable);
+            if (sub >= 0 && sub < t.RowCount) text += " " + NameOf(c, subTable, sub);
+        }
+        string costIndex = def.Get(row, "CostTableResRef");
+        if (int.TryParse(costIndex, out int ci) && ci > 0)
+        {
+            string costTable = c.Resources.TwoDA("iprp_costtable").Get(ci, "Name");
+            int value = (int)p.GetInt("CostValue");
+            if (costTable.Length > 0 && value > 0)
+            {
+                var t = c.Resources.TwoDA(costTable);
+                if (value < t.RowCount) text += " " + NameOf(c, costTable, value);
+            }
+        }
+        return text;
+    }
+
     static string Item(ClientContent c, string resref)
     {
         if (c.Resources.ReadGff(resref, ResType.Uti) is not { } u) return "";
@@ -91,11 +120,14 @@ static class DmBlueprintStats
         if (u.GetInt("Stolen") != 0) flags.Add(UiLanguage.T("贓物"));
         if (u.GetInt("Identified", 1) == 0) flags.Add(UiLanguage.T("未鑑定"));
         if (flags.Count > 0) sb.AppendLine(string.Join("、", flags));
-        var props = u.GetList("PropertiesList")
-            .Select(p => NameOf(c, "itempropdef", (int)p.GetInt("PropertyName")))
-            .Distinct().Take(8).ToList();
-        if (props.Count > 0) sb.Append(UiLanguage.T("屬性") + "：" + string.Join("、", props));
-        else sb.Append(UiLanguage.T("沒有魔法屬性"));
+        var props = u.GetList("PropertiesList").Select(p => Property(c, p)).Distinct().ToList();
+        if (props.Count == 0) sb.Append(UiLanguage.T("沒有魔法屬性"));
+        else
+        {
+            sb.Append(UiLanguage.T("屬性") + "：");
+            foreach (var prop in props.Take(10)) sb.Append(NL + "  • " + prop);
+            if (props.Count > 10) sb.Append(NL + "  " + UiLanguage.F("…另 {0} 項", props.Count - 10));
+        }
         return sb.ToString().ReplaceLineEndings("\n");
     }
 
