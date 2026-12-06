@@ -23,6 +23,34 @@ public static class ForkSeenAs
     }
 
     public const int MinScale = 50, MaxScale = 150;
+    /// <summary>The senses besides sight a creature can be misled in (追加五, 接口 263): what it hears, smells, feels. Only asked for; the engine has nothing of its own to change.</summary>
+    public const int Hearing = 1, Smell = 2, Touch = 3;
+
+    static readonly ConditionalWeakTable<World, Dictionary<(uint Observer, uint Thing, int Sense), string>> _senses = new();
+
+    static Dictionary<(uint Observer, uint Thing, int Sense), string> Senses(World w) => _senses.GetValue(w, world =>
+    {
+        var all = new Dictionary<(uint Observer, uint Thing, int Sense), string>();
+        world.ObjectRemoved += o =>
+        {
+            if (!o.IsDestroyed || all.Count == 0) return;
+            foreach (var key in all.Keys.Where(k => k.Observer == o.Id || k.Thing == o.Id).ToList()) all.Remove(key);
+        };
+        return all;
+    });
+
+    /// <summary>Sets what the observer hears, smells or feels the thing to be ("" takes it away). False for a sense other than 1–3, the observer itself, or an object that is not a creature, placeable or door.</summary>
+    public static bool SetSense(World w, Creature observer, GameObject thing, int sense, string text)
+    {
+        if (sense is < Hearing or > Touch || thing == observer || thing is not (Creature or Placeable or Door)) return false;
+        var all = Senses(w);
+        if (text.Length == 0) all.Remove((observer.Id, thing.Id, sense)); else all[(observer.Id, thing.Id, sense)] = text;
+        return true;
+    }
+
+    /// <summary>What the observer takes the thing to sound, smell or feel like, or "" when it senses it truly.</summary>
+    public static string Sense(World w, uint observer, uint thing, int sense) =>
+        _senses.TryGetValue(w, out var all) && all.Count > 0 && all.TryGetValue((observer, thing, sense), out var text) ? text : "";
 
     static readonly ConditionalWeakTable<World, Dictionary<(uint Observer, uint Thing), Seen>> _all = new();
 
@@ -64,6 +92,8 @@ public static class ForkSeenAs
     /// <summary>The observer sees the thing as it is again; with no thing, everything. Returns how many were cleared.</summary>
     public static int Clear(World w, Creature observer, GameObject? thing)
     {
+        if (_senses.TryGetValue(w, out var senses))
+            foreach (var key in senses.Keys.Where(k => k.Observer == observer.Id && (thing == null || k.Thing == thing.Id)).ToList()) senses.Remove(key);
         if (!_all.TryGetValue(w, out var all)) return 0;
         var keys = all.Keys.Where(k => k.Observer == observer.Id && (thing == null || k.Thing == thing.Id)).ToList();
         foreach (var key in keys)

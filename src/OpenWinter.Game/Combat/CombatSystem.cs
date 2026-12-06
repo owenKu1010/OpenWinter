@@ -145,6 +145,8 @@ public sealed partial class CombatSystem : IWorldSystem
         /// <summary>GetAttackTarget: the target of the creature's last swing, until its attack order is cleared or the
         /// target dies (nwserver ai_queries: invalid while it walks up and after ClearAllActions, set again at the next swing).</summary>
         public uint SwingTarget = GameObject.InvalidId;
+        /// <summary>Whom it swung at lately and when (request 396, aura "against one who attacked an ally last round"): newest last, kept for a round.</summary>
+        public readonly List<(uint Id, double At)> Recent = new();
         /// <summary>Start of the current round of attacks (-1 for none); it ends after <see cref="RoundLength"/>.</summary>
         public double RoundStart = -1;
         public float RoundLength = RoundSeconds;
@@ -437,6 +439,13 @@ public sealed partial class CombatSystem : IWorldSystem
     /// GetAttackTarget (see <see cref="CombatState.SwingTarget"/>); also none for a creature that can't move whose target
     /// is out of its reach (<see cref="ReportedTarget"/>).
     /// </summary>
+    /// <summary>How long (s) a creature counts as having attacked someone: a round.</summary>
+    public const double RecentSeconds = 6;
+
+    /// <summary>Those the creature swung at within the last round (request 396).</summary>
+    public IEnumerable<uint> AttackedRecently(GameObject o) =>
+        _states.TryGetValue(o.Id, out var s) ? s.Recent.Where(r => _world.Time - r.At <= RecentSeconds).Select(r => r.Id).ToList() : Enumerable.Empty<uint>();
+
     public uint SwingTargetOf(GameObject o)
     {
         if (!_states.TryGetValue(o.Id, out var s) || _world.Get(s.SwingTarget) == null) return GameObject.InvalidId;
@@ -987,6 +996,8 @@ public sealed partial class CombatSystem : IWorldSystem
         if (a.Ranged && a.Weapon is { } bow && !ReloadBeforeShot(c, s, bow)) return;
         s.SwingTarget = target.Id;
         s.LastSwingAt = _world.Time;
+        s.Recent.RemoveAll(r => _world.Time - r.At > RecentSeconds);
+        s.Recent.Add((target.Id, _world.Time));
         Resolve(a, swing, a.Ranged ? RangedImpactDelay(a.Distance) : ImpactDelay);
         if (a.Ranged && a.Weapon is { } shot && ForkWeapons.ReloadCost(_world, c, shot) != ForkWeapons.ReloadNone) s.Unloaded = shot.Id;
     }

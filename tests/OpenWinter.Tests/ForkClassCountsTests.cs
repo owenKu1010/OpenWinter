@@ -175,4 +175,41 @@ public class ForkClassCountsTests
         Assert.Equal(-1, ForkClassCounts.LanguagePaid(w, c));
         Assert.Equal(0, ForkClassCounts.LanguagesOwed(w, c));
     }
+
+    [DataFact]
+    public void TrapSenseAlsoAppliesToASaveAgainstAMarkedNaturalHazardInTabletopRules()
+    {
+        using var s = new ForkManeuversTests.Scene();
+        s.Pc.Classes.Add(new CreatureClass { Class = Rogue, Level = 9 });
+        var lava = new Creature { RulesInitialised = true };
+        s.W.Register(lava);
+        int Reflex(GameObject? versus, int type = NwRules.SaveTypeAll) => CreatureRules.SavingThrow(s.W, s.Pc, NwRules.SaveReflex, type, versus);
+        int plain = Reflex(lava);
+        lava.Locals.Ints[CreatureRules.TerrainHazardLocal] = 1;
+        Assert.Equal(plain + 3, Reflex(lava));                                                    // trap sense +3 against the marked hazard
+        Assert.Equal(Reflex(null, NwRules.SaveTypeTrap), Reflex(lava, NwRules.SaveTypeTrap));    // a real trap is not counted twice
+        Assert.Equal(plain, Reflex(null));                                                        // no source, no bonus
+        Assert.Equal(CreatureRules.SavingThrow(s.W, s.Pc, NwRules.SaveFort, NwRules.SaveTypeAll, lava), CreatureRules.SavingThrow(s.W, s.Pc, NwRules.SaveFort));   // only Reflex
+        s.Classic();
+        Assert.Equal(plain, Reflex(lava));                                                        // classic rules: nothing
+    }
+
+    sealed class FixedDie(int value) : IDice { public int Roll(int sides) => Math.Min(value, sides); }
+
+    [DataFact]
+    public void ACombatSaveAgainstANaturalHazardGetsTrapSenseToo()
+    {
+        using var s = new ForkManeuversTests.Scene();
+        s.Pc.Classes.Add(new CreatureClass { Class = Rogue, Level = 9 });          // trap sense +3
+        var lava = new Creature { RulesInitialised = true };
+        s.W.Register(lava);
+        var combat = s.W.System<CombatSystem>();
+        int plain = CreatureRules.SavingThrow(s.W, s.Pc, NwRules.SaveReflex, NwRules.SaveTypeAll, lava);
+        combat.Dice = new FixedDie(10);
+        int dc = 10 + plain + 3;                                                    // a 10 made the save only with the +3
+        Assert.Equal(0, combat.SavingThrow(s.Pc, NwRules.SaveReflex, dc, NwRules.SaveTypeAll, lava));   // not marked: no bonus
+        lava.Locals.Ints[CreatureRules.TerrainHazardLocal] = 1;
+        Assert.Equal(1, combat.SavingThrow(s.Pc, NwRules.SaveReflex, dc, NwRules.SaveTypeAll, lava));   // marked: the +3 counts in the fight too
+        Assert.Equal(0, combat.SavingThrow(s.Pc, NwRules.SaveReflex, dc, NwRules.SaveTypeAll, null));   // no source, no bonus
+    }
 }
