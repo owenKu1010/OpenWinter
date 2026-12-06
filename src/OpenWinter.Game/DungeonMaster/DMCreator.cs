@@ -16,16 +16,26 @@ namespace OpenWinter.Game.DungeonMaster;
 /// items can go straight into an inventory. Encounters become an active encounter region around
 /// the point that spawns its first wave at once; triggers and sounds get a small default shape.
 /// Raises NWNX_ON_DM_SPAWN_OBJECT_BEFORE/_AFTER (AREA, OBJECT, OBJECT_TYPE, POS_X/Y/Z, RESREF).
+/// Runtime scenery for a system without a palette (接口 511): <c>door</c> is a kind of <see cref="Spawn"/> as well as <see cref="SpawnDoor"/>
+/// (a UTD blueprint, with its walkmesh); a placeable made here stands in the way like one the area was made with; and
+/// <see cref="SpawnTransition"/> and <see cref="DMActions.LinkTransition"/> join two areas.
 /// </summary>
 public static class DMCreator
 {
     /// <summary>Half the side of the square DM-placed triggers and encounters cover, in metres.</summary>
     public const float RegionHalfSize = 5f;
 
+    /// <summary>A door is no kind of the DM's palettes (the client lists those), but a runtime system can spawn one (接口 511).</summary>
+    static readonly PaletteKind DoorKind = new("door", "doorpal", 8, ResType.Utd, "Doors");
+
+    /// <summary>A door from a UTD blueprint, with its walkmesh, facing in radians like <see cref="Spawn"/>'s.</summary>
+    public static Door? SpawnDoor(World w, DmActor s, string resref, Area area, Vector3 pos, float facing) =>
+        Spawn(w, s, "door", resref, area, pos, facing) as Door;
+
     public static GameObject? Spawn(World w, DmActor s, string kindKey, string resref, Area area, Vector3 pos, float facing, GameObject? into = null)
     {
         var dms = w.System<DungeonMasterSystem>();
-        if (!DMActions.Allowed(w, s) || Palettes.Kind(kindKey) is not { } kind || resref.Length == 0) return null;
+        if (!DMActions.Allowed(w, s) || (kindKey.Equals("door", StringComparison.OrdinalIgnoreCase) ? DoorKind : Palettes.Kind(kindKey)) is not { } kind || resref.Length == 0) return null;
         var dm = DMActions.Source(w, s);
         if (w.Resources.Read(resref, kind.ResType) == null) return null;
         string F(float v) => v.ToString("0.###", CultureInfo.InvariantCulture);
@@ -41,12 +51,54 @@ public static class DMCreator
             "encounter" => Encounter(w, resref, area, pos, dm),
             "trigger" => Trigger(w, resref, area, pos),
             "sound" => Sound(w, resref, area, pos),
+            "door" => MakeDoor(w, resref, area, pos, facing),
             _ => ObjectFunctions.Spawn(w, kind.ObjectType, resref, area, pos, facing),
         };
+        // A placeable made while the game runs stands in the way like one the area was made with (as CreateObject does).
+        if (o is Placeable) WalkmeshBuilder.Refresh(w, o);
         if (o != null) data["OBJECT"] = DungeonMasterSystem.Hex(o.Id);
         dms.After(dm, "SPAWN_OBJECT", data);
         return o;
     }
+
+    static Door? MakeDoor(World w, string resref, Area area, Vector3 pos, float facing)
+    {
+        if (w.Loader == null || w.Resources.ReadGff(resref, ResType.Utd) is not { } utd) return null;
+        float bearing = GameObject.BearingFor(facing);
+        var door = w.Loader.CreateDoor(area, utd, pos, bearing);
+        door.ResRef = resref;
+        w.AddToArea(door, area, pos, bearing);
+        return door;
+    }
+
+    /// <summary>
+    /// A square transition trigger (sides of twice <paramref name="halfSize"/>, in metres) that takes whoever steps into it to a door or a
+    /// waypoint (<see cref="DMActions.LinkTransition"/> does the linking), "AreaTransition" by default. Raises the spawn events (OBJECT_TYPE
+    /// 4, no RESREF). Null when the actor may not, the target is neither a door nor a waypoint in an area, or the size is none.
+    /// </summary>
+    public static Trigger? SpawnTransition(World w, DmActor s, Area area, Vector3 pos, float halfSize, GameObject target, string tag = "")
+    {
+        var dms = w.System<DungeonMasterSystem>();
+        if (!DMActions.Allowed(w, s) || halfSize <= 0 || !DMActions.CanLink(target)) return null;
+        var dm = DMActions.Source(w, s);
+        string F(float v) => v.ToString("0.###", CultureInfo.InvariantCulture);
+        var data = new Dictionary<string, string>
+        {
+            ["AREA"] = DungeonMasterSystem.Hex(area.Id), ["OBJECT_TYPE"] = "4", ["POS_X"] = F(pos.X), ["POS_Y"] = F(pos.Y), ["POS_Z"] = F(pos.Z), ["RESREF"] = "",
+        };
+        if (dms.Before(dm, "SPAWN_OBJECT", data)) return null;
+        var t = new Trigger { Position = pos, Tag = tag.Length > 0 ? tag : "AreaTransition", Geometry = Square(pos, halfSize) };
+        w.AddToArea(t, area, pos, 0f);
+        DMActions.Link(t, target);
+        data["OBJECT"] = DungeonMasterSystem.Hex(t.Id);
+        dms.After(dm, "SPAWN_OBJECT", data);
+        return t;
+    }
+
+    static List<Vector3> Square(Vector3 c, float half) => new()
+    {
+        c + new Vector3(-half, -half, 0), c + new Vector3(half, -half, 0), c + new Vector3(half, half, 0), c + new Vector3(-half, half, 0),
+    };
 
     static List<Vector3> Square(Vector3 c) => new()
     {
