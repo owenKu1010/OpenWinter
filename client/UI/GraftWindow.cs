@@ -94,6 +94,7 @@ public partial class GraftWindow : UiTheme.Window
         _bearer = bearer == 0 ? _session.ControlledId : bearer;
         _grafter = 0;
         _shop = null;
+        _workshops = false;
         _note.Visible = false;
         Ask();
         if (Position == Vector2.Zero) Position = ((GetViewportRect().Size - Size) / 2).Floor();
@@ -153,6 +154,7 @@ public partial class GraftWindow : UiTheme.Window
             return;
         }
         if (m.Kind is ShopPanelKind or ShopOffersKind) { OnShopNotify(m); return; }
+        if (m.Kind == ShopsKind) { using var shops = JsonDocument.Parse(m.Json); ReceiveShops(ParseShops(shops.RootElement)); return; }
         if (m.Kind is not (PanelKind or OffersKind or ResultKind)) return;
         using var doc = JsonDocument.Parse(m.Json);
         var d = doc.RootElement;
@@ -236,6 +238,8 @@ public partial class GraftWindow : UiTheme.Window
 
     void Rebuild()
     {
+        if (_workshops) { BuildWorkshops(); return; }
+        _only.Visible = true;
         _who.Text = _shop is { } who ? UiLanguage.F("Grafter: {0}", who.Name) + "   ·   " + UiLanguage.F("Grafting for: {0}", BodyName()) : UiLanguage.F("Grafting for: {0}", BodyName());
         _chart.Point("");
         foreach (var child in _purse.GetChildren()) { _purse.RemoveChild(child); child.QueueFree(); }
