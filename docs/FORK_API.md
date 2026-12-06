@@ -19,6 +19,7 @@
 
 | ApiLevel | 内容 |
 |---|---|
+| 257 | 需求 509（武器熟练类别）：新表 `fork_weaponprof`，`fork_weapons` 的 Prof 列也生效；PnP 下没有简易／军用／异种熟练的人攻击 −4。 |
 | 253 | 需求 504（轻弩、重弩单手射击，装填要空出一只手）：`fork_weaponrange` 加列 `OneHandPenalty`、`OneHandLight`，见该表。只 PnP；经典规则照旧两手。 |
 | 251 | 需求 503（飞行升降时播起降／滑翔／俯冲片段，接 502）：外观在 `fork_motion_app` 里有飞行（`Motion` 1）的行时，服务器按名字对客户端播片段：离地（飞行高度高于悬停，或 ForkFlight 的状态，坠落也算）播一次 `ow_takeoff`；回到地面（降落、下沉到地、被击落着地）播一次 `ow_land`；滑翔播 `ow_glide` 循环、俯冲播 `ow_dive` 循环（俯冲优先于滑翔），结束时发空名字让客户端停掉循环；循环在起飞片段的 1.5 秒后才开始。模型里没有该片段就什么也不播；表里没有的外观完全不动；第一次看到时已经在空中的生物不补播起飞。经典与 PnP 都送，C# `ForkFlightClips`、`ForkFlight.IsDiving`；客户端 `ow_` 开头的动作移动时不被打断，空名字结束循环。 |
 | 250 | 需求 502（龙飞行动画的客户端接口）：新表 `fork_motion_app`（欄 `Appearance Motion Model1`–`Model4`）按外观指定动作模型，先于 `fork_motion` 的行；外观在这张表里有行时，简单模型（龙）也借片段（借来模型动的节点有八成以上是本体骨架的节点才借）；借来的模型里本体没有、名字以 `ow_` 开头的片段（`ow_takeoff`、`ow_land`、`ow_glide`、`ow_dive` 等）也一并带进来，脚本 `PlayCustomAnimation` 找得到。C# `MotionClips.ForAppearance`、`Fits`，`Candidates`／`Source` 多一个外观参数。没有这张表、或外观不在表里时一切照旧。 |
@@ -3025,6 +3026,7 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 | `fork_favored_enemy` | Feat Race Kind | 另加的宿敌专长：种族（-1 不限）与亚种（Air Earth Fire Water Good Evil Lawful Chaotic Native Aquatic Gnoll，空＝不限）（PnP） |
 | `fork_weaponends` | BaseItem Size End NumDice Die CritMult Type | 双头武器两端不同的伤害、重击倍数与类型（PnP；按持用者体型）。不是双头的武器只用 End 0 的列，可以按体型给骰数 |
 | `fork_weaponrange` | BaseItem Feet Increments OneHand OneHandPenalty OneHandLight SizeWeight | 远程武器的射程增量（尺）：每满一个增量攻击 -2，最远 Increments 个增量（空着＝10 个，投掷武器 5 个；PnP）；增量和最远距离都乘上远射、距离武器的倍数（编号 233，C# `ForkWeaponRange.MaxRange(w, 射手, 武器, 弹药, 投掷)`、`ForkShooting.RangeMultiplier`）；再乘射手所在处的重力（重 0.5、轻 2，`ForkGravity.RangeFactor`，编号 168），临时投掷的增量也是；OneHand 1 = 单手射，另一只手可用，一手一把当轻型武器（两种规则都有）；OneHandPenalty（编号 504，PH p.117 的弩：轻弩 2、重弩 4；只 PnP）＝可以单手射，另一只手可以拿盾、武器或另一把弩；另一只手有东西时每次射击减这个数（两手各一把时再加双武器减值，两个减值相加）；另一只手不空就不能装填（挡下，提示要空出一只手，要自己先放下）；OneHandLight 1＝单手拿时算轻武器（轻弩），没填算单手武器（重弩）；没填 OneHandPenalty 的弩照旧要两手；SizeWeight 1 = 重量按持有者体型，小型减半、大型加倍（PnP）。没列的武器不变。专长与附魔对增量的倍数（远射、距离武器）不要另写，放 `fork_shooting` 或 `OW_SHOT_RANGE` |
+| `fork_weaponprof` | BaseItem Category Feat Also | 武器熟练类别（编号 509，PH p.113–114，只 PnP）：Category 写 Simple、Martial、Exotic（或 1、2、3）；没有对应熟练专长的人用这把武器攻击 −4（只扣攻击，不挡装备）。要的专长缺省是 46 简易、45 军用、44 异种；Feat 填了就改要那个专长；Also 另列几个同样算数的专长（空格或逗号隔开：法师、德鲁伊、僧侣、精灵这类职业／种族的几样武器熟练）。这张表的行盖过 `baseitems.2da` 的 ReqFeat0–4；没列的武器照 ReqFeat（正式资料里是空的，所以不扣）。`fork_weapons.2da` 的武器改读自己那一列 `Prof`（盖过这张表）。经典规则不看这张表。C#：`ForkWeaponProf.Feats` |
 | `fork_exotic` | BaseItem Light Double Reach Trip | 异种武器 |
 | `fork_blade` | BaseItem | 匕首类武器 |
 | `fork_natac` | Feat Bonus | 专长给的天生护甲 |
