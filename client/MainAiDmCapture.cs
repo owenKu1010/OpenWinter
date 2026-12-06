@@ -115,6 +115,15 @@ public partial class Main
             GD.Print($"[aidm] asked after load: calls {again.Budget.CallsSession}, problem '{again.LastProblem}'");
             await Shot(dir, "07_after_load");
         }
+        // The panel on a real session: what the model did, what it recorded, how much it used.
+        if (Find(GetTree().Root, n => n is UI.Hud) is UI.Hud hud)
+        {
+            hud.OpenAiDm?.Invoke();
+            await Wait(3.0);
+            await Shot(dir, "08_panel");
+        }
+        var caps = _server.World.AiCapabilities;
+        GD.Print("[aidm] history: " + string.Join(", ", caps.History.Select(h => h.Tool)));
         GetTree().Quit();
     }
 
@@ -203,6 +212,30 @@ public partial class Main
         sys.Paused = true;
         await Wait(3.0);
         await Shot(dir, "p3_answered_undone_paused");
+        // The Options page takes effect in the running game: switch the DM over to another model, then to one that cannot start.
+        // Only while the settings are locked (every capture is): then Commit applies and never writes the player's settings file.
+        if (!Settings.Locked) GD.Print("[aidm] options: skipped, the settings file is not locked");
+        else
+        {
+            var next = Settings.Current.Clone();
+            (next.AiDm.Enabled, next.AiDm.Provider, next.AiDm.Model, next.AiDm.Endpoint) = (true, OpenWinter.Client.Preferences.AiDmOptions.Other, "options-model", "http://localhost:11434/v1");
+            Settings.Commit(next);
+            await Wait(2.5);
+            var now = _server!.World.System<AiDmSystem>();
+            GD.Print($"[aidm] options live: on {now.Director != null}, paused {now.Paused}");
+            next = Settings.Current.Clone();
+            (next.AiDm.ApiKey, next.AiDm.Endpoint) = ("", "not a url");
+            Settings.Commit(next);
+            await Wait(2.5);
+            GD.Print($"[aidm] options bad endpoint: on {now.Director != null}");
+            await Wait(2.5);
+            await Shot(dir, "p5_could_not_start");
+            next = Settings.Current.Clone();
+            next.AiDm.Enabled = false;
+            Settings.Commit(next);
+            await Wait(2.5);
+            GD.Print($"[aidm] options off (back to the file's): on {now.Director != null}");
+        }
         GD.Print("[aidm] panel capture done");
         GetTree().Quit();
     }

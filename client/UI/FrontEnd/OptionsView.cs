@@ -1001,7 +1001,7 @@ public partial class OptionsView : VBoxContainer
         return Row(label, hint, edit);
     }
 
-    /// <summary>The host's AI Dungeon Master (Gameplay → AI Dungeon Master). Takes effect with the next game started from the menu.</summary>
+    /// <summary>The host's AI Dungeon Master (Gameplay → AI Dungeon Master). Takes effect in the running local game (Main.AiDm.cs).</summary>
     static List<(int, string)> AiDmProviders() =>
     [
         (AiDmOptions.Claude, UiLanguage.T("Claude (cloud)")), (AiDmOptions.DeepSeek, UiLanguage.T("DeepSeek (cloud)")),
@@ -1028,7 +1028,7 @@ public partial class OptionsView : VBoxContainer
     {
         var a = _work.AiDm;
         Toggle(UiLanguage.T("AI Dungeon Master"),
-            UiLanguage.T("On: in single player games you start, an AI Dungeon Master describes each new area, answers what you say on the DM channel, and speaks for nearby characters that have no dialogue of their own. Takes effect with the next game you start."),
+            UiLanguage.T("On: in single player games you start, an AI Dungeon Master describes each new area, answers what you say on the DM channel, and speaks for nearby characters that have no dialogue of their own. Takes effect at once in a game you are hosting, a moment after you change it."),
             a.Enabled, v => a.Enabled = v);
         Section(UiLanguage.T("Model"));
         Choice(UiLanguage.T("Where the model runs"),
