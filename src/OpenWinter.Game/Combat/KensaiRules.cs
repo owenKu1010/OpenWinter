@@ -479,7 +479,7 @@ public static class KensaiRules
     }
 
     /// <summary>A spell anyone can aim at a creature (not personal, not only a spot).</summary>
-    static bool AimsAtCreatures(World w, int spell)
+    internal static bool AimsAtCreatures(World w, int spell)
     {
         var t = w.Resources.TwoDA("spells");
         if (t.Get(spell, "Range") == "P") return false;

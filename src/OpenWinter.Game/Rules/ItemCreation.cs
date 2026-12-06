@@ -204,7 +204,7 @@ public static class ItemCreation
             problems = plan.Problems, made,
         }, maker);
 
-    static string SpellName(World w, int spell)
+    internal static string SpellName(World w, int spell)
     {
         var t = w.Resources.TwoDA("spells");
         int strref = t.GetInt(spell, "Name", -1);
