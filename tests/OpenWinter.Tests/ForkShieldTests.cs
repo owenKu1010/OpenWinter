@@ -21,17 +21,17 @@ public class ForkShieldTests
     const string Kinds = """
 2DA V2.0
 
-   Label Name BaseItem Material AC CheckPenalty SpellFailure Weight Cost Kind Druid
-0 light_steel 輕鋼盾 14 steel 1 -1 5 60 9 light 0
-1 light_wood Light_Wooden_Shield 14 wood 1 -1 5 50 3 light 1
-2 buckler 小圓盾 14 **** 1 -1 5 50 15 buckler 0
-3 heavy_steel Heavy_Steel_Shield 56 steel 2 -2 15 150 20 heavy 0
-4 heavy_wood Heavy_Wooden_Shield 56 wood 2 -2 15 100 7 heavy 1
-5 tower Tower_Shield 57 **** 4 -10 50 450 30 tower 1
-6 dastana 達斯塔那小盾 14 **** 1 -1 5 50 25 light 0
-7 shield_hide 生皮盾 56 hide 3 -3 30 300 50 heavy 1
-8 steel_tower 鋼塔盾 57 steel 4 -10 50 1000 75 tower 0
-9 tessen 鐵扇 14 wood 1 0 5 70 12 light 1
+   Label Name BaseItem Material AC CheckPenalty SpellFailure Weight Cost Kind Druid MaxDex
+0 light_steel 輕鋼盾 14 steel 1 -1 5 60 9 light 0 ****
+1 light_wood Light_Wooden_Shield 14 wood 1 -1 5 50 3 light 1 ****
+2 buckler 小圓盾 14 **** 1 -1 5 50 15 buckler 0 ****
+3 heavy_steel Heavy_Steel_Shield 56 steel 2 -2 15 150 20 heavy 0 ****
+4 heavy_wood Heavy_Wooden_Shield 56 wood 2 -2 15 100 7 heavy 1 ****
+5 tower Tower_Shield 57 **** 4 -10 50 450 30 tower 1 2
+6 dastana 達斯塔那小盾 14 **** 1 -1 5 50 25 light 0 ****
+7 shield_hide 生皮盾 56 hide 3 -3 30 300 50 heavy 1 4
+8 steel_tower 鋼塔盾 57 steel 4 -10 50 1000 75 tower 0 2
+9 tessen 鐵扇 14 wood 1 0 5 70 12 light 1 ****
 """;
 
     /// <summary>The supplements' bolt-on gear: only its weight and price are applied so far.</summary>
@@ -235,5 +235,14 @@ public class ForkShieldTests
         Assert.Equal(0, ForkGear.ExtraWeightTenths(w, lining.Template));
         Assert.Equal(250, ForkGear.ExtraCost(w, lining.Template));
         Assert.Equal("薊毛內襯", ForkGear.Name(w, lining.Template));
+    }
+
+    [Fact]
+    public void ATowerShieldCapsDexterityAndATableWithoutTheColumnDoesNot()
+    {
+        var w = Make();
+        Assert.Equal(2, ForkShield.MaxDex(w, Shield(57, "tower")));
+        Assert.Equal(4, ForkShield.MaxDex(w, Shield(56, "shield_hide")));
+        Assert.Equal(ForkShield.Unknown, ForkShield.MaxDex(w, Shield(14, "buckler")));
     }
 }

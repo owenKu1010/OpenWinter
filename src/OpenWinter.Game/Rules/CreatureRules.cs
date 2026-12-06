@@ -836,6 +836,9 @@ public static partial class CreatureRules
             }
             if (limit >= 0) dex = Math.Min(dex, ForkMithral.MaxDex(w, armour, limit));
         }
+        // A shield may cap Dexterity too (PHB: the tower shield, +2); the lower of the two caps applies.
+        if (c.Equipment.TryGetValue(EquipSlot.LeftHand, out var capShield) && ForkShield.MaxDex(w, capShield) is var shieldCap and >= 0)
+            dex = Math.Min(dex, ForkMithral.MaxDex(w, capShield, shieldCap));
         p.Dex = dex + Combat.ForkClassRules.UnfetteredDefense(w, c);       // Invisible Blade: lost with the Dexterity bonus
         p.Size = poly == null ? SizeACModifier(w, c.Size) : 0;
 
