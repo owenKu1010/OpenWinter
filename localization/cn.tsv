@@ -8607,3 +8607,8 @@ Legacy script switches	旧版脚本开关
 The module switches of the old (PRC8) scripts that still play a part in this game, each with what it does.	旧版（PRC8）脚本在本游戏仍起作用的模组开关，逐项附说明。
 These are the old scripts' own switches. A value changed here is written to the module each time one loads (a new game, the next module, a saved game), unless the module sets that switch itself; it stands over the tabletop rules' own value for it. In multiplayer the host's settings decide. Switches the native systems have taken over are not listed.	这些是旧版脚本自己的开关。这里改的值，每次载入模组（新游戏、战役下一章、读档）都会写进模组，除非模组自己设了那个开关；它优先于桌面规则为该开关定的值。多人游戏以主机设置为准。已被原生系统取代的开关不列出。
 Restore all defaults	全部恢复默认
+Ectopic Adept	星质导师
+Resilient Construct	塑性构装体
+Rapid Creation	快速创造
+Double Creation	双重创造
+Skill Focus (Craft (sculpting))	技能专攻：工艺（雕塑）
