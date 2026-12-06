@@ -524,6 +524,7 @@ public class AiDmTests
         public readonly FakeProvider Provider = new();
         public readonly AiDmSystem Sys;
         public readonly List<string> Seen = [];
+        public readonly List<(string Kind, string Json)> Notified = [];
         OpenWinter.Net.LoopbackConnection? _client;
         uint _me;
 
@@ -562,6 +563,7 @@ public class AiDmTests
                 var r = new OpenWinter.Net.MessageReader(data);
                 if (r.Type == OpenWinter.Net.MessageType.Chat) Seen.Add(OpenWinter.Net.ChatMessage.Read(r).Text);
                 else if (r.Type == OpenWinter.Net.MessageType.ControlObject) _me = OpenWinter.Net.ControlObjectMessage.Read(r).ObjectId;
+                else if (r.Type == OpenWinter.Net.MessageType.Notify) { var note = OpenWinter.Net.NotifyMessage.Read(r); Notified.Add((note.Kind, note.Json)); }
             }
         }
 
@@ -569,6 +571,14 @@ public class AiDmTests
         {
             _client!.Send(new OpenWinter.Net.ChatSendMessage { Channel = channel, Text = text }.Write());
             Tick();
+        }
+
+        /// <summary>Presses a button of the panel (or only asks, with no action) and returns the state it answers with.</summary>
+        public JsonElement Panel(OpenWinter.Game.Objects.Creature pc, string action = "", int id = 0)
+        {
+            Assert.True(OpenWinter.Game.Requests.ClientRequests.Handle(World, pc, "aidm-panel", JsonSerializer.Serialize(new { action, id })));
+            Tick();
+            return JsonDocument.Parse(Notified.Last(n => n.Kind == "aidm-panel").Json).RootElement;
         }
 
         /// <summary>Ticks until no call is in flight or waiting.</summary>
@@ -993,6 +1003,85 @@ public class AiDmTests
         g.Say(OpenWinter.Net.ChatChannel.Dm, "撤销");
         g.Settle();
         Assert.Contains(g.Seen, x => x.Contains("没有可以撤销的动作"));
+    }
+
+    [DataFact]
+    public void The_panel_shows_what_a_player_may_know_and_its_buttons_work()
+    {
+        using var g = new Game(s => s.ApiKey = "sk-panel-secret");
+        var pc = g.Join();
+        g.Settle();
+        var scenes = new List<string>();
+        g.Provider.Answer = r => { scenes.Add(r.Scene); return Task.FromResult(new AiDmReply(AiDmStop.Ok, "", [], 10, 5)); };
+        var t = new AiDmTrigger(true, pc.Id, "x");
+        g.Sys.Campaign.Pact.Avoid.Add("蜘蛛");
+        g.Sys.Campaign.Summary("你们到了学院。");
+        var npc = g.Npc(pc, "");
+        Assert.Null(g.Sys.Executor!.Execute(t, Call("npc_follow", JsonSerializer.Serialize(new { npc = "#" + npc.Id.ToString("x"), whom = "#" + pc.Id.ToString("x") }))));
+        Assert.Null(g.Sys.Executor.Execute(t, Call("remember", JsonSerializer.Serialize(new { kind = "fact", text = "The dean is the hidden villain." }))));
+        Assert.Null(g.Sys.Executor.AskConsent!(t, Call("narrate", JsonSerializer.Serialize(new { text = "商人收下了你的佩剑。" })), "我想让商人收走你的佩剑作抵押。"));
+
+        // The state: the request, the kinds of action, the agreement and the recap; never a note's text or the key.
+        var state = g.Panel(pc);
+        Assert.True(state.GetProperty("on").GetBoolean());
+        Assert.False(state.GetProperty("paused").GetBoolean());
+        Assert.Equal("我想让商人收走你的佩剑作抵押。", state.GetProperty("consent").GetProperty("text").GetString());
+        var history = state.GetProperty("history").EnumerateArray().ToList();
+        Assert.Equal(["remember", "npc_follow"], history.Select(h => h.GetProperty("tool").GetString()));
+        Assert.False(history[0].GetProperty("canUndo").GetBoolean());
+        Assert.True(history[1].GetProperty("canUndo").GetBoolean());
+        Assert.Equal("蜘蛛", state.GetProperty("pact").GetProperty("avoid")[0].GetString());
+        Assert.Equal("你们到了学院。", state.GetProperty("recap").GetString());
+        string raw = g.Notified.Last(n => n.Kind == "aidm-panel").Json;
+        Assert.DoesNotContain("hidden villain", raw);
+        Assert.DoesNotContain("sk-panel-secret", raw);
+
+        // Agree: the action is done and nothing waits any more.
+        state = g.Panel(pc, "yes");
+        g.Settle();
+        Assert.Contains(g.Seen, x => x.Contains("商人收下了你的佩剑。"));
+        Assert.Equal(JsonValueKind.Null, g.Panel(pc).GetProperty("consent").ValueKind);
+
+        // Take back one action by its id.
+        int id = history[1].GetProperty("id").GetInt32();
+        state = g.Panel(pc, "undo", id);
+        Assert.Contains(g.Seen, x => x.Contains("已撤销那个动作"));
+        Assert.True(state.GetProperty("history").EnumerateArray().First(h => h.GetProperty("id").GetInt32() == id).GetProperty("undone").GetBoolean());
+
+        // Pause is the host's: a player on someone else's server cannot, the host of a single-player game can.
+        Assert.False(state.GetProperty("canPause").GetBoolean());
+        Assert.False(g.Panel(pc, "pause").GetProperty("paused").GetBoolean());
+        g.Server.Options.SaveGames = true;
+        state = g.Panel(pc, "pause");
+        Assert.True(state.GetProperty("canPause").GetBoolean());
+        Assert.True(state.GetProperty("paused").GetBoolean());
+        int before = scenes.Count;
+        g.Say(OpenWinter.Net.ChatChannel.Dm, "在吗？");
+        g.Settle();
+        Assert.Equal(before, scenes.Count);
+        Assert.Contains(g.Seen, x => x.Contains("我已暂停"));
+        Assert.False(g.Panel(pc, "resume").GetProperty("paused").GetBoolean());
+        g.Say(OpenWinter.Net.ChatChannel.Dm, "在吗？");
+        g.Settle();
+        Assert.Equal(before + 1, scenes.Count);
+    }
+
+    [DataFact]
+    public void Narration_goes_to_the_banner_and_stays_in_the_chat_as_its_record()
+    {
+        using var g = new Game();
+        var pc = g.Join();
+        g.Settle();
+        var t = new AiDmTrigger(true, pc.Id, "x");
+        Assert.Null(g.Sys.Executor!.Execute(t, Call("narrate", JsonSerializer.Serialize(new { text = "远处传来钟声。" }))));
+        Assert.Null(g.Sys.Executor.Execute(t, Call("whisper_player", JsonSerializer.Serialize(new { player = "#" + pc.Id.ToString("x"), text = "你认得这钟声。" }))));
+        g.Tick();
+        var banners = g.Notified.Where(n => n.Kind == "narrate").Select(n => JsonDocument.Parse(n.Json).RootElement).ToList();
+        Assert.Equal(["远处传来钟声。", "你认得这钟声。"], banners.Select(b => b.GetProperty("text").GetString()));
+        Assert.Equal([OpenWinter.Game.WorldNarration.Normal, OpenWinter.Game.WorldNarration.Whisper], banners.Select(b => b.GetProperty("style").GetInt32()));
+        Assert.All(banners, b => Assert.Equal("城主", b.GetProperty("from").GetString()));
+        Assert.Contains(g.Seen, x => x == "【城主】远处传来钟声。");
+        Assert.Contains(g.Seen, x => x == "【城主·私语】你认得这钟声。");
     }
 
     [DataFact]

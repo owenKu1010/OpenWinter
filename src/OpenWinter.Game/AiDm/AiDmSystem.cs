@@ -43,10 +43,16 @@ public sealed class AiDmSystem : IWorldSystem
         /// <summary>The one request waiting for the player's yes or no, and for how many seconds it has waited.</summary>
         public (AiDmTrigger Trigger, AiDmToolCall Call, string Text)? Consent;
         public float ConsentAge;
+        /// <summary>The host's pause, for a world without a server (tests); with one it is kept in <see cref="Setup"/>.</summary>
+        public bool Paused;
     }
 
     /// <summary>How the host switched the DM on for a server, so the world a loaded game brings in takes it over.</summary>
-    sealed record Setup(AiDmSettings Settings, IAiDmProvider? Provider, string? LogFolder, Func<DateTime>? Clock);
+    sealed record Setup(AiDmSettings Settings, IAiDmProvider? Provider, string? LogFolder, Func<DateTime>? Clock)
+    {
+        /// <summary>The host paused the DM (the panel). Kept here so that loading a game does not start it again.</summary>
+        public bool Paused;
+    }
 
     static readonly System.Runtime.CompilerServices.ConditionalWeakTable<AiDmSystem, Host> Hosts = new();
     static readonly System.Runtime.CompilerServices.ConditionalWeakTable<GameServer, Setup> Setups = new();
@@ -99,8 +105,9 @@ public sealed class AiDmSystem : IWorldSystem
         _goOn.Clear();
         if (_world.Output is GameServer server)
         {
+            bool paused = Setups.TryGetValue(server, out var old) && old.Paused;
             Setups.Remove(server);
-            if (settings.Enabled) Setups.Add(server, new Setup(settings, provider, logFolder, clock));
+            if (settings.Enabled) Setups.Add(server, new Setup(settings, provider, logFolder, clock) { Paused = paused });
         }
         if (!settings.Enabled) return;
         var executor = _executor = new AiDmWorldExecutor(_world, settings, Players, Note) { AskConsent = AskConsent };
@@ -235,6 +242,11 @@ public sealed class AiDmSystem : IWorldSystem
     string? Ask(AiDmTrigger trigger, string now, IReadOnlyCollection<string>? opened = null)
     {
         if (Director == null || _executor == null || _world.Get(trigger.Player) is not Creature { Area: { } area } pc) return "off";
+        if (Paused)
+        {
+            if (trigger.AskedByPlayer) _world.Output?.SendMessage(pc, "【城主】我已暂停。在城主面板按「继续」后再叫我。");
+            return "paused";
+        }
         var party = new List<Creature> { pc };
         party.AddRange(Players().Where(p => p != pc && p.Area == area));
         var scene = AiDmScene.Read(_world, party);
@@ -313,6 +325,84 @@ public sealed class AiDmSystem : IWorldSystem
         return true;
     }
 
+    // ---- the player's panel ---------------------------------------------------------------------------------------
+
+    /// <summary>The host's pause: nothing is asked of the model while it is on. A request already waiting for consent can still be answered.</summary>
+    public bool Paused
+    {
+        get => _world.Output is GameServer server && Setups.TryGetValue(server, out var setup) ? setup.Paused : H.Paused;
+        set
+        {
+            if (_world.Output is GameServer server && Setups.TryGetValue(server, out var setup)) setup.Paused = value;
+            else H.Paused = value;
+            if (value) _waiting = null;
+        }
+    }
+
+    /// <summary>Who may pause the DM: the host of a single-player game, or a dungeon master.</summary>
+    public bool MayPause(Creature pc) => pc.Player?.IsDM == true || pc.IsDMAvatar || _world.Output is not GameServer server || server.Options.SaveGames;
+
+    /// <summary>
+    /// What the panel shows a player. Only what the player may know: which kind of action the DM took (never its
+    /// arguments, which can hold what is still hidden), their own agreement, the recap they were already shown.
+    /// Never the key, the endpoint or a provider's error text.
+    /// </summary>
+    public object PanelState(Creature pc)
+    {
+        var budget = Director?.Budget;
+        var pact = Campaign.Pact;
+        string problem = Director?.LastProblem switch
+        {
+            null or "" => "",
+            "daily token budget used up" => "budget",
+            "too many calls this minute" => "rate",
+            "cooling down" => "",
+            _ => "error",
+        };
+        return new
+        {
+            on = Director != null,
+            paused = Paused,
+            canPause = MayPause(pc),
+            busy = Director?.Busy == true,
+            model = Director != null ? _settings.Model : "",
+            tokens = budget?.TokensToday ?? 0,
+            budget = Director != null ? _settings.DailyTokenBudget : 0,
+            calls = budget?.CallsSession ?? 0,
+            problem,
+            consent = H.Consent is { } c ? new { text = c.Text } : null,
+            history = _world.AiCapabilities.History.Select(h => new { id = h.Id, tool = h.Tool, canUndo = h.CanUndo, undone = h.Undone, at = new DateTimeOffset(h.At, TimeSpan.Zero).ToUnixTimeSeconds() }).ToList(),
+            pact = new { done = pact.Done, style = pact.Style, tone = pact.Tone, difficulty = pact.Difficulty, background = pact.Background, avoid = pact.Avoid.ToList() },
+            recap = Campaign.Summaries.Count > 0 ? Campaign.Summaries[^1] : "",
+        };
+    }
+
+    /// <summary>A button of the panel: "yes"/"no" to the waiting request, "undo" (one action by id, or the last), "pause"/"resume".</summary>
+    public void PanelAct(Creature pc, string action, int id = 0)
+    {
+        if (Director == null || !Players().Contains(pc) && !MayPause(pc)) return;
+        switch (action)
+        {
+            case "yes" or "no":
+                if (H.Consent != null) Answered(pc, action);
+                break;
+            case "undo" when id > 0:
+                var caps = _world.AiCapabilities;
+                var entry = caps.History.FirstOrDefault(h => h.Id == id);
+                string? why = caps.Undo(id);
+                if (why == null && entry != null) Note(pc.Area, $"{Name(pc)} took back your action {entry.Tool} ({entry.UndoLabel}). It no longer stands.");
+                _world.Output?.SendMessage(pc, why == null ? "【城主】已撤销那个动作。" : why.StartsWith("a later action") ? "【城主】要先撤销它之后的动作。" : "【城主】这个动作现在无法撤销。");
+                break;
+            case "undo":
+                Undone(pc, "undo");
+                break;
+            case "pause" or "resume" when MayPause(pc):
+                Paused = action == "pause";
+                foreach (var p in Players()) _world.Output?.SendMessage(p, Paused ? "【城主】已暂停。" : "【城主】我回来了。");
+                break;
+        }
+    }
+
     /// <summary>Session zero: put once to a new game's player. One free answer on the DM channel covers it; the model sorts it into the agreement.</summary>
     public const string SessionZero = "【城主】开始之前，想先听听你想要怎样的冒险。请在城主频道用一两句话告诉我："
         + "①偏好探索、战斗还是剧情；②基调（英雄、黑暗、轻松……）；③难度（轻松／普通／困难）；④你的角色来自哪里、在意什么；⑤有什么内容不想遇到。"
@@ -325,7 +415,7 @@ public sealed class AiDmSystem : IWorldSystem
     /// <summary>Asks for the summary of what has happened, with the planning model when the host set one. It skips the cooldown: it is bookkeeping, not chatter.</summary>
     void Summarize(Creature pc)
     {
-        if (Director == null || _executor == null || pc.Area is not { } area) return;
+        if (Director == null || _executor == null || Paused || pc.Area is not { } area) return;
         var scene = AiDmScene.Read(_world, [pc]);
         if (_recent.TryGetValue(area.Id, out var lines)) scene.Recent.AddRange(lines);
         scene.Remembered.AddRange(Campaign.Relevant([], _world.Events.GameHours));

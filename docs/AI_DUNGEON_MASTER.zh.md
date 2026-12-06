@@ -61,6 +61,21 @@ Command Code 只支持它走 `/chat/completions` 的模型（OpenAI 与开源模
 
 每个新系统要告诉城主它能看什么、能做什么：实现 `IAiDmCapability`（`Summary`、`Guide`、`Covers`、`Scene`、`Tools`），放在游戏程序集里即可被自动收集。范本是 `AiDm/AiDmCards.cs`。没有卡、也没在 `tests/OpenWinter.Tests/AiDmExempt.tsv` 写理由的系统，`AiDmCoverageTests` 会报告（目前只报告，不挡）。
 
+## 城主面板
+
+HUD 右下角菜单的「AI 城主」按钮（眼睛图标）打开 `client/UI/AiDmWindow.cs`：城主在不在场、今日用量、等你回答的请求（羊皮便条，按「同意」或「拒绝」）、城主做过的事（每条可撤销的有「撤销」按钮）、你的要求（开团问答记下的）、前情提要、对城主说话的输入栏，以及主机的「暂停城主」。
+
+- 请求 `aidm-panel` `{action?, id?}`：`action` 为空只问状态；`yes`／`no` 回答等待中的请求；`undo` 带 `id` 撤销那一条、不带则撤销最近可撤销的一条；`pause`／`resume` 只有单人游戏的主机或 DM 能用。
+- 回覆是同名通知（`AiDmSystem.PanelState`）：`on paused canPause busy model tokens budget calls problem consent{text} history[{id,tool,canUndo,undone,at}] pact{done,style,tone,difficulty,background,avoid[]} recap`。
+- 面板只给玩家可以知道的东西：动作只给工具名，不给参数与结果（里面可能有还没揭晓的事）；城主的笔记、密钥、服务器地址、供应商的错误原文都不给。`problem` 只有 `budget`、`rate`、`error` 三种。
+- 暂停期间不调用模型，背景时钟到期后留到继续时再触发；等待中的请求仍可回答。暂停记在主机这一侧，读档后仍然是暂停，不写进存档。
+
+## 旁白横幅
+
+城主的 `narrate` 与 `whisper_player` 除了聊天栏那一行（记录，带「【城主】」前缀），还各发一个 `narrate` 通知 `{text, style, from}`（需求 488 的格式；style 0 旁白、1 场景标题、2 私语）。客户端 `client/UI/NarrationBanner.cs` 把它显示在画面上方中间：两条细线之间的一段文字，一次一段，后来的排队（最多 6 段），按长度停留 4～16 秒，点一下收起。私语用城主频道的紫色并注明「只有你听得见」。模组脚本用 `world.Narrate`／NWNX 发的旁白同样会显示。
+
+城主的工具没有直接调 `world.Narrate`，因为它写进聊天栏的那一行不带名字；等它能选择聊天行的写法后可以改回去。
+
 ## 没做
 
-城主面板与旁白横幅；多人；自由团（无模组剧情）；招募与离队；Command Code 的 `/messages`、`/responses` 路径。云端三家尚未用真密钥实测。
+多人；自由团（无模组剧情）；招募与离队；Command Code 的 `/messages`、`/responses` 路径。云端三家尚未用真密钥实测。

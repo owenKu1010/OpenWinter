@@ -18,6 +18,17 @@ public sealed class NarrationCard : IAiDmCapability
     public IReadOnlyList<Type> Covers => [typeof(AiDmSystem)];
     public IReadOnlyList<AiDmToolSpec> Tools => Specs;
 
+    /// <summary>
+    /// One player's copy of a passage: the <c>narrate</c> notify the client shows as a banner (request 488's shape), and the
+    /// chat line as the record. Not <see cref="WorldNarration.Narrate"/> itself, whose chat line carries no name: in the
+    /// log the DM's words must be told from the server's.
+    /// </summary>
+    static void Tell(World world, Creature pc, string text, string chat, int style)
+    {
+        world.Output!.Notify("narrate", pc, new { text, style, from = Narrator }, pc);
+        world.Output.SendMessage(pc, chat);
+    }
+
     public static readonly IReadOnlyList<AiDmToolSpec> Specs =
     [
         new("narrate", 1, "Describe the scene or what happens, to every player in the area. Use for scene-setting and consequences, not for an NPC's words.",
@@ -27,7 +38,7 @@ public sealed class NarrationCard : IAiDmCapability
             Execute: (ctx, a) =>
             {
                 string text = a.Str("text").Trim();
-                foreach (var pc in ctx.Party.Players) ctx.World.Output!.SendMessage(pc, $"【{Narrator}】{text}");
+                foreach (var pc in ctx.Party.Players) Tell(ctx.World, pc, text, $"【{Narrator}】{text}", WorldNarration.Normal);
                 ctx.Note(ctx.Party.Area, "You narrated: " + text);
                 return AiDmDone.Ok("narrated");
             }) { Resident = true },
@@ -39,7 +50,7 @@ public sealed class NarrationCard : IAiDmCapability
             {
                 var pc = a.Creature("player")!;
                 string text = a.Str("text").Trim();
-                ctx.World.Output!.SendMessage(pc, $"【{Narrator}·私语】{text}");
+                Tell(ctx.World, pc, text, $"【{Narrator}·私语】{text}", WorldNarration.Whisper);
                 ctx.Note(pc.Area, $"You told {pc.DisplayName(ctx.World.Resources.Talk)} privately: {text}");
                 return AiDmDone.Ok("told");
             }) { Resident = true },
