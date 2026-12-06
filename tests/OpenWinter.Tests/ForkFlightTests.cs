@@ -23,6 +23,7 @@ public class ForkFlightTests
         public Sky(int man = ForkFlight.Average, int speed = 40)
         {
             Pc = _f.Join("Flier").Item1.Creature!;
+            World.Systems.RemoveAll(x => x is ForkRandomWeather);          // these tests set the wind themselves; the random weather would roll its own over it
             Set(ForkFlight.SpeedLocal, speed);
             Set(ForkFlight.ManeuverLocal, man);
         }
