@@ -217,6 +217,17 @@ public partial class ClassPanelWindow : UiTheme.Window
             // Rows of one class sit close; a class from the next starts after a clear gap (spacing groups, not boxes).
             if (!first) _list.AddChild(new Control { CustomMinimumSize = new Vector2(0, Palette.Space1), MouseFilter = MouseFilterEnum.Ignore });
             first = false;
+            if (g.Id.StartsWith("locked:"))
+            {
+                // A class of yours whose panel has nothing to show yet: greyed, with what it is waiting for.
+                var locked = Ui.VBox(Palette.Space1);
+                locked.Modulate = new Color(1, 1, 1, 0.55f);
+                locked.AddChild(GroupHeader(UiLanguage.T(g.Title), g.Icon));
+                foreach (var r in g.Rows)
+                    locked.AddChild(Wrapped("🔒 " + (r.Label == "Locked" ? "" : UiLanguage.T(r.Label) + "：") + UiLanguage.T(r.Value), Palette.TextMuted));
+                _list.AddChild(locked);
+                continue;
+            }
             _list.AddChild(GroupHeader(UiLanguage.T(g.Title), g.Icon));
             if (g.Id == "class:lycanthrope" && LycanBlock(g) is { } lycan) _list.AddChild(lycan);
             foreach (var row in g.Rows) if (!(g.Id == "class:lycanthrope" && LycanHidden(row))) _list.AddChild(Draw(row));
