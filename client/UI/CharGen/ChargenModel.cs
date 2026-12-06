@@ -132,7 +132,7 @@ public sealed class ChargenModel
     public int CostOf(int score) => score <= AbilityMin ? 0 : Cost[Math.Min(score - AbilityMin, Cost.Length - 1)];
 
     /// <summary>The feat step tab a feat is listed on (<see cref="OpenWinter.Client.Gameplay.FeatPicking.Tabs"/>).</summary>
-    public string FeatTab(int id) => OpenWinter.Client.Gameplay.FeatPicking.TabOf(FeatName(id), Feats.GetValueOrDefault(id)?.Str("category") ?? "");
+    public string FeatTab(int id) => OpenWinter.Client.Gameplay.FeatPicking.TabOf(FeatName(id), Feats.GetValueOrDefault(id)?.Str("category") ?? "", Feats.GetValueOrDefault(id)?.Str("kind") ?? "");
 
     public string FeatName(int id) => Feats.TryGetValue(id, out var f) ? f.Name : $"Feat {id}";
     public string SpellName(int id) => Spells.TryGetValue(id, out var s) ? s.Name : $"Spell {id}";

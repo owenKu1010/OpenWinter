@@ -69,6 +69,8 @@ public sealed partial class LevelSteps
     /// <summary>专长分页（all/combat/defense/cast/psionic/class/other）与「显示未满足前置的专长」开关，重绘后保留。</summary>
     public string FeatTab = "all";
     public bool ShowLockedFeats;
+    /// <summary>The kinds the player has opened on the feat list's "All" tab (all start folded: the list is long).</summary>
+    static readonly HashSet<string> FeatOpenGroups = new();
 
     string FeatTabOf(int feat) => Model.FeatTab(feat);
 
@@ -359,6 +361,7 @@ public sealed partial class LevelSteps
         var options = plan.FeatOptions(ch.Feats).OrderBy(Model.FeatName).ToList();
         var lockedOptions = locked.Keys.OrderBy(Model.FeatName).ToList();
         var shown = new List<int>();
+        var headerKeys = new Dictionary<int, string>();   // list row of a kind's heading -> the kind
         void FillAvailable()
         {
             available.Clear();
@@ -366,25 +369,50 @@ public sealed partial class LevelSteps
             string q = filter.Text.Trim();
             bool Visible(int f) => (FeatTab == "all" || FeatTabOf(f) == FeatTab)
                 && (q.Length == 0 || Model.FeatName(f).Contains(q, StringComparison.OrdinalIgnoreCase));
-            foreach (var f in options.Where(Visible))
+            headerKeys.Clear();
+            // The "All" tab folds the feats by kind (a heading each, click to open); a search keeps every group open, and so
+            // does a single kind's own tab, which has no headings at all.
+            bool folding = FeatTab == "all";
+            bool Open(string key) => q.Length > 0 || FeatOpenGroups.Contains(key);
+            int KindOrder(int f) => Array.FindIndex(FeatPicking.Tabs, t => t.Key == FeatTabOf(f));
+            // 可选的在前、未满足前置条件的（灰色，不能加入，悬停和点选都能看到缺什么）接在同一种类后面
+            var rows = options.Where(Visible).Select(f => (F: f, Locked: false))
+                .Concat(ShowLockedFeats ? lockedOptions.Where(Visible).Select(f => (F: f, Locked: true)) : [])
+                .OrderBy(r => folding ? KindOrder(r.F) : 0).ThenBy(r => r.Locked).ToList();
+            string? current = null;
+            foreach (var (f, isLocked) in rows)
             {
-                var name = Model.FeatName(f);
-                var groups = plan.GroupsOf(f);
-                bool bonusOnly = !plan.GeneralChoices.Contains(f) && groups.Length == 0;
-                int i = available.AddItem(name + (groups.Length > 0 ? "  · " + groups : bonusOnly ? UiLanguage.T("  · bonus") : ""), ChargenModel.Icon(Content, Model.Feats.GetValueOrDefault(f)?.Icon ?? ""));
-                if (bonusOnly) available.SetItemCustomFgColor(i, Palette.Accent);
-                available.SetItemTooltip(i, bonusOnly ? UiLanguage.F("{0}: only as a {1} bonus feat", name, Model.ClassName(plan.Class)) : UiLanguage.F("{0}: double-click to take it", name));
-                shown.Add(f);
-            }
-            // 未满足前置条件的专长：灰色排在可选之后，不能加入，悬停和点选都能看到缺什么
-            if (ShowLockedFeats)
-                foreach (var f in lockedOptions.Where(Visible))
+                string kind = FeatTabOf(f);
+                if (folding && kind != current)
                 {
-                    int i = available.AddItem(Model.FeatName(f), ChargenModel.Icon(Content, Model.Feats.GetValueOrDefault(f)?.Icon ?? ""));
+                    current = kind;
+                    int count = rows.Count(r => FeatTabOf(r.F) == kind);
+                    string label = FeatPicking.Tabs.FirstOrDefault(t => t.Key == kind).Label ?? "Other";
+                    int h = available.AddItem($"{(Open(kind) ? "▾" : "▸")}  {UiLanguage.T(label)}   {count}", null, false);
+                    available.SetItemCustomFgColor(h, Palette.AccentBright);
+                    available.SetItemTooltip(h, UiLanguage.T("Click to fold or unfold"));
+                    headerKeys[h] = kind;
+                    shown.Add(-1);
+                }
+                if (folding && !Open(kind)) continue;
+                var name = Model.FeatName(f);
+                var icon = ChargenModel.Icon(Content, Model.Feats.GetValueOrDefault(f)?.Icon ?? "");
+                if (isLocked)
+                {
+                    int i = available.AddItem(name, icon);
                     available.SetItemCustomFgColor(i, Palette.TextSecondary with { A = 0.6f });
                     available.SetItemTooltip(i, UiLanguage.T("Prerequisites not met") + "\n" + ClassReasonText.FeatChinese(locked[f].Why));
-                    shown.Add(f);
                 }
+                else
+                {
+                    var groups = plan.GroupsOf(f);
+                    bool bonusOnly = !plan.GeneralChoices.Contains(f) && groups.Length == 0;
+                    int i = available.AddItem(name + (groups.Length > 0 ? "  · " + groups : bonusOnly ? UiLanguage.T("  · bonus") : ""), icon);
+                    if (bonusOnly) available.SetItemCustomFgColor(i, Palette.Accent);
+                    available.SetItemTooltip(i, bonusOnly ? UiLanguage.F("{0}: only as a {1} bonus feat", name, Model.ClassName(plan.Class)) : UiLanguage.F("{0}: double-click to take it", name));
+                }
+                shown.Add(f);
+            }
         }
         void BuildTabs()
         {
@@ -425,6 +453,12 @@ public sealed partial class LevelSteps
         }
         available.ItemSelected += i => Describe?.Invoke("feat", shown[(int)i]);
         available.ItemActivated += _ => Add();
+        available.ItemClicked += (i, _, button) =>
+        {
+            if (button != (long)MouseButton.Left || !headerKeys.TryGetValue((int)i, out var kind)) return;
+            if (!FeatOpenGroups.Remove(kind)) FeatOpenGroups.Add(kind);
+            FillAvailable();
+        };
         chosen.ItemSelected += i => Describe?.Invoke("feat", ch.Feats[(int)i]);
         chosen.ItemActivated += _ => Remove();
         var add = Ui.Button("Add", Add, "", null);
@@ -823,7 +857,8 @@ public sealed partial class LevelSteps
                     card.Visible = Taken(v) || (VariantsTab != 1 || v.RestoreRank == 0) && Matches(v, VariantsSearch);
                     if (card.Visible) shown++;
                 }
-                bool folded = VariantsFolded.Contains(key);
+                // Folded until opened; a search, or a variant already taken in the group, keeps it open.
+                bool folded = !(VariantsOpen.Contains(key) || VariantsSearch.Length > 0 || list.Any(x => Taken(x.V)));
                 section.Visible = shown > 0;
                 grid.Visible = !folded;
                 head.Text = $"{(folded ? "▸" : "▾")}  {title}   {shown}";
@@ -859,7 +894,7 @@ public sealed partial class LevelSteps
                 head.AddThemeColorOverride("font_color", Palette.AccentBright);
                 head.AddThemeColorOverride("font_hover_color", Palette.AccentBright.Lightened(0.2f));
                 head.TooltipText = UiLanguage.T("Click to fold or unfold");
-                head.Pressed += () => { if (!VariantsFolded.Remove(key)) VariantsFolded.Add(key); Filter(); };
+                head.Pressed += () => { if (!VariantsOpen.Remove(key)) VariantsOpen.Add(key); Filter(); };
                 headRow.AddChild(head);
                 headRow.AddChild(new ColorRect { Color = Palette.Accent with { A = 0.3f }, CustomMinimumSize = new Vector2(0, 1), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter, MouseFilter = Control.MouseFilterEnum.Ignore });
                 section.AddChild(headRow);
@@ -944,7 +979,8 @@ public sealed partial class LevelSteps
     static int VariantsTab;   // 0 all, 1 fully played, 2 none
     static int VariantsGroupBy;
     static string VariantsSearch = "";
-    static readonly HashSet<string> VariantsFolded = new();
+    /// <summary>The variant groups the player has opened (all start folded: the list is long).</summary>
+    static readonly HashSet<string> VariantsOpen = new();
 
     /// <summary>Whether a variant's name, description, book or replaced features hold every word typed (any case).</summary>
     static bool Matches(LevelPlanView.VariantView v, string query)
