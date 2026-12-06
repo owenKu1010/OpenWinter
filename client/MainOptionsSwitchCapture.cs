@@ -20,6 +20,29 @@ public partial class Main
         GetTree().Quit(0);
     }
 
+    // --capture-menu-switch <dir> --options-pnp: the PnP sub-rules page: as opened, a heading with its finer rules open,
+    // a search, and what was changed.
+    async Task CaptureOptionsPnp(string dir)
+    {
+        System.IO.Directory.CreateDirectory(dir);
+        await Wait(3);
+        _menu!.Open("options");
+        var view = FindOptions(_menu)!;
+        view.ShowPnpRules();
+        await Wait(0.8);
+        await Shot(dir, "pnp_a_opened");
+        view.ShowRulesFor("Magic", finerOpen: true);
+        await Wait(0.8);
+        await Shot(dir, "pnp_b_magic_finer");
+        view.ShowRulesFor("Magic", finerOpen: false, search: "summon");
+        await Wait(0.8);
+        await Shot(dir, "pnp_c_search");
+        view.ShowRulesFor("Experience", finerOpen: false);
+        await Wait(0.8);
+        await Shot(dir, "pnp_d_experience");
+        GetTree().Quit(0);
+    }
+
     // --capture-menu-switch <dir> --options-open. Settings.Initialize locks all
     // persistence for capture runs; signals never move the OS pointer or focus.
     async Task CaptureOpenOptionsSwitch(string dir)

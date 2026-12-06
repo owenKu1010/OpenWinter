@@ -257,9 +257,24 @@ public partial class OptionsView : VBoxContainer
         return s;
     }
 
+    /// <summary>While set (the PnP sub-rules page), a row's hint is its hover tooltip instead of a line under the label.</summary>
+    bool _hintsAsTips;
+
+    /// <summary>A row whose tooltip wraps (Godot's own runs a long text out in one line).</summary>
+    sealed partial class TipRow : PanelContainer
+    {
+        public override GodotObject _MakeCustomTooltip(string forText)
+        {
+            var l = Ui.Text(forText, Ui.TextStyle.Caption, Palette.Text);
+            l.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            l.CustomMinimumSize = new Vector2(Math.Min(460, 40 + forText.Length * 7), 0);
+            return l;
+        }
+    }
+
     Control Row(string label, string? hint, Control control)
     {
-        var row = new PanelContainer();
+        var row = _hintsAsTips ? new TipRow() : new PanelContainer();
         var normal = Styles.Box(Colors.Transparent, Palette.RadiusSmall, null, 0, 12, 7);
         var hover = Styles.Box(new Color(1, 1, 1, 0.035f), Palette.RadiusSmall, null, 0, 12, 7);
         row.AddThemeStyleboxOverride("panel", normal);
@@ -271,7 +286,12 @@ public partial class OptionsView : VBoxContainer
         text.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         text.MouseFilter = MouseFilterEnum.Ignore;
         text.AddChild(Ui.Text(label, Ui.TextStyle.Body));
-        if (hint != null)
+        if (hint != null && _hintsAsTips)
+        {
+            row.TooltipText = hint;
+            row.MouseFilter = MouseFilterEnum.Stop;
+        }
+        else if (hint != null)
         {
             var hl = Ui.Text(hint, Ui.TextStyle.Caption, Palette.TextMuted);
             hl.AutowrapMode = TextServer.AutowrapMode.WordSmart;
@@ -650,61 +670,207 @@ public partial class OptionsView : VBoxContainer
         ("Convenience", [Game.PnpRule.PartyCarry, Game.PnpRule.PartyLeadership, Game.PnpRule.KoboldRiteFast]),   // PartyXpFull joins when it has a number; not book rules: trade-offs the player may take
     ];
 
+    // The PnP sub-rules page (F8 2026-12-06, the user: too much to scroll once the finer rules joined it): one heading at a
+    // time chosen on the left, the finer rules folded under the parts, a search over every heading, and a filter for what
+    // was changed; what a rule does shows on hover.
+    string? _rulesHeading;
+    string _rulesSearch = "";
+    bool _rulesChangedOnly;
+    readonly HashSet<string> _finerOpen = new();
+
+    /// <summary>The page's headings: the sub-rules' own, then the finer rules' other groups that have something shown.</summary>
+    static List<string> RuleHeadings() =>
+        PnpGroups.Select(p => p.Title)
+            .Concat(Game.Rules.PrcSwitchCatalog.Groups.Where(x => PnpGroups.All(p => p.Title != x) && Game.Rules.PrcSwitchCatalog.All.Any(e => e.Shown && e.Group == x)))
+            .ToList();
+
+    /// <summary>For the --options-pnp capture: one heading, its finer rules open or a search, then shown.</summary>
+    public void ShowRulesFor(string heading, bool finerOpen, string search = "", bool changedOnly = false)
+    {
+        _rulesHeading = heading;
+        if (finerOpen) _finerOpen.Add(heading); else _finerOpen.Remove(heading);
+        _rulesSearch = search;
+        _rulesChangedOnly = changedOnly;
+        Rebuild();
+    }
+
     void BuildPnpRules()
     {
         var g = _work.Gameplay;
-        var note = Ui.Text(UiLanguage.T("The parts of the tabletop rules apply while the rules on the character selection screen are PnP; under the classic rules all of them are off. The finer rules under each heading (marked ◆) apply under either; the tabletop rules start them at the book's value where the book has one. A module that sets one itself keeps its own. In multiplayer the host's settings decide."), Ui.TextStyle.Small);
+        var note = Ui.Text(UiLanguage.T("Parts of the tabletop rules apply while the rules on the character selection screen are PnP; under the classic rules they are off. Finer rules (◆) apply under either, starting at the book's value under the tabletop rules. Hover over a rule to read what it does. In multiplayer the host's settings decide."), Ui.TextStyle.Small);
         note.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _content.AddChild(note);
-        var reset = Ui.HBox(Palette.Space3);
-        reset.AddChild(Ui.Button(UiLanguage.T("Finer rules to their defaults"), () => { g.PrcSwitches = ""; Changed(rebuild: true); }));
-        _content.AddChild(reset);
-        var chosen = g.PrcSwitchChoices();
-        foreach (var (title, rules) in PnpGroups)
+
+        // search, the changed-only filter, and the reset
+        var tools = Ui.HBox(Palette.Space3);
+        var search = new LineEdit { Text = _rulesSearch, PlaceholderText = UiLanguage.T("Search the rules…"), ClearButtonEnabled = true, SizeFlagsHorizontal = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, 34) };
+        search.TextChanged += t =>
         {
-            Section(UiLanguage.T(title));
-            foreach (var rule in rules)
+            _rulesSearch = t;
+            Callable.From(() =>
             {
-                var pieces = PnpRules.Where(x => Game.World.PnpParent(x.Rule) == rule).ToList();
-                PnpToggle(rule, "", pieces.Count > 0);
-                // the single pieces mean nothing while the whole is off, so they are hidden then (their choices are kept)
-                if (!Game.World.PnpLeftOut(g.PnpOff, g.PnpOff2, rule))
-                    foreach (var piece in pieces) PnpToggle(piece.Rule, "　└ ", false);
-            }
-            FinerRules(title, chosen);
+                Rebuild(true);
+                if (FindSearch(_content) is { } box) { box.GrabFocus(); box.CaretColumn = box.Text.Length; }
+            }).CallDeferred();
+        };
+        tools.AddChild(search);
+        var changed = new CheckButton { Text = UiLanguage.T("Only what I changed"), ButtonPressed = _rulesChangedOnly, FocusMode = FocusModeEnum.All };
+        changed.Toggled += on => { _rulesChangedOnly = on; Callable.From(() => Rebuild(false)).CallDeferred(); };
+        tools.AddChild(changed);
+        tools.AddChild(Ui.Button(UiLanguage.T("Finer rules to their defaults"), () => { g.PrcSwitches = ""; Changed(rebuild: true); }));
+        _content.AddChild(tools);
+
+        var headings = RuleHeadings();
+        if (_rulesHeading == null || !headings.Contains(_rulesHeading)) _rulesHeading = headings[0];
+        bool filtering = _rulesSearch.Trim().Length > 0 || _rulesChangedOnly;
+        var chosen = g.PrcSwitchChoices();
+
+        // two columns: the headings, and what is under the one chosen (or everything the filter finds)
+        var body = Ui.HBox(Palette.Space4);
+        body.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        _content.AddChild(body);
+        var list = Ui.VBox(2);
+        list.CustomMinimumSize = new Vector2(190, 0);
+        body.AddChild(list);
+        var group = new ButtonGroup();
+        foreach (var h in headings)
+        {
+            int n = Count(h, chosen, filtering);
+            var b = new Button
+            {
+                Text = UiLanguage.T(h) + (filtering ? $"  ({n})" : ""), ToggleMode = true, ButtonGroup = group, ButtonPressed = !filtering && h == _rulesHeading,
+                Alignment = HorizontalAlignment.Left, ThemeTypeVariation = "GhostButton", FocusMode = FocusModeEnum.All, Disabled = filtering && n == 0,
+            };
+            string heading = h;
+            b.Pressed += () => { _rulesHeading = heading; _rulesSearch = ""; _rulesChangedOnly = false; Callable.From(() => Rebuild(false)).CallDeferred(); };
+            list.AddChild(b);
         }
-        foreach (var group in Game.Rules.PrcSwitchCatalog.Groups.Where(x => !PnpGroups.Any(p => p.Title == x)))
-            if (Game.Rules.PrcSwitchCatalog.All.Any(e => e.Shown && e.Group == group))
+        body.AddChild(new VSeparator());
+        var right = Ui.VBox(Palette.Space2);
+        right.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        body.AddChild(right);
+
+        var page = _content;
+        _content = right;
+        _hintsAsTips = true;
+        try
+        {
+            int shown = 0;
+            foreach (var h in filtering ? headings : new List<string> { _rulesHeading })
+                shown += Heading(h, chosen, filtering);
+            if (shown == 0) _content.AddChild(Ui.Text(UiLanguage.T("Nothing matches."), Ui.TextStyle.Small, Palette.TextMuted));
+        }
+        finally
+        {
+            _content = page;
+            _hintsAsTips = false;
+        }
+    }
+
+    static LineEdit? FindSearch(Node n)
+    {
+        foreach (var child in n.GetChildren())
+            if (child is LineEdit l) return l;
+            else if (FindSearch(child) is { } found) return found;
+        return null;
+    }
+
+    bool Matches(string name, string text, string code = "")
+    {
+        string q = _rulesSearch.Trim();
+        return q.Length == 0 || name.Contains(q, StringComparison.OrdinalIgnoreCase) || text.Contains(q, StringComparison.OrdinalIgnoreCase)
+            || code.Contains(q, StringComparison.OrdinalIgnoreCase);
+    }
+
+    IEnumerable<Game.PnpRule> PartsOf(string heading) =>
+        PnpGroups.FirstOrDefault(p => p.Title == heading).Rules is { } rules
+            ? rules.SelectMany(r => PnpRules.Where(x => Game.World.PnpParent(x.Rule) == r).Select(x => x.Rule).Prepend(r))
+            : [];
+
+    bool PartShown(Game.PnpRule rule)
+    {
+        var g = _work.Gameplay;
+        var (_, name, text) = PnpRules.First(x => x.Rule == rule);
+        return Matches(UiLanguage.T(name), UiLanguage.T(text)) && (!_rulesChangedOnly || Game.World.PnpLeftOut(g.PnpOff, g.PnpOff2, rule));
+    }
+
+    bool FinerShown(Game.Rules.PrcSwitchInfo e, Dictionary<string, int> chosen) =>
+        Matches(UiLanguage.T(e.Title), UiLanguage.T(e.Text), e.Name) && (!_rulesChangedOnly || chosen.ContainsKey(e.Name));
+
+    static IEnumerable<Game.Rules.PrcSwitchInfo> FinerOf(string heading) =>
+        Game.Rules.PrcSwitchCatalog.All.Where(e => e.Shown && e.Group == heading);
+
+    int Count(string heading, Dictionary<string, int> chosen, bool filtering) =>
+        filtering ? PartsOf(heading).Count(PartShown) + FinerOf(heading).Count(e => FinerShown(e, chosen)) : 0;
+
+    /// <summary>Lays out one heading; returns how many rules it showed.</summary>
+    int Heading(string heading, Dictionary<string, int> chosen, bool filtering)
+    {
+        var g = _work.Gameplay;
+        var rules = PnpGroups.FirstOrDefault(p => p.Title == heading).Rules ?? [];
+        var finer = FinerOf(heading).Where(e => !filtering || FinerShown(e, chosen)).ToList();
+        int shown = 0;
+        if (filtering)
+        {
+            var parts = PartsOf(heading).Where(PartShown).ToList();
+            if (parts.Count + finer.Count == 0) return 0;
+            Section(UiLanguage.T(heading));
+            foreach (var rule in parts) PnpToggle(rule, Game.World.PnpParent(rule) is { } parent && parent != rule ? "　└ " : "", false);
+            foreach (var e in finer) FinerRule(e, chosen);
+            return parts.Count + finer.Count;
+        }
+        Section(UiLanguage.T(heading));
+        foreach (var rule in rules)
+        {
+            var pieces = PnpRules.Where(x => Game.World.PnpParent(x.Rule) == rule).ToList();
+            PnpToggle(rule, "", pieces.Count > 0);
+            shown++;
+            // the single pieces mean nothing while the whole is off, so they are hidden then (their choices are kept)
+            if (!Game.World.PnpLeftOut(g.PnpOff, g.PnpOff2, rule))
+                foreach (var piece in pieces) { PnpToggle(piece.Rule, "　└ ", false); shown++; }
+        }
+        if (finer.Count == 0) return shown;
+        // under the parts the finer rules fold; a heading of finer rules alone shows them
+        bool open = rules.Length == 0 || _finerOpen.Contains(heading);
+        if (rules.Length > 0)
+        {
+            int changedHere = finer.Count(e => chosen.ContainsKey(e.Name));
+            string label = string.Format(UiLanguage.T(open ? "◆ Finer rules ({0}) ▾" : "◆ Finer rules ({0}) ▸"), finer.Count)
+                + (changedHere > 0 ? "  " + string.Format(UiLanguage.T("{0} changed"), changedHere) : "");
+            var fold = Ui.Ghost(label, () =>
             {
-                Section(UiLanguage.T(group));
-                FinerRules(group, chosen);
-            }
+                if (!_finerOpen.Remove(heading)) _finerOpen.Add(heading);
+                Callable.From(() => Rebuild(true)).CallDeferred();
+            });
+            fold.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
+            _content.AddChild(fold);
+        }
+        if (open)
+            foreach (var e in finer) { FinerRule(e, chosen); shown++; }
+        return shown;
     }
 
     /// <summary>
-    /// The finer rules of a heading: the module switches the scripts read (Game.Rules.PrcSwitchCatalog). A value is the host's:
-    /// written to the module each time one loads, unless the module sets the switch itself.
+    /// A finer rule: a module switch the scripts read (Game.Rules.PrcSwitchCatalog). A value is the host's: written to the
+    /// module each time one loads, unless the module sets the switch itself.
     /// </summary>
-    void FinerRules(string group, Dictionary<string, int> chosen)
+    void FinerRule(Game.Rules.PrcSwitchInfo e, Dictionary<string, int> chosen)
     {
         var g = _work.Gameplay;
         bool tabletop = !g.ClassicRules;
-        foreach (var e in Game.Rules.PrcSwitchCatalog.All.Where(e => e.Shown && e.Group == group))
+        string name = e.Name;
+        int now = chosen.TryGetValue(name, out int v) ? v : e.Start(tabletop);
+        string label = "◆ " + UiLanguage.T(e.Title) + (chosen.ContainsKey(name) ? " •" : "");
+        string text = UiLanguage.T(e.Text);
+        if (e.Book is { } book)
+            text += " " + string.Format(UiLanguage.T("By the book: {0}."), e.IsToggle ? UiLanguage.T(book != 0 ? "On" : "Off") : FinerValue(e, book));
+        if (e.IsToggle) Toggle(label, text, now != 0, on => g.ChoosePrcSwitch(name, on ? 1 : 0));
+        else if (e.Values is { } values)
+            Choice(label, text, values.Select(x => (x.Value, UiLanguage.T(x.Name))).ToList(), now, x => g.ChoosePrcSwitch(name, x));
+        else
         {
-            string name = e.Name;
-            int now = chosen.TryGetValue(name, out int v) ? v : e.Start(tabletop);
-            string label = "◆ " + UiLanguage.T(e.Title);
-            string text = UiLanguage.T(e.Text);
-            if (e.Book is { } book)
-                text += " " + string.Format(UiLanguage.T("By the book: {0}."), e.IsToggle ? UiLanguage.T(book != 0 ? "On" : "Off") : FinerValue(e, book));
-            if (e.IsToggle) Toggle(label, text, now != 0, on => g.ChoosePrcSwitch(name, on ? 1 : 0));
-            else if (e.Values is { } values)
-                Choice(label, text, values.Select(x => (x.Value, UiLanguage.T(x.Name))).ToList(), now, x => g.ChoosePrcSwitch(name, x));
-            else
-            {
-                float step = e.Unit is "x100" or "%" && e.Max - e.Min >= 100 ? 5 : e.Unit == "x1000" ? 50 : Math.Max(1, (e.Max - e.Min) / 100);
-                Slider(label, text, now, e.Min, e.Max, step, x => FinerValue(e, (int)x), x => g.ChoosePrcSwitch(name, (int)x));
-            }
+            float step = e.Unit is "x100" or "%" && e.Max - e.Min >= 100 ? 5 : e.Unit == "x1000" ? 50 : Math.Max(1, (e.Max - e.Min) / 100);
+            Slider(label, text, now, e.Min, e.Max, step, x => FinerValue(e, (int)x), x => g.ChoosePrcSwitch(name, (int)x));
         }
     }
 
