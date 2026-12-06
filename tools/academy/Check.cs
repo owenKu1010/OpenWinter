@@ -40,7 +40,7 @@ static class Check
         Ok(!w.RulesFixedByModule && w.ClassicRules == classic, "the rules are the host's choice");
 
         // Placeables stand on the ground (waypoints are checked below).
-        foreach (var o in w.AllObjects.OfType<Placeable>().Where(o => o.Tag.StartsWith("BT_") || o.Tag.StartsWith("NPC_") || o.Tag.StartsWith("SH_")))
+        foreach (var o in w.AllObjects.Where(o => o is Placeable or Creature { HasPlayer: false }).Where(o => o.Tag.StartsWith("BT_") || o.Tag.StartsWith("NPC_") || o.Tag.StartsWith("SH_") || o.Tag.StartsWith("ZH_GS_")))
             Ok(o.Area!.Walkmesh.GroundHeight(o.Position.X, o.Position.Y, o.Position.Z, 0.2f, noPlaceables: true) != null, $"{o.Tag} stands on the ground");
         // Every point stands on the ground it asks for.
         using (var points = JsonDocument.Parse(File.ReadAllText(Path.ChangeExtension(mod, ".points.json"))))
@@ -1037,7 +1037,7 @@ static class Check
             foreach (var (word, must) in new[] { ("龙裔重生仪式是什么", "48 个游戏小时"), ("狗头人龙行仪式", "DC 10"), ("密语侏儒", "还没进") })
             {
                 Desk("NPC_RC_RITE", word);
-                Ok(lastPage.Contains(must), $"the rites desk: {word}");
+                Ok(lastPage.Contains(must), $"the rites desk: {word}: [{lastPage}] trace {string.Join(",", dialogs.Select(d => d.Ended ? "E" : "S" + d.Replies.Count + ":" + d.Text[..Math.Min(8, d.Text.Length)]))}");
             }
             Desk("NPC_RC_VAR", "暴徒");
             string thug = log.LastOrDefault(l => l.Contains("academy|variant thug")) ?? "";
@@ -1050,6 +1050,75 @@ static class Check
             Desk("NPC_RC_RITE", "回庭院");
             Sim(3);
             Ok(Pc().Area?.ResRef == "ac_hall", "the race hall's desk leads back to the hall");
+        }
+
+        // M2 (12-06): the graft workshop: the ten grafters of the shared hak (1204q) and the desk.
+        Portal("移植工坊", "ac_graft");
+        {
+            var sw = server.World;
+            Go("WP_G_START", 15);
+            var grafters = sw.AllObjects.OfType<Creature>().Where(c => c.Area?.ResRef == "ac_graft" && c.Tag.StartsWith("ZH_GS_")).ToList();
+            Ok(grafters.Count == 10 && grafters.All(g => g.Locals.Strings.GetValueOrDefault("OW_GRAFT_SHOP", "").Length > 0 && g.Conversation == "zh_gs_talk"),
+                $"ten grafters stand in the workshop, each a shop with its talk: {string.Join(" ", grafters.Select(g => g.Tag))}");
+            // What a grafter says: the conversation as a player clicks it, closed again.
+            string Hear(string tag)
+            {
+                Whole();
+                Nss($"AssignCommand(OBJECT_SELF, JumpToObject(GetObjectByTag(\"{tag}\")));");
+                Sim(1);
+                Use(tag);
+                for (int i = 0; i < 300 && dialogs.Count == 0; i++) { Whole(); Sim(0.5f); }
+                string heard = dialogs.LastOrDefault()?.Text ?? "";
+                if (dialogs.LastOrDefault() is { Ended: false, Replies.Count: > 0 } open) Choose(tag, open.Replies[^1].Text);
+                Sim(1);
+                return heard;
+            }
+            string greet = Hear("ZH_GS_CONSTRUCT");
+            Ok(greet.Contains("血肉"), $"the construct grafter greets the player: {greet}");
+            Desk("NPC_G_DESK", "我自己来做");
+            Ok(Pc().Feats.Contains(29141), $"the desk gives Graft Flesh (construct) ({log.LastOrDefault(l => l.Contains("academy|graft feat"))})");
+            Ok(lastPage.Contains("8 小时"), "and tells how long the making takes");
+            int arms = ForkGraft.Find(sw, "MIGHTY_ARMS");
+            Ok(arms >= 0 && ForkGraft.Knows(sw, Pc(), ForkGraft.Kind(sw, arms)) == 1, $"with it the player knows the construct grafts (mighty arms row {arms})");
+            Desk("NPC_G_DESK", "打开我的移植面板");
+            Ok(log.Any(l => l.Contains("academy|graft panel 1")), "the desk opens the player's own graft panel");
+            var builder = grafters.Single(g => g.Tag == "ZH_GS_CONSTRUCT");
+            Nss("AssignCommand(OBJECT_SELF, JumpToObject(GetObjectByTag(\"ZH_GS_CONSTRUCT\")));");
+            Sim(1);
+            var offer = ForkGraftShop.Entry(sw, builder, arms);
+            int price = ForkGraftShop.Price(sw, builder, arms), before = Pc().Gold;
+            int hired = ForkGraftShop.Commission(sw, Pc(), builder, Pc(), arms);
+            Ok(offer.Offered && hired == ForkGraft.Ok && before - Pc().Gold == price && price == 1000, $"the construct grafter takes 1,000 gold for mighty arms: offered {offer.Offered}, code {hired}, paid {before - Pc().Gold}");
+            bool grown = ForkGraft.Skip(sw, builder);
+            Ok(grown && ForkGraft.Has(Pc(), arms), $"after its hours the arms are in ({grown})");
+            ForkGraft.Remove(sw, Pc(), arms);
+            Desk("NPC_G_DESK", "改成善良");
+            Ok(lastPage.Contains("善良") && !lastPage.Contains("CUSTOM"), $"the desk makes the player good ({log.LastOrDefault(l => l.Contains("academy|graft align"))})");
+            string refused = Hear("ZH_GS_ILLITHID");
+            // Its refusal has no replies, so it is spoken over its head as the original does, with no window to trade in.
+            Ok(!refused.Contains("血肉") && !dialogs.Any(d => d.Replies.Any(r => r.Text.Contains("我想做移植"))), $"the illithid grafter offers a good player no trade: [{refused}]");
+            string welcome = Hear("ZH_GS_CONSTRUCT");
+            Ok(welcome.Contains("血肉"), "the construct grafter still talks to a good player");
+            Desk("NPC_G_DESK", "改回中立");
+            Ok(log.LastOrDefault(l => l.Contains("academy|graft align"))?.EndsWith("align 50") == true && lastPage.Contains("中立"), $"and back to neutral ({log.LastOrDefault(l => l.Contains("academy|graft align"))})");
+            Ok(Hear("ZH_GS_ILLITHID").Contains("血肉"), "the illithid grafter talks to a neutral player");
+            foreach (var (word, must) in new[] { ("移植是什么", "生命值"), ("找移植师", "一次付清"), ("邪恶的移植师", "灵吸怪") })
+            {
+                Desk("NPC_G_DESK", word);
+                Ok(lastPage.Contains(must), $"the graft desk: {word}");
+            }
+            Pc().Gold = 2_000; sw.System<OpenWinter.Game.Inventory.EncumbranceSystem>().Update(Pc());
+            Desk("NPC_G_DESK", "回庭院");
+            Sim(3);
+            Ok(Pc().Area?.ResRef == "ac_hall", "the graft workshop's desk leads back to the hall");
+        }
+
+        // M2 (12-06): the desks and helpers are people with a model, not signs.
+        {
+            var people = server.World.AllObjects.OfType<Creature>().Where(c => c.Tag.StartsWith("NPC_")).ToList();
+            var signs = server.World.AllObjects.OfType<Placeable>().Where(p => p.Tag.StartsWith("NPC_")).Select(p => p.Tag).OrderBy(t => t).ToList();
+            Ok(people.Count >= 46 && people.All(c => c.Locals.Strings.GetValueOrDefault("DIALOG", "").Length > 0) && string.Join(",", signs) == "NPC_H_KITS,NPC_H_VAULT",
+                $"{people.Count} desks and helpers are people; left as things: {string.Join(",", signs)}");
         }
 
         Portal("专题厅", "ac_study");
