@@ -454,6 +454,7 @@ public partial class Main : Node3D
         var mounts = new MountWindow { Session = _session };   // CCOH batch 3 (request 459, J3)
         hud.AddChild(mounts);
         hud.OpenLook = () => { if (look.Visible) look.Visible = false; else look.Open(); };
+        dialog.OpenLook = look.Open;   // the handbook's appearance card (its eighth batch)
         hud.OpenMount = () => { if (mounts.Visible) mounts.Visible = false; else mounts.Open(); };
         mounts.VisibilityChanged += () => { if (mounts.Visible) dialog.LeaveFor(); };
         Hench = new HenchWindow { Session = _session, State = hudState };   // request 459 batch 3 (J3, ApiLevel 84)
@@ -582,7 +583,7 @@ public partial class Main : Node3D
         UI.PackMissingNotice.Watch(_session, hud);
         UI.HomeIntroNotice.Watch(_session, hud);
         UI.FatePrompt.Watch(_session, hud);
-        UI.PrcOptionsNotice.Watch(_session, hud);
+        UI.HandbookNotice.Watch(_session, hud);
         UI.ComponentLackNotice.Watch(_session, hud);
         UI.RodDetectNotice.Watch(_session, hud);   // request 397: what a detecting rod found
         UI.RulesInfo.Watch(_session);

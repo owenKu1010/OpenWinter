@@ -175,9 +175,9 @@ public partial class Hud : CanvasLayer
             ("map", "Map", "M", () => OpenMap?.Invoke()),
             // The home door (HomeStatus): claim a home, go home or leave it; the radial ring's slot can be taken.
             ("home", "Home", "", () => _home.Act(Session)),
-            // PRC8's options as the handbook (DialogPanel.Options); its feat opens the same.
+            // PRC8's options as the handbook (DialogPanel.Handbook); its feat opens the same.
             // The compass of its seal (scroll.svg is journal.svg: the user, 12-06 "冒險者手冊icon跟其他功能的圖標重複").
-            ("compass", "PRC options", "", () => Session.Request("prc-options")),
+            ("compass", "Adventurer's handbook", "", () => Session.Request("prc-options")),
             ("wand", "Crafting", "", () => OpenCraft?.Invoke()),
             ("cloak", "Appearance workshop", "", () => OpenLook?.Invoke()),
             ("animal", "Mounts", "", () => OpenMount?.Invoke()),

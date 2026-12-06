@@ -548,7 +548,7 @@ public partial class Main
                     GD.Print($"[verify] eq{step}: visual effect {row} on {held.Name.Resolve(world.Resources.Talk)}");
                 }
                 // The notice off the screen and the camera close in front, so the blade is seen.
-                foreach (var notice in GetTree().Root.FindChildren("PrcOptionsNotice", "", true, false)) notice.QueueFree();
+                foreach (var notice in GetTree().Root.FindChildren("HandbookNotice", "", true, false)) notice.QueueFree();
                 _camera.Yaw = (_session.Controlled?.Rotation.Z ?? 0) + Mathf.Pi;
                 _camera.Distance = 2.4f;
                 _camera.HeightOffset = 1.1f;

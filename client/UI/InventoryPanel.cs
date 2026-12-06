@@ -75,6 +75,13 @@ public partial class InventoryPanel : UiTheme.Window
         [(4, "weapon", "Main hand"), (5, "offhand", "Off hand")];
     static readonly (int Slot, string Icon, string Name)[] AmmoRow =
         [(11, "arrows", "Arrows"), (13, "bolts", "Bolts"), (12, "bullets", "Bullets")];
+    // The Eberron feat Extra Rings (request 474 ②, ApiLevel 124): slots 18 and 19, shown only when inventory-open says extraRings.
+    static readonly (int Slot, string Icon, string Name)[] ExtraRingRow =
+        [(18, "ring", "Left ring 2"), (19, "ring", "Right ring 2")];
+
+    /// <summary>The player's creature can wear a third and fourth ring (the Extra Rings feat; false from an older server).</summary>
+    public bool ExtraRings { get; private set; }
+    HBoxContainer? _extraRings;
 
     public static InventoryPanel Create(ClientSession session)
     {
@@ -144,6 +151,12 @@ public partial class InventoryPanel : UiTheme.Window
         bottom.Alignment = BoxContainer.AlignmentMode.Center;
         foreach (var (slot, icon, name) in WeaponRow) bottom.AddChild(MakeEquipSlot(slot, icon, name, SlotSize));
         bottom.AddChild(new Control { CustomMinimumSize = new Vector2(10, 0), MouseFilter = MouseFilterEnum.Ignore });
+        _extraRings = Ui.HBox(6);
+        _extraRings.SizeFlagsVertical = SizeFlags.ShrinkEnd;
+        foreach (var (slot, icon, name) in ExtraRingRow) _extraRings.AddChild(MakeEquipSlot(slot, icon, name, 46));
+        _extraRings.AddChild(new Control { CustomMinimumSize = new Vector2(4, 0), MouseFilter = MouseFilterEnum.Ignore });
+        _extraRings.Visible = ExtraRings;
+        bottom.AddChild(_extraRings);
         var ammo = Ui.HBox(6);
         ammo.SizeFlagsVertical = SizeFlags.ShrinkEnd;
         foreach (var (slot, icon, name) in AmmoRow) ammo.AddChild(MakeEquipSlot(slot, icon, name, 46));
@@ -356,7 +369,7 @@ public partial class InventoryPanel : UiTheme.Window
         Session.Request("inventory");
     }
 
-    void OnNotify(NotifyMessage m)
+    internal void OnNotify(NotifyMessage m)
     {
         switch (m.Kind)
         {
@@ -372,6 +385,7 @@ public partial class InventoryPanel : UiTheme.Window
                 Weight = d.TryGetProperty("weight", out var w) ? w.GetInt32() : 0;
                 NormalLoad = d.TryGetProperty("normalLoad", out var nl) ? nl.GetInt32() : 0;
                 HeavyLoad = d.TryGetProperty("heavyLoad", out var hl) ? hl.GetInt32() : 0;
+                ExtraRings = d.TryGetProperty("extraRings", out var xr) && xr.ValueKind == JsonValueKind.True;
                 Grid = GridSpec.From(d, "grid", GridSpec.Backpack);
                 BagGrid = GridSpec.From(d, "bagGrid", BagGrid);
                 Equipped = d.GetProperty("equipped").EnumerateArray().Select(e => ItemEntry.From(e, e.GetProperty("slot").GetInt32())).ToDictionary(e => e.Slot);
@@ -382,6 +396,8 @@ public partial class InventoryPanel : UiTheme.Window
                 }).ToList();
                 Carried = all.Where(i => i.Bag == 0).ToList();
                 BagContents = all.Where(i => i.Bag != 0).GroupBy(i => i.Bag).ToDictionary(g => g.Key, g => g.ToList());
+                // a ring left in 18/19 while the feat is gone (the server takes it off within seconds) still shows
+                if (_extraRings != null && IsInstanceValid(_extraRings)) _extraRings.Visible = ExtraRings || Equipped.Keys.Any(k => k is 18 or 19);
                 Rebuild();
                 Changed?.Invoke();
                 break;
