@@ -99,7 +99,7 @@ public partial class DialogPanel
         label.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
         strip.AddChild(label);
         strip.TooltipText = text;
-        strip.GuiInput += e => { if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) Reply?.Invoke(index); };
+        strip.GuiInput += e => { if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } && RiteSettled) Reply?.Invoke(index); };
         return strip;
     }
 
@@ -180,7 +180,7 @@ public partial class DialogPanel
         label.MouseFilter = MouseFilterEnum.Ignore;
         label.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         row.AddChild(label);
-        chip.GuiInput += e => { if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) Reply?.Invoke(index); };
+        chip.GuiInput += e => { if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } && RiteSettled) Reply?.Invoke(index); };
         return chip;
     }
 
@@ -340,7 +340,7 @@ public partial class DialogPanel
         box.AddChild(label);
         card.MouseEntered += () => { card.AddThemeStyleboxOverride("panel", hover); Light(rune, true); };
         card.MouseExited += () => { card.AddThemeStyleboxOverride("panel", normal); Light(rune, false); };
-        card.GuiInput += e => { if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) Reply?.Invoke(index); };
+        card.GuiInput += e => { if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } && RiteSettled) Reply?.Invoke(index); };
         return card;
     }
 

@@ -285,7 +285,7 @@ public partial class DialogPanel
         b.AddThemeStyleboxOverride("hover", Styles.Box(new Color(0.05f, 0.045f, 0.04f).Lerp(theme.Main, 0.16f), 4, theme.Ember, 1, 10, 4));
         b.AddThemeStyleboxOverride("pressed", Styles.Box(new Color(0.05f, 0.045f, 0.04f).Lerp(theme.Main, 0.28f), 4, theme.Ember, 2, 10, 4));
         b.AddThemeColorOverride("font_color", theme.Ember.Lightened(0.2f));
-        b.Pressed += () => Reply?.Invoke(index);
+        b.Pressed += () => { if (RiteSettled) Reply?.Invoke(index); };
         return b;
     }
 
@@ -417,7 +417,7 @@ public partial class DialogPanel
             int dc = table.GetInt(c.Value, "DC", 0);
             b.TooltipText = string.Join(" · ", new[] { school.Length > 0 ? UiLanguage.T(school) : "", dc > 0 ? UiLanguage.F("Spellcraft DC {0}", dc) : "" }.Where(s => s.Length > 0));
         }
-        b.Pressed += () => Reply?.Invoke(index);
+        b.Pressed += () => { if (RiteSettled) Reply?.Invoke(index); };
         return b;
     }
 
