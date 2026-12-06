@@ -858,4 +858,49 @@ public class ForkIncarnumTests
         var (f3, w3, top) = Setup((Incarnate, 20), (Fighter, 5)); using var _3 = f3;
         Assert.Equal(26, ForkIncarnum.EssentiaPool(w3, top));                              // 20 + 3 levels past the table: the last row
     }
+
+    [DataFact]
+    public void ASoulbornClericChannelsSoulEnergyTouchesWithItAndSharesIt()
+    {
+        var (f, w, pc) = Setup((Soulborn, 4)); using var _ = f;
+        {
+            var src = new MemorySource("soulborn");
+            src.Set(ResKey.Of("fork_inc_act", ResType.TwoDA), Encoding.ASCII.GetBytes(string.Join("\r\n", "2DA V2.0", "", "  Feat Kind Class Ability Rounds Min",
+                $"0 100 CHANNEL {Soulborn} 5 **** ****", $"1 101 TOUCH {Soulborn} **** **** ****", $"2 102 SHARE {Soulborn} **** **** 5", "")));
+            w.Resources.AddFirst(src); w.Resources.ClearCaches();
+            SetScore(w, pc, NwRules.AbilityCha, 16);
+            Con(w, pc, 14);
+            pc.Feats.Add(100); pc.Feats.Add(101); pc.Feats.Add(102);
+            int basePool = ForkIncarnum.EssentiaPool(w, pc);
+            var (r, n) = ForkSoulborn.Channel(w, pc, 100);
+            Assert.Equal((ForkSoulborn.Result.Done, 2), (r, n));                                  // the least of Cha +3 and 4 ÷ 2
+            Assert.Equal(basePool + 2, ForkIncarnum.EssentiaPool(w, pc));
+            Assert.Equal(ForkSoulborn.Result.Again, ForkSoulborn.Channel(w, pc, 100).Result);     // once a round
+            pc.GoodEvil = 100; pc.LawfulChaotic = 50;                                              // neutral on one axis, good on the other
+            Assert.Equal(ForkSoulborn.Result.Done, ForkSoulborn.Touch(w, pc, 101).Result);
+            Assert.True(ForkSoulborn.TouchOn(w, pc));
+            Assert.Equal("Good", pc.Locals.Strings[ForkReduction.CountsAsLocal]);
+            pc.Locals.Ints[ForkIncarnum.OtherPrefix + ForkSoulborn.TouchReceptacle] = 2;
+            ForkSoulborn.Refresh(w, pc);
+            pc.GoodEvil = 50; pc.LawfulChaotic = 50;
+            Assert.Equal(ForkSoulborn.Result.Neutral, ForkSoulborn.Touch(w, pc, 101).Result);
+        }
+    }
+
+    [DataFact]
+    public void AClassCanAskForEssentiaSoulmeldsAndAChakra()
+    {
+        var (f, w, pc) = Setup((Incarnate, 5)); using var fx = f;
+        var src = new MemorySource("inc prereq");
+        void Table(string name, string text) => src.Set(ResKey.Of(name, ResType.TwoDA), Encoding.ASCII.GetBytes(text.Replace("|", "\r\n")));
+        Table("classes", "2DA V2.0||   Label Name PreReqTable|0 A 1 ****|1 B 1 ****|2 C 1 ****|3 Test 1 zcp_inc|");
+        Table("zcp_inc", "2DA V2.0||   LABEL ReqType ReqParam1 ReqParam2|0 E ESSENTIA 3 ****|1 M MELDS 99 ****|2 P CHAKRA PALM ****|3 B CHAKRA BROW ****|");
+        w.Resources.AddFirst(src); w.Resources.ClearCaches();
+        var rows = OpenWinter.Game.Progression.ProgressionRules.Prerequisites(w, pc, 3).Where(p => p.Row >= 0).ToList();
+        Assert.True(rows.Count > 0, string.Join(",", OpenWinter.Game.Progression.ProgressionRules.Prerequisites(w, pc, 3).Select(p => p.Type + p.Row)));
+        var byType = rows.GroupBy(p => p.Type).ToDictionary(g => g.Key, g => g.First());
+        Assert.True(byType["ESSENTIA"].Met);
+        Assert.False(byType["MELDS"].Met);
+        Assert.Equal(1, rows.Count(p => p.Type == "CHAKRA" && p.Met));   // palm yes, brow no
+    }
 }

@@ -210,6 +210,8 @@ public sealed partial class EffectSystem : IWorldSystem
             leaf.Target = target.Id;
             leaf.AppliedAt = now;
             leaf.ExpiresAt = durationType == k.Temporary ? now + leaf.Duration : 0;
+            if (durationType == k.Temporary && leaf.SpellId >= 0 && ForkCastAs.Cap(_world, leaf.Creator, leaf.SpellId) is >= 0f and var cap && leaf.Duration > cap)
+            { leaf.Duration = cap; leaf.ExpiresAt = now + cap; }   // OW_CastAs with a duration (request 456 item 27)
             leaf.Hidden = hidden;
             if (durationType == k.Permanent && !hidden && Combat.HunterOfTheDeadRules.DrainSeconds(_world, target, leaf) is { } drained)
             {
@@ -259,10 +261,16 @@ public sealed partial class EffectSystem : IWorldSystem
         // The dedicated server doesn't keep a time stop at all, and nothing freezes (nwserver, cond_timestop);
         // under the tabletop rules it works (ForkTimeStop).
         if (e.Type == k["EFFECT_TYPE_TIMESTOP"]) return target is Creature && ForkTimeStop.Pnp(_world);
-        if (e.Type == k.HitPointChangeWhenDying) return target is Creature { IsPC: true };
+        if (e.Type == k.HitPointChangeWhenDying) return target is Creature { IsPC: true } held && !(e.Floats[0] < 0 && IsStable(held));
         // A Dragon Ascendant keeps its form whatever another does to it; its own magic still works (ForkDragons).
         if ((e.Type == k["EFFECT_TYPE_POLYMORPH"] || e.Type == NwRules.EffectPetrify) && target is Creature form
             && e.Creator != form.Id && ForkDragons.KeepsItsForm(_world, form, e.Type == NwRules.EffectPetrify)) return false;
+        if ((e.Type == k["EFFECT_TYPE_POLYMORPH"] || e.Type == NwRules.EffectPetrify) && target is Creature reverting && e.Creator != reverting.Id
+            && ForkDragons.RevertsForm(_world, reverting, e.Type == NwRules.EffectPetrify))
+        {
+            var kind = e.Type; var maker = e.Creator; int spell = e.SpellId;
+            _world.After(6f, () => { foreach (var x in reverting.Effects.Where(x => x.Type == kind && x.Creator == maker && x.SpellId == spell).ToList()) Remove(reverting, x); });   // request 456, 16: back a round later
+        }
         // A decrease by a negative amount doesn't land (Shadow Essence's EffectAbilityDecrease(STR, -1): cond_poison).
         if (e.Type == k["EFFECT_TYPE_ABILITY_DECREASE"] && e.Ints[1] < 0) return false;
         if (e.Type == k["EFFECT_TYPE_ABILITY_DECREASE"] && target is Creature c && e.Ints[1] > 0)
@@ -1127,9 +1135,12 @@ public sealed partial class EffectSystem : IWorldSystem
             }
             bool moved = aoe.LastSeen.TryGetValue(o.Id, out var last) && last != o.Position;
             aoe.LastSeen[o.Id] = o.Position;
+            // Request 446: one that walks on clouds is on a cloud or fog, not in it.
+            if (o is Creature walker && o.Id != aoe.AttachedTo && ForkCloudWalk.Treads(_world, aoe, walker, aoe.Contains(o.Position))) continue;
             if (fresh || moved ? aoe.Contains(o.Position) : aoe.Inside.Contains(o.Id)) inside.Add(o.Id);
         }
         foreach (var id in aoe.LastSeen.Keys.Where(id => !present.Contains(id)).ToList()) aoe.LastSeen.Remove(id);
+        ForkCloudWalk.Settle(_world, aoe, present);
         foreach (var id in aoe.Inside.Where(id => !inside.Contains(id)).ToList())
         {
             aoe.Inside.Remove(id);
@@ -1161,6 +1172,7 @@ public sealed partial class EffectSystem : IWorldSystem
     // DestroyObject and expiration both fire exits while the AoE still exists.
     internal void BeforeAreaObjectDestroyed(AreaOfEffect aoe)
     {
+        ForkCloudWalk.ReleaseAll(_world, aoe);
         foreach (var id in aoe.Inside.ToList())
         {
             aoe.Inside.Remove(id);

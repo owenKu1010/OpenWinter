@@ -81,6 +81,25 @@ public class ForkPossessionTests
     }
 
     [Fact]
+    public void AHostWithABonusAgainstPossessionGetsARoundlySaveToThrowItOut()
+    {
+        var (w, area) = Make();
+        var rule = w.System<ForkPossession>();
+        var ghost = Spawn(w, area, new(5, 5, 0), FactionTable.Hostile);
+        var other = Spawn(w, area, new(6, 6, 0), FactionTable.Hostile);
+        var plain = Spawn(w, area, new(8, 8, 0), FactionTable.Commoner);
+        var host = Spawn(w, area, new(12, 12, 0), FactionTable.Commoner);
+        Assert.Equal(ForkPossession.Done, rule.Begin(ghost, plain, leaves: false));
+        Assert.Equal(ForkPossession.Done, rule.Begin(other, host, leaves: false));
+        plain.Locals.Ints[ForkPossession.DcLocal] = 20;                                      // no bonus: no save to break free
+        host.Locals.Ints[ForkPossession.DcLocal] = 20;
+        host.Locals.Ints[CreatureRules.PossessionSaveLocal] = 1000;                          // the feat, in effect
+        for (int i = 0; i < 30 && ForkPossession.IsPossessed(host); i++) w.Step(6.5f);
+        Assert.False(ForkPossession.IsPossessed(host));
+        Assert.True(ForkPossession.IsPossessed(plain));
+    }
+
+    [Fact]
     public void ItHangsOnItsEffectAndAWillSaveKeepsItOut()
     {
         var (w, area) = Make();

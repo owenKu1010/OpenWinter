@@ -129,6 +129,33 @@ public class ForkSpellListTests
         Assert.Equal(-1, CreatureRules.SpellLevelFor(w, pc, Sorcerer, necro));
     }
 
+    [DataFact]
+    public void AnExtraPickCanBeLimitedToTheHighestLevelOrAMinimum()
+    {
+        var (f, w, pc) = Setup((Sorcerer, 3)); using var _ = f;
+        ClericOnly(w, "N");
+        Seed(pc);
+        const string head = "   Class Level Feat Count ToClass School Descriptor Lists MaxLevel MinLevel Highest\n";
+        Table(w, "fork_spellpick", head + $"0  {Sorcerer} 4 **** 1 **** N **** \"OWN Cleric\" **** 1 ****");
+        Assert.Single(ProgressionRules.Plan(w, pc, new LevelChoice { Class = Sorcerer }).ExtraSpellPicks);   // a level 1 spell, minimum 1: offered
+        Table(w, "fork_spellpick", head + $"0  {Sorcerer} 4 **** 1 **** N **** \"OWN Cleric\" **** **** 1");
+        Assert.Equal(new[] { 2 }, Assert.Single(ProgressionRules.Plan(w, pc, new LevelChoice { Class = Sorcerer }).ExtraSpellPicks).Choices.Keys);   // only the highest level the learner casts
+    }
+
+    [DataFact]
+    public void AnAsSchoolPickMakesTheChosenSpellCountAsThatSchoolForTheCharacterOnly()
+    {
+        var (f, w, pc) = Setup((Sorcerer, 3)); using var _ = f;
+        int necro = ClericOnly(w, "N");
+        Seed(pc);
+        Table(w, "fork_spellpick", "   Class Level Feat Count ToClass School Descriptor Lists MaxLevel AsSchool"+"\n"+$"0  {Sorcerer} 4 **** 1 **** N **** "+"\""+"OWN Cleric"+"\""+" **** T"+"\n");
+        var plan = ProgressionRules.Plan(w, pc, new LevelChoice { Class = Sorcerer, ExtraSpells = { new() { necro } } });
+        Assert.DoesNotContain(plan.Errors, e => e.Code == "extra-spells");
+        Assert.Equal("T", OpenWinter.Game.Spells.SpellTable.SchoolLetter(w, necro, plan.After));
+        Assert.Equal("N", OpenWinter.Game.Spells.SpellTable.SchoolLetter(w, necro, null));
+        Assert.Equal("N", OpenWinter.Game.Spells.SpellTable.SchoolLetter(w, necro, pc));                   // the plan's copy only, until it is applied
+    }
+
     /// <summary>
     /// Exalted Arcanist's Sanctified Spells (BoED p.61, J's reading): the exalted list opens a level or two at a time and, from the
     /// 5th level, the whole batch counts as known (the data shape in class_port\j_api_tables.py: one open row per spell and a

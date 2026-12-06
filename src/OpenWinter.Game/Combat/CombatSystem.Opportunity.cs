@@ -227,6 +227,18 @@ public sealed partial class CombatSystem
     public bool OpportunityWithPenalty(Creature c, Creature target, int penalty) =>
         ForkClassRules.Pnp(_world) && Threatens(c, target) && AttackOfOpportunityNow(c, target, penalty) != null;
 
+    /// <summary>
+    /// One free melee attack with the main weapon at full bonus (request 451): it costs no action, uses none of the round's attacks of opportunity and
+    /// draws none itself (an attack of opportunity kind provokes nothing). Null when the target is not in reach or either is dead; tabletop rules only.
+    /// </summary>
+    public AttackOutcome? FreeMeleeAttack(Creature c, Creature target)
+    {
+        if (!ForkClassRules.Pnp(_world) || c.IsDead || target.IsDead || HitPoints.IsDead(target) || Creature is not { } r || !Threatens(c, target)) return null;
+        var a = Rules.Context(c, target, OpportunityWeapon(r, c), false, Dice);
+        a.Kind = AttackKind.Opportunity;
+        return Resolve(a);
+    }
+
     AttackOutcome? AttackOfOpportunityNow(Creature c, Creature target, int penalty = 0)
     {
         var s = State(c);

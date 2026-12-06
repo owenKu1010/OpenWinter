@@ -193,6 +193,64 @@ public class ForkG11Tests
         Assert.Equal([domain], ForkVariantEffects.ExtraDomains(s.W, pc, Cleric));
         Assert.True(ForkDomainSpells.Grants(s.W, pc, cc, 1, spell));
         Assert.False(ForkDomainSpells.Grants(s.W, pc, cc, 2, spell));
+        // the domain slot may prepare it, and the domain counts as held for prerequisites (request 393)
+        Assert.Contains(spell, OpenWinter.Game.Requests.SpellbookRequests.Preparable(s.W, pc, 0, 1, domainSlot: true));
+    }
+
+    static int ClericSpell(World w, int level)
+    {
+        var t = w.Resources.TwoDA("spells");
+        for (int r = 0; r < t.RowCount; r++) if (t.Get(r, "Cleric").Trim() == level.ToString() && t.GetInt(r, "Bard", -1) < 0) return r;
+        return -1;
+    }
+
+    const string PickHead = "   Label Name Desc Class Kind Replaces Gives Races Excludes System DomainGive Pick\n";
+
+    [DataFact]
+    public void AVariantsDomainIsThePlayersPickAndOnlyAtNewSpellLevelsAgain()
+    {
+        // request 463: DomainGive "*" with Pick DOMAIN
+        using var s = new ForkManeuversTests.Scene(false);
+        var domains = s.W.Resources.TwoDA("domains");
+        int domain = -1;
+        for (int d = 0; d < domains.RowCount && domain < 0; d++) if (ForkDomainSpells.Spell(s.W, d, 1) >= 0) domain = d;
+        var pc = s.Pc;
+        pc.Classes.Clear();
+        pc.Classes.Add(new CreatureClass { Class = Cleric, Level = 5, Domain1 = -1, Domain2 = -1 });
+        Variant(s, Cleric, "Access", PickHead + $"0 Access **** **** {Cleric} ALT **** **** **** **** **** * DOMAIN\n");
+        Assert.Empty(ForkVariantEffects.ExtraDomains(s.W, pc, Cleric));                              // nothing picked yet
+        Assert.Equal(ForkVariantPick.BadValue, ForkVariantPick.Choose(s.W, pc, Cleric, "Access", 9999));
+        Assert.Equal(ForkVariantPick.NotTaken, ForkVariantPick.Choose(s.W, pc, Cleric, "Other", domain));
+        Assert.Equal(ForkVariantPick.Done, ForkVariantPick.Choose(s.W, pc, Cleric, "Access", domain));
+        Assert.Equal([domain], ForkVariantEffects.ExtraDomains(s.W, pc, Cleric));
+        Assert.Equal(ForkVariantPick.NotYet, ForkVariantPick.Choose(s.W, pc, Cleric, "Access", domain));   // a domain stays
+    }
+
+    [DataFact]
+    public void APickedSpellBecomesAnAbilityAndCostsAKnownSpellAndTwoSlots()
+    {
+        // request 453: Pick SPELL:3 (the dragonblood sorcerer)
+        using var s = new ForkManeuversTests.Scene(false);
+        var pc = s.Pc;
+        pc.Classes.Clear();
+        var cc = new CreatureClass { Class = Cleric, Level = 7 };
+        int CureLight = ClericSpell(s.W, 1), Bless2 = ClericSpell(s.W, 2), Bless3 = ClericSpell(s.W, 3);
+        cc.KnownSpells[1].Add(CureLight); cc.KnownSpells[2].Add(Bless2); cc.KnownSpells[3].Add(Bless3);
+        pc.Classes.Add(cc);
+        Variant(s, Cleric, "Blood", PickHead + $"0 Blood **** **** {Cleric} ALT **** **** **** **** **** **** SPELL:3\n");
+        Assert.Equal(0, ForkVariants.Loss(s.W, pc, Cleric, 7, 2, known: true));
+        Assert.Equal(ForkVariantPick.BadValue, ForkVariantPick.Choose(s.W, pc, Cleric, "Blood", Bless3));  // the highest level is not allowed
+        Assert.Equal(ForkVariantPick.Done, ForkVariantPick.Choose(s.W, pc, Cleric, "Blood", Bless2));
+        int level = CreatureRules.SpellLevelForClass(s.W, Cleric, Bless2);
+        Assert.True(level >= 1);
+        Assert.Equal(1, ForkVariants.Loss(s.W, pc, Cleric, 7, level, known: true));                     // one known spell fewer
+        Assert.Equal(1, ForkVariants.Loss(s.W, pc, Cleric, 7, level, known: false));                    // one slot fewer
+        Assert.Equal(1, ForkVariants.Loss(s.W, pc, Cleric, 7, level + 1, known: false));                // and one of the next level up
+        Assert.Equal(3, pc.SpellAbilities.Count(a => a.TableRow == ForkVariantPick.Marker - Cleric && a.Spell == Bless2));
+        Assert.Equal(ForkVariantPick.NotYet, ForkVariantPick.Choose(s.W, pc, Cleric, "Blood", CureLight));
+        cc.KnownSpells[4].Add(Bless3);                                                                    // a new spell level opens
+        Assert.Equal(ForkVariantPick.Done, ForkVariantPick.Choose(s.W, pc, Cleric, "Blood", Bless3));
+        Assert.Equal(0, pc.SpellAbilities.Count(a => a.TableRow == ForkVariantPick.Marker - Cleric && a.Spell == Bless2));
     }
 
     [DataFact]

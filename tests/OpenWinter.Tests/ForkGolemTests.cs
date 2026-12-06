@@ -193,6 +193,28 @@ public class ForkGolemTests
     }
 
     [DataFact]
+    public void ALineBreathWithAFixedCooldownAndAPetrifyingBreathWork()
+    {
+        var (w, g) = Make();
+        var src = new MemorySource("breath3");
+        src.Set(ResKey.Of("fork_breath", ResType.TwoDA), System.Text.Encoding.ASCII.GetBytes(string.Join("\r\n", "2DA V2.0", "",
+            "   Label Local Shape LenMin Dice DamageTypes Save DC Cooldown ThenEffect",
+            "0 stonebr OW_STONEBR Cone 30 **** **** Fort 27 1d4 Petrify",
+            "1 roachsp OW_ROACHSP Line 30 3d4 Acid Reflex 14 5 ****", "")));
+        w.Resources.AddFirst(src);
+        w.Resources.ClearCaches();
+        g.Locals.Ints["OW_STONEBR"] = 1;
+        g.Locals.Ints["OW_ROACHSP"] = 1;
+        var foe = Foe(w, g, 1);
+        var combat = w.System<CombatSystem>();
+        combat.Dice = new ScriptedDice(1, 1, 1, 1, 1, 1, 1, 1, 1, 1);
+        Assert.True(combat.Breath(g, "stonebr", foe) >= 1);
+        Assert.Contains(foe.Effects, e => e.Type == EffectConstants.Of(w)["EFFECT_TYPE_PETRIFY"]);
+        Assert.True(combat.Breath(g, "roachsp", foe) >= 1);
+        Assert.Equal(CombatSystem.BreathCooling, combat.Breath(g, "roachsp", foe));            // five rounds, fixed
+    }
+
+    [DataFact]
     public void APrismaticGolemsTouchIsOneOfEightColoursAndItsBodyDazzlesTheWeak()
     {
         var (w, g) = Make();
@@ -204,5 +226,70 @@ public class ForkGolemTests
         int colour = ForkGolems.Prism(w, g, foe, combat.Dice);
         Assert.InRange(colour, 1, 8);
         Assert.True(colour == 6 ? foe.Effects.Any(e => e.Type == EffectConstants.Of(w)["EFFECT_TYPE_CONFUSED"]) : foe.CurrentHitPoints < hp);
+    }
+
+    [DataFact]
+    public void ASpellOfADescriptorSpeedsOrMendsTheGolemAndADescriptorExceptionLetsItThrough()
+    {
+        var (w, g) = Make();
+        const int Light = 67, Shadow = 41, Other = 54;
+        var fx = new MemorySource("desc440");
+        fx.Set(ResKey.Of(ForkGrisgol.FxTable, ResType.TwoDA), System.Text.Encoding.UTF8.GetBytes(string.Join("\n", "2DA V2.0", "", "  Spell Kind Dice Type Rounds Descriptor",
+            "0 **** HASTE 2d4 **** **** Light", "1 **** HEAL LEVEL **** **** Shadow", "")));
+        fx.Set(ResKey.Of(ForkSpellDescriptors.Table, ResType.TwoDA), System.Text.Encoding.UTF8.GetBytes(string.Join("\n", "2DA V2.0", "", "  Spell Descriptor",
+            $"0 {Light} Light", $"1 {Shadow} Shadow,Darkness", "")));
+        w.Resources.AddFirst(fx); w.Resources.ClearCaches();
+        g.Locals.Ints[SpellDefense.SpellImmuneLocal] = 1;
+        w.System<CombatSystem>().Dice = new ScriptedDice(1, 1, 1, 1);
+        Assert.True(ForkSpellDescriptors.Has(w, null, Shadow, "Shadow"));
+        Assert.False(ForkSpellDescriptors.Has(w, null, Other, "Shadow"));
+        Assert.True(SpellDefense.MagicImmune(w, g, null, Light));                           // taken over: it is not cast on the golem
+        Assert.Contains(g.Effects, e => e.Type == EffectConstants.Of(w)["EFFECT_TYPE_HASTE"]);
+        g.CurrentHitPoints = g.MaxHitPoints - 20;
+        int hp = g.CurrentHitPoints;
+        Assert.True(SpellDefense.MagicImmune(w, g, null, Shadow));
+        Assert.Equal(hp + Math.Max(1, OpenWinter.Game.Spells.SpellTable.Innate(w, Shadow)), g.CurrentHitPoints);   // a point a level
+        Assert.True(SpellDefense.MagicImmune(w, g, null, Other));                           // anything else is shrugged off
+        var rope = new MemorySource("rope440");
+        rope.Set(ResKey.Of(ForkGrisgol.FxTable, ResType.TwoDA), System.Text.Encoding.UTF8.GetBytes(string.Join("\n", "2DA V2.0", "", "  Spell Kind Dice Type Rounds Descriptor", "0 54 PARALYZE **** **** 1 ****", "")));
+        w.Resources.AddFirst(rope); w.Resources.ClearCaches();
+        Assert.True(SpellDefense.MagicImmune(w, g, null, 54));                              // Rope Trick-like: held one round
+        Assert.Contains(g.Effects, e => e.Type == EffectConstants.Of(w)["EFFECT_TYPE_PARALYZE"]);
+        g.Locals.Strings[ForkSpellDescriptors.ImmuneLocal] = "Shadow";                      // (the row still takes a shadow spell over first)
+        Assert.True(ForkSpellDescriptors.Excepts(w, g, null, Shadow));
+        Assert.False(ForkSpellDescriptors.Excepts(w, g, null, Other));
+    }
+
+    [DataFact]
+    public void ASpellWithAnImmunityEffectRowHurtsOrHidesTheGolemAndItsScrollsMadden()
+    {
+        var (w, g) = Make();
+        var src = new MemorySource("grisgol438");
+        src.Set(ResKey.Of(ForkGrisgol.FxTable, ResType.TwoDA), System.Text.Encoding.UTF8.GetBytes(string.Join("\n", "2DA V2.0", "", "  Spell Kind Dice Type Rounds",
+            "0 7 DAMAGE 2d6 Magical ****", "1 8 INVISIBLE **** **** 5", "")));
+        w.Resources.AddFirst(src); w.Resources.ClearCaches();
+        g.Locals.Ints[SpellDefense.SpellImmuneLocal] = 1;
+        int hp = g.CurrentHitPoints;
+        Assert.True(SpellDefense.MagicImmune(w, g, null, 7));                      // taken over: Erase hurts it
+        Assert.InRange(hp - g.CurrentHitPoints, 2, 12);
+        Assert.True(SpellDefense.MagicImmune(w, g, null, 8));
+        Assert.Contains(g.Effects, e => e.SpellId == 8);                           // Secret Page: invisible
+        // The scrolls: a reader that fails the save loses Intelligence, a point more each week, and a cure ends it.
+        var reader = w.Creatures.FromTemplate(new GffStruct());
+        reader.Classes.Add(new CreatureClass { Class = 4, Level = 1 });
+        reader.MaxHitPoints = reader.CurrentHitPoints = 20; reader.Abilities[3] = 10;
+        w.Register(reader); CreatureRules.EnsureInit(w, reader);
+        w.AddToArea(reader, g.Area!, new Vector3(6, 2, 0), 0);
+        w.System<OpenWinter.Game.Combat.CombatSystem>().Dice = new ScriptedDice(1, 1, 1, 1);   // a 20 would save whatever the DC: fixed dice, not the random ones
+        Assert.True(ForkMadness.Read(w, reader, 99));                               // DC 99: no save holds
+        Assert.Equal(1, ForkMadness.Drained(w, reader));
+        Assert.Equal(9, CreatureRules.AbilityScore(w, reader, NwRules.AbilityInt));
+        Assert.False(ForkMadness.Read(w, reader, 99));                              // already cursed
+        reader.Locals.Ints[ForkMadness.DayLocal] -= 15;                              // two weeks and a day later
+        Assert.Equal(3, ForkMadness.Drained(w, reader));
+        ForkMadness.Refresh(w, reader);
+        Assert.Equal(7, CreatureRules.AbilityScore(w, reader, NwRules.AbilityInt));
+        Assert.True(ForkMadness.Cure(w, reader));
+        Assert.Equal(10, CreatureRules.AbilityScore(w, reader, NwRules.AbilityInt));
     }
 }

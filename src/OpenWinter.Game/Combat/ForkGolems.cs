@@ -39,20 +39,17 @@ public sealed class ForkGolems : IWorldSystem
 
     readonly World _w;
     float _timer;
-    public ForkGolems(World w)
-    {
-        _w = w;
-        HitPoints.Died += OnDied;
-    }
+    public ForkGolems(World w) => _w = w;
     public int Order => 104;
 
     static bool On(World w) => ForkRaceGaps.Tabletop(w);
 
-    void OnDied(GameObject o, uint killer)
+    /// <summary>OW_DEATH_BREATH goes off when the golem dies (the hit point rules call it; no static event, which would hold every World).</summary>
+    public static void Died(World w, Creature c)
     {
-        if (o is not Creature c || _w.Get(c.Id) != c || !On(_w)) return;
+        if (w.Get(c.Id) != c || !On(w)) return;
         if (c.Locals.Strings.GetValueOrDefault(DeathBreath) is { Length: > 0 } label)
-            _w.System<CombatSystem>().Breath(c, label, null, 0, free: true);
+            w.System<CombatSystem>().Breath(c, label, null, 0, free: true);
     }
 
     public static bool IsDisassembled(Creature c) => c.Locals.Ints.GetValueOrDefault(Disassembled) != 0;

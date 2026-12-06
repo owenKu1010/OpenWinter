@@ -76,8 +76,10 @@ public static class SpellDefense
     public static bool MagicImmune(World w, GameObject target, GameObject? caster, int spell)
     {
         if (target is not Creature c || c.Locals.Ints.GetValueOrDefault(SpellImmuneLocal) == 0 || !Rules.ForkRaceGaps.Tabletop(w)) return false;
+        if (Rules.ForkGrisgol.SpellEffect(w, c, caster, spell)) return true;   // request 438: a spell that does something else to it (Erase hurts the book golem, Secret Page hides it)
         if (c.Locals.Strings.GetValueOrDefault(SpellImmuneExceptLocal) is { Length: > 0 } list
             && list.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Any(t => int.TryParse(t, out int n) && n == spell)) return false;
+        if (Rules.ForkSpellDescriptors.Excepts(w, c, caster, spell)) return false;   // OW_SPELL_IMMUNE_DESC: spells of those descriptors work as on anything
         string spellName = w.Resources.TlkString((uint)SpellTable.Table(w).GetInt(spell, "Name", 0));
         Feedback(w, target, caster, Tlk(w, ImmuneTo, Name(w, target), spellName));
         Feedback(w, target, caster, Tlk(w, AttemptsToResist, Name(w, target), w.Resources.TlkString(MagicImmunity)));
@@ -156,7 +158,7 @@ public static class SpellDefense
     public static bool ResistanceRoll(World w, GameObject target, GameObject caster, int casterLevel, int spellResistance, bool feedback, Func<int, int>? random = null, int spellLevel = -1, int spell = -1)
     {
         int sr = spellResistance >= 0 ? spellResistance : target is Creature tc
-            ? CreatureRules.SpellResistance(w, tc, Rules.ForkDescriptorResistance.Descriptors(w, caster is AreaOfEffect cloud ? w.Get(cloud.Creator) : caster, spell)) : 0;
+            ? Rules.ForkPowerResistance.Answers(w, spell) ? Rules.ForkPowerResistance.Value(w, tc) : CreatureRules.SpellResistance(w, tc, Rules.ForkDescriptorResistance.Descriptors(w, caster is AreaOfEffect cloud ? w.Get(cloud.Creator) : caster, spell)) : 0;
         if (sr <= 0) return false;
         var by = caster is AreaOfEffect aoe ? w.Get(aoe.Creator) : caster;
         int bonus = casterLevel + (by is Creature cc

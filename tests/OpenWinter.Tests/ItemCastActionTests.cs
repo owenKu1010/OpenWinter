@@ -120,7 +120,7 @@ public sealed class ItemCastActionTests
         g.Tick(180); Assert.False(scroll.IsDestroyed); // Final impact14.5, destruction15.0.
         g.Tick(20); Assert.True(scroll.IsDestroyed);
         Assert.Empty(g.Pc.Actions);
-        Assert.Contains(g.Notes(), n => n.Kind == "inventory-open" && n.Data.GetProperty("items").GetArrayLength() == 0);
+        Assert.Contains(g.Notes(), n => n.Kind == "inventory-open" && !n.Data.GetProperty("items").EnumerateArray().Any(i => i.GetProperty("id").GetUInt32() == scroll.Id)); // a caster now carries the component pouch (request 444), so not "no items" but "no scroll"
     }
 
     [DataFact]

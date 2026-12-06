@@ -9,6 +9,8 @@ namespace OpenWinter.Game.Rules;
 /// swift one of a quickened spell). Columns: Feat (needed), Spell (optional spells.2da row) and School (optional letter) to
 /// narrow the spells (neither: every spell), Cost (Standard, Move, Swift, Immediate, Free or FullRound, as fork_feataction).
 /// The first row the caster qualifies for counts. Tabletop rules only.
+/// Request 429: a row with no Feat (empty, ****, -1) is the book's own casting time of the spell, for every caster, with no feat needed: a swift
+/// spell, an immediate one (feather fall), a full-round one. Put those rows after the feat rows that bend them, as the first that fits counts.
 /// </summary>
 public static class ForkSpellActions
 {
@@ -24,7 +26,8 @@ public static class ForkSpellActions
             if (t.GetInt(r, "Spell", -1) is >= 0 and var only && only != spell) continue;
             if (t.Get(r, "School").Trim() is { Length: > 0 } school && school != "****"
                 && !SpellTable.SchoolLetter(w, spell, c).Equals(school, StringComparison.OrdinalIgnoreCase)) continue;
-            if (!CreatureRules.HasFeat(w, c, t.GetInt(r, "Feat", -1), ignoreUses: true)) continue;
+            int feat = t.GetInt(r, "Feat", -1);
+            if (feat >= 0 && !CreatureRules.HasFeat(w, c, feat, ignoreUses: true)) continue;
             if (ForkFeatActions.CostNamed(t.Get(r, "Cost")) is not TurnEconomy.None and var cost) return cost;
         }
         return TurnEconomy.None;

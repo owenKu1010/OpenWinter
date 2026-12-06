@@ -156,7 +156,7 @@ public class ItemEnchantingTests
     {
         var w = Make();
         var rods = RodMaking.All(w);
-        Assert.Equal(33, rods.Count);
+        Assert.Equal(42, rods.Count);   // 33 metamagic rods, then Splendor, Negation, Withering, the Viper, Enemy Detection, Metal and Mineral Detection, Cancellation, Rulership, Thunder and Lightning
         Assert.All(rods, r => Assert.Equal(r.Row, rods.IndexOf(r)));
         Assert.Contains(rods, r => r.Feats.Length > 0);
     }

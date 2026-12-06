@@ -166,6 +166,22 @@ public static class SpellbookRequests
         SendBook(r);
     }
 
+    /// <summary>接口 197: how the amount is burned across the abilities ({spell, burn:[Str,Dex,Con,Int,Wis,Cha]}; empty or no burn clears it). Checked when the power is manifested.</summary>
+    [ClientRequest("psi-split")]
+    static void PowerSplit(Request r)
+    {
+        int spell = r.Int("spell", -1);
+        if (spell >= 0 && ForkPsionics.AmountRange(r.World, spell, 99) != null)
+        {
+            string text = "";
+            if (r.Element("burn") is { ValueKind: System.Text.Json.JsonValueKind.Array } a && a.GetArrayLength() == 6
+                && a.EnumerateArray().All(x => x.ValueKind == System.Text.Json.JsonValueKind.Number && x.TryGetInt32(out int n) && n is >= 0 and <= 100))
+                text = string.Join(',', a.EnumerateArray().Select(x => x.GetInt32()));
+            ForkPsionics.SetSplit(r.Player, spell, text);
+        }
+        SendBook(r);
+    }
+
     [ClientRequest("psi-choice")]
     static void PowerChoice(Request r)
     {
@@ -262,15 +278,15 @@ public static class SpellbookRequests
     public static IReadOnlyList<int> Preparable(World w, Creature c, int classIndex, int level, bool domainSlot = false)
     {
         var cc = c.Classes[classIndex];
-        if (domainSlot) return DomainSpells(w, cc, level).ToList();
+        if (domainSlot) return DomainSpells(w, c, cc, level).ToList();
         IEnumerable<int> spells = ProgressionRules.HasSpellbook(w, cc.Class) ? cc.KnownSpells[level] : CreatureRules.ClassSpellsFor(w, c, cc.Class, level, cc.School);
         return spells.Where(s => SpellTable.Exists(w, s)).Distinct().ToList();
     }
 
-    static IEnumerable<int> DomainSpells(World w, CreatureClass cc, int level)
+    static IEnumerable<int> DomainSpells(World w, Creature c, CreatureClass cc, int level)
     {
         if (level < 1) yield break;
-        foreach (var d in new[] { cc.Domain1, cc.Domain2 })
+        foreach (var d in new[] { cc.Domain1, cc.Domain2 }.Concat(Progression.ForkVariantEffects.ExtraDomains(w, c, cc.Class)))   // 416 (9) / 393: a variant's domain
             if (ForkDomainSpells.Spell(w, d, level) is int spell and >= 0 && SpellTable.Exists(w, spell))
                 yield return spell;
     }
@@ -730,7 +746,7 @@ public static class SpellbookRequests
                             spell, meta = 0, ready = can ? Math.Max(1, left / Math.Max(1, ForkPsionics.BaseCost(w, spell, level))) : 0, total = max,
                             choices = ForkPsionics.ChoicesOf(w, spell).Select(x => new { label = x.Label >= 0 ? res.TlkString(unchecked((uint)x.Label)) : x.Value.ToString(), value = x.Value }).ToArray(),
                             choice = ForkPsionics.ChoiceOf(w, c, spell), augment2 = ForkPsionics.Augment2Step(w, spell), action = ForkPsionics.ActionOf(w, spell, c, cl.Class),
-                            amount = AmountEntry(w, c, ci, cl.Class, spell),
+                            amount = AmountEntry(w, c, ci, cl.Class, spell), split = ForkPsionics.CanSplit(w, spell) ? c.Locals.Strings.GetValueOrDefault(ForkPsionics.LocalSplit + spell, "") : null,
                         });
                     }
                 }
@@ -795,7 +811,7 @@ public static class SpellbookRequests
                     if (true)
                     {
                         available.AddRange(Preparable(w, c, ci, level));
-                        foreach (var s in DomainSpells(w, cl, level)) if (!available.Contains(s)) available.Add(s);
+                        foreach (var s in DomainSpells(w, c, cl, level)) if (!available.Contains(s)) available.Add(s);
                     }
                     foreach (var s in available) used.Add(s);
                 }

@@ -187,6 +187,33 @@ public static partial class OpenWinterPlugin
             : CombatSystem.MoveAttackNoTarget);
     }
 
+    /// <summary>FreeAttack (push the attacker, the target; pops 1 hit, 0 missed, -1 could not be made: classic rules, out of reach or dead). Request 451.</summary>
+    [NwnxFunc("OpenWinter", "FreeAttack")]
+    static void FreeAttack(NwnxCall n)
+    {
+        var target = n.PopObject<Creature>();
+        var c = n.PopObject<Creature>();
+        n.Push(c == null || target == null ? -1 : n.World.System<CombatSystem>().FreeMeleeAttack(c, target) is { } o ? (o.Hit ? 1 : 0) : -1);
+    }
+
+    /// <summary>GrappleCheck (push the first creature, the second, the first one's extra bonus; pops 1 the first wins, 0 the second wins, -1 classic rules or no creature). Request 456 item 31.</summary>
+    [NwnxFunc("OpenWinter", "GrappleCheck")]
+    static void GrappleCheck(NwnxCall n)
+    {
+        int bonus = n.PopInt();
+        var b = n.PopObject<Creature>();
+        var a = n.PopObject<Creature>();
+        n.Push(a == null || b == null ? -1 : n.World.System<CombatSystem>().GrappleCheck(a, b, bonus));
+    }
+
+    /// <summary>InWater (push the creature; pops 1 swimming or standing in water, 0 not, -1 no creature). Request 456 item 21.</summary>
+    [NwnxFunc("OpenWinter", "InWater")]
+    static void InWater(NwnxCall n) => n.Push(n.PopObject<Creature>() is { } c ? (SavantForm.InWater(n.World, c) ? 1 : 0) : -1);
+
+    /// <summary>PowerResistance (push the creature; pops its power resistance, 0 none or the classic rules, -1 no creature). Request 467.</summary>
+    [NwnxFunc("OpenWinter", "PowerResistance")]
+    static void PowerResistance(NwnxCall n) => n.Push(n.PopObject<Creature>() is { } c ? Rules.ForkPowerResistance.Value(n.World, c) : -1);
+
     /// <summary>FlybyAttack (push the attacker, the target, the location to go to first, the location to go to after, either with an invalid area to skip it; pops 1 queued, 0 classic, -1 no target, -2 can't attack, -3 not flying, -4 no Flyby Attack). Request 427.</summary>
     [NwnxFunc("OpenWinter", "FlybyAttack")]
     static void FlybyAttack(NwnxCall n)

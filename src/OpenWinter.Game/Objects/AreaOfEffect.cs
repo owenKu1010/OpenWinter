@@ -69,6 +69,8 @@ public sealed partial class AreaOfEffect : GameObject
     internal readonly Dictionary<uint, Vector3> LastSeen = new();
     /// <summary>Where the area of effect stood at the last membership update.</summary>
     internal Vector3? LastPosition;
+    /// <summary>The cloud walkers standing on it (<see cref="Rules.ForkCloudWalk"/>); they are not inside it as far as its scripts go.</summary>
+    internal readonly HashSet<uint> CloudWalkers = new();
 
     /// <summary>
     /// Whether a point is inside the shape: a circle is a sphere (3-D distance, measured by parity suite

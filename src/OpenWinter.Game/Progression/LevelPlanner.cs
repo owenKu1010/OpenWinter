@@ -70,6 +70,8 @@ public sealed class LevelPlan
     /// <summary>When a companion is picked: the master's companion level after this level, nothing taken off (request 280).</summary>
     public int CompanionLevel;
     public int HitDie;
+    /// <summary>Request 198: the hit points the level is expected to give (<see cref="LevelApplier.ExpectedHitPoints"/>); <see cref="After"/> has them added to its base hit points.</summary>
+    public int HitPointsExpected;
     public bool AbilityIncrease;
     public int SkillPointsCarried, SkillPointsGained, SkillPointsSpent;
     public int SkillPointsAvailable => SkillPointsCarried + SkillPointsGained;
@@ -186,6 +188,9 @@ public static partial class ProgressionRules
         plan.HitDie = ForkVariants.HitDieAt(w, s, cls, cc.Level) is > 0 and var subDie ? subDie : HitDie(w, cls, cc.Level);
         // A monster class level without a Hit Die gives nothing that goes by Hit Dice, and the others count the dice.
         bool empty = plan.HitDie == 0;
+        // request 198: the hit points this level is expected to give (the planner does not roll): the full die where the game gives it, else the middle of what it rolls
+        plan.HitPointsExpected = LevelApplier.ExpectedHitPoints(w, plan.NewCharacterLevel, plan.HitDie);
+        s.BaseHitPoints += plan.HitPointsExpected;
         int dice = Rules.ForkMonsterClass.HitDice(w, s);
         bool firstClassLevel = cc.Level == 1;
 
@@ -860,7 +865,7 @@ public static partial class ProgressionRules
             Race = c.Race, Subrace = c.Subrace, LawfulChaotic = c.LawfulChaotic, GoodEvil = c.GoodEvil,
             NaturalAC = c.NaturalAC, Experience = c.Experience, RulesInitialised = true,
             StartingPackage = c.StartingPackage, FamiliarType = c.FamiliarType, CompanionType = c.CompanionType,
-            Gender = c.Gender, Deity = c.Deity,
+            Gender = c.Gender, Deity = c.Deity, BaseHitPoints = c.BaseHitPoints,
         };
         // The level history and the unspent skill points, so a plan made from the copy goes on where this one stopped.
         // The entries themselves are shared: nothing here changes one.

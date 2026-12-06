@@ -19,12 +19,12 @@ public class ForkLichTests
 {
     static byte[] Table(string text) => Encoding.ASCII.GetBytes(text.Replace("|", "\r\n"));
 
-    static (World, Creature) Make(string name, string rows)
+    static (World, Creature) Make(string name, string rows, string extra = "")
     {
         var w = new World(ResMan.ForModule(TestData.Paths, Path.Combine(TestData.Config!.GameRoot, "data/nwm/Prelude.nwm")));
         w.Register(w.Module);
         var source = new MemorySource("fork lich");
-        source.Set(ResKey.Of(name, ResType.TwoDA), Table("2DA V2.0||   Class Offset Divisor Petrify Book|" + rows));
+        source.Set(ResKey.Of(name, ResType.TwoDA), Table("2DA V2.0||   Class Offset Divisor Petrify Book" + extra + "|" + rows));
         w.Resources.AddFirst(source);
         w.Resources.ClearCaches();
         var c = w.Creatures.FromTemplate(new OpenWinter.Aurora.Formats.GffStruct());
@@ -44,6 +44,45 @@ public class ForkLichTests
         Assert.Equal(10, ForkTurning.TableLevel(w, c));
         c.Classes.Add(new CreatureClass { Class = 4, Level = 9 });
         Assert.Equal(10 + 3, ForkTurning.TableLevel(w, c));        // 9 levels, 3 don't count, 2 to a point: (9 - 3) / 2
+    }
+
+    [DataFact]
+    public void AllHdCountsAllTheHitDiceOfAClassMember()
+    {
+        var (w, c) = Make("fork_turnlevel", "0 519 **** **** **** **** 1|", " AllHd");
+        using var _ = w.Resources;
+        c.Classes.Add(new CreatureClass { Class = 4, Level = 3 });
+        Assert.Equal(13, ForkTurning.TableLevel(w, c));            // request 456, 16: all 13 hit dice, not the 10 levels of the class
+    }
+
+    [DataFact]
+    public void ARevertRowLetsAnothersPolymorphLandAndTakesItBackARoundLater()
+    {
+        var (w, c) = Make("fork_keepform", "0 519 **** **** **** **** 1|", " Revert");
+        using var _ = w.Resources;
+        var k = EffectConstants.Of(w);
+        Assert.False(ForkDragons.KeepsItsForm(w, c, petrify: false));
+        Assert.True(ForkDragons.RevertsForm(w, c));
+        w.System<EffectSystem>().Apply(new Effect { Type = k["EFFECT_TYPE_POLYMORPH"], Creator = GameObject.InvalidId }, k.Permanent, c, 0);
+        Assert.Contains(c.Effects, e => e.Type == k["EFFECT_TYPE_POLYMORPH"]);
+        for (int i = 0; i < 80; i++) w.Step(0.1f);
+        Assert.DoesNotContain(c.Effects, e => e.Type == k["EFFECT_TYPE_POLYMORPH"]);
+    }
+
+    [DataFact]
+    public void ASpellRowRevertsOnlyWhileTheSpellIsOnItAndPetrificationLiftsToo()
+    {
+        var (w, c) = Make("fork_keepform", "0 **** **** **** 1 **** 1 19026|", " Revert Spell");
+        using var _ = w.Resources;
+        var k = EffectConstants.Of(w);
+        var fx = w.System<EffectSystem>();
+        Assert.False(ForkDragons.RevertsForm(w, c, petrify: true));                                  // the vestige isn't on it
+        fx.Apply(new Effect { Type = k["EFFECT_TYPE_ABILITY_INCREASE"], SpellId = 19026, Creator = c.Id, Ints = { [0] = 0, [1] = 1 } }, k.Permanent, c, 0);
+        Assert.True(ForkDragons.RevertsForm(w, c, petrify: true));
+        fx.Apply(new Effect { Type = NwRules.EffectPetrify, Creator = GameObject.InvalidId }, k.Permanent, c, 0);
+        Assert.Contains(c.Effects, e => e.Type == NwRules.EffectPetrify);
+        for (int i = 0; i < 80; i++) w.Step(0.1f);
+        Assert.DoesNotContain(c.Effects, e => e.Type == NwRules.EffectPetrify);
     }
 
     [DataFact]

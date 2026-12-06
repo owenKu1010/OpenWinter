@@ -11,7 +11,7 @@ namespace OpenWinter.Game.Rules;
 /// needs (names split at |, an underscore for a space, as a DEITY prerequisite row): another deity and the row doesn't
 /// count. Both sets of rules read it.
 ///
-/// fork_synergy.2da, columns Skill, FromSkill, Ranks, Bonus, Feat and Pnp: Bonus more in Skill for a creature with at
+/// fork_synergy.2da, columns Skill, FromSkill, Ranks, Bonus, Feat, Pnp and (request 456) Group, rows of one Group counting once, the best: Bonus more in Skill for a creature with at
 /// least Ranks base ranks in FromSkill (5 without the column; Bonus 2 without it) - and, when Feat is filled in, only
 /// for a holder of that feat (bardic knowledge with 5 ranks of Knowledge (history), PHB p.28). Pnp 1 only under the
 /// tabletop rules, 2 only under the classic ones, **** under both.
@@ -36,6 +36,14 @@ public static class ForkFavored
         return found;
     }
 
+    public const string SituationLocal = "OW_SYNERGY_SITUATION";
+
+    /// <summary>Request 456, 4: a fork_synergy row's optional Situation (a scroll, a rope, a secret door...): it counts while the creature's string OW_SYNERGY_SITUATION (";" between) names it, which the script of the check sets before and clears after, or while a <see cref="ForkSkillIf"/> condition (grass, water, terrain:Name) holds.</summary>
+    static bool InSituation(World w, Creature c, string situation) =>
+        c.Locals.Strings.GetValueOrDefault(SituationLocal) is { Length: > 0 } list
+            && list.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Any(x => x.Equals(situation.Trim(), StringComparison.OrdinalIgnoreCase))
+        || ForkSkillIf.Holds(w, c, situation);
+
     /// <summary>What other skills' ranks add to a skill (fork_synergy.2da).</summary>
     public static int SkillBonus(World w, Creature c, int skill, HashSet<int> owned)
     {
@@ -43,6 +51,7 @@ public static class ForkFavored
         if (t.RowCount == 0) return 0;
         bool tabletop = ForkRaceGaps.Tabletop(w);
         int total = 0;
+        Dictionary<string, int>? groups = null;   // request 456, 4: rows of one Group give the best of them once, not each
         for (int r = 0; r < t.RowCount; r++)
         {
             if (t.GetInt(r, "Skill", -1) != skill) continue;
@@ -52,8 +61,13 @@ public static class ForkFavored
             if (rules != 0 && rules != (tabletop ? 1 : 2)) continue;
             int feat = t.GetInt(r, "Feat", -1);
             if (feat >= 0 && !owned.Contains(feat)) continue;
-            if (CreatureRules.SkillRankBase(c, from) >= t.GetInt(r, "Ranks", 5)) total += t.GetInt(r, "Bonus", 2);
+            if (CreatureRules.SkillRankBase(c, from) < t.GetInt(r, "Ranks", 5)) continue;
+            if (t.Get(r, "Situation") is { Length: > 0 } situation && situation != "****" && !InSituation(w, c, situation)) continue;
+            int bonus = t.GetInt(r, "Bonus", 2);
+            if (t.Get(r, "Group") is { Length: > 0 } group && group != "****") (groups ??= new())[group] = Math.Max(bonus, groups.GetValueOrDefault(group));
+            else total += bonus;
         }
+        if (groups != null) total += groups.Values.Sum();
         return total;
     }
 }

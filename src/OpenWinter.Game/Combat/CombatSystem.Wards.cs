@@ -55,6 +55,7 @@ public sealed partial class CombatSystem
         var a = o.Context;
         var att = a.Attacker;
         if (!ForkClassRules.Pnp(_world) || att == target) return false;
+        ForkReactions.AllyAttacked(_world, att, target);
         var ev = Nwnx.NwnxEvent.Begin(_world, AttackedEvent, target)?.AddObject("ATTACKER", att.Id);
         if (ev != null)
         {

@@ -1,7 +1,10 @@
 using System.Runtime.CompilerServices;
+using System.Numerics;
 using System.Text;
 using OpenWinter.Aurora.Resources;
+using OpenWinter.Game.Combat;
 using OpenWinter.Game.Objects;
+using OpenWinter.Game.Scripting;
 
 namespace OpenWinter.Game.Rules;
 
@@ -22,9 +25,10 @@ namespace OpenWinter.Game.Rules;
 /// <see cref="Window"/> seconds, then lapses (the use is lost, as when a rod is used and no spell follows). Tabletop rules only.
 /// </para>
 /// </summary>
-public static class ForkRods
+public static partial class ForkRods
 {
-    public const string Table = "fork_rod", Local = "OW_ROD", EffectMetamagic = "metamagic";
+    public const string Table = "fork_rod", Local = "OW_ROD", EffectMetamagic = "metamagic", EffectWithering = "withering", EffectViper = "viper", EffectEnemies = "enemies", EffectMetal = "metal", EffectCancel = "cancel", EffectRule = "rule", EffectThunder = "thunder";
+    public const string ArmedLocal = "OW_ROD_ARMED", NextLocal = "OW_ROD_NEXT";
     public const string MetaLocal = "OW_ROD_META", MaxLocal = "OW_ROD_MAX", UntilLocal = "OW_ROD_UNTIL";
     /// <summary>How long a used metamagic rod waits for the spell it is to be applied to.</summary>
     public const int Window = 60;
@@ -80,7 +84,45 @@ public static class ForkRods
                   .Append(feat >= 0 ? feat.ToString() : "****").Append(' ').Append(props).Append(' ')
                   .Append(EffectMetamagic).Append(' ').Append(spec.Meta).Append(' ').Append(TierMax[t]).Append(" 3\n");
             }
+        // The rods with no engine effect of their own: what they are is their item properties (DMG p.237-). Rows are only ever appended.
+        foreach (var o in Others)
+        {
+            string p = o.Props switch { "greater-dispelling" => CastRow(r, 67, 3, 10), "dispel" => CastRow(r, 41, 3, 10), "unique-3day" => UniquePowerRow(r) is >= 0 and var u3 ? $"15,{u3},3,10,0,0" : "****", _ when o.Props.Contains("unique-atwill") => o.Props.Replace("unique-atwill", UniquePowerRow(r) is >= 0 and var ua ? $"15,{ua},3,13,0,0" : "****").Replace(";****", ""), "viper" => "6,0,2,2,0,0;" + (UniquePowerRow(r) is >= 0 and var u ? $"15,{u},3,8,0,0" : "6,0,2,2,0,0"), _ => o.Props };
+            sb.Append(row++).Append(' ').Append(o.Key).Append(" \"").Append(o.Name).Append("\" ").Append(o.Price).Append(' ').Append(o.Cl).Append(' ')
+              .Append(o.Spells.Length > 0 ? o.Spells : "****").Append(" **** ").Append(p).Append(' ').Append(o.Effect.Length > 0 ? o.Effect : "****").Append(" **** **** ****\n");
+        }
         return sb.ToString();
+    }
+
+    sealed record Other(string Key, string Name, int Price, int Cl, string Spells, string Props, string Effect = "");
+
+    /// <summary>
+    /// Rods that are their properties alone. Splendor (DMG p.239): Charisma +4 (the clothes and the pavilion are the module's). Negation (DMG p.238):
+    /// the ray is a Greater Dispelling three times a day at caster level 15 (it reaches creatures as well as items here; the book's
+    /// "Limited Wish or Miracle" prerequisite is one spell of two, and the table takes spells as a list of all, so only Dispel Magic is asked).
+    /// </summary>
+    static readonly Other[] Others =
+    [
+        new("Splendor", "Rod of Splendor", 25000, 12, "", "0,5,2,4,0,0"),
+        new("Negation", "Rod of Negation", 37000, 15, "41", "greater-dispelling"),
+        // 7 = enhancement bonus +1 / +2 (cost table 2); "withering" and "viper" are done by OnHit and Use below.
+        new("Withering", "Rod of Withering", 25000, 13, "", "6,0,2,1,0,0", EffectWithering),
+        new("Viper", "Rod of the Viper", 19000, 10, "", "viper", EffectViper),
+        new("EnemyDetection", "Rod of Enemy Detection", 23500, 10, "186", "unique-3day", EffectEnemies),
+        // request 397, second batch (ForkRods.Powers.cs): their Unique Power can be used at will, the limits are the engine's.
+        new("MetalDetection", "Rod of Metal and Mineral Detection", 10500, 9, "", "unique-atwill", EffectMetal),
+        new("Cancellation", "Rod of Cancellation", 11000, 17, "", "unique-atwill", EffectCancel),
+        new("Rulership", "Rod of Rulership", 60000, 20, "", "unique-atwill", EffectRule),
+        new("ThunderLightning", "Rod of Thunder and Lightning", 33000, 9, "", "6,0,2,2,0,0;unique-atwill", EffectThunder),
+    ];
+
+    /// <summary>The Cast Spell property of a spell (the iprp_spells row whose SpellIndex it is) with the cost table and value; "****" when there is none.</summary>
+    static string CastRow(ResMan r, int spell, int costTable, int costValue)
+    {
+        var ip = r.TwoDA("iprp_spells");
+        for (int i = 0; i < ip.RowCount; i++)
+            if (ip.GetInt(i, "SpellIndex", -1) == spell) return $"15,{i},{costTable},{costValue},0,0";
+        return "****";
     }
 
     /// <summary>The iprp_spells row of the Unique Power (Activate Item) property: the one whose spell's impact script signals the module (-1: none).</summary>
@@ -100,12 +142,16 @@ public static class ForkRods
     /// A made rod is used (its Unique Power). A metamagic rod is armed for the next spell; false when it can't be (the tabletop rules are off,
     /// another rod is waiting), so that no use is spent. True for a made rod with no effect of the engine's: its use is the module's.
     /// </summary>
-    public static bool Use(World w, GameObject user, Item item)
+    public static bool Use(World w, GameObject user, Item item, GameObject? target = null)
     {
         int row = RowOf(item);
         if (row < 0) return true;
         var t = w.Resources.TwoDA(Table);
-        if (row >= t.RowCount || t.Get(row, "Effect") != EffectMetamagic) return true;
+        if (row >= t.RowCount) return true;
+        if (t.Get(row, "Effect") == EffectViper) return Arm(w, user, item);
+        if (t.Get(row, "Effect") == EffectEnemies) return user is Creature seeker && Detect(w, seeker);
+        if (user is Creature holder && Power(w, holder, item, t.Get(row, "Effect"), target) is { } done) return done;
+        if (t.Get(row, "Effect") != EffectMetamagic) return true;
         if (user is not Creature c) return false;
         if (ForkMetaMagic.Classic(w)) { w.Output?.SendMessage(c, "Metamagic rods are for the tabletop rules."); return false; }
         if (Waiting(w, c)) { w.Output?.SendMessage(c, "Another metamagic rod is ready; use one at a time."); return false; }
@@ -117,6 +163,94 @@ public static class ForkRods
         foreach (var k in new[] { MetaLocal, MaxLocal, UntilLocal }) c.Locals.Touch(k);
         w.Output?.SendMessage(c, "The rod is ready: your next spell takes its metamagic.");
         return true;
+    }
+
+    public const float DetectRange = 18.3f;   // 60 feet
+
+    /// <summary>
+    /// The Rod of Enemy Detection (DMG p.237): it points to creatures hostile to the holder within 60 feet, unseen, invisible or disguised as they may be, the nearest
+    /// first. The client is told (notify "rod-detect" {count, nearest, list:[{id, bearing, distance}]}, bearing in degrees clockwise from north) and the holder is
+    /// told in a line. One reading a use (the book's ten minutes of throbbing are one look here). False when there is nobody to tell.
+    /// </summary>
+    public static bool Detect(World w, Creature holder)
+    {
+        var found = (holder.Area?.Objects.OfType<Creature>() ?? [])
+            .Where(o => o != holder && !o.IsDead && !o.IsDestroyed && Vector3.Distance(o.Position, holder.Position) <= DetectRange && (w.Factions.IsEnemy(o, holder) || w.Factions.IsEnemy(holder, o)))
+            .OrderBy(o => Vector3.Distance(o.Position, holder.Position)).ToList();
+        var list = found.Select(o =>
+        {
+            var d = o.Position - holder.Position;
+            double bearing = (Math.Atan2(d.X, d.Y) * 180 / Math.PI + 360) % 360;
+            return new { id = o.Id, bearing = (int)Math.Round(bearing), distance = Math.Round(Vector3.Distance(o.Position, holder.Position), 1) };
+        }).ToList();
+        w.Output?.Notify("rod-detect", holder, new { count = list.Count, nearest = list.FirstOrDefault(), list }, holder);
+        w.Output?.SendMessage(holder, list.Count == 0 ? "The rod lies still: no enemies are near." : "The rod throbs in your hand, pointing at your enemies.");
+        return true;
+    }
+
+    /// <summary>
+    /// The Rod of the Viper (DMG p.239): only an evil creature can use it; its head turns into a snake for ten minutes, once a week (the item int
+    /// <see cref="ArmedLocal"/> is when it ends, <see cref="NextLocal"/> the day of the world's clock it can be used again). False when it can't.
+    /// </summary>
+    static bool Arm(World w, GameObject user, Item item)
+    {
+        if (user is not Creature c) return false;
+        if (c.GoodEvil > 30) { w.Output?.SendMessage(c, "Only an evil creature can use this rod."); return false; }
+        if (item.Locals.Ints.GetValueOrDefault(NextLocal) > (int)w.Clock.DayNumber) { w.Output?.SendMessage(c, "The rod's snake has been loosed this week."); return false; }
+        item.Locals.Ints[ArmedLocal] = (int)w.Time + 600;
+        item.Locals.Ints[NextLocal] = (int)w.Clock.DayNumber + 7;
+        item.Locals.Touch(ArmedLocal); item.Locals.Touch(NextLocal);
+        w.Output?.SendMessage(c, "The rod's head becomes a viper.");
+        return true;
+    }
+
+    /// <summary>
+    /// A blow of a Rod of Withering or of the Viper (the combat system calls it for every hit that did damage). Withering: 1d4 temporary Strength damage
+    /// and 1d4 Constitution damage unless Fortitude (DC 17) is passed, permanent drain instead on a critical hit (the book's "no hit point damage" is not
+    /// done: the rod strikes as a rod). Viper, while its snake is out: Constitution 1d10 now and again 1d10 a minute later, Fortitude DC 14 each.
+    /// </summary>
+    public static void OnHit(World w, AttackOutcome o)
+    {
+        var a = o.Context;
+        if (a.Ranged || a.Weapon is not { } rod || a.Target is not Creature t || t == a.Attacker || t.IsDead || ForkMetaMagic.Classic(w)) return;
+        int row = RowOf(rod);
+        if (row < 0) return;
+        var table = w.Resources.TwoDA(Table);
+        if (row >= table.RowCount) return;
+        string effect = table.Get(row, "Effect");
+        if (effect == EffectWithering)
+        {
+            if (t.Race is CombatK.RaceUndead or CombatK.RaceConstruct) return;
+            if (w.System<CombatSystem>().SavingThrow(t, NwRules.SaveFort, 17, NwRules.SaveTypeAll, a.Attacker) != 0) return;
+            foreach (int ability in new[] { NwRules.AbilityStr, NwRules.AbilityCon }) Hurt(w, a, t, ability, a.Dice.Roll(4), permanent: o.Critical);
+        }
+        else if (effect == EffectThunder) Strike(w, a, rod, t);
+        else if (effect == EffectViper && rod.Locals.Ints.TryGetValue(ArmedLocal, out int until) && until >= (int)w.Time)
+        {
+            Venom(w, a, t);
+            uint attacker = a.Attacker.Id, target = t.Id;
+            w.After(60, () =>
+            {
+                if (w.Get(target) is Creature again && !again.IsDead && w.Get(attacker) is Creature by) Venom(w, new AttackContext { World = w, Attacker = by, Target = again, Dice = a.Dice }, again);
+            });
+        }
+    }
+
+    static void Venom(World w, AttackContext a, Creature t)
+    {
+        if (t.Race is CombatK.RaceUndead or CombatK.RaceConstruct) return;
+        if (w.System<CombatSystem>().SavingThrow(t, NwRules.SaveFort, 14, NwRules.SaveTypeAll, a.Attacker) != 0) return;
+        Hurt(w, a, t, NwRules.AbilityCon, a.Dice.Roll(10), permanent: false);
+    }
+
+    static void Hurt(World w, AttackContext a, Creature t, int ability, int amount, bool permanent)
+    {
+        if (amount <= 0) return;
+        var k = EffectConstants.Of(w);
+        var e = new Effect { Type = k["EFFECT_TYPE_ABILITY_DECREASE"], SubType = k.Supernatural, Creator = a.Attacker.Id, SpellId = -1 };
+        e.Ints[0] = ability; e.Ints[1] = amount; e.Ints[2] = permanent ? 0 : 1;
+        w.System<EffectSystem>().Apply(e, k.Permanent, t, 0);
+        w.Output?.SendMessage(t, permanent ? $"Your {ability switch { NwRules.AbilityStr => "Strength", _ => "Constitution" }} is drained: {amount}." : $"{(ability == NwRules.AbilityStr ? "Strength" : "Constitution")} damage: {amount}.");
     }
 
     /// <summary>Whether a metamagic rod has been used and not yet applied (it lapses after <see cref="Window"/> seconds).</summary>

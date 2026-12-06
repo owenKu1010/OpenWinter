@@ -37,6 +37,29 @@ public static class ForkHomes
     /// <summary>The area a home is a copy of.</summary>
     public const string Blueprint = "ow_home";
 
+    /// <summary>
+    /// Request 449: the engine's own home (a closed 2 by 2 room of the original's tin01 tileset with the entry waypoint <see cref="EntryTag"/> and a
+    /// chest, <see cref="Blueprint"/> and <see cref="StoreBlueprint"/>), at the bottom of the resource stack: a module that has no home of its own
+    /// gets this one, and one that has them keeps its own. Added the first time homes are asked about in a world.
+    /// </summary>
+    public static void EnsureTemplate(World w)
+    {
+        const string Name = "engine home template";
+        if (w.Resources.Sources.Any(s => s.Description == Name)) return;
+        var src = new MemorySource(Name);
+        var asm = typeof(ForkHomes).Assembly;
+        foreach (var (file, type) in new[] { ("ow_home.are", ResType.Are), ("ow_home.git", ResType.Git), ("ow_home.gic", ResType.Gic), ("ow_store.utp", ResType.Utp) })
+        {
+            using var stream = asm.GetManifestResourceStream("ow_home/" + file);
+            if (stream == null) return;
+            using var copy = new MemoryStream();
+            stream.CopyTo(copy);
+            src.Set(ResKey.Of(Path.GetFileNameWithoutExtension(file), type), copy.ToArray());
+        }
+        w.Resources.Add(src);
+        w.Resources.ClearCaches();
+    }
+
     /// <summary>The campaign database holding the saved homes.</summary>
     public const string Campaign = "ow_homes";
 
@@ -182,6 +205,7 @@ public static class ForkHomes
     /// <summary>The home styles the module offers, at least the template itself: what a home may be a copy of.</summary>
     public static List<string> Styles(World w)
     {
+        EnsureTemplate(w);
         var list = new List<string>();
         if (w.Resources.TwoDA(StylesTable) is { } table)
             for (int row = 0; row < table.RowCount; row++)

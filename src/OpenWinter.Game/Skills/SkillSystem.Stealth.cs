@@ -79,7 +79,7 @@ public sealed partial class SkillSystem
                     if (ev?.Before() == true) { ev.After(); return false; }
                     c.StealthMode = on;
                     if (on) EndRevealsOutOfSight(c);
-                    if (on && (ev is { HasResult: true } ? ev.Result == "1" : HasFeat(c, SkillIds.FeatHideInPlainSight) || Combat.UltimateRangerRules.HidesInPlainSight(_world, c))) HideInPlainSight(c);
+                    if (on && (ev is { HasResult: true } ? ev.Result == "1" : HasFeat(c, SkillIds.FeatHideInPlainSight) || Combat.UltimateRangerRules.HidesInPlainSight(_world, c) || ShadowBlend(c))) HideInPlainSight(c);
                     ModeChanged(c, mode, on);
                     ev?.After();
                 }
@@ -121,6 +121,16 @@ public sealed partial class SkillSystem
     /// pass (nwserver stealth_rules hips: the observer gets inaudible and vanished events). Without it, entering
     /// stealth in view hides nothing: a creature that is seen and heard isn't checked while it stays in sight.
     /// </summary>
+    public const string ShadowBlendLocal = "OW_SHADOW_BLEND";
+
+    /// <summary>
+    /// Request 440 (MM3 shadestell golem, Shadow Blend): in any light but full daylight the creature can hide even while watched, as with Hide in
+    /// Plain Sight; torches and light spells do not undo it. Full daylight is the sun in an outdoor area by day (a daylight spell is not judged).
+    /// Creature int <see cref="ShadowBlendLocal"/> non-zero.
+    /// </summary>
+    public bool ShadowBlend(Creature c) =>
+        c.Locals.Ints.GetValueOrDefault(ShadowBlendLocal) != 0 && !(c.Area is { IsInterior: false, IsUnderground: false } && _world.Clock.IsDay);
+
     void HideInPlainSight(Creature c)
     {
         if (c.Area == null) return;

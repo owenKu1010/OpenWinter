@@ -80,6 +80,7 @@ public static class ChargenData
                 primaryMin = Ruleset.Int(w, "CHARGEN_BASE_ABILITY_MIN_PRIMARY", min),
                 cost = Enumerable.Range(min, max - min + 1).Select(s => ProgressionRules.PointBuyCost(w, s)).ToArray(),
             },
+            deityDomains = Rules.ForkRaceDomain.AllDeities(w),
             templates = Templates(w),
             races = Enumerable.Range(0, races.RowCount).Where(r => races.GetInt(r, "PlayerRace") == 1 && races.Get(r, "Name").Length > 0).Select(r => new
             {

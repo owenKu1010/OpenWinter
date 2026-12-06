@@ -91,6 +91,9 @@ public static partial class ProgressionRules
         "CLASSGRP" => $"{ClassName(w, i1)} (class)",
         "RACEGRP" => $"{RaceName(w, i1)} (race)",
         "DOMAINGRP" => $"{DomainName(w, i1)} (domain)",
+        "BABGRP" => $"base attack bonus +{i1}",
+        "SAVEGRP" => $"{SaveName(i1)} save +{i3}",
+        "SPELLGRP" => $"spells of level {i1}",
         _ => $"{SkillName(w, i1)} {i3}",
     };
 
@@ -283,6 +286,25 @@ public static partial class ProgressionRules
                     Amount(i1, c.Classes.Count == 0 ? -1 : c.Classes.Max(k => ForkPsionics.MaxPowerLevel(w, c, k.Class)), NeedsPowers(i1));
                     p.Waived = !ForkPsionics.On(w);
                     break;
+                // incarnum (request 461): ESSENTIA N (the essentia pool), MELDS N (soulmelds the creature can have shaped, best class), CHAKRA name or
+                // bit (a chakra a soulmeld may be bound to: Crown Feet Palm Arm Brow Shoulder Throat Waist Heart Soul Totem, or the number)
+                case "ESSENTIA":
+                    Amount(i1, ForkIncarnum.EssentiaPool(w, c), NeedsEssentia(i1));
+                    p.Waived = !ForkIncarnum.Enabled(w);
+                    break;
+                case "MELDS":
+                    Amount(i1, ForkIncarnum.ClassesOf(w, c).Select(k => ForkIncarnum.MaxMelds(w, c, k)).DefaultIfEmpty(0).Max(), NeedsMelds(i1));
+                    p.Waived = !ForkIncarnum.Enabled(w);
+                    break;
+                case "CHAKRA":
+                {
+                    var chakra = Enum.TryParse<ForkIncarnum.Chakra>(p1, true, out var named) && named != 0 ? named : (ForkIncarnum.Chakra)i1;
+                    var open = ForkIncarnum.Chakra.None;
+                    foreach (int k in ForkIncarnum.ClassesOf(w, c)) open |= ForkIncarnum.LinkableChakras(w, c, k);
+                    Yes((open & chakra) != 0, NeedsChakra(chakra), chakra.ToString());
+                    p.Waived = !ForkIncarnum.Enabled(w);
+                    break;
+                }
                 // fork additions: ALIGNMENT (ReqParam1 the alignments allowed, "LG;NG" or bits LG LN LE NG N NE CG CN CE),
                 // DR (ReqParam1 the amount, ReqParam2 the power it must hold against: 0 "/magic"), ABILITY (ReqParam1 0-5, ReqParam2 the base score).
                 case "ALIGNMENT":
@@ -307,7 +329,7 @@ public static partial class ProgressionRules
                 case "NOTRACE":
                     p.Need = 0; p.Have = c.IsRace(i1) ? 1 : 0; p.Met = p.Have == 0; p.Text = NotRace(w, i1); p.Name = RaceName(w, i1);
                     break;
-                case "DOMAIN": Yes(HasDomain(c, i1), NeedsDomain(w, i1), DomainName(w, i1)); break;
+                case "DOMAIN": Yes(HasDomain(w, c, i1), NeedsDomain(w, i1), DomainName(w, i1)); break;
                 case "FEATOR": Yes(HasPrerequisiteFeat(w, c, i1), "", FeatName(w, i1)); In(type); break;
                 case "SPELLOR": Yes(ForkSummoning.CanCast(w, c, i1), "", SpellName(w, i1)); In(type); break;
                 case "RACE": Yes(c.IsRace(i1), "", RaceName(w, i1)); In(type); break; // an elf subrace counts as an elf
@@ -321,8 +343,12 @@ public static partial class ProgressionRules
                 case "FEATGRP": Yes(HasPrerequisiteFeat(w, c, i1), "", MemberName(w, type, i1, i3)); In($"G{i2}"); break;
                 case "CLASSGRP": Yes(CreatureRules.ClassLevel(c, i1) > 0, "", MemberName(w, type, i1, i3)); In($"G{i2}"); break;
                 case "RACEGRP": Yes(c.IsRace(i1), "", MemberName(w, type, i1, i3)); In($"G{i2}"); break;
-                case "DOMAINGRP": Yes(HasDomain(c, i1), "", MemberName(w, type, i1, i3)); In($"G{i2}"); break;
+                case "DOMAINGRP": Yes(HasDomain(w, c, i1), "", MemberName(w, type, i1, i3)); In($"G{i2}"); break;
                 case "SKILLGRP": Amount(i3, CreatureRules.SkillRankBase(c, i1), "", MemberName(w, type, i1, i3)); In($"G{i2}"); break;
+                // 194 (rest): a basic attack bonus (P1), a saving throw (P1 which 1-3, P3 the score) or the highest spell level (P1) as one of the rows of group P2
+                case "BABGRP": Amount(i1, Math.Max(CreatureRules.BaseAttackBonus(w, c), ForkDragons.HitDiceAttack(w, c)), "", MemberName(w, type, i1, i3)); In($"G{i2}"); break;
+                case "SAVEGRP" when i1 is >= 1 and <= 3: Amount(i3, CreatureRules.PrerequisiteSave(w, c, i1), "", MemberName(w, type, i1, i3)); In($"G{i2}"); break;
+                case "SPELLGRP": Amount(i1, HighestSpellLevel(w, c, arcaneOnly: false), "", MemberName(w, type, i1, i3)); In($"G{i2}"); break;
                 case "GRPNEED":
                     // how many of numbered group ReqParam1 must hold; says nothing by itself
                     needs[$"G{i1}"] = Math.Max(1, i2);
@@ -383,5 +409,5 @@ public static partial class ProgressionRules
     }
 
     /// <summary>One of the creature's classes has the domain.</summary>
-    static bool HasDomain(Creature c, int domain) => domain >= 0 && c.Classes.Any(cc => cc.Level > 0 && (cc.Domain1 == domain || cc.Domain2 == domain));
+    static bool HasDomain(World w, Creature c, int domain) => domain >= 0 && c.Classes.Any(cc => cc.Level > 0 && (cc.Domain1 == domain || cc.Domain2 == domain || ForkVariantEffects.ExtraDomains(w, c, cc.Class).Contains(domain)));
 }

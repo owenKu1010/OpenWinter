@@ -381,4 +381,23 @@ public sealed class DeathAndDyingTests
         foe.Position = g.Pc.Position + new Vector3(35, 0, 0);
         Assert.True(RestAction.CanRest(g.World, g.Pc, false, out _));
     }
+
+    [DataFact]
+    public void AStabilizedDyingPlayerStopsBleedingAndRefusesNewBleeds()
+    {
+        var g = new Game();
+        g.HurtTo(-3);
+        g.Bleed(-1f);
+        Assert.False(OpenWinter.Game.Rules.EffectSystem.IsStable(g.Pc));
+        Assert.True(g.World.System<EffectSystem>().Stabilize(g.Pc));
+        Assert.DoesNotContain(g.Pc.Effects, e => e.Type == g.K.HitPointChangeWhenDying);
+        Assert.True(OpenWinter.Game.Rules.EffectSystem.IsStable(g.Pc));
+        g.Steps(20f);
+        Assert.Equal(-3, g.Pc.CurrentHitPoints);                       // nothing took the last tick or the drain
+        g.World.System<EffectSystem>().Apply(new Effect { Type = g.K.HitPointChangeWhenDying, Floats = { [0] = -1f } }, g.K.Permanent, g.Pc, 0);
+        Assert.DoesNotContain(g.Pc.Effects, e => e.Type == g.K.HitPointChangeWhenDying);   // a bleed is turned away
+        g.Heal(20);
+        Assert.False(OpenWinter.Game.Rules.EffectSystem.IsStable(g.Pc));                    // up: no longer held
+        Assert.False(g.World.System<EffectSystem>().Stabilize(g.Pc));                       // not dying
+    }
 }

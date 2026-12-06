@@ -11,7 +11,7 @@ namespace OpenWinter.Game.Rules;
 /// book: "like a magic item", <see cref="ForkSpellLikeAbility.HalfLevelLocal"/>). Defence, when a melee blow lands on it: a weapon of any kind but
 /// a piercing one raises Choking Dust (10 feet round the attacker, Fortitude DC 23 or 1d4 Constitution damage, a second DC 23 or slimy doom disease);
 /// a bludgeoning weapon or a fist paralyses the attacker unless it makes a Reflex save, DC 19; a hand or a natural weapon takes 1d8+5 negative energy
-/// (Will DC 19 half; not the dead or constructs). Not done: Erase and Secret Page, the madness of its scrolls when it is dead.
+/// (Will DC 19 half; not the dead or constructs). Erase and Secret Page: <see cref="SpellEffect"/>; the madness of its scrolls: <see cref="ForkMadness"/>.
 /// </summary>
 public static class ForkGrisgol
 {
@@ -34,6 +34,85 @@ public static class ForkGrisgol
             added++;
         }
         return added;
+    }
+
+    public const string FxTable = "fork_immune_fx";
+
+    /// <summary>
+    /// Request 438 (MM3 Grisgol): a spell with a row in fork_immune_fx.2da (Spell, Kind, Dice, Type, Rounds) does that to a creature with spell immunity
+    /// (OW_SPELL_IMMUNE) instead of being shrugged off, whatever else it would do: Kind DAMAGE (Dice such as 2d6, Type a damage type name, no saving throw, "a touch
+    /// attack with Erase hurts the golem 2d6") or INVISIBLE (Rounds: "Secret Page makes it invisible as the spell invisibility does"). True when it took the spell over.
+    /// </summary>
+    public static bool SpellEffect(World w, Creature c, GameObject? caster, int spell)
+    {
+        var t = w.Resources.TwoDA(FxTable);
+        for (int r = 0; r < t.RowCount; r++)
+        {
+            string descriptor = t.Get(r, "Descriptor").Trim();
+            if (descriptor.Length > 0 ? !ForkSpellDescriptors.Has(w, caster, spell, descriptor) : t.GetInt(r, "Spell", -1) != spell) continue;
+            string kind = t.Get(r, "Kind").Trim();
+            if (kind.Equals("DAMAGE", StringComparison.OrdinalIgnoreCase))
+            {
+                var parts = t.Get(r, "Dice").Split('d', 'D');
+                var dice = w.System<CombatSystem>().Dice;
+                int amount = parts.Length == 2 && int.TryParse(parts[0], out int n) && int.TryParse(parts[1], out int sides) ? dice.Roll(n, sides) : 0;
+                int type = t.Get(r, "Type").Trim().ToLowerInvariant() switch
+                {
+                    "acid" => CombatK.DamageAcid, "cold" => CombatK.DamageCold, "fire" => CombatK.DamageFire, "electrical" => CombatK.DamageElectrical,
+                    "sonic" => CombatK.DamageSonic, "negative" => CombatK.DamageNegative, "positive" => CombatK.DamagePositive, "divine" => CombatK.DamageDivine,
+                    "bludgeoning" => CombatK.DamageBludgeoning, "piercing" => CombatK.DamagePiercing, "slashing" => CombatK.DamageSlashing, _ => CombatK.DamageMagical,
+                };
+                if (amount > 0) HitPoints.Damage(w, c, caster?.Id ?? GameObject.InvalidId, amount, type);
+            }
+            else if (kind.Equals("HEAL", StringComparison.OrdinalIgnoreCase))
+            {
+                // Dice "FULL" (or empty): all its hit points back (Stone to Flesh's mud, the golem's vat); dice or a number: that much.
+                string text = t.Get(r, "Dice").Trim();
+                var parts = text.Split('d', 'D');
+                var dice = w.System<CombatSystem>().Dice;
+                int amount = text.Equals("LEVEL", StringComparison.OrdinalIgnoreCase) ? Math.Max(1, Spells.SpellTable.Innate(w, spell))   // a point a level of the spell (the shadestell golem)
+                    : parts.Length == 2 && int.TryParse(parts[0], out int n) && int.TryParse(parts[1], out int sides) ? dice.Roll(n, sides)
+                    : int.TryParse(text, out int flat) ? flat : c.MaxHitPoints;
+                HitPoints.Heal(w, c, amount);
+            }
+            else if (kind.Equals("SLOW", StringComparison.OrdinalIgnoreCase))
+            {
+                // Dice are the rounds (Transmute Mud to Rock: slowed 2d6 rounds, no save).
+                var parts = t.Get(r, "Dice").Split('d', 'D');
+                var dice = w.System<CombatSystem>().Dice;
+                int rounds = parts.Length == 2 && int.TryParse(parts[0], out int n) && int.TryParse(parts[1], out int sides) ? dice.Roll(n, sides) : Math.Max(1, t.GetInt(r, "Rounds", 1));
+                var k = EffectConstants.Of(w);
+                w.System<EffectSystem>().Apply(new Effect { Type = k["EFFECT_TYPE_SLOW"], SubType = k.Magical, Creator = caster?.Id ?? GameObject.InvalidId, SpellId = spell }, k.Temporary, c, (float)(6.0 * rounds));
+            }
+            else if (kind.Equals("HASTE", StringComparison.OrdinalIgnoreCase))
+            {
+                // Dice are the rounds (light effects speed the shadestell golem 2d4 rounds, as the Haste spell does).
+                var parts = t.Get(r, "Dice").Split('d', 'D');
+                var dice = w.System<CombatSystem>().Dice;
+                int rounds = parts.Length == 2 && int.TryParse(parts[0], out int n) && int.TryParse(parts[1], out int sides) ? dice.Roll(n, sides) : Math.Max(1, t.GetInt(r, "Rounds", 1));
+                var k = EffectConstants.Of(w);
+                w.System<EffectSystem>().Apply(new Effect { Type = k["EFFECT_TYPE_HASTE"], SubType = k.Magical, Creator = caster?.Id ?? GameObject.InvalidId, SpellId = spell }, k.Temporary, c, (float)(6.0 * rounds));
+            }
+            else if (kind.Equals("PARALYZE", StringComparison.OrdinalIgnoreCase))
+            {
+                // Rounds (or Dice, "1d4") are the rounds it is held, no saving throw (Rope Trick holds the strangler golem one round, request 440).
+                var parts = t.Get(r, "Dice").Split('d', 'D');
+                var dice = w.System<CombatSystem>().Dice;
+                int rounds = parts.Length == 2 && int.TryParse(parts[0], out int n) && int.TryParse(parts[1], out int sides) ? dice.Roll(n, sides) : Math.Max(1, t.GetInt(r, "Rounds", 1));
+                var k = EffectConstants.Of(w);
+                w.System<EffectSystem>().Apply(new Effect { Type = k["EFFECT_TYPE_PARALYZE"], SubType = k.Magical, Creator = caster?.Id ?? GameObject.InvalidId, SpellId = spell }, k.Temporary, c, (float)(6.0 * rounds));
+            }
+            else if (kind.Equals("INVISIBLE", StringComparison.OrdinalIgnoreCase))
+            {
+                var k = EffectConstants.Of(w);
+                var e = new Effect { Type = k["EFFECT_TYPE_INVISIBILITY"], SubType = k.Magical, Creator = caster?.Id ?? GameObject.InvalidId, SpellId = spell };
+                e.Ints[0] = k["INVISIBILITY_TYPE_NORMAL"];
+                w.System<EffectSystem>().Apply(e, k.Temporary, c, (float)(6.0 * Math.Max(1, t.GetInt(r, "Rounds", 10))));
+            }
+            else continue;
+            return true;
+        }
+        return false;
     }
 
     /// <summary>A melee blow on the creature (<see cref="CombatSystem"/> calls this after it lands).</summary>

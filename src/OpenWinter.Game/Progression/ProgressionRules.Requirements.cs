@@ -21,6 +21,9 @@ public static partial class ProgressionRules
     const string NeedsOrdeal = "Requires having explored underground alone and earned half a level's experience within a week, or having gone a year without sunlight.";
     const string NeedsPsiPoint = "Requires a power point reserve of at least 1.";
     static string NeedsPowers(int level) => $"Requires the ability to manifest level {level} powers.";
+    static string NeedsEssentia(int n) => $"Requires an essentia pool of at least {n}.";
+    static string NeedsMelds(int n) => $"Requires the ability to shape {n} soulmelds.";
+    static string NeedsChakra(Rules.ForkIncarnum.Chakra chakra) => $"Requires being able to bind a soulmeld to the {chakra} chakra.";
     const string NeedsSchool = "Cannot have given up that school of magic.";
     static string NeedsLanguage(World w, int language) => $"Requires the language {ForkLanguages.Name(w, language)}.";
     static string NeedsLanguages(World w, IReadOnlyList<int> among, int count) =>
@@ -93,7 +96,7 @@ public static partial class ProgressionRules
                 case "NOTRACE": Add("notrace", $"{i1}", 0, NotRace(w, i1)); break;
                 case "MODVAR": Add("modvar", p1, i2, NeedsModule(p1)); break;
                 case "DOMAIN": Add("domain", $"{i1}", 0, NeedsDomain(w, i1)); break;
-                case "FEATGRP" or "CLASSGRP" or "RACEGRP" or "DOMAINGRP" or "SKILLGRP":
+                case "FEATGRP" or "CLASSGRP" or "RACEGRP" or "DOMAINGRP" or "SKILLGRP" or "BABGRP" or "SAVEGRP" or "SPELLGRP":
                 {
                     var names = numbered.TryGetValue(i2, out var found) ? found : numbered[i2] = [];
                     names.Add(MemberName(w, type, i1, i3));
@@ -113,6 +116,9 @@ public static partial class ProgressionRules
                 case "UNDERGROUND": Add("underground", "", 0, NeedsOrdeal); break;
                 case "PSIPOINT": if (Rules.ForkPsionics.On(w)) Add("psipoint", "", 0, NeedsPsiPoint); break;
                 case "PSILEVEL": if (Rules.ForkPsionics.On(w)) Add("psilevel", "", i1, NeedsPowers(i1)); break;
+                case "ESSENTIA": if (Rules.ForkIncarnum.Enabled(w)) Add("essentia", "", i1, NeedsEssentia(i1)); break;
+                case "MELDS": if (Rules.ForkIncarnum.Enabled(w)) Add("melds", "", i1, NeedsMelds(i1)); break;
+                case "CHAKRA": if (Rules.ForkIncarnum.Enabled(w)) Add("chakra", p1, i1, NeedsChakra(Enum.TryParse<Rules.ForkIncarnum.Chakra>(p1, true, out var ck) && ck != 0 ? ck : (Rules.ForkIncarnum.Chakra)i1)); break;
                 case "LANG": Add("language", $"{i1}", 0, NeedsLanguage(w, i1)); break;
                 case "LANGPICK": Add("languages", p1.Contains(';') ? p1 : $"{i1}", i2, NeedsLanguages(w, ForkLanguages.Among(p1), i2)); break;
                 case "CLASSNOT": Add("notclass", $"{i1}", 0, NotClass(w, i1)); break;

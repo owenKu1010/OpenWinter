@@ -770,7 +770,7 @@ public sealed partial class InventorySystem : IWorldSystem
 
     int ArmorProficiency(Item item)
     {
-        int ac = Rules.BaseAC(item);
+        int ac = global::OpenWinter.Game.Rules.ForkMithral.LighterAC(_world, item, Rules.BaseAC(item));   // request 419: mithral armour counts one category lighter for proficiency too (MIC: movement, proficiency and other limits)
         return ac >= 6 ? 2 : ac >= 4 ? 4 : ac >= 1 ? 3 : -1; // heavy / medium / light; clothing needs none
     }
 
@@ -846,6 +846,7 @@ public sealed partial class InventorySystem : IWorldSystem
     /// <summary>Tells clients a creature's visible equipment changed (slot -1: removed).</summary>
     public void EquipmentChanged(Creature c, Item item, int slot)
     {
+        OpenWinter.Game.Rules.ForkCcohMisc.WeaponMoved(_world, c, item, slot >= 0);   // 459: the sheath or quiver model
         Changed(c);
         _world.MarkChanged(c);
         if (_world.Output == null || c.Area == null) return;

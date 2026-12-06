@@ -1622,6 +1622,22 @@ public class ForkManeuversTests
     }
 
     [DataFact]
+    public void ASweepRowWithProneThrowsDownThoseWhoFailTheSave()
+    {
+        using var s = Grapples();
+        Extra(s, "fork_specialatk", "   Label Race Feat Kind MinSize TargetSmallerBy Shape Radius Save DC Dice Natural StrMult Prone Half\n"
+            + "0  Sweep **** 9401 TailSweep 6 4 Semicircle 6=30;7=40 Reflex 99 6=2d6;7=2d8 **** 1.5 1 0\n");
+        s.Pc.Feats.Add(9401);
+        s.Pc.Size = 6;
+        s.Pc.Facing = 0;
+        var behind = s.Foe(-6f, 0);
+        Sized(s, behind, 2);
+        s.Combat.Dice = Then(1);
+        Assert.Equal(1, s.Combat.SpecialAttack(s.Pc, "Sweep"));
+        Assert.True(ForkProne.Prone(behind));                                              // failed the save: thrown down
+    }
+
+    [DataFact]
     public void AFeatInTheTableRunsTheAttackWhenUsed()
     {
         using var s = Grapples();
