@@ -375,20 +375,21 @@ public sealed partial class LevelSteps
             bool folding = FeatTab == "all";
             bool Open(string key) => q.Length > 0 || FeatOpenGroups.Contains(key);
             int KindOrder(int f) => Array.FindIndex(FeatPicking.Tabs, t => t.Key == FeatTabOf(f));
+            string GroupLabel(string key) => key.StartsWith("class:", StringComparison.Ordinal) && int.TryParse(key[6..], out int cls)
+                ? Model.ClassName(cls) : UiLanguage.T(FeatPicking.Tabs.FirstOrDefault(t => t.Key == key).Label ?? "Other");
             // 可选的在前、未满足前置条件的（灰色，不能加入，悬停和点选都能看到缺什么）接在同一种类后面
             var rows = options.Where(Visible).Select(f => (F: f, Locked: false))
                 .Concat(ShowLockedFeats ? lockedOptions.Where(Visible).Select(f => (F: f, Locked: true)) : [])
-                .OrderBy(r => folding ? KindOrder(r.F) : 0).ThenBy(r => r.Locked).ToList();
+                .OrderBy(r => folding ? KindOrder(r.F) : 0).ThenBy(r => folding ? Model.FeatGroup(r.F) : "", StringComparer.Ordinal).ThenBy(r => r.Locked).ToList();
             string? current = null;
             foreach (var (f, isLocked) in rows)
             {
-                string kind = FeatTabOf(f);
+                string kind = Model.FeatGroup(f);
                 if (folding && kind != current)
                 {
                     current = kind;
-                    int count = rows.Count(r => FeatTabOf(r.F) == kind);
-                    string label = FeatPicking.Tabs.FirstOrDefault(t => t.Key == kind).Label ?? "Other";
-                    int h = available.AddItem($"{(Open(kind) ? "▾" : "▸")}  {UiLanguage.T(label)}   {count}", null, false);
+                    int count = rows.Count(r => Model.FeatGroup(r.F) == kind);
+                    int h = available.AddItem($"{(Open(kind) ? "▾" : "▸")}  {GroupLabel(kind)}   {count}", null, false);
                     available.SetItemCustomFgColor(h, Palette.AccentBright);
                     available.SetItemTooltip(h, UiLanguage.T("Click to fold or unfold"));
                     headerKeys[h] = kind;
