@@ -84,13 +84,38 @@ public sealed class ForkAttune : IWorldSystem
                 int whole = (int)total;
                 _part[key] = total - whole;
                 if (whole <= 0) continue;
-                string name = Local + c.Id;
-                int was = Held(weapon, c.Id);
-                weapon.Locals.Ints[name] = Math.Min(Minutes, was + whole);
-                weapon.Locals.Touch(name);
-                if (was < Minutes && weapon.Locals.Ints[name] >= Minutes) _w.Output?.SendMessage(c, "You have studied your weapon long enough to feel attuned to it.");
+                Add(_w, c, weapon, whole);
             }
         }
+    }
+
+    /// <summary>Adds studied minutes to a weapon for this holder (up to the 24 hours the feat asks).</summary>
+    public static void Add(World w, Creature c, Item weapon, int minutes)
+    {
+        string name = Local + c.Id;
+        int was = Held(weapon, c.Id);
+        weapon.Locals.Ints[name] = Math.Min(Minutes, was + minutes);
+        weapon.Locals.Touch(name);
+        if (was < Minutes && weapon.Locals.Ints[name] >= Minutes) w.Output?.SendMessage(c, "You have studied your weapon long enough to feel attuned to it.");
+    }
+
+    /// <summary>The magic weapons she carries in her pack and has not yet studied for 24 hours (the ones in her hands are counted by the clock already).</summary>
+    public static List<Item> Candidates(World w, Creature c) =>
+        c.Inventory.Where(i => !i.IsDestroyed && i.Properties.Count > 0 && w.Inventory.Rules.IsWeapon(i.BaseItem) && !Attuned(i, c.Id)).ToList();
+
+    /// <summary>
+    /// "Before the character gets the bonus, she must spend 24 hours studying the new weapon" (ECS, Attune Magic Weapon): a player with the feat who starts a rest is asked whether to
+    /// study a magic weapon she carries in her pack and is not already attuned to while she rests; a finished rest gives it the hours of the rest
+    /// (<see cref="ForkRestTime.Length"/>, 8). A weapon held in the hand also counts every game minute (<see cref="Tick"/>). <paramref name="chosen"/> gets the weapon (null: none).
+    /// </summary>
+    public static void Offer(World w, Creature c, Action<Item?> chosen)
+    {
+        if (!c.HasPlayer || !ForkEberronFeats.Has(w, c, ForkEberronFeats.AttuneMagicWeapon) || ForkRestTime.Length(w) <= 0) return;
+        var candidates = Candidates(w, c);
+        if (candidates.Count == 0) return;
+        var talk = w.Resources.Talk;
+        var options = candidates.Select(i => i!.Name.Resolve(talk)).Append("Don't study a weapon").ToList();
+        ForkPrompt.Choose(w, c, "Study a magic weapon while you rest? It must be studied for 24 hours to be attuned.", options, index => chosen(index < candidates.Count ? candidates[index] : null));
     }
 }
 

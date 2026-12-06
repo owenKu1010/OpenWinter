@@ -235,4 +235,24 @@ public class ForkEberronFeatsTests
         Assert.False(back.Equipment.ContainsKey(EquipSlot.LeftRing2));
         Assert.Contains(back.Inventory, i => i.Tag == "two");
     }
+
+    [DataFact]
+    public void ARestStudiesAWeaponInThePackForTheHoursOfTheRestAndTheCandidatesAreTheUnstudiedMagicOnesInIt()
+    {
+        var (fx, pc, w, _, attuneFeat) = Setup(); using var _ = fx;
+        pc.Feats.Add(attuneFeat);
+        var pack = Sword(w, pc, true); var plain = Sword(w, pc, false); var held = Sword(w, pc, true);
+        Hold(w, pc, held); pc.Inventory.Remove(held);
+        var candidates = ForkAttune.Candidates(w, pc);
+        Assert.Equal(new[] { pack }, candidates);                                           // not the plain one, not the one in her hand (the clock counts that)
+        ForkAttune.Add(w, pc, pack, 8 * 60);
+        ForkAttune.Add(w, pc, pack, 8 * 60);
+        Assert.Equal(960, ForkAttune.Held(pack, pc.Id));
+        Assert.NotEmpty(ForkAttune.Candidates(w, pc));                                      // still short of the 24 hours
+        ForkAttune.Add(w, pc, pack, 8 * 60);
+        Assert.Equal(1440, ForkAttune.Held(pack, pc.Id));
+        ForkAttune.Add(w, pc, pack, 600);
+        Assert.Equal(1440, ForkAttune.Held(pack, pc.Id));                                   // the 24 hours are the most
+        Assert.Empty(ForkAttune.Candidates(w, pc));
+    }
 }
