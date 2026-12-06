@@ -19,7 +19,10 @@
 
 | ApiLevel | 内容 |
 |---|---|
+| 108 | 需求 471（星质导师快速创造，只 PnP）：`fork_spellaction` 加选填栏 Uses（要专长剩余次数，施放时扣）、Local（施法者整数局部变量不为 0 才算）；符合的行取代 `fork_powers` 的 Action（整轮异能可改标准动作）。 |
+| 107 | 需求 470①：`fork_spelllike` 的 CL 栏可写 HALF（或 HD/2）＝生命骰一半，无条件舍去，最少 1（吉斯洋基人、吉斯泽莱人）。106 是别线的。 |
 | 106 | 需求 397 第三批（DMG 权杖，只 PnP；`fork_rod` 行 42–45，「独有能力」随意使用）：`fork_rod` 新栏 **Base**（打造时的基础物品行；空＝44 空杖，拿不到手上）：凋萎、雷电、警觉、领主之力是轻锤（9）、毒蛇是重锤（122）。**吸收**（只对持有者一人瞄准、不是瞄准地点、不是自己放的法术或类法术能力：权杖吸进去、法术无效；物品整数 `OW_ROD_STORED` 现存环数、`OW_ROD_ABSORBED` 累计环数，最多 50，超过的那发照常生效；使用后一分钟内下一个法术位施法由权杖付：法术位不扣，存量减该环数；生物整数 `OW_ROD_RELEASE` 到期秒数；**不照书**：带在身上就算拿在手上，因为空杖拿不到手上）；**警觉**（+1 轻锤，拿在手上先攻 +1 洞察；使用后选：游戏里有的侦测邪恶／善良／混乱／守序、侦测魔法、识破谎言、光亮术、识破隐形（按 spells.2da Label 找，没有就不列），施法者等级 11 对自己放；或警报＝120 尺内敌意生物（同侦测敌人的通知）；**不照书**：插在地上的其他能力没做）；**连枷**（使用后选：权杖形态、+3 巨型连枷形态＝巨型锤 32〔游戏没有巨型连枷，骰数相同的双头武器〕、防护＝偏斜 AC +4 与豁免抗力 +4 十分钟，每日一次）；**领主之力**（+1 轻锤；每日各一次：接触定身〔近战接触攻击后施放 Hold_Person，施法者等级 19、DC 14〕、恐惧〔10 尺内敌人意志 DC 16，没过惊慌 19 轮；**不照书**：过了的「颤栗」没做〕、接触吸取〔2d4，意志 DC 17 减半，持有者回同样的血〕；形态：轻锤、+1 烈焰长剑、+4 战斧、+3 短矛；**不照书**：攀爬杆、撞锤、指北针没做，游戏没有攀爬与挖掘）。物品整数 `OW_ROD_FORM`（现在的形态）。 |
+| 105 | 需求 457（种族级的玩家选择）：表 fork_race_choice（Race Group Feat Count Min NoneLA Name）；脚本函数 OW_RacePick、OW_RacePicked、OW_RacePickFinished（NWNX OpenWinter.RacePick、OpenWinter.RacePicked、OpenWinter.RacePickFinished）；请求 race-pick-list、race-pick 与通知 race-picks；变量 OW_RACEPICK_。见“种族的选择”。 |
 | 103 | 需求 397 第二批（DMG 权杖，只 PnP；`fork_rod` 行 38–41，「独有能力」随意使用）：**金属与矿物侦测**（使用后通知 `rod-detect` {kind:"metal", count, nearest, list:[{id, bearing, distance, mass 磅, mineral}]}，30 尺内最大的金属堆先；**不照书**：不能指定要找哪种金属或矿物，因为引擎没有矿物资料；「金属」＝非木制武器、基础 AC 4 以上的盔甲、大盾塔盾、金币；矿物＝放置物上的字串 `OW_MINERAL`（名称）与整数 `OW_MINERAL_MASS`（磅））；**取消**（对物品使用，或对生物使用＝碰它右手、左手、身上盔甲中第一件，要近战接触攻击；DC 23 意志：有人拿着用持有者的意志，没人拿用 d20＋2＋施法者等级/2，等级取物品整数 `OW_ITEM_CL`（没设＝0）；没过就永久抽干所有属性，权杖随即毁掉；神器不受影响）；**统御**（120 尺内对持有者不友善的生物，近者先，合计 300 生命骰，智力 12 以上意志 DC 16 免；被支配直到再用一次放开；总共 500 分钟，物品整数 `OW_ROD_MINUTES` 已用分钟、`OW_ROD_RULING` 开始时间，用完化为尘土；**不照书**：命令违反本性时魔法中断没做，因为引擎分不出哪些命令违反本性）；**雷电**（+2；使用后问玩家选一项，新通知 `prompt-choice` {id, prompt, options:[{index, text}]}，回 `prompt-choice-answer` {id, index, cancel}：雷鸣＝一轮内下一击震慑 1 轮（强韧 DC 16 免）、闪电＝一轮内下一击多 2d6 电、雷鸣爆＝朝目标 30 尺锥 2d6 音波并耳聋 2d6 轮（强韧 DC 16 减半不聋）各每日一次；雷电齐发＝雷鸣爆加 120 尺闪电束 5d6 电（反射 DC 16 减半），每周一次、同时用掉当天的雷鸣爆；**不照书**：闪电「没打中但够接触攻击也有 2d6」没做；雷鸣震慑书上没写多久，定 1 轮）。物品整数 `OW_ROD_THUNDER`／`OW_ROD_SPARK`（已备好到第几秒）、`OW_ROD_DAY_<能力>`（用过的世界日）、`OW_ROD_WEEK`（下次能雷电齐发的世界日）。 |
 | 102 | 需求 468（冒险者手册里的移植师）：请求 `graft-shops`（回通知 `graft-shops` {shops:[{shop, name, kinds, count, job:{graft, label, name, removal, hoursLeft, hoursAll, working}或 null}]}）、`graft-shop-open` {shop, bearer}（结束 prc_switchesc 对话，通知 `graft-shop-panel` {grafter, bearer, shop}，之后照 465 的请求用这个 grafter）；每个玩家每个 Shop 一个虚拟移植师（不在区域里），名字取 `fork_graftshop` 新栏 Name；各玩家各自一件委托、互不占用；虚拟移植师的活只要求委托对象还活着、不在战斗、没离开开工的区域；委托写进玩家字串、读档后重建；`rules-info` 多 `graftShops`（有 fork_graftshop 表为真）。 |
 | 101 | 需求 397：侦测敌人权杖（`fork_rod` 行 37）：使用后通知 `rod-detect` {count, nearest, list:[{id, bearing 正北顺时针度数, distance 米}]}，60 尺内对持有者有敌意的生物，近者先；一次使用看一次（书上的十分钟没做）。 |
@@ -313,6 +316,9 @@
 | `OpenWinter.Stabilize` | 生物 | 1＝瀕死的生物不再流血、保持稳定到站起来为止（流血效果静默结束，之后不接受会扣血的“瀕死生命变化”），0＝没在瀕死。包装 `OW_Stabilize`（需求 456 第 20 项） |
 | `OpenWinter.IsStable` | 生物 | 1＝正瀕死且被稳定着。包装 `OW_IsStable` |
 | `OpenWinter.SendHome` | 生物、旗标（同 PlaneTravel） | 同 PlaneTravel 的回传，另 −5＝它在现在的位面不是异界生物。把生物送回原住的位面（玩家回到它离开物质位面的地方）。包装 `OW_SendHome`（需求 456 第 30 项） |
+| `OpenWinter.RacePick` | 生物、组（Group）、专长（−1＝就这样定下） | 1 选了；2 没这组或这项；3 这组已定；4 已选满；5 经典规则（全给，不用选）；6 还不到最少数不能定。包装 `OW_RacePick`（需求 457） |
+| `OpenWinter.RacePicked` | 生物、组 | 这组选了的专长，"专长,专长"，没有＝""。包装 `OW_RacePicked` |
+| `OpenWinter.RacePickFinished` | 生物、组 | 1＝这组已定。包装 `OW_RacePickFinished` |
 | `OpenWinter.PowerPointsOf` | 生物、要什么（0 剩余、1 上限、2 不靠显能职业的那部分、3 最高的显能者等级、4 OW_CL_BONUS 效果现在给的施法者等级加成、5 OW_PSI_ML_BONUS 给的显能者等级加成，需求 212） | 点数（或等级，没有显能职业＝0）；没有生物＝2 |
 | `OpenWinter.DeadRounds` | 生物 | 死了几个整轮（6 秒一轮；活着或没有死亡时间＝−1），再取 1；没有生物＝2。ow_inc 的 `OW_DeadRounds`（见“灵能点、灵能集中、显现选项”） |
 | `OpenWinter.EffectInitiative` | 加值、类型 | 先攻加值效果（负数＝减值），再取 1。ow_inc 的 `OW_EffectInitiative`（见“先攻加值效果”） |
@@ -2738,6 +2744,8 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 传讯术的链接（需求 457，`ForkMessageLink`）：`OW_MSG_LINK`（生物字串，"十六进制对象号:到期游戏秒;…"，双方各记一份，到期自动放掉，进存档）
 雜項请求的记录（需求 459，`ForkCcohMisc`，进存档）：生物字串 `OW_CCOH_VFX`（视觉效果的 Tag，只供引擎找出玩家自己加的永久特效）、`OW_SCAB_`（后面接基础物品号）与 `OW_SCAB_DEFAULT`（前缀 `OW_SCAB_` 加基础物品号；刀鞘箭袋设定 "装备,卸下,没箭装备,没箭卸下" 四个翅膀号，-1＝不改；DEFAULT 对所有武器）；生物整数 `OW_AUTOIDENT`（玩家自己的自动鉴定开关；没设过就看模组同名整数）
 变体选择的记录（需求 463、453，`ForkVariantPick`，进存档）：生物字串 `OW_VPICK_`（后接职业号、下划线、变体标签；值＝玩家选的域号，或「法术号@当时最高环」）
+
+种族选择的记录（需求 457，`ForkRaceChoice`，进存档）：生物字串 `OW_RACEPICK_`（后接组名大写；值＝选了的专长 "专长,专长"，提前定下的结尾加 ";"，一个都不选定下＝"-"）
 传奇地点进行中的内部标记（需求 439，`ForkLegendLoc`，生物）：`OW_LEGEND_LOC_RUN`（字串，正在做的地点 Id）、`OW_LEGEND_LOC_MINUTES`（浮点，已过游戏分钟）、`OW_LEGEND_LOC_PICK`（整数，1＝等玩家选专长）、`OW_LEGEND_LOC_RETRY_` 加 Id（整数，检定失败时那项能力分数＋1，须涨过才可再试）。
 
 `OW_CARRIED_ASSOCS` `OW_CARRY_ASSOC`（生物：带着随从换区的记录，`ForkCarryAssociates`）
@@ -2813,7 +2821,7 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 | `fork_spellpick` | Class Level Feat Count ToClass School Descriptor Lists MaxLevel | 升级时多学的已知法术，可从别的表挑 |
 | `fork_extraslot` | Class Level Count CountArcane MinSpellLevel HighestOnce（选填 Feat OnlyFeatSpells） | 升级时给一个施法职业的额外法术位，环由玩家选。需求 401／402 选填：Feat＝有这个专长（已有，或这一级变体给的）才给这一行；OnlyFeatSpells＝`1` 时这行的位固定在 MinSpellLevel 那一环（Count 个，不用选，HighestOnce 不用，也不查职业已能施展到几环，由 Level 决定何时给），只能放 `fork_spelllist` 里同一个 Feat 的法术（准备法术时其余的位被占满就不能再放别的法术）；位也算进该环的额外位（法术位明细 `chosen`）。记在字符串变量 OW_EXTRASLOT_ 接职业行号（环）和 OW_EXTRASLOTF_ 接职业行号（`环:专长 …`），升级纪录可退回 |
 | `fork_spellcl` | Feat Amount Spell | 需求 402（只 PnP）：有 Feat 的施法者用职业法术位施放 Spell（法术行号；`****` 或空＝`fork_spelllist` 里同一个 Feat 的所有法术）时，施法者等级加 Amount（可负，多行相加，最低 1）。射程、持续时间、伤害骰、穿透法术抗力、解除检定都跟着；物品、专长、灵能的施放不受影响 |
-| `fork_spelllike` | Race Feat Spell AtWill Uses（可写 AGE＝龙的年龄段序号，需求 460③） CL（写 AGE＝龙的年龄段序号与术士等级取高） DcAbility MinHD | 需求 412（只 PnP）：种族（`racialtypes.2da` 行号）或专长（`feat.2da` 行号）给的类法术能力表；Race、Feat 填了几个就都要符合（至少填一个），还要生命骰够 MinHD（选填）。Spell＝`spells.2da` 行号；AtWill＝1 隨意施放（用了不扣、休息与否都在），否则每日 Uses 次（空＝1），休息回满。CL 大于 0＝固定施法者等级，否则取生命骰（`OW_SLA_CL` 照样可以拉高）；DcAbility（0 力量…5 魅力，空＝魅力）＝豁免 DC 的属性：10＋法术环数（`spells.2da` Innate）＋调整值。条目进特殊能力列（法术书、施放、`GetHasSpell`），引擎约一秒看一次，所以后来得到的专长、等级会补上，失去的会收回；经典规则下全部收回；不进存档（从表重算）。底栖魔鱼的幻影墙、幻化地貌、持续幻影、预置幻影、投射影像、蒙蔽就是这样登记（施法者等级 16，魅力） |
+| `fork_spelllike` | Race Feat Spell AtWill Uses（可写 AGE＝龙的年龄段序号，需求 460③） CL（写 AGE＝龙的年龄段序号与术士等级取高；写 HALF 或 HD/2＝生命骰的一半，无条件舍去，最少 1，需求 470①） DcAbility MinHD | 需求 412（只 PnP）：种族（`racialtypes.2da` 行号）或专长（`feat.2da` 行号）给的类法术能力表；Race、Feat 填了几个就都要符合（至少填一个），还要生命骰够 MinHD（选填）。Spell＝`spells.2da` 行号；AtWill＝1 隨意施放（用了不扣、休息与否都在），否则每日 Uses 次（空＝1），休息回满。CL 大于 0＝固定施法者等级，否则取生命骰（`OW_SLA_CL` 照样可以拉高）；DcAbility（0 力量…5 魅力，空＝魅力）＝豁免 DC 的属性：10＋法术环数（`spells.2da` Innate）＋调整值。条目进特殊能力列（法术书、施放、`GetHasSpell`），引擎约一秒看一次，所以后来得到的专长、等级会补上，失去的会收回；经典规则下全部收回；不进存档（从表重算）。底栖魔鱼的幻影墙、幻化地貌、持续幻影、预置幻影、投射影像、蒙蔽就是这样登记（施法者等级 16，魅力） |
 | `fork_banschool` | Feat School NoCast | 专长放弃的学派 |
 | `fork_pickone` | Class Level Feat School | 该级必须从中选一个专长 |
 | `fork_abiluses` | Feat Base Ability | 每日次数＝Base＋属性调整值 |
@@ -2834,6 +2842,7 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 | `fork_exotic` | BaseItem Light Double Reach Trip | 异种武器 |
 | `fork_blade` | BaseItem | 匕首类武器 |
 | `fork_natac` | Feat Bonus | 专长给的天生护甲 |
+| `fork_race_choice` | Race Group Feat Count Min NoneLA Name | 种族留给玩家选的特性（需求 457，见“种族的选择”） |
 | `fork_resist` | Feat Class Type MinLevel Amount Companion | 专长给的能量抗力 |
 | `fork_motion` | Label Model1 Model2 Model3 Model4 | **客户端读**。动作状态借哪个动作模型的片段：行号＝状态（1 飞行、2 游泳、3 攀爬、4 被擒抱），`Model1`–`Model4` 依次找，用第一个装了的（社区包只写名字，不随模块发）。没有这张表时：飞行找 `a_flying`（Project Q）再找 `wg_succubus2`（CEP），其余状态没有。有表就只照表 |
 | `fork_party_save` | Feat Bonus | 全队对法术豁免 |
@@ -2931,7 +2940,7 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 | `fork_spont` | Feat Class From To Level | 专长给的自发转换（需求 380 E41）：有 Feat 的准备型施法者可以把已准备的法术换成法术 To 当场施放，像牧师转换成疗伤术。Class（选填）限这个职业（classes.2da 行号），空＝任一准备型职业；From（选填）只能牺牲这个已准备的法术，空＝任何同环或更高环的已准备法术（照牧师的转换）；Level（选填）该转换占的法术环，给 To 不在职业法术表上的法术用，空＝To 在该职业的环位。只在 PnP「转换」子规则开着时读。5 版准备时扣一个同环位的位 |
 | `fork_spellac` | Feat Bonus | 专长只对法术的接触攻击（TouchAttackMelee／TouchAttackRanged、射线）加的 AC（需求 380 E58）：有 Feat 的生物被法术接触攻击时 AC 加 Bonus，多列相加；武器攻击不受影响；经典规则无效 |
 | `fork_spellschool` | Spell School Feat | 把法术当成另一个学派（需求 380 E67）：Spell＝spells.2da 行，School＝学派字母（A C D E V I N T），Feat 选填：有这个专长的施法者施放时它算那个学派，空＝对所有人。影响：法术专攻加值、fork_magic 的 School 行（CL／DC／DURATION／SAVE）、专精学派的禁学与法术位限制、法术防御（免疫、吸收）的学派。别处读 spells.2da 的 School 的地方不变（法术书的显示、PRC 清单等）；经典规则无效 |
-| `fork_spellaction` | Feat Spell School Cost | 专长把施法改成另一种动作（需求 380 E57，只在 PnP 读）：施法者有 Feat 时，施放（玩家点法术）改占 Cost 这种动作：Standard、Move、Swift、Immediate、Free、FullRound（同 fork_feataction），取代标准动作与迅捷（迅捷超魔）。Spell（spells.2da 行）、School（字母）选填，都空＝所有法术，取第一列符合的。鉴定时间没有这个入口，仍用 fork_casttime；需求 429：Feat 空（****、-1）的行不要专长，所有施法者都吃，当作这个法术本来的施放动作（直觉动作的羽落术用 Immediate、迅捷法术用 Swift、整轮法术用 FullRound）。有专长的行放前面，取第一列符合的。 |
+| `fork_spellaction` | Feat Spell School Cost Uses Local | 专长把施法改成另一种动作（需求 380 E57，只在 PnP 读）：施法者有 Feat 时，施放（玩家点法术）改占 Cost 这种动作：Standard、Move、Swift、Immediate、Free、FullRound（同 fork_feataction），取代标准动作与迅捷（迅捷超魔）。Spell（spells.2da 行）、School（字母）选填，都空＝所有法术，取第一列符合的。鉴定时间没有这个入口，仍用 fork_casttime；需求 429：Feat 空（****、-1）的行不要专长，所有施法者都吃，当作这个法术本来的施放动作（直觉动作的羽落术用 Immediate、迅捷法术用 Swift、整轮法术用 FullRound）。有专长的行放前面，取第一列符合的。需求 471（选填，旧资料照读）：Uses（大于 0）＝这列只在 Feat 当天还剩这么多次时才算，照这列施放（法术真的放出时）扣这么多次（次数照 feats.2da USESPERDAY 与 fork_levelUses 等，休息恢复）；Local＝施法者的整数局部变量名，不为 0 才算。符合的行对异能也算：取代 fork_powers 的 Action（整轮异能遇 Standard 行就是标准动作，显能时间也跟着缩短）。 |
 | `fork_reaction` | Event Kind Id Cost | 直觉动作能回应什么（需求 429，只 PnP）：Event＝时刻（Any、AttackDeclared、AttackHit、BeforeDamage、BeforeSave、ProvokesOpportunity、FoeMoves、HitPointsZero、FoeCasts、AllyAttacked；Any 每个时刻都算），Kind＝Spell（Id 是 spells.2da 行）或 Feat（Id 是 feat.2da 行），Cost＝动作名（同 fork_feataction，空＝Immediate）。生物有这个法术（能放）或有这个专长（还有次数）才列出；没列的时刻引擎也问不出，回合制那一层在对应时刻自己问 `ForkTurnBased.Reactions(生物, 时刻)`，措手不及（flat-footed）时回拒绝原因。 |
 | `fork_pickcreature` | Resref Name HD Appearance | 让玩家挑一个生物用的名单（需求 462，PickCreature 默认表；HD 或 MaxHD 是生命骰上限，Appearance 外观行） |
 | `fork_plantforms` | Appearance Name MaxHD | 活化植物等变成的较小植物形态（需求 455，美术线填模型清单）：Appearance＝appearance.2da 行，Name＝名字，MaxHD＝这个形态最多容许的生命骰（0＝不限）。OpenWinter.Shapechange 的「只限植物」要求外观在这张表里 |
@@ -3124,3 +3133,14 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 
 `fork_variant` 选填栏 `Pick`：留给玩家选的东西（只 PnP，Variants 开）。`DOMAIN`：`DomainGive` 里写 `*` 的那一项是玩家从 domains.2da 里有法术的域中挑的（术士「域能力」）。`SPELL:3`：升到该变体后，玩家从职业已知的、低于职业最高环的法术里选一个，它变成每日 3 次的类法术能力（`TableRow` 标记 −100 减职业号），该环已知法术少 1、该环与高一环各少一个法术位；每开出新的法术环可以改选一次。选择记在生物字串 OW_VPICK_（后接职业号、下划线、变体标签，值是「法术号@当时最高环」或域号，进存档）。
 - `variant-pick-list { class }`：问；`variant-pick { class, label, value }`：选（选不了回一行讯息）。两者之后回通知 `variant-picks` `{ class, picks:[{ label, name, kind, uses, chosen, canPick, options:[{ id, name }] }] }`。
+
+## 种族的选择（需求 457）
+
+原书有些种族特性是“建角时从几项里挑”（XPH 蠹灵角质：火、冷、音波、电挑一种 5 点能量抗力，能量射线跟着那种；费伊里的类法术能力；阿瓦瑞刺剑或长剑熟练）。资料表 `fork_race_choice`，一列一个选项：
+
+- Race：racialtypes 行号，分号隔开（亚种、多种族照职业变体 Races 的算法，任一对上就算）。Group：这项属于哪一组（同组的列一起选）。Feat：选了它就有的专长。
+- 只看该组（该种族）第一列的：Count 要选几个（空＝1）；Min 最少几个才能定下（空＝Count；0＝可以一个都不选）；NoneLA 一个都不选就定下时等级调整加几（例：费伊里，见下）；Name 组的标题（字串号，否则就是文字；空＝组名）。
+- PnP：选到的专长当成角色自己的（像物品给的专长一样，不写进专长表），所以 `fork_resist`、`fork_rays`、类法术能力表等以专长为准的表都会跟着选择走；还没定下的组什么都不给。选满（Count 个）或用 −1 定下就不能再改。一组一个都不选定下且 NoneLA 有填：`LevelAdjustment`（OW 的等级调整，含 `ForkTemplates.TotalLA`）加上它。注意：PRC 脚本从 ecl.2da 读的等级调整只看种族行，看不到这个加值。
+- 经典规则：每组所有选项的专长都给（跟以前“固定给／两个都给”一样），不用选，`race-pick` 回经典。
+- 请求：`race-pick-list {}` 问；`race-pick { group, feat }` 选一项（feat −1＝就这样定下）；不行时回一行讯息。两者之后回通知 `race-picks` `{ tabletop, groups:[{ group, name, count, min, noneLA, picked:[专长], finished, options:[{ feat, name }] }] }`。建角后（进游戏）或种族页随时可问；未定下的组 finished=false。
+- 脚本：OW_RacePick(生物, 组, 专长)、OW_RacePicked(生物, 组)、OW_RacePickFinished(生物, 组)。

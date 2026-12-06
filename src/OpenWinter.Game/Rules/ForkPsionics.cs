@@ -690,6 +690,8 @@ public static class ForkPsionics
     {
         int plain = ActionOf(w, spell), row = On(w) ? PowerRow(w, spell) : -1;
         if (row < 0) return plain;
+        // Request 471: a fork_spellaction row that counts for this manifester stands in for Action (Standard: a standard action).
+        if (ForkSpellActions.Cost(w, c, spell) is not TurnEconomy.None and var byRow) return byRow == TurnEconomy.Standard ? TurnEconomy.None : byRow;
         var powers = w.Resources.TwoDA("fork_powers");
         string name = powers.Get(row, "AugmentAction").Trim();
         int at = powers.GetInt(row, "AugmentActionAt", 0), at2 = powers.GetInt(row, "Augment2ActionAt", 0);
