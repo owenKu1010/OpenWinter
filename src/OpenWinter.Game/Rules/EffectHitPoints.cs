@@ -421,6 +421,7 @@ public static class HitPoints
                 StartDying(world, pc);
                 if (ForkConstruct.Inert(world, pc)) world.System<EffectSystem>().Stabilize(pc);   // request 485: inert, not bleeding
                 world.After(0, () => world.RunEvent(world.Module, "Mod_OnPlrDying", new EventContext().Set("PlayerDying", pc.Id).Set("Killer", killer)));
+                world.Events.Downed(pc, killer);   // 接口 498
             }
             return;
         }
@@ -510,6 +511,7 @@ public static class HitPoints
             ForkRebirth.Died(world, c);   // 接口 354: a bound lich's corpse stays and a new body is due
             Combat.ForkGolems.Died(world, c);   // request 440
             Died?.Invoke(c, killer);
+            world.Events.Died(c, killer);   // 接口 489
             ForkFinalUtterance.Begin(world, c);
             return;
         }

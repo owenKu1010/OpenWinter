@@ -292,6 +292,7 @@ public sealed class ConversationService : IWorldSystem
         if (start < 0) { _byPc.Remove(pc.Id); return false; }
         // Starting a conversation ends the player's barter (not measured).
         _world.System<Requests.BarterService>().Interrupt(pc);
+        if (owner != pc) _world.Events.TalkStarted(pc, owner);   // 接口 489
         void Open()
         {
             if (owner != pc && owner.Area == pc.Area)
