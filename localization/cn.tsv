@@ -6031,6 +6031,142 @@ Weapon Augmentation	强化武器
 Choose the option to cast	选择要施放的分项
 Arcane magic	奥术
 Choose one	择一
+Left Arm	左臂
+Right Arm	右臂
+Left Chest	左胸
+Right Chest	右胸
+Leave	离开
+Sorry, I can't talk to you right now. Ask  and see if they can help.	抱歉，我现在没法跟你谈。去问问你的主人，看能不能帮你。
+Unlearn a spell	遗忘法术
+Choose a familiar	选择魔宠
+Specialist school	专精学派
+Learn maneuvers	学习招式
+Eternal Blade: choose a maneuver	永恒之刃：选择招式
+Forge	锻炉
+Runescars	符痕
+Your cohort	部属
+Wand of templates	模板魔杖
+The crater's cleft	陨坑裂隙
+The maze	迷宫
+As you stand on the rim of the basin, you notice a strange feature in the edge of the crater. It appears that the wide crack in the wall of the crater opens into a sand-lined cleft, and perhaps even a far deeper cave or tunnel.	你站在盆地边缘，注意到陨坑壁上有处古怪的地方：那道宽裂缝似乎通向一条铺满沙子的裂隙，也许还连着更深的洞穴或隧道。
+Climb Down (Climb DC 10)	爬下去（攀爬 DC 10）
+Please make a selection.	请选择。
+Forge Item	锻造物品
+Boost Crafting Skills For 24 Hours	24 小时内提升制作技能
+Select an equipped item to forge.	选择一件已装备的物品来锻造。
+Select an item property.	选择一项物品属性。
+Remove all item properties	移除所有物品属性
+Change Name	改名
+Select a subtype.	选择子类。
+Select a costtable value.	选择费用档位。
+Select a param1 value.	选择参数值。
+Please confirm your selection.	请确认。
+What do you want?	你要什么？
+What do you *really* want?	你*到底*要什么？
+I need you to cast a spell	我要你施一个法术
+I need you to use a feat	我要你用一个专长
+I need you to use an item	我要你用一件物品
+I need you to identify my equipment	我要你鉴定我的装备
+I need you to change your tactics	我要你改变战术
+I think we need to part ways	我想我们该分道扬镳了
+Sorry, I can't talk to you right now. Ask {0} and see if they can help.	抱歉，我现在没法跟你谈。去问问{0}，看能不能帮你。
+If I must. Which spell do you want me to cast?	非要的话。要我施哪个法术？
+If I must. Which feat do you want me to use?	非要的话。要我用哪个专长？
+Self ({0})	自己（{0}）
+(in inventory) {0}	（背包里）{0}
+Who or what do you want me to use {0} on?	要我对谁或什么用{0}？
+Who or what do you want me to cast {0} on?	要我对谁或什么施放{0}？
+If I must. Which item do you want me to activate?	非要的话。要我启动哪件物品？
+What do you want me to do with {0}?	要我拿{0}做什么？
+Eh. Maybe. Allow me to rummage through your things. If something is found that is identifiable, I will tell you. Good enough?	嗯，也许吧。让我翻翻你的东西，找到能鉴定的就告诉你。这样行吗？
+Good enough, go ahead.	行，去吧。
+Maybe later then.	那以后再说。
+Then why did you bother asking me if you didnt want me to have a look!	不想让我看，那你干嘛问我！
+*You* would advise *me* on tactics?	*你*要教*我*战术？
+I want to adjust your equipment.	我想调整你的装备。
+Defend me and don't attack until I do.	保护我，我出手前别攻击。
+Go ahead and attack as soon as you see enemies.	看到敌人就直接攻击。
+I want to change the distance you stay away from me.	我想改变你跟我保持的距离。
+Help me if I fail to open a locked door or chest.	我开锁失败时帮我开门或箱子。
+Don't help me if I fail to open a locked door or chest.	我开锁失败时不用帮我。
+Try to remain stealthy all the time.	一直保持潜行。
+Stay stealthy, but only until the next fight.	保持潜行，直到下一场战斗。
+Don't try to be stealthy anymore.	不用再潜行了。
+I don't want to change anything else right now.	现在不想再改别的了。
+*sigh* Very well, then. Here is my equipment.	*叹气* 好吧，这是我的装备。
+{0} Do you want to change anything else?	{0}还要改别的吗？
+No, that is all.	不用，就这样。
+Yes.	是。
+How far apart should we remain, then?	那我们该保持多远？
+Stay close.	跟紧。
+Keep a medium distance.	保持中等距离。
+Stay a long distance away.	离远一点。
+What?! You would turn me aside and make your way without me?	什么？！你要把我甩开，自己上路？
+Leave me. Now.	离开我。现在。
+Alright, fine. Stay with me, then.	好吧，那就留下来。
+Bah! Leave if you will, but you shall not get far without me!	哼！要走就走，没有我你走不远！
+Ah, so you have not lost your mind completely.	啊，看来你还没完全失心疯。
+Select an item to craft.	选择要制作的物品。
+Change Appearance	改外观
+Clone Item	复制物品
+Select a base AC value.	选择基础 AC。
+Select a mighty value.	选择强弓值。
+Select an item type.	选择物品类型。
+Darkwood	暗木
+Dragonhide	龙皮
+You have chosen to craft:	你选择制作：
+Price: {0}gp	价格：{0} 金币
+Your item appearance code is:	你的物品外观代码是：
+Set new appearance code	设定新外观代码
+Please set the number of hitdice.	请设定生命骰数。
+Hitdice + 1	生命骰 +1
+Hitdice + 10	生命骰 +10
+Hitdice - 1	生命骰 -1
+Hitdice - 10	生命骰 -10
+Which alchemical item would you like to create?	要制作哪种炼金物品？
+Which poison would you like to create?	要制作哪种毒药？
+Please select a familiar.	请选择魔宠。
+All familiars will cost 100GP to summon.	召唤任何魔宠都要 100 金币。
+Familiar selected. Use the feat again to summon your familiar.	已选好魔宠。再用一次专长就会召唤它。
+Select a specialist school.	选择专精学派。
+Select a set of opposition school(s).	选择禁止学派。
+You have selected {0} as your opposition school(s).	你选择的禁止学派是{0}。
+Your PnP Spell Schools are now setup	你的桌面规则学派已设定好
+Select a spell book:	选择法术书：
+Select a spell slot level:	选择法术位环级：
+You cannot memorize any spells at the moment - check your ability score	你现在无法记忆任何法术——检查你的属性值
+You have remaining:	你还剩：
+No metamagic	无超魔
+Select a metamagic adjustment:	选择超魔调整：
+No spells to select at spell level {0}	{0} 环没有可选的法术
+Select a level from which to unlearn a spell	选择要遗忘法术的环级
+You do not have any spells to unlearn	你没有可遗忘的法术
+Select a spell to unlearn	选择要遗忘的法术
+Select class	选择职业
+You currently have the following Runescars scribed:	你目前刻有这些符痕：
+Where would you like to scribe a new Runescar?	要把新符痕刻在哪里？
+You cannot scribe a new Runescar at this time.	你现在不能刻新的符痕。
+Which spell would you like to scribe as a Runescar?	要把哪个法术刻成符痕？
+Which level would you like to scribe this Runescar?	要用几级刻这道符痕？
+You have selected to scribe {0} on your {1} at level {2}.	你选择以 {2} 级把{0}刻在{1}上。
+This will cost {0}gp and {1}xp.	这会花费 {0} 金币和 {1} 经验。
+You will take {0}d6 damage.	你会受到 {0}d6 点伤害。
+Insufficient gold and experience	金币和经验都不够
+Insufficient gold	金币不够
+Insufficient experience	经验不够
+Select the template this wand will apply to its next NPC target:	选择这根魔杖下次对 NPC 套用的模板：
+Bone Creature	骸骨生物
+Celestial Creature	天界生物
+Corpse Creature	尸骸生物
+Corrupt Creature	腐化生物
+Effigy Creature	拟像生物
+Elder Eidolon	远古幻灵
+Evolved Undead	进化不死生物
+Fiendish Creature	炼狱生物
+Greenbound Creature	绿缚生物
+Guardian Creature	守护生物
+Paragon Creature	典范生物
+Psuedonatural Creature	伪自然生物
 A limited wish lets you create nearly any type of effect. What would you wish for?	有限许愿术几乎能造出任何效果。你想许什么愿？
 Duplicate a sorcerer/wizard spell of 6th level or lower (allowed school).	复制一个 6 环或更低的术士/法师法术（非禁止学派）
 Duplicate any other spell of 5th level or lower (allowed school).	复制其他任一 5 环或更低的法术（非禁止学派）

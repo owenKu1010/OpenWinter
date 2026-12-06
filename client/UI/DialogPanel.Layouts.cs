@@ -36,7 +36,7 @@ public partial class DialogPanel
             return true;
         }
         if (ShortMenu(plain, theme, into)) return true;
-        var split = plain.Select(r => (r.Index, r.Raw, Parts: Split(ChatPhrases.Dialog(r.Raw, UiLanguage.T)))).ToList();
+        var split = plain.Select(r => (r.Index, r.Raw, Parts: Split(NwnText.Strip(ChatPhrases.Dialog(r.Raw, UiLanguage.T))))).ToList();
         var kinds = split.Where(r => r.Parts.Kind.Length > 0).Select(r => r.Parts.Kind).Distinct().Count();
         if (split.Count >= 8 && kinds >= 2 && split.Count(r => r.Parts.Kind.Length > 0) * 2 >= split.Count)
         {
@@ -78,7 +78,7 @@ public partial class DialogPanel
             list.AddChild(head);
             list.AddChild(new Divider { Fade = Divider.FadeMode.End, Color = plane.Colour with { A = 0.4f }, CustomMinimumSize = new Vector2(0, 1) });
             foreach (var (index, raw) in members)
-                list.AddChild(Summons(index, ChatPhrases.Dialog(raw, UiLanguage.T), plane.Colour));
+                list.AddChild(Summons(index, NwnText.Strip(ChatPhrases.Dialog(raw, UiLanguage.T)), plane.Colour));
             row.AddChild(column);
         }
         foreach (var c in choices.Where(c => !Planes.Any(p => p.Members.Contains(c.Raw)))) rest.Add(c);
@@ -193,7 +193,7 @@ public partial class DialogPanel
         foreach (var (index, text) in rest)
         {
             int choice = index;
-            row.AddChild(Ui.Ghost(ChatPhrases.Dialog(ParseReply(text).Text, UiLanguage.T), () => Reply?.Invoke(choice)));
+            row.AddChild(Ui.Ghost(NwnText.Strip(ChatPhrases.Dialog(ParseReply(text).Text, UiLanguage.T)), () => Reply?.Invoke(choice)));
         }
         into.AddChild(row);
     }
@@ -230,7 +230,7 @@ public partial class DialogPanel
     /// </summary>
     bool ShortMenu(List<(int Index, string Raw)> plain, RiteTheme theme, VBoxContainer into)
     {
-        var shown = plain.Select(p => (p.Index, Text: ChatPhrases.Dialog(p.Raw, UiLanguage.T))).Where(p => !string.IsNullOrWhiteSpace(ParseReply(p.Text).Text)).ToList();   // a blank choice is left out
+        var shown = plain.Select(p => (p.Index, Text: NwnText.Strip(ChatPhrases.Dialog(p.Raw, UiLanguage.T)))).Where(p => !string.IsNullOrWhiteSpace(ParseReply(p.Text).Text)).ToList();   // a blank choice is left out
         var cards = shown.Where(p => !IsFooter(p.Text)).ToList();
         var rest = shown.Where(p => IsFooter(p.Text)).ToList();
         if (cards.Count == 0 && rest.Count > 0)
@@ -325,7 +325,7 @@ public partial class DialogPanel
         box.MouseFilter = MouseFilterEnum.Ignore;
         card.AddChild(box);
         // A vestige gets its own seal, a chakra its place on a body; other choices their icon in the system's ring.
-        Control rune = SpellIcon(index) == null && AbilityMark.Of(text) >= 0 || SpellIcon(index) == null && _riteKind is "binder" or "incarnum" or "maneuver" or "teleport" or "shift" or "divine" or "psionic" or "exalted" or "forsaker" or "heritage" or "factotum" or "vampire" or "arcane" or "choice"
+        Control rune = SpellIcon(index) == null && AbilityMark.Of(text) >= 0 || SpellIcon(index) == null && _riteKind is "binder" or "incarnum" or "maneuver" or "teleport" or "shift" or "divine" or "psionic" or "exalted" or "forsaker" or "heritage" or "factotum" or "vampire" or "arcane" or "choice" or "spellbook" or "craft"
             && (_riteKind != "incarnum" || ChakraFigure.Knows(text)) && IconOf(text) == "aura"
             ? Glyph(text, theme, 64)
             : new RuneSigil(IconOf(text), theme) { MouseFilter = MouseFilterEnum.Ignore, Picture = SpellIcon(index) };

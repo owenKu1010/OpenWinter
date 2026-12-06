@@ -191,7 +191,7 @@ public partial class DialogPanel
                     DrawLine(c + new Vector2(-r * 0.55f, -r * 0.42f), c + new Vector2(r * 0.55f, -r * 0.42f), main, w * 1.4f, true);
                     DrawPolyline(Flame(c + new Vector2(0, r * 0.3f), r * 0.38f).Select(v => new Vector2(v.X, 2 * (c.Y + r * 0.3f) - v.Y)).ToArray(), ember, w * 1.4f, true);
                     break;
-                case "arcane":
+                case "arcane" or "spellbook":
                 {
                     // An open spellbook: two pages bowed from the spine, lines of script, a four-pointed star risen over it.
                     var spine = c + new Vector2(0, r * 0.42f);
@@ -217,6 +217,19 @@ public partial class DialogPanel
                     var pts = new Vector2[8];
                     for (int i = 0; i < 8; i++) pts[i] = star + new Vector2(Mathf.Cos(i * Mathf.Pi / 4 - Mathf.Pi / 2), Mathf.Sin(i * Mathf.Pi / 4 - Mathf.Pi / 2)) * (i % 2 == 0 ? big : small);
                     DrawColoredPolygon(pts, ember);
+                    break;
+                }
+                case "craft":
+                {
+                    // A hammer struck on an anvil, three sparks flying.
+                    var face = c + new Vector2(-r * 0.5f, r * 0.12f);
+                    DrawColoredPolygon(new[] { face, face + new Vector2(r * 1.0f, 0), face + new Vector2(r * 0.8f, r * 0.16f), face + new Vector2(r * 0.62f, r * 0.16f),
+                        face + new Vector2(r * 0.62f, r * 0.42f), face + new Vector2(r * 0.38f, r * 0.42f), face + new Vector2(r * 0.38f, r * 0.16f), face + new Vector2(r * 0.16f, r * 0.16f) }, main);
+                    var head = c + new Vector2(r * 0.08f, -r * 0.34f);
+                    DrawLine(head + new Vector2(r * 0.08f, -r * 0.02f), head + new Vector2(r * 0.46f, -r * 0.38f), main, w * 2.2f, true);
+                    DrawColoredPolygon(new[] { head + new Vector2(-r * 0.16f, -r * 0.08f), head + new Vector2(r * 0.04f, -r * 0.24f), head + new Vector2(r * 0.2f, -r * 0.04f), head + new Vector2(0, r * 0.12f) }, ember);
+                    foreach (var (dx, dy) in new[] { (-0.3f, -0.12f), (-0.2f, -0.28f), (0.28f, -0.06f) })
+                        DrawLine(c + new Vector2(dx * r * 0.6f, r * 0.02f), c + new Vector2(dx * r, dy * r), ember, w * 1.3f, true);
                     break;
                 }
                 case "choice":
@@ -527,7 +540,7 @@ public partial class DialogPanel
     {
         var medal = new VBoxContainer { MouseFilter = MouseFilterEnum.Stop, MouseDefaultCursorShape = CursorShape.PointingHand };
         medal.AddThemeConstantOverride("separation", 4);
-        Control mark = SpellIcon(index) == null && AbilityMark.Of(text) >= 0 || SpellIcon(index) == null && _riteKind is "binder" or "maneuver" or "teleport" or "shift" or "divine" or "psionic" or "exalted" or "forsaker" or "heritage" or "factotum" or "vampire" or "arcane" or "choice" && IconOf(text) == "aura"
+        Control mark = SpellIcon(index) == null && AbilityMark.Of(text) >= 0 || SpellIcon(index) == null && _riteKind is "binder" or "maneuver" or "teleport" or "shift" or "divine" or "psionic" or "exalted" or "forsaker" or "heritage" or "factotum" or "vampire" or "arcane" or "choice" or "spellbook" or "craft" && IconOf(text) == "aura"
             ? Glyph(text, theme, 58)
             : new RuneSigilBox(IconOf(text), theme, SpellIcon(index));
         mark.CustomMinimumSize = new Vector2(58, 58);
