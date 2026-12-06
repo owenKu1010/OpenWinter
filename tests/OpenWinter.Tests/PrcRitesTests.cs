@@ -54,6 +54,38 @@ public class PrcRitesTests
         Assert.Null(PrcRites.Style(w, pc, new ConversationSession { Pc = pc, Owner = pc, Dialog = new Dialog(), ResRef = "nw_g0_conversat" }, false));
     }
 
+    [Fact]
+    public void OneSpellsSingleChoiceIsARiteOfItsSystemAndItsWordsAreInChinese()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (session, _) = f.Join("Choice");
+        var w = f.Server.World;
+        var pc = session.Creature!;
+        var convo = new ConversationSession { Pc = pc, Owner = pc, Dialog = new Dialog(), ResRef = PrcRites.Base };
+        foreach (var (script, kind) in new[] { ("cv_limited_wish", "arcane"), ("sp_lw_spellpick", "arcane"), ("psi_psychofeed", "psionic"),
+            ("sp_cnv_trures", "divine"), ("prc_domain_conv", "divine"), ("codi_s2_ancdaic", "choice"), ("tob_jpm_spellcon", "maneuver") })
+        {
+            pc.Locals.Strings[PrcRites.ScriptLocal] = script;
+            Assert.Contains($"\"kind\":\"{kind}\"", Json(PrcRites.Style(w, pc, convo, false)));
+        }
+
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir != null && !File.Exists(Path.Combine(dir.FullName, "localization", "cn.tsv"))) dir = dir.Parent;
+        var table = OpenWinter.Content.UiStrings.Parse(File.ReadLines(Path.Combine(dir!.FullName, "localization", "cn.tsv")));
+        Assert.Empty(PrcRites.Titles.Values.Where(t => !table.ContainsKey(t)));          // every rite's title has its Chinese
+        string T(string k) => table.TryGetValue(k, out var v) ? v : k;
+        var before = OpenWinter.Client.Gameplay.ChatPhrases.DialogTemplates;
+        try
+        {
+            OpenWinter.Client.Gameplay.ChatPhrases.DialogTemplates = table.Keys.Where(k => k.Contains("{0}")).OrderByDescending(k => k.Length).ToList();
+            // PRC8 builds these lines itself (psi_psychofeed, prc_ur_siphoncnv): the longer template wins over "You have selected {0}."
+            Assert.Equal("你选择燃烧力量。\n确定吗？", OpenWinter.Client.Gameplay.ChatPhrases.Dialog("You have selected Strength as the ability to burn.\nIs this correct?", T));
+            Assert.Equal("消耗一个 2 环和一个 3 环法术，可以准备一个 4 环法术",
+                OpenWinter.Client.Gameplay.ChatPhrases.Dialog("By expending a spell of level 2 and a spell of level 3, you can prepare a spell of 4 level", T));
+        }
+        finally { OpenWinter.Client.Gameplay.ChatPhrases.DialogTemplates = before; }
+    }
+
     [DataFact]
     public void ARitesChoicesAreOfferedAllAtOnceAndAPickReachesPrcsChoice()
     {
