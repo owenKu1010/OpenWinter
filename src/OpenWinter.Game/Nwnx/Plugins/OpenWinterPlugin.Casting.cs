@@ -720,6 +720,18 @@ public static partial class OpenWinterPlugin
         n.Push(1);
     }
 
+    /// <summary>MarkBonusType (push the effect, the type; pops OW_YES then the marked effect, or OW_NO when the type is not one of the book's).</summary>
+    [NwnxFunc("OpenWinter", "MarkBonusType")]
+    static void MarkBonusType(NwnxCall n)
+    {
+        string type = n.PopString();
+        var e = n.PopEffect() ?? new Scripting.Effect();
+        var marked = Rules.ForkBonusTypes.MarkEffect(e, type);
+        if (marked == null) { n.Push(0); return; }
+        n.Push(new NwnxValue(NwnxType.Effect, marked));
+        n.Push(1);
+    }
+
     /// <summary>ShapeAreaOfEffect (push the effect, the shape, two sizes in metres, the cells; pops OW_YES then the sized effect, or OW_NO).</summary>
     [NwnxFunc("OpenWinter", "ShapeAreaOfEffect")]
     static void ShapeAreaOfEffect(NwnxCall n)
