@@ -1028,6 +1028,7 @@ public sealed partial class GameServer : IWorldOutput
         Rules.ManeuverFeats.Migrate(World, creature);   // before scripts ask for them
         Progression.GreatAbilities.Migrate(World, creature);
         Rules.ForkAging.Settle(World, creature);
+        Rules.ForkAging.AskLegacy(World, creature);   // a character from before the age rules: its player sets an age once
         Combat.SoulknifeRules.Migrate(World, creature);
         Progression.ForkClassExtend.Settle(World, creature);   // features past the class tables (fork_classextend)
         Rules.ForkRacialHitDice.Grant(World, creature);       // forced racial Hit Dice: the experience for them, once

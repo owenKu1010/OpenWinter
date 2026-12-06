@@ -168,6 +168,29 @@ public static class ForkAging
         return Math.Max(1, years * Math.Max(1, Scale(w, c)));
     }
 
+    /// <summary>
+    /// A character from before these rules (no OW_AgeVer) of a race that ages, played under them: its player is asked once per
+    /// login to set its age, within what the books allow; that age is then the one that counts. Not answered: asked again next time.
+    /// </summary>
+    public static void AskLegacy(World w, Creature c)
+    {
+        if (!c.IsPC || !c.HasPlayer || c.IsDMAvatar || c.AgeRules > 0 || !w.Pnp(PnpRule.Aging) || !Ages(w, c.Race)) return;
+        int cls = c.Classes.Count > 0 ? c.Classes[0].Class : 0;
+        if (StartingRange(w, c.Race, cls, Scale(w, c)) is not var (min, max)) return;
+        string prompt = $"这个角色是在年龄规则出现之前创建的。请填写 TA 现在几岁（{min}–{max} 岁）；填了之后才开始计年龄、受年龄影响。现在写的是 {c.Age} 岁。取消的话下次登录再问。";
+        ForkPrompt.Text(w, c, prompt, 4, answer =>
+        {
+            if (!int.TryParse(answer?.Trim(), out int age) || age <= 0)
+            {
+                w.Output?.SendMessage(c, "没有填年龄，下次登录再问。");
+                return;
+            }
+            age = Starting(w, c.Race, cls, age, Scale(w, c));
+            SetAge(w, c, age);
+            w.Output?.SendMessage(c, $"年龄设为 {age} 岁。");
+        });
+    }
+
     /// <summary>What a creature's agelessness covers (bits, as OW_AGELESS has them).</summary>
     public const int NoBodilyLoss = 1, NoOldAgeDeath = 2, NoMagicalAging = 4, NoAgePenalty = 8;
 
