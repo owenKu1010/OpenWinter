@@ -8759,6 +8759,23 @@ Deadly traps	致命陷阱
 Epic traps	史诗陷阱
 materials lost {0}%	损失材料 {0}%
 Craft Trap	制作陷阱
+Each switch says what it does and whether it does anything in this game: "Works", "Tabletop: fixed" (the tabletop rules set it, so your value counts only under the classic rules) or "No effect". Hover for the whole text, open one to change it.	每个开关都写了作用，以及在本游戏里有没有效：“有效”、“桌面规则固定”（桌面规则下由规则决定，你设的值只在经典规则下算）或“无作用”。鼠标停在上面看全文，点进去修改。
+Search switches (name or what it does)…	搜索开关（名称或作用）…
+Works	有效
+Tabletop: fixed	桌面规则固定
+No effect	无作用
+No description yet.	暂无说明。
+Does it work	有没有效
+When unset	没设时
+0 (off), unless the module sets it	0（关），除非模组自己设了
+Under the tabletop rules this is fixed at {0} (3.0 rules: {1}); what you set here counts only under the classic rules.	桌面规则下固定为 {0}（3.0 规则：{1}）；你在这里设的值只在经典规则下算。
+Under the tabletop rules this is fixed at {0}; what you set here counts only under the classic rules.	桌面规则下固定为 {0}；你在这里设的值只在经典规则下算。
+Under the tabletop rules the engine works out this speed itself (the Race speed and Armour speed sub-rules), so this reads as off; it counts under the classic rules.	桌面规则下由引擎自己算这项速度（子规则“种族速度”“护甲速度”），这个开关读起来是关；经典规则下才照开关。
+Under the tabletop rules the material-cost mode chosen at the bazaar decides; this switch counts only when that mode is PRC's.	桌面规则下由奇珍集市选的材料成本方式决定；只有选了 PRC 方式时这个开关才算。
+No effect: this game's character creation replaces PRC's conversation character creator.	无作用：本游戏的建角界面取代了 PRC 的对话建角。
+No effect: it needs the LetoScript program, which this game doesn't run.	无作用：需要 LetoScript 外部程序，本游戏不跑它。
+No effect: no PRC script reads it.	无作用：没有任何 PRC 脚本读取它。
+Works: PRC's scripts read it.	有效：PRC 的脚本会读取它。
 DeepSeek (cloud)	DeepSeek（云端）
 Command Code (cloud)	Command Code（云端）
 The DeepSeek model id: deepseek-flash is fast and cheap, deepseek-v4-pro is larger.	DeepSeek 的模型 id：deepseek-flash 又快又便宜，deepseek-v4-pro 更大。

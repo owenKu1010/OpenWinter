@@ -230,7 +230,7 @@ public partial class DialogPanel
     Control OptionCard(int index, int value, string text, RiteTheme theme, string? sideLine = null, string? tag = null, bool inert = false, string? emblemKind = null, Action? pressed = null)
     {
         var known = OptionEntries.TryGetValue(value, out var entry);
-        var card = new Button { CustomMinimumSize = new Vector2(250, 92), SizeFlagsHorizontal = SizeFlags.ExpandFill, FocusMode = Control.FocusModeEnum.None };
+        var card = new Button { Name = $"RiteOption{value}", CustomMinimumSize = new Vector2(250, 92), SizeFlagsHorizontal = SizeFlags.ExpandFill, FocusMode = Control.FocusModeEnum.None };
         card.AddThemeStyleboxOverride("normal", Styles.Box(new Color(0.05f, 0.045f, 0.04f, 0.97f), 4, theme.Main with { A = 0.35f }, 1, 10, 8));
         card.AddThemeStyleboxOverride("hover", Styles.Box(new Color(0.05f, 0.045f, 0.04f).Lerp(theme.Main, 0.16f), 4, theme.Ember, 1, 10, 8));
         card.AddThemeStyleboxOverride("pressed", Styles.Box(new Color(0.05f, 0.045f, 0.04f).Lerp(theme.Main, 0.28f), 4, theme.Ember, 2, 10, 8));
@@ -242,7 +242,7 @@ public partial class DialogPanel
             card.MouseDefaultCursorShape = CursorShape.Help;
         }
         else if (pressed != null) card.Pressed += pressed;
-        else card.Pressed += () => Reply?.Invoke(index);
+        else card.Pressed += () => { if (RiteSettled) Reply?.Invoke(index); };
         var row = Ui.HBox(10);
         row.MouseFilter = MouseFilterEnum.Ignore;
         row.SetAnchorsPreset(LayoutPreset.FullRect);
