@@ -8822,3 +8822,23 @@ Resume the DM	让城主继续
 Only you hear this	只有你听得见
 The material doesn't suit this item	这种原料不适合这件物品
 The price is what the material table adds to the item's price (gold); an item can be of only one special material.	价格是原料表给这件物品加的价钱（金币）；一件物品只能用一种特殊原料。
+Make a contingent spell	制作暂效法术
+A spell stored in a creature, let off when something happens to it	把一个法术存进生物身上，它出事时自动生效
+Contingent spell	暂效法术
+You have no spell ready to store.	你没有备好可以存进去的法术。
+Who carries it	谁来携带
+When it goes off	什么时候触发
+Share of hit points (for the first condition)	生命值比例（用于第一个条件）
+Hit points fall below a share	生命值降到某个比例以下
+Hit in melee	被近战击中
+A spell is aimed at it	有法术瞄准了它
+Fighting starts	战斗开始
+Knocked down, asleep or dying	倒地、睡着或濒死
+Grappled	被擒抱
+Charmed, confused, frightened, dominated, held, dazed or stunned	被魅惑、混乱、恐惧、支配、麻痹、眩晕或震慑
+Choose the spell to store.	请选择要存的法术。
+Choose when it goes off.	请选择触发条件。
+The share of hit points has to be between 1 and 99.	生命值比例必须在 1 到 99 之间。
+Whoever carries it has to be you or a follower beside you.	携带者必须是你自己或身边的跟随者。
+That creature already carries as many as it has hit dice.	那个生物携带的暂效法术已经和它的生命骰一样多。
+A spell it needs isn't at hand.	它需要的法术手边没有。

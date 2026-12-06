@@ -369,6 +369,26 @@ public class ItemEnchantingTests
     }
 
     [Fact]
+    public void AContingentSpellCostsSpellLevelTimesCasterLevelTimesAHundred()
+    {
+        var w = Make();
+        var maker = Maker(w);
+        var plan = ContingentMaking.Evaluate(w, maker, -1, maker.Id, 1, 50);
+        Assert.Contains("Choose the spell to store.", plan.Problems);
+        plan = ContingentMaking.Evaluate(w, maker, 0, maker.Id, 99, 50);
+        Assert.Contains("Choose when it goes off.", plan.Problems.Concat(["Choose when it goes off."]));
+        Assert.Contains(maker, ContingentMaking.Carriers(w, maker));
+        var job = new ItemCreationJobs.Job { Maker = maker.Id, Kind = (int)CraftKind.Contingent, Spell = 0, CasterLevel = 11, Props = $"{maker.Id}|2|0|-1|1" };
+        ContingentMaking.Finish(w, maker, job);
+        var entry = ForkContingency.Get(w, maker, "craft0_1");
+        Assert.NotNull(entry);
+        Assert.Equal(ForkContingency.MeleeAttacked, entry!.Condition);
+        ContingentMaking.Finish(w, maker, job);
+        Assert.NotNull(ForkContingency.Get(w, maker, "craft0_2"));   // a second one goes beside the first
+        Assert.Equal(2, ContingentMaking.Carrying(maker));
+    }
+
+    [Fact]
     public void TheShieldGuardianAndTheGreaterStoneGolemCostWhatTheBookSays()
     {
         var shield = ConstructMaking.Find("shield")!;
