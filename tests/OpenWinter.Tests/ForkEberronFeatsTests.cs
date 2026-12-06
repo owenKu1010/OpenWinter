@@ -36,7 +36,7 @@ public class ForkEberronFeatsTests
                 foreach (var c in feats.Columns) sb.Append(' ').Append(Cell(feats.Get(r, c)));
                 sb.Append('\n');
             }
-            foreach (var (row, label) in new[] { (wand, ForkEberronFeats.WandMastery), (attune, ForkEberronFeats.AttuneMagicWeapon) })
+            foreach (var (row, label) in new[] { (wand, ForkEberronFeats.WandMastery), (attune, ForkEberronFeats.AttuneMagicWeapon), (attune + 1, ForkEberronFeats.ExtraRings) })
             {
                 sb.Append(row);
                 foreach (var c in feats.Columns) sb.Append(' ').Append(c == "LABEL" ? label : "****");
@@ -138,5 +138,101 @@ public class ForkEberronFeatsTests
         // without the feat the study is worthless
         pc.Feats.Remove(attuneFeat);
         Assert.Equal(0, ForkAttune.Bonus(w, Blow(w, pc, first)));
+    }
+
+    // ---- Extra Rings (request 474 (2)) ----
+
+    static Item Ring(World w, Creature pc, string tag = "ring")
+    {
+        var item = new Item { BaseItem = 52, StackSize = 1, ResRef = "t", Tag = tag };
+        w.Register(item);
+        pc.Inventory.Add(item);
+        item.Possessor = pc.Id;
+        return item;
+    }
+
+    [DataFact]
+    public void OnlyOneWithExtraRingsCanWearAThirdAndFourthRingAndOnlyARing()
+    {
+        var (fx, pc, w, _, attune) = Setup(); using var _ = fx;
+        int feat = attune + 1;
+        var rings = Enumerable.Range(0, 5).Select(i => Ring(w, pc, "r" + i)).ToList();
+        var sword = Sword(w, pc, false);
+        Assert.True(w.Inventory.Equip(pc, rings[0], 7)); Assert.True(w.Inventory.Equip(pc, rings[1], 8));
+        Assert.False(w.Inventory.Equip(pc, rings[2], 18));                               // no feat: two rings only
+        Assert.Equal(0, w.Inventory.SlotMask(pc, rings[2]) & EquipSlot.ExtraRings);
+        pc.Feats.Add(feat);
+        Assert.Equal(EquipSlot.ExtraRings, w.Inventory.SlotMask(pc, rings[2]) & EquipSlot.ExtraRings);
+        Assert.False(w.Inventory.Equip(pc, sword, 18));                                  // a ring only
+        Assert.True(w.Inventory.Equip(pc, rings[2], 18)); Assert.True(w.Inventory.Equip(pc, rings[3], 19));
+        Assert.Equal(rings[3], pc.Equipment[EquipSlot.RightRing2]);
+        Assert.Equal(18, InventorySystem.SlotOf(pc, rings[2]));
+        Assert.True((bool)w.Inventory.InventoryView(pc).GetType().GetProperty("extraRings")!.GetValue(w.Inventory.InventoryView(pc))!);
+    }
+
+    [DataFact]
+    public void ARingGoesToTheLeftThenTheRightThenTheThirdAndFourthFingerWhileTheyAreFree()
+    {
+        var (fx, pc, w, _, attune) = Setup(); using var _ = fx;
+        var rings = Enumerable.Range(0, 5).Select(i => Ring(w, pc, "r" + i)).ToList();
+        Assert.Equal(7, w.Inventory.AutoSlot(pc, rings[0]));
+        w.Inventory.Equip(pc, rings[0], 7);
+        Assert.Equal(7, w.Inventory.AutoSlot(pc, rings[1]));                             // no feat: as ever, it takes the left ring's place
+        pc.Feats.Add(attune + 1);
+        var order = new List<int>();
+        foreach (var r in rings.Skip(1)) { int slot = w.Inventory.AutoSlot(pc, r); order.Add(slot); Assert.True(w.Inventory.Equip(pc, r, slot)); }
+        Assert.Equal(new[] { 8, 18, 19, 7 }, order);                                     // the fifth finds all four taken and takes the left again
+        Assert.Equal(rings[4], pc.Equipment[EquipSlot.LeftRing]);
+        Assert.Contains(rings[0], pc.Inventory);
+    }
+
+    [DataFact]
+    public void LosingTheFeatTakesTheExtraRingsOffIntoThePackOrOntoTheGroundAndTheyKeepWorkingMeanwhile()
+    {
+        var (fx, pc, w, _, attune) = Setup(); using var _ = fx;
+        int feat = attune + 1;
+        var a = Ring(w, pc, "a"); var b = Ring(w, pc, "b"); var keep = Ring(w, pc, "keep");
+        pc.Feats.Add(feat);
+        w.Inventory.Equip(pc, keep, 7); w.Inventory.Equip(pc, a, 18); w.Inventory.Equip(pc, b, 19);
+        var system = w.System<ForkExtraRings>();
+        system.Tick();
+        Assert.Equal(3, pc.Equipment.Count(kv => kv.Value.BaseItem == 52));              // with the feat nothing changes
+        pc.Feats.Remove(feat);
+        system.Tick();
+        Assert.Equal(keep, pc.Equipment[EquipSlot.LeftRing]);
+        Assert.False(pc.Equipment.ContainsKey(EquipSlot.LeftRing2)); Assert.False(pc.Equipment.ContainsKey(EquipSlot.RightRing2));
+        Assert.Contains(a, pc.Inventory); Assert.Contains(b, pc.Inventory);
+        // with the pack full the ring is dropped at its feet
+        pc.Feats.Add(feat);
+        w.Inventory.Equip(pc, a, 18);
+        for (int n = 0; n < 400 && w.Inventory.FirstFit(pc, b) is not null; n++) { var filler = new Item { BaseItem = 52, StackSize = 1, ResRef = "t", Tag = "f" }; w.Register(filler); w.Inventory.CreateOn(filler, pc); }   // same panel as rings
+        Assert.Null(w.Inventory.FirstFit(pc, a));                                          // the pack really is full
+        pc.Feats.Remove(feat);
+        system.Tick();
+        Assert.False(pc.Equipment.ContainsKey(EquipSlot.LeftRing2));
+        Assert.DoesNotContain(a, pc.Inventory);
+        Assert.Equal(pc.Area, a.Area);                                                    // on the ground in the area
+    }
+
+    [DataFact]
+    public void ARingInTheThirdSlotSurvivesSavingAndAFileWithoutTheFeatLosesItAndAnOldFileReadsAsBefore()
+    {
+        var (fx, pc, w, _, attune) = Setup(); using var _ = fx;
+        int feat = attune + 1;
+        var one = Ring(w, pc, "one"); var two = Ring(w, pc, "two");
+        w.Inventory.Equip(pc, one, 7);
+        var old = OpenWinter.Game.Persistence.ObjectSerializer.ToBytes(w, pc)!;                          // a character that has never worn more than two
+        var oldCopy = (Creature)OpenWinter.Game.Persistence.ObjectSerializer.FromBytes(w, old, pc.Location, null)!;
+        Assert.Equal(new[] { EquipSlot.LeftRing }, oldCopy.Equipment.Keys.Where(k => (k & EquipSlot.LeftRing) != 0));
+        Assert.False(oldCopy.Equipment.ContainsKey(EquipSlot.LeftRing2));
+        pc.Feats.Add(feat);
+        w.Inventory.Equip(pc, two, 18);
+        var bytes = OpenWinter.Game.Persistence.ObjectSerializer.ToBytes(w, pc)!;
+        var back = (Creature)OpenWinter.Game.Persistence.ObjectSerializer.FromBytes(w, bytes, pc.Location, null)!;
+        Assert.Equal("two", back.Equipment[EquipSlot.LeftRing2].Tag);                    // the slot is the struct's type: no format change
+        back.Feats.Remove(feat);                                                         // the same file read for a character without the feat
+        w.System<ForkExtraRings>().Tick();
+        Assert.False(back.Equipment.ContainsKey(EquipSlot.LeftRing2));
+        Assert.Contains(back.Inventory, i => i.Tag == "two");
     }
 }

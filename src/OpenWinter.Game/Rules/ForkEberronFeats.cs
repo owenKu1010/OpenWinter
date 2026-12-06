@@ -24,6 +24,9 @@ public static class ForkEberronFeats
 
     public static bool Has(World w, Creature c, string label) => FeatOf(w, label) is >= 0 and var f && CreatureRules.HasFeat(w, c, f, ignoreUses: true);
 
+    /// <summary>Extra Rings: the creature may wear a third and fourth magic ring (slots 18 and 19, <see cref="EquipSlot.ExtraRings"/>).</summary>
+    public static bool CanWearExtraRings(World w, Creature c) => Has(w, c, ExtraRings);
+
     /// <summary>What a wand's spell gains from its user: <see cref="WandBonus"/> when she has Wand Mastery and the item is a wand (else 0).</summary>
     public static int Wand(World w, GameObject user, Item item) =>
         item.BaseItem is MagicWand or EnchantedWand && user is Creature c && Has(w, c, WandMastery) ? WandBonus : 0;
@@ -89,4 +92,43 @@ public sealed class ForkAttune : IWorldSystem
             }
         }
     }
+}
+
+/// <summary>
+/// Request 474, Extra Rings: the third and fourth ring slots only work for one with the feat. Every five seconds a creature wearing a ring in either
+/// without it (the feat lost to a level change, or a saved character read back without it) has the ring taken off into the pack; with the pack full it
+/// is put on the ground at its feet. The player is told which.
+/// </summary>
+public sealed class ForkExtraRings : IWorldSystem
+{
+    readonly World _w;
+    float _timer;
+
+    public ForkExtraRings(World w) => _w = w;
+    public int Order => 105;
+
+    public void Step(float dt)
+    {
+        _timer -= dt;
+        if (_timer > 0) return;
+        _timer = 5f;
+        Tick();
+    }
+
+    public void Tick()
+    {
+        foreach (var c in _w.AllObjects.OfType<Creature>().ToList())
+        {
+            if (c.IsDestroyed || c.Area == null || !c.Equipment.ContainsKey(EquipSlot.LeftRing2) && !c.Equipment.ContainsKey(EquipSlot.RightRing2) || ForkEberronFeats.CanWearExtraRings(_w, c)) continue;
+            foreach (int bit in new[] { EquipSlot.LeftRing2, EquipSlot.RightRing2 })
+            {
+                if (!c.Equipment.TryGetValue(bit, out var ring)) continue;
+                if (_w.Inventory.Unequip(c, ring, force: false)) { Tell(c, "Without the Extra Rings feat you can wear only two rings: the ring was taken off."); continue; }
+                _w.Inventory.Drop(ring, new Location(c.Area.Id, c.Position, 0), c);
+                Tell(c, "Without the Extra Rings feat you can wear only two rings, and your pack is full: the ring fell at your feet.");
+            }
+        }
+    }
+
+    void Tell(Creature c, string text) { if (c.HasPlayer) _w.Output?.SendMessage(c, text); }
 }
