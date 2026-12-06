@@ -8883,3 +8883,9 @@ The tornado sucks you in!	龙卷风把你吸了过去！
 The tornado picks you up!	龙卷风把你卷上了天！
 The tornado batters you!	龙卷风把你抛来甩去！
 The tornado hurls you out!	龙卷风把你远远甩了出去！
+PRC8's template option works only in a game that plays PRC8's templates.	这个选项只在玩旧版模板的游戏里生效。
+ Next new game: {0}.	下一场新游戏：{0}
+the new templates	新版模板
+PRC8's templates	旧版模板
+ Press to switch.	（点卡片切换）
+In multiplayer the host's settings decide. The options' Replaced systems page has the same switch.	多人游戏以主机的设置为准。选项里「替换系统」页也有同一个开关。
