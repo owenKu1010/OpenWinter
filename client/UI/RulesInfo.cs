@@ -20,6 +20,9 @@ public sealed record RulesInfo(bool Classic, IReadOnlyList<RulesInfo.Sys> System
 
     /// <summary>Every template and how it is gained, while the tabletop templates are played (else empty).</summary>
     public IReadOnlyList<Cat> Catalog { get; init; } = [];
+    /// <summary>F8-82: players may take templates from the handbook's list; and this player may switch that (single player or a DM, the module leaving it open).</summary>
+    public bool FreePick { get; init; }
+    public bool CanSetFree { get; init; }
 
     /// <summary>The server runs the Curio Bazaar (request 435): the handbook's shop card opens it.</summary>
     public bool Bazaar { get; init; }
@@ -65,7 +68,7 @@ public sealed record RulesInfo(bool Classic, IReadOnlyList<RulesInfo.Sys> System
                         S(t, "hit"), I(t, "can")));
             int la = 0; bool pnpLa = false;
             if (d.TryGetProperty("la", out var l) && l.ValueKind == JsonValueKind.Object) { la = I(l, "total"); pnpLa = B(l, "pnp"); }
-            return new RulesInfo(B(d, "classic"), systems, templates, la, pnpLa) { Bazaar = B(d, "bazaar"), GraftShops = B(d, "graftShops"), Catalog = catalog };
+            return new RulesInfo(B(d, "classic"), systems, templates, la, pnpLa) { Bazaar = B(d, "bazaar"), GraftShops = B(d, "graftShops"), Catalog = catalog, FreePick = B(d, "freePick"), CanSetFree = B(d, "canSetFree") };
         }
         catch (JsonException) { return null; }
     }

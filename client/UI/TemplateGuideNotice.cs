@@ -1,4 +1,6 @@
 using Godot;
+using OpenWinter.Client.Gameplay;
+
 using OpenWinter.Client.UI.Kit;
 
 namespace OpenWinter.Client.UI;
@@ -12,11 +14,14 @@ namespace OpenWinter.Client.UI;
 public partial class TemplateGuideNotice : PanelContainer
 {
     const float Wide = 640;
+    /// <summary>F8-82: where the host switch and a pick are sent; null (a capture without a server) shows the list only.</summary>
+    ClientSession? _session;
+    VBoxContainer? _list;
 
-    public static void Show(Node over)
+    public static void Show(Node over, ClientSession? session = null)
     {
         over.GetNodeOrNull("TemplateGuideNotice")?.Free();
-        over.AddChild(new TemplateGuideNotice { Name = "TemplateGuideNotice" });
+        over.AddChild(new TemplateGuideNotice { Name = "TemplateGuideNotice", _session = session });
     }
 
     /// <summary>How a template is gained, in words (UI keys; the names stay as the server sent them).</summary>
@@ -62,11 +67,49 @@ public partial class TemplateGuideNotice : PanelContainer
         column.AddChild(intro);
 
         var scroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, CustomMinimumSize = new Vector2(Wide - 40, 380) };
-        var list = Ui.VBox(6);
-        list.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        scroll.AddChild(list);
+        _list = Ui.VBox(6);
+        _list.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        scroll.AddChild(_list);
         column.AddChild(scroll);
-        var all = RulesInfo.Current?.Catalog ?? [];
+        Fill();
+        RulesInfo.Changed += Refill;
+        TreeExiting += () => RulesInfo.Changed -= Refill;
+
+        var bottom = Ui.HBox(Palette.Space2);
+        bottom.AddChild(Ui.Spacer());
+        bottom.AddChild(Ui.Primary("Got it", QueueFree));
+        column.AddChild(bottom);
+    }
+
+    void Refill() => Callable.From(Fill).CallDeferred();
+
+    /// <summary>The list, again when the rules info changed (a pick or the switch answered).</summary>
+    void Fill()
+    {
+        if (_list == null || !IsInstanceValid(_list)) return;
+        foreach (var old in _list.GetChildren()) old.QueueFree();
+        var list = _list;
+        var info = RulesInfo.Current;
+        // F8-82: the host switch (off by default), for the single player or a DM where the module leaves it open.
+        if (info is { CanSetFree: true } && _session != null)
+        {
+            var check = new CheckButton { Text = UiLanguage.T("Let players take templates here (host option; the tabletop rules don't)"), ButtonPressed = info.FreePick };
+            check.Toggled += on =>
+            {
+                Settings.Update(s => s.Gameplay.FreeTemplates = on);
+                _session?.Request("template-free", new { on = on ? 1 : 0 });
+            };
+            list.AddChild(check);
+        }
+        if (info is { FreePick: true })
+        {
+            var note = Ui.Text(UiLanguage.T("The host lets players take templates here: a template you could have shows a Take button. Its level adjustment counts at once, and it can't be put down."),
+                Ui.TextStyle.Secondary, Palette.Warning);
+            note.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            note.CustomMinimumSize = new Vector2(Wide - 64, 0);
+            list.AddChild(note);
+        }
+        var all = info?.Catalog ?? [];
         if (all.Count == 0) list.AddChild(Ui.Text(UiLanguage.T("This game doesn't play the tabletop templates."), Ui.TextStyle.Secondary, Palette.TextSecondary));
         foreach (var (kind, heading) in new[] { (1, "Inherited templates: chosen at character creation only, a made character can't add one"), (2, "Acquired templates"), (3, "Templates from events") })
         {
@@ -79,14 +122,22 @@ public partial class TemplateGuideNotice : PanelContainer
                 var row = Ui.Text(name + (How(t) is { Length: > 0 } how ? " — " + how : "") + (Can(t) is { Length: > 0 } can ? " " + can : ""), Ui.TextStyle.Secondary,
                     t.Can == -2 ? Palette.AccentBright : t.Can == 1 && t.Kind != 1 ? Palette.Text : Palette.TextSecondary);
                 row.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+                if (info is { FreePick: true } && t.Can == 1 && _session != null)
+                {
+                    row.CustomMinimumSize = new Vector2(Wide - 160, 0);
+                    row.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+                    var line = Ui.HBox(Palette.Space2);
+                    line.AddChild(row);
+                    var pick = t;
+                    line.AddChild(Ui.Button(UiLanguage.T("Take it"), () => Dialogs.Confirm(this, UiLanguage.T("Take a template"),
+                        UiLanguage.F("Take {0}? Its level adjustment ({1:+0;-0;0}) counts at once, and it can't be put down.", pick.Name, pick.La), UiLanguage.T("Take it"),
+                        () => _session?.Request("template-pick", new { label = pick.Label }))));
+                    list.AddChild(line);
+                    continue;
+                }
                 row.CustomMinimumSize = new Vector2(Wide - 64, 0);
                 list.AddChild(row);
             }
         }
-
-        var bottom = Ui.HBox(Palette.Space2);
-        bottom.AddChild(Ui.Spacer());
-        bottom.AddChild(Ui.Primary("Got it", QueueFree));
-        column.AddChild(bottom);
     }
 }

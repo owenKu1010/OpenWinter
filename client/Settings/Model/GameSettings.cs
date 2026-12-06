@@ -451,6 +451,10 @@ public sealed class GameplaySettings
     /// <summary>Party control (a fork addition, a test version): the player may take direct control of her own companions.
     /// Off until it is finished; a module that sets OW_PARTY_CONTROL itself decides. Works under both rule sets.</summary>
     public bool PartyControl { get; set; }
+    /// <summary>F8-82: players may take any template they can from the Adventurer's Handbook (tabletop templates only); off by
+    /// default, as the tabletop rules give templates only at creation or in play. A new game takes it; a module variable
+    /// (OW_TEMPLATE_FREE) decides over it.</summary>
+    public bool FreeTemplates { get; set; }
     /// <summary>"Don't remind me again" on the character selection screen's note about the two rule sets.</summary>
     public bool HideRulesNotice { get; set; }
     /// <summary>"Don't remind me again" on the reminder, on entering the game, that the character's classes have a panel.</summary>

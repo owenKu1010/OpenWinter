@@ -9165,3 +9165,10 @@ On: the ability score rule also offers rolling (4d6, drop the lowest), six rolls
 Every rule in one place: the parts of the tabletop (PnP) rules, which can each be left out by itself (then played as in the classic game), the D&D 3.5 behaviours and the convenience switches, each under its heading. Finer rules (◆) apply under either rule set.	所有规则集中在这一页：PnP（桌面）规则的各个部分（可以逐项关掉，关掉的部分照经典玩法）、D&D 3.5 的各项改动和便利性开关，都按分类放在各自的标题下。细项规则（◆）两种规则集下都有效。
 Haste does not speed up casting	加速术不加快施法
 On: a hasted caster casts at the usual pace, one spell a round, under either rule set; Haste still gives the extra attack, speed and bonuses. Under the tabletop rules the sub-rule "Quickened and spontaneous metamagic" already does this. Off: as the rules in force say (the original game lets a hasted caster cast twice a round).	开：不管用哪套规则，被加速的施法者都照平常的速度施法，一轮一个法术；加速术仍给额外一次攻击、移动速度和各种加值。照桌面规则时，子规则「瞬发与自发超魔」本来就是这样。关：照当前规则（原版游戏里被加速的施法者一轮能施法两次）。
+Let players take templates here (host option; the tabletop rules don't)	允许玩家在这里直接选模板（主持人选项；桌面规则本身不允许）
+The host lets players take templates here: a template you could have shows a Take button. Its level adjustment counts at once, and it can't be put down.	主持人已允许在这里直接选模板：你能拿的模板旁边会有「选择」按钮。选了之后等级调整立刻生效，而且不能取消。
+Take a template	选择模板
+Take {0}? Its level adjustment ({1:+0;-0;0}) counts at once, and it can't be put down.	确定选择{0}？等级调整（{1:+0;-0;0}）立刻生效，而且不能取消。
+You now have the template; its level adjustment counts from now on.	你获得了这个模板，等级调整从现在开始计算。
+That template can't be taken now.	现在不能选这个模板。
+Take it	选择

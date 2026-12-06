@@ -1,5 +1,6 @@
 using OpenWinter.Game.Objects;
 using OpenWinter.Game.Persistence;
+using OpenWinter.Game.Requests;
 using OpenWinter.Game.Scripting;
 
 namespace OpenWinter.Game.Rules;
@@ -381,6 +382,66 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
             });
         }
         return all.ToArray();
+    }
+
+    /// <summary>
+    /// F8-82 (the user, 12-07, chose "丙": a host switch, off by default): the module variable — 1 a player may take any template
+    /// it can (<see cref="CanTake"/>) from the handbook's template list, -1 never, unset leaves it to the host
+    /// (<see cref="FreeHostChoice"/>, a module variable so that it goes with saved games). Off, the tabletop rules stand:
+    /// an inherited template at creation only, an acquired one from what happens in play.
+    /// </summary>
+    public const string FreeSwitch = "OW_TEMPLATE_FREE", FreeHostChoice = "OW_TEMPLATE_FREE_HOST";
+
+    /// <summary>Whether players may take templates freely from the handbook (tabletop templates only).</summary>
+    public static bool FreePick(World w)
+    {
+        if (!On(w)) return false;
+        int v = w.Module.Locals.Ints.GetValueOrDefault(FreeSwitch);
+        return v == 1 || v == 0 && w.Module.Locals.Ints.GetValueOrDefault(FreeHostChoice) == 1;
+    }
+
+    /// <summary>The module decides (1 or -1), so the host can't.</summary>
+    public static bool FreeFixedByModule(World w) => w.Module.Locals.Ints.GetValueOrDefault(FreeSwitch) != 0;
+
+    /// <summary>The host turns free template picking on or off where the module leaves it open.</summary>
+    public static void ChooseFree(World w, bool on)
+    {
+        if (on) w.Module.Locals.Ints[FreeHostChoice] = 1;
+        else w.Module.Locals.Ints.Remove(FreeHostChoice);
+        w.Module.Locals.Touch(FreeHostChoice);
+    }
+
+    /// <summary>The campaign's next module keeps the host's choice, unless that module sets the switch itself.</summary>
+    public static void CarryFree(World old, World next)
+    {
+        if (!FreeFixedByModule(next) && old.Module.Locals.Ints.GetValueOrDefault(FreeHostChoice) == 1) ChooseFree(next, true);
+    }
+
+    /// <summary>Who may flip the switch from the game: the single player, or a DM.</summary>
+    public static bool CanSetFree(World w, Creature pc) => !FreeFixedByModule(w) && ForkMaterials.CanSet(w, pc);
+
+    [ClientRequest("template-free")]
+    static void AskFree(Request r)
+    {
+        if (CanSetFree(r.World, r.Player)) ChooseFree(r.World, r.Int("on") != 0);
+        r.World.System<ForkRulesInfo>().Send(r.Player, true);
+    }
+
+    /// <summary>The player takes a template from the handbook's list while <see cref="FreePick"/>; it is laid as any other (<see cref="Apply"/>).</summary>
+    public const string PickedMessage = "You now have the template; its level adjustment counts from now on.",
+        RefusedMessage = "That template can't be taken now.";
+
+    [ClientRequest("template-pick")]
+    static void AskPick(Request r)
+    {
+        var w = r.World;
+        string label = r.Str("label");
+        if (FreePick(w))
+        {
+            int done = Apply(w, r.Player, label);
+            w.Output?.SendMessage(r.Player, done == Done ? PickedMessage : RefusedMessage);
+        }
+        w.System<ForkRulesInfo>().Send(r.Player, true);
     }
 
     /// <summary>Whether the creature may take the template; <see cref="Done"/> or why not.</summary>

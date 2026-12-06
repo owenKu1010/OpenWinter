@@ -154,7 +154,7 @@ public partial class DialogPanel
             if (chapter == "Your character" && info is { Classic: false } && info.On("TEMPLATES") && info.Catalog.Count > 0)
                 grid.AddChild(OptionCard(-1, -1, UiLanguage.T("Templates at a glance"), theme,
                     UiLanguage.T("Every template, how it is gained in play, and whether you could have it."), "Tabletop", false, "mask",
-                    () => TemplateGuideNotice.Show(GetParent() ?? this)));
+                    () => TemplateGuideNotice.Show(GetParent() ?? this, Session)));
             foreach (var extra in HandbookPages.Where(x => x.Chapter == chapter && (x.Shown?.Invoke(info) ?? true)))
                 grid.AddChild(OptionCard(-1, -1, UiLanguage.T(extra.Title), theme, UiLanguage.T(extra.Line), extra.Tag, false, extra.Emblem, extra.Open));
             pages.AddChild(grid);
