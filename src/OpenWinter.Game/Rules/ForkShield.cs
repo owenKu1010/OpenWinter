@@ -102,6 +102,15 @@ public static class ForkShield
         return Cell(w, row, "Druid") == 1;
     }
 
+    /// <summary>Whether the table says the shield is metal (not Druid); null when it does not say.</summary>
+    public static bool? Metal(World w, Item item)
+    {
+        int row = Row(w, item);
+        if (row == Unknown || Sheet(w) is not { } table || Array.IndexOf(table.Columns, "Druid") < 0) return null;
+        int druid = Cell(w, row, "Druid");
+        return druid == Unknown ? null : druid != 1;
+    }
+
     /// <summary>buckler, light, heavy or tower; empty when the table does not say.</summary>
     public static string Kind(World w, Item item)
     {
