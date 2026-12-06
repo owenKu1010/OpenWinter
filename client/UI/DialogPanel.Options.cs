@@ -122,6 +122,14 @@ public partial class DialogPanel
             foreach (var e in here)
             {
                 var side = Side(e.Value, info);
+                if (e.Value == 10 && OpenLook != null)
+                {
+                    // PRC8's appearance pages (510–595) are the appearance workshop now: body, head, wings, tail, portrait
+                    // and the look of what is worn, with a 3D preview (CCOH batch 1, request 459).
+                    grid.AddChild(OptionCard(-1, e.Value, UiLanguage.T("Appearance workshop"), theme,
+                        UiLanguage.T("Change your face, hair and body, your portrait, and the look of what you wear."), null, false, "mirror", OpenLook));
+                    continue;
+                }
                 if (e.Value == 3 && info is { Bazaar: true } && OpenBazaar != null)
                 {
                     // The shop is the Curio Bazaar now: the new systems' goods, arms, armour and stock, in its own window.

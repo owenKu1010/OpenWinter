@@ -18,6 +18,8 @@ public partial class DialogPanel : Control
     public Action<int>? Reply;
     /// <summary>Opens the Curio Bazaar (request 435), for the handbook's shop card when the server runs it.</summary>
     public Action? OpenBazaar;
+    /// <summary>The appearance workshop (LookWindow): the handbook's appearance card opens it instead of PRC8's pages.</summary>
+    public Action? OpenLook;
     /// <summary>Opens the dragonblood rebirth (request 425), a card of the handbook's "Your character" under the tabletop rules.</summary>
     public Action? OpenDragonRite;
     /// <summary>For the speaker's portrait (optional).</summary>

@@ -284,6 +284,7 @@ public partial class Main
         if (_args.ContainsKey("verify-templates")) await VerifyTemplatePages(dir);
         if (_args.ContainsKey("verify-cohorts")) await VerifyCohortPages(dir);
         if (_args.ContainsKey("verify-epic")) await VerifyEpicPages(dir);
+        if (_args.ContainsKey("verify-shapes")) await VerifyShapePages(dir);
         if (_args.ContainsKey("verify-legacy")) await VerifyLegacyPages(dir);
         if (_args.ContainsKey("verify-switches")) await VerifySwitchPages(dir);
         if (_args.ContainsKey("verify-components")) await VerifyComponentCard(dir);
