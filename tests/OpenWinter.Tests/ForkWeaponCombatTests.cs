@@ -179,6 +179,28 @@ public class ForkWeaponCombatTests
     }
 
     [DataFact]
+    public void AWeaponWithNonlethalInTheUseTableIsNonlethalByNatureAndOnlyUnderTheTabletopRules()
+    {
+        const string Use = """
+2DA V2.0
+
+   Label BaseItem Trip Disarm Drop TwoHand Nonlethal
+0 sap 1 0 0 0 0 1
+""";
+        foreach (bool classic in new[] { false, true })
+        {
+            var (f, pc, w, _) = Setup(classic); using var _f = f;
+            var source = new MemorySource("fork weaponuse nonlethal");
+            source.Set(ResKey.Of("fork_weaponuse", ResType.TwoDA), System.Text.Encoding.UTF8.GetBytes(Use));
+            w.Resources.AddFirst(source);
+            w.Resources.ClearCaches();
+            Assert.Equal(!classic, ForkWeapons.Nonlethal(w, Weapon(w, 1, null)));
+            Assert.False(ForkWeapons.Nonlethal(w, Weapon(w, Dart, null)));   // no row
+            Assert.False(ForkWeapons.Nonlethal(w, null));
+        }
+    }
+
+    [DataFact]
     public void AnOrCellIsTheWieldersChoiceAndTheItemIntPicksItAndTheLastIsTheDefault()
     {
         var (f, pc, w, rules) = Setup(); using var _ = f;
