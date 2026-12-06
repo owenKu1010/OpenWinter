@@ -292,4 +292,106 @@ public class ForkGolemTests
         Assert.True(ForkMadness.Cure(w, reader));
         Assert.Equal(10, CreatureRules.AbilityScore(w, reader, NwRules.AbilityInt));
     }
+
+    // ---- request 469, items 1-5 (J6, ApiLevel 123) ----
+
+    static void RockTable(World w)
+    {
+        var src = new MemorySource("rockshot");
+        src.Set(ResKey.Of("fork_breath", ResType.TwoDA), System.Text.Encoding.ASCII.GetBytes(string.Join("\n", "2DA V2.0", "",
+            "   Label Local Shape LenMin Width Dice StrMod Save DC Cooldown Ammo AimDC",
+            "0 rockshot OW_ROCKSHOT Hurl 200 5 6d6 1 Reflex 15 1 3d4 15", "")));
+        w.Resources.AddFirst(src);
+        w.Resources.ClearCaches();
+    }
+
+    [DataFact]
+    public void ASiegeGolemHurlsARockAtASquareForItsDiceAndStrengthAndHasAmmoForOnlySoMany()
+    {
+        var (w, g) = Make();
+        RockTable(w);
+        g.Locals.Ints["OW_ROCKSHOT"] = 1;
+        g.Abilities[0] = 30;                                                         // +10
+        var foe = Foe(w, g, 30);
+        var bystander = Foe(w, g, 33);                                                // 10 feet from the target: out of its square
+        var combat = w.System<CombatSystem>();
+        combat.Dice = new ScriptedDice(1, 2, 2, 2, 20, 3, 3, 3, 3, 3, 3, 1);        // 3d4 = 6 rocks, the check (20), 6d6 = 18, the save fails
+        int hp = foe.CurrentHitPoints;
+        Assert.Equal(1, combat.Breath(g, "rockshot", foe));
+        Assert.Equal(hp - 28, foe.CurrentHitPoints);                                  // 6d6 + Strength 10
+        Assert.Equal(200, bystander.CurrentHitPoints);
+        Assert.Equal(5, g.Locals.Ints["OW_AMMO_rockshot"]);
+        Assert.Equal(CombatSystem.BreathCooling, combat.Breath(g, "rockshot", foe));  // one a round
+        g.Locals.Floats.Clear();
+        g.Locals.Ints["OW_AMMO_rockshot"] = 0;
+        Assert.Equal(CombatSystem.BreathNoAmmo, combat.Breath(g, "rockshot", foe));
+    }
+
+    [DataFact]
+    public void ARockThatMissesItsCheckFallsAwayFromTheTargetAndAHalfDamageSaveHalves()
+    {
+        var (w, g) = Make();
+        RockTable(w);
+        g.Locals.Ints["OW_ROCKSHOT"] = 1;
+        var foe = Foe(w, g, 30);
+        var combat = w.System<CombatSystem>();
+        combat.Dice = new ScriptedDice(1, 1, 1, 1, 1, 5);                              // rocks 3, the check fails (1), the direction d8 = 5
+        Assert.Equal(0, combat.Breath(g, "rockshot", foe));                            // it lands 15 feet away from the foe
+        Assert.Equal(200, foe.CurrentHitPoints);
+        g.Locals.Floats.Clear();
+        combat.Dice = new ScriptedDice(1, 20, 4, 4, 4, 4, 4, 4, 20, 20, 20);                 // the check passes, 6d6 = 24, the save passes: half
+        Assert.Equal(1, combat.Breath(g, "rockshot", foe));
+        Assert.Equal(188, foe.CurrentHitPoints);                                    // 24 halved
+        var (cw, cg) = Make(classic: true);
+        RockTable(cw);
+        cg.Locals.Ints["OW_ROCKSHOT"] = 1;
+        Assert.Equal(CombatSystem.BreathClassic, cw.System<CombatSystem>().Breath(cg, "rockshot", Foe(cw, cg, 30)));
+    }
+
+    [DataFact]
+    public void ASoiledWoundCostsTheNegativeEnergyDamageNextRound()
+    {
+        var (w, g) = Make();
+        g.Locals.Strings[ForkGolems.SoiledWound] = "2d4";
+        var foe = Foe(w, g, 1);
+        var combat = w.System<CombatSystem>();
+        combat.Dice = new ScriptedDice(1, 3, 4);                                       // 2d4 = 7
+        ForkGolems.OnHit(w, new AttackContext { World = w, Attacker = g, Target = foe, Dice = combat.Dice }, 9);
+        Assert.Equal(200, foe.CurrentHitPoints);                                       // nothing yet
+        for (int i = 0; i < 14; i++) w.Step(0.5f);                                     // past a round
+        Assert.Equal(193, foe.CurrentHitPoints);
+        var undead = Foe(w, g, 2); undead.Race = CombatK.RaceUndead;
+        ForkGolems.OnHit(w, new AttackContext { World = w, Attacker = g, Target = undead, Dice = combat.Dice }, 9);
+        for (int i = 0; i < 14; i++) w.Step(0.5f);
+        Assert.Equal(200, undead.CurrentHitPoints);                                    // the dead and constructs take none
+        var (cw, cg) = Make(classic: true);
+        cg.Locals.Strings[ForkGolems.SoiledWound] = "2d4";
+        var cfoe = Foe(cw, cg, 1);
+        ForkGolems.OnHit(cw, new AttackContext { World = cw, Attacker = cg, Target = cfoe, Dice = cw.System<CombatSystem>().Dice }, 9);
+        for (int i = 0; i < 14; i++) cw.Step(0.5f);
+        Assert.Equal(200, cfoe.CurrentHitPoints);
+    }
+
+    [DataFact]
+    public void FireHealsAThirdAndBreaksASlowWhenTheRowSaysSo()
+    {
+        var (w, g) = Make();
+        const int Feat = 20;
+        var src = new MemorySource("ironwyrm");
+        src.Set(ResKey.Of(ForkEnergyHeal.Table, ResType.TwoDA), System.Text.Encoding.UTF8.GetBytes($"2DA V2.0\n\n   Feat Type Mult CureSlow\n0  {Feat} {CombatK.DamageFire} 0.3334 1\n"));
+        w.Resources.AddFirst(src);
+        w.Resources.ClearCaches();
+        g.Feats.Add(Feat);
+        var k = EffectConstants.Of(w);
+        w.System<EffectSystem>().Apply(new Effect { Type = k["EFFECT_TYPE_SLOW"], SubType = k.Magical, Creator = g.Id }, k.Temporary, g, 60f);
+        Assert.Contains(g.Effects, e => e.Type == k["EFFECT_TYPE_SLOW"]);
+        g.CurrentHitPoints = 100;
+        HitPoints.Damage(w, g, GameObject.InvalidId, 52, CombatK.DamageFire);
+        Assert.Equal(117, g.CurrentHitPoints);                                         // 52 / 3 = 17 healed, none lost
+        Assert.DoesNotContain(g.Effects, e => e.Type == k["EFFECT_TYPE_SLOW"]);
+        HitPoints.Damage(w, g, GameObject.InvalidId, 2, CombatK.DamageFire);
+        Assert.Equal(117, g.CurrentHitPoints);                                         // 2 / 3 rounds down to nothing
+        HitPoints.Damage(w, g, GameObject.InvalidId, 9, CombatK.DamageCold);
+        Assert.Equal(108, g.CurrentHitPoints);                                         // not fire: it hurts
+    }
 }

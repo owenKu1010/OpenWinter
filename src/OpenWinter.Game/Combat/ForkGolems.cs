@@ -33,7 +33,7 @@ public sealed class ForkGolems : IWorldSystem
     public const string Local = "OW_GOLEM", AcidTouch = "OW_ACID_TOUCH", Rupture = "OW_RUPTURE", RuptureBreath = "OW_RUPTURE_BREATH", DeathBreath = "OW_DEATH_BREATH",
         AutoBreath = "OW_AUTO_BREATH", Berserk = "OW_BERSERK", Berserking = "OW_BERSERKING", BerserkPercent = "OW_BERSERK_PCT", RopeWhirl = "OW_ROPE_WHIRL",
         GarroteLocal = "OW_GARROTE", DisassembleLocal = "OW_DISASSEMBLE", Disassembled = "OW_DISASSEMBLED", DisassembleDay = "OW_DISASSEMBLE_DAY", Sticky = "OW_STICKY",
-        HeapTag = "OW_GOLEM_HEAP", HitAbility = "OW_HIT_ABILITY", PrismTouch = "OW_PRISM_TOUCH", BlindAura = "OW_BLIND_AURA";
+        HeapTag = "OW_GOLEM_HEAP", HitAbility = "OW_HIT_ABILITY", SoiledWound = "OW_SOILED_WOUND", PrismTouch = "OW_PRISM_TOUCH", BlindAura = "OW_BLIND_AURA";
     public const float Round = 6f, Interval = 1f, TenFeet = 3.048f;
     public const int Done = 1, Not = 0, Used = -1, Classic = -5;
 
@@ -89,6 +89,13 @@ public sealed class ForkGolems : IWorldSystem
     {
         if (dealt <= 0 || a.Ranged || a.Target is not Creature t || t == a.Attacker || t.IsDead || !On(w)) return;
         if (a.Attacker.Locals.Ints.GetValueOrDefault(PrismTouch) > 0) Prism(w, a.Attacker, t, a.Dice);
+        if (a.Attacker.Locals.Strings.GetValueOrDefault(SoiledWound) is { Length: > 0 } soil && t.Race is not (CombatK.RaceUndead or CombatK.RaceConstruct) && Dice(soil) is var (sn, sd))
+        {
+            // request 469 (LM grave dirt golem, Soiled Wound): the grave dirt in the wound does the dice again, as negative energy, in the next round
+            int extra = a.Dice.Roll(sn, sd);
+            uint by = a.Attacker.Id;
+            w.After(Round, () => { if (!t.IsDead && !t.IsDestroyed) HitPoints.Damage(w, t, by, extra, CombatK.DamageNegative); });
+        }
         if (a.Attacker.Locals.Strings.GetValueOrDefault(HitAbility) is not { Length: > 0 } spec || t.Race is CombatK.RaceUndead or CombatK.RaceConstruct) return;
         var p = spec.Split(':', StringSplitOptions.TrimEntries);
         if (p.Length < 4 || !int.TryParse(p[3], out int dc)) return;
