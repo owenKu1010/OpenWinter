@@ -293,6 +293,7 @@ public partial class Main
         if (_args.ContainsKey("verify-prompt")) await VerifyPrompt(dir);
         if (_args.ContainsKey("verify-psi-amount")) await VerifyPsiAmount(dir);
         if (_args.ContainsKey("verify-variant-pick")) await VerifyVariantPick(dir);
+        if (_args.ContainsKey("verify-hench-window")) await VerifyHenchWindow(dir);
         if (_args.ContainsKey("verify-417")) await VerifySpells417(dir);
         if (_args.ContainsKey("verify-zones")) await VerifyZones(dir);
         if (_args.ContainsKey("verify-bazaar")) await VerifyBazaar(dir);

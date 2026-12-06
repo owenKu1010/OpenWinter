@@ -20,7 +20,7 @@ public partial class PromptWindow : Control
     PanelContainer _panel = null!;
     VBoxContainer _body = null!;
     int _id;
-    bool _pick;
+    bool _pick, _choice;
     int _index = -1;
     Func<string>? _text;
 
@@ -44,14 +44,16 @@ public partial class PromptWindow : Control
     /// <summary>The server's question (public so development runs can hand it one).</summary>
     public void OnNotify(NotifyMessage m)
     {
-        if (m.Kind is not ("prompt-text" or "pick-creature")) return;
+        if (m.Kind is not ("prompt-text" or "pick-creature" or "prompt-choice")) return;
         // A newer question replaces one still open (the server keeps only the last one waiting).
         using var d = JsonDocument.Parse(m.Json);
         var r = d.RootElement;
         _id = r.GetProperty("id").GetInt32();
         _pick = m.Kind == "pick-creature";
+        _choice = m.Kind == "prompt-choice";
         foreach (var c in _body.GetChildren()) { _body.RemoveChild(c); c.QueueFree(); }
-        if (_pick) BuildPick(r); else BuildText(r);
+        if (_choice) BuildChoice(r);
+        else if (_pick) BuildPick(r); else BuildText(r);
         Visible = true;
         Ui.AnimateIn(_panel);
     }
@@ -146,6 +148,42 @@ public partial class PromptWindow : Control
         ok.Disabled = true;
     }
 
+    /// <summary>
+    /// Request 397 (J6, ApiLevel 103): notify prompt-choice {id, prompt, options:[{index, text}]}, a rod's powers and the like.
+    /// Each line is a button that answers at once (prompt-choice-answer {id, index, cancel:false}); Cancel and Esc send cancel.
+    /// </summary>
+    void BuildChoice(JsonElement r)
+    {
+        Size(480, 0);
+        string prompt = NwnText.Strip(r.TryGetProperty("prompt", out var p) ? p.GetString() ?? "" : "");
+        var ask = Ui.Text(prompt.Length > 0 ? UiLanguage.T(prompt) : UiLanguage.T("Choose one."), Ui.TextStyle.Body);
+        ask.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        ask.CustomMinimumSize = new Vector2(420, 0);
+        _body.AddChild(ask);
+        var list = Ui.VBox(6);
+        _body.AddChild(list);
+        if (r.TryGetProperty("options", out var options) && options.ValueKind == JsonValueKind.Array)
+            foreach (var o in options.EnumerateArray())
+            {
+                int index = o.TryGetProperty("index", out var iv) && iv.TryGetInt32(out var n) ? n : -1;
+                string text = NwnText.Strip(o.TryGetProperty("text", out var t) ? t.GetString() ?? "" : "");
+                if (index < 0) continue;
+                var b = Ui.Button(UiLanguage.T(text), () => { _index = index; Answer(false); });
+                b.Name = $"Choice{index}";
+                b.Alignment = HorizontalAlignment.Left;
+                b.CustomMinimumSize = new Vector2(0, 40);
+                list.AddChild(b);
+            }
+        if (list.GetChildCount() == 0) list.AddChild(Ui.Text("There is nothing to choose.", Ui.TextStyle.Caption, Palette.TextSecondary));
+        var foot = Ui.HBox(10);
+        foot.Alignment = BoxContainer.AlignmentMode.End;
+        _body.AddChild(foot);
+        var cancel = Ui.Button("Cancel", () => Answer(true));
+        cancel.Name = "PromptCancel";
+        foot.AddChild(cancel);
+        _index = -1;
+    }
+
     /// <summary>A name column may hold a talk-table number.</summary>
     string Name(string name, string resref) =>
         uint.TryParse(name, out var strref) && Session.Content?.Resources.Talk?.Get(strref) is { Length: > 0 } s ? NwnText.Strip(s) : name.Length > 0 ? name : resref;
@@ -167,7 +205,12 @@ public partial class PromptWindow : Control
     void Answer(bool cancel)
     {
         if (!Visible) return;
-        if (_pick)
+        if (_choice)
+        {
+            if (!cancel && _index < 0) return;
+            Session.Request("prompt-choice-answer", new { id = _id, index = cancel ? -1 : _index, cancel });
+        }
+        else if (_pick)
         {
             if (!cancel && _index < 0) return;
             Session.Request("pick-creature-answer", new { id = _id, index = cancel ? -1 : _index, cancel });

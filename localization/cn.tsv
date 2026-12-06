@@ -7515,3 +7515,64 @@ The grafter sits down to the work.	移植师坐下继续工作。
 You wait while the grafter works.	你在一旁等候移植师工作。
 The work was left too long: {0} gold returned.	工作搁置太久：退还 {0} 金币。
 Wait	等待
+Companion	伙伴
+Orders	命令
+something	某个东西
+{0} m	{0} 米
+Prefer ranged attacks	优先远程攻击
+Fights with a bow or a thrown weapon when it can.	能用弓或投掷武器时就用远程作战。
+Keep trying locks	开锁失败再试
+Tries a lock again when the first attempt fails.	第一次开锁失败时会再试。
+Disarm traps it finds	拆除发现的陷阱
+Goes to work on the traps it spots.	看到陷阱就去拆。
+Search as it goes	边走边搜索
+Walks in search mode: slower, but finds traps and hidden doors.	以搜索模式行走：比较慢，但能找出陷阱和暗门。
+Move stealthily	潜行移动
+Walks hidden and silent when it can.	能潜行时就隐身静默地走。
+You have no companions with you.	你身边没有伙伴。
+Asking how it behaves… (this needs a newer server)	正在询问它的行为设定…（需要较新的服务端）
+It is busy with something of its own and will not take orders.	它正忙着自己的事，不会听命令。
+Stop that	叫它停下
+Follow distance	跟随距离
+Heal when hurt below	生命低于多少时治疗
+(as it likes)	（由它自己决定）
+On your selected target: {0}	对你选中的目标：{0}
+Select a target in the world first (a door, a chest, a trap, a creature).	先在场景里选中一个目标（门、箱子、陷阱或生物）。
+Attack it	攻击它
+Open the lock	开锁
+Disarm the trap	拆除陷阱
+Heal it	治疗它
+It moves to attack.	它上前攻击。
+It goes to work on the lock.	它去开锁了。
+It goes to disarm the trap.	它去拆陷阱了。
+It goes to heal them.	它去治疗了。
+It does as you ask.	它照你说的做了。
+It cannot do that yet.	它还不会做这件事。
+It will not or cannot do that now.	它现在不肯或不能这么做。
+Graft Workshop	移植工坊
+Choose a grafter	选择移植师
+{0} is working on your commission	{0} 正在为你制作移植体
+Who it is for	为谁移植
+A companion has to be near you (within 10 m) when the work begins.	开工时同伴要在你身边（10 米内）。
+Asking which grafters take commissions…	正在询问哪些移植师接受委托…
+Makes {0} kinds of graft	能做 {0} 种移植体
+{0} of {1} hours	已做 {0}／{1} 小时
+stopped	已停工
+Choose one.	请选择一项。
+north	正北
+northeast	东北
+east	正东
+southeast	东南
+south	正南
+southwest	西南
+west	正西
+northwest	西北
+mineral	矿物
+Metal and minerals sensed	侦测到金属与矿物
+Enemies sensed	侦测到敌人
+No metal or minerals within 30 feet.	30 尺内没有金属或矿物。
+No enemies within 60 feet.	60 尺内没有敌人。
+{0} in all, the nearest {1:0.#} m away	共 {0} 个，最近的在 {1:0.#} 米外
+{0}, {1:0.#} m	{0}，{1:0.#} 米
+{0:0.#} lb	{0:0.#} 磅
+and {0} more	还有 {0} 个

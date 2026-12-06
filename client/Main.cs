@@ -34,6 +34,7 @@ public partial class Main : Node3D
     public ExaminePanel Examine = null!;
     public ClassPanelWindow ClassPanel = null!;
     public UI.GraftWindow Graft = null!;
+    public UI.HenchWindow Hench = null!;
     Interaction _interaction = null!;
     public SpellCasting Casting = null!;
     public SpellbookPanel Spellbook = null!;
@@ -422,6 +423,10 @@ public partial class Main : Node3D
         // the handbook's page for the legendary locations (DialogPanel.HandbookPages): the overview of the nine places; table-top rules only
         UI.DialogPanel.HandbookPages.Add(new UI.DialogPanel.HandbookPage("The road", "Legendary locations", "Places made famous by what happened there, and the lasting gift each gives.", "map",
             () => UI.LegendBookWindow.Show(hud), info => info is not { Classic: true }));
+        // request 468: the grafters' workshops, chosen from the handbook (both rules), opening the graft panel's commission mode
+        UI.DialogPanel.HandbookPages.Add(new UI.DialogPanel.HandbookPage("Your character", "Graft Workshop", "Choose a grafter", "heal",
+            () => Graft.OpenWorkshops(), info => info is { GraftShops: true }));
+        UI.GraftWindow.Party = () => hudState.Party.Where(p => !p.Dead && p.Id != _session.ControlledId).Select(p => (p.Id, p.Name));
         hud.Status.Grouped = rows => ClassPanel.SetStatusGroups(UI.GraftWindow.WithOpenRow(rows), r =>
         {
             if (r.Act == UI.GraftWindow.OpenAct) Graft.Open(0);
@@ -448,6 +453,9 @@ public partial class Main : Node3D
         var mounts = new MountWindow { Session = _session };   // CCOH batch 3 (request 459, J3); not on the HUD yet
         hud.AddChild(mounts);
         mounts.VisibilityChanged += () => { if (mounts.Visible) dialog.LeaveFor(); };
+        Hench = new HenchWindow { Session = _session, State = hudState };   // request 459 batch 3 (J3, ApiLevel 84); not on the HUD yet
+        hud.AddChild(Hench);
+        Hench.VisibilityChanged += () => { if (Hench.Visible) dialog.LeaveFor(); };
         hud.AddChild(new PromptWindow { Session = _session });   // request 462: a script asks for a line or a creature
         hud.QuickbarSlot2.AddChild(new ActionBar { Session = _session, Casting = Casting, Main = ActionBar, RowPage = 1 });
         hud.QuickbarSlot3.AddChild(new ActionBar { Session = _session, Casting = Casting, Main = ActionBar, RowPage = 2 });
@@ -569,6 +577,7 @@ public partial class Main : Node3D
         UI.FatePrompt.Watch(_session, hud);
         UI.PrcOptionsNotice.Watch(_session, hud);
         UI.ComponentLackNotice.Watch(_session, hud);
+        UI.RodDetectNotice.Watch(_session, hud);   // request 397: what a detecting rod found
         UI.RulesInfo.Watch(_session);
         Character.LevelUpRequested = () => UI.Classic.Creation.ClassicCreation.OpenLevelUp(levelUp.Open);
         hud.OpenCharacter = Character.Toggle;
@@ -1378,6 +1387,16 @@ public partial class Main : Node3D
         using (var d = System.Text.Json.JsonDocument.Parse(busy)) Graft.ReceiveShop(UI.GraftWindow.ParseShop(d.RootElement));
         await Wait(0.5);
         await Shot(dir, "graft_shop_job");
+        // The handbook's Graft Workshop (request 468): the grafters, one with the player's commission under way.
+        const string shops = """
+            {"shops":[{"shop":"FLESHWEAVER","name":"血肉编织者","kinds":["ABOLETH","SILTHILAR"],"count":14,"job":{"graft":7,"label":"SILTHILAR_HEART","name":"","hoursLeft":30,"hoursAll":46,"removal":false,"working":true}},
+                      {"shop":"ILLITHID","name":"灵吸怪移植师","kinds":["ILLITHID"],"count":9,"job":null},
+                      {"shop":"CONSTRUCT","name":"构装移植师","kinds":["CONSTRUCT"],"count":6,"job":null}]}
+            """;
+        Graft.OpenWorkshops();
+        using (var d = System.Text.Json.JsonDocument.Parse(shops)) Graft.ReceiveShops(UI.GraftWindow.ParseShops(d.RootElement));
+        await Wait(0.5);
+        await Shot(dir, "graft_workshops");
         GetTree().Quit();
     }
 

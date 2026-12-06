@@ -33,5 +33,25 @@ public partial class Main
         await Shot(dir, "86_prompt_pick");
         All(window).OfType<Button>().FirstOrDefault(b => b.Name.ToString() == "PromptCancel")?.EmitSignal(BaseButton.SignalName.Pressed);
         GD.Print($"[verify] prompt: pick window closed {!window.Visible}");
+        await Wait(0.5);
+        // request 397 (J6, ApiLevel 103): a rod asks which power to use
+        window.OnNotify(new OpenWinter.Net.NotifyMessage { Kind = "prompt-choice", Subject = _session.ControlledId,
+            Json = "{\"id\":9,\"prompt\":\"雷电权杖：要用哪一项能力？\",\"options\":[{\"index\":0,\"text\":\"雷击（2d6 电击）\"},{\"index\":1,\"text\":\"霹雳（4d6 音波，震慑）\"},{\"index\":2,\"text\":\"闪电风暴\"}]}" });
+        await Wait(0.8);
+        GD.Print($"[verify] prompt: choice rows {All(window).OfType<Button>().Count(b => b.Name.ToString().StartsWith("Choice"))}");
+        await Shot(dir, "87_prompt_choice");
+        All(window).OfType<Button>().FirstOrDefault(b => b.Name.ToString() == "Choice1")?.EmitSignal(BaseButton.SignalName.Pressed);
+        GD.Print($"[verify] prompt: choice window closed {!window.Visible}");
+        // request 397 (FORK_API 101, 103): a detecting rod's findings, enemies then metal
+        if (All(GetTree().Root).OfType<UI.Hud>().FirstOrDefault() is { } over)
+        {
+            UI.RodDetectNotice.Show(over, new OpenWinter.Net.NotifyMessage { Kind = "rod-detect", Json = "{\"count\":3,\"nearest\":6.2,\"list\":[{\"id\":1,\"bearing\":40,\"distance\":6.2},{\"id\":2,\"bearing\":185,\"distance\":11.5},{\"id\":3,\"bearing\":290,\"distance\":17}]}" });
+            await Wait(0.5);
+            await Shot(dir, "88_rod_enemies");
+            UI.RodDetectNotice.Show(over, new OpenWinter.Net.NotifyMessage { Kind = "rod-detect", Json = "{\"kind\":\"metal\",\"count\":2,\"nearest\":3.1,\"list\":[{\"id\":4,\"bearing\":0,\"distance\":3.1,\"mass\":12.5,\"mineral\":false},{\"id\":5,\"bearing\":95,\"distance\":8.4,\"mass\":40,\"mineral\":true}]}" });
+            await Wait(0.5);
+            await Shot(dir, "89_rod_metal");
+            GD.Print($"[verify] prompt: rod card {over.GetNodeOrNull("RodDetectNotice") != null}");
+        }
     }
 }

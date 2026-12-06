@@ -30,6 +30,7 @@ public partial class GraftWindow
         _bearer = bearer == 0 ? _session.ControlledId : bearer;
         _grafter = grafter;
         _shop = null;
+        _workshops = false;
         _data = GraftOffers.Empty;
         _note.Visible = false;
         Ask();
@@ -51,6 +52,7 @@ public partial class GraftWindow
     {
         _grafter = data.Shop.Grafter;
         _shop = data.Shop;
+        _workshops = false;
         Receive(data.Offers);
     }
 
@@ -100,11 +102,12 @@ public partial class GraftWindow
             _job.AddChild(Line(UiLanguage.T("This grafter is already working on another graft."), Palette.Warning, Ui.TextStyle.Body));
             return;
         }
-        string what = GraftName(_data.Offers.FirstOrDefault(o => o.Graft == _data.Job)?.Name ?? _data.WornGrafts.FirstOrDefault(g => g.Graft == _data.Job)?.Name ?? "", $"#{_data.Job}");
+        string what = _data.Offers.FirstOrDefault(o => o.Graft == _data.Job) is { } offer ? GraftName(offer.Name, offer.Label)
+            : _data.WornGrafts.FirstOrDefault(g => g.Graft == _data.Job) is { } worn ? GraftName(worn.Name, worn.Label) : $"#{_data.Job}";
         int all = Math.Max(1, shop.HoursAll), done = Math.Max(0, shop.HoursAll - shop.HoursLeft);
         _job.AddChild(Line(_data.Removal
             ? UiLanguage.F("{0} is taking out {1}: {2} of {3} hours.", shop.Name, what, done, all)
-            : UiLanguage.F("{0} is working on your graft: {1} of {2} hours.", shop.Name, done, all) + "  " + what, Palette.Warning, Ui.TextStyle.Body));
+            : UiLanguage.F("{0} is working on your graft: {1} of {2} hours.", shop.Name, done, all) + "  ·  " + what, Palette.Warning, Ui.TextStyle.Body));
         var bar = new Bar { Fill = Palette.Warning.Darkened(0.3f), FillTop = Palette.Warning, ShowTrail = false, ShowText = false, Radius = 4, CustomMinimumSize = new Vector2(0, 8) };
         bar.Set(done, all);
         _job.AddChild(bar);
