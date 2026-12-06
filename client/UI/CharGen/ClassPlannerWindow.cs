@@ -527,7 +527,7 @@ public partial class ClassPlannerWindow : UiTheme.Window
             card.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             card.Selected = c.Id == chosen;
             card.Disabled = !c.Available;
-            if (e?.Bool("prestige") == true) card.Trailing.AddChild(Chip.Create("Prestige", Palette.Plot));
+            if (e?.Bool("prestige") == true) card.Chips.AddChild(Chip.Create("Prestige", Palette.Plot));
             var cls = c;
             var pin = Ui.Ghost(pinned.Contains(c.Id) ? "Pinned" : "Pin");
             pin.TooltipText = UiLanguage.T("Pin as a target: see what it still needs and the earliest level.");

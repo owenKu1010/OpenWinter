@@ -1129,18 +1129,18 @@ public partial class CharGenWindow : UiTheme.Window
             card.TitleLabel.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
             card.TooltipText = c.Name;
             card.CustomMinimumSize = new Vector2(0, 66);
-            if (Chip.Restored(c.Int("restored")) is { } restoredTag) card.Trailing.AddChild(restoredTag);
-            if (c.Bool("caster")) card.Trailing.AddChild(Chip.Create("Spells", Palette.Magic));
-            if (c.Int("variants") > 0) card.Trailing.AddChild(Chip.Create("Has variants", Palette.Accent, tooltip: UiLanguage.F("{0} class variants or alternate class features can be taken at the first level (PnP rules)", c.Int("variants"))));
+            if (Chip.Restored(c.Int("restored")) is { } restoredTag) card.Chips.AddChild(restoredTag);
+            if (c.Bool("caster")) card.Chips.AddChild(Chip.Create("Spells", Palette.Magic));
+            if (c.Int("variants") > 0) card.Chips.AddChild(Chip.Create("Has variants", Palette.Accent, tooltip: UiLanguage.F("{0} class variants or alternate class features can be taken at the first level (PnP rules)", c.Int("variants"))));
             card.Trailing.AddChild(FavoriteStar(c.Id));
-            if (m.Races.GetValueOrDefault(_n.Race)?.Int("favored", -1) == c.Id) card.Trailing.AddChild(Chip.Create("Favoured", Palette.Accent, tooltip: "Your race's favoured class: no multiclass experience penalty"));
+            if (m.Races.GetValueOrDefault(_n.Race)?.Int("favored", -1) == c.Id) card.Chips.AddChild(Chip.Create("Favoured", Palette.Accent, tooltip: "Your race's favoured class: no multiclass experience penalty"));
             card.Selected = c.Id == _n.Level.Class;
             int id = c.Id;
             if (c.Bool("prestige"))
             {
                 // Browsing only: shows the class's description without choosing it.
                 card.Disabled = true;
-                card.Trailing.AddChild(Chip.Create("Prestige", Palette.Plot));
+                card.Chips.AddChild(Chip.Create("Prestige", Palette.Plot));
                 var entry = c;
                 card.Pressed += () => ShowPrestige(entry);
             }
