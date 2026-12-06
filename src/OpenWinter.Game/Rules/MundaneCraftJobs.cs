@@ -18,7 +18,7 @@ public sealed class MundaneCraftJobs : IWorldSystem
     public sealed class Job
     {
         public uint Maker;
-        public int MasterworkGp, Dc, Skill, RawGp, ProgressSp, Component;
+        public int Mighty, MasterworkGp, Dc, Skill, RawGp, ProgressSp, Component;
         public string Material = "", Key = "";
         public bool Masterwork, Hurry;
         public int PriceSp;
@@ -53,7 +53,7 @@ public sealed class MundaneCraftJobs : IWorldSystem
             {
                 Maker = uint.Parse(f[0], c), Key = f[1].Contains(':') ? f[1] : "item:" + f[1], Material = f[2], Masterwork = f[3] == "1", MasterworkGp = int.Parse(f[4], c),
                 Hurry = f[5] == "1", PriceSp = int.Parse(f[6], c), Dc = int.Parse(f[7], c), Skill = int.Parse(f[8], c), RawGp = int.Parse(f[9], c),
-                StartMs = long.Parse(f[10], c), NextMs = long.Parse(f[11], c), ProgressSp = int.Parse(f[12], c), Component = int.Parse(f[13], c),
+                StartMs = long.Parse(f[10], c), NextMs = long.Parse(f[11], c), ProgressSp = int.Parse(f[12], c), Component = int.Parse(f[13], c), Mighty = f.Length > 14 ? int.Parse(f[14], c) : 0,
             });
         }
     }
@@ -83,7 +83,7 @@ public sealed class MundaneCraftJobs : IWorldSystem
                 changed = true;
                 if (MundaneCraft.Advance(j))
                 {
-                    MundaneCraft.Finish(_world, maker, j.Key, j.Material, j.Masterwork);
+                    MundaneCraft.Finish(_world, maker, j.Key, j.Material, j.Masterwork, j.Mighty);
                     _jobs.Remove(j);
                     break;
                 }

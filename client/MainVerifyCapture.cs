@@ -308,6 +308,7 @@ public partial class Main
         if (_args.ContainsKey("verify-extra-rings")) await VerifyExtraRings(dir);
         if (_args.ContainsKey("verify-natural")) await VerifyNatural(dir);
         if (_args.ContainsKey("verify-trapcraft")) await VerifyTrapCraft(dir);
+        if (_args.ContainsKey("verify-mcraft")) await VerifyMundaneCraft(dir);
         if (_args.ContainsKey("verify-natpick")) await VerifyNatPick(dir);
         if (_args.ContainsKey("verify-417")) await VerifySpells417(dir);
         if (_args.ContainsKey("verify-zones")) await VerifyZones(dir);

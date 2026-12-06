@@ -16,10 +16,23 @@ static class MundaneCraftRequests
         (ItemMaterials.Mithral, "Mithral"), (ItemMaterials.Adamantine, "Adamantine"), (ItemMaterials.ColdIron, "Cold iron"), (ItemMaterials.Silver, "Alchemical silver"),
     ];
 
-    static string SkillName(int skill) => skill == MundaneCraft.SkillArmor ? "Craft Armor" : skill == MundaneCraft.SkillAlchemy ? "Craft (alchemy)" : "Craft Weapon";
+    static string SkillName(World w, int skill) => skill == MundaneCraft.SkillArmor ? "Craft Armor" : skill == MundaneCraft.SkillWeapon ? "Craft Weapon"
+        : skill >= 0 && w.Resources.TwoDA("skills").Get(skill, "Label").Equals("CraftPoison", StringComparison.OrdinalIgnoreCase) ? "Craft (poison)" : "Craft (alchemy)";
 
     [ClientRequest("mcraft-open")]
     static void Open(Request r) => Send(r);
+
+    /// <summary>The blueprint the display stand shows for an option (a plain one of its base item; the poison's own flask); empty when none.</summary>
+    static string ModelOf(World w, MundaneCraft.Option o)
+    {
+        if (o.Part is MundaneCraft.Part.Alchemical or MundaneCraft.Part.Ammo) return o.Resref;
+        if (o.Part == MundaneCraft.Part.Poison)
+        {
+            var t = w.Resources.TwoDA("prc_craft_poison");
+            return int.TryParse(o.Resref, out int row) && t.GetInt(row, "PoisonType", -1) is int type && type >= 0 ? "prc_it_poist" + type : "";
+        }
+        return MundaneClone.PlainResref(w, o.BaseItem) ?? "";
+    }
 
     static void Send(Request r)
     {
@@ -28,8 +41,8 @@ static class MundaneCraftRequests
             .OrderBy(o => o.Part).ThenBy(o => o.Name, StringComparer.Ordinal)
             .Select(o => new
             {
-                key = o.Key, baseItem = o.BaseItem, name = o.Name, part = o.Part.ToString().ToLowerInvariant(), price = o.Price, dc = o.Dc, skill = o.Skill, skillName = SkillName(o.Skill),
-                rank = Math.Max(0, Rules.CreatureRules.SkillRank(w, r.Player, o.Skill)),
+                key = o.Key, baseItem = o.BaseItem, model = ModelOf(w, o), name = o.Name, part = o.Part.ToString().ToLowerInvariant(), price = o.Price, dc = o.Dc, skill = o.Skill, skillName = SkillName(w, o.Skill),
+                rank = Math.Max(0, Rules.CreatureRules.SkillRank(w, r.Player, MundaneCraft.BestSkill(w, r.Player, o))), takesMighty = MundaneCraft.TakesMighty(o),
             }).ToArray();
         var jobs = w.System<MundaneCraftJobs>().Of(r.Player).Select(j => new
         {
@@ -51,11 +64,11 @@ static class MundaneCraftRequests
     static void Quote(Request r)
     {
         var w = r.World;
-        var p = MundaneCraft.Evaluate(w, r.Player, r.Str("key"), Material(r), r.Bool("masterwork"), r.Bool("hurry"));
+        var p = MundaneCraft.Evaluate(w, r.Player, r.Str("key"), Material(r), r.Bool("masterwork"), r.Bool("hurry"), r.Int("mighty", 0));
         w.Output?.Notify("mcraft-quote", r.Player, new
         {
             key = r.Str("key"), material = p.Material, masterwork = p.Masterwork, hurry = p.Hurry, price = p.PriceGp, rawGold = p.RawGp, dc = p.Dc,
-            masterworkGold = p.MasterworkGp, masterworkDc = p.MasterworkCheckDc, rank = p.SkillTotal, weeks = p.Weeks, instant = p.Instant, problems = p.Problems,
+            masterworkGold = p.MasterworkGp, masterworkDc = p.MasterworkCheckDc, rank = p.SkillTotal, mighty = p.Mighty, weeks = p.Weeks, instant = p.Instant, problems = p.Problems,
         }, r.Player);
     }
 
@@ -63,7 +76,36 @@ static class MundaneCraftRequests
     static void Start(Request r)
     {
         if (!ActionQueues.Accepts(r.Player)) return;
-        MundaneCraft.Begin(r.World, r.Player, r.Str("key"), Material(r), r.Bool("masterwork"), r.Bool("hurry"));
+        MundaneCraft.Begin(r.World, r.Player, r.Str("key"), Material(r), r.Bool("masterwork"), r.Bool("hurry"), r.Int("mighty", 0));
         Send(r);
+    }
+
+    // ------------------------------------------------------------------ copying a magic item
+
+    static string ItemName(World w, Item item) => item.Name.Resolve(w.Resources.Talk) is { Length: > 0 } n ? n : "?";
+
+    /// <summary>The magic items the player may copy, each with its price and what stands in the way (notification <c>mcraft-clone</c>).</summary>
+    [ClientRequest("mcraft-clone-open")]
+    static void CloneOpen(Request r)
+    {
+        var w = r.World;
+        var items = MundaneClone.Templates(w, r.Player).Select(i =>
+        {
+            var q = MundaneClone.Evaluate(w, r.Player, i);
+            return new
+            {
+                id = i.Id, model = MundaneClone.PlainResref(w, i.BaseItem) ?? "", name = ItemName(w, i), gold = q.PlainGold + q.Plan.Quote.Gold, xp = q.Plan.Quote.Xp, days = q.Plan.Quote.Days,
+                have = i.Properties.Where(p => p.Valid).Select(p => Examine.PropertyText(w, p)).Where(t => t.Length > 0).ToArray(), problems = q.Problems,
+            };
+        }).ToArray();
+        w.Output?.Notify("mcraft-clone", r.Player, new { gold = r.Player.Gold, items }, r.Player);
+    }
+
+    [ClientRequest("mcraft-clone-start")]
+    static void CloneStart(Request r)
+    {
+        if (!ActionQueues.Accepts(r.Player)) return;
+        if (r.Obj<Item>("item") is { } template) MundaneClone.Begin(r.World, r.Player, template);
+        CloneOpen(r);
     }
 }
