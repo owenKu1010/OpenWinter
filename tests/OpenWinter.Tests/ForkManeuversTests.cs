@@ -1044,6 +1044,13 @@ public class ForkManeuversTests
         s.Roll(1, 20);
         s.Combat.GrappleAct(s.Pc);
         Assert.Equal(before, foe.CurrentHitPoints);                                        // the check is lost
+        // A bare hand without Improved Unarmed Strike hurts nonlethally (PHB p.156) ...
+        s.Roll(20, 1);
+        s.Combat.GrappleAct(s.Pc);
+        Assert.Equal(before, foe.CurrentHitPoints);
+        Assert.True(Nonlethal.Of(foe) > 0);
+        // ... and lethally when it chooses to, at -4 on the check.
+        s.Pc.Locals.Ints[CombatSystem.GrappleLethalLocal] = 1;
         s.Roll(20, 1);
         s.Combat.GrappleAct(s.Pc);
         Assert.True(foe.CurrentHitPoints < before);
@@ -1051,6 +1058,26 @@ public class ForkManeuversTests
         s.Roll(20, 1);
         s.Combat.GrappleAct(foe);
         Assert.False(s.Combat.InGrapple(foe));
+    }
+
+    [DataFact]
+    public void AShotIntoAGrappleStrikesOneOfThoseInItAtRandom()
+    {
+        using var s = Grapples();
+        var foe = s.Unaware = s.Foe(1.2f, 0);
+        var archer = s.Spawn(-6f, 0);
+        s.Enemies(archer, foe);
+        s.Roll(20, 20, 1);
+        Assert.True(s.Combat.GrappleAttempt(s.Pc, foe));
+        var a = s.Combat.Rules.Context(archer, foe, null, false, s.Combat.Dice);
+        a.Ranged = true;
+        s.Roll(2, 20, 20);                                                                 // the second of the two: the PC
+        var o = s.Combat.Resolve(a);
+        Assert.Same(s.Pc, o.Context.Target);
+        var b = s.Combat.Rules.Context(archer, foe, null, false, s.Combat.Dice);
+        b.Ranged = true;
+        s.Roll(1, 20, 20);
+        Assert.Same(foe, s.Combat.Resolve(b).Context.Target);
     }
 
     [DataFact]
@@ -1334,7 +1361,15 @@ public class ForkManeuversTests
         Assert.True(s.Combat.ImprovedGrab(s.Pc, foe, dagger, GrappleHitLight));
         Assert.True(s.Combat.IsGrappling(s.Pc));
         Assert.Same(dagger, s.Pc.Equipment.GetValueOrDefault(EquipSlot.RightHand));         // a light weapon stays in hand
+        // Begun with a weapon in hand, the grapple hurts with no check that round (Sandstorm).
+        s.Combat.ChooseGrapple(s.Pc, GrappleOption.Damage);
+        int whole = foe.CurrentHitPoints;
+        s.Roll(20, 1);
+        s.Combat.GrappleAct(s.Pc);
+        Assert.Equal(whole, foe.CurrentHitPoints);
+        Assert.Equal(0, Nonlethal.Of(foe));
         s.W.System<GrappleSystem>().Release(s.Pc);
+        s.Pc.Locals.Floats.Remove(CombatSystem.NoGrappleHurtLocal);
 
         var sword = s.Give(s.Pc, EquipSlot.RightHand, s.Make(Longsword));
         s.Roll(20, 1, 1, 1, 1);
