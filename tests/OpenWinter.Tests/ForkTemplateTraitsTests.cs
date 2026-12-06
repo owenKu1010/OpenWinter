@@ -163,4 +163,101 @@ public class ForkTemplateTraitsTests
         ForkTemplates.Remove(w, pc, "Zombielike");
         Assert.False(ForkTemplates.SingleAction(pc));
     }
+
+    // ------------------------------------------------------------------ request 536
+
+    [DataFact]
+    public void FastHealingGoesByHitDiceAndDamageReductionBypassesByBand()
+    {
+        var (f, w, pc) = Setup("  Label LA Kind RegenPerHD RegenMax DR DRBypass\n0 Saintlike 0 2 0.5 10 5@4,10@12 magic@4,evil@8,evil@12\n");
+        using var _ = f;
+        var k = EffectConstants.Of(w);
+        int Regen() => pc.Effects.Where(e => e.Tag == "OW_TEMPLATE_SAINTLIKE" && e.Type == k["EFFECT_TYPE_REGENERATE"]).Select(e => e.Ints[0]).FirstOrDefault();
+        Assert.Equal(ForkTemplates.Done, ForkTemplates.Apply(w, pc, "Saintlike"));
+        pc.Classes[0].Level = 7;                                                       // 7 Hit Dice: 3 a round
+        ForkTemplates.Refresh(w, pc);
+        Assert.Equal(3, Regen());
+        pc.Classes[0].Level = 30;                                                      // 15 a round, but no more than 10
+        ForkTemplates.Refresh(w, pc);
+        Assert.Equal(10, Regen());
+
+        Assert.Equal("", ForkTemplates.BandedText("magic@4,evil@8,evil@12", 3));
+        Assert.Equal("magic", ForkTemplates.BandedText("magic@4,evil@8,evil@12", 6));
+        Assert.Equal("evil", ForkTemplates.BandedText("magic@4,evil@8,evil@12", 9));
+        Assert.Equal("silver", ForkTemplates.BandedText("silver", 1));
+    }
+
+    [DataFact]
+    public void ForceAlignMayFixEitherAxisAndGivesBackWhatItFound()
+    {
+        var (f, w, pc) = Setup("  Label LA Kind ForceAlign\n0 Curstlike 0 2 chaotic;neutral\n");
+        using var _ = f;
+        pc.GoodEvil = 80; pc.LawfulChaotic = 70;
+        Assert.Equal((50, 0), (ForkTemplates.ForcedAxes("chaotic;neutral").GoodEvil, ForkTemplates.ForcedAxes("chaotic;neutral").LawChaos));
+        Assert.Equal(ForkTemplates.Done, ForkTemplates.Apply(w, pc, "Curstlike"));
+        Assert.Equal((50, 0), (pc.GoodEvil, pc.LawfulChaotic));                        // always chaotic neutral
+        Assert.Equal(1, ForkTemplates.Remove(w, pc, "Curstlike"));
+        Assert.Equal((80, 70), (pc.GoodEvil, pc.LawfulChaotic));
+        Assert.Equal(ForkTemplates.Done, ForkTemplates.Apply(w, pc, "Curstlike"));
+        pc.LawfulChaotic = 90;                                                         // moved since: not taken back
+        ForkTemplates.Remove(w, pc, "Curstlike");
+        Assert.Equal(90, pc.LawfulChaotic);
+        Assert.Equal(80, pc.GoodEvil);
+    }
+
+    [DataFact]
+    public void SpeedAddRendAndTheFormImmunitiesGoWithTheTemplate()
+    {
+        var (f, w, pc) = Setup("  Label LA Kind SpeedAdd Rend RendStr Immune\n0 Darkish 0 2 10 3=2d4;4=2d6 150 polymorph;petrify\n");
+        using var _ = f;
+        pc.Size = 3;
+        int feet = CreatureRules.LandSpeedFeet(w, pc);
+        Assert.Equal(ForkTemplates.Done, ForkTemplates.Apply(w, pc, "Darkish"));
+        Assert.Equal(feet + 10, CreatureRules.LandSpeedFeet(w, pc));
+        Assert.Equal("2d4", pc.Locals.Strings[CombatSystem.RendLocal]);
+        Assert.Equal(150, pc.Locals.Ints[CombatSystem.RendStrLocal]);
+        pc.Size = 4;
+        ForkTemplates.Refresh(w, pc);
+        Assert.Equal("2d6", pc.Locals.Strings[CombatSystem.RendLocal]);                // grown: the next size's
+        Assert.Equal(2, pc.Locals.Ints[ForkDragons.KeepFormLocal]);                    // nothing polymorphs or petrifies it
+
+        Assert.Equal(1, ForkTemplates.Remove(w, pc, "Darkish"));
+        Assert.Equal(feet, CreatureRules.LandSpeedFeet(w, pc));
+        Assert.False(pc.Locals.Strings.ContainsKey(CombatSystem.RendLocal));
+        Assert.False(pc.Locals.Ints.ContainsKey(CombatSystem.RendStrLocal));
+        Assert.False(pc.Locals.Ints.ContainsKey(ForkDragons.KeepFormLocal));
+    }
+
+    [DataFact]
+    public void MadnessDazesTheCreatureWhoseWisdomIsLowAndOnlyThen()
+    {
+        var (f, w, pc) = Setup("  Label LA Kind SetAbility Madness\n0 Curstlike 0 2 Wis:2 Wis:2:5\n");
+        using var _ = f;
+        var sys = w.System<ForkTemplates>();
+        sys.Dice = _ => 5;                                                             // the roll is 5: within 5 in 100
+        bool Dazed() => pc.Effects.Any(e => e.Type == CombatK.EffectDazed);
+        Assert.Equal(ForkTemplates.Done, ForkTemplates.Apply(w, pc, "Curstlike"));
+        sys.Step(6.5f);
+        Assert.True(Dazed());
+        foreach (var e in pc.Effects.Where(e => e.Type == CombatK.EffectDazed).ToList()) w.System<EffectSystem>().RemoveOnly(pc, e);
+        sys.Dice = _ => 6;                                                             // 6 is not
+        sys.Step(6.5f);
+        Assert.False(Dazed());
+    }
+
+    [DataFact]
+    public void AMagicTakesATemplateOffOnlyByBeatingItsDifficultyClass()
+    {
+        var (f, w, pc) = Setup("  Label LA Kind RemoveDC\n0 Curstlike 0 2 10+HD\n1 Plain 0 2 ****\n");
+        using var _ = f;
+        Assert.Equal(-1, ForkTemplates.TryRemoveByMagic(w, pc, "Curstlike", 20, 20));  // not on it
+        ForkTemplates.Apply(w, pc, "Curstlike");
+        ForkTemplates.Apply(w, pc, "Plain");
+        int dc = 10 + Math.Max(1, pc.TotalLevel);
+        Assert.Equal(0, ForkTemplates.TryRemoveByMagic(w, pc, "Curstlike", dc - 6, 5)); // 5 + caster level: one short
+        Assert.True(ForkTemplates.Has(pc, "Curstlike"));
+        Assert.Equal(1, ForkTemplates.TryRemoveByMagic(w, pc, "Curstlike", dc - 5, 5)); // beats it
+        Assert.False(ForkTemplates.Has(pc, "Curstlike"));
+        Assert.Equal(-2, ForkTemplates.TryRemoveByMagic(w, pc, "Plain", 40, 20));      // no RemoveDC: not by magic
+    }
 }

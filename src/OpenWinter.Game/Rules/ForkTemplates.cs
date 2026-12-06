@@ -233,6 +233,7 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
 
     public void Step(float dt)
     {
+        MadnessStep(dt);                                          // request 536
         if ((_wait += dt) < Interval) return;
         _wait = 0;
         if (ForkMetaMagic.Classic(world))
@@ -402,12 +403,7 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
             if (!c.Locals.Ints.ContainsKey(TypeBeforeLocal)) SetInt(c, TypeBeforeLocal, c.Locals.Ints.GetValueOrDefault(ForkCreatureType.Local) + 1);
             SetInt(c, ForkCreatureType.Local, type);
         }
-        if (Cell(w, row, "ForceAlign").ToLowerInvariant() is var force && (force == "good" || force == "evil"))
-        {
-            // 需求 393: the template fixes the good-evil axis; the value it was is noted to put back
-            if (!c.Locals.Ints.ContainsKey(AlignGivenPrefix + own.ToUpperInvariant())) SetInt(c, AlignGivenPrefix + own.ToUpperInvariant(), c.GoodEvil + 1);
-            c.GoodEvil = force == "good" ? 100 : 0;
-        }
+        ForceAlignment(w, c, own, row);                           // 需求 393, 536: the axes it fixes
         GiveRacial(w, c, own, row);
         RebuildHitDice(w, c, own, row);                           // request 533a: HitDie, HDDrop, HDMult of a creature that isn't a player's
         Refresh(w, c);
@@ -507,15 +503,7 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
         SetList(c, list);
         int row = Row(w, own);
         RemoveEffects(w, c, own);
-        string alignKey = AlignGivenPrefix + own.ToUpperInvariant();
-        if (c.Locals.Ints.TryGetValue(alignKey, out int wasAlign))
-        {
-            ForgetInt(c, alignKey);
-            string forced = row >= 0 ? Cell(w, row, "ForceAlign").ToLowerInvariant() : "";
-            int forcedValue = forced == "good" ? 100 : 0;
-            bool another = list.Any(l => Row(w, l) is >= 0 and var r && Cell(w, r, "ForceAlign").Length > 0);
-            if (!another && c.GoodEvil == forcedValue) c.GoodEvil = Math.Clamp(wasAlign - 1, 0, 100);   // only if nothing has moved it since
-        }
+        ReleaseAlignment(w, c, own, row, list);                   // only if nothing has moved it since
         string featsKey = FeatsLocalPrefix + own.ToUpperInvariant();
         foreach (var s in List(c.Locals.Strings.GetValueOrDefault(featsKey) ?? ""))
             if (int.TryParse(s, out int feat)) c.Feats.Remove(feat);
@@ -586,7 +574,7 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
         if (Banded(Cell(w, row, "DR"), hd) is > 0 and var dr)
         {
             var e = New("DAMAGE_REDUCTION", dr, 1, 0);
-            if (Cell(w, row, "DRBypass") is { Length: > 0 } bypass && ForkReduction.WithBypass(w, e, bypass).Copy is Effect made)
+            if (BandedText(Cell(w, row, "DRBypass"), hd) is { Length: > 0 } bypass && ForkReduction.WithBypass(w, e, bypass).Copy is Effect made)
             {
                 made.Tag = tag; made.SubType = k.Supernatural;
                 want[^1] = made;
@@ -603,7 +591,7 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
             if (Constant(k, "IMMUNITY_TYPE_", name) is { } type) New("IMMUNITY", type);
             else if (Constant(k, "DAMAGE_TYPE_", name) is { } energy) New("DAMAGE_IMMUNITY_INCREASE", energy, 100);   // immunity to an energy
         }
-        if (Int(w, row, "Regen") is > 0 and var regen) New("REGENERATE", regen).Floats[0] = World.HeartbeatInterval;   // fast healing: that many points a round (需求 390)
+        if (RegenAt(w, row, hd) is > 0 and var regen) New("REGENERATE", regen).Floats[0] = World.HeartbeatInterval;   // fast healing: that many points a round (需求 390)
         if (Int(w, row, "TurnRes") is not 0 and var turn) New(turn > 0 ? "TURN_RESISTANCE_INCREASE" : "TURN_RESISTANCE_DECREASE", Math.Abs(turn));   // 需求 391
         if (Int(w, row, "Climb") is not 0 and var climb && c.Locals.Ints.GetValueOrDefault(CreatureRules.ClimbLocal) == 0
             && !c.Locals.Ints.ContainsKey(ClimbGivenPrefix + label.ToUpperInvariant()))
