@@ -7,6 +7,9 @@ namespace OpenWinter.Client;
 
 public partial class Main
 {
+    /// <summary>The first node under <paramref name="n"/> (itself included) that <paramref name="what"/> picks.</summary>
+    static Node? FindNode(Node n, Func<Node, bool> what) => what(n) ? n : n.GetChildren().Select(c => FindNode(c, what)).FirstOrDefault(x => x != null);
+
     /// <summary>
     /// --capture-verify dir [--verify-race N] [--verify-class N] [--verify-xp N]: makes a character of that race (default
     /// human) and class (default fighter) with the recommended choices on the local game, a shot at each step, enters
@@ -430,6 +433,10 @@ public partial class Main
                 string rite = parts[0];
                 _session.Send(new ChatSendMessage { Text = "/dynconv " + rite }.Write());
                 await Wait(3);
+                // The windows that come up on entering (the handbook's notice, a module's NUI such as learn a language) would cover the rite.
+                if (FindNode(GetTree().Root, n => n is UI.Hud) is UI.Hud popupsOf) HidePopups(popupsOf);
+                foreach (var nui in Nui.Windows.Values) nui.Visible = false;
+                await Wait(0.3f);
                 await Shot(dir, "43_" + rite);
                 for (int k = 1; k < parts.Length; k++)
                 {

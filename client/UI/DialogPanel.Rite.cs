@@ -49,6 +49,9 @@ public partial class DialogPanel
         "factotum" => new(new Color("c98d4a"), new Color("1d1309f4"), new Color("ffe0b8")),
         "vampire" => new(new Color("b2333d"), new Color("1c080af4"), new Color("ff9fa2")),
         "options" => new(new Color("c9a46a"), new Color("17120cf4"), new Color("ffe6b8")),
+        // Arcane magic: the wizard's azure lit by candle gold. A single choice: plain brass, the card itself the only ornament.
+        "arcane" => new(new Color("6b8ce8"), new Color("0d1226f4"), new Color("ffd98a")),
+        "choice" => new(new Color("b39a74"), new Color("17130ef4"), new Color("f5e2c0")),
         _ => new(Palette.Accent, new Color("15130ff4"), Palette.AccentBright),
     };
 
@@ -149,8 +152,9 @@ public partial class DialogPanel
             "invocation" => "Invocation rite", "utterance" => "Truename rite", "mystery" => "Shadow rite",
             "binder" => "Pact magic", "incarnum" => "Incarnum", "maneuver" => "Martial discipline",
             "teleport" => "Teleportation", "shift" => "Shapeshifting",
-            "divine" => "Divine gift", "psionic" => "Psionics", "exalted" => "Exalted vow", "forsaker" => "Forsaker",
-            "heritage" => "Racial heritage", "factotum" => "Factotum", "vampire" => "Template", "options" => "Adventurer's handbook", _ => "Rite",
+            "divine" => "Divine magic", "psionic" => "Psionics", "exalted" => "Exalted vow", "forsaker" => "Forsaker",
+            "heritage" => "Racial heritage", "factotum" => "Factotum", "vampire" => "Template", "options" => "Adventurer's handbook",
+            "arcane" => "Arcane magic", "choice" => "Choose one", _ => "Rite",
         });
         _riteSystem.AddThemeColorOverride("font_color", theme.Main);
         _riteName.Text = UiLanguage.T(_riteTitle);
