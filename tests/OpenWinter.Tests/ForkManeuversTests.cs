@@ -893,6 +893,11 @@ public class ForkManeuversTests
         Assert.Equal((1, 6), ForkShieldBash.Dice(4, 4));
         Assert.Equal((1, 2), ForkShieldBash.Dice(3, 2));
         Assert.Equal((1, 4), ForkShieldBash.Dice(3, 4));
+        // Spikes: piercing, and a die larger (PHB table 7-5: heavy spiked shield 1d6).
+        heavy.Template.SetInt(ForkGear.SpikesField, 1);
+        Assert.Equal((1, 6), rules.WeaponDiceOf(bash, stats));
+        Assert.True(rules.Damage(bash, false).ByType.ContainsKey(CombatK.DamagePiercing));
+        heavy.Template.SetInt(ForkGear.SpikesField, 0);
 
         // Improved Shield Bash keeps the shield's AC; without it the shield guards nothing for a round.
         s.Pc.Feats.Add(ImprovedBashFeat);

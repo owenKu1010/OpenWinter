@@ -2339,6 +2339,10 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_SHOT_NO_MELEE` `OW_SHOT_NO_COVER` `OW_SHOT_NO_CONCEAL` | 射手、武器或弹药：1＝射进近战不 −4／无视掩蔽（完全掩蔽除外）／无视未达完全的隐蔽 |
 | `OW_SHOT_PHASE` | 射手、武器或弹药：1＝相位射击（魂之弓相位箭，CPsi p.37），墙和门不算掩蔽（连完全掩蔽也穿过）；挡在中间的生物照样给软掩蔽。引擎的远程攻击本来就不看视线，所以这只改掩蔽；法术墙（区域效果）目前也不挡一般射击 |
 | `OW_COVER_IMPROVED` | 生物：1＝站在改良掩蔽后（PHB p.151：箭孔、杀人洞；画线判断不出，由触发器或脚本设）。有掩蔽时加倍：AC +8、反射豁免 +4，会减半的反射伤害照精通闪避算（豁免成功不受伤、失败减半）。只在 PnP 掩蔽（Positioning）有作用。C# `ForkShooting.CoverArmor`、`CoverSave` |
+| `OW_COMBAT_FOCUS_UNTIL` | 生物（浮点）：战斗专注到哪个游戏时间结束（PHB2 战斗专注专长，引擎原生版；fork_system `COMBATFORMS` 选新版、PnP 才有）。遭遇里第一次命中时引擎设成 10 轮＋其他战斗专长数轮；脚本也可自己设来开始专注。专注中：意志 +2（战斗专长 ≥3 个 +4）、战斗稳固对抗冲撞／绊摔／擒抱／缴械／冲越 +4（+8）、战斗防御闪避对所有对手且 ≥3 个再 +1、战斗勇武快速治疗 2（4）、战斗警觉 ≥3 个 5 尺盲视。C# `ForkCombatFocus`；fork_system.2da `PrcScripts` 填 `prc_combatfocus` 才不会和 PRC8 重复算（需求 535） |
+| `OW_COMBAT_FOCUS_USED` | 生物：1＝这场遭遇已进过战斗专注（每场一次）；脱离战斗时引擎清掉。C# `ForkCombatFocus.OnLeave` |
+| `OW_COMBAT_FOCUS` | 效果标签：战斗勇武的快速治疗（随专注结束一起到期）。C# `ForkCombatFocus.OnHit` |
+| `OW_COMBAT_STRIKE` | `OW_Grant` 来源：战斗进击（26024，新版）用专长时结束专注，本轮攻击与伤害 +战斗专长数，一轮后收回。C# `ForkCombatFocus.Strike` |
 | `OW_SUPPRESSED_UNTIL` | 物品整数：属性被压制到哪个游戏时间（秒）；引擎自己设、到时自己清，存档保留 |
 | `OW_SPRING_FROM` | 生物物件：跳跃攻击后移开时，被打的那个；它不对这个生物做借机攻击。引擎在动作中设、结束清 |
 | `OW_COMBAT_REFLEXES` | 生物整数：非 0＝它有战斗反射（需求 427，只 PnP），不管专长表有没有那一行；每轮借机攻击次数加敏捷调整值。专长表有 LABEL 叫 CombatReflexes 的行，有这个专长的也一样 |

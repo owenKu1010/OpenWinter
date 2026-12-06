@@ -67,8 +67,9 @@ public sealed partial class CreatureCombatRules
         {
             var combat = _w.System<CombatSystem>();
             uint opponent = combat.TargetOf(t);
-            if (Has(t, CombatK.FeatDodge) && (opponent == a.Attacker.Id || opponent == GameObject.InvalidId))
-                dodge += RI("DODGE_AC_BONUS", 1);
+            var (anyFoe, focusExtra) = ForkCombatFocus.Defense(_w, t);   // PHB2 Combat Defense: switching Dodge is an immediate action
+            if (Has(t, CombatK.FeatDodge) && (anyFoe || opponent == a.Attacker.Id || opponent == GameObject.InvalidId))
+                dodge += RI("DODGE_AC_BONUS", 1) + focusExtra;
             if (a.Kind == AttackKind.Opportunity && Has(t, CombatK.FeatMobility)) dodge += RI("MOBILITY_DODGE_BONUS", 4);
             dodge += ForkRaceWords.DodgeAgainst(_w, t, a.Attacker);
             dodge = Math.Min(dodge, RI("MAX_AC_DODGE_MOD", 20));

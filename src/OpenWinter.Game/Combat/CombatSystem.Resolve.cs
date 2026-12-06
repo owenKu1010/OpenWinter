@@ -288,6 +288,7 @@ public sealed partial class CombatSystem
                 // A grab that a weapon's or a bare hand's blow starts (fork_grab Hit; tabletop grapple only).
                 else if (!a.Ranged && o.Dealt > 0 && tc != null && !tc.IsDead && GrappleReplaced) ImprovedGrab(att, tc, a.Weapon, GrabHitKind(att, a.Weapon, false));
                 HitScripts(o);
+                if (o.Hit) ForkCombatFocus.OnHit(_world, att);       // PHB2 combat focus: the first hit of an encounter
                 DamageShields(o);
                 ForkTwoWeapon.Landed(_world, o);                       // request 272
                 // A blow that lands puts the attacker back in combat, even after ClearAllActions(TRUE) took it out

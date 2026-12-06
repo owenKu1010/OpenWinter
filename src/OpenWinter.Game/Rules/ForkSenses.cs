@@ -61,7 +61,7 @@ public static class ForkSenses
 
     public static bool AutoSearch(World w, Creature c) => ForkRaceGaps.Tabletop(w) && Named(c, AutoSearchName) > 0;
 
-    public static int BlindsightFeet(World w, Creature c) => w.Pnp(PnpRule.Vision) ? Math.Max(0, Named(c, BlindsightName)) : 0;
+    public static int BlindsightFeet(World w, Creature c) => w.Pnp(PnpRule.Vision) ? Math.Max(Math.Max(0, Named(c, BlindsightName)), Combat.ForkCombatFocus.Blindsight(w, c)) : 0;
 
     /// <summary>Feet within which the creature knows where another is without seeing or hearing it: its blindsense, or its blindsight by name.</summary>
     public static int PinpointFeet(World w, Creature c) => Math.Max(Math.Max(Math.Max(0, Named(c, BlindsenseName)), BlindsightFeet(w, c)), Stage(w, c).Blind);
