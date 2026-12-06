@@ -6837,3 +6837,15 @@ Flaming longsword form	烈焰长剑形态
 Battleaxe form	战斧形态
 Spear form	短矛形态
 Touch a creature.	请对着一个生物使用。
+Rod of the Python	蟒蛇权杖
+Immovable Rod	不动权杖
+Rod of Security	安全权杖
+Only a good creature can use this rod.	只有善良的生物能使用这支权杖。
+The rod's snake was slain; it can't be roused yet.	权杖里的蛇被杀死了，暂时无法唤醒。
+The rod stays a rod.	权杖没有变化。
+The snake is a rod again.	蛇变回了权杖。
+The rod becomes a great snake.	权杖变成了一条巨蟒。
+The rod stays where you let it go.	权杖停在你松手的地方，纹丝不动。
+The rod doesn't move ({0} against {1}).	权杖纹丝不动（{0}，需要 {1}）。
+The rod finds no paradise to open.	权杖找不到可以打开的乐园。
+The rod opens a paradise for {0}: {1} days.	权杖为 {0} 人打开了一处乐园：{1} 天。

@@ -130,7 +130,7 @@ public class ForkRodTests
     {
         var (fx, _, w) = Setup(); using var _ = fx;
         var t = w.Resources.TwoDA(ForkRods.Table);
-        Assert.Equal(46, t.RowCount);   // 33 metamagic rods, then the other rods
+        Assert.Equal(49, t.RowCount);   // 33 metamagic rods, then the other rods
         int r = RowOf(w, "LesserMetaEmpower");
         Assert.Equal(0, r);
         Assert.Equal(9000, t.GetInt(r, "Price", 0));
@@ -357,5 +357,61 @@ public class ForkRodTests
         Assert.Contains(foe.Effects, e => e.Type == EffectConstants.Of(w)["EFFECT_TYPE_FRIGHTENED"]);
         Assert.False(ForkRods.Lordly(w, pc, rod, 1, null));                         // once a day
         Assert.False(ForkRods.Lordly(w, pc, rod, 2, null));                         // nobody touched
+    }
+
+    // ---- request 397, fourth batch ----
+
+    [DataFact]
+    public void ThePythonNeedsAGoodHolderAndItsSnakeBlueprint()
+    {
+        var (fx, pc, w) = Setup(); using var _ = fx;
+        var rod = MakeRod(w, pc, "Python");
+        Assert.Equal("zh_rod_python", w.Resources.TwoDA(ForkRods.Table).Get(RowOf(w, "Python"), "Summon"));
+        Assert.Equal(50, ForkRods.BaseOf(w, RowOf(w, "Python")));                    // a quarterstaff
+        pc.GoodEvil = 10;
+        Assert.False(ForkRods.Use(w, pc, rod));                                      // not good
+        pc.GoodEvil = 90;
+        Assert.False(ForkRods.Use(w, pc, rod));                                      // the module has no snake: it stays a rod
+        rod.Locals.Ints[ForkRods.NextLocal] = (int)w.Clock.DayNumber + 3;
+        Assert.False(ForkRods.Use(w, pc, rod));
+    }
+
+    [DataFact]
+    public void AnImmovableRodStaysWhereItIsSetDownUntilReleasedAndOnlyAStrongPushMovesIt()
+    {
+        var (fx, pc, w) = Setup(); using var _ = fx;
+        var rod = MakeRod(w, pc, "Immovable");
+        Assert.True(ForkRods.Use(w, pc, rod));
+        Assert.Equal(1, rod.Locals.Ints[ForkRods.FixedLocal]);
+        Assert.True(OpenWinter.Game.Inventory.ForkItemLock.Locked(rod));
+        var at = rod.Position;
+        w.System<CombatSystem>().Dice = new ScriptedDice(1, 1);                      // a natural 1: DC 30 is out of reach
+        Assert.Equal(0, ForkRods.PushFixed(w, pc, rod.Id));
+        Assert.Equal(at, rod.Position);
+        w.System<CombatSystem>().Dice = new ScriptedDice(1, 20);
+        pc.Abilities[NwRules.AbilityStr] = 40;                                       // 20 + 15 = 35
+        Assert.Equal(1, ForkRods.PushFixed(w, pc, rod.Id));
+        Assert.NotEqual(at, rod.Position);
+        Assert.True(ForkRods.ReleaseFixed(w, pc, rod.Id));
+        Assert.False(OpenWinter.Game.Inventory.ForkItemLock.Locked(rod));
+        Assert.False(ForkRods.ReleaseFixed(w, pc, rod.Id));                          // no longer fixed
+    }
+
+    [DataFact]
+    public void SecurityOpensAParadiseOnceADayAndTakesTheHolderAndHerPartyBack()
+    {
+        var (fx, pc, w) = Setup(); using var _ = fx;
+        var rod = MakeRod(w, pc, "Security");
+        var home = pc.Area!;
+        var from = pc.Position;
+        Assert.True(ForkRods.Use(w, pc, rod));
+        Assert.NotEqual(home, pc.Area);
+        var paradise = pc.Area!;
+        Assert.Equal((int)rod.Id, paradise.Locals.Ints[ForkRods.SafeRodLocal]);
+        Assert.Equal((int)w.Clock.DayNumber + 200, paradise.Locals.Ints[ForkRods.SafeUntilLocal]);   // alone: 200 days
+        Assert.True(ForkRods.Use(w, pc, rod));                                       // used again inside: everyone goes back
+        Assert.Equal(home, pc.Area);
+        Assert.True(System.Numerics.Vector3.Distance(from, pc.Position) < 0.5f);
+        Assert.False(ForkRods.Use(w, pc, rod));                                      // once a day
     }
 }
