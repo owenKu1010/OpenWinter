@@ -167,8 +167,11 @@ public static partial class SpellSlots
 
     // SetMemorizedSpell can store unsupported combinations. The original rejects them when casting.
     public static bool AllowsMeta(World w, int spell, int meta) =>
-        meta == NwRules.MetaNone || (ForkMetaMagic.Base(meta) >= ForkMetaMagic.Persistent && ForkMetaMagic.Classic(w) ? false
-            : (SpellTable.MetaMagicMask(w, spell) & ForkMetaMagic.Base(meta)) == ForkMetaMagic.Base(meta));
+        meta == NwRules.MetaNone || (!ExaltedWithSculpt(meta) && (ForkMetaMagic.Base(meta) >= ForkMetaMagic.Persistent && ForkMetaMagic.Classic(w) ? false
+            : (SpellTable.MetaMagicMask(w, spell) & ForkMetaMagic.Base(meta)) == ForkMetaMagic.Base(meta)));
+
+    /// <summary>Consecrate and Purify Spell keep their kind in the bits Sculpt Spell keeps its shape in: not both on one spell.</summary>
+    static bool ExaltedWithSculpt(int meta) => (meta & (ForkMetaMagic.Exalted | ForkMetaMagic.Sculpt)) == (ForkMetaMagic.Exalted | ForkMetaMagic.Sculpt);
 
     /// <summary>Tabletop rules: Quicken Spell can't be applied to a spell cast spontaneously.</summary>
     static bool MayQuickenSpontaneously(World w, int meta) => (meta & NwRules.MetaQuicken) == 0 || !w.Pnp(PnpRule.Metamagic);
