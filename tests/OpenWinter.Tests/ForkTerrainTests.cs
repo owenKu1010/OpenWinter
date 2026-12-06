@@ -73,6 +73,27 @@ public class ForkTerrainTests
         Assert.Equal(Terrain.Desert, At(w, a));
     }
 
+    [Fact]
+    public void RaisedGroundLiftsTheWalkmeshHeightAndLevelsBack()
+    {
+        var a = new Area();
+        a.Walkmesh.Add(new(0, 0, 0), new(40, 0, 0), new(40, 40, 0), 4, true);
+        a.Walkmesh.Add(new(0, 0, 0), new(40, 40, 0), new(0, 40, 0), 4, true);
+        Assert.Equal(0f, a.Walkmesh.GroundHeight(20, 10, 0)!.Value, 3);
+        int bank = ForkTerrain.RaiseGround(a, new Vector2(20, 10), 3f, 0.6f);                 // a rampart
+        Assert.Equal(1, bank);
+        Assert.Equal(0.6f, a.Walkmesh.GroundHeight(20, 10, 0.6f)!.Value, 3);                  // a creature at the new height stands on it
+        Assert.Equal(0f, a.Walkmesh.GroundHeight(30, 30, 0)!.Value, 3);                       // elsewhere as before
+        int ditch = ForkTerrain.RaiseGround(a, new Vector2(20, 10), 1f, -0.6f);               // a ditch dug into it: they add up
+        Assert.Equal(0f, a.Walkmesh.GroundHeight(20, 10, 0)!.Value, 3);
+        var copy = new Area();
+        copy.Locals.Strings[ForkTerrain.HeightLocal] = a.Locals.Strings[ForkTerrain.HeightLocal];   // a saved game keeps it
+        Assert.Equal(2, ForkTerrain.Rises(copy).Length);
+        Assert.Equal(2, ForkTerrain.LevelGround(a, 0));
+        Assert.Equal(0f, ForkTerrain.HeightChange(a, 20, 10));
+        Assert.Equal(0, ForkTerrain.RaiseGround(a, new Vector2(1, 1), 2f, 0f));               // nothing to raise
+    }
+
     [DataFact]
     public void AScriptLaysDownAndTakesAwayPatchesOfGround()
     {
@@ -170,5 +191,56 @@ public class ForkTerrainTests
         Classic(w);
         Assert.False(ForkTerrain.Crosses(w, pc, start + new Vector3(6, 0, 0)));
         Assert.True(FiveFootStep.Take(w, pc, start + new Vector3(3, 0, 0)));          // classic rules know no such ground
+    }
+
+    [DataFact]
+    public void WoodlandStrideWalksThroughUndergrowthButNotBogOrSnow()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (session, _) = f.Join("Druid");
+        var w = f.Server.World; var pc = session.Creature!;
+        float open = Movement.MaxSpeed(w, pc, out _);
+        var area = pc.Area!;
+        area.Locals.Strings["OW_TERRAIN"] = "forest";
+        area.Locals.Ints["OW_DIFFICULT"] = 1;
+        Assert.Equal(open / 2, Movement.MaxSpeed(w, pc, out _), 3);
+        int stride = w.Resources.TwoDA("feat").Find("LABEL", ForkTerrain.StrideFeat);
+        Assert.True(stride >= 0);
+        pc.Feats.Add(stride);
+        Assert.Equal(open, Movement.MaxSpeed(w, pc, out _), 3);                      // undergrowth in a forest
+        area.Locals.Ints["OW_UNDERGROWTH"] = -1;
+        Assert.Equal(open / 2, Movement.MaxSpeed(w, pc, out _), 3);                  // a bog in the forest
+        area.Locals.Strings["OW_TERRAIN"] = "plains";
+        area.Locals.Ints["OW_UNDERGROWTH"] = 1;
+        Assert.Equal(open, Movement.MaxSpeed(w, pc, out _), 3);                      // marked undergrowth anywhere
+        area.Locals.Ints.Remove("OW_UNDERGROWTH");
+        Assert.Equal(open / 2, Movement.MaxSpeed(w, pc, out _), 3);                  // plains: not undergrowth
+    }
+
+    [DataFact]
+    public void ATilesetRowCanMakeTheWholeAreaRubbleThatMarksBeat()
+    {
+        var rm = new ResMan(TestData.Paths);
+        rm.AddBaseGame(includeUserOverride: false);
+        var source = new MemorySource("ground table");
+        source.Set(ResKey.Of("fork_terrain", ResType.TwoDA),
+            Encoding.ASCII.GetBytes("2DA V2.0\n\n Tileset Terrain Ground Difficult\n0 zzz01 Underground Rubble 1\n1 zzz02 **** **** ****\n"));
+        rm.AddFirst(source);
+        var w = new World(rm);
+        var cave = new Area { Tileset = "zzz01" };
+        Assert.Equal(("Rubble", 1), ForkTerrain.TilesetGround(w, cave));
+        Assert.Equal(1, ForkTerrain.Difficulty(w, cave, Vector3.Zero));
+        Assert.Equal("Rubble", ForkFeatTerrain.GroundKind(w, cave, Vector3.Zero));
+        cave.Locals.Ints["OW_DIFFICULT"] = 2;                                          // the area's own mark beats the table
+        cave.Locals.Strings["OW_GROUND_KIND"] = "Bog";
+        Assert.Equal(2, ForkTerrain.Difficulty(w, cave, Vector3.Zero));
+        Assert.Equal("Bog", ForkFeatTerrain.GroundKind(w, cave, Vector3.Zero));
+        cave.Locals.Ints.Remove("OW_DIFFICULT");
+        var path = Square(cave, 0, 0, 4); path.Locals.Ints["OW_DIFFICULT"] = -1;      // a path through the rubble
+        Assert.Equal(0, ForkTerrain.Difficulty(w, cave, new Vector3(1, 1, 0)));
+        Assert.Equal(("", 0), ForkTerrain.TilesetGround(w, new Area { Tileset = "zzz02" }));
+        Assert.Equal(("", 0), ForkTerrain.TilesetGround(w, new Area { Tileset = "other" }));
+        Classic(w);
+        Assert.Equal(0, ForkTerrain.Difficulty(w, cave, new Vector3(9, 9, 0)));
     }
 }

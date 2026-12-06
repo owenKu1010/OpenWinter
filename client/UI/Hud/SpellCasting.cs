@@ -109,11 +109,66 @@ public sealed class SpellCasting
         Interaction.Targeting = (target, ground) =>
         {
             Interaction.Targeting = null;
-            if (target != null) Session.Request("cast-spell", new { spell, @class = cls, meta, spontaneous, pnp = Settings.Current.Interface.TurnRules == 1, target = target.ObjectId });
+            if (target != null)
+            {
+                uint first = target.ObjectId;
+                PickRays(spell, cls, first, more => Session.Request("cast-spell", more == null
+                    ? new { spell, @class = cls, meta, spontaneous, pnp = Settings.Current.Interface.TurnRules == 1, target = first, targets = (uint[]?)null }
+                    : new { spell, @class = cls, meta, spontaneous, pnp = Settings.Current.Interface.TurnRules == 1, target = first, targets = more }));
+            }
             else if (ground is { } g && (info.TargetType & 4) != 0) Session.Request("cast-spell", new { spell, @class = cls, meta, spontaneous, pnp = Settings.Current.Interface.TurnRules == 1, pos = new[] { g.X, g.Y, g.Z } });
         };
         if ((info.TargetType & 8) != 0)
             Interaction.ItemTargeting = item => Session.Request("cast-spell", new { spell, @class = cls, meta, spontaneous, target = item });
+    }
+
+    /// <summary>Each class's caster level as the quick-cast panel last heard it (class id → level).</summary>
+    public readonly Dictionary<int, int> ClassCasterLevels = new();
+
+    /// <summary>
+    /// Request 129: a ray spell's rays go to targets the caster picks (PHB 3.5 p.274, scorching ray). How many more than the
+    /// first the spell fires at this caster level, from the module's fork_rays.2da as the server reckons it (one ray, one more
+    /// every Every levels past From, Max at most, Count caps it); 0 for any other spell and under the classic rules.
+    /// </summary>
+    public int ExtraRays(int spell, int cls)
+    {
+        if (Session.Content is not { } content || Settings.Current.Gameplay.ClassicRules) return 0;   // the server keeps no list under the classic rules
+        var t = content.Resources.TwoDA("fork_rays");
+        int level = cls >= 0 && ClassCasterLevels.TryGetValue(cls, out int l) ? l : _casterLevel;
+        for (int r = 0; r < t.RowCount; r++)
+        {
+            if (t.GetInt(r, "Spell", -1) != spell) continue;
+            int every = t.GetInt(r, "Every", 0), max = Math.Max(1, t.GetInt(r, "Max", 1));
+            int count = every <= 0 ? max : Math.Clamp(1 + (level - t.GetInt(r, "From", 1)) / every, 1, max);
+            if (t.GetInt(r, "Count", 0) is > 0 and var chosen) count = Math.Min(count, chosen);
+            return Math.Min(count - 1, 15);
+        }
+        return 0;
+    }
+
+    /// <summary>
+    /// After the first target of a ray spell: the player clicks a creature for each further ray (the same one again is
+    /// allowed), and a right click sends the rest at the first (the server reads a short list that way). <paramref name="send"/>
+    /// gets the list, or null at once when the spell has no more rays.
+    /// </summary>
+    public void PickRays(int spell, int cls, uint first, Action<uint[]?> send)
+    {
+        int extra = ExtraRays(spell, cls);
+        if (extra <= 0) { send(null); return; }
+        var picked = new List<uint>();
+        string name = Info.GetValueOrDefault(spell)?.Name ?? "";
+        if (name.Length == 0 && Session.Content?.Resources is { } res)
+            name = uint.TryParse(res.TwoDA("spells").Get(spell, "Name"), out uint strref) && res.TlkString(strref) is { Length: > 0 } said ? said : "";
+        var hint = RayHint.Show(Interaction, name, extra);
+        void Done() { Interaction.Targeting = null; hint.Close(); send(picked.ToArray()); }
+        Interaction.Targeting = (target, ground) =>
+        {
+            if (target == null && ground == null) { Done(); return; }   // right click: the rest hit the first
+            if (target is not Views.CreatureView || target.ObjectId == Session.ControlledId) return;
+            picked.Add(target.ObjectId);
+            hint.Set(extra - picked.Count);
+            if (picked.Count >= extra) Done();
+        };
     }
 
     /// <summary>最近一次施法的施法者等级（快捷施法用它判断这一环还能不能放）。</summary>
@@ -140,6 +195,25 @@ public sealed class SpellCasting
             if (target != null) Session.Request("use-feat", new { feat, turnCost, pnp, target = target.ObjectId });
             else if (ground is { } g) Session.Request("use-feat", new { feat, turnCost, pnp, pos = new[] { g.X, g.Y, g.Z } });
             else Session.Request("use-feat", new { feat, turnCost, pnp });
+        };
+    }
+
+    /// <summary>
+    /// Casts a spell that a feat casts (a stolen spell, a PRC8 psionic power): the feat with the spell's sub, aimed as the
+    /// spell itself is (its TargetType), so a ray picks a creature and a fireball the ground.
+    /// </summary>
+    public void CastByFeat(int feat, int sub, int spell)
+    {
+        if (feat < 0) return;
+        bool pnp = Settings.Current.Interface.TurnRules == 1;
+        Info.TryGetValue(spell, out var info);
+        if (info == null || info.TargetType is 0 or 1) { Session.Request("use-feat", new { feat, sub, pnp }); return; }
+        if (ShowsAoeCursor(spell)) ShowAoeFor(spell);
+        Interaction.Targeting = (target, ground) =>
+        {
+            Interaction.Targeting = null;
+            if (target != null) Session.Request("use-feat", new { feat, sub, pnp, target = target.ObjectId });
+            else if (ground is { } g && (info.TargetType & 4) != 0) Session.Request("use-feat", new { feat, sub, pnp, pos = new[] { g.X, g.Y, g.Z } });
         };
     }
 

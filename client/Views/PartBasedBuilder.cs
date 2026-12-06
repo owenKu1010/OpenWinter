@@ -33,27 +33,39 @@ public static partial class PartBasedBuilder
         var appearance = content.Resources.TwoDA("appearance");
         string race = appearance.Get(a.Type, "RACE").ToLowerInvariant();
         if (race.Length == 0) return null;
-        string prefix = $"p{(a.Gender == 1 ? 'f' : 'm')}{race}{a.Phenotype}";
-        var baseModel = content.Models.Get(prefix) ?? content.Models.Get($"p{(a.Gender == 1 ? 'f' : 'm')}{race}0");
+        char sex = OpenWinter.Game.Rules.ForkRaceLooks.PartGender(appearance, a.Type, a.Gender); // request 275
+        string prefix = $"p{sex}{race}{a.Phenotype}";
+        var baseModel = content.Models.Get(prefix) ?? content.Models.Get($"p{sex}{race}0");
         if (baseModel == null) return null;
         prefix = baseModel.Name.ToLowerInvariant();
         // The mounted and jousting phenotypes are only skeletons: phenotype.2da DefaultPhenoType says whose parts
         // they wear. Without this a mounted rider had no body, only what it held and wore on its head.
         int borrowed = content.Resources.TwoDA("phenotype").GetInt(a.Phenotype, "DefaultPhenoType", 0);
-        string spare = $"p{(a.Gender == 1 ? 'f' : 'm')}{race}{borrowed}";
+        string spare = $"p{sex}{race}{borrowed}";
         (ModelData? Model, string ResRef) PartOf(string name) =>
             content.Models.Get($"{prefix}_{name}") is { } own ? (own, $"{prefix}_{name}") : (content.Models.Get($"{spare}_{name}"), $"{spare}_{name}");
 
         var tinter = content.Tinter;
         var model = PltTinter.ShallowCopy(baseModel);
-        foreach (var p in model.Parts) p.Mesh = null; // the base model is only a skeleton
-
         byte[] creatureColors = a.Colors.Length >= 4 ? a.Colors : new byte[4];
+        // The base model is only a skeleton, unless the appearance keeps its own body (request 20: a lion's or a horse's
+        // body under the part-built upper body); kept palette meshes take the creature's skin colours.
+        bool keepBody = OpenWinter.Game.Rules.ForkRaceLooks.KeepsBody(appearance, a.Type);
+        foreach (var p in model.Parts)
+        {
+            if (!keepBody || p.Mesh == null) { p.Mesh = null; continue; }
+            var own = p.Mesh.Clone();
+            Texture(own, tinter, Layers(creatureColors, null), own.Texture);
+            p.Mesh = own;
+        }
+
         var armor = a.Equipment.FirstOrDefault(e => e.Slot == SlotChest);
         byte[] armorLayers = Layers(creatureColors, armor?.Colors);
 
-        // Robe: replaces whichever parts parts_robe.2da hides.
-        var hidden = new HashSet<string>();
+        // Robe: replaces whichever parts parts_robe.2da hides; the appearance may hide some for good (request 20).
+        bool partial = OpenWinter.Game.Rules.ForkRaceLooks.HasPartialParts(appearance, a.Type); // request 283
+        var hidden = OpenWinter.Game.Rules.ForkRaceLooks.HiddenParts(appearance, a.Type);
+        var ownParts = OpenWinter.Game.Rules.ForkRaceLooks.OwnParts(appearance, a.Type); // request 310
         // Helmets replace the head mesh at head_g. The separate "head" node is
         // an effect attachment above the skull (pmh0: another 0.193 m higher).
         var helmet = a.Equipment.FirstOrDefault(e => e.Slot == SlotHead && (e.Slot & hiddenEquipmentSlots) == 0);
@@ -66,11 +78,14 @@ public static partial class PartBasedBuilder
         int robe = armor != null && armor.ArmorParts.Length > 19 ? armor.ArmorParts[19] : 0;
         if (robe > 0)
         {
-            var robes = content.Resources.TwoDA("parts_robe");
-            foreach (var (part, _) in Parts)
-                if (robes.GetInt(robe, "HIDE" + part.ToUpperInvariant()) != 0) hidden.Add(part);
-            if (PartOf($"robe{robe:000}") is ({ } robeModel, var robeRef))
-                AttachSkinned(model, robeModel, tinter, armorLayers, robeRef);
+            var (robeModel, robeRef) = PartOf($"robe{robe:000}");
+            if (robeModel != null || !partial) // a pack without this robe keeps the body under it
+            {
+                var robes = content.Resources.TwoDA("parts_robe");
+                foreach (var (part, _) in Parts)
+                    if (robes.GetInt(robe, "HIDE" + part.ToUpperInvariant()) != 0) hidden.Add(part);
+            }
+            if (robeModel != null) AttachSkinned(model, robeModel, tinter, armorLayers, robeRef);
         }
 
         for (int i = 0; i < Parts.Length; i++)
@@ -79,10 +94,16 @@ public static partial class PartBasedBuilder
             if (hidden.Contains(part)) continue;
             // Armour part 0 shows the body part underneath (bare skin parts are body parts).
             int body = i < a.BodyParts.Length ? a.BodyParts[i] : 1;
-            int number = i == 0 || armor == null || i >= armor.ArmorParts.Length || armor.ArmorParts[i] == 0 ? body : armor.ArmorParts[i];
+            bool bare = i == 0 || ownParts.Contains(part) || armor == null || i >= armor.ArmorParts.Length || armor.ArmorParts[i] == 0;
+            int number = bare ? body : armor!.ArmorParts[i];
             if (number == 0) continue;
-            var (partModel, resref) = PartOf($"{part}{number:000}");
-            if (partModel == null && number != 1) (partModel, resref) = PartOf($"{part}001");
+            ModelData? partModel = null;
+            string resref = "";
+            foreach (var n in OpenWinter.Game.Rules.ForkRaceLooks.PartNumbers(partial, number, body))
+            {
+                (partModel, resref) = PartOf($"{part}{n:000}");
+                if (partModel != null) break;
+            }
             if (partModel == null) continue;
             var layers = i == 0 ? Layers(creatureColors, null) : armorLayers;
             AttachRigid(model, partModel, bone, tinter, layers, resref, PartTexture(resref, tinter));
@@ -113,7 +134,7 @@ public static partial class PartBasedBuilder
                     AttachHeld(model, item, content, creatureColors, HeldScale(a, content));
                     break;
                 case SlotHead:
-                    AttachItem(model, item, content, "head_g", creatureColors, appearance.GetFloat(a.Type, a.Gender == 1 ? "HELMET_SCALE_F" : "HELMET_SCALE_M", 1));
+                    AttachItem(model, item, content, "head_g", creatureColors, appearance.GetFloat(a.Type, sex == 'f' ? "HELMET_SCALE_F" : "HELMET_SCALE_M", 1));
                     break;
                 case SlotCloak:
                     var cloakNumber = item.ModelParts.Length > 0 ? item.ModelParts[0] : 1;
@@ -303,6 +324,13 @@ public static partial class PartBasedBuilder
             Attach(m, $"{cls}_{P(0):000}", hand);
         }
 
+        // Request 448: a weapon's visual effect properties (fire, frost, lightning, acid, sonic, holy, negative; the
+        // item's own and those a spell lays on it), as the original draws them: the weapon class's effect model,
+        // {class}_fx{iprp_visualfx ModelSuffix} (wblfh_fxfire, wswls_fxholy), held in the same hand.
+        // The effect models have no animations and no chain or lash nodes (wblfh_fxfire, wwhip_fxfire: two emitters at
+        // the grip), so the original holds them still in the hand for flails and whips too.
+        if (weapon) AttachWeaponEffects(model, item, content, cls, bone, layers, scale);
+
         void Attach(ModelData m, string resref, string tag)
         {
             // Weapons whose part models (through their supermodels) carry animations keep their node hierarchy, and
@@ -311,6 +339,21 @@ public static partial class PartBasedBuilder
             var clips = weapon ? AnimatedClips(m, content) : null;
             if (clips != null) AttachAnimated(model, m, bone, content.Tinter, layers, resref, scale, tag + "_", clips);
             else AttachRigid(model, m, bone, content.Tinter, layers, resref, equipped: true, scale: scale);
+        }
+    }
+
+    /// <summary>A weapon's visual effect properties (request 448): {class}_fx{iprp_visualfx ModelSuffix} under <paramref name="bone"/>.</summary>
+    static void AttachWeaponEffects(ModelData model, ItemVisual item, ClientContent content, string cls, string bone, byte[] layers, float scale = 1)
+    {
+        if (item.VisualEffects.Length == 0 || cls.Length == 0) return;
+        var fx = content.Resources.TwoDA("iprp_visualfx");
+        foreach (var row in item.VisualEffects.Distinct())
+        {
+            string suffix = fx.Get(row, "ModelSuffix").ToLowerInvariant();
+            if (suffix.Length == 0 || suffix == "****") continue;
+            string name = $"{cls}_fx{suffix}";
+            if (content.Models.Get(name) is { } effect)
+                AttachRigid(model, effect, bone, content.Tinter, layers, name, equipped: true, scale: scale);
         }
     }
 

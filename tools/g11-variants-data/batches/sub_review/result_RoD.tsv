@@ -1,0 +1,15 @@
+Label	Verdict	ReplacedFeature	ExistingSlot	NewSlotProposal	BookQuote	Note
+SubHalfElfBardL1	REPLACE_SLOT	破咒曲	COUNTERSONG		这个效果替代了标准吟游诗人的破咒曲能力	Slot lv1 matches
+SubHalfElfBardL6	REPLACE_NOSLOT	暗示		Bard|SUGGESTION|SCRIPT||6	这个收益替代了标准吟游诗人的暗示能力	No suggestion feat row in cls_feat_bard.2da (bard song feats are numbered per level); no existing slot
+SubHalfElfBardL8	REPLACE_NOSLOT	8级学到的一个4级法术			取代标准吟游诗人在8级学到的一个4级法术	Spell-known swap (one fewer lv4 spell known) and adds spells to list; no feat slot
+SubHalfElfFighterL2	REPLACE_SLOT	2级奖励专长	BONUS_2		取代了标准战士的2级奖励专长	Slot lv2 matches
+SubHalfElfRangerL1	REPLACE_SLOT	1级追踪奖励专长	TRACK		这项收益取代了标准1级巡林客得到的追踪奖励专长	Slot TRACK covers lv1;8 but the book only replaces the lv1 Track feat; the lv8 swift tracking is enhanced, not replaced
+SubHalfElfRangerL4	REPLACE_NOSLOT	自然系法术(法术表变更)			选择了这个替换特性的巡林客失去以下法术	Spell-list change only (adds divination/enchantment-type spells, removes nature spells); no feature replaced, no slot
+SubHalfElfRangerL13	REPLACE_NOSLOT	伪装		Ranger|CAMOUFLAGE|SCRIPT||13	这项收益替代了标准巡林客的伪装能力	No camouflage feat row; existing slot HIDE_IN_PLAIN_SIGHT lv17 is a different feature, so not matched
+SubHalfOrcBarbarianL2	REPLACE_SLOT	直觉闪避	UNCANNY_DODGE		这个收益替代标准野蛮人的直觉闪避能力	Slot lv2 matches; later the barbarian still gets uncanny dodge from higher levels' improved version (book says he gets uncanny dodge instead)
+SubHalfOrcDruidL1	ENHANCE				(无取代说明)	Companion gets Toughness; nothing replaced in text
+SubHalfOrcDruidL4	REPLACE_SLOT	抵抗自然诱惑	RESIST_NATURE		这项收益替代标准德鲁伊的抵抗自然诱惑能力	Slot lv4 matches; also wild empathy uses Str instead of Cha
+SubHalfOrcDruidL6	REPLACE_SLOT	每日额外一次荒野变身	WILD_SHAPE		这项收益替代了德鲁伊每天多使用一次荒野变身的能力	Book: wild shape uses/day one fewer from lv6 on; WILD_SHAPE slot (lv5;6;7;10;14;18) matches only partially (the lv6 extra use); not a whole-slot replacement
+SubHalfOrcPaladinL1	REPLACE_SLOT	破邪斩	SMITE_EVIL		这项收益替代了标准圣武士的破邪斩能力	Gains no smite uses at all; module slot SMITE_EVIL is lv3 but book lv1 (level mismatch)
+SubHalfOrcPaladinL3	REPLACE_SLOT	勇气灵光	AURA_COURAGE		这个替换特性替代了标准圣武士的勇气灵光能力	Book lv3 vs module slot lv2 (level mismatch)
+SubHalfOrcPaladinL6	REPLACE_SLOT	移除疾病	REMOVE_DISEASE		这种收益替换了标准圣武士的移除疾病能力	Book lv6 (remove fatigue) vs module slot lv3 (level mismatch); gets no remove-disease uses

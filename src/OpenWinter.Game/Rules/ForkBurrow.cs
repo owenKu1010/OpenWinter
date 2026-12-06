@@ -86,11 +86,23 @@ public static class ForkBurrow
     /// <summary>Whether the observer feels where a creature under the ground is: tremorsense (feet on the ground) or blindsight.</summary>
     public static bool Pinpoints(World w, Creature observer, Creature under)
     {
-        if (!ForkClassRules.Pnp(w) || observer == under || observer.IsDead || observer.Area == null || observer.Area != under.Area) return false;
+        if (!ForkClassRules.Pnp(w) || observer == under || observer.IsDead || ForkUnaware.Of(observer, under) || observer.Area == null || observer.Area != under.Area) return false;
         int tremor = CreatureRules.IsFlying(observer) ? 0 : observer.Locals.Ints.GetValueOrDefault(TremorLocal);
         int feet = Math.Max(tremor, CreatureRules.BlindsightFeet(w, observer));
         return feet > 0 && Vector3.Distance(observer.Position, under.Position) <= feet * (double)CreatureRules.FeetToMeters;
     }
+
+    /// <summary>How far (m) a grounded observer feels the ground it stands on tremble (<see cref="TremorLocal"/>, request 469; tabletop rules); 0 flying or without it.</summary>
+    public static float TremorMetres(World w, Creature observer)
+    {
+        int feet = observer.Locals.Ints.GetValueOrDefault(TremorLocal);
+        if (feet <= 0 || !ForkClassRules.Pnp(w) || CreatureRules.IsFlying(observer)) return 0;
+        return feet * CreatureRules.FeetToMeters;
+    }
+
+    /// <summary>Whether the observer, by tremorsense, knows where a creature is: it stands on the ground (not flying or hovering) within <paramref name="metres"/>.</summary>
+    public static bool Tremors(Creature observer, Creature other, float metres) =>
+        metres > 0 && observer != other && !CreatureRules.IsFlying(other) && Vector3.Distance(observer.Position, other.Position) <= metres;
 
     // ------------------------------------------------------------------ Fighting under the ground
     /// <summary>How close two burrowers bump into each other (m).</summary>
@@ -107,9 +119,9 @@ public static class ForkBurrow
     /// <summary>Whether a creature can tell where another one is under the ground.</summary>
     static bool Feels(World w, Creature c, Creature under)
     {
-        if (c.IsDead || c.Area == null || c.Area != under.Area) return false;
+        if (c.IsDead || c.Area == null || c.Area != under.Area || ForkUnaware.Of(c, under)) return false;   // 接口 287
         float far = Vector3.Distance(c.Position, under.Position);
-        int feet = Math.Max(Math.Max(ForkSenses.Named(c, Society.PerceptionSystem.BlindsenseLocal), Combat.ForkRogueClassRules.Blindsense(c)), CreatureRules.IsFlying(c) ? 0 : c.Locals.Ints.GetValueOrDefault(TremorLocal));
+        int feet = Math.Max(Math.Max(ForkSenses.Named(c, Society.PerceptionSystem.BlindsenseLocal), Combat.ForkRogueClassRules.Blindsense(w, c)), CreatureRules.IsFlying(c) ? 0 : c.Locals.Ints.GetValueOrDefault(TremorLocal));
         return far <= feet * CreatureRules.FeetToMeters || CreatureRules.IsBurrowing(c) && far <= Touch
             || _states.TryGetValue(under, out var s) && s.Below == c || Pinpoints(w, c, under);
     }
@@ -191,12 +203,18 @@ public static class ForkBurrow
     /// <summary>The ground shakes: an Earthquake spell drives every burrower within its area out of the ground.</summary>
     public static void SpellLanded(World w, GameObject caster, SpellCastInfo info)
     {
-        if (!ForkClassRules.Pnp(w) || info.SpellId < 0 || caster.Area is not { } area
-            || !w.Resources.TwoDA("spells").Get(info.SpellId, "Label").Contains("earthquake", StringComparison.OrdinalIgnoreCase)) return;
+        if (!ForkClassRules.Pnp(w) || info.SpellId < 0 || caster.Area is not { } area) return;
+        string label = w.Resources.TwoDA("spells").Get(info.SpellId, "Label").Replace("_", "");
+        bool flings = label.Contains("moveearth", StringComparison.OrdinalIgnoreCase);
+        if (!flings && !label.Contains("earthquake", StringComparison.OrdinalIgnoreCase)) return;
         var at = w.Get(info.Target) is { } target && target.Area == area ? target.Position
             : info.TargetLocation.Area == area.Id ? info.TargetLocation.Position : caster.Position;
         foreach (var o in area.Objects.ToArray())
-            if (o is Creature c && CreatureRules.IsBurrowing(c) && Vector3.Distance(c.Position, at) <= EarthquakeRadius) DriveOut(c);
+            if (o is Creature c && CreatureRules.IsBurrowing(c) && Vector3.Distance(c.Position, at) <= EarthquakeRadius)
+            {
+                if (!flings) DriveOut(c);
+                else if (SavantForm.Glides(c)) SavantForm.Fling(w, caster, c, at);
+            }
     }
 
     public static void DriveOut(Creature c)
@@ -215,7 +233,7 @@ public static class ForkBurrow
             bool atBlows = under && FightBelow(w, c, Of(c));
             if (!atBlows && (hunts >= 2 || pnp && hunts != 0)) Hunt(w, c, under, hunts);
         }
-        if (!pnp || !under || c.Area is not { } area) return;
+        if (!pnp || !under || SavantForm.Glides(c) || c.Area is not { } area) return;      // a glider leaves no ripple
         var s = Of(c);
         if (w.Time < s.NextDust || Vector3.Distance(c.Position, s.DustAt) < DustAfter) return;
         s.NextDust = w.Time + DustEvery;

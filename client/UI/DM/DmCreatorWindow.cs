@@ -31,14 +31,27 @@ public partial class DmCreatorWindow : UiTheme.Window
     Tree _tree = null!;
     Label _status = null!;
     Button _place = null!;
+    DmBlueprintPreview? _preview;
+    VBoxContainer _side = null!;
+
+    /// <summary>視窗建好時遊戲內容可能還沒載入（Session.Content 為空），所以預覽等有內容了才建。</summary>
+    DmBlueprintPreview? EnsurePreview()
+    {
+        if (_preview != null || Session.Content is not { } content) return _preview;
+        _preview = DmBlueprintPreview.Make(content);
+        _preview.Visible = false;
+        _side.AddChild(_preview);
+        _side.MoveChild(_preview, 0);
+        return _preview;
+    }
 
     public static DmCreatorWindow Create(ClientSession session, Interaction interaction)
     {
-        var w = Create<DmCreatorWindow>("Creator", new Vector2(400, 600));
+        var w = Create<DmCreatorWindow>("Creator", new Vector2(780, 620));
         w.Session = session;
         w.Interaction = interaction;
         w.AnchorLeft = w.AnchorRight = 1;
-        w.OffsetLeft = -420; w.OffsetRight = -20; w.OffsetTop = 70;
+        w.OffsetLeft = -800; w.OffsetRight = -20; w.OffsetTop = 70;
         return w;
     }
 
@@ -51,19 +64,33 @@ public partial class DmCreatorWindow : UiTheme.Window
         foreach (var (_, title) in Kinds) _kind.AddItem(title);
         _kind.ItemSelected += _ => Load();
         top.AddChild(_kind);
-        _search = new LineEdit { PlaceholderText = "Search name or resref", SizeFlagsHorizontal = SizeFlags.ExpandFill, ClearButtonEnabled = true };
+        _search = new LineEdit { PlaceholderText = "Search name or resref (English works too)", SizeFlagsHorizontal = SizeFlags.ExpandFill, ClearButtonEnabled = true };
         _search.TextChanged += _ => Rebuild();
         _search.FocusEntered += () => ChatInputGuard(true);
         _search.FocusExited += () => ChatInputGuard(false);
         top.AddChild(_search);
 
-        _tree = new Tree { SizeFlagsVertical = SizeFlags.ExpandFill, HideRoot = true, SelectMode = Tree.SelectModeEnum.Single };
+        _tree = new Tree { SizeFlagsVertical = SizeFlags.ExpandFill, SizeFlagsHorizontal = SizeFlags.ExpandFill, HideRoot = true, SelectMode = Tree.SelectModeEnum.Single };
         _tree.AddThemeStyleboxOverride("panel", UiTheme.Frame(UiTheme.Slot, 4));
         _tree.AddThemeColorOverride("font_color", UiTheme.Text);
-        _tree.AddThemeFontSizeOverride("font_size", 14);
+        _tree.AddThemeFontSizeOverride("font_size", Palette.Scaled(14));
+        _tree.AddThemeConstantOverride("icon_max_width", Palette.Scaled(22));
         _tree.ItemSelected += OnSelected;
         _tree.ItemActivated += () => { OnSelected(); Place(); };
-        Body.AddChild(_tree);
+
+        // 分類樹在左，選中的藍圖在右邊用 3D 畫出來：城主先看清楚要放什麼，再按 Place。
+        var mid = new HBoxContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
+        mid.AddThemeConstantOverride("separation", 8);
+        Body.AddChild(mid);
+        mid.AddChild(_tree);
+
+        _side = new VBoxContainer { CustomMinimumSize = new Vector2(320, 0) };
+        _side.AddThemeConstantOverride("separation", 4);
+        mid.AddChild(_side);
+        EnsurePreview();
+        var hint = UiTheme.Label(UiLanguage.T("物品、可放置物與生物會顯示模型；其他藍圖沒有模型可看。"), 12, UiTheme.Muted);
+        hint.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _side.AddChild(hint);
 
         var bottom = new HBoxContainer();
         bottom.AddThemeConstantOverride("separation", 8);
@@ -130,22 +157,30 @@ public partial class DmCreatorWindow : UiTheme.Window
         if (node.TryGetProperty("r", out var r))
         {
             string resref = r.GetString() ?? "";
-            if (q.Length > 0 && !name.Contains(q, StringComparison.OrdinalIgnoreCase) && !resref.Contains(q, StringComparison.OrdinalIgnoreCase)) return 0;
+            // 名稱是中文 TLK 字串：英文關鍵字另比對藍圖的英文名（DmEnglishNames），"goblin"、"chest" 才搜得到。
+            bool english = q.Length > 0 && DmEnglishNames.Wanted(q) && Session.Content != null;
+            if (q.Length > 0 && !name.Contains(q, StringComparison.OrdinalIgnoreCase) && !resref.Contains(q, StringComparison.OrdinalIgnoreCase)
+                && !(english && DmEnglishNames.Matches(Session.Content!, Kind, resref, q))) return 0;
             var item = _tree.CreateItem(parent);
             float cr = node.TryGetProperty("cr", out var c) ? c.GetSingle() : -1;
             item.SetText(0, cr >= 0 ? $"{name}   (CR {cr:0.##})" : name);
-            item.SetTooltipText(0, resref);
+            string englishName = english ? DmEnglishNames.Name(Session.Content!, Kind, resref) : "";
+            item.SetTooltipText(0, englishName.Length > 0 && englishName != name ? $"{resref} · {englishName}" : resref);
             item.SetMetadata(0, resref + "|" + name);
+            // 物品有自己的 2D 圖示（i + resref），讓分類清單一眼看得出是什麼。
+            if (Kind == "item" && Session.Content is { } content
+                && CharGen.ChargenModel.Icon(content, "i" + resref) is { } icon)
+                item.SetIcon(0, icon);
             return 1;
         }
         var cat = _tree.CreateItem(parent);
-        cat.SetText(0, name);
         cat.SetCustomColor(0, UiTheme.Title);
         cat.SetSelectable(0, false);
         int count = 0;
         foreach (var child in node.GetProperty("c").EnumerateArray()) count += Add(cat, child, q, depth + 1);
         if (count == 0) { parent.RemoveChild(cat); cat.Free(); return 0; }
-        cat.Collapsed = q.Length == 0 && depth > 0;
+        cat.SetText(0, $"{UiLanguage.T(name)}  ({count})");
+        cat.Collapsed = q.Length == 0 && depth > 1;
         return count;
     }
 
@@ -157,6 +192,26 @@ public partial class DmCreatorWindow : UiTheme.Window
         Selected = (Kind, parts[0], parts.Length > 1 ? parts[1] : parts[0]);
         _place.Disabled = false;
         _status.Text = $"{Selected.Value.Name} ({parts[0]})";
+
+        if (EnsurePreview() == null) return;
+        if (Kind is "item" or "placeable" or "creature")
+        {
+            _preview!.Visible = true;
+            _preview!.Show(Kind, parts[0], Selected.Value.Name);
+        }
+        else
+        {
+            _preview!.Visible = false;
+        }
+    }
+
+    /// <summary>Shows a blueprint in the preview without the palette (captures, when the palette is empty).</summary>
+    public void ForcePreview(string kind, string resref, string name)
+    {
+        Selected = (kind, resref, name);
+        if (EnsurePreview() == null) return;
+        _preview!.Visible = true;
+        _preview.Show(kind, resref, name);
     }
 
     /// <summary>Selects the first visible blueprint (captures).</summary>

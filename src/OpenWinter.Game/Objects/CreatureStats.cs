@@ -14,6 +14,11 @@ public sealed class CreatureClass
     public int Domain1 = -1, Domain2 = -1, School = -1;
     /// <summary>The schools of magic this class gave up (a specialist, tabletop rules).</summary>
     public readonly List<int> Barred = new();
+    /// <summary>
+    /// The levels of this class that each raised one spellcasting class the player chose (class to levels), read from
+    /// the level history when first asked; null until then. See <c>CreatureRules.CastAdvances</c>.
+    /// </summary>
+    public Dictionary<int, int>? CastAdvance;
 }
 
 /// <summary>Rules data for creatures (from UTC/BIC fields). Derived values (AC, saves, attack) are computed by the rules layer.</summary>
@@ -32,11 +37,18 @@ public sealed partial class Creature
     public int NaturalAC;
     public int FortBonus, RefBonus, WillBonus;
     public int Age;
+    /// <summary>ForkAging: the stages (0 to 3) the body and the mind have come to with age, and whether the age counts yet (0: a character from before those rules).</summary>
+    public int AgePhysical, AgeMental, AgeRules;
+    /// <summary>ForkAgeSystem: the hours into the year of age that have passed, and the years past venerable age it will live (rolled once; 0 until then).</summary>
+    public float AgeHours;
+    public int AgeLife;
     public string Subrace = "", Deity = "";
     public int SoundSet;
     public int Size = 3;
     /// <summary>The step a passing size change (ForkSizeChange) has put Size off the creature's own; never saved.</summary>
     public int SizeShift;
+    /// <summary>How much larger the model is drawn than its own because of a passing size change (0: not at all, as 1); never saved.</summary>
+    public float SizeVisual;
     /// <summary>The size its weapons are held at: they change size with it, so its own.</summary>
     public int WieldSize => Size - SizeShift;
     public float ChallengeRating;
@@ -61,6 +73,8 @@ public sealed partial class Creature
     public uint Master = GameObject.InvalidId;
     /// <summary>Time is stopped for it (<see cref="Rules.ForkTimeStop"/>).</summary>
     public bool OutOfTime;
+    /// <summary>How many cloud or fog areas of effect it stands in while it walks on clouds (<see cref="Rules.ForkCloudWalk"/>); not saved, found again when the areas are.</summary>
+    internal int CloudsUnder;
     public int AssociateType;
     public bool StealthMode, DetectMode;
     /// <summary>
@@ -127,6 +141,11 @@ public sealed partial class Creature
         RefBonus = (int)s.GetInt("refbonus", s.GetInt("RefBonus"));
         WillBonus = (int)s.GetInt("willbonus", s.GetInt("WillBonus"));
         Age = (int)s.GetInt("Age");
+        AgePhysical = (int)Math.Clamp(s.GetInt("OW_AgePhys"), 0, 3);
+        AgeMental = (int)Math.Clamp(s.GetInt("OW_AgeMent"), 0, 3);
+        AgeRules = (int)s.GetInt("OW_AgeVer");
+        AgeHours = s.GetFloat("OW_AgeHrs");
+        AgeLife = (int)s.GetInt("OW_AgeLife");
         Subrace = s.GetString("Subrace");
         Deity = s.GetString("Deity");
         SoundSet = (int)s.GetInt("SoundSetFile");

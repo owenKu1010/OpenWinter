@@ -71,8 +71,34 @@ public static class TurnEconomy
         foreach (int cost in new[] { Standard, Move, Swift, Immediate, FullRound })
             if (Key(cost) is { Length: > 0 } k) c.Locals.Ints.Remove(k);
         foreach (string m in PrcMarkers) c.Locals.Ints.Remove(m);
+        // 接口 217: the feats used at once this round (fork_feataction PerRound).
+        foreach (var key in c.Locals.Ints.Keys.Where(k => k.StartsWith(Rules.ForkFeatActions.RoundPrefix, StringComparison.Ordinal)).ToList())
+            c.Locals.Ints.Remove(key);
         c.Locals.Ints.Remove(ExtraSwift);
         c.Locals.Ints.Remove(ExtraSwiftUsed);
+        c.Locals.Ints.Remove(Rules.ForkPsionics.BonusManifest);             // 接口 282: this round's only
+        c.Locals.Ints.Remove(Rules.ForkPsionics.ManifestedThisRound);
+        Rules.ForkBeholder.NewRound(c);
+        SoulknifeRules.RoundBegins(c);   // a Defending mind blade's choice for the round (DMG p.225)
+    }
+
+    /// <summary>
+    /// A script makes a creature pay an action (request 299; ow_inc OW_SpendAction): false, with the reason told to
+    /// its player, when this round has none of that kind left. A standard or full-round action also takes what is left
+    /// of the round's attacks. Outside combat and in the classic game it is always there.
+    /// </summary>
+    public static bool Spend(World w, Creature c, int cost)
+    {
+        if (cost is < Standard or > FullRound || c.IsDead) return false;
+        if (Check(w, c, cost, PnpMode && !w.ClassicRules) is { } refusal)
+        {
+            ForkManeuvers.Tell(w, c, refusal);
+            return false;
+        }
+        if (cost == Free) return true;
+        if (c.InCombat && cost is Standard or FullRound) w.System<CombatSystem>().SpendRoundOf(c);
+        Note(w, c, cost);
+        return true;
     }
 
     /// <summary>遭遇开始：等同一次完整的动作刷新。</summary>
@@ -87,6 +113,12 @@ public static class TurnEconomy
         if (!pnp) return null;
         // 战斗外没有「轮」这回事：不限制、也不排队（脱战状态下标准/迅捷/立即随便用）
         if (!c.InCombat) return null;
+        // Request 485: a living construct at 0 hit points is disabled (MM3, ECS): a move or a standard action each round, never both, no full-round action.
+        if (OpenWinter.Game.Rules.ForkConstruct.Disabled(w, c))
+        {
+            if (cost == FullRound) return "You are disabled and cannot take a full-round action.";
+            if (cost is Standard or Move && (Used(c, Standard) || Used(c, Move))) return "You are disabled: one move or standard action a round.";
+        }
         var s = w.System<CombatSystem>().TryState(c);
         // 本轮已经开始全力攻击：整轮动作被占掉，余下的攻击没打完之前不能再做标准动作
         if (cost == Standard && s is { RoundStart: >= 0 } && s.NextAttack < s.Plan.Count)

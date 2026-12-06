@@ -278,6 +278,7 @@ uniform vec4 pushers[8];
 varying float top;
 varying vec2 cell;
 varying float tuft;
+" + Rendering.FarCut.ShaderCode + @"
 void vertex() {
     top = COLOR.r;
     cell = INSTANCE_CUSTOM.xy;
@@ -301,6 +302,7 @@ void vertex() {
     VERTEX += (inverse(MODEL_MATRIX) * vec4(move, 0.0)).xyz;
 }
 void fragment() {
+    if (past_fog(VERTEX, INV_VIEW_MATRIX, CAMERA_POSITION_WORLD)) discard;
     vec4 c = texture(albedo_tex, (UV + cell) * 0.5);
     // Lit as the ground it grows from, whichever side of the quad faces the camera (a double-sided
     // quad's back face would otherwise get a downward normal and render near black).

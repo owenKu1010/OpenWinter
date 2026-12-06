@@ -1,0 +1,10 @@
+2DA V2.0
+
+  Label Race Feat Local Kind Descriptor Subschool School Caster CasterRace CapToLevel Bonus Save PerLevels
+0 AffinityCL_Acid **** 28984 **** CL 0x1 **** V **** **** **** 1 **** ****
+1 AffinityCL_Cold **** 28985 **** CL 0x8 **** V **** **** **** 1 **** ****
+2 AffinityCL_Electricity **** 28986 **** CL 0x80 **** V **** **** **** 1 **** ****
+3 AffinityCL_Fire **** 28987 **** CL 0x400 **** V **** **** **** 1 **** ****
+4 AffinityCL_Sonic **** 28988 **** CL 0x20000 **** V **** **** **** 1 **** ****
+5 DivAwareDC **** 28978 **** DC **** **** D **** **** **** 1 **** ****
+6 ShadowShaperDC **** 28991 **** DC **** **** I **** **** **** 1 **** ****

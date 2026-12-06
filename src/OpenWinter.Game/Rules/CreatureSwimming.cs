@@ -20,7 +20,7 @@ public static partial class CreatureRules
 
     /// <summary>Swim speed in feet; 0 for creatures that can't swim (every race without the column).</summary>
     public static int SwimSpeed(World world, Creature c) => Math.Max(c.Locals.Ints.GetValueOrDefault("OW_SWIM"),      // its own
-        Math.Max(0, ForkRacePnp.RaceInt(world, c.Race, "ForkSwim", "ForkPnpSwim"))) is > 0 and var feet ? feet + ForkFeatGifts.Swim(world, c) : 0;
+        Math.Max(Math.Max(0, ForkRacePnp.RaceInt(world, c.Race, "ForkSwim", "ForkPnpSwim")), ForkBonuses.SwimSpeed(world, c))) is > 0 and var feet ? feet + ForkFeatGifts.Swim(world, c) : 0;
 
     public const string LocalSwimRound = "OW_SWIM_ROUND", LocalSwimPass = "OW_SWIM_OK", LocalUnderwater = "OW_SWIM_UNDER",
         LocalBreath = "OW_SWIM_BREATH", LocalDrowning = "OW_SWIM_DROWN",
@@ -41,8 +41,8 @@ public static partial class CreatureRules
     public static int ExtraArmourCheckPenalty(World world, Creature c)
     {
         if (c.PolymorphForm != null) return 0;
-        int armour = c.Equipment.TryGetValue(EquipSlot.Chest, out var a) ? Math.Abs(world.Resources.TwoDA("armor").GetInt(ArmourItemAC(world, a), "ACCHECK")) : 0;
-        int shield = c.Equipment.TryGetValue(EquipSlot.LeftHand, out var sh) ? Math.Abs(world.Resources.TwoDA("baseitems").GetInt(sh.BaseItem, "ArmorCheckPen")) : 0;
+        int armour = c.Equipment.TryGetValue(EquipSlot.Chest, out var a) ? ArmourCheck(world, a) : 0;
+        int shield = c.Equipment.TryGetValue(EquipSlot.LeftHand, out var sh) ? ShieldCheck(world, sh) : 0;
         return armour + shield;
     }
 
@@ -75,12 +75,12 @@ public static partial class CreatureRules
     /// its Constitution; 0 for creatures that breathe air.
     /// </summary>
     public static int DryRounds(World world, Creature c) =>
-        world.Pnp(PnpRule.WaterDependency) ? Math.Max(0, world.Resources.TwoDA("racialtypes").GetInt(ForkRaceOverlay.TraitRace(c), "ForkPnpDry", 0)) * Math.Max(1, c.Abilities[NwRules.AbilityCon]) : 0;
+        world.Pnp(PnpRule.WaterDependency) && !Combat.SavantForm.Shaped(c) ? Math.Max(0, world.Resources.TwoDA("racialtypes").GetInt(ForkRaceOverlay.TraitRace(c), "ForkPnpDry", 0)) * Math.Max(1, c.Abilities[NwRules.AbilityCon]) : 0;
 
     /// <summary>A creature that doesn't need to hold its breath under water: the local, the feat, or the Water Breathing spell on it (request 201).</summary>
     public static bool BreathesWater(World world, Creature c) =>
         c.Locals.Ints.GetValueOrDefault("OW_WATERBREATH") != 0 || HasFeat(world, c, WaterBreathingFeat, ignoreUses: true)
-        || WaterBreathFromASpell(world, c);
+        || WaterBreathFromASpell(world, c) || WaterBreathFromAnItem(world, c, anyAtmosphere: false) || ForkDragons.NeedsNoBreath(world, c);
 
     /// <summary>
     /// Spells whose effects mean breathing water (requests 201, 203): Water Breathing, the nixie's, Swimming the Styx, and
@@ -99,14 +99,41 @@ public static partial class CreatureRules
         return false;
     }
 
+    /// <summary>
+    /// Items that let the creature breathe water (DMG p.7: the necklace of adaptation, helm of underwater action, pearl of the sirines, cloak of the manta ray,
+    /// plate armor of the deep): the optional columns of fork_waterbreath.2da. <c>Item</c> is the item's tag or resref (a row may have it instead of a Spell);
+    /// <c>Slot</c> the INVENTORY_SLOT_* number it must be in, none for any slot; <c>Pack</c> 1 means carrying it anywhere is enough (a pearl "held
+    /// in the hand or worn on the chest"); <c>Air</c> 1 means it gives air in every atmosphere, so the creature needs no breath at all (the necklace: also
+    /// in a vacuum, <see cref="NeedsBreath"/>). An item whose local OW_WB_OFF is not 0 is switched off (the helm's command word). Nothing here without such a table.
+    /// </summary>
+    public static bool WaterBreathFromAnItem(World world, Creature c, bool anyAtmosphere)
+    {
+        var table = world.Resources.TwoDA(WaterBreathTable);
+        int itemColumn = table.ColumnIndex("Item");
+        if (itemColumn < 0 || table.RowCount == 0) return false;
+        for (int r = 0; r < table.RowCount; r++)
+        {
+            string name = table.Get(r, "Item") ?? "";
+            if (name.Length == 0 || name == "****" || anyAtmosphere && table.GetInt(r, "Air", 0) == 0) continue;
+            int slot = table.GetInt(r, "Slot", -1);
+            bool Is(Item i) => (string.Equals(i.Tag, name, StringComparison.OrdinalIgnoreCase) || string.Equals(i.ResRef, name, StringComparison.OrdinalIgnoreCase))
+                && i.Locals.Ints.GetValueOrDefault("OW_WB_OFF") == 0;
+            foreach (var (s, item) in c.Equipment)
+                if (item != null && (slot < 0 || EquipSlot.Index(s) == slot) && Is(item)) return true;
+            if (table.GetInt(r, "Pack", 0) != 0 && c.Inventory.Any(Is)) return true;
+        }
+        return false;
+    }
+
     /// <summary>The ground of the creature's area as it can move over it.</summary>
     public static Walkmesh GroundFor(World world, Creature c) =>
+        ForkPlaneLayer.CrossesWalls(world, c) ? ForkPlaneLayer.EtherealGround(world, c.Area!) :   // 接口 330
         IsBurrowing(c) ? c.Area!.Walkmesh.Burrowing : Climbs(world, c) ? c.Area!.Walkmesh.Climbing :
-        IsFlying(c) ? c.Area!.Walkmesh.Flying : CanSwim(world, c) ? c.Area!.Walkmesh.Swimming : c.Area!.Walkmesh;
+        IsFlying(c) ? c.Area!.Walkmesh.Flying : ForkWaterWalk.Crosses(world, c) ? c.Area!.Walkmesh.Swimming : c.Area!.Walkmesh;
 
     /// <summary>The creature is a swimmer and has deep water, not walkable ground, under it.</summary>
     public static bool IsSwimming(World world, Creature c) =>
-        c.Area is { } area && CanSwim(world, c) && !IsFlying(c)
+        c.Area is { } area && CanSwim(world, c) && !IsFlying(c) && !ForkWaterWalk.Of(c)
         && area.Walkmesh.GroundHeight(c.Position.X, c.Position.Y, c.Position.Z) == null
         && area.Walkmesh.Swimming.GroundHeight(c.Position.X, c.Position.Y, c.Position.Z) != null;
 

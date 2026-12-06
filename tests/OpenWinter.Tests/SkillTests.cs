@@ -5,6 +5,7 @@ using OpenWinter.Game;
 using OpenWinter.Game.Areas;
 using OpenWinter.Game.Inventory;
 using OpenWinter.Game.Objects;
+using OpenWinter.Game.Persistence;
 using OpenWinter.Game.Rules;
 using OpenWinter.Game.Scripting;
 using OpenWinter.Game.Skills;
@@ -324,6 +325,51 @@ public class SkillTests
     }
 
     [DataFact]
+    public void AHeldCharacterChoosesToPinItsHolderOrToGetFree()
+    {
+        var f = FlatArea();
+        var source = new MemorySource("grapple choices");
+        source.Set(ResKey.Of("spells", ResType.TwoDA), System.Text.Encoding.ASCII.GetBytes(
+            "2DA V2.0\r\n\r\n   Label ImpactScript\r\n0  a zh_grap_pin\r\n1  b zh_grap_drag\r\n2  c zh_grap_auto\r\n"));
+        f.World.Resources.AddFirst(source);
+        var holder = f.Spawn("holder", 10, 10, Hostile);
+        var held = f.Spawn("held", 11, 10, Commoner, pc: true);
+        var grapple = f.World.System<GrappleSystem>();
+        Assert.False(grapple.Choose(held, 0, held.Location));                           // not grappling
+        holder.Locals.Ints[GrappleSystem.PrcLocal] = held.Locals.Ints[GrappleSystem.PrcLocal] = 1;
+        holder.Locals.Objects[GrappleSystem.PrcTargetLocal] = held.Id;
+        Assert.True(grapple.Choose(held, 0, held.Location));
+        Assert.Equal(holder.Id, held.Locals.Objects[GrappleSystem.HeldPinLocal]);
+        Assert.True(grapple.Choose(held, 1, held.Location));                            // refused: nothing changes
+        Assert.False(held.Locals.Locations.ContainsKey(GrappleSystem.DragToLocal));
+        Assert.True(held.Locals.Objects.ContainsKey(GrappleSystem.HeldPinLocal));
+        Assert.True(grapple.Choose(held, 2, held.Location));
+        Assert.False(held.Locals.Objects.ContainsKey(GrappleSystem.HeldPinLocal));
+        f.World.Module.Locals.Ints[SkillSystem.ClassicRulesVariable] = 1;
+        Assert.False(grapple.Choose(held, 0, held.Location));
+        Assert.False(held.Locals.Objects.ContainsKey(GrappleSystem.HeldPinLocal));
+    }
+
+    [DataFact]
+    public void ADisarmedCharactersWeaponFallsAtOnceUnderEitherRules()
+    {
+        var f = FlatArea();
+        var pc = f.Spawn("pc", 10, 10, Commoner, pc: true);
+        var grapple = f.World.System<GrappleSystem>();
+        foreach (int classic in new[] { 0, 1 })
+        {
+            f.World.Module.Locals.Ints[SkillSystem.ClassicRulesVariable] = classic;
+            var sword = new Item { BaseItem = 1, StackSize = 1, ResRef = "t", Tag = "t", Droppable = true };
+            f.World.Register(sword); pc.Equipment[EquipSlot.RightHand] = sword; sword.Possessor = pc.Id;
+            pc.Locals.Objects[GrappleSystem.DisarmLocal] = sword.Id;
+            grapple.Step(1f);
+            Assert.False(pc.Locals.Objects.ContainsKey(GrappleSystem.DisarmLocal));
+            Assert.Null(pc.Equipment.GetValueOrDefault(EquipSlot.RightHand));
+            Assert.Same(pc.Area, sword.Area);                                           // on the ground
+        }
+    }
+
+    [DataFact]
     public void ANetSlowsAndHampersUntilItsWearerGetsOutAndRootsUnderClassicRules()
     {
         var f = FlatArea();
@@ -397,6 +443,42 @@ public class SkillTests
         var after = action.Step(f.World, caster, 2f);
         Assert.Equal(casts, after != ActionStatus.Failed);
         Assert.False(cc.Memorized[1][0].Ready);          // a failed check loses the spell
+    }
+
+    [DataFact]
+    public void ASprintLetsOneChargeCoverTenTimesTheSpeedOnceAnHour()                        // 接口 343
+    {
+        var f = FlatArea();
+        f.World.Module.Locals.Ints[SkillSystem.ClassicRulesVariable] = 0;
+        var cat = f.Spawn("cat", 2, 5, Hostile);
+        var target = f.Spawn("target", 36, 5, Commoner);                                       // 34 m: past twice a 30 ft speed, within ten times
+        var combat = f.World.System<OpenWinter.Game.Combat.CombatSystem>();
+        string far = "Your target is too far away to charge.";
+        Assert.Equal(far, combat.ChargeHindrance(cat, target));
+        cat.Locals.Ints[OpenWinter.Game.Combat.CombatSystem.SprintLocal] = 10;
+        Assert.NotEqual(far, combat.ChargeHindrance(cat, target));
+        combat.BeginCharge(cat, target);                                                       // spends it
+        Assert.True(cat.Locals.Ints.ContainsKey(OpenWinter.Game.Combat.CombatSystem.SprintAtLocal));
+        Assert.Equal(10f, OpenWinter.Game.Rules.CreatureRules.MovementRateFactor(f.World, cat), 1);                          // the run-up itself goes ten times as fast
+        Assert.Equal(far, combat.ChargeHindrance(cat, target));
+        cat.Locals.Ints[OpenWinter.Game.Combat.CombatSystem.SprintAtLocal] -= 3600;            // an hour later
+        Assert.NotEqual(far, combat.ChargeHindrance(cat, target));
+        f.World.Module.Locals.Ints[SkillSystem.ClassicRulesVariable] = 1;                      // classic rules: no Sprint
+        cat.Locals.Ints.Remove(OpenWinter.Game.Combat.CombatSystem.SprintAtLocal);
+        Assert.Equal(far, combat.ChargeHindrance(cat, target));
+    }
+
+    [DataFact]
+    public void ACreaturesOwnRunFeatAndEnduranceCountForRunning()                            // 接口 344
+    {
+        var f = FlatArea();
+        var bear = f.Spawn("bear", 5, 5, Hostile);
+        int run = ForkFeatGifts.Run(f.World, bear), check = ForkFeatGifts.RunCheck(f.World, bear);
+        bear.Locals.Ints[ForkFeatGifts.RunFeatLocal] = 1;
+        bear.Locals.Ints[ForkFeatGifts.RunCheckLocal] = 4;
+        Assert.Equal(run + 1, ForkFeatGifts.Run(f.World, bear));
+        Assert.Equal(check + 4, ForkFeatGifts.RunCheck(f.World, bear));
+        Assert.False(ForkRun.LosesDex(f.World, bear));
     }
 
     [DataFact]
@@ -502,6 +584,46 @@ public class SkillTests
         Assert.Equal(1, effects.RemoveWhere(player, e => e.SpellId == 18072));
         swimming.Round(player, 1, 1);                                    // still under: the count starts at one
         Assert.Equal(1, ints[CreatureRules.LocalBreath]);
+    }
+
+    /// <summary>Breathing water from an item (DMG ch. 7): a row of fork_waterbreath.2da with an Item, in the slot it names, carried when Pack is 1, and not once switched off.</summary>
+    [DataFact]
+    public void AnItemOfTheWaterBreathTableLetsTheWearerBreatheWaterAndNeedNoAirIfItSaysSo()
+    {
+        var f = PoolArea();
+        var player = f.Spawn("diver", 5, 5, Commoner, pc: true);
+        var w = f.World;
+        var table = new MemorySource("fork_waterbreath");
+        table.Set(ResKey.Of("fork_waterbreath", ResType.TwoDA), System.Text.Encoding.ASCII.GetBytes(
+            "2DA V2.0\r\n\r\n   Spell Item Slot Pack Air\r\n0  **** helm_deep 0 0 0\r\n1  **** necklace_adapt **** 0 1\r\n2  **** pearl **** 1 0\r\n"));
+        w.Resources.AddFirst(table); w.Resources.ClearCaches();
+        Item Make(string tag) { var i = new Item { Tag = tag, ResRef = tag }; w.Register(i); return i; }
+
+        Assert.False(CreatureRules.BreathesWater(w, player));
+        var helm = Make("helm_deep");
+        player.Equipment[EquipSlot.Neck] = helm;                                          // the wrong slot: the helm goes on the head (slot 0)
+        Assert.False(CreatureRules.BreathesWater(w, player));
+        player.Equipment.Remove(EquipSlot.Neck);
+        player.Equipment[EquipSlot.Head] = helm;
+        Assert.True(CreatureRules.BreathesWater(w, player));
+        Assert.True(CreatureRules.NeedsBreath(w, player));                                // water only: it still breathes air
+        helm.Locals.Ints["OW_WB_OFF"] = 1;                                                // the command word switched it off
+        Assert.False(CreatureRules.BreathesWater(w, player));
+
+        var pearl = Make("PEARL");
+        player.Inventory.Add(pearl);                                                      // Pack 1: carrying it is enough, whatever the case of the tag
+        Assert.True(CreatureRules.BreathesWater(w, player));
+        player.Inventory.Remove(pearl);
+        Assert.False(CreatureRules.BreathesWater(w, player));
+        var necklace = Make("necklace_adapt");
+        player.Inventory.Add(necklace);                                                   // a necklace in the pack does nothing
+        Assert.False(CreatureRules.BreathesWater(w, player));
+        player.Inventory.Remove(necklace);
+        player.Equipment[EquipSlot.Neck] = necklace;
+        Assert.True(CreatureRules.BreathesWater(w, player));
+        Assert.False(CreatureRules.NeedsBreath(w, player));                               // Air 1: no air needed, in a vacuum too
+        player.Equipment.Remove(EquipSlot.Neck);
+        Assert.True(CreatureRules.NeedsBreath(w, player));
     }
 
     [Theory]
@@ -1489,12 +1611,275 @@ public class SkillTests
         var rogue = f.Spawn("rogue", 10, 10);
         rogue.Classes.Add(new CreatureClass { Class = SkillIds.ClassRogue, Level = 5 });
         var wand = f.Give(rogue, "nw_it_gem001");
-        wand.Properties.Add(new ItemProperty { Type = SkillIds.IpUseLimitationClass, SubType = 10 }); // wizards only
+        wand.Properties.Add(new ItemProperty { Type = SkillIds.IpUseLimitationClass, SubType = 10, DurationType = 2 }); // wizards only
         int need = f.Skills.UseMagicDeviceRequirement(wand, SkillSystem.Emulation.Class);
         Assert.True(need > 0);
         Assert.False(f.Skills.CanUseItem(rogue, wand, out _));
+        bool ShownMet() => System.Text.Json.JsonSerializer.SerializeToElement(f.World.Inventory.ItemInfo(wand, rogue))
+            .GetProperty("requirements").EnumerateArray().All(r => r.GetProperty("met").GetBoolean());
+        wand.Identified = true;
+        Assert.False(ShownMet());
         rogue.Skills[SkillIds.UseMagicDevice] = need;
         Assert.True(f.Skills.CanUseItem(rogue, wand, out int required));
         Assert.Equal(need, required);
+        Assert.True(ShownMet());                                    // the icon isn't red when UMD gets past it
+    }
+
+    [DataFact]
+    public void AMagicalTrapIsForRoguesOrAVariantThatLetsOthersOnTheTabletopOnly()
+    {
+        var f = FlatArea();
+        // traps.2da with the fork's optional ForkMagic column: the first trap is magical.
+        var old = f.World.Resources.TwoDA("traps");
+        var text = new System.Text.StringBuilder("2DA V2.0\n\n   " + string.Join(" ", old.Columns) + " ForkMagic\n");
+        for (int r = 0; r < old.RowCount; r++)
+            text.Append(r).Append("  ").Append(string.Join(" ", old.Columns.Select(c => old.Get(r, c).Length == 0 ? "****" : old.Get(r, c)))).Append(r == 0 ? " 1" : " ****").Append("\n");
+        var source = new MemorySource("magic traps");
+        source.Set(ResKey.Of("traps", ResType.TwoDA), System.Text.Encoding.UTF8.GetBytes(text.ToString()));
+        f.World.Resources.AddFirst(source);
+        f.World.Resources.ClearCaches();
+        var skills = f.World.System<SkillSystem>();
+        Creature Disarmer(string tag, int cls)
+        {
+            var c = f.Spawn(tag, 23, 20, pc: true);
+            c.Classes.Add(new CreatureClass { Class = cls, Level = 5 });
+            c.Skills[SkillIds.DisableTrap] = 40;
+            return c;
+        }
+        GameObject Trap() => TrapSystem.CreateAt(f.World, 0, new Location(f.Area.Id, new Vector3(20, 20, 0), 0), 2f, "MAGIC_TRAP", 1, "", "")!;
+        var fighter = Disarmer("fighter", 4);
+        var rogue = Disarmer("rogue", SkillIds.ClassRogue);
+        Assert.False(skills.DisableTrap(fighter, Trap(), 0));                            // a magical trap: not for a fighter
+        Assert.True(skills.DisableTrap(rogue, Trap(), 0));
+        Assert.True(skills.DisableTrap(fighter, Trap(), SkillIds.SubSkillFlagTrap));     // flagging is open to all
+        f.World.Module.Locals.Ints[SkillSystem.ClassicRulesVariable] = 1;
+        Assert.True(skills.DisableTrap(fighter, Trap(), 0));                             // the classic rules: nothing changes
+    }
+
+    [DataFact]
+    public void ATrapBreakerSmashesAFoundTrapWithAMeleeAttackAndSetsItOffOnAMiss()
+    {
+        var f = FlatArea();
+        var combat = f.World.System<OpenWinter.Game.Combat.CombatSystem>();
+        var barbarian = f.Spawn("barb", 20, 20, pc: true);
+        barbarian.Position = new Vector3(20.5f, 20, 0);
+        GameObject Trap(int dc)
+        {
+            var t = TrapSystem.CreateAt(f.World, 0, new Location(f.Area.Id, new Vector3(20, 20, 0), 0), 2f, "BREAK_TRAP", 1, "", "")!;
+            ((ITrappable)t).TrapDisarmDCValue = dc;
+            TrapSystem.SetDetected(f.World, t, barbarian, true);
+            return t;
+        }
+        Assert.Equal(OpenWinter.Game.Combat.CombatSystem.BreakNo, combat.BreakTrap(barbarian, Trap(5)));                       // no Trap Breaker
+        barbarian.Locals.Ints[OpenWinter.Game.Progression.ForkVariantEffects.TrapBreakLocal] = 1;
+        combat.Dice = new OpenWinter.Game.Combat.ScriptedDice(1, 20);
+        var easy = Trap(30);
+        Assert.Equal(OpenWinter.Game.Combat.CombatSystem.BreakDisarmed, combat.BreakTrap(barbarian, easy));                    // a natural 20 beats any DC
+        f.World.Step(0.1f);                                                                                                  // a trigger trap goes a moment later
+        Assert.False(((ITrappable)easy).IsTrapped);
+        OpenWinter.Game.Combat.TurnEconomy.NewRound(barbarian);
+        combat.Dice = new OpenWinter.Game.Combat.ScriptedDice(1, 1);
+        var hard = Trap(5);
+        Assert.Equal(OpenWinter.Game.Combat.CombatSystem.BreakMissed, combat.BreakTrap(barbarian, hard));                      // a roll of 1 loses
+        f.World.Module.Locals.Ints[SkillSystem.ClassicRulesVariable] = 1;
+        Assert.Equal(OpenWinter.Game.Combat.CombatSystem.BreakClassic, combat.BreakTrap(barbarian, Trap(5)));
+    }
+
+    [DataFact]
+    public void ATrapWithAnAttackBonusRollsToHitAndATrapSenseHolderIsHarderToHitAndAMissLeavesTheScriptUnrun()
+    {
+        var f = FlatArea();
+        var victim = f.Spawn("victim", 20.5f, 20, pc: true);
+        GameObject Trap(int bonus)
+        {
+            var t = TrapSystem.CreateAt(f.World, 0, new Location(f.Area.Id, new Vector3(20, 20, 0), 0), 2f, "ATK_TRAP", 1, "", "")!;
+            if (bonus > -100) t.Locals.Ints[TrapSystem.AttackLocal] = bonus;
+            return t;
+        }
+        int ac = CreatureRules.ArmorClass(f.World, victim, null).Total;
+        void Die(int n) => OpenWinter.Game.Rules.ForkConditions.D20 = () => n;
+        try
+        {
+            Die(10);
+            Assert.Equal(TrapSystem.AttackNone, TrapSystem.Attack(f.World, Trap(-1000), victim));            // no bonus given: no attack roll, as before
+            Assert.Equal(TrapSystem.AttackHit, TrapSystem.Attack(f.World, Trap(ac - 10), victim));             // 10 + bonus = its armour class: hits
+            Assert.Equal(TrapSystem.AttackMissed, TrapSystem.Attack(f.World, Trap(ac - 11), victim));
+            Die(20); Assert.Equal(TrapSystem.AttackHit, TrapSystem.Attack(f.World, Trap(-50), victim));          // a natural 20 hits whatever
+            Die(1); Assert.Equal(TrapSystem.AttackMissed, TrapSystem.Attack(f.World, Trap(50), victim));        // and a 1 misses
+            var miss = Trap(ac - 11);
+            Die(10);
+            TrapSystem.Fire(f.World, miss, victim);
+            Assert.Equal(0, miss.Locals.Ints[TrapSystem.AttackResultLocal]);
+            // A barbarian of level 6 has trap sense +2, which counts on its armour class against the trap's attack as well.
+            victim.Classes.Add(new CreatureClass { Class = NwRules.ClassBarbarian, Level = 6 });
+            int guarded = CreatureRules.ArmorClass(f.World, victim, null).Total + TrapSystem.AttackArmour(f.World, victim);
+            Assert.Equal(ac + 2, guarded);
+            Assert.Equal(TrapSystem.AttackMissed, TrapSystem.Attack(f.World, Trap(ac - 10), victim));
+            f.World.Module.Locals.Ints[SkillSystem.ClassicRulesVariable] = 1;
+            Assert.Equal(TrapSystem.AttackNone, TrapSystem.Attack(f.World, Trap(50), victim));               // the classic rules: none
+        }
+        finally { OpenWinter.Game.Rules.ForkConditions.D20 = null; }
+    }
+
+    [DataFact]
+    public void ALockedDoorGivesWayToAStrengthCheckAndAContainerOnlyUnlocks()
+    {
+        var f = FlatArea();
+        var combat = f.World.System<OpenWinter.Game.Combat.CombatSystem>();
+        var pc = f.Spawn("strong", 20, 20, pc: true);
+        var door = new Door { Tag = "locked_door", Locked = true, Hardness = 5, HitPoints = 10, CurrentHitPoints = 10 };
+        f.World.AddToArea(door, f.Area, new Vector3(21, 20, 0), 0);
+        var chest = new Placeable { Tag = "locked_chest", Locked = true, Hardness = 5, HitPoints = 10, CurrentHitPoints = 10 };
+        f.World.AddToArea(chest, f.Area, new Vector3(20, 21, 0), 0);
+        Assert.Equal(16, OpenWinter.Game.Combat.CombatSystem.BreakDc(door));
+        door.Hardness = 8;
+        Assert.Equal(28, OpenWinter.Game.Combat.CombatSystem.BreakDc(door));
+        door.Locals.Ints[OpenWinter.Game.Combat.CombatSystem.BreakDcLocal] = 21;
+        Assert.Equal(21, OpenWinter.Game.Combat.CombatSystem.BreakDc(door));
+        try
+        {
+            OpenWinter.Game.Rules.ForkConditions.D20 = () => 1;                                               // a natural 1 holds
+            OpenWinter.Game.Combat.TurnEconomy.NewRound(pc);
+            Assert.Equal(OpenWinter.Game.Combat.CombatSystem.ForceHeld, combat.ForceOpen(pc, door));
+            Assert.True(door.Locked);
+            OpenWinter.Game.Rules.ForkConditions.D20 = () => 20;
+            OpenWinter.Game.Combat.TurnEconomy.NewRound(pc);
+            Assert.Equal(OpenWinter.Game.Combat.CombatSystem.ForceOpened, combat.ForceOpen(pc, door));
+            Assert.False(door.Locked);
+            Assert.True(door.Broken);
+            OpenWinter.Game.Combat.TurnEconomy.NewRound(pc);
+            Assert.Equal(OpenWinter.Game.Combat.CombatSystem.ForceCannot, combat.ForceOpen(pc, door));       // already broken
+            Assert.Equal(OpenWinter.Game.Combat.CombatSystem.ForceOpened, combat.ForceOpen(pc, chest));
+            Assert.False(chest.Locked);
+            Assert.False(chest.IsDestroyed);
+            chest.Locked = true;
+            OpenWinter.Game.Combat.TurnEconomy.NewRound(pc);
+            f.World.Module.Locals.Ints[SkillSystem.ClassicRulesVariable] = 1;
+            Assert.Equal(OpenWinter.Game.Combat.CombatSystem.ForceClassic, combat.ForceOpen(pc, chest));
+        }
+        finally { OpenWinter.Game.Rules.ForkConditions.D20 = null; }
+    }
+
+    [DataFact]
+    public void ControlWaterFloodsAndDrainsThePoolAndPutsItBack()
+    {
+        var f = PoolArea();
+        var area = f.Area;
+        var onLand = f.Spawn("land", 2, 5, Commoner, pc: true);
+        var inPool = f.Spawn("pool", 5, 5, Commoner, pc: true);
+        Assert.False(CreatureRules.IsSwimming(f.World, onLand));
+        Assert.True(CreatureRules.IsSwimming(f.World, inPool));
+        int version = area.Walkmesh.Version;
+
+        // Raise it ten feet over the whole pool area: the land goes under.
+        int up = ForkWater.Add(f.World, area, new Vector2(-1, -1), new Vector2(11, 11), 10f);
+        Assert.True(up > 0);
+        Assert.True(area.Walkmesh.Version > version);
+        Assert.True(CreatureRules.IsSwimming(f.World, onLand));
+        Assert.Equal(10f, ForkWater.Level(area, 2, 5));
+        Assert.Equal(0f, ForkWater.Level(area, 20, 5));
+        Assert.Contains(f.Output.Notes, n => n.Kind == ForkWater.Notice);
+        // A placeable's footprint taken away keeps the flood, and the revert still finds the authored ground.
+        area.Walkmesh.Add(new(1, 1, 0), new(2, 1, 0), new(2, 2, 0), 4, true, 77);
+        Assert.True(area.Walkmesh.RemoveOwner(77));
+        Assert.True(CreatureRules.IsSwimming(f.World, onLand));
+        Assert.Equal(1, ForkWater.Remove(f.World, area, up));
+        Assert.False(CreatureRules.IsSwimming(f.World, onLand));
+        Assert.True(CreatureRules.IsSwimming(f.World, inPool));
+        Assert.False(area.Locals.Strings.ContainsKey(ForkWater.PatchLocal));
+        Assert.Equal(0, ForkWater.Remove(f.World, area, 0));
+
+        // Lower the pool five feet (ten deep: still deep) and then three more (two left: a puddle).
+        int five = ForkWater.Add(f.World, area, new Vector2(4, 0), new Vector2(6, 10), -5f);
+        Assert.True(CreatureRules.IsSwimming(f.World, inPool));
+        int eight = ForkWater.Add(f.World, area, new Vector2(4, 0), new Vector2(6, 10), -3f);
+        Assert.False(CreatureRules.IsSwimming(f.World, inPool));
+        Assert.Equal(-8f, ForkWater.Level(area, 5, 5));
+        Assert.Equal(1, ForkWater.Remove(f.World, area, eight));
+        Assert.True(CreatureRules.IsSwimming(f.World, inPool));
+        Assert.Equal(1, ForkWater.Remove(f.World, area, five));
+
+        // How deep this water is can be said by the area; a shallow pool dries at once.
+        area.Locals.Floats[ForkWater.DepthLocal] = 5f;
+        ForkWater.Add(f.World, area, new Vector2(4, 0), new Vector2(6, 10), -1f);
+        Assert.False(CreatureRules.IsSwimming(f.World, inPool));
+        Assert.Equal(1, ForkWater.Remove(f.World, area, 0));
+        Assert.True(CreatureRules.IsSwimming(f.World, inPool));
+
+        // A circle, nothing laid for nothing, and classic rules.
+        Assert.Equal(0, ForkWater.Add(f.World, area, new Vector2(2, 5), 0f, 10f));
+        Assert.Equal(0, ForkWater.Add(f.World, area, new Vector2(2, 5), 3f, 0f));
+        Assert.True(ForkWater.Add(f.World, area, new Vector2(2, 5), 3f, 10f) > 0);
+        Assert.True(CreatureRules.IsSwimming(f.World, onLand));
+        ForkWater.Remove(f.World, area, 0);
+        f.World.Module.Locals.Ints[SkillSystem.ClassicRulesVariable] = 1;
+        Assert.Equal(0, ForkWater.Add(f.World, area, new Vector2(2, 5), 3f, 10f));
+    }
+
+    [DataFact]
+    public void ATerrainIllusionIsDrawnOnlyForThoseWhoHaveNotSeenThroughIt()
+    {
+        var rm = new ResMan(TestData.Paths);
+        rm.AddBaseGame(includeUserOverride: false);
+        var w = new World(rm);
+        w.Register(w.Module);
+        var output = new RecordingOutput();
+        w.Output = output;
+        var area = AreaInstancing.CreateTerrain(w, "ttr01", 8, 8, "circle=4,4,2,water", "illusion", "Illusion")!;
+        Creature Pc(string tag)
+        {
+            var c = new Creature { Tag = tag, Race = 6, CurrentHitPoints = 20, MaxHitPoints = 20, Name = new LocString(tag) };
+            c.Player = new PlayerSession { Connection = LoopbackConnection.CreatePair().Server, PlayerName = tag, Creature = c };
+            w.AddToArea(c, area, new Vector3(4, 4, 0), 0);
+            return c;
+        }
+        var believer = Pc("believer"); var doubter = Pc("doubter");
+        var real = (TileInfo[])area.Tiles.Clone();
+        int version = area.Walkmesh.Version;
+        int Tiles(Creature to, int from) => output.Notes.Skip(from).Where(n => n.Kind == "area-tiles" && n.Player == to)
+            .Sum(n => System.Text.Json.JsonSerializer.SerializeToElement(n.Data).GetProperty("tiles").GetArrayLength());
+
+        Assert.Equal(-2, ForkTerrainIllusion.Create(w, area, "nonsense"));
+        Assert.Equal(-1, ForkTerrainIllusion.Disbelieve(w, area, 99, doubter));
+        int id = ForkTerrainIllusion.Create(w, area, "rect=0,0,2,2,hill");
+        Assert.True(id > 0);
+        // Both are drawn the false ground; the real tiles and the walkmesh are not touched.
+        Assert.True(Tiles(believer, 0) > 0);
+        Assert.Equal(Tiles(believer, 0), Tiles(doubter, 0));
+        Assert.Equal(real, area.Tiles);
+        Assert.Equal(version, area.Walkmesh.Version);
+        Assert.NotEqual(real[0], ForkTerrainIllusion.TilesFor(area, believer)[0]);
+        Assert.Same(area.Tiles, ForkTerrainIllusion.TilesFor(area, null));
+        Assert.Equal(1, ForkTerrainIllusion.Sees(area, id, doubter));
+
+        // The doubter's Will save: he is sent the real tiles, the other keeps the illusion.
+        int mark = output.Notes.Count;
+        Assert.Equal(1, ForkTerrainIllusion.Disbelieve(w, area, id, doubter));
+        Assert.Equal(2, ForkTerrainIllusion.Disbelieve(w, area, id, doubter));
+        Assert.Equal(Tiles(doubter, 0) / 2, Tiles(doubter, mark));
+        Assert.Equal(0, Tiles(believer, mark));
+        Assert.Equal(2, ForkTerrainIllusion.Sees(area, id, doubter));
+        Assert.Equal(1, ForkTerrainIllusion.Sees(area, id, believer));
+        Assert.Equal(real, ForkTerrainIllusion.TilesFor(area, doubter));
+        Assert.NotEqual(real, ForkTerrainIllusion.TilesFor(area, believer));
+
+        // Ending it sends only those who still saw it the real ground again.
+        mark = output.Notes.Count;
+        Assert.Equal(1, ForkTerrainIllusion.End(w, area, id));
+        Assert.True(Tiles(believer, mark) > 0);
+        Assert.Equal(0, Tiles(doubter, mark));
+        Assert.Equal(-1, ForkTerrainIllusion.Sees(area, id, believer));
+        Assert.Same(area.Tiles, ForkTerrainIllusion.TilesFor(area, believer));
+        Assert.Equal(0, ForkTerrainIllusion.End(w, area, 0));
+
+        // The real ground can still be painted for everyone under a standing illusion, which is then drawn again over it.
+        int again = ForkTerrainIllusion.Create(w, area, "rect=0,0,2,2,hill");
+        mark = output.Notes.Count;
+        Assert.Equal(1, AreaInstancing.PaintTerrain(w, area, "rect=0,0,1,1,water"));
+        Assert.True(Tiles(believer, mark) > 0);
+        Assert.Equal(1, ForkTerrainIllusion.End(w, area, again));
+
+        w.Module.Locals.Ints[SkillSystem.ClassicRulesVariable] = 1;
+        Assert.Equal(-4, ForkTerrainIllusion.Create(w, area, "rect=0,0,2,2,hill"));
     }
 }

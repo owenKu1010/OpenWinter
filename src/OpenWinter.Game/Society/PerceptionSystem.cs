@@ -106,6 +106,17 @@ public sealed class PerceptionSystem : IWorldSystem
         }
     }
 
+    /// <summary>The creature drops another from its perception at once, with "inaudible" and "vanished" for what it had (接口 287).</summary>
+    public void Forget(Creature c, uint target)
+    {
+        var s = c.Society;
+        bool heard = s.Heard.Remove(target), seen = s.Seen.Remove(target);
+        s.Listed.Remove(target);
+        if (c.IsDestroyed) return;
+        if (heard) Notice(c, target, "PerceptionInaudible");
+        if (seen && !c.IsDestroyed) Notice(c, target, "PerceptionVanished");
+    }
+
     void Notice(Creature c, uint target, string key)
     {
         var ctx = new EventContext()
@@ -270,12 +281,14 @@ public sealed class PerceptionSystem : IWorldSystem
         var seen = new HashSet<uint>();
         var heard = new HashSet<uint>();
         Ranges(c, out float sight, out float hearing);
-        hearing = MathF.Max(hearing, Math.Max(Rules.ForkSenses.PinpointFeet(_world, c), Combat.ForkRogueClassRules.Blindsense(c)) * Rules.CreatureRules.FeetToMeters);
+        hearing = MathF.Max(hearing, Math.Max(Rules.ForkSenses.PinpointFeet(_world, c), Combat.ForkRogueClassRules.Blindsense(_world, c)) * Rules.CreatureRules.FeetToMeters);
         float dimSight = Rules.ForkDimSight.ObserverRange(_world, c, sight);
+        float tremor = Rules.ForkBurrow.TremorMetres(_world, c);   // request 469: feels what stands on the ground nearby
         bool trueSeeing = Has(c, EffectTrueSeeing);
-        bool blind = Blind(c, trueSeeing);
+        bool blind = Blind(c, trueSeeing) || Combat.ForkEncase.Has(c, Combat.ForkEncase.Opaque);   // 接口 307
         bool canHear = !Has(c, EffectDeaf) && !Has(c, EffectSilence);
         bool refreshed = false;
+        bool brightened = Rules.ForkAreaLight.Any(_world, area);   // 接口 262: a brighter zone is seen from farther
         var rooms = RoomVisibility.For(_world, area);
         var soundRooms = RoomVisibility.ForSound(_world, area);
         IEnumerable<GameObject> candidates = _areaCreatures is { } list && list.Count > 0 && list[0].Area == area ? list : area.Objects;
@@ -283,13 +296,20 @@ public sealed class PerceptionSystem : IWorldSystem
         {
             if (o is not Creature t || t == c || t.IsDestroyed) continue;
             if (t.IsDMUndetectable) continue; // hidden DM avatars are never perceived
+            if (t.SentAway) continue;         // sent away for a while (ForkSendAway)
+            if (Rules.ForkUnaware.Of(c, t)) continue;   // 接口 287: no sense of this observer reaches it
+            if (!Rules.ForkPlaneLayer.Sees(_world, c, t)) continue;   // 接口 330: another layer of the plane
             // Ethereal creatures are hidden from foes only: the original's player sees an ethereal merchant
             // (parity/visual scene conditions, row f).
-            if (Has(t, EffectEthereal) && _world.Factions.ReputationOf(c, t) <= FactionTable.HostileTo && !Rules.CreatureRules.SeesEthereal(_world, c)) continue;
+            bool sensor = Rules.ForkRemoteView.IsSensor(t);   // 接口 314: seen only by those who see the invisible, never heard
+            if (sensor && !trueSeeing && !Has(c, EffectSeeInvisible) && !Rules.ForkRemoteView.Noticed(c, t)) continue;   // 接口 328: or noticed it
+            // One left behind by a view that is over (kept a while for what it still has to do) is nobody's to find.
+            if (sensor && Rules.ForkRemoteView.BodyOf(t) is { } owner && Rules.ForkRemoteView.Of(_world).SensorOf(owner) != t) continue;
+            if (!sensor && Has(t, EffectEthereal) && _world.Factions.ReputationOf(c, t) <= FactionTable.HostileTo && !Rules.CreatureRules.SeesEthereal(_world, c)) continue;
             // under the ground: a foe has no way to notice it (friends still know where it is)
             if (Rules.CreatureRules.IsBurrowing(t) && _world.Factions.ReputationOf(c, t) <= FactionTable.HostileTo) continue;
             float dist = Vector3.Distance(c.Position, t.Position);
-            if (dist > sight && dist > hearing) continue;
+            if (dist > (brightened ? sight * 2 : sight) && dist > hearing && dist > tremor) continue;
             // In an interior area a creature in a room sealed off from the observer's is neither seen nor heard;
             // sound still carries to the neighbouring tiles (SoundCarries).
             bool roomsAllow = rooms == null || rooms.AllowsPerception(area, c.Position, t.Position);
@@ -301,15 +321,18 @@ public sealed class PerceptionSystem : IWorldSystem
             if (!refreshed) { skills.RefreshDice(c); refreshed = true; }
             bool recheck = s.MustRecheck.Remove(t.Id);
             bool wasSeen = !recheck && s.Seen.Contains(t.Id), wasHeard = !recheck && s.Heard.Contains(t.Id);
-            // nondetection: this observer's True Seeing or See Invisibility may not reach this creature
-            bool truly = trueSeeing && Rules.ForkNondetection.Sees(_world, c, t, EffectTrueSeeing);
-            bool invisible = InvisibleTo(c, t, truly, truly || Rules.ForkNondetection.Sees(_world, c, t, EffectSeeInvisible));
+            // nondetection: this observer's True Seeing or See Invisibility may not reach this creature;
+            // 接口 156: true seeing within a range (clear sight) for those it reaches.
+            bool truly = trueSeeing && Rules.ForkNondetection.Sees(_world, c, t, EffectTrueSeeing) || Rules.ForkAuras.TrueSightReaches(c, dist);
+            bool invisible = InvisibleTo(c, t, truly, truly || Rules.ForkNondetection.Sees(_world, c, t, EffectSeeInvisible)
+                || Rules.ForkPsiSenses.SteadfastSight(c));   // 接口 175
             // creaturevisrange: an unobstructed PC target at exactly row12's 35m is unseen.
             // Keep the separately measured NPC comparison unchanged.
             float see = Rules.ForkDimSight.Range(_world, c, t, dimSight, sight);   // poor light (tabletop rules)
+            if (brightened) see = Rules.ForkAreaLight.Sight(_world, c, t, see);    // 接口 262: the light where it stands
             bool inSight = c.HasPlayer ? dist < see : dist <= see;
             bool lookable = !blind && !invisible && ward == SanctuaryNone && inSight && roomsAllow;
-            bool los = (lookable || wasSeen || wasHeard) && (c.HasPlayer ? PlayerSees(c, t) : NpcSees(c, t));
+            bool los = (lookable || wasSeen || wasHeard || sensor) && (c.HasPlayer ? PlayerSees(c, t) : NpcSees(c, t));
             // Interior and underground areas: behind an obstruction it is heard only along a sound path.
             bool audible = soundAllowed || los;
             bool silenced = Has(t, EffectSilence);
@@ -324,8 +347,10 @@ public sealed class PerceptionSystem : IWorldSystem
             }
             else
             {
-                sees = lookable && los && (wasSeen || !t.StealthMode || truly || skills.AlwaysPerceives(c, t)
-                    || skills.Rank(t, Skills.SkillIds.Hide) == 0 || skills.RevealedSeen(c, t) || Detection(skills, c, t, invisible, spot: true, dist));
+                // A creature that holds still as something it is not (OW_MOTIONLESS_DC) is found only by a Spot check against that DC.
+                bool motionless = skills.MotionlessDC(t) > 0;
+                sees = lookable && los && (wasSeen || !motionless && (!t.StealthMode || truly || skills.Rank(t, Skills.SkillIds.Hide) == 0)
+                    || skills.AlwaysPerceives(c, t) || skills.RevealedSeen(c, t) || Detection(skills, c, t, invisible, spot: true, dist));
                 // An invisible creature, or anything near a blind observer, is heard only at close range.
                 bool closeOnly = blind || invisible;
                 hears = canHear && !silenced && audible && dist <= hearing && (!closeOnly || dist <= CloseRange(c, t))
@@ -335,15 +360,20 @@ public sealed class PerceptionSystem : IWorldSystem
             // A player's character doesn't hear an invisible creature, whatever its Move Silently (visual scenes
             // stealthview and stealthself).
             if (hears && c.HasPlayer && invisible && (Has(t, EffectInvisibility) || Has(t, EffectImprovedInvisibility))) hears = false;
+            // A creature holding still as something else (OW_MOTIONLESS_DC) makes no sound either, until it is found.
+            if (hears && !sees && skills.MotionlessDC(t) > 0 && !skills.AlwaysPerceives(c, t)) hears = false;
             // Blindsense (a fork addition, the creature local OW_BLINDSENSE in feet): it pinpoints a creature this close
             // by other senses. It doesn't see it, so concealment still applies.
-            if (!hears && roomsAllow && Math.Max(Rules.ForkSenses.PinpointFeet(_world, c), Combat.ForkRogueClassRules.Blindsense(c)) is > 0 and var sense
+            if (!hears && roomsAllow && Math.Max(Rules.ForkSenses.PinpointFeet(_world, c), Combat.ForkRogueClassRules.Blindsense(_world, c)) is > 0 and var sense
                 && dist <= sense * Rules.CreatureRules.FeetToMeters) hears = true;
+            // Tremorsense (OW_TREMOR in feet, tabletop rules): the same, for what stands on the ground; it does not see it either.
+            if (!hears && roomsAllow && Rules.ForkBurrow.Tremors(c, t, tremor)) hears = true;
+            if (sensor) (sees, hears) = (!blind && los && inSight && roomsAllow, false);
             if (sees) seen.Add(t.Id);
             if (hears) heard.Add(t.Id);
         }
         s.PerceptionArea = area.Id;
-        Apply(c, seen, heard, MathF.Max(sight, hearing));
+        Apply(c, seen, heard, MathF.Max(MathF.Max(sight, hearing), tremor));
     }
 
     /// <summary>
@@ -444,6 +474,8 @@ public sealed class PerceptionSystem : IWorldSystem
             if (seen.Contains(id)) events.Add((id, "PerceptionSeen"));
             listed.Add(id);
         }
+        // 接口 196: a player's character notes the creatures it comes to see (Rules.ForkKnownCreatures).
+        if (c.IsPC) foreach (var (target, key) in events) if (key == "PerceptionSeen" && _world.Get(target) is { } newlySeen) Rules.ForkKnownCreatures.Saw(_world, c, newlySeen);
         s.Seen.Clear(); s.Seen.UnionWith(seen);
         s.Heard.Clear(); s.Heard.UnionWith(heard);
         foreach (var (target, key) in events)

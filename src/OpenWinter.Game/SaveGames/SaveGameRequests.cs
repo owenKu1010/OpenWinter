@@ -134,9 +134,8 @@ public static class SaveGameRequests
         // Script UI belongs to the replaced world: close it on the clients (NUI is not saved, as in NWN).
         var nui = old.System<NuiService>();
         foreach (var s in server.Sessions)
-            if (s.Creature is { } oldPc)
-                foreach (var window in nui.Windows(oldPc).ToList())
-                    old.Output?.Notify("nui-close", oldPc, new { token = window.Token }, oldPc);
+            foreach (var owner in new[] { s.Creature, s.PlayerCreature }.OfType<Creature>().Distinct())   // 接口 315
+                nui.CloseAll(owner);
         var unclaimed = loaded.Restored.Players.ToList();
         server.SwapWorld(loaded.World, session =>
         {
@@ -145,7 +144,7 @@ public static class SaveGameRequests
             if (pick.Creature == null) return null;
             unclaimed.Remove(pick);
             return pick.Creature;
-        });
+        }, own => loaded.Restored.PartyControl.GetValueOrDefault(own));
         old.System<PersistenceSystem>().Dispose();
         // Later saves record the module this game now runs.
         if (loaded.Info.ModulePath.Length > 0 && loaded.World.Resources != old.Resources) server.Options.ModulePath = loaded.Info.ModulePath;

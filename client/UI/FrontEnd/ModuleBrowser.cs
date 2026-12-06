@@ -11,6 +11,10 @@ public partial class ModuleBrowser : VBoxContainer
 {
     public required GamePathsHolder Paths;
     public Action<FrontEndContent.ModuleInfo>? Play;
+    /// <summary>What the button that takes the chosen module says; the module editor's list says Edit.</summary>
+    public string PlayText = "Play";
+    /// <summary>The page header, for a host that lists modules for something other than playing.</summary>
+    public (string Section, string Title, string Caption) Heading = ("New game", "Choose an adventure", "Modules from your modules folder and the official campaign");
 
     readonly List<FrontEndContent.ModuleInfo> _modules = new();
     readonly List<(FrontEndContent.ModuleInfo Module, PanelContainer Card, TextureRect Thumb, Label Name, Label Caption)> _cards = new();
@@ -22,6 +26,18 @@ public partial class ModuleBrowser : VBoxContainer
     HBoxContainer _chips = null!;
     Button _play = null!;
     LineEdit _filter = null!;
+    Button _sortButton = null!;
+    const string SortPath = "user://module-sort.txt";
+    /// <summary>How the local modules are listed: by name or by when they were last updated (newest first). Remembered.</summary>
+    bool _byUpdated = Godot.FileAccess.FileExists(SortPath) && Godot.FileAccess.GetFileAsString(SortPath).Trim() == "updated";
+    bool _sortedAfterRead;
+
+    string SortLabel => _byUpdated ? UiLanguage.T("Sort: updated") : UiLanguage.T("Sort: name");
+
+    /// <summary>The local modules in the chosen order (the folders they sit in stay by name).</summary>
+    IEnumerable<FrontEndContent.ModuleInfo> Ordered(IEnumerable<FrontEndContent.ModuleInfo> list) =>
+        _byUpdated ? list.OrderByDescending(m => m.Modified).ThenBy(m => m.Title, StringComparer.CurrentCultureIgnoreCase)
+                   : list.OrderBy(m => m.Title, StringComparer.CurrentCultureIgnoreCase);
     readonly Dictionary<string, Texture2D?> _art = new(StringComparer.OrdinalIgnoreCase);
     readonly Dictionary<string, Texture2D?> _covers = new(StringComparer.OrdinalIgnoreCase);
     FrontEndContent.CampaignRepo? _repo;
@@ -33,13 +49,23 @@ public partial class ModuleBrowser : VBoxContainer
         AddThemeConstantOverride("separation", Palette.Space4);
         SizeFlagsVertical = SizeFlags.ExpandFill;
         var head = Ui.HBox(Palette.Space4);
-        var title = FrontEndUi.Header("New game", "Choose an adventure", "Modules from your modules folder and the official campaign");
+        var title = FrontEndUi.Header(Heading.Section, Heading.Title, Heading.Caption);
         title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         head.AddChild(title);
         _filter = new LineEdit { PlaceholderText = "Search modules", CustomMinimumSize = new Vector2(240, 36), SizeFlagsVertical = SizeFlags.ShrinkEnd, ClearButtonEnabled = true };
         _filter.RightIcon = Icons.Get("search", 18);
         _filter.TextChanged += _ => Filter();
         head.AddChild(_filter);
+        _sortButton = Ui.Button(SortLabel, () =>
+        {
+            _byUpdated = !_byUpdated;
+            using (var f = Godot.FileAccess.Open(SortPath, Godot.FileAccess.ModeFlags.Write)) f?.StoreString(_byUpdated ? "updated" : "name");
+            _sortButton.Text = SortLabel;
+            Rebuild();
+        });
+        _sortButton.SizeFlagsVertical = SizeFlags.ShrinkEnd;
+        _sortButton.CustomMinimumSize = new Vector2(0, 36);
+        head.AddChild(_sortButton);
         AddChild(head);
 
         var split = Ui.HBox(Palette.Space5);
@@ -100,7 +126,9 @@ public partial class ModuleBrowser : VBoxContainer
         var actions = Ui.HBox(Palette.Space2);
         actions.Alignment = AlignmentMode.End;
         detail.AddChild(actions);
-        _play = Ui.Primary("Play", () => { if (_selected != null) Play?.Invoke(_selected); });
+        AddPackChoice(actions);
+        AddDmChoice(actions);
+        _play = Ui.Primary(PlayText, () => { if (_selected != null) Launch(_selected); });
         _play.CustomMinimumSize = new Vector2(200, 46);
         Styles.NwnButtonFrame(_play, primary: true);
         _play.AddThemeFontSizeOverride("font_size", Palette.FontLarge);
@@ -112,6 +140,7 @@ public partial class ModuleBrowser : VBoxContainer
         BuildCards();
         if (_modules.Count == 0) _description.Text = "No modules found. Put modules (.mod files or module folders) in your Neverwinter Nights modules folder.";
         _ = DescribeAll();
+        NwSyncStart();
     }
 
     /// <summary>Cover art from the official repository (absolute path), cached.</summary>
@@ -135,6 +164,9 @@ public partial class ModuleBrowser : VBoxContainer
 
     string? AssetPath(string rel) =>
         rel.Length == 0 ? null : System.IO.Path.Combine(Paths.Paths.GameRoot, "data", "nwm", rel.Replace('/', System.IO.Path.DirectorySeparatorChar));
+
+    static bool IsTutorial(FrontEndContent.ModuleInfo m) =>
+        m.FileName.Equals("OW_Academy", StringComparison.OrdinalIgnoreCase);
 
     void BuildCards()
     {
@@ -168,14 +200,18 @@ public partial class ModuleBrowser : VBoxContainer
             text.MouseFilter = MouseFilterEnum.Ignore;
             string cardName = m.DisplayTitle ?? (m.Official ? ChapterLabel(m) : m.FileName);
             if (!m.Official && ModuleFavorites.Has(m.Path)) cardName = "★ " + cardName;
-            var name = Ui.Text(cardName, Ui.TextStyle.Strong, Palette.Text, Palette.FontBody + 1);
+            var name = Ui.Text(cardName, Ui.TextStyle.Strong, Palette.Text, 16);
             name.ClipText = true;
             text.AddChild(name);
+            bool tutor = !m.Official && IsTutorial(m);
             var caption = Ui.Text(
-                m.Synthetic ? "Campaign · all chapters"
+                tutor ? "Tutorial module (OW_Academy)"
+                : m.NwSyncChinese ? "NWSync · Chinese version on this computer"
+                : m.NwSyncManifest != null ? (NwPending(m) ? "NWSync · not downloaded" : "NWSync · downloaded")
+                : m.Synthetic ? "Campaign · all chapters"
                 : m.Official ? "Official chapter"
                 : System.IO.Directory.Exists(m.Path) ? "Module folder" : "Module file",
-                Ui.TextStyle.Caption, Palette.TextMuted);
+                Ui.TextStyle.Caption, tutor ? Palette.AccentBright : Palette.TextMuted);
             caption.ClipText = true;
             text.AddChild(caption);
             row.AddChild(text);
@@ -187,12 +223,12 @@ public partial class ModuleBrowser : VBoxContainer
                 if (e is InputEventMouseButton { ButtonIndex: MouseButton.Left, Pressed: true } mb)
                 {
                     Select(module);
-                    if (mb.DoubleClick) Play?.Invoke(module);
+                    if (mb.DoubleClick) Launch(module);
                 }
-                else if (e.IsActionPressed("ui_accept")) Play?.Invoke(module);
+                else if (e.IsActionPressed("ui_accept")) Launch(module);
             };
             card.FocusEntered += () => Select(module);
-            if (!m.Official)
+            if (!m.Official && m.Path.Length > 0)
                 card.GuiInput += e =>
                 {
                     if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Right })
@@ -237,7 +273,22 @@ public partial class ModuleBrowser : VBoxContainer
         }
 
         var official = _modules.Where(m => m.Official).ToList();
-        var custom = _modules.Where(m => !m.Official).ToList();
+        // The NWSync library's module files show in the library, not under the local modules.
+        var custom = _modules.Where(m => !m.Official && !IsNwSyncFile(m)).ToList();
+
+        // The tutorial module sits above everything, outside the folded "Local modules", with a line pointing at
+        // it. Its file and module name stay plain ASCII (other names have failed to save), so the title is ours.
+        var tutorial = custom.FirstOrDefault(IsTutorial);
+        if (tutorial != null)
+        {
+            custom.Remove(tutorial);
+            tutorial.DisplayTitle = UiLanguage.T("★ Start here: tutorial and test grounds");
+            tutorial.DisplayDesc = UiLanguage.T("New here? Play this module first: a tutorial, practice dummies, a casting range, an arena and test areas.\n\nIt needs the 3rd-edition class and race expansion (Feitian 507) and PRC8.");
+            var hint = Ui.Text(UiLanguage.T("▼ First time playing? Click this one first!"), Ui.TextStyle.Strong, Palette.AccentBright, 19);
+            _list.AddChild(hint);
+            AddCard(tutorial, _list);
+            _list.AddChild(new Control { CustomMinimumSize = new Vector2(0, 10) });
+        }
 
         // 折叠标题
         Button Fold(string key, string title, VBoxContainer body, int fontSize, bool framed = false, bool openByDefault = false)
@@ -416,7 +467,7 @@ public partial class ModuleBrowser : VBoxContainer
             _list.AddChild(localBody);
 
             // 收藏的模组单独置顶（右键卡片切换）
-            var favorites = custom.Where(m => ModuleFavorites.Has(m.Path)).ToList();
+            var favorites = Ordered(custom.Where(m => ModuleFavorites.Has(m.Path))).ToList();
             custom = custom.Where(m => !ModuleFavorites.Has(m.Path)).ToList();
             if (favorites.Count > 0)
             {
@@ -441,7 +492,7 @@ public partial class ModuleBrowser : VBoxContainer
             {
                 if (g2.Key.Length == 0)
                 {
-                    foreach (var m in g2) AddCard(m, localBody);      // 根目录下的模块直接列出
+                    foreach (var m in Ordered(g2)) AddCard(m, localBody);      // 根目录下的模块直接列出
                     continue;
                 }
                 var body2 = Ui.VBox(Palette.Space2);
@@ -453,19 +504,21 @@ public partial class ModuleBrowser : VBoxContainer
                 {
                     if (g3.Key.Length == 0)
                     {
-                        foreach (var m in g3) AddCard(m, body2);
+                        foreach (var m in Ordered(g3)) AddCard(m, body2);
                         continue;
                     }
                     var body3 = Ui.VBox(Palette.Space2);
                     body3.Visible = false;
                     body2.AddChild(Ui.Pad(Fold("local/" + g2.Key + "/" + g3.Key, g3.Key, body3, Palette.FontBody + 1), 14, 0, 0, 0));
                     body2.AddChild(Ui.Pad(body3, 28, 0, 0, 0));
-                    foreach (var m in g3) AddCard(m, body3);
+                    foreach (var m in Ordered(g3)) AddCard(m, body3);
                 }
             }
         }
 
-        if (_modules.Count > 0) Select(official.Count > 0 ? official[0] : _modules[0]);
+        NwSyncGroups((m, into) => AddCard(m, into), (key, title, body, size, framed, open) => Fold(key, title, body, size, framed, open));
+
+        if (_modules.Count > 0) Select(tutorial ?? (official.Count > 0 ? official[0] : _modules[0]));
     }
 
     /// <summary>Rebuilds the list after the player starred or regrouped something.</summary>
@@ -480,7 +533,8 @@ public partial class ModuleBrowser : VBoxContainer
     {
         var q = _filter.Text.Trim();
         foreach (var (m, card, _, _, _) in _cards)
-            card.Visible = q.Length == 0 || m.Title.Contains(q, StringComparison.OrdinalIgnoreCase) || m.FileName.Contains(q, StringComparison.OrdinalIgnoreCase);
+            card.Visible = q.Length == 0 || m.Title.Contains(q, StringComparison.OrdinalIgnoreCase) || m.FileName.Contains(q, StringComparison.OrdinalIgnoreCase)
+                || (m.NwSyncName?.Contains(q, StringComparison.OrdinalIgnoreCase) ?? false);
     }
 
     public void Select(FrontEndContent.ModuleInfo m)
@@ -503,6 +557,7 @@ public partial class ModuleBrowser : VBoxContainer
         else _description.Text = "Reading module…";
         _heroImage.Texture = Cover(m.CoverPath) ?? (m.IconName != null ? Icons.Get(m.IconName, 1024) : _art.GetValueOrDefault(m.Path));
         FrontEndUi.FadeIn(_heroImage, 0.25);
+        NwSyncSelected(m);
     }
 
     async Task DescribeAll()
@@ -518,6 +573,8 @@ public partial class ModuleBrowser : VBoxContainer
             if (card.Caption != null && m.Official && m.Title.Length > 0) card.Caption.Text = UiLanguage.F("Official chapter · {0}", m.Title);
             if (_selected == m) Select(m);
         }
+        // Names are known now: list the local modules by them (only once, and only if the order depends on them).
+        if (!_byUpdated && !_sortedAfterRead && IsInstanceValid(this)) { _sortedAfterRead = true; Rebuild(); return; }
         // Art needs the base game's textures.
         var content = await FrontEndContent.BaseAsync;
         if (content == null || !IsInstanceValid(this)) return;

@@ -1,3 +1,4 @@
+using OpenWinter.Client.UI.Kit;
 using OpenWinter.Client.UI.HudParts;
 using Godot;
 
@@ -21,7 +22,7 @@ public partial class ClassicPartyBar : Control
     ClassicScrollBar _scroll = null!;
     int _first;
     string _layout = "";
-    HBoxContainer _effects = null!;
+    HFlowContainer _effects = null!;
 
     HudState State => Ctx.State;
     void SelectOrTarget(uint id)
@@ -66,8 +67,19 @@ public partial class ClassicPartyBar : Control
         pvp.Disabled = Ctx.Input.SinglePlayer;
         pvp.DisabledUvShift = new Vector2(0, 0.5625f);
 
-        _effects = new HBoxContainer { Position = new Vector2(-480, 3), Size = new Vector2(476, 40), Alignment = BoxContainer.AlignmentMode.End, MouseFilter = MouseFilterEnum.Ignore };
-        _effects.AddThemeConstantOverride("separation", 3);
+        // The home door, just left of the buttons' top row (the original's bar has no room for a ninth).
+        var buttons = GetChildren().OfType<GuiButton>().Where(b => b.Name.ToString().EndsWith("Button")).ToList();
+        float left = buttons.Min(b => b.Position.X), top = buttons.Min(b => b.Position.Y);
+        _home = new ClassicHomeButton { Assets = assets, Size = new Vector2(24, 24), Position = new Vector2(left - 27, top) };
+        _home.SetMeta(ClassicTooltip.Meta, UiLanguage.T(_homeStatus.Label));
+        _home.Pressed += () => _homeStatus.Act(Ctx.Session);
+        AddChild(_home);
+        Ctx.Session.NotifyReceived += OnHome;
+        TreeExiting += () => Ctx.Session.NotifyReceived -= OnHome;
+        Ctx.Session.Request("home-state");
+
+        _effects = new HFlowContainer { Position = new Vector2(-480, 3), Size = new Vector2(476, 40), Alignment = FlowContainer.AlignmentMode.End, MouseFilter = MouseFilterEnum.Ignore };
+        PlayerFx.WrapSpacing(_effects, 3);
         _effects.SetMeta("classic_effects", true);
         AddChild(_effects);
         var fx = Ctx.Main.GetChildren().OfType<PlayerFx>().FirstOrDefault();
@@ -78,6 +90,16 @@ public partial class ClassicPartyBar : Control
     }
 
     Vector2 Node(string name) => _frame.Node(name) ?? Vector2.Zero;
+
+    ClassicHomeButton _home = null!;
+    HomeStatus _homeStatus = new(false, false, false, false, 0, "", []);
+
+    void OnHome(OpenWinter.Net.NotifyMessage m)
+    {
+        if (HomeStatus.Of(m, Ctx.Session.ControlledId) is not { } home) return;
+        _homeStatus = home;
+        _home.SetMeta(ClassicTooltip.Meta, UiLanguage.T(home.Label));
+    }
 
     /// <summary>The player's portrait (captures hover it).</summary>
     public Control Portrait => _portrait;
@@ -117,7 +139,9 @@ public partial class ClassicPartyBar : Control
             // While paused the original's portrait shows po_pause, an hourglass (pausegame).
             _portrait.Override = State.Paused ? "po_pause" : null;
             _portrait.Dead = me.Dead;
-            _portrait.Tip = Tip(me);
+            // Party control (fork): the big portrait is the companion she drives; ringed, and its hover says so.
+            _portrait.Tip = State.Owner != 0 ? Tip(me) + "\n" + Kit.UiLanguage.T("You are controlling a companion: double-click your character's portrait to go back") : Tip(me);
+            _portrait.Ring = State.Owner != 0 ? DrivenRing : null;
             _portrait.LevelUp = State.CanLevelUp;
             _health.Fraction = me.MaxHp > 0 ? Math.Clamp(me.Hp / (float)me.MaxHp, 0, 1) : 1;
         }
@@ -177,6 +201,9 @@ public partial class ClassicPartyBar : Control
     }
 
     /// <summary>The original's portrait hover text: the creature's name, then the area it is in.</summary>
+    /// <summary>Party control (fork) outlines: green on her own character, gold on the companion she drives.</summary>
+    static readonly Color OwnRing = new(0.35f, 0.85f, 0.4f), DrivenRing = new(0.95f, 0.78f, 0.3f);
+
     static string Tip(Vitals v) => v.Area.Length > 0 ? $"{v.Name}\n{v.Area}" : v.Name;
 
     void OpenRadial(uint id, Vector2 at)
@@ -197,6 +224,10 @@ public partial class ClassicPartyBar : Control
         public string? Override;
         public Action? Clicked;
         public Action<Vector2>? RightClicked;
+        /// <summary>Party control (fork): a double-click; true when it was used (the single click already ran).</summary>
+        public Func<bool>? DoubleClicked;
+        /// <summary>Party control (fork): an outline drawn round the portrait (her own character, or the one she drives), or null.</summary>
+        public Color? Ring;
 
         public override void _Ready()
         {
@@ -230,6 +261,7 @@ public partial class ClassicPartyBar : Control
             var src = new Rect2(0, 0, tex.GetWidth() * Math.Min(1, u1), tex.GetHeight() * Math.Min(1, v1));
             var mod = Dead ? new Color(0.45f, 0.45f, 0.45f) : IsHovered() ? GuiDraw.Hilite : Colors.White;
             DrawTextureRectRegion(tex, rect, src, mod);
+            if (Ring is { } ring) DrawRect(rect.Grow(-1), ring, false, 2);
         }
 
         bool IsHovered() => GetGlobalRect().HasPoint(GetGlobalMousePosition());
@@ -237,7 +269,8 @@ public partial class ClassicPartyBar : Control
         public override void _GuiInput(InputEvent e)
         {
             if (e is not InputEventMouseButton { Pressed: true } mb) return;
-            if (mb.ButtonIndex == MouseButton.Left) { Clicked?.Invoke(); AcceptEvent(); }
+            if (mb.ButtonIndex == MouseButton.Left && mb.DoubleClick && DoubleClicked?.Invoke() == true) AcceptEvent();
+            else if (mb.ButtonIndex == MouseButton.Left) { Clicked?.Invoke(); AcceptEvent(); }
             else if (mb.ButtonIndex == MouseButton.Right) { RightClicked?.Invoke(mb.GlobalPosition); AcceptEvent(); }
         }
 
@@ -318,6 +351,7 @@ public partial class ClassicPartyBar : Control
             uint id = Id;
             _portrait.Clicked = () => Bar.SelectOrTarget(id);
             _portrait.RightClicked = at => Bar.OpenRadial(id, at);
+            _portrait.DoubleClicked = () => Bar.State.TakeControl(id);
             AddChild(_portrait);
             _portrait.PlaceOrigin(_frame.Node("PartyMember") ?? new Vector2(6, 53));
             _health = new HealthBar { Assets = assets, Model = assets.Model("ctl_party_health") };
@@ -393,7 +427,10 @@ public partial class ClassicPartyBar : Control
         {
             _portrait.Portrait = v.Portrait;
             _portrait.Dead = v.Dead;
-            _portrait.Tip = Tip(v);
+            string hint = Bar.State.ControlHint(v.Id);
+            _portrait.Tip = hint.Length > 0 ? Tip(v) + "\n" + hint : Tip(v);
+            // Party control (fork): her own character is ringed while she drives a companion.
+            _portrait.Ring = v.Id == Bar.State.Owner ? OwnRing : null;
             _health.Fraction = v.MaxHp > 0 ? Math.Clamp(v.Hp / (float)v.MaxHp, 0, 1) : 1;
             var name = Fit(v.Name);
             if (_text != name) { _text = name; _name.QueueRedraw(); }

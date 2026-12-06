@@ -25,11 +25,50 @@ public static class ManeuverPlanner
         // cc.Level 在规划里就是「这次要得到的职业等级」（PlanSpells 里法师的 cc.Level == 1 分支同理），不要再 +1。
         int newClassLevel = cc.Level;
         var (maneuverSlots, stanceSlots) = ManeuverLearning.Gains(w, cls, newClassLevel);
+        Core(w, s, ch, plan, cls, cc, maneuverSlots, stanceSlots, PrcManeuvers.AllowedDisciplines(cls), cls, -1,
+            PrcManeuvers.CanSwapManeuvers(cls, newClassLevel));
+    }
+
+    /// <summary>
+    /// A level of a Tome of Battle prestige class (191–197) adds maneuvers and stances to the primary blade class's
+    /// list, from the prestige class's own disciplines (PRC8 tob_jadephoenix and the rest). False when the class is
+    /// none of them or the character has no blade class.
+    /// </summary>
+    public static bool PlanPrestige(World w, Creature s, LevelChoice ch, LevelPlan plan, int cls)
+    {
+        if (!MartialPrestige.IsBladePrestige(cls)) return false;
+        int blade = MartialPrestige.PrimaryBladeClass(s);
+        if (blade < 0 || !PrcManeuvers.Exists(w, blade) || s.Classes.FirstOrDefault(x => x.Class == blade) is not { } bladeClass) return false;
+        int level = CreatureRules.ClassLevel(s, cls);
+        var now = MartialPrestige.Grants(cls, level);
+        var before = MartialPrestige.Grants(cls, level - 1);
+        Core(w, s, ch, plan, blade, bladeClass, Math.Max(0, now.Maneuvers - before.Maneuvers), Math.Max(0, now.Stances - before.Stances),
+            MartialPrestige.Disciplines(cls), cls, blade, false);
+        return true;
+    }
+
+    /// <param name="cls">The blade class whose list learns.</param>
+    /// <param name="pickClass">The class being levelled (the pick's class).</param>
+    /// <param name="learnInto">The blade class when it isn't the one levelled; -1 otherwise.</param>
+    static void Core(World w, Creature s, LevelChoice ch, LevelPlan plan, int cls, CreatureClass cc, int maneuverSlots, int stanceSlots,
+        int disciplines, int pickClass, int learnInto, bool canSwap)
+    {
+        int newClassLevel = cc.Level;
+        // Maneuvers the list should hold and doesn't (prestige levels taken before they gave any) are learnt now too.
+        var (tableKnown, _, tableStances) = PrcManeuvers.Budget(w, cls, cc.Level);
+        var bonus = MartialPrestige.Bonus(s, cls);
+        var knownFeats = PrcManeuvers.Known(w, s, cls);
+        var catalogNow = PrcManeuvers.Catalog(w, cls);
+        int haveManeuvers = catalogNow.Count(m => m.Feat >= 0 && knownFeats.Contains(m.Feat) && m.Type != PrcManeuvers.TypeStance);
+        int haveStances = catalogNow.Count(m => m.Feat >= 0 && knownFeats.Contains(m.Feat) && m.Type == PrcManeuvers.TypeStance);
+        maneuverSlots = Math.Max(maneuverSlots, tableKnown + bonus.Maneuvers - haveManeuvers);
+        stanceSlots = Math.Max(stanceSlots, tableStances + bonus.Stances - haveStances);
         plan.ManeuverSlots = maneuverSlots;
         plan.StanceSlots = stanceSlots;
         if (maneuverSlots == 0 && stanceSlots == 0) { RejectIfPicked(w, cls, ch, plan); return; }
 
-        int il = ManeuverLearning.InitiatorLevelAfter(w, s, cls);
+        // s already carries the new level (LevelPlanner adds it before planning): its initiator level is the one after.
+        int il = PrcManeuvers.InitiatorLevel(w, s, cls);
         Console.WriteLine($"[maneuver-plan] cls={cls} classLevel={newClassLevel} slots={maneuverSlots} stances={stanceSlots} IL={il} cap={ManeuverLearning.MaxManeuverLevel(il)}");
         int cap = ManeuverLearning.MaxManeuverLevel(il);
 
@@ -57,43 +96,54 @@ public static class ManeuverPlanner
         foreach (var (level, spells) in ch.Spells)
             foreach (var spell in spells)
                 if (ManeuverLearning.Entry(w, cls, spell) is { } m
-                    && (m.Discipline & PrcManeuvers.AllowedDisciplines(cls)) != 0)
+                    && (m.Discipline & disciplines) != 0)
                     (m.Type == PrcManeuvers.TypeStance ? chosenStances : chosenManeuvers).Add((level, spell));
 
-        int Validate(List<(int Level, int Spell)> picked, bool stance, int slots, HashSet<int> running)
+        // A pick that needs another (a level-2 strike asks for one maneuver of its discipline) is judged after the pick it
+        // needs, whatever order the player made them in: each round takes the picks that can stand on what is known so far.
+        var runningNow = new HashSet<int>(knownAny);
+        var order = new List<(int Level, int Spell, bool Stance)>();
+        var waiting = chosenManeuvers.Select(x => (x.Level, x.Spell, Stance: false)).Concat(chosenStances.Select(x => (x.Level, x.Spell, Stance: true)))
+            .OrderBy(x => x.Level).ToList();
+        while (waiting.Count > 0)
         {
-            int valid = 0;
-            foreach (var (level, spell) in picked)
+            var ready = waiting.Where(x => ManeuverLearning.WhySpell(w, cls, il, x.Spell, x.Stance, runningNow, disciplines) == null).ToList();
+            if (ready.Count == 0) break;
+            foreach (var x in ready) { order.Add(x); runningNow.Add(x.Spell); waiting.Remove(x); }
+        }
+        order.AddRange(waiting);   // these will be refused below, each with its reason
+
+        var running = new HashSet<int>(knownAny);
+        int validManeuvers = 0, validStances = 0;
+        foreach (var (level, spell, stance) in order)
+        {
+            if (ManeuverLearning.Entry(w, cls, spell) is not { } m) continue;
+            if (ManeuverLearning.WhySpell(w, cls, il, spell, stance, running, disciplines) is { } why)
             {
-                if (ManeuverLearning.Entry(w, cls, spell) is not { } m) continue;
-                if ((m.Type == PrcManeuvers.TypeStance) != stance) continue;
-                if (ManeuverLearning.WhySpell(w, cls, il, spell, stance, running) is { } why)
-                {
-                    plan.Errors.Add(new("spells", why));
-                    continue;
-                }
-                cc.KnownSpells[Math.Clamp(m.Level, 0, 9)].Add(spell);
-                running.Add(spell);
-                valid++;
+                plan.Errors.Add(new("spells", why));
+                continue;
             }
+            cc.KnownSpells[Math.Clamp(m.Level, 0, 9)].Add(spell);
+            running.Add(spell);
+            if (stance) validStances++; else validManeuvers++;
+        }
+        void CheckCount(int valid, bool stance, int slots)
+        {
             if (valid > slots)
                 plan.Errors.Add(new("spells", stance ? $"This level only allows {slots} more stances." : $"This level only allows {slots} more maneuvers."));
             else if (valid < slots)
                 plan.Errors.Add(new("spells", stance
                     ? $"You still have to choose {slots - valid} more stances."
                     : $"You still have to choose {slots - valid} more maneuvers."));
-            return valid;
         }
-
-        var running = new HashSet<int>(knownAny);
-        Validate(chosenManeuvers, false, maneuverSlots, running);
-        Validate(chosenStances, true, stanceSlots, running);
+        CheckCount(validManeuvers, false, maneuverSlots);
+        CheckCount(validStances, true, stanceSlots);
 
         // 界面用：一个合并的 pick（名额 = 招式 + 架势）。
         // 候选用 running（已会 + 本级已选）算：这样先选了狼咬，同流派需求前置的「嗜血」才会出现。
-        var pick = new SpellPick { Class = cls, AnyLevel = maneuverSlots + stanceSlots, MaxLevel = cap };
-        var plainChoices = ManeuverLearning.ChoicesByLevel(w, cls, il, false, running);
-        var stanceChoices2 = ManeuverLearning.ChoicesByLevel(w, cls, il, true, running);
+        var pick = new SpellPick { Class = pickClass, LearnInto = learnInto, AnyLevel = maneuverSlots + stanceSlots, MaxLevel = cap };
+        var plainChoices = ManeuverLearning.ChoicesByLevel(w, cls, il, false, running, disciplines);
+        var stanceChoices2 = ManeuverLearning.ChoicesByLevel(w, cls, il, true, running, disciplines);
         Merge(pick.Choices, plainChoices);
         Merge(pick.Choices, stanceChoices2);
         foreach (var (_, spell) in chosenManeuvers.Concat(chosenStances))
@@ -114,7 +164,7 @@ public static class ManeuverPlanner
         // 架势不能换，也不能把普通招式换成架势（战斗卷册各职业「招式」段）。
         foreach (var m in PrcManeuvers.Catalog(w, cls))
             if (m.Spell >= 0 && known.Contains(m.Spell)) plan.KnownManeuvers.Add((m.Spell, m.Level, m.Type == PrcManeuvers.TypeStance));
-        plan.CanSwapManeuvers = PrcManeuvers.CanSwapManeuvers(cls, newClassLevel)
+        plan.CanSwapManeuvers = canSwap
             && plan.KnownManeuvers.Any(k => !k.Stance);
         if (plan.CanSwapManeuvers && ch.ManeuverSwapForget >= 0 && ch.ManeuverSwapLearn >= 0)
         {
@@ -132,7 +182,7 @@ public static class ManeuverPlanner
                 {
                     var without = new HashSet<int>(known);
                     without.Remove(ch.ManeuverSwapForget);
-                    if (ManeuverLearning.WhySpell(w, cls, il, ch.ManeuverSwapLearn, false, without) is { } why)
+                    if (ManeuverLearning.WhySpell(w, cls, il, ch.ManeuverSwapLearn, false, without, disciplines) is { } why)
                         plan.Errors.Add(new("spells", why));
                 }
             }
@@ -147,14 +197,14 @@ public static class ManeuverPlanner
             if (m.Spell < 0 || m.Level < 1) continue;
             // 只列出本职业表里、且当前武术家等级已能开的环；超出的环与别的流派直接不显示。
             if (m.Level > cap) continue;
-            if ((m.Discipline & PrcManeuvers.AllowedDisciplines(cls)) == 0) continue;
+            if ((m.Discipline & disciplines) == 0) continue;
             bool stance = m.Type == PrcManeuvers.TypeStance;
             if (pickedNow.Contains(m.Spell)) { plan.ManeuverEntries.Add((m.Spell, m.Level, stance, true, "")); continue; }
             string? why =
-                (m.Discipline & PrcManeuvers.AllowedDisciplines(cls)) == 0 ? "Not a discipline of this class"
+                (m.Discipline & disciplines) == 0 ? "Not a discipline of this class"
                 : m.Level > cap ? $"Initiator level too low (up to level {cap})"
                 : known.Contains(m.Spell) ? "Already known"
-                : ManeuverLearning.WhySpell(w, cls, il, m.Spell, stance, running);
+                : ManeuverLearning.WhySpell(w, cls, il, m.Spell, stance, running, disciplines);
             if (why == null && (stance ? pickedStancesNow >= stanceSlots : pickedManeuversNow >= maneuverSlots))
                 why = stance ? "No stance slots left" : "No maneuver slots left";
             plan.ManeuverEntries.Add((m.Spell, m.Level, stance, why == null, why ?? ""));

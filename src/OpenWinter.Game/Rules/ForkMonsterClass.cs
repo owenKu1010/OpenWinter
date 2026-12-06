@@ -12,7 +12,8 @@ namespace OpenWinter.Game.Rules;
 /// immune), and DRBypass (what overcomes the reduction by the book, <see cref="DamageReductionBypass"/>). Race, on any row of the class, names the race it is for. A character that has levels in such a class has
 /// what the table says under either rules, as true dragons do; that it must be finished before another class is
 /// taken, that no other race takes it, and that an old character with the race's Hit Dice in its racial class has what
-/// the class gives by that many Hit Dice (all of it with all of them) are tabletop rules only. Nothing here applies while polymorphed.
+/// the class gives by that many Hit Dice (all of it with all of them) are tabletop rules only, the last also under
+/// forced racial Hit Dice (<see cref="ForkRacialHitDice"/>) whichever rules. Nothing here applies while polymorphed.
 /// </summary>
 public static class ForkMonsterClass
 {
@@ -60,7 +61,7 @@ public static class ForkMonsterClass
 
     /// <summary>Whether that level of the class gives no Hit Die.</summary>
     public static bool EmptyLevel(World w, int cls, int classLevel) =>
-        Classes(w).TryGetValue(cls, out var rows) && rows.Rows.TryGetValue(classLevel, out int r) && w.Resources.TwoDA(Table).GetInt(r, "HD", 1) == 0;
+        BaelnornRules.EmptyLevel(w, cls) || Classes(w).TryGetValue(cls, out var rows) && rows.Rows.TryGetValue(classLevel, out int r) && w.Resources.TwoDA(Table).GetInt(r, "HD", 1) == 0;
 
     /// <summary>The creature's monster class and the level it counts as having in it, or (-1, 0).</summary>
     public static (int Class, int Level) Of(World w, Creature c)
@@ -69,8 +70,8 @@ public static class ForkMonsterClass
         if (all.Count == 0) return (-1, 0);
         foreach (var cc in c.Classes)
             if (cc.Level > 0 && all.TryGetValue(cc.Class, out var rows)) return (cc.Class, Math.Min(CreatureRules.ClassLevel(c, cc.Class), rows.Top));
-        if (!Tabletop(w)) return (-1, 0);
-        // An old character, given the race's Hit Dice in the racial class: with all of them it has all the class would
+        if (!Tabletop(w) && !ForkRacialHitDice.On(w)) return (-1, 0);
+        // An old character, or one made under forced racial Hit Dice (either rules, F8 2026-12-06), given the race's Hit Dice in the racial class: with all of them it has all the class would
         // have given it; with some (the user, 2026-12-02: give them) it has what the class gives by that many Hit Dice.
         foreach (var (cls, rows) in all)
             if (rows.Race == c.Race && rows.RacialClass >= 0 && rows.RacialDice > 0 && CreatureRules.ClassLevel(c, rows.RacialClass) is > 0 and var have)
@@ -109,7 +110,7 @@ public static class ForkMonsterClass
     /// <summary>Hit Dice: the creature's levels less those of a monster class that give none.</summary>
     public static int HitDice(World w, Creature c)
     {
-        int total = c.TotalLevel;
+        int total = c.TotalLevel - BaelnornRules.EmptyDice(w, c);
         var all = Classes(w);
         if (all.Count == 0) return total;
         foreach (var cc in c.Classes)
@@ -130,6 +131,10 @@ public static class ForkMonsterClass
     /// <summary>Why the creature can't take a level in the class, or null (tabletop rules): another race's class, or its own isn't finished.</summary>
     public static string? Refusal(World w, Creature c, int cls)
     {
+        // Forced racial Hit Dice: the race takes its racial class whole instead (ForkRacialHitDice), and the monster
+        // class's table gives what it has at that many Hit Dice (Of).
+        if (ForkRacialHitDice.Applies(w, c))
+            return Classes(w).TryGetValue(cls, out var whole) && whole.Race == c.Race ? "Racial Hit Dice are forced: the race's Hit Dice are taken whole, not as a monster class." : null;
         if (!Tabletop(w)) return null;
         if (Classes(w).TryGetValue(cls, out var rows) && rows.Race >= 0 && rows.Race != c.Race) return "That class is for another race.";
         if (Unfinished(w, c) is >= 0 and var own && own != cls) return "The levels of your race's class must be finished first.";
@@ -141,6 +146,9 @@ public static class ForkMonsterClass
     public static int AbilityGrowth(World w, Creature c, int ability) => Value(w, c, AbilityColumns[ability]);
     public static int NaturalArmor(World w, Creature c) => Value(w, c, "Natural");
     public static int SpellResistance(World w, Creature c) => Value(w, c, "SR");
+
+    /// <summary>Request 461, 1: the Regen column, the hit points a round the class's level gives back (a tagged REGENERATE effect, kept by ForkFeatGifts.Sync about once a second).</summary>
+    public static int Regeneration(World w, Creature c) => Math.Max(0, Value(w, c, "Regen"));
 
     /// <summary>
     /// What overcomes the class's damage reduction by the book, as the DRBypass column writes it (the damage reduction

@@ -21,6 +21,10 @@ public partial class TurnBar : Control
         ("standard", UiLanguage.T("Standard")), ("swift", UiLanguage.T("Swift")), ("immediate", UiLanguage.T("Reaction")), ("aoo", UiLanguage.T("Opportunity")),
     };
 
+    // In a turn-based encounter the move action has a pip of its own, after the standard action (the one under the feet's
+    // ring is the same budget); and the six-second bar is left out, since the turn does not run on a clock.
+    static readonly (string Key, string Label) MovePip = ("move", UiLanguage.T("Move action"));
+
     bool _haveData;
     bool _inCombat;
     bool _roundRunning;
@@ -31,7 +35,7 @@ public partial class TurnBar : Control
 
     public TurnBar()
     {
-        CustomMinimumSize = new Vector2(176, 28);
+        CustomMinimumSize = new Vector2(220, 28);
         MouseFilter = MouseFilterEnum.Ignore;
     }
 
@@ -41,6 +45,7 @@ public partial class TurnBar : Control
     public override void _Ready()
     {
         Session.NotifyReceived += OnNotify;
+        TurnFeed.Changed += QueueRedraw;
         SyncRules();
         // 一开始就显示（非战斗是暗淡状态）
         Visible = true;
@@ -88,7 +93,7 @@ public partial class TurnBar : Control
         t.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.True;
 
     /// <summary>把「回合动作规则」同步给服务端（服务端按 PnP 模式决定轮边界重置借机攻击）。</summary>
-    bool _sentArmor, _sentPa, _sentEa, _sentCrit;
+    bool _sentArmor, _sentPa, _sentEa, _sentCrit, _sentItemNoStack;
 
     void SyncRules()
     {
@@ -97,17 +102,19 @@ public partial class TurnBar : Control
         var game = Settings.Current.Gameplay;
         bool pnp = iface.TurnRules == 1;
         bool armor = game.PnpArmorBonus;
+        bool itemNoStack = game.PnpItemNoStack;
         bool pa = game.PnpPowerAttack;
         bool ea = game.PnpExpertise;
         bool crit = game.PnpCritNoStack;
-        if (_sentRules && pnp == _sentPnp && armor == _sentArmor && pa == _sentPa && ea == _sentEa && crit == _sentCrit) return;
+        if (_sentRules && pnp == _sentPnp && armor == _sentArmor && pa == _sentPa && ea == _sentEa && crit == _sentCrit && itemNoStack == _sentItemNoStack) return;
         _sentRules = true;
         _sentPnp = pnp;
         _sentArmor = armor;
         _sentPa = pa;
         _sentEa = ea;
         _sentCrit = crit;
-        Session.Request("turn-rules", new { pnp, armor, powerAttack = pa, expertise = ea, critNoStack = crit, looseManeuverRecovery = iface.LooseManeuverRecovery, archvFeatCleanup = iface.ArchvFeatCleanup });
+        _sentItemNoStack = itemNoStack;
+        Session.Request("turn-rules", new { pnp, armor, itemNoStack, powerAttack = pa, expertise = ea, critNoStack = crit, looseManeuverRecovery = iface.LooseManeuverRecovery, archvFeatCleanup = iface.ArchvFeatCleanup });
     }
 
     public override void _Process(double delta)
@@ -133,7 +140,10 @@ public partial class TurnBar : Control
 
         // 动作标记：用掉 = 亮金底深字，没用 = 暗底浅字，非战斗整条再压暗
         float x = 0;
-        foreach (var (key, label) in Pips)
+        bool turns = TurnFeed.Active;
+        var move = TurnFeed.Move;
+        var pips = turns ? new[] { Pips[0], MovePip, Pips[1], Pips[2], Pips[3] } : Pips;
+        foreach (var (key, label) in pips)
         {
             bool used = _inCombat && key switch
             {
@@ -141,6 +151,7 @@ public partial class TurnBar : Control
                 "swift" => _swift,
                 "immediate" => _immediate,
                 "aoo" => _aooUsed >= _aooMax,   // 和其它三格同一语义：亮 = 本轮已经用掉
+                "move" => move != null && (move.Arg & TurnFeed.MoveUsed) != 0,
                 _ => false,
             };
             var bg = used
@@ -156,6 +167,7 @@ public partial class TurnBar : Control
             x += pipW + gap;
         }
 
+        if (turns) return;
         // 一轮的时间条
         float barY = pipH + 3;
         float barH = 6;

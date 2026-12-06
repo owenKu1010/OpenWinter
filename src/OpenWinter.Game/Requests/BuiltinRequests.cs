@@ -32,7 +32,7 @@ static class BuiltinRequests
     {
         if (r.Obj<Item>("item") is not { } item || !r.Owns(item)) return;
         int slot = r.Int("slot", -1);
-        if (slot < 0) slot = FirstSlot(r.World, item);
+        if (slot < 0) slot = r.World.Inventory.AutoSlot(r.Player, item);
         if (slot < 0) return;
         ActionQueues.EnqueuePlayerTask(r.World, r.Player, new EquipItemAction { ItemId = item.Id, Slot = slot, OffhandCommand = r.Bool("offhand") });
     }
@@ -69,13 +69,6 @@ static class BuiltinRequests
         var footprint = r.World.Inventory.Footprint(item);
         if (cellRequested && !r.World.Inventory.Shape(r.Player).Contains(x, y, footprint.W, footprint.H)) return;
         ActionQueues.EnqueuePlayerTask(r.World, r.Player, new PickUpItemAction { ItemId = item.Id, Cell = x >= 0 ? (x, y) : null });
-    }
-
-    static int FirstSlot(World world, Item item)
-    {
-        int mask = world.Inventory.Rules.EquipableSlots(item.BaseItem);
-        for (int i = 0; i < 18; i++) if ((mask & (1 << i)) != 0) return i;
-        return -1;
     }
 
     // ----- stores -----
@@ -144,6 +137,8 @@ static class BuiltinRequests
     static void Respawn(Request r)
     {
         if (r.Player.Player is not { DeathPanelRespawn: true }) return;
+        // 接口 205: a soul held by Soul Bind can't come back; the panel stays up.
+        if (r.Player.IsDead && Rules.ForkSoulBind.IsBound(r.World, r.Player)) { Rules.ForkSoulBind.Refuse(r.World, r.Player, r.Player.Id); return; }
         Players.DeathPanel.Close(r.Player);
         // A raised player is nobody's target: clear any attack/pursuit still aimed at her before the module jumps
         // her to its respawn point (Swordflight Ch 1: monsters followed the respawned player to the temple).

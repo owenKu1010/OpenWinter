@@ -16,6 +16,9 @@ public static class UiLanguage
     /// <summary>A translated format string, e.g. F("{0} ready", n); the table holds the template with its {0}.</summary>
     public static string F(string template, params object[] args) => string.Format(T(template), args);
 
+    /// <summary>Whether the interface is in Chinese (the game's "cn").</summary>
+    public static bool IsChinese => TranslationServer.GetLocale().StartsWith("zh", StringComparison.OrdinalIgnoreCase);
+
     /// <summary>Loads localization/&lt;language&gt;.tsv from beside the program (or the repository, in development).</summary>
     public static void Install(string language)
     {
@@ -29,9 +32,16 @@ public static class UiLanguage
         var translation = new Translation { Locale = locale };
         var table = UiStrings.Parse(System.IO.File.ReadLines(file));
         foreach (var (source, text) in table) translation.AddMessage(source, text);
+        // The reasons a class or feat can't be taken (ClassReasonText): their own keys, read from the same table.
+        OpenWinter.Client.Gameplay.ClassReasonText.Lookup = key => table.TryGetValue(key, out var t) ? t : key;
         // Server lines with numbers or names in them are matched against the table's templates (see ChatPhrases.Line); longest first.
         OpenWinter.Client.Gameplay.ChatPhrases.Templates = table.Keys
-            .Where(k => System.Text.RegularExpressions.Regex.IsMatch(k, @"\{\d+\}") && k.Length >= 12 && !k.StartsWith("{"))
+            .Where(k => System.Text.RegularExpressions.Regex.IsMatch(k, @"\{\d+\}") && k.Length >= 12 && !k.StartsWith("{") && !k.StartsWith(OpenWinter.Client.Gameplay.ClassReasonText.Prefix))
+            .OrderByDescending(k => k.Length).ToList();
+        // Conversations (request 25) also take the templates that start with a name, if they have words enough of their own.
+        OpenWinter.Client.Gameplay.ChatPhrases.DialogTemplates = table.Keys
+            .Where(k => System.Text.RegularExpressions.Regex.IsMatch(k, @"\{\d+\}") && OpenWinter.Client.Gameplay.ChatPhrases.Literal(k) >= 4
+                && !k.StartsWith(OpenWinter.Client.Gameplay.ClassReasonText.Prefix))
             .OrderByDescending(k => k.Length).ToList();
         TranslationServer.AddTranslation(translation);
         TranslationServer.SetLocale(locale);

@@ -158,13 +158,26 @@ public partial class ClassicCharGen
         var content = Session.Content;
         if (content == null) return new List<int> { 1 };
         int appearance = _n.Appearance >= 0 ? _n.Appearance : Model?.Races.GetValueOrDefault(_n.Race)?.Int("appearance") ?? 6;
-        var race = content.Resources.TwoDA("appearance").Get(appearance, "RACE").ToLowerInvariant();
-        string prefix = $"p{(_n.Gender == 1 ? 'f' : 'm')}{race}{_n.Phenotype}_head";
-        if (_heads.TryGetValue(prefix, out var cached)) return cached;
+        var looks = content.Resources.TwoDA("appearance");
+        var race = looks.Get(appearance, "RACE").ToLowerInvariant();
+        string prefix = $"p{OpenWinter.Game.Rules.ForkRaceLooks.PartGender(looks, appearance, _n.Gender)}{race}{_n.Phenotype}_head";
+        string key = prefix + "/" + _n.Race + "/" + _n.Gender;
+        if (_heads.TryGetValue(key, out var cached)) return cached;
         var heads = content.Resources.All(ResType.Mdl).Select(k => k.ResRef.ToLowerInvariant())
             .Where(r => r.StartsWith(prefix) && int.TryParse(r[prefix.Length..], out _)).Select(r => int.Parse(r[prefix.Length..])).Distinct().OrderBy(x => x).ToList();
         if (heads.Count == 0) heads.Add(1);
-        return _heads[prefix] = heads;
+        // Request 21: a race may keep some heads to itself (fork_race_heads.2da)
+        heads = OpenWinter.Game.Rules.ForkRaceLooks.Heads(content.Resources.TwoDA(OpenWinter.Game.Rules.ForkRaceLooks.Table), _n.Race, _n.Gender, heads);
+        return _heads[key] = heads;
+    }
+
+    /// <summary>The race's starting head, colours, wings and tail (requests 21 and 320, fork_race_heads.2da), after a race or gender pick.</summary>
+    void RaceLooks()
+    {
+        if (Session.Content is not { } content || _n.Race < 0) return;
+        if (_n.BodyParts.Length == 0) _n.BodyParts = CharacterFactory.DefaultBodyParts();
+        OpenWinter.Game.Rules.ForkRaceLooks.ApplyDefaults(content.Resources.TwoDA(OpenWinter.Game.Rules.ForkRaceLooks.Table),
+            _n.Race, _n.Gender, Heads(), _n.BodyParts, _n.Colors, ref _n.Wings, ref _n.Tail);
     }
 
     void ShowLook()
@@ -199,7 +212,7 @@ public partial class ClassicCharGen
         var race = Model.Races.GetValueOrDefault(_n.Race);
         // A name is generated, the race's age and biography filled in, when the screen first opens (c45).
         if (_n.FirstName.Length == 0) GenerateName();
-        if (_n.Age < 0) _n.Age = race?.Int("age") ?? 20;
+        if (_n.Age < 0) _n.Age = Model.DefaultAge(_n.Race, _n.Level.Class, _n.Level.Feats);
         if (_n.Description.Length == 0) _n.Description = race?.Str("biography") ?? "";
         LineEdit? Line(string tag, int max)
         {
@@ -213,7 +226,7 @@ public partial class ClassicCharGen
         var age = Line("AgeEdit", 4);
         if (first != null) { first.Text = _n.FirstName; first.TextChanged += t => _n.FirstName = t; }
         if (last != null) { last.Text = _n.LastName; last.TextChanged += t => _n.LastName = t; }
-        if (age != null) { age.Text = _n.Age.ToString(); age.TextChanged += t => _n.Age = int.TryParse(t, out var v) ? v : -1; }
+        if (age != null) { age.Text = _n.Age.ToString(); age.TooltipText = Model.AgeHint(_n.Race, _n.Level.Class, _n.Level.Feats); age.TextChanged += t => _n.Age = int.TryParse(t, out var v) ? v : -1; }
         if (p.Get<GuiList>("DescEdit") is { } descBox)
         {
             descBox.Bar.Visible = false;
@@ -338,7 +351,7 @@ public partial class CgPortraitGrid : Control
         foreach (var c in _clip.GetChildren()) c.QueueFree();
         foreach (var (id, resref) in _items)
         {
-            var t = new Thumb { Grid = this, Id = id, Texture_ = ChargenModel.Portrait(Assets.Content, resref, "m"), Size = new Vector2(W, H) };
+            var t = new Thumb { Grid = this, Id = id, ResRef = resref, Size = new Vector2(W, H) };
             _clip.AddChild(t);
         }
         _topRow = 0;
@@ -353,6 +366,8 @@ public partial class CgPortraitGrid : Control
             int row = i / Columns, col = i % Columns;
             t.Position = _first + new Vector2(col * Dx, (row - _topRow) * Dy);
             t.Visible = row >= _topRow - 1 && row <= _topRow + 4;
+            // Pictures load as their rows come into view: a Workshop pack can add over a thousand.
+            if (t.Visible && !t.Loaded) { t.Loaded = true; t.Texture_ = ChargenModel.Portrait(Assets.Content, t.ResRef, "m"); t.QueueRedraw(); }
             i++;
         }
         int rows = (_items.Count + Columns - 1) / Columns;
@@ -378,6 +393,8 @@ public partial class CgPortraitGrid : Control
     {
         public CgPortraitGrid Grid = null!;
         public int Id;
+        public string ResRef = "";
+        public bool Loaded;
         public Texture2D? Texture_;
 
         public override void _Ready() { MouseFilter = MouseFilterEnum.Stop; }

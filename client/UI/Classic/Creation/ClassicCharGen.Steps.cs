@@ -45,6 +45,8 @@ public partial class ClassicCharGen
                     _n.PortraitId = -1;
                     _n.Portrait = "";
                     _n.SoundSet = DefaultSoundSet();
+                    if (_n.BodyParts.Length > 0) _n.BodyParts[0] = 1;
+                    RaceLooks();
                 }
                 SetHelp(A.Tlk(title), A.Tlk(text));
                 RefreshScreen?.Invoke();
@@ -69,6 +71,8 @@ public partial class ClassicCharGen
                 _n.PortraitId = -1;
                 _n.Portrait = "";
                 _n.BodyParts[0] = 1;
+                _n.Wings = _n.Tail = 0;
+                RaceLooks();
             }
             if (Model!.Races.GetValueOrDefault(race) is { } r) SetHelp(r.Str("plural") is { Length: > 0 } pl ? pl : r.Name, RestoredLine(r) + r.Description);
             foreach (var (id, b) in rows) b.Selected = id == _n.Race;
@@ -122,10 +126,20 @@ public partial class ClassicCharGen
         p.AddChild(grid);
         var origin = p.Node("portraits") ?? p.ModelOrigin + new Vector2(-95, 193);
         grid.Place(origin);
-        grid.Picked = id => { _n.PortraitId = id; _n.Portrait = ""; RefreshScreen?.Invoke(); };
+        // After the race's portraits, those of the user's portraits folder and the Workshop items (ids -2, -3, ...).
+        List<string> customs = [];
+        grid.Picked = id =>
+        {
+            if (id <= -2) { _n.PortraitId = -1; _n.Portrait = customs[-2 - id]; }
+            else { _n.PortraitId = id; _n.Portrait = ""; }
+            RefreshScreen?.Invoke();
+        };
         RefreshScreen = () =>
         {
-            grid.SetPortraits(_portraits, _n.PortraitId);
+            var listed = _portraits.Select(q => q.ResRef).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            customs = Model!.CustomPortraits && _portraits.Count > 0 ? ChargenModel.CustomPortraitFiles(Session.Content).Where(r => !listed.Contains(r)).ToList() : [];
+            int selected = _n.PortraitId >= 0 ? _n.PortraitId : customs.IndexOf(_n.Portrait) is >= 0 and var ci ? -2 - ci : int.MinValue;
+            grid.SetPortraits(_portraits.Concat(customs.Select((r, i) => (-2 - i, r))).ToList(), selected);
             var chosen = _n.PortraitId >= 0 || _n.Portrait.Length > 0 ? PortraitResRef() : "gui_po_nwnlogo_";
             bigView.Texture = ChargenModel.Portrait(Session.Content, chosen.Length > 0 ? chosen : "gui_po_nwnlogo_", "h") ?? ChargenModel.Portrait(Session.Content, chosen, "l");
             Enable("OkButton", _n.PortraitId >= 0 || _n.Portrait.Length > 0);

@@ -18,12 +18,14 @@ public static class LevelUpRequests
     {
         var w = r.World;
         if (Target(r) is not { } c) return;
+        if (c != Me(r) && r.Element("choice") is null) HenchmanChoice.RefreshPrerequisites(w, c);
         if (r.Element("choice") is { ValueKind: JsonValueKind.Object } json)
         {
             var ch = LevelChoice.FromJson(json);
             LevelChoice? auto = null;
             if (r.Bool("auto") && ProgressionRules.ClassExists(w, ch.Class)) ch = auto = PackageBuilder.Complete(w, c, ch, HenchmanChoice.PlayerRules(w, c, ch.Class));
             var plan = ProgressionRules.Plan(w, c, ch, HenchmanChoice.PlayerRules(w, c, ch.Class));
+            HenchmanChoice.PrcFeatErrors(w, c, ch, plan);
             w.Output?.Notify("levelup-plan", c, ChargenData.Plan(w, plan, auto), Me(r));
             if (r.Bool("summary") && ProgressionRules.ClassExists(w, ch.Class)) w.Output?.Notify("levelup-summary", c, Summary(w, c, ch, plan), Me(r));
             return;
@@ -117,7 +119,7 @@ public static class LevelUpRequests
     public static object Summary(World w, Creature c)
     {
         var classes = w.Resources.TwoDA("classes");
-        var rows = Enumerable.Range(0, classes.RowCount).Where(cls => ProgressionRules.IsPlayerClass(w, cls) || CreatureRules.ClassLevel(c, cls) > 0)
+        var rows = Enumerable.Range(0, classes.RowCount).Where(cls => ProgressionRules.IsPlayerClass(w, cls) && Rules.ForkSystems.Offers(w, "classes", cls) || CreatureRules.ClassLevel(c, cls) > 0)
             .Select(cls =>
             {
                 var errors = ProgressionRules.ClassErrors(w, c, cls, HenchmanChoice.PlayerRules(w, c, cls));
@@ -175,7 +177,9 @@ public static class LevelUpRequests
         // (parity suite fx_poly_abilities: level.bear).
         if (c.PolymorphForm != null)
             return new List<RuleError> { new("polymorph", w.Resources.TlkString(112227) is { Length: > 0 } t ? t : "You cannot level up while polymorphed.") };
+        HenchmanChoice.RefreshPrerequisites(w, c);
         var plan = ProgressionRules.Plan(w, c, ch, HenchmanChoice.PlayerRules(w, c, ch.Class));
+        HenchmanChoice.PrcFeatErrors(w, c, ch, plan);
         if (!plan.Ok) return plan.Errors;
         // The roll a summary showed for this level (none: rolled now).
         int? die = Pending.TryGetValue(c, out var roll) && roll.Class == ch.Class && roll.Level == plan.NewCharacterLevel ? roll.Die : null;
@@ -183,10 +187,13 @@ public static class LevelUpRequests
         if (!c.IsPC)
         {
             LevelApplier.Apply(w, c, ch, plan, ProgressionRules.HitDie(w, ch.Class));
+            Combat.ForkFavoredEnemy.LevelTaken(w, c, ch.Class);
+            ForkNpcLevelUp.Done(w, c);
             return new List<RuleError>();
         }
         LevelApplier.Apply(w, c, ch, plan, die);
         ForkLanguages.Offer(w, c);
+        Combat.ForkFavoredEnemy.LevelTaken(w, c, ch.Class);
         // The original writes nothing in the chat for a level taken (levelup scene).
         if (c.IsPC)
         {

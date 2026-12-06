@@ -292,19 +292,35 @@ public sealed class ConversationService : IWorldSystem
         if (start < 0) { _byPc.Remove(pc.Id); return false; }
         // Starting a conversation ends the player's barter (not measured).
         _world.System<Requests.BarterService>().Interrupt(pc);
-        if (dialog.Entries[start].Links.Select((l, i) => (l, i)).All(x => x.l.Index < 0 || x.l.Index >= dialog.Replies.Count || !Passes(s, x.l, 2, x.i)))
+        if (owner != pc) _world.Events.TalkStarted(pc, owner);   // 接口 489
+        void Open()
+        {
+            if (owner != pc && owner.Area == pc.Area)
+            {
+                Turn(pc, owner);
+                if (owner is Creature { IsDead: false }) Turn(owner, pc);
+            }
+            // Players see who is talking (Messages ObjectFlags.Talking).
+            _world.MarkChanged(pc);
+            _world.MarkChanged(owner);
+        }
+        bool Answer(DialogLink l) => l.Index >= 0 && l.Index < dialog.Replies.Count;
+        var first = dialog.Entries[start];
+        // The answers' conditions run once for the line shown: a condition may use up what made it pass (the dialog
+        // framework of the CCOH patch hak does). Where the first line has nothing of its own to run, asking them for
+        // the window also tells whether this is a one-liner. A line with an action or a journal entry has to know
+        // beforehand (its action sees no PC speaker then), so there they are asked twice.
+        if (first.Script.Length == 0 && first.Quest.Length == 0 && first.Links.Any(Answer))
+        {
+            ShowEntry(s, start, Open);
+            return true;
+        }
+        if (first.Links.Select((l, i) => (l, i)).All(x => !Answer(x.l) || !Passes(s, x.l, 2, x.i)))
         {
             SpeakFirstLine(s, start);
             return true;
         }
-        if (owner != pc && owner.Area == pc.Area)
-        {
-            Turn(pc, owner);
-            if (owner is Creature { IsDead: false }) Turn(owner, pc);
-        }
-        // Players see who is talking (Messages ObjectFlags.Talking).
-        _world.MarkChanged(pc);
-        _world.MarkChanged(owner);
+        Open();
         ShowEntry(s, start);
         return true;
     }
@@ -476,7 +492,9 @@ public sealed class ConversationService : IWorldSystem
             _world.System<Players.JournalService>().Add(n.Quest, n.QuestEntry, own, true, false, false);
     }
 
-    void ShowEntry(ConversationSession s, int index)
+    /// <param name="open">Set for a first line not yet known to have an answer: run when one passes; with none the
+    /// line is a one-liner.</param>
+    void ShowEntry(ConversationSession s, int index, Action? open = null)
     {
         if (index < 0 || index >= s.Dialog.Entries.Count) { End(s.Pc, aborted: false); return; }
         // The links that led here: the starting list, or the chosen reply's.
@@ -503,6 +521,19 @@ public sealed class ConversationService : IWorldSystem
             s.Offered.Add(l.Index);
             var text = NodeText(s, 2, l.Index, s.Dialog.Replies[l.Index]);
             replies.Add((s.Offered.Count - 1, text.Length == 0 ? "[Continue]" : Tokens(text, s.Pc, s.Owner)));
+        }
+        if (open != null)
+        {
+            if (replies.Count == 0)
+            {
+                foreach (var id in s.Looping)
+                    if (_world.Get(id) is { IsDestroyed: false } o) _world.Output?.PlayAnimation(o, 0, 1, 0);
+                s.Looping.Clear();
+                s.Entry = -1;
+                SpeakFirstLine(s, index);
+                return;
+            }
+            open();
         }
         if (replies.Count == 0) replies.Add((-1, "[End Dialog]"));
         // A line in a language nobody of the party understands comes out foreign (fork languages).

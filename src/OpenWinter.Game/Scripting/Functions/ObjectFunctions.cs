@@ -221,12 +221,20 @@ static class ObjectFunctions
             if (c.Self is { } from) origin = from.Position;
         }
         size *= (impact & Rules.ForkMetaMagic.Widen) != 0 ? 2f : 1f;   // Widen Spell
-        var test = ShapeTest(shape, size, aim, origin, c.Self);
+        // A spell that came out of another creature or object: shapes that start at the caster start there.
+        var apex = c.Self;
+        if (c.World.Get(c.World.System<Spells.SpellSystem>().ImpactEmitter) is { } emitter && c.Self is { } self && emitter.Area == self.Area)
+        {
+            if (origin == self.Position || origin == System.Numerics.Vector3.Zero) origin = emitter.Position;
+            apex = emitter;
+        }
+        var test = ShapeTest(shape, size, aim, origin, apex);
         var list = new List<uint>();
         if (area != null && test != null)
             foreach (var o in AreaOrder(area))
                 // total cover: no shape reaches a creature under the ground (but its own)
-                if (Matches(o, filter) && test(o.Position) && !(o is Creature under && under != c.Self && Rules.CreatureRules.IsBurrowing(under))) list.Add(o.Id);
+                if (Matches(o, filter) && test(o.Position) && !(o is Creature under && under != c.Self && Rules.CreatureRules.IsBurrowing(under))
+                    && (c.Self is not Creature caster || Rules.ForkPlaneLayer.SpellReaches(c.World, caster, o, caster.LastSpell?.SpellId ?? -1))) list.Add(o.Id);   // 接口 330
         _shapeCursors.GetValue(c.Thread, _ => new()).Value = (list, 0);
         return list.Count > 0 ? list[0] : GameObject.InvalidId;
     }

@@ -22,9 +22,12 @@ public sealed class RestAction : GameAction
     const int AnimationSitCross = 7, AnimationPause = 0;
 
     public bool LineOfSightCheck;
+    /// <summary>The animation played while resting (a bed lies down); default sitting cross-legged.</summary>
+    public int Animation = AnimationSitCross;
     public override int ActionType => _ended ? 65535 : 17; // ACTION_INVALID once completed, otherwise ACTION_REST
 
     bool _started, _ended;
+    Item? _study;
     float _remaining, _nextCheck;
     int _hp;
 
@@ -59,6 +62,7 @@ public sealed class RestAction : GameAction
             // length and animation (NWNX_Player_SetRestDuration / SetRestAnimation).
             ModuleEvent(world, c, RestStarted);
             if (_ended) return ActionStatus.Failed;
+            ForkAttune.Offer(world, c, item => _study = item);   // 474: the hours of a rest can go to studying a magic weapon
             // Native restcreatorrules: accepted PC rest removes that PC's magical
             // effects from both self and other recipients, regardless of spell ID
             // or temporary/permanent duration. The STARTED hook may veto first.
@@ -79,7 +83,7 @@ public sealed class RestAction : GameAction
             var nwnx = world.System<Nwnx.NwnxRegistry>().ObjectState(c.Id);
             _remaining = nwnx.TryGetValue("restDuration", out var d) && d.Value is int ms && ms > 0 ? ms / 1000f : Duration(world, c);
             int nwnxAnimation = nwnx.TryGetValue("restAnimation", out var a) && a.Value is int an ? an : -1;
-            if (nwnxAnimation < 0) world.Output?.PlayAnimation(c, AnimationSitCross, 1, _remaining);
+            if (nwnxAnimation < 0) world.Output?.PlayAnimation(c, Animation, 1, _remaining);
             world.System<SpellSystem>().Notify("rest", c, new { state = "started", duration = _remaining, nwnxAnimation });
             return ActionStatus.InProgress;
         }
@@ -120,8 +124,11 @@ public sealed class RestAction : GameAction
             world.After(0, () => { if (world.Get<Creature>(id) is { } r) ModuleEvent(world, r, RestCancelled); });
             return;
         }
+        if (_study is { IsDestroyed: false } studied && world.Inventory.Owner(studied) == c) ForkAttune.Add(world, c, studied, ForkRestTime.Length(world) * 60);
         CreatureRules.Rest(world, c);
         world.System<Skills.SkillSystem>().PayWage(c);
+        Combat.ForkFavoredEnemy.Offer(world, c);
+        ForkIncarnum.Rested(world, c);
         // Native restspellrules: the PC's queued successor runs before the module's
         // FINISHED event, and the creature OnRested hook does not fire for PCs.
         uint finishedId = c.Id;
@@ -130,7 +137,7 @@ public sealed class RestAction : GameAction
 
     static void ModuleEvent(World world, Creature c, int type)
     {
-        if (c.IsPC) world.RunEvent(world.Module, "Mod_OnPlrRest", new EventContext().Set("Rester", c.Id).Set("RestEventType", type));
+        if (c.IsPC) { world.RunEvent(world.Module, "Mod_OnPlrRest", new EventContext().Set("Rester", c.Id).Set("RestEventType", type)); world.Events.Rest(c, type); }   // 接口 489/498
     }
 
     /// <summary>Rest time from restduration.2da (milliseconds by hit dice).</summary>

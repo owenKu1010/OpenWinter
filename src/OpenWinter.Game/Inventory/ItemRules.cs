@@ -161,11 +161,16 @@ public sealed class ItemRules
 
     // ----- armour class -----
 
-    /// <summary>Base AC of armour (parts_chest ACBONUS of the torso part) or a shield (baseitems BaseAC).</summary>
+    /// <summary>
+    /// Base AC of armour (its fork_armor.2da kind, or else the ACBONUS of its torso part in parts_chest) or a shield
+    /// (baseitems BaseAC).
+    /// </summary>
     public int BaseAC(Item item)
     {
         if (item.BaseItem == BaseItemArmor)
         {
+            if (global::OpenWinter.Game.Rules.ForkArmor.Ac(_world, item) is var kind
+                && kind != global::OpenWinter.Game.Rules.ForkArmor.Unknown) return kind;
             int torso = (int)CreatureFactory.Wide(item.Template, "ArmorPart_Torso");
             return (int)_world.Resources.TwoDA("parts_chest").GetFloat(torso, "ACBONUS");
         }
@@ -194,9 +199,14 @@ public sealed class ItemRules
 
     int WeightTenths(Item item, int depth)
     {
-        float unit = item.BaseItem == BaseItemArmor
-            ? _world.Resources.TwoDA("armor").GetInt(BaseAC(item), "WEIGHT", 0)
-            : Valid(item.BaseItem) ? BaseItems.GetInt(item.BaseItem, "TenthLBS") * global::OpenWinter.Game.Rules.ForkWeaponRange.WeightFactor(_world, item.BaseItem, _world.Inventory.Owner(item) as Creature) : 0;
+        float unit;
+        if (item.BaseItem == BaseItemArmor) unit = ArmourWeightTenths(item);
+        else if (ShieldWeightTenths(item) is var shieldWeight && shieldWeight >= 0) unit = shieldWeight;
+        else if (global::OpenWinter.Game.Rules.ForkWeaponKind.WeightTenths(_world, item) is var kindWeight && kindWeight >= 0) unit = kindWeight;
+        else if (Valid(item.BaseItem)) unit = BaseItems.GetInt(item.BaseItem, "TenthLBS") * global::OpenWinter.Game.Rules.ForkWeaponRange.WeightFactor(_world, item.BaseItem, _world.Inventory.Owner(item) as Creature);
+        else unit = 0;
+        // Spikes bolted to the armour or the shield weigh five pounds more (PHB "Armor Spikes", "Shield Spikes").
+        if (global::OpenWinter.Game.Rules.ForkGear.ExtraWeightTenths(_world, item.Template) is var extra && extra > 0) unit += extra;
         float containerReduction = 0, reduced = 1;
         foreach (var p in item.Properties)
         {
@@ -206,6 +216,7 @@ public sealed class ItemRules
             else if (p.Type == PropContainerWeight) containerReduction = Math.Max(containerReduction, CostTableFloat(p, "Value", 0));
         }
         unit *= reduced;
+        unit = unit * global::OpenWinter.Game.Rules.ForkMithral.WeightPct(_world, item) / 100;   // request 419: mithral weighs half
         if (item.WeightOverride >= 0) unit = item.WeightOverride;
         long total = (long)unit * Math.Max(1, item.StackSize);
         if (item.Inventory.Count > 0 && depth < 4)
@@ -214,6 +225,61 @@ public sealed class ItemRules
             total += contents - (long)(contents * Math.Clamp(containerReduction, 0f, 1f));
         }
         return (int)Math.Min(int.MaxValue, total);
+    }
+
+    /// <summary>
+    /// Weight of a piece of body armour in tenths of a pound: its fork_armor.2da kind when that says, and otherwise the
+    /// armor.2da row its AC points at.
+    /// </summary>
+    int ArmourWeightTenths(Item item)
+    {
+        int said = global::OpenWinter.Game.Rules.ForkArmor.WeightTenths(_world, item);
+        return said != global::OpenWinter.Game.Rules.ForkArmor.Unknown
+            ? said
+            : _world.Resources.TwoDA("armor").GetInt(BaseAC(item), "WEIGHT", 0);
+    }
+
+    /// <summary>
+    /// Weight of a shield in tenths of a pound: its fork_shield.2da kind when that says, and otherwise its base item's.
+    /// -1 when this is not a shield at all (nothing else in baseitems has an AC).
+    /// </summary>
+    int ShieldWeightTenths(Item item)
+    {
+        if (!Valid(item.BaseItem) || BaseItems.GetInt(item.BaseItem, "BaseAC") <= 0) return -1;
+        int said = global::OpenWinter.Game.Rules.ForkShield.WeightTenths(_world, item);
+        return said != global::OpenWinter.Game.Rules.ForkShield.Unknown ? said : BaseItems.GetInt(item.BaseItem, "TenthLBS");
+    }
+
+    /// <summary>Base price of a shield: its fork_shield.2da kind when that says, else its base item's; -1 when not a shield.</summary>
+    float ShieldCost(Item item)
+    {
+        if (!Valid(item.BaseItem) || BaseItems.GetInt(item.BaseItem, "BaseAC") <= 0) return -1;
+        int said = global::OpenWinter.Game.Rules.ForkShield.Cost(_world, item);
+        return said != global::OpenWinter.Game.Rules.ForkShield.Unknown ? said : BaseItems.GetFloat(item.BaseItem, "BaseCost");
+    }
+
+    /// <summary>
+    /// What the item's special material (fork_material.2da) adds to its base price: a flat sum by armour weight class, shield
+    /// or weapon, plus a sum per pound where the book prices it that way. Zero for ordinary iron and for the classic rules.
+    /// </summary>
+    float MaterialPrice(Item item)
+    {
+        var rules = global::OpenWinter.Game.Rules.ForkMaterial.Row(_world, item);
+        if (rules == global::OpenWinter.Game.Rules.ForkMaterial.Unknown || _world.ClassicRules) return 0;
+        if (item.BaseItem == BaseItemArmor)
+        {
+            int ac = BaseAC(item), tenths = ArmourWeightTenths(item);
+            string kind = global::OpenWinter.Game.Rules.ForkArmor.Kind(_world, item);
+            string column = kind.Length > 0 ? (kind.StartsWith("l", StringComparison.OrdinalIgnoreCase) ? "Light" : kind.StartsWith("m", StringComparison.OrdinalIgnoreCase) ? "Medium" : "Heavy")
+                : ac <= 3 ? "Light" : ac <= 5 ? "Medium" : "Heavy";
+            return global::OpenWinter.Game.Rules.ForkMaterial.PriceAdded(_world, item, column, tenths / 10);
+        }
+        if (ShieldWeightTenths(item) is var shield && shield >= 0)
+            return global::OpenWinter.Game.Rules.ForkMaterial.PriceAdded(_world, item, "Shield", shield / 10);
+        // Request 481: ammunition pays the material's AmmoAdd a piece when it names one, not the weapon sum (adamantine: 3,000 for a weapon, 60 for an arrow).
+        if (IsAmmunition(item.BaseItem) && global::OpenWinter.Game.Rules.ForkMaterial.AmmoAdd(_world, item) > 0) return 0;
+        int pounds = Valid(item.BaseItem) ? BaseItems.GetInt(item.BaseItem, "TenthLBS") / 10 : 0;
+        return global::OpenWinter.Game.Rules.ForkMaterial.PriceAdded(_world, item, "Weapon", pounds);
     }
 
     /// <summary>A column of the property's itempropdef cost table at its cost table value.</summary>
@@ -240,13 +306,19 @@ public sealed class ItemRules
     /// </summary>
     public int CarryStrength(Creature c) => global::OpenWinter.Game.Rules.CreatureRules.AbilityScore(_world, c, 0);
 
-    /// <summary>0 = normal, 1 = encumbered, 2 = overloaded (encumbrance.2da by strength; values are tenths of a pound).</summary>
+    /// <summary>
+    /// 0 = normal, 1 = encumbered, 2 = overloaded (encumbrance.2da by strength; values are tenths of a pound). The load
+    /// weighs what gravity makes it where she is (接口 168: twice in heavy, half in light, nothing in none); the items'
+    /// own weights stay.
+    /// </summary>
     public int Encumbrance(Creature c)
     {
         var t = _world.Resources.TwoDA("encumbrance");
         int str = Math.Clamp(CarryStrength(c), 0, Math.Max(0, t.RowCount - 1));
-        int carried = CarriedTenths(c);
+        int carried = (int)Math.Min(int.MaxValue, CarriedTenths(c) * (double)global::OpenWinter.Game.Rules.ForkGravity.WeightFactor(_world, c));
         int normal = t.GetInt(str, "Normal", int.MaxValue), heavy = t.GetInt(str, "Heavy", int.MaxValue);
+        var (moreNormal, moreHeavy) = global::OpenWinter.Game.Rules.ForkPartyCarry.Extra(_world, c);   // W011, opt-in
+        normal = (int)Math.Min(int.MaxValue, (long)normal + moreNormal); heavy = (int)Math.Min(int.MaxValue, (long)heavy + moreHeavy);
         return carried > heavy ? 2 : carried > normal ? 1 : 0;
     }
 
@@ -269,6 +341,9 @@ public sealed class ItemRules
         return (int)Math.Clamp(full * Math.Max(1, item.StackSize) / maxStack, 0, int.MaxValue);
     }
 
+    /// <summary>Arrows, bolts and bullets: what goes in the ammunition slots.</summary>
+    public bool IsAmmunition(int baseItem) => Valid(baseItem) && (EquipableSlots(baseItem) & (EquipSlot.Arrows | EquipSlot.Bolts | EquipSlot.Bullets)) != 0;
+
     /// <summary>Creature weapons, hides and the like: base items only creature slots take.</summary>
     public bool IsCreatureItem(int baseItem)
     {
@@ -281,11 +356,35 @@ public sealed class ItemRules
     public double UnitValue(Item item, bool includeProperties)
     {
         if (!Valid(item.BaseItem)) return 0;
-        float baseCost = item.BaseItem == BaseItemArmor
-            ? _world.Resources.TwoDA("armor").GetFloat(BaseAC(item), "COST")
-            : BaseItems.GetFloat(item.BaseItem, "BaseCost");
+        float baseCost;
+        if (item.BaseItem == BaseItemArmor)
+        {
+            int said = global::OpenWinter.Game.Rules.ForkArmor.Cost(_world, item);
+            baseCost = said != global::OpenWinter.Game.Rules.ForkArmor.Unknown
+                ? said
+                : _world.Resources.TwoDA("armor").GetFloat(BaseAC(item), "COST");
+        }
+        else if (ShieldCost(item) is var shieldCost && shieldCost >= 0) baseCost = shieldCost;
+        else if (global::OpenWinter.Game.Rules.ForkWeaponKind.Cost(_world, item) is var kindCost && kindCost >= 0) baseCost = kindCost;
+        else baseCost = BaseItems.GetFloat(item.BaseItem, "BaseCost");
+        // Request 481: a material that costs a multiple of the normal price multiplies the base price (and, where the book says so, the masterwork
+        // surcharge with it); what the gear, the material's flat sums and the enchantment cost are added after.
+        int mult = global::OpenWinter.Game.Rules.ForkMaterial.PriceMultPct(_world, item);
+        if (mult != 100)
+        {
+            bool ammo = IsAmmunition(item.BaseItem);
+            float masterwork = global::OpenWinter.Game.Rules.ForkMaterial.MultiplyMasterwork(_world, item)
+                ? ammo ? global::OpenWinter.Game.Rules.ForkMaterial.MasterworkAmmunition
+                : item.BaseItem == BaseItemArmor || ShieldCost(item) >= 0 ? global::OpenWinter.Game.Rules.ForkMaterial.MasterworkArmour
+                : global::OpenWinter.Game.Rules.ForkMaterial.MasterworkWeapon : 0;
+            baseCost = (baseCost + masterwork) * mult / 100f;
+        }
+        baseCost += global::OpenWinter.Game.Rules.ForkGear.ExtraCost(_world, item.Template);
         float itemMult = BaseItems.GetFloat(item.BaseItem, "ItemMultiplier", 0);
-        if (!includeProperties) return Math.Max(0, (int)(baseCost * itemMult));
+        // Request 481: what the material adds in gold (the book's sums: +3,000 for an adamantine weapon, +50 gp a pound, an arrow's 60) is added to the price
+        // the base item's multiplier has given, not multiplied by it.
+        int ammoAdd = (IsAmmunition(item.BaseItem) ? global::OpenWinter.Game.Rules.ForkMaterial.AmmoAdd(_world, item) : 0) + (int)MaterialPrice(item);
+        if (!includeProperties) return Math.Max(0, (int)(baseCost * itemMult)) + ammoAdd;
         float pos = 0, neg = 0;
         // Cast spell costs: the most expensive counts in full, one other at 75%, the rest at 50%. The 75% one is
         // the dearest seen while it wasn't the most expensive so far (a property that later loses first place drops to 50%).
@@ -313,7 +412,9 @@ public sealed class ItemRules
         }
         int quadratic = (int)(1000f * (pos * pos)) - (int)(1000f * (neg * neg));
         int spells = (int)(best + second * 0.75f + rest);
-        return Math.Max(0, (int)((baseCost + quadratic + spells) * itemMult));
+        // A material that costs more for being enchanted (cold iron, kheferu: +2,000) adds it when the item carries a magical property.
+        if (props.Any(p => p.DurationType == DurationPermanent && !Combat.OccultSlayerRules.IsMundane(p.Type))) ammoAdd += global::OpenWinter.Game.Rules.ForkMaterial.MagicAdd(_world, item);
+        return Math.Max(0, (int)((baseCost + quadratic + spells) * itemMult)) + ammoAdd;
     }
 
     /// <summary>Cost contribution of one item property (negative for penalties).</summary>

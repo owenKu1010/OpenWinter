@@ -145,6 +145,8 @@ public sealed partial class CombatSystem : IWorldSystem
         /// <summary>GetAttackTarget: the target of the creature's last swing, until its attack order is cleared or the
         /// target dies (nwserver ai_queries: invalid while it walks up and after ClearAllActions, set again at the next swing).</summary>
         public uint SwingTarget = GameObject.InvalidId;
+        /// <summary>Whom it swung at lately and when (request 396, aura "against one who attacked an ally last round"): newest last, kept for a round.</summary>
+        public readonly List<(uint Id, double At)> Recent = new();
         /// <summary>Start of the current round of attacks (-1 for none); it ends after <see cref="RoundLength"/>.</summary>
         public double RoundStart = -1;
         public float RoundLength = RoundSeconds;
@@ -163,6 +165,10 @@ public sealed partial class CombatSystem : IWorldSystem
         public double DefenceStart = -1;
         public List<PlannedAttack> Plan = new();
         public int NextAttack;
+        /// <summary>Request 340: the round's natural claws that hit one foe (rend), null when none has.</summary>
+        public RendState? Rend;
+        /// <summary>What each hand has hit in this round of attacks.</summary>
+        public HandHits Hands = new();
         /// <summary>Attacks of opportunity swung outside the plan this round (they take the first attack numbers).</summary>
         public int OpportunitySwings;
         public uint LastAttacker = GameObject.InvalidId;
@@ -312,7 +318,8 @@ public sealed partial class CombatSystem : IWorldSystem
         TurnEconomy.ResetForEncounter(attacker);
         // 九剑：一场遭遇开始时，所有已准备的招式都是未消耗的
         OpenWinter.Game.Rules.PrcManeuvers.RefreshOnEncounterStart(_world, attacker);
-        if (attacker.HasPlayer) TellInitiative(attacker);
+        // Turn-based combat rolls once for the encounter (ForkTurnBased.Begin), so the real-time line would be a second, different number.
+        if (attacker.HasPlayer && !ForkTurnBased.Enabled(_world)) TellInitiative(attacker);
         CombatEntered?.Invoke(attacker, foe);
     }
 
@@ -351,6 +358,11 @@ public sealed partial class CombatSystem : IWorldSystem
         if (HasFeat(c, FeatBlooded)) bonus += RI("BLOODED_INITIATIVE_BONUS", 2);
         if (HasFeat(c, FeatThug)) bonus += RI("THUG_INITIATIVE_BONUS", 2);
         bonus += c.Overrides?.InitiativeModifier ?? 0;
+        bonus += ForkInitiative.Bonus(_world, c);   // 接口 202: initiative bonus effects
+        bonus += OpenWinter.Game.Rules.ForkBonuses.ToInitiative(_world, c);   // request 345
+        bonus += OpenWinter.Game.Rules.ForkLanguageExtras.InitiativeBonus(_world, c);   // request 349 X1
+        bonus += OpenWinter.Game.Rules.ForkFeatTerrain.Initiative(_world, c);   // request 393
+        bonus += OpenWinter.Game.Rules.ForkRods.Initiative(_world, c);   // request 397: Rod of Alertness
         if (ForkClassRules.Pnp(_world)) bonus += ForkClassRules.AbilityCheck(_world, c, NwRules.AbilityDex);   // initiative is a Dexterity check
         return bonus + DervishRules.InitiativeBonus(_world, c) + ForkRogueClassRules.InitiativeBonus(_world, c);
     }
@@ -375,6 +387,23 @@ public sealed partial class CombatSystem : IWorldSystem
                     attacker.Actions.Remove(action);
                 }
             Stop(attacker);
+        }
+    }
+
+    /// <summary>The two stop attacking each other (a parley made, request 349); other fights go on.</summary>
+    public void StopBetween(Creature a, Creature b)
+    {
+        foreach (var (attacker, victim) in new[] { (a, b), (b, a) })
+        {
+            bool aimed = _states.TryGetValue(attacker.Id, out var s) && (s.Target == victim.Id || s.SwingTarget == victim.Id);
+            foreach (var action in attacker.Actions.ToList())
+                if (action is AttackAction attack && attack.Target == victim.Id)
+                {
+                    attack.Cancel(_world, attacker);
+                    attacker.Actions.Remove(action);
+                    aimed = true;
+                }
+            if (aimed) Stop(attacker);
         }
     }
 
@@ -410,6 +439,13 @@ public sealed partial class CombatSystem : IWorldSystem
     /// GetAttackTarget (see <see cref="CombatState.SwingTarget"/>); also none for a creature that can't move whose target
     /// is out of its reach (<see cref="ReportedTarget"/>).
     /// </summary>
+    /// <summary>How long (s) a creature counts as having attacked someone: a round.</summary>
+    public const double RecentSeconds = 6;
+
+    /// <summary>Those the creature swung at within the last round (request 396).</summary>
+    public IEnumerable<uint> AttackedRecently(GameObject o) =>
+        _states.TryGetValue(o.Id, out var s) ? s.Recent.Where(r => _world.Time - r.At <= RecentSeconds).Select(r => r.Id).ToList() : Enumerable.Empty<uint>();
+
     public uint SwingTargetOf(GameObject o)
     {
         if (!_states.TryGetValue(o.Id, out var s) || _world.Get(s.SwingTarget) == null) return GameObject.InvalidId;
@@ -443,6 +479,9 @@ public sealed partial class CombatSystem : IWorldSystem
         TwoHandedWeapons.FreeOffHand(_world, c);
         OpenWinter.Game.Rules.ForkRun.Stop(_world, c);                 // a run ends with an attack
         s.Plan = DervishRules.StartRound(_world, c, Rules.PlanRound(c).ToList());
+        if (s.Plan.Count > 1 && OpenWinter.Game.Rules.ForkConstruct.Disabled(_world, c)) s.Plan.RemoveRange(1, s.Plan.Count - 1);   // request 485: disabled, one swing
+        s.Hands = new HandHits();
+        s.Rend = null;
         // An attack of opportunity owed from a cast is this round's first swing, on top of its own attacks.
         if (_world.Get(s.OpportunityNextRound) is Creature owed && owed.Area == c.Area && !owed.IsDead)
             s.Plan.Insert(0, new PlannedAttack { Weapon = Creature is { } rules ? OpportunityWeapon(rules, c) : null, OpportunityTarget = owed.Id });
@@ -665,7 +704,7 @@ public sealed partial class CombatSystem : IWorldSystem
 
             var main = Creature?.Weapons(c).Main;
             bool ranged = main != null && (Creature?.Stats(main).Ranged ?? false);
-            float reach = ranged ? RangedReachOf(main) : MeleeReach(c, target);
+            float reach = ranged ? RangedReachOf(c, main) : MeleeReach(c, target);
             float stand = ranged ? RangedDistance(c, target) : MeleeDistance(c, target);
             float dist = Distance2(c, target);
             // Rounds then follow one another while the fight lasts, wherever the target goes.
@@ -733,9 +772,16 @@ public sealed partial class CombatSystem : IWorldSystem
         StepThreats();
     }
 
-    /// <summary>Creatures that are helpless, dazed, frightened, turned or knocked down don't attack.</summary>
-    public static bool CanAttack(Creature c)
+    /// <summary>
+    /// Creatures that are helpless, dazed, frightened, turned or knocked down don't attack; nor does a calmed or pacified one
+    /// (接口 156, 221, 294), unless only <paramref name="defending"/> itself (parrying, deflecting arrows).
+    /// </summary>
+    public static bool CanAttack(Creature c, bool defending = false)
     {
+        if (!defending && (OpenWinter.Game.Rules.ForkConditions.Pacified(c) || ForkPacified.Is(c) || ForkPacified.NoPhysical(c))) return false;
+        if (OpenWinter.Game.Combat.ForkWhirlwind.Whirling(c)) return false;   // request 424: a whirlwind makes no slam attack
+        if (ForkGolems.IsDisassembled(c)) return false;                          // request 440: a rope golem in its heap
+        if (ForkVortex.InForm(c)) return false;                                  // a whirlpool makes no slam attacks (MM water elemental)
         if (c.IsDead || c.Player?.IsAreaLoading == true || CombatVision.Helpless(c) || OpenWinter.Game.Rules.CreatureRules.IsBurrowing(c) && !OpenWinter.Game.Rules.ForkBurrow.FightingBelow(c)) return false;
         foreach (var e in c.Effects)
             if (e.Type is CombatK.EffectDazed or CombatK.EffectFrightened or CombatK.EffectTurned or CombatK.EffectKnockdown) return false;
@@ -784,7 +830,7 @@ public sealed partial class CombatSystem : IWorldSystem
     /// 3.3 m from a goblin, 4.1 m from a red dragon).
     /// </summary>
     public float MaxAttackRange(Creature c, GameObject target) =>
-        Creature is { } r && r.Weapons(c).Main is { } w && r.Stats(w).Ranged ? (NetWeapon.IsPnpNet(_world, w) ? NetWeapon.RangeMetres : TableReach(w)) : MeleeDistance(c, target) + 1.5f;
+        Creature is { } r && r.Weapons(c).Main is { } w && r.Stats(w).Ranged ? (NetWeapon.IsPnpNet(_world, w) ? NetWeapon.RangeMetres : TableReach(c, w)) : MeleeDistance(c, target) + 1.5f;
 
     /// <summary>Measured ranged closing distance: authored PrefAttackDist plus target HITDIST, kept inside the ranged reach.</summary>
     public float RangedDistance(Creature c, GameObject target)
@@ -795,20 +841,37 @@ public sealed partial class CombatSystem : IWorldSystem
         if (!float.IsFinite(pref) || pref < 0) pref = 30f;
         float hit = target is Creature t ? HitDistance(t) : 0f;
         // Stand inside the ranged reach, or an authored PrefAttackDist beyond it would stall the attacker.
-        return Math.Min(pref + hit, RangedReachOf(main) - 0.5f);
+        return Math.Min(pref + hit, RangedReachOf(c, main) - 0.5f);
     }
 
     /// <summary>How far a ranged weapon reaches: 40 m, or what a module set for its base item (NWNX_Weapon, parity suite nwnx_weapon).</summary>
-    float RangedReachOf(Item? weapon) =>
+    float RangedReachOf(Creature c, Item? weapon) =>
         NetWeapon.IsPnpNet(_world, weapon) ? NetWeapon.RangeMetres :
-        weapon != null && WeaponOverrides.RangedDistance.TryGetValue(weapon.BaseItem, out var over) ? over.Max : TableReach(weapon);
+        weapon != null && WeaponOverrides.RangedDistance.TryGetValue(weapon.BaseItem, out var over) ? over.Max : TableReach(c, weapon);
 
-    /// <summary>The ranged reach, or the weapon's own (fork_weaponrange Increments).</summary>
-    float TableReach(Item? weapon) =>
-        weapon != null && ForkWeaponRange.MaxRange(_world, weapon.BaseItem) is > 0 and var metres ? metres : RangedReach;
+    /// <summary>
+    /// The ranged reach, or the weapon's own (fork_weaponrange: Increments, default 10 or 5 thrown, of the increment as
+    /// Far Shot and Distance multiply it; request 233).
+    /// </summary>
+    float TableReach(Creature c, Item? weapon)
+    {
+        if (weapon == null || Creature is not { } r) return RangedReach;
+        bool thrown = r.Stats(weapon).Thrown;
+        return ForkWeaponRange.MaxRange(_world, c, weapon, thrown ? null : r.AmmoFor(c, weapon), thrown) is > 0 and var metres ? metres : RangedReach;
+    }
 
     /// <summary>How far a creature can be and still hit in melee: a little beyond where it stands to fight.</summary>
     public float MeleeReach(Creature c, GameObject target) => MeleeDistance(c, target) + 0.5f + OpenWinter.Game.Rules.CreatureRules.ExtraReach(_world, c);
+
+    /// <summary>
+    /// A melee blow at one who isn't adjacent: farther than it would reach without its reach weapon and its own long reach
+    /// (cover then counts as for a shot, PHB p.150).
+    /// </summary>
+    public bool ReachBlow(Creature c, GameObject target)
+    {
+        var weapon = Creature is { } r ? ForkWeapons.MeleeInHand(_world, r, c, out _) : null;
+        return Distance2(c, target) > MeleeReach(c, target) - ForkWeapons.ExtraReach(_world, c, weapon) - OpenWinter.Game.Rules.CreatureRules.ExtraReach(_world, c);
+    }
 
     /// <summary>
     /// Inside the reach of a weapon that only strikes at a distance (a longspear: fork_weaponuse ReachFeet without
@@ -857,7 +920,7 @@ public sealed partial class CombatSystem : IWorldSystem
         if (CreatureRules.MovementSpeedFactor(_world, c) > 0) return s.Target;
         var main = Creature?.Weapons(c).Main;
         bool ranged = main != null && (Creature?.Stats(main).Ranged ?? false);
-        return Distance2(c, t) <= (ranged ? RangedReachOf(main) : MeleeReach(c, t)) ? s.Target : GameObject.InvalidId;
+        return Distance2(c, t) <= (ranged ? RangedReachOf(c, main) : MeleeReach(c, t)) ? s.Target : GameObject.InvalidId;
     }
 
     void RunEndRound(Creature c) => _world.RunEvent(c, "ScriptEndRound", new EventContext());
@@ -919,6 +982,11 @@ public sealed partial class CombatSystem : IWorldSystem
         ForkFlight.DiveSwing(_world, c, target, a);
         if (Nwnx.Plugins.DamagePlugin.HasAttackEvent(_world, c.Id)) (a.AttackNumber, a.ExtraAttack) = AttackNumber(s.Plan, planned, s.OpportunitySwings);
         if (planned.OpportunityTarget != GameObject.InvalidId) a.Kind = AttackKind.Opportunity;
+        else
+        {
+            a.Hands = s.Hands;
+            a.FullAttack = RoundSwingIsFullAttack(a);
+        }
         if (s.PendingFeat >= 0 && !planned.OffHand)
         {
             ApplyPendingFeat(a, s.PendingFeat, s.PendingSubFeat);
@@ -931,12 +999,15 @@ public sealed partial class CombatSystem : IWorldSystem
         // shot itself puts its target in combat.
         var broadcast = Nwnx.NwnxEvent.Begin(_world, "NWNX_ON_BROADCAST_ATTACK_OF_OPPORTUNITY", c)?.Add("TARGET_OBJECT_ID", target).Add("MOVEMENT", false);
         bool provoke = broadcast?.Before() != true;
+        if (!a.Ranged) OpenWinter.Game.Rules.ForkContingency.Attacked(_world, target);
         if (provoke && (a.Ranged || ForkWeapons.ProvokesLikeAShot(_world, a.Weapon)) && a.Kind == AttackKind.Normal) ProvokeShot(c);
         broadcast?.After();
         if (c.IsDead) return;
         if (a.Ranged && a.Weapon is { } bow && !ReloadBeforeShot(c, s, bow)) return;
         s.SwingTarget = target.Id;
         s.LastSwingAt = _world.Time;
+        s.Recent.RemoveAll(r => _world.Time - r.At > RecentSeconds);
+        s.Recent.Add((target.Id, _world.Time));
         Resolve(a, swing, a.Ranged ? RangedImpactDelay(a.Distance) : ImpactDelay);
         if (a.Ranged && a.Weapon is { } shot && ForkWeapons.ReloadCost(_world, c, shot) != ForkWeapons.ReloadNone) s.Unloaded = shot.Id;
     }

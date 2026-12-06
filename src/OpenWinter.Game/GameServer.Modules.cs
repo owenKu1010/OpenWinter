@@ -17,9 +17,12 @@ public sealed partial class GameServer
         if (string.IsNullOrWhiteSpace(name) || name.Contains('/') || name.Contains('\\')
             || name.Contains("..") || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0) return null;
         var paths = World.Resources.Paths;
-        var folders = new[] { paths.UserFolder("modules"),
-            _options.ModulePath is { } current ? Path.GetDirectoryName(Path.GetFullPath(current)) : null,
+        var current = _options.ModulePath is { } running ? Path.GetDirectoryName(Path.GetFullPath(running)) : null;
+        var folders = new[] { paths.UserFolder("modules"), current,
             Path.Combine(paths.GameRoot, "data", "nwm"), Path.Combine(paths.GameRoot, "data", "mod") };
+        // A pack edition's chapters bear their originals' names: the copy beside this one comes first.
+        if (current != null && string.Equals(Path.GetFileName(Path.GetDirectoryName(current)), GamePaths.PackEditionFolder, StringComparison.OrdinalIgnoreCase))
+            (folders[0], folders[1]) = (current, folders[0]);
         foreach (var folder in folders.OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase))
             foreach (var suffix in Path.HasExtension(name) ? new[] { "" } : new[] { ".mod", ".nwm" })
             {
@@ -43,7 +46,8 @@ public sealed partial class GameServer
                 var bic = ObjectSerializer.CreatureGff(old, actor, 0xFFFFFFFF, asCharacter: true);
                 // Native cross-module transfer uses character persistence: inventory locals survive,
                 // while the PC's module locals, effects and action queue do not.
-                bic.SetList("VarTable", Rules.ForkRaceOverlay.Carried(actor));   // but a race laid over it stays
+                // A race laid over it stays, so do the soulmelds it has shaped, and the rule of the familiar it has is the character's own, as its type is.
+                bic.SetList("VarTable", Rules.ForkRaceOverlay.Carried(actor).Concat(Rules.ForkIncarnum.Carried(actor)).Concat(Rules.ForkCarryAssociates.Pack(old, actor)).Concat(bic.GetList("VarTable").Where(v => v.GetString("Name") == Rules.FamiliarTables.PnpLocal)).ToList());
                 return (Session: s, Bic: bic, actor.VaultFile);
             }).ToList();
             if (transfers.Count == 0) throw new InvalidOperationException("No player characters to transfer.");
@@ -58,13 +62,17 @@ public sealed partial class GameServer
                 // the campaign keeps its rules; a module that had fixed them doesn't pass them on
                 ClassicChoice = old.RulesFixedByModule ? old.ClassicChoice : old.ClassicRules,
                 TurnBasedChoice = old.TurnBasedFixedByModule ? old.TurnBasedChoice : old.TurnBasedWanted,
-                IncarnumChoice = old.IncarnumFixedByModule ? old.IncarnumChoice : old.IncarnumWanted,
                 BuffInstant = old.BuffInstant,
                 NeutralClericsInflict = old.NeutralClericsInflict,
                 PnpOffChoice = old.PnpOffChoice,
+                PnpOff2Choice = old.PnpOff2Choice,
+                PnpOff3Choice = old.PnpOff3Choice,
                 CharGenRoll = old.CharGenRoll,
                 CampaignFrom = (old.Clock.DayNumber, old.Clock.HourOfDay, old.CampaignHours),
             };
+            old.CarrySystems(next);
+            foreach (var (k, v) in old.PrcSwitchChoices) next.PrcSwitchChoices[k] = v;
+            next.RacialHitDiceChoice = old.RacialHitDiceFixedByModule ? old.RacialHitDiceChoice : old.RacialHitDiceMode;
             next.System<PersistenceSystem>().RootOverride = old.System<PersistenceSystem>().RootOverride;
             if (old.Scripts != null)
             {
@@ -72,6 +80,7 @@ public sealed partial class GameServer
                 next.Scripts!.Log = old.Scripts.Log;
             }
             next.LoadModule();
+            Players.ForkPartyControl.Carry(old, next);
             if (next.FindArea(next.Module.EntryArea) == null)
                 throw new InvalidDataException("Module has no valid entry area.");
             var characters = transfers.Select(t => (t.Session,
@@ -81,8 +90,8 @@ public sealed partial class GameServer
             foreach (var s in _sessions)
             {
                 if (s.Creature is not { } pc) continue;
-                foreach (var window in old.System<Players.NuiService>().Windows(pc).ToList())
-                    old.Output?.Notify("nui-close", pc, new { token = window.Token }, pc);
+                foreach (var owner in new[] { pc, s.PlayerCreature }.OfType<Creature>().Distinct())   // 接口 315
+                    old.System<Players.NuiService>().CloseAll(owner);
                 s.Send(new DialogMessage { Ended = true }.Write());
                 old.Output?.Notify("pause", pc, new { state = 0 }, pc);
                 old.Output?.Notify("cutscene", pc, new { enabled = false, leftClick = false }, pc);
@@ -98,7 +107,7 @@ public sealed partial class GameServer
                 s.Send(new WelcomeMessage
                 {
                     ModuleName = next.Module.Name.Resolve(next.Resources.Talk),
-                    CustomTlk = next.Module.Ifo.GetString("Mod_CustomTlk"),
+                    CustomTlk = ResMan.ModuleTlk(next.Module.Ifo),
                     Haks = ResMan.ModuleHaks(next.Module.Ifo).ToList(),
                     Files = Content?.Files.ToList() ?? [],
                 }.Write());
@@ -107,6 +116,7 @@ public sealed partial class GameServer
                 actor.VaultFile = vaultFile;
                 SetPlayerSpeeds(actor);
                 EnterWorld(session, actor);
+                Rules.ForkCarryAssociates.Restore(next, actor);   // request 454: the henchmen the player made
             }
             old.System<PersistenceSystem>().Dispose();
             previousResources?.Dispose();

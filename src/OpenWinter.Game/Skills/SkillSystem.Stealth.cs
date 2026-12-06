@@ -79,7 +79,7 @@ public sealed partial class SkillSystem
                     if (ev?.Before() == true) { ev.After(); return false; }
                     c.StealthMode = on;
                     if (on) EndRevealsOutOfSight(c);
-                    if (on && (ev is { HasResult: true } ? ev.Result == "1" : HasFeat(c, SkillIds.FeatHideInPlainSight))) HideInPlainSight(c);
+                    if (on && (ev is { HasResult: true } ? ev.Result == "1" : HasFeat(c, SkillIds.FeatHideInPlainSight) || Combat.UltimateRangerRules.HidesInPlainSight(_world, c) || ShadowBlend(c))) HideInPlainSight(c);
                     ModeChanged(c, mode, on);
                     ev?.After();
                 }
@@ -121,6 +121,16 @@ public sealed partial class SkillSystem
     /// pass (nwserver stealth_rules hips: the observer gets inaudible and vanished events). Without it, entering
     /// stealth in view hides nothing: a creature that is seen and heard isn't checked while it stays in sight.
     /// </summary>
+    public const string ShadowBlendLocal = "OW_SHADOW_BLEND";
+
+    /// <summary>
+    /// Request 440 (MM3 shadestell golem, Shadow Blend): in any light but full daylight the creature can hide even while watched, as with Hide in
+    /// Plain Sight; torches and light spells do not undo it. Full daylight is the sun in an outdoor area by day (a daylight spell is not judged).
+    /// Creature int <see cref="ShadowBlendLocal"/> non-zero.
+    /// </summary>
+    public bool ShadowBlend(Creature c) =>
+        c.Locals.Ints.GetValueOrDefault(ShadowBlendLocal) != 0 && !(c.Area is { IsInterior: false, IsUnderground: false } && _world.Clock.IsDay);
+
     void HideInPlainSight(Creature c)
     {
         if (c.Area == null) return;
@@ -165,6 +175,7 @@ public sealed partial class SkillSystem
     public bool AlwaysPerceives(Creature observer, Creature target)
     {
         if (observer == target || observer.Player?.IsDM == true) return true;
+        if (Rules.ForkUnaware.Of(observer, target)) return false;   // 接口 287
         if (observer.Master == target.Id || target.Master == observer.Id) return true;
         if (observer.Master != GameObject.InvalidId && observer.Master == target.Master) return true;
         // Players see their party members (not measurable on nwserver; NPC factions are measured not to).
@@ -214,6 +225,16 @@ public sealed partial class SkillSystem
 
     // ------------------------------------------------------------------ checks
 
+    /// <summary>Creature int (request 469, a topiary guardian; tabletop rules): while it stands still and is not fighting it looks like what it imitates, and an observer must beat this DC with Spot to see it for what it is.</summary>
+    public const string MotionlessDcLocal = "OW_MOTIONLESS_DC";
+
+    /// <summary>The DC of <see cref="MotionlessDcLocal"/> that holds now, or 0 (no variable, moving, in combat, or the classic rules).</summary>
+    public int MotionlessDC(Creature hider)
+    {
+        int dc = hider.Locals.Ints.GetValueOrDefault(MotionlessDcLocal);
+        return dc > 0 && PnpRules && Still(hider) && !hider.InCombat ? dc : 0;
+    }
+
     /// <summary>
     /// Whether <paramref name="observer"/> spots stealthy <paramref name="hider"/> now (perception has made sure it is
     /// in Spot range and sight, not invisible to it, and the observer isn't blind). A tie goes to the hider. There is no
@@ -238,10 +259,10 @@ public sealed partial class SkillSystem
         int spot = Rank(observer, SkillIds.Spot) + ForkClassRules.FoeSkillBonus(_world, observer, hider, SkillIds.Spot);
         int total = (ActiveObserver(_world, observer) ? spot : spot / 2) + DiceOf(observer).Spot
             + (int)(observer.Area?.Are.GetInt("ModSpotCheck") ?? 0)
-            - DiceOf(hider).Hide - Rank(hider, SkillIds.Hide);
-        total += Situation(observer, hider);
+            - (MotionlessDC(hider) is > 0 and var motionless ? motionless : DiceOf(hider).Hide + Rank(hider, SkillIds.Hide));
+        total += Situation(observer, hider) + (MotionlessDC(hider) > 0 ? StillHiderPenalty : 0);   // the DC is the whole of it
         total += SpotSizeBetween(CreatureRules.CreatureSize(_world, hider), CreatureRules.CreatureSize(_world, observer));
-        return total + NightModifier(observer, hider);
+        return total + NightModifier(observer, hider) - Rules.ForkAreaLight.HideBonus(_world, hider);   // 接口 262: a darkened zone hides
     }
 
     /// <summary>
@@ -350,7 +371,9 @@ public sealed partial class SkillSystem
         foreach (var key in _shown.Keys.Where(k => !live.Contains(k)).ToList())
         {
             _shown.Remove(key);
-            if (_world.Get<Creature>(key.Pc) is { } pc && _world.Get(key.Target) is { } t)
+            // Not for a viewer nobody plays any more (party control moved on): its player now sees through another
+            // creature, and "no longer hidden" from this one would show what that one can't perceive.
+            if (_world.Get<Creature>(key.Pc) is { IsControlled: true } pc && _world.Get(key.Target) is { } t)
                 _world.Output.Notify("stealth-visibility", t, new { target = t.Id, stealth = false, seen = true, heard = true }, pc);
         }
     }

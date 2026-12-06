@@ -11,6 +11,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\OpenWinter.Game\OpenWinter.Game.csproj" />
     <ProjectReference Include="..\..\src\OpenWinter.Net.Nwn\OpenWinter.Net.Nwn.csproj" />
+    <ProjectReference Include="..\..\src\OpenWinter.Editor\OpenWinter.Editor.csproj" />
   </ItemGroup>
   <ItemGroup>
     <None Include="Data\**" CopyToOutputDirectory="PreserveNewest" LinkBase="Data" />

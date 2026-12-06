@@ -89,6 +89,16 @@ public sealed class ItemProperty
     public uint Creator = GameObject.InvalidId;
     /// <summary>The spell that made the property (NWNX_ItemProperty), or -1.</summary>
     public int SpellId = -1;
+    /// <summary>
+    /// What overcomes a damage reduction property by the book (<see cref="Rules.ReductionBypass.Parse"/>), set by a script
+    /// (NWNX OpenWinter.ReductionBypass); empty goes by its power. Saved as the property's OW_Bypass.
+    /// </summary>
+    public string Bypass = "";
+    public const string BypassField = "OW_Bypass";
+    /// <summary>The caster level of the spell that made it (0: not known), who cast it by name, and which cast (ForkCasts; 0: none).</summary>
+    public int CasterLevel;
+    public string CreatorName = "";
+    public int CastId;
     /// <summary>Stored on an item (loaded with it or added by AddItemProperty), not just a script's value.</summary>
     public bool OnItem;
     /// <summary>

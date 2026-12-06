@@ -101,7 +101,7 @@ public sealed class PickUpItemAction : ItemAction, IGroundReach
     public override ActionStatus Step(World world, GameObject owner, float dt)
     {
         if (world.Get<Item>(ItemId) is not { Area: not null } item || item.Possessor != GameObject.InvalidId || !item.UseableOnGround
-            || owner is Creature && owner.Area != item.Area)
+            || owner is Creature && owner.Area != item.Area || !Rules.ForkPlaneLayer.Touches(world, owner, item))   // 接口 330
         {
             Cancel(world, owner);
             return Fail(world, "ActionPickUpItem");
@@ -123,6 +123,11 @@ public sealed class PickUpItemAction : ItemAction, IGroundReach
             float duration = creature.HasPlayer ? PlayerDuration : Duration;
             _notice.Update(world, creature, item.Id, duration - _elapsed);
             if ((_elapsed += dt) < duration) return ActionStatus.InProgress;
+        }
+        if (owner is Creature mover && !Rules.ForkPlaneTraits.CanMove(world, mover))
+        {
+            if (mover.IsPC) world.Output?.SendMessage(mover, "This plane is static: the item will not budge.");
+            return Fail(world, "ActionPickUpItem");
         }
         if (Cell is { } cell)
         {

@@ -17,6 +17,12 @@ namespace OpenWinter.Game.Combat;
 /// for none), Flag (what the engine does itself) and Element/Die (the dice a burst or thundering weapon adds to a critical).
 /// Natural weapons (fists, or one kind of creature weapon) keep their powers on the creature.
 /// Every ability works only while the Kensai is lawful (an alignment that has changed breaks the oath).
+/// 接口 160 (Complete Warrior p.50–51, ex-kensai): under the PnP rules a broken oath stays broken until an atonement: the
+/// local <see cref="BrokenLocal"/> (also on the skin) is set when the Kensai is seen not lawful, gives its signature weapon
+/// away or sells it (the event <see cref="ForsakeEvent"/> first, which may skip it; dropping it or putting it in a
+/// container only fires the event), or a script says so. It loses every Kensai ability and can't take Kensai levels until
+/// an atonement (a spell whose spells.2da Label holds "Atonement") from a caster of its alignment lands on it while it is
+/// lawful (or turns lawful afterwards). The classic rules keep the alignment alone.
 /// </summary>
 public static class KensaiRules
 {
@@ -31,7 +37,7 @@ public static class KensaiRules
     public const string MercyOffLocal = "ZH_KS_MERCY_OFF", WithstandLocal = "ZH_KS_WITHSTAND";
     public const string MisalignedTag = "ZH_KS_MISALIGNED";
     const string Fists = "fists", Natural = "nat:";
-    /// <summary>The Kensai's table before the shared one; still read while fork_weaponability.2da has no Kensai column.</summary>
+    /// <summary>The Kensai's table before the shared one; still read while fork_weapability.2da has no Kensai column.</summary>
     public const string Table = "fork_kensai";
     /// <summary>The local (on the weapon, or the creature for fists) that keeps the chosen abilities as a mask of bits.</summary>
     public const string MaskLocal = "ZH_KS_ABIL";
@@ -39,7 +45,7 @@ public static class KensaiRules
     const int MaxEnhancement = 5, Permanent = 2, XpPerSquare = 40, BaneBonus = 2, PhysicalRow = 4, TwoD6 = 10;
     public const int FlagSpeed = 1, FlagVorpal = 2, FlagWounding = 3, FlagDisruption = 4, FlagBurst = 5, FlagThundering = 6, FlagVicious = 7,
         FlagMerciful = 8, FlagDistance = 9, FlagSeeking = 10, FlagBane = 11, FlagDefending = 12, FlagBrilliant = 13, FlagMightyCleaving = 14,
-        FlagKiFocus = 15, FlagSpellStoring = 16;
+        FlagKiFocus = 15, FlagSpellStoring = 16, FlagGhostTouch = 17, FlagThrowing = 18, FlagReturning = 19;
     /// <summary>
     /// The player's choices for the newer abilities: how much enhancement defending moves to AC; 1 to catch the next spell cast at the
     /// Kensai in a spell storing weapon; 1 to hold the stored spell instead of letting it go on the next hit.
@@ -50,6 +56,10 @@ public static class KensaiRules
     const string StoredLevel = "ZH_KS_SP_CL", StoredMeta = "ZH_KS_SP_META", StoredClass = "ZH_KS_SP_CLASS", StoredSpellLevel = "ZH_KS_SP_LVL",
         StoredDc = "ZH_KS_SP_DC";
     const int MaxStoredLevel = 3;
+    public const string BrokenLocal = "OW_KENSAI_BROKEN", AtonedLocal = "OW_KENSAI_ATONED", ForsakeEvent = "OW_ON_KENSAI_FORSAKE",
+        OathEvent = "OW_ON_KENSAI_OATH";
+    public const string Alignment = "ALIGNMENT", Forsaken = "FORSAKE", Script = "SCRIPT", Atoned = "ATONED";
+    public const string Dropped = "DROPPED", Stored = "STORED", Given = "GIVEN", Sold = "SOLD";
 
     /// <summary>Why a weapon can't be given a power, as a negative price (the script's message number).</summary>
     public const int NotKensai = -1, NoFocus = -2, WrongWeapon = -3, LevelLimit = -4, HasIt = -5, NeedsEnhancement = -6, EnhancementLimit = -7,
@@ -57,11 +67,14 @@ public static class KensaiRules
 
     static bool Lawful(Creature c) => CreatureRules.LawChaos(c.LawfulChaotic) == NwRules.AlignLawful;
 
+    /// <summary>Lawful, and (PnP) no broken oath waiting for an atonement.</summary>
+    public static bool Keeps(World w, Creature c) => Lawful(c) && !(ForkClassRules.Pnp(w) && Broken(c));
+
     /// <summary>The creature has the feat and still keeps its oath.</summary>
-    public static bool Has(World w, Creature c, int feat) => Lawful(c) && CreatureRules.HasFeat(w, c, feat, ignoreUses: true);
+    public static bool Has(World w, Creature c, int feat) => Keeps(w, c) && CreatureRules.HasFeat(w, c, feat, ignoreUses: true);
 
     /// <summary>The Kensai level behind a feat (fork_classfeat.2da), 0 without it.</summary>
-    static int Level(World w, Creature c, int feat) => Lawful(c) ? DervishRules.Level(w, c, feat) : 0;
+    static int Level(World w, Creature c, int feat) => Keeps(w, c) ? DervishRules.Level(w, c, feat) : 0;
 
     static int Int(GameObject o, string name) => o.Locals.Ints.GetValueOrDefault(name);
 
@@ -90,7 +103,7 @@ public static class KensaiRules
     /// <summary>Fists or a kind of natural weapon is the signature weapon (its powers sit on the creature).</summary>
     static bool BodyChosen(World w, Creature c) => (Chosen(c) == Fists || Chosen(c).StartsWith(Natural, StringComparison.Ordinal)) && Has(w, c, FeatSignature);
 
-    static bool PrcUnarmed(Item i) => i.Tag.StartsWith("prc_unarmed_", StringComparison.OrdinalIgnoreCase)
+    internal static bool PrcUnarmed(Item i) => i.Tag.StartsWith("prc_unarmed_", StringComparison.OrdinalIgnoreCase)
         || i.Template.GetString("TemplateResRef").StartsWith("prc_unarmed_", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>An unarmed strike, also as PRC8 makes one (a creature weapon it puts on the character).</summary>
@@ -105,7 +118,7 @@ public static class KensaiRules
     public static IEnumerable<ItemProperty> FistProperties(AttackContext a) =>
         BodyStrikes(a) ? Powers(a.World, FistInt(a.Attacker, EnhLocal), FistInt(a.Attacker, AbilLocal), FistInt(a.Attacker, BaneLocal), FistInt(a.Attacker, EnhLocal)) : [];
 
-    /// <summary>The Kensai's column of fork_weaponability.2da (the bits are the rows of the old fork_kensai.2da, which is read without it).</summary>
+    /// <summary>The Kensai's column of fork_weapability.2da (the bits are the rows of the old fork_kensai.2da, which is read without it).</summary>
     public const string Column = "Kensai";
 
     static WeaponAbilities.Set Abilities(World w) => WeaponAbilities.Of(w, Column, Table);
@@ -247,6 +260,7 @@ public static class KensaiRules
             var t = Abilities(w);
             int row = choice - 1;
             if (!t.Has(row)) return WrongWeapon;
+            if (!ForkClassRules.Pnp(w) && t.GetInt(row, "Flag", 0) is FlagGhostTouch or FlagThrowing or FlagReturning) return WrongWeapon;   // request 456, 16: the swordsage's own, tabletop only
             if (HasRow(mask, row)) return HasIt;
             if (Math.Max(enhancement, nativeEnhancement) < 1) return NeedsEnhancement;
             if (!Fits(stats, t.GetInt(row, "Kind", 0))) return WrongWeapon;
@@ -370,7 +384,7 @@ public static class KensaiRules
     /// <summary>The engine's own ability (Flag) is on what this attack strikes with.</summary>
     static bool Flagged(AttackContext a, int flag) => HasFlag(a.World, Mask(a), flag);
 
-    /// <summary>The OnHit scripts (fork_weaponability.2da) of the abilities on what this attack strikes with.</summary>
+    /// <summary>The OnHit scripts (fork_weapability.2da) of the abilities on what this attack strikes with.</summary>
     public static IEnumerable<string> HitScripts(AttackContext a) => Mask(a) is not 0 and var mask ? Abilities(a.World).HitScripts(mask) : Array.Empty<string>();
 
     static bool HasFlag(World w, int mask, int flag)
@@ -390,6 +404,8 @@ public static class KensaiRules
 
     public static bool Vorpal(AttackOutcome o) => o.Roll == 20 && o.Critical && !o.CriticalImmune && Flagged(o.Context, FlagVorpal);
 
+    public static bool IsVorpal(AttackContext a) => Flagged(a, FlagVorpal);
+
     public static bool Wounds(AttackContext a) => Flagged(a, FlagWounding);
 
     /// <summary>Seeking (DMG 225): a ranged attack's miss chances don't apply.</summary>
@@ -397,6 +413,15 @@ public static class KensaiRules
 
     /// <summary>Distance (DMG 224): the range increment is doubled.</summary>
     public static bool Distant(AttackContext a) => a.Ranged && Flagged(a, FlagDistance);
+
+    /// <summary>Ghost touch (DMG 224), tabletop only: the blow strikes an incorporeal creature as usual (<see cref="ForkIncorporeal"/>).</summary>
+    public static bool GhostTouches(AttackContext a) => ForkClassRules.Pnp(a.World) && Flagged(a, FlagGhostTouch);
+
+    /// <summary>Throwing (DMG 226), tabletop only: the signature weapon is thrown without the -4 (<see cref="CombatSystem.ThrowMelee"/>).</summary>
+    public static bool Throws(AttackContext a) => ForkClassRules.Pnp(a.World) && Flagged(a, FlagThrowing);
+
+    /// <summary>Returning (DMG 225), tabletop only: the thrown signature weapon comes back to its owner's hand.</summary>
+    public static bool ComesBack(AttackContext a) => ForkClassRules.Pnp(a.World) && Flagged(a, FlagReturning);
 
     /// <summary>Merciful (DMG 225): the blow's damage is nonlethal, unless the Kensai has suppressed it.</summary>
     public static bool Merciful(AttackContext a) => Flagged(a, FlagMerciful) && Int(a.Attacker, MercyOffLocal) == 0;
@@ -580,10 +605,25 @@ public static class KensaiRules
     {
         if (skill == SkillIds.Concentration) return WarlordBonus(w, c);
         if (!CreatureRules.HasFeat(w, c, FeatProjection, ignoreUses: true)
-            || w.Resources.TwoDA("skills").Get(skill, "Label") is not ("Bluff" or "Persuade" or "GatherInformation" or "Intimidate")) return 0;
+            || !Projects(w, skill)) return 0;
         int level = Level(w, c, FeatProjection);
         return level >= 8 ? level : level / 2;
     }
+
+    /// <summary>What <see cref="DoubtPenalty"/> takes off.</summary>
+    public const int Doubted = 10;
+
+    /// <summary>
+    /// Request 278 (PnP): a creature that saw through a Ki Projection speaker's bluff (<see cref="ForkLies.Doubts"/>) has +10
+    /// against its Bluff, Diplomacy, Gather Information and Intimidate until trust is won back. Returned as what the speaker's
+    /// check loses (0 or -10), for a check or a contest against <paramref name="listener"/>.
+    /// </summary>
+    public static int DoubtPenalty(World w, Creature speaker, GameObject? listener, int skill) =>
+        listener is Creature other && other != speaker && ForkRaceGaps.Tabletop(w) && ForkLies.Doubts(speaker, other)
+        && CreatureRules.HasFeat(w, speaker, FeatProjection, ignoreUses: true) && Projects(w, skill) ? -Doubted : 0;
+
+    static bool Projects(World w, int skill) =>
+        w.Resources.TwoDA("skills").Get(skill, "Label") is "Bluff" or "Persuade" or "GatherInformation" or "Intimidate";
 
     /// <summary>
     /// Ki Warlord: where there is fighting, allies within 30 feet of one have a +1 morale bonus on attack rolls, Will saves and
@@ -642,7 +682,111 @@ public static class KensaiRules
         return total;
     }
 
+    // ------------------------------------------------------------------ the oath (接口 160)
+
+    /// <summary>A broken oath is waiting for an atonement (the local, or the skin's).</summary>
+    public static bool Broken(Creature c) => FistInt(c, BrokenLocal) == 1;
+
+    /// <summary>The Kensai class: the fork_classfeat row giving the signature weapon; -1 without one.</summary>
+    public static int ClassId(World w)
+    {
+        var t = w.Resources.TwoDA("fork_classfeat");
+        for (int i = 0; i < t.RowCount; i++)
+            if (t.GetInt(i, "Feat", -1) == FeatSignature) return t.GetInt(i, "Class", -1);
+        return -1;
+    }
+
+    static bool IsKensai(World w, Creature c) => CreatureRules.HasFeat(w, c, FeatSignature, ignoreUses: true);
+
+    /// <summary>
+    /// Breaks the Kensai's oath (PnP rules; false under the classic rules or when it is broken already), firing
+    /// <see cref="OathEvent"/> (REASON, ITEM) and telling a player.
+    /// </summary>
+    public static bool BreakOath(World w, Creature c, string reason, Item? item = null)
+    {
+        if (!ForkClassRules.Pnp(w) || Broken(c)) return false;
+        Remember(c, BrokenLocal, 1);
+        Forget(c, AtonedLocal);
+        Nwnx.NwnxEvent.Begin(w, OathEvent, c)?.Add("REASON", reason).Add("ITEM", item).Fire();
+        if (c.IsPC) w.Output?.SendMessage(c, "你违背了剑圣的誓言，失去所有剑圣能力，也不能再升剑圣等级，直到有人为你施放赎罪术。");
+        return true;
+    }
+
+    /// <summary>
+    /// Ends a broken oath (an atonement). A Kensai not lawful now keeps it until it is lawful again, and is not seen as
+    /// breaking it anew meanwhile. False when nothing was broken.
+    /// </summary>
+    public static bool Atone(World w, Creature c)
+    {
+        if (!Broken(c)) return false;
+        Forget(c, BrokenLocal);
+        if (!Lawful(c)) Remember(c, AtonedLocal, 1);
+        Nwnx.NwnxEvent.Begin(w, OathEvent, c)?.Add("REASON", Atoned).Add("ITEM", (GameObject?)null).Fire();
+        if (c.IsPC) w.Output?.SendMessage(c, "赎罪术洗清了你违背的誓言。");
+        return true;
+    }
+
+    static void Forget(Creature c, string name)
+    {
+        c.Locals.Ints.Remove(name);
+        Skin(c)?.Locals.Ints.Remove(name);
+    }
+
+    /// <summary>Once a second (SpellSystem): a Kensai seen not lawful has broken its oath (PnP rules).</summary>
+    public static void Poll(World w)
+    {
+        if (!ForkClassRules.Pnp(w)) return;
+        foreach (var area in w.Areas)
+            foreach (var c in area.Objects.OfType<Creature>())
+            {
+                if (c.IsDead || c.IsDestroyed || Broken(c) || !IsKensai(w, c)) continue;
+                if (Lawful(c)) { if (FistInt(c, AtonedLocal) != 0) Forget(c, AtonedLocal); continue; }
+                if (FistInt(c, AtonedLocal) == 0) BreakOath(w, c, Alignment);
+            }
+    }
+
+    /// <summary>A spell landed (SpellSystem.Landed): an atonement from a caster of the Kensai's alignment ends a broken oath.</summary>
+    public static void SpellLanded(World w, GameObject target, uint caster, int spell)
+    {
+        if (target is not Creature c || spell < 0 || !Broken(c) || !ForkClassRules.Pnp(w)) return;
+        if (w.Resources.TwoDA("spells").Get(spell, "Label").IndexOf("Atonement", StringComparison.OrdinalIgnoreCase) < 0) return;
+        if (w.Get(caster) is Creature by && by != c && (CreatureRules.LawChaos(by.LawfulChaotic) != CreatureRules.LawChaos(c.LawfulChaotic)
+            || CreatureRules.GoodEvil(by.GoodEvil) != CreatureRules.GoodEvil(c.GoodEvil))) return;
+        Atone(w, c);
+    }
+
+    /// <summary>
+    /// An item left a creature's hands of its own doing (InventorySystem: given, sold, dropped, put away). Its signature
+    /// weapon (or a bag holding it) fires <see cref="ForsakeEvent"/> (ITEM, HOW, TO); unless skipped, giving or selling it
+    /// breaks the oath (PnP rules).
+    /// </summary>
+    public static void LeftHands(World w, Creature c, Item item, GameObject? to)
+    {
+        if (!ForkClassRules.Pnp(w) || c.IsDead || c.IsDestroyed || Broken(c) || !IsKensai(w, c)) return;
+        string uuid = Uuid(w, c);
+        var weapon = new[] { item }.Concat(item.Inventory).FirstOrDefault(i => i.Locals.Strings.GetValueOrDefault(OwnerLocal) == uuid);
+        if (weapon == null) return;
+        string how = to switch { Store => Sold, Creature => Given, null => Dropped, _ => Stored };
+        if (Nwnx.NwnxEvent.Begin(w, ForsakeEvent, c)?.Add("ITEM", weapon).Add("HOW", how).Add("TO", to).Fire() == true) return;
+        if (how is Given or Sold) BreakOath(w, c, Forsaken, weapon);
+    }
+
+    /// <summary>Why a Kensai can't take a level in its class: a broken oath (PnP rules).</summary>
+    public static bool BarsLevel(World w, Creature c, int cls) => cls >= 0 && cls == ClassId(w) && ForkClassRules.Pnp(w) && Broken(c);
+
     // ------------------------------------------------------------------ for the scripts
+
+    /// <summary>KensaiOathBroken (push the creature): 1 when a broken oath waits for an atonement, 2 when not.</summary>
+    [Nwnx.NwnxFunc("OpenWinter", "KensaiOathBroken")]
+    static void BrokenCall(Nwnx.NwnxCall n) => n.Push(n.PopObject() is Creature c && Broken(c) ? 1 : 2);
+
+    /// <summary>KensaiBreakOath (push the creature): breaks its oath (a script's judgement); 1 done, 2 not (classic, or broken already).</summary>
+    [Nwnx.NwnxFunc("OpenWinter", "KensaiBreakOath")]
+    static void BreakCall(Nwnx.NwnxCall n) => n.Push(n.PopObject() is Creature c && BreakOath(n.World, c, Script) ? 1 : 2);
+
+    /// <summary>KensaiAtone (push the creature): ends a broken oath as an atonement does; 1 done, 2 nothing was broken.</summary>
+    [Nwnx.NwnxFunc("OpenWinter", "KensaiAtone")]
+    static void AtoneCall(Nwnx.NwnxCall n) => n.Push(n.PopObject() is Creature c && Atone(n.World, c) ? 1 : 2);
 
     /// <summary>KensaiQuote (push the Kensai, then the choice): the price, or why not (negative).</summary>
     [Nwnx.NwnxFunc("OpenWinter", "KensaiQuote")]
@@ -682,5 +826,5 @@ public static class KensaiRules
 
     /// <summary>KensaiLawful (push the creature): 1 when it still keeps its oath, 2 when not.</summary>
     [Nwnx.NwnxFunc("OpenWinter", "KensaiLawful")]
-    static void LawfulCall(Nwnx.NwnxCall n) => n.Push(n.PopObject() is Creature c && Lawful(c) ? 1 : 2);
+    static void LawfulCall(Nwnx.NwnxCall n) => n.Push(n.PopObject() is Creature c && Keeps(n.World, c) ? 1 : 2);
 }

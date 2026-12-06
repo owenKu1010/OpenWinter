@@ -23,6 +23,9 @@ static class SpellRequests
             DomainLevel = r.Int("domain", 0), Spontaneous = r.Bool("spontaneous"), FromPlayer = true,
             FormAbility = r.Bool("form"),
         };
+        // 玩家多挑的目标（灼热射线各道、分裂射线、连锁法术次要目标）；有带清单才算，空清单 = 其余都打第一个
+        if (r.Element("targets") is { ValueKind: System.Text.Json.JsonValueKind.Array } extra)
+            action.ExtraTargets = extra.EnumerateArray().Take(Rules.ForkCastTargets.Max).Select(e => e.TryGetUInt32(out uint u) ? u : GameObject.InvalidId).ToList();
         // Current classic/modern HUD requests omit the domain argument. Resolve
         // that UI choice against the player's own prepared slots only; script
         // ActionCastSpell and an explicit domain=0 retain native exact semantics.
@@ -38,18 +41,33 @@ static class SpellRequests
         }
         else if (r.Element("pos") != null) action.TargetLocation = new Location(r.Player.Area.Id, r.Vec("pos"), 0);
         else action.Target = r.Player.Id;
+        // A swift or immediate psionic power is not queued: it happens now (fork_powers.2da Action).
+        if (!action.FormAbility && Rules.ForkPsionics.ManifestAtOnce(r.World, r.Player, spell, action.Class, action.Target, action.TargetLocation)) return;
+        // 法术柄施法（眼魔法师）：自由动作，不排队、不占标准动作；每柄每轮一次与同方向三个由动作自己把关
+        if (!action.FormAbility && action.WouldUseStalk(r.World, r.Player))
+        {
+            action.TurnCostOverride = Combat.TurnEconomy.Free;
+            if (r.World.ActGates.Ask(r.Player).HasFlag(ActHold.Hold)) { r.World.Output?.SendMessage(r.Player, "It is not your turn."); return; }
+            if (action.Queued(r.World, r.Player)) CastSpellAction.RunAtOnce(r.World, r.Player, action);
+            return;
+        }
         // PnP 回合选项：一轮一个标准动作；瞬发（法术位自带、自动瞬发或突发瞬发）算迅捷动作；全力攻击中途不能再施法
         int castCost = action.WouldQuicken(r.World, r.Player) ? Combat.TurnEconomy.Swift : Combat.TurnEconomy.Standard;
+        // A 20th-level Spellthief may pay with stolen energy as an immediate action.
+        bool immediate = Rules.ForkSpellthief.PaysImmediately(r.World, r.Player, action);
+        if (immediate) castCost = Combat.TurnEconomy.Immediate;
+        else if (Rules.ForkSpellActions.Cost(r.World, r.Player, spell) is not Combat.TurnEconomy.None and var byFeat) castCost = byFeat;   // fork_spellaction
         action.TurnCostOverride = castCost;
         bool queued = false;
         string? why = null;
-        if (Combat.TurnEconomy.Check(r.World, r.Player, castCost, pnp) is { } blocked)
+        if (!action.RidesBonus(r.World, r.Player, castCost) && Combat.TurnEconomy.Check(r.World, r.Player, castCost, pnp) is { } blocked)
         {
             // 本轮动作已用完 → 不拒绝，排队等下一轮开始再放（主人指定的口径）
             if (!pnp) { r.World.Output?.SendMessage(r.Player, blocked); return; }
             queued = true;
             why = blocked;
         }
+        if (immediate && !queued) { Rules.ForkSpellthief.CastNow(r.World, r.Player, action); return; }
         if (action.Queued(r.World, r.Player))
         {
             if (queued)

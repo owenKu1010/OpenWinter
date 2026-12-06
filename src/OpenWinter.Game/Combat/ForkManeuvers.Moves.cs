@@ -18,6 +18,7 @@ public sealed partial class CombatSystem
     /// <summary>A creature local a player sets to 1 to step aside from an overrun instead of blocking it.</summary>
     public const string AvoidLocal = "OW_OVERRUN_AVOID";
     public const string ChargeTag = "OW_CHARGE_AC";
+    const int FeatRampagingBullRush = 5378, FeatCentaurTrample = 5418;
 
     readonly Dictionary<uint, double> _overruns = new(), _charges = new();
 
@@ -37,10 +38,27 @@ public sealed partial class CombatSystem
         if (CreatureRules.IsHelpless(c) || Movement.MaxSpeed(_world, c, out _, rooted: false) <= 0) return "You can't move.";
         float run = RunUp(c, t);
         if (run < 10 * Foot) return "You are too close to charge.";
-        if (run > 2 * ForkFlight.SpeedFeet(_world, c) * Foot) return "Your target is too far away to charge.";
+        // Its speed on the ground; on the wing, its flying speed.
+        int speed = CreatureRules.IsFlying(c) && ForkFlight.SpeedFeet(_world, c) is > 0 and var wing ? wing : CreatureRules.LandSpeedFeet(_world, c);
+        if (run > 2 * speed * Foot && !(Sprinting(c) is > 0 and var times && run <= times * speed * Foot)) return "Your target is too far away to charge.";
         if (!LineOfSight.Between(_world, c, t)) return "You can't see your target.";
         if (!ClearWay(c, t)) return "There is no clear way to charge.";
         return null;
+    }
+
+    /// <summary>
+    /// Creature local int: its Sprint (接口 343; MM cheetah): a charge may cover this many times its speed (10), once an hour.
+    /// <see cref="SprintAtLocal"/> is the game time (seconds) of the last such charge. Tabletop rules only.
+    /// </summary>
+    public const string SprintLocal = "OW_SPRINT", SprintAtLocal = "OW_SPRINT_AT";
+    public const int SprintHour = 3600;
+
+    /// <summary>The multiple of its speed the creature's next charge may cover (0: no Sprint, not tabletop rules, or used within the hour).</summary>
+    public int Sprinting(Creature c)
+    {
+        int times = c.Locals.Ints.GetValueOrDefault(SprintLocal);
+        if (times <= 0 || !ForkClassRules.Pnp(_world)) return 0;
+        return c.Locals.Ints.TryGetValue(SprintAtLocal, out int at) && _world.GameTime < at + SprintHour ? 0 : times;
     }
 
     /// <summary>Straight to the target over open ground with nothing slowing it and nobody standing in the way (the helpless don't stop a charge).</summary>
@@ -49,7 +67,8 @@ public sealed partial class CombatSystem
         var ground = CreatureRules.GroundFor(_world, c);
         float step = CreatureRules.LedgeStep(_world, c, Movement.MaxStep);
         if (ground.ClosedDoorBetween(c.Position, t.Position, step) != 0 || ground.Trace(c.Position, t.Position, step) < 0.999f) return false;
-        if (ForkTerrain.Crosses(_world, c, t.Position)) return false;
+        int through = c.Locals.Ints.GetValueOrDefault(ForkProne.ChargeThroughLocal);
+        if ((through & 1) == 0 && ForkTerrain.Crosses(_world, c, t.Position)) return false;
         var near = new List<Creature>();
         float length = Vector3.Distance(c.Position, t.Position);
         for (float at = 0; at <= length; at += 0.5f)
@@ -57,35 +76,116 @@ public sealed partial class CombatSystem
             near.Clear();
             c.Area!.CreatureGrid.Near(Vector3.Lerp(c.Position, t.Position, length <= 0 ? 0 : at / length), 0.6f, near);
             foreach (var other in near)
-                if (other != c && other != t && !other.IsDead && !CreatureRules.IsHelpless(other)) return false;
+                if (other != c && other != t && !other.IsDead && !CreatureRules.IsHelpless(other)
+                    && !((through & 2) != 0 && !_world.Factions.IsEnemyOf(c, other))) return false;
         }
         return true;
     }
 
-    /// <summary>A charge begins: -2 AC until the next round, and no 5-foot step.</summary>
-    public void BeginCharge(Creature c)
+    /// <summary>What the creature's charge at this target has of its own (fork_charge.2da), with the weapons it holds now.</summary>
+    public ForkBodyMods.Charge ChargeOf(Creature c, Creature target)
+    {
+        if (Creature is not { } r) return new ForkBodyMods.Charge();
+        var (main, off, _) = r.Weapons(c);
+        var a = Rules.Context(c, target, main, false, Dice);
+        bool offWeapon = off != null && !ForkSunder.IsShield(_world, off);
+        return ForkBodyMods.ChargeOf(_world, c, target, a.TargetDeniedDex || a.FlatFooted, main == null,
+            ForkWeapons.GripOf(_world, c, main) == ForkSunder.Grip.Light && (!offWeapon || ForkWeapons.GripOf(_world, c, off) == ForkSunder.Grip.Light), offWeapon);
+    }
+
+    /// <summary>
+    /// A creature nobody plays that has a charge to open with (fork_charge.2da, Npc: the pouncing cats, the minotaur) does
+    /// so against a target it could charge now.
+    /// </summary>
+    public bool NpcCharges(Creature c, Creature target) =>
+        !c.IsPC && c.Player == null && ForkManeuvers.On(_world, ForkManeuvers.Kind.Charge) && !Charged(c) && !InGrapple(c)
+        && ManeuverRefusal(c, ForkManeuvers.Kind.Charge, target) == null && ChargeOf(c, target).Npc;
+
+    /// <summary>A charge begins: -2 AC until the next round (more for a reckless one), and no 5-foot step.</summary>
+    public void BeginCharge(Creature c, Creature? target = null)
     {
         _charges[c.Id] = _world.Time;
+        // 接口 343: a charge longer than the ordinary two-speed run-up spends the Sprint (the hour starts now).
+        if (target != null && Sprinting(c) > 0 && RunUp(c, target) > 2 * CreatureRules.LandSpeedFeet(_world, c) * Foot)
+        {
+            c.Locals.Ints[SprintAtLocal] = (int)_world.GameTime;
+            c.Locals.Touch(SprintAtLocal);
+            // The run-up itself goes at the multiple of its speed (request 343, 'sprint speed during the charge'): a speed effect for the round.
+            var fast = new Effect { Type = NwRules.EffectMovementSpeedIncrease, SubType = EffectConstants.Of(_world).Extraordinary, Creator = c.Id, Tag = CreatureRules.SprintRunTag };
+            fast.Ints[0] = c.Locals.Ints.GetValueOrDefault(SprintLocal) * 100;
+            _world.System<EffectSystem>().Apply(fast, EffectConstants.Of(_world).Temporary, c, RoundSeconds);
+        }
         var effects = _world.System<EffectSystem>();
         effects.RemoveWhere(c, e => e.Tag == ChargeTag);
         var k = EffectConstants.Of(_world);
         var e = new Effect { Type = NwRules.EffectAcDecrease, SubType = k.Extraordinary, Creator = c.Id, Tag = ChargeTag };
-        e.Ints[0] = 2;
-        e.Ints[1] = NwRules.AcDodge;
+        e.Ints[0] = 2 + (target == null ? 0 : ChargeOf(c, target).Armor);
+        e.Ints[1] = NwRules.AcDeflection;   // a plain penalty, not a dodge one: it stays when the charger is caught flat-footed or touched
         effects.Apply(e, k.Temporary, c, RoundSeconds);
     }
 
-    /// <summary>The single attack that ends a charge: +2, and the round is spent.</summary>
-    public void ChargeAttack(Creature c, Creature target)
+    /// <summary>Creature local int: its next charge ends in a full attack (Pounce for one round), spent by the charge.</summary>
+    public const string PounceRoundLocal = "OW_POUNCE_ROUND";
+    /// <summary>Creature local int: every charge it makes ends in a full attack (a monster's Pounce).</summary>
+    public const string PounceLocal = "OW_POUNCE";
+    /// <summary>Creature local int: circumstance bonus to the damage of each attack of its next charge, spent by it.</summary>
+    public const string PounceDamageLocal = "OW_POUNCE_DMG";
+
+    /// <summary>
+    /// The attack that ends a charge: +2, and the round is spent. What the creature's feats, race and form add
+    /// (<see cref="ChargeOf"/>): more to hit, dice of damage on the first attack that hits or misses, and a pounce: the
+    /// whole round's attacks instead of one, or one with each weapon without the +2 (Two-Weapon Pounce). Scripts give a
+    /// pounce too (request 223; MM p.313 "Pounce"; XPH "Lion's Charge"): local int <see cref="PounceRoundLocal"/> for
+    /// this charge, or a lasting <see cref="PounceLocal"/>; <see cref="PounceDamageLocal"/> is added to the damage of
+    /// each attack of the charge. The charge spends the one-round locals, whatever happens. How many attacks it made.
+    /// </summary>
+    public int ChargeAttack(Creature c, Creature target)
     {
-        if (Creature is not { } r || r.Weapons(c).Main is { } w && r.Stats(w).Ranged) return;
+        if (Creature is not { } r || r.Weapons(c).Main is { } w && r.Stats(w).Ranged) return 0;
+        var charge = ChargeOf(c, target);
+        int pounce = charge.Pounce;
+        if (pounce == 0 && (c.Locals.Ints.GetValueOrDefault(PounceRoundLocal) != 0 || c.Locals.Ints.GetValueOrDefault(PounceLocal) != 0)) pounce = 1;
+        int extra = Math.Max(0, c.Locals.Ints.GetValueOrDefault(PounceDamageLocal));
+        c.Locals.Ints.Remove(PounceRoundLocal);
+        c.Locals.Ints.Remove(PounceDamageLocal);
+        var plan = pounce == 0 ? null : Rules.PlanRound(c)
+            .Where(p => p.OpportunityTarget == GameObject.InvalidId && !(p.Weapon != null && r.Stats(p.Weapon).Ranged)).ToList();
+        if (pounce == 2 && plan != null)
+            plan = plan.Where(p => !p.Extra && p.Penalty == 0).GroupBy(p => p.OffHand).Select(g => g.First()).OrderBy(p => p.OffHand).ToList();
+        // The pounce's full attack includes the two rake attacks (request 340; MM "Rake").
+        if (plan != null && plan.Count > 0 && !plan.Any(p => p.Rake)) plan.AddRange(NaturalWeapons.Rake(_world, c, onlyHolding: false));
         SpendRound(c);
         BeginHostility(c, target);
-        var a = Rules.Context(c, target, r.Weapons(c).Main, false, Dice);
-        a.Modifier += 2 - ForkPsiClassRules.SidestepBonus(_world, a);
-        // A charge that misses one who sidesteps it lays the charger open.
-        if (!Resolve(a, 1f).Hit && !target.IsDead && !c.IsDead && CreatureRules.HasFeat(_world, target, ForkPsiClassRules.FeatSidestepCharge, ignoreUses: true)
-            && Threatens(target, c)) AttackOfOpportunity(target, c);
+        if (!MeetCharge(c, target)) return 0;
+        int bonus = pounce == 2 && plan is { Count: > 1 } ? 0 : 2 + charge.Attack;
+        bool hit = false;
+        int number = 0;
+        AttackContext? last = null;
+        if (plan == null || plan.Count == 0)
+        {
+            var a = last = Rules.Context(c, target, r.Weapons(c).Main, false, Dice);
+            a.Modifier += bonus - ForkPsiClassRules.SidestepBonus(_world, a);
+            (a.ExtraDice, a.ExtraFlat) = (charge.Dice, charge.Flat);
+            a.ExtraDamage += extra;
+            if (Resolve(a, 1f).Hit) hit = true;
+            number = 1;
+            plan = new();   // the one attack is the whole charge; the opening below still applies
+        }
+        if (plan.Count > 1) TellBoth(c, target, "Pounce: a full attack at the end of the charge.");
+        for (int i = 0; i < plan.Count && !HitPoints.IsDead(target) && !HitPoints.IsDead(c) && CanAttack(c); i++)
+        {
+            var a = last = Rules.Context(c, target, plan[i].Weapon, plan[i].OffHand, Dice);
+            a.Penalty = plan[i].Penalty;
+            a.Modifier += bonus - ForkPsiClassRules.SidestepBonus(_world, a);
+            if (i == 0) (a.ExtraDice, a.ExtraFlat) = (charge.Dice, charge.Flat);
+            a.ExtraDamage += extra;
+            a.AttackNumber = i + 1;
+            a.FullAttack = true;   // a pounce is a full attack
+            if (Resolve(a, 1f).Hit) hit = true;
+            number++;
+        }
+        if (!hit && last != null) SidestepOpening(c, target, last);
+        return number;
     }
 
     /// <summary>Strength (or the better of Strength and Dexterity) and size alone, as an overrun's counter is made.</summary>
@@ -117,22 +217,33 @@ public sealed partial class CombatSystem
     {
         var how = TakeScripted();
         bool improved = ForkManeuvers.Has(_world, c, ForkManeuvers.Kind.ImprovedBullRush);
-        bool provokes = how?.NoAoo != true && !improved && Threatens(target, c);
+        bool provokes = how?.NoAoo != true && !improved && !SavantForm.Pushes(_world, c) && Threatens(target, c);
         BeginHostility(c, target);
+        if (charging && !MeetCharge(c, target)) return false;
         if (provokes) AttackOfOpportunity(target, c);
         if (HitPoints.IsDead(c) || !CanAttack(c)) return false;
 
-        int mine = Dice.Roll(20) + BodyCheck(c, false, strengthOnly: true) + (charging ? 2 : 0) + (improved ? 4 : 0) + (how?.Bonus ?? 0);
-        int theirs = Dice.Roll(20) + BodyCheck(target, true, strengthOnly: true);
+        // Rampaging Bull Rush: in a rage, -4 on the check and whoever is pushed back falls.
+        bool rampaging = HasFeat(c, FeatRampagingBullRush) && c.Effects.Any(e => e.SpellId == CreatureRules.BarbarianRageSpell);
+        int mine = Dice.Roll(20) + BodyCheck(c, false, strengthOnly: true, move: ForkBodyMods.BullRush) + (charging ? 2 : 0) + (improved ? 4 : 0) - (rampaging ? 4 : 0) + (how?.Bonus ?? 0) + SavantForm.Shove(_world, c, target);
+        int theirs = Dice.Roll(20) + BodyCheck(target, true, strengthOnly: true, move: ForkBodyMods.BullRush) + SavantForm.Shove(_world, target, c);
         var way = Heading(c, target);
         if (mine > theirs)
         {
+            if (!MayBeMoved(target, c)) return false;
             // The one that stays where it is pushes 5 feet and no farther.
             bool follows = how?.Follow != false;
             int squares = follows ? Math.Min(1 + (mine - theirs) / 5, Math.Max(1, ForkFlight.SpeedFeet(_world, c) / 5)) : 1, pushed = 0;
             for (; pushed < squares && Movement.StepTo(_world, target, way * Square); pushed++)
                 if (follows) Movement.StepTo(_world, c, way * Square);
             TellBoth(c, target, pushed > 0 ? $"Bull rush: pushed back {pushed * 5} feet ({mine} vs. {theirs})." : $"Bull rush: the target has no room to go back ({mine} vs. {theirs}).");
+            if (pushed < squares && Progression.ForkVariantEffects.WallSlam(_world, c) is var (dice, sides, factor))   // DS-06: stopped by a wall, the momentum drives it in
+            {
+                int slam = Dice.Roll(dice, sides) + factor * Math.Max(0, CreatureRules.AbilityModifier(_world, c, NwRules.AbilityStr));
+                HitPoints.Damage(_world, target, c.Id, Math.Max(1, slam), CombatK.DamageBludgeoning);
+                TellBoth(c, target, $"Bull rush: slammed into the wall for {slam} damage.");
+            }
+            if (rampaging && pushed > 0 && CanFall(target, c)) KnockProne(c, target);
             return pushed > 0;
         }
         TellBoth(c, target, $"Bull rush failed ({mine} vs. {theirs}).");
@@ -159,15 +270,20 @@ public sealed partial class CombatSystem
         if (provokes) AttackOfOpportunity(target, c);
         if (HitPoints.IsDead(c) || !CanAttack(c)) return false;
         var way = Heading(c, target);
-        if (!improved && target.IsPC && target.Locals.Ints.GetValueOrDefault(AvoidLocal) == 1)
+        bool trample = HasFeat(c, FeatCentaurTrample);
+        if (!improved && !trample && target.IsPC && target.Locals.Ints.GetValueOrDefault(AvoidLocal) == 1)
         {
             TellBoth(c, target, "Overrun: the target steps aside.");
             Movement.StepTo(_world, c, way * (Apart(c, target) + Square));
             return true;
         }
-        if (WinsOpposed(BodyCheck(c, false) + (improved ? 4 : 0) + (how?.Bonus ?? 0), BodyCheck(target, true, overrun: true), out int mine, out int theirs))
+        if (WinsOpposed(BodyCheck(c, false, move: ForkBodyMods.Overrun) + (improved ? 4 : 0) + (how?.Bonus ?? 0) + SavantForm.Shove(_world, c, target),
+                BodyCheck(target, true, overrun: true, move: ForkBodyMods.Overrun) + SavantForm.Shove(_world, target, c), out int mine, out int theirs))
         {
-            if (CanFall(target, c)) KnockProne(c, target);
+            bool fell = CanFall(target, c);
+            if (fell) KnockProne(c, target);
+            // Centaur Trample: a hoof at whoever was knocked down.
+            if (fell && trample && !HitPoints.IsDead(target)) Resolve(Rules.Context(c, target, c.Equipment.GetValueOrDefault(EquipSlot.CreatureBite) ?? c.Equipment.GetValueOrDefault(EquipSlot.CreatureLeft), false, Dice), 1f);
             TellBoth(c, target, $"Overrun: ridden down ({mine} vs. {theirs}).");
             Movement.StepTo(_world, c, way * (Apart(c, target) + Square));
             return true;
@@ -196,13 +312,13 @@ public sealed class ForkMoveAction : GameAction
     MoveAction? _move;
     bool _started;
 
-    bool Charges => Maneuver is ForkManeuvers.Kind.Charge or ForkManeuvers.Kind.ChargeBullRush;
+    bool Charges => Maneuver is ForkManeuvers.Kind.Charge or ForkManeuvers.Kind.ChargeBullRush or ForkManeuvers.Kind.ShieldCharge or ForkManeuvers.Kind.ShieldSlam;
     public override int ActionType => 3;     // ACTION_ATTACKOBJECT
     public override int TurnCost => Charges ? TurnEconomy.FullRound : TurnEconomy.Standard;
 
     public override ActionStatus Step(World world, GameObject owner, float dt)
     {
-        if (owner is not Creature c || !ForkClassRules.Pnp(world) || !CombatSystem.CanAttack(c)) return ActionStatus.Failed;
+        if (owner is not Creature c || !ForkManeuvers.On(world, Maneuver) || !CombatSystem.CanAttack(c)) return ActionStatus.Failed;
         var combat = world.System<CombatSystem>();
         var target = world.Get(Target) as Creature;
         if (!_started)
@@ -211,7 +327,11 @@ public sealed class ForkMoveAction : GameAction
             if (combat.ManeuverRefusal(c, Maneuver, target) is { } why) { ForkManeuvers.Tell(world, c, why); return ActionStatus.Failed; }
             _started = true;
             if (c.HasPlayer) TurnEconomy.Note(world, c, TurnCost);
-            if (Charges) combat.BeginCharge(c);
+            if (Charges)
+            {
+                combat.BeginCharge(c, target);
+                if (target != null) world.System<ForkOnAttackSystem>().Trigger(c, target, ForkOnAttackSystem.WhenCharge);   // request 207
+            }
         }
         if (target == null || target.IsDead || target.Area != c.Area) return ActionStatus.Failed;
         if (!combat.ManeuverReaches(c, target))
@@ -226,11 +346,13 @@ public sealed class ForkMoveAction : GameAction
         switch (Maneuver)
         {
             case ForkManeuvers.Kind.Charge: combat.ChargeAttack(c, target); break;
+            case ForkManeuvers.Kind.ShieldCharge: combat.ShieldChargeAttack(c, target, slam: false); break;
+            case ForkManeuvers.Kind.ShieldSlam: combat.ShieldChargeAttack(c, target, slam: true); break;
             case ForkManeuvers.Kind.ChargeBullRush: combat.BullRush(c, target, charging: true); break;
             case ForkManeuvers.Kind.BullRush: combat.BullRush(c, target, charging: false); break;
             default: combat.Overrun(c, target); break;
         }
-        if (Maneuver != ForkManeuvers.Kind.Overrun && Maneuver != ForkManeuvers.Kind.Charge) combat.SpendRoundOf(c);
+        if (Maneuver is ForkManeuvers.Kind.BullRush or ForkManeuvers.Kind.ChargeBullRush) combat.SpendRoundOf(c);
         if (c is { HasPlayer: true, IsDead: false } && c.Actions.Count == 1 && !target.IsDead) c.Actions.Add(new AttackAction { Target = target.Id });
         return ActionStatus.Done;
     }

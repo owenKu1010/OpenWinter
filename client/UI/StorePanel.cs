@@ -227,6 +227,7 @@ public partial class StorePanel : UiTheme.Window
             {
                 using var doc = JsonDocument.Parse(m.Json);
                 var d = doc.RootElement;
+                if (d.TryGetProperty("bazaar", out var bz) && bz.ValueKind == JsonValueKind.True) break;   // the Curio Bazaar has its own window
                 TitleLabel.Text = d.TryGetProperty("name", out var n) && n.GetString() is { Length: > 0 } name ? NwnText.Strip(name) : "Store";
                 _store = d.TryGetProperty("store", out var sid) ? sid.GetUInt32() : m.Subject;
                 _stock = d.GetProperty("items").EnumerateArray().Select(e => ItemEntry.From(e)).ToList();
@@ -425,7 +426,7 @@ public partial class StorePanel : UiTheme.Window
         name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         name.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
         _merchant.Summary.AddChild(name);
-        _merchant.Summary.AddChild(ItemUi.Price(sel.Price, afford ? Palette.AccentBright : Palette.Danger, Palette.FontBody));
+        _merchant.Summary.AddChild(ItemUi.Price(sel.Price, afford ? Palette.AccentBright : Palette.Danger, 15));
         _merchant.Action.Disabled = !afford;
     }
 
@@ -453,7 +454,7 @@ public partial class StorePanel : UiTheme.Window
         name.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
         _mine.Summary.AddChild(name);
         if (offer < 0) _mine.Summary.AddChild(Ui.Text("won't buy", Ui.TextStyle.Small, Palette.TextMuted));
-        else _mine.Summary.AddChild(ItemUi.Price(offer, null, Palette.FontBody));
+        else _mine.Summary.AddChild(ItemUi.Price(offer, null, 15));
         _mine.Action.Disabled = offer < 0 || _storeGold >= 0 && offer > _storeGold;
     }
 
@@ -466,7 +467,7 @@ public partial class StorePanel : UiTheme.Window
     {
         Clear(box);
         if (amount < 0) box.AddChild(Ui.Text("Unlimited gold", Ui.TextStyle.Caption, Palette.TextSecondary));
-        else box.AddChild(ItemUi.Price(amount, null, Palette.FontBody));
+        else box.AddChild(ItemUi.Price(amount, null, 15));
         box.TooltipText = tooltip;
         box.MouseFilter = MouseFilterEnum.Pass;
     }

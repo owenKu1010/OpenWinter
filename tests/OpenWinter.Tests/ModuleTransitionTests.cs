@@ -98,6 +98,55 @@ public class ModuleTransitionTests
     }
 
     [DataFact]
+    public void AMarkedHenchmanFollowsItsMasterToTheNextModuleAndAnUnmarkedOneStays()
+    {
+        // request 454: the golem a player made goes on with the character
+        using var f = new Fixture();
+        var (session, _) = f.Join("Maker");
+        var w = f.Server.World;
+        var master = session.Creature!;
+        Creature Make(string tag, bool carry)
+        {
+            var c = w.Creatures.FromBlueprint("nw_fm_bat01")!;
+            c.Scripts.Clear(); c.Tag = tag;
+            w.AddToArea(c, master.Area!, master.Position, 0);
+            OpenWinter.Game.Society.AssociateService.Add(w, master, c, OpenWinter.Game.Society.AssociateService.Henchman);
+            if (carry) c.Locals.Ints[OpenWinter.Game.Rules.ForkCarryAssociates.Flag] = 1;
+            if (carry) c.Locals.Ints["golem_hp_mark"] = 77;
+            return c;
+        }
+        Make("OWN_GOLEM", true); Make("STORY_PAL", false);
+        f.Request("destination"); f.Server.Tick(.01f);
+        var next = f.Server.World;
+        var now = session.Creature!;
+        Assert.False(now.Locals.Strings.ContainsKey(OpenWinter.Game.Rules.ForkCarryAssociates.Data));
+        var kept = OpenWinter.Game.Society.AssociateService.AllAssociates(next, now);
+        var one = Assert.Single(kept);
+        Assert.Equal("OWN_GOLEM", one.Tag);
+        Assert.Equal(77, one.Locals.Ints["golem_hp_mark"]);
+        Assert.Equal(OpenWinter.Game.Society.AssociateService.Henchman, one.AssociateType);
+        Assert.DoesNotContain(next.AllObjects.OfType<Creature>(), c => c.Tag == "STORY_PAL");
+    }
+
+    [DataFact]
+    public void TheCampaignCalendarAndHourCountRunOnThroughAWholeModuleChange()
+    {
+        // request 158: the part the clock tests leave out, the real StartNewModule
+        using var f = new Fixture();
+        var (session, _) = f.Join("Traveller");
+        var old = f.Server.World;
+        old.Clock.AddHours(50);
+        var hours = old.CampaignHours;
+        var day = old.Clock.DayNumber;
+        Assert.True(hours >= 50);
+        f.Request("destination"); f.Server.Tick(.01f);
+        var next = f.Server.World;
+        Assert.NotSame(old, next);
+        Assert.True(next.CampaignHours >= hours);
+        Assert.True(next.Clock.DayNumber >= day);
+    }
+
+    [DataFact]
     public void ScriptTransfersBothConnectedCharactersAndResendsContentBeforeTheirAreas()
     {
         using var f = new Fixture();
@@ -106,6 +155,7 @@ public class ModuleTransitionTests
         var original = a.Creature!;
         original.Gold = 4321;
         original.Locals.Ints["old_module"] = 9;
+        original.Locals.Ints[OpenWinter.Game.Rules.FamiliarTables.PnpLocal] = 1;
         original.Actions.Add(new WaitAction { Remaining = 100 });
         var item = old.Items.FromTemplate(new GffStruct().SetInt("BaseItem", 49).SetInt("StackSize", 2).SetString("Tag", "transfer"));
         old.Register(item); item.Possessor = original.Id; original.Inventory.Add(item);
@@ -118,7 +168,7 @@ public class ModuleTransitionTests
         Assert.NotSame(old, f.Server.World);
         Assert.NotSame(original, a.Creature);
         Assert.Equal(4321, a.Creature!.Gold);
-        Assert.Empty(a.Creature.Locals.Ints);
+        Assert.Equal([OpenWinter.Game.Rules.FamiliarTables.PnpLocal], a.Creature.Locals.Ints.Keys);   // the familiar's rule stays with the character
         Assert.Empty(a.Creature.Actions);
         Assert.Empty(a.Creature.Effects);
         var transferred = Assert.Single(a.Creature.Inventory, i => i.Tag == "transfer");
@@ -142,6 +192,21 @@ public class ModuleTransitionTests
         }
         f.Server.Tick(2);
         Assert.False(staleTimerRan);
+    }
+
+    [DataFact]
+    public void AChapterOfAPackEditionGoesOnToTheCopyBesideIt()
+    {
+        using var f = new Fixture();
+        var (session, _) = f.Join("Copy");
+        var folder = Path.Combine(f.Root, "modules", GamePaths.PackEditionFolder, "set");
+        Directory.CreateDirectory(folder);
+        foreach (var name in new[] { "source", "destination" })
+            File.Copy(f.Module(name), Path.Combine(folder, name + ".mod"));
+        f.Server.Options.ModulePath = Path.Combine(folder, "source.mod");
+        f.Request("destination"); f.Server.Tick(.01f);
+        Assert.Equal("new_area", session.Area!.ResRef);
+        Assert.Equal(Path.Combine(folder, "destination.mod"), f.Server.Options.ModulePath);
     }
 
     [DataFact]

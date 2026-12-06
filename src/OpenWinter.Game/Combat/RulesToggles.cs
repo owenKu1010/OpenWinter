@@ -27,6 +27,12 @@ public static class RulesToggles
     public static bool PnpArmorBonus;
 
     /// <summary>
+    /// PNP 装备加值不叠加：装备上的属性、豁免、技能加值（腰带、护腕、披风……）同一项只取最高的一件；
+    /// 关闭时同原版，各件相加再受上限。法术效果照旧（本来就同法术取最高）。
+    /// </summary>
+    public static bool PnpItemNoStack;
+
+    /// <summary>
     /// PNP 重击范围：锐锋术 / 冲击武器（钝器版锐锋）/ 精通重击这类「范围翻倍」效果互不叠加，只算一次；
     /// 武器大师的 Ki Critical（+2 范围）属于加值，仍然叠加（3.5 规则如此）。
     /// </summary>

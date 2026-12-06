@@ -90,7 +90,7 @@ public partial class AreaTitle : VBoxContainer
         if (title.Length == 0) return;
         _title.Text = title;
         // Long area names shrink to fit the screen.
-        _title.AddThemeFontSizeOverride("font_size", Math.Clamp((int)(44 * 28f / Math.Max(28, title.Length)), 24, 44));
+        _title.AddThemeFontSizeOverride("font_size", Palette.Scaled(Math.Clamp((int)(44 * 28f / Math.Max(28, title.Length)), 24, 44)));
         _sub.Text = subtitle.ToUpperInvariant();
         _sub.Visible = subtitle.Length > 0;
         _tween?.Kill();
@@ -142,7 +142,7 @@ public partial class HudMenu : PanelContainer
             // 视觉仍是 64 的图标，但命中区收窄到实际间距（32），点击才和图标对得上
             const int cell = 32;
             int drawSize = name == "Rest" ? 96 : 64;
-            var b = IconButton.Create(icon, $"{Zh(name)}（{key}）", cell, drawSize, action);
+            var b = IconButton.Create(icon, key.Length > 0 ? $"{Zh(name)}（{key}）" : name == "Home" ? Zh("Claim my home") : Zh(name), cell, drawSize, action);
             // 按钮高度拉满 64，图标才和底框同心
             b.CustomMinimumSize = new Vector2(cell, 64);
             b.Size = new Vector2(cell, 64);
@@ -163,6 +163,12 @@ public partial class HudMenu : PanelContainer
             holder.AddChild(b);
             row.AddChild(holder);
         }
+    }
+
+    /// <summary>A button's tooltip as it changes (the home door: claim, go home, leave).</summary>
+    public void SetTip(string name, string tip)
+    {
+        if (_buttons.TryGetValue(name, out var b)) b.TooltipText = tip;
     }
 
     /// <summary>Highlights a button (e.g. Character when a level-up is waiting).</summary>

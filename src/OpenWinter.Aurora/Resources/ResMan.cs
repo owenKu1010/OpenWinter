@@ -7,6 +7,12 @@ namespace OpenWinter.Aurora.Resources;
 public sealed record GamePaths(string GameRoot, string UserRoot, string Language = "en")
 {
     /// <summary>
+    /// The folder under "modules" that holds the copies made to play with the class and race expansion pack.
+    /// They keep their originals' names, so a chapter among them looks for the next one beside itself first.
+    /// </summary>
+    public const string PackEditionFolder = "owpack";
+
+    /// <summary>
     /// One of the user's data folders ("modules", "hak", "override", ...): where nwn.ini's [Alias] moved it, as the
     /// original reads it, otherwise the folder of that name under <see cref="UserRoot"/>.
     /// </summary>
@@ -159,14 +165,16 @@ public sealed partial class ResMan : IDisposable
         var langOvr = Path.Combine(Paths.GameRoot, "lang", Paths.Language, "data", "ovr");
         if (Directory.Exists(langOvr)) Add(new DirectorySource(langOvr));
         Add(new DirectorySource(Path.Combine(Paths.GameRoot, "ovr")));
-        // Loose content folders: user music and portraits, then the install's music, ambient and portraits.
-        foreach (var dir in new[] { Paths.UserFolder("music"), Paths.UserFolder("portraits"),
-                     Path.Combine(Paths.GameRoot, "data", "mus"), Path.Combine(Paths.GameRoot, "data", "amb"), Path.Combine(Paths.GameRoot, "data", "prt") })
+        // Loose content folders: user music and portraits, the Workshop items' portraits, then the install's music, ambient and portraits.
+        foreach (var dir in new[] { Paths.UserFolder("music") }.Concat(CustomPortraits.Folders(Paths)).Concat(new[] {
+                     Path.Combine(Paths.GameRoot, "data", "mus"), Path.Combine(Paths.GameRoot, "data", "amb"), Path.Combine(Paths.GameRoot, "data", "prt") }))
             if (Directory.Exists(dir)) Add(new DirectorySource(dir));
+        // The portraits of the NWSync content NWN:EE has downloaded, after the Workshop's.
+        if (NwSyncSource.Portraits(Paths) is { } nwsync) Add(nwsync);
         foreach (var pack in new[] { "Textures_Tpa", "Tiles_Tpa", "xp1_tex_tpa", "xp2_tex_tpa", "GUI_32bit", "XP1_GUI", "xp2_gui" })
         {
             var path = Path.Combine(Paths.GameRoot, "data", "txpk", pack + ".erf");
-            if (File.Exists(path)) Add(new ErfSource(path));
+            if (File.Exists(path)) AddArchive(path);
         }
         foreach (var key in new[] { Path.Combine("lang", Paths.Language, "data", "nwn_base_loc.key"), Path.Combine("data", "nwn_base.key") })
         {
@@ -196,18 +204,15 @@ public sealed partial class ResMan : IDisposable
             if (Directory.Exists(dev)) rm.Add(new DirectorySource(dev));
             rm.AddPatchHaks();
             var ifo = Gff.Read(module.Read(ResKey.Of("module", ResType.Ifo)) ?? throw new FileNotFoundException("module.ifo missing", module.Description));
-            foreach (var hak in ModuleHaks(ifo))
-            {
-                var path = paths.Hak(hak);
-                if (File.Exists(path)) rm.Add(new ErfSource(path));
-                else rm.MissingHaks.Add(hak);
-            }
+            var synced = rm.AddHaks(ModuleHaks(ifo).ToList(), null);
             rm.Add(module);
             rm.ModuleSource = module;
             rm.AddBaseGame();
-            var customTlk = ifo.GetString("Mod_CustomTlk");
+            var customTlk = ModuleTlk(ifo);
             if (!string.IsNullOrEmpty(customTlk) && paths.Tlk(customTlk) is { } tlk)
                 rm.Talk = new TalkTable(File.Exists(paths.BaseTlk) ? File.ReadAllBytes(paths.BaseTlk) : null, File.ReadAllBytes(tlk));
+            else if (!string.IsNullOrEmpty(customTlk) && synced?.Read(ResKey.Of(customTlk, ResType.Tlk)) is { } syncedTlk)
+                rm.Talk = new TalkTable(File.Exists(paths.BaseTlk) ? File.ReadAllBytes(paths.BaseTlk) : null, syncedTlk);
             rm.AddOptionalContent();
             return rm;
         }
@@ -225,12 +230,7 @@ public sealed partial class ResMan : IDisposable
     {
         var rm = new ResMan(paths);
         rm.AddPatchHaks();
-        foreach (var hak in haks)
-        {
-            var path = downloaded != null && downloaded.TryGetValue("hak:" + hak, out var got) ? got : paths.Hak(hak);
-            if (File.Exists(path)) rm.Add(new ErfSource(path));
-            else rm.MissingHaks.Add(hak);
-        }
+        var synced = rm.AddHaks(haks.ToList(), downloaded);
         foreach (var package in modulePackages ?? Array.Empty<string>())
             if (downloaded != null && downloaded.TryGetValue("module:" + package, out var packagePath))
                 rm.Add(new ErfSource(packagePath));
@@ -239,18 +239,54 @@ public sealed partial class ResMan : IDisposable
             : downloaded != null && downloaded.TryGetValue("tlk:" + customTlk, out var gotTlk) ? gotTlk : paths.Tlk(customTlk);
         if (customPath != null)
             rm.Talk = new TalkTable(File.Exists(paths.BaseTlk) ? File.ReadAllBytes(paths.BaseTlk) : null, File.ReadAllBytes(customPath));
+        else if (!string.IsNullOrEmpty(customTlk) && synced?.Read(ResKey.Of(customTlk, ResType.Tlk)) is { } syncedTlk)
+            rm.Talk = new TalkTable(File.Exists(paths.BaseTlk) ? File.ReadAllBytes(paths.BaseTlk) : null, syncedTlk);
         rm.AddOptionalContent();
         return rm;
+    }
+
+    /// <summary>
+    /// Adds the haks in order, first wins. An NWSync manifest among them ("nwsync:&lt;sha1&gt;": an NWN:EE server's,
+    /// or a module made from a download) stands for the haks, as in the original: read from the NWSync caches when
+    /// one has it, and the haks themselves aren't missing then. Returns the manifests' source, if any.
+    /// </summary>
+    NwSyncSource? AddHaks(IReadOnlyList<string> haks, IReadOnlyDictionary<string, string>? downloaded)
+    {
+        var manifests = haks.Select(NwSync.ManifestOfHak).OfType<string>().ToList();
+        NwSyncSource? synced = null;
+        if (manifests.Count > 0)
+        {
+            var cached = manifests.Where(m => NwSync.Has(Paths, m)).ToList();
+            if (cached.Count > 0) Add(synced = NwSyncSource.ForManifests(Paths, cached));
+            foreach (var m in manifests.Except(cached)) MissingHaks.Add(NwSync.HakPrefix + m);
+        }
+        foreach (var hak in haks.Where(h => NwSync.ManifestOfHak(h) == null))
+        {
+            var path = downloaded != null && downloaded.TryGetValue("hak:" + hak, out var got) ? got : Paths.Hak(hak);
+            if (File.Exists(path)) AddArchive(path);
+            else if (synced == null) MissingHaks.Add(hak);
+        }
+        return synced;
     }
 
     public static IEnumerable<string> ModuleHaks(GffStruct ifo)
     {
         var list = ifo.GetList("Mod_HakList");
         if (list.Count > 0)
-            foreach (var h in list) yield return h.GetString("Mod_Hak");
-        else if (ifo.GetString("Mod_Hak") is { Length: > 0 } single)
+            foreach (var h in list) yield return FileName(h.GetString("Mod_Hak"));
+        else if (FileName(ifo.GetString("Mod_Hak")) is { Length: > 0 } single)
             yield return single;
     }
+
+    /// <summary>The custom talk table a module.ifo names (without ".tlk"); empty when it names none.</summary>
+    public static string ModuleTlk(GffStruct ifo) => FileName(ifo.GetString("Mod_CustomTlk"));
+
+    /// <summary>
+    /// A file name as a module.ifo holds it, up to its first NUL: the original reads these as C strings, and some
+    /// tools write the terminator into the field ("ddf_zh\0" in the Chinese editions of the premium modules), which
+    /// would otherwise never match a file.
+    /// </summary>
+    static string FileName(string field) => field.IndexOf('\0') is >= 0 and var end ? field[..end] : field;
 
     /// <summary>
     /// The haks and the custom TLK (as "name.tlk") a module (a .mod/.nwm file or a module folder) asks for that aren't
@@ -264,8 +300,12 @@ public sealed partial class ResMan : IDisposable
             using var close = module as IDisposable;
             if (module.Read(ResKey.Of("module", ResType.Ifo)) is not { } bytes) return [];
             var ifo = Gff.Read(bytes);
-            var missing = ModuleHaks(ifo).Where(h => h.Length > 0 && !File.Exists(paths.Hak(h))).ToList();
-            if (ifo.GetString("Mod_CustomTlk") is { Length: > 0 } tlk && paths.Tlk(tlk) == null) missing.Add(tlk + ".tlk");
+            var haks = ModuleHaks(ifo).ToList();
+            var manifests = haks.Select(NwSync.ManifestOfHak).OfType<string>().ToList();
+            // A module made from an NWSync download has its haks and talk table in the manifest.
+            bool synced = manifests.Count > 0 && manifests.All(m => NwSync.Has(paths, m));
+            var missing = synced ? [] : haks.Where(h => h.Length > 0 && (NwSync.ManifestOfHak(h) is { } m ? !NwSync.Has(paths, m) : !File.Exists(paths.Hak(h)))).ToList();
+            if (!synced && ModuleTlk(ifo) is { Length: > 0 } tlk && paths.Tlk(tlk) == null) missing.Add(tlk + ".tlk");
             return missing;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException) { return []; }
@@ -330,8 +370,23 @@ public sealed partial class ResMan : IDisposable
 
     public GffStruct? ReadGff(string resref, ushort type) => Read(resref, type) is { } b ? Gff.Read(b) : null;
 
-    /// <summary>Cached 2DA lookup. Returns an empty table when missing.</summary>
-    public TwoDA TwoDA(string name) => _twoDAs.GetOrAdd(name, n => Read(n, ResType.TwoDA) is { } b ? Formats.TwoDA.Parse(b) : null) ?? Formats.TwoDA.Empty;
+    /// <summary>
+    /// Cached 2DA lookup. Returns an empty table when missing. A name longer than a V1.0 hak's 16 characters is also
+    /// looked for cut to 16, as such a hak stores it (fork_supernatural as fork_supernatura).
+    /// </summary>
+    public TwoDA TwoDA(string name) => _twoDAs.GetOrAdd(name, n =>
+        (Read(n, ResType.TwoDA) ?? (n.Length > MaxShortResRef ? Read(n[..MaxShortResRef], ResType.TwoDA) : null)
+            ?? (BuiltInTables.TryGetValue(n, out var make) ? System.Text.Encoding.UTF8.GetBytes(make(this)) : null)) is { } b
+            ? Formats.TwoDA.Parse(b) : null) ?? Formats.TwoDA.Empty;
+
+    /// <summary>
+    /// Tables the engine supplies where the module has none of that name (a module's own always wins): the text of a 2DA,
+    /// made from the other tables on first use (so it can look up spell and feat numbers by name).
+    /// </summary>
+    public static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Func<ResMan, string>> BuiltInTables = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>The longest name a V1.0 hak or key/bif keeps.</summary>
+    public const int MaxShortResRef = 16;
 
     /// <summary>A tileset's .set file as typed data, parsed once; null when there is none of that name.</summary>
     public Tileset? Tileset(string name) =>

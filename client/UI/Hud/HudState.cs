@@ -15,6 +15,8 @@ public sealed record Vitals(uint Id, string Name, string Portrait, int Hp, int M
     public int Associate { get; init; }
     /// <summary>The name of the area the creature is in (party bar hover text); empty when not reported.</summary>
     public string Area { get; init; } = "";
+    /// <summary>Party control (fork): the player may take this member over from here.</summary>
+    public bool CanControl { get; init; }
 }
 
 /// <summary>
@@ -34,7 +36,26 @@ public sealed class HudState
     public readonly List<QueuedAction> Queue = new();
     public Vitals? Target;
     public uint Leader;
+    /// <summary>Party control (fork): her own character while she drives a companion, else 0.</summary>
+    public uint Owner;
     public uint Selected { get; private set; }
+
+    /// <summary>
+    /// Party control (fork): takes over this party member, or goes back to her own character when it is that one.
+    /// False when neither applies (nothing is sent).
+    /// </summary>
+    public bool TakeControl(uint id)
+    {
+        bool back = id != 0 && id == Owner;
+        if (!back && Party.FirstOrDefault(p => p.Id == id) is not { CanControl: true }) return false;
+        // Naming her own character hands control back (the server's party-control request does both).
+        _session.Request("party-control", new { target = id });
+        return true;
+    }
+
+    /// <summary>The hover line a party portrait adds for party control, or empty.</summary>
+    public string ControlHint(uint id) => id != 0 && id == Owner ? Kit.UiLanguage.T("Your character: double-click to go back")
+        : Party.FirstOrDefault(p => p.Id == id) is { CanControl: true } ? Kit.UiLanguage.T("Double-click to take control") : "";
 
     public event Action? Changed;
     /// <summary>Tells every listener to redraw from the current state (after the interface was switched).</summary>
@@ -52,7 +73,7 @@ public sealed class HudState
         session.ControlledChanged += _ =>
         {
             Self = Target = null;
-            Selected = Leader = 0;
+            Selected = Leader = Owner = 0;
             Party.Clear(); Queue.Clear();
             Level = Xp = XpLevel = XpNext = Gold = 0;
             CanLevelUp = false;
@@ -104,6 +125,7 @@ public sealed class HudState
         XpNext = s.GetProperty("xpNext").GetInt32();
         Gold = s.GetProperty("gold").GetInt32();
         CanLevelUp = s.GetProperty("canLevelUp").GetBoolean();
+        Owner = s.TryGetProperty("owner", out var owner) ? owner.GetUInt32() : 0;
         _session.SwimSpeed = s.TryGetProperty("swim", out var swim) ? swim.GetInt32() : 0;
         _session.NightSight = s.TryGetProperty("nightSight", out var sight) ? sight.GetInt32() : 0;
         _session.NightFeet = s.TryGetProperty("nightFeet", out var feet) ? feet.GetInt32() : 0;
@@ -113,7 +135,11 @@ public sealed class HudState
                 a.GetProperty("spell").GetInt32(), a.GetProperty("icon").GetString() ?? "", a.GetProperty("name").GetString() ?? ""));
         Party.Clear();
         foreach (var p in d.GetProperty("party").EnumerateArray())
-            Party.Add(Read(p) with { Pc = p.GetProperty("pc").GetBoolean(), Associate = p.GetProperty("associate").GetInt32() });
+            Party.Add(Read(p) with
+            {
+                Pc = p.GetProperty("pc").GetBoolean(), Associate = p.GetProperty("associate").GetInt32(),
+                CanControl = p.TryGetProperty("canControl", out var cc) && cc.GetBoolean(),
+            });
         Target = d.TryGetProperty("target", out var t) && t.ValueKind == JsonValueKind.Object
             ? Read(t) with { Health = t.GetProperty("health").GetSingle(), Level = t.GetProperty("level").GetInt32(), Attitude = t.GetProperty("attitude").GetString() ?? "" }
             : null;

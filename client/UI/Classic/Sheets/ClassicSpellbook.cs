@@ -38,6 +38,12 @@ public sealed class SpellbookModel
         Doc = JsonDocument.Parse(m.Json);
         foreach (var i in Doc.RootElement.GetProperty("info").EnumerateArray())
             Info[I(i, "spell")] = (NwnText.Strip(S(i, "name")), S(i, "icon"));
+        var root = Doc.RootElement;
+        bool any = root.TryGetProperty("stolen", out var st) && st.ValueKind == JsonValueKind.Object && st.TryGetProperty("spells", out var ss0) && ss0.ValueKind == JsonValueKind.Array;
+        Stolen = any ? st.GetProperty("spells").EnumerateArray().ToList() : new();
+        StolenFeat = any ? I(st, "feat", -1) : -1;
+        StolenCastable = any && st.TryGetProperty("canCast", out var cc) && cc.ValueKind == JsonValueKind.True;
+        (ArmSudden, ArmInstant, InstantSub, InstantName) = ArmSlots.Read(root);
         ClassIndex = Math.Clamp(ClassIndex, 0, Math.Max(0, Classes.Count - 1));
         if (Class is { } c && !Levels(c).Any(l => I(l, "level") == Level))
             Level = Levels(c).Select(l => I(l, "level")).DefaultIfEmpty(0).First();
@@ -45,6 +51,26 @@ public sealed class SpellbookModel
     }
 
     public void Request() => Ctx.Session.Request("spellbook");
+
+    /// <summary>The spellthief's stolen spells held now (the book's "stolen"), the cast-stolen-spell feat, and whether it can be used yet.</summary>
+    public List<JsonElement> Stolen = new();
+    /// <summary>Metamagic armed before a cast (the book's "arm"): Sudden feats, Instant Metamagic and what it holds now.</summary>
+    public List<ArmSudden> ArmSudden = new();
+    public List<ArmInstant> ArmInstant = new();
+    public int InstantSub;
+    public string InstantName = "";
+    /// <summary>The arm Arg a spell dragged now carries (what is armed), empty when nothing is.</summary>
+    public string ArmArg => ArmSlots.Current(ArmSudden, ArmInstant, InstantSub);
+    public void Arm(int feat, int sub) => Ctx.Session.Request("use-feat", new { feat, sub, target = (long)Ctx.Session.ControlledId });
+    public int StolenFeat = -1;
+    public bool StolenCastable;
+
+    /// <summary>Casts a held stolen spell (by its sub of the cast-stolen-spell feat), aimed as the spell is.</summary>
+    public void CastStolen(int sub, int spell)
+    {
+        Ctx.Casting.CastByFeat(StolenFeat, sub, spell);
+        Ctx.Hud.GetTree().CreateTimer(2.5).Timeout += Request;
+    }
 
     public List<JsonElement> Classes => Doc?.RootElement.GetProperty("classes").EnumerateArray().ToList() ?? new();
     public JsonElement? Class => Classes.Count > 0 ? Classes[Math.Clamp(ClassIndex, 0, Classes.Count - 1)] : null;
@@ -63,6 +89,13 @@ public sealed class SpellbookModel
     public void Cast(int spell, int classId, int meta = 0, bool spontaneous = false)
     {
         Ctx.Casting.Cast(spell, classId, meta, spontaneous);
+        Ctx.Hud.GetTree().CreateTimer(2.5).Timeout += Request;
+    }
+
+    /// <summary>Manifests a PRC8 psionic power with its feat.</summary>
+    public void CastPower(int feat, int sub, int spell)
+    {
+        Ctx.Casting.CastByFeat(feat, sub, spell);
         Ctx.Hud.GetTree().CreateTimer(2.5).Timeout += Request;
     }
 
@@ -88,6 +121,8 @@ public partial class ClassicSpellbookWindow : ClassicWindow
     Control _classes = null!, _levelRow = null!;
     SheetScroll _list = null!;
     bool _expanded = true;
+    /// <summary>The stolen spells' page is shown (its icon after the classes' while any are held).</summary>
+    bool _stolenPage;
     const float Row = 33;
 
     protected override GuiPanel Build()
@@ -146,6 +181,7 @@ public partial class ClassicSpellbookWindow : ClassicWindow
     {
         int n = Model.Classes.Count;
         if (n == 0) return;
+        _stolenPage = false;
         Model.ClassIndex = (index % n + n) % n;
         if (Model.Class is { } c) Model.Level = SpellbookModel.Levels(c).Select(l => SpellbookModel.I(l, "level")).DefaultIfEmpty(0).First();
         Fill();
@@ -175,12 +211,43 @@ public partial class ClassicSpellbookWindow : ClassicWindow
         foreach (var c in _levelRow.GetChildren()) { _levelRow.RemoveChild(c); c.QueueFree(); }
         _list.Clear();
         var classes = Model.Classes;
+        if (Model.Stolen.Count == 0) _stolenPage = false;
+        else if (Model.Class is null) _stolenPage = true;
+        if (Model.Stolen.Count > 0)
+        {
+            // The stolen spells' page: an icon after the classes', in the first stolen spell's picture.
+            var stolenIcon = new SpellCell { Assets = a, Icon = a.Texture(Model.Info.GetValueOrDefault(SpellbookModel.I(Model.Stolen[0], "spell")).Icon ?? ""), Position = new Vector2(classes.Count * 34, 0), Size = new Vector2(34, 34), Framed = false, Dim = !_stolenPage };
+            stolenIcon.Clicked = () => { _stolenPage = true; Fill(); Memorize?.Close(); };
+            stolenIcon.TooltipText = UiLanguage.T("Stolen spells");
+            _classes.AddChild(stolenIcon);
+        }
+        if (_stolenPage)
+        {
+            FillStolen();
+            for (int i = 0; i < classes.Count; i++)
+            {
+                int index = i;
+                var icon = new SpellCell { Assets = a, Icon = a.Texture(SpellbookModel.S(classes[i], "icon")), Position = new Vector2(i * 34, 0), Size = new Vector2(34, 34), Framed = false, Dim = true };
+                icon.Clicked = () => PickClass(index);
+                _classes.AddChild(icon);
+            }
+            return;
+        }
         if (Model.Class is not { } cls)
         {
             _title.Text = a.Tlk(2295);
             return;
         }
-        _title.Text = $"{NwnText.Strip(SpellbookModel.S(cls, "name"))} {a.Tlk(2295)}";
+        bool prc = cls.TryGetProperty("prcPsi", out var psi) && psi.ValueKind == JsonValueKind.Object;
+        bool psionics = prc || cls.TryGetProperty("psionic", out var own) && own.ValueKind == JsonValueKind.Object;
+        // Invocations, utterances, mysteries: the book of the system, by its own name.
+        string knownKind = SpellbookModel.S(cls, "knownKind");
+        string bookName = knownKind switch
+        {
+            "invocation" => UiLanguage.T("Invocations"), "utterance" => UiLanguage.T("Utterances"), "mystery" => UiLanguage.T("Mysteries"),
+            _ => psionics ? UiLanguage.T("Psionics") : a.Tlk(2295),
+        };
+        _title.Text = $"{NwnText.Strip(SpellbookModel.S(cls, "name"))} {bookName}";
         for (int i = 0; i < classes.Count; i++)
         {
             int index = i;
@@ -203,8 +270,36 @@ public partial class ClassicSpellbookWindow : ClassicWindow
         // The "Known" heading with the level's icon; its arrow folds the list.
         var head = new TreeRow { Assets = a, Arrow = _expanded ? 1 : -1, Icon = a.Texture(SpellbookModel.LevelIcon(Model.Level)), Text = a.Tlk(66744), Position = Vector2.Zero, Size = new Vector2(331, Row + 1) };
         head.Clicked = () => { _expanded = !_expanded; Fill(); };
+        float y = FillArm(0);
+        if (prc)
+        {
+            // Focus, augmentation and the other settings of PRC8's psionics are on the book's psionic page.
+            var settings = new TreeRow
+            {
+                Assets = a, Arrow = 0, Icon = a.Texture(SpellbookModel.S(cls, "icon")), Position = new Vector2(0, y), Size = new Vector2(331, Row + 1),
+                Text = UiLanguage.F("Focus and augmentation… ({0}/{1} PP)", SpellbookModel.I(psi, "points"), SpellbookModel.I(psi, "maxPoints")),
+            };
+            settings.Clicked = () => Ctx.Spellbook.ShowClass(classId);
+            _list.Content.AddChild(settings);
+            y += Row;
+        }
+        else if (knownKind.Length > 0)
+        {
+            // The blast, the switches and what is still owed are cards of the book's page for the class.
+            int owed = cls.TryGetProperty("knownLearn", out var learn) && learn.ValueKind == JsonValueKind.Object ? SpellbookModel.I(learn, "count") : 0;
+            int path = SpellbookModel.I(cls, "pathBonus");
+            var settings = new TreeRow
+            {
+                Assets = a, Arrow = 0, Icon = a.Texture(SpellbookModel.S(cls, "icon")), Position = new Vector2(0, y), Size = new Vector2(331, Row + 1),
+                Text = owed + path > 0 ? UiLanguage.F("Switches and choices… ({0} still to learn)", owed + path) : UiLanguage.T("Switches and choices…"),
+            };
+            settings.Clicked = () => Ctx.Spellbook.ShowClass(classId);
+            _list.Content.AddChild(settings);
+            y += Row;
+        }
+        head.Position = new Vector2(0, y);
         _list.Content.AddChild(head);
-        float y = Row;
+        y += Row;
         if (_expanded && current.ValueKind == JsonValueKind.Object)
         {
             // Prepared casters list what they can prepare; spontaneous casters what they know.
@@ -213,6 +308,10 @@ public partial class ClassicSpellbookWindow : ClassicWindow
                 : current.GetProperty("spells").EnumerateArray().Select(s => SpellbookModel.I(s, "spell")).ToList();
             int left = SpellbookModel.I(current, "left");
             var slots = current.GetProperty("slots").EnumerateArray().ToList();
+            var powers = prc || knownKind.Length > 0 ? current.GetProperty("spells").EnumerateArray()
+                .Where(s => prc || SpellbookModel.I(s, "psiFeat") > 0)
+                .GroupBy(s => SpellbookModel.I(s, "spell")).Select(g => g.First())
+                .ToDictionary(s => SpellbookModel.I(s, "spell"), s => (Feat: SpellbookModel.I(s, "psiFeat"), Sub: SpellbookModel.I(s, "psiSub"))) : null;
             foreach (var spell in spells.Distinct().OrderBy(s => Model.Info.GetValueOrDefault(s).Name))
             {
                 var info = Model.Info.GetValueOrDefault(spell);
@@ -220,8 +319,8 @@ public partial class ClassicSpellbookWindow : ClassicWindow
                 var row = new TreeRow
                 {
                     Assets = a, Arrow = 0, Icon = a.Texture(info.Icon), Text = info.Name ?? $"Spell {spell}", Position = new Vector2(0, y), Size = new Vector2(331, Row + 1),
-                    Drag = new Godot.Collections.Dictionary { ["kind"] = "spell", ["spell"] = spell, ["class"] = classId },
-                    Dim = !memorizes && left <= 0,
+                    Drag = new Godot.Collections.Dictionary { ["kind"] = "spell", ["spell"] = spell, ["class"] = classId, ["arg"] = Model.ArmArg },
+                    Dim = !memorizes && left <= 0 && knownKind.Length == 0,   // invocations and the like are not spent from slots
                 };
                 row.Clicked = () =>
                 {
@@ -233,6 +332,13 @@ public partial class ClassicSpellbookWindow : ClassicWindow
                     else Model.Cast(sp, classId);
                 };
                 row.RightClicked = () => Ctx.Spellbook.AddToQuickbar?.Invoke(sp, classId);
+                if (powers != null && powers.TryGetValue(sp, out var by))
+                {
+                    row.Dim = false;
+                    row.Drag = new Godot.Collections.Dictionary { ["kind"] = "feat", ["id"] = by.Feat, ["feat"] = by.Feat, ["sub"] = by.Sub };
+                    row.Clicked = () => Model.CastPower(by.Feat, by.Sub, sp);
+                    row.RightClicked = () => Ctx.Spellbook.AddSlotToQuickbar?.Invoke(new BarSlot { Kind = "feat", Id = by.Feat, Sub = by.Sub });
+                }
                 _list.Content.AddChild(row);
                 y += Row;
             }
@@ -251,6 +357,83 @@ public partial class ClassicSpellbookWindow : ClassicWindow
                     _list.Content.AddChild(row);
                     y += Row;
                 }
+        }
+        _list.SetContentHeight(y + 1);
+    }
+
+    /// <summary>
+    /// The stolen spells: a row each (its level, or a spell-like ability); click casts it, right-click puts it on the quickbar, and it
+    /// drags there as the cast-stolen-spell feat with the spell's sub (the slot casts while the spell is held).
+    /// </summary>
+    /// <summary>Shows the stolen spells' page (captures).</summary>
+    /// <summary>
+    /// Rows above the spells for metamagic armed before a cast: each Sudden feat (click to arm it for the next spell; a tick
+    /// when it waits) and each Instant Metamagic feat (click for the metamagic to hold). Returns the y below them.
+    /// </summary>
+    float FillArm(float y)
+    {
+        var a = Assets;
+        foreach (var s in Model.ArmSudden)
+        {
+            int feat = s.Feat;
+            var row = new TreeRow
+            {
+                Assets = a, Arrow = 0, Icon = a.Texture(s.Icon), Position = new Vector2(0, y), Size = new Vector2(331, Row + 1), Dim = !s.On && s.Left == 0,
+                Text = (s.On ? "✓ " : "") + UiLanguage.T(s.Name) + (s.Left < 0 ? "" : UiLanguage.F("  ({0} left)", s.Left)),
+            };
+            row.TooltipText = s.On ? UiLanguage.F("{0} waits on your next spell", s.Name) : UiLanguage.F("Put {0} on your next spell", s.Name);
+            row.Clicked = () => { if (s.On || s.Left != 0) Model.Arm(feat, 0); };
+            _list.Content.AddChild(row);
+            y += Row;
+        }
+        foreach (var f in Model.ArmInstant)
+        {
+            int feat = f.Feat;
+            var row = new TreeRow
+            {
+                Assets = a, Arrow = 0, Position = new Vector2(0, y), Size = new Vector2(331, Row + 1), Dim = f.Left == 0,
+                Text = (Model.InstantSub != 0 ? $"✓ {f.Name}: {Model.InstantName}" : f.Name) + (f.Left < 0 ? "" : UiLanguage.F("  ({0} left)", f.Left)),
+            };
+            row.TooltipText = UiLanguage.T("Choose the metamagic your next spell takes without a higher slot");
+            row.Clicked = () =>
+            {
+                if (f.Left == 0 || f.Choices.Length == 0) return;
+                var menu = new PopupMenu();
+                foreach (var (sub, name) in f.Choices) menu.AddItem(name, sub);
+                menu.IdPressed += id => Model.Arm(feat, (int)id);
+                menu.PopupHide += menu.QueueFree;
+                AddChild(menu);
+                menu.Popup(new Rect2I((Vector2I)GetGlobalMousePosition(), Vector2I.Zero));
+            };
+            _list.Content.AddChild(row);
+            y += Row;
+        }
+        return y;
+    }
+
+    public void ShowStolen() { if (Model.Stolen.Count > 0) { _stolenPage = true; Fill(); Memorize?.Close(); } }
+
+    void FillStolen()
+    {
+        var a = Assets;
+        _title.Text = UiLanguage.T("Stolen spells");
+        float y = 0;
+        foreach (var e in Model.Stolen.OrderBy(e => e.TryGetProperty("sla", out var x) && x.ValueKind == JsonValueKind.True).ThenByDescending(e => SpellbookModel.I(e, "level")))
+        {
+            int spell = SpellbookModel.I(e, "spell"), sub = SpellbookModel.I(e, "sub");
+            bool sla = e.TryGetProperty("sla", out var sv) && sv.ValueKind == JsonValueKind.True;
+            var info = Model.Info.GetValueOrDefault(spell);
+            string what = sla ? UiLanguage.T("spell-like ability") : UiLanguage.F("level {0} spell", SpellbookModel.I(e, "level"));
+            var row = new TreeRow
+            {
+                Assets = a, Arrow = 0, Icon = a.Texture(info.Icon ?? ""), Text = $"{info.Name ?? UiLanguage.F("Spell {0}", spell)}（{what}）",
+                Position = new Vector2(0, y), Size = new Vector2(331, Row + 1), Dim = !Model.StolenCastable,
+                Drag = new Godot.Collections.Dictionary { ["kind"] = "feat", ["feat"] = Model.StolenFeat, ["id"] = Model.StolenFeat, ["sub"] = StolenSlots.Sub(spell) },
+            };
+            row.Clicked = () => { if (Model.StolenCastable) Model.CastStolen(sub, spell); };
+            row.RightClicked = () => Ctx.Spellbook.AddSlotToQuickbar?.Invoke(new BarSlot { Kind = "feat", Id = Model.StolenFeat, Sub = StolenSlots.Sub(spell) });
+            _list.Content.AddChild(row);
+            y += Row;
         }
         _list.SetContentHeight(y + 1);
     }
@@ -325,7 +508,7 @@ public partial class ClassicMemorizeWindow : ClassicWindow
                         Assets = a, Icon = spell >= 0 ? a.Texture(info.Icon) : null, Position = new Vector2(33 + i % 9 * 33, y + i / 9 * 33), Size = new Vector2(34, 34),
                         Dim = spell >= 0 && !ready, Tip = spell >= 0 ? info.Name ?? "" : "",
                         SharesRight = i % 9 < 8 && i + 1 < slots.Count, SharesBottom = i + 9 < slots.Count,
-                        Drag = spell >= 0 ? new Godot.Collections.Dictionary { ["kind"] = "spell", ["spell"] = spell, ["class"] = classId, ["meta"] = meta } : null,
+                        Drag = spell >= 0 ? new Godot.Collections.Dictionary { ["kind"] = "spell", ["spell"] = spell, ["class"] = classId, ["meta"] = meta, ["arg"] = Model.ArmArg } : null,
                     };
                     if (spell >= 0)
                     {

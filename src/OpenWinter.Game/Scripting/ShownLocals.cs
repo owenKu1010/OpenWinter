@@ -6,7 +6,7 @@ namespace OpenWinter.Game.Scripting;
 /// <summary>
 /// Amounts the engine adds to creatures' locals while a script runs (what PRC's scripts read a spell's bonuses from). Of nested
 /// scripts only the innermost one's amount counts; what the module itself keeps in the local stays. A command the script
-/// delays or assigns (<see cref="Capture"/>) runs with the same amounts.
+/// delays, assigns or queues (<see cref="Capture"/>) runs with the same amounts.
 /// </summary>
 public sealed class ShownLocals
 {

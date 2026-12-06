@@ -72,7 +72,7 @@ public partial class Minimap : Control
         _plate.AddThemeStyleboxOverride("panel", Styles.Box(new Color(0.05f, 0.055f, 0.07f, 0.94f), Palette.RadiusSmall, Palette.AccentDim, 1, 10, 3, shadow: 6));
         _name = Ui.Text("", Ui.TextStyle.Caption, Palette.AccentBright);
         _name.AddThemeFontOverride("font", Fonts.Display);
-        _name.AddThemeFontSizeOverride("font_size", 11);
+        _name.AddThemeFontSizeOverride("font_size", Palette.Scaled(11));
         _name.HorizontalAlignment = HorizontalAlignment.Center;
         _name.ClipText = true;
         // Long area names end in an ellipsis instead of losing both ends to the centred clip.

@@ -1,0 +1,108 @@
+using System.Numerics;
+using OpenWinter.Aurora.Formats;
+using OpenWinter.Aurora.Resources;
+using OpenWinter.Game;
+using OpenWinter.Game.Areas;
+using OpenWinter.Game.Persistence;
+using OpenWinter.Game.Scripting;
+using OpenWinter.Game.Scripting.Compiler;
+using OpenWinter.Net;
+using OpenWinter.Game.Conversations;
+using OpenWinter.Game.Objects;
+using OpenWinter.Game.Rules;
+using Xunit;
+
+namespace OpenWinter.Tests;
+
+/// <summary>PRC8's dynamic conversations of the invoker, truenamer and shadowcaster are shown as the system's rite (PrcRites).</summary>
+public class PrcRitesTests
+{
+    static string Json(object? o) => System.Text.Json.JsonSerializer.Serialize(o);
+
+    [Fact]
+    public void TheHandbookRequestIsTheOldOptionsRequestUnderANewNameAndTheTitleSaysSo()
+    {
+        Assert.Contains("handbook", OpenWinter.Game.Requests.ClientRequests.Kinds);
+        Assert.Contains("prc-options", OpenWinter.Game.Requests.ClientRequests.Kinds);          // old clients still send it
+        Assert.Equal("Adventurer's handbook", PrcRites.Titles["prc_switchesc"]);
+    }
+
+    [Fact]
+    public void ARitesStyleIsSentOnceAndClearedAfter()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (session, _) = f.Join("Rite");
+        var w = f.Server.World;
+        var pc = session.Creature!;
+        var convo = new ConversationSession { Pc = pc, Owner = pc, Dialog = new Dialog(), ResRef = PrcRites.Base };
+
+        pc.Locals.Strings[PrcRites.ScriptLocal] = "true_saynam_conv";
+        Assert.Equal("{\"kind\":\"utterance\",\"title\":\"Say My Name and I Am There\"}", Json(PrcRites.Style(w, pc, convo, false)));
+        Assert.Null(PrcRites.Style(w, pc, convo, false));                              // the next step of the same rite
+        Assert.Equal("{\"kind\":\"\",\"title\":\"\"}", Json(PrcRites.Style(w, pc, convo, true)));
+
+        // Scrying is shared: the character's own system decides.
+        pc.Classes.Clear();
+        pc.Classes.Add(new CreatureClass { Class = PrcKnownLearning.Shadowcaster, Level = 5 });
+        pc.Locals.Strings[PrcRites.ScriptLocal] = "prc_scry_conv";
+        Assert.Contains("\"kind\":\"mystery\"", Json(PrcRites.Style(w, pc, convo, false)));
+
+        // Another script, or a module's own conversation, is a plain conversation.
+        pc.Locals.Strings[PrcRites.ScriptLocal] = "prc_some_other_conv";
+        Assert.Equal("{\"kind\":\"\",\"title\":\"\"}", Json(PrcRites.Style(w, pc, convo, false)));
+        pc.Locals.Strings[PrcRites.ScriptLocal] = "true_gate_conv";
+        Assert.Null(PrcRites.Style(w, pc, new ConversationSession { Pc = pc, Owner = pc, Dialog = new Dialog(), ResRef = "nw_g0_conversat" }, false));
+    }
+
+    [DataFact]
+    public void ARitesChoicesAreOfferedAllAtOnceAndAPickReachesPrcsChoice()
+    {
+        // dyncov_base as PRC8 has it, cut down: two choice slots, Next, Previous and Exit.
+        var memory = new MemorySource("rite paging tests");
+        memory.Set(ResKey.Of("riteview", ResType.Are), Gff.Write(new GffStruct().SetString("Tag", "RITE").SetInt("Width", 1).SetInt("Height", 1), "ARE "));
+        memory.Set(ResKey.Of("riteview", ResType.Git), Gff.Write(new GffStruct(), "GIT "));
+        GffStruct Link(int i) => new GffStruct().SetDWord("Index", (uint)i).SetResRef("Active", "");
+        GffStruct Reply(string text, string script) => new GffStruct().SetLocString("Text", new LocString(text)).SetResRef("Script", script);
+        memory.Set(ResKey.Of(PrcRites.Base, ResType.Dlg), Gff.Write(new GffStruct()
+            .SetList("StartingList", [Link(0)])
+            .SetList("EntryList", [new GffStruct().SetLocString("Text", new LocString("Choose.")).SetList("RepliesList", [Link(0), Link(1), Link(2), Link(3), Link(4)])])
+            .SetList("ReplyList", [Reply("slot 0", "dynconv_rep0_a"), Reply("slot 1", "dynconv_rep1_a"), Reply("Next", "dynconv_next_a"),
+                Reply("Previous", "dynconv_prev_a"), Reply("Exit", "")]), "DLG "));
+        var resources = new ResMan(TestData.Paths); resources.Add(memory); resources.AddBaseGame(includeUserOverride: false);
+        var w = new World(resources);
+        w.Register(w.Module); w.EnableScripts();
+        var area = new AreaLoader(w).Load("riteview"); w.Areas.Add(area);
+        void Script(string name, string source)
+        {
+            var bytes = NssCompiler.Compile(source, name, w.Scripts!.Definitions, _ => null, out var error);
+            Assert.True(bytes != null, error); w.Scripts.Register(name, new NcsProgram(name, bytes!));
+        }
+        // What PRC8's GetChoice reads: ChoiceValues[slot + ChoiceOffset].
+        for (int k = 0; k < 2; k++)
+            Script("dynconv_rep" + k + "_a", "void main(){object p=GetPCSpeaker();SetLocalInt(p,\"picked\",GetLocalInt(p,\"ChoiceOffset\")+" + k + ");}");
+        var (_, server) = LoopbackConnection.CreatePair();
+        var pc = new Creature { Tag = "PC", Player = new PlayerSession { Connection = server } };
+        w.AddToArea(pc, area, new Vector3(5, 5, 0), 0, exact: true);
+        pc.Locals.Strings[PrcRites.ScriptLocal] = "shd_smith_craft";
+        pc.Locals.Ints["ChoiceTokens"] = 26;                                      // prc_inc_array: the size + 1
+        for (int i = 0; i < 25; i++) pc.Locals.Strings["ChoiceTokens_" + i] = "Weapon " + i;
+
+        var convo = w.System<ConversationService>();
+        DialogView? shown = null;
+        convo.Show += (_, v) => shown = v;
+        Assert.True(convo.Start(pc, pc, PrcRites.Base));
+        var replies = PrcRites.Unpaged(convo, pc, shown!)!;
+        Assert.Equal(26, replies.Count);                                          // every choice, then Exit; no Next or Previous
+        Assert.Equal((PrcRites.AllChoices + 17, "Weapon 17"), replies[17]);
+        Assert.Equal("Exit", replies[25].Text);
+
+        Assert.True(PrcRites.Pick(convo, pc, PrcRites.AllChoices + 17));
+        Assert.Equal(17, pc.Locals.Ints["picked"]);
+        Assert.False(PrcRites.Pick(convo, pc, 0));                                 // a plain reply is the conversation's own
+
+        // Not a rite: shown as PRC8 pages it.
+        pc.Locals.Strings[PrcRites.ScriptLocal] = "prc_some_other_conv";
+        Assert.True(convo.Start(pc, pc, PrcRites.Base));
+        Assert.Null(PrcRites.Unpaged(convo, pc, shown!));
+    }
+}

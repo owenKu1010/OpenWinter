@@ -1,6 +1,7 @@
 using System.Runtime.CompilerServices;
 using OpenWinter.Aurora.Formats;
 using OpenWinter.Game.Combat;
+using OpenWinter.Game.Objects;
 using OpenWinter.Game.Rules;
 
 namespace OpenWinter.Game.Spells;
@@ -57,7 +58,32 @@ public static class ForkDomainSpells
         return w.Resources.TwoDA("domains").GetInt(domain, $"Level_{level}", -1);
     }
 
+    /// <summary>
+    /// The domain's spells under the tabletop rules, as a line for its description (F8-78, the user 12-07: "牧师领域似乎无法在
+    /// 创建角色时查看领域能力与法术"): domains.2da's text lists the classic spells, while PnP takes fork_dom_pnp's. Empty
+    /// under the classic rules or when nothing differs from the 2DA.
+    /// </summary>
+    public static string TabletopLine(World w, int domain)
+    {
+        if (domain < 0 || !ForkClassRules.Pnp(w)) return "";
+        var d = w.Resources.TwoDA("domains");
+        var parts = new List<string>();
+        bool differs = false;
+        for (int level = 1; level <= 9; level++)
+        {
+            int spell = Spell(w, domain, level);
+            if (spell != d.GetInt(domain, $"Level_{level}", -1)) differs = true;
+            if (spell >= 0) parts.Add($"{level} 环 {Progression.ProgressionRules.SpellName(w, spell)}");
+        }
+        if (!differs) return "";
+        return "桌面规则实际给的领域法术（上面写的是经典规则的）：" + (parts.Count > 0 ? string.Join("、", parts) : "无");
+    }
+
     /// <summary>One of the two domains grants the spell at exactly this level.</summary>
     public static bool Grants(World w, int domain1, int domain2, int level, int spell)
         => spell >= 0 && (Spell(w, domain1, level) == spell || Spell(w, domain2, level) == spell);
+
+    /// <summary>Request 416 (9): <see cref="Grants(World, int, int, int, int)"/> for a creature's class, counting the extra domains its variants give it (fork_variant DomainGive).</summary>
+    public static bool Grants(World w, Creature c, CreatureClass cc, int level, int spell)
+        => Grants(w, cc.Domain1, cc.Domain2, level, spell) || spell >= 0 && Progression.ForkVariantEffects.ExtraDomains(w, c, cc.Class).Any(d => Spell(w, d, level) == spell);
 }

@@ -73,6 +73,34 @@ public static class ForkOnceBonus
         return n;
     }
 
+    /// <summary>
+    /// Request 345 (psionic disciplines: Fate, Liberty, Planes): the creature int OW_NEXT_ROLL_BONUS_ plus a kind, "GRAPPLE"
+    /// (its next grapple check, to start, keep, escape or move in a grapple) "SAVE" (its next saving throw, any kind; request 470 item 6, the shadowy halfling's lucky touch; added before the roll, spent win or lose) or "SPELLRESISTANCE" (its next check to get past
+    /// a target's spell or power resistance), is added to that check and cleared, win or lose. The string
+    /// OW_NEXT_ROLL_VS_ plus the kind, when set, names the creature types (";", as the creature-type names, or race rows)
+    /// it counts against: against others it is neither added nor cleared. A skill, save or ability check, or any d20 at all,
+    /// is already covered by <see cref="SkillBonus"/>, <see cref="AfterBonus"/>, <see cref="CheckBonus"/> and ForkLuck.
+    /// </summary>
+    public const string NextPrefix = "OW_NEXT_ROLL_BONUS_", NextVsPrefix = "OW_NEXT_ROLL_VS_";
+
+    public static int TakeNext(World w, Creature c, string kind, GameObject? versus)
+    {
+        string local = NextPrefix + kind;
+        int n = c.Locals.Ints.GetValueOrDefault(local);
+        if (n == 0 || !Tabletop(w)) return 0;
+        if (c.Locals.Strings.GetValueOrDefault(NextVsPrefix + kind) is { Length: > 0 } vs)
+        {
+            if (versus is not Creature foe) return 0;
+            string type = CreatureRules.CreatureType(w, foe);
+            bool fits = vs.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Any(x => x.Equals(type, StringComparison.OrdinalIgnoreCase) || int.TryParse(x, out int race) && (race == foe.Race || race == ForkRaceOverlay.Of(foe)));
+            if (!fits) return 0;
+        }
+        c.Locals.Ints.Remove(local); c.Locals.Touch(local);
+        if (c.Locals.Strings.Remove(NextVsPrefix + kind)) c.Locals.Touch(NextVsPrefix + kind);
+        return n;
+    }
+
     static void Spend(World w, Creature c, int kind, int n, string bonus, string other, string text)
     {
         string line = c.Locals.Strings.GetValueOrDefault(text) ?? "";

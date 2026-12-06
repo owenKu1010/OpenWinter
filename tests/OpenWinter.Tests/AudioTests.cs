@@ -245,6 +245,9 @@ public class AudioTests
     {
         var f = Make();
         var foe = Fighter(f.W, f.Area, new Vector3(11, 10, 0), FactionTable.Hostile);
+        // The attacked foe is her enemy from the swing on (AttackReputation): an unarmed swing without this feat would
+        // give it an attack of opportunity, an attack on her.
+        f.Pc.Feats.Add(21);   // Improved Unarmed Strike
         f.W.System<CombatSystem>().Attack(f.Pc, foe);
         Step(f.W, 8);
         Assert.Empty(f.Out.Battle);

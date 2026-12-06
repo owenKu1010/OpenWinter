@@ -1,0 +1,281 @@
+# PRC8 code switches: Switch, Status, English, Chinese. Made by C line 2026-12-07 from prc_inc_switch.nss / inc_switch_setup.nss,
+# the PRC8 haks' compiled scripts (does any read it) and fork_prcsw_pnp.2da. Status: live, pnp:V[:V30], engine:speed|materials, dead:convocc|leto|none.
+PRC_DEBUG	live	Shows PRC's internal debug messages in the chat log. Useful only for troubleshooting; very noisy when on.	在聊天栏显示 PRC 内部调试信息。仅用于排查问题，开启后信息非常多。
+PRC_COMBAT_DEBUG	live	Prints detailed attack and damage roll information for PRC's scripted attacks, similar to the game's combat debug mode.	为 PRC 脚本攻击显示详细的攻击检定与伤害骰信息，类似游戏自带的战斗调试模式。
+PRC_PRCX_ENABLED	live	When the server also has NWNX:EE, PRC grants some bonuses as real feats, ability scores and skill ranks (e.g. Vow of Poverty, familiar skills, domain feats) instead of temporary effects. Has no effect without NWNX:EE.	服务器同时装有 NWNX:EE 时，PRC 会把部分加值（如安贫誓言、魔宠技能、领域专长）直接写成真正的专长、属性值和技能等级，而不是临时效果。没有 NWNX:EE 时无作用。
+PRC_RETH_DEKALA_AURA_HOSTILE_ONLY	live	Reth Dekala's vilefire aura hurts only hostile creatures instead of every creature in melee range.	邪火死士的邪火灵光只伤害敌对生物，而不是近战范围内的所有生物。
+PRC_DISABLE_CRAFT	live	Turns off the PRC item crafting system completely.	完全关闭 PRC 物品制作系统。
+PRC_DISABLE_CRAFT_XP_COST	live	Crafting magic items no longer costs experience points.	制作魔法物品不再消耗经验值。
+PRC_CRAFT_TIMER_MULTIPLIER	live	After crafting an item you must wait before crafting again; the wait in seconds is the item's market price times this value / 100. Example: 100 = 1 second per gp, 10 = 1 second per 10 gp; 0 = no wait.	制作完一件物品后需等待一段时间才能再制作；等待秒数 = 物品市价 × 此值 / 100。例：100 为每金币 1 秒，10 为每 10 金币 1 秒；0 为不等待。
+PRC_CRAFT_TIMER_MAX	dead:none	Upper limit, in seconds, on the wait between crafting items, no matter how expensive the item. Example: 600 = never more than 10 minutes. 0 = no limit set.	两次制作之间等待时间的上限（秒），不论物品多贵。例：600 即最多等 10 分钟。0 为不设上限。
+PRC_CRAFT_TIMER_MIN	dead:none	Lower limit, in seconds, on the wait between crafting items, no matter how cheap the item. Example: 60 = always at least 1 minute. 0 = no minimum.	两次制作之间等待时间的下限（秒），不论物品多便宜。例：60 即至少等 1 分钟。0 为不设下限。
+PRC_BREW_POTION_CASTER_LEVEL	live	Brewed potions use the brewer's own caster level instead of a fixed one, and metamagic on the spell carries into the potion.	酿制的药水采用酿制者自己的施法者等级，而非固定等级；法术上的超魔效果也会带入药水。
+PRC_SCRIBE_SCROLL_CASTER_LEVEL	live	Scribed scrolls use the scribe's own caster level instead of a fixed one, and metamagic on the spell carries into the scroll.	抄写的卷轴采用抄写者自己的施法者等级，而非固定等级；法术上的超魔效果也会带入卷轴。
+PRC_CRAFT_WAND_CASTER_LEVEL	live	Crafted wands use the crafter's own caster level instead of a fixed one, and metamagic carries over (e.g. a wand of maximized fireball).	制作的魔杖采用制作者自己的施法者等级，而非固定等级；超魔效果也会带入（例如极效火球术魔杖）。
+PRC_CRAFT_ROD_CASTER_LEVEL	live	Crafted rods use the crafter's own caster level instead of a fixed one, and metamagic carries over.	制作的权杖采用制作者自己的施法者等级，而非固定等级；超魔效果也会带入。
+PRC_CRAFT_STAFF_CASTER_LEVEL	live	Crafted staffs use the crafter's own caster level instead of a fixed one, and metamagic carries over.	制作的法杖采用制作者自己的施法者等级，而非固定等级；超魔效果也会带入。
+PRC_CRAFTING_BASE_ITEMS	live	Characters with an item creation feat always carry the matching blank base item (empty scroll, potion bottle, wand, etc.) in their inventory.	拥有物品制作专长的角色背包里会一直备有对应的空白底材（空白卷轴、空药瓶、空魔杖等）。
+PRC_X2_BREWPOTION_MAXLEVEL	live	Highest spell level that can be brewed into a potion. Example: 3 allows spells up to 3rd level.	可酿入药水的最高法术环级。例：3 表示最高 3 环法术。
+PRC_X2_BREWPOTION_COSTMODIFIER	live	Gold cost factor for brewing potions; the price scales with spell level × caster level × this value. Example: 50.	酿制药水的金币价格系数；价格按 法术环级 × 施法者等级 × 此值 计算。例：50。
+PRC_X2_SCRIBESCROLL_COSTMODIFIER	live	Gold cost factor for scribing scrolls; the price scales with spell level × caster level × this value. Example: 25.	抄写卷轴的金币价格系数；价格按 法术环级 × 施法者等级 × 此值 计算。例：25。
+PRC_X2_CRAFTWAND_MAXLEVEL	live	Highest spell level that can be crafted into a wand. Example: 4 allows spells up to 4th level.	可制入魔杖的最高法术环级。例：4 表示最高 4 环法术。
+PRC_X2_CRAFTWAND_COSTMODIFIER	live	Gold cost factor for crafting wands; the price scales with spell level × caster level × this value. Example: 750.	制作魔杖的金币价格系数；价格按 法术环级 × 施法者等级 × 此值 计算。例：750。
+PRC_X2_CREATEINFUSION_COSTMODIFIER	live	Gold cost factor for creating herbal infusions; the price scales with spell level × caster level × this value. Example: 25.	制作草药灌剂的金币价格系数；价格按 法术环级 × 施法者等级 × 此值 计算。例：25。
+PRC_CRAFTING_ARBITRARY	live	Lets crafters add any item property they like, priced with the game's own item cost formula instead of the PRC crafting tables.	允许制作者添加任意物品属性，价格按游戏自带的物品估价公式，而不是 PRC 制作价格表。
+PRC_CRAFTING_COST_SCALE	live	Percentage applied to all item prices when crafting. 100 = normal price, 50 = half price, 200 = double.	制作时所有物品价格的百分比。100 为原价，50 为半价，200 为两倍。
+PRC_CRAFTING_TIME_SCALE	live	How long crafting takes per 1,000 gp of item price: 1 = instant, 2 = one round, 3 = one turn (1 minute), 4 = one hour, 5 = one day.	每 1000 金币物品价格所需的制作时间：1 为立即完成，2 为一轮，3 为一个十轮（1 分钟），4 为一小时，5 为一天。
+PRC_CREATE_INFUSION_CASTER_LEVEL	live	Herbal infusions use the creator's own caster level instead of a fixed one, and metamagic carries over.	制作的草药灌剂采用制作者自己的施法者等级，而非固定等级；超魔效果也会带入。
+PRC_CREATE_INFUSION_OPTIONAL_HERBS	live	Creating an infusion also requires a specific herb matched to the spell's level and school, as in Masters of the Wild.	制作灌剂时还需要一种与法术环级和学派对应的特定草药，依照《荒野大师》的规则。
+PRC_CRAFT_SCEPTER_CASTER_LEVEL	live	Crafted scepters use the crafter's own caster level instead of a fixed one, and metamagic carries over.	制作的权仗采用制作者自己的施法者等级，而非固定等级；超魔效果也会带入。
+PRC_MATERIAL_COMPONENTS	engine:materials	Makes spells need material components: 1 = you must carry the listed component item, 2 = gold is deducted instead, 3 = both. Can slow down spellcasting.	让法术需要材料成分：1 为必须携带列出的成分物品，2 为改为扣除金币，3 为两者都要。可能拖慢施法速度。
+PRC_DISABLE_COMPONENTS_SHOP	live	Removes the 'material components for spells' shop from the PRC options conversation.	从 PRC 选项对话中移除“法术材料成分”商店。
+PRC_SHOW_SR_CHECK_DETAILS	live	Shows the caster the actual roll versus the target's spell resistance each time it is checked.	每次检定法术抗力时，向施法者显示实际掷骰结果与目标法术抗力的对比。
+PRC_ABILITY_BURN_HEAL_ON_REST	live	Ability burn recovers one point each time you rest, instead of one point per 24 hours of real time.	属性燃耗每次休息恢复 1 点，而不是每现实 24 小时恢复 1 点。
+PRC_PNP_TRUESEEING	live	True Seeing no longer reveals hidden (stealthed) creatures; instead it grants See Invisibility, darkvision and a Spot bonus. Applies to the spell, the power and Dragon Disciple.	真知术不再能看穿潜行的生物，改为给予识破隐形、黑暗视觉和侦察加值。对法术、灵能异能和龙之门徒都生效。
+PRC_PNP_TRUESEEING_SPOT_BONUS	live	Spot bonus granted by True Seeing when the option above is on. Example: 15 = +15 Spot.	上一选项开启时，真知术给予的侦察加值。例：15 即侦察 +15。
+PRC_BIOWARE_GRRESTORE	pnp:0	Removes the limit PRC added to Greater Restoration, restoring the original game version.	移除 PRC 给高等复原术加的限制，恢复游戏原版效果。
+PRC_BIOWARE_HEAL	pnp:0	Removes the cap PRC added to Heal, restoring the original game version.	移除 PRC 给医疗术加的上限，恢复游戏原版效果。
+PRC_BIOWARE_MASS_HEAL	pnp:0	Removes the cap PRC added to Mass Heal, restoring the original game version.	移除 PRC 给群体医疗术加的上限，恢复游戏原版效果。
+PRC_BIOWARE_HARM	pnp:0	Removes the cap PRC added to Harm, restoring the original game version.	移除 PRC 给重伤术加的上限，恢复游戏原版效果。
+PRC_BIOWARE_NEUTRALIZE_POISON	pnp:0	Removes the limit PRC added to Neutralize Poison, restoring the original game version.	移除 PRC 给中和毒素加的限制，恢复游戏原版效果。
+PRC_BIOWARE_REMOVE_DISEASE	pnp:0	Removes the limit PRC added to Remove Disease, restoring the original game version.	移除 PRC 给移除疾病加的限制，恢复游戏原版效果。
+PRC_ALLOWED_TO_REMOVE_FRIENDLY_SPELLS	live	In the spell duration window, players can dismiss beneficial spells other players cast on them, not just their own.	在法术持续时间窗口中，玩家除了自己的法术，也能解除其他玩家施加在自己身上的增益法术。
+PRC_ALLOWED_TO_SEE_HOSTILE_SPELLS	live	Players can see the remaining duration of hostile spells affecting them in the spell duration window.	玩家可以在法术持续时间窗口中看到作用在自己身上的敌对法术剩余时间。
+PRC_BIO_UNLEARN	live	Spontaneous casters may swap out (unlearn) known spells at every level-up with no restriction, instead of only one spell at certain levels.	自发施法者每次升级都可以任意替换（遗忘）已知法术，而不是只能在特定等级换一个。
+PRC_UNLEARN_SPELL_MAXNR	live	Number of known spells a spontaneous caster may swap out when allowed to swap. Example: 2 = up to two spells per eligible level-up. 0 = one spell (or unlimited if the free-unlearning option is on).	自发施法者可替换法术时，一次最多能替换几个已知法术。例：2 即每次可换两个。0 为一个（若开启自由遗忘则不限）。
+PRC_TIMESTOP_BIOWARE_DURATION	pnp:0	Time Stop lasts a fixed 9 seconds (18 for Greater Time Stop) instead of a random 1d4+1 rounds (2d4+2).	时间停止固定持续 9 秒（高等时间停止 18 秒），而不是随机 1d4+1 轮（2d4+2 轮）。
+PRC_TIMESTOP_LOCAL	pnp:1	Time Stop freezes only creatures in the caster's area rather than the whole module. Area effects and timed effects keep running during it.	时间停止只冻结施法者所在区域的生物，而不是整个模组。区域效果和计时效果在此期间照常运作。
+PRC_TIMESTOP_NO_HOSTILE	pnp:1	Requires local Time Stop. The caster cannot take hostile actions while time is stopped.	需开启区域时间停止。时间停止期间施法者不能做出敌对行动。
+PRC_TIMESTOP_BLANK_PC	pnp:0	Requires local Time Stop. Frozen players see a blank screen while stopped, which can look like the game froze.	需开启区域时间停止。被冻结的玩家画面会变成一片空白，看起来可能像游戏卡死。
+PRC_AFTS_EXTRA_DAMAGE	live	Apocalypse from the Sky deals 40d4 damage instead of 10d6.	天启降临造成 40d4 伤害，而不是 10d6。
+PRC_PNP_ELEMENTAL_SWARM	pnp:1	Elemental Swarm summons several elementals at once instead of one after another. Needs multiple summons to be allowed.	元素群召唤一次召出多只元素生物，而不是逐只出现。需同时允许多重召唤。
+PRC_PNP_FEAR_AURAS	live	Meant to make a creature that saves against a fear aura immune to that aura for 24 hours; PRC notes it is not implemented yet.	本意是成功豁免恐惧灵光后，24 小时内不再受同一灵光影响；PRC 注明尚未实现。
+PRC_PNP_TENSERS_TRANSFORMATION	pnp:1	Tenser's Transformation gives ability score bonuses instead of turning the caster into a polymorphed form.	谭森变形术改为给予属性加值，而不是把施法者变身成另一形态。
+PRC_PNP_BLACK_BLADE_OF_DISASTER	pnp:1	Black Blade of Disaster becomes weaker and closer to the book, and the caster must keep concentrating to maintain it.	灾厄黑刃威力降低、更贴近原书，施法者必须持续专注才能维持。
+PRC_PNP_FIND_TRAPS	pnp:1	Find Traps only reveals traps; it no longer disarms them.	侦测陷阱只会显示陷阱，不再自动解除。
+PRC_PNP_DARKNESS	pnp:1	Darkness cast on a creature becomes an area that moves with it (attached to an item), instead of staying in place.	对生物施放的黑暗术会形成随其移动的区域（附着在物品上），而不是固定在原地。
+PRC_PNP_DARKNESS_35ED	pnp:1:0	Darkness gives 20% concealment, as in 3.5, instead of the game's blinding darkness.	黑暗术改为给予 20% 隐蔽，依 3.5 版规则，而不是游戏原版的致盲黑暗。
+PRC_PNP_ANIMATE_DEAD	pnp:1	Undead from Animate Dead are permanent, but you can control at most 4 HD of them per caster level. Also changes Ghoul Gauntlet.	操纵死尸造出的不死生物永久存在，但每施法者等级最多控制 4 HD。也影响食尸鬼护手。
+PRC_CREATE_UNDEAD_PERMANENT	live	Undead from Create Undead and Create Greater Undead are permanent and are not removed when resting.	制造不死生物与高等制造不死生物造出的不死生物永久存在，休息时不会消失。
+PRC_CREATE_UNDEAD_UNCONTROLLED	live	Undead from Create Undead and Create Greater Undead are not under the caster's control (and are created permanently).	制造不死生物与高等制造不死生物造出的不死生物不受施法者控制（并永久存在）。
+PRC_NEC_TERM_PERMADEATH	live	Enables Necrotic Termination's permanent-death effect and its XP cost.	启用死灵终结的永久死亡效果及其经验值消耗。
+PRC_SPELL_ALIGNMENT_RESTRICT	live	Restricts casting spells of an opposed alignment: 1 = anyone may cast but alignment shifts, 2 = alignment shifts and some classes (cleric, favored soul, etc.) cannot cast, 3 = casting not allowed.	限制施放与自身阵营对立的法术：1 为都能施放但阵营会偏移，2 为阵营偏移且部分职业（牧师、天选者等）不能施放，3 为不能施放。
+PRC_35ED_WORD_OF_FAITH	pnp:1:0	Blasphemy, Dictum, Holy Word, Word of Chaos and similar spells compare the target's Hit Dice to the caster level (3.5 rules) instead of fixed 12/8/4 HD thresholds, making them stronger at high level.	亵渎之言、律令之言、圣言、混乱之言等法术改为以目标生命骰对比施法者等级来决定效果（3.5 版规则），而不是固定的 12/8/4 HD 门槛，高等级时更强。
+PRC_SLEEP_NO_HD_CAP	live	Sleep and Deep Slumber have no Hit Dice limit on the targets they can affect.	睡眠术与深度睡眠不再限制可影响目标的生命骰。
+PRC_165_DEATH_IMMUNITY	live	Death immunity also protects against Implosion, Phantasmal Killer and Weird, as in game version 1.65, on top of the immunities 1.66 already checks.	死亡免疫也能防护内爆术、魅影杀手和怪异幻象（同游戏 1.65 版），在 1.66 版原有的免疫之外额外生效。
+PRC_CASTERLEVEL_FIRST_CLASS_RULE	live	Prestige class spellcasting levels add to your first spellcasting class instead of your highest one. Example: Bard 2/Wizard 4/Elemental Savant 6 gets Bard 8, Wizard 4 instead of Bard 2, Wizard 10.	进阶职业的施法等级加到你的第一个施法职业，而不是等级最高的那个。例：吟游诗人 2/法师 4/元素学者 6 会变成吟游诗人 8、法师 4，而不是吟游诗人 2、法师 10。
+PRC_USE_NEW_IMBUE_ARROW	live	Imbue Arrow works by casting the spell directly at an arrow in your inventory, instead of the original game's Imbue Arrow feat.	灌注箭矢改为直接对背包里的箭施法，而不是使用游戏原版的灌注箭矢专长。
+PRC_DRAGON_DISCIPLE_SIZE_CHANGES	live	Dragon Disciple's size increases at levels 15 and 25 also grant the ability score changes of the larger size. Natural weapon damage increases either way.	龙之门徒在 15 和 25 级体型变大时，也会获得对应体型的属性变化。天生武器伤害无论如何都会提升。
+PRC_SAMURAI_ALLOW_STOLEN_SACRIFICE	live	Samurai may sacrifice stolen items to their ancestral daisho.	武士可以把偷来的物品献祭给祖传大小刀。
+PRC_SAMURAI_ALLOW_UNIDENTIFIED_SACRIFICE	live	Samurai may sacrifice unidentified items, and get their full value.	武士可以献祭未鉴定的物品，并获得其全额价值。
+PRC_SAMURAI_SACRIFICE_SCALAR_x100	live	Scales how much value sacrificed items give a samurai, in hundredths. 100 = normal, 50 = half, 200 = double.	武士献祭物品所得价值的倍率（以百分之一计）。100 为正常，50 为一半，200 为两倍。
+PRC_SAMURAI_VALUE_SCALAR_x100	live	Scales the maximum value a samurai's ancestral daisho can reach, in hundredths. 100 = normal, 200 = double.	武士祖传大小刀可达到的最大价值倍率（以百分之一计）。100 为正常，200 为两倍。
+PRC_ORC_WARLORD_COHORT	live	Orc Warlord gets one extra cohort, who must be some kind of orc, instead of summoning multiple creatures.	兽人督军改为获得一名额外随从（必须是某种兽人），而不是召唤多个生物。
+PRC_LICH_ALTER_SELF_DISABLE	live	Disables the Lich's Alter Self ability.	停用巫妖的变身术能力。
+PRC_TRUE_NECROMANCER_ALTERNATE_VISUAL	live	Uses a toned-down visual for the True Necromancer's aura; the aura works the same.	真死灵法师的灵光改用较低调的视觉效果，灵光作用不变。
+PRC_THRALLHERD_LEADERSHIP	live	Thrallherd gains followers through the Leadership system instead of its own summons. Thrallherds still cannot take Leadership, Epic Leadership or Legendary Commander.	奴役者改用领导力系统获得追随者，而不是自己的召唤。奴役者仍不能选领导力、史诗领导力或传奇统帅专长。
+PRC_EPIC_XP_COSTS	live	Casting epic spells costs experience points.	施放史诗法术会消耗经验值。
+PRC_EPIC_TAKE_TEN_RULE	live	When researching epic spells, the caster always takes 10 on the Spellcraft check instead of rolling a d20.	研究史诗法术时，法术辨识检定一律取 10，而不是掷 d20。
+PRC_EPIC_PRIMARY_ABILITY_MODIFIER_RULE	live	Epic spellcasting uses the caster's own casting ability (Wis for divine, Int or Cha for arcane) instead of Intelligence for the Spellcraft check and number of epic spells.	史诗施法的法术辨识检定与史诗法术数量改用施法者的施法属性（神术用感知，奥术用智力或魅力），而不是一律用智力。
+PRC_EPIC_BACKLASH_DAMAGE	live	Epic spells that have a backlash deal that damage to the caster.	带有反噬的史诗法术会对施法者造成反噬伤害。
+PRC_EPIC_FOCI_ADJUST_DC	live	Spell school focus feats change the research and casting DC of epic spells of that school.	法术学派专攻专长会影响该学派史诗法术的研究与施放 DC。
+PRC_EPIC_GOLD_MULTIPLIER	live	Gold needed to research an epic spell = its DC times this value. Example: 9000.	研究一个史诗法术所需金币 = 法术 DC × 此值。例：9000。
+PRC_EPIC_XP_FRACTION	live	XP cost of researching an epic spell = its gold cost divided by this value. Example: 25.	研究史诗法术的经验值消耗 = 金币花费 ÷ 此值。例：25。
+PRC_EPIC_FAILURE_FRACTION_GOLD	live	On a failed research attempt, you lose the research gold divided by this value. Example: 2 = lose half.	研究失败时损失 研究金币 ÷ 此值。例：2 即损失一半。
+PRC_EPIC_BOOK_DESTRUCTION	live	Chance out of 100 that an epic spell seed book is destroyed when you learn from it. Example: 50 = half the time.	从史诗法术种子书中学习后，书被毁掉的几率（满分 100）。例：50 即一半几率。
+PRC_PNP_UNIMPINGED	live	Unimpinged gives 100% immunity for 20 hours instead of 50% for caster level + 10 rounds.	无阻术给予 100% 免疫、持续 20 小时，而不是 50%、持续施法者等级 +10 轮。
+PRC_PNP_IMPENETRABILITY	live	Impenetrability gives 100% immunity for 20 hours instead of 50% for caster level + 10 rounds.	穿刺障碍给予 100% 免疫、持续 20 小时，而不是 50%、持续施法者等级 +10 轮。
+PRC_PNP_DULLBLADES	live	Dullblades gives 100% immunity for 20 hours instead of 50% for caster level + 10 rounds.	刀锋障碍给予 100% 免疫、持续 20 小时，而不是 50%、持续施法者等级 +10 轮。
+PRC_PNP_CHAMPIONS_VALOR	live	Champion's Valor lasts 20 hours instead of rounds per caster level.	勇者之勇持续 20 小时，而不是每施法者等级若干轮。
+PRC_EPIC_CONVO_LEARNING_DISABLE	live	Epic spells can no longer be learned through the PRC options conversation.	不能再通过 PRC 选项对话学习史诗法术。
+PRC_STAFF_CASTER_LEVEL	live	Spells cast from a magic staff use the wielder's caster level if it is higher than the staff's.	从魔法法杖施放的法术，若使用者的施法者等级高于法杖，就以使用者的为准。
+PRC_NPC_HAS_PC_SPELLCASTING	live	NPC spellcasting goes through the same PRC spell processing as players' (components, restrictions, class effects).	NPC 施法与玩家一样经过 PRC 的法术处理流程（成分、限制、职业效果等）。
+PRC_ECL_USES_XP_NOT_HD	live	Level-based checks use the level your current XP would give you, not your actual level, so banking XP without leveling gains nothing.	以等级为准的判定改用你当前经验值对应的等级，而不是实际等级，囤积经验不升级不会得到好处。
+PRC_DISABLE_DEMILICH	live	The Lich class stops at 4 levels; the Demilich continuation is not available.	巫妖职业只有 4 级，无法继续成为半巫妖。
+PRC_SPELLSLAB	live	Controls the Epic Spell Laboratory: 0 = can teleport there and the merchant sells all epic spells and new wizard scrolls, 1 = merchant sells only the original-game epic spells and new scrolls, 2 = can teleport but no merchant, 3 = cannot teleport there.	控制史诗法术实验室：0 为可传送前往，商人出售全部史诗法术和新法师卷轴；1 为商人只卖原版史诗法术和新卷轴；2 为可传送但没有商人；3 为不能传送前往。
+PRC_SPELLSLAB_NOSCROLLS	live	When on, the epic spell laboratory no longer sells scrolls.	开启后，史诗法术实验室不再出售卷轴。
+PRC_PNP_ABILITY_DAMAGE_EFFECTS	live	When on, an ability score dropping to 0 has its special effect: Strength 0 leaves you helpless on the ground, Dexterity 0 paralyzes, Constitution 0 kills, and Intelligence, Wisdom or Charisma 0 knocks you into a coma. The effect ends when the score is restored.	开启后，属性值降到 0 会产生特殊效果：力量为 0 倒地无助，敏捷为 0 麻痹，体质为 0 死亡，智力、感知或魅力为 0 陷入昏迷。属性恢复后效果解除。
+PRC_SUPPLY_BASED_REST	live	When on, you can only rest at restful beds, cots or campsites, or at a campfire made from a supply kit (or a woodland kit for rangers and druids). Kits are heavy and used up, so supplies must be rationed.	开启后，只能在可休息的床铺、行军床、营地，或用补给包（游侠与德鲁伊可用林地补给包）搭起的营火旁休息。补给包很重且会耗尽，需要节省使用。
+PRC_PNP_REST_HEALING	live	When on, resting only restores hit points equal to your character level instead of fully healing you; an interrupted rest heals nothing.	开启后，休息只恢复等于角色等级的生命值，而不是完全治愈；休息被打断则不恢复。
+PRC_PNP_REST_TIME	dead:none	When on, resting makes game time pass (the hours spent resting advance the clock).	开启后，休息会让游戏时间流逝（休息的时数会推进时钟）。
+PRC_PNP_REST_LIMIT	live	Limits how often you can rest. -1 = once per 24 hours; -2 = once per 16 hours; 1 or more = that many hours per character level between rests (e.g. 1 at level 10 means 10 hours). 0 = no limit.	限制休息频率。-1 = 每 24 小时一次；-2 = 每 16 小时一次；1 以上 = 两次休息之间需间隔「该数值 × 角色等级」小时（例如设 1、10 级角色需隔 10 小时）。0 = 不限制。
+PRC_PNP_SPELL_SCHOOLS	live	When on, wizards use the tabletop spell school system instead of the game's own school specialization.	开启后，法师改用纸笔规则的法术学派体系，而不是游戏原有的学派专精。
+PRC_PLAYER_TIME	live	When on, each player keeps their own time tracker (rest, crafting time, etc.); once every player is ahead of the module clock, the clock advances to catch up.	开启后，每名玩家各自记录自己经过的时间（休息、制作耗时等）；当所有玩家都超前于模组时钟时，时钟才推进追上。
+PRC_PNP_SOMATIC_COMPOMENTS	live	When on, casting a spell with a somatic component needs at least one free hand: at most a small shield in the off hand and no dual-wielding (ranged and two-handed weapons are fine).	开启后，施放带姿势成分的法术时至少要有一只手空出：副手最多拿小盾，不能双持武器（远程与双手武器可以）。
+PRC_PNP_SOMATIC_ITEMS	live	When on, using an item you do not have equipped (e.g. a wand or scroll from your pack) needs at least one free hand: at most a small shield in the off hand and no dual-wielding.	开启后，使用未装备的物品（如背包里的魔杖、卷轴）时至少要有一只手空出：副手最多拿小盾，不能双持武器。
+PRC_MULTISUMMON	pnp:1	When on, a new summon no longer dismisses your earlier one, so you can keep several summoned creatures at once. Many summons can cause lag.	开启后，新的召唤不会让先前的召唤生物消失，可同时拥有多个召唤生物。召唤太多可能造成卡顿。
+PRC_SUMMON_ROUND_PER_LEVEL	live	When on, summoned creatures last 1 round per caster level instead of 24 hours or the spell's usual duration.	开启后，召唤生物持续时间改为每施法者等级 1 轮，而不是 24 小时或法术原本的时长。
+PRC_ENABLE_SPELL_SHARING	live	When on, every familiar and animal companion can share spells with its master. When off, only tabletop-rule and bonded familiars, paladin mounts and healer celestial companions can.	开启后，所有魔宠与动物伙伴都能与主人分享法术。关闭时只有纸笔规则魔宠、契约魔宠、圣武士坐骑与医者的天界伙伴可以。
+PRC_PNP_ANIMAL_COMPANIONS	live	When on, animal companions follow tabletop rules instead of the game's own companion rules.	开启后，动物伙伴改用纸笔规则，而不是游戏原有的伙伴规则。
+PRC_PNP_FAMILIARS	live	When on, familiars (including bonded summoner familiars) follow tabletop rules instead of the game's; they become much weaker and less suited to fighting.	开启后，魔宠（含契约召唤师的魔宠）改用纸笔规则，而不是游戏原有规则；魔宠会弱很多，不适合战斗。
+PRC_PNP_FAMILIAR_FEEDING	live	When on, you can no longer heal the game's standard familiars by feeding them through their conversation.	开启后，无法再通过对话喂食来治疗游戏原有的魔宠。
+PRC_FAMILIARS	live	When on, familiars are PRC henchman-style familiars instead of the game's own, so new classes can have familiars too; however they are no longer true familiars (you cannot possess them).	开启后，魔宠改为 PRC 的跟班式魔宠而不是游戏原有魔宠，让新职业也能拥有魔宠；但它们不再是真正的魔宠（无法附身操控）。
+PRC_NO_FREE_WIZ_SPELLS	dead:none	Meant to remove the 2 free spells wizards learn at each level-up; PRC notes it is not implemented yet.	本意是取消法师每次升级免费学会的 2 个法术；PRC 注明此功能尚未实现。
+PRC_POWER_ATTACK	live	Sets how PRC's adjustable Power Attack works. 0 = you can trade at most 5 attack (Power Attack) or 10 (Improved Power Attack); 1 = trade any amount up to your base attack bonus with just Power Attack; -1 = PRC Power Attack disabled entirely.	设定 PRC 可调强力攻击的方式。0 = 最多只能换 5 点攻击（强力攻击）或 10 点（精通强力攻击）；1 = 只要有强力攻击，就能换取不超过基本攻击加值的任意数值；-1 = 完全停用 PRC 强力攻击。
+PRC_POWER_ATTACK_STACK_WITH_BW	live	When on, the game's own Power Attack modes count toward the base attack bonus limit of PRC Power Attack. When off, they are ignored, so the total attack you give up can exceed your base attack bonus.	开启后，游戏原有的强力攻击模式也计入 PRC 强力攻击的基本攻击加值上限。关闭时两者分开计算，合计扣掉的攻击可能超过基本攻击加值。
+PRC_NO_PETRIFY_GUI	live	When on, the death screen no longer pops up automatically when a player is petrified on hardcore difficulty (a module script can show its own instead).	开启后，困难难度下玩家被石化时不再自动弹出死亡界面（可由模组脚本自行显示）。
+PRC_DISABLE_SWITCH_CHANGING_CONVO	live	Controls who may change switches through the PRC options conversation. 0 = anyone; 1 = only DMs; any other value = no one.	控制谁能在 PRC 选项对话里修改开关。0 = 任何人；1 = 只有 DM；其他数值 = 所有人都不能改。
+PRC_DISABLE_DOMAIN_ENFORCEMENT	live	When on, races and classes are no longer forced to take specific domains (e.g. a fire genasi need not pick the Fire domain).	开启后，不再强制特定种族或职业选择指定领域（例如火元素裔不必选火领域）。
+PRC_BONUS_COHORTS	live	Gives this many free cohorts, as with Leadership, e.g. 2 lets you recruit two extra cohorts. Unlike normal cohorts, these do not lag 2 levels behind you. 0 = none.	给予该数量的免费随从，效果如同领导力专长，例如设 2 可多招募两名随从。与一般随从不同，这些随从没有比你低 2 级的限制。0 = 不给。
+PRC_DISABLE_CUSTOM_COHORTS	live	When on, you can no longer recruit custom (player-registered) cohorts.	开启后，无法再招募自定义（玩家登记的）随从。
+PRC_DISABLE_STANDARD_COHORTS	live	When on, you can no longer recruit the standard pre-made cohorts.	开启后，无法再招募标准的预设随从。
+PRC_DISABLE_REGISTER_COHORTS	live	When on, the option to register your character as a custom cohort is removed.	开启后，移除将自己的角色登记为自定义随从的选项。
+PRC_PNP_SLINGS	live	When on, an equipped sling automatically gets Mighty +20, so your full Strength bonus adds to sling damage.	开启后，装备的投石索自动获得强力 +20，力量加值可完整加到投石索伤害上。
+PRC_BEBILITH_CLAWS_DESTROY	live	When on, Claws of the Bebilith destroy the target's armor or shield; when off they only knock it off (unequip it).	开启后，噬魂蛛之爪会摧毁目标的护甲或盾牌；关闭时只会将其卸下。
+PRC_AUTO_IDENTIFY_ON_ACQUIRE	live	When on, unidentified items are automatically identified when you pick them up, if your Lore skill is high enough.	开启后，拾取未鉴定的物品时，若知识（传说）技能足够就会自动鉴定。
+PRC_AUTO_UNIDENTIFY_ON_UNACQUIRE	live	When on, an identified item becomes unidentified again when it passes to a hostile owner (not when given to friends or neutrals, or bought from or sold to stores).	开启后，已鉴定的物品落到敌对者手中时会变回未鉴定（交给友方、中立者或与商店买卖时不会）。
+PRC_SPELLFIRE_DISALLOW_CHARGE_SELF	live	When on, spellfire wielders can no longer absorb their own spells or powers.	开启后，法术火使用者不能再吸收自己施放的法术或异能。
+PRC_SPELLFIRE_DISALLOW_DRAIN_SCROLL_POTION	live	When on, spellfire channelers can no longer drain energy from scrolls and potions.	开启后，法术火引导者不能再从卷轴和药水中吸取能量。
+PRC_SORC_DISALLOW_NEWSPELLBOOK	live	When on, sorcerers lose PRC's extended spellbook and use only the game's original sorcerer spell list.	开启后，术士不再使用 PRC 扩充法术书，只用游戏原有的术士法术列表。
+PRC_BARD_DISALLOW_NEWSPELLBOOK	live	When on, bards lose PRC's extended spellbook and use only the game's original bard spell list.	开启后，吟游诗人不再使用 PRC 扩充法术书，只用游戏原有的吟游诗人法术列表。
+PRC_BARD_LIGHT_ARMOR_SPELLCASTING	live	When on, bards have no arcane spell failure chance when casting in light armor.	开启后，吟游诗人穿轻甲施法时没有奥术法术失败率。
+PRC_CWSAMURAI_NO_HEIRLOOM_DAISHO	live	When on, Complete Warrior samurai no longer receive a free katana and wakizashi at 1st level.	开启后，武士（《战士大全》）在 1 级时不再获得免费的武士刀与肋差。
+PRC_DISABLE_CONVO_TEMPLATE_GAIN	live	When on, players can no longer pick templates through the PRC options conversation.	开启后，玩家无法再通过 PRC 选项对话选择模板。
+PRC_PNP_ARMOR_SPEED	engine:speed	When on, armor slows you down: medium armor reduces movement speed by 25% and heavy armor by 33%.	开启后，护甲会降低移动速度：中甲降低 25%，重甲降低 33%。
+PRC_PNP_RACIAL_SPEED	engine:speed	When on, races move at different speeds according to their racial base speed (e.g. dwarves and halflings slower, some races faster).	开启后，各种族依其种族基本速度以不同速度移动（例如矮人、半身人较慢，部分种族较快）。
+PRC_FAST_TRAVEL_SPEED	live	When on, characters move 99% faster while out of combat. This can leave them overly fast for a moment when combat starts.	开启后，角色在非战斗状态下移动速度提升 99%。战斗开始时可能会短暂保持过快的速度。
+PRC_REMOVE_PLAYER_SPEED	live	When on, removes the hidden speed advantage player characters normally have over NPCs (about one seventh faster), so monsters can keep up.	开启后，移除玩家角色原本比 NPC 快约七分之一的隐藏速度优势，让怪物追得上。
+PRC_ENFORCE_RACIAL_APPEARANCE	live	When on, player characters are kept to the appearance defined for their race.	开启后，玩家角色的外观会被强制设为其种族规定的外观。
+PRC_NPC_FORCE_RACE_ACQUIRE	live	When on, racial item-pickup handling runs for every NPC, not only those with a player as master. Uses noticeably more CPU.	开启后，种族的拾取物品处理会对所有 NPC 执行，而不只是有玩家主人的 NPC。会明显增加运算负担。
+PRC_DYNAMIC_CLOAK_AUTOCOLOUR_DISABLE	live	When on, old-style (pre-1.68) cloaks you pick up are no longer randomly recolored and stay plain beige.	开启后，拾取的旧式（1.68 之前）斗篷不再随机上色，保持原本的米色。
+PRC_DEATH_STABLE_TO_DISABLED_CHANCE	live	Percent chance each round that a stable dying character improves and wakes up disabled, e.g. 10 = 10%.	濒死且已稳定的角色每轮好转、醒来进入残废状态的几率（百分比），例如 10 = 10%。
+PRC_DEATH_STABLE_TO_BLEED_CHANCE	live	Percent chance each round that a stable dying character starts bleeding again, e.g. 5 = 5%. 0 = never.	濒死且已稳定的角色每轮重新开始流血的几率（百分比），例如 5 = 5%。0 = 不会。
+PRC_DEATH_BLEED_TO_STABLE_CHANCE	live	Percent chance each round that a bleeding character stabilizes, e.g. 10 = 10%.	流血中的角色每轮自行稳定的几率（百分比），例如 10 = 10%。
+PRC_DEATH_HEAL_FROM_STABLE	live	Hit points a stable dying character regains each round, e.g. 1. 0 = none.	濒死且已稳定的角色每轮恢复的生命值，例如 1。0 = 不恢复。
+PRC_DEATH_DAMAGE_FROM_STABLE	live	Hit points a stable dying character still loses each round. 0 = none.	濒死且已稳定的角色每轮仍会失去的生命值。0 = 不失去。
+PRC_DEATH_DAMAGE_FROM_BLEEDING	live	Hit points a bleeding character loses each round, e.g. 1.	流血中的角色每轮失去的生命值，例如 1。
+PRC_DEATH_OR_BLEED	live	When on, characters at 0 or fewer hit points bleed out over time instead of dying at once; when off they simply die.	开启后，生命值降到 0 以下的角色会逐渐流血，而不是立即死亡；关闭时直接死亡。
+PRC_PNP_DEATH_ENABLE	live	When on, turns on PRC's bleeding and death system: dropping to 0 or below leaves you dying and bleeding, where you may stabilize, recover or die (tuned by the other death switches).	开启后，启用 PRC 流血与死亡系统：生命值降到 0 以下会进入濒死流血状态，可能稳定、好转或死亡（由其他死亡开关调整）。
+PRC_ACP_MANUAL	live	When on, players get radial-menu feats to choose their combat animation style manually.	开启后，玩家获得可在环形菜单中使用的专长，手动切换战斗动作风格。
+PRC_ACP_AUTOMATIC	live	When on, player characters switch combat animation style automatically based on their equipped weapon and class.	开启后，玩家角色会依装备的武器与职业自动切换战斗动作风格。
+PRC_ACP_NPC_AUTOMATIC	live	When on, NPCs switch combat animation style automatically based on their equipped weapon and class.	开启后，NPC 会依装备的武器与职业自动切换战斗动作风格。
+PRC_ACP_DELAY	live	Minutes you must wait between combat animation style changes, e.g. 2 = 2 minutes. 0 = the usual 90 seconds; -1 = no wait.	切换战斗动作风格之间需等待的分钟数，例如 2 = 2 分钟。0 = 默认 90 秒；-1 = 不需等待。
+USE_TAGBASED_INDEX_FOR_POISON	live	When on, which poison an item holds is read from the last three characters of its tag (as a row number in the poison list) instead of from a variable on the item.	开启后，物品代表哪种毒药改由其标签的最后三个字符（作为毒药表的行号）决定，而不是物品上的变量。
+PRC_USES_PER_ITEM_POISON_COUNT	live	How many times a poisoned item works before the poison is used up, e.g. 3. If a die size is also set, this is the number of dice rolled instead.	涂毒物品在毒药耗尽前可生效的次数，例如 3。若同时设定了骰子面数，此数值改为掷骰的颗数。
+USES_PER_ITEM_POISON_DIE	live	Die size rolled to decide how many times a poisoned item works, e.g. 4 with a count of 2 means 2d4 uses. Below 2 = no roll.	决定涂毒物品可生效次数所掷的骰子面数，例如设 4、次数设 2 即为 2d4 次。小于 2 = 不掷骰。
+PRC_ALLOW_ONLY_SHARP_WEAPONS	live	When on, only slashing or piercing weapons can be poisoned.	开启后，只有挥砍或穿刺武器可以涂毒。
+PRC_ALLOW_ALL_POISONS_ON_WEAPONS	live	When on, inhaled and ingested poisons can also be applied to weapons, not only contact and injury poisons.	开启后，吸入型与食入型毒药也能涂在武器上，而不只限接触型与伤口型毒药。
+PRC_DEXBASED_WEAPON_POISONING_FAILURE_CHANCE	live	When on, applying poison to a weapon needs a Dexterity check against the poison's handling DC (the Use Poison feat always passes). When off, there is a flat 5% chance to poison yourself.	开启后，给武器涂毒需要进行敏捷检定对抗该毒药的处理难度（有使用毒药专长必定成功）。关闭时固定有 5% 几率毒到自己。
+PRC_USES_PER_WEAPON_POISON_COUNT	live	How many hits the poison on a weapon lasts, e.g. 3. If a die size is also set, this is the number of dice rolled instead.	武器上的毒药可维持的命中次数，例如 3。若同时设定了骰子面数，此数值改为掷骰的颗数。
+PRC_USES_PER_WEAPON_POISON_DIE	live	Die size rolled to decide how many hits weapon poison lasts, e.g. 4 with a count of 1 means 1d4 hits. Below 2 = no roll.	决定武器毒药可维持命中次数所掷的骰子面数，例如设 4、次数设 1 即为 1d4 次。小于 2 = 不掷骰。
+PRC_POISON_ALLOW_CLEAN_IN_EQUIP	live	When on, a creature equipping a poisoned item tries to clean it first and may avoid being poisoned. When off, it equips the item and is poisoned straight away.	开启后，生物装备涂毒物品时会先尝试清理，有机会避免中毒。关闭时直接装备并立即中毒。
+PRC_CRAFT_POISON_USE_INGREDIENTS	live	When on, crafting poisons requires the listed ingredient items, but the gold cost drops to a tenth for poisons that need ingredients. When off, crafting only costs gold and XP.	开启后，制作毒药需要列出的材料物品，但需材料的毒药金币花费降为十分之一。关闭时只需花费金币与经验。
+ASTRAL_CONSTRUCT_USE_2DA	live	When on, astral construct appearances are taken from a data table (ac_appearances.2da) instead of the values built into the script.	开启后，星界构装体的外观改从数据表（ac_appearances.2da）读取，而不是脚本内置的设定。
+PRC_PSI_ASTRAL_CONSTRUCT_DUR_MOD	live	Multiplies astral construct duration by this number: 10 = 1 minute per manifester level, 600 = 1 hour per manifester level.	星界构装体持续时间乘以此数值：10 = 每显能者等级 1 分钟，600 = 每显能者等级 1 小时。
+PRC_PNP_RAPID_METABOLISM	live	When on, Rapid Metabolism heals Hit Dice + Constitution modifier once every 24 hours. When off, it heals 1 + Constitution modifier every minute.	开启后，快速代谢每 24 小时恢复「生命骰数 + 体质调整值」的生命值。关闭时每分钟恢复「1 + 体质调整值」。
+PRC_PSI_IMP_METAPSIONICS_USE_SUM	live	When on, Improved Metapsionics reduces the combined cost of all metapsionic feats applied to a power. When off, the reduction applies separately to each metapsionic feat.	开启后，精通超异能专长的减免作用于施加在异能上所有超异能专长的总花费。关闭时减免分别作用于每个超异能专长。
+PNP_SHFT_USECR	live	When checking which creatures you can shapechange into, your Hit Dice are compared to the creature's Challenge Rating instead of its Hit Dice.	判断能否变身为某生物时，用你的生命骰对比该生物的挑战等级，而不是它的生命骰。
+PNP_SHFT_S_HUGE	live	Shapechanging into Huge or larger creatures is not allowed.	不允许变身为超大型或更大的生物。
+PNP_SHFT_S_LARGE	live	Shapechanging into Large creatures is not allowed.	不允许变身为大型生物。
+PNP_SHFT_S_MEDIUM	live	Shapechanging into Medium creatures is not allowed.	不允许变身为中型生物。
+PNP_SHFT_S_SMALL	live	Shapechanging into Small creatures is not allowed.	不允许变身为小型生物。
+PNP_SHFT_S_TINY	live	Shapechanging into Tiny or smaller creatures is not allowed.	不允许变身为微型或更小的生物。
+PNP_SHFT_F_OUTSIDER	live	Shapechanging into outsiders is not allowed.	不允许变身为异界生物。
+PNP_SHFT_F_ELEMENTAL	live	Shapechanging into elementals is not allowed.	不允许变身为元素生物。
+PNP_SHFT_F_CONSTRUCT	live	Shapechanging into constructs is not allowed.	不允许变身为构装生物。
+PNP_SHFT_F_UNDEAD	live	Shapechanging into undead is not allowed.	不允许变身为不死生物。
+PNP_SHFT_F_DRAGON	live	Shapechanging into dragons is not allowed.	不允许变身为龙。
+PNP_SHFT_F_ABERRATION	live	Shapechanging into aberrations is not allowed.	不允许变身为异怪。
+PNP_SHFT_F_OOZE	live	Shapechanging into oozes is not allowed.	不允许变身为泥怪。
+PNP_SHFT_F_MAGICALBEAST	live	Shapechanging into magical beasts is not allowed.	不允许变身为魔法兽。
+PNP_SHFT_F_GIANT	live	Shapechanging into giants is not allowed.	不允许变身为巨人。
+PNP_SHFT_F_VERMIN	live	Shapechanging into vermin is not allowed.	不允许变身为蛇虫。
+PNP_SHFT_F_BEAST	live	Shapechanging into beasts is not allowed.	不允许变身为野兽。
+PNP_SHFT_F_ANIMAL	live	Shapechanging into animals is not allowed.	不允许变身为动物。
+PNP_SHFT_F_MONSTROUSHUMANOID	live	Shapechanging into monstrous humanoids is not allowed.	不允许变身为类人怪物。
+PNP_SHFT_F_HUMANOID	live	Shapechanging into humanoids is not allowed.	不允许变身为类人生物。
+PRC_PNP_ELEMENTAL_DAMAGE	live	When on, critical hits no longer multiply extra elemental damage (fire, cold, etc.) added to melee attacks by effects in PRC's scripted combat.	开启后，PRC 脚本战斗中由效果附加到近战攻击的元素伤害（火、寒冷等）不再随重击倍增。
+PRC_SPELL_SNEAK_DISABLE	live	When on, touch and ray spells (and eldritch blasts) no longer add sneak attack damage when they hit a vulnerable target.	开启后，接触与射线法术（以及魔能爆）命中可偷袭的目标时不再附加偷袭伤害。
+PRC_3_5e_FIST_DAMAGE	live	Unarmed strikes (monk and similar) use the D&D 3.5 damage progression instead of the 3.0 one.	徒手攻击（武僧等）改用 3.5 版的伤害递增表，而不是 3.0 版。
+PRC_BRAWLER_SIZE	dead:none	A Brawler's size counts when working out their unarmed damage; off, size is ignored for Brawlers.	狂斗士的体型会计入徒手伤害；关闭时狂斗士的体型不影响徒手伤害。
+PRC_APPEARANCE_SIZE	live	Unarmed and natural attack damage uses the character's current size (from appearance, including size changes from classes and spells) instead of treating them as Medium unless shapechanged.	徒手与天生武器伤害按角色当前外观体型计算（包括职业和法术带来的体型变化）；关闭时除非变形，一律按中型计算。
+PRC_BIOWARE_MONK_ATTACKS	live	Restores the original Bioware monk attack progression, with up to 6 unarmed attacks per round.	恢复 Bioware 原版武僧攻击次数递增，每轮最多 6 次徒手攻击。
+PRC_SMALL_CREATURE_FINESSE	live	Weapon Finesse only works with weapons one size smaller than the wielder, so Small characters can only finesse Tiny weapons.	武器娴熟只对比使用者小一级的武器有效，因此小型角色只能对微型武器使用武器娴熟。
+PRC_BIOWARE_DIVINE_POWER	live	Divine Power uses Bioware's version, where the bonus attack comes at your full attack bonus.	神力术改用 Bioware 版本：额外的攻击使用全额攻击加值。
+PRC_ALLOW_SWITCH_OF_TARGET	live	In PRC melee attack routines, lets the attacker switch to a better, closer target mid-sequence; ranged attacks never switch.	PRC 的近战攻击流程中，允许攻击者中途改打更近、更合适的目标；远程攻击不会换目标。
+PRC_DISABLE_COUP_DE_GRACE	live	Stops PRC attacks from automatically performing a coup de grace when the first attack of the round hits a helpless target.	每轮第一次攻击命中无助目标时，PRC 的攻击不再自动变成致命一击。
+PRC_FLAME_WEAPON_DAMAGE_MAX	live	Caps the flat bonus fire damage Flame Weapon adds per hit (caster level, on top of 1d4). 0 means the cap is 10; e.g. 15 lets high-level casters add up to +15.	限制火焰武器每次命中附加的固定火焰伤害（1d4 之外再加施法者等级）上限。0 表示上限 10；例如设 15 时高等级施法者最多 +15。
+PRC_DARKFIRE_DAMAGE_MAX	live	Caps the flat bonus damage Darkfire adds per hit (half caster level, on top of 1d6). 0 means the cap is 10; e.g. 15 raises it to +15.	限制黑火术每次命中附加的固定伤害（1d6 之外再加施法者等级的一半）上限。0 表示上限 10；例如设 15 时最多 +15。
+PRC_TELEPORT_MAX_TARGET_LOCATIONS	live	How many teleport destinations a character can save. 0 means 50; e.g. 100 allows 100 stored locations.	角色可保存的传送目的地数量。0 表示 50 个；例如设 100 可保存 100 个。
+PRC_DISABLE_TELEPORTATION	live	All spells, powers and effects with the [Teleportation] descriptor fail.	所有带 [传送] 描述符的法术、异能与效果都会失败。
+PRC_PW_TIME	live	Keeps the game clock persistent: when the first player logs in, time jumps forward to when that player last logged off.	游戏时间持久保存：第一个玩家登入时，时钟会推进到该玩家上次登出时的时间。
+PRC_PW_PC_AUTOEXPORT	live	Automatically saves (exports) player characters every so many rounds (1 round = 6 seconds). 0 is off; e.g. 50 saves about every 5 minutes.	每隔若干轮自动保存（导出）玩家角色（1 轮 = 6 秒）。0 为关闭；例如设 50 约每 5 分钟保存一次。
+PRC_PW_HP_TRACKING	live	Saves each player's current hit points every heartbeat and restores them on login, so relogging doesn't heal.	每次心跳保存玩家当前生命值，登入时恢复，重新登入不会回满血。
+PRC_PW_LOCATION_TRACKING	live	Saves each player's position every heartbeat and puts them back there on login.	每次心跳保存玩家所在位置，登入时把玩家送回原处。
+PRC_PW_MAPPIN_TRACKING	live	Saves map pins players place and restores them on login.	保存玩家放置的地图标记，登入时恢复。
+PRC_PW_DEATH_TRACKING	live	Remembers that a character is dead and keeps them dead after logging out and back in.	记录角色的死亡状态，登出再登入后仍保持死亡。
+PRC_PW_SPELL_TRACKING	live	Remembers which spells were cast and removes those uses again on login, so relogging doesn't refresh spells.	记录已施放的法术，登入时重新扣除这些次数，重新登入不会恢复法术。
+PRC_XP_USE_BIOWARE_XPTABLE	live	The PRC experience system uses the standard Bioware xptable.2da instead of PRC's dmgxp.2da.	PRC 经验系统改用 Bioware 标准的 xptable.2da，而不是 PRC 的 dmgxp.2da。
+PRC_XP_USE_SIMPLE_LA	live	Reduces experience earned according to the character's level adjustment (racial hit dice not counted). Works alongside other XP systems.	按角色的等级调整减少获得的经验（不计种族生命骰）。可与其他经验系统并用。
+PRC_XP_USE_SIMPLE_RACIAL_HD	live	New characters automatically receive their race's racial hit dice; feats and skills for those levels are picked by the default package, not the player.	新角色自动获得种族生命骰；这些等级的专长和技能由默认套装分配，玩家不能自选。
+PRC_XP_USE_SIMPLE_RACIAL_HD_NO_FREE_XP	live	With racial hit dice on, characters must earn their racial levels through normal level-ups and must take all of them before a second level in any other class.	开启种族生命骰时，角色须通过正常升级取得种族等级，并且在其他职业升到第 2 级前必须先取完全部种族等级。
+PRC_XP_USE_SIMPLE_RACIAL_HD_NO_SELECTION	live	With racial hit dice on, racial levels are granted automatically using each class's default package, so the player cannot choose feats or skills for them.	开启种族生命骰时，种族等级自动按各职业默认套装授予，玩家不能为这些等级选专长或技能。
+PRC_XP_USE_SETXP	live	XP rewards set the XP total directly instead of granting XP normally, bypassing any possible interference from the base game's XP handling.	经验奖励直接设定经验总值，而不是正常给予经验，避开原版游戏经验处理可能造成的干扰。
+PRC_USE_DATABASE	live	Tells PRC that an NWNX external database is available and should be used.	告知 PRC 有 NWNX 外部数据库可用，并启用它。
+PRC_USE_BIOWARE_DATABASE	live	Caches 2da data in the Bioware database. The number is how many heartbeats between saves (0 means 300, about 30 minutes); -1 or lower keeps the cache only until the module restarts.	把 2da 数据缓存到 Bioware 数据库。数值为两次保存间隔的心跳数（0 表示 300，约 30 分钟）；-1 或更低则缓存只保留到模组重启。
+PRC_DB_PRECACHE	live	Pre-loads 2da files into the database; the first run lags for a very long time, later runs are faster.	预先把 2da 文件载入数据库；第一次运行会卡顿非常久，之后会更快。
+PRC_DB_SQLITE	live	Use this when the NWNX database is SQLite; PRC then uses transactions and SQLite syntax.	NWNX 数据库为 SQLite 时开启；PRC 会使用事务和 SQLite 语法。
+PRC_DB_SQLITE_INTERVAL	live	Seconds between SQLite transaction commits. 0 means 600; shorter is slower but loses less data in a crash, e.g. 300.	SQLite 事务提交的间隔秒数。0 表示 600；越短越慢但崩溃时丢失数据越少，例如 300。
+PRC_DB_MYSQL	live	Use this when the NWNX database is MySQL; PRC then uses MySQL syntax without transactions.	NWNX 数据库为 MySQL 时开启；PRC 会使用 MySQL 语法，不使用事务。
+PRC_USE_LETOSCRIPT	dead:leto	Turns on PRC's Letoscript support (an external tool that edits saved character files); PRC gives no further description.	开启 PRC 的 Letoscript 支持（一种编辑角色存档文件的外部工具）；PRC 没有更多说明。
+PRC_LETOSCRIPT_PHEONIX_SYNTAX	dead:leto	Set to 1 when using Letoscript build 18 (Phoenix syntax).	使用 Letoscript 第 18 版（Phoenix 语法）时设为 1。
+PRC_LETOSCRIPT_FIX_ABILITIES	dead:leto	Letoscript turns ability score boosts stored on the character's hide into permanent ability scores.	Letoscript 会把角色皮肤物品上的属性加值转为永久属性值。
+PRC_LETOSCRIPT_UNICORN_SQL	dead:leto	Letoscript's Unicorn mode uses the SQL database for its save/restore operations (requires the zeoslib DLLs; untested).	Letoscript 的 Unicorn 模式改用 SQL 数据库进行存取（需要 zeoslib DLL，未经测试）。
+PRC_LETOSCRIPT_GETNEWESTBIC	dead:leto	With Unicorn, Letoscript finds the character file by picking the newest one instead of rebuilding the filename, which avoids mix-ups when characters share a name.	使用 Unicorn 时，Letoscript 直接取最新的角色文件，而不是根据名字推算文件名，避免同名角色混淆。
+PRC_WEREWOLF_HYBRID_USE_SHIFTER_SHAPECHANGE	live	The Werewolf's hybrid form uses the PRC shifter shapechange code instead of the standard Bioware polymorph effect. 0 = Bioware polymorph, 1 = PRC shifter code.	狼人的混合形态改用 PRC 变形者的变身代码，而不是 Bioware 标准变形效果。0 = Bioware 变形，1 = PRC 变形者代码。
+PRC_WILDSHAPE_ALLOWS_ARMS_SLOT	live	When wild shaping or shapechanging, the properties of worn gloves or bracers carry over into the new form (monk gloves can carry over as the form's weapon).	荒野变形或变身时，所戴手套或护腕的属性会带入新形态（武僧手套可作为新形态的武器属性带入）。
+PNP_SHFT_USECR	live	When checking which creatures you can shapechange into, your Hit Dice are compared to the creature's Challenge Rating instead of its Hit Dice.	判断能否变身为某生物时，用你的生命骰对比该生物的挑战等级，而不是它的生命骰。
+PNP_SHFT_S_HUGE	live	Shapechanging into Huge or larger creatures is not allowed.	不允许变身为超大型或更大的生物。
+PNP_SHFT_S_LARGE	live	Shapechanging into Large creatures is not allowed.	不允许变身为大型生物。
+PNP_SHFT_S_MEDIUM	live	Shapechanging into Medium creatures is not allowed.	不允许变身为中型生物。
+PNP_SHFT_S_SMALL	live	Shapechanging into Small creatures is not allowed.	不允许变身为小型生物。
+PNP_SHFT_S_TINY	live	Shapechanging into Tiny or smaller creatures is not allowed.	不允许变身为微型或更小的生物。
+PNP_SHFT_F_OUTSIDER	live	Shapechanging into outsiders is not allowed.	不允许变身为异界生物。
+PNP_SHFT_F_ELEMENTAL	live	Shapechanging into elementals is not allowed.	不允许变身为元素生物。
+PNP_SHFT_F_CONSTRUCT	live	Shapechanging into constructs is not allowed.	不允许变身为构装生物。
+PNP_SHFT_F_UNDEAD	live	Shapechanging into undead is not allowed.	不允许变身为不死生物。
+PNP_SHFT_F_DRAGON	live	Shapechanging into dragons is not allowed.	不允许变身为龙。
+PNP_SHFT_F_ABERRATION	live	Shapechanging into aberrations is not allowed.	不允许变身为异怪。
+PNP_SHFT_F_OOZE	live	Shapechanging into oozes is not allowed.	不允许变身为泥怪。
+PNP_SHFT_F_MAGICALBEAST	live	Shapechanging into magical beasts is not allowed.	不允许变身为魔法兽。
+PNP_SHFT_F_GIANT	live	Shapechanging into giants is not allowed.	不允许变身为巨人。
+PNP_SHFT_F_VERMIN	live	Shapechanging into vermin is not allowed.	不允许变身为蛇虫。
+PNP_SHFT_F_BEAST	live	Shapechanging into beasts is not allowed.	不允许变身为野兽。
+PNP_SHFT_F_ANIMAL	live	Shapechanging into animals is not allowed.	不允许变身为动物。
+PNP_SHFT_F_MONSTROUSHUMANOID	live	Shapechanging into monstrous humanoids is not allowed.	不允许变身为类人怪物。
+PNP_SHFT_F_HUMANOID	live	Shapechanging into humanoids is not allowed.	不允许变身为类人生物。
+PRC_CONVOCC_AVARIEL_WINGS	dead:convocc	In the conversation character creator, Avariel characters get bird wings.	对话式角色创建中，翼精灵角色获得鸟翼。
+PRC_CONVOCC_FEYRI_WINGS	dead:convocc	In the conversation character creator, Fey'ri characters get bat wings.	对话式角色创建中，魔裔精灵角色获得蝠翼。
+PRC_CONVOCC_AASIMAR_WINGS	dead:convocc	In the conversation character creator, Aasimar characters may choose angel wings.	对话式角色创建中，阿斯莫角色可以选择天使之翼。
+PRC_CONVOCC_FEYRI_TAIL	dead:convocc	In the conversation character creator, Fey'ri characters get a demonic tail.	对话式角色创建中，魔裔精灵角色获得恶魔尾巴。
+PRC_CONVOCC_TIEFLING_TAIL	dead:convocc	In the conversation character creator, Tiefling characters may choose a demonic tail.	对话式角色创建中，提夫林角色可以选择恶魔尾巴。
+PRC_CONVOCC_DROW_ENFORCE_GENDER	dead:convocc	In the conversation character creator, Drow characters are forced to the gender their race calls for.	对话式角色创建中，强制卓尔角色使用其种族应有的性别。
+PRC_CONVOCC_GENASI_ENFORCE_DOMAINS	dead:convocc	In the conversation character creator, Genasi clerics must take the matching elemental domain as one of their domains.	对话式角色创建中，元素裔牧师必须选择对应的元素领域作为其中一个领域。
+PRC_CONVOCC_RAKSHASA_FEMALE_APPEARANCE	dead:convocc	In the conversation character creator, female Rakshasa use the female rakshasa model (use together with racial appearances).	对话式角色创建中，女性罗刹使用女性罗刹模型（需配合种族外观选项）。
+PRC_CONVOCC_ENFORCE_PNP_RACIAL	dead:convocc	Turns on all the conversation character creator's racial rules at once (wings, tails, Drow gender, Genasi domains, Rakshasa appearance).	一次开启对话式角色创建的所有种族规则（翅膀、尾巴、卓尔性别、元素裔领域、罗刹外观）。
+PRC_CONVOCC_ENFORCE_FEATS	dead:convocc	Meant to turn on all the conversation character creator's feat rules at once; PRC's own notes say it does nothing.	原本用于一次开启对话式角色创建的所有专长规则；PRC 自己的注释说明它没有作用。
+PRC_CONVOCC_DISALLOW_CUSTOMISE_WINGS	dead:convocc	In the conversation character creator, players cannot change their wings; the wing step only offers "none". Use with the wing switches.	对话式角色创建中，玩家不能更改翅膀，翅膀步骤只提供“无”。需配合翅膀相关开关使用。
+PRC_CONVOCC_DISALLOW_CUSTOMISE_TAIL	dead:convocc	In the conversation character creator, players cannot change their tail; the tail step only offers "none". Use with the tail switches.	对话式角色创建中，玩家不能更改尾巴，尾巴步骤只提供“无”。需配合尾巴相关开关使用。
+PRC_CONVOCC_DISALLOW_CUSTOMISE_MODEL	dead:convocc	Meant to stop players changing their model at all in the conversation character creator; PRC's own notes say it does nothing.	原本用于在对话式角色创建中完全禁止更改模型；PRC 自己的注释说明它没有作用。
+PRC_CONVOCC_USE_RACIAL_APPEARANCES	dead:convocc	In the conversation character creator, players can only pick appearances matching their race (usually the race's default appearance).	对话式角色创建中，玩家只能选择与种族相符的外观（通常是该种族的默认外观）。
+PRC_CONVOCC_USE_RACIAL_PORTRAIT	dead:convocc	In the conversation character creator, players can only pick portraits matching their race (matched by appearance for standard player models).	对话式角色创建中，玩家只能选择与种族相符的头像（使用标准玩家模型时按外观匹配）。
+PRC_CONVOCC_ONLY_PLAYER_VOICESETS	dead:convocc	In the conversation character creator, only player voice sets can be chosen; NPC voice sets are left out because they lack many sounds.	对话式角色创建中，只能选择玩家语音组；NPC 语音组缺少许多音效，因此不提供。
+PRC_CONVOCC_RESTRICT_VOICESETS_BY_SEX	dead:convocc	In the conversation character creator, only voice sets of the character's own gender can be chosen.	对话式角色创建中，只能选择与角色性别相同的语音组。
+PRC_CONVOCC_ALLOW_TO_KEEP_VOICESET	dead:convocc	In the conversation character creator, players may keep the voice set they picked in the normal character creator (the only way to use a custom voice set).	对话式角色创建中，玩家可以保留在原版角色创建中选的语音组（这是使用自定义语音组的唯一方法）。
+PRC_CONVOCC_ALLOW_TO_KEEP_PORTRAIT	dead:convocc	In the conversation character creator, players may keep the portrait they picked in the normal character creator (the only way to use a custom portrait).	对话式角色创建中，玩家可以保留在原版角色创建中选的头像（这是使用自定义头像的唯一方法）。
+PRC_CONVOCC_RESTRICT_PORTRAIT_BY_SEX	dead:convocc	In the conversation character creator, only portraits of the character's own gender can be chosen; most NPC portraits, which have no gender, are removed too.	对话式角色创建中，只能选择与角色性别相同的头像；大多数没有标注性别的 NPC 头像也会被移除。
+PRC_CONVOCC_ENABLE_RACIAL_HITDICE	dead:convocc	Meant to let powerful races start with racial hit dice levels instead of a class in the conversation character creator; PRC's own notes say it does nothing.	原本用于让强力种族在对话式角色创建中以种族生命骰等级代替职业起步；PRC 自己的注释说明它没有作用。
+PRC_CONVOCC_ALLOW_SKILL_POINT_ROLLOVER	dead:convocc	Players may save unspent skill points from one level to the next.	玩家可以把未用的技能点保留到下一级。
+PRC_CONVOCC_USE_XP_FOR_NEW_CHAR	dead:convocc	The conversation character creator decides whether a character is new by its XP (the old v1.3 method) instead of the encrypted key; less secure.	对话式角色创建按经验值判断是否为新角色（旧版 v1.3 方式），而不是用加密密钥；安全性较低。
+PRC_CONVOCC_ENCRYPTION_KEY	dead:convocc	Key (1–100) used to encrypt character names so the conversation character creator recognizes returning characters. Changing it makes existing characters go through creation again, e.g. 37.	用于加密角色名字的密钥（1–100），让对话式角色创建识别回归角色。更改后已有角色须重新走一次创建，例如 37。
+PRC_CONVOCC_STAT_POINTS	dead:convocc	Number of points for the ability score point-buy at character creation. 0 means 30; e.g. 32 gives two extra points.	角色创建时属性点购买可用的点数。0 表示 30；例如设 32 多给 2 点。
+PRC_CONVOCC_BONUS_FEATS	dead:convocc	Gives every newly created character this many bonus feats, like the human bonus feat. 0 is none; e.g. 1 gives one extra feat.	每个新建角色额外获得这个数量的奖励专长，类似人类的额外专长。0 为不给；例如设 1 多给一个专长。
+PRC_CONVOCC_MAX_STAT	dead:convocc	Highest score an ability can start at before racial modifiers. 0 means 18; e.g. 16 lowers the cap.	种族调整前属性起始值的上限。0 表示 18；例如设 16 会降低上限。
+PRC_CONVOCC_SKILL_MULTIPLIER	dead:convocc	Multiplier for skill points at 1st level. 0 means 4 (the normal ×4); e.g. 5 gives more starting skill points.	1 级技能点的倍数。0 表示 4（正常的 ×4）；例如设 5 起始技能点更多。
+PRC_CONVOCC_SKILL_BONUS	dead:convocc	Extra skill points added at 1st level after the multiplier. 0 is none; e.g. 4 adds four skill points.	1 级技能点乘算后再额外加的点数。0 为不加；例如设 4 多给 4 点。
+PRC_CONVOCC_CUSTOM_EXIT_SCRIPT	dead:convocc	Runs a custom script named ccc_custom_exit at the end of the conversation character creator, e.g. to hand out starting gold or items.	在对话式角色创建结束时执行名为 ccc_custom_exit 的自定义脚本，例如发放起始金币或物品。
+PRC_TRUENAME_CR_MULTIPLIER	live	Multiplier on a creature's CR in the truespeak DC for Lexicon of the Evolving Mind utterances, in hundredths: DC = CR × multiplier + 15. 0 means ×2; e.g. 150 makes it ×1.5.	心智演化之语真言的真言检定 DC 中，生物挑战等级的倍数，以百分之一计：DC = 挑战等级 × 倍数 + 15。0 表示 ×2；例如设 150 为 ×1.5。
+PRC_TRUENAME_LEVEL_BONUS	live	Lowers Lexicon of the Evolving Mind truespeak DCs by your truenamer level divided by this number. 0 is no reduction; e.g. 2 reduces the DC by half your truenamer level.	心智演化之语真言的检定 DC 减去真名师等级除以此数。0 为不减；例如设 2 时 DC 减去真名师等级的一半。
+PRC_TRUENAME_DC_CONSTANT	live	Fixed number added in the Lexicon of the Evolving Mind truespeak DC (DC = CR × multiplier + this). 0 means 15; e.g. 10 makes utterances easier.	心智演化之语真言检定 DC 中加上的固定值（DC = 挑战等级 × 倍数 + 此值）。0 表示 15；例如设 10 让真言更容易成功。
+PRC_PERFECTED_MAP_CONSTANT	live	Fixed number in the Lexicon of the Perfected Map truespeak DC (DC = this + 2 × utterance level). 0 means 25; e.g. 20 makes these utterances easier.	完美世界之语真言检定 DC 中的固定值（DC = 此值 + 2 × 真言等级）。0 表示 25；例如设 20 让这类真言更容易成功。
+PRC_PERFECTED_MAP_MULTIPLIER	live	How much each utterance level adds to the Lexicon of the Perfected Map truespeak DC (DC = 25 + this × utterance level). 0 means 2; e.g. 4 makes higher-level utterances much harder.	完美世界之语真言检定 DC 中每级真言增加的数值（DC = 25 + 此值 × 真言等级）。0 表示 2；例如设 4 时高等级真言难得多。

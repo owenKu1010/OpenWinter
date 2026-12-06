@@ -48,3 +48,28 @@ void AcJump(string sTag)
     object oTo = GetWaypointByTag(sTag);
     if (GetIsObjectValid(oTo)) AssignCommand(GetPCSpeaker(), JumpToObject(oTo));
 }
+
+// The base ability score the trainer is asked to change: chosen first, then moved step by step.
+void AcAbilityShow()
+{
+    object oPC = GetPCSpeaker();
+    SetCustomToken(9012, IntToString(GetAbilityScore(oPC, GetLocalInt(oPC, "AC_ABILITY"), TRUE)));
+}
+
+void AcAbility(int nAbility)
+{
+    SetLocalInt(GetPCSpeaker(), "AC_ABILITY", nAbility);
+    AcAbilityShow();
+}
+
+void AcAbilityBy(int nBy)
+{
+    object oPC = GetPCSpeaker();
+    int nAbility = GetLocalInt(oPC, "AC_ABILITY");
+    NWNXPushInt(nBy);
+    NWNXPushInt(nAbility);
+    NWNXPushObject(oPC);
+    NWNXCall("NWNX_Creature", "ModifyRawAbilityScore");
+    AcAbilityShow();
+    AcSay("ability " + IntToString(nAbility) + " " + IntToString(GetAbilityScore(oPC, nAbility, TRUE)));
+}

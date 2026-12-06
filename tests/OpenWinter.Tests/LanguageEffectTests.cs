@@ -6,6 +6,8 @@ using OpenWinter.Game.Objects;
 using OpenWinter.Game.Persistence;
 using OpenWinter.Game.Progression;
 using OpenWinter.Game.Rules;
+using OpenWinter.Game.Skills;
+using OpenWinter.Game.Spells;
 using OpenWinter.Net;
 using Xunit;
 
@@ -199,5 +201,144 @@ public class LanguageEffectTests
         var pick = ForkLanguages.ForNew(w, c, NwRules.ClassFighter)!;
         Assert.Contains(Orc, pick.Choices);
         Assert.DoesNotContain(Druidic, pick.Choices);
+    }
+
+    [DataFact]
+    public void NotSharingALanguageCostsTalkAndHelpsAgainstSpellsThatNeedIt()
+    {
+        // request 348, L1-L4
+        using var f = new ModuleTransitionTests.Fixture();
+        var w = Languages(f);
+        var table = new MemorySource("lang spells");
+        table.Set(ResKey.Of(ForkLanguageEffects.SpellTable, ResType.TwoDA),
+            Encoding.ASCII.GetBytes("2DA V2.0\r\n\r\n   Spell NoSave\r\n0 100 0\r\n1 101 1\r\n"));
+        w.Resources.AddFirst(table);
+        w.Resources.ClearCaches();
+        var (session, _) = f.Join("Envoy");
+        var pc = session.Creature!;
+        pc.Locals.Ints[ForkLanguages.Local] = 1 << Common;
+        var orc = new Creature { RulesInitialised = true, CurrentHitPoints = 30, MaxHitPoints = 30, BaseHitPoints = 30, Race = 6 };
+        for (int i = 0; i < 6; i++) orc.Abilities[i] = 10;
+        w.Register(orc);
+        orc.Locals.Strings[ForkLanguages.NpcLocal] = "0";
+
+        Assert.Equal(-5, ForkLanguageEffects.SkillPenalty(w, pc, orc, 12));
+        Assert.Equal(-2, ForkLanguageEffects.SkillPenalty(w, pc, orc, 24));
+        Assert.Equal(-5, ForkLanguageEffects.SkillPenalty(w, pc, orc, SkillIds.Bluff));
+        Assert.Equal(0, ForkLanguageEffects.SkillPenalty(w, pc, orc, SkillIds.Taunt));
+        Assert.Equal(4, ForkLanguageEffects.SaveBonus(w, orc, pc, 100));
+        Assert.Equal(0, ForkLanguageEffects.SaveBonus(w, orc, pc, 101));          // no save of its own
+        Assert.Equal(0, ForkLanguageEffects.SaveBonus(w, orc, pc, 102));          // doesn't depend on language
+        var info = new SpellCastInfo { SpellId = 101, CasterLevel = 1, SaveDC = 1 };
+        pc.LastSpell = info;
+        Assert.Contains(Enumerable.Range(0, 20).Select(_ => SpellDefense.Resist(w, pc, orc, info)), r => r == SpellDefense.ResistedByImmunity);
+
+        pc.Locals.Ints[ForkLanguages.Local] |= 1 << Orc;                          // a shared language, none chosen
+        Assert.Equal(0, ForkLanguageEffects.SkillPenalty(w, pc, orc, 12));
+        Assert.Equal(0, ForkLanguageEffects.SaveBonus(w, orc, pc, 100));
+        Assert.All(Enumerable.Range(0, 20).Select(_ => SpellDefense.Resist(w, pc, orc, info)), r => Assert.Equal(SpellDefense.NotResisted, r));
+        pc.Locals.Ints[ForkLanguages.SpeakingLocal] = Common + 1;                 // chooses to speak what the orc hasn't
+        Assert.Equal(-5, ForkLanguageEffects.SkillPenalty(w, pc, orc, 12));
+        orc.Locals.Ints[ForkLanguages.HearName] = 1;                              // comprehend languages
+        Assert.Equal(0, ForkLanguageEffects.SkillPenalty(w, pc, orc, 12));
+        orc.Locals.Ints.Remove(ForkLanguages.HearName);
+        w.Module.Locals.Ints["OW_RULES_CLASSIC"] = 1;
+        Assert.Equal(0, ForkLanguageEffects.SkillPenalty(w, pc, orc, 12));
+        Assert.Equal(0, ForkLanguageEffects.SaveBonus(w, orc, pc, 100));
+    }
+
+    static Creature Speaker(World w, string langs, int intelligence = 10)
+    {
+        var c = new Creature { RulesInitialised = true, CurrentHitPoints = 30, MaxHitPoints = 30, BaseHitPoints = 30, Race = 6 };
+        for (int i = 0; i < 6; i++) c.Abilities[i] = 10;
+        c.Abilities[NwRules.AbilityInt] = intelligence;
+        w.Register(c);
+        if (langs.Length > 0) c.Locals.Strings[ForkLanguages.NpcLocal] = langs;
+        return c;
+    }
+
+    static void Table(World w, string name, string text)
+    {
+        var source = new MemorySource(name);
+        source.Set(ResKey.Of(name, ResType.TwoDA), Encoding.ASCII.GetBytes(("2DA V2.0||" + text).Replace("|", "\r\n")));
+        w.Resources.AddFirst(source);
+        w.Resources.ClearCaches();
+    }
+
+    [DataFact]
+    public void TheCreatureTableSaysWhoAlsoSpeaksCommonOrOnlyUnderstands()
+    {
+        // request 349
+        using var f = new ModuleTransitionTests.Fixture();
+        var w = Languages(f);
+        Table(w, ForkLanguages.CreatureTable, "   Tag Appearance Race Langs IntCommon Telepathy Tongues Speaks|"
+            + "0 gob **** **** 0 12 **** **** ****|1 pseudo **** **** 1 **** 60 **** 0|2 lantern **** **** **** **** **** 1 ****|");
+        var dull = Speaker(w, "");
+        dull.Tag = "gob";
+        var clever = Speaker(w, "", 12);
+        clever.Tag = "gob";
+        Assert.Equal(new[] { Orc }, ForkLanguages.KnownRows(w, dull));
+        Assert.Equal(new[] { Orc, Common }, ForkLanguages.KnownRows(w, clever));
+        Assert.Equal(Orc, ForkLanguages.Native(w, clever));
+        var dragonet = Speaker(w, "");
+        dragonet.Tag = "pseudo";
+        Assert.True(ForkLanguages.Understands(w, dragonet, Common));
+        Assert.False(ForkLanguages.CanSpeak(w, dragonet, Common));
+        Assert.Equal(-1, ForkLanguages.Speaking(w, dragonet));
+        var archon = Speaker(w, "");
+        archon.Tag = "lantern";
+        Assert.True(ForkLanguages.Understands(w, archon, Orc));
+        Assert.True(ForkLanguages.CanSpeak(w, archon, Orc));
+        Assert.True(ForkLanguages.Telepathy(w, dragonet, Speaker(w, "0")));
+    }
+
+    [DataFact]
+    public void TheExtraLanguageEffectsForewarnParleyDiscountAndGuess()
+    {
+        // request 349, X1-X4; request 348, L6
+        using var f = new ModuleTransitionTests.Fixture();
+        var w = Languages(f);
+        var (session, _) = f.Join("Traveller");
+        var pc = session.Creature!;
+        pc.Locals.Ints[ForkLanguages.Local] = 1 << Common | 1 << Orc;
+        var orc = Speaker(w, "0;1");
+
+        var other = Speaker(w, "0");
+        ForkLanguageExtras.Warn(w, pc, new[] { orc });
+        Assert.Equal(2, ForkLanguageExtras.InitiativeBonus(w, pc));
+        Assert.Equal(0, ForkLanguageExtras.TakeSave(w, pc, other));
+        Assert.Equal(1, ForkLanguageExtras.TakeSave(w, pc, orc));
+        Assert.Equal(0, ForkLanguageExtras.TakeSave(w, pc, orc));
+
+        var store = new Store();
+        w.Register(store);
+        Assert.Equal(0, ForkLanguageExtras.Kinship(w, pc, store));
+        store.Locals.Objects[ForkLanguageExtras.KeeperLocal] = orc.Id;
+        Assert.Equal(5, ForkLanguageExtras.Kinship(w, pc, store));
+        pc.Locals.Ints[ForkLanguages.Local] = 1 << Common;
+        Assert.Equal(0, ForkLanguageExtras.Kinship(w, pc, store));
+
+        Assert.Equal(1, ForkLanguageExtras.Guess(w, pc, Common, orc));
+        Assert.Equal(2, ForkLanguageExtras.Guess(w, pc, Orc, orc, () => 20 + 10));
+        Assert.Equal(2, ForkLanguageExtras.Guess(w, pc, Orc, orc, () => 1));      // kept
+        Assert.Equal(-1, ForkLanguageExtras.Parley(w, pc, pc));
+
+        var sign = new Placeable { Tag = "sign" };
+        w.Register(sign);
+        sign.Locals.Ints[ForkWriting.LanguageLocal] = Orc + 1;
+        const string Words = "Keep out 【danger】 30 paces";
+        Assert.DoesNotContain("danger", ForkWriting.Read(w, pc, sign, Words, () => -20));
+        pc.Locals.Ints.Remove("OW_READ_" + Orc + "_sign");
+        var gist = ForkWriting.Read(w, pc, sign, Words, () => 40);
+        Assert.Contains("【danger】", gist);
+        Assert.Contains("30", gist);
+        Assert.DoesNotContain("Keep out", gist);
+        pc.Locals.Ints[ForkLanguages.Local] |= 1 << Orc;
+        Assert.Equal(Words, ForkWriting.Read(w, pc, sign, Words));
+
+        pc.Locals.Ints[ForkLanguages.Local] = 1 << Common;
+        w.Module.Locals.Ints[World.PnpOff2Variable] = 1 << ((int)PnpRule.LanguageExtras - 32);
+        Assert.Equal(0, ForkLanguageExtras.InitiativeBonus(w, pc));
+        Assert.Equal(0, ForkLanguageExtras.Guess(w, pc, Orc, other));
     }
 }

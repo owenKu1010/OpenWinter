@@ -94,6 +94,7 @@ public static class HitPoints
         world.MarkChanged(target);
         world.Output?.Notify("hp-change", target, new { target = target.Id, amount = now - cur, type = 0, combat = false });
         if (cur <= 0 && now > 0 && target is Creature { IsPC: true } risen) StopDying(world, risen);
+        if (cur < 0 && now >= 0 && target is Creature { IsPC: false } upAgain) ForkConstruct.Up(world, upAgain);   // request 485: no longer inert
         return now - cur;
     }
 
@@ -139,10 +140,16 @@ public static class HitPoints
     /// <param name="defended">The amounts already got past the target's defences (keys as given, zeros kept).</param>
     public static int Damage(World world, GameObject target, uint damager, IReadOnlyDictionary<int, int> byType, int power = 0, bool ignoreReductions = false, bool ranged = false,
         bool combat = false, IReadOnlyDictionary<int, int>? unresisted = null, DamageBreakdown? breakdown = null, int spellId = -1, bool weaponStyle = false,
-        bool defended = false)
+        bool defended = false, BlowTraits? traits = null)
     {
         if (IsDead(target) || target is Creature { Player.IsAreaLoading: true } || target is not (Creature or Placeable or Door)) return 0;
         if (Indestructible(target) || ForkTimeStop.HeldFrom(target, world.Get(damager))) return 0;
+        if (target is Placeable wallTarget) byType = WorldObjects.ForkWall.Taken(wallTarget, spellId, byType);   // 接口 417 item 7: a wall a spell breaks, damage it fears
+        // A creature in a shell (Ectoplasmic Cocoon): the shell takes the damage instead.
+        if (target is Creature encased && Combat.ForkEncase.Absorb(world, encased, byType.Values.Where(v => v > 0).Sum())) return 0;
+        // Request 431: a shield guardian takes half of what its wearer would.
+        if (target is Creature warded) byType = Combat.ForkShieldGuardian.Divert(world, warded, damager, byType);
+        ForkFireInArea.Note(world, target, damager, byType, spellId);   // request 441 (1)
         if (target is Creature init) CreatureRules.EnsureInit(world, init);
         var k = EffectConstants.Of(world);
         var effects = world.System<EffectSystem>();
@@ -158,6 +165,7 @@ public static class HitPoints
             return 0;
         }
 
+        if (!weaponStyle && !defended && target is Creature ghost) byType = Combat.ForkIncorporeal.Corporeal(world, ghost, world.Get(damager), spellId, byType);   // 接口 165
         // NWNX_Damage: scripted damage meets the damage event before the target's defences, a weapon-style hit after them.
         if (!weaponStyle && !defended && Nwnx.Plugins.DamagePlugin.RunDamageEvent(world, target, damager, byType, spellId) is { } scripted)
         {
@@ -166,10 +174,24 @@ public static class HitPoints
         }
         Dictionary<int, int> dealt = defended
             ? byType.Where(kv => kv.Value >= 0).ToDictionary(kv => kv.Key, kv => kv.Value)
-            : Defend(world, target, damager, byType, power, ignoreReductions, ranged, unresisted, breakdown, consume: true);
+            : Defend(world, target, damager, byType, power, ignoreReductions, ranged, unresisted, breakdown, consume: true, traits);
+        // 接口 153: a shield the target stands in soaks up damage from outside it.
+        if (target.Area?.Objects.Any(o => o is AreaOfEffect { AbsorbLeft: > 0 }) == true)
+        {
+            dealt = new Dictionary<int, int>(dealt);
+            ForkAreaShields.Absorb(world, target, damager, dealt);
+        }
         // Damage a poison's script deals to the poisoned creature is the poison's: less for those it harms less.
         if (target is Creature poisoned && effects.PoisonScripting.Contains(poisoned.Id))
             dealt = ForkPoison.Reduce(world, poisoned, dealt).ToDictionary(kv => kv.Key, kv => kv.Value);
+
+        // fork_energyheal: an energy this creature feeds on heals it instead of harming it.
+        int fed = 0;
+        if (target is Creature && !weaponStyle)
+        {
+            dealt = new Dictionary<int, int>(dealt);
+            fed = ForkEnergyHeal.Convert(world, target, dealt);
+        }
 
         // Weapon hits report their physical damage as base weapon damage, and every type they carried even when
         // nothing of it got through, as the original does.
@@ -194,6 +216,7 @@ public static class HitPoints
             foreach (var (type, amount) in dealt) breakdown.Dealt[type] = amount;
         }
 
+        if (fed > 0) Heal(world, target, fed);
         int total = dealt.Values.Where(v => v > 0).Sum();
         if (total <= 0) return 0;
         Combat.ForkDeeds.Hurt(world, target, damager, combat);
@@ -232,10 +255,16 @@ public static class HitPoints
         }
         // Each hit asks a caster for its own Concentration check (CastSpellAction).
         if (target is Creature { Actions.Count: > 0 } caster && caster.Actions[0] is Spells.CastSpellAction cast) cast.TookDamage(total);
+        // So does a spell kept up by concentration (ForkConcentration).
+        if (target is Creature keeper && keeper.Locals.Strings.ContainsKey(ForkConcentration.Local)) ForkConcentration.TookDamage(world, keeper, total);
+        if (target is Creature singer) ForkSongs.TookDamage(world, singer, total);
+        if (total > 0 && target is Creature watcher) ForkSpellthief.TookDamage(world, watcher, total);
         world.MarkChanged(target);
         // Damage wakes a sleeper (nwserver, parity suite condition_actions: sleep.wake.after; no other condition breaks).
         if (total > 0 && target is Creature && target.Effects.Any(e => e.Type == NwRules.EffectSleep))
             effects.RemoveWhere(target, e => e.Type == NwRules.EffectSleep);
+        // So does it a fascinated one (PnP; ForkConditions).
+        if (total > 0) ForkConditions.TookDamage(world, target, world.Get(damager));
         // Hurt on a rock face: a Climb check or a fall (tabletop rules).
         if (!noDamage && total > 0 && target is Creature climber) ForkClimb.TookDamage(world, climber);
 
@@ -259,6 +288,9 @@ public static class HitPoints
         return before - Current(target);
     }
 
+    /// <summary>A creature's local int: its hardness (a construct such as a psicrystal).</summary>
+    public const string HardnessLocal = "OW_HARDNESS";
+
     /// <summary>
     /// What of each damage type gets past the target's defences: immunity (vulnerability adds), the best resistance,
     /// then damage reduction against physical damage the power doesn't overcome. With <paramref name="consume"/>
@@ -266,7 +298,7 @@ public static class HitPoints
     /// changes (a preview of a hit).
     /// </summary>
     public static Dictionary<int, int> Defend(World world, GameObject target, uint damager, IReadOnlyDictionary<int, int> byType, int power, bool ignoreReductions,
-        bool ranged, IReadOnlyDictionary<int, int>? unresisted, DamageBreakdown? breakdown, bool consume)
+        bool ranged, IReadOnlyDictionary<int, int>? unresisted, DamageBreakdown? breakdown, bool consume, BlowTraits? traits = null)
     {
         var k = EffectConstants.Of(world);
         var effects = world.System<EffectSystem>();
@@ -299,6 +331,7 @@ public static class HitPoints
                 int best = ItemPropertyRules.ItemDamageResistance(world, target, type);
                 foreach (var e in EffectQueries.Active(target, k.DamageResistance, source))
                     if ((e.Ints[0] & type) != 0 && e.Ints[1] > best && (ranged || e.Ints[3] == 0)) { best = e.Ints[1]; bestEffect = e; }
+                if (best > 0) best = Math.Max(0, best - ForkSpellthief.ResistanceLoss(world, target, type));   // stolen by a Spellthief
                 int absorbed = Math.Min(amount, best);
                 if (bestEffect != null && bestEffect.Ints[2] > 0)
                 {
@@ -315,6 +348,22 @@ public static class HitPoints
             if (amount > 0) dealt[type] = dealt.GetValueOrDefault(type) + amount;
         }
 
+        // A creature's hardness (OW_HARDNESS) comes off the whole blow, the physical damage first; adamantine passes any under 20.
+        if (!ignoreReductions && target is Creature hard && hard.Locals.Ints.GetValueOrDefault(HardnessLocal) is > 0 and var hardness
+            && !(hardness < 20 && traits is { } with && (with & BlowTraits.Adamantine) != 0))
+        {
+            if (source is Creature striker && ForkBonuses.HalvesHardness(world, striker)) hardness /= 2;   // request 396: OW_Grant "HardnessHalf"
+            foreach (var type in dealt.Keys.OrderBy(t => (t & PhysicalTypes) != 0 ? 0 : 1).ToList())
+            {
+                int take = Math.Min(hardness, dealt[type]);
+                if (take <= 0) continue;
+                dealt[type] -= take;
+                hardness -= take;
+                if (dealt[type] == 0) dealt.Remove(type);
+                if (breakdown != null) breakdown.Resistance += take;
+            }
+        }
+
         // Damage reduction soaks physical damage the hit's power doesn't overcome.
         if (!ignoreReductions)
         {
@@ -322,9 +371,10 @@ public static class HitPoints
             if (physical > 0)
             {
                 Effect? bestEffect = null;
-                int soak = ItemPropertyRules.ItemDamageReduction(world, target, power);
+                var blow = ForkReduction.Blow(world, power, traits, dealt.Where(kv => kv.Value > 0).Aggregate(0, (bits, kv) => bits | kv.Key));
+                int soak = ItemPropertyRules.ItemDamageReduction(world, target, blow);
                 foreach (var e in EffectQueries.Active(target, k.DamageReduction, source))
-                    if (power < e.Ints[1] && e.Ints[0] > soak && (ranged || e.Ints[3] == 0)) { soak = e.Ints[0]; bestEffect = e; }
+                    if (blow.StoppedBy(e) && e.Ints[0] > soak && (ranged || e.Ints[3] == 0)) { soak = e.Ints[0]; bestEffect = e; }
                 int absorbed = Math.Min(physical, soak);
                 if (bestEffect != null && bestEffect.Ints[2] > 0)
                 {
@@ -357,6 +407,10 @@ public static class HitPoints
     {
         int hp = Current(target);
         if (hp > 0 || IsDead(target)) return;
+        // Ferocity (request 341): on its feet and fighting until its death threshold.
+        if (target is Creature fierce && hp > DeathThreshold(world, fierce) && ForkFerocity.Fights(world, fierce)) return;
+        // Request 485: a living construct at 0 is disabled and at -1 to -9 inert (a creature of the world falls paralysed, a player is held stable below), and does not die until its threshold.
+        if (target is Creature { IsPC: false } inert && hp > DeathThreshold(world, inert) && ForkConstruct.Inert(world, inert)) { ForkConstruct.Down(world, inert, hp < 0); return; }
         // 死亡：架势结束（濒死也不再算保持架势）
         if (target is Creature { IsPC: true } stanceDead) OpenWinter.Game.Rules.PrcManeuvers.ClearStances(stanceDead);
         if (target is Creature possessed) world.System<Players.FamiliarPossession>().ReleaseControl(possessed);
@@ -365,7 +419,9 @@ public static class HitPoints
             if (before > 0)
             {
                 StartDying(world, pc);
+                if (ForkConstruct.Inert(world, pc)) world.System<EffectSystem>().Stabilize(pc);   // request 485: inert, not bleeding
                 world.After(0, () => world.RunEvent(world.Module, "Mod_OnPlrDying", new EventContext().Set("PlayerDying", pc.Id).Set("Killer", killer)));
+                world.Events.Downed(pc, killer);   // 接口 498
             }
             return;
         }
@@ -376,6 +432,16 @@ public static class HitPoints
     }
 
     /// <summary>EffectDeath: kills outright unless plot or immortal.</summary>
+    /// <summary>
+    /// 接口 197: the creature local float OW_DIED_AT, the game time it last died (seconds), so a spell can ask how long it
+    /// has been dead (XPH Psionic Revivify, PHB Revivify-like rules). <see cref="DeadRounds"/> reads it.
+    /// </summary>
+    public const string DiedAt = "OW_DIED_AT";
+
+    /// <summary>Whole rounds (6 seconds) since a dead creature died; -1 for one alive (or with no time of death).</summary>
+    public static int DeadRounds(World world, Creature c) =>
+        !c.IsDead || !c.Locals.Floats.TryGetValue(DiedAt, out float at) ? -1 : (int)Math.Max(0, Math.Floor((world.GameTime - at) / 6.0));
+
     public static void Kill(World world, GameObject target, uint killer, bool spectacular = false)
     {
         if (IsDead(target) || target.Plot || target is Creature { IsImmortal: true } or Creature { Player.IsAreaLoading: true }) return;
@@ -400,6 +466,8 @@ public static class HitPoints
         {
             c.IsDead = true;
             c.LastKiller = killer;
+            c.Locals.Floats[DiedAt] = (float)world.GameTime;   // 接口 197: how long it has been dead
+            c.Locals.Touch(DiedAt);
             world.System<Players.FamiliarPossession>().ReleaseControl(c);
             // A creature that dies has at most -11 hit points (a player bled to exactly -10 reads -11 too: dyingfx).
             c.CurrentHitPoints = Math.Min(c.CurrentHitPoints, DeathThreshold(world, c) - 1);
@@ -414,6 +482,7 @@ public static class HitPoints
                 && (e.SubType != k.Unyielding || EffectSystem.IsStateEffect(k, e)));
             // A polymorphed creature changes back as it dies.
             world.System<EffectSystem>().EndPolymorphNow(c);
+            ForkForms.RevertOnDeath(world, c);   // request 470 item 4: any fork_form form ends with the creature (PnP)
             world.MarkChanged(c);
             // Native soundsets use slot 18 for the automatic death cry, without chat text.
             WorldObjects.VoiceService.Play(world, c, 18, caption: false);
@@ -439,7 +508,10 @@ public static class HitPoints
             world.System<KillRewards>().Died(c, killer);
             Combat.HunterOfTheDeadRules.LeaveAura(world, c);
             Combat.ForkDeeds.Died(world, c, killer);
+            ForkRebirth.Died(world, c);   // 接口 354: a bound lich's corpse stays and a new body is due
+            Combat.ForkGolems.Died(world, c);   // request 440
             Died?.Invoke(c, killer);
+            world.Events.Died(c, killer);   // 接口 489
             ForkFinalUtterance.Begin(world, c);
             return;
         }
@@ -455,6 +527,8 @@ public static class HitPoints
         world.After(0, () =>
         {
             world.RunEvent(target, "OnDeath", new EventContext().Set("Killer", killer));
+            // What a bashed chest held lies where it stood.
+            if (target is Placeable { IsDestroyed: false } container) world.System<CorpseSystem>().LeaveRemains(container);
             world.Destroy(target);
         });
     }
@@ -463,6 +537,7 @@ public static class HitPoints
     public static void Resurrect(World world, GameObject target)
     {
         if (target is not Creature { IsDead: true } c) return;
+        if (ForkAgeSystem.DiedOfAge(c)) { world.Output?.SendMessage(c, ForkAgeSystem.NoRaiseMessage); return; }   // nothing brings back one whose years are done
         c.IsDead = false;
         c.SpectacularDeath = false;
         c.CurrentHitPoints = Math.Max(1, Math.Min(c.CurrentHitPoints, 1));

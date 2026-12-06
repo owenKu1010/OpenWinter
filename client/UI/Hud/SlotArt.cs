@@ -98,7 +98,7 @@ public static class SlotArt
         var box = Ui.VBox(3);
         box.CustomMinimumSize = new Vector2(180, 0);
         var title = Ui.HBox(8);
-        var name = Ui.Text(look.Name, Ui.TextStyle.Strong, Palette.AccentBright, Palette.FontBody);
+        var name = Ui.Text(look.Name, Ui.TextStyle.Strong, Palette.AccentBright, 15);
         name.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         title.AddChild(name);
         if (!string.IsNullOrEmpty(key)) title.AddChild(KeyCap.Create(key));

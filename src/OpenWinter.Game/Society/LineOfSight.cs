@@ -55,13 +55,14 @@ public static class LineOfSight
     /// <summary>Whether the segment between two points (raised to eye level) is unobstructed.</summary>
     public static bool Clear(World world, Area area, Vector3 from, Vector3 to, float marginFrom = 0.3f, float marginTo = 0.3f)
     {
-        var p0 = from + new Vector3(0, 0, EyeHeight);
-        var p1 = to + new Vector3(0, 0, EyeHeight);
+        var p0 = from + new Vector3(0, 0, EyeHeight + Rules.ForkHeight.Offset(world, area, from));   // raised or lowered ground (request 146)
+        var p1 = to + new Vector3(0, 0, EyeHeight + Rules.ForkHeight.Offset(world, area, to));
         var d = p1 - p0;
         float len = d.Length();
         if (len < 1e-4f) return true;
         float tMin = Math.Clamp(marginFrom / len, 0, 1), tMax = Math.Clamp(1 - marginTo / len, 0, 1);
         if (tMin >= tMax) return true;
+        if (Rules.ForkHeight.Block(world, area, from, to, marginFrom, marginTo, p0.Z, p1.Z) != null) return false;
 
         var wm = area.Walkmesh;
         var blocks = SurfaceBlocks(world);
@@ -86,13 +87,51 @@ public static class LineOfSight
         return true;
     }
 
+    /// <summary>
+    /// Where the sight line between two points meets what blocks sight, nearest first: how far along it (metres) and
+    /// whose footprint it is (0: the area's own walls and ground). <paramref name="also"/> adds the footprints of
+    /// objects that don't block sight themselves (a placeable, a see-through door).
+    /// </summary>
+    public static List<(float Distance, uint Owner)> Barriers(World world, Area area, Vector3 from, Vector3 to, float marginFrom = 0.3f, float marginTo = 0.3f, Func<GameObject, bool>? also = null)
+    {
+        var hits = new List<(float, uint)>();
+        var p0 = from + new Vector3(0, 0, EyeHeight + Rules.ForkHeight.Offset(world, area, from));
+        var p1 = to + new Vector3(0, 0, EyeHeight + Rules.ForkHeight.Offset(world, area, to));
+        var d = p1 - p0;
+        float len = d.Length();
+        if (len < 1e-4f) return hits;
+        float tMin = Math.Clamp(marginFrom / len, 0, 1), tMax = Math.Clamp(1 - marginTo / len, 0, 1);
+        if (tMin >= tMax) return hits;
+        if (Rules.ForkHeight.Block(world, area, from, to, marginFrom, marginTo, p0.Z, p1.Z) is { } mound) hits.Add((mound, 0));   // ground that rises above the line
+        var wm = area.Walkmesh;
+        var blocks = SurfaceBlocks(world);
+        var doorSight = _doorSight.GetValue(world, static _ => new DoorSight());
+        var grid = GridFor(wm, blocks);
+        var tris = wm.Triangles;
+        var seen = new HashSet<int>();
+        foreach (long key in CellsAlong(new Vector2(p0.X, p0.Y), new Vector2(p0.X + d.X, p0.Y + d.Y)))
+        {
+            if (!grid.Cells.TryGetValue(key, out var list)) continue;
+            foreach (int i in list)
+            {
+                if (!seen.Add(i)) continue;
+                var t = tris[i];
+                bool counts = Blocks(world, t, blocks, doorSight)
+                    || (t.Owner != 0 && also != null && world.Get((uint)t.Owner) is { } o && o is not Door { IsOpen: true } && also(o));
+                if (counts && Intersect(p0, d, t.A, t.B, t.C, out float hit) && hit > tMin && hit < tMax) hits.Add((hit * len, (uint)t.Owner));
+            }
+        }
+        hits.Sort((x, y) => x.Item1.CompareTo(y.Item1));
+        return hits;
+    }
+
     static bool Blocks(World world, in Walkmesh.Triangle t, bool[] surfaceBlocks, DoorSight doorSight)
     {
         if (t.Owner != 0)
         {
             // Door footprints: nothing while open; walls of the closed door otherwise.
             if (world.Get((uint)t.Owner) is Door door) return !door.IsOpen && !door.Broken && DoorBlocksSight(world, door, doorSight) && (!t.Walkable || SurfaceBlocks(surfaceBlocks, t.Surface));
-            return false;
+            return WorldObjects.ForkWall.BlocksSight(world, (uint)t.Owner);     // a script's wall (接口 241)
         }
         return SurfaceBlocks(surfaceBlocks, t.Surface);
     }

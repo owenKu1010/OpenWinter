@@ -5,7 +5,7 @@ using OpenWinter.Game.Scripting;
 namespace OpenWinter.Game.Combat;
 
 /// <summary>
-/// The special abilities a class can put on a weapon, one table for every class: fork_weaponability.2da. A row is an
+/// The special abilities a class can put on a weapon, one table for every class: fork_weapability.2da. A row is an
 /// ability: Label, Cost (as an enhancement bonus), Kind (0 any weapon, 1 melee, 2 melee that cuts or pierces, 3 melee that
 /// cuts, 4 melee that bludgeons, 5 ranged), Align (1 not for evil owners, 2 not for good ones), Group (abilities of a group
 /// replace or exclude one another), Type/SubType/CostValue/Param (an item property, Type empty for none), Flag (what the
@@ -16,11 +16,14 @@ namespace OpenWinter.Game.Combat;
 /// for the ability in that class's mask, empty when the class can't choose it. What a character has chosen is kept as that
 /// mask, so rows may be added and moved without touching a save. The tables the classes had before the shared one
 /// (fork_kensai, fork_soulbow) numbered the bits by row: their row numbers are the values of the class's column, and while
-/// fork_weaponability.2da is missing, or has no such column, the old table is read as before.</para>
+/// fork_weapability.2da is missing, or has no such column, the old table is read as before.</para>
 /// </summary>
 public static class WeaponAbilities
 {
-    public const string Table = "fork_weaponability";
+    /// <summary>16 characters: a HAK of version V1.0 keeps no longer resrefs.</summary>
+    public const string Table = "fork_weapability";
+    /// <summary>The table's first name, too long for a V1.0 HAK; still read when <see cref="Table"/> is missing.</summary>
+    public const string LongTable = "fork_weaponability";
     public const int FlagSpeed = 1, FlagVorpal = 2, FlagWounding = 3, FlagDisruption = 4, FlagBurst = 5, FlagSeeking = 6, FlagBane = 7, FlagForceBurst = 8;
     public const int OverBudget = -2, SameGroup = -3, NoSuchAbility = -4;
     public const int MaxBits = 31;
@@ -85,12 +88,12 @@ public static class WeaponAbilities
     }
 
     /// <summary>
-    /// The abilities of a class: the rows of fork_weaponability.2da whose <paramref name="column"/> is filled, by the bit
+    /// The abilities of a class: the rows of fork_weapability.2da whose <paramref name="column"/> is filled, by the bit
     /// written there; without the table or the column, the rows of <paramref name="oldTable"/> by row number.
     /// </summary>
     public static Set Of(World w, string column, string? oldTable = null)
     {
-        var t = w.Resources.TwoDA(Table);
+        var t = Load(w);
         var rows = new List<int>();
         bool any = false;
         for (int i = 0; i < t.RowCount; i++)
@@ -106,10 +109,21 @@ public static class WeaponAbilities
         return new Set(old, Enumerable.Range(0, Math.Min(old.RowCount, MaxBits)).ToArray());
     }
 
+    /// <summary>
+    /// fork_weapability.2da; while it is missing, the table under its first name, fork_weaponability.2da, or that name
+    /// cut to 16 characters as a V1.0 HAK built before the rename keeps it (fork_weaponabili).
+    /// </summary>
+    public static TwoDA Load(World w)
+    {
+        foreach (var name in new[] { Table, LongTable, LongTable[..16] })
+            if (w.Resources.TwoDA(name) is { RowCount: > 0 } t) return t;
+        return w.Resources.TwoDA(Table);
+    }
+
     /// <summary>Whether a weapon is of the Kind an ability asks for.</summary>
     public static bool Fits(WeaponStats s, int kind)
     {
-        bool cuts = s.Type is 3 or 4, pierces = s.Type is 1 or 4 or 5, bludgeons = s.Type is 2 or 5;
+        bool cuts = s.Type is 3 or 4 or 6, pierces = s.Type is 1 or 4 or 5, bludgeons = s.Type is 2 or 5 or 6;
         if (kind == 5) return s.Ranged;
         return kind == 0 || !s.Ranged && kind switch { 1 => true, 2 => cuts || pierces, 3 => cuts, 4 => bludgeons, _ => false };
     }

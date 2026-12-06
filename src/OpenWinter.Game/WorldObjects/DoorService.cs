@@ -368,6 +368,9 @@ public static class DoorService
             open?.After();
             return true;
         }
+        Rules.ForkPlanePortals.Use(world, p, by);   // a portal or planar merchant set by locals (G8)
+        ForkFurniture.Use(world, p, by);             // rest, craft, light by locals (request 395)
+        ForkSeats.Use(world, p, by);                 // a seat set by OW_SIT (request 394)
         world.RunEvent(p, "OnUsed", new EventContext().Set("UsedBy", by.Id));
         return true;
     }
@@ -429,11 +432,13 @@ public static class DoorService
         chair.Sitter = c.Id;
         c.SittingOn = chair.Id;
         c.MoveDirection = Vector3.Zero;
-        c.Position = chair.Position;
-        // The sitter faces out of the seat: opposite the chair's facing.
-        c.FacingDegrees = chair.FacingDegrees + 180;
+        c.Position = ForkSeats.SeatPoint(chair);
+        // The sitter faces out of the seat: opposite the chair's facing (OW_SIT_FACE turns it otherwise).
+        c.FacingDegrees = ForkSeats.FaceOf(chair);
         world.MarkChanged(c);
-        world.Output?.PlayAnimation(c, 6, 1, 1e6f); // ANIMATION_LOOPING_SIT_CHAIR
+        // ANIMATION_LOOPING_SIT_CHAIR; OW_SIT_ANIM ground and lie play SIT_CROSS and DEAD_BACK
+        world.Output?.PlayAnimation(c, ForkSeats.AnimationOf(ForkSeats.KindOf(chair)), 1, 1e6f);
+        ForkSeats.Raise(world, chair, c, 1);
         return true;
     }
 
@@ -448,13 +453,18 @@ public static class DoorService
         // that remains the fallback when the spot is unknown (a loaded game) or was nowhere near the seat.
         var from = c.SatFrom;
         c.SatFrom = null;
-        if (seat != null && Vector2.Distance(new(seat.Position.X, seat.Position.Y), new(c.Position.X, c.Position.Y)) < 0.01f)
+        if (seat != null)
         {
-            if (from is { } spot && Vector3.Distance(spot, seat.Position) is > 0.05f and < 3f) c.Position = spot;
-            else c.Position += new Vector3(0, 0.6f, 0);
-            world.MarkChanged(c);
+            var point = ForkSeats.SeatPoint(seat);
+            if (Vector2.Distance(new(point.X, point.Y), new(c.Position.X, c.Position.Y)) < 0.01f)
+            {
+                if (from is { } spot && Vector3.Distance(spot, point) is > 0.05f and < 3f) c.Position = spot;
+                else c.Position += ForkSeats.StandOffset(seat, c);
+                world.MarkChanged(c);
+            }
         }
         world.Output?.PlayAnimation(c, 0, 1, 0); // back to ANIMATION_LOOPING_PAUSE
+        if (seat != null) ForkSeats.Raise(world, seat, c, 2);
     }
 
     /// <summary>

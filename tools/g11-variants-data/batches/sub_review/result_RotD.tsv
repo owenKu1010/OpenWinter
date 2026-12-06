@@ -1,0 +1,19 @@
+Label	Verdict	ReplacedFeature	ExistingSlot	NewSlotProposal	BookQuote	Note
+KoboldRogue1	ENHANCE				改变但不取代标准游荡者的寻找陷阱职业特性	Bundle of Withdraw(+5ft speed) and Trap Insight; book states nothing replaced
+KoboldRogue3	ENHANCE				增强标准游荡者的陷阱感知职业特性	Trap Sense +2 instead of +1, still scales normally
+KoboldRogue8	REPLACE_SLOT	精通直觉闪避	UNCANNY_DODGE2		取代标准的8级游荡者的精通直觉闪避职业特性	Book says rogue lv8 improved uncanny dodge; module slot UNCANNY_DODGE2 is at lv6 (level mismatch)
+KoboldRangerUnderfoot	REPLACE_SLOT	穿林	WOODLAND_STRIDE		取代标准巡林客的穿林职业特性	Slot lv7 matches book lv7
+KoboldFoe	REPLACE_SLOT	宿敌	FAVORED_ENEMY		取代标准巡林客的宿敌职业特性	Book: replaces whole favored enemy feature; FAVORED_ENEMY_1 (lv1) also exists, slot FAVORED_ENEMY (lv1;5;10;15;20) is the whole feature; skills changed to hide/listen/MS/spot/survival
+DraconicLore	ENHANCE				(无取代说明)	Dragon lore +5 on bardic knowledge; book table lists it at lv1 with no 'replaces' sentence; could be seen as touching BARDIC_KNOWLEDGE
+DraconicHeritage	REPLACE_SLOT	魔宠	FAMILIAR		取代标准术士的魔宠职业特性	Gains Draconic Heritage feat as bonus feat; +2 Spellcraft not seen in text (book text: 奥术洞悉 +2 Knowledge arcana) - check Desc
+SubSpellscaleBardL3	REPLACE_SLOT	提振技能	INSPIRE_COMPETENCE		取代标准吟游诗人的提振技能职业特性	Book lv3 matches slot lv3
+SubSpellscaleBardL6	REPLACE_NOSLOT	6级2级法术位			取代标准吟游诗人在第6级获得的2级法术位	Also enhances suggestion (+2 DC); replaced feature is a spell slot (one fewer level-2 spell per day), not a feat
+SubKoboldRangerL4	REPLACE_SLOT	动物伙伴	ANIMAL_COMPANION		取代标准巡林客的动物伙伴职业特性	Also swaps ranger spell list (spell-list change, no slot); effective druid level = ranger/2, dire-weasel only
+SubKoboldRogueL1	ENHANCE				改变但不取代标准游荡者的寻找陷阱职业特性	Same as KoboldRogue1 Trap Insight part
+SubDragonbloodSorcererL4	REPLACE_NOSLOT	一个已知法术及两个法术位			作为这两个法术位的代价	No named class feature replaced; trades a known spell and two spell slots for a 3/day spell-like ability
+SubDragonbloodSorcererL7	REPLACE_NOSLOT	7级正常新增已知法术			取代术士的已知法术列表在7级获得的正常添加	Replaces the normal lv7 spells-known additions (one each of lv1/2/3); spell-list change with no slot
+SubDragonbloodClericL1	REPLACE_SLOT	驱散或斥喝亡灵	TURN_UNDEAD		取代标准牧师的驱散或斥喝亡灵职业特性	Slot lv1 matches; later L5/L9 abilities spend uses of this
+SubDragonbloodClericL5	REPLACE_NOSLOT	5级3级法术位			取代标准牧师在第5级获得的3级法术位	Replaced feature is a spell slot (one fewer level-3 spell per day), not a feat
+SubDragonbloodClericL9	REPLACE_NOSLOT	9级5级法术位			取代标准牧师在9级获得的5级法术位	Replaced feature is a spell slot (one fewer level-5 spell per day), not a feat
+SubDragonbornPaladinL1	REPLACE_NOSLOT	侦测邪恶		Paladin|DETECT_EVIL|SCRIPT||1	取代标准圣武士的侦测邪恶职业特性	No feat row for detect evil in cls_feat_pal.2da, so SCRIPT proposal; no existing paladin slot matches
+SubDragonbornPaladinL5	REPLACE_NOSLOT	5级基础攻击加值提高			取代5级圣武士正常获得的基础攻击加值的提高	Replaces a BAB increase (BAB -1 from lv5), not a feat; also gives special mount dragon-presence immunity (enhances SPECIAL_MOUNT lv5)

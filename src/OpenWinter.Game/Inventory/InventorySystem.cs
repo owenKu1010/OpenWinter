@@ -427,6 +427,7 @@ public sealed partial class InventorySystem : IWorldSystem
         if (!a.ResRef.Equals(b.ResRef, StringComparison.OrdinalIgnoreCase) || !a.Tag.Equals(b.Tag, StringComparison.Ordinal)) return false;
         if (a.Identified != b.Identified || a.Stolen != b.Stolen || a.Plot != b.Plot || a.Charges != b.Charges || a.Infinite != b.Infinite) return false;
         if (Nwnx.Plugins.NwnxTweaks.Of(_world).CompareVariablesWhenMerging && !SameLocals(a.Locals, b.Locals)) return false;
+        if (!global::OpenWinter.Game.Rules.ForkTempItems.SameLife(a, b)) return false;     // 接口 276
         return PropertyKeys(a).SequenceEqual(PropertyKeys(b));
     }
 
@@ -462,6 +463,8 @@ public sealed partial class InventorySystem : IWorldSystem
         if (item.IsDestroyed || !CanHold(target, item)) return null;
         // A polymorph's own items never leave the creature (they are destroyed when it changes back).
         if (global::OpenWinter.Game.Rules.EffectSystem.IsFormItem(_world, item)) return null;
+        // A locked item (request 360) stays with its owner: no trade, store or chest.
+        if (!force && ForkItemLock.Locked(item) && (target is Item lb ? Owner(lb) ?? target : target) != Owner(item)) return null;
         // Grid room: what matching stacks can't take needs a free place (the given cell, else the first that fits).
         (int X, int Y)? place = null;
         bool goldToCreature = item.BaseItem == ItemRules.BaseItemGold && (target is Creature || target is Item b0 && Owner(b0) is Creature);
@@ -581,6 +584,8 @@ public sealed partial class InventorySystem : IWorldSystem
         }
         if (oldOwner != newOwner)
         {
+            // 接口 160: a Kensai giving its signature weapon away, selling it or putting it away.
+            if (oldOwner is Creature giver && actor == giver) Combat.KensaiRules.LeftHands(_world, giver, result ?? item, newOwner);
             Disturb(oldOwner, actor, item, DisturbRemoved);
             Disturb(newOwner, actor, result, DisturbAdded);
         }
@@ -595,7 +600,7 @@ public sealed partial class InventorySystem : IWorldSystem
     {
         EnsureLoaded();
         if (item.IsDestroyed || _world.Get(loc.Area) is not Area area) return false;
-        if (global::OpenWinter.Game.Rules.EffectSystem.IsFormItem(_world, item)) return false;
+        if (global::OpenWinter.Game.Rules.EffectSystem.IsFormItem(_world, item) || ForkItemLock.Locked(item)) return false;
         var oldOwner = Owner(item);
         int loadBefore = Holder(item) is Creature ? VoiceLoadBefore(oldOwner) : -1;
         Detach(item);
@@ -608,6 +613,7 @@ public sealed partial class InventorySystem : IWorldSystem
             FireUnacquire(lost, item);
             foreach (var inner in item.Inventory) FireUnacquire(lost, inner);
         }
+        if (oldOwner is Creature dropper && actor == dropper) Combat.KensaiRules.LeftHands(_world, dropper, item, null);   // 接口 160
         Disturb(oldOwner, actor, item, DisturbRemoved);
         VoiceLoadChanged(oldOwner, loadBefore);
         return true;
@@ -654,12 +660,20 @@ public sealed partial class InventorySystem : IWorldSystem
     /// even when the backpack or bag is full (they wait for room); one the target can't hold at all (a bag
     /// in a bag) is created but left nowhere.
     /// </summary>
-    public Item? CreateOn(string resref, GameObject target, int stackSize, string newTag)
+    public Item? CreateOn(string resref, GameObject target, int stackSize, string newTag, Action<Item>? prepare = null)
     {
         EnsureLoaded();
         if (!HasInventory(target) || stackSize < 1) return null;
         var item = _world.Items.FromBlueprint(resref);
         if (item == null) return null;
+        return CreateOn(item, target, stackSize, newTag, prepare);
+    }
+
+    /// <summary>The same for an item made in code, not yet in the world (a blueprint the engine carries itself).</summary>
+    public Item? CreateOn(Item item, GameObject target, int stackSize = 1, string newTag = "", Action<Item>? prepare = null)
+    {
+        EnsureLoaded();
+        if (!HasInventory(target) || stackSize < 1) return null;
         // CreateItemOnObject makes the item droppable, not pickpocketable (nwserver corpse_drops: on a creature and in
         // a chest; a player's own get both when they take it, below).
         item.Droppable = true;
@@ -667,6 +681,7 @@ public sealed partial class InventorySystem : IWorldSystem
         Normalize(item);
         if (newTag.Length > 0) _world.SetTag(item, newTag);
         item.StackSize = Math.Min(stackSize, Rules.MaxStack(item.BaseItem));
+        prepare?.Invoke(item);                     // before it goes in: what it may stack with can depend on it
         if (!CanHold(target, item)) return item;
         var result = MoveTo(item, target, force: true);
         // An item whose acquisition a subscriber refused stays, held by nothing (nwnx_events_items).
@@ -689,29 +704,41 @@ public sealed partial class InventorySystem : IWorldSystem
         _world.Output?.SendMessage(c, "Changing equipment: Power Attack is turned off.");
     }
 
-    public bool Equip(Creature c, Item item, int slot)
+    /// <summary>The creature needs both hands for the item; a soulbow's mind arrows need only one, a mind blade is its wielder's size.</summary>
+    bool TakesBothHands(Creature c, Item item) =>
+        Combat.SoulknifeRules.TwoHanded(_world, c, item) ?? (Rules.IsTwoHanded(item.BaseItem, c) && !Combat.SoulbowRules.OneHanded(_world, c, item));
+
+    /// <summary>The item is of a size the creature can wield; a mind arrow is always its maker's.</summary>
+    bool Fits(Creature c, Item item) =>
+        Rules.FitsWielder(item.BaseItem, c.WieldSize) || Combat.SoulbowRules.IsBow(_world, c, item);
+
+    /// <param name="force">Puts it on without asking whether the creature may (a weapon that was in its hand comes back to it; request 143).</param>
+    public bool Equip(Creature c, Item item, int slot, bool force = false)
     {
         EnsureLoaded();
         // DND3R：换武器（含盾牌）会改变双手/两用的判定，猛力攻击挡位一律清空重设
         if (slot is 4 or 5) ResetPowerAttack(c);
-        if (slot < 0 || slot > 17 || item.IsDestroyed) return false;
+        if (slot < 0 || slot > 19 || item.IsDestroyed) return false;
         // Nothing can be equipped while polymorphed.
         if (c.PolymorphForm != null) return false;
         // A weapon that needs both hands goes to the main hand whichever hand it was meant for.
         if (slot == 5 && Rules.IsTwoHanded(item.BaseItem, c)) slot = 4;
         int bit = EquipSlot.Bit(slot);
+        if ((bit & EquipSlot.ExtraRings) != 0 && (SlotMask(c, item) & bit) == 0) return false;   // 474: the extra ring slots take only a ring, and only from one with the feat
         if (Owner(item) != c) return false;
         if (c.Equipment.TryGetValue(bit, out var current) && current == item) return true;
         // Moving an equipped item to another slot only works into an empty one.
         if (current != null && SlotOf(c, item) >= 0) return false;
         // NWNX_ON_VALIDATE_ITEM_EQUIP: a skip with a result decides alone, "0" refusing and anything else allowing any slot.
         var validation = ValidateEquipBefore(c, item, slot);
-        bool valid = validation is { Skipped: true } ? validation.ResultIsTrue
-            : (Rules.EquipableSlots(item.BaseItem) & bit) != 0
+        bool valid = force || (validation is { Skipped: true } ? validation.ResultIsTrue
+            : (SlotMask(c, item) & bit) != 0
               && _world.CanEquipByLevel(c, item) // server item level restriction
               && HasProficiency(c, item) && _world.System<Skills.SkillSystem>().CanUseItem(c, item, out _)
-              && Rules.FitsWielder(item.BaseItem, c.WieldSize) // too big or too small to wield
-              && Game.Rules.ForkNoHands.MayEquip(_world, c, item, slot); // no hands to hold or wear it
+              && Fits(c, item) // too big or too small to wield
+              && Game.Rules.ForkNoHands.MayEquip(_world, c, item, slot) // no hands to hold or wear it
+              && !ForkItemLock.Locked(item) // being worked on (request 360)
+              && !Combat.ForkSunder.Ruined(item)); // broken to pieces, kept for repair (request 161)
         validation?.Add("BEFORE_RESULT", valid).After();
         if (!valid) return false;
 
@@ -719,15 +746,16 @@ public sealed partial class InventorySystem : IWorldSystem
         (int X, int Y)? freed = Holder(item) == c && c.Inventory.Contains(item) && item.InvX >= 0 ? (item.InvX, item.InvY) : null;
         Detach(item); // out of its bag, inventory or other slot (unequipping fires its event)
         if (c.Equipment.TryGetValue(bit, out var occupant)) Unequip(c, occupant, freed, force: true);
-        if (bit == EquipSlot.RightHand && Rules.IsTwoHanded(item.BaseItem, c)
+        if (bit == EquipSlot.RightHand && TakesBothHands(c, item)
             && c.Equipment.TryGetValue(EquipSlot.LeftHand, out var left)) Unequip(c, left, freed, force: true);
         if (bit == EquipSlot.LeftHand && c.Equipment.TryGetValue(EquipSlot.RightHand, out var right)
-            && Rules.IsTwoHanded(right.BaseItem, c)) Unequip(c, right, freed, force: true);
+            && TakesBothHands(c, right)) Unequip(c, right, freed, force: true);
 
         c.Equipment[bit] = item;
         item.Possessor = c.Id;
         EquipmentChanged(c, item, slot);
         PropertyEffects(c, item, slot, applied: true);
+        Combat.ForkStack.Equipped(_world, c, item, bit);
         if (slot is 4 or 5) Combat.KensaiRules.Wielded(_world, c);
         // Only for players: the original fires nothing when other creatures equip (unless NWNX_Tweaks says so).
         if (c.IsPC || Nwnx.Plugins.NwnxTweaks.Of(_world).FireEquipEventsForAllCreatures)
@@ -736,15 +764,40 @@ public sealed partial class InventorySystem : IWorldSystem
         return true;
     }
 
+    /// <summary>
+    /// The slot bits an item goes in for this creature: baseitems EquipableSlots, and for a ring the two extra ring slots when the creature has the
+    /// Extra Rings feat (request 474, <see cref="Game.Rules.ForkEberronFeats"/>).
+    /// </summary>
+    public int SlotMask(Creature? c, Item item)
+    {
+        int mask = Rules.EquipableSlots(item.BaseItem);
+        if (c != null && (mask & (EquipSlot.LeftRing | EquipSlot.RightRing)) != 0 && Game.Rules.ForkEberronFeats.CanWearExtraRings(_world, c)) mask |= EquipSlot.ExtraRings;
+        return mask;
+    }
+
+    /// <summary>
+    /// The slot index a double-click or "equip" puts the item in: the first slot of its mask; a ring from one with the Extra Rings feat goes to the left,
+    /// then the right ring finger, then the third and fourth ring slots while they are free, else (all four full) it replaces the left ring as before.
+    /// </summary>
+    public int AutoSlot(Creature c, Item item)
+    {
+        int mask = SlotMask(c, item);
+        if ((mask & EquipSlot.ExtraRings) != 0)
+            foreach (int bit in new[] { EquipSlot.LeftRing, EquipSlot.RightRing, EquipSlot.LeftRing2, EquipSlot.RightRing2 })
+                if ((mask & bit) != 0 && !c.Equipment.ContainsKey(bit)) return EquipSlot.Index(bit);
+        for (int i = 0; i < 20; i++) if ((mask & EquipSlot.Bit(i)) != 0) return i;
+        return -1;
+    }
+
     /// <summary>Whether the creature could hold a weapon in its main hand (the checks <see cref="Equip"/> makes).</summary>
     public bool CanWield(Creature c, Item item) =>
         !item.IsDestroyed && c.PolymorphForm == null && (Rules.EquipableSlots(item.BaseItem) & EquipSlot.RightHand) != 0
         && _world.CanEquipByLevel(c, item) && HasProficiency(c, item) && _world.System<Skills.SkillSystem>().CanUseItem(c, item, out _)
-        && Rules.FitsWielder(item.BaseItem, c.WieldSize) && Game.Rules.ForkNoHands.MayEquip(_world, c, item, 4);
+        && Fits(c, item) && Game.Rules.ForkNoHands.MayEquip(_world, c, item, 4);
 
     int ArmorProficiency(Item item)
     {
-        int ac = Rules.BaseAC(item);
+        int ac = global::OpenWinter.Game.Rules.ForkMithral.LighterAC(_world, item, Rules.BaseAC(item));   // request 419: mithral armour counts one category lighter for proficiency too (MIC: movement, proficiency and other limits)
         return ac >= 6 ? 2 : ac >= 4 ? 4 : ac >= 1 ? 3 : -1; // heavy / medium / light; clothing needs none
     }
 
@@ -759,6 +812,8 @@ public sealed partial class InventorySystem : IWorldSystem
             int feat = ArmorProficiency(item);
             return feat < 0 || global::OpenWinter.Game.Rules.CreatureRules.HasFeat(_world, c, feat, ignoreUses: true);
         }
+        if (global::OpenWinter.Game.Combat.SoulbowRules.IsBow(_world, c, item)) return true;   // its maker shapes and shoots it untaught
+        if (global::OpenWinter.Game.Combat.SoulknifeRules.Proficient(_world, c, item)) return true;
         var bi = _world.Resources.TwoDA("baseitems");
         bool any = false;
         for (int i = 0; i < 5; i++)
@@ -791,6 +846,9 @@ public sealed partial class InventorySystem : IWorldSystem
         (item.InvX, item.InvY) = place ?? (-1, -1);
         EquipmentChanged(c, item, -1);
         FireUnequip(c, item, slot);
+        Combat.ForkStack.Unequipped(_world, c, item, EquipSlot.Bit(slot));   // druid's vows: 24 hours more
+        OpenWinter.Game.Rules.ForkTempItems.Unequipped(_world, item);   // 接口 225: Summon Armor goes once it is off long enough
+        if (Combat.SoulknifeRules.Dissipates(item) || Combat.SoulbowRules.Dissipates(item)) _world.Destroy(item);   // a mind blade or bow let go of is gone
         return true;
     }
 
@@ -808,13 +866,27 @@ public sealed partial class InventorySystem : IWorldSystem
     void FireUnequip(Creature c, Item item, int slot)
     {
         if (!c.IsPC && !Nwnx.Plugins.NwnxTweaks.Of(_world).FireEquipEventsForAllCreatures) return; // only for players, like OnPlayerEquipItem
-        _world.RunEvent(_world.Module, "Mod_OnPlrUnEqItm",
-            new EventContext().Set("UnequippedItem", item.Id).Set("UnequippedBy", c.Id).Set("UnequippedSlot", slot));
+        // The original's script still finds the item in its slot while this event runs (PRC's prc_unequip clears the
+        // non-proficiency penalty only when GetItemInSlot(RIGHTHAND) == the item, so with the slot already empty the -4 stayed
+        // on a creature's own weapons). Put it back for the script, take it out again after.
+        int bit = EquipSlot.Bit(slot);
+        bool held = !c.Equipment.ContainsKey(bit);
+        if (held) c.Equipment[bit] = item;
+        try
+        {
+            _world.RunEvent(_world.Module, "Mod_OnPlrUnEqItm",
+                new EventContext().Set("UnequippedItem", item.Id).Set("UnequippedBy", c.Id).Set("UnequippedSlot", slot));
+        }
+        finally
+        {
+            if (held && c.Equipment.TryGetValue(bit, out var still) && still == item) c.Equipment.Remove(bit);
+        }
     }
 
     /// <summary>Tells clients a creature's visible equipment changed (slot -1: removed).</summary>
     public void EquipmentChanged(Creature c, Item item, int slot)
     {
+        OpenWinter.Game.Rules.ForkCcohMisc.WeaponMoved(_world, c, item, slot >= 0);   // 459: the sheath or quiver model
         Changed(c);
         _world.MarkChanged(c);
         if (_world.Output == null || c.Area == null) return;
@@ -822,7 +894,7 @@ public sealed partial class InventorySystem : IWorldSystem
         if (slot >= 0 && !item.HiddenWhenEquipped)
         {
             var v = ItemFactory.Visual(EquipSlot.Bit(slot), item);
-            visual = new { slot = v.Slot, baseItem = v.BaseItem, modelParts = v.ModelParts, colors = v.Colors, armorParts = v.ArmorParts };
+            visual = new { slot = v.Slot, baseItem = v.BaseItem, modelParts = v.ModelParts, colors = v.Colors, armorParts = v.ArmorParts, visualEffects = v.VisualEffects };
         }
         _world.Output.Notify("creature-equipment", c, new { item = item.Id, slot, visual });
     }
@@ -839,9 +911,11 @@ public sealed partial class InventorySystem : IWorldSystem
 
     // ------------------------------------------------------------------ events
 
-    void FireAcquire(Creature by, Item item, GameObject? from, int stack)
+    /// <param name="trace">False when the creature is only made, copied, loaded or logs in with the item: not a hand-over, so no trace (requests 253-255).</param>
+    void FireAcquire(Creature by, Item item, GameObject? from, int stack, bool trace = true)
     {
         _world.System<Skills.SkillSystem>().OnAcquired(by, item); // Lore identifies what players pick up
+        if (trace) OpenWinter.Game.Rules.ForkTraces.Acquired(_world, by, item, from, stack);
         // Queued like the original: the script that created or moved the item finishes first.
         var ctx = new EventContext().Set("AcquiredItem", item.Id).Set("AcquiredBy", by.Id)
             .Set("AcquiredFrom", from?.Id ?? GameObject.InvalidId).Set("AcquiredStack", stack);
@@ -851,6 +925,7 @@ public sealed partial class InventorySystem : IWorldSystem
     void FireUnacquire(Creature lostBy, Item item)
     {
         Requests.QuickbarRequests.LostPairItem(_world, lostBy, item);
+        OpenWinter.Game.Rules.ForkTraces.Lost(_world, lostBy, item);
         var ctx = new EventContext().Set("LostItem", item.Id).Set("LostBy", lostBy.Id);
         _world.After(0, () => _world.RunEvent(_world.Module, "Mod_OnUnAqreItem", ctx));
     }
@@ -884,10 +959,11 @@ public sealed partial class InventorySystem : IWorldSystem
         return new
         {
             creature = target.Id,
+            extraRings = Game.Rules.ForkEberronFeats.CanWearExtraRings(_world, target),   // 474: the client draws the third and fourth ring slots (18, 19)
             gold = target.Gold,
             weight = Rules.CarriedTenths(target),
-            normalLoad = enc.GetInt(str, "Normal", 0),
-            heavyLoad = enc.GetInt(str, "Heavy", 0),
+            normalLoad = enc.GetInt(str, "Normal", 0) + global::OpenWinter.Game.Rules.ForkPartyCarry.Extra(_world, target).Normal,
+            heavyLoad = enc.GetInt(str, "Heavy", 0) + global::OpenWinter.Game.Rules.ForkPartyCarry.Extra(_world, target).Heavy,
             encumbrance = Rules.Encumbrance(target),
             grid = new { width = BackpackGrid.Width, pageHeight = BackpackGrid.PageHeight, pages = BackpackGrid.Pages },
             bagGrid = new { width = BagGrid.Width, pageHeight = BagGrid.PageHeight, pages = BagGrid.Pages },
@@ -955,11 +1031,11 @@ public sealed partial class InventorySystem : IWorldSystem
     public void FireSpawnAcquires(Creature c)
     {
         _world.Register(c);
-        foreach (var kv in c.Equipment.OrderBy(kv => kv.Key).ToList()) FireAcquire(c, kv.Value, null, 0);
+        foreach (var kv in c.Equipment.OrderBy(kv => kv.Key).ToList()) FireAcquire(c, kv.Value, null, 0, trace: false);
         foreach (var item in c.Inventory.ToList())
         {
-            FireAcquire(c, item, null, 0);
-            foreach (var inner in item.Inventory) FireAcquire(c, inner, null, 0);
+            FireAcquire(c, item, null, 0, trace: false);
+            foreach (var inner in item.Inventory) FireAcquire(c, inner, null, 0, trace: false);
         }
     }
 
@@ -974,8 +1050,8 @@ public sealed partial class InventorySystem : IWorldSystem
         ReportAcquired(owner, item);
         if (owner is Creature by)
         {
-            FireAcquire(by, item, null, holder is Item ? 0 : item.StackSize);
-            foreach (var inner in item.Inventory) FireAcquire(by, inner, null, inner.StackSize);
+            FireAcquire(by, item, null, holder is Item ? 0 : item.StackSize, trace: false);
+            foreach (var inner in item.Inventory) FireAcquire(by, inner, null, inner.StackSize, trace: false);
         }
     }
 
@@ -983,7 +1059,7 @@ public sealed partial class InventorySystem : IWorldSystem
     public void FireLoginAcquires(Creature pc)
     {
         KeepPlayerItemFlags(pc);
-        foreach (var item in AllItems(pc).ToList()) FireAcquire(pc, item, null, item.StackSize);
+        foreach (var item in AllItems(pc).ToList()) FireAcquire(pc, item, null, item.StackSize, trace: false);
     }
 
     /// <summary>

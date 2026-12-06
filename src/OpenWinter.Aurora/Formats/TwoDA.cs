@@ -1,12 +1,13 @@
 namespace OpenWinter.Aurora.Formats;
 
-/// <summary>2DA V2.0 text table. Empty cells ("****") read back as "".</summary>
+/// <summary>
+/// 2DA V2.0 text table. Empty cells ("****") read back as "". As in the original, a row's number is its place in the
+/// file: the first column of a line is a label for people and is not read, so tables that repeat or skip labels (CCOH
+/// marks every comment line "0") keep all their rows.
+/// </summary>
 public sealed class TwoDA
 {
     public static readonly TwoDA Empty = new();
-
-    /// <summary>Row labels at or above this are read as the next row rather than padded up to.</summary>
-    const int MaxRowLabel = 1 << 20;
 
     public string[] Columns { get; private set; } = Array.Empty<string>();
     readonly Dictionary<string, int> _colIndex = new(StringComparer.OrdinalIgnoreCase);
@@ -31,16 +32,13 @@ public sealed class TwoDA
                 header = true;
                 continue;
             }
-            if (!int.TryParse(tokens[0], out int index) || index < 0 || index >= MaxRowLabel) index = t._rows.Count;
             var row = new string[t.Columns.Length];
             for (int c = 0; c < row.Length; c++)
             {
                 var v = c + 1 < tokens.Count ? tokens[c + 1] : "";
                 row[c] = v == "****" ? "" : v;
             }
-            while (t._rows.Count < index) t._rows.Add(Array.Empty<string>());
-            if (index == t._rows.Count) t._rows.Add(row);
-            else t._rows[index] = row;
+            t._rows.Add(row);
         }
         return t;
     }
@@ -48,19 +46,63 @@ public sealed class TwoDA
     /// <summary>
     /// <paramref name="ours"/> as text, with rows <paramref name="from"/>–<paramref name="to"/> of
     /// <paramref name="theirs"/> written into the rows that are blank here (matched column by name). A row we use is
-    /// never replaced. The first column is the row's label: blank means unused.
+    /// never replaced. The first column is the row's label: blank means unused. With <paramref name="toRow"/> the rows go
+    /// to the blank rows from that number on instead of the same numbers (request 337); <paramref name="map"/> rewrites
+    /// the values of the named columns on the way (progfx references); <paramref name="taken"/> lists (their row, our row)
+    /// of what was written.
     /// </summary>
-    public static byte[] Graft(TwoDA ours, TwoDA theirs, int from, int to)
+    public static byte[] Graft(TwoDA ours, TwoDA theirs, int from, int to, int toRow = -1, Dictionary<string, Func<string, string>>? map = null, List<(int From, int To)>? taken = null)
+    {
+        int shift = toRow < 0 ? 0 : toRow - from;
+        var put = new Dictionary<int, string[]>();
+        for (int src = from; src <= to && src < theirs.RowCount; src++)
+        {
+            int dst = src + shift;
+            if (dst < 0 || (dst < ours.RowCount && ours.Get(dst, 0).Length > 0) || theirs.Get(src, ours.Columns[0]).Length == 0) continue;
+            var cells = new string[ours.Columns.Length];
+            for (int c = 0; c < cells.Length; c++)
+            {
+                var v = theirs.Get(src, ours.Columns[c]);
+                cells[c] = map != null && map.TryGetValue(ours.Columns[c], out var f) ? f(v) : v;
+            }
+            put[dst] = cells;
+            taken?.Add((src, dst));
+        }
+        return Write(ours, put);
+    }
+
+    /// <summary>
+    /// <paramref name="ours"/> with the blank rows <paramref name="from"/>–<paramref name="to"/> made copies of its own row
+    /// <paramref name="source"/> (request 337: what goes there when the pack is missing).
+    /// </summary>
+    public static byte[] Fill(TwoDA ours, int from, int to, int source)
+    {
+        var put = new Dictionary<int, string[]>();
+        if (source >= 0 && source < ours.RowCount && ours.Get(source, 0).Length > 0)
+            for (int r = from; r <= to; r++)
+                if (r >= ours.RowCount || ours.Get(r, 0).Length == 0)
+                    put[r] = Enumerable.Range(0, ours.Columns.Length).Select(c => ours.Get(source, c)).ToArray();
+        return Write(ours, put);
+    }
+
+    /// <summary>The first row of <paramref name="ours"/> whose label is blank, or the row after the last.</summary>
+    public int FreeRow(ISet<int> except)
+    {
+        for (int r = 0; r < RowCount; r++) if (Get(r, 0).Length == 0 && !except.Contains(r)) return r;
+        int next = RowCount; while (except.Contains(next)) next++;
+        return next;
+    }
+
+    static byte[] Write(TwoDA ours, Dictionary<int, string[]> put)
     {
         var text = new System.Text.StringBuilder("2DA V2.0\n\n").AppendJoin(' ', ours.Columns).Append('\n');
-        int rows = Math.Max(ours.RowCount, Math.Min(to + 1, theirs.RowCount));
+        int rows = Math.Max(ours.RowCount, put.Count == 0 ? 0 : put.Keys.Max() + 1);
         for (int r = 0; r < rows; r++)
         {
-            bool take = r >= from && r <= to && ours.Get(r, 0).Length == 0 && theirs.Get(r, ours.Columns[0]).Length > 0;
             text.Append(r);
             for (int c = 0; c < ours.Columns.Length; c++)
             {
-                var v = take ? theirs.Get(r, ours.Columns[c]) : ours.Get(r, c);
+                var v = put.TryGetValue(r, out var cells) ? cells[c] : ours.Get(r, c);
                 text.Append(' ').Append(v.Length == 0 ? "****" : v.Any(char.IsWhiteSpace) ? "\"" + v + "\"" : v);
             }
             text.Append('\n');

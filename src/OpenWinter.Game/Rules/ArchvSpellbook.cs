@@ -68,6 +68,11 @@ public static class ArchvSpellbook
         // 自发施法职业（术士、天佑者、战法师……）：学法术、换法术、高阶学习都在 OW 的升级界面里做（SpontaneousLearning）。
         // PRC 开窗前把职业写进 NUILevelUpSelectedClass（prc_nui_lv_inc.nss OpenNUILevelUpWindow）。
         if (levelUp && SpontaneousLearning.Handles(w, c.Locals.Ints.GetValueOrDefault(NuiLevelUpClassVar, -1))) return true;
+        // PRC8 原版灵能：异能在 OW 的升级界面和「灵能」界面里学（PrcPsionicLearning）。
+        if (levelUp && PrcPsionics.Active(w, c.Locals.Ints.GetValueOrDefault(NuiLevelUpClassVar, -1))) return true;
+        // PRC8 的祈唤、真名、暗影奥秘：升级时在 OW 的升级界面里学（PrcKnownLearning），没学满的（新角色第 1 级等）在 OW 法术书里补学，
+        // PRC 的窗口一律不弹（使用者 12-04「操作模式要现代化」）。
+        if (levelUp && PrcKnownLearning.Handles(w, c.Locals.Ints.GetValueOrDefault(NuiLevelUpClassVar, -1))) return true;
         if (ClassIndex(c) < 0) return false;
         return levelUp || string.Equals(windowId, PrcPrepWindowId, StringComparison.OrdinalIgnoreCase);
     }
@@ -395,7 +400,7 @@ public static class ArchvSpellbook
     }
 
     /// <summary>TLK 里的提示串（PRC 用的那几个 strref），取不到就用英文兜底。</summary>
-    static string UiString(World w, uint strref, string fallback)
+    internal static string UiString(World w, uint strref, string fallback)
     {
         var text = w.Resources.TlkString(strref);
         return string.IsNullOrWhiteSpace(text) ? fallback : ProgressionRules.StripColors(text);

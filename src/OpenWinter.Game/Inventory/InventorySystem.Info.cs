@@ -35,9 +35,9 @@ public sealed partial class InventorySystem
         if (type.Length == 0 && valid) type = bi.Get(item.BaseItem, "label");
         type = type.TrimEnd('*', ' ');
         string category = Category(item.BaseItem);
-        // 这张卷轴能抄进哪些职业的书（决定轮盘上是直接抄还是弹二级菜单）
+        // 这张卷轴给哪些职业「学习法术」（决定轮盘上是直接抄还是弹二级菜单）；学不学得会点了才判，level −1 = 现在学不了
         List<object> learnClasses = viewer is { } viewerPc
-            ? global::OpenWinter.Game.Rules.ScrollScribing.Candidates(_world, viewerPc, item)
+            ? global::OpenWinter.Game.Rules.ScrollScribing.Offers(_world, viewerPc, item)
                 .Select(c => (object)new { @class = c.Class, name = c.Name, spell = c.Spell, level = c.Level }).ToList()
             : new List<object>();
 
@@ -66,6 +66,17 @@ public sealed partial class InventorySystem
                 {
                     int size = viewer?.WieldSize ?? 3;
                     var stats = rules.Stats(item);
+                    if (stats.KindRow >= 0)
+                    {
+                        // A supplement weapon (request 480): its own critical range, multiplier and damage type for this wielder.
+                        var own = ForkWeaponEnds.Of(_world, stats, size, false);
+                        critical = (own.CritThreat > 1 ? $"{21 - own.CritThreat}–20" : "20") + $" / ×{own.CritMult}";
+                        damageType = own.Type switch
+                        {
+                            1 => "Piercing", 2 => "Bludgeoning", 3 => "Slashing", 4 => "Piercing / Slashing", 5 => "Bludgeoning / Piercing",
+                            ForkWeaponStats.BludgeoningSlashing => "Bludgeoning / Slashing", _ => damageType,
+                        };
+                    }
                     if (ForkWeaponEnds.Both(_world, stats, size) is var (first, other))
                     {
                         damage = $"{first.NumDice}d{first.Die} / {other.NumDice}d{other.Die}" + (enh > 0 ? $" +{enh}" : "");
@@ -83,30 +94,59 @@ public sealed partial class InventorySystem
         object? armor = null;
         if (item.BaseItem == ItemRules.BaseItemArmor)
         {
-            var t = res.TwoDA("armor");
-            int baseAc = Rules.BaseAC(item);
-            int maxDex = t.GetInt(baseAc, "DEXBONUS", 100);
+            // A kind the fork_armor.2da table names answers for itself; whatever it leaves as **** is looked
+            // up in the original table by the torso part's AC, so a module may correct one figure and not the rest.
+            int maxDex = ForkArmor.MaxDex(_world, item);
+            int check = ForkArmor.CheckPenalty(_world, item);
+            int failure = ForkArmor.SpellFailure(_world, item);
+            string kind = ForkArmor.Kind(_world, item);
+            if (maxDex == ForkArmor.Unknown || check == ForkArmor.Unknown || failure == ForkArmor.Unknown || kind.Length == 0)
+            {
+                var t = res.TwoDA("armor");
+                int baseAc = Rules.BaseAC(item);
+                if (maxDex == ForkArmor.Unknown) maxDex = t.GetInt(baseAc, "DEXBONUS", 100);
+                if (check == ForkArmor.Unknown) check = t.GetInt(baseAc, "ACCHECK", 0);
+                if (failure == ForkArmor.Unknown) failure = t.GetInt(baseAc, "ARCANEFAILURE%", 0);
+                if (kind.Length == 0) kind = baseAc == 0 ? "Clothing" : baseAc <= 3 ? "Light" : baseAc <= 5 ? "Medium" : "Heavy";
+            }
+            // Mithral (request 419) is applied once, on top of whatever the table or armor.2da said.
+            maxDex = global::OpenWinter.Game.Rules.ForkMithral.MaxDex(_world, item, maxDex);
+            check = -global::OpenWinter.Game.Rules.ForkMithral.Check(_world, item, Math.Abs(check));
+            failure = global::OpenWinter.Game.Rules.ForkMithral.Failure(_world, item, failure);
             armor = new
             {
-                weight = baseAc == 0 ? "Clothing" : baseAc <= 3 ? "Light" : baseAc <= 5 ? "Medium" : "Heavy",
+                name = ForkArmor.Name(_world, item),
+                weight = kind,
                 maxDex = maxDex >= 100 ? -1 : maxDex,
-                checkPenalty = t.GetInt(baseAc, "ACCHECK", 0),
-                spellFailure = t.GetInt(baseAc, "ARCANEFAILURE%", 0),
+                checkPenalty = check,
+                spellFailure = failure,
+                exotic = ForkArmor.Exotic(_world, item),
+                druid = ForkArmor.Druid(_world, item),
             };
         }
         else if (category == ItemCategory.Shield && valid)
+        {
+            // The rulebook tells wooden from steel by weight and price; the original baseitems row cannot, so a
+            // kind in fork_shield.2da answers first and the baseitems figures stand in for whatever it leaves out.
             armor = new
             {
+                name = ForkShield.Name(_world, item),
                 weight = "Shield",
-                maxDex = -1,
-                checkPenalty = -Math.Abs(bi.GetInt(item.BaseItem, "ArmorCheckPen", 0)),
-                spellFailure = bi.GetInt(item.BaseItem, "ArcaneSpellFailure", 0),
+                maxDex = ForkShield.MaxDex(_world, item) is var shieldDex and >= 0 and < 100
+                    ? global::OpenWinter.Game.Rules.ForkMithral.MaxDex(_world, item, shieldDex) : -1,
+                checkPenalty = -CreatureRules.ShieldCheck(_world, item),
+                spellFailure = CreatureRules.ShieldFailure(_world, item),
+                exotic = false,
+                druid = ForkShield.Druid(_world, item),
             };
+        }
 
         // Properties (identified only), with use limitations listed as requirements instead.
         var properties = new List<object>();
         var requirements = new List<object>();
         bool usable = false;
+        // Use Magic Device (or the creature's spell list) may get past a limitation it doesn't meet: then nothing shows red.
+        bool passes = viewer != null && _world.System<Skills.SkillSystem>().CanUseItem(viewer, item, out _);
         foreach (var p in item.Properties)
         {
             if (p.DurationType is not (1 or 2)) continue;
@@ -116,7 +156,7 @@ public sealed partial class InventorySystem
             if (text.Length == 0) continue;
             if (p.Type is >= PropUseLimitAlignmentGroup and <= PropUseLimitTerrain)
             {
-                requirements.Add(new { text, met = viewer == null || MeetsLimitation(viewer, item, p.Type) });
+                requirements.Add(new { text, met = viewer == null || passes || MeetsLimitation(viewer, item, p.Type) });
                 continue;
             }
             int uses = MaxUsesPerDay(p);
@@ -171,14 +211,16 @@ public sealed partial class InventorySystem
             weight = Rules.WeightTenths(item),
             value = item.Identified ? value : -1,
             plot = item.Plot,
+            // a furniture item: the home's ring offers "Furnish" for these only (ForkHomes.FurniturePlace)
+            furniture = item.Locals.Strings.ContainsKey(ForkHomes.FurniturePlace),
             stolen = item.Stolen,
             cursed = item.Cursed,
             usable,
             maxStack = Rules.MaxStack(item.BaseItem),
             width = valid ? Math.Max(1, bi.GetInt(item.BaseItem, "InvSlotWidth", 1)) : 1,
             height = valid ? Math.Max(1, bi.GetInt(item.BaseItem, "InvSlotHeight", 1)) : 1,
-            slots = Rules.EquipableSlots(item.BaseItem),
-            // 卷宗学者（Archivist）能从这张卷轴上抄录法术时，物品轮盘里多一个「学习法术」。
+            slots = SlotMask(viewer, item),   // 474: a ring also fits the extra ring slots for one with the Extra Rings feat
+            // 会抄卷轴的职业（法师等 LearnScroll 职业、卷宗学者）拿着有施法属性的卷轴时，物品轮盘里多一个「学习法术」。
             // 能抄的职业 ≥2 时客户端会展开二级菜单让玩家选；只有 1 个就直接抄。
             learn = viewer != null && learnClasses.Count > 0,
             learnClasses,

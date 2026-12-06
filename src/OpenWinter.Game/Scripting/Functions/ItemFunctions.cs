@@ -47,7 +47,7 @@ static class ItemFunctions
     static object? InSlot(Call c)
     {
         int slot = c.I(0);
-        if (c.Obj(1) is not Creature cr || slot is < 0 or > 17) return GameObject.InvalidId;
+        if (c.Obj(1) is not Creature cr || slot is < 0 or > 19) return GameObject.InvalidId;
         Inv(c).Load(cr);
         return cr.Equipment.TryGetValue(EquipSlot.Bit(slot), out var item) && !item.IsDestroyed ? item.Id : GameObject.InvalidId;
     }
@@ -205,6 +205,8 @@ static class ItemFunctions
     {
         if (c.Obj(0) is not { } versus) return 1;
         var rules = Inv(c).Rules;
+        if (c.Self is Creature self && Combat.ForkClassRules.Pnp(c.World))
+            return Rules.ForkReduction.WeaponEffective(c.World, self, self.Equipment.GetValueOrDefault(c.I(1) != 0 ? EquipSlot.LeftHand : EquipSlot.RightHand), versus, c.I(1) != 0) ? 1 : 0;
         int enhancement = 0;
         if (c.Self is Creature cr && cr.Equipment.TryGetValue(c.I(1) != 0 ? EquipSlot.LeftHand : EquipSlot.RightHand, out var weapon))
             enhancement = rules.Enhancement(weapon);

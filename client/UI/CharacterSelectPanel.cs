@@ -25,14 +25,24 @@ public partial class CharacterSelectPanel : Control
     RulesNotice? _notice;
     public RulesChooser? Rules;
     OptionButton _rules = null!;
+    /// <summary>Opens the PnP sub-rules; the button beside the rules choice is offered with it, under the PnP rules.</summary>
+    public Action? OpenPnpRules;
+    Button _pnpRules = null!;
     Label _rulesLabel = null!;
     /// <summary>The turn-based combat switch (unfinished), offered beside the rules choice when this player hosts the game (else null).</summary>
     public sealed record TurnBasedChooser(Func<bool> On, Func<bool> FixedByModule, Action<bool> Choose);
     public TurnBasedChooser? TurnBased;
     CheckBox _turnBased = null!;
-    /// <summary>The engine's incarnum instead of PRC8's (unfinished), offered the same way.</summary>
-    public TurnBasedChooser? Incarnum;
-    CheckBox _incarnum = null!;
+    /// <summary>The party control switch (unfinished), the same arrangement as <see cref="TurnBased"/>; it works under both rule sets.</summary>
+    public TurnBasedChooser? PartyControl;
+    CheckBox _partyControl = null!;
+    /// <summary>One replaced system as the list shows it.</summary>
+    public sealed record SystemEntry(string Code, string Name, string Description, bool New, bool Fixed);
+    /// <summary>PRC8's or the new version of each replaced system, offered beside the rules choice when this player hosts the game (else null).</summary>
+    public sealed record SystemsChooser(Func<IReadOnlyList<SystemEntry>> List, Func<bool> Locked, Action<string, bool> Choose);
+    public SystemsChooser? Systems;
+    Button _systems = null!;
+    PopupMenu _systemList = null!;
     /// <summary>"New character" was pressed (the server allows creation).</summary>
     public Action? NewCharacterRequested;
     /// <summary>Back to the main menu / the options window.</summary>
@@ -77,7 +87,7 @@ public partial class CharacterSelectPanel : Control
         AddChild(new Atmosphere { Smoke = 1, LeftShade = 0.5f, Vignette = 0.8f, Embers = 0.8f });
 
         // Left: header and the list.
-        var left = new VBoxContainer { AnchorBottom = 1, OffsetLeft = 88, OffsetRight = 88 + 470, OffsetTop = 64, OffsetBottom = -104 };
+        var left = new VBoxContainer { AnchorBottom = 1, OffsetLeft = 88, OffsetRight = 88 + 470, OffsetTop = 64, OffsetBottom = -160 };
         left.AddThemeConstantOverride("separation", Palette.Space2);
         AddChild(left);
         _kicker = Ui.Text("", Ui.TextStyle.Caption, Palette.Accent, 13);
@@ -85,7 +95,7 @@ public partial class CharacterSelectPanel : Control
         _kicker.ClipText = true;
         left.AddChild(_kicker);
         left.AddChild(Ui.Text("Choose your hero", Ui.TextStyle.Display, new Color("f4dca6"), 44));
-        _count = Ui.Text("", Ui.TextStyle.Secondary, Palette.TextSecondary, Palette.FontSmall + 1);
+        _count = Ui.Text("", Ui.TextStyle.Secondary, Palette.TextSecondary, 14);
         left.AddChild(_count);
         left.AddChild(new Control { CustomMinimumSize = new Vector2(0, 8) });
         left.AddChild(new Divider { Color = Palette.Accent with { A = 0.6f }, Fade = Divider.FadeMode.End, CustomMinimumSize = new Vector2(0, 1) });
@@ -102,7 +112,7 @@ public partial class CharacterSelectPanel : Control
         left.AddChild(_empty);
 
         // Right: the selected hero.
-        _detail = new HBoxContainer { AnchorLeft = 0.40f, AnchorRight = 1, AnchorBottom = 1, OffsetRight = -88, OffsetTop = 96, OffsetBottom = -120 };
+        _detail = new HBoxContainer { AnchorLeft = 0.40f, AnchorRight = 1, AnchorBottom = 1, OffsetRight = -88, OffsetTop = 96, OffsetBottom = -160 };
         _detail.AddThemeConstantOverride("separation", Palette.Space6);
         AddChild(_detail);
         var frame = new PanelContainer { CustomMinimumSize = new Vector2(300, 470), SizeFlagsVertical = SizeFlags.ShrinkBegin, ClipContents = true };
@@ -135,10 +145,44 @@ public partial class CharacterSelectPanel : Control
         info.AddChild(new Control { CustomMinimumSize = new Vector2(0, 10) });
         _description = new RichTextLabel { SizeFlagsVertical = SizeFlags.ExpandFill, SizeFlagsHorizontal = SizeFlags.ExpandFill, ScrollActive = true, BbcodeEnabled = false, FocusMode = FocusModeEnum.None };
         _description.AddThemeFontOverride("normal_font", Fonts.Reading);
-        _description.AddThemeFontSizeOverride("normal_font_size", 18);
+        _description.AddThemeFontSizeOverride("normal_font_size", Palette.Scaled(18));
         _description.AddThemeColorOverride("default_color", Palette.TextSecondary);
         _description.AddThemeConstantOverride("line_separation", 4);
         info.AddChild(_description);
+
+        // 规则那一组单独一排，放在底栏上面：和按钮挤在一排，1600 宽装不下，「开始游戏」会被挤出画面。
+        var rulesRow = Ui.HBox(Palette.Space3);
+        rulesRow.AnchorTop = rulesRow.AnchorBottom = 1;
+        rulesRow.AnchorRight = 1;
+        rulesRow.OffsetLeft = 88; rulesRow.OffsetRight = -88; rulesRow.OffsetTop = -150; rulesRow.OffsetBottom = -112;
+        AddChild(rulesRow);
+        void Switch(Control c) { c.SizeFlagsVertical = SizeFlags.ShrinkCenter; rulesRow.AddChild(c); }
+        // 规则选择（上游 zh.6）：桌面（PnP）/ 经典
+        _rulesLabel = Ui.Text(UiLanguage.T("Rules"), Ui.TextStyle.Secondary);
+        _rulesLabel.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        Switch(_rulesLabel);
+        _rules = new OptionButton { FocusMode = FocusModeEnum.None, SizeFlagsVertical = SizeFlags.ShrinkCenter };
+        _rules.AddItem(UiLanguage.T("PnP (by the books)"), 0);
+        _rules.AddItem(UiLanguage.T("Classic (as the game plays)"), 1);
+        _rules.ItemSelected += index => { Rules?.Choose(index == 1); RefreshTurnBased(); };
+        Switch(_rules);
+        _pnpRules = Ui.Button(UiLanguage.T("Sub-rules"), () => OpenPnpRules?.Invoke());
+        _pnpRules.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        _pnpRules.TooltipText = UiLanguage.T("Each part of the tabletop (PnP) rules can be left out by itself; that part is then played as in the classic game.");
+        Switch(_pnpRules);
+        _turnBased = new CheckBox { Text = UiLanguage.T("Turn-based combat (not finished yet)"), FocusMode = FocusModeEnum.None, SizeFlagsVertical = SizeFlags.ShrinkCenter };
+        _turnBased.Toggled += on => { if (TurnBased != null && on != TurnBased.On()) TurnBased.Choose(on); };
+        Switch(_turnBased);
+        _partyControl = new CheckBox { Text = UiLanguage.T("Party control (test version)"), FocusMode = FocusModeEnum.None, SizeFlagsVertical = SizeFlags.ShrinkCenter };
+        _partyControl.Toggled += on => { if (PartyControl != null && on != PartyControl.On()) PartyControl.Choose(on); };
+        Switch(_partyControl);
+        _systems = Ui.Button(UiLanguage.T("Replaced systems"), OpenSystems);
+        _systems.FocusMode = FocusModeEnum.None;
+        _systems.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        Switch(_systems);
+        _systemList = new PopupMenu { HideOnCheckableItemSelection = false };
+        _systemList.IndexPressed += index => ToggleSystem((int)index);
+        AddChild(_systemList);
 
         // Bottom bar. 74 高：上面 16 给删除按钮那行提示，下面 48 是按钮本身；
         // 所有子项都靠底对齐（ShrinkEnd），否则 HBox 会把按钮拉成 74 高。
@@ -155,21 +199,6 @@ public partial class CharacterSelectPanel : Control
         options.Icon = Icons.Get("options", 32);
         Bottom(options);
         Bottom(new Control { CustomMinimumSize = new Vector2(16, 0) });
-        // 规则选择（上游 zh.6）：桌面（PnP）/ 经典
-        _rulesLabel = Ui.Text(UiLanguage.T("Rules"), Ui.TextStyle.Secondary);
-        _rulesLabel.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-        Bottom(_rulesLabel);
-        _rules = new OptionButton { FocusMode = FocusModeEnum.None, SizeFlagsVertical = SizeFlags.ShrinkCenter };
-        _rules.AddItem(UiLanguage.T("PnP (by the books)"), 0);
-        _rules.AddItem(UiLanguage.T("Classic (as the game plays)"), 1);
-        _rules.ItemSelected += index => { Rules?.Choose(index == 1); RefreshTurnBased(); };
-        Bottom(_rules);
-        _turnBased = new CheckBox { Text = UiLanguage.T("Turn-based combat (not finished yet)"), FocusMode = FocusModeEnum.None, SizeFlagsVertical = SizeFlags.ShrinkCenter };
-        _turnBased.Toggled += on => { if (TurnBased != null && on != TurnBased.On()) TurnBased.Choose(on); };
-        Bottom(_turnBased);
-        _incarnum = new CheckBox { Text = UiLanguage.T("New incarnum (not finished yet)"), FocusMode = FocusModeEnum.None, SizeFlagsVertical = SizeFlags.ShrinkCenter };
-        _incarnum.Toggled += on => { if (Incarnum != null && on != Incarnum.On()) Incarnum.Choose(on); };
-        Bottom(_incarnum);
         Bottom(Ui.Spacer());
         Bottom(FrontEndUi.KeyHints(("↑ ↓", "Choose"), ("Enter", "Play")));
         Bottom(new Control { CustomMinimumSize = new Vector2(16, 0) });
@@ -177,7 +206,7 @@ public partial class CharacterSelectPanel : Control
         // 按钮**上面**留一行说明：删不了的时候就在这里写原因，按钮同时变灰。
         var deleteBox = Ui.VBox(2);
         deleteBox.SizeFlagsVertical = SizeFlags.ShrinkEnd;
-        _deleteHint = Ui.Text("", Ui.TextStyle.Caption, Palette.Danger, Palette.FontSmall);
+        _deleteHint = Ui.Text("", Ui.TextStyle.Caption, Palette.Danger, 13);
         _deleteHint.HorizontalAlignment = HorizontalAlignment.Center;
         _deleteHint.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _deleteHint.CustomMinimumSize = new Vector2(180, 18);
@@ -207,7 +236,8 @@ public partial class CharacterSelectPanel : Control
     /// <summary>The turn-based switch follows the game; greyed when the module sets it or the classic rules are chosen (it does nothing there).</summary>
     void RefreshTurnBased()
     {
-        RefreshIncarnum();
+        RefreshPnpRules();
+        RefreshSystems();
         _turnBased.Visible = TurnBased != null;
         if (TurnBased == null) return;
         bool fixedByModule = TurnBased.FixedByModule(), classic = Rules?.Classic() ?? false;
@@ -216,18 +246,67 @@ public partial class CharacterSelectPanel : Control
         _turnBased.TooltipText = UiLanguage.T(fixedByModule ? "This module sets turn-based combat itself."
             : classic ? "Turn-based combat has no effect under the classic rules."
             : "Not finished: turning it on changes nothing for now, combat is not connected to it yet. Off by default. A module that sets it itself decides; it has no effect under the classic rules.");
+        RefreshPartyControl();
     }
 
-    void RefreshIncarnum()
+    /// <summary>The party control switch follows the game; greyed when the module sets it.</summary>
+    void RefreshPartyControl()
     {
-        _incarnum.Visible = Incarnum != null;
-        if (Incarnum == null) return;
-        bool fixedByModule = Incarnum.FixedByModule(), classic = Rules?.Classic() ?? false;
-        _incarnum.SetPressedNoSignal(Incarnum.On());
-        _incarnum.Disabled = fixedByModule || classic;
-        _incarnum.TooltipText = UiLanguage.T(fixedByModule ? "This module sets the incarnum system itself."
-            : classic ? "The new incarnum has no effect under the classic rules."
-            : "Not finished: turning it on changes nothing for now, PRC8's incarnum runs either way. Off by default. A saved game keeps its own. A module that sets it itself decides; it has no effect under the classic rules.");
+        _partyControl.Visible = PartyControl != null;
+        if (PartyControl == null) return;
+        bool fixedByModule = PartyControl.FixedByModule();
+        _partyControl.SetPressedNoSignal(PartyControl.On());
+        _partyControl.Disabled = fixedByModule;
+        _partyControl.TooltipText = UiLanguage.T(fixedByModule ? "This module sets party control itself."
+            : "Not finished: take direct control of your own henchman, animal companion, familiar or summoned creature from its radial menu, and go back from your own. Off by default; saved games keep the choice. A module that sets it itself decides.");
+    }
+
+    /// <summary>The sub-rules mean nothing under the classic rules, so the button is hidden then.</summary>
+    void RefreshPnpRules() => _pnpRules.Visible = Rules != null && OpenPnpRules != null && !Rules.Classic();
+
+    /// <summary>The list of replaced systems follows the game: greyed under the classic rules (which play PRC8's), once a
+    /// character has entered, and system by system where the module sets it.</summary>
+    void RefreshSystems()
+    {
+        _systems.Visible = Systems != null;
+        if (Systems == null) return;
+        _systems.TooltipText = UiLanguage.T((Rules?.Classic() ?? false) ? "The classic rules always play PRC8's systems."
+            : Systems.Locked() ? "A character has entered this game: the versions stay as they are."
+            : "PRC8's version or the new one, system by system. Choose before you enter; saved games and the campaign's later chapters keep the choice.");
+    }
+
+    void OpenSystems()
+    {
+        if (Systems == null) return;
+        FillSystems();
+        var at = _systems.GetScreenPosition();
+        _systemList.ResetSize();
+        _systemList.Position = new Vector2I((int)at.X, (int)at.Y - _systemList.Size.Y - 4);
+        _systemList.Popup();
+    }
+
+    void FillSystems()
+    {
+        if (Systems == null) return;
+        bool classic = Rules?.Classic() ?? false, locked = Systems.Locked();
+        _systemList.Clear();
+        foreach (var s in Systems.List())
+        {
+            _systemList.AddCheckItem(UiLanguage.T(s.Name));
+            int i = _systemList.ItemCount - 1;
+            _systemList.SetItemChecked(i, !classic && s.New);
+            _systemList.SetItemDisabled(i, classic || locked || s.Fixed);
+            _systemList.SetItemTooltip(i, s.Fixed ? UiLanguage.T("This module sets this system itself.") : UiLanguage.T(s.Description));
+        }
+    }
+
+    void ToggleSystem(int index)
+    {
+        if (Systems == null) return;
+        var list = Systems.List();
+        if (index < 0 || index >= list.Count || _systemList.IsItemDisabled(index)) return;
+        Systems.Choose(list[index].Code, !list[index].New);
+        FillSystems();
     }
 
     /// <summary>Shows the list again (back from character creation).</summary>
@@ -248,7 +327,7 @@ public partial class CharacterSelectPanel : Control
             _rules.Disabled = Rules.FixedByModule();
             _rules.TooltipText = UiLanguage.T(Rules.FixedByModule()
                 ? "This module sets the rules itself."
-                : "Choose before you enter; saved games and the campaign's later chapters keep the choice.\nPnP: new abilities and systems work as in the tabletop books.\nClassic: closer to how the game plays; many of the tabletop-only parts are off.\nA few things are the same in both. Don't switch for a character already in play.");
+                : "Choose before you enter; saved games and the campaign's later chapters keep the choice.\nPnP: new abilities and systems work as in the tabletop books.\nClassic: closer to how the game plays; many of the tabletop-only parts are off, and the new systems (psionics, incarnum and the like) are off by default: PRC8's own are used.\nA few things are the same in both. Don't switch for a character already in play.");
         }
         RefreshTurnBased();
         _heroes.Clear();
@@ -310,7 +389,7 @@ public partial class CharacterSelectPanel : Control
             text.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             text.Alignment = BoxContainer.AlignmentMode.Center;
             text.MouseFilter = MouseFilterEnum.Ignore;
-            var name = Ui.Text(h.Entry.Name.Length > 0 ? h.Entry.Name : "Unnamed", Ui.TextStyle.Strong, Palette.Text, Palette.FontLarge);
+            var name = Ui.Text(h.Entry.Name.Length > 0 ? h.Entry.Name : "Unnamed", Ui.TextStyle.Strong, Palette.Text, 17);
             name.ClipText = true;
             text.AddChild(name);
             var sub = Ui.Text(string.Join("  ·  ", new[] { h.Race, h.Entry.Classes }.Where(x => x.Length > 0)), Ui.TextStyle.Small);

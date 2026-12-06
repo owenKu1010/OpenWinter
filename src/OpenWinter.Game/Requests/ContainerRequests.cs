@@ -36,6 +36,8 @@ public sealed class ContainerService : IWorldSystem
     void Open(Creature pc, GameObject holder)
     {
         if (!pc.HasPlayer) return;
+        // In somebody else's home the boxes are the owner's unless the owner left them open.
+        if (holder is Placeable && !Rules.ForkHomes.MayOpen(_world, pc, holder)) return;
         if (OpenFor(pc) is { } previous && previous != holder) Close(pc);
         _open[pc.Id] = holder.Id;
         _openedAt[pc.Id] = pc.Position;
@@ -195,7 +197,7 @@ public sealed class ContainerService : IWorldSystem
         if (self.OpenFor(r.Player) is not Creature wearer || r.Obj<Item>("item") is not { } item) return;
         if (r.World.Inventory.Holder(item) != wearer || !IsMyAssociate(r.World, r.Player, wearer)) return;
         int slot = r.Int("slot", -1);
-        if (slot < 0 || slot > 17) return;
+        if (slot < 0 || slot > 19) return;
         r.World.Inventory.Equip(wearer, item, slot);
         self.Refresh(r.Player);
     }

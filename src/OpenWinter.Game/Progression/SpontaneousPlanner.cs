@@ -19,7 +19,11 @@ static class SpontaneousPlanner
     {
         int cls = ch.Class;
         int target;
-        if (SpontaneousLearning.Handles(w, cls)) target = cls;
+        // A dragon's Hit Dice raise its innate casting (ForkExtraCasterLevels): once it has levels in its sorcerer
+        // class, that class learns the new spells known as the age comes, not the racial row.
+        if (cls == ForkExtraCasterLevels.DragonRow && ForkExtraCasterLevels.DragonClass(w, s) is var innate && innate != cls
+            && CreatureRules.ClassLevel(s, innate) > 0 && SpontaneousLearning.Handles(w, innate)) target = innate;
+        else if (SpontaneousLearning.Handles(w, cls)) target = cls;
         else if (w.ClassicRules) return false; // 经典（同原版 NWN）：进阶职业只加法术位，不加已知法术
         else
         {
@@ -33,13 +37,15 @@ static class SpontaneousPlanner
         // PnP（3.5 / PRC 新法术书）：已知法术按施法者等级（进阶职业推高的也算）；
         // 经典（原版 NWN，parity prestige_casting）：按本职的职业等级。
         int casterBefore = w.ClassicRules ? into.Level - 1 : CreatureRules.CasterLevel(w, before, target);
-        int casterAfter = w.ClassicRules ? into.Level : Math.Max(into.Level, CreatureRules.CasterLevel(w, s, target));
+        // A pure dragon's racial row counts Hit Dice, not sorcerer levels: what it knows follows its age (CasterLevel), never its Hit Dice (OwnLevels is 0 for it).
+        int casterAfter = w.ClassicRules ? into.Level : Math.Max(ForkExtraCasterLevels.OwnLevels(s, target), CreatureRules.CasterLevel(w, s, target));
 
         var pick = new SpellPick { Class = cls, LearnInto = target == cls ? -1 : target };
         bool knowsAll = SpontaneousLearning.KnowsAll(w, target);
+        bool listLost = target == cls && !w.ClassicRules && into.KnownSpells.All(k => k.Count == 0);
         for (int lvl = 0; lvl < 10; lvl++)
         {
-            int now = ProgressionRules.KnownCount(w, target, casterAfter, lvl);
+            int now = ProgressionRules.KnownCount(w, target, casterAfter, lvl, s);
             if (knowsAll)
             {
                 if (now <= 0) continue;
@@ -47,7 +53,9 @@ static class SpontaneousPlanner
                 if (all.Count > 0) pick.Granted[lvl] = all;
                 continue;
             }
-            int need = now - ProgressionRules.KnownCount(w, target, casterBefore, lvl);
+            // One whose whole list was lost (an earlier version emptied it when the spellbook opened, and the save kept it empty) learns what the table gave up to the level before as well.
+            int given = ProgressionRules.KnownCount(w, target, casterBefore, lvl, s);
+            int need = now - (listLost ? Math.Min(given, into.KnownSpells[lvl].Count) : given);
             if (need <= 0) continue;
             var options = CreatureRules.ClassSpellsFor(w, s, target, lvl)
                 .Where(sp => !into.KnownSpells[lvl].Contains(sp) && ForkSchools.MayLearn(w, s, target, sp)).Distinct().ToList();

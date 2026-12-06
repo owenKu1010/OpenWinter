@@ -13,6 +13,8 @@ namespace OpenWinter.Game.Rules;
 /// may take off, how high and fast it goes, and when it comes down. A script says what the creature can do and what it wants:
 /// <list type="bullet">
 /// <item>OW_FLY_SPEED fly speed in feet; OW_FLY_MAN maneuverability, 1 clumsy to 5 perfect (3, average, without one);</item>
+/// <item>OW_FLY_LOAD the heaviest load it still flies under, 0 light (without one), 1 medium, 2 heavy; OW_FLY_SPEED_MEDIUM its fly
+/// speed under a medium or heavier load (without one, OW_FLY_SPEED) (接口 209);</item>
 /// <item>OW_FLY_HD hit dice needed to fly; OW_FLY_FREE_HD hit dice from which flying doesn't tire (without it, never tires);</item>
 /// <item>OW_GLIDE glide speed in feet (wings that hold when their owner can't beat them);</item>
 /// <item>OW_FLY_HEIGHT cruising height in decimetres (45 without one);</item>
@@ -20,7 +22,10 @@ namespace OpenWinter.Game.Rules;
 /// </list>
 /// OW_FLY_HOVER 1 hovers whatever the maneuverability (the Hover feat). A monster's numbers (MM "fly 150 ft. (poor)") are
 /// written into these locals by fork_monster.2da when it enters the world (J's line, request 200) or by its script. When it
-/// takes off is still the script's or the AI's (OW_FLY_WANT).
+/// takes off is the script's or the AI's (OW_FLY_WANT), or its player's: a creature with a fly speed gets the action mode
+/// <see cref="Mode"/> ("Fly", request 204) to take off and land when it likes (d20 SRD: a flier takes off and lands freely),
+/// unless a script of its own manages it (OW_FLY_OWNED). Aloft, the player's ordinary moves fly, and an attack on a
+/// creature far enough below is a dive.
 /// The rules are the d20 SRD's (Movement, Special Abilities: Fly; Environment: Falling), and for tiring wings and gliding the
 /// raptoran's and dragonborn's. A creature that doesn't have perfect maneuverability can't turn as it pleases but along the SRD's turning
 /// rates and climb and dive angles (ForkFlight.Air.cs); the roof of an interior or underground area (the ceiling table, request 58) keeps it low; wind blows it off
@@ -30,7 +35,9 @@ public sealed partial class ForkFlight : IWorldSystem
 {
     public const string SpeedLocal = "OW_FLY_SPEED", ManeuverLocal = "OW_FLY_MAN", HitDiceLocal = "OW_FLY_HD", TirelessLocal = "OW_FLY_FREE_HD",
         GlideLocal = "OW_GLIDE", HeightLocal = "OW_FLY_HEIGHT", WantLocal = "OW_FLY_WANT", ExertLocal = "OW_FLY_EXERT",
-        DiveLocal = "OW_DIVE", DiveAnyWeaponLocal = "OW_DIVE_ANY", HoverLocal = "OW_FLY_HOVER";
+        DiveLocal = "OW_DIVE", DiveAnyWeaponLocal = "OW_DIVE_ANY", HoverLocal = "OW_FLY_HOVER", LoadLocal = "OW_FLY_LOAD", LoadedSpeedLocal = "OW_FLY_SPEED_MEDIUM", OwnedLocal = "OW_FLY_OWNED";
+    /// <summary>ACTION_MODE_FLY, a fork number past the original's modes (100 is running): take off while on, land when off.</summary>
+    public const int Mode = 101;
     /// <summary>Kept by this system: 1 flying, 2 gliding, 3 coming down; and what the creature has flown today.</summary>
     public const string StateLocal = "OW_FLY_STATE", DayLocal = "OW_FLY_DAY", SecondsLocal = "OW_FLY_SECS";
     const string DiveTag = "OW_DIVE_AC";
@@ -84,16 +91,19 @@ public sealed partial class ForkFlight : IWorldSystem
     public static int Stat(World? w, Creature c, string local, string column, int fallback = 0) => Int(c, local, fallback);
 
     public static bool HasWings(World w, Creature c) => Stat(w, c, SpeedLocal, "Speed") > 0;
+    /// <summary>接口 503: the creature is diving at something now.</summary>
+    public bool IsDiving(uint id) => _dives.ContainsKey(id);
     /// <summary>In the air by these rules (not by a spell or a class ability that only sets OW_FLY).</summary>
     public static bool IsAloft(Creature c) => Int(c, StateLocal) != 0;
+    static bool TooYoung(Creature c) => c.TotalLevel < Int(c, HitDiceLocal) && !SavantForm.Flies(c);
     public static int Maneuver(World? w, Creature c) => Math.Clamp(Stat(w, c, ManeuverLocal, "Maneuver", Average), Clumsy, Perfect);
     /// <summary>Good maneuverability or better, or the Hover feat (OW_FLY_HOVER, the table's Hover).</summary>
     public static bool CanHover(World? w, Creature c) => Maneuver(w, c) >= Good || Stat(w, c, HoverLocal, "Hover") > 0;
-    public static bool Tires(Creature c) => Int(c, TirelessLocal) is > 0 and var free && c.TotalLevel < free && !ForkFatigue.Immune(c);
+    public static bool Tires(Creature c) => Int(c, TirelessLocal) is > 0 and var free && c.TotalLevel < free && !ForkFatigue.Immune(c) && !SavantForm.Flies(c);
     /// <summary>Rounds in a row the creature flies without tiring itself.</summary>
     public static int SafeRounds(Creature c) => Math.Max(1, CreatureRules.Modifier(c.Abilities[NwRules.AbilityCon]));
     /// <summary>Fatigued or exhausted, from flying or anything else.</summary>
-    public static bool IsFatigued(World w, Creature c) => ForkFatigue.Level(w, c) > 0;
+    public static bool IsFatigued(World w, Creature c) => ForkFatigue.Felt(w, c) > 0;
 
     /// <summary>A speed in medium or heavy armour: two thirds, to the next 5 feet (30 becomes 20, 20 becomes 15, 70 becomes 50).</summary>
     public static int ArmouredSpeed(int feet) => (feet * 2 + 14) / 15 * 5;
@@ -104,9 +114,15 @@ public sealed partial class ForkFlight : IWorldSystem
     public static int SpeedFeet(World w, Creature c)
     {
         int feet = Int(c, StateLocal) == Gliding && Stat(w, c, GlideLocal, "Glide") is > 0 and var glide ? glide
-            : Stat(w, c, SpeedLocal, "Speed") is > 0 and var fly ? fly + ForkFeatGifts.Fly(w, c) : Stat(w, c, SpeedLocal, "Speed");
+            : WingSpeed(w, c) is > 0 and var fly ? fly + ForkFeatGifts.Fly(w, c) : WingSpeed(w, c);
         return SlowedByArmour(w, c) ? ArmouredSpeed(feet) : feet;
     }
+
+    /// <summary>Whether its load is light enough to fly (OW_FLY_LOAD: medium or heavy too; 3.5 loads are the load stages here).</summary>
+    public static bool CanCarry(Creature c) => c.LoadStage <= Math.Clamp(Int(c, LoadLocal), 0, 2);
+
+    /// <summary>Its fly speed in feet with its load: OW_FLY_SPEED_MEDIUM under a medium or heavier load, when it has one.</summary>
+    public static int WingSpeed(World? w, Creature c) => c.LoadStage > 0 && Int(c, LoadedSpeedLocal) is > 0 and var loaded ? loaded : Stat(w, c, SpeedLocal, "Speed");
 
     /// <summary>Grappled or entangled: wings can't beat.</summary>
     public static bool IsBound(Creature c) => Int(c, GrappleSystem.PrcLocal) != 0
@@ -118,11 +134,52 @@ public sealed partial class ForkFlight : IWorldSystem
     public static string? Hindrance(World w, Creature c)
     {
         if (!w.Pnp(PnpRule.Flight) || !HasWings(w, c) || c.Area == null || IsOut(c)) return "You can't fly.";
-        if (c.TotalLevel < Int(c, HitDiceLocal)) return "You aren't strong enough to fly yet.";
-        if (c.LoadStage > 0) return "You carry too much to fly.";
+        if (TooYoung(c)) return "You aren't strong enough to fly yet.";
+        if (!CanCarry(c)) return "You carry too much to fly.";
         if (IsFatigued(w, c)) return "You are too tired to fly.";
         if (IsBound(c) || CreatureRules.IsBurrowing(c)) return "You can't spread your wings.";
         return null;
+    }
+
+    // ------------------------------------------------------------------ the player's own take-off and landing
+    /// <summary>
+    /// Whether the creature has the Fly mode: tabletop rules, a fly speed, and no script managing its take-off and landing
+    /// (OW_FLY_OWNED 1: a feat that toggles a form, say). Classic rules have no flight by these rules, so no mode.
+    /// </summary>
+    public static bool HasMode(World w, Creature c) => ForkRaceGaps.Tabletop(w) && HasWings(w, c) && Int(c, OwnedLocal) == 0;
+
+    /// <summary>The Fly mode reads on while the creature wants to fly or is in the air by these rules (not coming down).</summary>
+    public static bool ModeOn(Creature c) => Int(c, WantLocal) != 0 || IsAloft(c) && Int(c, StateLocal) != Sinking;
+
+    /// <summary>Turns the Fly mode on (take off) or off (land); false when the creature has no such mode or can't fly now.</summary>
+    public static bool SetMode(World w, Creature c, bool on)
+    {
+        if (!HasMode(w, c)) return false;
+        if (on == ModeOn(c)) return true;
+        if (on)
+        {
+            if (Hindrance(w, c) is { } why) { w.Output?.SendMessage(c, why); return false; }
+            c.Locals.Ints[WantLocal] = 1;
+        }
+        else c.Locals.Ints.Remove(WantLocal);
+        Requests.AbilityRequests.NotifyMode(w, c, Mode, on);
+        return true;
+    }
+
+    /// <summary>
+    /// A player's attack order on a creature while flying with the Fly mode: a dive if one can be made (high enough above,
+    /// far enough, a piercing weapon, a clear way), as the dive of G3's fly script. True when it dived.
+    /// </summary>
+    public static bool DiveOnAttack(World w, Creature c, Creature target)
+    {
+        if (!HasMode(w, c) || Int(c, StateLocal) != Flying) return false;
+        var flight = w.System<ForkFlight>();
+        return flight.DiveHindrance(c, target) == null && flight.BeginDive(c, target.Id);
+    }
+
+    void ModeOff(Creature c)
+    {
+        if (c.IsPC && HasMode(_world, c)) Requests.AbilityRequests.NotifyMode(_world, c, Mode, false);
     }
 
     /// <summary>
@@ -151,7 +208,7 @@ public sealed partial class ForkFlight : IWorldSystem
     {
         if (!IsAloft(c)) return null;
         if (!up && (c.IsDead || Int(c, CreatureRules.FlyLocal) < 0)) return FeatherFalls(c) ? FeatherRate : FallRate;
-        float level = Stat(w, c, SpeedLocal, "Speed") * MetresPerFoot / (float)RoundSeconds;
+        float level = WingSpeed(w, c) * MetresPerFoot / (float)RoundSeconds;
         return Math.Max(0.25f, level * (up ? Maneuver(w, c) == Perfect ? 1f : 0.5f : 2f));
     }
 
@@ -260,8 +317,8 @@ public sealed partial class ForkFlight : IWorldSystem
         // Helpless in the air, or wings held fast: a creature that can't hover drops.
         if (IsOut(c) || IsBound(c) && !CanHover(_world, c)) { Fall(c, f); return; }
         if (Int(c, StateLocal) == Sinking) { if (Down(c)) Settle(c); return; }
-        if (IsBound(c) || c.TotalLevel < Int(c, HitDiceLocal) || CreatureRules.IsBurrowing(c)) { ComeDown(c); return; }
-        if (c.LoadStage > 0) { Say(c, "You carry too much to fly."); ComeDown(c); return; }
+        if (IsBound(c) || TooYoung(c) || CreatureRules.IsBurrowing(c)) { ComeDown(c); return; }
+        if (!CanCarry(c)) { Say(c, "You carry too much to fly."); ComeDown(c); return; }
         if (IsFatigued(_world, c) && Int(c, StateLocal) == Flying && !RestWings(c, f)) return;
 
         // What it has moved this round, along the ground and up or down.
@@ -311,6 +368,7 @@ public sealed partial class ForkFlight : IWorldSystem
         {
             c.Locals.Ints.Remove(WantLocal);
             Say(c, other ? "You are flying already." : Hindrance(_world, c)!);
+            ModeOff(c);
             return;
         }
         c.Locals.Ints[StateLocal] = Flying;
@@ -379,7 +437,7 @@ public sealed partial class ForkFlight : IWorldSystem
 
     /// <summary>Ground (or water it swims) to come down on.</summary>
     bool Footing(Creature c) => c.Area is { } a && (a.Walkmesh.GroundHeight(c.Position.X, c.Position.Y, c.Position.Z) != null
-        || CreatureRules.CanSwim(_world, c) && a.Walkmesh.Swimming.GroundHeight(c.Position.X, c.Position.Y, c.Position.Z) != null);
+        || ForkWaterWalk.Crosses(_world, c) && a.Walkmesh.Swimming.GroundHeight(c.Position.X, c.Position.Y, c.Position.Z) != null);
 
     /// <summary>Sinks to the ground unhurt; with no footing below, to the nearest there is.</summary>
     void ComeDown(Creature c)
@@ -389,6 +447,7 @@ public sealed partial class ForkFlight : IWorldSystem
         ReachFooting(c);
         c.Locals.Ints.Remove(CreatureRules.FlyLocal);
         c.Locals.Ints[StateLocal] = Sinking;
+        ModeOff(c);
         if (Down(c)) Settle(c);
     }
 
@@ -411,13 +470,14 @@ public sealed partial class ForkFlight : IWorldSystem
         c.Locals.Ints[StateLocal] = Sinking;
         c.Locals.Ints[CreatureRules.FlyLocal] = -1;         // no height, and no time taken over it
         if (Combat.ForkPsiClassRules.Sinks(_world, c)) f.FellFrom = 0;      // Scorn Earth lets its owner down gently
+        ModeOff(c);
         if (Down(c)) HitGround(c, f);
     }
 
     /// <summary>On the ground, or the foot above it that Scorn Earth keeps.</summary>
     static bool Down(Creature c) => c.FlightAltitude <= CreatureRules.StandingHeight(c);
 
-    /// <summary>Falling damage dice (d6) for a height: one for each 10 feet, at most 20; wings that glide by themselves leave one.</summary>
+    /// <summary>Falling damage dice (d6, or gravity's die: <see cref="ForkGravity.FallDie"/>) for a height: one for each 10 feet, at most 20; wings that glide by themselves leave one.</summary>
     public static int FallDice(float metres, bool wingsHold)
     {
         int dice = Math.Min(20, (int)(metres / MetresPerFoot / 10));
@@ -438,17 +498,20 @@ public sealed partial class ForkFlight : IWorldSystem
             if (!c.IsDead && f.FellFrom > 0) Say(c, "You float gently to the ground.");
             return;
         }
-        int dice = FallDice(f.FellFrom - Combat.ForkRogueClassRules.SlowFallFeet(_world, c) * MetresPerFoot, Stat(_world, c, GlideLocal, "Glide") > 0 && !IsBound(c) && c.LoadStage <= 0);
+        int dice = FallDice(f.FellFrom - Combat.ForkRogueClassRules.SlowFallFeet(_world, c) * MetresPerFoot, Stat(_world, c, GlideLocal, "Glide") > 0 && !IsBound(c) && CanCarry(c));
+        int die = ForkGravity.FallDie(_world, c);    // d6, or gravity's (接口 168): d10 heavy, d4 light, none in no gravity
         if (dice > 0 && !c.IsDead && Catch(c, f.FellFrom)) { Settle(c); return; }
         Settle(c);
-        if (dice <= 0 || c.IsDead) return;
+        if (dice <= 0 || die <= 0 || c.IsDead) return;
         Say(c, "You fall to the ground.");
-        HitPoints.Damage(_world, c, GameObject.InvalidId, new Dictionary<int, int> { [CombatK.DamageBludgeoning] = Dice.Roll(dice, 6) }, 0);
+        int hurt = ForkGravity.FallHurt(c, Dice.Roll(dice, die));
+        if (hurt > 0) HitPoints.Damage(_world, c, GameObject.InvalidId, new Dictionary<int, int> { [CombatK.DamageBludgeoning] = hurt }, 0);
     }
 
     /// <summary>Not flying any more, whatever its height still is.</summary>
     void Settle(Creature c)
     {
+        if (ModeOn(c)) ModeOff(c);
         foreach (var name in new[] { StateLocal, WantLocal, CreatureRules.FlyLocal }) c.Locals.Ints.Remove(name);
         _flights.Remove(c.Id);
         _dives.Remove(c.Id);

@@ -10,6 +10,9 @@ namespace OpenWinter.Game.Progression;
 public sealed record CharacterBuildResult(GffStruct? Bic, LevelPlan Plan, List<RuleError> Errors)
 {
     public bool Ok => Errors.Count == 0 && Bic != null;
+
+    /// <summary>The plans of the levels after the first (<see cref="NewCharacter.More"/>), each made on top of the one before; as many as could be planned.</summary>
+    public IReadOnlyList<LevelPlan> MorePlans { get; init; } = [];
 }
 
 /// <summary>
@@ -22,6 +25,9 @@ public static class CharacterFactory
     /// <summary>Clothing every new character wears (the original equips it in the chest slot).</summary>
     public const string StartingClothes = "nw_cloth001";
     const int ChestSlot = 0x2;
+
+    /// <summary>Most levels a new character can be made with (the first and <see cref="NewCharacter.More"/> together; request 483).</summary>
+    public const int MaxCreationLevels = 60;
 
     public static List<RuleError> IdentityErrors(World w, NewCharacter n)
     {
@@ -51,7 +57,7 @@ public static class CharacterFactory
         return errors;
     }
 
-    /// <summary>Point buy: every score between CHARGEN_BASE_ABILITY_MIN and _MAX, the class's primary ability at least _MIN_PRIMARY, total cost within the race's AbilitiesPointBuyNumber.</summary>
+    /// <summary>Point buy: every score between CHARGEN_BASE_ABILITY_MIN and _MAX, total cost within the race's AbilitiesPointBuyNumber.</summary>
     public static List<RuleError> AbilityErrors(World w, NewCharacter n)
     {
         var errors = new List<RuleError>();
@@ -68,10 +74,8 @@ public static class CharacterFactory
         };
         int cost = ProgressionRules.PointBuyTotal(w, n.Abilities);
         if (rule != 1 && cost > budget) errors.Add(new("abilities", $"The scores cost {cost} points; {budget} are available."));
-        if (ProgressionRules.ClassExists(w, n.Level.Class)
-            && NwRules.AbilityFromLabel(w.Resources.TwoDA("classes").Get(n.Level.Class, "PrimaryAbil")) is int primary and >= 0
-            && n.Abilities[primary] < Ruleset.Int(w, "CHARGEN_BASE_ABILITY_MIN_PRIMARY", min))
-            errors.Add(new("abilities", $"A {ProgressionRules.ClassName(w, n.Level.Class)} needs at least {Ruleset.Int(w, "CHARGEN_BASE_ABILITY_MIN_PRIMARY", min)} in its primary ability."));
+        // The original's minimum in the class's primary ability (CHARGEN_BASE_ABILITY_MIN_PRIMARY, 11: a first-level paladin
+        // needed Wisdom 11 though it casts nothing yet) is not asked: any score within the range will do.
         return errors;
     }
 
@@ -96,16 +100,83 @@ public static class CharacterFactory
         var errors = IdentityErrors(w, n);
         if (n.Race < 0 || n.Race >= w.Resources.TwoDA("racialtypes").RowCount) return new(null, new LevelPlan(), errors);
         var c = w.Creatures.FromTemplate(BlankTemplate(w, n));
+        // Templates chosen at creation (request 332 point 1): refused before anything is built, so a client can tell the
+        // player why on the step itself. Their level adjustment counts toward ECL, which is why they are laid on only
+        // after the first level is planned.
+        bool classic = Rules.ForkMetaMagic.Classic(w);   // request 400: classic takes PRC8's templates.2da rows, never fork_template
+        var prcRows = new List<int>();
+        if (classic)
+            foreach (string choice in n.Templates)
+            {
+                int row = Rules.ForkTemplates.PrcRow(w, choice);
+                if (row < 0) errors.Add(new("template", $"{choice} is not a template PRC offers."));
+                else if (prcRows.Contains(row)) errors.Add(new("template", $"{choice} is chosen twice."));
+                else prcRows.Add(row);
+            }
+        else foreach (string label in n.Templates)
+        {
+            int can = Rules.ForkTemplates.CanTake(w, c, label);
+            if (can != Rules.ForkTemplates.Done) errors.Add(TemplateRefusal(label, can));
+        }
         var plan = ProgressionRules.Plan(w, c, n.Level, player: true);
         errors.AddRange(plan.Errors);
         plan.Languages = ForkLanguages.ForNew(w, c, n.Level.Class);
         int rules = errors.Count;
         ForkLanguages.Check(plan.Languages, n.Level.Languages, errors);
         plan.Errors.AddRange(errors.Skip(rules));
-        if (!commit || errors.Count > 0) return new(null, plan, errors);
+        // Request 483: the levels after the first, planned one on top of the other on a scratch character (nothing is made until all are right).
+        var morePlans = new List<LevelPlan>();
+        if (n.More.Count > 0 && errors.Count == 0)
+        {
+            if (n.More.Count + 1 > MaxCreationLevels) errors.Add(new("levels", $"A new character can be made with at most {MaxCreationLevels} levels."));
+            else
+            {
+                var dry = w.Creatures.FromTemplate(BlankTemplate(w, n));
+                LevelApplier.Apply(w, dry, n.Level, ProgressionRules.Plan(w, dry, n.Level, player: true));
+                for (int i = 0; i < n.More.Count && errors.Count == 0; i++)
+                {
+                    var p = ProgressionRules.Plan(w, dry, n.More[i], player: true);
+                    morePlans.Add(p);
+                    foreach (var e in p.Errors) errors.Add(e.Level >= 0 ? e : e with { Level = i + 2 });
+                    if (p.Errors.Count == 0) LevelApplier.Apply(w, dry, n.More[i], p);
+                }
+            }
+        }
+        if (!commit || errors.Count > 0) return new(null, plan, errors) { MorePlans = morePlans };
 
         LevelApplier.Apply(w, c, n.Level, plan);
         ForkLanguages.Learn(c, plan.Languages, n.Level.Languages);
+        // Templates after the first level: their feats are additions to what the class gave, and a script may still
+        // refuse one through OW_ON_TEMPLATE_BEFORE — in which case the character isn't made.
+        if (classic) Rules.ForkTemplates.RecordPrc(c, prcRows);   // laid on by PRC's ApplyTemplateToObject at the first entry
+        else foreach (string label in n.Templates)
+        {
+            int made = Rules.ForkTemplates.Apply(w, c, label);
+            if (made != Rules.ForkTemplates.Done) errors.Add(TemplateRefusal(label, made));
+        }
+        if (errors.Count > 0) return new(null, plan, errors);
+        // Request 483: the rest of the levels, each as a level-up of the character as it now is.
+        for (int i = 0; i < n.More.Count; i++)
+        {
+            var p = ProgressionRules.Plan(w, c, n.More[i], player: true);
+            if (p.Errors.Count > 0)
+            {
+                foreach (var e in p.Errors) errors.Add(e.Level >= 0 ? e : e with { Level = i + 2 });
+                return new(null, plan, errors) { MorePlans = morePlans };
+            }
+            LevelApplier.Apply(w, c, n.More[i], p);
+        }
+        if (n.More.Count > 0) c.Experience = Math.Max(c.Experience, CreatureRules.XPForLevel(w, c.TotalLevel));   // the experience the levels stand for
+        // Request 21: the race's model scale, kept on the character (a pure look; size and reach stay the race's)
+        if (ForkRaceLooks.Defaults(w.Resources.TwoDA(ForkRaceLooks.Table), n.Race, n.Gender).Scale is { } scale)
+            c.Locals.Floats[ForkRaceLooks.ScaleLocal] = scale;
+        // Request 476: the age chosen is kept within what the feats the character now has allow (fork_age_scale: a dragon-blooded
+        // kobold lives five or ten times as long); BlankTemplate could only clamp it before the feats were given.
+        if (Rules.ForkAging.Scale(w, c) is > 1 and var lived)
+        {
+            int age = Rules.ForkAging.Starting(w, n.Race, n.Level.Class, n.Age >= 0 ? n.Age : w.Resources.TwoDA("racialtypes").GetInt(n.Race, "AGE"), lived);
+            if (age != c.Age) { Rules.ForkAging.SetAge(w, c, age); c.Template.SetInt("Age", age); }
+        }
         c.CurrentHitPoints = c.MaxHitPoints;
         c.StartingPackage = StartingPackage(w, n);
         var t = c.Template;
@@ -134,8 +205,21 @@ public static class CharacterFactory
             if (eq.Get(r, "Label") is { Length: > 0 } res && w.Resources.Read(res.ToLowerInvariant(), ResType.Uti) != null)
                 items.Add(new GffStruct().SetResRef("InventoryRes", res.ToLowerInvariant()));
         bic.SetList("ItemList", items);
-        return new(bic, plan, errors);
+        return new(bic, plan, errors) { MorePlans = morePlans };
     }
+
+    /// <summary>Why a template can't be taken, in words a player reads on the character-creation step.</summary>
+    static RuleError TemplateRefusal(string label, int code) => new("template", code switch
+    {
+        Rules.ForkTemplates.NoSuchTemplate => $"There is no template called {label}.",
+        Rules.ForkTemplates.AlreadyHas => $"{label} is already on the character.",
+        Rules.ForkTemplates.Excluded => $"{label} can't stand beside another template the character has.",
+        Rules.ForkTemplates.WrongRace => $"{label} can't be taken by this race.",
+        Rules.ForkTemplates.WrongAlignment => $"{label} can't be taken with this alignment.",
+        Rules.ForkTemplates.Classic => $"{label} is a tabletop template; the classic rules use PRC's instead.",
+        Rules.ForkTemplates.Skipped => $"A script refused {label}.",
+        _ => $"{label} can't be taken.",
+    });
 
     static int StartingPackage(World w, NewCharacter n)
     {
@@ -149,7 +233,7 @@ public static class CharacterFactory
     {
         foreach (var cc in c.Classes)
         {
-            if (!ProgressionRules.HasSpellbook(w, cc.Class)) continue;
+            if (!ProgressionRules.HasSpellbook(w, cc.Class) || !CreatureRules.MemorizesSpells(w, cc.Class)) continue;
             for (int lvl = 0; lvl < 10; lvl++)
             {
                 int slots = CreatureRules.SpellSlots(w, c, cc.Class, lvl);
@@ -169,7 +253,8 @@ public static class CharacterFactory
         t.SetLocString("Description", new LocString(n.Description));
         t.SetDWord("Gold", 0);
         t.SetResRef("Conversation", "");
-        t.SetInt("Age", n.Age >= 0 ? n.Age : races.GetInt(n.Race, "AGE"));
+        t.SetInt("Age", Rules.ForkAging.Starting(w, n.Race, n.Level.Class, n.Age >= 0 ? n.Age : races.GetInt(n.Race, "AGE")));
+        t.SetByte("OW_AgeVer", Rules.ForkAging.Version);   // an age chosen under the aging rules: it counts
         t.SetByte("Gender", n.Gender);
         t.SetRowId("Race", n.Race);
         t.SetString("Subrace", n.Subrace);

@@ -1,0 +1,332 @@
+"""合并我的正式 2da 与审过的 DS 草稿 -> merged/ 。只读输入。python -X utf8 -I -B merge_ds.py"""
+import os, re, sys
+HERE = os.path.dirname(os.path.abspath(__file__))
+DS = os.path.join(HERE, 'ds_out'); OUT = os.path.join(HERE, 'merged')
+os.makedirs(OUT, exist_ok=True)
+FIX = {
+       # 种族替换等级「取代」的职业特性（原书逐条查过；有对应 fork_vslot 槽的才填）：歌利亚、半兽人、暮精野蛮人，半精灵战士
+       ('SubGoliathBarbarianL5', 'Replaces'): 'UNCANNY_DODGE2', ('SubGoliathBarbarianL7', 'Replaces'): 'DAMAGE_REDUCTION',
+       ('SubGoliathRogueL8', 'Replaces'): 'UNCANNY_DODGE2',
+       ('SubHalfOrcBarbarianL5', 'Replaces'): 'UNCANNY_DODGE2', ('SubHalfOrcBarbarianL7', 'Replaces'): 'DAMAGE_REDUCTION',
+       ('SubDusklingBarbarianL1', 'Replaces'): 'FAST_MOVEMENT', ('SubDusklingBarbarianL7', 'Replaces'): 'DAMAGE_REDUCTION',
+       ('SubDusklingBarbarianL11', 'Replaces'): 'BARB_GREATER_RAGE', ('SubHalfElfFighterL6', 'Replaces'): 'BONUS_6',
+       # 2026-12-05 替换等级一次查完（sub_review/ 的逐条判断，抽查过）：书明写「取代」且整个槽被取代的
+       ('SubHalfElfBardL1', 'Replaces'): 'COUNTERSONG',
+       ('SubHalfElfFighterL2', 'Replaces'): 'BONUS_2',
+       ('SubHalfOrcBarbarianL2', 'Replaces'): 'UNCANNY_DODGE',
+       ('SubHalfOrcDruidL4', 'Replaces'): 'RESIST_NATURE',
+       ('SubGnomeBardL1_2', 'Replaces'): 'COUNTERSONG',
+       ('SubGnomeBardL3', 'Replaces'): 'INSPIRE_COMPETENCE',
+       ('KoboldRangerUnderfoot', 'Replaces'): 'WOODLAND_STRIDE',
+       ('SubSpellscaleBardL3', 'Replaces'): 'INSPIRE_COMPETENCE',
+       ('SubDragonbloodClericL1', 'Replaces'): 'TURN_UNDEAD',
+       ('SubDwarfClericL1', 'Replaces'): 'TURN_UNDEAD',
+       ('SubGoliathRogueL3', 'Replaces'): 'TRAP_SENSE',
+       ('SubHalflingRogueL3', 'Replaces'): 'TRAP_SENSE;TRAP_SENSE_3',
+       ('SubRilkanRogueL3', 'Replaces'): 'TRAP_SENSE;TRAP_SENSE_3',
+       ('SubHalfOrcPaladinL1', 'Replaces'): 'SMITE_EVIL',
+       ('SubHalfOrcPaladinL3', 'Replaces'): 'AURA_COURAGE',
+       ('SubHalfOrcPaladinL6', 'Replaces'): 'REMOVE_DISEASE',
+       ('SubElfPaladinL5', 'Replaces'): 'SPECIAL_MOUNT',
+       ('KoboldRogue8', 'Replaces'): 'UNCANNY_DODGE2',
+       ('DraconicHeritage', 'Replaces'): 'FAMILIAR',
+       ('SubDwarfSorcererL1', 'Replaces'): 'FAMILIAR',
+       ('SubRaptoranClericL1', 'Replaces'): 'CLERIC_HEAVY_ARMOR',
+       ('SubRaptoranFighterL1', 'Replaces'): 'HEAVY_ARMOR',
+       ('SubRaptoranFighterL4', 'Replaces'): 'BONUS_4',
+       ('SubRaptoranFighterL8', 'Replaces'): 'BONUS_8',
+       ('SubElfWizardL5', 'Replaces'): 'BONUS_5',
+       ('SubGnomeWizardL5', 'Replaces'): 'BONUS_5',
+       ('SubGnomeWizardL10', 'Replaces'): 'BONUS_10',
+       ('SubHalfElfBardL6', 'Replaces'): 'SUGGESTION',
+       ('SubGnomeBardL6', 'Replaces'): 'SUGGESTION',
+       ('SubDragonbornPaladinL1', 'Replaces'): 'DETECT_EVIL',
+       # 2026-12-05 (2b) 收尾：资料侧能修的（整槽取代，或槽拆开）
+       ('SubHalflingDruidL1', 'Replaces'): 'SPONT_SUMMON;DRU_SPONT_SUMMON',
+       ('SubHalflingRogueL10', 'Replaces'): 'BONUS_10',
+       ('SubRilkanRogueL10', 'Replaces'): 'BONUS_10;IMPROVED_EVASION',
+       ('SubElfWizardL1', 'Replaces'): 'WIZ_SPEC_SLOT',
+       ('SubRaptoranSorcererL1_2', 'Replaces'): 'FAMILIAR',
+       ('SubHalflingMonkL1', 'Replaces'): 'FLURRY',
+       ('SubSkarnMonkL10', 'Replaces'): 'KI_STRIKE',
+       ('SubHalfElfRangerL1', 'Replaces'): 'TRACK_1',
+       ('SubHalflingMonkL2', 'Replaces'): 'MONK_DEF_ARROW',
+       ('SubElfWizardL3', 'Replaces'): 'WIZ_FAMILIAR',
+       ('SubElfPaladinL1', 'Replaces'): 'SMITE_EVIL',
+       ('SubElfRangerL10', 'Replaces'): 'FOE_10',
+       ('SubRilkanRogueL1', 'Replaces'): 'ROG_SNEAK_1;ROG_SNEAK_3;ROG_SNEAK_5;ROG_SNEAK_7;ROG_SNEAK_9;ROG_SNEAK_11;ROG_SNEAK_13;ROG_SNEAK_15;ROG_SNEAK_17;ROG_SNEAK_19',
+       ('SubRilkanRogueL1', 'Gives'): '28559@1;221@3;345@5;346@7;347@9;348@11;349@13;350@15;351@17;352@19',   # 书：偷袭从 3 级开始，之后照标准游荡者「1d6、再每两级加 1d6」往后推两级
+       ('SubRilkanRogueL1', 'Desc'): '夹击时攻击+4（原为+2），其他鳞族盟友与你夹击同一目标也+4。取代1级偷袭：偷袭从3级才开始，3级为1d6，之后照标准游荡者进度顺延两级（5级2d6，依此类推）。',
+       ('SubRilkanRogueL3', 'Desc'): '逸闻知识：可做逸闻知识检定，加值为游荡者等级加智力调整值，得知本地要人、传奇物品或重要地点的信息。取代3级陷阱感知，之后游荡者也不再获得陷阱感知。（逸闻知识检定本身尚未实装，目前只拿掉陷阱感知。）',
+       # 全面排查 12-06：书上写了取代、资料 Replaces 空的补上；同效果重复的互斥
+       ('ConjurerRapidSummoning', 'Replaces'): 'FAMILIAR;WIZ_FAMILIAR',
+       ('EnchanterCohort', 'Replaces'): 'FAMILIAR;WIZ_FAMILIAR',
+       ('EvokerEnergyAffinity', 'Replaces'): 'FAMILIAR;WIZ_FAMILIAR',
+       ('IllusionistChainsOfDisbelief', 'Replaces'): 'FAMILIAR;WIZ_FAMILIAR',
+       ('NecromancerSkeletalMinion', 'Replaces'): 'FAMILIAR;WIZ_FAMILIAR',
+       ('DiviningEnhancedAwareness', 'Replaces'): 'FAMILIAR;WIZ_FAMILIAR;WIZ_SK_SENSE',
+       ('AbjurerEnergyWard', 'Replaces'): 'FAMILIAR;WIZ_FAMILIAR',
+       ('TransmuterAugmentAttribute', 'Replaces'): 'FAMILIAR;WIZ_FAMILIAR',
+       ('IntuitiveMagic', 'Replaces'): 'FAMILIAR;WIZ_FAMILIAR',
+       ('WizardAnimalCompanion', 'Replaces'): 'FAMILIAR;WIZ_FAMILIAR',
+       ('SunMoonWizard', 'Replaces'): 'FAMILIAR;WIZ_FAMILIAR',
+       ('DrakkenFamiliarWizard', 'Replaces'): 'FAMILIAR;WIZ_FAMILIAR',
+       ('ArcaneEarthbond', 'Replaces'): 'FAMILIAR',
+       ('DivineCompanion', 'Replaces'): 'FAMILIAR',
+       ('MetamagicSpecialist', 'Replaces'): 'FAMILIAR',
+       ('SorcererAnimalCompanion', 'Replaces'): 'FAMILIAR',
+       ('DivinerForeknowledge', 'Replaces'): 'WIZ_SPEC_SLOT',
+       ('EnchanterLastingCharm', 'Replaces'): 'WIZ_SPEC_SLOT',
+       ('EvokerOvercomeResistance', 'Replaces'): 'WIZ_SPEC_SLOT',
+       ('TransmuterSpellSwap', 'Replaces'): 'WIZ_SPEC_SLOT',
+       ('LoreSong', 'Replaces'): 'BARDIC_KNOWLEDGE',
+       ('SenseDragonblood', 'Replaces'): 'DETECT_EVIL',
+       ('PenetratingAttack', 'Replaces'): 'TRAP_SENSE',
+       ('WindAffinity', 'Excludes'): 'SubRaptoranClericL1_2',
+       ('SubRaptoranClericL1_2', 'Excludes'): 'WindAffinity',
+       ('KoboldRogue1', 'Excludes'): 'SubKoboldRogueL1',
+       ('SubKoboldRogueL1', 'Excludes'): 'KoboldRogue1',
+       ('EarthCompanion', 'Excludes'): 'SubGoliathDruidL6',
+       ('SubGoliathDruidL6', 'Excludes'): 'EarthCompanion',
+       ('WastelandFamiliar', 'Excludes'): 'AquaticFamiliar;PolarFamiliar',
+       ('AquaticFamiliar', 'Excludes'): 'WastelandFamiliar;PolarFamiliar',
+       ('PolarFamiliar', 'Excludes'): 'WastelandFamiliar;AquaticFamiliar',
+       # 需求 453 的资料端（原书损失）
+       ('SubDwarfClericL4', 'SlotLoss'): '2:1@4',
+       ('SubDwarfClericL8', 'SlotLoss'): '4:1@8',
+       ('SubDragonbloodClericL5', 'SlotLoss'): '3:1@5',
+       ('SubDragonbloodClericL9', 'SlotLoss'): '5:1@9',
+       ('SubSpellscaleBardL6', 'SlotLoss'): '2:1@6',
+       ('SubAzurinClericL4', 'SlotLoss'): '2:1@4',
+       ('SubDwarfSorcererL5', 'KnownLoss'): '2:1@5',
+       ('SubDwarfSorcererL9', 'KnownLoss'): '4:1@9',
+       ('SubDragonbloodSorcererL7', 'KnownLoss'): '1:1@7;2:1@7;3:1@7',
+       ('SubRaptoranSorcererL5', 'KnownLoss'): '2:1@5',
+       ('SubRaptoranSorcererL11', 'KnownLoss'): '5:1@11',
+       ('SubGnomeBardL1', 'KnownLoss'): '0:2@1',
+       ('SubGnomeBardL11', 'KnownLoss'): '4:1@11',
+       ('SubHalfElfBardL8', 'KnownLoss'): '4:1@8',
+       ('SubDragonbornPaladinL5', 'Bab'): '-1',
+       ('SubDragonbornPaladinL5', 'Desc'): '无畏特殊坐骑：特殊坐骑免疫龙之气势（龙族的恐慌光环）。此替换等级的基本攻击加值比标准圣武士少 1。',
+       ('SubHalfOrcDruidL6', 'UsesAdj'): '305:-1',
+       ('SubHalflingDruidL5', 'UsesAdj'): '305:1',
+       ('LuckyRogue', 'Replaces'): 'TRAP_SENSE',   # 书：取代标准游荡者的陷阱感知（RotW，查书 12-06）
+       ('DraconicLore', 'Replaces'): 'BARDIC_KNOWLEDGE',   # 书：RotD 表 6-12 1 级用龙之逸闻知识取代逸闻知识
+       ('NatureBard', 'Replaces'): 'BARDIC_KNOWLEDGE;INSPIRE_COURAGE;INSPIRE_COMPETENCE',   # UA 无名变体吟游诗人：失去逸闻知识、提振士气、提振技能（提振战力／英勇无槽）
+       ('SubHalfElfRangerL4', 'ReplaceSpells'): '53>;17000>;3711>;17010>;17020>;3398>;17030>;>2081@2;>2347@3;>2890@4',   # 453③：RoD 街头魔法（查书，部分法术 spells.2da 无对应行，略）
+       ('SubGnomeRangerL8', 'ReplaceSpells'): '3>;3711>;>3208@2;>90@2;>88@4;>127@4',   # 453③：RoS 侏儒巡林客 8 级（书只说三换三，不配对；风墙术／误导术／问道自然／树行术无行）
+       ('RavenloftTurnCleric', 'Desc'): '鸦阁驱散：被驱散本会被摧毁的不死改为逃离（10轮，速度加倍），只有被困住才被摧毁。驱散一个不死生物都没影响时，立刻改用相反的方式重掷一次（善良或中立改斥喝，邪恶改驱散）；不论成败都要做一次 10% 的黑暗力量检定。',
+       ('SubDragonbloodClericL9', 'Desc'): '能量支持：支付当天一次驱散能量（或驱散亡灵）次数，作为直觉动作，在受到所选能量类型的攻击伤害时，每3点伤害治疗1点；超出最大生命值的部分变成临时生命值，至多1小时；此时对该能量效果的豁免自愿失败。目前使用时不扣驱散次数（尚未实装）。',
+       ('SpellSenseBarbarian', 'Desc'): '法术感知：对法术的闪避AC加值+1，之后每3级再+1（随野蛮人等级成长），算闪避加值；与游荡者的法术感知相加。需奥秘知识1级。',
+       ('SpellSenseRogue', 'Desc'): '法术感知：对法术的闪避AC加值+1，之后每3级再+1（随游荡者等级成长），算闪避加值；与野蛮人的法术感知相加。需奥秘知识1级。',
+       ('SoulwarpStrike', 'Desc'): '扭魂打击：取代1级武僧额外专长。攻击前宣告（自由动作），本轮下一次徒手打击命中并造成伤害时，目标须通过强韧豁免（DC 10＋角色等级一半＋感知调整值），失败反胃1轮，成功改为恶心1轮；本作中「恶心」用「战栗」代替（攻击、豁免、技能-2，不减伤害）。每天次数等于武僧等级，每轮最多一次，手持武器时不能宣告。尚未检查只对活物生效。需奥秘知识1级。',
+       ('DomainAccess', 'DomainGive'): '*',   # 463：玩家自选一个牧师域（J4 ApiLevel 81）
+       ('DomainAccess', 'Pick'): 'DOMAIN',
+       ('SubDragonbloodSorcererL4', 'Pick'): 'SPELL:3',   # 453：玩家选一个已知非最高环法术变每日3次类法术能力，引擎算损失
+       ('DomainAccess', 'Desc'): '领域使用：术士5级取代新学已知法术。玩家选一个牧师域（须是所信神的领域），获得该域神授能力，并获得该域法术。选域已实装。尚未实作：每个法术环位少一个已知法术（目前不扣）；域法术每环每天一次的施放方式也还没确认。需奥秘知识。',
+       ('SubDragonbloodSorcererL4', 'Desc'): '类法术能力：玩家从已知法术中选一个非最高环的法术，变成每天3次的类法术能力（施法者等级＝术士等级）；该环已知法术少一个，该环与高一环各少一个法术位；每次能用新法术环位时可改选。需昂贵材料、经验值或器材的法术不能选。',
+       ('SubAzurinClericL1', 'Replaces'): 'TURN_UNDEAD',
+       ('SubAzurinClericL1', 'Desc'): '引导魂能：自由动作，每轮一次，得到魅力调整值与牧师等级一半中较小者（至少1）点临时魂能素，持续1轮；每天3＋魅力调整值次。取代驱散不死（原书仍算驱散不死的前提与次数，本作目前不再有驱散不死专长）。需开启魂能。',
+       ('SubAzurinClericL4', 'Desc'): '魂触武器：移动动作，武器算作与自己阵营相同的阵营武器（中立者不能用），持续3＋牧师等级一半轮，投入的魂能素对反阵营生物加伤；每天3＋魅力调整值次。取代4级额外的2环法术位（该法术位的损失尚未实装）。需开启魂能。',
+       ('SubAzurinClericL9', 'Desc'): '分配魂能：标准动作，牺牲一个5环以上法术位，自己与30尺内盟友得到等于环数的魂能素至你下回合结束；没有魂能池的盟友每点恢复1生命值。取代5环以上自发施放治疗（尚未去掉：目前没有取代任何位，仍可自发施放治疗）。需开启魂能。',
+       ('DeathsRuin', 'Desc'): '死亡崩坏：游荡者3级失去陷阱感知及其后续优势（不是寻找陷阱）。可对不死生物偷袭，但偷袭骰数减半（向下取整，至少1骰）。超自然能力。',
+       ('HolyStalker', 'Desc'): '神圣潜行者：非邪恶游荡者10/13/16/19级之一失去削弱攻击。符合偷袭条件时攻击不死生物，每个偷袭骰改对其造成2点正能量伤害（致命攻击骰仍照掷）。超自然能力。',
+       ('PenetratingAttack', 'Desc'): '穿透攻击：游荡者替换等级。偷袭对免疫偷袭的生物（不死、构装、软泥）仍然有效，但偷袭骰数减半（向下取整，至少1骰）。取代陷阱感知。',
+       ('SubHalflingRogueL1', 'Desc'): '远程偷袭：远程偷袭多1d6，近战偷袭少1d6（至少还剩1骰）。取代1级偷袭的近战部分。',
+       ('SubAzurinClericL1', 'SpellAlign'): '1',   # 魂裔牧师：失去使用与自身阵营不符法术的能力
+       ('ElementalCompanion', 'CompanionList'): '66;67;68;69',   # A11：fork_companion 风66 土67 水68 火69
+       ('BoarTotemRage', 'Excludes'): 'TotemApe;TotemBear;TotemDragon;TotemEagle;TotemLion;TotemSerpent;TotemWolf',
+       ('SubHalfOrcBarbarianL2', 'Desc'): '冲锋命中+4，防御等级 -4。',
+       ('SubHalfOrcBarbarianL2', 'Name'): '鲁莽重复_(Su) 冲锋命中',   # A：繁体「衝」字型表没有，试建缺字检查停下
+       ('DraconicHeritage', 'SkillAdd'): '19',   # 书上：加使用魔法装置为本职技能（奥术洞悉的加值是知识（奥秘）＝Lore 7，见 manual11 fork_feat_skill）
+       ('DraconicHeritage', 'Desc'): '替换等级（取代魔宠）：得到专长「龙之血脉」；奥术洞悉：知识（奥秘）+2 洞察加值（每取一个龙血术士替换等级再叠 +2，4 级共 +4、7 级共 +6）；使用魔法装置成为本职技能。',
+       ('SubDragonbloodSorcererL4', 'Desc'): '类法术能力：玩家从已知法术中选一个非最高环的法术，变成每天3次的类法术能力（施法者等级＝术士等级）；该环已知法术少一个，该环与高一环各少一个法术位；每次能用新法术环位时可改选。需昂贵材料、经验值或器材的法术不能选。奥术洞悉：知识（奥秘）洞察加值再 +2。',
+       ('SubDragonbloodSorcererL7', 'Desc'): '额外已知法术：按善恶选4个法术（每个 1～3 环，已知法术少 1 个对应环）。奥术洞悉：知识（奥秘）洞察加值再 +2。',
+       # F8 转群友回报（2026-12-06）：战斗术士／健壮术士 1 级选一种军用武器擅长（PickTable，PickFree＝跳过专长先决）
+       ('CombatSorcerer', 'PickTable'): 'ow_pick_sor_battle', ('CombatSorcerer', 'PickGroup'): '战斗术士的军用武器擅长', ('CombatSorcerer', 'PickCount'): '1', ('CombatSorcerer', 'PickFree'): '1',
+       ('CombatSorcerer', 'Desc'): '术士变体：生命骰 d8，基本攻击加值取牧师（3/4），威吓取代唬骗为本职技能，1级获得轻甲擅长与一件所选军用轻武器或单手武器的擅长（升级时从清单选），穿轻甲施术士法术无奥术失败率；每日法术每环 -1，已知法术每环 -1（至少1）。尚未实作：链甲衫（穿轻甲施法）的奥术失败率处理。',
+       ('StalwartSorcerer', 'PickTable'): 'ow_pick_sor_stalwart', ('StalwartSorcerer', 'PickGroup'): '健壮术士的武器擅长与武器专攻', ('StalwartSorcerer', 'PickCount'): '2', ('StalwartSorcerer', 'PickFree'): '1',
+       ('StalwartSorcerer', 'Desc'): '健壮术士：术士 1 级最高环可知法术数量减 1（至少为 1），每术士等级额外 +2 生命。另选一种近战军用武器：得到该武器的军用武器擅长与武器专攻（共选 2 项，请选同一种武器的擅长与专攻）。需知识（奥秘）1 级。尚未实作：该武器本身不会发给你；擅长与专攻是否同一种武器、最高环已知法术 -1，都不检查（接口需求 479）。',
+       # 种族替换等级的生命骰以种族书为准（清点-B 第 8 栏），DS 填成了职业骰
+       # DS 第五輪留空的种族行（空＝任何种族都能选，错）：法鳞、歌利亚、龙血
+       ('DraconicLore', 'Races'): '265', ('MountainStoutness', 'Races'): '55', ('DraconicHeritage', 'Races'): '266',
+       ('GnomeFoe', 'Hd'): '8', ('ElfFoe', 'Hd'): '6', ('KoboldFoe', 'Hd'): '8',
+       ('HeavyArmorTrainingDeep', 'Hd'): '12', ('MountainStoutness', 'Hd'): '8', ('SmallStature', 'Hd'): '6'}   # 19 是 UseMagicDevice，法术学是 16
+
+def rd(p):
+    if not os.path.exists(p): return None, []
+    L = [l.rstrip('\r\n') for l in open(p, encoding='utf-8') if l.strip()]
+    h = L[1].split(); rows = []
+    for l in L[2:]:
+        t = re.findall(r'"[^"]*"|\S+', l)
+        rows.append(t[1:])
+    return h, rows
+
+def wr(name, h, rows):
+    out = ['2DA V2.0', '', '  ' + ' '.join(h)]
+    for i, r in enumerate(rows):
+        out.append(' '.join([str(i)] + [x if x else '****' for x in r]))
+    open(os.path.join(OUT, name), 'w', encoding='utf-8', newline='\n').write('\n'.join(out) + '\n')
+
+def merge(name, key):
+    h1, r1 = rd(os.path.join(HERE, name + '.2da'))
+    h2, r2 = rd(os.path.join(DS, name + '.draft.2da'))
+    h3, r3 = rd(os.path.join(HERE, 'manual', name + '.2da'))
+    h4, r4 = rd(os.path.join(HERE, 'manual2', name + '.2da'))
+    h5, r5 = rd(os.path.join(HERE, 'manual3', name + '.2da'))
+    EX = [rd(os.path.join(HERE, 'manual%d' % i, name + '.2da')) for i in range(4, 12)]
+    h = list(h1 or h2 or h3 or h4)
+    for c in (h2 or []) + (h3 or []) + (h4 or []) + (h5 or []) + [c for hx, _ in EX for c in (hx or [])]:
+        if c not in h: h.append(c)
+    rows, seen = [], {}
+    for hh, rr in ((h1, r1), (h3, r3), (h4, r4), (h5, r5)) + tuple(EX) + ((h2, r2),):
+        for r in rr:
+            d = dict(zip(hh, r)); k = tuple(d.get(c) for c in key)
+            if k in seen:
+                if seen[k] != d: print('冲突', name, k)
+                continue
+            seen[k] = d
+            rows.append([d.get(c, '****') for c in h])
+    return h, rows
+
+h, rows = merge('fork_vslot', ('Class', 'Slot'))
+wr('fork_vslot.2da', h, rows)
+h, rows = merge('fork_variant', ('Label',))
+# 需求 453（J4 zh-api-cast，ApiLevel 66）：法术位／已知法术损失与每日次数加减的选填栏
+for _c in ('SlotLoss', 'KnownLoss', 'UsesAdj', 'Pick'):
+    if _c not in h:
+        h.append(_c); [r.append('****') for r in rows]
+# 需求 418：龙裔圣武士 5 级龙驹坐骑选了就设字符串变量（Q 的 zh_dk_summon）
+if 'SetLocal' not in h:
+    h.append('SetLocal'); [r.append('****') for r in rows]
+for r in rows:
+    if r[0] == 'SubDragonbornPaladinL5': r[h.index('SetLocal')] = 'string:X3_PALMOUNT_SUMMONOVR=zh_dk_summon'
+for r in rows:
+    for (lab, c), v in FIX.items():
+        if r[0] == lab: r[h.index(c)] = v.replace(' ', '_')   # 2da 按空白切栏：空格写成 _（建置转回空格）
+DESC_ADD = [
+    ('选域已实装，域法术次数与已知法术损失的细节未逐项验证。', '选域已实装。尚未实作：每个法术环位少一个已知法术（目前不扣）；域法术每环每天一次的施放方式也还没确认。'),
+    ('（该法术位的损失尚未实装）', '（从牧师 4 级起每天少一个 2 环法术位）'),
+    ('（驱散失败后花 10% 力量检定代价再试斥喝，未建模。）', '驱散一个不死生物都没影响时，立刻改用相反的方式重掷一次（善良或中立改斥喝，邪恶改驱散）；不论成败都要做一次 10% 的黑暗力量检定。'),
+    ('选域已实装，域法术次数与已知法术损失的细节未逐项验证。', '选域已实装。尚未实作：每个法术环位少一个已知法术（目前不扣）；域法术每环每天一次的施放方式也还没确认。'),
+    ('军用武器擅长(战锤)且伤害+2;须信战锤神(如摩拉丁)', '军用武器擅长(战锤)且伤害+2;须信战锤神(如摩拉丁)（代价：从本职业 4 级起每天少 1 个 2 环法术位。）'),
+    ('接地施土描述符法术CL+1', '接地施土描述符法术CL+1（代价：从本职业 8 级起每天少 1 个 4 环法术位。）'),
+    ('接地且目标接地:法术射程+50%、豁免DC+1', '接地且目标接地:法术射程+50%、豁免DC+1（代价：从本职业 5 级起 2 环已知法术少 1 个。）'),
+    ('接地休息则Con调整可加到Cha决定额外法术位', '接地休息则Con调整可加到Cha决定额外法术位（代价：从本职业 9 级起 4 环已知法术少 1 个。）'),
+    ('加入舞光术/幻音术/魔法伎俩', '加入舞光术/幻音术/魔法伎俩（代价：从本职业 1 级起戏法少 2 个。）'),
+    ('加入七彩喷射/愚者之触/魅影杀手', '加入七彩喷射/愚者之触/魅影杀手（代价：从本职业 11 级起 4 环已知法术少 1 个。）'),
+    ('加入命令术/诚实之域/传讯术', '加入命令术/诚实之域/传讯术（代价：从本职业 8 级起 4 环已知法术少 1 个。）'),
+    ('召唤自然盟友之动物力量体质+4', '召唤自然盟友之动物力量体质+4（代价：野性变身每日次数少 1。）'),
+    ('造风术/风讯术/风墙术入表', '造风术/风讯术/风墙术入表（代价：从本职业 5 级起 2 环已知法术少 1 个。）'),
+    ('空中可在施法前後移动', '空中可在施法前後移动（代价：从本职业 11 级起 5 环已知法术少 1 个。）'),
+    ('暗示DC+2', '暗示DC+2（代价：从本职业 6 级起每天少 1 个 2 环法术位。）'),
+    ('按善恶选4个法术', '按善恶选4个法术（代价：从本职业 7 级起 1 环已知法术少 1 个；从本职业 7 级起 2 环已知法术少 1 个；从本职业 7 级起 3 环已知法术少 1 个。）'),
+    ('能量墙', '能量墙（代价：从本职业 5 级起每天少 1 个 3 环法术位。）'),
+    ('能量支持：支付当天一次驱散能量（或驱散亡灵）次数，作为直觉动作，在受到所选能量类型的攻击伤害时，每3点伤害治疗1点；超出最大生命值的部分变成临时生命值，至多1小时；此时对该能量效果的豁免自愿失败。目前使用时不扣驱散次数（尚未实装）。', '能量支持：支付当天一次驱散能量（或驱散亡灵）次数，作为直觉动作，在受到所选能量类型的攻击伤害时，每3点伤害治疗1点；超出最大生命值的部分变成临时生命值，至多1小时；此时对该能量效果的豁免自愿失败。目前使用时不扣驱散次数（尚未实装）。（代价：从本职业 9 级起每天少 1 个 5 环法术位。）'),
+    ('（该法术位的损失尚未实装）', '（从牧师 4 级起每天少一个 2 环法术位）'),
+]
+for r in rows:   # T 的说明改字（A类改字-逐段.tsv，源檔写 G11 的）：整句相同才换
+    d = r[h.index('Desc')]
+    for a, b in DESC_ADD:
+        if d == a.replace(' ', '_'): r[h.index('Desc')] = b.replace(' ', '_')
+# T 的说明改字：种族替换等级的法术位／已知法术／次数代价（SlotLoss／KnownLoss／UsesAdj 已实装），接在说明后面
+DESC_SUFFIX = {'SubDwarfClericL4': '（代价：从本职业 4 级起每天少 1 个 2 环法术位。）',
+    'SubDwarfClericL8': '（代价：从本职业 8 级起每天少 1 个 4 环法术位。）',
+    'SubDwarfSorcererL5': '（代价：从本职业 5 级起 2 环已知法术少 1 个。）',
+    'SubDwarfSorcererL9': '（代价：从本职业 9 级起 4 环已知法术少 1 个。）',
+    'SubGnomeBardL1': '（代价：从本职业 1 级起戏法少 2 个。）',
+    'SubGnomeBardL11': '（代价：从本职业 11 级起 4 环已知法术少 1 个。）',
+    'SubHalfElfBardL8': '（代价：从本职业 8 级起 4 环已知法术少 1 个。）',
+    'SubHalfOrcDruidL6': '（代价：野性变身每日次数少 1。）',
+    'SubRaptoranSorcererL5': '（代价：从本职业 5 级起 2 环已知法术少 1 个。）',
+    'SubRaptoranSorcererL11': '（代价：从本职业 11 级起 5 环已知法术少 1 个。）',
+    'SubSpellscaleBardL6': '（代价：从本职业 6 级起每天少 1 个 2 环法术位。）',
+    'SubDragonbloodSorcererL7': '（代价：从本职业 7 级起 1 环已知法术少 1 个；从本职业 7 级起 2 环已知法术少 1 个；从本职业 7 级起 3 环已知法术少 1 个。）',
+    'SubDragonbloodClericL5': '（代价：从本职业 5 级起每天少 1 个 3 环法术位。）',
+    'SubDragonbloodClericL9': '（代价：从本职业 9 级起每天少 1 个 5 环法术位。）'}
+for r in rows:
+    sf = DESC_SUFFIX.get(r[0])
+    if sf and not r[h.index('Desc')].endswith(sf.replace(' ', '_')): r[h.index('Desc')] += sf.replace(' ', '_')
+wr('fork_variant.2da', h, rows)
+for n in ('fork_feat_hit', 'fork_feat_skill', 'fork_foe'):
+    h, rows = merge(n, ('Feat', 'BaseItems') if n == 'fork_feat_hit' else ('Feat', 'Race') if n == 'fork_foe' else ('Feat', 'Skill', 'Cond', 'Versus'))
+    wr(n + '.2da', h, rows)
+for n in ('fork_feat_ability', 'fork_feat_speed', 'fork_feat_terrain'):
+    h, r = rd(os.path.join(HERE, n + '.2da')); wr(n + '.2da', h, r)
+for f in sorted(os.listdir(os.path.join(HERE, 'manual'))):
+    n = f[:-4]
+    if f.endswith('.2da') and not os.path.exists(os.path.join(OUT, f)):
+        h, r = rd(os.path.join(HERE, 'manual', f)); wr(f, h, r)
+for n in ('fork_extraslot', 'fork_spellcl'):
+    h, r = rd(os.path.join(HERE, 'manual2', n + '.2da')); wr(n + '.2da', h, r)
+# 其余 DS 表原样带过来（只有 DS 有）
+for f in sorted(os.listdir(DS)):
+    m = re.fullmatch(r'(fork_.+|cls_.+)\.draft\.2da', f)
+    if m and m.group(1) not in ('fork_vslot', 'fork_variant', 'fork_feat_hit', 'fork_feat_skill', 'fork_foe', 'fork_grapplemod'):
+        h, r = rd(os.path.join(DS, f)); wr(m.group(1) + '.2da', h, r)
+
+h, rows = merge('fork_grapplemod', ('Feat', 'Check', 'HoldOnly')); wr('fork_grapplemod.2da', h, rows)
+h, rows = merge('fork_spelllist', ('Feat', 'Spell', 'ToClass')); wr('fork_spelllist.2da', h, rows)
+h, rows = merge('fork_feat_save', ('Feat', 'SaveType')); wr('fork_feat_save.2da', h, rows)
+h, rows = merge('fork_featbonus', ('Feat', 'Kind')); wr('fork_featbonus.2da', h, rows)
+# ---- 第二轮抽查后的处理（DS 其他表语义不符，不交付；见 打包需求-G11.md）----
+BASEDIR = r'E:\Claude\Openwinter\專案資料\prc8-src\nwn\nwnprc\DocGen\trunk\base_nwn_files'
+def norm(x): return re.sub(r'[^a-z0-9]', '', x.lower())
+# fork_spelllist 的 Spell 必须是 spells.2da 行号，DS 写了标签：按标签查回行号
+hs, rs = rd(os.path.join(BASEDIR, 'spells.2da')); li = hs.index('Label')
+lab2row = {}
+for i, r in enumerate(rs):
+    lab2row.setdefault(norm(r[li]), i)
+h, rows = rd(os.path.join(OUT, 'fork_spelllist.2da')); si = h.index('Spell'); out = []; miss = []
+for r in rows:
+    k = norm(r[si])
+    if r[si].isdigit(): out.append(r)
+    elif k in lab2row: r[si] = str(lab2row[k]); out.append(r)
+    else: miss.append(r[si])
+wr('fork_spelllist.2da', h, out)
+print('spelllist 行', len(out), '查不到的法术标签', miss)
+# 不交付：占位或语义不符（条件性加值被写成无条件、NEED／unsure 占位、类型对不上）
+for n in ('fork_aura', 'fork_companion', 'fork_form', 'fork_natac', 'fork_resist'):
+    f = os.path.join(OUT, n + '.2da')
+    if os.path.exists(f): os.replace(f, os.path.join(OUT, n + '.不交付.2da'))
+h, rows = rd(os.path.join(OUT, 'fork_feat_save.2da'))
+wr('fork_feat_save.2da', h, [r for r in rows if r[0] not in ('28509', '28510', '28490')])
+# 山岭气概：强韧 +4 是 fork_featbonus 的 FORT，不是 fork_feat_save 的豁免类型
+hh, rr = rd(os.path.join(OUT, 'fork_featbonus.2da')); wr('fork_featbonus.2da', hh, rr + [['28510', 'FORT', '4']])
+# 自发神术：已知法术「像术士一样」→ 直接用本模组术士的已知表
+hb, rb = rd(os.path.join(BASEDIR, 'cls_spkn_sorc.2da')); wr('cls_spkn_spontdiv.2da', hb, [r[:len(hb)] for r in rb])
+
+# 专长 tsv
+def tsv(p): return [l.rstrip('\r\n').split('\t') for l in open(p, encoding='utf-8') if l.strip()] if os.path.exists(p) else [['']]
+mine = tsv(os.path.join(HERE, 'g11_feats.tsv')) + tsv(os.path.join(HERE, 'manual', 'feats.tsv'))[1:] + tsv(os.path.join(HERE, 'manual2', 'feats.tsv'))[1:] + tsv(os.path.join(HERE, 'manual3', 'feats.tsv'))[1:] + sum([tsv(os.path.join(HERE, 'manual%d' % i, 'feats.tsv'))[1:] for i in range(4, 12)], []); ds = tsv(os.path.join(DS, 'feats.draft.tsv'))
+exec(open(os.path.join(HERE, 'en_names.py'), encoding='utf-8').read())
+seen = {}; out = [ds[0]]
+for r in mine[1:] + ds[1:]:
+    if r[0] in seen: continue
+    r = [x.strip() for x in r]
+    if r[0].isdigit() and int(r[0]) >= 28560 and len(r) >= 7 and r[6] == 'NEED': r[6] = ''   # 仅标记专长，不需要法术
+    if r[0].isdigit() and int(r[0]) in EN and re.fullmatch(r'[A-Za-z0-9]+', r[1]): r[1] = EN[int(r[0])]
+    seen[r[0]] = 1; out.append(r + [''] * (len(ds[0]) - len(r)))
+open(os.path.join(OUT, 'feats.tsv'), 'w', encoding='utf-8', newline='\n').write('\n'.join('\t'.join(r) for r in out) + '\n')
+print('merged 完成：专长', len(out) - 1)
+# 批次 manual4..9 的其余效果表：并进 merged/（表头取并集，整行相同不重复）
+for i in range(4, 12):
+    d = os.path.join(HERE, 'manual%d' % i)
+    if not os.path.isdir(d): continue
+    for f in sorted(os.listdir(d)):
+        if not f.endswith('.2da') or f in ('fork_variant.2da', 'fork_vslot.2da'): continue
+        h, r = rd(os.path.join(d, f))
+        oh, orows = rd(os.path.join(OUT, f))
+        H = list(oh or h)
+        for c in h:
+            if c not in H: H.append(c)
+        rows, seen = [], set()
+        for hh, rr in ((oh, orows), (h, r)):
+            for x in rr:
+                d2 = dict(zip(hh or [], x)); row = [d2.get(c, '****') for c in H]
+                if tuple(row) in seen: continue
+                seen.add(tuple(row)); rows.append(row)
+        wr(f, H, rows)
+# 合并后接着算还原度标签（Restore 栏），免得每次重新产生都掉
+import subprocess
+subprocess.run([sys.executable, '-X', 'utf8', '-I', '-B', os.path.join(HERE, 'restore_tag.py')], check=True)

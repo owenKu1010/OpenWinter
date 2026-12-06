@@ -131,6 +131,11 @@ public static class Keyhole
             : m.Transparency is BaseMaterial3D.TransparencyEnum.Alpha or BaseMaterial3D.TransparencyEnum.AlphaDepthPrePass ? 0.3f : 0f);
         sm.SetShaderParameter("albedo", m.AlbedoColor);
         if (m.AlbedoTexture != null) sm.SetShaderParameter("texture_albedo", m.AlbedoTexture);
+        if (m.NormalEnabled && m.NormalTexture != null)
+        {
+            sm.SetShaderParameter("texture_normal", m.NormalTexture);
+            sm.SetShaderParameter("normal_scale", m.NormalScale);
+        }
         sm.SetShaderParameter("roughness", m.Roughness);
         sm.SetShaderParameter("metallic", m.Metallic);
         sm.SetShaderParameter("specular", m.MetallicSpecular);
@@ -144,7 +149,7 @@ public static class Keyhole
 
     /// <summary>Only the features world materials use (MaterialFactory); anything else is left alone.</summary>
     static bool Supported(StandardMaterial3D m) =>
-        m.NextPass == null && !m.EmissionEnabled && !m.NormalEnabled && !m.RimEnabled && !m.ClearcoatEnabled && !m.AnisotropyEnabled
+        m.NextPass == null && !m.EmissionEnabled && !m.RimEnabled && !m.ClearcoatEnabled && !m.AnisotropyEnabled
         && !m.AOEnabled && !m.HeightmapEnabled && !m.SubsurfScatterEnabled && !m.BacklightEnabled && !m.RefractionEnabled && !m.DetailEnabled
         && !m.VertexColorUseAsAlbedo && m.MetallicTexture == null && m.RoughnessTexture == null && !m.Uv1Triplanar
         && m.BillboardMode == BaseMaterial3D.BillboardModeEnum.Disabled && !m.ProximityFadeEnabled
@@ -158,10 +163,10 @@ public static class Keyhole
         && m.TextureFilter is BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic or BaseMaterial3D.TextureFilterEnum.LinearWithMipmaps;
 
     static string Variant(StandardMaterial3D m) =>
-        $"{m.Transparency}|{m.BlendMode}|{m.ShadingMode}|{m.CullMode}|{m.DiffuseMode}|{m.SpecularMode}|{m.DepthDrawMode}|{m.TextureFilter}|{m.TextureRepeat}|{m.DisableFog}|{m.AlbedoTexture != null}";
+        $"{m.Transparency}|{m.BlendMode}|{m.ShadingMode}|{m.CullMode}|{m.DiffuseMode}|{m.SpecularMode}|{m.DepthDrawMode}|{m.TextureFilter}|{m.TextureRepeat}|{m.DisableFog}|{m.AlbedoTexture != null}|{m.NormalEnabled && m.NormalTexture != null}";
 
     /// <summary>Shared cut calculation for the world surface and its highlight/mask passes.</summary>
-    public const string ShaderCode = """
+    public const string ShaderCode = FarCut.ShaderCode + """
 global uniform vec4 keyhole_view;
 global uniform vec4 keyhole_shape;
 global uniform vec4 keyhole_floor;
@@ -186,6 +191,7 @@ float keyhole_noise(vec3 x) {
 
 float keyhole_visibility(vec3 view_vertex, mat4 inverse_view, vec2 screen_uv, vec2 viewport_size, vec3 camera_position) {
 	// Keyhole: cut what stands between the camera and the player (see Keyhole.cs).
+	if (past_fog(view_vertex, inverse_view, camera_position)) return 0.0;
 	float depth = -view_vertex.z;
 	if (keyhole_view.w > 0.5 && depth < keyhole_view.z && distance(camera_position, keyhole_floor.yzw) < 0.05) {
 		vec3 world = (inverse_view * vec4(view_vertex, 1.0)).xyz;
@@ -218,6 +224,56 @@ float keyhole_visibility(vec3 view_vertex, mat4 inverse_view, vec2 screen_uv, ve
 }
 """;
 
+    /// <summary>
+    /// The enhanced style's wet ground (WeatherFx): what faces up darkens, walls a little, and the flattest ground holds
+    /// puddles that show some of the sky at glancing angles. ground_wet x: how wet; yzw: the sky's colour (linear).
+    /// </summary>
+    const string WetCode = """
+	if (ground_wet.x > 0.0) {
+		vec3 wet_normal = normalize(mat3(INV_VIEW_MATRIX) * NORMAL);
+		vec3 wet_place = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+		// Dry under a roof, an eave, a bridge (RainCover): something well above in the overhead picture, a few spots
+		// round this one so that the edge is soft.
+		float wet_open = 1.0;
+		if (rain_cover_box.z > 0.0) {
+			vec2 cover_at = (wet_place.xz - rain_cover_box.xy) * rain_cover_box.z;
+			if (all(greaterThan(cover_at, vec2(0.0))) && all(lessThan(cover_at, vec2(1.0)))) {
+				float reach = 0.35 * rain_cover_box.z;
+				float above = wet_place.y - rain_cover_box.w;
+				wet_open = 0.0;
+				for (int k = 0; k < 5; k++) {
+					vec2 o = k == 0 ? vec2(0.0) : vec2(k == 1 ? reach : k == 2 ? -reach : 0.0, k == 3 ? reach : k == 4 ? -reach : 0.0);
+					wet_open += 1.0 - smoothstep(0.25, 0.6, textureLod(rain_cover, cover_at + o, 0.0).r - above);
+				}
+				wet_open *= 0.2;
+			}
+		}
+		float wet = ground_wet.x * wet_open;
+		float wet_up = smoothstep(0.3, 0.8, wet_normal.y);
+		ALBEDO *= 1.0 - wet * mix(0.12, 0.35, wet_up);
+		vec2 wet_at = wet_place.xz;
+		float wet_pool = 0.7 * keyhole_noise(vec3(wet_at * 0.45, 3.0)) + 0.3 * keyhole_noise(vec3(wet_at * 1.7, 11.0));
+		// Pools spread as it goes on raining.
+		wet_pool = smoothstep(0.0, 0.22, wet_pool - mix(0.6, 0.18, ground_wet.x)) * smoothstep(0.93, 0.985, wet_normal.y) * wet_open;
+		float wet_glance = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
+		ALBEDO *= 1.0 - 0.4 * wet_pool;
+		EMISSION += ground_wet.yzw * visible * (wet_pool * (0.06 + 0.7 * wet_glance) + wet * wet_up * 0.1 * wet_glance);
+	}
+""";
+
+    static Vector4 _wet;
+    /// <summary>How wet the ground is now (0 dry).</summary>
+    public static float Wetness => _wet.X;
+    /// <summary>How wet the ground is (0 to 1), and the sky its puddles show.</summary>
+    public static void SetWet(float wet, Color sky)
+    {
+        var linear = sky.SrgbToLinear();
+        var value = wet <= 0f ? Vector4.Zero : new Vector4(wet, linear.R, linear.G, linear.B);
+        if (value == _wet) return;
+        _wet = value;
+        RenderingServer.GlobalShaderParameterSet("ground_wet", value);
+    }
+
     /// <summary>The StandardMaterial3D shading for these features (as Godot generates it) with the cut added.</summary>
     static string Code(StandardMaterial3D m)
     {
@@ -240,6 +296,11 @@ float keyhole_visibility(vec3 view_vertex, mat4 inverse_view, vec2 screen_uv, ve
             BaseMaterial3D.TransparencyEnum.AlphaScissor => "\tALPHA *= albedo.a * albedo_tex.a;\n\tALPHA_SCISSOR_THRESHOLD = alpha_scissor_threshold;\n",
             _ => "",
         };
+        bool normal = m.NormalEnabled && m.NormalTexture != null;
+        string normalUniforms = normal ? $"uniform sampler2D texture_normal : hint_roughness_normal, {filter}, {repeat};\nuniform float normal_scale : hint_range(-16.0, 16.0);\n" : "";
+        string normalMap = normal ? "\tNORMAL_MAP = texture(texture_normal, base_uv).rgb;\n\tNORMAL_MAP_DEPTH = normal_scale;\n" : "";
+        // Rain wets what is solid and lit, where nothing stands over it (RainCover).
+        string wet = m.Transparency == BaseMaterial3D.TransparencyEnum.Disabled && m.ShadingMode == BaseMaterial3D.ShadingModeEnum.PerPixel && m.BlendMode == BaseMaterial3D.BlendModeEnum.Mix ? WetCode : "";
         return $$"""
 shader_type spatial;
 render_mode {{string.Join(", ", modes)}};
@@ -252,6 +313,10 @@ uniform float specular : hint_range(0.0, 1.0, 0.01);
 uniform float metallic : hint_range(0.0, 1.0, 0.01);
 uniform vec3 uv1_scale;
 uniform vec3 uv1_offset;
+
+{{normalUniforms}}global uniform vec4 ground_wet;
+global uniform sampler2D rain_cover;
+global uniform vec4 rain_cover_box;
 
 {{ShaderCode}}
 
@@ -269,7 +334,7 @@ void fragment() {
 {{alpha}}
 	float visible = keyhole_visibility(VERTEX, INV_VIEW_MATRIX, SCREEN_UV, VIEWPORT_SIZE, CAMERA_POSITION_WORLD);
 	if (visible <= 0.0) discard;
-	ALBEDO *= visible;
+{{normalMap}}{{wet}}	ALBEDO *= visible;
 }
 """;
     }

@@ -234,6 +234,11 @@ public sealed class ItemVisual
     public ushort[] ArmorParts = Array.Empty<ushort>();
     /// <summary>The item's Light property: colour (iprp_color.2da row, 255 = no light) and brightness (iprp_lightcost.2da row).</summary>
     public byte LightColor = NoLight, LightLevel;
+    /// <summary>
+    /// The item's Visual Effect properties (ITEM_PROPERTY_VISUALEFFECT, itempropdef row 84), permanent and temporary ones (a spell's
+    /// flaming weapon): the iprp_visualfx.2da rows to draw on the item's model. Empty when it has none. Sent again when one is added or runs out.
+    /// </summary>
+    public ushort[] VisualEffects = Array.Empty<ushort>();
     public const byte NoLight = 255;
     /// <summary>Bit 7 of <see cref="LightLevel"/>: the carrier's light reaches twice as far (a fork race's torchlight).</summary>
     public const byte DoubleLightFlag = 0x80;
@@ -242,8 +247,8 @@ public sealed class ItemVisual
     /// <summary>How many times the light's usual radius it is drawn at.</summary>
     public float LightScale => (LightLevel & DoubleLightFlag) != 0 ? 2f : 1f;
 
-    public void Write(MessageWriter w) => w.I32(Slot).I32(BaseItem).U16s(ModelParts).Bytes(Colors).U16s(ArmorParts).U8(LightColor).U8(LightLevel);
-    public static ItemVisual Read(MessageReader r) => new() { Slot = r.I32(), BaseItem = r.I32(), ModelParts = r.U16s(), Colors = r.Bytes(), ArmorParts = r.U16s(), LightColor = r.U8(), LightLevel = r.U8() };
+    public void Write(MessageWriter w) => w.I32(Slot).I32(BaseItem).U16s(ModelParts).Bytes(Colors).U16s(ArmorParts).U8(LightColor).U8(LightLevel).U16s(VisualEffects);
+    public static ItemVisual Read(MessageReader r) => new() { Slot = r.I32(), BaseItem = r.I32(), ModelParts = r.U16s(), Colors = r.Bytes(), ArmorParts = r.U16s(), LightColor = r.U8(), LightLevel = r.U8(), VisualEffects = r.U16s() };
 }
 
 [Flags]
@@ -284,6 +289,12 @@ public enum ObjectFlags : uint
     Blinded = 524288,
     /// <summary>Player character dying (0 to -9 hit points): lies in the death pose until healed, raised or dead.</summary>
     Dying = 1048576,
+    /// <summary>Creature walking on deep water (接口 302): drawn on the surface, not down where swimmers are.</summary>
+    OnWater = 2097152,
+    /// <summary>Creature on the ethereal layer of its area (接口 330): its own player sees the world misty and grey.</summary>
+    EtherealView = 4194304,
+    /// <summary>Creature on the shadow layer of its area (接口 330): its own player sees the world dim.</summary>
+    ShadowView = 8388608,
 }
 
 public sealed class SpawnMessage

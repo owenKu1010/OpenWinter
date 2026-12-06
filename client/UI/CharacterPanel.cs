@@ -23,6 +23,8 @@ public partial class CharacterPanel : UiTheme.Window
     int _tab;
     /// <summary>专长页的搜索关键字（重绘后保留）。</summary>
     string _featFilter = "";
+    /// <summary>The feat whose details are open on the Feats page (feat.2da row), -1 for none; kept across redraws.</summary>
+    int _featSelected = -1;
     bool _trainedOnly;
     JsonDocument? _last;
     readonly Dictionary<string, Texture2D?> _icons = new();
@@ -36,10 +38,6 @@ public partial class CharacterPanel : UiTheme.Window
         "Skill points every level, a wizard's spells (bonus spells and save DCs), and skills such as Lore, Search and Spellcraft.",
         "Will saves, the spells of clerics, druids, paladins and rangers, and skills such as Heal, Listen and Spot.",
         "The spells of sorcerers and bards, turning undead, and social skills such as Persuade, Bluff and Intimidate.",
-    };
-    static readonly Dictionary<int, string> FeatCategories = new()
-    {
-        [5] = "Class and racial", [1] = "Combat", [2] = "Active combat", [3] = "Defensive", [4] = "Magical", [6] = "Other",
     };
 
     public static CharacterPanel Create(ClientSession session)
@@ -60,7 +58,43 @@ public partial class CharacterPanel : UiTheme.Window
         _content.AddChild(Ui.Text("Loading…", Ui.TextStyle.Secondary));
         CharacterSheetRefresh.Attach(this, Session);
         Session.NotifyReceived += OnNotify;
-        TreeExiting += () => Session.NotifyReceived -= OnNotify;
+        VariantPickWindow.Changed += OnVariantPicks;
+        RacePickWindow.Changed += OnVariantPicks;
+        TreeExiting += () => { Session.NotifyReceived -= OnNotify; VariantPickWindow.Changed -= OnVariantPicks; RacePickWindow.Changed -= OnVariantPicks; };
+    }
+
+    /// <summary>The classes and levels the variant choices were last asked for (asked again when they change).</summary>
+    string _variantAsked = "";
+    Button? _variantButton, _raceButton;
+    /// <summary>The creature the racial choices were last asked for (request 457).</summary>
+    uint _raceAsked;
+
+    void OnVariantPicks()
+    {
+        if (_raceButton != null && IsInstanceValid(_raceButton))
+        {
+            _raceButton.Visible = RacePickWindow.Any;
+            _raceButton.Modulate = RacePickWindow.AnyPending ? Palette.AccentBright : Colors.White;
+            _raceButton.TooltipText = UiLanguage.T(RacePickWindow.AnyPending ? "Your race leaves a choice still to make." : "The choices your race leaves to you.");
+        }
+        if (_variantButton == null || !IsInstanceValid(_variantButton)) return;
+        _variantButton.Visible = VariantPickWindow.Any;
+        _variantButton.Modulate = VariantPickWindow.AnyPending ? Palette.AccentBright : Colors.White;
+        _variantButton.TooltipText = UiLanguage.T(VariantPickWindow.AnyPending
+            ? "A class variant of yours leaves a choice still to make."
+            : "The choices your class variants leave to you.");
+    }
+
+    /// <summary>Asks the server, once per change of classes or levels, what each class's variants leave to choose.</summary>
+    void AskVariantPicks(JsonElement d)
+    {
+        var classes = d.GetProperty("classes").EnumerateArray().Select(c => (Id: I(c, "id"), Level: I(c, "level"))).ToList();
+        string key = Session.ControlledId + "|" + string.Join(";", classes.Select(c => $"{c.Id}:{c.Level}"));
+        if (_raceAsked != Session.ControlledId) { _raceAsked = Session.ControlledId; Session.Request("race-pick-list", new { }); }
+        if (key == _variantAsked) return;
+        if (_variantAsked.Split('|')[0] != key.Split('|')[0]) VariantPickWindow.ByClass.Clear();   // another character
+        _variantAsked = key;
+        foreach (var c in classes) Session.Request("variant-pick-list", new { @class = c.Id });
     }
 
     public void Toggle()
@@ -87,11 +121,14 @@ public partial class CharacterPanel : UiTheme.Window
             if (Visible) Session.Request("character");
             return;
         }
+        if (m.Kind == VariantPickWindow.Kind) { VariantPickWindow.Take(m); return; }
+        if (m.Kind == RacePickWindow.Kind) { RacePickWindow.Take(m); return; }
         if (m.Kind != "character-sheet" || m.Subject != Session.ControlledId) return;
         if (_last?.RootElement.GetRawText() == m.Json) return;
         _last?.Dispose();
         _last = JsonDocument.Parse(m.Json);
         Fill(_last.RootElement);
+        AskVariantPicks(_last.RootElement);
     }
 
     /// <summary>
@@ -104,8 +141,60 @@ public partial class CharacterPanel : UiTheme.Window
         int flat = I(weapon, "flat");
         var text = $"{I(weapon, "diceMin")}-{I(weapon, "diceMax")}" + (flat > 0 ? $" + {flat}" : flat < 0 ? $" - {-flat}" : "");
         if (weapon.TryGetProperty("bonuses", out var bonuses) && bonuses.ValueKind == JsonValueKind.Array)
-            foreach (var b in bonuses.EnumerateArray()) text += $", +{S(b, "amount")} {S(b, "type")}";
+            foreach (var b in bonuses.EnumerateArray())
+            {
+                text += $", +{S(b, "amount")} {S(b, "type")}";
+                if (S(b, "vs") is { Length: > 0 } vs) text += " " + UiLanguage.F("vs {0}", UiLanguage.T(vs));
+            }
         return text;
+    }
+
+    /// <summary>Resistances, damage reduction, immunities, fast healing and templates; spell effects carry a tag.</summary>
+    static void AddProtections(Control list, JsonElement d)
+    {
+        if (!d.TryGetProperty("protections", out var p) || p.ValueKind != JsonValueKind.Object) return;
+        string Tag(JsonElement x)
+        {
+            if (!B(x, "temp")) return "";
+            int sec = I(x, "left");
+            string left = sec <= 0 ? "" : sec < 600 ? UiLanguage.F(", {0} rounds left", (sec + 5) / 6) : UiLanguage.F(", {0} min left", (sec + 59) / 60);
+            return left.Length == 0 ? UiLanguage.T(" (spell)") : UiLanguage.F(" (spell{0})", left);
+        }
+        string Join(IEnumerable<string> xs) => string.Join(UiLanguage.T(", "), xs);
+        string Types(string keys) => string.Join(" / ", keys.Split(" / ").Select(UiLanguage.T));
+        if (p.TryGetProperty("templates", out var ts) && ts.ValueKind == JsonValueKind.Array && ts.GetArrayLength() > 0)
+            list.AddChild(StatRow("book", UiLanguage.T("Templates"), Join(ts.EnumerateArray().Select(t => S(t, "name"))),
+                UiLanguage.T("Creature templates applied to this character (lycanthropy, vampirism and the like)."), UiLanguage.T("Templates")));
+        if (p.TryGetProperty("resists", out var rs) && rs.ValueKind == JsonValueKind.Array && rs.GetArrayLength() > 0)
+            list.AddChild(StatRow("magic", UiLanguage.T("Energy resistance"), Join(rs.EnumerateArray().Select(r => Types(S(r, "type")) + " " + I(r, "amount") + Tag(r))),
+                UiLanguage.T("The first points of each listed kind of damage are ignored with every blow."), UiLanguage.T("Energy resistance")));
+        if (p.TryGetProperty("reductions", out var dr) && dr.ValueKind == JsonValueKind.Array && dr.GetArrayLength() > 0)
+            list.AddChild(StatRow("armor", UiLanguage.T("Damage reduction"), Join(dr.EnumerateArray().Select(r => I(r, "amount") + "/" + Bypass(S(r, "bypass")) + (I(r, "pool") > 0 ? UiLanguage.F(" (left {0})", I(r, "pool")) : "") + Tag(r))),
+                UiLanguage.T("Each blow loses this many points unless it is made with the material or magic named after the slash."), UiLanguage.T("Damage reduction")));
+        if (p.TryGetProperty("immunities", out var im) && im.ValueKind == JsonValueKind.Array && im.GetArrayLength() > 0)
+            list.AddChild(StatRow("shield", UiLanguage.T("Immunities"), Join(im.EnumerateArray().Select(x => UiLanguage.T(S(x, "name")) + Tag(x))),
+                UiLanguage.T("Effects of these kinds do not affect you at all."), UiLanguage.T("Immunities")));
+        if (p.TryGetProperty("damageImmunities", out var di) && di.ValueKind == JsonValueKind.Array && di.GetArrayLength() > 0)
+            list.AddChild(StatRow("shield", UiLanguage.T("Damage immunity"), Join(di.EnumerateArray().Select(r => Types(S(r, "type")) + " " + I(r, "percent") + "%" + Tag(r))),
+                UiLanguage.T("This share of each listed kind of damage is ignored."), UiLanguage.T("Damage immunity")));
+        int regen = I(p, "regen");
+        if (regen > 0)
+            list.AddChild(StatRow("heart", UiLanguage.T("Fast healing"), UiLanguage.F("{0} per round", regen),
+                UiLanguage.T("Hit points regained every round, even in combat."), UiLanguage.T("Fast healing")));
+    }
+
+    /// <summary>"silver|coldiron" or "good+silver" in the player's language; "" (any weapon) and "-" (nothing) stay short.</summary>
+    static string Bypass(string text)
+    {
+        if (text.Length == 0) return UiLanguage.T("magic");
+        if (text == "-") return "-";
+        string Name(string t) => UiLanguage.T(t.ToLowerInvariant() switch
+        {
+            "coldiron" => "Cold iron", "silver" => "Silver", "adamantine" => "Adamantine", "magic" => "Magic", "epic" => "Epic",
+            "good" => "Good", "evil" => "Evil", "lawful" => "Lawful", "chaotic" => "Chaotic",
+            "bludgeoning" => "Bludgeoning", "piercing" => "Piercing", "slashing" => "Slashing", _ => t,
+        });
+        return string.Join(UiLanguage.T(" or "), text.Split('|').Select(a => string.Join("+", a.Split('+').Select(Name))));
     }
 
     static string Signed(int v) => v >= 0 ? $"+{v}" : v.ToString();
@@ -186,8 +275,8 @@ public partial class CharacterPanel : UiTheme.Window
             var h = Ui.HBox(6);
             if (GameIcon(S(c, "icon")) is { } ci)
                 h.AddChild(new TextureRect { Texture = ci, CustomMinimumSize = new Vector2(22, 22), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered });
-            h.AddChild(Ui.Text(S(c, "name"), Ui.TextStyle.Strong, null, Palette.FontSmall + 1));
-            h.AddChild(Ui.Text(I(c, "level").ToString(), Ui.TextStyle.Strong, Palette.AccentBright, Palette.FontSmall + 1));
+            h.AddChild(Ui.Text(S(c, "name"), Ui.TextStyle.Strong, null, 14));
+            h.AddChild(Ui.Text(I(c, "level").ToString(), Ui.TextStyle.Strong, Palette.AccentBright, 14));
             chip.AddChild(h);
             classes.AddChild(chip);
         }
@@ -207,7 +296,7 @@ public partial class CharacterPanel : UiTheme.Window
         xpLabel.AddThemeFontOverride("font", Fonts.UiBold);
         xpLabel.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         top.AddChild(xpLabel);
-        top.AddChild(Ui.Text(last ? $"{xp:N0}" : $"{xp:N0} / {next:N0}", Ui.TextStyle.Strong, null, Palette.FontSmall));
+        top.AddChild(Ui.Text(last ? $"{xp:N0}" : $"{xp:N0} / {next:N0}", Ui.TextStyle.Strong, null, 13));
         lvl.AddChild(top);
         var bar = new Bar
         {
@@ -222,6 +311,23 @@ public partial class CharacterPanel : UiTheme.Window
         hl.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         hl.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         bottom.AddChild(hl);
+        var planner = Ui.Button("Plan levels", () => ClassPlannerWindow.Show(GetParent(), Session));
+        planner.TooltipText = UiLanguage.T("Lay out your next levels and see when a prestige class can be taken.");
+        bottom.AddChild(planner);
+        if (S(d, "race").Contains("kobold", StringComparison.OrdinalIgnoreCase) || S(d, "race").Contains("狗头"))
+        {
+            var rite = Ui.Button("Dragon rite", () => KoboldRiteWindow.Show(GetParent(), Session));
+            rite.TooltipText = UiLanguage.T("The kobold's Dragon Rite and Greater Dragon Rite (table-top rules).");
+            bottom.AddChild(rite);
+        }
+        var classIds = d.GetProperty("classes").EnumerateArray().Select(c => I(c, "id")).ToArray();
+        _variantButton = Ui.Button("Variant choices", () => VariantPickWindow.Show(GetParent(), Session, classIds));
+        _variantButton.Name = "VariantChoices";
+        bottom.AddChild(_variantButton);
+        _raceButton = Ui.Button("Racial choices", () => RacePickWindow.Show(GetParent(), Session));
+        _raceButton.Name = "RaceChoices";
+        bottom.AddChild(_raceButton);
+        OnVariantPicks();
         _levelUp = Ui.Button("Level Up", () => LevelUpRequested?.Invoke(), "PrimaryButton", "levelup");
         _levelUp.CustomMinimumSize = new Vector2(128, 34);
         _levelUp.TooltipText = UiLanguage.F("You have enough experience to reach level {0}.", level + 1);
@@ -246,7 +352,7 @@ public partial class CharacterPanel : UiTheme.Window
         foreach (var a in d.GetProperty("abilities").EnumerateArray())
         {
             int index = i++;
-            int score = I(a, "score"), bas = I(a, "base"), mod = I(a, "mod");
+            int score = I(a, "score"), bas = I(a, "base"), plain = I(a, "plain"), mod = I(a, "mod");
             var card = new TipPanel { CustomMinimumSize = new Vector2(122, 84), MouseFilter = MouseFilterEnum.Stop };
             card.AddThemeStyleboxOverride("panel", Styles.Box(Palette.Bg2, Palette.Radius, Palette.Line, 1, 10, 8));
             Hover(card, Styles.Box(Palette.Bg2, Palette.Radius, Palette.Line, 1, 10, 8), Styles.Box(Palette.Bg3, Palette.Radius, Palette.AccentDim, 1, 10, 8));
@@ -258,15 +364,16 @@ public partial class CharacterPanel : UiTheme.Window
             v.AddChild(label);
             var nums = Ui.HBox(8);
             nums.MouseFilter = MouseFilterEnum.Ignore;
-            var color = score > bas ? Palette.Success : score < bas ? Palette.Danger : Palette.Text;
+            var color = score > plain ? Palette.Success : score < plain ? Palette.Danger : Palette.Text;
             var big = Ui.Text(score.ToString(), Ui.TextStyle.Display, color, 32);
             nums.AddChild(big);
             nums.AddChild(Ui.Spacer());
-            var modChip = Chip.Create(Signed(mod), mod > 0 ? Palette.Accent : mod < 0 ? Palette.Danger : Palette.TextSecondary, fontSize: Palette.FontSmall);
+            var modChip = Chip.Create(Signed(mod), mod > 0 ? Palette.Accent : mod < 0 ? Palette.Danger : Palette.TextSecondary, fontSize: 13);
             nums.AddChild(modChip);
             v.AddChild(nums);
             var rows = new List<(string, string, Color?)> { ("Modifier", Signed(mod), null), ("Base score", bas.ToString(), null) };
-            if (score != bas) rows.Add(("From effects and items", Signed(score - bas), score > bas ? Palette.Success : Palette.Danger));
+            if (plain != bas) rows.Add(("From the creature skin", Signed(plain - bas), null));
+            if (score != plain) rows.Add(("From effects and items", Signed(score - plain), score > plain ? Palette.Success : Palette.Danger));
             card.Tooltip = () => Tip.Card(AbilityFull[index], $"Score {score}", AbilityAffects[index], rows: rows);
             grid.AddChild(card);
         }
@@ -364,7 +471,7 @@ public partial class CharacterPanel : UiTheme.Window
                 bool open = main ? Settings.Current.Interface.SheetMainDamage : Settings.Current.Interface.SheetOffDamage;
                 var row = StatRow("combat", main ? UiLanguage.T("Attack bonus") : UiLanguage.T("Off-hand attack"), attack,
                     UiLanguage.F("{0} · damage {1}", weaponName, damage), UiLanguage.T("Weapon attack bonus"));
-                var chevron = Ui.Text(open ? "▾" : "▸", Ui.TextStyle.Caption, Palette.TextSecondary, Palette.FontSmall);
+                var chevron = Ui.Text(open ? "▾" : "▸", Ui.TextStyle.Caption, Palette.TextSecondary, 13);
                 chevron.MouseFilter = MouseFilterEnum.Ignore;
                 ((HBoxContainer)row.GetChild(0)).AddChild(chevron);
 
@@ -398,6 +505,7 @@ public partial class CharacterPanel : UiTheme.Window
         // 多次攻击的完整命中链在上面主手/副手的攻击加值里。
         list.AddChild(StatRow("combat", UiLanguage.T("Base attack"), Signed(bab), UiLanguage.F("{0} attacks per round; extra attacks (haste, flurry and the like) count at the highest bonus.", attacks), UiLanguage.T("Base attack bonus")));
         list.AddChild(StatRow("magic", UiLanguage.T("Spell resistance"), I(d, "spellResistance").ToString(), UiLanguage.T("A hostile spell must roll d20 + caster level to reach this number before it can affect you."), UiLanguage.T("Spell resistance")));
+        AddProtections(list, d);
         int asf = I(d, "arcaneFailure");
         list.AddChild(StatRow("book", "Arcane failure", asf + "%", "The chance that an arcane spell with a somatic component fails because of the armour and shield you wear.", "Arcane failure",
             asf > 0 ? Palette.Warning : null));
@@ -418,7 +526,7 @@ public partial class CharacterPanel : UiTheme.Window
         ll.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         loadRow.AddChild(ll);
         bool burdened = normal > 0 && weight > normal;
-        loadRow.AddChild(Ui.Text(normal > 0 ? $"{weight / 10.0:0.#} / {normal / 10.0:0} lb" : $"{weight / 10.0:0.#} lb", Ui.TextStyle.Strong, burdened ? Palette.Warning : null, Palette.FontSmall + 1));
+        loadRow.AddChild(Ui.Text(normal > 0 ? $"{weight / 10.0:0.#} / {normal / 10.0:0} lb" : $"{weight / 10.0:0.#} lb", Ui.TextStyle.Strong, burdened ? Palette.Warning : null, 14));
         load.AddChild(loadRow);
         if (normal > 0)
         {
@@ -480,7 +588,7 @@ public partial class CharacterPanel : UiTheme.Window
         var l = Ui.Text(label, Ui.TextStyle.Small);
         l.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         h.AddChild(l);
-        h.AddChild(Ui.Text(value, Ui.TextStyle.Strong, color, Palette.FontSmall + 1));
+        h.AddChild(Ui.Text(value, Ui.TextStyle.Strong, color, 14));
         row.AddChild(h);
         row.Tooltip = () => Tip.Card(title, value, explain);
         return row;
@@ -499,7 +607,7 @@ public partial class CharacterPanel : UiTheme.Window
         var h = Ui.HBox(8);
         h.MouseFilter = MouseFilterEnum.Ignore;
         h.AddChild(new Control { CustomMinimumSize = new Vector2(24, 0) });   // 与上方图标列对齐
-        var text = Ui.Text(UiLanguage.F("{0} - damage {1}", weaponName, damage), Ui.TextStyle.Small, Palette.TextSecondary, Palette.FontSmall);
+        var text = Ui.Text(UiLanguage.F("{0} - damage {1}", weaponName, damage), Ui.TextStyle.Small, Palette.TextSecondary, 13);
         text.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         text.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         h.AddChild(text);
@@ -525,7 +633,7 @@ public partial class CharacterPanel : UiTheme.Window
         h.MouseFilter = MouseFilterEnum.Ignore;
         h.AddChild(new Control { CustomMinimumSize = new Vector2(24, 0) });   // 与上方图标列对齐
         string range = CritRange(threat);
-        var text = Ui.Text(UiLanguage.F("Critical: {0} / x{1}", range, mult), Ui.TextStyle.Small, Palette.TextSecondary, Palette.FontSmall);
+        var text = Ui.Text(UiLanguage.F("Critical: {0} / x{1}", range, mult), Ui.TextStyle.Small, Palette.TextSecondary, 13);
         text.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         text.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         h.AddChild(text);
@@ -623,14 +731,14 @@ public partial class CharacterPanel : UiTheme.Window
             row.AddChild(h);
             var icon = GameIcon(S(s, "icon"));
             h.AddChild(new TextureRect { Texture = icon, CustomMinimumSize = new Vector2(26, 26), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, MouseFilter = MouseFilterEnum.Ignore });
-            var n = Ui.Text(name, ranks > 0 ? Ui.TextStyle.Body : Ui.TextStyle.Secondary, null, Palette.FontSmall + 1);
+            var n = Ui.Text(name, ranks > 0 ? Ui.TextStyle.Body : Ui.TextStyle.Secondary, null, 14);
             n.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             n.ClipText = true;
             h.AddChild(n);
             if (armour) h.AddChild(Icons.Rect("armor", 14, acp > 0 ? Palette.Warning : Palette.TextMuted with { A = 0.5f }));
             if (key.Length > 0) h.AddChild(Fixed(Chip.Create(key, Palette.TextSecondary, fontSize: 10), 36, HorizontalAlignment.Center));
-            h.AddChild(Fixed(Ui.Text(ranks.ToString(), Ui.TextStyle.Secondary, ranks > 0 ? Palette.TextSecondary : Palette.TextMuted, Palette.FontSmall + 1), 40, HorizontalAlignment.Right));
-            var tl = Ui.Text(total < 0 ? "—" : total.ToString(), Ui.TextStyle.Number, total < 0 ? Palette.TextMuted : ranks > 0 ? Palette.AccentBright : Palette.Text, Palette.FontLarge);
+            h.AddChild(Fixed(Ui.Text(ranks.ToString(), Ui.TextStyle.Secondary, ranks > 0 ? Palette.TextSecondary : Palette.TextMuted, 14), 40, HorizontalAlignment.Right));
+            var tl = Ui.Text(total < 0 ? "—" : total.ToString(), Ui.TextStyle.Number, total < 0 ? Palette.TextMuted : ranks > 0 ? Palette.AccentBright : Palette.Text, 17);
             h.AddChild(Fixed(tl, 46, HorizontalAlignment.Right));
             int abilityMod = abil.GetValueOrDefault(key);
             row.Tooltip = () =>
@@ -668,6 +776,8 @@ public partial class CharacterPanel : UiTheme.Window
         return c;
     }
 
+    readonly HashSet<string> _openFeatGroups = new();
+
     Control FeatsTab(JsonElement d)
     {
         var box = Ui.VBox(8);
@@ -676,6 +786,7 @@ public partial class CharacterPanel : UiTheme.Window
         // 搜索框：按名字、分类或描述过滤（和升级界面的专长搜索是一个用法）；内容重绘后仍保留关键字
         var search = new LineEdit { PlaceholderText = UiLanguage.T("Search feats…"), ClearButtonEnabled = true, Text = _featFilter };
         box.AddChild(search);
+        box.AddChild(Ui.Text(UiLanguage.T("Click a feat to read its full description."), Ui.TextStyle.Small));
 
         var scroll = new ScrollContainer
         {
@@ -692,7 +803,55 @@ public partial class CharacterPanel : UiTheme.Window
         box.AddChild(scroll);
 
         var feats = d.GetProperty("feats").EnumerateArray().ToList();
-        var order = FeatCategories.Keys.ToList();
+        // 分类和升级界面的专长列表是一套：服务器给的 kind（"class:N" 按授予职业单列一组），没有就退回 TOOLSCATEGORIES。
+        string GroupOf(JsonElement f) => S(f, "kind").StartsWith("class:", StringComparison.Ordinal) ? S(f, "kind")
+            : FeatPicking.TabOf(S(f, "name"), I(f, "category").ToString(), S(f, "kind"));
+        string LabelOf(JsonElement f)
+        {
+            string g = GroupOf(f);
+            return g.StartsWith("class:", StringComparison.Ordinal) && S(f, "kindName").Length > 0 ? S(f, "kindName")
+                : UiLanguage.T(FeatPicking.Tabs.FirstOrDefault(t => t.Key == FeatPicking.TabOf(S(f, "name"), I(f, "category").ToString(), S(f, "kind"))).Label ?? "Other");
+        }
+        int OrderOf(string g) => Math.Max(0, Array.FindIndex(FeatPicking.Tabs, t => t.Key == (g.StartsWith("class:", StringComparison.Ordinal) ? "class" : g)));
+
+        // 点一个专长，下面就展开它的详情（名字、分类、完整说明）；悬停提示还在，但不是每个人都方便悬停。
+        var detail = new PanelContainer { Name = "FeatDetail", SizeFlagsHorizontal = SizeFlags.ExpandFill, Visible = false };
+        detail.AddThemeStyleboxOverride("panel", Styles.Box(Palette.Bg2, Palette.RadiusSmall, Palette.AccentDim, 1, 10, 8));
+        box.AddChild(detail);
+
+        void ShowDetail()
+        {
+            foreach (var c in detail.GetChildren()) { detail.RemoveChild(c); c.QueueFree(); }
+            var f = feats.Where(x => I(x, "id") == _featSelected).Cast<JsonElement?>().FirstOrDefault();
+            detail.Visible = f != null;
+            if (f is not { } feat) return;
+            var v = Ui.VBox(6);
+            detail.AddChild(v);
+            var head = Ui.HBox(10);
+            var iconFrame = new PanelContainer { SizeFlagsVertical = SizeFlags.ShrinkCenter };
+            iconFrame.AddThemeStyleboxOverride("panel", Styles.Box(new Color(0, 0, 0, 0.4f), 4, Palette.Line, 1, 1));
+            iconFrame.AddChild(new TextureRect { Texture = GameIcon(S(feat, "icon")), CustomMinimumSize = new Vector2(40, 40), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered });
+            head.AddChild(iconFrame);
+            var titles = Ui.VBox(2);
+            titles.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            titles.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+            titles.AddChild(Ui.Text(S(feat, "name"), Ui.TextStyle.Body, null, 17));
+            titles.AddChild(Ui.Text(LabelOf(feat) + UiLanguage.T("feat"), Ui.TextStyle.Small));
+            head.AddChild(titles);
+            var close = Ui.Ghost("✕");
+            close.TooltipText = UiLanguage.T("Close");
+            close.Pressed += () => { _featSelected = -1; ShowDetail(); };
+            head.AddChild(close);
+            v.AddChild(head);
+            string text = S(feat, "description");
+            var body = Ui.Text(text.Length > 0 ? text : UiLanguage.T("No description."), text.Length > 0 ? Ui.TextStyle.Reading : Ui.TextStyle.ReadingItalic, null, 15);
+            body.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            body.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            body.CustomMinimumSize = new Vector2(300, 0);
+            var scrollBody = new ScrollContainer { CustomMinimumSize = new Vector2(0, 150), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+            scrollBody.AddChild(body);
+            v.AddChild(scrollBody);
+        }
 
         void Fill()
         {
@@ -703,27 +862,35 @@ public partial class CharacterPanel : UiTheme.Window
             {
                 if (_featFilter.Length == 0) return true;
                 if (S(f, "name").Contains(_featFilter, StringComparison.OrdinalIgnoreCase)) return true;
-                int cat = I(f, "category");
-                if (FeatCategories.GetValueOrDefault(cat, "Other").Contains(_featFilter, StringComparison.OrdinalIgnoreCase)) return true;
+                if (LabelOf(f).Contains(_featFilter, StringComparison.OrdinalIgnoreCase)) return true;
                 return S(f, "description").Contains(_featFilter, StringComparison.OrdinalIgnoreCase);
             }
 
             var shown = feats.Where(Match).ToList();
-            foreach (var group in shown.GroupBy(f => FeatCategories.ContainsKey(I(f, "category")) ? I(f, "category") : 6).OrderBy(g => order.IndexOf(g.Key)))
+            foreach (var group in shown.GroupBy(GroupOf).OrderBy(g => OrderOf(g.Key)).ThenBy(g => g.Key, StringComparer.Ordinal))
             {
-                list.AddChild(Ui.Section($"{UiLanguage.T(FeatCategories[group.Key])}  ·  {group.Count()}"));
+                list.AddChild(Ui.Section($"{LabelOf(group.First())}  ·  {group.Count()}"));
                 var grid = new GridContainer { Columns = 2, SizeFlagsHorizontal = SizeFlags.ExpandFill };
                 grid.AddThemeConstantOverride("h_separation", 6);
                 grid.AddThemeConstantOverride("v_separation", 6);
                 list.AddChild(grid);
-                foreach (var f in group)
+                void Tile(JsonElement f, GridContainer into)
                 {
                     string name = S(f, "name");
                     var icon = GameIcon(S(f, "icon"));
                     var tile = new TipPanel { MouseFilter = MouseFilterEnum.Stop, SizeFlagsHorizontal = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, 44) };
-                    var normal = Styles.Box(Palette.Bg2, Palette.RadiusSmall, Palette.Line, 1, 6, 4);
+                    bool selected = I(f, "id") == _featSelected;
+                    var normal = Styles.Box(selected ? Palette.Bg3 : Palette.Bg2, Palette.RadiusSmall, selected ? Palette.Accent : Palette.Line, 1, 6, 4);
                     tile.AddThemeStyleboxOverride("panel", normal);
                     Hover(tile, normal, Styles.Box(Palette.Bg3, Palette.RadiusSmall, Palette.AccentDim, 1, 6, 4));
+                    int featId = I(f, "id");
+                    tile.GuiInput += e =>
+                    {
+                        if (e is not InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) return;
+                        _featSelected = _featSelected == featId ? -1 : featId;
+                        ShowDetail();
+                        Fill();
+                    };
                     var h = Ui.HBox(8);
                     h.MouseFilter = MouseFilterEnum.Ignore;
                     tile.AddChild(h);
@@ -731,15 +898,37 @@ public partial class CharacterPanel : UiTheme.Window
                     iconFrame.AddThemeStyleboxOverride("panel", Styles.Box(new Color(0, 0, 0, 0.4f), 4, Palette.Line, 1, 1));
                     iconFrame.AddChild(new TextureRect { Texture = icon, CustomMinimumSize = new Vector2(32, 32), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, MouseFilter = MouseFilterEnum.Ignore });
                     h.AddChild(iconFrame);
-                    var n = Ui.Text(name, Ui.TextStyle.Body, null, Palette.FontSmall + 1);
+                    var n = Ui.Text(name, Ui.TextStyle.Body, null, 14);
                     n.SizeFlagsHorizontal = SizeFlags.ExpandFill;
                     n.SizeFlagsVertical = SizeFlags.ShrinkCenter;
                     n.AutowrapMode = TextServer.AutowrapMode.WordSmart;
                     n.CustomMinimumSize = new Vector2(110, 0);
                     h.AddChild(n);
-                    int category = I(f, "category");
-                    tile.Tooltip = () => Tip.Card(name, FeatCategories.GetValueOrDefault(category, "Other") + UiLanguage.T("feat"), S(f, "description"), icon, width: 380);
-                    grid.AddChild(tile);
+                    string label = LabelOf(f);
+                    tile.Tooltip = () => Tip.Card(name, label + UiLanguage.T("feat"), S(f, "description"), icon, width: 380);
+                    into.AddChild(tile);
+                }
+                // Feats of one kind (Weapon Focus of the simple weapons...) fold into one entry, the way the book lists them.
+                string FoldKey(JsonElement f) => I(f, "master") >= 0 ? I(f, "master") + "|" + S(f, "tier") : "";
+                var folds = group.Where(f => FoldKey(f).Length > 0).GroupBy(FoldKey).Where(g => g.Count() >= 2).ToDictionary(g => g.Key, g => g.ToList());
+                foreach (var f in group.Where(f => !folds.ContainsKey(FoldKey(f)))) Tile(f, grid);
+                foreach (var (key, members) in folds)
+                {
+                    string kind = S(members[0], "masterName"), tier = S(members[0], "tier");
+                    string title = tier.Length > 0 ? $"{kind}（{UiLanguage.T(tier)}）" : kind;
+                    bool open = _featFilter.Length > 0 || _openFeatGroups.Contains(key);
+                    var fold = Ui.Ghost($"{(open ? "▾" : "▸")} {title}  ·  {members.Count}");
+                    fold.Name = "FeatFold";
+                    fold.TooltipText = UiLanguage.T("Click to show or hide the feats of this kind.");
+                    string foldKey = key;
+                    fold.Pressed += () => { if (!_openFeatGroups.Remove(foldKey)) _openFeatGroups.Add(foldKey); Fill(); };
+                    list.AddChild(fold);
+                    if (!open) continue;
+                    var sub = new GridContainer { Columns = 2, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+                    sub.AddThemeConstantOverride("h_separation", 6);
+                    sub.AddThemeConstantOverride("v_separation", 6);
+                    list.AddChild(sub);
+                    foreach (var f in members) Tile(f, sub);
                 }
             }
             if (shown.Count == 0)
@@ -748,6 +937,7 @@ public partial class CharacterPanel : UiTheme.Window
 
         search.TextChanged += _ => Fill();
         Fill();
+        ShowDetail();
         return box;
     }
 
@@ -772,7 +962,7 @@ public partial class CharacterPanel : UiTheme.Window
             var l = Ui.Text(label, Ui.TextStyle.Small);
             l.CustomMinimumSize = new Vector2(84, 0);
             row.AddChild(l);
-            var v = Ui.Text(value, Ui.TextStyle.Body, null, Palette.FontSmall + 1);
+            var v = Ui.Text(value, Ui.TextStyle.Body, null, 14);
             v.AutowrapMode = TextServer.AutowrapMode.WordSmart;
             v.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             v.CustomMinimumSize = new Vector2(150, 0);
@@ -782,7 +972,11 @@ public partial class CharacterPanel : UiTheme.Window
         Fact("Race", S(d, "baseRace") is { Length: > 0 } br ? br : S(d, "race"));
         Fact("Subrace", S(d, "subrace"));
         Fact("Gender", S(d, "gender"));
-        Fact("Age", I(d, "age") > 0 ? I(d, "age").ToString() : "");
+        Fact("Age", I(d, "age") > 0
+            ? (I(d, "ageStage") is >= 1 and <= 3 and var stage
+                ? UiLanguage.F("{0} ({1})", I(d, "age"), UiLanguage.T(stage switch { 1 => "middle age", 2 => "old", _ => "venerable" }))
+                : I(d, "age").ToString())
+            : "");
         Fact("Deity", S(d, "deity") is { Length: > 0 } deity ? deity : "None");
         Fact("Alignment", S(d, "alignment"));
 

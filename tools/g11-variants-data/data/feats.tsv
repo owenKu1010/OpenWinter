@@ -1,0 +1,410 @@
+Feat	English	Chinese	Prerequisite	Kind	UsesPerDay	SpellNeeded
+28480	Kobold Spear Focus	狗头人矛专攻	狗头人战士替换等级	HIT		
+28481	Kobold Constitution Improvement	狗头人体质提升	狗头人战士替换等级	ABILITY		
+28482	Kobold Strength Improvement	狗头人力量提升	狗头人战士替换等级	ABILITY		
+28483	Kobold Quick Retreat	狗头人快速撤退	狗头人游荡者替换等级	SPEED		
+28484	Kobold Trap Insight I	狗头人灵机寻阱 I	狗头人游荡者替换等级	SKILL		
+28485	Kobold Trap Insight II	狗头人灵机寻阱 II	狗头人游荡者替换等级	SKILL		
+28486	Kobold Trap Insight III	狗头人灵机寻阱 III	狗头人游荡者替换等级	SKILL		
+28498	Axe Focus	斧头专攻	石之族裔矮人战士替换等级	HIT		
+28500	Blade Focus	剑刃专攻	天命族裔半精灵战士替换等级	HIT		
+28504	Stone Foe	石之宿敌	石之族裔矮人战士替换等级	FOE		
+28558	Underfoot Stride	地下步伐	龙之族裔狗头人游侠替换等级	TERRAIN		
+28834	Ravenloft Turning	鸦阁驱散	鸦阁牧师／圣武士：被驱散的不死先逃离，被困才摧毁	TURN		
+28830	Totem Improved Grapple	图腾精通擒抱	熊或巨蛇图腾野蛮人（不受先决条件限制）	GRAPPLE		
+28831	Totem Run	图腾奔跑	马或狮图腾野蛮人	SPEED		
+28832	Ape Totem Climb Speed	猿图腾攀爬速度	猿图腾野蛮人：攀爬速度等于一半地面速度	SPEED		
+28833	Ape Totem Climb Speed (full)	猿图腾攀爬速度（5 级）	猿图腾野蛮人：攀爬速度等于地面速度	SPEED		
+28800	Ape Totem Intimidation	猿图腾威吓	猿图腾野蛮人	SKILL		
+28801	Eagle Totem Keen Sight	鹰图腾锐目	鹰图腾野蛮人	SKILL		
+28802	Eagle Totem Lightning Reflexes	鹰图腾闪电反射	鹰图腾野蛮人	SAVE		
+28803	Lion Totem Stealth	狮图腾潜藏	狮图腾野蛮人	SKILL		
+28804	Serpent Totem Poison Resistance	巨蛇图腾抗毒	巨蛇图腾野蛮人	SAVE		
+28805	Serpent Totem Stealth	巨蛇图腾潜行	巨蛇图腾野蛮人	SKILL		
+28806	Whirlwind Rage	旋风狂暴	旋风狂暴野蛮人	RAGE		
+28807	Divine Bard	神圣吟游诗人	神圣吟游诗人	SPELLS		
+28808	Rebuke Dragons	呵斥龙类	龙之魔力 牧师或圣武士	TURN		
+28809	Monastic Cleric	修道牧师	修道牧师	SPELLS		
+29123	Bear Totem Rage Grapple	熊图腾狂暴擒抱	熊图腾野蛮人 5 级：狂暴中擒抱检定 +4	GRAPPLE		
+29124	Dragon Totem Paralysis and Sleep Saves	龙图腾抗麻痹睡眠	龙图腾野蛮人 2 级：对麻痹与睡眠效果的豁免 +2	SAVE		
+29125	Totem Frightful Presence	图腾气势凶猛	龙或鹰图腾野蛮人 5 级：气势凶猛（DC＝10＋野蛮人等级一半＋魅力调整值）	FEAR		
+29126	Wolf Totem Track	狼图腾追踪	狼图腾野蛮人 5 级：追踪（PHB）。用生存检定找到并跟随足迹；地面、数量、体型、时间、天气决定难度，没有追踪只能跟难度 10 以下的足迹。跟踪时半速无减值、全速检定 -5、两倍速 -20。只在 PnP 规则有效。	MARKER		
+29127	Horse Totem Handle Animal	马图腾驯养动物	马图腾野蛮人 3 级：照料马的驯养动物 +2	SKILL		
+29128	Horse Totem Ride	马图腾骑术	马图腾野蛮人 3 级：骑马的骑术 +2	SKILL		
+29129	Lion Totem Charge	狮图腾冲锋	狮图腾野蛮人 5 级：冲锋伤害 +2	DAMAGE		
+28810	Arcane Abjuration Domain	防护领域	领域法师	SPELLS		
+28811	Arcane Antimagic Domain	破魔领域	领域法师	SPELLS		
+28812	Arcane Battle Domain	战斗领域	领域法师	SPELLS		
+28813	Arcane Cold Domain	冻寒领域	领域法师	SPELLS		
+28814	Arcane Conjuration Domain	咒法领域	领域法师	SPELLS		
+28815	Arcane Divination Domain	预言领域	领域法师	SPELLS		
+28816	Arcane Enchantment Domain	惑控领域	领域法师	SPELLS		
+28817	Arcane Evocation Domain	塑能领域	领域法师	SPELLS		
+28818	Arcane Fire Domain	火焰领域	领域法师	SPELLS		
+28819	Arcane Illusion Domain	幻术领域	领域法师	SPELLS		
+28820	Arcane Necromancy Domain	死灵领域	领域法师	SPELLS		
+28821	Arcane Storm Domain	风暴领域	领域法师	SPELLS		
+28822	Arcane Transmutation Domain	变化领域	领域法师	SPELLS		
+28840	Aasimar Incarnate Substitution: Weapon Focus (Martial)	阿斯莫魂能师替换等级：武器擅长	魂之魔法种族替换等级（任意军用武器擅长与专攻）	MARKER		
+28841	Aasimar Incarnate Substitution: Incarnum Radiance (Su)	阿斯莫魂能师替换等级：魂能光辉(Su)	魂之魔法种族替换等级（武器视为善良）	MARKER		
+28842	Aasimar Incarnate Substitution: Shared Incarnum Radiance (Su)	阿斯莫魂能师替换等级：共享魂能光辉(Su)	魂之魔法种族替换等级（可共享给非邪恶盟友）	MARKER		
+28843	Dwarf Soulborn Substitution: Smite Heresy	矮人天魂者替换等级：打击异端	魂之魔法种族替换等级（战锤 +1）	MARKER		
+28844	Dwarf Soulborn Substitution: Stone Insight	矮人天魂者替换等级：岩石洞察	魂之魔法种族替换等级（洞察加值）	MARKER		
+28845	Dwarf Soulborn Substitution: Shared Incarnum Protection	矮人天魂者替换等级：共享魂能防护	魂之魔法种族替换等级（共享魂能防护）	MARKER		
+28846	Elf Soulborn Substitution: Smite Heresy (Ranged)	精灵天魂者替换等级：打击异端（远程）	魂之魔法种族替换等级（可远程用弓）	MARKER		
+28847	Elf Soulborn Substitution: Incarnum Protection	精灵天魂者替换等级：魂能防护	魂之魔法种族替换等级（魂能防护）	MARKER		
+28848	Elf Soulborn Substitution: Ancestral Alertness (Ex)	精灵天魂者替换等级：先祖警觉(Ex)	魂之魔法种族替换等级（昏暗视觉与洞察）	MARKER		
+28849	Gnome Incarnate Substitution: Racial Defense (Su)	侏儒魂能师替换等级：种族防御(Su)	魂之魔法种族替换等级（对地精、狗头人、巨人）	MARKER		
+28850	Gnome Incarnate Substitution: Detect Thoughts (Sp)	侏儒魂能师替换等级：侦测思想(Sp)	魂之魔法种族替换等级（头冠脉轮 1 次/日）	MARKER		
+28851	Gnome Incarnate Substitution: Shared Incarnum Radiance	侏儒魂能师替换等级：共享魂能光辉	魂之魔法种族替换等级（共享魂能光辉）	MARKER		
+28852	Halfling Totemist Substitution: Low-Light Vision (Su)	半身人图腾师替换等级：昏暗视觉(Su)	魂之魔法种族替换等级（昏暗视觉）	MARKER		
+28853	Halfling Totemist Substitution: Wild Vigor (Su)	半身人图腾师替换等级：野性精力(Su)	魂之魔法种族替换等级（野性精力）	MARKER		
+28854	Halfling Totemist Substitution: Fast Movement (Ex)	半身人图腾师替换等级：快速移动(Ex)	魂之魔法种族替换等级（速度 +10 尺）	MARKER		
+28855	Tiefling Incarnate Substitution: Darkvision (Su)	提夫林魂能师替换等级：黑暗视觉(Su)	魂之魔法种族替换等级（黑暗视觉）	MARKER		
+28856	Tiefling Incarnate Substitution: Incarnum Radiance (Su)	提夫林魂能师替换等级：魂能光辉(Su)	魂之魔法种族替换等级（非明亮区域隐蔽 20%）	MARKER		
+28857	Tiefling Incarnate Substitution: Telepathy (Su)	提夫林魂能师替换等级：心灵感应(Su)	魂之魔法种族替换等级（100 尺心灵感应）	MARKER		
+28858	Shamanic Invocation	萨满邪术	龙之魔力职业特性：龙之萨满5级	MARKER		
+28920	Paladin of Tyranny: Aura of Evil	专制圣武士：邪恶灵光	专制圣武士：邪恶灵光，力量等于圣武士等级，如同邪恶神祇的牧师	MARKER		
+28921	Paladin of Tyranny: Detect Good	专制圣武士：侦测善良	专制圣武士：随意使用侦测善良（类法术）	MARKER		
+28922	Paladin of Tyranny: Smite Good	专制圣武士：破善斩	专制圣武士：破善斩（超自然），成长与破邪斩相同	MARKER		
+28923	Paladin of Tyranny: Death Touch	专制圣武士：死亡之触	专制圣武士2级：死亡之触（超自然），取代圣疗	MARKER		
+28924	Paladin of Tyranny: Aura of Despair	专制圣武士：绝望圣光	专制圣武士3级：绝望圣光（超自然），10尺内敌人所有豁免 -2	MARKER		
+28925	Paladin of Tyranny: Rebuke Undead	专制圣武士：斥喝不死生物	专制圣武士4级：斥喝不死生物，取代驱散不死生物	MARKER		
+28926	Paladin of Tyranny: Inflict Disease	专制圣武士：引发疾病	专制圣武士6级：引发疾病（类法术），每周次数等于标准圣武士移除疾病的次数	MARKER		
+28927	Paladin of Tyranny Spells	专制圣武士法术	专制圣武士：圣武士法术表改为邪恶法术表	SPELLS		
+28928	Barbarian Bard Spells	野蛮吟游诗人法术	野蛮吟游诗人：吟游诗人法术表加入自然、野性法术	SPELLS		
+28929	Barbarian Bard: Illiteracy	野蛮吟游诗人：文盲	野蛮吟游诗人：与野蛮人一样是文盲，不能使用或抄录卷轴	MARKER		
+28930	Urban Tracking	城市追踪	城市巡林客1级：以收集信息追踪目标，取代追踪	MARKER		
+28931	Urban Ranger: Swift Tracker	城市巡林客：迅捷追踪者	城市巡林客8级：城市追踪每半小时检定一次且不受 -5 减值	MARKER		
+28932	Urban Ranger: Hide in Plain Sight	城市巡林客：躲藏目光（任意区域）	城市巡林客17级：躲藏目光不限自然地形	MARKER		
+28933	Urban Ranger Spells	城市巡林客法术	城市巡林客：巡林客法术表加入城市法术	SPELLS		
+28934	Urban Ranger Traits	城市巡林客特性	城市巡林客：动物伙伴不大于中型、野性认同仅半级、宿敌可选组织、没有穿林与伪装	MARKER		
+28935	Planar Ranger Traits	位面巡林客特性	位面巡林客：对天界或炼狱魔法兽的野性认同无惩罚（对动物 -4）；可选天界或炼狱版本动物伙伴；影响动物的法术也影响天界或炼狱版本动物	MARKER		
+28936	Druid Avenger: Rage	德鲁伊复仇者：狂暴	德鲁伊复仇者1级：狂暴(特异)每天1次，每5级多1次；没有高等狂暴、意志坚定、终极狂暴	MARKER		
+28937	Druid Avenger: Fast Movement	德鲁伊复仇者：健步如飞	德鲁伊复仇者：基本地面速度 +10 尺(同野蛮人，特异)	MARKER		
+28938	Druid Avenger: Tireless Rage	德鲁伊复仇者：不疲狂暴	德鲁伊复仇者17级：狂暴后不再疲乏	MARKER		
+28939	Druid Avenger Penalties	德鲁伊复仇者代价	德鲁伊复仇者：没有动物伙伴，不能把法术转换成召唤法术，野性认同检定 -4	MARKER		
+28940	Hunter Druid: Wisdom AC and Speed	猎手德鲁伊：无甲防御与速度	猎手德鲁伊：无甲 AC 加值(同武僧，用感知调整值)与快速移动(同武僧)	MARKER		
+28941	Hunter Druid: Track	猎手德鲁伊：追踪	猎手德鲁伊：奖励专长追踪；8级起快速追踪(同巡林客)	MARKER		
+28942	Hunter Druid: Favored Enemy	猎手德鲁伊：宿敌	猎手德鲁伊：宿敌(同巡林客)	MARKER		
+28943	Hunter Barbarian: Favored Enemy	猎人野蛮人：宿敌	猎人野蛮人：宿敌(同巡林客)	MARKER		
+28944	Hunter Barbarian: Improved Precise Shot	猎人野蛮人：精通精准射击	猎人野蛮人11级：箭术风格熟稔(精通精准射击)	MARKER		
+28945	Thug	暴徒	战士变体暴徒：每级技能点 4+智力；只熟练简易与军用武器和轻甲；城市追踪加入奖励专长表	MARKER		
+28946	Combat Sorcerer: Light Armor Casting	战斗术士：轻甲施法	战斗术士：穿轻甲施放术士法术没有奥术失败率	ASF		
+28947	Combat Sorcerer: Weapon Proficiency	战斗术士：武器擅长	战斗术士1级：任选一件军用轻武器或单手武器的擅长	MARKER		
+28948	Combat Reflexes	战斗反射	武僧战斗方式用：基础没有战斗反射专长行，标记	MARKER		
+28949	Improved Feint	精通佯攻	武僧战斗方式用：基础没有精通佯攻专长行，标记	MARKER		
+28950	Improved Sunder	精通击破武器	武僧战斗方式用：基础没有精通击破武器专长行，标记	MARKER		
+28951	Diehard	顽强	武僧战斗方式用：基础没有顽强专长行，标记	MARKER		
+28952	Monk Style Snake Strike: Escape Artist +2	武僧战斗方式蛇击流：脱逃 +2	武僧1级选蛇击流：脱逃检定 +2；6级奖励能力（由闪避专长授予的防御等级闪避加值提高到 +2(先决：平衡 4 级，脱逃 9 级)）未做	MARKER		
+28953	Monk Style Wuji (grapple and disarm): Tumble +2	武僧战斗方式无极流：翻滚 +2	武僧1级选无极流：翻滚检定 +2；6级奖励能力（防御式战斗或寓守于攻时，擒抱与卸除武器检定 +2(先决：翻滚 9 级，寓守于攻)）未做	SKILL		
+28954	Monk Style Fist and Foot: Balance +2	武僧战斗方式拳脚流：平衡 +2	武僧1级选拳脚流：平衡检定 +2；6级奖励能力（对试图冲撞或绊摔你的对手借机攻击 +2，避免被绊摔或冲撞的检定 +4(先决：平衡 9 级，翻滚 4 级)）未做	SKILL		
+28955	Monk Style Hidden Eye: Listen +2	武僧战斗方式隐目流：聆听 +2	武僧1级选隐目流：聆听检定 +2；6级奖励能力（徒手防御战斗、寓守于攻或完全防御时，闪避防御加值再 +1(先决：聆听 9 级，灵敏)）未做	SKILL		
+28956	Monk Style Destroying Strike: Intimidate +2	武僧战斗方式灭击流：威吓 +2	武僧1级选灭击流：威吓检定 +2；6级奖励能力（威吓使对手士气受挫后10轮内，对其冲撞与闯越的力量检定 +4(先决：威吓 4 级，表演舞蹈 4 级)）未做	SKILL		
+28957	Monk Style Passive (feint): Bluff +2	武僧战斗方式被动流：唬骗 +2	武僧1级选被动流：唬骗检定 +2；6级奖励能力（对失去敏捷加值的对手绊摔的力量检定 +4(先决：唬骗 4 级，察言观色 4 级，技能专攻唬骗)）未做	SKILL		
+28958	Monk Style Sleeping Tiger: Hide +2	武僧战斗方式睡虎流：躲藏 +2	武僧1级选睡虎流：躲藏检定 +2；6级奖励能力（每轮一次，对失去敏捷加值的对手轻型武器近战多 1d6(先决：躲藏 9 级，猛力攻击)）未做	SKILL		
+28959	Monk Style Eternal (endurance): Concentration +2	武僧战斗方式永恒流：专注 +2	武僧1级选永恒流：专注检定 +2；6级奖励能力（防御式战斗、寓守于攻或完全防御时伤害减免 2/-(先决：专注 9 级)）未做	SKILL		
+28960	Wilderness Rogue Special Abilities	荒野游荡者特殊能力	荒野游荡者：特殊能力(10、13、16、19级选取)的可选列表加入穿林(游侠7级)、伪装(游侠13级)、躲藏目光(游侠17级，先决伪装)	MARKER		
+28961	Brawler Rogue: Fighter Bonus Feats	正面游荡者：战士奖励专长	正面游荡者：偷袭的每个升级处改为一个战士奖励专长（先决照常）	MARKER		
+28962	Shapechanger Ranger	变形者巡林客	巡林客变体：荒野变形(仅限小型或中型动物)与健步如飞，失去战斗风格	MARKER		
+28963	Natural Features Wild Shape	自然特征荒野变形	德鲁伊变体：荒野变形改为5/8/11/15级可同时叠加的自然特征（灵活、水生、飞行、元素等），每个特征消耗一次荒野变形	MARKER		
+28970	Spontaneous Dispelling	自发解除	防护师变体：5级起放弃已准备法术(环数合计4以上，0环不算)自发施放解除魔法	MARKER		
+28971	Spontaneous Greater Dispelling	自发高等解除	防护师变体：11级起放弃已准备法术(环数合计7以上)自发施放高等解除魔法	MARKER		
+28972	Rapid Summoning	迅速召唤	咒法师变体：召唤怪物术施法时间改为一个标准动作	SPELLACTION		
+28973	Enhanced Summoning: Dispel DC +2	进阶召唤：解除难度+2	咒法师变体5级：别人解除你召唤的生物，解除检定 DC +2	MARKER		
+28974	Enhanced Summoning: Stats +2	进阶召唤：属性+2	咒法师变体10级：召唤的生物力量与体质 +2（强效召唤之外另加）	SUMMON		
+28975	Enhanced Summoning: Dispel DC +4	进阶召唤：解除难度+4	咒法师变体15级：解除检定 DC 再 +2（合计 +4）	MARKER		
+28976	Enhanced Summoning: Stats +4	进阶召唤：属性+4	咒法师变体20级：召唤的生物力量与体质再 +2（合计 +4）	SUMMON		
+28977	Spontaneous Summoning	自发召唤	咒法师变体：失去一个已准备法术，施放低一环的召唤怪物术	SPONT		
+28978	Enhanced Awareness	提升警觉	预言师变体：预言系法术 DC +1，察言观色成为本职技能	DC		
+28979	Cohort	部属	惑控师变体：6级起得到一名部属(领导力等级算法，惑控师等级-2)	MARKER		
+28980	Social Proficiency: Bluff	社交娴熟：唬骗	惑控师变体5/10/15/20级自选：唬骗 +2	SKILL		
+28981	Social Proficiency: Diplomacy	社交娴熟：交涉	惑控师变体5/10/15/20级自选：交涉 +2	SKILL		
+28982	Social Proficiency: Intimidate	社交娴熟：威吓	惑控师变体5/10/15/20级自选：威吓 +2	SKILL		
+28983	Social Proficiency: Sense Motive	社交娴熟：察言观色	惑控师变体5/10/15/20级自选：察言观色 +2	SKILL		
+28984	Energy Affinity: Acid	偏好能量：强酸	塑能师变体：施放强酸塑能系法术时施法者等级 +1	CL		
+28985	Energy Affinity: Cold	偏好能量：寒冷	塑能师变体：施放寒冷塑能系法术时施法者等级 +1	CL		
+28986	Energy Affinity: Electricity	偏好能量：电击	塑能师变体：施放电击塑能系法术时施法者等级 +1	CL		
+28987	Energy Affinity: Fire	偏好能量：火焰	塑能师变体：施放火焰塑能系法术时施法者等级 +1	CL		
+28988	Energy Affinity: Sonic	偏好能量：音波	塑能师变体：施放音波塑能系法术时施法者等级 +1	CL		
+28989	Chains of Disbelief	连环质疑	幻术师变体：幻术识破规则改动（别人沟通细节不再得 +4；识破后仍需意志豁免）	MARKER		
+28990	Shadow Shaper: Hide Intelligence	阴影塑造者：躲藏加智力	幻术师变体5级：躲藏检定另加智力调整值	MARKER		
+28991	Shadow Shaper: Illusion DC	阴影塑造者：幻术难度	幻术师变体10级：幻术法术豁免 DC +1	DC		
+28992	Shadow Shaper: Hide in Plain Sight	阴影塑造者：视线躲藏	幻术师变体15级：无需自然环境即可视线躲藏	MARKER		
+28993	Shadow Shaper: Shadow Blend	阴影塑造者：融入阴影	幻术师变体20级：任何照明给予隐蔽的情形下获得全隐蔽	MARKER		
+28994	Illusion Mastery	幻术掌控	幻术师变体：新学的幻术法术视同已应用法术熟稔	MARKER		
+28995	Skeletal Minion	骷髅仆从	死灵师变体：1级起得到一个骷髅仆从(生命骰、护甲、力量、敏捷随等级成长)	MARKER		
+28996	Undead Apotheosis I	亡灵转化 I	死灵师变体5级：对抗睡眠、震慑、变形、毒素、疾病的豁免 +2	SAVE		
+28997	Undead Apotheosis II	亡灵转化 II	死灵师变体10级：对抗属性伤害、属性吸取、能量吸取的豁免 +4	MARKER		
+28998	Undead Apotheosis III	亡灵转化 III	死灵师变体15级：对抗睡眠、震慑、变形、毒素、疾病的豁免提升到 +4	SAVE		
+28999	Undead Apotheosis IV	亡灵转化 IV	死灵师变体20级：对重击有25%抗力(次级护命盔甲)	MARKER		
+29000	Enhanced Undead	增强亡灵	死灵师变体：所造不死生物力量与敏捷 +4 增强加值，每生命骰多2点生命	SUMMON		
+29001	Spell Versatility	万用法术	变化师变体5级起：每5级选一个已能施放的法术，永远视为变化系	MARKER		
+29002	Favored Environment	偏好自然环境	巡林客变体：以自然环境取代宿敌(1级及每5级选环境，该环境的躲藏、聆听、潜行、侦察、生存与知识 +2，可逐步提升)	MARKER		
+29003	Prestige Paladin (class substitution)	进阶圣武士(整职业替代)	进阶圣武士：整个职业替换为15级进阶职业（要有守序善良、基本攻击+4等进入条件）	MARKER		
+29004	Prestige Ranger (class substitution)	进阶巡林客(整职业替代)	进阶巡林客：整个职业替换为15级进阶职业	MARKER		
+29005	Prestige Bard (class substitution)	进阶诗人(整职业替代)	进阶诗人：整个职业替换为15级进阶职业	MARKER		
+29006	Hunter Paladin: Favored Enemy	猎手圣武士：宿敌	猎手圣武士：如同游侠的宿敌，但只能选异怪、龙、巨人、人形怪物、邪恶异界生物或不死生物	MARKER		
+29010	Bardic Knack	百变花招	吟游诗人变体：百变花招（PHB2）	SKILL		
+29011	Dungeon Specialist Climb Speed	地城专家攀爬速度	斥候变体：地城专家（PHB2），3 级：攀爬速度＝陆地速度一半	SPEED		
+29012	Dungeon Specialist Cornered	地城专家贴墙	斥候变体：地城专家（PHB2），5 级：贴墙 AC +2、免受夹击	MARKER		
+29013	Dungeon Specialist Climb Speed (full)	地城专家攀爬速度（11 级）	斥候变体：地城专家（PHB2），11 级：攀爬速度＝陆地速度	SPEED		
+29014	Iron Constitution	刚硬体力	德鲁伊变体：刚硬体力（City），4 级：对疾病的豁免 +2	SAVE		
+29015	Urban Sense	城市感知	德鲁伊变体：城市感知（City）：察言观色 +2	SKILL		
+29016	Aquatic Speed I	水生速度 I	水生快速移动：游泳速度 +10 尺	SPEED		
+29017	Aquatic Speed II	水生速度 II	水生快速移动：游泳速度再 +10 尺	SPEED		
+29018	Frostfell Terrain Mastery	霜落地形掌握	游荡者变体：霜落地形掌握（Frost），10 级：寒冷地形先攻 +2、速度 +10 尺	SPEED		
+29019	Charging Smite	冲锋痛击	圣武士变体：冲锋痛击（PHB2），5 级	MARKER		
+29020	Distracting Attack (Ranger)	扰乱攻击（游侠）	游侠变体：扰乱攻击（PHB2），4 级	MARKER		
+29021	Spontaneous Rejuvenation	自发回春	德鲁伊变体：自发回春（PHB2）	MARKER		
+29022	Shapeshift	自然化身	德鲁伊变体：自然化身（PHB2），五种形态	MARKER		
+29023	Elusive Attack	躲闪攻击	战士变体：躲闪攻击（PHB2），6 级	MARKER		
+29024	Counterattack	反击（战士）	战士变体：反击（PHB2），12 级	MARKER		
+29025	Overpowering Attack	会心一击	战士变体：会心一击（PHB2），16 级	MARKER		
+29026	Adrenaline Boost	底力爆发	元戎变体：底力爆发（PHB2），4 级	MARKER		
+29027	Eclectic Learning	学无定式	战法师变体：学无定式（PHB2），3/6/11/16 级	MARKER		
+29028	Decisive Strike	乾坤一击	武僧变体：乾坤一击（PHB2），1 级	MARKER		
+29029	Shield of Blades	剑刃之盾	游荡剑客变体：剑刃之盾（PHB2），5 级	MARKER		
+29030	Spontaneous Domain Casting	自发领域法术	牧师变体：自发领域法术（PHB2）	MARKER		
+29031	Fiendish Flamewreath	炼狱火环	邪术师变体：炼狱火环（PHB2），8 级	MARKER		
+29032	Dark Companion	黑暗伙伴	魔剑客变体：黑暗伙伴（PHB2），4 级	MARKER		
+29033	Deity's Favor	神之惠	天佑者变体：神之惠（PHB2），3 级	MARKER		
+29034	Trap Killer	陷阱杀手	野蛮人变体：陷阱杀手（DScape），3 级	MARKER		
+29035	Mimicry Song	拟声歌曲	吟游诗人变体：拟声歌曲（DScape）	MARKER		
+29036	Divine Restoration	神圣复苏	牧师变体：神圣复苏（DScape），3 级	MARKER		
+29037	Underdark Walker	地底行者	德鲁伊变体：地底行者（DScape）	MARKER		
+29038	Dungeon Crasher	地城横行者	战士变体：地城横行者（DScape），2 级	MARKER		
+29039	Standing Leap	旱地拔葱	武僧变体：旱地拔葱（DScape），3 级	MARKER		
+29040	Wall Runner	飞檐走壁	武僧变体：飞檐走壁（DScape），4 级	MARKER		
+29041	Spirits of the Paladin	圣魂	圣武士变体：圣魂（DScape），5 级	MARKER		
+29042	Nimble Fingers	巧指	游荡者变体：巧指（DScape），3 级	MARKER		
+29043	Spell Shield	法术护盾	术士变体：法术护盾（DScape）	MARKER		
+29044	Sun and Moon Slots	日月法术位	法师变体：日月法师（DScape）	MARKER		
+29045	Hazard Trap Sense	灾害陷阱感知	野蛮人变体：陷阱感知用于自然灾害（Sand、Frost），3 级	MARKER		
+29046	Wasteland Damage Reduction	废土伤害减免	野蛮人变体：废土伤害减免（Sand），8 级	MARKER		
+29047	Wild Shape (Wasteland Vermin)	自然变身（废土害虫）	德鲁伊变体：废土害虫形态（Sand），10 级	MARKER		
+29048	Alternate Companion or Mount List	替代伙伴／坐骑选单	标记：动物伙伴或特殊坐骑改从环境专用名单选取	MARKER		
+29049	Wasteland Hunter	废土猎人	游侠变体：废土猎人（Sand），10 级	MARKER		
+29050	Spiritual Totem: Eagle (Su)	灵魂图腾：鹰(Su)	CC 完美斗士野蛮人 1 级：搜索与侦察 +4	SKILL		
+29051	Spiritual Totem: Fox (Su)	灵魂图腾：狐(Su)	CC 完美斗士野蛮人 1 级：躲藏与潜行 +4	SKILL		
+29052	Spiritual Totem: Lion (Su)	灵魂图腾：狮(Su)	CC 完美斗士野蛮人 1 级：猛扑	MARKER		
+29053	Spiritual Totem: Wolf (Su)	灵魂图腾：狼(Su)	CC 完美斗士野蛮人 1 级：夹击敌人时命中 +2	MARKER		
+29054	Totem Manifestation: Bear (Su)	图腾显现：熊(Su)	CC 完美斗士野蛮人 7 级：每野蛮人等级 +1 生命	HP		
+29055	Totem Manifestation: Eagle (Su)	图腾显现：鹰(Su)	CC 完美斗士野蛮人 7 级：搜索与侦察加值增长	MARKER		
+29056	Totem Manifestation: Fox (Su)	图腾显现：狐(Su)	CC 完美斗士野蛮人 7 级：闪避加值 AC +1，10/13/16/19 级各再 +1	GRANT		
+29057	Totem Manifestation: Lion (Su)	图腾显现：狮(Su)	CC 完美斗士野蛮人 7 级：咆哮使 30 尺内生物颤栗	MARKER		
+29058	Totem Manifestation: Wolf (Su)	图腾显现：狼(Su)	CC 完美斗士野蛮人 7 级：追踪专长与生存 +2 神圣加值	MARKER		
+29059	View the Spirit World (Su)	看见灵魂世界(Su)	CC 完美斗士野蛮人 5 级：每日 1 次窥视灵魂世界（等于野蛮人等级一半轮）	MARKER		
+29060	Healing Hymn (Sp)	治愈赞歌(Sp)	CC 完美斗士吟游诗人 1 级：表演 3 级；盟友医疗法术治疗量加值	MARKER		
+29061	Hymn of Fortification (Sp)	壁垒赞歌(Sp)	CC 完美斗士吟游诗人 3 级：表演（歌唱或演讲）6 级；防护邪恶式保护	MARKER		
+29062	Pool of Healing (Sp)	医疗之池(Sp)	CC 完美斗士牧师 7 级：每日 5x(1+神术施法等级) 点治疗池，用法同圣疗	MARKER		
+29063	Armor of God (Su)	神之铠甲(Su)	CC 完美斗士战士 8 级起偶数级：基础意志豁免换 AC	MARKER		
+29064	Resolute (Su)	坚定(Su)	CC 完美斗士战士偶数级：基础攻击减半换意志豁免	MARKER		
+29065	Holy Warrior	神圣战士	CC 完美斗士圣武士 1 级：4/8/11/14 级从清单选奖励专长，不能再用魔法物品	MARKER		
+29066	Underdark Knight	地底骑士	CC 完美斗士圣武士 5 级：速度 +10 尺；7 级刺石术；12 级土行；15 级任意门	SPEED		
+29067	Champion of the Wild	荒野好手	CC 完美斗士游侠 1 级：4/8/11/14 级从清单选奖励专长，不能再用魔法物品	MARKER		
+29068	Spiritual Connection (Sp)	智灵连结(Sp)	CC 完美斗士游侠 1 级：每日 3 次动物交谈与植物交谈	MARKER		
+29069	Spirit Guide	智灵引导	CC 完美斗士游侠 4 级：精魂向导；自然环境中相关检定神圣加值，每日 1 次问道自然	MARKER		
+29070	Death's Ruin (Su)	死亡崩坏(Su)	完美斗士游荡者 3 级：可对不死生物偷袭，但偷袭骰数减半（向下取整，至少 1 骰）。超自然能力。	MARKER		
+29071	Friend's Evasion	友伴之反射闪避	CC 完美斗士游荡者 10/13/16/19 级：邻近同伴获得反射闪避	MARKER		
+29072	Holy Stalker (Su)	神圣潜行者(Su)	完美斗士非邪恶游荡者 10/13/16/19 级：偷袭不死生物时，每个偷袭骰改为 2 点正能量伤害（致命攻击骰仍照掷）。超自然能力。	MARKER		
+29073	Domain Access	领域使用	CC 完美斗士术士 5 级，取代 5 级新学已知法术：玩家选一个牧师域（须是所信神的领域），获得该域神授能力；每个能施展的法术环位每天可施展一次该域法术；之后每个能施展的法术环位少一个已知法术。选域已实装。尚未实作：每个法术环位少一个已知法术（目前不扣）；域法术每环每天一次的施放方式也还没确认。	MARKER		
+29074	Spontaneous Divination	自发预言	CC 完美斗士法师 5/10/15/20 级：法术位转预言系法术	MARKER		
+29075	Variant Paladin (No Spellcasting)	变体圣武士（无施法）	CW 完美战力圣武士：6 级祝福武器、11 级神圣力量、13 级护理坐骑、16 级圣剑术	MARKER		
+29076	Variant Ranger (No Spellcasting)	变体游侠（无施法）	CW 完美战力游侠：6 级健步如飞、11 级自然祝福、13 级医疗之触、16 级自由行动	MARKER		
+29077	Spell Sense (Ex)	法术感知(Ex)	CM 完美巫师野蛮人或游荡者 3 级，奥秘知识 1 级：对法术的闪避 AC 加值 +1，之后每 3 级再 +1（随野蛮人或游荡者等级成长），算闪避加值；同时有野蛮人与游荡者等级时两边的加值相加。	MARKER		
+29078	Divine Counterspell (Su)	神圣反咒(Su)	CM 完美巫师牧师 1 级或圣武士 4 级，奥秘知识 1 级：每日 1+魅力调整值次以意志反制法术	MARKER		
+29079	Divine Magician	神圣术者	CM 完美巫师牧师 1 级，奥秘知识 1 级：只选一个领域，每环加一个法师法术（防护、预言、死灵）	MARKER		
+29080	Elemental Companion	元素伙伴	CM 完美巫师德鲁伊 1 级，知识（位面）1 级与元素语：以小型元素代替动物伙伴	MARKER		
+29081	Armored Mage	着甲法师	CM 完美巫师战士 1 级，奥秘知识 1 级：穿轻甲轻盾时无视所选奥术职业的奥术失败率	MARKER		
+29082	Soulwarp Strike (Su)	扭魂打击(Su)	CM 完美巫师武僧 1 级，奥秘知识 1 级，取代 1 级武僧额外专长：攻击前宣告（自由动作），本轮下一次徒手打击命中并造成伤害时，目标须通过强韧豁免（DC 10＋角色等级一半＋感知调整值），失败则反胃 1 轮，成功则改为恶心 1 轮。每天次数等于武僧等级，每轮最多一次，手持武器时不能宣告，宣告后本轮没打中就浪费了。本作中「恶心」改用「战栗」代替（攻击、豁免、技能 -2，但不减伤害），尚未检查只对活物生效（构装、不死也会中招）。只在 PnP 规则有效。	MARKER		
+29083	Spell Reflection (Su)	法术反射(Su)	CM 完美巫师武僧／盗贼 2 级、斥候 5 级、游侠 9 级，奥秘知识 1 级：每日 1+敏捷调整值次反弹法术	MARKER		
+29084	Curse Breaker (Sp)	诅咒破除者(Sp)	CM 完美巫师圣武士 6 级，奥秘知识 1 级：每周移除诅咒，12 级起破除结界	MARKER		
+29085	Arcane Hunter	奥法猎人	CM 完美巫师游侠 1 级，奥秘知识 1 级：1 级宿敌为奥术施法者与邪术使用者	MARKER		
+29086	Stalwart Sorcerer	健壮术士	CM 完美巫师术士 1 级，奥秘知识 1 级：每术士等级 +2 生命	HP		
+29087	Focused Specialist	专攻专精法师	CM 完美巫师专精法师 1 级：每环多准备两个专精学派法术	MARKER		
+29088	Poison Use	用毒	幽域卓尔诗人或游荡者 1 级：受过用毒训练，淬毒不会毒到自己	MARKER		
+29089	Master of Spiders	蜘蛛大师	幽域卓尔牧师 1 级：斥喝或命令虫类	TURN		
+29090	Spider Shape	蜘蛛形态	幽域卓尔德鲁伊 5 级：野性变身为变种蜘蛛	MARKER		
+29091	Sense Prey (Su)	感知之祷(Su)	幽域天佑者 5 级：每日 3 次颤动感知	MARKER		
+29092	Hit-and-Run Tactics	麻雀战术	幽域卓尔战士 1 级：先攻 +2，对措手不及的目标伤害加敏捷	GRANT		
+29093	Drow Specialization	卓尔专精	幽域卓尔法师 1 级：专精混乱、胁迫、黑暗、邪恶、恐惧	MARKER		
+29094	Aspect of the Dragon	龙之仪态	龙之魔力德鲁伊 5 级：分部位变为龙的样子	MARKER		
+29095	Draconic Fist	龙拳	龙之魔力武僧 1 级：每日武僧等级次，徒手攻击加能量伤害	MARKER		
+29096	Drakken Familiar	龙化魔宠	龙之魔力魔剑客 4 级／术士或法师 1 级：魔宠有龙的外表与喷吐	MARKER		
+29097	Favored of Bahamut/Tiamat	巴哈姆特／提亚马特的宠爱	龙之魔力天佑者 3 级，献身于巴哈姆特或提亚马特	MARKER		
+29098	Inspire Awe	四面楚歌	龙之魔力吟游诗人 1 级：表演使敌人战栗	MARKER		
+29099	Phynxkin Companion	猫龙搭档	龙之魔力德鲁伊 1 级／游侠 4 级：猫龙动物伙伴	MARKER		
+29100	City Shape	城市化身	德鲁伊变体：城市化身（City），5 级	MARKER		
+29101	Crowd-Walker	拥挤穿梭	德鲁伊 2 级／游侠 7 级变体：拥挤穿梭（City）	MARKER		
+29102	Ferocity	凶暴	野蛮人变体：凶暴（City），1 级	MARKER		
+29103	Go to Ground	低调立场	德鲁伊／斥候变体：低调立场（City），3 级	MARKER		
+29104	Hidden Stalker	潜伏者	游侠 13 级／斥候 8 级变体：潜伏者（City）	MARKER		
+29105	Riposte	反击（斥候）	斥候变体：反击（City），1 级	MARKER		
+29106	Rival Organization	敌对组织	游侠变体：敌对组织（City），1 级	MARKER		
+29107	Roof-Dweller	顶上居民	野蛮人变体：顶上居民（City），1 级	MARKER		
+29108	Stand Fast	坚守	圣武士变体：坚守（City），5 级	MARKER		
+29109	Street Fighter	街头战士	野蛮人变体：街头战士（City），7 级	MARKER		
+29110	Voice of the City	城市之声	德鲁伊／游侠变体：城市之声（City），1 级	MARKER		
+29111	Aquatic Speed III	水生速度 III	水生快速移动：游泳速度再 +10 尺	SPEED		
+29112	Aquatic Speed IV	水生速度 IV	水生快速移动：游泳速度再 +10 尺	SPEED		
+29113	Aquatic Speed V	水生速度 V	水生快速移动：游泳速度再 +10 尺	SPEED		
+29114	Aquatic Speed VI	水生速度 VI	水生快速移动：游泳速度再 +10 尺	SPEED		
+29115	Aquatic Woodland Stride	水域穿林	德鲁伊／游侠变体：水域穿林（Storm）	MARKER		
+29116	Water Walking	水上漂	武僧变体：水上漂（Storm），4 级	MARKER		
+29117	Antiquarian	古物收藏	CC 完美斗士游荡者 1 级：估价神圣物品加感知调整值，宗教知识鉴定神圣魔法物品	MARKER		
+29118	Spellbreak Song (Su)	破法曲(Su)	CM 完美巫师吟游诗人 1 级：30 尺内敌人有语言成分的法术 20% 失败率	MARKER		
+29119	Arcane Stunt (Sp)	奥术特技(Sp)	CM 完美巫师游荡剑客 1 级：迅捷动作类法术特技	MARKER		
+29120	Swift and Deadly	致命迅捷	DotU 幽域卓尔游荡剑客 7 级：双武器各命中一次后迅捷动作五尺快步	MARKER		
+29121	Venomous Blood (Su)	虫族之血(Su)	DotU 幽域邪术师 8 级：毒豁免 +5、血毒、手心淬毒	MARKER		
+29122	Breathstealer (Ex)	喷吐小偷(Ex)	DrM 龙之魔力游荡者 10 级：偷袭龙时牺牲偷袭骰推迟其喷吐	MARKER		
+28526	Penetrating Attack	穿透攻击	偷袭对免疫偷袭的生物（不死、构装、软泥）仍然有效，但偷袭骰数减半（向下取整，至少 1 骰）。取代陷阱感知。	SCRIPT		
+28605	Ranged Sneak Attack	远程偷袭	远程偷袭多 1d6，近战偷袭少 1d6（至少还剩 1 骰）。取代 1 级偷袭的近战部分。	supernatural		
+28626	Channel Soulmeld Energy (Su)	引导魂能(Su)	自由动作，每轮一次：得到魅力调整值与牧师等级一半中较小者（至少 1）点临时魂能素，持续 1 轮，算入魂能池。每天 3＋魅力调整值次。取代驱散不死（仍算驱散不死的前提）。需开启魂能。	supernatural		
+28627	Soultouched Weapon (Su)	魂触武器(Su)	移动动作：一件武器算作与自己阵营相同的阵营武器（中立者不能用），持续 3＋牧师等级一半轮；投入「SOULTOUCH」容器的魂能素，对反阵营生物每点加 1 点伤害。每天 3＋魅力调整值次。取代 4 级额外的 2 环法术位（从牧师 4 级起每天少一个 2 环法术位）。需开启魂能。	supernatural		
+28628	Distribute Soul Energy (Su)	分配魂能(Su)	标准动作：牺牲一个 5 环以上的法术位，自己与 30 尺内的盟友得到等于该环数的魂能素，持续到你下回合结束；没有魂能池的盟友改为每点恢复 1 生命值。每天 3＋魅力调整值次。取代 5 环以上的自发施放治疗法术（尚未去掉）。需开启魂能。	supernatural		
+28624	Energy Support	能量支持	龙血牧师 9 级（取代标准牧师能力的替代等级）：支付当天一次驱散能量（或驱散亡灵）次数，作为直觉动作，在受到所选能量类型的攻击伤害时，每 3 点伤害治疗 1 点；超出最大生命值的部分变成临时生命值，持续至多 1 小时；此时对该能量效果的豁免自愿失败。能量类型在 1 级取代驱散亡灵时选定。目前使用时不扣驱散次数（尚未实装）。	supernatural		
+28620	Spell-Like Abilities	类法术能力	龙血术士 4 级：玩家从已知法术中选一个非最高环的法术，变成每天 3 次的类法术能力（施法者等级＝术士等级）；该环已知法术少一个，该环与高一环各少一个法术位；每次能用新法术环位时可改选。需消耗昂贵材料、经验值或器材的法术不能选。	supernatural		
+28503	Wind Affinity	风之认同	枭人牧师替换等级	SKILL		
+28505	Dragon Smite	斩龙之击	巴哈姆特的祝福（龙裔圣武士替换等级）	FOE		
+28506	Draconic Lore	龙之逸闻知识	龙血亚种诗人替换等级	SKILL		
+28507	Draconic Heritage	龙之血脉	龙血亚种术士替换等级	SKILL		
+28508	Heavy Armor Training	重甲训练	矮人战士替换等级	SKILL		
+28509	Prayerful Meditation	虔诚冥想	武僧替换等级	SAVE		
+28510	Mountain Stoutness	山岭气概	歌利亚游荡者替换等级	SAVE		
+28511	Small Stature	大小不重要	半身人武僧替换等级	GRAPPLE		
+28512	Domain Granted Power	领域之力	法师替换等级	GRANT		
+28515	Sense Dragonblood	侦测龙血	龙裔圣武士替换等级	SPELL		
+28516	Lucky Rogue	盗贼的幸运	半身人游荡者替换等级	SAVE		
+28517	Boar Totem Rage	野猪图腾狂暴	图腾野蛮人替换等级	REDUCTION		
+28518	Durable Monk	耐打武僧	武僧替换等级	REDUCTION		
+28519	Berserker Strength	狂战士之力	野蛮人替换等级	REDUCTION		
+28520	Aligned Strike	阵营之击	战士替换等级	REDUCTION		
+28521	Holy Strike	神圣打击	武僧替换等级	REDUCTION		
+28522	Arcane Earthbond	奥术大地连结	矮人术士替换等级	REDUCTION		
+28523	Rock Skin	岩石皮肤	歌利亚野蛮人替换等级	REDUCTION		
+28524	Earth Companion	大地伴侣	歌利亚德鲁伊替换等级	RESIST		
+28525	Disrupting Attack	扰乱攻击	游荡者替换等级	SCRIPT		
+28527	Divine Companion	神圣伙伴	术士替换等级	CREATURE		
+28528	Aura of Awe	敬畏灵光	半兽人圣武士替换等级	SAVE		
+28529	Dragonscale Husk	龙鳞甲	重甲职业替换等级	RESIST		
+28530	Uncanny Bravery	英勇过人	野蛮人替换等级	SAVE		
+28531	Wasteland Familiar	废土魔宠	术士／法师替换等级	CREATURE		
+28532	Aquatic Familiar	水生魔宠	术士／法师替换等级	CREATURE		
+28533	Polar Familiar	极地魔宠	术士／法师替换等级	CREATURE		
+28513	Abjurer Energy Ward	防护专精：能量守护	防护专精法师替换等级	DAILY	1	NEED
+28534	Abjurer Protective Aura	防护专精：保护灵光	防护专精法师替换等级	DAILY	cl/5	NEED
+28535	Diviner Foreknowledge	预言专精：预知	预言专精法师替换等级	DAILY	cl/5+1	NEED
+28536	Enchanter Lasting Charm	惑控专精：持久惑控	惑控专精法师替换等级	DAILY	cl/2	NEED
+28537	Evoker Energy Substitution	塑能专精：能量转化	塑能专精法师替换等级	DAILY	cl/5	NEED
+28538	Evoker Overcome Resistance	塑能专精：克服抗力	塑能专精法师替换等级	DAILY	cl/2	NEED
+28539	Transmuter Augment Attribute	变化专精：提升属性	变化专精法师替换等级	DAILY	cl/5+1	NEED
+28540	Transmuter Spell Swap	变化专精：转换记忆	变化专精法师替换等级	DAILY	1	NEED
+28541	Lore Song	学识之歌	诗人替换等级	DAILY	cl/2	NEED
+28542	Metamagic Specialist	超魔专家	术士替换等级	DAILY	3+int	NEED
+28543	Intuitive Magic	直觉魔法	法师替换等级	DAILY	int	NEED
+28544	Animate Object	城市之魂：活化物品	德鲁伊替换等级	DAILY	1	NEED
+28514	Aura of Evil	邪恶灵光	杀戮圣武士职业能力	超自然	0	NEED
+28545	Aura of Resolve	决心圣光	自由圣武士职业能力	超自然	0	NEED
+28546	Gnome Cantrip Spells	侏儒戏法入表	侏儒诗人替换 1 级戏法	标志	0	NEED
+28547	Gnome Illusion Spells	侏儒幻术入表	侏儒诗人替换 4 级已知法术	标志	0	NEED
+28548	Gnome Ranger Spells	侏儒游侠法术	侏儒游侠替换 2/4 环法术	标志	0	NEED
+28549	Secrets of Diplomacy Spells	外交之秘法术	半精灵诗人替换 4 级已知法术	标志	0	NEED
+28550	Street Magic	街头魔法	半精灵巡林客替换法术表	标志	0	NEED
+28551	Wind Magic Spells	风之魔法入表	枭人术士替换 5 级 2 环已知法术	标志	0	NEED
+28552	Aura of Liberty	自由灵光	精灵圣武士替换勇气灵光	超自然	0	NEED
+28553	Sandwalker	沙行者	德鲁伊／巡林客替换等级奖励	超自然	0	NEED
+28554	Heat Endurance	高温耐力	焦土险境替换等级奖励	特异	0	NEED
+28555	Urban Tracking	城市追踪	城市巡林客替换等级奖励	特异	0	NEED
+28556	Warrior Courage	战斗勇气	牧师战斗变体替换驱散不死	超自然	0	NEED
+28557	Draconic Invocation	龙火邪术	龙之萨满5级替换龙之光环；邪术类法术，随意施放	超自然	0	NEED
+28487	Sub_DwarfSorcerer_L1	奥术大地连结	种族替换等级职业特性（见 fork_variant SubDwarfSorcererL1）	supernatural		NEED
+28488	Sub_GoliathBarbarian_L7	岩石皮肤	种族替换等级职业特性（见 fork_variant SubGoliathBarbarianL7）	supernatural		NEED
+28489	Sub_HalfElfFighter_L2	短刃	种族替换等级职业特性（见 fork_variant SubHalfElfFighterL2）	supernatural		NEED
+28490	Sub_HalfOrcBarbarian_L5	洞察狂暴	种族替换等级职业特性（见 fork_variant SubHalfOrcBarbarianL5）	supernatural		NEED
+28491	Sub_HalflingMonk_L1	散兵战术	种族替换等级职业特性（见 fork_variant SubHalflingMonkL1）	supernatural		NEED
+28492	Sub_RaptoranFighter_L8	快速飞行	种族替换等级职业特性（见 fork_variant SubRaptoranFighterL8）	supernatural		NEED
+28493	Sub_KoboldRogue_L1	灵机寻阱	种族替换等级职业特性（见 fork_variant SubKoboldRogueL1）	supernatural		NEED
+28494	Sub_SkarnMonk_L1	棘刺攻击(EX)	种族替换等级职业特性（见 fork_variant SubSkarnMonkL1）	supernatural		NEED
+28495	Sub_DragonbornPaladin_L1	侦测龙血	种族替换等级职业特性（见 fork_variant SubDragonbornPaladinL1）	supernatural		NEED
+28496	Sub_ElfWizard_L1	通才魔法	种族替换等级职业特性（见 fork_variant SubElfWizardL1）	supernatural		NEED
+28497	Sub_HalflingRogue_L3	盗贼的幸运	种族替换等级职业特性（见 fork_variant SubHalflingRogueL3）	supernatural		NEED
+28499	Sub_GoliathRogue_L3	野性感知	种族替换等级职业特性（见 fork_variant SubGoliathRogueL3）	supernatural		NEED
+28501	Sub_GoliathBarbarian_L1	山岭狂暴	种族替换等级职业特性（见 fork_variant SubGoliathBarbarianL1）	supernatural		NEED
+28502	Sub_HalfOrcPaladin_L1	正义之怒	种族替换等级职业特性（见 fork_variant SubHalfOrcPaladinL1）	supernatural		NEED
+28559	Sub_RilkanRogue_L1	强化夹击(EX)	种族替换等级职业特性（见 fork_variant SubRilkanRogueL1）	supernatural		NEED
+28560	Giant Strike	打击巨人	种族替换等级职业特性（见 fork_variant SubDwarfClericL1）	supernatural		
+28561	Mace Specialist	重锤专家	种族替换等级职业特性（见 fork_variant SubDwarfClericL4）	supernatural		
+28562	Earth Power	大地法力	种族替换等级职业特性（见 fork_variant SubDwarfClericL8）	supernatural		
+28563	Stone Power	岩石之力	种族替换等级职业特性（见 fork_variant SubDwarfSorcererL5）	supernatural		
+28564	Earth Meditation	大地冥想	种族替换等级职业特性（见 fork_variant SubDwarfSorcererL9）	supernatural		
+28565	Life Ward	护命	种族替换等级职业特性（见 fork_variant SubGoliathBarbarianL5）	supernatural		
+28566	Elemental Link	元素链接	种族替换等级职业特性（见 fork_variant SubGoliathDruidL1）	supernatural		
+28567	Earth Companion	大地伴侣	种族替换等级职业特性（见 fork_variant SubGoliathDruidL6）	supernatural		
+28568	Wild Shape (Earth)	野性变身(地系)	种族替换等级职业特性（见 fork_variant SubGoliathDruidL12）	supernatural		
+28569	Life Ward	护命	种族替换等级职业特性（见 fork_variant SubGoliathRogueL8）	supernatural		
+28570	Gnome Cantrips	侏儒戏法	种族替换等级职业特性（见 fork_variant SubGnomeBardL1）	supernatural		
+28571	SubGnomeBardL1_2	反制恐惧	种族替换等级职业特性（见 fork_variant SubGnomeBardL1_2）	supernatural		
+28572	Inspire Rebellion	激发叛逆	种族替换等级职业特性（见 fork_variant SubGnomeBardL3）	supernatural		
+28573	Ghost Song	幽灵之歌	种族替换等级职业特性（见 fork_variant SubGnomeBardL6）	supernatural		
+28574	Bardic Trickery	诗人诡计	种族替换等级职业特性（见 fork_variant SubGnomeBardL11）	supernatural		
+28575	Gnome Illusions	侏儒幻术	种族替换等级职业特性（见 fork_variant SubGnomeWizardL1）	supernatural		
+28576	Extended Illusions	延时幻术	种族替换等级职业特性（见 fork_variant SubGnomeWizardL5）	supernatural		
+28577	Cunning Illusions	狡诈幻术	种族替换等级职业特性（见 fork_variant SubGnomeWizardL10）	supernatural		
+28578	Burrowing Animal Companion	掘穴动物伙伴	种族替换等级职业特性（见 fork_variant SubGnomeRangerL4）	supernatural		
+28579	Gnome Ranger Spells	侏儒游侠法术	种族替换等级职业特性（见 fork_variant SubGnomeRangerL8）	supernatural		
+28580	Soothing Voice	安抚之声	种族替换等级职业特性（见 fork_variant SubHalfElfBardL1）	supernatural		
+28581	Command	命令	种族替换等级职业特性（见 fork_variant SubHalfElfBardL6）	supernatural		
+28582	Secrets of Diplomacy	外交之秘	种族替换等级职业特性（见 fork_variant SubHalfElfBardL8）	supernatural		
+28583	Confusing Taunt	困惑嘲弄	种族替换等级职业特性（见 fork_variant SubHalfElfFighterL6）	supernatural		
+28584	Urban Tracking	都市追踪	种族替换等级职业特性（见 fork_variant SubHalfElfRangerL1）	supernatural		
+28585	Street Magic	街头魔法	种族替换等级职业特性（见 fork_variant SubHalfElfRangerL4）	supernatural		
+28586	Skill Mastery	技能精纯	种族替换等级职业特性（见 fork_variant SubHalfElfRangerL13）	supernatural		
+28587	Reckless Repetition	鲁莽重复	种族替换等级职业特性（见 fork_variant SubHalfOrcBarbarianL2）	supernatural		
+28588	Two-Handed Strike	双手打击	种族替换等级职业特性（见 fork_variant SubHalfOrcBarbarianL7）	supernatural		
+28589	Sturdy Animal Companion	健壮动物伙伴	种族替换等级职业特性（见 fork_variant SubHalfOrcDruidL1）	supernatural		
+28590	Intimidate Animals	威吓动物	种族替换等级职业特性（见 fork_variant SubHalfOrcDruidL4）	supernatural		
+28591	Improved Natural Ally	强化自然盟友	种族替换等级职业特性（见 fork_variant SubHalfOrcDruidL6）	supernatural		
+28592	Aura of Awe	敬畏灵光	种族替换等级职业特性（见 fork_variant SubHalfOrcPaladinL3）	supernatural		
+28593	Remove Fatigue	移除疲劳	种族替换等级职业特性（见 fork_variant SubHalfOrcPaladinL6）	supernatural		
+28594	Ranged Smite Evil	远程破邪斩	种族替换等级职业特性（见 fork_variant SubElfPaladinL1）	supernatural		
+28595	Unicorn Mount	独角兽坐骑	种族替换等级职业特性（见 fork_variant SubElfPaladinL5）	supernatural		
+28596	Elf Hound Companion	精灵猎犬伙伴	种族替换等级职业特性（见 fork_variant SubElfRangerL4）	supernatural		
+28597	Heartseeker Slayer	强心杀手	种族替换等级职业特性（见 fork_variant SubElfRangerL10）	supernatural		
+28598	Nature Bond	自然连结	种族替换等级职业特性（见 fork_variant SubElfWizardL3）	supernatural		
+28599	Bonus Feat	额外专长	种族替换等级职业特性（见 fork_variant SubElfWizardL5）	supernatural		
+28600	Spontaneous Casting	自发施法	种族替换等级职业特性（见 fork_variant SubHalflingDruidL1）	supernatural		
+28601	SubHalflingDruidL1_2	强化连结	种族替换等级职业特性（见 fork_variant SubHalflingDruidL1_2）	supernatural		
+28602	Small Wild Shape	小型野性变身	种族替换等级职业特性（见 fork_variant SubHalflingDruidL5）	supernatural		
+28603	Disguise	伪装	种族替换等级职业特性（见 fork_variant SubHalflingDruidL13）	supernatural		
+28604	Bonus Feat	奖励专长	种族替换等级职业特性（见 fork_variant SubHalflingMonkL2）	supernatural		
+28606	Sniper Mastery	狙击精通	种族替换等级职业特性（见 fork_variant SubHalflingRogueL10）	supernatural		
+28607	Air Mastery	气精通	种族替换等级职业特性（见 fork_variant SubRaptoranClericL1）	supernatural		
+28608	SubRaptoranClericL1_2	风之认同	种族替换等级职业特性（见 fork_variant SubRaptoranClericL1_2）	supernatural		
+28609	Air Summoning Gift	气召唤天赋	种族替换等级职业特性（见 fork_variant SubRaptoranClericL3）	supernatural		
+28610	Open the Wind Gate	开启风门	种族替换等级职业特性（见 fork_variant SubRaptoranClericL7）	supernatural		
+28611	Burdened Flight	负重飞行	种族替换等级职业特性（见 fork_variant SubRaptoranFighterL1）	supernatural		
+28612	Aerial Strike	空中打击	种族替换等级职业特性（见 fork_variant SubRaptoranFighterL4）	supernatural		
+28613	Wind Magic	风之魔法	种族替换等级职业特性（见 fork_variant SubRaptoranSorcererL1）	supernatural		
+28614	SubRaptoranSorcererL1_2	元素魔宠	种族替换等级职业特性（见 fork_variant SubRaptoranSorcererL1_2）	supernatural		
+28615	Command Winds	命令风力	种族替换等级职业特性（见 fork_variant SubRaptoranSorcererL5）	supernatural		
+28616	Flight Spells	飞行法术	种族替换等级职业特性（见 fork_variant SubRaptoranSorcererL11）	supernatural		
+28617	Arcane Boost	提振奥术	种族替换等级职业特性（见 fork_variant SubSpellscaleBardL3）	supernatural		
+28618	Superior Suggestion	优异暗示	种族替换等级职业特性（见 fork_variant SubSpellscaleBardL6）	supernatural		
+28619	Dire Weasel Companion	凶暴鼬伙伴	种族替换等级职业特性（见 fork_variant SubKoboldRangerL4）	supernatural		
+28621	Bonus Spells Known	额外已知法术	种族替换等级职业特性（见 fork_variant SubDragonbloodSorcererL7）	supernatural		
+28622	Dispel Energy	驱散能量	种族替换等级职业特性（见 fork_variant SubDragonbloodClericL1）	supernatural		
+28623	Energy Barrier	能量障壁	种族替换等级职业特性（见 fork_variant SubDragonbloodClericL5）	supernatural		
+28625	Fearless Special Mount	无畏特殊坐骑	种族替换等级职业特性（见 fork_variant SubDragonbornPaladinL5）	supernatural		
+28629	Soul Speed (Su)	魂能之速(Su)	种族替换等级职业特性（见 fork_variant SubDusklingBarbarianL1）	supernatural		
+28630	Soul Defense (Su)	魂能防御(Su)	种族替换等级职业特性（见 fork_variant SubDusklingBarbarianL7）	supernatural		
+28631	Soul Rage (Su)	魂能狂暴(Su)	种族替换等级职业特性（见 fork_variant SubDusklingBarbarianL11）	supernatural		
+28632	Bardic Lore (Ex)	逸闻知识(EX)	种族替换等级职业特性（见 fork_variant SubRilkanRogueL3）	supernatural		
+28633	SubRilkanRogueL3_2	奖励专长	种族替换等级职业特性（见 fork_variant SubRilkanRogueL3_2）	supernatural		
+28634	Lucky Reflexes (Ex)	幸运反射(EX)	种族替换等级职业特性（见 fork_variant SubRilkanRogueL10）	supernatural		
+28635	Defensive Insight (Su)	防御洞察(Su)	种族替换等级职业特性（见 fork_variant SubSkarnMonkL5）	supernatural		
+28636	Soul Shaping (Su)	塑魂(Su)	种族替换等级职业特性（见 fork_variant SubSkarnMonkL10）	supernatural		
+28637	Bardic Sage Lore	吟游贤者博学	吟游贤者变体（UA-04），逸闻知识改智力并+2	supernatural		
+28638	Divine Bard Casting	神圣吟游施法	神圣吟游诗人变体（UA-05），奥术改神术、感知施法	supernatural		
+28639	Sorcerer Animal Companion	术士动物伙伴	动物伙伴术士变体（UA-29），有效德鲁伊等级=术士等级一半	supernatural		
+28640	Wizard Animal Companion	法师动物伙伴	动物伙伴法师变体（UA-29），有效德鲁伊等级=法师等级一半	supernatural		

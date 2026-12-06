@@ -32,6 +32,7 @@ public partial class ClassicInventoryWindow : ClassicWindow
     List<ItemEntry> _contItems = new();
     GridSpec _contSpec = new(7, 5, 0);
     bool _serverClosed, _openedForContainer;
+    readonly List<ClassicEquipSlot> _extraRings = new();
 
     /// <summary>Equipment boxes of inv_equip and the slots (INVENTORY_SLOT_*) they hold.</summary>
     public static readonly (string Tag, int Slot)[] Boxes =
@@ -99,6 +100,18 @@ public partial class ClassicInventoryWindow : ClassicWindow
             _equip.AddChild(s);
             _slots[slot] = s;
         }
+        // The Extra Rings feat (request 474 ②): two more ring boxes, 18 and 19, which inv_equip has no place for — set
+        // in the one empty corner, side by side under the main-hand box (level with the first ring), the original ring
+        // boxes' size; shown only when the server says the creature may wear them.
+        if (_slots.TryGetValue(7, out var ring1) && _slots.TryGetValue(8, out var ring2) && _slots.TryGetValue(4, out var hand))
+            foreach (var (from, slot, i) in new[] { (ring1, 18, 0), (ring2, 19, 1) })
+            {
+                var s = new ClassicEquipSlot { Assets = Assets, Slot = slot, Position = new Vector2(hand.Position.X + i * ring1.Size.X, ring1.Position.Y), Size = from.Size,
+                    IconCentre = from.IconCentre, Name = "Slot" + slot, Visible = false };
+                WireEquip(s);
+                _equip.AddChild(s);
+                _extraRings.Add(s);
+            }
         if (_slots.Count > 0)
         {
             float right = _slots.Values.Max(s => s.Position.X + s.Size.X);
@@ -261,6 +274,11 @@ public partial class ClassicInventoryWindow : ClassicWindow
         _grid.Spec = data.Grid;
         _grid.SetItems(data.Carried);
         foreach (var (slot, s) in _slots) s.SetItem(data.Equipped.GetValueOrDefault(slot));
+        foreach (var s in _extraRings)
+        {
+            s.Visible = data.ExtraRings || data.Equipped.ContainsKey(s.Slot);
+            s.SetItem(data.Equipped.GetValueOrDefault(s.Slot));
+        }
         if (_weight != null) _weight.Text = ((data.Weight + 5) / 10).ToString();
         if (_maxWeight != null) _maxWeight.Text = (data.NormalLoad / 10).ToString();
         if (_gold != null) _gold.Text = $"GP: {data.Gold}";

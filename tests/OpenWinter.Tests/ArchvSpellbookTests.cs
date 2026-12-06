@@ -49,8 +49,8 @@ public class ArchvSpellbookTests
 9   Archivist_PRC_Only 1 **** **** 9009 20000 **** 1
 """;
 
-    static readonly TwoDA Spells = TwoDA.Parse(Encoding.UTF8.GetBytes(SpellsText));
-    static readonly TwoDA Archv = TwoDA.Parse(Encoding.UTF8.GetBytes(ArchvText));
+    static readonly TwoDA Spells = TwoDA.Parse(SparseRows.Dense(Encoding.UTF8.GetBytes(SpellsText)));
+    static readonly TwoDA Archv = TwoDA.Parse(SparseRows.Dense(Encoding.UTF8.GetBytes(ArchvText)));
 
     [Fact]
     public void ArcaneOnlyAdvancedLearningSpellsAreNotInTheCatalog()
@@ -186,6 +186,49 @@ public class ArchvSpellbookTests
         Assert.Contains(24, ProgressionRules.ClassSpells(world, ArchvSpellbook.ClassArchivist, 1));
     }
 
+    /// <summary>
+    /// A bard or sorcerer learns its spells at the native level-up, so they are in the class's own known
+    /// list and not in PRC's arrays. Opening the spellbook must not empty that list.
+    /// </summary>
+    [Fact]
+    public void RefreshKnownKeepsSpellsLearntAtLevelUpByAKnownTableClass()
+    {
+        var rm = new ResMan(new GamePaths("", ""));
+        var source = new MemorySource("bard fixture");
+        source.Set(ResKey.Of("classes", ResType.TwoDA), Encoding.UTF8.GetBytes("""
+2DA V2.0
+
+    Label SpellGainTable SpellKnownTable
+0   **** **** ****
+1   Bard CLS_SPGN_BARD CLS_SPKN_BARD
+"""));
+        source.Set(ResKey.Of("cls_spell_bard", ResType.TwoDA), Encoding.UTF8.GetBytes("""
+2DA V2.0
+
+    Label Level FeatID IPFeatID SpellID RealSpellID ReqFeat
+0   ****  ****  **** **** **** **** ****
+1   Bard_Light 0 **** **** 9002 100 ****
+2   Bard_Grease 1 **** **** 9006 66 ****
+3   Bard_Sleep 1 **** **** 9007 165 ****
+"""));
+        source.Set(ResKey.Of("spells", ResType.TwoDA), Encoding.UTF8.GetBytes(SpellsText));
+        SparseRows.Densify(source);
+        rm.Add(source);
+        var world = new World(rm);
+        Assert.True(PrcSpellLists.Exists(world, 1));
+        var c = new Creature();
+        c.Classes.Add(new CreatureClass { Class = 1, Level = 2 });
+        c.Classes[0].KnownSpells[0].Add(100);
+        c.Classes[0].KnownSpells[1].Add(66);
+        c.Locals.Ints["Spellbook_Known_1_1_0"] = 165; // 另由 PRC 学到的照样并进来
+
+        PrcSpellLists.RefreshKnown(world, c);
+
+        Assert.Contains(100, c.Classes[0].KnownSpells[0]);
+        Assert.Contains(66, c.Classes[0].KnownSpells[1]);
+        Assert.Contains(165, c.Classes[0].KnownSpells[1]);
+    }
+
     static World SyntheticWorld()
     {
         var rm = new ResMan(new GamePaths("", ""));
@@ -199,6 +242,7 @@ public class ArchvSpellbookTests
 """));
         source.Set(ResKey.Of("cls_spell_archv", ResType.TwoDA), Encoding.UTF8.GetBytes(ArchvText));
         source.Set(ResKey.Of("spells", ResType.TwoDA), Encoding.UTF8.GetBytes(SpellsText));
+        SparseRows.Densify(source);
         rm.Add(source);
         return new World(rm);
     }

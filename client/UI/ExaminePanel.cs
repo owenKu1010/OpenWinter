@@ -99,18 +99,26 @@ public partial class ExaminePanel : UiTheme.Window
             Text = NwnText.ToBbcode(rawName, Palette.Hex(item != null ? ItemUi.NameColor(item) : Palette.AccentBright)),
         };
         name.AddThemeFontOverride("normal_font", Fonts.Display);
-        name.AddThemeFontSizeOverride("normal_font_size", 22);
+        name.AddThemeFontSizeOverride("normal_font_size", Palette.Scaled(22));
         titles.AddChild(name);
         string sub = item != null ? info?.Type ?? "" : subtitle;
-        if (item != null && info?.HasArmor == true && info.ArmorWeight is { Length: > 0 } aw && aw != "Shield") sub = $"{aw} {sub.ToLowerInvariant()}";
+        // "全身板甲 · Heavy": the kind the rulebook names, then the weight class it belongs to.
+        if (item != null && info?.HasArmor == true && info.ArmorName.Length > 0)
+        {
+            sub = info.ArmorWeight is { Length: > 0 } armourKind && armourKind != "Shield" ? $"{info.ArmorName} · {armourKind}" : info.ArmorName;
+        }
+        else if (item != null && info?.HasArmor == true && info.ArmorWeight is { Length: > 0 } aw && aw != "Shield") sub = $"{aw} {sub.ToLowerInvariant()}";
         if (sub.Length > 0) titles.AddChild(Ui.Text(sub, Ui.TextStyle.Secondary));
-        if (item != null && (info?.Plot == true || !identified || info?.Stolen == true || info?.Cursed == true))
+        if (item != null && (info?.Plot == true || !identified || info?.Stolen == true || info?.Cursed == true
+            || info?.ArmorExotic == true || info?.ArmorDruid == true))
         {
             var tags = Ui.HBox(6);
             if (info?.Plot == true) tags.AddChild(ItemTooltip.Tag("PLOT", Palette.Plot));
             if (!identified) tags.AddChild(ItemTooltip.Tag("UNIDENTIFIED", Palette.TextSecondary));
             if (info?.Stolen == true) tags.AddChild(ItemTooltip.Tag("STOLEN", Palette.Warning));
             if (info?.Cursed == true) tags.AddChild(ItemTooltip.Tag("CURSED", Palette.Danger));
+            if (info?.ArmorExotic == true) tags.AddChild(ItemTooltip.Tag("EXOTIC", Palette.Warning));
+            if (info?.ArmorDruid == true) tags.AddChild(ItemTooltip.Tag("DRUID", Palette.AccentBright));
             titles.AddChild(tags);
         }
 
@@ -163,6 +171,17 @@ public partial class ExaminePanel : UiTheme.Window
             foreach (var p in props.EnumerateArray())
                 _content.AddChild(Ui.Text(NwnText.Strip(p.GetString() ?? ""), Ui.TextStyle.Body, Palette.Magic));
 
+        // ---- the player's own associate: its stats (abilities, combat, saves, skills, feats)
+        foreach (var (statHead, text) in ExamineStats.Lines(d))
+        {
+            _content.AddChild(Ui.Section(statHead));
+            var l = Ui.Text(text, Ui.TextStyle.Body);
+            l.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            l.CustomMinimumSize = new Vector2(470, 0);
+            l.AutoTranslateMode = AutoTranslateModeEnum.Disabled;
+            _content.AddChild(l);
+        }
+
         // ---- description
         string description = d.GetProperty("description").GetString() ?? "";
         if (description.Trim().Length > 0)
@@ -176,7 +195,7 @@ public partial class ExaminePanel : UiTheme.Window
                 Text = NwnText.ToBbcode(description.Trim()),
             };
             text.AddThemeFontOverride("normal_font", Fonts.Reading);
-            text.AddThemeFontSizeOverride("normal_font_size", 18);
+            text.AddThemeFontSizeOverride("normal_font_size", Palette.Scaled(18));
             text.AddThemeColorOverride("default_color", Palette.Text with { A = 0.92f });
             text.AddThemeConstantOverride("line_separation", 3);
             _content.AddChild(text);
@@ -203,7 +222,7 @@ public partial class ExaminePanel : UiTheme.Window
         var cap = Ui.Text(label.ToUpperInvariant(), Ui.TextStyle.Caption, Palette.TextMuted, 10);
         cap.AddThemeFontOverride("font", Fonts.UiBold);
         v.AddChild(cap);
-        var val = Ui.Text(value, Ui.TextStyle.Strong, color ?? Palette.Text, Palette.FontLarge);
+        var val = Ui.Text(value, Ui.TextStyle.Strong, color ?? Palette.Text, 17);
         v.AddChild(val);
         if (detail is { Length: > 0 }) v.AddChild(Ui.Text(detail, Ui.TextStyle.Caption, Palette.TextSecondary));
         p.AddChild(v);

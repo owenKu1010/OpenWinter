@@ -1,4 +1,5 @@
 using OpenWinter.Aurora.Resources;
+using OpenWinter.Client.Preferences;
 using OpenWinter.Client.UI.FrontEnd;
 using OpenWinter.Client.UI.Kit;
 using OpenWinter.Content;
@@ -36,6 +37,7 @@ public partial class MainMenu : Control
     MenuEntry? _continue;
     SaveEntry? _latest;
     Label _sceneCaption = null!;
+    AudioStreamPlayer? _music;
     NewsScroll _news = null!;
 
     const string ForkTitle = "OpenWinter Community Chinese Edition";
@@ -50,14 +52,18 @@ public partial class MainMenu : Control
         _paths = new GamePathsHolder { Paths = Paths, Config = Config };
         FrontEndContent.Begin(Paths);
 
+        // The original's title theme; the front end's content may still be opening in the background.
+        _music = new AudioStreamPlayer { Bus = AudioBuses.Music, VolumeDb = -5f };
+        AddChild(_music);
+
         // Backdrop: the 3D stage (if any), smoke and embers over it.
         _atmosphere = new Atmosphere();
         AddChild(_atmosphere);
         StartStage();
+        // Another release than at the last start: everything ticked "don't remind me again" comes back.
+        if (!Settings.Locked && Settings.Current.Interface.LastRunRelease != OpenWinter.Content.ForkRelease.Current)
+            Settings.Update(s => s.RearmNotices(OpenWinter.Content.ForkRelease.Current));
         FrontEnd.UpdateInstaller.PromptOnce(this);
-        var userArgs = OS.GetCmdlineUserArgs();   // --show-pack-prompt(-missing): show it anyway, for screenshots
-        FrontEnd.AssetPackPrompt.ShowOnce(this, Paths, force: userArgs.Any(a => a.StartsWith("--show-pack-prompt")),
-            allMissing: userArgs.Contains("--show-pack-prompt-missing"));
 
         // Left column: title, menu, footer.
         var column = new VBoxContainer { AnchorBottom = 1, OffsetLeft = 92, OffsetRight = 92 + 470, OffsetTop = 0, OffsetBottom = 0 };
@@ -76,7 +82,7 @@ public partial class MainMenu : Control
         if (title.Texture == null)
         {
             var text = new Label { Text = UiLanguage.T(ForkTitle), AnchorRight = 1, AnchorBottom = 1, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, ThemeTypeVariation = "HeaderLarge" };
-            text.AddThemeFontSizeOverride("font_size", 44);
+            text.AddThemeFontSizeOverride("font_size", Palette.Scaled(44));
             title.AddChild(text);
         }
         AddChild(title);
@@ -133,6 +139,7 @@ public partial class MainMenu : Control
         Entry("new", "New game", null, () => Open("new"), group);
         Entry("load", "Load game", null, () => Open("load"), group);
         Entry("multiplayer", "Multiplayer", null, () => Open("multiplayer"), group);
+        Entry("editor", "Module editor", null, () => Open("editor"), group);
         Entry("convert", "Convert modules", null, () => Open("convert"), group);
         Entry("options", "Options", null, () => Open("options"), group);
         Entry("credits", "Credits", null, () => Open("credits"), group);
@@ -205,6 +212,13 @@ public partial class MainMenu : Control
             i++;
         }
         Callable.From(() => (_continue is { Visible: true } ? _continue : _entries["new"]).GrabFocus()).CallDeferred();
+
+        // The start-up popups, added last so they are over the menu for the mouse and the keys too. What this release
+        // brought comes first (it is on top). --show-pack-prompt(-missing), --show-release-notes: show anyway, for screenshots.
+        var userArgs = OS.GetCmdlineUserArgs();
+        FrontEnd.AssetPackPrompt.ShowOnce(this, Paths, force: userArgs.Any(a => a.StartsWith("--show-pack-prompt")),
+            allMissing: userArgs.Contains("--show-pack-prompt-missing"));
+        FrontEnd.ReleaseNotesPrompt.ShowOnce(this, force: userArgs.Contains("--show-release-notes"));
     }
 
     /// <summary>The changelog scroll takes the room left of the menu, and hides when there is too little or a screen is open.</summary>
@@ -257,6 +271,18 @@ public partial class MainMenu : Control
             if (System.IO.File.Exists(file)) return (file, s.Area, s.Night);
         }
         return config.Module.Length > 0 ? (config.Module, "", false) : null;
+    }
+
+    bool _musicLoaded;
+
+    public override void _Process(double delta)
+    {
+        if (_musicLoaded || _music == null) return;
+        if (FrontEndContent.Base is not { } content) return;
+        _musicLoaded = true;
+        _music.Stream = content.Audio.GetLooping("mus_theme_main")
+            ?? content.Audio.GetLooping("mus_theme_nwn");
+        if (_music.Stream != null) _music.Play();
     }
 
     void StartStage()
@@ -343,6 +369,27 @@ public partial class MainMenu : Control
     /// </summary>
     void StartModule(Dictionary<string, string> choice)
     {
+        // A damaged hak or texture pack (a copy that didn't finish) stops the load, unless the player, told which files and
+        // what goes wrong without them, chooses to go in anyway: then those files are left out.
+        var damaged = ResMan.DamagedContent(Paths, choice["module"]);
+        if (damaged.Count == 0) { StartIfInstalled(choice); return; }
+        string list = string.Join("\n", damaged.Select(d => "• " + System.IO.Path.GetFileName(d.Path) + "\n   " + UiLanguage.T(d.Kind switch
+        {
+            ResMan.DamagedKind.ModuleHak => "A hak of this module: creatures, items and areas can look wrong and have wrong numbers. Don't keep a save made this way.",
+            ResMan.DamagedKind.PatchHak => "A patch hak (userpatch.ini): what it changes won't be there.",
+            _ => "A texture pack of the game: textures, tiles or the interface can be missing or white. Verify the game files in Steam to repair it.",
+        })));
+        Dialogs.Confirm(this, UiLanguage.T("Damaged files"),
+            UiLanguage.F("These files are damaged (a copy or download that didn't finish) and can't be read:\n{0}\n\nThe game can start without them, but you may run into the problems above. Go in anyway?", list),
+            UiLanguage.T("Play anyway"), () =>
+            {
+                foreach (var d in damaged) ResMan.GoWithout.Add(d.Path);
+                StartIfInstalled(choice);
+            }, danger: true);
+    }
+
+    void StartIfInstalled(Dictionary<string, string> choice)
+    {
         var missing = ResMan.MissingContent(Paths, choice["module"]);
         if (missing.Count == 0) { Start?.Invoke(choice); return; }
         const int shown = 8;
@@ -392,7 +439,8 @@ public partial class MainMenu : Control
         _screen = null;
         Control screen = id switch
         {
-            "new" => new ModuleBrowser { Paths = _paths, Play = m => StartModule(new() { ["module"] = m.Path }) },
+            "new" => new ModuleBrowser { Paths = _paths, OfferPack = true, Play = m => StartModule(Settings.Current.Gameplay.StartAsDm ? new() { ["module"] = m.Path, ["dm"] = "true" } : new() { ["module"] = m.Path }) },
+            "editor" => new ModuleBrowser { Paths = _paths, PlayText = "Edit", Heading = ("Module editor", "Choose a module to edit", "The game's own modules open to look at only; yours can be changed and saved"), Play = m => Start?.Invoke(new() { ["editor"] = m.Path }) },
             "load" => new LoadGameScreen { Paths = _paths, Load = LoadSave },
             "multiplayer" => new MultiplayerScreen { Join = args => Start?.Invoke(args) },
             "convert" => new ConvertScreen { Paths = _paths },

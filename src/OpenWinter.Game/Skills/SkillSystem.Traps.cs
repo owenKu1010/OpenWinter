@@ -120,9 +120,15 @@ public sealed partial class SkillSystem
     public bool SearchCheck(Creature c, GameObject trapObject)
     {
         if (trapObject is not ITrappable { IsTrapped: true } t || !t.Trap.Detectable) return false;
-        int dc = t.TrapDetectDCValue;
-        if (dc > Rule("MAX_NON_ROGUE_DETECT_LEVEL", 35) && CreatureRules.ClassLevel(c, SkillIds.ClassRogue) == 0) return false;
+        return SearchCheck(c, t.TrapDetectDCValue);
+    }
+
+    /// <summary>The same Search roll against any detect DC (a trap's, a hidden area of effect's: 接口 142).</summary>
+    public bool SearchCheck(Creature c, int dc)
+    {
+        if (dc > Rule("MAX_NON_ROGUE_DETECT_LEVEL", 35) && CreatureRules.ClassLevel(c, SkillIds.ClassRogue) == 0 && !Progression.ForkVariantEffects.TrapFind(_world, c)) return false;
         int bonus = Bonus(c, SkillIds.Search);
+        foreach (var (skill, penalty) in Progression.ForkVariantEffects.SearchSkills(_world, c)) bonus = Math.Max(bonus, Bonus(c, skill) + penalty);   // E28: Survival at -5 and the like
         if (!c.DetectMode && !HasFeat(c, SkillIds.FeatKeenSense) && !ForkSenses.AutoSearch(_world, c)) bonus /= 2;
         return Dice(20) + bonus >= dc;
     }
@@ -167,7 +173,7 @@ public sealed partial class SkillSystem
     // ------------------------------------------------------------------ disable trap
 
     /// <summary>How long a trap skill takes once at the trap (ruleset SKILL_*_TRAP_DURATION, 4.5 s).</summary>
-    public float TrapSkillDuration(int skill, int subSkill) => skill == SkillIds.SetTrap
+    public float TrapSkillDuration(int skill, int subSkill, Creature? c = null) => skill == SkillIds.DisableTrap && c != null && Progression.ForkVariantEffects.DisarmSeconds(_world, c) is > 0 and var quick ? quick : skill == SkillIds.SetTrap
         ? RuleF("SKILL_SET_TRAP_DURATION", 4.5f)
         : RuleF(subSkill switch
         {
@@ -205,7 +211,10 @@ public sealed partial class SkillSystem
         });
         // Only rogues disarm traps above DC 35: a fighter disarmed DC 35 but not 36, yet flagged and recovered a DC 36 trap
         // (trap_disarm ROGUE*).
-        bool rogueOnly = t.TrapDisarmDCValue > Rule("MAX_NON_ROGUE_DISARM_LEVEL", 35) && CreatureRules.ClassLevel(c, SkillIds.ClassRogue) == 0;
+        bool rogueOnly = t.TrapDisarmDCValue > Rule("MAX_NON_ROGUE_DISARM_LEVEL", 35) && CreatureRules.ClassLevel(c, SkillIds.ClassRogue) == 0 && !Progression.ForkVariantEffects.TrapFind(_world, c);
+        // E28 (tabletop): a magical trap (traps.2da ForkMagic 1) is only for rogues, or whoever a variant lets (fork_variant DisarmMagic).
+        if (!_world.ClassicRules && _world.Resources.TwoDA("traps").GetInt(t.TrapBaseType, "ForkMagic", 0) != 0
+            && CreatureRules.ClassLevel(c, SkillIds.ClassRogue) == 0 && !Progression.ForkVariantEffects.DisarmMagic(_world, c)) rogueOnly = true;
         int synergy = Ranks(c, SkillIds.SetTrap) >= Rule("SKILL_DISABLETRAP_SYNERGY_LEVEL", 5) ? Rule("SKILL_DISABLE_TRAP_SYNERGY_BONUS", 2) : 0;
         bool take20 = TakesTwenty(c);
         var r = Check(c, SkillIds.DisableTrap, dc, synergy, take20, trapObject, feedback: false);

@@ -64,8 +64,9 @@ public static partial class OpenWinterPlugin
 
     /// <summary>
     /// PlaneTravel (push the leader, the plane, the entry or an invalid object for the plane's own, the flags, the
-    /// radius in metres; pops 1 gone, -1 no such plane, -2 blocked, -3 unwilling, -4 a bad argument). Flags: 1 arrive at
-    /// the entry exactly, 2 take the other players along, 4 a dimensional anchor doesn't hold.
+    /// radius in metres; after it went the module's OW_ON_PLANE_ARRIVE script runs (request 148); pops 1 gone, -1 no such plane, -2 blocked, -3 unwilling, -4 a bad argument). Flags: 1 arrive at
+    /// the entry exactly, 2 take the other players along, 4 a dimensional anchor doesn't hold, 8 only between the Material
+    /// Plane and an Inner Plane (a gem dragon's planar travel; anywhere else -2).
     /// </summary>
     [NwnxFunc("OpenWinter", "PlaneTravel")]
     static void PlaneTravel(NwnxCall n)
@@ -74,8 +75,27 @@ public static partial class OpenWinterPlugin
         int flags = n.PopInt();
         var entry = n.PopObject();
         string plane = n.PopString();
-        n.Push(n.PopObject<Creature>() is { } leader && plane.Length > 0
-            ? ForkPlaneRules.Of(n.World).Travel(leader, plane, entry, flags, radius) : ForkPlaneRules.BadArgument);
+        if (n.PopObject<Creature>() is not { } leader || plane.Length == 0) { n.Push(ForkPlaneRules.BadArgument); return; }
+        int result = ForkPlaneRules.Of(n.World).Travel(leader, plane, entry, flags, radius);
+        if (result == ForkPlaneRules.Done) ForkPlaneRules.Arrived(n.World, leader, plane);
+        n.Push(result);
+    }
+
+    /// <summary>
+    /// SendHome (push the creature, the flags as PlaneTravel's; pops what PlaneTravel pops, or -5 when it is not extraplanar where it
+    /// is): the creature goes back to the plane it is native to (ForkPlanes.HomeOf; a player to where it left the Material Plane).
+    /// Request 456 item 30.
+    /// </summary>
+    [NwnxFunc("OpenWinter", "SendHome")]
+    static void SendHome(NwnxCall n)
+    {
+        int flags = n.PopInt();
+        if (n.PopObject<Creature>() is not { } c) { n.Push(ForkPlaneRules.BadArgument); return; }
+        if (!ForkPlanes.IsExtraplanar(n.World, c)) { n.Push(-5); return; }
+        string home = ForkPlanes.HomeOf(n.World, c);
+        int result = ForkPlaneRules.Of(n.World).Travel(c, home, null, flags, 0f);
+        if (result == ForkPlaneRules.Done) ForkPlaneRules.Arrived(n.World, c, home);
+        n.Push(result);
     }
 
     /// <summary>PlaneDestinationCount (push the creature; pops the status, then the length of its "where to" list).</summary>

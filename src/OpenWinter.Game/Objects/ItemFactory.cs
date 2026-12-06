@@ -9,11 +9,14 @@ public static class EquipSlot
 {
     public const int Head = 0x1, Chest = 0x2, Boots = 0x4, Arms = 0x8, RightHand = 0x10, LeftHand = 0x20, Cloak = 0x40,
         LeftRing = 0x80, RightRing = 0x100, Neck = 0x200, Belt = 0x400, Arrows = 0x800, Bullets = 0x1000, Bolts = 0x2000,
-        CreatureLeft = 0x4000, CreatureRight = 0x8000, CreatureBite = 0x10000, CreatureArmour = 0x20000;
+        CreatureLeft = 0x4000, CreatureRight = 0x8000, CreatureBite = 0x10000, CreatureArmour = 0x20000,
+        LeftRing2 = 0x40000, RightRing2 = 0x80000, ExtraRings = LeftRing2 | RightRing2;   // request 474: the third and fourth ring (slots 18 and 19), only for the Extra Rings feat
 
     /// <summary>NWScript INVENTORY_SLOT_* index for a slot bit.</summary>
     public static int Index(int bit) => System.Numerics.BitOperations.TrailingZeroCount(bit);
     public static int Bit(int index) => 1 << index;
+    /// <summary>A slot of clothing and gear (not a creature weapon or hide): the first 14 and the extra ring slots.</summary>
+    public static bool Worn(int bit) => Index(bit) < 14 || (bit & ExtraRings) != 0;
 }
 
 /// <summary>Builds items from UTI-shaped GFF data.</summary>
@@ -76,8 +79,12 @@ public sealed class ItemFactory
                 UsesPerDay = (int)p.GetInt("UsesPerDay", Inventory.InventorySystem.MaxUsesPerDay((int)p.GetInt("CostTable"), (int)p.GetInt("CostValue")) is var max and > 0 ? max : 255),
                 Useable = p.GetInt("Useable", 1) != 0,
                 Tag = p.Has("Tag") ? p.GetString("Tag") : p.GetString("CustomTag"),
+                Bypass = p.GetString(Scripting.ItemProperty.BypassField),
                 DurationType = 2, // permanent
                 OnItem = true,
+                SpellId = (int)p.GetInt("OwSpell", -1),
+                CasterLevel = (int)p.GetInt("OwCasterLevel"),
+                CreatorName = p.GetString("OwCasterName"),
             });
         // An item without properties has nothing to identify.
         if (item.Properties.Count == 0) item.Identified = true;
@@ -120,6 +127,8 @@ public sealed class ItemFactory
 
     /// <summary>itempropdef.2da row of the Light property (ITEM_PROPERTY_LIGHT).</summary>
     public const int PropertyLight = 44;
+    /// <summary>itempropdef.2da row of the Visual Effect property (ITEM_PROPERTY_VISUALEFFECT); its subtype is the iprp_visualfx.2da row.</summary>
+    public const int PropertyVisualEffect = 84;
 
     public static ItemVisual Visual(int slot, Item item, int lightScale = 1)
     {
@@ -130,6 +139,7 @@ public sealed class ItemFactory
         {
             LightColor = light != null ? (byte)light.Param1Value : ItemVisual.NoLight,
             LightLevel = light != null ? (byte)(Math.Clamp(light.CostTableValue, 0, 126) | (lightScale >= 2 ? ItemVisual.DoubleLightFlag : 0)) : (byte)0,
+            VisualEffects = item.Properties.Where(p => p.Type == PropertyVisualEffect && p.SubType is >= 0 and <= ushort.MaxValue).Select(p => (ushort)p.SubType).Distinct().ToArray(),
             Slot = slot,
             BaseItem = item.BaseItem,
             ModelParts = new[] { (ushort)CreatureFactory.Wide(t, "ModelPart1"), (ushort)CreatureFactory.Wide(t, "ModelPart2"), (ushort)CreatureFactory.Wide(t, "ModelPart3") },

@@ -518,10 +518,12 @@ public static class PrcSpellLists
         // 旧存档里的卷宗法术专长（PRC 实现方式）：迁移完的那些可以丢了
         ArchvFeatCleanup.Run(w, c);
         ManeuverFeats.Migrate(w, c);
+        // 邪术／言灵／秘术：OW 升级时写进 cc.KnownSpells（原生），旧存档只有 PRC 专长：合并进来，不走下面的整表替换。
+        PrcKnownLearning.MergeKnown(w, c);
         for (int ci = 0; ci < c.Classes.Count; ci++)
         {
             var cc = c.Classes[ci];
-            if (!Exists(w, cc.Class)) continue;
+            if (PrcKnownLearning.SystemOf(cc.Class) != null || !Exists(w, cc.Class)) continue;
             if (cc.Class == ArchvSpellbook.ClassArchivist)
             {
                 // 卷宗学者的法术书已经搬到引擎自己的模型里（等级/抄录直接写 cc.KnownSpells），
@@ -551,7 +553,10 @@ public static class PrcSpellLists
             }
             var now = Known(w, c, cc.Class).ToList();
             // 其它 PRC 职业的已知法术完全由 PRC 的数组决定：整体替换，避免历史残留堆在书里。
-            for (int lvl = 0; lvl < 10; lvl++) cc.KnownSpells[lvl].Clear();
+            // 有 SpellKnownTable 的职业（诗人、术士等）是在升级界面里学的，学到的只在 cc.KnownSpells，
+            // PRC 的数组里没有：只能合并，整体替换会把整本书清空。
+            if (!Progression.ProgressionRules.HasKnownTable(w, cc.Class))
+                for (int lvl = 0; lvl < 10; lvl++) cc.KnownSpells[lvl].Clear();
             foreach (var (level, spell) in now)
                 if (level >= 0 && level <= 9 && !cc.KnownSpells[level].Contains(spell)) cc.KnownSpells[level].Add(spell);
         }

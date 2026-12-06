@@ -192,6 +192,8 @@ public abstract partial class GameObject
     /// its OnSpellCastAt script too; nwserver ai_queries). Not saved.
     /// </summary>
     public uint LastSpellCaster = InvalidId;
+    /// <summary>Who last used the object (GetLastUsedBy outside its OnUsed script too: a placeable's conversation scripts). Not saved.</summary>
+    public uint LastUsedBy = InvalidId;
     public int LastSpellCastAt = -1;
     public bool LastSpellHarmful;
 
@@ -201,6 +203,13 @@ public abstract partial class GameObject
     /// parity suites click_lastused and last_actor). Not saved.
     /// </summary>
     public uint LastUser = InvalidId, LastOpener = InvalidId, LastCloser = InvalidId;
+
+    /// <summary>
+    /// What the object's other events last carried (EventContext.Keep): who entered, clicked, unlocked or disturbed it,
+    /// what a creature perceived and heard, the module's item, rest and death events. Scripts ask for them after the
+    /// event too: in the user-defined event the default AI signals, in delayed commands, in conversation scripts. Not saved.
+    /// </summary>
+    public Dictionary<string, object>? LastEvent;
 
     /// <summary>Notes who used, opened or closed the door or placeable as its event comes up, script or not.</summary>
     internal void NoteActor(string field, Scripting.EventContext ctx)

@@ -1,0 +1,178 @@
+using System.Text.Json;
+using OpenWinter.Game.Objects;
+using OpenWinter.Game.Requests;
+using OpenWinter.Game.Rules;
+
+namespace OpenWinter.Game.Players;
+
+/// <summary>
+/// What a client needs to draw the soulmeld panel of the engine's incarnum (<see cref="ForkIncarnum"/>). Nothing here
+/// changes a rule: every press goes through the same checks a script's call does.
+/// <para>
+/// "incarnum-state" is answered with an "incarnum-state" notify (docs/NOTIFY.md): the creature's classes with what each
+/// allows, the essentia pool, the soulmelds shaped and the list it could shape. "incarnum-shape" {melds: [{meld, class,
+/// chakra, links}]} shapes (once a day, after rest) and "incarnum-invest" {essentia: [..]} moves the essentia (a swift
+/// action); each is answered with "incarnum-result" {op, code, index} (the codes: 0 done, else the number of
+/// <see cref="ForkIncarnum.ShapeError"/> or <see cref="ForkIncarnum.InvestError"/>) and a fresh state.
+/// </para>
+/// </summary>
+public sealed class ForkIncarnumPanel : IWorldSystem
+{
+    public const string Group = "incarnum", GroupName = "Soulmelds", OpenAct = "incarnum-open";
+
+    readonly World _world;
+    bool _added;
+
+    public ForkIncarnumPanel(World world) { _world = world; }
+
+    public int Order => 102;
+
+    public void Step(float dt)
+    {
+        if (_added) return;
+        _added = true;
+        var status = _world.System<ForkStatus>();
+        status.Add(Rows);
+        status.OnAction(OpenAct, (pc, _, _) => Open(_world, pc));
+    }
+
+    /// <summary>The class panel's one row: a button that opens the soulmeld window (only for a creature that shapes soulmelds).</summary>
+    public static IEnumerable<StatusRow> Rows(World w, Creature pc)
+    {
+        if (!ForkIncarnum.ClassesOf(w, pc).Any()) return [];
+        return [new StatusRow { Id = "incarnum/open", Group = Group, GroupName = GroupName, Kind = StatusKind.Action, Icon = "incarnum", Title = "Open the soulmelds", Act = OpenAct }];
+    }
+
+    /// <summary>Has the player's client open the soulmeld window.</summary>
+    public static void Open(World w, Creature pc)
+    {
+        w.Output?.Notify("incarnum-panel", pc, new { }, pc);
+        w.Output?.Notify("incarnum-state", pc, State(w, pc), pc);
+    }
+
+    static string Cell(World w, int row, string column) =>
+        w.Resources.TwoDA(ForkIncarnum.MeldTable).Get(row, column).Trim() is { Length: > 0 } s and not "****" ? s : "";
+
+    static string[] Names(Enum value) =>
+        value.ToString().Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).Where(s => s != "None").ToArray();
+
+    /// <summary>What the "incarnum-state" notify carries.</summary>
+    public static object State(World w, Creature c)
+    {
+        if (!ForkIncarnum.Enabled(w)) return new { enabled = false };
+        var classes = ForkIncarnum.ClassesOf(w, c).Select(k => new
+        {
+            cls = k, level = CreatureRules.ClassLevel(c, k), meldshaper = ForkIncarnum.MeldshaperLevel(w, c, k),
+            maxMelds = ForkIncarnum.MaxMelds(w, c, k), links = ForkIncarnum.MaxLinks(w, c, k),
+            chakras = Names(ForkIncarnum.LinkableChakras(w, c, k)), capacity = ForkIncarnum.Capacity(w, c, k),
+            totemCapacity = ForkIncarnum.Capacity(w, c, k, true),
+        }).ToList();
+        var shaped = ForkIncarnum.ShapedMelds(c).Select(s =>
+        {
+            var m = ForkIncarnum.MeldOf(w, s.Meld);
+            return new
+            {
+                meld = s.Meld, label = m?.Label ?? "", name = m is { } mm ? Cell(w, mm.Row, "Name") : "", cls = s.Class,
+                chakra = Names(s.Chakra), links = Names(s.Links), essentia = s.Essentia, capacity = ForkIncarnum.CapacityOf(w, c, s),
+                dc = ForkIncarnum.SaveDc(w, c, s.Class, s.Essentia), save = m is { } sm && Cell(w, sm.Row, "Save") == "1",
+            };
+        }).ToList();
+        var available = new List<object>();
+        foreach (int k in classes.Select(x => x.cls))
+            foreach (var m in ForkIncarnum.MeldsOf(w, k))
+                available.Add(new
+                {
+                    meld = m.Row, label = m.Label, name = Cell(w, m.Row, "Name"), cls = k, chakras = Names(m.Chakras), align = Names(m.Align),
+                    fits = ForkIncarnum.MayShape(w, c, k, m), totem = Cell(w, m.Row, "Totem") == "1",
+                });
+        return new
+        {
+            enabled = true, canShape = ForkIncarnum.CanShape(w, c), pool = ForkIncarnum.Pool(w, c), free = ForkIncarnum.Free(w, c),
+            damage = ForkIncarnum.Damage(c), invested = ForkIncarnum.Invested(c), totalMelds = ForkIncarnum.TotalMelds(w, c),
+            deadMagic = ForkIncarnum.InDeadMagic(w, c), rapidLeft = ForkIncarnum.RapidLeft(w, c), rebindLeft = ForkIncarnum.RebindLeft(w, c), classes, shaped, available,
+            activated = Enum.GetValues<ForkIncarnum.Activated>().Select(x => new { kind = x.ToString(), left = ForkIncarnum.Left(w, c, x), uses = ForkIncarnum.Uses(w, c, x), active = ForkIncarnum.Active(w, c, x) }).Where(x => x.uses > 0).ToList(),
+            others = ForkIncarnum.FeatContainers(w, c).Select(o => new { name = o.Container, label = o.Name, essentia = ForkIncarnum.Others(c).GetValueOrDefault(o.Container), capacity = o.Capacity }).ToList(),
+        };
+    }
+
+    static void Result(World w, Creature pc, string op, int code, int index)
+    {
+        w.Output?.Notify("incarnum-result", pc, new { op, code, index }, pc);
+        w.Output?.Notify("incarnum-state", pc, State(w, pc), pc);
+    }
+
+    [ClientRequest("incarnum-state")]
+    static void Ask(Request r) => r.World.Output?.Notify("incarnum-state", r.Player, State(r.World, r.Player), r.Player);
+
+    /// <summary>Shapes the soulmelds: {melds: [{meld, class, chakra, links}]}; chakra and links are names (as in the state).</summary>
+    [ClientRequest("incarnum-shape")]
+    static void Shape(Request r)
+    {
+        var list = new List<ForkIncarnum.ShapeRequest>();
+        if (r.Element("melds") is { ValueKind: JsonValueKind.Array } a)
+            foreach (var e in a.EnumerateArray().Take(ForkIncarnum.MaxSlots))
+            {
+                if (e.ValueKind != JsonValueKind.Object) continue;
+                list.Add(new(Int(e, "meld"), Int(e, "class"), Chakras(e, "chakra"), Chakras(e, "links")));
+            }
+        var res = ForkIncarnum.Shape(r.World, r.Player, list);
+        Result(r.World, r.Player, "shape", (int)res.Error, res.Index);
+    }
+
+    /// <summary>Moves the essentia: {essentia: [amount for each shaped soulmeld, in the state's order], others: {container: amount}} (the incarnum feats, by the names of the state).</summary>
+    [ClientRequest("incarnum-invest")]
+    static void Invest(Request r)
+    {
+        var amounts = new List<int>();
+        if (r.Element("essentia") is { ValueKind: JsonValueKind.Array } a)
+            foreach (var e in a.EnumerateArray().Take(ForkIncarnum.MaxSlots)) amounts.Add(e.TryGetInt32(out int v) ? v : 0);
+        var others = new Dictionary<string, int>(ForkIncarnum.Others(r.Player));
+        var known = ForkIncarnum.FeatContainers(r.World, r.Player).Select(o => o.Container).ToHashSet();
+        if (r.Element("others") is { ValueKind: JsonValueKind.Object } o)
+            foreach (var p in o.EnumerateObject()) if (known.Contains(p.Name) && p.Value.TryGetInt32(out int v)) others[p.Name] = v;
+        var res = ForkIncarnum.Invest(r.World, r.Player, amounts, others);
+        Result(r.World, r.Player, "invest", (int)res.Error, res.Index);
+    }
+
+    /// <summary>Rapid Meldshaping: {index, meld, chakra} swaps the soulmeld at that place of the state's list for another (a full-round action).</summary>
+    [ClientRequest("incarnum-rapid")]
+    static void Rapid(Request r)
+    {
+        var res = ForkIncarnum.Rapid(r.World, r.Player, r.Int("index", -1), r.Int("meld", -1), Parse(r.Str("chakra")));
+        Result(r.World, r.Player, "rapid", (int)res, r.Int("index", -1));
+    }
+
+    /// <summary>Rebind Totem Soulmeld: {from, to} moves the totem chakra's link between two soulmelds of the state's list (a full-round action).</summary>
+    [ClientRequest("incarnum-rebind")]
+    static void Rebind(Request r)
+    {
+        var res = ForkIncarnum.Rebind(r.World, r.Player, r.Int("from", -1), r.Int("to", -1));
+        Result(r.World, r.Player, "rebind", (int)res, r.Int("to", -1));
+    }
+
+    /// <summary>
+    /// A class ability turned on for a few rounds: {kind: Radiance, Perfect, Embodiment or ShareDefense, share: true to share the
+    /// radiance with the allies near}. Share Incarnum Defense touches the nearest ally within 10 feet.
+    /// </summary>
+    [ClientRequest("incarnum-activate")]
+    static void Activate(Request r)
+    {
+        var res = Enum.TryParse<ForkIncarnum.Activated>(r.Str("kind"), true, out var kind)
+            ? ForkIncarnum.Activate(r.World, r.Player, kind, r.Bool("share"), kind == ForkIncarnum.Activated.ShareDefense ? ForkIncarnum.NearestAlly(r.World, r.Player, 10) : null)
+            : ForkIncarnum.AbilityError.Wrong;
+        Result(r.World, r.Player, "activate", (int)res, -1);
+    }
+
+    static int Int(JsonElement e, string name) => e.TryGetProperty(name, out var v) && v.TryGetInt32(out int i) ? i : -1;
+
+    static ForkIncarnum.Chakra Chakras(JsonElement e, string name)
+    {
+        var r = ForkIncarnum.Chakra.None;
+        if (!e.TryGetProperty(name, out var v)) return r;
+        if (v.ValueKind == JsonValueKind.String) v.GetString()!.Split('|', StringSplitOptions.RemoveEmptyEntries).ToList().ForEach(s => r |= Parse(s));
+        else if (v.ValueKind == JsonValueKind.Array) foreach (var x in v.EnumerateArray()) if (x.ValueKind == JsonValueKind.String) r |= Parse(x.GetString()!);
+        return r;
+    }
+
+    static ForkIncarnum.Chakra Parse(string s) => Enum.TryParse<ForkIncarnum.Chakra>(s, true, out var k) ? k : ForkIncarnum.Chakra.None;
+}

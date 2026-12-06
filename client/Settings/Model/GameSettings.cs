@@ -22,7 +22,7 @@ public enum TextureFiltering { Bilinear, Aniso2, Aniso4, Aniso8, Aniso16 }
 /// <summary>Everything the player can change in Options, persisted as user://settings.json.</summary>
 public sealed class GameSettings
 {
-    public const int CurrentVersion = 1;
+    public const int CurrentVersion = 2;
     public int Version { get; set; } = CurrentVersion;
     public GraphicsSettings Graphics { get; set; } = new();
     public AudioSettings Audio { get; set; } = new();
@@ -32,6 +32,8 @@ public sealed class GameSettings
     public ProfileSettings Profile { get; set; } = new();
     /// <summary>便利性调整（本项目的"mod"）：默认全关，在选项的二级菜单里开关。</summary>
     public ConvenienceSettings Convenience { get; set; } = new();
+    /// <summary>The AI Dungeon Master of games this player hosts (single player): off by default.</summary>
+    public AiDmOptions AiDm { get; set; } = new();
 
     static readonly JsonSerializerOptions Json = new()
     {
@@ -57,9 +59,29 @@ public sealed class GameSettings
 
     public GameSettings Clone() => FromJson(ToJson());
 
+    /// <summary>
+    /// Every "don't remind me again" holds for one release: when the program running is another one than at the last
+    /// start, the notices come back, so that nobody misses a new one for having ticked an old one. False when it is the
+    /// same release (nothing changed). Options the player set on purpose, such as the update check itself, stay.
+    /// </summary>
+    public bool RearmNotices(string release)
+    {
+        if (Interface.LastRunRelease == release) return false;
+        Interface.LastRunRelease = release;
+        Interface.HideAssetPackPrompt = false;
+        Interface.LastPromptedUpdate = "";
+        Interface.HideNotesRelease = "";
+        Gameplay.HideRulesNotice = false;
+        Gameplay.HideClassPanelNotice = false;
+        Gameplay.HidePackNotice = false;
+        return true;
+    }
+
     /// <summary>Fills missing sections and clamps every value into range.</summary>
     public void Normalize()
     {
+        // Version 2: the armour and shield bonus fix is on by default, and goes on once for settings saved before.
+        if (Version < 2 && Gameplay != null) Gameplay.PnpArmorBonus = true;
         Version = CurrentVersion;
         Graphics ??= new();
         Audio ??= new();
@@ -270,6 +292,8 @@ public sealed class InterfaceSettings
     public const int MaxFavoriteClasses = 8;
     /// <summary>The classes starred on the class step, in the order they were starred.</summary>
     public List<int> FavoriteClasses { get; set; } = new();
+    /// <summary>The spells ("s:123") and maneuvers ("m:45") the player put away from the lists (see HiddenSpells).</summary>
+    public List<string> HiddenSpells { get; set; } = new();
     public bool Glass { get; set; } = true;
     public bool ShowFps { get; set; }
     public bool CombatText { get; set; } = true;
@@ -281,6 +305,11 @@ public sealed class InterfaceSettings
     /// empty slots (quickbarradial, encumberspeed); on by default (a deliberate difference), off for the original's look.
     /// </summary>
     public bool QuickbarKeyLabels { get; set; } = true;
+    /// <summary>
+    /// The small icons OpenWinter draws itself (status icons, 接口 55; template icons, 接口 336) in their colour set instead
+    /// of the single-colour silhouettes. Off by default; a missing colour icon shows the silhouette.
+    /// </summary>
+    public bool ColourIcons { get; set; }
     /// <summary>快捷施法窗口里在每个法术图标下方显示法术名。</summary>
     public bool QuickCastNames { get; set; } = true;
     /// <summary>Close the quick cast window by itself after casting a spell or a quick buff.</summary>
@@ -314,6 +343,12 @@ public sealed class InterfaceSettings
     public string LastPromptedUpdate { get; set; } = "";
     /// <summary>The start-up suggestion to install CEP 1/2/3 and Project Q was ticked "don't remind me again".</summary>
     public bool HideAssetPackPrompt { get; set; }
+    /// <summary>The newest crafting-system notice the player ticked "don't show again" on (0: none); a later revamp raises <c>CraftNotice.Version</c> and shows it once more.</summary>
+    public int HideCraftNotice { get; set; }
+    /// <summary>The release whose highlights, shown after an update, were ticked "don't remind me again".</summary>
+    public string HideNotesRelease { get; set; } = "";
+    /// <summary>The release that ran at the last start; see <see cref="GameSettings.RearmNotices"/>.</summary>
+    public string LastRunRelease { get; set; } = "";
     /// <summary>放宽的军道恢复：不要求本轮做过近战攻击，有迅捷动作就能迅捷恢复。</summary>
     public bool LooseManeuverRecovery { get; set; } = true;
     /// <summary>The main menu's backdrop: "" the default scene, "module" the configured module, "none", or a named scene id.</summary>
@@ -346,6 +381,7 @@ public sealed class InterfaceSettings
         ChatSecondaryLines = Math.Clamp(ChatSecondaryLines, 0, 60);
         ChatExcluded ??= new();
         FontScale = float.IsNaN(FontScale) || FontScale <= 0 ? 1f : Math.Clamp(FontScale, 0.8f, 1.5f);
+        HiddenSpells = (HiddenSpells ?? new()).Where(k => !string.IsNullOrEmpty(k)).Distinct().ToList();
         FavoriteClasses = (FavoriteClasses ?? new()).Distinct().Take(MaxFavoriteClasses).ToList();
         UiScale = UiScale <= 0 || float.IsNaN(UiScale) ? 0 : Math.Clamp(UiScale, 0.75f, 2f);
         ChatFontSize = Math.Clamp(ChatFontSize, 11, 24);
@@ -386,6 +422,12 @@ public sealed class GameplaySettings
     public float CameraKeySpeed { get; set; } = 1f;
     /// <summary>Walk unless the walk key is held (which then runs).</summary>
     public bool AlwaysWalk { get; set; }
+    /// <summary>Movement keys: 0 follows the interface (Modern = WASD, Classic = the original's tank keys), 1 the original's
+    /// keys (W/S, A/D turn, Q/E sidestep), 2 WASD relative to the camera (see <see cref="MoveStyles"/>).</summary>
+    public int MoveStyle { get; set; }
+    /// <summary>True third person: WASD relative to the camera, the camera stays behind the character and the mouse turns it
+    /// (the pointer is captured, so a click acts on the screen centre; hold Alt, or open a window, to get the pointer back).</summary>
+    public bool ThirdPerson { get; set; }
     /// <summary>Camera mode, numbered as CAMERA_MODE_*: 0 chase, 1 top down (the original's default), 2 driving.</summary>
     public int CameraMode { get; set; } = 1;
     /// <summary>Pull the camera in front of walls, only while keyholing is off. Off by default, as in the original.</summary>
@@ -406,10 +448,34 @@ public sealed class GameplaySettings
     /// <summary>Turn-based combat (unfinished: the scheduling core only, nothing in the game uses it yet). Off by default; a module that sets
     /// OW_TURN_BASED itself decides, and it does nothing under the classic rules.</summary>
     public bool TurnBased { get; set; }
+    /// <summary>Party control (a fork addition, a test version): the player may take direct control of her own companions.
+    /// Off until it is finished; a module that sets OW_PARTY_CONTROL itself decides. Works under both rule sets.</summary>
+    public bool PartyControl { get; set; }
     /// <summary>"Don't remind me again" on the character selection screen's note about the two rule sets.</summary>
     public bool HideRulesNotice { get; set; }
-    /// <summary>DND3R 护甲/盾牌加值修正：装备基础 AC 与附魔合成一个护甲（盾牌）加值，同类型取最高。</summary>
-    public bool PnpArmorBonus { get; set; }
+    /// <summary>"Don't remind me again" on the reminder, on entering the game, that the character's classes have a panel.</summary>
+    public bool HideClassPanelNotice { get; set; }
+    /// <summary>"Don't remind me again" on the warning that a module doesn't use the expansion pack.</summary>
+    public bool HidePackNotice { get; set; }
+    /// <summary>
+    /// "Don't remind me again" on the home notice shown on entering the game. For good (the user, 12-04: "以后游戏都不会出现提醒"),
+    /// so a new release does not bring it back (not in RearmNotices).
+    /// </summary>
+    public bool HideHomeNotice { get; set; }
+    /// <summary>"Don't remind me again" on the home's how-to shown the first time in (HomeGuideNotice); for good, like the home notice.</summary>
+    public bool HideHomeGuide { get; set; }
+    /// <summary>"Don't remind me again" on the PRC options notice shown on entering the game; for good, like the home notice.</summary>
+    public bool HidePrcOptionsNotice { get; set; }
+    /// <summary>"Don't remind me again" on the Adventurer's Handbook notice (the renamed PRC options, 12-05); separate from the old one so it shows once more to everyone.</summary>
+    public bool HideHandbookNotice { get; set; }
+    /// <summary>Fate's Proof (request 100) on the player's failed saves: a save can't wait to ask, so this standing answer is sent (fate-save).</summary>
+    public bool FateSaveUse { get; set; } = true;
+    /// <summary>新遊戲從主選單開始時以城主身分進入（等於命令列的 --dm）：單人也能用城主工具台（Ctrl+D）。</summary>
+    public bool StartAsDm { get; set; }
+    /// <summary>DND3R 护甲/盾牌加值修正：装备基础 AC 与附魔合成一个护甲（盾牌）加值，同类型取最高。默认开，经典规则下不生效。</summary>
+    public bool PnpArmorBonus { get; set; } = true;
+    /// <summary>DND3R 装备加值不叠加：装备的属性、豁免、技能加值同一项只取最高一件（默认关，同原版相加）。</summary>
+    public bool PnpItemNoStack { get; set; }
     /// <summary>DND3R 原生猛力攻击：可选挡位，-N 命中 / +N 伤害（双手 +2N，轻型武器无加成）。</summary>
     public bool PnpPowerAttack { get; set; }
     /// <summary>DND3R 寓守于攻：可选挡位，-N 命中 / +N AC（上限 5）。</summary>
@@ -420,17 +486,59 @@ public sealed class GameplaySettings
     public bool NeutralClericsInflict { get; set; }
     /// <summary>The parts of the tabletop rules left out (the host's): a bit for each PnpRule.</summary>
     public int PnpOff { get; set; }
+    /// <summary>The same for PnpRule 32–63 (bit 0 is rule 32); an older settings file has none (all on).</summary>
+    public int PnpOff2 { get; set; }
     /// <summary>Read Steam Workshop subscriptions (override folders and haks).</summary>
     public bool Workshop { get; set; } = true;
     /// <summary>Read the patch haks of the user folder's userpatch.ini.</summary>
     public bool PatchHaks { get; set; } = true;
+    /// <summary>The NWSync repositories New Game's module library lists (PRC Presents by default; more are added there).</summary>
+    public List<string> NwSyncRepositories { get; set; } = [OpenWinter.Aurora.Resources.NwSyncRepository.Default];
     /// <summary>
     /// 开卡属性规则：0 = NWN 经典 30 buy（默认）、1 = 掷骰（4d6 去最低，自行分配）、
     /// 2 = 28 buy、3 = 32 buy。见「选项 → 游戏玩法 → DND3R 规则集」。
     /// </summary>
     public int PnpCharGenRule { get; set; }
-    /// <summary>The incarnum a new game starts with: 0 = PRC8's (the default), 1 = the engine's (World.IncarnumChoice); chosen on the character selection screen. Unfinished: it changes nothing yet.</summary>
+    /// <summary>The replaced systems' versions a new game starts with, as "CODE=1;CODE=2" (1 new, 2 PRC8's); a system not named
+    /// has its own default. Chosen on the character selection screen or in the options (World.SystemChoices).</summary>
+    public string Systems { get; set; } = "";
+    /// <summary>What <see cref="Systems"/> replaces: 1 = the new incarnum. Read from older settings files only.</summary>
     public int IncarnumRules { get; set; }
+    /// <summary>The host's values for PRC8's module switches that differ from their defaults, as "NAME=value;NAME=value"
+    /// (Game.Rules.PrcSwitchCatalog); written to the module each time one loads (World.PrcSwitchChoices).</summary>
+    public string PrcSwitches { get; set; } = "";
+    /// <summary>Forced racial Hit Dice (Monster Manual "Monsters as Races"): a race with racial Hit Dice takes all of them first.
+    /// 2 (the default) = while the tabletop rules are played, 1 = always, 0 = never; a new game takes it.</summary>
+    public int RacialHitDice { get; set; } = OpenWinter.Game.Rules.ForkRacialHitDice.TabletopOnly;
+
+    public Dictionary<string, int> PrcSwitchChoices() => OpenWinter.Game.Rules.PrcSwitchCatalog.Parse(PrcSwitches);
+
+    /// <summary>Sets one PRC switch; the value the chosen rules play anyway (the book's under the tabletop rules, else the default) takes it off the list.</summary>
+    public void ChoosePrcSwitch(string name, int value)
+    {
+        var map = PrcSwitchChoices();
+        if (OpenWinter.Game.Rules.PrcSwitchCatalog.Find(name) is { } e && value != e.Start(!ClassicRules)) map[name] = value;
+        else map.Remove(name);
+        PrcSwitches = OpenWinter.Game.Rules.PrcSwitchCatalog.Format(map);
+    }
+
+    public Dictionary<string, bool> SystemChoices()
+    {
+        var map = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+        foreach (var part in (Systems ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var pair = part.Split('=');
+            if (pair.Length == 2 && pair[0].Trim().Length > 0 && pair[1].Trim() is "1" or "2") map[pair[0].Trim().ToUpperInvariant()] = pair[1].Trim() == "1";
+        }
+        return map;
+    }
+
+    public void ChooseSystem(string code, bool newVersion)
+    {
+        var map = SystemChoices();
+        map[code.ToUpperInvariant()] = newVersion;
+        Systems = string.Join(";", map.OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => p.Key + "=" + (p.Value ? "1" : "2")));
+    }
     /// <summary>Party invitations open a window (the original's ui.party.invite-popup.enabled; "Never show this again." turns it off).</summary>
     public bool PartyInvitePopup { get; set; } = true;
 
@@ -440,11 +548,68 @@ public sealed class GameplaySettings
         CameraKeySpeed = GameSettings.Clamp(CameraKeySpeed, 0.25f, 3f);
         if (CameraMode is < 0 or > 2) CameraMode = 1;
         if (Difficulty is < 1 or > 4) Difficulty = 1;
-        if (IncarnumRules is < 0 or > 1) IncarnumRules = 0;
+        Systems ??= "";
+        if (RacialHitDice is < 0 or > 2) RacialHitDice = OpenWinter.Game.Rules.ForkRacialHitDice.TabletopOnly;
+        PrcSwitches = OpenWinter.Game.Rules.PrcSwitchCatalog.Format(PrcSwitchChoices());   // names no longer listed, or values out of range, go
+        if (IncarnumRules == 1 && !SystemChoices().ContainsKey("INCARNUM")) ChooseSystem("INCARNUM", true);
+        IncarnumRules = 0;
     }
 }
 
 /// <summary>Remembered between sessions: player name and the servers joined lately.</summary>
+/// <summary>
+/// The host's AI Dungeon Master options (Options → Gameplay → AI Dungeon Master). The key is kept in this
+/// computer's settings file only; it is sent to the chosen provider and nowhere else.
+/// </summary>
+public sealed class AiDmOptions
+{
+    public bool Enabled { get; set; }
+    /// <summary>0 = Claude (Anthropic), 1 = an OpenAI-compatible server (a local model or another cloud), 2 = DeepSeek, 3 = Command Code.</summary>
+    public int Provider { get; set; }
+    public const int Claude = 0, Other = 1, DeepSeek = 2, CommandCode = 3;
+
+    /// <summary>The server address a provider choice means: fixed for the named clouds, the typed one otherwise.</summary>
+    public static string EndpointOf(int provider, string typed) => provider switch
+    {
+        DeepSeek => OpenWinter.Game.AiDm.AiDmSettings.DeepSeekEndpoint,
+        CommandCode => OpenWinter.Game.AiDm.AiDmSettings.CommandCodeEndpoint,
+        _ => typed,
+    };
+
+    /// <summary>The model name a provider choice starts with; empty where the host must type one.</summary>
+    public static string DefaultModel(int provider, bool planning) => provider switch
+    {
+        Claude => planning ? "claude-opus-5-5" : "claude-sonnet-5-5",
+        DeepSeek => OpenWinter.Game.AiDm.AiDmSettings.DeepSeekModel,
+        CommandCode => OpenWinter.Game.AiDm.AiDmSettings.CommandCodeModel,
+        _ => "",
+    };
+
+    public static int TimeoutOf(int provider, bool planning) => provider switch
+    {
+        Claude => planning ? 60 : 30,
+        Other => OpenWinter.Game.AiDm.AiDmSettings.LocalTimeoutSeconds,
+        _ => OpenWinter.Game.AiDm.AiDmSettings.CloudTimeoutSeconds,
+    };
+    public string Model { get; set; } = "claude-sonnet-5-5";
+    public string Endpoint { get; set; } = "http://localhost:11434/v1";
+    public string ApiKey { get; set; } = "";
+    /// <summary>Permission levels: 1 narration is always on with the DM; 2 NPCs; 3 encounters and environment; 4 quests and rewards.</summary>
+    public bool Npcs { get; set; } = true;
+    public bool Encounters { get; set; }
+    public bool Rewards { get; set; }
+    public int CallsPerMinute { get; set; } = 6;
+    /// <summary>Thousands of tokens a day; 0 = no cap.</summary>
+    public int DailyKiloTokens { get; set; } = 500;
+    /// <summary>The second, larger model for the rare planning calls (summaries, clocks, session zero). Off = the everyday model does those too.</summary>
+    public bool PlanEnabled { get; set; }
+    public int PlanProvider { get; set; }
+    public string PlanModel { get; set; } = "claude-opus-5-5";
+    public string PlanEndpoint { get; set; } = "http://localhost:11434/v1";
+    /// <summary>Empty = the everyday model's key, when both are on the same provider.</summary>
+    public string PlanApiKey { get; set; } = "";
+}
+
 /// <summary>
 /// 便利性调整：本项目自带的一小组「mod」式规则开关。默认全关，进去（选项 → 便利性调整）才生效。
 /// </summary>

@@ -75,6 +75,15 @@ public partial class InventoryPanel : UiTheme.Window
         [(4, "weapon", "Main hand"), (5, "offhand", "Off hand")];
     static readonly (int Slot, string Icon, string Name)[] AmmoRow =
         [(11, "arrows", "Arrows"), (13, "bolts", "Bolts"), (12, "bullets", "Bullets")];
+    // The Eberron feat Extra Rings (request 474 ②, ApiLevel 124): slots 18 and 19, shown only when inventory-open says extraRings.
+    static readonly (int Slot, string Icon, string Name)[] ExtraRingRow =
+        [(18, "ring", "Left ring 2"), (19, "ring", "Right ring 2")];
+
+    /// <summary>The player's creature can wear a third and fourth ring (the Extra Rings feat; false from an older server).</summary>
+    public bool ExtraRings { get; private set; }
+    HBoxContainer? _extraRings;
+    IconButton? _naturalButton;
+    NaturalItemsWindow? _natural;
 
     public static InventoryPanel Create(ClientSession session)
     {
@@ -144,10 +153,22 @@ public partial class InventoryPanel : UiTheme.Window
         bottom.Alignment = BoxContainer.AlignmentMode.Center;
         foreach (var (slot, icon, name) in WeaponRow) bottom.AddChild(MakeEquipSlot(slot, icon, name, SlotSize));
         bottom.AddChild(new Control { CustomMinimumSize = new Vector2(10, 0), MouseFilter = MouseFilterEnum.Ignore });
+        _extraRings = Ui.HBox(6);
+        _extraRings.SizeFlagsVertical = SizeFlags.ShrinkEnd;
+        foreach (var (slot, icon, name) in ExtraRingRow) _extraRings.AddChild(MakeEquipSlot(slot, icon, name, 46));
+        _extraRings.AddChild(new Control { CustomMinimumSize = new Vector2(4, 0), MouseFilter = MouseFilterEnum.Ignore });
+        _extraRings.Visible = ExtraRings;
+        bottom.AddChild(_extraRings);
         var ammo = Ui.HBox(6);
         ammo.SizeFlagsVertical = SizeFlags.ShrinkEnd;
         foreach (var (slot, icon, name) in AmmoRow) ammo.AddChild(MakeEquipSlot(slot, icon, name, 46));
         bottom.AddChild(ammo);
+        // The skin and natural weapons (slots 14–17) in their own window (the user, 12-06).
+        _naturalButton = IconButton.Create("animal", "Natural items: your skin and natural weapons", 40, 22, OpenNatural);
+        _naturalButton.Name = "NaturalItemsButton";
+        _naturalButton.SizeFlagsVertical = SizeFlags.ShrinkEnd;
+        _naturalButton.Visible = NaturalItemsWindow.Any(this);
+        bottom.AddChild(_naturalButton);
         v.AddChild(bottom);
         return card;
     }
@@ -176,7 +197,7 @@ public partial class InventoryPanel : UiTheme.Window
         s.DoubleClicked = item => Session.Request("unequip", new { item = item.Id });
         s.ContextRequested = ShowMenu;
         s.DroppedOnWorld = d => DropOnWorld(d.Item);
-        s.TooltipExtra = _ => new ItemTooltip.Extra { Hint = $"{name}  ·  double-click to take off  ·  right-click for options" };
+        s.TooltipExtra = _ => new ItemTooltip.Extra { Hint = $"{UiLanguage.T(name)}  ·  {UiLanguage.T("Double-click to take off")}  ·  {UiLanguage.T("Right-click for options")}" };
         _slots[slot] = s;
         return s;
     }
@@ -356,7 +377,7 @@ public partial class InventoryPanel : UiTheme.Window
         Session.Request("inventory");
     }
 
-    void OnNotify(NotifyMessage m)
+    internal void OnNotify(NotifyMessage m)
     {
         switch (m.Kind)
         {
@@ -372,6 +393,7 @@ public partial class InventoryPanel : UiTheme.Window
                 Weight = d.TryGetProperty("weight", out var w) ? w.GetInt32() : 0;
                 NormalLoad = d.TryGetProperty("normalLoad", out var nl) ? nl.GetInt32() : 0;
                 HeavyLoad = d.TryGetProperty("heavyLoad", out var hl) ? hl.GetInt32() : 0;
+                ExtraRings = d.TryGetProperty("extraRings", out var xr) && xr.ValueKind == JsonValueKind.True;
                 Grid = GridSpec.From(d, "grid", GridSpec.Backpack);
                 BagGrid = GridSpec.From(d, "bagGrid", BagGrid);
                 Equipped = d.GetProperty("equipped").EnumerateArray().Select(e => ItemEntry.From(e, e.GetProperty("slot").GetInt32())).ToDictionary(e => e.Slot);
@@ -382,6 +404,9 @@ public partial class InventoryPanel : UiTheme.Window
                 }).ToList();
                 Carried = all.Where(i => i.Bag == 0).ToList();
                 BagContents = all.Where(i => i.Bag != 0).GroupBy(i => i.Bag).ToDictionary(g => g.Key, g => g.ToList());
+                // a ring left in 18/19 while the feat is gone (the server takes it off within seconds) still shows
+                if (_extraRings != null && IsInstanceValid(_extraRings)) _extraRings.Visible = ExtraRings || Equipped.Keys.Any(k => k is 18 or 19);
+                if (_naturalButton != null && IsInstanceValid(_naturalButton)) _naturalButton.Visible = NaturalItemsWindow.Any(this);
                 Rebuild();
                 Changed?.Invoke();
                 break;
@@ -473,7 +498,16 @@ public partial class InventoryPanel : UiTheme.Window
     }
 
     ItemTooltip.Extra PackTooltip(ItemEntry item) =>
-        new() { Hint = $"Double-click to {PrimaryVerb(item)}  ·  drag to move, equip or drop  ·  right-click for options" };
+        new() { Hint = $"{UiLanguage.T(PrimaryHint(item))}  ·  {UiLanguage.T("Drag to move, equip or drop")}  ·  {UiLanguage.T("Right-click for options")}" };
+
+    /// <summary>The hint for a double-click, as a whole phrase so it can be translated.</summary>
+    static string PrimaryHint(ItemEntry item) => PrimaryVerb(item) switch
+    {
+        "open" => "Double-click to open",
+        "use" => "Double-click to use",
+        "equip" => "Double-click to equip",
+        _ => "Double-click to examine",
+    };
 
     static string PrimaryVerb(ItemEntry item) =>
         item.IsBag ? "open" : item.Info?.Usable == true && item.Info.Slots == 0 ? "use" : item.Info?.Slots > 0 ? "equip" : "examine";
@@ -614,6 +648,19 @@ public partial class InventoryPanel : UiTheme.Window
         box.AddChild(slider);
         ConfirmOverlay.Show(this, UiLanguage.T("Split stack"), UiLanguage.F("How many {0} go into the new stack?", item.Name), UiLanguage.T("Split"),
             () => Session.Request("item-split", new { item = item.Id, count = (int)slider.Value }), box);
+    }
+
+    /// <summary>Opens the natural items window (skin, claws, bite) beside the inventory.</summary>
+    public void OpenNatural()
+    {
+        if (_natural == null || !IsInstanceValid(_natural))
+        {
+            _natural = NaturalItemsWindow.Create(this);
+            GetParent().AddChild(_natural);
+        }
+        _natural.Open();
+        var size = _natural.Size;
+        _natural.Position = new Vector2(Math.Max(16, Position.X - size.X - 12), Position.Y + 40);
     }
 
     /// <summary>Opens a bag (container item) in the backpack in its own small grid window.</summary>

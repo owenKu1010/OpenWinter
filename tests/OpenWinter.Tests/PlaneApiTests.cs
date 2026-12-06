@@ -44,6 +44,7 @@ public class PlaneApiTests
         using var f = new ModuleTransitionTests.Fixture(); var (s, _) = f.Join("Alice");
         var w = f.Server.World; var pc = s.Creature!; var area = pc.Area!;
         var m = w.Module.Locals;
+        w.Systems.RemoveAll(x => x is IPlaneRules);   // the real one (ForkPlaneSystem) is made with the world; this asks the bare answers first
         const string ask = """
             object m = GetModule(); object a = GetArea(OBJECT_SELF);
             SetLocalString(m, "plane", OW_AreaPlane(OBJECT_SELF)); SetLocalString(m, "home", OW_HomePlane(OBJECT_SELF));
@@ -74,5 +75,38 @@ public class PlaneApiTests
         area.Locals.Strings[ForkPlaneRules.AreaVariable] = "astral";
         Run(w, pc.Id, "SetLocalInt(GetModule(), \"extra\", OW_IsExtraplanar(OBJECT_SELF));");
         Assert.Equal(2, m.Ints["extra"]);
+    }
+
+    [DataFact]
+    public void ScriptsReadWhatAClassAsksOfTheCreature()
+    {
+        using var f = new ModuleTransitionTests.Fixture(); var (s, _) = f.Join("Alice");
+        var w = f.Server.World; var pc = s.Creature!; var m = w.Module.Locals;
+        int shadowdancer = 27;
+        var rows = OpenWinter.Game.Progression.ProgressionRules.Prerequisites(w, pc, shadowdancer);
+        Assert.NotEmpty(rows);
+        Run(w, pc.Id, "object m = GetModule(); SetLocalInt(m, \"n\", OW_ClassPrereqCount(OBJECT_SELF, 27)); SetLocalString(m, \"type\", OW_ClassPrereqField(OBJECT_SELF, 27, 0, \"type\")); SetLocalString(m, \"met\", OW_ClassPrereqField(OBJECT_SELF, 27, 0, \"MET\")); SetLocalString(m, \"past\", OW_ClassPrereqField(OBJECT_SELF, 27, 999, \"TYPE\") + OW_ClassPrereqField(OBJECT_SELF, 27, 0, \"nope\"));");
+        Assert.Equal(rows.Count, m.Ints["n"]);
+        Assert.Equal(rows[0].Type, m.Strings["type"]);
+        Assert.Equal(rows[0].Met ? "1" : "0", m.Strings["met"]);
+        Assert.Equal("", m.Strings["past"]);
+    }
+
+    [DataFact]
+    public void ATravelThatWentRunsTheModulesArrivalScript()
+    {
+        using var f = new ModuleTransitionTests.Fixture(); var (s, _) = f.Join("Alice");
+        var w = f.Server.World; var pc = s.Creature!; var m = w.Module.Locals;
+        w.Systems.RemoveAll(x => x is IPlaneRules);
+        w.Systems.Add(new Planes(w) { Door = pc });
+        var code = OpenWinter.Game.Scripting.Compiler.NssCompiler.Compile("void main(){object m=GetModule();SetLocalInt(m,\"arrived\",GetLocalInt(m,\"arrived\")+1);SetLocalString(m,\"where\",GetLocalString(OBJECT_SELF,\"OW_PLANE_ARRIVED\"));}",
+            "pl_arrive", w.Scripts!.Definitions, _ => null, out var error);
+        Assert.True(code != null, error);
+        w.Scripts.Register("pl_arrive", new OpenWinter.Game.Scripting.NcsProgram("pl_arrive", code!));
+        m.Strings[ForkPlaneRules.ArriveScript] = "pl_arrive";
+        Run(w, pc.Id, "OW_PlaneTravel(OBJECT_SELF, \"astral\", OBJECT_INVALID, 0, 1.0);");   // no such plane: nothing runs
+        Assert.False(m.Ints.ContainsKey("arrived"));
+        Run(w, pc.Id, "OW_PlaneTravel(OBJECT_SELF, \"fire\", OBJECT_INVALID, 0, 1.0);");
+        Assert.Equal((1, "fire"), (m.Ints["arrived"], m.Strings["where"]));
     }
 }

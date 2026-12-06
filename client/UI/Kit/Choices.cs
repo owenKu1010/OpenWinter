@@ -7,7 +7,7 @@ public static class Chip
 {
     public static PanelContainer Create(string text, Color color, bool solid = false, string? tooltip = null, int fontSize = 0)
     {
-        if (fontSize <= 0) fontSize = Palette.FontCaption;
+        if (fontSize <= 0) fontSize = 12;
         var p = new PanelContainer { MouseFilter = tooltip != null ? Control.MouseFilterEnum.Stop : Control.MouseFilterEnum.Ignore, TooltipText = tooltip ?? "" };
         p.AddThemeStyleboxOverride("panel", Styles.Box(solid ? color : color with { A = 0.13f }, 4, solid ? null : color with { A = 0.45f }, 1, 6, 1));
         var l = Ui.Text(text, Ui.TextStyle.Caption, solid ? Palette.TextOnAccent : color.Lightened(0.15f), fontSize);
@@ -82,7 +82,7 @@ public partial class SelectCard : TipPanel
         names.MouseFilter = MouseFilterEnum.Ignore;
         names.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         names.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-        c.TitleLabel = Ui.Text(title, Ui.TextStyle.Strong, null, Palette.FontLarge - 1);
+        c.TitleLabel = Ui.Text(title, Ui.TextStyle.Strong, null, 16);
         if (vertical) c.TitleLabel.HorizontalAlignment = HorizontalAlignment.Center;
         names.AddChild(c.TitleLabel);
         if (!string.IsNullOrEmpty(subtitle))
@@ -103,28 +103,38 @@ public partial class SelectCard : TipPanel
         return c;
     }
 
-    /// <summary>Small tags over the card's top-left corner (where a class comes from, and its source books).</summary>
+    /// <summary>Small tags on the first line of the card's text column (where a class comes from, and its source books): in the column, not floating over it, so they never cover the name.</summary>
     public void CornerTags(IEnumerable<(string Text, Color Colour)> tags)
     {
-        var line = Ui.HBox(4);
-        line.MouseFilter = MouseFilterEnum.Ignore;
-        line.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
-        line.SizeFlagsVertical = SizeFlags.ShrinkBegin;
+        var line = new HFlowContainer { MouseFilter = MouseFilterEnum.Ignore, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        line.AddThemeConstantOverride("h_separation", 4);
+        line.AddThemeConstantOverride("v_separation", 3);
         foreach (var (text, colour) in tags)
         {
-            var tag = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore };
+            var tag = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore, SizeFlagsVertical = SizeFlags.ShrinkBegin };
             tag.AddThemeStyleboxOverride("panel", Styles.Box(new Color(0.05f, 0.05f, 0.07f, 0.92f), 3, colour, 1, 0));
-            var label = Ui.Text($" {text} ", Ui.TextStyle.Small, colour, Palette.FontSmall - 3);
+            var label = Ui.Text($" {text} ", Ui.TextStyle.Small, colour, 10);
             label.MouseFilter = MouseFilterEnum.Ignore;
             tag.AddChild(label);
             line.AddChild(tag);
         }
-        // A panel lays its children over each other inside the padding: pull the tag out to the corner.
-        var holder = new MarginContainer { MouseFilter = MouseFilterEnum.Ignore };
-        holder.AddThemeConstantOverride("margin_left", 6 - _pad);
-        holder.AddThemeConstantOverride("margin_top", 3 - _pad);
-        holder.AddChild(line);
-        AddChild(holder);
+        Body.AddChild(line);
+        Body.MoveChild(line, 0);
+    }
+
+    HFlowContainer? _chips;
+    /// <summary>The card's chips (restored, spells, prestige, favoured...) under its text, wrapping: beside the text they squeezed the name down to a fragment.</summary>
+    public HFlowContainer Chips
+    {
+        get
+        {
+            if (_chips != null) return _chips;
+            _chips = new HFlowContainer { MouseFilter = MouseFilterEnum.Ignore, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+            _chips.AddThemeConstantOverride("h_separation", 4);
+            _chips.AddThemeConstantOverride("v_separation", 4);
+            Body.AddChild(_chips);
+            return _chips;
+        }
     }
 
     int _pad = 12;

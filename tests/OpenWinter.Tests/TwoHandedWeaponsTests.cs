@@ -40,6 +40,7 @@ public class TwoHandedWeaponsTests
 95  trident 0x10 **** 1 3 ****
 213 zh_hookedhammer 0x10 8 5 3 ****
 """));
+        SparseRows.Densify(src);
         rm.Add(src);
         return rm;
     }
@@ -144,6 +145,7 @@ public class TwoHandedWeaponsTests
 0   **** **** **** ****
 5197 MonkeyGrip 16836433 **** ****
 """));
+        SparseRows.Densify(feats);
         rm.Add(feats);
         var w = new World(rm);
         var c = new Creature { Overrides = new CreatureOverrides { BaseAttackBonus = 30 }, Size = 3 };
@@ -195,6 +197,7 @@ public class TwoHandedWeaponsTests
 0   **** **** **** ****
 5197 MonkeyGrip 16836433 **** ****
 """));
+        SparseRows.Densify(src);
         rm.Add(src);
         Assert.Equal(5197, TwoHandedWeapons.MonkeyGripFeat(new World(rm)));
         Assert.Equal(-1, TwoHandedWeapons.MonkeyGripFeat(new World(Make())));

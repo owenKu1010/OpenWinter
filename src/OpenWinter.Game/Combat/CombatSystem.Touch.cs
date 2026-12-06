@@ -16,11 +16,13 @@ public sealed partial class CombatSystem
         a.Touch = true;
         a.Ranged = ranged;
         Rules.Prepare(a);
-        int ab = Rules.AttackBonus(a);
-        int ac = Rules.ArmorClass(a);
+        int ab = Rules.AttackBonus(a) + ForkLuck.TakeLuck(_world, attacker, ForkLuck.Attack);   // request 100
+        int ac = Rules.ArmorClass(a) + CreatureRules.ForkSpellAc(_world, target, a.TargetDeniedDex || a.FlatFooted);   // fork_spellac
+        if (target is Creature met) CreatureRules.UseUpNextArmor(_world, met, attacker);
         int roll = Dice.Roll(20);
         bool hit = roll == 20 || (roll != 1 && roll + ab >= ac);
-        if (!hit && CreatureRules.TakeReroll(_world, attacker, CreatureRules.RerollAttack))
+        if (!hit && (CreatureRules.TakeReroll(_world, attacker, CreatureRules.RerollAttack)
+            || ForkOnceEffect.TakeReroll(_world, attacker, ForkOnceBonus.Attack)))   // 接口 293
         {
             roll = Dice.Roll(20);
             hit = roll == 20 || (roll != 1 && roll + ab >= ac);
@@ -30,6 +32,18 @@ public sealed partial class CombatSystem
             ab += after;
             hit = true;
         }
+        if (!hit && roll != 1 && ForkOnceEffect.TakeBonus(_world, attacker, ForkOnceBonus.Attack, ac - roll - ab) is var kept and > 0)
+        {
+            ab += kept;
+            hit = true;
+        }
+        // Request 100, Fate's Proof: the target makes a touch that hit it be rolled again (its damage isn't known yet: 0).
+        if (hit && target is Creature fated && ForkLuck.TakeFate(_world, fated, ForkLuck.FateAttack, 0, attacker))
+        {
+            roll = Dice.Roll(20);
+            hit = roll == 20 || (roll != 1 && roll + ab >= ac);
+        }
+        if (hit && ForkOnceEffect.TakeMiss(_world, target, ForkOnceEffect.MissTouch)) hit = false;   // 接口 417 item 9
         string result = hit ? "*hit*" : "*miss*";
         if (hit && Rules.Concealment(a) is var pct and > 0)
         {

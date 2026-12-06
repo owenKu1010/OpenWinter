@@ -58,6 +58,8 @@ public partial class Main
             Settings.Preview(Settings.Current.Clone().Also(s => s.Interface.HighResolutionFont = largeFont));
         if (float.TryParse(_args.GetValueOrDefault("ui-scale"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var uiScale))
             Settings.Preview(Settings.Current.Clone().Also(s => s.Interface.UiScale = uiScale));
+        if (float.TryParse(_args.GetValueOrDefault("font-scale"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var fontScale))
+            Settings.Preview(Settings.Current.Clone().Also(s => s.Interface.FontScale = fontScale));
         // --ui classic|modern: the interface style for this run. Captures default to modern, which their baselines use.
         if ((_args.GetValueOrDefault("ui") ?? (capture ? "modern" : null)) is { } style)
             Settings.Preview(Settings.Current.Clone().Also(s => s.Interface.Style = style == "classic" ? "classic" : "modern"));
@@ -66,6 +68,7 @@ public partial class Main
         AddChild(_frontLayer);
         _windowLayer = new CanvasLayer { Layer = 11, Name = "FrontEndWindows" };
         AddChild(_windowLayer);
+        WireScriptDebug();
         _loading = new LoadingScreen { Name = "Loading" };
         AddChild(_loading);
         // The classic interface draws the original's loading screen over it.
@@ -109,6 +112,7 @@ public partial class Main
         _menu = menu;
         menu.Start = choice =>
         {
+            if (choice.TryGetValue("editor", out var edited)) { menu.QueueFree(); _menu = null; ShowEditor(edited); return; } // Editor/Main.Editor.cs
             foreach (var (k, v) in choice) _args[k] = v;
             var server = choice.GetValueOrDefault("connect") ?? choice.GetValueOrDefault("connect-nwn");
             string title = server ?? ModuleTitle(choice.GetValueOrDefault("module", ""));
@@ -137,6 +141,7 @@ public partial class Main
     {
         if (_args.ContainsKey("options-open")) { await CaptureOpenOptionsSwitch(dir); return; }
         if (_args.ContainsKey("options-gameplay")) { await CaptureOptionsGameplay(dir); return; }
+        if (_args.ContainsKey("options-pnp")) { await CaptureOptionsPnp(dir); return; }
         System.IO.Directory.CreateDirectory(dir);
         await Wait(4);
         bool classic = Settings.Current.Interface.Classic;
@@ -154,7 +159,18 @@ public partial class Main
     {
         for (int i = 0; i < 3; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         menu.QueueFree();
-        StartGame();
+        try { StartGame(); }
+        catch (Exception e)
+        {
+            // Nothing watches this task: unreported, a failed start left the loading screen up for good.
+            GD.PrintErr("[client] module start failed: " + e);
+            var cause = e.GetBaseException();
+            string text = $"{cause.GetType().Name}: {cause.Message}";
+            _loading.Abort = ExitToMainMenu;
+            _loading.Fail(!System.IO.File.Exists(System.IO.Path.Combine(_paths.GameRoot, "data", "nwn_base.key"))
+                ? UI.Kit.UiLanguage.F("The game's files were not found at \"{0}\". Set gameRoot in config\\local.json to the folder that holds the game's data folder.", _paths.GameRoot)
+                : UI.Kit.UiLanguage.F("The module could not be started: {0}", text.Length > 400 ? text[..400] + "…" : text));
+        }
     }
 
     /// <summary>Hooks the front end to a started game. Called at the end of StartGame.</summary>
@@ -191,6 +207,7 @@ public partial class Main
         _frontLayer.MoveChild(select, 0);
         select.ExitToMenu = ExitToMainMenu;
         select.OpenOptions = () => _options.Open();
+        select.OpenPnpRules = () => _options.OpenPnpRules();
         // A game loaded from the menu: the server answers the login with the saved world (no selection screen).
         if (_args.ContainsKey("load")) select.Suppressed = true;
     }
@@ -229,6 +246,7 @@ public partial class Main
         await Wait(2.2);
         await Shot(dir, "40_menu");
         if (_args.ContainsKey("menu-only")) { GetTree().Quit(); return; }
+        if (_args.ContainsKey("menu-editor")) { await CaptureMenuEditor(dir, menu); return; } // Editor/Main.Editor.cs
         if (_args.TryGetValue("convert-folder", out var convertFolder))
         {
             // The module converter on a folder of copies: as found, both options ticked, forced, converted.
@@ -249,6 +267,85 @@ public partial class Main
                 convert.FindChildren("*", "Button", true, false).OfType<Button>().First(b => b.Text == "Convert").EmitSignal(BaseButton.SignalName.Pressed);
                 await Wait(1.0);
                 await Shot(dir, "58_converted");
+            }
+            GetTree().Quit();
+            return;
+        }
+        if (_args.TryGetValue("nwsync-module", out var nwsyncModule))
+        {
+            // New Game's NWSync library: the module found, downloaded, made, then started (--nwsync-pack, --nwsync-dm tick the boxes).
+            menu.Open("new");
+            await Wait(2.0);
+            if (menu.Screen is UI.FrontEnd.ModuleBrowser browser)
+            {
+                for (int i = 0; i < 600 && !browser.NwSyncListed; i++) await Wait(0.1);
+                await Wait(0.5);
+                bool found = await browser.NwSyncShow(nwsyncModule);
+                GD.Print($"[verify] nwsync listed={browser.NwSyncListed} found={found}");
+                await Wait(2.0);
+                await Shot(dir, "70_nwsync_library");
+                if (found && !_args.ContainsKey("nwsync-look"))
+                {
+                    if (browser.NwSyncPending)
+                    {
+                    browser.PressPlay();
+                    await Wait(8.0);
+                    await Shot(dir, "71_nwsync_downloading");
+                    }
+                    var started = System.Diagnostics.Stopwatch.StartNew();
+                    while (UI.FrontEnd.ModuleBrowser.NwSyncDownloading && started.Elapsed.TotalMinutes < 40) await Wait(1.0);
+                    GD.Print($"[verify] nwsync download {started.Elapsed.TotalSeconds:0}s problem={UI.FrontEnd.ModuleBrowser.NwSyncProblem ?? "none"}");
+                    await Wait(3.0);
+                    await Shot(dir, "72_nwsync_downloaded");
+                    var boxes = browser.FindChildren("*", "CheckBox", true, false).OfType<CheckBox>().ToList();
+                    boxes.First(b => b.Text == "Use the class and race expansion pack").ButtonPressed = _args.ContainsKey("nwsync-pack");
+                    if (boxes.FirstOrDefault(b => b.Text.StartsWith("Start as Dungeon Master")) is { } dm) dm.ButtonPressed = _args.ContainsKey("nwsync-dm");
+                    await Wait(0.5);
+                    await Shot(dir, "73_nwsync_ticked");
+                    browser.PressPlay();
+                    await Wait(0.5);
+                    for (int i = 0; i < 6000 && IsInstanceValid(browser) && browser.PlayBusy; i++) await Wait(0.1);
+                    await Wait(0.5);
+                    if (IsInstanceValid(browser) && _session == null)
+                    {
+                        await Shot(dir, "74_nwsync_notice");
+                        browser.PressPlay();
+                    }
+                    for (int i = 0; i < 3000 && (_session == null || _loading.Showing); i++) await Wait(0.1);
+                    GD.Print($"[verify] nwsync session={_session != null} module={_session?.ModuleName}");
+                    await Wait(3.0);
+                    await Shot(dir, "75_nwsync_started");
+                }
+            }
+            GetTree().Quit();
+            return;
+        }
+        if (_args.TryGetValue("pack-module", out var packModule))
+        {
+            // New Game with the expansion pack box ticked: the list, the pack edition made, the game it starts.
+            menu.Open("new");
+            await Wait(3.0);
+            if (menu.Screen is UI.FrontEnd.ModuleBrowser browser)
+            {
+                browser.Select(new() { Path = packModule, Group = "Official campaign" });
+                browser.FindChildren("*", "CheckBox", true, false).OfType<CheckBox>().First(b => b.Text == "Use the class and race expansion pack").ButtonPressed = true;
+                await Wait(1.0);
+                await Shot(dir, "41p_pack_ticked");
+                var play = browser.FindChildren("*", "Button", true, false).OfType<Button>().First(b => b.Text == "Play");
+                play.EmitSignal(BaseButton.SignalName.Pressed);
+                await Wait(0.4);
+                await Shot(dir, "41q_pack_preparing");
+                for (int i = 0; i < 1200 && IsInstanceValid(play) && play.Disabled; i++) await Wait(0.1);
+                await Wait(0.5);
+                if (IsInstanceValid(play) && _session == null)
+                {
+                    // The copies came with warnings (or a problem): shown, then Play once more.
+                    await Shot(dir, "41r_pack_notice");
+                    play.EmitSignal(BaseButton.SignalName.Pressed);
+                }
+                for (int i = 0; i < 1800 && (_session == null || _loading.Showing); i++) await Wait(0.1);
+                await Wait(1.5);
+                await Shot(dir, "41s_pack_started");
             }
             GetTree().Quit();
             return;

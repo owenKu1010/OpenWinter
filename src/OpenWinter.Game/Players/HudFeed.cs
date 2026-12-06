@@ -43,7 +43,7 @@ public sealed class HudFeed : IWorldSystem
         _timer -= dt;
         if (_timer > 0 || _world.Output == null) return;
         _timer = Interval;
-        foreach (var pc in _world.ConnectedPCs)
+        foreach (var pc in Fed())
         {
             var json = JsonSerializer.Serialize(Build(pc));
             // A possessed familiar and its master share one session, each with its own payload.
@@ -53,16 +53,34 @@ public sealed class HudFeed : IWorldSystem
         }
     }
 
+    /// <summary>
+    /// Who gets a payload: every player character, and (party control, fork) the companion a player drives, which is
+    /// not a PC while driven but is what her client shows.
+    /// </summary>
+    List<Creature> Fed()
+    {
+        var fed = _world.ConnectedPCs.ToList();
+        foreach (var pc in fed.ToList())
+            if (FamiliarPossession.SessionOf(pc) is { Creature: { } driven } && driven != pc && !driven.IsDestroyed && !fed.Contains(driven))
+                fed.Add(driven);
+        return fed;
+    }
+
     object Build(Creature pc)
     {
         int level = pc.TotalLevel;
         var party = new List<object>();
-        var members = FactionTable.IsPartyFaction(pc.Faction) ? PartyService.Of(_world).Members(pc.Faction) : [pc];
+        // Party control (fork): who may be taken over from here, and her own character while she drives a companion.
+        // The party is her own character's, so a driven henchman still lists her and the rest.
+        var session = FamiliarPossession.SessionOf(pc);
+        bool control = ForkPartyControl.Enabled(_world);
+        var own = FamiliarPossession.Own(pc);
+        var members = FactionTable.IsPartyFaction(own.Faction) ? PartyService.Of(_world).Members(own.Faction) : [own];
         foreach (var member in members)
         {
-            if (member != pc) party.Add(Member(member));
+            if (member != pc) party.Add(Member(member, session, control));
             foreach (var a in AssociateService.AllAssociates(_world, member))
-                if (a != pc) party.Add(Member(a));
+                if (a != pc) party.Add(Member(a, session, control));
         }
         return new
         {
@@ -73,22 +91,25 @@ public sealed class HudFeed : IWorldSystem
                 dead = pc.IsDead, level, xp = pc.Experience,
                 xpLevel = CreatureRules.XPForLevel(_world, level),
                 xpNext = level < CreatureRules.MaxLevel ? CreatureRules.XPForLevel(_world, level + 1) : pc.Experience,
-                canLevelUp = CreatureRules.CanLevelUp(_world, pc), gold = pc.Gold, swim = CreatureRules.CanSwim(_world, pc) ? Math.Max(CreatureRules.SwimSpeed(_world, pc), 15) : 0,
+                canLevelUp = CreatureRules.CanLevelUp(_world, pc), gold = pc.Gold, swim = ForkWaterWalk.Crosses(_world, pc) ? Math.Max(CreatureRules.SwimSpeed(_world, pc), 15) : 0,
                 nightSight = (int)CreatureRules.NightSightOf(_world, pc),
                 nightScale = CreatureRules.LowLightScale(_world, pc),
                 nightFeet = CreatureRules.DarkvisionFeetOf(_world, pc) is var feet and < int.MaxValue ? feet : 0,
                 queue = Queue(pc),
                 effects = _world.System<EffectSystem>().PortraitIcons(pc),
+                owner = own != pc ? own.Id : 0u,
+                canGraft = ForkGraft.CanMakeAny(_world, pc),   // 接口 334: a way into the graft panel
             },
             party,
             target = Target(pc),
         };
     }
 
-    object Member(Creature c) => new
+    object Member(Creature c, PlayerSession? session, bool control) => new
     {
         id = c.Id, name = c.DisplayName(_world.Resources.Talk), portrait = PortraitOf(c), area = AreaName(c), hp = c.CurrentHitPoints,
         maxHp = c.MaxHitPoints, dead = c.IsDead, pc = c.IsPC, associate = c.AssociateType, master = c.Master,
+        canControl = control && ForkPartyControl.Refusal(_world, session, c) == null,
     };
 
     object? Target(Creature pc)

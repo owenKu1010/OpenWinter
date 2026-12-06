@@ -27,7 +27,7 @@ public static class Tip
         names.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         names.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
         names.MouseFilter = Control.MouseFilterEnum.Ignore;
-        var t = Ui.Text(NwnText.Strip(title), Ui.TextStyle.Title, titleColor, Palette.FontLarge + 1);
+        var t = Ui.Text(NwnText.Strip(title), Ui.TextStyle.Title, titleColor, 18);
         t.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         t.CustomMinimumSize = new Vector2(width - (icon != null ? 50 : 0), 0);
         names.AddChild(t);
@@ -45,7 +45,7 @@ public static class Tip
                 var l = Ui.Text(label, Ui.TextStyle.Small);
                 l.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
                 row.AddChild(l);
-                row.AddChild(Ui.Text(value, Ui.TextStyle.Strong, color, Palette.FontSmall));
+                row.AddChild(Ui.Text(value, Ui.TextStyle.Strong, color, 13));
                 box.AddChild(row);
             }
         }

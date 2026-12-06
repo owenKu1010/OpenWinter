@@ -10,6 +10,10 @@ namespace OpenWinter.Game.Progression;
 public sealed class LevelChoice
 {
     public int Class = -1;
+    /// <summary>A substitution level (fork_variant Kind SUBLEVEL) taken for this class level, or empty for the standard level.</summary>
+    public string SubLevel = "";
+    /// <summary>Class variants and alternate class features (fork_variant, not substitution levels) taken with this level.</summary>
+    public List<string> Variants = new();
     /// <summary>ABILITY_* raised this level (every fourth character level), or -1.</summary>
     public int Ability = -1;
     /// <summary>Ranks added per skill (skills.2da row → ranks).</summary>
@@ -28,6 +32,8 @@ public sealed class LevelChoice
     public int Familiar = -1, Companion = -1;
     /// <summary>Use PRC's PnP familiar table (prc_familiar) instead of NWN's hen_familiar.</summary>
     public bool PnpFamiliars;
+    /// <summary>The choice said which table its familiar row is from (a new familiar then follows it, not the host's rule).</summary>
+    public bool PnpFamiliarsSet;
     public string FamiliarName = "", CompanionName = "";
     /// <summary>packages.2da row the build follows (recorded as StartingPackage at creation), or -1.</summary>
     public int Package = -1;
@@ -37,8 +43,43 @@ public sealed class LevelChoice
     public int ManeuverSwapForget = -1, ManeuverSwapLearn = -1;
     /// <summary>自发施法换法术：忘掉哪个、换成哪个（同环）；-1 = 不换。</summary>
     public int SpellSwapForget = -1, SpellSwapLearn = -1;
+    /// <summary>炽念使 8、15 级：互换的主要灵域与次要灵域（专长 id，-1 = 不换；request 356）。</summary>
+    public int MantleSwapPrimary = -1, MantleSwapSecondary = -1;
+    /// <summary>
+    /// The spellcasting class this level raises, for a class whose levels raise one the player picks (classes.2da
+    /// ForkCastAdvance). -1: the engine picks (the only one, else the highest caster level); <see cref="CastAdvanceOldWay"/>: none recorded.
+    /// </summary>
+    public int CastAdvance = -1;
+    /// <summary>For a class raising an arcane and a divine class (ForkCastAdvance "2"): the divine one; <see cref="CastAdvance"/> is then the arcane one.</summary>
+    public int CastAdvanceDivine = -1;
+    /// <summary>Extra spells known from a filtered list, one list per <see cref="LevelPlan.ExtraSpellPicks"/> entry (fork_spellpick).</summary>
+    public List<List<int>> ExtraSpells = new();
+    /// <summary>The casting class that gets the level's extra spell slots (fork_extraslot; -1: the only one, or the one fixed before).</summary>
+    public int ExtraSlotClass = -1;
+    /// <summary>The spell level of each extra slot.</summary>
+    public List<int> ExtraSlots = new();
+    /// <summary>A level taken before the choice existed: it stays unrecorded and counts the old way.</summary>
+    public const int CastAdvanceOldWay = -2;
 
     public int SkillRanks(int skill) => Skills.GetValueOrDefault(skill);
+
+    /// <summary>
+    /// Every pick, with collections of its own. Recommend completes such a copy, so a pick that isn't carried over would
+    /// be planned as if the player hadn't made it (request 269: the raised casting class).
+    /// </summary>
+    public LevelChoice Copy()
+    {
+        var c = (LevelChoice)MemberwiseClone();
+        c.Skills = new(Skills);
+        c.Feats = new(Feats);
+        c.Spells = Spells.ToDictionary(k => k.Key, k => new List<int>(k.Value));
+        c.Barred = new(Barred);
+        c.Languages = new(Languages);
+        c.ExtraSpells = ExtraSpells.Select(l => new List<int>(l)).ToList();
+        c.ExtraSlots = new(ExtraSlots);
+        c.Variants = new(Variants);
+        return c;
+    }
 
     public static LevelChoice FromJson(JsonElement e)
     {
@@ -54,13 +95,32 @@ public sealed class LevelChoice
         c.Familiar = Int(e, "familiar", -1);
         c.Companion = Int(e, "companion", -1);
         c.PnpFamiliars = e.ValueKind == JsonValueKind.Object && e.TryGetProperty("pnpFamiliars", out var pf) && pf.ValueKind == JsonValueKind.True;
+        c.PnpFamiliarsSet = e.ValueKind == JsonValueKind.Object && e.TryGetProperty("pnpFamiliars", out _);
         c.Package = Int(e, "package", -1);
         if (e.TryGetProperty("languages", out var tongues) && tongues.ValueKind == JsonValueKind.Array)
-            foreach (var v in tongues.EnumerateArray().Take(31)) if (v.TryGetInt32(out int l) && !c.Languages.Contains(l)) c.Languages.Add(l);
+            foreach (var v in tongues.EnumerateArray().Take(ForkLanguages.MaxLanguages)) if (v.TryGetInt32(out int l) && !c.Languages.Contains(l)) c.Languages.Add(l);
         c.ManeuverSwapForget = Int(e, "maneuverSwapForget", -1);
         c.ManeuverSwapLearn = Int(e, "maneuverSwapLearn", -1);
         c.SpellSwapForget = Int(e, "spellSwapForget", -1);
         c.SpellSwapLearn = Int(e, "spellSwapLearn", -1);
+        c.MantleSwapPrimary = Int(e, "mantleSwapPrimary", -1);
+        c.MantleSwapSecondary = Int(e, "mantleSwapSecondary", -1);
+        c.CastAdvance = Math.Max(-1, Int(e, "castAdvance", -1));
+        c.CastAdvanceDivine = Math.Max(-1, Int(e, "castAdvanceDivine", -1));
+        c.ExtraSlotClass = Math.Max(-1, Int(e, "extraSlotClass", -1));
+        if (e.TryGetProperty("extraSlots", out var xs) && xs.ValueKind == JsonValueKind.Array)
+            foreach (var v in xs.EnumerateArray().Take(40)) if (v.TryGetInt32(out int l)) c.ExtraSlots.Add(l);
+        if (e.TryGetProperty("extraSpells", out var xp) && xp.ValueKind == JsonValueKind.Array)
+            foreach (var list in xp.EnumerateArray().Take(16))
+            {
+                var l = new List<int>();
+                if (list.ValueKind == JsonValueKind.Array)
+                    foreach (var v in list.EnumerateArray().Take(40)) if (v.TryGetInt32(out int sp)) l.Add(sp);
+                c.ExtraSpells.Add(l);
+            }
+        c.SubLevel = Str(e, "subLevel");
+        if (e.TryGetProperty("variants", out var vs) && vs.ValueKind == JsonValueKind.Array)
+            foreach (var v in vs.EnumerateArray().Take(16)) if (v.ValueKind == JsonValueKind.String && v.GetString() is { Length: > 0 } label && !c.Variants.Contains(label)) c.Variants.Add(label);
         c.FamiliarName = Str(e, "familiarName");
         c.CompanionName = Str(e, "companionName");
         if (e.TryGetProperty("skills", out var skills))
@@ -116,6 +176,9 @@ public sealed class LevelChoice
         package = Package, languages = Languages,
         maneuverSwapForget = ManeuverSwapForget, maneuverSwapLearn = ManeuverSwapLearn,
         spellSwapForget = SpellSwapForget, spellSwapLearn = SpellSwapLearn,
+        castAdvance = CastAdvance, castAdvanceDivine = CastAdvanceDivine,
+        extraSpells = ExtraSpells, extraSlotClass = ExtraSlotClass, extraSlots = ExtraSlots,
+        subLevel = SubLevel, variants = Variants,
     };
 }
 
@@ -143,7 +206,17 @@ public sealed class NewCharacter
     public int[] Colors = { 0, 0, 0, 0 };
     public int Wings, Tail;
     public int SoundSet = -1;
+    /// <summary>
+    /// Templates taken at creation (fork_template.2da labels): the inherited ones (Kind 1), request 332 point 1.
+    /// Their level adjustment counts toward the character's ECL, so the first level is planned before they are laid on.
+    /// </summary>
+    public List<string> Templates = new();
     public LevelChoice Level = new();
+    /// <summary>
+    /// The levels after the first, taken at creation (request 483: a race with forced racial Hit Dice is made with all of them): one choice for each, in order.
+    /// The server checks them one on top of the other and builds the character in one go, as if the player had levelled up that many times.
+    /// </summary>
+    public List<LevelChoice> More = new();
 
     public static NewCharacter FromJson(JsonElement e)
     {
@@ -167,10 +240,13 @@ public sealed class NewCharacter
         n.Wings = LevelChoice.Int(e, "wings", 0);
         n.Tail = LevelChoice.Int(e, "tail", 0);
         n.SoundSet = LevelChoice.Int(e, "soundSet", -1);
+        if (Strings(e, "templates") is { } tpl) n.Templates = tpl.ToList();
         if (Ints(e, "abilities") is { Length: 6 } ab) n.Abilities = ab;
         if (Ints(e, "bodyParts") is { } parts) n.BodyParts = parts;
         if (Ints(e, "colors") is { Length: 4 } col) n.Colors = col;
         if (e.TryGetProperty("level", out var lvl)) n.Level = LevelChoice.FromJson(lvl);
+        if (e.TryGetProperty("moreLevels", out var more) && more.ValueKind == JsonValueKind.Array)
+            foreach (var m in more.EnumerateArray().Take(CharacterFactory.MaxCreationLevels)) n.More.Add(LevelChoice.FromJson(m));
         return n;
     }
 
@@ -178,6 +254,14 @@ public sealed class NewCharacter
     {
         if (!e.TryGetProperty(name, out var v) || v.ValueKind != JsonValueKind.Array) return null;
         return v.EnumerateArray().Select(x => x.TryGetInt32(out int i) ? i : 0).ToArray();
+    }
+
+    static string[]? Strings(JsonElement e, string name)
+    {
+        if (!e.TryGetProperty(name, out var v) || v.ValueKind != JsonValueKind.Array) return null;
+        return v.EnumerateArray()
+            .Select(x => x.ValueKind == JsonValueKind.String ? (x.GetString() ?? "").Trim() : "")
+            .Where(s => s.Length > 0).ToArray();
     }
 
     public string FullName => string.Join(" ", new[] { FirstName, LastName }.Where(s => s.Length > 0));
@@ -188,7 +272,7 @@ public sealed class NewCharacter
         firstName = FirstName, lastName = LastName, gender = Gender, race = Race, subrace = Subrace, deity = Deity,
         description = Description, age = Age, portraitId = PortraitId, portrait = Portrait, lawChaos = LawChaos, goodEvil = GoodEvil,
         abilities = Abilities, abilityRule = AbilityRule, appearance = Appearance, phenotype = Phenotype, bodyParts = BodyParts, colors = Colors,
-        wings = Wings, tail = Tail, soundSet = SoundSet, level = Level.ToJson(),
+        wings = Wings, tail = Tail, soundSet = SoundSet, templates = Templates, level = Level.ToJson(), moreLevels = More.Select(m => m.ToJson()).ToList(),
     };
 }
 

@@ -126,6 +126,27 @@ public partial class RadialMenu : Control
     ObjectView? _target;
     System.Numerics.Vector3? _ground;
     Vector2 _centre, _pointer;
+    /// <summary>
+    /// Whether a home exists for the player, whether the player stands in it, and who it is open to (0 nobody, 1 the
+    /// owner's party, 2 anyone). The ring's door is labelled from this: "Make This Home" before one is claimed,
+    /// "Go Home" after, and a sub-ring of the door's settings while inside. The server owns the truth
+    /// (<see cref="OpenWinter.Game.Rules.ForkHomes"/>); this is the last word it sent.
+    /// </summary>
+    bool _homeOwned, _homeInside;
+    /// <summary>Whether the player is a guest in somebody else's home, and whether they were already offered one.</summary>
+    bool _homeVisiting, _homeOffered;
+    int _homeRooms, _homeMaxRooms = 3, _homeRoom = -1, _homeRoomCost, _homeYardCost;
+    bool _homeYard, _homeYardOffered, _homeGuestStore;
+    List<(int Row, string Name, int Cost, string Function)> _homeWares = [];
+    /// <summary>The players whose homes are open to this one, as the server last listed them (names).</summary>
+    List<string> _homeVisit = [];
+    int _homeAccess;
+    /// <summary>The home styles the module offers (area blueprints), and the one this player's home is a copy of.</summary>
+    List<string> _homeStyles = [];
+    string _homeStyle = "";
+    /// <summary>What stands in the player's home (name and where), sent when the ring asks. Walking over to a piece
+    /// that was set down out of sight is the only way to find it again.</summary>
+    List<(uint Id, string Name, float X, float Y, float Z)> _homeFurniture = [];
     int _tileQuery;
     List<RadialEntry> _tileActions = [];
     int _hover = -1; // wedge index, -2 the centre
@@ -134,6 +155,9 @@ public partial class RadialMenu : Control
     Control _overlay = null!;
     Tween? _tween;
     bool _dragging;
+    /// <summary>The wedge the left button went down on in a pointer-owning menu, and where (<see cref="StartOwnedDrag"/>).</summary>
+    int _dragWedge = -1;
+    Vector2 _dragFrom;
     bool _openingRelease;
     Vector2 _openPoint;
     uint _controlledAtOpen;
@@ -177,12 +201,22 @@ public partial class RadialMenu : Control
         Session.AreaLoading += CloseForArea;
         Session.AreaLoaded += Close;
         Session.NotifyReceived += TileActionsReceived;
+        Session.NotifyReceived += HomeStateReceived;
+        Session.NotifyReceived += HomeFurnitureReceived;
+        Session.NotifyReceived += HomeVisitReceived;
+        Session.NotifyReceived += HomeCatalogReceived;
+        // Asked once on entering the world, for the interface's first-entry notice and the door's label.
+        Session.Request("home-state");
         TreeExiting += () =>
         {
             Session.DialogReceived -= CloseForDialog;
             Session.AreaLoading -= CloseForArea;
             Session.AreaLoaded -= Close;
             Session.NotifyReceived -= TileActionsReceived;
+            Session.NotifyReceived -= HomeStateReceived;
+            Session.NotifyReceived -= HomeFurnitureReceived;
+            Session.NotifyReceived -= HomeVisitReceived;
+            Session.NotifyReceived -= HomeCatalogReceived;
         };
         TreeExiting += ClearInventoryContext;
         _book.Changed += () => { if (IsOpen) Rebuild(); };
@@ -211,6 +245,8 @@ public partial class RadialMenu : Control
         if (_centre != at) RecenterPointer();
         Preview = [];
         _book.Refresh(target.ObjectId);
+        if (self) { Session.Request("home-state"); Session.Request("home-visitable"); }
+        if (self && _homeInside) { Session.Request("home-furniture"); Session.Request("home-catalog"); }
         if (Session.Content != null && _book.Spells.Count == 0) Session.Request("spellbook");
         _hover = -1;
         _dragging = false;
@@ -458,6 +494,108 @@ public partial class RadialMenu : Control
             (5, Command("guardme", 1474, "Guard Me", "ir_guard")), (6, Command("healme", 1483, "Heal Me", "ir_healme")));
     }
 
+    /// <summary>
+    /// The player's home, as the server sees it (requests/HomeRequests.cs): whether one exists and whether the player
+    /// stands in it. The self ring's door is labelled from this, and re-labelled when it changes under an open ring —
+    /// the upkeep pass sends a guest out of somebody else's home, and the door has to read "Make This Home" again.
+    /// </summary>
+    void HomeStateReceived(NotifyMessage message)
+    {
+        if (message.Kind != "home-state" || message.Subject != Session.ControlledId) return;
+        using var doc = JsonDocument.Parse(message.Json);
+        var data = doc.RootElement;
+        bool owned = data.ValueKind == JsonValueKind.Object && data.TryGetProperty("owned", out var o) && o.ValueKind == JsonValueKind.True;
+        bool inside = data.ValueKind == JsonValueKind.Object && data.TryGetProperty("inside", out var i) && i.ValueKind == JsonValueKind.True;
+        int access = data.ValueKind == JsonValueKind.Object && data.TryGetProperty("access", out var a) && a.TryGetInt32(out int level)
+            ? level : 0;
+        string style = data.ValueKind == JsonValueKind.Object && data.TryGetProperty("style", out var s) && s.ValueKind == JsonValueKind.String
+            ? s.GetString() ?? "" : "";
+        var styles = new List<string>();
+        if (data.ValueKind == JsonValueKind.Object && data.TryGetProperty("styles", out var list) && list.ValueKind == JsonValueKind.Array)
+            foreach (var one in list.EnumerateArray())
+                if (one.ValueKind == JsonValueKind.String && one.GetString() is { Length: > 0 } name) styles.Add(name);
+        bool visiting = data.ValueKind == JsonValueKind.Object && data.TryGetProperty("visiting", out var v) && v.ValueKind == JsonValueKind.True;
+        bool offered = data.ValueKind == JsonValueKind.Object && data.TryGetProperty("offered", out var off) && off.ValueKind == JsonValueKind.True;
+        _homeOffered = offered;
+        _homeVisiting = visiting;
+        _homeRooms = data.ValueKind == JsonValueKind.Object && data.TryGetProperty("rooms", out var rm) && rm.TryGetInt32(out int rn) ? rn : 0;
+        _homeMaxRooms = data.ValueKind == JsonValueKind.Object && data.TryGetProperty("maxRooms", out var mr) && mr.TryGetInt32(out int mn) ? mn : 3;
+        _homeYard = data.ValueKind == JsonValueKind.Object && data.TryGetProperty("yard", out var yd) && yd.ValueKind == JsonValueKind.True;
+        _homeYardOffered = data.ValueKind == JsonValueKind.Object && data.TryGetProperty("yardOffered", out var yo) && yo.ValueKind == JsonValueKind.True;
+        _homeGuestStore = data.ValueKind == JsonValueKind.Object && data.TryGetProperty("guestStore", out var gs) && gs.ValueKind == JsonValueKind.True;
+        _homeRoomCost = data.ValueKind == JsonValueKind.Object && data.TryGetProperty("roomCost", out var rcost) && rcost.TryGetInt32(out int rc2) ? rc2 : 0;
+        _homeYardCost = data.ValueKind == JsonValueKind.Object && data.TryGetProperty("yardCost", out var ycost) && ycost.TryGetInt32(out int yc2) ? yc2 : 0;
+        _homeRoom = data.ValueKind == JsonValueKind.Object && data.TryGetProperty("room", out var cr) && cr.TryGetInt32(out int rc) ? rc : -1;
+        // The first-entry notice belongs to the interface (HomeIntroNotice, tick-away in Settings); this only asks for the
+        // state on entry (the request in the constructor) so that notice has something to react to.
+        if (owned == _homeOwned && inside == _homeInside && access == _homeAccess && style == _homeStyle) { if (IsOpen) Rebuild(); return; }
+        _homeOwned = owned;
+        _homeInside = inside;
+        _homeAccess = access;
+        _homeStyles = styles;
+        _homeStyle = style;
+        if (IsOpen) Rebuild();
+    }
+
+    /// <summary>
+    /// What stands in the home, as the server last listed it: name and where. Rebuilding when the ring is open is what
+    /// makes "Furniture" appear as soon as the answer arrives, since the ring asks on opening.
+    /// </summary>
+    /// <summary>Whose homes stand open to this player (<c>{visit: [name]}</c>): the "Visit" list.</summary>
+    void HomeVisitReceived(NotifyMessage message)
+    {
+        if (message.Kind != "home-visitable" || message.Subject != Session.ControlledId) return;
+        using var doc = JsonDocument.Parse(message.Json);
+        var names = new List<string>();
+        if (doc.RootElement.ValueKind == JsonValueKind.Object
+            && doc.RootElement.TryGetProperty("visit", out var found) && found.ValueKind == JsonValueKind.Array)
+            foreach (var one in found.EnumerateArray())
+                if (one.ValueKind == JsonValueKind.String && one.GetString() is { Length: > 0 } name) names.Add(name);
+        _homeVisit = names;
+        if (IsOpen) Rebuild();
+    }
+
+    void HomeFurnitureReceived(NotifyMessage message)
+    {
+        if (message.Kind != "home-furniture" || message.Subject != Session.ControlledId) return;
+        using var doc = JsonDocument.Parse(message.Json);
+        // The adjust requests answer on the same kind with { ok, piece }; only the plain list carries "furniture".
+        if (doc.RootElement.ValueKind != JsonValueKind.Object || !doc.RootElement.TryGetProperty("furniture", out _)) return;
+        var list = new List<(uint, string, float, float, float)>();
+        if (doc.RootElement.ValueKind == JsonValueKind.Object
+            && doc.RootElement.TryGetProperty("furniture", out var found) && found.ValueKind == JsonValueKind.Array)
+            foreach (var one in found.EnumerateArray())
+                if (one.ValueKind == JsonValueKind.Object)
+                {
+                    uint id = one.TryGetProperty("id", out var i) ? i.GetUInt32() : 0;
+                    string name = one.TryGetProperty("name", out var n) ? n.GetString() ?? "" : "";
+                    float x = one.TryGetProperty("x", out var px) ? px.GetSingle() : 0f;
+                    float y = one.TryGetProperty("y", out var py) ? py.GetSingle() : 0f;
+                    float z = one.TryGetProperty("z", out var pz) ? pz.GetSingle() : 0f;
+                    list.Add((id, name, x, y, z));
+                }
+        _homeFurniture = list;
+        if (IsOpen) Rebuild();
+    }
+
+    /// <summary>What the module sells from the home's menu (<c>{wares: [{row, name, cost, function}]}</c>).</summary>
+    void HomeCatalogReceived(NotifyMessage message)
+    {
+        if (message.Kind != "home-catalog" || message.Subject != Session.ControlledId) return;
+        using var doc = JsonDocument.Parse(message.Json);
+        var list = new List<(int, string, int, string)>();
+        if (doc.RootElement.ValueKind == JsonValueKind.Object
+            && doc.RootElement.TryGetProperty("wares", out var found) && found.ValueKind == JsonValueKind.Array)
+            foreach (var one in found.EnumerateArray())
+                if (one.ValueKind == JsonValueKind.Object)
+                    list.Add((one.TryGetProperty("row", out var r) && r.TryGetInt32(out int row) ? row : -1,
+                        one.TryGetProperty("name", out var n) ? n.GetString() ?? "" : "",
+                        one.TryGetProperty("cost", out var c) && c.TryGetInt32(out int cost) ? cost : 0,
+                        one.TryGetProperty("function", out var f) ? f.GetString() ?? "" : ""));
+        _homeWares = list;
+        if (IsOpen) Rebuild();
+    }
+
     void TileActionsReceived(NotifyMessage message)
     {
         if (message.Kind != "tile-actions" || !IsOpen || _ground is not { } point || message.Subject != Session.ControlledId) return;
@@ -492,6 +630,7 @@ public partial class RadialMenu : Control
         _tween?.Kill();
         Visible = false;
         _openingRelease = false;
+        _dragWedge = -1;
         _target = null;
         _ground = null;
         _custom = false;
@@ -608,9 +747,14 @@ public partial class RadialMenu : Control
     public override void _Input(InputEvent input)
     {
         if (!IsOpen || input is not (InputEventMouseMotion or InputEventMouseButton)) return;
+        // A wedge being dragged: the GUI carries it to the drop target (the quickbar), so nothing is taken here.
+        if (_dragging) return;
         // Keep normal GUI left-button drag handling (e.g. dragging a wedge onto the quickbar).
         if (!PointerOwned && input is InputEventMouseButton { ButtonIndex: MouseButton.Left }) return;
         if (!PointerOwned && input is InputEventMouseMotion && !_openingRelease) return;
+        // A menu that owns the pointer (an inventory item's) takes the presses the GUI would start a drag from, so it
+        // starts the drag of a held wedge itself.
+        if (PointerOwned && StartOwnedDrag(input)) { GetViewport().SetInputAsHandled(); return; }
         // (Read before handling it: choosing a wedge closes the menu.)
         bool releaseToOpener = _openingRelease && !ItemContext && input is InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: false };
         // The control that opened the menu can retain GUI mouse focus. Handle the
@@ -736,6 +880,33 @@ public partial class RadialMenu : Control
         return slot.ToDrag();
     }
 
+    /// <summary>
+    /// Player report: the powers in an inventory item's Use ring could not be dragged onto the quickbar. That ring takes
+    /// every mouse event in <see cref="_Input"/>, so the GUI never saw the held press it starts a drag from, and the
+    /// release closed the ring. Holding the left button on a wedge that has a shortcut and moving a few pixels now starts
+    /// the drag here, as <see cref="_GetDragData"/> does for the other rings; a plain click still chooses on release.
+    /// </summary>
+    bool StartOwnedDrag(InputEvent input)
+    {
+        if (input is InputEventMouseButton { ButtonIndex: MouseButton.Left } mb)
+        {
+            int h = mb.Pressed ? HitTest(mb.Position) : -1;
+            _dragWedge = h >= 0 && _shown[h].Slot != null ? h : -1;
+            _dragFrom = mb.Position;
+            return false;
+        }
+        if (input is not InputEventMouseMotion mm || _dragWedge < 0) return false;
+        if (!mm.ButtonMask.HasFlag(MouseButtonMask.Left)) { _dragWedge = -1; return false; }
+        if (mm.Position.DistanceTo(_dragFrom) < 6) return false;
+        if (_dragWedge >= _shown.Count || _shown[_dragWedge].Slot is not { } slot) { _dragWedge = -1; return false; }
+        _dragWedge = -1;
+        _dragging = true;
+        MouseFilter = MouseFilterEnum.Ignore;
+        _ring.Modulate = _overlay.Modulate = new Color(1, 1, 1, 0.12f);
+        ForceDrag(slot.ToDrag(), SlotPreview.Centered(_user.Look(slot), Session.Content));
+        return true;
+    }
+
     public override void _Notification(int what)
     {
         if (what == NotificationDragEnd && _dragging) { _dragging = false; Close(); }
@@ -808,7 +979,7 @@ public partial class RadialMenu : Control
             if (e.Active) o.DrawCircle(rect.Position + new Vector2(rect.Size.X - 1, 1), 3.5f, Palette.Success);
 
             // Short label under the icon.
-            const int fs = 11;
+            int fs = Palette.Scaled(11);
             string label = Fit(font, UiLanguage.T(e.Label), arc - 10, fs);
             var ts = font.GetStringSize(label, HorizontalAlignment.Left, -1, fs);
             var lp = new Vector2(c.X - ts.X / 2, rect.End.Y + 12);
@@ -840,25 +1011,26 @@ public partial class RadialMenu : Control
                 area, Colors.White);
             if (Classic.ClassicItemArt.CountOf(item) > 1) SlotArt.DrawBadge(o, item.Stack.ToString(), area);
         }
-        else DrawCentred(o, Fonts.UiBold, title, _centre + new Vector2(0, -2), 13, Palette.Text, CentreR * 2 - 14, 2);
-        DrawCentred(o, Fonts.UiMedium, detail, _centre + new Vector2(0, 26), 10, _hover == -2 ? Palette.AccentBright : detailColor, CentreR * 2 - 14, 1);
+        else DrawCentred(o, Fonts.UiBold, title, _centre + new Vector2(0, -2), Palette.Scaled(13), Palette.Text, CentreR * 2 - 14, 2);
+        DrawCentred(o, Fonts.UiMedium, detail, _centre + new Vector2(0, 26), Palette.Scaled(10), _hover == -2 ? Palette.AccentBright : detailColor, CentreR * 2 - 14, 1);
 
         // Breadcrumb above the ring.
         var crumbs = string.Join("  ›  ", _stack.Select(s => UiLanguage.T(s.Title)));
         var cf = Fonts.Display;
-        var cs = cf.GetStringSize(crumbs, HorizontalAlignment.Left, -1, 15);
+        int cfs = Palette.Scaled(15), hfs = Palette.Scaled(11);
+        var cs = cf.GetStringSize(crumbs, HorizontalAlignment.Left, -1, cfs);
         var cp = new Vector2(_centre.X - cs.X / 2, _centre.Y - Outer - 26);
-        o.DrawStringOutline(cf, cp, crumbs, HorizontalAlignment.Left, -1, 15, 5, new Color(0, 0, 0, 0.75f));
-        o.DrawString(cf, cp, crumbs, HorizontalAlignment.Left, -1, 15, Palette.AccentBright);
+        o.DrawStringOutline(cf, cp, crumbs, HorizontalAlignment.Left, -1, cfs, 5, new Color(0, 0, 0, 0.75f));
+        o.DrawString(cf, cp, crumbs, HorizontalAlignment.Left, -1, cfs, Palette.AccentBright);
         var hint = ItemContext ? "Release over a command or click to choose"
             : _assign != null ? "Click to put it on the slot · right-click to go back"
             : _shown.Any(x => x.Slot != null) ? "Click to use · drag onto the action bar · right-click to go back" : "Click to choose · right-click to go back";
         hint = UiLanguage.T(hint);
         var hf = Fonts.Ui;
-        var hs = hf.GetStringSize(hint, HorizontalAlignment.Left, -1, 11);
+        var hs = hf.GetStringSize(hint, HorizontalAlignment.Left, -1, hfs);
         var hp = new Vector2(_centre.X - hs.X / 2, _centre.Y + Outer + 38);
-        o.DrawStyleBox(Styles.Box(Palette.Bg0 with { A = 0.72f }, 11, Palette.Line, 1, 0), new Rect2(hp + new Vector2(-12, -15), new Vector2(hs.X + 24, 22)));
-        o.DrawString(hf, hp, hint, HorizontalAlignment.Left, -1, 11, Palette.TextSecondary);
+        o.DrawStyleBox(Styles.Box(Palette.Bg0 with { A = 0.72f }, 11, Palette.Line, 1, 0), new Rect2(hp + new Vector2(-12, -hfs - 4), new Vector2(hs.X + 24, hfs * 2)));
+        o.DrawString(hf, hp, hint, HorizontalAlignment.Left, -1, hfs, Palette.TextSecondary);
     }
 
     static void DrawChevron(Control o, Vector2 at, float angle, Color color)
@@ -961,10 +1133,18 @@ public partial class RadialMenu : Control
                 (5, Category("Issue Command", "command", Commands)),
                 (6, Category("Special Abilities", "feat", () => SpecialAbilities(t, true))),
                 (7, Category("Emotes", "emote", Emotes)));
-            if (Fact("canUnpossessFamiliar"))
+            if (Fact("controlling"))
+                list[4] = ControlBackEntry();
+            else if (Fact("canUnpossessFamiliar"))
                 list[4] = FamiliarEntry(false);
             else if (Fact("canCancelPolymorph"))
                 list[4] = new RadialEntry { Label = "Cancel Polymorph", Glyph = "cancel", Act = () => Session.Request("cancel-polymorph") };
+            // The player's home. The last free wedge, so it never moves one of the original's own entries: control,
+            // a familiar and a polymorph all take the same place and all outrank it (a player in another's body is not
+            // choosing where to live). Inside the home the wedge opens a sub-ring instead of leaving at once, because
+            // the way out and the door's setting both have to live somewhere and there is only the one wedge to
+            // spare. Fork: docs/ and ForkHomes.
+            else if (list[4].Hidden) list[4] = _homeInside ? Category("Home", "home", HomeRing) : HomeEntry();
         }
         else
         {
@@ -987,6 +1167,24 @@ public partial class RadialMenu : Control
                     if (((t.Flags & ObjectFlags.Locked) != 0 || Fact("locked")) && _book.Skill(9) is { } openLock)
                         list.Add(SkillEntry(openLock, t, "lockpick"));
                     Add(t.Kind == ObjectKind.Door ? "Bash" : "Attack", "attack", () => Session.Request("attack", new { target = t.ObjectId }));
+                    // In your own home a piece set down can be picked back up from here: a pack with room for it, since
+                    // the server refuses when there is none.
+                    if (_homeInside && t.Kind == ObjectKind.Placeable && t.Tag == "OW_HOME_DOOR")
+                        Add("Go Through", "exit", () => Session.Request("home-door", new { target = t.ObjectId }),
+                            "To the next room");
+                    if (_homeInside && t.Kind == ObjectKind.Placeable)
+                        Add("Take It Back", "chest", () => Session.Request("home-pickup", new { target = t.ObjectId }),
+                            "Back into your pack");
+                    // Furniture is aimed at rather than placed squarely, so it can be turned until it lines up with the
+                    // room. The prefix is the engine's own furniture tag (ForkHomes.FurnishTag).
+                    if (_homeInside && t.Tag.StartsWith("OW_FURN_", StringComparison.Ordinal))
+                    {
+                        Add("Turn Left", "compass", () => Session.Request("home-turn", new { target = t.ObjectId, degrees = -45f }),
+                            "Nudge it anticlockwise");
+                        Add("Turn Right", "compass", () => Session.Request("home-turn", new { target = t.ObjectId, degrees = 45f }),
+                            "Nudge it clockwise");
+                        list.Add(Category("Adjust", "compass", () => AdjustRing(t.ObjectId)));
+                    }
                     break;
                 case ObjectKind.Item:
                     Add("Pick up", "pickup", () => Session.Request("pickup", new { item = t.ObjectId }));
@@ -1017,6 +1215,13 @@ public partial class RadialMenu : Control
                 list[2] = Icon(new RadialEntry { Label = "Equip", Glyph = "weapon", Act = () => Session.Request("equip-ground", new { item = t.ObjectId }) }, "ir_equip_r");
             if (Fact("equipOffhand"))
                 list[6] = Icon(new RadialEntry { Label = "Equip Offhand", Glyph = "offhand", Act = () => Session.Request("equip-ground", new { item = t.ObjectId, offhand = true }) }, "ir_equip_l");
+            // An immovable rod set in the air (request 397, rod-fixed): it cannot be picked up, only let go of or pushed.
+            if (RodFixed.Is(t.ObjectId))
+            {
+                list[4] = new RadialEntry { Label = "Release", Glyph = "pickup", Detail = "Let it fall (within 4 m)", Act = () => Session.Request("rod-release", new { item = t.ObjectId }) };
+                list[5] = new RadialEntry { Label = "Stand on it", Glyph = "move", Detail = "It bears up to 8,000 pounds", Act = () => RodFixed.StandOn(Session, t.ObjectId) };
+                list[3] = new RadialEntry { Label = "Push", Glyph = "fist", Detail = "Strength check 30: it moves 10 feet the way you face", Act = () => Session.Request("rod-push", new { item = t.ObjectId }) };
+            }
         }
         if (!self && t.Kind == ObjectKind.Creature)
         {
@@ -1031,6 +1236,19 @@ public partial class RadialMenu : Control
             if (!dead) list[2] = new RadialEntry { Label = "Attack", Glyph = "attack", Act = () => Session.Request("attack", new { target = t.ObjectId }) };
             // The player's own associate: its commands replace Attack and Special Attacks (docs/ASSOCIATE_COMMANDS.md).
             if (!dead && Fact("associate")) list = AssociateRoot(t);
+            // A companion told to stay is no longer an associate; the server knows whose it is and refuses anyone else.
+            else if (!dead && _homeInside && t.Kind == ObjectKind.Creature)
+                list.Add(new RadialEntry
+                {
+                    Label = "Bring Along", Glyph = "command", Detail = "A companion that stayed comes with you again",
+                    Act = () => Session.Request("home-stay", new { target = t.ObjectId, follow = 1 }),
+                });
+            if (!dead && Fact("associate") && _homeInside)
+                list.Add(new RadialEntry
+                {
+                    Label = "Stay Here", Glyph = "command", Detail = "Your companion waits in this room",
+                    Act = () => Session.Request("home-stay", new { target = t.ObjectId }),
+                });
             // Another player: the Party ring at NW (docs/PARTY.md; the place is inferred).
             else if (PartyEntry(t) is { } party && list[7].Hidden)
             {
@@ -1039,6 +1257,23 @@ public partial class RadialMenu : Control
                 if (list[5].Hidden)
                     list[5] = Icon(new RadialEntry { Label = Tlk(6835, "Barter"), Glyph = "party", Act = () => Session.Request("barter-request", new { target = t.ObjectId }) }, "ir_barter");
             }
+            // Fork: party control. The player's own character while she drives a companion: back to it. Another companion
+            // of hers seen from the one she drives (not commandable from there, so the plain ring): take it over. Her own
+            // associate's full ring holds the entry in its NW ring instead (AssociateActions).
+            if (Fact("controlOwner"))
+            {
+                PutFree(list, ControlBackEntry());
+                PutFree(list, StandInEntry(Fact("standInStay") ? "Have my character follow" : "Leave my character here",
+                    "command", new { stay = !Fact("standInStay") }));
+                PutFree(list, StandInEntry(Fact("standInAttack") ? "My character: hold fire" : "My character: fight back",
+                    "attack", new { attack = !Fact("standInAttack") }));
+            }
+            else if (Fact("canControl") && !Fact("associate")) PutFree(list, ControlEntry(t));
+            // Fork: a grafter can graft onto someone else (request 334); the server takes bodies within 10 m.
+            if (!dead && GraftWindow.CanGraft && GraftWindow.Instance is { } grafts)
+                PutFree(list, new RadialEntry { Label = "Graft for them", Glyph = "heal", Act = () => grafts.Open(t.ObjectId) });
+            // Turn-based combat under party control: who takes this companion's turns.
+            if (Fact("turnsByMe") || Fact("turnsByComputer")) PutFree(list, TurnsEntry(t, Fact("turnsByMe")));
         }
         if (!self && t.Kind is ObjectKind.Door or ObjectKind.Placeable)
         {
@@ -1125,6 +1360,222 @@ public partial class RadialMenu : Control
         });
     }
 
+    /// <summary>
+    /// The door on the self ring: the player's own home. One wedge in three labels — "Make This Home" before one is
+    /// claimed, "Go Home" once there is one, "Leave Home" while the player stands in it — because the server decides
+    /// which applies and <see cref="OpenWinter.Game.Rules.ForkHomes.Enter"/> claims a home for a player that has none.
+    /// Two of the three send the same request on purpose: a player who has not been home yet and one who has both
+    /// want the door opened, and only the server knows which they are at the moment they click.
+    /// </summary>
+    RadialEntry HomeEntry()
+    {
+        if (_homeInside || _homeVisiting)
+            return new RadialEntry
+            {
+                Label = "Leave Home", Glyph = "exit", Detail = "Back to where you came in",
+                Act = () => Session.Request("home-leave"),
+            };
+        // Homes open to this player: the door becomes a small ring, the way in beside the list of whom to visit.
+        if (_homeVisit.Count > 0)
+            return Category("Home", "home", () =>
+            [
+                _homeOwned || _homeStyles.Count <= 1
+                    ? new RadialEntry
+                    {
+                        Label = _homeOwned ? "Go Home" : "Make This Home", Glyph = "home",
+                        Detail = _homeOwned ? "Your own room, as you left it" : "Claim a home of your own",
+                        Act = () => Session.Request("home-enter"),
+                    }
+                    : Category("Home", "home", HomePickRing),
+                Category("Visit", "compass", VisitRing),
+            ]);
+        // More than one style on offer and no home yet: a player picks which one rather than being handed the first.
+        if (!_homeOwned && _homeStyles.Count > 1) return Category("Home", "home", HomePickRing);
+        return new RadialEntry
+        {
+            Label = _homeOwned ? "Go Home" : "Make This Home", Glyph = "home",
+            Detail = _homeOwned ? "Your own room, as you left it" : "Claim a home of your own",
+            Act = () => Session.Request("home-enter"),
+        };
+    }
+
+    /// <summary>
+    /// Which of the module's home styles the player's home is a copy of. Ask for one by name: the server checks it is on
+    /// offer and remembers it, so the choice survives logging out, and a module that drops that area later falls back to
+    /// the default rather than leaving the player with nowhere to live.
+    /// </summary>
+    List<RadialEntry> HomePickRing() =>
+        _homeStyles.Select(style => new RadialEntry
+        {
+            Label = style, Glyph = "compass",
+            Detail = style == _homeStyle ? "As it is now" : "Make this your home",
+            Disabled = style == _homeStyle,
+            Act = () => Session.Request("home-enter", new { style }),
+        }).ToList();
+
+    /// <summary>
+    /// The door's own ring, opened while the player stands in their home: the way out, and who the house is open to.
+    /// The setting belongs to the server (requests/HomeRequests.cs); each entry sends the level it wants, and the
+    /// ring is rebuilt from the answer, so the level in force reads "As it is now" and cannot be pressed again.
+    /// </summary>
+    List<RadialEntry> HomeRing()
+    {
+        var ring = new List<RadialEntry>
+        {
+            new RadialEntry
+            {
+                Label = "Leave Home", Glyph = "exit", Detail = "Back to where you came in",
+                Act = () => Session.Request("home-leave"),
+            },
+        };
+        // Who may visit is the main room's setting: the added rooms are never open to guests.
+        if (_homeRoom <= 0)
+        {
+            ring.Add(Door("Open to Nobody", 0, "Only you can be here"));
+            ring.Add(Door("Open to Party", 1, "Your associates may come in"));
+            ring.Add(Door("Open to Anyone", 2, "Any player may come in"));
+        }
+        ring.Add(Category("Build Home", "chest", BuildRing));
+        // The how-to shown the first time in (HomeGuideNotice), for whenever the player wants it again.
+        ring.Add(new RadialEntry
+        {
+            Label = "How It Works", Glyph = "book", Detail = "Where everything in your home is",
+            Act = () => { if (GetParent() is { } over) HomeGuideNotice.Show(over); },
+        });
+        return ring;
+    }
+
+    /// <summary>
+    /// Where building lives: another room onto the house, the walk between rooms, the furniture standing in this room and,
+    /// in the main room, starting the room over. Furniture itself is set down from the pack (the item's "Furnish").
+    /// </summary>
+    List<RadialEntry> BuildRing()
+    {
+        var ring = new List<RadialEntry>();
+        if (_homeRoom <= 0)
+        {
+            bool full = _homeRooms >= _homeMaxRooms;
+            ring.Add(new RadialEntry
+            {
+                Label = "Add Room", Glyph = "chest",
+                Detail = full ? "Your home cannot take another room"
+                    : UiLanguage.F("Build another room onto your home ({0} gold)", _homeRoomCost),
+                Disabled = full,
+                Act = () => Session.Request("home-addroom"),
+            });
+            if (_homeYardOffered && !_homeYard)
+                ring.Add(new RadialEntry
+                {
+                    Label = "Add Yard", Glyph = "compass",
+                    Detail = UiLanguage.F("Lay out a yard beside your home ({0} gold)", _homeYardCost),
+                    Act = () => Session.Request("home-addyard"),
+                });
+        }
+        if (_homeRooms > 0 || _homeYard) ring.Add(Category("Rooms", "compass", RoomsRing));
+        if (_homeWares.Count > 0) ring.Add(Category("Furniture Shop", "chest", ShopRing));
+        // A piece is aimed at and can land behind the player: the list is how one walks back to it.
+        if (_homeFurniture.Count > 0) ring.Add(Category("Furniture", "chest", FurnitureRing));
+        if (_homeRoom <= 0)
+        {
+            ring.Add(new RadialEntry
+            {
+                Label = _homeGuestStore ? "Close Boxes to Guests" : "Open Boxes to Guests", Glyph = "lock",
+                Detail = _homeGuestStore ? "Only you may open the boxes" : "Guests may open the boxes in your home",
+                Act = () => Session.Request("home-guest-store", new { allowed = _homeGuestStore ? 0 : 1 }),
+            });
+            ring.Add(Category("Rebuild Room", "chest", RefurbishRing));
+        }
+        return ring;
+    }
+
+    /// <summary>
+    /// Nudging a piece of furniture: slide it along the room (a step each press), raise or lower it, set its size or
+    /// put it back as it was. The server clamps everything (size 0.1 to 4, 2 metres a request, lift within 2 metres) and
+    /// saves the room after each change.
+    /// </summary>
+    List<RadialEntry> AdjustRing(uint id)
+    {
+        RadialEntry Step(string label, string detail, object change) => new()
+        {
+            Label = label, Glyph = "compass", Detail = detail,
+            Act = () => Session.Request("home-furniture-adjust", change),
+        };
+        const float step = 0.25f, lift = 0.1f;
+        return
+        [
+            Step("Slide East", "A quarter metre along the room", new { @object = id, moveX = step }),
+            Step("Slide West", "A quarter metre along the room", new { @object = id, moveX = -step }),
+            Step("Slide North", "A quarter metre along the room", new { @object = id, moveY = step }),
+            Step("Slide South", "A quarter metre along the room", new { @object = id, moveY = -step }),
+            Step("Raise", "A little higher off the floor", new { @object = id, moveZ = lift }),
+            Step("Lower", "A little lower", new { @object = id, moveZ = -lift }),
+            Step("Size: Small", "Three quarters of its size", new { @object = id, scale = 0.75f }),
+            Step("Size: Large", "One and a quarter times its size", new { @object = id, scale = 1.25f }),
+            Step("Size: Huge", "Twice its size", new { @object = id, scale = 2f }),
+            Step("Reset Size and Tilt", "Back to its own size, level on the floor", new { @object = id, reset = true }),
+        ];
+    }
+
+    /// <summary>What the module sells for the home: one wedge each, the price in the detail; the server takes the gold.</summary>
+    List<RadialEntry> ShopRing() =>
+        _homeWares.Select(ware => new RadialEntry
+        {
+            Label = ware.Name, Glyph = "chest",
+            Detail = UiLanguage.F("{0} gold", ware.Cost),
+            Act = () => Session.Request("home-buy", new { row = ware.Row }),
+        }).ToList();
+
+    /// <summary>The rooms of the home, the main one first; the room the player stands in cannot be chosen.</summary>
+    List<RadialEntry> RoomsRing()
+    {
+        var rooms = Enumerable.Range(0, _homeRooms + 1).ToList();
+        if (_homeYard) rooms.Add(9);
+        return rooms.Select(room => new RadialEntry
+        {
+            Label = room == 0 ? "Main Room" : room == 9 ? "Yard" : UiLanguage.T("Room") + " " + (room + 1),
+            Glyph = "compass",
+            Detail = room == _homeRoom ? "You are here" : "Walk to this room",
+            Disabled = room == _homeRoom,
+            Act = () => Session.Request("home-room", new { room }),
+        }).ToList();
+    }
+
+    /// <summary>Players whose homes are open to this one; the server checks it again when the visit is made.</summary>
+    List<RadialEntry> VisitRing() =>
+        _homeVisit.Select(name => new RadialEntry
+        {
+            Label = name, Glyph = "compass", Detail = "Visit their home",
+            Act = () => Session.Request("home-visit", new { owner = name }),
+        }).ToList();
+
+    /// <summary>Rebuilding the room empties it into the pack, so it is asked twice: a sub-ring with the one button.</summary>
+    List<RadialEntry> RefurbishRing() =>
+    [
+        new RadialEntry
+        {
+            Label = "Yes, rebuild it", Glyph = "chest", Detail = "Furniture and stored things come back to your pack",
+            Act = () => Session.Request("home-refurbish"),
+        },
+    ];
+
+    List<RadialEntry> FurnitureRing() =>
+        _homeFurniture.Select(piece => new RadialEntry
+        {
+            Label = piece.Name.Length > 0 ? piece.Name : "Furniture", Glyph = "chest",
+            Detail = "Walk over to it",
+            Act = () => Session.Send(new ActionRequestMessage
+            {
+                Action = ActionKind.MoveTo, Position = new System.Numerics.Vector3(piece.X, piece.Y, piece.Z), Run = false,
+            }.Write()),
+        }).ToList();
+
+    RadialEntry Door(string label, int level, string detail) => new()
+    {
+        Label = label, Glyph = "lock", Detail = _homeAccess == level ? "As it is now" : detail,
+        Disabled = _homeAccess == level,
+        Act = () => Session.Request("home-access", new { level = level }),
+    };
+
     internal static List<RadialEntry> FixedRing(params (int Direction, RadialEntry Entry)[] entries)
     {
         var ring = Enumerable.Range(0, 8).Select(_ => new RadialEntry { Hidden = true, Disabled = true }).ToList();
@@ -1208,7 +1659,43 @@ public partial class RadialMenu : Control
             case 4: ring[3] = Order(t, -10, 1569, "Unsummon", "ir_unsummon"); break;
             case 5: ring[3] = Order(t, -12, 6393, "Release from Domination", "ir_reldom"); break;
         }
+        // Fork: party control takes a place the original leaves empty (after the henchman's orders when there is none).
+        if (Fact("canControl")) PutFree(ring, ControlEntry(t));
         return ring;
+    }
+
+    /// <summary>Fork: take direct control of one of the player's own companions (party control, docs/FORK_API.md OW_PARTY_CONTROL).</summary>
+    RadialEntry ControlEntry(ObjectView t) => Icon(new RadialEntry
+    {
+        Label = "Take control", Glyph = "character",
+        Act = () => Session.Request("party-control", new { target = t.ObjectId }),
+    }, "ife_possess");
+
+    /// <summary>Fork: give up the companion and go back to the player's own character.</summary>
+    RadialEntry ControlBackEntry() => Icon(new RadialEntry
+    {
+        Label = "Back to my character", Glyph = "character",
+        Act = () => Session.Request("party-control-release"),
+    }, "ife_unpossess");
+
+    /// <summary>Fork: leave a companion's turns in turn-based combat to the computer, or take them back.</summary>
+    RadialEntry TurnsEntry(ObjectView t, bool mine) => new()
+    {
+        Label = mine ? "Its turns: leave to the computer" : "Its turns: I give the orders", Glyph = "command",
+        Act = () => Session.Request("party-control-turns", new { target = t.ObjectId, computer = mine }),
+    };
+
+    /// <summary>Fork: what the character left behind does while its player drives a companion.</summary>
+    RadialEntry StandInEntry(string label, string glyph, object wish) => new()
+    {
+        Label = label, Glyph = glyph, Act = () => Session.Request("party-control-standin", wish),
+    };
+
+    /// <summary>Puts an entry in the first empty place of a ring, or after its entries when it has none.</summary>
+    static void PutFree(List<RadialEntry> ring, RadialEntry entry)
+    {
+        if (ring.FindIndex(r => r.Hidden) is var free and >= 0) ring[free] = entry;
+        else ring.Add(entry);
     }
 
     /// <summary>
@@ -1288,6 +1775,9 @@ public partial class RadialMenu : Control
         if (_book.Mode(1) != null) ring[6] = SlotEntry(new BarSlot { Kind = "mode", Id = 1 }, null);
         if (feats.FirstOrDefault(e => e.Slot?.Id == 303) is { } familiar) { ring[5] = familiar; feats.Remove(familiar); }
         if (Fact("canPossessFamiliar")) ring[5] = FamiliarEntry(true);
+        // Enchant (the enchanting page): only for a maker with a feat for it, in the first free place after the fixed ones.
+        if (Fact("canEnchant") && ring.FindIndex(3, r => r.Hidden) is var enchantAt and >= 0)
+            ring[enchantAt] = new RadialEntry { Label = "Enchant Item", Glyph = "craft", Act = () => Session.Request("enchant-pick") };
         // Keep every additional feat and usable skill accessible; their exact per-class order is measured separately.
         var extra = feats;
         for (int i = 0; i < 8 && extra.Count > 0; i++)
@@ -1392,14 +1882,17 @@ public partial class RadialMenu : Control
         spells.GroupBy(s => (s.Spell, s.Meta)).Select(g =>
         {
             var s = g.First();
-            var slot = new BarSlot { Kind = "spell", Id = s.Spell, Class = s.Class, Meta = s.Meta };
+            var slot = BarSlot.ForSpell(s);
             int types = Casting.Info.GetValueOrDefault(s.Spell)?.TargetType ?? AbilityUser.TargetSelf;
             var e = SlotEntry(slot, t == null ? null : Given(types, t));
             if (t == null && _inventoryItem is { } owned)
             {
                 uint targetId = owned.Id;
-                e.Act = () => Session.Request("cast-spell", new { spell = s.Spell, @class = s.Class, meta = s.Meta, target = targetId });
+                e.Act = s.PsiFeat > 0
+                    ? () => Session.Request("use-feat", new { feat = s.PsiFeat, sub = s.PsiSub, target = targetId })
+                    : () => Session.Request("cast-spell", new { spell = s.Spell, @class = s.Class, meta = s.Meta, target = targetId });
             }
+            if (s.PsiFeat > 0) return e;
             int ready = g.Sum(x => x.Ready), total = g.Sum(x => x.Total);
             e.Look = e.Look! with { Uses = ready };
             e.Detail = UiLanguage.F("{0} of {1} ready", ready, total);

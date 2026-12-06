@@ -156,4 +156,239 @@ public class PsionicsTests
         Assert.Contains(PowerHigh, pc.Classes.First(c => c.Class == Psion).KnownSpells[2]);
         Assert.DoesNotContain(PowerHigh, pc.Classes.First(c => c.Class == Prestige).KnownSpells[2]);
     }
+
+    [DataFact]
+    public void ADisciplinesPowersAreOnlyForThePsionWhoChoseIt()
+    {
+        var (f, w, pc) = Setup(); using var _ = f;
+        const int Seer = 10, Shaper = 11;                        // two stock feats stand in for disciplines
+        var source = new MemorySource("fork disciplines");
+        Table(source, "fork_psionics", $"  Class Book    Powers   Ability Disciplines\n0 {Psion}    t_book  t_powers INT t_disc\n1 {Warrior}    t_book  t_powers WIS ****\n");
+        Table(source, "t_disc", $"  Feat\n0 {Seer}\n1 {Shaper}\n");
+        Table(source, "t_powers", $"  Label Level FeatID RealSpellID Discipline\n0 a 1 100 {PowerA} ****\n1 b 1 101 {PowerB} {Seer}\n");
+        w.Resources.AddFirst(source);
+        w.Resources.ClearCaches();
+        pc.Feats.Remove(Seer); pc.Feats.Remove(Shaper);
+        Assert.Equal(new[] { Seer, Shaper }, ForkPsionics.Disciplines(w, Psion));
+        Assert.Empty(ForkPsionics.Disciplines(w, Warrior));
+        Assert.Equal(new[] { PowerA }, ForkPsionics.PowerList(w, Psion, pc).Select(p => p.Spell));
+        Assert.Equal(new[] { PowerA }, ForkPsionics.PickFor(w, pc, Psion)!.Value.Choices[1]);
+        Assert.True(ForkPsionics.DisciplineAllowed(w, Psion, Shaper, pc.Feats));
+        Assert.False(ForkPsionics.DisciplineAllowed(w, Warrior, Shaper, pc.Feats));   // not this class's
+        pc.Feats.Add(Seer);
+        Assert.Equal(new[] { PowerA, PowerB }, ForkPsionics.PowerList(w, Psion, pc).Select(p => p.Spell));
+        Assert.False(ForkPsionics.DisciplineAllowed(w, Psion, Shaper, pc.Feats));     // never a second
+        Assert.True(ForkPsionics.DisciplineAllowed(w, Psion, 1, pc.Feats));           // other feats aren't its business
+        Classic(w);
+        Assert.Empty(ForkPsionics.Disciplines(w, Psion));
+        Assert.True(ForkPsionics.DisciplineAllowed(w, Warrior, Shaper, pc.Feats));
+    }
+
+    [DataFact]
+    public void KnowingAPowerKnowsItsOtherForms()
+    {
+        var (f, w, pc) = Setup(); using var _ = f;
+        var source = new MemorySource("fork power forms");
+        // PowerB is a form of PowerA (another energy of the same power); PowerHigh stands alone
+        Table(source, "fork_powers", $"  Spell Script Augment Base\n0 {PowerA} s_a 1 ****\n1 {PowerB} s_b 1 {PowerA}\n2 {PowerHigh} s_c 0 ****\n");
+        w.Resources.AddFirst(source);
+        w.Resources.ClearCaches();
+        CreatureRules.EnsureInit(w, pc);
+        pc.Classes[0].KnownSpells[1].Add(PowerA);
+        Assert.Equal(PowerA, ForkPsionics.BaseOf(w, PowerB));
+        Assert.Equal(PowerHigh, ForkPsionics.BaseOf(w, PowerHigh));
+        Assert.Equal(new[] { PowerB }, ForkPsionics.Forms(w, PowerA));
+        Assert.Empty(ForkPsionics.Forms(w, PowerB));
+        Assert.Equal("s_a", ForkPsionics.FindPower(w, pc, 0, PowerA)!.Script);
+        var form = ForkPsionics.FindPower(w, pc, 0, PowerB)!;
+        Assert.Equal(("s_b", 1, 1), (form.Script, form.SpellLevel, form.Points));
+        Assert.Null(ForkPsionics.FindPower(w, pc, 0, PowerHigh));                     // not known
+    }
+
+    [DataFact]
+    public void WildTalentGivesTwoPointsAndSpeedOfThoughtTenFeet()
+    {
+        var (f, w, pc) = Setup(); using var _ = f;
+        int before = ForkPsionics.MaxPoints(w, pc);
+        pc.Feats.Add(ForkPsionics.FeatWildTalent);
+        Assert.Equal(before + 2, ForkPsionics.MaxPoints(w, pc));                      // on top of the class's
+        Levels(pc, (Prestige, 1));
+        Assert.Equal(2, ForkPsionics.MaxPoints(w, pc));                               // and with no manifesting class
+        Assert.True(ForkPsionics.Spend(w, pc, 2));
+        Assert.False(ForkPsionics.Spend(w, pc, 1));
+
+        pc.Feats.Add(ForkPsionics.FeatSpeedOfThought);
+        Assert.Equal(1f, ForkPsionics.SpeedOfThoughtFactor(w, pc));                   // not focused
+        pc.Locals.Ints[OpenWinter.Game.Combat.ForkClassRules.PsionicFocusLocal] = 1;
+        Assert.Equal(40f / 30f, ForkPsionics.SpeedOfThoughtFactor(w, pc), 3);
+        // the module's own bonus for the feat doesn't add to it
+        float plain = CreatureRules.MovementRateFactor(w, pc);
+        pc.Effects.Add(new OpenWinter.Game.Scripting.Effect { Type = NwRules.EffectMovementSpeedIncrease, SpellId = ForkPsionics.SpellSpeedOfThought, Ints = { [0] = 33 } });
+        Assert.Equal(plain, CreatureRules.MovementRateFactor(w, pc));
+        Classic(w);
+        Assert.Equal(1f, ForkPsionics.SpeedOfThoughtFactor(w, pc));
+        Assert.True(CreatureRules.MovementRateFactor(w, pc) > plain);                 // classic: the module's bonus stands
+        Assert.Equal(0, ForkPsionics.MaxPoints(w, pc));
+    }
+
+    [DataFact]
+    public void AFeatCanAskForAManifesterLevel()
+    {
+        // Request 268: feat.2da ForkMinManifester (Psicrystal Affinity 1, Psicrystal Containment 3)
+        var (f, w, pc) = Setup(); using var _ = f;
+        var source = new MemorySource("fork manifester feats");
+        Table(source, "feat", "  LABEL FEAT ForkMinManifester\n0 Affinity 1 1\n1 Containment 2 3\n2 Plain 3 ****\n");
+        w.Resources.AddFirst(source);
+        w.Resources.ClearCaches();
+        bool Ok(int feat) => ProgressionRules.FeatPrerequisiteErrors(w, pc, feat, new HashSet<int>()).Count == 0;
+        Assert.True(Ok(0) && !Ok(1) && Ok(2));
+        Assert.EndsWith("requires manifester level 3.", ProgressionRules.FeatPrerequisiteErrors(w, pc, 1, new HashSet<int>())[0].Message);
+        Levels(pc, (Psion, 3));
+        Assert.True(Ok(1));
+        Levels(pc, (Psion, 2), (Prestige, 2));                   // a class that raises manifesting counts
+        Assert.True(Ok(1));
+        Levels(pc, (6, 5));                                      // no manifesting class at all
+        Assert.True(!Ok(0) && !Ok(1) && Ok(2));
+        Classic(w);                                              // the classic rules don't ask
+        Assert.True(Ok(0) && Ok(1));
+    }
+
+    [DataFact]
+    public void FeatsRideOnAManifestation()
+    {
+        var (f, w, pc) = Setup(); using var _ = f;
+        var source = new MemorySource("fork power forms");
+        Table(source, "fork_powers", $"  Spell Script Augment Base\n0 {PowerA} s_a 1 ****\n");
+        w.Resources.AddFirst(source);
+        w.Resources.ClearCaches();
+        Levels(pc, (Psion, 5));
+        CreatureRules.EnsureInit(w, pc);
+        pc.Classes[0].KnownSpells[1].Add(PowerA);
+        string focus = OpenWinter.Game.Combat.ForkClassRules.PsionicFocusLocal;
+        pc.Locals.Ints[ForkPsionics.LocalAugment] = 10;                               // as much augmentation as it can pay for
+
+        // Psionic Talent: 2, then 3 more
+        int before = ForkPsionics.MaxPoints(w, pc);
+        pc.Feats.Add(ForkPsionics.FeatPsionicTalent1);
+        Assert.Equal(before + 2, ForkPsionics.MaxPoints(w, pc));
+        pc.Feats.Add(ForkPsionics.FeatPsionicTalent1 + 1);
+        Assert.Equal(before + 5, ForkPsionics.MaxPoints(w, pc));
+
+        // switched on but not focused: the power is manifested plain
+        foreach (int feat in new[] { ForkPsionics.FeatEmpower, ForkPsionics.FeatMaximize, ForkPsionics.FeatEndowment, ForkPsionics.FeatGreaterEndowment,
+                     ForkPsionics.FeatPenetration, ForkPsionics.FeatSpecialization, ForkPsionics.FeatGreaterSpecialization, ForkPsionics.FeatOverchannel, ForkPsionics.FeatTalented })
+            pc.Feats.Add(feat);
+        pc.Locals.Ints["PRC_PsiMeta_Empower"] = 1;
+        var plain = ForkPsionics.FindPower(w, pc, 0, PowerA)!;
+        Assert.Equal((0, 1 + 4), (plain.Options, plain.Points));                      // 1 point, augmented up to the manifester level
+
+        // focused: empowered for 2 more points, and the focus is spent
+        pc.Locals.Ints[focus] = 1;
+        var empowered = ForkPsionics.FindPower(w, pc, 0, PowerA)!;
+        Assert.Equal(((int)ForkPsionics.Option.Empower, 5, 2), (empowered.Options, empowered.Points, empowered.Augment));
+        ForkPsionics.Publish(w, pc, empowered);
+        Assert.Equal((1, 2, 2, 0, 0), (pc.Locals.Ints["OW_PSI_META"], pc.Locals.Ints["OW_PSI_RAY"], pc.Locals.Ints["OW_PSI_NEAR"], pc.Locals.Ints["OW_PSI_DC"], pc.Locals.Ints["OW_PSI_PEN"]));
+        Assert.False(pc.Locals.Ints.ContainsKey(focus));
+
+        // one focus pays for one feat: maximize (after empower in the order) is left out; too dear a feat is dropped
+        pc.Locals.Ints[focus] = 1; pc.Locals.Ints["PRC_PsiMeta_Maximize"] = 1;
+        Assert.Equal((int)ForkPsionics.Option.Empower, ForkPsionics.FindPower(w, pc, 0, PowerA)!.Options);
+        pc.Locals.Ints["PRC_PsiMeta_Empower"] = 0;
+        Assert.Equal((int)ForkPsionics.Option.Maximize, ForkPsionics.FindPower(w, pc, 0, PowerA)!.Options);
+        pc.Classes[0].Level = 4;                                                       // 1 + 4 points is over manifester level 4
+        Assert.Equal(0, ForkPsionics.FindPower(w, pc, 0, PowerA)!.Options);
+        pc.Classes[0].Level = 5;
+        pc.Locals.Ints["PRC_PsiMeta_Maximize"] = 0;
+
+        // endowment +2 with the greater feat; specialization gives the key ability bonus (Int 18) for the focus
+        pc.Locals.Ints["PsionicEndowmentActive"] = 1;
+        ForkPsionics.Publish(w, pc, ForkPsionics.FindPower(w, pc, 0, PowerA)!);
+        Assert.Equal(2, ForkPsionics.DcBonus(pc));
+        pc.Locals.Ints["PsionicEndowmentActive"] = 0; pc.Locals.Ints["PowerSpecializationActive"] = 1; pc.Locals.Ints[focus] = 1;
+        ForkPsionics.Publish(w, pc, ForkPsionics.FindPower(w, pc, 0, PowerA)!);
+        Assert.Equal((4, 0), (pc.Locals.Ints["OW_PSI_RAY"], ForkPsionics.DcBonus(pc)));
+        pc.Locals.Ints["PowerSpecializationActive"] = 0; pc.Locals.Ints["PowerPenetrationActive"] = 1; pc.Locals.Ints[focus] = 1;
+        ForkPsionics.Publish(w, pc, ForkPsionics.FindPower(w, pc, 0, PowerA)!);
+        Assert.Equal(4, pc.Locals.Ints["OW_PSI_PEN"]);
+        pc.Locals.Ints["PowerPenetrationActive"] = 0;
+
+        // overchannel: a manifester level more (so a point more to spend) for 1d8; Talented spares it for the focus
+        pc.Locals.Ints[ForkPsionics.LocalOverchannel] = 3;                            // only 1 before 8th level
+        pc.MaxHitPoints = pc.CurrentHitPoints = 40;
+        var over = ForkPsionics.FindPower(w, pc, 0, PowerA)!;
+        Assert.Equal((6, 6, 1), (over.CasterLevel, over.Points, over.Overchannel));
+        ForkPsionics.Publish(w, pc, over, _ => 4);
+        Assert.Equal(35, pc.CurrentHitPoints);
+        pc.Locals.Ints["TalentedActive"] = 1; pc.Locals.Ints[focus] = 1;
+        var spared = ForkPsionics.FindPower(w, pc, 0, PowerA)!;
+        Assert.Equal((int)ForkPsionics.Option.Talented, spared.Options);
+        ForkPsionics.Publish(w, pc, spared, _ => 4);
+        Assert.Equal(35, pc.CurrentHitPoints);
+        Assert.False(pc.Locals.Ints.ContainsKey(focus));
+
+        Classic(w);
+        Assert.Equal(0, ForkPsionics.TalentPoints(w, pc));
+    }
+
+    /// <summary>接口 240: a forced wild surge (chaos rift) raises the manifester level, its augmentation is free, and it risks enervation.</summary>
+    [DataFact]
+    public void AForcedSurgeAugmentsForNothingAndRisksEnervation()
+    {
+        var (f, w, pc) = Setup(); using var _ = f;
+        var source = new MemorySource("fork surge powers");
+        Table(source, "fork_powers", $"  Spell Script Augment Base\n0 {PowerA} s_a 1 ****\n");
+        w.Resources.AddFirst(source);
+        w.Resources.ClearCaches();
+        Levels(pc, (Psion, 5));
+        CreatureRules.EnsureInit(w, pc);
+        pc.Classes[0].KnownSpells[1].Add(PowerA);
+        pc.Locals.Ints[ForkPsionics.LocalAugment] = 10;
+        pc.Feats.Add(ForkPsionics.FeatOverchannel);
+        pc.Locals.Ints[ForkPsionics.LocalOverchannel] = 1;
+        pc.Locals.Ints[ForkPsionics.LocalForcedSurge] = 2;
+
+        var surged = ForkPsionics.FindPower(w, pc, 0, PowerA)!;
+        // manifester level 5 + 2, no overchannel; 1 + 6 augmented, 2 of them free
+        Assert.Equal((7, 6, 5, 0, 2), (surged.CasterLevel, surged.Augment, surged.Points, surged.Overchannel, surged.Surge));
+
+        int left = ForkPsionics.PointsLeft(w, pc);
+        ForkPsionics.Publish(w, pc, surged, _ => 10);                  // 10 is not under 5% x 2
+        Assert.Equal((2, 0, left), (pc.Locals.Ints[ForkPsionics.LocalSurgeUsed], pc.Locals.Ints[ForkPsionics.LocalEnervated], ForkPsionics.PointsLeft(w, pc)));
+        Assert.DoesNotContain(pc.Effects, e => e.Type == OpenWinter.Game.Combat.CombatK.EffectDazed);
+
+        ForkPsionics.Publish(w, pc, surged, _ => 9);                   // enervated: dazed, and no wilder levels, so 7 points
+        Assert.Equal((1, left - 7), (pc.Locals.Ints[ForkPsionics.LocalEnervated], ForkPsionics.PointsLeft(w, pc)));
+        Assert.Contains(pc.Effects, e => e.Type == OpenWinter.Game.Combat.CombatK.EffectDazed);
+
+        // the surge gone: overchannel again, and the locals say no surge
+        pc.Locals.Ints.Remove(ForkPsionics.LocalForcedSurge);
+        var plain = ForkPsionics.FindPower(w, pc, 0, PowerA)!;
+        Assert.Equal((6, 0, 6), (plain.CasterLevel, plain.Surge, plain.Points));
+        pc.MaxHitPoints = pc.CurrentHitPoints = 40;
+        ForkPsionics.Publish(w, pc, plain, _ => 0);
+        Assert.Equal((0, 0), (pc.Locals.Ints[ForkPsionics.LocalSurgeUsed], pc.Locals.Ints[ForkPsionics.LocalEnervated]));
+    }
+
+    [DataFact]
+    public void AFeatCanAskForARaceAndACasterLevel()
+    {
+        // Request 456 item 34: feat.2da ForkRace and ForkMinCasterLevel
+        var (f, w, pc) = Setup(); using var _ = f;
+        var source = new MemorySource("fork race feats");
+        Table(source, "feat", "  LABEL FEAT ForkRace ForkMinCasterLevel\n0 Elfy 1 1;4 ****\n1 Caster 2 **** 5\n2 Plain 3 **** ****\n");
+        w.Resources.AddFirst(source);
+        w.Resources.ClearCaches();
+        bool Ok(int feat) => ProgressionRules.FeatPrerequisiteErrors(w, pc, feat, new HashSet<int>()).Count == 0;
+        pc.Race = 2;
+        Assert.False(Ok(0));
+        Assert.StartsWith("requires one of the races", ProgressionRules.FeatPrerequisiteErrors(w, pc, 0, new HashSet<int>())[0].Message.Split(": ", 2)[1]);
+        pc.Race = 4;
+        Assert.True(Ok(0));
+        Levels(pc, (10, 3));                                     // a wizard
+        Assert.False(Ok(1));
+        Assert.EndsWith("requires caster level 5.", ProgressionRules.FeatPrerequisiteErrors(w, pc, 1, new HashSet<int>())[0].Message);
+        Levels(pc, (10, 5));
+        Assert.True(Ok(1));
+        Assert.True(Ok(2));
+    }
 }

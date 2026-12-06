@@ -53,6 +53,34 @@ public static class SpontaneousLearning
     /// <summary>PnP 换法术的等级规则（给介绍文字用）；这个职业原书没写换法术就是 null。</summary>
     public static (int Start, int Step, int Last)? PnpSwapRule(int cls) => PnpSwaps.TryGetValue(cls, out var r) ? r : null;
 
+    /// <summary>
+    /// 两种规则都照原书换法术的职业（新职业，经典侧没有 PRC 的做法可照，所以经典也用原书的等级）：
+    /// 盗法者 CA p.15：12、15、18 级，被换的比能施放的最高环低 2 环以上、新旧同环。行号不固定，按 classes.2da 的 Label 找。
+    /// </summary>
+    static readonly (string Label, (int Start, int Step, int Last) Rule)[] BookSwaps = [("Spellthief", (12, 3, 18))];
+
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<OpenWinter.Aurora.Formats.TwoDA, Dictionary<int, (int, int, int)>> _bookSwapRows = new();
+
+    static (int Start, int Step, int Last)? BookSwapRule(World w, int cls)
+    {
+        if (cls < 0) return null;
+        var rows = _bookSwapRows.GetValue(w.Resources.TwoDA("classes"), t =>
+        {
+            var d = new Dictionary<int, (int, int, int)>();
+            for (int i = 0; i < t.RowCount; i++)
+                foreach (var (label, rule) in BookSwaps)
+                    if (string.Equals(t.Get(i, "Label"), label, StringComparison.OrdinalIgnoreCase)) d[i] = rule;
+            return d;
+        });
+        return rows.TryGetValue(cls, out var r) ? r : null;
+    }
+
+    /// <summary>这个职业经典规则下也照原书的等级换法术（不照 PRC 的「有新法术就能换」）。</summary>
+    public static bool SwapsByBookUnderBothRules(World w, int cls) => BookSwapRule(w, cls) != null;
+
+    /// <summary>换法术的等级规则（给介绍文字用）：原书没写换法术就是 null。</summary>
+    public static (int Start, int Step, int Last)? PnpSwapRule(World w, int cls) => BookSwapRule(w, cls) ?? PnpSwapRule(cls);
+
     /// <summary>OW 自己的界面管这个职业学法术：施法职业、有已知法术表、不准备法术，且不是武术/灵能。</summary>
     public static bool Handles(World w, int cls) =>
         cls >= 0 && CreatureRules.IsSpellCaster(w, cls) && ProgressionRules.HasKnownTable(w, cls)
@@ -94,8 +122,9 @@ public static class SpontaneousLearning
     public static (bool Can, int MaxLevel) Swap(World w, int cls, int classLevel, int casterLevel, bool learnsNew)
     {
         if (!Handles(w, cls) || KnowsAll(w, cls)) return (false, -1);
-        if (!w.Pnp(PnpRule.SpellSwap)) return learnsNew ? (true, 9) : (false, -1);
-        if (!PnpSwaps.TryGetValue(cls, out var r)) return (false, -1);
+        var book = BookSwapRule(w, cls);
+        if (book == null && !w.Pnp(PnpRule.SpellSwap)) return learnsNew ? (true, 9) : (false, -1);
+        if ((book ?? PnpSwapRule(cls)) is not { } r) return (false, -1);
         if (classLevel < r.Start || (classLevel - r.Start) % r.Step != 0 || (r.Last > 0 && classLevel > r.Last)) return (false, -1);
         // 「比能施放的最高环低至少 2 环」
         int max = ProgressionRules.MaxSpellLevel(w, cls, casterLevel) - 2;
@@ -133,7 +162,7 @@ public static class SpontaneousLearning
     {
         var cc = c.Classes.FirstOrDefault(k => k.Class == cls);
         if (cc == null || level is < 0 or > 9) return;
-        cc.KnownSpells[level].Remove(learnt);
+        foreach (var known in cc.KnownSpells) known.Remove(learnt);   // an invocation taken in exchange may be of a lower grade
         if (forgot >= 0 && !cc.KnownSpells[level].Contains(forgot)) cc.KnownSpells[level].Add(forgot);
         ClearForgotten(c, cls, forgot);
     }
@@ -144,11 +173,11 @@ public static class SpontaneousLearning
     public static int FillKnowsAll(World w, Creature c, CreatureClass cc)
     {
         if (!KnowsAll(w, cc.Class)) return 0;
-        int caster = w.ClassicRules ? cc.Level : Math.Max(cc.Level, CreatureRules.CasterLevel(w, c, cc.Class));
+        int caster = w.ClassicRules ? cc.Level : Math.Max(ForkExtraCasterLevels.OwnLevels(c, cc.Class), CreatureRules.CasterLevel(w, c, cc.Class));
         int added = 0;
         for (int lvl = 0; lvl < 10; lvl++)
         {
-            if (ProgressionRules.KnownCount(w, cc.Class, caster, lvl) <= 0) continue;
+            if (ProgressionRules.KnownCount(w, cc.Class, caster, lvl, c) <= 0) continue;
             foreach (int sp in ProgressionRules.ClassSpells(w, cc.Class, lvl))
                 if (!cc.KnownSpells[lvl].Contains(sp) && !IsForgotten(c, cc.Class, sp)) { cc.KnownSpells[lvl].Add(sp); added++; }
         }

@@ -15,17 +15,22 @@ namespace OpenWinter.Client.UI;
 public partial class Hud : CanvasLayer
 {
     public ClientSession Session = null!;
+    HomeStatus _home = new(false, false, false, false, 0, "", []);
     public Camera3D Camera = null!;
     public Interaction Interaction = null!;
     public HudState State = null!;
     /// <summary>Menu actions (set by Main before the HUD enters the tree).</summary>
-    public Action? OpenCharacter, OpenInventory, OpenSpellbook, OpenJournal, OpenMap, Rest, OpenMenu, OpenLevelUp;
+    public Action? OpenCharacter, OpenInventory, OpenSpellbook, OpenJournal, OpenMap, Rest, OpenMenu, OpenLevelUp, OpenCraft;
+    /// <summary>CCOH's own version (request 459): the appearance workshop, mounts and the companions' behaviour.</summary>
+    public Action? OpenLook, OpenMount, OpenHench, OpenCheat, OpenAiDm;
 
     public PlayerFrame Player = null!;
     public PartyFrames Party = null!;
     public ActionQueuePanel Queue = null!;
     public TargetFrame Target = null!;
     public Toasts Toasts = null!;
+    /// <summary>The small status strip (the status channel's rows without a group), under the target frame; both interfaces show it.</summary>
+    public StatusStrip Status = null!;
     public AreaTitle AreaTitle = null!;
     public HudMenu Menu = null!;
     /// <summary>Top-right column: the area/clock pill, then the minimap when one is added.</summary>
@@ -37,6 +42,8 @@ public partial class Hud : CanvasLayer
     public CenterContainer QuickbarSlot2 = null!, QuickbarSlot3 = null!;
     /// <summary>回合进度条（一轮 6 秒 + 本回合已用的动作）。</summary>
     public CenterContainer TurnSlot = null!;
+    /// <summary>The initiative order of a turn-based encounter (portraits in turn order, the one acting enlarged).</summary>
+    public Control InitiativeSlot = null!;
     /// <summary>The form's abilities while polymorphed (above the Power Attack and Expertise steps).</summary>
     public CenterContainer FormSlot = null!;
     /// <summary>猛力攻击挡位（点一下关闭）。</summary>
@@ -46,6 +53,7 @@ public partial class Hud : CanvasLayer
     const float RowStep = 66;
     int _extraRows;
     Label _area = null!, _clock = null!, _fps = null!;
+    HBoxContainer _clockRow = null!;
     TextureRect _dayIcon = null!;
     public static bool ShowFps;
 
@@ -60,6 +68,14 @@ public partial class Hud : CanvasLayer
 
         AreaTitle = new AreaTitle { AnchorLeft = 0, AnchorRight = 1, AnchorTop = 0.2f, AnchorBottom = 0.2f, OffsetBottom = 90 };
         AddChild(AreaTitle);
+        // The home door's words follow the server's home-state, asked again on each area (entering or leaving a home is one).
+        Session.NotifyReceived += m =>
+        {
+            if (HomeStatus.Of(m, Session.ControlledId) is not { } home) return;
+            _home = home;
+            Menu?.SetTip("Home", UiLanguage.T(home.Label));
+        };
+        Session.AreaLoaded += () => Session.Request("home-state");
         Session.AreaLoaded += () => AreaTitle.Show(NwnText.Strip(Session.Area?.Info.Name ?? "").Trim(), NwnText.Strip(Session.ModuleName));
 
         var left = Ui.VBox(10);
@@ -84,8 +100,13 @@ public partial class Hud : CanvasLayer
         AddChild(top);
         Target = new TargetFrame { Session = Session, State = State, SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter };
         top.AddChild(Target);
+        Status = new StatusStrip { Session = Session, SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, Visible = false };
+        top.AddChild(Status);
         Toasts = new Toasts();
         top.AddChild(Toasts);
+
+        // Narration (the DM's or a script's): a caption across the upper middle, apart from the chat.
+        AddChild(new NarrationBanner { Session = Session });
 
         TopRight = Ui.VBox(8);
         TopRight.AnchorLeft = TopRight.AnchorRight = 1;
@@ -108,6 +129,10 @@ public partial class Hud : CanvasLayer
         clockRow.AddChild(_dayIcon);
         _clock = Ui.Text("", Ui.TextStyle.Caption, Palette.TextSecondary, 12);
         clockRow.AddChild(_clock);
+        clockRow.AddChild(new MoonDial { Session = Session });
+        // CCOH's clock, our way (設計-C-CCOH原生化 #15): hovering the game time shows the computer's own time.
+        clockRow.MouseFilter = Control.MouseFilterEnum.Pass;
+        _clockRow = clockRow;
         _fps = Ui.Text("", Ui.TextStyle.Caption, Palette.TextMuted, 11);
         _fps.HorizontalAlignment = HorizontalAlignment.Right;
         TopRight.AddChild(_fps);
@@ -118,10 +143,15 @@ public partial class Hud : CanvasLayer
         ActionBarSlot.MouseFilter = Control.MouseFilterEnum.Ignore;
         AddChild(ActionBarSlot);
         // 回合进度条：动作条的上一格，居中
-        TurnSlot = new CenterContainer { AnchorLeft = 0.5f, AnchorRight = 0.5f, AnchorTop = 1, AnchorBottom = 1, OffsetLeft = -98, OffsetRight = 98, OffsetTop = -112, OffsetBottom = -86 };
+        TurnSlot = new CenterContainer { AnchorLeft = 0.5f, AnchorRight = 0.5f, AnchorTop = 1, AnchorBottom = 1, OffsetLeft = -112, OffsetRight = 112, OffsetTop = -112, OffsetBottom = -86 };
         TurnSlot.MouseFilter = Control.MouseFilterEnum.Ignore;
         AddChild(TurnSlot);
         UiLayout.Register("turn", UiLanguage.T("Turn actions"), TurnSlot);
+        // The initiative bar: top middle. A plain Control, since a container would shrink the bar to its least width.
+        InitiativeSlot = new Control { AnchorLeft = 0.5f, AnchorRight = 0.5f, AnchorTop = 0, AnchorBottom = 0, OffsetLeft = -660, OffsetRight = 660, OffsetTop = 86, OffsetBottom = 186 };
+        InitiativeSlot.MouseFilter = Control.MouseFilterEnum.Ignore;
+        AddChild(InitiativeSlot);
+        UiLayout.Register("initiative", UiLanguage.T("Initiative"), InitiativeSlot);
         // The form's abilities, above the steps below; only while polymorphed (FormAbilityBar shows itself).
         FormSlot = new CenterContainer { AnchorLeft = 0.5f, AnchorRight = 0.5f, AnchorTop = 1, AnchorBottom = 1, OffsetLeft = -90, OffsetRight = 90, OffsetTop = -224, OffsetBottom = -168 };
         FormSlot.MouseFilter = Control.MouseFilterEnum.Ignore;
@@ -146,6 +176,19 @@ public partial class Hud : CanvasLayer
             ("spellbook", "Spellbook", "B", () => OpenSpellbook?.Invoke()),
             ("journal", "Journal", "J", () => OpenJournal?.Invoke()),
             ("map", "Map", "M", () => OpenMap?.Invoke()),
+            // The home door (HomeStatus): claim a home, go home or leave it; the radial ring's slot can be taken.
+            ("home", "Home", "", () => _home.Act(Session)),
+            // PRC8's options as the handbook (DialogPanel.Handbook); its feat opens the same.
+            // The compass of its seal (scroll.svg is journal.svg: the user, 12-06 "冒險者手冊icon跟其他功能的圖標重複").
+            ("compass", "Adventurer's handbook", "", () => Session.Request("prc-options")),
+            ("wand", "Crafting", "", () => OpenCraft?.Invoke()),
+            // The appearance workshop opens from the handbook's appearance card only (the user, 12-06 "外觀工坊應該直接在冒險者手冊點就好 不必要在右下角").
+            ("animal", "Mounts", "", () => OpenMount?.Invoke()),
+            ("party", "Companions", "", () => OpenHench?.Invoke()),
+            // The AI Dungeon Master's panel (AiDmWindow): its requests, what it did, a pause for the host.
+            ("eye", "Dungeon Master", "", () => OpenAiDm?.Invoke()),
+            // CCOH batch 4 (request 459, FORK_API 73): the server answers "disabled" unless a single-player host or a DM
+            ("dice", "Cheat console", "", () => OpenCheat?.Invoke()),
             ("rest", "Rest", "R", () => Rest?.Invoke()),
             ("menu", "Game menu", "Esc", () => OpenMenu?.Invoke()),
         ]);
@@ -265,6 +308,7 @@ public partial class Hud : CanvasLayer
         {
             int minutes = (int)area.ClockMinutes;
             _clock.Text = $"{minutes / 60:00}:{minutes % 60:00}";
+            _clockRow.TooltipText = UiLanguage.F("Game time {0}\nYour time {1}", _clock.Text, DateTime.Now.ToString("HH:mm"));
             bool day = minutes >= 6 * 60 && minutes < 18 * 60;
             _dayIcon.Texture = Icons.Get(day ? "sun" : "moon", 32);
             _dayIcon.SelfModulate = day ? Palette.AccentBright : Palette.Info;

@@ -62,7 +62,7 @@ public static class GameTheme
         Variation(t, "TitleLabel", "Label", Fonts.Display, Palette.FontTitle, Palette.AccentBright);
         Variation(t, "HeadingLabel", "Label", Fonts.Display, Palette.FontHeading, Palette.AccentBright);
         Variation(t, "CaptionLabel", "Label", Fonts.UiMedium, Palette.FontCaption, Palette.TextMuted);
-        Variation(t, "ReadingLabel", "Label", Fonts.Reading, 19, text);
+        Variation(t, "ReadingLabel", "Label", Fonts.Reading, Palette.Scaled(19), text);
 
         // ---- rich text
         t.SetFont("normal_font", "RichTextLabel", Fonts.Ui);
@@ -111,7 +111,7 @@ public static class GameTheme
             Styles.Box(Colors.Transparent, Palette.RadiusSmall, null, 0, 18, 10),
             Palette.Text, Palette.AccentBright);
         t.SetFont("font", "MenuRow", Fonts.Display);
-        t.SetFontSize("font_size", "MenuRow", 19);
+        t.SetFontSize("font_size", "MenuRow", Palette.Scaled(19));
 
         // ---- text fields
         var field = Styles.Box(new Color(0, 0, 0, 0.35f), Palette.RadiusSmall, Palette.LineStrong, 1, 10, 7);

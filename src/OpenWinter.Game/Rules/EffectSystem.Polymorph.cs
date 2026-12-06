@@ -297,12 +297,22 @@ public sealed partial class EffectSystem
     /// The form's abilities (polymorph.2da SPELL1-3), by column: -1 where the column is empty. The original offers
     /// them on a polymorphed player's radial (Cast Spell: NE, E, SE); they aren't spells the creature has.
     /// </summary>
+    public const string FormAbilitiesLockedLocal = "OW_FORM_ABILITIES_LOCKED", FormAbilitiesAllowedLocal = "OW_FORM_ABILITIES_ALLOWED";
+
     public static int[] FormAbilities(World world, Creature c)
     {
         var abilities = new[] { -1, -1, -1 };
         if (c.PolymorphForm is not { } p) return abilities;
         var table = world.Resources.TwoDA("polymorph");
         for (int i = 0; i < 3; i++) abilities[i] = table.GetInt(p.Row, "SPELL" + (i + 1), -1);
+        // Request 345 (Metamorphic Transfer): a creature that may not use the form's abilities (tabletop rules) has only the
+        // ones a script allowed, SPELL columns by number ("1;3").
+        if (c.Locals.Ints.GetValueOrDefault(FormAbilitiesLockedLocal) == 1 && Combat.ForkClassRules.Pnp(world))
+        {
+            var allowed = (c.Locals.Strings.GetValueOrDefault(FormAbilitiesAllowedLocal) ?? "")
+                .Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToHashSet();
+            for (int i = 0; i < 3; i++) if (!allowed.Contains((i + 1).ToString(System.Globalization.CultureInfo.InvariantCulture))) abilities[i] = -1;
+        }
         return abilities;
     }
 

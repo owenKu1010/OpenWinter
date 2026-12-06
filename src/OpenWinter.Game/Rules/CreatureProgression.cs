@@ -80,7 +80,8 @@ public static partial class CreatureRules
         Combat.ForkDeeds.Gained(w, c, before, xp);
         int allowed = LevelForXP(w, xp);
         bool lost = false;
-        while (c.TotalLevel > allowed && c.TotalLevel > 1 && LevelDown(w, c)) lost = true;
+        // The Hit Dice a template gave (a lycanthrope's) are not the player's levels: they stay while experience drops.
+        while (c.TotalLevel - TemplateLevels(c) > allowed && c.TotalLevel > 1 && LevelDown(w, c)) lost = true;
         if (lost) SyncHitPoints(w, c);
         if (c.IsPC)
         {
@@ -126,12 +127,15 @@ public static partial class CreatureRules
     /// classes with classes.2da XPPenalty (not prestige classes) and leaving out the race's favoured class
     /// (racialtypes.2da Favored; "****" means the highest class). Measured once: an elf wizard 1 / rogue 1 /
     /// fighter 3 gets 80% (killxp, killxp2).
+    /// A class a feat makes favoured (fork_favored.2da) is left out as well; the race keeps its own.
     /// </summary>
     public static decimal MulticlassXPFactor(World w, Creature c)
     {
         var classes = w.Resources.TwoDA("classes");
         var (favored, highest) = FavoredClasses(w, c);
-        var counted = c.Classes.Where(cc => cc.Level > 0 && !favored.Contains(cc.Class) && classes.GetInt(cc.Class, "XPPenalty", 0) != 0)
+        // A feat may make a class a favoured one besides the race's (fork_favored.2da).
+        var byFeat = ForkFavored.Classes(w, c);
+        var counted = c.Classes.Where(cc => cc.Level > 0 && !favored.Contains(cc.Class) && !byFeat.Contains(cc.Class) && classes.GetInt(cc.Class, "XPPenalty", 0) != 0)
             .Select(cc => cc.Level).OrderByDescending(l => l).ToList();
         // With no fixed favoured class, the highest class is the favoured one.
         if (highest && counted.Count > 0) counted.RemoveAt(0);
@@ -193,16 +197,32 @@ public static partial class CreatureRules
         return ev;
     }
 
-    /// <summary>Undoes the most recent level from the level history (LvlStatList). False if there is no history to undo.</summary>
+    /// <summary>The level history field that marks a level a template gave (its label), not one the character chose (request 363).</summary>
+    public const string TemplateLevelField = "OwTemplate";
+
+    /// <summary>How many of the creature's levels a template gave.</summary>
+    public static int TemplateLevels(Creature c) => c.Template.GetList("LvlStatList").Count(e => e.Has(TemplateLevelField));
+
+    /// <summary>Undoes the most recent level the character took from the level history (LvlStatList), leaving the Hit Dice templates gave. False if there is none to undo.</summary>
     public static bool RemoveLastLevel(World w, Creature c)
     {
         var history = c.Template.GetList("LvlStatList");
         if (history.Count == 0 || history.Count != c.TotalLevel) return false;
-        var entry = history[^1];
+        int at = history.FindLastIndex(e => !e.Has(TemplateLevelField));
+        return at >= 0 && RemoveLevelAt(w, c, at);
+    }
+
+    /// <summary>Undoes the level at that place in the level history, whichever it is (a template's Hit Die taken back).</summary>
+    public static bool RemoveLevelAt(World w, Creature c, int at)
+    {
+        var history = c.Template.GetList("LvlStatList");
+        if (history.Count == 0 || history.Count != c.TotalLevel || at < 0 || at >= history.Count) return false;
+        var entry = history[at];
         int cls = (int)entry.GetInt("LvlStatClass");
         int ci = ClassIndex(c, cls);
         if (ci < 0) return false;
 
+        Progression.GreatAbilities.Migrate(w, c);
         var cc = c.Classes[ci];
         cc.Level--;
         if (cc.Level <= 0) c.Classes.RemoveAt(ci);
@@ -213,7 +233,7 @@ public static partial class CreatureRules
         foreach (var f in entry.GetList("FeatList"))
         {
             int feat = (int)f.GetInt("Feat");
-            c.Feats.Remove(feat);
+            if (c.Feats.Remove(feat) && Progression.GreatAbilities.Ability(feat) is >= 0 and var great) c.Abilities[great]--;
             c.FeatUses.Remove(feat);
         }
         if (entry.Has("LvlStatAbility"))
@@ -227,10 +247,23 @@ public static partial class CreatureRules
             for (int lvl = 0; lvl < 10; lvl++)
                 foreach (var k in entry.GetList($"KnownList{lvl}"))
                     learntInto.KnownSpells[lvl].Remove((int)k.GetInt("Spell"));
+        // The class this level raised by choice learnt the level's spells (a level recorded without OwLearnInto).
+        var raisedClasses = entry.Has("OwLearnInto") ? new List<CreatureClass>() : new[] { CastAdvanceField, CastAdvanceDivineField }.Where(entry.Has)
+            .Select(f => c.Classes.FirstOrDefault(k => k.Class == (int)entry.GetInt(f))).OfType<CreatureClass>().ToList();
+        if (raisedClasses.Count > 0)
+            for (int lvl = 0; lvl < 10; lvl++)
+                foreach (var k in entry.GetList($"KnownList{lvl}"))
+                    raisedClasses.FirstOrDefault(r => r.KnownSpells[lvl].Contains((int)k.GetInt("Spell")))?.KnownSpells[lvl].Remove((int)k.GetInt("Spell"));
+        foreach (var k in c.Classes) k.CastAdvance = null;
+        // Invocations, utterances and mysteries of the level: out of the class's known spells (PRC8's own arrays: PrcKnownLearning.LevelLost).
+        if (entry.Has(PrcKnownLearning.LevelField))
+            PrcKnownLearning.LevelLost(w, c, cls, at + 1, entry.GetList(PrcKnownLearning.LevelField).Select(k => (int)k.GetInt("Spell")).ToList());
         if (entry.Has("OwSpSwapClass"))
             SpontaneousLearning.UndoSwap(c, (int)entry.GetInt("OwSpSwapClass"), (int)entry.GetInt("OwSpSwapLevel", -1),
                 (int)entry.GetInt("OwSpSwapForget", -1), (int)entry.GetInt("OwSpSwapLearn", -1));
-        history.RemoveAt(history.Count - 1);
+        ForkSpellLists.TakeBack(c, entry);
+        history.RemoveAt(at);
+        Progression.ForkVariantEffects.SetLocals(w, c);   // fork_variant SetLocal: a variant the lost level carried ends (request 418)
         return true;
     }
 
@@ -246,10 +279,18 @@ public static partial class CreatureRules
         // A polymorph that resting ended changes the creature back at once.
         w.System<EffectSystem>().FinishPolymorphEnd(c);
         ForkBonuses.Rested(w, c);
+        ForkForms.Rested(w, c);
+        ForkMadness.Refresh(w, c);
         SyncHitPoints(w, c);
-        Nonlethal.Clear(w, c);
-        // Full hit points: the maximum (a creature over it, as a polymorph can leave one, comes down to it).
-        c.CurrentHitPoints = c.MaxHitPoints;
+        // Where time doesn't pass there is no natural healing: rest gives back spells and uses, not hit points (DMG 3.5 p.148).
+        if (ForkPlaneTraits.Timeless(w, c)) c.CurrentHitPoints = Math.Min(c.CurrentHitPoints, c.MaxHitPoints);
+        else
+        {
+            Nonlethal.Clear(w, c);
+            // Full hit points: the maximum (a creature over it, as a polymorph can leave one, comes down to it); a living construct heals nothing by resting (request 485).
+            c.CurrentHitPoints = ForkConstruct.NoNaturalHealing(w, c) ? Math.Min(c.CurrentHitPoints, c.MaxHitPoints) : c.MaxHitPoints;
+            if (c.CurrentHitPoints >= 0 && !c.IsPC) ForkConstruct.Up(w, c);
+        }
         RestoreSpells(w, c);
         RestoreFeatUses(w, c);
         // How long the rest stood for, for whoever follows a rest by its "until you rest" mark (request 177).

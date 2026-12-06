@@ -18,8 +18,11 @@ public static class ForkWeapons
     /// </summary>
     public static ForkSunder.Grip GripOf(World w, Creature wielder, Item? weapon, bool otherEnd = false)
     {
-        if (weapon == null || otherEnd || ForkWeaponRange.OneHanded(w, weapon.BaseItem)) return ForkSunder.Grip.Light;
+        if (weapon == null || otherEnd || ForkWeaponRange.LightShooter(w, weapon.BaseItem)) return ForkSunder.Grip.Light;
+        if (ForkWeaponRange.OneHanded(w, weapon.BaseItem)) return ForkSunder.Grip.OneHanded;   // a crossbow shot from one hand (request 504)
         var t = w.Resources.TwoDA("baseitems");
+        if (SoulknifeRules.TwoHanded(w, wielder, weapon) is { } blade)   // a mind blade is its wielder's size
+            return blade ? ForkSunder.Grip.TwoHanded : weapon.BaseItem is 0 or SoulknifeRules.ThrownBlade ? ForkSunder.Grip.Light : ForkSunder.Grip.OneHanded;
         if (TwoHandedWeapons.NeedsBothHands(w, weapon.BaseItem, wielder.WieldSize, TwoHandedWeapons.UsesMonkeyGrip(w, wielder))) return ForkSunder.Grip.TwoHanded;
         return t.GetInt(weapon.BaseItem, "WeaponSize") >= wielder.WieldSize ? ForkSunder.Grip.OneHanded : ForkSunder.Grip.Light;
     }
@@ -36,6 +39,26 @@ public static class ForkWeapons
     public static bool Trips(World w, Item? weapon) => Use(w, weapon, "Trip") == 1;
     public static int DisarmBonus(World w, Item? weapon) => Use(w, weapon, "Disarm");
     public static bool DropsToStayUp(World w, Item? weapon) => Use(w, weapon, "Drop") == 1;
+
+    /// <summary>A weapon that can be set against a charge for double damage (fork_weaponuse SetAgainstCharge 1; PHB p.113). Tabletop rules only.</summary>
+    public static bool SetsAgainstCharge(World w, Item? weapon) => weapon != null && ForkClassRules.Pnp(w) && Use(w, weapon, "SetAgainstCharge") == 1;
+
+    /// <summary>
+    /// Whether the weapon's damage is nonlethal by nature rather than by a script's local int (fork_weaponuse Nonlethal):
+    /// a sap, a whip, bolas or a net, PHB p.113. Read only under the tabletop rules, so the classics keep hitting for
+    /// lethal damage with a sap.
+    /// </summary>
+    public static bool Nonlethal(World w, Item? weapon) =>
+        weapon != null && ForkClassRules.Pnp(w) && Use(w, weapon, "Nonlethal") == 1;
+
+    /// <summary>
+    /// -4 on the attack roll to deal nonlethal damage with a weapon that deals lethal damage (PHB 3.5 p.146; request 142): a weapon a
+    /// script marked OW_NONLETHAL_WEAPON, unless it is nonlethal by nature (a sap, a whip: <see cref="Nonlethal"/>). Tabletop rules only.
+    /// A creature's own weapons and bare hands, and a merciful weapon, are not weapons that deal lethal damage by choice.
+    /// </summary>
+    public static int LethalAsNonlethalPenalty(World w, AttackContext a) =>
+        ForkClassRules.Pnp(w) && a.Weapon is { } weapon && !a.CreatureWeapon
+        && weapon.Locals.Ints.GetValueOrDefault(CombatSystem.NonlethalWeaponLocal) != 0 && !Nonlethal(w, weapon) ? -4 : 0;
 
     const float MetresPerFoot = 0.3048f;
 
@@ -126,6 +149,7 @@ public static class ForkWeapons
         for (int i = 0; i < t.RowCount; i++)
             if (overrun && t.GetInt(i, "Overrun", 1) == 0) continue;
             else if (t.GetInt(i, "Race", -1) == Rules.ForkRaceOverlay.TraitRace(c) && !t.IsEmpty(i, "Race")
+                || t.GetInt(i, "Appearance", -1) is >= 0 and var look && c.AppearanceType == look
                 || t.GetInt(i, "Feat", -1) is >= 0 and var feat && CreatureRules.HasFeat(w, c, feat, ignoreUses: true)) best = Math.Max(best, t.GetInt(i, "Bonus", 4));
         return best;
     }

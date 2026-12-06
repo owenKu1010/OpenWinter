@@ -209,7 +209,7 @@ public abstract partial class CgFlow : Control
 
     // ------------------------------------------------------------------ level steps
 
-    protected enum LevelStep { Ability, Skills, Languages, Feats, School, Barred, Domains, Spells, Familiar, Companion }
+    protected enum LevelStep { Ability, Skills, Languages, Feats, School, Barred, CastAdvance, CastAdvanceDivine, Domains, Variants, Spells, Familiar, Companion }
 
     /// <summary>Whether a level step is part of this level (by the latest plan).</summary>
     protected virtual bool StepWanted(LevelStep s)
@@ -220,10 +220,14 @@ public abstract partial class CgFlow : Control
             LevelStep.Ability => p?.AbilityIncrease == true,
             LevelStep.Skills => true,
             LevelStep.Languages => p?.HasLanguages == true,
+            LevelStep.Variants => p?.Variants.Count > 0,
             // A level with no feat to choose has no feat screen (l06: a wizard 2 goes from skills to spells).
-            LevelStep.Feats => p == null || p.GeneralSlots + p.BonusSlots > 0,
+            LevelStep.Feats => p == null || p.FeatSlots > 0,
             LevelStep.School => p?.PickSchool == true,
             LevelStep.Barred => p?.BarredSchools > 0,
+            // A prestige level's "+1 level of an existing spellcasting class", asked when it could go to more than one class.
+            LevelStep.CastAdvance => p?.CastAdvanceChoices.Count > 1,
+            LevelStep.CastAdvanceDivine => p?.CastAdvanceDivineChoices.Count > 1,
             LevelStep.Domains => p?.PickDomains == true,
             LevelStep.Spells => p?.HasSpells == true,
             LevelStep.Familiar => p?.PickFamiliar == true,
@@ -261,7 +265,10 @@ public abstract partial class CgFlow : Control
             case LevelStep.Feats: OpenFeats(); break;
             case LevelStep.School: OpenSchool(); break;
             case LevelStep.Barred: OpenBarredSchools(); break;
+            case LevelStep.CastAdvance: OpenCastAdvance(false); break;
+            case LevelStep.CastAdvanceDivine: OpenCastAdvance(true); break;
             case LevelStep.Domains: OpenDomains(); break;
+            case LevelStep.Variants: OpenVariants(); break;
             case LevelStep.Spells: OpenSpells(); break;
             case LevelStep.Familiar: OpenAssociate(false); break;
             case LevelStep.Companion: OpenAssociate(true); break;

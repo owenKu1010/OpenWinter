@@ -432,13 +432,16 @@ public sealed class NwnBridgeConnection : IConnection, IConnectionStatus
     {
         if (_welcomed) return;
         _welcomed = true;
-        // The server's haks and talk table override the base game's 2DAs and text from here on.
-        _data.UseContent(status.Haks, status.AltTlk);
+        // The server's haks and talk table override the base game's 2DAs and text from here on. A server on NWSync
+        // names its manifest too: it goes ahead of the haks as "nwsync:<sha1>", read from NWN:EE's NWSync cache.
+        var primary = _session?.Settings?.NwSyncPrimaryManifest ?? "";
+        List<string> haks = primary.Length > 0 ? [OpenWinter.Aurora.Resources.NwSync.HakPrefix + primary, .. status.Haks] : [.. status.Haks];
+        _data.UseContent(haks, status.AltTlk);
         _toClient.Enqueue(new WelcomeMessage
         {
             ModuleName = _session?.Settings?.ModuleName ?? status.ResourceName,
             CustomTlk = status.AltTlk,
-            Haks = [.. status.Haks],
+            Haks = haks,
         }.Write());
         if (_heldCharacters is { } held)
         {

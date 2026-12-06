@@ -138,6 +138,11 @@ public static partial class ObjectSerializer
                 if (e.Has("Tag")) Str(e, "Tag", GffType.ExoString, p.Tag);
                 else if (!e.Has("CustomTag")) e.Fields.Add(new GffField("CustomTag", GffType.ExoString, p.Tag));
                 else Str(e, "CustomTag", GffType.ExoString, p.Tag);
+                Str(e, ItemProperty.BypassField, GffType.ExoString, p.Bypass);
+                // Which spell put it there (ForkItemSpells); absent when not known.
+                Sync(e, "OwSpell", GffType.Int, p.SpellId, -1);
+                Sync(e, "OwCasterLevel", GffType.Int, p.CasterLevel, 0);
+                if (p.CreatorName.Length > 0 || e.Has("OwCasterName")) Str(e, "OwCasterName", GffType.ExoString, p.CreatorName);
                 list.Add(e);
             }
             s.SetList("PropertiesList", list);
@@ -351,6 +356,11 @@ public static partial class ObjectSerializer
         Sync(s, "refbonus", GffType.Short, c.RefBonus, 0);
         Sync(s, "willbonus", GffType.Short, c.WillBonus, 0);
         Sync(s, "Age", GffType.Int, c.Age, 0);
+        Sync(s, "OW_AgePhys", GffType.Byte, c.AgePhysical, 0);
+        Sync(s, "OW_AgeMent", GffType.Byte, c.AgeMental, 0);
+        Sync(s, "OW_AgeVer", GffType.Byte, c.AgeRules, 0);
+        SyncFloat(s, "OW_AgeHrs", c.AgeHours, 0);
+        Sync(s, "OW_AgeLife", GffType.Int, c.AgeLife, 0);
         Str(s, "Subrace", GffType.ExoString, c.Subrace);
         Str(s, "Deity", GffType.ExoString, c.Deity);
         Sync(s, "SoundSetFile", GffType.Word, Rules.EffectSystem.Polymorph(c)?.OldSoundSet ?? c.SoundSet, 0);
@@ -398,6 +408,7 @@ public static partial class ObjectSerializer
         Sync(s, "TrapType", GffType.Byte, p.TrapType, t.GetInt("TrapType"));
         Sync(s, "TrapDetectDC", GffType.Byte, p.TrapDetectDC, t.GetInt("TrapDetectDC"));
         Sync(s, "TrapDisarmDC", GffType.Byte, p.TrapDisarmDC, t.GetInt("TrapDisarmDC"));
+        Sync(s, "Hardness", GffType.Byte, p.Hardness, t.GetInt("Hardness"));
         Sync(s, "HP", GffType.Short, p.HitPoints, 0);
         Sync(s, "CurrentHP", GffType.Short, p.CurrentHitPoints, 0);
         long anim = t.GetInt("AnimationState");
@@ -411,6 +422,7 @@ public static partial class ObjectSerializer
             s.SetFloat("Z", p.Position.Z);
             s.SetFloat("Bearing", p.Facing);
         }
+        WorldObjects.ForkVisualGit.Write(p, s);   // the visual transforms (request 394)
         WriteCommon(world, s, p);
         return s;
     }
@@ -573,7 +585,7 @@ public static partial class ObjectSerializer
                             p.Inventory.Add(item);
                         }
                 ClaimUuid(world, p, s);
-                if (area != null) world.AddToArea(p, area, at.Position, facing);
+                if (area != null) world.AddToArea(p, area, at.Position, GameObject.BearingFor(facing));
                 return p;
             }
             default:

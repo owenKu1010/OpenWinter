@@ -1,3 +1,4 @@
+using OpenWinter.Client.Gameplay.Logic;
 using System.Text.Json;
 using OpenWinter.Client.Gameplay;
 using OpenWinter.Client.Preferences;
@@ -30,6 +31,10 @@ public partial class LevelUpWindow : UiTheme.Window
     };
 
     public ClientSession Session = null!;
+    /// <summary>Single player (this client hosts the game): the window pauses the game while open, like the classic level-up.</summary>
+    public bool SinglePlayer;
+    bool _paused;
+    int _pauseState;
     ChargenModel? _model;
     LevelSteps? _steps;
     LevelChoice _choice = new();
@@ -66,11 +71,18 @@ public partial class LevelUpWindow : UiTheme.Window
         _f.Back.Pressed += () => Go(-1);
         _f.Next.Pressed += () => { if (_step == Step.Confirm) Apply(); else Go(+1); };
         _f.Export.Pressed += () => { if (_model != null) BuildFileUi.Save(this, Session, _model, _choice); };
-        _f.Import.Pressed += () => BuildFileUi.Load(this, Session, ApplyBuild);
+        _f.Import.Pressed += () => BuildFileUi.Load(this, Session, ApplyBuild, _summary is { } sm && sm.TryGetProperty("level", out var lv) ? lv.GetInt32() : -1);
         _f.Recommend.Pressed += () => Recommend(_step switch { Step.Skills => "skills", Step.Feats => "feats", Step.Spells => "spells", _ => "all" });
         _f.Rail.StepClicked += i => { if (i < _shownSteps.Count) GoTo(_shownSteps[i]); };
         _f.SetDescription("Level up", "Choose a class to advance. Select a class to read about it; classes you can't take yet show what they need.", null);
         Session.NotifyReceived += OnNotify;
+        // Any way the window closes (Cancel, Esc, a confirmed level) lifts the pause it made.
+        VisibilityChanged += () =>
+        {
+            if (Visible || !_paused) return;
+            _paused = false;
+            Session.Request("pause", new { state = 0 });
+        };
     }
 
     /// <summary>Opens at the class step for the controlled character.</summary>
@@ -82,6 +94,12 @@ public partial class LevelUpWindow : UiTheme.Window
         Visible = true;
         _target = target;
         _summary = null;
+        // Single player pauses while the window is open, as the classic level-up does; a pause the player made stays.
+        if (!_paused && SinglePlayer && (_pauseState & 2) == 0)
+        {
+            _paused = true;
+            Session.Request("pause", new { state = 1 });
+        }
         _choice = new LevelChoice();
         _plan = null;
         _step = Step.Class;
@@ -111,13 +129,20 @@ public partial class LevelUpWindow : UiTheme.Window
         if (m.Kind is "levelup-data" or "levelup-plan" or "levelup-result" && Visible && !Mine(m)) return;
         switch (m.Kind)
         {
+            case "pause":
+            {
+                using var doc = JsonDocument.Parse(m.Json);
+                if (doc.RootElement.TryGetProperty("state", out var st)) _pauseState = st.GetInt32();
+                break;
+            }
             case "chargen-data":
                 if (_model != null) return;
                 _model = ChargenModel.Parse(m.Json);
                 _steps = new LevelSteps
                 {
                     Model = _model, Content = Session.Content, Choice = () => _choice, Plan = () => _plan,
-                    Changed = () => { Validate(); Render(); }, Describe = Describe, Recommend = Recommend,
+                    Changed = () => { Validate(); Render(); }, Describe = Describe, DescribeText = (title, text) => _f.SetDescription(title, text, null), Recommend = Recommend,
+                    Request = (kind, data) => Session.Request(kind, data),
                 };
                 FamiliarRule();
                 if (Visible) Render();
@@ -125,7 +150,9 @@ public partial class LevelUpWindow : UiTheme.Window
             case "levelup-data" when Visible:
             {
                 var root = JsonDocument.Parse(m.Json).RootElement.Clone();
-                _summary = root;
+                // Racial Hit Dice owed: only the racial class, chosen for the player (PRC8 would take any other back).
+                _summary = LockRacialDice(Session, _model, root, out int racial);
+                if (racial >= 0 && _choice.Class != racial) SetClass(racial);
                 FamiliarRule();
                 Render();
                 break;
@@ -140,7 +167,7 @@ public partial class LevelUpWindow : UiTheme.Window
                     if (_pendingAutoPart is "skills" or "all") _choice.Skills = completed.Skills;
                     if (_pendingAutoPart is "feats" or "all") _choice.Feats = completed.Feats;
                     if (_pendingAutoPart is "spells" or "all") _choice.Spells = completed.Spells;
-                    if (_pendingAutoPart == "all") { _choice.Ability = completed.Ability; _choice.Domain1 = completed.Domain1; _choice.Domain2 = completed.Domain2; _choice.School = completed.School; }
+                    if (_pendingAutoPart == "all") { _choice.Ability = completed.Ability; _choice.Domain1 = completed.Domain1; _choice.Domain2 = completed.Domain2; _choice.School = completed.School; _choice.CastAdvance = completed.CastAdvance; _choice.CastAdvanceDivine = completed.CastAdvanceDivine; }
                     _pendingAutoPart = null;
                     Validate();
                 }
@@ -162,6 +189,11 @@ public partial class LevelUpWindow : UiTheme.Window
                 var key = (r.GetProperty("kind").GetString() ?? "", r.GetProperty("id").GetInt32());
                 _descCache[key] = (r.GetProperty("name").GetString() ?? "", r.GetProperty("text").GetString() ?? "");
                 if (_describing == key) ShowDescription(key);
+                break;
+            }
+            case "chargen-associate" when Visible:
+            {
+                if (_steps?.TakeAssociate(m.Json) == true) Render();
                 break;
             }
         }
@@ -215,7 +247,7 @@ public partial class LevelUpWindow : UiTheme.Window
         return s switch
         {
             Step.Ability => p.ErrorsFor("ability").ToList(),
-            Step.Options => p.ErrorsFor("domains", "school", "familiar", "companion").ToList(),
+            Step.Options => p.ErrorsFor("domains", "school", "familiar", "companion", "cast-advance").ToList(),
             Step.Skills => p.ErrorsFor("skills").ToList(),
             Step.Feats => p.ErrorsFor("feats", "feat-prereq", "feats-unspent").ToList(),
             Step.Spells => p.ErrorsFor("spells", "spell-swap").ToList(),
@@ -257,6 +289,14 @@ public partial class LevelUpWindow : UiTheme.Window
         Validate();
         Render();
         BuildFileUi.Report(this, build, Array.Empty<string>());
+    }
+
+    /// <summary>The summary with only the racial class open while racial Hit Dice are owed (<see cref="RacialHitDice"/>).</summary>
+    internal static JsonElement LockRacialDice(ClientSession session, ChargenModel? model, JsonElement summary, out int racial)
+    {
+        var ecl = session.Content?.Resources.TwoDA("ecl");
+        return RacialHitDice.Lock(summary, (row, column) => ecl?.Get(row, column) ?? "",
+            (left, cls) => UiLanguage.F(RacialHitDice.Reason, left, NwnText.Strip(model?.ClassName(cls) ?? cls.ToString())), out racial);
     }
 
     public void SetClass(int cls)
@@ -360,8 +400,8 @@ public partial class LevelUpWindow : UiTheme.Window
             card.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             card.Selected = c.Id == _choice.Class;
             card.Disabled = !c.Available;
-            if (e?.Bool("prestige") == true) card.Trailing.AddChild(Chip.Create("Prestige", Palette.Plot));
-            if (c.Level > 0) card.Trailing.AddChild(Chip.Create("Current", Palette.Accent));
+            if (e?.Bool("prestige") == true) card.Chips.AddChild(Chip.Create("Prestige", Palette.Plot));
+            if (c.Level > 0) card.Chips.AddChild(Chip.Create("Current", Palette.Accent));
             var cls = c;
             if (!c.Available)
                 card.Tooltip = () => Tip.Card(m.ClassName(cls.Id), "Not available yet", footer: string.Join("\n", cls.Reasons), width: 300);
@@ -440,7 +480,7 @@ public partial class LevelUpWindow : UiTheme.Window
             var list = items.ToList();
             if (list.Count == 0) return;
             box.AddChild(Ui.Section(title));
-            var text = Ui.Text(string.Join("   ·   ", list), Ui.TextStyle.Body, null, Palette.FontSmall + 1);
+            var text = Ui.Text(string.Join("   ·   ", list), Ui.TextStyle.Body, null, 14);
             text.AutowrapMode = TextServer.AutowrapMode.WordSmart;
             text.CustomMinimumSize = new Vector2(420, 0);
             box.AddChild(text);
@@ -453,7 +493,10 @@ public partial class LevelUpWindow : UiTheme.Window
         {
             var e = new PanelContainer();
             e.AddThemeStyleboxOverride("panel", Styles.Box(Palette.Warning with { A = 0.08f }, Palette.RadiusSmall, Palette.Warning with { A = 0.4f }, 1, 12, 8));
-            var t = Ui.Text("Still to do:\n" + string.Join("\n", p.Errors.Select(x => "•  " + x.Message).Distinct().Take(6)), Ui.TextStyle.Small, Palette.Warning);
+            // 接口 265: the server's reasons come in English with names and numbers in them; ClassReasonText words them in Chinese.
+            string title = UiLanguage.T("Still to do:");
+            bool chinese = ClassReasonText.HasChinese(title);
+            var t = Ui.Text(title + "\n" + string.Join("\n", p.Errors.Select(x => "•  " + (chinese ? ClassReasonText.Line(x.Message, UiLanguage.T) : x.Message)).Distinct().Take(6)), Ui.TextStyle.Small, Palette.Warning);
             t.AutowrapMode = TextServer.AutowrapMode.WordSmart;
             t.CustomMinimumSize = new Vector2(380, 0);
             e.AddChild(t);

@@ -133,6 +133,78 @@ public class ProgressionTests
         Assert.Equal(3 + intMod, wiz.Bic.GetList("ClassList")[0].GetList("KnownList1").Count);
     }
 
+    /// <summary>The choices for the levels after the first, made the way a player would: one level-up after another on a character that grows.</summary>
+    static List<LevelChoice> MoreLevels(World w, NewCharacter n, int count, int cls)
+    {
+        var first = new NewCharacter
+        {
+            FirstName = n.FirstName, LastName = n.LastName, Race = n.Race, Gender = n.Gender, Abilities = n.Abilities, PortraitId = n.PortraitId, Portrait = n.Portrait,
+            LawChaos = n.LawChaos, GoodEvil = n.GoodEvil, Level = n.Level,
+        };
+        var c = Load(w, CharacterFactory.Build(w, first).Bic!);
+        CreatureRules.EnsureInit(w, c);
+        var list = new List<LevelChoice>();
+        for (int i = 0; i < count; i++)
+        {
+            c.Experience = CreatureRules.XPForLevel(w, c.TotalLevel + 1);
+            var ch = PackageBuilder.Complete(w, c, new LevelChoice { Class = cls });
+            Assert.Empty(LevelUpRequests.LevelUp(w, c, ch));
+            list.Add(ch);
+        }
+        return list;
+    }
+
+    [DataFact]
+    public void ACharacterIsBuiltWithSeveralLevelsAtOnceAndIsTheSameAsOneLevelledUpStepByStep()
+    {
+        var w = NewWorld();
+        var n = Spec(w, 6, 4);
+        n.More = MoreLevels(w, n, 2, 4);
+        var result = CharacterFactory.Build(w, n);
+        Assert.True(result.Ok, string.Join("; ", result.Errors));
+        Assert.Equal(2, result.MorePlans.Count);
+        var built = Load(w, result.Bic!);
+        CreatureRules.EnsureInit(w, built);
+        Assert.Equal(3, built.TotalLevel);
+        Assert.Equal(CreatureRules.XPForLevel(w, 3), built.Experience);
+
+        var step = Load(w, CharacterFactory.Build(w, Spec(w, 6, 4)).Bic!);
+        CreatureRules.EnsureInit(w, step);
+        foreach (var ch in n.More)
+        {
+            step.Experience = CreatureRules.XPForLevel(w, step.TotalLevel + 1);
+            Assert.Empty(LevelUpRequests.LevelUp(w, step, ch));
+        }
+        Assert.Equal(step.TotalLevel, built.TotalLevel);
+        Assert.Equal(step.Feats.OrderBy(f => f), built.Feats.OrderBy(f => f));
+        Assert.Equal(step.BaseHitPoints, built.BaseHitPoints);
+        for (int sk = 0; sk < step.Skills.Length; sk++) Assert.Equal(step.Skills[sk], built.Skills[sk]);
+
+        // The same list goes through the JSON a client sends.
+        var back = NewCharacter.FromJson(System.Text.Json.JsonDocument.Parse(System.Text.Json.JsonSerializer.Serialize(n.ToJson())).RootElement);
+        Assert.Equal(2, back.More.Count);
+        Assert.Equal(n.More[1].Class, back.More[1].Class);
+    }
+
+    [DataFact]
+    public void ABadLevelAmongTheMoreLevelsRefusesTheWholeCharacterAndNamesItsLevel()
+    {
+        var w = NewWorld();
+        var n = Spec(w, 6, 4);
+        n.More = MoreLevels(w, n, 2, 4);
+        n.More[1] = new LevelChoice { Class = 4, Feats = [9999] };   // the third level takes a feat that does not exist
+        var result = CharacterFactory.Build(w, n);
+        Assert.False(result.Ok);
+        Assert.Null(result.Bic);
+        Assert.Contains(result.Errors, e => e.Level == 3);
+        Assert.DoesNotContain(result.Errors, e => e.Level == 2);
+
+        // more levels than a new character may have
+        var m = Spec(w, 6, 4);
+        m.More = Enumerable.Range(0, CharacterFactory.MaxCreationLevels).Select(_ => new LevelChoice { Class = 4 }).ToList();
+        Assert.Contains(CharacterFactory.Validate(w, m).Errors, e => e.Code == "levels");
+    }
+
     [DataFact]
     public void IllegalBuildsAreRejectedWithReasons()
     {
@@ -169,8 +241,9 @@ public class ProgressionTests
         Assert.Contains(Errors(n => n.Level.Domain2 = n.Level.Domain1, race: 0, cls: 2), e => e.Code == "domains");
         // Spells: a sorcerer can't learn a spell off its list, nor too many.
         Assert.Contains(Errors(n => n.Level.Spells[1] = new List<int> { 0, 1, 2, 3, 4 }, race: 2, cls: 9), e => e.Code == "spells");
-        // Point buy within budget and the class's primary ability minimum.
-        Assert.Contains(Errors(n => { n.Abilities = new[] { 8, 8, 8, 8, 8, 8 }; }), e => e.Code == "abilities" && e.Message.Contains("primary"));
+        // Point buy within budget; the class's primary ability has no minimum of its own (a paladin may start with Wisdom 8).
+        Assert.DoesNotContain(Errors(n => { n.Abilities = new[] { 8, 8, 8, 8, 8, 8 }; }), e => e.Code == "abilities" && e.Message.Contains("primary"));
+        Assert.DoesNotContain(Errors(n => { n.Abilities = new[] { 15, 14, 14, 8, 8, 8 }; }, race: 0, cls: 6), e => e.Code == "abilities");
     }
 
     [DataFact]
@@ -206,9 +279,9 @@ public class ProgressionTests
         return Path.Combine(dir!.FullName, "tests", "scripts");
     }
 
-    static Fixture LevelFixture(int race = 6, int cls = 4)
+    static Fixture LevelFixture(int race = 6, int cls = 4, string? module = null)
     {
-        var rm = ResMan.ForModule(TestData.Paths, TestData.Config!.Module);
+        var rm = ResMan.ForModule(TestData.Paths, module ?? TestData.Config!.Module);
         rm.Add(new DirectorySource(ScriptsDir()));
         var w = new World(rm);
         w.EnableScripts();
@@ -217,6 +290,7 @@ public class ProgressionTests
         var result = CharacterFactory.Build(w, Spec(w, race, cls));
         Assert.True(result.Ok, string.Join("; ", result.Errors));
         var pc = Load(w, result.Bic!);
+        pc.Player = new PlayerSession { Connection = Net.LoopbackConnection.CreatePair().Item1, Creature = pc }; // only a player's level fires OnPlayerLevelUp
         w.Register(pc);
         return new Fixture { World = w, Pc = pc };
     }
@@ -236,6 +310,38 @@ public class ProgressionTests
         Assert.Contains(LevelUpRequests.LevelUp(w, c, ch), e => e.Code == "skills");
         Assert.Equal(1, c.TotalLevel);
         Assert.All(skills, sk => Assert.Equal(1, c.Skills[sk]));
+    }
+
+    [DataFact]
+    public void AnOldCharactersShortSkillListGrowsWhenItBuysASkillAddedAtTheEndOfTheTable()
+    {
+        // Request 206: skills.2da gets a row past the ones an old saved character has (Sense Motive after the 60).
+        var f = LevelFixture();
+        var w = f.World;
+        var c = f.Pc;
+        var skills = w.Resources.TwoDA("skills");
+        int row = skills.RowCount;
+        string raw = System.Text.Encoding.ASCII.GetString(w.Resources.Read("skills", ResType.TwoDA)!).TrimEnd();
+        string Line(int r, Func<string, string> cell) => "\r\n" + r + " " + string.Join(" ", skills.Columns.Select(cell));
+        var source = new MemorySource("addedskill");
+        source.Set(ResKey.Of("skills", ResType.TwoDA), System.Text.Encoding.ASCII.GetBytes(raw + Line(row, col => col switch
+        {
+            "Label" => "SenseMotive", "Name" => "0", "KeyAbility" => "WIS", "Untrained" => "1", "AllClassesCanUse" => "1",
+            "ArmorCheckPenalty" or "HostileSkill" or "Constant" => "0", _ => "****",
+        }) + "\r\n"));
+        w.Resources.AddFirst(source);
+        w.Resources.Invalidate(ResKey.Of("skills", ResType.TwoDA));
+        Assert.Equal(row + 1, w.Resources.TwoDA("skills").RowCount);
+        Array.Resize(ref c.Skills, row);                                                     // the old, shorter list
+
+        c.Experience = CreatureRules.XPForLevel(w, 2);
+        var ch = PackageBuilder.Complete(w, c, new LevelChoice { Class = 4 });
+        ch.Skills.Clear();
+        ch.Skills[row] = 1;
+        Assert.Empty(LevelUpRequests.LevelUp(w, c, ch));
+        Assert.Equal(2, c.TotalLevel);
+        Assert.Equal(row + 1, c.Skills.Length);
+        Assert.Equal(1, c.Skills[row]);
     }
 
     [DataFact]
@@ -307,6 +413,10 @@ public class ProgressionTests
         var plan = ProgressionRules.Plan(w, c, PackageBuilder.Complete(w, c, new LevelChoice { Class = 9 }));
         Assert.True(plan.Ok, string.Join("; ", plan.Errors));
         Assert.True(plan.Spells.Single().PerLevel.Sum(k => k.Value) > 0);
+        // request 198: the plan carries the hit points the level is expected to give, and its After has them
+        Assert.Equal(LevelApplier.ExpectedHitPoints(w, plan.NewCharacterLevel, plan.HitDie), plan.HitPointsExpected);
+        Assert.Equal(c.BaseHitPoints + plan.HitPointsExpected, plan.After.BaseHitPoints);
+        Assert.Equal(plan.HitDie, LevelApplier.ExpectedHitPoints(w, 1, plan.HitDie));
         Assert.Empty(LevelUpRequests.LevelUp(w, c, PackageBuilder.Complete(w, c, new LevelChoice { Class = 9 })));
         Assert.Equal(2, c.Classes.Count);
         Assert.NotEmpty(c.Classes[1].KnownSpells[0]);
@@ -386,6 +496,98 @@ public class ProgressionTests
         Assert.Contains("Reflex", errors[0]);
     }
 
+    /// <summary>A fighter of level 21 with Great Strength I, taken at that level, through the level-up itself.</summary>
+    static Creature GreatStrength(World w, Creature c)
+    {
+        c.Experience = CreatureRules.XPForLevel(w, 21);
+        while (c.TotalLevel < 20) Assert.Empty(LevelUpRequests.LevelUp(w, c, PackageBuilder.Complete(w, c, new LevelChoice { Class = 4 })));
+        var ch = PackageBuilder.Complete(w, c, new LevelChoice { Class = 4 });
+        ch.Feats[0] = GreatStrengthI;
+        Assert.Empty(LevelUpRequests.LevelUp(w, c, ch));
+        Assert.Contains(GreatStrengthI, c.Feats);
+        return c;
+    }
+
+    const int GreatStrengthI = 814;
+
+    [DataFact]
+    public void GreatAbilityFeatsRaiseTheScore()
+    {
+        var f = LevelFixture();
+        var w = f.World;
+        var c = f.Pc;
+        c.Experience = CreatureRules.XPForLevel(w, 20);
+        while (c.TotalLevel < 20) Assert.Empty(LevelUpRequests.LevelUp(w, c, PackageBuilder.Complete(w, c, new LevelChoice { Class = 4 })));
+        int str = c.Abilities[0];
+        GreatStrength(w, c);
+        Assert.Equal(str + 1, c.Abilities[0]);
+
+        // Kept by saving, not added again on the next visit, and still legal.
+        var bic = Gff.Read(Gff.Write(ObjectSerializer.CreatureGff(w, c, 0xFFFFFFFF, asCharacter: true), "BIC "));
+        var again = w.Creatures.FromTemplate(bic.DeepClone());
+        Assert.Equal(str + 1, again.Abilities[0]);
+        Assert.False(GreatAbilities.Migrate(w, again));
+        Assert.Equal(str + 1, again.Abilities[0]);
+        Assert.DoesNotContain(LegalCharacterCheck.Check(w, bic), e => e.Code == "abilities");
+
+        // Losing the level loses the point.
+        Assert.True(CreatureRules.RemoveLastLevel(w, again));
+        Assert.Equal(str, again.Abilities[0]);
+    }
+
+    [DataFact]
+    public void CharactersFromBeforeGreatAbilitiesGetTheirPoints()
+    {
+        var f = LevelFixture();
+        var w = f.World;
+        var c = GreatStrength(w, f.Pc);
+        int str = c.Abilities[0];
+        Assert.Equal(1, (int)c.Template.GetList("LvlStatList")[20].GetInt("OW_GreatAbility"));
+
+        // An earlier version's character: no point and no mark.
+        var bic = Gff.Read(Gff.Write(ObjectSerializer.CreatureGff(w, c, 0xFFFFFFFF, asCharacter: true), "BIC "));
+        bic.GetList("LvlStatList")[20].Remove("OW_GreatAbility");
+        var original = w.Creatures.FromTemplate(bic.DeepClone());
+        bic.SetByte("Str", str - 1);
+        var old = w.Creatures.FromTemplate(bic.DeepClone());
+        Assert.True(GreatAbilities.Migrate(w, old));
+        Assert.Equal(str, old.Abilities[0]);
+        Assert.False(GreatAbilities.Migrate(w, old));
+        Assert.Equal(str, old.Abilities[0]);
+
+        // The original's character, whose point is in.
+        Assert.False(GreatAbilities.Migrate(w, original));
+        Assert.Equal(str, original.Abilities[0]);
+
+        // Scores that fit neither way (a rolled character) are left alone.
+        bic.SetByte("Dex", 17);
+        bic.SetByte("Int", 17);
+        var rolled = w.Creatures.FromTemplate(bic.DeepClone());
+        Assert.False(GreatAbilities.Migrate(w, rolled));
+        Assert.Equal(str - 1, rolled.Abilities[0]);
+    }
+
+    [DataFact]
+    public void TheGamesOwnEpicCharactersKeepTheirScores()
+    {
+        var w = NewWorld();
+        int checkedCount = 0;
+        foreach (var path in Directory.GetFiles(Path.Combine(TestData.Config!.GameRoot, "data", "lcv"), "*.bic"))
+        {
+            var bic = Gff.Read(File.ReadAllBytes(path));
+            var template = bic.DeepClone();
+            template.Remove("Equip_ItemList");
+            template.Remove("ItemList");
+            var c = w.Creatures.FromTemplate(template);
+            if (!c.Feats.Any(x => GreatAbilities.Ability(x) >= 0)) continue;
+            var before = (int[])c.Abilities.Clone();
+            Assert.False(GreatAbilities.Migrate(w, c), path);
+            Assert.Equal(before, c.Abilities);
+            checkedCount++;
+        }
+        Assert.True(checkedCount >= 10, $"{checkedCount}");
+    }
+
     [DataFact]
     public void TamperedCharactersFailTheLegalCheck()
     {
@@ -412,13 +614,16 @@ public class ProgressionTests
         var result = CharacterFactory.Build(w, n);
         var npc = Load(w, result.Bic!);
         w.Register(npc);
-        npc.Experience = CreatureRules.XPForLevel(w, 2);
+        npc.Experience = 0;
         int feats = npc.Feats.Count, skills = npc.Skills.Sum();
         Assert.Equal(2, OpenWinter.Game.Society.HenchmanLevels.LevelUp(w, npc, 255, true, 255));
         Assert.Equal(2, npc.TotalLevel);
         Assert.True(npc.Skills.Sum() > skills || npc.Template.GetInt("SkillPoints") > 0);
         Assert.True(npc.Feats.Count >= feats);
-        // Not enough experience for level 3.
+        // A creature that is not a player needs no experience up to level 40 and keeps what it has (original).
+        for (int level = 3; level <= 40; level++) Assert.Equal(level, OpenWinter.Game.Society.HenchmanLevels.LevelUp(w, npc, 255, true, 255));
+        Assert.Equal(0, npc.Experience);
+        // Past 40 it needs the experience too.
         Assert.Equal(0, OpenWinter.Game.Society.HenchmanLevels.LevelUp(w, npc, 255, true, 255));
     }
 
@@ -449,6 +654,26 @@ public class ProgressionTests
         var list = new List<(MessageType, MessageReader)>();
         while (client.TryReceive(out var m)) { var r = new MessageReader(m); list.Add((r.Type, r)); }
         return list;
+    }
+
+    /// <summary>A DM gets the selection screen too: the new character enters the game as the DM's own avatar.</summary>
+    [DataFact]
+    public void ADungeonMasterAlsoCreatesACharacterOnTheSelectionScreen()
+    {
+        var world = new World(TestData.Module);
+        world.LoadModule();
+        var server = new GameServer(world, new ServerOptions { StartArea = "ss_town", CharacterSelection = true, Vault = VaultMode.Local, DMPassword = "" });
+        var (client, serverEnd) = LoopbackConnection.CreatePair();
+        server.Accept(serverEnd);
+        client.Send(new HelloMessage { PlayerName = "DmChargen", PlayerKey = "KEY", DM = true, DMPassword = "" }.Write());
+        server.Tick(1f / 30);
+        Assert.Single(Drain(client).Where(m => m.Type == MessageType.CharacterList));
+        var n = Spec(world, 6, 4, name: "DmConny");
+        client.Send(new ClientRequestMessage { Kind = "chargen-create", Json = System.Text.Json.JsonSerializer.Serialize(new { character = n.ToJson() }) }.Write());
+        server.Tick(1f / 30);
+        var dm = Assert.Single(server.Sessions);
+        Assert.True(dm.IsDM);
+        Assert.True(dm.Creature is { DMOwner: not null });
     }
 
     /// <summary>The selection screen offers "new character"; the server builds, saves (sandboxed local vault) and enters it.</summary>
@@ -600,5 +825,37 @@ public class ProgressionTests
             }
         }
         Assert.Null(ChargenData.AssociateAppearance(w, "no_such_blueprint"));
+    }
+
+    [DataFact]
+    public void ALevelLostForGoodIsRecordedAndCanBeGivenBack()
+    {
+        // 接口 308（用游戏自带的 Prelude，不需要设定模组）
+        var f = LevelFixture(module: Path.Combine(TestData.Config!.GameRoot, "data/nwm/Prelude.nwm"));
+        var w = f.World;
+        var c = f.Pc;
+        c.Experience = CreatureRules.XPForLevel(w, 2);
+        Assert.Empty(LevelUpRequests.LevelUp(w, c, PackageBuilder.Complete(w, c, new LevelChoice { Class = 4 })));
+        int xp = c.Experience;
+        var nl = w.System<OpenWinter.Game.Combat.ForkNegativeLevelSystem>();
+        Assert.Equal(0, nl.LostLevels(c));
+        for (int i = 0; i < 20 && c.TotalLevel == 2; i++)       // a natural 20 saves: try again
+        {
+            Assert.Equal(1, nl.Give(c, 1, 255, null));
+            w.Clock.AddHours(OpenWinter.Game.Combat.ForkNegativeLevelSystem.HoursToSave);
+            nl.SaveDue(c);
+        }
+        Assert.Equal(1, c.TotalLevel);
+        int lost = xp - c.Experience;
+        Assert.True(lost > 0);
+        w.Clock.AddHours(30);
+        Assert.Equal(1, nl.LostLevels(c));
+        Assert.Equal(0, nl.LostLevels(c, 24));
+        Assert.Equal(0, nl.RestoreLostLevel(c, 24));
+        var loaded = Load(w, ObjectSerializer.CreatureGff(w, c, 0, asCharacter: true));      // kept with the character
+        Assert.Equal(1, nl.LostLevels(loaded));
+        Assert.Equal(lost, nl.RestoreLostLevel(c));
+        Assert.Equal(xp, c.Experience);
+        Assert.Equal(0, nl.LostLevels(c));
     }
 }

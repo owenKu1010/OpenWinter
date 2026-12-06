@@ -195,6 +195,9 @@ public sealed partial class World
             catch (FileNotFoundException e) { Console.Error.WriteLine($"[world] {e.Message}"); }
         }
 
+        // Before any item event runs: PRC8's item scripts need their store chest.
+        Nwnx.PrcLimbo.Ensure(this);
+
         // Like the original: for each placed creature OnAcquireItem for what it carries and the area's OnEnter, then
         // OnModuleLoad, the events it queued, then OnSpawn.
         foreach (var area in Areas)
@@ -235,7 +238,12 @@ public sealed partial class World
     /// <summary>Runs an object's event script (the script named by one of its event fields).</summary>
     public int RunEvent(GameObject o, string field, EventContext ctx)
     {
-        if (o is Area entered && !o.IsDestroyed) entered.NoteEntryEvent(field, ctx);
+        EventContext.Keep(o, ctx);
+        if (o is Area entered && !o.IsDestroyed)
+        {
+            entered.NoteEntryEvent(field, ctx);
+            if (field == "OnEnter") { Rules.ForkPlaces.Entered(this, entered, ctx.Obj("Entering")); Events.AreaEntered(entered, ctx.Obj("Entering")); }
+        }
         if (o is Door or Placeable && !o.IsDestroyed) o.NoteActor(field, ctx);
         if (Scripts == null || o.IsDestroyed) return 0;
         // A dead creature runs none of its combat and awareness events (nwserver ai_caster: an aura signalling the
@@ -280,7 +288,7 @@ public sealed partial class World
         {
             area.CreatureGrid.Update(c);
             NoteAILevel(c, EffectiveAILevel(c));
-            if (old == null) Rules.ForkBurrow.FromTable(this, c);
+            if (old == null) { Rules.ForkMonster.FromTable(this, c); Rules.ForkBurrow.FromTable(this, c); }
         }
         if (o is Trigger) area.TriggerCache = null;
         if (o is Door) area.DoorCache = null;
@@ -288,7 +296,11 @@ public sealed partial class World
         ObjectChanged?.Invoke(o);
         // Queued like the original's events: it runs after the current script.
         if (old != area && o is Creature && enterEvent)
+        {
+            // Only a move from another area: being made, copied or loaded into one is not coming in (no trace).
+            if (old != null) Rules.ForkTraces.Moved(this, (Creature)o, area, entered: true);
             After(0, () => { if (o.Area == area) RunEvent(area, "OnEnter", new EventContext().Set("Entering", o.Id)); });
+        }
     }
 
     readonly List<Creature> _spawnQueue = new();
@@ -336,7 +348,11 @@ public sealed partial class World
         if (o is Trigger) area.TriggerCache = null;
         if (o is Door) area.DoorCache = null;
         o.Area = null;
-        if (o is Creature && exitEvent) After(0, () => RunEvent(area, "OnExit", new EventContext().Set("Exiting", o.Id)));
+        if (o is Creature leaver && exitEvent)
+        {
+            Rules.ForkTraces.Moved(this, leaver, area, entered: false);
+            After(0, () => RunEvent(area, "OnExit", new EventContext().Set("Exiting", o.Id)));
+        }
     }
 
     /// <summary>Destroys every object registered from <paramref name="firstId"/> on (a load that failed half way).</summary>
@@ -353,17 +369,22 @@ public sealed partial class World
         ObjectChanged?.Invoke(o);
     }
 
-    /// <summary>Moves an object to a location, possibly in another area (JumpToLocation).</summary>
-    public void Jump(GameObject o, Location loc)
+    /// <summary>
+    /// Moves an object to a location, possibly in another area (JumpToLocation). <paramref name="teleport"/> false: not a
+    /// teleport (a walk through a door or transition, a mover unstuck, a leap, a remote-viewing sensor, a DM's move), so
+    /// it leaves no teleport trace (<see cref="Rules.ForkTraces"/>).
+    /// </summary>
+    public void Jump(GameObject o, Location loc, bool teleport = true)
     {
         if (Get(loc.Area) is not Area area) return;
         // 临时诊断：谁把谁跳到哪里（排查「一动就被传送回去」这类问题）
         if (o is Creature dbg && dbg.IsPC)
-            Console.WriteLine($"[jump] {dbg.Name} {o.Area?.ResRef} -> {area.ResRef} at {loc.Position.X:0.0},{loc.Position.Y:0.0},{loc.Position.Z:0.0}");
+            Console.WriteLine($"[jump] {dbg.DisplayName(Resources.Talk)} {o.Area?.ResRef} -> {area.ResRef} at {loc.Position.X:0.0},{loc.Position.Y:0.0},{loc.Position.Z:0.0}");
         if (o is Creature { IsPC: true } jumper) System<Requests.BarterService>().Interrupt(jumper);
         // Landing from a jump is a standing stop: the idle stance out of combat (Creature.IdleStance).
         if (o is Creature lander) lander.IdleStance = !lander.InCombat;
         var from = o.Area;
+        var fromPos = o.Position;
         var pos = loc.Position;
         if (o is Creature && area.Walkmesh.HighestGround(pos.X, pos.Y) is { } z && MathF.Abs(z - pos.Z) > 0.5f) pos.Z = z;
         if (o.Area == area)
@@ -385,6 +406,8 @@ public sealed partial class World
         if (o is Creature landed && landed.Area == area) SeedTriggers(area, landed);
         AreaTransition?.Invoke(o, area);
         if (o is Creature mover && from != null && from != area) CreatureLeftArea?.Invoke(mover, from);
+        if (teleport) Rules.ForkSenseSpells.Jumped(this, o, from, fromPos);   // walking a door or transition is not a jump
+        if (teleport) Rules.ForkTraces.Teleported(this, o, from, fromPos, new Location(area.Id, pos, loc.FacingDegrees));
     }
 
     /// <summary>
@@ -405,7 +428,7 @@ public sealed partial class World
             else t.Inside.Remove(c.Id);
         }
         // 临时诊断
-        if (c.IsPC) Console.WriteLine($"[seed] {c.Name} in {area.ResRef} at {c.Position.X:0.0},{c.Position.Y:0.0},{c.Position.Z:0.0} seeded={seeded}/{triggers.Length}");
+        if (c.IsPC) Console.WriteLine($"[seed] {c.DisplayName(Resources.Talk)} in {area.ResRef} at {c.Position.X:0.0},{c.Position.Y:0.0},{c.Position.Z:0.0} seeded={seeded}/{triggers.Length}");
     }
 
     /// <summary>
@@ -539,7 +562,7 @@ public sealed partial class World
         float rule = RuleStep?.Invoke(dt) ?? dt;
         Time += dt;
         RuleTime += rule;
-        Clock.Advance(rule);
+        if (!Clock.Paused) Clock.Advance(rule);
         _actGates?.Begin(dt, rule);
         // Movement covers the time since the last step, so scripts and actions see where creatures are now.
         // Like the original, the most recently created creature moves first (it is the one that bumps).
@@ -554,6 +577,7 @@ public sealed partial class World
                     Movement.Step(this, c, dt);
                     Combat.ForkCompanion.CheckShared(this, c);
                     Combat.ForkCompanion.CheckRecharge(this, c);
+                    Rules.ForkFamiliarBond.Step(this, c);
                     Rules.CreatureRules.StepBurrow(this, c);
                     Rules.CreatureRules.StepCling(this, c);
                     if (c.Position != before)
@@ -733,7 +757,7 @@ public sealed partial class World
             else if (inside && t.Inside.Add(c.Id))
             {
                 // 临时诊断：记录触发器进入（谁、哪个触发器、跑哪个脚本）
-                Console.WriteLine($"[trig] {c.Name} entered '{t.Tag}' in {area.ResRef} script='{t.Script("ScriptOnEnter")}' at {c.Position.X:0.0},{c.Position.Y:0.0},{c.Position.Z:0.0}");
+                Console.WriteLine($"[trig] {c.DisplayName(Resources.Talk)} entered '{t.Tag}' in {area.ResRef} script='{t.Script("ScriptOnEnter")}' at {c.Position.X:0.0},{c.Position.Y:0.0},{c.Position.Z:0.0}");
                 RunEvent(t, "ScriptOnEnter", new EventContext().Set("Entering", c.Id));
                 TriggerEntered?.Invoke(t, c);
             }

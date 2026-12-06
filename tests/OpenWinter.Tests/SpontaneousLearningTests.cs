@@ -26,7 +26,7 @@ public class SpontaneousLearningTests
         return w;
     }
 
-    const int Warmage = SpontaneousLearning.ClassWarmage, Hexblade = SpontaneousLearning.ClassHexblade;
+    const int Warmage = SpontaneousLearning.ClassWarmage, Hexblade = SpontaneousLearning.ClassHexblade, Spellthief = 300;
 
     static string Table(string header, IEnumerable<string> rows) => "2DA V2.0\n\n    " + header + "\n" + string.Join("\n", rows) + "\n";
 
@@ -40,7 +40,13 @@ public class SpontaneousLearningTests
         var src = new MemorySource("spontaneous fixture");
         void Set(string name, string text) => src.Set(OpenWinter.Aurora.Resources.ResKey.Of(name, OpenWinter.Aurora.Resources.ResType.TwoDA), System.Text.Encoding.UTF8.GetBytes(text));
         Set("classes", Table("Label SpellCaster SpellGainTable SpellKnownTable MemorizesSpells",
-            ["0 **** **** **** **** ****", $"{Hexblade} Hexblade 1 CLS_SPGN_HEXB CLS_SPKN_HEXB 0", $"{Warmage} Warmage 1 CLS_SPGN_WARMAGE CLS_SPKN_WARMAGE 0"]));
+            ["0 **** **** **** **** ****", $"{Hexblade} Hexblade 1 CLS_SPGN_HEXB CLS_SPKN_HEXB 0", $"{Warmage} Warmage 1 CLS_SPGN_WARMAGE CLS_SPKN_WARMAGE 0",
+             $"{Spellthief} Spellthief 1 CLS_SPGN_STH CLS_SPKN_STH 0"]));
+        // 盗法者（CA p.14）：4 级 1 环、7 级 2 环、10 级 3 环、13 级 4 环；没有 0 环。
+        static int SthTop(int lvl) => lvl >= 13 ? 4 : lvl >= 10 ? 3 : lvl >= 7 ? 2 : lvl >= 4 ? 1 : -1;
+        static string SthRow(int i) => $"{i} {i + 1} {SthTop(i + 1) + 1} " + string.Join(" ", Enumerable.Range(0, 5).Select(l => l >= 1 && l <= SthTop(i + 1) ? "1" : "****"));
+        Set("cls_spgn_sth", Table("Level NumSpellLevels SpellLevel0 SpellLevel1 SpellLevel2 SpellLevel3 SpellLevel4", Enumerable.Range(0, 20).Select(SthRow)));
+        Set("cls_spkn_sth", Table("Level NumSpellLevels SpellLevel0 SpellLevel1 SpellLevel2 SpellLevel3 SpellLevel4", Enumerable.Range(0, 20).Select(SthRow)));
         Set("cls_spgn_hexb", Table("Level NumSpellLevels SpellLevel0 SpellLevel1 SpellLevel2",
             Enumerable.Range(0, 20).Select(i => $"{i} {i + 1} 3 0 1 1")));
         Set("cls_spkn_hexb", Table("Level SpellLevel0 SpellLevel1 SpellLevel2",
@@ -63,6 +69,7 @@ public class SpontaneousLearningTests
             ["0 **** 0 **** **** **** **** **** **** ****", "24 Color_Spray 0 **** **** **** **** **** 1 1",
              "66 Grease 0 **** **** **** **** 1 1 1", "100 Light 0 0 0 **** **** 0 0 0", "101 Flare 0 **** **** **** **** 0 0 0",
              "102 Dancing_Lights 0 **** **** **** **** 0 0 0", "165 Sleep 0 **** **** **** **** 1 1 1"]));
+        SparseRows.Densify(src);
         rm.Add(src);
         return new World(rm);
     }
@@ -168,6 +175,26 @@ public class SpontaneousLearningTests
         Assert.Equal(ProgressionRules.MaxSpellLevel(w, Sorcerer, 4) - 2, max4);
         var (_, max12) = SpontaneousLearning.Swap(w, Sorcerer, 12, 12, true);
         Assert.Equal(ProgressionRules.MaxSpellLevel(w, Sorcerer, 12) - 2, max12);
+    }
+
+    [Fact]
+    public void SpellthiefSwapsAtTwelveFifteenEighteenUnderBothRules()
+    {
+        // CA p.15：12 级起每 3 级（15、18）换一个，被换的比能施放的最高环低 2 环以上。新职业，经典也照书。
+        var pnp = PrcLike();
+        var classic = PrcLike();
+        classic.Module.Locals.Ints[OpenWinter.Game.Skills.SkillSystem.ClassicRulesVariable] = 1;
+        foreach (var w in new[] { pnp, classic })
+        {
+            Assert.Equal(new[] { 12, 15, 18 }, Enumerable.Range(1, 20).Where(l => SpontaneousLearning.Swap(w, Spellthief, l, l, learnsNew: true).Can));
+            Assert.Equal((true, 1), SpontaneousLearning.Swap(w, Spellthief, 12, 12, true)); // 最高 3 环
+            Assert.Equal((true, 2), SpontaneousLearning.Swap(w, Spellthief, 15, 15, true)); // 最高 4 环
+            Assert.Equal((true, 2), SpontaneousLearning.Swap(w, Spellthief, 18, 18, true));
+            Assert.Equal((false, -1), SpontaneousLearning.Swap(w, Spellthief, 13, 13, true));
+            Assert.Equal((12, 3, 18), SpontaneousLearning.PnpSwapRule(w, Spellthief));
+        }
+        Assert.Null(SpontaneousLearning.PnpSwapRule(pnp, Warmage));
+        Assert.Equal((12, 3, 18), SpontaneousLearning.PnpSwapRule(pnp, Hexblade));
     }
 
     /// <summary>经典照 PRC：学新法术的那一级可以换一个同环的，不看等级表。</summary>

@@ -238,7 +238,7 @@ public sealed class ScriptVM
         long start = Stats != null ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
         try
         {
-            if (Volatile.Read(ref p.Compiled) is { } compiled) { t.RunsCompiled = true; compiled(t, entry); }
+            if (Debugger == null && Volatile.Read(ref p.Compiled) is { } compiled) { t.RunsCompiled = true; compiled(t, entry); }
             else t.Interpret(entry);
         }
         catch (ScriptThread.AbortSignal) { }
@@ -261,6 +261,12 @@ public sealed class ScriptVM
 
     /// <summary>When set, per-program runs, instructions and wall time (diagnostics).</summary>
     public Dictionary<string, (int Runs, long Instructions, double Ms)>? Stats;
+
+    /// <summary>
+    /// The attached script debugger (request 234), or null. While one is attached every script that starts runs
+    /// interpreted and the debugger sees each instruction; scripts already running when it is attached are not watched.
+    /// </summary>
+    public IScriptDebugger? Debugger { get; set; }
 }
 
 /// <summary>Engine-side services the VM needs.</summary>
@@ -658,10 +664,13 @@ public sealed partial class ScriptThread
     {
         var code = Program.Instructions;
         int pc = Program.IndexAt(entry);
+        var debugger = _vm.Debugger;
+        if (debugger != null) BeginDebug(entry);
         while (true)
         {
             if ((uint)pc >= (uint)code.Length) throw new ScriptException($"ran off the end of the code");
             ref readonly var ins = ref code[pc];
+            if (debugger != null) DebugStep(debugger, in ins);
             Tick(1);
             switch (ins.Op)
             {

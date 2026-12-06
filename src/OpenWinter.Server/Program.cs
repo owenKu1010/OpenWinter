@@ -67,6 +67,8 @@ var server = new GameServer(world, new ServerOptions
     ServerName = settings.Name,
 });
 if (harnessDir != null) harness = new MultiplayerHarness(world, server, harnessDir);
+// The AI Dungeon Master: off unless config/local.json has an enabled "aiDm" object.
+world.System<OpenWinter.Game.AiDm.AiDmSystem>().ConfigureFromFile(cfg.SourcePath, Path.Combine(cfg.WriteRoot ?? cfg.UserRoot, "logs"));
 Console.WriteLine($"[server] {settings.Name}: PvP {settings.Pvp}{(settings.OneParty ? ", one party only" : "")}, difficulty {settings.Difficulty}, {settings.Vault} vault, max {settings.MaxPlayers} players");
 Console.WriteLine($"[server] '{world.Module.Name.FirstString}': {world.Areas.Count} areas, {world.AllObjects.Count()} objects loaded in {sw.ElapsedMilliseconds} ms");
 

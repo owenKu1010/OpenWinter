@@ -91,16 +91,16 @@ public class TlkAndTwoDAWriteTests
         Assert.Contains("\r\nname  NotANumber", text);
         Assert.Equal(saved, TwoDADocument.Load(saved).Save());
 
-        // What the game reads is the same from the document as from the file: row 1 is the later line, 2-4 are blank.
+        // What the game reads is the same from the document as from the file: one row per line, whatever its label.
         var game = TwoDA.Parse(Bytes(Table));
         var mine = d.ToTable();
         Assert.Equal(game.RowCount, mine.RowCount);
-        Assert.Equal(7, mine.RowCount);
+        Assert.Equal(5, mine.RowCount);
         for (int r = 0; r < game.RowCount; r++)
             for (int c = 0; c < game.Columns.Length; c++) Assert.Equal(game.Get(r, c), mine.Get(r, c));
-        Assert.Equal("Again", mine.Get(1, "Label"));
-        Assert.Equal("Skipped", mine.Get(5, "Label"));
-        Assert.Equal("NotANumber", mine.Get(6, "Label"));
+        Assert.Equal("Skipped", mine.Get(2, "Label"));
+        Assert.Equal("NotANumber", mine.Get(3, "Label"));
+        Assert.Equal("Again", mine.Get(4, "Label"));
     }
 
     [Fact]

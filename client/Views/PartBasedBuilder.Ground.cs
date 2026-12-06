@@ -77,6 +77,8 @@ public static partial class PartBasedBuilder
             // DefaultModels turn too (the potion bottle, it_potion_000, stands up: RotateOnGround 2); the bag stays upright.
             own = !fallback.Name.Equals(DefaultGroundModel, StringComparison.OrdinalIgnoreCase);
         }
+        // Request 448: a dropped weapon keeps its elemental look (fire, frost, holy ...), lying with it.
+        if (own && items.GetInt(baseItem, "WeaponType", 0) > 0) AttachWeaponEffects(model, item, content, cls, "grounditem", layers);
         Pose(model, own ? items.GetInt(baseItem, "RotateOnGround", 0) : 0);
         return model;
     }

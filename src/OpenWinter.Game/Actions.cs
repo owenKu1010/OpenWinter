@@ -27,10 +27,13 @@ public abstract class GameAction
 public sealed class DoCommandAction : GameAction
 {
     public required ScriptSituation Situation;
+    /// <summary>What the script that queued it was shown (<see cref="ShownLocals"/>); a game loaded from a save keeps it.</summary>
+    public List<(uint Creature, string Local, int Amount)>? Shown;
     public override ActionStatus Step(World world, GameObject owner, float dt)
     {
         // Off the queue before it runs: GetCurrentAction inside the command reports the next action.
         if (owner.Actions.Count > 0 && ReferenceEquals(owner.Actions[0], this)) owner.Actions.RemoveAt(0);
+        using var shown = world.Scripts?.Shown.Show(world, Shown);
         world.Scripts?.Run(Situation, owner.Id);
         return ActionStatus.Done;
     }
@@ -422,7 +425,7 @@ public sealed class MoveAction : GameAction
         {
             Movement.Stop(c);
             if (!JumpOnTimeout) return ActionStatus.Failed;
-            world.Jump(c, new Location(c.Area.Id, goal, c.FacingDegrees));
+            world.Jump(c, new Location(c.Area.Id, goal, c.FacingDegrees), teleport: false);
             if (c.Actions.Count > 0 && ReferenceEquals(c.Actions[0], this)) c.Actions.Insert(1, new WaitAction { Remaining = 0.75f });
             return ActionStatus.Done;
         }
@@ -445,9 +448,10 @@ public sealed class MoveAction : GameAction
             // stops straight out from it at the personal space distance, without OnBlocked (parity suite coll_goal).
             if (target == null && !Away && _clearGoal == null && obstacles != null && ClearOf(_ground, c, goal, obstacles) is { } clear)
                 _clearGoal = goal = clear;
-            _path = Away ? null : c.Area.PathfinderFor(PassClosedDoors, Rules.CreatureRules.CanSwim(world, c), Rules.CreatureRules.IsFlying(c),
-                    Rules.CreatureRules.Climbs(world, c), Rules.CreatureRules.IsBurrowing(c))
-                .FindPath(c.Position, goal, MaxSearch, obstacles, Game.PersonalSpace.Radius(world, c));
+            _path = Away ? null : c.Area.PathfinderFor(PassClosedDoors, Rules.ForkWaterWalk.Crosses(world, c), Rules.CreatureRules.IsFlying(c),
+                    Rules.CreatureRules.Climbs(world, c), Rules.CreatureRules.IsBurrowing(c), Rules.ForkPlaneLayer.CrossesWalls(world, c))
+                .FindPath(c.Position, goal, MaxSearch, obstacles, Game.PersonalSpace.Radius(world, c),
+                    world.Pnp(PnpRule.DifficultTerrain) && !Rules.ForkTerrain.Unhampered(world, c) ? (x, y) => Rules.ForkTerrain.Difficulty(world, c, new Vector3(x, y, c.Position.Z)) : null);
             _noPath = _path == null;
             // No way round the creature it walked into: the move ends there after all.
             uint blocker = _replanFor;
@@ -705,10 +709,12 @@ public static class ActionQueues
         {
             var current = queue[0];
             // 回合进度条：这个动作第一次开跑时记一次消耗（标准/移动/迅捷/立即…）
-            if (!current.TurnNoted && current.TurnCost != 0 && o is Creature { HasPlayer: true } noted)
+            if (!current.TurnNoted && current.TurnCost != 0 && o is Creature noted)
             {
                 current.TurnNoted = true;
-                Combat.TurnEconomy.Note(world, noted, current.TurnCost);
+                // 接口 282: a power riding the bonus action notes nothing; the economy itself is only kept for players.
+                bool free = current is Spells.CastSpellAction cast && cast.StartsManifest(world, noted, current.TurnCost);
+                if (!free && noted.HasPlayer) Combat.TurnEconomy.Note(world, noted, current.TurnCost);
             }
             var status = current.Step(world, o, dt);
             if (status == ActionStatus.InProgress) return;

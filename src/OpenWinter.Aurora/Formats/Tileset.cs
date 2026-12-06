@@ -66,22 +66,24 @@ public sealed class Tileset
         Floor = ini.Get(G, "Floor");
         Grass = new TilesetGrass(ini.GetInt("GRASS", "Grass") != 0, ini.GetFloat("GRASS", "Density"), ini.GetFloat("GRASS", "Height"),
             Color(ini, "Ambient"), Color(ini, "Diffuse"));
-        Terrains = Each(ini.GetInt("TERRAIN TYPES", "Count"), i => Named(ini, "TERRAIN" + i));
-        Crossers = Each(ini.GetInt("CROSSER TYPES", "Count"), i => Named(ini, "CROSSER" + i));
-        PrimaryRules = Each(ini.GetInt("PRIMARY RULES", "Count"), i =>
+        // A count can't be more than the file has sections (some downloaded tilesets hold garbage there: request 235).
+        int Count(string section) => Math.Min(ini.GetInt(section, "Count"), ini.SectionCount);
+        Terrains = Each(Count("TERRAIN TYPES"), i => Named(ini, "TERRAIN" + i));
+        Crossers = Each(Count("CROSSER TYPES"), i => Named(ini, "CROSSER" + i));
+        PrimaryRules = Each(Count("PRIMARY RULES"), i =>
         {
             string s = "PRIMARY RULE" + i;
             return new TilesetRule(new TileCorner(ini.Get(s, "Placed"), ini.GetInt(s, "PlacedHeight")),
                 new TileCorner(ini.Get(s, "Adjacent"), ini.GetInt(s, "AdjacentHeight")),
                 new TileCorner(ini.Get(s, "Changed"), ini.GetInt(s, "ChangedHeight")));
         });
-        Tiles = Each(ini.GetInt("TILES", "Count"), i => new TilesetTile(ini, i));
-        Groups = Each(ini.GetInt("GROUPS", "Count"), i =>
+        Tiles = Each(Count("TILES"), i => new TilesetTile(ini, i));
+        Groups = Each(Count("GROUPS"), i =>
         {
             string s = "GROUP" + i;
             int rows = ini.GetInt(s, "Rows"), columns = ini.GetInt(s, "Columns");
             return new TilesetGroup(ini.Get(s, "Name"), ini.GetInt(s, "StrRef", -1), rows, columns,
-                Each(Math.Max(0, rows) * Math.Max(0, columns), t => ini.GetInt(s, "Tile" + t, -1)));
+                Each((int)Math.Min((long)Math.Max(0, rows) * Math.Max(0, columns), ini.Section(s).Count), t => ini.GetInt(s, "Tile" + t, -1)));
         });
     }
 
@@ -186,6 +188,20 @@ public sealed class TilesetTile
     public string DoorVisibilityNode { get; }
     public int DoorVisibilityOrientation { get; }
 
+    /// <summary>
+    /// A tile's doors: its Doors= count (a door without a section stays, Type -1: the game's own tilesets have some), unless
+    /// it is more than <see cref="DoorSlack"/> past the TILEnDOOR0, TILEnDOOR1, ... sections the file has in a row: then
+    /// that run (downloaded tilesets with Doors=1597059170, request 235).
+    /// </summary>
+    public static int DoorCount(Ini ini, int id)
+    {
+        int doors = ini.GetInt("TILE" + id, "Doors");
+        int run = ini.Run("TILE" + id + "DOOR", doors);
+        return doors - run > DoorSlack ? run : Math.Max(0, doors);
+    }
+
+    public const int DoorSlack = 8;
+
     internal TilesetTile(Ini ini, int id)
     {
         string s = "TILE" + id;
@@ -196,7 +212,7 @@ public sealed class TilesetTile
         TileCorner Corner(string key) => new(ini.Get(s, key), ini.GetInt(s, key + "Height"));
         Corners = new TileCorners(Corner("TopLeft"), Corner("TopRight"), Corner("BottomLeft"), Corner("BottomRight"));
         Edges = new TileEdges(ini.Get(s, "Top"), ini.Get(s, "Right"), ini.Get(s, "Bottom"), ini.Get(s, "Left"));
-        Doors = Tileset.Each(ini.GetInt(s, "Doors"), i =>
+        Doors = Tileset.Each(DoorCount(ini, id), i =>
         {
             string d = s + "DOOR" + i;
             return ini.HasSection(d)

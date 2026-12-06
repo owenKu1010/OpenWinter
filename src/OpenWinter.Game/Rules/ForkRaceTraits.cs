@@ -63,12 +63,12 @@ public static partial class CreatureRules
     /// How many times as far as a human the creature sees in poor light: 2 with low-light vision, 4 with the better kind
     /// (ForkPnpLowLight 2), 1 without it and under classic rules.
     /// </summary>
-    public static int LowLightScale(World w, Creature c) => !w.Pnp(PnpRule.Vision) ? 1 : NightSightOf(w, c) switch
+    public static int LowLightScale(World w, Creature c) => !w.Pnp(PnpRule.Vision) ? 1 : Math.Max(ForkSenses.Stage(w, c).LowLight, NightSightOf(w, c) switch
     {
         NightSight.LowLight => 2,
         NightSight.AdvancedLowLight => 4,
         _ => 1,
-    };
+    });
 
     /// <summary>The level of protection against cold or heat the creature has by nature (its race's, or its own): 0 none.</summary>
     public static int NaturalProtection(World w, Creature c, bool cold) =>
@@ -83,7 +83,7 @@ public static partial class CreatureRules
         if (c.Race is RaceConstructRow or RaceElementalRow or RaceUndeadRow) return false;
         if (ForkCreatureType.Of(w, c) is RaceConstructRow or RaceElementalRow or RaceUndeadRow) return false;    // what a class made of it
         if (Nwnx.Plugins.RulesModifiers.ParentRace(w, c.Race) is RaceConstructRow or RaceElementalRow or RaceUndeadRow) return false;
-        return OwnInt(w, c, NoBreathLocal) == 0 && TraitInt(w, c, "ForkPnpNoBreath") == 0;
+        return OwnInt(w, c, NoBreathLocal) == 0 && TraitInt(w, c, "ForkPnpNoBreath") == 0 && !WaterBreathFromAnItem(w, c, anyAtmosphere: true);
     }
 
     /// <summary>Melee reach in feet: the creature's own (OW_REACH), else its race's ForkPnpReach, else 5.</summary>
@@ -162,6 +162,9 @@ public static partial class CreatureRules
     public static bool IsClimbing(World w, Creature c) =>
         c.Area is { } area && Climbs(w, c) && !IsBurrowing(c) && !IsFlying(c)
         && area.Walkmesh.GroundHeight(c.Position.X, c.Position.Y, c.Position.Z) == null
+        // Standing inside a placeable's or door's footprint is not a rock face: the climbing view ignores footprints, so
+        // without this a player put there rolled Climb checks (random, a quarter speed or none) to walk out of a desk.
+        && area.Walkmesh.GroundHeight(c.Position.X, c.Position.Y, c.Position.Z, noPlaceables: true, ignoreClosedDoors: true) == null
         && area.Walkmesh.Swimming.GroundHeight(c.Position.X, c.Position.Y, c.Position.Z) == null      // deep water is swum, not climbed
         && area.Walkmesh.Climbing.GroundHeight(c.Position.X, c.Position.Y, c.Position.Z) != null;
 
