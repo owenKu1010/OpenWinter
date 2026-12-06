@@ -19,6 +19,7 @@
 
 | ApiLevel | 内容 |
 |---|---|
+| 119 | 需求 473（职业专长表逐列分规则）：`cls_feat_*` 新选填栏 `ForkRules`：`CLASSIC`＝只在经典规则算这一列，`PNP`＝只在 PnP 算，空、`****` 或没这栏＝两种都算（大小写不分）。`ProgressionRules.ClassFeats` 读表时就过滤（所以自选名额、推荐、合法性检查、到等级自动给予、墮落职业都当作没有这一列）；快取分两套规则，同一个世界中途切规则拿到对的结果；`ProgressionRules.RowApplies(世界, 表, 行)` 给直接读 cls_feat 表的地方用（不死闪避、反射闪避、推荐标记、龙骑甲判断已改用）。已选了不合法专长的角色：专长不会被删、读档不挡，只是合法性检查把它列成不合法。 |
 | 118 | 需求 477（行为修正，没有新脚本名字）：墮落职业（需求 420）不再收走 PRC 放进每个职业专长表的通用专长（骑乘选单 1089、改代码开关 2285、结束魔法效果 2468、跳跃 2884、战斗招式等）：战士（4）和盗贼（8）的专长表都「给」（给予清单或到等级给）的专长算通用，`ProgressionRules.IsUniversalClassFeat(w, feat)` 回 true（快取，资源改了就重算）；`ForkFallen.Lost` 遇通用专长回 false，职业独有专长照旧失去。只 PnP（墮落本来就只 PnP）。 |
 | 116 | 需求 472：职业先决 `cls_pres_*` 新 ReqType `POWER`（ReqParam1＝spells.2da 行，一个灵能异能）：任一显能职业会这个异能（学会、给的、借的）就算；只 PnP，说明“Requires the ability to manifest …”。 |
 | 115 | 需求 470 第 2、4、6 项：①`fork_spellres.2da`（Feat Race Class MinLevel Value PerLevel，同 `fork_powerres`，取最大列，只 PnP；例纯种蛇人 Race=220 Value=14 PerLevel=1，吉斯 Value=5 PerLevel=1）给法术抗力；②`fork_form` 选填栏 `Spell`（spells.2da 行）：施放这个法术（类法术能力、随意）就变成该形态，已在该形态再施放则变回；**任何 `fork_form` 形态都在生物死亡时变回原本样子**（书上一般规则，只 PnP；不照书：穿不上的装备不会掉在地上）；`fork_natural` 选填栏 `Poison`（poison.2da 行）：这件天生武器每次命中下毒（同命中下毒属性，蝰蛇咬）；③生物整数 `OW_NEXT_ROLL_BONUS_SAVE`：加在下一次豁免上（掷骰前，不论胜负用掉即清，只 PnP）。 |
