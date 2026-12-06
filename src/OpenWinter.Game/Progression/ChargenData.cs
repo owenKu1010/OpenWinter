@@ -79,7 +79,7 @@ public static class ChargenData
             pointBuy = new
             {
                 min, max,
-                primaryMin = Ruleset.Int(w, "CHARGEN_BASE_ABILITY_MIN_PRIMARY", min),
+                primaryMin = min,   // the original's primary-ability minimum is dropped (CharacterFactory.AbilityErrors)
                 cost = Enumerable.Range(min, max - min + 1).Select(s => ProgressionRules.PointBuyCost(w, s)).ToArray(),
             },
             templates = Templates(w),
