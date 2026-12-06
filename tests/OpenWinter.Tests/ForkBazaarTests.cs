@@ -47,6 +47,26 @@ public class ForkBazaarTests
     }
 
     [DataFact]
+    public void AScrollOfTheBazaarNamesItsSpellAndWhereTheSpellComesFrom()
+    {
+        using var s = new ForkManeuversTests.Scene();
+        var source = new MemorySource("bazaar scroll");
+        source.Set(ResKey.Of(ForkBazaar.Table, ResType.TwoDA), System.Text.Encoding.ASCII.GetBytes(
+            "2DA V2.0\r\n\r\n   ResRef Shelf Price Source Rules MinLevel\r\n" +
+            "0  nw_it_sparscr112 SCROLL **** Test **** ****\r\n" +
+            "1  @pouch SYSTEM 7 Test **** ****\r\n"));
+        s.W.Resources.AddFirst(source); s.W.Resources.ClearCaches();
+        var items = View(s).GetProperty("items").EnumerateArray().ToList();
+        var scroll = items.FirstOrDefault(i => i.GetProperty("resref").GetString() == "nw_it_sparscr112");
+        Assert.NotEqual(JsonValueKind.Undefined, scroll.ValueKind);
+        Assert.True(scroll.GetProperty("spell").GetInt32() >= 0);
+        Assert.Equal("nwn", scroll.GetProperty("spellOrigin").GetString());
+        var pouch = items.First(i => i.GetProperty("shelf").GetString() == "SYSTEM");
+        Assert.Equal(-1, pouch.GetProperty("spell").GetInt32());     // no cast-spell property: no spell
+        Assert.Equal("", pouch.GetProperty("spellOrigin").GetString());
+    }
+
+    [DataFact]
     public void ASwitchRowShowsOnlyWhileItsModuleIntegerIsOn()
     {
         using var s = new ForkManeuversTests.Scene();

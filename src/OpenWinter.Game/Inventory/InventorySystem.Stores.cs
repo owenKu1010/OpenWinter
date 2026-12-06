@@ -168,6 +168,8 @@ public sealed partial class InventorySystem
             info = ItemInfo(i, pc),
             shelf = i.Locals.Strings.GetValueOrDefault(ForkBazaar.ShelfLocal) ?? "MISC",
             source = i.Locals.Strings.GetValueOrDefault(ForkBazaar.SourceLocal) ?? "",
+            spell = OpenWinter.Game.Rules.ForkSpellOrigin.SpellOf(_world, i),
+            spellOrigin = OpenWinter.Game.Rules.ForkSpellOrigin.Of(_world, OpenWinter.Game.Rules.ForkSpellOrigin.SpellOf(_world, i)),
         }).ToArray(),
     };
 
