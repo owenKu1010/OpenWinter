@@ -113,6 +113,7 @@ public static class ForkClimb
         c.Area.CreatureGrid.Update(c);
         w.MarkChanged(c);
         w.Output?.SendMessage(c, "You lose your hold and fall!");
+        if (w.System<ForkFlight>().Catch(c, feet * CreatureRules.FeetToMeters)) return;      // a friend aloft may catch it
         int reduce = ForkBonuses.FallReduce(w, c);   // request 451
         feet = Math.Max(0f, feet - reduce);
         if (reduce > 0 && feet < 10f) return;
