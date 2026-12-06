@@ -44,6 +44,51 @@ if ($deps -notmatch '"OpenWinter.Editor/') {
   [System.IO.File]::WriteAllText($depsFile, $deps, (New-Object System.Text.UTF8Encoding($false)))
 }
 
+# 本分支新增的第三方 NuGet 包（如 Anthropic、Microsoft.Extensions.AI.Abstractions）：上游包没有，
+# 要把 DLL 复制进去，并在 deps.json 登记（targets、libraries，及 OpenWinter.Game 的依赖），否则运行时找不到。
+$builtDir = Join-Path $root "client\.godot\mono\temp\bin\ExportRelease"
+$builtDeps = [System.IO.File]::ReadAllText((Join-Path $builtDir "OpenWinter.Client.deps.json")) | ConvertFrom-Json
+$upDeps = [System.IO.File]::ReadAllText($depsFile) | ConvertFrom-Json
+$added = @()
+foreach ($utName in @($upDeps.targets.PSObject.Properties.Name)) {
+  $bt = if ($builtDeps.targets.PSObject.Properties[$utName]) { $utName } else { ($builtDeps.targets.PSObject.Properties | Select-Object -First 1).Name }
+  $ut = $utName
+  foreach ($lib in $builtDeps.libraries.PSObject.Properties) {
+    if ($lib.Value.type -ne "package") { continue }
+    if ($upDeps.libraries.PSObject.Properties[$lib.Name]) { if ($added -notcontains $lib.Name) { continue } }
+    $entry = $builtDeps.targets.$bt.PSObject.Properties[$lib.Name].Value
+    if (-not $entry) { continue }
+    $upDeps.targets.$ut | Add-Member -NotePropertyName $lib.Name -NotePropertyValue $entry -Force
+    if (-not $upDeps.libraries.PSObject.Properties[$lib.Name]) {
+      $upDeps.libraries | Add-Member -NotePropertyName $lib.Name -NotePropertyValue $lib.Value
+    }
+    if ($entry.runtime) {
+      foreach ($rt in $entry.runtime.PSObject.Properties) {
+        $src = Join-Path $builtDir (Split-Path $rt.Name -Leaf)
+        if (-not (Test-Path -LiteralPath $src)) { throw "missing $src for $($lib.Name)" }
+        Copy-Item $src $data.FullName -Force
+      }
+    }
+    if ($added -notcontains $lib.Name) { $added += $lib.Name }
+  }
+  foreach ($proj in $builtDeps.targets.$bt.PSObject.Properties | Where-Object { $_.Name -like "OpenWinter.*" }) {
+    if (-not $proj.Value.dependencies) { continue }
+    $target = $upDeps.targets.$ut.PSObject.Properties[$proj.Name]
+    if (-not $target) { continue }
+    foreach ($d in $proj.Value.dependencies.PSObject.Properties) {
+      if ($added -notcontains "$($d.Name)/$($d.Value)") { continue }
+      if (-not $target.Value.dependencies) { $target.Value | Add-Member -NotePropertyName dependencies -NotePropertyValue ([pscustomobject]@{}) }
+      if (-not $target.Value.dependencies.PSObject.Properties[$d.Name]) {
+        $target.Value.dependencies | Add-Member -NotePropertyName $d.Name -NotePropertyValue $d.Value
+      }
+    }
+  }
+}
+if ($added.Count -gt 0) {
+  [System.IO.File]::WriteAllText($depsFile, ($upDeps | ConvertTo-Json -Depth 100), (New-Object System.Text.UTF8Encoding($false)))
+  Write-Host "added third-party packages: $($added -join ', ')"
+}
+
 # 模组转换：在游戏主菜单的「模组转换」里（OpenWinter.Editor.dll，上面已复制）。说明放在包的根目录。
 Copy-Item (Join-Path $root "docs\MODULE_CONVERTER.zh.md") (Join-Path $app "模组转换工具说明.md") -Force
 

@@ -109,6 +109,26 @@ public class ForkDomainAuraTests
     }
 
     [DataFact]
+    public void ThoseWhoAttackedAFriendWithinTheLastRoundCountEvenAfterTheyTurnToSomeoneElse()
+    {
+        using var s = new Scene();
+        var foe = s.Foe(1.2f, 0);
+        var friend = s.Spawn(-1.2f, 0);
+        s.W.Factions.SetPersonal(s.Pc, friend, 100);
+        s.W.Factions.SetPersonal(friend, s.Pc, 100);
+        var rules = (CreatureCombatRules)s.Combat.Rules;
+        AttackContext Fist() => rules.Context(s.Pc, foe, null, false, s.Combat.Dice);
+        Give(s, "judgment", "Attack|VsAttackerOfAlly", 1, "morale");
+        s.Combat.State(foe).Target = s.Pc.Id;                                                  // it is after the one with the grant now
+        Assert.Equal(0, ForkBonuses.ToAttack(s.W, s.Pc, Fist()));
+        s.Combat.State(foe).Recent.Add((friend.Id, s.W.Time));                                 // but it swung at a friend a moment ago
+        Assert.Equal(1, ForkBonuses.ToAttack(s.W, s.Pc, Fist()));
+        s.Combat.State(foe).Recent.Clear();
+        s.Combat.State(foe).Recent.Add((friend.Id, s.W.Time - CombatSystem.RecentSeconds - 1));   // a round has gone by
+        Assert.Equal(0, ForkBonuses.ToAttack(s.W, s.Pc, Fist()));
+    }
+
+    [DataFact]
     public void AWeaponCountsAsWhatTheCreatureOrItsEffectsSay()
     {
         using var s = new Scene();

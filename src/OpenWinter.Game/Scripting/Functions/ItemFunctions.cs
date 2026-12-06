@@ -47,7 +47,7 @@ static class ItemFunctions
     static object? InSlot(Call c)
     {
         int slot = c.I(0);
-        if (c.Obj(1) is not Creature cr || slot is < 0 or > 17) return GameObject.InvalidId;
+        if (c.Obj(1) is not Creature cr || slot is < 0 or > 19) return GameObject.InvalidId;
         Inv(c).Load(cr);
         return cr.Equipment.TryGetValue(EquipSlot.Bit(slot), out var item) && !item.IsDestroyed ? item.Id : GameObject.InvalidId;
     }

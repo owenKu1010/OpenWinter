@@ -156,9 +156,37 @@ public class ItemEnchantingTests
     {
         var w = Make();
         var rods = RodMaking.All(w);
-        Assert.Equal(49, rods.Count);   // 33 metamagic rods, then the other rods of the DMG
+        Assert.Equal(51, rods.Count);   // 33 metamagic rods, then the other rods of the DMG
         Assert.All(rods, r => Assert.Equal(r.Row, rods.IndexOf(r)));
         Assert.Contains(rods, r => r.Feats.Length > 0);
+    }
+
+    [Fact]
+    public void ARodOfWonderIsMadeOnlyByAChaoticMakerAndOnlyInTheTabletopRules()
+    {
+        var w = Make();
+        var wonder = RodMaking.All(w).Single(r => r.Key == "Wonder");
+        Assert.Equal("C", wonder.Align);
+        Assert.All(RodMaking.All(w).Where(r => r.Key != "Wonder"), r => Assert.Equal("", r.Align));
+        const string bad = "Your alignment doesn't suit making this rod.";
+        var maker = new Creature();
+        w.Register(maker);
+        maker.LawfulChaotic = 90;
+        Assert.Contains(bad, RodMaking.Evaluate(w, maker, wonder).Problems);
+        maker.LawfulChaotic = 50;                                                      // neutral is not chaotic
+        Assert.Contains(bad, RodMaking.Evaluate(w, maker, wonder).Problems);
+        maker.LawfulChaotic = 10;
+        Assert.DoesNotContain(bad, RodMaking.Evaluate(w, maker, wonder).Problems);
+        Assert.DoesNotContain(bad, RodMaking.Evaluate(w, maker, RodMaking.All(w)[0]).Problems);   // no Align: anyone
+        // the letters: CE wants chaotic and evil, "L G" alternatives of two axes both asked
+        Assert.True(RodMaking.Suits("CE", new Creature { LawfulChaotic = 10, GoodEvil = 10 }));
+        Assert.False(RodMaking.Suits("CE", new Creature { LawfulChaotic = 10, GoodEvil = 90 }));
+        Assert.True(RodMaking.Suits("LC", new Creature { LawfulChaotic = 90, GoodEvil = 90 }));   // lawful or chaotic, good free
+        Assert.True(RodMaking.Suits("N", new Creature { LawfulChaotic = 50, GoodEvil = 50 }));
+        Assert.True(RodMaking.Suits("****", maker));
+        w.Module.Locals.Ints["OW_RULES_CLASSIC"] = 1;
+        maker.LawfulChaotic = 90;
+        Assert.DoesNotContain(bad, RodMaking.Evaluate(w, maker, wonder).Problems);       // the classic rules ask nothing
     }
 
     static Creature Maker(World w)
@@ -231,5 +259,134 @@ public class ItemEnchantingTests
         Assert.Contains("You need a blank item of that kind.", plan.Problems);
         Assert.False(ItemCreation.BeginChosen(w, maker, CraftKind.Potion, 58));
         Assert.Null(ItemCreation.BlankFor(w, maker, CraftKind.Scroll));
+    }
+
+    [Fact]
+    public void TheArtisanFeatsTakeAQuarterOffTimeGoldAndExperience()
+    {
+        var q = new ItemCrafting.Quote(10000, 5000, 400, 10);
+        Assert.Equal(q, ItemCrafting.Artisan(q, false, false, false));
+        var all = ItemCrafting.Artisan(q, true, true, true);
+        Assert.Equal((3750, 300, 8), (all.Gold, all.Xp, all.Days));
+        Assert.Equal(1, ItemCrafting.Artisan(q with { Days = 1 }, true, false, false).Days);   // a day stays a day
+        Assert.Equal(0, ItemCrafting.Artisan(q with { Days = 0 }, true, false, false).Days);   // no time stays no time
+        var w = Make();
+        Assert.Equal(q, ItemCrafting.ForMaker(w, Maker(w), q));   // no feat, no change
+    }
+
+    [Fact]
+    public void AdamantineColdIronAndSilverCostTheBooksSurchargeAndOnlyOneMaterialCounts()
+    {
+        var w = Make();
+        var maker = Maker(w);
+        var sword = Thing(w, Longsword);
+        Assert.Equal(-1, ItemMaterials.Gold(w, Thing(w, Potion), ItemMaterials.Adamantine));
+        Assert.Null(ItemMaterials.Reason(w, Thing(w, Potion), ItemMaterials.Silver));
+        Assert.Equal(ItemMaterials.AdamantineWeapon, ItemMaterials.Gold(w, sword, ItemMaterials.Adamantine));
+        Assert.Equal(ItemMaterials.SilverOneHanded, ItemMaterials.Gold(w, sword, ItemMaterials.Silver));   // a longsword is one-handed
+        int basePrice = w.Resources.TwoDA("baseitems").GetInt(Longsword, "BaseCost", 0);
+        Assert.Equal(Math.Max(1, basePrice), ItemMaterials.Gold(w, sword, ItemMaterials.ColdIron));
+        Assert.Contains("The item has to be yours.", ItemMaterials.Problems(w, maker, sword, ItemMaterials.ColdIron));
+
+        var owned = w.Inventory.CreateOn("nw_wswls001", maker, 1, "");
+        if (owned != null)
+        {
+            maker.Gold = 5000;
+            Assert.True(ItemMaterials.Make(w, maker, owned, ItemMaterials.Adamantine));
+            Assert.Equal(5000 - ItemMaterials.AdamantineWeapon, maker.Gold);
+            Assert.Equal(ItemMaterials.AdamantineRow, ItemMaterials.MaterialOf(owned));
+            Assert.Equal(ItemMaterials.AdamantineRow, OpenWinter.Game.Combat.ForkSunder.Material(owned));   // what the engine reads
+            Assert.Equal(-1, ItemMaterials.Gold(w, owned, ItemMaterials.Silver));     // one material only
+            Assert.Equal(-1, ItemMithral.Gold(w, owned));
+            Assert.Equal("Already of a special material", ItemMaterials.Reason(w, owned, ItemMaterials.ColdIron));
+        }
+        var plate = w.Inventory.CreateOn("nw_aarcl012", maker, 1, "");
+        if (plate != null)
+        {
+            Assert.Contains(ItemMaterials.Gold(w, plate, ItemMaterials.Adamantine), new[] { ItemMaterials.AdamantineLight, ItemMaterials.AdamantineMedium, ItemMaterials.AdamantineHeavy });
+            Assert.Equal(-1, ItemMaterials.Gold(w, plate, ItemMaterials.ColdIron));   // weapons only
+            Assert.Equal("Only a metal weapon", ItemMaterials.Reason(w, plate, ItemMaterials.Silver));
+        }
+    }
+
+    [Fact]
+    public void MithralCostsTheBooksSurchargeAndMarksTheItem()
+    {
+        var w = Make();
+        var maker = Maker(w);
+        var plate = w.Inventory.CreateOn("nw_aarcl012", maker, 1, "");   // full plate
+        var sword = Thing(w, Longsword);
+        Assert.Equal(-1, ItemMithral.Gold(w, Thing(w, Potion)));
+        Assert.Equal(ItemMithral.PerPound * 4, ItemMithral.Gold(w, sword));   // a longsword weighs 4 lb
+        Assert.Contains("The item has to be yours.", ItemMithral.Problems(w, maker, sword));
+        if (plate != null)
+        {
+            int price = ItemMithral.Gold(w, plate);
+            Assert.Contains(price, new[] { ItemMithral.Light, ItemMithral.Medium, ItemMithral.Heavy });
+            maker.Gold = 20000;
+            Assert.True(ItemMithral.Make(w, maker, plate));
+            Assert.True(ForkMithral.Is(w, plate));
+            Assert.Equal(20000 - price, maker.Gold);
+            Assert.Equal(-1, ItemMithral.Gold(w, plate));   // once is enough
+        }
+    }
+
+    [Fact]
+    public void TheShieldGuardianAndTheGreaterStoneGolemCostWhatTheBookSays()
+    {
+        var shield = ConstructMaking.Find("shield")!;
+        Assert.Equal((120000, 65000, 4600, 15, 112), (shield.Price, shield.Gold, shield.Xp, shield.CasterLevel, shield.Hp));
+        var greater = ConstructMaking.Find("greaterstone")!;
+        Assert.Equal((196000, 105000, 7640, 14, 271), (greater.Price, greater.Gold, greater.Xp, greater.CasterLevel, greater.Hp));
+        var w = Make();
+        var maker = Maker(w);
+        ConstructMaking.Finish(w, maker, new ItemCreationJobs.Job { Maker = maker.Id, Kind = (int)CraftKind.Construct, Resref = shield.Blueprint, Props = shield.Key });
+        var made = maker.Area!.Objects.OfType<Creature>().First(c => c != maker);
+        Assert.Equal(90, made.AppearanceType);
+        Assert.Equal(112, made.MaxHitPoints);
+        var amulet = w.Inventory.AllItems(maker).Single(i => i.Locals.Ints.GetValueOrDefault(ConstructMaking.GolemLocal) != 0);
+        Assert.Equal((int)made.Id, amulet.Locals.Ints[ConstructMaking.GolemLocal]);
+        Assert.Equal((int)amulet.Id, made.Locals.Ints[ConstructMaking.AmuletLocal]);
+    }
+
+    [Fact]
+    public void EvolvedConstructsCostMorePerHitDieAndSize()
+    {
+        var w = Make();
+        var maker = Maker(w);
+        var stone = ConstructMaking.Find("stone")!;
+        var plain = ConstructMaking.Evaluate(w, maker, stone);
+        var evolved = ConstructMaking.Evaluate(w, maker, stone, 2, true);
+        Assert.Equal(plain.Gold + 2 * 2500 + 25000, evolved.Gold);   // price +5,000 a die and +50,000 for a size, half in gold
+        Assert.Equal(plain.Xp + 2 * 200 + 2000, evolved.Xp);
+        var hom = ConstructMaking.Find("homunculus")!;
+        var small = ConstructMaking.Evaluate(w, maker, hom);
+        Assert.Equal((1050, 78), (small.Gold, small.Xp));
+        var more = ConstructMaking.Evaluate(w, maker, hom, 3, true);   // can't be made larger; each extra die +2,000 gp, no XP
+        Assert.Equal((1050 + 3 * 2000, 78), (more.Gold, more.Xp));
+    }
+
+    [Fact]
+    public void AGrisgolWantsTenSpellsOneOfEachLevelAndAPhylactery()
+    {
+        var w = Make();
+        var maker = Maker(w);
+        var grisgol = ConstructMaking.Find("grisgol")!;
+        var plan = ConstructMaking.Evaluate(w, maker, grisgol);
+        Assert.Contains("Choose one spell of each level, 0 to 9, for it to carry.", plan.Problems);
+        Assert.Contains("You need a lich's phylactery.", plan.Problems);
+        Assert.Equal((210000 / 2 * 0 + 110000, 8000), (plan.Gold + 0, plan.Xp) is var x ? (x.Item1, x.Item2) : (0, 0));
+        Assert.Equal(10, ConstructMaking.GrisgolChoices(w, maker).Length);
+    }
+
+    [Fact]
+    public void TheBooksConstructsHaveUniqueKeysAndBlueprintNamesThatFit()
+    {
+        var table = ConstructMaking.Table;
+        Assert.Equal(table.Length, table.Select(k => k.Key).Distinct().Count());
+        Assert.All(table, k => Assert.InRange(k.Blueprint.Length, 1, 16));
+        Assert.True(table.Length >= 50);
+        Assert.Equal(3, ConstructMaking.Find("soulbreaker")!.Count);
+        Assert.All(table.Where(k => k.Key.StartsWith("topiary")), k => Assert.True(k.NeedsBlueprint));
     }
 }

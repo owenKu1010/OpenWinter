@@ -141,6 +141,11 @@ droppable, as the official campaigns mark their quest keys, heads and letters):
   player can still `ActionPutDownItem` such an item.
 - `GetIsCreatureDisarmable` is 0 when the right-hand weapon isn't droppable (the Blacklake thug's club, the
   Prelude goblin's dagger).
+- A creature's gold (its blueprint's `Gold`, or what scripts gave it) drops as an `nw_it_gold001` pile in the bag,
+  whatever its items' flags, and the creature's gold reads 0 after (nwserver `corpse_gold`). A lootable body with
+  only gold stays and its bag is there at once; an ordinary body leaves the bag when it goes at five seconds.
+  Swordflight's bandits carry a `goldpouch01` whose tag script turns it into gold as they spawn, so this gold is
+  all they leave.
 - Blacklake's diseased thugs (`nw_disthug`, `nw_disthug001`, placed in map_m1q3i/k/l/o and in its `NW_Disthug`
   encounter) carry clothes and a club with no Dropable: killed, they leave no bag.
 
@@ -184,7 +189,7 @@ the scene (selectable when dead, lootable, and ordinary):
 ## Testing
 
 - Unit tests: `DeathAndDyingTests`, `CorpseDropTests`, `CorpseHighlightTests`.
-- Server suites: `rest_recovery`, `death_raise`, `corpse_drops`, `corpse_flags`, `resurrection_flags`
+- Server suites: `rest_recovery`, `death_raise`, `corpse_drops`, `corpse_gold`, `corpse_flags`, `resurrection_flags`
   (`dotnet run --project src/OpenWinter.Tools -c Release -- parity-run <suite>`).
 - Visual scenes on both engines: `dying`, `dyingbleed`, `dyingfx`, `dyingfoe`, `bleedinst`, `restnorest`,
   `corpsehilite`, `pavelroom`, `pcdropflag` (`python tools/visual/visual.py run <scene>`).

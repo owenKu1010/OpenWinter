@@ -49,6 +49,55 @@ public class ForkZoneSenseTests
     static void Run(World w, double seconds) { for (int i = 0; i < (int)(seconds * 10); i++) w.Step(0.1f); }
 
     [DataFact]
+    public void FalseSensoryInputAlsoCoversWhatIsHeardSmelledAndFeltAsAnswersForTheScripts()
+    {
+        var (w, area) = Fresh();
+        var observer = Make(w, area, 30, 15);
+        var thing = Make(w, area, 33, 15);
+        Assert.Equal("", ForkSeenAs.Sense(w, observer.Id, thing.Id, ForkSeenAs.Hearing));
+        Assert.True(ForkSeenAs.SetSense(w, observer, thing, ForkSeenAs.Hearing, "一队马蹄声"));
+        Assert.True(ForkSeenAs.SetSense(w, observer, thing, ForkSeenAs.Smell, "腐肉味"));
+        Assert.Equal("一队马蹄声", ForkSeenAs.Sense(w, observer.Id, thing.Id, ForkSeenAs.Hearing));
+        Assert.Equal("腐肉味", ForkSeenAs.Sense(w, observer.Id, thing.Id, ForkSeenAs.Smell));
+        Assert.Equal("", ForkSeenAs.Sense(w, observer.Id, thing.Id, ForkSeenAs.Touch));
+        Assert.Equal("", ForkSeenAs.Sense(w, thing.Id, observer.Id, ForkSeenAs.Hearing));              // only for that observer
+        Assert.False(ForkSeenAs.SetSense(w, observer, thing, 4, "x"));                                  // no such sense
+        Assert.False(ForkSeenAs.SetSense(w, observer, observer, ForkSeenAs.Hearing, "x"));             // not itself
+        Assert.True(ForkSeenAs.SetSense(w, observer, thing, ForkSeenAs.Smell, ""));                     // "" takes it away
+        Assert.Equal("", ForkSeenAs.Sense(w, observer.Id, thing.Id, ForkSeenAs.Smell));
+        ForkSeenAs.Clear(w, observer, null);                                                            // and clearing everything takes the rest
+        Assert.Equal("", ForkSeenAs.Sense(w, observer.Id, thing.Id, ForkSeenAs.Hearing));
+    }
+
+    [DataFact]
+    public void ASpellResistantCreatureIsNotHeldByAZoneOfTruthThatAllowsResistanceAndRollsNoSave()
+    {
+        var (w, area) = Fresh();
+        var resistant = Make(w, area, 30, 15);
+        var plain = Make(w, area, 31, 15);
+        var saved = new List<uint>();
+        var resisted = new List<(uint, int)>();
+        ForkTruthZones.Check = (c, dc) => { saved.Add(c.Id); return false; };            // anyone who rolls the save fails it
+        ForkTruthZones.Resists = (c, cl) => { resisted.Add((c.Id, cl)); return c == resistant; };
+        try
+        {
+            var e = AoeEffect(w);
+            ForkTruthZones.Truth(e, 15, 3, 0);
+            Assert.NotNull(ForkTruthZones.Resistible(e, 9, -1));
+            var zone = Zone(w, area, e, 30, 15);
+            Assert.Equal((9, -1), (zone.TruthResistLevel, zone.TruthSpell));
+            Run(w, 0.5);
+            Assert.Contains((resistant.Id, 9), resisted);
+            Assert.Contains((plain.Id, 9), resisted);
+            Assert.DoesNotContain(resistant.Id, saved);                                  // resisted: no save
+            Assert.Contains(plain.Id, saved);
+            Assert.False(ForkTruthZones.CannotLie(w, resistant));
+            Assert.True(ForkTruthZones.CannotLie(w, plain));
+        }
+        finally { ForkTruthZones.Check = null; ForkTruthZones.Resists = null; }
+    }
+
+    [DataFact]
     public void AZoneOfTruthHoldsThoseWhoFailItsSaveWhileTheyStayInside()
     {
         var (w, area) = Fresh();

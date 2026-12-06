@@ -1,0 +1,63 @@
+ID	Feat	NeedKind	Description
+UA-01	28920	AURA	邪恶灵光：侦测邪恶用的灵光力量等于圣武士等级（fork_aura 为“不交付”表；没有可用的灵光表）。
+UA-01	28921	SPELLLIKE	随意侦测善良（类法术）：没有“随意使用法术”的表，只有标记。
+UA-01	28922	SCRIPT	破善斩：对善良目标的破邪斩镜像（攻击加魅力、伤害加圣武士等级；每日次数同破邪斩）。引擎的破邪斩（301）只认邪恶目标，要脚本或表支持“破善”。
+UA-01	28923	SCRIPT	死亡之触：接触攻击造成 圣武士等级×魅力调整 点伤害（每日总量），意志豁免(10+半级+魅力)减半，也可对不死生物当作圣疗治疗；需要接口。
+UA-01	28924	AURA	绝望圣光：10尺内敌人所有豁免 -2（勇气圣光镜像）；fork_aura 不交付，需要灵光表支持“敌人减值”。
+UA-01	28925	TURN	斥喝不死生物（取代驱散）：fork_turnkind 只有“驱散某种族／驾驭”的行（RebukeDragons 用它），斥喝不死的驾驭版没有行可套（呵斥龙类的表不含不死）。
+UA-01	28926	SPELLLIKE	引发疾病（疫病术）：每周次数＝标准圣武士移除疾病的次数（6 级起每 3 级 +1）；需要每周次数接口与疫病术触碰。
+UA-01	28927	SPELLLIST	专制圣武士法术表已用 fork_spelllist 把邪恶法术加入；原圣武士法术表中的法术没有“删除”表，仍在（ReplaceSpells 只能逐个换，不能整表替换）。缺的法术见 missing.txt。
+UA-06	28928	SPELLLIST	野蛮吟游诗人要从表中删除安定心神、通晓语言、侦测密门、抹消术、魔法伎俩、阅读魔法、蛇纹法印、怪物召唤术（1-6）：没有“整表删除”表，只加入新增法术；缺的法术见 missing.txt。
+UA-06	28929	SCRIPT	文盲：不能使用或抄录卷轴（吟游诗人本来就不抄录），无对应限制表。
+UA-06	****	SAVE	基本豁免改为良好坚韧与意志、较差反射：fork_variant 的 Fort/Ref/Will 是每级固定增减，表达不了好／差豁免曲线的差。
+UA-06	****	SKILL	失去文书解读与语言、加入生存：本游戏没有这三个技能行（skills.2da 无 Survival／Decipher Script／Speak Language），SkillAdd／SkillDrop 无法写。
+UA-08	28930	SCRIPT	城市追踪专长：要追踪失踪者／嫌疑人，收集信息检定 DC 随聚落规模、次数 1d3～2d4+2，每小时一检（侧栏表）；没有这个技能（Gather Information），也没有追踪系统。
+UA-08	28931	SCRIPT	迅捷追踪者：每半小时检定一次且不吃 -5。
+UA-08	28932	SCRIPT	躲藏目光不限地形：没有躲藏目光的地形限制表可放开。
+UA-08	28933	SPELLLIST	城市巡林客要删除的 16 个自然法术（动物使者、魅惑动物、侦测动植物、动物交谈、强力坚韧术、动物定身术、圈套术、植物交谈、命令植物、植物凋零、植物滋长、缩小动物、树化术、水面行走、问道自然、融身入林）没有“删除”表；新增法术已加入，缺的见 missing.txt。
+UA-08	28934	SCRIPT	动物伙伴限中型以下（CompanionList 可限种类，需查伙伴表行号）；野性认同只加半级（fork_wildempathy 只能“加等级”）；宿敌可选组织（fork_variant FoeTypes 限专长，组织不是专长）；失去穿林、伪装（它们不在 fork_vslot 的槽里）。
+UA-08	****	SKILL	收集信息、知识（本地）为本职，失去知识（自然、地下城）与生存：skills.2da 没有这些技能行；只加了察言观色(30)。
+UA-09	28935	COMPANION	天界／炼狱版动物伙伴：需要动物伙伴表里有天界／炼狱模板的行，再用 CompanionList 限制（fork_companion 为“不交付”表，行号未定）；阵营条件（非邪恶／非善良）也要核对。
+UA-09	28935	WILDEMPATHY	野性认同：对动物 -4、对天界／炼狱魔法兽无惩罚——fork_wildempathy 只能加等级与加值，不能按目标类别区分。
+UA-09	28935	SPELLRULE	影响动物的法术也能影响天界／炼狱版动物：没有目标类别改写表。
+UA-09	****	SKILL	知识(位面)与位面语言为本职：skills.2da 没有语言技能与知识(位面)单独行。
+UA-11	28936	RAGE	狂暴 1 次/日、每 5 级 +1：fork_rage 只给“狂暴中的额外加值”，不能授予狂暴能力本身及每日次数（要有 293 狂暴专长与职业次数表）；不给高等狂暴等。
+UA-11	28937	SPEED	健步如飞 +10 尺：fork_feat_gift 的 Land 是无条件加成，但野蛮人原条件（中甲以下、非重载）限制没有表，故不写成无条件；标记。
+UA-11	28938	RAGE	17 级起狂暴后不疲劳：fork_rage 的 Fatigue 只能“加”疲惫轮数，不能取消。
+UA-11	28939	WILDEMPATHY	野性认同检定 -4：fork_wildempathy 的 Bonus 可为负，但是行为是“职业等级算进野性认同等级”，会重复计算德鲁伊等级，不能只加减值。
+UA-12	28940	AC	无甲 AC 加值(如武僧，感知调整)：fork_variant 无按感知的无甲 AC 栏（MONK_AC 是武僧专长 260，只看武僧等级）；快速移动(武僧速度)只认武僧职业等级（fork_extenduses 的 MONK_SPEED）。
+UA-12	28941	TRACK	追踪(奖励专长)与快速追踪：没有追踪系统，PRC 有 Track(2569) 但本变体无法保证接入；标记。
+UA-12	28942	FOE	宿敌(如游侠，1/5/10/15/20 级升)：游侠宿敌选择在 FAVORED_ENEMY 脚本槽；德鲁伊没有宿敌选择入口，PickTable 要选在替换槽的等级，对不上 1/5/10/15/20。
+UA-25	28943	FOE	宿敌(如游侠)：游侠宿敌选择在 FAVORED_ENEMY 脚本槽，野蛮人没有入口；需要接口（宿敌选择与成长按职业等级）。
+UA-25	28944	FEAT	精通精准射击：基础 feat.2da 没有对应专长行（Manyshot 3306 有），无法 Gives。
+UA-25	****	SLOT	失去意志坚定、不疲狂暴、终极狂暴：没有对应的 fork_vslot 槽（PRC cls_feat_barb 只有 BarbarianRage 293、GreaterRage 329），故只能取代 RAGE 与 GREATER_RAGE。
+UA-26	28945	SKILLPOINTS	每级技能点 4+智力：fork_variant 没有技能点栏（SkillPointBase 是职业表的）。
+UA-26	28945	FEATLIST	城市追踪加入战士奖励专长表：没有“向奖励专长表加专长”的表（fork_pick 是新自选组）；且城市追踪本身未实现。
+UA-26	****	SKILL	收集信息、知识(本地)为本职：skills.2da 无此行；手上功夫＝Pick Pocket(13) 的对应是推断，请确认。
+UA-27	****	NOTE	偷袭战士用 PRC 的偷袭专长 221/345–353（同游荡者 cls_feat_rog 的升级：1,3,5…19 级）；原文译注说“骰数如盗贼那样成长”，此处照办。20 级以上（史诗）的战士奖励专长未取代。
+UA-28	28947	CHOICE	选一件军用轻武器或单手武器擅长：需要“选武器”的选择入口（PickTable/PickFree 或脚本）；基础 feat.2da 里每件武器擅长是单独行，选择类。
+UA-28	28946	ASF	fork_asf：MaxAC 写 3（衬垫、皮甲、镶钉皮甲），Metal 1；链衫(PnP 轻甲)的 NWN AC 数值与鳞甲(中甲)重叠，没有放进去。
+UA-30	28952	SCRIPT	6级奖励能力：由闪避专长授予的防御等级闪避加值提高到 +2(先决：平衡 4 级，脱逃 9 级)。条件性且有先决条件（到6级时已满足才给），没有对应表。
+UA-30	28952	SKILL	脱逃(Escape Artist)技能 +2：skills.2da 没有这个技能行，只有标记。
+UA-31	28953	SCRIPT	6级奖励能力：防御式战斗或寓守于攻时，擒抱与卸除武器检定 +2(先决：翻滚 9 级，寓守于攻)。条件性且有先决条件（到6级时已满足才给），没有对应表。
+UA-32	28954	SCRIPT	6级奖励能力：对试图冲撞或绊摔你的对手借机攻击 +2，避免被绊摔或冲撞的检定 +4(先决：平衡 9 级，翻滚 4 级)。条件性且有先决条件（到6级时已满足才给），没有对应表。
+UA-33	28955	SCRIPT	6级奖励能力：徒手防御战斗、寓守于攻或完全防御时，闪避防御加值再 +1(先决：聆听 9 级，灵敏)。条件性且有先决条件（到6级时已满足才给），没有对应表。
+UA-34	28956	SCRIPT	6级奖励能力：威吓使对手士气受挫后10轮内，对其冲撞与闯越的力量检定 +4(先决：威吓 4 级，表演舞蹈 4 级)。条件性且有先决条件（到6级时已满足才给），没有对应表。
+UA-35	28957	SCRIPT	6级奖励能力：对失去敏捷加值的对手绊摔的力量检定 +4(先决：唬骗 4 级，察言观色 4 级，技能专攻唬骗)。条件性且有先决条件（到6级时已满足才给），没有对应表。
+UA-36	28958	SCRIPT	6级奖励能力：每轮一次，对失去敏捷加值的对手轻型武器近战多 1d6(先决：躲藏 9 级，猛力攻击)。条件性且有先决条件（到6级时已满足才给），没有对应表。
+UA-37	28959	SCRIPT	6级奖励能力：防御式战斗、寓守于攻或完全防御时伤害减免 2/-(先决：专注 9 级)。条件性且有先决条件（到6级时已满足才给），没有对应表。
+UA-30..37	28948	FEAT	战斗反射(Combat Reflexes)：基础 feat.2da 没有这个专长（Lightning Reflexes=24 有），用标记专长代替；其效果（每轮多次借机攻击）未实现。
+UA-30..37	28949	FEAT	精通佯攻：基础 feat.2da 无此专长，标记。
+UA-30..37	28950	FEAT	精通击破武器：基础 feat.2da 无此专长，标记。
+UA-30..37	28951	FEAT	顽强(Diehard)：基础 feat.2da 无此专长，标记。
+UA-30..37	****	SLOT	武僧的 1/2/6 级奖励专长在 PRC 的 cls_feat_monk 里是固定的震慑拳(39)／拨挡飞箭(8)／精通绊摔(2807)，无选择；战斗方式取代这三个槽（MONK_STUN_FIST／MONK_DEF_ARROW／MONK_IMP_TRIP）。拳脚流恰好等于这三项，故不取代。
+UA-39	28960	PICK	游荡者特殊能力 10/13/16/19 级的自选列表：加入穿林(200)、伪装、躲藏目光——伪装、躲藏目光在基础专长里没有，且游荡者特殊能力选择的 fork_pick 组归职业表，本变体没有往组里加专长的栏。
+UA-39	****	SKILL	文书解读、伪造文书、收集信息、知识(地理、自然)与生存：skills.2da 没有这些行。驯养动物这里对应成 Animal Empathy(0)，请确认；知识(自然)＝Lore 游荡者本来就有。
+UA-40	28961	PICK	战士奖励专长：自选专长出现在被取代的偷袭槽的等级（1,3,5…19，共 10 个），战士是 1,2,4,6…20（11 个）；等级对不上、数量差一，请 J 看是否要加槽。清单取自 PRC cls_feat_fight 的 List 1，共 525 项。
+UA-10	28962	FORM	荒野变形(小／中型动物)：用 fork_form 形态表（需求 363），形态数据待补（动物清单、体型、属性、天生攻击）；荒野变形的每日次数也没有表。
+UA-10	28962	SPEED	健步如飞 +10 尺：条件限制（轻甲／非重载），没有表，不写成无条件。
+UA-10	28962	SLOT	失去战斗风格(2/6/11 级)：游侠的风格专长槽未定义（RangerDual 374 是固定给的），没有取代，即这个变体不会拿掉任何东西。
+UA-13	28963	FORM	自然特征是多段可选、可叠加、与荒野变形次数挂钩的特征系统（灵活 DEX +8/STR -4、水生 游泳 40、飞行 40、四元素 16 级等），一行 fork_form 表达不了；fork_form 行也不交付。此变体不取代荒野变形槽，标记而已。
+UA-01	****	SPELLROW	Tyranny 的法术在 PRC spells.2da 查不到行号，没写进 fork_spelllist：Corrupt Weapon、Create Water、Detect Poison、Delay Poison、Discern Lies、Heal Mount、Dispel Chaos、Dispel Good。
+UA-06	****	SPELLROW	BarbarianBard 的法术在 PRC spells.2da 查不到行号，没写进 fork_spelllist：Calm Animals、Detect Snares and Pits、Summon Nature's Ally I、Pass without Trace、Summon Nature's Ally II、Summon Nature's Ally III、Summon Nature's Ally IV、Commune with Nature、Summon Nature's Ally V、Reincarnate、Summon Nature's Ally VI。
+UA-08	****	SPELLROW	UrbanRanger 的法术在 PRC spells.2da 查不到行号，没写进 fork_spelllist：Comprehend Languages、Detect Secret Doors、Message、Detect Thoughts、Discern Lies、Speak with Dead、Mordenkainen's Faithful Hound。

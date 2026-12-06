@@ -1,4 +1,5 @@
 using System.Text.Json;
+using OpenWinter.Client.Gameplay;
 using OpenWinter.Client.UI.Kit;
 using OpenWinter.Client.Views;
 using Godot;
@@ -132,7 +133,10 @@ public sealed class ChargenModel
     public int CostOf(int score) => score <= AbilityMin ? 0 : Cost[Math.Min(score - AbilityMin, Cost.Length - 1)];
 
     /// <summary>The feat step tab a feat is listed on (<see cref="OpenWinter.Client.Gameplay.FeatPicking.Tabs"/>).</summary>
-    public string FeatTab(int id) => OpenWinter.Client.Gameplay.FeatPicking.TabOf(FeatName(id), Feats.GetValueOrDefault(id)?.Str("category") ?? "");
+    public string FeatTab(int id) => OpenWinter.Client.Gameplay.FeatPicking.TabOf(FeatName(id), Feats.GetValueOrDefault(id)?.Str("category") ?? "", Feats.GetValueOrDefault(id)?.Str("kind") ?? "");
+
+    /// <summary>The folding group a feat is listed under: its tab, or "class:N" for a feat of class N's table.</summary>
+    public string FeatGroup(int id) => Feats.GetValueOrDefault(id)?.Str("kind") is { } k && k.StartsWith("class:", StringComparison.Ordinal) ? k : FeatTab(id);
 
     public string FeatName(int id) => Feats.TryGetValue(id, out var f) ? f.Name : $"Feat {id}";
     public string SpellName(int id) => Spells.TryGetValue(id, out var s) ? s.Name : $"Spell {id}";
@@ -224,7 +228,7 @@ public sealed class ChargenModel
     /// The ages a new character of that race and class may have under the aging rules (Player's Handbook p.109), and
     /// where middle, old and venerable age begin; null when they aren't played or the race doesn't age.
     /// </summary>
-    public (int Min, int Max, int[] Stages)? AgeRange(int race, int cls)
+    public (int Min, int Max, int[] Stages)? AgeRange(int race, int cls, IEnumerable<int>? feats = null)
     {
         if (Races.GetValueOrDefault(race)?.Raw is not { } r || !r.TryGetProperty("aging", out var a) || a.ValueKind != JsonValueKind.Object) return null;
         int[] Arr(string n) => a.TryGetProperty(n, out var v) && v.ValueKind == JsonValueKind.Array ? v.EnumerateArray().Select(x => x.TryGetInt32(out int i) ? i : 0).ToArray() : Array.Empty<int>();
@@ -232,19 +236,25 @@ public sealed class ChargenModel
         int group = Math.Clamp(Classes.GetValueOrDefault(cls)?.Int("ageGroup", 2) ?? 2, 1, 3);
         int max = 0;
         if (a.TryGetProperty("max", out var m) && m.TryGetInt32(out int mx)) max = mx;
-        return min.Length < 3 ? null : (min[group - 1], Math.Max(min[group - 1], max), Arr("stages"));
+        if (min.Length < 3) return null;
+        // Request 476: the feats picked so far may stretch the years (fork_age_scale); a server without "scales" sends none.
+        var rows = a.TryGetProperty("scales", out var sc) && sc.ValueKind == JsonValueKind.Array
+            ? sc.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.Object && x.TryGetProperty("feats", out _) && x.TryGetProperty("mult", out _))
+                .Select(x => new AgeScale.Row(x.GetProperty("feats").EnumerateArray().Select(v => v.TryGetInt32(out int i) ? i : -1).ToArray(),
+                    x.GetProperty("mult").TryGetInt32(out int mu) ? mu : 1)).ToList() : null;
+        return AgeScale.Apply((min[group - 1], Math.Max(min[group - 1], max), Arr("stages")), AgeScale.Mult(rows, feats));
     }
 
     /// <summary>The line under the age box: the ages allowed and what each stage does.</summary>
-    public string AgeHint(int race, int cls) => AgeRange(race, cls) is var (min, max, st) && st.Length == 3
+    public string AgeHint(int race, int cls, IEnumerable<int>? feats = null) => AgeRange(race, cls, feats) is var (min, max, st) && st.Length == 3
         ? UiLanguage.F("Age {0}–{1}. Middle age {2}, old {3}, venerable {4}: Str, Dex and Con −1/−3/−6, Int, Wis and Cha +1/+2/+3.", min, max, st[0], st[1], st[2])
         : "";
 
     /// <summary>A sensible starting age: the race's usual one, kept within what the aging rules allow.</summary>
-    public int DefaultAge(int race, int cls)
+    public int DefaultAge(int race, int cls, IEnumerable<int>? feats = null)
     {
         int age = Races.GetValueOrDefault(race)?.Int("age") ?? 20;
-        return AgeRange(race, cls) is var (min, max, _) ? Math.Clamp(age, min, max) : age;
+        return AgeRange(race, cls, feats) is var (min, max, _) ? Math.Clamp(age, min, max) : age;
     }
 }
 
@@ -259,6 +269,15 @@ public sealed class LevelPlanView
     public int Class = -1, NewLevel, NewClassLevel, HitDie;
     public bool AbilityIncrease, PickDomains, PickSchool, PickFamiliar, PickCompanion;
     public int CompanionLevel;
+    /// <summary>
+    /// Which companions the level may pick (fork_variant): the one a taken variant fixes (-1 none), else the few its list allows
+    /// (empty: no limit), else all but those that come only with a variant.
+    /// </summary>
+    public int CompanionRow = -1;
+    public List<int> CompanionList = new(), CompanionHidden = new();
+    /// <summary>Whether this companion row may be picked at this level, by those limits.</summary>
+    public bool CompanionOffered(int row) =>
+        CompanionRow >= 0 ? row == CompanionRow : CompanionList.Count > 0 ? CompanionList.Contains(row) : !CompanionHidden.Contains(row);
     /// <summary>How many schools the chosen specialist must give up.</summary>
     public int BarredSchools;
     /// <summary>A new character's languages: how many to choose, its own ones, and the choice.</summary>
@@ -394,6 +413,10 @@ public sealed class LevelPlanView
             PickCompanion = p.GetProperty("pickCompanion").GetBoolean(),
         };
         if (p.TryGetProperty("companionLevel", out var companionLevel)) v.CompanionLevel = companionLevel.GetInt32();
+        if (p.TryGetProperty("companionRow", out var companionRow) && companionRow.TryGetInt32(out int fixedRow)) v.CompanionRow = fixedRow;
+        foreach (var (list, name) in new[] { (v.CompanionList, "companionList"), (v.CompanionHidden, "companionHidden") })
+            if (p.TryGetProperty(name, out var rows) && rows.ValueKind == JsonValueKind.Array)
+                foreach (var r in rows.EnumerateArray()) if (r.TryGetInt32(out int k)) list.Add(k);
         if (p.TryGetProperty("languages", out var tongues) && tongues.ValueKind == JsonValueKind.Object)
         {
             v.LanguageSlots = tongues.GetProperty("slots").GetInt32();

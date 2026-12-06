@@ -19,6 +19,16 @@ public static partial class OpenWinterPlugin
         else n.Push(2);
     }
 
+    /// <summary>TruthZoneResistance (push the effect, the caster level, the spell or power row or -1; pops OW_YES then the effect marked so that each who comes in rolls spell resistance first, or OW_NO). 接口 260, 追加五.</summary>
+    [NwnxFunc("OpenWinter", "TruthZoneResistance")]
+    static void TruthZoneResistance(NwnxCall n)
+    {
+        int spell = n.PopInt(), level = n.PopInt();
+        var e = n.PopEffect();
+        if (e != null && level > 0) { n.Push(new NwnxValue(NwnxType.Effect, Rules.ForkTruthZones.Resistible(e, level, spell))); n.Push(1); }
+        else n.Push(2);
+    }
+
     /// <summary>TruthZoneHolds (push the area of effect, the creature; pops OW_YES it failed the zone's save and can't lie, OW_NO otherwise).</summary>
     [NwnxFunc("OpenWinter", "TruthZoneHolds")]
     static void TruthZoneHolds(NwnxCall n)
@@ -72,6 +82,25 @@ public static partial class OpenWinterPlugin
         var thing = n.PopObject();
         n.Push(n.PopObject<Creature>() is { } observer && thing != null
             && Rules.ForkSeenAs.Set(n.World, observer, thing, appearance, name, scale, open) ? 1 : 2);
+    }
+
+    /// <summary>SenseAs (push the observer, the thing, the sense 1 hearing 2 smell 3 touch, the text or "" to take it away; pops OW_YES, or OW_NO). 接口 263, 追加五.</summary>
+    [NwnxFunc("OpenWinter", "SenseAs")]
+    static void SenseAs(NwnxCall n)
+    {
+        string text = n.PopString();
+        int sense = n.PopInt();
+        var thing = n.PopObject();
+        n.Push(n.PopObject<Creature>() is { } observer && thing != null && Rules.ForkSeenAs.SetSense(n.World, observer, thing, sense, text) ? 1 : 2);
+    }
+
+    /// <summary>SenseAsWhat (push the observer, the thing, the sense 1–3; pops what the observer takes it to sound, smell or feel like, "" when it senses it truly).</summary>
+    [NwnxFunc("OpenWinter", "SenseAsWhat")]
+    static void SenseAsWhat(NwnxCall n)
+    {
+        int sense = n.PopInt();
+        var thing = n.PopObject();
+        n.Push(n.PopObject<Creature>() is { } observer && thing != null ? Rules.ForkSeenAs.Sense(n.World, observer.Id, thing.Id, sense) : "");
     }
 
     /// <summary>SeenAsClear (push the observer, the thing or OBJECT_INVALID for everything; pops how many were cleared).</summary>

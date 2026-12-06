@@ -110,6 +110,28 @@ public class ForkAquaticTests
     }
 
     [DataFact]
+    public void AFrightenedHerdMemberSetsTheHerdRunningAwayFromTheCause()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (session, _) = f.Join("Frightener");
+        var w = f.Server.World;
+        var pc = session.Creature!;
+        var area = pc.Area!;
+        var origin = pc.Position;
+        Creature Bison(Vector3 at) { var b = Spawn(w, area, at, 4, faction: 1); b.Locals.Ints[ForkAquatic.StampedeLocal] = 1; return b; }
+        var a = Bison(origin + new Vector3(-8, 0, 0));
+        var b = Bison(origin + new Vector3(-8, 3, 0));
+        var system = w.System<ForkAquatic>();
+        system.Step(1f);
+        var k = EffectConstants.Of(w);
+        w.System<EffectSystem>().Apply(new Effect { Type = k["EFFECT_TYPE_FRIGHTENED"], SubType = k.Magical, Creator = pc.Id }, k.Temporary, a, 12f);
+        system.Step(1f);
+        var run = Assert.IsType<OpenWinter.Game.MoveAction>(Assert.Single(a.Actions, x => x is OpenWinter.Game.MoveAction));
+        Assert.True(run.Target.X < a.Position.X + 0.5f);                             // away from the one who frightened it (it stands east of the herd)
+        Assert.Contains(b.Actions, x => x is OpenWinter.Game.MoveAction);
+    }
+
+    [DataFact]
     public void ABigCreatureTramplesTheSmallerEnemiesItWalksOver()
     {
         using var f = new ModuleTransitionTests.Fixture();
@@ -156,7 +178,7 @@ public class ForkAquaticTests
         int before = pc.CurrentHitPoints;
         ForkGraft.Die = n => n;                                                      // the best save
         try { system.Step(1f); } finally { ForkGraft.Die = null; }
-        Assert.Equal(before, pc.CurrentHitPoints);
+        Assert.Equal(before - 5, pc.CurrentHitPoints);                               // a passed save halves the 10, it does not take it all away
     }
 
     [DataFact]
@@ -185,6 +207,33 @@ public class ForkAquaticTests
         ForkGraft.Die = n => n;                                                      // the best save would have taken nothing
         try { system.Step(1f); } finally { ForkGraft.Die = null; }
         Assert.Equal(before - 10, pc.CurrentHitPoints);
+    }
+
+    [DataFact]
+    public void ACreatureOneSizeSmallerIsTrampledAndTheSaveHalvesAndAPlayerSavesUnlessItSaysOtherwise()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (session, _) = f.Join("Trampled");
+        var w = f.Server.World;
+        var pc = session.Creature!;
+        var origin = pc.Position;
+        pc.Size = 4;                                                                 // Large under a Huge one: one size is enough
+        var elephant = Spawn(w, pc.Area!, origin + new Vector3(-4, 0, 0), 5, faction: 1);
+        elephant.Locals.Strings[ForkAquatic.TrampleLocal] = "11";
+        var system = w.System<ForkAquatic>();
+        system.Step(1f);
+        elephant.Position = origin + new Vector3(1, 0, 0);
+        int before = pc.CurrentHitPoints;
+        ForkGraft.Die = n => n;                                                      // the best save
+        try { system.Step(1f); } finally { ForkGraft.Die = null; }
+        Assert.Equal(before - 5, pc.CurrentHitPoints);                               // 11 halved
+        pc.Size = 5;
+        system.Step(7f);
+        elephant.Position = origin + new Vector3(2, 0, 0);
+        int again = pc.CurrentHitPoints;
+        ForkGraft.Die = _ => 1;
+        try { system.Step(1f); } finally { ForkGraft.Die = null; }
+        Assert.Equal(again, pc.CurrentHitPoints);                                    // the same size: not trampled
     }
 
     [DataFact]

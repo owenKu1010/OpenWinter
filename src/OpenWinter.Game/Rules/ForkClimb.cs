@@ -50,7 +50,7 @@ public static class ForkClimb
     public static int Bonus(World w, Creature c)
     {
         var skills = w.System<Skills.SkillSystem>();
-        int skill = skills.Added("Climb");
+        int skill = skills.Found("Climb");
         int bonus = skill >= 0 ? skills.Bonus(c, skill)
             : CreatureRules.Modifier(c.Abilities[NwRules.AbilityStr]) - CreatureRules.ExtraArmourCheckPenalty(w, c) + Combat.ForkClassRules.AbilityCheckPenalty(c);
         return bonus - CreatureRules.LoadCheckPenalty(c);

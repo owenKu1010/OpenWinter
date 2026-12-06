@@ -92,6 +92,18 @@ public static class ForkBurrow
         return feet > 0 && Vector3.Distance(observer.Position, under.Position) <= feet * (double)CreatureRules.FeetToMeters;
     }
 
+    /// <summary>How far (m) a grounded observer feels the ground it stands on tremble (<see cref="TremorLocal"/>, request 469; tabletop rules); 0 flying or without it.</summary>
+    public static float TremorMetres(World w, Creature observer)
+    {
+        int feet = observer.Locals.Ints.GetValueOrDefault(TremorLocal);
+        if (feet <= 0 || !ForkClassRules.Pnp(w) || CreatureRules.IsFlying(observer)) return 0;
+        return feet * CreatureRules.FeetToMeters;
+    }
+
+    /// <summary>Whether the observer, by tremorsense, knows where a creature is: it stands on the ground (not flying or hovering) within <paramref name="metres"/>.</summary>
+    public static bool Tremors(Creature observer, Creature other, float metres) =>
+        metres > 0 && observer != other && !CreatureRules.IsFlying(other) && Vector3.Distance(observer.Position, other.Position) <= metres;
+
     // ------------------------------------------------------------------ Fighting under the ground
     /// <summary>How close two burrowers bump into each other (m).</summary>
     const float Touch = 2f;

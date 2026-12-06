@@ -79,6 +79,8 @@ Value encoding:
   walkmeshes and pathfinders, NUI windows, 2DA/TLK caches, random generators, and delegates
   outside closures (event subscriptions). Fields holding them keep the new world's values.
 
+A server-side system that wants its own data in the save (a campaign's notes, an NPC's personality card; request 492) needs no hook: it keeps them in fields of its `IWorldSystem` (strings, numbers, lists, dictionaries, plain classes — every access level), and they come back on load. A save made before the system existed has no entry for it and leaves it with its starting values; an entry whose system is gone is skipped with a warning. What is not saved: event subscriptions (`world.Events` handlers) and the game-time alarms set with `world.Events.At`, so a system subscribes and sets its alarms again after a load (in its constructor and after `Apply`).
+
 Values are read into existing instances where possible (the new world's systems, collections made
 by field initializers), so unsaved fields keep working values and collections keep their comparers.
 New instances are made with a constructor when one can be called (parameterless, or with optional

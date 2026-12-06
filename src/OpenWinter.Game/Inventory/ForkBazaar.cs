@@ -133,7 +133,7 @@ public static class ForkBazaar
         if (item.Locals.Ints.GetValueOrDefault(MinLevelLocal) is > 0 and var min && pc.TotalLevel < min) return true;
         if (item.Locals.Strings.GetValueOrDefault(SwitchLocal) is { Length: > 0 } sw
             && (sw.StartsWith("matmode:", StringComparison.OrdinalIgnoreCase) ? !ForkMaterials.Mode(w).Equals(sw[8..].Trim(), StringComparison.OrdinalIgnoreCase)
-                : w.Module.Locals.Ints.GetValueOrDefault(sw) == 0)) return true;
+                : !(ForkBazaarSwitch.On(w, sw) ?? w.Module.Locals.Ints.GetValueOrDefault(sw) != 0))) return true;
         return item.Locals.Strings.GetValueOrDefault(ShelfLocal) == EpicShelf && !EpicCaster(w, pc);
     }
 

@@ -31,13 +31,16 @@ public static class ForkBonuses
         Keep,
     }
 
-    public enum Result { Done = 1, NotApplicable = 2, BadItem = -1, BadType = -2, BadSource = -3, BadDuration = -4 }
+    public enum Result { Done = 1, NotApplicable = 2, BadItem = -1, BadType = -2, BadSource = -3, BadDuration = -4, NoSkill = -5 }
 
     static readonly string[] Types =
     {
         "alchemical", "armor", "circumstance", "competence", "deflection", "dodge", "enhancement", "inherent", "insight",
         "luck", "morale", "natural", "profane", "racial", "resistance", "sacred", "shield", "size", "untyped",
     };
+    /// <summary>Is this one of the book's bonus types.</summary>
+    public static bool IsType(string type) => Array.IndexOf(Types, type) >= 0;
+
     static readonly string[] Abilities = { "Str", "Dex", "Con", "Int", "Wis", "Cha" };
     static readonly string[] Saves = { "AllSaves", "Fortitude", "Reflex", "Will" };
     const string AllSkills = "AllSkills", SkillPrefix = "Skill:", Enhancement = "enhancement";
@@ -229,13 +232,31 @@ public static class ForkBonuses
         if (item.StartsWith(ImmunePrefix, StringComparison.OrdinalIgnoreCase)
             && ImmunityNames.FirstOrDefault(n => n.Name.Equals(item[ImmunePrefix.Length..].Trim(), StringComparison.OrdinalIgnoreCase)) is { Name: not null } imm) return ImmunePrefix + imm.Name;
         if (new[] { AcItem, InitiativeItem, SpeedItem, FallReduceItem, SwimSpeedItem, PowerPointAbilityItem, CritThreatItem, HardnessHalfItem, FatigueIgnoreItem, IgnoreIncorporealMissItem }.Concat(ManeuverItems).FirstOrDefault(n => n.Equals(item, StringComparison.OrdinalIgnoreCase)) is { } plain) return plain;
-        if (item.StartsWith(TrainedPrefix, StringComparison.OrdinalIgnoreCase)
-            && int.TryParse(item.AsSpan(TrainedPrefix.Length), NumberStyles.None, CultureInfo.InvariantCulture, out int trained)
-            && trained < w.Resources.TwoDA("skills").RowCount) return TrainedPrefix + trained.ToString(CultureInfo.InvariantCulture);
-        return item.StartsWith(SkillPrefix, StringComparison.OrdinalIgnoreCase)
-            && int.TryParse(item.AsSpan(SkillPrefix.Length), NumberStyles.None, CultureInfo.InvariantCulture, out int skill)
-            && skill < w.Resources.TwoDA("skills").RowCount ? SkillPrefix + skill.ToString(CultureInfo.InvariantCulture) : null;
+        if (item.StartsWith(TrainedPrefix, StringComparison.OrdinalIgnoreCase) && SkillRowOf(w, item[TrainedPrefix.Length..]) is >= 0 and var trained)
+            return TrainedPrefix + trained.ToString(CultureInfo.InvariantCulture);
+        return item.StartsWith(SkillPrefix, StringComparison.OrdinalIgnoreCase) && SkillRowOf(w, item[SkillPrefix.Length..]) is >= 0 and var skill
+            ? SkillPrefix + skill.ToString(CultureInfo.InvariantCulture) : null;
     }
+
+    /// <summary>
+    /// The skills.2da row a skill item names (request 226, "Skill:Balance", "Trained:SenseMotive"): the row number, or the Label of a row, the way
+    /// the engine finds the skills a module adds. -1 when there is no such row (a label the module's skills.2da doesn't have yet is
+    /// <see cref="Result.NoSkill"/>, so the script can tell).
+    /// </summary>
+    public static int SkillRowOf(World w, string name)
+    {
+        name = name.Trim();
+        var t = w.Resources.TwoDA("skills");
+        if (name.Length > 0 && name.All(char.IsAsciiDigit)) return int.TryParse(name, NumberStyles.None, CultureInfo.InvariantCulture, out int row) && row < t.RowCount ? row : -1;
+        if (name.Length == 0 || Array.IndexOf(t.Columns, "Label") < 0) return -1;
+        for (int r = 0; r < t.RowCount; r++)
+            if (Skills.SkillSystem.SameLabel(t.Get(r, "Label"), name)) return r;
+        return -1;
+    }
+
+    static bool NamesMissingSkill(World w, string item) =>
+        (item.StartsWith(SkillPrefix, StringComparison.OrdinalIgnoreCase) || item.StartsWith(TrainedPrefix, StringComparison.OrdinalIgnoreCase))
+        && item[(item.IndexOf(':') + 1)..].Trim() is { Length: > 0 } rest && char.IsAsciiLetter(rest[0]) && SkillRowOf(w, rest) < 0;
 
     /// <summary>The proper spelling of "Attack" or "Damage" with conditions on the blow, or null.</summary>
     static string? BlowItem(World w, string item)
@@ -319,11 +340,11 @@ public static class ForkBonuses
         return true;
     }
 
-    /// <summary>Request 396: the creature is attacking someone other than <paramref name="me"/> who is a friend of mine (its last swing or the order it has).</summary>
+    /// <summary>Request 396: the creature is attacking someone other than <paramref name="me"/> who is a friend of mine (its last swing or the order it has, or anyone it swung at within the last round).</summary>
     static bool AttacksAllyOf(World w, Creature me, Creature foe)
     {
         var combat = w.System<Combat.CombatSystem>();
-        foreach (uint id in new[] { combat.SwingTargetOf(foe), combat.TryState(foe)?.Target ?? GameObject.InvalidId })
+        foreach (uint id in new[] { combat.SwingTargetOf(foe), combat.TryState(foe)?.Target ?? GameObject.InvalidId }.Concat(combat.AttackedRecently(foe)))
             if (id != GameObject.InvalidId && id != me.Id && w.Get(id) is Creature victim && !victim.IsDestroyed && w.Factions.IsFriendOf(me, victim)) return true;
         return false;
     }
@@ -400,7 +421,7 @@ public static class ForkBonuses
     public static Result Grant(World w, Creature c, string source, string item, string type, int value, string lasts)
     {
         if (source.Length is 0 or > MaxSourceLength || source.EndsWith('/') || source.Any(char.IsControl)) return Result.BadSource;
-        if (ItemName(w, item) is not { } name) return Result.BadItem;
+        if (ItemName(w, item) is not { } name) return NamesMissingSkill(w, item) ? Result.NoSkill : Result.BadItem;
         if (Types.FirstOrDefault(t => t.Equals(type, StringComparison.OrdinalIgnoreCase)) is not { } kind) return Result.BadType;
         var parts = lasts.Split(';');
         if (!Enum.GetNames<Lasts>().Contains(parts[0], StringComparer.OrdinalIgnoreCase)) return Result.BadDuration;
@@ -443,40 +464,40 @@ public static class ForkBonuses
             : Array.IndexOf(Checks, name) >= 0 ? AllChecks : null);
     }
 
-    public static int ToSave(World w, Creature c, int save) => HasAny(w, c) && save is >= 1 and <= 3 ? Sum(w, c, Saves[save], Saves[0]) : 0;
+    public static int ToSave(World w, Creature c, int save, Func<string, int>? have = null) => HasAny(w, c) && save is >= 1 and <= 3 ? Sum(w, c, Saves[save], Saves[0], have: have) : 0;
 
-    public static int ToSkill(World w, Creature c, int skill) =>
-        HasAny(w, c) ? Sum(w, c, SkillPrefix + skill.ToString(CultureInfo.InvariantCulture), AllSkills) : 0;
+    public static int ToSkill(World w, Creature c, int skill, Func<string, int>? have = null) =>
+        HasAny(w, c) ? Sum(w, c, SkillPrefix + skill.ToString(CultureInfo.InvariantCulture), AllSkills, have: have) : 0;
 
     /// <summary>What is granted to a check of one ability (0 Strength … 5 Charisma), "Check:All" included.</summary>
     public static int ToCheck(World w, Creature c, int ability) =>
         HasAny(w, c) && ability is >= 0 and <= 5 ? Sum(w, c, Checks[ability], AllChecks) : 0;
 
-    public static int ToAbility(World w, Creature c, int ability)
+    public static int ToAbility(World w, Creature c, int ability, Func<string, int>? have = null)
     {
         if (!HasAny(w, c)) return 0;
         int worn = 0;
         if (Of(w, c).Any(b => b.Item == Abilities[ability] && b.Type == Enhancement && b.Value > 0))
             foreach (var (_, slot, p) in CreatureRules.EquippedProperties(c))
                 if (slot != EquipSlot.CreatureArmour && p.Type == NwRules.IpAbilityBonus && p.SubType == ability) worn += CreatureRules.PropertyValue(w, p);
-        return Sum(w, c, Abilities[ability], null, worn);
+        return Sum(w, c, Abilities[ability], null, worn, have);
     }
 
     /// <summary>The "AC" items' total (request 345), which armour class adds as a deflection bonus.</summary>
-    public static int ToArmorClass(World w, Creature c) => HasAny(w, c) ? Sum(w, c, AcItem, null) : 0;
+    public static int ToArmorClass(World w, Creature c, Func<string, int>? have = null) => HasAny(w, c) ? Sum(w, c, AcItem, null, have: have) : 0;
 
     public static int ToInitiative(World w, Creature c) => HasAny(w, c) ? Sum(w, c, InitiativeItem, null) : 0;
 
     /// <summary>The "Speed" items' total in feet; movement counts it as that part of a 30-foot move more.</summary>
-    public static int ToSpeed(World w, Creature c) => HasAny(w, c) ? Sum(w, c, SpeedItem, null) : 0;
+    public static int ToSpeed(World w, Creature c, Func<string, int>? have = null) => HasAny(w, c) ? Sum(w, c, SpeedItem, null, have: have) : 0;
 
     /// <summary>Some item grants use of the skill as if trained (request 345).</summary>
     public static bool Trained(World w, Creature c, int skill) =>
         HasAny(w, c) && SumWhere(w, c, i => i == TrainedPrefix + skill.ToString(CultureInfo.InvariantCulture)) > 0;
 
     /// <summary>What is granted to this attack's roll (request 335): the "Attack" items whose conditions the blow meets.</summary>
-    public static int ToAttack(World w, Creature c, Combat.AttackContext a) =>
-        HasAny(w, c) ? SumWhere(w, c, i => (i == AttackItem || i.StartsWith(AttackItem + "|", StringComparison.Ordinal)) && BlowFits(w, i, a)) : 0;
+    public static int ToAttack(World w, Creature c, Combat.AttackContext a, Func<string, int>? have = null) =>
+        HasAny(w, c) ? SumWhere(w, c, i => (i == AttackItem || i.StartsWith(AttackItem + "|", StringComparison.Ordinal)) && BlowFits(w, i, a), have: have) : 0;
 
     /// <summary>What is granted to this attack's damage (request 335), once for each damage roll.</summary>
     public static int ToDamage(World w, Creature c, Combat.AttackContext a) =>
@@ -575,9 +596,9 @@ public static class ForkBonuses
 
     /// <param name="also">A second item that counts to the same thing (all saves, all skills).</param>
     /// <param name="worn">An enhancement bonus the creature already has from items.</param>
-    static int Sum(World w, Creature c, string item, string? also, int worn = 0) => SumWhere(w, c, i => i == item || i == also, worn);
+    static int Sum(World w, Creature c, string item, string? also, int worn = 0, Func<string, int>? have = null) => SumWhere(w, c, i => i == item || i == also, worn, have);
 
-    static int SumWhere(World w, Creature c, Func<string, bool> item, int worn = 0)
+    static int SumWhere(World w, Creature c, Func<string, bool> item, int worn = 0, Func<string, int>? have = null)
     {
         if (!HasAny(w, c) || !Tabletop(w)) return 0;
         int total = 0;
@@ -587,7 +608,7 @@ public static class ForkBonuses
             bool adds = type.Key is "dodge" or "circumstance" or "untyped";
             // one source: its best bonus and its worst penalty
             var bonuses = type.Where(b => b.Value > 0).GroupBy(b => b.Source).Select(s => s.Max(b => b.Value)).ToList();
-            if (bonuses.Count > 0) total += adds ? bonuses.Sum() : type.Key == Enhancement ? Math.Max(0, bonuses.Max() - worn) : bonuses.Max();
+            if (bonuses.Count > 0) total += adds ? bonuses.Sum() : type.Key == Enhancement ? Math.Max(0, bonuses.Max() - Math.Max(worn, have?.Invoke(type.Key) ?? 0)) : Math.Max(0, bonuses.Max() - (have?.Invoke(type.Key) ?? 0));
         }
         foreach (var source in now.Where(b => b.Value < 0).GroupBy(b => b.Source))
             total += source.Min(b => b.Value);

@@ -135,6 +135,9 @@ public partial class RadialMenu : Control
     bool _homeOwned, _homeInside;
     /// <summary>Whether the player is a guest in somebody else's home, and whether they were already offered one.</summary>
     bool _homeVisiting, _homeOffered;
+    int _homeRooms, _homeMaxRooms = 3, _homeRoom = -1, _homeRoomCost, _homeYardCost;
+    bool _homeYard, _homeYardOffered, _homeGuestStore;
+    List<(int Row, string Name, int Cost, string Function)> _homeWares = [];
     /// <summary>The players whose homes are open to this one, as the server last listed them (names).</summary>
     List<string> _homeVisit = [];
     int _homeAccess;
@@ -201,6 +204,7 @@ public partial class RadialMenu : Control
         Session.NotifyReceived += HomeStateReceived;
         Session.NotifyReceived += HomeFurnitureReceived;
         Session.NotifyReceived += HomeVisitReceived;
+        Session.NotifyReceived += HomeCatalogReceived;
         // Asked once on entering the world, for the interface's first-entry notice and the door's label.
         Session.Request("home-state");
         TreeExiting += () =>
@@ -212,6 +216,7 @@ public partial class RadialMenu : Control
             Session.NotifyReceived -= HomeStateReceived;
             Session.NotifyReceived -= HomeFurnitureReceived;
             Session.NotifyReceived -= HomeVisitReceived;
+            Session.NotifyReceived -= HomeCatalogReceived;
         };
         TreeExiting += ClearInventoryContext;
         _book.Changed += () => { if (IsOpen) Rebuild(); };
@@ -241,7 +246,7 @@ public partial class RadialMenu : Control
         Preview = [];
         _book.Refresh(target.ObjectId);
         if (self) { Session.Request("home-state"); Session.Request("home-visitable"); }
-        if (self && _homeInside) Session.Request("home-furniture");
+        if (self && _homeInside) { Session.Request("home-furniture"); Session.Request("home-catalog"); }
         if (Session.Content != null && _book.Spells.Count == 0) Session.Request("spellbook");
         _hover = -1;
         _dragging = false;
@@ -513,6 +518,14 @@ public partial class RadialMenu : Control
         bool offered = data.ValueKind == JsonValueKind.Object && data.TryGetProperty("offered", out var off) && off.ValueKind == JsonValueKind.True;
         _homeOffered = offered;
         _homeVisiting = visiting;
+        _homeRooms = data.ValueKind == JsonValueKind.Object && data.TryGetProperty("rooms", out var rm) && rm.TryGetInt32(out int rn) ? rn : 0;
+        _homeMaxRooms = data.ValueKind == JsonValueKind.Object && data.TryGetProperty("maxRooms", out var mr) && mr.TryGetInt32(out int mn) ? mn : 3;
+        _homeYard = data.ValueKind == JsonValueKind.Object && data.TryGetProperty("yard", out var yd) && yd.ValueKind == JsonValueKind.True;
+        _homeYardOffered = data.ValueKind == JsonValueKind.Object && data.TryGetProperty("yardOffered", out var yo) && yo.ValueKind == JsonValueKind.True;
+        _homeGuestStore = data.ValueKind == JsonValueKind.Object && data.TryGetProperty("guestStore", out var gs) && gs.ValueKind == JsonValueKind.True;
+        _homeRoomCost = data.ValueKind == JsonValueKind.Object && data.TryGetProperty("roomCost", out var rcost) && rcost.TryGetInt32(out int rc2) ? rc2 : 0;
+        _homeYardCost = data.ValueKind == JsonValueKind.Object && data.TryGetProperty("yardCost", out var ycost) && ycost.TryGetInt32(out int yc2) ? yc2 : 0;
+        _homeRoom = data.ValueKind == JsonValueKind.Object && data.TryGetProperty("room", out var cr) && cr.TryGetInt32(out int rc) ? rc : -1;
         // The first-entry notice belongs to the interface (HomeIntroNotice, tick-away in Settings); this only asks for the
         // state on entry (the request in the constructor) so that notice has something to react to.
         if (owned == _homeOwned && inside == _homeInside && access == _homeAccess && style == _homeStyle) { if (IsOpen) Rebuild(); return; }
@@ -546,6 +559,8 @@ public partial class RadialMenu : Control
     {
         if (message.Kind != "home-furniture" || message.Subject != Session.ControlledId) return;
         using var doc = JsonDocument.Parse(message.Json);
+        // The adjust requests answer on the same kind with { ok, piece }; only the plain list carries "furniture".
+        if (doc.RootElement.ValueKind != JsonValueKind.Object || !doc.RootElement.TryGetProperty("furniture", out _)) return;
         var list = new List<(uint, string, float, float, float)>();
         if (doc.RootElement.ValueKind == JsonValueKind.Object
             && doc.RootElement.TryGetProperty("furniture", out var found) && found.ValueKind == JsonValueKind.Array)
@@ -560,6 +575,24 @@ public partial class RadialMenu : Control
                     list.Add((id, name, x, y, z));
                 }
         _homeFurniture = list;
+        if (IsOpen) Rebuild();
+    }
+
+    /// <summary>What the module sells from the home's menu (<c>{wares: [{row, name, cost, function}]}</c>).</summary>
+    void HomeCatalogReceived(NotifyMessage message)
+    {
+        if (message.Kind != "home-catalog" || message.Subject != Session.ControlledId) return;
+        using var doc = JsonDocument.Parse(message.Json);
+        var list = new List<(int, string, int, string)>();
+        if (doc.RootElement.ValueKind == JsonValueKind.Object
+            && doc.RootElement.TryGetProperty("wares", out var found) && found.ValueKind == JsonValueKind.Array)
+            foreach (var one in found.EnumerateArray())
+                if (one.ValueKind == JsonValueKind.Object)
+                    list.Add((one.TryGetProperty("row", out var r) && r.TryGetInt32(out int row) ? row : -1,
+                        one.TryGetProperty("name", out var n) ? n.GetString() ?? "" : "",
+                        one.TryGetProperty("cost", out var c) && c.TryGetInt32(out int cost) ? cost : 0,
+                        one.TryGetProperty("function", out var f) ? f.GetString() ?? "" : ""));
+        _homeWares = list;
         if (IsOpen) Rebuild();
     }
 
@@ -1136,6 +1169,9 @@ public partial class RadialMenu : Control
                     Add(t.Kind == ObjectKind.Door ? "Bash" : "Attack", "attack", () => Session.Request("attack", new { target = t.ObjectId }));
                     // In your own home a piece set down can be picked back up from here: a pack with room for it, since
                     // the server refuses when there is none.
+                    if (_homeInside && t.Kind == ObjectKind.Placeable && t.Tag == "OW_HOME_DOOR")
+                        Add("Go Through", "exit", () => Session.Request("home-door", new { target = t.ObjectId }),
+                            "To the next room");
                     if (_homeInside && t.Kind == ObjectKind.Placeable)
                         Add("Take It Back", "chest", () => Session.Request("home-pickup", new { target = t.ObjectId }),
                             "Back into your pack");
@@ -1147,6 +1183,7 @@ public partial class RadialMenu : Control
                             "Nudge it anticlockwise");
                         Add("Turn Right", "compass", () => Session.Request("home-turn", new { target = t.ObjectId, degrees = 45f }),
                             "Nudge it clockwise");
+                        list.Add(Category("Adjust", "compass", () => AdjustRing(t.ObjectId)));
                     }
                     break;
                 case ObjectKind.Item:
@@ -1199,6 +1236,19 @@ public partial class RadialMenu : Control
             if (!dead) list[2] = new RadialEntry { Label = "Attack", Glyph = "attack", Act = () => Session.Request("attack", new { target = t.ObjectId }) };
             // The player's own associate: its commands replace Attack and Special Attacks (docs/ASSOCIATE_COMMANDS.md).
             if (!dead && Fact("associate")) list = AssociateRoot(t);
+            // A companion told to stay is no longer an associate; the server knows whose it is and refuses anyone else.
+            else if (!dead && _homeInside && t.Kind == ObjectKind.Creature)
+                list.Add(new RadialEntry
+                {
+                    Label = "Bring Along", Glyph = "command", Detail = "A companion that stayed comes with you again",
+                    Act = () => Session.Request("home-stay", new { target = t.ObjectId, follow = 1 }),
+                });
+            if (!dead && Fact("associate") && _homeInside)
+                list.Add(new RadialEntry
+                {
+                    Label = "Stay Here", Glyph = "command", Detail = "Your companion waits in this room",
+                    Act = () => Session.Request("home-stay", new { target = t.ObjectId }),
+                });
             // Another player: the Party ring at NW (docs/PARTY.md; the place is inferred).
             else if (PartyEntry(t) is { } party && list[7].Hidden)
             {
@@ -1377,14 +1427,111 @@ public partial class RadialMenu : Control
                 Label = "Leave Home", Glyph = "exit", Detail = "Back to where you came in",
                 Act = () => Session.Request("home-leave"),
             },
-            Door("Open to Nobody", 0, "Only you can be here"),
-            Door("Open to Party", 1, "Your associates may come in"),
-            Door("Open to Anyone", 2, "Any player may come in"),
         };
+        // Who may visit is the main room's setting: the added rooms are never open to guests.
+        if (_homeRoom <= 0)
+        {
+            ring.Add(Door("Open to Nobody", 0, "Only you can be here"));
+            ring.Add(Door("Open to Party", 1, "Your associates may come in"));
+            ring.Add(Door("Open to Anyone", 2, "Any player may come in"));
+        }
+        ring.Add(Category("Build Home", "chest", BuildRing));
+        return ring;
+    }
+
+    /// <summary>
+    /// Where building lives: another room onto the house, the walk between rooms, the furniture standing in this room and,
+    /// in the main room, starting the room over. Furniture itself is set down from the pack (the item's "Furnish").
+    /// </summary>
+    List<RadialEntry> BuildRing()
+    {
+        var ring = new List<RadialEntry>();
+        if (_homeRoom <= 0)
+        {
+            bool full = _homeRooms >= _homeMaxRooms;
+            ring.Add(new RadialEntry
+            {
+                Label = "Add Room", Glyph = "chest",
+                Detail = full ? "Your home cannot take another room"
+                    : UiLanguage.F("Build another room onto your home ({0} gold)", _homeRoomCost),
+                Disabled = full,
+                Act = () => Session.Request("home-addroom"),
+            });
+            if (_homeYardOffered && !_homeYard)
+                ring.Add(new RadialEntry
+                {
+                    Label = "Add Yard", Glyph = "compass",
+                    Detail = UiLanguage.F("Lay out a yard beside your home ({0} gold)", _homeYardCost),
+                    Act = () => Session.Request("home-addyard"),
+                });
+        }
+        if (_homeRooms > 0 || _homeYard) ring.Add(Category("Rooms", "compass", RoomsRing));
+        if (_homeWares.Count > 0) ring.Add(Category("Furniture Shop", "chest", ShopRing));
         // A piece is aimed at and can land behind the player: the list is how one walks back to it.
         if (_homeFurniture.Count > 0) ring.Add(Category("Furniture", "chest", FurnitureRing));
-        ring.Add(Category("Rebuild Room", "chest", RefurbishRing));
+        if (_homeRoom <= 0)
+        {
+            ring.Add(new RadialEntry
+            {
+                Label = _homeGuestStore ? "Close Boxes to Guests" : "Open Boxes to Guests", Glyph = "lock",
+                Detail = _homeGuestStore ? "Only you may open the boxes" : "Guests may open the boxes in your home",
+                Act = () => Session.Request("home-guest-store", new { allowed = _homeGuestStore ? 0 : 1 }),
+            });
+            ring.Add(Category("Rebuild Room", "chest", RefurbishRing));
+        }
         return ring;
+    }
+
+    /// <summary>
+    /// Nudging a piece of furniture: slide it along the room (a step each press), raise or lower it, set its size or
+    /// put it back as it was. The server clamps everything (size 0.1 to 4, 2 metres a request, lift within 2 metres) and
+    /// saves the room after each change.
+    /// </summary>
+    List<RadialEntry> AdjustRing(uint id)
+    {
+        RadialEntry Step(string label, string detail, object change) => new()
+        {
+            Label = label, Glyph = "compass", Detail = detail,
+            Act = () => Session.Request("home-furniture-adjust", change),
+        };
+        const float step = 0.25f, lift = 0.1f;
+        return
+        [
+            Step("Slide East", "A quarter metre along the room", new { @object = id, moveX = step }),
+            Step("Slide West", "A quarter metre along the room", new { @object = id, moveX = -step }),
+            Step("Slide North", "A quarter metre along the room", new { @object = id, moveY = step }),
+            Step("Slide South", "A quarter metre along the room", new { @object = id, moveY = -step }),
+            Step("Raise", "A little higher off the floor", new { @object = id, moveZ = lift }),
+            Step("Lower", "A little lower", new { @object = id, moveZ = -lift }),
+            Step("Size: Small", "Three quarters of its size", new { @object = id, scale = 0.75f }),
+            Step("Size: Large", "One and a quarter times its size", new { @object = id, scale = 1.25f }),
+            Step("Size: Huge", "Twice its size", new { @object = id, scale = 2f }),
+            Step("Reset Size and Tilt", "Back to its own size, level on the floor", new { @object = id, reset = true }),
+        ];
+    }
+
+    /// <summary>What the module sells for the home: one wedge each, the price in the detail; the server takes the gold.</summary>
+    List<RadialEntry> ShopRing() =>
+        _homeWares.Select(ware => new RadialEntry
+        {
+            Label = ware.Name, Glyph = "chest",
+            Detail = UiLanguage.F("{0} gold", ware.Cost),
+            Act = () => Session.Request("home-buy", new { row = ware.Row }),
+        }).ToList();
+
+    /// <summary>The rooms of the home, the main one first; the room the player stands in cannot be chosen.</summary>
+    List<RadialEntry> RoomsRing()
+    {
+        var rooms = Enumerable.Range(0, _homeRooms + 1).ToList();
+        if (_homeYard) rooms.Add(9);
+        return rooms.Select(room => new RadialEntry
+        {
+            Label = room == 0 ? "Main Room" : room == 9 ? "Yard" : UiLanguage.T("Room") + " " + (room + 1),
+            Glyph = "compass",
+            Detail = room == _homeRoom ? "You are here" : "Walk to this room",
+            Disabled = room == _homeRoom,
+            Act = () => Session.Request("home-room", new { room }),
+        }).ToList();
     }
 
     /// <summary>Players whose homes are open to this one; the server checks it again when the visit is made.</summary>

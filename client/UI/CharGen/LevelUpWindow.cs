@@ -141,7 +141,7 @@ public partial class LevelUpWindow : UiTheme.Window
                 _steps = new LevelSteps
                 {
                     Model = _model, Content = Session.Content, Choice = () => _choice, Plan = () => _plan,
-                    Changed = () => { Validate(); Render(); }, Describe = Describe, Recommend = Recommend,
+                    Changed = () => { Validate(); Render(); }, Describe = Describe, DescribeText = (title, text) => _f.SetDescription(title, text, null), Recommend = Recommend,
                     Request = (kind, data) => Session.Request(kind, data),
                 };
                 FamiliarRule();
@@ -400,8 +400,8 @@ public partial class LevelUpWindow : UiTheme.Window
             card.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             card.Selected = c.Id == _choice.Class;
             card.Disabled = !c.Available;
-            if (e?.Bool("prestige") == true) card.Trailing.AddChild(Chip.Create("Prestige", Palette.Plot));
-            if (c.Level > 0) card.Trailing.AddChild(Chip.Create("Current", Palette.Accent));
+            if (e?.Bool("prestige") == true) card.Chips.AddChild(Chip.Create("Prestige", Palette.Plot));
+            if (c.Level > 0) card.Chips.AddChild(Chip.Create("Current", Palette.Accent));
             var cls = c;
             if (!c.Available)
                 card.Tooltip = () => Tip.Card(m.ClassName(cls.Id), "Not available yet", footer: string.Join("\n", cls.Reasons), width: 300);

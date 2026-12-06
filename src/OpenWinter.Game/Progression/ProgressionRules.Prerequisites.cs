@@ -157,11 +157,13 @@ public static partial class ProgressionRules
         if (!ClassExists(w, cls)) { Rule("EXISTS", 1, 0, false, "That class does not exist."); return list; }
         string name = ClassName(w, cls);
         bool open = IsPlayerClass(w, cls);
-        Rule("PLAYERCLASS", 1, open ? 1 : 0, open, $"{name} is not available to players.", waived: !player);
+        // Forced racial Hit Dice: the race's own class is open while its Hit Dice are owed, whatever its table says.
+        bool racialDice = Rules.ForkRacialHitDice.Taking(w, c, cls);
+        Rule("PLAYERCLASS", 1, open ? 1 : 0, open, $"{name} is not available to players.", waived: !player || racialDice);
         int total = c.TotalLevel, current = CreatureRules.ClassLevel(c, cls);
         Rule("LEVELCAP", CreatureRules.MaxLevel, total, total < CreatureRules.MaxLevel, "The maximum level has been reached.");
         bool prestige = IsPrestige(w, cls);
-        Rule("FIRSTLEVEL", 1, total, !(total == 0 && prestige), $"{name} is a prestige class and cannot be taken at first level.", waived: !prestige);
+        Rule("FIRSTLEVEL", 1, total, !(total == 0 && prestige), $"{name} is a prestige class and cannot be taken at first level.", waived: !prestige || racialDice);
         // A player's own multiclass limit (NWNX_Creature_SetMulticlassLimit) lowers the server's for classes not yet taken.
         int maxClasses = MaxClasses(w);
         if (c.IsPC && c.Overrides is { MulticlassLimit: > 0 } mc) maxClasses = Math.Min(maxClasses, mc.MulticlassLimit);
@@ -181,6 +183,8 @@ public static partial class ProgressionRules
         int epic = Classes(w).GetInt(cls, "EpicLevel", -1);
         if (epic > 0 && current >= epic && !(capped && max == 10))
             Rule("CLASSEPIC", FirstEpicLevel, total + 1, total + 1 >= FirstEpicLevel, $"{name} levels past {epic} need an epic character (level {FirstEpicLevel} or higher).");
+        string? racialHd = Rules.ForkRacialHitDice.Refusal(w, c, cls);
+        Rule("RACIALHD", 1, racialHd == null ? 1 : 0, racialHd == null, racialHd ?? "", waived: racialHd == null);
         // The class's own conditions kept in rules code: a monster class's, or the Baelnorn's phylactery stage.
         string? monster = Rules.ForkMonsterClass.Refusal(w, c, cls) ?? Rules.BaelnornRules.Refusal(w, c, cls);
         Rule("MONSTERCLASS", 1, monster == null ? 1 : 0, monster == null, monster ?? "", waived: monster == null);
@@ -192,7 +196,7 @@ public static partial class ProgressionRules
         Rule("OATH", 1, oath ? 0 : 1, !oath, $"You have broken your oath and need an atonement before taking {name} levels.", "alignment", waived: !oath);
         // A fallen class (request 420): listed only when it refuses.
         if (Rules.ForkFallen.Is(w, c, cls)) Rule("FALLEN", 1, 0, false, $"You have fallen from {name} and need an atonement before taking more levels.", "alignment");
-        list.AddRange(TablePrerequisites(w, c, cls, checkVariables));
+        list.AddRange(TablePrerequisites(w, c, cls, checkVariables && !racialDice));
         return list;
     }
 

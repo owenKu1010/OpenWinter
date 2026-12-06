@@ -80,6 +80,8 @@ public sealed class ForkFlight : IWorldSystem
     public static int Stat(World? w, Creature c, string local, string column, int fallback = 0) => Int(c, local, fallback);
 
     public static bool HasWings(World w, Creature c) => Stat(w, c, SpeedLocal, "Speed") > 0;
+    /// <summary>接口 503: the creature is diving at something now.</summary>
+    public bool IsDiving(uint id) => _dives.ContainsKey(id);
     /// <summary>In the air by these rules (not by a spell or a class ability that only sets OW_FLY).</summary>
     public static bool IsAloft(Creature c) => Int(c, StateLocal) != 0;
     static bool TooYoung(Creature c) => c.TotalLevel < Int(c, HitDiceLocal) && !SavantForm.Flies(c);

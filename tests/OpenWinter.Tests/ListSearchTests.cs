@@ -3,6 +3,9 @@ using Xunit;
 
 public class ListSearchTests
 {
+    // The class reasons read their wording from cn.tsv, whichever test class runs first.
+    static ListSearchTests() => OpenWinter.Tests.ClassReasonTable.Install();
+
     [Theory]
     [InlineData("", true)]
     [InlineData("  ", true)]

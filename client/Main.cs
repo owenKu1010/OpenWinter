@@ -235,6 +235,8 @@ public partial class Main : Node3D
             world.PnpOffChoice = Settings.Current.Gameplay.PnpOff;
             world.PnpOff2Choice = Settings.Current.Gameplay.PnpOff2;
             world.NeutralClericsInflict = Settings.Current.Gameplay.NeutralClericsInflict;
+            // PRC8's module switches: the host's values are written each time a module loads, a saved game's too.
+            foreach (var (name, value) in Settings.Current.Gameplay.PrcSwitchChoices()) world.PrcSwitchChoices[name] = value;
             {
                 void Convenience(Preferences.GameSettings s)
                 {
@@ -248,6 +250,8 @@ public partial class Main : Node3D
                     _server.World.PnpOffChoice = s.Gameplay.PnpOff;
                     _server.World.PnpOff2Choice = s.Gameplay.PnpOff2;
                     _server.World.NeutralClericsInflict = s.Gameplay.NeutralClericsInflict;
+                    var prc = s.Gameplay.PrcSwitchChoices();
+                    if (!prc.OrderBy(p => p.Key).SequenceEqual(_server.World.PrcSwitchChoices.OrderBy(p => p.Key))) _server.World.ChoosePrcSwitches(prc);
                 }
                 Settings.Changed += Convenience;
                 TreeExiting += () => Settings.Changed -= Convenience;
@@ -263,6 +267,7 @@ public partial class Main : Node3D
             // A loaded game keeps the rules it was saved with; a new one starts with the player's choice.
             if (!_args.ContainsKey("load")) world.ClassicChoice = Settings.Current.Gameplay.ClassicRules;
             if (!_args.ContainsKey("load")) world.TurnBasedChoice = Settings.Current.Gameplay.TurnBased;
+            if (!_args.ContainsKey("load")) world.RacialHitDiceChoice = Settings.Current.Gameplay.RacialHitDice;
             if (!_args.ContainsKey("load"))
                 foreach (var (code, newVersion) in Settings.Current.Gameplay.SystemChoices()) world.SystemChoices[code] = newVersion;
             world.LoadModule();
@@ -285,6 +290,42 @@ public partial class Main : Node3D
                 LoadOnLogin = _args.GetValueOrDefault("load"), // Load Game / Continue from the main menu
             });
             GD.Print($"[server] module loaded: {world.Areas.Count} areas in {sw.ElapsedMilliseconds} ms");
+            // The AI Dungeon Master: off unless config/local.json has an enabled "aiDm" object.
+            // The Options page wins when it is switched on; otherwise the file (for hosts who set it up by hand).
+            {
+                var aiDm = world.System<OpenWinter.Game.AiDm.AiDmSystem>();
+                string aiDmLogs = System.IO.Path.Combine(cfg.WriteRoot ?? cfg.UserRoot, "logs");
+                var o = Settings.Current.AiDm;
+                if (!o.Enabled) aiDm.ConfigureFromFile(cfg.SourcePath, aiDmLogs);
+                else
+                    try
+                    {
+                        bool[] levels = [true, o.Npcs, o.Encounters, o.Rewards];
+                        aiDm.Configure(new OpenWinter.Game.AiDm.AiDmSettings
+                        {
+                            Plan = !o.PlanEnabled || o.PlanModel.Trim().Length == 0 ? null : new OpenWinter.Game.AiDm.AiDmSettings
+                            {
+                                Enabled = true,
+                                Provider = o.PlanProvider != 0 ? OpenWinter.Game.AiDm.AiDmProviderKind.OpenAiCompatible : OpenWinter.Game.AiDm.AiDmProviderKind.Anthropic,
+                                Model = o.PlanModel.Trim(), Endpoint = OpenWinter.Client.Preferences.AiDmOptions.EndpointOf(o.PlanProvider, o.PlanEndpoint),
+                                ApiKey = o.PlanApiKey.Length > 0 || o.PlanProvider != o.Provider ? o.PlanApiKey : o.ApiKey,
+                                Levels = levels, MaxOutputTokens = 2000, Effort = "medium",
+                                TimeoutSeconds = OpenWinter.Client.Preferences.AiDmOptions.TimeoutOf(o.PlanProvider, planning: true),
+                                MaxCallsPerMinute = Math.Clamp(o.CallsPerMinute, 1, 60),
+                                DailyTokenBudget = Math.Max(0, o.DailyKiloTokens) * 1000L,
+                            },
+                            Enabled = true,
+                            Provider = o.Provider != 0 ? OpenWinter.Game.AiDm.AiDmProviderKind.OpenAiCompatible : OpenWinter.Game.AiDm.AiDmProviderKind.Anthropic,
+                            Model = o.Model, Endpoint = OpenWinter.Client.Preferences.AiDmOptions.EndpointOf(o.Provider, o.Endpoint), ApiKey = o.ApiKey,
+                            Levels = levels,
+                            TimeoutSeconds = OpenWinter.Client.Preferences.AiDmOptions.TimeoutOf(o.Provider, planning: false),
+                            MaxCallsPerMinute = Math.Clamp(o.CallsPerMinute, 1, 60),
+                            DailyTokenBudget = Math.Max(0, o.DailyKiloTokens) * 1000L,
+                        }, null, aiDmLogs);
+                        GD.Print($"[aidm] on (options): {o.Provider switch { 0 => "Claude", 2 => "DeepSeek", 3 => "Command Code", _ => "local/other" }}, model {o.Model}");
+                    }
+                    catch (Exception e) { GD.PushWarning($"[aidm] not started: {e.Message}"); }   // e.g. no key at all: the game still starts
+            }
             if (int.TryParse(_args.GetValueOrDefault("hour"), out var hour)) world.Clock.Set(hour, 0, 0, 0);
             var (loop, serverEnd) = LoopbackConnection.CreatePair();
             _server.Accept(serverEnd);
@@ -413,6 +454,14 @@ public partial class Main : Node3D
         hud.AddChild(ClassPanel);
         ClassPanelNotice.Watch(ClassPanel, hud);
         _session.NotifyReceived += m => { if (m.Kind == ClassPanelWindow.NotifyKind) ClassPanel.Receive(System.Text.Json.JsonDocument.Parse(m.Json).RootElement); };
+        // A script's EndGame (a chapter's last conversation: "EndGame("")" after ExportSingleCharacter) ends the
+        // module for everyone and goes back to the main menu; the ending movie is not played. A moment first, so
+        // the export message can be read.
+        _session.NotifyReceived += m =>
+        {
+            if (m.Kind != "end-game") return;
+            GetTree().CreateTimer(2.0).Timeout += ExitToMainMenu;
+        };
         ActionBar.ClassPanel = ClassPanel;
         // The status channel (ForkStatus): rows without a group are the strip's chips, rows with one join the class panel.
         hud.Status.User = ClassPanel.User;
@@ -433,7 +482,11 @@ public partial class Main : Node3D
             else hud.Status.Press(r);
         });
         // The key works under both interfaces (the classic one has no button for it); nothing to show, nothing opens.
-        _input.ToggleClassPanel = () => { if (ClassPanel.Visible || ClassPanel.Groups.Count > 0) ClassPanel.Toggle(); };
+        _input.ToggleClassPanel = () =>
+        {
+            if (ClassPanel.Visible || ClassPanel.Groups.Count > 0) ClassPanel.Toggle();
+            else _chatLog?.Feedback(OpenWinter.Client.UI.Kit.UiLanguage.T("None of your classes has a panel to show yet. A class panel appears here as soon as you have one of the abilities it shows."));   // pressed K and nothing happened: say why
+        };
         hud.AddChild(new CraftWindow { Session = _session });
         hud.AddChild(new UI.HudParts.SecondSight { Session = _session });   // request 417: a far eye's view
         var rite = new DragonRiteWindow { Session = _session };   // request 425: the dragonblood rebirth
@@ -445,6 +498,7 @@ public partial class Main : Node3D
         var enchant = new EnchantWindow { Session = _session };
         hud.AddChild(enchant);
         hud.OpenCraft = enchant.Open;
+        CraftNotice.Watch(_session, hud);
         enchant.VisibilityChanged += () => { if (enchant.Visible) dialog.LeaveFor(); };
         // CCOH's own version (設計-C-CCOH原生化.md batch 1; request 459): on the HUD's menu buttons
         var look = new LookWindow { Session = _session };
@@ -463,6 +517,7 @@ public partial class Main : Node3D
         UI.RodFixed.Watch(_session);   // request 397: the immovable rod's Release and Push on the radial menu
         UI.CheatWindow.Party = UI.GraftWindow.Party;   // CCOH batch 4: cheat console and transform (request 459, FORK_API 73)
         hud.OpenCheat = () => UI.CheatWindow.Toggle(hud, _session);
+        hud.OpenAiDm = () => UI.AiDmWindow.Toggle(hud, _session);
         hud.AddChild(new PromptWindow { Session = _session });   // request 462: a script asks for a line or a creature
         hud.QuickbarSlot2.AddChild(new ActionBar { Session = _session, Casting = Casting, Main = ActionBar, RowPage = 1 });
         hud.QuickbarSlot3.AddChild(new ActionBar { Session = _session, Casting = Casting, Main = ActionBar, RowPage = 2 });
@@ -815,6 +870,8 @@ public partial class Main : Node3D
         else if (_args.TryGetValue("capture-visual", out var visualDir)) _ = CaptureVisual(visualDir);
         else if (_args.TryGetValue("capture-shaders", out var shadersDir)) _ = CaptureShaders(shadersDir);
         else if (_args.TryGetValue("capture-classic-sheets", out var sheetsDir)) _ = UI.Classic.Sheets.SheetsCapture.Run(sheetsDir, Shot, Wait, () => GetTree().Quit());
+        else if (_args.TryGetValue("capture-aidm", out var aiDmDir)) _ = CaptureAiDm(aiDmDir);
+        else if (_args.TryGetValue("capture-aidm-panel", out var aiDmPanelDir)) _ = CaptureAiDmPanel(aiDmPanelDir);
         else if (_args.TryGetValue("capture-dm", out var dmDir)) _ = _dm.Capture(dmDir, Shot, Wait, () => GetTree().Quit());
         else if (_args.TryGetValue("capture-style-switch", out var switchDir)) _ = UI.Classic.StyleSwitchCapture.Run(switchDir, new UI.Classic.StyleSwitchCapture.PlayerInputHandle(_input), Shot, Wait, () => GetTree().Quit());
         else if (_args.TryGetValue("capture-classic-hud", out var classicHudDir)) _ = UI.Classic.ClassicHudCapture.Run(classicHudDir, Shot, Wait, () => GetTree().Quit());
@@ -1085,7 +1142,8 @@ public partial class Main : Node3D
         await Wait(0.3);
         await Shot(dir, "01_gender");
         gen.GoTo(UI.CharGen.CharGenWindow.Step.Race);
-        gen.SetRace(1);
+        // --chargen-race N: a race the server allows (a drow-only NWSync world has no elves).
+        gen.SetRace(int.TryParse(_args.GetValueOrDefault("chargen-race"), out var captureRace) ? captureRace : 1);
         await Wait(0.4);
         await Shot(dir, "02_race");
         gen.ShowRefined(true);

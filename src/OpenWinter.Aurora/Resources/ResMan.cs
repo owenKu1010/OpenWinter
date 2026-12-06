@@ -174,7 +174,7 @@ public sealed partial class ResMan : IDisposable
         foreach (var pack in new[] { "Textures_Tpa", "Tiles_Tpa", "xp1_tex_tpa", "xp2_tex_tpa", "GUI_32bit", "XP1_GUI", "xp2_gui" })
         {
             var path = Path.Combine(Paths.GameRoot, "data", "txpk", pack + ".erf");
-            if (File.Exists(path)) Add(new ErfSource(path));
+            if (File.Exists(path)) AddArchive(path);
         }
         foreach (var key in new[] { Path.Combine("lang", Paths.Language, "data", "nwn_base_loc.key"), Path.Combine("data", "nwn_base.key") })
         {
@@ -208,7 +208,7 @@ public sealed partial class ResMan : IDisposable
             rm.Add(module);
             rm.ModuleSource = module;
             rm.AddBaseGame();
-            var customTlk = ifo.GetString("Mod_CustomTlk");
+            var customTlk = ModuleTlk(ifo);
             if (!string.IsNullOrEmpty(customTlk) && paths.Tlk(customTlk) is { } tlk)
                 rm.Talk = new TalkTable(File.Exists(paths.BaseTlk) ? File.ReadAllBytes(paths.BaseTlk) : null, File.ReadAllBytes(tlk));
             else if (!string.IsNullOrEmpty(customTlk) && synced?.Read(ResKey.Of(customTlk, ResType.Tlk)) is { } syncedTlk)
@@ -263,7 +263,7 @@ public sealed partial class ResMan : IDisposable
         foreach (var hak in haks.Where(h => NwSync.ManifestOfHak(h) == null))
         {
             var path = downloaded != null && downloaded.TryGetValue("hak:" + hak, out var got) ? got : Paths.Hak(hak);
-            if (File.Exists(path)) Add(new ErfSource(path));
+            if (File.Exists(path)) AddArchive(path);
             else if (synced == null) MissingHaks.Add(hak);
         }
         return synced;
@@ -273,10 +273,20 @@ public sealed partial class ResMan : IDisposable
     {
         var list = ifo.GetList("Mod_HakList");
         if (list.Count > 0)
-            foreach (var h in list) yield return h.GetString("Mod_Hak");
-        else if (ifo.GetString("Mod_Hak") is { Length: > 0 } single)
+            foreach (var h in list) yield return FileName(h.GetString("Mod_Hak"));
+        else if (FileName(ifo.GetString("Mod_Hak")) is { Length: > 0 } single)
             yield return single;
     }
+
+    /// <summary>The custom talk table a module.ifo names (without ".tlk"); empty when it names none.</summary>
+    public static string ModuleTlk(GffStruct ifo) => FileName(ifo.GetString("Mod_CustomTlk"));
+
+    /// <summary>
+    /// A file name as a module.ifo holds it, up to its first NUL: the original reads these as C strings, and some
+    /// tools write the terminator into the field ("ddf_zh\0" in the Chinese editions of the premium modules), which
+    /// would otherwise never match a file.
+    /// </summary>
+    static string FileName(string field) => field.IndexOf('\0') is >= 0 and var end ? field[..end] : field;
 
     /// <summary>
     /// The haks and the custom TLK (as "name.tlk") a module (a .mod/.nwm file or a module folder) asks for that aren't
@@ -295,7 +305,7 @@ public sealed partial class ResMan : IDisposable
             // A module made from an NWSync download has its haks and talk table in the manifest.
             bool synced = manifests.Count > 0 && manifests.All(m => NwSync.Has(paths, m));
             var missing = synced ? [] : haks.Where(h => h.Length > 0 && (NwSync.ManifestOfHak(h) is { } m ? !NwSync.Has(paths, m) : !File.Exists(paths.Hak(h)))).ToList();
-            if (!synced && ifo.GetString("Mod_CustomTlk") is { Length: > 0 } tlk && paths.Tlk(tlk) == null) missing.Add(tlk + ".tlk");
+            if (!synced && ModuleTlk(ifo) is { Length: > 0 } tlk && paths.Tlk(tlk) == null) missing.Add(tlk + ".tlk");
             return missing;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException) { return []; }

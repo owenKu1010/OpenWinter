@@ -261,20 +261,60 @@ public static partial class ProgressionRules
 
     /// <summary>A class's feat table (cls_feat_*): feat → (bit per List value 0..3, GrantedOnLevel or -1).</summary>
     public static IReadOnlyDictionary<int, (int Lists, int Granted)> ClassFeats(World w, int cls) =>
-        FeatCache.GetValue(Sub(w, Classes(w).Get(cls, "FeatsTable")), t =>
+        (Combat.ForkClassRules.Pnp(w) ? FeatCache : FeatCacheClassic).GetValue(Sub(w, Classes(w).Get(cls, "FeatsTable")), t =>
         {
+            bool pnp = Combat.ForkClassRules.Pnp(w);
             var map = new Dictionary<int, (int Lists, int Granted)>();
             for (int r = 0; r < t.RowCount; r++)
             {
                 int f = t.GetInt(r, "FeatIndex", -1);
-                if (f < 0 || t.Get(r, "List").Length == 0) continue;
+                if (f < 0 || t.Get(r, "List").Length == 0 || !RowApplies(t, r, pnp)) continue;
                 int list = t.GetInt(r, "List"), granted = t.GetInt(r, "GrantedOnLevel", -1);
                 var old = map.GetValueOrDefault(f, (0, -1));
                 map[f] = (old.Item1 | (1 << Math.Clamp(list, 0, 3)), old.Item2 > 0 ? old.Item2 : granted);
             }
             return map;
         });
-    static readonly ConditionalWeakTable<TwoDA, IReadOnlyDictionary<int, (int, int)>> FeatCache = new();
+    // One cache per rule set: the same world can be switched between them (request 473, ForkRules).
+    static readonly ConditionalWeakTable<TwoDA, IReadOnlyDictionary<int, (int, int)>> FeatCache = new(), FeatCacheClassic = new();
+
+    /// <summary>
+    /// Request 473: a feat table row (cls_feat_*, or fork_pick's) can say which rules it is for in the optional column ForkRules:
+    /// CLASSIC (the classic rules only), PNP (tabletop only); empty, **** or no column: both. Case does not matter.
+    /// </summary>
+    public static bool RowApplies(TwoDA t, int row, bool pnp)
+    {
+        string rules = t.Get(row, "ForkRules").Trim();
+        if (rules.Length == 0 || rules == "****") return true;
+        if (rules.Equals("CLASSIC", StringComparison.OrdinalIgnoreCase)) return !pnp;
+        if (rules.Equals("PNP", StringComparison.OrdinalIgnoreCase)) return pnp;
+        return true;
+    }
+
+    /// <summary>The same for a row of a class's feat table read directly (the world picks the rule set).</summary>
+    public static bool RowApplies(World w, TwoDA t, int row) => RowApplies(t, row, Combat.ForkClassRules.Pnp(w));
+
+    sealed record Universal(IReadOnlyDictionary<int, (int Lists, int Granted)> Rogue, HashSet<int> Feats);
+    static readonly ConditionalWeakTable<IReadOnlyDictionary<int, (int Lists, int Granted)>, Universal> UniversalCache = new();
+
+    /// <summary>
+    /// Request 477: a feat PRC puts in every class's feat table (the mount menu 1089, 2285, 2468, 2884, combat stances...) is not an
+    /// ability of any one class: both the fighter's (4) and the rogue's (8) table grant it (the granted list or a granted-on level, as
+    /// <see cref="ClassFeats"/> reads it). Worked out once per pair of tables, until the resources change.
+    /// </summary>
+    public static bool IsUniversalClassFeat(World w, int feat)
+    {
+        var fighter = ClassFeats(w, NwRules.ClassFighter);
+        var rogue = ClassFeats(w, NwRules.ClassRogue);
+        if (!UniversalCache.TryGetValue(fighter, out var cached) || !ReferenceEquals(cached.Rogue, rogue))
+        {
+            static bool Gives(IReadOnlyDictionary<int, (int Lists, int Granted)> t, int f) => t.TryGetValue(f, out var g) && ((g.Lists & 8) != 0 || g.Granted > 0);
+            var both = new HashSet<int>(fighter.Keys.Where(f => Gives(fighter, f) && Gives(rogue, f)));
+            UniversalCache.Remove(fighter);
+            UniversalCache.Add(fighter, cached = new Universal(rogue, both));
+        }
+        return cached.Feats.Contains(feat);
+    }
 
     public static bool FeatExists(World w, int feat) =>
         feat >= 0 && feat < FeatTable(w).RowCount && FeatTable(w).Get(feat, "LABEL").Length > 0 && FeatTable(w).Get(feat, "FEAT").Length > 0;
@@ -369,6 +409,8 @@ public static partial class ProgressionRules
         _ => true,
     };
 
+    const int FeatRebukeDragons = 28808;
+
     public static bool NeverTaken(World w, int feat) => FeatTable(w).GetInt(feat, "MinLevel") >= NeverLevel;
 
     /// <summary>
@@ -394,6 +436,10 @@ public static partial class ProgressionRules
                 Fail($"requires {AbilityColumns[a].ToUpperInvariant()} {t.GetInt(feat, FeatAbilityColumns[a])}.");
         if (t.Get(feat, "MINSPELLLVL").Length > 0 && HighestSpellLevel(w, before ?? after, arcaneOnly: false) < t.GetInt(feat, "MINSPELLLVL"))
             Fail($"requires the ability to cast level {t.GetInt(feat, "MINSPELLLVL")} spells.");
+        // Rebuke Dragons (Dragon Magic, 28808) is a turning of its own: it stands for Turn Undead in other feats' prerequisites (Divine Might).
+        if (have.Contains(FeatRebukeDragons) && !have.Contains(NwRules.FeatTurnUndead)) have = new HashSet<int>(have) { NwRules.FeatTurnUndead };
+        // fork_variant Counts (request 428): a variant that took a feat away may say the creature still counts as having it for prerequisites (the Soulborn cleric's Turn Undead).
+        if (ForkVariantEffects.CountsAs(w, after) is { Count: > 0 } counted && !counted.IsSubsetOf(have)) have = new HashSet<int>(have.Concat(counted));
         foreach (var col in new[] { "PREREQFEAT1", "PREREQFEAT2" })
             if (t.GetInt(feat, col, -1) is int p and >= 0 && !have.Contains(p) && !Rules.ForkFeatTables.StandsFor(w, have, p)) Fail($"requires {FeatName(w, p)}.");
         // A fork column for feats that need more than two others (Sudden Quicken needs six): "29;27440;...", every one of them.

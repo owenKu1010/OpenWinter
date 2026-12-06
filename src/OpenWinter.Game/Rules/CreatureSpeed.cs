@@ -34,6 +34,13 @@ public static partial class CreatureRules
     /// </summary>
     public static int LandSpeedFeet(World world, Creature c)
     {
+        int feet = LandSpeedFeetUncapped(world, c);
+        // 不照书清单·追加五 (request 244): a group in a metaconcert moves at 10 feet.
+        return Tabletop(world) && ForkMetaconcert.SpeedCapFeet(world, c) is { } cap ? Math.Min(feet, cap) : feet;
+    }
+
+    static int LandSpeedFeetUncapped(World world, Creature c)
+    {
         if (!Tabletop(world)) return RaceSpeedFeet(world, c) + ForkFeatGifts.Land(world, c);
         // A rider moves at its mount's speed (request 56).
         if (world.System<Combat.ForkMountSystem>().MountOf(c) is { } mount && mount != c) return LandSpeedFeet(world, mount);

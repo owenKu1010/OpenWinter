@@ -1,0 +1,29 @@
+Label	Verdict	ReplacedFeature	ExistingSlot	NewSlotProposal	BookQuote	Note
+ElfFoe	REPLACE_SLOT	1級宿敵	FAVORED_ENEMY_1		替換了標準巡林客1級的宿敵職業特性	slot FAVORED_ENEMY(lv1;5;10..) also exists; 1級對應FAVORED_ENEMY_1
+SubElfPaladinL1	REPLACE_SLOT	破邪斬	SMITE_EVIL		替換聖武士的標準破邪斬特性	book requires paladin lv1/3/5; module SMITE_EVIL granted lv3 (book smite is lv1)
+SubElfPaladinL5	REPLACE_SLOT	特殊坐騎	SPECIAL_MOUNT		替換標準聖武士的特殊坐騎	MOUNT[SCRIPT] lv5 also exists; book lv5 matches. Same-level elf paladin L3 (Free Spirit aura replaces AURA_COURAGE) not in worklist
+SubElfRangerL4	ENHANCE				可選精靈猎犬作動物伙伴(未言取代)	book only lets you choose elven hound as companion; replaces nothing named
+SubElfRangerL10	REPLACE_SLOT	10級第三個宿敵及其+2(+3)提升	FOE_10		替換了標準巡林客10級的第三個宿敵	slot FAVORED_ENEMY lv10 also candidate; elf gets 3rd foe at 15 instead
+SubElfWizardL1	REPLACE_SLOT	專精學派能力	WIZ_SPEC_SLOT		代替了標準法師可以專精於一個學派的能力	
+SubElfWizardL3	REPLACE_SLOT	魔寵傳遞接觸法術/與同類對話	WIZ_FAMILIAR		替換魔寵傳遞接觸法術與同類對話能力	no exact slot for familiar master abilities; WIZ_FAMILIAR is nearest; book lv3 (and lv7 for speak-with)
+SubElfWizardL5	REPLACE_SLOT	5級奖励專長	BONUS_5		替代了標準法師的5級獎勵專長	
+SubHalflingDruidL1	REPLACE_SLOT	自發施法(自發召喚)	SPONT_SUMMON		取代了標準德魯伊的自發施法能力	also DRU_SPONT_SUMMON lv1 exists (two slots for same feature)
+SubHalflingDruidL1_2	ENHANCE				強化而不是取代正常德魯伊的連結	
+SubHalflingDruidL5	REPLACE_SLOT	野性變身	WILD_SHAPE		取代了標準德魯伊的野性變身能力	also WILD_SHAPE_ANIMAL/WILD_SHAPE_USE_10/ELEMENTAL_SHAPE related slots
+SubHalflingDruidL13	REPLACE_NOSLOT	千面相(book lv13 Thousand Faces)			取代了標準德魯伊的千面相能力	module druid has no Thousand Faces slot/feat; no proposal
+SubHalflingMonkL1	REPLACE_SLOT	疾風連擊	FLURRY		替代了標準武僧的疾風連擊能力	also forbids benefit from improved flurry features
+SubHalflingMonkL2	REPLACE_SLOT	2級奖励專長	MONK_DEF_ARROW		取代標準武僧2級的奖励專長	module has no monk bonus feat slot at lv2; lv2 grant is MONK_DEF_ARROW (3.5 lv2 bonus feat); MONK_BONUS_1 is lv1. Verify mapping
+SubHalflingRogueL1	ENHANCE				加強而非取代了標準游蕩者的偷襲能力	also reduces melee sneak by 1d6
+SubHalflingRogueL3	REPLACE_SLOT	陷阱感知	TRAP_SENSE_3		取代了標準游蕩者的陷阱感知能力	TRAP_SENSE (lv3;6;..) also exists; replaces trap sense entirely
+SubHalflingRogueL10	REPLACE_SLOT	10級特殊能力	BONUS_10		取代了游蕩者10級得到的特殊能力	module has 3 lv10 rogue slots (BONUS_10, IMPROVED_EVASION, CRIPPLING_STRIKE); which one is the 'special ability' is ambiguous; BONUS_10 chosen
+SubRaptoranClericL1	REPLACE_SLOT	重甲擅長	CLERIC_HEAVY_ARMOR		替換了標準牧師1級得到的重甲擅長	
+SubRaptoranClericL1_2	ENHANCE				(未言取代)	Wind Affinity: no replacement stated
+SubRaptoranClericL3	ENHANCE				(未言取代,僅移除土系法術)	book calls it a replacing feature but names no class feature; removes earth-descriptor spells from cleric list and adds summons; spell-list change, no slot
+SubRaptoranClericL7	REPLACE_NOSLOT	異界盟約召喚非風元素生物的能力			替代能力替換了異界盟約召喚非風元素	planar ally restriction, no feat row/slot
+SubRaptoranFighterL1	REPLACE_SLOT	重甲熟悉	HEAVY_ARMOR		取代了標準戰士1級的重甲熟悉	
+SubRaptoranFighterL4	REPLACE_SLOT	4級奖励專長	BONUS_4		取代了標準戰士的4級奖励專長	
+SubRaptoranFighterL8	REPLACE_SLOT	8級奖励專長	BONUS_8		取代標準戰士8級的奖励專長	
+SubRaptoranSorcererL1	ENHANCE				選了任何枭人術士替換等級即得到	adds spells to sorcerer list; replaces nothing
+SubRaptoranSorcererL1_2	REPLACE_SLOT	1級魔寵能力	FAMILIAR		替代了標準術士1級的魔寵能力	
+SubRaptoranSorcererL5	REPLACE_NOSLOT	5級新學的一個2環已知法術			取代了標準術士5級學到的新2環法術	spell-known count change (one fewer 2nd-level known), no feat/slot; spell-list change
+SubRaptoranSorcererL11	REPLACE_NOSLOT	11級新學的一個5環已知法術			取代了標準術士11級學習新5環法術	spell-known count change (one fewer 5th-level known), no feat/slot

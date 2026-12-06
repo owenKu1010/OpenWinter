@@ -233,4 +233,25 @@ public class ForkTurningTests
         Table(s, ForkTurning.KindTable, "   Feat Race Only Flee Retry\n0  9600 **** 0 **** 6,2\n");
         Assert.True(ForkTurning.CanRetry(s.W, s.Pc));
     }
+
+    [DataTheory]
+    [InlineData(100, 20)]   // good: double
+    [InlineData(50, 20)]    // neutral: double
+    [InlineData(0, 10)]     // evil: as stated
+    public void AGoodOrNeutralRavenloftClericFailsOtherDubiousPowersChecksAtDoubleTheChance(int goodEvil, int chance)
+    {
+        using var s = new Scene(goodEvil: goodEvil);
+        Table(s, ForkTurning.KindTable, "   Feat Race Only Flee Retry\n0  9600 **** 0 **** 1\n");
+        Assert.Equal(10, ForkTurning.PowersChance(s.W, s.Pc, 10));                           // no Retry feat: not one of them
+        s.Pc.Feats.Add(9600);
+        Assert.Equal(chance, ForkTurning.PowersChance(s.W, s.Pc, 10));
+        Assert.Equal(chance == 20 ? 100 : 80, ForkTurning.PowersChance(s.W, s.Pc, 80));      // never above 100 %
+        Assert.Equal(0, ForkTurning.PowersChance(s.W, s.Pc, 0));
+        Assert.True(ForkTurning.PowersCheckFor(s.W, s.Pc, 100));                             // certain failure: counted and failed
+        Assert.Equal(1, s.Pc.Locals.Ints.GetValueOrDefault(ForkTurning.PowersChecksLocal));
+        Assert.Equal(1, s.Pc.Locals.Ints.GetValueOrDefault(ForkTurning.PowersFailsLocal));
+        s.W.Module.Locals.Ints["OW_RULES_CLASSIC"] = 1;
+        Assert.Equal(0, ForkTurning.PowersChance(s.W, s.Pc, 10));                            // classic rules: no powers checks
+        Assert.False(ForkTurning.PowersCheckFor(s.W, s.Pc, 100));
+    }
 }

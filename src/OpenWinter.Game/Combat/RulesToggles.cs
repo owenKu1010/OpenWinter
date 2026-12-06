@@ -32,9 +32,6 @@ public static class RulesToggles
     /// </summary>
     public static bool PnpItemNoStack;
 
-    /// <summary>PnP 魔宠：使用 PRC 的 prc_familiar（3.5 标准魔宠）而不是 NWN 的 hen_familiar（皮克精等）。</summary>
-    public static bool PnpFamiliars;
-
     /// <summary>
     /// PNP 重击范围：锐锋术 / 冲击武器（钝器版锐锋）/ 精通重击这类「范围翻倍」效果互不叠加，只算一次；
     /// 武器大师的 Ki Critical（+2 范围）属于加值，仍然叠加（3.5 规则如此）。

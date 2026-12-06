@@ -47,9 +47,9 @@ public sealed class ForkProjection : IWorldSystem
             || _w.System<ForkRemoteView>().SensorOf(body) != null || body.FamiliarController != null) return null;
         var at = new Location(area.Id, body.Position, body.FacingDegrees);
         if (_w.Inventory.CopyObject(body, at, null, SpiritTag, copyLocalState: false) is not Creature spirit) return null;
-        foreach (var item in spirit.Equipment.Where(kv => EquipSlot.Index(kv.Key) < 14).Select(kv => kv.Value).Concat(spirit.Inventory).ToList())
+        foreach (var item in spirit.Equipment.Where(kv => EquipSlot.Worn(kv.Key)).Select(kv => kv.Value).Concat(spirit.Inventory).ToList())
             _w.Destroy(item);
-        foreach (var slot in spirit.Equipment.Keys.Where(s => EquipSlot.Index(s) < 14).ToList()) spirit.Equipment.Remove(slot);
+        foreach (var slot in spirit.Equipment.Keys.Where(s => EquipSlot.Worn(s)).ToList()) spirit.Equipment.Remove(slot);
         spirit.Inventory.Clear();
         spirit.Gold = 0;
         spirit.Locals.Objects[BodyLocal] = body.Id;

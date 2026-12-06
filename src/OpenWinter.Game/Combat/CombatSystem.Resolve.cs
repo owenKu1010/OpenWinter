@@ -116,7 +116,7 @@ public sealed partial class CombatSystem
         bool riposte = false;
         if (hit && !a.Ranged && tc != null && TryParry(o, tState, out riposte)) { o.Parried = true; hit = false; o.Feedback.Add("Parried"); }
 
-        a.Fortified = hit && tc != null && OpenWinter.Game.Rules.BaelnornRules.Fortification(_world, tc) is > 0 and var fortified && Dice.Roll(100) <= fortified;
+        a.Fortified = hit && tc != null && OpenWinter.Game.Rules.ForkConstruct.Fortify(_world, tc) is > 0 and var fortified && Dice.Roll(100) <= fortified;
         if (hit && tc != null && OpenWinter.Game.Combat.ForkClassRules.Pnp(_world))
         {
             if (ForkSneak.Ward(_world, tc, "CRIT") is > 0 and var wc) a.WardCrit = Dice.Roll(100) <= wc;
@@ -265,7 +265,7 @@ public sealed partial class CombatSystem
                 ForkDeeds.Blow(a);
                 // A merciful mind arrow or weapon, or one made nonlethal (request 237): the damage lands on a cushion of hit points
                 // that is taken away again, and what got through counts as nonlethal.
-                var soft = tc != null && (SoulbowRules.Merciful(a) || KensaiRules.Merciful(a) || NonlethalWeapon(a)) && !HitPoints.TakesNoDamage(tc) ? tc : null;
+                var soft = tc != null && (SoulbowRules.Merciful(a) || KensaiRules.Merciful(a) || NonlethalWeapon(_world, a)) && !HitPoints.TakesNoDamage(tc) ? tc : null;
                 if (soft != null) CreatureRules.EnsureInit(_world, soft);      // its first wound sets its hit points; not onto the cushion
                 int before = soft?.CurrentHitPoints ?? 0;
                 if (soft != null) soft.CurrentHitPoints = before + MercyCushion;
@@ -667,7 +667,7 @@ public sealed partial class CombatSystem
             int imm = CreatureRules.ImmunityForSaveType(saveType);
             if (imm > 0 && CreatureRules.IsImmune(_world, c, imm, versus)) return 2;
         }
-        int bonus = CreatureRules.SavingThrow(_world, target, save, saveType) + HunterOfTheDeadRules.SaveBonus(_world, target, versus);
+        int bonus = CreatureRules.SavingThrow(_world, target, save, saveType, versus) + HunterOfTheDeadRules.SaveBonus(_world, target, versus);   // versus: the source of the save (a trap, a hazard, an enemy)
         int roll = Dice.Roll(20);
         return roll == 20 || (roll != 1 && roll + bonus >= dc) ? 1 : 0;
     }

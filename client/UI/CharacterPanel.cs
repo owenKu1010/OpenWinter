@@ -23,6 +23,8 @@ public partial class CharacterPanel : UiTheme.Window
     int _tab;
     /// <summary>专长页的搜索关键字（重绘后保留）。</summary>
     string _featFilter = "";
+    /// <summary>The feat whose details are open on the Feats page (feat.2da row), -1 for none; kept across redraws.</summary>
+    int _featSelected = -1;
     bool _trainedOnly;
     JsonDocument? _last;
     readonly Dictionary<string, Texture2D?> _icons = new();
@@ -36,10 +38,6 @@ public partial class CharacterPanel : UiTheme.Window
         "Skill points every level, a wizard's spells (bonus spells and save DCs), and skills such as Lore, Search and Spellcraft.",
         "Will saves, the spells of clerics, druids, paladins and rangers, and skills such as Heal, Listen and Spot.",
         "The spells of sorcerers and bards, turning undead, and social skills such as Persuade, Bluff and Intimidate.",
-    };
-    static readonly Dictionary<int, string> FeatCategories = new()
-    {
-        [5] = "Class and racial", [1] = "Combat", [2] = "Active combat", [3] = "Defensive", [4] = "Magical", [6] = "Other",
     };
 
     public static CharacterPanel Create(ClientSession session)
@@ -143,7 +141,11 @@ public partial class CharacterPanel : UiTheme.Window
         int flat = I(weapon, "flat");
         var text = $"{I(weapon, "diceMin")}-{I(weapon, "diceMax")}" + (flat > 0 ? $" + {flat}" : flat < 0 ? $" - {-flat}" : "");
         if (weapon.TryGetProperty("bonuses", out var bonuses) && bonuses.ValueKind == JsonValueKind.Array)
-            foreach (var b in bonuses.EnumerateArray()) text += $", +{S(b, "amount")} {S(b, "type")}";
+            foreach (var b in bonuses.EnumerateArray())
+            {
+                text += $", +{S(b, "amount")} {S(b, "type")}";
+                if (S(b, "vs") is { Length: > 0 } vs) text += " " + UiLanguage.F("vs {0}", UiLanguage.T(vs));
+            }
         return text;
     }
 
@@ -784,6 +786,7 @@ public partial class CharacterPanel : UiTheme.Window
         // 搜索框：按名字、分类或描述过滤（和升级界面的专长搜索是一个用法）；内容重绘后仍保留关键字
         var search = new LineEdit { PlaceholderText = UiLanguage.T("Search feats…"), ClearButtonEnabled = true, Text = _featFilter };
         box.AddChild(search);
+        box.AddChild(Ui.Text(UiLanguage.T("Click a feat to read its full description."), Ui.TextStyle.Small));
 
         var scroll = new ScrollContainer
         {
@@ -800,7 +803,55 @@ public partial class CharacterPanel : UiTheme.Window
         box.AddChild(scroll);
 
         var feats = d.GetProperty("feats").EnumerateArray().ToList();
-        var order = FeatCategories.Keys.ToList();
+        // 分类和升级界面的专长列表是一套：服务器给的 kind（"class:N" 按授予职业单列一组），没有就退回 TOOLSCATEGORIES。
+        string GroupOf(JsonElement f) => S(f, "kind").StartsWith("class:", StringComparison.Ordinal) ? S(f, "kind")
+            : FeatPicking.TabOf(S(f, "name"), I(f, "category").ToString(), S(f, "kind"));
+        string LabelOf(JsonElement f)
+        {
+            string g = GroupOf(f);
+            return g.StartsWith("class:", StringComparison.Ordinal) && S(f, "kindName").Length > 0 ? S(f, "kindName")
+                : UiLanguage.T(FeatPicking.Tabs.FirstOrDefault(t => t.Key == FeatPicking.TabOf(S(f, "name"), I(f, "category").ToString(), S(f, "kind"))).Label ?? "Other");
+        }
+        int OrderOf(string g) => Math.Max(0, Array.FindIndex(FeatPicking.Tabs, t => t.Key == (g.StartsWith("class:", StringComparison.Ordinal) ? "class" : g)));
+
+        // 点一个专长，下面就展开它的详情（名字、分类、完整说明）；悬停提示还在，但不是每个人都方便悬停。
+        var detail = new PanelContainer { Name = "FeatDetail", SizeFlagsHorizontal = SizeFlags.ExpandFill, Visible = false };
+        detail.AddThemeStyleboxOverride("panel", Styles.Box(Palette.Bg2, Palette.RadiusSmall, Palette.AccentDim, 1, 10, 8));
+        box.AddChild(detail);
+
+        void ShowDetail()
+        {
+            foreach (var c in detail.GetChildren()) { detail.RemoveChild(c); c.QueueFree(); }
+            var f = feats.Where(x => I(x, "id") == _featSelected).Cast<JsonElement?>().FirstOrDefault();
+            detail.Visible = f != null;
+            if (f is not { } feat) return;
+            var v = Ui.VBox(6);
+            detail.AddChild(v);
+            var head = Ui.HBox(10);
+            var iconFrame = new PanelContainer { SizeFlagsVertical = SizeFlags.ShrinkCenter };
+            iconFrame.AddThemeStyleboxOverride("panel", Styles.Box(new Color(0, 0, 0, 0.4f), 4, Palette.Line, 1, 1));
+            iconFrame.AddChild(new TextureRect { Texture = GameIcon(S(feat, "icon")), CustomMinimumSize = new Vector2(40, 40), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered });
+            head.AddChild(iconFrame);
+            var titles = Ui.VBox(2);
+            titles.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            titles.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+            titles.AddChild(Ui.Text(S(feat, "name"), Ui.TextStyle.Body, null, 17));
+            titles.AddChild(Ui.Text(LabelOf(feat) + UiLanguage.T("feat"), Ui.TextStyle.Small));
+            head.AddChild(titles);
+            var close = Ui.Ghost("✕");
+            close.TooltipText = UiLanguage.T("Close");
+            close.Pressed += () => { _featSelected = -1; ShowDetail(); };
+            head.AddChild(close);
+            v.AddChild(head);
+            string text = S(feat, "description");
+            var body = Ui.Text(text.Length > 0 ? text : UiLanguage.T("No description."), text.Length > 0 ? Ui.TextStyle.Reading : Ui.TextStyle.ReadingItalic, null, 15);
+            body.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            body.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            body.CustomMinimumSize = new Vector2(300, 0);
+            var scrollBody = new ScrollContainer { CustomMinimumSize = new Vector2(0, 150), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+            scrollBody.AddChild(body);
+            v.AddChild(scrollBody);
+        }
 
         void Fill()
         {
@@ -811,15 +862,14 @@ public partial class CharacterPanel : UiTheme.Window
             {
                 if (_featFilter.Length == 0) return true;
                 if (S(f, "name").Contains(_featFilter, StringComparison.OrdinalIgnoreCase)) return true;
-                int cat = I(f, "category");
-                if (FeatCategories.GetValueOrDefault(cat, "Other").Contains(_featFilter, StringComparison.OrdinalIgnoreCase)) return true;
+                if (LabelOf(f).Contains(_featFilter, StringComparison.OrdinalIgnoreCase)) return true;
                 return S(f, "description").Contains(_featFilter, StringComparison.OrdinalIgnoreCase);
             }
 
             var shown = feats.Where(Match).ToList();
-            foreach (var group in shown.GroupBy(f => FeatCategories.ContainsKey(I(f, "category")) ? I(f, "category") : 6).OrderBy(g => order.IndexOf(g.Key)))
+            foreach (var group in shown.GroupBy(GroupOf).OrderBy(g => OrderOf(g.Key)).ThenBy(g => g.Key, StringComparer.Ordinal))
             {
-                list.AddChild(Ui.Section($"{UiLanguage.T(FeatCategories[group.Key])}  ·  {group.Count()}"));
+                list.AddChild(Ui.Section($"{LabelOf(group.First())}  ·  {group.Count()}"));
                 var grid = new GridContainer { Columns = 2, SizeFlagsHorizontal = SizeFlags.ExpandFill };
                 grid.AddThemeConstantOverride("h_separation", 6);
                 grid.AddThemeConstantOverride("v_separation", 6);
@@ -829,9 +879,18 @@ public partial class CharacterPanel : UiTheme.Window
                     string name = S(f, "name");
                     var icon = GameIcon(S(f, "icon"));
                     var tile = new TipPanel { MouseFilter = MouseFilterEnum.Stop, SizeFlagsHorizontal = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, 44) };
-                    var normal = Styles.Box(Palette.Bg2, Palette.RadiusSmall, Palette.Line, 1, 6, 4);
+                    bool selected = I(f, "id") == _featSelected;
+                    var normal = Styles.Box(selected ? Palette.Bg3 : Palette.Bg2, Palette.RadiusSmall, selected ? Palette.Accent : Palette.Line, 1, 6, 4);
                     tile.AddThemeStyleboxOverride("panel", normal);
                     Hover(tile, normal, Styles.Box(Palette.Bg3, Palette.RadiusSmall, Palette.AccentDim, 1, 6, 4));
+                    int featId = I(f, "id");
+                    tile.GuiInput += e =>
+                    {
+                        if (e is not InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) return;
+                        _featSelected = _featSelected == featId ? -1 : featId;
+                        ShowDetail();
+                        Fill();
+                    };
                     var h = Ui.HBox(8);
                     h.MouseFilter = MouseFilterEnum.Ignore;
                     tile.AddChild(h);
@@ -845,8 +904,8 @@ public partial class CharacterPanel : UiTheme.Window
                     n.AutowrapMode = TextServer.AutowrapMode.WordSmart;
                     n.CustomMinimumSize = new Vector2(110, 0);
                     h.AddChild(n);
-                    int category = I(f, "category");
-                    tile.Tooltip = () => Tip.Card(name, FeatCategories.GetValueOrDefault(category, "Other") + UiLanguage.T("feat"), S(f, "description"), icon, width: 380);
+                    string label = LabelOf(f);
+                    tile.Tooltip = () => Tip.Card(name, label + UiLanguage.T("feat"), S(f, "description"), icon, width: 380);
                     into.AddChild(tile);
                 }
                 // Feats of one kind (Weapon Focus of the simple weapons...) fold into one entry, the way the book lists them.
@@ -878,6 +937,7 @@ public partial class CharacterPanel : UiTheme.Window
 
         search.TextChanged += _ => Fill();
         Fill();
+        ShowDetail();
         return box;
     }
 

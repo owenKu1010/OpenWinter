@@ -217,7 +217,7 @@ public sealed class NullField : IWorldSystem
                 || lost.Count > 0 && (e.SubType & ~7) == su && e.Creator == c.Id && !(e.SpellId >= 0 && lost.Contains(e.SpellId));
             foreach (var e in c.Effects.ToList())
             {
-                if (e.SuppressedType != 0) { if (!Holds(e)) effects.SetSuppressed(c, e, false); }
+                if (e.SuppressedType != 0) { if (!Holds(e) && !_world.System<ForkRodFlame>().Holds(e)) effects.SetSuppressed(c, e, false); }
                 // A shape is held only by the field (接口 321), not by a creature's own loss of its supernatural abilities.
                 else if (Holds(e) && effects.CanSuppress(e, shapes: Stops(bits, e.SpellId))) effects.SetSuppressed(c, e, true);
             }

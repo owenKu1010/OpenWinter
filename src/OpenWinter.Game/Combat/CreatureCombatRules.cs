@@ -12,11 +12,15 @@ namespace OpenWinter.Game.Combat;
 public sealed record WeaponStats
 {
     public int BaseItem = -1;
+    /// <summary>The row of fork_weapons.2da the item is of (request 480; its figures are already in the dice, critical and type), or -1.</summary>
+    public int KindRow = -1;
+    /// <summary>Which of a weapon's "a或b" choices the wielder uses (the item int OW_WEAPON_MODE, 0 the first); -1 the last, the strongest.</summary>
+    public int Mode = -1;
     public int NumDice, Die;
     /// <summary>Threat range size (1 = 20 only, 2 = 19-20, ...).</summary>
     public int CritThreat = 1;
     public int CritMult = 2;
-    /// <summary>baseitems WeaponType: 1 piercing, 2 bludgeoning, 3 slashing, 4 piercing+slashing, 5 bludgeoning+piercing.</summary>
+    /// <summary>baseitems WeaponType: 1 piercing, 2 bludgeoning, 3 slashing, 4 piercing+slashing, 5 bludgeoning+piercing (6 bludgeoning+slashing, only from fork_weapons).</summary>
     public int Type = 2;
     public int Size;
     public int Wield;
@@ -104,7 +108,7 @@ public sealed partial class CreatureCombatRules : ICombatRules
     };
 
     /// <summary>baseitems.2da data for a weapon; the unarmed strike for null.</summary>
-    public WeaponStats Stats(Item? weapon) => weapon == null ? UnarmedStats : Stats(weapon.BaseItem);
+    public WeaponStats Stats(Item? weapon) => weapon == null ? UnarmedStats : ForkWeaponStats.Of(_w, weapon, Stats(weapon.BaseItem));
 
     public WeaponStats Stats(int baseItem)
     {
@@ -358,7 +362,7 @@ public sealed partial class CreatureCombatRules : ICombatRules
         a.TargetDeniedDex = DeniedDex(t, a.AttackerUnseen, a.FlatFooted) || ForkClassRules.Feinted(att, t) || _w.System<CombatSystem>().GrappleDeniesDex(t, att)
             || ForkRun.LosesDex(_w, t) || ForkClimb.LosesDex(_w, t) || ForkDeniedDex.Denied(_w, t);
         // Tabletop rules: by where everyone stands (ForkFlanking), melee only; the original: whom the target attacks.
-        a.Flanked = ForkClassRules.Pnp(_w)
+        a.Flanked = ForkClassRules.Pnp(_w) && _w.Pnp(PnpRule.Positioning)
             ? !a.Ranged && FlanksByPosition(att, t) && IsFlanked(a)
             : theirTarget != GameObject.InvalidId && theirTarget != att.Id && IsFlanked(a);
     }

@@ -120,7 +120,7 @@ public sealed partial class CombatSystem
         var k = EffectConstants.Of(_world);
         var e = new Effect { Type = NwRules.EffectAcDecrease, SubType = k.Extraordinary, Creator = c.Id, Tag = ChargeTag };
         e.Ints[0] = 2 + (target == null ? 0 : ChargeOf(c, target).Armor);
-        e.Ints[1] = NwRules.AcDodge;
+        e.Ints[1] = NwRules.AcDeflection;   // a plain penalty, not a dodge one: it stays when the charger is caught flat-footed or touched
         effects.Apply(e, k.Temporary, c, RoundSeconds);
     }
 

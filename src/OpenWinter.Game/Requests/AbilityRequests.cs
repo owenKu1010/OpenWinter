@@ -406,7 +406,7 @@ public static class AbilityRequests
             item = item.Id, name = item.Name.Resolve(r.World.Resources.Talk), icon = inv.Icon(item, r.Player), stack = item.StackSize,
             equippable = inv.Rules.EquipableSlots(item.BaseItem) != 0, equipped = r.Player.Equipment.ContainsValue(item),
             slot = Inventory.InventorySystem.SlotOf(r.Player, item),
-            equipSlots = inv.Rules.EquipableSlots(item.BaseItem),
+            equipSlots = inv.SlotMask(r.Player, item),
         }, r.Player);
     }
 
@@ -777,7 +777,7 @@ public static class AbilityRequests
         int rep = o is Creature ? w.Factions.ReputationOf(o, pc) : 50;
         var cr = o as Creature;
         var groundItem = o as Item;
-        int equipmentSlots = groundItem == null ? 0 : w.Inventory.Rules.EquipableSlots(groundItem.BaseItem);
+        int equipmentSlots = groundItem == null ? 0 : w.Inventory.SlotMask(pc, groundItem);
         return new
         {
             id = o.Id,

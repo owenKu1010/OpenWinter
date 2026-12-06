@@ -22,7 +22,7 @@ public partial class Hud : CanvasLayer
     /// <summary>Menu actions (set by Main before the HUD enters the tree).</summary>
     public Action? OpenCharacter, OpenInventory, OpenSpellbook, OpenJournal, OpenMap, Rest, OpenMenu, OpenLevelUp, OpenCraft;
     /// <summary>CCOH's own version (request 459): the appearance workshop, mounts and the companions' behaviour.</summary>
-    public Action? OpenLook, OpenMount, OpenHench, OpenCheat;
+    public Action? OpenLook, OpenMount, OpenHench, OpenCheat, OpenAiDm;
 
     public PlayerFrame Player = null!;
     public PartyFrames Party = null!;
@@ -105,6 +105,9 @@ public partial class Hud : CanvasLayer
         Toasts = new Toasts();
         top.AddChild(Toasts);
 
+        // Narration (the DM's or a script's): a caption across the upper middle, apart from the chat.
+        AddChild(new NarrationBanner { Session = Session });
+
         TopRight = Ui.VBox(8);
         TopRight.AnchorLeft = TopRight.AnchorRight = 1;
         TopRight.OffsetLeft = -236; TopRight.OffsetRight = -16; TopRight.OffsetTop = 16;
@@ -182,6 +185,8 @@ public partial class Hud : CanvasLayer
             // The appearance workshop opens from the handbook's appearance card only (the user, 12-06 "外觀工坊應該直接在冒險者手冊點就好 不必要在右下角").
             ("animal", "Mounts", "", () => OpenMount?.Invoke()),
             ("party", "Companions", "", () => OpenHench?.Invoke()),
+            // The AI Dungeon Master's panel (AiDmWindow): its requests, what it did, a pause for the host.
+            ("eye", "Dungeon Master", "", () => OpenAiDm?.Invoke()),
             // CCOH batch 4 (request 459, FORK_API 73): the server answers "disabled" unless a single-player host or a DM
             ("dice", "Cheat console", "", () => OpenCheat?.Invoke()),
             ("rest", "Rest", "R", () => Rest?.Invoke()),

@@ -11,8 +11,14 @@ static class PromptRequests
     [ClientRequest("rod-release")]
     static void RodRelease(Request r) => ForkRods.ReleaseFixed(r.World, r.Player, (uint)r.Int("item"));
 
+    [ClientRequest("rod-recall")]
+    static void RodRecall(Request r) => ForkRods.RecallSnake(r.World, r.Player);
+
     [ClientRequest("rod-push")]
     static void RodPush(Request r) => ForkRods.PushFixed(r.World, r.Player, (uint)r.Int("item"));
+
+    [ClientRequest("weapon-pull")]
+    static void WeaponPull(Request r) { if (r.World.Get<OpenWinter.Game.Objects.Item>((uint)r.Int("item")) is { } item) OpenWinter.Game.Combat.ForkGolems.Pull(r.World, r.Player, item); }
 
     [ClientRequest("prompt-choice-answer")]
     static void Choice(Request r) => ForkPrompt.AnswerChoice(r.Player, r.Int("id"), r.Int("index", -1), r.Bool("cancel"));

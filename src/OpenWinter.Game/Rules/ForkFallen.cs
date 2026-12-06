@@ -8,7 +8,7 @@ namespace OpenWinter.Game.Rules;
 /// the deity asks). The script decides the fall and calls <c>OpenWinter.Fallen</c>; the engine only keeps the state, a creature
 /// local int <c>OW_FALLEN_&lt;classes.2da row&gt;</c> = 1 (saved with the creature). While it stands every ability the class gives
 /// stops (the feats its feat table grants, the powers it manifests, its power points), the class takes no more levels, and
-/// the weapon and armor proficiency feats stay. Restoring it (atonement, by script) brings everything back. Tabletop rules only.
+/// the weapon and armor proficiency feats and the general feats PRC puts in every class's table (<see cref="ProgressionRules.IsUniversalClassFeat"/>) stay. Restoring it (atonement, by script) brings everything back. Tabletop rules only.
 /// </summary>
 public static class ForkFallen
 {
@@ -27,7 +27,15 @@ public static class ForkFallen
 
     /// <summary>Whether the class is fallen on the creature (tabletop rules; classic rules never know a fall).</summary>
     public static bool Is(World w, Creature c, int cls) =>
-        cls >= 0 && c.Locals.Ints.GetValueOrDefault(Prefix + cls) != 0 && ForkRaceGaps.Tabletop(w);
+        cls >= 0 && ForkRaceGaps.Tabletop(w) && (c.Locals.Ints.GetValueOrDefault(Prefix + cls) != 0 || LostItsDeity(w, c, cls));
+
+    /// <summary>
+    /// A class whose mantles come from a deity (the divine mind, <see cref="ForkMantles.ByDeity"/>) with no deity left to draw on is the book's
+    /// "ex-divine mind" (CPsi: one who goes against the deity's demands loses all the class's abilities and cannot advance until an atonement):
+    /// a creature that has levels in it and no deity counts as fallen, and is whole again the moment it is given one.
+    /// </summary>
+    static bool LostItsDeity(World w, Creature c, int cls) =>
+        c.Deity.Length == 0 && c.Classes.Any(k => k.Class == cls && k.Level > 0) && ForkMantles.ByDeity(w, cls);
 
     /// <summary>Whether any class of the creature is fallen.</summary>
     public static bool Any(World w, Creature c)
@@ -50,7 +58,7 @@ public static class ForkFallen
     /// </summary>
     public static bool Lost(World w, Creature c, int feat)
     {
-        if (!Any(w, c) || Proficiency(w, feat)) return false;
+        if (!Any(w, c) || Proficiency(w, feat) || ProgressionRules.IsUniversalClassFeat(w, feat)) return false;   // request 477: the general feats every class table grants stay
         bool fallenGives = false;
         foreach (var k in c.Classes)
         {

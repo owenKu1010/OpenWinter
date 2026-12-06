@@ -51,6 +51,7 @@ public class ForkTemplateTests
         Assert.Equal("Celestial", pc.Locals.Strings[ForkTemplates.ListLocal]);
         // Str +4, natural armour, DR 5/magic, fire and cold 10, disease, SR 5 + 1 per Hit Die
         Assert.Equal(7, Tagged(pc, "Celestial"));
+        Assert.Equal(4, ForkTemplates.AbilityBonus(w, pc, NwRules.AbilityStr));   // the sheet counts it as the character's own (white)
         var k = EffectConstants.Of(w);
         var sr = pc.Effects.Single(e => e.Tag == "OW_TEMPLATE_CELESTIAL" && e.Type == k["EFFECT_TYPE_SPELL_RESISTANCE_INCREASE"]);
         Assert.Equal(5 + Math.Max(1, pc.TotalLevel), sr.Ints[0]);
@@ -73,6 +74,7 @@ public class ForkTemplateTests
 
         Assert.Equal(1, ForkTemplates.Remove(w, pc, "Celestial"));
         Assert.Equal(0, Tagged(pc, "Celestial"));
+        Assert.Equal(0, ForkTemplates.AbilityBonus(w, pc, NwRules.AbilityStr));
         Assert.DoesNotContain(Darkvision, pc.Feats);
         Assert.Contains(Alertness, pc.Feats);
         Assert.Equal(ownType, pc.Locals.Ints.GetValueOrDefault(ForkCreatureType.Local));
@@ -98,6 +100,21 @@ public class ForkTemplateTests
         Assert.Equal(3, npc.Locals.Ints[ForkTemplates.PrcLaName]);
         ForkTemplates.Remove(w, npc, "Celestial");
         Assert.Equal(1, npc.Locals.Ints[ForkTemplates.PrcLaName]);
+    }
+
+    /// <summary>F8-75: the creation screen hears, per inherited template, whether the race chosen may take it (Types too), and dims the rest.</summary>
+    [DataFact]
+    public void TheCreationScreenHearsWhichTemplatesTheRaceMayTake()
+    {
+        var (f, w, _) = Setup(); using var fx = f;
+        string Ask(int race) => System.Text.Json.JsonSerializer.Serialize(OpenWinter.Game.Progression.ChargenRequests.PrcTemplates(w,
+            System.Text.Json.JsonDocument.Parse($"{{\"character\":{{\"race\":{race}}}}}").RootElement));
+        var human = System.Text.Json.JsonDocument.Parse(Ask(6)).RootElement;
+        Assert.False(human.GetProperty("classic").GetBoolean());
+        var take = human.GetProperty("templates").EnumerateArray().ToDictionary(t => t.GetProperty("label").GetString()!, t => t.GetProperty("canTake").GetBoolean());
+        Assert.Equal(new[] { "Celestial", "Fiendish", "DragonOnly" }, take.Keys);   // inherited ones only
+        Assert.True(take["Celestial"]);
+        Assert.False(take["DragonOnly"]);                                            // a human isn't a dragon
     }
 
     [DataFact]

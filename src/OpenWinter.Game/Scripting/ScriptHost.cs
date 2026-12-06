@@ -195,6 +195,9 @@ public sealed partial class ScriptHost : IScriptEngine
     /// <summary>Makes a compiled program available under a script name (CompileScript).</summary>
     public void Register(string resref, NcsProgram program) => _programs[resref] = program;
 
+    /// <summary>Whether a script of that name can be run (it is loaded or can be read and compiled).</summary>
+    public bool Has(string resref) => !string.IsNullOrEmpty(resref) && Program(resref) != null;
+
     /// <summary>Drops a loaded script, so its next run reads it from the resources again.</summary>
     public void Forget(string resref) => _programs.Remove(resref);
 

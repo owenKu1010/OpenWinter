@@ -3,6 +3,7 @@ using OpenWinter.Aurora.Formats;
 using OpenWinter.Aurora.Resources;
 using OpenWinter.Game;
 using OpenWinter.Game.Combat;
+using OpenWinter.Game.Inventory;
 using OpenWinter.Game.Objects;
 using OpenWinter.Game.Persistence;
 using OpenWinter.Game.Rules;
@@ -1036,10 +1037,19 @@ public class ForkCombatApiTests
         Assert.Equal(CombatSystem.ThrowNoWeapon, s.Combat.ThrowMelee(s.Pc, foe));
 
         var back = s.Give(s.Pc, EquipSlot.RightHand, s.Make(Longsword));
+        foreach (int col in new[] { "ReqFeat0", "ReqFeat1", "ReqFeat2", "ReqFeat3", "ReqFeat4" }.Select(c => s.W.Resources.TwoDA("baseitems").GetInt(Longsword, c, -1)).Where(f => f >= 0))
+            s.Pc.Feats.Add(col);                                                              // trained, so it can be taken in hand again
         back.Locals.Ints[CombatSystem.ReturningLocal] = 1;
         back.Locals.Ints[CombatSystem.ThrowingLocal] = 1;
         s.Roll(20, 20, 20);
         Assert.Equal(CombatSystem.ThrowHit, s.Combat.ThrowMelee(s.Pc, foe));
+        // DMG p.226: it comes back just before the thrower's next turn, and can't be used again until then (request 143)
+        Assert.NotEqual(back, s.Pc.Equipment.GetValueOrDefault(EquipSlot.RightHand));
+        Assert.True(ForkItemLock.InFlight(back));
+        Assert.False(s.W.Inventory.Equip(s.Pc, back, EquipSlot.Index(EquipSlot.RightHand)));
+        Assert.Equal(CombatSystem.ThrowNoWeapon, s.Combat.ThrowMelee(s.Pc, foe));           // nothing in hand to throw again
+        for (int i = 0; i < 65; i++) s.F.Server.Tick(.1f);
+        Assert.False(ForkItemLock.InFlight(back));
         Assert.Equal(back, s.Pc.Equipment.GetValueOrDefault(EquipSlot.RightHand));         // came back
 
         s.Classic();
@@ -1273,6 +1283,35 @@ public class ForkCombatApiTests
         Assert.Equal(open, ArmorAgainst(s, bow, foe));
         var sword = s.Make(Longsword);
         Assert.Equal(0, ForkShooting.CoverArmor(s.W, s.Combat.Rules.Context(s.Pc, foe, sword, false, s.Combat.Dice))); // melee: none
+    }
+
+    [DataFact]
+    public void MeleeAcrossALowWallHasCoverAndNoAttackOfOpportunityAndPositioningTurnsItOff()
+    {
+        // ApiLevel 237 (Positioning): PHB p.150-152, cover also in melee, from walls only; no attack of opportunity (so no threat) against cover.
+        using var s = Archer(out _);
+        var sword = s.Give(s.Pc, EquipSlot.RightHand, s.Make(Longsword));
+        var foe = s.Foe(1.4f, 0);
+        s.Pc.InCombat = true;
+        foe.InCombat = true;
+        var ctx = () => s.Combat.Rules.Context(s.Pc, foe, sword, false, s.Combat.Dice);
+        Assert.Equal(0, ForkShooting.CoverArmor(s.W, ctx()));
+        Assert.True(s.Combat.Threatens(s.Pc, foe));                                        // in reach and fighting
+        var p = s.Pc.Position;
+        ForkHeight.Add(s.Pc.Area!, new Vector2(p.X + 0.3f, p.Y - 1f), new Vector2(p.X + 1.1f, p.Y + 1f), 1.0f);   // a knee-high wall of earth between the two
+        Assert.Equal(ForkCover.Degree.Cover, ForkShooting.CoverOf(s.W, s.Pc, foe));
+        Assert.Equal(4, ForkShooting.CoverArmor(s.W, ctx()));
+        Assert.False(s.Combat.Threatens(s.Pc, foe));                                       // no attack of opportunity against cover
+        var between = s.Spawn(p.X + 0.7f, p.Y - 0.05f);                                    // a creature in the way gives soft cover to shots only
+        ForkHeight.Remove(s.Pc.Area!, 0);
+        Assert.Equal(0, ForkShooting.CoverArmor(s.W, ctx()));
+        between.Position += new Vector3(0, 5f, 0);
+
+        ForkHeight.Add(s.Pc.Area!, new Vector2(p.X + 0.3f, p.Y - 1f), new Vector2(p.X + 1.1f, p.Y + 1f), 1.0f);
+        s.W.Module.Locals.Ints[World.PnpOffVariable] = 1 << (int)PnpRule.Positioning;     // the Positioning part left out
+        Assert.False(s.W.Pnp(PnpRule.Positioning));
+        Assert.Equal(0, ForkShooting.CoverArmor(s.W, ctx()));
+        Assert.True(s.Combat.Threatens(s.Pc, foe));
     }
 
     // ------------------------------------------------------------------ 14: maneuvers and grapples for scripts
@@ -1908,10 +1947,10 @@ public class ForkCombatApiTests
         var foe = s.Foe(1.2f, 0);
         var sword = s.Give(foe, EquipSlot.RightHand, s.Make(Longsword));
         int hp = s.Pc.CurrentHitPoints;
-        AttackOutcome Hit(Item? w) { s.Roll(Enumerable.Repeat(15, 20).ToArray()); return s.Combat.Resolve(s.Combat.Rules.Context(foe, s.Pc, w, false, s.Combat.Dice)); }
+        AttackOutcome Hit(Item? w, int die = 15) { s.Roll(Enumerable.Repeat(die, 20).ToArray()); return s.Combat.Resolve(s.Combat.Rules.Context(foe, s.Pc, w, false, s.Combat.Dice)); }
 
         sword.Locals.Ints[CombatSystem.NonlethalWeaponLocal] = 1;
-        Assert.True(Hit(sword).Hit);
+        Assert.True(Hit(sword, 20).Hit);                                                      // a lethal weapon made nonlethal takes -4 to hit (request 142): only a 20 is sure
         Assert.Equal(hp, s.Pc.CurrentHitPoints);                                              // no lethal damage
         int soft = Nonlethal.Of(s.Pc);
         Assert.True(soft > 0);

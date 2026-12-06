@@ -197,7 +197,7 @@ public partial class InventoryPanel : UiTheme.Window
         s.DoubleClicked = item => Session.Request("unequip", new { item = item.Id });
         s.ContextRequested = ShowMenu;
         s.DroppedOnWorld = d => DropOnWorld(d.Item);
-        s.TooltipExtra = _ => new ItemTooltip.Extra { Hint = $"{name}  ·  double-click to take off  ·  right-click for options" };
+        s.TooltipExtra = _ => new ItemTooltip.Extra { Hint = $"{UiLanguage.T(name)}  ·  {UiLanguage.T("Double-click to take off")}  ·  {UiLanguage.T("Right-click for options")}" };
         _slots[slot] = s;
         return s;
     }
@@ -498,7 +498,16 @@ public partial class InventoryPanel : UiTheme.Window
     }
 
     ItemTooltip.Extra PackTooltip(ItemEntry item) =>
-        new() { Hint = $"Double-click to {PrimaryVerb(item)}  ·  drag to move, equip or drop  ·  right-click for options" };
+        new() { Hint = $"{UiLanguage.T(PrimaryHint(item))}  ·  {UiLanguage.T("Drag to move, equip or drop")}  ·  {UiLanguage.T("Right-click for options")}" };
+
+    /// <summary>The hint for a double-click, as a whole phrase so it can be translated.</summary>
+    static string PrimaryHint(ItemEntry item) => PrimaryVerb(item) switch
+    {
+        "open" => "Double-click to open",
+        "use" => "Double-click to use",
+        "equip" => "Double-click to equip",
+        _ => "Double-click to examine",
+    };
 
     static string PrimaryVerb(ItemEntry item) =>
         item.IsBag ? "open" : item.Info?.Usable == true && item.Info.Slots == 0 ? "use" : item.Info?.Slots > 0 ? "equip" : "examine";

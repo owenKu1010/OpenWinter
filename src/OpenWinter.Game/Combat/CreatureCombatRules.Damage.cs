@@ -22,12 +22,15 @@ public sealed partial class CreatureCombatRules
         if (KensaiRules.HarmsNothing(a)) return d;                // brilliant energy against undead, constructs, objects
         int mult = AlagharRules.Multiplier(a, (critical ? Math.Max(1, Critical(a).Multiplier) : 1) + ForkFlight.DiveExtra(a) + (a.ViciousStrike ? 1 : 0));
         int baseType = PhysicalType(a, s);
+        // A spiked shield bashes with its spikes (SRD "Shield, Spiked"): the blow is piercing rather than bludgeoning.
+        if (s.Wield == ForkShieldBash.WieldShield && a.Weapon is { } spikedShield && OpenWinter.Game.Rules.ForkGear.Spiked(spikedShield))
+            baseType = CombatK.DamagePiercing;
         var source = DamageSource(a);
 
         // A launcher's enhancement doesn't add damage (only damage power); melee and thrown weapons' does.
         int perRoll = StrengthDamage(a, s) + (a.Ranged && !a.Thrown ? 0 : Math.Max(0, Enhancement(a))) + SpecializationDamage(c, s)
             + ModeDamage(a) + FavoredEnemyDamage(a) + EnchantArrow(a) + SmiteDamage(a)
-            + (IsCriticalImmune(a) ? 0 : ForkClassRules.FoeDamageBonus(_w, c, a.Target, a.Ranged, a.Distance)) + a.Insight + ForkBonuses.ToDamage(_w, c, a) + a.ExtraDamage + ForkClassRules.ConsecratedPenalty(_w, c)
+            + (IsCriticalImmune(a) ? 0 : ForkClassRules.FoeDamageBonus(_w, c, a.Target, a.Ranged, a.Distance)) + Math.Max(a.Insight, ForkAttune.Bonus(_w, a)) + ForkBonuses.ToDamage(_w, c, a) + a.ExtraDamage + ForkClassRules.ConsecratedPenalty(_w, c)
             + DervishRules.DanceBonus(_w, a, s) + ForkRaceWords.DamageBonus(_w, this, a, s) + KensaiRules.LauncherDamage(a, Enhancement(a))
             + SoulbowRules.ArrowDamage(a, Enhancement(a), StrengthDamage(a, s))
             + HunterOfTheDeadRules.SmiteDamage(a) + Prc35Rules.SniperDamage(a) + AntiPaladinRules.Slaughter(a) + SavantForm.Mastery(a)
@@ -370,6 +373,7 @@ public sealed partial class CreatureCombatRules
             int bits = ItemPropertyRules.DamageTypeBits(typeRow);
             if (bits == 0) return;
             if (flatOnly && _w.Resources.TwoDA("iprp_damagecost").GetInt(costRow, "NumDice", 0) > 0) return;
+            if (a.CreatureWeapon && (bits & CombatK.DamageFire) != 0 && ForkRodFlame.Out(_w, a.Attacker)) return;   // a rod of flame extinguishing holds its flames down
             if ((bits & CombatK.PhysicalDamage) == CombatK.PhysicalDamage) bits = baseType; // "physical"
             int amount = RollDamageCost(a.Dice, costRow);
             result[bits] = Math.Max(result.GetValueOrDefault(bits), amount);
@@ -399,13 +403,30 @@ public sealed partial class CreatureCombatRules
     int EffectDamage(AttackContext a, DamageRoll d, int baseType, int limit)
     {
         int added = 0;
+        // Request 76: damage bonuses with a type (a marked effect, a spell in fork_bonus_type) count the largest of a type, by kind of damage.
+        Dictionary<int, ForkBonusTypes.Pool>? typed = null;
+        bool typing = ForkBonusTypes.NewPool(_w, penalty: false, ruled: false) != null;
         foreach (var e in a.Attacker.Effects)
         {
             if (e.Type != CombatK.EffectDamageIncrease || !EffectQueries.AppliesVersus(e, a.Target) || !ForkNextAttack.Fits(e, a.Target)) continue;
             if (added >= limit) break;
             int type = e.Ints[1];
+            if (typing && ForkBonusTypes.OfEffect(_w, e, ForkBonusTypes.Damage) is { } btype)
+            {
+                typed ??= new();
+                if (!typed.TryGetValue(type, out var pool)) typed[type] = pool = new();
+                pool.Add(btype, ForkBonusTypes.SourceOf(e), RollDamageCost(a.Dice, e.Ints[0]));
+                continue;
+            }
+            Put(type, Math.Min(RollDamageCost(a.Dice, e.Ints[0]), limit - added));
+        }
+        if (typed != null)
+            foreach (var (type, pool) in typed) if (Math.Min(pool.Total, limit - added) is > 0 and var amount) Put(type, amount);
+        return added;
+
+        void Put(int type, int amount)
+        {
             bool physical = type == CombatK.DamageBaseWeapon || type == 0 || (type & CombatK.PhysicalDamage) != 0;
-            int amount = Math.Min(RollDamageCost(a.Dice, e.Ints[0]), limit - added);
             if (physical) d.Add(baseType, amount);
             else
             {
@@ -414,7 +435,6 @@ public sealed partial class CreatureCombatRules
             }
             added += amount;
         }
-        return added;
     }
 
     /// <summary>Sneak attack dice the attacker has (the best feat of each chain), and death attack dice.</summary>

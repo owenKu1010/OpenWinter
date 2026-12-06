@@ -1,5 +1,6 @@
 using OpenWinter.Game.Combat;
 using OpenWinter.Game.Objects;
+using OpenWinter.Game.Progression;
 using OpenWinter.Game.Rules;
 
 namespace OpenWinter.Game.Requests;
@@ -52,6 +53,8 @@ public static class CharacterRequests
         int level = c.TotalLevel;
         var skillTable = res.TwoDA("skills");
         var featTable = res.TwoDA("feat");
+        var metaFeats = FeatKinds.MetaFeats(w);
+        var featClass = FeatKinds.ClassOf(w);
         var enc = res.TwoDA("encumbrance");
         int str = Math.Clamp(CreatureRules.AbilityScore(w, c, NwRules.AbilityStr), 0, Math.Max(0, enc.RowCount - 1));
         // 本轮每一击的命中加值：主手一条链、副手一条链（顺序与真正出招一致）
@@ -84,7 +87,7 @@ public static class CharacterRequests
             {
                 name = AbilityNames[i],
                 @base = CreatureRules.AbilityScore(w, c, i, baseOnly: true),
-                plain = CreatureRules.AbilityScore(w, c, i, baseOnly: true) + CreatureRules.SkinAbility(w, c, i),   // what shows white
+                plain = CreatureRules.AbilityScore(w, c, i, baseOnly: true) + CreatureRules.SkinAbility(w, c, i) + Rules.ForkTemplates.AbilityBonus(w, c, i),   // what shows white (the skin, and the templates)
                 score = CreatureRules.AbilityScore(w, c, i),
                 mod = CreatureRules.AbilityModifier(w, c, i),
             }).ToArray(),
@@ -160,6 +163,13 @@ public static class CharacterRequests
                     master = featTable.GetInt(f, "MASTERFEAT", -1),
                     masterName = FeatFamilies.MasterName(w, featTable.GetInt(f, "MASTERFEAT", -1)),
                     tier = FeatFamilies.Tier(w, f),
+                    // The finer kind the level-up list folds by (metamagic, divine, "class:N"...), and the class's name for "class:N".
+                    kind = FeatKinds.Of(w, f, Tlk("feat", f, "FEAT"), metaFeats, featClass),
+                })
+                .Select(f => new
+                {
+                    f.id, f.name, f.icon, f.category, f.description, f.master, f.masterName, f.tier, f.kind,
+                    kindName = f.kind.StartsWith("class:", StringComparison.Ordinal) && int.TryParse(f.kind[6..], out int cls) ? Tlk("classes", cls, "Name") : "",
                 })
                 .Where(f => f.name.Length > 0).OrderBy(f => f.name).ToArray(),
         };
@@ -248,7 +258,7 @@ public static class CharacterRequests
                     diceMin = diceLow,
                     diceMax = diceHigh,
                     flat,
-                    bonuses = DamageProperties(w, source, enhancement, baseType),
+                    bonuses = DamageProperties(w, source, enhancement, baseType).Concat(ConditionalDamage(w, c, source, baseType)).ToArray(),
                     threat,
                     mult,
                 };
@@ -284,6 +294,61 @@ public static class CharacterRequests
             int group = types.GetInt(row, "DamageTypeGroup", -1);
             string color = group < 0 ? "" : $"{groups.GetInt(group, "ColorR", 255):x2}{groups.GetInt(group, "ColorG", 255):x2}{groups.GetInt(group, "ColorB", 255):x2}";
             list.Add(new { amount, type = name, color });
+        }
+        return list.ToArray();
+    }
+
+    /// <summary>
+    /// What the weapon and its wielder add that the sheet's "nobody in particular" roll leaves out: damage properties against
+    /// an alignment or race (Holy, Unholy ...), and damage from effects (a stance, a smite, a weapon spell) that is of
+    /// another damage type or only against some targets. Each line says what it is against ("vs": Evil, Undead ...).
+    /// </summary>
+    static object[] ConditionalDamage(World w, Creature c, Item? weapon, int baseType)
+    {
+        var costs = w.Resources.TwoDA("iprp_damagecost");
+        var types = w.Resources.TwoDA("damagetypes");
+        var groups = w.Resources.TwoDA("damagetypegroups");
+        var list = new List<object>();
+        (string Name, string Color) Type(int bits)
+        {
+            if (bits == 0) return ("", "");
+            int row = bits == 7 ? 12 : System.Numerics.BitOperations.Log2((uint)bits);
+            int strref = types.GetInt(row, "CharsheetStrref", -1);
+            string name = strref >= 0 ? w.Resources.TlkString(unchecked((uint)strref)) : "";
+            if (name.Length == 0) name = types.Get(row, "Label");
+            int group = types.GetInt(row, "DamageTypeGroup", -1);
+            return (name, group < 0 ? "" : $"{groups.GetInt(group, "ColorR", 255):x2}{groups.GetInt(group, "ColorG", 255):x2}{groups.GetInt(group, "ColorB", 255):x2}");
+        }
+        string RaceName(int race) => w.Resources.TlkString(unchecked((uint)w.Resources.TwoDA("racialtypes").GetInt(race, "Name", -1)));
+        string[] alignGroups = ["", "Neutral", "Lawful", "Chaotic", "Good", "Evil"];
+        string[] alignments = ["Lawful Good", "Lawful Neutral", "Lawful Evil", "Neutral Good", "True Neutral", "Neutral Evil", "Chaotic Good", "Chaotic Neutral", "Chaotic Evil"];
+        if (weapon != null)
+            foreach (var p in weapon.Properties)
+            {
+                string vs = p.Type switch
+                {
+                    CombatK.IpDamageVsAlignGroup => p.SubType is > 0 and < 6 ? alignGroups[p.SubType] : "",
+                    CombatK.IpDamageVsRace => RaceName(p.SubType),
+                    CombatK.IpDamageVsAlign => p.SubType is >= 0 and < 9 ? alignments[p.SubType] : "",
+                    _ => null!,
+                };
+                if (vs == null) continue;
+                var (name, color) = Type(ItemPropertyRules.DamageTypeBits(p.Param1Value));
+                if (name.Length > 0) list.Add(new { amount = costs.Get(p.CostTableValue, "Label"), type = name, color, vs });
+            }
+        foreach (var e in c.Effects)
+        {
+            if (e.Type != CombatK.EffectDamageIncrease) continue;
+            bool restricted = e.VersusRace >= 0 || e.VersusLawChaos != 0 || e.VersusGoodEvil != 0 || e.VersusCreature != GameObject.InvalidId;
+            int type = e.Ints[1];
+            bool physical = type == CombatK.DamageBaseWeapon || type == 0 || (type & CombatK.PhysicalDamage) != 0;
+            if (physical && !restricted) continue;             // already in the sheet's flat part
+            var (name, color) = Type(physical ? baseType : type);
+            if (name.Length == 0) continue;
+            string vs = e.VersusRace >= 0 ? RaceName(e.VersusRace)
+                : e.VersusGoodEvil == 2 ? "Good" : e.VersusGoodEvil == 3 ? "Evil" : e.VersusLawChaos == 2 ? "Lawful" : e.VersusLawChaos == 3 ? "Chaotic"
+                : restricted ? "Some targets" : "";
+            list.Add(new { amount = costs.Get(e.Ints[0], "Label"), type = name, color, vs });
         }
         return list.ToArray();
     }

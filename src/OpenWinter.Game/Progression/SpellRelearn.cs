@@ -30,7 +30,7 @@ public static class SpellRelearn
         var pick = new SpellPick { Class = cls };
         for (int lvl = 0; lvl < 10; lvl++)
         {
-            int need = ProgressionRules.KnownCount(w, cls, cc.Level, lvl, c) - cc.KnownSpells[lvl].Count;
+            int need = ProgressionRules.KnownCount(w, cls, KnownAt(w, c, cc), lvl, c) - cc.KnownSpells[lvl].Count;
             if (need <= 0) continue;
             var options = CreatureRules.ClassSpellsFor(w, c, cls, lvl)
                 .Where(sp => !cc.KnownSpells[lvl].Contains(sp) && ForkSchools.MayLearn(w, c, cls, sp)).ToList();
@@ -40,6 +40,10 @@ public static class SpellRelearn
         }
         return pick.PerLevel.Count > 0 ? pick : null;
     }
+
+    /// <summary>The level the known-spells table is read at: the class level, but a pure dragon's racial row counts Hit Dice, so it uses its age's caster level.</summary>
+    static int KnownAt(World w, Creature c, CreatureClass cc) =>
+        cc.Class == ForkExtraCasterLevels.DragonRow ? CreatureRules.CasterLevel(w, c, cc.Class) : cc.Level;
 
     /// <summary>The first class of the character that is owed spells (-1: none).</summary>
     public static int OwedClass(World w, Creature c) =>

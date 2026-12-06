@@ -199,6 +199,41 @@ public static class ForkMetaconcert
         }
     }
 
+    /// <summary>The land speed (feet per round) a group of two or more in a concert is held to (不照书清单·追加五: "the whole group moves at 10 feet").</summary>
+    public const int GroupSpeedFeet = 10;
+
+    /// <summary>The cap the concert puts on a member's land speed, in feet per round, or null: it is in a concert of two or more. Tabletop rules (no concert exists under classic rules).</summary>
+    public static int? SpeedCapFeet(World w, Creature c) =>
+        c.Effects.Count > 0 && ConductorOf(w, c) is { } conductor && Count(conductor) >= 2 ? GroupSpeedFeet : null;
+
+    /// <summary>The nth member of the concert the creature is in (0: its conductor, then the others in the order they joined), or null.</summary>
+    public static Creature? MemberAt(World w, Creature c, int index)
+    {
+        if (ConductorOf(w, c) is not { } conductor) return null;
+        Prune(w, conductor);
+        var members = Members(w, conductor);
+        return index >= 0 && index < members.Count ? members[index] : null;
+    }
+
+    /// <summary>
+    /// Splits an experience cost of the conductor's power among the members of its concert, each paying an equal part and the conductor the remainder.
+    /// Nobody loses a level for it: if any one's share would take it below the experience of its level, nothing is spent. Returns what was spent (0 for a creature
+    /// in no concert, or one of one, which pays nothing here), or -1 when someone could not pay.
+    /// </summary>
+    public static int SpendXp(World w, Creature c, int xp)
+    {
+        if (xp <= 0 || ConductorOf(w, c) is not { } conductor) return 0;
+        Prune(w, conductor);
+        var members = Members(w, conductor);
+        if (members.Count < 2) return 0;
+        int share = xp / members.Count, rest = xp - share * members.Count;
+        int Part(Creature m) => share + (m == conductor ? rest : 0);
+        foreach (var m in members)
+            if (m.Experience - Part(m) < CreatureRules.XPForLevel(w, Math.Max(1, m.TotalLevel))) return -1;
+        foreach (var m in members) CreatureRules.SetXP(w, m, m.Experience - Part(m));
+        return xp;
+    }
+
     /// <summary>What a conductor's saves against a power gain: 1 a member.</summary>
     public static int SaveBonus(World w, Creature c, int spell)
     {

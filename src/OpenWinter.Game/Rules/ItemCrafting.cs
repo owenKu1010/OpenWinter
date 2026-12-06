@@ -137,6 +137,28 @@ public static class ItemCrafting
         return new Quote(market, gold, xp, days);
     }
 
+    /// <summary>The Eberron item creation feats that cut what any item costs its maker (ECS ch.3): feat.2da labels.</summary>
+    public const string ExceptionalArtisan = "ZH_ExceptionalArtisan", ExtraordinaryArtisan = "ZH_ExtraordinaryArtisan", LegendaryArtisan = "ZH_LegendaryArtisan";
+
+    /// <summary>
+    /// The quote for this maker: Exceptional Artisan takes 25% off the time, Extraordinary Artisan 25% off the gold, Legendary
+    /// Artisan 25% off the experience (Eberron Campaign Setting, item creation feats). A feat the game has no row for does nothing.
+    /// </summary>
+    public static Quote ForMaker(World w, Creature maker, Quote q)
+    {
+        bool Has(string label) => w.Resources.TwoDA("feat").Find("LABEL", label) is >= 0 and var f && CreatureRules.HasFeat(w, maker, f);
+        return Artisan(q, Has(ExceptionalArtisan), Has(ExtraordinaryArtisan), Has(LegendaryArtisan));
+    }
+
+    /// <summary>A quarter off the days (at least one is left when there were any), the gold and the experience, rounded up.</summary>
+    public static Quote Artisan(Quote q, bool time, bool gold, bool xp)
+    {
+        if (time && q.Days > 0) q = q with { Days = Math.Max(1, (int)Math.Ceiling(q.Days * 0.75m)) };
+        if (gold) q = q with { Gold = (int)Math.Ceiling(q.Gold * 0.75m) };
+        if (xp) q = q with { Xp = (int)Math.Ceiling(q.Xp * 0.75m) };
+        return q;
+    }
+
     /// <summary>The wand's charges under the classic rules: class levels in the casting class plus a d20 (10 plus d20 with none); 50 under tabletop rules.</summary>
     public static int WandCharges(Settings s, int classLevels, int d20) =>
         s.Pnp ? 50 : (classLevels > 0 ? classLevels : 10) + d20;

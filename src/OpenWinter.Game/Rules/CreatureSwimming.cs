@@ -41,8 +41,8 @@ public static partial class CreatureRules
     public static int ExtraArmourCheckPenalty(World world, Creature c)
     {
         if (c.PolymorphForm != null) return 0;
-        int armour = c.Equipment.TryGetValue(EquipSlot.Chest, out var a) ? ForkMithral.Check(world, a, Math.Abs(world.Resources.TwoDA("armor").GetInt(ArmourItemAC(world, a), "ACCHECK"))) : 0;
-        int shield = c.Equipment.TryGetValue(EquipSlot.LeftHand, out var sh) ? ForkMithral.Check(world, sh, Math.Abs(world.Resources.TwoDA("baseitems").GetInt(sh.BaseItem, "ArmorCheckPen"))) : 0;
+        int armour = c.Equipment.TryGetValue(EquipSlot.Chest, out var a) ? ArmourCheck(world, a) : 0;
+        int shield = c.Equipment.TryGetValue(EquipSlot.LeftHand, out var sh) ? ShieldCheck(world, sh) : 0;
         return armour + shield;
     }
 
@@ -80,7 +80,7 @@ public static partial class CreatureRules
     /// <summary>A creature that doesn't need to hold its breath under water: the local, the feat, or the Water Breathing spell on it (request 201).</summary>
     public static bool BreathesWater(World world, Creature c) =>
         c.Locals.Ints.GetValueOrDefault("OW_WATERBREATH") != 0 || HasFeat(world, c, WaterBreathingFeat, ignoreUses: true)
-        || WaterBreathFromASpell(world, c) || ForkDragons.NeedsNoBreath(world, c);
+        || WaterBreathFromASpell(world, c) || WaterBreathFromAnItem(world, c, anyAtmosphere: false) || ForkDragons.NeedsNoBreath(world, c);
 
     /// <summary>
     /// Spells whose effects mean breathing water (requests 201, 203): Water Breathing, the nixie's, Swimming the Styx, and
@@ -96,6 +96,32 @@ public static partial class CreatureRules
         var table = world.Resources.TwoDA(WaterBreathTable);
         for (int r = 0; r < table.RowCount; r++)
             if (table.GetInt(r, "Spell", -1) is >= 0 and var spell && EffectQueries.HasSpell(c, spell)) return true;
+        return false;
+    }
+
+    /// <summary>
+    /// Items that let the creature breathe water (DMG p.7: the necklace of adaptation, helm of underwater action, pearl of the sirines, cloak of the manta ray,
+    /// plate armor of the deep): the optional columns of fork_waterbreath.2da. <c>Item</c> is the item's tag or resref (a row may have it instead of a Spell);
+    /// <c>Slot</c> the INVENTORY_SLOT_* number it must be in, none for any slot; <c>Pack</c> 1 means carrying it anywhere is enough (a pearl "held
+    /// in the hand or worn on the chest"); <c>Air</c> 1 means it gives air in every atmosphere, so the creature needs no breath at all (the necklace: also
+    /// in a vacuum, <see cref="NeedsBreath"/>). An item whose local OW_WB_OFF is not 0 is switched off (the helm's command word). Nothing here without such a table.
+    /// </summary>
+    public static bool WaterBreathFromAnItem(World world, Creature c, bool anyAtmosphere)
+    {
+        var table = world.Resources.TwoDA(WaterBreathTable);
+        int itemColumn = table.ColumnIndex("Item");
+        if (itemColumn < 0 || table.RowCount == 0) return false;
+        for (int r = 0; r < table.RowCount; r++)
+        {
+            string name = table.Get(r, "Item") ?? "";
+            if (name.Length == 0 || name == "****" || anyAtmosphere && table.GetInt(r, "Air", 0) == 0) continue;
+            int slot = table.GetInt(r, "Slot", -1);
+            bool Is(Item i) => (string.Equals(i.Tag, name, StringComparison.OrdinalIgnoreCase) || string.Equals(i.ResRef, name, StringComparison.OrdinalIgnoreCase))
+                && i.Locals.Ints.GetValueOrDefault("OW_WB_OFF") == 0;
+            foreach (var (s, item) in c.Equipment)
+                if (item != null && (slot < 0 || EquipSlot.Index(s) == slot) && Is(item)) return true;
+            if (table.GetInt(r, "Pack", 0) != 0 && c.Inventory.Any(Is)) return true;
+        }
         return false;
     }
 

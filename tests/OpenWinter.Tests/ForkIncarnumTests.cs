@@ -138,7 +138,9 @@ public class ForkIncarnumTests
 2 78 8 REBIND 1 **** **** **** 0
 3 78 12 REBIND 2 **** **** **** 0
 4 77 2 DEFENSE 0 LG Immune:Fear untyped 1
-5 77 2 DEFENSE 0 CE Immune:AbilityDecrease untyped 1");
+5 77 2 DEFENSE 0 CE Immune:AbilityDecrease untyped 1
+6 76 3 RADIANCE 1 **** **** **** 0
+7 76 6 PERFECT 1 **** **** **** 0");
         Table("fork_meld_bonus", @"2DA V2.0
 
   Meld When Items Type Flat Per
@@ -152,7 +154,13 @@ public class ForkIncarnumTests
 7 TestHelm ALWAYS SR untyped 5 4
 8 TestHelm ALWAYS Initiative insight 2 0
 9 TestHelm ALWAYS Immune:Disease untyped 1 0
-10 TestHelm ALWAYS Resist:Cold untyped 5 5");
+10 TestHelm ALWAYS Resist:Cold untyped 5 5
+11 TestGauntlets ALWAYS Attack|Melee morale 1 0
+12 TestGauntlets ALWAYS Resist:Trip untyped 4 0
+13 TestGauntlets ALWAYS Retaliate:6:Fire untyped 1 1
+14 TestGauntlets ALWAYS Sense:Darkvision untyped 0 30
+15 TestGauntlets ALWAYS HitPoints untyped 0 3
+16 TestGauntlets ALWAYS HitPoints:Level untyped 1 0");
         Table("fork_inc_feat", @"2DA V2.0
 
   Label Feat Kind Arg Items Type Flat Per
@@ -902,5 +910,53 @@ public class ForkIncarnumTests
         Assert.True(byType["ESSENTIA"].Met);
         Assert.False(byType["MELDS"].Met);
         Assert.Equal(1, rows.Count(p => p.Type == "CHAKRA" && p.Met));   // palm yes, brow no
+    }
+
+    [DataFact]
+    public void ASoulmeldGivesRetaliationSensesAndHitPointsAndATripDefenceThatFollowItsEssentia()
+    {
+        var (f, w, pc) = Setup((Incarnate, 6)); using var _ = f;
+        Con(w, pc, 18); Align(pc, 80, 50);
+        Assert.True(ForkIncarnum.Shape(w, pc, [R(Gauntlets, Incarnate, Chakra.Palm)]).Ok);
+        var fire = Assert.Single(OpenWinter.Game.Combat.ForkCombatGrants.RetaliationsOf(pc));
+        Assert.Equal((1, 6), (fire.Count, fire.Faces));                                  // 1d6 fire with no essentia
+        Assert.Equal(0, ForkSenses.Named(pc, "OW_DARKVISION"));                           // 30 feet for each point: none yet
+        int level = ForkIncarnum.MeldshaperLevel(w, pc, Incarnate);
+        Assert.Equal(level, ForkIncarnum.MeldHitPoints(w, pc));                            // a hit point for each meldshaper level
+        Assert.Contains("Resist:Trip", pc.Locals.Strings[ForkIncarnum.LocalBonuses]);     // a typed bonus, not an energy resistance
+        Assert.Contains("Attack|Melee", pc.Locals.Strings[ForkIncarnum.LocalBonuses]);
+        Assert.Equal(ForkIncarnum.InvestError.None, Put(w, pc, [2]));
+        Assert.Equal(3, OpenWinter.Game.Combat.ForkCombatGrants.RetaliationsOf(pc).Single().Count);
+        Assert.Equal(60, ForkSenses.Named(pc, "OW_DARKVISION"));
+        Assert.Equal(level + 6, ForkIncarnum.MeldHitPoints(w, pc));
+        ForkIncarnum.Rested(w, pc);
+        Assert.True(ForkIncarnum.Shape(w, pc, []).Ok);
+        Assert.Empty(OpenWinter.Game.Combat.ForkCombatGrants.RetaliationsOf(pc));
+        Assert.Equal(0, ForkSenses.Named(pc, "OW_DARKVISION"));
+        Assert.Equal(0, ForkIncarnum.MeldHitPoints(w, pc));
+    }
+
+    [DataFact]
+    public void AnIncarnatesRadianceShowsItsAlignmentForAFewRoundsAndPerfectMeldshaperFillsItsSoulmelds()
+    {
+        var (f, w, pc) = Setup((Incarnate, 6)); using var _ = f;
+        Con(w, pc, 14); Align(pc, 80, 50);                                                 // neutral good: the radiance is good's
+        int before = CreatureRules.ArmorClass(w, pc).Dodge;
+        Assert.Equal(1, ForkIncarnum.Left(w, pc, ForkIncarnum.Activated.Radiance));
+        Assert.Equal(ForkIncarnum.AbilityError.None, ForkIncarnum.Activate(w, pc, ForkIncarnum.Activated.Radiance));
+        Assert.True(ForkIncarnum.Active(w, pc, ForkIncarnum.Activated.Radiance));
+        Assert.Equal(before + 2, CreatureRules.ArmorClass(w, pc).Dodge);                  // +1, and +1 more at fifth level
+        Assert.Equal(ForkIncarnum.AbilityError.NoUses, ForkIncarnum.Activate(w, pc, ForkIncarnum.Activated.Radiance));
+        for (int i = 0; i < 6 * 6 * 10 + 20; i++) f.Server.Tick(.1f);                     // 3 + Con 2 = 5 rounds, and more
+        Assert.False(ForkIncarnum.Active(w, pc, ForkIncarnum.Activated.Radiance));
+        Assert.Equal(before, CreatureRules.ArmorClass(w, pc).Dodge);
+        Align(pc, 50, 50);                                                                 // true neutral has nothing to show
+        ForkIncarnum.Rested(w, pc);
+        Assert.Equal(ForkIncarnum.AbilityError.Alignment, ForkIncarnum.Activate(w, pc, ForkIncarnum.Activated.Radiance));
+        Assert.True(ForkIncarnum.Shape(w, pc, [R(Gauntlets, Incarnate, Chakra.Palm)]).Ok);
+        int plain = ForkIncarnum.MeldHitPoints(w, pc);
+        Assert.Equal(ForkIncarnum.AbilityError.None, ForkIncarnum.Activate(w, pc, ForkIncarnum.Activated.Perfect));
+        int full = ForkIncarnum.CapacityOf(w, pc, ForkIncarnum.ShapedMelds(pc)[0]);
+        Assert.Equal(plain + 3 * full, ForkIncarnum.MeldHitPoints(w, pc));                // counted as full of essentia
     }
 }

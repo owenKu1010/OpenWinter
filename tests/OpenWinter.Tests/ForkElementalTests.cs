@@ -223,6 +223,14 @@ public class ForkElementalTests
         int hp = foe.CurrentHitPoints;
         w.Step(6.5f);
         Assert.True(foe.CurrentHitPoints < hp);                                    // and every round
+        // On the ground it raises dust: concealment round it, none far off or for the whirlwind itself; and the creature it caught is caught up (Concentration to cast).
+        Assert.True(ForkWhirlwind.Caught(foe));
+        Assert.Equal(40f, ForkWhirlwind.HeightFeet(pc));                           // Large: 40 feet tall
+        Assert.Equal(0, whirl.Dust(pc));
+        foe.Position = pc.Position + new System.Numerics.Vector3(1f, 0, 0);
+        Assert.True(whirl.Dust(foe) is 20 or 50);
+        foe.Position = pc.Position + new System.Numerics.Vector3(30f, 0, 0);
+        Assert.Equal(0, whirl.Dust(foe));
         Assert.True(whirl.End(pc));
         Assert.Null(carry.CarrierOf(foe));
         Assert.False(ForkWhirlwind.Whirling(pc));

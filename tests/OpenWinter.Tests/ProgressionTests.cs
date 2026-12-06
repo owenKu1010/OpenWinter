@@ -133,6 +133,78 @@ public class ProgressionTests
         Assert.Equal(3 + intMod, wiz.Bic.GetList("ClassList")[0].GetList("KnownList1").Count);
     }
 
+    /// <summary>The choices for the levels after the first, made the way a player would: one level-up after another on a character that grows.</summary>
+    static List<LevelChoice> MoreLevels(World w, NewCharacter n, int count, int cls)
+    {
+        var first = new NewCharacter
+        {
+            FirstName = n.FirstName, LastName = n.LastName, Race = n.Race, Gender = n.Gender, Abilities = n.Abilities, PortraitId = n.PortraitId, Portrait = n.Portrait,
+            LawChaos = n.LawChaos, GoodEvil = n.GoodEvil, Level = n.Level,
+        };
+        var c = Load(w, CharacterFactory.Build(w, first).Bic!);
+        CreatureRules.EnsureInit(w, c);
+        var list = new List<LevelChoice>();
+        for (int i = 0; i < count; i++)
+        {
+            c.Experience = CreatureRules.XPForLevel(w, c.TotalLevel + 1);
+            var ch = PackageBuilder.Complete(w, c, new LevelChoice { Class = cls });
+            Assert.Empty(LevelUpRequests.LevelUp(w, c, ch));
+            list.Add(ch);
+        }
+        return list;
+    }
+
+    [DataFact]
+    public void ACharacterIsBuiltWithSeveralLevelsAtOnceAndIsTheSameAsOneLevelledUpStepByStep()
+    {
+        var w = NewWorld();
+        var n = Spec(w, 6, 4);
+        n.More = MoreLevels(w, n, 2, 4);
+        var result = CharacterFactory.Build(w, n);
+        Assert.True(result.Ok, string.Join("; ", result.Errors));
+        Assert.Equal(2, result.MorePlans.Count);
+        var built = Load(w, result.Bic!);
+        CreatureRules.EnsureInit(w, built);
+        Assert.Equal(3, built.TotalLevel);
+        Assert.Equal(CreatureRules.XPForLevel(w, 3), built.Experience);
+
+        var step = Load(w, CharacterFactory.Build(w, Spec(w, 6, 4)).Bic!);
+        CreatureRules.EnsureInit(w, step);
+        foreach (var ch in n.More)
+        {
+            step.Experience = CreatureRules.XPForLevel(w, step.TotalLevel + 1);
+            Assert.Empty(LevelUpRequests.LevelUp(w, step, ch));
+        }
+        Assert.Equal(step.TotalLevel, built.TotalLevel);
+        Assert.Equal(step.Feats.OrderBy(f => f), built.Feats.OrderBy(f => f));
+        Assert.Equal(step.BaseHitPoints, built.BaseHitPoints);
+        for (int sk = 0; sk < step.Skills.Length; sk++) Assert.Equal(step.Skills[sk], built.Skills[sk]);
+
+        // The same list goes through the JSON a client sends.
+        var back = NewCharacter.FromJson(System.Text.Json.JsonDocument.Parse(System.Text.Json.JsonSerializer.Serialize(n.ToJson())).RootElement);
+        Assert.Equal(2, back.More.Count);
+        Assert.Equal(n.More[1].Class, back.More[1].Class);
+    }
+
+    [DataFact]
+    public void ABadLevelAmongTheMoreLevelsRefusesTheWholeCharacterAndNamesItsLevel()
+    {
+        var w = NewWorld();
+        var n = Spec(w, 6, 4);
+        n.More = MoreLevels(w, n, 2, 4);
+        n.More[1] = new LevelChoice { Class = 4, Feats = [9999] };   // the third level takes a feat that does not exist
+        var result = CharacterFactory.Build(w, n);
+        Assert.False(result.Ok);
+        Assert.Null(result.Bic);
+        Assert.Contains(result.Errors, e => e.Level == 3);
+        Assert.DoesNotContain(result.Errors, e => e.Level == 2);
+
+        // more levels than a new character may have
+        var m = Spec(w, 6, 4);
+        m.More = Enumerable.Range(0, CharacterFactory.MaxCreationLevels).Select(_ => new LevelChoice { Class = 4 }).ToList();
+        Assert.Contains(CharacterFactory.Validate(w, m).Errors, e => e.Code == "levels");
+    }
+
     [DataFact]
     public void IllegalBuildsAreRejectedWithReasons()
     {
@@ -169,8 +241,9 @@ public class ProgressionTests
         Assert.Contains(Errors(n => n.Level.Domain2 = n.Level.Domain1, race: 0, cls: 2), e => e.Code == "domains");
         // Spells: a sorcerer can't learn a spell off its list, nor too many.
         Assert.Contains(Errors(n => n.Level.Spells[1] = new List<int> { 0, 1, 2, 3, 4 }, race: 2, cls: 9), e => e.Code == "spells");
-        // Point buy within budget and the class's primary ability minimum.
-        Assert.Contains(Errors(n => { n.Abilities = new[] { 8, 8, 8, 8, 8, 8 }; }), e => e.Code == "abilities" && e.Message.Contains("primary"));
+        // Point buy within budget; the class's primary ability has no minimum of its own (a paladin may start with Wisdom 8).
+        Assert.DoesNotContain(Errors(n => { n.Abilities = new[] { 8, 8, 8, 8, 8, 8 }; }), e => e.Code == "abilities" && e.Message.Contains("primary"));
+        Assert.DoesNotContain(Errors(n => { n.Abilities = new[] { 15, 14, 14, 8, 8, 8 }; }, race: 0, cls: 6), e => e.Code == "abilities");
     }
 
     [DataFact]
@@ -581,6 +654,26 @@ public class ProgressionTests
         var list = new List<(MessageType, MessageReader)>();
         while (client.TryReceive(out var m)) { var r = new MessageReader(m); list.Add((r.Type, r)); }
         return list;
+    }
+
+    /// <summary>A DM gets the selection screen too: the new character enters the game as the DM's own avatar.</summary>
+    [DataFact]
+    public void ADungeonMasterAlsoCreatesACharacterOnTheSelectionScreen()
+    {
+        var world = new World(TestData.Module);
+        world.LoadModule();
+        var server = new GameServer(world, new ServerOptions { StartArea = "ss_town", CharacterSelection = true, Vault = VaultMode.Local, DMPassword = "" });
+        var (client, serverEnd) = LoopbackConnection.CreatePair();
+        server.Accept(serverEnd);
+        client.Send(new HelloMessage { PlayerName = "DmChargen", PlayerKey = "KEY", DM = true, DMPassword = "" }.Write());
+        server.Tick(1f / 30);
+        Assert.Single(Drain(client).Where(m => m.Type == MessageType.CharacterList));
+        var n = Spec(world, 6, 4, name: "DmConny");
+        client.Send(new ClientRequestMessage { Kind = "chargen-create", Json = System.Text.Json.JsonSerializer.Serialize(new { character = n.ToJson() }) }.Write());
+        server.Tick(1f / 30);
+        var dm = Assert.Single(server.Sessions);
+        Assert.True(dm.IsDM);
+        Assert.True(dm.Creature is { DMOwner: not null });
     }
 
     /// <summary>The selection screen offers "new character"; the server builds, saves (sandboxed local vault) and enters it.</summary>

@@ -146,6 +146,14 @@ public static class SpellTable
         who.Locals.Touch(ChosenSchoolLocal);
     }
 
+    /// <summary>Takes back what <see cref="SetSchool"/> chose for the spell: it counts as its own school again.</summary>
+    public static void ClearSchool(GameObject who, int spell)
+    {
+        var kept = who.Locals.Strings.GetValueOrDefault(ChosenSchoolLocal, "").Split(';', StringSplitOptions.RemoveEmptyEntries).Where(p => !p.StartsWith(spell + ":")).ToList();
+        if (kept.Count > 0) who.Locals.Strings[ChosenSchoolLocal] = string.Join(";", kept); else who.Locals.Strings.Remove(ChosenSchoolLocal);
+        who.Locals.Touch(ChosenSchoolLocal);
+    }
+
     /// <summary>SPELL_SCHOOL_* of a spell as this caster casts it (<see cref="SchoolLetter"/>).</summary>
     public static int School(World w, int spell, GameObject? caster) => SchoolOfLetter(SchoolLetter(w, spell, caster));
 

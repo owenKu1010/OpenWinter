@@ -22,12 +22,14 @@ public class ForkVariantRiderTests
         var rm = ResMan.ForModule(TestData.Paths, Path.Combine(TestData.Config!.GameRoot, "data/nwm/Prelude.nwm"));
         var src = new MemorySource("variant riders");
         void Set(string name, string text) => src.Set(ResKey.Of(name, ResType.TwoDA), Encoding.UTF8.GetBytes("2DA V2.0\n\n" + text));
-        Set(ForkVariants.SlotTable, $"    Class Slot Name Kind Feats Levels\n0   {Fighter} PLAIN **** FEAT 100 1\n1   {cls} TRAP_SENSE **** SCRIPT **** ****\n");
+        Set(ForkVariants.SlotTable, $"    Class Slot Name Kind Feats Levels\n0   {Fighter} PLAIN **** FEAT 100 1\n1   {cls} TRAP_SENSE **** SCRIPT **** ****\n2   {cls} COMPANION **** FEAT {NwRules.FeatAnimalCompanion} 1\n");
         Set(ForkVariants.VariantTable,
             "    Label Name Desc Class Kind Replaces Gives Races Excludes System Level Align Max Domain TrapSense Companion LeaveOnSave FoeStep FoeBoost FoeSkills CompanionRow ReplaceSpells PickTable PickGroup PickCount PickFree CompanionList FoeEvery FoeTypes TrapFind SearchSkill DisarmSeconds BookFree DomainSlot DisarmMagic TrapBreak TrapGuard BreakStr WallSlam\n" +
             $"0   Rider **** **** {cls} ALT PLAIN **** **** **** **** 0 **** 0 **** 2 4:2+1;3:1 1 3 1 7 2 {replace} vpicks Rider 2 1 1;2 3 {CombatK.FavoredEnemies.First(f => f.Race == 1).Feat} 1 17:-5 2 V:2 1 1 1 2:2;6:4 2:5;6:10 2:4d6x2;6:8d6x3\n" +
             $"1   Plain **** **** {cls} ALT PLAIN **** **** **** **** 0 **** 0 **** **** **** **** **** **** **** **** **** **** **** **** **** **** **** **** **** **** **** **** **** **** **** **** **** ****\n" +
             $"2   Listed **** **** {cls} ALT PLAIN **** **** **** **** 0 **** 0 **** **** **** **** **** **** **** **** **** **** **** **** **** 1;2 **** **** **** **** **** **** **** **** **** **** **** ****\n" +
+            $"5   ElemLike **** **** {cls} ALT COMPANION **** **** **** **** 0 **** 0 **** **** **** **** **** **** **** **** **** **** **** **** **** 3;5 **** **** **** **** **** **** **** **** **** **** **** ****\n" +
+            $"6   NoPet **** **** {cls} ALT COMPANION **** **** **** **** 0 **** 0 **** **** **** **** **** **** **** **** **** **** **** **** **** **** **** **** **** **** **** **** **** **** **** **** **** ****\n" +
             $"4   Totem **** **** {cls} ALT TRAP_SENSE **** **** **** **** 0 **** 0 **** **** **** **** **** **** **** **** **** **** **** **** **** **** **** **** **** **** **** **** **** **** **** **** **** ****\n");
         Set("vpicks", "    Label FeatIndex GrantedOnLevel\n0   A 0 0\n1   B 1 1\n2   C 2 1\n");
         rm.AddFirst(src);
@@ -197,6 +199,41 @@ public class ForkVariantRiderTests
         Assert.All(bad.CompanionList, k => Assert.Contains(k, new[] { 1, 2 }));
         var ok = ProgressionRules.Plan(w, c, new LevelChoice { Class = Druid, Companion = 1 }, player: false, checkVariables: false);
         Assert.DoesNotContain(ok.Errors, e => e.Message == "Its variant limits the animal companion to a few kinds.");
+        Assert.Empty(ok.CompanionHidden);
+    }
+
+    /// <summary>F8-74: the companions a variant lists (a druid's elementals) are not offered to, nor taken by, a druid without it.</summary>
+    [DataFact]
+    public void AVariantsOwnCompanionsAreNotForAMasterWithoutIt()
+    {
+        const int Druid = 3;
+        const string Only = "That animal companion comes only with a class variant.";
+        var (w, c) = Make(cls: Druid);
+        Assert.Equal([1, 2, 3, 5], ForkVariantEffects.VariantOnlyCompanions(w).OrderBy(k => k));     // Listed 1;2, ElemLike 3;5, Rider's fixed row 2
+        var bad = ProgressionRules.Plan(w, c, new LevelChoice { Class = Druid, Companion = 1 }, player: false, checkVariables: false);
+        Assert.True(bad.PickCompanion);
+        Assert.Equal([1, 2, 3, 5], bad.CompanionHidden);
+        Assert.Contains(bad.Errors, e => e.Message == Only);
+        var ok = ProgressionRules.Plan(w, c, new LevelChoice { Class = Druid, Companion = 0 }, player: false, checkVariables: false);
+        Assert.DoesNotContain(ok.Errors, e => e.Message == Only);
+
+        var (cw, cc) = Make(classic: true, cls: Druid);                                     // the classic rules: no variants, nothing hidden
+        Assert.Empty(ForkVariantEffects.VariantOnlyCompanions(cw));
+        Assert.DoesNotContain(ProgressionRules.Plan(cw, cc, new LevelChoice { Class = Druid, Companion = 1 }, player: false, checkVariables: false).Errors, e => e.Message == Only);
+    }
+
+    /// <summary>F8-74: a variant replacing the animal companion but naming its own companions keeps the companion feat; one naming none takes it away.</summary>
+    [DataFact]
+    public void AVariantNamingItsCompanionsKeepsTheCompanionFeat()
+    {
+        const int Druid = 3;
+        var (w, c) = Make(cls: Druid);
+        c.Locals.Strings[ForkVariants.Local + Druid] = "ElemLike";
+        Assert.True(ForkVariantEffects.NamesCompanions(w, c, Druid));
+        Assert.DoesNotContain(NwRules.FeatAnimalCompanion, ForkVariants.SuppressedFeats(w, c, Druid));
+        c.Locals.Strings[ForkVariants.Local + Druid] = "NoPet";
+        Assert.False(ForkVariantEffects.NamesCompanions(w, c, Druid));
+        Assert.Contains(NwRules.FeatAnimalCompanion, ForkVariants.SuppressedFeats(w, c, Druid));
     }
 
     [DataFact]
@@ -308,5 +345,45 @@ public class ForkVariantRiderTests
         cc.Locals.Strings[ForkVariants.Local + Fighter] = "Rider";
         Assert.False(ForkVariantEffects.TrapBreak(cw, cc));
         Assert.Equal(0, ForkVariantEffects.TrapGuard(cw, cc));
+    }
+
+    [DataFact]
+    public void AVariantThatGaveUpAFeatStillCountsAsHavingItForOtherFeatsPrerequisites()
+    {
+        foreach (bool classic in new[] { false, true })
+        {
+            var (w, c) = Make(classic);
+            var src = new MemorySource("counts");
+            src.Set(ResKey.Of(ForkVariants.VariantTable, ResType.TwoDA), Encoding.UTF8.GetBytes("2DA V2.0\n\n    Label Name Desc Class Kind Replaces Gives Races Excludes System Counts\n0   Soul **** **** " + Fighter + " ALT PLAIN **** **** **** **** " + NwRules.FeatTurnUndead + "\n"));
+            w.Resources.AddFirst(src); w.Resources.ClearCaches();
+            int Errors() => ProgressionRules.FeatPrerequisiteErrors(w, c, NwRules.FeatExtraTurning, new HashSet<int>()).Count(e => e.Message.Contains("requires"));
+            int without = Errors();
+            Assert.True(without >= 1);                                                        // Extra Turning wants Turn Undead
+            c.Locals.Strings[ForkVariants.Local + Fighter] = "Soul";
+            Assert.Equal(classic ? without : without - 1, Errors());                           // the variant took it away but it still counts (tabletop rules only)
+            Assert.Equal(classic ? 0 : 1, ForkVariantEffects.CountsAs(w, c).Count);
+        }
+    }
+
+    [DataFact]
+    public void AVariantCanGiveUpTheLevelPartOfTheMonksAcAndSetTheWildShapeSizeAndTheSpontaneousCureLimit()
+    {
+        foreach (bool classic in new[] { false, true })
+        {
+            var (w, c) = Make(classic);
+            var src = new MemorySource("losses");
+            src.Set(ResKey.Of(ForkVariants.VariantTable, ResType.TwoDA), Encoding.UTF8.GetBytes("2DA V2.0\n\n    Label Name Desc Class Kind Replaces Gives Races Excludes System MonkAcLoss WildSize SpontCureLevel" + "\n0   Kobold **** **** " + Fighter + " ALT PLAIN **** **** **** **** 1 -1 5" + "\n1   Plain **** **** " + Fighter + " ALT PLAIN **** **** **** **** **** **** ****" + "\n"));
+            w.Resources.AddFirst(src); w.Resources.ClearCaches();
+            c.Classes.Add(new CreatureClass { Class = NwRules.ClassMonk, Level = 10 });
+            int Dodge() => CreatureRules.ArmorClass(w, c).Dodge;
+            c.Locals.Strings[ForkVariants.Local + Fighter] = "Plain";
+            int plain = Dodge();
+            Assert.Equal(0, ForkVariantEffects.WildShapeSizeAdjust(w, c));
+            Assert.Equal(0, ForkVariantEffects.SpontaneousCureLimit(w, c));
+            c.Locals.Strings[ForkVariants.Local + Fighter] = "Kobold";
+            Assert.Equal(classic ? plain : plain - 10 / 5, Dodge());                              // the level part (one per five monk levels) is gone, the Wisdom part stays
+            Assert.Equal(classic ? 0 : -1, ForkVariantEffects.WildShapeSizeAdjust(w, c));
+            Assert.Equal(classic ? 0 : 5, ForkVariantEffects.SpontaneousCureLimit(w, c));
+        }
     }
 }

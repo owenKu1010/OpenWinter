@@ -479,6 +479,7 @@ public sealed partial class GameServer : IWorldOutput
             SendSpoken(pc, channel, channel == ChatChannel.Whisper ? 1 : channel == ChatChannel.Shout ? 2 : 0, text, language);
             SendLinked(pc, channel, channel == ChatChannel.Whisper ? 1 : channel == ChatChannel.Shout ? 2 : 0, text);
             Society.SocietyService.OnChat(World, pc, text, ctx.Int("ChatVolume"));
+            World.Events.ChatSent(pc, channel, text);   // 接口 489
             return;
         }
         var msg = new ChatMessage { Speaker = pc.Id, Channel = channel, SpeakerName = pc.Name.Resolve(World.Resources.Talk), Text = text }.Write();
@@ -501,6 +502,7 @@ public sealed partial class GameServer : IWorldOutput
         else BroadcastHeard(pc, channel == ChatChannel.Whisper ? 1 : 0, msg, s.IsDM, split);
         if (channel is ChatChannel.Talk or ChatChannel.Whisper && !s.IsDM) SendLinked(pc, channel, channel == ChatChannel.Whisper ? 1 : 0, text);
         Society.SocietyService.OnChat(World, pc, text, ctx.Int("ChatVolume"));
+        World.Events.ChatSent(pc, channel, text);   // 接口 489
     }
 
     /// <summary>
@@ -881,7 +883,7 @@ public sealed partial class GameServer : IWorldOutput
         s.Send(new WelcomeMessage
         {
             ModuleName = World.Module.Name.Resolve(World.Resources.Talk),
-            CustomTlk = ifo.GetString("Mod_CustomTlk"),
+            CustomTlk = ResMan.ModuleTlk(ifo),
             Haks = ResMan.ModuleHaks(ifo).ToList(),
             Files = Content?.Files.ToList() ?? new(),
         }.Write());
@@ -902,8 +904,9 @@ public sealed partial class GameServer : IWorldOutput
             });
             return;
         }
-        // DMs skip the vault list: they enter as the named character or a default DM avatar.
-        if (_options.CharacterSelection && !s.IsDM && string.IsNullOrEmpty(hello.CharacterResRef) && string.IsNullOrEmpty(_options.DefaultCharacter))
+        // DMs pick or create a character on the selection screen too, then enter as that character with the DM tools; a DM who
+        // names a character (or a server with a default one) still skips the list, and without selection they get a default avatar.
+        if (_options.CharacterSelection && string.IsNullOrEmpty(hello.CharacterResRef) && string.IsNullOrEmpty(_options.DefaultCharacter))
         {
             s.Send(new CharacterListMessage
             {
@@ -1027,6 +1030,7 @@ public sealed partial class GameServer : IWorldOutput
         Rules.ForkAging.Settle(World, creature);
         Combat.SoulknifeRules.Migrate(World, creature);
         Progression.ForkClassExtend.Settle(World, creature);   // features past the class tables (fork_classextend)
+        Rules.ForkRacialHitDice.Grant(World, creature);       // forced racial Hit Dice: the experience for them, once
         World.RunEvent(World.Module, "Mod_OnClientEntr", new Scripting.EventContext().Set("Entering", creature.Id));
         Progression.ForkLanguages.Offer(World, creature, entering: true);
         Combat.ForkFavoredEnemy.Offer(World, creature);

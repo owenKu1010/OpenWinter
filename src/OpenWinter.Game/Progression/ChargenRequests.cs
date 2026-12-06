@@ -62,8 +62,8 @@ public static class ChargenRequests
     /// </summary>
     public static object PrcTemplates(World w, JsonElement data)
     {
-        if (!ForkMetaMagic.Classic(w)) return new { classic = false, templates = Array.Empty<object>() };
         var n = NewCharacter.FromJson(data.ValueKind == JsonValueKind.Object && data.TryGetProperty("character", out var ch) ? ch : data);
+        if (!ForkMetaMagic.Classic(w)) return new { classic = false, templates = TabletopTemplates(w, n) };
         if (n.Race < 0 || n.Race >= w.Resources.TwoDA("racialtypes").RowCount) return new { classic = true, templates = ForkTemplates.PrcChoices(w, _ => (true, "")) };
         int cls = ProgressionRules.ClassExists(w, n.Level.Class) ? n.Level.Class : -1;
         string key = $"{n.Race}|{n.LawChaos}|{n.GoodEvil}|{cls}";
@@ -75,6 +75,27 @@ public static class ChargenRequests
             cache[key] = list;
         }
         return new { classic = true, templates = list };
+    }
+
+    /// <summary>
+    /// F8-75: under the tabletop rules, the inherited templates of fork_template judged for the race chosen ({label, canTake}):
+    /// false where the build would refuse it for the race or the creature type (a black dragon can't be born a natural
+    /// lycanthrope, which only humanoids and giants become). The creation screen dims those; the alignment is chosen later,
+    /// so only the race is judged here.
+    /// </summary>
+    static object[] TabletopTemplates(World w, NewCharacter n)
+    {
+        if (!ForkTemplates.On(w) || n.Race < 0 || n.Race >= w.Resources.TwoDA("racialtypes").RowCount) return Array.Empty<object>();
+        var c = Blank(w, n);
+        var t = w.Resources.TwoDA(ForkTemplates.Table);
+        var list = new List<object>();
+        for (int r = 0; r < t.RowCount; r++)
+        {
+            string label = t.Get(r, "Label").Trim();
+            if (label.Length == 0 || t.GetInt(r, "Kind", 0) != ForkTemplates.KindInherited) continue;
+            list.Add(new { label, canTake = ForkTemplates.CanTake(w, c, label) != ForkTemplates.WrongRace, reason = "" });
+        }
+        return list.ToArray();
     }
 
     /// <summary>A throwaway creature of the build so far (the caller registers and destroys it).</summary>
@@ -124,6 +145,8 @@ public static class ChargenRequests
         return new
         {
             plan = ChargenData.Plan(w, result.Plan, auto),
+            morePlans = result.MorePlans.Select(p => ChargenData.Plan(w, p, null)).ToArray(),   // request 483: the levels after the first
+            moreErrors = result.Errors.Where(e => e.Level >= 2).Select(e => new { level = e.Level, code = e.Code, message = e.Message }).ToArray(),
             identity = identity.Select(e => new { code = e.Code, message = e.Message }).ToArray(),
             pointsSpent = ProgressionRules.PointBuyTotal(w, n.Abilities),
             pointsBudget = n.Race >= 0 ? ProgressionRules.PointBuyBudget(w, n.Race) : 0,

@@ -184,6 +184,7 @@ int OW_SpecialAttack(object oUser, string sLabel, object oToward = OBJECT_INVALI
 int OW_Breath(object oUser, string sLabel, object oToward = OBJECT_INVALID, int nDamageType = 0);
 
 // May oCreature breathe or use a spell-like or supernatural ability while grappling (a dragon bite's grapple, fork_grab KeepBreath / fork_specialatk KeepBreath)? 1 yes (not grappling, or it keeps its breath and passed the Concentration check of DC nDC, 20 when 0), 0 no. The engine rolls the check each call.
+int OW_AbsorbBody(object oGolem, object oBody, string sPart, int bTakeNewAbility = 1, string sLose = "");
 int OW_GrappleBreath(object oCreature, int nDC = 0);
 
 // Suppresses oItem's properties for fSeconds (Dispel Magic on an item: 1d4 rounds); 0.0 gives them back. 1 done, 0 not an item.
@@ -805,6 +806,11 @@ int OW_PlaceableBlocks(object oPlaceable, int bBlocks);
 // now: a bonus kept for one roll (OW_CHECK_ONCE, Devil's Favor) is added and spent. 0 on the old engine.
 int OW_AbilityCheckBonus(object oCreature, int nAbility, int bRolled = FALSE);
 
+// A check of nAbility (ABILITY_*) the engine throws: d20 + the ability's modifier + OW_AbilityCheckBonus(o, nAbility, TRUE) (shaken
+// and sickened penalties, what OW_Grant gave to "Check:", a bonus kept for this roll, spent). The total; compare it to the DC yourself.
+// 0 on the old engine, where a script throws its own die.
+int OW_AbilityCheckRoll(object oCreature, int nAbility);
+
 // fork_familiar.2da choices for oMaster's familiar (tabletop rules). Picks row nRow, or with bOn FALSE takes the pick
 // back; it counts from the next summoning. 1 done, 2 classic rules, 3 not a choice open to it, 4 the group is full,
 // -1 not a creature.
@@ -859,6 +865,26 @@ int OW_MetaconcertPool(object oCreature, int nWhat = 0);
 // The personality parasite in oCreature (an effect tagged OW_PSI_PARASITE) manifests now; the engine does so once a
 // round by itself. Returns the power, -1 for none.
 int OW_ParasiteAct(object oCreature);
+
+// The nth member of the metaconcert oCreature is in (0 = its conductor, then the others in the order they joined); OBJECT_INVALID for none (ApiLevel 206).
+// For the scripts that hand out what the conductor decides: the ability damage a power costs, shared as it likes.
+object OW_MetaconcertMember(object oCreature, int nIndex)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nIndex);
+    NWNXCall("NWNX_OpenWinter", "MetaconcertMember");
+    return NWNXPopObject();
+}
+
+// Splits nXP, the experience cost of the conductor's power, evenly among the members of the metaconcert oCreature is in (the conductor pays the remainder).
+// Returns what was spent; -1 when somebody could not pay without losing a level (nothing is spent then); 0 when oCreature is in no concert of two or more. ApiLevel 206.
+int OW_MetaconcertSpendXp(object oCreature, int nXP)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nXP);
+    NWNXCall("NWNX_OpenWinter", "MetaconcertSpendXp");
+    return NWNXPopInt();
+}
 
 // Tells oCreature's player a line about their own character in the status strip, until OW_StatusClear or for fSeconds
 // (0: until cleared). sId names the row (the same id replaces it); sIcon is an icon code ("" for text only);
@@ -1953,7 +1979,7 @@ int OW_WildEmpathy(object oUser, object oTarget, int bRushed = FALSE)
 }
 
 // What an animal or plant tells oSpeaker (speak with animals / plants: OW_TALK_ANIMALS, OW_TALK_PLANTS or
-// fork_naturetalk). nTopic 1 creatures nearby, 2 danger, 3 water, 4 traps. "" when oSpeaker can't talk with it.
+// fork_naturetalk). nTopic 1 creatures nearby, 2 danger, 3 water, 4 traps, 5 who passed through lately. "" when oSpeaker can't talk with it.
 string OW_NatureTalk(object oSpeaker, object oTarget, int nTopic)
 {
     NWNXPushObject(oSpeaker);
@@ -2007,6 +2033,41 @@ int OW_SongHears(object oSinger, object oListener, int nSong)
     NWNXPushObject(oListener);
     NWNXPushInt(nSong);
     NWNXCall("NWNX_OpenWinter", "SongHears");
+    return NWNXPopInt();
+}
+
+// Ravenloft powers check (request 407, ApiLevel 206): TRUE when oCreature failed a check at nPercent (a good or neutral Ravenloft cleric fails it at double the chance).
+// Counted in OW_POWERS_CHECKS / OW_POWERS_FAILS; always FALSE under classic rules.
+int OW_PowersCheck(object oCreature, int nPercent)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nPercent);
+    NWNXCall("NWNX_OpenWinter", "PowersCheck");
+    return NWNXPopInt();
+}
+
+// What oCreature's class variants add to the size limit of its wild shape, in size classes (fork_variant WildSize; -1 = one class smaller than its druid level allows). 0 without a variant. ApiLevel 206.
+int OW_WildShapeSizeAdjust(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "WildShapeSizeAdjust");
+    return NWNXPopInt();
+}
+
+// The lowest spell level whose spells oCreature's variant forbids giving up for a cure spell (fork_variant SpontCureLevel; the Soulborn cleric of 9th level: 5). 0 = no limit. ApiLevel 206.
+int OW_SpontaneousCureLimit(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "SpontaneousCureLimit");
+    return NWNXPopInt();
+}
+
+// The failure chance in percent OW_PowersCheck would roll against for oCreature at nPercent (no roll).
+int OW_PowersChance(object oCreature, int nPercent)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nPercent);
+    NWNXCall("NWNX_OpenWinter", "PowersChance");
     return NWNXPopInt();
 }
 
@@ -2096,9 +2157,24 @@ string OW_SensedDirection(object oCreature)
     return NWNXPopString();
 }
 
+// Marks every effect of eEffect as giving bonuses of the 3.5 type sType (enhancement, insight, morale, luck, resistance,
+// competence, sacred, profane, deflection, natural, size, armor, shield, racial, alchemical, inherent, dodge, circumstance,
+// untyped), for the same-type-no-stack rule (PnP rules; the fork_bonus_type table types a spell without a script):
+// of one number (ability, saving throw, skill, attack) only the largest of a type counts; dodge, circumstance and untyped add.
+// On an old engine, or for a name that is not a type, eEffect comes back as it was.
+effect OW_EffectBonusType(effect eEffect, string sType)
+{
+    NWNXPushEffect(eEffect);
+    NWNXPushString(sType);
+    NWNXCall("NWNX_OpenWinter", "MarkBonusType");
+    if (NWNXPopInt() != OW_YES) return eEffect;
+    return NWNXPopEffect();
+}
+
 // 3.5 conditions (PHB glossary). On an old engine these are the game's own effects without the engine's extras.
 const string OW_CONDITION_FASCINATED = "FASCINATED";
 const string OW_CONDITION_SICKENED = "SICKENED";
+const string OW_CONDITION_SHAKEN = "SHAKEN";
 const string OW_CONDITION_CALMED = "CALMED";
 
 // Marks every effect of eEffect as the condition sKind (nDC, nSave: a fascination's new save against a potential
@@ -2121,6 +2197,15 @@ effect OW_EffectSickened()
     e = EffectLinkEffects(e, EffectSavingThrowDecrease(SAVING_THROW_ALL, 2));
     e = EffectLinkEffects(e, EffectSkillDecrease(SKILL_ALL_SKILLS, 2));
     return OW_MarkCondition(e, OW_CONDITION_SICKENED);
+}
+
+// Shaken (fear aura, Frighten): -2 on attack rolls, saving throws, skill checks and (PnP rules) ability checks. The engine's own
+// fear effects (Frighten, a feat's on-hit Shaken) make the same; OW_HasCondition(o, OW_CONDITION_SHAKEN) finds either.
+effect OW_EffectShaken()
+{
+    effect e = EffectLinkEffects(EffectAttackDecrease(2), EffectSavingThrowDecrease(SAVING_THROW_ALL, 2));
+    e = EffectLinkEffects(e, EffectSkillDecrease(SKILL_ALL_SKILLS, 2));
+    return OW_MarkCondition(e, OW_CONDITION_SHAKEN);
 }
 
 // Fascinated: no actions (dazed), -4 Listen and Spot. PnP rules: being attacked, damaged, or the target of another
@@ -3888,6 +3973,14 @@ int OW_AbilityCheckBonus(object oCreature, int nAbility, int bRolled = FALSE)
     return NWNXPopInt();
 }
 
+int OW_AbilityCheckRoll(object oCreature, int nAbility)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nAbility);
+    NWNXCall("NWNX_OpenWinter", "AbilityCheckRoll");
+    return NWNXPopInt();
+}
+
 int OW_PassiveAgain(object oCreature)
 {
     NWNXPushObject(oCreature);
@@ -4270,6 +4363,17 @@ int OW_Breath(object oUser, string sLabel, object oToward = OBJECT_INVALID, int 
     NWNXPushObject(oToward);
     NWNXPushInt(nDamageType);
     NWNXCall("NWNX_OpenWinter", "Breath");
+    return NWNXPopInt();
+}
+
+int OW_AbsorbBody(object oGolem, object oBody, string sPart, int bTakeNewAbility = 1, string sLose = "")
+{
+    NWNXPushObject(oGolem);
+    NWNXPushObject(oBody);
+    NWNXPushString(sPart);
+    NWNXPushInt(bTakeNewAbility);
+    NWNXPushString(sLose);
+    NWNXCall("NWNX_OpenWinter", "AbsorbBody");
     return NWNXPopInt();
 }
 
@@ -5366,6 +5470,18 @@ effect OW_TruthAreaOfEffect(effect eAoE, int nDC, int nSave = 3, int nSaveType =
     return NWNXPopEffect();
 }
 
+// Makes eAoE (already marked by OW_TruthAreaOfEffect) a zone of truth that spell resistance turns away: each who comes in rolls it first at nCasterLevel
+// (nSpell: the spell or power row, for power resistance; -1 = spell resistance); one that resists is not held and rolls no save. ApiLevel 206. eAoE as it was on an old engine.
+effect OW_TruthZoneResistance(effect eAoE, int nCasterLevel, int nSpell = -1)
+{
+    NWNXPushEffect(eAoE);
+    NWNXPushInt(nCasterLevel);
+    NWNXPushInt(nSpell);
+    NWNXCall("NWNX_OpenWinter", "TruthZoneResistance");
+    if (NWNXPopInt() != OW_YES) return eAoE;
+    return NWNXPopEffect();
+}
+
 // What zone of truth oAoE did to oCreature: OW_YES it failed the save and can't lie in there, OW_NO it made the save, is not
 // inside, or oAoE is not a zone of truth; OW_OLD_ENGINE.
 int OW_TruthZoneHolds(object oAoE, object oCreature)
@@ -5459,6 +5575,28 @@ string OW_SeenAsName(object oObserver, object oThing)
     NWNXPushObject(oObserver);
     NWNXPushObject(oThing);
     NWNXCall("NWNX_OpenWinter", "SeenAsName");
+    return NWNXPopString();
+}
+
+// False sensory input for the senses besides sight (ApiLevel 206): oObserver takes oThing to sound (nSense 1), smell (2) or feel (3) like sText ("" takes it away).
+// The engine has nothing of its own to change in these senses; the scripts that tell what is heard, smelled or felt ask OW_SenseAsWhat. Not saved. OW_YES, OW_NO.
+int OW_SenseAs(object oObserver, object oThing, int nSense, string sText)
+{
+    NWNXPushObject(oObserver);
+    NWNXPushObject(oThing);
+    NWNXPushInt(nSense);
+    NWNXPushString(sText);
+    NWNXCall("NWNX_OpenWinter", "SenseAs");
+    return NWNXPopInt();
+}
+
+// What oObserver takes oThing to sound, smell or feel like (nSense 1, 2, 3), "" when it senses it truly.
+string OW_SenseAsWhat(object oObserver, object oThing, int nSense)
+{
+    NWNXPushObject(oObserver);
+    NWNXPushObject(oThing);
+    NWNXPushInt(nSense);
+    NWNXCall("NWNX_OpenWinter", "SenseAsWhat");
     return NWNXPopString();
 }
 
@@ -6332,6 +6470,26 @@ int OW_BreakBonus(object oCreature)
     return NWNXPopInt();
 }
 
+// 接口 251/440. The trap oTrap's attack roll against oVictim (d20 + its OW_TRAP_ATTACK or traps.2da ForkAttack, against armour class with trap sense and trap
+// guard). Returns 1 hit, 0 miss, -1 the trap makes no attack roll or the rules are classic. The engine rolls it itself when such a trap goes off.
+int OW_TrapAttack(object oTrap, object oVictim)
+{
+    NWNXPushObject(oTrap);
+    NWNXPushObject(oVictim);
+    NWNXCall("NWNX_OpenWinter", "TrapAttack");
+    return NWNXPopInt();
+}
+
+// 接口 440. oCreature bursts the locked door or container oTarget open with a Strength check (standard action; DC OW_BREAK_DC or by hardness).
+// Returns 1 it gave way, 0 held, -1 no standard action, -2 cannot be tried, -5 classic rules.
+int OW_ForceOpen(object oCreature, object oTarget)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushObject(oTarget);
+    NWNXCall("NWNX_OpenWinter", "ForceOpen");
+    return NWNXPopInt();
+}
+
 // 接口 438. Gives the phylactery golem oGolem the spell-like abilities its string OW_GRISGOL_SPELLS names (one use a day each, caster level 20,
 // save DC 10 + half the spell level). Returns how many were added. Call it after setting the string on a golem that already exists.
 int OW_Grisgol(object oGolem)
@@ -6457,4 +6615,72 @@ int OW_RacePickFinished(object oCreature, string sGroup)
     NWNXPushString(sGroup);
     NWNXCall("NWNX_OpenWinter", "RacePickFinished");
     return NWNXPopInt();
+}
+
+// 接口 488. Narration for the players: a banner on the client and the text in the chat log. oTarget a player's creature: that player;
+// an area: the players in it; GetModule() or OBJECT_INVALID: every player. nStyle 0 plain, 1 scene title, 2 the DM's whisper.
+// Returns how many players got it (0 on an old engine, which shows nothing: use SendMessageToPC there).
+int OW_Narrate(object oTarget, string sText, int nStyle = 0)
+{
+    NWNXPushObject(oTarget);
+    NWNXPushString(sText);
+    NWNXPushInt(nStyle);
+    NWNXCall("NWNX_OpenWinter", "Narrate");
+    return NWNXPopInt();
+}
+
+// 接口 490. Quests made at run time, not in module.jrl. oPC (and with bParty the players of their party) gets the journal entry
+// sId (any text, at most 48 characters): sTitle, sText, nState 0 going / 1 done / 2 failed, sSource who gave it. Written again with
+// the same sId it is changed. Kept with the character. Returns how many players got it (0 on an old engine).
+int OW_JournalSetDynamic(object oPC, string sId, string sTitle, string sText, int nState = 0, string sSource = "", int bParty = FALSE)
+{
+    NWNXPushObject(oPC);
+    NWNXPushString(sId);
+    NWNXPushString(sTitle);
+    NWNXPushString(sText);
+    NWNXPushInt(nState);
+    NWNXPushString(sSource);
+    NWNXPushInt(bParty);
+    NWNXCall("NWNX_OpenWinter", "JournalSetDynamic");
+    return NWNXPopInt();
+}
+
+// Takes the dynamic quest sId out of the journal (of the party too with bParty). Returns how many players had it.
+int OW_JournalRemoveDynamic(object oPC, string sId, int bParty = FALSE)
+{
+    NWNXPushObject(oPC);
+    NWNXPushString(sId);
+    NWNXPushInt(bParty);
+    NWNXCall("NWNX_OpenWinter", "JournalRemoveDynamic");
+    return NWNXPopInt();
+}
+
+// The state of oPC's dynamic quest sId: 0 going, 1 done, 2 failed, -1 none (and on an old engine).
+int OW_JournalDynamicState(object oPC, string sId)
+{
+    NWNXPushObject(oPC);
+    NWNXPushString(sId);
+    NWNXPushInt(0);
+    NWNXCall("NWNX_OpenWinter", "JournalDynamic");
+    return NWNXPopInt();
+}
+
+// How many dynamic quests oPC has.
+int OW_JournalDynamicCount(object oPC)
+{
+    NWNXPushObject(oPC);
+    NWNXPushString("");
+    NWNXPushInt(1);
+    NWNXCall("NWNX_OpenWinter", "JournalDynamic");
+    return NWNXPopInt();
+}
+
+// Of the nth (from 0, oldest first) dynamic quest of oPC: nWhat 2 its id, 3 its title, 4 its text, 5 who gave it. Empty when there is none.
+string OW_JournalDynamicInfo(object oPC, int nIndex, int nWhat = 2)
+{
+    NWNXPushObject(oPC);
+    NWNXPushString(IntToString(nIndex));
+    NWNXPushInt(nWhat);
+    NWNXCall("NWNX_OpenWinter", "JournalDynamic");
+    return NWNXPopString();
 }

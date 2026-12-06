@@ -13,5 +13,5 @@ public static class ForkFerocity
     public const string Local = "OW_FEROCITY";
 
     public static bool Fights(World w, Creature c) =>
-        c.Locals.Ints.GetValueOrDefault(Local) == 1 && Combat.ForkClassRules.Pnp(w);
+        c.Locals.Ints.GetValueOrDefault(Local) == 1 && Combat.ForkClassRules.Pnp(w) || ForkConstruct.Disabled(w, c);   // request 485: a living construct at 0 is disabled, up
 }

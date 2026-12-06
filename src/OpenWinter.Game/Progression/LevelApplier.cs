@@ -245,9 +245,10 @@ public static class LevelApplier
     {
         var packages = w.Resources.TwoDA("packages");
         int pkg = ch.Package >= 0 ? ch.Package : c.StartingPackage != 255 ? c.StartingPackage : -1;
-        return PackageBuilder.Fits(w, pkg, cls) && packages.GetInt(pkg, "Associate", -1) is int a and >= 0
+        var variantOnly = ForkVariantEffects.VariantOnlyCompanions(w);      // F8-74: not a variant's own companion
+        return PackageBuilder.Fits(w, pkg, cls) && packages.GetInt(pkg, "Associate", -1) is int a and >= 0 && !variantOnly.Contains(a)
             && Rules.ForkCompanionTables.Allowed(w, a, Rules.CreatureRules.MasterLevel(w, c, NwRules.AssociateCompanion))
-            ? a : Rules.ForkCompanionTables.Default(w);
+            ? a : Rules.ForkCompanionTables.Default(w, r => !variantOnly.Contains(r));
     }
 
     static void SetShort(GffStruct s, string label, int v)

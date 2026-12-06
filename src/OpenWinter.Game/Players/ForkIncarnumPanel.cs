@@ -90,6 +90,7 @@ public sealed class ForkIncarnumPanel : IWorldSystem
             enabled = true, canShape = ForkIncarnum.CanShape(w, c), pool = ForkIncarnum.Pool(w, c), free = ForkIncarnum.Free(w, c),
             damage = ForkIncarnum.Damage(c), invested = ForkIncarnum.Invested(c), totalMelds = ForkIncarnum.TotalMelds(w, c),
             deadMagic = ForkIncarnum.InDeadMagic(w, c), rapidLeft = ForkIncarnum.RapidLeft(w, c), rebindLeft = ForkIncarnum.RebindLeft(w, c), classes, shaped, available,
+            activated = Enum.GetValues<ForkIncarnum.Activated>().Select(x => new { kind = x.ToString(), left = ForkIncarnum.Left(w, c, x), uses = ForkIncarnum.Uses(w, c, x), active = ForkIncarnum.Active(w, c, x) }).Where(x => x.uses > 0).ToList(),
             others = ForkIncarnum.FeatContainers(w, c).Select(o => new { name = o.Container, label = o.Name, essentia = ForkIncarnum.Others(c).GetValueOrDefault(o.Container), capacity = o.Capacity }).ToList(),
         };
     }
@@ -147,6 +148,19 @@ public sealed class ForkIncarnumPanel : IWorldSystem
     {
         var res = ForkIncarnum.Rebind(r.World, r.Player, r.Int("from", -1), r.Int("to", -1));
         Result(r.World, r.Player, "rebind", (int)res, r.Int("to", -1));
+    }
+
+    /// <summary>
+    /// A class ability turned on for a few rounds: {kind: Radiance, Perfect, Embodiment or ShareDefense, share: true to share the
+    /// radiance with the allies near}. Share Incarnum Defense touches the nearest ally within 10 feet.
+    /// </summary>
+    [ClientRequest("incarnum-activate")]
+    static void Activate(Request r)
+    {
+        var res = Enum.TryParse<ForkIncarnum.Activated>(r.Str("kind"), true, out var kind)
+            ? ForkIncarnum.Activate(r.World, r.Player, kind, r.Bool("share"), kind == ForkIncarnum.Activated.ShareDefense ? ForkIncarnum.NearestAlly(r.World, r.Player, 10) : null)
+            : ForkIncarnum.AbilityError.Wrong;
+        Result(r.World, r.Player, "activate", (int)res, -1);
     }
 
     static int Int(JsonElement e, string name) => e.TryGetProperty(name, out var v) && v.TryGetInt32(out int i) ? i : -1;

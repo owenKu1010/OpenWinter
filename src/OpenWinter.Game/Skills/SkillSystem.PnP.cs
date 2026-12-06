@@ -34,6 +34,26 @@ public sealed partial class SkillSystem
         return -1;
     }
 
+    /// <summary>Do two skills.2da Labels name the same skill: no case, and no underscores or spaces (PRC8's Sense_Motive is SenseMotive).</summary>
+    public static bool SameLabel(string a, string b) => Squash(a).Equals(Squash(b), StringComparison.OrdinalIgnoreCase);
+
+    static string Squash(string label) => label.Replace("_", "").Replace(" ", "").Trim();
+
+    /// <summary>
+    /// The row of a skill the original 3.5 list has (Balance, Climb, Sense Motive), found by its Label in any row, the original's
+    /// own rows included (PRC8's skills.2da has them at 32, 37 and 30), not only past <see cref="FirstAddedSkill"/> like <see cref="Added"/>;
+    /// -1 when there is none or classic rules are on.
+    /// </summary>
+    public int Found(string label)
+    {
+        if (!PnpRules) return -1;
+        var t = _world.Resources.TwoDA("skills");
+        if (Array.IndexOf(t.Columns, "Label") < 0) return -1;
+        for (int i = 0; i < t.RowCount; i++)
+            if (SameLabel(t.Get(i, "Label"), label)) return i;
+        return -1;
+    }
+
     bool Trained(Creature c, int skill) => skill >= 0 && Ranks(c, skill) > 0;
 
     /// <summary>The added skills a player uses on purpose, as radial menu entries: (row, on itself, label).</summary>

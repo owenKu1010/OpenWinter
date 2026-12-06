@@ -138,4 +138,60 @@ public class ForkTeleportTests
         Assert.Null(AreaBounds.Of(area));
         Assert.False(AreaGrowth.Extend(w, area, 1f));
     }
+
+    [DataFact]
+    public void AGrowingEdgeGoesOnIntoAnAreaMadeAtTheSideWhenTheAreaAsksForIt()
+    {
+        using var f = new ModuleTransitionTests.Fixture(); f.Join("Alice");
+        var w = f.Server.World;
+        var first = AreaInstancing.CreateTerrain(w, "ttr01", 4, 4, "", "demiplane", "Demiplane")!;   // 40 m across
+        first.Locals.Ints[AreaGrowth.LocalNext] = 1;
+        first.Locals.Ints["OW_PLANE_TEST"] = 7;
+        float day = 1f;
+        AreaGrowth.Start(w, first, new Vector2(30, 20), 1f, day, 100f, 0);                         // 10 m from the east side
+        var ag = new AreaGrowth(w);
+        Assert.Null(w.FindArea("demiplane_g1_0"));                                                  // the circle is inside: no second area
+        w.Clock.AddHours(24 * 8);                                                                   // 9 m: not at the side yet
+        ag.Step(10);
+        Assert.Null(w.FindArea("demiplane_g1_0"));
+        w.Clock.AddHours(24 * 6);                                                                   // 15 m: past the east side (10 m away)
+        ag.Step(10);
+        var east = w.FindArea("demiplane_g1_0");
+        Assert.NotNull(east);
+        Assert.Equal((first.Tileset, first.Width, first.Height), (east!.Tileset, east.Width, east.Height));
+        Assert.Equal(7, east.Locals.Ints["OW_PLANE_TEST"]);                                          // the area's own marks come along
+        Assert.Equal(first.Tag, east.Locals.Strings[AreaGrowth.LocalOf]);
+        Assert.Null(w.FindArea("demiplane_g-1_0"));                                                 // the west side is 30 m away
+        Assert.Equal(new AreaLinks.Edge(AreaLinks.East, "demiplane_g1_0", AreaLinks.West, 0), AreaLinks.Of(first).Single());
+        Assert.Equal(15f, AreaBounds.Of(first)!.Value.Radius, 1);                                   // not cut to the side any more
+        var b = AreaBounds.Of(east)!.Value;
+        Assert.Equal((-10f, 20f, 15f), (b.X, b.Y, MathF.Round(b.Radius)));                         // the same circle in the east area's own metres
+        Assert.Equal(0, first.Locals.Ints.GetValueOrDefault(AreaGrowth.LocalEdge));
+
+        // Years on: the circle stops where the 3 x 3 areas do.
+        w.Clock.AddHours(24 * 200);
+        ag.Step(10);
+        Assert.Equal(1, first.Locals.Ints[AreaGrowth.LocalEdge]);
+        Assert.Equal(50f, AreaBounds.Of(first)!.Value.Radius, 1);                                   // the nearest outer side of the block: the east one, 40 + 40 - 30
+        Assert.NotNull(w.FindArea("demiplane_g0_1"));
+
+        // Taking the growth away takes the edges off the areas it made as well.
+        AreaGrowth.Start(w, first, new Vector2(30, 20), 0, 0, 0, 0);
+        Assert.Null(AreaBounds.Of(first));
+        Assert.Null(AreaBounds.Of(east));
+    }
+
+    [DataFact]
+    public void AnAreaThatDoesNotAskForItStaysInsideItsOwnSides()
+    {
+        using var f = new ModuleTransitionTests.Fixture(); f.Join("Alice");
+        var w = f.Server.World;
+        var first = AreaInstancing.CreateTerrain(w, "ttr01", 4, 4, "", "plain", "Plain")!;
+        AreaGrowth.Start(w, first, new Vector2(30, 20), 1f, 1f, 100f, 0);
+        w.Clock.AddHours(24 * 30);
+        new AreaGrowth(w).Step(10);
+        Assert.Null(w.FindArea("plain_g1_0"));
+        Assert.Equal(10f, AreaBounds.Of(first)!.Value.Radius, 1);                                   // as before: the nearest side
+        Assert.Equal(1, first.Locals.Ints[AreaGrowth.LocalEdge]);
+    }
 }

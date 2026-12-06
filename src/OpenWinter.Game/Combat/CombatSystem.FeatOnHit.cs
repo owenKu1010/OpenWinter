@@ -84,11 +84,7 @@ public sealed partial class CombatSystem
                     ApplyEffect(nauseated, t, seconds);
                     break;
                 case "SHAKEN":
-                    var shaken = MakeEffect("ATTACK_DECREASE", att, 2, CombatK.AttackBonusMisc);
-                    shaken.Tag = ForkClassRules.ShakenTag;
-                    ApplyEffect(shaken, t, seconds);
-                    ApplyEffect(MakeEffect("SAVING_THROW_DECREASE", att, NwRules.SaveAll, 2, NwRules.SaveTypeAll), t, seconds);
-                    ApplyEffect(MakeEffect("SKILL_DECREASE", att, NwRules.SkillAll, 2), t, seconds);
+                    ApplyShaken(att, t, seconds);
                     break;
                 default:
                     Effect named;

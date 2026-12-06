@@ -168,6 +168,7 @@ public class ForkBeholderTests
         Assert.True(NullField.Magic(w, front));
         Assert.False(NullField.Magic(w, back));
         Assert.False(NullField.Magic(w, pc));                                               // it stands behind its own eye
+        Assert.Equal(1, pc.Locals.Ints[NullField.SuppressLocal]);                           // what is already in the cone is held still too
         Assert.Equal(ForkBeholder.Suppressed, ForkBeholder.Fire(w, pc, 0, front));          // its own rays too
         Assert.Equal(ForkBeholder.Done, ForkBeholder.Fire(w, pc, 0, back));
         Assert.Equal(ForkBeholder.UsedThisRound, ForkBeholder.CentralEye(w, pc, 0));        // once a round
@@ -176,6 +177,7 @@ public class ForkBeholderTests
         ForkBeholder.NewRound(pc);
         Assert.Equal(ForkBeholder.Done, ForkBeholder.CentralEye(w, pc, -1));
         Assert.False(NullField.Magic(w, front));
+        Assert.Equal(0, pc.Locals.Ints.GetValueOrDefault(NullField.SuppressLocal));
         Assert.Equal(ForkBeholder.Done, ForkBeholder.Fire(w, pc, 1, front));
 
         ForkBeholder.NewRound(pc);
@@ -338,5 +340,16 @@ public class ForkBeholderTests
         OnDay(w, 25);
         w.Module.Locals.Ints[ForkMoon.OffsetLocal] = (int)((30 - w.Clock.DayNumber % 30) % 30);                                     // the offset puts day 25 at the cycle's start: new moon
         Assert.Equal(ForkMoon.New, ForkMoon.Phase(w));
+    }
+
+    [DataFact]
+    public void TheEyesAlsoBearUpAndDown()
+    {
+        var c = new OpenWinter.Game.Objects.Creature { Position = new System.Numerics.Vector3(10, 10, 0), Facing = 0 };
+        Assert.Equal(0, ForkBeholder.ArcOf(c, new System.Numerics.Vector3(15, 10, 1)));    // ahead and a little high: still the front
+        Assert.Equal(4, ForkBeholder.ArcOf(c, new System.Numerics.Vector3(11, 10, 6)));    // steeply above
+        Assert.Equal(4, ForkBeholder.ArcOf(c, new System.Numerics.Vector3(10, 10, 6)));    // straight above
+        Assert.Equal(5, ForkBeholder.ArcOf(c, new System.Numerics.Vector3(10, 11, -9)));   // below
+        Assert.Equal(-1, ForkBeholder.ArcOf(c, c.Position));
     }
 }

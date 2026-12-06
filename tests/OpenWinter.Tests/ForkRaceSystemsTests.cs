@@ -432,6 +432,11 @@ public class ForkRaceSystemsTests
         Assert.Null(ForkMonsterClass.Refusal(classic, elf, Fighter));
         Assert.Null(ForkMonsterClass.Refusal(classic, mine, Wizard));
         Assert.Equal((-1, 0), ForkMonsterClass.Of(classic, old));              // only tabletop rules read an old character so
+        classic.Module.Locals.Ints[ForkRacialHitDice.Variable] = 1;              // ... or forced racial Hit Dice, whichever rules (F8)
+        Assert.Equal((Fighter, 2), ForkMonsterClass.Of(classic, old));
+        classic.Module.Locals.Ints[ForkRacialHitDice.Variable] = ForkRacialHitDice.TabletopOnly;
+        Assert.Equal((-1, 0), ForkMonsterClass.Of(classic, old));
+        classic.Module.Locals.Ints.Remove(ForkRacialHitDice.Variable);
         mine.Classes.Single().Level = 2;
         Assert.Equal(1, ForkMonsterClass.NaturalArmor(classic, mine));         // one that has the levels has what they give
     }
@@ -445,7 +450,7 @@ public class ForkRaceSystemsTests
         w.Register(c);
         var effects = w.System<EffectSystem>();
         int armor = CreatureRules.ArmorClass(w, c).Size;
-        Assert.Equal(ForkSizeChange.NotApplicable, ForkSizeChange.Change(w, c, 2, 60));
+        Assert.Equal(ForkSizeChange.NotApplicable, ForkSizeChange.Change(w, c, 0, 60));          // no step is nothing to change
         Assert.Equal(ForkSizeChange.Done, ForkSizeChange.Change(w, c, 1, 60));
         Assert.Equal((4, 1, 3), (c.Size, c.SizeShift, c.WieldSize));       // what it holds grew with it
         Assert.Equal(2, c.Effects.Count(e => e.Tag == ForkSizeChange.LargerTag));
