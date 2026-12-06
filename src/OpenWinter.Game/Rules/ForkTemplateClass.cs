@@ -11,6 +11,9 @@ namespace OpenWinter.Game.Rules;
 /// rows of fork_template are the labels Stage1, Stage2 … : each level N lays row StageN and takes StageN-1 off, and the last
 /// level lays Template instead), Empty (default 1: a level gives no Hit Die, hit points, attack, saves, skill points or feat),
 /// Variants (the kinds a class is taken as, ';': the half-dragon's ten colours): the kind chosen before the first level (<see cref="Choose"/>, creature string <see cref="PickLocal"/><c>&lt;class&gt;</c>) goes between the prefix and the number, so level N lays row <c>Stage</c>+kind+N and the last level the whole template <c>Template</c>+kind (HalfDragon+Black), and the choice can't change once a level is taken.
+/// Request 567: Template may hold a <c>*</c> where the kind goes (<c>Lycan*Bear</c> with kinds Nat;Acq is LycanNatBear and LycanAcqBear); without one the kind
+/// is added at the end as before. A kind may carry a top level, <c>Acq:2</c>: taken as that kind the class stops at level 2 and that level lays the kind's whole
+/// template instead of a stage (the lycanthropes: the afflicted, bitten ones have only the first two levels); stage rows keep Stage+kind+level.
 /// GateLocal and GateFrom (a creature int that has to reach the level already taken before the next one: the lich's phylactery
 /// stage; the gate holds from level GateFrom on, default 2).
 /// Tabletop rules with the new templates (<see cref="ForkTemplates.On"/>) only; the classic rules and PRC8's templates play
@@ -23,11 +26,13 @@ public static class ForkTemplateClass
 {
     public const string Table = "fork_templateclass", GivenLocal = "OW_TEMPLATE_CLASS", PickLocal = "OW_TCLASS_PICK_";
 
-    public sealed record Row(int Class, string Template, int Levels, string Stage, bool Empty, string GateLocal, int GateFrom, List<string>? Variants = null)
+    public sealed record Row(int Class, string Template, int Levels, string Stage, bool Empty, string GateLocal, int GateFrom, List<string>? Variants = null, Dictionary<string, int>? Caps = null)
     {
         /// <summary>The label of a stage; with Variants (the half-dragon's colours) the chosen one sits between the prefix and the level.</summary>
         public string StageLabel(int level, string pick = "") => Stage + pick + level;
-        public string Whole(string pick = "") => Template.Length == 0 ? "" : Template + pick;
+        public string Whole(string pick = "") => Template.Length == 0 ? "" : Template.Contains('*') ? Template.Replace("*", pick) : Template + pick;
+        /// <summary>The last level taken as this kind: its cap, else the class's Levels.</summary>
+        public int Last(string pick = "") => Caps != null && Caps.TryGetValue(pick, out int cap) ? Math.Min(cap, Levels) : Levels;
     }
 
     static readonly ConditionalWeakTable<TwoDA, Dictionary<int, Row>> Cache = new();
@@ -43,8 +48,20 @@ public static class ForkTemplateClass
                 int cls = t.GetInt(r, "Class", -1), levels = t.GetInt(r, "Levels", 0);
                 if (cls < 0 || levels < 1) continue;
                 string Cell(string column) => t.Get(r, column) is var s && s != "****" ? s.Trim() : "";
-                map[cls] = new Row(cls, Cell("Template"), levels, Cell("Stage"), t.GetInt(r, "Empty", 1) != 0, Cell("GateLocal"), Math.Max(1, t.GetInt(r, "GateFrom", 2)),
-                    Cell("Variants") is { Length: > 0 } v ? v.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList() : null);
+                List<string>? kinds = null;
+                Dictionary<string, int>? caps = null;
+                if (Cell("Variants") is { Length: > 0 } v)
+                {
+                    kinds = new();
+                    foreach (var part in v.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                    {
+                        int colon = part.IndexOf(':');
+                        string name = colon < 0 ? part : part[..colon].Trim();
+                        kinds.Add(name);
+                        if (colon >= 0 && int.TryParse(part[(colon + 1)..], out int cap) && cap >= 1) (caps ??= new(StringComparer.OrdinalIgnoreCase))[name] = cap;
+                    }
+                }
+                map[cls] = new Row(cls, Cell("Template"), levels, Cell("Stage"), t.GetInt(r, "Empty", 1) != 0, Cell("GateLocal"), Math.Max(1, t.GetInt(r, "GateFrom", 2)), kinds, caps);
             }
             // The Baelnorn (classes.2da 519) is a template class with no template of its own: empty levels, and the phylactery stage before each later one.
             // fork_templateclass.2da may carry its own row; this one stands when it doesn't.
@@ -76,7 +93,7 @@ public static class ForkTemplateClass
     }
 
     /// <summary>The label of the template the class gives at that level (its stage, or the whole template at the last).</summary>
-    public static string LabelAt(Row row, int level, string pick = "") => level >= row.Levels && row.Template.Length > 0 ? row.Whole(pick) : row.StageLabel(Math.Min(level, row.Levels), pick);
+    public static string LabelAt(Row row, int level, string pick = "") => level >= row.Last(pick) && row.Template.Length > 0 ? row.Whole(pick) : row.StageLabel(Math.Min(level, row.Last(pick)), pick);
 
     /// <summary>The kinds the class can be taken as (the Variants column, ';'), empty for a class with one template.</summary>
     public static IReadOnlyList<string> Choices(World w, int cls) => Rows(w).TryGetValue(cls, out var row) && row.Variants != null ? row.Variants : [];
@@ -115,6 +132,7 @@ public static class ForkTemplateClass
                 _ => "Your kind of creature can't take this template.",
             };
         }
+        if (row.Caps != null && level >= row.Last(Picked(w, c, cls))) return "This kind of the template goes no further.";   // request 567: a kind with a top level
         if (row.GateLocal.Length > 0 && level >= row.GateFrom - 1 && level < row.Levels && c.Locals.Ints.GetValueOrDefault(row.GateLocal) < level)
             return "The next stage must be prepared before you take this level.";
         return null;
