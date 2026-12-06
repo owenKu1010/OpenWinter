@@ -190,5 +190,15 @@ public class ForkLuckTests
         c.Locals.Ints[ForkLuck.FateSaveUse] = 0;
         Assert.False(ForkLuck.TakeFate(w, c, ForkLuck.FateSave, 15, null));
         Assert.Equal(1, c.Locals.Ints[ForkLuck.Fate]);
+
+        // Standing limits (ApiLevel 228): only a save missed by little, and only against a dangerous DC.
+        c.Locals.Ints[ForkLuck.FateSaveUse] = 1;
+        c.Locals.Ints[ForkLuck.FateSaveMaxMiss] = 4;
+        Assert.False(ForkLuck.TakeFate(w, c, ForkLuck.FateSave, 15, null, miss: 5));      // too far off: not worth it
+        Assert.Equal(1, c.Locals.Ints[ForkLuck.Fate]);
+        c.Locals.Ints[ForkLuck.FateSaveMinDc] = 18;
+        Assert.False(ForkLuck.TakeFate(w, c, ForkLuck.FateSave, 15, null, miss: 2));      // a small DC: not worth it
+        Assert.True(ForkLuck.TakeFate(w, c, ForkLuck.FateSave, 18, null, miss: 4));
+        Assert.Equal(0, c.Locals.Ints[ForkLuck.Fate]);
     }
 }

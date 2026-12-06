@@ -111,7 +111,7 @@ public static class ForkLuck
     /// A hit landed on, or a save failed by, <paramref name="c"/>: whether Fate's Proof makes it rolled again. Spends a
     /// use and the pool's cost when it does.
     /// </summary>
-    public static bool TakeFate(World w, Creature c, int kind, int amount, GameObject? versus)
+    public static bool TakeFate(World w, Creature c, int kind, int amount, GameObject? versus, int miss = -1)
     {
         if (!Tabletop(w) || c.Locals.Ints.GetValueOrDefault(Fate) <= 0 || (c.Locals.Ints.GetValueOrDefault(FateKinds) & kind) == 0) return false;
         int when = c.Locals.Ints.GetValueOrDefault(FateWhen);
@@ -123,6 +123,7 @@ public static class ForkLuck
             3 => kind == FateSave && c.Locals.Ints.GetValueOrDefault(FateSaveUse, 1) != 0,
             _ => false,
         };
+        if (use && kind == FateSave && !SaveWorthIt(c, amount, miss)) use = false;
         if (c.Locals.Strings.GetValueOrDefault(FateScript) is { Length: > 0 } script)
         {
             Set(c, FateAsk, kind);
@@ -143,6 +144,19 @@ public static class ForkLuck
     public static bool WantsAsk(World w, Creature c, int kind) =>
         Tabletop(w) && c.HasPlayer && c.Locals.Ints.GetValueOrDefault(Fate) > 0 && (c.Locals.Ints.GetValueOrDefault(FateKinds) & kind) != 0
         && c.Locals.Ints.GetValueOrDefault(FateWhen) == 3;
+
+    /// <summary>
+    /// The player's standing limits on saves that are rolled again by themselves (request 100, a save can't wait for an answer): <see cref="FateSaveMaxMiss"/> N
+    /// (above 0) uses Fate's Proof only when the save failed by N or less (a roll that far off is worth the try), <see cref="FateSaveMinDc"/> N (above 0) only
+    /// when the save's DC is N or more (the dangerous spells). Set with the request <c>fate-save</c> {use, maxMiss, minDc}; the script may still change the answer.
+    /// </summary>
+    public const string FateSaveMaxMiss = "OW_FATE_SAVE_MISS", FateSaveMinDc = "OW_FATE_SAVE_DC";
+
+    static bool SaveWorthIt(Creature c, int dc, int miss)
+    {
+        int minDc = c.Locals.Ints.GetValueOrDefault(FateSaveMinDc), maxMiss = c.Locals.Ints.GetValueOrDefault(FateSaveMaxMiss);
+        return (minDc <= 0 || dc >= minDc) && (maxMiss <= 0 || miss < 0 || miss <= maxMiss);
+    }
 
     /// <summary>The player's standing answer for saves under <see cref="FateWhen"/> 3: 0 don't use, anything else (the default) use. Set by the request <c>fate-save</c> {use}.</summary>
     public const string FateSaveUse = "OW_FATE_SAVE_USE";

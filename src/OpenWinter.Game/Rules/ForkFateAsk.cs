@@ -52,5 +52,7 @@ public sealed class ForkFateAsk : IWorldSystem
         if (r.Player is not { HasPlayer: true } c) return;
         c.Locals.Ints[ForkLuck.FateSaveUse] = r.Bool("use") ? 1 : 0;
         c.Locals.Touch(ForkLuck.FateSaveUse);
+        foreach (var (name, field) in new[] { (ForkLuck.FateSaveMaxMiss, "maxMiss"), (ForkLuck.FateSaveMinDc, "minDc") })
+            if (r.Element(field) != null) { c.Locals.Ints[name] = Math.Clamp(r.Int(field), 0, 100); c.Locals.Touch(name); }
     }
 }
