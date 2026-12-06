@@ -12,22 +12,24 @@ static class CombatFunctions
     [NwFunc("ActionAttack")]
     static object? ActionAttack(Call c)
     {
-        if (c.Self is { Commandable: true } self && c.Obj(0) is { } target)
-        {
-            bool passive = c.I(1) != 0;
-            if (AttackAction.Retarget(c.World, self, target.Id, passive)) return null;
-            self.Actions.Add(new AttackAction { Target = target.Id, Passive = passive });
-            // An order that becomes the current action puts the creature in combat at once: the original's
-            // GetIsInCombat is already TRUE when the script that gave the order goes on (nwserver ai_queries), so a
-            // second OnPerception in the same instant leaves the stock AI alone (ai_melee: one shout, not two).
-            // An order queued behind other actions does too when its target is an enemy, though the attack hasn't
-            // begun (nwserver with Prelude's faction table, cast_cadence_handoffs cases 0-3 and a probe: an attack
-            // queued behind a cast or a 3 s ActionWait read in combat from 0.4 s on; queued on a friend, not).
-            if (self is Creature cr && !cr.IsDead && target != self && target.Area == self.Area && !Rules.HitPoints.IsDead(target)
-                && (self.Actions.Count == 1 || c.World.Factions.IsEnemyOf(cr, target)))
-                Combat(c).EnterCombat(cr);
-        }
+        if (c.Self is { Commandable: true } self && c.Obj(0) is { } target) OrderAttack(c.World, self, target, c.I(1) != 0);
         return null;
+    }
+
+    /// <summary>ActionAttack: queues the attack (or turns the one in progress to the new target) and, as the original does, puts the creature in combat at once.</summary>
+    internal static void OrderAttack(World world, GameObject self, GameObject target, bool passive)
+    {
+        if (AttackAction.Retarget(world, self, target.Id, passive)) return;
+        self.Actions.Add(new AttackAction { Target = target.Id, Passive = passive });
+        // An order that becomes the current action puts the creature in combat at once: the original's
+        // GetIsInCombat is already TRUE when the script that gave the order goes on (nwserver ai_queries), so a
+        // second OnPerception in the same instant leaves the stock AI alone (ai_melee: one shout, not two).
+        // An order queued behind other actions does too when its target is an enemy, though the attack hasn't
+        // begun (nwserver with Prelude's faction table, cast_cadence_handoffs cases 0-3 and a probe: an attack
+        // queued behind a cast or a 3 s ActionWait read in combat from 0.4 s on; queued on a friend, not).
+        if (self is Creature cr && !cr.IsDead && target != self && target.Area == self.Area && !Rules.HitPoints.IsDead(target)
+            && (self.Actions.Count == 1 || world.Factions.IsEnemyOf(cr, target)))
+            world.System<CombatSystem>().EnterCombat(cr);
     }
 
     static uint Valid(Call c, uint id) => c.World.Get(id) != null ? id : GameObject.InvalidId;

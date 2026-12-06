@@ -249,12 +249,14 @@ public static partial class CreatureRules
     /// <summary>
     /// Rolls a saving throw (FortitudeSave/ReflexSave/WillSave): 2 if immune to the save type,
     /// else d20 + save vs DC with natural 1 failing and natural 20 succeeding. Players involved
-    /// get the roll in their combat log.
+    /// get the roll in their combat log. <paramref name="reason"/> is added to the log line's label and <paramref name="rolled"/>
+    /// gets the last die and the bonus (not called for an immune target).
     /// </summary>
-    public static int RollSave(World w, GameObject target, int save, int dc, int saveType = NwRules.SaveTypeAll, GameObject? versus = null, Func<int, int>? random = null, int extra = 0)
+    public static int RollSave(World w, GameObject target, int save, int dc, int saveType = NwRules.SaveTypeAll, GameObject? versus = null, Func<int, int>? random = null, int extra = 0,
+        string? reason = null, Action<int, int>? rolled = null)
     {
         if (save < 1 || save > 3) return SaveFailed;
-        string label = SaveNames[save] + " Save" + (saveType > 0 && saveType < SaveTypeNames.Length ? " vs. " + SaveTypeNames[saveType] : "");
+        string label = SaveNames[save] + " Save" + (saveType > 0 && saveType < SaveTypeNames.Length ? " vs. " + SaveTypeNames[saveType] : "") + (string.IsNullOrEmpty(reason) ? "" : " (" + reason + ")");
         // 没有生命值/静态装饰物不做豁免播报（它们本来就不该被打扰）
         bool silent = Rules.HitPoints.Indestructible(target);
         if (target is Creature c && ImmunityForSaveType(saveType) is int imm && imm != 0 && IsImmune(w, c, imm, versus))
@@ -314,6 +316,7 @@ public static partial class CreatureRules
             if (!silent) Feedback(w, target, versus, $"{Name(w, target)} : {label} 命运之证 : *{(ok ? "success" : "failure")}* : ({roll} + {bonus} = {roll + bonus} vs. DC: {dc})");
         }
         if (!ok && saveType == NwRules.SaveTypeFear && target is Creature shaken) ok = w.System<Skills.SkillSystem>().ResistFear(shaken, dc);
+        rolled?.Invoke(roll, bonus);   // request 491: what the check came to (a request for one wants the numbers)
         return ok ? SaveSucceeded : SaveFailed;
     }
 

@@ -56,6 +56,13 @@ public static class DMRequests
             "ai" when target != null => DMActions.ToggleAI(w, s, target),
             "rest" when target != null => DMActions.ForceRest(w, s, target),
             "say" when target != null => DMActions.Say(w, s, target, r.Str("text"), r.Int("volume")),   // request 487: an NPC speaks
+            "emote" when target != null => DMActions.Emote(w, s, target, r.Int("value", -1), r.Float("amount")),                  // request 487
+            "move-to" when target != null => DMActions.MoveTo(w, s, target, r.Vec("pos"), r.Int("value") != 0),
+            "follow" when target != null && w.Get(r.Id("item")) is { } leader => DMActions.Follow(w, s, target, leader),
+            "attack" when target != null && w.Get(r.Id("item")) is { } victim => DMActions.Attack(w, s, target, victim),
+            "stop" when target != null => DMActions.Stop(w, s, target),
+            "narrate" => DMActions.Narrate(w, s, r.Str("text"), target, r.Int("value"), r.Str("name")),   // request 488
+            "check" when target != null => DMActions.Check(w, s, target, r.Str("type"), r.Int("value", -1), r.Int("amount"), r.Str("text")),   // request 491
             "jet" when target != null => DMActions.Jet(w, s, target),      // request 385: the creature's jet (OW_JET_FT), by hand
             "limbo" when target != null => DMActions.Limbo(w, s, target),
             "lock" when target != null => DMActions.ToggleLock(w, s, target),

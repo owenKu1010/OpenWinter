@@ -6513,3 +6513,71 @@ int OW_RacePickFinished(object oCreature, string sGroup)
     NWNXCall("NWNX_OpenWinter", "RacePickFinished");
     return NWNXPopInt();
 }
+
+// 接口 488. Narration for the players: a banner on the client and the text in the chat log. oTarget a player's creature: that player;
+// an area: the players in it; GetModule() or OBJECT_INVALID: every player. nStyle 0 plain, 1 scene title, 2 the DM's whisper.
+// Returns how many players got it (0 on an old engine, which shows nothing: use SendMessageToPC there).
+int OW_Narrate(object oTarget, string sText, int nStyle = 0)
+{
+    NWNXPushObject(oTarget);
+    NWNXPushString(sText);
+    NWNXPushInt(nStyle);
+    NWNXCall("NWNX_OpenWinter", "Narrate");
+    return NWNXPopInt();
+}
+
+// 接口 490. Quests made at run time, not in module.jrl. oPC (and with bParty the players of their party) gets the journal entry
+// sId (any text, at most 48 characters): sTitle, sText, nState 0 going / 1 done / 2 failed, sSource who gave it. Written again with
+// the same sId it is changed. Kept with the character. Returns how many players got it (0 on an old engine).
+int OW_JournalSetDynamic(object oPC, string sId, string sTitle, string sText, int nState = 0, string sSource = "", int bParty = FALSE)
+{
+    NWNXPushObject(oPC);
+    NWNXPushString(sId);
+    NWNXPushString(sTitle);
+    NWNXPushString(sText);
+    NWNXPushInt(nState);
+    NWNXPushString(sSource);
+    NWNXPushInt(bParty);
+    NWNXCall("NWNX_OpenWinter", "JournalSetDynamic");
+    return NWNXPopInt();
+}
+
+// Takes the dynamic quest sId out of the journal (of the party too with bParty). Returns how many players had it.
+int OW_JournalRemoveDynamic(object oPC, string sId, int bParty = FALSE)
+{
+    NWNXPushObject(oPC);
+    NWNXPushString(sId);
+    NWNXPushInt(bParty);
+    NWNXCall("NWNX_OpenWinter", "JournalRemoveDynamic");
+    return NWNXPopInt();
+}
+
+// The state of oPC's dynamic quest sId: 0 going, 1 done, 2 failed, -1 none (and on an old engine).
+int OW_JournalDynamicState(object oPC, string sId)
+{
+    NWNXPushObject(oPC);
+    NWNXPushString(sId);
+    NWNXPushInt(0);
+    NWNXCall("NWNX_OpenWinter", "JournalDynamic");
+    return NWNXPopInt();
+}
+
+// How many dynamic quests oPC has.
+int OW_JournalDynamicCount(object oPC)
+{
+    NWNXPushObject(oPC);
+    NWNXPushString("");
+    NWNXPushInt(1);
+    NWNXCall("NWNX_OpenWinter", "JournalDynamic");
+    return NWNXPopInt();
+}
+
+// Of the nth (from 0, oldest first) dynamic quest of oPC: nWhat 2 its id, 3 its title, 4 its text, 5 who gave it. Empty when there is none.
+string OW_JournalDynamicInfo(object oPC, int nIndex, int nWhat = 2)
+{
+    NWNXPushObject(oPC);
+    NWNXPushString(IntToString(nIndex));
+    NWNXPushInt(nWhat);
+    NWNXCall("NWNX_OpenWinter", "JournalDynamic");
+    return NWNXPopString();
+}
