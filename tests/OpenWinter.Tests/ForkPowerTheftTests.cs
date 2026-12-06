@@ -171,6 +171,35 @@ public class ForkPowerTheftTests
     }
 
     [DataFact]
+    public void AGroupOfTwoOrMoreMovesAtTenFeetAndItsConductorSharesTheExperienceCost()
+    {
+        var (f, w, pc) = Setup(); using var _ = f;
+        var other = Second(w, pc);
+        int alone = CreatureRules.LandSpeedFeet(w, pc);
+        Assert.True(alone > ForkMetaconcert.GroupSpeedFeet);
+        ForkMetaconcert.Join(w, pc, pc, 3, 60);
+        Assert.Equal(alone, CreatureRules.LandSpeedFeet(w, pc));                 // a concert of one is no group
+        Assert.Null(ForkMetaconcert.SpeedCapFeet(w, pc));
+        ForkMetaconcert.Join(w, pc, other, 4, 60);
+        Assert.Equal(10, CreatureRules.LandSpeedFeet(w, pc));                    // the whole group at 10 feet
+        Assert.Equal(10, CreatureRules.LandSpeedFeet(w, other));
+        Assert.Same(pc, ForkMetaconcert.MemberAt(w, other, 0));
+        Assert.Same(other, ForkMetaconcert.MemberAt(w, pc, 1));
+        Assert.Null(ForkMetaconcert.MemberAt(w, pc, 2));
+
+        int floorPc = CreatureRules.XPForLevel(w, Math.Max(1, pc.TotalLevel)), floorOther = CreatureRules.XPForLevel(w, Math.Max(1, other.TotalLevel));
+        pc.Experience = floorPc + 100; other.Experience = floorOther + 100;
+        Assert.Equal(61, ForkMetaconcert.SpendXp(w, other, 61));                 // 30 each, the conductor the odd one
+        Assert.Equal((floorPc + 100 - 31, floorOther + 100 - 30), (pc.Experience, other.Experience));
+        Assert.Equal(-1, ForkMetaconcert.SpendXp(w, pc, 1000));                  // one would lose a level: nothing is spent
+        Assert.Equal((floorPc + 100 - 31, floorOther + 100 - 30), (pc.Experience, other.Experience));
+
+        Assert.True(ForkMetaconcert.Leave(w, other));
+        Assert.Equal(alone, CreatureRules.LandSpeedFeet(w, pc));                 // back to its own speed
+        Assert.Equal(0, ForkMetaconcert.SpendXp(w, pc, 10));                     // a concert of one pays nothing here
+    }
+
+    [DataFact]
     public void WhenTheConductorsEffectEndsWhatIsLeftIsDividedAndItTakesTheRemainder()
     {
         var (f, w, pc) = Setup(); using var _ = f;

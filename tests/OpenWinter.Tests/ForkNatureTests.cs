@@ -100,6 +100,24 @@ public class ForkNatureTests
     }
 
     [DataFact]
+    public void AnAnimalTellsWhatPassedThroughTheAreaFromTheWorldsTraces()
+    {
+        var (w, speaker, wolf) = Make();
+        var area = speaker.Area!;
+        wolf.Locals.Ints[ForkNature.AttitudeLocal] = ForkNature.Indifferent;
+        speaker.Locals.Ints[ForkNature.TalkAnimalsLocal] = 1;
+        Assert.Equal("最近没有谁经过这里。", ForkNature.Answer(w, speaker, wolf, ForkNature.TopicPassed));
+        var goblin = Add(w, area, 50, 6, -1, "Goblin");
+        ForkTraces.Moved(w, goblin, area, true);
+        ForkTraces.Moved(w, speaker, area, true);                                             // the speaker's own coming is not news
+        w.Clock.AddHours(3);
+        string answer = ForkNature.Answer(w, speaker, wolf, ForkNature.TopicPassed);
+        Assert.Equal("最近经过这里的：Goblin（约 3 小时前来到）。", answer);
+        area.Locals.Strings["OW_TALK_5"] = "一队商人。";
+        Assert.Equal("一队商人。", ForkNature.Answer(w, speaker, wolf, ForkNature.TopicPassed));   // the module may still answer for itself
+    }
+
+    [DataFact]
     public void AnotherClassGetsWildEmpathyFromTheTable()
     {
         var (w, wizard, wolf) = Make(Wizard);

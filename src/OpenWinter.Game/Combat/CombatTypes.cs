@@ -68,6 +68,8 @@ public sealed class AttackContext
 {
     /// <summary>Fortification turned this blow: no critical hit and no sneak attack (set when it is resolved).</summary>
     public bool Fortified;
+    /// <summary>The attack bonuses that have a type (request 76), kept for the scripts' Grant attack bonuses to count against.</summary>
+    public OpenWinter.Game.Rules.ForkBonusTypes.Pool? TypedAttack;
     /// <summary>A feat's ward (fork_feat_ward, request 380) turned this blow's critical hit / sneak attack (rolled when it is resolved).</summary>
     public bool WardCrit, WardSneak;
     public required World World;

@@ -110,6 +110,22 @@ public class ForkG11Tests
     }
 
     [DataFact]
+    public void FrightfulPresenceCountsAPrestigeClassesLevelsPastTenHalf()
+    {
+        using var s = new ForkManeuversTests.Scene(false);
+        const int Shadowdancer = 27;
+        Assert.True(ProgressionRules.IsPrestige(s.W, Shadowdancer));
+        Table(s.W, "fork_onattack", "   Feat Race Script When Cooldown Fear FearFeet FearClass FearRounds\n0 9504 **** **** 7 **** 1 30 " + Shadowdancer + " 3\n");
+        s.Pc.Classes.Add(new CreatureClass { Class = Shadowdancer, Level = 10 });
+        var fear = s.W.System<ForkOnAttackSystem>();
+        int at10 = fear.FrightDc(s.Pc, 0);
+        s.Pc.Classes.First(k => k.Class == Shadowdancer).Level = 14;
+        Assert.Equal(at10 + 1, fear.FrightDc(s.Pc, 0));                               // 14th level counts 12: one more than at 10
+        s.Classic();
+        Assert.Equal(at10 + 2, fear.FrightDc(s.Pc, 0));                               // classic rules: every level
+    }
+
+    [DataFact]
     public void ASkillRowCanNeedAConditionOrAnOpponentOfAKind()
     {
         using var s = new ForkManeuversTests.Scene(false);

@@ -309,4 +309,44 @@ public class ForkVariantRiderTests
         Assert.False(ForkVariantEffects.TrapBreak(cw, cc));
         Assert.Equal(0, ForkVariantEffects.TrapGuard(cw, cc));
     }
+
+    [DataFact]
+    public void AVariantThatGaveUpAFeatStillCountsAsHavingItForOtherFeatsPrerequisites()
+    {
+        foreach (bool classic in new[] { false, true })
+        {
+            var (w, c) = Make(classic);
+            var src = new MemorySource("counts");
+            src.Set(ResKey.Of(ForkVariants.VariantTable, ResType.TwoDA), Encoding.UTF8.GetBytes("2DA V2.0\n\n    Label Name Desc Class Kind Replaces Gives Races Excludes System Counts\n0   Soul **** **** " + Fighter + " ALT PLAIN **** **** **** **** " + NwRules.FeatTurnUndead + "\n"));
+            w.Resources.AddFirst(src); w.Resources.ClearCaches();
+            int Errors() => ProgressionRules.FeatPrerequisiteErrors(w, c, NwRules.FeatExtraTurning, new HashSet<int>()).Count(e => e.Message.Contains("requires"));
+            int without = Errors();
+            Assert.True(without >= 1);                                                        // Extra Turning wants Turn Undead
+            c.Locals.Strings[ForkVariants.Local + Fighter] = "Soul";
+            Assert.Equal(classic ? without : without - 1, Errors());                           // the variant took it away but it still counts (tabletop rules only)
+            Assert.Equal(classic ? 0 : 1, ForkVariantEffects.CountsAs(w, c).Count);
+        }
+    }
+
+    [DataFact]
+    public void AVariantCanGiveUpTheLevelPartOfTheMonksAcAndSetTheWildShapeSizeAndTheSpontaneousCureLimit()
+    {
+        foreach (bool classic in new[] { false, true })
+        {
+            var (w, c) = Make(classic);
+            var src = new MemorySource("losses");
+            src.Set(ResKey.Of(ForkVariants.VariantTable, ResType.TwoDA), Encoding.UTF8.GetBytes("2DA V2.0\n\n    Label Name Desc Class Kind Replaces Gives Races Excludes System MonkAcLoss WildSize SpontCureLevel" + "\n0   Kobold **** **** " + Fighter + " ALT PLAIN **** **** **** **** 1 -1 5" + "\n1   Plain **** **** " + Fighter + " ALT PLAIN **** **** **** **** **** **** ****" + "\n"));
+            w.Resources.AddFirst(src); w.Resources.ClearCaches();
+            c.Classes.Add(new CreatureClass { Class = NwRules.ClassMonk, Level = 10 });
+            int Dodge() => CreatureRules.ArmorClass(w, c).Dodge;
+            c.Locals.Strings[ForkVariants.Local + Fighter] = "Plain";
+            int plain = Dodge();
+            Assert.Equal(0, ForkVariantEffects.WildShapeSizeAdjust(w, c));
+            Assert.Equal(0, ForkVariantEffects.SpontaneousCureLimit(w, c));
+            c.Locals.Strings[ForkVariants.Local + Fighter] = "Kobold";
+            Assert.Equal(classic ? plain : plain - 10 / 5, Dodge());                              // the level part (one per five monk levels) is gone, the Wisdom part stays
+            Assert.Equal(classic ? 0 : -1, ForkVariantEffects.WildShapeSizeAdjust(w, c));
+            Assert.Equal(classic ? 0 : 5, ForkVariantEffects.SpontaneousCureLimit(w, c));
+        }
+    }
 }
