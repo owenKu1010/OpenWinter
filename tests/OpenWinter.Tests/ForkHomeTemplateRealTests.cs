@@ -62,6 +62,47 @@ public class ForkHomeTemplateRealTests : IDisposable
         Assert.NotNull(home.Walkmesh.NearestWalkable(c.Position, 0.5f));
     }
 
+    /// <summary>The yard (ow_home_yard) loads with the real rural tileset: walkable grass round its entry waypoint; every
+    /// piece in fork_furniture.2da has its blueprint file, and the door and the pieces read as placeables.</summary>
+    [DataFact]
+    public void TheShippedYardLoadsAndTheFurnitureIsComplete()
+    {
+        string dir = Environment.GetEnvironmentVariable("OW_HOME_TEMPLATE_DIR") ?? "";
+        if (!File.Exists(Path.Combine(dir, "ow_home_yard.are"))) return;
+        string module = Path.Combine(_root, "modules", "yard.mod");
+        Directory.CreateDirectory(Path.Combine(_root, "modules"));
+        var ifo = new GffStruct().SetLocString("Mod_Name", new LocString("t")).SetResRef("Mod_Entry_Area", "ow_home_yard")
+            .SetFloat("Mod_Entry_X", 15).SetFloat("Mod_Entry_Y", 5).SetFloat("Mod_Entry_Dir_X", 0).SetFloat("Mod_Entry_Dir_Y", 1)
+            .SetList("Mod_Area_list", [new GffStruct().SetResRef("Area_Name", "ow_home_yard")]);
+        var entries = new List<ErfEntry>
+        {
+            new("module", ResType.Ifo, Gff.Write(ifo, "IFO ")),
+            new("ow_home_yard", ResType.Are, File.ReadAllBytes(Path.Combine(dir, "ow_home_yard.are"))),
+            new("ow_home_yard", ResType.Git, File.ReadAllBytes(Path.Combine(dir, "ow_home_yard.git"))),
+            new("ow_home_yard", ResType.Gic, File.ReadAllBytes(Path.Combine(dir, "ow_home_yard.gic"))),
+        };
+        foreach (var utp in Directory.GetFiles(dir, "*.utp"))
+            entries.Add(new(Path.GetFileNameWithoutExtension(utp), ResType.Utp, File.ReadAllBytes(utp)));
+        entries.Add(new("fork_furniture", ResType.TwoDA, File.ReadAllBytes(Path.Combine(dir, "fork_furniture.2da"))));
+        File.WriteAllBytes(module, Erf.Write(entries, "MOD "));
+        var paths = TestData.Paths;
+        var world = new World(ResMan.ForModule(new GamePaths(paths.GameRoot, _root, paths.Language), module));
+        world.LoadModule();
+        var yard = world.Areas.First(a => a.ResRef == "ow_home_yard");
+        int walk = 0, total = 0;
+        for (float x = 1; x < 29; x += 1) for (float y = 1; y < 29; y += 1)
+        { total++; if (yard.Walkmesh.NearestWalkable(new Vector3(x, y, 0), 0.3f) != null) walk++; }
+        _o.WriteLine($"yard walkable samples {walk}/{total}");
+        Assert.True(walk > total * 3 / 4, $"too little grass: {walk}/{total}");
+        Assert.NotNull(yard.Walkmesh.NearestWalkable(new Vector3(15, 5, 0), 0.5f));
+        Assert.NotNull(yard.Walkmesh.NearestWalkable(new Vector3(15, 7, 0), 0.5f));   // where the engine puts the door
+        var table = world.Resources.TwoDA("fork_furniture");
+        Assert.True(table.RowCount >= 12);
+        for (int i = 0; i < table.RowCount; i++)
+            Assert.NotNull(world.Resources.ReadGff(table.Get(i, "Placeable"), ResType.Utp));
+        Assert.NotNull(world.Resources.ReadGff("ow_home_door", ResType.Utp));
+    }
+
     sealed class NullConnection : OpenWinter.Net.IConnection
     {
         public int Id => 1;
