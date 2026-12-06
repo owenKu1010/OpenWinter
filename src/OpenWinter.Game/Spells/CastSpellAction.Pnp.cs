@@ -49,7 +49,7 @@ public sealed partial class CastSpellAction
     /// Whether Haste speeds up casting, as in the original (two spells a round). By the book (3.5) it gives an extra attack,
     /// speed and bonuses, no further spell: part of the <see cref="PnpRule.Metamagic"/> choice.
     /// </summary>
-    public static bool HasteSpeedsCasting(World w) => !w.Pnp(PnpRule.Metamagic);
+    public static bool HasteSpeedsCasting(World w) => !w.Pnp(PnpRule.Metamagic) && !Combat.RulesToggles.HasteNoDoubleCast;
 
     static bool Rushed(World w, GameObject owner) => owner is Creature c && HasteSpeedsCasting(w) && CreatureRules.IsHasted(c);
 
