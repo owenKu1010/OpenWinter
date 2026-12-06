@@ -19,6 +19,8 @@
 
 | ApiLevel | 内容 |
 |---|---|
+| 177 | 需求 489（V 线 AI 城主，第一批）：服务器端 C# 事件 `world.Events`（`ServerEvents`，给 `IWorldSystem` 订阅，游戏线程触发、处理器出错只记日志不影响别人）：`PlayerChatted(Creature pc, ChatChannel channel, string text)`——聊天真的送出之后才触发（被禁言、唱法术沉默、被模组 OnPlayerChat／NWNX 聊天脚本吞掉或清空、`/指令`、传讯术耳语链接的不触发；DM 频道也触发，`pc` 是城主化身，要只看玩家的自己跳过 `ChatChannel.Dm`）；`PlayerEnteredArea(Creature pc, Area area, bool firstTime)`——区域的 OnEnter 跑过之后（换区、登入、传送都算；城主与其化身不算玩家）。`firstTime`＝这个角色从没进过这区，记在角色局部字符串 `OW_AREAS_SEEN`（区域 resref 小写，前后与之间各夹一条竖线，随角色存）。不加脚本函数。 |
+| 176 | 需求 487（V 线 AI 城主）：`dm-action` 加 `say` {target, text, volume 0 说话／1 低语／2 喊}——让非玩家生物（活的、不是城主化身）、可放置物、门说话，不必附身；走 `World.Speak` 同一条路（沉默的歌者不出声、NWNX 聊天脚本可吞、语言与偷听、旁人 OnConversation 聆听照旧），一行最长 1000 字；C# 入口 `DMActions.Say(world, session, target, text, volume)`（给 486 的无连线执行者再接）。发 `NWNX_ON_DM_SAY_BEFORE/_AFTER`（`NUM_TARGETS` `TARGET_1` `TEXT` `VOLUME`），BEFORE 被 skip 就不说。emote／move-to／follow／attack／stop 之后的级数再做。 |
 | 161 | 需求 484（冒险者手册改名）：客户端请求 `handbook` 与旧的 `prc-options` 一样（送 `rules-info`、开 PRC8 选项对话），旧名留着给旧客户端；对话标题 prc_switchesc 由 "PRC options" 改为 "Adventurer's handbook"（PRC8 脚本文件名不动）。162–… 之间的号是别的线的。 |
 | 145 | 不照书补回（踩踏、陷阱攻击、破门）：①踩踏照原书——比它小一级就算（原来小两级）、反射豁免成功伤害减半（原来无伤）、对手可选借机攻击（−4）或豁免，选择写在对手的生物整数 `OW_TRAMPLE_AOO`（1 借机、0 豁免），没填时玩家豁免、非玩家自己挑好的（豁免过不了七成就还手）。②陷阱攻击掷骰（只 PnP）：traps.2da 选填列 `ForkAttack`（攻击加值）或陷阱物件整数 `OW_TRAP_ATTACK`，有了就在陷阱触发时掷 d20＋加值对受害者 AC（天然 20 必中、1 必失；AC 含陷阱感知与破墙者的陷阱防护加值），结果留在陷阱整数 `OW_TRAP_HIT`；没中就不跑陷阱脚本。函数 `OpenWinter.TrapAttack` 给自己掷的陷阱脚本。③破门（只 PnP）：函数 `OpenWinter.ForceOpen` 用力量检定撞开锁住的门或容器，标准动作，DC 取物件整数 `OW_BREAK_DC`、没有就按硬度（5 以下 16、7 以下 23、更高 28），加力量调整、体型（每大一级 +4）、`BreakStr`；成功门被撞毁、容器只开锁。 |
 | 144 | 不照书补回（擒抱中施法）：擒抱中要施放施法时间超过一个标准动作的法术，一开始就拒绝，不再「试了才失败、法术失去」；`ForkPreCast.Check` 回 `grappledslow`，`CastSpellAction` 不扣施法位、提示一句中文。其他擒抱施法限制（姿势成分要定身、专注 DC 20＋法术环级）不变。 |
@@ -2334,6 +2336,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_NONLETHAL_SUB` | 非致命替换开关 |
 | `OW_SUDDEN_META` `OW_INSTANT_META` | 等着套到下一个法术的超魔 |
 | `OW_ROD` | 物品上：做出来的权杖＝`fork_rod` 行号＋1（需求 397），0 或没有＝不是 |
+| `OW_AREAS_SEEN` | 角色上的局部字符串，引擎写：这个角色进过的区域，区域 resref 小写、各夹一条竖线；事件 `PlayerEnteredArea` 的 `firstTime` 靠它，随角色存 |
 | `OW_ROD_SNAKE` `OW_ROD_SNAKE_AT` `OW_ROD_HOLDER` `OW_ROD_RECALL` | 物品上，引擎写：蟒蛇权杖丢出去后——蛇的编号、蛇在哪个世界秒出现、丢它的持用者（生物编号）、召回完成的世界秒；变回权杖时清掉（版本 133）；`OW_ROD_HOLDER` 警觉权杖插在地上时也写（版本 136） |
 | `OW_ROD_PUSHED` | 物品上，引擎写：不动权杖上次被推动的世界秒（每轮最多推十尺，版本 134） |
 | `OW_ROD_SAFE_AGE` | 生物上，引擎写：进安全权杖的乐园时的年龄（年），出来时把多出的年数还回去（版本 135） |

@@ -55,6 +55,7 @@ public static class DMRequests
             "immortal" when target != null => DMActions.ToggleImmortal(w, s, target),
             "ai" when target != null => DMActions.ToggleAI(w, s, target),
             "rest" when target != null => DMActions.ForceRest(w, s, target),
+            "say" when target != null => DMActions.Say(w, s, target, r.Str("text"), r.Int("volume")),   // request 487: an NPC speaks
             "jet" when target != null => DMActions.Jet(w, s, target),      // request 385: the creature's jet (OW_JET_FT), by hand
             "limbo" when target != null => DMActions.Limbo(w, s, target),
             "lock" when target != null => DMActions.ToggleLock(w, s, target),
