@@ -8037,3 +8037,20 @@ Spell-like abilities	类法术能力
 Epic feats	传奇专长
 Study a magic weapon while you rest? It must be studied for 24 hours to be attuned.	休息时研究一把魔法武器吗？要研究满24小时才能与它配合默契。
 Don't study a weapon	不研究武器
+You throw the rod to the ground.	你把权杖掷在地上。
+You call the snake back.	你召回了巨蟒。
+The snake is slain: it is a rod again.	巨蟒被杀死了：它变回了权杖。
+The rod has been pushed this round: it moves no more.	这一轮权杖已被推动过，不会再动了。
+You will not be taken into the rod's paradise.	你没有被带进权杖的乐园。
+Your ability damage is healing.	你的属性值伤害正在恢复。
+The rod is quiet again.	权杖又安静下来了。
+The rod shivers: someone means you harm.	权杖颤动起来：有人对你不怀好意。
+The rod is planted: no enemies are near.	权杖插进了地里：附近没有敌人。
+The rod is planted: {0} not friendly within 120 feet.	权杖插进了地里：120 尺内有 {0} 个不友善的生物。
+Plant the rod: it warns of those who mean you harm	插入地面：感知对你不怀好意的生物
+Plant the rod: animate objects	插入地面：活化物体
+The rod stirs nothing.	权杖没有带动任何东西。
+Smother the flames of {0} (6 rounds)	压制 {0} 的火焰（六轮）
+The rod puts out the flames of the spell.	权杖扑灭了法术的火焰。
+The rod calls, and nothing answers.	权杖发出召唤，却没有任何东西回应。
+The rod's magic finds no change to make in that size.	权杖的魔力对这个体型起不了作用。

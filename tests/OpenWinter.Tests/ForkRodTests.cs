@@ -376,6 +376,153 @@ public class ForkRodTests
         Assert.False(ForkRods.Use(w, pc, rod));
     }
 
+    static void WithSnake(World w, string resref)
+    {
+        var source = new OpenWinter.Game.Persistence.MemorySource("python rods");
+        source.Set(OpenWinter.Aurora.Resources.ResKey.Of(ForkRods.Table, OpenWinter.Aurora.Resources.ResType.TwoDA),
+            System.Text.Encoding.ASCII.GetBytes(ForkRods.BuiltIn(w.Resources).Replace("zh_rod_python", resref)));
+        w.Resources.AddFirst(source);
+        w.Resources.ClearCaches();
+    }
+
+    [DataFact]
+    public void ThePythonRodItselfBecomesTheSnakeAtTheEndOfTheRoundAndIsTheRodAgainWhereItStood()
+    {
+        var (fx, pc, w) = Setup(); using var _ = fx;
+        WithSnake(w, "nw_goblina");
+        var rod = MakeRod(w, pc, "Python");
+        pc.GoodEvil = 90;
+        var snakes = w.System<ForkRodSnakes>();
+        Assert.True(ForkRods.Use(w, pc, rod));
+        Assert.DoesNotContain(rod, pc.Inventory);                                    // thrown down: it is no longer carried
+        Assert.Equal(pc.Area, rod.Area);
+        Assert.True(OpenWinter.Game.Inventory.ForkItemLock.Locked(rod));             // lying there, it can't be taken
+        snakes.Tick();
+        Assert.Equal(0, rod.Locals.Ints.GetValueOrDefault(ForkRods.SnakeLocal));      // the round isn't over
+        rod.Locals.Ints[ForkRods.SnakeAtLocal] = -1;
+        snakes.Tick();
+        var snake = w.Get<Creature>((uint)rod.Locals.Ints[ForkRods.SnakeLocal])!;
+        Assert.Equal(pc.Id, snake.Master);
+        Assert.Equal(rod.Position.X, snake.Position.X, 1);
+        Assert.False(ForkRods.Use(w, pc, rod));                                      // it is the snake: no second use
+        // called back: a full round, then it is the rod where the snake stands
+        snake.Position += new System.Numerics.Vector3(3, 0, 0);
+        Assert.True(ForkRods.RecallSnake(w, pc));
+        Assert.False(ForkRods.RecallSnake(w, pc));                                   // already being called
+        snakes.Tick();
+        Assert.NotEqual(0, rod.Locals.Ints.GetValueOrDefault(ForkRods.SnakeLocal));  // not yet: the round isn't over
+        rod.Locals.Ints[ForkRods.RecallLocal] = -1;
+        snakes.Tick();
+        Assert.Equal(0, rod.Locals.Ints.GetValueOrDefault(ForkRods.SnakeLocal));
+        Assert.False(OpenWinter.Game.Inventory.ForkItemLock.Locked(rod));
+        Assert.True(snake.IsDestroyed);
+        Assert.Equal(snake.Position.X, rod.Position.X, 1);
+        Assert.Equal(0, rod.Locals.Ints.GetValueOrDefault(ForkRods.NextLocal));      // called back, not slain: no lock-out
+    }
+
+    [DataFact]
+    public void ASlainPythonIsTheRodAgainAndThreeDaysPassBeforeItsNextUseAndFarAwayIsTheRodAgain()
+    {
+        var (fx, pc, w) = Setup(); using var _ = fx;
+        WithSnake(w, "nw_goblina");
+        var rod = MakeRod(w, pc, "Python");
+        pc.GoodEvil = 90;
+        var snakes = w.System<ForkRodSnakes>();
+        Assert.True(ForkRods.Use(w, pc, rod));
+        rod.Locals.Ints[ForkRods.SnakeAtLocal] = -1; snakes.Tick();
+        var snake = w.Get<Creature>((uint)rod.Locals.Ints[ForkRods.SnakeLocal])!;
+        HitPoints.Damage(w, snake, pc.Id, 10000, 0);
+        snakes.Tick();
+        Assert.Equal(0, rod.Locals.Ints.GetValueOrDefault(ForkRods.SnakeLocal));
+        Assert.Equal((int)w.Clock.DayNumber + 3, rod.Locals.Ints[ForkRods.NextLocal]);
+        // picked up again, it can't be used for three days
+        ForkRods.Revert(w, rod, slain: false);
+        Assert.NotNull(w.Inventory.MoveTo(rod, pc, pc));
+        Assert.False(ForkRods.Use(w, pc, rod));
+        // too far from the holder: the rod again
+        rod.Locals.Ints.Remove(ForkRods.NextLocal);
+        Assert.True(ForkRods.Use(w, pc, rod));
+        rod.Locals.Ints[ForkRods.SnakeAtLocal] = -1; snakes.Tick();
+        var again = w.Get<Creature>((uint)rod.Locals.Ints[ForkRods.SnakeLocal])!;
+        again.Position += new System.Numerics.Vector3(40, 0, 0);
+        snakes.Tick();
+        Assert.Equal(0, rod.Locals.Ints.GetValueOrDefault(ForkRods.SnakeLocal));
+        Assert.Equal(0, rod.Locals.Ints.GetValueOrDefault(ForkRods.NextLocal));
+    }
+
+    static Creature Goblin(World w, Creature near, float dx, uint master = GameObject.InvalidId)
+    {
+        var g = w.Creatures.FromBlueprint("nw_goblina")!;
+        g.Master = master;
+        w.AddToArea(g, near.Area!, near.Position + new System.Numerics.Vector3(dx, 0, 0), 0, exact: true);
+        return g;
+    }
+
+    [DataFact]
+    public void SecurityTakesThoseWhoTouchTheHolderOrHoldHandsInAChainAndAnUnwillingOneOnlyIfItsWillSaveFails()
+    {
+        var (fx, pc, w) = Setup(); using var _ = fx;
+        var rod = MakeRod(w, pc, "Security");
+        var home = pc.Area!;
+        var friend = Goblin(w, pc, 1.5f, pc.Id);                 // touching the holder
+        var second = Goblin(w, pc, 3.0f, pc.Id);                 // holding the friend's hand
+        var far = Goblin(w, pc, 12f, pc.Id);                     // too far to hold on
+        var stranger = Goblin(w, pc, 1.0f);                      // touching, but not her friend: unwilling
+        w.System<CombatSystem>().Dice = new ScriptedDice(1, 20);   // a natural 20: it saves
+        var going = ForkRods.Chain(w, pc, home);
+        Assert.Contains(pc, going); Assert.Contains(friend, going); Assert.Contains(second, going);
+        Assert.DoesNotContain(far, going); Assert.DoesNotContain(stranger, going);
+        // the stranger holds the chain on to one only it touches: it is out, but that one is in the chain
+        var behind = Goblin(w, pc, 2.5f, pc.Id);                 // 1.5 from the stranger and the friend
+        Assert.Contains(behind, ForkRods.Chain(w, pc, home));
+        w.System<CombatSystem>().Dice = new ScriptedDice(1, 1);    // a natural 1: it fails and goes too
+        Assert.Contains(stranger, ForkRods.Chain(w, pc, home));
+    }
+
+    [DataFact]
+    public void NobodyAgesInTheParadiseAndAbilityDamageHealsTwoPointsADay()
+    {
+        var (fx, pc, w) = Setup(); using var _ = fx;
+        var rod = MakeRod(w, pc, "Security");
+        pc.Age = 30;
+        Assert.True(ForkRods.Use(w, pc, rod));
+        pc.Age = 35;                                               // the years the age system counted while inside
+        var k = OpenWinter.Game.Scripting.EffectConstants.Of(w);
+        var dmg = new OpenWinter.Game.Scripting.Effect { Type = k["EFFECT_TYPE_ABILITY_DECREASE"], SubType = k.Supernatural, SpellId = -1 };
+        dmg.Ints[0] = NwRules.AbilityStr; dmg.Ints[1] = 3;
+        w.System<EffectSystem>().Apply(dmg, k.Permanent, pc, 0);
+        var drain = new OpenWinter.Game.Scripting.Effect { Type = k["EFFECT_TYPE_ABILITY_DECREASE"], SubType = k.Supernatural, SpellId = -1, Tag = ForkAbilityRecovery.DrainTag };
+        drain.Ints[0] = NwRules.AbilityDex; drain.Ints[1] = 2;
+        w.System<EffectSystem>().Apply(drain, k.Permanent, pc, 0);
+        int str = CreatureRules.AbilityScore(w, pc, NwRules.AbilityStr), dex = CreatureRules.AbilityScore(w, pc, NwRules.AbilityDex);
+        Assert.Equal(2, ForkAbilityRecovery.Recover(w, pc, 2));
+        Assert.Equal(str + 2, CreatureRules.AbilityScore(w, pc, NwRules.AbilityStr));
+        Assert.Equal(dex, CreatureRules.AbilityScore(w, pc, NwRules.AbilityDex));           // drain stays
+        Assert.Equal(1, ForkAbilityRecovery.Recover(w, pc, 2));                              // the last point
+        Assert.True(ForkRods.Use(w, pc, rod));                                                // used again inside: everyone is back
+        Assert.Equal(30, pc.Age);
+    }
+
+    [DataFact]
+    public void APlantedAlertnessRodWarnsOfThoseWhoMeanHarmForTenMinutesAndOnceADay()
+    {
+        var (fx, pc, w) = Setup(); using var _ = fx;
+        var rod = MakeRod(w, pc, "Alertness");
+        var alert = w.System<ForkRodAlert>();
+        var options = ForkRods.AlertOptions(w);
+        Assert.Equal(ForkRods.PlantWarning, options[^2].Spell);
+        Assert.True(ForkRods.Plant(w, pc, rod, ForkRods.PlantWarning));
+        Assert.Equal(pc.Area, rod.Area);                                             // it stands in the ground
+        Assert.Equal((int)pc.Id, rod.Locals.Ints[ForkRods.HolderLocal]);
+        Assert.True(rod.Locals.Ints[ForkRodAlert.UntilLocal] >= (int)w.Time + 600);
+        Assert.False(ForkRods.Plant(w, pc, rod, ForkRods.PlantWarning));              // once a day
+        alert.Tick();
+        Assert.NotEqual(0, rod.Locals.Ints.GetValueOrDefault(ForkRodAlert.UntilLocal));
+        rod.Locals.Ints[ForkRodAlert.UntilLocal] = -1;                                // ten minutes are up
+        alert.Tick();
+        Assert.Equal(0, rod.Locals.Ints.GetValueOrDefault(ForkRodAlert.UntilLocal));
+    }
+
     [DataFact]
     public void AnImmovableRodStaysWhereItIsSetDownUntilReleasedAndOnlyAStrongPushMovesIt()
     {
@@ -392,6 +539,10 @@ public class ForkRodTests
         pc.Abilities[NwRules.AbilityStr] = 40;                                       // 20 + 15 = 35
         Assert.Equal(1, ForkRods.PushFixed(w, pc, rod.Id));
         Assert.NotEqual(at, rod.Position);
+        var moved = rod.Position;
+        w.System<CombatSystem>().Dice = new ScriptedDice(1, 20);
+        Assert.Equal(0, ForkRods.PushFixed(w, pc, rod.Id));                          // ten feet a round at most
+        Assert.Equal(moved, rod.Position);
         Assert.True(ForkRods.ReleaseFixed(w, pc, rod.Id));
         Assert.False(OpenWinter.Game.Inventory.ForkItemLock.Locked(rod));
         Assert.False(ForkRods.ReleaseFixed(w, pc, rod.Id));                          // no longer fixed
@@ -485,6 +636,49 @@ public class ForkRodTests
     }
 
     [DataFact]
+    public void AMagicalFlameOnACreatureIsHeldDownSixRoundsAndBurnsAgainAndAFireCreaturesOwnFlamesToo()
+    {
+        var (fx, pc, w) = Setup(); using var _ = fx;
+        var rod = MakeRod(w, pc, "FlameExtinguishing");
+        var k = OpenWinter.Game.Scripting.EffectConstants.Of(w);
+        const int fireSpell = 5;                                                              // a spell with the Fire descriptor, as this module's table has none
+        var source = new OpenWinter.Game.Persistence.MemorySource("fire spell");
+        source.Set(OpenWinter.Aurora.Resources.ResKey.Of("prc_spells", OpenWinter.Aurora.Resources.ResType.TwoDA),
+            System.Text.Encoding.ASCII.GetBytes("2DA V2.0\n\n Label Descriptor\n0 a 0x0\n1 b 0x0\n2 c 0x0\n3 d 0x0\n4 e 0x0\n5 f 0x400\n"));
+        w.Resources.AddFirst(source);
+        w.Resources.ClearCaches();
+        var flame = new OpenWinter.Game.Scripting.Effect { Type = k["EFFECT_TYPE_AC_INCREASE"], SubType = k.Magical, SpellId = fireSpell, Creator = pc.Id };
+        flame.Ints[0] = 2; flame.Ints[1] = k["AC_DEFLECTION_BONUS"]; flame.Ints[2] = k["AC_VS_DAMAGE_TYPE_ALL"];
+        w.System<EffectSystem>().Apply(flame, k.Temporary, pc, 600f);
+        flame = pc.Effects.Single(e => e.SpellId == fireSpell);                                // the applied one
+        var option = Assert.Single(ForkRods.FlameOptions(w, pc, rod), x => x.Kind == ForkRods.FlameKind.SpellFire);
+        Assert.Equal(1, option.Cost);
+        Assert.True(ForkRods.Quench(w, pc, rod, option));
+        Assert.Contains(flame, pc.Effects);                                                  // held down, not dispelled
+        Assert.NotEqual(0, flame.SuppressedType);
+        w.System<ForkRodFlame>().Expire(w.Time + 10);
+        Assert.NotEqual(0, flame.SuppressedType);                                            // not yet
+        w.System<ForkRodFlame>().Expire(w.Time + 40);
+        Assert.Equal(0, flame.SuppressedType);                                               // burning again
+
+        var salamander = Near(w, pc, 2, -100);
+        salamander.Locals.Strings[ForkRaceGaps.SubtypeLocal] = "Fire";
+        var own = Assert.Single(ForkRods.FlameOptions(w, pc, rod), x => x.Kind == ForkRods.FlameKind.OwnFlames);
+        Assert.True(ForkRods.Quench(w, pc, rod, own));
+        Assert.True(ForkRodFlame.Out(w, salamander));
+        Assert.DoesNotContain(ForkRods.FlameOptions(w, pc, rod), x => x.Kind == ForkRods.FlameKind.OwnFlames);
+        w.System<ForkRodFlame>().Expire(w.Time + 40);
+        Assert.False(ForkRodFlame.Out(w, salamander));
+
+        // an instantaneous fire spell cast at her: she waits in a counterspell action, within its area, with two shots left
+        var cast = new SpellCastInfo { SpellId = fireSpell };
+        Assert.True(ForkRods.CounterFire(w, pc, cast, pc.Position));
+        Assert.Equal(6, ForkRods.Charges(w, rod));
+        Assert.False(ForkRods.CounterFire(w, pc, cast, pc.Position + new System.Numerics.Vector3(20, 0, 0)));   // out of its area
+        Assert.False(ForkRods.CounterFire(w, pc, new SpellCastInfo { SpellId = 1 }, pc.Position));               // not a fire spell
+    }
+
+    [DataFact]
     public void FlameExtinguishingNeedsTheShotsAndTheTabletopRules()
     {
         var (fx, pc, w) = Setup(); using var _ = fx;
@@ -538,5 +732,45 @@ public class ForkRodTests
         Assert.False(ForkRods.Wonder(w, pc, rod, foe, 101));
         w.Module.Locals.Ints[OpenWinter.Game.Skills.SkillSystem.ClassicRulesVariable] = 1;
         Assert.False(ForkRods.Use(w, pc, rod));
+    }
+
+    [DataFact]
+    public void WonderChangesSizeScattersGemsBlindsA40By30FootPatternAndSummonsTheAnimalsOfTheBook()
+    {
+        var (fx, pc, w) = Setup(); using var _ = fx;
+        var rod = MakeRod(w, pc, "Wonder");
+        var table = w.Resources.TwoDA(ForkRods.WonderTable);
+        Assert.Equal("zh_wonder_rhino;zh_wonder_elephant;zh_wonder_rat", table.Get(ForkRods.WonderRow(w, 35), "Arg"));
+        var foe = Near(w, pc, 5);
+        int size = foe.Size;
+        w.System<CombatSystem>().Dice = new ScriptedDice(1, 1);                            // the save fails
+        Assert.True(ForkRods.Wonder(w, pc, rod, foe, 51));                                 // enlarge person: a size step up
+        Assert.Equal(size + 1, foe.Size);
+        int own = pc.Size;
+        Assert.True(ForkRods.Wonder(w, pc, rod, null, 67));                                // the user shrinks, no save
+        Assert.Equal(own - 1, pc.Size);
+
+        // gems: ten to forty of them, a gold piece each, lie where they flew; the 5d4 points are shared by those in their way
+        int coins = w.AllObjects.OfType<Item>().Count(i => i.BaseItem == OpenWinter.Game.Inventory.ItemRules.BaseItemGold && i.Area != null);
+        w.System<CombatSystem>().Dice = new ScriptedDice(1, 1);
+        Assert.True(ForkRods.Wonder(w, pc, rod, null, 89));
+        Assert.Equal(coins + 1, w.AllObjects.OfType<Item>().Count(i => i.BaseItem == OpenWinter.Game.Inventory.ItemRules.BaseItemGold && i.Area != null));
+
+        // the pattern: 40 feet long and 30 wide in front of her; one off to the side (beyond 15 feet) isn't blinded
+        pc.Facing = 0;
+        var inside = Near(w, pc, 8, -100);
+        var aside = Near(w, pc, 8, -100);
+        aside.Position += new System.Numerics.Vector3(0, 6, 0);                            // 6 m to the side: out of the 30 feet
+        var behind = Near(w, pc, -3, -100);
+        w.System<CombatSystem>().Dice = new ScriptedDice(1, 1);
+        Assert.True(ForkRods.Wonder(w, pc, rod, inside, 93));
+        var blind = EffectConstants.Of(w)["EFFECT_TYPE_BLINDNESS"];
+        Assert.Contains(inside.Effects, e => e.Type == blind);
+        Assert.DoesNotContain(aside.Effects, e => e.Type == blind);
+        Assert.DoesNotContain(behind.Effects, e => e.Type == blind);
+        Assert.DoesNotContain(pc.Effects, e => e.Type == blind);
+
+        // the summons (a rhino, an elephant or a rat) are the module's creatures: with none, nothing answers
+        Assert.True(ForkRods.Wonder(w, pc, rod, null, 35));
     }
 }

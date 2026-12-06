@@ -11,6 +11,9 @@ static class PromptRequests
     [ClientRequest("rod-release")]
     static void RodRelease(Request r) => ForkRods.ReleaseFixed(r.World, r.Player, (uint)r.Int("item"));
 
+    [ClientRequest("rod-recall")]
+    static void RodRecall(Request r) => ForkRods.RecallSnake(r.World, r.Player);
+
     [ClientRequest("rod-push")]
     static void RodPush(Request r) => ForkRods.PushFixed(r.World, r.Player, (uint)r.Int("item"));
 

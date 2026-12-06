@@ -373,6 +373,7 @@ public sealed partial class CreatureCombatRules
             int bits = ItemPropertyRules.DamageTypeBits(typeRow);
             if (bits == 0) return;
             if (flatOnly && _w.Resources.TwoDA("iprp_damagecost").GetInt(costRow, "NumDice", 0) > 0) return;
+            if (a.CreatureWeapon && (bits & CombatK.DamageFire) != 0 && ForkRodFlame.Out(_w, a.Attacker)) return;   // a rod of flame extinguishing holds its flames down
             if ((bits & CombatK.PhysicalDamage) == CombatK.PhysicalDamage) bits = baseType; // "physical"
             int amount = RollDamageCost(a.Dice, costRow);
             result[bits] = Math.Max(result.GetValueOrDefault(bits), amount);
