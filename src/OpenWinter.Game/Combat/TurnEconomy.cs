@@ -119,6 +119,9 @@ public static class TurnEconomy
             if (cost == FullRound) return "You are disabled and cannot take a full-round action.";
             if (cost is Standard or Move && (Used(c, Standard) || Used(c, Move))) return "You are disabled: one move or standard action a round.";
         }
+        // Request 533a: a zombie's single actions only (MM, zombie): one move or one standard action a round, never both; a charge (full-round) still lets it do both.
+        if (OpenWinter.Game.Rules.ForkTemplates.SingleAction(c) && cost is Standard or Move && (Used(c, Standard) || Used(c, Move)))
+            return "Single actions only: one move or one attack a round.";
         var s = w.System<CombatSystem>().TryState(c);
         // 本轮已经开始全力攻击：整轮动作被占掉，余下的攻击没打完之前不能再做标准动作
         if (cost == Standard && s is { RoundStart: >= 0 } && s.NextAttack < s.Plan.Count)

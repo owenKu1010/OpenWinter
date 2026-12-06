@@ -332,6 +332,8 @@ public static partial class CreatureRules
     /// </summary>
     public static int BaseAbility(World w, Creature c, int ability)
     {
+        // Request 533a (fork_template SetAbility): a template's undead have no Constitution or Intelligence (a modifier of 0) and a Wisdom of 10, a Charisma of 1.
+        if (ForkTemplates.AbilityOverride(c, ability) is { } fixedScore) return fixedScore < 0 ? 10 : fixedScore;
         // A polymorphed creature has its form's Strength, Constitution and Dexterity; the racial adjustments are
         // the form's race's either way (a drow form has the elf's +2 Dexterity and -2 Constitution).
         int score = ForkAging.Adjust(w, c, ability, c.Abilities[ability] + ForkDragons.AbilityGrowth(w, c, ability) + ForkMonsterClass.AbilityGrowth(w, c, ability) + ForkFeatTables.AbilityGrowth(w, c, ability));
@@ -359,12 +361,13 @@ public static partial class CreatureRules
         if (ability >= NwRules.AbilityInt && Players.ForkPossession.JarredMind(w, c) is { } owner && owner != c) return AbilityScore(w, owner, ability, baseOnly, effects, helpless, items);
         int b = BaseAbility(w, c, ability);
         if (baseOnly) return b;
+        if (ForkTemplates.AbilityOverride(c, ability) is < 0) return b;   // no such score (request 533a): nothing adds to it
         // A helpless creature (held, stunned, asleep, entangled, petrified) has a Dexterity of 3.
         if (effects && helpless && ability == NwRules.AbilityDex && IsHelpless(c) && !Nwnx.Plugins.NwnxTweaks.Of(w).AlwaysReturnFullDexStat) return 3;
         var (inc, dec) = AbilityAdjustments(w, c, ability, effects, items, out var typed);
         int total = b + Clamp(inc, dec, w.Limits.AbilityBonus, w.Limits.AbilityPenalty);
         if (effects) total += ForkBonuses.ToAbility(w, c, ability, ForkBonusTypes.HaveFn(typed));
-        return Math.Max(3, total);
+        return Math.Max(ForkTemplates.AbilityOverride(c, ability) is > 0 and var set ? Math.Min(3, set) : 3, total);   // a template's own Charisma 1 isn't lifted to 3
     }
 
     /// <summary>Effects that leave a creature helpless (Dexterity 3).</summary>
@@ -1077,7 +1080,7 @@ public static partial class CreatureRules
 
     // ------------------------------------------------------------------ skills
 
-    public static int SkillRankBase(Creature c, int skill) => skill >= 0 && skill < c.Skills.Length ? c.Skills[skill] : 0;
+    public static int SkillRankBase(Creature c, int skill) => skill >= 0 && skill < c.Skills.Length && !ForkTemplates.NoSkills(c) ? c.Skills[skill] : 0;   // request 533a: a template that leaves no skills
 
     /// <summary>GetHasSkill: the skill exists and is usable untrained or the creature has ranks in it.</summary>
     public static bool HasSkill(World w, Creature c, int skill)
