@@ -8683,7 +8683,7 @@ AI Dungeon Master	AI 城主
 A language model narrates, voices characters without their own dialogue and answers on the DM channel in games you host. Off by default; needs a key or a local model	由语言模型在你主持的游戏里旁白、替没有自带对话的角色说话，并在 DM 频道回答你。默认关闭；需要密钥或本机模型
 On: in single player games you start, an AI Dungeon Master describes each new area, answers what you say on the DM channel, and speaks for nearby characters that have no dialogue of their own. Takes effect with the next game you start.	开启：在你开始的单人游戏里，AI 城主会描述每个新到的区域、回答你在 DM 频道说的话，并替附近没有自带对话的角色开口。下次开始游戏时生效。
 Where the model runs	模型在哪里运行
-Claude: Anthropic's cloud, needs an API key and is billed by use. Local or other: any server that speaks the OpenAI chat format, such as Ollama or LM Studio on this computer (free, nothing leaves it), or another cloud.	Claude：Anthropic 的云端，需要 API 密钥，按用量收费。本机或其他：任何使用 OpenAI 聊天格式的服务，例如本机的 Ollama、LM Studio（免费，内容不外传），或其他云端。
+Claude, DeepSeek and Command Code are clouds: each needs its own API key or subscription and is billed by its provider. Local or other: any server that speaks the OpenAI chat format, such as Ollama or LM Studio on this computer (free, nothing leaves it), or another cloud.	Claude、DeepSeek、Command Code 都是云端服务：各自需要 API 密钥或订阅，由各家计费。本机或其他：任何使用 OpenAI 聊天格式的服务器，例如这台电脑上的 Ollama 或 LM Studio（免费，数据不离开本机），或其他云端。
 Claude (cloud)	Claude（云端）
 Local model or other	本机模型或其他
 Model name	模型名称
@@ -8719,3 +8719,9 @@ The model id or the name on your server, as for the model above.	模型 id 或�
 Planning server address	规划模型服务器地址
 Planning API key	规划模型 API 密钥
 Leave empty to use the key above when both models run in the same place. Saved in this computer's settings file as plain text.	两个模型在同一处运行时，留空即使用上面的密钥。以明文保存在这台电脑的设置文件里。
+DeepSeek (cloud)	DeepSeek（云端）
+Command Code (cloud)	Command Code（云端）
+The DeepSeek model id: deepseek-flash is fast and cheap, deepseek-v4-pro is larger.	DeepSeek 的模型 id：deepseek-flash 又快又便宜，deepseek-v4-pro 更大。
+A model id from Command Code's model list, such as deepseek/deepseek-v4-flash. Only models served on the chat completions route work here; its Claude models do not.	Command Code 模型列表里的模型 id，例如 deepseek/deepseek-v4-flash。只有走 chat completions 路径的模型能在这里用；它的 Claude 模型不行。
+Your DeepSeek API key. It is saved in this computer's settings file as plain text and sent only to DeepSeek. What players say and their character names are sent with each call.	你的 DeepSeek API 密钥。以明文保存在这台电脑的设置文件里，只发送给 DeepSeek。每次调用都会附上玩家说的话和角色名字。
+Your Command Code API key, made on its API keys page. On the Go plan the API is paid from credits, not from the plan's allowance. It is saved in this computer's settings file as plain text and sent only to Command Code. What players say and their character names are sent with each call.	你的 Command Code API 密钥，在它的 API keys 页面创建。Go 方案下 API 用点数支付，不走方案额度。以明文保存在这台电脑的设置文件里，只发送给 Command Code。每次调用都会附上玩家说的话和角色名字。

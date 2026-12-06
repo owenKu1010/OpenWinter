@@ -1002,6 +1002,28 @@ public partial class OptionsView : VBoxContainer
     }
 
     /// <summary>The host's AI Dungeon Master (Gameplay → AI Dungeon Master). Takes effect with the next game started from the menu.</summary>
+    static List<(int, string)> AiDmProviders() =>
+    [
+        (AiDmOptions.Claude, UiLanguage.T("Claude (cloud)")), (AiDmOptions.DeepSeek, UiLanguage.T("DeepSeek (cloud)")),
+        (AiDmOptions.CommandCode, UiLanguage.T("Command Code (cloud)")), (AiDmOptions.Other, UiLanguage.T("Local model or other")),
+    ];
+
+    static string AiDmModelHint(int provider) => provider switch
+    {
+        AiDmOptions.Claude => UiLanguage.T("The Claude model id. A larger model narrates better and costs more; a smaller one is faster and cheaper."),
+        AiDmOptions.DeepSeek => UiLanguage.T("The DeepSeek model id: deepseek-flash is fast and cheap, deepseek-v4-pro is larger."),
+        AiDmOptions.CommandCode => UiLanguage.T("A model id from Command Code's model list, such as deepseek/deepseek-v4-flash. Only models served on the chat completions route work here; its Claude models do not."),
+        _ => UiLanguage.T("The model's name on your server, for example the name shown by 'ollama list'."),
+    };
+
+    static string AiDmKeyHint(int provider) => provider switch
+    {
+        AiDmOptions.Claude => UiLanguage.T("Your Anthropic API key. It is saved in this computer's settings file as plain text and sent only to Anthropic. What players say and their character names are sent with each call."),
+        AiDmOptions.DeepSeek => UiLanguage.T("Your DeepSeek API key. It is saved in this computer's settings file as plain text and sent only to DeepSeek. What players say and their character names are sent with each call."),
+        AiDmOptions.CommandCode => UiLanguage.T("Your Command Code API key, made on its API keys page. On the Go plan the API is paid from credits, not from the plan's allowance. It is saved in this computer's settings file as plain text and sent only to Command Code. What players say and their character names are sent with each call."),
+        _ => UiLanguage.T("Only if your server asks for one; a local model usually needs none. Saved in this computer's settings file as plain text."),
+    };
+
     void BuildAiDm()
     {
         var a = _work.AiDm;
@@ -1010,24 +1032,18 @@ public partial class OptionsView : VBoxContainer
             a.Enabled, v => a.Enabled = v);
         Section(UiLanguage.T("Model"));
         Choice(UiLanguage.T("Where the model runs"),
-            UiLanguage.T("Claude: Anthropic's cloud, needs an API key and is billed by use. Local or other: any server that speaks the OpenAI chat format, such as Ollama or LM Studio on this computer (free, nothing leaves it), or another cloud."),
-            new List<(int, string)> { (0, UiLanguage.T("Claude (cloud)")), (1, UiLanguage.T("Local model or other")) }, a.Provider, v =>
+            UiLanguage.T("Claude, DeepSeek and Command Code are clouds: each needs its own API key or subscription and is billed by its provider. Local or other: any server that speaks the OpenAI chat format, such as Ollama or LM Studio on this computer (free, nothing leaves it), or another cloud."),
+            AiDmProviders(), a.Provider, v =>
             {
+                // The model name belongs to the provider it was written for, and so does the key.
+                if (v != a.Provider) { a.Model = AiDmOptions.DefaultModel(v, planning: false); a.ApiKey = ""; }
                 a.Provider = v;
-                // The default model name belongs to the provider it was written for.
-                if (v == 0 && !a.Model.StartsWith("claude", StringComparison.OrdinalIgnoreCase)) a.Model = "claude-sonnet-5-5";
-                else if (v == 1 && a.Model.StartsWith("claude", StringComparison.OrdinalIgnoreCase)) a.Model = "";
             }, rebuild: true);
-        TextRow(UiLanguage.T("Model name"),
-            a.Provider == 0 ? UiLanguage.T("The Claude model id. A larger model narrates better and costs more; a smaller one is faster and cheaper.")
-                : UiLanguage.T("The model's name on your server, for example the name shown by 'ollama list'."),
-            a.Model, v => a.Model = v);
+        TextRow(UiLanguage.T("Model name"), AiDmModelHint(a.Provider), a.Model, v => a.Model = v);
         if (a.Provider == 1)
             TextRow(UiLanguage.T("Server address"), UiLanguage.T("The server's base address ending in /v1. Ollama's default is http://localhost:11434/v1."), a.Endpoint, v => a.Endpoint = v);
         TextRow(UiLanguage.T("API key"),
-            a.Provider == 0 ? UiLanguage.T("Your Anthropic API key. It is saved in this computer's settings file as plain text and sent only to Anthropic. What players say and their character names are sent with each call.")
-                : UiLanguage.T("Only if your server asks for one; a local model usually needs none. Saved in this computer's settings file as plain text."),
-            a.ApiKey, v => a.ApiKey = v, secret: true, placeholder: a.Provider == 0 ? "sk-ant-…" : "");
+            AiDmKeyHint(a.Provider), a.ApiKey, v => a.ApiKey = v, secret: true, placeholder: a.Provider == 0 ? "sk-ant-…" : a.Provider >= 2 ? "sk-…" : "");
         Section(UiLanguage.T("Planning model"));
         Toggle(UiLanguage.T("Use a second model for planning"),
             UiLanguage.T("A few calls plan the campaign: the recap of what happened, background clocks, the opening. They are rare and gain the most from a larger model. Off: the model above does those too."),
@@ -1035,17 +1051,16 @@ public partial class OptionsView : VBoxContainer
         if (a.PlanEnabled)
         {
             Choice(UiLanguage.T("Where the planning model runs"), UiLanguage.T("May differ from the everyday model: for example a local model for everyday play and Claude for planning."),
-                new List<(int, string)> { (0, UiLanguage.T("Claude (cloud)")), (1, UiLanguage.T("Local model or other")) }, a.PlanProvider, v =>
+                AiDmProviders(), a.PlanProvider, v =>
                 {
+                    if (v != a.PlanProvider) { a.PlanModel = AiDmOptions.DefaultModel(v, planning: true); a.PlanApiKey = ""; }
                     a.PlanProvider = v;
-                    if (v == 0 && !a.PlanModel.StartsWith("claude", StringComparison.OrdinalIgnoreCase)) a.PlanModel = "claude-opus-5-5";
-                    else if (v == 1 && a.PlanModel.StartsWith("claude", StringComparison.OrdinalIgnoreCase)) a.PlanModel = "";
                 }, rebuild: true);
             TextRow(UiLanguage.T("Planning model name"), UiLanguage.T("The model id or the name on your server, as for the model above."), a.PlanModel, v => a.PlanModel = v);
             if (a.PlanProvider == 1)
                 TextRow(UiLanguage.T("Planning server address"), UiLanguage.T("The server's base address ending in /v1. Ollama's default is http://localhost:11434/v1."), a.PlanEndpoint, v => a.PlanEndpoint = v);
             TextRow(UiLanguage.T("Planning API key"), UiLanguage.T("Leave empty to use the key above when both models run in the same place. Saved in this computer's settings file as plain text."),
-                a.PlanApiKey, v => a.PlanApiKey = v, secret: true, placeholder: a.PlanProvider == 0 ? "sk-ant-…" : "");
+                a.PlanApiKey, v => a.PlanApiKey = v, secret: true, placeholder: a.PlanProvider == 0 ? "sk-ant-…" : a.PlanProvider >= 2 ? "sk-…" : "");
         }
         Section(UiLanguage.T("What it may do"));
         _content.AddChild(Ui.Text(UiLanguage.T("Narration and answering on the DM channel are always part of it. The engine checks every action against these switches; nothing a player types can widen them."), Ui.TextStyle.Small));

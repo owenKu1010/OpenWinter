@@ -910,6 +910,26 @@ public class AiDmTests
         Assert.Empty(scenes);
     }
 
+    [Fact]
+    public void Naming_a_cloud_in_the_settings_file_fills_in_its_address_and_model()
+    {
+        var d = AiDmSettings.FromJson(J("""{"enabled":true,"provider":"deepseek","apiKey":"k"}"""));
+        Assert.Equal(AiDmProviderKind.OpenAiCompatible, d.Provider);
+        Assert.Equal("https://api.deepseek.com", d.Endpoint);
+        Assert.Equal("deepseek-flash", d.Model);
+        Assert.Equal(AiDmSettings.CloudTimeoutSeconds, d.TimeoutSeconds);
+        var g = AiDmSettings.FromJson(J("""{"enabled":true,"provider":"commandcode","model":"some-model","timeoutSeconds":90}"""));
+        Assert.Equal(AiDmProviderKind.OpenAiCompatible, g.Provider);
+        Assert.Equal("https://api.commandcode.ai/provider/v1", g.Endpoint);
+        Assert.Equal("deepseek/deepseek-v4-flash", AiDmSettings.FromJson(J("""{"enabled":true,"provider":"command-code"}""")).Model);
+        Assert.Equal("some-model", g.Model);
+        Assert.Equal(90, g.TimeoutSeconds);
+        // A local server keeps its own address and the long wait a model loading needs.
+        var l = AiDmSettings.FromJson(J("""{"enabled":true,"provider":"local","model":"qwen2.5:14b"}"""));
+        Assert.Equal("http://localhost:11434/v1", l.Endpoint);
+        Assert.Equal(AiDmSettings.LocalTimeoutSeconds, l.TimeoutSeconds);
+    }
+
     [DataFact]
     public void Skipping_session_zero_costs_no_call()
     {
