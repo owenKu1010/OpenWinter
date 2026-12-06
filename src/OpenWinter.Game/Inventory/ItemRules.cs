@@ -276,6 +276,8 @@ public sealed class ItemRules
         }
         if (ShieldWeightTenths(item) is var shield && shield >= 0)
             return global::OpenWinter.Game.Rules.ForkMaterial.PriceAdded(_world, item, "Shield", shield / 10);
+        // Request 481: ammunition pays the material's AmmoAdd a piece when it names one, not the weapon sum (adamantine: 3,000 for a weapon, 60 for an arrow).
+        if (IsAmmunition(item.BaseItem) && global::OpenWinter.Game.Rules.ForkMaterial.AmmoAdd(_world, item) > 0) return 0;
         int pounds = Valid(item.BaseItem) ? BaseItems.GetInt(item.BaseItem, "TenthLBS") / 10 : 0;
         return global::OpenWinter.Game.Rules.ForkMaterial.PriceAdded(_world, item, "Weapon", pounds);
     }
@@ -339,6 +341,9 @@ public sealed class ItemRules
         return (int)Math.Clamp(full * Math.Max(1, item.StackSize) / maxStack, 0, int.MaxValue);
     }
 
+    /// <summary>Arrows, bolts and bullets: what goes in the ammunition slots.</summary>
+    public bool IsAmmunition(int baseItem) => Valid(baseItem) && (EquipableSlots(baseItem) & (EquipSlot.Arrows | EquipSlot.Bolts | EquipSlot.Bullets)) != 0;
+
     /// <summary>Creature weapons, hides and the like: base items only creature slots take.</summary>
     public bool IsCreatureItem(int baseItem)
     {
@@ -362,10 +367,24 @@ public sealed class ItemRules
         else if (ShieldCost(item) is var shieldCost && shieldCost >= 0) baseCost = shieldCost;
         else if (global::OpenWinter.Game.Rules.ForkWeaponKind.Cost(_world, item) is var kindCost && kindCost >= 0) baseCost = kindCost;
         else baseCost = BaseItems.GetFloat(item.BaseItem, "BaseCost");
+        // Request 481: a material that costs a multiple of the normal price multiplies the base price (and, where the book says so, the masterwork
+        // surcharge with it); what the gear, the material's flat sums and the enchantment cost are added after.
+        int mult = global::OpenWinter.Game.Rules.ForkMaterial.PriceMultPct(_world, item);
+        if (mult != 100)
+        {
+            bool ammo = IsAmmunition(item.BaseItem);
+            float masterwork = global::OpenWinter.Game.Rules.ForkMaterial.MultiplyMasterwork(_world, item)
+                ? ammo ? global::OpenWinter.Game.Rules.ForkMaterial.MasterworkAmmunition
+                : item.BaseItem == BaseItemArmor || ShieldCost(item) >= 0 ? global::OpenWinter.Game.Rules.ForkMaterial.MasterworkArmour
+                : global::OpenWinter.Game.Rules.ForkMaterial.MasterworkWeapon : 0;
+            baseCost = (baseCost + masterwork) * mult / 100f;
+        }
         baseCost += global::OpenWinter.Game.Rules.ForkGear.ExtraCost(_world, item.Template);
-        baseCost += MaterialPrice(item);
         float itemMult = BaseItems.GetFloat(item.BaseItem, "ItemMultiplier", 0);
-        if (!includeProperties) return Math.Max(0, (int)(baseCost * itemMult));
+        // Request 481: what the material adds in gold (the book's sums: +3,000 for an adamantine weapon, +50 gp a pound, an arrow's 60) is added to the price
+        // the base item's multiplier has given, not multiplied by it.
+        int ammoAdd = (IsAmmunition(item.BaseItem) ? global::OpenWinter.Game.Rules.ForkMaterial.AmmoAdd(_world, item) : 0) + (int)MaterialPrice(item);
+        if (!includeProperties) return Math.Max(0, (int)(baseCost * itemMult)) + ammoAdd;
         float pos = 0, neg = 0;
         // Cast spell costs: the most expensive counts in full, one other at 75%, the rest at 50%. The 75% one is
         // the dearest seen while it wasn't the most expensive so far (a property that later loses first place drops to 50%).
@@ -393,7 +412,9 @@ public sealed class ItemRules
         }
         int quadratic = (int)(1000f * (pos * pos)) - (int)(1000f * (neg * neg));
         int spells = (int)(best + second * 0.75f + rest);
-        return Math.Max(0, (int)((baseCost + quadratic + spells) * itemMult));
+        // A material that costs more for being enchanted (cold iron, kheferu: +2,000) adds it when the item carries a magical property.
+        if (props.Any(p => p.DurationType == DurationPermanent && !Combat.OccultSlayerRules.IsMundane(p.Type))) ammoAdd += global::OpenWinter.Game.Rules.ForkMaterial.MagicAdd(_world, item);
+        return Math.Max(0, (int)((baseCost + quadratic + spells) * itemMult)) + ammoAdd;
     }
 
     /// <summary>Cost contribution of one item property (negative for penalties).</summary>

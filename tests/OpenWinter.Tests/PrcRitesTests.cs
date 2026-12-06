@@ -20,6 +20,14 @@ public class PrcRitesTests
     static string Json(object? o) => System.Text.Json.JsonSerializer.Serialize(o);
 
     [Fact]
+    public void TheHandbookRequestIsTheOldOptionsRequestUnderANewNameAndTheTitleSaysSo()
+    {
+        Assert.Contains("handbook", OpenWinter.Game.Requests.ClientRequests.Kinds);
+        Assert.Contains("prc-options", OpenWinter.Game.Requests.ClientRequests.Kinds);          // old clients still send it
+        Assert.Equal("Adventurer's handbook", PrcRites.Titles["prc_switchesc"]);
+    }
+
+    [Fact]
     public void ARitesStyleIsSentOnceAndClearedAfter()
     {
         using var f = new ModuleTransitionTests.Fixture();
