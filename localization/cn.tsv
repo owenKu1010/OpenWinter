@@ -8862,3 +8862,21 @@ A spell can go in a scepter only once.	同一个法术只能存进仪杖一次�
 A scepter holds spells of level {0} at most.	仪杖最多存 {0} 环的法术。
 The scepter would need caster level {0}.	这根仪杖需要施法者等级 {0}。
 A spell the scepter needs isn't at hand.	仪杖需要的法术手边没有。
+Make a power stone	制作灵能石
+A power you know, used once	你会的一个异能，用一次
+Make a dorje	制作灵杖
+A power you know, fifty charges	你会的一个异能，五十次充能
+Make a psionic tattoo	制作灵能纹身
+A power of up to 3rd circle that aims at a creature	至多 3 环、以生物为目标的异能
+Power stone	灵能石
+Dorje	灵杖
+Psionic tattoo	灵能纹身
+Search powers	搜索异能
+You know no power to put in.	你没有可以存进去的异能。
+Psionics isn't in play.	灵能系统没有启用。
+Choose the power to put in.	请选择要存进去的异能。
+You don't know this power.	你不会这个异能。
+This needs manifester level {0}.	这需要显能者等级 {0}。
+A tattoo holds a power of level {0} at most.	灵能纹身最多存 {0} 级的异能。
+Only a power that aims at a creature can go in a tattoo.	只有以生物为目标的异能才能做成纹身。
+This power can't be put into that item.	这个异能不能存进那种物品。

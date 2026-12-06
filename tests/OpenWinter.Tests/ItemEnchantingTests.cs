@@ -414,6 +414,15 @@ public class ItemEnchantingTests
     }
 
     [Fact]
+    public void APsionicItemNeedsAPowerTheMakerKnowsAndPsionicsInPlay()
+    {
+        var w = Make();
+        var maker = Maker(w);
+        Assert.NotEmpty(PsionicItemMaking.Evaluate(w, maker, PsionicItemMaking.Kind.Dorje, 0).Problems);
+        Assert.Empty(PsionicItemMaking.Known(w, maker));
+    }
+
+    [Fact]
     public void TheShieldGuardianAndTheGreaterStoneGolemCostWhatTheBookSays()
     {
         var shield = ConstructMaking.Find("shield")!;
