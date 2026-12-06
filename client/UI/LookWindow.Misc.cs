@@ -25,6 +25,7 @@ public partial class LookWindow
     /// <summary>The server's notifications (public so development runs can hand it one).</summary>
     public void OnNotify(NotifyMessage m)
     {
+        if (OnLook(m)) return;
         if (m.Kind != "ccoh-misc") return;
         using var d = JsonDocument.Parse(m.Json);
         var r = d.RootElement;

@@ -15,7 +15,7 @@ namespace OpenWinter.Client.UI;
 /// 回通知 hench-states {target, flags{ranged,retryLocks,disarmTraps,search,stealth,busy}, distance, healAt}。
 /// 下面是对当前选中目标的命令 hench-do {target, action: attack|openlock|disarm|heal, object}（回通知 hench-do，1 已下令、0 拒绝、
 /// −1 还没做），和看背包（associate-command ASSOCIATE_COMMAND_INVENTORY）。随从自己的专长（hench-feat）与战斗模式（hench-mode）
-/// 已有轮盘的「特殊能力」环，这里不重复。服务端接口进这条线之前不从 HUD 开（工作流 §21），只由 --verify-hench 打开。
+/// 已有轮盘的「特殊能力」环，这里不重复。从 HUD 右下的「伙伴」按钮打开（zh-api 已并入）。
 /// </summary>
 public partial class HenchWindow : Control
 {

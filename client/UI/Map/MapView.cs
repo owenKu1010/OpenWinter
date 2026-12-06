@@ -27,6 +27,24 @@ public partial class MapView : Control
     /// <summary>A pin highlighted from outside (the map window's note list).</summary>
     public int HighlightPin = -1;
 
+    /// <summary>A rod's sensing (request 397): what it found, marked on every map for a few seconds. Id: follow that object
+    /// while the client knows it; At: where it was (area metres) otherwise. Metal: the metal-and-mineral rod's colour.</summary>
+    public sealed record SensedMark(uint Id, Vector2 At, bool Metal, ulong Until);
+    public static readonly List<SensedMark> Sensed = [];
+    public const double SenseSeconds = 6;
+
+    /// <summary>Marks what a rod found: each by bearing (degrees clockwise from north) and distance from <paramref name="from"/>.</summary>
+    public static void Sense(IEnumerable<(uint Id, double Bearing, double Distance)> hits, Vector2 from, bool metal)
+    {
+        Sensed.Clear();
+        ulong until = Time.GetTicksMsec() + (ulong)(SenseSeconds * 1000);
+        foreach (var (id, bearing, distance) in hits)
+        {
+            double b = Mathf.DegToRad(bearing);
+            Sensed.Add(new SensedMark(id, from + new Vector2((float)Math.Sin(b), (float)Math.Cos(b)) * (float)distance, metal, until));
+        }
+    }
+
     static Shader? _shader;
     ShaderMaterial _material = null!;
     Control _tiles = null!;
@@ -167,6 +185,21 @@ public partial class MapView : Control
                 DrawCircle(at, 6.5f * s, new Color(0, 0, 0, 0.55f));
                 DrawCircle(at, 4.5f * s, Palette.Friendly);
                 DrawArc(at, 4.5f * s, 0, MathF.Tau, 20, Palette.Friendly.Lightened(0.4f), 1.2f, true);
+            }
+
+            // What a rod sensed: a pulsing ring each, fading out.
+            ulong now = Time.GetTicksMsec();
+            Sensed.RemoveAll(x => x.Until <= now);
+            foreach (var x in Sensed)
+            {
+                var world = x.Id != 0 && v.Session.Objects.TryGetValue(x.Id, out var o) ? new Vector2(o.Position.X, o.Position.Y) : x.At;
+                var at = v.WorldToScreen(world);
+                float left = (x.Until - now) / 1000f, fade = Math.Clamp(left / 1.5f, 0, 1);
+                float pulse = (float)(now % 1000) / 1000f;
+                var c = x.Metal ? new Color("8fb7d8") : Palette.Hostile;
+                DrawArc(at, (5 + pulse * 9) * s, 0, MathF.Tau, 24, c with { A = (1 - pulse) * 0.8f * fade }, 1.6f, true);
+                DrawCircle(at, 5f * s, new Color(0, 0, 0, 0.55f * fade));
+                DrawCircle(at, 3.6f * s, c with { A = fade });
             }
 
             // The player: view cone, then the arrow.

@@ -45,10 +45,10 @@ public partial class Main
         // request 397 (FORK_API 101, 103): a detecting rod's findings, enemies then metal
         if (All(GetTree().Root).OfType<UI.Hud>().FirstOrDefault() is { } over)
         {
-            UI.RodDetectNotice.Show(over, new OpenWinter.Net.NotifyMessage { Kind = "rod-detect", Json = "{\"count\":3,\"nearest\":6.2,\"list\":[{\"id\":1,\"bearing\":40,\"distance\":6.2},{\"id\":2,\"bearing\":185,\"distance\":11.5},{\"id\":3,\"bearing\":290,\"distance\":17}]}" });
+            UI.RodDetectNotice.Show(over, new OpenWinter.Net.NotifyMessage { Kind = "rod-detect", Json = "{\"count\":3,\"nearest\":6.2,\"list\":[{\"id\":900001,\"bearing\":40,\"distance\":6.2},{\"id\":900002,\"bearing\":185,\"distance\":11.5},{\"id\":900003,\"bearing\":290,\"distance\":17}]}" }, _session);
             await Wait(0.5);
             await Shot(dir, "88_rod_enemies");
-            UI.RodDetectNotice.Show(over, new OpenWinter.Net.NotifyMessage { Kind = "rod-detect", Json = "{\"kind\":\"metal\",\"count\":2,\"nearest\":3.1,\"list\":[{\"id\":4,\"bearing\":0,\"distance\":3.1,\"mass\":12.5,\"mineral\":false},{\"id\":5,\"bearing\":95,\"distance\":8.4,\"mass\":40,\"mineral\":true}]}" });
+            UI.RodDetectNotice.Show(over, new OpenWinter.Net.NotifyMessage { Kind = "rod-detect", Json = "{\"kind\":\"metal\",\"count\":2,\"nearest\":3.1,\"list\":[{\"id\":900004,\"bearing\":0,\"distance\":3.1,\"mass\":12.5,\"mineral\":false},{\"id\":900005,\"bearing\":95,\"distance\":8.4,\"mass\":40,\"mineral\":true}]}" }, _session);
             await Wait(0.5);
             await Shot(dir, "89_rod_metal");
             GD.Print($"[verify] prompt: rod card {over.GetNodeOrNull("RodDetectNotice") != null}");

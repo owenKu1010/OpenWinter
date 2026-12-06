@@ -7848,6 +7848,64 @@ Thunder and lightning	雷电齐发
 That power of the rod is spent for now.	权杖的这项能力现在用不了。
 The rod rumbles: strike within the round.	权杖隆隆作响：这一轮内出手。
 The rod crackles: strike within the round.	权杖噼啪作响：这一轮内出手。
+Sent: the server answers below.	已送出，结果会显示在这里。
+This game does not allow changing appearances.	这个游戏不允许更改外观。
+That item is no longer worn.	那件物品已经不在身上了。
+The change was refused.	更改被拒绝。
+Changed; these did not fit and were left: {0}	已更改；以下不适用，保持原样：{0}
+The server has not said which item that is: open the workshop again.	服务端还没告诉我是哪件物品：请重新打开外观工坊。
+Cheat console	作弊台
+1–40	1～40
+a number, e.g. 6000	一个数字，例如 6000
+a number	一个数字
+Transform	变形
+Log	记录
+(worn)	（穿戴中）
+0 chaotic – 100 lawful	0 混乱 – 100 守序
+0 evil – 100 good	0 邪恶 – 100 善良
+A plot creature cannot be harmed or killed.	剧情生物不会受伤，也不会死。
+Also swap the cursed, plot and stolen flags	连诅咒、剧情、赃物标记一起互换
+Asking for your pack…	正在取得你的背包…
+Back to normal	恢复原状
+Changes how the target looks in the world (size, turn, offset); it is logged like any other change.	改变目标在世界里的样子（大小、转向、位移）；跟其他改动一样会记下来。
+Depth	厚度
+Done. It is in the log and can be undone.	完成。已记录，可以还原。
+Droppable	可掉落
+Experience and gold	经验与金币
+Flags	标记
+Give	给予
+Good and evil	善恶
+Items: only your own pack is listed (choose yourself as the target).	物品：只列出你自己的背包（目标请选自己）。
+Law and chaos	守序与混乱
+No feat by that name.	没有这个名字的专长。
+No stores in this module (or the server has not answered).	这个模组没有商店（或服务端还没回答）。
+Not enough gold to pay the difference.	金币不够支付差价。
+Nothing changed yet.	还没有任何改动。
+Only a single-player host or a DM can use the cheat console.	只有单人游戏的主机或 DM 能用作弊台。
+Pickpocketable	可被扒窃
+Raise (m)	抬高（米）
+Set ranks	设定级数
+Sets the experience to that level's threshold; you still choose the levels yourself.	把经验设成该等级的门槛；升级仍由你自己选。
+Single-player host or DM only. Every change is logged and can be undone.	只限单人主机或 DM。每个改动都会记录，可以还原。
+Swap properties	互换属性
+Swap the magic of two items of the same kind (both in the pack or worn). You pay what the pair is worth more afterwards.	互换两件同类物品的魔法（在背包或穿戴中都行）。换完后两件变贵的差价由你支付。
+Swap with the item chosen above	与上面选的物品互换
+Take away	移除
+Takes damage but never drops below 1 hit point.	会受伤，但生命值不会低于 1。
+That is no longer here.	目标已经不在了。
+That value is not allowed.	不允许这个数值。
+The server does not know that change.	服务端不认得这项改动。
+The two items are not of the same kind.	两件物品不是同一类。
+There is nothing to undo.	没有可以还原的改动。
+Tilt forward	前后倾斜
+Tilt sideways	左右倾斜
+Turn (degrees)	转向（度）
+Undo the last change	还原上一个改动
+Unidentify	取消鉴定
+Width	宽度
+Nothing was changed.	没有改动任何数值。
+Offset east	向东位移
+Offset north	向北位移
 Rod of Absorption	吸收权杖
 Rod of Alertness	警觉权杖
 Rod of Flailing	连枷权杖

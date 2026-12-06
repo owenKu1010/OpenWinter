@@ -21,6 +21,8 @@ public partial class Hud : CanvasLayer
     public HudState State = null!;
     /// <summary>Menu actions (set by Main before the HUD enters the tree).</summary>
     public Action? OpenCharacter, OpenInventory, OpenSpellbook, OpenJournal, OpenMap, Rest, OpenMenu, OpenLevelUp, OpenCraft;
+    /// <summary>CCOH's own version (request 459): the appearance workshop, mounts and the companions' behaviour.</summary>
+    public Action? OpenLook, OpenMount, OpenHench, OpenCheat;
 
     public PlayerFrame Player = null!;
     public PartyFrames Party = null!;
@@ -177,6 +179,11 @@ public partial class Hud : CanvasLayer
             // The compass of its seal (scroll.svg is journal.svg: the user, 12-06 "冒險者手冊icon跟其他功能的圖標重複").
             ("compass", "PRC options", "", () => Session.Request("prc-options")),
             ("wand", "Crafting", "", () => OpenCraft?.Invoke()),
+            ("cloak", "Appearance workshop", "", () => OpenLook?.Invoke()),
+            ("animal", "Mounts", "", () => OpenMount?.Invoke()),
+            ("party", "Companions", "", () => OpenHench?.Invoke()),
+            // CCOH batch 4 (request 459, FORK_API 73): the server answers "disabled" unless a single-player host or a DM
+            ("dice", "Cheat console", "", () => OpenCheat?.Invoke()),
             ("rest", "Rest", "R", () => Rest?.Invoke()),
             ("menu", "Game menu", "Esc", () => OpenMenu?.Invoke()),
         ]);

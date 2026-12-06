@@ -82,6 +82,21 @@ public partial class Main
         GD.Print($"[verify] look: deity \"{All(look).OfType<LineEdit>().FirstOrDefault(l => l.Name.ToString() == "LookDeity")?.Text}\", auto-identify {All(look).OfType<CheckBox>().FirstOrDefault(c => c.Name.ToString() == "LookAutoIdentify")?.ButtonPressed}");
         if (All(GetTree().Root).OfType<UI.Hud>().FirstOrDefault() is { } h2 && All(h2).OfType<HBoxContainer>().FirstOrDefault(c => c.TooltipText.Length > 0 && c.TooltipText.Contains(':')) is { } clock)
             GD.Print($"[verify] look: clock tooltip \"{clock.TooltipText.Replace("\n", " | ")}\"");
+        if (_args.ContainsKey("verify-look-real"))
+        {
+            // The real server (zh-api merged): confirm the changes made above and log what it answers.
+            void Log(OpenWinter.Net.NotifyMessage m)
+            {
+                if (m.Kind is "look-result" or "look") GD.Print($"[verify] look: real {m.Kind} {(m.Json.Length > 300 ? m.Json[..300] + "…" : m.Json)}");
+            }
+            _session.NotifyReceived += Log;
+            All(look).OfType<Button>().FirstOrDefault(b => b.Name.ToString() == "LookPageBody")?.EmitSignal(BaseButton.SignalName.Pressed);
+            await Wait(0.5);
+            All(look).OfType<Button>().FirstOrDefault(b => b.Name.ToString() == "LookConfirm")?.EmitSignal(BaseButton.SignalName.Pressed);
+            await Wait(2.5);
+            await Shot(dir, "75_look_confirmed");
+            _session.NotifyReceived -= Log;
+        }
         if (All(look).OfType<Button>().FirstOrDefault(b => b.Name.ToString() == "LookCancel") is { } cancel) cancel.EmitSignal(BaseButton.SignalName.Pressed);
         await Wait(0.5);
         GD.Print($"[verify] look: after Cancel visible {look.Visible}");

@@ -447,16 +447,21 @@ public partial class Main : Node3D
         hud.OpenCraft = enchant.Open;
         CraftNotice.Watch(_session, hud);
         enchant.VisibilityChanged += () => { if (enchant.Visible) dialog.LeaveFor(); };
-        // CCOH's own version (設計-C-CCOH原生化.md batch 1): not on the HUD until the server's look-* requests exist (request 459).
+        // CCOH's own version (設計-C-CCOH原生化.md batch 1; request 459): on the HUD's menu buttons
         var look = new LookWindow { Session = _session };
         hud.AddChild(look);
         look.VisibilityChanged += () => { if (look.Visible) dialog.LeaveFor(); };
-        var mounts = new MountWindow { Session = _session };   // CCOH batch 3 (request 459, J3); not on the HUD yet
+        var mounts = new MountWindow { Session = _session };   // CCOH batch 3 (request 459, J3)
         hud.AddChild(mounts);
+        hud.OpenLook = () => { if (look.Visible) look.Visible = false; else look.Open(); };
+        hud.OpenMount = () => { if (mounts.Visible) mounts.Visible = false; else mounts.Open(); };
         mounts.VisibilityChanged += () => { if (mounts.Visible) dialog.LeaveFor(); };
-        Hench = new HenchWindow { Session = _session, State = hudState };   // request 459 batch 3 (J3, ApiLevel 84); not on the HUD yet
+        Hench = new HenchWindow { Session = _session, State = hudState };   // request 459 batch 3 (J3, ApiLevel 84)
         hud.AddChild(Hench);
+        hud.OpenHench = () => { if (Hench.Visible) Hench.Visible = false; else Hench.Open(); };
         Hench.VisibilityChanged += () => { if (Hench.Visible) dialog.LeaveFor(); };
+        UI.CheatWindow.Party = UI.GraftWindow.Party;   // CCOH batch 4: cheat console and transform (request 459, FORK_API 73)
+        hud.OpenCheat = () => UI.CheatWindow.Toggle(hud, _session);
         hud.AddChild(new PromptWindow { Session = _session });   // request 462: a script asks for a line or a creature
         hud.QuickbarSlot2.AddChild(new ActionBar { Session = _session, Casting = Casting, Main = ActionBar, RowPage = 1 });
         hud.QuickbarSlot3.AddChild(new ActionBar { Session = _session, Casting = Casting, Main = ActionBar, RowPage = 2 });
