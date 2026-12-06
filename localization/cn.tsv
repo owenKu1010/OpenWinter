@@ -5438,23 +5438,23 @@ Both	两者都要
 Material components	材料成分
 1: spells need the material component items listed in materialcomp.2da; 2: gold is deducted instead; 3: both. Slows casting. 0 (default): no material components.	1：法术需要 materialcomp.2da 列出的材料成分物品；2：改为扣除金币；3：两者都要。会让施法变慢。0（默认）：不需要材料成分。
 Hide spell components shop	关闭法术材料商店
-When on, the 'spell material components' shop is removed from the PRC options conversation. 0 (default): the shop is offered.	开启后，PRC 选项对话中不再提供“法术材料成分”商店。0（默认）：提供该商店。
+When on, the 'spell material components' shop is removed from the PRC options conversation. 0 (default): the shop is offered.	开启后，冒险者手册中不再提供“法术材料成分”商店。0（默认）：提供该商店。
 Tabletop True Seeing	桌面规则真知术
 True Seeing no longer sees stealthed creatures; it gives See Invisibility, Ultravision and a Spot bonus instead (spell, power and Dragon Disciple). 0 (default): NWN True Seeing.	真知术不再看破潜行生物，改为给予识破隐形、超视觉和侦察加值（法术、异能及红龙龙脉术士都适用）。0（默认）：无冬原版真知术。
 True Seeing Spot bonus	真知术侦察加值
 Spot bonus granted by tabletop True Seeing (needs the tabletop True Seeing option). 0 (default): +15.	桌面规则真知术给予的侦察加值（需开启桌面规则真知术）。0（默认）：+15。
 Uncapped Greater Restoration	高级复原术不设上限
-Removes the cap the PRC added to Greater Restoration. 0 (default): the PRC cap applies.	移除 PRC 给高级复原术加的上限。0（默认）：保留 PRC 上限。
+Removes the cap the PRC added to Greater Restoration. 0 (default): the PRC cap applies.	移除 旧版给高级复原术加的上限。0（默认）：保留 旧版上限。
 Uncapped Heal	医疗术不设上限
-Removes the cap the PRC added to Heal. 0 (default): the PRC cap applies.	移除 PRC 给医疗术加的上限。0（默认）：保留 PRC 上限。
+Removes the cap the PRC added to Heal. 0 (default): the PRC cap applies.	移除 旧版给医疗术加的上限。0（默认）：保留 旧版上限。
 Uncapped Mass Heal	群体治疗不设上限
-Removes the cap the PRC added to Mass Heal. 0 (default): the PRC cap applies.	移除 PRC 给群体治疗加的上限。0（默认）：保留 PRC 上限。
+Removes the cap the PRC added to Mass Heal. 0 (default): the PRC cap applies.	移除 旧版给群体治疗加的上限。0（默认）：保留 旧版上限。
 Uncapped Harm	重伤术不设上限
-Removes the cap the PRC added to Harm. 0 (default): the PRC cap applies.	移除 PRC 给重伤术加的上限。0（默认）：保留 PRC 上限。
+Removes the cap the PRC added to Harm. 0 (default): the PRC cap applies.	移除 旧版给重伤术加的上限。0（默认）：保留 旧版上限。
 Uncapped Neutralize Poison	中和毒性不设上限
-Removes the cap the PRC added to Neutralize Poison. 0 (default): the PRC cap applies.	移除 PRC 给中和毒性加的上限。0（默认）：保留 PRC 上限。
+Removes the cap the PRC added to Neutralize Poison. 0 (default): the PRC cap applies.	移除 旧版给中和毒性加的上限。0（默认）：保留 旧版上限。
 Uncapped Remove Disease	移除疾病不设上限
-Removes the cap the PRC added to Remove Disease. 0 (default): the PRC cap applies.	移除 PRC 给移除疾病加的上限。0（默认）：保留 PRC 上限。
+Removes the cap the PRC added to Remove Disease. 0 (default): the PRC cap applies.	移除 旧版给移除疾病加的上限。0（默认）：保留 旧版上限。
 3.5 Spell Focus	3.5 版专攻法术
 Spell Focus feats give the 3.5 edition bonuses instead of the 3.0 ones. 0 (default): 3.0 bonuses.	专攻法术专长改用 3.5 版加值，而不是 3.0 版。0（默认）：3.0 版加值。
 Permanent Blindness/Deafness	目盲耳聋永久
@@ -5484,7 +5484,7 @@ Find Traps only reveals traps, it does not disarm them. 0 (default): NWN version
 Tabletop Darkness	桌面规则黑暗术
 Darkness cast on a creature becomes a moving area tied to an item. 0 (default): NWN Darkness.	对生物施放黑暗术时，会变成依附在物品上、随之移动的范围效果。0（默认）：无冬原版。
 NWN Invisibility	原版隐形术
-Invisibility and Improved Invisibility use the NWN versions. 0 (default): PRC versions.	隐形与高级隐形改用无冬原版。0（默认）：PRC 版本。
+Invisibility and Improved Invisibility use the NWN versions. 0 (default): PRC versions.	隐形与高级隐形改用无冬原版。0（默认）：旧版版本。
 3.5 Darkness	3.5 版黑暗术
 Darkness gives 20% concealment (3.5 edition) instead of NWN darkness. 0 (default): NWN darkness.	黑暗术改为给予 20% 隐蔽（3.5 版），而不是原版黑暗。0（默认）：原版黑暗。
 Tabletop Animate Dead	桌面规则操纵死尸
@@ -5523,9 +5523,9 @@ Samurai may sacrifice stolen items	武士可献祭赃物
 Samurai can sacrifice stolen items. 0 (default): stolen items cannot be sacrificed.	武士可以献祭偷来的物品。0（默认）：不能献祭赃物。
 Samurai may sacrifice unidentified items	武士可献祭未鉴定物品
 Samurai can sacrifice unidentified items and get their full value. 0 (default): not allowed.	武士可以献祭未鉴定的物品，并获得全额价值。0（默认）：不允许。
-Samurai sacrifice value (x100)	武士献祭价值倍率（×100）
+Samurai sacrifice value	武士献祭价值倍率
 Scales the value of items a samurai sacrifices; divided by 100, so 100 = 1.0. 0 (default): not set.	调整武士献祭物品的价值，数值除以 100 使用，100 即 1.0 倍。0（默认）：未设定。
-Samurai max value (x100)	武士价值上限倍率（×100）
+Samurai max value	武士价值上限倍率
 Scales the maximum value a samurai can have; divided by 100, so 100 = 1.0. 0 (default): not set.	调整武士可拥有的最大价值，数值除以 100 使用，100 即 1.0 倍。0（默认）：未设定。
 Orc Warlord cohort	兽人战争领主部属
 The Orc Warlord gets one extra cohort, which must be some kind of orc, instead of multiple summons. 0 (default): multiple summons.	兽人战争领主获得一名额外部属（必须是某种兽人），而不是多个召唤物。0（默认）：多个召唤物。
@@ -5547,7 +5547,7 @@ Default (4)	默认（4）
 Soul Eater max soul slaves	噬魂者灵魂奴隶上限
 Number of wight henchmen a Soul Eater can have from Soul Slave; -1 allows none. 0 (default): 4.	噬魂者“灵魂奴隶”能力最多可拥有的尸妖佣兵数；-1 表示一个也不能有。0（默认）：4。
 Werewolf hybrid uses shifter code	狼人混合形态用变形者代码
-The Werewolf hybrid form uses the PRC shifter shapechange code. 0 (default): NWN polymorph.	狼人混合形态改用 PRC 变形者的变身代码。0（默认）：无冬原版变形。
+The Werewolf hybrid form uses the PRC shifter shapechange code. 0 (default): NWN polymorph.	狼人混合形态改用 旧版变形者的变身代码。0（默认）：无冬原版变形。
 Tabletop shifter max bonus	桌面规则变形者加值上限
 Maximum bonus for the tabletop shifter shifting systems; any value above 0. 0 (default): not set.	桌面规则变形者变身系统的加值上限，需大于 0。0（默认）：未设定。
 Chickens follow commoners	平民招来小鸡
@@ -5555,9 +5555,9 @@ A player with commoner levels spawns a chicken every six seconds; each lasts thi
 Reth Dekala aura hits hostiles only	瑞斯德卡拉灵光只伤敌人
 The Reth Dekala's vilefire aura only affects hostile creatures. 0 (default): all creatures in melee range.	瑞斯德卡拉的邪火灵光只影响敌对生物。0（默认）：影响近战范围内所有生物。
 No templates from options conversation	关闭对话选模板
-Players can no longer pick templates through the PRC options conversation. 0 (default): allowed.	玩家不能再通过 PRC 选项对话选择模板。0（默认）：可以。
+Players can no longer pick templates through the PRC options conversation. 0 (default): allowed.	玩家不能再通过 冒险者手册选择模板。0（默认）：可以。
 No Weapons of Legacy from conversation	关闭对话选传承武器
-Players can no longer pick Weapons of Legacy through the PRC options conversation. 0 (default): allowed.	玩家不能再通过 PRC 选项对话选择传承武器。0（默认）：可以。
+Players can no longer pick Weapons of Legacy through the PRC options conversation. 0 (default): allowed.	玩家不能再通过 冒险者手册选择传承武器。0（默认）：可以。
 Weapon of Legacy without encounter	传承武器免打遭遇区
 A Weapon of Legacy no longer requires defeating its encounter area. 0 (default): the encounter must be beaten.	获得传承武器不再需要打通对应的遭遇区域。0（默认）：需要打通。
 Epic spells cost XP	传奇法术消耗经验
@@ -5585,7 +5585,7 @@ Tabletop Dullblades	桌面规则钝器障碍
 Tabletop Champion's Valor	桌面规则勇者之勇
 Champion's Valor lasts 20 hours instead of rounds per level. 0 (default): rounds per level.	勇者之勇持续 20 小时，而不是每等级若干轮。0（默认）：每等级若干轮。
 No epic spell learning by conversation	关闭对话学传奇法术
-Epic spells can no longer be learned through the PRC options conversation. Works without disabling the defaults. 0 (default): allowed.	不能再通过 PRC 选项对话学习传奇法术；不需要另外关闭默认值。0（默认）：可以。
+Epic spells can no longer be learned through the PRC options conversation. Works without disabling the defaults. 0 (default): allowed.	不能再通过 冒险者手册学习传奇法术；不需要另外关闭默认值。0（默认）：可以。
 Staffs use wielder's caster level	法杖用持有者施法者等级
 Spells cast from a magic staff use the wielder's caster level if it is higher than the item's. 0 (default): the item's caster level.	从魔法杖施放的法术，若持有者施法者等级比物品高，就用持有者的。0（默认）：用物品的施法者等级。
 Wand equip rule (defunct)	魔杖装备规则（已废弃）
@@ -5630,9 +5630,9 @@ A new summon does not dismiss the earlier ones. Many summons or tight spaces can
 Summons last rounds per level	召唤物每等级一轮
 Summons last a number of rounds equal to caster level instead of 24 hours or other timings. 0 (default): normal durations.	召唤物持续轮数等于施法者等级，而不是 24 小时等原本时长。0（默认）：原本时长。
 NWN Plant domain power	原版植物领域能力
-Uses the NWN version of the Plant domain power (turn vermin). 0 (default): PRC version.	植物领域能力改用无冬原版（驱散虫类）。0（默认）：PRC 版本。
+Uses the NWN version of the Plant domain power (turn vermin). 0 (default): PRC version.	植物领域能力改用无冬原版（驱散虫类）。0（默认）：旧版版本。
 NWN Animal domain power	原版动物领域能力
-Uses the NWN version of the Animal domain power (better summons). 0 (default): PRC version.	动物领域能力改用无冬原版（更强的召唤）。0（默认）：PRC 版本。
+Uses the NWN version of the Animal domain power (better summons). 0 (default): PRC version.	动物领域能力改用无冬原版（更强的召唤）。0（默认）：旧版版本。
 Tabletop animal companions	桌面规则动物伙伴
 Animal companions follow tabletop rules instead of NWN's. 0 (default): NWN rules.	动物伙伴按桌面规则，而不是无冬原版。0（默认）：无冬原版。
 No feeding familiars	关闭喂食魔宠
@@ -5688,11 +5688,11 @@ Old (pre-1.68) cloaks you acquire are no longer randomly recoloured. 0 (default)
 No scroll class-limit update	卷轴不更新职业限制
 Class use limits on scrolls and wands are no longer updated automatically. 0 (default): you can use any scroll/wand whose spell is on your class list.	不再自动更新卷轴与魔杖的职业使用限制。0（默认）：法术在你职业法术表上的卷轴魔杖都能用。
 No appearance options	关闭外观更改选项
-Removes all appearance-changing options from the PRC options conversation. 0 (default): available.	PRC 选项对话中移除所有更改外观的选项。0（默认）：可用。
+Removes all appearance-changing options from the PRC options conversation. 0 (default): available.	冒险者手册中移除所有更改外观的选项。0（默认）：可用。
 Wild shape keeps gloves and bracers	野兽形态保留手套护腕
 When wild shaped, monk gloves merge with creature weapons and bracers merge with the creature hide. 0 (default): they don't.	野兽形态时，武僧手套并入生物武器，护腕并入生物皮肤。0（默认）：不并入。
 Tabletop bleeding and death	桌面规则濒死流血
-Turns on the PRC bleeding and death system. Only works if the module has no other dying/death scripts. 0 (default): off.	开启 PRC 的濒死流血与死亡系统；模组没有其他濒死／死亡脚本时才有效。0（默认）：关。
+Turns on the PRC bleeding and death system. Only works if the module has no other dying/death scripts. 0 (default): off.	开启 旧版的濒死流血与死亡系统；模组没有其他濒死／死亡脚本时才有效。0（默认）：关。
 Die at once	直接死亡
 Bleeding interval (seconds)	流血间隔（秒）
 With the death system on, seconds between bleeding steps (tabletop: 1 round, 6 seconds). 0 (default): no bleeding, characters just die.	死亡系统开启时，每次流血之间的秒数（桌面规则为 1 轮，即 6 秒）。0（默认）：不流血，直接死亡。
@@ -5741,7 +5741,7 @@ Astral Construct appearances come from ac_appearances.2da instead of the values 
 Astral Construct duration multiplier	星质构装体时长倍数
 Multiplies Astral Construct duration: 10 = 1 minute per manifester level, 600 = 1 hour per level. 0 (default): normal duration.	星质构装体持续时间乘以此值：10＝每显能者等级 1 分钟，600＝每等级 1 小时。0（默认）：正常时长。
 Default (24 hours)	默认（24 小时）
-Astral Seed immobility (x1000)	星界种子定身（×1000）
+Astral Seed immobility	星界种子定身
 Scales the 24-hour immobility after Astral Seed respawn: value/1000 times the duration; any negative value makes it 2 seconds. 0 (default): 24 hours.	调整星界种子复生后 24 小时的不能动时间：乘以数值/1000；任何负值则只有 2 秒。0（默认）：24 小时。
 No XP loss on Astral Seed respawn	星界种子复生不掉经验
 Respawning through Astral Seed costs no XP. 0 (default): you lose one level's worth of XP.	通过星界种子复生不损失经验。0（默认）：损失一级的经验。
@@ -5803,15 +5803,15 @@ Uses the 3.5 edition unarmed damage progression. 0 (default): 3.0 progression.	�
 Size from appearance	按外观决定体型
 Uses appearance size instead of racial size, so class and spell size bonuses count. 0 (default): racial size.	使用外观体型而不是种族体型，职业与法术带来的体型变化也会计入。0（默认）：种族体型。
 NWN monk attacks	原版武僧攻击次数
-Restores the NWN monk attack progression, up to 6 monk attacks per round. 0 (default): PRC progression.	恢复无冬原版武僧攻击成长，每轮最多 6 次。0（默认）：PRC 成长。
+Restores the NWN monk attack progression, up to 6 monk attacks per round. 0 (default): PRC progression.	恢复无冬原版武僧攻击成长，每轮最多 6 次。0（默认）：旧版成长。
 Finesse only light weapons	武器娴熟只限轻武器
 Only light weapons (one size smaller than you) can be finessed, so small races finesse only tiny weapons. 0 (default): off.	只有轻武器（比自己小一级）能用武器娴熟，小体型种族只能娴熟微型武器。0（默认）：关。
 Combat debug messages	战斗调试信息
 Shows detailed attack and damage roll info for scripted combat. 0 (default): off.	显示脚本战斗中攻击与伤害掷骰的详细信息。0（默认）：关。
 NWN Divine Power	原版神能
-Uses the NWN version of Divine Power (bonus attacks at full attack bonus). 0 (default): PRC version.	神能改用无冬原版（额外攻击使用完整攻击加值）。0（默认）：PRC 版本。
+Uses the NWN version of Divine Power (bonus attacks at full attack bonus). 0 (default): PRC version.	神能改用无冬原版（额外攻击使用完整攻击加值）。0（默认）：旧版版本。
 Switch to closer melee target	近战换更近目标
-PRC combat may switch to a better, closer target in melee (never for ranged). 0 (default): off.	PRC 战斗可在近战中改打更合适、更近的目标（远程不换）。0（默认）：关。
+PRC combat may switch to a better, closer target in melee (never for ranged). 0 (default): off.	旧版战斗可在近战中改打更合适、更近的目标（远程不换）。0（默认）：关。
 No coup de grace on first attack	关闭首击最后一击
 Disables the coup de grace on the first attack of the round. 0 (default): allowed.	关闭每轮第一击的最后一击。0（默认）：允许。
 Flame Weapon bonus damage cap	火焰武器固定伤害上限
@@ -5820,8 +5820,8 @@ Darkfire bonus damage cap	暗火术固定伤害上限
 Cap on the non-dice damage of Darkfire; not recommended above 10. 0 (default): 10.	暗火术非骰子部分伤害的上限，建议不超过 10。0（默认）：10。
 Cap attack bonus	攻击加值设上限
 Attack bonus is capped as in the base game. 0 (default): uncapped.	攻击加值和原版游戏一样有上限。0（默认）：不设上限。
-Disable PRC crafting	关闭 PRC 制作
-Completely disables the PRC crafting system. 0 (default): enabled.	完全关闭 PRC 制作系统。0（默认）：开启。
+Disable PRC crafting	关闭 旧版制作
+Completely disables the PRC crafting system. 0 (default): enabled.	完全关闭 旧版制作系统。0（默认）：开启。
 Disable epic crafting	关闭传奇制作
 Disables epic crafting. 0 (default): enabled.	关闭传奇级制作。0（默认）：开启。
 Rods use crafter's caster level	权杖用制作者施法者等级
@@ -5862,13 +5862,13 @@ Disable teleportation	禁用传送
 All spells, powers and effects with the Teleportation descriptor fail. 0 (default): they work.	所有带“传送”描述的法术、异能与效果都会失败。0（默认）：正常。
 Simple level adjustment XP	简易等级调整经验
 Adjusts the XP a character gets by its level adjustment; ignores racial hit dice and works with other XP systems. 0 (default): off.	按等级调整修改角色获得的经验，不计种族生命骰，可与其他经验系统并用。0（默认）：关。
-PRC XP system	PRC 经验系统
-Uses the PRC XP system with the DMG/ELH XP tables (dmgxp.2da); no XP for encounters more than 8 off your ECL. May unbalance existing modules. 0 (default): off.	使用 PRC 经验系统与《城主指南》《传奇手册》经验表（dmgxp.2da）；挑战等级与 ECL 差 8 以上不给经验。可能打乱现有模组平衡。0（默认）：关。
-PRC XP uses NWN table	PRC 经验用原版表
-The PRC XP system uses NWN's xptable.2da instead of dmgxp.2da. 0 (default): dmgxp.2da.	PRC 经验系统改用无冬原版 xptable.2da，而不是 dmgxp.2da。0（默认）：dmgxp.2da。
+PRC XP system	旧版经验系统
+Uses the PRC XP system with the DMG/ELH XP tables (dmgxp.2da); no XP for encounters more than 8 off your ECL. May unbalance existing modules. 0 (default): off.	使用 旧版经验系统与《城主指南》《传奇手册》经验表（dmgxp.2da）；挑战等级与 ECL 差 8 以上不给经验。可能打乱现有模组平衡。0（默认）：关。
+PRC XP uses NWN table	旧版经验用原版表
+The PRC XP system uses NWN's xptable.2da instead of dmgxp.2da. 0 (default): dmgxp.2da.	旧版经验系统改用无冬原版 xptable.2da，而不是 dmgxp.2da。0（默认）：dmgxp.2da。
 Default (×1)	默认（×1）
-XP multiplier (x100)	经验倍率（×100）
-Multiplier for final XP in the PRC XP system; divided by 100, so 100 = 1.0. Can also be set on single players. 0 (default): 1.0.	PRC 经验系统最终经验的倍率，数值除以 100，100 即 1.0；也可设在个别玩家身上。0（默认）：1.0。
+XP multiplier	经验倍率
+Multiplier for final XP in the PRC XP system; divided by 100, so 100 = 1.0. Can also be set on single players. 0 (default): 1.0.	旧版经验系统最终经验的倍率，数值除以 100，100 即 1.0；也可设在个别玩家身上。0（默认）：1.0。
 Group XP bonus (%)	组队经验加成（%）
 Groups get (size - 1) x this percent extra XP; e.g. 10 gives a party of 4 +30%. 0 (default): no bonus.	组队可多得（人数－1）× 此百分比的经验，例如设 10 时 4 人队伍多得 30%。0（默认）：无加成。
 NPC ECL instead of CR	NPC 以 ECL 计算
@@ -5905,7 +5905,7 @@ Players whose level differs from the killer's by more than this get no XP; disco
 XP to NPC-only factions	无玩家阵营给经验
 NPCs get XP when no players are in their faction; may lag with many NPCs in one faction. 0 (default): off.	阵营中没有玩家时，NPC 也获得经验；同阵营 NPC 很多时可能卡顿。0（默认）：关。
 Default (×2)	默认（×2）
-Truename CR multiplier (x100)	真名挑战等级倍率（×100）
+Truename CR multiplier	真名挑战等级倍率
 CR multiplier in the Evolving Mind utterance DC, (CR x multiplier) + 15; divided by 100, e.g. 150 = 1.5. 0 (default): 2, as on the tabletop.	心智演化之语 DC＝（挑战等级 × 倍率）＋15 中的倍率，数值除以 100，如 150 即 1.5。0（默认）：2，同桌面规则。
 Truenamer level bonus divisor	真名师等级加值除数
 Gives a DC bonus equal to truenamer level divided by this value (2 = half level). 0 (default): no bonus, as on the tabletop.	给予等于真名师等级除以此值的 DC 加值（2＝一半等级）。0（默认）：无加值，同桌面规则。
@@ -5926,12 +5926,19 @@ Default (12 seconds)	默认（12 秒）
 Seconds to bind a vestige	缔结契灵秒数
 How many seconds binding a vestige takes; values under 12 are ignored. 0 (default): standard time.	缔结契灵所需秒数，小于 12 的值无效。0（默认）：标准时间。
 Debug messages	调试信息
-Turns on PRC debug output. 0 (default): off.	开启 PRC 调试输出。0（默认）：关。
+Turns on PRC debug output. 0 (default): off.	开启 旧版调试输出。0（默认）：关。
 Remove friendly spells in duration panel	时效面板可移除友方法术
 Players can remove spells cast on them by friendly players through the duration panel, not just their own. 0 (default): only their own.	玩家可在持续时间面板移除友方玩家施加在自己身上的法术，而不只自己的。0（默认）：只能移除自己的。
 See hostile spell durations	显示敌方法术时长
 Players can see the duration of hostile spells on them. 0 (default): not shown.	玩家可看到身上敌对法术的持续时间。0（默认）：不显示。
+Epic spells	传奇法术
+Truenaming	真名
+Binding	契灵
+Shifter	变形者
+Dying and death	濒死与死亡
+Summons and companions	召唤与伙伴
 Display and convenience	显示与便利
+Debugging	除错
 Forced racial Hit Dice	强制种族生命骰
 Monster Manual, Monsters as Races: a race with racial Hit Dice (drider, wemic and the like) has all of them from the start. On: such a character takes every racial Hit Die in its racial class before any other class, and on entering the game gets the experience to go up through them at once, choosing feats and skills. Off: as the race's own rules (a monster class a level at a time, or none). A new game takes it; a module may decide.	《怪物图鉴》“以怪物为种族”：有种族生命骰的种族（蛛化精灵、狮人等）一开始就拥有全部种族生命骰。开：这类角色必须先在种族职业拿满全部种族生命骰，才能拿其他职业；进入游戏时直接给足经验，可立刻在升级窗口逐级升上去，自选专长与技能。关：照该种族原本的做法（怪物职业逐级，或没有）。新游戏生效；模组可自行决定。
 With the tabletop rules	随桌面规则
@@ -5944,3 +5951,9 @@ By the book: {0}.	照书：{0}。
 {0} minutes	{0} 分钟
 {0} hours	{0} 小时
 Each part of the tabletop (PnP) rules can be left out by itself; that part is then played as in the classic game. Under each heading are its finer rules (◆), which apply under either rule set.	桌面（PnP）规则的每一项都可以单独不用；不用的那一项就照经典玩法。每个标题下还有细项（◆），两种规则都适用。
+Parts of the tabletop rules apply while the rules on the character selection screen are PnP; under the classic rules they are off. Finer rules (◆) apply under either, starting at the book's value under the tabletop rules. Hover over a rule to read what it does. In multiplayer the host's settings decide.	桌面规则的各项只在建角画面选了 PnP 规则时有效，经典规则下关闭。细项（◆）两种规则都适用，桌面规则下从照书的值开始。鼠标停在规则上可看说明。多人游戏以主机的设置为准。
+Search the rules…	搜索规则…
+Only what I changed	只看已改动的
+◆ Finer rules ({0}) ▸	◆ 细项（{0} 项）▸
+◆ Finer rules ({0}) ▾	◆ 细项（{0} 项）▾
+{0} changed	已改 {0} 项

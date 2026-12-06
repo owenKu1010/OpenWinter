@@ -140,6 +140,7 @@ public partial class Main
     {
         if (_args.ContainsKey("options-open")) { await CaptureOpenOptionsSwitch(dir); return; }
         if (_args.ContainsKey("options-gameplay")) { await CaptureOptionsGameplay(dir); return; }
+        if (_args.ContainsKey("options-pnp")) { await CaptureOptionsPnp(dir); return; }
         System.IO.Directory.CreateDirectory(dir);
         await Wait(4);
         bool classic = Settings.Current.Interface.Classic;
