@@ -8679,7 +8679,7 @@ By the book: {0}.	照书：{0}。
 {0} minutes	{0} 分钟
 {0} hours	{0} 小时
 Each part of the tabletop (PnP) rules can be left out by itself; that part is then played as in the classic game. Under each heading are its finer rules (◆), which apply under either rule set.	桌面（PnP）规则的每一项都可以单独不用；不用的那一项就照经典玩法。每个标题下还有细项（◆），两种规则都适用。
-Parts of the tabletop rules apply while the rules on the character selection screen are PnP; under the classic rules they are off. Finer rules (◆) apply under either, starting at the book's value under the tabletop rules. Hover over a rule to read what it does. In multiplayer the host's settings decide.	桌面规则的各项只在建角画面选了 PnP 规则时有效，经典规则下关闭。细项（◆）两种规则都适用，桌面规则下从照书的值开始。鼠标停在规则上可看说明。多人游戏以主机的设置为准。
+Parts of the tabletop rules apply while the rules on the character selection screen are PnP; under the classic rules they are off. Finer rules (◆) apply under either, starting at the book's value under the tabletop rules. Each rule says what it does; under a finer rule, whether it works, its default and the book's value. In multiplayer the host's settings decide.	桌面规则的各项只在建角画面选了 PnP 规则时有效，经典规则下关闭。细项（◆）两种规则都适用，桌面规则下从照书的值开始。每条规则下面写了作用；细项另写有没有效、默认值和照书的值。多人游戏以主机的设置为准。
 Search the rules…	搜索规则…
 Only what I changed	只看已改动的
 ◆ Finer rules ({0}) ▸	◆ 细项（{0} 项）▸
@@ -8861,3 +8861,8 @@ Make a new item	制作一件新的
 Remake an item I carry	改造身上的物品
 This page makes a new armor, shield or weapon of the material. The price shown is the plain item's own price plus the material's extra.	这一页用所选原料新制作一件护甲、盾牌或武器。显示的价格是普通物品本身的价钱加上原料的加价。
 No plain item to make from was found.	找不到可以拿来制作的普通物品。
+Only for finding faults	仅用于排查问题
+Works: the scripts read it	有效：脚本会读取
+Default: {0}	默认：{0}
+By the book (the tabletop start): {0}	照原书（桌面规则起始值）：{0}
+You changed it	你改过
