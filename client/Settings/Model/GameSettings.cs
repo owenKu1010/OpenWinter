@@ -462,6 +462,8 @@ public sealed class GameplaySettings
     /// so a new release does not bring it back (not in RearmNotices).
     /// </summary>
     public bool HideHomeNotice { get; set; }
+    /// <summary>"Don't remind me again" on the home's how-to shown the first time in (HomeGuideNotice); for good, like the home notice.</summary>
+    public bool HideHomeGuide { get; set; }
     /// <summary>"Don't remind me again" on the PRC options notice shown on entering the game; for good, like the home notice.</summary>
     public bool HidePrcOptionsNotice { get; set; }
     /// <summary>"Don't remind me again" on the Adventurer's Handbook notice (the renamed PRC options, 12-05); separate from the old one so it shows once more to everyone.</summary>

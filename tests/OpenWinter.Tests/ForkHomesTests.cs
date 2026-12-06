@@ -910,4 +910,80 @@ public class ForkHomesTests : IDisposable
         Assert.True(ForkHomes.Recall(world, pc, pal));
         Assert.Contains(pal, OpenWinter.Game.Society.AssociateService.AllAssociates(world, pc));
     }
+
+    /// <summary>
+    /// Group report: the companions are to come back with their master. One still in the home when the house closes
+    /// (its master went first and is loading the area it went to) is not closed in with it: the house waits, and the
+    /// companion goes to where its master now stands.
+    /// </summary>
+    [Fact]
+    public void CompanionsLeftInAClosingHomeGoBackToTheirMaster()
+    {
+        var world = NewWorld();
+        var pc = Player(world, "hero");
+        var start = pc.Area!;
+        var home = ForkHomes.Enter(world, pc)!;
+        var pal = new Creature { Tag = "pal", Name = new LocString("pal") };
+        world.AddToArea(pal, home, new Vector3(8, 6, 0), 0);
+        OpenWinter.Game.Society.AssociateService.Add(world, pc, pal, 2);
+
+        world.ToLimbo(pc);              // between areas, as while the client loads where it went
+        ForkHomes.Sweep(world);
+        Assert.False(home.IsDestroyed);
+        Assert.False(pal.IsDestroyed);
+        Assert.Equal(home, pal.Area);
+
+        world.AddToArea(pc, start, new Vector3(6, 6, 0), 0);
+        ForkHomes.Sweep(world);
+        Assert.False(pal.IsDestroyed);
+        Assert.Equal(start, pal.Area);
+        Assert.Contains(pal, OpenWinter.Game.Society.AssociateService.AllAssociates(world, pc));
+        ForkHomes.Sweep(world);
+        Assert.True(home.IsDestroyed);
+    }
+
+    /// <summary>Homes saved with the old bug hold copies of companions: they go when the home comes back, one told to stay is kept.</summary>
+    [Fact]
+    public void CopiesOfCompanionsSavedBeforeAreTakenAwayAndOneThatStayedIsKept()
+    {
+        var world = NewWorld();
+        var pc = Player(world, "hero");
+        var home = ForkHomes.Enter(world, pc)!;
+        var copy = new Creature { Tag = "copy", Name = new LocString("copy") };
+        world.AddToArea(copy, home, new Vector3(8, 6, 0), 0);
+        var stayer = new Creature { Tag = "stayer", Name = new LocString("stayer") };
+        world.AddToArea(stayer, home, new Vector3(9, 6, 0), 0);
+        stayer.Locals.Strings[ForkHomes.StayLocal] = "hero-uuid";
+        ForkHomes.DropStrayCopies(world, home);
+        Assert.True(copy.IsDestroyed);
+        Assert.False(stayer.IsDestroyed);
+        Assert.False(pc.IsDestroyed);
+    }
+
+    /// <summary>
+    /// Group report: "the home has two more followers". A companion that walks in with its master is with the master,
+    /// not a part of the room: saving the home while it stands there must not keep a copy that waits there next time.
+    /// One told to stay is part of the room and comes back.
+    /// </summary>
+    [Fact]
+    public void FollowersAreNotSavedWithTheHomeButOneThatStaysIs()
+    {
+        var world = NewWorld();
+        var pc = Player(world, "hero");
+        var home = ForkHomes.Enter(world, pc)!;
+        Creature Pal(string tag)
+        {
+            var pal = new Creature { Tag = tag, Name = new LocString(tag) };
+            world.AddToArea(pal, home, new Vector3(8, 6, 0), 0);
+            OpenWinter.Game.Society.AssociateService.Add(world, pc, pal, 2);
+            return pal;
+        }
+        var follower = Pal("follower");
+        var stayer = Pal("stayer");
+        Assert.True(ForkHomes.Stay(world, pc, stayer));
+
+        var tags = ForkHomes.Snapshot(world, home).GetStruct("GIT")!.GetList("Creature List").Select(s => s.GetString("Tag")).ToList();
+        Assert.DoesNotContain("follower", tags);
+        Assert.Contains("stayer", tags);
+    }
 }
