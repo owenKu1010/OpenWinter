@@ -39,10 +39,6 @@ public partial class CharacterPanel : UiTheme.Window
         "Will saves, the spells of clerics, druids, paladins and rangers, and skills such as Heal, Listen and Spot.",
         "The spells of sorcerers and bards, turning undead, and social skills such as Persuade, Bluff and Intimidate.",
     };
-    static readonly Dictionary<int, string> FeatCategories = new()
-    {
-        [5] = "Class and racial", [1] = "Combat", [2] = "Active combat", [3] = "Defensive", [4] = "Magical", [6] = "Other",
-    };
 
     public static CharacterPanel Create(ClientSession session)
     {
@@ -756,7 +752,16 @@ public partial class CharacterPanel : UiTheme.Window
         box.AddChild(scroll);
 
         var feats = d.GetProperty("feats").EnumerateArray().ToList();
-        var order = FeatCategories.Keys.ToList();
+        // 分类和升级界面的专长列表是一套：服务器给的 kind（"class:N" 按授予职业单列一组），没有就退回 TOOLSCATEGORIES。
+        string GroupOf(JsonElement f) => S(f, "kind").StartsWith("class:", StringComparison.Ordinal) ? S(f, "kind")
+            : FeatPicking.TabOf(S(f, "name"), I(f, "category").ToString(), S(f, "kind"));
+        string LabelOf(JsonElement f)
+        {
+            string g = GroupOf(f);
+            return g.StartsWith("class:", StringComparison.Ordinal) && S(f, "kindName").Length > 0 ? S(f, "kindName")
+                : UiLanguage.T(FeatPicking.Tabs.FirstOrDefault(t => t.Key == FeatPicking.TabOf(S(f, "name"), I(f, "category").ToString(), S(f, "kind"))).Label ?? "Other");
+        }
+        int OrderOf(string g) => Math.Max(0, Array.FindIndex(FeatPicking.Tabs, t => t.Key == (g.StartsWith("class:", StringComparison.Ordinal) ? "class" : g)));
 
         // 点一个专长，下面就展开它的详情（名字、分类、完整说明）；悬停提示还在，但不是每个人都方便悬停。
         var detail = new PanelContainer { Name = "FeatDetail", SizeFlagsHorizontal = SizeFlags.ExpandFill, Visible = false };
@@ -780,7 +785,7 @@ public partial class CharacterPanel : UiTheme.Window
             titles.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             titles.SizeFlagsVertical = SizeFlags.ShrinkCenter;
             titles.AddChild(Ui.Text(S(feat, "name"), Ui.TextStyle.Body, null, 17));
-            titles.AddChild(Ui.Text(UiLanguage.T(FeatCategories.GetValueOrDefault(I(feat, "category"), "Other")) + UiLanguage.T("feat"), Ui.TextStyle.Small));
+            titles.AddChild(Ui.Text(LabelOf(feat) + UiLanguage.T("feat"), Ui.TextStyle.Small));
             head.AddChild(titles);
             var close = Ui.Ghost("✕");
             close.TooltipText = UiLanguage.T("Close");
@@ -806,15 +811,14 @@ public partial class CharacterPanel : UiTheme.Window
             {
                 if (_featFilter.Length == 0) return true;
                 if (S(f, "name").Contains(_featFilter, StringComparison.OrdinalIgnoreCase)) return true;
-                int cat = I(f, "category");
-                if (FeatCategories.GetValueOrDefault(cat, "Other").Contains(_featFilter, StringComparison.OrdinalIgnoreCase)) return true;
+                if (LabelOf(f).Contains(_featFilter, StringComparison.OrdinalIgnoreCase)) return true;
                 return S(f, "description").Contains(_featFilter, StringComparison.OrdinalIgnoreCase);
             }
 
             var shown = feats.Where(Match).ToList();
-            foreach (var group in shown.GroupBy(f => FeatCategories.ContainsKey(I(f, "category")) ? I(f, "category") : 6).OrderBy(g => order.IndexOf(g.Key)))
+            foreach (var group in shown.GroupBy(GroupOf).OrderBy(g => OrderOf(g.Key)).ThenBy(g => g.Key, StringComparer.Ordinal))
             {
-                list.AddChild(Ui.Section($"{UiLanguage.T(FeatCategories[group.Key])}  ·  {group.Count()}"));
+                list.AddChild(Ui.Section($"{LabelOf(group.First())}  ·  {group.Count()}"));
                 var grid = new GridContainer { Columns = 2, SizeFlagsHorizontal = SizeFlags.ExpandFill };
                 grid.AddThemeConstantOverride("h_separation", 6);
                 grid.AddThemeConstantOverride("v_separation", 6);
@@ -849,8 +853,8 @@ public partial class CharacterPanel : UiTheme.Window
                     n.AutowrapMode = TextServer.AutowrapMode.WordSmart;
                     n.CustomMinimumSize = new Vector2(110, 0);
                     h.AddChild(n);
-                    int category = I(f, "category");
-                    tile.Tooltip = () => Tip.Card(name, FeatCategories.GetValueOrDefault(category, "Other") + UiLanguage.T("feat"), S(f, "description"), icon, width: 380);
+                    string label = LabelOf(f);
+                    tile.Tooltip = () => Tip.Card(name, label + UiLanguage.T("feat"), S(f, "description"), icon, width: 380);
                     into.AddChild(tile);
                 }
                 // Feats of one kind (Weapon Focus of the simple weapons...) fold into one entry, the way the book lists them.
