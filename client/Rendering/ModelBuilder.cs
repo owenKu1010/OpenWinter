@@ -303,7 +303,7 @@ public static class ModelBuilder
 
     public static OmniLight3D MakeLight(string name, LightData l) => new()
     {
-        Name = name,
+        Name = name.Length > 0 ? name : "light",   // a compiled tile may leave a light unnamed, which Godot refuses
         LightColor = new Color(l.Color.X, l.Color.Y, l.Color.Z),
         OmniRange = Math.Max(0.5f, l.Radius),
         LightEnergy = Math.Clamp(l.Multiplier, 0.2f, 3f) * LightScale,

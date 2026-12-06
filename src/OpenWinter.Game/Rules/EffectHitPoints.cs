@@ -527,6 +527,8 @@ public static class HitPoints
         world.After(0, () =>
         {
             world.RunEvent(target, "OnDeath", new EventContext().Set("Killer", killer));
+            // What a bashed chest held lies where it stood.
+            if (target is Placeable { IsDestroyed: false } container) world.System<CorpseSystem>().LeaveRemains(container);
             world.Destroy(target);
         });
     }

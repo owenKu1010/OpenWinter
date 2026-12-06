@@ -454,6 +454,14 @@ public partial class Main : Node3D
         hud.AddChild(ClassPanel);
         ClassPanelNotice.Watch(ClassPanel, hud);
         _session.NotifyReceived += m => { if (m.Kind == ClassPanelWindow.NotifyKind) ClassPanel.Receive(System.Text.Json.JsonDocument.Parse(m.Json).RootElement); };
+        // A script's EndGame (a chapter's last conversation: "EndGame("")" after ExportSingleCharacter) ends the
+        // module for everyone and goes back to the main menu; the ending movie is not played. A moment first, so
+        // the export message can be read.
+        _session.NotifyReceived += m =>
+        {
+            if (m.Kind != "end-game") return;
+            GetTree().CreateTimer(2.0).Timeout += ExitToMainMenu;
+        };
         ActionBar.ClassPanel = ClassPanel;
         // The status channel (ForkStatus): rows without a group are the strip's chips, rows with one join the class panel.
         hud.Status.User = ClassPanel.User;
@@ -1132,7 +1140,8 @@ public partial class Main : Node3D
         await Wait(0.3);
         await Shot(dir, "01_gender");
         gen.GoTo(UI.CharGen.CharGenWindow.Step.Race);
-        gen.SetRace(1);
+        // --chargen-race N: a race the server allows (a drow-only NWSync world has no elves).
+        gen.SetRace(int.TryParse(_args.GetValueOrDefault("chargen-race"), out var captureRace) ? captureRace : 1);
         await Wait(0.4);
         await Shot(dir, "02_race");
         gen.ShowRefined(true);

@@ -222,4 +222,58 @@ public sealed class CorpseDropTests
         Assert.False(full.IsDestroyed);
         Assert.NotNull(g.World.System<CorpseSystem>().LootFor(full));
     }
+
+    /// <summary>
+    /// A dead creature's gold drops as a pile in its bag, on a lootable body and on an ordinary one, even when nothing
+    /// it carries is droppable (nwserver corpse_gold; Swordflight's bandits turn their gold pouch into gold as they spawn).
+    /// </summary>
+    [DataFact]
+    public void ADeadCreaturesGoldIsLeftInItsBag()
+    {
+        var g = new Game();
+        var lootable = g.Spawn(new GffStruct().SetByte("Lootable", 1).SetDWord("Gold", 25)
+            .SetList("ItemList", [Ref(0, "InventoryRes", "nw_it_mpotion001")]), 10);
+        var plain = g.Spawn(new GffStruct().SetDWord("Gold", 25), 20);
+        g.World.Inventory.AddGold(plain, 7);
+        HitPoints.Kill(g.World, lootable, GameObject.InvalidId);
+        HitPoints.Kill(g.World, plain, GameObject.InvalidId);
+        g.Run(3);
+        Assert.False(lootable.IsDestroyed);
+        Assert.Equal(0, lootable.Gold);
+        var bag = g.World.System<CorpseSystem>().LootFor(lootable)!;
+        var coins = Assert.Single(g.World.Inventory.Items(bag));
+        Assert.Equal(("nw_it_gold001", 25), (coins.ResRef, coins.StackSize));
+        Assert.Equal("nw_it_mpotion001", Assert.Single(g.World.Inventory.Items(lootable)).ResRef);
+        Assert.Empty(g.BagsNear(new Vector3(20, 20, 0)));
+        g.Run(3);
+        Assert.True(plain.IsDestroyed);
+        var left = Assert.Single(g.World.Inventory.Items(Assert.Single(g.BagsNear(new Vector3(20, 20, 0)))));
+        Assert.Equal(("nw_it_gold001", 32), (left.ResRef, left.StackSize));
+    }
+
+    /// <summary>A chest that is bashed open leaves what it held in a bag where it stood; an empty one leaves nothing.</summary>
+    [Fact]
+    public void ABashedContainerLeavesWhatItHeld()
+    {
+        var g = new Game();
+        Placeable Chest(float x, params string[] items)
+        {
+            var chest = new Placeable { Tag = "chest", HasInventory = true, Useable = true, HitPoints = 15, CurrentHitPoints = 15 };
+            g.World.Register(chest);
+            g.World.AddToArea(chest, g.Area, new Vector3(x, 40, 0), 0);
+            foreach (var resref in items) g.World.Inventory.MoveTo(g.World.Items.FromBlueprint(resref)!, chest);
+            return chest;
+        }
+        var full = Chest(10, "nw_it_mpotion002", "nw_wswls001");
+        var empty = Chest(30);
+        Assert.All(g.World.Inventory.Items(full), i => Assert.False(i.Droppable));
+
+        HitPoints.Kill(g.World, full, GameObject.InvalidId);
+        HitPoints.Kill(g.World, empty, GameObject.InvalidId);
+        g.Run(1);
+        Assert.True(full.IsDestroyed); Assert.True(empty.IsDestroyed);
+        var bag = Assert.Single(g.BagsNear(new Vector3(10, 40, 0)));
+        Assert.Equal(new[] { "nw_it_mpotion002", "nw_wswls001" }, g.World.Inventory.Items(bag).Select(i => i.ResRef).Order());
+        Assert.Empty(g.BagsNear(new Vector3(30, 40, 0)));
+    }
 }
