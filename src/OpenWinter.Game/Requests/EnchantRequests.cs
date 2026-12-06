@@ -133,6 +133,37 @@ static class EnchantRequests
         if (StaffMaking.Begin(r.World, r.Player, Picks(r))) r.World.Output?.Notify("enchant-started", r.Player, new { item = 0 }, r.Player);
     }
 
+    // ------------------------------------------------------------------ scepters
+
+    [ClientRequest("scepter-open")]
+    static void ScepterOpen(Request r)
+    {
+        var w = r.World;
+        var spells = ScepterMaking.Candidates(w, r.Player)
+            .Select(c => new { spell = c.Spell, name = SpellName(w, c.Spell), level = c.Level })
+            .OrderBy(c => c.level).ThenBy(c => c.name).ToArray();
+        w.Output?.Notify("scepter-open", r.Player, new { spells }, r.Player);
+    }
+
+    [ClientRequest("scepter-quote")]
+    static void ScepterQuote(Request r)
+    {
+        var w = r.World;
+        var plan = ScepterMaking.Evaluate(w, r.Player, Picks(r));
+        w.Output?.Notify("enchant-quote", r.Player, new
+        {
+            item = 0, market = (long)plan.Market, gold = plan.Gold, xp = plan.Xp, days = plan.Days, masterworkGold = 0, plus = 0,
+            casterLevel = plan.CasterLevel, spells = Array.Empty<string[]>(),
+            missing = plan.Missing.Select(g => g.Select(x => SpellName(w, x)).ToArray()).ToArray(), problems = plan.Problems, made = false,
+        }, r.Player);
+    }
+
+    [ClientRequest("scepter-start")]
+    static void ScepterStart(Request r)
+    {
+        if (ScepterMaking.Begin(r.World, r.Player, Picks(r))) r.World.Output?.Notify("enchant-started", r.Player, new { item = 0 }, r.Player);
+    }
+
     // ------------------------------------------------------------------ contingent spells
 
     /// <summary>The spells the player could store, who can carry one, and the conditions.</summary>

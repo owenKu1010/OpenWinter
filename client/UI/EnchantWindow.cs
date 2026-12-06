@@ -83,6 +83,7 @@ public partial class EnchantWindow : Control
             case "skull-open": using (var d = JsonDocument.Parse(m.Json)) ShowSkull(d.RootElement); break;
             case "contingent-open": using (var d = JsonDocument.Parse(m.Json)) ShowContingent(d.RootElement); break;
             case "staff-open": using (var d = JsonDocument.Parse(m.Json)) ShowStaff(d.RootElement); break;
+            case "scepter-open": using (var d = JsonDocument.Parse(m.Json)) ShowStaff(d.RootElement, scepter: true); break;
             case "mithral-open": using (var d = JsonDocument.Parse(m.Json)) ShowMithral(d.RootElement); break;
             case "charm-open": using (var d = JsonDocument.Parse(m.Json)) ShowCharm(d.RootElement); break;
             case "construct-open": using (var d = JsonDocument.Parse(m.Json)) ShowConstructs(d.RootElement); break;
@@ -219,6 +220,7 @@ public partial class EnchantWindow : Control
         _left.AddChild(CraftArt.Heading(UiLanguage.T("Recipes")));
         _left.AddChild(CraftArt.Recipe("potion", UiLanguage.T("Make a potion, scroll or wand"), UiLanguage.T("Spends a spell you have ready"), () => Session.Request("charm-open")));
         _left.AddChild(CraftArt.Recipe("magic", UiLanguage.T("Make a staff"), UiLanguage.T("Several spells share its charges"), () => Session.Request("staff-open")));
+        _left.AddChild(CraftArt.Recipe("magic", UiLanguage.T("Make a scepter"), UiLanguage.T("One or two spells up to 7th circle share its charges"), () => Session.Request("scepter-open")));
         _left.AddChild(CraftArt.Recipe("magic", UiLanguage.T("Make a contingent spell"), UiLanguage.T("A spell stored in a creature, let off when something happens to it"), () => Session.Request("contingent-open")));
         _left.AddChild(CraftArt.Recipe("potion", UiLanguage.T("Make a skull talisman"), UiLanguage.T("A spell in a runed skull; whoever breaks it is the spell's target"), () => Session.Request("skull-open")));
         _left.AddChild(CraftArt.Recipe("power", UiLanguage.T("Make a rod"), UiLanguage.T("Its powers come from the rod table"), () => Session.Request("rod-open")));
@@ -379,7 +381,7 @@ public partial class EnchantWindow : Control
             _right.AddChild(CraftArt.InkText(UiLanguage.T("Pick a spell on the left."), CraftArt.InkMuted, 14));
             return;
         }
-        string title = _mode == "skull" ? UiLanguage.T("Skull talisman") : _mode == "contingent" ? UiLanguage.T("Contingent spell") : _mode == "staff" ? UiLanguage.T("Staff") : _mode == "charm" ? $"{KindLabel(_charmKind)}: {_charmSpell?.Name}" : _itemName;
+        string title = _mode == "skull" ? UiLanguage.T("Skull talisman") : _mode == "contingent" ? UiLanguage.T("Contingent spell") : _mode == "staff" ? UiLanguage.T(_scepter ? "Scepter" : "Staff") : _mode == "charm" ? $"{KindLabel(_charmKind)}: {_charmSpell?.Name}" : _itemName;
         if (_quote is not { } q || (_mode == "item" ? _chosen.Count == 0 : _mode == "charm" ? false : _mode == "contingent" ? _contSpell < 0 : _mode == "skull" ? _contSpell < 0 : _picks.Count == 0))
         {
             ClearSlip();
@@ -396,7 +398,7 @@ public partial class EnchantWindow : Control
             if (_mode == "charm") Session.Request("charm-start", new { kind = _charmKind, spell = _charmSpell!.Value.Spell });
             else if (_mode == "contingent") Session.Request("contingent-start", ContingentArgs());
             else if (_mode == "skull") Session.Request("skull-start", SkullArgs());
-            else if (_mode == "staff") Session.Request("staff-start", new { picks = PickWire() });
+            else if (_mode == "staff") Session.Request(_scepter ? "scepter-start" : "staff-start", new { picks = PickWire() });
             else Session.Request("enchant-start", new { item = _item, props = _chosen.Select(c => c.Wire).ToArray() });
         });
     }
@@ -589,11 +591,14 @@ public partial class EnchantWindow : Control
 
     string[] PickWire() => _picks.Select(p => $"{p.Spell}:{(p.Half ? 1 : 0)}").ToArray();
 
-    void ShowStaff(JsonElement d)
+    bool _scepter;
+
+    void ShowStaff(JsonElement d, bool scepter = false)
     {
+        _scepter = scepter;
         _mode = "staff"; _item = 0; _picks.Clear(); _quote = null; _filter = "";
         _spells = d.GetProperty("spells").EnumerateArray().Select(x => (x.GetProperty("spell").GetInt32(), x.GetProperty("name").GetString() ?? "", x.GetProperty("level").GetInt32())).ToList();
-        Frame(UiLanguage.T("Make a staff"), "magic");
+        Frame(UiLanguage.T(scepter ? "Make a scepter" : "Make a staff"), "magic");
         ShowModel("item", OpenWinter.Game.Rules.StaffMaking.Blueprint);
         _left.AddChild(BackButton());
         var search = new LineEdit { PlaceholderText = UiLanguage.T("Search spells"), ClearButtonEnabled = true };
@@ -624,7 +629,7 @@ public partial class EnchantWindow : Control
     void BuildStaffMiddle()
     {
         foreach (var c in _middle.GetChildren()) c.QueueFree();
-        _middle.AddChild(CraftArt.Heading(UiLanguage.T("Spells in the staff")));
+        _middle.AddChild(CraftArt.Heading(UiLanguage.T(_scepter ? "Spells in the scepter" : "Spells in the staff")));
         if (_picks.Count == 0) _middle.AddChild(Ui.Text(UiLanguage.T("Pick the spells on the left. Each one uses a charge; at half cost it takes two."), Ui.TextStyle.Caption, Palette.TextMuted));
         for (int i = 0; i < _picks.Count; i++)
         {
@@ -636,13 +641,13 @@ public partial class EnchantWindow : Control
             row.AddChild(t);
             var half = new CheckBox { Text = UiLanguage.T("Half cost"), ButtonPressed = p.Half, FocusMode = FocusModeEnum.None };
             half.Toggled += on => { _picks[at] = (p.Spell, p.Name, p.Level, on); RequestStaffQuote(); };
-            row.AddChild(half);
+            if (!_scepter) row.AddChild(half);
             row.AddChild(Ui.Ghost("×", () => { _picks.RemoveAt(at); BuildStaffMiddle(); RequestStaffQuote(); }));
             _middle.AddChild(row);
         }
     }
 
-    void RequestStaffQuote() => Session.Request("staff-quote", new { picks = PickWire() });
+    void RequestStaffQuote() => Session.Request(_scepter ? "scepter-quote" : "staff-quote", new { picks = PickWire() });
 
     // ------------------------------------------------------------------ a contingent spell
 
