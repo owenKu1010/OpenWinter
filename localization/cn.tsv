@@ -8688,7 +8688,7 @@ Only what I changed	只看已改动的
 That animal companion comes only with a class variant.	这种动物伙伴要选了对应的职业变体才能选。
 AI Dungeon Master	AI 城主
 A language model narrates, voices characters without their own dialogue and answers on the DM channel in games you host. Off by default; needs a key or a local model	由语言模型在你主持的游戏里旁白、替没有自带对话的角色说话，并在 DM 频道回答你。默认关闭；需要密钥或本机模型
-On: in single player games you start, an AI Dungeon Master describes each new area, answers what you say on the DM channel, and speaks for nearby characters that have no dialogue of their own. Takes effect with the next game you start.	开启：在你开始的单人游戏里，AI 城主会描述每个新到的区域、回答你在 DM 频道说的话，并替附近没有自带对话的角色开口。下次开始游戏时生效。
+On: in single player games you start, an AI Dungeon Master describes each new area, answers what you say on the DM channel, and speaks for nearby characters that have no dialogue of their own. Takes effect at once in a game you are hosting, a moment after you change it.	开启：在你开始的单人游戏里，AI 城主会描述每个新到的区域、回答你在 DM 频道说的话，并替附近没有自带对话的角色开口。在你当主机的游戏里改完稍等片刻就生效，不用重开。
 Where the model runs	模型在哪里运行
 Claude, DeepSeek and Command Code are clouds: each needs its own API key or subscription and is billed by its provider. Local or other: any server that speaks the OpenAI chat format, such as Ollama or LM Studio on this computer (free, nothing leaves it), or another cloud.	Claude、DeepSeek、Command Code 都是云端服务：各自需要 API 密钥或订阅，由各家计费。本机或其他：任何使用 OpenAI 聊天格式的服务器，例如这台电脑上的 Ollama 或 LM Studio（免费，数据不离开本机），或其他云端。
 Claude (cloud)	Claude（云端）
@@ -8889,3 +8889,6 @@ the new templates	新版模板
 PRC8's templates	旧版模板
  Press to switch.	（点卡片切换）
 In multiplayer the host's settings decide. The options' Replaced systems page has the same switch.	多人游戏以主机的设置为准。选项里「替换系统」页也有同一个开关。
+The AI Dungeon Master could not start: {0}	AI 城主没能启动：{0}
+Check the provider, the model name and the key under Options, Gameplay, AI Dungeon Master.	请到「选项 → 游戏 → AI 城主」检查模型来源、模型名称和密钥。
+You are not hosting this game, so the AI Dungeon Master is the host's to switch on.	这局不是你当主机，AI 城主要由主机打开。
