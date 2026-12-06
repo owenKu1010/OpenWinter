@@ -7616,7 +7616,6 @@ The rod crackles: strike within the round.	权杖噼啪作响：这一轮内出�
 Sent: the server answers below.	已送出，结果会显示在这里。
 This game does not allow changing appearances.	这个游戏不允许更改外观。
 That item is no longer worn.	那件物品已经不在身上了。
-That creature is no longer here.	那个生物已经不在了。
 The change was refused.	更改被拒绝。
 Changed; these did not fit and were left: {0}	已更改；以下不适用，保持原样：{0}
 The server has not said which item that is: open the workshop again.	服务端还没告诉我是哪件物品：请重新打开外观工坊。
@@ -7672,3 +7671,39 @@ Width	宽度
 Nothing was changed.	没有改动任何数值。
 Offset east	向东位移
 Offset north	向北位移
+Rod of Absorption	吸收权杖
+Rod of Alertness	警觉权杖
+Rod of Flailing	连枷权杖
+Rod of Lordly Might	领主之力权杖
+The rod absorbs a spell of level {0}: {1} levels stored, {2} more it can take.	权杖吸收了一个 {0} 环法术：现存 {1} 环，还能再吸 {2} 环。
+The rod holds {0} spell levels and can still absorb {1}.	权杖现存 {0} 环法术能量，还能再吸 {1} 环。
+Your next spell draws on the rod's energy.	你的下一个法术将使用权杖的能量。
+The rod holds too little energy for that spell.	权杖的能量不够施放这个法术。
+Detect Good	侦测善良
+Detect Law	侦测守序
+Discern Lies	识破谎言
+Light	光亮术
+See Invisibility	识破隐形
+Alarm: sense those who mean you harm	警报：察觉想伤害你的人
+Rod form	权杖形态
+Dire flail form	巨型连枷形态
+Protection: +4 to armour class and saves	防护：护甲等级与豁免 +4
+Hold person (touch)	定身（接触）
+Drain (touch)	吸取（接触）
+Mace form	轻锤形态
+Flaming longsword form	烈焰长剑形态
+Battleaxe form	战斧形态
+Spear form	短矛形态
+Touch a creature.	请对着一个生物使用。
+Rod of the Python	蟒蛇权杖
+Immovable Rod	不动权杖
+Rod of Security	安全权杖
+Only a good creature can use this rod.	只有善良的生物能使用这支权杖。
+The rod's snake was slain; it can't be roused yet.	权杖里的蛇被杀死了，暂时无法唤醒。
+The rod stays a rod.	权杖没有变化。
+The snake is a rod again.	蛇变回了权杖。
+The rod becomes a great snake.	权杖变成了一条巨蟒。
+The rod stays where you let it go.	权杖停在你松手的地方，纹丝不动。
+The rod doesn't move ({0} against {1}).	权杖纹丝不动（{0}，需要 {1}）。
+The rod finds no paradise to open.	权杖找不到可以打开的乐园。
+The rod opens a paradise for {0}: {1} days.	权杖为 {0} 人打开了一处乐园：{1} 天。

@@ -6,6 +6,8 @@ using OpenWinter.Game.Combat;
 using OpenWinter.Game.Objects;
 using OpenWinter.Game.Persistence;
 using OpenWinter.Game.Rules;
+using OpenWinter.Game.Scripting;
+using OpenWinter.Game.Scripting.Compiler;
 using OpenWinter.Game.Skills;
 using Xunit;
 
@@ -204,5 +206,33 @@ public class ForkSongTests
         Assert.Empty(ForkSongs.Songs(w, bard));                                  // a spell from a slot ends it as any song
         bard.Effects.Add(new OpenWinter.Game.Scripting.Effect { Type = OpenWinter.Game.Combat.CombatK.EffectSilence });
         Assert.False(ForkSongs.Performs(w, bard, 411));                          // a silenced singer can't
+    }
+
+    [DataFact]
+    public void AnOriginalSongWithAScriptGetsTheStartAndStopEventsUnderTabletopRulesOnly()
+    {
+        // Request 456 item 49: a fork_song row with a Spell column and a Script runs it with OW_SONG_EVENT 1 at the start and 3 at the stop
+        var (w, bard) = Make();
+        w.EnableScripts();
+        var code = NssCompiler.Compile("void main(){ int e = GetLocalInt(OBJECT_SELF, \"OW_SONG_EVENT\"); object m = GetModule(); SetLocalInt(m, \"EV\" + IntToString(e), GetLocalInt(m, \"EV\" + IntToString(e)) + 1); SetLocalInt(m, \"ROW\", GetLocalInt(OBJECT_SELF, \"OW_SONG_ROW\")); }",
+            "pev_song", w.Scripts!.Definitions, _ => null, out var error);
+        Assert.True(code != null, error);
+        w.Scripts.Register("pev_song", new NcsProgram("pev_song", code!));
+        Table(w, ForkSongs.SongTable,
+            "   Label     Pool  Feat  Level Perform Concentrate Rounds Linger Range Refrain Script    Spell\n" +
+            "0  Courage   ****  ****  1     3       0           0      0      30    0       ****      ****\n" +
+            "1  Original  ****  ****  1     3       0           0      0      30    0       pev_song  411");
+        int Count(int e) => w.Module.Locals.Ints.GetValueOrDefault("EV" + e);
+        Assert.True(ForkSongs.Performs(w, bard, 411));
+        Assert.Equal((1, 0, 1), (Count(1), Count(3), w.Module.Locals.Ints["ROW"]));   // started once, on the row
+        Assert.True(ForkSongs.Performs(w, bard, 411));                                 // still the same song: no second start
+        Assert.Equal(1, Count(1));
+        Assert.True(ForkSongs.Stop(w, bard, 1));
+        Assert.Equal((1, 1), (Count(1), Count(3)));                                    // stopped once
+
+        w.Module.Locals.Ints[SkillSystem.ClassicRulesVariable] = 1;                    // classic: no song state, no events
+        Assert.True(ForkSongs.Performs(w, bard, 411));
+        Assert.Empty(ForkSongs.Songs(w, bard));
+        Assert.Equal((1, 1), (Count(1), Count(3)));
     }
 }

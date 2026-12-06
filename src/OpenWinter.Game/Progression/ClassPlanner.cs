@@ -244,7 +244,7 @@ public static partial class ClassPlanner
 
     /// <summary>The ReqTypes whose figures are worth showing as "have / need".</summary>
     static readonly HashSet<string> Counted = new()
-        { "SKILL", "BAB", "SAVE", "ARCSPELL", "SPELL", "DIVSPELL", "SPELLDESC", "SCHOOLSPELLS", "PSILEVEL", "ABILITY", "DR", "LANGPICK" };
+        { "SKILL", "BAB", "SAVE", "ARCSPELL", "SPELL", "DIVSPELL", "SPELLDESC", "SCHOOLSPELLS", "PSILEVEL", "POWER", "ABILITY", "DR", "LANGPICK" };
 
     static readonly HashSet<string> PlayersOnly = new() { "LANG", "LANGPICK", "UNLIFESCAR", "BLADEDUEL", "ILLITHIDSLAIN", "UNDERGROUND" };
 

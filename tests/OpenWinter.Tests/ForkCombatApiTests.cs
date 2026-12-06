@@ -2393,6 +2393,9 @@ public class ForkCombatApiTests
     public void ABiteThatTripsKnocksTheTargetDownAndOneThatSickensGivesTheDiseaseAtTheBitersDc()
     {
         using var s = new Scene();
+        // The disease's first save rolls the effect system's own dice (a global random unless replaced): a natural 20 would
+        // resist a DC 99 now and then. Fixed at a natural 1.
+        s.W.System<EffectSystem>().Dice = _ => 0;
         var foe = s.Foe(1.2f, 0);
         foe.Size = Math.Max(0, s.Pc.Size - 1);
         foe.MaxHitPoints = foe.CurrentHitPoints = 500;

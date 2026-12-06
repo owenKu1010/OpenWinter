@@ -360,6 +360,7 @@ public sealed partial class CombatSystem : IWorldSystem
         bonus += OpenWinter.Game.Rules.ForkBonuses.ToInitiative(_world, c);   // request 345
         bonus += OpenWinter.Game.Rules.ForkLanguageExtras.InitiativeBonus(_world, c);   // request 349 X1
         bonus += OpenWinter.Game.Rules.ForkFeatTerrain.Initiative(_world, c);   // request 393
+        bonus += OpenWinter.Game.Rules.ForkRods.Initiative(_world, c);   // request 397: Rod of Alertness
         if (ForkClassRules.Pnp(_world)) bonus += ForkClassRules.AbilityCheck(_world, c, NwRules.AbilityDex);   // initiative is a Dexterity check
         return bonus + DervishRules.InitiativeBonus(_world, c) + ForkRogueClassRules.InitiativeBonus(_world, c);
     }

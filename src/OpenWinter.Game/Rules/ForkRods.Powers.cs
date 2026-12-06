@@ -38,13 +38,15 @@ public static partial class ForkRods
     /// <summary>The engine's rods of the second batch; null for a rod that isn't one of them.</summary>
     static bool? Power(World w, Creature holder, Item rod, string effect, GameObject? target)
     {
-        if (effect is not (EffectMetal or EffectCancel or EffectRule or EffectThunder)) return null;
+        if (effect is not (EffectMetal or EffectCancel or EffectRule or EffectThunder or EffectAbsorb or EffectAlert or EffectFlail or EffectLordly or EffectPython or EffectImmovable or EffectSecurity)) return null;
         if (ForkMetaMagic.Classic(w)) { w.Output?.SendMessage(holder, "This rod is for the tabletop rules."); return false; }
         return effect switch
         {
             EffectMetal => DetectMetal(w, holder),
             EffectCancel => Cancel(w, holder, rod, target),
             EffectRule => Rule(w, holder, rod),
+            EffectAbsorb or EffectAlert or EffectFlail or EffectLordly => Power2(w, holder, rod, effect, target) ?? false,
+            EffectPython or EffectImmovable or EffectSecurity => Power3(w, holder, rod, effect) ?? false,
             _ => w.Output != null && ForkPrompt.Choose(w, holder, "Rod of Thunder and Lightning", ThunderPowers, i => Thunder(w, holder, rod, i, target)),
         };
     }

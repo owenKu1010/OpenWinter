@@ -934,6 +934,7 @@ public sealed partial class CastSpellAction : GameAction
             world.System<SpellSystem>().RunImpact(caster, cast, impactScript: script, power: IsPower);
             if (IsPower && (_slot!.Options & (int)Rules.ForkPsionics.Option.Twin) != 0)             // Twin Power: the same power again
                 world.System<SpellSystem>().RunImpact(caster, cast, impactScript: script, power: true);
+            if (caster is Creature shifter) Rules.ForkForms.BySpell(world, shifter, Spell);   // request 470 item 4: fork_form Spell
             shared?.Invoke();
             if (caster is Creature sharer) Combat.ForkCompanion.Share(world, sharer, cast, Spell, FeatId);
             if (caster is Creature master) Combat.ForkStack.Share(world, master, cast, Spell, FeatId);
@@ -977,7 +978,9 @@ public sealed partial class CastSpellAction : GameAction
         if (!Fake && !IsItem && owner is Creature committed)
             committed.LastCommittedCastClass = _slot?.Kind == SlotKind.Ability ? NwRules.ClassInvalid : _slot?.Class ?? -1;
         // A subscriber can keep the slot (NWNX_ON_DECREMENT_SPELL_COUNT): only a slot really spent is given back later.
-        _slotSpent = owner is Creature c && _slot != null && !_polymorphFree && DecrementEvent(world, c);
+        _slotSpent = owner is Creature c && _slot != null && !_polymorphFree
+            && (Fake || IsItem || FeatId >= 0 || !Rules.ForkRods.PayFromRod(world, c, _slot.Kind, _slot.SpellLevel))   // request 397: a Rod of Absorption pays
+            && DecrementEvent(world, c);
         // Request 396: a power was paid for with points; nearby scripts (an aura that drains power points) hear of it.
         if (_slotSpent && !Fake && !IsItem && _slot!.Kind == SlotKind.Power && owner is Creature manifester)
             Nwnx.NwnxEvent.Begin(world, Rules.ForkPsionics.ManifestEvent, manifester)?.Add("SPELL_ID", Spell).Add("POINTS", _slot.Points)
@@ -986,6 +989,8 @@ public sealed partial class CastSpellAction : GameAction
             _stolen = Rules.ForkSpellthief.Take(world, thief, StolenId);
             if (_stolen != null) Rules.ForkSpellthief.AbilityUsed(world, thief, _stolen);
         }
+        // Request 471: a fork_spellaction row with Uses spends the feat's uses.
+        if (!Fake && !IsItem && FeatId < 0 && owner is Creature byRow) Rules.ForkSpellActions.Spend(world, byRow, Spell);
         if (!Fake && FeatId == NwRules.FeatTurnUndead && owner is Creature featUser)
             CreatureRules.AdjustFeatUses(world, featUser, FeatId, -1);
     }

@@ -244,8 +244,24 @@ public sealed class ForkTrails : IWorldSystem
 
     // ------------------------------------------------------------------ finding one
 
-    /// <summary>The Track feat: rangers have it from 1st level, and the PRC's feat counts.</summary>
-    public bool HasTrack(Creature c) => c.Classes.Any(x => x.Class == RangerClass && x.Level > 0) || CreatureRules.HasFeat(_world, c, FeatTrack, ignoreUses: true);
+    /// <summary>The Track feat: rangers have it from 1st level, the PRC's feat counts, and so does any feat whose feat.2da
+    /// ForkTrack column is 1 (request 416 item 4: the wolf totem barbarian's Track at 5th level).</summary>
+    public bool HasTrack(Creature c) => c.Classes.Any(x => x.Class == RangerClass && x.Level > 0) || CreatureRules.HasFeat(_world, c, FeatTrack, ignoreUses: true)
+        || TrackFeats(_world).Any(f => CreatureRules.HasFeat(_world, c, f, ignoreUses: true));
+
+    /// <summary>feat.2da column: 1 the feat counts as Track.</summary>
+    public const string TrackColumn = "ForkTrack";
+
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<OpenWinter.Aurora.Formats.TwoDA, int[]> TrackCache = new();
+
+    /// <summary>The feats that count as Track (feat.2da ForkTrack 1), besides the PRC's own.</summary>
+    public static int[] TrackFeats(World w)
+    {
+        var t = w.Resources.TwoDA("feat");
+        return TrackCache.GetValue(t, d => d.Columns.Any(x => x.Equals(TrackColumn, StringComparison.OrdinalIgnoreCase))
+            ? Enumerable.Range(0, d.RowCount).Where(r => r != FeatTrack && d.GetInt(r, TrackColumn, 0) == 1).ToArray()
+            : Array.Empty<int>());
+    }
 
     /// <summary>Swift Tracker: an 8th level ranger, or the PRC's feat.</summary>
     public bool HasSwiftTracker(Creature c) =>

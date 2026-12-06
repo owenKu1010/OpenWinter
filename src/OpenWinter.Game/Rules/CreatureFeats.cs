@@ -15,6 +15,7 @@ public static partial class CreatureRules
             if (p.Type == NwRules.IpBonusFeat && table.GetInt(p.SubType, "FeatIndex", -1) is int f && f >= 0) yield return f;
         foreach (var f in Combat.ForkRogueClassRules.BonusFeats(w, c)) yield return f;
         if (PrcDruidShifting.GrantsTrueForm(w, c)) yield return PrcDruidShifting.FeatTrueForm;
+        foreach (var f in ForkRaceChoice.Feats(w, c)) yield return f;   // request 457: what the race's picks give
     }
 
     /// <summary>Every feat the creature has, own and bonus, without duplicates.</summary>

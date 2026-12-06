@@ -52,6 +52,31 @@ public static class ForkForms
         return -1;
     }
 
+    /// <summary>A creature that dies in a form is in its natural shape again (the book: "when killed, a shapechanged creature reverts to its natural form"); tabletop rules.</summary>
+    public static void RevertOnDeath(World w, Creature c)
+    {
+        if (Current(c).Length > 0) Shift(w, c, "");
+    }
+
+    /// <summary>
+    /// Request 470 item 4 (a pureblood yuan-ti's Alternate Form, a viper of tiny to large size): fork_form's optional Spell
+    /// column, a spells.2da row. When the creature casts that spell (a spell-like ability, at will through fork_spelllike) it
+    /// takes the form, or, already in it, changes back. Tabletop rules (Shift answers Classic otherwise). What Shift answered,
+    /// or NotApplicable when no form names the spell.
+    /// </summary>
+    public static int BySpell(World w, Creature c, int spell)
+    {
+        var t = w.Resources.TwoDA(Table);
+        if (spell < 0 || !t.Columns.Any(x => x.Equals("Spell", StringComparison.OrdinalIgnoreCase))) return NotApplicable;
+        for (int r = 0; r < t.RowCount; r++)
+        {
+            if (Int(w, r, "Spell") != spell || Cell(w, r, "Spell").Length == 0) continue;
+            string label = Cell(w, r, "Label");
+            return Shift(w, c, string.Equals(Current(c), label, StringComparison.OrdinalIgnoreCase) ? "" : label);
+        }
+        return NotApplicable;
+    }
+
     /// <summary>The label of the form the creature is in, "" when in none.</summary>
     public static string Current(Creature c) => c.Locals.Strings.GetValueOrDefault(FormLocal) ?? "";
 
