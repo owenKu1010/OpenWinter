@@ -2756,3 +2756,5 @@ The tornado sucks you in!	龙卷风把你吸了过去！
 The tornado picks you up!	龙卷风把你卷上了天！
 The tornado batters you!	龙卷风把你抛来甩去！
 The tornado hurls you out!	龙卷风把你远远甩了出去！
+Wind	风
+On: every open-sky area without a wind set by the module gets one that changes through the day: mostly calm or light, sometimes strong or severe. Wind pushes fliers and creatures on the ground about, spoils ranged attacks and roughens the water. Off (the default): no wind unless the module sets one.	开：每个露天区域，若模组没有设风，就会有一阵随时间变化的风：多半无风或微风，偶尔有强风或烈风。风会把飞行者和地面上的人吹得东倒西歪、影响远程攻击、让水面起浪。关（预设）：模组没设风就没有风。

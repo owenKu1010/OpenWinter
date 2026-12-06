@@ -15,6 +15,11 @@ public enum PnpRule
     CampaignTime = 17,
     SpellSwap = 18,
     Flight = 24,   // 19-23 are taken on other lines (PlaneTraits, ...)
+    /// <summary>
+    /// Unlike the others, a bit SET here turns it ON (it is off by default, so saved settings and modules without the bit have no weather): every open-sky
+    /// area without a wind of its own gets one that changes through the day (<see cref="Rules.ForkWind"/>).
+    /// </summary>
+    Wind = 25,
 }
 
 public sealed partial class World
@@ -36,6 +41,9 @@ public sealed partial class World
 
     /// <summary>What is left out (a bit for each <see cref="PnpRule"/>).</summary>
     public int PnpOff => Module.Locals.Ints.GetValueOrDefault(PnpOffVariable);
+
+    /// <summary>Whether the optional wind (<see cref="PnpRule.Wind"/>, off unless asked for) blows in every open-sky area: never under classic rules.</summary>
+    public bool RandomWind => !ClassicRules && (PnpOff & (1 << (int)PnpRule.Wind)) != 0;
 
     /// <summary>Whether that part of the tabletop rules is played: never under classic rules.</summary>
     public bool Pnp(PnpRule rule) => !ClassicRules && (PnpOff & (1 << (int)rule)) == 0;

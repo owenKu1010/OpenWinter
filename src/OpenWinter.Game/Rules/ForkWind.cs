@@ -69,8 +69,24 @@ public static class ForkWind
         bool roofed = area.IsInterior || area.IsUnderground;
         int mph = ForkTerrain.Marked(area, at, WindLocal);
         if (mph == 0 && !roofed) mph = w.Module.Locals.Ints.GetValueOrDefault(WindLocal);
+        if (mph == 0 && !roofed && w.RandomWind) mph = Weather(w, area, 0);
         if (!roofed && ForkTerrain.Marked(area, at, ForkWeatherSystem.DustLocal) > 0) mph = Math.Max(mph, DustStormMph);
         return Math.Max(0, mph);
+    }
+
+    /// <summary>
+    /// The wind of the optional weather (<see cref="PnpRule.Wind"/>): a fixed roll for each area and each three hours of game time, so it holds for a
+    /// while (six minutes at the usual clock) and then changes. A part of a hundred: 40 calm to light (0-10 mph), 35 moderate (11-20), 17 strong (21-30),
+    /// 7 severe (31-50), 1 a windstorm (51-60). The spread is ours; the SRD gives only the forces. <paramref name="part"/> 0 is the speed, 1 the way
+    /// (a number to take modulo 360).
+    /// </summary>
+    static int Weather(World w, Area area, int part)
+    {
+        uint h = unchecked((uint)(area.Id * 2654435761u) ^ (uint)(w.Clock.TotalHours / 3) * 40503u ^ (uint)part * 97u);
+        h ^= h >> 15; h = unchecked(h * 2246822519u); h ^= h >> 13; h = unchecked(h * 3266489917u); h ^= h >> 16;
+        if (part != 0) return (int)(h % 360u);
+        int roll = (int)(h % 100u), spread = (int)(h / 100u % 10u);
+        return roll switch { < 40 => spread, < 75 => 11 + spread, < 92 => 21 + spread, < 99 => 31 + spread * 2, _ => 51 + spread };
     }
 
     /// <summary>The way the wind blows at a place, as a unit vector on the ground.</summary>
@@ -78,6 +94,7 @@ public static class ForkWind
     {
         int degrees = ForkTerrain.Marked(area, at, DirectionLocal);
         if (degrees == 0) degrees = w.Module.Locals.Ints.GetValueOrDefault(DirectionLocal);
+        if (degrees == 0 && !(area.IsInterior || area.IsUnderground) && w.RandomWind) degrees = 1 + Weather(w, area, 1) % 360;
         if (degrees == 0) degrees = 1 + (int)(area.Id * 137u % 360u);
         float rad = degrees * MathF.PI / 180f;
         return new Vector2(MathF.Cos(rad), MathF.Sin(rad));
