@@ -14,7 +14,9 @@ namespace OpenWinter.Game.Rules;
 /// else), <c>Hardness</c>, <c>HpInch</c>, <c>WeightPct</c> (100 = unchanged, 50 = half), <c>AsfCut</c> (arcane failure
 /// points removed), <c>CheckCut</c> (check penalty points removed, never below none), <c>DexUp</c> (maximum Dexterity bonus
 /// added; no cap stays no cap), <c>Lighter</c> (1 = armour counts as one weight class lighter), <c>Druid</c> (1 = not metal),
-/// <c>Armor</c>, <c>Weap</c> (1 = may be made of it), <c>Note</c>. A column left as <c>****</c> means no change, so a table
+/// <c>Armor</c>, <c>Weap</c> (1 = may be made of it), <c>Note</c>. Request 508 (optional): <c>DimAsfCut</c> (more arcane failure points
+/// removed while the wearer stands in dim light or darkness, <see cref="ForkLightLevel"/>), <c>SkillBonus</c> ("hide:2;movesilently:2",
+/// unnamed bonuses while worn), <c>DimRegen</c> (hit points a round regained in dim light or darkness). A column left as <c>****</c> means no change, so a table
 /// may fill only what the book says. Classic rules ignore all of it, like mithral always did.
 /// </para>
 /// </summary>
@@ -104,6 +106,57 @@ public static class ForkMaterial
     {
         if (w.ClassicRules || Row(w, item) is var row && row == Unknown || Sheet(w) is not { } table) return 0;
         return Math.Max(0, Number(table, row, "AmmoAdd"));
+    }
+
+    // ------------------------------------------------------------------ request 508 (shadowsilk)
+
+    /// <summary>Armour arcane failure points a material takes off while its wearer stands in dim light or darkness (<c>DimAsfCut</c>; 0 otherwise or on classic rules).</summary>
+    public static int DimAsfCut(World w, Creature c, Item item)
+    {
+        if (w.ClassicRules || Row(w, item) is var row && row == Unknown || Sheet(w) is not { } table) return 0;
+        int cut = Number(table, row, "DimAsfCut");
+        return cut > 0 && ForkLightLevel.Dimly(w, c) ? cut : 0;
+    }
+
+    /// <summary>Hit points a worn item's material restores each round while the wearer stands in dim light or darkness (<c>DimRegen</c>).</summary>
+    public static int DimRegen(World w, Creature c)
+    {
+        if (w.ClassicRules || Sheet(w) is not { } table || Array.IndexOf(table.Columns, "DimRegen") < 0) return 0;
+        int total = 0;
+        foreach (var item in c.Equipment.Values)
+            if (Row(w, item) is var row && row != Unknown) total += Math.Max(0, Number(table, row, "DimRegen"));
+        return total > 0 && ForkLightLevel.Dimly(w, c) ? total : 0;
+    }
+
+    /// <summary>
+    /// The unnamed bonus to a skill the creature's worn items give by their material (<c>SkillBonus</c>: "skill:bonus;skill:bonus", the
+    /// skill a skills.2da Label (case and spaces ignored, "hide", "MoveSilently") or a row number). Every worn item counts.
+    /// </summary>
+    public static int SkillBonus(World w, Creature c, int skill)
+    {
+        if (w.ClassicRules || Sheet(w) is not { } table || Array.IndexOf(table.Columns, "SkillBonus") < 0) return 0;
+        int total = 0;
+        foreach (var item in c.Equipment.Values)
+        {
+            if (Row(w, item) is var row && row == Unknown) continue;
+            foreach (var part in table.Get(row, "SkillBonus").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            {
+                int colon = part.IndexOf(':');
+                if (colon <= 0 || !int.TryParse(part.AsSpan(colon + 1), out int bonus) || SkillOf(w, part[..colon]) != skill) continue;
+                total += bonus;
+            }
+        }
+        return total;
+    }
+
+    static int SkillOf(World w, string name)
+    {
+        if (int.TryParse(name, out int row)) return row;
+        var skills = w.Resources.TwoDA("skills");
+        string want = new string(name.Where(char.IsLetterOrDigit).ToArray());
+        for (int r = 0; r < skills.RowCount; r++)
+            if (string.Equals(new string(skills.Get(r, "Label").Where(char.IsLetterOrDigit).ToArray()), want, StringComparison.OrdinalIgnoreCase)) return r;
+        return -1;
     }
 
     static int Number(TwoDA table, int row, string column, int fallback = 0)
