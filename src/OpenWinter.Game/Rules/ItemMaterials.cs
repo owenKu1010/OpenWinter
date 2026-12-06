@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+using OpenWinter.Aurora.Resources;
 using OpenWinter.Game.Inventory;
 using OpenWinter.Game.Objects;
 using OpenWinter.Game.Scripting;
@@ -120,6 +122,58 @@ public static class ItemMaterials
         });
         if (material == Adamantine && ItemEnchanting.NeedsMasterwork(w, item)) ItemEnchanting.Apply(w, item, [], ItemEnchanting.MasterworkRow(w), 0);
         w.Output?.SendMessage(maker, $"Item created: {gold} gold, 0 experience.");
+        return true;
+    }
+
+    // ------------------------------------------------------------------ a new item of the material
+
+    sealed class CatalogBox { public Dictionary<int, string>? Plain; }
+    static readonly ConditionalWeakTable<ResMan, CatalogBox> Catalogs = new();
+
+    /// <summary>
+    /// One plain blueprint for each armor, shield and weapon base item: the first (by resref, stock "nw_" ones before others) with no item properties,
+    /// not plot, not a stack. This is what the page's "make a new one" list offers; read from the resources once.
+    /// </summary>
+    public static IReadOnlyDictionary<int, string> PlainBlueprints(World w)
+    {
+        var box = Catalogs.GetOrCreateValue(w.Resources);
+        if (box.Plain != null) return box.Plain;
+        var best = new Dictionary<int, string>();
+        var rules = new ItemRules(w);
+        var baseItems = w.Resources.TwoDA("baseitems");
+        foreach (var key in w.Resources.All(ResType.Uti).OrderBy(k => k.ResRef.StartsWith("nw_", StringComparison.OrdinalIgnoreCase) ? 0 : 1).ThenBy(k => k.ResRef, StringComparer.OrdinalIgnoreCase))
+        {
+            if (w.Resources.ReadGff(key.ResRef, ResType.Uti) is not { } uti) continue;
+            int baseItem = (int)uti.GetInt("BaseItem", -1);
+            if (best.ContainsKey(baseItem) || baseItem < 0 || baseItem >= baseItems.RowCount || rules.MaxStack(baseItem) > 1 || uti.GetInt("Plot") != 0 || uti.GetList("PropertiesList").Any()) continue;
+            if (ItemPricing.KindOf(w, baseItem) is not (ItemPricing.ItemKind.Armor or ItemPricing.ItemKind.Shield or ItemPricing.ItemKind.Weapon)) continue;
+            best[baseItem] = key.ResRef;
+        }
+        return box.Plain = best;
+    }
+
+    /// <summary>A new plain item of that base item, not in the world yet (null: no blueprint).</summary>
+    public static Item? PlainItem(World w, int baseItem) =>
+        PlainBlueprints(w).TryGetValue(baseItem, out var resref) ? w.Items.FromBlueprint(resref) : null;
+
+    /// <summary>What a new item costs: the plain item's own price plus the material's surcharge (-1: it can't be made of that material).</summary>
+    public static int NewGold(World w, Item plain, string material)
+    {
+        int extra = Gold(w, plain, material);
+        return extra < 0 ? -1 : Math.Max(0, w.Inventory.Rules.GoldValue(plain)) + extra;
+    }
+
+    /// <summary>Buys a new plain item of the base item and has it made of the material; tells the maker either way. The maker keeps the gold if it fails.</summary>
+    public static bool MakeNew(World w, Creature maker, int baseItem, string material)
+    {
+        if (PlainItem(w, baseItem) is not { } plain) { w.Output?.SendMessage(maker, "This item can't be made of that material."); return false; }
+        if (Reason(w, plain, material) is not "") { w.Output?.SendMessage(maker, "This item can't be made of that material."); return false; }
+        int total = NewGold(w, plain, material), price = total - Gold(w, plain, material);
+        if (maker.Gold < total) { w.Output?.SendMessage(maker, $"You need {total} gold."); return false; }
+        var item = w.Inventory.CreateOn(plain, maker, 1, "");
+        if (item == null) return false;
+        if (!Make(w, maker, item, material)) { w.Destroy(item); return false; }
+        w.Inventory.ChangeGold(maker, -price);
         return true;
     }
 }

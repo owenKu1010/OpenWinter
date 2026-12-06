@@ -180,6 +180,20 @@ static class EnchantRequests
     {
         var w = r.World;
         string material = Material(r);
+        if (r.Bool("fresh"))
+        {
+            var fresh = new List<(string Name, object Row)>();
+            foreach (var (baseItem, _) in ItemMaterials.PlainBlueprints(w))
+            {
+                if (ItemMaterials.PlainItem(w, baseItem) is not { } plain) continue;
+                string why = ItemMaterials.Reason(w, plain, material) ?? "";
+                int total = ItemMaterials.NewGold(w, plain, material);
+                if (why.Length == 0 && total < 0) why = "This item can't be made of that material.";
+                fresh.Add((ItemName(w, plain), new { baseItem, name = ItemName(w, plain), gold = total, afford = why == "" && r.Player.Gold >= total, why }));
+            }
+            w.Output?.Notify("mithral-open", r.Player, new { items = fresh.OrderBy(x => x.Name, StringComparer.Ordinal).Select(x => x.Row).ToArray(), material, gold = r.Player.Gold, classic = w.ClassicRules, fresh = true }, r.Player);
+            return;
+        }
         var items = w.Inventory.AllItems(r.Player)
             .Select(i => (item: i, why: ItemMaterials.Reason(w, i, material), gold: ItemMaterials.Gold(w, i, material)))
             .Where(x => x.why != null)
@@ -191,6 +205,12 @@ static class EnchantRequests
     [ClientRequest("mithral-make")]
     static void MithralMake(Request r)
     {
+        if (r.Bool("fresh"))
+        {
+            ItemMaterials.MakeNew(r.World, r.Player, r.Int("baseItem", -1), Material(r));
+            MithralOpen(r);
+            return;
+        }
         if (r.Obj<Item>("item") is not { } item) return;
         ItemMaterials.Make(r.World, r.Player, item, Material(r));
         MithralOpen(r);

@@ -304,6 +304,26 @@ public class ItemEnchantingTests
     }
 
     [Fact]
+    public void ANewItemOfASpecialMaterialCostsItsOwnPriceAndTheSurcharge()
+    {
+        var w = Make();
+        var maker = Maker(w);
+        var catalog = ItemMaterials.PlainBlueprints(w);
+        Assert.True(catalog.ContainsKey(Longsword));
+        var plain = ItemMaterials.PlainItem(w, Longsword)!;
+        int own = w.Inventory.Rules.GoldValue(plain), extra = ItemMaterials.Gold(w, plain, ItemMaterials.Adamantine);
+        Assert.Equal(own + extra, ItemMaterials.NewGold(w, plain, ItemMaterials.Adamantine));
+        maker.Gold = 100;
+        Assert.False(ItemMaterials.MakeNew(w, maker, Longsword, ItemMaterials.Adamantine));
+        Assert.Equal(100, maker.Gold);
+        maker.Gold = 50000;
+        Assert.True(ItemMaterials.MakeNew(w, maker, Longsword, ItemMaterials.Adamantine));
+        Assert.Equal(50000 - own - extra, maker.Gold);
+        var made = w.Inventory.AllItems(maker).Single(i => i.BaseItem == Longsword && ItemMaterials.MaterialOf(i) != 0);
+        Assert.Equal(ItemMaterials.AdamantineRow, ItemMaterials.MaterialOf(made));
+    }
+
+    [Fact]
     public void TheShieldGuardianAndTheGreaterStoneGolemCostWhatTheBookSays()
     {
         var shield = ConstructMaking.Find("shield")!;
