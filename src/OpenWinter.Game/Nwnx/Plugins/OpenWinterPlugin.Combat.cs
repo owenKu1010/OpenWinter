@@ -145,14 +145,15 @@ public static partial class OpenWinterPlugin
         n.Push(n.PopObject<Creature>() is { } c ? n.World.System<CombatSystem>().Breath(c, label, toward, type) : CombatSystem.BreathCannot);
     }
 
-    /// <summary>AbsorbBody (push the golem, the body, the fork_absorb Part, 1 to take the ability the part gives instead of the one it has; pops 1 done, -1 no row for the part, -2 not a body it can take, -3 classic rules, -4 it can't act, -5 not an absorbing creature (OW_ABSORB_FLESH 1)). 接口 469 第 3 项, PnP.</summary>
+    /// <summary>AbsorbBody (push the golem, the body, the fork_absorb Part, 1 to take the ability the part gives instead of the one it has, the skills it gives up first (skills.2da rows or LABELs, commas; empty: the highest); pops 1 done, -1 no row for the part, -2 not a body it can take, -3 classic rules, -4 it can't act, -5 not an absorbing creature (OW_ABSORB_FLESH 1)). 接口 469 第 3 项, PnP.</summary>
     [NwnxFunc("OpenWinter", "AbsorbBody")]
     static void AbsorbBody(NwnxCall n)
     {
+        string lose = n.PopString();
         bool takeNew = n.PopInt() != 0;
         string part = n.PopString();
         var body = n.PopObject<Creature>();
-        n.Push(n.PopObject<Creature>() is { } golem ? Rules.ForkAbsorb.Absorb(n.World, golem, body, part, takeNew) : Rules.ForkAbsorb.Cannot);
+        n.Push(n.PopObject<Creature>() is { } golem ? Rules.ForkAbsorb.Absorb(n.World, golem, body, part, takeNew, lose) : Rules.ForkAbsorb.Cannot);
     }
 
     /// <summary>GrappleBreath (push the creature, the Concentration DC or 0 for 20; pops 1 it may breathe or use a spell-like or supernatural ability, 0 it may not). 接口 403.</summary>

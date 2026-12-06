@@ -489,4 +489,29 @@ public class ForkGolemTests
         Assert.True(SpellDefense.MagicImmune(w, g, null, Mud));
         Assert.Equal(g.MaxHitPoints - 30, g.CurrentHitPoints);
     }
+
+    [DataFact]
+    public void AbsorbingTakesOnlyHumanoidsAliveOrNewlyDeadLoseSkillsOfTheScriptsChoiceFirstAndTakesARound()
+    {
+        var (w, g) = Make();
+        AbsorbTable(w);
+        g.Locals.Ints[ForkAbsorb.GolemLocal] = 1;
+        g.Skills[5] = 9; g.Skills[6] = 3; g.Skills[7] = 4;
+        var vermin = Foe(w, g, 2); vermin.Race = CombatK.RaceVermin;
+        Assert.Equal(ForkAbsorb.NotBody, ForkAbsorb.Absorb(w, g, vermin, "hand", true));        // not a humanoid
+        var old = Foe(w, g, 3);
+        HitPoints.Damage(w, old, GameObject.InvalidId, 9999, CombatK.DamageMagical);
+        Assert.True(old.IsDead);
+        old.Locals.Floats[HitPoints.DiedAt] = (float)w.GameTime - 700f;                          // dead longer than ten minutes
+        Assert.Equal(ForkAbsorb.NotBody, ForkAbsorb.Absorb(w, g, old, "hand", true));
+        var fresh = Foe(w, g, 4);
+        fresh.Skills[10] = 3;
+        HitPoints.Damage(w, fresh, GameObject.InvalidId, 9999, CombatK.DamageMagical);
+        Assert.True(fresh.IsDead);
+        Assert.Equal(ForkAbsorb.Done, ForkAbsorb.Absorb(w, g, fresh, "hand", true, "7"));        // it chose to give up skill 7
+        Assert.Equal(3, g.Skills[10]);
+        Assert.Equal(1, g.Skills[7]);                                                           // the three ranks came from the one it named, not from the highest (skill 5)
+        Assert.Equal(9, g.Skills[5]);
+        Assert.IsType<WaitAction>(g.Actions[^1]);                                               // a full round: nothing else for six seconds
+    }
 }
