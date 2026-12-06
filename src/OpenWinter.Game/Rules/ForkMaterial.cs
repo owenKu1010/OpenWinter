@@ -139,12 +139,20 @@ public static class ForkMaterial
         foreach (var item in c.Equipment.Values)
         {
             if (Row(w, item) is var row && row == Unknown) continue;
-            foreach (var part in table.Get(row, "SkillBonus").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-            {
-                int colon = part.IndexOf(':');
-                if (colon <= 0 || !int.TryParse(part.AsSpan(colon + 1), out int bonus) || SkillOf(w, part[..colon]) != skill) continue;
-                total += bonus;
-            }
+            total += SkillPart(w, table.Get(row, "SkillBonus"), skill);
+        }
+        return total;
+    }
+
+    /// <summary>The bonus to <paramref name="skill"/> a "skill:bonus;skill:bonus" cell gives (request 508 materials, request 516 gear).</summary>
+    public static int SkillPart(World w, string cell, int skill)
+    {
+        int total = 0;
+        foreach (var part in cell.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            int colon = part.IndexOf(':');
+            if (colon <= 0 || !int.TryParse(part.AsSpan(colon + 1), out int bonus) || SkillOf(w, part[..colon]) != skill) continue;
+            total += bonus;
         }
         return total;
     }

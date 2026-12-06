@@ -160,23 +160,33 @@ public static class ForkSunder
         if (dealt <= 0) return (0, false);
         int taken = DamageTaken(item) + dealt;
         if (taken < d.HitPoints) { SetDamage(item, taken); return (dealt, false); }
+        Destroy(w, item, d.HitPoints);
+        return (dealt, true);
+    }
+
+    /// <summary>
+    /// Destroys an item (one of a stack) the way a smashed one goes: the module's <see cref="DestroyedScriptLocal"/> script first, and an
+    /// item marked <see cref="KeepRemainsLocal"/> becomes its remains. Request 514: acid does the same to what it dissolves. Plot items stay.
+    /// </summary>
+    public static void Destroy(World w, Item item, int? hitPoints = null)
+    {
+        if (item.Plot) return;
         if (w.Module.Locals.Strings.GetValueOrDefault(DestroyedScriptLocal) is { Length: > 0 } script && w.Scripts != null)
             w.Scripts.Run(script, item.Id);
-        if (item.IsDestroyed) return (dealt, true);
+        if (item.IsDestroyed) return;
         if (item.StackSize == 1 && item.Locals.Ints.GetValueOrDefault(KeepRemainsLocal) != 0)
         {
             // The remains: the same item, same properties, off the body and unusable until repaired (CW p.50).
-            SetDamage(item, d.HitPoints);
+            SetDamage(item, hitPoints ?? Of(w, item)?.HitPoints ?? 1);
             item.Locals.Ints[RuinedLocal] = 1;
             item.Locals.Touch(RuinedLocal);
             if (w.Get(item.Possessor) is Creature owner && Inventory.InventorySystem.SlotOf(owner, item) >= 0) w.Inventory.Unequip(owner, item, force: true);
             w.MarkChanged(item);
-            return (dealt, true);
+            return;
         }
         SetDamage(item, 0);
         if (item.StackSize > 1) { item.StackSize--; w.MarkChanged(item); }
         else w.Inventory.DestroyItem(item);
-        return (dealt, true);
     }
 
     // ------------------------------------------------------------------ repair
