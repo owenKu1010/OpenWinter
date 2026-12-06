@@ -287,6 +287,15 @@ public partial class DmUi : CanvasLayer
         if (Creator.Selected == null) Creator.ForcePreview("creature", "nw_goblina", "Goblin");
         await wait(0.5);
         await shot(dir, "32_dm_creator_search");
+        // 預覽的其他兩類：拼件人形（裝備）與可放置物，看完再換回原本要放的藍圖。
+        var keep = Creator.Selected;
+        Creator.ForcePreview("creature", "nw_bandit001", "Bandit");
+        await wait(0.8);
+        await shot(dir, "44_dm_preview_humanoid");
+        Creator.ForcePreview("placeable", "plc_chest1", "Chest");
+        await wait(0.8);
+        await shot(dir, "45_dm_preview_placeable");
+        if (keep is { } k) Creator.ForcePreview(k.Kind, k.ResRef, k.Name);
 
         // Place the goblin a few metres in front of the avatar.
         var me = Session.Controlled;
@@ -352,6 +361,9 @@ public partial class DmUi : CanvasLayer
             if (Creator.Selected?.Kind != "item") Creator.ForcePreview("item", "nw_wswss001", "Short Sword");
             await wait(0.8);
             await shot(dir, "43_dm_creator_item");
+            Creator.ForcePreview("item", "nw_wswmss002", "Short Sword +1");
+            await wait(0.8);
+            await shot(dir, "46_dm_preview_magic_item");
             Creator.Close();
             Board.Show("item");
             await wait(1.5);
