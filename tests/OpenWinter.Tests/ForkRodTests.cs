@@ -572,6 +572,48 @@ public class ForkRodTests
         Assert.True(ForkRods.Use(w, pc, rod));
     }
 
+    [DataFact]
+    public void AnOpenParadiseIsSavedAndTheLoadedGameKeepsItAndEndsItOnTime()
+    {
+        // request 397 (ApiLevel 226+): the paradise state is in the save, and what the game does with it after a load goes on
+        var (fx, pc, w) = Setup(); using var _ = fx;
+        var rod = MakeRod(w, pc, "Security");
+        var home = pc.Area!;
+        var from = pc.Position;
+        Assert.True(ForkRods.Use(w, pc, rod));
+        var paradise = pc.Area!;
+        Assert.Equal(ForkRodSecurity.Blueprint, paradise.SourceResRef);                       // the engine's own meadow, not a painted default
+        Assert.Equal(8, paradise.Objects.OfType<Placeable>().Count());                       // a fountain, a bench, six trees
+        Assert.Contains(paradise.Objects.OfType<Waypoint>(), o => o.Tag == ForkRodSecurity.EntryTag);
+        uint rodId = rod.Id, pcId = pc.Id, homeId = home.Id;
+        var snapshot = OpenWinter.Game.SaveGames.WorldSnapshot.Capture(w, out var warnings);
+
+        using var g = new ModuleTransitionTests.Fixture();
+        var restored = OpenWinter.Game.SaveGames.WorldSnapshot.Apply(g.Server.World, snapshot);
+        var w2 = g.Server.World;
+        var pc2 = w2.Get<Creature>(pcId)!;
+        var paradise2 = pc2.Area!;
+        Assert.Equal(paradise.Id, paradise2.Id);
+        Assert.NotEqual(homeId, paradise2.Id);
+        Assert.Equal((int)rodId, paradise2.Locals.Ints[ForkRods.SafeRodLocal]);
+        Assert.Equal(paradise.Width, paradise2.Width);
+        Assert.Equal(8, paradise2.Objects.OfType<Placeable>().Count());
+        Assert.DoesNotContain(warnings, x => x.Contains("Paradise") || x.Contains("ForkRod"));
+        Assert.NotNull(paradise2.Walkmesh.GroundHeight(paradise2.Width * 5f, paradise2.Height * 5f, 50f, 100f));
+        Assert.NotEmpty(pc2.Locals.Strings[ForkRods.SafeFromLocal]);
+        // a day goes by and the loaded game heals those in it, and when the days are out sends them home
+        pc2.CurrentHitPoints = Math.Max(1, pc2.CurrentHitPoints - 5);
+        int hurt = pc2.CurrentHitPoints;
+        w2.Clock.AddMilliseconds(24 * w2.Clock.HourMs);
+        w2.System<ForkRodSecurity>().Tick();
+        Assert.True(pc2.CurrentHitPoints > hurt || pc2.CurrentHitPoints == CreatureRules.MaxHitPoints(w2, pc2));
+        Assert.Equal(paradise2.Id, pc2.Area!.Id);                                         // still there: 199 days to go
+        w2.Clock.AddMilliseconds((paradise2.Locals.Ints[ForkRods.SafeUntilLocal] - w2.Clock.DayNumber) * 24 * w2.Clock.HourMs);
+        w2.System<ForkRodSecurity>().Tick();
+        Assert.Equal(homeId, pc2.Area!.Id);
+        Assert.True(System.Numerics.Vector3.Distance(from, pc2.Position) < 0.5f);
+    }
+
     // ---- request 397, last batch: flame extinguishing (113) and wonder (114) ----
 
     static OpenWinter.Game.Objects.AreaOfEffect FireArea(World w, Creature pc, float radius, bool magical, float x = 1)

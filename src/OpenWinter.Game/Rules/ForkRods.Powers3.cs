@@ -25,7 +25,9 @@ namespace OpenWinter.Game.Rules;
 /// come in, it is gone when it is left) and takes the holder and her party in the area within 30 feet, at most 199 others. They stay
 /// 200 days divided by how many went (game days), heal twice the natural rate (2 hit points a Hit Die a day) and are reached by nothing
 /// outside; when the time is up, or the holder uses it again inside, everyone is back where they stood. Creature string OW_ROD_SAFE_FROM
-/// (area id, x, y, z, facing) is where each came from; the area's int OW_ROD_SAFE_UNTIL the world day it ends.</item>
+/// (area id, x, y, z, facing) is where each came from; the area's int OW_ROD_SAFE_UNTIL the world day it ends. The area is the engine's own meadow
+/// (<c>ow_paradise</c>, <see cref="ForkRodSecurity.EnsureTemplate"/>; a module's area of that name replaces it) and <see cref="ForkRodSecurity"/> keeps it
+/// (heals, ends it), from the area's own variables, so a saved game with one open carries on.</item>
 /// </list>
 /// </summary>
 public static partial class ForkRods
@@ -230,7 +232,10 @@ public static partial class ForkRods
         if (rod.Locals.Ints.GetValueOrDefault(WeekLocal) > (int)w.Clock.DayNumber) { w.Output?.SendMessage(c, "That power of the rod is spent for now."); return false; }   // once a week
         if (c.Area is not { } here) return false;
         var going = Chain(w, c, here);
-        if (AreaInstancing.CreateTerrain(w, "ttr01", 4, 4, "", "ow_paradise_" + rod.Id, "Paradise") is not { } paradise)
+        ForkRodSecurity.EnsureTemplate(w);
+        // The engine's own meadow (or the module's area of that name); a game with neither tileset data nor template paints one.
+        if ((AreaInstancing.Create(w, ForkRodSecurity.Blueprint, "ow_paradise_" + rod.Id, "Paradise")
+             ?? AreaInstancing.CreateTerrain(w, "ttr01", 4, 4, "", "ow_paradise_" + rod.Id, "Paradise")) is not { } paradise)
         {
             w.Output?.SendMessage(c, "The rod finds no paradise to open."); return false;
         }
@@ -240,7 +245,8 @@ public static partial class ForkRods
         paradise.Locals.Ints[SafeRodLocal] = (int)rod.Id;
         paradise.Locals.Ints[SafeUntilLocal] = (int)w.Clock.DayNumber + days;
         foreach (var k in new[] { SafeRodLocal, SafeUntilLocal }) paradise.Locals.Touch(k);
-        var centre = new Vector3(paradise.Width * 5f, paradise.Height * 5f, 0);
+        var centre = paradise.Objects.OfType<Waypoint>().FirstOrDefault(o => !o.IsDestroyed && o.Tag.Equals(ForkRodSecurity.EntryTag, StringComparison.OrdinalIgnoreCase))?.Position
+                     ?? new Vector3(paradise.Width * 5f, paradise.Height * 5f, 0);
         if (paradise.Walkmesh.GroundHeight(centre.X, centre.Y, 50f, 100f) is { } z) centre.Z = z;
         int i = 0;
         foreach (var o in going)
@@ -256,26 +262,8 @@ public static partial class ForkRods
             w.Jump(o, new Location(paradise.Id, spot, o.Facing));
         }
         w.Output?.SendMessage(c, $"The rod opens a paradise for {going.Count}: {days} days.");
-        Keep(w, paradise.Id, (int)w.Clock.DayNumber);
+        ForkRodSecurity.Mark(paradise, (int)w.Clock.DayNumber);
         return true;
-    }
-
-    /// <summary>Every minute while the paradise stands: a new day heals those in it; the last day sends them home.</summary>
-    static void Keep(World w, uint areaId, int healedDay)
-    {
-        w.After(60, () =>
-        {
-            if (w.Get(areaId) is not Area paradise || paradise.IsDestroyed) return;
-            int today = (int)w.Clock.DayNumber;
-            if (today > healedDay)
-                foreach (var o in paradise.Objects.OfType<Creature>().Where(o => !o.IsDead).ToList())
-                {
-                    HitPoints.Heal(w, o, 2 * Math.Max(1, o.TotalLevel) * (today - healedDay));
-                    ForkAbilityRecovery.Recover(w, o, 2 * (today - healedDay));   // natural healing twice as quick: two points of ability damage a day
-                }
-            if (today >= paradise.Locals.Ints.GetValueOrDefault(SafeUntilLocal) || !paradise.Objects.OfType<Creature>().Any()) { Leave(w, paradise); return; }
-            Keep(w, areaId, today);
-        });
     }
 
     static bool F(string s, out float v) => float.TryParse(s, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out v);

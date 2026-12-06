@@ -309,7 +309,7 @@ public static partial class CreatureRules
             if (!silent) Feedback(w, target, versus, $"{Name(w, target)} : {label} : *success* : ({roll} + {bonus} = {roll + bonus} vs. DC: {dc})");
         }
         // Request 100, Fate's Proof: a failed save rolled again; the new roll stands.
-        if (!ok && target is Creature fated && ForkLuck.TakeFate(w, fated, ForkLuck.FateSave, dc, versus))
+        if (!ok && target is Creature fated && ForkLuck.TakeFate(w, fated, ForkLuck.FateSave, dc, versus, Math.Max(0, dc - roll - bonus)))
         {
             roll = (random ?? (n => Random.Shared.Next(n)))(20) + 1;
             ok = roll == 20 || (roll != 1 && roll + bonus >= dc);
