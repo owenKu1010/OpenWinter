@@ -49,10 +49,10 @@ public class ForkSpellOriginTests
     {
         var w = Make(); using var _ = w.Resources;
         var key = ResKey.Of("spells", ResType.TwoDA);
-        // the module's own hak carries PRC8's spells.2da (the real one in this install): row 1485 is PRC8's, 1484 is one of its blanks
-        var prc = w.Resources.Sources.Last(s => s is not KeyBifSource && s.Contains(key));
-        var prcRows = ForkSpellOrigin.Rows(prc.Read(key));
-        if (!prcRows.Contains(1485) || prcRows.Contains(1484)) return;                  // another PRC8 than the one this was written against
+        // PRC8's own spells.2da as the lower layer (a made-up one, so the install does not matter): row 1485 is PRC8's, 1484 one of its blanks
+        foreach (var s in w.Resources.Sources.Where(s => s is not KeyBifSource && s.Contains(key)).ToList()) w.Resources.Remove(s);
+        var nl = "\r\n";
+        Put(w, "spells prc8", "   Label" + nl + "0 Row0" + nl + "1 Row1" + nl + Blanks(2, 1485) + "1485 PrcSpell" + nl);
         // this game's table on top: the base rows, PRC8's 1485, a spell in PRC8's blank 1484 and one far out
         Put(w, "spells ours", "   Label\r\n0 Row0\r\n1 Row1\r\n" + Blanks(2, 1484) + "1484 OurSpell\r\n1485 PrcSpell\r\n" + Blanks(1486, 20300) + "20300 OurFar\r\n");
         Assert.Equal(ForkSpellOrigin.Nwn, ForkSpellOrigin.Of(w, 1));
