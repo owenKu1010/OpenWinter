@@ -8612,3 +8612,28 @@ Resilient Construct	塑性构装体
 Rapid Creation	快速创造
 Double Creation	双重创造
 Skill Focus (Craft (sculpting))	技能专攻：工艺（雕塑）
+You throw the rod to the ground.	你把权杖掷在地上。
+You call the snake back.	你召回了巨蟒。
+The snake is slain: it is a rod again.	巨蟒被杀死了：它变回了权杖。
+The rod has been pushed this round: it moves no more.	这一轮权杖已被推动过，不会再动了。
+You will not be taken into the rod's paradise.	你没有被带进权杖的乐园。
+Your ability damage is healing.	你的属性值伤害正在恢复。
+The rod is quiet again.	权杖又安静下来了。
+The rod shivers: someone means you harm.	权杖颤动起来：有人对你不怀好意。
+The rod is planted: no enemies are near.	权杖插进了地里：附近没有敌人。
+The rod is planted: {0} not friendly within 120 feet.	权杖插进了地里：120 尺内有 {0} 个不友善的生物。
+Plant the rod: it warns of those who mean you harm	插入地面：感知对你不怀好意的生物
+Plant the rod: animate objects	插入地面：活化物体
+The rod stirs nothing.	权杖没有带动任何东西。
+Smother the flames of {0} (6 rounds)	压制 {0} 的火焰（六轮）
+The rod puts out the flames of the spell.	权杖扑灭了法术的火焰。
+The rod calls, and nothing answers.	权杖发出召唤，却没有任何东西回应。
+The rod's magic finds no change to make in that size.	权杖的魔力对这个体型起不了作用。
+At the ground	贴地
+Knee height	膝盖高度
+Waist height	腰部高度
+Head height	头部高度
+Overhead, at arm's reach	头顶，伸手可及
+Bludgeoning / Piercing	钝击／穿刺
+Bludgeoning / Slashing	钝击／挥砍
+Piercing / Slashing	穿刺／挥砍

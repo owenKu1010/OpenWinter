@@ -17,7 +17,12 @@ public sealed partial class CombatSystem
         if (a.Thrown)
         {
             // A returning weapon flies back to the hand (DMG p.226; tabletop only).
-            if (Returns(a.Weapon) || KensaiRules.ComesBack(a)) return true;
+            if (Returns(a.Weapon) || KensaiRules.ComesBack(a))
+            {
+                var thrownWeapon = a.Weapon;
+                _world.After(0.1, () => SendBack(c, thrownWeapon), persist: false);   // after this attack is done with it (request 143)
+                return true;
+            }
             UseOne(c, a.Weapon, EquipSlot.Index(EquipSlot.RightHand));
             return true;
         }

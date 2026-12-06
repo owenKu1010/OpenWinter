@@ -261,6 +261,7 @@ public static partial class ForkRods
         var k = EffectConstants.Of(w);
         var e = new Effect { Type = k["EFFECT_TYPE_ABILITY_DECREASE"], SubType = k.Supernatural, Creator = a.Attacker.Id, SpellId = -1 };
         e.Ints[0] = ability; e.Ints[1] = amount; e.Ints[2] = permanent ? 0 : 1;
+        if (permanent) e.Tag = ForkAbilityRecovery.DrainTag;     // drain, not damage: it doesn't wear off
         w.System<EffectSystem>().Apply(e, k.Permanent, t, 0);
         w.Output?.SendMessage(t, permanent ? $"Your {ability switch { NwRules.AbilityStr => "Strength", _ => "Constitution" }} is drained: {amount}." : $"{(ability == NwRules.AbilityStr ? "Strength" : "Constitution")} damage: {amount}.");
     }

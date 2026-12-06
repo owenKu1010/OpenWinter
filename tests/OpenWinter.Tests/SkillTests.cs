@@ -1646,6 +1646,81 @@ public class SkillTests
     }
 
     [DataFact]
+    public void ATrapWithAnAttackBonusRollsToHitAndATrapSenseHolderIsHarderToHitAndAMissLeavesTheScriptUnrun()
+    {
+        var f = FlatArea();
+        var victim = f.Spawn("victim", 20.5f, 20, pc: true);
+        GameObject Trap(int bonus)
+        {
+            var t = TrapSystem.CreateAt(f.World, 0, new Location(f.Area.Id, new Vector3(20, 20, 0), 0), 2f, "ATK_TRAP", 1, "", "")!;
+            if (bonus > -100) t.Locals.Ints[TrapSystem.AttackLocal] = bonus;
+            return t;
+        }
+        int ac = CreatureRules.ArmorClass(f.World, victim, null).Total;
+        void Die(int n) => OpenWinter.Game.Rules.ForkConditions.D20 = () => n;
+        try
+        {
+            Die(10);
+            Assert.Equal(TrapSystem.AttackNone, TrapSystem.Attack(f.World, Trap(-1000), victim));            // no bonus given: no attack roll, as before
+            Assert.Equal(TrapSystem.AttackHit, TrapSystem.Attack(f.World, Trap(ac - 10), victim));             // 10 + bonus = its armour class: hits
+            Assert.Equal(TrapSystem.AttackMissed, TrapSystem.Attack(f.World, Trap(ac - 11), victim));
+            Die(20); Assert.Equal(TrapSystem.AttackHit, TrapSystem.Attack(f.World, Trap(-50), victim));          // a natural 20 hits whatever
+            Die(1); Assert.Equal(TrapSystem.AttackMissed, TrapSystem.Attack(f.World, Trap(50), victim));        // and a 1 misses
+            var miss = Trap(ac - 11);
+            Die(10);
+            TrapSystem.Fire(f.World, miss, victim);
+            Assert.Equal(0, miss.Locals.Ints[TrapSystem.AttackResultLocal]);
+            // A barbarian of level 6 has trap sense +2, which counts on its armour class against the trap's attack as well.
+            victim.Classes.Add(new CreatureClass { Class = NwRules.ClassBarbarian, Level = 6 });
+            int guarded = CreatureRules.ArmorClass(f.World, victim, null).Total + TrapSystem.AttackArmour(f.World, victim);
+            Assert.Equal(ac + 2, guarded);
+            Assert.Equal(TrapSystem.AttackMissed, TrapSystem.Attack(f.World, Trap(ac - 10), victim));
+            f.World.Module.Locals.Ints[SkillSystem.ClassicRulesVariable] = 1;
+            Assert.Equal(TrapSystem.AttackNone, TrapSystem.Attack(f.World, Trap(50), victim));               // the classic rules: none
+        }
+        finally { OpenWinter.Game.Rules.ForkConditions.D20 = null; }
+    }
+
+    [DataFact]
+    public void ALockedDoorGivesWayToAStrengthCheckAndAContainerOnlyUnlocks()
+    {
+        var f = FlatArea();
+        var combat = f.World.System<OpenWinter.Game.Combat.CombatSystem>();
+        var pc = f.Spawn("strong", 20, 20, pc: true);
+        var door = new Door { Tag = "locked_door", Locked = true, Hardness = 5, HitPoints = 10, CurrentHitPoints = 10 };
+        f.World.AddToArea(door, f.Area, new Vector3(21, 20, 0), 0);
+        var chest = new Placeable { Tag = "locked_chest", Locked = true, Hardness = 5, HitPoints = 10, CurrentHitPoints = 10 };
+        f.World.AddToArea(chest, f.Area, new Vector3(20, 21, 0), 0);
+        Assert.Equal(16, OpenWinter.Game.Combat.CombatSystem.BreakDc(door));
+        door.Hardness = 8;
+        Assert.Equal(28, OpenWinter.Game.Combat.CombatSystem.BreakDc(door));
+        door.Locals.Ints[OpenWinter.Game.Combat.CombatSystem.BreakDcLocal] = 21;
+        Assert.Equal(21, OpenWinter.Game.Combat.CombatSystem.BreakDc(door));
+        try
+        {
+            OpenWinter.Game.Rules.ForkConditions.D20 = () => 1;                                               // a natural 1 holds
+            OpenWinter.Game.Combat.TurnEconomy.NewRound(pc);
+            Assert.Equal(OpenWinter.Game.Combat.CombatSystem.ForceHeld, combat.ForceOpen(pc, door));
+            Assert.True(door.Locked);
+            OpenWinter.Game.Rules.ForkConditions.D20 = () => 20;
+            OpenWinter.Game.Combat.TurnEconomy.NewRound(pc);
+            Assert.Equal(OpenWinter.Game.Combat.CombatSystem.ForceOpened, combat.ForceOpen(pc, door));
+            Assert.False(door.Locked);
+            Assert.True(door.Broken);
+            OpenWinter.Game.Combat.TurnEconomy.NewRound(pc);
+            Assert.Equal(OpenWinter.Game.Combat.CombatSystem.ForceCannot, combat.ForceOpen(pc, door));       // already broken
+            Assert.Equal(OpenWinter.Game.Combat.CombatSystem.ForceOpened, combat.ForceOpen(pc, chest));
+            Assert.False(chest.Locked);
+            Assert.False(chest.IsDestroyed);
+            chest.Locked = true;
+            OpenWinter.Game.Combat.TurnEconomy.NewRound(pc);
+            f.World.Module.Locals.Ints[SkillSystem.ClassicRulesVariable] = 1;
+            Assert.Equal(OpenWinter.Game.Combat.CombatSystem.ForceClassic, combat.ForceOpen(pc, chest));
+        }
+        finally { OpenWinter.Game.Rules.ForkConditions.D20 = null; }
+    }
+
+    [DataFact]
     public void ControlWaterFloodsAndDrainsThePoolAndPutsItBack()
     {
         var f = PoolArea();

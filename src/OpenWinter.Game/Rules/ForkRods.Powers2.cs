@@ -17,7 +17,7 @@ namespace OpenWinter.Game.Rules;
 /// can't be held).</item>
 /// <item>Alertness (a +1 light mace): +1 insight to initiative while wielded; used, the holder chooses one of the spells the book lists that
 /// the game has (detect evil / good / chaos / law, detect magic, discern lies, light, see invisibility, looked up by label), cast on her at
-/// caster level 11, or the alarm (creatures hostile to her within 120 feet, as the enemy rod's reading). Not done: the planted rod's other powers.</item>
+/// caster level 11, or plants the rod (<see cref="Plant"/>: the warning of those who mean her harm with Prayer, and Animate Objects, once a day each).</item>
 /// <item>Flailing: used, the holder chooses its form (rod, or a +3 dire flail: a dire mace, the game's double weapon of the same dice) or
 /// its protection (+4 deflection to AC and +4 resistance on saves for 10 minutes, once a day).</item>
 /// <item>Lordly Might (a +1 light mace): hold person on a touch (Will DC 14; the Hold Person spell at caster level 19), fear on the enemies
@@ -31,7 +31,8 @@ public static partial class ForkRods
     public const string EffectAbsorb = "absorb", EffectAlert = "alert", EffectFlail = "flail", EffectLordly = "lordly";
     public const string StoredLocal = "OW_ROD_STORED", AbsorbedLocal = "OW_ROD_ABSORBED", ReleaseLocal = "OW_ROD_RELEASE", FormLocal = "OW_ROD_FORM";
     public const int AbsorbMax = 50;
-    public const float AlarmRange = 36.6f, FearRange = 3.05f;
+    public const float AlarmRange = 36.6f, FearRange = 3.05f, PrayerRange = 6.1f, AnimateReach = 1.5f;
+    public const int PlantWarning = -2, PlantAnimate = -3;
     const int BaseRod = 44, DireMace = 32, Longsword = 1, Battleaxe = 2, Shortspear = 58;
     static readonly string[] AlertSpells = ["Detect_Evil", "Detect_Good", "Detect_Chaos", "Detect_Law", "DetectMagic", "Discern_Lies", "Light", "See_Invisibility"];
 
@@ -127,14 +128,15 @@ public static partial class ForkRods
         return 0;
     }
 
-    static List<(string Text, int Spell)> AlertOptions(World w)
+    public static List<(string Text, int Spell)> AlertOptions(World w)
     {
         var list = new List<(string, int)>();
         var t = SpellTable.Table(w);
         foreach (var label in AlertSpells)
             for (int r = 0; r < t.RowCount; r++)
                 if (t.Get(r, "Label").Equals(label, StringComparison.OrdinalIgnoreCase)) { list.Add((label.Replace('_', ' ').Replace("DetectMagic", "Detect Magic"), r)); break; }
-        list.Add(("Alarm: sense those who mean you harm", -1));
+        list.Add(("Plant the rod: it warns of those who mean you harm", PlantWarning));
+        list.Add(("Plant the rod: animate objects", PlantAnimate));
         return list;
     }
 
@@ -142,8 +144,43 @@ public static partial class ForkRods
     {
         var options = AlertOptions(w);
         if (rod.IsDestroyed || choice < 0 || choice >= options.Count) return false;
-        if (options[choice].Spell < 0) return Detect(w, c, AlarmRange);
+        if (options[choice].Spell < 0) return Plant(w, c, rod, options[choice].Spell);
         w.System<SpellSystem>().RunImpact(c, new SpellCastInfo { SpellId = options[choice].Spell, CasterLevel = 11, Target = c.Id, TargetLocation = c.Location, SpellLevel = SpellTable.Innate(w, options[choice].Spell), CastItem = rod.Id });
+        return true;
+    }
+
+    /// <summary>
+    /// The rod's head is pushed into the ground (a standard action). Warning (once a day): the rod lies on the ground ten minutes
+    /// (<see cref="ForkRodAlert"/>) feeling those within 120 feet who mean the holder harm; at once the creatures friendly to her within 20 feet are
+    /// blessed as by Prayer (caster level 11) and told where those hostile within 120 feet are (notify "rod-detect" kind "alert"). Animate objects (once a day):
+    /// the spell at caster level 11 where the rod stands (eleven small objects for eleven rounds).
+    /// </summary>
+    public static bool Plant(World w, Creature c, Item rod, int mode)
+    {
+        if (c.Area is not { } area || !Once(w, c, rod, mode == PlantWarning ? "plant" : "animate")) return false;
+        var spot = c.Position + new Vector3(MathF.Cos(c.Facing * MathF.PI / 180), MathF.Sin(c.Facing * MathF.PI / 180), 0) * AnimateReach;
+        var at = new Location(area.Id, spot, c.Facing);
+        if (!w.Inventory.Drop(rod, at, c)) return false;
+        if (mode == PlantAnimate)
+        {
+            int spell = Math.Max(SpellNamed(w, "Animate_Objects"), SpellNamed(w, "AnimateObjects"));
+            if (spell < 0) { w.Output?.SendMessage(c, "The rod stirs nothing."); return true; }
+            w.System<SpellSystem>().RunImpact(c, new SpellCastInfo { SpellId = spell, CasterLevel = 11, Target = GameObject.InvalidId, TargetLocation = new Location(area.Id, rod.Position, c.Facing), SpellLevel = SpellTable.Innate(w, spell), CastItem = rod.Id });
+            return true;
+        }
+        rod.Locals.Ints[ForkRodAlert.UntilLocal] = (int)w.Time + ForkRodAlert.Minutes * 60;
+        rod.Locals.Ints[HolderLocal] = (int)c.Id;
+        rod.Locals.Touch(ForkRodAlert.UntilLocal); rod.Locals.Touch(HolderLocal);
+        w.System<ForkRodAlert>().Watch(rod);
+        if (SpellNamed(w, "Prayer") is >= 0 and var prayer)
+            w.System<SpellSystem>().RunImpact(c, new SpellCastInfo { SpellId = prayer, CasterLevel = 11, Target = c.Id, TargetLocation = c.Location, SpellLevel = SpellTable.Innate(w, prayer), CastItem = rod.Id });
+        var hostile = ForkRodAlert.Hostiles(w, c, rod.Position, AlarmRange);
+        var list = hostile.Select(o => { var d = o.Position - rod.Position; return new { id = o.Id, bearing = (int)Math.Round((Math.Atan2(d.X, d.Y) * 180 / Math.PI + 360) % 360), distance = Math.Round(Vector3.Distance(o.Position, rod.Position), 1) }; }).ToList();
+        foreach (var friend in area.Objects.OfType<Creature>().Where(o => !o.IsDead && !o.IsDestroyed && o.HasPlayer && Vector3.Distance(o.Position, rod.Position) <= PrayerRange && (o == c || !w.Factions.IsEnemyOf(o, c) && !w.Factions.IsEnemyOf(c, o))))
+        {
+            w.Output?.Notify("rod-detect", friend, new { kind = "alert", count = list.Count, nearest = list.FirstOrDefault(), list }, friend);
+            w.Output?.SendMessage(friend, list.Count == 0 ? "The rod is planted: no enemies are near." : $"The rod is planted: {list.Count} not friendly within 120 feet.");
+        }
         return true;
     }
 

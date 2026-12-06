@@ -13,15 +13,15 @@ namespace OpenWinter.Game.Rules;
 /// <summary>
 /// Request 397, last batch (DMG 3.5 p.236-239), tabletop rules only.
 /// <list type="bullet">
-/// <item>Flame Extinguishing (ApiLevel 113): ten charges a day (the row's Uses; item ints OW_ROD_USED and OW_ROD_USED_DAY). Used, it
+/// <item>Flame Extinguishing (ApiLevel 113, 137): ten charges a day (the row's Uses; item ints OW_ROD_USED and OW_ROD_USED_DAY). Used, it
 /// offers what is within 3 m that it can put out (prompt-choice): a creature on fire or a non-magical fire of Medium size or smaller costs
 /// nothing; a non-magical fire of Large size or more and a magical one of Medium or smaller (the fire of a burning weapon, a fire spell
-/// on a creature) 1; a magical fire of Large or more (an area of a fire spell) 2; a blow with the rod on a creature of the Fire subtype
-/// 6d6 for 3. Areas of effect count as fire when their vfx_persistent label holds FIRE or FLAME, as magical when a spell placed them
-/// and as Large when the radius is over 1.5 m (5 feet). Not as the book: a magical fire that "is suppressed six rounds" is, on a
-/// creature's spell, put out for good (the rod dispels at caster level 12); only the flames of a weapon (temporary or not) are
-/// suppressed and come back after six rounds; the fire creature's own flames aren't suppressed; the spell-countering of an
-/// instantaneous fire spell with a readied action is not done.</item>
+/// on a creature, a fire creature's own flames) 1 (2 for a Large fire creature); a magical fire of Large or more (an area of a fire spell) 2;
+/// a blow with the rod on a creature of the Fire subtype 6d6 for 3. A lasting magical flame is held down six rounds and burns again
+/// (<see cref="ForkRodFlame"/>: a weapon's flame, the fire effects of a spell on a creature, a fire creature's natural fire damage and its auras),
+/// not dispelled. A fire spell cast while the holder, rod in the pack, waits in a counterspell action (<see cref="CounterFire"/>) and she stands within
+/// 20 feet of where it lands is put out for 2 shots. Areas of effect count as fire when their vfx_persistent label holds FIRE or FLAME, as magical when a
+/// spell placed them and as Large when the radius is over 1.5 m (5 feet).</item>
 /// <item>Wonder (ApiLevel 114): used, d% on the table fork_rod_wonder (Min Max Kind Spell DC Arg; the engine has its own, see
 /// <see cref="WonderTable"/>, a module may bring one). Arg: where (self, target, ahead:metres), cl:n (caster level), more per Kind.
 /// Kinds not done as the book are marked in docs/FORK_API.md.</item>
@@ -32,7 +32,7 @@ public static partial class ForkRods
     public const string EffectFlame = "flame", EffectWonder = "wonder", WonderTable = "fork_rod_wonder";
     public const string UsedLocal = "OW_ROD_USED", UsedDayLocal = "OW_ROD_USED_DAY";
     public const float FlameReach = 3.05f, LargeFire = 1.5f;
-    public const int FlameLevel = 12;
+    public const int FlameLevel = 12, MediumSize = 3;
 
     [ModuleInitializer]
     internal static void RegisterWonder() => ResMan.BuiltInTables.TryAdd(WonderTable, BuiltInWonder);
@@ -50,7 +50,7 @@ public static partial class ForkRods
             "21 25 Thoughts **** 0 ****",
             "26 30 Spell Stinking_Cloud 15 ahead:9;cl:10",
             "31 33 Rain **** 0 18.3",
-            "34 36 Summon **** 0 Summon_Creature_V;Summon_Creature_VI;Summon_Creature_I",
+            "34 36 Summon **** 0 zh_wonder_rhino;zh_wonder_eleph;zh_wonder_rat",
             "37 46 Spell Lightning_Bolt 15 ahead:21;cl:6",
             "47 49 Blind **** 14 7.6;2",
             "50 53 Size **** 13 enlarge",
@@ -100,7 +100,7 @@ public static partial class ForkRods
         rod.Locals.Touch(UsedLocal); rod.Locals.Touch(UsedDayLocal);
     }
 
-    public enum FlameKind { Creature, Area, WeaponFire, SpellFire, FireCreature }
+    public enum FlameKind { Creature, Area, WeaponFire, SpellFire, FireCreature, OwnFlames }
 
     public readonly record struct FlameOption(string Text, FlameKind Kind, uint Id, int Cost);
 
@@ -121,7 +121,12 @@ public static partial class ForkRods
             if (charges >= 1 && c.Equipment.Values.Any(BurningWeapon)) list.Add(new($"Smother the flames of {name}'s weapon (6 rounds)", FlameKind.WeaponFire, c.Id, 1));
             if (charges >= 1 && c.Effects.Any(e => e.SpellId >= 0 && (ForkDescriptorResistance.Descriptors(w, null, e.SpellId) & ForkElementals.FireDescriptor) != 0))
                 list.Add(new($"Put out the magical fire on {name}", FlameKind.SpellFire, c.Id, 1));
-            if (charges >= 3 && c != user && ForkRaceGaps.HasSubtype(w, c, "Fire")) list.Add(new($"Strike {name}, a creature of fire (6d6)", FlameKind.FireCreature, c.Id, 3));
+            if (c != user && ForkRaceGaps.HasSubtype(w, c, "Fire"))
+            {
+                int own = c.Size > MediumSize ? 2 : 1;                                   // Large or more: two shots
+                if (charges >= own && !ForkRodFlame.Out(w, c)) list.Add(new($"Smother the flames of {name} (6 rounds)", FlameKind.OwnFlames, c.Id, own));
+                if (charges >= 3) list.Add(new($"Strike {name}, a creature of fire (6d6)", FlameKind.FireCreature, c.Id, 3));
+            }
         }
         foreach (var a in (user.Area?.Objects.OfType<AreaOfEffect>() ?? []).Where(a => !a.IsDestroyed && IsFireArea(a) && a.EdgeDistance(user.Position) <= FlameReach).ToList())
         {
@@ -160,7 +165,10 @@ public static partial class ForkRods
                 w.Destroy(area);
                 break;
             case FlameKind.SpellFire when thing is Creature c:
-                if (w.System<EffectSystem>().DispelSpells(c, FlameLevel + 10, s => (ForkDescriptorResistance.Descriptors(w, null, s) & ForkElementals.FireDescriptor) != 0) == 0) return false;
+                if (w.System<ForkRodFlame>().Smother(c, own: false) == 0) return false;      // held down six rounds, not dispelled
+                break;
+            case FlameKind.OwnFlames when thing is Creature fiery:
+                if (w.System<ForkRodFlame>().Smother(fiery, own: true) == 0) return false;
                 break;
             case FlameKind.WeaponFire when thing is Creature holder:
                 Smother(w, holder);
@@ -172,6 +180,21 @@ public static partial class ForkRods
             default: return false;
         }
         SpendCharges(w, rod, o.Cost);
+        return true;
+    }
+
+    /// <summary>
+    /// "To put out an instantaneous fire spell the rod must be within its area, and the holder counters it with a readied action": a fire-descriptor spell is
+    /// cast and the holder of a rod waits in a counterspell action aimed at its caster (<see cref="CounterSpellAction"/>), within 20 feet of where it lands
+    /// (the target's place), and the rod has two shots left. The shots are spent and the spell is countered; no slot, no Spellcraft. True when it was.
+    /// </summary>
+    public static bool CounterFire(World w, Creature c, SpellCastInfo info, Vector3 landing)
+    {
+        if (ForkMetaMagic.Classic(w) || (ForkDescriptorResistance.Descriptors(w, null, info.SpellId) & ForkElementals.FireDescriptor) == 0 || Vector3.Distance(c.Position, landing) > 6.1f) return false;
+        var rod = w.Inventory.AllItems(c).FirstOrDefault(i => !i.IsDestroyed && RowEffect(w, i, out var e) >= 0 && e == EffectFlame && Charges(w, i) >= 2);
+        if (rod == null) return false;
+        SpendCharges(w, rod, 2);
+        w.Output?.SendMessage(c, "The rod puts out the flames of the spell.");
         return true;
     }
 
@@ -221,6 +244,48 @@ public static partial class ForkRods
         return (user.Position + dir * (target != null ? Math.Min(metres, Vector3.Distance(target.Position, user.Position)) : metres), user.Facing);
     }
 
+    public const float PatternHalfWidth = 4.57f;
+
+    /// <summary>A servant (a summoned creature from the blueprint) serves the user for the seconds, then is gone. Null when the module has no such creature.</summary>
+    public static Creature? Servant(World w, Creature user, string resref, Vector3 at, float seconds)
+    {
+        if (user.Area is not { } area || resref.Length == 0 || w.Creatures.FromBlueprint(resref.ToLowerInvariant()) is not { } servant) return null;
+        servant.Master = user.Id;
+        servant.AssociateType = Society.AssociateService.Summoned;
+        servant.Faction = w.Factions.FactionOf(user) ?? user.Faction;
+        if (area.Walkmesh.GroundHeight(at.X, at.Y, at.Z, 2f) is { } z) at.Z = z;
+        w.Inventory.FireSpawnAcquires(servant);
+        w.AddToArea(servant, area, at, user.Facing);
+        w.RunEvent(servant, "ScriptSpawn", new Scripting.EventContext());
+        w.After(seconds, () => { if (!servant.IsDestroyed) w.Destroy(servant); });
+        return servant;
+    }
+
+    /// <summary>The gems of the rod fall where they flew: a stack of gold pieces (a gem is worth one) on the ground there.</summary>
+    static void GemsFall(World w, Creature user, Areas.Area area, Vector3 at, int count)
+    {
+        var coins = w.Items.FromBlueprint("nw_it_gold001");
+        if (coins == null) return;
+        coins.StackSize = count;
+        w.Register(coins);
+        if (!w.Inventory.Drop(coins, new Location(area.Id, at, 0), user)) w.Destroy(coins);
+    }
+
+    /// <summary>The weather of the area is rain for a round, then what it was (where there is weather: not indoors).</summary>
+    static void Downpour(World w, Areas.Area area)
+    {
+        if (area.IsInterior) return;
+        var env = WorldObjects.AreaSettings.Of(w, area);
+        int was = env.WeatherOverride;
+        env.WeatherOverride = 1;
+        w.Output?.Notify("weather", area, WorldObjects.WeatherSystem.Data(area, env));
+        w.After(6, () =>
+        {
+            if (env.WeatherOverride == 1) env.WeatherOverride = was;
+            w.Output?.Notify("weather", area, WorldObjects.WeatherSystem.Data(area, env));
+        });
+    }
+
     /// <summary>The rod of wonder works the d% roll (at the user's own target, or in front of her). True when it did something (or told what).</summary>
     public static bool Wonder(World w, Creature user, Item rod, GameObject? target, int roll, bool delusion = false)
     {
@@ -260,35 +325,38 @@ public static partial class ForkRods
                 var fire = w.System<ForkBurning>();
                 foreach (var c in area.Objects.OfType<Creature>().Where(c => Vector3.Distance(c.Position, user.Position) <= range)) fire.Extinguish(c);
                 foreach (var a in area.Objects.OfType<AreaOfEffect>().Where(a => IsFireArea(a) && Vector3.Distance(a.Position, user.Position) <= range && AreaCost(a) == 0).ToList()) w.Destroy(a);
-                w.Output?.SendMessage(user, "A heavy rain falls for a round.");   // not as the book: it only puts out the plain fires
+                Downpour(w, area);
+                w.Output?.SendMessage(user, "A heavy rain falls for a round.");
                 return true;
             }
             case "Summon":
             {
                 int pick = combat.Dice.Roll(100);
-                string name = pick <= 25 ? args[0] : pick <= 50 ? args[Math.Min(1, args.Length - 1)] : args[^1];
-                int id = SpellNamed(w, name);
-                if (id < 0) return true;
+                string resref = pick <= 25 ? args[0] : pick <= 50 ? args[Math.Min(1, args.Length - 1)] : args[^1];   // a rhino, an elephant or a rat
                 var (at, facing) = Aim(user, null, "ahead:3");
-                w.System<SpellSystem>().RunImpact(user, new SpellCastInfo { SpellId = id, CasterLevel = 10, Target = GameObject.InvalidId, TargetLocation = new Location(area.Id, at, facing), SpellLevel = SpellTable.Innate(w, id), CastItem = rod.Id });   // not as the book: the nearest summon-monster spells
+                if (Servant(w, user, resref, at, 60f) == null) w.Output?.SendMessage(user, "The rod calls, and nothing answers.");
                 return true;
             }
             case "Blind":
             {
                 float reach = float.Parse(args[0], System.Globalization.CultureInfo.InvariantCulture);
                 int rounds = args.Length > 1 ? int.Parse(args[1]) : 2;
-                bool roundsAreDice = reach > 10;                      // the rainbow pattern: 1d6 rounds in front; the butterflies: 2 rounds all round
+                bool pattern = reach > 10;                            // the rainbow pattern: 40 x 30 feet in front, 1d6 rounds (Fortitude); the butterflies: 25 feet all round, 2 rounds (Reflex), the user too
                 var dir = Aim(user, target, "ahead:1").At - user.Position;
                 var way = dir.LengthSquared() > 0.01f ? new Vector2(dir.X, dir.Y) : new Vector2(MathF.Cos(user.Facing * MathF.PI / 180), MathF.Sin(user.Facing * MathF.PI / 180));
                 way = Vector2.Normalize(way);
                 foreach (var c in area.Objects.OfType<Creature>().Where(c => !c.IsDead && !c.IsDestroyed).ToList())
                 {
                     var rel = new Vector2(c.Position.X - user.Position.X, c.Position.Y - user.Position.Y);
-                    if (rel.Length() > reach) continue;
-                    if (roundsAreDice && c != user && rel.LengthSquared() > 0.01f && Vector2.Dot(rel, way) / rel.Length() < 0.7f) continue;   // not as the book: a 90-degree fan, not the 40 x 30 feet
-                    int save = roundsAreDice ? NwRules.SaveFort : NwRules.SaveReflex;
+                    if (pattern)
+                    {
+                        float along = Vector2.Dot(rel, way), across = MathF.Abs(way.X * rel.Y - way.Y * rel.X);
+                        if (c == user || along < 0 || along > reach || across > PatternHalfWidth) continue;
+                    }
+                    else if (rel.Length() > reach) continue;
+                    int save = pattern ? NwRules.SaveFort : NwRules.SaveReflex;
                     if (combat.SavingThrow(c, save, dc, NwRules.SaveTypeAll, user) != 0) continue;
-                    int secs = (roundsAreDice ? combat.Dice.Roll(rounds) : rounds) * 6;
+                    int secs = (pattern ? combat.Dice.Roll(rounds) : rounds) * 6;
                     w.System<EffectSystem>().Apply(new Effect { Type = k["EFFECT_TYPE_BLINDNESS"], SubType = k.Magical, Creator = user.Id, SpellId = -1 }, k.Temporary, c, secs);
                 }
                 return true;
@@ -297,14 +365,8 @@ public static partial class ForkRods
             {
                 var who = arg == "shrink" ? user : target as Creature;
                 if (who == null) return true;
-                if (arg != "shrink" && combat.SavingThrow(who, NwRules.SaveFort, dc, NwRules.SaveTypeAll, user) == 0) return true;
-                int sign = arg == "shrink" ? -1 : 1;
-                foreach (var (ability, amount) in new[] { (NwRules.AbilityStr, 2 * sign), (NwRules.AbilityDex, -2 * sign) })   // not as the book: the size is not changed, only what enlarge or reduce person gives
-                {
-                    var e = new Effect { Type = k[amount > 0 ? "EFFECT_TYPE_ABILITY_INCREASE" : "EFFECT_TYPE_ABILITY_DECREASE"], SubType = k.Magical, Creator = user.Id, SpellId = -1 };
-                    e.Ints[0] = ability; e.Ints[1] = Math.Abs(amount);
-                    w.System<EffectSystem>().Apply(e, k.Temporary, who, 600f);
-                }
+                if (arg != "shrink" && combat.SavingThrow(who, NwRules.SaveFort, dc, NwRules.SaveTypeAll, user) != 0) return true;   // a passed Fortitude save keeps it away
+                if (ForkSizeChange.Change(w, who, arg == "shrink" ? -1 : 1, 600f, user.Id, 10) != ForkSizeChange.Done) w.Output?.SendMessage(user, "The rod's magic finds no change to make in that size.");
                 return true;
             }
             case "Gems":
@@ -314,8 +376,9 @@ public static partial class ForkRods
                 var way = dir.LengthSquared() > 0.01f ? Vector2.Normalize(new Vector2(dir.X, dir.Y)) : new Vector2(MathF.Cos(user.Facing * MathF.PI / 180), MathF.Sin(user.Facing * MathF.PI / 180));
                 var hit = area.Objects.OfType<Creature>().Where(c => c != user && !c.IsDead && !c.IsDestroyed && Vector2.Dot(new Vector2(c.Position.X - user.Position.X, c.Position.Y - user.Position.Y), way) is > 0 and var along && along <= reach
                     && Math.Abs(way.X * (c.Position.Y - user.Position.Y) - way.Y * (c.Position.X - user.Position.X)) <= 1.5f).ToList();
+                GemsFall(w, user, area, user.Position + new Vector3(way.X, way.Y, 0) * reach, combat.Dice.Roll(31) + 9);   // ten to forty gems, a gold piece each
                 if (hit.Count == 0) return true;
-                int total = combat.Dice.Roll(5, 4);
+                int total = combat.Dice.Roll(5, 4);                    // the hits (a point each) of the gems, shared among those in their way
                 foreach (var c in hit) HitPoints.Damage(w, c, user.Id, Math.Max(1, total / hit.Count), CombatK.DamagePiercing);
                 return true;
             }

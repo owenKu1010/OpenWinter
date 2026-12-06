@@ -15,7 +15,8 @@ public class ForkFormTests
         "1 Beast keep **** 6 4 2 2 1 **** **** **** **** **** **** **** **** **** ****\n" +
         "2 Wolfpoly poly 2 **** **** **** **** **** **** **** **** **** **** **** **** **** **** ****\n" +
         "3 Bearpoly poly 2 **** **** 16 2 8 **** **** **** **** **** **** OW_GRAB=1;OW_POUNCE=1 **** **** **** ****\n" +
-        "4 Bigcat keep **** 7 6 **** **** **** **** **** **** **** **** **** OW_RAKE=1d8;OW_TRIP_BITE=1;OW_X= **** ruin_if_bigger **** ****\n";
+        "4 Bigcat keep **** 7 6 **** **** **** **** **** **** **** **** **** OW_RAKE=1d8;OW_TRIP_BITE=1;OW_X= **** ruin_if_bigger **** ****\n" +
+        "5 Snake keep **** 8 0 **** **** **** **** **** **** **** **** **** **** **** drop_worn **** ****\n";
 
     static (ModuleTransitionTests.Fixture F, World W, Creature Pc) Setup()
     {
@@ -128,6 +129,54 @@ public class ForkFormTests
         Assert.True(w.Inventory.Equip(pc, vest, EquipSlot.Index(EquipSlot.Chest)));
         ForkForms.Shift(w, pc, "Bigcat");
         Assert.False(vest.IsDestroyed);                                                      // the rule is left out
+    }
+
+    /// <summary>Gear drop_worn (a snake has no body to wear anything on): everything worn (body, head, arms, feet, back, hands, rings, amulet, belt, ammunition) falls to the ground, magic or not (MM glossary, Alternate Form); plot items stay.</summary>
+    [DataFact]
+    public void AFormWithNothingToWearItOnDropsTheGearToTheGround()
+    {
+        var (f, w, pc) = Setup(); using var fx = f;
+        foreach (var worn in pc.Equipment.Values.ToArray()) w.Inventory.Unequip(pc, worn);
+        var coat = w.Inventory.CreateOn("nw_cloth001", pc, 1, "COAT")!;
+        coat.Properties.Add(new ItemProperty { Type = 1, CostTableValue = 1 });
+        Assert.True(w.Inventory.Equip(pc, coat, EquipSlot.Index(EquipSlot.Chest)));
+        Assert.Equal(ForkForms.Done, ForkForms.Shift(w, pc, "Snake"));
+        Assert.False(pc.Equipment.ContainsValue(coat));
+        Assert.False(coat.IsDestroyed);                                                        // dropped, not ruined
+        Assert.Equal(pc.Area, coat.Area);
+        Assert.Equal(1, pc.Locals.Ints[ForkForms.DroppedLocal]);
+        Assert.Equal(ForkForms.Done, ForkForms.Shift(w, pc, ""));
+        var ring = w.Inventory.CreateOn("nw_it_mring001", pc, 1, "RING")!;
+        Assert.True(w.Inventory.Equip(pc, ring, EquipSlot.Index(EquipSlot.LeftRing)));
+        var belt = w.Inventory.CreateOn("nw_it_mbelt001", pc, 1, "BELT")!;
+        w.Inventory.Equip(pc, belt, EquipSlot.Index(EquipSlot.Belt));
+        pc.Equipment[EquipSlot.Belt] = belt;                                                    // whatever the belt asks of its wearer
+        var amulet = w.Inventory.CreateOn("nw_it_mneck001", pc, 1, "AMULET")!;
+        Assert.True(w.Inventory.Equip(pc, amulet, EquipSlot.Index(EquipSlot.Neck)));
+        ForkForms.Shift(w, pc, "Snake");
+        Assert.False(pc.Equipment.ContainsValue(ring));                                        // a snake has no fingers
+        Assert.False(pc.Equipment.ContainsValue(belt));                                        // and no waist
+        Assert.Equal(pc.Area, ring.Area);
+        Assert.Equal(pc.Area, belt.Area);
+        Assert.True(pc.Equipment.ContainsValue(amulet));                                       // an amulet hangs round a neck
+        ForkForms.Shift(w, pc, "");
+        w.Inventory.Unequip(pc, amulet);
+        Assert.False(pc.Locals.Ints.ContainsKey(ForkForms.DroppedLocal));
+        Assert.False(pc.Equipment.ContainsValue(coat));                                        // changing back does not pick it up
+
+        var shirt = w.Inventory.CreateOn("nw_cloth001", pc, 1, "SHIRT")!;
+        shirt.Plot = true;
+        Assert.True(w.Inventory.Equip(pc, shirt, EquipSlot.Index(EquipSlot.Chest)));
+        ForkForms.Shift(w, pc, "Snake");
+        Assert.True(pc.Equipment.ContainsValue(shirt));                                        // plot stays
+        ForkForms.Shift(w, pc, "");
+
+        w.Module.Locals.Ints[World.PnpOff2Variable] = 1 << (int)PnpRule.FormGearRuin - 32;
+        var vest = w.Inventory.CreateOn("nw_cloth001", pc, 1, "VEST")!;
+        w.Inventory.Unequip(pc, shirt);
+        Assert.True(w.Inventory.Equip(pc, vest, EquipSlot.Index(EquipSlot.Chest)));
+        ForkForms.Shift(w, pc, "Snake");
+        Assert.True(pc.Equipment.ContainsValue(vest));                                         // the rule is left out
     }
 
     [DataFact]
