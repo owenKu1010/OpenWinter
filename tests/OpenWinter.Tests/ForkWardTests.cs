@@ -86,6 +86,29 @@ public class ForkWardTests
     }
 
     [DataFact]
+    public void AnAntilifeShellKeepsOutLivingCreaturesOnly()                    // 接口 524
+    {
+        var (w, cleric) = Make();
+        var ward = new ForkWards.Ward { Tag = "SHELL", Feet = 10 };
+        ForkWards.Add(w, cleric, ward);
+        Assert.True(ForkWards.SetTypes(cleric, "SHELL", ForkWards.Living));
+        Assert.False(ForkWards.SetTypes(cleric, "NOPE", "Animal"));
+        var shell = ForkWards.Get(cleric, "SHELL")!;                             // the types are kept with the ward, and saved with it
+        Assert.Equal(ForkWards.Living, shell.Types);
+        var beast = Add(w, cleric.Area!, 50, 20, 6);
+        beast.Race = 24;                                                         // an undead
+        Assert.Equal("Undead", CreatureRules.CreatureType(w, beast));
+        Assert.False(shell.Bars(w, cleric, beast));                              // the dead are not alive
+        beast.Race = 8;
+        Assert.Equal("Animal", CreatureRules.CreatureType(w, beast));
+        Assert.True(shell.Bars(w, cleric, beast));
+        Assert.True(ForkWards.SetTypes(cleric, "SHELL", "Fey;Plant"));
+        Assert.False(ForkWards.Get(cleric, "SHELL")!.Bars(w, cleric, beast));    // an animal isn't of those
+        Assert.True(ForkWards.SetTypes(cleric, "SHELL", ""));
+        Assert.True(ForkWards.Get(cleric, "SHELL")!.Bars(w, cleric, beast));     // no types: everyone
+    }
+
+    [DataFact]
     public void AMagicCircleKeepsOutNongoodSummonedCreatures()
     {
         var (w, cleric) = Make();
@@ -93,13 +116,13 @@ public class ForkWardTests
         ForkWards.Add(w, cleric, ward);
         var demon = Add(w, cleric.Area!, 50, 20, 6);
         demon.GoodEvil = 0;
-        Assert.False(ward.Bars(cleric, demon));                                  // not summoned
+        Assert.False(ward.Bars(w, cleric, demon));                                  // not summoned
         demon.AssociateType = AssociateService.Summoned;
-        Assert.True(ward.Bars(cleric, demon));
+        Assert.True(ward.Bars(w, cleric, demon));
         demon.Master = cleric.Id;
-        Assert.False(ward.Bars(cleric, demon));                                  // the owner's own
+        Assert.False(ward.Bars(w, cleric, demon));                                  // the owner's own
         demon.Master = GameObject.InvalidId;
         demon.GoodEvil = 100;
-        Assert.False(ward.Bars(cleric, demon));
+        Assert.False(ward.Bars(w, cleric, demon));
     }
 }
