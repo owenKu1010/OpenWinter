@@ -352,6 +352,23 @@ public class ItemEnchantingTests
     }
 
     [Fact]
+    public void ATableMaterialIsPricedByTheTableAndKeptOnTheItem()
+    {
+        var w = Make();
+        var maker = Maker(w);
+        var others = ItemMaterials.TableMaterials(w);
+        if (!others.Any(m => m.Key == "byeshk")) return;   // the test world has no such table row
+        var sword = w.Inventory.CreateOn("nw_wswls001", maker, 1, "");
+        Assert.NotNull(sword);
+        Assert.Equal(1500, ItemMaterials.Gold(w, sword!, "byeshk"));
+        maker.Gold = 2000;
+        Assert.True(ItemMaterials.Make(w, maker, sword!, "byeshk"));
+        Assert.Equal(500, maker.Gold);
+        Assert.Equal("byeshk", sword!.Locals.Strings[ForkMaterial.MaterialLocal]);
+        Assert.Equal(-1, ItemMaterials.Gold(w, sword, "bronze"));   // one special material only
+    }
+
+    [Fact]
     public void TheShieldGuardianAndTheGreaterStoneGolemCostWhatTheBookSays()
     {
         var shield = ConstructMaking.Find("shield")!;

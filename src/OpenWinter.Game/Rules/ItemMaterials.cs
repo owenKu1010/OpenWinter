@@ -24,6 +24,58 @@ public static class ItemMaterials
     public const string Mithral = "mithral", Adamantine = "adamantine", ColdIron = "coldiron", Silver = "silver";
     public static readonly string[] All = [Mithral, Adamantine, ColdIron, Silver];
 
+    // The four above have their own rules (and the engine's markers); the other rows of fork_material.2da (W, K) are made through the table.
+    static readonly string[] Own = ["mithral", "adamantine", "cold_iron", "alchemical_silver"];
+
+    /// <summary>The materials of fork_material.2da beyond the four above that an armor, shield or weapon may be made of: (label, name).</summary>
+    public static List<(string Key, string Name)> TableMaterials(World w)
+    {
+        var list = new List<(string, string)>();
+        if (ForkMaterial.Sheet(w) is not { } t) return list;
+        for (int r = 0; r < t.RowCount; r++)
+        {
+            string label = t.Get(r, "Label").Trim();
+            if (label.Length == 0 || Own.Contains(label, StringComparer.OrdinalIgnoreCase)) continue;
+            if (t.Get(r, "Armor").Trim() != "1" && t.Get(r, "Weap").Trim() != "1") continue;
+            list.Add((label, t.Get(r, "Name").Trim()));
+        }
+        return list;
+    }
+
+    /// <summary>Whether the key is one of the four or a table material.</summary>
+    public static bool Known(World w, string key) => All.Contains(key) || TableMaterials(w).Any(m => m.Key == key);
+
+    static bool IsTable(string material) => !All.Contains(material);
+
+    /// <summary>The row of the table for a label (-1: none).</summary>
+    static int TableRow(World w, string label)
+    {
+        var t = ForkMaterial.Sheet(w);
+        if (t == null) return -1;
+        for (int r = 0; r < t.RowCount; r++) if (t.Get(r, "Label").Trim() == label) return r;
+        return -1;
+    }
+
+    /// <summary>The surcharge of a table material: the item's price with the material, less without it, as the engine prices it (the table's own columns).</summary>
+    static int TableGold(World w, Item item, string material)
+    {
+        int row = TableRow(w, material);
+        var t = ForkMaterial.Sheet(w);
+        if (row < 0 || t == null || w.ClassicRules || item.StackSize > 1 || ForkMithral.Is(w, item) || MaterialOf(item) != 0
+            || ForkMaterial.Row(w, item) != ForkMaterial.Unknown || item.Locals.Ints.GetValueOrDefault(Combat.ForkSunder.RuinedLocal) != 0) return -1;
+        var kind = ItemPricing.KindOf(w, item.BaseItem);
+        bool armor = kind is ItemPricing.ItemKind.Armor or ItemPricing.ItemKind.Shield;
+        if (!(armor ? t.Get(row, "Armor").Trim() == "1" : kind == ItemPricing.ItemKind.Weapon && t.Get(row, "Weap").Trim() == "1")) return -1;
+        // Metal against not metal (the table's Druid column: 1 = not metal): a metal material is for metal weapons and armor, a wooden one for what is wooden or hide.
+        bool notMetalMaterial = t.Get(row, "Druid").Trim() == "1";
+        if (kind == ItemPricing.ItemKind.Weapon && notMetalMaterial == MetalWeapon(w, item)) return -1;
+        if (armor && !notMetalMaterial && kind == ItemPricing.ItemKind.Armor && CreatureRules.ArmourItemAC(w, item) <= 0) return -1;
+        int before = w.Inventory.Rules.GoldValue(item);
+        item.Locals.Strings[ForkMaterial.MaterialLocal] = material;
+        try { return Math.Max(0, w.Inventory.Rules.GoldValue(item) - before); }
+        finally { item.Locals.Strings.Remove(ForkMaterial.MaterialLocal); }
+    }
+
     public const int IpMaterial = 85, AdamantineRow = 1, ColdIronRow = 5, AlchemicalSilverRow = 14;
     public const int AdamantineLight = 5000, AdamantineMedium = 10000, AdamantineHeavy = 15000, AdamantineWeapon = 3000, ColdIronMagic = 2000;
     public const int SilverLight = 20, SilverOneHanded = 90, SilverTwoHanded = 180;
@@ -52,6 +104,7 @@ public static class ItemMaterials
     public static int Gold(World w, Item item, string material)
     {
         if (material == Mithral) return ItemMithral.Gold(w, item);
+        if (IsTable(material)) return TableGold(w, item, material);
         if (w.ClassicRules || item.StackSize > 1 || ForkMithral.Is(w, item) || MaterialOf(item) != 0
             || item.Locals.Ints.GetValueOrDefault(Combat.ForkSunder.RuinedLocal) != 0) return -1;
         var kind = ItemPricing.KindOf(w, item.BaseItem);
@@ -86,11 +139,11 @@ public static class ItemMaterials
         if (kind is not (ItemPricing.ItemKind.Armor or ItemPricing.ItemKind.Shield or ItemPricing.ItemKind.Weapon)) return null;
         if (w.ClassicRules) return "Tabletop rules only";
         if (item.StackSize > 1) return "A stack can't be remade";
-        if (ForkMithral.Is(w, item) || MaterialOf(item) != 0) return "Already of a special material";
+        if (ForkMithral.Is(w, item) || MaterialOf(item) != 0 || ForkMaterial.Row(w, item) != ForkMaterial.Unknown) return "Already of a special material";
         if (item.Locals.Ints.GetValueOrDefault(Combat.ForkSunder.RuinedLocal) != 0) return "Ruined";
         if (ForkItemLock.Locked(item)) return "Being worked on";
         if (Gold(w, item, material) >= 0) return "";
-        return material == Adamantine ? "Not metal armor or a metal weapon" : "Only a metal weapon";
+        return IsTable(material) ? "The material doesn't suit this item" : material == Adamantine ? "Not metal armor or a metal weapon" : "Only a metal weapon";
     }
 
     public static List<string> Problems(World w, Creature maker, Item item, string material)
@@ -112,6 +165,14 @@ public static class ItemMaterials
         var why = Problems(w, maker, item, material);
         if (why.Count > 0) { foreach (var m in why) w.Output?.SendMessage(maker, m); return false; }
         int gold = Gold(w, item, material);
+        if (IsTable(material))
+        {
+            w.Inventory.ChangeGold(maker, -gold);
+            item.Locals.Strings[ForkMaterial.MaterialLocal] = material;
+            item.Locals.Touch(ForkMaterial.MaterialLocal);
+            w.Output?.SendMessage(maker, $"Item created: {gold} gold, 0 experience.");
+            return true;
+        }
         int row = material switch { Adamantine => AdamantineRow, ColdIron => ColdIronRow, _ => AlchemicalSilverRow };
         int costTable = w.Resources.TwoDA("itempropdef").GetInt(IpMaterial, "CostTableResRef", 0);
         w.Inventory.ChangeGold(maker, -gold);

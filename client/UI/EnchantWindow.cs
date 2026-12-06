@@ -467,12 +467,17 @@ public partial class EnchantWindow : Control
     {
         _mode = "mithral"; _item = 0; _quote = null;
         string material = d.TryGetProperty("material", out var materialElement) ? materialElement.GetString() ?? "mithral" : "mithral";
-        var current = Materials.FirstOrDefault(m => m.Key == material);
-        if (current.Key == null) current = Materials[0];
+        var all = Materials.ToList();
+        if (d.TryGetProperty("others", out var othersElement) && othersElement.ValueKind == JsonValueKind.Array)
+            foreach (var o in othersElement.EnumerateArray())
+                all.Add((o.GetProperty("key").GetString() ?? "", o.GetProperty("name").GetString() ?? "",
+                    ["The price is what the material table adds to the item's price (gold); an item can be of only one special material."]));
+        var current = all.FirstOrDefault(m => m.Key == material);
+        if (current.Key == null) current = all[0];
         bool fresh = d.TryGetProperty("fresh", out var freshElement) && freshElement.GetBoolean();
         Frame(UiLanguage.T("Make an item of a special material"));
         _left.AddChild(Ui.Button(UiLanguage.T("Back"), () => Session.Request("enchant-pick")));
-        foreach (var m in Materials)
+        foreach (var m in all)
         {
             string key = m.Key;
             var tab = Ui.Button(UiLanguage.T(m.Name), () => Session.Request("mithral-open", new { material = key, fresh }));

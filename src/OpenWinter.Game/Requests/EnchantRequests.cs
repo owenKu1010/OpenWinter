@@ -172,7 +172,7 @@ static class EnchantRequests
     // ------------------------------------------------------------------ mithral
 
     /// <summary>Which special material the page is on ("material": mithral, adamantine, coldiron, silver; mithral when missing).</summary>
-    static string Material(Request r) => ItemMaterials.All.Contains(r.Str("material")) ? r.Str("material") : ItemMaterials.Mithral;
+    static string Material(Request r) => ItemMaterials.Known(r.World, r.Str("material")) ? r.Str("material") : ItemMaterials.Mithral;
 
     /// <summary>The player's armor, shields and weapons, with the price of making each of the material or why it can't be.</summary>
     [ClientRequest("mithral-open")]
@@ -191,7 +191,7 @@ static class EnchantRequests
                 if (why.Length == 0 && total < 0) why = "This item can't be made of that material.";
                 fresh.Add((ItemName(w, plain), new { baseItem, name = ItemName(w, plain), gold = total, afford = why == "" && r.Player.Gold >= total, why }));
             }
-            w.Output?.Notify("mithral-open", r.Player, new { items = fresh.OrderBy(x => x.Name, StringComparer.Ordinal).Select(x => x.Row).ToArray(), material, gold = r.Player.Gold, classic = w.ClassicRules, fresh = true }, r.Player);
+            w.Output?.Notify("mithral-open", r.Player, new { items = fresh.OrderBy(x => x.Name, StringComparer.Ordinal).Select(x => x.Row).ToArray(), others = ItemMaterials.TableMaterials(w).Select(m => new { key = m.Key, name = m.Name }).ToArray(), material, gold = r.Player.Gold, classic = w.ClassicRules, fresh = true }, r.Player);
             return;
         }
         var items = w.Inventory.AllItems(r.Player)
@@ -199,7 +199,7 @@ static class EnchantRequests
             .Where(x => x.why != null)
             .Select(x => new { id = x.item.Id, name = ItemName(w, x.item), gold = x.gold, afford = x.why == "" && r.Player.Gold >= x.gold, why = x.why })
             .ToArray();
-        w.Output?.Notify("mithral-open", r.Player, new { items, material, gold = r.Player.Gold, classic = w.ClassicRules }, r.Player);
+        w.Output?.Notify("mithral-open", r.Player, new { items, others = ItemMaterials.TableMaterials(w).Select(m => new { key = m.Key, name = m.Name }).ToArray(), material, gold = r.Player.Gold, classic = w.ClassicRules }, r.Player);
     }
 
     [ClientRequest("mithral-make")]
