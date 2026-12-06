@@ -2171,6 +2171,25 @@ effect OW_EffectBonusType(effect eEffect, string sType)
     return NWNXPopEffect();
 }
 
+// A temporary size change (enlarge person, reduce person, ...): nStep +1 one size larger, -1 one smaller, for fSeconds,
+// from oCaster at nCasterLevel (dispel magic checks against that level; leave them out for none). Strength +2 Dexterity -2
+// (smaller: the reverse), attack, armour class, reach, the weapons in hand and the model's scale follow the new size.
+// Returns OW_SIZE_DONE (1), OW_SIZE_NOT_APPLICABLE (2: not a creature, polymorphed, already the smallest or largest, immune),
+// OW_SIZE_CANCELLED (3: the opposite change was on it, both end), 0 on an old engine. The same size change again replaces the old one.
+const int OW_SIZE_DONE = 1;
+const int OW_SIZE_NOT_APPLICABLE = 2;
+const int OW_SIZE_CANCELLED = 3;
+int OW_SizeChange(object oTarget, int nStep, float fSeconds, object oCaster = OBJECT_INVALID, int nCasterLevel = 0)
+{
+    NWNXPushObject(oTarget);
+    NWNXPushInt(nStep);
+    NWNXPushFloat(fSeconds);
+    NWNXPushObject(oCaster);
+    NWNXPushInt(nCasterLevel);
+    NWNXCall("NWNX_OpenWinter", "SizeChange");
+    return NWNXPopInt();
+}
+
 // 3.5 conditions (PHB glossary). On an old engine these are the game's own effects without the engine's extras.
 const string OW_CONDITION_FASCINATED = "FASCINATED";
 const string OW_CONDITION_SICKENED = "SICKENED";
@@ -2224,6 +2243,23 @@ effect OW_EffectFascinated(int nDC = 0, int nSave = SAVING_THROW_WILL)
 effect OW_EffectCalmed()
 {
     return OW_MarkCondition(EffectVisualEffect(VFX_DUR_MIND_AFFECTING_POSITIVE), OW_CONDITION_CALMED);
+}
+
+// Marks eEffect as a curse for Remove Curse (PHB p.272) without making it one for everything else: the effect stays
+// what it is (a paralysis stays a paralysis: Remove Paralysis, Freedom of Movement still see it), and Remove Curse also
+// lifts it. The mark is the effect tag OW_CURSE, so it replaces any other tag on eEffect. A supernatural effect is
+// still not dispelled; Remove Curse takes it (nw_s0_remeffect). Needs the patched nw_s0_remeffect; on an unpatched
+// script the effect is simply the game's own.
+const string OW_CURSE_TAG = "OW_CURSE";
+effect OW_EffectCurse(effect eEffect)
+{
+    return TagEffect(eEffect, OW_CURSE_TAG);
+}
+
+// Whether eEffect is a curse to Remove Curse: the game's own EffectCurse, or one marked with OW_EffectCurse.
+int OW_GetIsCurseEffect(effect eEffect)
+{
+    return GetEffectType(eEffect) == EFFECT_TYPE_CURSE || GetEffectTag(eEffect) == OW_CURSE_TAG;
 }
 
 // Whether oCreature has the condition sKind: OW_YES, OW_NO, OW_OLD_ENGINE.
@@ -5960,6 +5996,21 @@ int OW_SetRebirth(object oCreature, string sAnchorTag, string sDays = "1d10")
     NWNXPushString(sAnchorTag);
     NWNXPushString(sDays);
     NWNXCall("NWNX_OpenWinter", "RebirthBind");
+    return NWNXPopInt();
+}
+
+// Request 533c. Binds oCreature (not a player's character) to rise again without an object, the way of a ghost (MM p.147): it
+// comes back sDays dice of days after dying ("2d4"; empty unbinds) if 1d20 plus its Hit Dice reaches nDC (0: no check), where
+// the object tagged sHomeTag stands, or else where its corpse lies. A failed check: it just dies. The same returns as OW_SetRebirth;
+// OW_GetRebirthHours, OW_CancelRebirth and the event OW_ON_REBIRTH (no ANCHOR) work for it too. fork_rebirth.2da binds a template's
+// carriers by data (see docs/FORK_API.md).
+int OW_SetRevenant(object oCreature, string sDays = "2d4", int nDC = 16, string sHomeTag = "")
+{
+    NWNXPushObject(oCreature);
+    NWNXPushString(sDays);
+    NWNXPushInt(nDC);
+    NWNXPushString(sHomeTag);
+    NWNXCall("NWNX_OpenWinter", "RevenantBind");
     return NWNXPopInt();
 }
 

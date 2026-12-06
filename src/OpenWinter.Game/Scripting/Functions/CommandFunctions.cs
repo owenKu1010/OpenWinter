@@ -177,6 +177,7 @@ static class CommandFunctions
         {
             if (world.Get(Leader) is not { } leader || leader.IsDestroyed) return ActionStatus.Failed;
             if (leader.Area != owner.Area || owner is not Creature me) return ActionStatus.InProgress;
+            if (me.Locals.Ints.GetValueOrDefault(Rules.ForkStay.Local) != 0) return ActionStatus.InProgress;     // request 518: stays where it is
             float d = System.Numerics.Vector2.Distance(new(leader.Position.X, leader.Position.Y), new(owner.Position.X, owner.Position.Y));
             if (_move == null)
             {

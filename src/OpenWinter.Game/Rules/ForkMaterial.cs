@@ -16,7 +16,7 @@ namespace OpenWinter.Game.Rules;
 /// added; no cap stays no cap), <c>Lighter</c> (1 = armour counts as one weight class lighter), <c>Druid</c> (1 = not metal),
 /// <c>Armor</c>, <c>Weap</c> (1 = may be made of it), <c>Note</c>. Request 508 (optional): <c>DimAsfCut</c> (more arcane failure points
 /// removed while the wearer stands in dim light or darkness, <see cref="ForkLightLevel"/>), <c>SkillBonus</c> ("hide:2;movesilently:2",
-/// unnamed bonuses while worn), <c>DimRegen</c> (hit points a round regained in dim light or darkness). A column left as <c>****</c> means no change, so a table
+/// unnamed bonuses while worn), <c>DimRegen</c> (hit points a round regained in dim light or darkness). Request 532 (optional): <c>DamageCut</c> (damage points a weapon of it does less per hit, never below 1 in all: alchemical silver 1). A column left as <c>****</c> means no change, so a table
 /// may fill only what the book says. Classic rules ignore all of it, like mithral always did.
 /// </para>
 /// </summary>
@@ -110,6 +110,30 @@ public static class ForkMaterial
         if (w.ClassicRules || Row(w, item) is var row && row == Unknown || Sheet(w) is not { } table) return 0;
         return Math.Max(0, Number(table, row, "AmmoAdd"));
     }
+
+    // ------------------------------------------------------------------ request 532 (alchemical silver)
+
+    /// <summary>
+    /// Damage points a weapon's material takes off each hit (<c>DamageCut</c>; alchemical silver 1, DMG p.284; the total of a blow is never below 1).
+    /// The row is the item's <c>xMaterial</c> row, or else the row whose Label names the same words as the item's material property
+    /// (iprp_matcost "Silver_Alchemical" = fork_material "alchemical_silver", the order of the words and the case don't matter). 0 for classic rules.
+    /// </summary>
+    public static int DamageCut(World w, Item? item)
+    {
+        if (item == null || w.ClassicRules || Sheet(w) is not { } table || Array.IndexOf(table.Columns, "DamageCut") < 0) return 0;
+        int row = Row(w, item);
+        if (row == Unknown && Combat.ForkSunder.Material(item) is > 0 and var made
+            && w.Resources.TwoDA("iprp_matcost").Get(made, "Label") is { Length: > 0 } label)
+        {
+            string want = Words(label);
+            for (int r = 0; r < table.RowCount && row == Unknown; r++)
+                if (Words(table.Get(r, "Label")) == want) row = r;
+        }
+        return row == Unknown ? 0 : Math.Max(0, Number(table, row, "DamageCut"));
+    }
+
+    static string Words(string label) =>
+        string.Join('_', label.Split(['_', ' ', '-'], StringSplitOptions.RemoveEmptyEntries).Select(x => x.ToLowerInvariant()).Order(StringComparer.Ordinal));
 
     // ------------------------------------------------------------------ request 508 (shadowsilk)
 

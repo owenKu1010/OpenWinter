@@ -28,13 +28,28 @@ public static class ForkSpellEmitter
 {
     /// <summary>NWNX event on the caster as a spell is about to go through its emitter: EMITTER, SPELL_ID, TARGET, TOUCH, TAG. Skipping it casts the spell from the caster and uses nothing.</summary>
     public const string Event = "OW_ON_SPELL_EMITTER";
-    /// <summary>NWNX event on the caster as its emitter ends: EMITTER, TAG, REASON (used, expired, gone, cleared, replaced).</summary>
+    /// <summary>NWNX event on the caster as its emitter ends: EMITTER, TAG, REASON (used, expired, gone, cleared, replaced, far).</summary>
     public const string EndEvent = "OW_ON_SPELL_EMITTER_END";
     /// <summary>NWNX event on the holder as a held charge goes off: CASTER, SPELL_ID, TARGET, TAG. Skipping it keeps the charge.</summary>
     public const string ChargeEvent = "OW_ON_HELD_CHARGE";
 
     /// <summary>How close a creature comes to an object to touch it, and how far a holder reaches without moving.</summary>
     public const float Reach = 2.5f;
+
+    /// <summary>
+    /// Request 518: an emitter creature that stays the caster's link only within a range: its own int <see cref="LinkRangeLocal"/> (metres; the
+    /// range a psicrystal's master reaches through it, a mile, when unset: XPH p.22), beyond which the emitter ends (reason "far").
+    /// </summary>
+    public const string LinkRangeLocal = "OW_LINK_RANGE";
+    public const int Mile = 1609;
+
+    /// <summary>The distance in metres the caster can reach its emitter at; null for any emitter with no such limit.</summary>
+    public static int? LinkRange(World w, GameObject emitter, GameObject caster)
+    {
+        if (emitter is not Creature c) return null;
+        if (c.Locals.Ints.GetValueOrDefault(LinkRangeLocal) is > 0 and var said) return said;
+        return ForkPsicrystal.MasterOf(w, c) == caster ? Mile : null;
+    }
 
     public sealed class Channel
     {
@@ -89,6 +104,11 @@ public static class ForkSpellEmitter
         if (w.Get(ch.Emitter) is not { IsDestroyed: false } e || e is Creature { IsDead: true } || e.Area == null || e.Area != caster.Area)
         {
             End(w, caster, "gone");
+            return null;
+        }
+        if (LinkRange(w, e, caster) is { } range && Vector2.Distance(new(e.Position.X, e.Position.Y), new(caster.Position.X, caster.Position.Y)) > range)
+        {
+            End(w, caster, "far");
             return null;
         }
         return ch;
