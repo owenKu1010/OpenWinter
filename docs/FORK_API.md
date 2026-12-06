@@ -699,6 +699,11 @@
 - 新家会从模板把家具以外的东西原样带来，但如果模块另外放了一个叫 `ow_store` 的 placeable 蓝图（带物品栏的箱子、柜子之类），那么每座新家入口旁会多摆一只，tag 是 OW_HOME_STORE。它属于区域而不属于家具，所以收不进口袋，也跟家具一起存档。模块没有这个蓝图就跳过一次，新家就是一间空房。已经存档的家不会重复摆。
 - 这一批函数是 ApiLevel 12（`OpenWinterPlugin.ApiLevel` 跟着加了 1，版本表有那一行）；脚本可以用 `OW_ApiLevel() >= 12` 判断在不在，也可以直接调用看回传（0＝旧引擎）。
 - 多房间（`ForkHomes.AddRoom`／`GoToRoom`，径向「家」→「建造家园」→「添建房间」「房间」，请求 `home-addroom`、`home-room`）：在自己家里可以在主房间之外最多再添建 3 间；新房间是模块 `ow_home_room` 区域的另一份拷贝，模块没有这个区域就用玩家家的房型，各房间互不相通，靠径向菜单走来走去。每间房各自存成 campaign 数据库一列（主房间 `home`，添建的 `home_room_1`…`home_room_3`），添建了几间记在 `home_rooms`；没人在的房间由维护轮存好并关掉，再走进去时按存档开。拜访、访问等级、重整房间都只对主房间；添建的房间不对访客开放。`home-state` 多带 `rooms`、`maxRooms`、`room`（现在站在第几间，不在自己家是 −1）。外面的场景（庭院、户外区域）这一版没有。
+- 费用与庭院（`ForkHomes.AddYard`）：添建房间要金币（第 N 间 1000×N，模块整数局部变量 OW_HOME_ROOM_COST 可改），庭院另收 2000（OW_HOME_YARD_COST）；金币不够提示、不动。庭院是模块 `ow_home_yard` 区域的拷贝（房间号 9，存在 `home_yard` 一列），模块没有这个区域就不提供庭院；只能从主房间添建，只有一个。有 `ow_home_door` 蓝图时，新房间和主房间之间各摆一扇门（径向选单点门「走过去」，请求 `home-door`）。
+- 家具商店（fork_furniture 表，请求 `home-catalog`、`home-buy`）：自己家里径向「家」→「建造家园」→「家具商店」买，金币够就把家具（物品或引擎做的契据）放进背包，再从背包摆。床、灯、制作站用表的 Function 栏接需求 395 的变量。
+- 同伴留家（`ForkHomes.Stay`／`Recall`，请求 `home-stay`）：在自己家里点同伴选「留在这里」，它离队站在原地、随房间存档；点它「一起走」带回来。
+- 访客开箱：别人家里的箱柜默认只有主人能开，主人在主房间选「对访客开放箱子」（`home-guest-store`）才让访客开。
+- 战斗中、30 米内有敌对生物时，进家和拜访都不行（提示「附近有敌人，不能回家」）。
 - 玩家端的入口：径向选单的 4 号位（控制／魔宠／变身都没占用时）会多出「Make This Home／Go Home／Leave Home」，客户端自己发 `home-enter`／`home-leave`，状态由 `home-state` 通知（`Requests/HomeRequests.cs`）。脚本不必自己接这一层。
 
 | 函数 | 参数（先压的在前） | 取回 |
@@ -2702,6 +2707,10 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_HOME_OWNER` | 区域局部字符串：这是哪个角色的家（UUID，引擎写、脚本只读）。不符的玩家被请出去 |
 | `OW_HOME_PLAYERID` | 区域局部字符串（引擎写）：主人的持久化玩家键（`CampaignDatabase.PlayerId`）。维护轮靠它替已经离开世界的角色存档，因为那时角色物件已经没了 |
 | `OW_HOME_ACCESS` | 区域局部整数（引擎写，主人可改）：谁能进这个家。0＝只有主人（默认）、1＝主人的队友（`AssociateService.AllAssociates`）、2＝任何人。维护轮不再把被允许的访客请出去 |
+| `OW_HOME_ROOM_COST`、`OW_HOME_YARD_COST` | 模块整数局部变量：添建第 N 间房的金币是前者乘 N（默认 1000），庭院的金币是后者（默认 2000）；设 0 就免费 |
+| `OW_HOME_DOOR`、`OW_HOME_DOOR_TO` | 置放物 tag `OW_HOME_DOOR`＝家里通往别的房间的门（引擎用模块的 `ow_home_door` 蓝图摆，没有这个蓝图就只靠选单走）；整数局部变量 `OW_HOME_DOOR_TO`＝它通往的房间号（0 主房间，1 到 3 添建房间，9 庭院）。引擎写，脚本别改 |
+| `OW_HOME_GUEST_STORE` | 主房间的区域整数局部变量（引擎写）：1＝主人允许访客打开家里的箱柜；没有或 0＝只有主人能开 |
+| `OW_HOME_STAY`、`OW_HOME_STAY_TYPE` | 生物局部变量（引擎写）：这只同伴被主人叫留在家里，记着主人的 uuid 和它原来的伙伴种类，随家存档；叫它跟着走就清掉 |
 | `OW_HOME_ROOM` | 区域局部整数（引擎写）：这个家区域是家的第几间房，0 或没有＝主房间，1 到 3＝添建的房间。脚本别改 |
 | `OW_HOME_LIMIT` | 区域局部整数（脚本或模块设）：这个家最多摆几件家具，比 `fork_homes` 的 Limit 列和默认 200 优先 |
 | `OW_HOME_STORE` | 置放物 tag（引擎写）：新家里那只仓库箱。它属于区域而不属于家具（没有 OW_FURN_ITEM），所以不会被当成家具收进口袋，并且随区域一起存档。箱子本身来自模块蓝图 `ow_store`，模块没有就跳过一次 |
@@ -2793,6 +2802,7 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 | 表 | 栏位 | 用途 |
 |---|---|---|
 | `fork_optional` | ModelHak TableHak Table From To（选填 PartRename、ToRow、Fallback） | 有装别的包时借用它的模型。ModelHak：放模型的 hak，几个用 `;` 隔开（整格加引号），缺任何一个就整行不用，原样记进缺少清单；这些 hak 排在最后查找，只添名字、不盖掉任何东西。Table／TableHak／From／To：从包里的同名 2da 取这些行填进本模组的空行（TableHak 几个用 `;` 隔开、新的在前，用第一个找得到的）；同一张表的几行合并后只挂一次。Table 写 `****`＝只挂 hak、不并表。PartRename（需求 275）`y:q`（几条用 `;` 隔开）：这一行 hak 里的部件资源 `p?y数字…`（`?`＝m 或 f；骨架、部件、贴图）只用 `p?q数字…` 的名字提供，模型、mtr、txi 里写的同样名字一起改（一个字母换一个字母；贴图内容不改）；用来让两个选了同一个字母的包并存。改了名的优先于包里原本同名的资源；同一个 hak 在两行写不同的 PartRename 会挂两次。PartRename 也能改部件号（需求 284）：`e:+200`（或 `e:?+200`，可用减号）把这一行 hak 里 `p?e数字_部件NNN` 的部件号全部加 200，`footl016>footl216` 只搬一个部件（两边部件名相同、长度相同；单个部件优先于整批偏移；超出 000–999 的不动；号码按包里原本的名字对）；用在只覆盖某个原版身形少数部件的包，让它不输给原版同名、也不撞别的包。模型、mtr、txi 里写的、且包里确实改了号的资源名一起改。同一格写几条时整格加引号。外观表自己加一列，RACE 填新字母；脚本可用 `ResManGetAliasFor` 判断装了没有。ToRow（需求 337）：包里 From–To 的行不放回同号，改放到本模组从 ToRow 起的空行（CEP 与 PRC8 行号冲突时用）；仍只填空行、不盖在用的行。Fallback：没装包时，ToRow（没写就用 From）起那几行的空行改成复制本模组这张表的第 Fallback 行（例：原版 VFX_IMP_MAGBLUE 那行），脚本不论装没装都有画面。Table 写 visualeffects 时，被拿到的行用到的 ProgFX_Impact／Duration／Cessation 所指的 progfx 行会一起从包里并进本模组 progfx 的空行（没有空行就接在最后），并把这三列改指向新行号；包里没有 progfx 表，或那几格没有对应行，就写 `****` |
+| `fork_furniture` | Placeable Name Cost Function Item | 家具商品表：玩家在自己家里选单的「家具商店」买。Placeable＝家具的置放物蓝图，Name＝名字（文字或 strref），Cost＝金币，Function＝`Rest`（床，摆出来设 `OW_REST`）、`Light`（灯，设 `OW_LIGHT`）、`Craft:种类`（制作站，设 `OW_CRAFT`），不用就 `****`；Item＝要给的物品蓝图，`****`＝引擎做一张「家具契据」（能摆、收回来还是契据）。蓝图自己已设的功能不被盖掉。表不存在时没有家具商店 |
 | `fork_homes` | Home | 房型表：玩家建家时能挑的几种区域模板。Home＝一个 `ow_home` 样子的区域 resref，第一行是默认；表不存在或全空时只有 `ow_home` 这一种。玩家挑的那一种记在 campaign 数据库 `ow_homes` 的 `home_style` 一列；模块后来不再提供那个区域时回落成默认，不会让人没有家 |
 | `fork_armor` | Label Name AC MaxDex CheckPenalty SpellFailure Weight Cost Kind Druid Exotic Part | 原书的护甲类型（`Rules/ForkArmor.cs`），含扩展书（`Races of Stone`、`Races of Faerûn`、`Arms and Equipment Guide`、`Sandstorm`、`Stormwrack`、`Races of the Wild`、`Underdark`、`Serpent Kingdoms` 等）里那批异种甲。原版只按「胸甲部件给了几 AC」认护甲，所以同一 AC 的两种护甲分不开、原书十二种里缺了 Hide、Scale Mail、Breastplate、Banded Mail；这张表给一种护甲一个名字，`AC` 一项就把原版那套分开。物品用 `xArmorType` 指行：写字串＝`Label`，写数字＝行号；没写就看 `Part` 一栏有没有列到它的 `ArmorPart_Torso` 部件号；都对不上就回原版按 AC 查 `armor.2da` 的老路。`****` 的栏不回答、留给 `armor.2da`（`DEXBONUS`／`ACCHECK`／`ARCANEFAILURE%`／`WEIGHT`／`COST`），所以可以只改与原版不同的项。Weight 是十分之一磅。`Druid` 1＝德鲁伊可以穿（书里规定德鲁伊不穿金属，并列出哪些不是金属），`Exotic` 1＝穿它需要异种护甲专长；这两栏缺失或 `****` 一律当 0，所以早先写的表照常可用。表不存在时一切照旧 |
 | `fork_dragontalk` | Text | 龙之邻的台词（职业脚本产生，Text＝strref）；职业面板的交谈按钮读同一行当标题（ClassPanels.Dragonkith.cs） |

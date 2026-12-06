@@ -192,6 +192,70 @@ public static class ForkHomes
     /// <summary>To a player asking to walk to a room that is not there.</summary>
     public const string OW_HOME_NO_ROOM = "There is no such room in your home.";
 
+    /// <summary>The room number of the yard, the home's outdoor part (not one of the added rooms).</summary>
+    public const int Yard = 9;
+
+    /// <summary>The module area a yard is a copy of; a module without one offers no yard.</summary>
+    public const string YardBlueprint = "ow_home_yard";
+
+    /// <summary>The campaign column the yard is saved under.</summary>
+    public const string YardName = "home_yard";
+
+    /// <summary>Module integer locals: gold for each added room (times its number) and for the yard. Unset: the defaults.</summary>
+    public const string RoomCostLocal = "OW_HOME_ROOM_COST", YardCostLocal = "OW_HOME_YARD_COST";
+    public const int DefaultRoomCost = 1000, DefaultYardCost = 2000;
+
+    /// <summary>
+    /// The module blueprint of the door a new room or the yard is joined by; a module without one joins them by the menu
+    /// only. The door is a placeable tagged <see cref="DoorTag"/> whose integer local <see cref="DoorToLocal"/> names the
+    /// room it leads to.
+    /// </summary>
+    public const string DoorBlueprint = "ow_home_door", DoorTag = "OW_HOME_DOOR", DoorToLocal = "OW_HOME_DOOR_TO";
+
+    /// <summary>The main room's integer local: 1 lets guests open the chests and boxes in the home; unset, only the owner may.</summary>
+    public const string GuestStoreLocal = "OW_HOME_GUEST_STORE";
+
+    /// <summary>A companion's local string: the uuid of the player whose home it was told to stay in.</summary>
+    public const string StayLocal = "OW_HOME_STAY";
+
+    /// <summary>
+    /// The module table of furniture for sale from the home's own menu: Placeable (blueprint), Name (text or a strref),
+    /// Cost (gold), Function (Rest, Light or Craft:kind, else ****), Item (an item blueprint to give; **** gives a plain
+    /// furniture deed made by the engine).
+    /// </summary>
+    public const string CatalogTable = "fork_furniture";
+
+    /// <summary>What a placed piece remembers when it came from an engine-made deed rather than an item blueprint.</summary>
+    public const string DeedMark = "deed:";
+
+    /// <summary>To a player without the gold for what they are building or buying.</summary>
+    public const string OW_HOME_NO_GOLD = "You do not have enough gold for that.";
+
+    /// <summary>To a player building anywhere but the main room.</summary>
+    public const string OW_HOME_BUILD_MAIN = "Rooms are built from your main room.";
+
+    /// <summary>To a player who built the yard.</summary>
+    public const string OW_HOME_YARD_ADDED = "You lay out a yard beside your home.";
+
+    /// <summary>To a player whose module offers no yard, or who already has one.</summary>
+    public const string OW_HOME_NO_YARD = "No yard can be laid out here.";
+
+    /// <summary>To a player who bought furniture.</summary>
+    public const string OW_HOME_BOUGHT = "The furniture is in your pack.";
+
+    /// <summary>To a guest opening a box in someone else's home.</summary>
+    public const string OW_HOME_NOT_YOUR_BOX = "This belongs to the owner of the house.";
+
+    /// <summary>To a player trying to go home with enemies close by.</summary>
+    public const string OW_HOME_ENEMIES = "You cannot go home with enemies nearby.";
+
+    /// <summary>To a player whose companion stays at home, or comes along again.</summary>
+    public const string OW_HOME_STAYS = "Your companion stays here.";
+    public const string OW_HOME_FOLLOWS = "Your companion comes with you.";
+
+    /// <summary>How close a hostile creature has to be to keep a player from going home, in metres.</summary>
+    public const float EnemyRange = 30f;
+
     public const string OW_HOME_NOT_HERE = "Furniture can only be moved in your own home.";
 
     /// <summary>
@@ -290,7 +354,32 @@ public static class ForkHomes
     }
 
     /// <summary>The column a room of a home is saved under.</summary>
-    static string ColumnOf(Area area) => RoomOf(area) is > 0 and var room ? RoomName + room : Name;
+    static string ColumnOf(Area area) => ColumnFor(RoomOf(area));
+
+    static string ColumnFor(int room) => room == Yard ? YardName : room > 0 ? RoomName + room : Name;
+
+    /// <summary>Whether the player has laid out a yard.</summary>
+    public static bool HasYard(World w, Creature c) =>
+        CampaignDatabase.Get(w, Campaign, YardName, c, CampaignDatabase.TypeString, v => v.Text(), null) != null;
+
+    /// <summary>Whether the module has a yard to offer.</summary>
+    public static bool YardOffered(World w) => w.Resources.Contains(YardBlueprint, ResType.Are);
+
+    /// <summary>Gold for the next added room: the module's price per room (<see cref="RoomCostLocal"/>) times its number.</summary>
+    public static int RoomCost(World w, Creature c) =>
+        Math.Max(0, w.Module.Locals.Ints.GetValueOrDefault(RoomCostLocal, DefaultRoomCost)) * (Rooms(w, c) + 1);
+
+    /// <summary>Gold for the yard (<see cref="YardCostLocal"/>).</summary>
+    public static int YardCost(World w) => Math.Max(0, w.Module.Locals.Ints.GetValueOrDefault(YardCostLocal, DefaultYardCost));
+
+    /// <summary>Takes the gold, or tells the player they have too little; true when paid (or free).</summary>
+    static bool Pay(World w, Creature c, int cost)
+    {
+        if (cost <= 0) return true;
+        if (c.Gold < cost) { Tell(w, c, OW_HOME_NO_GOLD); return false; }
+        w.Inventory.ChangeGold(c, -cost);
+        return true;
+    }
 
     /// <summary>
     /// Builds another room onto the player's home from inside it, and walks the player into it. The room is saved at once,
@@ -300,9 +389,11 @@ public static class ForkHomes
     public static bool AddRoom(World w, Creature c)
     {
         if (c.Area is not { } here || !Owns(w, c, here)) { Tell(w, c, OW_HOME_NOT_HERE); return false; }
+        if (RoomOf(here) != 0) { Tell(w, c, OW_HOME_BUILD_MAIN); return false; }
         int rooms = Rooms(w, c);
         if (rooms >= MaxExtraRooms) { Tell(w, c, OW_HOME_ROOMS_FULL); return false; }
         int number = rooms + 1;
+        if (c.Gold < RoomCost(w, c)) { Tell(w, c, OW_HOME_NO_GOLD); return false; }
         string blueprint = w.Resources.Contains(RoomBlueprint, ResType.Are) ? RoomBlueprint : Style(w, c);
         if (!w.Resources.Contains(blueprint, ResType.Are)) blueprint = Blueprint;
         if (AreaInstancing.Create(w, blueprint, InstanceTag + c.Id + "_" + number, "") is not { } room)
@@ -310,8 +401,10 @@ public static class ForkHomes
             Tell(w, c, OW_HOME_NONE);
             return false;
         }
+        Pay(w, c, RoomCost(w, c));
         Mark(w, c, room, number);
         CampaignDatabase.Set(w, Campaign, RoomsName, c, CampaignDatabase.TypeString, (q, i) => q.BindText(i, number.ToString()));
+        Join(w, here, room, number);
         Store(w, CampaignDatabase.PlayerId(w, c), room);
         Save(w, c, here);
         Go(w, c, room);
@@ -323,12 +416,13 @@ public static class ForkHomes
     public static bool GoToRoom(World w, Creature c, int room)
     {
         if (c.Area is not { } here || !Owns(w, c, here)) return false;
-        if (room < 0 || room > Rooms(w, c)) { Tell(w, c, OW_HOME_NO_ROOM); return false; }
+        bool known = room == Yard ? HasYard(w, c) : room >= 0 && room <= Rooms(w, c);
+        if (!known) { Tell(w, c, OW_HOME_NO_ROOM); return false; }
         if (RoomOf(here) == room) return true;
         Area? target = OpenRoom(w, c, room);
         if (target == null)
         {
-            string? saved = CampaignDatabase.Get(w, Campaign, room == 0 ? Name : RoomName + room, c,
+            string? saved = CampaignDatabase.Get(w, Campaign, ColumnFor(room), c,
                 CampaignDatabase.TypeString, v => v.Text(), null);
             if (saved is { Length: > 0 }) target = Restore(w, saved);
             if (target != null) target.Tag = InstanceTag + c.Id + (room == 0 ? "" : "_" + room);
@@ -339,6 +433,218 @@ public static class ForkHomes
         Save(w, c, here);
         Go(w, c, target);
         return true;
+    }
+
+    /// <summary>
+    /// Lays out the yard beside the home, from the main room, and walks the player into it: a copy of the module's
+    /// <see cref="YardBlueprint"/>, saved at once like an added room. False when the module has none, the player already
+    /// has one, is not in their main room or cannot pay.
+    /// </summary>
+    public static bool AddYard(World w, Creature c)
+    {
+        if (c.Area is not { } here || !Owns(w, c, here)) { Tell(w, c, OW_HOME_NOT_HERE); return false; }
+        if (RoomOf(here) != 0) { Tell(w, c, OW_HOME_BUILD_MAIN); return false; }
+        if (!YardOffered(w) || HasYard(w, c)) { Tell(w, c, OW_HOME_NO_YARD); return false; }
+        if (c.Gold < YardCost(w)) { Tell(w, c, OW_HOME_NO_GOLD); return false; }
+        if (AreaInstancing.Create(w, YardBlueprint, InstanceTag + c.Id + "_" + Yard, "") is not { } yard)
+        {
+            Tell(w, c, OW_HOME_NO_YARD);
+            return false;
+        }
+        Pay(w, c, YardCost(w));
+        Mark(w, c, yard, Yard);
+        Join(w, here, yard, Yard);
+        Store(w, CampaignDatabase.PlayerId(w, c), yard);
+        Save(w, c, here);
+        Go(w, c, yard);
+        Tell(w, c, OW_HOME_YARD_ADDED);
+        return true;
+    }
+
+    /// <summary>
+    /// Sets a door between the main room and a new room (or the yard), one on each side beside the spot a player arrives
+    /// on, when the module has a door blueprint. Without one the rooms are joined by the menu alone.
+    /// </summary>
+    static void Join(World w, Area main, Area room, int number)
+    {
+        if (w.Resources.ReadGff(DoorBlueprint, ResType.Utp) is not { } utp) return;
+        // Spread along the main room's entry so the doors of three rooms and a yard do not stand in one another.
+        float along = number == Yard ? -1.5f : 1.5f * number - 3f;
+        Door(w, utp, main, number, new Vector3(along, 2f, 0));
+        Door(w, utp, room, 0, new Vector3(0, 2f, 0));
+    }
+
+    static void Door(World w, GffStruct utp, Area area, int to, Vector3 offset)
+    {
+        Location entry = SpotIn(area);
+        var at = new Location(entry.Area, entry.Position + offset, entry.FacingDegrees);
+        if (ObjectSerializer.Deserialize(w, utp, "UTP", at, null, loadObjectState: true) is not Placeable door) return;
+        door.Tag = DoorTag;
+        door.Locals.Ints[DoorToLocal] = to;
+        door.Locals.Touch(DoorToLocal);
+    }
+
+    /// <summary>Goes through a door of the player's own home to the room it leads to; false for anything else.</summary>
+    public static bool UseDoor(World w, Creature c, Placeable door)
+    {
+        if (!door.Tag.Equals(DoorTag, StringComparison.OrdinalIgnoreCase) || door.Area is not { } area || c.Area != area) return false;
+        if (!Owns(w, c, area)) { Tell(w, c, OW_HOME_NOT_HERE); return false; }
+        return GoToRoom(w, c, door.Locals.Ints.GetValueOrDefault(DoorToLocal));
+    }
+
+    /// <summary>The owner lets guests open the boxes in the home, or stops them; from the main room only.</summary>
+    public static bool SetGuestStore(World w, Creature c, bool allowed)
+    {
+        if (c.Area is not { } home || !Owns(w, c, home) || RoomOf(home) != 0) return false;
+        home.Locals.Ints[GuestStoreLocal] = allowed ? 1 : 0;
+        home.Locals.Touch(GuestStoreLocal);
+        Save(w, c, home);
+        return true;
+    }
+
+    /// <summary>Whether guests may open the boxes in the player's home (the main room's setting).</summary>
+    public static bool GuestStore(Area? home) => home?.Locals.Ints.GetValueOrDefault(GuestStoreLocal) == 1;
+
+    /// <summary>
+    /// Whether the player may open a container: anywhere but a home, yes; in a home, the owner always, a guest only when
+    /// the owner allowed it. A guest who may not is told so.
+    /// </summary>
+    public static bool MayOpen(World w, Creature c, GameObject container)
+    {
+        if (container.Area is not { } area || Owner(area).Length == 0 || Owns(w, c, area)) return true;
+        if (!c.IsPC) return true;
+        if (GuestStore(area)) return true;
+        Tell(w, c, OW_HOME_NOT_YOUR_BOX);
+        return false;
+    }
+
+    /// <summary>
+    /// Tells one of the player's companions (henchman, animal companion, familiar...) to stay in the room: it leaves the
+    /// party and stands here, saved with the room, until <see cref="Recall"/> takes it along again.
+    /// </summary>
+    public static bool Stay(World w, Creature c, Creature companion)
+    {
+        if (c.Area is not { } home || !Owns(w, c, home) || companion.Area != home) return false;
+        if (!AssociateService.AllAssociates(w, c).Contains(companion)) return false;
+        companion.Locals.Strings[StayLocal] = Uuid(w, c);
+        companion.Locals.Touch(StayLocal);
+        companion.Locals.Ints[StayTypeLocal] = companion.AssociateType;
+        companion.Locals.Touch(StayTypeLocal);
+        AssociateService.Remove(w, c, companion);
+        Save(w, c, home);
+        Tell(w, c, OW_HOME_STAYS);
+        return true;
+    }
+
+    /// <summary>The kind of associate a companion was before it stayed at home, to take it back as the same.</summary>
+    public const string StayTypeLocal = "OW_HOME_STAY_TYPE";
+
+    /// <summary>Takes a companion that stayed in the player's home back into the party.</summary>
+    public static bool Recall(World w, Creature c, Creature companion)
+    {
+        if (c.Area is not { } home || !Owns(w, c, home) || companion.Area != home) return false;
+        if (!Staying(w, c, companion)) return false;
+        int type = companion.Locals.Ints.GetValueOrDefault(StayTypeLocal);
+        companion.Locals.Strings.Remove(StayLocal);
+        companion.Locals.Touch(StayLocal);
+        companion.Locals.Ints.Remove(StayTypeLocal);
+        companion.Locals.Touch(StayTypeLocal);
+        AssociateService.Add(w, c, companion, type > 0 ? type : AssociateHenchman);
+        Save(w, c, home);
+        Tell(w, c, OW_HOME_FOLLOWS);
+        return true;
+    }
+
+    /// <summary>ASSOCIATE_TYPE_HENCHMAN.</summary>
+    const int AssociateHenchman = 2;
+
+    /// <summary>Whether the creature is a companion of this player's staying at home.</summary>
+    public static bool Staying(World w, Creature c, Creature companion) =>
+        (companion.Locals.Strings.GetValueOrDefault(StayLocal) ?? "") is { Length: > 0 } uuid
+        && uuid.Equals(Uuid(w, c), StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>A row of the furniture catalog.</summary>
+    public sealed record Ware(int Row, string Placeable, string Name, int Cost, string Function, string Item);
+
+    /// <summary>The furniture the module sells from the home's menu (<see cref="CatalogTable"/>); empty without the table.</summary>
+    public static List<Ware> Catalog(World w)
+    {
+        var list = new List<Ware>();
+        if (w.Resources.TwoDA(CatalogTable) is not { } table) return list;
+        for (int row = 0; row < table.RowCount; row++)
+        {
+            string placeable = Cell(table.Get(row, "Placeable"));
+            if (placeable.Length == 0 || !w.Resources.Contains(placeable, ResType.Utp)) continue;
+            string name = Cell(table.Get(row, "Name"));
+            if (uint.TryParse(name, out uint strref)) name = w.Resources.Talk?.Get(strref) ?? name;
+            if (name.Length == 0) name = placeable;
+            int cost = int.TryParse(Cell(table.Get(row, "Cost")), out int gold) ? Math.Max(0, gold) : 0;
+            list.Add(new Ware(row, placeable, name, cost, Cell(table.Get(row, "Function")), Cell(table.Get(row, "Item"))));
+        }
+        return list;
+    }
+
+    static string Cell(string value) => value.Trim() is var v && v != "****" ? v : "";
+
+    /// <summary>Buys one piece of furniture from the catalog into the pack, from inside one's own home.</summary>
+    public static bool Buy(World w, Creature c, int row)
+    {
+        if (c.Area is not { } home || !Owns(w, c, home)) { Tell(w, c, OW_HOME_NOT_HERE); return false; }
+        if (Catalog(w).FirstOrDefault(x => x.Row == row) is not { } ware) return false;
+        if (c.Gold < ware.Cost) { Tell(w, c, OW_HOME_NO_GOLD); return false; }
+        if (ItemFor(w, ware) is not { } item) return false;
+        w.Register(item);
+        if (!ObjectSerializer.GiveItem(w, c, item)) { w.Destroy(item); return false; }
+        Pay(w, c, ware.Cost);
+        Tell(w, c, OW_HOME_BOUGHT);
+        return true;
+    }
+
+    /// <summary>The item a catalog row gives: its blueprint when it names one, else a plain deed the engine makes.</summary>
+    static Item? ItemFor(World w, Ware ware)
+    {
+        if (ware.Item.Length > 0 && w.Items.FromBlueprint(ware.Item) is { } made)
+        {
+            if (PlaceableOf(made).Length == 0)
+            {
+                made.Locals.Strings[FurniturePlace] = ware.Placeable;
+                made.Locals.Touch(FurniturePlace);
+            }
+            return made;
+        }
+        return Deed(w, ware.Placeable, ware.Name);
+    }
+
+    /// <summary>BASE_ITEM_MISCSMALL: the base item an engine-made furniture deed is.</summary>
+    const int DeedBaseItem = 24;
+
+    /// <summary>A furniture deed: a small item that is set down as the placeable it names, for furniture with no item blueprint.</summary>
+    static Item Deed(World w, string placeable, string name)
+    {
+        var item = w.Items.FromTemplate(new GffStruct()
+            .SetInt("BaseItem", DeedBaseItem).SetString("Tag", FurnishTag + placeable).SetInt("Identified", 1));
+        item.Name = new LocString(name);
+        item.Locals.Strings[FurniturePlace] = placeable;
+        item.Locals.Touch(FurniturePlace);
+        return item;
+    }
+
+    /// <summary>Gives a placed piece the use its catalog row names (bed, light, craft station), unless its blueprint set one.</summary>
+    static void Fit(World w, Placeable piece, string placeable)
+    {
+        if (Catalog(w).FirstOrDefault(x => x.Placeable.Equals(placeable, StringComparison.OrdinalIgnoreCase)) is not { } ware) return;
+        string f = ware.Function;
+        if (f.Equals("Rest", StringComparison.OrdinalIgnoreCase) && !piece.Locals.Ints.ContainsKey("OW_REST"))
+        { piece.Locals.Ints["OW_REST"] = 1; piece.Locals.Touch("OW_REST"); }
+        else if (f.Equals("Light", StringComparison.OrdinalIgnoreCase) && !piece.Locals.Ints.ContainsKey("OW_LIGHT"))
+        { piece.Locals.Ints["OW_LIGHT"] = 1; piece.Locals.Touch("OW_LIGHT"); }
+        else if (f.StartsWith("Craft", StringComparison.OrdinalIgnoreCase) && !piece.Locals.Strings.ContainsKey("OW_CRAFT")
+                 && !piece.Locals.Ints.ContainsKey("OW_CRAFT"))
+        {
+            string kind = f.Contains(':') ? f[(f.IndexOf(':') + 1)..].Trim() : "1";
+            piece.Locals.Strings["OW_CRAFT"] = kind.Length > 0 ? kind : "1";
+            piece.Locals.Touch("OW_CRAFT");
+        }
     }
 
     /// <summary>The main room opened from nothing (its saved copy is gone): what <see cref="EnterCore"/> builds, without moving the player.</summary>
@@ -396,12 +702,29 @@ public static class ForkHomes
     {
         // Not from a fight: a door that opens in the middle of combat is an escape hatch. Coming back from the home's own
         // room (already in it) is never refused.
-        if (!Owns(w, c, c.Area) && w.System<OpenWinter.Game.Combat.CombatSystem>().IsInCombat(c))
-        {
-            Tell(w, c, OW_HOME_COMBAT);
-            return null;
-        }
+        if (!Owns(w, c, c.Area) && !MayLeaveFight(w, c)) return null;
         return EnterCore(w, c, style);
+    }
+
+    /// <summary>Not from a fight, nor with a hostile creature close by: a door that opens then is an escape hatch.</summary>
+    static bool MayLeaveFight(World w, Creature c)
+    {
+        if (w.System<OpenWinter.Game.Combat.CombatSystem>().IsInCombat(c)) { Tell(w, c, OW_HOME_COMBAT); return false; }
+        if (EnemyNear(w, c)) { Tell(w, c, OW_HOME_ENEMIES); return false; }
+        return true;
+    }
+
+    /// <summary>A living hostile creature in the same area within <see cref="EnemyRange"/>.</summary>
+    static bool EnemyNear(World w, Creature c)
+    {
+        if (c.Area is not { } area) return false;
+        foreach (var o in area.ObjectsOf<Creature>())
+        {
+            if (o == c || o.IsDestroyed || o.IsDead) continue;
+            if (Vector3.Distance(o.Position, c.Position) > EnemyRange) continue;
+            if (w.Factions.ReputationOf(o, c) <= FactionTable.HostileTo) return true;
+        }
+        return false;
     }
 
     static Area? EnterCore(World w, Creature c, string style)
@@ -504,11 +827,7 @@ public static class ForkHomes
             Tell(w, guest, OW_HOME_LOCKED);
             return false;
         }
-        if (w.System<OpenWinter.Game.Combat.CombatSystem>().IsInCombat(guest))
-        {
-            Tell(w, guest, OW_HOME_COMBAT);
-            return false;
-        }
+        if (!MayLeaveFight(w, guest)) return false;
         if (guest.Area is { } from && Owner(from).Length == 0)
         {
             guest.Locals.Locations[BackLocal] = guest.Location;
@@ -651,8 +970,11 @@ public static class ForkHomes
         if (w.Resources.ReadGff(resref, ResType.Utp) is not { } utp) return false;
         if (ObjectSerializer.Deserialize(w, utp, "UTP", at, null, loadObjectState: true) is not Placeable piece) return false;
         piece.Tag = item.Tag.StartsWith(FurnishTag, StringComparison.OrdinalIgnoreCase) ? item.Tag : FurnishTag + item.ResRef;
-        piece.Locals.Strings[FurnitureItem] = item.ResRef;
+        // An item with a blueprint comes back as that blueprint; an engine-made deed is remade from the placeable it names.
+        piece.Locals.Strings[FurnitureItem] = item.ResRef.Length > 0 && w.Resources.Contains(item.ResRef, ResType.Uti)
+            ? item.ResRef : DeedMark + resref + "|" + item.Name.Resolve(w.Resources.Talk);
         piece.Locals.Touch(FurnitureItem);
+        Fit(w, piece, resref);
         // One piece of furniture per item: a stack gives one piece up.
         if (item.StackSize > 1) { item.StackSize--; w.Inventory.Changed(item); }
         else w.Inventory.DestroyItem(item);
@@ -681,7 +1003,8 @@ public static class ForkHomes
             Tell(w, c, OW_HOME_NOT_EMPTY);
             return false;
         }
-        if (w.Items.FromBlueprint(resref) is not { } item) return false;
+        if (ItemBack(w, resref) is not { } item) return false;
+        w.Register(item);
         if (!ObjectSerializer.GiveItem(w, c, item)) { w.Destroy(item); return false; }
         w.Destroy(piece);
         Tell(w, c, OW_HOME_PICKED_UP);
@@ -725,8 +1048,9 @@ public static class ForkHomes
                 if (!ObjectSerializer.GiveItem(w, c, held)) { piece.Inventory.Add(held); return false; }
             }
         foreach (var piece in home.ObjectsOf<Placeable>().Where(IsFurniture).ToList())
-            if (w.Items.FromBlueprint(ItemOf(piece)) is { } item)
+            if (ItemBack(w, ItemOf(piece)) is { } item)
             {
+                w.Register(item);
                 if (!ObjectSerializer.GiveItem(w, c, item)) { w.Destroy(item); return false; }
                 w.Destroy(piece);
             }
@@ -771,7 +1095,7 @@ public static class ForkHomes
         if (c.Area is { } here && open.Contains(here)) Leave(w, c);
         foreach (var room in open)
             if (!room.IsDestroyed) AreaInstancing.Destroy(w, room);
-        var names = new List<string> { Name, Broken, StyleName, OfferedName, RoomsName };
+        var names = new List<string> { Name, Broken, StyleName, OfferedName, RoomsName, YardName };
         for (int n = 1; n <= MaxExtraRooms; n++) names.Add(RoomName + n);
         foreach (var name in names)
             CampaignDatabase.Delete(w, Campaign, name, c);
@@ -836,6 +1160,17 @@ public static class ForkHomes
     static string Uuid(World w, Creature c) => Saves(w).GetUuid(c);
 
     static string PlaceableOf(Item item) => item.Locals.Strings.GetValueOrDefault(FurniturePlace) ?? "";
+
+    /// <summary>The item a placed piece is taken back as: its blueprint, or the deed it was made from.</summary>
+    static Item? ItemBack(World w, string from)
+    {
+        if (!from.StartsWith(DeedMark, StringComparison.Ordinal)) return w.Items.FromBlueprint(from);
+        string rest = from[DeedMark.Length..];
+        int bar = rest.IndexOf('|');
+        string placeable = bar < 0 ? rest : rest[..bar];
+        string name = bar < 0 ? placeable : rest[(bar + 1)..];
+        return placeable.Length > 0 ? Deed(w, placeable, name) : null;
+    }
 
     static string ItemOf(Placeable piece) => piece.Locals.Strings.GetValueOrDefault(FurnitureItem) ?? "";
 

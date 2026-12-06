@@ -205,7 +205,10 @@ public static class DMRequests
         var talk = r.World.Resources.Talk;
         var list = r.World.Areas.Where(a => a.Tag.StartsWith(ForkHomes.InstanceTag, StringComparison.Ordinal)).Select(a =>
         {
-            uint ownerId = uint.TryParse(a.Tag[ForkHomes.InstanceTag.Length..], out var id) ? id : 0;
+            string ownerPart = a.Tag[ForkHomes.InstanceTag.Length..];
+            // An added room or the yard is tagged <owner id>_<number>.
+            if (ownerPart.IndexOf('_') is > 0 and var cut) ownerPart = ownerPart[..cut];
+            uint ownerId = uint.TryParse(ownerPart, out var id) ? id : 0;
             var owner = r.World.Get(ownerId);
             return new
             {
