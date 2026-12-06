@@ -22,6 +22,13 @@ public class ForkTemplateClassTests
 3 HdBlue1 **** **** 1 4 **** **** **** 2
 4 HdBlue2 **** **** 1 4 **** **** **** 4
 5 HalfDragonBlue **** **** 2 1 **** **** **** 6
+6 WerNat1 **** **** 1 4 **** **** **** 2
+7 WerNat2 **** **** 1 4 **** **** **** 2
+8 WerNat3 **** **** 1 4 **** **** **** 2
+9 WerAcq1 **** **** 1 4 **** **** **** 2
+10 WerAcq2 **** **** 1 4 **** **** **** 2
+11 LycanNatBear **** **** 3 1 **** **** **** 6
+12 LycanAcqBear **** **** 2 2 **** **** **** 4
 """;
 
     const string Classes = """
@@ -30,6 +37,7 @@ public class ForkTemplateClassTests
    Class Template Levels Stage Empty GateLocal GateFrom Variants
 0 900 TclFull 3 Tcl 1 GATE 2 ****
 1 901 HalfDragon 2 Hd 1 **** 2 Black;Blue
+2 902 Lycan*Bear 3 Wer 1 **** 2 Nat;Acq:2
 """;
 
     static (World W, Creature C) Stage()
@@ -109,6 +117,33 @@ public class ForkTemplateClassTests
         ForkTemplateClass.Sync(w, c);
         Assert.True(ForkTemplates.Has(c, "HalfDragonBlue"));
         Assert.False(ForkTemplates.Has(c, "HdBlue1"));
+    }
+
+    [Fact]
+    public void AStarTakesTheKindAndAKindMayStopEarlierAtItsWholeTemplate()
+    {
+        var (w, c) = Stage();
+        Assert.Equal(["Nat", "Acq"], ForkTemplateClass.Choices(w, 902));
+        Assert.True(ForkTemplateClass.Choose(w, c, 902, "Acq"));
+        c.Classes.Add(new CreatureClass { Class = 902, Level = 1 });
+        ForkTemplateClass.Sync(w, c);
+        Assert.True(ForkTemplates.Has(c, "WerAcq1"));
+        Assert.Null(ForkTemplateClass.Refusal(w, c, 902));
+        c.Classes[0].Level = 2;                                                  // its last level: the whole template, with the kind in the star
+        ForkTemplateClass.Sync(w, c);
+        Assert.True(ForkTemplates.Has(c, "LycanAcqBear"));
+        Assert.False(ForkTemplates.Has(c, "WerAcq1"));
+        Assert.NotNull(ForkTemplateClass.Refusal(w, c, 902));                    // the third level is not for it
+
+        var (w2, c2) = Stage();
+        Assert.True(ForkTemplateClass.Choose(w2, c2, 902, "Nat"));
+        c2.Classes.Add(new CreatureClass { Class = 902, Level = 2 });
+        ForkTemplateClass.Sync(w2, c2);
+        Assert.True(ForkTemplates.Has(c2, "WerNat2"));
+        Assert.Null(ForkTemplateClass.Refusal(w2, c2, 902));
+        c2.Classes[0].Level = 3;
+        ForkTemplateClass.Sync(w2, c2);
+        Assert.True(ForkTemplates.Has(c2, "LycanNatBear"));
     }
 
     [Fact]
