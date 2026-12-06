@@ -149,6 +149,7 @@ public sealed partial class InventorySystem
         bazaar = true,
         matmode = OpenWinter.Game.Rules.ForkMaterials.Mode(_world),
         canSetMatmode = OpenWinter.Game.Rules.ForkMaterials.CanSet(_world, pc),
+        switches = ForkBazaarSwitch.Info(_world, pc),
         offers = Items(pc).Where(i => SlotOf(pc, i) < 0).Select(i => new { id = i.Id, price = BuyPrice(s, i, pc) }).ToArray(),
         items = s.Inventory.Where(i => !i.IsDestroyed && !ForkBazaar.Hides(_world, i, pc)).Select(i => new
         {
