@@ -171,24 +171,28 @@ static class EnchantRequests
 
     // ------------------------------------------------------------------ mithral
 
-    /// <summary>The player's armor, shields and metal weapons that could be made of mithral, with the price of each.</summary>
+    /// <summary>Which special material the page is on ("material": mithral, adamantine, coldiron, silver; mithral when missing).</summary>
+    static string Material(Request r) => ItemMaterials.All.Contains(r.Str("material")) ? r.Str("material") : ItemMaterials.Mithral;
+
+    /// <summary>The player's armor, shields and weapons, with the price of making each of the material or why it can't be.</summary>
     [ClientRequest("mithral-open")]
     static void MithralOpen(Request r)
     {
         var w = r.World;
+        string material = Material(r);
         var items = w.Inventory.AllItems(r.Player)
-            .Select(i => (item: i, why: ItemMithral.Reason(w, i), gold: ItemMithral.Gold(w, i)))
+            .Select(i => (item: i, why: ItemMaterials.Reason(w, i, material), gold: ItemMaterials.Gold(w, i, material)))
             .Where(x => x.why != null)
             .Select(x => new { id = x.item.Id, name = ItemName(w, x.item), gold = x.gold, afford = x.why == "" && r.Player.Gold >= x.gold, why = x.why })
             .ToArray();
-        w.Output?.Notify("mithral-open", r.Player, new { items, gold = r.Player.Gold, classic = w.ClassicRules }, r.Player);
+        w.Output?.Notify("mithral-open", r.Player, new { items, material, gold = r.Player.Gold, classic = w.ClassicRules }, r.Player);
     }
 
     [ClientRequest("mithral-make")]
     static void MithralMake(Request r)
     {
         if (r.Obj<Item>("item") is not { } item) return;
-        ItemMithral.Make(r.World, r.Player, item);
+        ItemMaterials.Make(r.World, r.Player, item, Material(r));
         MithralOpen(r);
     }
 

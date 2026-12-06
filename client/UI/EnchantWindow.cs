@@ -218,7 +218,7 @@ public partial class EnchantWindow : Control
         _left.AddChild(CraftArt.Recipe("potion", UiLanguage.T("Make a potion, scroll or wand"), UiLanguage.T("Spends a spell you have ready"), () => Session.Request("charm-open")));
         _left.AddChild(CraftArt.Recipe("magic", UiLanguage.T("Make a staff"), UiLanguage.T("Several spells share its charges"), () => Session.Request("staff-open")));
         _left.AddChild(CraftArt.Recipe("power", UiLanguage.T("Make a rod"), UiLanguage.T("Its powers come from the rod table"), () => Session.Request("rod-open")));
-        _left.AddChild(CraftArt.Recipe("cog", UiLanguage.T("Make an item of mithral"), UiLanguage.T("Light, strong metal; the price is gold"), () => Session.Request("mithral-open")));
+        _left.AddChild(CraftArt.Recipe("cog", UiLanguage.T("Make an item of a special material"), UiLanguage.T("Mithral, adamantine, cold iron or alchemical silver; the price is gold"), () => Session.Request("mithral-open")));
         _left.AddChild(CraftArt.Recipe("cog", UiLanguage.T("Make a construct"), UiLanguage.T("A golem that takes your orders"), () => Session.Request("construct-open")));
         var trap = CraftArt.Recipe("trap", UiLanguage.T("Crafting skills (hub)"), UiLanguage.T("Traps and the other mundane crafts"), () => { Visible = false; Session.Request("craft"); });
         trap.Name = "CraftTrapHub";
@@ -435,17 +435,54 @@ public partial class EnchantWindow : Control
 
     // ------------------------------------------------------------------ mithral
 
+    // The special materials (DMG 3.5 pp.283-284), the request's key and the page's words for each.
+    static readonly (string Key, string Name, string[] Lines)[] Materials =
+    [
+        ("mithral", "Mithral",
+        [
+            "Mithral armor counts as one category lighter for movement; its check penalty is 3 less, spell failure 10% less and maximum Dexterity 2 more.",
+            "Anything of mithral weighs half and counts as masterwork (the cost is included).",
+            "The price is paid in gold: armor 1,000 / 4,000 / 9,000 (light, medium, heavy), a shield 1,000, any other item 500 per pound.",
+        ]),
+        ("adamantine", "Adamantine",
+        [
+            "An adamantine weapon gets past damage reduction that adamantine overcomes and is harder to break.",
+            "Adamantine armor and weapons count as masterwork (the cost is included).",
+            "The price is paid in gold: armor 5,000 / 10,000 / 15,000 (light, medium, heavy), a metal weapon 3,000. The book gives no price for a shield.",
+        ]),
+        ("coldiron", "Cold iron",
+        [
+            "A cold iron weapon gets past damage reduction that cold iron overcomes (fey and demons).",
+            "Only a metal weapon. It costs twice as much: the price is paid in gold, the weapon's own price again, and 2,000 more if it is already magic.",
+        ]),
+        ("silver", "Alchemical silver",
+        [
+            "An alchemical silver weapon gets past damage reduction that silver overcomes (devils and lycanthropes).",
+            "Only a metal weapon. The price is paid in gold: a light weapon 20, a one-handed weapon 90, a two-handed weapon 180.",
+        ]),
+    ];
+
     void ShowMithral(JsonElement d)
     {
         _mode = "mithral"; _item = 0; _quote = null;
-        Frame(UiLanguage.T("Make an item of mithral"));
+        string material = d.TryGetProperty("material", out var materialElement) ? materialElement.GetString() ?? "mithral" : "mithral";
+        var current = Materials.FirstOrDefault(m => m.Key == material);
+        if (current.Key == null) current = Materials[0];
+        Frame(UiLanguage.T("Make an item of a special material"));
         _left.AddChild(Ui.Button(UiLanguage.T("Back"), () => Session.Request("enchant-pick")));
+        foreach (var m in Materials)
+        {
+            string key = m.Key;
+            var tab = Ui.Button(UiLanguage.T(m.Name), () => Session.Request("mithral-open", new { material = key }));
+            tab.Disabled = key == current.Key;
+            _left.AddChild(tab);
+        }
         _middle.AddChild(Ui.Section(UiLanguage.T("Choose an item")));
         var items = d.GetProperty("items").EnumerateArray().ToList();
         bool classic = d.TryGetProperty("classic", out var classicFlag) && classicFlag.GetBoolean();
         if (items.Count == 0)
         {
-            var none = Ui.Text(UiLanguage.T(classic ? "Working mithral follows the tabletop rules; this game is using the classic ones." : "You carry no armor, shield or metal weapon to make of mithral."), Ui.TextStyle.Body, Palette.TextSecondary);
+            var none = Ui.Text(UiLanguage.T(classic ? "Working special materials follows the tabletop rules; this game is using the classic ones." : "You carry no armor, shield or weapon."), Ui.TextStyle.Body, Palette.TextSecondary);
             none.AutowrapMode = TextServer.AutowrapMode.WordSmart;
             _middle.AddChild(none);
         }
@@ -454,20 +491,16 @@ public partial class EnchantWindow : Control
             uint id = it.GetProperty("id").GetUInt32();
             int gold = it.GetProperty("gold").GetInt32();
             string why = it.TryGetProperty("why", out var whyElement) ? whyElement.GetString() ?? "" : "";
-            var b = Ui.Button(why.Length > 0 ? $"{it.GetProperty("name").GetString()}  ({UiLanguage.T(why)})" : $"{it.GetProperty("name").GetString()}  ({gold})", () => Session.Request("mithral-make", new { item = id }));
+            string key = current.Key;
+            var b = Ui.Button(why.Length > 0 ? $"{it.GetProperty("name").GetString()}  ({UiLanguage.T(why)})" : $"{it.GetProperty("name").GetString()}  ({gold})", () => Session.Request("mithral-make", new { item = id, material = key }));
             b.Alignment = HorizontalAlignment.Left;
             b.ClipText = true;
             b.Disabled = !it.GetProperty("afford").GetBoolean();
             _middle.AddChild(b);
         }
-        _right.AddChild(Ui.Section(UiLanguage.T("Mithral")));
+        _right.AddChild(Ui.Section(UiLanguage.T(current.Name)));
         _right.AddChild(Ui.Stat(UiLanguage.T("Gold"), $"{d.GetProperty("gold").GetInt32()}", Palette.Accent));
-        foreach (var line in new[]
-        {
-            "Mithral armor counts as one category lighter for movement; its check penalty is 3 less, spell failure 10% less and maximum Dexterity 2 more.",
-            "Anything of mithral weighs half and counts as masterwork (the cost is included).",
-            "The price is paid in gold: armor 1,000 / 4,000 / 9,000 (light, medium, heavy), a shield 1,000, any other item 500 per pound.",
-        })
+        foreach (var line in current.Lines.Append("An item can be of only one special material."))
         {
             var t = Ui.Text(UiLanguage.T(line), Ui.TextStyle.Caption, Palette.TextMuted);
             t.AutowrapMode = TextServer.AutowrapMode.WordSmart;

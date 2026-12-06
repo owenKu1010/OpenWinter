@@ -100,7 +100,7 @@ public static class ItemEnchanting
         decimal market = Math.Max(0, after.Gold - before.Gold);
         int mw = NeedsMasterwork(w, item) ? MasterworkGold(w, item) : 0;
         var q = ItemCrafting.Cost(market, s);
-        q = q with { Gold = q.Gold + mw };
+        q = ItemCrafting.ForMaker(w, maker, q with { Gold = q.Gold + mw });
         if (after.NeedsEnhancement && !before.NeedsEnhancement) why.Add("These abilities need an enhancement bonus on the item first.");
         if (after.OverLimit && !before.OverLimit) why.Add("The abilities add up to more than +10.");
         if (after.Unpriced.Count > before.Unpriced.Count) why.Add("Some of these abilities have no price in the book and can't be made.");

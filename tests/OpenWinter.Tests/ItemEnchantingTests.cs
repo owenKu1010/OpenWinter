@@ -234,6 +234,54 @@ public class ItemEnchantingTests
     }
 
     [Fact]
+    public void TheArtisanFeatsTakeAQuarterOffTimeGoldAndExperience()
+    {
+        var q = new ItemCrafting.Quote(10000, 5000, 400, 10);
+        Assert.Equal(q, ItemCrafting.Artisan(q, false, false, false));
+        var all = ItemCrafting.Artisan(q, true, true, true);
+        Assert.Equal((3750, 300, 8), (all.Gold, all.Xp, all.Days));
+        Assert.Equal(1, ItemCrafting.Artisan(q with { Days = 1 }, true, false, false).Days);   // a day stays a day
+        Assert.Equal(0, ItemCrafting.Artisan(q with { Days = 0 }, true, false, false).Days);   // no time stays no time
+        var w = Make();
+        Assert.Equal(q, ItemCrafting.ForMaker(w, Maker(w), q));   // no feat, no change
+    }
+
+    [Fact]
+    public void AdamantineColdIronAndSilverCostTheBooksSurchargeAndOnlyOneMaterialCounts()
+    {
+        var w = Make();
+        var maker = Maker(w);
+        var sword = Thing(w, Longsword);
+        Assert.Equal(-1, ItemMaterials.Gold(w, Thing(w, Potion), ItemMaterials.Adamantine));
+        Assert.Null(ItemMaterials.Reason(w, Thing(w, Potion), ItemMaterials.Silver));
+        Assert.Equal(ItemMaterials.AdamantineWeapon, ItemMaterials.Gold(w, sword, ItemMaterials.Adamantine));
+        Assert.Equal(ItemMaterials.SilverOneHanded, ItemMaterials.Gold(w, sword, ItemMaterials.Silver));   // a longsword is one-handed
+        int basePrice = w.Resources.TwoDA("baseitems").GetInt(Longsword, "BaseCost", 0);
+        Assert.Equal(Math.Max(1, basePrice), ItemMaterials.Gold(w, sword, ItemMaterials.ColdIron));
+        Assert.Contains("The item has to be yours.", ItemMaterials.Problems(w, maker, sword, ItemMaterials.ColdIron));
+
+        var owned = w.Inventory.CreateOn("nw_wswls001", maker, 1, "");
+        if (owned != null)
+        {
+            maker.Gold = 5000;
+            Assert.True(ItemMaterials.Make(w, maker, owned, ItemMaterials.Adamantine));
+            Assert.Equal(5000 - ItemMaterials.AdamantineWeapon, maker.Gold);
+            Assert.Equal(ItemMaterials.AdamantineRow, ItemMaterials.MaterialOf(owned));
+            Assert.Equal(ItemMaterials.AdamantineRow, OpenWinter.Game.Combat.ForkSunder.Material(owned));   // what the engine reads
+            Assert.Equal(-1, ItemMaterials.Gold(w, owned, ItemMaterials.Silver));     // one material only
+            Assert.Equal(-1, ItemMithral.Gold(w, owned));
+            Assert.Equal("Already of a special material", ItemMaterials.Reason(w, owned, ItemMaterials.ColdIron));
+        }
+        var plate = w.Inventory.CreateOn("nw_aarcl012", maker, 1, "");
+        if (plate != null)
+        {
+            Assert.Contains(ItemMaterials.Gold(w, plate, ItemMaterials.Adamantine), new[] { ItemMaterials.AdamantineLight, ItemMaterials.AdamantineMedium, ItemMaterials.AdamantineHeavy });
+            Assert.Equal(-1, ItemMaterials.Gold(w, plate, ItemMaterials.ColdIron));   // weapons only
+            Assert.Equal("Only a metal weapon", ItemMaterials.Reason(w, plate, ItemMaterials.Silver));
+        }
+    }
+
+    [Fact]
     public void MithralCostsTheBooksSurchargeAndMarksTheItem()
     {
         var w = Make();
