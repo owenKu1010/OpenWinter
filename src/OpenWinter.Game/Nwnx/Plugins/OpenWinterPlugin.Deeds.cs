@@ -48,4 +48,46 @@ public static partial class OpenWinterPlugin
         int cls = n.PopInt();
         n.Push(n.PopObject<Creature>() is { } c ? Spells.ForkElementCaster.Choose(n.World, c, cls, sect, element) : 0);
     }
+
+    /// <summary>Infect (push the target, the disease id, the source, the DC; pops 1 it took hold, 0 not: immune, saved, already diseased, no such disease): a DISEASE effect, Rules.ForkDisease.</summary>
+    [NwnxFunc("OpenWinter", "Infect")]
+    static void Infect(NwnxCall n)
+    {
+        int dc = n.PopInt();
+        var source = n.PopObject<GameObject>();
+        int id = n.PopInt();
+        if (n.PopObject<Creature>() is not { } t || t.IsDead || Rules.ForkDisease.Get(n.World, id) == null) { n.Push(0); return; }
+        var k = Scripting.EffectConstants.Of(n.World);
+        var e = new Scripting.Effect { Type = k["EFFECT_TYPE_DISEASE"], SubType = k.Supernatural, Creator = source?.Id ?? GameObject.InvalidId, SpellId = -1 };
+        e.Ints[0] = id;
+        e.Ints[5] = Math.Max(0, dc);
+        n.World.System<Rules.EffectSystem>().Apply(e, k.Permanent, t, 0);
+        n.Push(t.Effects.Contains(e) ? 1 : 0);
+    }
+
+    /// <summary>TreatDisease (push the healer, the patient; pops the Heal check total, -1 when the patient has no disease): Skills.SkillSystem.TreatDisease.</summary>
+    [NwnxFunc("OpenWinter", "TreatDisease")]
+    static void TreatDisease(NwnxCall n)
+    {
+        var patient = n.PopObject<Creature>();
+        var healer = n.PopObject<Creature>();
+        n.Push(healer != null && patient != null ? n.World.System<Skills.SkillSystem>().TreatDisease(healer, patient) : -1);
+    }
+
+    /// <summary>Wound (push the target, the source, the points a round; pops 1 a wound opened, 0 it can't bleed): Rules.ForkWound.Start.</summary>
+    [NwnxFunc("OpenWinter", "Wound")]
+    static void Wound(NwnxCall n)
+    {
+        int amount = n.PopInt();
+        var source = n.PopObject<GameObject>();
+        n.Push(n.PopObject<Creature>() is { } t && Rules.ForkWound.Start(n.World, t, source?.Id ?? GameObject.InvalidId, amount) ? 1 : 0);
+    }
+
+    /// <summary>WoundRate (push the target; pops the points a round it is bleeding): Rules.ForkWound.Total.</summary>
+    [NwnxFunc("OpenWinter", "WoundRate")]
+    static void WoundRate(NwnxCall n) => n.Push(n.PopObject<GameObject>() is { } t ? Rules.ForkWound.Total(t) : 0);
+
+    /// <summary>StopWounds (push the target; pops how many wounds ended): Rules.ForkWound.Stop.</summary>
+    [NwnxFunc("OpenWinter", "StopWounds")]
+    static void StopWounds(NwnxCall n) => n.Push(n.PopObject<GameObject>() is { } t ? Rules.ForkWound.Stop(n.World, t) : 0);
 }

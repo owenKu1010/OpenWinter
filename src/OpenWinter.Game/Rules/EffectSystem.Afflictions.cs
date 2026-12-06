@@ -37,19 +37,20 @@ public sealed partial class EffectSystem
     {
         if (target is not Creature c || c.IsDead) return false;
         bool poison = e.Type == k["EFFECT_TYPE_POISON"];
-        var table = _world.Resources.TwoDA(poison ? "poison" : "disease");
         int row = e.Ints[0];
-        if (row < 0 || row >= table.RowCount) return false;
+        var def = poison ? null : ForkDisease.Get(_world, row);
+        var table = _world.Resources.TwoDA("poison");
+        if (poison ? row < 0 || row >= table.RowCount : def == null) return false;
         // A poisoned creature can't be poisoned again, nor a diseased one diseased.
         if (c.Effects.Any(x => x.Type == e.Type && !x.Hidden)) return false;
-        int dc = !poison && e.Ints[5] > 0 ? e.Ints[5] : table.GetInt(row, poison ? "Save_DC" : "First_Save", 10);
+        int dc = poison ? table.GetInt(row, "Save_DC", 10) : ForkDisease.FirstDc(def!, e.Ints[5]);
         int saveType = poison ? NwRules.SaveTypePoison : NwRules.SaveTypeDisease;
         if (CreatureRules.RollSave(_world, c, NwRules.SaveFort, dc, saveType, _world.Get(e.Creator), Dice) != CreatureRules.SaveFailed) return false;
         if (!poison)
         {
             e.Ints[1] = 0;
             e.Ints[2] = 0;
-            ScheduleDisease(e, _world.Clock.TotalMs + table.GetInt(row, "Incu_Hours", 1) * _world.Clock.HourMs);
+            ScheduleDisease(e, _world.Clock.TotalMs + def!.IncuHours * _world.Clock.HourMs);
             return true;
         }
 
@@ -109,29 +110,35 @@ public sealed partial class EffectSystem
         var clock = _world.Clock;
         if (clock.TotalMs < e.Ints[3] * 24 * clock.HourMs + e.Ints[4]) return;
         if (target is not Creature c || c.IsDead) return;
-        var table = _world.Resources.TwoDA("disease");
-        int row = e.Ints[0];
-        if (row < 0 || row >= table.RowCount) { RemoveLinks(target, new[] { e }); return; }
+        var def = ForkDisease.Get(_world, e.Ints[0]);
+        if (def == null) { RemoveLinks(target, new[] { e }); return; }
         bool incubating = e.Ints[2] == 0;
         e.Ints[2] = 1;
-        ScheduleDisease(e, clock.TotalMs + 24 * clock.HourMs);
-        int dc = e.Ints[5] > 0 ? e.Ints[5] : table.GetInt(row, "Subs_Save", table.GetInt(row, "First_Save", 10));
-        if (CreatureRules.RollSave(_world, c, NwRules.SaveFort, dc, NwRules.SaveTypeDisease, _world.Get(e.Creator), Dice) != CreatureRules.SaveFailed)
+        ScheduleDisease(e, clock.TotalMs + def.IntervalHours * clock.HourMs);
+        int dc = e.Ints[5] > 0 ? e.Ints[5] : def.DcSub > 0 ? def.DcSub : 10;
+        // A healer's Heal check stands in for the save when it is the better (PHB: Heal, treat disease).
+        int care = ForkDisease.TakeCare(c);
+        if (care >= dc || CreatureRules.RollSave(_world, c, NwRules.SaveFort, dc, NwRules.SaveTypeDisease, _world.Get(e.Creator), Dice) != CreatureRules.SaveFailed)
         {
-            // The second successful save cures it (a failure in between doesn't start the count over).
-            if (++e.Ints[1] >= 2) RemoveLinks(target, new[] { e });
+            // The second successful save cures it (a failure in between doesn't start the count over); a disease with Cures 0 never is by saves.
+            if (def.Cures > 0 && ++e.Ints[1] >= def.Cures) RemoveLinks(target, new[] { e });
             return;
         }
         // The script runs first: the damage still lands on a creature it killed (red slaad eggs).
-        var script = table.Get(row, incubating ? "End_Incu_Script" : "24_Hour_Script");
+        var script = incubating ? def.ScriptIncu : def.Script;
         if (script.Length > 0) _world.Scripts?.Run(script.ToLowerInvariant(), c.Id);
         if (c.IsDestroyed) return;
-        for (int n = 1; n <= 3; n++)
+        foreach (var (ability, count, sides) in def.Damage)
         {
-            int ability = table.IsEmpty(row, "Type_" + n) ? -1 : table.GetInt(row, "Type_" + n, -1);
-            if (ability is < 0 or > 5) continue;
-            int amount = Roll(table, row, n);
+            int amount = 0;
+            for (int i = 0; i < count && sides > 0; i++) amount += Dice(sides) + 1;
             if (amount > 0) Land(new List<Effect> { PoisonDamage(k, e, ability, amount, disease: true) }, target, k.Permanent, 0, hidden: false);
+        }
+        // Zero: the disease ends in what its Zero script makes of the creature (a wendigo, a heap of dust).
+        if (!c.IsDestroyed && !c.IsDead && ForkDisease.Zeroed(_world, c, def))
+        {
+            RemoveLinks(target, new[] { e });
+            _world.Scripts?.Run(def.Zero.ToLowerInvariant(), c.Id);
         }
     }
 
