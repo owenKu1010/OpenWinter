@@ -149,7 +149,7 @@ public static class ForkGraftWorkshop
                 shop = s.Shop, name = s.Name, kinds = s.Kinds, count,
                 job = job == null || g == null || ForkGraft.Job(w, g) is not { } now ? null : (object)new
                 {
-                    graft = now.Graft, removal = now.Removal, hoursLeft = left,
+                    graft = now.Graft, label = w.Resources.TwoDA(ForkGraft.Table).Get(now.Graft, "Label"), name = Players.ForkGraftPanel.Name(w, now.Graft), removal = now.Removal, hoursLeft = left,
                     hoursAll = Math.Max(left, g.Locals.Ints.GetValueOrDefault(ForkGraftShop.TotalLocal)), working = ForkGraft.Working(g),
                 },
             };

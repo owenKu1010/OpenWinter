@@ -193,6 +193,28 @@ public class ForkGolemTests
     }
 
     [DataFact]
+    public void ALineBreathWithAFixedCooldownAndAPetrifyingBreathWork()
+    {
+        var (w, g) = Make();
+        var src = new MemorySource("breath3");
+        src.Set(ResKey.Of("fork_breath", ResType.TwoDA), System.Text.Encoding.ASCII.GetBytes(string.Join("\r\n", "2DA V2.0", "",
+            "   Label Local Shape LenMin Dice DamageTypes Save DC Cooldown ThenEffect",
+            "0 stonebr OW_STONEBR Cone 30 **** **** Fort 27 1d4 Petrify",
+            "1 roachsp OW_ROACHSP Line 30 3d4 Acid Reflex 14 5 ****", "")));
+        w.Resources.AddFirst(src);
+        w.Resources.ClearCaches();
+        g.Locals.Ints["OW_STONEBR"] = 1;
+        g.Locals.Ints["OW_ROACHSP"] = 1;
+        var foe = Foe(w, g, 1);
+        var combat = w.System<CombatSystem>();
+        combat.Dice = new ScriptedDice(1, 1, 1, 1, 1, 1, 1, 1, 1, 1);
+        Assert.True(combat.Breath(g, "stonebr", foe) >= 1);
+        Assert.Contains(foe.Effects, e => e.Type == EffectConstants.Of(w)["EFFECT_TYPE_PETRIFY"]);
+        Assert.True(combat.Breath(g, "roachsp", foe) >= 1);
+        Assert.Equal(CombatSystem.BreathCooling, combat.Breath(g, "roachsp", foe));            // five rounds, fixed
+    }
+
+    [DataFact]
     public void APrismaticGolemsTouchIsOneOfEightColoursAndItsBodyDazzlesTheWeak()
     {
         var (w, g) = Make();
