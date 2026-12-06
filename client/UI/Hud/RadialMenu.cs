@@ -559,6 +559,8 @@ public partial class RadialMenu : Control
     {
         if (message.Kind != "home-furniture" || message.Subject != Session.ControlledId) return;
         using var doc = JsonDocument.Parse(message.Json);
+        // The adjust requests answer on the same kind with { ok, piece }; only the plain list carries "furniture".
+        if (doc.RootElement.ValueKind != JsonValueKind.Object || !doc.RootElement.TryGetProperty("furniture", out _)) return;
         var list = new List<(uint, string, float, float, float)>();
         if (doc.RootElement.ValueKind == JsonValueKind.Object
             && doc.RootElement.TryGetProperty("furniture", out var found) && found.ValueKind == JsonValueKind.Array)
@@ -1181,6 +1183,7 @@ public partial class RadialMenu : Control
                             "Nudge it anticlockwise");
                         Add("Turn Right", "compass", () => Session.Request("home-turn", new { target = t.ObjectId, degrees = 45f }),
                             "Nudge it clockwise");
+                        list.Add(Category("Adjust", "compass", () => AdjustRing(t.ObjectId)));
                     }
                     break;
                 case ObjectKind.Item:
@@ -1470,6 +1473,34 @@ public partial class RadialMenu : Control
             ring.Add(Category("Rebuild Room", "chest", RefurbishRing));
         }
         return ring;
+    }
+
+    /// <summary>
+    /// Nudging a piece of furniture: slide it along the room (a step each press), raise or lower it, set its size or
+    /// put it back as it was. The server clamps everything (size 0.1 to 4, 2 metres a request, lift within 2 metres) and
+    /// saves the room after each change.
+    /// </summary>
+    List<RadialEntry> AdjustRing(uint id)
+    {
+        RadialEntry Step(string label, string detail, object change) => new()
+        {
+            Label = label, Glyph = "compass", Detail = detail,
+            Act = () => Session.Request("home-furniture-adjust", change),
+        };
+        const float step = 0.25f, lift = 0.1f;
+        return
+        [
+            Step("Slide East", "A quarter metre along the room", new { @object = id, moveX = step }),
+            Step("Slide West", "A quarter metre along the room", new { @object = id, moveX = -step }),
+            Step("Slide North", "A quarter metre along the room", new { @object = id, moveY = step }),
+            Step("Slide South", "A quarter metre along the room", new { @object = id, moveY = -step }),
+            Step("Raise", "A little higher off the floor", new { @object = id, moveZ = lift }),
+            Step("Lower", "A little lower", new { @object = id, moveZ = -lift }),
+            Step("Size: Small", "Three quarters of its size", new { @object = id, scale = 0.75f }),
+            Step("Size: Large", "One and a quarter times its size", new { @object = id, scale = 1.25f }),
+            Step("Size: Huge", "Twice its size", new { @object = id, scale = 2f }),
+            Step("Reset Size and Tilt", "Back to its own size, level on the floor", new { @object = id, reset = true }),
+        ];
     }
 
     /// <summary>What the module sells for the home: one wedge each, the price in the detail; the server takes the gold.</summary>
