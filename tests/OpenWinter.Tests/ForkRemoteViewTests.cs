@@ -5,6 +5,7 @@ using OpenWinter.Game;
 using OpenWinter.Game.Objects;
 using OpenWinter.Game.Persistence;
 using OpenWinter.Game.Rules;
+using OpenWinter.Game.Scripting;
 using OpenWinter.Game.Society;
 using OpenWinter.Net;
 using Xunit;
@@ -55,6 +56,33 @@ public class ForkRemoteViewTests
         for (int i = 0; i < 6; i++) c.Abilities[i] = 14;
         w.AddToArea(c, area, new(x, 15, 0), 0, exact: true, enterEvent: false);
         return c;
+    }
+
+    [DataFact]
+    public void ASightAndHearingOnlyViewGetsNothingFromBlindsense()
+    {
+        var (w, area, pc) = Make();
+        var view = ForkRemoteView.Of(w);
+        Assert.False(view.SightHearingOnly(pc));                                  // no view yet
+        var sensor = view.Start(pc, null, new Location(area.Id, new(60, 20, 0), 0), 0)!;
+        var near = Person(w, area, "Near", 30);
+        w.Jump(near, new Location(area.Id, sensor.Position + new System.Numerics.Vector3(12, 0, 0), 0));
+        sensor.Locals.Ints[PerceptionSystem.BlindsenseLocal] = 100;               // what the body's senses would give it
+        sensor.Effects.Add(new Effect { Type = PerceptionSystem.EffectBlindness });   // sight alone sees nothing
+        var perception = w.System<PerceptionSystem>();
+        Assert.Contains(sensor.Effects, e => e.Type == PerceptionSystem.EffectBlindness);
+        Assert.True(System.Numerics.Vector3.Distance(sensor.Position, near.Position) > 6);
+        perception.Update(sensor);
+        Assert.Contains(near.Id, sensor.Society.Heard);                           // pinpointed by blindsense
+        Assert.False(ForkRemoteView.SightOnly(w, sensor));
+
+        Assert.True(view.SightHearingOnly(sensor));
+        Assert.True(ForkRemoteView.SightOnly(w, sensor));
+        perception.Update(sensor);
+        Assert.DoesNotContain(near.Id, sensor.Society.Heard);                     // no longer through the sensor
+        Assert.True(view.SightHearingOnly(pc, false));
+        perception.Update(sensor);
+        Assert.Contains(near.Id, sensor.Society.Heard);
     }
 
     [DataFact]

@@ -21,6 +21,9 @@
 |---|---|
 | 279 | 需求 536（K3 第三批模板：半巨魔、圣者、诅咒者、黑暗生物，只 PnP，`fork_template` 再多七个选填列）：`SpeedAdd`（地面与飞行速度加几尺）、`Rend`／`RendStr`（撕扯：按体型 `3=2d4;4=2d6` 写的伤害骰，两爪都中后的力量加值，写进生物的撕扯变量，拿掉模板时收回）、`Immune` 写 `polymorph`／`petrify` 就不会被变形、石化（接龙的保持原形）、`Madness`（`Wis:2:5`：属性这么低以下的生物每轮有百分之几被迷糊一轮）、`RemoveDC`（`10+HD`：魔法只在检定够这个 DC 才能拿掉模板，C# `ForkTemplates.TryRemoveByMagic`）、`RegenPerHD`／`RegenMax`（再生按生命骰：每骰几点，上限），`Regen`、`DRBypass` 也可分段（`magic@4,evil@12`），`ForceAlign` 可写守序混乱轴（`chaotic;neutral`），拿掉时只在没再改过的情况下还回。新的生物变量记在变量表。 |
 | 275 | 需求 533a（不死、后天模板用的通用栏，只 PnP，`fork_template` 多九个选填列）：`SetAbility`（没有某属性或固定值）、`SkillMod`／`NoSkills`、`NatACBySize`、`HitDie`（玩家只管新升的级；非玩家连同 `HDDrop`、`HDMult` 当场重算生命骰与生命值，拿掉模板时还原）、`FeatsReplace`、`SingleAction`（僵尸：一轮一次攻击、回合制一个移动或标准动作）。新的生物变量记在变量表（`OW_TEMPLATE_ABIL_` 等）。 |
+| 273 | 需求 524（风墙、反生命护罩，只 PnP 才用得上）：风区可以是一道墙（`OW_WIND_ZONE_LENGTH`：米，沿物件朝向），可只拦普通投射物（`OW_WIND_ZONE_NORMAL`，武器上的 `OW_MASSIVE_MISSILE` 巨石、弩炮箭不受影响）；新增 `OpenWinter.WardTypes`（ow_inc 的 `OW_WardTypes`）：不能进入的范围可以按生物类型挡（`Living`＝除构装、元素、外来者、不死以外的）。 |
+| 267 | 需求 520（遥视感应器按偵察对抗躲藏被发现，只 PnP 才用得上）：新增 `OpenWinter.ViewSensorSpot`（ow_inc 的 `OW_ViewSensorSpot`）：120 尺内的生物各掷一次偵察（d20＋偵察，每 10 尺减 1），对抗感应器的躲藏（d20＋它的躲藏，静止加一个值、移动加另一个值），过了的像智力检定那样发现感应器；与 `OpenWinter.ViewSensorSet` 的智力检定二选一。 |
+| 266 | 需求 517（遥感术：别的感官不能透过感应器，只 PnP 才用得上，经典不影响）：新增 `OpenWinter.ViewSightOnly`（ow_inc 的 `OW_ViewSightOnly`）：开着时这次观看的视点只有视觉与听觉，身体的盲视、盲感、颤动感知、真视范围和别的特殊感官经感应器得不到资讯。 |
 | 264 | 需求 512（区域气氛的公开 C# 入口，V 线 AI 城主）：`DMActions` 新增 `SetSky(world, actor, area, skybox)`（skyboxes.2da 的行，0＝无）、`SetLightDirection(world, actor, area, type, direction, fadeSeconds)`（type 0 月、1 日；向量不必是单位长，存成单位向量；零向量、NaN 不收）、`SetMusic(world, actor, area, day, night, battle)`（ambientmusic.2da 的行，-1＝不动，三个都 -1 回 false）、`SetAmbientSound(world, actor, area, day, night)`（ambientsound.2da 的行；音量与开关用本来就有的 `SetSound`）。已经有的：`SetWeather`（天气）、`SetFog(type, amount, color)`（雾量与雾色）、`SetAmbient(type, color)`（注意：这个是光的颜色，不是环境音）、`SetSound`。都吃 `DmActor`、回 bool、行不在 2da 里或不合理的值回 false；各发 NWNX 事件 `NWNX_ON_DM_<动作>_BEFORE`／`_AFTER`（SET_SKY、SET_LIGHT_DIRECTION、SET_MUSIC；环境音沿用 SET_SOUND，AREA 与各值；跳过就取消），改的是区域脚本函数读写的同一份设定（GetSkyBox、GetAreaLightDirection、MusicBackgroundGetDayTrack 等读得到），客户端即时更新。不新增脚本函数与变量，经典与 PnP 一样，不进存档以外的东西。 |
 | 263 | 需求 511（执行时布景的公开 C# 入口，V 线 AI 城主）：`DMCreator.SpawnDoor(world, actor, resref, area, pos, facing)` 与 `DMCreator.Spawn(…, "door", …)`（UTD 蓝图，行走网格一并建好，facing 弧度同 `Spawn`；门不在客户端的调色板里，`Palettes.Kind("door")` 仍无）；`DMCreator.Spawn` 放可放置物时自己补碰撞（同 CreateObject 的 `WalkmeshBuilder.Refresh`）；`DMActions.LinkTransition(world, actor, from, to)`（from 门或触发器，to 门或路点且在某个区域里，任何区域；触发器同时变成转场触发器；发 `NWNX_ON_DM_LINK_TRANSITION_BEFORE`／`_AFTER`，FROM、TO）与 `DMCreator.SpawnTransition(world, actor, area, pos, halfSize, target, tag)`（边长两倍 halfSize 米的方形转场触发器，默认标签 AreaTransition，发 SPAWN_OBJECT 事件，OBJECT_TYPE 4）。都吃 `DmActor`，不是城主的连线回 null／false。实例区域与里面的物件本来就进存档，没有新栏位；不新增脚本函数与变量，经典与 PnP 一样。 |
 | 258 | 需求 510（新武器各用自己的图示）：`fork_weapons.2da` 多一个选填列 `Icon`。物品有 `xWeaponType`、指到的那一行 `Icon` 填了、这个图示资源（tga、dds、plt）在，就用它当这件物品的图示（`InventorySystem.Icon` 一处，背包、商店、装备栏、提示、容器、交易、地上、快捷栏都走它）；否则照原来。只 PnP，经典与没有 `xWeaponType` 的物品完全不变。原版客户端协议那一路（`NwnItems`）的物品数据里没有 `xWeaponType`，不改；鍛造预览按 base item 列表画，也不改。不新增脚本函数与变量，见 `fork_weapons` 一行。 |
@@ -556,6 +559,7 @@
 | `OpenWinter.Interfere` | 物件、标签、半径（尺，0＝拿掉；标签 "" 且 0＝全拿掉）、干扰什么（1 施法、2 表演、3 两者）、对谁（0 其他所有生物、1 它的敌人、2 邪恶生物）、被干扰者掷的技能、难度、加不加法术环数、拥有者对抗掷的技能（−1＝无）、只干扰听得见的 | 1＝好了，0＝不行（见“施法干扰”） |
 | `OpenWinter.InterferenceCheck` | 生物、种类（1 施法、2 表演）、法术号、法术环数 | 1＝被附近的光环干扰（失败），0＝没事。表演脚本自己问 |
 | `OpenWinter.Ward` | 拥有者、标签、半径（尺，0＝拿掉；标签 "" 且 0＝全拿掉）、种族（−1 任何）、生命骰少于几（0 不限）、阵营（0 任何、1 邪恶、2 非善良、3 善良、4 非邪恶；需求 441：5 混沌、6 守序、7 非混沌、8 非守序）、只挡召唤生物、脚本 | 1＝好了（见“不能自愿进入的范围”） |
+| `OpenWinter.WardTypes` | 拥有者、范围标签、生物类型（`;` 隔开的类型名，或 `Living`；空＝不限） | 1＝设好了，0＝拥有者没有那个范围。ow_inc 的 `OW_WardTypes`（需求 524，见“不能自愿进入的范围”，调用在 `OW_Ward` 之后） |
 | `OpenWinter.WardBars` | 拥有者、标签、生物 | 1＝这个范围挡它 |
 | `OpenWinter.SensedDirection` | 生物 | 它最后感知到的法术或跳跃在哪个方向（东、西北……；这＝就在身上） |
 | `OpenWinter.MarkCondition` | 效果、状态名、难度、豁免种类 | 1，然后是标好的效果（每个连结的效果都标上这个状态；见“着迷与不适”）。ow_inc 的 `OW_EffectSickened`、`OW_EffectFascinated` 用它 |
@@ -613,6 +617,8 @@
 | `OpenWinter.ViewSensor` | 身体 | 正在用的感应器；没有＝无效物件。ow_inc 的 `OW_ViewSensor` |
 | `OpenWinter.NotifyScry` | 窥视者、被看的物件或无效物件、地点、法术号或 -1 | 1＝有脚本跳过事件挡下了。ow_inc 的 `OW_NotifyScry`（见“远程观看与认识的生物”） |
 | `OpenWinter.ViewSensorSet` | 身体或感应器、察觉 DC、法术号、施法者等级、生命值 | 1＝设好了，2＝没在看。ow_inc 的 `OW_ViewSensorSet` |
+| `OpenWinter.ViewSensorSpot` | 身体或感应器、静止时的躲藏加值、移动时的躲藏加值 | 1＝设好了，2＝没在看。ow_inc 的 `OW_ViewSensorSpot`（需求 520；跟 `OW_ViewSensorSet` 的智力检定二选一，后呼叫的算） |
+| `OpenWinter.ViewSightOnly` | 身体或感应器、1＝只有视觉与听觉／0＝感应器有的感官都算 | 1＝设好了，2＝没在看。ow_inc 的 `OW_ViewSightOnly`（需求 517，遥视后呼叫） |
 | `OpenWinter.ItemLinkSet` | 物品、生物、关联种类（0 解除） | 1＝做了，2＝不行。ow_inc 的 `OW_ItemLinkSet`（见“物品与生物的关联”） |
 | `OpenWinter.ItemLinkCreature` | 物品 | 关联的生物；没有或不在模组里＝无效物件。ow_inc 的 `OW_ItemLinkCreature` |
 | `OpenWinter.ItemLinkKind` | 物品或持有的生物、生物 | 关联种类（生物取身上最亲近的一件），0＝无关。ow_inc 的 `OW_ItemLinkKind` |
@@ -995,6 +1001,7 @@ PHB 3.5：侦测魔法、侦测邪恶、侦测死灵之类穿得过薄墙，被 
 - 脚本用 OW_Ward 在物件身上登记（按标签，同标签取代）：半径（尺）、挡谁（种族、生命骰少于几、阵营、是否只挡召唤生物）、进入脚本。拥有者自己与它的跟班不挡。范围跟着拥有者走。
 - PnP：被挡的生物从范围外走进范围内的那一步不会发生；脚本移动（寻路）就此失败，算被拥有者挡住（OnBlocked），AI 可以改走别处。已经在里面的可以在里面走动、走出去。寻路本身还不把范围当成不可走（会走到边上才停）。
 - 两套规则：每秒检查一次，被挡的生物新出现在范围里（拥有者走过去把它包进来、被召唤或传送到里面；经典规则下也包括自己走进来）时，对它发事件 OW_ON_WARD_INSIDE（TAG、OWNER），并以它为 OBJECT_SELF 跑登记的脚本，脚本里它身上的字符串 OW_WARD_TAG 与物件 OW_WARD_OWNER 是哪个范围（例如驱散被带进来的召唤生物）。经典规则不挡路，只有这个事件。
+- 按生物类型挡（接口 524，PHB 反生命护罩 p.199：挡动物、异怪、龙、妖精、巨人、类人生物、魔兽、类人怪、软泥、植物、蠕虫）：OW_Ward 之后呼叫 OW_WardTypes(拥有者, 标签, 类型)，类型名用 Humanoid、Aberration、Animal、Construct、Dragon、Elemental、Fey、Giant、MagicalBeast、MonstrousHumanoid、Ooze、Outsider、Plant、Undead、Vermin，`;` 隔开；写 Living 就是除构装、元素、外来者、不死以外的所有活物；空＝不限。类型和别的条件一起算（都符合才挡）。反生命护罩施法者往前走把生物往外挤、护罩里的生物被挤出去，引擎不做强制位移（范围本来就不挡已经在里面的）；施法者攻击护罩里的生物不破坏护罩，是脚本的事。
 - 存在拥有者的局部变量里（OW_WARD_TAGS、OW_WARD_ 接标签），随存档保留；拥有者要活着。
 
 ### 着迷与不适（Condition）
@@ -1419,6 +1426,8 @@ classes.2da ForkArcaneHands＝1 的职业（眼魔法师）有奥法之手：力
 - NUI 面板（接口 315）：观看或附身魔宠、生物时，身体上开的与感应器上开的面板都照常显示，点击与绑定回到开它的那个生物，NuiGetEventPlayer 给的就是它。感应器上的面板在观看结束时关掉。
 - 透过视点显能（接口 313，XPH 遥视术）：OW_ViewManifest（身体或感应器、专注 DC＝20、点数倍数＝2）开给正在进行的这次观看，只给一次。感应器学会身体已知的全部异能；每个异能花倍数的灵能点，倍数后的总花费仍不能超过显现者等级（所以只能显现较低级的异能），点数从身体扣；身体的专注灵能可以投进超能专长。显现时用身体掷专注检定（DC＋异能等级），失败异能没有显现、点数照花。目标是感应器自己的异能（个人范围、或对自己显现）落在身体上（接口 328）：异能脚本改在身体上跑，OBJECT_SELF 与目标都是身体，OW_PSI_* 设定照抄到身体。成败都在异能脚本跑完后结束观看（REASON＝manifested）；需要专注维持的异能转给身体维持，过载的伤害落在身体上。感应器在放手后再留 60 秒（看不见、不受玩家控制），让异能脚本的延迟动作还有施法者，然后消失；留超过 60 秒的延迟不保证。经典、PnP 一样。
 - 数据要做的：遥视术在 OW_ViewFrom 成功后呼叫 OW_ViewManifest(身体)。遥感术等照原样只靠 fork_powers 的 Remote 栏，不要呼叫。
+- OW_ViewSensorSpot（接口 520，XPH 遥视术：看得见隐形者会发现，其他生物要以偵察对抗躲藏；开始观看后呼叫，参数：身体或感应器、静止时的躲藏加值＝40、移动时的躲藏加值＝20）：感应器周围 120 尺内的任何生物（不要求智力）每次观看各掷一次偵察（d20＋偵察技能，每 10 尺减 1）对抗感应器的躲藏（d20＋感应器的躲藏，即身体敏捷的调整值，再加静止或移动的加值；它看着的东西最近 2 秒内动过算移动），不低于就算发现：记 OW_NOTICED_SENSOR、发 OW_ON_SENSOR_NOTICED、可以选它当目标（接口 328），跟智力检定一样。它与 OW_ViewSensorSet 的智力检定二选一，后呼叫的算。数据要做的：遥视术在 OW_ViewFrom 成功后呼叫它。
+- OW_ViewSightOnly（接口 517，XPH 遥感术／远距观看；开始观看后呼叫，参数：身体或感应器、1＝只有视觉与听觉，0＝还原）：这次观看的视点只有视觉与听觉，盲视、盲感、颤动感知、真视范围、不屈视觉这类别的感官经感应器得不到任何资讯（视点的察看范围、暗视与照明照旧）；没有观看时回 2。观看结束就失效，不进存档。数据要做的：遥感术在 OW_ViewFrom 成功后呼叫它。
 - 感应器不进存档：存档时略过，读档后没有观看。
 - 认识的生物：玩家角色看见的生物（经感应器看见的也算）都记下，问清单时把队友补进去，脚本也可用 OW_KnownCreatureAdd 加。遥视、窥视术、传讯这类“认识的生物”法术用：玩家在法术书里挑（请求 creature-pick：{pick}＝选第几个、{forget}＝删掉第几个；引擎回 known-creatures：picked、creatures 列表的 index、name、area、here、party），脚本用 OW_KnownCreaturePick；法术脚本用 OW_KnownCreaturePicked、OW_KnownCreatureObject 读出来。
 - 记在生物变量：OW_KNOWN（个数）、OW_KNOWN_ 接序号（字符串 `物件号|标签|名字`）、OW_KNOWN_PICK（选中的序号＋1），随生物存档。超过 100 个丢最旧的。找不到同一个物件时，用同标签同名字的第一个生物；都没有＝无效物件（仍留在清单上）。
@@ -1438,6 +1447,7 @@ classes.2da ForkArcaneHands＝1 的职业（眼魔法师）有奥法之手：力
 - OW_EffectRangedWind（效果、风力）：身上带着它的生物，它射出的和射向它的远程攻击都受影响。大于 0＝攻击减值（强风 2、烈风 4）；-1＝射不中（暴风以上）；0＝取消。随效果存档。
 - 整个区域：区域整数变量 OW_RANGED_WIND，写法相同。局部的风用区域效果的进出脚本给生物上效果。
 - 穿过的风区（接口 327，XPH 控制气流）：区域里任何物件（区域效果、置放物、路径点）带整数变量 OW_WIND_ZONE（写法相同）就是一块风区：以它为圆心、浮点变量 OW_WIND_ZONE_RADIUS（米）为半径的圆；没设半径的区域效果用它自己的形状。射手到目标的直线（从上往下看）经过风区就受它的风，不管两边站在哪里。随物件存档。
+- 风墙（接口 524，PHB 风墙 p.301：普通箭矢、弩矢、投掷武器被偏转而落空）：风区物件再带浮点变量 OW_WIND_ZONE_LENGTH（米）＝一道墙，沿物件的朝向（GetFacing）延伸，射击直线（从上往下看）跟这一道线段相交就算穿过，朝向与射线平行的不算。OW_WIND_ZONE 写 -1＝射不中。整数变量 OW_WIND_ZONE_NORMAL 非 0＝只拦普通投射物：武器（物品）带整数变量 OW_MASSIVE_MISSILE 非 0 的（巨人的巨石、弩炮箭）穿过它不受影响。墙拦小型飞行生物、吹散气体烟雾，引擎不做，脚本自己用风区外的东西处理。长度与高度（每级 10 尺×5 尺）由法术脚本算。
 - 几股风不叠加，取最重的一股。
 
 ### 随机天气与风（RandomWeather）
@@ -2496,6 +2506,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_ON_SENSOR_NOTICED` | 生物上的 NWNX 事件：察觉到一个感应器（SENSOR） |
 | `OW_NOTICED_SENSOR` | 生物物件变量：最近察觉到的感应器；是正在观看的感应器时这个生物看得见它（接口 328） |
 | `OW_RANGED_WIND` | 区域整数：只影响远程攻击的风（减值，-1 射不中），见“只影响远程的风” |
+| `OW_WIND_ZONE_LENGTH` `OW_WIND_ZONE_NORMAL` `OW_MASSIVE_MISSILE` | 物件浮点（米）、整数；武器整数（需求 524，风墙）：风区是一道墙（长度，沿朝向）、风区只拦普通投射物、武器是巨石一类大型投射物（不被只拦普通投射物的风区拦）。见“只影响远程的风” |
 | `OW_WIND_ZONE` `OW_WIND_ZONE_RADIUS` | 物件整数、浮点（米）：射击直线穿过的风区（接口 327），见“只影响远程的风” |
 | `OW_WIND_SIZE` `OW_WIND_BLOWN` | 生物整数：风当它小几级体型；非 0＝强风以上一律吹走（接口 323），见“风对生物” |
 | `OW_LINK_CREATURE` | 物品字符串：关联的生物（接口 319） |

@@ -2137,6 +2137,20 @@ int OW_Ward(object oOwner, string sTag, float fFeet, int nRace = -1, int nMaxHD 
     return NWNXPopInt();
 }
 
+// 接口 524 (PHB antilife shell: keeps out animals, aberrations, dragons, fey, giants, humanoids, magical beasts, monstrous
+// humanoids, oozes, plants and vermin). Call after OW_Ward: only creatures of these types are barred by it, sTypes the type
+// names (Humanoid, Aberration, Animal, Construct, Dragon, Elemental, Fey, Giant, MagicalBeast, MonstrousHumanoid, Ooze, Outsider,
+// Plant, Undead, Vermin) with ";" between, or "Living" for all but construct, elemental, outsider and undead; "" = any.
+// TRUE when the owner has such a ward.
+int OW_WardTypes(object oOwner, string sTag, string sTypes)
+{
+    NWNXPushObject(oOwner);
+    NWNXPushString(sTag);
+    NWNXPushString(sTypes);
+    NWNXCall("NWNX_OpenWinter", "WardTypes");
+    return NWNXPopInt();
+}
+
 // TRUE when oOwner's ward sTag keeps oCreature out.
 int OW_WardBars(object oOwner, string sTag, object oCreature)
 {
@@ -2640,6 +2654,30 @@ int OW_ViewSensorSet(object oBodyOrSensor, int nNoticeDC = 20, int nSpell = -1, 
     NWNXPushInt(nCasterLevel);
     NWNXPushInt(nHitPoints);
     NWNXCall("NWNX_OpenWinter", "ViewSensorSet");
+    return NWNXPopInt();
+}
+
+// 接口 520 (XPH Remote Viewing). The other way to notice a sensor, instead of OW_ViewSensorSet's Intelligence check (the last one
+// called counts): any creature within 120 ft. rolls Spot (d20 + Spot, 1 less per 10 ft.) once against the sensor's Hide (d20 + its
+// Hide + nHideStill while what it watches holds still, nHideMoving while it moves, for 2 seconds after it last did); winners notice it as
+// there (OW_NOTICED_SENSOR, OW_ON_SENSOR_NOTICED). OW_YES, OW_NO (no view), OW_OLD_ENGINE.
+int OW_ViewSensorSpot(object oBodyOrSensor, int nHideStill = 40, int nHideMoving = 20)
+{
+    NWNXPushObject(oBodyOrSensor);
+    NWNXPushInt(nHideStill);
+    NWNXPushInt(nHideMoving);
+    NWNXCall("NWNX_OpenWinter", "ViewSensorSpot");
+    return NWNXPopInt();
+}
+
+// 接口 517 (XPH Clairvoyant Sense, Remote Viewing). Call after OW_ViewFrom: nOn 1 = the view gives only sight and hearing
+// (blindsight, blindsense, tremorsense and the other special senses of the body get nothing through the sensor), 0 = all
+// the senses the sensor has. OW_YES, OW_NO (no view), OW_OLD_ENGINE.
+int OW_ViewSightOnly(object oBodyOrSensor, int nOn = 1)
+{
+    NWNXPushObject(oBodyOrSensor);
+    NWNXPushInt(nOn);
+    NWNXCall("NWNX_OpenWinter", "ViewSightOnly");
     return NWNXPopInt();
 }
 

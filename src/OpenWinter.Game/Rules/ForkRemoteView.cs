@@ -39,6 +39,8 @@ public sealed class ForkRemoteView : IWorldSystem
     /// <summary>接口 314: NWNX event on a creature that noticed a sensor (SENSOR), and the local it keeps it in.</summary>
     public const string NoticedEvent = "OW_ON_SENSOR_NOTICED", NoticedLocal = "OW_NOTICED_SENSOR";
     public const int NoticeIntelligence = 12;
+    /// <summary>接口 520: for this long after what the sensor watches last moved, it counts as moving.</summary>
+    public const double MovingSeconds = 2;
     public const float NoticeFeet = 40;
     const string NoticedText = "你察觉到附近有一个窥探用的感应器。";
 
@@ -50,7 +52,10 @@ public sealed class ForkRemoteView : IWorldSystem
         public uint Body, Sensor, Subject = GameObject.InvalidId;
         public double Until, NextLook;
         public int NoticeDc, HitPoints, Whole;
-        public bool Dispellable;
+        public bool Dispellable, SightOnly, Spotting;
+        public int HideStill, HideMoving;
+        public double MovedAt;
+        public System.Numerics.Vector3 Last;
         public readonly HashSet<uint> Looked = new();
     }
 
@@ -114,6 +119,7 @@ public sealed class ForkRemoteView : IWorldSystem
         {
             Body = body.Id, Sensor = sensor.Id, Subject = subject?.Id ?? GameObject.InvalidId,
             Until = seconds > 0 ? _w.GameTime + seconds : 0,
+            MovedAt = -1e9, Last = subject?.Position ?? sensor.Position,
         };
         _views[body.Id] = view;
         int spell = body.LastSpell is { } cast && Math.Abs(_w.ActionClock(body) - cast.CastAt) < 0.5 ? cast.SpellId : -1;
@@ -165,6 +171,7 @@ public sealed class ForkRemoteView : IWorldSystem
         var k = EffectConstants.Of(_w);
         var fx = _w.System<EffectSystem>();
         v.NoticeDc = Math.Max(0, noticeDc);
+        v.Spotting = false;                               // 接口 520: the Intelligence check and the Spot check against Hide are two ways to notice it
         v.Looked.Clear();
         v.NextLook = 0;
         foreach (var e in sensor.Effects.Where(e => e.Tag == SpellTag).ToList()) fx.RemoveOnly(sensor, e);
@@ -184,17 +191,69 @@ public sealed class ForkRemoteView : IWorldSystem
         return true;
     }
 
+    /// <summary>
+    /// 接口 517 (XPH Clairvoyant Sense, Remote Viewing): the view gives only sight and hearing. Blindsight, blindsense, tremorsense
+    /// and the other senses and detections of the body or of what it carries (true sight reaches, steadfast sight) get no
+    /// information through the sensor. False when there is no view.
+    /// </summary>
+    public bool SightHearingOnly(Creature bodyOrSensor, bool on = true)
+    {
+        var body = BodyOf(bodyOrSensor) ?? bodyOrSensor;
+        if (!_views.TryGetValue(body.Id, out var v)) return false;
+        v.SightOnly = on;
+        if (_w.Get(v.Sensor) is Creature sensor) _w.MarkChanged(sensor);
+        return true;
+    }
+
+    /// <summary>接口 517: whether this creature is a sensor whose view gives only sight and hearing (perception leaves its special senses out).</summary>
+    public static bool SightOnly(World w, Creature c) =>
+        BodyOf(c) is { } body && Of(w)._views.TryGetValue(body.Id, out var v) && v.Sensor == c.Id && v.SightOnly;
+
+    /// <summary>接口 520: how far a Spot check against the sensor reaches, in feet, and what each ten feet of it costs.</summary>
+    public const float SpotFeet = 120, SpotFeetPerPoint = 10;
+
+    /// <summary>
+    /// 接口 520 (XPH Remote Viewing: "a creature that can see invisible notices it; others only by a Spot check against its Hide, +40
+    /// still, +20 moving"): other creatures roll Spot (d20 + Spot, less 1 for every ten feet) against the sensor's Hide (d20 + its Hide,
+    /// which is its Dexterity modifier, + <paramref name="hideStill"/> while what it watches holds still, <paramref name="hideMoving"/> while it moves),
+    /// each once a view, any intelligence; the ones that win notice it as with <see cref="Configure"/> (OW_NOTICED_SENSOR, OW_ON_SENSOR_NOTICED).
+    /// This and the Intelligence check of Configure replace each other. False when there is no view.
+    /// </summary>
+    public bool SpotNotice(Creature bodyOrSensor, int hideStill = 40, int hideMoving = 20)
+    {
+        var body = BodyOf(bodyOrSensor) ?? bodyOrSensor;
+        if (!_views.TryGetValue(body.Id, out var v)) return false;
+        v.Spotting = true;
+        v.NoticeDc = 0;
+        v.HideStill = hideStill;
+        v.HideMoving = hideMoving;
+        v.Looked.Clear();
+        v.NextLook = 0;
+        return true;
+    }
+
     /// <summary>接口 314: those near enough to notice a sensor roll for it, each once a view.</summary>
     void Notice(View v, Creature body, Creature sensor)
     {
         if (sensor.Area is not { } area) return;
         foreach (var c in area.Objects.OfType<Creature>().ToList())
         {
-            if (c == body || c == sensor || c.IsDead || IsSensor(c) || CreatureRules.AbilityScore(_w, c, NwRules.AbilityInt) < NoticeIntelligence
-                || System.Numerics.Vector3.Distance(c.Position, sensor.Position) > NoticeFeet * CreatureRules.FeetToMeters
-                || !v.Looked.Add(c.Id)) continue;
-            int roll = Dice?.Invoke() ?? Random.Shared.Next(1, 21);
-            if (roll + CreatureRules.AbilityModifier(_w, c, NwRules.AbilityInt) < v.NoticeDc) continue;
+            if (c == body || c == sensor || c.IsDead || IsSensor(c)) continue;
+            float feet = System.Numerics.Vector3.Distance(c.Position, sensor.Position) / CreatureRules.FeetToMeters;
+            if (v.Spotting)
+            {
+                if (feet > SpotFeet || !v.Looked.Add(c.Id)) continue;
+                bool moving = _w.GameTime - v.MovedAt < MovingSeconds;
+                int hide = (Dice?.Invoke() ?? Random.Shared.Next(1, 21)) + CreatureRules.SkillRank(_w, sensor, Skills.SkillIds.Hide) + (moving ? v.HideMoving : v.HideStill);
+                int spot = (Dice?.Invoke() ?? Random.Shared.Next(1, 21)) + CreatureRules.SkillRank(_w, c, Skills.SkillIds.Spot) - (int)(feet / SpotFeetPerPoint);
+                if (spot < hide) continue;                // a tie goes to the one with the higher modifier; the sensor's is the bonus
+            }
+            else
+            {
+                if (CreatureRules.AbilityScore(_w, c, NwRules.AbilityInt) < NoticeIntelligence || feet > NoticeFeet || !v.Looked.Add(c.Id)) continue;
+                int roll = Dice?.Invoke() ?? Random.Shared.Next(1, 21);
+                if (roll + CreatureRules.AbilityModifier(_w, c, NwRules.AbilityInt) < v.NoticeDc) continue;
+            }
             c.Locals.Objects[NoticedLocal] = sensor.Id;
             if (c.HasPlayer) _w.Output?.SendMessage(c, NoticedText);
             Nwnx.NwnxEvent.Begin(_w, NoticedEvent, c)?.Add("SENSOR", sensor).Fire();
@@ -338,7 +397,9 @@ public sealed class ForkRemoteView : IWorldSystem
             if (v.Until > 0 && _w.GameTime >= v.Until) { End(body, "time"); continue; }
             if (v.Dispellable && !sensor.Effects.Any(e => e.Tag == SpellTag)) { End(body, "dispelled"); continue; }
             if (v.HitPoints > 0 && (sensor.IsDead || v.Whole - sensor.CurrentHitPoints >= v.HitPoints)) { End(body, "destroyed"); continue; }
-            if (v.NoticeDc > 0 && _w.GameTime >= v.NextLook) { v.NextLook = _w.GameTime + 1; Notice(v, body, sensor); }
+            var watched = _w.Get(v.Subject)?.Position ?? sensor.Position;
+            if (System.Numerics.Vector3.Distance(watched, v.Last) > 0.05f) { v.Last = watched; v.MovedAt = _w.GameTime; }
+            if ((v.NoticeDc > 0 || v.Spotting) && _w.GameTime >= v.NextLook) { v.NextLook = _w.GameTime + 1; Notice(v, body, sensor); }
             if (v.Subject == GameObject.InvalidId) continue;
             if (_w.Get(v.Subject) is not { IsDestroyed: false, Area: not null } subject || subject is Creature { IsDead: true }) { End(body, "gone"); continue; }
             if (subject.Area != sensor.Area || System.Numerics.Vector3.Distance(subject.Position, sensor.Position) > 1.5f) _w.Jump(sensor, subject.Location, teleport: false);
@@ -364,6 +425,22 @@ public sealed class ForkRemoteView : IWorldSystem
     {
         int hitPoints = n.PopInt(), casterLevel = n.PopInt(), spell = n.PopInt(), dc = n.PopInt();
         n.Push(n.PopObject<Creature>() is { } c && Of(n.World).Configure(c, dc, spell, casterLevel, hitPoints) ? 1 : 2);
+    }
+
+    /// <summary>接口 517: ViewSightOnly (push the body or its sensor, 1 for only sight and hearing or 0 for all its senses; pops 1 when done, 2 when there is no view).</summary>
+    [Nwnx.NwnxFunc("OpenWinter", "ViewSightOnly")]
+    static void ViewSightOnlyCall(Nwnx.NwnxCall n)
+    {
+        int on = n.PopInt();
+        n.Push(n.PopObject<Creature>() is { } c && Of(n.World).SightHearingOnly(c, on != 0) ? 1 : 2);
+    }
+
+    /// <summary>接口 520: ViewSensorSpot (push the body or its sensor, the Hide bonus while it holds still, the Hide bonus while it moves; pops 1 when done, 2 when there is no view).</summary>
+    [Nwnx.NwnxFunc("OpenWinter", "ViewSensorSpot")]
+    static void ViewSensorSpotCall(Nwnx.NwnxCall n)
+    {
+        int moving = n.PopInt(), still = n.PopInt();
+        n.Push(n.PopObject<Creature>() is { } c && Of(n.World).SpotNotice(c, still, moving) ? 1 : 2);
     }
 
     /// <summary>ViewEnd (push the body or its sensor; pops 1 when a view ended, 2 when there was none).</summary>
