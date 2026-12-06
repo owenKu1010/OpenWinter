@@ -123,7 +123,7 @@ public static class WeaponAbilities
     /// <summary>Whether a weapon is of the Kind an ability asks for.</summary>
     public static bool Fits(WeaponStats s, int kind)
     {
-        bool cuts = s.Type is 3 or 4, pierces = s.Type is 1 or 4 or 5, bludgeons = s.Type is 2 or 5;
+        bool cuts = s.Type is 3 or 4 or 6, pierces = s.Type is 1 or 4 or 5, bludgeons = s.Type is 2 or 5 or 6;
         if (kind == 5) return s.Ranged;
         return kind == 0 || !s.Ranged && kind switch { 1 => true, 2 => cuts || pierces, 3 => cuts, 4 => bludgeons, _ => false };
     }

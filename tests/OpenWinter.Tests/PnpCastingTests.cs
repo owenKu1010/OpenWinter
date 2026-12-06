@@ -318,7 +318,26 @@ public class PnpCastingTests
         pc.Skills[1] = 60;
         Assert.Null(ForkPreCast.Check(w, pc, MageArmor, Wizard, 1, NwRules.MetaStill, pc.Id));
         pc.Locals.Ints[GrappleSystem.PrcLocal] = 1;
-        Assert.Equal("grappled", ForkPreCast.Check(w, pc, MageArmor, Wizard, 1, NwRules.MetaStill, pc.Id));   // stilled and sure of the Concentration, but too long
+        Assert.Equal("grappledslow", ForkPreCast.Check(w, pc, MageArmor, Wizard, 1, NwRules.MetaStill, pc.Id));   // stilled and sure of the Concentration, but too long: not begun, the spell kept (request 144)
+    }
+
+    /// <summary>Request 144: a grappled caster can't begin a spell longer than a standard action; the spell is kept, as the book has it (it is not tried and lost).</summary>
+    [DataFact]
+    public void AGrapplingCasterWhoAsksForALongSpellKeepsTheSpell()
+    {
+        var (f, w, pc) = Setup(); using var _ = f;
+        var src = new OpenWinter.Game.Persistence.MemorySource("long144");
+        src.Set(OpenWinter.Aurora.Resources.ResKey.Of(ForkCastTimes.Table, OpenWinter.Aurora.Resources.ResType.TwoDA),
+            System.Text.Encoding.ASCII.GetBytes($"2DA V2.0\n\n  Spell Feat Seconds Skip Local\n0 {MageArmor} **** 60 0 ****\n"));
+        w.Resources.AddFirst(src); w.Resources.ClearCaches();
+        pc.Skills[1] = 60;
+        Wiz(w, pc, NwRules.MetaStill);
+        pc.Locals.Ints[GrappleSystem.PrcLocal] = 1;
+        int before = Ready(pc, NwRules.MetaStill);
+        Assert.True(before > 0);
+        Cast(w, pc, NwRules.MetaStill); Run(f, 8f);
+        Assert.Equal(before, Ready(pc, NwRules.MetaStill));                       // kept
+        Assert.False(pc.Effects.Any(e => e.SpellId == MageArmor));                // and not cast
     }
 
     [DataFact]

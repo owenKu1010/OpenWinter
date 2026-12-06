@@ -806,6 +806,11 @@ int OW_PlaceableBlocks(object oPlaceable, int bBlocks);
 // now: a bonus kept for one roll (OW_CHECK_ONCE, Devil's Favor) is added and spent. 0 on the old engine.
 int OW_AbilityCheckBonus(object oCreature, int nAbility, int bRolled = FALSE);
 
+// A check of nAbility (ABILITY_*) the engine throws: d20 + the ability's modifier + OW_AbilityCheckBonus(o, nAbility, TRUE) (shaken
+// and sickened penalties, what OW_Grant gave to "Check:", a bonus kept for this roll, spent). The total; compare it to the DC yourself.
+// 0 on the old engine, where a script throws its own die.
+int OW_AbilityCheckRoll(object oCreature, int nAbility);
+
 // fork_familiar.2da choices for oMaster's familiar (tabletop rules). Picks row nRow, or with bOn FALSE takes the pick
 // back; it counts from the next summoning. 1 done, 2 classic rules, 3 not a choice open to it, 4 the group is full,
 // -1 not a creature.
@@ -2100,6 +2105,7 @@ string OW_SensedDirection(object oCreature)
 // 3.5 conditions (PHB glossary). On an old engine these are the game's own effects without the engine's extras.
 const string OW_CONDITION_FASCINATED = "FASCINATED";
 const string OW_CONDITION_SICKENED = "SICKENED";
+const string OW_CONDITION_SHAKEN = "SHAKEN";
 const string OW_CONDITION_CALMED = "CALMED";
 
 // Marks every effect of eEffect as the condition sKind (nDC, nSave: a fascination's new save against a potential
@@ -2122,6 +2128,15 @@ effect OW_EffectSickened()
     e = EffectLinkEffects(e, EffectSavingThrowDecrease(SAVING_THROW_ALL, 2));
     e = EffectLinkEffects(e, EffectSkillDecrease(SKILL_ALL_SKILLS, 2));
     return OW_MarkCondition(e, OW_CONDITION_SICKENED);
+}
+
+// Shaken (fear aura, Frighten): -2 on attack rolls, saving throws, skill checks and (PnP rules) ability checks. The engine's own
+// fear effects (Frighten, a feat's on-hit Shaken) make the same; OW_HasCondition(o, OW_CONDITION_SHAKEN) finds either.
+effect OW_EffectShaken()
+{
+    effect e = EffectLinkEffects(EffectAttackDecrease(2), EffectSavingThrowDecrease(SAVING_THROW_ALL, 2));
+    e = EffectLinkEffects(e, EffectSkillDecrease(SKILL_ALL_SKILLS, 2));
+    return OW_MarkCondition(e, OW_CONDITION_SHAKEN);
 }
 
 // Fascinated: no actions (dazed), -4 Listen and Spot. PnP rules: being attacked, damaged, or the target of another
@@ -3886,6 +3901,14 @@ int OW_AbilityCheckBonus(object oCreature, int nAbility, int bRolled = FALSE)
     NWNXPushInt(nAbility);
     NWNXPushInt(bRolled);
     NWNXCall("NWNX_OpenWinter", "AbilityCheckBonus");
+    return NWNXPopInt();
+}
+
+int OW_AbilityCheckRoll(object oCreature, int nAbility)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nAbility);
+    NWNXCall("NWNX_OpenWinter", "AbilityCheckRoll");
     return NWNXPopInt();
 }
 
@@ -6341,6 +6364,26 @@ int OW_BreakBonus(object oCreature)
 {
     NWNXPushObject(oCreature);
     NWNXCall("NWNX_OpenWinter", "BreakBonus");
+    return NWNXPopInt();
+}
+
+// 接口 251/440. The trap oTrap's attack roll against oVictim (d20 + its OW_TRAP_ATTACK or traps.2da ForkAttack, against armour class with trap sense and trap
+// guard). Returns 1 hit, 0 miss, -1 the trap makes no attack roll or the rules are classic. The engine rolls it itself when such a trap goes off.
+int OW_TrapAttack(object oTrap, object oVictim)
+{
+    NWNXPushObject(oTrap);
+    NWNXPushObject(oVictim);
+    NWNXCall("NWNX_OpenWinter", "TrapAttack");
+    return NWNXPopInt();
+}
+
+// 接口 440. oCreature bursts the locked door or container oTarget open with a Strength check (standard action; DC OW_BREAK_DC or by hardness).
+// Returns 1 it gave way, 0 held, -1 no standard action, -2 cannot be tried, -5 classic rules.
+int OW_ForceOpen(object oCreature, object oTarget)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushObject(oTarget);
+    NWNXCall("NWNX_OpenWinter", "ForceOpen");
     return NWNXPopInt();
 }
 

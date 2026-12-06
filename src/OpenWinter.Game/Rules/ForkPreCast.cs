@@ -75,8 +75,12 @@ public static class ForkPreCast
         return g.HolderOf(c) != null || g.IsHolding(c) || c.Locals.Ints.GetValueOrDefault(GrappleSystem.PrcLocal) != 0;
     }
 
+    /// <summary>Whether a grappled caster can't even begin this spell: it takes longer than a standard action (PHB 3.5 p.156; request 144). A creature that keeps its breath (a dragon) uses a spell-like ability anyway.</summary>
+    public static bool TooSlowToBegin(World w, Creature c, int spell, bool sla) =>
+        On(w) && Grappling(w, c) && !(sla && w.System<Combat.CombatSystem>().KeepsBreath(c)) && ForkCastTimes.Of(w, spell, -1, c).Seconds > StandardAction;
+
     /// <summary>
-    /// Asks the checks for one cast. Null when it goes on; else why it doesn't: "grappled" (lost), "components" (not cast,
+    /// Asks the checks for one cast. Null when it goes on; else why it doesn't: "grappled" (lost), "grappledslow" (not begun, kept), "components" (not cast,
     /// the slot kept) or "precast" (lost, an event script said no).
     /// </summary>
     public static string? Check(World w, Creature c, int spell, int spellClass, int spellLevel, int meta, uint target, bool sla = false)
@@ -84,10 +88,10 @@ public static class ForkPreCast
         if (!On(w)) return null;
         if (Grappling(w, c))
         {
-            // Request 141: while grappling only a spell of one standard action or less can be cast (PHB 3.5 p.156): a longer one is lost.
+            // Request 141: while grappling only a spell of one standard action or less can be cast (PHB 3.5 p.156): a longer one is refused ("grappledslow", the spell is kept: it was never begun).
             // A spell-like ability of a creature that keeps its breath (a dragon, request 403) is used with the Concentration check alone.
             bool keeps = sla && w.System<Combat.CombatSystem>().KeepsBreath(c);
-            if (!keeps && ForkCastTimes.Of(w, spell, -1, c).Seconds > StandardAction) return "grappled";
+            if (TooSlowToBegin(w, c, spell, sla)) return "grappledslow";   // not begun at all: the spell is kept (request 144)
             if (!keeps && SpellTable.Somatic(w, spell) && (meta & NwRules.MetaStill) == 0) return "grappled";
             if (!CreatureRules.SkillCheck(w, c, SkillConcentration, GrappleDC + Math.Max(0, spellLevel))) return "grappled";
         }

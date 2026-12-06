@@ -200,8 +200,42 @@ public sealed class TrapSystem : IWorldSystem
         if (victim.HasPlayer) world.Output?.SendMessage(victim, TriggeredMessage);
         world.Output?.Notify("trap-triggered", trapObject, new { victim = victim.Id, type = trappable.TrapBaseType });
         var ctx = new EventContext().Set("Entering", victim.Id).Set("Clicking", victim.Id);
+        // A trap that makes an attack roll (tabletop rules; traps.2da ForkAttack or the trap's own OW_TRAP_ATTACK): a miss and its script does not run.
+        if (Attack(world, trapObject, victim) == AttackMissed) return;
         if (script.Length > 0 && world.Scripts != null) world.Scripts.Run(script, trapObject.Id, ctx);
     }
+
+    public const int AttackNone = -1, AttackMissed = 0, AttackHit = 1;
+    public const string AttackLocal = "OW_TRAP_ATTACK", AttackResultLocal = "OW_TRAP_HIT", AttackColumn = "ForkAttack";
+
+    /// <summary>
+    /// A trap's attack roll against what it goes off for (tabletop rules): d20 + the trap's attack bonus (the object's int
+    /// <see cref="AttackLocal"/>, else the ForkAttack column of its traps.2da row; **** or none = the trap makes no attack roll, as before)
+    /// against the victim's armour class with its trap sense and trap guard added; a natural 20 hits and a natural 1 misses. The result
+    /// (1 hit, 0 miss) is left on the trap as the int <see cref="AttackResultLocal"/>. <see cref="AttackNone"/> when the trap rolls nothing.
+    /// </summary>
+    public static int Attack(World world, GameObject trapObject, Creature victim)
+    {
+        if (!Combat.ForkClassRules.Pnp(world) || trapObject is not ITrappable t) return AttackNone;
+        int bonus;
+        if (trapObject.Locals.Ints.TryGetValue(AttackLocal, out int own)) bonus = own;
+        else
+        {
+            var table = world.Resources.TwoDA("traps");
+            if (Array.IndexOf(table.Columns, AttackColumn) < 0 || table.Get(t.TrapBaseType, AttackColumn) is not { Length: > 0 } cell || cell == "****" || !int.TryParse(cell, out bonus)) return AttackNone;
+        }
+        int die = Rules.ForkConditions.D20?.Invoke() ?? Random.Shared.Next(1, 21);
+        int ac = Rules.CreatureRules.ArmorClass(world, victim, null).Total + AttackArmour(world, victim);
+        int total = die + bonus;
+        bool hit = die == 20 || die != 1 && total >= ac;
+        trapObject.Locals.Ints[AttackResultLocal] = hit ? 1 : 0;
+        if (victim.HasPlayer) world.Output?.SendMessage(victim, $"陷阱的攻击：{total} 对 AC {ac}，" + (hit ? "命中。" : "没有命中。"));
+        return hit ? AttackHit : AttackMissed;
+    }
+
+    /// <summary>What a victim adds to its armour class against a trap's attack: trap sense (a rogue's, a barbarian's, a delver's) and trap guard.</summary>
+    public static int AttackArmour(World world, Creature victim) =>
+        Combat.ForkRogueClassRules.TrapSave(world, victim) + Rules.ForkClassCounts.TrapSense(world, victim) + Progression.ForkVariantEffects.TrapGuard(world, victim);
 
     /// <summary>The original's chat line when a player sets off a trap (not in dialog.tlk).</summary>
     public const string TriggeredMessage = "You triggered a Trap!";

@@ -9,10 +9,11 @@ namespace OpenWinter.Game.Rules;
 /// The Monster Manual's special moves of big and watery creatures (A5's requests 373-375; tabletop rules only, nothing under
 /// OW_RULES_CLASSIC). All are set by creature locals, which a blueprint or a script gives.
 /// <para><b>Trample (373)</b>: the creature string <see cref="TrampleLocal"/> is the damage dice (2d6+15). While the creature moves
-/// (a charge or a walk), each enemy at least two sizes smaller that it passes within <see cref="TrampleReach"/> metres of makes a
-/// Reflex save, DC 10 + half its Hit Dice + its Strength modifier; a failure takes the dice as bludgeoning damage, a success
-/// nothing. Each victim is tried once a round (6 seconds). A victim whose creature int <see cref="TrampleAooLocal"/> is 1 (and that threatens the
-/// trampler) makes an attack of opportunity at -4 instead of the save and takes the damage whole; the others save.</para>
+/// (a charge or a walk), each enemy at least one size smaller (the book's glossary) that it passes within <see cref="TrampleReach"/> metres of
+/// takes the dice as bludgeoning damage, once a round (6 seconds), unless it chooses: a Reflex save, DC 10 + half its Hit Dice + its Strength
+/// modifier, halves the damage; or an attack of opportunity at -4 instead of the save, the damage then whole. The creature int
+/// <see cref="TrampleAooLocal"/> on the victim is the choice (1 the attack, 0 the save); unset, a creature that is not a player's chooses
+/// the better one itself (the attack only when it threatens the trampler and would pass the save 30% of the time or less), and a player's saves.</para>
 /// <para><b>Ink cloud (374)</b>: the creature int <see cref="InkLocal"/> is the radius in feet. A swimmer lets out a cloud of ink
 /// where it is, once a day (a game day since <see cref="InkAtLocal"/>), for a minute (60 seconds), as a free action: by <see cref="Ink"/>
 /// (a script) or on its own when something hurts it in the water. A creature inside the cloud has 50% concealment
@@ -88,16 +89,20 @@ public sealed class ForkAquatic : IWorldSystem
         if (move.LengthSquared() < 0.0004f || move.LengthSquared() > 400f) return;       // standing, or a jump somewhere else
         foreach (var o in area.Objects.ToArray())
         {
-            if (o is not Creature v || v == c || v.IsDead || c.IsDead || c.Size - v.Size < 2 || !_w.Factions.IsEnemyOf(c, v)) continue;
+            if (o is not Creature v || v == c || v.IsDead || c.IsDead || c.Size - v.Size < 1 || !_w.Factions.IsEnemyOf(c, v)) continue;
             if (SegmentDistance(new Vector2(before.X, before.Y), new Vector2(now.X, now.Y), new Vector2(v.Position.X, v.Position.Y)) > TrampleReach) continue;
             if (_tried.TryGetValue((c.Id, v.Id), out double at) && _w.Time - at < TrampleRound) continue;
             _tried[(c.Id, v.Id)] = _w.Time;
-            // The victim that asked for it (creature int OW_TRAMPLE_AOO = 1) makes an attack of opportunity at -4 instead of the save, and takes the damage whole.
-            bool aoo = v.Locals.Ints.GetValueOrDefault(TrampleAooLocal) == 1 && _w.System<CombatSystem>().OpportunityWithPenalty(v, c, 4);
-            if (aoo) { int whole = ForkGraft.Roll(dice); if (whole > 0 && !v.IsDead) HitPoints.Damage(_w, v, c.Id, whole, CombatK.DamageBludgeoning); continue; }
+            // The book lets the victim choose: an attack of opportunity at -4 (and the damage whole), or a Reflex save (a pass halves it).
+            // OW_TRAMPLE_AOO on the victim says which (1 attack, 0 save); unset, a creature that is not a player's chooses the better one itself.
             int dc = 10 + Math.Max(ForkMonsterClass.HitDice(_w, c), 0) / 2 + CreatureRules.AbilityModifier(_w, c, NwRules.AbilityStr);
-            if (CreatureRules.RollSave(_w, v, 2, dc, NwRules.SaveTypeAll, c, ForkGraft.Die is { } die ? n => die(n) - 1 : null) != CreatureRules.SaveFailed) continue;
+            bool wantsAoo = v.Locals.Ints.TryGetValue(TrampleAooLocal, out int pick) ? pick == 1
+                : !v.IsPC && dc - CreatureRules.SavingThrow(_w, v, 2, NwRules.SaveTypeAll, c) >= 15;      // a save it would pass 30% of the time or less: strike instead
+            bool aoo = wantsAoo && _w.System<CombatSystem>().OpportunityWithPenalty(v, c, 4);
+            if (aoo) { int whole = ForkGraft.Roll(dice); if (whole > 0 && !v.IsDead) HitPoints.Damage(_w, v, c.Id, whole, CombatK.DamageBludgeoning); continue; }
+            bool saved = CreatureRules.RollSave(_w, v, 2, dc, NwRules.SaveTypeAll, c, ForkGraft.Die is { } die ? n => die(n) - 1 : null) != CreatureRules.SaveFailed;
             int amount = ForkGraft.Roll(dice);
+            if (saved) amount /= 2;
             if (amount > 0) HitPoints.Damage(_w, v, c.Id, amount, CombatK.DamageBludgeoning);
         }
         if (_tried.Count > 512) { double cut = _w.Time - TrampleRound; foreach (var k in _tried.Where(p => p.Value < cut).Select(p => p.Key).ToList()) _tried.Remove(k); }

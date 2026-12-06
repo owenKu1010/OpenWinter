@@ -47,6 +47,15 @@ public static class ForkWeapons
     public static bool Nonlethal(World w, Item? weapon) =>
         weapon != null && ForkClassRules.Pnp(w) && Use(w, weapon, "Nonlethal") == 1;
 
+    /// <summary>
+    /// -4 on the attack roll to deal nonlethal damage with a weapon that deals lethal damage (PHB 3.5 p.146; request 142): a weapon a
+    /// script marked OW_NONLETHAL_WEAPON, unless it is nonlethal by nature (a sap, a whip: <see cref="Nonlethal"/>). Tabletop rules only.
+    /// A creature's own weapons and bare hands, and a merciful weapon, are not weapons that deal lethal damage by choice.
+    /// </summary>
+    public static int LethalAsNonlethalPenalty(World w, AttackContext a) =>
+        ForkClassRules.Pnp(w) && a.Weapon is { } weapon && !a.CreatureWeapon
+        && weapon.Locals.Ints.GetValueOrDefault(CombatSystem.NonlethalWeaponLocal) != 0 && !Nonlethal(w, weapon) ? -4 : 0;
+
     const float MetresPerFoot = 0.3048f;
 
     /// <summary>fork_weaponuse ReachFeet under the tabletop rules: how far the weapon reaches in a Medium wielder's hands (10; a whip 15). 0: no reach weapon.</summary>

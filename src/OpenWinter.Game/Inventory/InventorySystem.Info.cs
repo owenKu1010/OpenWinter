@@ -66,6 +66,17 @@ public sealed partial class InventorySystem
                 {
                     int size = viewer?.WieldSize ?? 3;
                     var stats = rules.Stats(item);
+                    if (stats.KindRow >= 0)
+                    {
+                        // A supplement weapon (request 480): its own critical range, multiplier and damage type for this wielder.
+                        var own = ForkWeaponEnds.Of(_world, stats, size, false);
+                        critical = (own.CritThreat > 1 ? $"{21 - own.CritThreat}–20" : "20") + $" / ×{own.CritMult}";
+                        damageType = own.Type switch
+                        {
+                            1 => "Piercing", 2 => "Bludgeoning", 3 => "Slashing", 4 => "Piercing / Slashing", 5 => "Bludgeoning / Piercing",
+                            ForkWeaponStats.BludgeoningSlashing => "Bludgeoning / Slashing", _ => damageType,
+                        };
+                    }
                     if (ForkWeaponEnds.Both(_world, stats, size) is var (first, other))
                     {
                         damage = $"{first.NumDice}d{first.Die} / {other.NumDice}d{other.Die}" + (enh > 0 ? $" +{enh}" : "");

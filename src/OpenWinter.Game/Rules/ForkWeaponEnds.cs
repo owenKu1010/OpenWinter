@@ -22,6 +22,7 @@ public static class ForkWeaponEnds
     public static WeaponStats Of(World w, WeaponStats s, int size, bool otherEnd)
     {
         if (s.BaseItem < 0 || s.Unarmed || s.Creature) return s;
+        if (s.KindRow >= 0) return ForkWeaponStats.ForEnd(w, s, size, otherEnd);   // request 480: the weapon's own row, not its borrowed base item's
         var t = w.Resources.TwoDA(Table);
         if (t.RowCount == 0 || !ForkClassRules.Pnp(w)) return s;
         int end = otherEnd && s.IsDouble ? 1 : 0, best = -1, bestSize = 0;
