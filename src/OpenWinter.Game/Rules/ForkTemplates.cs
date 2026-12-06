@@ -401,6 +401,8 @@ public sealed class ForkTemplates(World world) : IWorldSystem
             if (!c.Locals.Ints.ContainsKey(TypeBeforeLocal)) SetInt(c, TypeBeforeLocal, c.Locals.Ints.GetValueOrDefault(ForkCreatureType.Local) + 1);
             SetInt(c, ForkCreatureType.Local, type);
         }
+        if (Int(w, row, "Incorporeal") == 1 && c.Locals.Ints.GetValueOrDefault(OpenWinter.Game.Combat.ForkIncorporeal.Local) == 0)
+            SetInt(c, OpenWinter.Game.Combat.ForkIncorporeal.Local, 1);   // request 533b: it is incorporeal while it carries the template
         if (Cell(w, row, "ForceAlign").ToLowerInvariant() is var force && (force == "good" || force == "evil"))
         {
             // 需求 393: the template fixes the good-evil axis; the value it was is noted to put back
@@ -528,6 +530,7 @@ public sealed class ForkTemplates(World world) : IWorldSystem
             else ForgetInt(c, ForkCreatureType.Local);
             ForgetInt(c, TypeBeforeLocal);
         }
+        if (Int(w, row, "Incorporeal") == 1 && !list.Select(l => Row(w, l)).Any(r => r >= 0 && Int(w, r, "Incorporeal") == 1)) ForgetInt(c, OpenWinter.Game.Combat.ForkIncorporeal.Local);
         SyncPrc(w, c);
         ev?.After();
         Skin(w, c);

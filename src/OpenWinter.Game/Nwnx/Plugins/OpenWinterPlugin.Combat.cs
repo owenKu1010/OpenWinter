@@ -92,6 +92,56 @@ public static partial class OpenWinterPlugin
         else n.Push(0);
     }
 
+    /// <summary>SetAgainstCharge (push the creature; pops 1 set, 0 classic rules, -1 no weapon that can be set, -2 can't act): a standard action.</summary>
+    [NwnxFunc("OpenWinter", "BraceAgainstCharge")]
+    static void BraceAgainstCharge(NwnxCall n) =>
+        n.Push(n.PopObject<Creature>() is { } c ? n.World.System<Combat.CombatSystem>().SetAgainstCharge(c) : -2);
+
+    /// <summary>BodyMadeOf (push the creature, the materials split by ';'; pops 1 when its body is made of one of them, else 0): its OW_BODY_MATERIAL.</summary>
+    [NwnxFunc("OpenWinter", "BodyMadeOf")]
+    static void BodyMadeOf(NwnxCall n)
+    {
+        string materials = n.PopString();
+        n.Push(n.PopObject<Creature>() is { } c && Combat.CombatSystem.BodyMadeOf(c, materials) ? 1 : 0);
+    }
+
+    /// <summary>BladeOut (push the creature, the gear's label; pops 1 got out, 0 not in use, -1 no such blade, -2 not carried, -3 one is out already): a hidden blade, a move action.</summary>
+    [NwnxFunc("OpenWinter", "BladeOut")]
+    static void BladeOut(NwnxCall n)
+    {
+        string label = n.PopString();
+        n.Push(n.PopObject<Creature>() is { } c ? Combat.ForkHiddenBlade.Draw(n.World, c, label) : 0);
+    }
+
+    /// <summary>BladeAway (push the creature; pops 1 put away, -4 none was out): a move action.</summary>
+    [NwnxFunc("OpenWinter", "BladeAway")]
+    static void BladeAway(NwnxCall n) =>
+        n.Push(n.PopObject<Creature>() is { } c ? Combat.ForkHiddenBlade.Away(n.World, c) : 0);
+
+    /// <summary>Extract (push the holder, the held; pops 0 not possible, 1 a tentacle more, 2 check lost, 3 brain drawn, 4 no effect, 5 stopped): one attempt of a mind flayer's tentacles.</summary>
+    [NwnxFunc("OpenWinter", "Extract")]
+    static void Extract(NwnxCall n)
+    {
+        var held = n.PopObject<Creature>();
+        var by = n.PopObject<Creature>();
+        n.Push(by != null && held != null ? n.World.System<Combat.CombatSystem>().Extract(by, held) : 0);
+    }
+
+    /// <summary>ExtractCount (push the holder; pops how many tentacles it has attached to what it holds).</summary>
+    [NwnxFunc("OpenWinter", "ExtractCount")]
+    static void ExtractCount(NwnxCall n) =>
+        n.Push(n.PopObject<Creature>() is { } c ? n.World.System<Combat.CombatSystem>().ExtractCount(c) : 0);
+
+    /// <summary>Fling (push the holder, the held, the target to throw it toward or OBJECT_INVALID; pops 1 done, 0 old grapple, -1 not holding it so, -2 stopped).</summary>
+    [NwnxFunc("OpenWinter", "Fling")]
+    static void Fling(NwnxCall n)
+    {
+        var toward = n.PopObject<GameObject>();
+        var held = n.PopObject<Creature>();
+        var by = n.PopObject<Creature>();
+        n.Push(by != null && held != null ? n.World.System<Combat.CombatSystem>().Fling(by, held, toward?.Position) : -1);
+    }
+
     /// <summary>Encase (push the creature, the hardness, the shell's hit points, the seconds, 0 = until broken; pops 1 done, 0 it can't).</summary>
     [NwnxFunc("OpenWinter", "Encase")]
     static void Encase(NwnxCall n)

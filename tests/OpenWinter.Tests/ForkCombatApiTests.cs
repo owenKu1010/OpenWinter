@@ -1,4 +1,4 @@
-using System.Numerics;
+﻿using System.Numerics;
 using OpenWinter.Aurora.Formats;
 using OpenWinter.Aurora.Resources;
 using OpenWinter.Game;
@@ -230,6 +230,112 @@ public class ForkCombatApiTests
         }
         Assert.InRange(Count(false), 4, 5);
         Assert.Equal(1, Count(true));                                                      // the first shot, then no hand to load with
+    }
+
+    [DataFact]
+    public void AWeaponWithLoadHandsTwoNeedsTheOtherHandFreeToLoadButShootsWithNoPenalty()
+    {
+        using var s = Weapons();
+        Table(s, "fork_weaponrange", "   BaseItem Feet Increments OneHand OneHandPenalty OneHandLight LoadHands SizeWeight\n0  61 50 5 **** **** **** 2 ****\n");
+        var sling = s.Give(s.Pc, EquipSlot.RightHand, s.Make(61));
+        Assert.True(ForkWeaponRange.CanLoad(s.W, s.Pc, sling));
+        Assert.Equal(0, ForkWeaponRange.OneHandPenalty(s.W, s.Pc, sling));
+        s.Give(s.Pc, EquipSlot.LeftHand, s.Make(SmallShield));
+        Assert.False(ForkWeaponRange.CanLoad(s.W, s.Pc, sling));
+        Assert.Equal(0, ForkWeaponRange.OneHandPenalty(s.W, s.Pc, sling));
+    }
+
+    [DataFact]
+    public void AWeaponSetAgainstAChargeStrikesTheChargerOnceForDoubleDamage()
+    {
+        using var s = new Scene();
+        Table(s, "fork_weaponuse", "   BaseItem SetAgainstCharge\n0  0 1\n");
+        var foe = s.Foe(1.2f, 0);
+        Assert.Equal(CombatSystem.BraceNoWeapon, s.Combat.SetAgainstCharge(s.Pc));                  // nothing in hand
+        s.Give(s.Pc, EquipSlot.RightHand, s.Make(Longsword));
+        Assert.Equal(CombatSystem.BraceNoWeapon, s.Combat.SetAgainstCharge(s.Pc));                  // a weapon the table doesn't allow
+        s.Pc.Equipment.Remove(EquipSlot.RightHand);
+        s.Give(s.Pc, EquipSlot.RightHand, s.Make(ShortSword));
+        Assert.Equal(CombatSystem.BraceSet, s.Combat.SetAgainstCharge(s.Pc));
+        Assert.True(s.Combat.IsBraced(s.Pc));
+        var struck = new List<AttackContext>();
+        s.Combat.AttackResolved += o => { if (o.Context.Attacker == s.Pc) struck.Add(o.Context); };
+        s.Roll(Enumerable.Repeat(15, 20).ToArray());
+        s.Combat.StrikeCharger(foe);
+        Assert.Single(struck);
+        Assert.True(struck[0].AgainstCharge);
+        Assert.False(s.Combat.IsBraced(s.Pc));                                                      // used up
+        s.Combat.StrikeCharger(foe);
+        Assert.Single(struck);
+    }
+
+    [DataFact]
+    public void ACompositeBowWantsItsRatingInStrengthAndASpearThrowsFartherThanAnImprovisedWeapon()
+    {
+        using var s = new Scene();
+        Table(s, "fork_weaponrange", "   BaseItem Feet Increments\n0  1 20 5\n");
+        var foe = s.Foe(8f, 0);
+        var bow = s.Give(s.Pc, EquipSlot.RightHand, s.Make(Longbow));
+        int Bonus() => s.Combat.Rules.AttackBonus(s.Combat.Rules.Context(s.Pc, foe, bow, false, s.Combat.Dice));
+        int plain = Bonus();
+        bow.Locals.Ints[ForkWeapons.CompositeLocal] = 3;
+        Assert.Equal(plain - 2 * Math.Max(0, 3 - CreatureRules.AbilityModifier(s.W, s.Pc, NwRules.AbilityStr)), Bonus());
+        s.Pc.Abilities[NwRules.AbilityStr] = 20;                                                    // +5: strong enough
+        int strong = Bonus();
+        bow.Locals.Ints.Remove(ForkWeapons.CompositeLocal);
+        Assert.Equal(strong, Bonus());                                                              // strong enough: the rating costs nothing
+        s.Pc.Equipment.Remove(EquipSlot.RightHand);
+        s.Give(s.Pc, EquipSlot.RightHand, s.Make(Longsword));
+        var far = s.Foe(22f, 0);
+        Assert.NotEqual(CombatSystem.ThrowTooFar, s.Combat.ThrowMelee(s.Pc, far));                  // 22 m: past 5 x 10 feet, within 5 x 20
+    }
+
+    [DataFact]
+    public void ABodyOfWoodIsOfWoodWhateverWoodItIsAndOfNoOtherMaterial()
+    {
+        using var s = new Scene();
+        Assert.False(CombatSystem.BodyMadeOf(s.Pc, "Wood"));                                      // none named
+        s.Pc.Locals.Strings[CombatSystem.BodyMaterialLocal] = "Ironwood;Bone";
+        Assert.True(CombatSystem.BodyMadeOf(s.Pc, "Wood"));
+        Assert.True(CombatSystem.BodyMadeOf(s.Pc, "bone"));
+        Assert.True(CombatSystem.BodyMadeOf(s.Pc, "Stone; ironwood"));
+        Assert.False(CombatSystem.BodyMadeOf(s.Pc, "Stone"));
+    }
+
+    [DataFact]
+    public void AHiddenBladeCountsAsAnotherWeaponAtMinusTwoOnceItIsOut()
+    {
+        using var s = Weapons();
+        Table(s, "fork_gear", "Label Name Weight Cost Blade BladePenalty Over Carried\n0 sleeve_blade x 0 0 1 **** 0 0\n1 bayonet x 0 0 1 3 1 0\n2 plain x 0 0 **** **** **** ****\n");
+        var sleeve = s.Give(s.Pc, EquipSlot.Chest, s.Make(16));
+        sleeve.Template.SetString("xGear", "sleeve_blade");
+        Assert.Equal(ForkHiddenBlade.Unknown, ForkHiddenBlade.Draw(s.W, s.Pc, "plain"));          // no Blade in its row
+        Assert.Null(((CreatureCombatRules)s.Combat.Rules).Weapons(s.Pc).Main);
+        Assert.Equal(ForkHiddenBlade.Done, ForkHiddenBlade.Draw(s.W, s.Pc, "sleeve_blade"));
+        Assert.Equal(ForkHiddenBlade.AlreadyOut, ForkHiddenBlade.Draw(s.W, s.Pc, "sleeve_blade"));
+        var blade = ((CreatureCombatRules)s.Combat.Rules).Weapons(s.Pc).Main;
+        Assert.Equal(Longsword, blade?.BaseItem);
+        var foe = s.Foe(1.2f, 0);
+        int Bonus(Item w) => s.Combat.Rules.AttackBonus(s.Combat.Rules.Context(s.Pc, foe, w, false, s.Combat.Dice));
+        Assert.Equal(Bonus(s.Make(Longsword)) - 2, Bonus(blade!));
+        s.Combat.Resolve(s.Combat.Rules.Context(s.Pc, foe, blade, false, s.Combat.Dice));            // an unowned stand-in strikes like any weapon
+        s.Give(s.Pc, EquipSlot.RightHand, s.Make(Longsword));
+        Assert.Equal(Longsword, ((CreatureCombatRules)s.Combat.Rules).Weapons(s.Pc).Main?.BaseItem);                       // a held weapon is used instead
+        Assert.Equal(ForkHiddenBlade.Done, ForkHiddenBlade.Away(s.W, s.Pc));
+        Assert.Equal(ForkHiddenBlade.NotOut, ForkHiddenBlade.Away(s.W, s.Pc));
+        s.Pc.Equipment.Remove(EquipSlot.RightHand);
+        Assert.Null(((CreatureCombatRules)s.Combat.Rules).Weapons(s.Pc).Main);
+        s.Pc.Equipment.Remove(EquipSlot.Chest);
+        Assert.Equal(ForkHiddenBlade.NotCarried, ForkHiddenBlade.Draw(s.W, s.Pc, "sleeve_blade"));
+        // A bayonet takes the place of the crossbow in the hand, at its own penalty.
+        var xbow = s.Give(s.Pc, EquipSlot.RightHand, s.Make(LightCrossbow));
+        xbow.Template.SetString("xGear", "bayonet");
+        Assert.Equal(ForkHiddenBlade.Done, ForkHiddenBlade.Draw(s.W, s.Pc, "bayonet"));
+        Assert.Equal(Longsword, ((CreatureCombatRules)s.Combat.Rules).Weapons(s.Pc).Main?.BaseItem);
+        Assert.Equal(Bonus(s.Make(Longsword)) - 3, Bonus(((CreatureCombatRules)s.Combat.Rules).Weapons(s.Pc).Main!));
+        s.Pc.Equipment.Remove(EquipSlot.RightHand);                                                // the gear is gone: the blade is put away
+        Assert.Null(((CreatureCombatRules)s.Combat.Rules).Weapons(s.Pc).Main);
+        Assert.Equal("", ForkHiddenBlade.Out(s.Pc));
     }
 
     [DataFact]
@@ -2674,5 +2780,79 @@ public class ForkCombatApiTests
         for (int i = 0; i < 60 && !m.Ints.ContainsKey("hits"); i++) s.F.Server.Tick(.1f);
         Assert.True(m.Ints["hits"] > 0);
         Assert.Equal(200, s.Pc.CurrentHitPoints);                                           // a sword draws no fire from a bare-hands shield
+    }
+
+    // ------------------------------------------------------------------ 513: Extract; 515: Snatch
+
+    [DataFact]
+    public void AMindFlayersTentaclesAttachOneAtATimeAndAllFourDrawOutTheBrain()
+    {
+        using var s = ForkManeuversTests.Grapples();
+        var flayer = s.Unaware = s.Foe(1.2f, 0);
+        flayer.Locals.Ints[CombatSystem.ExtractLocal] = 4;
+        Assert.Equal(CombatSystem.ExtractNone, s.Combat.Extract(flayer, s.Pc));                   // not holding anything yet
+        s.Roll(20, 20, 1);
+        Assert.True(s.Combat.GrappleAttempt(flayer, s.Pc));
+        Assert.Equal(1, s.Combat.ExtractCount(flayer));                                           // the first tentacle goes on at the grab
+        s.Roll(1, 20);
+        s.Combat.GrappleAct(flayer);
+        Assert.Equal(1, s.Combat.ExtractCount(flayer));                                           // the check is lost
+        for (int want = 2; want <= 4; want++)
+        {
+            s.Roll(20, 1);
+            s.Combat.GrappleAct(flayer);
+            Assert.Equal(want, s.Combat.ExtractCount(flayer));
+        }
+        Assert.False(HitPoints.IsDead(s.Pc));
+        s.Roll(20, 1);
+        s.Combat.GrappleAct(flayer);                                                              // all four on: the brain
+        Assert.True(HitPoints.IsDead(s.Pc));
+    }
+
+    [DataFact]
+    public void ABrainCannotBeDrawnFromAConstructOrAMultiHeadedCreatureAndTheCountEndsWithTheGrapple()
+    {
+        using var s = ForkManeuversTests.Grapples();
+        var flayer = s.Unaware = s.Foe(1.2f, 0);
+        flayer.Locals.Ints[CombatSystem.ExtractLocal] = 2;
+        s.Roll(20, 20, 1);
+        Assert.True(s.Combat.GrappleAttempt(flayer, s.Pc));
+        s.Roll(20, 1);
+        Assert.Equal(CombatSystem.ExtractAttachedOne, s.Combat.Extract(flayer, s.Pc));
+        s.Pc.Locals.Ints[CombatSystem.HeadsLocal] = 2;                                           // two heads
+        s.Roll(20, 1);
+        Assert.Equal(CombatSystem.ExtractNoEffect, s.Combat.Extract(flayer, s.Pc));
+        Assert.False(HitPoints.IsDead(s.Pc));
+        s.Pc.Locals.Ints.Remove(CombatSystem.HeadsLocal);
+        s.Pc.Race = CombatK.RaceConstruct;
+        s.Roll(20, 1);
+        Assert.Equal(CombatSystem.ExtractNoEffect, s.Combat.Extract(flayer, s.Pc));
+        Assert.False(HitPoints.IsDead(s.Pc));
+        s.Combat.EndGrapple(flayer);
+        Assert.Equal(0, s.Combat.ExtractCount(flayer));
+    }
+
+    [DataFact]
+    public void ASnatchingHoldHurtsASmallTargetEachRoundWithNoCheckAndTheHolderCanFlingIt()
+    {
+        using var s = ForkManeuversTests.Grapples();
+        Table(s, "fork_grab", "Local Snatch SnatchDice SnatchType\n0 OW_TEST_SNATCH 3 7 2");
+        var dragon = s.Unaware = s.Foe(1.2f, 0);
+        dragon.Locals.Ints["OW_TEST_SNATCH"] = 1;
+        var grab = s.Combat.GrabAsked(dragon);
+        Assert.Equal(3, grab.Snatch);
+        Assert.Equal("7", grab.SnatchDice);
+        grab.SmallerBy = null;                                                                    // the grab's own size rule is not what this tests
+        s.Roll(20, 1);                                                                            // a grab has no touch to roll
+        Assert.True(s.Combat.GrappleAttempt(dragon, s.Pc, 0, 1f, grab));
+        dragon.Size = s.Pc.Size + 1;                                                              // not three sizes bigger: an ordinary hold
+        Assert.Equal(CombatSystem.FlingNotHolding, s.Combat.Fling(dragon, s.Pc));
+        dragon.Size = s.Pc.Size + 3;
+        int hp = s.Pc.CurrentHitPoints;
+        s.Roll(1, 20);                                                                            // the check would be lost
+        s.Combat.GrappleAct(dragon);
+        Assert.Equal(hp - 7, s.Pc.CurrentHitPoints);
+        Assert.Equal(CombatSystem.FlingDone, s.Combat.Fling(dragon, s.Pc));
+        Assert.False(s.Combat.InGrapple(s.Pc));
     }
 }

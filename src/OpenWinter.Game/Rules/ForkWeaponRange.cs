@@ -95,8 +95,12 @@ public static class ForkWeaponRange
     public static int OneHandPenalty(World w, Creature c, Item weapon) =>
         PnpValue(w, weapon.BaseItem, "OneHandPenalty") is > 0 and var penalty && OtherHandFull(c, weapon) ? penalty : 0;
 
-    /// <summary>A one-handed crossbow can be loaded only with the other hand free (both hands pull the string).</summary>
-    public static bool CanLoad(World w, Creature c, Item weapon) => PnpValue(w, weapon.BaseItem, "OneHandPenalty") <= 0 || !OtherHandFull(c, weapon);
+    /// <summary>
+    /// A one-handed crossbow can be loaded only with the other hand free (both hands pull the string); so can any weapon whose
+    /// row says LoadHands 2 (the sling, PHB p.118), which is shot one-handed with no penalty.
+    /// </summary>
+    public static bool CanLoad(World w, Creature c, Item weapon) =>
+        PnpValue(w, weapon.BaseItem, "OneHandPenalty") <= 0 && PnpValue(w, weapon.BaseItem, "LoadHands") < 2 || !OtherHandFull(c, weapon);
 
     public static bool OneHanded(TwoDA table, int baseItem) => Value(table, baseItem, "OneHand") == 1;
 

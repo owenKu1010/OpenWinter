@@ -120,6 +120,16 @@ public static class ForkWeapons
     /// <summary>The shots a magazine holds (fork_weaponuse Magazine: 5 for a repeating crossbow); 0 for a weapon without one, and under the classic rules.</summary>
     public static int Magazine(World w, Item? weapon) => weapon == null || !ForkClassRules.Pnp(w) ? 0 : Math.Max(0, UseOr(w, weapon, "Magazine", 0));
 
+    /// <summary>Item local int: a composite bow's Strength rating (request 522): each point wants one point of Strength modifier.</summary>
+    public const string CompositeLocal = "OW_COMPOSITE_RATING";
+
+    /// <summary>The Strength rating of a composite bow (0 for none, and under the classic rules).</summary>
+    public static int CompositeRating(World w, Item? weapon) =>
+        weapon == null || !ForkClassRules.Pnp(w) ? 0 : Math.Max(0, weapon.Locals.Ints.GetValueOrDefault(CompositeLocal));
+
+    /// <summary>fork_weaponuse SetAgainstCharge 1: a weapon that may be set against a charge (PHB p.113: spear, longspear and the like); tabletop only.</summary>
+    public static bool SetsAgainstCharge(World w, Item? weapon) => weapon != null && ForkClassRules.Pnp(w) && UseOr(w, weapon, "SetAgainstCharge", 0) == 1;
+
     static int UseOr(World w, Item weapon, string column, int otherwise)
     {
         var t = w.Resources.TwoDA("fork_weaponuse");

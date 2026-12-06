@@ -189,6 +189,8 @@ public sealed partial class CombatSystem : IWorldSystem
         public int PendingSubFeat;
         /// <summary>A readied Vicious Strike: the caster it waits for, until when (<see cref="World.RuleTime"/>) and where it was readied.</summary>
         public (uint Target, double Until, Vector3 From)? Ready;
+        /// <summary>A weapon set against a charge (request 522): until when (<see cref="World.RuleTime"/>) and where it was set.</summary>
+        public (double Until, Vector3 From)? Braced;
         // Per-round allowances.
         public double CounterStart = -100;
         public int AttacksOfOpportunity, Parries, Deflections, Cleaves, CircleKicks;

@@ -252,6 +252,8 @@ public sealed class ForkManeuverAction : GameAction
         if (foe == null) return ActionStatus.Failed;
         if (!combat.ManeuverReaches(c, foe))
         {
+            if (Maneuver is ForkManeuvers.Kind.Charge or ForkManeuvers.Kind.ChargeBullRush or ForkManeuvers.Kind.ShieldCharge) combat.StrikeCharger(c);   // request 522
+            if (c.IsDead || HitPoints.IsDead(c)) return ActionStatus.Failed;
             _move ??= new MoveAction { TargetObject = foe.Id, TargetOrigin = true, Range = combat.MeleeDistance(c, foe), Run = true };
             var status = _move.Step(world, c, dt);
             if (status == ActionStatus.InProgress) return status;
