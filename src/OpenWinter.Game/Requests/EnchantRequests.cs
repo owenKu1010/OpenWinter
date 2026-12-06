@@ -133,6 +133,41 @@ static class EnchantRequests
         if (StaffMaking.Begin(r.World, r.Player, Picks(r))) r.World.Output?.Notify("enchant-started", r.Player, new { item = 0 }, r.Player);
     }
 
+    // ------------------------------------------------------------------ contingent spells
+
+    /// <summary>The spells the player could store, who can carry one, and the conditions.</summary>
+    [ClientRequest("contingent-open")]
+    static void ContingentOpen(Request r)
+    {
+        var w = r.World;
+        var spells = StaffMaking.Candidates(w, r.Player)
+            .Select(c => new { spell = c.Spell, name = SpellName(w, c.Spell), level = c.Level })
+            .OrderBy(c => c.level).ThenBy(c => c.name).ToArray();
+        var carriers = ContingentMaking.Carriers(w, r.Player).Select(c => new { id = c.Id, name = c == r.Player ? "" : c.Name.Resolve(w.Resources.Talk), carrying = ContingentMaking.Carrying(c), dice = c.TotalLevel }).ToArray();
+        var conditions = ContingentMaking.Conditions.Select(c => new { condition = c.Condition, name = c.Name }).ToArray();
+        w.Output?.Notify("contingent-open", r.Player, new { spells, carriers, conditions }, r.Player);
+    }
+
+    [ClientRequest("contingent-quote")]
+    static void ContingentQuote(Request r)
+    {
+        var w = r.World;
+        var plan = ContingentMaking.Evaluate(w, r.Player, r.Int("spell", -1), (r.Obj<Creature>("carrier")?.Id ?? 0u), r.Int("condition", 0), r.Int("value", 0));
+        w.Output?.Notify("enchant-quote", r.Player, new
+        {
+            item = 0, market = (long)plan.Market, gold = plan.Gold, xp = plan.Xp, days = plan.Days, masterworkGold = 0, plus = 0,
+            casterLevel = plan.CasterLevel, spells = Array.Empty<string[]>(),
+            missing = plan.Missing.Select(g => g.Select(x => SpellName(w, x)).ToArray()).ToArray(), problems = plan.Problems, made = false,
+        }, r.Player);
+    }
+
+    [ClientRequest("contingent-start")]
+    static void ContingentStart(Request r)
+    {
+        if (ContingentMaking.Begin(r.World, r.Player, r.Int("spell", -1), (r.Obj<Creature>("carrier")?.Id ?? 0u), r.Int("condition", 0), r.Int("value", 0)))
+            r.World.Output?.Notify("enchant-started", r.Player, new { item = 0 }, r.Player);
+    }
+
     // ------------------------------------------------------------------ potions, scrolls and wands
 
     static CraftKind? CharmKind(Request r) => r.Str("kind") switch { "Potion" => CraftKind.Potion, "Scroll" => CraftKind.Scroll, "Wand" => CraftKind.Wand, _ => null };
@@ -172,7 +207,7 @@ static class EnchantRequests
     // ------------------------------------------------------------------ mithral
 
     /// <summary>Which special material the page is on ("material": mithral, adamantine, coldiron, silver; mithral when missing).</summary>
-    static string Material(Request r) => ItemMaterials.All.Contains(r.Str("material")) ? r.Str("material") : ItemMaterials.Mithral;
+    static string Material(Request r) => ItemMaterials.Known(r.World, r.Str("material")) ? r.Str("material") : ItemMaterials.Mithral;
 
     /// <summary>The player's armor, shields and weapons, with the price of making each of the material or why it can't be.</summary>
     [ClientRequest("mithral-open")]
@@ -191,7 +226,7 @@ static class EnchantRequests
                 if (why.Length == 0 && total < 0) why = "This item can't be made of that material.";
                 fresh.Add((ItemName(w, plain), new { baseItem, name = ItemName(w, plain), gold = total, afford = why == "" && r.Player.Gold >= total, why }));
             }
-            w.Output?.Notify("mithral-open", r.Player, new { items = fresh.OrderBy(x => x.Name, StringComparer.Ordinal).Select(x => x.Row).ToArray(), material, gold = r.Player.Gold, classic = w.ClassicRules, fresh = true }, r.Player);
+            w.Output?.Notify("mithral-open", r.Player, new { items = fresh.OrderBy(x => x.Name, StringComparer.Ordinal).Select(x => x.Row).ToArray(), others = ItemMaterials.TableMaterials(w).Select(m => new { key = m.Key, name = m.Name }).ToArray(), material, gold = r.Player.Gold, classic = w.ClassicRules, fresh = true }, r.Player);
             return;
         }
         var items = w.Inventory.AllItems(r.Player)
@@ -199,7 +234,7 @@ static class EnchantRequests
             .Where(x => x.why != null)
             .Select(x => new { id = x.item.Id, name = ItemName(w, x.item), gold = x.gold, afford = x.why == "" && r.Player.Gold >= x.gold, why = x.why })
             .ToArray();
-        w.Output?.Notify("mithral-open", r.Player, new { items, material, gold = r.Player.Gold, classic = w.ClassicRules }, r.Player);
+        w.Output?.Notify("mithral-open", r.Player, new { items, others = ItemMaterials.TableMaterials(w).Select(m => new { key = m.Key, name = m.Name }).ToArray(), material, gold = r.Player.Gold, classic = w.ClassicRules }, r.Player);
     }
 
     [ClientRequest("mithral-make")]
