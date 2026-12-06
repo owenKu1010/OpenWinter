@@ -110,11 +110,15 @@ public static class ForkWeapons
     public static int ReloadCost(World w, Creature c, Item? weapon)
     {
         if (weapon == null || !ForkClassRules.Pnp(w)) return ReloadNone;
+        if (Magazine(w, weapon) > 0) return ReloadFullRound;   // a new magazine: a full-round action (PHB repeating crossbow)
         int kind = Use(w, weapon, "Reload");
         if (kind is not (1 or 2)) return ReloadNone;
         bool rapid = CreatureRules.HasFeat(w, c, CombatK.FeatRapidReload, ignoreUses: true) && UseOr(w, weapon, "RapidReload", 1) != 0;
         return kind + 1 - (rapid ? 1 : 0);
     }
+
+    /// <summary>The shots a magazine holds (fork_weaponuse Magazine: 5 for a repeating crossbow); 0 for a weapon without one, and under the classic rules.</summary>
+    public static int Magazine(World w, Item? weapon) => weapon == null || !ForkClassRules.Pnp(w) ? 0 : Math.Max(0, UseOr(w, weapon, "Magazine", 0));
 
     static int UseOr(World w, Item weapon, string column, int otherwise)
     {

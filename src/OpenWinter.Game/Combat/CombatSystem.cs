@@ -215,6 +215,8 @@ public sealed partial class CombatSystem : IWorldSystem
         /// <summary>The shooter that has to be loaded again before its next shot (fork_weaponuse Reload), and the round a full-round loading took.</summary>
         public uint Unloaded = GameObject.InvalidId;
         public double ReloadRound = -2;
+        /// <summary>Shots made from the magazine in the weapon (fork_weaponuse Magazine; a repeating crossbow's).</summary>
+        public int MagazineShots;
         // Sideways steps between rounds of melee (CombatSystem.Steps).
         public bool StepsPlanned;
         public readonly List<double> StepTimes = new();
@@ -999,7 +1001,7 @@ public sealed partial class CombatSystem : IWorldSystem
         s.Recent.RemoveAll(r => _world.Time - r.At > RecentSeconds);
         s.Recent.Add((target.Id, _world.Time));
         Resolve(a, swing, a.Ranged ? RangedImpactDelay(a.Distance) : ImpactDelay);
-        if (a.Ranged && a.Weapon is { } shot && ForkWeapons.ReloadCost(_world, c, shot) != ForkWeapons.ReloadNone) s.Unloaded = shot.Id;
+        if (a.Ranged && a.Weapon is { } shot && ForkWeapons.ReloadCost(_world, c, shot) != ForkWeapons.ReloadNone && MagazineSpent(s, shot)) s.Unloaded = shot.Id;
     }
 }
 

@@ -232,6 +232,29 @@ public class ForkCombatApiTests
         Assert.Equal(1, Count(true));                                                      // the first shot, then no hand to load with
     }
 
+    [DataFact]
+    public void AMagazineIsChangedOnlyWithTheOtherHandFree()
+    {
+        int Count(bool shield)
+        {
+            using var s = Weapons();
+            OneHandCrossbows(s);
+            Table(s, "fork_weaponuse", "   BaseItem Reload RapidReload Magazine\n0  7 **** **** 2\n");
+            var foe = s.Foe(8f, 0);
+            s.Pc.Feats.Add(44); s.Pc.Feats.Add(45); s.Pc.Feats.Add(46);
+            s.Give(s.Pc, EquipSlot.RightHand, s.Make(LightCrossbow));
+            if (shield) s.Give(s.Pc, EquipSlot.LeftHand, s.Make(SmallShield));
+            s.Give(s.Pc, EquipSlot.Bolts, s.Make(Bolt)).StackSize = 99;
+            int shots = 0;
+            s.Combat.AttackResolved += o => { if (o.Context.Attacker == s.Pc && !o.OutOfAmmo) shots++; };
+            s.Fight(s.Pc, foe);
+            for (int i = 0; i < 235; i++) s.F.Server.Tick(.1f);
+            return shots;
+        }
+        Assert.Equal(2, Count(true));                                                      // the magazine's two, then no hand for a new one
+        Assert.InRange(Count(false), 3, 4);                                                // a round to change it, then two more
+    }
+
     // ------------------------------------------------------------------ 509: weapon proficiency categories
 
     int SwordBonus(Scene s, Item weapon) => s.Combat.Rules.AttackBonus(s.Combat.Rules.Context(s.Pc, s.Foe(1.2f, 0), weapon, false, s.Combat.Dice));

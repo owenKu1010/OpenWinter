@@ -16,6 +16,16 @@ public sealed partial class CombatSystem
     public bool NeedsReload(Creature c, Item weapon) =>
         TryState(c) is { } s && s.Unloaded == weapon.Id && ForkWeapons.ReloadCost(_world, c, weapon) != ForkWeapons.ReloadNone;
 
+    /// <summary>After a shot: true when the weapon has to be loaded again. A weapon with a magazine (fork_weaponuse Magazine) only when the magazine is empty.</summary>
+    bool MagazineSpent(CombatState s, Item weapon)
+    {
+        int shots = ForkWeapons.Magazine(_world, weapon);
+        if (shots <= 0) return true;
+        if (++s.MagazineShots < shots) return false;
+        s.MagazineShots = 0;
+        return true;
+    }
+
     /// <summary>The weapon is loaded (a script's or a rule's doing): the next shot needs no loading.</summary>
     public void MarkLoaded(Creature c) { if (TryState(c) is { } s) s.Unloaded = GameObject.InvalidId; }
 
