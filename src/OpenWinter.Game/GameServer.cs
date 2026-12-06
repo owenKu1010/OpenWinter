@@ -902,8 +902,9 @@ public sealed partial class GameServer : IWorldOutput
             });
             return;
         }
-        // DMs skip the vault list: they enter as the named character or a default DM avatar.
-        if (_options.CharacterSelection && !s.IsDM && string.IsNullOrEmpty(hello.CharacterResRef) && string.IsNullOrEmpty(_options.DefaultCharacter))
+        // DMs pick or create a character on the selection screen too, then enter as that character with the DM tools; a DM who
+        // names a character (or a server with a default one) still skips the list, and without selection they get a default avatar.
+        if (_options.CharacterSelection && string.IsNullOrEmpty(hello.CharacterResRef) && string.IsNullOrEmpty(_options.DefaultCharacter))
         {
             s.Send(new CharacterListMessage
             {
