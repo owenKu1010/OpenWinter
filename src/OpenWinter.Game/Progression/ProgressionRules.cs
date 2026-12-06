@@ -532,7 +532,7 @@ public static partial class ProgressionRules
 
     /// <summary>Spells of a level on a class's list (spells.2da class column), minus the opposition school of a specialist.</summary>
     public static IEnumerable<int> ClassSpells(World w, int cls, int level, int school = -1) =>
-        ListedSpells(w, cls, level, school).Where(s => Rules.ForkSystems.Offers(w, "spells", s));
+        ListedSpells(w, cls, level, school).Where(s => Rules.ForkSystems.Offers(w, "spells", s) && Rules.ForkBooks.SpellOpen(w, s));
 
     static IEnumerable<int> ListedSpells(World w, int cls, int level, int school)
     {

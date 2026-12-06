@@ -229,7 +229,7 @@ public static partial class ProgressionRules
         if (firstClassLevel && (Classes(w).GetInt(cls, "PickDomains") == 1 || variantDomain))
         {
             plan.PickDomains = true;
-            bool Valid(int d) => d >= 0 && d < domains.RowCount && domains.Get(d, "Label").Length > 0 && domains.Get(d, "Name").Length > 0;
+            bool Valid(int d) => d >= 0 && d < domains.RowCount && domains.Get(d, "Label").Length > 0 && domains.Get(d, "Name").Length > 0 && Rules.ForkBooks.DomainOpen(w, d);
             // A class whose spell list is one domain (classes.2da ForkDomainList 1: the Divine Crusader) picks one.
             if (variantDomain || ForkSpellLists.DomainCount(w, cls) == 1)
             {

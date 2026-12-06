@@ -11,6 +11,14 @@ public static partial class OpenWinterPlugin
     [NwnxFunc("OpenWinter", "TurnLevel")]
     static void TurnLevel(NwnxCall n) => n.Push(n.PopObject<Creature>() is { } c ? ForkTurning.TableLevel(n.World, c) : 0);
 
+    /// <summary>LinkedCrystal (push the master; pops its psicrystal while it is linked, or OBJECT_INVALID): Rules.ForkPsicrystal.Linked (request 548).</summary>
+    [NwnxFunc("OpenWinter", "LinkedCrystal")]
+    static void LinkedCrystal(NwnxCall n) => n.PushObject(n.PopObject<Creature>() is { } m && ForkPsicrystal.Linked(n.World, m) is { } c ? c.Id : GameObject.InvalidId);
+
+    /// <summary>JumpToCrystal (push the master; pops 1 it went to its linked psicrystal, 0 it has none linked): Rules.ForkPsicrystal.JumpToLinked (request 548).</summary>
+    [NwnxFunc("OpenWinter", "JumpToCrystal")]
+    static void JumpToCrystal(NwnxCall n) => n.Push(n.PopObject<Creature>() is { } m ? ForkPsicrystal.JumpToLinked(n.World, m) : 0);
+
     /// <summary>RebirthBind (push the creature, the anchor's tag, the dice of days; pops 1 bound, 2 bound but the book rules are off, 3 not for a player's character or no creature): Rules.ForkRebirth.Bind.</summary>
     [NwnxFunc("OpenWinter", "RebirthBind")]
     static void RebirthBind(NwnxCall n)
