@@ -86,34 +86,55 @@ public class ForkOracleTests
     }
 
     [DataFact]
-    public void AnEncounterLevelGrowsTwoForEveryDoublingOfOneRating()
+    public void AnEncounterLevelFollowsTable31OfTheBook()
     {
         var w = Make(); using var _ = w.Resources;
         int El(params float[] crs) => ForkEncounterBudget.EncounterLevel(w, crs);
         Assert.Equal(0, El());
-        Assert.Equal(5, El(5));
-        Assert.Equal(7, El(5, 5));
+        Assert.Equal(5, El(5));                                          // one: its CR
+        Assert.Equal(7, El(5, 5));                                       // a pair: the CR and 2
+        Assert.Equal(8, El(5, 5, 5));
         Assert.Equal(9, El(5, 5, 5, 5));
-        Assert.Equal(11, El(5, 5, 5, 5, 5, 5, 5, 5));
-        Assert.True(El(5, 5, 5) is 8);
-        Assert.Equal(6, El(5, 3));                                       // a lesser one beside it adds a little
-        Assert.True(El(3, 1) <= 4 && El(1, 1) == 3);
-        Assert.Equal(1, El(1));
-        Assert.Equal(El(1, 1), El(.5f, .5f, .5f, .5f));                  // four of CR 1/2 are two of CR 1
-        var own = Make("fork_el", "   Count Plus\r\n0 2 1\r\n"); using var _2 = own.Resources;
-        Assert.Equal(6, ForkEncounterBudget.EncounterLevel(own, new float[] { 5, 5 }));   // the book's own number wins
+        Assert.Equal(10, El(5, 5, 5, 5, 5));                             // five or six: +5
+        Assert.Equal(11, El(5, 5, 5, 5, 5, 5, 5, 5));                    // seven to nine: +6 (the book: eight CR 5 are EL 11)
+        Assert.Equal(12, El(Enumerable.Repeat(5f, 12).ToArray()));       // ten to twelve: +7
+        Assert.Equal(11, El(9, 9));                                      // the book's two frost giants
+        Assert.Equal(11, El(7, 7, 7, 7));                                // and four CR 7
+        Assert.Equal(6, El(2, 2, 2, 2));                                 // four ogres for a party of 6 (the book's example)
+        Assert.Equal(3, El(1, 1));                                       // the rows overlap at the low levels; the book's own pair rule
+        Assert.Equal(1, El(.5f, .5f));
+        Assert.Equal(1, El(.25f, .25f, .25f, .25f));
+        Assert.Equal(3, El(.5f, .5f, .5f, .5f));
+        Assert.Equal(6, El(5, 3));                                       // the book's mixed column: a CR 7 with a CR 5 make EL 8
+        Assert.Equal(8, El(7, 5));
+        Assert.Equal(16, El(Enumerable.Repeat(8f, 16).ToArray()));       // past the table's counts: the CR and 2 per doubling (8 + 8)
+        var own = Make("fork_el", "   Level Two" + Environment.NewLine + "0 6 5" + Environment.NewLine + ""); using var _2 = own.Resources;
+        Assert.Equal(6, ForkEncounterBudget.EncounterLevel(own, new float[] { 5, 5 }));   // a module's own table wins
     }
 
     [DataFact]
-    public void ABudgetIsTheAverageLevelAdjustedForThePartysSize()
+    public void ABudgetIsTheAverageLevelAndTheBooksDifficultyBands()
     {
         var w = Make(); using var _ = w.Resources;
         var four = ForkEncounterBudget.Budget(w, new[] { 4, 5, 5, 6 });
-        Assert.Equal((4, 5, 5, 4, 5, 6), (four.PartySize, four.AverageLevel, four.Adjusted, four.Easy, four.Fair, four.Hard));
-        var one = ForkEncounterBudget.Budget(w, new[] { 5 });
-        Assert.Equal((5, 4), (one.AverageLevel, one.Adjusted));
-        Assert.Equal(6, ForkEncounterBudget.Budget(w, new[] { 5, 5, 5, 5, 5, 5 }).Adjusted);
-        Assert.True(four.Allows(6) && !four.Allows(7));
+        Assert.Equal((4, 5, 5, 4, 5, 9), (four.PartySize, four.AverageLevel, four.Adjusted, four.Easy, four.Fair, four.Hard));
+        Assert.Equal(EncounterDifficulty.Easy, four.Classify(4));
+        Assert.Equal(EncounterDifficulty.Challenging, four.Classify(5));
+        Assert.Equal(EncounterDifficulty.VeryDifficult, four.Classify(6));
+        Assert.Equal(EncounterDifficulty.VeryDifficult, four.Classify(9));
+        Assert.Equal(EncounterDifficulty.Overpowering, four.Classify(10));
+        Assert.True(four.Allows(9) && !four.Allows(10));
+        Assert.Equal((5, 5), (ForkEncounterBudget.Budget(w, new[] { 5 }).Adjusted, ForkEncounterBudget.Budget(w, new[] { 5, 5, 5, 5, 5, 5 }).Adjusted));   // the book has no number for the party's size
+        var own = Make("fork_party", "   Count Adjust" + Environment.NewLine + "0 1 -1" + Environment.NewLine + "1 6 1" + Environment.NewLine + ""); using var _2 = own.Resources;
+        Assert.Equal((4, 4, 6), (ForkEncounterBudget.Budget(own, new[] { 5 }).Adjusted, ForkEncounterBudget.Budget(own, new[] { 5, 5, 5, 5 }).Adjusted, ForkEncounterBudget.Budget(own, new[] { 5, 5, 5, 5, 5, 5 }).Adjusted));   // the row with the highest Count not over the party's
         Assert.Equal(0, ForkEncounterBudget.Budget(w, Array.Empty<int>()).Adjusted);
+    }
+
+    [DataFact]
+    public void TheTreasureOfAnEncounterIsTable33()
+    {
+        var w = Make(); using var _ = w.Resources;
+        Assert.Equal((0, 300, 2000, 5800, 80000, 80000), (ForkEncounterBudget.TreasureCap(w, 0), ForkEncounterBudget.TreasureCap(w, 1), ForkEncounterBudget.TreasureCap(w, 6),
+            ForkEncounterBudget.TreasureCap(w, 10), ForkEncounterBudget.TreasureCap(w, 20), ForkEncounterBudget.TreasureCap(w, 25)));
     }
 }
