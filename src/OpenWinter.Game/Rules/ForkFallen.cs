@@ -8,7 +8,7 @@ namespace OpenWinter.Game.Rules;
 /// the deity asks). The script decides the fall and calls <c>OpenWinter.Fallen</c>; the engine only keeps the state, a creature
 /// local int <c>OW_FALLEN_&lt;classes.2da row&gt;</c> = 1 (saved with the creature). While it stands every ability the class gives
 /// stops (the feats its feat table grants, the powers it manifests, its power points), the class takes no more levels, and
-/// the weapon and armor proficiency feats stay. Restoring it (atonement, by script) brings everything back. Tabletop rules only.
+/// the weapon and armor proficiency feats and the general feats PRC puts in every class's table (<see cref="ProgressionRules.IsUniversalClassFeat"/>) stay. Restoring it (atonement, by script) brings everything back. Tabletop rules only.
 /// </summary>
 public static class ForkFallen
 {
@@ -50,7 +50,7 @@ public static class ForkFallen
     /// </summary>
     public static bool Lost(World w, Creature c, int feat)
     {
-        if (!Any(w, c) || Proficiency(w, feat)) return false;
+        if (!Any(w, c) || Proficiency(w, feat) || ProgressionRules.IsUniversalClassFeat(w, feat)) return false;   // request 477: the general feats every class table grants stay
         bool fallenGives = false;
         foreach (var k in c.Classes)
         {
