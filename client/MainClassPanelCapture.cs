@@ -112,6 +112,11 @@ public partial class Main
                 await Wait(0.6);
                 await Shot(dir, "class_panel_locked");
                 GD.Print($"[class-panel] locked: {string.Join(", ", ClassPanel.Groups.Where(g => g.Id.StartsWith("locked:")).Select(g => g.Title))}");
+                // With some of a class's feats, the ones it lacks are listed under the section.
+                pc.Feats.Add(KensaiRules.FeatSignature);
+                Feed();
+                await Wait(0.6);
+                await Shot(dir, "class_panel_partial");
                 foreach (var c in added) pc.Classes.Remove(c);
                 pc.Feats.Clear(); pc.Feats.AddRange(keep);
             }

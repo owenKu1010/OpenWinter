@@ -106,7 +106,7 @@ public static partial class ClassPanels
         CreatureRules.EnsureInit(w, pc);
         var groups = new List<PanelGroup>();
         foreach (var source in Sources)
-            if (source(w, pc) is { Rows.Count: > 0 } g) groups.Add(g.Icon.Length > 0 ? g : g with { Icon = Emblem(w, g) });
+            if (source(w, pc) is { Rows.Count: > 0 } g) { g = WithMissing(w, pc, g); groups.Add(g.Icon.Length > 0 ? g : g with { Icon = Emblem(w, g) }); }
         AddLocked(w, pc, groups);
         return groups;
     }
@@ -138,7 +138,7 @@ public static partial class ClassPanels
             if (switchOnly && SwitchClasses.Contains(match)) continue;   // its switch is in the Switches group: not locked
             if (shown.Any(k => SameName(label, k) || SameName(key, k) || SameName(k, key))) continue;
             shown.Add(key);
-            var g = new PanelGroup(LockedPrefix + key, name, [Text("Locked", LockedHint, PanelSeverity.Normal)]);
+            var g = new PanelGroup(LockedPrefix + key, name, MissingRows(w, match) ?? [Text("Locked", LockedHint, PanelSeverity.Normal)]);
             groups.Add(g with { Icon = Emblem(w, g) });
         }
     }

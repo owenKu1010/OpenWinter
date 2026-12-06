@@ -223,7 +223,8 @@ public partial class ClassPanelWindow : UiTheme.Window
                 var locked = Ui.VBox(Palette.Space1);
                 locked.Modulate = new Color(1, 1, 1, 0.55f);
                 locked.AddChild(GroupHeader(UiLanguage.T(g.Title), g.Icon));
-                locked.AddChild(Wrapped("🔒 " + UiLanguage.T(g.Rows.FirstOrDefault()?.Value ?? ""), Palette.TextMuted));
+                foreach (var r in g.Rows)
+                    locked.AddChild(Wrapped("🔒 " + (r.Label == "Locked" ? "" : UiLanguage.T(r.Label) + "：") + UiLanguage.T(r.Value), Palette.TextMuted));
                 _list.AddChild(locked);
                 continue;
             }

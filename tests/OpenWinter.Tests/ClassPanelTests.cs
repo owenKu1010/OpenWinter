@@ -496,7 +496,7 @@ public class ClassPanelTests
         Assert.False(Row(g, "Steal Spell").On); Assert.Equal(-1, Row(g, "Steal Spell").Sub);   // off: the choices are asked for
         Assert.True(Row(g, "Absorb Spell").On);                                         // on unless turned off
         Assert.False(HasRow(g, "Let all stolen spells go"));
-        Assert.False(HasRow(g, "Steal Spell Resistance"));
+        Assert.Equal("You don't have this ability yet.", Row(g, "Steal Spell Resistance").Value);   // not there yet: it says so
         Assert.Equal(pc.Classes.Sum(c => c.Level), Row(g, "Stolen spell levels held").Max);
 
         ints["OW_STH_MODE"] = 3; ints["OW_STH_ENERGY"] = 256; ints["OW_STH_NOABSORB"] = 1; ints["OW_STH_FUEL"] = 1;
