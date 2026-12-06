@@ -579,6 +579,26 @@ public class ProgressionTests
         return list;
     }
 
+    /// <summary>A DM gets the selection screen too: the new character enters the game as the DM's own avatar.</summary>
+    [DataFact]
+    public void ADungeonMasterAlsoCreatesACharacterOnTheSelectionScreen()
+    {
+        var world = new World(TestData.Module);
+        world.LoadModule();
+        var server = new GameServer(world, new ServerOptions { StartArea = "ss_town", CharacterSelection = true, Vault = VaultMode.Local, DMPassword = "" });
+        var (client, serverEnd) = LoopbackConnection.CreatePair();
+        server.Accept(serverEnd);
+        client.Send(new HelloMessage { PlayerName = "DmChargen", PlayerKey = "KEY", DM = true, DMPassword = "" }.Write());
+        server.Tick(1f / 30);
+        Assert.Single(Drain(client).Where(m => m.Type == MessageType.CharacterList));
+        var n = Spec(world, 6, 4, name: "DmConny");
+        client.Send(new ClientRequestMessage { Kind = "chargen-create", Json = System.Text.Json.JsonSerializer.Serialize(new { character = n.ToJson() }) }.Write());
+        server.Tick(1f / 30);
+        var dm = Assert.Single(server.Sessions);
+        Assert.True(dm.IsDM);
+        Assert.True(dm.Creature is { DMOwner: not null });
+    }
+
     /// <summary>The selection screen offers "new character"; the server builds, saves (sandboxed local vault) and enters it.</summary>
     [DataFact]
     public void CreatingACharacterOverTheConnectionEntersTheGame()
