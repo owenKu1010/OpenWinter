@@ -586,6 +586,46 @@ public class SkillTests
         Assert.Equal(1, ints[CreatureRules.LocalBreath]);
     }
 
+    /// <summary>Breathing water from an item (DMG ch. 7): a row of fork_waterbreath.2da with an Item, in the slot it names, carried when Pack is 1, and not once switched off.</summary>
+    [DataFact]
+    public void AnItemOfTheWaterBreathTableLetsTheWearerBreatheWaterAndNeedNoAirIfItSaysSo()
+    {
+        var f = PoolArea();
+        var player = f.Spawn("diver", 5, 5, Commoner, pc: true);
+        var w = f.World;
+        var table = new MemorySource("fork_waterbreath");
+        table.Set(ResKey.Of("fork_waterbreath", ResType.TwoDA), System.Text.Encoding.ASCII.GetBytes(
+            "2DA V2.0\r\n\r\n   Spell Item Slot Pack Air\r\n0  **** helm_deep 0 0 0\r\n1  **** necklace_adapt **** 0 1\r\n2  **** pearl **** 1 0\r\n"));
+        w.Resources.AddFirst(table); w.Resources.ClearCaches();
+        Item Make(string tag) { var i = new Item { Tag = tag, ResRef = tag }; w.Register(i); return i; }
+
+        Assert.False(CreatureRules.BreathesWater(w, player));
+        var helm = Make("helm_deep");
+        player.Equipment[EquipSlot.Neck] = helm;                                          // the wrong slot: the helm goes on the head (slot 0)
+        Assert.False(CreatureRules.BreathesWater(w, player));
+        player.Equipment.Remove(EquipSlot.Neck);
+        player.Equipment[EquipSlot.Head] = helm;
+        Assert.True(CreatureRules.BreathesWater(w, player));
+        Assert.True(CreatureRules.NeedsBreath(w, player));                                // water only: it still breathes air
+        helm.Locals.Ints["OW_WB_OFF"] = 1;                                                // the command word switched it off
+        Assert.False(CreatureRules.BreathesWater(w, player));
+
+        var pearl = Make("PEARL");
+        player.Inventory.Add(pearl);                                                      // Pack 1: carrying it is enough, whatever the case of the tag
+        Assert.True(CreatureRules.BreathesWater(w, player));
+        player.Inventory.Remove(pearl);
+        Assert.False(CreatureRules.BreathesWater(w, player));
+        var necklace = Make("necklace_adapt");
+        player.Inventory.Add(necklace);                                                   // a necklace in the pack does nothing
+        Assert.False(CreatureRules.BreathesWater(w, player));
+        player.Inventory.Remove(necklace);
+        player.Equipment[EquipSlot.Neck] = necklace;
+        Assert.True(CreatureRules.BreathesWater(w, player));
+        Assert.False(CreatureRules.NeedsBreath(w, player));                               // Air 1: no air needed, in a vacuum too
+        player.Equipment.Remove(EquipSlot.Neck);
+        Assert.True(CreatureRules.NeedsBreath(w, player));
+    }
+
     [Theory]
     [InlineData(9, 1, true)]
     [InlineData(9, 0, false)]

@@ -74,4 +74,35 @@ public class ForkFeatTerrainTests
         Assert.Equal(0, ForkFeatTerrain.Initiative(w, pc));
         Assert.Equal(0, ForkFeatTerrain.Speed(w, pc));
     }
+
+    [DataFact]
+    public void AWallCoverFeatGivesTwoCoverAgainstBlowsWithWallsOnTwoSidesAndDoesNotAddToRealCover()
+    {
+        // ApiLevel 238 (Dungeonscape tunnel fighter): Kind WallCover.
+        var rm = new OpenWinter.Aurora.Resources.ResMan(TestData.Paths);
+        rm.AddBaseGame();
+        var w = new World(rm);
+        w.Register(w.Module);
+        var area = new OpenWinter.Game.Areas.Area { ResRef = "tunnel", Tag = "tunnel", Width = 4, Height = 4 };
+        w.Register(area);
+        w.Areas.Add(area);
+        float side = 4 * OpenWinter.Game.Areas.Area.TileSize;
+        area.Walkmesh.Add(new(0, 0, 0), new(side, 0, 0), new(side, side, 0), 4, true);
+        area.Walkmesh.Add(new(0, 0, 0), new(side, side, 0), new(0, side, 0), 4, true);
+        var src = new OpenWinter.Game.Persistence.MemorySource("wallcover");
+        src.Set(OpenWinter.Aurora.Resources.ResKey.Of("fork_feat_terrain", OpenWinter.Aurora.Resources.ResType.TwoDA),
+            System.Text.Encoding.UTF8.GetBytes($"2DA V2.0\n\n  Feat Terrain Kind Amount\n0 {Feat} **** WallCover 2\n"));
+        w.Resources.AddFirst(src); w.Resources.ClearCaches();
+        Creature Spawn(float x, float y) { var c = new Creature(); w.Register(c); w.AddToArea(c, area, new System.Numerics.Vector3(x, y, 0), 0); return c; }
+
+        var corner = Spawn(0.6f, 0.6f);
+        var edge = Spawn(0.6f, 20f);
+        var open = Spawn(20f, 20f);
+        Assert.Equal((2, 1, 0), (ForkFeatTerrain.WallSides(corner), ForkFeatTerrain.WallSides(edge), ForkFeatTerrain.WallSides(open)));
+        Assert.Equal(0, ForkFeatTerrain.WallCover(w, corner));                  // no feat
+        foreach (var c in new[] { corner, edge, open }) c.Feats.Add(Feat);
+        Assert.Equal((2, 0, 0), (ForkFeatTerrain.WallCover(w, corner), ForkFeatTerrain.WallCover(w, edge), ForkFeatTerrain.WallCover(w, open)));
+        w.Module.Locals.Ints["OW_RULES_CLASSIC"] = 1;
+        Assert.Equal(0, ForkFeatTerrain.WallCover(w, corner));                  // tabletop only
+    }
 }
