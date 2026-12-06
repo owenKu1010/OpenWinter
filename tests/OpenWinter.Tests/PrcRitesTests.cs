@@ -63,7 +63,8 @@ public class PrcRitesTests
         var pc = session.Creature!;
         var convo = new ConversationSession { Pc = pc, Owner = pc, Dialog = new Dialog(), ResRef = PrcRites.Base };
         foreach (var (script, kind) in new[] { ("cv_limited_wish", "arcane"), ("sp_lw_spellpick", "arcane"), ("psi_psychofeed", "psionic"),
-            ("sp_cnv_trures", "divine"), ("prc_domain_conv", "divine"), ("codi_s2_ancdaic", "choice"), ("tob_jpm_spellcon", "maneuver") })
+            ("sp_cnv_trures", "divine"), ("prc_domain_conv", "divine"), ("codi_s2_ancdaic", "choice"), ("tob_jpm_spellcon", "maneuver"),
+            ("prc_craft", "craft"), ("prc_s_spellb", "spellbook"), ("tob_moveconv", "maneuver"), ("psi_augment_conv", "psionic") })
         {
             pc.Locals.Strings[PrcRites.ScriptLocal] = script;
             Assert.Contains($"\"kind\":\"{kind}\"", Json(PrcRites.Style(w, pc, convo, false)));
@@ -82,6 +83,8 @@ public class PrcRitesTests
             Assert.Equal("你选择燃烧力量。\n确定吗？", OpenWinter.Client.Gameplay.ChatPhrases.Dialog("You have selected Strength as the ability to burn.\nIs this correct?", T));
             Assert.Equal("消耗一个 2 环和一个 3 环法术，可以准备一个 4 环法术",
                 OpenWinter.Client.Gameplay.ChatPhrases.Dialog("By expending a spell of level 2 and a spell of level 3, you can prepare a spell of 4 level", T));
+            // PRC8's ActionString wraps a choice in one colour token: the words inside are looked up, the colour kept.
+            Assert.Equal("<cÿÿÿ>返回</c>", OpenWinter.Client.Gameplay.ChatPhrases.Dialog("<cÿÿÿ>Back</c>", T));
         }
         finally { OpenWinter.Client.Gameplay.ChatPhrases.DialogTemplates = before; }
     }
