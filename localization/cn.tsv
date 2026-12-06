@@ -5342,7 +5342,6 @@ Bowman	弓手
 Blood Archer	血弓手
 Alaghar	阿拉格
 Vigilant	守夜人
-Prestige class abilities	进阶职业能力
 Archer's Focus	射手专注
 Hold your breath and focus	屏住呼吸专注
 Focused: more Dexterity and extra attacks each round	专注中：敏捷提高，每轮多攻击
@@ -8092,3 +8091,5 @@ What this form turns you into. Only the creatures your hit dice reach are listed
 Change your face, hair and body, your portrait, and the look of what you wear.	改变你的脸、头发与身体、头像，以及身上穿戴的外观。
 Study a magic weapon while you rest? It must be studied for 24 hours to be attuned.	休息时研究一把魔法武器吗？要研究满24小时才能与它配合默契。
 Don't study a weapon	不研究武器
+{0} of {1} uses left	还剩 {0} 次，共 {1} 次
+None of your classes has a panel to show yet. A class panel appears here as soon as you have one of the abilities it shows.	你的职业暂时没有可显示的面板。拥有面板所显示的职业能力后，面板就会出现。

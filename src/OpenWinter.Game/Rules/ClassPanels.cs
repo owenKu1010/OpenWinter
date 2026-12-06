@@ -67,7 +67,10 @@ public sealed record PanelRow(PanelRowKind Kind, string Label)
 /// <summary>The rows of one class (or one family of feats), under a title (an English key).</summary>
 public sealed record PanelGroup(string Id, string Title, IReadOnlyList<PanelRow> Rows)
 {
-    public object Wire() => new { id = Id, title = Title, rows = Rows.Select(r => r.Wire()).ToArray() };
+    /// <summary>The emblem the client draws beside the title: a texture resref ("" for none); see <see cref="ClassPanels.Emblem"/>.</summary>
+    public string Icon { get; init; } = "";
+
+    public object Wire() => new { id = Id, title = Title, icon = Icon, rows = Rows.Select(r => r.Wire()).ToArray() };
 }
 
 /// <summary>
@@ -83,7 +86,7 @@ public static partial class ClassPanels
     public static readonly List<Source> Sources =
     [
         Dragonkith, Incantatrix, SuddenMetamagic, WarChanter, ExoticWeaponMaster, BearWarrior, Lycanthrope, Elocater, Kensai,
-        SacredExorcist, RainbowServant, DispassionateWatcher, SavantAboleth, Spellthief, Soulknife, Soulbow, HunterOfTheDead, OccultSlayer, DragonAscendant, TrueDragon, Hierophant, Prc35, Switches, StackedLevels,
+        SacredExorcist, RainbowServant, DispassionateWatcher, SavantAboleth, Spellthief, Soulknife, Soulbow, HunterOfTheDead, OccultSlayer, DragonAscendant, TrueDragon, Hierophant, Bowman, BloodArcher, Alaghar, Vigilant, Switches, StackedLevels,
     ];
 
     /// <summary>
@@ -103,7 +106,7 @@ public static partial class ClassPanels
         CreatureRules.EnsureInit(w, pc);
         var groups = new List<PanelGroup>();
         foreach (var source in Sources)
-            if (source(w, pc) is { Rows.Count: > 0 } g) groups.Add(g);
+            if (source(w, pc) is { Rows.Count: > 0 } g) groups.Add(g.Icon.Length > 0 ? g : g with { Icon = Emblem(w, g) });
         return groups;
     }
 
@@ -111,7 +114,30 @@ public static partial class ClassPanels
     public const string NotifyKind = "class-panel";
 
     /// <summary>The whole panel as it goes to the client.</summary>
-    public static object Wire(World w, Creature pc) => new { time = w.Time, groups = Describe(w, pc).Select(g => g.Wire()).ToArray() };
+    public static object Wire(World w, Creature pc) =>
+        new { time = w.Time, groups = Describe(w, pc).Select(g => g.Wire()).ToArray() };
+
+    /// <summary>
+    /// A group's emblem from the game's own art: the icon of the class whose label or name is the group's title (classes.2da), else
+    /// the icon of the first feat the group uses (feat.2da), else none.
+    /// </summary>
+    public static string Emblem(World w, PanelGroup g)
+    {
+        static string Key(string s) => new([.. s.ToLowerInvariant().Where(char.IsLetterOrDigit)]);
+        static bool Same(string label, string title) => label.Length > 0 && (label == title || (label.Length >= 8 && title.Length >= 8 && (label.StartsWith(title) || title.StartsWith(label))));   // "DispassionateWatcherOfChrone" is the "Dispassionate Watcher" panel
+        static string Art(string s) => s.Length > 0 && s != "****" ? s : "";
+        string title = Key(g.Title);
+        var classes = w.Resources.TwoDA("classes");
+        for (int i = 0; i < classes.RowCount; i++)
+        {
+            if (!Same(Key(classes.Get(i, "Label")), title) && !Same(Key(Tlk(w, classes.GetInt(i, "Name", -1), "")), title)) continue;
+            if (Art(classes.Get(i, "Icon")) is { Length: > 0 } icon) return icon;
+        }
+        var feats = w.Resources.TwoDA("feat");
+        foreach (var r in g.Rows)
+            if (r.Feat >= 0 && Art(feats.Get(r.Feat, "ICON")) is { Length: > 0 } icon) return icon;
+        return "";
+    }
 
     // ---------------------------------------------------------------- what the sources share
 
