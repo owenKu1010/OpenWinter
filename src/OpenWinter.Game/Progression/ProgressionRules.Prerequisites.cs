@@ -280,6 +280,7 @@ public static partial class ProgressionRules
                 // deeds done once (Combat.ForkDeeds); NPCs aren't asked
                 case "BLADEDUEL": Yes(Combat.ForkDeeds.Has(c, Combat.ForkDeeds.Duel), NeedsDuel); p.Waived = !c.IsPC; break;
                 case "ILLITHIDSLAIN": Yes(Combat.ForkDeeds.Has(c, Combat.ForkDeeds.Illithid), NeedsIllithid); p.Waived = !c.IsPC; break;
+                case "DEED": Yes(Combat.ForkDeedTable.Has(w, c, p1), Combat.ForkDeedTable.Needs(w, p1), p1); p.Waived = !c.IsPC; break;   // request 551: fork_deed
                 case "UNDERGROUND": Yes(Combat.ForkDeeds.Has(c, Combat.ForkDeeds.Ordeal), NeedsOrdeal); p.Waived = !c.IsPC; break;
                 // psionics of the fork's own, which the classic rules don't have
                 case "PSIPOINT":

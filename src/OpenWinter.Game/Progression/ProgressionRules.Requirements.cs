@@ -115,6 +115,7 @@ public static partial class ProgressionRules
                 case "UNLIFESCAR": Add("scar", "", 0, NeedsScar); break;
                 case "BLADEDUEL": Add("duel", "", 0, NeedsDuel); break;
                 case "ILLITHIDSLAIN": Add("illithid", "", 0, NeedsIllithid); break;
+                case "DEED": Add("deed", p1, 0, Combat.ForkDeedTable.Needs(w, p1)); break;
                 case "UNDERGROUND": Add("underground", "", 0, NeedsOrdeal); break;
                 case "PSIPOINT": if (Rules.ForkPsionics.On(w)) Add("psipoint", "", 0, NeedsPsiPoint); break;
                 case "POWER": if (Rules.ForkPsionics.On(w)) Add("power", $"{i1}", 0, NeedsPower(w, i1)); break;
