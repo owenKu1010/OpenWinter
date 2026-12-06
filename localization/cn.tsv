@@ -8839,3 +8839,8 @@ middle age	中年
 old	老年
 venerable	古稀
 {0} ({1})	{0}（{1}）
+This page remakes an armor, shield or weapon you carry. Get the plain item first; the price shown is only the extra the material costs.	此页是把你身上带着的护甲、盾牌或武器改用特殊原料重做。请先备好一件普通的成品；列出的价格只是原料多收的部分。
+Make a new item	制作一件新的
+Remake an item I carry	改造身上的物品
+This page makes a new armor, shield or weapon of the material. The price shown is the plain item's own price plus the material's extra.	这一页用所选原料新制作一件护甲、盾牌或武器。显示的价格是普通物品本身的价钱加上原料的加价。
+No plain item to make from was found.	找不到可以拿来制作的普通物品。

@@ -469,31 +469,38 @@ public partial class EnchantWindow : Control
         string material = d.TryGetProperty("material", out var materialElement) ? materialElement.GetString() ?? "mithral" : "mithral";
         var current = Materials.FirstOrDefault(m => m.Key == material);
         if (current.Key == null) current = Materials[0];
+        bool fresh = d.TryGetProperty("fresh", out var freshElement) && freshElement.GetBoolean();
         Frame(UiLanguage.T("Make an item of a special material"));
         _left.AddChild(Ui.Button(UiLanguage.T("Back"), () => Session.Request("enchant-pick")));
         foreach (var m in Materials)
         {
             string key = m.Key;
-            var tab = Ui.Button(UiLanguage.T(m.Name), () => Session.Request("mithral-open", new { material = key }));
+            var tab = Ui.Button(UiLanguage.T(m.Name), () => Session.Request("mithral-open", new { material = key, fresh }));
             tab.Disabled = key == current.Key;
             _left.AddChild(tab);
         }
+        string otherKey = current.Key;
+        _left.AddChild(Ui.Button(UiLanguage.T(fresh ? "Remake an item I carry" : "Make a new item"), () => Session.Request("mithral-open", new { material = otherKey, fresh = !fresh })));
         _middle.AddChild(Ui.Section(UiLanguage.T("Choose an item")));
+        var hint = Ui.Text(UiLanguage.T(fresh ? "This page makes a new armor, shield or weapon of the material. The price shown is the plain item's own price plus the material's extra." : "This page remakes an armor, shield or weapon you carry. Get the plain item first; the price shown is only the extra the material costs."), Ui.TextStyle.Caption, Palette.TextMuted);
+        hint.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _middle.AddChild(hint);
         var items = d.GetProperty("items").EnumerateArray().ToList();
         bool classic = d.TryGetProperty("classic", out var classicFlag) && classicFlag.GetBoolean();
         if (items.Count == 0)
         {
-            var none = Ui.Text(UiLanguage.T(classic ? "Working special materials follows the tabletop rules; this game is using the classic ones." : "You carry no armor, shield or weapon."), Ui.TextStyle.Body, Palette.TextSecondary);
+            var none = Ui.Text(UiLanguage.T(classic ? "Working special materials follows the tabletop rules; this game is using the classic ones." : fresh ? "No plain item to make from was found." : "You carry no armor, shield or weapon."), Ui.TextStyle.Body, Palette.TextSecondary);
             none.AutowrapMode = TextServer.AutowrapMode.WordSmart;
             _middle.AddChild(none);
         }
         foreach (var it in items)
         {
-            uint id = it.GetProperty("id").GetUInt32();
+            uint id = fresh ? 0 : it.GetProperty("id").GetUInt32();
+            int baseItem = fresh ? it.GetProperty("baseItem").GetInt32() : -1;
             int gold = it.GetProperty("gold").GetInt32();
             string why = it.TryGetProperty("why", out var whyElement) ? whyElement.GetString() ?? "" : "";
             string key = current.Key;
-            var b = Ui.Button(why.Length > 0 ? $"{it.GetProperty("name").GetString()}  ({UiLanguage.T(why)})" : $"{it.GetProperty("name").GetString()}  ({gold})", () => Session.Request("mithral-make", new { item = id, material = key }));
+            var b = Ui.Button(why.Length > 0 ? $"{it.GetProperty("name").GetString()}  ({UiLanguage.T(why)})" : $"{it.GetProperty("name").GetString()}  ({gold})", () => { if (fresh) Session.Request("mithral-make", new { baseItem, material = key, fresh = true }); else Session.Request("mithral-make", new { item = id, material = key }); });
             b.Alignment = HorizontalAlignment.Left;
             b.ClipText = true;
             b.Disabled = !it.GetProperty("afford").GetBoolean();
