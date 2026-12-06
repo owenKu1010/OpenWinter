@@ -41,7 +41,7 @@ public static partial class ForkRods
     static bool? Power3(World w, Creature holder, Item rod, string effect) => effect switch
     {
         EffectPython => Python(w, holder, rod),
-        EffectImmovable => Fix(w, holder, rod),
+        EffectImmovable => Ask(w, holder, "Immovable Rod", HeightOptions.Select(h => h.Text).ToList(), i => Fix(w, holder, rod, HeightOptions[i].Metres)),
         EffectSecurity => Secure(w, holder, rod),
         _ => null,
     };
@@ -143,10 +143,14 @@ public static partial class ForkRods
 
     // ------------------------------------------------------------------ the immovable rod
 
-    public static bool Fix(World w, Creature c, Item rod)
+    /// <summary>Where the holder lets the rod stay: the height above the ground, chosen when she sets it down (the book leaves it to her).</summary>
+    public static readonly (string Text, float Metres)[] HeightOptions =
+        [("At the ground", 0f), ("Knee height", 0.5f), ("Waist height", 1f), ("Head height", 1.7f), ("Overhead, at arm's reach", 2.2f)];
+
+    public static bool Fix(World w, Creature c, Item rod, float height = 1f)
     {
         if (c.Area is not { } area) return false;
-        var at = c.Position + new Vector3(MathF.Cos(c.Facing * MathF.PI / 180), MathF.Sin(c.Facing * MathF.PI / 180), 0) * 0.5f + new Vector3(0, 0, 1f);
+        var at = c.Position + new Vector3(MathF.Cos(c.Facing * MathF.PI / 180), MathF.Sin(c.Facing * MathF.PI / 180), 0) * 0.5f + new Vector3(0, 0, height);
         if (!w.Inventory.Drop(rod, new Location(area.Id, at, c.Facing), c)) return false;
         rod.Position = at;
         rod.Locals.Ints[FixedLocal] = 1;

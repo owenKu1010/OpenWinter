@@ -528,8 +528,11 @@ public class ForkRodTests
     {
         var (fx, pc, w) = Setup(); using var _ = fx;
         var rod = MakeRod(w, pc, "Immovable");
-        Assert.True(ForkRods.Use(w, pc, rod));
+        Assert.True(ForkRods.Use(w, pc, rod));                                       // asks at what height (prompt-choice)
+        Assert.Equal(0, rod.Locals.Ints.GetValueOrDefault(ForkRods.FixedLocal));
+        Assert.True(ForkRods.Fix(w, pc, rod, 1.7f));
         Assert.Equal(1, rod.Locals.Ints[ForkRods.FixedLocal]);
+        Assert.True(rod.Position.Z >= 1.7f - 0.01f);
         Assert.True(OpenWinter.Game.Inventory.ForkItemLock.Locked(rod));
         var at = rod.Position;
         w.System<CombatSystem>().Dice = new ScriptedDice(1, 1);                      // a natural 1: DC 30 is out of reach
