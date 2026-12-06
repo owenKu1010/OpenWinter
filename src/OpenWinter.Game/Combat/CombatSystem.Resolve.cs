@@ -39,6 +39,18 @@ public sealed partial class CombatSystem
             return o;
         }
         if (a.Ranged) a.LivingArrow = TakeLivingArrow(att);   // request 243
+        // A shot into a grapple strikes one of those in it at random (PHB p.156), unless the shooter is one of them.
+        if (a.Ranged && a.Kind == AttackKind.Normal && tc != null && InGrapple(tc) && att is Creature shooter && !GrapplingWith(shooter, tc)
+            && ForkClassRules.Pnp(_world) && _world.Pnp(PnpRule.Grapple))
+        {
+            var tangle = GrapplePartners(tc).Where(p => !p.IsDead && p != shooter).Prepend(tc).ToList();
+            if (tangle.Count > 1 && tangle[Dice.Roll(tangle.Count) - 1] is var struck && struck != tc)
+            {
+                a.Target = t = tc = struck;
+                tState = State(t);
+                Counters(tState);
+            }
+        }
         // Abilities that go off when the creature attacks (request 207: a dragon's frightful presence).
         if (tc != null) _world.System<ForkOnAttackSystem>().Trigger(att, tc, ForkOnAttackSystem.WhenAttack);
         if (tc != null) ForkConfusion.NoteAttacked(_world, tc, att);

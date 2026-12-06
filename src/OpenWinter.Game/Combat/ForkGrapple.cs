@@ -294,8 +294,13 @@ public sealed partial class CombatSystem
         bool held = GrappleAttempt(attacker, target, 0, 1f, grab);
         // Grabbing with the hand that holds a one-handed weapon lets the weapon go (Scorpion's Grasp; HoldOnly 1 keeps hold with the other hand).
         if (held && hit == HitOneHanded && !grab.HoldOnly && weapon != null && !weapon.IsDestroyed) Disarm(attacker, weapon);
+        // A grapple begun with a weapon in hand makes no check to hurt that round (Sandstorm, Scorpion's Grasp).
+        if (held && hit is HitLight or HitOneHanded) { attacker.Locals.Floats[NoGrappleHurtLocal] = (float)(_world.Time + RoundSeconds); attacker.Locals.Touch(NoGrappleHurtLocal); }
         return held;
     }
+
+    /// <summary>Creature local float: game time until which it makes no grapple check to hurt (it began the grapple with a weapon in hand).</summary>
+    public const string NoGrappleHurtLocal = "OW_GRAPPLE_NOHURT";
 
     /// <summary>Item local int on a creature weapon (request 339): 1 = this natural weapon is the one whose hit starts the grab or trip.</summary>
     public const string GrabTriggerLocal = "OW_GRAB_TRIGGER";
@@ -569,36 +574,61 @@ public sealed partial class CombatSystem
     }
 
     /// <summary>
-    /// An opposed check to hurt: a bare hand's damage (or that of the attack that grabbed, and constriction). The game has
-    /// no nonlethal damage, so it is the lethal kind, which costs -4 on the check to all but monks, those with Improved
-    /// Unarmed Strike and creatures using a natural weapon.
+    /// Creature local int: the damage it deals in a grapple (PHB p.156). 1: lethal, at -4 unless it may deal that freely; -1:
+    /// nonlethal even when it may deal lethal damage freely. Unset: lethal for monks, those with Improved Unarmed Strike and
+    /// creatures using a natural weapon or holding with a grab, nonlethal for everyone else.
+    /// </summary>
+    public const string GrappleLethalLocal = "OW_GRAPPLE_LETHAL";
+
+    /// <summary>
+    /// An opposed check to hurt: a bare hand's damage (or that of the attack that grabbed, and constriction). A bare hand's
+    /// is nonlethal; the lethal kind costs -4 on the check to all but monks, those with Improved Unarmed Strike and creatures
+    /// using a natural weapon (PHB p.156). <see cref="GrappleLethalLocal"/> chooses.
     /// </summary>
     void GrappleDamage(Creature c, Grappler g, Creature foe, int penalty)
     {
         if (SnatchHolds(c, g, foe)) { SnatchHurt(c, g, foe); return; }   // request 515: a snatching hold hurts with no check
-        bool lethal = g.Grab != null || CreatureRules.ClassLevel(c, NwRules.ClassMonk) > 0 || HasFeat(c, CombatK.FeatImprovedUnarmedStrike)
+        if (c.Locals.Floats.TryGetValue(NoGrappleHurtLocal, out float calm) && _world.Time < calm) { TellBoth(c, foe, "Grapple: no check to hurt the round it began with a weapon."); return; }
+        bool free = g.Grab != null || CreatureRules.ClassLevel(c, NwRules.ClassMonk) > 0 || HasFeat(c, CombatK.FeatImprovedUnarmedStrike)
             || Creature?.Weapons(c).CreatureWeapons.Any() == true;
-        if (GrappleCheck(c, foe, penalty, lethal ? 0 : -4, out int mine, out int theirs))
+        int choice = c.Locals.Ints.GetValueOrDefault(GrappleLethalLocal);
+        bool lethal = choice > 0 || choice == 0 && free;
+        if (GrappleCheck(c, foe, penalty, lethal && !free ? -4 : 0, out int mine, out int theirs))
         {
-            TellBoth(c, foe, $"Grapple: {GrappleHurt(c, foe, g, grabbing: false)} damage ({mine} vs. {theirs}).");
+            TellBoth(c, foe, $"Grapple: {GrappleHurt(c, foe, g, grabbing: false, nonlethal: !lethal)} {(lethal ? "" : "nonlethal ")}damage ({mine} vs. {theirs}).");
             ForkGolems.Garrote(_world, c, foe, mine - theirs);   // request 440
         }
         else TellBoth(c, foe, $"Grapple: no damage ({mine} vs. {theirs}).");
     }
 
-    int GrappleHurt(Creature c, Creature foe, Grappler g, bool grabbing)
+    int GrappleHurt(Creature c, Creature foe, Grappler g, bool grabbing, bool nonlethal = false)
     {
         var weapon = g.Grab?.Weapon is { IsDestroyed: false } w ? w : Creature?.Weapons(c).CreatureWeapons.FirstOrDefault();
         var roll = grabbing ? new DamageRoll() : Rules.Damage(Rules.Context(c, foe, weapon, false, Dice), critical: false);
+        // Spikes and constriction hurt for real even when the hand holds back (PHB p.156 'nonlethal' is the unarmed strike's).
+        var hard = nonlethal ? new DamageRoll { Power = roll.Power } : roll;
         if (g.Grab is { ConstrictDice: > 0 } k)
         {
             int more = k.ConstrictStrHalves * CreatureRules.AbilityModifier(_world, c, NwRules.AbilityStr) / 2;
             for (int i = 0; i < k.ConstrictDice; i++) more += Dice.Roll(k.ConstrictDie);
-            roll.ByType[DamageBludgeoning] = roll.ByType.GetValueOrDefault(DamageBludgeoning) + Math.Max(1, more);
+            hard.ByType[DamageBludgeoning] = hard.ByType.GetValueOrDefault(DamageBludgeoning) + Math.Max(1, more);
         }
-        if (!grabbing) GrappleSpikes(c, roll);
-        if (roll.ByType.Count == 0) return 0;
-        int dealt = HitPoints.Damage(_world, foe, c.Id, roll.ByType, roll.Power, combat: true, unresisted: roll.Unresisted);
+        if (!grabbing) GrappleSpikes(c, hard);
+        int dealt = 0;
+        if (nonlethal && roll.ByType.Count > 0 && !HitPoints.TakesNoDamage(foe))
+        {
+            CreatureRules.EnsureInit(_world, foe);
+            int before = foe.CurrentHitPoints;
+            foe.CurrentHitPoints = before + MercyCushion;
+            HitPoints.Damage(_world, foe, c.Id, roll.ByType, roll.Power, combat: true, unresisted: roll.Unresisted);
+            dealt = Math.Max(0, before + MercyCushion - foe.CurrentHitPoints);
+            foe.CurrentHitPoints = before;
+            Nonlethal.Add(_world, foe, dealt);
+            _world.MarkChanged(foe);
+            roll = hard;
+        }
+        if (roll.ByType.Count == 0) return dealt;
+        dealt += HitPoints.Damage(_world, foe, c.Id, roll.ByType, roll.Power, combat: true, unresisted: roll.Unresisted);
         if (!grabbing && dealt > 0) ForkDissolve.Armour(_world, c, foe, held: true);     // request 514: an ooze's acid on the one it holds
         return dealt;
     }
