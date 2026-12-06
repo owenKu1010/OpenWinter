@@ -36,7 +36,7 @@ public class ForkTemplateTraitsTests
     [DataFact]
     public void ATemplateTakesAnAbilityAwayOrSetsItToOneValue()
     {
-        var (f, w, pc) = Setup("  Label LA Kind SetAbility\n0 Deadish 0 2 Con:none;Int:none;Wis:10;Cha:1\n");
+        var (f, w, pc) = Setup("  Label LA Kind SetAbility\n0 Deadish 0 2 Con:none;Int:none;Wis:10;Cha:1\n\n");
         using var _ = f;
         pc.Abilities[NwRules.AbilityCon] = 16; pc.Abilities[NwRules.AbilityInt] = 14; pc.Abilities[NwRules.AbilityWis] = 8; pc.Abilities[NwRules.AbilityCha] = 12;
         int dex = CreatureRules.AbilityScore(w, pc, NwRules.AbilityDex);
@@ -57,7 +57,7 @@ public class ForkTemplateTraitsTests
     [DataFact]
     public void SkillBonusesNoSkillsAndNaturalArmourBySize()
     {
-        var (f, w, pc) = Setup("  Label LA Kind SkillMod NoSkills NatAC NatACBySize\n0 Deadish 0 2 Hide:8;Search:-2 1 **** 1=0;2=1;3=2;4=2;5=3;6=6;7=10\n");
+        var (f, w, pc) = Setup("  Label LA Kind SkillMod NoSkills NatAC NatACBySize\n0 Deadish 0 2 Hide:8;Search:-2 1 **** 1=0;2=1;3=2;4=2;5=3;6=6;7=10\n\n");
         using var _ = f;
         pc.Skills[Search] = 6;
         pc.Size = 3;
@@ -102,7 +102,7 @@ public class ForkTemplateTraitsTests
     [DataFact]
     public void AnNpcsHitDiceAreRebuiltAsD12AndTheZombiesAreDoubled()
     {
-        var (f, w, pc) = Setup("  Label LA Kind HitDie HDDrop HDMult\n0 Zombielike 0 2 12 1 2\n");
+        var (f, w, pc) = Setup("  Label LA Kind HitDie HDDrop HDMult\n0 Zombielike 0 2 12 1 2\n\n");
         using var _ = f;
         var npc = w.Creatures.FromBlueprint("nw_hen_gal_01")!;
         w.AddToArea(npc, pc.Area!, pc.Position + new System.Numerics.Vector3(2, 0, 0), 0);
@@ -123,7 +123,7 @@ public class ForkTemplateTraitsTests
     [DataFact]
     public void APlayerOnlyTakesTheDieForItsNewLevels()
     {
-        var (f, w, pc) = Setup("  Label LA Kind HitDie\n0 Deadish 0 2 12\n");
+        var (f, w, pc) = Setup("  Label LA Kind HitDie\n0 Deadish 0 2 12\n\n");
         using var _ = f;
         int hp = pc.BaseHitPoints, level = pc.TotalLevel;
         Assert.Equal(0, ForkTemplates.HitDieOver(w, pc));
@@ -142,7 +142,7 @@ public class ForkTemplateTraitsTests
     [DataFact]
     public void SingleActionsOnlyLeaveOneMoveOrOneStandardActionARoundButAChargeStillGoes()
     {
-        var (f, w, pc) = Setup("  Label LA Kind SingleAction\n0 Zombielike 0 2 1\n");
+        var (f, w, pc) = Setup("  Label LA Kind SingleAction\n0 Zombielike 0 2 1\n\n");
         using var _ = f;
         pc.InCombat = true;
         TurnEconomy.NewRound(pc);
@@ -169,7 +169,7 @@ public class ForkTemplateTraitsTests
     [DataFact]
     public void FastHealingGoesByHitDiceAndDamageReductionBypassesByBand()
     {
-        var (f, w, pc) = Setup("  Label LA Kind RegenPerHD RegenMax DR DRBypass\n0 Saintlike 0 2 0.5 10 5@4,10@12 magic@4,evil@8,evil@12\n");
+        var (f, w, pc) = Setup("  Label LA Kind RegenPerHD RegenMax DR DRBypass\n0 Saintlike 0 2 0.5 10 5@4,10@12 magic@4,evil@8,evil@12\n\n");
         using var _ = f;
         var k = EffectConstants.Of(w);
         int Regen() => pc.Effects.Where(e => e.Tag == "OW_TEMPLATE_SAINTLIKE" && e.Type == k["EFFECT_TYPE_REGENERATE"]).Select(e => e.Ints[0]).FirstOrDefault();
@@ -190,7 +190,7 @@ public class ForkTemplateTraitsTests
     [DataFact]
     public void ForceAlignMayFixEitherAxisAndGivesBackWhatItFound()
     {
-        var (f, w, pc) = Setup("  Label LA Kind ForceAlign\n0 Curstlike 0 2 chaotic;neutral\n");
+        var (f, w, pc) = Setup("  Label LA Kind ForceAlign\n0 Curstlike 0 2 chaotic;neutral\n\n");
         using var _ = f;
         pc.GoodEvil = 80; pc.LawfulChaotic = 70;
         Assert.Equal((50, 0), (ForkTemplates.ForcedAxes("chaotic;neutral").GoodEvil, ForkTemplates.ForcedAxes("chaotic;neutral").LawChaos));
@@ -208,7 +208,7 @@ public class ForkTemplateTraitsTests
     [DataFact]
     public void SpeedAddRendAndTheFormImmunitiesGoWithTheTemplate()
     {
-        var (f, w, pc) = Setup("  Label LA Kind SpeedAdd Rend RendStr Immune\n0 Darkish 0 2 10 3=2d4;4=2d6 150 polymorph;petrify\n");
+        var (f, w, pc) = Setup("  Label LA Kind SpeedAdd Rend RendStr Immune\n0 Darkish 0 2 10 3=2d4;4=2d6 150 polymorph;petrify\n\n");
         using var _ = f;
         pc.Size = 3;
         int feet = CreatureRules.LandSpeedFeet(w, pc);
@@ -231,7 +231,7 @@ public class ForkTemplateTraitsTests
     [DataFact]
     public void MadnessDazesTheCreatureWhoseWisdomIsLowAndOnlyThen()
     {
-        var (f, w, pc) = Setup("  Label LA Kind SetAbility Madness\n0 Curstlike 0 2 Wis:2 Wis:2:5\n");
+        var (f, w, pc) = Setup("  Label LA Kind SetAbility Madness\n0 Curstlike 0 2 Wis:2 Wis:2:5\n\n");
         using var _ = f;
         var sys = w.System<ForkTemplates>();
         sys.Dice = _ => 5;                                                             // the roll is 5: within 5 in 100
@@ -248,7 +248,7 @@ public class ForkTemplateTraitsTests
     [DataFact]
     public void AMagicTakesATemplateOffOnlyByBeatingItsDifficultyClass()
     {
-        var (f, w, pc) = Setup("  Label LA Kind RemoveDC\n0 Curstlike 0 2 10+HD\n1 Plain 0 2 ****\n");
+        var (f, w, pc) = Setup("  Label LA Kind RemoveDC\n0 Curstlike 0 2 10+HD\n1 Plain 0 2 ****\n\n");
         using var _ = f;
         Assert.Equal(-1, ForkTemplates.TryRemoveByMagic(w, pc, "Curstlike", 20, 20));  // not on it
         ForkTemplates.Apply(w, pc, "Curstlike");
@@ -259,5 +259,110 @@ public class ForkTemplateTraitsTests
         Assert.Equal(1, ForkTemplates.TryRemoveByMagic(w, pc, "Curstlike", dc - 5, 5)); // beats it
         Assert.False(ForkTemplates.Has(pc, "Curstlike"));
         Assert.Equal(-2, ForkTemplates.TryRemoveByMagic(w, pc, "Plain", 40, 20));      // no RemoveDC: not by magic
+    }
+
+    // ------------------------------------------------------------------ request 539
+
+    [DataFact]
+    public void NaturalArmourIsMadeUpToAMinimumOrClearedForTheCharismaDeflection()
+    {
+        var (f, w, pc) = Setup("  Label LA Kind NatACMin NatACClear DeflectCha NatAC\n0 Lichlike 0 2 5 **** **** ****\n1 Shadowy 0 2 **** 1 1 ****\n2 Plusfive 0 2 **** **** **** 5\n");
+        using var _ = f;
+        var k = EffectConstants.Of(w);
+        int Sum(int ac) => pc.Effects.Where(e => e.Type == k["EFFECT_TYPE_AC_INCREASE"] && e.Ints[1] == ac).Sum(e => e.Ints[0])
+            - pc.Effects.Where(e => e.Type == k["EFFECT_TYPE_AC_DECREASE"] && e.Ints[1] == ac).Sum(e => e.Ints[0]);
+        pc.NaturalAC = 2;
+        Assert.Equal(ForkTemplates.Done, ForkTemplates.Apply(w, pc, "Lichlike"));
+        Assert.Equal(3, Sum(NwRules.AcNatural));                                     // 2 and 3 more make 5
+        Assert.Equal(1, ForkTemplates.Remove(w, pc, "Lichlike"));
+        pc.NaturalAC = 8;
+        Assert.Equal(ForkTemplates.Done, ForkTemplates.Apply(w, pc, "Lichlike"));
+        Assert.Equal(0, Sum(NwRules.AcNatural));                                     // already more than 5: no more
+        Assert.Equal(1, ForkTemplates.Remove(w, pc, "Lichlike"));
+
+        pc.Abilities[NwRules.AbilityCha] = 16;                                       // +3
+        Assert.Equal(ForkTemplates.Done, ForkTemplates.Apply(w, pc, "Shadowy"));
+        Assert.Equal(-8, Sum(NwRules.AcNatural));                                    // the 8 are gone
+        Assert.Equal(Math.Max(0, CreatureRules.AbilityModifier(w, pc, NwRules.AbilityCha)), Sum(NwRules.AcDeflection));
+        Assert.True(Sum(NwRules.AcDeflection) > 0);
+        Assert.Equal(1, ForkTemplates.Remove(w, pc, "Shadowy"));
+        Assert.Equal(0, Sum(NwRules.AcDeflection));
+    }
+
+    [DataFact]
+    public void AFlySpeedIsTakenIfBetterAndGivenBackWhenTheTemplateGoes()
+    {
+        var (f, w, pc) = Setup("  Label LA Kind FlySpeed FlyManeuver\n0 Shadowy 0 2 40 perfect\n1 Landy 0 2 land 4\n");
+        using var _ = f;
+        Assert.False(ForkFlight.HasWings(w, pc));
+        Assert.Equal(ForkTemplates.Done, ForkTemplates.Apply(w, pc, "Shadowy"));
+        Assert.Equal(40, pc.Locals.Ints[ForkFlight.SpeedLocal]);
+        Assert.Equal(ForkFlight.Perfect, ForkFlight.Maneuver(w, pc));
+        Assert.Equal(1, ForkTemplates.Remove(w, pc, "Shadowy"));
+        Assert.False(ForkFlight.HasWings(w, pc));
+        Assert.False(pc.Locals.Ints.ContainsKey(ForkFlight.ManeuverLocal));
+
+        pc.Locals.Ints[ForkFlight.SpeedLocal] = 60;                                  // a creature that already flies faster keeps its own
+        pc.Locals.Ints[ForkFlight.ManeuverLocal] = ForkFlight.Poor;
+        Assert.Equal(ForkTemplates.Done, ForkTemplates.Apply(w, pc, "Shadowy"));
+        Assert.Equal(60, pc.Locals.Ints[ForkFlight.SpeedLocal]);
+        Assert.Equal(ForkFlight.Perfect, ForkFlight.Maneuver(w, pc));                // the better handling
+        Assert.Equal(1, ForkTemplates.Remove(w, pc, "Shadowy"));
+        Assert.Equal(60, pc.Locals.Ints[ForkFlight.SpeedLocal]);
+        Assert.Equal(ForkFlight.Poor, ForkFlight.Maneuver(w, pc));
+
+        pc.Locals.Ints.Remove(ForkFlight.SpeedLocal); pc.Locals.Ints.Remove(ForkFlight.ManeuverLocal);
+        Assert.Equal(ForkTemplates.Done, ForkTemplates.Apply(w, pc, "Landy"));       // "land": as fast in the air as on the ground
+        Assert.Equal(CreatureRules.LandSpeedFeet(w, pc), pc.Locals.Ints[ForkFlight.SpeedLocal]);
+        Assert.Equal(ForkFlight.Good, ForkFlight.Maneuver(w, pc));
+    }
+
+    [DataFact]
+    public void FastHealingBelowHalfWorksOnlyWhileHurt()
+    {
+        var (f, w, pc) = Setup("  Label LA Kind Regen RegenBelow\n0 Halfvamp 0 2 5 50\n");
+        using var _ = f;
+        var k = EffectConstants.Of(w);
+        bool Heals() => pc.Effects.Any(e => e.Tag == "OW_TEMPLATE_HALFVAMP" && e.Type == k["EFFECT_TYPE_REGENERATE"]);
+        int most = CreatureRules.MaxHitPoints(w, pc);
+        pc.CurrentHitPoints = most;
+        Assert.Equal(ForkTemplates.Done, ForkTemplates.Apply(w, pc, "Halfvamp"));
+        Assert.False(Heals());                                                       // whole: nothing to heal
+        pc.CurrentHitPoints = most / 2 - 1;
+        ForkTemplates.Refresh(w, pc);
+        Assert.True(Heals());
+        pc.CurrentHitPoints = most - most / 2;                                       // half is not below half
+        ForkTemplates.Refresh(w, pc);
+        Assert.False(Heals());
+    }
+
+    [DataFact]
+    public void AlignCanNameTheLawAxisAndTypeUnlessKeepsTheTypeOfThoseNamed()
+    {
+        var (f, w, pc) = Setup("  Label LA Kind Align Type TypeUnless\n0 Chaotica 0 2 chaotic;balanced **** **** ****\n1 Pureish 0 2 Good;lawful **** ****\n2 Entropic 0 2 **** 3 Undead\n");
+        using var _ = f;
+        pc.GoodEvil = 50; pc.LawfulChaotic = 80;
+        Assert.Equal(ForkTemplates.WrongAlignment, ForkTemplates.CanTake(w, pc, "Chaotica"));   // lawful: neither chaotic nor balanced
+        pc.LawfulChaotic = 50;
+        Assert.Equal(ForkTemplates.Done, ForkTemplates.CanTake(w, pc, "Chaotica"));
+        pc.LawfulChaotic = 10;
+        Assert.Equal(ForkTemplates.Done, ForkTemplates.CanTake(w, pc, "Chaotica"));
+        pc.GoodEvil = 20; pc.LawfulChaotic = 90;
+        Assert.Equal(ForkTemplates.WrongAlignment, ForkTemplates.CanTake(w, pc, "Pureish"));    // lawful, but not good
+        pc.GoodEvil = 90;
+        Assert.Equal(ForkTemplates.Done, ForkTemplates.CanTake(w, pc, "Pureish"));
+        pc.LawfulChaotic = 50;
+        Assert.Equal(ForkTemplates.WrongAlignment, ForkTemplates.CanTake(w, pc, "Pureish"));    // good, but not lawful
+
+        pc.Race = 24;                                                                // an undead keeps its own type
+        Assert.Equal(ForkTemplates.Done, ForkTemplates.Apply(w, pc, "Entropic"));
+        Assert.Equal("Undead", CreatureRules.CreatureType(w, pc));
+        Assert.Equal(1, ForkTemplates.Remove(w, pc, "Entropic"));
+        Assert.Equal("Undead", CreatureRules.CreatureType(w, pc));
+        pc.Race = 6;
+        Assert.Equal(ForkTemplates.Done, ForkTemplates.Apply(w, pc, "Entropic"));
+        Assert.NotEqual("Undead", CreatureRules.CreatureType(w, pc));                // anyone else takes the type
+        Assert.Equal(1, ForkTemplates.Remove(w, pc, "Entropic"));
+        Assert.Equal("Humanoid", CreatureRules.CreatureType(w, pc));
     }
 }

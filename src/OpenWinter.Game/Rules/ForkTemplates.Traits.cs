@@ -160,6 +160,7 @@ public sealed partial class ForkTemplates
                 else if (string.Equals(name, "polymorph", StringComparison.OrdinalIgnoreCase)) keep = Math.Max(keep, 1);
         }
         Put(c, SpeedLocal, speed);
+        SyncFlight(w, c);
         // The creature's own OW_REND and OW_KEEPS_FORM are left alone while no template says; a template's are taken back when it goes.
         if (rend != null && rend.Length > 0)
         {
@@ -173,6 +174,47 @@ public sealed partial class ForkTemplates
         }
         if (keep > 0) { Put(c, ForkDragons.KeepFormLocal, keep); Put(c, KeepFormOwnLocal, 1); }
         else if (c.Locals.Ints.ContainsKey(KeepFormOwnLocal)) { ForgetInt(c, ForkDragons.KeepFormLocal); ForgetInt(c, KeepFormOwnLocal); }
+    }
+
+    public const string FlyOwnLocal = "OW_TEMPLATE_FLY", FlyWasPrefix = "OW_TEMPLATE_FLYWAS_";
+    static readonly string[] ManeuverNames = ["clumsy", "poor", "average", "good", "perfect"];
+
+    /// <summary>
+    /// 需求 539 FlySpeed (feet, or "land": its land speed) and FlyManeuver (clumsy to perfect, or 1 to 5): the creature flies at that speed
+    /// and handles that well, if better than what it had (OW_FLY_SPEED, OW_FLY_MAN); what it had is kept and put back when no template gives it.
+    /// </summary>
+    static void SyncFlight(World w, Creature c)
+    {
+        int speed = 0, man = 0;
+        foreach (var label in Of(c))
+        {
+            if (Row(w, label) is not (>= 0 and var row)) continue;
+            string fly = Cell(w, row, "FlySpeed");
+            speed = Math.Max(speed, string.Equals(fly, "land", StringComparison.OrdinalIgnoreCase) ? CreatureRules.LandSpeedFeet(w, c) : int.TryParse(fly, out int f) ? f : 0);
+            string m = Cell(w, row, "FlyManeuver");
+            int at = Array.FindIndex(ManeuverNames, n => string.Equals(n, m, StringComparison.OrdinalIgnoreCase)) + 1;
+            man = Math.Max(man, at > 0 ? at : int.TryParse(m, out int n2) ? Math.Clamp(n2, 1, 5) : 0);
+        }
+        string wasSpeed = FlyWasPrefix + "SPEED", wasMan = FlyWasPrefix + "MAN";
+        if (speed > 0)
+        {
+            if (!c.Locals.Ints.ContainsKey(FlyOwnLocal))
+            {
+                SetInt(c, wasSpeed, c.Locals.Ints.GetValueOrDefault(ForkFlight.SpeedLocal) + 1);
+                SetInt(c, wasMan, c.Locals.Ints.GetValueOrDefault(ForkFlight.ManeuverLocal) + 1);
+                SetInt(c, FlyOwnLocal, 1);
+            }
+            SetInt(c, ForkFlight.SpeedLocal, Math.Max(c.Locals.Ints[wasSpeed] - 1, speed));
+            int hadMan = c.Locals.Ints[wasMan] - 1;
+            if (man > 0 || hadMan > 0) SetInt(c, ForkFlight.ManeuverLocal, Math.Max(hadMan, man));
+        }
+        else if (c.Locals.Ints.ContainsKey(FlyOwnLocal))
+        {
+            int s = c.Locals.Ints.GetValueOrDefault(wasSpeed) - 1, m2 = c.Locals.Ints.GetValueOrDefault(wasMan) - 1;
+            if (s > 0) SetInt(c, ForkFlight.SpeedLocal, s); else ForgetInt(c, ForkFlight.SpeedLocal);
+            if (m2 > 0) SetInt(c, ForkFlight.ManeuverLocal, m2); else ForgetInt(c, ForkFlight.ManeuverLocal);
+            ForgetInt(c, wasSpeed); ForgetInt(c, wasMan); ForgetInt(c, FlyOwnLocal);
+        }
     }
 
     /// <summary>The land speed (and fly speed) feet the creature's templates add (SpeedAdd).</summary>
@@ -208,9 +250,15 @@ public sealed partial class ForkTemplates
         return value;
     }
 
+    /// <summary>需求 539 TypeUnless: the creature is of a type the row names (";" apart): the template's Type doesn't change its type.</summary>
+    static bool TypeUnless(World w, Creature c, int row) =>
+        List(Cell(w, row, "TypeUnless")).Any(t => string.Equals(t, CreatureRules.CreatureType(w, c), StringComparison.OrdinalIgnoreCase));
+
     /// <summary>The fast healing a row gives at that many Hit Dice: Regen (which may go by Hit Dice), plus RegenPerHD of them, at most RegenMax.</summary>
-    static int RegenAt(World w, int row, int hitDice)
+    static int RegenAt(World w, int row, int hitDice, Creature? c = null)
     {
+        // 需求 539 RegenBelow (percent): it heals only while the creature's hit points are under that part of its most (the half-vampire's).
+        if (c != null && Int(w, row, "RegenBelow") is > 0 and var below && c.CurrentHitPoints * 100 >= below * CreatureRules.MaxHitPoints(w, c)) return 0;
         int regen = Banded(Cell(w, row, "Regen"), hitDice);
         if (double.TryParse(Cell(w, row, "RegenPerHD"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double per) && per > 0)
             regen += (int)Math.Floor(per * hitDice);
