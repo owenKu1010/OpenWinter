@@ -65,6 +65,39 @@ public class ForkFormTests
     }
 
     [DataFact]
+    public void ACreatureThatDiesInAFormIsInItsOwnShapeAgain()
+    {
+        // Request 470 item 4 (book: "When killed, a shapechanged creature reverts to its natural form"): keep and poly forms.
+        var (f, w, pc) = Setup(); using var fx = f;
+        Assert.Equal(ForkForms.Done, ForkForms.Shift(w, pc, "Beast"));
+        OpenWinter.Game.Rules.HitPoints.Die(w, pc, 0);
+        Assert.True(pc.IsDead);
+        Assert.Equal("", ForkForms.Current(pc));
+        Assert.Equal(0, Tagged(pc, "Beast"));
+        var (g, w2, other) = Setup(); using var gx = g;
+        Assert.Equal(ForkForms.Done, ForkForms.Shift(w2, other, "Wolfpoly"));
+        OpenWinter.Game.Rules.HitPoints.Die(w2, other, 0);
+        Assert.Equal("", ForkForms.Current(other));
+    }
+
+    [DataFact]
+    public void ACastSpellTakesTheFormAndTheNextOneChangesBack()
+    {
+        // Request 470 item 4: fork_form Spell (a yuan-ti's alternate form is a spell-like ability, at will).
+        var (f, w, pc) = Setup(); using var fx = f;
+        var src = new OpenWinter.Game.Persistence.MemorySource("formspell");
+        src.Set(OpenWinter.Aurora.Resources.ResKey.Of(ForkForms.Table, OpenWinter.Aurora.Resources.ResType.TwoDA),
+            System.Text.Encoding.UTF8.GetBytes("2DA V2.0" + "\n" + "\n" + "  Label Mode Poly Appearance Size Spell" + "\n" + "0 Viper keep **** 6 2 77" + "\n"));
+        w.Resources.AddFirst(src); w.Resources.ClearCaches();
+        Assert.Equal(ForkForms.NotApplicable, ForkForms.BySpell(w, pc, 5));
+        Assert.Equal(ForkForms.Done, ForkForms.BySpell(w, pc, 77));
+        Assert.Equal("Viper", ForkForms.Current(pc));
+        Assert.Equal(2, pc.Size);
+        Assert.Equal(ForkForms.Done, ForkForms.BySpell(w, pc, 77));
+        Assert.Equal("", ForkForms.Current(pc));
+    }
+
+    [DataFact]
     public void ASpecialThatIsTextIsACreatureStringAndAGrowingFormRuinsPlainGearButNotMagic()
     {
         var (f, w, pc) = Setup(); using var fx = f;

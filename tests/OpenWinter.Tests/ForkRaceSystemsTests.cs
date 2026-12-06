@@ -685,6 +685,41 @@ public class ForkRaceSystemsTests
     [DataTheory]
     [InlineData(false)]
     [InlineData(true)]
+    public void SpellResistanceFromTheTableIsAConstantAndSomeALevel(bool classic)
+    {
+        // Request 470 item 2: a pureblood yuan-ti's spell resistance is 14 + its class levels.
+        var w = Make(classic, ("fork_spellres", $"Feat Race Class MinLevel Value PerLevel\r\n0 **** {Human} **** **** 14 1\r\n"));
+        var c = w.Creatures.FromTemplate(new GffStruct());
+        c.Race = Human;
+        c.Classes.Clear();
+        c.Classes.Add(new CreatureClass { Class = 2, Level = 3 });
+        c.Classes.Add(new CreatureClass { Class = 4, Level = 2 });
+        Assert.Equal(classic ? 0 : 19, ForkSpellResTable.Value(w, c));
+        Assert.Equal(classic ? 0 : 19, CreatureRules.SpellResistance(w, c));
+        Assert.Equal(0, ForkPowerResistance.Value(w, c));                                    // spell resistance only
+    }
+
+    [DataTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ResistanceCanGrowWithTheHitDiceAndTheBestSourceStands(bool classic)
+    {
+        // Request 470 item 2, spec: PerHD, a githyanki's 5 + hit dice (both tables).
+        var w = Make(classic, ("fork_spellres", $"Feat Race Class MinLevel Value PerLevel PerHD\r\n0 **** {Human} **** **** 5 **** 1\r\n"),
+            ("fork_powerres", $"Feat Race Class MinLevel Value PerLevel PerHD\r\n0 **** {Human} **** **** 5 **** 2\r\n"));
+        var c = w.Creatures.FromTemplate(new GffStruct());
+        c.Race = Human;
+        c.Classes.Clear();
+        c.Classes.Add(new CreatureClass { Class = 2, Level = 4 });
+        Assert.Equal(classic ? 0 : 9, CreatureRules.SpellResistance(w, c));
+        Assert.Equal(classic ? 0 : 13, ForkPowerResistance.Value(w, c));
+        c.Locals.Ints[ForkPowerResistance.Local] = 30;                                        // the best of the sources, not a sum
+        Assert.Equal(classic ? 0 : 30, ForkPowerResistance.Value(w, c));
+    }
+
+    [DataTheory]
+    [InlineData(false)]
+    [InlineData(true)]
     public void HarmingWhatTheRaceSworeToSpareCosts(bool classic)
     {
         const int Dragon = 11, GreenLook = 44, TreeWalk = 5402;

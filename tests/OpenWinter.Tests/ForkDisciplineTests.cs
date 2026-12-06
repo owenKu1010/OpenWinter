@@ -62,6 +62,25 @@ public class ForkDisciplineTests
     }
 
     [DataFact]
+    public void ANextSaveBonusIsAddedToTheNextSaveAndSpent()
+    {
+        // Request 470 item 6: OW_NEXT_ROLL_BONUS_SAVE (the shadowy halfling's lucky touch).
+        var (f, w, pc) = Setup(); using var fx = f;
+        pc.Locals.Ints["OW_NEXT_ROLL_BONUS_SAVE"] = 2;
+        int plain = CreatureRules.SavingThrow(w, pc, 1);
+        // a die of 10 against a DC the plain bonus misses by exactly 1: the lucky +2 makes it
+        int dc = 10 + plain + 1;
+        Assert.Equal(1, CreatureRules.RollSave(w, pc, 1, dc, random: _ => 9));
+        Assert.False(pc.Locals.Ints.ContainsKey("OW_NEXT_ROLL_BONUS_SAVE"));
+        Assert.Equal(0, CreatureRules.RollSave(w, pc, 1, dc, random: _ => 9));       // spent
+        // OW_NEXT_ROLL_VS_SAVE: a source of another type neither adds nor clears it
+        pc.Locals.Ints["OW_NEXT_ROLL_BONUS_SAVE"] = 2;
+        pc.Locals.Strings["OW_NEXT_ROLL_VS_SAVE"] = "Outsider";
+        Assert.Equal(0, CreatureRules.RollSave(w, pc, 1, dc, versus: pc, random: _ => 9));
+        Assert.Equal(2, pc.Locals.Ints["OW_NEXT_ROLL_BONUS_SAVE"]);
+    }
+
+    [DataFact]
     public void ANextAttackMarkCanLeaveOutAlignments()
     {
         var (f, w, pc) = Setup(); using var fx = f;
