@@ -30,7 +30,7 @@ public static class PrcRites
         ["inv_imbueitemcon"] = "Imbue Item",
         ["inv_et_spellblst"] = "Spell blast: set the quick slots",
         ["inv_et_grblst"] = "Reaching blast: set the quick slots",
-        ["prc_switchesc"] = "PRC options",
+        ["prc_switchesc"] = "Adventurer's handbook",
         ["prc_scry_conv"] = "Scrying",
         ["prc_chngshp_conv"] = "Change shape",
         // The PRC conversations a class leans on every day (C, 12-04 inventory, priority 1): the binder's pacts, incarnum's
@@ -165,7 +165,13 @@ public static class PrcRites
 
     /// <summary>The client's PRC options button (the handbook, DialogPanel.Options): PRC8's options conversation, as its feat opens it.</summary>
     [Requests.ClientRequest("prc-options")]
-    static void OptionsRequest(Requests.Request r)
+    static void OptionsRequest(Requests.Request r) => OpenHandbook(r);
+
+    /// <summary>Request 484: the same request under its new name, the adventurer's handbook (the old name stays for clients that still send it).</summary>
+    [Requests.ClientRequest("handbook")]
+    static void HandbookRequest(Requests.Request r) => OpenHandbook(r);
+
+    static void OpenHandbook(Requests.Request r)
     {
         // The handbook sides its cards by the rules this game plays (request 414): send them along.
         r.World.Systems.OfType<ForkRulesInfo>().FirstOrDefault()?.Send(r.Player, true);

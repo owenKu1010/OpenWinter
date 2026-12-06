@@ -63,6 +63,49 @@ public static class ForkMaterial
         return flat + Number(table, row, "PerLb") * Math.Max(0, pounds);
     }
 
+    /// <summary>The masterwork surcharge of the book (PHB, DMG): armour and shields 150 gp, weapons 300 gp, ammunition 6 gp a piece.</summary>
+    public const int MasterworkArmour = 150, MasterworkWeapon = 300, MasterworkAmmunition = 6;
+
+    /// <summary>
+    /// Request 481: the percentage the material puts on the item's normal price (<c>PriceMult</c>, 200 = twice; ****, 0 or below = 100, no change).
+    /// It multiplies the base price of the item only, as the book words it ("twice the price of a normal weapon"); the flat sums of
+    /// <see cref="PriceAdded"/> and the price of what is enchanted on it come on top. 100 for the classic rules.
+    /// </summary>
+    public static int PriceMultPct(World w, Item item)
+    {
+        if (w.ClassicRules || Row(w, item) is var row && row == Unknown || Sheet(w) is not { } table) return 100;
+        int pct = Number(table, row, "PriceMult", 100);
+        return pct <= 0 ? 100 : pct;
+    }
+
+    /// <summary>
+    /// Request 481: <c>Masterwork</c> = 1 says the book's multiplier is of the masterwork item's price (dragonhide, chitin and wildwood armour
+    /// "cost twice as much as masterwork armour of the type"): the masterwork surcharge is part of what is multiplied. Only when the item does
+    /// not already carry the masterwork quality property, which prices it itself.
+    /// </summary>
+    public static bool MultiplyMasterwork(World w, Item item)
+    {
+        if (w.ClassicRules || Row(w, item) is var row && row == Unknown || Sheet(w) is not { } table || Number(table, row, "Masterwork") != 1) return false;
+        foreach (var p in item.Properties) if (p.Type == QualityProperty && p.DurationType == Inventory.ItemRules.DurationPermanent) return false;
+        return true;
+    }
+
+    /// <summary>Request 481: <c>MagicAdd</c>, gold more for the enchantment when the item carries a magical property (cold iron and kheferu: 2,000). 0 for the classic rules.</summary>
+    public static int MagicAdd(World w, Item item)
+    {
+        if (w.ClassicRules || Row(w, item) is var row && row == Unknown || Sheet(w) is not { } table) return 0;
+        return Math.Max(0, Number(table, row, "MagicAdd"));
+    }
+
+    const int QualityProperty = 86;
+
+    /// <summary>Request 481: what an ammunition piece of this material costs more (<c>AmmoAdd</c>, gold a piece: adamantine 60, silver 2, ...). 0 for the classic rules.</summary>
+    public static int AmmoAdd(World w, Item item)
+    {
+        if (w.ClassicRules || Row(w, item) is var row && row == Unknown || Sheet(w) is not { } table) return 0;
+        return Math.Max(0, Number(table, row, "AmmoAdd"));
+    }
+
     static int Number(TwoDA table, int row, string column, int fallback = 0)
     {
         if (Array.IndexOf(table.Columns, column) < 0) return fallback;
