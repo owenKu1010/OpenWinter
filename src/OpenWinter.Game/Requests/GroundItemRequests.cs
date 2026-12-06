@@ -30,9 +30,9 @@ static class GroundItemRequests
             || !ActionQueues.Accepts(request.Player)) return;
         bool offhand = request.Bool("offhand");
         int slot = request.Int("slot", -1);
-        int mask = request.World.Inventory.Rules.EquipableSlots(item.BaseItem);
+        int mask = request.World.Inventory.SlotMask(request.Player, item);
         if (mask == 0 || offhand && (mask & EquipSlot.LeftHand) == 0
-            || slot < -1 || slot >= 18 || slot >= 0 && (mask & EquipSlot.Bit(slot)) == 0) return;
+            || slot < -1 || slot >= 20 || slot >= 0 && (mask & EquipSlot.Bit(slot)) == 0) return;
         ActionQueues.EnqueuePlayerTask(request.World, request.Player, new PickUpAndEquipAction { ItemId = item.Id, Offhand = offhand, Slot = slot });
     }
 }

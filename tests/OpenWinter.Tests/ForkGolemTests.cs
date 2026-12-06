@@ -394,4 +394,124 @@ public class ForkGolemTests
         HitPoints.Damage(w, g, GameObject.InvalidId, 9, CombatK.DamageCold);
         Assert.Equal(108, g.CurrentHitPoints);                                         // not fire: it hurts
     }
+
+    // ---- request 469 (3): the cadaver golem's Absorb Flesh (ApiLevel 125) ----
+
+    static void AbsorbTable(World w)
+    {
+        var src = new MemorySource("absorb");
+        src.Set(ResKey.Of("fork_absorb", ResType.TwoDA), System.Text.Encoding.UTF8.GetBytes(string.Join("\n", "2DA V2.0", "",
+            "   Part Skills Feat NeedClass NeedFeat NeedRace",
+            "0 hand 10,11 20 4 **** ****",
+            "1 leg 12 21 99 **** ****",
+            "2 eye **** 22 **** **** ****", "")));
+        w.Resources.AddFirst(src);
+        w.Resources.ClearCaches();
+    }
+
+    [DataFact]
+    public void AbsorbedFleshGivesTheOwnersSkillsPaidForOutOfOthersAnAbilityOneAtATimeAndHealing()
+    {
+        var (w, g) = Make();
+        AbsorbTable(w);
+        g.Locals.Ints[ForkAbsorb.GolemLocal] = 1;
+        g.Skills[5] = 6; g.Skills[6] = 3;
+        int total = g.Skills.Sum(), cap = g.TotalLevel + 3;
+        var body = Foe(w, g, 2);
+        body.Skills[10] = 4; body.Skills[11] = 100; body.Classes[0].Class = 4;           // 100 ranks: the golem's own Hit Dice + 3 stops it
+        g.MaxHitPoints = 200; g.CurrentHitPoints = 100;
+        w.System<CombatSystem>().Dice = new ScriptedDice(1, 3, 4);                        // 2d8 = 7, +5
+        Assert.Equal(ForkAbsorb.Done, ForkAbsorb.Absorb(w, g, body, "hand", true));
+        Assert.Equal(4, g.Skills[10]);                                                    // what the owner had
+        Assert.Equal(Math.Min(cap, 9), g.Skills[11]);                                     // paid for with the ranks it had: 9 in all, and no more than HD + 3
+        Assert.True(g.Skills.Sum() <= total);                                             // the total never grows
+        Assert.Contains(20, g.Feats);                                                     // the owner was of class 4
+        Assert.Equal(112, g.CurrentHitPoints);
+        Assert.True(body.IsDestroyed);                                                    // it can't be eaten twice
+        // a second part: the ability needs a class the owner doesn't have, so it keeps the first; with one the owner has and the new one asked for, it swaps
+        var other = Foe(w, g, 3);
+        Assert.Equal(ForkAbsorb.Done, ForkAbsorb.Absorb(w, g, other, "leg", true));
+        Assert.Contains(20, g.Feats); Assert.DoesNotContain(21, g.Feats);
+        var third = Foe(w, g, 4);
+        Assert.Equal(ForkAbsorb.Done, ForkAbsorb.Absorb(w, g, third, "eye", false));      // the script keeps the old one
+        Assert.Contains(20, g.Feats); Assert.DoesNotContain(22, g.Feats);
+        var fourth = Foe(w, g, 5);
+        Assert.Equal(ForkAbsorb.Done, ForkAbsorb.Absorb(w, g, fourth, "eye", true));
+        Assert.DoesNotContain(20, g.Feats); Assert.Contains(22, g.Feats);                 // one at a time
+    }
+
+    [DataFact]
+    public void AbsorbingRefusesWhatIsNotABodyNotAGolemOrUnderTheClassicRules()
+    {
+        var (w, g) = Make();
+        AbsorbTable(w);
+        var body = Foe(w, g, 2);
+        Assert.Equal(ForkAbsorb.NotAbsorber, ForkAbsorb.Absorb(w, g, body, "hand", true));
+        g.Locals.Ints[ForkAbsorb.GolemLocal] = 1;
+        Assert.Equal(ForkAbsorb.NoRow, ForkAbsorb.Absorb(w, g, body, "tail", true));
+        var dead = Foe(w, g, 3); dead.Race = CombatK.RaceUndead;
+        Assert.Equal(ForkAbsorb.NotBody, ForkAbsorb.Absorb(w, g, dead, "hand", true));
+        Assert.Equal(ForkAbsorb.NotBody, ForkAbsorb.Absorb(w, g, g, "hand", true));
+        var (cw, cg) = Make(classic: true);
+        AbsorbTable(cw);
+        cg.Locals.Ints[ForkAbsorb.GolemLocal] = 1;
+        Assert.Equal(ForkAbsorb.Classic, ForkAbsorb.Absorb(cw, cg, Foe(cw, cg, 2), "hand", true));
+    }
+
+    [DataFact]
+    public void AFxRowWithALocalIsOnlyForCreaturesWithItAndBeatsTheRowWithoutOneForTheSameSpell()
+    {
+        var (w, g) = Make();
+        const int Mud = 54;
+        var src = new MemorySource("fxlocal");
+        src.Set(ResKey.Of(ForkGrisgol.FxTable, ResType.TwoDA), System.Text.Encoding.UTF8.GetBytes(string.Join("\n", "2DA V2.0", "", "  Spell Kind Dice Type Rounds Descriptor Local",
+            $"0 {Mud} HEAL FULL **** **** **** ****",                      // for every creature that has spell immunity
+            $"1 {Mud} SLOW 2d6 **** **** **** OW_DRAKESTONE", "")));       // the drakestone golem answers it its own way
+        w.Resources.AddFirst(src); w.Resources.ClearCaches();
+        var k = EffectConstants.Of(w);
+        w.System<CombatSystem>().Dice = new ScriptedDice(1, 3, 3);
+        g.Locals.Ints[SpellDefense.SpellImmuneLocal] = 1;
+        g.CurrentHitPoints = g.MaxHitPoints - 30;
+        Assert.True(SpellDefense.MagicImmune(w, g, null, Mud));                              // no variable: the general row, it heals
+        Assert.Equal(g.MaxHitPoints, g.CurrentHitPoints);
+        Assert.DoesNotContain(g.Effects, e => e.Type == k["EFFECT_TYPE_SLOW"]);
+        g.CurrentHitPoints = g.MaxHitPoints - 30;
+        g.Locals.Ints["OW_DRAKESTONE"] = 1;
+        Assert.True(SpellDefense.MagicImmune(w, g, null, Mud));                              // with it: the row of its own, it is slowed and not healed
+        Assert.Contains(g.Effects, e => e.Type == k["EFFECT_TYPE_SLOW"]);
+        Assert.Equal(g.MaxHitPoints - 30, g.CurrentHitPoints);
+        // a table with only a Local row: a creature without the variable is not touched by it (and shrugs the spell off)
+        var only = new MemorySource("fxonly");
+        only.Set(ResKey.Of(ForkGrisgol.FxTable, ResType.TwoDA), System.Text.Encoding.UTF8.GetBytes(string.Join("\n", "2DA V2.0", "", "  Spell Kind Dice Type Rounds Descriptor Local", $"0 {Mud} HEAL FULL **** **** **** OW_DRAKESTONE", "")));
+        w.Resources.AddFirst(only); w.Resources.ClearCaches();
+        g.Locals.Ints["OW_DRAKESTONE"] = 0;
+        g.CurrentHitPoints = g.MaxHitPoints - 30;
+        Assert.True(SpellDefense.MagicImmune(w, g, null, Mud));
+        Assert.Equal(g.MaxHitPoints - 30, g.CurrentHitPoints);
+    }
+
+    [DataFact]
+    public void AbsorbingTakesOnlyHumanoidsAliveOrNewlyDeadLoseSkillsOfTheScriptsChoiceFirstAndTakesARound()
+    {
+        var (w, g) = Make();
+        AbsorbTable(w);
+        g.Locals.Ints[ForkAbsorb.GolemLocal] = 1;
+        g.Skills[5] = 9; g.Skills[6] = 3; g.Skills[7] = 4;
+        var vermin = Foe(w, g, 2); vermin.Race = CombatK.RaceVermin;
+        Assert.Equal(ForkAbsorb.NotBody, ForkAbsorb.Absorb(w, g, vermin, "hand", true));        // not a humanoid
+        var old = Foe(w, g, 3);
+        HitPoints.Damage(w, old, GameObject.InvalidId, 9999, CombatK.DamageMagical);
+        Assert.True(old.IsDead);
+        old.Locals.Floats[HitPoints.DiedAt] = (float)w.GameTime - 700f;                          // dead longer than ten minutes
+        Assert.Equal(ForkAbsorb.NotBody, ForkAbsorb.Absorb(w, g, old, "hand", true));
+        var fresh = Foe(w, g, 4);
+        fresh.Skills[10] = 3;
+        HitPoints.Damage(w, fresh, GameObject.InvalidId, 9999, CombatK.DamageMagical);
+        Assert.True(fresh.IsDead);
+        Assert.Equal(ForkAbsorb.Done, ForkAbsorb.Absorb(w, g, fresh, "hand", true, "7"));        // it chose to give up skill 7
+        Assert.Equal(3, g.Skills[10]);
+        Assert.Equal(1, g.Skills[7]);                                                           // the three ranks came from the one it named, not from the highest (skill 5)
+        Assert.Equal(9, g.Skills[5]);
+        Assert.IsType<WaitAction>(g.Actions[^1]);                                               // a full round: nothing else for six seconds
+    }
 }

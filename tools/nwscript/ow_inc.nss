@@ -184,6 +184,7 @@ int OW_SpecialAttack(object oUser, string sLabel, object oToward = OBJECT_INVALI
 int OW_Breath(object oUser, string sLabel, object oToward = OBJECT_INVALID, int nDamageType = 0);
 
 // May oCreature breathe or use a spell-like or supernatural ability while grappling (a dragon bite's grapple, fork_grab KeepBreath / fork_specialatk KeepBreath)? 1 yes (not grappling, or it keeps its breath and passed the Concentration check of DC nDC, 20 when 0), 0 no. The engine rolls the check each call.
+int OW_AbsorbBody(object oGolem, object oBody, string sPart, int bTakeNewAbility = 1, string sLose = "");
 int OW_GrappleBreath(object oCreature, int nDC = 0);
 
 // Suppresses oItem's properties for fSeconds (Dispel Magic on an item: 1d4 rounds); 0.0 gives them back. 1 done, 0 not an item.
@@ -4270,6 +4271,17 @@ int OW_Breath(object oUser, string sLabel, object oToward = OBJECT_INVALID, int 
     NWNXPushObject(oToward);
     NWNXPushInt(nDamageType);
     NWNXCall("NWNX_OpenWinter", "Breath");
+    return NWNXPopInt();
+}
+
+int OW_AbsorbBody(object oGolem, object oBody, string sPart, int bTakeNewAbility = 1, string sLose = "")
+{
+    NWNXPushObject(oGolem);
+    NWNXPushObject(oBody);
+    NWNXPushString(sPart);
+    NWNXPushInt(bTakeNewAbility);
+    NWNXPushString(sLose);
+    NWNXCall("NWNX_OpenWinter", "AbsorbBody");
     return NWNXPopInt();
 }
 

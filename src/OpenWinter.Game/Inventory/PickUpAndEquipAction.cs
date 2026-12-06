@@ -31,7 +31,7 @@ public sealed class PickUpAndEquipAction : ItemAction
             return ActionStatus.Failed;
         var item = acquired;
 
-        int mask = world.Inventory.Rules.EquipableSlots(item.BaseItem);
+        int mask = world.Inventory.SlotMask(pc, item);
         int slot = Slot;
         if (slot < 0 && Offhand)
         {
@@ -40,8 +40,7 @@ public sealed class PickUpAndEquipAction : ItemAction
             if ((mask & EquipSlot.RightHand) != 0 && !pc.Equipment.ContainsKey(EquipSlot.RightHand)) slot = 4;
         }
         else if (slot < 0)
-            for (int i = 0; i < 18; i++)
-                if ((mask & EquipSlot.Bit(i)) != 0) { slot = i; break; }
+            slot = world.Inventory.AutoSlot(pc, item);
         return slot >= 0
             ? new EquipItemAction { ItemId = item.Id, Slot = slot }.Step(world, pc, dt)
             : ActionStatus.Failed;
