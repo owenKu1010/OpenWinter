@@ -748,7 +748,7 @@
 | `cheat-store` | `{store?}`（只有玩家本人，佣兵不行） | 没给 store：回通知 `cheat-stores {stores:[{id,name,area}]}`（模块里放好的商店；调色盘蓝图的商店不列）；给了 store：为玩家打开那家商店。appraise 没读（引擎没有鉴定检定可开关）。只给单人主机或 DM |
 | `transform` | `{target,scale?,scaleX/Y/Z?,rotX/Y/Z?,transX/Y/Z?,reset?}`（生物、物品、放置物） | 走 cheat 的 `visual:N`，所以同样记录、可还原；reset 把各通道改回默认 |
 | `home-furniture-select` | `object`（家具 id） | 选一件，回它现在的状态（客户端开调整面板用） |
-| `home-furniture-adjust` | `object`；选填：`rotateX`、`rotateY`（度，绝对值，倾斜）、`rotateZ`（度，绝对值，朝向，同脚本的 GetFacing）；`scale`（整体）、`scaleX`、`scaleY`、`scaleZ`（分轴，绝对值，和整体相乘）；`moveX`、`moveY`、`moveZ`（米，**相对**现在的位置：X、Y 是区域坐标；Z 是抬高）；`reset`（true＝先把倾斜、缩放、抬高全部归零，位置和朝向不动） | 没写的字段不动；回调整后的状态。属「立刻生效」的请求（`ClientRequests.ActsAtOnce`） |
+| `home-furniture-adjust` | `object`；选填：`rotateX`、`rotateY`（度，绝对值，倾斜）、`rotateZ`（度，绝对值，朝向，同脚本的 GetFacing）；`scale`（整体）、`scaleX`、`scaleY`、`scaleZ`（分轴，绝对值，和整体相乘）；`moveX`、`moveY`、`moveZ`（米，**相对**现在的位置：X、Y 是区域坐标；Z 是抬高）；`reset`（true＝先把倾斜、缩放、抬高全部归零，位置和朝向不动） | 没写的字段不动；回调整后的状态。每次调整后立刻存家（不用等 confirm）。径向选单对家具有「调整」子环（东西南北各挪 0.25 米、抬高／降低 0.1 米、尺寸小／大／特大、复原），发的就是这个请求。属「立刻生效」的请求（`ClientRequests.ActsAtOnce`） |
 | `home-furniture-confirm` | 无 | 立刻存家（离开家时本来也会存） |
 
 回应都是通知 `home-furniture`（只发给这个玩家）：`{ ok, reason, piece }`；`list` 请求回 `{ ok, reason, list }`。`reason` 为空或 `not-home`／`not-furniture`。`piece`：`{ id, tag, name, position:[x,y,z], facing, rotateX, rotateY, scale, scaleX, scaleY, scaleZ, lift }`（`lift` ＝平移 Z）。选中的框、手柄、拖动都是客户端的事；每次调整一条 `adjust` 请求，拖动时请客户端自己节流。
