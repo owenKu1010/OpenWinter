@@ -432,6 +432,11 @@ public class ForkRaceSystemsTests
         Assert.Null(ForkMonsterClass.Refusal(classic, elf, Fighter));
         Assert.Null(ForkMonsterClass.Refusal(classic, mine, Wizard));
         Assert.Equal((-1, 0), ForkMonsterClass.Of(classic, old));              // only tabletop rules read an old character so
+        classic.Module.Locals.Ints[ForkRacialHitDice.Variable] = 1;              // ... or forced racial Hit Dice, whichever rules (F8)
+        Assert.Equal((Fighter, 2), ForkMonsterClass.Of(classic, old));
+        classic.Module.Locals.Ints[ForkRacialHitDice.Variable] = ForkRacialHitDice.TabletopOnly;
+        Assert.Equal((-1, 0), ForkMonsterClass.Of(classic, old));
+        classic.Module.Locals.Ints.Remove(ForkRacialHitDice.Variable);
         mine.Classes.Single().Level = 2;
         Assert.Equal(1, ForkMonsterClass.NaturalArmor(classic, mine));         // one that has the levels has what they give
     }
