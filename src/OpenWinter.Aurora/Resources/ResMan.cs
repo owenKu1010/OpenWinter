@@ -263,7 +263,7 @@ public sealed partial class ResMan : IDisposable
         foreach (var hak in haks.Where(h => NwSync.ManifestOfHak(h) == null))
         {
             var path = downloaded != null && downloaded.TryGetValue("hak:" + hak, out var got) ? got : Paths.Hak(hak);
-            if (File.Exists(path)) Add(new ErfSource(path));
+            if (File.Exists(path)) AddArchive(path);
             else if (synced == null) MissingHaks.Add(hak);
         }
         return synced;
