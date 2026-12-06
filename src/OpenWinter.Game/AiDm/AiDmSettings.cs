@@ -41,6 +41,15 @@ public sealed class AiDmSettings
     /// <summary>A local model may need a minute to load on its first call, so a local provider's default is 120.</summary>
     public int TimeoutSeconds = 30;
     public const int LocalTimeoutSeconds = 120;
+    /// <summary>For the OpenAI-compatible clouds, whose models may think before they answer.</summary>
+    public const int CloudTimeoutSeconds = 60;
+    /// <summary>DeepSeek's OpenAI-format base address and its everyday model (api-docs.deepseek.com, 2026).</summary>
+    public const string DeepSeekEndpoint = "https://api.deepseek.com", DeepSeekModel = "deepseek-flash";
+    /// <summary>
+    /// Command Code's Provider API (commandcode.ai/docs/provider, 2026). Only its models served on /chat/completions work
+    /// here: the OpenAI and open models, not the Claude ones, which it serves on /messages.
+    /// </summary>
+    public const string CommandCodeEndpoint = "https://api.commandcode.ai/provider/v1", CommandCodeModel = "deepseek/deepseek-v4-flash";
     /// <summary>Longest narration or speech line a tool call may carry, in characters.</summary>
     public int MaxTextChars = 600;
 
@@ -65,9 +74,12 @@ public sealed class AiDmSettings
         string Str(string n, string d) => o.TryGetProperty(n, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? d : d;
         long Num(string n, long d, long min, long max) => o.TryGetProperty(n, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt64(out long x) ? Math.Clamp(x, min, max) : d;
         s.Enabled = Bool("enabled", s.Enabled);
-        s.Provider = Str("provider", "anthropic").ToLowerInvariant() is "openai" or "openai-compatible" or "local" ? AiDmProviderKind.OpenAiCompatible : AiDmProviderKind.Anthropic;
-        s.Model = Str("model", s.Provider == AiDmProviderKind.Anthropic ? s.Model : "");
-        s.Endpoint = Str("endpoint", s.Endpoint);
+        string provider = Str("provider", "anthropic").ToLowerInvariant();
+        s.Provider = provider is "openai" or "openai-compatible" or "local" or "deepseek" or "commandcode" or "command-code" ? AiDmProviderKind.OpenAiCompatible : AiDmProviderKind.Anthropic;
+        // The named clouds speak the same chat format as a local server; naming one only fills in its address and usual model.
+        string preset = provider switch { "deepseek" => DeepSeekEndpoint, "commandcode" or "command-code" => CommandCodeEndpoint, _ => "" };
+        s.Model = Str("model", s.Provider == AiDmProviderKind.Anthropic ? s.Model : provider == "deepseek" ? DeepSeekModel : preset.Length > 0 ? CommandCodeModel : "");
+        s.Endpoint = Str("endpoint", preset.Length > 0 ? preset : s.Endpoint);
         s.ApiKey = Str("apiKey", "");
         s.ApiKeyEnv = Str("apiKeyEnv", s.ApiKeyEnv);
         s.Effort = Str("effort", s.Effort);
@@ -84,7 +96,7 @@ public sealed class AiDmSettings
         s.DailyTokenBudget = Num("dailyTokenBudget", s.DailyTokenBudget, 0, long.MaxValue);
         s.MaxSceneChars = (int)Num("maxSceneChars", s.MaxSceneChars, 500, 100_000);
         s.MaxOutputTokens = (int)Num("maxOutputTokens", s.MaxOutputTokens, 64, 8000);
-        s.TimeoutSeconds = (int)Num("timeoutSeconds", s.Provider == AiDmProviderKind.OpenAiCompatible ? LocalTimeoutSeconds : s.TimeoutSeconds, 5, 300);
+        s.TimeoutSeconds = (int)Num("timeoutSeconds", preset.Length > 0 ? CloudTimeoutSeconds : s.Provider == AiDmProviderKind.OpenAiCompatible ? LocalTimeoutSeconds : s.TimeoutSeconds, 5, 300);
         s.MaxTextChars = (int)Num("maxTextChars", s.MaxTextChars, 50, 4000);
         if (o.TryGetProperty("plan", out var plan) && plan.ValueKind == JsonValueKind.Object)
         {

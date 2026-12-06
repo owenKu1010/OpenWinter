@@ -8690,7 +8690,7 @@ AI Dungeon Master	AI 城主
 A language model narrates, voices characters without their own dialogue and answers on the DM channel in games you host. Off by default; needs a key or a local model	由语言模型在你主持的游戏里旁白、替没有自带对话的角色说话，并在 DM 频道回答你。默认关闭；需要密钥或本机模型
 On: in single player games you start, an AI Dungeon Master describes each new area, answers what you say on the DM channel, and speaks for nearby characters that have no dialogue of their own. Takes effect with the next game you start.	开启：在你开始的单人游戏里，AI 城主会描述每个新到的区域、回答你在 DM 频道说的话，并替附近没有自带对话的角色开口。下次开始游戏时生效。
 Where the model runs	模型在哪里运行
-Claude: Anthropic's cloud, needs an API key and is billed by use. Local or other: any server that speaks the OpenAI chat format, such as Ollama or LM Studio on this computer (free, nothing leaves it), or another cloud.	Claude：Anthropic 的云端，需要 API 密钥，按用量收费。本机或其他：任何使用 OpenAI 聊天格式的服务，例如本机的 Ollama、LM Studio（免费，内容不外传），或其他云端。
+Claude, DeepSeek and Command Code are clouds: each needs its own API key or subscription and is billed by its provider. Local or other: any server that speaks the OpenAI chat format, such as Ollama or LM Studio on this computer (free, nothing leaves it), or another cloud.	Claude、DeepSeek、Command Code 都是云端服务：各自需要 API 密钥或订阅，由各家计费。本机或其他：任何使用 OpenAI 聊天格式的服务器，例如这台电脑上的 Ollama 或 LM Studio（免费，数据不离开本机），或其他云端。
 Claude (cloud)	Claude（云端）
 Local model or other	本机模型或其他
 Model name	模型名称
@@ -8759,3 +8759,59 @@ Deadly traps	致命陷阱
 Epic traps	史诗陷阱
 materials lost {0}%	损失材料 {0}%
 Craft Trap	制作陷阱
+DeepSeek (cloud)	DeepSeek（云端）
+Command Code (cloud)	Command Code（云端）
+The DeepSeek model id: deepseek-flash is fast and cheap, deepseek-v4-pro is larger.	DeepSeek 的模型 id：deepseek-flash 又快又便宜，deepseek-v4-pro 更大。
+A model id from Command Code's model list, such as deepseek/deepseek-v4-flash. Only models served on the chat completions route work here; its Claude models do not.	Command Code 模型列表里的模型 id，例如 deepseek/deepseek-v4-flash。只有走 chat completions 路径的模型能在这里用；它的 Claude 模型不行。
+Your DeepSeek API key. It is saved in this computer's settings file as plain text and sent only to DeepSeek. What players say and their character names are sent with each call.	你的 DeepSeek API 密钥。以明文保存在这台电脑的设置文件里，只发送给 DeepSeek。每次调用都会附上玩家说的话和角色名字。
+Your Command Code API key, made on its API keys page. On the Go plan the API is paid from credits, not from the plan's allowance. It is saved in this computer's settings file as plain text and sent only to Command Code. What players say and their character names are sent with each call.	你的 Command Code API 密钥，在它的 API keys 页面创建。Go 方案下 API 用点数支付，不走方案额度。以明文保存在这台电脑的设置文件里，只发送给 Command Code。每次调用都会附上玩家说的话和角色名字。
+Pause the DM	暂停城主
+Say something to the DM…	对城主说点什么…
+Say	说
+The DM is not at the table	城主不在场
+The DM is paused	城主已暂停
+The DM is thinking…	城主正在思考…
+The DM is at the table	城主在场
+Today's allowance is used up. The DM is back tomorrow.	今天的额度已经用完，城主明天回来。
+Too many calls this minute. Give it a moment.	这一分钟的调用太多了，稍等片刻。
+The last call did not get through. Check the model settings under Options.	上一次调用没有成功。请到选项里检查模型设置。
+{0} · used today {1} of {2}	{0} · 今日已用 {1}／{2}
+{0} · used today {1}	{0} · 今日已用 {1}
+The AI Dungeon Master is switched off. The host turns it on under Options, Gameplay, AI Dungeon Master, and chooses the model there.	AI 城主没有开启。主机在「选项 → 游戏 → AI 城主」里打开它，并在那里选择模型。
+What the DM did	城主做过的事
+taken back	已撤销
+Take back	撤销
+Nothing yet. Say something to the DM below, or just play: it speaks up when there is something to say.	还没有。在下面对城主说句话，或者照常游玩：有话要说时它会开口。
+What you asked for	你的要求
+Kind of game	玩法
+Tone	基调
+Kept out	不要出现
+Nothing recorded. Tell the DM what kind of adventure you want and what you would rather not meet; you can change it at any time.	还没有记录。告诉城主你想要怎样的冒险、不想遇到什么；随时可以改。
+The story so far	前情提要
+just now	刚刚
+The DM asks before going on	城主想先问过你
+Agree	同意
+Refuse	拒绝
+Unanswered, it lapses in a few minutes and is not done.	几分钟内不回答就作废，不会执行。
+Described the scene	描述了场景
+Told you something in private	私下告诉了你一件事
+Spoke as an NPC	替 NPC 说了话
+Had an NPC gesture	让 NPC 做了个动作
+Sent an NPC somewhere	让 NPC 走去某处
+Had an NPC follow someone	让 NPC 跟随某人
+Had an NPC attack	让 NPC 发起攻击
+Stopped an NPC	让 NPC 停下
+Called for a check	要求了一次检定
+Let the dice decide	让骰子决定
+Wrote in your journal	写进了你的日志
+Set an encounter	布置了一场遭遇
+Awarded experience	发放了经验
+Gave gold	给了金币
+Took a note	记了一笔
+Set something in motion	让某件事开始酝酿
+Wrote up what happened	写下了经过
+Recorded what you asked for	记下了你的要求
+Spoke as a companion	替同伴说了话
+Noted who a companion is	记下了同伴的为人
+Resume the DM	让城主继续
+Only you hear this	只有你听得见

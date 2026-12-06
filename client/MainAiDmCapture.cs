@@ -117,4 +117,93 @@ public partial class Main
         }
         GetTree().Quit();
     }
+
+    /// <summary>
+    /// --capture-aidm-panel dir: the DM's panel with something in every part of it, without waiting for a model: the
+    /// agreement, a recap, a few actions and a request for consent are put in by hand. Shots: the panel, the panel at
+    /// its smallest, after agreeing and taking an action back, paused, and with nothing to show.
+    /// </summary>
+    async Task CaptureAiDmPanel(string dir)
+    {
+        System.IO.Directory.CreateDirectory(dir);
+        Settings.Current.Gameplay.PauseOnFocusLoss = false;
+        await Wait(2.0);
+        var sys = _server?.World.System<AiDmSystem>();
+        if (sys?.Director == null || sys.Executor is not { } exec) { GD.Print("[aidm] not on: add an enabled \"aiDm\" object to config/local.json"); GetTree().Quit(1); return; }
+        static Node? Find(Node n, Func<Node, bool> what) => what(n) ? n : n.GetChildren().Select(c => Find(c, what)).FirstOrDefault(x => x != null);
+        var hud = (UI.Hud)Find(GetTree().Root, n => n is UI.Hud)!;
+        UI.Kit.UiLanguage.Install("cn");   // the panel in the players' language, whatever this machine's config says
+        sys.Paused = true;   // keep the model out of the picture while the parts are laid out
+        // The guide's scripted conversation and the module's own windows open a moment after entering; put them away.
+        for (int i = 0; i < 4; i++)
+        {
+            await Wait(1.0);
+            _session.Send(new DialogReplyMessage { Choice = -1 }.Write());
+            HidePopups(hud);
+        }
+        await Wait(1.0);
+        hud.OpenAiDm?.Invoke();
+        await Wait(1.5);
+        await Shot(dir, "p4_paused_empty");
+        sys.Paused = false;
+        var w = _server!.World;
+        var me = (OpenWinter.Game.Objects.Creature)w.Get(_session.ControlledId)!;
+        var pact = sys.Campaign.Pact;
+        (pact.Asked, pact.Done, pact.Style, pact.Tone, pact.Background) = (true, true, "探索和剧情为主，战斗少一点", "轻松", "从北地来的学徒，想找失踪的老师");
+        pact.Avoid.Add("蜘蛛");
+        sys.Campaign.Summary("你来到学院，向导师打听失踪老师的下落。守门人提到，三天前有人看见一位灰袍法师往北边的旧塔去了。");
+        var t = new AiDmTrigger(true, me.Id, "capture");
+        AiDmToolCall Call(string name, object args) => new(name, System.Text.Json.JsonSerializer.SerializeToElement(args));
+        string Id(OpenWinter.Game.Objects.GameObject o) => "#" + o.Id.ToString("x");
+        GD.Print("[aidm] narrate: " + exec.Execute(t, Call("narrate", new { text = "晨雾还没散，学院的钟敲了七下。" })));
+        var npc = me.Area!.ObjectsOf<OpenWinter.Game.Objects.Creature>().FirstOrDefault(c => c != me && !c.IsDead);
+        if (npc != null) GD.Print("[aidm] follow: " + exec.Execute(t, Call("npc_follow", new { npc = Id(npc), whom = Id(me) })));
+        GD.Print("[aidm] remember: " + exec.Execute(t, Call("remember", new { kind = "fact", text = "The grey-robed mage went north three days ago." })));
+        GD.Print("[aidm] xp: " + exec.Execute(t, Call("give_xp", new { amount = 50, reason = "打听到了线索", tell_player = "x" })));
+        GD.Print("[aidm] consent: " + exec.AskConsent!(t, Call("narrate", new { text = "守门人收下了你的佩剑，递给你一张当票。" }), "守门人愿意带路，但要你把佩剑押在他那里。要这样做吗？"));
+        await Wait(3.0);
+        await Shot(dir, "p1_panel");
+        // The banner by itself: plain narration, then a whisper, then a scene title from a script.
+        UI.AiDmWindow.Instance!.Visible = false;
+        var banner = (UI.NarrationBanner)Find(hud, n => n is UI.NarrationBanner)!;
+        // The module's own windows (NUI) are not the HUD's children; they would lie over the banner in the picture.
+        static IEnumerable<Node> Every(Node n) => n.GetChildren().SelectMany(c => Every(c).Prepend(c));
+        void HideNui() { foreach (var view in Every(GetTree().Root).Where(n => n.GetType().Name == "NuiWindowView").OfType<Control>()) view.Visible = false; }
+        GD.Print($"[aidm] banner shows: '{banner.Showing}'");
+        HideNui();
+        await Wait(0.3);
+        await Shot(dir, "b1_narration");
+        async Task Passage(string shot, Action send)
+        {
+            for (int i = 0; i < 40 && banner.Showing.Length > 0; i++) await Wait(0.5);
+            send();
+            HideNui();
+            await Wait(1.2);
+            GD.Print($"[aidm] banner shows: '{banner.Showing}'");
+            await Shot(dir, shot);
+        }
+        await Passage("b2_long", () => exec.Execute(t, Call("narrate", new { text = "你推开旧塔的门，潮湿的冷气扑面而来。石阶盘旋向上，墙上的火把早已熄灭，只有高处一扇破窗漏下几缕灰白的光。台阶上积着厚厚的灰，却有一行新鲜的脚印，一直通向二楼那扇半掩的木门。门后隐约传来翻动书页的声音。" })));
+        await Passage("b3_whisper", () => exec.Execute(t, Call("whisper_player", new { player = Id(me), text = "你注意到脚印的主人左脚有些跛。" })));
+        await Passage("b4_title", () => OpenWinter.Game.WorldNarration.Narrate(w, "第一章 · 北边的旧塔", OpenWinter.Game.NarrateScope.Of(me), OpenWinter.Game.WorldNarration.SceneTitle));
+        for (int i = 0; i < 40 && banner.Showing.Length > 0; i++) await Wait(0.5);
+        UI.AiDmWindow.Instance.Visible = true;
+        var panel = UI.AiDmWindow.Instance!;
+        var size = panel.Size;
+        var least = panel.CustomMinimumSize;
+        panel.CustomMinimumSize = panel.MinSize;
+        panel.Size = panel.MinSize;
+        await Wait(3.0);
+        await Shot(dir, "p2_smallest");
+        panel.CustomMinimumSize = least;
+        panel.Size = size;
+        _session.Request("aidm-panel", new { action = "yes" });
+        await Wait(1.0);
+        if (w.AiCapabilities.History.FirstOrDefault(h => h.CanUndo && !h.Undone) is { } last) _session.Request("aidm-panel", new { action = "undo", id = last.Id });
+        await Wait(1.0);
+        sys.Paused = true;
+        await Wait(3.0);
+        await Shot(dir, "p3_answered_undone_paused");
+        GD.Print("[aidm] panel capture done");
+        GetTree().Quit();
+    }
 }

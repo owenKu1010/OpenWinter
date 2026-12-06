@@ -306,23 +306,23 @@ public partial class Main : Node3D
                             Plan = !o.PlanEnabled || o.PlanModel.Trim().Length == 0 ? null : new OpenWinter.Game.AiDm.AiDmSettings
                             {
                                 Enabled = true,
-                                Provider = o.PlanProvider == 1 ? OpenWinter.Game.AiDm.AiDmProviderKind.OpenAiCompatible : OpenWinter.Game.AiDm.AiDmProviderKind.Anthropic,
-                                Model = o.PlanModel.Trim(), Endpoint = o.PlanEndpoint,
+                                Provider = o.PlanProvider != 0 ? OpenWinter.Game.AiDm.AiDmProviderKind.OpenAiCompatible : OpenWinter.Game.AiDm.AiDmProviderKind.Anthropic,
+                                Model = o.PlanModel.Trim(), Endpoint = OpenWinter.Client.Preferences.AiDmOptions.EndpointOf(o.PlanProvider, o.PlanEndpoint),
                                 ApiKey = o.PlanApiKey.Length > 0 || o.PlanProvider != o.Provider ? o.PlanApiKey : o.ApiKey,
                                 Levels = levels, MaxOutputTokens = 2000, Effort = "medium",
-                                TimeoutSeconds = o.PlanProvider == 1 ? OpenWinter.Game.AiDm.AiDmSettings.LocalTimeoutSeconds : 60,
+                                TimeoutSeconds = OpenWinter.Client.Preferences.AiDmOptions.TimeoutOf(o.PlanProvider, planning: true),
                                 MaxCallsPerMinute = Math.Clamp(o.CallsPerMinute, 1, 60),
                                 DailyTokenBudget = Math.Max(0, o.DailyKiloTokens) * 1000L,
                             },
                             Enabled = true,
-                            Provider = o.Provider == 1 ? OpenWinter.Game.AiDm.AiDmProviderKind.OpenAiCompatible : OpenWinter.Game.AiDm.AiDmProviderKind.Anthropic,
-                            Model = o.Model, Endpoint = o.Endpoint, ApiKey = o.ApiKey,
+                            Provider = o.Provider != 0 ? OpenWinter.Game.AiDm.AiDmProviderKind.OpenAiCompatible : OpenWinter.Game.AiDm.AiDmProviderKind.Anthropic,
+                            Model = o.Model, Endpoint = OpenWinter.Client.Preferences.AiDmOptions.EndpointOf(o.Provider, o.Endpoint), ApiKey = o.ApiKey,
                             Levels = levels,
-                            TimeoutSeconds = o.Provider == 1 ? OpenWinter.Game.AiDm.AiDmSettings.LocalTimeoutSeconds : 30,
+                            TimeoutSeconds = OpenWinter.Client.Preferences.AiDmOptions.TimeoutOf(o.Provider, planning: false),
                             MaxCallsPerMinute = Math.Clamp(o.CallsPerMinute, 1, 60),
                             DailyTokenBudget = Math.Max(0, o.DailyKiloTokens) * 1000L,
                         }, null, aiDmLogs);
-                        GD.Print($"[aidm] on (options): {(o.Provider == 1 ? "local/other" : "Claude")}, model {o.Model}");
+                        GD.Print($"[aidm] on (options): {o.Provider switch { 0 => "Claude", 2 => "DeepSeek", 3 => "Command Code", _ => "local/other" }}, model {o.Model}");
                     }
                     catch (Exception e) { GD.PushWarning($"[aidm] not started: {e.Message}"); }   // e.g. no key at all: the game still starts
             }
@@ -517,6 +517,7 @@ public partial class Main : Node3D
         UI.RodFixed.Watch(_session);   // request 397: the immovable rod's Release and Push on the radial menu
         UI.CheatWindow.Party = UI.GraftWindow.Party;   // CCOH batch 4: cheat console and transform (request 459, FORK_API 73)
         hud.OpenCheat = () => UI.CheatWindow.Toggle(hud, _session);
+        hud.OpenAiDm = () => UI.AiDmWindow.Toggle(hud, _session);
         hud.AddChild(new PromptWindow { Session = _session });   // request 462: a script asks for a line or a creature
         hud.QuickbarSlot2.AddChild(new ActionBar { Session = _session, Casting = Casting, Main = ActionBar, RowPage = 1 });
         hud.QuickbarSlot3.AddChild(new ActionBar { Session = _session, Casting = Casting, Main = ActionBar, RowPage = 2 });
@@ -870,6 +871,7 @@ public partial class Main : Node3D
         else if (_args.TryGetValue("capture-shaders", out var shadersDir)) _ = CaptureShaders(shadersDir);
         else if (_args.TryGetValue("capture-classic-sheets", out var sheetsDir)) _ = UI.Classic.Sheets.SheetsCapture.Run(sheetsDir, Shot, Wait, () => GetTree().Quit());
         else if (_args.TryGetValue("capture-aidm", out var aiDmDir)) _ = CaptureAiDm(aiDmDir);
+        else if (_args.TryGetValue("capture-aidm-panel", out var aiDmPanelDir)) _ = CaptureAiDmPanel(aiDmPanelDir);
         else if (_args.TryGetValue("capture-dm", out var dmDir)) _ = _dm.Capture(dmDir, Shot, Wait, () => GetTree().Quit());
         else if (_args.TryGetValue("capture-style-switch", out var switchDir)) _ = UI.Classic.StyleSwitchCapture.Run(switchDir, new UI.Classic.StyleSwitchCapture.PlayerInputHandle(_input), Shot, Wait, () => GetTree().Quit());
         else if (_args.TryGetValue("capture-classic-hud", out var classicHudDir)) _ = UI.Classic.ClassicHudCapture.Run(classicHudDir, Shot, Wait, () => GetTree().Quit());

@@ -562,8 +562,33 @@ public sealed class GameplaySettings
 public sealed class AiDmOptions
 {
     public bool Enabled { get; set; }
-    /// <summary>0 = Claude (Anthropic), 1 = an OpenAI-compatible server (a local model or another cloud).</summary>
+    /// <summary>0 = Claude (Anthropic), 1 = an OpenAI-compatible server (a local model or another cloud), 2 = DeepSeek, 3 = Command Code.</summary>
     public int Provider { get; set; }
+    public const int Claude = 0, Other = 1, DeepSeek = 2, CommandCode = 3;
+
+    /// <summary>The server address a provider choice means: fixed for the named clouds, the typed one otherwise.</summary>
+    public static string EndpointOf(int provider, string typed) => provider switch
+    {
+        DeepSeek => OpenWinter.Game.AiDm.AiDmSettings.DeepSeekEndpoint,
+        CommandCode => OpenWinter.Game.AiDm.AiDmSettings.CommandCodeEndpoint,
+        _ => typed,
+    };
+
+    /// <summary>The model name a provider choice starts with; empty where the host must type one.</summary>
+    public static string DefaultModel(int provider, bool planning) => provider switch
+    {
+        Claude => planning ? "claude-opus-5-5" : "claude-sonnet-5-5",
+        DeepSeek => OpenWinter.Game.AiDm.AiDmSettings.DeepSeekModel,
+        CommandCode => OpenWinter.Game.AiDm.AiDmSettings.CommandCodeModel,
+        _ => "",
+    };
+
+    public static int TimeoutOf(int provider, bool planning) => provider switch
+    {
+        Claude => planning ? 60 : 30,
+        Other => OpenWinter.Game.AiDm.AiDmSettings.LocalTimeoutSeconds,
+        _ => OpenWinter.Game.AiDm.AiDmSettings.CloudTimeoutSeconds,
+    };
     public string Model { get; set; } = "claude-sonnet-5-5";
     public string Endpoint { get; set; } = "http://localhost:11434/v1";
     public string ApiKey { get; set; } = "";
