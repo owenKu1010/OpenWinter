@@ -4579,8 +4579,7 @@ Requires the ability to manifest level {level} powers.	需要能够显现 {level
 You sense an illithid within 60 feet.	你感应到 60 尺内有灵吸怪。
 You no longer sense an illithid.	你不再感应到灵吸怪。
 Stand Tough	屹立不倒
-New incarnum (not finished yet)	新魂能系统（还没做完）
-Not finished: turning it on changes nothing for now, PRC8's incarnum runs either way. Off by default. A saved game keeps its own. A module that sets it itself decides; it has no effect under the classic rules.	还没做完：目前打开也没有任何变化，仍然用 PRC8 原有的魂能。默认关闭。已有的存档照原来的。模组自己设定了就以模组为准；经典规则下无效。
+New incarnum	新魂能系统
 This module sets the incarnum system itself.	这个模组自己设定了魂能系统，不能更改。
 The new incarnum has no effect under the classic rules.	经典规则下新魂能系统无效。
 Aid another: ready to help with the next skill check.	协助他人：准备协助下一次技能检定。
@@ -5010,7 +5009,7 @@ To play without languages: Options, Gameplay, D&D 3.5 rule set, PnP sub-rules, L
 Scroll down for more ▼	往下滚动看更多 ▼
 New psionics	新灵能系统
 Power points, powers and psionic classes by the Expanded Psionics Handbook. Off: PRC8's psionics.	灵能点、异能与灵能职业按《扩展灵能手册》。关闭：用 PRC8 的灵能。
-Not finished: turning it on changes nothing for now, PRC8's incarnum runs either way.	还没做完：现在打开不会有任何变化，仍然运行 PRC8 的魂能。
+Magic of Incarnum in the engine: essentia, soulmelds, chakras and incarnum feats. Some soulmelds and class abilities are not finished yet. Off: PRC8's incarnum.	引擎内的魂能：魂能点、灵魂融合、脉轮和魂能专长。部分灵魂融合与职业能力还没做完。关闭：用 PRC8 的魂能。
 Replaced systems	替换系统
 The classic rules always play PRC8's systems.	经典规则一律使用 PRC8 的系统。
 A character has entered this game: the versions stay as they are.	已有角色进入本局，版本不能再改。
@@ -8093,3 +8092,20 @@ Study a magic weapon while you rest? It must be studied for 24 hours to be attun
 Don't study a weapon	不研究武器
 {0} of {1} uses left	还剩 {0} 次，共 {1} 次
 None of your classes has a panel to show yet. A class panel appears here as soon as you have one of the abilities it shows.	你的职业暂时没有可显示的面板。拥有面板所显示的职业能力后，面板就会出现。
+Swap in	换入
+Cancel swap	取消替换
+Rapid meldshaping	快速塑魂
+Rebind totem	重链图腾
+No uses of that ability left today.	今天这个能力已没有次数。
+No full-round action left.	没有整轮动作了。
+No soulmeld works in a dead magic zone.	魔法死区里灵魂融合无法运作。
+Incarnum radiance	魂能光辉
+Perfect meldshaper	完美塑魂
+Totem embodiment	图腾化身
+Share incarnum defense	共享魂能防护
+{0} (active)	{0}（生效中）
+{0} ({1} left)	{0}（剩 {1} 次）
+Share with allies	分享给盟友
+No ally within reach.	附近没有可以触碰的盟友。
+Your alignment does not allow it.	你的阵营不允许这样做。
+No action left.	没有可用的动作了。

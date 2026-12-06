@@ -30,13 +30,16 @@ public partial class IncarnumWindow : Control
     PanelContainer _panel = null!;
     VBoxContainer _left = null!, _right = null!;
     Label _head = null!, _message = null!;
+    HBoxContainer _abilities = null!;
+    readonly List<(string Kind, int Left, bool Active)> _activated = new();
+    bool _share;
     Button _shape = null!, _invest = null!;
     JsonElement _state;
     readonly List<Draft> _draft = new();
     /// <summary>The incarnum feats as receptacles: the name they are invested by, their name, the essentia in them and what they hold.</summary>
     readonly List<(string Name, string Label, int Essentia, int Capacity)> _others = new();
     string[] _linkable = [];
-    int _pool, _free, _totalMelds;
+    int _pool, _free, _totalMelds, _rapidLeft, _rebindLeft, _rapidIndex = -1;
     bool _canShape, _enabled;
 
     static readonly string[] ShapeText =
@@ -46,6 +49,17 @@ public partial class IncarnumWindow : Control
         "That soulmeld can't be on that chakra.", "That chakra already holds a soulmeld.", "You can't link that chakra yet.",
         "More links than you have.", "That chakra is already linked.", "A soulmeld you keep can't be changed until you rest.",
         "Only a totemist may link a soulmeld twice.", "No room for more soulmelds.",
+    ];
+    static readonly string[] AbilityText =
+    [
+        "", "The engine's incarnum is off.", "No uses of that ability left today.", "No such soulmeld.", "Its class cannot shape that soulmeld.",
+        "Your alignment does not suit that soulmeld.", "A soulmeld can be shaped once.", "That soulmeld can't be on that chakra.",
+        "That chakra already holds a soulmeld.", "More links than you have.", "No full-round action left.", "No soulmeld works in a dead magic zone.",
+    ];
+    static readonly string[] ActivateText =
+    [
+        "", "The engine's incarnum is off.", "No uses of that ability left today.", "No ally within reach.", "Refused.",
+        "Your alignment does not allow it.", "", "", "", "", "No action left.", "No soulmeld works in a dead magic zone.",
     ];
     static readonly string[] InvestText =
     [
@@ -80,6 +94,8 @@ public partial class IncarnumWindow : Control
         col.AddChild(new Divider { Color = Palette.Accent with { A = 0.5f }, Fade = Divider.FadeMode.None, CustomMinimumSize = new Vector2(0, 1) });
         _head = Ui.Text("", Ui.TextStyle.Caption, Palette.TextSecondary);
         col.AddChild(_head);
+        _abilities = Ui.HBox(Palette.Space2);
+        col.AddChild(_abilities);
 
         var cols = Ui.HBox(Palette.Space3);
         cols.SizeFlagsVertical = SizeFlags.ExpandFill;
@@ -134,7 +150,9 @@ public partial class IncarnumWindow : Control
             using var doc = JsonDocument.Parse(m.Json);
             int code = doc.RootElement.GetProperty("code").GetInt32();
             bool shape = doc.RootElement.GetProperty("op").GetString() == "shape";
-            var text = shape ? ShapeText : InvestText;
+            string op = doc.RootElement.GetProperty("op").GetString() ?? "";
+            var text = shape ? ShapeText : op == "activate" ? ActivateText : op is "rapid" or "rebind" ? AbilityText : InvestText;
+            _rapidIndex = -1;
             _message.Text = code == 0 ? "" : UiLanguage.T(code < text.Length ? text[code] : "Refused.");
         }
     }
@@ -145,6 +163,7 @@ public partial class IncarnumWindow : Control
         _enabled = s.TryGetProperty("enabled", out var en) && en.GetBoolean();
         _draft.Clear();
         _others.Clear();
+        _activated.Clear();
         if (_enabled)
         {
             if (s.TryGetProperty("others", out var os))
@@ -154,6 +173,11 @@ public partial class IncarnumWindow : Control
             _pool = s.GetProperty("pool").GetInt32();
             _free = s.GetProperty("free").GetInt32();
             _totalMelds = s.GetProperty("totalMelds").GetInt32();
+            _rapidLeft = s.TryGetProperty("rapidLeft", out var rl) ? rl.GetInt32() : 0;
+            if (s.TryGetProperty("activated", out var acts))
+                foreach (var x in acts.EnumerateArray())
+                    _activated.Add((x.GetProperty("kind").GetString() ?? "", x.GetProperty("left").GetInt32(), x.GetProperty("active").GetBoolean()));
+            _rebindLeft = s.TryGetProperty("rebindLeft", out var bl) ? bl.GetInt32() : 0;
             var linkable = new HashSet<string>();
             foreach (var c in s.GetProperty("classes").EnumerateArray())
                 foreach (var k in c.GetProperty("chakras").EnumerateArray()) linkable.Add(k.GetString() ?? "");
@@ -200,6 +224,24 @@ public partial class IncarnumWindow : Control
             _shape.Disabled = _invest.Disabled = true;
             return;
         }
+        foreach (var c in _abilities.GetChildren()) { _abilities.RemoveChild(c); c.QueueFree(); }
+        foreach (var (kind, usesLeft, active) in _activated)
+        {
+            string name = UiLanguage.T(kind switch
+            {
+                "Radiance" => "Incarnum radiance", "Perfect" => "Perfect meldshaper", "Embodiment" => "Totem embodiment", _ => "Share incarnum defense",
+            });
+            var b = Ui.Ghost(active ? UiLanguage.F("{0} (active)", name) : UiLanguage.F("{0} ({1} left)", name, usesLeft),
+                () => { _message.Text = ""; Session.Request("incarnum-activate", new { kind, share = _share }); });
+            b.Disabled = active || usesLeft <= 0;
+            _abilities.AddChild(b);
+            if (kind == "Radiance")
+            {
+                var box = new CheckBox { Text = UiLanguage.T("Share with allies"), ButtonPressed = _share };
+                box.Toggled += on => _share = on;
+                _abilities.AddChild(box);
+            }
+        }
         int used = _draft.Sum(d => d.Essentia) + _others.Sum(o => o.Essentia);
         _head.Text = UiLanguage.F("Essentia: {0} free of {1}. Soulmelds: {2} of {3}.", _pool - used, _pool, _draft.Count, _totalMelds)
             + (_state.GetProperty("deadMagic").GetBoolean() ? "  " + UiLanguage.T("Dead magic: nothing works.") : "");
@@ -219,6 +261,14 @@ public partial class IncarnumWindow : Control
             row.AddChild(name);
             var add = Ui.Ghost(UiLanguage.T("Add"), () => Add(a, meld, cls));
             add.Disabled = !_canShape || !fits || _draft.Count >= _totalMelds;
+            if (_rapidIndex >= 0)
+            {
+                // Rapid Meldshaping: this soulmeld replaces the picked one, on the first chakra it may take.
+                var chakras = Names(a.GetProperty("chakras")).ToArray();
+                var taken = _draft.Where((x, k) => k != _rapidIndex).Select(x => x.Chakra).ToHashSet();
+                add = Ui.Ghost(UiLanguage.T("Swap in"), () => Session.Request("incarnum-rapid", new { index = _rapidIndex, meld, chakra = chakras.FirstOrDefault(c => !taken.Contains(c)) ?? "" }));
+                add.Disabled = !fits;
+            }
             row.AddChild(add);
             right.AddChild(row);
         }
@@ -269,6 +319,14 @@ public partial class IncarnumWindow : Control
         e.AddChild(Ui.Ghost("−", () => { if (d.Essentia > 0) { d.Essentia--; Redraw(); } }));
         e.AddChild(Ui.Ghost("+", () => { if (d.Essentia < d.Capacity && _draft.Sum(x => x.Essentia) + _others.Sum(o => o.Essentia) < _pool) { d.Essentia++; Redraw(); } }));
         if (_canShape) e.AddChild(Ui.Ghost(UiLanguage.T("Remove"), () => { _draft.Remove(d); Redraw(); }));
+        else
+        {
+            int at = _draft.IndexOf(d);
+            if (_rapidLeft > 0) e.AddChild(Ui.Ghost(UiLanguage.T(_rapidIndex == at ? "Cancel swap" : "Rapid meldshaping"), () => { _rapidIndex = _rapidIndex == at ? -1 : at; Redraw(); }));
+            int from = _draft.FindIndex(x => x.Links.Contains("TOTEM"));
+            if (_rebindLeft > 0 && from >= 0 && from != at && d.Totem)
+                e.AddChild(Ui.Ghost(UiLanguage.T("Rebind totem"), () => Session.Request("incarnum-rebind", new { from, to = at })));
+        }
         v.AddChild(e);
         return row;
     }
