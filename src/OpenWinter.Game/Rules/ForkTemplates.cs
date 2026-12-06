@@ -38,7 +38,7 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
     /// <summary>Creature local string per template: the feats it gave that the creature didn't have (";").</summary>
     public const string FeatsLocalPrefix = "OW_TEMPLATE_FEATS_";
     /// <summary>Creature local int: <see cref="ForkCreatureType.Local"/> as it was before a template changed the type, plus one.</summary>
-    public const string TypeBeforeLocal = "OW_TEMPLATE_TYPE_WAS";
+    public const string TypeBeforeLocal = "OW_TEMPLATE_TYPE_WAS", TypeKeptPrefix = "OW_TEMPLATE_TKEEP_";
     public const string PrcLaName = "template_LA";
     public const int KindInherited = 1, KindAcquired = 2, KindEvent = 3;
     /// <summary>What <see cref="Apply"/> answers.</summary>
@@ -398,9 +398,27 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
         if (races.Count > 0 && !races.Contains(c.Race) && !races.Contains(ForkRaceOverlay.Of(c))) return WrongRace;
         var types = List(Cell(w, row, "Types")).ToList();
         if (types.Count > 0 && !types.Contains(CreatureRules.CreatureType(w, c), StringComparer.OrdinalIgnoreCase)) return WrongRace;
-        if (List(Cell(w, row, "Align")).ToList() is { Count: > 0 } axes && !axes.Contains(AxisName(c.GoodEvil), StringComparer.OrdinalIgnoreCase)) return WrongAlignment;   // 需求 393
+        if (!AlignmentOk(Cell(w, row, "Align"), c)) return WrongAlignment;   // 需求 393, 539
         return Done;
     }
+
+    /// <summary>
+    /// 需求 539: the Align column names the alignments the template may go on: Good, Neutral, Evil for the good-evil axis and Lawful,
+    /// Chaotic, Balanced (the law-chaos axis's middle) for the other; a creature fits an axis if it is one of the names given for it,
+    /// and has to fit every axis the column names. Nothing: any.
+    /// </summary>
+    public static bool AlignmentOk(string cell, Creature c)
+    {
+        var words = List(cell).Select(s => s.ToLowerInvariant()).ToList();
+        if (words.Count == 0) return true;
+        var ge = words.Where(s => s is "good" or "neutral" or "evil").ToList();
+        var lc = words.Where(s => s is "lawful" or "chaotic" or "balanced").ToList();
+        if (ge.Count > 0 && !ge.Contains(AxisName(c.GoodEvil).ToLowerInvariant())) return false;
+        return lc.Count == 0 || lc.Contains(LawAxisName(c.LawfulChaotic));
+    }
+
+    /// <summary>The law-chaos axis of a value as the Align column writes it: lawful (70 and up), chaotic (30 and down) or balanced.</summary>
+    public static string LawAxisName(int lawfulChaotic) => lawfulChaotic >= 70 ? "lawful" : lawfulChaotic <= 30 ? "chaotic" : "balanced";
 
     /// <summary>The good-evil axis of a value as the Align column writes it: Good, Neutral or Evil.</summary>
     public static string AxisName(int goodEvil) => CreatureRules.GoodEvil(goodEvil) switch { NwRules.AlignGood => "Good", NwRules.AlignEvil => "Evil", _ => "Neutral" };
@@ -431,8 +449,11 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
         foreach (var s in List(Cell(w, row, "Feats")))
             if (int.TryParse(s, out int feat) && feat >= 0 && !c.Feats.Contains(feat)) { c.Feats.Add(feat); given.Add(feat); }
         if (given.Count > 0) SetString(c, FeatsLocalPrefix + own.ToUpperInvariant(), string.Join(';', given));
-        if (Int(w, row, "Type") is > 0 and var type)
+        if (Int(w, row, "Type") is > 0 and var type && TypeUnless(w, c, row))
+            SetInt(c, TypeKeptPrefix + own.ToUpperInvariant(), 1);     // 需求 539: a creature of such a type keeps its type, noted so that going doesn't give it
+        else if (Int(w, row, "Type") is > 0 and var type2)
         {
+            type = type2;
             if (!c.Locals.Ints.ContainsKey(TypeBeforeLocal)) SetInt(c, TypeBeforeLocal, c.Locals.Ints.GetValueOrDefault(ForkCreatureType.Local) + 1);
             SetInt(c, ForkCreatureType.Local, type);
         }
@@ -547,7 +568,8 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
         RestoreHitDice(w, c, own);
         TakeRacial(w, c, own);
         // The type: the one before the first template that changed it, once no template left changes it.
-        int stillTyped = list.Select(l => Row(w, l)).Where(r => r >= 0).Select(r => Int(w, r, "Type")).LastOrDefault(t => t > 0);
+        ForgetInt(c, TypeKeptPrefix + own.ToUpperInvariant());
+        int stillTyped = list.Where(l => !c.Locals.Ints.ContainsKey(TypeKeptPrefix + l.ToUpperInvariant())).Select(l => Row(w, l)).Where(r => r >= 0).Select(r => Int(w, r, "Type")).LastOrDefault(t => t > 0);
         if (stillTyped > 0) SetInt(c, ForkCreatureType.Local, stillTyped);
         else if (c.Locals.Ints.TryGetValue(TypeBeforeLocal, out int was))
         {
@@ -604,7 +626,13 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
         string[] abilities = ["Str", "Dex", "Con", "Int", "Wis", "Cha"];
         for (int a = 0; a < 6; a++)
             if (Int(w, row, abilities[a]) is not 0 and var by) New(by > 0 ? "ABILITY_INCREASE" : "ABILITY_DECREASE", a, Math.Abs(by));
-        if (Int(w, row, "NatAC") + BySize(Cell(w, row, "NatACBySize"), c.Size) is > 0 and var ac) New("AC_INCREASE", ac, NwRules.AcNatural);   // NatACBySize: request 533a
+        // NatACClear 1 (需求 539): the base natural armour goes (a penalty as big as it is), and DeflectCha 1 gives the Charisma modifier as a deflection bonus instead;
+        // NatACMin N: the natural armour is N or what it was, whichever is more, so it is made up to N.
+        if (Int(w, row, "NatACClear") == 1 && c.NaturalAC > 0) New("AC_DECREASE", c.NaturalAC, NwRules.AcNatural);
+        if (Int(w, row, "DeflectCha") == 1 && CreatureRules.AbilityModifier(w, c, NwRules.AbilityCha) is > 0 and var deflect) New("AC_INCREASE", deflect, NwRules.AcDeflection);
+        int natural = Int(w, row, "NatAC") + BySize(Cell(w, row, "NatACBySize"), c.Size);
+        if (Int(w, row, "NatACMin") is > 0 and var atLeast && Int(w, row, "NatACClear") != 1) natural += Math.Max(0, atLeast - c.NaturalAC - natural);
+        if (natural > 0) New("AC_INCREASE", natural, NwRules.AcNatural);   // NatACBySize: request 533a
         foreach (var (skill, amount) in SkillMods(w, row)) New(amount > 0 ? "SKILL_INCREASE" : "SKILL_DECREASE", skill, Math.Abs(amount));
         int hd = Math.Max(1, c.TotalLevel);
         if (Banded(Cell(w, row, "DR"), hd) is > 0 and var dr)
@@ -627,7 +655,7 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
             if (Constant(k, "IMMUNITY_TYPE_", name) is { } type) New("IMMUNITY", type);
             else if (Constant(k, "DAMAGE_TYPE_", name) is { } energy) New("DAMAGE_IMMUNITY_INCREASE", energy, 100);   // immunity to an energy
         }
-        if (RegenAt(w, row, hd) is > 0 and var regen) New("REGENERATE", regen).Floats[0] = World.HeartbeatInterval;   // fast healing: that many points a round (需求 390)
+        if (RegenAt(w, row, hd, c) is > 0 and var regen) New("REGENERATE", regen).Floats[0] = World.HeartbeatInterval;   // fast healing: that many points a round (需求 390)
         if (Int(w, row, "TurnRes") is not 0 and var turn) New(turn > 0 ? "TURN_RESISTANCE_INCREASE" : "TURN_RESISTANCE_DECREASE", Math.Abs(turn));   // 需求 391
         if (Int(w, row, "Climb") is not 0 and var climb && c.Locals.Ints.GetValueOrDefault(CreatureRules.ClimbLocal) == 0
             && !c.Locals.Ints.ContainsKey(ClimbGivenPrefix + label.ToUpperInvariant()))
