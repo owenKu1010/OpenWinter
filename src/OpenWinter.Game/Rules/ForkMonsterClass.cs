@@ -143,6 +143,47 @@ public static class ForkMonsterClass
         return null;
     }
 
+    /// <summary>
+    /// Request 561: the caster levels the monster class gives in itself at the creature's level in it (fork_monclass CastLevel, a number a row,
+    /// the last one at or below the level; an empty column means the class casts at its full level): -1 when it doesn't say or the rules are classic.
+    /// </summary>
+    public static int CasterLevel(World w, Creature c, int cls)
+    {
+        if (!Tabletop(w) || !Classes(w).TryGetValue(cls, out var rows)) return -1;
+        var t = w.Resources.TwoDA(Table);
+        int level = CreatureRules.ClassLevel(c, cls), got = -1;
+        foreach (var (l, r) in rows.Rows)
+        {
+            if (l > level) break;
+            if (!t.IsEmpty(r, "CastLevel")) got = Math.Max(0, t.GetInt(r, "CastLevel", 0));
+        }
+        return got;
+    }
+
+    /// <summary>
+    /// Request 561: the feats the monster class's row for the creature's level lists (fork_monclass Feats, ';', feat.2da rows: all of them up
+    /// to that level, as the other columns do). Given while the level stands and taken back with it, those the creature didn't have already.
+    /// Tabletop rules, not while polymorphed. Kept by <see cref="ForkFeatGifts.Sync"/>.
+    /// </summary>
+    public static void SyncFeats(World w, Creature c)
+    {
+        const string key = "OW_MONFEATS";
+        var want = new List<int>();
+        if (Row(w, c) is >= 0 and var at && Tabletop(w))
+            foreach (var s in w.Resources.TwoDA(Table).Get(at, "Feats").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                if (int.TryParse(s, out int f) && f >= 0) want.Add(f);
+        var given = (c.Locals.Strings.GetValueOrDefault(key) ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries).Select(int.Parse).ToList();
+        if (want.Count == 0 && given.Count == 0) return;
+        bool changed = false;
+        foreach (int f in given.Where(f => !want.Contains(f)).ToList()) { c.Feats.Remove(f); given.Remove(f); changed = true; }
+        foreach (int f in want)
+            if (!given.Contains(f) && !c.Feats.Contains(f)) { c.Feats.Add(f); given.Add(f); changed = true; }
+        if (!changed) return;
+        if (given.Count > 0) c.Locals.Strings[key] = string.Join(';', given); else c.Locals.Strings.Remove(key);
+        c.Locals.Touch(key);
+        w.MarkChanged(c);
+    }
+
     public static int AbilityGrowth(World w, Creature c, int ability) => Value(w, c, AbilityColumns[ability]);
     public static int NaturalArmor(World w, Creature c) => Value(w, c, "Natural");
     public static int SpellResistance(World w, Creature c) => Value(w, c, "SR");

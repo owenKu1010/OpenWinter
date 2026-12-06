@@ -36,6 +36,7 @@ public static class ForkFeatGifts
     {
         var t = w.Resources.TwoDA(Table);
         if (c.IsDestroyed) return;
+        ForkMonsterClass.SyncFeats(w, c);   // request 561: the feats a monster class level lists
         bool on = Combat.ForkClassRules.Pnp(w);
         var ints = c.Locals.Ints;
         foreach (var (column, local, min) in Grants)
