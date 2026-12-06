@@ -288,14 +288,16 @@ public static partial class ProgressionRules
         }
         else if (plan.PickCompanion && ForkVariantEffects.CompanionList(w, s) is { Count: > 0 } kinds)
         {
-            plan.CompanionList = kinds.Where(k => Rules.ForkCompanionTables.Valid(w, k)).ToList();
+            plan.CompanionList = kinds.Union(ForkVariantEffects.CompanionsAdded(w, s)).Where(k => Rules.ForkCompanionTables.Valid(w, k)).ToList();
             if (ch.Companion >= 0 && !plan.CompanionList.Contains(ch.Companion)) plan.Errors.Add(new("companion", "Its variant limits the animal companion to a few kinds."));
             else if (ch.Companion >= 0 && !Rules.ForkCompanionTables.Allowed(w, ch.Companion, plan.CompanionLevel)) plan.Errors.Add(new("companion", Rules.CreatureRules.CompanionTooStrong));
         }
         else if (plan.PickCompanion)
         {
             // F8-74: a variant's own companions (the druid's elementals) are not for a master without that variant
-            plan.CompanionHidden = ForkVariantEffects.VariantOnlyCompanions(w).OrderBy(k => k).ToList();
+            // (request 507: a variant's added companions are offered to whoever took it)
+            var added = ForkVariantEffects.CompanionsAdded(w, s);
+            plan.CompanionHidden = ForkVariantEffects.VariantOnlyCompanions(w).Where(k => !added.Contains(k)).OrderBy(k => k).ToList();
             if (ch.Companion < 0) { }
             else if (plan.CompanionHidden.Contains(ch.Companion))
                 plan.Errors.Add(new("companion", "That animal companion comes only with a class variant."));
