@@ -80,7 +80,23 @@ public static partial class ProgressionRules
         // 接口 285: the class of a replaced system.
         if (ClassExists(w, cls) && !Rules.ForkSystems.Offers(w, "classes", cls)) errors.Add(new("class", "Not in the version of its system this game plays."));
         if (Rules.ForkSystems.Refusal(w, c, cls) is { } why) errors.Add(new("class", why));
+        if (player && checkVariables && RacialHitDiceOwed(w, c, cls) is { } owed) errors.Add(new("class", owed));
         return errors;
+    }
+
+    /// <summary>
+    /// Request 347: a race with racial Hit Dice (ecl.2da RaceHD levels of RaceClass) takes those levels before any other
+    /// class, as PRC8's prc_enforce_feat RacialHD() sees to after the fact. The refusal, or null when the level may go
+    /// in <paramref name="cls"/>.
+    /// </summary>
+    public static string? RacialHitDiceOwed(World w, Creature c, int cls)
+    {
+        var ecl = w.Resources.TwoDA("ecl");
+        if (c.Race < 0 || c.Race >= ecl.RowCount) return null;
+        int hd = ecl.GetInt(c.Race, "RaceHD", 0), rc = ecl.GetInt(c.Race, "RaceClass", -1);
+        if (hd <= 0 || rc < 0 || cls == rc) return null;
+        int left = hd - CreatureRules.ClassLevel(c, rc);
+        return left > 0 ? $"Your race's Hit Dice come first: {left} more level(s) of {ClassName(w, rc)}." : null;
     }
 
     /// <summary>
@@ -106,8 +122,15 @@ public static partial class ProgressionRules
     /// </summary>
     static bool HasPrerequisiteFeat(World w, Creature c, int feat)
     {
-        return c.Feats.Contains(feat) || ManeuverFeats.Known(w, c, feat) || SkinFeats(w, c).Contains(feat);
+        return c.Feats.Contains(feat) || ManeuverFeats.Known(w, c, feat) || SkinFeats(w, c).Contains(feat) || Rules.ForkFeatTables.StandsFor(w, c.Feats, feat);
     }
+
+    /// <summary>
+    /// What a player's creature skin (template, race, class) adds to an ability: counted as the character's own score for
+    /// skill points and feat requirements, as the character sheet shows it white. None on a server that enforces legal characters.
+    /// </summary>
+    static int SkinAbility(World w, Creature c, int ability) =>
+        !c.IsPC || w.System<ProgressionSystem>().EnforceLegalCharacters ? 0 : CreatureRules.SkinAbility(w, c, ability);
 
     /// <summary>
     /// The feats on a player's creature skin. They meet other feats' and classes' requirements and aren't offered again
@@ -144,7 +167,7 @@ public static partial class ProgressionRules
 
     static int CasterTableValue(World w, Creature c, int cls, int level)
     {
-        var t = CreatureRules.ClassTable(w, cls, "SpellGainTable");
+        var t = ForkVariantEffects.CastTable(w, c, cls, "SpellGainTable");   // a class variant may replace the progression (request 367)
         int cl = Math.Min(CreatureRules.CasterLevel(w, c, cls), t.RowCount);
         if (cl <= 0) return -1;
         var raw = t.Get(cl - 1, $"SpellLevel{level}");
@@ -201,7 +224,7 @@ public static partial class ProgressionRules
 
     /// <summary>A class skill of the class, or of the creature's race whatever the class.</summary>
     public static bool IsClassSkill(World w, Creature c, int cls, int skill) =>
-        IsClassSkill(w, cls, skill) || Rules.ForkRaceGaps.ClassSkill(w, Rules.ForkRaceOverlay.TraitRace(c), skill) || Rules.ForkFeatSkills.ClassSkill(w, c, cls, skill);
+        (ForkVariantEffects.ClassSkill(w, c, cls, skill) ?? IsClassSkill(w, cls, skill)) || Rules.ForkRaceGaps.ClassSkill(w, Rules.ForkRaceOverlay.TraitRace(c), skill) || Rules.ForkFeatSkills.ClassSkill(w, c, cls, skill);
 
     /// <summary>A class skill for any of the creature's classes (sets the level + 3 rank cap instead of half).</summary>
     public static bool IsClassSkillForAny(World w, Creature c, int skill) => c.Classes.Any(cc => IsClassSkill(w, c, cc.Class, skill));
@@ -220,13 +243,16 @@ public static partial class ProgressionRules
     /// race's ExtraSkillPointsPerLevel, times FirstLevelSkillPointsMultiplier at first level. The
     /// ability (SkillPointModifierAbility, normally INT) is the score after this level's increase.
     /// </summary>
-    public static int SkillPointsGained(World w, Creature after, int cls)
+    public static int SkillPointsGained(World w, Creature after, int cls, Creature? before = null)
     {
         var races = Races(w);
         int ability = NwRules.AbilityFromLabel(races.Get(Rules.ForkRaceOverlay.TraitRace(after), "SkillPointModifierAbility") is { Length: > 0 } a ? a : "INT");
         if (ability < 0) ability = NwRules.AbilityInt;
-        int mod = CreatureRules.Modifier(CreatureRules.AbilityScore(w, after, ability, baseOnly: true));
-        int pts = Math.Max(1, Classes(w).GetInt(cls, "SkillPointBase") + mod) + races.GetInt(Rules.ForkRaceOverlay.TraitRace(after), "ExtraSkillPointsPerLevel");
+        int mod = CreatureRules.Modifier(CreatureRules.AbilityScore(w, after, ability, baseOnly: true) + SkinAbility(w, before ?? after, ability));
+        int basePoints = Classes(w).GetInt(cls, "SkillPointBase");
+        // request 416 (8): a variant of the class gives its own skill points a level (fork_variant SkillPoints)
+        if (ForkVariantEffects.SkillPointBase(w, after, cls, after.Classes.FirstOrDefault(k => k.Class == cls)?.Level ?? 0) is > 0 and var variantBase) basePoints = variantBase;
+        int pts = Math.Max(1, basePoints + mod) + races.GetInt(Rules.ForkRaceOverlay.TraitRace(after), "ExtraSkillPointsPerLevel");
         if (after.TotalLevel == 1) pts *= races.GetInt(after.Race, "FirstLevelSkillPointsMultiplier", 4);
         return Math.Max(0, pts);
     }
@@ -364,17 +390,17 @@ public static partial class ProgressionRules
         if (t.Get(feat, "MINATTACKBONUS").Length > 0 && CreatureRules.BaseAttackBonus(w, after) < t.GetInt(feat, "MINATTACKBONUS"))
             Fail($"requires base attack bonus +{t.GetInt(feat, "MINATTACKBONUS")}.");
         for (int a = 0; a < 6; a++)
-            if (t.Get(feat, FeatAbilityColumns[a]).Length > 0 && CreatureRules.AbilityScore(w, after, a, baseOnly: true) < t.GetInt(feat, FeatAbilityColumns[a]))
+            if (t.Get(feat, FeatAbilityColumns[a]).Length > 0 && CreatureRules.AbilityScore(w, after, a, baseOnly: true) + SkinAbility(w, before ?? after, a) < t.GetInt(feat, FeatAbilityColumns[a]))
                 Fail($"requires {AbilityColumns[a].ToUpperInvariant()} {t.GetInt(feat, FeatAbilityColumns[a])}.");
         if (t.Get(feat, "MINSPELLLVL").Length > 0 && HighestSpellLevel(w, before ?? after, arcaneOnly: false) < t.GetInt(feat, "MINSPELLLVL"))
             Fail($"requires the ability to cast level {t.GetInt(feat, "MINSPELLLVL")} spells.");
         foreach (var col in new[] { "PREREQFEAT1", "PREREQFEAT2" })
-            if (t.GetInt(feat, col, -1) is int p and >= 0 && !have.Contains(p)) Fail($"requires {FeatName(w, p)}.");
+            if (t.GetInt(feat, col, -1) is int p and >= 0 && !have.Contains(p) && !Rules.ForkFeatTables.StandsFor(w, have, p)) Fail($"requires {FeatName(w, p)}.");
         // A fork column for feats that need more than two others (Sudden Quicken needs six): "29;27440;...", every one of them.
         foreach (var part in t.Get(feat, "ForkAllFeats").Split(';', StringSplitOptions.RemoveEmptyEntries))
-            if (int.TryParse(part, out int need) && !have.Contains(need)) Fail($"requires {FeatName(w, need)}.");
+            if (int.TryParse(part, out int need) && !have.Contains(need) && !Rules.ForkFeatTables.StandsFor(w, have, need)) Fail($"requires {FeatName(w, need)}.");
         var or = Enumerable.Range(0, 5).Select(i => t.GetInt(feat, $"OrReqFeat{i}", -1)).Where(f => f >= 0).ToList();
-        if (or.Count > 0 && !or.Any(have.Contains)) Fail($"requires one of {string.Join(", ", or.Select(f => FeatName(w, f)))}.");
+        if (or.Count > 0 && !or.Any(f => have.Contains(f) || Rules.ForkFeatTables.StandsFor(w, have, f))) Fail($"requires one of {string.Join(", ", or.Select(f => FeatName(w, f)))}.");
         foreach (var (skillCol, rankCol) in new[] { ("REQSKILL", "ReqSkillMinRanks"), ("REQSKILL2", "ReqSkillMinRanks2") })
         {
             int skill = t.GetInt(feat, skillCol, -1);
@@ -399,6 +425,17 @@ public static partial class ProgressionRules
         // A fork column, tabletop rules only (the classic rules have no manifesters): "manifester level Nth", any class.
         if (t.GetInt(feat, "ForkMinManifester") is > 0 and var ml && Rules.ForkPsionics.On(w) && Rules.ForkPsionics.HighestManifesterLevel(w, after) < ml)
             Fail($"requires manifester level {ml}.");
+        // Request 456 item 34, two fork columns (both rule sets): ForkRace, ";" racialtypes rows (a subrace or one of several races
+        // counts the way a class variant's Races does), and ForkMinCasterLevel, the caster level of the best of its casting classes.
+        if (t.Get(feat, "ForkRace") is { Length: > 0 } races)
+        {
+            var rows = races.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(x => int.TryParse(x, out int r) ? r : -1).Where(r => r >= 0).ToList();
+            if (rows.Count > 0 && !rows.Contains(Rules.ForkRaceOverlay.TraitRace(after)) && !rows.Any(r => Rules.ForkRaceOverlay.Is(after, r)))
+                Fail($"requires one of the races: {string.Join(", ", rows.Select(r => w.Resources.TwoDA("racialtypes").Get(r, "Label")))}.");
+        }
+        if (t.GetInt(feat, "ForkMinCasterLevel") is > 0 and var casterMin
+            && !after.Classes.Any(cc => CreatureRules.IsSpellCaster(w, cc.Class) && CreatureRules.CasterLevel(w, after, cc.Class) >= casterMin))
+            Fail($"requires caster level {casterMin}.");
         // A fork column: the creature types the feat is for ("Dragon", or "Dragon;MagicalBeast"; CreatureRules.TypeNames).
         if (t.Get(feat, "ForkCreatureType") is { Length: > 0 } types
             && !types.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Contains(CreatureRules.CreatureType(w, after), StringComparer.OrdinalIgnoreCase))
@@ -409,11 +446,13 @@ public static partial class ProgressionRules
     // ------------------------------------------------------------------ spells
 
     /// <summary>Spells known count at a class level (cls_spkn_*), 0 if none.</summary>
-    public static int KnownCount(World w, int cls, int classLevel, int spellLevel)
+    public static int KnownCount(World w, int cls, int classLevel, int spellLevel, Creature? c = null)
     {
-        var t = CreatureRules.ClassTable(w, cls, "SpellKnownTable");
+        var t = ForkVariantEffects.CastTable(w, c, cls, "SpellKnownTable");   // c: its class variants may replace the table (request 367)
         if (classLevel <= 0 || t.RowCount == 0) return 0;
-        return Math.Max(0, t.GetInt(Math.Min(classLevel, t.RowCount) - 1, $"SpellLevel{spellLevel}"));
+        int known = t.GetInt(Math.Min(classLevel, t.RowCount) - 1, $"SpellLevel{spellLevel}");
+        if (c != null) known -= ForkVariants.Loss(w, c, cls, classLevel, spellLevel, known: true);   // request 453
+        return Math.Max(0, known);
     }
 
     public static bool HasKnownTable(World w, int cls) => Classes(w).Get(cls, "SpellKnownTable").Length > 0;
@@ -435,9 +474,9 @@ public static partial class ProgressionRules
                 && Rules.PrcSpellLists.Exists(w, cls) && CreatureRules.MemorizesSpells(w, cls)));
 
     /// <summary>The highest spell level a class's gain table gives at a class level (NumSpellLevels - 1, or the last non-empty column).</summary>
-    public static int MaxSpellLevel(World w, int cls, int classLevel)
+    public static int MaxSpellLevel(World w, int cls, int classLevel, Creature? c = null)
     {
-        var t = CreatureRules.ClassTable(w, cls, "SpellGainTable");
+        var t = ForkVariantEffects.CastTable(w, c, cls, "SpellGainTable");
         if (classLevel <= 0 || t.RowCount == 0) return -1;
         int row = Math.Min(classLevel, t.RowCount) - 1;
         if (t.Get(row, "NumSpellLevels").Length > 0) return t.GetInt(row, "NumSpellLevels") - 1;
@@ -500,5 +539,7 @@ public static partial class ProgressionRules
     public static string RaceName(World w, int race) => Tlk(w, "racialtypes", race, "Name") is { Length: > 0 } n ? n : Races(w).Get(race, "Label");
     public static string FeatName(World w, int feat) => Tlk(w, "feat", feat, "FEAT") is { Length: > 0 } n ? n : FeatTable(w).Get(feat, "LABEL");
     public static string SkillName(World w, int skill) => Tlk(w, "skills", skill, "Name") is { Length: > 0 } n ? n : SkillTable(w).Get(skill, "Label");
-    public static string SpellName(World w, int spell) => Tlk(w, "spells", spell, "Name") is { Length: > 0 } n ? n : w.Resources.TwoDA("spells").Get(spell, "Label");
+    public static string SpellName(World w, int spell) =>
+        Rules.PrcKnownLearning.NameRef(w, spell) is var own and >= 0 && StripColors(w.Resources.TlkString(unchecked((uint)own))) is { Length: > 0 } fixedName ? fixedName
+        : Tlk(w, "spells", spell, "Name") is { Length: > 0 } n ? n : w.Resources.TwoDA("spells").Get(spell, "Label");
 }

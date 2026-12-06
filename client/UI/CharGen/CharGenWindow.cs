@@ -18,12 +18,13 @@ namespace OpenWinter.Client.UI.CharGen;
 /// </summary>
 public partial class CharGenWindow : UiTheme.Window
 {
-    public enum Step { Gender, Race, Portrait, Class, Alignment, Abilities, Package, Options, Skills, Languages, Feats, Spells, Appearance, Details, Finish }
-    static readonly string[] StepNames = { "Gender", "Race", "Portrait", "Class", "Alignment", "Abilities", "Package", "Class options", "Skills", "Languages", "Feats", "Spells", "Appearance", "Details", "Finish" };
+    public enum Step { Gender, Race, Template, Portrait, Class, Alignment, Abilities, Package, Options, Skills, Languages, Feats, Spells, Appearance, Details, Finish }
+    static readonly string[] StepNames = { "Gender", "Race", "Template", "Portrait", "Class", "Alignment", "Abilities", "Package", "Class options", "Skills", "Languages", "Feats", "Spells", "Appearance", "Details", "Finish" };
     static readonly string[] StepHints =
     {
         "Gender decides the body models, portraits and voices offered. Both are equal in the rules.",
         "Your race sets ability adjustments, racial feats, skill points and the favoured class. Double-click to choose and continue.",
+        "What the character was born as or made into. Its level adjustment counts toward your effective level. Optional.",
         "The picture other players see for your character.",
         "Your first class. Prestige classes open up later, through level-up.",
         "Your character's moral and ethical outlook. Some classes require particular alignments.",
@@ -110,7 +111,7 @@ public partial class CharGenWindow : UiTheme.Window
         {
             if (_model != null) BuildFileUi.Save(this, Session, _model, _n.Level, _n.Abilities, _n.LawChaos, _n.GoodEvil, _n.Race);
         };
-        _f.Import.Pressed += () => BuildFileUi.Load(this, Session, ApplyBuild);
+        _f.Import.Pressed += () => BuildFileUi.Load(this, Session, ApplyBuild, 0);
         _f.Rail.StepClicked += i => { if (i < _shownSteps.Count) GoTo(_shownSteps[i]); };
         // The character preview lives in the side column for the whole wizard, so every choice shows on the
         // model as it is made.
@@ -135,7 +136,7 @@ public partial class CharGenWindow : UiTheme.Window
         {
             case "chargen-data":
                 _model = ChargenModel.Parse(m.Json);
-                _n.Level.PnpFamiliars = _model.PnpFamiliarsDefault && _model.PnpFamiliars.Count > 0;
+                _n.Level.PnpFamiliars = (_model.PnpFamiliarsDefault || Settings.Current.Gameplay.PnpFamiliars) && _model.PnpFamiliars.Count > 0;
                 _steps = new LevelSteps
                 {
                     Model = _model, Content = Session.Content, Choice = () => _n.Level, Plan = () => _plan,
@@ -158,6 +159,22 @@ public partial class CharGenWindow : UiTheme.Window
                 break;
             }
             case "chargen-class-prereqs": ShowRequirements(m.Json); break;
+            case "chargen-prc-templates":
+            {
+                // Classic rules: which of PRC8's templates this race, alignment and class may take (request 400).
+                using var doc = JsonDocument.Parse(m.Json);
+                _prcTake.Clear();
+                if (doc.RootElement.TryGetProperty("templates", out var list) && list.ValueKind == JsonValueKind.Array)
+                    foreach (var t in list.EnumerateArray())
+                    {
+                        string label = t.TryGetProperty("label", out var l) && l.ValueKind == JsonValueKind.String ? l.GetString() ?? "" : "";
+                        bool ok = !t.TryGetProperty("canTake", out var c) || c.ValueKind != JsonValueKind.False;
+                        string why = t.TryGetProperty("reason", out var r) && r.ValueKind == JsonValueKind.String ? r.GetString() ?? "" : "";
+                        if (label.Length > 0) _prcTake[label] = (ok, why);
+                    }
+                if (_step == Step.Template) Render();
+                break;
+            }
             case "chargen-plan":
             {
                 using var doc = JsonDocument.Parse(m.Json);
@@ -298,6 +315,8 @@ public partial class CharGenWindow : UiTheme.Window
     {
         Step.Options => _plan?.HasOptions == true,
         Step.Languages => _plan?.HasLanguages == true || _plan != null && LanguageRuleSwitch.Available,
+        // Only where the tabletop template rules are played and the table has inherited templates to offer.
+        Step.Template => _model?.Templates.Count > 0,
         Step.Spells => _plan?.HasSpells == true,
         _ => true,
     };
@@ -374,6 +393,7 @@ public partial class CharGenWindow : UiTheme.Window
         {
             case Step.Gender: RenderGender(); break;
             case Step.Race: RenderRace(); break;
+            case Step.Template: RenderTemplate(); break;
             case Step.Portrait: RenderPortrait(); break;
             case Step.Class: RenderClass(); break;
             case Step.Alignment: RenderAlignment(); break;
@@ -404,6 +424,8 @@ public partial class CharGenWindow : UiTheme.Window
             case Step.Finish: RenderFinish(); break;
         }
         _f.ShowErrors(Array.Empty<string>());
+        // A step with wide content stretches the window and it never shrinks back: settle on the smallest size the step needs.
+        Callable.From(() => { if (IsInsideTree() && Size.X > Math.Max(CustomMinimumSize.X, GetCombinedMinimumSize().X)) Size = new Vector2(Math.Max(CustomMinimumSize.X, GetCombinedMinimumSize().X), Size.Y); }).CallDeferred();
     }
 
     /// <summary>Step rail, navigation buttons and summary (the step's content stays).</summary>
@@ -584,6 +606,141 @@ public partial class CharGenWindow : UiTheme.Window
         }
         if (_model!.Races.TryGetValue(race, out var r)) ShowRace(r);
         Render();
+    }
+
+    /// <summary>
+    /// Templates taken at birth (request 332 point 1): the inherited ones this race may take, what each gives and its
+    /// level adjustment. Optional — a character with none is the ordinary one the game has always made.
+    /// </summary>
+    /// <summary>Classic rules: what the server said about each PRC template for the race, alignment and class chosen so far (label to can-take and why not).</summary>
+    readonly Dictionary<string, (bool Ok, string Why)> _prcTake = new();
+    string _prcAsked = "";
+
+    void RenderTemplate()
+    {
+        var m = _model!;
+        if (m.Templates.Any(t => t.PrcLabel.Length > 0))
+        {
+            // Ask again only when what the answer depends on has changed.
+            string key = $"{_n.Race}|{_n.LawChaos}|{_n.GoodEvil}|{_n.Level.Class}";
+            if (key != _prcAsked && _n.Race >= 0)
+            {
+                _prcAsked = key;
+                Session.Request("chargen-prc-templates", new { character = _n.ToJson() });
+            }
+        }
+        var (scroll, grid) = WizardFrame.CardGrid(1);
+        var column = Ui.VBox(8);
+        column.SizeFlagsVertical = SizeFlags.ExpandFill;
+        var intro = Ui.Text("A template is what the character was born as or made into. It gives supernatural effects and feats, and its level adjustment counts toward your effective level, so the same experience buys fewer class levels. Leave them all off for an ordinary character.", Ui.TextStyle.Caption, Palette.AccentBright);
+        intro.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        intro.CustomMinimumSize = new Vector2(0, 0);
+        column.AddChild(intro);
+        column.AddChild(scroll);
+        _f.Content.AddChild(column);
+        string race = RaceLabelOf(_n.Race);
+        foreach (var t in m.Templates.OrderBy(t => t.LA).ThenBy(t => t.Name))
+        {
+            bool fits = t.Races.Length == 0 || t.Races.Any(x => string.Equals(x, race, StringComparison.OrdinalIgnoreCase));
+            bool chosen = _n.Templates.Contains(t.Label, StringComparer.OrdinalIgnoreCase);
+            bool clashes = !chosen && _n.Templates.Any(p => t.Excludes.Contains(p, StringComparer.OrdinalIgnoreCase));
+            bool refused = !chosen && _prcTake.TryGetValue(t.Label, out var take) && !take.Ok;
+            string refusal = refused ? _prcTake[t.Label].Why : "";
+            if (refused) fits = false;
+            var card = SelectCard.Create(t.Name, t.LA > 0 ? UiLanguage.F("Level adjustment +{0}", t.LA) : UiLanguage.T("No level adjustment"), PackIcons.Template(TemplateIconCode(t.PrcLabel.Length > 0 ? t.PrcLabel : t.Label), 80), 40);
+            card.Trailing.AddChild(Chip.Create(t.LA > 0 ? $"LA +{t.LA}" : UiLanguage.T("LA 0"), t.LA > 0 ? Palette.AccentBright : Palette.TextSecondary, solid: t.LA > 0));
+            card.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            card.CustomMinimumSize = new Vector2(0, 92);
+            var chips = Ui.HBox(6);
+            chips.MouseFilter = MouseFilterEnum.Ignore;
+            if (refused) chips.AddChild(Chip.Create(refusal.Length > 0 ? refusal : UiLanguage.T("Not allowed for this character"), Palette.Danger));
+            else if (!fits) chips.AddChild(Chip.Create(UiLanguage.T("Not for this race"), Palette.Danger));
+            else if (clashes) chips.AddChild(Chip.Create(UiLanguage.T("Conflicts with a template you took"), Palette.Danger));
+            else if (chosen) chips.AddChild(Chip.Create(UiLanguage.T("Taken"), Palette.Success));
+            if (chips.GetChildCount() > 0)
+            {
+                card.Body.AddChild(new Control { CustomMinimumSize = new Vector2(0, 4), MouseFilter = MouseFilterEnum.Ignore });
+                card.Body.AddChild(chips);
+            }
+            card.Selected = chosen;
+            if (!fits || clashes) card.Modulate = new Color(1, 1, 1, 0.5f);
+            string label = t.Label;
+            bool blocked = !chosen && (!fits || clashes);   // dimmed cards can't be taken, only a taken one can be put back
+            card.Pressed += () => { if (blocked) return; ToggleTemplate(label); Render(); };
+            card.DoubleClicked += () => { if (blocked) return; ToggleTemplate(label); Go(+1); };
+            grid.AddChild(card);
+            if (chosen) ShowTemplate(t);
+        }
+    }
+
+    void ShowTemplate(ChargenModel.TemplateEntry t) =>
+        SetDescription(t.Name, (t.Description.Length > 0 ? t.Description : UiLanguage.T("No description written for this template."))
+            + (t.LA > 0 ? "\n\n" + UiLanguage.F("Level adjustment +{0}: experience you gain later is counted at your effective character level.", t.LA) : ""));
+
+    /// <summary>The icon code (PackIcons.Template) of a template row label: its family, not the row (all half-dragons share one).</summary>
+    static string TemplateIconCode(string label)
+    {
+        var l = label.ToLowerInvariant().Replace("-", "");
+        if (l == "halfcelest") return "halfcelestial";   // PRC8's template names
+        foreach (var family in new[] { "halfcelestial", "halffiend", "halfdragon", "celestial", "fiendish", "lycan", "vampire" })
+            if (l.StartsWith(family)) return family;
+        return l;
+    }
+
+    /// <summary>The race's label in racialtypes.2da — the way fork_template.2da names the races a template allows.</summary>
+    string RaceLabelOf(int race)
+    {
+        var table = Session.Content?.Resources.TwoDA("racialtypes");
+        return table != null && race >= 0 && race < table.RowCount ? table.Get(race, "Label") : "";
+    }
+
+    /// <summary>
+    /// Takes a template off, or puts it on. Whether the race may take it, and whether it clashes with one already taken,
+    /// is the server's ruling: the character step shows both, and the build refuses one it can't have.
+    /// </summary>
+    public void ToggleTemplate(string label)
+    {
+        int at = _n.Templates.FindIndex(x => string.Equals(x, label, StringComparison.OrdinalIgnoreCase));
+        if (at >= 0) _n.Templates.RemoveAt(at);
+        else _n.Templates.Add(label);
+        KeepAlignmentLegal();
+    }
+
+    /// <summary>The good/evil axis a goodEvil value stands on: "Good", "Evil" or "Neutral".</summary>
+    static string Axis(int goodEvil) => goodEvil >= 70 ? "Good" : goodEvil <= 30 ? "Evil" : "Neutral";
+
+    /// <summary>Whether the templates taken let the character be this alignment (Align lists the good/evil axes they allow, ForceAlign the one they fix).</summary>
+    bool TemplatesAllowAlignment(int goodEvil)
+    {
+        string axis = Axis(goodEvil);
+        foreach (var label in _n.Templates)
+        {
+            var t = _model?.Templates.FirstOrDefault(x => string.Equals(x.Label, label, StringComparison.OrdinalIgnoreCase));
+            if (t == null) continue;
+            if (t.Align.Length > 0 && !t.Align.Contains(axis, StringComparer.OrdinalIgnoreCase)) return false;
+            if (t.ForceAlign.Length > 0 && !string.Equals(t.ForceAlign, axis, StringComparison.OrdinalIgnoreCase)) return false;
+        }
+        return true;
+    }
+
+    /// <summary>Alignment row i is open to the class and to the templates taken.</summary>
+    bool AlignmentOpen(int i, bool[] classAllowed) =>
+        (i >= classAllowed.Length || classAllowed[i]) && _model != null && i < _model.Alignments.Count && TemplatesAllowAlignment(_model.Alignments[i].GoodEvil);
+
+    /// <summary>Moves the alignment to the nearest legal one (same law/chaos column first) when the class or a template has closed it.</summary>
+    void KeepAlignmentLegal()
+    {
+        var m = _model;
+        if (m == null) return;
+        var allowed = m.Classes.GetValueOrDefault(_n.Level.Class)?.Bools("alignments") ?? Array.Empty<bool>();
+        int current = m.Alignments.FindIndex(a => a.LawChaos == _n.LawChaos && a.GoodEvil == _n.GoodEvil);
+        if (current >= 0 && AlignmentOpen(current, allowed)) return;
+        int pick = -1;
+        for (int i = 0; i < m.Alignments.Count && pick < 0; i++)
+            if (m.Alignments[i].LawChaos == _n.LawChaos && AlignmentOpen(i, allowed)) pick = i;
+        for (int i = 0; i < m.Alignments.Count && pick < 0; i++)
+            if (AlignmentOpen(i, allowed)) pick = i;
+        if (pick >= 0) { _n.LawChaos = m.Alignments[pick].LawChaos; _n.GoodEvil = m.Alignments[pick].GoodEvil; }
     }
 
     void RenderPortrait()
@@ -873,6 +1030,15 @@ public partial class CharGenWindow : UiTheme.Window
         tabs.AddChild(planner);
         column.AddChild(tabs);
         if (FavoriteBar() is { } favorites) column.AddChild(favorites);
+        if (ComponentPouchSwitch.Available && _n.Level.Class >= 0 && m.Classes.TryGetValue(_n.Level.Class, out var picked) && picked.Bool("casting"))
+        {
+            var pouchRow = Ui.HBox(8);
+            var pouch = new CheckBox { Text = UiLanguage.T(ComponentPouchSwitch.Question), ButtonPressed = ComponentPouchSwitch.On, FocusMode = FocusModeEnum.None, Name = "ComponentPouchSwitch" };
+            pouch.Toggled += on => ComponentPouchSwitch.Set(on);
+            pouchRow.AddChild(pouch);
+            pouchRow.AddChild(Ui.Ghost("Explain", () => SetDescription(ComponentPouchSwitch.Title, UiLanguage.T(ComponentPouchSwitch.Explanation))));
+            column.AddChild(pouchRow);
+        }
         if (_classTab == ClassTab.Restored) column.AddChild(Ui.Text("Classes we have implemented to the 3.5 book: gold tag \"Fully restored\" has every rule, \"Mostly restored\" most of them.", Ui.TextStyle.Caption, Palette.AccentBright));
         if (_classTab != ClassTab.Base) column.AddChild(Ui.Text("Prestige classes can't be taken at level 1. Browse them here; you pick one when levelling up, once you meet its requirements.", Ui.TextStyle.Caption, Palette.TextMuted));
         column.AddChild(_classCards.Header(canHide: false, filters: true, kindChips: false));
@@ -960,13 +1126,7 @@ public partial class CharGenWindow : UiTheme.Window
             int pkg = m.Classes.TryGetValue(cls, out var c) ? c.Int("defaultPackage", -1) : -1;
             _n.Level = new LevelChoice { Class = cls, Package = pkg };
             // Keep the alignment legal for the class.
-            var allowed = m.Classes.GetValueOrDefault(cls)?.Bools("alignments") ?? Array.Empty<bool>();
-            int current = m.Alignments.FindIndex(a => a.LawChaos == _n.LawChaos && a.GoodEvil == _n.GoodEvil);
-            if (current < 0 || current >= allowed.Length || !allowed[current])
-            {
-                int first = Array.IndexOf(allowed, true);
-                if (first >= 0) { _n.LawChaos = m.Alignments[first].LawChaos; _n.GoodEvil = m.Alignments[first].GoodEvil; }
-            }
+            KeepAlignmentLegal();
         }
         if (m.Classes.TryGetValue(cls, out var e)) ShowClass(e);
         Validate();
@@ -996,9 +1156,11 @@ public partial class CharGenWindow : UiTheme.Window
             card.CustomMinimumSize = new Vector2(0, 96);
             card.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             card.Selected = _n.LawChaos == lc && _n.GoodEvil == ge;
-            bool ok = i >= allowed.Length || allowed[i];
+            bool classOk = i >= allowed.Length || allowed[i];
+            bool ok = classOk && TemplatesAllowAlignment(ge);
             card.Disabled = !ok;
-            if (!ok) card.Tooltip = () => Tip.Card(name, "Not allowed", footer: UiLanguage.F("{0} characters can't be {1}.", cls?.Name ?? "", UiLanguage.T(name)), width: 240);
+            if (!classOk) card.Tooltip = () => Tip.Card(name, "Not allowed", footer: UiLanguage.F("{0} characters can't be {1}.", cls?.Name ?? "", UiLanguage.T(name)), width: 240);
+            else if (!ok) card.Tooltip = () => Tip.Card(name, "Not allowed", footer: UiLanguage.T("A template you took doesn't allow this alignment. Take it off in the template step to be this."), width: 260);
             else card.Pressed += () => SetAlignment(lc, ge);
             grid.AddChild(card);
         }

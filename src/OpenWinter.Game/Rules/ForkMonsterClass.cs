@@ -60,7 +60,7 @@ public static class ForkMonsterClass
 
     /// <summary>Whether that level of the class gives no Hit Die.</summary>
     public static bool EmptyLevel(World w, int cls, int classLevel) =>
-        Classes(w).TryGetValue(cls, out var rows) && rows.Rows.TryGetValue(classLevel, out int r) && w.Resources.TwoDA(Table).GetInt(r, "HD", 1) == 0;
+        BaelnornRules.EmptyLevel(w, cls) || Classes(w).TryGetValue(cls, out var rows) && rows.Rows.TryGetValue(classLevel, out int r) && w.Resources.TwoDA(Table).GetInt(r, "HD", 1) == 0;
 
     /// <summary>The creature's monster class and the level it counts as having in it, or (-1, 0).</summary>
     public static (int Class, int Level) Of(World w, Creature c)
@@ -109,7 +109,7 @@ public static class ForkMonsterClass
     /// <summary>Hit Dice: the creature's levels less those of a monster class that give none.</summary>
     public static int HitDice(World w, Creature c)
     {
-        int total = c.TotalLevel;
+        int total = c.TotalLevel - BaelnornRules.EmptyDice(w, c);
         var all = Classes(w);
         if (all.Count == 0) return total;
         foreach (var cc in c.Classes)
@@ -141,6 +141,9 @@ public static class ForkMonsterClass
     public static int AbilityGrowth(World w, Creature c, int ability) => Value(w, c, AbilityColumns[ability]);
     public static int NaturalArmor(World w, Creature c) => Value(w, c, "Natural");
     public static int SpellResistance(World w, Creature c) => Value(w, c, "SR");
+
+    /// <summary>Request 461, 1: the Regen column, the hit points a round the class's level gives back (a tagged REGENERATE effect, kept by ForkFeatGifts.Sync about once a second).</summary>
+    public static int Regeneration(World w, Creature c) => Math.Max(0, Value(w, c, "Regen"));
 
     /// <summary>
     /// What overcomes the class's damage reduction by the book, as the DRBypass column writes it (the damage reduction

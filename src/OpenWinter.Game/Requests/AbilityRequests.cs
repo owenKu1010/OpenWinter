@@ -181,6 +181,7 @@ public static class AbilityRequests
         if (!pc.IsDead && pc.Area != null && r.Int("sub", 0) is var choice and not 0 && CreatureRules.OwnsFeat(w, pc, feat)
             && SubOptions(w, feat).Any(s => s.Id == choice) && Aim(r, out _, out var spot) && w.System<GrappleSystem>().Choose(pc, choice, spot)) return;
         if (pc.IsDead || !pc.Commandable || pc.Area == null) return;
+        if (feat == Rules.ForkDragonRite.EntryFeat && CreatureRules.OwnsFeat(w, pc, feat) && Rules.ForkDragonRite.Entered(w, pc, feat, -1)) return;   // request 425: opens the rite's window
         // DND3R：猛力攻击 / 精通猛力攻击变成「挡位循环」：0 → 1 → … → BAB → 0
         if (Combat.RulesToggles.PnpPowerAttack && (feat == CombatK.FeatPowerAttack || feat == CombatK.FeatImprovedPowerAttack))
         {
@@ -217,6 +218,14 @@ public static class AbilityRequests
         if (sub != 0 && !ForkSpellthief.IsAbility(feat) && !SubOptions(w, feat, pc).Any(s => s.Id == sub)) return; // only the feat's own sub-radial choices
         // PnP 规则模式：按招式类型 + 例外表算动作消耗（整轮/移动/迅捷/立即/标准）
         int turnCost = r.Int("turnCost", 0);
+        bool fired = false;
+        // Request 326: the feat-use scripts run once, as the attempt is made.
+        bool FiredFeat(World world, Creature c, int f, int s, uint t, int cost)
+        {
+            if (!fired) Rules.ForkFeatUseEvent.Fire(world, c, f, s, t, cost);
+            fired = true;
+            return true;
+        }
         // 客户端没带消耗时，从招式目录推（Type 默认 + PrcManeuvers 的例外表），
         // 这样从动作条、轮盘、快捷施法哪里点进来都一致。
         if (ForkSpellthief.IsAbility(feat)) turnCost = ForkSpellthief.TurnCost(w, pc, feat, sub, w.Get(r.Id("target")));
@@ -225,7 +234,8 @@ public static class AbilityRequests
         if (Rules.ForkFeatActions.Cost(w, pc, feat, sub) is not Combat.TurnEconomy.None and var tabled)
         {
             turnCost = tabled;
-            if (Rules.ForkFeatActions.AtOnce(tabled) && Aim(r, out var onWhat, out var where) && Rules.ForkFeatActions.Use(w, pc, feat, sub, onWhat, where))
+            if (Rules.ForkFeatActions.AtOnce(tabled) && Aim(r, out var onWhat, out var where) && FiredFeat(w, pc, feat, sub, onWhat, tabled)
+                && Rules.ForkFeatActions.Use(w, pc, feat, sub, onWhat, where))
             {
                 w.System<AbilitiesFeed>().Soon(pc);
                 return;
@@ -241,6 +251,8 @@ public static class AbilityRequests
             featWhy = blockedFeat;
         }
         if (!Aim(r, out var target, out var location)) return;
+        if (!fired) Rules.ForkFeatUseEvent.Fire(w, pc, feat, sub, target, turnCost);   // request 326: the attempt
+        if (pc.IsDead || !pc.Commandable) return;
         if (sub != 0 && Combat.ForkManeuvers.Use(w, pc, feat, target, sub)) return;
         if (Combat.ForkClassRules.UseInstantFeat(w, pc, feat, target, location)) return; // at once, so whatever the character is doing goes on
         // Abilities that choose a metamagic happen at once.
@@ -260,6 +272,30 @@ public static class AbilityRequests
         }
         else ActionQueues.EnqueuePlayerTask(w, pc, featAction);
         w.System<AbilitiesFeed>().Soon(pc);
+    }
+
+    /// <summary>
+    /// "hench-feat" { target (the player's own associate), feat, sub, object or pos }: the associate uses one of its own feats as
+    /// "use-feat" does for the player (request 459 batch 3). Answers "hench-do" { target, action "feat", object, result }: 1 asked
+    /// (the feat itself may still be refused: no uses left, not a feat of the associate), 0 not the player's own or it can't act now.
+    /// </summary>
+    [ClientRequest("hench-feat")]
+    static void HenchFeat(Request r)
+    {
+        var w = r.World;
+        var who = r.Obj<Creature>("target");
+        bool ok = who != null && who.Master == r.Player.Id && who.AssociateType != 0 && !who.IsDestroyed && who.Area != null && !who.IsDead && who.Commandable;
+        if (ok) UseFeat(new Request { World = w, Player = who!, Kind = "use-feat", Data = AsUseFeat(r.Data) });
+        if (who != null) w.Output?.Notify("hench-do", who, new { target = who.Id, action = "feat", @object = r.Id("object"), result = ok ? 1 : 0 }, r.Player);
+    }
+
+    /// <summary>The "hench-feat" data as "use-feat" reads it: its "object" is the feat's target.</summary>
+    static System.Text.Json.JsonElement AsUseFeat(System.Text.Json.JsonElement data)
+    {
+        var map = new Dictionary<string, System.Text.Json.JsonElement>();
+        foreach (var p in data.EnumerateObject()) if (p.Name != "target" && p.Name != "object") map[p.Name] = p.Value;
+        if (data.TryGetProperty("object", out var o)) map["target"] = o;
+        return System.Text.Json.JsonSerializer.SerializeToElement(map);
     }
 
     /// <summary>Use a skill: {skill, sub (disable trap: 100 flag, 101 recover, 102 examine), target, item (healer's kit, tools, trap kit)}.</summary>
@@ -392,6 +428,47 @@ public static class AbilityRequests
         if (!(t is Creature prey && Rules.ForkFlight.DiveOnAttack(r.World, r.Player, prey)))
             r.Player.Actions.Add(new AttackAction { Target = t.Id });
         r.World.System<CombatSystem>().Attack(r.Player, t);
+    }
+
+    /// <summary>
+    /// "hench-do" { target (the player's own associate), action, object }: orders the associate to do something to a named object
+    /// (request 459 batch 3): attack, openlock, disarm (the Disable Trap skill), heal (the Heal skill, with its healer's kit if it
+    /// carries one). Answers "hench-do" { target, action, object, result }: 1 ordered, 0 refused (not the player's own, no such
+    /// object, not something it may do to it), -1 an action not made yet.
+    /// </summary>
+    [ClientRequest("hench-do")]
+    static void HenchDo(Request r)
+    {
+        var w = r.World;
+        string action = r.Str("action");
+        var who = r.Obj<Creature>("target");
+        var on = w.Get(r.Id("object"));
+        int result = 0;
+        if (who != null && who.Master == r.Player.Id && who.AssociateType != 0 && !who.IsDestroyed && who.Area != null && !who.IsDead && who.Commandable
+            && on != null && on != who && on.Area == who.Area)
+        {
+            switch (action)
+            {
+                case "attack":
+                    if (on is not (Creature or Door or Placeable) || w.RefusesPvp(who, on)) break;
+                    ActionQueues.Clear(w, who);
+                    who.Actions.Add(new AttackAction { Target = on.Id });
+                    w.System<CombatSystem>().Attack(who, on);
+                    result = 1;
+                    break;
+                case "openlock" or "disarm" or "heal":
+                    int skill = action == "openlock" ? SkillIds.OpenLock : action == "disarm" ? SkillIds.DisableTrap : SkillIds.Heal;
+                    if (!ActiveSkillsOf(w).TryGetValue(skill, out var info) || !CreatureRules.HasSkill(w, who, skill) || !Accepts(info.Targets, on, who)) break;
+                    var kit = skill == SkillIds.Heal ? FirstWith(w, who, SkillIds.IpHealersKit) : skill == SkillIds.OpenLock ? FirstWith(w, who, SkillIds.IpThievesTools) : null;
+                    ActionQueues.EnqueuePlayerTask(w, who, new UseSkillAction { Skill = skill, ItemId = kit?.Id ?? GameObject.InvalidId, Target = on.Id, Range = UseSkillAction.RangeFor(skill) });
+                    result = 1;
+                    break;
+                default:
+                    result = -1;
+                    break;
+            }
+        }
+        if (who != null) w.Output?.Notify("hench-do", who, new { target = who.Id, action, @object = on?.Id ?? GameObject.InvalidId, result }, r.Player);
     }
 
     /// <summary>
@@ -741,6 +818,8 @@ public static class AbilityRequests
             // The player's own radial and her familiar's NW ring offer Possess Familiar (associatesubmenus).
             canPossessFamiliar = AssociateService.Get(w, pc, AssociateService.Familiar, 1) is { } familiar && (o == pc || o == familiar)
                 && Players.FamiliarPossession.CanPossess(w, pc, familiar),
+            // The player's own radial offers Enchant (the enchanting page) when she has a feat for it.
+            canEnchant = o == pc && Rules.ItemEnchanting.CanTry(w, pc),
             familiar = AssociateService.Get(w, pc, AssociateService.Familiar, 1)?.Id ?? GameObject.InvalidId,
             // Party control (a fork addition): the player can take control of this companion of hers, or is controlling one.
             canControl = cr != null && Players.ForkPartyControl.Refusal(w, pc.Player, cr) == null,

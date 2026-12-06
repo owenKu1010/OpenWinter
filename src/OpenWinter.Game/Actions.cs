@@ -449,8 +449,9 @@ public sealed class MoveAction : GameAction
             if (target == null && !Away && _clearGoal == null && obstacles != null && ClearOf(_ground, c, goal, obstacles) is { } clear)
                 _clearGoal = goal = clear;
             _path = Away ? null : c.Area.PathfinderFor(PassClosedDoors, Rules.ForkWaterWalk.Crosses(world, c), Rules.CreatureRules.IsFlying(c),
-                    Rules.CreatureRules.Climbs(world, c), Rules.CreatureRules.IsBurrowing(c))
-                .FindPath(c.Position, goal, MaxSearch, obstacles, Game.PersonalSpace.Radius(world, c));
+                    Rules.CreatureRules.Climbs(world, c), Rules.CreatureRules.IsBurrowing(c), Rules.ForkPlaneLayer.CrossesWalls(world, c))
+                .FindPath(c.Position, goal, MaxSearch, obstacles, Game.PersonalSpace.Radius(world, c),
+                    world.Pnp(PnpRule.DifficultTerrain) && !Rules.ForkTerrain.Unhampered(world, c) ? (x, y) => Rules.ForkTerrain.Difficulty(world, c, new Vector3(x, y, c.Position.Z)) : null);
             _noPath = _path == null;
             // No way round the creature it walked into: the move ends there after all.
             uint blocker = _replanFor;

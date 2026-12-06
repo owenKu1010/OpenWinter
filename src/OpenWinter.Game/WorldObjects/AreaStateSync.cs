@@ -20,11 +20,31 @@ public sealed class AreaStateSync : IWorldSystem
         _world = world;
         world.ObjectAdded += o =>
         {
+            if (o is Placeable lit && ForkFurniture.IsLight(lit)) world.After(0, () => ForkFurniture.Restore(world, lit));
             if (o is Creature { IsPC: true } pc && pc.Area is { } area) world.After(0, () => Send(pc, area));
+            // A placeable that comes into a running area with transforms from its file (furniture set down at home).
+            else if (o is Placeable { VisualTransforms.Count: > 0 } placed) world.After(0, () => SendTransforms(placed));
         };
     }
 
     public void Step(float dt) { }
+
+    /// <summary>Sends everything <c>Send</c> sends on arrival again to every player in the area (the DM's reload-area, request 388).</summary>
+    public void Resend(Area area)
+    {
+        foreach (var pc in area.Objects.OfType<Creature>().Where(c => c.IsPC).ToList()) Send(pc, area);
+    }
+
+    void SendTransforms(Placeable p)
+    {
+        if (p.IsDestroyed || p.Area == null || _world.Output is not { } output || p.VisualTransforms == null) return;
+        foreach (var ((scope, transform), vt) in p.VisualTransforms)
+            output.Notify("visual-transform", p, new
+            {
+                transform, scope, from = vt.From, value = vt.To, lerp = vt.LerpType, duration = vt.LerpDuration,
+                pauseWithGame = vt.PauseWithGame, behavior = vt.Behavior, repeats = vt.Repeats, elapsed = _world.Time - vt.StartTime,
+            });
+    }
 
     void Send(Creature pc, Area area)
     {
@@ -44,6 +64,11 @@ public sealed class AreaStateSync : IWorldSystem
                 for (int i = 0; i < tiles.Length; i++)
                     if (tiles[i]) output.Notify("tile-explored", area, new TileExploredNotice(area.Id, i % area.Width, i / area.Width, true), pc);
         }
+        ForkFurniture.SendTo(_world, pc, area);
+        Rules.ForkHeight.SendTo(_world, pc, area);   // raised and lowered ground (request 399)
+        Rules.ForkWater.SendTo(_world, pc, area);    // raised and lowered water (request 421)
+        AreaZones.SendTo(_world, pc, area);          // zones inside the area (request 430)
+        AreaBounds.SendTo(_world, pc, area);         // the area's round edge (request 430 option)
         foreach (var o in area.Objects)
         {
             if (o.VisualTransforms != null)

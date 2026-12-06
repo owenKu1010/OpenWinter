@@ -18,6 +18,9 @@ public static class ForkLevelAdjustment
     static int? Pnp(World w, int race) =>
         race >= 0 && ForkRaceGaps.Tabletop(w) && int.TryParse(w.Resources.TwoDA("racialtypes").Get(race, Column).Trim(), out int la) ? la : null;
 
+    /// <summary>Whether the race's number comes from ForkPnpLA (tabletop play, the column filled).</summary>
+    public static bool UsesPnp(World w, int race) => Pnp(w, race) != null;
+
     /// <summary>The race's level adjustment under the rules in play: ForkPnpLA (tabletop, when filled), else ecl.2da's LA.</summary>
     public static int OfRace(World w, int race) => Pnp(w, race) ?? w.Resources.TwoDA("ecl").GetInt(race, "LA", 0);
 

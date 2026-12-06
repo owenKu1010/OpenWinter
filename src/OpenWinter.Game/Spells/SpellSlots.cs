@@ -22,6 +22,8 @@ public sealed class SpellSlot
     public int SpellLevel;
     public int Meta;
     public bool Spontaneous, Domain;
+    /// <summary>Cast at will from a class's known spells (<see cref="ForkAtWillCasting"/>): uses up nothing.</summary>
+    public bool AtWill;
     /// <summary>5 版风格准备：这次消耗的是同环法术位，不是某个具体准备的次数。</summary>
     public bool FiveE;
     public SpellAbility? Ability;
@@ -30,6 +32,8 @@ public sealed class SpellSlot
     public int Points, Augment;
     /// <summary>A power's second augmentation (points), the choice it is manifested with and the amount entered for it (接口 197).</summary>
     public int Augment2, Choice, Amount;
+    /// <summary>Request 197: how much of the amount is burned from each ability (Str Dex Con Int Wis Cha), "a,b,c,d,e,f"; empty when none was entered or it does not fit.</summary>
+    public string Split = "";
     public string? Script;
     /// <summary>A power: the feats that ride on this manifestation (<see cref="Rules.ForkPsionics.Option"/>) and the manifester levels overchannelled.</summary>
     public int Options, Overchannel;
@@ -108,6 +112,7 @@ public static partial class SpellSlots
         {
             var cc = c.Classes[ci];
             if (cls >= 0 && cc.Class != cls) continue;
+            if (ForkAtWillCasting.Find(w, c, ci, spell, meta) is { } atWill) return atWill;
             if (Rules.ForkPsionics.IsManifester(w, cc.Class))
             {
                 if (meta is not (MetaAny or NwRules.MetaNone)) continue;       // metapsionics aren't metamagic
@@ -175,13 +180,19 @@ public static partial class SpellSlots
         int level = CreatureRules.SpellLevelFor(w, c, cc.Class, spell);
         if (spontaneous)
         {
-            if (level < 0 || !ConvertsInto(w, c, cc, spell)) return null;
+            int from = -1;
+            if (level < 0 || !ConvertsInto(w, c, cc, spell))
+            {
+                // fork_spont: a feat gives this class a conversion into the spell (a spell outside the class's list too)
+                level = ForkSpont.Level(w, c, cc, spell, out from);
+                if (level < 0) return null;
+            }
             int m = meta == MetaAny ? NwRules.MetaNone : meta;
             if (!AllowsMeta(w, spell, m)) return null;
             if (m != NwRules.MetaNone && !ForkMetaMagic.HasFeats(w, c, m)) return null;
             if (!MayQuickenSpontaneously(w, m)) return null;
             int slotLevel = level + CreatureRules.MetaMagicCost(w, c, m);
-            foreach (var (burntLevel, index) in Burnable(w, c, ci, slotLevel))
+            foreach (var (burntLevel, index) in Burnable(w, c, ci, slotLevel, from))
                 return new SpellSlot
                 {
                     Kind = SlotKind.Memorized, ClassIndex = ci, Class = cc.Class, SlotLevel = burntLevel, SlotIndex = index,
@@ -195,7 +206,7 @@ public static partial class SpellSlots
         if (domain)
         {
             if (domainLevel > 9) return null;
-            if (!ForkDomainSpells.Grants(w, cc.Domain1, cc.Domain2, domainLevel, spell)) return null;
+            if (!ForkDomainSpells.Grants(w, c, cc, domainLevel, spell)) return null;
             level = domainLevel;
         }
         if (level < 0) return null;
@@ -273,6 +284,7 @@ public static partial class SpellSlots
     /// <summary>Uses up a slot found by <see cref="Find"/>.</summary>
     public static void Spend(World w, Creature c, SpellSlot slot)
     {
+        if (slot.AtWill) return;
         // 无限戏法：0 环普通戏法不消耗（超魔戏法、法术能力照常消耗）
         if (slot.Kind != SlotKind.Ability && FreeCantrip(w, c, slot.SpellLevel, slot.Meta)) return;
         if (slot.Kind != SlotKind.Ability) ForkRaceFeats.SpendMeditation(w, c, slot.Meta);
@@ -302,7 +314,7 @@ public static partial class SpellSlots
                 c.SpellSlotsLeft[(slot.ClassIndex, slot.SlotLevel)] = Math.Max(0, left - 1);
                 break;
             case SlotKind.Ability:
-                if (slot.Ability != null) { slot.Ability.Ready = false; Combat.ForkCompanion.BreathSpent(w, c); }
+                if (slot.Ability is { AtWill: false }) { slot.Ability.Ready = false; Combat.ForkCompanion.BreathSpent(w, c); }
                 break;
         }
     }
@@ -310,6 +322,7 @@ public static partial class SpellSlots
     /// <summary>Gives back a slot <see cref="Spend"/> used (a spell interrupted by damage keeps its preparation).</summary>
     public static void Restore(World w, Creature c, SpellSlot slot)
     {
+        if (slot.AtWill) return;
         switch (slot.Kind)
         {
             case SlotKind.Power:

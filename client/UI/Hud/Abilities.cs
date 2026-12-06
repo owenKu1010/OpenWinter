@@ -156,6 +156,9 @@ public sealed class AbilityBook
     {
         switch (m.Kind)
         {
+            case "world-replaced" when m.Subject == Session.ControlledId:   // a loaded save: what was held is of the old world
+                Reset(Session.ControlledId);
+                break;
             case "abilities" when m.Subject == Session.ControlledId:
                 Parse(m.Json);
                 break;
@@ -476,7 +479,11 @@ public sealed class AbilityUser
                     {
                         Arm();
                         if (pos is { } p) Session.Request("cast-spell", new { spell = s.Id, @class = s.Class, meta = s.Meta, pos = new[] { p.X, p.Y, p.Z }, form = s.Arg == "form" });
-                        else if (t is { } id) Session.Request("cast-spell", new { spell = s.Id, @class = s.Class, meta = s.Meta, target = id, form = s.Arg == "form" });
+                        else if (t is { } id) Casting.PickRays(s.Id, s.Class, id, more =>
+                        {
+                            if (more == null) Session.Request("cast-spell", new { spell = s.Id, @class = s.Class, meta = s.Meta, target = id, form = s.Arg == "form" });
+                            else Session.Request("cast-spell", new { spell = s.Id, @class = s.Class, meta = s.Meta, target = id, form = s.Arg == "form", targets = more });
+                        });
                         else Session.Request("cast-spell", new { spell = s.Id, @class = s.Class, meta = s.Meta, form = s.Arg == "form" });
                     }, ground: ground);
                 }

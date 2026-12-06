@@ -186,4 +186,18 @@ public class ResManReplaceTests
         Assert.Equal(2, world.Module.Locals.Ints["ow_v"]);
         rm.Dispose();
     }
+
+    [Fact]
+    public void ALongTableNameIsAlsoFoundCutToSixteenAsAV10HakKeepsIt()
+    {
+        var rm = new ResMan(new GamePaths("", ""));
+        var source = new MemorySource("hak10");
+        source.Set(ResKey.Of("fork_weaponabili", ResType.TwoDA), Table("cut"));
+        source.Set(ResKey.Of("fork_whole_name_kept", ResType.TwoDA), Table("whole"));
+        source.Set(ResKey.Of("fork_whole_name_", ResType.TwoDA), Table("cut"));
+        rm.AddFirst(source);
+        Assert.Equal("cut", rm.TwoDA("fork_weaponability").Get(0, "Value"));
+        Assert.Equal("whole", rm.TwoDA("fork_whole_name_kept").Get(0, "Value"));   // the whole name first
+        Assert.Equal(0, rm.TwoDA("fork_nothing_by_that").RowCount);
+    }
 }

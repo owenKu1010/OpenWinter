@@ -6,6 +6,18 @@ namespace OpenWinter.Tests;
 /// <summary>Climbing rock faces by the Climb skill (tabletop rules): who may, the check and the fall.</summary>
 public class ClimbTests
 {
+    [Fact]
+    public void AMarkedZoneMakesAnySolidGroundClimbable()
+    {
+        var mesh = new OpenWinter.Game.Areas.Walkmesh();
+        mesh.Add(new(0, 0, 0), new(10, 0, 0), new(0, 10, 0), 0, false);          // solid and flat: not a steep face
+        Assert.Null(mesh.Climbing.GroundHeight(2, 2, 0));
+        mesh.ClimbZone = at => at.X < 5;
+        Assert.NotNull(mesh.Climbing.GroundHeight(2, 2, 0));                     // marked: it can be climbed
+        mesh.ClimbZone = at => false;
+        Assert.Null(mesh.Climbing.GroundHeight(2, 2, 0));
+    }
+
     [DataFact]
     public void APlayerClimbsBySkillAndFallsOnABadCheck()
     {
@@ -35,7 +47,8 @@ public class ClimbTests
         Assert.Equal(100, pc.CurrentHitPoints);
         Assert.False(ForkClimb.Check(w, pc, 10 - bonus));                 // falls: at least 1d6
         Assert.InRange(pc.CurrentHitPoints, 94, 99);
-        Assert.False(pc.Locals.Ints.ContainsKey(ForkClimb.PassLocal));
+        Assert.Equal(0, pc.Locals.Ints.GetValueOrDefault(ForkClimb.PassLocal));   // and no new check until the next round
+        Assert.Equal((int)(w.Time / 6.0), pc.Locals.Ints.GetValueOrDefault(ForkClimb.RoundLocal, -1));
 
         var area = pc.Area!;
         area.Locals.Ints[ForkClimb.DcLocal] = 20;                         // the area's face (a trigger's would come first)

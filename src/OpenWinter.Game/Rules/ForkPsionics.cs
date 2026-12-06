@@ -94,15 +94,18 @@ public static class ForkPsionics
     /// <summary>The class's own levels plus those of the prestige classes raising it; 0 without the class.</summary>
     public static int ManifesterLevel(World w, Creature c, int cls)
     {
+        if (ForkFallen.Is(w, c, cls)) return 0;    // request 420: a fallen class manifests nothing
         int level = CreatureRules.ClassLevel(c, cls), lent = AsClass(w, c) == cls ? c.Locals.Ints.GetValueOrDefault(LocalAsLevel) : 0;
         if (level <= 0 && lent <= 0 || BookOf(w, cls) is not { } book) return 0;
         if (level > 0) level = Math.Max(0, level - book.Late);    // a late manifester counts from its first manifesting level
         if (level > 0)
             foreach (var k in c.Classes)
-                if (k.Class != cls && !IsManifester(w, k.Class) && AdvanceTarget(w, c, k.Class) == cls)
+                if (k.Class != cls && !IsManifester(w, k.Class) && !ForkFallen.Is(w, c, k.Class) && AdvanceTarget(w, c, k.Class) == cls)
                     for (int l = 1; l <= k.Level; l++)
                         if (Raises(w, k.Class, l)) level++;
-        return Math.Max(level, lent);
+        int raw = Math.Max(level, lent);
+        // request 452: a pact paid takes levels off, but a manifester stays one
+        return raw > 0 && ForkRaceGaps.Tabletop(w) ? Math.Max(1, raw - ForkRacePact.ManifesterPenalty(w, c)) : raw;
     }
 
     /// <summary>
@@ -126,8 +129,9 @@ public static class ForkPsionics
     public static IEnumerable<int> ClassesOf(World w, Creature c)
     {
         int lent = AsClass(w, c);
+        if (ForkFallen.Is(w, c, lent)) lent = NwRules.ClassInvalid;
         foreach (var k in c.Classes)
-            if (k.Level > 0 && IsManifester(w, k.Class)) { if (k.Class == lent) lent = NwRules.ClassInvalid; yield return k.Class; }
+            if (k.Level > 0 && IsManifester(w, k.Class) && !ForkFallen.Is(w, c, k.Class)) { if (k.Class == lent) lent = NwRules.ClassInvalid; yield return k.Class; }
         if (lent != NwRules.ClassInvalid) yield return lent;
     }
 
@@ -233,9 +237,9 @@ public static class ForkPsionics
         {
             if (BookOf(w, cls) is not { } book) continue;
             int ml = ManifesterLevel(w, c, cls);
-            total += Row(w, book, ml, "PowerPoints") + Math.Max(0, CreatureRules.Modifier(Score(w, c, book))) * ml / 2;
+            total += Row(w, book, ml, "PowerPoints") + Math.Max(0, CreatureRules.Modifier(Score(w, c, book) + (book.Ability < 0 ? 0 : ForkBonuses.PowerPointAbility(w, c)))) * ml / 2;   // request 451: Mental Power
         }
-        total += InnatePoints(w, c) + (WildTalent(w, c) ? 2 : 0) + TalentPoints(w, c);
+        total += InnatePoints(w, c) + (WildTalent(w, c) ? 2 : 0) + TalentPoints(w, c) + ClassBonusPoints(w, c);
         foreach (var lost in LostPowers(w, c)) total -= BaseCost(w, lost.Spell, lost.Level);
         return Math.Max(0, total);
     }
@@ -438,6 +442,28 @@ public static class ForkPsionics
     public const string LocalPsionic = "OW_PSIONIC";
 
     /// <summary>
+    /// 接口 102: bonus power points a non-manifesting class gives (Wonderworker, BoED p.62): fork_psibonus.2da rows
+    /// Class (the class giving them), Base (the manifesting class it adds to) and Divisor; the bonus is (Base levels +
+    /// Class levels) / Divisor, psion 2 and psychic warrior 3. A class gives its best row only: the character picks one
+    /// manifesting class. Tabletop rules only.
+    /// </summary>
+    public static int ClassBonusPoints(World w, Creature c)
+    {
+        if (!On(w)) return 0;
+        var t = w.Resources.TwoDA("fork_psibonus");
+        var best = new Dictionary<int, int>();
+        for (int row = 0; row < t.RowCount; row++)
+        {
+            int giver = t.GetInt(row, "Class", -1), baseClass = t.GetInt(row, "Base", -1), divisor = t.GetInt(row, "Divisor", 0);
+            if (giver < 0 || baseClass < 0 || divisor <= 0) continue;
+            int gl = CreatureRules.ClassLevel(c, giver), bl = CreatureRules.ClassLevel(c, baseClass);
+            if (gl <= 0 || bl <= 0 || ForkFallen.Is(w, c, giver) || ForkFallen.Is(w, c, baseClass)) continue;
+            best[giver] = Math.Max(best.GetValueOrDefault(giver), (gl + bl) / divisor);
+        }
+        return best.Values.Sum();
+    }
+
+    /// <summary>
     /// Power points that need no manifesting class (XPH races: a duergar's 3, an elan's 2...): racialtypes.2da
     /// ForkPnpPowerPoints for the race, fork_psifeats.2da (Feat, Points) for each feat the creature has, and the
     /// OW_PSI_BONUS local. Tabletop rules only. They are part of the one pool: spent and restored with the rest.
@@ -478,6 +504,31 @@ public static class ForkPsionics
         c.Locals.Ints[LocalSpent] = c.Locals.Ints.GetValueOrDefault(LocalSpent) + points;
         c.Locals.Touch(LocalSpent);
         return true;
+    }
+
+    /// <summary>
+    /// NWNX event (no BEFORE/AFTER) on a creature as it manifests a power and the points are paid (request 396): SPELL_ID,
+    /// POINTS (what the manifestation cost, augmenting included), CLASS, CASTERLEVEL, TARGET. A script that finds the
+    /// creatures around it (a Consumption aura) takes points with <see cref="Drain"/>. Not for a power cast from an item.
+    /// </summary>
+    public const string ManifestEvent = "OW_ON_POWER_MANIFEST";
+
+    /// <summary>
+    /// Takes up to <paramref name="points"/> power points from <paramref name="from"/> (all it has if fewer) and gives them to
+    /// <paramref name="to"/> (request 396): first as spent points given back, what is over as temporary points for
+    /// <paramref name="seconds"/> (0: until removed; tag OW_PSI_DRAIN, so one drain's gift replaces a smaller one). Returns what
+    /// was taken. Without a beneficiary the points are only lost.
+    /// </summary>
+    public static int Drain(World w, Creature from, Creature? to, int points, float seconds = 60f)
+    {
+        int taken = Math.Min(Math.Max(0, points), PointsLeft(w, from));
+        if (taken <= 0 || !Spend(w, from, taken)) return 0;
+        if (to == null || to.IsDestroyed) return taken;
+        var pool = ForkRemoteView.PoolOf(to);
+        int owed = Math.Min(taken, pool.Locals.Ints.GetValueOrDefault(LocalSpent));
+        if (owed > 0) GiveBack(to, owed);
+        if (taken > owed) ForkPsiTemp.Give(w, to, taken - owed, seconds, "OW_PSI_DRAIN", from.Id);
+        return taken;
     }
 
     public static void GiveBack(Creature c, int points)
@@ -529,6 +580,37 @@ public static class ForkPsionics
     public static int AmountOf(World w, Creature c, int spell, int ml) =>
         AmountRange(w, spell, ml) is not { } r ? 0
         : c.Locals.Ints.TryGetValue(LocalAmount + spell, out int v) ? Math.Clamp(v, r.Min, r.Max) : r.Min;
+
+    /// <summary>Request 197 (XPH Psychofeedback: the boost is paid by burning any of the other abilities): the entered burn per ability, OW_PSI_SPLIT_&lt;spell&gt; "a,b,c,d,e,f".</summary>
+    public const string LocalSplit = "OW_PSI_SPLIT_";
+
+    /// <summary>
+    /// The burn the manifester entered for a power that takes an amount, as it will be published: six numbers that add up to the
+    /// amount, none taking an ability below 1, the one the choice raises (the choice's tens digit) not burned at all. "" when
+    /// none was entered, or it does not fit: the script then burns the one ability of the choice, as before.
+    /// </summary>
+    public static string SplitOf(World w, Creature c, int spell, int ml)
+    {
+        if (!c.Locals.Strings.TryGetValue(LocalSplit + spell, out var text) || AmountRange(w, spell, ml) == null) return "";
+        var parts = text.Split(',');
+        if (parts.Length != 6 || parts.Any(x => !int.TryParse(x, out int n) || n < 0)) return "";
+        var burn = parts.Select(int.Parse).ToArray();
+        int up = ChoiceOf(w, c, spell) / 10;
+        if (burn.Sum() != AmountOf(w, c, spell, ml) || up is < 0 or > 5 || burn[up] != 0) return "";
+        for (int a = 0; a < 6; a++)
+            if (burn[a] > CreatureRules.AbilityScore(w, c, a) - 1) return "";
+        return text;
+    }
+
+    /// <summary>Whether the power's amount may be paid by burning several abilities (fork_powers column Split = 1; the spellbook entry then has "split").</summary>
+    public static bool CanSplit(World w, int spell) =>
+        PowerRow(w, spell) is >= 0 and var row && w.Resources.TwoDA("fork_powers").GetInt(row, "Split", 0) == 1;
+
+    public static void SetSplit(Creature c, int spell, string text)
+    {
+        if (text.Length == 0) c.Locals.Strings.Remove(LocalSplit + spell); else c.Locals.Strings[LocalSplit + spell] = text;
+        c.Locals.Touch(LocalSplit + spell);
+    }
 
     public static void SetAmount(Creature c, int spell, int value)
     {
@@ -750,7 +832,7 @@ public static class ForkPsionics
         {
             Kind = Spells.SlotKind.Power, ClassIndex = classIndex, Class = cls, SlotLevel = level, SpellLevel = level,
             CasterLevel = ml, Points = paid, Augment = augment, Augment2 = augment2, Choice = ChoiceOf(w, c, spell),
-            Amount = AmountOf(w, c, spell, ml), Script = powers.Get(row, "Script"), Options = (int)options, Overchannel = over, Surge = surge,
+            Amount = AmountOf(w, c, spell, ml), Split = SplitOf(w, c, spell, ml), Script = powers.Get(row, "Script"), Options = (int)options, Overchannel = over, Surge = surge,
             LentPower = lent ? known : -1,
         };
     }
@@ -801,6 +883,14 @@ public static class ForkPsionics
         {
             c.Locals.Ints[name] = value;
             c.Locals.Touch(name);
+        }
+        {
+            var burn = power.Split.Length > 0 ? power.Split.Split(',').Select(int.Parse).ToArray() : new int[6];
+            for (int ability = 0; ability < 6; ability++)
+            {
+                c.Locals.Ints["OW_PSI_SPLIT_" + ability] = burn[ability];
+                c.Locals.Touch("OW_PSI_SPLIT_" + ability);
+            }
         }
         if (options != Option.None)
         {
@@ -894,6 +984,7 @@ public static class ForkPsionics
             foreach (var p in ForeignPowers(w, c, target).Where(p => !known.Contains(p.Spell)).ToList()) found.Add(p);
         else extra = 0;
         var choices = found.GroupBy(p => p.Level).ToDictionary(g => g.Key, g => g.Select(p => p.Spell).Distinct().ToList());
+        choices = ForkMantles.Filter(w, c, target, choices, known);                        // request 356: primary and secondary mantles
         count = Math.Min(count + extra, choices.Values.Sum(l => l.Count));
         return count > 0 ? (target, count, choices) : null;
     }

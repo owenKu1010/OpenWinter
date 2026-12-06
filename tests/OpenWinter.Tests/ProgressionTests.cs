@@ -340,6 +340,10 @@ public class ProgressionTests
         var plan = ProgressionRules.Plan(w, c, PackageBuilder.Complete(w, c, new LevelChoice { Class = 9 }));
         Assert.True(plan.Ok, string.Join("; ", plan.Errors));
         Assert.True(plan.Spells.Single().PerLevel.Sum(k => k.Value) > 0);
+        // request 198: the plan carries the hit points the level is expected to give, and its After has them
+        Assert.Equal(LevelApplier.ExpectedHitPoints(w, plan.NewCharacterLevel, plan.HitDie), plan.HitPointsExpected);
+        Assert.Equal(c.BaseHitPoints + plan.HitPointsExpected, plan.After.BaseHitPoints);
+        Assert.Equal(plan.HitDie, LevelApplier.ExpectedHitPoints(w, 1, plan.HitDie));
         Assert.Empty(LevelUpRequests.LevelUp(w, c, PackageBuilder.Complete(w, c, new LevelChoice { Class = 9 })));
         Assert.Equal(2, c.Classes.Count);
         Assert.NotEmpty(c.Classes[1].KnownSpells[0]);
@@ -537,13 +541,16 @@ public class ProgressionTests
         var result = CharacterFactory.Build(w, n);
         var npc = Load(w, result.Bic!);
         w.Register(npc);
-        npc.Experience = CreatureRules.XPForLevel(w, 2);
+        npc.Experience = 0;
         int feats = npc.Feats.Count, skills = npc.Skills.Sum();
         Assert.Equal(2, OpenWinter.Game.Society.HenchmanLevels.LevelUp(w, npc, 255, true, 255));
         Assert.Equal(2, npc.TotalLevel);
         Assert.True(npc.Skills.Sum() > skills || npc.Template.GetInt("SkillPoints") > 0);
         Assert.True(npc.Feats.Count >= feats);
-        // Not enough experience for level 3.
+        // A creature that is not a player needs no experience up to level 40 and keeps what it has (original).
+        for (int level = 3; level <= 40; level++) Assert.Equal(level, OpenWinter.Game.Society.HenchmanLevels.LevelUp(w, npc, 255, true, 255));
+        Assert.Equal(0, npc.Experience);
+        // Past 40 it needs the experience too.
         Assert.Equal(0, OpenWinter.Game.Society.HenchmanLevels.LevelUp(w, npc, 255, true, 255));
     }
 

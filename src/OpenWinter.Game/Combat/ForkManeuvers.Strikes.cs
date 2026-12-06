@@ -158,7 +158,7 @@ public sealed partial class CombatSystem
         }
         return ability + 4 * (ManeuverSize(c, move) - MediumSize) + (defending ? ForkWeapons.Stability(_world, c, overrun) : 0)
             + ForkClassRules.AbilityCheck(_world, c, which, rolled: true) + ForkBodyMods.Bonus(_world, c, move, defending)
-            + (defending ? ShieldWard(c) : 0);
+            + (defending ? ShieldWard(c) + OpenWinter.Game.Rules.ForkBonuses.ToResist(_world, c, move) : 0);
     }
 
     /// <summary>The creature's size for a maneuver's checks and limits: a size larger with a powerful build (fork_bodymod.2da, Size).</summary>
@@ -182,6 +182,12 @@ public sealed partial class CombatSystem
 
     void KnockProne(Creature by, Creature c) => ApplyEffect(MakeEffect("KNOCKDOWN", by), c, ProneSeconds);
 
+    /// <summary>A creature thrown down by another (a crush, request 409), unless it can't be knocked down.</summary>
+    public void Knockdown(Creature by, Creature c)
+    {
+        if (CanFall(c, by) && !HasKnockdown(c)) KnockProne(by, c);
+    }
+
     bool CanFall(Creature c, Creature by) => !CreatureRules.IsImmune(_world, c, NwRules.ImmunityKnockdown, by);
 
     /// <summary>
@@ -194,10 +200,10 @@ public sealed partial class CombatSystem
     /// The trip of a creature whose bite trips (the wolf): on a hit, an opposed check at once, with no touch attack and
     /// nothing provoked, and the target can't trip it back.
     /// </summary>
-    public bool TripOnHit(Creature c, Creature target)
+    public bool TripOnHit(Creature c, Creature target, int bonus = 0)
     {
         if (target.Size > ManeuverSize(c, ForkBodyMods.Trip) + 1 || !CanFall(target, c)) return false;
-        bool won = WinsOpposed(BodyCheck(c, defending: false), BodyCheck(target, defending: true), out int mine, out int theirs);
+        bool won = WinsOpposed(BodyCheck(c, defending: false) + bonus, BodyCheck(target, defending: true), out int mine, out int theirs);
         if (won) KnockProne(c, target);
         TellBoth(c, target, won ? $"Trip: knocked down ({mine} vs. {theirs})." : $"Trip failed ({mine} vs. {theirs}).");
         return won;

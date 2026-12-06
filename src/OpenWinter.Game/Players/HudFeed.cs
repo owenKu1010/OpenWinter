@@ -98,6 +98,7 @@ public sealed class HudFeed : IWorldSystem
                 queue = Queue(pc),
                 effects = _world.System<EffectSystem>().PortraitIcons(pc),
                 owner = own != pc ? own.Id : 0u,
+                canGraft = ForkGraft.CanMakeAny(_world, pc),   // 接口 334: a way into the graft panel
             },
             party,
             target = Target(pc),

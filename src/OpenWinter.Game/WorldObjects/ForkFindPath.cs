@@ -34,7 +34,8 @@ public static class ForkFindPath
     {
         if (Next(w, c, target, out _, out _) is not { } next || c.Area is not { } area) return null;
         var finder = area.PathfinderFor(passClosedDoors: true, swim: Rules.ForkWaterWalk.Crosses(w, c), fly: Rules.CreatureRules.IsFlying(c),
-            climb: Rules.CreatureRules.Climbs(w, c), burrow: Rules.CreatureRules.IsBurrowing(c));
+            climb: Rules.CreatureRules.Climbs(w, c), burrow: Rules.CreatureRules.IsBurrowing(c),
+            ethereal: Rules.ForkPlaneLayer.CrossesWalls(w, c) && Rules.ForkPlaneLayer.EtherealGround(w, area) != null);
         var path = finder.FindPath(c.Position, next.Position);
         if (path == null) return null;
         if (path.Count == 0 || Vector3.DistanceSquared(path[0], c.Position) > 1e-4f) path.Insert(0, c.Position);

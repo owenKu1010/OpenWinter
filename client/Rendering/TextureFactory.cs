@@ -70,7 +70,7 @@ public sealed class TextureFactory
             // A layer whose PLT this client hasn't installed (a server-only override) stays missing: callers skip it.
             return (_iconTinter ??= new PltTinter(this)).Icon(resref, parts[1], System.Convert.FromHexString(parts[2])) ?? (_cache[resref] = null);
         }
-        return _cache.GetOrAdd(resref, r =>
+        var found = _cache.GetOrAdd(resref, r =>
         {
             var data = Source.Get(r);
             if (data == null) return null;
@@ -78,6 +78,11 @@ public sealed class TextureFactory
             // The resref is kept as the resource name so materials can be matched by texture (ReplaceObjectTexture).
             return image == null ? null : new Entry { Texture = Named(ImageTexture.CreateFromImage(image), r), Data = data };
         });
+        // 接口 336: a name no game resource answers may be one of the icons the client ships (tm_claws: Assets/ui/template).
+        // Not cached here: the set shown follows the interface setting, which can change while playing.
+        if (found == null && UI.Kit.PackIcons.Handles(resref) && UI.Kit.PackIcons.Get(resref) is { } shipped)
+            return new Entry { Texture = shipped, Data = new TextureData { HasAlpha = true } };
+        return found;
     }
 
     /// <summary>

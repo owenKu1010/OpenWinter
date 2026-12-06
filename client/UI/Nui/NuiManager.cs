@@ -22,6 +22,12 @@ public partial class NuiManager : Control
     NuiSkin? _skin;
     NuiWindowView? _focused, _resizing;
 
+    /// <summary>
+    /// PRC8 windows OpenWinter has its own panel for, by NUI window id: the window is not drawn, the server hears it
+    /// closed at once (as if the player shut it), and the panel opens instead. Set by Main.
+    /// </summary>
+    public readonly Dictionary<string, Action> Replaced = new();
+
     public NuiSkin Skin => _skin ??= new NuiSkin(Session.Content);
     public IReadOnlyDictionary<int, NuiWindowView> Windows => _windows;
 
@@ -60,6 +66,13 @@ public partial class NuiManager : Control
 
     void Open(int token, string id, string resref, JsonObject? window)
     {
+        if (id.Length > 0 && Replaced.TryGetValue(id, out var instead))
+        {
+            // The server drops a window on its "close" event; the PRC script sees the player close it.
+            SendEvent(token, "close", "_window_", -1, null);
+            instead();
+            return;
+        }
         if (window == null && resref.Length > 0) window = LoadJui(resref);
         if (window == null)
         {

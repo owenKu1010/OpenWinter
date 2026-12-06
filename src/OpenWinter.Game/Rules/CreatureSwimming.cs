@@ -20,7 +20,7 @@ public static partial class CreatureRules
 
     /// <summary>Swim speed in feet; 0 for creatures that can't swim (every race without the column).</summary>
     public static int SwimSpeed(World world, Creature c) => Math.Max(c.Locals.Ints.GetValueOrDefault("OW_SWIM"),      // its own
-        Math.Max(0, ForkRacePnp.RaceInt(world, c.Race, "ForkSwim", "ForkPnpSwim"))) is > 0 and var feet ? feet + ForkFeatGifts.Swim(world, c) : 0;
+        Math.Max(Math.Max(0, ForkRacePnp.RaceInt(world, c.Race, "ForkSwim", "ForkPnpSwim")), ForkBonuses.SwimSpeed(world, c))) is > 0 and var feet ? feet + ForkFeatGifts.Swim(world, c) : 0;
 
     public const string LocalSwimRound = "OW_SWIM_ROUND", LocalSwimPass = "OW_SWIM_OK", LocalUnderwater = "OW_SWIM_UNDER",
         LocalBreath = "OW_SWIM_BREATH", LocalDrowning = "OW_SWIM_DROWN",
@@ -41,8 +41,8 @@ public static partial class CreatureRules
     public static int ExtraArmourCheckPenalty(World world, Creature c)
     {
         if (c.PolymorphForm != null) return 0;
-        int armour = c.Equipment.TryGetValue(EquipSlot.Chest, out var a) ? Math.Abs(world.Resources.TwoDA("armor").GetInt(ArmourItemAC(world, a), "ACCHECK")) : 0;
-        int shield = c.Equipment.TryGetValue(EquipSlot.LeftHand, out var sh) ? Math.Abs(world.Resources.TwoDA("baseitems").GetInt(sh.BaseItem, "ArmorCheckPen")) : 0;
+        int armour = c.Equipment.TryGetValue(EquipSlot.Chest, out var a) ? ForkMithral.Check(world, a, Math.Abs(world.Resources.TwoDA("armor").GetInt(ArmourItemAC(world, a), "ACCHECK"))) : 0;
+        int shield = c.Equipment.TryGetValue(EquipSlot.LeftHand, out var sh) ? ForkMithral.Check(world, sh, Math.Abs(world.Resources.TwoDA("baseitems").GetInt(sh.BaseItem, "ArmorCheckPen"))) : 0;
         return armour + shield;
     }
 
@@ -101,6 +101,7 @@ public static partial class CreatureRules
 
     /// <summary>The ground of the creature's area as it can move over it.</summary>
     public static Walkmesh GroundFor(World world, Creature c) =>
+        ForkPlaneLayer.CrossesWalls(world, c) ? ForkPlaneLayer.EtherealGround(world, c.Area!) :   // 接口 330
         IsBurrowing(c) ? c.Area!.Walkmesh.Burrowing : Climbs(world, c) ? c.Area!.Walkmesh.Climbing :
         IsFlying(c) ? c.Area!.Walkmesh.Flying : ForkWaterWalk.Crosses(world, c) ? c.Area!.Walkmesh.Swimming : c.Area!.Walkmesh;
 

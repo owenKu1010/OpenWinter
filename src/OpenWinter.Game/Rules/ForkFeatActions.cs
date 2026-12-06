@@ -10,6 +10,7 @@ namespace OpenWinter.Game.Rules;
 /// its own), Cost (Standard, Move, Swift, Immediate, Free or FullRound), and optionally Local and LocalCost: while
 /// the user has that local int set, the feat costs LocalCost instead. The local is read as the feat is used, before
 /// its script runs. LocalFeat (接口 217): while the user has that feat, the feat costs LocalCost too, whatever the local.
+/// Bands (request 461, 6): "Move@14;Swift@18", the cost from that level of Class (all levels when it is empty) on.
 /// PerRound (接口 217): how many times a round the feat may be used at once (free, swift, immediate); **** for no limit.
 /// <para>
 /// A free, swift or immediate feat is not queued and does not interrupt what the creature is doing: the action is
@@ -47,7 +48,19 @@ public static class ForkFeatActions
         bool other = t.Get(row, "Local") is { Length: > 0 } local && c.Locals.Ints.GetValueOrDefault(local) != 0
             || t.GetInt(row, "LocalFeat", -1) is int alt and >= 0 && CreatureRules.OwnsFeat(w, c, alt);
         if (other && CostNamed(t.Get(row, "LocalCost")) is not TurnEconomy.None and var cheaper) return cheaper;
-        return CostNamed(t.Get(row, "Cost"));
+        int cost = CostNamed(t.Get(row, "Cost"));
+        // Request 461, 6: optional Bands, "Move@14;Swift@18": from that level of Class (empty: all the creature's levels) the feat costs that action instead.
+        if (t.Get(row, "Bands") is { Length: > 0 } bands && bands != "****")
+        {
+            int level = t.GetInt(row, "Class", -1) is >= 0 and var cls ? CreatureRules.ClassLevel(c, cls) : c.TotalLevel, at = int.MinValue;
+            foreach (var part in bands.Split(';', ',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            {
+                var pair = part.Split('@', StringSplitOptions.TrimEntries);
+                if (pair.Length == 2 && int.TryParse(pair[1], out int from) && from <= level && from >= at && CostNamed(pair[0]) is not TurnEconomy.None and var banded)
+                { cost = banded; at = from; }
+            }
+        }
+        return cost;
     }
 
     /// <summary>How many times a round the feat may be used at once, or null for no limit.</summary>

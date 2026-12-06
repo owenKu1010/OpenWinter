@@ -1546,4 +1546,141 @@ public class ForkManeuversTests
         s.Classic();                                                                                              // classic: neither
         Assert.False(ForkManeuvers.On(s.W) || s.Combat.GrappleReplaced || ForkManeuvers.Defending(s.W, s.Pc));
     }
+
+    // ------------------------------------------------------------------ request 403: a dragon's crush, tail sweep, bite grab and energy
+
+    static void Sized(Scene s, Creature c, int size)
+    {
+        CreatureRules.EnsureInit(s.W, c);                                                  // else the first look at it takes the size from its appearance
+        c.Size = size;
+    }
+
+    static void Extra(Scene s, string name, string text)
+    {
+        var source = new MemorySource(name);
+        source.Set(ResKey.Of(name, ResType.TwoDA), System.Text.Encoding.ASCII.GetBytes("2DA V2.0\r\n\r\n" + text.Replace("\n", "\r\n")));
+        s.W.Resources.AddFirst(source);
+    }
+
+    const string SpecialRows = "   Label Race Feat Kind MinSize TargetSmallerBy Shape Radius Save DC Dice Natural StrMult\n"
+        + "0  Crush **** 9400 Crush 5 3 Body **** Reflex 99 5=2d8;6=4d6 **** 1.5\n"
+        + "1  Sweep **** 9401 TailSweep 6 4 Semicircle 6=30;7=40 Reflex 99 6=2d6;7=2d8 **** 1.5\n";
+
+    [DataFact]
+    public void ACrushPinsSmallerCreaturesInTheDragonsSpaceAndHurtsThemEveryRound()
+    {
+        using var s = Grapples();
+        Extra(s, "fork_specialatk", SpecialRows);
+        s.Pc.Feats.Add(9400);
+        s.Pc.Size = 5;
+        var small = s.Unaware = s.Foe(1.0f, 0);
+        Sized(s, small, 2);
+        var big = s.Foe(0f, 1.0f);
+        Sized(s, big, 3);                                                                      // two sizes smaller only
+        var far = s.Foe(9f, 0);
+        Sized(s, far, 2);
+        Assert.Equal(CombatSystem.SpecialAttackNotAllowed, s.Combat.SpecialAttack(s.Foe(5f, 5f), "Crush"));
+        s.Combat.Dice = Then(1);
+        Assert.Equal(1, s.Combat.SpecialAttack(s.Pc, "Crush"));                            // one fits and is small enough
+        Assert.True(s.Combat.IsPinned(small) && s.Combat.GrapplingWith(s.Pc, small));
+        Assert.False(s.Combat.InGrapple(big) || s.Combat.InGrapple(far));
+        int after = small.CurrentHitPoints;
+        Assert.True(after < 500);
+        for (int i = 0; i < 65; i++) s.F.Server.Tick(.1f);
+        Assert.True(small.CurrentHitPoints < after);                                       // and again each round
+        s.Pc.Size = 4;
+        Assert.Equal(CombatSystem.SpecialAttackTooSmall, s.Combat.SpecialAttack(s.Pc, "Crush"));
+        s.Classic();
+        Assert.Equal(CombatSystem.SpecialAttackClassic, s.Combat.SpecialAttack(s.Pc, "Crush"));
+    }
+
+    [DataFact]
+    public void ATailSweepHurtsThoseFourSizesSmallerInTheSemicircleAndASaveHalvesIt()
+    {
+        using var s = Grapples();
+        Extra(s, "fork_specialatk", SpecialRows);
+        s.Pc.Feats.Add(9401);
+        s.Pc.Size = 6;
+        s.Pc.Facing = 0;                                                                   // tail towards the west
+        var behind = s.Foe(-6f, 0);
+        Sized(s, behind, 2);
+        var front = s.Foe(6f, 0);
+        Sized(s, front, 2);
+        var large = s.Foe(-6f, 1f);
+        Sized(s, large, 3);
+        var far = s.Foe(-20f, 0);
+        Sized(s, far, 2);
+        s.Combat.Dice = Then(1);
+        Assert.Equal(1, s.Combat.SpecialAttack(s.Pc, "Sweep"));
+        Assert.True(behind.CurrentHitPoints < 500);
+        Assert.Equal(500, front.CurrentHitPoints);
+        Assert.Equal(500, large.CurrentHitPoints);
+        Assert.Equal(500, far.CurrentHitPoints);
+        Assert.False(s.Combat.InGrapple(behind));
+        s.Pc.Size = 5;
+        Assert.Equal(CombatSystem.SpecialAttackTooSmall, s.Combat.SpecialAttack(s.Pc, "Sweep"));
+    }
+
+    [DataFact]
+    public void ASweepRowWithProneThrowsDownThoseWhoFailTheSave()
+    {
+        using var s = Grapples();
+        Extra(s, "fork_specialatk", "   Label Race Feat Kind MinSize TargetSmallerBy Shape Radius Save DC Dice Natural StrMult Prone Half\n"
+            + "0  Sweep **** 9401 TailSweep 6 4 Semicircle 6=30;7=40 Reflex 99 6=2d6;7=2d8 **** 1.5 1 0\n");
+        s.Pc.Feats.Add(9401);
+        s.Pc.Size = 6;
+        s.Pc.Facing = 0;
+        var behind = s.Foe(-6f, 0);
+        Sized(s, behind, 2);
+        s.Combat.Dice = Then(1);
+        Assert.Equal(1, s.Combat.SpecialAttack(s.Pc, "Sweep"));
+        Assert.True(ForkProne.Prone(behind));                                              // failed the save: thrown down
+    }
+
+    [DataFact]
+    public void AFeatInTheTableRunsTheAttackWhenUsed()
+    {
+        using var s = Grapples();
+        Extra(s, "fork_specialatk", SpecialRows);
+        s.Pc.Feats.Add(9400);
+        s.Pc.Size = 5;
+        var small = s.Unaware = s.Foe(1.0f, 0);
+        Sized(s, small, 2);
+        s.Combat.Dice = Then(1);
+        Assert.True(ForkManeuvers.Use(s.W, s.Pc, 9400, GameObject.InvalidId));
+        Assert.True(s.Combat.IsPinned(small));
+        Assert.False(ForkManeuvers.Use(s.W, s.Pc, 9999, GameObject.InvalidId));
+    }
+
+    [DataFact]
+    public void AGrabRowCanNameTheWeaponThatStartsItAndLetTheHolderBreathe()
+    {
+        using var s = Grapples();
+        Extra(s, "fork_grab", "   Feat Hit SmallerBy Weapon KeepBreath\n0  9300 1 1 70 1\n");
+        s.Pc.Feats.Add(9300);
+        var foe = s.Unaware = s.Foe(1.2f, 0);
+        Sized(s, foe, s.Pc.Size - 1);
+        Assert.False(s.Combat.ImprovedGrab(s.Pc, foe, s.Make(71)));                        // not the bite
+        Assert.False(s.Combat.InGrapple(foe));
+        s.Combat.Dice = Then(20, 1);
+        Assert.True(s.Combat.ImprovedGrab(s.Pc, foe, s.Make(70)));
+        Assert.True(s.Combat.KeepsBreath(s.Pc));
+        Assert.False(s.Combat.KeepsBreath(foe));
+        Assert.Equal(0, s.Combat.GrappleBreath(foe));
+    }
+
+    [DataFact]
+    public void ARaceRowGivesEnergyImmunityAndVulnerability()
+    {
+        using var s = Grapples();
+        var foe = s.Foe(1.2f, 0);
+        foe.Race = 282;
+        Extra(s, "fork_race_energy", "   Race Type Immune Vulnerable\n0  282 256 1 0\n1  282 32 0 50\n2  283 16 1 0\n");
+        Assert.Equal(100, ItemPropertyRules.ItemDamageImmunity(s.W, foe, 256));
+        Assert.Equal(-50, ItemPropertyRules.ItemDamageImmunity(s.W, foe, 32));
+        Assert.Equal(0, ItemPropertyRules.ItemDamageImmunity(s.W, foe, 16));
+        Assert.Equal(0, ItemPropertyRules.ItemDamageImmunity(s.W, s.Pc, 256));
+        s.Classic();
+        Assert.Equal(0, ItemPropertyRules.ItemDamageImmunity(s.W, foe, 256));
+    }
 }

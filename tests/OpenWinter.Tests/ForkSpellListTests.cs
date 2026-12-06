@@ -34,6 +34,15 @@ public class ForkSpellListTests
         return (f, w, pc);
     }
 
+    /// <summary>A level history for the levels the creature was made with, so that a level taken now can be taken back.</summary>
+    static void Seed(Creature pc)
+    {
+        var history = pc.Template.GetList("LvlStatList");
+        if (!pc.Template.Has("LvlStatList")) pc.Template.SetList("LvlStatList", history);
+        foreach (var k in pc.Classes)
+            for (int i = 0; i < k.Level; i++) history.Add(new Aurora.Formats.GffStruct().SetByte("LvlStatHitDie", 0).SetRowId("LvlStatClass", k.Class));
+    }
+
     static void Table(World w, string name, string text)
     {
         var source = new MemorySource(name);
@@ -42,7 +51,7 @@ public class ForkSpellListTests
     }
 
     /// <summary>Sets classes.2da cells, adding the columns that aren't there.</summary>
-    static void ClassCells(World w, params (int Row, string Column, string Value)[] cells)
+    internal static void ClassCells(World w, params (int Row, string Column, string Value)[] cells)
     {
         var lines = Encoding.Latin1.GetString(w.Resources.Read("classes", ResType.TwoDA)!).Replace("\r", "").Split('\n');
         int h = Array.FindIndex(lines, l => l.Contains("PreReqTable"));
@@ -94,6 +103,7 @@ public class ForkSpellListTests
     {
         var (f, w, pc) = Setup((Sorcerer, 3)); using var _ = f;
         int necro = ClericOnly(w, "N");
+        Seed(pc);
         Table(w, "fork_spellpick", $"   Class Level Feat Count ToClass School Descriptor Lists MaxLevel\n0  {Sorcerer} 4 **** 1 **** N **** \"OWN Cleric\" ****\n");
         var plan = ProgressionRules.Plan(w, pc, new LevelChoice { Class = Sorcerer, ExtraSpells = { new() { necro } } });
         var pick = Assert.Single(plan.ExtraSpellPicks);
@@ -112,6 +122,61 @@ public class ForkSpellListTests
         Assert.Equal(1, CreatureRules.SpellLevelFor(w, pc, Sorcerer, necro));
         Assert.NotNull(SpellSlots.Find(w, pc, necro, NwRules.MetaNone, Sorcerer, 0, false));
         Assert.Empty(ProgressionRules.Plan(w, pc, new LevelChoice { Class = Sorcerer }).ExtraSpellPicks);   // level 5: none
+
+        // Taking the level back gives the extra spell back, and the list forgets it (request 102).
+        Assert.True(CreatureRules.RemoveLastLevel(w, pc));
+        Assert.DoesNotContain(necro, pc.Classes[0].KnownSpells[1]);
+        Assert.Equal(-1, CreatureRules.SpellLevelFor(w, pc, Sorcerer, necro));
+    }
+
+    [DataFact]
+    public void AnExtraPickCanBeLimitedToTheHighestLevelOrAMinimum()
+    {
+        var (f, w, pc) = Setup((Sorcerer, 3)); using var _ = f;
+        ClericOnly(w, "N");
+        Seed(pc);
+        const string head = "   Class Level Feat Count ToClass School Descriptor Lists MaxLevel MinLevel Highest\n";
+        Table(w, "fork_spellpick", head + $"0  {Sorcerer} 4 **** 1 **** N **** \"OWN Cleric\" **** 1 ****");
+        Assert.Single(ProgressionRules.Plan(w, pc, new LevelChoice { Class = Sorcerer }).ExtraSpellPicks);   // a level 1 spell, minimum 1: offered
+        Table(w, "fork_spellpick", head + $"0  {Sorcerer} 4 **** 1 **** N **** \"OWN Cleric\" **** **** 1");
+        Assert.Equal(new[] { 2 }, Assert.Single(ProgressionRules.Plan(w, pc, new LevelChoice { Class = Sorcerer }).ExtraSpellPicks).Choices.Keys);   // only the highest level the learner casts
+    }
+
+    [DataFact]
+    public void AnAsSchoolPickMakesTheChosenSpellCountAsThatSchoolForTheCharacterOnly()
+    {
+        var (f, w, pc) = Setup((Sorcerer, 3)); using var _ = f;
+        int necro = ClericOnly(w, "N");
+        Seed(pc);
+        Table(w, "fork_spellpick", "   Class Level Feat Count ToClass School Descriptor Lists MaxLevel AsSchool"+"\n"+$"0  {Sorcerer} 4 **** 1 **** N **** "+"\""+"OWN Cleric"+"\""+" **** T"+"\n");
+        var plan = ProgressionRules.Plan(w, pc, new LevelChoice { Class = Sorcerer, ExtraSpells = { new() { necro } } });
+        Assert.DoesNotContain(plan.Errors, e => e.Code == "extra-spells");
+        Assert.Equal("T", OpenWinter.Game.Spells.SpellTable.SchoolLetter(w, necro, plan.After));
+        Assert.Equal("N", OpenWinter.Game.Spells.SpellTable.SchoolLetter(w, necro, null));
+        Assert.Equal("N", OpenWinter.Game.Spells.SpellTable.SchoolLetter(w, necro, pc));                   // the plan's copy only, until it is applied
+    }
+
+    /// <summary>
+    /// Exalted Arcanist's Sanctified Spells (BoED p.61, J's reading): the exalted list opens a level or two at a time and, from the
+    /// 5th level, the whole batch counts as known (the data shape in class_port\j_api_tables.py: one open row per spell and a
+    /// Known 1 row at MinLevel 5).
+    /// </summary>
+    [DataFact]
+    public void TheExaltedListOpensByLevelAndCountsAsKnownFromTheFifth()
+    {
+        var (f, w, pc) = Setup((Sorcerer, 1), (Wizard, 1)); using var _ = f;
+        const int Fourth = CureLight;
+        Table(w, "fork_spelllist", "   Feat Class MinLevel Spell SpellLevel ToClass Known\n" +
+            $"0  **** {Wizard} 2 {Fourth} 4 {Sorcerer} 0\n1  **** {Wizard} 5 {Fourth} 4 {Sorcerer} 1\n");
+        Assert.Equal(-1, ForkSpellLists.ListLevel(w, pc, Sorcerer, Fourth));
+        pc.Classes[1].Level = 4;
+        Assert.Equal(4, ForkSpellLists.ListLevel(w, pc, Sorcerer, Fourth));
+        Assert.Equal(0, ForkSpellLists.GrantKnown(w, pc));                                // on the list, not yet known
+        pc.Classes[1].Level = 5;
+        Assert.Equal(4, ForkSpellLists.ListLevel(w, pc, Sorcerer, Fourth));               // the lowest row's level stays
+        Assert.Equal(1, ForkSpellLists.GrantKnown(w, pc));
+        Assert.Contains(Fourth, pc.Classes[0].KnownSpells[4]);
+        Assert.Equal(0, ForkSpellLists.GrantKnown(w, pc));
     }
 
     [DataFact]
@@ -119,6 +184,7 @@ public class ForkSpellListTests
     {
         var (f, w, pc) = Setup((Cleric, 4), (Wizard, 5)); using var _ = f;
         pc.Classes[0].Domain1 = 0; pc.Classes[0].Domain2 = 1;
+        Seed(pc);
         Table(w, "fork_extraslot", $"   Class Level Count CountArcane MinSpellLevel HighestOnce\n0  {Cleric} **** 2 1 3 1\n");
 
         var unchosen = ProgressionRules.Plan(w, pc, new LevelChoice { Class = Cleric, ExtraSlots = { 3, 1 } });
@@ -145,6 +211,12 @@ public class ForkSpellListTests
         Assert.Contains(next.Errors, e => e.Code == "extra-slots");
         var again = ProgressionRules.Plan(w, pc, new LevelChoice { Class = Cleric, ExtraSlots = { 3, 2 } });
         Assert.Contains(again.Errors, e => e.Code == "extra-slots" && e.Message.Contains("highest"));
+
+        // Taking the level back gives the slots back and frees the class.
+        Assert.True(CreatureRules.RemoveLastLevel(w, pc));
+        Assert.Equal(0, CreatureRules.SpellSlotBreakdown(w, pc, Cleric, 3).Chosen);
+        Assert.Equal(0, CreatureRules.SpellSlotBreakdown(w, pc, Cleric, 1).Chosen);
+        Assert.False(ProgressionRules.Plan(w, pc, new LevelChoice { Class = Cleric, ExtraSlots = { 3, 1 } }).ExtraSlots!.Fixed);
     }
 
     [DataFact]
@@ -193,5 +265,38 @@ public class ForkSpellListTests
         pc.Classes[0].KnownSpells[1].Add(MageArmor);
         CreatureRules.EnsureInit(w, pc);
         Assert.NotNull(SpellSlots.Find(w, pc, MageArmor, NwRules.MetaNone, Sorcerer, 0, false));
+    }
+
+    /// <summary>Request 362: ForkAtWill classes cast their known spells without a slot, and sub-radial children of them.</summary>
+    [DataFact]
+    public void AnAtWillClassCastsItsKnownSpellsWithoutASlot()
+    {
+        const int Fighter = 4;
+        var (f, w, pc) = Setup((Fighter, 5)); using var _ = f;
+        pc.Classes[0].KnownSpells[1].Add(MageArmor);
+        // Not marked yet: a fighter casts nothing.
+        Assert.Null(SpellSlots.Find(w, pc, MageArmor, NwRules.MetaNone, Fighter, 0, false));
+        ClassCells(w, (Fighter, "ForkAtWill", "1"));
+        var slot = SpellSlots.Find(w, pc, MageArmor, SpellSlots.MetaAny, -1, 0, false);
+        Assert.NotNull(slot);
+        Assert.True(slot!.AtWill);
+        Assert.Equal(Fighter, slot.Class);
+        Assert.Equal(1, slot.SpellLevel);
+        Assert.True(slot.CasterLevel >= 1);
+        SpellSlots.Spend(w, pc, slot);
+        SpellSlots.Spend(w, pc, slot);
+        Assert.NotNull(SpellSlots.Find(w, pc, MageArmor, NwRules.MetaNone, Fighter, 0, false));   // nothing used up, any number of times
+        Assert.Empty(pc.SpellSlotsLeft);
+        Assert.Null(SpellSlots.Find(w, pc, CureLight, NwRules.MetaNone, Fighter, 0, false));       // not known
+        Assert.Null(SpellSlots.Find(w, pc, MageArmor, NwRules.MetaEmpower, Fighter, 0, false));    // no metamagic
+
+        // A known spell with sub-radial spells casts them.
+        var spells = w.Resources.TwoDA("spells");
+        int parent = -1, child = -1;
+        for (int i = 0; i < spells.RowCount && parent < 0; i++)
+            if (spells.GetInt(i, "SubRadSpell1", -1) is int c and > 0 && SpellTable.Exists(w, c) && SpellTable.Exists(w, i)) (parent, child) = (i, c);
+        Assert.True(parent >= 0);
+        pc.Classes[0].KnownSpells[2].Add(parent);
+        Assert.NotNull(SpellSlots.Find(w, pc, child, NwRules.MetaNone, Fighter, 0, false));
     }
 }

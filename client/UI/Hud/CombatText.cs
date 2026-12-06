@@ -17,6 +17,12 @@ public partial class CombatText : Control
     public ClientSession Session = null!;
     public Camera3D Camera = null!;
     public static bool Enabled = true;
+    /// <summary>The one instance in the scene (the initiative bar floats the rolls through it).</summary>
+    public static CombatText? Instance;
+
+    /// <summary>Floats a line over a creature (an initiative roll).</summary>
+    public void Float(uint target, string text, Color? color = null, int size = 22, float life = 1.8f)
+        => Spawn(target, text, color ?? Palette.AccentBright, size, life, bold: true);
 
     sealed class Floater
     {
@@ -35,6 +41,7 @@ public partial class CombatText : Control
     {
         MouseFilter = MouseFilterEnum.Ignore;
         AnchorRight = AnchorBottom = 1;
+        Instance = this;
         Session.NotifyReceived += OnNotify;
     }
 

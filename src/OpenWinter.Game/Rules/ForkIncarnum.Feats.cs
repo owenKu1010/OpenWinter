@@ -63,8 +63,11 @@ public static partial class ForkIncarnum
     public static List<(string Container, string Name, int Capacity)> FeatContainers(World w, Creature c)
     {
         var t = w.Resources.TwoDA(FeatTable);
-        return OwnedFeats(w, c).Where(f => f.Kind == "CONTAINER")
+        var list = OwnedFeats(w, c).Where(f => f.Kind == "CONTAINER")
             .Select(f => (ContainerOf(f.Feat), t.Get(f.Row, "Name") is { Length: > 0 } n and not "****" ? n : t.Get(f.Row, "Label"), OtherCapacity(w, c))).ToList();
+        // The soulborn cleric's soul touch weapon is a receptacle while it is raised (request 428): no fork_inc_feat row, so the panel lists it here.
+        if (ForkSoulborn.TouchOn(w, c)) list.Add((ForkSoulborn.TouchReceptacle, "Soultouched Weapon", OtherCapacity(w, c)));
+        return list;
     }
 
     /// <summary>The hit points the feats give (Heart of Incarnum, Incarnum-Fortified Body).</summary>

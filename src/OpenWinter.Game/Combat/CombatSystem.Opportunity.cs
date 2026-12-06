@@ -14,15 +14,37 @@ namespace OpenWinter.Game.Combat;
 /// </summary>
 public sealed partial class CombatSystem
 {
-    int _combatReflexes = -2;
+    int _combatReflexes = -2, _flyby = -2;
+    /// <summary>Creature int locals (request 427): 1 = it has Combat Reflexes / Flyby Attack whatever its feat list says (a blueprint without the feat row).</summary>
+    public const string CombatReflexesLocal = "OW_COMBAT_REFLEXES", FlybyLocal = "OW_FLYBY";
 
-    /// <summary>Attacks of opportunity a creature may make per round.</summary>
+    /// <summary>The feat.2da row of a feat some content adds, by LABEL (any of the spellings), or -1.</summary>
+    int AddedFeat(ref int cache, params string[] labels)
+    {
+        if (cache != -2) return cache;
+        cache = -1;
+        if (Creature is { } r)
+            foreach (var l in labels)
+                if (r.FeatByLabel(l) is >= 0 and var f) { cache = f; break; }
+        return cache;
+    }
+
+    /// <summary>Combat Reflexes (PHB p.92): the feat labelled CombatReflexes, or the local <see cref="CombatReflexesLocal"/>.</summary>
+    public bool HasCombatReflexes(Creature c) =>
+        c.Locals.Ints.GetValueOrDefault(CombatReflexesLocal) != 0
+        || AddedFeat(ref _combatReflexes, "CombatReflexes", "COMBAT_REFLEXES", "COMBATREFLEXES") is >= 0 and var f && HasFeat(c, f);
+
+    /// <summary>Flyby Attack (MM p.304): the feat labelled FlybyAttack, or the local <see cref="FlybyLocal"/>.</summary>
+    public bool HasFlyby(Creature c) =>
+        c.Locals.Ints.GetValueOrDefault(FlybyLocal) != 0
+        || AddedFeat(ref _flyby, "FlybyAttack", "Flyby", "FLYBY", "FLY_BY", "FlyByAttack") is >= 0 and var f && HasFeat(c, f);
+
+    /// <summary>Attacks of opportunity a creature may make per round (Combat Reflexes: one more for each point of Dexterity bonus, under tabletop rules).</summary>
     public int MaxAttacksOfOpportunity(Creature c)
     {
         if (ForkManeuvers.InTotalDefense(c)) return 0;
         int n = Math.Max(0, RI("NUM_ATTACKS_OF_OPPORTUNITY", 1));
-        if (_combatReflexes == -2) _combatReflexes = Creature?.FeatByLabel("CombatReflexes") ?? -1;
-        if (_combatReflexes >= 0 && HasFeat(c, _combatReflexes))
+        if (HasCombatReflexes(c))
             n += Math.Max(0, CreatureRules.AbilityModifier(_world, c, NwRules.AbilityDex));
         return n;
     }
@@ -198,7 +220,26 @@ public sealed partial class CombatSystem
         return outcome;
     }
 
-    AttackOutcome? AttackOfOpportunityNow(Creature c, Creature target)
+    /// <summary>
+    /// A single attack of opportunity at <paramref name="penalty"/> off the roll, made now by <paramref name="c"/> (a trampled creature's
+    /// choice, request 380 follow-up): false when it does not threaten the target or has none left.
+    /// </summary>
+    public bool OpportunityWithPenalty(Creature c, Creature target, int penalty) =>
+        ForkClassRules.Pnp(_world) && Threatens(c, target) && AttackOfOpportunityNow(c, target, penalty) != null;
+
+    /// <summary>
+    /// One free melee attack with the main weapon at full bonus (request 451): it costs no action, uses none of the round's attacks of opportunity and
+    /// draws none itself (an attack of opportunity kind provokes nothing). Null when the target is not in reach or either is dead; tabletop rules only.
+    /// </summary>
+    public AttackOutcome? FreeMeleeAttack(Creature c, Creature target)
+    {
+        if (!ForkClassRules.Pnp(_world) || c.IsDead || target.IsDead || HitPoints.IsDead(target) || Creature is not { } r || !Threatens(c, target)) return null;
+        var a = Rules.Context(c, target, OpportunityWeapon(r, c), false, Dice);
+        a.Kind = AttackKind.Opportunity;
+        return Resolve(a);
+    }
+
+    AttackOutcome? AttackOfOpportunityNow(Creature c, Creature target, int penalty = 0)
     {
         var s = State(c);
         Counters(s);
@@ -206,6 +247,7 @@ public sealed partial class CombatSystem
         s.AttacksOfOpportunity++;
         var a = Rules.Context(c, target, OpportunityWeapon(r, c), false, Dice);
         a.Kind = AttackKind.Opportunity;
+        a.Penalty = penalty;
         bool idle = TargetOf(c) == GameObject.InvalidId && !(c.Actions.Count > 0 && c.Actions[0] is AttackAction);
         var outcome = Resolve(a);
         if (idle && !c.IsDead && !target.IsDead && !HitPoints.IsDead(target))

@@ -13,7 +13,7 @@ namespace OpenWinter.Game.Rules;
 public static class ForkPnpClassTables
 {
     public const string PreReqColumn = "ForkPnpPreReq", AlignColumn = "ForkPnpAlignRestrict", AlignTypeColumn = "ForkPnpAlignRstrctType",
-        BonusColumn = "ForkPnpBonusFeats";
+        BonusColumn = "ForkPnpBonusFeats", ClassicBonusColumn = "ForkClassicBonusFeats";
 
     static string Cell(World w, int cls, string column) => cls < 0 ? "" : w.Resources.TwoDA("classes").Get(cls, column).Trim();
 
@@ -50,7 +50,11 @@ public static class ForkPnpClassTables
     /// ("" for none; request 270): under tabletop rules a row that fills ForkPnpBonusFeats has it in place of
     /// BonusFeatsTable.
     /// </summary>
-    public static string BonusFeatsTable(World w, int cls) => PnpBonus(w, cls) ?? Cell(w, cls, "BonusFeatsTable");
+    public static string BonusFeatsTable(World w, int cls) => PnpBonus(w, cls) ?? ClassicBonus(w, cls) ?? Cell(w, cls, "BonusFeatsTable");
+
+    /// <summary>Request 461, 2: under the classic rules a row that fills ForkClassicBonusFeats has that bonus feat table in place of BonusFeatsTable (a man-at-arms's old numbers; the plain column is then the tabletop book's).</summary>
+    static string? ClassicBonus(World w, int cls) =>
+        !ForkRaceGaps.Tabletop(w) && Cell(w, cls, ClassicBonusColumn) is { Length: > 0 } t && t != "****" ? t : null;
 
     /// <summary>The class's AlignRestrict and AlignRstrctType under the rules in play.</summary>
     public static (int Restrict, int Type) Alignment(World w, int cls)
@@ -65,7 +69,7 @@ public static class ForkPnpClassTables
     {
         if (!string.Equals(table, "classes", StringComparison.OrdinalIgnoreCase)) return null;
         if (string.Equals(column, "PreReqTable", StringComparison.OrdinalIgnoreCase)) return PnpTable(w, row);
-        if (string.Equals(column, "BonusFeatsTable", StringComparison.OrdinalIgnoreCase)) return PnpBonus(w, row);
+        if (string.Equals(column, "BonusFeatsTable", StringComparison.OrdinalIgnoreCase)) return PnpBonus(w, row) ?? ClassicBonus(w, row);
         bool restrict = string.Equals(column, "AlignRestrict", StringComparison.OrdinalIgnoreCase);
         if (!restrict && !string.Equals(column, "AlignRstrctType", StringComparison.OrdinalIgnoreCase)) return null;
         if (PnpAlign(w, row) is not { } a) return null;

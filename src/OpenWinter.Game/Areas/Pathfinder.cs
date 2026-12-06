@@ -13,20 +13,20 @@ public sealed class Pathfinder
     public const float Cell = 0.5f;
     /// <summary>The ledge a step of the path may take (a climber's is far higher).</summary>
     float MaxStep => _climb ? Rules.CreatureRules.ClimbStep : 0.9f;
-    readonly bool _climb, _burrow;
+    readonly bool _climb, _burrow, _ethereal;
 
     readonly Area _area;
     readonly bool _passClosedDoors, _swim, _fly;
     /// <summary>The ground this finder plans over: swimmers' includes deep water, fliers' lava and pits too.</summary>
-    Walkmesh Ground => _burrow ? _area.Walkmesh.Burrowing : _climb ? _area.Walkmesh.Climbing
+    Walkmesh Ground => _ethereal ? _area.Walkmesh.Ethereal : _burrow ? _area.Walkmesh.Burrowing : _climb ? _area.Walkmesh.Climbing
         : _fly ? _area.Walkmesh.Flying : _swim ? _area.Walkmesh.Swimming : _area.Walkmesh;
     readonly int _w, _h;
     readonly float[] _height; // NaN = not walkable
     int _version = -1;
 
-    public Pathfinder(Area area, bool passClosedDoors = false, bool swim = false, bool fly = false, bool climb = false, bool burrow = false)
+    public Pathfinder(Area area, bool passClosedDoors = false, bool swim = false, bool fly = false, bool climb = false, bool burrow = false, bool ethereal = false)
     {
-        _swim = swim; _fly = fly; _climb = climb; _burrow = burrow;
+        _swim = swim; _fly = fly; _climb = climb; _burrow = burrow; _ethereal = ethereal;
         _area = area;
         _passClosedDoors = passClosedDoors;
         _w = (int)MathF.Ceiling(area.Width * Area.TileSize / Cell);
@@ -140,9 +140,11 @@ public sealed class Pathfinder
     /// just inside it.
     /// </summary>
     public List<Vector3>? FindPath(Vector3 start, Vector3 goal, int maxNodes = 60000, List<(Vector2 Centre, float Radius)>? obstacles = null,
-        float radius = 0)
+        float radius = 0, Func<float, float, int>? hardness = null)
     {
         _radius = radius;
+        _hard = hardness;
+        _levels.Clear();
         _obstacles.Clear();
         if (obstacles != null)
             foreach (var (centre, reach) in obstacles)
@@ -221,7 +223,7 @@ public sealed class Pathfinder
                     if (MathF.Abs(_height[ni] - cz) > MaxStep * 0.6f) continue;
                     // The step between the two cells must be walkable too (a footprint or wall thinner than a cell).
                     if (!Edge(cur, ni, (dy + 1) * 3 + dx + 1)) continue;
-                    float cost = _g[cur] + (dx != 0 && dy != 0 ? 1.4142f : 1f);
+                    float cost = _g[cur] + (dx != 0 && dy != 0 ? 1.4142f : 1f) * StepWeight(nx, ny);
                     if (_seen[ni] == search && _g[ni] <= cost) continue;
                     _seen[ni] = search;
                     _g[ni] = cost;
@@ -385,9 +387,35 @@ public sealed class Pathfinder
     }
 
     /// <summary>A straight walk: the walkmesh allows it and it passes no obstacle.</summary>
+    // Difficult ground (request 146, DMG p.89-90: a square of it costs double, very difficult four times): the route weighs a step on it by
+    // what the walk there costs, and no straight stretch is walked over ground worse than both of its ends stand on.
+    Func<float, float, int>? _hard;
+    readonly Dictionary<long, int> _levels = new();
+
+    int Level(float x, float y)
+    {
+        if (_hard == null) return 0;
+        long key = ((long)MathF.Floor(x / (Cell * 0.5f)) << 32) ^ (uint)(int)MathF.Floor(y / (Cell * 0.5f));
+        if (!_levels.TryGetValue(key, out int level)) _levels[key] = level = Math.Clamp(_hard(x, y), 0, 2);
+        return level;
+    }
+
+    float StepWeight(int cx, int cy) => Level((cx + 0.5f) * Cell, (cy + 0.5f) * Cell) switch { 0 => 1f, 1 => 2f, _ => 4f };
+
+    bool Even(Vector3 from, Vector3 to)
+    {
+        if (_hard == null) return true;
+        int cap = Math.Min(Level(from.X, from.Y), Level(to.X, to.Y));
+        float dist = Vector2.Distance(new(from.X, from.Y), new(to.X, to.Y));
+        int steps = (int)MathF.Ceiling(dist / (Cell * 0.5f));
+        for (int i = 1; i < steps; i++)
+            if (Level(from.X + (to.X - from.X) * i / steps, from.Y + (to.Y - from.Y) * i / steps) > cap) return false;
+        return true;
+    }
+
     bool Clear(Vector3 from, Vector3 to)
     {
-        if (!Walkable(from, to)) return false;
+        if (!Walkable(from, to) || !Even(from, to)) return false;
         if (_obstacles.Count == 0) return true;
         var a = new Vector2(from.X, from.Y);
         var ab = new Vector2(to.X, to.Y) - a;
@@ -501,11 +529,12 @@ public sealed partial class Area
 {
     Pathfinder? _pathfinder, _movementPathfinder, _swimPathfinder, _swimMovementPathfinder, _flyPathfinder, _flyMovementPathfinder;
 
-    Pathfinder? _climbPathfinder, _climbMovementPathfinder, _burrowPathfinder;
+    Pathfinder? _climbPathfinder, _climbMovementPathfinder, _burrowPathfinder, _etherealPathfinder;
 
     /// <summary>The finder for a mover: through closed doors or not, over deep water too for swimmers.</summary>
-    public Pathfinder PathfinderFor(bool passClosedDoors, bool swim, bool fly = false, bool climb = false, bool burrow = false) =>
-        burrow ? _burrowPathfinder ??= new Pathfinder(this, burrow: true)
+    public Pathfinder PathfinderFor(bool passClosedDoors, bool swim, bool fly = false, bool climb = false, bool burrow = false, bool ethereal = false) =>
+        ethereal ? _etherealPathfinder ??= new Pathfinder(this, passClosedDoors: true, ethereal: true)   // 接口 330
+        : burrow ? _burrowPathfinder ??= new Pathfinder(this, burrow: true)
         : climb ? (passClosedDoors ? _climbMovementPathfinder ??= new Pathfinder(this, passClosedDoors: true, climb: true) : _climbPathfinder ??= new Pathfinder(this, climb: true))
         : fly ? (passClosedDoors ? _flyMovementPathfinder ??= new Pathfinder(this, passClosedDoors: true, fly: true) : _flyPathfinder ??= new Pathfinder(this, fly: true))
         : !swim ? (passClosedDoors ? MovementPathfinder : Pathfinder)

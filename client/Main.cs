@@ -33,6 +33,7 @@ public partial class Main : Node3D
     Minimap? _minimap;
     public ExaminePanel Examine = null!;
     public ClassPanelWindow ClassPanel = null!;
+    public UI.GraftWindow Graft = null!;
     Interaction _interaction = null!;
     public SpellCasting Casting = null!;
     public SpellbookPanel Spellbook = null!;
@@ -357,6 +358,7 @@ public partial class Main : Node3D
         var speech = new UI.HudParts.SpeechText { Session = _session, Camera = _camera, Interaction = _interaction };
         speechLayer.AddChild(speech);
         _session.SpeechReceived += speech.Say;
+        _session.Space.AddChild(new Views.IllusionView { Session = _session, SayAt = speech.SayAt });   // request 417: images and sounds
         AddChild(new UI.HudParts.Cursors { Session = _session, Interaction = _interaction, State = hudState });
         _session.Space.AddChild(new CommandReticle { Session = _session });
         var effects = new Views.EffectPlayer { Session = _session };
@@ -364,6 +366,10 @@ public partial class Main : Node3D
         _session.NotifyReceived += effects.Handle;
         Casting = new SpellCasting { Session = _session, Interaction = _interaction };
         hud.FormSlot.AddChild(new FormAbilityBar { Session = _session, Casting = Casting }); // needs Casting
+        // 需求 183／406: a beholder's eye rays, a row above the form abilities.
+        var eyeSlot = new CenterContainer { Name = "EyeRaySlot", AnchorLeft = 0.5f, AnchorRight = 0.5f, AnchorTop = 1, AnchorBottom = 1, OffsetLeft = -240, OffsetRight = 240, OffsetTop = -286, OffsetBottom = -230, MouseFilter = Control.MouseFilterEnum.Ignore };
+        hud.AddChild(eyeSlot);
+        eyeSlot.AddChild(new UI.EyeRayBar { Session = _session, Casting = Casting });
         Spellbook = SpellbookPanel.Create(_session, Casting);
         // 「快速增益 → 对队友施放」要挑人，队伍名单直接从 HUD 状态取
         Spellbook.PartySource = () => _hudState?.Party ?? (IReadOnlyList<UI.HudParts.Vitals>)Array.Empty<UI.HudParts.Vitals>();
@@ -379,6 +385,18 @@ public partial class Main : Node3D
         ActionBar = new ActionBar { Session = _session, Casting = Casting };
         hud.ActionBarSlot.AddChild(ActionBar);
         hud.TurnSlot.AddChild(new TurnBar { Session = _session });
+        // Turn-based encounter: the initiative bar (top) and the ring of how far the one acting may still walk (under the feet).
+        var initiative = new UI.InitiativeBar { Session = _session };
+        initiative.FocusOn = FocusTurn;
+        initiative.SetTurnHighlight = v => _interaction.TurnHighlight = v;
+        initiative.SetHoverHighlight = v => _interaction.BoardHover = v;
+        initiative.OpenRadial = id =>
+        {
+            if (_session.Objects.TryGetValue(id, out var view) && IsInstanceValid(view))
+                _interaction.OpenRadial?.Invoke(view, GetViewport().GetMousePosition());
+        };
+        hud.InitiativeSlot.AddChild(initiative);
+        hud.AddChild(new UI.TurnRange { Session = _session });
         hud.PowerAttackSlot.AddChild(new PowerAttackChip { Session = _session });
         hud.ExpertiseSlot.AddChild(new PowerAttackChip { Session = _session, Kind = "ea" });
         PowerAttackWindow.Layer = hud;
@@ -395,10 +413,22 @@ public partial class Main : Node3D
         ActionBar.ClassPanel = ClassPanel;
         // The status channel (ForkStatus): rows without a group are the strip's chips, rows with one join the class panel.
         hud.Status.User = ClassPanel.User;
-        hud.Status.Grouped = rows => ClassPanel.SetStatusGroups(rows, hud.Status.Press);
+        // The graft panel (request 234): a script opens it ("graft-panel"); the class panel's Grafts group gets a button for it.
+        Graft = UI.GraftWindow.Create(_session);
+        hud.AddChild(Graft);
+        hud.Status.Grouped = rows => ClassPanel.SetStatusGroups(UI.GraftWindow.WithOpenRow(rows), r =>
+        {
+            if (r.Act == UI.GraftWindow.OpenAct) Graft.Open(0);
+            else hud.Status.Press(r);
+        });
         // The key works under both interfaces (the classic one has no button for it); nothing to show, nothing opens.
         _input.ToggleClassPanel = () => { if (ClassPanel.Visible || ClassPanel.Groups.Count > 0) ClassPanel.Toggle(); };
         hud.AddChild(new CraftWindow { Session = _session });
+        hud.AddChild(new UI.HudParts.SecondSight { Session = _session });   // request 417: a far eye's view
+        hud.AddChild(new DragonRiteWindow { Session = _session });   // request 425: the dragonblood rebirth
+        var enchant = new EnchantWindow { Session = _session };
+        hud.AddChild(enchant);
+        hud.OpenCraft = enchant.Open;
         hud.QuickbarSlot2.AddChild(new ActionBar { Session = _session, Casting = Casting, Main = ActionBar, RowPage = 1 });
         hud.QuickbarSlot3.AddChild(new ActionBar { Session = _session, Casting = Casting, Main = ActionBar, RowPage = 2 });
         Spellbook.AddToQuickbar = ActionBar.Add;
@@ -441,7 +471,12 @@ public partial class Main : Node3D
         };
         AddChild(buffs);
         AddChild(new IncarnumWindow { Session = _session });
-        playerFx.OpenBuffs = buffs.Toggle;        AddChild(new GuiPanels { Session = _session, Input_ = _input }); // SetGuiPanelDisabled, PopUpGUIPanel, GUI events
+        playerFx.OpenBuffs = buffs.Toggle;
+        // PRC8 windows with a panel of our own open that panel instead (C-PRC舊介面盤點). Not PRC8's spellbook yet: its
+        // incarnum and rune scar pages have no panel here.
+        Nui.Replaced["prc_psi_cfg"] = Spellbook.ShowPsionics;
+        Nui.Replaced["nui_prc_power_attack_window"] = () => PowerAttackWindow.OpenPrc(_session);
+        Nui.Replaced["DurationNUI"] = () => { if (!buffs.Visible) buffs.Toggle(); };        AddChild(new GuiPanels { Session = _session, Input_ = _input }); // SetGuiPanelDisabled, PopUpGUIPanel, GUI events
         var saves = SaveLoadPanel.Create(_session);
         saves.Input_ = _input;
         saves.Feedback = text => chat.Feedback(text);
@@ -510,6 +545,10 @@ public partial class Main : Node3D
         // Spells an earlier version lost: the server offers them again once the player is in the game.
         hud.AddChild(UI.CharGen.SpellRelearnWindow.Create(_session));
         UI.PackMissingNotice.Watch(_session, hud);
+        UI.HomeIntroNotice.Watch(_session, hud);
+        UI.FatePrompt.Watch(_session, hud);
+        UI.PrcOptionsNotice.Watch(_session, hud);
+        UI.RulesInfo.Watch(_session);
         Character.LevelUpRequested = () => UI.Classic.Creation.ClassicCreation.OpenLevelUp(levelUp.Open);
         hud.OpenCharacter = Character.Toggle;
         hud.OpenInventory = Inventory.Toggle;
@@ -526,6 +565,7 @@ public partial class Main : Node3D
         AddChild(worldFx);
         _session.NotifyReceived += worldFx.Handle;
         if (_args.TryGetValue("capture-chargen", out var chargenDir)) _ = CaptureChargen(chargenDir, select, chargen, levelUp);
+        if (_args.TryGetValue("capture-graft", out var graftDir)) _ = CaptureGraft(graftDir, select);
         if (_args.TryGetValue("capture-verify", out var verifyDir)) CaptureVerify(verifyDir, select, chargen, levelUp); // client/MainVerifyCapture.cs
         if (_args.TryGetValue("capture-classic-chargen", out var classicChargenDir)) _ = UI.Classic.Creation.CreationCapture.Run(classicChargenDir, select, _session, Shot, Wait, () => GetTree().Quit());
         // Chat entry and the Dungeon Master client (dormant unless the server says we are a DM: --dm [--dm-password pw]).
@@ -533,6 +573,8 @@ public partial class Main : Node3D
         hud.AddChild(chatInput);
         _dm = UI.DM.DmUi.Create(_session, _camera, _interaction, chat, chatInput);
         AddChild(_dm);
+        // 城主工具台（Ctrl+D）：非城主時 ToggleBoard 直接忽略，所以一般玩家按了不會有反應。
+        _input.OpenDmBoard = _dm.ToggleBoard;
         AttachFrontEnd(hud, saves, select); // loading screen, game menu, options (Main.FrontEnd.cs)
         AttachPortal(chat); // ActivatePortal's prompt (Main.Portal.cs)
         // The classic interface (Options → Interface → Interface style, or --ui classic) replaces the modern pieces it has built.
@@ -606,10 +648,63 @@ public partial class Main : Node3D
 
     uint _cameraControlledId;
 
+    // Turn-based: the camera glides to whoever acts (an anchor moves to it, then the camera takes the creature itself), and
+    // goes back to the player's own character when they move it. After woodheader358's FocusTurn/GlideToView, rewritten.
+    Node3D? _focusAnchor;
+    Node3D? _focusGoal;
+
+    void FocusTurn(uint id)
+    {
+        if (!_attached || _session == null) return;
+        if (id == 0 || id == _session.ControlledId) { GlideToView(_session.Controlled); return; }
+        if (_session.Objects.TryGetValue(id, out var view) && IsInstanceValid(view)) GlideToView(view);
+    }
+
+    void GlideToView(Node3D? view)
+    {
+        if (view == null) return;
+        if (_focusAnchor != null && IsInstanceValid(_focusAnchor) && _camera.Target == _focusAnchor && _focusGoal == view) return;
+        if (_camera.Target == view && _focusGoal == null) return;
+        _focusGoal = view;
+        if (_focusAnchor == null || !IsInstanceValid(_focusAnchor))
+        {
+            _focusAnchor = new Node3D();
+            _session.Space.AddChild(_focusAnchor);
+            _focusAnchor.Position = _camera.Target is { } t && IsInstanceValid(t) ? t.Position : view.Position;
+        }
+        _camera.Target = _focusAnchor;
+    }
+
     public override void _Process(double delta)
     {
         OpenWinter.Client.Diag.FrameLog.Sample(delta);
         if (_session == null) return; // still on the main menu
+        if (_focusAnchor != null || _focusGoal != null)
+        {
+            bool anchorOk = _focusAnchor != null && IsInstanceValid(_focusAnchor);
+            bool goalOk = _focusGoal != null && IsInstanceValid(_focusGoal) && _focusGoal.IsInsideTree();
+            if (!anchorOk || !goalOk)
+            {
+                // The goal is gone: back to the player, never leave the camera on an anchor.
+                _camera.Target = _session.Controlled is { } back && IsInstanceValid(back) ? back : null;
+                if (anchorOk) _focusAnchor!.QueueFree();
+                _focusAnchor = null;
+                _focusGoal = null;
+            }
+            else
+            {
+                var to = _focusGoal!.Position;
+                if (_focusAnchor!.Position.DistanceTo(to) < 0.15f) { _camera.Target = _focusGoal; _focusGoal = null; _focusAnchor.QueueFree(); _focusAnchor = null; }
+                else _focusAnchor.Position = _focusAnchor.Position.Lerp(to, Mathf.Clamp((float)(6.0 * delta), 0f, 1f));
+            }
+        }
+        // The camera was lent to the bar: a key to move gives it back.
+        if (_attached && _camera.Target != null && _session.Controlled is { } actor && _camera.Target != actor && Gameplay.PlayerInput.KeyInput != Vector2.Zero)
+        {
+            _camera.Target = actor;
+            _camera.Snap();
+        }
+        if (_server != null) OpenWinter.Client.Editor.ScriptDebugSession.Attach(_server.World.Scripts); // Editor/ScriptDebugSession.cs: breakpoints set in the editor
         // A loaded game (or area change) replaces the player's view: follow the new one.
         if (_attached && _session.Controlled is { } now && (_cameraControlledId != _session.ControlledId || _camera.Target == null || !IsInstanceValid(_camera.Target))) { _cameraControlledId = _session.ControlledId; _camera.Target = now; _camera.Snap(); }
         if (_attached || _session.Controlled == null) return;
@@ -621,6 +716,10 @@ public partial class Main : Node3D
         else if (_args.TryGetValue("capture", out var dir)) _ = Capture(dir);
         else if (_args.TryGetValue("capture-ui", out var uiDir)) _ = CaptureUi(uiDir);
         else if (_args.TryGetValue("capture-class-panel", out var classPanelDir)) _ = CaptureClassPanel(classPanelDir);
+        else if (_args.TryGetValue("capture-moon", out var moonDir)) _ = CaptureMoon(moonDir);
+        else if (_args.TryGetValue("capture-lycan", out var lycanDir)) _ = CaptureLycan(lycanDir);
+        else if (_args.TryGetValue("capture-lycan-panel", out var lycanPanelDir)) _ = CaptureLycanPanel(lycanPanelDir);
+        else if (_args.TryGetValue("capture-lycan-real", out var lycanRealDir)) _ = CaptureLycanReal(lycanRealDir);
         else if (_args.TryGetValue("capture-action-queue", out var actionQueueDir)) _ = CaptureActionQueue(actionQueueDir);
         else if (_args.TryGetValue("capture-drop-freeze", out var dropFreezeDir)) _ = CaptureDropFreeze(dropFreezeDir);
         else if (_args.TryGetValue("capture-hotbar-state", out var hotbarStateDir)) _ = CaptureHotbarState(hotbarStateDir);
@@ -995,9 +1094,11 @@ public partial class Main : Node3D
         // Another familiar (the pseudo dragon), then a druid's animal companion, then back to the wizard.
         gen.Character.Level.Familiar = gen.Model!.Familiars.Values.FirstOrDefault(f => f.Name.Contains("Pseudo", StringComparison.OrdinalIgnoreCase))?.Id ?? 0;
         gen.Character.Level.FamiliarName = "Ember";
+        gen.Character.Level.Variants.Add("Tomekeeper");     // a class variant taken (the card is selected, those that clash with it are greyed)
         gen.GoTo(UI.CharGen.CharGenWindow.Step.Options);
         await Wait(1.5);
         await Shot(dir, "08b_familiar");
+        gen.Character.Level.Variants.Clear();
         gen.SetClass(3);
         gen.Recommend("all");
         await Wait(1.2);
@@ -1058,6 +1159,13 @@ public partial class Main : Node3D
         lvl.SetClass(10);
         await Wait(1.0);
         await Shot(dir, "17_levelup_class");
+        lvl.GoTo(UI.CharGen.LevelUpWindow.Step.Options);
+        await Wait(1.2);
+        await Shot(dir, "17a_levelup_options");
+        lvl.Choice.SubLevel = "Elven_Scholar";            // the substitution level taken (the card is selected)
+        lvl.GoTo(UI.CharGen.LevelUpWindow.Step.Options);
+        await Wait(1.2);
+        await Shot(dir, "17a2_levelup_sublevel_selected");
         // Multiclassing into druid brings the animal companion choice, with its preview.
         lvl.SetClass(3);
         await Wait(1.0);
@@ -1077,6 +1185,7 @@ public partial class Main : Node3D
         lvl.GoTo(UI.CharGen.LevelUpWindow.Step.Confirm);
         await Wait(0.6);
         await Shot(dir, "20_levelup_confirm");
+        lvl.Choice.SubLevel = "Elven_Scholar";
         lvl.Apply();
         await Wait(1.5);
         await Shot(dir, "21_after_levelup");
@@ -1192,6 +1301,43 @@ public partial class Main : Node3D
         }
         Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = MouseButton.Left, Pressed = false, Position = b, GlobalPosition = b });
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+    }
+
+    /// <summary>--capture-graft dir: the graft panel with made-up offers (no table rows ship yet), all and only-ready.</summary>
+    async Task CaptureGraft(string dir, CharacterSelectPanel select)
+    {
+        System.IO.Directory.CreateDirectory(dir);
+        await Wait(2.5);
+        select.Visible = false;
+        Graft.Open(0);
+        Graft.Receive(UI.GraftWindow.Sample());
+        await Wait(0.8);
+        Graft.PointAt("EYES");
+        await Wait(0.2);
+        await Shot(dir, "graft_all");
+        // Tall enough to show every card (the construct ones are at the foot), pointing at the arms.
+        var (size, at) = (Graft.Size, Graft.Position);
+        Graft.Size = new Vector2(860, 880);
+        Graft.Position = ((GetViewport().GetVisibleRect().Size - Graft.Size) / 2).Floor();
+        Graft.PointAt("ARMS");
+        await Wait(0.4);
+        await Shot(dir, "graft_tall");
+        (Graft.Size, Graft.Position) = (size, at);
+        Graft.PointAt("SKIN");
+        await Wait(0.2);
+        await Shot(dir, "graft_taken");
+        Graft.PointAt("");
+        Graft.ShowOnlyReady(true);
+        await Wait(0.4);
+        await Shot(dir, "graft_ready");
+        Graft.ShowOnlyReady(false);
+        Graft.Receive(UI.GraftWindow.Sample() with { Job = 5 });
+        await Wait(0.4);
+        await Shot(dir, "graft_job");
+        Graft.Receive(UI.GraftWindow.Sample(empty: true));
+        await Wait(0.4);
+        await Shot(dir, "graft_empty");
+        GetTree().Quit();
     }
 
     async Task Wait(double seconds) => await ToSignal(GetTree().CreateTimer(seconds), SceneTreeTimer.SignalName.Timeout);

@@ -74,7 +74,7 @@ static partial class CreaturePlugin
     {
         var c = n.PopObject<Creature>();
         if (c == null || c.PolymorphForm != null || !c.Equipment.TryGetValue(EquipSlot.Chest, out var armour)) { n.Push(0); return; }
-        n.Push(-Math.Abs(n.World.Resources.TwoDA("armor").GetInt(CreatureRules.ArmourItemAC(n.World, armour), "ACCHECK")));
+        n.Push(-Rules.ForkMithral.Check(n.World, armour, Math.Abs(n.World.Resources.TwoDA("armor").GetInt(CreatureRules.ArmourItemAC(n.World, armour), "ACCHECK"))));
     }
 
     /// <summary>A shield's skill penalty, as a negative number (nwserver: a tower shield -10).</summary>
@@ -83,7 +83,7 @@ static partial class CreaturePlugin
     {
         var c = n.PopObject<Creature>();
         if (c == null || c.PolymorphForm != null || !c.Equipment.TryGetValue(EquipSlot.LeftHand, out var shield)) { n.Push(0); return; }
-        n.Push(-Math.Abs(n.World.Resources.TwoDA("baseitems").GetInt(shield.BaseItem, "ArmorCheckPen")));
+        n.Push(-Rules.ForkMithral.Check(n.World, shield, Math.Abs(n.World.Resources.TwoDA("baseitems").GetInt(shield.BaseItem, "ArmorCheckPen"))));
     }
 
     [NwnxFunc("Creature", "GetMaxAttackRange")]

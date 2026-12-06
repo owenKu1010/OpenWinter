@@ -19,7 +19,7 @@ namespace OpenWinter.Game.Rules;
 /// fork_grafttype.2da, a row a kind: Label, Feat (the Graft Flesh feat of that kind), CreatorRace (the maker's race;
 /// empty: any), Limit (how many grafts of the kind a body carries; 0: any number) and Exclusive (1: a body with one
 /// carries no graft of another kind). A maker knows a kind by its feat and race, or by the int local
-/// OW_GRAFT_KNOW_&lt;Label&gt;, which asks no race (the fleshwarper's graft mastery).
+/// OW_GRAFT_KNOW_&lt;Label&gt; or the optional column KnowFeat (a feat row), which ask no race (the fleshwarper's graft mastery).
 /// </para>
 /// <para>
 /// Making (<see cref="Begin"/>): half the price in gold and the XP are paid as the work starts; it takes a day of
@@ -286,12 +286,27 @@ public static class ForkGraft
 
     // ---- Who can make what -------------------------------------------------------
 
+    /// <summary>
+    /// 接口 334: whether the creature has anything to do at a graft panel as a maker: it knows at least one kind
+    /// (<see cref="Knows"/> above 0) or holds a spare still good (<see cref="Spare"/>).
+    /// </summary>
+    public static bool CanMakeAny(World w, Creature c)
+    {
+        var k = Kinds(w);
+        for (int kind = 0; kind < k.RowCount; kind++)
+            if (Knows(w, c, kind) > 0) return true;
+        foreach (var name in c.Locals.Strings.Keys.Where(n => n.StartsWith(SpareLocal, StringComparison.Ordinal)).ToList())
+            if (int.TryParse(name.AsSpan(SpareLocal.Length), out int graft) && Spare(w, c, graft) > 0) return true;
+        return false;
+    }
+
     /// <summary>How the maker knows the kind: 0 not at all, 1 by its feat (and race), 2 by OW_GRAFT_KNOW_&lt;Label&gt; (no race asked), 3 a graft of no kind.</summary>
     public static int Knows(World w, Creature maker, int kind)
     {
         if (kind < 0) return 3;
         var k = Kinds(w);
         if (maker.Locals.Ints.GetValueOrDefault(KnowLocal + Cell(k, kind, "Label").ToUpperInvariant()) != 0) return 2;
+        if (k.GetInt(kind, "KnowFeat", -1) is >= 0 and var knowFeat && CreatureRules.HasFeat(w, maker, knowFeat, ignoreUses: true)) return 2;   // request 456 (48): the fleshwarper's graft mastery feats, no race asked
         int feat = k.GetInt(kind, "Feat", -1);
         if (feat < 0 || !CreatureRules.HasFeat(w, maker, feat, ignoreUses: true)) return 0;
         int race = k.GetInt(kind, "CreatorRace", -1);
@@ -427,10 +442,10 @@ public static class ForkGraft
 
     /// <summary>A kind with Lab 1 is worked on only in a quiet, fitted place: an area with the int local OW_GRAFT_LAB.</summary>
     public static bool Place(World w, Creature maker, int graft) =>
-        !KindFlag(w, graft, "Lab") || w.Whereabouts(maker).Area is { } area && area.Locals.Ints.GetValueOrDefault(LabLocal) != 0;
+        ForkGraftWorkshop.IsVirtual(maker) || !KindFlag(w, graft, "Lab") || w.Whereabouts(maker).Area is { } area && area.Locals.Ints.GetValueOrDefault(LabLocal) != 0;
 
-    static bool Near(World w, Creature a, Creature b) =>
-        a == b || w.Whereabouts(a).Area is { } area && area == w.Whereabouts(b).Area && System.Numerics.Vector3.Distance(a.Position, b.Position) <= ReachMetres + 0.5f;
+    public static bool Near(World w, Creature a, Creature b) =>
+        ForkGraftWorkshop.IsVirtual(a) ? ForkGraftWorkshop.Present(w, a, b) : a == b || w.Whereabouts(a).Area is { } area && area == w.Whereabouts(b).Area && System.Numerics.Vector3.Distance(a.Position, b.Position) <= ReachMetres + 0.5f;
 
     /// <summary>Starts the work: pays the gold and the XP and sits down to it. <see cref="Ok"/>, or <see cref="Refusal"/>'s code.</summary>
     public static int Begin(World w, Creature maker, Creature bearer, int graft)
@@ -471,7 +486,7 @@ public static class ForkGraft
         return Resume(w, surgeon);
     }
 
-    static void Note(World w, Creature maker, Creature bearer, int job, int hours)
+    internal static void Note(World w, Creature maker, Creature bearer, int job, int hours)
     {
         Clear(maker);
         maker.Locals.Ints[JobLocal] = job;
@@ -524,11 +539,12 @@ public static class ForkGraft
         if (job.Bearer is not { IsDead: false } bearer || !Near(w, maker, bearer)) return TooFar;
         if (maker.InCombat || bearer.InCombat) return Fighting;
         if (!Place(w, maker, job.Graft)) return NoPlace;
-        bool spells = !job.Removal && maker.Locals.Ints.GetValueOrDefault(JobSpareLocal) == 0;
+        bool spells = !job.Removal && maker.Locals.Ints.GetValueOrDefault(JobSpareLocal) == 0 && maker.Locals.Ints.GetValueOrDefault(ForkGraftShop.FreeLocal) == 0;   // a grafter hired by the hour has the spells (request 465)
         if (spells && MissingSpell(w, maker, job.Graft) >= 0) return NoSpell;
         if (spells)
             foreach (int spell in Spells(w, job.Graft))
                 if (Ready(w, maker, spell) is { } slot) OpenWinter.Game.Spells.SpellSlots.Spend(w, maker, slot);
+        if (ForkGraftWorkshop.IsVirtual(maker)) ForkGraftWorkshop.Begin(w, maker);
         int hours = Sitting(w, maker);
         maker.Locals.Strings[JobDueLocal] = (w.Clock.TotalMs + hours * w.Clock.HourMs).ToString();
         if (hours >= SittingHours) maker.Locals.Strings[JobNextLocal] = (w.Clock.TotalMs + 24 * w.Clock.HourMs).ToString();
@@ -569,6 +585,7 @@ public static class ForkGraft
         }
         if (Stamp(maker, JobIdleLocal) is > 0 and var dead && dead <= w.Clock.TotalMs)
         {
+            ForkGraftShop.Refund(w, maker);   // request 465: what was paid for the part not made comes back
             Clear(maker);
             NwnxEvent.Begin(w, Event, maker)?.Add("GRAFT", job.Graft).Add("EVENT", Died).Add("MAKER", maker).Add("WITHERED", 0).Fire();
         }
@@ -616,6 +633,7 @@ public static class ForkGraft
         maker.Locals.Strings.Remove(JobNextLocal);
         maker.Locals.Strings.Remove(JobIdleLocal);
         maker.Locals.Objects.Remove(JobOnLocal);
+        ForkGraftShop.Forget(maker);
         if (Sittings.TryGetValue(maker, out var a)) { a.Ended = true; Sittings.Remove(maker); }
     }
 

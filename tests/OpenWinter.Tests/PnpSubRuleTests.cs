@@ -103,7 +103,7 @@ public class PnpSubRuleTests
     public void EachPartIsLeftOutByItselfAndAllUnderClassicRules()
     {
         var w = Make();
-        foreach (var rule in Enum.GetValues<PnpRule>()) Assert.True(w.Pnp(rule));
+        foreach (var rule in Enum.GetValues<PnpRule>()) Assert.Equal(!World.PnpOptIn(rule), w.Pnp(rule));   // an opt-in rule is left out until chosen
         w.PnpOffChoice = 1 << (int)PnpRule.Tumble;
         Assert.False(w.Pnp(PnpRule.Tumble));
         Assert.True(w.Pnp(PnpRule.Spellcraft));
@@ -193,5 +193,20 @@ public class PnpSubRuleTests
         Assert.Equal(["one", "two"], ResMan.PatchNames(["﻿[Other]", "PatchFile000=no", "[patch]", "; note", "PatchFile000=one", "PatchFile001 = \"two.hak\"", "PatchFile002=ONE", "PatchFile003=../up", "Else=x"]));
         Assert.False(ResMan.UseWorkshopOverrides);      // tests and tools don't read what a machine has installed
         Assert.False(ResMan.UsePatchHaks);
+    }
+    [Fact]
+    public void RulesFrom64LiveInTheThirdWord()
+    {
+        var w = Make();
+        Assert.True(w.Pnp(PnpRule.LegendLocations));                                  // on by default, like a save that never heard of it
+        var (off, off2, off3) = World.PnpWith3(0, 0, 0, PnpRule.LegendLocations, leftOut: true);
+        Assert.Equal((0, 0, 1), (off, off2, off3));                                   // rule 64 is bit 0 of OW_PNP_OFF3
+        w.PnpOff3Choice = off3;
+        Assert.False(w.Pnp(PnpRule.LegendLocations));
+        Assert.Equal(1, w.Module.Locals.Ints[World.PnpOff3Variable]);
+        Assert.True(w.Pnp(PnpRule.DruidArmour));                                      // 63 stays in the second word
+        w.PnpOff3Choice = 0;
+        Assert.True(w.Pnp(PnpRule.LegendLocations));
+        Assert.False(w.Module.Locals.Ints.ContainsKey(World.PnpOff3Variable));
     }
 }

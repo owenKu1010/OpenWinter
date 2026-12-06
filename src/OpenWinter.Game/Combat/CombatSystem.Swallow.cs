@@ -32,6 +32,10 @@ public sealed partial class CombatSystem
     public const string SwallowArmorLocal = "OW_SWALLOW_AC";
     public const string SwallowCutLocal = "OW_SWALLOW_CUT";
     public const string SwallowHoldLocal = "OW_SWALLOW_HOLD";
+    /// <summary>Swallower int: non-zero = engulfing (MM3 mud golem) instead of swallowing whole: see <see cref="Engulf"/>.</summary>
+    public const string SwallowEngulfLocal = "OW_ENGULF";
+    /// <summary>Swallower int: non-zero = whoever is inside has no air (the mud golem); the victim counts its breath in <see cref="SwallowBreathLocal"/>.</summary>
+    public const string SwallowSuffocateLocal = "OW_SWALLOW_SUFFOCATE", SwallowBreathLocal = "OW_SWALLOW_BREATH";
     /// <summary>Victim local object: who swallowed it (set and cleared by the engine).</summary>
     public const string SwallowedByLocal = "OW_SWALLOWED_BY";
     /// <summary>Victim local int: how much of the way out it has cut so far.</summary>
@@ -71,6 +75,7 @@ public sealed partial class CombatSystem
         EndGrapple(v, "swallow");
         v.Locals.Objects[SwallowedByLocal] = c.Id;
         v.Locals.Ints.Remove(SwallowCutDoneLocal);
+        v.Locals.Ints.Remove(SwallowBreathLocal);
         Movement.Stop(v);
         _world.System<ForkSwallowSystem>().Take(v);
         PlaceInside(v, c);
@@ -93,6 +98,7 @@ public sealed partial class CombatSystem
         var by = SwallowedBy(v);
         v.Locals.Objects.Remove(SwallowedByLocal);
         v.Locals.Ints.Remove(SwallowCutDoneLocal);
+        v.Locals.Ints.Remove(SwallowBreathLocal);
         _world.System<ForkSwallowSystem>().Drop(v.Id);
         if (by != null) ForkManeuvers.Tell(_world, v, "You are out.");
     }
@@ -107,8 +113,10 @@ public sealed partial class CombatSystem
     }
 
     /// <summary>Every round inside: the swallower's damage.</summary>
-    internal void Digest(Creature v, Creature c)
+    public void Digest(Creature v, Creature c)
     {
+        Suffocate(v, c);
+        if (c.Locals.Ints.GetValueOrDefault(SwallowEngulfLocal) != 0) { Engulf(v, c); return; }
         var byType = new Dictionary<int, int>();
         void Add(string dice, int type)
         {
@@ -120,6 +128,57 @@ public sealed partial class CombatSystem
         if (byType.Count == 0) return;
         int dealt = HitPoints.Damage(_world, v, c.Id, byType);
         ForkManeuvers.Tell(_world, v, $"Swallowed: {dealt} damage.");
+    }
+
+    /// <summary>
+    /// Request 440 (MM3 mud golem, Engulf): with the swallower int <see cref="SwallowEngulfLocal"/> non-zero a round inside is not a fixed
+    /// digestion: the engulfer attacks what it holds with its main weapon at +4, and the engulfed can do nothing but try to escape, an opposed
+    /// grapple check against the engulfer each round (a win lets it out). Blows at the engulfer are shared (see <see cref="EngulfShare"/>).
+    /// </summary>
+    void Engulf(Creature v, Creature c)
+    {
+        if (!ForkClassRules.Pnp(_world) || Creature is not { } r) return;
+        if (GrappleCheck(v, c, 0, 0, out int mine, out int theirs))
+        {
+            TellBoth(c, v, $"Grapple: escapes the engulfing ({mine} vs. {theirs}).");
+            Expel(v);
+            return;
+        }
+        var a = Rules.Context(c, v, OpportunityWeapon(r, c), false, Dice);
+        a.Kind = AttackKind.Opportunity;
+        a.Modifier += 4;
+        Resolve(a);
+    }
+
+    /// <summary>After a hit on an engulfer: half the damage goes to the creature it holds instead (the first one inside) and the engulfer is healed that much.</summary>
+    void EngulfShare(AttackOutcome o)
+    {
+        if (!o.Hit || o.Dealt <= 0 || o.Context.Target is not Creature c || c.Locals.Ints.GetValueOrDefault(SwallowEngulfLocal) == 0) return;
+        if (SwallowedBy(o.Context.Attacker) == c) return;
+        if (Swallowed(c).FirstOrDefault() is not { } v) return;
+        int half = o.Dealt / 2;
+        if (half <= 0) return;
+        HitPoints.Heal(_world, c, half);
+        HitPoints.Damage(_world, v, o.Context.Attacker.Id, half, DamageBludgeoning);
+    }
+
+    /// <summary>
+    /// Request 440 (MM3 mud golem: "a swallowed creature has no air to breathe and may drown", DMG p.304): when the swallower has the int
+    /// <see cref="SwallowSuffocateLocal"/> non-zero, a victim that needs air holds its breath for <see cref="CreatureRules.BreathRounds"/> rounds
+    /// (twice its Constitution), then makes a Constitution check each round, DC 10 and 1 more each time, and drowns on a failure
+    /// (as in deep water). The count is the victim's own <see cref="SwallowBreathLocal"/>, cleared when it comes out.
+    /// </summary>
+    void Suffocate(Creature v, Creature c)
+    {
+        if (c.Locals.Ints.GetValueOrDefault(SwallowSuffocateLocal) == 0 || !CreatureRules.NeedsBreath(_world, v)) return;
+        int breath = v.Locals.Ints[SwallowBreathLocal] = v.Locals.Ints.GetValueOrDefault(SwallowBreathLocal) + 1;
+        int over = breath - CreatureRules.BreathRounds(_world, v);
+        if (breath == 1) ForkManeuvers.Tell(_world, v, "Swallowed: there is no air here, you hold your breath.");
+        if (over <= 0) return;
+        int roll = Dice.Roll(20) + CreatureRules.Modifier(CreatureRules.AbilityScore(_world, v, NwRules.AbilityCon));
+        if (roll >= 9 + over) return;
+        ForkManeuvers.Tell(_world, v, "Swallowed: you cannot breathe.");
+        _world.System<SwimmingSystem>().Drown(v);
     }
 
     /// <summary>A dice string: "2d8+12", "8d6", "12" (0 for anything else).</summary>
@@ -150,6 +209,8 @@ public sealed partial class CombatSystem
         var a = o.Context;
         if (a.Attacker is not Creature att || _world.System<ForkSwallowSystem>().Inside.Count == 0) return false;
         var inside = SwallowedBy(att);
+        if (inside != null && inside.Locals.Ints.GetValueOrDefault(SwallowEngulfLocal) != 0) { o.Feedback.Add("Swallowed"); return true; }   // an engulfed creature only tries to escape
+        if (SwallowedBy(target) is { } engulfer && engulfer == att && engulfer.Locals.Ints.GetValueOrDefault(SwallowEngulfLocal) != 0) return false;
         if (inside == target)
         {
             if (a.Ranged) { o.Feedback.Add("Swallowed"); return true; }

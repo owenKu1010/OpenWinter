@@ -36,6 +36,32 @@ public class ForkBonusesTests
     static int Str(World w, Creature c) => CreatureRules.AbilityScore(w, c, NwRules.AbilityStr);
 
     [DataFact]
+    public void AnImmunityFollowsThePsionicFocusAndAGrantEndsAtItsGiversNextTurn()
+    {
+        // request 455 (1), (2)
+        var (w, c) = Make(); using var _ = w.Resources;
+        Give(w, c, "corrupt", "Immune:confusion", "untyped", 1, Session + ";Focus");
+        Assert.False(CreatureRules.IsImmune(w, c, 16));
+        Assert.Equal(ForkBonuses.Result.BadItem, ForkBonuses.Grant(w, c, "x", "Immune:Nonsense", "untyped", 1, Session));
+        c.Locals.Ints[OpenWinter.Game.Combat.ForkClassRules.PsionicFocusLocal] = 1;
+        Assert.True(CreatureRules.IsImmune(w, c, 16));
+        Assert.False(CreatureRules.IsImmune(w, c, 4));             // fear is another thing
+        Assert.True(PsionicFocus.Expend(w, c));
+        Assert.False(CreatureRules.IsImmune(w, c, 16));            // the focus went, so did the immunity
+
+        var giver = w.Creatures.FromTemplate(new OpenWinter.Aurora.Formats.GffStruct());
+        w.Register(giver);
+        Give(w, c, "aura", "Str", "untyped", 2, Session + ";Until:NextTurn:" + giver.Id.ToString("X"));
+        Assert.Equal(12, Str(w, c));
+        ForkBonuses.TurnBegan(giver);                              // the giver's next turn begins
+        Assert.Equal(10, Str(w, c));
+        Give(w, c, "aura", "Str", "untyped", 2, Session + ";Until:NextTurn:" + giver.Id.ToString("X"));
+        Assert.Equal(12, Str(w, c));
+        w.Step(7f);                                                // real time: its round was six seconds
+        Assert.Equal(10, Str(w, c));
+    }
+
+    [DataFact]
     public void OfOneTypeTheBestCountsAndDifferentTypesAdd()
     {
         var (w, c) = Make(); using var _ = w.Resources;

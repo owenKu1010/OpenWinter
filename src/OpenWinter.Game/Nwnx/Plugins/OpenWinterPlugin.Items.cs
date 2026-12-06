@@ -14,11 +14,11 @@ public static partial class OpenWinterPlugin
         ["Properties"] = e => e.Properties.Count,
     };
 
-    public static IEnumerable<string> ItemSpellInfoNames => ItemSpellAnswers.Keys.Concat(["Count", "ItemCasterLevel"]);
+    public static IEnumerable<string> ItemSpellInfoNames => ItemSpellAnswers.Keys.Concat(["Count", "ItemCasterLevel", "DispelDC"]);
 
     /// <summary>
     /// ItemSpellInfo (push the item, the spell's index from 0, then the name; pops the status, then the number). "Count"
-    /// and "ItemCasterLevel" are about the item and ignore the index.
+    /// and "ItemCasterLevel" are about the item and ignore the index; "DispelDC" is what a dispel check must reach (接口 324).
     /// </summary>
     [NwnxFunc("OpenWinter", "ItemSpellInfo")]
     static void ItemSpellInfo(NwnxCall n)
@@ -29,6 +29,11 @@ public static partial class OpenWinterPlugin
         if (name.Equals("ItemCasterLevel", StringComparison.OrdinalIgnoreCase)) { Answer(n, ForkItemSpells.ItemCasterLevel(n.World, item)); return; }
         var list = ForkItemSpells.List(n.World, item);
         if (name.Equals("Count", StringComparison.OrdinalIgnoreCase)) { Answer(n, list.Count); return; }
+        if (name.Equals("DispelDC", StringComparison.OrdinalIgnoreCase))
+        {
+            Answer(n, index >= 0 && index < list.Count ? ForkItemSpells.DispelDC(item, list[index]) : null);
+            return;
+        }
         Answer(n, index >= 0 && index < list.Count && ItemSpellAnswers.TryGetValue(name, out var ask) ? ask(list[index]) : null);
     }
 

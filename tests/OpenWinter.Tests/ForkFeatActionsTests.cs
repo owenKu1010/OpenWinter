@@ -30,11 +30,11 @@ public class ForkFeatActionsTests
         4   293  10   Swift     ****     Free      9999      ****
         """;
 
-    static (World, Creature) Make(bool classic = false)
+    static (World, Creature) Make(bool classic = false, string? table = null)
     {
         var rm = ResMan.ForModule(TestData.Paths, Path.Combine(TestData.Config!.GameRoot, "data/nwm/Prelude.nwm"));
         var src = new MemorySource("feat actions");
-        src.Set(ResKey.Of(ForkFeatActions.Table, ResType.TwoDA), Encoding.UTF8.GetBytes(TableText.Replace("\r", "")));
+        src.Set(ResKey.Of(ForkFeatActions.Table, ResType.TwoDA), Encoding.UTF8.GetBytes((table ?? TableText).Replace("\r", "")));
         rm.AddFirst(src);
         rm.ClearCaches();
         var w = new World(rm);
@@ -50,6 +50,24 @@ public class ForkFeatActionsTests
         w.AddToArea(c, area, new Vector3(5, 5, 0), 0, exact: true, enterEvent: false);
         Assert.True(CreatureRules.HasFeat(w, c, Rage));
         return (w, c);
+    }
+
+    [DataFact]
+    public void ABandsColumnChangesTheCostByTheClassLevel()
+    {
+        var (w, c) = Make(table: """
+            2DA V2.0
+
+                Feat Sub  Cost      Class Bands
+            0   293  **** FullRound 0     Move@3;Swift@6
+            """);
+        var rage = c.Classes.Single(k => k.Class == Barbarian);
+        rage.Level = 1;
+        Assert.Equal(TurnEconomy.FullRound, ForkFeatActions.Cost(w, c, Rage, 0));
+        rage.Level = 3;
+        Assert.Equal(TurnEconomy.Move, ForkFeatActions.Cost(w, c, Rage, 0));
+        rage.Level = 7;
+        Assert.Equal(TurnEconomy.Swift, ForkFeatActions.Cost(w, c, Rage, 0));
     }
 
     [DataFact]
@@ -142,5 +160,27 @@ public class ForkFeatActionsTests
         CreatureRules.AdjustFeatUses(w, c, Rage, 1);
         Assert.True(ForkFeatActions.Use(w, c, Rage, 9, c.Id, Location.Invalid));
         Assert.Equal(uses - 1, CreatureRules.RemainingFeatUses(w, c, Rage));
+    }
+
+    [DataFact]
+    public void TryingAFeatRunsTheUsersFeatScriptWithTheFeatAndItsAction()
+    {
+        var (w, c) = Make();
+        w.EnableScripts();
+        ForkCombatApiTests.Script(w, "t_featuse", "void main() { object m = OBJECT_SELF; SetLocalInt(m, \"n\", GetLocalInt(m, \"n\") + 1); SetLocalInt(m, \"feat\", GetLocalInt(OBJECT_SELF, \"OW_FEAT_USED\")); SetLocalInt(m, \"act\", GetLocalInt(OBJECT_SELF, \"OW_FEAT_ACTION\")); }");
+        c.Locals.Strings[ForkFeatUseEvent.ScriptLocal] = "t_featuse";
+        c.Locals.Ints[ForkFeatUseEvent.OnceLocal] = 1;
+        UseFeatAction.Order(w, c, Rage, 0, c.Id, Location.Invalid);
+        var m = c.Locals.Ints;
+        Assert.Equal(1, m.GetValueOrDefault("n"));
+        Assert.Equal(Rage, m.GetValueOrDefault("feat"));
+        Assert.Equal(TurnEconomy.Swift, m.GetValueOrDefault("act"));
+        // Once: gone after the first; the module's runs for everyone.
+        Assert.False(c.Locals.Strings.ContainsKey(ForkFeatUseEvent.ScriptLocal));
+        w.Module.Locals.Strings[ForkFeatUseEvent.ScriptLocal] = "t_featuse";
+        TurnEconomy.NewRound(c);
+        CreatureRules.AdjustFeatUses(w, c, Rage, 1);
+        UseFeatAction.Order(w, c, Rage, 0, c.Id, Location.Invalid);
+        Assert.Equal(2, m.GetValueOrDefault("n"));
     }
 }

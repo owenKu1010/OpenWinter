@@ -47,6 +47,13 @@ public static class SpellDefense
     /// <summary>ResistSpell: 0 not resisted, 1 spell resistance, 2 immunity or globe, 3 mantle.</summary>
     public static int Resist(World w, GameObject caster, GameObject target, SpellCastInfo? info)
     {
+        int result = ResistInner(w, caster, target, info);
+        if (result != NotResisted) ForkSpellHit.Resisted(info, target);   // request 404
+        return result;
+    }
+
+    static int ResistInner(World w, GameObject caster, GameObject target, SpellCastInfo? info)
+    {
         // Outside a spell (the caster never cast one) nothing resists, like the original.
         if (info == null) return NotResisted;
         int spell = info.SpellId;
@@ -57,10 +64,29 @@ public static class SpellDefense
         if (spell >= 0 && Absorb(w, target, caster, spell, school, level, limited: true, removeLevels: true, feedback: true)) return ResistedByAbsorption;
         // Inside a place where magic doesn't work no spell touches the creature (PHB Antimagic Field; Rules.NullField).
         if (spell >= 0 && target is Creature nulled && Rules.NullField.Magic(w, nulled)) return ResistedByImmunity;
+        // Request 440: spell immunity of a creature by the book (golems): no spell that allows spell resistance gets through, but those on its exception list.
+        if (spell >= 0 && MagicImmune(w, target, caster, spell)) return ResistedByImmunity;
         int savant = Combat.SavantRules.Penetration(w, caster is AreaOfEffect cloud ? w.Get(cloud.Creator) : caster, spell);   // Energy Penetration
         if (ResistanceRoll(w, target, caster, info.CasterLevel + savant, -1, feedback: true, spellLevel: level, spell: spell)) return ResistedBySR;
+        if (ForkLanguageEffects.Shrugs(w, caster, target, spell)) return ResistedByImmunity;   // request 348 L1: no save of its own
         return NotResisted;
     }
+
+    /// <summary>OW_SPELL_IMMUNE (request 440, tabletop rules): the creature is immune to every spell that allows spell resistance, but those whose numbers OW_SPELL_IMMUNE_EXC (string, "," between) lists.</summary>
+    public static bool MagicImmune(World w, GameObject target, GameObject? caster, int spell)
+    {
+        if (target is not Creature c || c.Locals.Ints.GetValueOrDefault(SpellImmuneLocal) == 0 || !Rules.ForkRaceGaps.Tabletop(w)) return false;
+        if (Rules.ForkGrisgol.SpellEffect(w, c, caster, spell)) return true;   // request 438: a spell that does something else to it (Erase hurts the book golem, Secret Page hides it)
+        if (c.Locals.Strings.GetValueOrDefault(SpellImmuneExceptLocal) is { Length: > 0 } list
+            && list.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Any(t => int.TryParse(t, out int n) && n == spell)) return false;
+        if (Rules.ForkSpellDescriptors.Excepts(w, c, caster, spell)) return false;   // OW_SPELL_IMMUNE_DESC: spells of those descriptors work as on anything
+        string spellName = w.Resources.TlkString((uint)SpellTable.Table(w).GetInt(spell, "Name", 0));
+        Feedback(w, target, caster, Tlk(w, ImmuneTo, Name(w, target), spellName));
+        Feedback(w, target, caster, Tlk(w, AttemptsToResist, Name(w, target), w.Resources.TlkString(MagicImmunity)));
+        return true;
+    }
+
+    public const string SpellImmuneLocal = "OW_SPELL_IMMUNE", SpellImmuneExceptLocal = "OW_SPELL_IMMUNE_EXC";
 
     /// <summary>EffectSpellImmunity (this spell or all spells) and item immunity to the spell, its school, or its level.</summary>
     public static bool Immune(World w, GameObject target, GameObject? caster, int spell, int school, int level, bool feedback)
@@ -132,12 +158,13 @@ public static class SpellDefense
     public static bool ResistanceRoll(World w, GameObject target, GameObject caster, int casterLevel, int spellResistance, bool feedback, Func<int, int>? random = null, int spellLevel = -1, int spell = -1)
     {
         int sr = spellResistance >= 0 ? spellResistance : target is Creature tc
-            ? CreatureRules.SpellResistance(w, tc, Rules.ForkDescriptorResistance.Descriptors(w, caster is AreaOfEffect cloud ? w.Get(cloud.Creator) : caster, spell)) : 0;
+            ? Rules.ForkPowerResistance.Answers(w, spell) ? Rules.ForkPowerResistance.Value(w, tc) : CreatureRules.SpellResistance(w, tc, Rules.ForkDescriptorResistance.Descriptors(w, caster is AreaOfEffect cloud ? w.Get(cloud.Creator) : caster, spell)) : 0;
         if (sr <= 0) return false;
         var by = caster is AreaOfEffect aoe ? w.Get(aoe.Creator) : caster;
         int bonus = casterLevel + (by is Creature cc
             ? Penetration(w, cc) + ForkRaceWords.Penetration(w, cc) + Combat.ForkClassRules.FoeSpellPenBonus(w, cc, target)
-              + Rules.ForkPsionics.PenetrationBonus(w, cc) : 0);
+              + Rules.ForkPsionics.PenetrationBonus(w, cc) + Rules.ForkBonuses.ToPenetration(w, cc, target) : 0);   // request 396: OW_Grant "Penetration"
+        if (by is Creature next) bonus += Rules.ForkOnceBonus.TakeNext(w, next, "SPELLRESISTANCE", target);   // request 345
         int roll = (random ?? (n => Random.Shared.Next(n)))(20) + 1;
         bool resisted = roll + bonus < sr;
         // Measured: "Goblin attempts to resist spell : spell resisted" (8342 with 8343), no roll shown. dialog.tlk has
@@ -160,8 +187,12 @@ public static class SpellDefense
         bool saved = result == CreatureRules.SaveSucceeded;
         if (target is Creature c)
         {
-            if (CreatureRules.HasFeat(w, c, FeatImprovedEvasion, ignoreUses: true)) return saved ? 0 : damage / 2;
-            if (CreatureRules.HasFeat(w, c, FeatEvasion, ignoreUses: true)) return saved ? 0 : damage;
+            // Request 378: a variant that lets it step out of the area it saved against (the script moves it).
+            if (saved && Progression.ForkVariantEffects.LeavesOnSave(w, c))
+                Nwnx.NwnxEvent.Begin(w, Progression.ForkVariantEffects.LeaveEvent, c)?.Add("SPELL", cast?.SpellId ?? spell).Add("CASTER", versus).After();
+            int raging = Rules.ForkRage.EvasionWhileRaging(w, c);   // request 416 (1): fork_rage Evasion
+            if (raging >= 2 || CreatureRules.HasFeat(w, c, FeatImprovedEvasion, ignoreUses: true)) return saved ? 0 : damage / 2;
+            if (raging == 1 || CreatureRules.HasFeat(w, c, FeatEvasion, ignoreUses: true)) return saved ? 0 : damage;
         }
         return saved ? damage / 2 : damage;
     }

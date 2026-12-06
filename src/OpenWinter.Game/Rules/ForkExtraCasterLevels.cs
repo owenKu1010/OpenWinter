@@ -1,4 +1,5 @@
 using OpenWinter.Game.Objects;
+using OpenWinter.Game.Requests;
 
 namespace OpenWinter.Game.Rules;
 
@@ -18,12 +19,14 @@ namespace OpenWinter.Game.Rules;
 /// That row's own levels never count as caster levels, so a dragon the table doesn't know casts nothing with it. Its
 /// first sorcerer level takes the spells the dragon knew with that row (<see cref="MoveToSorcerer"/>). With a feat listed
 /// in fork_castshift (Feat) — the Draconomicon's divine transformations of the dragon priesthoods — they go to the first
-/// divine spellcasting class it has instead.
+/// divine spellcasting class it has instead, or the one the player chose (request 445: the creature int
+/// <see cref="ChoiceLocal"/> holds the class row + 1; the request and notify "cast-shift", the NWNX functions CastShiftClass
+/// and ChooseCastShiftClass; a choice the creature no longer fits, or none, means the first one; a divine class taken later can be chosen too).
 /// </para>
 /// </summary>
 public static class ForkExtraCasterLevels
 {
-    public const string ShiftTable = "fork_castshift";
+    public const string ShiftTable = "fork_castshift", ChoiceLocal = "OW_CASTSHIFT_CLASS", NotifyKind = "cast-shift";
     /// <summary>Module scripts or engine systems: (world, creature, class) → levels added to that class.</summary>
     public static readonly List<Func<World, Creature, int, int>> Providers = new();
 
@@ -44,19 +47,57 @@ public static class ForkExtraCasterLevels
     /// </summary>
     public static int DragonClass(World w, Creature c)
     {
-        var t = w.Resources.TwoDA(ShiftTable);
-        bool shifted = false;
-        for (int r = 0; r < t.RowCount && !shifted; r++)
-            shifted = t.GetInt(r, "Feat", -1) is >= 0 and var f && CreatureRules.HasFeat(w, c, f, ignoreUses: true);
-        if (shifted)
+        if (Shifted(w, c))
         {
-            var classes = w.Resources.TwoDA("classes");
-            var divine = c.Classes.FirstOrDefault(k => k.Class != DragonRow && CreatureRules.IsSpellCaster(w, k.Class) && classes.GetInt(k.Class, "Arcane") == 0);
-            if (divine != null) return divine.Class;
+            var divine = DivineClasses(w, c);
+            int chosen = c.Locals.Ints.GetValueOrDefault(ChoiceLocal) - 1;
+            if (divine.Contains(chosen)) return chosen;
+            if (divine.Count > 0) return divine[0];
         }
         if (CreatureRules.ClassLevel(c, NwRules.ClassSorcerer) <= 0 && CreatureRules.ClassLevel(c, DragonRow) > 0
             && CreatureRules.IsSpellCaster(w, DragonRow)) return DragonRow;
         return NwRules.ClassSorcerer;
+    }
+
+    /// <summary>The creature holds a feat of fork_castshift (a divine transformation).</summary>
+    public static bool Shifted(World w, Creature c)
+    {
+        var t = w.Resources.TwoDA(ShiftTable);
+        for (int r = 0; r < t.RowCount; r++)
+            if (t.GetInt(r, "Feat", -1) is >= 0 and var f && CreatureRules.HasFeat(w, c, f, ignoreUses: true)) return true;
+        return false;
+    }
+
+    /// <summary>The divine spellcasting classes the creature has levels in, in the order it took them.</summary>
+    public static List<int> DivineClasses(World w, Creature c) =>
+        c.Classes.Where(k => k.Level > 0 && k.Class != DragonRow && CreatureRules.IsSpellCaster(w, k.Class) && !Progression.ForkVariantEffects.IsArcane(w, c, k.Class))
+            .Select(k => k.Class).Distinct().ToList();
+
+    /// <summary>Chooses the divine class the transformed dragon's levels go to (-1 back to the first). False when it is not one the creature has.</summary>
+    public static bool Choose(World w, Creature c, int cls)
+    {
+        if (cls >= 0 && !DivineClasses(w, c).Contains(cls)) return false;
+        if (cls < 0) c.Locals.Ints.Remove(ChoiceLocal); else c.Locals.Ints[ChoiceLocal] = cls + 1;
+        c.Locals.Touch(ChoiceLocal);
+        w.MarkChanged(c);
+        CreatureRules.SyncHitPoints(w, c);
+        return true;
+    }
+
+    public static Dictionary<string, object?> Describe(World w, Creature c)
+    {
+        var classes = w.Resources.TwoDA("classes");
+        var options = DivineClasses(w, c).Select(k => new { @class = k, name = w.Resources.TlkString((uint)classes.GetInt(k, "Name")), level = CreatureRules.ClassLevel(c, k) }).ToList();
+        bool shifted = Shifted(w, c);
+        return new Dictionary<string, object?> { ["shifted"] = shifted, ["options"] = options, ["chosen"] = shifted && options.Count > 0 ? DragonClass(w, c) : -1 };
+    }
+
+    [ClientRequest(NotifyKind)]
+    static void Ask(Request r)
+    {
+        if (r.Str("action").Equals("choose", StringComparison.OrdinalIgnoreCase) && !Choose(r.World, r.Player, r.Int("class", -1)))
+            r.World.Output?.SendMessage(r.Player, "You can't do that.");
+        r.World.Output?.Notify(NotifyKind, r.Player, Describe(r.World, r.Player), r.Player);
     }
 
     /// <summary>The creature's own levels in the class that count as caster levels: none for the dragons' racial class.</summary>

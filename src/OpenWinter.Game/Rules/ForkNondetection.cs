@@ -13,8 +13,8 @@ namespace OpenWinter.Game.Rules;
 /// (**** or 0: the creature's hit dice, as a deep gnome's), Self 1 the harder 15. The creature locals OW_NONDETECT (the
 /// level) and OW_NONDETECT_SELF (1) are for a spell script. The best difficulty counts.
 ///
-/// Items (接口 309, sequester; both rule sets): an item with the same locals has the same difficulty, against a
-/// Divination spell cast at it and OW_CanDivine. Only the locals, no feats or table.
+/// Items (接口 309, sequester), doors and placeables (接口 325; both rule sets): one with the same locals has the same
+/// difficulty, against a Divination spell cast at it and OW_CanDivine. Only the locals, no feats or table.
 ///
 /// What it stops: a spell of the Divination school cast at the creature (through spell resistance, as an immunity), and
 /// See Invisibility and True Seeing on an observer: checked once for each such effect and creature, and failing, that
@@ -47,10 +47,10 @@ public static class ForkNondetection
         return best;
     }
 
-    /// <summary>The same for an item (接口 309): its own locals, under both rule sets.</summary>
-    public static int Difficulty(Item item) =>
-        item.Locals.Ints.GetValueOrDefault(LevelLocal) is > 0 and var level
-            ? (item.Locals.Ints.GetValueOrDefault(SelfLocal) != 0 ? SelfDc : BaseDc) + level : 0;
+    /// <summary>The same for an item (接口 309), door or placeable (接口 325): its own locals, under both rule sets.</summary>
+    public static int Difficulty(GameObject thing) => thing is Item or Door or Placeable
+        && thing.Locals.Ints.GetValueOrDefault(LevelLocal) is > 0 and var level
+            ? (thing.Locals.Ints.GetValueOrDefault(SelfLocal) != 0 ? SelfDc : BaseDc) + level : 0;
 
     static int Roll() => Dice?.Invoke() ?? Random.Shared.Next(1, 21);
 
@@ -62,7 +62,8 @@ public static class ForkNondetection
     public static bool StopsSpell(World w, GameObject target, GameObject? caster, int school, int casterLevel)
     {
         if (school != Spells.SpellTable.SchoolDivination) return false;
-        int dc = target switch { Creature c => Difficulty(w, c), Item i => Difficulty(i), _ => 0 };
+        if (ForkDivinationWard.IsWarded(w, target) && (caster is AreaOfEffect cloud ? w.Get(cloud.Creator) : caster) != target) return true;   // request 432
+        int dc = target is Creature c ? Difficulty(w, c) : Difficulty(target);
         if (dc == 0) return false;
         var by = caster is AreaOfEffect aoe ? w.Get(aoe.Creator) : caster;
         if (by == target) return false;                         // its own divinations
@@ -77,12 +78,13 @@ public static class ForkNondetection
     /// </summary>
     public static bool Sees(World w, GameObject observer, Creature target, int effectType)
     {
+        if (observer != target && ForkDivinationWard.Own(w, target)) return false;     // request 432
         int dc = -1;
         foreach (var e in observer.Effects)
         {
             if (e.Type != effectType) continue;
             if (dc < 0) dc = observer == target ? 0 : Difficulty(w, target);
-            if (dc == 0) return true;
+            if (dc == 0) { if (BeatsSubtleInvisibility(w, e, observer, target)) return true; continue; }
             var done = _checked.GetOrCreateValue(e);
             if (!done.TryGetValue(target.Id, out bool through))
             {
@@ -91,8 +93,39 @@ public static class ForkNondetection
                 if (level <= 0) level = (caster as Creature ?? observer as Creature)?.TotalLevel ?? 0;
                 done[target.Id] = through = Roll() + level >= dc;
             }
-            if (through) return true;
+            if (through && BeatsSubtleInvisibility(w, e, observer, target)) return true;
         }
         return false;
+    }
+
+    static readonly ConditionalWeakTable<Effect, Dictionary<uint, bool>> _subtle = new();
+
+    /// <summary>
+    /// 接口 104: See Invisibility and True Seeing are divinations. When every invisibility on the target is a spell of a
+    /// caster with subtle magic (PnP), the seeing must beat 15 + that caster's level with d20 + its own caster level
+    /// (rolled once for each effect and target) or the target stays invisible to it. Other invisibility is seen as before.
+    /// </summary>
+    static bool BeatsSubtleInvisibility(World w, Effect seeing, GameObject observer, Creature target)
+    {
+        if (seeing.Type is not (Combat.CombatK.EffectSeeInvisible or Combat.CombatK.EffectTrueSeeing) || observer == target) return true;
+        int dc = 0; bool any = false;
+        foreach (var inv in target.Effects)
+        {
+            if (inv.Type is not (Combat.CombatK.EffectInvisibility or Combat.CombatK.EffectImprovedInvisibility)) continue;
+            any = true;
+            int d = inv.SpellId >= 0 && inv.Creator != observer.Id ? ForkDivination.SpellDifficulty(w, w.Get(inv.Creator), inv.CasterLevel) : 0;
+            if (d <= 0) return true;
+            dc = Math.Max(dc, d);
+        }
+        if (!any || !ForkRaceGaps.Tabletop(w)) return true;
+        var done = _subtle.GetOrCreateValue(seeing);
+        if (!done.TryGetValue(target.Id, out bool through))
+        {
+            var caster = w.Get(seeing.Creator);
+            int level = caster?.LastSpell?.CasterLevel ?? 0;
+            if (level <= 0) level = (caster as Creature ?? observer as Creature)?.TotalLevel ?? 0;
+            done[target.Id] = through = Roll() + level >= dc;
+        }
+        return through;
     }
 }

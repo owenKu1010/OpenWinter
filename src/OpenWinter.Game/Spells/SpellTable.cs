@@ -1,5 +1,6 @@
 using OpenWinter.Aurora.Formats;
 using OpenWinter.Game.Objects;
+using OpenWinter.Game.Rules;
 
 namespace OpenWinter.Game.Spells;
 
@@ -28,11 +29,11 @@ public static class SpellTable
     /// <summary>fork_spellrange.2da: a spell's own range in feet (Spell, Base, PerLevel, Div, Class), PnP only.</summary>
     public const string RangeTable = "fork_spellrange";
     const float MetresPerFoot = 0.3048f;
-    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<TwoDA, Dictionary<int, int>> RangeRows = new();
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<TwoDA, Dictionary<int, List<int>>> RangeRows = new();
 
     /// <summary>
     /// The range of a spell this caster casts, in metres. Under the tabletop rules (<see cref="PnpRule.SpellRange"/>)
-    /// a fork_spellrange row gives Base + PerLevel × (level / Div) feet, the level being the caster's level in Class
+    /// a fork_spellrange row (an optional Feat column: only for casters with that feat, and it wins) gives Base + PerLevel × (level / Div) feet, the level being the caster's level in Class
     /// (empty: the caster level); else close is 25 feet + 5 per two caster levels, medium 100 + 10 per level and long
     /// 400 + 40 per level (PHB p.148). Otherwise, or with no caster level, ranges.2da as ever.
     /// </summary>
@@ -42,12 +43,25 @@ public static class SpellTable
         var table = w.Resources.TwoDA(RangeTable);
         var rows = RangeRows.GetValue(table, t =>
         {
-            var map = new Dictionary<int, int>();
+            var map = new Dictionary<int, List<int>>();
             for (int r = 0; r < t.RowCount; r++)
-                if (t.GetInt(r, "Spell", -1) is int s and >= 0) map.TryAdd(s, r);
+                if (t.GetInt(r, "Spell", -1) is int s and >= 0)
+                {
+                    if (!map.TryGetValue(s, out var list)) map[s] = list = new List<int>();
+                    list.Add(r);
+                }
             return map;
         });
-        if (rows.TryGetValue(spell, out int row))
+        // A row with a Feat only counts for a caster who has that feat and then wins over the plain row (E84).
+        int row = -1;
+        if (rows.TryGetValue(spell, out var candidates))
+            foreach (int r in candidates)
+            {
+                int feat = table.GetInt(r, "Feat", -1);
+                if (feat < 0) { if (row < 0) row = r; }
+                else if (CreatureRules.HasFeat(w, c, feat, ignoreUses: true)) { row = r; break; }
+            }
+        if (row >= 0)
         {
             int cls = table.GetInt(row, "Class", -1);
             int level = cls >= 0 ? c.Classes.FirstOrDefault(k => k.Class == cls)?.Level ?? 0 : casterLevel;
@@ -91,6 +105,50 @@ public static class SpellTable
     /// <summary>SPELL_SCHOOL_* of a spell (School column letter).</summary>
     public static int School(World w, int spell) => SchoolOfLetter(Get(w, spell, "School"));
 
+    /// <summary>fork_spellschool.2da (E67): Spell, School (the letter), Feat (optional): the spell counts as that school, for a caster with the feat, or for everyone without a Feat.</summary>
+    public const string SchoolTable = "fork_spellschool";
+
+    /// <summary>The school letter of a spell as this caster casts it: spells.2da's, or a fork_spellschool row's (the first the caster qualifies for).</summary>
+    public static string SchoolLetter(World w, int spell, GameObject? caster)
+    {
+        string letter = Get(w, spell, "School");
+        if (spell < 0 || w.Module.Locals.Ints.GetValueOrDefault(Skills.SkillSystem.ClassicRulesVariable) != 0) return letter;
+        if (caster != null && ChosenSchool(caster, spell) is { } chosen) return chosen;
+        var t = w.Resources.TwoDA(SchoolTable);
+        for (int r = 0; r < t.RowCount; r++)
+        {
+            if (t.GetInt(r, "Spell", -1) != spell || t.Get(r, "School").Trim() is not { Length: > 0 } to || to == "****") continue;
+            int feat = t.GetInt(r, "Feat", -1);
+            if (feat >= 0 && !(caster is Creature c && CreatureRules.HasFeat(w, c, feat, ignoreUses: true))) continue;
+            return to;
+        }
+        return letter;
+    }
+
+    /// <summary>The creature string that keeps the spells a character chose to count as a school (request 456, 11): "spell:letter;spell:letter".</summary>
+    public const string ChosenSchoolLocal = "OW_SPELLSCHOOL";
+
+    /// <summary>The school letter the character made of this spell, or null.</summary>
+    public static string? ChosenSchool(GameObject who, int spell)
+    {
+        if (!who.Locals.Strings.TryGetValue(ChosenSchoolLocal, out var text) || text.Length == 0) return null;
+        foreach (var part in text.Split(';', StringSplitOptions.RemoveEmptyEntries))
+            if (part.Split(':') is [var s, var l] && int.TryParse(s, out int n) && n == spell && l.Length > 0) return l;
+        return null;
+    }
+
+    /// <summary>Makes the spell count as the school for the character for good (replacing an earlier choice for it).</summary>
+    public static void SetSchool(GameObject who, int spell, string letter)
+    {
+        var kept = who.Locals.Strings.GetValueOrDefault(ChosenSchoolLocal, "").Split(';', StringSplitOptions.RemoveEmptyEntries).Where(p => !p.StartsWith(spell + ":")).ToList();
+        kept.Add(spell + ":" + letter);
+        who.Locals.Strings[ChosenSchoolLocal] = string.Join(";", kept);
+        who.Locals.Touch(ChosenSchoolLocal);
+    }
+
+    /// <summary>SPELL_SCHOOL_* of a spell as this caster casts it (<see cref="SchoolLetter"/>).</summary>
+    public static int School(World w, int spell, GameObject? caster) => SchoolOfLetter(SchoolLetter(w, spell, caster));
+
     public static int SchoolOfLetter(string letter) => letter.ToUpperInvariant() switch
     {
         "A" => SchoolAbjuration,
@@ -115,12 +173,29 @@ public static class SpellTable
     /// <summary>The spell's XP component (fork_spellcomp XP); 0 for none.</summary>
     public static int ComponentXp(World w, int spell) => Component(w, spell, "XP");
 
-    static int Component(World w, int spell, string column)
+    /// <summary>A cost that grows (fork_spellcomp Per, PerGold, PerXP, MinXP; see <see cref="Rules.ForkPreCast.Cost"/>).</summary>
+    public static (int Per, int PerGold, int PerXp, int MinXp) ComponentScale(World w, int spell) =>
+        Row(w, spell) is int r && w.Resources.TwoDA(ComponentTable) is var t
+            ? (t.GetInt(r, "Per", 0), Math.Max(0, t.GetInt(r, "PerGold", 0)), Math.Max(0, t.GetInt(r, "PerXP", 0)), Math.Max(0, t.GetInt(r, "MinXP", 0)))
+            : (0, 0, 0, 0);
+
+    /// <summary>The spell's focus (fork_spellcomp Focus: an item's tag or blueprint, held, not spent); "" for none.</summary>
+    public static string ComponentFocus(World w, int spell) =>
+        Row(w, spell) is int r && w.Resources.TwoDA(ComponentTable).Get(r, "Focus") is { } f && f != "****" ? f.Trim() : "";
+
+    /// <summary>Unpriced components (fork_spellcomp M: 1 materials or focus from a pouch; DF: 1 and a divine focus, 2 "M/DF").</summary>
+    public static (int M, int DF) ComponentPouch(World w, int spell) =>
+        Row(w, spell) is int r && w.Resources.TwoDA(ComponentTable) is var t ? (t.GetInt(r, "M", 0), t.GetInt(r, "DF", 0)) : (0, 0);
+
+    static int Component(World w, int spell, string column) =>
+        Row(w, spell) is int r ? Math.Max(0, w.Resources.TwoDA(ComponentTable).GetInt(r, column, 0)) : 0;
+
+    static int? Row(World w, int spell)
     {
         var t = w.Resources.TwoDA(ComponentTable);
         for (int r = 0; r < t.RowCount; r++)
-            if (t.GetInt(r, "Spell", -1) == spell) return Math.Max(0, t.GetInt(r, column, 0));
-        return 0;
+            if (t.GetInt(r, "Spell", -1) == spell) return r;
+        return null;
     }
     public static bool Hostile(World w, int spell) => Table(w).GetInt(spell, "HostileSetting", 0) == 1;
     public static bool Verbal(World w, int spell) => Get(w, spell, "VS").Contains('v', StringComparison.OrdinalIgnoreCase);

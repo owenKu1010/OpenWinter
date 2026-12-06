@@ -30,6 +30,14 @@ public static class FamiliarTables
     public static bool Rule(World w, Creature before) =>
         before.Feats.Contains(NwRules.FeatSummonFamiliar) ? IsPnp(w, before) : ForNew(w);
 
+    /// <summary>As <see cref="Rule(World, Creature)"/>, but a new familiar follows the table the choice was made from.</summary>
+    public static bool Rule(World w, Creature before, Progression.LevelChoice ch) =>
+        before.Feats.Contains(NwRules.FeatSummonFamiliar) ? IsPnp(w, before) : NewRule(w, ch);
+
+    /// <summary>The table a new familiar's row refers to: the one the player was shown, else the host's rule.</summary>
+    public static bool NewRule(World w, Progression.LevelChoice ch) =>
+        ch.PnpFamiliarsSet ? ch.PnpFamiliars && PnpAvailable(w) : ForNew(w);
+
     /// <summary>Whether new familiars are the 3.5 ones.</summary>
     public static bool ForNew(World w) => w.Pnp(PnpRule.Familiars) && PnpAvailable(w);
 

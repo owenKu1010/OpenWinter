@@ -54,7 +54,7 @@ public static class PackageBuilder
             int d1 = packages.GetInt(pkg, "Domain1", -1), d2 = packages.GetInt(pkg, "Domain2", -1);
             if (!valid.Contains(d1)) d1 = valid.FirstOrDefault(-1);
             if (!valid.Contains(d2) || d2 == d1) d2 = valid.FirstOrDefault(d => d != d1, -1);
-            (ch.Domain1, ch.Domain2) = Rules.ForkRaceDomain.Pick(w, c.Race, valid, d1, d2, ch.Domain1, ch.Domain2);
+            (ch.Domain1, ch.Domain2) = Rules.ForkRaceDomain.Pick(w, c.Race, valid, d1, d2, ch.Domain1, ch.Domain2, c.Deity);
         }
         if (plan.PickSchool && ch.School < 0) ch.School = Math.Max(0, packages.GetInt(pkg, "School", 0));
         if (plan.PickSchool && ch.Barred.Count == 0) ch.Barred = Rules.ForkSchools.DefaultBarred(w, ch.School);
@@ -215,7 +215,7 @@ public static class PackageBuilder
     /// LevelUpHenchman: one more level for an NPC, chosen from its package (nPackage, else its
     /// starting package, else the class default). Returns the new total level, or 0.
     /// </summary>
-    public static int LevelUpNpc(World w, Creature c, int cls, int package, bool readyAllSpells)
+    public static int LevelUpNpc(World w, Creature c, int cls, int package, bool readyAllSpells, bool checkVariables = true)
     {
         CreatureRules.EnsureInit(w, c);
         if (cls == NwRules.ClassInvalid || cls < 0)
@@ -226,7 +226,7 @@ public static class PackageBuilder
         }
         var ch = Complete(w, c, new LevelChoice { Class = cls, Package = package == 255 ? -1 : package }, player: false);
         // cls_pres_* VAR rows bar NPCs too (nwserver, parity suite prog_prereq: an unset variable that must be 1).
-        var plan = ProgressionRules.Plan(w, c, ch, player: false);
+        var plan = ProgressionRules.Plan(w, c, ch, player: false, checkVariables: checkVariables);
         // Class errors (no such class, maximum level, alignment) stop the level; unfillable picks don't.
         if (plan.Errors.Any(e => e.Code is "class" or "alignment" or "prereq")) return 0;
         LevelApplier.Apply(w, c, ch, plan, ProgressionRules.HitDie(w, cls));

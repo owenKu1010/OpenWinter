@@ -81,12 +81,15 @@ namespace OpenWinter.Game
             c.SpaceAppearance = c.AppearanceType;
         }
 
+        /// <summary>Request 72/32: a creature a size category larger or smaller for a while (OpenWinter.SizeChange) takes up as much more or less room, as its model is drawn.</summary>
+        static float SizeFactor(Creature c) => c.SizeShift == 0 ? 1f : MathF.Pow(Rules.ForkSizeChange.ScaleStep, c.SizeShift);
+
         /// <summary>PERSPACE: the creature's own size against walls, and the step of the free spot search.</summary>
         public static float Radius(World world, Creature c)
         {
             if (c.Overrides?.PersonalSpace is float set) return set;
             Radii(world, c);
-            return c.SpaceRadius;
+            return c.SpaceRadius * SizeFactor(c);
         }
 
         /// <summary>CREPERSPACE: how far other creatures keep from this one (the two values add up).</summary>
@@ -94,7 +97,7 @@ namespace OpenWinter.Game
         {
             if (c.Overrides?.CreaturePersonalSpace is float set) return set;
             Radii(world, c);
-            return c.SpaceCreature;
+            return c.SpaceCreature * SizeFactor(c);
         }
 
         public static bool IsGhost(Creature c)
@@ -117,8 +120,8 @@ namespace OpenWinter.Game
                 && other.MoveDirection == Vector3.Zero);
 
         /// <summary>Whether <paramref name="c"/> collides with <paramref name="other"/> (it has to perceive it).</summary>
-        static bool Bumps(Creature c, Creature other) =>
-            other != c && !other.IsDestroyed && !other.IsDead && other.Area == c.Area
+        static bool Bumps(World world, Creature c, Creature other) =>
+            other != c && !other.IsDestroyed && !other.IsDead && other.Area == c.Area && Rules.ForkPlaneLayer.Touches(world, c, other)   // 接口 330
             && (c.Society.Seen.Contains(other.Id) || c.Society.Heard.Contains(other.Id)) && !IsGhost(other);
 
         // ---- Free spots -------------------------------------------------------------------------------------
@@ -161,6 +164,7 @@ namespace OpenWinter.Game
 
         /// <summary>The ground of <paramref name="area"/> (which may not be the creature's own yet) as it can use it.</summary>
         static Walkmesh View(World world, Area area, Creature c) =>
+            Rules.ForkPlaneLayer.CrossesWalls(world, c) ? Rules.ForkPlaneLayer.EtherealGround(world, area) :   // 接口 330
             Rules.ForkWaterWalk.Crosses(world, c) ? area.Walkmesh.Swimming : area.Walkmesh;
 
         static float? Ground(Walkmesh wm, float x, float y, float nearZ) =>
@@ -257,7 +261,7 @@ namespace OpenWinter.Game
             int count = 0;
             foreach (var o in near)
             {
-                if (!Bumps(c, o)) continue;
+                if (!Bumps(world, c, o)) continue;
                 float d = own + CreatureSpace(world, o);
                 float ax = o.Position.X - next.X, ay = o.Position.Y - next.Y;
                 float after = ax * ax + ay * ay;
@@ -333,7 +337,7 @@ namespace OpenWinter.Game
             var near = NearBuffer();
             c.Area.CreatureGrid.Near(c.Position, PlanRange, near);
             foreach (var o in near)
-                if (Bumps(c, o) && Vector2.DistanceSquared(new(o.Position.X, o.Position.Y), new(c.Position.X, c.Position.Y)) <= PlanRange * PlanRange) ids.Add(o.Id);
+                if (Bumps(world, c, o) && Vector2.DistanceSquared(new(o.Position.X, o.Position.Y), new(c.Position.X, c.Position.Y)) <= PlanRange * PlanRange) ids.Add(o.Id);
         }
 
         /// <summary>
@@ -343,16 +347,17 @@ namespace OpenWinter.Game
         public static List<(Vector2 Centre, float Radius)>? Obstacles(World world, Creature c, GameObject? target)
         {
             var area = c.Area;
-            if (area == null || IsGhost(c) || c.Society.Seen.Count + c.Society.Heard.Count == 0) return null;
+            var wards = area == null ? null : Rules.ForkWards.Circles(world, c);   // request 122: a ward that bars it is a wall for its path
+            if (area == null || IsGhost(c) || c.Society.Seen.Count + c.Society.Heard.Count == 0) return wards;
             float own = CreatureSpace(world, c);
             var near = NearBuffer();
             area.CreatureGrid.Near(c.Position, PlanRange, near);
-            List<(Vector2, float)>? list = null;
+            List<(Vector2, float)>? list = wards;
             foreach (var o in near)
             {
                 // Planning is for scripted movement, which goes around busy or non-friendly creatures, and round players
                 // (nobody pushes them); a player's own associates make way for her instead.
-                if (o == target || !Bumps(c, o) || c.HasPlayer && o.Master == c.Id) continue;
+                if (o == target || !Bumps(world, c, o) || c.HasPlayer && o.Master == c.Id) continue;
                 if (IsIdle(o) && world.Factions.IsFriend(o, c) && !(o.HasPlayer && !c.HasPlayer)) continue;
                 if (Vector2.DistanceSquared(new(o.Position.X, o.Position.Y), new(c.Position.X, c.Position.Y)) > PlanRange * PlanRange) continue;
                 (list ??= new()).Add((new Vector2(o.Position.X, o.Position.Y), own + CreatureSpace(world, o) + PlanMargin));

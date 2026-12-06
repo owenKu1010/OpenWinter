@@ -83,7 +83,7 @@ public sealed partial class CastSpellAction
         if (slot == null || slot.Kind == SlotKind.Ability) return MetaMagic != SpellSlots.MetaAny && (MetaMagic & NwRules.MetaQuicken) != 0;
         int own = CreatureRules.SpellLevelFor(w, c, slot.Class, Spell);
         int free = QuickSpent(w, c) ? 0 : (slot.SpellLevel >= 0 ? ForkMetaMagic.AutoMeta(w, c, slot.SpellLevel) : 0)
-            | ForkMetaMagic.PendingSudden(w, c, Spell, slot.Meta)
+            | ForkMetaMagic.PendingSudden(w, c, Spell, slot.Meta, slot.SpellLevel >= 0 ? slot.SpellLevel : own >= 0 ? own : SpellTable.Innate(w, Spell))
             | ForkIncantatrix.PendingInstant(w, c, Spell, slot.Class, own >= 0 ? own : SpellTable.Innate(w, Spell), slot.Meta);
         return ((slot.Meta | free) & NwRules.MetaQuicken) != 0;
     }

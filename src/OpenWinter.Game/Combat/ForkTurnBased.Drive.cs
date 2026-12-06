@@ -8,9 +8,9 @@ namespace OpenWinter.Game.Combat;
 /// Turn-based combat joined to the fight itself (a fork addition): a creature going into combat starts an encounter
 /// (<see cref="CombatSystem.CombatEntered"/>, <see cref="Gather"/>), everyone in it but the one whose turn it is stands
 /// still (<see cref="ActGates"/>), and that one's round of attacks begins and ends with its turn
-/// (<see cref="CombatSystem.RoundDriver"/>). A turn lasts as long as six seconds of acting: time spent with nothing
-/// queued does not count, so a player may think. A player ends the turn with <see cref="EndTurn"/>; a creature no
-/// player gives orders to (<see cref="Awaited"/>) ends it when it has nothing left to do. When no two enemies are left the world goes back to real time.
+/// (<see cref="CombatSystem.RoundDriver"/>). A creature no player gives orders to (<see cref="Awaited"/>) has a turn of six seconds of
+/// acting and ends it when it has nothing left to do; a turn that waits for a player has no limit and ends when the player ends
+/// it with <see cref="EndTurn"/>. When no two enemies are left the world goes back to real time.
 /// </summary>
 public sealed partial class ForkTurnBased
 {
@@ -38,6 +38,7 @@ public sealed partial class ForkTurnBased
     CombatSystem Hooked()
     {
         var combat = _world.System<CombatSystem>();
+        TellStatus();
         HoldRules(_order != null);      // after loading a game saved in an encounter
         if (!Listening.TryGetValue(combat, out var who) || !ReferenceEquals(who, this))
         {
@@ -60,6 +61,7 @@ public sealed partial class ForkTurnBased
         {
             combat.RoundDriver = Driver;
             combat.SwingGate = Swing;
+            combat.FullAttackGate = FullAttackNow;
             _world.ActGates.Remove(Gate);
             _world.ActGates.Add(Gate);
         }
@@ -67,6 +69,7 @@ public sealed partial class ForkTurnBased
         {
             combat.RoundDriver = null;
             if (ReferenceEquals(combat.SwingGate?.Target, this)) combat.SwingGate = null;
+            if (ReferenceEquals(combat.FullAttackGate?.Target, this)) combat.FullAttackGate = null;
             _world.ActGates.Remove(Gate);
         }
         return combat;
@@ -112,7 +115,8 @@ public sealed partial class ForkTurnBased
         bool busy = c.Actions.Count > 0 || !_swingsDone && combat.TargetOf(c) != GameObject.InvalidId;
         bool waits = Awaited(c);
         if (busy) { _acted += dt; _idle = 0; } else if (!waits) _idle += dt;      // a player may think as long as it likes
-        if (_acted >= ForkTurnOrder.RoundSeconds || !waits && !busy && _idle >= IdleSeconds) Next(combat);
+        // A turn that waits for a player ends only when the player says so (EndTurn); the six seconds of acting and the idle pass are for the rest.
+        if (!waits && (_acted >= ForkTurnOrder.RoundSeconds || !busy && _idle >= IdleSeconds)) Next(combat);
     }
 
     /// <summary>The one whose turn it is ends it (the player's button). False when it is not that creature's turn.</summary>
@@ -138,6 +142,7 @@ public sealed partial class ForkTurnBased
         // Under party control its player goes over to it first (what its AI had queued is dropped).
         _world.System<ForkPartyControl>().TurnStart(c);
         combat.BeginRound(c);
+        Rules.ForkBonuses.TurnBegan(c);   // request 455: what lasted until its next turn ends
         TellTurn();
         // A creature without a player that has nothing queued decides now, as it would at the end of a round.
         if (!Awaited(c) && c.Actions.Count == 0) _world.RunEvent(c, "ScriptEndRound", new EventContext());
@@ -207,6 +212,17 @@ public sealed partial class ForkTurnBased
         }
         if (!may) _swingsDone = true;
         return may;
+    }
+
+    // A swing of the one acting asks whether its attacks are a full attack (request 322): they are once the second swing
+    // made them one; before that, the first swing declares it now when the move action is still there for it.
+    bool FullAttackNow(Creature c)
+    {
+        if (_order == null || _order.Current != c.Id || _swingsDone) return false;
+        if (_full) return true;
+        if (Can(c, TurnActionKind.FullAttack) != TurnRefusal.None) return false;
+        if (_stepFeet > 0) _order.Find(c.Id)!.Budget.Step();
+        return _full = Try(c, TurnActionKind.FullAttack) == TurnRefusal.None;
     }
 
     // Two of them that are enemies and can still fight: otherwise there is nothing to take turns over.

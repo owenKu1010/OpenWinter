@@ -13,10 +13,20 @@ public class ForkGraftTests
     const int Sorcerer = 9, GraftFeat = 2, GivenFeat = 3;
     const int Bones = 0, Muscle = 1, Eyes = 2, Legs = 3, BoneArm = 4, Cheap = 5, Tentacle = 7, Wing = 8, Scales = 9, Spell = 107;
 
-    static (World W, Creature Pc) Setup()
+    static (World W, Creature Pc) Setup() => Setup(out _);
+
+    static (World W, Creature Pc) Setup(out ModuleTransitionTests.Fixture fixture, out OpenWinter.Net.LoopbackConnection client)
+    {
+        var made = Setup(out var f);
+        (fixture, client) = (f.F, f.Client);
+        return made;
+    }
+
+    static (World W, Creature Pc) Setup(out (ModuleTransitionTests.Fixture F, OpenWinter.Net.LoopbackConnection Client) joined)
     {
         var f = new ModuleTransitionTests.Fixture();
-        var (session, _) = f.Join("Grafter");
+        var (session, client) = f.Join("Grafter");
+        joined = (f, client);
         var w = f.Server.World;
         var pc = session.Creature!;
         pc.Classes.Clear();
@@ -410,5 +420,162 @@ public class ForkGraftTests
         Assert.True(OpenWinter.Game.Requests.ClientRequests.Handle(w, pc, "status-act", "{\"act\":\"graft-cancel\",\"id\":\"graft/job/cancel\"}"));
         Assert.Null(ForkGraft.Job(w, pc));
         Assert.True(ForkGraft.Has(pc, Cheap));
+    }
+
+    [DataFact]
+    public void The_hud_tells_whether_the_player_can_make_grafts()                     // 接口 334
+    {
+        var (w, pc) = Setup(out var f, out var client);
+        bool last = false;
+        bool Hud()                                                                     // sent only when something changed
+        {
+            f.Server.Tick(.3f);
+            var hud = ModuleTransitionTests.Fixture.Drain(client).Select(b => new OpenWinter.Net.MessageReader(b))
+                .Where(r => r.Type == OpenWinter.Net.MessageType.Notify).Select(OpenWinter.Net.NotifyMessage.Read).Where(n => n.Kind == "hud").ToList();
+            if (hud.Count > 0) last = System.Text.Json.JsonDocument.Parse(hud[^1].Json).RootElement.GetProperty("self").GetProperty("canGraft").GetBoolean();
+            return last;
+        }
+        Assert.False(ForkGraft.CanMakeAny(w, pc));
+        Assert.False(Hud());
+        pc.Feats.Add(GraftFeat);                                                       // a kind by its feat
+        Assert.True(ForkGraft.CanMakeAny(w, pc));
+        Assert.True(Hud());
+        pc.Feats.Remove(GraftFeat);
+        pc.Locals.Ints[ForkGraft.KnowLocal + "ELEM"] = 1;                              // a kind a script taught
+        Assert.True(ForkGraft.CanMakeAny(w, pc));
+        pc.Locals.Ints.Remove(ForkGraft.KnowLocal + "ELEM");
+        Assert.False(ForkGraft.CanMakeAny(w, pc));
+        Assert.False(Hud());
+        ForkGraft.SetSpare(w, pc, Wing, 24);                                           // a spare at hand
+        Assert.True(ForkGraft.CanMakeAny(w, pc));
+        Assert.True(Hud());
+        w.Clock.AddHours(25);
+        Assert.False(ForkGraft.CanMakeAny(w, pc));
+        Assert.False(Hud());
+    }
+
+    // ---- Request 465: a grafter hired for gold ----
+
+    static Creature Hire(World w, Creature pc, string know = "SILTH")
+    {
+        var g = w.Creatures.FromTemplate(new GffStruct());
+        w.Register(g);
+        g.MaxHitPoints = g.CurrentHitPoints = 30;
+        CreatureRules.EnsureInit(w, g);
+        w.AddToArea(g, pc.Area!, pc.Position + new Vector3(1, 0, 0), 0, exact: true);
+        g.Locals.Ints[ForkGraft.KnowLocal + know] = 1;
+        return g;
+    }
+
+    [DataFact]
+    public void AHiredGrafterTakesTheWholePriceAndNoExperienceAndMakesTheGraft()
+    {
+        var (w, pc) = Setup();
+        var g = Hire(w, pc);
+        pc.Gold = 5000;
+        int xp = pc.Experience;
+        Assert.Equal(2000, ForkGraftShop.Price(w, g, Cheap));
+        Assert.Equal(ForkGraft.UnknownKind, ForkGraftShop.Refusal(w, pc, Hire(w, pc, "NONE"), pc, Cheap));
+        Assert.Equal(ForkGraft.Ok, ForkGraftShop.Commission(w, pc, g, pc, Cheap));
+        Assert.Equal(3000, pc.Gold);
+        Assert.Equal(xp, pc.Experience);                                                       // the grafter bears the experience
+        Assert.Equal(Cheap, ForkGraft.Job(w, g)?.Graft);
+        Assert.Equal(pc, ForkGraft.Job(w, g)?.Bearer);
+        Assert.Equal(ForkGraft.Busy, ForkGraftShop.Refusal(w, pc, g, pc, Scales));             // one graft at a time
+        Assert.True(ForkGraft.Skip(w, g, force: true));
+        Assert.True(ForkGraft.Has(pc, Cheap));
+        Assert.Null(ForkGraft.Job(w, g));
+        Assert.Equal(0u, ForkGraftShop.Payer(g));
+    }
+
+    [DataFact]
+    public void ACommissionNeedsTheGoldAndTheShopListNarrowsAndPricesWhatIsMade()
+    {
+        var (w, pc) = Setup();
+        var g = Hire(w, pc);
+        pc.Gold = 100;
+        Assert.Equal(ForkGraft.NoGold, ForkGraftShop.Refusal(w, pc, g, pc, Cheap));
+        ForkBeholderTests.Table(w, ForkGraftShop.Table, "   Shop Graft PriceMult RemovePrice\n0 S1 Cheap 1.5 300\n1 S1 TYPE:UNDEAD **** ****\n");
+        g.Locals.Strings[ForkGraftShop.ShopLocal] = "S1";
+        Assert.Equal(3000, ForkGraftShop.Price(w, g, Cheap));                                   // 2000 x 1.5
+        Assert.False(ForkGraftShop.Entry(w, g, Scales).Offered);                                // not on the list
+        Assert.Equal(ForkGraft.UnknownKind, ForkGraftShop.Refusal(w, pc, g, pc, Scales));
+        Assert.Equal(300, ForkGraftShop.Entry(w, g, Cheap).RemovePrice);
+    }
+
+    [DataFact]
+    public void GivingUpAHiredWorkBringsBackThePartNotWorked()
+    {
+        var (w, pc) = Setup();
+        var g = Hire(w, pc);
+        pc.Gold = 4000;
+        Assert.Equal(ForkGraft.Ok, ForkGraftShop.Commission(w, pc, g, pc, Cheap));
+        Assert.Equal(2000, pc.Gold);
+        Assert.Equal(2000, ForkGraftShop.Cancel(w, pc, g));                                      // nothing was worked yet
+        Assert.Equal(4000, pc.Gold);
+        Assert.Null(ForkGraft.Job(w, g));
+        Assert.Equal(-1, ForkGraftShop.Cancel(w, pc, g));
+    }
+
+
+    // ---- Request 468: the grafters of the handbook ----
+
+    const string Shops468 = "   Shop Graft PriceMult RemovePrice Name\n0 S1 Cheap 1.5 300 Fleshwarper\n1 S1 TYPE:UNDEAD **** **** ****\n2 S2 Cheap **** **** Illithid\n";
+
+    [DataFact]
+    public void AWorkshopGrafterIsMadeForEachPlayerAndShopAndTakesACommissionWithoutBeingNear()
+    {
+        var (w, pc) = Setup();
+        ForkBeholderTests.Table(w, ForkGraftShop.Table, Shops468);
+        Assert.True(ForkGraftWorkshop.Available(w));
+        Assert.Equal(["S1", "S2"], ForkGraftWorkshop.Shops(w).Select(s => s.Shop));
+        Assert.Equal("Fleshwarper", ForkGraftWorkshop.Shops(w)[0].Name);
+        Assert.Equal(["UNDEAD"], ForkGraftWorkshop.Shops(w)[0].Kinds);
+        var g1 = ForkGraftWorkshop.Of(w, pc, "s1")!;
+        Assert.Same(g1, ForkGraftWorkshop.Of(w, pc, "S1"));
+        Assert.NotSame(g1, ForkGraftWorkshop.Of(w, pc, "S2"));
+        Assert.Null(ForkGraftWorkshop.Of(w, pc, "NOPE"));
+        Assert.True(ForkGraftWorkshop.IsMine(g1, pc));
+        pc.Gold = 5000;
+        Assert.Equal(3000, ForkGraftShop.Price(w, g1, Cheap));                                  // the shop's own price
+        Assert.Equal(ForkGraft.Ok, ForkGraftShop.Commission(w, pc, g1, pc, Cheap));              // no grafter standing at hand
+        Assert.Equal(2000, pc.Gold);
+        Assert.Equal(ForkGraft.Ok, ForkGraftShop.Commission(w, pc, ForkGraftWorkshop.Of(w, pc, "S2")!, pc, Cheap)); // another shop, another one
+        Assert.True(ForkGraft.Near(w, g1, pc));
+        pc.InCombat = true;
+        Assert.False(ForkGraft.Near(w, g1, pc));                                                 // not while in a fight
+    }
+
+    [DataFact]
+    public void AWorkshopCommissionComesBackFromThePlayerAfterTheGrafterIsLost()
+    {
+        var (w, pc) = Setup();
+        ForkBeholderTests.Table(w, ForkGraftShop.Table, Shops468);
+        var g = ForkGraftWorkshop.Of(w, pc, "S2")!;
+        pc.Gold = 5000;
+        Assert.Equal(ForkGraft.Ok, ForkGraftShop.Commission(w, pc, g, pc, Cheap));
+        ForkGraftWorkshop.SaveAll(w, pc);
+        Assert.Contains("OW_GRAFT_WS_S2", pc.Locals.Strings.Keys);
+        w.Destroy(g);
+        var back = ForkGraftWorkshop.Of(w, pc, "S2")!;
+        Assert.NotSame(g, back);
+        Assert.Equal(Cheap, ForkGraft.Job(w, back)?.Graft);
+        Assert.Equal(pc, ForkGraft.Job(w, back)?.Bearer);
+        Assert.Equal(2000, ForkGraftShop.Cancel(w, pc, back));
+        ForkGraftWorkshop.Save(w, back, pc);
+        Assert.DoesNotContain("OW_GRAFT_WS_S2", pc.Locals.Strings.Keys);
+    }
+
+    [DataFact]
+    public void AGraftMasteryFeatLetsAMakerMakeAKindWhateverItsRace()
+    {
+        var (w, pc) = Setup();
+        const int Mastery = 29207;
+        ForkBeholderTests.Table(w, ForkGraft.TypeTable,
+            "   Label Feat CreatorRace Limit Exclusive OneDay IdleDays Reuse WitherDays NotRaces Host Lab KnowFeat\n" +
+            $"0 SILTH {GraftFeat} 200 2 1 **** **** **** **** **** **** **** {Mastery}\n");
+        Assert.Equal(0, ForkGraft.Knows(w, pc, 0));
+        pc.Feats.Add(Mastery);
+        Assert.Equal(2, ForkGraft.Knows(w, pc, 0));
     }
 }

@@ -441,7 +441,10 @@ public partial class SpellbookPanel : UiTheme.Window
         }
         var cls = classes[Math.Clamp(_classIndex, 0, classes.Count - 1)];
         int classId = I(cls, "class");
+        _knownKind = S(cls, "knownKind");
         if (Psionic(cls)) TitleLabel.Text = UiLanguage.T("Psionics");
+        // 邪术师、真名师、影法师这类：书名就是它们自己的东西
+        else if (_knownKind.Length > 0) TitleLabel.Text = UiLanguage.T(_knownKind switch { "invocation" => "Invocations", "utterance" => "Utterances", _ => "Mysteries" });
         bool memorizes = cls.TryGetProperty("memorizes", out var mz) && mz.ValueKind == JsonValueKind.True;
         bool hasManeuvers = cls.TryGetProperty("maneuvers", out var man) && man.ValueKind == JsonValueKind.Object;
         if (!_buffPage)
@@ -480,6 +483,7 @@ public partial class SpellbookPanel : UiTheme.Window
             _classInfo.AddChild(Chip.Create(UiLanguage.F("Stances {0}/{1}", sm, smax), Palette.TextSecondary, tooltip: UiLanguage.T("A stance is ready as soon as it is learned; it needs no preparation")));
         }
         else if (Prc(cls, out var prc)) PrcHeader(cls, prc);
+        else if (_knownKind.Length > 0) KnownHeader(cls);
         else if (cls.TryGetProperty("psionic", out var psi) && psi.ValueKind == JsonValueKind.Object)
         {
             int augment = I(psi, "augment");
@@ -516,7 +520,7 @@ public partial class SpellbookPanel : UiTheme.Window
         else
         {
             _levelTabs.Add("All");
-            foreach (var l in levels) _levelTabs.Add(I(l, "level") == 0 ? UiLanguage.T("Cantrips") : Ordinal(I(l, "level")));
+            foreach (var l in levels) _levelTabs.Add(_knownKind.Length > 0 ? ShownLevelName(I(l, "level")) : I(l, "level") == 0 ? UiLanguage.T("Cantrips") : Ordinal(I(l, "level")));
             _levelTabs.Visible = levels.Count > 1;
             int tabIndex = _levelFilter < 0 ? 0 : levels.FindIndex(l => I(l, "level") == _levelFilter) + 1;
             if (tabIndex <= 0) { _levelFilter = -1; tabIndex = 0; }
@@ -879,6 +883,8 @@ public partial class SpellbookPanel : UiTheme.Window
     {
         _hint.Text = "Click a spell to cast it  ·  drag it to the action bar  ·  right-click for its description";
         RenderArm();
+        _inCard.Clear();
+        if (_knownKind.Length > 0 && !_buffPage) { RenderKnownLearn(cls, classId); RenderKnownControls(cls, classId); }
         bool powers = Prc(cls, out var prc);
         if (powers)
         {
@@ -893,7 +899,7 @@ public partial class SpellbookPanel : UiTheme.Window
             // 便利性调整：0 环无限次（payload 的 unlimited 标记）
             bool unlimited = level == 0 && l.TryGetProperty("unlimited", out var ul) && ul.ValueKind == JsonValueKind.True;
             bool fiveE = l.TryGetProperty("fiveE", out var fv) && fv.ValueKind == JsonValueKind.True;
-            var spells = l.GetProperty("spells").EnumerateArray().ToList();
+            var spells = l.GetProperty("spells").EnumerateArray().Where(x => !_inCard.Contains(I(x, "spell"))).ToList();
             if (spells.Count == 0) continue;
             any = true;
             bool psionic = _psionic;
@@ -902,13 +908,17 @@ public partial class SpellbookPanel : UiTheme.Window
             flow.AddThemeConstantOverride("h_separation", 6);
             flow.AddThemeConstantOverride("v_separation", 6);
             _list.AddChild(flow);
-            foreach (var s in spells.Where(s => !HiddenSpells.LeftOut(HiddenSpells.Spell, I(s, "spell"))).OrderBy(s => _info.GetValueOrDefault(I(s, "spell"))?.Name))
+            foreach (var s in spells.Where(s => !HiddenSpells.LeftOut(HiddenSpells.Spell, I(s, "spell")) && !_inCard.Contains(I(s, "spell"))).OrderBy(s => _info.GetValueOrDefault(I(s, "spell"))?.Name))
             {
                 int spell = I(s, "spell"), ready = I(s, "ready"), total = I(s, "total"), meta = I(s, "meta");
                 if (meta != 0 && s.TryGetProperty("metaName", out var entryName) && entryName.GetString() is { Length: > 0 } en) _metaNames[meta] = en;
                 bool freeCantrip = unlimited && meta == 0;
                 string badge = freeCantrip ? "∞" : memorizes ? (total > 1 || ready != total ? $"{ready}/{total}" : "") : "";
-                var tile = powers ? PowerTile(classId, spell) : SpellTile(spell, classId, meta, freeCantrip || ready > 0, badge, castable: true);
+                // Law of Sequence: an utterance still in effect waits until it ends.
+                bool sequence = s.TryGetProperty("sequence", out var sq) && sq.ValueKind == JsonValueKind.True;
+                var tile = _powers.ContainsKey((classId, spell)) ? PowerTile(classId, spell)
+                    : sequence ? SpellTile(spell, classId, meta, false, UiLanguage.T("Seq"), castable: true, tooltip: UiLanguage.T("Law of Sequence: this utterance is still in effect and can't be spoken again until it ends."))
+                    : SpellTile(spell, classId, meta, freeCantrip || ready > 0, badge, castable: true);
                 flow.AddChild(tile);
             }
         }
@@ -942,7 +952,7 @@ public partial class SpellbookPanel : UiTheme.Window
     Control LevelHeader(int level, int left, int max, string what, bool unlimited = false)
     {
         var row = Ui.HBox(10);
-        var title = Ui.Text(LevelName(level).ToUpperInvariant(), Ui.TextStyle.Caption, Palette.AccentDim.Lightened(0.3f));
+        var title = Ui.Text(ShownLevelName(level).ToUpperInvariant(), Ui.TextStyle.Caption, Palette.AccentDim.Lightened(0.3f));
         title.AddThemeFontOverride("font", Fonts.UiBold);
         row.AddChild(title);
         row.AddChild(new Divider { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ShrinkCenter, Fade = Divider.FadeMode.End, Color = Palette.LineStrong });
@@ -1012,7 +1022,8 @@ public partial class SpellbookPanel : UiTheme.Window
         iconBox.AddChild(frame);
         var icon = new TextureRect
         {
-            Texture = GameIcon(info?.Icon ?? ""), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+            // PRC8 leaves some mysteries without an icon (IconResRef ****): the system's sigil stands in.
+            Texture = GameIcon(info?.Icon ?? "") ?? (_knownKind.Length > 0 ? Icons.Get("aura", 64) : null), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
             AnchorRight = 1, AnchorBottom = 1, OffsetLeft = 3, OffsetTop = 3, OffsetRight = -3, OffsetBottom = -3, MouseFilter = MouseFilterEnum.Ignore,
             Modulate = ready ? Colors.White : new Color(0.45f, 0.45f, 0.5f, 0.8f),
         };
@@ -1032,12 +1043,15 @@ public partial class SpellbookPanel : UiTheme.Window
             iconBox.AddChild(m);
         }
         v.AddChild(iconBox);
-        var name = Ui.Text(info?.Name ?? $"Spell {spell}", Ui.TextStyle.Small, ready ? Palette.Text : Palette.TextMuted, 10);
+        var name = Ui.Text(_knownKind.Length > 0 ? ShortName(info?.Name ?? $"Spell {spell}") : info?.Name ?? $"Spell {spell}", Ui.TextStyle.Small, ready ? Palette.Text : Palette.TextMuted, 10);
         name.HorizontalAlignment = HorizontalAlignment.Center;
-        name.AutowrapMode = TextServer.AutowrapMode.Off;
-        name.ClipText = true;
+        // A long name ends in an ellipsis rather than losing both ends; the known-spell pages' long names (utterances'
+        // "..., reverse") take two lines.
+        bool twoLines = _knownKind.Length > 0;
+        name.AutowrapMode = twoLines ? TextServer.AutowrapMode.Arbitrary : TextServer.AutowrapMode.Off;
+        name.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
         name.CustomMinimumSize = new Vector2(54 * Math.Max(1f, Palette.FontScale), 0); // room for the same letters at a larger font size
-        name.MaxLinesVisible = 1;
+        name.MaxLinesVisible = twoLines ? 2 : 1;
         v.AddChild(name);
         var metaText = meta != 0 ? $" ({MetaList(meta)})" : "";
         string footer = tooltip ?? (castable ? (ready ? UiLanguage.T("Click to cast  ·  drag to the action bar  ·  right-click: description") : UiLanguage.T("No uses left before resting.")) : "");
@@ -1650,7 +1664,7 @@ public partial class SpellbookPanel : UiTheme.Window
     }
 
     /// <summary>A spell tile: click (on release, when not dragged), right-click, and drag with a spell payload.</summary>
-    partial class SpellTileControl : TipPanel
+    internal partial class SpellTileControl : TipPanel
     {
         public Godot.Collections.Dictionary? Drag;
         public Texture2D? DragIcon;

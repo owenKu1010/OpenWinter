@@ -13,6 +13,7 @@ namespace OpenWinter.Game.Rules;
 public static class ForkDragons
 {
     public const int DragonClass = 18;
+    public const string Table = "fork_dragon";
     /// <summary>A +1 weapon overcomes the "magic" of a dragon's damage reduction.</summary>
     const int MagicPower = 1;
     /// <summary>On a dragon that isn't of a player race (a dragon companion): the race in fork_dragon.2da whose ages it grows through.</summary>
@@ -36,10 +37,19 @@ public static class ForkDragons
     public static bool IsTrueDragon(World w, Creature c) => Rows(w, c).Length > 0;
 
     /// <summary>The table row of the dragon's present age, or -1. Fewer Hit Dice than a wyrmling's count as a wyrmling.</summary>
-    static int Row(World w, Creature c)
+    static int Row(World w, Creature c) => c.PolymorphForm != null ? -1 : AgeRow(w, c);
+
+    /// <summary>
+    /// The table row of the age for its look (request 410), and whether the dragon is away from its own shape (polymorphed, or in
+    /// a ForkForms form that has its own appearance), when its look is not the age's to set. Row -1: not a dragon.
+    /// </summary>
+    public static (int Row, bool Away) LookRow(World w, Creature c) =>
+        (AgeRow(w, c), c.PolymorphForm != null || c.Locals.Ints.ContainsKey(ForkForms.AppearanceWasLocal));
+
+    static int AgeRow(World w, Creature c)
     {
         var rows = Rows(w, c);
-        if (rows.Length == 0 || c.PolymorphForm != null) return -1;
+        if (rows.Length == 0) return -1;
         int dice = CreatureRules.ClassLevel(c, DragonClass), at = rows[0].Row;
         foreach (var (hd, row) in rows)
             if (hd <= dice) at = row;
@@ -62,6 +72,23 @@ public static class ForkDragons
     public static int HitDiceAttack(World w, Creature c) =>
         w.Module.Locals.Ints.GetValueOrDefault(Skills.SkillSystem.ClassicRulesVariable) == 0 && IsTrueDragon(w, c)
             ? CreatureRules.ClassLevel(c, DragonClass) : 0;
+
+    /// <summary>Where a true dragon is in its growth: its age, the dragon Hit Dice that put it there, its size and innate sorcerer level, and what the next age (more Dragon levels) brings; NextDice 0 at the last.</summary>
+    public readonly record struct Stage(int Age, int Dice, int Size, int Caster, int NextAge, int NextDice, int NextSize, int NextCaster);
+
+    public static Stage? StageOf(World w, Creature c)
+    {
+        var rows = Rows(w, c);
+        int at = Row(w, c);
+        if (rows.Length == 0 || at < 0) return null;
+        var t = w.Resources.TwoDA("fork_dragon");
+        int i = Array.FindIndex(rows, r => r.Row == at);
+        var (hd, row) = rows[i];
+        bool last = i + 1 >= rows.Length;
+        var next = last ? (Hd: 0, Row: row) : rows[i + 1];
+        return new(t.GetInt(row, "Age", 0), hd, t.GetInt(row, "Size", 0), t.GetInt(row, "Caster", 0),
+            last ? 0 : t.GetInt(next.Row, "Age", 0), last ? 0 : next.Hd, t.GetInt(next.Row, "Size", 0), t.GetInt(next.Row, "Caster", 0));
+    }
 
     public static int AbilityGrowth(World w, Creature c, int ability) => Value(w, c, AbilityColumns[ability]);
 
@@ -115,8 +142,53 @@ public static class ForkDragons
         return full ? room : Math.Min(room, steps * c.TotalLevel);
     }
 
-    /// <summary>Transmutation Immunity: nothing another creature does polymorphs or petrifies it; its own magic still works on it.</summary>
-    public static bool KeepsItsForm(World w, Creature c) => Has(w, c, FeatTransmutationImmunity);
+    public const string KeepFormTable = "fork_keepform", KeepFormLocal = "OW_KEEPS_FORM";
+
+    /// <summary>
+    /// Nothing another creature does polymorphs it (or, with petrify, petrifies it); its own magic still works on it.
+    /// Transmutation Immunity gives both. Request 353 adds two more ways: the creature's integer variable OW_KEEPS_FORM
+    /// (1 polymorph, 2 polymorph and petrification) and fork_keepform.2da rows: Class with MinLevel (default 1) or Feat,
+    /// Petrify (1 = petrification too; empty = polymorph only) and Book (1 = only under the book rules).
+    /// </summary>
+    public static bool KeepsItsForm(World w, Creature c, bool petrify = true)
+    {
+        if (Has(w, c, FeatTransmutationImmunity)) return true;
+        int local = c.Locals.Ints.GetValueOrDefault(KeepFormLocal);
+        if (local == 2 || (local == 1 && !petrify)) return true;
+        var t = w.Resources.TwoDA(KeepFormTable);
+        for (int i = 0; i < t.RowCount; i++)
+        {
+            if (petrify && t.GetInt(i, "Petrify", 0) == 0) continue;
+            if (t.GetInt(i, "Revert", 0) != 0) continue;   // request 456, 16: this row lets the change land and undoes it (RevertsForm)
+            if (t.GetInt(i, "Book", 0) != 0 && !Combat.ForkClassRules.Pnp(w)) continue;
+            if (RowFits(w, c, t, i)) return true;
+        }
+        return false;
+    }
+
+    /// <summary>Whether the creature is what a fork_keepform row names: Class (with MinLevel), Feat, or Spell (request 456, 47: a spell effect of that number on it, a vestige's).</summary>
+    static bool RowFits(World w, Creature c, OpenWinter.Aurora.Formats.TwoDA t, int i)
+    {
+        int cls = t.GetInt(i, "Class", -1), feat = t.GetInt(i, "Feat", -1), spell = t.GetInt(i, "Spell", -1);
+        if (cls < 0 && feat < 0 && spell < 0) return false;
+        if (cls >= 0 && CreatureRules.ClassLevel(c, cls) < Math.Max(1, t.GetInt(i, "MinLevel", 1))) return false;
+        if (feat >= 0 && !CreatureRules.HasFeat(w, c, feat, ignoreUses: true)) return false;
+        if (spell >= 0 && !c.Effects.Any(e => e.SpellId == spell)) return false;
+        return true;
+    }
+
+    /// <summary>Request 456, 16: a fork_keepform row with Revert 1 that fits the creature (Class/MinLevel/Feat, Book as for the others): another's polymorph takes hold but is gone a round later (a hagspawn's).</summary>
+    public static bool RevertsForm(World w, Creature c, bool petrify = false)
+    {
+        var t = w.Resources.TwoDA(KeepFormTable);
+        for (int i = 0; i < t.RowCount; i++)
+        {
+            if (t.GetInt(i, "Revert", 0) == 0 || t.GetInt(i, "Book", 0) != 0 && !Combat.ForkClassRules.Pnp(w)) continue;
+            if (petrify && t.GetInt(i, "Petrify", 0) == 0) continue;   // request 456, 47: a row with Petrify 1 lets petrification land and lifts it as well
+            if (RowFits(w, c, t, i)) return true;
+        }
+        return false;
+    }
 
     /// <summary>Immortality: it no longer needs to breathe.</summary>
     public static bool NeedsNoBreath(World w, Creature c) => Has(w, c, FeatImmortality);

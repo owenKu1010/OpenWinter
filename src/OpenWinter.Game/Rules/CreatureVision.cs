@@ -48,10 +48,11 @@ public static partial class CreatureRules
     /// <summary>How far the creature sees in the dark with darkvision, in feet: 0 without it, int.MaxValue under classic rules (no limit).</summary>
     public static int DarkvisionFeetOf(World world, Creature c)
     {
-        bool feat = HasFeat(world, c, FeatDarkvision, ignoreUses: true);
+        bool feat = HasFeat(world, c, FeatDarkvision, ignoreUses: true)
+            && !(ForkSenses.ReplacesFeat(world, c, FeatDarkvision) && !Progression.ProgressionRules.RaceFeats(world, ForkRaceOverlay.TraitRace(c)).Contains(FeatDarkvision));   // request 456, 14
         bool effect = c.Effects.Any(e => e.Type == Combat.CombatK.EffectUltravision);
         // a single creature's own darkvision (a gem dragon's), whatever its race: OW_DARKVISION, in feet
-        int own = c.Locals.Ints.GetValueOrDefault("OW_DARKVISION");
+        int own = ForkSenses.Named(c, "OW_DARKVISION");   // or an effect tagged OW_DARKVISION_60 (request 335)
         if (!feat && !effect && own <= 0) return ForkSenses.Darkvision(world, c, ForkRaceFeats.Darkvision(world, c));
         if (!world.Pnp(PnpRule.Vision)) return int.MaxValue;
         int feet = 0;
