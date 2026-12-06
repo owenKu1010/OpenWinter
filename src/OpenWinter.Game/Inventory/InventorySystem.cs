@@ -717,12 +717,13 @@ public sealed partial class InventorySystem : IWorldSystem
         EnsureLoaded();
         // DND3R：换武器（含盾牌）会改变双手/两用的判定，猛力攻击挡位一律清空重设
         if (slot is 4 or 5) ResetPowerAttack(c);
-        if (slot < 0 || slot > 17 || item.IsDestroyed) return false;
+        if (slot < 0 || slot > 19 || item.IsDestroyed) return false;
         // Nothing can be equipped while polymorphed.
         if (c.PolymorphForm != null) return false;
         // A weapon that needs both hands goes to the main hand whichever hand it was meant for.
         if (slot == 5 && Rules.IsTwoHanded(item.BaseItem, c)) slot = 4;
         int bit = EquipSlot.Bit(slot);
+        if ((bit & EquipSlot.ExtraRings) != 0 && (SlotMask(c, item) & bit) == 0) return false;   // 474: the extra ring slots take only a ring, and only from one with the feat
         if (Owner(item) != c) return false;
         if (c.Equipment.TryGetValue(bit, out var current) && current == item) return true;
         // Moving an equipped item to another slot only works into an empty one.
@@ -730,7 +731,7 @@ public sealed partial class InventorySystem : IWorldSystem
         // NWNX_ON_VALIDATE_ITEM_EQUIP: a skip with a result decides alone, "0" refusing and anything else allowing any slot.
         var validation = ValidateEquipBefore(c, item, slot);
         bool valid = validation is { Skipped: true } ? validation.ResultIsTrue
-            : (Rules.EquipableSlots(item.BaseItem) & bit) != 0
+            : (SlotMask(c, item) & bit) != 0
               && _world.CanEquipByLevel(c, item) // server item level restriction
               && HasProficiency(c, item) && _world.System<Skills.SkillSystem>().CanUseItem(c, item, out _)
               && Fits(c, item) // too big or too small to wield
@@ -760,6 +761,31 @@ public sealed partial class InventorySystem : IWorldSystem
             _world.RunEvent(_world.Module, "Mod_OnPlrEqItm",
                 new EventContext().Set("EquippedItem", item.Id).Set("EquippedBy", c.Id).Set("EquippedSlot", slot));
         return true;
+    }
+
+    /// <summary>
+    /// The slot bits an item goes in for this creature: baseitems EquipableSlots, and for a ring the two extra ring slots when the creature has the
+    /// Extra Rings feat (request 474, <see cref="Game.Rules.ForkEberronFeats"/>).
+    /// </summary>
+    public int SlotMask(Creature? c, Item item)
+    {
+        int mask = Rules.EquipableSlots(item.BaseItem);
+        if (c != null && (mask & (EquipSlot.LeftRing | EquipSlot.RightRing)) != 0 && Game.Rules.ForkEberronFeats.CanWearExtraRings(_world, c)) mask |= EquipSlot.ExtraRings;
+        return mask;
+    }
+
+    /// <summary>
+    /// The slot index a double-click or "equip" puts the item in: the first slot of its mask; a ring from one with the Extra Rings feat goes to the left,
+    /// then the right ring finger, then the third and fourth ring slots while they are free, else (all four full) it replaces the left ring as before.
+    /// </summary>
+    public int AutoSlot(Creature c, Item item)
+    {
+        int mask = SlotMask(c, item);
+        if ((mask & EquipSlot.ExtraRings) != 0)
+            foreach (int bit in new[] { EquipSlot.LeftRing, EquipSlot.RightRing, EquipSlot.LeftRing2, EquipSlot.RightRing2 })
+                if ((mask & bit) != 0 && !c.Equipment.ContainsKey(bit)) return EquipSlot.Index(bit);
+        for (int i = 0; i < 20; i++) if ((mask & EquipSlot.Bit(i)) != 0) return i;
+        return -1;
     }
 
     /// <summary>Whether the creature could hold a weapon in its main hand (the checks <see cref="Equip"/> makes).</summary>
@@ -919,6 +945,7 @@ public sealed partial class InventorySystem : IWorldSystem
         return new
         {
             creature = target.Id,
+            extraRings = Game.Rules.ForkEberronFeats.CanWearExtraRings(_world, target),   // 474: the client draws the third and fourth ring slots (18, 19)
             gold = target.Gold,
             weight = Rules.CarriedTenths(target),
             normalLoad = enc.GetInt(str, "Normal", 0) + global::OpenWinter.Game.Rules.ForkPartyCarry.Extra(_world, target).Normal,

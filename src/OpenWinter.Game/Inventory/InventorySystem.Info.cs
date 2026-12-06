@@ -181,7 +181,7 @@ public sealed partial class InventorySystem
             maxStack = Rules.MaxStack(item.BaseItem),
             width = valid ? Math.Max(1, bi.GetInt(item.BaseItem, "InvSlotWidth", 1)) : 1,
             height = valid ? Math.Max(1, bi.GetInt(item.BaseItem, "InvSlotHeight", 1)) : 1,
-            slots = Rules.EquipableSlots(item.BaseItem),
+            slots = SlotMask(viewer, item),   // 474: a ring also fits the extra ring slots for one with the Extra Rings feat
             // 会抄卷轴的职业（法师等 LearnScroll 职业、卷宗学者）拿着有施法属性的卷轴时，物品轮盘里多一个「学习法术」。
             // 能抄的职业 ≥2 时客户端会展开二级菜单让玩家选；只有 1 个就直接抄。
             learn = viewer != null && learnClasses.Count > 0,

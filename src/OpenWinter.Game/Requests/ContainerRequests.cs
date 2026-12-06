@@ -195,7 +195,7 @@ public sealed class ContainerService : IWorldSystem
         if (self.OpenFor(r.Player) is not Creature wearer || r.Obj<Item>("item") is not { } item) return;
         if (r.World.Inventory.Holder(item) != wearer || !IsMyAssociate(r.World, r.Player, wearer)) return;
         int slot = r.Int("slot", -1);
-        if (slot < 0 || slot > 17) return;
+        if (slot < 0 || slot > 19) return;
         r.World.Inventory.Equip(wearer, item, slot);
         self.Refresh(r.Player);
     }
