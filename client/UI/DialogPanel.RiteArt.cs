@@ -495,7 +495,7 @@ public partial class DialogPanel
         medal.AddChild(label);
         medal.MouseEntered += () => { label.AddThemeColorOverride("font_color", theme.Ember); LightAny(mark, true); };
         medal.MouseExited += () => { label.AddThemeColorOverride("font_color", Palette.Text); LightAny(mark, false); };
-        medal.GuiInput += e => { if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) Reply?.Invoke(index); };
+        medal.GuiInput += e => { if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } && RiteSettled) Reply?.Invoke(index); };
         return medal;
     }
 

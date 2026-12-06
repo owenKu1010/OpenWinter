@@ -70,6 +70,10 @@ public sealed class ForkPartyControl : IWorldSystem
     /// <summary>The companion this connection controls, or null.</summary>
     public Creature? Controlled(PlayerSession session) => FamiliarPossession.Companion(session);
 
+    /// <summary>The companion this player character's connection is driving under party control, or null (saved games record it, 接口 505).</summary>
+    public static Creature? DrivenBy(Creature owner) =>
+        owner.FamiliarController is { PartyControl: true, Creature: { IsDestroyed: false } driven } && driven != owner ? driven : null;
+
     /// <summary>The player character whose connection controls this creature as a companion, or null.</summary>
     public static Creature? ControllerOf(Creature c) =>
         c.Player is { PartyControl: true, FamiliarMaster: { } owner } && owner != c ? owner : null;
@@ -247,6 +251,27 @@ public sealed class ForkPartyControl : IWorldSystem
         foreach (var o in viewer.Area.Objects.ToList())
             if (TrapSystem.Shows(_world, o, viewer))
                 _world.Output.Notify("trap-detected", o, TrapSystem.DetectedData(_world, o, viewer, true), viewer);
+    }
+
+    /// <summary>
+    /// After a loaded game (接口 505): takes control of the companion the save says she was driving, once every object is
+    /// loaded and her connection holds her own character. When it is gone, dead, no longer her companion or otherwise
+    /// can't be driven, she stays with her own character and is told so. Each player is restored on her own.
+    /// </summary>
+    public bool Resume(PlayerSession session, Creature? creature)
+    {
+        if (creature != null && session.PartyControl && session.Creature == creature) return true;
+        if (creature == null || creature.IsDestroyed) { Lose(session, "Your companion is gone."); return false; }
+        Hook();
+        if (Refusal(_world, session, creature) is { } no) { Lose(session, creature.IsDead ? "Your companion is gone." : no.Message); return false; }
+        return Take(session, creature);
+    }
+
+    // Back to her own character (a save that has no control, or can't hold it any more).
+    void Lose(PlayerSession session, string why)
+    {
+        if (session.PartyControl) Release(session);
+        if (session.PlayerCreature is { } owner) _world.Output?.SendMessage(owner, why);
     }
 
     /// <summary>Gives the player her own character back. False when she wasn't controlling a companion.</summary>

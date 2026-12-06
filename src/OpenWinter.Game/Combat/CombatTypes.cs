@@ -126,6 +126,8 @@ public sealed class AttackContext
     public bool ExtraAttack;
     /// <summary>A readied strike that disrupts a caster for double damage (<see cref="CombatSystem.StrikeCaster"/>).</summary>
     public bool ViciousStrike;
+    /// <summary>A weapon set against a charge meets the charger: double damage (<see cref="CombatSystem.MeetCharge"/>).</summary>
+    public bool SetAgainstCharge;
     /// <summary>The natural attack roll to use instead of rolling (a Manyshot's arrows share one roll), 0 to roll.</summary>
     public int FixedRoll;
     /// <summary>No precision damage (sneak and death attacks) and no critical hit: a Manyshot's arrows after the first.</summary>

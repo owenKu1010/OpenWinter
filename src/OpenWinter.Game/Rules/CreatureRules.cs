@@ -1218,6 +1218,7 @@ public static partial class CreatureRules
         total += FeatSkillBonus(w, c, skill, owned) + ForkRaceFeats.SkillBonus(w, c, skill) + Combat.KensaiRules.SkillBonus(w, c, skill)
             + Combat.ForkRogueClassRules.SkillBonus(w, c, skill) + ForkFavored.SkillBonus(w, c, skill, owned);
         total += ForkRaceSkill.Bonus(w, c, skill);
+        total += ForkMaterial.SkillBonus(w, c, skill);     // request 508
         total += ForkFeatTables.SkillBonus(w, c, skill);   // request 378
         total += ForkSkillIf.Bonus(w, c, skill);           // request 382
         if (skills.GetInt(skill, "ArmorCheckPenalty") != 0)
@@ -1302,9 +1303,9 @@ public static partial class CreatureRules
         int asf = 0;
         if (!skipArmour && c.Equipment.TryGetValue(EquipSlot.Chest, out var armour) && ArmourItemAC(w, armour) is var ac
             && !Combat.ForkStack.IgnoresArmourFailure(w, c, armour, ForkMithral.LighterAC(w, armour, ac)) && !Combat.MinstrelEdgeRules.IgnoresArmourFailure(w, c, ForkMithral.LighterAC(w, armour, ac)))
-            asf += ArmourFailure(w, armour);
+            asf += Math.Max(0, ArmourFailure(w, armour) - ForkMaterial.DimAsfCut(w, c, armour));   // request 508: shadowsilk in the dim
         if (c.Equipment.TryGetValue(EquipSlot.LeftHand, out var shield))
-            asf += ShieldFailure(w, shield);
+            asf += Math.Max(0, ShieldFailure(w, shield) - ForkMaterial.DimAsfCut(w, c, shield));
         foreach (var (_, _, p) in EquippedProperties(c))
             if (p.Type == NwRules.IpArcaneSpellFailure) asf += PropertyValue(w, p);
         foreach (var e in Effects(c))

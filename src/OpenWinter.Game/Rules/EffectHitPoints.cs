@@ -537,6 +537,7 @@ public static class HitPoints
     public static void Resurrect(World world, GameObject target)
     {
         if (target is not Creature { IsDead: true } c) return;
+        if (ForkAgeSystem.DiedOfAge(c)) { world.Output?.SendMessage(c, ForkAgeSystem.NoRaiseMessage); return; }   // nothing brings back one whose years are done
         c.IsDead = false;
         c.SpectacularDeath = false;
         c.CurrentHitPoints = Math.Max(1, Math.Min(c.CurrentHitPoints, 1));

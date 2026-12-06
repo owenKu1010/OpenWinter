@@ -636,6 +636,7 @@ public partial class Main : Node3D
         hud.AddChild(UI.CharGen.SpellRelearnWindow.Create(_session));
         UI.PackMissingNotice.Watch(_session, hud);
         UI.HomeIntroNotice.Watch(_session, hud);
+        UI.HomeGuideNotice.Watch(_session, hud);
         UI.FatePrompt.Watch(_session, hud);
         UI.HandbookNotice.Watch(_session, hud);
         UI.ComponentLackNotice.Watch(_session, hud);

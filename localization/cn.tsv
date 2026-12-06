@@ -8679,7 +8679,7 @@ By the book: {0}.	照书：{0}。
 {0} minutes	{0} 分钟
 {0} hours	{0} 小时
 Each part of the tabletop (PnP) rules can be left out by itself; that part is then played as in the classic game. Under each heading are its finer rules (◆), which apply under either rule set.	桌面（PnP）规则的每一项都可以单独不用；不用的那一项就照经典玩法。每个标题下还有细项（◆），两种规则都适用。
-Parts of the tabletop rules apply while the rules on the character selection screen are PnP; under the classic rules they are off. Finer rules (◆) apply under either, starting at the book's value under the tabletop rules. Hover over a rule to read what it does. In multiplayer the host's settings decide.	桌面规则的各项只在建角画面选了 PnP 规则时有效，经典规则下关闭。细项（◆）两种规则都适用，桌面规则下从照书的值开始。鼠标停在规则上可看说明。多人游戏以主机的设置为准。
+Parts of the tabletop rules apply while the rules on the character selection screen are PnP; under the classic rules they are off. Finer rules (◆) apply under either, starting at the book's value under the tabletop rules. Each rule says what it does; under a finer rule, whether it works, its default and the book's value. In multiplayer the host's settings decide.	桌面规则的各项只在建角画面选了 PnP 规则时有效，经典规则下关闭。细项（◆）两种规则都适用，桌面规则下从照书的值开始。每条规则下面写了作用；细项另写有没有效、默认值和照书的值。多人游戏以主机的设置为准。
 Search the rules…	搜索规则…
 Only what I changed	只看已改动的
 ◆ Finer rules ({0}) ▸	◆ 细项（{0} 项）▸
@@ -8759,6 +8759,23 @@ Deadly traps	致命陷阱
 Epic traps	史诗陷阱
 materials lost {0}%	损失材料 {0}%
 Craft Trap	制作陷阱
+Each switch says what it does and whether it does anything in this game: "Works", "Tabletop: fixed" (the tabletop rules set it, so your value counts only under the classic rules) or "No effect". Hover for the whole text, open one to change it.	每个开关都写了作用，以及在本游戏里有没有效：“有效”、“桌面规则固定”（桌面规则下由规则决定，你设的值只在经典规则下算）或“无作用”。鼠标停在上面看全文，点进去修改。
+Search switches (name or what it does)…	搜索开关（名称或作用）…
+Works	有效
+Tabletop: fixed	桌面规则固定
+No effect	无作用
+No description yet.	暂无说明。
+Does it work	有没有效
+When unset	没设时
+0 (off), unless the module sets it	0（关），除非模组自己设了
+Under the tabletop rules this is fixed at {0} (3.0 rules: {1}); what you set here counts only under the classic rules.	桌面规则下固定为 {0}（3.0 规则：{1}）；你在这里设的值只在经典规则下算。
+Under the tabletop rules this is fixed at {0}; what you set here counts only under the classic rules.	桌面规则下固定为 {0}；你在这里设的值只在经典规则下算。
+Under the tabletop rules the engine works out this speed itself (the Race speed and Armour speed sub-rules), so this reads as off; it counts under the classic rules.	桌面规则下由引擎自己算这项速度（子规则“种族速度”“护甲速度”），这个开关读起来是关；经典规则下才照开关。
+Under the tabletop rules the material-cost mode chosen at the bazaar decides; this switch counts only when that mode is PRC's.	桌面规则下由奇珍集市选的材料成本方式决定；只有选了 PRC 方式时这个开关才算。
+No effect: this game's character creation replaces PRC's conversation character creator.	无作用：本游戏的建角界面取代了 PRC 的对话建角。
+No effect: it needs the LetoScript program, which this game doesn't run.	无作用：需要 LetoScript 外部程序，本游戏不跑它。
+No effect: no PRC script reads it.	无作用：没有任何 PRC 脚本读取它。
+Works: PRC's scripts read it.	有效：PRC 的脚本会读取它。
 DeepSeek (cloud)	DeepSeek（云端）
 Command Code (cloud)	Command Code（云端）
 The DeepSeek model id: deepseek-flash is fast and cheap, deepseek-v4-pro is larger.	DeepSeek 的模型 id：deepseek-flash 又快又便宜，deepseek-v4-pro 更大。
@@ -8815,3 +8832,60 @@ Spoke as a companion	替同伴说了话
 Noted who a companion is	记下了同伴的为人
 Resume the DM	让城主继续
 Only you hear this	只有你听得见
+How It Works	使用说明
+Where everything in your home is	家里各项功能在哪里
+Getting around your home	家园使用说明
+Everything here is on your own radial menu: right-click your character and open Home.	家里的功能都在你自己的环形菜单里：右键点击你的角色，打开「家」。
+Leave Home takes you back to where you came in. Companions that came in with you go back with you.	「离开家」会带你回到进来的地方，跟你进来的随从也会一起回去。
+Open to Nobody, Open to Party, Open to Anyone: who may come in. Your boxes keep what you put in them; Build Home can open them to guests.	「不对外开放／向队友开放／向所有人开放」决定谁能进来。箱子里放的东西会一直留着；在「建造家园」里可以让访客打开箱子。
+Build Home: Add Room and Add Yard cost gold, Rooms walks you between them, and Furniture Shop sells pieces (it needs the expansion pack).	「建造家园」：「添建房间」和「添建庭院」要花金币，「房间」可以在各房间之间走动，「家具商店」可以买家具（需要扩展包）。
+To set a piece down, right-click it in your pack, choose Furnish and point at the floor. Right-click a piece in the room to turn it or take it back; Build Home's Furniture walks you to one you lost.	要摆家具，就在背包里右键点击家具，选「摆放家具」再点地面。右键点击房间里的家具可以「向左转」「向右转」或「收起来」；找不到摆好的家具时，用「建造家园」里的「家具」走过去。
+Right-click a companion here and choose Stay Here to leave it in your home. Bring Along takes it with you again.	在家里右键点击随从，选「留在这里」就会让它留在家里；选「一起走」它就会再跟着你。
+ClassReason: requires a Draconic Heritage feat.	需要先有一个「龙之血脉」专长
+ClassReason: allows only one Draconic Heritage.	「龙之血脉」只能选一个
+ClassReason: requires a level of {0} or {1}.	需要{0}等级或「{1}」专长
+You must take a Dragon Heritage first.	你必须先有「龙之血脉」专长。
+You need Dragontouched or a level of Sorcerer for Heritage.	「龙之血脉」需要术士等级或「龙触者」专长。
+You cannot select more than one Draconic Heritage.	「龙之血脉」只能选一个。
+You have reached middle age.	你到了中年。
+You have grown old.	你老了。
+You have reached venerable age.	你已到古稀之年。
+You have died of old age.	你寿终正寝了。
+Its years are done: nothing brings it back.	它阳寿已尽，什么也救不回来。
+middle age	中年
+old	老年
+venerable	古稀
+{0} ({1})	{0}（{1}）
+This page remakes an armor, shield or weapon you carry. Get the plain item first; the price shown is only the extra the material costs.	此页是把你身上带着的护甲、盾牌或武器改用特殊原料重做。请先备好一件普通的成品；列出的价格只是原料多收的部分。
+Make a new item	制作一件新的
+Remake an item I carry	改造身上的物品
+This page makes a new armor, shield or weapon of the material. The price shown is the plain item's own price plus the material's extra.	这一页用所选原料新制作一件护甲、盾牌或武器。显示的价格是普通物品本身的价钱加上原料的加价。
+No plain item to make from was found.	找不到可以拿来制作的普通物品。
+Only for finding faults	仅用于排查问题
+Works: the scripts read it	有效：脚本会读取
+Default: {0}	默认：{0}
+By the book (the tabletop start): {0}	照原书（桌面规则起始值）：{0}
+You changed it	你改过
+Wind: strong, {0} mph.	风：强风，{0} 英里／时。
+Wind: severe, {0} mph.	风：烈风，{0} 英里／时。
+Wind: windstorm, {0} mph.	风：风暴，{0} 英里／时。
+Wind: hurricane, {0} mph.	风：飓风，{0} 英里／时。
+Wind: tornado, {0} mph.	风：龙卷风，{0} 英里／时。
+The wind pushes you back!	风把你向后吹去！
+The wind batters you and blows you back!	狂风把你吹得东倒西歪，向后退去！
+The wind tears at you and hurls you away!	狂风撕扯着你，把你远远抛开！
+You catch your falling friend.	你接住了坠落的同伴。
+A friend catches you as you fall.	你坠落时被同伴接住了。
+You can't reach your falling friend in time.	你来不及接住坠落的同伴。
+The wind knocks you down!	你被风吹倒了！
+The wind sweeps you off your feet and rolls you along!	狂风把你掀翻，滚出老远！
+The tornado sucks you in!	龙卷风把你吸了过去！
+The tornado picks you up!	龙卷风把你卷上了天！
+The tornado batters you!	龙卷风把你抛来甩去！
+The tornado hurls you out!	龙卷风把你远远甩了出去！
+PRC8's template option works only in a game that plays PRC8's templates.	这个选项只在玩旧版模板的游戏里生效。
+ Next new game: {0}.	下一场新游戏：{0}
+the new templates	新版模板
+PRC8's templates	旧版模板
+ Press to switch.	（点卡片切换）
+In multiplayer the host's settings decide. The options' Replaced systems page has the same switch.	多人游戏以主机的设置为准。选项里「替换系统」页也有同一个开关。

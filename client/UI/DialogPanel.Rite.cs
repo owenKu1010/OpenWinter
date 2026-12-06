@@ -136,6 +136,7 @@ public partial class DialogPanel
         var theme = RiteColours(_riteKind);
         _content.Visible = false;
         _rite!.Visible = true;
+        _riteShownAt = Time.GetTicksMsec();
         Underneath(true);
         _scrim.QueueRedraw();
 
@@ -249,6 +250,16 @@ public partial class DialogPanel
     /// choices opens (appearance workshop, bazaar, racial choices…) comes up on top of it (the user, 12-06 "彈窗應該要在最上面").
     /// A spoken conversation keeps its own layer above the HUD and the script fades.
     /// </summary>
+    /// <summary>
+    /// When this step's cards came up. A click in the first moments after a page changes is the tail of the click (or the
+    /// second of a double click) that opened it, landing on whatever card now sits under the pointer: the user's video
+    /// (12-07) shows the handbook's natural weapon page opening with 徒手 right where 选择主自然武器 was, and 徒手 being sent.
+    /// </summary>
+    ulong _riteShownAt;
+
+    /// <summary>A card may answer: not within 0.4 s of its page coming up.</summary>
+    bool RiteSettled => Time.GetTicksMsec() - _riteShownAt >= 400;
+
     void Underneath(bool under)
     {
         if (GetParent() is CanvasLayer layer) layer.Layer = under ? -1 : 6;
