@@ -320,6 +320,19 @@ public static partial class ForkReduction
         return traits;
     }
 
+    /// <summary>Creature string (request 469, "alignment attack (lawful)" of a clockwork repairer; PnP): the alignments its natural weapons count as against damage reduction, Lawful, Chaotic, Good, Evil joined by ';'.</summary>
+    public const string AlignedAttackLocal = "OW_ALIGNED_ATTACK";
+
+    static BlowTraits AlignedAttack(Creature c)
+    {
+        var traits = BlowTraits.None;
+        if (!c.Locals.Strings.TryGetValue(AlignedAttackLocal, out var text)) return traits;
+        foreach (var name in text.Split(new[] { ';', ',', '+', '|' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            if (name.All(char.IsAsciiLetter) && Enum.TryParse<BlowTraits>(name, true, out var t) && t is BlowTraits.Lawful or BlowTraits.Chaotic or BlowTraits.Good or BlowTraits.Evil)
+                traits |= t;
+        return traits;
+    }
+
     /// <summary>
     /// The natural weapons of a creature whose own reduction magic (or epic) weapons overcome count as such. Its own is
     /// its hide's, or a dragon's: a spell or a worn item doesn't make it so.
@@ -337,6 +350,7 @@ public static partial class ForkReduction
                 if (p.Valid && p.Type == IpReduction)
                     Add(Of(p) ?? Hide(w, c, w.Resources.TwoDA("iprp_soakcost").GetInt(p.CostTableValue, "Amount", 0))?.Bypass ?? FromPower(ItemPropertyRules.ProtectionPower(p.SubType)));
         if (BaelnornRules.EmptyDice(w, c) > 0) traits |= BlowTraits.Magic;   // a Baelnorn's natural weapons are magic
+        traits |= AlignedAttack(c);
         if (ForkDragons.DamageReduction(w, c) > 0) Add(ForkDragons.DamageReduction(w, c, 1) > 0 ? ReductionBypass.Epic : ReductionBypass.Magic);
         return traits;
     }

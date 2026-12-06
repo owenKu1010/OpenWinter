@@ -19,6 +19,7 @@
 
 | ApiLevel | 内容 |
 |---|---|
+| 122 | 需求 469 第 6–10 项（构装特殊能力，只 PnP；新变量 `OW_NEEDS_RIDER`、`OW_MOTIONLESS_DC`、`OW_ALIGNED_ATTACK`，见变量表）：发条战马响应骑手、植园守卫静止偽装、发条修理匠阵营攻击。另外让已有的 OW_TREMOR（尺）真的生效：PnP 下，不在飞的观察者「知道」范围内站在地面（没在飞、没悬浮）的生物在哪里（同盲感，不看见它，隐形的全隐蔽照旧）；原来对地下掘地生物的感应不变。手下留情不用新接口：脚本按命令切换生物整数 OW_NONLETHAL_WEAPON（天生与徒手攻击全变非致命，引擎本来就没有非致命的 −4）。 |
 | 121 | 需求 478（真龙的等级调整随年龄，只 PnP，无新脚本名字）：`fork_dragon` 加选填栏 `LA`（该年龄段的总等级调整，从那一列的 HD 起生效；空或 `****`＝沿用原来的 LA 来源）。PnP 的真龙，OW Info 的 LevelAdjustment／TotalLA、规则信息都用目前年龄段的 LA（脚本用 `OW_CreatureInfo(oPC, "LevelAdjustment")`；`"TotalLA"` 是它加引擎模板的 LA，不含 PRC 自己 templates.2da 的）；`Get2DAString("ecl","LA",种族行)` 不变（PRC 的 Get2DACache 以种族行为键全局共用，不能按龙的年龄答），所以 PRC 的经验与 ECL 要等 `inc_ecl` 的 GetTotalLA 改成在 OW 引擎、ApiLevel ≥ 121 时读 `OW_CreatureInfo(oPC, "LevelAdjustment")` 才会照年龄算。升龄后 LA 变了不扣经验、不降级，只改之后的需求。经典规则照 ecl.2da。 |
 | 118 | 需求 477（行为修正，没有新脚本名字）：墮落职业（需求 420）不再收走 PRC 放进每个职业专长表的通用专长（骑乘选单 1089、改代码开关 2285、结束魔法效果 2468、跳跃 2884、战斗招式等）：战士（4）和盗贼（8）的专长表都「给」（给予清单或到等级给）的专长算通用，`ProgressionRules.IsUniversalClassFeat(w, feat)` 回 true（快取，资源改了就重算）；`ForkFallen.Lost` 遇通用专长回 false，职业独有专长照旧失去。只 PnP（墮落本来就只 PnP）。 |
 | 117 | 需求 476（行为修正，无新名字）：建角时的年龄也照 `fork_age_scale` 的倍率——服务器在角色拿到专长后再夹年龄（龙裔狗头人可到原上限的 5 或 10 倍）；`ForkAging.ScaleOf` 算同一个倍率；建角信息（race 的 `aging`）多一栏 `scales: [{feats:[专长…], mult}]`（Mult 大于 1 的行），客户端选了专长后年龄范围与阶段按选中的最大 mult 放大，旧服务器没有这栏就照旧。只 PnP。 |
@@ -2110,6 +2111,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_MOUNT` | 生物字符串：它骑着的坐骑的 UUID（引擎写，别自己改） |
 | `OW_RIDER` | 生物字符串：骑着它的骑手的 UUID（引擎写，别自己改） |
 | `OW_NO_MOUNTING` | 区域整数 1：这里不准骑坐骑 |
+| `OW_NEEDS_RIDER` | 生物整数 1（需求 469，发条战马；只 PnP）：它只在有能行动的骑手骑着时才自己行动；没人骑，或骑手死亡、被麻痹／晕眩／睡着／石化等无法行动，它原地静止、不挥击（行动闸门 Hold）。骑上后马上恢复。每秒才重数一次带这个变量的生物，所以新生成的马最多晚 1 秒才停。经典规则无作用。 |
 | `OW_CARRY_SCRIPT` | 生物字符串：带者每轮为它带着的每个生物跑一次的脚本（OBJECT_SELF＝带者） |
 | `OW_CARRYING` | 生物物件：上面那个脚本跑的时候，带者身上记着这次轮到的被带者 |
 | `OW_ENCASED` | 效果标签：把被包住的生物定在壳里的效果（时间到就消失，壳也跟着没了） |
@@ -2696,6 +2698,8 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_ON_PSIONIC_FOCUS` | NWNX 事件（无 BEFORE／AFTER），对象＝该生物：CHANGE（gain、expend、lose）。跳过 gain＝不给；跳过 expend＝算已付、集中留着 |
 | `OW_ON_POWER_MANIFEST` | NWNX 事件（无 BEFORE／AFTER，需求 396），对象＝显能的生物，在灵能点付了、槽扣了之后：SPELL_ID、POINTS（这次花的点数，含加强）、CLASS、CASTERLEVEL、TARGET。物品施放不发。吸取灵能点的光环脚本用它：找附近的生物，调 `OW_PowerPointsDrain`。只桌面规则的灵能点会真的被扣；经典规则下 PRC 自己的池子不经这里 |
 | `OW_WEAPON_COUNTS_AS` | 生物字符串（也可以是效果标签前缀 `OW_WEAPON_COUNTS_AS:Evil;Magic`，两处都算），需求 396：它的每一击对伤害减免算作这些性质：Magic、Epic（含 Magic）、Good、Evil、Lawful、Chaotic、Silver、ColdIron、Adamantine、Bludgeoning、Piercing、Slashing，`;` `,` `+` 隔开，不认得的略过。只桌面规则（经典规则看伤害力，没有性质）。光环类能力（邪恶、善良、混乱、秩序、魔法光环）用 |
+| `OW_ALIGNED_ATTACK` | 生物字符串（需求 469，发条修理匠「阵营攻击（守序）」；只 PnP）：Lawful／Chaotic／Good／Evil，多个用 `;` 分隔。它的天生武器（生物武器）对伤害减免算作这些阵营；手里拿的武器不算。要让所有打击都算用 `OW_WEAPON_COUNTS_AS`。经典规则无作用。 |
+| `OW_MOTIONLESS_DC` | 生物整数（需求 469，植园守卫「静止不动」；只 PnP）：它没在移动（速度≈0）、也不在战斗时，观察者要用侦查（Spot）对这个 DC 才看得出它；一动或开打就失效。DC 取代躲藏对抗（不再加「静止躲藏者」的 −5），静止时连声音也不会被听到。已经看到它的观察者在视线内继续看得到（同躲藏）；真视对它无效。经典规则无作用。 |
 | `OW_PSI_DRAIN` | 暂时灵能点的标签：`OW_PowerPointsDrain` 给拿的人的暂时点数用它（同标签只留不比它小的一份），需求 396 |
 | `OW_MINDLINK` | 生物（字符串）：心灵链接对象的物件号，逗号隔开（需求 421 补，见 OW_MindLink） |
 | `OW_TELEPATHY_LINK` | 生物（物件）：心灵传话联结的另一端（见“复制异能、心灵传话……”）；`OW_TELEPATHY_LINK_LEFT` 存剩下的秒数 |
