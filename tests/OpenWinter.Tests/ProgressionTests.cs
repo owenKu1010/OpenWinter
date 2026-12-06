@@ -169,8 +169,9 @@ public class ProgressionTests
         Assert.Contains(Errors(n => n.Level.Domain2 = n.Level.Domain1, race: 0, cls: 2), e => e.Code == "domains");
         // Spells: a sorcerer can't learn a spell off its list, nor too many.
         Assert.Contains(Errors(n => n.Level.Spells[1] = new List<int> { 0, 1, 2, 3, 4 }, race: 2, cls: 9), e => e.Code == "spells");
-        // Point buy within budget and the class's primary ability minimum.
-        Assert.Contains(Errors(n => { n.Abilities = new[] { 8, 8, 8, 8, 8, 8 }; }), e => e.Code == "abilities" && e.Message.Contains("primary"));
+        // Point buy within budget; the class's primary ability has no minimum of its own (a paladin may start with Wisdom 8).
+        Assert.DoesNotContain(Errors(n => { n.Abilities = new[] { 8, 8, 8, 8, 8, 8 }; }), e => e.Code == "abilities" && e.Message.Contains("primary"));
+        Assert.DoesNotContain(Errors(n => { n.Abilities = new[] { 15, 14, 14, 8, 8, 8 }; }, race: 0, cls: 6), e => e.Code == "abilities");
     }
 
     [DataFact]

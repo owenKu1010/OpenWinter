@@ -51,7 +51,7 @@ public static class CharacterFactory
         return errors;
     }
 
-    /// <summary>Point buy: every score between CHARGEN_BASE_ABILITY_MIN and _MAX, the class's primary ability at least _MIN_PRIMARY, total cost within the race's AbilitiesPointBuyNumber.</summary>
+    /// <summary>Point buy: every score between CHARGEN_BASE_ABILITY_MIN and _MAX, total cost within the race's AbilitiesPointBuyNumber.</summary>
     public static List<RuleError> AbilityErrors(World w, NewCharacter n)
     {
         var errors = new List<RuleError>();
@@ -68,10 +68,8 @@ public static class CharacterFactory
         };
         int cost = ProgressionRules.PointBuyTotal(w, n.Abilities);
         if (rule != 1 && cost > budget) errors.Add(new("abilities", $"The scores cost {cost} points; {budget} are available."));
-        if (ProgressionRules.ClassExists(w, n.Level.Class)
-            && NwRules.AbilityFromLabel(w.Resources.TwoDA("classes").Get(n.Level.Class, "PrimaryAbil")) is int primary and >= 0
-            && n.Abilities[primary] < Ruleset.Int(w, "CHARGEN_BASE_ABILITY_MIN_PRIMARY", min))
-            errors.Add(new("abilities", $"A {ProgressionRules.ClassName(w, n.Level.Class)} needs at least {Ruleset.Int(w, "CHARGEN_BASE_ABILITY_MIN_PRIMARY", min)} in its primary ability."));
+        // The original's minimum in the class's primary ability (CHARGEN_BASE_ABILITY_MIN_PRIMARY, 11: a first-level paladin
+        // needed Wisdom 11 though it casts nothing yet) is not asked: any score within the range will do.
         return errors;
     }
 
