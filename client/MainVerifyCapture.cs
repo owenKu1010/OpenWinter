@@ -116,7 +116,7 @@ public partial class Main
         };
         if (!m.Races.ContainsKey(race) || !m.Classes.ContainsKey(cls)) { GD.PrintErr($"[verify] race {race} or class {cls} is not offered ({m.Races.Count} races, {m.Classes.Count} classes)"); return 3; }
         GD.Print($"[verify] {m.Races.Count} races, {m.Classes.Count} classes; race {race}, class {cls}");
-        gen.SetGender(0);
+        gen.SetGender(Arg("verify-gender", 0));
         gen.GoTo(UI.CharGen.CharGenWindow.Step.Race);
         gen.SetRace(race);
         await Wait(0.8);
@@ -199,6 +199,8 @@ public partial class Main
         if (_args.ContainsKey("verify-clearwin")) { Nui.CloseAll(); await Wait(1.5); await Shot(dir, "13b_clear"); }
         if (!entered) return 4;
         GD.Print("[verify] script windows after entering: " + (Nui.Windows.Count == 0 ? "none" : string.Join(" | ", Nui.Windows.Values.Select(w => w.WindowId))));
+        if (_args.TryGetValue("verify-vfx", out var vfxRows)) { await VerifyVfx(dir, vfxRows); return 0; }
+        if (_args.TryGetValue("verify-cast", out var castRows)) { await VerifyVfx(dir, castRows, true); return 0; }
         if (_args.TryGetValue("verify-equip", out var equipList)) await VerifyEquip(dir, equipList);
         if (_args.ContainsKey("verify-walk") && !await VerifyWalk(dir)) return 8;
         if (_args.ContainsKey("verify-relief")) await VerifyRelief(dir);
@@ -265,6 +267,9 @@ public partial class Main
         }
         if (_args.ContainsKey("verify-save") && !await VerifySaveLoad(dir)) return 6;
         if (_args.ContainsKey("verify-feats") || _args.ContainsKey("verify-spells")) VerifyGrant(cls);
+        if (_args.TryGetValue("verify-apply", out var tmplList)) { await VerifyTemplates(dir, tmplList); return 0; }
+        if (_args.TryGetValue("verify-chat", out var chatList))
+            foreach (var line in chatList.Split(';', StringSplitOptions.RemoveEmptyEntries)) { _session.Send(new ChatSendMessage { Text = line.Trim().Replace('~', ' ') }.Write()); GD.Print($"[verify] chat {line}"); await Wait(2.5); }
         if (_args.ContainsKey("verify-meta")) { await VerifyMetamagic(dir, cls); return 0; }
         if (_args.ContainsKey("verify-nui")) { await VerifyNui(dir); return 0; }
         Character.Close();

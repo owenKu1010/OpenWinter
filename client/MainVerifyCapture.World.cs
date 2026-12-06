@@ -27,6 +27,40 @@ public partial class Main
         await Wait(0.8);
     }
 
+    /// <summary>--verify-vfx 813,814,...: plays /vfx on the player one row at a time with a close camera, shots at 0.4, 2 and 6 s.</summary>
+    async Task VerifyVfx(string dir, string rows, bool cast = false)
+    {
+        _camera.Target = _session.Controlled;
+        _camera.Distance = 3.2f; _camera.Pitch = Mathf.DegToRad(-12); _camera.HeightOffset = 1.2f; _camera.Yaw = 0.5f;
+        _camera.Snap();
+        await Wait(1.5);
+        foreach (var r in rows.Split(',', StringSplitOptions.RemoveEmptyEntries))
+        {
+            await Shot(dir, $"vfx{r}_0_before");
+            if (cast)
+            {
+                _session.Send(new ChatSendMessage { Text = $"/cast {r}" }.Write());
+                foreach (var t in new[] { 0.4, 0.7, 0.8, 0.9, 1.0 }) { await Wait(t); await Shot(dir, $"cast{r}_t{t:0.0}"); }
+                GD.Print($"[verify] cast {r} sampled");
+                await Wait(2.0);
+                continue;
+            }
+            _session.Send(new ChatSendMessage { Text = $"/vfx {r}" }.Write());
+            if (_args.ContainsKey("verify-dense"))
+            {
+                for (int i = 1; i <= 15; i++) { await Wait(0.2); await Shot(dir, $"vfx{r}_d{i:00}"); }
+                GD.Print($"[verify] vfx {r} dense");
+                await Wait(2.0);
+                continue;
+            }
+            await Wait(0.4); await Shot(dir, $"vfx{r}_1");
+            await Wait(1.6); await Shot(dir, $"vfx{r}_2");
+            await Wait(4.0); await Shot(dir, $"vfx{r}_3_late");
+            GD.Print($"[verify] vfx {r} played");
+            await Wait(2.0);
+        }
+    }
+
     static IEnumerable<T> VerifyVisible<T>(Node root) where T : Control => root.FindChildren("*", "", true, false).OfType<T>().Where(c => GodotObject.IsInstanceValid(c) && !c.IsQueuedForDeletion() && c.IsVisibleInTree());
 
     /// <summary>

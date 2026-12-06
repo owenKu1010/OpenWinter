@@ -24,6 +24,52 @@ public partial class Main
     }
 
     /// <summary>
+    /// --verify-apply Label,Label: gives the character each template as the engine's own ForkTemplates.Apply does (the
+    /// event, effects and feats run), prints what it answers, then shoots the character's sheet (all three tabs) and the world.
+    /// </summary>
+    async Task VerifyTemplates(string dir, string labels)
+    {
+        Character.Close();
+        if (_server?.World.Get<OpenWinter.Game.Objects.Creature>(_session.ControlledId) is not { } pc) { GD.PrintErr("[verify] no server creature"); return; }
+        GD.Print($"[verify] templates on: {OpenWinter.Game.Rules.ForkTemplates.On(_server.World)}; race {pc.Race}");
+        int n = 0;
+        if (_args.ContainsKey("verify-evil")) { pc.GoodEvil = 10; pc.LawfulChaotic = 30; }
+        foreach (var label in labels.Split(',', StringSplitOptions.RemoveEmptyEntries))
+        {
+            int r = OpenWinter.Game.Rules.ForkTemplates.Apply(_server.World, pc, label);
+            GD.Print($"[verify] template {label} -> {r}; list = {pc.Locals.Strings.GetValueOrDefault(OpenWinter.Game.Rules.ForkTemplates.ListLocal)}; feats = {string.Join(',', pc.Feats)}");
+            _server.World.MarkChanged(pc);
+            await Wait(2);
+            await Shot(dir, $"60_{n++}_{label}_world");
+            for (int tab = 0; tab < 3; tab++)
+            {
+                if (!Character.Visible) Character.Toggle();
+                Character.ShowTab(tab);
+                await Wait(1.2);
+                await Shot(dir, $"60_{n - 1}_{label}_sheet{tab}");
+            }
+            Character.Close();
+        }
+        // --verify-shift 28470,28471,28472: uses each feat (the lycanthrope's shape buttons) and shoots the world and sheet after.
+        if (_args.ContainsKey("verify-shift")) { _camera.Target = _session.Controlled; _camera.Distance = 2.6f; _camera.Pitch = Mathf.DegToRad(-8); _camera.HeightOffset = 1.2f; _camera.Yaw = 3.3f; _camera.Snap(); await Wait(1.5); await Shot(dir, "60_front_before"); }
+        foreach (var f in _args.GetValueOrDefault("verify-shift", "").Split(',', StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (f.StartsWith("c")) _session.Send(new ChatSendMessage { Text = "/cast " + f[1..] }.Write()); else _session.Request("use-feat", new { feat = int.Parse(f), sub = 0 });
+            GD.Print($"[verify] use-feat {f}");
+            await Wait(4);
+            await Shot(dir, $"61_{f}_world");
+            if (_args.ContainsKey("verify-panel")) { Settings.Current.Gameplay.HideClassPanelNotice = true; ClassPanel.Toggle(); await Wait(2.5); await Shot(dir, $"61_{f}_panel"); ClassPanel.Toggle(); await Wait(0.5); }
+            if (!Character.Visible) Character.Toggle();
+            Character.ShowTab(0);
+            await Wait(1.2);
+            await Shot(dir, $"61_{f}_sheet");
+            Character.Close();
+            await Wait(8); await Shot(dir, $"61_{f}_late");
+            GD.Print($"[verify] after {f}: appearance {pc.AppearanceType}, size {pc.Size}, str {pc.Abilities[0]}");
+        }
+    }
+
+    /// <summary>
     /// --verify-meta: the Prepare view with each metamagic button. Prints what the server lists, presses the buttons
     /// (--verify-press a/b,c: each group from nothing, by the button's text) with a shot of each, then asks for prepared
     /// spells (--verify-prepare level:spell:meta,...) and prints the answer, and reopens the book to see nothing is left over.
@@ -118,7 +164,8 @@ public partial class Main
         await Dump("enter");
         foreach (var c in _args.GetValueOrDefault("verify-clicks", "").Split(',', StringSplitOptions.RemoveEmptyEntries))
         {
-            if (c == "wait") await Wait(6);
+            if (c.StartsWith("chat:")) { _session.Send(new ChatSendMessage { Text = c[5..].Replace('~', ' ') }.Write()); GD.Print($"[verify] chat {c[5..]}"); await Wait(4); }
+            else if (c == "wait") await Wait(6);
             else if (c == "save") { _saves!.SaveAs("verify-nui"); await Wait(3); }
             else if (c == "load")
             {
