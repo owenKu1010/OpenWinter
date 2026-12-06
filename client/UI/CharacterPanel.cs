@@ -23,6 +23,8 @@ public partial class CharacterPanel : UiTheme.Window
     int _tab;
     /// <summary>专长页的搜索关键字（重绘后保留）。</summary>
     string _featFilter = "";
+    /// <summary>The feat whose details are open on the Feats page (feat.2da row), -1 for none; kept across redraws.</summary>
+    int _featSelected = -1;
     bool _trainedOnly;
     JsonDocument? _last;
     readonly Dictionary<string, Texture2D?> _icons = new();
@@ -774,6 +776,7 @@ public partial class CharacterPanel : UiTheme.Window
         // 搜索框：按名字、分类或描述过滤（和升级界面的专长搜索是一个用法）；内容重绘后仍保留关键字
         var search = new LineEdit { PlaceholderText = UiLanguage.T("Search feats…"), ClearButtonEnabled = true, Text = _featFilter };
         box.AddChild(search);
+        box.AddChild(Ui.Text(UiLanguage.T("Click a feat to read its full description."), Ui.TextStyle.Small));
 
         var scroll = new ScrollContainer
         {
@@ -791,6 +794,45 @@ public partial class CharacterPanel : UiTheme.Window
 
         var feats = d.GetProperty("feats").EnumerateArray().ToList();
         var order = FeatCategories.Keys.ToList();
+
+        // 点一个专长，下面就展开它的详情（名字、分类、完整说明）；悬停提示还在，但不是每个人都方便悬停。
+        var detail = new PanelContainer { Name = "FeatDetail", SizeFlagsHorizontal = SizeFlags.ExpandFill, Visible = false };
+        detail.AddThemeStyleboxOverride("panel", Styles.Box(Palette.Bg2, Palette.RadiusSmall, Palette.AccentDim, 1, 10, 8));
+        box.AddChild(detail);
+
+        void ShowDetail()
+        {
+            foreach (var c in detail.GetChildren()) { detail.RemoveChild(c); c.QueueFree(); }
+            var f = feats.Where(x => I(x, "id") == _featSelected).Cast<JsonElement?>().FirstOrDefault();
+            detail.Visible = f != null;
+            if (f is not { } feat) return;
+            var v = Ui.VBox(6);
+            detail.AddChild(v);
+            var head = Ui.HBox(10);
+            var iconFrame = new PanelContainer { SizeFlagsVertical = SizeFlags.ShrinkCenter };
+            iconFrame.AddThemeStyleboxOverride("panel", Styles.Box(new Color(0, 0, 0, 0.4f), 4, Palette.Line, 1, 1));
+            iconFrame.AddChild(new TextureRect { Texture = GameIcon(S(feat, "icon")), CustomMinimumSize = new Vector2(40, 40), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered });
+            head.AddChild(iconFrame);
+            var titles = Ui.VBox(2);
+            titles.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            titles.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+            titles.AddChild(Ui.Text(S(feat, "name"), Ui.TextStyle.Body, null, 17));
+            titles.AddChild(Ui.Text(UiLanguage.T(FeatCategories.GetValueOrDefault(I(feat, "category"), "Other")) + UiLanguage.T("feat"), Ui.TextStyle.Small));
+            head.AddChild(titles);
+            var close = Ui.Ghost("✕");
+            close.TooltipText = UiLanguage.T("Close");
+            close.Pressed += () => { _featSelected = -1; ShowDetail(); };
+            head.AddChild(close);
+            v.AddChild(head);
+            string text = S(feat, "description");
+            var body = Ui.Text(text.Length > 0 ? text : UiLanguage.T("No description."), text.Length > 0 ? Ui.TextStyle.Reading : Ui.TextStyle.ReadingItalic, null, 15);
+            body.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            body.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            body.CustomMinimumSize = new Vector2(300, 0);
+            var scrollBody = new ScrollContainer { CustomMinimumSize = new Vector2(0, 150), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+            scrollBody.AddChild(body);
+            v.AddChild(scrollBody);
+        }
 
         void Fill()
         {
@@ -819,9 +861,18 @@ public partial class CharacterPanel : UiTheme.Window
                     string name = S(f, "name");
                     var icon = GameIcon(S(f, "icon"));
                     var tile = new TipPanel { MouseFilter = MouseFilterEnum.Stop, SizeFlagsHorizontal = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, 44) };
-                    var normal = Styles.Box(Palette.Bg2, Palette.RadiusSmall, Palette.Line, 1, 6, 4);
+                    bool selected = I(f, "id") == _featSelected;
+                    var normal = Styles.Box(selected ? Palette.Bg3 : Palette.Bg2, Palette.RadiusSmall, selected ? Palette.Accent : Palette.Line, 1, 6, 4);
                     tile.AddThemeStyleboxOverride("panel", normal);
                     Hover(tile, normal, Styles.Box(Palette.Bg3, Palette.RadiusSmall, Palette.AccentDim, 1, 6, 4));
+                    int featId = I(f, "id");
+                    tile.GuiInput += e =>
+                    {
+                        if (e is not InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) return;
+                        _featSelected = _featSelected == featId ? -1 : featId;
+                        ShowDetail();
+                        Fill();
+                    };
                     var h = Ui.HBox(8);
                     h.MouseFilter = MouseFilterEnum.Ignore;
                     tile.AddChild(h);
@@ -868,6 +919,7 @@ public partial class CharacterPanel : UiTheme.Window
 
         search.TextChanged += _ => Fill();
         Fill();
+        ShowDetail();
         return box;
     }
 
