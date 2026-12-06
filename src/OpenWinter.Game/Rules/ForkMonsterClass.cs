@@ -12,7 +12,8 @@ namespace OpenWinter.Game.Rules;
 /// immune), and DRBypass (what overcomes the reduction by the book, <see cref="DamageReductionBypass"/>). Race, on any row of the class, names the race it is for. A character that has levels in such a class has
 /// what the table says under either rules, as true dragons do; that it must be finished before another class is
 /// taken, that no other race takes it, and that an old character with the race's Hit Dice in its racial class has what
-/// the class gives by that many Hit Dice (all of it with all of them) are tabletop rules only. Nothing here applies while polymorphed.
+/// the class gives by that many Hit Dice (all of it with all of them) are tabletop rules only, the last also under
+/// forced racial Hit Dice (<see cref="ForkRacialHitDice"/>) whichever rules. Nothing here applies while polymorphed.
 /// </summary>
 public static class ForkMonsterClass
 {
@@ -69,8 +70,8 @@ public static class ForkMonsterClass
         if (all.Count == 0) return (-1, 0);
         foreach (var cc in c.Classes)
             if (cc.Level > 0 && all.TryGetValue(cc.Class, out var rows)) return (cc.Class, Math.Min(CreatureRules.ClassLevel(c, cc.Class), rows.Top));
-        if (!Tabletop(w)) return (-1, 0);
-        // An old character, given the race's Hit Dice in the racial class: with all of them it has all the class would
+        if (!Tabletop(w) && !ForkRacialHitDice.On(w)) return (-1, 0);
+        // An old character, or one made under forced racial Hit Dice (either rules, F8 2026-12-06), given the race's Hit Dice in the racial class: with all of them it has all the class would
         // have given it; with some (the user, 2026-12-02: give them) it has what the class gives by that many Hit Dice.
         foreach (var (cls, rows) in all)
             if (rows.Race == c.Race && rows.RacialClass >= 0 && rows.RacialDice > 0 && CreatureRules.ClassLevel(c, rows.RacialClass) is > 0 and var have)
