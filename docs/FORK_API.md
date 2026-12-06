@@ -20,6 +20,7 @@
 | ApiLevel | 内容 |
 |---|---|
 | 121 | 需求 478（真龙的等级调整随年龄，只 PnP，无新脚本名字）：`fork_dragon` 加选填栏 `LA`（该年龄段的总等级调整，从那一列的 HD 起生效；空或 `****`＝沿用原来的 LA 来源）。PnP 的真龙，OW Info 的 LevelAdjustment／TotalLA、规则信息都用目前年龄段的 LA（脚本用 `OW_CreatureInfo(oPC, "LevelAdjustment")`；`"TotalLA"` 是它加引擎模板的 LA，不含 PRC 自己 templates.2da 的）；`Get2DAString("ecl","LA",种族行)` 不变（PRC 的 Get2DACache 以种族行为键全局共用，不能按龙的年龄答），所以 PRC 的经验与 ECL 要等 `inc_ecl` 的 GetTotalLA 改成在 OW 引擎、ApiLevel ≥ 121 时读 `OW_CreatureInfo(oPC, "LevelAdjustment")` 才会照年龄算。升龄后 LA 变了不扣经验、不降级，只改之后的需求。经典规则照 ecl.2da。 |
+| 119 | 需求 473（职业专长表逐列分规则）：`cls_feat_*` 新选填栏 `ForkRules`：`CLASSIC`＝只在经典规则算这一列，`PNP`＝只在 PnP 算，空、`****` 或没这栏＝两种都算（大小写不分）。`ProgressionRules.ClassFeats` 读表时就过滤（所以自选名额、推荐、合法性检查、到等级自动给予、墮落职业都当作没有这一列）；快取分两套规则，同一个世界中途切规则拿到对的结果；`ProgressionRules.RowApplies(世界, 表, 行)` 给直接读 cls_feat 表的地方用（不死闪避、反射闪避、推荐标记、龙骑甲判断已改用）。已选了不合法专长的角色：专长不会被删、读档不挡，只是合法性检查把它列成不合法。 |
 | 118 | 需求 477（行为修正，没有新脚本名字）：墮落职业（需求 420）不再收走 PRC 放进每个职业专长表的通用专长（骑乘选单 1089、改代码开关 2285、结束魔法效果 2468、跳跃 2884、战斗招式等）：战士（4）和盗贼（8）的专长表都「给」（给予清单或到等级给）的专长算通用，`ProgressionRules.IsUniversalClassFeat(w, feat)` 回 true（快取，资源改了就重算）；`ForkFallen.Lost` 遇通用专长回 false，职业独有专长照旧失去。只 PnP（墮落本来就只 PnP）。 |
 | 117 | 需求 476（行为修正，无新名字）：建角时的年龄也照 `fork_age_scale` 的倍率——服务器在角色拿到专长后再夹年龄（龙裔狗头人可到原上限的 5 或 10 倍）；`ForkAging.ScaleOf` 算同一个倍率；建角信息（race 的 `aging`）多一栏 `scales: [{feats:[专长…], mult}]`（Mult 大于 1 的行），客户端选了专长后年龄范围与阶段按选中的最大 mult 放大，旧服务器没有这栏就照旧。只 PnP。 |
 | 116 | 需求 472：职业先决 `cls_pres_*` 新 ReqType `POWER`（ReqParam1＝spells.2da 行，一个灵能异能）：任一显能职业会这个异能（学会、给的、借的）就算；只 PnP，说明“Requires the ability to manifest …”。 |

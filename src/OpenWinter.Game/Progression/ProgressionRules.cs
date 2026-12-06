@@ -261,20 +261,38 @@ public static partial class ProgressionRules
 
     /// <summary>A class's feat table (cls_feat_*): feat → (bit per List value 0..3, GrantedOnLevel or -1).</summary>
     public static IReadOnlyDictionary<int, (int Lists, int Granted)> ClassFeats(World w, int cls) =>
-        FeatCache.GetValue(Sub(w, Classes(w).Get(cls, "FeatsTable")), t =>
+        (Combat.ForkClassRules.Pnp(w) ? FeatCache : FeatCacheClassic).GetValue(Sub(w, Classes(w).Get(cls, "FeatsTable")), t =>
         {
+            bool pnp = Combat.ForkClassRules.Pnp(w);
             var map = new Dictionary<int, (int Lists, int Granted)>();
             for (int r = 0; r < t.RowCount; r++)
             {
                 int f = t.GetInt(r, "FeatIndex", -1);
-                if (f < 0 || t.Get(r, "List").Length == 0) continue;
+                if (f < 0 || t.Get(r, "List").Length == 0 || !RowApplies(t, r, pnp)) continue;
                 int list = t.GetInt(r, "List"), granted = t.GetInt(r, "GrantedOnLevel", -1);
                 var old = map.GetValueOrDefault(f, (0, -1));
                 map[f] = (old.Item1 | (1 << Math.Clamp(list, 0, 3)), old.Item2 > 0 ? old.Item2 : granted);
             }
             return map;
         });
-    static readonly ConditionalWeakTable<TwoDA, IReadOnlyDictionary<int, (int, int)>> FeatCache = new();
+    // One cache per rule set: the same world can be switched between them (request 473, ForkRules).
+    static readonly ConditionalWeakTable<TwoDA, IReadOnlyDictionary<int, (int, int)>> FeatCache = new(), FeatCacheClassic = new();
+
+    /// <summary>
+    /// Request 473: a feat table row (cls_feat_*, or fork_pick's) can say which rules it is for in the optional column ForkRules:
+    /// CLASSIC (the classic rules only), PNP (tabletop only); empty, **** or no column: both. Case does not matter.
+    /// </summary>
+    public static bool RowApplies(TwoDA t, int row, bool pnp)
+    {
+        string rules = t.Get(row, "ForkRules").Trim();
+        if (rules.Length == 0 || rules == "****") return true;
+        if (rules.Equals("CLASSIC", StringComparison.OrdinalIgnoreCase)) return !pnp;
+        if (rules.Equals("PNP", StringComparison.OrdinalIgnoreCase)) return pnp;
+        return true;
+    }
+
+    /// <summary>The same for a row of a class's feat table read directly (the world picks the rule set).</summary>
+    public static bool RowApplies(World w, TwoDA t, int row) => RowApplies(t, row, Combat.ForkClassRules.Pnp(w));
 
     sealed record Universal(IReadOnlyDictionary<int, (int Lists, int Granted)> Rogue, HashSet<int> Feats);
     static readonly ConditionalWeakTable<IReadOnlyDictionary<int, (int Lists, int Granted)>, Universal> UniversalCache = new();
