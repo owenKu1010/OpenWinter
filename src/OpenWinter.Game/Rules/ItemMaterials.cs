@@ -1,0 +1,125 @@
+using OpenWinter.Game.Inventory;
+using OpenWinter.Game.Objects;
+using OpenWinter.Game.Scripting;
+
+namespace OpenWinter.Game.Rules;
+
+/// <summary>
+/// Remaking an armor, shield or weapon of a special material (DMG 3.5 pp.283-284, "特殊原料"; see 專案資料/k2_audit/製作規則-原書條文.md §3).
+/// Mithral is <see cref="ItemMithral"/>'s (the engine's own marker). Adamantine, cold iron and alchemical silver become the item property
+/// Material (itempropdef 85, iprp_material 1 / 5 / 14), which the engine already reads (damage reduction, hardness, sundering).
+/// Only one special material counts on an item (R85), so an item that has one can't take another. The maker pays the book's surcharge in
+/// gold; no experience, no days (mundane work). Adamantine counts as masterwork (R90) and gets the quality when it lacks it.
+/// Tabletop rules only.
+/// <list type="bullet">
+/// <item>Adamantine (R91): light armor +5,000, medium +10,000, heavy +15,000, a metal weapon +3,000. The book prices no shield; none is made.</item>
+/// <item>Cold iron (R95): a metal weapon only, twice its price (the surcharge is its base price), and +2,000 more when it is already magic.</item>
+/// <item>Alchemical silver (R99, R100): a metal weapon only, light +20, one-handed +90, two-handed +180.</item>
+/// </list>
+/// </summary>
+public static class ItemMaterials
+{
+    public const string Mithral = "mithral", Adamantine = "adamantine", ColdIron = "coldiron", Silver = "silver";
+    public static readonly string[] All = [Mithral, Adamantine, ColdIron, Silver];
+
+    public const int IpMaterial = 85, AdamantineRow = 1, ColdIronRow = 5, AlchemicalSilverRow = 14;
+    public const int AdamantineLight = 5000, AdamantineMedium = 10000, AdamantineHeavy = 15000, AdamantineWeapon = 3000, ColdIronMagic = 2000;
+    public const int SilverLight = 20, SilverOneHanded = 90, SilverTwoHanded = 180;
+
+    static readonly string[] NotMetal = ["club", "staff", "bow", "sling", "whip", "unarmed", "glove", "bracer", "dart", "shuriken"];
+
+    // iprp_material rows that are a special material by the book (adamantine, cold iron, mithral, silver, alchemical silver);
+    // plain iron and steel are what a weapon is anyway.
+    static readonly int[] SpecialRows = [1, 5, 11, 13, 14];
+
+    /// <summary>The special material the item already is (iprp_material row; 0: none). Mithral is <see cref="ForkMithral.Is"/>.</summary>
+    public static int MaterialOf(Item item)
+    {
+        int row = Combat.ForkSunder.Material(item);
+        return SpecialRows.Contains(row) ? row : 0;
+    }
+
+    static bool MetalWeapon(World w, Item item)
+    {
+        if (ItemPricing.KindOf(w, item.BaseItem) != ItemPricing.ItemKind.Weapon) return false;
+        string label = w.Resources.TwoDA("baseitems").Get(item.BaseItem, "label").ToLowerInvariant();
+        return !NotMetal.Any(label.Contains);
+    }
+
+    /// <summary>The surcharge for making this item of that material, or -1 when it can't be.</summary>
+    public static int Gold(World w, Item item, string material)
+    {
+        if (material == Mithral) return ItemMithral.Gold(w, item);
+        if (w.ClassicRules || item.StackSize > 1 || ForkMithral.Is(w, item) || MaterialOf(item) != 0
+            || item.Locals.Ints.GetValueOrDefault(Combat.ForkSunder.RuinedLocal) != 0) return -1;
+        var kind = ItemPricing.KindOf(w, item.BaseItem);
+        switch (material)
+        {
+            case Adamantine:
+                if (kind == ItemPricing.ItemKind.Armor)
+                {
+                    int ac = CreatureRules.ArmourItemAC(w, item);
+                    return ac <= 0 ? -1 : ac <= 3 ? AdamantineLight : ac <= 5 ? AdamantineMedium : AdamantineHeavy;
+                }
+                return MetalWeapon(w, item) ? AdamantineWeapon : -1;
+            case ColdIron:
+                if (!MetalWeapon(w, item)) return -1;
+                int basePrice = Math.Max(1, w.Resources.TwoDA("baseitems").GetInt(item.BaseItem, "BaseCost", 0));
+                bool magic = ItemPricing.PropertyPrice(w, item.BaseItem, item.Properties.Where(p => p.Valid)) > 0;
+                return basePrice + (magic ? ColdIronMagic : 0);
+            case Silver:
+                if (!MetalWeapon(w, item)) return -1;
+                int size = new ItemRules(w).WeaponSize(item.BaseItem);   // against a medium wielder: small light, medium one-handed, large two-handed
+                return size <= 2 ? SilverLight : size == 3 ? SilverOneHanded : SilverTwoHanded;
+            default:
+                return -1;
+        }
+    }
+
+    /// <summary>Why it can't be made of that material ("": it can; null: not an armor, shield or weapon, so the page doesn't list it).</summary>
+    public static string? Reason(World w, Item item, string material)
+    {
+        if (material == Mithral) return ItemMithral.Reason(w, item);
+        var kind = ItemPricing.KindOf(w, item.BaseItem);
+        if (kind is not (ItemPricing.ItemKind.Armor or ItemPricing.ItemKind.Shield or ItemPricing.ItemKind.Weapon)) return null;
+        if (w.ClassicRules) return "Tabletop rules only";
+        if (item.StackSize > 1) return "A stack can't be remade";
+        if (ForkMithral.Is(w, item) || MaterialOf(item) != 0) return "Already of a special material";
+        if (item.Locals.Ints.GetValueOrDefault(Combat.ForkSunder.RuinedLocal) != 0) return "Ruined";
+        if (ForkItemLock.Locked(item)) return "Being worked on";
+        if (Gold(w, item, material) >= 0) return "";
+        return material == Adamantine ? "Not metal armor or a metal weapon" : "Only a metal weapon";
+    }
+
+    public static List<string> Problems(World w, Creature maker, Item item, string material)
+    {
+        if (material == Mithral) return ItemMithral.Problems(w, maker, item);
+        var why = new List<string>();
+        if (w.Inventory.Owner(item) != maker) why.Add("The item has to be yours.");
+        int gold = Gold(w, item, material);
+        if (gold < 0) { why.Add("This item can't be made of that material."); return why; }
+        if (ForkItemLock.Locked(item)) why.Add("That item is already being worked on.");
+        if (maker.Gold < gold) why.Add($"You need {gold} gold.");
+        return why;
+    }
+
+    /// <summary>Remakes the item of the material if nothing stands in the way; tells the maker either way.</summary>
+    public static bool Make(World w, Creature maker, Item item, string material)
+    {
+        if (material == Mithral) return ItemMithral.Make(w, maker, item);
+        var why = Problems(w, maker, item, material);
+        if (why.Count > 0) { foreach (var m in why) w.Output?.SendMessage(maker, m); return false; }
+        int gold = Gold(w, item, material);
+        int row = material switch { Adamantine => AdamantineRow, ColdIron => ColdIronRow, _ => AlchemicalSilverRow };
+        int costTable = w.Resources.TwoDA("itempropdef").GetInt(IpMaterial, "CostTableResRef", 0);
+        w.Inventory.ChangeGold(maker, -gold);
+        item.Properties.Add(new ItemProperty
+        {
+            Type = IpMaterial, SubType = 0, CostTable = costTable, CostTableValue = row, Param1 = ItemPropertyRules.NoParam,
+            DurationType = ItemRules.DurationPermanent, OnItem = true,
+        });
+        if (material == Adamantine && ItemEnchanting.NeedsMasterwork(w, item)) ItemEnchanting.Apply(w, item, [], ItemEnchanting.MasterworkRow(w), 0);
+        w.Output?.SendMessage(maker, $"Item created: {gold} gold, 0 experience.");
+        return true;
+    }
+}

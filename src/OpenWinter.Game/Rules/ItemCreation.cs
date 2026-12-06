@@ -50,7 +50,7 @@ public static class ItemCreation
         int cl = casterLevel > 0 ? casterLevel : Math.Max(1, level);
         var (gold, spellXp) = Components(w, spell);
         decimal market = ItemCrafting.SpellMarketPrice(kind, level, cl, gold);
-        var q = ItemCrafting.Cost(market, s, spellXp, oneDay: kind == CraftKind.Potion);
+        var q = ItemCrafting.ForMaker(w, maker, ItemCrafting.Cost(market, s, spellXp, oneDay: kind == CraftKind.Potion));
         int makerCl = 0;
         foreach (var c in maker.Classes)
             if (CreatureRules.IsSpellCaster(w, c.Class)) makerCl = Math.Max(makerCl, CreatureRules.CasterLevel(w, maker, c.Class));

@@ -140,7 +140,8 @@ public static class ConstructMaking
         int baseGold = k.Gold + extraHd * k.ExtraGold + (larger ? k.LargerGold : 0);
         int baseXp = k.Xp + extraHd * k.ExtraXp + (larger ? k.LargerXp : 0);
         int price = k.Price + extraHd * k.ExtraGold * 2 + (larger ? k.LargerGold * 2 : 0);   // an evolved golem's price rises 5,000 a hit die, 50,000 for a size
-        int gold = baseGold * s.GoldPercent / 50, xp = s.SpendXp ? baseXp : 0, days = s.TakesTime ? Math.Max(1, price / 1000) : 0;
+        var q = ItemCrafting.ForMaker(w, maker, new ItemCrafting.Quote(price, baseGold * s.GoldPercent / 50, s.SpendXp ? baseXp : 0, s.TakesTime ? Math.Max(1, price / 1000) : 0));
+        int gold = q.Gold, xp = q.Xp, days = q.Days;
         var left = new List<string>();
         var groups = new List<int[]>();
         foreach (var name in k.Spells)

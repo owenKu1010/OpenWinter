@@ -6665,9 +6665,25 @@ dm-examine：屬性、豁免、旗標、本地變數、背包	dm-examine：属�
 城主總面板：所有 DM 動作分頁排開，不必記快捷鍵（Ctrl+D）	城主总面板：所有 DM 动作分页排开，不必记快捷键（Ctrl+D）
 There is no room for it there.	那里放不下。
 You cannot go home in the middle of a fight.	战斗中不能回家。
-Make an item of mithral	用秘银制作物品
-You carry no armor, shield or metal weapon to make of mithral.	你身上没有可以改用秘银制作的护甲、盾牌或金属武器。
 Mithral	秘银
+Make an item of a special material	用特殊原料制作物品
+Mithral, adamantine, cold iron or alchemical silver; the price is gold	秘银、精金、冷铁或炼金银；价钱用金币付
+Alchemical silver	炼金银
+Working special materials follows the tabletop rules; this game is using the classic ones.	加工特殊原料按桌面规则进行；这局用的是经典规则。
+You carry no armor, shield or weapon.	你身上没有护甲、盾牌或武器。
+Already of a special material	已经是特殊原料
+Not metal or no armor value	不是金属，或没有护甲值
+Not metal armor or a metal weapon	不是金属护甲或金属武器
+Only a metal weapon	只能是金属武器
+This item can't be made of that material.	这件物品不能用这种原料制作。
+An item can be of only one special material.	一件物品只能用一种特殊原料。
+An adamantine weapon gets past damage reduction that adamantine overcomes and is harder to break.	精金武器能突破精金可破的伤害减免，也更难被破坏。
+Adamantine armor and weapons count as masterwork (the cost is included).	精金护甲和武器算作精制品（费用已含在内）。
+The price is paid in gold: armor 5,000 / 10,000 / 15,000 (light, medium, heavy), a metal weapon 3,000. The book gives no price for a shield.	价钱用金币付：护甲 5,000 / 10,000 / 15,000（轻、中、重），金属武器 3,000。书上没给盾牌的价钱。
+A cold iron weapon gets past damage reduction that cold iron overcomes (fey and demons).	冷铁武器能突破冷铁可破的伤害减免（精类和恶魔）。
+Only a metal weapon. It costs twice as much: the price is paid in gold, the weapon's own price again, and 2,000 more if it is already magic.	只能是金属武器。价钱翻倍：用金币再付一次武器本身的价钱，已附魔的再加 2,000。
+An alchemical silver weapon gets past damage reduction that silver overcomes (devils and lycanthropes).	炼金银武器能突破银可破的伤害减免（魔鬼和兽化人）。
+Only a metal weapon. The price is paid in gold: a light weapon 20, a one-handed weapon 90, a two-handed weapon 180.	只能是金属武器。价钱用金币付：轻型武器 20，单手武器 90，双手武器 180。
 Mithral armor counts as one category lighter for movement; its check penalty is 3 less, spell failure 10% less and maximum Dexterity 2 more.	秘银护甲在移动上算轻一级；检定减值少 3，奥术失败率少 10%，最大敏捷加值多 2。
 Anything of mithral weighs half and counts as masterwork (the cost is included).	秘银物品重量减半，并视同精制品（成本已含）。
 The price is paid in gold: armor 1,000 / 4,000 / 9,000 (light, medium, heavy), a shield 1,000, any other item 500 per pound.	价格以金币支付：护甲 1,000／4,000／9,000（轻、中、重），盾牌 1,000，其他物品每磅 500。
@@ -7123,16 +7139,12 @@ Downloading: {0} of {1} files, {2} / {3}	下载中：{0} / {1} 个文件，{2} /
 NWSync · not downloaded	NWSync · 未下载
 NWSync · downloaded	NWSync · 已下载
 NWSync · Chinese version on this computer	NWSync · 本地中文版
-Light, strong metal; the price is gold	轻而坚的金属；价钱用金币付
 The abilities add up to more than +10.	这些能力加起来超过 +10。
 The blank item can't be made into this.	这个空白物品做不成这个。
-Working mithral follows the tabletop rules; this game is using the classic ones.	加工秘银按桌面规则进行；这局用的是经典规则。
 Tabletop rules only	仅桌面规则
 A stack can't be remade	叠放的物品不能改做
-Already mithral	已经是秘银
 Ruined	已毁坏
 Being worked on	正在加工
-Not metal or no armor value	不是金属，或没有护甲值
 Topiary guardian (medium)	植园守卫（中型）
 Topiary guardian (large)	植园守卫（大型）
 Topiary guardian (huge)	植园守卫（超大型）

@@ -21,7 +21,7 @@ public static class ItemMithral
     /// <summary>The surcharge for making this item of mithral, or -1 when it can't be (not armor, shield or metal weapon; already mithral).</summary>
     public static int Gold(World w, Item item)
     {
-        if (w.ClassicRules || item.StackSize > 1 || ForkMithral.Is(w, item) || item.Locals.Ints.GetValueOrDefault(Combat.ForkSunder.RuinedLocal) != 0) return -1;
+        if (w.ClassicRules || item.StackSize > 1 || ForkMithral.Is(w, item) || ItemMaterials.MaterialOf(item) != 0 || item.Locals.Ints.GetValueOrDefault(Combat.ForkSunder.RuinedLocal) != 0) return -1;
         switch (ItemPricing.KindOf(w, item.BaseItem))
         {
             case ItemPricing.ItemKind.Armor:
@@ -47,7 +47,7 @@ public static class ItemMithral
         if (kind is not (ItemPricing.ItemKind.Armor or ItemPricing.ItemKind.Shield or ItemPricing.ItemKind.Weapon)) return null;
         if (w.ClassicRules) return "Tabletop rules only";
         if (item.StackSize > 1) return "A stack can't be remade";
-        if (ForkMithral.Is(w, item)) return "Already mithral";
+        if (ForkMithral.Is(w, item) || ItemMaterials.MaterialOf(item) != 0) return "Already of a special material";
         if (item.Locals.Ints.GetValueOrDefault(Combat.ForkSunder.RuinedLocal) != 0) return "Ruined";
         if (ForkItemLock.Locked(item)) return "Being worked on";
         return Gold(w, item) < 0 ? "Not metal or no armor value" : "";
