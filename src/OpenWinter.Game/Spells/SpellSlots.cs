@@ -24,6 +24,8 @@ public sealed class SpellSlot
     public bool Spontaneous, Domain;
     /// <summary>Cast at will from a class's known spells (<see cref="ForkAtWillCasting"/>): uses up nothing.</summary>
     public bool AtWill;
+    /// <summary>Cast from a spontaneous caster's pseudo-domain slots (<see cref="ForkPseudoDomain"/>, request 552).</summary>
+    public bool PseudoDomain;
     /// <summary>5 版风格准备：这次消耗的是同环法术位，不是某个具体准备的次数。</summary>
     public bool FiveE;
     public SpellAbility? Ability;
@@ -263,6 +265,7 @@ public static partial class SpellSlots
     static SpellSlot? FindKnown(World w, Creature c, int ci, int spell, int meta)
     {
         var cc = c.Classes[ci];
+        if (ForkPseudoDomain.Find(w, c, ci, spell, meta) is { } pseudo) return pseudo;   // request 552
         int level = CreatureRules.SpellLevelFor(w, c, cc.Class, spell);
         if (level < 0 || level > 9 || !cc.KnownSpells[level].Contains(spell)) return null;
         int m = meta == MetaAny ? NwRules.MetaNone : meta;
@@ -308,6 +311,7 @@ public static partial class SpellSlots
                 break;
             case SlotKind.Known:
                 if (slot.ClassIndex < 0 || slot.ClassIndex >= c.Classes.Count) return;
+                if (slot.PseudoDomain) { ForkPseudoDomain.Spend(c, slot); break; }
                 if (slot.Stolen != null && Rules.ForkSpellthief.Take(w, c, slot.Stolen.Id) != null) break;
                 slot.Stolen = null;
                 int left = CreatureRules.SlotsLeft(w, c, slot.ClassIndex, slot.SlotLevel);
@@ -342,6 +346,7 @@ public static partial class SpellSlots
                 break;
             case SlotKind.Known:
                 if (slot.ClassIndex < 0 || slot.ClassIndex >= c.Classes.Count) return;
+                if (slot.PseudoDomain) { ForkPseudoDomain.GiveBack(c, slot); break; }
                 if (slot.Stolen != null) { Rules.ForkSpellthief.GiveBack(w, c, slot.Stolen); break; }
                 int left = CreatureRules.SlotsLeft(w, c, slot.ClassIndex, slot.SlotLevel);
                 c.SpellSlotsLeft[(slot.ClassIndex, slot.SlotLevel)] = left + 1;

@@ -677,6 +677,7 @@ public static partial class CreatureRules
         for (int lvl = 0; lvl < 10; lvl++) ReadySpellLevel(w, c, lvl, NwRules.ClassInvalid, 255);
         c.SpellSlotsLeft.Clear();
         ForkPsionics.Rest(c);
+        Spells.ForkPseudoDomain.Rest(c);                   // request 552
         if (ForkPsionics.On(w)) PsionicFocus.Lose(c);      // sleep ends the focus (XPH p.37)
         foreach (var a in c.SpellAbilities) a.Ready = true;
     }
