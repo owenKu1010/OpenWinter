@@ -140,7 +140,7 @@ public partial class CharGenWindow : UiTheme.Window
                 _steps = new LevelSteps
                 {
                     Model = _model, Content = Session.Content, Choice = () => _n.Level, Plan = () => _plan,
-                    Changed = () => { Validate(); Render(); }, Describe = Describe, Recommend = part => Recommend(part),
+                    Changed = () => { Validate(); Render(); }, Describe = Describe, DescribeText = (title, text) => SetDescription(title, text), Recommend = part => Recommend(part),
                     Request = (kind, data) => Session.Request(kind, data),
                     ExplainLanguages = () => SetDescription(LanguageRuleSwitch.Title, UiLanguage.T(LanguageRuleSwitch.Explanation)),
                 };

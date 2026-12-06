@@ -1,0 +1,23 @@
+Label	Verdict	ReplacedFeature	ExistingSlot	NewSlotProposal	BookQuote	Note
+GnomeFoe	REPLACE_SLOT	宿敌	FAVORED_ENEMY		可以用侏儒宿敌取代通常游侠的宿敌	skills hide/movesilently/listen/spot/survival; goblinoid/reptilian/giant extra +1 +1 per 5 lvls
+SubDwarfClericL1	REPLACE_SLOT	驱散不死生物	TURN_UNDEAD		替代了标准牧师驱散不死生物的能力	
+SubDwarfClericL4	REPLACE_NOSLOT	一个2环法术位			替代了标准牧师在4级得到的一个2环法术位	spell slot loss, no feat slot; also needs war-hammer deity
+SubDwarfClericL8	REPLACE_NOSLOT	一个4环法术位			替换了标准牧师在8级得到的4环法术位	spell slot loss, no feat slot
+SubDwarfSorcererL1	REPLACE_SLOT	魔宠	FAMILIAR		替代了标准术士获得魔宠的能力	
+SubDwarfSorcererL5	REPLACE_NOSLOT	一个2级已知法术			替换了在5级学到一个2级法术的能力	spells-known loss, no feat slot
+SubDwarfSorcererL9	REPLACE_NOSLOT	一个4级已知法术			替换了在9级学到新4级法术的能力	spells-known loss, no feat slot
+SubGoliathBarbarianL1	REPLACE_SLOT	狂暴	RAGE		山岭狂暴替换通常野蛮人的狂暴能力	book also says ordinary rage effects still apply and mountain rage is additional; uses count replaced; judged replace with enhanced rage
+SubGoliathDruidL1	ENHANCE				永久失去召唤风火水系亚种能力	book states no replacement of a named feature; has restriction: loses air/fire/water summon subtypes (relates to SPONT_SUMMON/DRU_SPONT_SUMMON)
+SubGoliathDruidL6	ENHANCE				有效德鲁伊等级降低3	no replaced feature; penalty: companion effective druid level -3
+SubGoliathDruidL12	REPLACE_NOSLOT	野性变身（植物）		Druid|WILD_SHAPE_PLANT|SCRIPT||12	此能力取代通常德鲁伊12级野性变身（植物）	module cls_feat_druid has no plant shape feat (WildShape lv5/6/7/10/14/18, ElementalShape 16/17/19/20); no existing slot; proposal is SCRIPT without feat row
+SubGoliathRogueL3	REPLACE_SLOT	陷阱感知	TRAP_SENSE		取代通常游荡者3级及之后的陷阱感知	rogue trap sense lv3,6,9.. matches TRAP_SENSE (also TRAP_SENSE_3 exists)
+SubGnomeBardL1	REPLACE_NOSLOT	1级诗人两个已知戏法			取代了通常应获得的戏法中的两个	cantrips known swap, no feat slot
+SubGnomeBardL1_2	REPLACE_SLOT	破咒曲	COUNTERSONG		此能力取代了通常诗人的破咒曲	book level 1 (heading says 1级替换等级); requires Perform 3 ranks
+SubGnomeBardL3	REPLACE_SLOT	提振技能	INSPIRE_COMPETENCE		此能力取代通常诗人的提振技能	book 3级 matches INSPIRE_COMPETENCE lv3; requires Perform 6
+SubGnomeBardL6	REPLACE_NOSLOT	暗示能力		Bard|SUGGESTION|SCRIPT||6	此能力取代通常诗人的暗示能力	no feat row in cls_feat_bard for suggestion (BardSong2-20 are songs only); book lvl 6 = PHB suggestion; requires Perform 9
+SubGnomeBardL11	REPLACE_NOSLOT	一个4级已知法术及替换已知法术能力			取代通常11级获得的4级已知法术和替换能力	spells-known loss plus spell list additions, no feat slot
+SubGnomeWizardL1	ENHANCE				作为代价必须禁一个学派	book names no replaced feature; cost: pick evocation/transmutation/conjuration, CL-1 and cannot cast it at level 1
+SubGnomeWizardL5	REPLACE_SLOT	5级奖励专长及2个免费法术	BONUS_5		无法获得5级法师的奖励专长和2个免费法术	also loses 2 free spells (no slot); book says price of the ability, not literally 取代
+SubGnomeWizardL10	REPLACE_SLOT	10级奖励专长及2个免费法术	BONUS_10		无法获得10级法师的奖励专长和2个免费法术	also loses 2 free spells (no slot); book says price of the ability, not literally 取代
+SubGnomeRangerL4	REPLACE_SLOT	动物伙伴	ANIMAL_COMPANION		用掘穴动物伙伴取代通常游侠的动物伙伴	only for burrowing animals (badger/wolverine/dire badger); restricted version of companion
+SubGnomeRangerL8	REPLACE_NOSLOT	2环树皮术、风墙术、圈套术列表项			取代原本列表上的树皮术、风墙术、圈套术	spell-list change only, no slot; 4th-level list also swaps (高等隐形术/魅影杀手 for 问道自然/树行术)

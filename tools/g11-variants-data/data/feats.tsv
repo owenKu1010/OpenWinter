@@ -28,7 +28,7 @@ Feat	English	Chinese	Prerequisite	Kind	UsesPerDay	SpellNeeded
 29123	Bear Totem Rage Grapple	熊图腾狂暴擒抱	熊图腾野蛮人 5 级：狂暴中擒抱检定 +4	GRAPPLE		
 29124	Dragon Totem Paralysis and Sleep Saves	龙图腾抗麻痹睡眠	龙图腾野蛮人 2 级：对麻痹与睡眠效果的豁免 +2	SAVE		
 29125	Totem Frightful Presence	图腾气势凶猛	龙或鹰图腾野蛮人 5 级：气势凶猛（DC＝10＋野蛮人等级一半＋魅力调整值）	FEAR		
-29126	Wolf Totem Track	狼图腾追踪	狼图腾野蛮人 5 级：追踪	MARKER		
+29126	Wolf Totem Track	狼图腾追踪	狼图腾野蛮人 5 级：追踪（PHB）。用生存检定找到并跟随足迹；地面、数量、体型、时间、天气决定难度，没有追踪只能跟难度 10 以下的足迹。跟踪时半速无减值、全速检定 -5、两倍速 -20。只在 PnP 规则有效。	MARKER		
 29127	Horse Totem Handle Animal	马图腾驯养动物	马图腾野蛮人 3 级：照料马的驯养动物 +2	SKILL		
 29128	Horse Totem Ride	马图腾骑术	马图腾野蛮人 3 级：骑马的骑术 +2	SKILL		
 29129	Lion Totem Charge	狮图腾冲锋	狮图腾野蛮人 5 级：冲锋伤害 +2	DAMAGE		
@@ -205,19 +205,19 @@ Feat	English	Chinese	Prerequisite	Kind	UsesPerDay	SpellNeeded
 29067	Champion of the Wild	荒野好手	CC 完美斗士游侠 1 级：4/8/11/14 级从清单选奖励专长，不能再用魔法物品	MARKER		
 29068	Spiritual Connection (Sp)	智灵连结(Sp)	CC 完美斗士游侠 1 级：每日 3 次动物交谈与植物交谈	MARKER		
 29069	Spirit Guide	智灵引导	CC 完美斗士游侠 4 级：精魂向导；自然环境中相关检定神圣加值，每日 1 次问道自然	MARKER		
-29070	Death's Ruin (Su)	死亡崩坏(Su)	CC 完美斗士游荡者 3 级：可偷袭不死生物（偷袭骰减半）	MARKER		
+29070	Death's Ruin (Su)	死亡崩坏(Su)	完美斗士游荡者 3 级：可对不死生物偷袭，但偷袭骰数减半（向下取整，至少 1 骰）。超自然能力。	MARKER		
 29071	Friend's Evasion	友伴之反射闪避	CC 完美斗士游荡者 10/13/16/19 级：邻近同伴获得反射闪避	MARKER		
-29072	Holy Stalker (Su)	神圣潜行者(Su)	CC 完美斗士非邪恶游荡者 10/13/16/19 级：偷袭不死生物改造成正能量伤害	MARKER		
-29073	Domain Access	领域使用	CC 完美斗士术士 5 级：牧师领域神授能力，每环每日一次领域法术	MARKER		
+29072	Holy Stalker (Su)	神圣潜行者(Su)	完美斗士非邪恶游荡者 10/13/16/19 级：偷袭不死生物时，每个偷袭骰改为 2 点正能量伤害（致命攻击骰仍照掷）。超自然能力。	MARKER		
+29073	Domain Access	领域使用	CC 完美斗士术士 5 级，取代 5 级新学已知法术：玩家选一个牧师域（须是所信神的领域），获得该域神授能力；每个能施展的法术环位每天可施展一次该域法术；之后每个能施展的法术环位少一个已知法术。选域已实装。尚未实作：每个法术环位少一个已知法术（目前不扣）；域法术每环每天一次的施放方式也还没确认。	MARKER		
 29074	Spontaneous Divination	自发预言	CC 完美斗士法师 5/10/15/20 级：法术位转预言系法术	MARKER		
 29075	Variant Paladin (No Spellcasting)	变体圣武士（无施法）	CW 完美战力圣武士：6 级祝福武器、11 级神圣力量、13 级护理坐骑、16 级圣剑术	MARKER		
 29076	Variant Ranger (No Spellcasting)	变体游侠（无施法）	CW 完美战力游侠：6 级健步如飞、11 级自然祝福、13 级医疗之触、16 级自由行动	MARKER		
-29077	Spell Sense (Ex)	法术感知(Ex)	CM 完美巫师野蛮人或游荡者 3 级，奥秘知识 1 级：对法术闪避 AC +1，每 3 级再 +1	MARKER		
+29077	Spell Sense (Ex)	法术感知(Ex)	CM 完美巫师野蛮人或游荡者 3 级，奥秘知识 1 级：对法术的闪避 AC 加值 +1，之后每 3 级再 +1（随野蛮人或游荡者等级成长），算闪避加值；同时有野蛮人与游荡者等级时两边的加值相加。	MARKER		
 29078	Divine Counterspell (Su)	神圣反咒(Su)	CM 完美巫师牧师 1 级或圣武士 4 级，奥秘知识 1 级：每日 1+魅力调整值次以意志反制法术	MARKER		
 29079	Divine Magician	神圣术者	CM 完美巫师牧师 1 级，奥秘知识 1 级：只选一个领域，每环加一个法师法术（防护、预言、死灵）	MARKER		
 29080	Elemental Companion	元素伙伴	CM 完美巫师德鲁伊 1 级，知识（位面）1 级与元素语：以小型元素代替动物伙伴	MARKER		
 29081	Armored Mage	着甲法师	CM 完美巫师战士 1 级，奥秘知识 1 级：穿轻甲轻盾时无视所选奥术职业的奥术失败率	MARKER		
-29082	Soulwarp Strike (Su)	扭魂打击(Su)	CM 完美巫师武僧 1 级，奥秘知识 1 级：每日武僧等级次，徒手攻击使目标反胃	MARKER		
+29082	Soulwarp Strike (Su)	扭魂打击(Su)	CM 完美巫师武僧 1 级，奥秘知识 1 级，取代 1 级武僧额外专长：攻击前宣告（自由动作），本轮下一次徒手打击命中并造成伤害时，目标须通过强韧豁免（DC 10＋角色等级一半＋感知调整值），失败则反胃 1 轮，成功则改为恶心 1 轮。每天次数等于武僧等级，每轮最多一次，手持武器时不能宣告，宣告后本轮没打中就浪费了。本作中「恶心」改用「战栗」代替（攻击、豁免、技能 -2，但不减伤害），尚未检查只对活物生效（构装、不死也会中招）。只在 PnP 规则有效。	MARKER		
 29083	Spell Reflection (Su)	法术反射(Su)	CM 完美巫师武僧／盗贼 2 级、斥候 5 级、游侠 9 级，奥秘知识 1 级：每日 1+敏捷调整值次反弹法术	MARKER		
 29084	Curse Breaker (Sp)	诅咒破除者(Sp)	CM 完美巫师圣武士 6 级，奥秘知识 1 级：每周移除诅咒，12 级起破除结界	MARKER		
 29085	Arcane Hunter	奥法猎人	CM 完美巫师游侠 1 级，奥秘知识 1 级：1 级宿敌为奥术施法者与邪术使用者	MARKER		
@@ -258,6 +258,13 @@ Feat	English	Chinese	Prerequisite	Kind	UsesPerDay	SpellNeeded
 29120	Swift and Deadly	致命迅捷	DotU 幽域卓尔游荡剑客 7 级：双武器各命中一次后迅捷动作五尺快步	MARKER		
 29121	Venomous Blood (Su)	虫族之血(Su)	DotU 幽域邪术师 8 级：毒豁免 +5、血毒、手心淬毒	MARKER		
 29122	Breathstealer (Ex)	喷吐小偷(Ex)	DrM 龙之魔力游荡者 10 级：偷袭龙时牺牲偷袭骰推迟其喷吐	MARKER		
+28526	Penetrating Attack	穿透攻击	偷袭对免疫偷袭的生物（不死、构装、软泥）仍然有效，但偷袭骰数减半（向下取整，至少 1 骰）。取代陷阱感知。	SCRIPT		
+28605	Ranged Sneak Attack	远程偷袭	远程偷袭多 1d6，近战偷袭少 1d6（至少还剩 1 骰）。取代 1 级偷袭的近战部分。	supernatural		
+28626	Channel Soulmeld Energy (Su)	引导魂能(Su)	自由动作，每轮一次：得到魅力调整值与牧师等级一半中较小者（至少 1）点临时魂能素，持续 1 轮，算入魂能池。每天 3＋魅力调整值次。取代驱散不死（仍算驱散不死的前提）。需开启魂能。	supernatural		
+28627	Soultouched Weapon (Su)	魂触武器(Su)	移动动作：一件武器算作与自己阵营相同的阵营武器（中立者不能用），持续 3＋牧师等级一半轮；投入「SOULTOUCH」容器的魂能素，对反阵营生物每点加 1 点伤害。每天 3＋魅力调整值次。取代 4 级额外的 2 环法术位（从牧师 4 级起每天少一个 2 环法术位）。需开启魂能。	supernatural		
+28628	Distribute Soul Energy (Su)	分配魂能(Su)	标准动作：牺牲一个 5 环以上的法术位，自己与 30 尺内的盟友得到等于该环数的魂能素，持续到你下回合结束；没有魂能池的盟友改为每点恢复 1 生命值。每天 3＋魅力调整值次。取代 5 环以上的自发施放治疗法术（尚未去掉）。需开启魂能。	supernatural		
+28624	Energy Support	能量支持	龙血牧师 9 级（取代标准牧师能力的替代等级）：支付当天一次驱散能量（或驱散亡灵）次数，作为直觉动作，在受到所选能量类型的攻击伤害时，每 3 点伤害治疗 1 点；超出最大生命值的部分变成临时生命值，持续至多 1 小时；此时对该能量效果的豁免自愿失败。能量类型在 1 级取代驱散亡灵时选定。目前使用时不扣驱散次数（尚未实装）。	supernatural		
+28620	Spell-Like Abilities	类法术能力	龙血术士 4 级：玩家从已知法术中选一个非最高环的法术，变成每天 3 次的类法术能力（施法者等级＝术士等级）；该环已知法术少一个，该环与高一环各少一个法术位；每次能用新法术环位时可改选。需消耗昂贵材料、经验值或器材的法术不能选。	supernatural		
 28503	Wind Affinity	风之认同	枭人牧师替换等级	SKILL		
 28505	Dragon Smite	斩龙之击	巴哈姆特的祝福（龙裔圣武士替换等级）	FOE		
 28506	Draconic Lore	龙之逸闻知识	龙血亚种诗人替换等级	SKILL		
@@ -278,7 +285,6 @@ Feat	English	Chinese	Prerequisite	Kind	UsesPerDay	SpellNeeded
 28523	Rock Skin	岩石皮肤	歌利亚野蛮人替换等级	REDUCTION		
 28524	Earth Companion	大地伴侣	歌利亚德鲁伊替换等级	RESIST		
 28525	Disrupting Attack	扰乱攻击	游荡者替换等级	SCRIPT		
-28526	Penetrating Attack	穿透攻击	游荡者替换等级	SCRIPT		
 28527	Divine Companion	神圣伙伴	术士替换等级	CREATURE		
 28528	Aura of Awe	敬畏灵光	半兽人圣武士替换等级	SAVE		
 28529	Dragonscale Husk	龙鳞甲	重甲职业替换等级	RESIST		
@@ -372,7 +378,6 @@ Feat	English	Chinese	Prerequisite	Kind	UsesPerDay	SpellNeeded
 28602	Small Wild Shape	小型野性变身	种族替换等级职业特性（见 fork_variant SubHalflingDruidL5）	supernatural		
 28603	Disguise	伪装	种族替换等级职业特性（见 fork_variant SubHalflingDruidL13）	supernatural		
 28604	Bonus Feat	奖励专长	种族替换等级职业特性（见 fork_variant SubHalflingMonkL2）	supernatural		
-28605	Ranged Sneak Attack	远程偷袭	种族替换等级职业特性（见 fork_variant SubHalflingRogueL1）	supernatural		
 28606	Sniper Mastery	狙击精通	种族替换等级职业特性（见 fork_variant SubHalflingRogueL10）	supernatural		
 28607	Air Mastery	气精通	种族替换等级职业特性（见 fork_variant SubRaptoranClericL1）	supernatural		
 28608	SubRaptoranClericL1_2	风之认同	种族替换等级职业特性（见 fork_variant SubRaptoranClericL1_2）	supernatural		
@@ -387,15 +392,10 @@ Feat	English	Chinese	Prerequisite	Kind	UsesPerDay	SpellNeeded
 28617	Arcane Boost	提振奥术	种族替换等级职业特性（见 fork_variant SubSpellscaleBardL3）	supernatural		
 28618	Superior Suggestion	优异暗示	种族替换等级职业特性（见 fork_variant SubSpellscaleBardL6）	supernatural		
 28619	Dire Weasel Companion	凶暴鼬伙伴	种族替换等级职业特性（见 fork_variant SubKoboldRangerL4）	supernatural		
-28620	Spell-Like Abilities	类法术能力	种族替换等级职业特性（见 fork_variant SubDragonbloodSorcererL4）	supernatural		
 28621	Bonus Spells Known	额外已知法术	种族替换等级职业特性（见 fork_variant SubDragonbloodSorcererL7）	supernatural		
 28622	Dispel Energy	驱散能量	种族替换等级职业特性（见 fork_variant SubDragonbloodClericL1）	supernatural		
 28623	Energy Barrier	能量障壁	种族替换等级职业特性（见 fork_variant SubDragonbloodClericL5）	supernatural		
-28624	Energy Support	能量支持	种族替换等级职业特性（见 fork_variant SubDragonbloodClericL9）	supernatural		
 28625	Fearless Special Mount	无畏特殊坐骑	种族替换等级职业特性（见 fork_variant SubDragonbornPaladinL5）	supernatural		
-28626	Channel Soulmeld Energy (Su)	引导魂能(Su)	种族替换等级职业特性（见 fork_variant SubAzurinClericL1）	supernatural		
-28627	Soultouched Weapon (Su)	魂触武器(Su)	种族替换等级职业特性（见 fork_variant SubAzurinClericL4）	supernatural		
-28628	Distribute Soul Energy (Su)	分配魂能(Su)	种族替换等级职业特性（见 fork_variant SubAzurinClericL9）	supernatural		
 28629	Soul Speed (Su)	魂能之速(Su)	种族替换等级职业特性（见 fork_variant SubDusklingBarbarianL1）	supernatural		
 28630	Soul Defense (Su)	魂能防御(Su)	种族替换等级职业特性（见 fork_variant SubDusklingBarbarianL7）	supernatural		
 28631	Soul Rage (Su)	魂能狂暴(Su)	种族替换等级职业特性（见 fork_variant SubDusklingBarbarianL11）	supernatural		
