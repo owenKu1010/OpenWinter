@@ -83,7 +83,7 @@ public static partial class CreatureRules
         if (c.Race is RaceConstructRow or RaceElementalRow or RaceUndeadRow) return false;
         if (ForkCreatureType.Of(w, c) is RaceConstructRow or RaceElementalRow or RaceUndeadRow) return false;    // what a class made of it
         if (Nwnx.Plugins.RulesModifiers.ParentRace(w, c.Race) is RaceConstructRow or RaceElementalRow or RaceUndeadRow) return false;
-        return OwnInt(w, c, NoBreathLocal) == 0 && TraitInt(w, c, "ForkPnpNoBreath") == 0;
+        return OwnInt(w, c, NoBreathLocal) == 0 && TraitInt(w, c, "ForkPnpNoBreath") == 0 && !WaterBreathFromAnItem(w, c, anyAtmosphere: true);
     }
 
     /// <summary>Melee reach in feet: the creature's own (OW_REACH), else its race's ForkPnpReach, else 5.</summary>

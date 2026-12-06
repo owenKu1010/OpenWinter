@@ -1285,6 +1285,35 @@ public class ForkCombatApiTests
         Assert.Equal(0, ForkShooting.CoverArmor(s.W, s.Combat.Rules.Context(s.Pc, foe, sword, false, s.Combat.Dice))); // melee: none
     }
 
+    [DataFact]
+    public void MeleeAcrossALowWallHasCoverAndNoAttackOfOpportunityAndPositioningTurnsItOff()
+    {
+        // ApiLevel 237 (Positioning): PHB p.150-152, cover also in melee, from walls only; no attack of opportunity (so no threat) against cover.
+        using var s = Archer(out _);
+        var sword = s.Give(s.Pc, EquipSlot.RightHand, s.Make(Longsword));
+        var foe = s.Foe(1.4f, 0);
+        s.Pc.InCombat = true;
+        foe.InCombat = true;
+        var ctx = () => s.Combat.Rules.Context(s.Pc, foe, sword, false, s.Combat.Dice);
+        Assert.Equal(0, ForkShooting.CoverArmor(s.W, ctx()));
+        Assert.True(s.Combat.Threatens(s.Pc, foe));                                        // in reach and fighting
+        var p = s.Pc.Position;
+        ForkHeight.Add(s.Pc.Area!, new Vector2(p.X + 0.3f, p.Y - 1f), new Vector2(p.X + 1.1f, p.Y + 1f), 1.0f);   // a knee-high wall of earth between the two
+        Assert.Equal(ForkCover.Degree.Cover, ForkShooting.CoverOf(s.W, s.Pc, foe));
+        Assert.Equal(4, ForkShooting.CoverArmor(s.W, ctx()));
+        Assert.False(s.Combat.Threatens(s.Pc, foe));                                       // no attack of opportunity against cover
+        var between = s.Spawn(p.X + 0.7f, p.Y - 0.05f);                                    // a creature in the way gives soft cover to shots only
+        ForkHeight.Remove(s.Pc.Area!, 0);
+        Assert.Equal(0, ForkShooting.CoverArmor(s.W, ctx()));
+        between.Position += new Vector3(0, 5f, 0);
+
+        ForkHeight.Add(s.Pc.Area!, new Vector2(p.X + 0.3f, p.Y - 1f), new Vector2(p.X + 1.1f, p.Y + 1f), 1.0f);
+        s.W.Module.Locals.Ints[World.PnpOffVariable] = 1 << (int)PnpRule.Positioning;     // the Positioning part left out
+        Assert.False(s.W.Pnp(PnpRule.Positioning));
+        Assert.Equal(0, ForkShooting.CoverArmor(s.W, ctx()));
+        Assert.True(s.Combat.Threatens(s.Pc, foe));
+    }
+
     // ------------------------------------------------------------------ 14: maneuvers and grapples for scripts
 
     static int Ask(Scene s, Creature a, Creature t, string action, int bonus = 0, string options = "")

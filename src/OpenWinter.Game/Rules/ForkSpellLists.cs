@@ -264,6 +264,12 @@ public static class ForkSpellLists
                     c.Classes.FirstOrDefault(k => k.Class == cls)?.KnownSpells[level].Remove(spell);
                     if (off == "1") Unpick(c, cls, spell);
                 }
+        if (entry.Has(Progression.ProgressionRules.ExtrasTaken.SchoolsField))
+            foreach (var part in entry.GetString(Progression.ProgressionRules.ExtrasTaken.SchoolsField).Split(' ', StringSplitOptions.RemoveEmptyEntries))
+                if (part.Split(':') is [var a, var before] && int.TryParse(a, out int spell))
+                {
+                    if (before == "-") Spells.SpellTable.ClearSchool(c, spell); else Spells.SpellTable.SetSchool(c, spell, before);
+                }
         if (entry.Has(Progression.ProgressionRules.ExtrasTaken.FeatSlotsField))
             foreach (var part in entry.GetString(Progression.ProgressionRules.ExtrasTaken.FeatSlotsField).Split(' ', StringSplitOptions.RemoveEmptyEntries))
                 if (part.Split(':') is [var a, var b, var d] && int.TryParse(a, out int fcls) && int.TryParse(b, out int flevel) && int.TryParse(d, out int ffeat))
