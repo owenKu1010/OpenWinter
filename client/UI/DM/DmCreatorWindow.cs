@@ -64,7 +64,7 @@ public partial class DmCreatorWindow : UiTheme.Window
         foreach (var (_, title) in Kinds) _kind.AddItem(title);
         _kind.ItemSelected += _ => Load();
         top.AddChild(_kind);
-        _search = new LineEdit { PlaceholderText = "Search name or resref", SizeFlagsHorizontal = SizeFlags.ExpandFill, ClearButtonEnabled = true };
+        _search = new LineEdit { PlaceholderText = "Search name or resref (English works too)", SizeFlagsHorizontal = SizeFlags.ExpandFill, ClearButtonEnabled = true };
         _search.TextChanged += _ => Rebuild();
         _search.FocusEntered += () => ChatInputGuard(true);
         _search.FocusExited += () => ChatInputGuard(false);
@@ -157,11 +157,15 @@ public partial class DmCreatorWindow : UiTheme.Window
         if (node.TryGetProperty("r", out var r))
         {
             string resref = r.GetString() ?? "";
-            if (q.Length > 0 && !name.Contains(q, StringComparison.OrdinalIgnoreCase) && !resref.Contains(q, StringComparison.OrdinalIgnoreCase)) return 0;
+            // 名稱是中文 TLK 字串：英文關鍵字另比對藍圖的英文名（DmEnglishNames），"goblin"、"chest" 才搜得到。
+            bool english = q.Length > 0 && DmEnglishNames.Wanted(q) && Session.Content != null;
+            if (q.Length > 0 && !name.Contains(q, StringComparison.OrdinalIgnoreCase) && !resref.Contains(q, StringComparison.OrdinalIgnoreCase)
+                && !(english && DmEnglishNames.Matches(Session.Content!, Kind, resref, q))) return 0;
             var item = _tree.CreateItem(parent);
             float cr = node.TryGetProperty("cr", out var c) ? c.GetSingle() : -1;
             item.SetText(0, cr >= 0 ? $"{name}   (CR {cr:0.##})" : name);
-            item.SetTooltipText(0, resref);
+            string englishName = english ? DmEnglishNames.Name(Session.Content!, Kind, resref) : "";
+            item.SetTooltipText(0, englishName.Length > 0 && englishName != name ? $"{resref} · {englishName}" : resref);
             item.SetMetadata(0, resref + "|" + name);
             // 物品有自己的 2D 圖示（i + resref），讓分類清單一眼看得出是什麼。
             if (Kind == "item" && Session.Content is { } content
@@ -175,7 +179,7 @@ public partial class DmCreatorWindow : UiTheme.Window
         int count = 0;
         foreach (var child in node.GetProperty("c").EnumerateArray()) count += Add(cat, child, q, depth + 1);
         if (count == 0) { parent.RemoveChild(cat); cat.Free(); return 0; }
-        cat.SetText(0, $"{name}  ({count})");
+        cat.SetText(0, $"{UiLanguage.T(name)}  ({count})");
         cat.Collapsed = q.Length == 0 && depth > 1;
         return count;
     }

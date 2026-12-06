@@ -177,9 +177,18 @@ public partial class DmBlueprintPreview : VBoxContainer
         }
 
         Node3D root = ModelBuilder.BuildStatic(data, _content.Materials, shareMeshes: false).Root;
+        // 可放置物立在地上：轉 30° 再從斜上方看（3/4 視角），寶箱、門、雕像才看得出前面與立體感。
+        // 物品是掉在地上的平放模型，維持從正上方看。
+        bool standing = kind == "placeable";
+        if (standing)
+        {
+            var turn = new Node3D { Rotation = new Vector3(0, 0, Mathf.DegToRad(-30)) };
+            turn.AddChild(root);
+            root = turn;
+        }
         _pivot.AddChild(root);
         if (glow is { } lit) _pivot.AddChild(Lamp(lit));
-        Frame(root);
+        Frame(root, standing);
     }
 
     public void Clear()
@@ -304,7 +313,7 @@ public partial class DmBlueprintPreview : VBoxContainer
 
     // ------------------------------------------------------------------ 取景
 
-    void Frame(Node3D root)
+    void Frame(Node3D root, bool standing = false)
     {
         Aabb? box = null;
         Collect(root, Transform3D.Identity, ref box);
@@ -332,7 +341,15 @@ public partial class DmBlueprintPreview : VBoxContainer
         float dist = Mathf.Max(Mathf.Max(fitX, fitY), fitZ) * 1.18f;
         dist = Mathf.Max(dist, 0.01f);
 
-        _camera.Position = new Vector3(0, size.Y * 0.22f, dist);
+        if (standing)
+        {
+            // 這個空間 Z 朝上、-Y 朝鏡頭：仰角 32°、距離用對角線，轉過的模型不論哪個角都放得下。
+            float reach = size.Length() * 0.5f / Mathf.Min(tanV, tanH) * 1.05f;
+            float elevation = Mathf.DegToRad(32);
+            _camera.Position = new Vector3(0, -reach * Mathf.Cos(elevation), reach * Mathf.Sin(elevation));
+        }
+        else
+            _camera.Position = new Vector3(0, size.Y * 0.22f, dist);
         _camera.LookAt(Vector3.Zero);
         if (_lamp != null) _lamp.OmniRange = Mathf.Max(Mathf.Max(size.X, size.Y), 0.01f) * 2.4f;
         _measure.Text = UiLanguage.F("{0:0.00} × {1:0.00} × {2:0.00}（模型座標，公尺）", size.X, size.Y, size.Z);
