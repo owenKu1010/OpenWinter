@@ -99,6 +99,22 @@ public partial class Main
                 ints["OW_STH_1_ID"] = 2; ints["OW_STH_1_SPELL"] = 107; ints["OW_STH_1_LEVEL"] = 1; ints["OW_STH_1_CL"] = 5; ints["OW_STH_1_KIND"] = 1; pc.Locals.Floats["OW_STH_1_END"] = (float)w.Time + 40;
                 ints["OW_STH_RES_TYPE"] = 32; ints["OW_STH_RES_AMOUNT"] = 20; pc.Locals.Floats["OW_STH_RES_END"] = (float)w.Time + 50;
             });
+            // A class of the character whose panel has nothing to show yet: a greyed section that says what it waits for.
+            {
+                var table = w.Resources.TwoDA("classes");
+                var added = new List<OpenWinter.Game.Objects.CreatureClass>();
+                foreach (var label in new[] { "Kensai", "Bowman", "Soulknife" })
+                    for (int i = 0; i < table.RowCount; i++)
+                        if (table.Get(i, "Label").StartsWith(label, StringComparison.OrdinalIgnoreCase) && !pc.Classes.Any(c => c.Class == i)) { var c = new OpenWinter.Game.Objects.CreatureClass { Class = i, Level = 1 }; pc.Classes.Add(c); added.Add(c); break; }
+                var keep = pc.Feats.ToList();
+                pc.Feats.Clear(); pc.Feats.AddRange(first.Where(f => f is < 27000 and not 25));
+                Feed();
+                await Wait(0.6);
+                await Shot(dir, "class_panel_locked");
+                GD.Print($"[class-panel] locked: {string.Join(", ", ClassPanel.Groups.Where(g => g.Id.StartsWith("locked:")).Select(g => g.Title))}");
+                foreach (var c in added) pc.Classes.Remove(c);
+                pc.Feats.Clear(); pc.Feats.AddRange(keep);
+            }
             CheckClassPanelWiring(w, pc, dir);
             await ShootEachClassAlone(w, pc, dir);
             // The spellbook's stolen spells page (the real "spellbook" notify: it needs no new channel).

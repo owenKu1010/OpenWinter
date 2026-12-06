@@ -7757,3 +7757,5 @@ Force golem	力能魔像
 Clockwork pony	发条矮种马
 {0} of {1} uses left	还剩 {0} 次，共 {1} 次
 None of your classes has a panel to show yet. A class panel appears here as soon as you have one of the abilities it shows.	你的职业暂时没有可显示的面板。拥有面板所显示的职业能力后，面板就会出现。
+Locked: this class's panel fills in as soon as you gain its special abilities.	锁定中：获得该职业的专属能力后，这里就会显示它的内容。
+Abilities (feats, skills, items, emotes)	能力（专长、技能、物品、表情）
