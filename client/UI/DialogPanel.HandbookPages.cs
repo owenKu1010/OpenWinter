@@ -437,18 +437,19 @@ public partial class DialogPanel
             top.AddChild(OptionCard(load[0].Index, -1, UiLanguage.T("Load personal_switch.2da"), theme,
                 "Set every switch the way the personal_switch.2da table in your override folder says.", null, false, "scroll"));
         }
-        var search = new LineEdit { PlaceholderText = UiLanguage.T("Search switches…"), ClearButtonEnabled = true, Name = "SwitchSearch" };
+        Note(into, theme, "Each switch says what it does and whether it does anything in this game: \"Works\", \"Tabletop: fixed\" (the tabletop rules set it, so your value counts only under the classic rules) or \"No effect\". Hover for the whole text, open one to change it.");
+        var search = new LineEdit { PlaceholderText = UiLanguage.T("Search switches (name or what it does)…"), ClearButtonEnabled = true, Name = "SwitchSearch" };
         into.AddChild(search);
-        var grid = Cards(Scrolled(into, 360), 3);
+        var grid = Cards(Scrolled(into, 380), 2);
         void Fill(string text)
         {
             foreach (var ch in grid.GetChildren()) { grid.RemoveChild(ch); ch.QueueFree(); }
-            foreach (var c in picks.Where(c => text.Length == 0 || c.Text.Contains(text, StringComparison.OrdinalIgnoreCase)))
+            foreach (var c in picks)
             {
-                var b = (Button)Compact(c, theme);
-                b.Alignment = HorizontalAlignment.Left;
-                b.TooltipText = c.Text;
-                grid.AddChild(b);
+                var note = PrcSwitchNotes.Of(c.Text);
+                if (text.Length > 0 && !c.Text.Contains(text, StringComparison.OrdinalIgnoreCase)
+                    && !(note is { } n && (n.English.Contains(text, StringComparison.OrdinalIgnoreCase) || n.Chinese.Contains(text, StringComparison.Ordinal)))) continue;
+                grid.AddChild(SwitchCard(c, note, theme));
             }
         }
         search.TextChanged += t => Fill(t.Trim());
@@ -458,6 +459,38 @@ public partial class DialogPanel
         return true;
     }
 
+    /// <summary>One switch in the list: its name, what it does in a line, and a tag saying whether it does anything here.</summary>
+    Control SwitchCard(Choice c, PrcSwitchNotes.Note? note, RiteTheme theme)
+    {
+        int index = c.Index;
+        var b = new Button { FocusMode = FocusModeEnum.None, CustomMinimumSize = new Vector2(0, 62), SizeFlagsHorizontal = SizeFlags.ExpandFill, ClipText = true, Name = "Switch_" + c.Text };
+        b.AddThemeStyleboxOverride("normal", Styles.Box(new Color(0.05f, 0.045f, 0.04f, 0.97f), 4, theme.Main with { A = 0.35f }, 1, 10, 4));
+        b.AddThemeStyleboxOverride("hover", Styles.Box(new Color(0.05f, 0.045f, 0.04f).Lerp(theme.Main, 0.16f), 4, theme.Ember, 1, 10, 4));
+        b.AddThemeStyleboxOverride("pressed", Styles.Box(new Color(0.05f, 0.045f, 0.04f).Lerp(theme.Main, 0.28f), 4, theme.Ember, 2, 10, 4));
+        b.TooltipText = note is { } t ? string.Join("\n\n", c.Text, t.Text, PrcSwitchNotes.Effect(t)) : c.Text;
+        var col = new VBoxContainer { AnchorRight = 1, AnchorBottom = 1, OffsetLeft = 10, OffsetRight = -10, OffsetTop = 5, OffsetBottom = -5, MouseFilter = MouseFilterEnum.Ignore };
+        col.AddThemeConstantOverride("separation", 2);
+        var top = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        var name = Ui.Text(c.Text, Ui.TextStyle.Small, theme.Ember.Lightened(0.2f));
+        name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        name.ClipText = true;
+        top.AddChild(name);
+        if (note is { } n)
+        {
+            var color = n.Dead ? new Color(0.55f, 0.52f, 0.48f) : n.Fixed ? theme.Ember : new Color(0.55f, 0.8f, 0.5f);
+            var tag = Ui.Text(UiLanguage.T(PrcSwitchNotes.Tag(n)), Ui.TextStyle.Caption, color, 11);
+            top.AddChild(tag);
+        }
+        col.AddChild(top);
+        var line = Ui.Text(note is { } d ? d.Text : UiLanguage.T("No description yet."), Ui.TextStyle.Caption, new Color(0.78f, 0.74f, 0.68f, note?.Dead == true ? 0.55f : 0.9f), 12);
+        line.ClipText = true;
+        line.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+        col.AddChild(line);
+        b.AddChild(col);
+        b.Pressed += () => { if (RiteSettled) Reply?.Invoke(index); };
+        return b;
+    }
+
     /// <summary>One switch (2): PRC8's line is "当前值：N", "当前变量：NAME", then a prompt; the choices step the value.</summary>
     bool SwitchValue(string said, List<Choice> all, RiteTheme theme, VBoxContainer into)
     {
@@ -465,8 +498,14 @@ public partial class DialogPanel
         var (picks, back) = Parted(all.GroupBy(c => (c.Value, c.Text)).Select(g => g.First()).ToList());
         var value = Regex.Match(said, @"当前值[：:]\s*(-?\d+)");
         var name = Regex.Match(said, @"当前变量[：:]\s*(\S+)");
-        PageHead(into, theme, "cog", name.Success ? name.Groups[1].Value : "Code switches (old version)", "Step the value up or down. For most switches, 0 is off and any other value on.");
+        var note = name.Success ? PrcSwitchNotes.Of(name.Groups[1].Value) : null;
+        PageHead(into, theme, "cog", name.Success ? name.Groups[1].Value : "Code switches (old version)", note is { } n ? n.Text : "Step the value up or down. For most switches, 0 is off and any other value on.");
         var rows = new List<(string, string)>();
+        if (note is { } e)
+        {
+            rows.Add(("Does it work", PrcSwitchNotes.Effect(e)));
+            rows.Add(("When unset", UiLanguage.T("0 (off), unless the module sets it")));
+        }
         if (value.Success)
         {
             int v = int.Parse(value.Groups[1].Value);
