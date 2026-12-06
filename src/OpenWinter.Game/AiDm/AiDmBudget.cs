@@ -27,7 +27,7 @@ public sealed class AiDmBudget(AiDmSettings settings)
         Roll(now);
         if (settings.DailyTokenBudget > 0 && TokensToday >= settings.DailyTokenBudget) return "daily token budget used up";
         if (_recent.Count >= settings.MaxCallsPerMinute) return "too many calls this minute";
-        if (!trigger.AskedByPlayer)
+        if (!trigger.AskedByPlayer && !trigger.FollowUp)
         {
             if ((now - _lastProactive).TotalSeconds < settings.ProactiveCooldownSeconds) return "cooling down";
             _lastProactive = now;

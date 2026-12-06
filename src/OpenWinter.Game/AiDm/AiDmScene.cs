@@ -24,6 +24,8 @@ public sealed class AiDmScene
     public List<Being> Nearby = [];
     /// <summary>Oldest first: "name: words" lines and short event notes.</summary>
     public List<string> Recent = [];
+    /// <summary>What the capability cards add about this moment, "card: fact".</summary>
+    public List<string> Facts = [];
     /// <summary>Memory passages retrieved for this moment.</summary>
     public List<string> Remembered = [];
     /// <summary>Why the DM is called now, e.g. what a player just asked.</summary>
@@ -51,6 +53,11 @@ public sealed class AiDmScene
         foreach (var b in Party) s.Append(Line(b)).Append('\n');
         s.Append(Nearby.Count > 0 ? "Nearby:\n" : "Nobody else is near.\n");
         foreach (var b in Nearby) s.Append(Line(b)).Append('\n');
+        if (Facts.Count > 0)
+        {
+            s.Append("Also true here:\n");
+            foreach (var f in Facts) s.Append("- ").Append(f).Append('\n');
+        }
         if (Remembered.Count > 0)
         {
             s.Append("From your notes:\n");

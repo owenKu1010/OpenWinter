@@ -23,6 +23,11 @@ public sealed class AiDmSystem : IWorldSystem
     AiDmSettings _settings = new();
     string? _system;
     (AiDmTrigger Trigger, string Now)? _waiting;
+    (AiDmTrigger Trigger, string Now)? _asked;
+    readonly List<string> _toOpen = [];
+    readonly List<string> _goOn = [];
+    AiDmWorldExecutor? _executor;
+    bool _listening;
 
     public AiDmDirector? Director { get; private set; }
     /// <summary>The players, for worlds without a server (tests).</summary>
@@ -34,6 +39,12 @@ public sealed class AiDmSystem : IWorldSystem
         _world = world;
         world.Events.PlayerChatted += OnChat;
         world.Events.PlayerEnteredArea += OnEnter;
+        world.Events.CombatStarted += (area, pcs) => { if (Director != null) Note(area, "A fight broke out."); };
+        world.Events.CombatEnded += OnCombatEnded;
+        world.Events.PlayerDowned += OnDowned;
+        world.Events.PlayerRested += OnRested;
+        world.Events.CreatureDied += (dead, killer) => { if (Director != null && dead.Area is { } a && Players().Any(p => p.Area == a)) Note(a, $"{Name(dead)} died{(killer != null ? ", killed by " + Name(killer) : "")}."); };
+        world.Events.ConversationStarted += (pc, npc) => { if (Director != null) Note(pc.Area, $"{Name(pc)} began the module's scripted conversation with {Name(npc)}."); };
     }
 
     IEnumerable<Creature> Players() => PlayersOverride?.Invoke()
@@ -48,8 +59,12 @@ public sealed class AiDmSystem : IWorldSystem
         _settings = settings;
         _system = null;
         _waiting = null;
+        _asked = null;
+        _toOpen.Clear();
+        _goOn.Clear();
         if (!settings.Enabled) return;
-        var executor = new AiDmWorldExecutor(_world, Players, note: Note);
+        var executor = _executor = new AiDmWorldExecutor(_world, settings, Players, Note);
+        if (!_listening) { _listening = true; _world.AiCapabilities.Notified += OnNote; }   // not in the constructor: the cards are collected from the finished world
         Director = new AiDmDirector(settings, provider ?? AiDmDirector.CreateProvider(settings), executor, logFolder != null ? new AiDmLog(logFolder) : null, clock);
         Director.Answered += OnAnswered;
     }
@@ -83,6 +98,25 @@ public sealed class AiDmSystem : IWorldSystem
         if (lines.Count > RecentLines) lines.RemoveAt(0);
     }
 
+    /// <summary>The model opened a card (the narration card's opener calls this): its rules and tools go with a follow-up call.</summary>
+    public void Open(string card)
+    {
+        if (!_toOpen.Contains(card)) _toOpen.Add(card);
+    }
+
+    /// <summary>A tool's result the model must see before it goes on (a check that was rolled): it goes with a follow-up call.</summary>
+    public void GoOn(string result) => _goOn.Add(result);
+
+    /// <summary>A system told the DM something through its card. It goes into the scene's record; one worth a reaction also calls the DM, through the usual gate.</summary>
+    void OnNote(Capabilities.AiDmNote note)
+    {
+        if (Director == null || (note.Area ?? note.About?.Area) is not { } area) return;
+        Note(area, $"[{note.Card}] {note.Text}");
+        if (note.Weight < 1) return;
+        var pc = note.About != null && Players().Contains(note.About) ? note.About : Players().FirstOrDefault(p => p.Area == area);
+        if (pc != null) Ask(new AiDmTrigger(false, pc.Id, $"{note.Card}.{note.Event}"), $"This just happened, and you may react to it or let it pass: {note.Text}");
+    }
+
     string Name(GameObject o) => o.DisplayName(_world.Resources.Talk);
 
     void OnChat(Creature pc, ChatChannel channel, string text)
@@ -113,16 +147,42 @@ public sealed class AiDmSystem : IWorldSystem
         Ask(new AiDmTrigger(false, pc.Id, "entered " + area.ResRef), $"{Name(pc)} has just entered this area for the first time. Set the scene in two or three sentences.");
     }
 
-    void Ask(AiDmTrigger trigger, string now)
+    void OnCombatEnded(Area area, IReadOnlyList<Creature> fought)
     {
-        if (Director == null || _world.Get(trigger.Player) is not Creature { Area: { } area } pc) return;
+        if (Director == null || fought.FirstOrDefault(p => p.Area == area && !p.IsDead) is not { } pc) return;
+        Ask(new AiDmTrigger(false, pc.Id, "combat ended"), "The fight here has just ended. If it is worth a line, say in one or two sentences how it leaves the scene; otherwise do nothing.");
+    }
+
+    void OnDowned(Creature pc, GameObject? by)
+    {
+        if (Director == null) return;
+        Note(pc.Area, $"{Name(pc)} fell{(by != null ? " to " + Name(by) : "")} and is dying.");
+        Ask(new AiDmTrigger(false, pc.Id, "player downed"), $"{Name(pc)} has just fallen and is dying. Describe the moment in one or two sentences; do not decide whether they live.");
+    }
+
+    void OnRested(Creature pc)
+    {
+        if (Director == null) return;
+        Note(pc.Area, $"{Name(pc)} finished resting.");
+        Ask(new AiDmTrigger(false, pc.Id, "rested"), $"{Name(pc)} has just finished resting. If something would have changed meanwhile, say so briefly; otherwise do nothing.");
+    }
+
+    void Ask(AiDmTrigger trigger, string now, IReadOnlyCollection<string>? opened = null)
+    {
+        if (Director == null || _executor == null || _world.Get(trigger.Player) is not Creature { Area: { } area } pc) return;
         var party = new List<Creature> { pc };
         party.AddRange(Players().Where(p => p != pc && p.Area == area));
         var scene = AiDmScene.Read(_world, party);
         if (_recent.TryGetValue(area.Id, out var lines)) scene.Recent.AddRange(lines);
         scene.Now = now;
-        _system ??= AiDmPrompt.System(_settings, _world.Module.Name.Resolve(_world.Resources.Talk), "");
+        var caps = _world.AiCapabilities;
+        foreach (var (card, facts) in caps.SceneFacts(_world, _executor.Party(trigger)))
+            foreach (string fact in facts) scene.Facts.Add($"{card}: {fact}");
+        _system ??= AiDmPrompt.System(_settings, _world.Module.Name.Resolve(_world.Resources.Talk), "", _executor.Catalogue());
+        _executor.Opened = opened ?? [];
         string? why = Director.Request(trigger, _system, scene.Render());
+        _executor.Opened = [];
+        if (why == null) _asked = (trigger, now);
         if (why == null || !trigger.AskedByPlayer) return;
         if (why == "busy") _waiting = (trigger, now);   // the newest question waits for the call in flight; an older one is dropped
         else if (Sorry(why) is { } sorry) _world.Output?.SendMessage(pc, sorry);
@@ -137,6 +197,23 @@ public sealed class AiDmSystem : IWorldSystem
 
     void OnAnswered(AiDmTrigger trigger, AiDmReply reply, int ran)
     {
+        // The model opened capabilities: the same moment again, now with their rules and tools. Once only, so it cannot loop.
+        if (_toOpen.Count > 0 || _goOn.Count > 0)
+        {
+            var names = _toOpen.ToList();
+            var results = _goOn.ToList();
+            _toOpen.Clear();
+            _goOn.Clear();
+            if (!trigger.FollowUp && _asked is { } asked && asked.Trigger == trigger)
+            {
+                string more = asked.Now;
+                if (results.Count > 0) more += "\n" + string.Join("\n", results);
+                if (names.Count > 0)
+                    more += "\nYou opened these capabilities; their tools are available now:\n" + string.Join("\n", names.Select(n => _world.AiCapabilities.Describe(n)).Where(d => d != null));
+                Ask(trigger with { FollowUp = true }, more, names);
+                return;
+            }
+        }
         // A player who asked and got nothing because the call failed is told so, rather than left waiting.
         if (trigger.AskedByPlayer && reply.Stop is AiDmStop.Error or AiDmStop.Refused && _world.Get(trigger.Player) is Creature pc)
             _world.Output?.SendMessage(pc, "【城主】（暂时无法回应，请稍后再试。）");

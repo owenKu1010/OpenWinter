@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json;
 using OpenWinter.Game.AiDm;
+using OpenWinter.Game.Capabilities;
 using Xunit;
 
 namespace OpenWinter.Tests;
@@ -23,8 +24,17 @@ public class AiDmTests
     sealed class FakeExecutor : IAiDmExecutor
     {
         public readonly List<AiDmToolCall> Ran = [];
+        public IReadOnlyList<AiDmTool> Tools(AiDmTrigger trigger) => Core(new AiDmSettings());
+        public string? Check(AiDmTrigger trigger, AiDmToolCall call) => Tools(trigger).Any(t => t.Name == call.Name) ? null : $"unknown tool '{call.Name}'";
         public string? Execute(AiDmTrigger trigger, AiDmToolCall call) { Ran.Add(call); return null; }
     }
+
+    /// <summary>The DM's own resident tools of the levels that are on, as the providers get them.</summary>
+    static IReadOnlyList<AiDmTool> Core(AiDmSettings s) =>
+        NarrationCard.Specs.Concat(NpcCard.Specs).Where(t => s.LevelOn(t.Level) && t.Name != NarrationCard.OpenTool).Select(AiDmWorldExecutor.Shape).ToList();
+
+    /// <summary>A world without game data: enough for the cards and their argument checks.</summary>
+    static OpenWinter.Game.World Bare() => new(new OpenWinter.Aurora.Resources.ResMan(new OpenWinter.Aurora.Resources.GamePaths("", "")));
 
     static AiDmSettings On(Action<AiDmSettings>? change = null)
     {
@@ -52,6 +62,46 @@ public class AiDmTests
     }
 
     [Fact]
+    public void Settings_plan_model_keeps_the_hosts_switch_and_levels()
+    {
+        var s = AiDmSettings.FromJson(J("""{"enabled":true,"provider":"local","model":"small","levels":[1,2,3],"plan":{"provider":"anthropic","model":"big","dailyTokenBudget":1000,"levels":[1,2,3,4]}}"""));
+        Assert.NotNull(s.Plan);
+        Assert.Equal(AiDmProviderKind.Anthropic, s.Plan!.Provider);
+        Assert.Equal("big", s.Plan.Model);
+        Assert.Equal(1000, s.Plan.DailyTokenBudget);
+        Assert.True(s.Plan.Enabled && s.Plan.LevelOn(3));
+        Assert.False(s.Plan.LevelOn(4));
+        Assert.Equal(2000, s.Plan.MaxOutputTokens);
+        Assert.Null(AiDmSettings.FromJson(J("""{"enabled":true}""")).Plan);
+    }
+
+    [Fact]
+    public void Director_sends_planning_calls_to_the_second_model_with_its_own_budget()
+    {
+        var everyday = new FakeProvider();
+        var big = new FakeProvider();
+        var s = On(x => { x.Model = "small"; x.Plan = new AiDmSettings { Enabled = true, Model = "big", DailyTokenBudget = 1000 }; });
+        var d = new AiDmDirector(s, everyday, new FakeExecutor(), planProvider: big);
+        Assert.Null(d.Request(Asked, "s", "x", plan: true));
+        PumpUntilIdle(d);
+        Assert.Equal("big", big.Last!.Model);
+        Assert.Null(everyday.Last);
+        Assert.Equal(15, d.PlanBudget.TokensSession);
+        Assert.Equal(0, d.Budget.TokensSession);
+        Assert.Null(d.Request(Asked, "s", "x"));
+        PumpUntilIdle(d);
+        Assert.Equal("small", everyday.Last!.Model);
+
+        // Without a second model a planning call is an everyday call.
+        var one = new FakeProvider();
+        var d1 = new AiDmDirector(On(), one, new FakeExecutor());
+        Assert.Null(d1.Request(Asked, "s", "x", plan: true));
+        PumpUntilIdle(d1);
+        Assert.NotNull(one.Last);
+        Assert.Same(d1.Budget, d1.PlanBudget);
+    }
+
+    [Fact]
     public void Settings_read_levels_provider_and_clamp_numbers()
     {
         var s = AiDmSettings.FromJson(J("""{"enabled":true,"provider":"local","model":"qwen","levels":[1,3,9],"maxCallsPerMinute":1000,"maxOutputTokens":1}"""));
@@ -66,56 +116,72 @@ public class AiDmTests
     }
 
     [Fact]
-    public void Enabled_tools_follow_the_levels()
+    public void Tools_come_from_the_cards_and_follow_the_levels()
     {
-        var names = AiDmTools.Enabled(On()).Select(t => t.Name).ToList();
+        var w = Bare();
+        var names = new AiDmWorldExecutor(w, On(), () => []).Tools(Asked).Select(t => t.Name).ToList();
         Assert.Contains("narrate", names);
+        Assert.Contains("whisper_player", names);
         Assert.Contains("npc_say", names);
-        Assert.DoesNotContain("spawn_encounter", names);
-        Assert.DoesNotContain("give_gold", names);
+        Assert.DoesNotContain("npc_say", new AiDmWorldExecutor(w, On(x => x.Levels = [true, false, false, false]), () => []).Tools(Asked).Select(t => t.Name));
+        // The opener is offered only when there is a closed card to open.
+        var all = new AiDmWorldExecutor(w, On(), () => []);
+        Assert.Contains(all.Catalogue(), l => l.StartsWith("npc_actions"));
+        Assert.DoesNotContain(all.Catalogue(), l => l.StartsWith("quests"));   // level 4 is off: nothing to open there
+        Assert.DoesNotContain(all.Catalogue(), l => l.StartsWith("narration"));   // resident: always there, never listed
+        Assert.Contains(NarrationCard.OpenTool, names);
+        Assert.Contains("ask_check", names);
+        Assert.DoesNotContain("npc_move_to", names);   // closed until opened
+        Assert.Contains("npc_move_to", new AiDmWorldExecutor(w, On(), () => []) { Opened = ["npc_actions"] }.Tools(Asked).Select(t => t.Name));
+        Assert.Contains("narration", w.AiCapabilities.Cards.Select(c => c.Name));
+        Assert.Contains("npc", w.AiCapabilities.Cards.Select(c => c.Name));
     }
 
     [Theory]
-    [InlineData("narrate", """{"text":"风从北面吹来。"}""", null)]
-    [InlineData("npc_say", """{"npc":"#1a","text":"站住！","volume":"shout"}""", null)]
     [InlineData("fly", "{}", "unknown tool")]
     [InlineData("narrate", "{}", "missing 'text'")]
     [InlineData("narrate", """{"text":"   "}""", "empty")]
-    [InlineData("narrate", """{"text":5}""", "not string")]
+    [InlineData("narrate", """{"text":5}""", "text")]
     [InlineData("narrate", """{"text":"a","gold":100}""", "unknown argument")]
-    [InlineData("npc_say", """{"npc":"#1a","text":"x","volume":"scream"}""", "must be one of")]
-    [InlineData("ask_check", """{"player":"#2","kind":"skill","id":3,"dc":99,"reason":"x"}""", "dc must be")]
-    [InlineData("give_gold", """{"player":"#2","amount":1000000}""", "level 4 is off")]
-    [InlineData("spawn_encounter", """{"blueprints":["nw_goblina"],"near":"#2"}""", "level 3 is off")]
-    public void Validate_accepts_or_names_the_problem(string tool, string args, string? problem)
+    [InlineData("npc_say", """{"npc":"the guard","text":"x"}""", "not an object id")]
+    [InlineData("npc_say", """{"npc":"#1a","text":"x","volume":"scream"}""", "volume")]
+    [InlineData("open_capability", """{"name":"no_such_card"}""", "no capability named")]
+    public void Check_names_the_problem(string tool, string args, string problem) =>
+        Assert.Contains(problem, new AiDmWorldExecutor(Bare(), On(), () => []).Check(Asked, Call(tool, args)));
+
+    [Fact]
+    public void Check_holds_text_to_the_length_limit_the_level_switch_and_unparsed_arguments()
     {
-        string? refused = AiDmTools.Validate(On(), Call(tool, args));
-        if (problem == null) Assert.Null(refused);
-        else Assert.Contains(problem, refused);
+        var w = Bare();
+        Assert.NotNull(new AiDmWorldExecutor(w, On(x => x.MaxTextChars = 50), () => []).Check(Asked, Call("narrate", JsonSerializer.Serialize(new { text = new string('字', 51) }))));
+        Assert.Contains("level 2 is off", new AiDmWorldExecutor(w, On(x => x.Levels = [true, false, false, false]), () => []).Check(Asked, Call("npc_say", """{"npc":"#1a","text":"x"}""")));
+        Assert.Contains("not an object", new AiDmWorldExecutor(w, On(), () => []).Check(Asked, new AiDmToolCall("narrate", default)));
+    }
+
+    sealed class RiskyCard : IAiDmCapability
+    {
+        public bool Ran;
+        public string Name => "risky";
+        public string Summary => "A test card with one tool that needs the player's confirmation.";
+        public IReadOnlyList<Type> Covers => [typeof(AiDmSystem)];
+        public IReadOnlyList<AiDmToolSpec> Tools =>
+        [
+            new("take_item", 1, "Takes something away.", [], (_, _) => null, (_, _) => { Ran = true; return AiDmDone.Ok(); }) { Resident = true, Irreversible = true },
+        ];
     }
 
     [Fact]
-    public void Validate_holds_text_to_the_length_limit_and_amounts_positive()
+    public void A_tool_that_needs_the_players_confirmation_is_neither_offered_nor_run()
     {
-        var s = On(x => { x.MaxTextChars = 50; x.Levels = [true, true, true, true]; });
-        Assert.Contains("longer than 50", AiDmTools.Validate(s, Call("narrate", JsonSerializer.Serialize(new { text = new string('字', 51) }))));
-        Assert.Contains("positive", AiDmTools.Validate(s, Call("give_xp", """{"amount":0,"reason":"x"}""")));
-        Assert.Contains("1 to 8", AiDmTools.Validate(s, Call("spawn_encounter", """{"blueprints":[],"near":"#2"}""")));
-        Assert.Null(AiDmTools.Validate(s, Call("spawn_encounter", """{"blueprints":["a","b"],"near":"#2"}""")));
-    }
-
-    [Fact]
-    public void Validate_refuses_arguments_that_did_not_parse() =>
-        Assert.Contains("not an object", AiDmTools.Validate(On(), new AiDmToolCall("narrate", default)));
-
-    [Fact]
-    public void Ids_parse_as_hex_with_or_without_the_hash()
-    {
-        Assert.True(AiDmTools.TryId(J("""{"npc":"#1a2b"}"""), "npc", out uint a));
-        Assert.Equal(0x1a2bu, a);
-        Assert.True(AiDmTools.TryId(J("""{"npc":"ff"}"""), "npc", out uint b));
-        Assert.Equal(255u, b);
-        Assert.False(AiDmTools.TryId(J("""{"npc":"the guard"}"""), "npc", out _));
+        var w = Bare();
+        var risky = new RiskyCard();
+        var caps = new AiDmCapabilities(w, [new NarrationCard(), risky]);
+        var exec = new AiDmWorldExecutor(w, On(), () => [], cards: caps);
+        Assert.Contains(exec.Tools(Asked), t => t.Name == "narrate");
+        Assert.DoesNotContain(exec.Tools(Asked), t => t.Name == "take_item");
+        Assert.Contains("confirmation", exec.Check(Asked, Call("take_item", "{}")));
+        Assert.Contains("confirmation", exec.Execute(Asked, Call("take_item", "{}")));
+        Assert.False(risky.Ran);
     }
 
     [Fact]
@@ -245,7 +311,7 @@ public class AiDmTests
         Assert.DoesNotContain("cannot create creatures", AiDmPrompt.System(On(s => s.Levels = [true, true, true, true]), "m", ""));
     }
 
-    static AiDmRequest Req(AiDmSettings s) => new("m", "sys", "scene", AiDmTools.Enabled(s), 300, "low");
+    static AiDmRequest Req(AiDmSettings s) => new("m", "sys", "scene", Core(s), 300, "low");
 
     [Fact]
     public void OpenAi_body_carries_the_tools_as_functions()
@@ -269,7 +335,7 @@ public class AiDmTests
         Assert.Equal(AiDmStop.Ok, r.Stop);
         Assert.Equal(2, r.Calls.Count);
         Assert.Equal("你好", r.Calls[0].Args.GetProperty("text").GetString());
-        Assert.NotNull(AiDmTools.Validate(On(), r.Calls[1]));
+        Assert.Equal(JsonValueKind.Undefined, r.Calls[1].Args.ValueKind);
         Assert.Equal(120, r.InputTokens);
         Assert.Equal(30, r.OutputTokens);
         Assert.Equal(AiDmStop.Error, OpenAiCompatProvider.Parse("<html>").Stop);
@@ -306,7 +372,7 @@ public class AiDmTests
         var s = On();
         var p = AnthropicProvider.Build(Req(s));
         Assert.Equal(300, p.MaxTokens);
-        Assert.Equal(AiDmTools.Enabled(s).Count, p.Tools!.Count);
+        Assert.Equal(Core(s).Count, p.Tools!.Count);
         Assert.Single(p.Messages);
         Assert.NotNull(p.OutputConfig);
         Assert.Null(AnthropicProvider.Build(Req(s) with { Effort = "" }).OutputConfig);
@@ -404,7 +470,7 @@ public class AiDmTests
         var (w, o, area) = MakeWorld();
         var a = Put(w, area, "阿丽", 10, OpenWinter.Game.FactionTable.Defender);
         var b = Put(w, area, "博恩", 12, OpenWinter.Game.FactionTable.Defender);
-        var exec = new AiDmWorldExecutor(w, () => [a, b]);
+        var exec = new AiDmWorldExecutor(w, On(), () => [a, b]);
         var asked = new AiDmTrigger(true, a.Id, "asked");
         Assert.Null(exec.Execute(asked, Call("narrate", """{"text":"门后传来脚步声。"}""")));
         Assert.Equal(2, o.Messages.Count);
@@ -412,8 +478,8 @@ public class AiDmTests
         o.Messages.Clear();
         Assert.Null(exec.Execute(asked, Call("whisper_player", JsonSerializer.Serialize(new { player = "#" + b.Id.ToString("x"), text = "你认得这个徽记。" }))));
         Assert.Equal(b.Id, Assert.Single(o.Messages).To);
-        Assert.Equal("no such player", exec.Execute(asked, Call("whisper_player", """{"player":"#999999","text":"x"}""")));
-        Assert.Contains("not available yet", exec.Execute(asked, Call("npc_emote", """{"npc":"#1","animation":"bow"}""")));
+        Assert.Contains("no such player", exec.Execute(asked, Call("whisper_player", """{"player":"#999999","text":"x"}""")));
+        Assert.Contains("unknown tool", exec.Execute(asked, Call("fly", "{}")));
     }
 
     sealed class Speech : OpenWinter.Game.IWorldOutput
@@ -438,7 +504,7 @@ public class AiDmTests
         var keeper = Put(w, area, "店主", 13, OpenWinter.Game.FactionTable.Defender);
         keeper.Conversation = "shopkeeper";
         var notes = new List<string>();
-        var exec = new AiDmWorldExecutor(w, () => [pc], note: (_, line) => notes.Add(line));
+        var exec = new AiDmWorldExecutor(w, On(), () => [pc], (_, line) => notes.Add(line));
         var asked = new AiDmTrigger(true, pc.Id, "asked");
         string Say(OpenWinter.Game.Objects.Creature c, string volume = "talk") => JsonSerializer.Serialize(new { npc = "#" + c.Id.ToString("x"), text = "站住！", volume });
         Assert.Null(exec.Execute(asked, Call("npc_say", Say(guard, "shout"))));
@@ -537,6 +603,99 @@ public class AiDmTests
         g.Settle();
         Assert.Contains("for the first time", g.Provider.Last!.Scene);
         Assert.Contains(g.Seen, t => t.Contains("【城主】石阶向下没入黑暗。"));
+    }
+
+    [DataFact]
+    public void Opening_a_capability_asks_again_once_with_its_rules_and_a_cards_note_reaches_the_scene()
+    {
+        using var g = new Game();
+        g.Join();
+        g.Settle();
+        var scenes = new List<string>();
+        g.Provider.Answer = r =>
+        {
+            scenes.Add(r.Scene);
+            // The model keeps opening: only the first is followed up, so this cannot loop.
+            return Task.FromResult(new AiDmReply(AiDmStop.Ok, "", [Call("open_capability", """{"name":"npc"}""")], 10, 5));
+        };
+        g.Say(OpenWinter.Net.ChatChannel.Dm, "那个人是谁？");
+        g.Settle();
+        g.Settle();
+        Assert.Equal(2, scenes.Count);
+        Assert.DoesNotContain("You opened these capabilities", scenes[0]);
+        Assert.Contains("You opened these capabilities", scenes[1]);
+        Assert.Contains("npc_say", scenes[1]);
+
+        // A system's note through its card lands in the record of that area. (No card declares an event yet, so an undeclared one is dropped.)
+        Assert.False(g.World.AiCapabilities.Notify("npc", "no_such_event", "x", g.Home, null, 0));
+    }
+
+    [DataFact]
+    public void A_check_is_rolled_by_the_engine_and_its_result_goes_back_for_the_second_half_of_the_turn()
+    {
+        using var g = new Game();
+        var pc = g.Join();
+        g.Settle();
+        var scenes = new List<string>();
+        string ask = JsonSerializer.Serialize(new { player = "#" + pc.Id.ToString("x"), what = "Reflex", dc = 15, reason = "跳过裂缝" });
+        g.Provider.Answer = r =>
+        {
+            scenes.Add(r.Scene);
+            return Task.FromResult(scenes.Count == 1
+                ? new AiDmReply(AiDmStop.Ok, "", [Call("ask_check", ask)], 10, 5)
+                : new AiDmReply(AiDmStop.Ok, "", [Call("narrate", """{"text":"你稳稳落在对岸。"}""")], 10, 5));
+        };
+        g.Say(OpenWinter.Net.ChatChannel.Dm, "我要跳过去。");
+        g.Settle();
+        g.Settle();
+        Assert.Equal(2, scenes.Count);
+        Assert.Contains("Check result:", scenes[1]);
+        Assert.Contains("rolled reflex against DC 15", scenes[1]);
+        Assert.Contains(g.Seen, t => t.Contains("你稳稳落在对岸。"));
+        var exec = new AiDmWorldExecutor(g.World, On(), () => [pc]);
+        Assert.Contains("not a save", exec.Check(new AiDmTrigger(true, pc.Id, "x"), Call("ask_check", JsonSerializer.Serialize(new { player = "#" + pc.Id.ToString("x"), what = "juggling", dc = 15, reason = "x" }))));
+    }
+
+    [DataFact]
+    public void Unscripted_npcs_can_be_directed_and_scripted_ones_cannot()
+    {
+        using var g = new Game();
+        var pc = g.Join();
+        var extra = g.Npc(pc, "");
+        var keeper = g.Npc(pc, "shopkeeper");
+        var exec = new AiDmWorldExecutor(g.World, On(), () => [pc]);
+        var t = new AiDmTrigger(true, pc.Id, "x");
+        string Id(OpenWinter.Game.Objects.GameObject o) => "#" + o.Id.ToString("x");
+        Assert.Null(exec.Execute(t, Call("npc_emote", JsonSerializer.Serialize(new { npc = Id(extra), animation = "bow" }))));
+        Assert.Null(exec.Execute(t, Call("npc_follow", JsonSerializer.Serialize(new { npc = Id(extra), whom = Id(pc) }))));
+        var followed = g.World.AiCapabilities.History.First(h => h.Tool == "npc_follow");
+        Assert.True(followed.CanUndo);
+        Assert.Null(g.World.AiCapabilities.Undo(followed.Id));
+        Assert.Null(exec.Execute(t, Call("npc_move_to", JsonSerializer.Serialize(new { npc = Id(extra), to = Id(pc), run = true }))));
+        Assert.Null(exec.Execute(t, Call("npc_stop", JsonSerializer.Serialize(new { npc = Id(extra) }))));
+        Assert.Contains("scripted", exec.Execute(t, Call("npc_emote", JsonSerializer.Serialize(new { npc = Id(keeper), animation = "bow" }))));
+        Assert.Contains("cannot be directed", exec.Execute(t, Call("npc_attack", JsonSerializer.Serialize(new { npc = Id(pc), whom = Id(extra) }))));
+        Assert.Contains("animation", exec.Execute(t, Call("npc_emote", JsonSerializer.Serialize(new { npc = Id(extra), animation = "moonwalk" }))));
+    }
+
+    [DataFact]
+    public void A_quest_of_the_DMs_is_written_shown_in_the_scene_and_can_be_taken_back()
+    {
+        using var g = new Game(s => s.Levels = [true, true, true, true]);
+        var pc = g.Join();
+        var all = On(s => s.Levels = [true, true, true, true]);
+        var exec = new AiDmWorldExecutor(g.World, all, () => [pc]);
+        var t = new AiDmTrigger(true, pc.Id, "x");
+        string quest = """{"quest":"missing_miller","title":"失踪的磨坊主","text":"去河边的磨坊看看。","state":"active"}""";
+        Assert.Contains("level 4 is off", new AiDmWorldExecutor(g.World, On(), () => [pc]).Check(t, Call("quest_update", quest)));
+        Assert.Null(exec.Execute(t, Call("quest_update", quest)));
+        var journal = g.World.System<OpenWinter.Game.Players.JournalService>();
+        Assert.Equal("失踪的磨坊主", journal.Dynamic(pc, "missing_miller")!.Title);
+        // An open quest is a scene fact, which opens the card: its tool comes without asking.
+        Assert.Contains(g.World.AiCapabilities.SceneFacts(g.World, exec.Party(t)), f => f.Card == "quests" && f.Lines[0].Contains("missing_miller"));
+        Assert.Contains("quest_update", exec.Tools(t).Select(x => x.Name));
+        Assert.Null(g.World.AiCapabilities.Undo(g.World.AiCapabilities.History[0].Id));
+        Assert.Null(journal.Dynamic(pc, "missing_miller"));
     }
 
     [DataFact]
@@ -640,11 +799,11 @@ public class AiDmTests
             scene.Nearby.Add(new(0x2b, "喝闷酒的矮人", "npc", "矮人 战士 2", 100, 4, false, false));
             if (recent.Length > 0) scene.Recent.Add(recent);
             var watch = System.Diagnostics.Stopwatch.StartNew();
-            var reply = await provider.Complete(new AiDmRequest(model, AiDmPrompt.System(s, "测试模组", ""), scene.Render(), AiDmTools.Enabled(s), s.MaxOutputTokens, ""), new CancellationTokenSource(TimeSpan.FromSeconds(180)).Token);
+            var reply = await provider.Complete(new AiDmRequest(model, AiDmPrompt.System(s, "测试模组", ""), scene.Render(), Core(s), s.MaxOutputTokens, ""), new CancellationTokenSource(TimeSpan.FromSeconds(180)).Token);
             report.AppendLine($"== {now}");
             report.AppendLine($"{watch.ElapsedMilliseconds} ms, stop {reply.Stop} {reply.Error}, tokens in {reply.InputTokens} out {reply.OutputTokens}");
             if (reply.Text.Length > 0) report.AppendLine("text: " + reply.Text);
-            foreach (var c in reply.Calls) report.AppendLine($"call {c.Name} {(c.Args.ValueKind == JsonValueKind.Undefined ? "(unparsed)" : c.Args.GetRawText())} -> {AiDmTools.Validate(s, c) ?? "accepted"}");
+            foreach (var c in reply.Calls) report.AppendLine($"call {c.Name} {(c.Args.ValueKind == JsonValueKind.Undefined ? "(unparsed)" : c.Args.GetRawText())} -> {(Core(s).Any(t => t.Name == c.Name) ? null : "unknown tool") ?? "accepted"}");
             File.WriteAllText(Path.Combine(Path.GetTempPath(), "aidm-live.txt"), report.ToString());
             Assert.Equal("", reply.Error);
         }

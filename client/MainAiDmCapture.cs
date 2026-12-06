@@ -34,6 +34,13 @@ public partial class Main
         await Wait(1.0);
         await Settle("spoke aloud");
         await Shot(dir, "03_spoke");
+        // Something uncertain, to see whether the DM asks for a check and then tells what follows.
+        _session.Send(new ChatSendMessage { Channel = ChatChannel.Dm, Text = "我想悄悄绕到那个训练假人后面，不让任何人发现。" }.Write());
+        await Wait(1.0);
+        await Settle("tried something uncertain");
+        await Wait(1.0);
+        await Settle("after the check");
+        await Shot(dir, "04_check");
         GetTree().Quit();
     }
 }

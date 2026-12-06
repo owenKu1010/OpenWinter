@@ -42,6 +42,12 @@ public sealed class AiDmSettings
     /// <summary>Longest narration or speech line a tool call may carry, in characters.</summary>
     public int MaxTextChars = 600;
 
+    /// <summary>
+    /// The second model, for the rare calls that plan the campaign (session zero, recaps, clocks, big turns): the "plan"
+    /// object, with the same fields as the everyday model and its own daily budget. Null = planning uses the everyday model.
+    /// </summary>
+    public AiDmSettings? Plan;
+
     public bool LevelOn(int level) => level >= 1 && level <= Levels.Length && Levels[level - 1];
 
     /// <summary>The key to send: the configured one, else the environment variable; empty when neither is set.</summary>
@@ -77,6 +83,17 @@ public sealed class AiDmSettings
         s.MaxOutputTokens = (int)Num("maxOutputTokens", s.MaxOutputTokens, 64, 8000);
         s.TimeoutSeconds = (int)Num("timeoutSeconds", s.Provider == AiDmProviderKind.OpenAiCompatible ? LocalTimeoutSeconds : s.TimeoutSeconds, 5, 300);
         s.MaxTextChars = (int)Num("maxTextChars", s.MaxTextChars, 50, 4000);
+        if (o.TryGetProperty("plan", out var plan) && plan.ValueKind == JsonValueKind.Object)
+        {
+            // Permissions and the switch are the host's one decision; the planning model only brings its own model, key and limits.
+            s.Plan = FromJson(plan);
+            s.Plan.Plan = null;
+            s.Plan.Enabled = s.Enabled;
+            s.Plan.Levels = s.Levels;
+            s.Plan.ProposeOnly = s.ProposeOnly;
+            if (!plan.TryGetProperty("maxOutputTokens", out _)) s.Plan.MaxOutputTokens = 2000;
+            if (!plan.TryGetProperty("effort", out _)) s.Plan.Effort = "medium";
+        }
         return s;
     }
 }
