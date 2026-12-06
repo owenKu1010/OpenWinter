@@ -199,9 +199,10 @@ public sealed partial class GameServer : IWorldOutput
     /// <paramref name="creatureFor"/> picks in the new world and sent its area, as on an area
     /// transition; no module or area enter events run.
     /// </summary>
-    public void SwapWorld(World next, Func<PlayerSession, Creature?> creatureFor)
+    public void SwapWorld(World next, Func<PlayerSession, Creature?> creatureFor, Func<Creature, Creature?>? drivenBy = null)
     {
         ResetWorld(next);
+        var resume = new List<(PlayerSession Session, Creature Driven)>();
         foreach (var s in _sessions)
         {
             if (creatureFor(s) is not { Area: { } area } c) continue;
@@ -211,9 +212,12 @@ public sealed partial class GameServer : IWorldOutput
             // The creature may keep the id it had in the world before (a loaded save): tell the client its bar, abilities and
             // spell counts are of another world now.
             World.Output?.Notify("world-replaced", c, new { }, c);
-            if (World.Get<Creature>(c.PossessedFamiliar) is { } familiar)
-                World.System<Players.FamiliarPossession>().Possess(s, familiar);
+            // 接口 505: a save made while she drove a companion (party control) records it; once everyone is in, it is taken up again.
+            if (drivenBy?.Invoke(c) is { } driven) { c.PossessedFamiliar = GameObject.InvalidId; resume.Add((s, driven)); continue; }
+            if (World.Get<Creature>(c.PossessedFamiliar) is { } familiar && World.System<Players.FamiliarPossession>().Possess(s, familiar)) continue;
+            c.PossessedFamiliar = GameObject.InvalidId;
         }
+        foreach (var (s, driven) in resume) World.System<Players.ForkPartyControl>().Resume(s, driven);
     }
 
     public PlayerSession Accept(IConnection connection)

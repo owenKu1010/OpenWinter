@@ -434,4 +434,75 @@ public class ForkPartyControlTests
         Assert.Same(pc, s.Creature); Assert.True(pc.IsPC); Assert.False(s.PartyControl);
         Assert.True(ForkPartyControl.Enabled(restoredWorld));               // the host's choice went with the save
     }
+
+    // 接口 505: save while driving, load, and see who she is driving afterwards. `edit` changes the loaded world before the swap.
+    static (ModuleTransitionTests.Fixture F, PlayerSession S, Creature Pc, Creature? Driven, World Loaded, WorldSnapshot.Restored Restored)
+        SaveAndLoad(Func<World, Creature, Creature>? pick = null, bool dropRecord = false)
+    {
+        var f = new ModuleTransitionTests.Fixture(); var (s, _) = f.Join("Alice");
+        var w = f.Server.World; var master = s.Creature!; On(w);
+        var hench = pick?.Invoke(w, master) ?? Companion(w, master);
+        Assert.True(w.System<ForkPartyControl>().Take(s, hench));
+        var snapshot = WorldSnapshot.Capture(w, out _);
+        if (dropRecord) foreach (var p in snapshot["players"]!.AsArray()) p!.AsObject().Remove("control");
+        using var rm = OpenWinter.Aurora.Resources.ResMan.ForModule(w.Resources.Paths, f.Module("source"));
+        var loaded = new World(rm); loaded.EnableScripts(); loaded.LoadModule();
+        var restored = WorldSnapshot.Apply(loaded, snapshot);
+        var pc = Assert.Single(restored.Players).Creature;
+        f.Server.SwapWorld(loaded, _ => pc, own => restored.PartyControl.GetValueOrDefault(own));
+        return (f, s, pc, loaded.Get<Creature>(hench.Id), loaded, restored);
+    }
+
+    [DataFact]
+    public void ASaveTakenWhileDrivingARememberedCompanionIsDrivenAgainAfterTheLoad()
+    {
+        var (f, s, pc, driven, w, restored) = SaveAndLoad();
+        using var _ = f;
+        Assert.Same(driven, restored.PartyControl[pc]);
+        Assert.True(s.PartyControl); Assert.Same(pc, s.FamiliarMaster); Assert.Same(driven, s.Creature);
+        Assert.True(pc.IsPC); Assert.False(driven!.IsPC); Assert.Same(s, driven.Player); Assert.Same(s, pc.FamiliarController);
+        Assert.Same(driven, w.System<ForkPartyControl>().Controlled(s));
+        // her own character is left with a stand-in, and she can give herself back
+        Assert.True(w.System<ForkPartyControl>().Release(s));
+        Assert.Same(pc, s.Creature); Assert.False(s.PartyControl);
+    }
+
+    [DataFact]
+    public void ADrivenFamiliarComesBackAsPartyControlNotAsPossession()
+    {
+        var (f, s, pc, driven, w, _) = SaveAndLoad((w, m) => Companion(w, m, AssociateService.Familiar));
+        using var _ = f;
+        Assert.True(s.PartyControl); Assert.Same(driven, s.Creature);
+        Assert.True(pc.IsPC);                                              // a possessed familiar would make the master a non-PC
+    }
+
+    [DataFact]
+    public void ASaveWithoutTheRecordOrWithItsTargetGoneLeavesHerOnHerOwnCharacter()
+    {
+        var (f, s, pc, _, _, _) = SaveAndLoad(dropRecord: true);           // a save from before: back to her own character
+        using (f) { Assert.Same(pc, s.Creature); Assert.False(s.PartyControl); Assert.Null(pc.FamiliarController); }
+
+        var (f3, s3, pc3, d3, w3, _) = SaveAndLoad();
+        using (f3)
+        {
+            Assert.True(s3.PartyControl);
+            w3.System<ForkPartyControl>().Release(s3);
+            d3!.CurrentHitPoints = -20; d3.IsDead = true;
+            Assert.False(w3.System<ForkPartyControl>().Resume(s3, d3));   // dead: it stays with her own character
+            Assert.Same(pc3, s3.Creature); Assert.False(s3.PartyControl);
+            Assert.False(w3.System<ForkPartyControl>().Resume(s3, null)); // gone
+            Assert.Same(pc3, s3.Creature);
+        }
+    }
+
+    [DataFact]
+    public void AResumedCompanionThatIsNoLongerHersOrElsewhereIsRefusedAsInPlay()
+    {
+        var (f, s, pc, driven, w, _) = SaveAndLoad();
+        using var _ = f;
+        w.System<ForkPartyControl>().Release(s);
+        driven!.Master = GameObject.InvalidId;                             // dismissed
+        Assert.False(w.System<ForkPartyControl>().Resume(s, driven));
+        Assert.Same(pc, s.Creature); Assert.False(s.PartyControl);
+    }
 }
