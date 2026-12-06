@@ -24,7 +24,8 @@ public sealed partial class CombatSystem
 {
     public const string BreathTable = "fork_breath", BreathTypeLocal = "OW_BREATH_TYPE", BreathNextLocal = "OW_BREATH_NEXT_";
     /// <summary>Breath's answers: the number it hit (0 or more), or a refusal.</summary>
-    public const int BreathNoRow = -1, BreathNotAllowed = -2, BreathClassic = -3, BreathCannot = -4, BreathCooling = -5, BreathGrappled = -6, BreathBadType = -7, BreathTooFewHd = -8;
+    public const int BreathNoRow = -1, BreathNotAllowed = -2, BreathClassic = -3, BreathCannot = -4, BreathCooling = -5, BreathGrappled = -6, BreathBadType = -7, BreathTooFewHd = -8, BreathNoAmmo = -9;
+    public const string AmmoLocal = "OW_AMMO_";
 
     static readonly (string Name, int Type, int Save)[] BreathKinds =
     [
@@ -145,12 +146,23 @@ public sealed partial class CombatSystem
         if (!free && c.Locals.Floats.GetValueOrDefault(cool) > _world.Time) return BreathCooling;
         if (!free && GrappleBreath(c) == 0) return BreathGrappled;
 
+        bool hurl = string.Equals(t.Get(row, "Shape"), "Hurl", StringComparison.OrdinalIgnoreCase);   // request 469: a rock thrown at a square (the siege golem)
+        if (hurl && toward == null) return BreathCannot;
+        string ammoKey = AmmoLocal + t.Get(row, "Label").ToLowerInvariant();
+        if (hurl && BreathDice(t.Get(row, "Ammo")) is var (an, ad))
+        {
+            if (!c.Locals.Ints.ContainsKey(ammoKey)) { c.Locals.Ints[ammoKey] = Dice.Roll(an, ad); c.Locals.Touch(ammoKey); }   // as many as it was made with, rolled when it first throws
+            if (c.Locals.Ints[ammoKey] <= 0) return BreathNoAmmo;
+        }
         float len = BreathLength(t, row, hd) * FeetToMeters;
         bool burst = string.Equals(t.Get(row, "Shape"), "Burst", StringComparison.OrdinalIgnoreCase);   // request 440: all round the user, LenMin feet
         bool cone = burst || string.Equals(t.Get(row, "Shape"), "Cone", StringComparison.OrdinalIgnoreCase);
         float half = Math.Max(1, t.GetInt(row, "Width", 5)) * FeetToMeters / 2;
         double arc = Math.Clamp(burst ? 360 : t.GetInt(row, "Arc", 90), 1, 360) * Math.PI / 180 / 2;
         var spot = new Vector2(c.Position.X, c.Position.Y);
+        Vector2? impact = null;
+        if (hurl) impact = HurlImpact(c, toward!, t, row, len, hd);
+        if (hurl && c.Locals.Ints.ContainsKey(ammoKey)) { c.Locals.Ints[ammoKey]--; c.Locals.Touch(ammoKey); }
         double angle = c.Facing * Math.PI / 180;
         var way = toward != null && toward != c ? new Vector2(toward.Position.X, toward.Position.Y) - spot : Vector2.Zero;
         var dir = way.LengthSquared() > 0.01f ? Vector2.Normalize(way) : new Vector2((float)Math.Cos(angle), (float)Math.Sin(angle));
@@ -164,6 +176,7 @@ public sealed partial class CombatSystem
             dice += n1 * (hd / per);
         }
         int damage = dice > 0 ? Dice.Roll(dice, die) : 0;
+        if (hurl && t.GetInt(row, "StrMod", 0) != 0) damage += CreatureRules.AbilityModifier(_world, c, NwRules.AbilityStr);   // "6d6 + the Strength modifier"
         int dc = SpecialDc(c, t.Get(row, "DC"));
         int save = t.Get(row, "Save").ToLowerInvariant() switch { "fort" or "fortitude" => NwRules.SaveFort, "will" => NwRules.SaveWill, _ => NwRules.SaveReflex };
         int saveType = BreathSaveType(type);
@@ -180,11 +193,15 @@ public sealed partial class CombatSystem
             if (o is not Creature foe || foe == c || HitPoints.IsDead(foe) || foe.Area != c.Area) continue;
             bool friend = _world.Factions.IsFriendOf(c, foe);
             if (foesOnly && friend) continue;
+            if (impact is { } hit2)
+            {
+                if (Vector2.Distance(new Vector2(foe.Position.X, foe.Position.Y), hit2) > half + 0.3f) continue;   // only the square it lands on
+            }
             var rel = new Vector2(foe.Position.X, foe.Position.Y) - spot;
             float along = Vector2.Dot(rel, dir);
-            if (!burst && (along < -0.3f || along > len + 0.3f)) continue;
-            if (cone ? rel.Length() > len + 0.3f || rel.LengthSquared() > 0.01f && Math.Acos(Math.Clamp(along / rel.Length(), -1f, 1f)) > arc
-                     : Math.Abs(dir.X * rel.Y - dir.Y * rel.X) > half + 0.3f) continue;
+            if (impact == null && !burst && (along < -0.3f || along > len + 0.3f)) continue;
+            if (impact == null && (cone ? rel.Length() > len + 0.3f || rel.LengthSquared() > 0.01f && Math.Acos(Math.Clamp(along / rel.Length(), -1f, 1f)) > arc
+                     : Math.Abs(dir.X * rel.Y - dir.Y * rel.X) > half + 0.3f)) continue;
             if (!friend) BeginHostility(c, foe);
             int result = SavingThrow(foe, save, dc, saveType, c);
             int dealt = result == 2 ? 0 : BreathAdjusted(foe, damage, result != 0);
@@ -195,6 +212,26 @@ public sealed partial class CombatSystem
         }
         BreathGround(c, t, row, spot, dir, len, burst, dc);
         return hit;
+    }
+
+    /// <summary>
+    /// A Hurl row (request 469: the siege golem's rock; tabletop rules): where the rock lands. The creature makes its operating check, d20 + its base attack bonus
+    /// (less 2 for each range increment past the first) against AimDC (15): a hit lands on the target; a miss falls 15 feet for each increment the target is
+    /// away (the book: 3 squares) in a direction rolled on d8 (1 back towards the thrower, then clockwise). LenMin is the range increment in feet; farther than ten of them is out of reach.
+    /// </summary>
+    Vector2 HurlImpact(Creature c, GameObject target, OpenWinter.Aurora.Formats.TwoDA t, int row, float incrementMeters, int hd)
+    {
+        var from = new Vector2(c.Position.X, c.Position.Y);
+        var to = new Vector2(target.Position.X, target.Position.Y);
+        float away = Vector2.Distance(from, to);
+        int increments = incrementMeters > 0 ? Math.Max(0, (int)Math.Ceiling(away / incrementMeters) - 1) : 0;
+        int dc = t.GetInt(row, "AimDC", 15);
+        int roll = Dice.Roll(20);
+        if (roll == 20 || roll != 1 && roll + CreatureRules.BaseAttackBonus(_world, c) - 2 * increments >= dc) return to;
+        int way = Dice.Roll(8);
+        double back = Math.Atan2(from.Y - to.Y, from.X - to.X) - (way - 1) * Math.PI / 4;   // clockwise from "back"
+        float off = 15 * FeetToMeters * (increments + 1);
+        return to + new Vector2((float)Math.Cos(back), (float)Math.Sin(back)) * off;
     }
 
     /// <summary>

@@ -1,11 +1,12 @@
 using OpenWinter.Game.Objects;
+using OpenWinter.Game.Scripting;
 
 namespace OpenWinter.Game.Rules;
 
 /// <summary>
 /// fork_energyheal.2da (E63): a creature with a feat that is healed by an energy instead of hurt by it. Columns: Feat, Type (the
 /// DAMAGE_TYPE_* number, or the sum of several), Mult (hit points healed for each point of that damage after the target's
-/// defences, 1 when empty; a fraction rounds down); optional Uses (1: each blow healed from spends a daily use of the Feat, none left = harms as usual), and an empty Type reads the creature's own integer OW_ENERGY_CHOICE (the DAMAGE_TYPE_* it chose). Damage of that type does no harm and heals instead. Not under the classic rules.
+/// defences, 1 when empty; a fraction rounds down); optional CureSlow (1: what it heals from also ends any slow on it: the ironwyrm golem and fire, request 469); optional Uses (1: each blow healed from spends a daily use of the Feat, none left = harms as usual), and an empty Type reads the creature's own integer OW_ENERGY_CHOICE (the DAMAGE_TYPE_* it chose). Damage of that type does no harm and heals instead. Not under the classic rules.
 /// </summary>
 public static class ForkEnergyHeal
 {
@@ -34,6 +35,7 @@ public static class ForkEnergyHeal
                     if (uses && !spent) { CreatureRules.AdjustFeatUses(w, c, feat, -1); spent = true; }   // one use for one blow, whatever it carried of that energy
                     heal += (int)(dealt[type] * Math.Max(0f, mult));
                     dealt[type] = 0;
+                    if (t.GetInt(r, "CureSlow", 0) != 0) w.System<EffectSystem>().RemoveWhere(c, e => e.Type == EffectConstants.Of(w)["EFFECT_TYPE_SLOW"]);
                 }
         }
         return heal;
