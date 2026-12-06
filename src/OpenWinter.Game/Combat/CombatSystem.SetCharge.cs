@@ -9,7 +9,7 @@ namespace OpenWinter.Game.Combat;
 /// trident and the like) and readied strikes the charger first, as it comes into reach, for double damage.
 /// In real time "readied" is a creature holding its action: standing ready with no attack of its own under way (no
 /// target, no attack action), or a script's local int <see cref="SetChargeLocal"/> = 1 (one that means to hold its
-/// spear even while it fights). It has to see the charger and reach it; the strike is not an attack of opportunity.
+/// spear even while it fights), or one that set it on purpose with OpenWinter.BraceAgainstCharge (<see cref="IsBraced"/>). It has to see the charger and reach it; the strike is not an attack of opportunity.
 /// </summary>
 public sealed partial class CombatSystem
 {
@@ -22,7 +22,7 @@ public sealed partial class CombatSystem
         if (!ForkClassRules.Pnp(_world) || Creature is not { } r || r.Weapons(c).Main is not { } weapon || r.Stats(weapon).Ranged
             || !ForkWeapons.SetsAgainstCharge(_world, weapon)) return null;
         bool idle = TargetOf(c) == GameObject.InvalidId && !(c.Actions.Count > 0 && c.Actions[0] is AttackAction);
-        return idle || c.Locals.Ints.GetValueOrDefault(SetChargeLocal) == 1 ? weapon : null;
+        return idle || c.Locals.Ints.GetValueOrDefault(SetChargeLocal) == 1 || IsBraced(c) ? weapon : null;
     }
 
     /// <summary>

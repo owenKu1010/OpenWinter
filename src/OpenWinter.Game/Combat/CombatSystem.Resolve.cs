@@ -331,6 +331,8 @@ public sealed partial class CombatSystem
         o.Landed = true;
         Report(o);
         AttackResolved?.Invoke(o);
+        if (o.Hit && o.Dealt > 0 && tc is { IsDead: false, IsDestroyed: false } && !HitPoints.IsDead(tc))
+            _world.System<ForkOnAttackSystem>().Trigger(att, tc, ForkOnAttackSystem.WhenHit, o.Dealt);   // request 533b: a touch that hit
         OpenWinter.Game.Rules.ForkConditions.Attacked(_world, att, o.Context.Target);   // an attack ends a fascination (PnP)
         ForkNextAttack.Spend(_world, att, t);   // bonuses for one attack only (smite, Power Strike), hit or miss
         SpendSmiteOnce(att);

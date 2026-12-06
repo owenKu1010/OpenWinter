@@ -252,6 +252,7 @@ public sealed partial class CreatureCombatRules
             if (str < 0) return s.IsCrossbow ? 0 : str;
             int mighty = 0;
             foreach (var p in Props(a, a.Weapon)) if (p.Type == CombatK.IpMighty) mighty = Math.Max(mighty, Value(p));
+            mighty = Math.Max(mighty, ForkWeapons.CompositeRating(_w, a.Weapon));   // request 522: a composite bow's own Strength rating
             return Math.Min(str, mighty + Prc35Rules.BloodBow(a));
         }
         if (NaturalWeapons.Strength(a.Weapon, str) is { } natural) return natural;

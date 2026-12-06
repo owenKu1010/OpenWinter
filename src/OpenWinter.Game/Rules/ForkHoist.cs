@@ -67,16 +67,7 @@ public static class ForkHoist
         c.FlightAltitude = 0;
         w.MarkChanged(c);
         if (c.IsDead || ForkFlight.FeatherFalls(c)) return 0;
-        int dice = ForkFlight.FallDice(metres - Combat.ForkRogueClassRules.SlowFallFeet(w, c) * CreatureRules.FeetToMeters, false);
-        int die = ForkGravity.FallDie(w, c);
-        if (dice <= 0 || die <= 0) return 0;
-        int damage = 0;
-        for (int i = 0; i < dice; i++) damage += Random.Shared.Next(1, die + 1);
-        damage = ForkGravity.FallHurt(c, damage);
-        if (damage <= 0) return 0;
-        w.Output?.SendMessage(c, "You fall to the ground.");
-        HitPoints.Damage(w, c, GameObject.InvalidId, new Dictionary<int, int> { [CombatK.DamageBludgeoning] = damage }, 0, ignoreReductions: true);
-        return damage;
+        return ForkFall.Fall(w, c, metres, FallSource.Released);   // request 541
     }
 
     /// <summary>Hoist (push the creature, the feet; pops 1, -1 not a living creature, -2 it flies itself).</summary>

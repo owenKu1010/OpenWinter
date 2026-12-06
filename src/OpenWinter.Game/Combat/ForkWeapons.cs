@@ -40,9 +40,6 @@ public static class ForkWeapons
     public static int DisarmBonus(World w, Item? weapon) => Use(w, weapon, "Disarm");
     public static bool DropsToStayUp(World w, Item? weapon) => Use(w, weapon, "Drop") == 1;
 
-    /// <summary>A weapon that can be set against a charge for double damage (fork_weaponuse SetAgainstCharge 1; PHB p.113). Tabletop rules only.</summary>
-    public static bool SetsAgainstCharge(World w, Item? weapon) => weapon != null && ForkClassRules.Pnp(w) && Use(w, weapon, "SetAgainstCharge") == 1;
-
     /// <summary>
     /// Whether the weapon's damage is nonlethal by nature rather than by a script's local int (fork_weaponuse Nonlethal):
     /// a sap, a whip, bolas or a net, PHB p.113. Read only under the tabletop rules, so the classics keep hitting for
@@ -122,6 +119,16 @@ public static class ForkWeapons
 
     /// <summary>The shots a magazine holds (fork_weaponuse Magazine: 5 for a repeating crossbow); 0 for a weapon without one, and under the classic rules.</summary>
     public static int Magazine(World w, Item? weapon) => weapon == null || !ForkClassRules.Pnp(w) ? 0 : Math.Max(0, UseOr(w, weapon, "Magazine", 0));
+
+    /// <summary>Item local int: a composite bow's Strength rating (request 522): each point wants one point of Strength modifier.</summary>
+    public const string CompositeLocal = "OW_COMPOSITE_RATING";
+
+    /// <summary>The Strength rating of a composite bow (0 for none, and under the classic rules).</summary>
+    public static int CompositeRating(World w, Item? weapon) =>
+        weapon == null || !ForkClassRules.Pnp(w) ? 0 : Math.Max(0, weapon.Locals.Ints.GetValueOrDefault(CompositeLocal));
+
+    /// <summary>fork_weaponuse SetAgainstCharge 1: a weapon that may be set against a charge (PHB p.113: spear, longspear and the like); tabletop only.</summary>
+    public static bool SetsAgainstCharge(World w, Item? weapon) => weapon != null && ForkClassRules.Pnp(w) && UseOr(w, weapon, "SetAgainstCharge", 0) == 1;
 
     static int UseOr(World w, Item weapon, string column, int otherwise)
     {

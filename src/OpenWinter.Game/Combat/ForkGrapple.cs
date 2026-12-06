@@ -26,6 +26,9 @@ public sealed class GrabOptions
     public bool KeepBreath;
     /// <summary>fork_grab Limbs (request 456, 13): how many limbs this grab holds with (a mind flayer's four tentacles); fork_grappleaction's Limbs asks for it.</summary>
     public int Limbs;
+    /// <summary>fork_grab Snatch (request 515): hurts a target this many sizes smaller by itself each round; SnatchDice (empty: the weapon's damage) of damage type SnatchType.</summary>
+    public int Snatch, SnatchType = 2;
+    public string SnatchDice = "";
 }
 
 /// <summary>
@@ -52,6 +55,9 @@ public sealed partial class CombatSystem
         /// <summary>Who holds it with a field of force (<see cref="ForceGrapple"/>), with the grapple modifier of that hold.</summary>
         public uint ForceBy = GameObject.InvalidId;
         public int ForceBonus;
+        /// <summary>Extract (request 513): the one a tentacle is attached to, and how many are (<see cref="CombatSystem.ExtractLocal"/>).</summary>
+        public uint AttachedTo = GameObject.InvalidId;
+        public int Attached;
     }
 
     readonly Dictionary<uint, Grappler> _grapples = new();
@@ -323,7 +329,8 @@ public sealed partial class CombatSystem
         {
             int hold = t.GetInt(i, "HoldOnly", 0), by = t.GetInt(i, "SmallerBy", 1);
             var grab = new GrabOptions { NoTouch = true, NoAoo = true, HoldOnly = hold == 1 || hold == 2 && c.Locals.Ints.GetValueOrDefault(GrabHoldLocal) == 1,
-                SmallerBy = by < 0 ? null : by, Bonus = t.GetInt(i, "Bonus", 0), ConstrictStrHalves = t.GetInt(i, "ConstrictStr", 0), KeepBreath = t.GetInt(i, "KeepBreath", 0) == 1, Limbs = t.GetInt(i, "Limbs", 0) };
+                SmallerBy = by < 0 ? null : by, Bonus = t.GetInt(i, "Bonus", 0), ConstrictStrHalves = t.GetInt(i, "ConstrictStr", 0), KeepBreath = t.GetInt(i, "KeepBreath", 0) == 1, Limbs = t.GetInt(i, "Limbs", 0),
+                Snatch = t.GetInt(i, "Snatch", 0), SnatchType = t.GetInt(i, "SnatchType", 2), SnatchDice = t.Get(i, "SnatchDice") is { Length: > 0 } sd && sd != "****" ? sd : "" };
             if (ConstrictOf(t.Get(i, "Constrict")) is var (n, die)) (grab.ConstrictDice, grab.ConstrictDie) = (n, die);
             Constricting(c, grab);
             return grab;
@@ -376,6 +383,7 @@ public sealed partial class CombatSystem
         h.Partners[c.Id] = false;
         g.Grab = grab;
         g.Target = target.Id;
+        if (c.Locals.Ints.GetValueOrDefault(ExtractLocal) > 0 && g.AttachedTo != target.Id) { g.AttachedTo = target.Id; g.Attached = 1; }   // the first tentacle goes on the head
         foreach (var x in new[] { c, target })
         {
             if (!IsGrappling(x)) continue;
@@ -394,6 +402,7 @@ public sealed partial class CombatSystem
         {
             if (!_grapples.TryGetValue(x, out var g)) continue;
             g.Partners.Remove(y);
+            if (g.AttachedTo == y) { g.AttachedTo = GameObject.InvalidId; g.Attached = 0; }
             if (g.PinnedBy == y) g.PinnedBy = GameObject.InvalidId;
             if (g.ForceBy == y)
             {
@@ -494,6 +503,8 @@ public sealed partial class CombatSystem
         if (foe == null) return;
         // Swallow Whole (request 231): what it grabbed, on its own first choice of the round.
         if (option == GrappleOption.Auto && pinner == null && first && g.Partners.GetValueOrDefault(foe.Id) && TrySwallow(c, foe, penalty)) return;
+        // Extract (request 513): the tentacles of what it holds, on its own first choice of the round.
+        if (option == GrappleOption.Auto && pinner == null && first && g.Partners.GetValueOrDefault(foe.Id) && TryExtract(c, foe, penalty)) return;
         // A field of force is out of reach: all that can be done about it is to struggle free.
         bool force = foe.Id == g.ForceBy || g.ForceBy != GameObject.InvalidId && option == GrappleOption.Move;
         if (force) option = GrappleOption.Escape;
@@ -501,6 +512,7 @@ public sealed partial class CombatSystem
         else if (pinner != null) option = GrappleOption.Escape;   // all a pinned creature can do
         else if (option == GrappleOption.Auto)
             option = !started ? GrappleOption.Escape
+                : SnatchHolds(c, g, foe) ? GrappleOption.Damage
                 : !c.IsPC && !IsPinned(foe) && GrappleBonus(c, foe: foe) >= GrappleBonus(foe, resisting: true, foe: c) ? GrappleOption.Pin : GrappleOption.Damage;
         // Pinning someone leaves no hand for a weapon, for getting out of another's hold or for anyone else.
         if (Pinning(c) != null && option is GrappleOption.Attack or GrappleOption.Escape or GrappleOption.BreakPin or GrappleOption.DrawWeapon) option = GrappleOption.Damage;
@@ -563,6 +575,7 @@ public sealed partial class CombatSystem
     /// </summary>
     void GrappleDamage(Creature c, Grappler g, Creature foe, int penalty)
     {
+        if (SnatchHolds(c, g, foe)) { SnatchHurt(c, g, foe); return; }   // request 515: a snatching hold hurts with no check
         bool lethal = g.Grab != null || CreatureRules.ClassLevel(c, NwRules.ClassMonk) > 0 || HasFeat(c, CombatK.FeatImprovedUnarmedStrike)
             || Creature?.Weapons(c).CreatureWeapons.Any() == true;
         if (GrappleCheck(c, foe, penalty, lethal ? 0 : -4, out int mine, out int theirs))

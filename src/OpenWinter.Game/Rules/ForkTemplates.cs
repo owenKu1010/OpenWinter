@@ -436,6 +436,8 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
             if (!c.Locals.Ints.ContainsKey(TypeBeforeLocal)) SetInt(c, TypeBeforeLocal, c.Locals.Ints.GetValueOrDefault(ForkCreatureType.Local) + 1);
             SetInt(c, ForkCreatureType.Local, type);
         }
+        if (Int(w, row, "Incorporeal") == 1 && c.Locals.Ints.GetValueOrDefault(OpenWinter.Game.Combat.ForkIncorporeal.Local) == 0)
+            SetInt(c, OpenWinter.Game.Combat.ForkIncorporeal.Local, 1);   // request 533b: it is incorporeal while it carries the template
         ForceAlignment(w, c, own, row);                           // 需求 393, 536: the axes it fixes
         GiveRacial(w, c, own, row);
         RebuildHitDice(w, c, own, row);                           // request 533a: HitDie, HDDrop, HDMult of a creature that isn't a player's
@@ -553,6 +555,7 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
             else ForgetInt(c, ForkCreatureType.Local);
             ForgetInt(c, TypeBeforeLocal);
         }
+        if (Int(w, row, "Incorporeal") == 1 && !list.Select(l => Row(w, l)).Any(r => r >= 0 && Int(w, r, "Incorporeal") == 1)) ForgetInt(c, OpenWinter.Game.Combat.ForkIncorporeal.Local);
         SyncPrc(w, c);
         Sync(w, c);
         ev?.After();

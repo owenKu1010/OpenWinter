@@ -160,6 +160,55 @@ int OW_Swallow(object oSwallower, object oVictim);
 // Lets oVictim out of whoever swallowed it. 1 done, 0 it wasn't inside anyone.
 int OW_SwallowExpel(object oVictim);
 
+// Extract (a mind flayer's tentacles, MM p.187): one attempt of oHolder on oHeld, the creature it holds in the tabletop
+// grapple. The creature int OW_EXTRACT = n (4) is the number of tentacles that must be on the head; the first goes on
+// when it grabs, one more with each grapple check won (+2 for every one already on), and with all n on, a win draws out
+// the brain and oHeld dies (not constructs, elementals, oozes, plants, undead, creatures with no head or two or more:
+// the target's int OW_HEADS 0 or 2+). It does this by itself on its first choice of each round (Auto). Players call
+// this from a menu. 0 not possible, 1 a tentacle more, 2 the check lost, 3 brain drawn, 4 won with no effect, 5 stopped
+// by an OW_ON_GRAPPLE_ACTION subscriber (ACTION "extract").
+int OW_Extract(object oHolder, object oHeld);
+
+// How many tentacles oHolder has on what it holds (0 when none).
+int OW_ExtractCount(object oHolder);
+
+// A hidden blade (boot, elbow, knee, sleeve, instrument blade, bow blade, hand crossbow blade, crossbow bayonet): gets the blade
+// of the gear called sLabel (a fork_gear Label whose row has Blade) out, a move action. It then counts as a weapon of the row's
+// Blade base item at -2 to hit (BladePenalty); see fork_gear Over and Carried. The carrying item's xGear field must be sLabel
+// and worn (or carried for a row with Carried 1). 1 done, 0 not in use (classic rules), -1 no such blade, -2 not carried,
+// -3 a blade is out already.
+int OW_BladeOut(object oCreature, string sLabel);
+
+// Puts away the blade it has out, a move action. 1 done, -4 none was out. The one out is the creature's string OW_BLADE.
+int OW_BladeAway(object oCreature);
+
+// Oak Body and the like: 1 when oCreature's body is made of one of sMaterials (split by ';', "Wood" is any wood), by its string
+// OW_BODY_MATERIAL (such as "Wood"; ';' for several). A spell script that works only on one material (warp wood, wood shape,
+// repel wood) asks this to take the creature as a target. Both rule sets. 0 when it names none.
+int OW_BodyMadeOf(object oCreature, string sMaterials);
+
+// Sets oCreature's main weapon against a charge (PHB p.113, p.116 spear and longspear), a standard action: for a round, until it moves
+// more than a step or attacks, the first enemy charging at it that comes within its weapon's reach is struck at once, double damage
+// on a hit. The weapon's base item must have SetAgainstCharge 1 in fork_weaponuse. The engine sets none by itself. 1 set, 0 classic
+// rules, -1 no weapon that can be set, -2 it can't act.
+int OW_BraceAgainstCharge(object oCreature);
+
+// Fling (Snatch, MM p.304): oHolder, holding oHeld by a fork_grab row with Snatch (3: three sizes smaller), lets it go with a
+// throw 1d6 x 10 feet toward oToward (OBJECT_INVALID: straight away), 1d6 damage for every 10 feet it flew; one in the air
+// takes the higher of that and the damage of its fall. A standard action; the same row hurts oHeld by itself each round
+// of the hold (columns Snatch, SnatchDice, SnatchType). 1 done, 0 the old grapple is in use, -1 not holding it so, -2 stopped
+// by an OW_ON_GRAPPLE_ACTION subscriber (ACTION "fling").
+int OW_Fling(object oHolder, object oHeld, object oToward = OBJECT_INVALID);
+
+// oCreature falls fMetres (request 541; tabletop rules; PHB p.303: 1d6 for each 10 feet, at most 20d6, the die gravity's), nSource where the fall came from:
+// OW_FALL_CLIMB 1 a lost hold, OW_FALL_FLIGHT 2 a flight that ended, OW_FALL_PUSH 3 a knockback, trap door or ledge, OW_FALL_RELEASED 4 an effect lifted, a mount's throw.
+// The fall is eased first (feather fall, Slow Fall, FallReduce, the percent of OW_FALL_REDUCE, the flight systems' catch). The damage it took: 0 none or the classic rules, -1 no creature, -2 a bad source.
+int OW_Fall(object oCreature, float fMetres, int nSource);
+const int OW_FALL_CLIMB = 1;
+const int OW_FALL_FLIGHT = 2;
+const int OW_FALL_PUSH = 3;
+const int OW_FALL_RELEASED = 4;
+
 // Wraps oCreature in a shell (Ectoplasmic Cocoon) of nHardness and nHitPoints for fSeconds (0 = until broken): damage
 // meant for it hits the shell (less the hardness) and breaks it at 0; inside it can't move and only uses powers,
 // spell-like abilities and spells with no verbal or somatic part. The shell's hit points are on its local int OW_ENCASE_HP.
@@ -4356,6 +4405,69 @@ int OW_SwallowExpel(object oVictim)
 {
     NWNXPushObject(oVictim);
     NWNXCall("NWNX_OpenWinter", "SwallowExpel");
+    return NWNXPopInt();
+}
+
+int OW_Extract(object oHolder, object oHeld)
+{
+    NWNXPushObject(oHolder);
+    NWNXPushObject(oHeld);
+    NWNXCall("NWNX_OpenWinter", "Extract");
+    return NWNXPopInt();
+}
+
+int OW_BladeOut(object oCreature, string sLabel)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushString(sLabel);
+    NWNXCall("NWNX_OpenWinter", "BladeOut");
+    return NWNXPopInt();
+}
+
+int OW_BraceAgainstCharge(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "BraceAgainstCharge");
+    return NWNXPopInt();
+}
+
+int OW_BodyMadeOf(object oCreature, string sMaterials)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushString(sMaterials);
+    NWNXCall("NWNX_OpenWinter", "BodyMadeOf");
+    return NWNXPopInt();
+}
+
+int OW_BladeAway(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "BladeAway");
+    return NWNXPopInt();
+}
+
+int OW_ExtractCount(object oHolder)
+{
+    NWNXPushObject(oHolder);
+    NWNXCall("NWNX_OpenWinter", "ExtractCount");
+    return NWNXPopInt();
+}
+
+int OW_Fall(object oCreature, float fMetres, int nSource)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushFloat(fMetres);
+    NWNXPushInt(nSource);
+    NWNXCall("NWNX_OpenWinter", "Fall");
+    return NWNXPopInt();
+}
+
+int OW_Fling(object oHolder, object oHeld, object oToward = OBJECT_INVALID)
+{
+    NWNXPushObject(oHolder);
+    NWNXPushObject(oHeld);
+    NWNXPushObject(oToward);
+    NWNXCall("NWNX_OpenWinter", "Fling");
     return NWNXPopInt();
 }
 
