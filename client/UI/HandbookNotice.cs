@@ -14,7 +14,7 @@ namespace OpenWinter.Client.UI;
 /// don't stack, and only where the module has the options; "Don't remind me again" holds for good
 /// (GameplaySettings.HideHandbookNotice, a new flag so the rename shows once to those who hid the old notice).
 /// </summary>
-public partial class PrcOptionsNotice : PanelContainer
+public partial class HandbookNotice : PanelContainer
 {
     const float Wide = 620;
     static bool _shownThisRun;
@@ -22,7 +22,7 @@ public partial class PrcOptionsNotice : PanelContainer
     VBoxContainer _rules = null!;
     static readonly Color Leather = new("c9a46a"), Pale = new("ffe6b8");
 
-    PrcOptionsNotice(ClientSession session) => _session = session;
+    HandbookNotice(ClientSession session) => _session = session;
 
     public static void Watch(ClientSession session, Node over)
     {
@@ -49,8 +49,8 @@ public partial class PrcOptionsNotice : PanelContainer
 
     public static void Show(ClientSession session, Node over)
     {
-        over.GetNodeOrNull("PrcOptionsNotice")?.Free();
-        over.AddChild(new PrcOptionsNotice(session) { Name = "PrcOptionsNotice" });
+        over.GetNodeOrNull("HandbookNotice")?.Free();
+        over.AddChild(new HandbookNotice(session) { Name = "HandbookNotice" });
     }
 
     public override void _Ready()

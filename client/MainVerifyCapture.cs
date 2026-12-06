@@ -279,7 +279,7 @@ public partial class Main
         if (_args.ContainsKey("verify-rays")) await VerifyRays(dir);
         if (_args.ContainsKey("verify-speech")) await VerifySpeech(dir);
         if (_args.ContainsKey("verify-eyes")) await VerifyEyes(dir);
-        if (_args.ContainsKey("verify-prcopt")) await VerifyPrcOptions(dir);
+        if (_args.ContainsKey("verify-prcopt") || _args.ContainsKey("verify-handbook")) await VerifyHandbook(dir);
         if (_args.ContainsKey("verify-handbook")) await VerifyHandbookPages(dir);
         if (_args.ContainsKey("verify-templates")) await VerifyTemplatePages(dir);
         if (_args.ContainsKey("verify-cohorts")) await VerifyCohortPages(dir);
@@ -568,13 +568,13 @@ public partial class Main
         GD.Print($"[verify] eyes: fired at {other?.ObjectId}, still aiming {_interaction.Targeting != null}");
     }
 
-    /// <summary>--verify-prcopt: PRC8's options as the handbook (the HUD button's prc-options request), then the entry notice.</summary>
-    async Task VerifyPrcOptions(string dir)
+    /// <summary>--verify-handbook (or the old --verify-prcopt): PRC8's options as the handbook (the HUD button's prc-options request), then the entry notice.</summary>
+    async Task VerifyHandbook(string dir)
     {
         if (Spellbook != null) Spellbook.Visible = false;
         static Node? Find(Node n, Func<Node, bool> what) => what(n) ? n : n.GetChildren().Select(c => Find(c, what)).FirstOrDefault(x => x != null);
         if (Find(GetTree().Root, n => n is UI.Hud) is not { } hud) return;
-        hud.GetNodeOrNull("PrcOptionsNotice")?.QueueFree();
+        hud.GetNodeOrNull("HandbookNotice")?.QueueFree();
         SendRulesInfo(classic: false);
         await Wait(0.5);
         _session.Request("prc-options");
@@ -602,11 +602,11 @@ public partial class Main
         await Wait(1.0);
         SendRulesInfo(classic: true);   // after the handbook's own rules-info (prc-options sends the real one)
         await Wait(0.5);
-        UI.PrcOptionsNotice.Show(_session, hud);
+        UI.HandbookNotice.Show(_session, hud);
         await Wait(1.0);
         await Shot(dir, "51_prcopt_notice");
         SendRulesInfo(classic: false);
-        UI.PrcOptionsNotice.Show(_session, hud);
+        UI.HandbookNotice.Show(_session, hud);
         await Wait(1.0);
         await Shot(dir, "51_prcopt_notice_pnp");
     }
@@ -618,7 +618,7 @@ public partial class Main
         if (Spellbook != null) Spellbook.Visible = false;
         static Node? Find(Node n, Func<Node, bool> what) => what(n) ? n : n.GetChildren().Select(c => Find(c, what)).FirstOrDefault(x => x != null);
         if (Find(GetTree().Root, n => n is UI.Hud) is not { } hud) return;
-        hud.GetNodeOrNull("PrcOptionsNotice")?.QueueFree();
+        hud.GetNodeOrNull("HandbookNotice")?.QueueFree();
         SendRulesInfo(classic: false);
         foreach (var (entry, name, then) in new (int, string, int)[] { (52, "52_grip", 1), (8, "53_natural", 0), (42, "54_encounter", 10), (5, "55_shadowlord", 0), (41, "56_buyoff", 0) })
         {
@@ -647,7 +647,7 @@ public partial class Main
         if (Spellbook != null) Spellbook.Visible = false;
         static Node? Find(Node n, Func<Node, bool> what) => what(n) ? n : n.GetChildren().Select(c => Find(c, what)).FirstOrDefault(x => x != null);
         if (Find(GetTree().Root, n => n is UI.Hud) is not { } hud) return;
-        hud.GetNodeOrNull("PrcOptionsNotice")?.QueueFree();
+        hud.GetNodeOrNull("HandbookNotice")?.QueueFree();
         if (_server?.World is { } w) w.Module.Locals.Ints["PRC_BONUS_COHORTS"] = 1;
         SendRulesInfo(classic: true);
         async Task<UI.DialogPanel?> Open()
@@ -681,7 +681,7 @@ public partial class Main
         if (Spellbook != null) Spellbook.Visible = false;
         static Node? Find(Node n, Func<Node, bool> what) => what(n) ? n : n.GetChildren().Select(c => Find(c, what)).FirstOrDefault(x => x != null);
         if (Find(GetTree().Root, n => n is UI.Hud) is not { } hud) return;
-        hud.GetNodeOrNull("PrcOptionsNotice")?.QueueFree();
+        hud.GetNodeOrNull("HandbookNotice")?.QueueFree();
         SendRulesInfo(classic: true);
         _session.Request("prc-options");
         await Wait(2.5);
@@ -722,7 +722,7 @@ public partial class Main
         if (Spellbook != null) Spellbook.Visible = false;
         static Node? Find(Node n, Func<Node, bool> what) => what(n) ? n : n.GetChildren().Select(c => Find(c, what)).FirstOrDefault(x => x != null);
         if (Find(GetTree().Root, n => n is UI.Hud) is not { } hud) return;
-        hud.GetNodeOrNull("PrcOptionsNotice")?.QueueFree();
+        hud.GetNodeOrNull("HandbookNotice")?.QueueFree();
         SendRulesInfo(classic: true);
         _session.Request("prc-options");
         await Wait(2.5);
@@ -752,7 +752,7 @@ public partial class Main
     {
         static Node? Find(Node n, Func<Node, bool> what) => what(n) ? n : n.GetChildren().Select(c => Find(c, what)).FirstOrDefault(x => x != null);
         if (Find(GetTree().Root, n => n is UI.Hud) is not { } hud) return;
-        hud.GetNodeOrNull("PrcOptionsNotice")?.QueueFree();
+        hud.GetNodeOrNull("HandbookNotice")?.QueueFree();
         UI.ComponentLackNotice.Show(_session, hud, "魔法飞弹",
             [new("pouch", "法术材料包", 5, true), new("symbol", "圣徽", 1, true)], 0, "book", ["V", "S", "M"], 12);
         await Wait(1.5);
@@ -821,7 +821,7 @@ public partial class Main
         if (Spellbook != null) Spellbook.Visible = false;
         static Node? Find(Node n, Func<Node, bool> what) => what(n) ? n : n.GetChildren().Select(c => Find(c, what)).FirstOrDefault(x => x != null);
         if (Find(GetTree().Root, n => n is UI.Hud) is not { } hud) return;
-        hud.GetNodeOrNull("PrcOptionsNotice")?.QueueFree();
+        hud.GetNodeOrNull("HandbookNotice")?.QueueFree();
         SendRulesInfo(classic: true);
         _session.Request("prc-options");
         await Wait(2.5);
@@ -855,7 +855,7 @@ public partial class Main
         if (Spellbook != null) Spellbook.Visible = false;
         static Node? Find(Node n, Func<Node, bool> what) => what(n) ? n : n.GetChildren().Select(c => Find(c, what)).FirstOrDefault(x => x != null);
         if (Find(GetTree().Root, n => n is UI.Hud) is not { } hud) return;
-        hud.GetNodeOrNull("PrcOptionsNotice")?.QueueFree();
+        hud.GetNodeOrNull("HandbookNotice")?.QueueFree();
         SendRulesInfo(classic: true);
         foreach (var (pick, name, then) in new (int, string, int)[] { (25, "57_template_dark", 0), (4, "58_halfdragon", 1) })
         {
@@ -1083,7 +1083,7 @@ public partial class Main
     void HidePopups(UI.Hud hud)
     {
         static IEnumerable<Node> All(Node n) => n.GetChildren().SelectMany(c => All(c).Prepend(c));
-        hud.GetNodeOrNull("PrcOptionsNotice")?.QueueFree();
+        hud.GetNodeOrNull("HandbookNotice")?.QueueFree();
         foreach (var label in All(GetTree().Root).OfType<Label>().Where(l => l.IsVisibleInTree() && l.Text == "学习语言").ToList())
         {
             Control top = label;

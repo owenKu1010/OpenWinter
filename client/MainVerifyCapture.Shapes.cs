@@ -14,7 +14,7 @@ public partial class Main
         if (Spellbook != null) Spellbook.Visible = false;
         static Node? Find(Node n, Func<Node, bool> what) => what(n) ? n : n.GetChildren().Select(c => Find(c, what)).FirstOrDefault(x => x != null);
         if (Find(GetTree().Root, n => n is UI.Hud) is not { } hud) return;
-        hud.GetNodeOrNull("PrcOptionsNotice")?.QueueFree();
+        hud.GetNodeOrNull("HandbookNotice")?.QueueFree();
         SendRulesInfo(classic: false);
         _session.Request("prc-options");
         await Wait(2.5);

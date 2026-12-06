@@ -582,7 +582,7 @@ public partial class Main : Node3D
         UI.PackMissingNotice.Watch(_session, hud);
         UI.HomeIntroNotice.Watch(_session, hud);
         UI.FatePrompt.Watch(_session, hud);
-        UI.PrcOptionsNotice.Watch(_session, hud);
+        UI.HandbookNotice.Watch(_session, hud);
         UI.ComponentLackNotice.Watch(_session, hud);
         UI.RodDetectNotice.Watch(_session, hud);   // request 397: what a detecting rod found
         UI.RulesInfo.Watch(_session);
