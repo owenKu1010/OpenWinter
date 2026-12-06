@@ -45,8 +45,14 @@ public static class ForkAging
     /// <summary>Whether the race grows old at all.</summary>
     public static bool Ages(World w, int race) => Row(w, race) >= 0;
 
+    /// <summary>
+    /// The race whose years the creature counts: the row laid over its race (the dragonborn of the rite of rebirth, Races of the
+    /// Dragon p.10: its own middle, old and venerable ages, counted from the day it hatched) when fork_age has a row for it, else its race.
+    /// </summary>
+    public static int AgeRace(World w, Creature c) => ForkRaceOverlay.Of(c) is >= 0 and var over && Ages(w, over) ? over : c.Race;
+
     /// <summary>Whether these rules are played and the creature is one they hold for.</summary>
-    public static bool Applies(World w, Creature c) => c.IsPC && c.AgeRules > 0 && w.Pnp(PnpRule.Aging) && Ages(w, c.Race);
+    public static bool Applies(World w, Creature c) => c.IsPC && c.AgeRules > 0 && w.Pnp(PnpRule.Aging) && Ages(w, AgeRace(w, c));
 
     /// <summary>The stage an age is at for a race: 0 adult, 1 middle age, 2 old, 3 venerable.</summary>
     public static int StageAt(World w, int race, int age, int scale = 1)
@@ -62,7 +68,7 @@ public static class ForkAging
     }
 
     /// <summary>The stage of the creature's years (which may be further than what has come of them).</summary>
-    public static int Stage(World w, Creature c) => StageAt(w, c.Race, c.Age, Scale(w, c));
+    public static int Stage(World w, Creature c) => StageAt(w, AgeRace(w, c), c.Age, Scale(w, c));
 
     /// <summary>
     /// How many times the years of the race's table are for this creature (request 437, fork_age_scale.2da: Feat, Mult, Label): the
@@ -124,7 +130,7 @@ public static class ForkAging
     /// </summary>
     public static bool Settle(World w, Creature c)
     {
-        if (!c.IsPC || c.AgeRules <= 0 || !Ages(w, c.Race)) return false;
+        if (!c.IsPC || c.AgeRules <= 0 || !Ages(w, AgeRace(w, c))) return false;
         int stage = Stage(w, c);
         int physical = (Ageless(w, c) & NoBodilyLoss) != 0 ? c.AgePhysical : Math.Max(c.AgePhysical, stage);
         if (physical == c.AgePhysical && stage <= c.AgeMental) return false;
@@ -142,10 +148,24 @@ public static class ForkAging
     {
         c.Age = Math.Max(0, age);
         if (!c.IsPC) return;
-        int stage = Ages(w, c.Race) ? Stage(w, c) : Adult;
+        int stage = Ages(w, AgeRace(w, c)) ? Stage(w, c) : Adult;
         if (c.AgeRules > 0 && stage == c.AgePhysical && stage == c.AgeMental) return;
         c.AgeRules = Version;
         c.AgePhysical = c.AgeMental = stage;
+        Changed(w, c);
+    }
+
+    /// <summary>
+    /// The rite of rebirth's end (Races of the Dragon p.10, "Age" and the Mechanics of Rebirth): the new dragonborn comes out an
+    /// adult whatever its age was, loses every bonus and penalty its years had given, and grows old again from then on (middle age
+    /// after 200 years, by the dragonborn's own table once fork_age has a row for the race laid over). Its years begin again at the
+    /// race's adult age; what its years have come to is nothing.
+    /// </summary>
+    public static void Reborn(World w, Creature c)
+    {
+        c.AgeRules = Version;
+        c.AgePhysical = c.AgeMental = Adult;
+        if (Ages(w, AgeRace(w, c))) c.Age = Value(w, AgeRace(w, c), "Adult") * Scale(w, c);
         Changed(w, c);
     }
 

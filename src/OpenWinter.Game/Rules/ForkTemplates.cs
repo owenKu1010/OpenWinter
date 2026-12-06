@@ -31,7 +31,7 @@ namespace OpenWinter.Game.Rules;
 /// adjustment is added to PRC8's persistent "template_LA" (the one its experience and ECL count, inc_ecl GetTotalLA),
 /// what was added remembered in <see cref="PrcLaLocal"/>, so PRC's own templates still count beside them.
 /// </summary>
-public sealed class ForkTemplates(World world) : IWorldSystem
+public sealed partial class ForkTemplates(World world) : IWorldSystem
 {
     public const string Table = "fork_template";
     public const string ListLocal = "OW_TEMPLATES", EffectTagPrefix = "OW_TEMPLATE_", PrcLaLocal = "OW_TEMPLATE_LA_SENT";
@@ -391,6 +391,7 @@ public sealed class ForkTemplates(World world) : IWorldSystem
         var list = Of(c);
         list.Add(own);
         SetList(c, list);
+        ReplaceFeats(w, c, own, row);                             // request 533a: FeatsReplace, only its own feats are left
         // Feats: those it gives that the creature hadn't, so that taking it away leaves the creature's own.
         var given = new List<int>();
         foreach (var s in List(Cell(w, row, "Feats")))
@@ -408,6 +409,7 @@ public sealed class ForkTemplates(World world) : IWorldSystem
             c.GoodEvil = force == "good" ? 100 : 0;
         }
         GiveRacial(w, c, own, row);
+        RebuildHitDice(w, c, own, row);                           // request 533a: HitDie, HDDrop, HDMult of a creature that isn't a player's
         Refresh(w, c);
     }
 
@@ -518,6 +520,8 @@ public sealed class ForkTemplates(World world) : IWorldSystem
         foreach (var s in List(c.Locals.Strings.GetValueOrDefault(featsKey) ?? ""))
             if (int.TryParse(s, out int feat)) c.Feats.Remove(feat);
         Forget(c, featsKey);
+        RestoreFeats(c, own);                                     // request 533a
+        RestoreHitDice(w, c, own);
         TakeRacial(w, c, own);
         // The type: the one before the first template that changed it, once no template left changes it.
         int stillTyped = list.Select(l => Row(w, l)).Where(r => r >= 0).Select(r => Int(w, r, "Type")).LastOrDefault(t => t > 0);
@@ -529,6 +533,7 @@ public sealed class ForkTemplates(World world) : IWorldSystem
             ForgetInt(c, TypeBeforeLocal);
         }
         SyncPrc(w, c);
+        Sync(w, c);
         ev?.After();
         Skin(w, c);
         return 1;
@@ -540,6 +545,7 @@ public sealed class ForkTemplates(World world) : IWorldSystem
         foreach (var label in Of(c))
             if (Row(w, label) is >= 0 and var row) Effects(w, c, label, row);
         SyncPrc(w, c);
+        Sync(w, c);                                               // request 533a: SetAbility, NoSkills, SingleAction
     }
 
     // ------------------------------------------------------------------ effects
@@ -574,7 +580,8 @@ public sealed class ForkTemplates(World world) : IWorldSystem
         string[] abilities = ["Str", "Dex", "Con", "Int", "Wis", "Cha"];
         for (int a = 0; a < 6; a++)
             if (Int(w, row, abilities[a]) is not 0 and var by) New(by > 0 ? "ABILITY_INCREASE" : "ABILITY_DECREASE", a, Math.Abs(by));
-        if (Int(w, row, "NatAC") is > 0 and var ac) New("AC_INCREASE", ac, NwRules.AcNatural);
+        if (Int(w, row, "NatAC") + BySize(Cell(w, row, "NatACBySize"), c.Size) is > 0 and var ac) New("AC_INCREASE", ac, NwRules.AcNatural);   // NatACBySize: request 533a
+        foreach (var (skill, amount) in SkillMods(w, row)) New(amount > 0 ? "SKILL_INCREASE" : "SKILL_DECREASE", skill, Math.Abs(amount));
         int hd = Math.Max(1, c.TotalLevel);
         if (Banded(Cell(w, row, "DR"), hd) is > 0 and var dr)
         {
