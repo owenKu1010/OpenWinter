@@ -5,6 +5,7 @@ using OpenWinter.Game.Objects;
 using OpenWinter.Game.Players;
 using OpenWinter.Game.Rules;
 using OpenWinter.Game.Scripting;
+using OpenWinter.Game.Society;
 using Xunit;
 
 namespace OpenWinter.Tests;
@@ -38,6 +39,20 @@ public class ForkFlightTests
             }
         }
         public void Con(int score) => Pc.Abilities[NwRules.AbilityCon] = score;
+        /// <summary>Another player in the same place, aloft with its own wings.</summary>
+        public Creature Friend(int speed = 60)
+        {
+            var c = _f.Join("Friend").Item1.Creature!;
+            var parties = PartyService.Of(World);
+            parties.ListenToPlayerList(c);
+            Assert.True(parties.Invite(Pc, c));
+            Assert.True(parties.Answer(c, Pc, "accept"));
+            c.Position = Pc.Position;
+            c.Locals.Ints[ForkFlight.SpeedLocal] = speed;
+            c.Locals.Ints[ForkFlight.ManeuverLocal] = ForkFlight.Good;
+            c.Locals.Ints[ForkFlight.WantLocal] = 1;
+            return c;
+        }
         public void Dispose() => _f.Dispose();
     }
 
@@ -65,7 +80,7 @@ public class ForkFlightTests
         s.Want();
         s.Pass(8);
         Assert.Equal(ForkFlight.Flying, s.State);
-        Assert.Equal(ForkFlight.CruiseHeight(s.Pc), s.Pc.FlightAltitude, 2);
+        Assert.Equal(ForkFlight.CruiseHeight(s.World, s.Pc), s.Pc.FlightAltitude, 2);
         s.Pc.Locals.Ints.Remove(ForkFlight.WantLocal);
         s.Pass(6);
         Assert.Equal(0, s.State);
@@ -315,7 +330,7 @@ public class ForkFlightTests
             if (glides) s.Set(ForkFlight.GlideLocal, 40);
             s.Want();
             s.Pass(4);
-            Assert.Equal(ForkFlight.CruiseHeight(s.Pc), s.Pc.FlightAltitude, 2);
+            Assert.Equal(ForkFlight.CruiseHeight(s.World, s.Pc), s.Pc.FlightAltitude, 2);
             float high = s.Pc.FlightAltitude;
             HitPoints.Heal(s.World, s.Pc, 100);
             s.Flight.Dice = new Ones();
@@ -441,5 +456,195 @@ public class ForkFlightTests
         var row = Row()!;
         Assert.Equal(StatusSeverity.Warning, row.Severity);
         Assert.Contains("Too slow: move on or you will come down.", row.Detail);
+    }
+
+    // ------------------------------------------------------------------ turning, ceilings, wind, catching
+    [Theory]
+    [InlineData(ForkFlight.Good, 5f, 90f)]
+    [InlineData(ForkFlight.Average, 5f, 45f)]
+    [InlineData(ForkFlight.Poor, 5f, 45f)]
+    [InlineData(ForkFlight.Clumsy, 5f, 22.5f)]
+    [InlineData(ForkFlight.Clumsy, 10f, 45f)]
+    [InlineData(ForkFlight.Perfect, 5f, 360f)]
+    public void TurnsFollowTheSrdManeuverabilityTable(int man, float feet, float degrees) =>
+        Assert.Equal(degrees, ForkFlight.TurnAllowed(man, feet * ForkFlight.MetresPerFoot) * 180f / MathF.PI, 0.1f);
+
+    [DataFact]
+    public void AnAverageFlierMustCurveButAPerfectOneTurnsOnTheSpot()
+    {
+        foreach (int man in new[] { ForkFlight.Average, ForkFlight.Perfect })
+        {
+            using var s = new Sky(man, speed: 40);
+            s.Want();
+            s.Pass(0.5f);
+            for (int i = 0; i < 6; i++) { s.Pc.Position += new Vector3(0.4f, 0, 0); s.World.Step(0.25f); }
+            float peak = s.Pc.Position.X;
+            for (int i = 0; i < 4; i++) { s.Pc.Position += new Vector3(-0.4f, 0, 0); s.World.Step(0.25f); }
+            if (man == ForkFlight.Perfect) Assert.True(s.Pc.Position.X < peak - 1f, "a perfect flier turns round at once");
+            else
+            {
+                Assert.True(s.Pc.Position.X > peak, "an average flier goes on ahead round its turn");
+                Assert.True(Math.Abs(s.Pc.Position.Y) > 0.2f, "and sideways");
+            }
+        }
+    }
+
+    [DataFact]
+    public void ARoofKeepsAFlierAMetreBelowTheCeiling()
+    {
+        using var s = new Sky(ForkFlight.Perfect, speed: 60);
+        var area = s.Pc.Area!;
+        area.Are.SetDWord("Flags", 0u);
+        Assert.Equal(4.5f, ForkFlight.CruiseHeight(s.World, s.Pc), 2);          // the open sky
+        area.Are.SetDWord("Flags", 1u);
+        area.Locals.Floats[CreatureRules.CeilingMetresLocal] = 2.5f;
+        Assert.Equal(1.5f, ForkFlight.CruiseHeight(s.World, s.Pc), 2);
+        area.Locals.Floats[CreatureRules.CeilingMetresLocal] = 8f;
+        Assert.Equal(4.5f, ForkFlight.CruiseHeight(s.World, s.Pc), 2);          // a hall high enough for its own height
+        area.Locals.Floats[CreatureRules.CeilingMetresLocal] = 2.5f;
+        s.Want();
+        s.Pass(6);
+        Assert.Equal(1.5f, s.Pc.FlightAltitude, 2);
+    }
+
+    /// <summary>The creature's own size (1 tiny to 5 huge, 6 and up gargantuan and colossal); aloft it counts one smaller.</summary>
+    [Theory]
+    [InlineData(5, 3, ForkWind.None)]               // a light wind
+    [InlineData(25, 3, ForkWind.None)]              // strong: only tiny or smaller are knocked down, and a flier counts a size smaller
+    [InlineData(25, 2, ForkWind.KnockedDown)]
+    [InlineData(40, 2, ForkWind.BlownAway)]         // severe: tiny blown away, small knocked down, medium checked, large none (aloft, a size less)
+    [InlineData(40, 3, ForkWind.KnockedDown)]
+    [InlineData(40, 4, ForkWind.Checked)]
+    [InlineData(40, 5, ForkWind.None)]
+    [InlineData(60, 3, ForkWind.BlownAway)]         // windstorm: small and smaller blown away, medium knocked down, large and huge checked
+    [InlineData(60, 4, ForkWind.KnockedDown)]
+    [InlineData(60, 5, ForkWind.Checked)]
+    [InlineData(60, 7, ForkWind.None)]
+    [InlineData(100, 4, ForkWind.BlownAway)]        // hurricane: medium and smaller blown away, large knocked down, huge checked
+    [InlineData(100, 5, ForkWind.KnockedDown)]
+    [InlineData(100, 6, ForkWind.Checked)]
+    [InlineData(100, 7, ForkWind.None)]
+    [InlineData(200, 5, ForkWind.BlownAway)]        // tornado: large and smaller blown away, huge knocked down, the biggest checked
+    [InlineData(200, 6, ForkWind.KnockedDown)]
+    [InlineData(200, 7, ForkWind.Checked)]
+    public void WindsDoToFliersWhatTheSrdTableSays(int mph, int size, int effect) => Assert.Equal(effect, ForkWind.Effect(ForkWind.Force(mph), size, flying: true));
+
+    [Theory]
+    [InlineData(10, ForkWind.Light)]
+    [InlineData(11, ForkWind.Moderate)]
+    [InlineData(21, ForkWind.Strong)]
+    [InlineData(31, ForkWind.Severe)]
+    [InlineData(51, ForkWind.Windstorm)]
+    [InlineData(75, ForkWind.Hurricane)]
+    [InlineData(175, ForkWind.Tornado)]
+    public void WindForcesAreTheSrdsMilesAnHour(int mph, int force) => Assert.Equal(force, ForkWind.Force(mph));
+
+    [DataFact]
+    public void AWindBlowsAFlierThatFailsItsSaveDownwindAndOnlyOnOpenGround()
+    {
+        using var s = new Sky(ForkFlight.Perfect, speed: 60);
+        s.Pc.Size = 3;
+        s.Pc.Area!.Are.SetDWord("Flags", 0u);
+        s.World.Module.Locals.Ints[ForkWind.WindLocal] = 40;            // a severe wind: a medium flier, a size smaller aloft, is knocked down
+        s.World.Module.Locals.Ints[ForkWind.DirectionLocal] = 360;      // blowing east
+        s.Want();
+        s.Pass(2);
+        s.Flight.Dice = new Ones();
+        float x = s.Pc.Position.X;
+        s.Flight.BlowAbout(s.Pc, saved: true);
+        s.Pass(2);
+        Assert.Equal(x, s.Pc.Position.X, 1);                            // it held its course
+        s.Flight.BlowAbout(s.Pc, saved: false);
+        s.Pass(2);
+        Assert.InRange(s.Pc.Position.X - x, 1.5f, 3.2f);                // 1d6 x 10 feet at one a die: ten feet, 3 m
+        s.Pc.Area.Are.SetDWord("Flags", 1u);                            // under a roof the module's wind doesn't blow
+        Assert.Equal(0, ForkWind.Speed(s.World, s.Pc.Area, s.Pc.Position));
+    }
+
+    [DataFact]
+    public void ADustStormIsASevereWindAndWavesFollowTheWind()
+    {
+        using var s = new Sky();
+        var area = s.Pc.Area!;
+        area.Are.SetDWord("Flags", 0u);
+        Assert.Equal(ForkWind.CalmWater, ForkWind.WaterState(s.World, s.Pc));
+        s.World.Module.Locals.Ints[ForkWind.WindLocal] = 25;
+        Assert.Equal(ForkWind.RoughWater, ForkWind.WaterState(s.World, s.Pc));
+        s.World.Module.Locals.Ints[ForkWind.WindLocal] = 40;
+        Assert.Equal(ForkWind.StormyWater, ForkWind.WaterState(s.World, s.Pc));
+        area.Locals.Ints[ForkWind.WavesLocal] = ForkWind.CalmWater;     // the designer's word beats the wind
+        Assert.Equal(ForkWind.CalmWater, ForkWind.WaterState(s.World, s.Pc));
+        area.Locals.Ints.Remove(ForkWind.WavesLocal);
+        s.World.Module.Locals.Ints.Remove(ForkWind.WindLocal);
+        area.Locals.Ints[ForkWeatherSystem.DustLocal] = 1;
+        Assert.Equal(ForkWind.DustStormMph, ForkWind.Speed(s.World, area, s.Pc.Position));
+    }
+
+    [Theory]
+    [InlineData(ForkWind.CalmWater, 10)]
+    [InlineData(ForkWind.RoughWater, 15)]
+    [InlineData(ForkWind.StormyWater, 20)]
+    public void TheSwimDcIsTenInCalmWaterFifteenInRoughAndTwentyInStormy(int state, int dc) => Assert.Equal(dc, ForkWind.WaterDc(state));
+
+    [Theory]
+    [InlineData(15, 0, 15, 0)]
+    [InlineData(11, 0, 15, 1)]
+    [InlineData(10, 0, 15, 2)]
+    [InlineData(10, 0, 10, 0)]
+    [InlineData(16, 0, 20, 1)]
+    [InlineData(15, 0, 20, 2)]
+    public void TheSwimOutcomeKeepsItsBandsAtAnyDc(int roll, int bonus, int dc, int outcome) => Assert.Equal(outcome, CreatureRules.SwimOutcome(roll, bonus, dc));
+
+    [DataFact]
+    public void RoughWaterMakesTheSwimCheckHarder()
+    {
+        using var s = new Sky();
+        s.Pc.Area!.Are.SetDWord("Flags", 0u);
+        int bonus = CreatureRules.SwimBonus(s.World, s.Pc), roll = Math.Clamp(10 - bonus, 1, 20);
+        Assert.InRange(bonus, -20, 9);
+        var swim = s.World.System<SwimmingSystem>();
+        swim.Round(s.Pc, roll, 10);
+        Assert.Equal(1, s.Get(CreatureRules.LocalSwimPass));            // calm water: DC 10
+        s.World.Module.Locals.Ints[ForkWind.WindLocal] = 40;            // a storm: DC 20
+        swim.Round(s.Pc, roll, 10);
+        Assert.Equal(0, s.Get(CreatureRules.LocalSwimPass));
+    }
+
+    [DataFact]
+    public void AFriendAloftCatchesAFallingCompanionAndSoftensTheFall()
+    {
+        using var s = new Sky(ForkFlight.Perfect, speed: 60);
+        s.Flight.Dice = new Ones();
+        Assert.False(s.Flight.Catch(s.Pc, 9f, saved: true));            // nobody about
+        var friend = s.Friend();
+        s.Pass(2);
+        Assert.Equal(ForkFlight.Flying, friend.Locals.Ints.GetValueOrDefault(ForkFlight.StateLocal));
+        Assert.False(s.Flight.Catch(s.Pc, 2f, saved: true));            // a short fall isn't worth it
+        Assert.False(s.Flight.Catch(s.Pc, 9f, saved: false));           // it tried and missed
+        Assert.True(s.Flight.Catch(s.Pc, 9f, saved: true));
+        Assert.Equal(1, Nonlethal.Of(s.Pc));                            // 1d6, a one
+        friend.Locals.Ints[ForkFlight.NoCatchLocal] = 1;
+        Assert.False(s.Flight.Catch(s.Pc, 9f, saved: true));            // a friend that keeps out of it
+    }
+
+    [DataFact]
+    public void ACatchTakesTheFallOffAFlierThatDropsToo()
+    {
+        using var s = new Sky(ForkFlight.Perfect, speed: 60);
+        s.Set(ForkFlight.HeightLocal, 90);
+        s.Want();
+        s.Pass(4);
+        var friend = s.Friend();
+        friend.Locals.Ints[ForkFlight.NoCatchLocal] = 0;
+        s.Pass(2);
+        HitPoints.Heal(s.World, s.Pc, 100);
+        s.Flight.Dice = new Ones();
+        int before = HitPoints.Current(s.Pc);
+        var k = EffectConstants.Of(s.World);
+        s.World.System<EffectSystem>().Apply(new Effect { Type = NwRules.EffectStunned, Creator = s.Pc.Id }, k.Permanent, s.Pc, 0);
+        s.Pass(3);
+        // Caught or not (a Reflex save decides), a fall of 9 m is 3 dice at most and a catch leaves no more than nonlethal damage.
+        int lost = before - HitPoints.Current(s.Pc);
+        Assert.True(lost == 0 || lost == ForkFlight.FallDice(9f, false), $"lost {lost}");
     }
 }

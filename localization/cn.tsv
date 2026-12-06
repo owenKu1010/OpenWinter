@@ -2739,3 +2739,14 @@ Flown today: {0} of {1} seconds.	今日已飞：{0}／{1} 秒
 Too slow: move on or you will come down.	太慢了：继续移动，否则会降落。
 You drift down slowly.	你缓缓飘落。
 You will be hurt when you hit the ground.	落地时你会受伤。
+Wind: strong, {0} mph.	风：强风，{0} 英里／时。
+Wind: severe, {0} mph.	风：烈风，{0} 英里／时。
+Wind: windstorm, {0} mph.	风：风暴，{0} 英里／时。
+Wind: hurricane, {0} mph.	风：飓风，{0} 英里／时。
+Wind: tornado, {0} mph.	风：龙卷风，{0} 英里／时。
+The wind pushes you back!	风把你向后吹去！
+The wind batters you and blows you back!	狂风把你吹得东倒西歪，向后退去！
+The wind tears at you and hurls you away!	狂风撕扯着你，把你远远抛开！
+You catch your falling friend.	你接住了坠落的同伴。
+A friend catches you as you fall.	你坠落时被同伴接住了。
+You can't reach your falling friend in time.	你来不及接住坠落的同伴。

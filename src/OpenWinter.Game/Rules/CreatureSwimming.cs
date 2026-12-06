@@ -31,11 +31,11 @@ public static partial class CreatureRules
     /// <summary>May the creature go into deep water: a race with a swim speed, and under tabletop rules any player.</summary>
     public static bool CanSwim(World world, Creature c) => SwimSpeed(world, c) > 0 || (c.IsPC && world.Pnp(PnpRule.Swimming));
 
-    /// <summary>The Swim check against <see cref="SwimDc"/>.</summary>
-    public static bool SwimPasses(int roll, int bonus) => roll + bonus >= SwimDc;
+    /// <summary>The Swim check against <see cref="SwimDc"/> (calm water; rough water is 15 and stormy 20, <see cref="ForkWind.WaterDc(int)"/>).</summary>
+    public static bool SwimPasses(int roll, int bonus, int dc = SwimDc) => roll + bonus >= dc;
 
     /// <summary>How the Swim check went, by how far it fell short: 0 pass, 1 no headway (short by 4 or less), 2 under the water (by 5 or more).</summary>
-    public static int SwimOutcome(int roll, int bonus) => roll + bonus >= SwimDc ? 0 : roll + bonus > SwimDc - 5 ? 1 : 2;
+    public static int SwimOutcome(int roll, int bonus, int dc = SwimDc) => roll + bonus >= dc ? 0 : roll + bonus > dc - 5 ? 1 : 2;
 
     /// <summary>Armour's and a shield's check penalty a second time (the Swim skill's own modifier has them once; tabletop doubles them).</summary>
     public static int ExtraArmourCheckPenalty(World world, Creature c)

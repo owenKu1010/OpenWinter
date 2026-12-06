@@ -108,6 +108,7 @@ public static class ForkClimb
         c.Area.CreatureGrid.Update(c);
         w.MarkChanged(c);
         w.Output?.SendMessage(c, "You lose your hold and fall!");
+        if (w.System<ForkFlight>().Catch(c, feet * CreatureRules.FeetToMeters)) return;      // a friend aloft may catch it
         int dice = Math.Clamp((int)(feet / 10f), 1, MaxFallDice), damage = 0;
         for (int i = 0; i < dice; i++) damage += Random.Shared.Next(1, 7);
         HitPoints.Damage(w, c, GameObject.InvalidId, new Dictionary<int, int> { [Bludgeoning] = damage }, 0, ignoreReductions: true);
