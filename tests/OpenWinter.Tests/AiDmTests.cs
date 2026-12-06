@@ -864,6 +864,53 @@ public class AiDmTests
     }
 
     [DataFact]
+    public void A_tool_call_written_out_as_words_never_reaches_the_player()
+    {
+        using var g = new Game();
+        var pc = g.Join();
+        var exec = new AiDmWorldExecutor(g.World, On(), () => [pc]);
+        var t = new AiDmTrigger(true, pc.Id, "x");
+        // Both seen from a local model in play.
+        Assert.Contains("tool call written out", exec.Check(t, Call("narrate", JsonSerializer.Serialize(new { text = "_npc_say(#64c, \"欢迎来到新手教学区。\")_" }))));
+        // Its own call around the words is plain enough: the wrapper comes off and the line is said.
+        Assert.Null(exec.Execute(t, Call("narrate", JsonSerializer.Serialize(new { text = "_narrate({\"text\": \"戴兰没有回应。\"})_" }))));
+        Assert.Null(exec.Execute(t, Call("narrate", JsonSerializer.Serialize(new { text = "narrate(\"你想起那座老磨坊去年冬天烧毁了。\")" }))));
+        g.Tick();
+        Assert.Contains(g.Seen, x => x.EndsWith("戴兰没有回应。"));
+        Assert.Contains(g.Seen, x => x.EndsWith("你想起那座老磨坊去年冬天烧毁了。"));
+        Assert.DoesNotContain(g.Seen, x => x.Contains("narrate("));
+        Assert.Contains("object id", exec.Check(t, Call("narrate", JsonSerializer.Serialize(new { text = "带路人（#64f）朝你点了点头。" }))));
+        Assert.Null(exec.Check(t, Call("narrate", JsonSerializer.Serialize(new { text = "带路人朝你点了点头（他看起来心情不错）。门牌上写着 #1。" }))));
+        Assert.Null(exec.Check(t, Call("remember", """{"kind":"fact","text":"The guide (#64f) greets newcomers."}""")));
+    }
+
+    [DataFact]
+    public void A_long_quiet_and_a_module_quest_moving_on_each_wake_the_dungeon_master_once()
+    {
+        using var g = new Game(s => { s.ProactiveCooldownSeconds = 0; s.IdleMinutes = 1; });
+        var pc = g.Join();
+        g.Settle();
+        var scenes = new List<string>();
+        g.Provider.Answer = r => { scenes.Add(r.Scene); return Task.FromResult(new AiDmReply(AiDmStop.Ok, "", [], 10, 5)); };
+        for (int i = 0; i < 20 * 30 / 3; i++) g.Tick();   // twenty seconds
+        g.Settle();
+        Assert.DoesNotContain(scenes, s => s.Contains("Nothing has happened for a while"));
+        for (int i = 0; i < 45 * 30 / 3 && scenes.Count == 0; i++) g.Tick();
+        g.Settle();
+        Assert.Single(scenes, s => s.Contains("Nothing has happened for a while"));
+        // The module's journal moves on: news. A quest the DM wrote itself: not news.
+        scenes.Clear();
+        var journal = g.World.System<OpenWinter.Game.Players.JournalService>();
+        Assert.NotEqual(0, journal.SetDynamic(pc, "m1q1_missing_caravan", "失踪的商队", "去北门打听。", OpenWinter.Game.Players.JournalService.DynamicGoing, "模组", party: true));
+        g.Settle();
+        Assert.Single(scenes, s => s.Contains("quest 'm1q1_missing_caravan' has just moved on"));
+        scenes.Clear();
+        Assert.NotEqual(0, journal.SetDynamic(pc, "dm_own", "标题", "内容", OpenWinter.Game.Players.JournalService.DynamicGoing, "城主", party: true));
+        g.Settle();
+        Assert.Empty(scenes);
+    }
+
+    [DataFact]
     public void Skipping_session_zero_costs_no_call()
     {
         using var g = new Game(zero: true);

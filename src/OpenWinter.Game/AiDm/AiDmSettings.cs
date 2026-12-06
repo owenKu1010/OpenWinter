@@ -31,6 +31,8 @@ public sealed class AiDmSettings
     public int MaxCallsPerMinute = 6;
     /// <summary>Seconds between two calls the DM starts on its own (not asked by a player).</summary>
     public int ProactiveCooldownSeconds = 60;
+    /// <summary>Real minutes without a word from the DM, with a player in the game and no fight on, after which it is asked whether to stir things. 0 = never.</summary>
+    public int IdleMinutes = 10;
     /// <summary>Input plus output tokens per calendar day; 0 = no cap.</summary>
     public long DailyTokenBudget = 500_000;
     /// <summary>Rough cap on the scene text sent with a call, in characters (about 6,000 tokens of Chinese).</summary>
@@ -78,6 +80,7 @@ public sealed class AiDmSettings
         s.ProposeOnly = Bool("proposeOnly", s.ProposeOnly);
         s.MaxCallsPerMinute = (int)Num("maxCallsPerMinute", s.MaxCallsPerMinute, 1, 60);
         s.ProactiveCooldownSeconds = (int)Num("proactiveCooldownSeconds", s.ProactiveCooldownSeconds, 0, 3600);
+        s.IdleMinutes = (int)Num("idleMinutes", s.IdleMinutes, 0, 240);
         s.DailyTokenBudget = Num("dailyTokenBudget", s.DailyTokenBudget, 0, long.MaxValue);
         s.MaxSceneChars = (int)Num("maxSceneChars", s.MaxSceneChars, 500, 100_000);
         s.MaxOutputTokens = (int)Num("maxOutputTokens", s.MaxOutputTokens, 64, 8000);

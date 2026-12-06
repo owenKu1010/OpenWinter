@@ -51,7 +51,38 @@ public sealed class AiDmWorldExecutor(World world, AiDmSettings settings, Func<I
 
     string? Held(AiDmToolCall call) => Caps.Tool(call.Name) is { Tool.Irreversible: true } ? NeedsConfirmation : null;
 
-    public string? Check(AiDmTrigger trigger, AiDmToolCall call) => Held(call) ?? Caps.Preview(Context(trigger), new AiDmCall(call.Name, call.Args));
+    /// <summary>
+    /// A weak model sometimes writes a tool call out as the words to say ("_npc_say(#64c, ...)"), which would put tool
+    /// names and object ids in front of the player. Such a line is refused, whatever tool carries it.
+    /// </summary>
+    string? Leaked(AiDmToolCall call)
+    {
+        if (call.Name is "remember" or "set_clock" || Caps.Tool(call.Name) is not { } found || !found.Tool.Params.Any(p => p.Name == "text" && p.Type == AiDmType.String)) return null;
+        if (call.Args.ValueKind != System.Text.Json.JsonValueKind.Object || !call.Args.TryGetProperty("text", out var t) || t.ValueKind != System.Text.Json.JsonValueKind.String) return null;
+        string text = t.GetString() ?? "";
+        if (Caps.Cards.Any(c => c.Tools.Any(s => text.Contains(s.Name + "(", StringComparison.OrdinalIgnoreCase) || text.Contains(s.Name + " (", StringComparison.OrdinalIgnoreCase))))
+            return "'text' holds a tool call written out as words; call that tool itself and put only the words the players should read in 'text'";
+        return ObjectId.IsMatch(text) ? "'text' shows an object id (#...) to the players; use the character's name" : null;
+    }
 
-    public string? Execute(AiDmTrigger trigger, AiDmToolCall call) => Held(call) ?? Caps.Run(Context(trigger), new AiDmCall(call.Name, call.Args)).Error;
+    static readonly System.Text.RegularExpressions.Regex ObjectId = new(@"#[0-9a-f]{2,8}(?![0-9A-Za-z])", System.Text.RegularExpressions.RegexOptions.Compiled);
+
+    /// <summary>
+    /// The commonest slip of a small model: the tool's own call wrapped around the words, narrate("...") inside narrate.
+    /// The meaning is plain, so the wrapper is taken off rather than the line lost.
+    /// </summary>
+    static AiDmToolCall Unwrapped(AiDmToolCall call)
+    {
+        if (call.Args.ValueKind != System.Text.Json.JsonValueKind.Object || !call.Args.TryGetProperty("text", out var t) || t.ValueKind != System.Text.Json.JsonValueKind.String) return call;
+        var m = System.Text.RegularExpressions.Regex.Match(t.GetString() ?? "",
+            @"^[_\s`]*" + System.Text.RegularExpressions.Regex.Escape(call.Name) + @"\s*\(\s*(?:\{\s*""text""\s*:\s*)?[""“](?<t>.*?)[""”]\s*\}?\s*\)[_\s`]*$", System.Text.RegularExpressions.RegexOptions.Singleline);
+        if (!m.Success) return call;
+        var o = System.Text.Json.Nodes.JsonNode.Parse(call.Args.GetRawText())!.AsObject();
+        o["text"] = m.Groups["t"].Value;
+        return call with { Args = System.Text.Json.JsonDocument.Parse(o.ToJsonString()).RootElement.Clone() };
+    }
+
+    public string? Check(AiDmTrigger trigger, AiDmToolCall call) => Held(call = Unwrapped(call)) ?? Leaked(call) ?? Caps.Preview(Context(trigger), new AiDmCall(call.Name, call.Args));
+
+    public string? Execute(AiDmTrigger trigger, AiDmToolCall call) => Held(call = Unwrapped(call)) ?? Leaked(call) ?? Caps.Run(Context(trigger), new AiDmCall(call.Name, call.Args)).Error;
 }

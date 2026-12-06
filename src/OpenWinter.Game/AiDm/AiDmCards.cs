@@ -59,7 +59,7 @@ public sealed class NpcCard : IAiDmCapability
 {
     public string Name => "npc";
     public string Summary => "Speak for non-player characters that have no scripted dialogue of their own.";
-    public IReadOnlyList<Type> Covers => [typeof(DungeonMaster.DMActions)];
+    public IReadOnlyList<Type> Covers => [typeof(DungeonMaster.DMActions), typeof(DungeonMaster.DungeonMasterSystem), typeof(Conversations.ConversationService)];
     public IReadOnlyList<AiDmToolSpec> Tools => Specs;
 
     static int Volume(AiDmArgs a) => a.Str("volume") switch { "whisper" => 1, "shout" => 2, _ => 0 };

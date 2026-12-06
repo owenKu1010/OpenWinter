@@ -129,6 +129,14 @@ public partial class OptionsView : VBoxContainer
         return b;
     }
 
+    /// <summary>For captures: the Gameplay page's AI Dungeon Master sub-page, with the planning model's rows open.</summary>
+    public void ShowAiDm()
+    {
+        Show(Page.Gameplay);
+        _work.AiDm.PlanEnabled = true;
+        SubPage(UiLanguage.T("AI Dungeon Master"), BuildAiDm);
+    }
+
     public void Show(Page page)
     {
         _page = page;

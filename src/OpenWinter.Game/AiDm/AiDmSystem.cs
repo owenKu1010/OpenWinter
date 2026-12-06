@@ -39,7 +39,7 @@ public sealed class AiDmSystem : IWorldSystem
         public AiDmWorldExecutor? Executor;
         public AiDmDirector? Director;
         public bool Listening, TookOver, RecapShown;
-        public float ClockCheck;
+        public float ClockCheck, Quiet;
     }
 
     /// <summary>How the host switched the DM on for a server, so the world a loaded game brings in takes it over.</summary>
@@ -72,6 +72,7 @@ public sealed class AiDmSystem : IWorldSystem
         world.Events.CombatEnded += OnCombatEnded;
         world.Events.PlayerDowned += OnDowned;
         world.Events.PlayerRested += OnRested;
+        world.Events.QuestChanged += OnQuest;
         world.Events.CreatureDied += (dead, killer) => { if (Director != null && dead.Area is { } a && Players().Any(p => p.Area == a)) Note(a, $"{Name(dead)} died{(killer != null ? ", killed by " + Name(killer) : "")}."); };
         world.Events.ConversationStarted += (pc, npc) => { if (Director != null) Note(pc.Area, $"{Name(pc)} began the module's scripted conversation with {Name(npc)}."); };
     }
@@ -201,6 +202,15 @@ public sealed class AiDmSystem : IWorldSystem
         Ask(new AiDmTrigger(false, pc.Id, "combat ended"), "The fight here has just ended. If it is worth a line, say in one or two sentences how it leaves the scene; otherwise do nothing.");
     }
 
+    /// <summary>The module's own journal moved on (the DM's own quests, which it has just written itself, are not news to it).</summary>
+    void OnQuest(Creature pc, string tag, int state, bool removed)
+    {
+        if (Director == null || removed || pc.Area == null || !Players().Contains(pc)) return;
+        if (_world.System<Players.JournalService>().Dynamic(pc, tag) is { Source: NarrationCard.Narrator }) return;
+        Note(pc.Area, $"{Name(pc)}'s journal entry '{tag}' moved to stage {state}.");
+        Ask(new AiDmTrigger(false, pc.Id, "quest " + tag), $"The module's own quest '{tag}' has just moved on for {Name(pc)} (stage {state}). The module tells its own story: add at most a line of colour or a companion's reaction, or do nothing.");
+    }
+
     void OnDowned(Creature pc, GameObject? by)
     {
         if (Director == null) return;
@@ -238,6 +248,7 @@ public sealed class AiDmSystem : IWorldSystem
             if (why == "busy") _waiting = (trigger, now);   // the newest question waits for the call in flight; an older one is dropped
             else if (Sorry(why) is { } sorry) _world.Output?.SendMessage(pc, sorry);
         }
+        if (why == null) H.Quiet = 0;
         return why;
     }
 
@@ -317,6 +328,14 @@ public sealed class AiDmSystem : IWorldSystem
                 Campaign.Pact.Asked = true;
                 foreach (var pc in Players()) _world.Output?.SendMessage(pc, SessionZero);
             }
+        }
+        // A long quiet: with someone playing and no fight on, the DM is asked once whether to stir things. Silence is a fine answer.
+        H.Quiet += dt;
+        if (_settings.IdleMinutes > 0 && H.Quiet >= _settings.IdleMinutes * 60f)
+        {
+            H.Quiet = 0;
+            if (Players().FirstOrDefault(p => p.Area != null && !p.IsDead && !p.InCombat) is { } idle)
+                Ask(new AiDmTrigger(false, idle.Id, "quiet"), "Nothing has happened for a while. If an open thread, a clock or a companion would naturally stir now, bring it in with a line or two; if the player is simply busy, do nothing.");
         }
         if ((H.ClockCheck -= dt) <= 0)
         {

@@ -1,2 +1,25 @@
 # 需求 495：沒有能力卡的類別要在這裡寫明理由。欄：Type（類別名，結尾 * 是前綴）、Reason（為什麼 AI 城主不需要）。
 # 先只報告；寫卡的線在卡的 Covers 列出類別就不必寫在這裡。
+CreatureLabelFeed	只把狀態送給玩家端介面；城主沒有要看或要做的
+CreatureVisibilityFeed	只把狀態送給玩家端介面；城主沒有要看或要做的
+EyeRayFeed	只把狀態送給玩家端介面；城主沒有要看或要做的
+GameTimeFeed	只把狀態送給玩家端介面；城主沒有要看或要做的
+HudFeed	只把狀態送給玩家端介面；城主沒有要看或要做的
+ReactionFeed	只把狀態送給玩家端介面；城主沒有要看或要做的
+SpeechFeed	只把狀態送給玩家端介面；城主沒有要看或要做的
+AbilitiesFeed	只把狀態送給玩家端介面；城主沒有要看或要做的
+ClassPanelFeed	只把狀態送給玩家端介面；城主沒有要看或要做的
+ForkGraftPanel	只把狀態送給玩家端介面；城主沒有要看或要做的
+ForkGraftShopPanel	只把狀態送給玩家端介面；城主沒有要看或要做的
+ForkIncarnumPanel	只把狀態送給玩家端介面；城主沒有要看或要做的
+NuiService	只把狀態送給玩家端介面；城主沒有要看或要做的
+UiDiscoveryDefaults	只把狀態送給玩家端介面；城主沒有要看或要做的
+MapExploration	只把狀態送給玩家端介面；城主沒有要看或要做的
+BattleMusicSystem	只把狀態送給玩家端介面；城主沒有要看或要做的
+AreaStateSync	只把狀態送給玩家端介面；城主沒有要看或要做的
+PersistenceSystem	存檔與資料庫的底層；城主的筆記是 AiDmSystem 的欄位，跟著快照存
+NwnxRegistry	NWNX 外掛登記，腳本用的底層
+RisenholmRpc	特定模組的遠端呼叫底層
+ServerAdministration	伺服器管理（封鎖、密碼）；不給模型碰
+ServerEventsSystem	城主的節奏觸發就是聽它（AiDmSystem），它是事件來源不是能力
+ForkCheat	作弊指令；不給模型碰
