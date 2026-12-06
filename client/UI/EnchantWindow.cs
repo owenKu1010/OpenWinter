@@ -220,6 +220,10 @@ public partial class EnchantWindow : Control
         _left.AddChild(CraftArt.Recipe("power", UiLanguage.T("Make a rod"), UiLanguage.T("Its powers come from the rod table"), () => Session.Request("rod-open")));
         _left.AddChild(CraftArt.Recipe("cog", UiLanguage.T("Make an item of a special material"), UiLanguage.T("Mithral, adamantine, cold iron or alchemical silver; the price is gold"), () => Session.Request("mithral-open")));
         _left.AddChild(CraftArt.Recipe("cog", UiLanguage.T("Make a construct"), UiLanguage.T("A golem that takes your orders"), () => Session.Request("construct-open")));
+        // U line: ordinary weapons, armor and shields with the Craft skill (replaces PRC8's "normal items")
+        var plain = CraftArt.Recipe("cog", UiLanguage.T("Craft an item"), UiLanguage.T("Ordinary weapons, armor and shields with the Craft skill"), () => { Visible = false; MundaneCraftWindow.Show(GetParent(), Session); });
+        plain.Name = "CraftPlainHub";
+        _left.AddChild(plain);
         // Request 500 (J3): traps in their own window, the ones you can't make grey with the reason (the user, 12-06).
         var trap = CraftArt.Recipe("trap", UiLanguage.T("Craft a trap"), UiLanguage.T("Traps and the other mundane crafts"), () => { Visible = false; TrapCraftWindow.Show(GetParent(), Session); });
         trap.Name = "CraftTrapHub";

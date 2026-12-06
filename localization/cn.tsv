@@ -8889,3 +8889,39 @@ the new templates	新版模板
 PRC8's templates	旧版模板
  Press to switch.	（点卡片切换）
 In multiplayer the host's settings decide. The options' Replaced systems page has the same switch.	多人游戏以主机的设置为准。选项里「替换系统」页也有同一个开关。
+Craft an item	手艺制作
+Ordinary weapons, armor and shields with the Craft skill	用制作技能做普通武器、护甲和盾牌
+Shields	盾牌
+This module has no plain item to make.	这个模组里没有可做的普通物品。
+DC {0} · {1}: {2}	DC {0} · {1}：{2}
+Craft Armor	制作护甲
+Craft Weapon	制作武器
+Ordinary items are made with the Craft skill: a check each week adds its result times the DC in silver until the price is reached. The raw materials cost a third of the price.	普通物品靠制作技能做：每周检定一次，检定结果乘以 DC 的银币数累积到达价格就做成。原料费是价格的三分之一。
+Ordinary items are made with the Craft skill: one check at the DC. The raw materials cost a third of the price.	普通物品靠制作技能做：对 DC 检定一次。原料费是价格的三分之一。
+Pick an item on the left.	请在左边选一件物品。
+Hurry (DC +10)	加快（DC +10）
+Material	材质
+Ordinary	普通
+Work in progress	进行中的工作
+Masterwork part	精制部分
+The item	物品本身
+gp worth	金币价值
+Raw materials (paid now)	原料费（现在付）
+Craft check DC	制作检定 DC
+Your skill	你的技能
+Weeks (average)	周数（平均）
+This item can't be made in this module.	这个模组里做不了这件物品。
+Special materials follow the tabletop rules.	特殊材质只在桌面规则下使用。
+The work needs a Craft check of {0}.	这件工作要制作检定 {0}。
+Your Craft skill can't meet the DC; the work would never advance.	你的制作技能够不到 DC，工作永远推不动。
+The work failed.	工作失败了。
+Work begun: {0} gold for the raw materials; one Craft check each week (about {1} weeks).	已开工：原料费 {0} 金币；每周检定一次（约 {1} 周）。
+The week's work failed and half the raw materials are ruined.	这一周的工作失败，一半原料毁了。
+Alchemical items	炼金物品
+Craft (alchemy)	制作（炼金术）
+Acid (flask)	强酸（扁瓶装）
+Alchemist's fire (flask)	炽火胶（扁瓶装）
+Tanglefoot bag	绊足包
+Thunderstone	爆雷石
+Antitoxin (vial)	抗毒剂（小瓶装）
+This module has no Craft (alchemy) skill.	这个模组里没有「制作（炼金术）」技能。
