@@ -394,4 +394,67 @@ public class ForkGolemTests
         HitPoints.Damage(w, g, GameObject.InvalidId, 9, CombatK.DamageCold);
         Assert.Equal(108, g.CurrentHitPoints);                                         // not fire: it hurts
     }
+
+    // ---- request 469 (3): the cadaver golem's Absorb Flesh (ApiLevel 125) ----
+
+    static void AbsorbTable(World w)
+    {
+        var src = new MemorySource("absorb");
+        src.Set(ResKey.Of("fork_absorb", ResType.TwoDA), System.Text.Encoding.UTF8.GetBytes(string.Join("\n", "2DA V2.0", "",
+            "   Part Skills Feat NeedClass NeedFeat NeedRace",
+            "0 hand 10,11 20 4 **** ****",
+            "1 leg 12 21 99 **** ****",
+            "2 eye **** 22 **** **** ****", "")));
+        w.Resources.AddFirst(src);
+        w.Resources.ClearCaches();
+    }
+
+    [DataFact]
+    public void AbsorbedFleshGivesTheOwnersSkillsPaidForOutOfOthersAnAbilityOneAtATimeAndHealing()
+    {
+        var (w, g) = Make();
+        AbsorbTable(w);
+        g.Locals.Ints[ForkAbsorb.GolemLocal] = 1;
+        g.Skills[5] = 6; g.Skills[6] = 3;
+        int total = g.Skills.Sum(), cap = g.TotalLevel + 3;
+        var body = Foe(w, g, 2);
+        body.Skills[10] = 4; body.Skills[11] = 100; body.Classes[0].Class = 4;           // 100 ranks: the golem's own Hit Dice + 3 stops it
+        g.MaxHitPoints = 200; g.CurrentHitPoints = 100;
+        w.System<CombatSystem>().Dice = new ScriptedDice(1, 3, 4);                        // 2d8 = 7, +5
+        Assert.Equal(ForkAbsorb.Done, ForkAbsorb.Absorb(w, g, body, "hand", true));
+        Assert.Equal(4, g.Skills[10]);                                                    // what the owner had
+        Assert.Equal(Math.Min(cap, 9), g.Skills[11]);                                     // paid for with the ranks it had: 9 in all, and no more than HD + 3
+        Assert.True(g.Skills.Sum() <= total);                                             // the total never grows
+        Assert.Contains(20, g.Feats);                                                     // the owner was of class 4
+        Assert.Equal(112, g.CurrentHitPoints);
+        Assert.True(body.IsDestroyed);                                                    // it can't be eaten twice
+        // a second part: the ability needs a class the owner doesn't have, so it keeps the first; with one the owner has and the new one asked for, it swaps
+        var other = Foe(w, g, 3);
+        Assert.Equal(ForkAbsorb.Done, ForkAbsorb.Absorb(w, g, other, "leg", true));
+        Assert.Contains(20, g.Feats); Assert.DoesNotContain(21, g.Feats);
+        var third = Foe(w, g, 4);
+        Assert.Equal(ForkAbsorb.Done, ForkAbsorb.Absorb(w, g, third, "eye", false));      // the script keeps the old one
+        Assert.Contains(20, g.Feats); Assert.DoesNotContain(22, g.Feats);
+        var fourth = Foe(w, g, 5);
+        Assert.Equal(ForkAbsorb.Done, ForkAbsorb.Absorb(w, g, fourth, "eye", true));
+        Assert.DoesNotContain(20, g.Feats); Assert.Contains(22, g.Feats);                 // one at a time
+    }
+
+    [DataFact]
+    public void AbsorbingRefusesWhatIsNotABodyNotAGolemOrUnderTheClassicRules()
+    {
+        var (w, g) = Make();
+        AbsorbTable(w);
+        var body = Foe(w, g, 2);
+        Assert.Equal(ForkAbsorb.NotAbsorber, ForkAbsorb.Absorb(w, g, body, "hand", true));
+        g.Locals.Ints[ForkAbsorb.GolemLocal] = 1;
+        Assert.Equal(ForkAbsorb.NoRow, ForkAbsorb.Absorb(w, g, body, "tail", true));
+        var dead = Foe(w, g, 3); dead.Race = CombatK.RaceUndead;
+        Assert.Equal(ForkAbsorb.NotBody, ForkAbsorb.Absorb(w, g, dead, "hand", true));
+        Assert.Equal(ForkAbsorb.NotBody, ForkAbsorb.Absorb(w, g, g, "hand", true));
+        var (cw, cg) = Make(classic: true);
+        AbsorbTable(cw);
+        cg.Locals.Ints[ForkAbsorb.GolemLocal] = 1;
+        Assert.Equal(ForkAbsorb.Classic, ForkAbsorb.Absorb(cw, cg, Foe(cw, cg, 2), "hand", true));
+    }
 }
