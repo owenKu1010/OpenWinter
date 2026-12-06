@@ -186,7 +186,7 @@ public static partial class ProgressionRules
         string? racialHd = Rules.ForkRacialHitDice.Refusal(w, c, cls);
         Rule("RACIALHD", 1, racialHd == null ? 1 : 0, racialHd == null, racialHd ?? "", waived: racialHd == null);
         // The class's own conditions kept in rules code: a monster class's, or the Baelnorn's phylactery stage.
-        string? monster = Rules.ForkMonsterClass.Refusal(w, c, cls) ?? Rules.BaelnornRules.Refusal(w, c, cls);
+        string? monster = Rules.ForkMonsterClass.Refusal(w, c, cls) ?? Rules.BaelnornRules.Refusal(w, c, cls) ?? Rules.ForkTemplateClass.Refusal(w, c, cls);
         Rule("MONSTERCLASS", 1, monster == null ? 1 : 0, monster == null, monster ?? "", waived: monster == null);
         // A class whose levels aren't all built yet: listed only when it refuses.
         if (Rules.BaelnornRules.Refusal(w, c, cls) is { } unbuilt) Rule("UNBUILT", 1, 0, false, unbuilt);

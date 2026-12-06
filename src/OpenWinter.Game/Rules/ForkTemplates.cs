@@ -41,6 +41,8 @@ public sealed class ForkTemplates(World world) : IWorldSystem
     public const string TypeBeforeLocal = "OW_TEMPLATE_TYPE_WAS";
     public const string PrcLaName = "template_LA";
     public const int KindInherited = 1, KindAcquired = 2, KindEvent = 3;
+    /// <summary>A stage of a template class (request 549, <see cref="ForkTemplateClass"/>): not in the handbook's list, not offered to pick.</summary>
+    public const int KindStage = 4;
     /// <summary>What <see cref="Apply"/> answers.</summary>
     public const int Done = 1, NotApplicable = 0, NoSuchTemplate = -1, AlreadyHas = -2, Excluded = -3, WrongRace = -4, Classic = -5;
     /// <summary>
@@ -73,7 +75,7 @@ public sealed class ForkTemplates(World world) : IWorldSystem
         for (int r = 0; r < t.RowCount; r++)
         {
             string label = Label(w, r);
-            if (label.Length == 0 || kind != 0 && Kind(w, r) != kind) continue;
+            if (label.Length == 0 || Kind(w, r) == KindStage || kind != 0 && Kind(w, r) != kind) continue;
             if (CanTake(w, c, label) == Done) list.Add(label);
         }
         return list;
@@ -344,7 +346,7 @@ public sealed class ForkTemplates(World world) : IWorldSystem
     public static bool Has(Creature c, string label) => Of(c).Contains(label.Trim(), StringComparer.OrdinalIgnoreCase);
 
     /// <summary>The level adjustment of the creature's templates.</summary>
-    public static int TemplateLA(World w, Creature c) => Of(c).Sum(l => LA(w, Row(w, l)));
+    public static int TemplateLA(World w, Creature c) => Of(c).Where(l => !ForkTemplateClass.FromClass(c, l)).Sum(l => LA(w, Row(w, l)));   // a template class's levels are its adjustment (request 549)
 
     /// <summary>The creature's whole level adjustment: its race's and its templates'.</summary>
     public static int TotalLA(World w, Creature c) => ForkLevelAdjustment.Of(w, c) + TemplateLA(w, c);
@@ -377,6 +379,21 @@ public sealed class ForkTemplates(World world) : IWorldSystem
         int can = CanTake(w, c, label);
         if (can != Done) return can;
         int row = Row(w, label);
+        var ev = Nwnx.NwnxEvent.Begin(w, ChangeEvent, c)?.Add("TEMPLATE", Label(w, row)).Add("ADDED", 1);
+        if (ev != null && ev.Before()) return Skipped;
+        Lay(w, c, row);
+        ev?.After();
+        Skin(w, c);
+        return Done;
+    }
+
+    /// <summary>Lays a template a template class gives at its next stage: without CanTake (the first level asked it; the type has changed since). <see cref="Done"/> or why not.</summary>
+    public static int ApplyStage(World w, Creature c, string label)
+    {
+        if (!On(w)) return Classic;
+        int row = Row(w, label);
+        if (row < 0) return NoSuchTemplate;
+        if (Has(c, label)) return AlreadyHas;
         var ev = Nwnx.NwnxEvent.Begin(w, ChangeEvent, c)?.Add("TEMPLATE", Label(w, row)).Add("ADDED", 1);
         if (ev != null && ev.Before()) return Skipped;
         Lay(w, c, row);
