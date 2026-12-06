@@ -985,6 +985,53 @@ public partial class OptionsView : VBoxContainer
     const string DifficultyNote = "Single player. Easy: enemies' weapons hit you for less, yours hit harder, no critical hits on you. "
         + "Normal: no critical hits on you. Hardcore: full rules; your area spells can hurt your companions. Very Difficult: enemies' weapons hit harder.";
 
+    /// <summary>A text field in a settings row; <paramref name="secret"/> hides what is typed (a key).</summary>
+    Control TextRow(string label, string? hint, string value, Action<string> set, bool secret = false, string placeholder = "")
+    {
+        var edit = new LineEdit { Text = value, Secret = secret, PlaceholderText = placeholder, FocusMode = FocusModeEnum.All, SelectAllOnFocus = true };
+        edit.TextChanged += t => { set(t.Trim()); Changed(); };
+        return Row(label, hint, edit);
+    }
+
+    /// <summary>The host's AI Dungeon Master (Gameplay → AI Dungeon Master). Takes effect with the next game started from the menu.</summary>
+    void BuildAiDm()
+    {
+        var a = _work.AiDm;
+        Toggle(UiLanguage.T("AI Dungeon Master"),
+            UiLanguage.T("On: in single player games you start, an AI Dungeon Master describes each new area, answers what you say on the DM channel, and speaks for nearby characters that have no dialogue of their own. Takes effect with the next game you start."),
+            a.Enabled, v => a.Enabled = v);
+        Section(UiLanguage.T("Model"));
+        Choice(UiLanguage.T("Where the model runs"),
+            UiLanguage.T("Claude: Anthropic's cloud, needs an API key and is billed by use. Local or other: any server that speaks the OpenAI chat format, such as Ollama or LM Studio on this computer (free, nothing leaves it), or another cloud."),
+            new List<(int, string)> { (0, UiLanguage.T("Claude (cloud)")), (1, UiLanguage.T("Local model or other")) }, a.Provider, v =>
+            {
+                a.Provider = v;
+                // The default model name belongs to the provider it was written for.
+                if (v == 0 && !a.Model.StartsWith("claude", StringComparison.OrdinalIgnoreCase)) a.Model = "claude-sonnet-5-5";
+                else if (v == 1 && a.Model.StartsWith("claude", StringComparison.OrdinalIgnoreCase)) a.Model = "";
+            }, rebuild: true);
+        TextRow(UiLanguage.T("Model name"),
+            a.Provider == 0 ? UiLanguage.T("The Claude model id. A larger model narrates better and costs more; a smaller one is faster and cheaper.")
+                : UiLanguage.T("The model's name on your server, for example the name shown by 'ollama list'."),
+            a.Model, v => a.Model = v);
+        if (a.Provider == 1)
+            TextRow(UiLanguage.T("Server address"), UiLanguage.T("The server's base address ending in /v1. Ollama's default is http://localhost:11434/v1."), a.Endpoint, v => a.Endpoint = v);
+        TextRow(UiLanguage.T("API key"),
+            a.Provider == 0 ? UiLanguage.T("Your Anthropic API key. It is saved in this computer's settings file as plain text and sent only to Anthropic. What players say and their character names are sent with each call.")
+                : UiLanguage.T("Only if your server asks for one; a local model usually needs none. Saved in this computer's settings file as plain text."),
+            a.ApiKey, v => a.ApiKey = v, secret: true, placeholder: a.Provider == 0 ? "sk-ant-…" : "");
+        Section(UiLanguage.T("What it may do"));
+        _content.AddChild(Ui.Text(UiLanguage.T("Narration and answering on the DM channel are always part of it. The engine checks every action against these switches; nothing a player types can widen them."), Ui.TextStyle.Small));
+        Toggle(UiLanguage.T("Speak for characters"), UiLanguage.T("Characters without a dialogue of their own may answer when you talk near them. Characters with scripted dialogue always keep it."), a.Npcs, v => a.Npcs = v);
+        Toggle(UiLanguage.T("Encounters and environment"), UiLanguage.T("May bring in creatures within an encounter budget and change the weather. Not available yet in this version."), a.Encounters, v => a.Encounters = v);
+        Toggle(UiLanguage.T("Quests and rewards"), UiLanguage.T("May write journal quests and give experience and gold within caps. Not available yet in this version."), a.Rewards, v => a.Rewards = v);
+        Section(UiLanguage.T("Limits"));
+        Slider(UiLanguage.T("Calls per minute"), UiLanguage.T("The most times a minute the model is called."), a.CallsPerMinute, 1, 20, 1, v => $"{v:0}", v => a.CallsPerMinute = (int)v);
+        Slider(UiLanguage.T("Daily token budget"), UiLanguage.T("When this many tokens have been used in a day the AI Dungeon Master stops until tomorrow. 0 means no cap."), a.DailyKiloTokens, 0, 5000, 50,
+            v => v <= 0 ? UiLanguage.T("No cap") : UiLanguage.F("{0}k tokens", (int)v), v => a.DailyKiloTokens = (int)v);
+        _content.AddChild(Ui.Text(UiLanguage.T("Each call is logged (reason, tokens, actions) in the logs folder of your game data as aidm-date.jsonl. The key is never written there."), Ui.TextStyle.Small));
+    }
+
     void BuildGameplay()
     {
         var g = _work.Gameplay;
@@ -1001,6 +1048,8 @@ public partial class OptionsView : VBoxContainer
                 Ui.Ghost(UiLanguage.T("Open settings…"), () => SubPage(UiLanguage.T("Convenience"), BuildConvenience)));
         Row(UiLanguage.T("Clean up old engine data"), UiLanguage.T("Old saves (from the PRC engine) made every archivist spell a feat, so the feat list is huge. This removes the ones already moved to the native system. Maneuver feats always move to the spellbook."),
             Ui.Ghost(UiLanguage.T("Open settings…"), () => SubPage(UiLanguage.T("Clean up old engine data"), BuildLegacyCleanup)));
+        Row(UiLanguage.T("AI Dungeon Master"), UiLanguage.T("A language model narrates, voices characters without their own dialogue and answers on the DM channel in games you host. Off by default; needs a key or a local model"),
+            Ui.Ghost(UiLanguage.T("Open settings…"), () => SubPage(UiLanguage.T("AI Dungeon Master"), BuildAiDm)));
         Section("Added content");
         Toggle("Steam Workshop", "Reads the Workshop items you subscribe to: their override folders, and their haks for modules that need them. Takes effect with the next module.", g.Workshop, v => g.Workshop = v);
         Toggle("Patch haks (userpatch.ini)", "Loads the haks listed in your Neverwinter Nights folder's userpatch.ini over every module's own. Takes effect with the next module.", g.PatchHaks, v => g.PatchHaks = v);
