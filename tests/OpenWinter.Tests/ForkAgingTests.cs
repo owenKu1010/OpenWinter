@@ -410,4 +410,38 @@ public class ForkAgingTests
         Assert.Equal(ForkAgeRules.Done, age.AgeBy(pc, -50, magical: true));  // made younger: that age's, and no more
         Assert.Equal((30, 0, 0), (pc.Age, pc.AgePhysical, pc.AgeMental));
     }
+
+    sealed class Asked : IWorldOutput
+    {
+        public readonly List<string> Prompts = new(), Said = new();
+        public void Speak(GameObject speaker, string text, int volume) { }
+        public void PlayAnimation(GameObject o, int animation, float speed, float duration) { }
+        public void SendMessage(Creature pc, string text) => Said.Add(text);
+        public void FloatingText(Creature over, string text, bool toFaction) { }
+        public void Notify(string kind, GameObject? subject, object data, Creature? player = null)
+        {
+            if (kind == "prompt-text") Prompts.Add(System.Text.Json.JsonDocument.Parse(System.Text.Json.JsonSerializer.Serialize(data)).RootElement.GetProperty("prompt").GetString()!);
+        }
+    }
+
+    [DataFact]
+    public void ACharacterFromBeforeIsAskedItsAgeOnceItSaysAndThenItCounts()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var pc = Person(f, out var w, 20);
+        pc.AgeRules = 0; pc.AgePhysical = pc.AgeMental = 0;      // made before the age rules
+        pc.Classes.Clear(); pc.Classes.Add(new CreatureClass { Class = Fighter, Level = 1 });
+        var asked = new Asked();
+        w.Output = asked;
+        ForkAging.AskLegacy(w, pc);
+        Assert.Single(asked.Prompts);
+        Assert.Contains("16–70", asked.Prompts[0]);
+        Assert.True(ForkPrompt.Answer(w, pc, ForkPrompt.LastId, false, "", -1, true));   // closed: nothing set
+        Assert.Equal(0, pc.AgeRules);
+        ForkAging.AskLegacy(w, pc);
+        ForkPrompt.Answer(w, pc, ForkPrompt.LastId, false, "60", -1, false);
+        Assert.Equal((60, ForkAging.Version, 2, 2), (pc.Age, pc.AgeRules, pc.AgePhysical, pc.AgeMental));
+        ForkAging.AskLegacy(w, pc);                               // its age counts now: not asked again
+        Assert.Equal(2, asked.Prompts.Count);
+    }
 }
