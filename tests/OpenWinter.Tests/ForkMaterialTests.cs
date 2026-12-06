@@ -123,7 +123,7 @@ public class ForkMaterialTests
         Assert.Equal(ForkWeaponKind.Unknown, ForkWeaponKind.Row(w, Made(null)));
     }
 
-    /// <summary>The real tables the project ships (skipped where the data folder is not there): every row has a cell for every column.</summary>
+    /// <summary>The real tables the project ships (skipped unless OW_SHIPPED_TABLES names the folder): every row has a cell for every column.</summary>
     [Theory]
     [InlineData("fork_armor")]
     [InlineData("fork_shield")]
@@ -132,7 +132,9 @@ public class ForkMaterialTests
     [InlineData("fork_weapons")]
     public void TheShippedTablesParseAndAreRectangular(string name)
     {
-        string path = Path.Combine(@"E:\Claude\Openwinter\專案資料\k_wish", name + ".2da");
+        string? dir = Environment.GetEnvironmentVariable("OW_SHIPPED_TABLES");   // the folder the project ships its fork_* tables in
+        if (string.IsNullOrEmpty(dir)) return;
+        string path = Path.Combine(dir, name + ".2da");
         if (!File.Exists(path)) return;
         var table = TwoDA.Parse(File.ReadAllBytes(path));
         Assert.True(table.RowCount > 0);
