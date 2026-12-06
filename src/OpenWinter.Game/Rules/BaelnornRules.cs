@@ -21,10 +21,7 @@ public static class BaelnornRules
     /// <summary>Natural armor: the creature's own, or the class's +2 to +5, whichever is higher.</summary>
     public static int NaturalArmor(Creature c, int own) => Level(c) is > 0 and var level ? Math.Max(own, Math.Min(level, 4) + 1) : own;
 
-    /// <summary>Whether a level of this class gives no Hit Die (tabletop rules): no hit points, skill points or feat.</summary>
-    public static bool EmptyLevel(World w, int cls) => cls == Class && Tabletop(w);
-
-    /// <summary>The Hit Dice the class's levels don't give.</summary>
+    /// <summary>Hit Dice its levels don't give (tabletop rules). The empty levels themselves are a template class's (<see cref="ForkTemplateClass"/>, built in below); this stays for what asks whether the creature is one.</summary>
     public static int EmptyDice(World w, Creature c) => Tabletop(w) ? Level(c) : 0;
 
     /// <summary>A full Baelnorn's Hit Dice are d12: what each die of the other classes is short of that on average.</summary>
@@ -53,8 +50,7 @@ public static class BaelnornRules
         int level = Level(c);
         if (level == 0 && !c.Classes.Any(x => CreatureRules.IsSpellCaster(w, x.Class) && CreatureRules.CasterLevel(w, c, x.Class) >= CasterLevelNeeded))
             return "A Baelnorn needs caster level 11.";
-        return level is > 0 and < 4 && c.Locals.Ints.GetValueOrDefault(PhylacteryLocal) < level
-            ? "Your phylactery needs its next stage before you take this level." : null;
+        return ForkTemplateClass.Refusal(w, c, cls);   // the phylactery stage before each later level (GateLocal)
     }
 
     /// <summary>The percent chance a critical hit or sneak attack on it becomes an ordinary one: light at 2nd level, moderate from 3rd.</summary>

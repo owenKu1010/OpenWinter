@@ -1010,7 +1010,7 @@ public static partial class CreatureRules
     /// </summary>
     public static int HitPointBonus(World w, Creature c, bool effects = true, bool items = true)
     {
-        int hd = c.TotalLevel - BaelnornRules.EmptyDice(w, c) - ForkTemplateClass.EmptyDice(w, c);
+        int hd = c.TotalLevel - ForkTemplateClass.EmptyDice(w, c);
         // 接口 222: an effect's undead traits take the Constitution away (3.5 undead have none).
         int bonus = effects && ForkUndeadTraits.Has(c, ForkUndeadTraits.NoConstitution) ? 0
             : hd * Modifier(AbilityScore(w, c, NwRules.AbilityCon, effects: effects, items: items));

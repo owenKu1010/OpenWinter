@@ -19,13 +19,17 @@ public class ForkTemplateClassTests
 0 Tcl1 **** **** 1 4 **** **** **** 2
 1 Tcl2 **** **** 1 4 **** **** **** 4
 2 TclFull **** **** 2 1 **** **** **** 6
+3 HdBlue1 **** **** 1 4 **** **** **** 2
+4 HdBlue2 **** **** 1 4 **** **** **** 4
+5 HalfDragonBlue **** **** 2 1 **** **** **** 6
 """;
 
     const string Classes = """
 2DA V2.0
 
-   Class Template Levels Stage Empty GateLocal GateFrom
-0 900 TclFull 3 Tcl 1 GATE 2
+   Class Template Levels Stage Empty GateLocal GateFrom Variants
+0 900 TclFull 3 Tcl 1 GATE 2 ****
+1 901 HalfDragon 2 Hd 1 **** 2 Black;Blue
 """;
 
     static (World W, Creature C) Stage()
@@ -86,5 +90,36 @@ public class ForkTemplateClassTests
         Assert.NotNull(ForkTemplateClass.Refusal(w, c, 900));
         c.Locals.Ints["GATE"] = 1;
         Assert.Null(ForkTemplateClass.Refusal(w, c, 900));
+    }
+
+    [Fact]
+    public void AKindIsChosenFirstAndSitsBetweenThePrefixAndTheLevel()
+    {
+        var (w, c) = Stage();
+        Assert.Equal(["Black", "Blue"], ForkTemplateClass.Choices(w, 901));
+        Assert.NotNull(ForkTemplateClass.Refusal(w, c, 901));                 // no colour yet
+        Assert.False(ForkTemplateClass.Choose(w, c, 901, "Green"));
+        Assert.True(ForkTemplateClass.Choose(w, c, 901, "blue"));
+        Assert.Null(ForkTemplateClass.Refusal(w, c, 901));
+        c.Classes.Add(new CreatureClass { Class = 901, Level = 1 });
+        ForkTemplateClass.Sync(w, c);
+        Assert.True(ForkTemplates.Has(c, "HdBlue1"));
+        Assert.False(ForkTemplateClass.Choose(w, c, 901, "Black"));            // a level is taken
+        c.Classes[0].Level = 2;
+        ForkTemplateClass.Sync(w, c);
+        Assert.True(ForkTemplates.Has(c, "HalfDragonBlue"));
+        Assert.False(ForkTemplates.Has(c, "HdBlue1"));
+    }
+
+    [Fact]
+    public void TheBaelnornIsATemplateClassWithoutATable()
+    {
+        var (w, c) = Stage();
+        Assert.True(ForkTemplateClass.EmptyLevel(w, BaelnornRules.Class));
+        c.Classes.Add(new CreatureClass { Class = BaelnornRules.Class, Level = 2 });
+        Assert.Equal(2, ForkTemplateClass.EmptyDice(w, c));
+        Assert.NotNull(ForkTemplateClass.Refusal(w, c, BaelnornRules.Class));    // the phylactery's second stage isn't built
+        c.Locals.Ints[BaelnornRules.PhylacteryLocal] = 2;
+        Assert.Null(ForkTemplateClass.Refusal(w, c, BaelnornRules.Class));
     }
 }

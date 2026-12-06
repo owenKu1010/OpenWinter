@@ -52,7 +52,7 @@ public static class ForkPseudoDomain
         var domains = Domains(w, c, cls);
         if (domains.Count == 0) return -1;
         for (int level = 1; level <= 9; level++)
-            if (domains.Any(d => ForkDomainSpells.Spell(w, d, level) == spell)) return level;
+            if (domains.Any(d => ForkDomainSpells.Raw(w, d, level) == spell)) return level;
         return -1;
     }
 

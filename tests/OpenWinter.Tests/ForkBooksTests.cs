@@ -69,4 +69,22 @@ public class ForkBooksTests
         w.ChooseBook("SPC", false);
         Assert.False(ForkBooks.SpellOpen(w, 6));
     }
+
+    [Fact]
+    public void ADomainSpellOfAClosedBookIsNotOfferedButStillGranted()
+    {
+        var w = Stage();
+        int domain = -1, spell = -1;
+        for (int d = 0; d < w.Resources.TwoDA("domains").RowCount && spell < 0; d++)
+            if (OpenWinter.Game.Spells.ForkDomainSpells.Raw(w, d, 1) is >= 0 and var s) { domain = d; spell = s; }
+        Assert.True(spell >= 0);
+        var src = new MemorySource("books2");
+        src.Set(ResKey.Of(ForkBooks.ListTable, ResType.TwoDA), Encoding.UTF8.GetBytes($"2DA V2.0\n\n   Kind Row Book Page\n0 spell {spell} SPC 1\n"));
+        w.Resources.AddFirst(src); w.Resources.ClearCaches();
+        Assert.Equal(-1, OpenWinter.Game.Spells.ForkDomainSpells.Spell(w, domain, 1));
+        Assert.Equal(spell, OpenWinter.Game.Spells.ForkDomainSpells.Raw(w, domain, 1));
+        Assert.True(OpenWinter.Game.Spells.ForkDomainSpells.Grants(w, domain, -1, 1, spell));   // one already held is cast as before
+        w.ChooseBook("SPC", true);
+        Assert.Equal(spell, OpenWinter.Game.Spells.ForkDomainSpells.Spell(w, domain, 1));
+    }
 }
