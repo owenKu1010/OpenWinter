@@ -107,7 +107,7 @@ public sealed partial class GameServer
                 s.Send(new WelcomeMessage
                 {
                     ModuleName = next.Module.Name.Resolve(next.Resources.Talk),
-                    CustomTlk = next.Module.Ifo.GetString("Mod_CustomTlk"),
+                    CustomTlk = ResMan.ModuleTlk(next.Module.Ifo),
                     Haks = ResMan.ModuleHaks(next.Module.Ifo).ToList(),
                     Files = Content?.Files.ToList() ?? [],
                 }.Write());

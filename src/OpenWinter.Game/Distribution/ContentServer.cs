@@ -33,7 +33,7 @@ public sealed class ContentServer
         var files = new List<ContentFile>();
         foreach (var hak in Aurora.Resources.ResMan.ModuleHaks(world.Module.Ifo))
             Add(files, ContentKind.Hak, hak, paths.Hak(hak));
-        var tlk = world.Module.Ifo.GetString("Mod_CustomTlk");
+        var tlk = OpenWinter.Aurora.Resources.ResMan.ModuleTlk(world.Module.Ifo);
         if (tlk.Length > 0 && paths.Tlk(tlk) is { } tlkPath) Add(files, ContentKind.Tlk, tlk, tlkPath);
         try
         {

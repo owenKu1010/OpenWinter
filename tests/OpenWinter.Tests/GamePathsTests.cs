@@ -97,6 +97,10 @@ public class GamePathsTests
             Assert.Equal(["gone1", "gone2"], ResMan.MissingContent(paths, lacking));
             Assert.Empty(ResMan.MissingContent(paths, Module("plain", "", "here")));
             Assert.Empty(ResMan.MissingContent(paths, Path.Combine(root, "absent.mod")));
+            // A terminator written into the field ("ddf_zh\0", the Chinese editions of the premium modules) ends the name.
+            var terminated = Module("terminated", "words\0", "here\0");
+            Assert.Empty(ResMan.MissingContent(paths, terminated));
+            Assert.Equal("words", ResMan.ModuleTlk(Gff.Read(File.ReadAllBytes(Path.Combine(terminated, "module.ifo")))));
         }
         finally { Directory.Delete(root, true); }
     }

@@ -222,4 +222,30 @@ public sealed class CorpseDropTests
         Assert.False(full.IsDestroyed);
         Assert.NotNull(g.World.System<CorpseSystem>().LootFor(full));
     }
+
+    /// <summary>A chest that is bashed open leaves what it held in a bag where it stood; an empty one leaves nothing.</summary>
+    [Fact]
+    public void ABashedContainerLeavesWhatItHeld()
+    {
+        var g = new Game();
+        Placeable Chest(float x, params string[] items)
+        {
+            var chest = new Placeable { Tag = "chest", HasInventory = true, Useable = true, HitPoints = 15, CurrentHitPoints = 15 };
+            g.World.Register(chest);
+            g.World.AddToArea(chest, g.Area, new Vector3(x, 40, 0), 0);
+            foreach (var resref in items) g.World.Inventory.MoveTo(g.World.Items.FromBlueprint(resref)!, chest);
+            return chest;
+        }
+        var full = Chest(10, "nw_it_mpotion002", "nw_wswls001");
+        var empty = Chest(30);
+        Assert.All(g.World.Inventory.Items(full), i => Assert.False(i.Droppable));
+
+        HitPoints.Kill(g.World, full, GameObject.InvalidId);
+        HitPoints.Kill(g.World, empty, GameObject.InvalidId);
+        g.Run(1);
+        Assert.True(full.IsDestroyed); Assert.True(empty.IsDestroyed);
+        var bag = Assert.Single(g.BagsNear(new Vector3(10, 40, 0)));
+        Assert.Equal(new[] { "nw_it_mpotion002", "nw_wswls001" }, g.World.Inventory.Items(bag).Select(i => i.ResRef).Order());
+        Assert.Empty(g.BagsNear(new Vector3(30, 40, 0)));
+    }
 }

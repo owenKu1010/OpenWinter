@@ -119,6 +119,34 @@ public sealed class CorpseSystem : IWorldSystem
         return bag;
     }
 
+    /// <summary>
+    /// What a container held stays behind in a bag when the container is destroyed (a chest bashed open). The
+    /// placeable's BodyBag row of bodybag.2da picks the bag; an item's Dropable flag is a creature's matter and
+    /// isn't asked here.
+    /// </summary>
+    public Placeable? LeaveRemains(Placeable container)
+    {
+        var inv = _world.Inventory;
+        var held = inv.Items(container).ToList();
+        if (held.Count == 0 || container.Area is not { } area || container.Tag == BodyBagTag) return null;
+        var table = _world.Resources.TwoDA("bodybag");
+        int row = (int)container.Template.GetInt("BodyBag");
+        if (row < 0 || row >= table.RowCount) row = 0;
+        var bag = new Placeable
+        {
+            Tag = BodyBagTag,
+            Name = new LocString { StrRef = table.GetInt(row, "Name", 40108) },
+            Appearance = table.GetInt(row, "Appearance", 6),
+            Useable = true,
+            HasInventory = true,
+        };
+        bag.Template.SetInt("Appearance", bag.Appearance);
+        _world.Register(bag);
+        _world.AddToArea(bag, area, container.Position, container.Facing);
+        foreach (var item in held) inv.MoveTo(item, bag, merge: false, force: true);
+        return bag;
+    }
+
     /// <summary>Emptied body bags vanish when closed (called by the loot window close).</summary>
     public void Closed(Placeable container)
     {

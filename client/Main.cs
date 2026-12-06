@@ -418,6 +418,14 @@ public partial class Main : Node3D
         hud.AddChild(ClassPanel);
         ClassPanelNotice.Watch(ClassPanel, hud);
         _session.NotifyReceived += m => { if (m.Kind == ClassPanelWindow.NotifyKind) ClassPanel.Receive(System.Text.Json.JsonDocument.Parse(m.Json).RootElement); };
+        // A script's EndGame (a chapter's last conversation: "EndGame("")" after ExportSingleCharacter) ends the
+        // module for everyone and goes back to the main menu; the ending movie is not played. A moment first, so
+        // the export message can be read.
+        _session.NotifyReceived += m =>
+        {
+            if (m.Kind != "end-game") return;
+            GetTree().CreateTimer(2.0).Timeout += ExitToMainMenu;
+        };
         ActionBar.ClassPanel = ClassPanel;
         // The status channel (ForkStatus): rows without a group are the strip's chips, rows with one join the class panel.
         hud.Status.User = ClassPanel.User;

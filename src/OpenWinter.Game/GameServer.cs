@@ -881,7 +881,7 @@ public sealed partial class GameServer : IWorldOutput
         s.Send(new WelcomeMessage
         {
             ModuleName = World.Module.Name.Resolve(World.Resources.Talk),
-            CustomTlk = ifo.GetString("Mod_CustomTlk"),
+            CustomTlk = ResMan.ModuleTlk(ifo),
             Haks = ResMan.ModuleHaks(ifo).ToList(),
             Files = Content?.Files.ToList() ?? new(),
         }.Write());

@@ -292,6 +292,7 @@ public static class ChargenData
         var races = w.Resources.TwoDA("racialtypes");
         var own = new List<object>();
         var others = new List<object>();
+        var rest = new List<object>();
         for (int r = 0; r < t.RowCount; r++)
         {
             var baseRes = t.Get(r, "BaseResRef");
@@ -301,7 +302,11 @@ public static class ChargenData
             var entry = new { id = r, resref = "po_" + baseRes.ToLowerInvariant() };
             if (pr == race) own.Add(entry);
             else if (pr < races.RowCount && races.GetInt(pr, "PlayerRace") == 1) others.Add(entry);
+            else rest.Add(entry);
         }
+        // A server whose only playable races have no portraits of their own (a drow-only world: the faces all
+        // belong to races it switched off) still needs a list to pick from.
+        if (own.Count + others.Count == 0) others = rest;
         return new { race, gender, portraits = own.Concat(others).ToList() };
     }
 
