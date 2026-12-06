@@ -455,6 +455,15 @@ public partial class Main
             UI.HomeIntroNotice.Show(_session, hud, new UI.HomeStatus(false, false, false, false, 0, "", []));
             await Wait(1.0);
             await Shot(dir, name + "_notice");
+            hud.GetNodeOrNull("HomeIntroNotice")?.Free();
+            // The guide alone: the entering notices (pack, handbook, rules) and the spellbook would sit on top of it.
+            foreach (var other in new[] { "PackMissingNotice", "HandbookNotice", "RulesNotice" })
+                GetTree().Root.FindChild(other, true, false)?.QueueFree();
+            if (Spellbook.Visible) Spellbook.Toggle();
+            UI.HomeGuideNotice.Show(hud);
+            await Wait(1.0);
+            await Shot(dir, name + "_guide");
+            hud.GetNodeOrNull("HomeGuideNotice")?.Free();
         }
     }
 

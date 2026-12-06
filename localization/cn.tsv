@@ -8815,3 +8815,18 @@ Spoke as a companion	替同伴说了话
 Noted who a companion is	记下了同伴的为人
 Resume the DM	让城主继续
 Only you hear this	只有你听得见
+How It Works	使用说明
+Where everything in your home is	家里各项功能在哪里
+Getting around your home	家园使用说明
+Everything here is on your own radial menu: right-click your character and open Home.	家里的功能都在你自己的环形菜单里：右键点击你的角色，打开「家」。
+Leave Home takes you back to where you came in. Companions that came in with you go back with you.	「离开家」会带你回到进来的地方，跟你进来的随从也会一起回去。
+Open to Nobody, Open to Party, Open to Anyone: who may come in. Your boxes keep what you put in them; Build Home can open them to guests.	「不对外开放／向队友开放／向所有人开放」决定谁能进来。箱子里放的东西会一直留着；在「建造家园」里可以让访客打开箱子。
+Build Home: Add Room and Add Yard cost gold, Rooms walks you between them, and Furniture Shop sells pieces (it needs the expansion pack).	「建造家园」：「添建房间」和「添建庭院」要花金币，「房间」可以在各房间之间走动，「家具商店」可以买家具（需要扩展包）。
+To set a piece down, right-click it in your pack, choose Furnish and point at the floor. Right-click a piece in the room to turn it or take it back; Build Home's Furniture walks you to one you lost.	要摆家具，就在背包里右键点击家具，选「摆放家具」再点地面。右键点击房间里的家具可以「向左转」「向右转」或「收起来」；找不到摆好的家具时，用「建造家园」里的「家具」走过去。
+Right-click a companion here and choose Stay Here to leave it in your home. Bring Along takes it with you again.	在家里右键点击随从，选「留在这里」就会让它留在家里；选「一起走」它就会再跟着你。
+ClassReason: requires a Draconic Heritage feat.	需要先有一个「龙之血脉」专长
+ClassReason: allows only one Draconic Heritage.	「龙之血脉」只能选一个
+ClassReason: requires a level of {0} or {1}.	需要{0}等级或「{1}」专长
+You must take a Dragon Heritage first.	你必须先有「龙之血脉」专长。
+You need Dragontouched or a level of Sorcerer for Heritage.	「龙之血脉」需要术士等级或「龙触者」专长。
+You cannot select more than one Draconic Heritage.	「龙之血脉」只能选一个。

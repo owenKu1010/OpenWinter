@@ -219,6 +219,9 @@ public static class ForkStack
         var feats = w.Resources.TwoDA("feat");
         if (feats.GetInt(feat, "SPELLID", -1) < 0 || feat is NwRules.FeatAnimalCompanion or NwRules.FeatSummonFamiliar) return false;   // calling them is extraordinary
         if (feat == PrcDruidShifting.FeatTrueForm) return false;   // the way back out of a shape is never taken away
+        // PRC puts its general feats (the horse menu, End Spell Effects, the maneuvers...) in every class's table, the druid's
+        // too: they aren't nature powers, so a plain druid keeps them (request 477).
+        if (ProgressionRules.IsUniversalClassFeat(w, feat)) return false;
         var t = w.Resources.TwoDA(Table);
         string label = feats.Get(feat, "LABEL");
         for (int i = 0; i < t.RowCount; i++)
