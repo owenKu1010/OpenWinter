@@ -743,7 +743,7 @@ public class ForkRodTests
         var (fx, pc, w) = Setup(); using var _ = fx;
         var rod = MakeRod(w, pc, "Wonder");
         var table = w.Resources.TwoDA(ForkRods.WonderTable);
-        Assert.Equal("zh_wonder_rhino;zh_wonder_elephant;zh_wonder_rat", table.Get(ForkRods.WonderRow(w, 35), "Arg"));
+        Assert.Equal("zh_wonder_rhino;zh_wonder_eleph;zh_wonder_rat", table.Get(ForkRods.WonderRow(w, 35), "Arg"));
         var foe = Near(w, pc, 5);
         int size = foe.Size;
         w.System<CombatSystem>().Dice = new ScriptedDice(1, 1);                            // the save fails

@@ -50,7 +50,7 @@ public static partial class ForkRods
             "21 25 Thoughts **** 0 ****",
             "26 30 Spell Stinking_Cloud 15 ahead:9;cl:10",
             "31 33 Rain **** 0 18.3",
-            "34 36 Summon **** 0 zh_wonder_rhino;zh_wonder_elephant;zh_wonder_rat",
+            "34 36 Summon **** 0 zh_wonder_rhino;zh_wonder_eleph;zh_wonder_rat",
             "37 46 Spell Lightning_Bolt 15 ahead:21;cl:6",
             "47 49 Blind **** 14 7.6;2",
             "50 53 Size **** 13 enlarge",
