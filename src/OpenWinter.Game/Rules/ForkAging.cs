@@ -68,13 +68,40 @@ public static class ForkAging
     /// How many times the years of the race's table are for this creature (request 437, fork_age_scale.2da: Feat, Mult, Label): the
     /// biggest Mult of the rows whose feats it has, else 1. A kobold of dragon blood lives five or ten times as long.
     /// </summary>
-    public static int Scale(World w, Creature c)
+    public static int Scale(World w, Creature c) => ScaleBy(w, f => CreatureRules.HasFeat(w, c, f, ignoreUses: true));
+
+    /// <summary>
+    /// Request 476: the same scale for a list of feats (a character that is still being made: the feats it will get), so the age
+    /// chosen at creation is kept within what those feats allow.
+    /// </summary>
+    public static int ScaleOf(World w, IEnumerable<int> feats)
+    {
+        var have = feats as ISet<int> ?? feats.ToHashSet();
+        return ScaleBy(w, have.Contains);
+    }
+
+    static int ScaleBy(World w, Func<int, bool> has)
     {
         var t = w.Resources.TwoDA("fork_age_scale");
         int mult = 1;
         for (int i = 0; i < t.RowCount; i++)
-            if (t.GetInt(i, "Mult", 1) is int m and > 1 && m > mult && HasAny(w, c, t.Get(i, "Feat") ?? "")) mult = m;
+            if (t.GetInt(i, "Mult", 1) is int m and > 1 && m > mult && FeatsOf(t.Get(i, "Feat") ?? "").Any(has)) mult = m;
         return mult;
+    }
+
+    /// <summary>The feat rows a cell lists (feat.2da rows split by ";", or a range such as 3841-3855).</summary>
+    public static IEnumerable<int> FeatsOf(string cell)
+    {
+        if (cell.Length == 0 || cell == "****") yield break;
+        foreach (string part in cell.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            int dash = part.IndexOf('-', 1);
+            if (dash > 0 && int.TryParse(part[..dash], out int lo) && int.TryParse(part[(dash + 1)..], out int hi))
+            {
+                for (int f = lo; f <= hi && f - lo < 2000; f++) yield return f;
+            }
+            else if (int.TryParse(part, out int one)) yield return one;
+        }
     }
 
     /// <summary>What an age does to an ability at these stages: the body's loss, the mind's gain.</summary>
@@ -151,21 +178,7 @@ public static class ForkAging
     static bool ByFeat(World w, Aurora.Formats.TwoDA t, int row, Creature c) => HasAny(w, c, t.Get(row, "Feat") ?? "");
 
     /// <summary>Whether the creature has any feat a cell lists (feat.2da rows split by ";", or a range such as 3841-3855).</summary>
-    static bool HasAny(World w, Creature c, string cell)
-    {
-        if (cell.Length == 0 || cell == "****") return false;
-        foreach (string part in cell.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-        {
-            int dash = part.IndexOf('-', 1);
-            if (dash > 0 && int.TryParse(part[..dash], out int lo) && int.TryParse(part[(dash + 1)..], out int hi))
-            {
-                for (int f = lo; f <= hi && f - lo < 2000; f++)
-                    if (CreatureRules.HasFeat(w, c, f, ignoreUses: true)) return true;
-            }
-            else if (int.TryParse(part, out int one) && CreatureRules.HasFeat(w, c, one, ignoreUses: true)) return true;
-        }
-        return false;
-    }
+    static bool HasAny(World w, Creature c, string cell) => FeatsOf(cell).Any(f => CreatureRules.HasFeat(w, c, f, ignoreUses: true));
 
     /// <summary>Constitution carries hit points with it.</summary>
     static void Changed(World w, Creature c)
@@ -224,7 +237,20 @@ public static class ForkAging
             min = new[] { 1, 2, 3 }.Select(g => GroupRange(w, race, g).Min).ToArray(),
             max = GroupRange(w, race, 2).Max,
             stages = new[] { Value(w, race, "Middle"), Value(w, race, "Old"), Value(w, race, "Venerable") },
+            // Request 476: fork_age_scale's rows (Mult above 1): the age range grows by the biggest Mult whose feats the player picked.
+            scales = Scales(w),
         };
+
+    /// <summary>fork_age_scale's rows for the character screen: the feats and the Mult (rows of Mult 1 or less left out).</summary>
+    public static object[] Scales(World w)
+    {
+        var t = w.Resources.TwoDA("fork_age_scale");
+        var list = new List<object>();
+        for (int i = 0; i < t.RowCount; i++)
+            if (t.GetInt(i, "Mult", 1) is int m and > 1 && FeatsOf(t.Get(i, "Feat") ?? "").ToArray() is { Length: > 0 } feats)
+                list.Add(new { feats, mult = m });
+        return list.ToArray();
+    }
 
     /// <summary>A new character's age: what its player chose, kept within <see cref="StartingRange"/> while these rules are played.</summary>
     public static int Starting(World w, int race, int cls, int chosen, int scale = 1) =>
