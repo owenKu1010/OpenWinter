@@ -1054,17 +1054,17 @@ public partial class CharGenWindow : UiTheme.Window
         {
             var card = SelectCard.Create(c.Name, UiLanguage.F("d{0} hit die  ·  {1} + INT skill points", c.Int("hitDie"), c.Int("skillPoints")), ChargenModel.Icon(Session.Content, c.Icon), 38);
             card.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-            if (Chip.Restored(c.Int("restored")) is { } restoredTag) card.Trailing.AddChild(restoredTag);
-            if (c.Bool("caster")) card.Trailing.AddChild(Chip.Create("Spells", Palette.Magic));
+            if (Chip.Restored(c.Int("restored")) is { } restoredTag) card.Chips.AddChild(restoredTag);
+            if (c.Bool("caster")) card.Chips.AddChild(Chip.Create("Spells", Palette.Magic));
             card.Trailing.AddChild(FavoriteStar(c.Id));
-            if (m.Races.GetValueOrDefault(_n.Race)?.Int("favored", -1) == c.Id) card.Trailing.AddChild(Chip.Create("Favoured", Palette.Accent, tooltip: "Your race's favoured class: no multiclass experience penalty"));
+            if (m.Races.GetValueOrDefault(_n.Race)?.Int("favored", -1) == c.Id) card.Chips.AddChild(Chip.Create("Favoured", Palette.Accent, tooltip: "Your race's favoured class: no multiclass experience penalty"));
             card.Selected = c.Id == _n.Level.Class;
             int id = c.Id;
             if (c.Bool("prestige"))
             {
                 // Browsing only: shows the class's description without choosing it.
                 card.Disabled = true;
-                card.Trailing.AddChild(Chip.Create("Prestige", Palette.Plot));
+                card.Chips.AddChild(Chip.Create("Prestige", Palette.Plot));
                 var entry = c;
                 card.Pressed += () => ShowPrestige(entry);
             }
