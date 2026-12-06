@@ -444,7 +444,9 @@ public partial class CreatureAnimator : AnimationTree
         UpdateCastSequence();
         UpdateDrive((float)delta);
         _actionMoveGrace -= (float)delta;
-        if (_actionEnd > 0 && (_clock >= _actionEnd || GroundSpeed > 0.3f && _actionMoveGrace <= 0)
+        // 接口 503: a flier's own clips (ow_takeoff, ow_land, ow_glide, ow_dive) go on while it moves.
+        bool movesWithIt = _actionClip.Animation.ToString().StartsWith("ow_", StringComparison.Ordinal);
+        if (_actionEnd > 0 && (_clock >= _actionEnd || GroundSpeed > 0.3f && _actionMoveGrace <= 0 && !movesWithIt)
             && !(GroundSpeed <= 0.3f && EndCustomSequence()))
             StopAction(recoverSitting: GroundSpeed <= 0.3f);
         // StopAction fades out only a one-shot the graph is already playing. One fired in the same frame (a model
