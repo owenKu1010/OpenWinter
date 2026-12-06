@@ -39,15 +39,21 @@ public static class ForkGrisgol
     public const string FxTable = "fork_immune_fx";
 
     /// <summary>
-    /// Request 438 (MM3 Grisgol): a spell with a row in fork_immune_fx.2da (Spell, Kind, Dice, Type, Rounds) does that to a creature with spell immunity
+    /// Request 438 (MM3 Grisgol): a spell with a row in fork_immune_fx.2da (Spell, Kind, Dice, Type, Rounds, optional Local: a creature integer that must not be 0 for the row to count, and such a row beats the ones without it) does that to a creature with spell immunity
     /// (OW_SPELL_IMMUNE) instead of being shrugged off, whatever else it would do: Kind DAMAGE (Dice such as 2d6, Type a damage type name, no saving throw, "a touch
     /// attack with Erase hurts the golem 2d6") or INVISIBLE (Rounds: "Secret Page makes it invisible as the spell invisibility does"). True when it took the spell over.
     /// </summary>
     public static bool SpellEffect(World w, Creature c, GameObject? caster, int spell)
     {
         var t = w.Resources.TwoDA(FxTable);
+        // request 469/126: a row with Local (a creature integer, as in fork_charge) is only for creatures where it is not 0 and then beats the rows without one for the same spell,
+        // so the mud golem and the drakestone golem can each answer Stone to Mud in its own way; rows without Local are for every creature with spell immunity, as before.
+        for (int pass = 0; pass < 2; pass++)
         for (int r = 0; r < t.RowCount; r++)
         {
+            string local = t.Get(r, "Local").Trim();
+            if (local == "****") local = "";
+            if (pass == 0 ? local.Length == 0 || c.Locals.Ints.GetValueOrDefault(local) == 0 : local.Length > 0) continue;
             string descriptor = t.Get(r, "Descriptor").Trim();
             if (descriptor.Length > 0 ? !ForkSpellDescriptors.Has(w, caster, spell, descriptor) : t.GetInt(r, "Spell", -1) != spell) continue;
             string kind = t.Get(r, "Kind").Trim();

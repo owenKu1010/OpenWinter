@@ -457,4 +457,36 @@ public class ForkGolemTests
         cg.Locals.Ints[ForkAbsorb.GolemLocal] = 1;
         Assert.Equal(ForkAbsorb.Classic, ForkAbsorb.Absorb(cw, cg, Foe(cw, cg, 2), "hand", true));
     }
+
+    [DataFact]
+    public void AFxRowWithALocalIsOnlyForCreaturesWithItAndBeatsTheRowWithoutOneForTheSameSpell()
+    {
+        var (w, g) = Make();
+        const int Mud = 54;
+        var src = new MemorySource("fxlocal");
+        src.Set(ResKey.Of(ForkGrisgol.FxTable, ResType.TwoDA), System.Text.Encoding.UTF8.GetBytes(string.Join("\n", "2DA V2.0", "", "  Spell Kind Dice Type Rounds Descriptor Local",
+            $"0 {Mud} HEAL FULL **** **** **** ****",                      // for every creature that has spell immunity
+            $"1 {Mud} SLOW 2d6 **** **** **** OW_DRAKESTONE", "")));       // the drakestone golem answers it its own way
+        w.Resources.AddFirst(src); w.Resources.ClearCaches();
+        var k = EffectConstants.Of(w);
+        w.System<CombatSystem>().Dice = new ScriptedDice(1, 3, 3);
+        g.Locals.Ints[SpellDefense.SpellImmuneLocal] = 1;
+        g.CurrentHitPoints = g.MaxHitPoints - 30;
+        Assert.True(SpellDefense.MagicImmune(w, g, null, Mud));                              // no variable: the general row, it heals
+        Assert.Equal(g.MaxHitPoints, g.CurrentHitPoints);
+        Assert.DoesNotContain(g.Effects, e => e.Type == k["EFFECT_TYPE_SLOW"]);
+        g.CurrentHitPoints = g.MaxHitPoints - 30;
+        g.Locals.Ints["OW_DRAKESTONE"] = 1;
+        Assert.True(SpellDefense.MagicImmune(w, g, null, Mud));                              // with it: the row of its own, it is slowed and not healed
+        Assert.Contains(g.Effects, e => e.Type == k["EFFECT_TYPE_SLOW"]);
+        Assert.Equal(g.MaxHitPoints - 30, g.CurrentHitPoints);
+        // a table with only a Local row: a creature without the variable is not touched by it (and shrugs the spell off)
+        var only = new MemorySource("fxonly");
+        only.Set(ResKey.Of(ForkGrisgol.FxTable, ResType.TwoDA), System.Text.Encoding.UTF8.GetBytes(string.Join("\n", "2DA V2.0", "", "  Spell Kind Dice Type Rounds Descriptor Local", $"0 {Mud} HEAL FULL **** **** **** OW_DRAKESTONE", "")));
+        w.Resources.AddFirst(only); w.Resources.ClearCaches();
+        g.Locals.Ints["OW_DRAKESTONE"] = 0;
+        g.CurrentHitPoints = g.MaxHitPoints - 30;
+        Assert.True(SpellDefense.MagicImmune(w, g, null, Mud));
+        Assert.Equal(g.MaxHitPoints - 30, g.CurrentHitPoints);
+    }
 }
