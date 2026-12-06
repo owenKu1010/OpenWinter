@@ -148,6 +148,7 @@ public class ForkHomesTests : IDisposable
             Tag = name,
             Name = new LocString(name),
             Player = new PlayerSession { Connection = new NullConnection(), PlayerName = name },
+            Gold = 100000,
         };
         world.AddToArea(c, start, new Vector3(6, 6, 0), 0);
         return c;
@@ -772,7 +773,7 @@ public class ForkHomesTests : IDisposable
         var pc = Player(world, "hero");
         Assert.False(ForkHomes.AddRoom(world, pc), "not from the street");
         ForkHomes.Enter(world, pc);
-        for (int n = 0; n < ForkHomes.MaxExtraRooms; n++) Assert.True(ForkHomes.AddRoom(world, pc));
+        for (int n = 0; n < ForkHomes.MaxExtraRooms; n++) { Assert.True(ForkHomes.AddRoom(world, pc)); Assert.True(ForkHomes.GoToRoom(world, pc, 0)); }
         Assert.False(ForkHomes.AddRoom(world, pc));
         Assert.Equal(ForkHomes.MaxExtraRooms, ForkHomes.Rooms(world, pc));
         Assert.False(ForkHomes.GoToRoom(world, pc, ForkHomes.MaxExtraRooms + 1));
@@ -851,5 +852,62 @@ public class ForkHomesTests : IDisposable
         Assert.NotEqual(0, home.Are.GetInt("SunAmbientColor"));
         Assert.NotEqual(0, home.Are.GetInt("MoonAmbientColor"));
         Assert.Equal(0, ForkHomes.RoomOf(home));
+    }
+
+    [Fact]
+    public void AddingARoomCostsGoldAndTooLittleIsRefused()
+    {
+        var world = NewWorld();
+        var pc = Player(world, "hero");
+        ForkHomes.Enter(world, pc);
+        pc.Gold = ForkHomes.RoomCost(world, pc) - 1;
+        Assert.False(ForkHomes.AddRoom(world, pc));
+        Assert.Equal(0, ForkHomes.Rooms(world, pc));
+        pc.Gold = ForkHomes.RoomCost(world, pc) + 5;
+        Assert.True(ForkHomes.AddRoom(world, pc));
+        Assert.Equal(5, pc.Gold);
+        Assert.False(ForkHomes.AddRoom(world, pc), "rooms are built from the main room");
+    }
+
+    [Fact]
+    public void ThereIsNoYardWhenTheModuleHasNone()
+    {
+        var world = NewWorld();
+        var pc = Player(world, "hero");
+        ForkHomes.Enter(world, pc);
+        Assert.False(ForkHomes.YardOffered(world));
+        Assert.False(ForkHomes.AddYard(world, pc));
+        Assert.False(ForkHomes.HasYard(world, pc));
+    }
+
+    [Fact]
+    public void AGuestCannotOpenTheOwnersBoxesUnlessTheOwnerAllows()
+    {
+        var world = NewWorld();
+        var owner = Player(world, "hero");
+        var guest = Player(world, "friend");
+        var home = ForkHomes.Enter(world, owner)!;
+        var box = Assert.Single(home.ObjectsOf<Placeable>(), p => p.Tag == ForkHomes.StoreTag);
+        ForkHomes.SetAccess(world, owner, ForkHomes.AccessOpen);
+        Assert.True(ForkHomes.MayOpen(world, owner, box));
+        Assert.False(ForkHomes.MayOpen(world, guest, box));
+        Assert.True(ForkHomes.SetGuestStore(world, owner, true));
+        Assert.True(ForkHomes.MayOpen(world, guest, box));
+    }
+
+    [Fact]
+    public void ACompanionCanStayHomeAndComeAlongAgain()
+    {
+        var world = NewWorld();
+        var pc = Player(world, "hero");
+        var home = ForkHomes.Enter(world, pc)!;
+        var pal = new Creature { Tag = "pal", Name = new LocString("pal") };
+        world.AddToArea(pal, home, new Vector3(8, 6, 0), 0);
+        OpenWinter.Game.Society.AssociateService.Add(world, pc, pal, 2);
+        Assert.True(ForkHomes.Stay(world, pc, pal));
+        Assert.True(ForkHomes.Staying(world, pc, pal));
+        Assert.DoesNotContain(pal, OpenWinter.Game.Society.AssociateService.AllAssociates(world, pc));
+        Assert.True(ForkHomes.Recall(world, pc, pal));
+        Assert.Contains(pal, OpenWinter.Game.Society.AssociateService.AllAssociates(world, pc));
     }
 }
