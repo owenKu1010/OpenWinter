@@ -19,6 +19,7 @@
 
 | ApiLevel | 内容 |
 |---|---|
+| 121 | 需求 478（真龙的等级调整随年龄，只 PnP，无新脚本名字）：`fork_dragon` 加选填栏 `LA`（该年龄段的总等级调整，从那一列的 HD 起生效；空或 `****`＝沿用原来的 LA 来源）。PnP 的真龙，OW Info 的 LevelAdjustment／TotalLA、规则信息都用目前年龄段的 LA（脚本用 `OW_CreatureInfo(oPC, "LevelAdjustment")`；`"TotalLA"` 是它加引擎模板的 LA，不含 PRC 自己 templates.2da 的）；`Get2DAString("ecl","LA",种族行)` 不变（PRC 的 Get2DACache 以种族行为键全局共用，不能按龙的年龄答），所以 PRC 的经验与 ECL 要等 `inc_ecl` 的 GetTotalLA 改成在 OW 引擎、ApiLevel ≥ 121 时读 `OW_CreatureInfo(oPC, "LevelAdjustment")` 才会照年龄算。升龄后 LA 变了不扣经验、不降级，只改之后的需求。经典规则照 ecl.2da。 |
 | 118 | 需求 477（行为修正，没有新脚本名字）：墮落职业（需求 420）不再收走 PRC 放进每个职业专长表的通用专长（骑乘选单 1089、改代码开关 2285、结束魔法效果 2468、跳跃 2884、战斗招式等）：战士（4）和盗贼（8）的专长表都「给」（给予清单或到等级给）的专长算通用，`ProgressionRules.IsUniversalClassFeat(w, feat)` 回 true（快取，资源改了就重算）；`ForkFallen.Lost` 遇通用专长回 false，职业独有专长照旧失去。只 PnP（墮落本来就只 PnP）。 |
 | 117 | 需求 476（行为修正，无新名字）：建角时的年龄也照 `fork_age_scale` 的倍率——服务器在角色拿到专长后再夹年龄（龙裔狗头人可到原上限的 5 或 10 倍）；`ForkAging.ScaleOf` 算同一个倍率；建角信息（race 的 `aging`）多一栏 `scales: [{feats:[专长…], mult}]`（Mult 大于 1 的行），客户端选了专长后年龄范围与阶段按选中的最大 mult 放大，旧服务器没有这栏就照旧。只 PnP。 |
 | 116 | 需求 472：职业先决 `cls_pres_*` 新 ReqType `POWER`（ReqParam1＝spells.2da 行，一个灵能异能）：任一显能职业会这个异能（学会、给的、借的）就算；只 PnP，说明“Requires the ability to manifest …”。 |
@@ -656,7 +657,7 @@
 | SwimSpeed、BurrowSpeed | 游泳、掘地速度（尺），0＝没有 |
 | Darkvision、Blindsight | 尺；0＝没有，−1＝不限距离（经典规则） |
 | LightFeet | 生物自己发的光伸多远（尺，`OpenWinter.Light`），0＝没有 |
-| LevelAdjustment | 种族的等级调整，照目前规则：PnP 有填 `racialtypes` 的 ForkPnpLA 就是它，不然 `ecl.2da` 的 LA（不含模板与买断） |
+| LevelAdjustment | 种族的等级调整，照目前规则：PnP 有填 `racialtypes` 的 ForkPnpLA 就是它，不然 `ecl.2da` 的 LA；PnP 的真龙用目前年龄段 `fork_dragon` 的 LA 栏（需求 478，有填才换）（不含模板与买断） |
 | TemplateLA | 引擎模板（`fork_template`，需求 332）的等级调整合计；PRC 自己 templates.2da 的不算 |
 | TotalLA | LevelAdjustment＋TemplateLA |
 | FlyMode | 0＝没有飞行模式（不会飞、经典规则或 `OW_FLY_OWNED`），1＝有、关着，2＝开着（要飞或在空中） |
@@ -2859,7 +2860,7 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 | `fork_knack` | Feat Class | 龙伙伴的法术天赋：看哪个职业的等级 |
 | `fork_knacklist` | Color Spell | 各色龙会的奥术 |
 | `fork_reduction` | Kind Id Amount Bypass Check | 伤害减免照 3.5 原书改成条件式（只在 PnP）。**引擎自带一份**（`ForkReductionTable.cs`），不用放进 hak；放了同名 2da 就整张取代自带的。Kind 为 `spell`（Id 是 spells.2da 行）、`appearance`（Id 是 appearance.2da 行）或 `race`（Id 是 racialtypes.2da 行：种族天生的减免，游戏放在角色皮肤上；Amount 用来认出皮肤上哪一条是种族的，其余的不动；外观有对应行时外观优先）或 `feat`（Id 是 feat.2da 行：该专长本身给的减免，游戏资料没给的，Amount 与 Bypass 就是全部）；Bypass 用 `magic` `epic` `good` `evil` `lawful` `chaotic` `silver` `coldiron` `adamantine` `bludgeoning` `piercing` `slashing` `grounded`（需求 393，E53：攻击者没在飞；`feat` 行 Bypass 写 `grounded` 就是「只对飞行的攻击者生效」的减免，如气精通 1/grounded），`+` 表示同时要、`\|` 表示任一、`-` 表示什么都穿不过；Amount 填了就取代游戏原本的数值，`****` 保留；Check 是该行的标签（spells.2da 的 Label、appearance.2da 的 LABEL、racialtypes.2da 的 Label、feat.2da 的 LABEL）必须含有的字（`+` 全部、`\|` 任一），对不上就不套用，防别的 hak 在同一行放了别的东西。表里没有的，+1～+5 当魔法、+6 以上当传奇 整套照原书的伤害减免可在 PnP 子规则里单独关掉（`PnpRule.DamageReduction`＝25，`OW_PNP_OFF` 第 25 位）：关掉后同经典，按武器 +N 判定，本表不作用。 `race` 列有数值时，该种族即使皮肤上没有这条减免也照给（外形列优先）。 |
-| `fork_dragon` | Race HD Age 属性、Natural、DR、SR 等（选填 Appearance Scale） | 真龙种族的年龄阶段。选填栏（需求 410）：Appearance（appearance.2da 行号）与 Scale（百分比，100＝模型原大）是那个年龄段的外观与视觉缩放：龙没变形、也不在带自己外观的形态里时，引擎每秒把外观与缩放换成现年龄那一列的（年龄变了、变形结束、脚本或装备改了外观都会再套回），年龄没填外观就还回原来的；体型不动（Size 栏由种族脚本设）。哪个年龄用哪个龙模型要内容那边查 |
+| `fork_dragon` | Race HD Age 属性、Natural、DR、SR 等（选填 Appearance Scale） | 真龙种族的年龄阶段。选填栏（需求 410）：Appearance（appearance.2da 行号）与 Scale（百分比，100＝模型原大）是那个年龄段的外观与视觉缩放：龙没变形、也不在带自己外观的形态里时，引擎每秒把外观与缩放换成现年龄那一列的（年龄变了、变形结束、脚本或装备改了外观都会再套回），年龄没填外观就还回原来的；体型不动（Size 栏由种族脚本设）。哪个年龄用哪个龙模型要内容那边查。选填栏 LA（需求 478，只 PnP）：该年龄段的总等级调整，从那一列的 HD 起生效，空或 `****` 沿用原来的 LA 来源；PnP 时用现年龄那一列（见版本表 121） |
 | `fork_language` | Name 等（选填 Secret Syllables Opener Closer Laugh Gesture） | 语言，最多 992 行（需求 351；角色学会的语言记在局部整数里，每个 31 种：`ZH_LANG` 是 0–30 行，照旧；`ZH_LANG1` 是 31–61，`ZH_LANG2` 是 62–92，依此类推到 `ZH_LANG31`。脚本别自己算位元，用 `OW_LanguageKnown`／`OW_LanguageLearn`。`cls_pres` 的 LANG 行号可超过 30；LANGPICK 的 ReqParam1 照旧是 0–30 行的位元，写成带 `;` 的清单（`5;40`，只有一项写 `40;`）就是行号清单）；Secret 1＝秘密语言（德鲁伊语），种族的 `*` 选不到，听不懂时也不给语气与肢体。Syllables 假话音节（空格分开）、Opener／Closer／Laugh 口头禅、Gesture 肢体（`;` 分开、照 `fork_lang_mood` 行序；填 strref 时是第一行的，后面依序）；格子可填 strref 或直接写字。PnP 下聊天（说话、耳语、喊叫）、`SpeakString`、对话树 NPC 台词照语言过滤：懂的人看到原句（不是通用语时带〔语言名〕），不懂的人只收到假话，原句不送；对话树台词队伍里同区域有人懂就照常；DM 一律看到原句。聊天协定可带语言与“当谎话说”（旧客户端不带就用平常的语言）。种族自带的语言写在 `racialtypes` 的 ForkLangAuto、ForkLangBonus；已有角色进入游戏时补上 ForkLangAuto，不收回已学的 |
 | `fork_creature_lang` | Tag Appearance Race Langs（选填 IntCommon Telepathy Tongues Speaks） | 哪种生物会说什么语言（Langs `"0;18"`）。三栏只填一栏，先 Tag 再外观再种族，取最先符合的；生物自己的 `OW_LANGS` 优先。IntCommon＝智力到这个数另外会通用语；Telepathy＝心灵感应的尺数；Tongues 1＝常时巧言术；Speaks 0＝只听得懂、不会说（需求 349）。PnP |
 | `fork_feat_lang` | Feat Language | 有 Feat 的生物就会说那种语言（需求 393，E54；只 PnP）：Language＝`fork_language` 行号；一个专长可有多行。不写进角色学会的语言，只算「会说」（`OpenWinter.LanguageKnown`、`cls_pres` 的 LANGPICK、听得懂都认）。可没有这张表 |

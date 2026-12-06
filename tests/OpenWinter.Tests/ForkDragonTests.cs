@@ -328,4 +328,45 @@ public class ForkDragonTests
         var later = ProgressionRules.Plan(w, pc, new LevelChoice { Class = ForkDragons.DragonClass });
         Assert.Equal(NwRules.ClassSorcerer, Assert.Single(later.Spells).LearnInto);
     }
+
+    [DataFact]
+    public void ADragonsLevelAdjustmentFollowsItsAgeUnderTabletopRules()
+    {
+        // Request 478: fork_dragon.2da LA, the age's total level adjustment (MM: black 3/3/3/4 then none from young adult, blue 4/4/5/0)
+        using var f = new ModuleTransitionTests.Fixture();
+        var (session, _) = f.Join("Drake");
+        var w = f.Server.World;
+        var source = new MemorySource("fork dragon la");
+        source.Set(ResKey.Of("fork_dragon", ResType.TwoDA), Table("2DA V2.0||   Race HD Age LA|"
+            + "0 6 4 0 3|1 6 7 1 3|2 6 10 2 3|3 6 13 3 4|4 6 16 4 0|5 7 4 0 4|6 7 7 1 4|7 7 10 2 5|8 7 13 3 0|9 8 4 0 ****|10 8 7 1 2|"));
+        w.Resources.AddFirst(source);
+        w.Resources.ClearCaches();
+        Creature Drake(int race, int dice)
+        {
+            var c = new Creature { Race = (ushort)race };
+            c.Classes.Add(new CreatureClass { Class = ForkDragons.DragonClass, Level = dice });
+            return c;
+        }
+        int ecl = w.Resources.TwoDA("ecl").GetInt(Race, "LA", 0);
+        foreach (var (dice, la) in new[] { (4, 3), (7, 3), (10, 3), (13, 4), (16, 0), (30, 0) })
+            Assert.Equal(la, ForkLevelAdjustment.Of(w, Drake(Race, dice)));              // black: each age's own
+        Assert.Equal(new[] { 4, 4, 5, 0 }, new[] { 4, 7, 10, 13 }.Select(d => ForkLevelAdjustment.Of(w, Drake(7, d))).ToArray());   // blue: none at 13 dice
+        Assert.Equal(ForkLevelAdjustment.OfRace(w, 8), ForkLevelAdjustment.Of(w, Drake(8, 4)));      // **** keeps the old source
+        Assert.Equal(2, ForkLevelAdjustment.Of(w, Drake(8, 7)));
+        Assert.Equal(w.Resources.TwoDA("ecl").GetInt(1, "LA", 0), ForkLevelAdjustment.Of(w, new Creature { Race = (ushort)1 }));   // a race with no dragon rows: as before
+
+        var young = Drake(Race, 13);
+
+        // classic rules: ecl.2da's, whatever the age
+        w.Module.Locals.Ints[OpenWinter.Game.Skills.SkillSystem.ClassicRulesVariable] = 1;
+        Assert.Equal(ecl, ForkLevelAdjustment.Of(w, young));
+    }
+
+    [DataFact]
+    public void WithoutAnLaColumnADragonKeepsItsRacesAdjustment()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var pc = Dragon(f, out var w, 14);                                           // the table has no LA column
+        Assert.Equal(ForkLevelAdjustment.OfRace(w, Race), ForkLevelAdjustment.Of(w, pc));
+    }
 }

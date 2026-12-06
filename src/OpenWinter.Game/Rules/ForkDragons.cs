@@ -62,6 +62,17 @@ public static class ForkDragons
     /// <summary>The sorcerer caster level of its age (the Caster column; 0 none): see <see cref="ForkExtraCasterLevels"/>.</summary>
     public static int InnateCasterLevel(World w, Creature c) => Value(w, c, "Caster");
 
+    /// <summary>
+    /// Request 478: the dragon's total level adjustment at its present age (the LA column; empty or **** none), null when it has none
+    /// or the creature is no true dragon. Polymorph does not change it.
+    /// </summary>
+    public static int? AgeLA(World w, Creature c)
+    {
+        int r = AgeRow(w, c);
+        if (r < 0) return null;
+        return int.TryParse(w.Resources.TwoDA(Table).Get(r, "LA").Trim(), out int la) ? la : null;
+    }
+
     /// <summary>The age category, 0 wyrmling to 11 great wyrm, or -1 for anything but a true dragon.</summary>
     public static int Age(World w, Creature c) => Row(w, c) is int r and >= 0 ? w.Resources.TwoDA("fork_dragon").GetInt(r, "Age", 0) : -1;
 
