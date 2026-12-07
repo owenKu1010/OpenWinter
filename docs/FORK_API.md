@@ -19,6 +19,7 @@
 
 | ApiLevel | 内容 |
 |---|---|
+| 456 | 需求 683：`fork_form` 保留装备型形态（keep）的选填列 `SetStr`、`SetDex`、`SetCon`：形态期间基础力敏体就是这个值（装备与法术照常叠加），生命值不变。与需求 657 共用；同时修正 657 换属性时不再叠自己种族的调整（改用蓝图种族的）。 |
 | 455 | 需求 658 补：`fork_shiftprofile` 的 `Duration`=day 固定 24 小时；有换生灵化形专长 4561 的角色，PRC8 第 7 号旧形态清单搬进 `changeshape`。 |
 | 454 | 需求 657–661 补：规则名可分支（`changeshape_feyri`），同族（下划线前）共用图鉴与记下的形态；同一法术列在几条规则时取角色拥有的那条。 |
 | 453 | 需求 669：符文环的主动能力（岩石种族 168–170 页）。`gnomecharm`：侏儒吟游诗人花 1 次吟游诗人音乐（标准动作）施放魅惑怪物，施法者等级＝诗人等级；`goliathword`：整轮动作向另一个话语之环里的生物传一句话（至多 100 字），对方可回一次。请求 `runecircle-list`、`runecircle-use` {id, target, text}，回通知 `runecircle-state`（进出这两种环时服务器主动发）；脚本 `OW_RuneCircleUse`；事件 `OW_ON_RUNEWORD`（`TARGET`、`TEXT`）。 |
@@ -3444,6 +3445,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_ON_DAMAGE_ABSORBED` | NWNX 事件，对象＝抗性挡下伤害的生物：TYPE、AMOUNT、TAG、DAMAGER（需求 563-13，结算完才发） |
 | `OW_ON_SHAPE_RESUMED` | NWNX 事件，对象＝力场消失后变回形体的生物：SPELL_ID、CREATOR（需求 564-15） |
 | `OW_SOUL_DESTROYED` | 生物整数 1：灵魂毁灭，不能复活（DM 除外；需求 564-14） |
+| `OW_FORM_SET_STR` / `OW_FORM_SET_DEX` / `OW_FORM_SET_CON` | 角色整数：当前形态直接给定的属性值（456） |
 | `OW_RUNEWORD_REPLY` | 角色整数：可以回话的对象（453） |
 | `OW_ON_RUNEWORD` | 事件：话语之环传出一句话（453） |
 | `OW_SHIFT_GRANT` / `OW_SHIFT_GRANT_CL` | 角色局部变量：法术临时授予的变身规则与施法者等级，用一次即清（451） |

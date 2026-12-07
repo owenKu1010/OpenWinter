@@ -11,6 +11,8 @@ namespace OpenWinter.Game.Rules;
 /// any polymorph; "keep": no polymorph, the creature keeps its gear and its casting, only the looks and the effects change),
 /// Poly (polymorph.2da row, poly mode), Appearance (appearance.2da row, keep mode, **** keeps it), Size (creature size,
 /// keep mode, **** keeps it), Str Dex Con (ability changes: keep mode adds them as effects; poly mode adds them to the creature's own scores, OW_FORM_ADD with OW_FORM_STR/DEX/CON, over the form's own from polymorph.2da),
+/// SetStr SetDex SetCon (request 683, keep mode, optional: the score the form's body has in place of the creature's own, MM
+/// "alternate form"; equipment and spells add to it, hit points stay),
 /// Speed (request 446: percent of its normal walking speed, 100 or **** unchanged; a dragon in a man's shape walks slower or faster),
 /// NatAC (natural armour), DR and DRBypass (as fork_template: banded by Hit Dice, "5/silver"), Resist ("Fire:5;Cold:5"),
 /// Feats (the form's feats, ";" between, taken off with the form), Natural (fork_natural rows, row number or Label, ";"
@@ -283,6 +285,9 @@ public static class ForkForms
                 SetInt(c, SizeWasLocal, c.Size + 1);
                 c.Size = size;
             }
+            string[] set = ["SetStr", "SetDex", "SetCon"];
+            for (int a = 0; a < 3; a++)
+                if (Int(w, row, set[a]) is > 0 and var score) SetInt(c, ForkBodyScores.Locals[a], score);   // request 683
         }
 
         Effect New(string type, params int[] ints)
@@ -390,6 +395,7 @@ public static class ForkForms
         foreach (var name in List(c.Locals.Strings.GetValueOrDefault(SpecialTextsLocal) ?? "")) Forget(c, name);
         if (c.Locals.Ints.ContainsKey(AddedLocal))
             foreach (var name in new[] { CreatureRules.FormAddLocal, "OW_FORM_STR", "OW_FORM_DEX", "OW_FORM_CON", AddedLocal }) Forget(c, name);
+        foreach (var name in ForkBodyScores.Locals) Forget(c, name);
         foreach (var name in new[] { FormLocal, SwarmLocal, ActionLocal, RuinedLocal, DroppedLocal, FeatsLocal, SpecialIntsLocal, SpecialTextsLocal, SpecialsLocal, CastLocal, GearLocal, ControlLocal }) Forget(c, name);
     }
 

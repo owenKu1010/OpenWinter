@@ -37,7 +37,7 @@ public class ForkShiftTests
         Assert.Equal(ForkShift.Done, ForkShift.To(w, pc, "nw_wolf", "wild", 0));
         Assert.Equal((int)wolf!.GetInt("Appearance_Type"), pc.AppearanceType);
         Assert.Equal("wild", ForkShift.State(pc)!.Profile);
-        Assert.Equal((int)wolf.GetInt("Str"), pc.PolymorphForm!.Str);              // the form's Strength
+        Assert.Equal((int)wolf.GetInt("Str"), CreatureRules.BaseAbility(w, pc, NwRules.AbilityStr));              // the form's Strength
         Assert.Equal(wis, CreatureRules.BaseAbility(w, pc, NwRules.AbilityWis));
         Assert.Equal(max, CreatureRules.MaxHitPoints(w, pc));                       // hit points are kept
         Assert.True(pc.Equipment.Keys.All(s => s >= EquipSlot.CreatureLeft));       // the gear melds

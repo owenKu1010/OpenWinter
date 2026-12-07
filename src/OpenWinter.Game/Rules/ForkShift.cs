@@ -15,6 +15,8 @@ public sealed record ShiftProfile(string Label, int Row, bool ReplaceAbilities, 
 public sealed class ShiftState
 {
     public string Profile = "", Form = "";
+    /// <summary>The blueprint's racial type, whose adjustments go with its scores.</summary>
+    public int FormRace;
     /// <summary>The equipment stayed on (and may be changed).</summary>
     public bool GearKept;
     /// <summary>No speech and no hands fit for gestures (Natural Spell makes up for both).</summary>
@@ -191,7 +193,7 @@ public static class ForkShift
         var state = new ShiftState
         {
             Profile = rules.Label, Form = parts[2], GearKept = keep && Upright.Contains((int)N("Race")),
-            NoSpeech = rules.NoSpeech,
+            NoSpeech = rules.NoSpeech, FormRace = (int)N("Race"),
         };
         return (TwoDA.Parse(Encoding.ASCII.GetBytes(text)), state, rules, utc);
     }
