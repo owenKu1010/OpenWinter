@@ -10,7 +10,7 @@ namespace OpenWinter.Game.Rules;
 /// phylactery: MM p.167, Libris Mortis). The book rules only (<see cref="ForkRaceGaps.Tabletop"/>); under the classic
 /// rules nothing happens and a script keeps doing it its own way. A player's character (request 672) keeps its own body and
 /// things: it stays dead until the time is up, then is raised where the binding says, with full hit points (one hit point for a
-/// coffin's Hours, MM p.253). Respawned or raised before that, nothing more happens. fork_rebirth's optional PCHours is the
+/// coffin's Hours, MM p.253). Respawned or raised before that, nothing more happens. with the rule PlayerQuickRebirth chosen its optional PCShortHours is the wait instead. fork_rebirth's optional PCHours is the
 /// game hours a player's character waits instead of the days or Hours.
 /// <list type="bullet">
 /// <item>Bound by <see cref="Bind"/> (OW_SetRebirth): the creature's string local <see cref="AnchorLocal"/> = the tag of the
@@ -101,6 +101,7 @@ public sealed class ForkRebirth : IWorldSystem
                 if (home.Length == 0) home = Cell(rows, r, "Home");
                 if (int.TryParse(Cell(rows, r, "Hours"), out int rowHours)) hours = Math.Max(0, rowHours);   // 672: a vampire at its coffin
                 if (int.TryParse(Cell(rows, r, "PCHours"), out int rowPc)) playerHours = Math.Max(0, rowPc);
+                if (w.Pnp(PnpRule.PlayerQuickRebirth) && int.TryParse(Cell(rows, r, "PCShortHours"), out int rowShort) && rowShort > 0) playerHours = rowShort;   // request 701
                 anchor = a;
                 free = a.Length == 0;
                 if (a.Length > 0 || free) break;
