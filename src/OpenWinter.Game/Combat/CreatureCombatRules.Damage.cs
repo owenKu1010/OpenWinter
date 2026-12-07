@@ -21,6 +21,19 @@ public sealed partial class CreatureCombatRules
         if (a.Thrown && a.Weapon != null && NetWeapon.IsNet(_w, a.Weapon.BaseItem)) return d;   // a net only entangles
         if (KensaiRules.HarmsNothing(a)) return d;                // brilliant energy against undead, constructs, objects
         int mult = AlagharRules.Multiplier(a, (critical ? Math.Max(1, Critical(a).Multiplier) : 1) + ForkFlight.DiveExtra(a) + (a.ViciousStrike ? 1 : 0) + (a.SetAgainstCharge ? 1 : 0) + a.MountedCharge + ForkNextAttack.DoubleDamage(c, a.Target));
+        // request 684: a blade of energy deals only that (a critical multiplies it, sneak attack still adds, as to any weaponlike spell)
+        if (!a.Ranged && ForkTouchWeapon.IsBlade(_w, a.Weapon) && ForkTouchWeapon.Damage(a.Weapon!) is { Count: > 0 } energy)
+        {
+            for (int m = 0; m < mult; m++)
+                foreach (var (type, count, faces, flat) in energy)
+                {
+                    int rolled = (count > 0 ? a.Dice.Roll(count, faces) : 0) + flat;
+                    d.WeaponRoll += rolled;
+                    d.Add(type, rolled);
+                }
+            SneakAttack(a, d, energy[0].Type);
+            return d;
+        }
         int baseType = PhysicalType(a, s);
         // A spiked shield bashes with its spikes (SRD "Shield, Spiked"): the blow is piercing rather than bludgeoning.
         if (s.Wield == ForkShieldBash.WieldShield && a.Weapon is { } spikedShield && OpenWinter.Game.Rules.ForkGear.Spiked(spikedShield))
