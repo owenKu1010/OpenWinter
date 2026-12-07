@@ -98,18 +98,31 @@ public static class ForkLuckFeats
         save is >= 1 and <= 3 && Rows(w, c).Any(r => r.Roll == "unbelievable") && Left(w, c) > 0 && !ForkLegendLoc.NoLuck(w, c)
         && CreatureRules.BaseSave(w, c, save) == Math.Min(CreatureRules.BaseSave(w, c, 1), Math.Min(CreatureRules.BaseSave(w, c, 2), CreatureRules.BaseSave(w, c, 3))) ? 2 : 0;
 
+    /// <summary>The attack whose damage is being dealt (set by combat), for good karma.</summary>
+    [ThreadStatic] internal static Combat.AttackOutcome? Blow;
+
+    /// <summary>Request 743-2: +5 luck on the saves of the creature's items while it has luck points for the feat that guards them.</summary>
+    public static int ItemGuard(World w, Creature c) => Rows(w, c).Any(r => r.Roll == "sunder") && Left(w, c) > 0 && !ForkLegendLoc.NoLuck(w, c) ? 5 : 0;
+
     /// <summary>
-    /// Request 736-4 (good karma, "redirect"): a blow that hits an adjacent friend lands on the creature with the feat instead, half as
-    /// much again. True when one took it.
+    /// Requests 736-4 and 743-3 (good karma, "redirect"): an attack that hits an adjacent friend is turned on the creature with the
+    /// feat, which must be within the attacker's reach (a ranged attack: its area). The same attack roll goes against the new target's
+    /// armour class: a hit deals half as much again, a miss deals nothing. True when the friend was spared.
     /// </summary>
     public static bool Redirect(World w, Creature hit, uint damager, IReadOnlyDictionary<int, int> byType)
     {
-        if (hit.Area == null || damager == hit.Id || !Combat.ForkClassRules.Pnp(w) || w.Resources.TwoDA(Table) is not { RowCount: > 0 }) return false;
+        if (Blow is not { } o || o.Context.Target != hit || hit.Area == null || damager == hit.Id || !Combat.ForkClassRules.Pnp(w)
+            || w.Resources.TwoDA(Table) is not { RowCount: > 0 }) return false;
+        var attack = o.Context;
+        var combat = w.System<Combat.CombatSystem>();
         var guard = hit.Area.Objects.OfType<Creature>().FirstOrDefault(g => g != hit && g.Id != damager && !g.IsDead && !g.IsDying
             && System.Numerics.Vector3.Distance(g.Position, hit.Position) <= 2.5f && w.Factions.IsFriendOf(g, hit) && !w.Factions.IsEnemyOf(g, hit)
-            && byType.Values.Any(v => v > 0) && Take(w, g, "redirect"));
+            && (attack.Ranged || combat.Threatens(attack.Attacker, g)) && byType.Values.Any(v => v > 0) && Take(w, g, "redirect"));
         if (guard == null) return false;
-        HitPoints.Damage(w, guard, damager, byType.ToDictionary(x => x.Key, x => x.Value > 0 ? x.Value * 3 / 2 : x.Value));
+        Blow = null;
+        var against = combat.Rules.Context(attack.Attacker, guard, attack.Weapon, false, attack.Dice);
+        if (o.Roll == 20 || o.Roll != 1 && o.Roll + o.AttackBonus >= combat.Rules.ArmorClass(against))
+            HitPoints.Damage(w, guard, damager, byType.ToDictionary(x => x.Key, x => x.Value > 0 ? x.Value * 3 / 2 : x.Value));
         return true;
     }
 

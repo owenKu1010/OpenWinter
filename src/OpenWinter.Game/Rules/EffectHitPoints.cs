@@ -323,6 +323,7 @@ public static class HitPoints
         world.After(0, () => { if (target is not Creature { IsDead: true }) world.RunEvent(target, target is Creature ? "ScriptDamaged" : "OnDamaged", ctx); });
         Damaged?.Invoke(target, damager, dealt, total);
         world.System<ForkRollLog>().Hurt(target, damager, spellId, total);   // 689
+        if (target is Creature carrier) ForkItemSaves.Struck(world, carrier, spellId, total);   // request 743-2
 
         CheckDeath(world, target, damager, before, spellId);
         return before - Current(target) + softened;      // 732: what became nonlethal was dealt too
