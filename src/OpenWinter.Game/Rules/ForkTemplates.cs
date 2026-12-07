@@ -821,7 +821,7 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
         return null;
     }
 
-    static int? Constant(EffectConstants k, string prefix, string name)
+    internal static int? Constant(EffectConstants k, string prefix, string name)
     {
         string key = prefix + name.Trim().ToUpperInvariant().Replace(' ', '_');
         try { return k[key]; } catch (KeyNotFoundException) { return null; }

@@ -91,7 +91,7 @@ public sealed partial class ForkTemplates
     }
 
     /// <summary>A skill's row from a skills.2da row number or Label (blanks and underscores ignored, any case); -1 when there is none.</summary>
-    static int SkillRow(World w, string name)
+    internal static int SkillRow(World w, string name)
     {
         if (int.TryParse(name, out int row)) return row;
         var t = w.Resources.TwoDA("skills");
