@@ -61,7 +61,7 @@ GROUPS = [g[:5] + (g[5] + ' ' + _EXTRA.get(g[0], ''),) for g in GROUPS]
 
 # 接口已做完、资料已填的变体（不再标「待接口」）：12-07 夜 603／609／610／613
 FILLED = set('''AquaticFastMovementBarbarian AquaticFastMovementMonk AquaticFastMovementScout SubTieflingIncarnateL1 SubTieflingIncarnateL3
- SubTieflingIncarnateL7 SubHalflingTotemistL1 SubHalflingDruidL13 EarthCompanion SubGoliathDruidL6 SubHalfOrcDruidL1 PaladinOfFreedom PaladinOfLiberty'''.split())
+ SubTieflingIncarnateL7 SubHalflingTotemistL1 SubHalflingDruidL13 EarthCompanion SubGoliathDruidL6 SubHalfOrcDruidL1 PaladinOfFreedom PaladinOfLiberty SwiftAndDeadly FriendsEvasion'''.split())
 
 
 def build_map(base=IF_BASE):

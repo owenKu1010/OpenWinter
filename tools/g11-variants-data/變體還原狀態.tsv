@@ -237,7 +237,7 @@ WaterWalking	ALT	5	PART
 Antiquarian	ALT	8	NONE	29117(古物收藏)
 SpellbreakSong	ALT	1	NONE	29118(破法曲(Su))
 ArcaneStunt	ALT	60	NONE	29119(奥术特技(Sp))
-SwiftAndDeadly	ALT	60	NONE	29120(致命迅捷)
+SwiftAndDeadly	ALT	60	PART	29120(致命迅捷)
 VenomousBlood	ALT	112	NONE	29121(虫族之血(Su))
 Breathstealer	ALT	8	NONE	29122(喷吐小偷(Ex))
 GnomeFoe	SUBLEVEL	7	FULL	

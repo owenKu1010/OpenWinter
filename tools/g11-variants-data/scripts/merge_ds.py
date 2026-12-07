@@ -4,6 +4,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 DS = os.path.join(HERE, 'ds_out'); OUT = os.path.join(HERE, 'merged')
 os.makedirs(OUT, exist_ok=True)
 FIX = {
+  ('SwiftAndDeadly', 'SetLocal'): 'int:OW_SWIFT_DEADLY=1',   # 需求 617（J3 zh-api-combat 593c7de6）：主副手命中同目标得一次迅捷 5 尺步
+  ('SubRilkanRogueL1', 'SetLocal'): 'int:OW_FLANK_EXTRA=2',   # 需求 617：夹击加值 +2→+4（其他鳞族盟友也算夹击没做）
   ('CityDwellerBarbarian', 'SkillAdd'): '21;40;55;30',   # 技能 id：0 驯服动物、21 翻滚、27 骑术、30 察言观色、39 生存、40 收集情报、51 知识自然、52 知识地城、55 知识本地、56 知识地理、58 知识位面（需求 605，J6 470）
   ('CityDwellerBarbarian', 'SkillDrop'): '27;0;51;39',
   ('CityDwellerDruid', 'SkillAdd'): '21;40;55;30',   # 技能 id：0 驯服动物、21 翻滚、27 骑术、30 察言观色、39 生存、40 收集情报、51 知识自然、52 知识地城、55 知识本地、56 知识地理、58 知识位面（需求 605，J6 470）

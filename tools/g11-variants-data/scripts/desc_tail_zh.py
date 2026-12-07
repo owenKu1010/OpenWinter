@@ -157,7 +157,8 @@ g('VoiceOfTheCityDruid VoiceOfTheCityRanger', '沟通检定')
 g('AquaticWoodlandStrideDruid AquaticWoodlandStrideRanger', '水中困难地形规则')
 g('WaterWalking', '水上行走的距离上限与可分摊两回合（目前能力本身已实作，不限距离）')
 g('Antiquarian', '只记录了失去的寻找陷阱；估价未实作')
-g('SpellbreakSong ArcaneStunt SwiftAndDeadly VenomousBlood Breathstealer', '这项效果')
+g('SpellbreakSong ArcaneStunt VenomousBlood Breathstealer', '这项效果')
+done('SwiftAndDeadly')
 
 _PAT = re.compile(r"[（(](?=[A-Z][a-z][A-Za-z'\-]*_)")
 
