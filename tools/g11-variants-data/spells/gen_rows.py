@@ -73,6 +73,16 @@ def main():
         out[row] = c
         tlk += [(row, 'name', name), (row, 'desc', desc)]
         act.append(('****', row, '****', 'Swift', '****', '****'))
+    # 无专长、fork_spelllike 给的能力（pool_spells.py，行号固定）
+    import pool_spells
+    for row, script, rng, tt, cost, suffix, name, desc in pool_spells.spell_rows():
+        assert row not in out, row
+        c = dict(shape)
+        c.update(Label='ZH_G11_' + suffix, Name=f'TLK:{row}:name', SpellDesc=f'TLK:{row}:desc', ImpactScript=script,
+                 HostileSetting='0', Range=rng, TargetType=tt, FeatID='****', School='T')
+        out[row] = c
+        tlk += [(row, 'name', name), (row, 'desc', desc)]
+        act.append(('****', row, '****', cost, '****', '****'))
     json.dump(out, open(os.path.join(HERE, 'rows.json'), 'w', encoding='utf8'), ensure_ascii=False, indent=1)
     for fn, head, rows in (('tlk_zh.tsv', ('row', 'field', 'text'), tlk), ('feat_cols_add.tsv', ('Feat', 'Column', 'Value'), feat),
                            ('spellaction_add.tsv', ('Feat', 'Spell', 'School', 'Cost', 'Uses', 'Local'), act)):
