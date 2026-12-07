@@ -162,7 +162,8 @@ public class ForkZoneSenseTests
         Assert.Equal(30f, ForkAreaLight.Sight(w, watcher, hider, 30f));
 
         var e = AoeEffect(w);
-        Assert.Null(ForkAreaLight.Light(e, 201));
+        Assert.Null(ForkAreaLight.Light(e, 301));
+        Assert.NotNull(ForkAreaLight.Light(e, 300));
         Assert.Null(ForkAreaLight.Light(e, -1));
         Assert.NotNull(ForkAreaLight.Light(e, 0));
         var zone = Zone(w, area, e, 30, 15);
@@ -188,7 +189,9 @@ public class ForkZoneSenseTests
         Assert.True(ForkAreaLight.Set(w, zone, 200));
         Assert.Equal(60f, ForkAreaLight.Sight(w, watcher, hider, 30f));
         Assert.Equal(0, ForkAreaLight.HideBonus(w, hider));
-        Assert.False(ForkAreaLight.Set(w, zone, 205));
+        Assert.True(ForkAreaLight.Set(w, zone, 300));                           // control light's triple bright (request 597)
+        Assert.Equal(90f, ForkAreaLight.Sight(w, watcher, hider, 30f));
+        Assert.False(ForkAreaLight.Set(w, zone, 305));
         Assert.True(ForkAreaLight.Set(w, zone, -1));
         Assert.Equal(100, ForkAreaLight.At(w, hider));
         Assert.False(ForkAreaLight.Any(w, area));

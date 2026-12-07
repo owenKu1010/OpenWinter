@@ -3182,6 +3182,18 @@ int OW_AstralMemberCount(object oLeader);
 object OW_AstralMember(object oLeader, int nIndex);
 
 // ---------------------------------------------------------------------------------------------------------------
+// shadow walk (接口 597 item 13; PHB Shadow Walk and its psionic version; tabletop rules)
+// 1 when oCreature stands where the spell can be used (dim light or darker), else 0.
+int OW_ShadowWalkReady(object oCreature);
+// Where the party stands when the spell ends, aimed at lAimed: 1d10 x 100 feet off in a random horizontal direction; if that
+// is no open ground another 1d10 x 1000 feet the same way; if still none, the nearest open ground to lAimed. oCreature's int
+// OW_SHADOW_TIRED is 1 then: fatigue every traveller (OW_Fatigue). Travel in the plane is 50 miles an hour (wait for it with
+// DelayCommand); the unwilling make a Will save (the script's). Invalid location for no creature or area.
+location OW_ShadowWalkLand(object oCreature, location lAimed);
+// What a traveller that lost the leader does: 1 wanders the Plane of Shadow, 2 falls back to the Material Plane.
+int OW_ShadowWalkStray();
+
+// ---------------------------------------------------------------------------------------------------------------
 // templates (接口 332; fork_template.2da; tabletop rules, the classic rules keep PRC8's templates.2da)
 // Lays the template sLabel (fork_template Label) on oCreature: its ability changes, natural armour, damage reduction,
 // resistances, immunities, spell resistance and feats, and the type it makes the creature. Returns 1 done, 0 not a
@@ -5590,6 +5602,36 @@ int OW_CreateWallRing(string sResRef, location lCentre, float fRadius, float fHe
     return nMade;
 }
 
+// A dome of wall round lCentre (wall of ectoplasm, a hemisphere: XPH p.73 "round or half-round, radius up to 1 foot a level"): the
+// rings of OW_CreateWallRing stacked up, each one fPieceHeight higher and with the radius the sphere has at that height, then a
+// straight slab across the top. Needs the dome to be taller than a piece: fRadius > fPieceHeight. Returns how many pieces were made.
+int OW_CreateWallDome(string sResRef, location lCentre, float fRadius, float fPieceHeight, float fThickness, int nHpPerSquare, float fSeconds = 0.0, int bBlocksMovement = TRUE, int bBlocksSight = TRUE)
+{
+    if (fPieceHeight <= 0.0 || fRadius <= fPieceHeight) return 0;
+    object oArea = GetAreaFromLocation(lCentre);
+    vector vCentre = GetPositionFromLocation(lCentre);
+    float fFacing = GetFacingFromLocation(lCentre);
+    int nMade = 0;
+    float fZ = 0.0;
+    while (fZ + fPieceHeight < fRadius)
+    {
+        float fRing = sqrt(fRadius * fRadius - fZ * fZ);
+        vector vRing = Vector(vCentre.x, vCentre.y, vCentre.z + fZ);
+        nMade += OW_CreateWallRing(sResRef, Location(oArea, vRing, fFacing), fRing, fPieceHeight, fThickness, nHpPerSquare, fSeconds, bBlocksMovement, bBlocksSight);
+        fZ += fPieceHeight;
+    }
+    // the cap: one slab as wide as the last ring and fThickness thick, lying on top
+    float fCap = sqrt(fRadius * fRadius - fZ * fZ);
+    if (fCap > 0.1)
+    {
+        vector vTop = Vector(vCentre.x, vCentre.y, vCentre.z + fZ);
+        object oSlab = CreateObject(OBJECT_TYPE_PLACEABLE, sResRef, Location(oArea, vTop, fFacing));
+        if (OW_MakeWall(oSlab, 2.0 * fCap, fThickness, 2.0 * fCap, nHpPerSquare, fSeconds, bBlocksMovement, bBlocksSight) == 1) nMade++;
+        else DestroyObject(oSlab);
+    }
+    return nMade;
+}
+
 // ---------------------------------------------------------------- no air for a while (request 411)
 // For fSeconds nothing can be breathed where oCreature is (a slime cloud): an air breather holds its breath twice its
 // Constitution in rounds, then suffocates. 1 done, 2 not applicable (not a creature, or it doesn't breathe air), 0 old engine.
@@ -5800,10 +5842,11 @@ int OW_TruthZoneHolds(object oAoE, object oCreature)
 }
 
 // Makes it darker or brighter inside an EffectAreaOfEffect (control light): nPercent of the usual light, 0 pitch
-// dark, 100 unchanged, 200 twice as bright. A creature standing in 50% or less is seen by those who need light only
+// dark, 100 unchanged, 200 twice as bright, 300 three times (XPH control light: above 200 it holds one round, the
+// script's to end). A creature standing in 50% or less is seen by those who need light only
 // at that share of their sight range, at 0% not at all (low-light vision doesn't help; darkvision and blindsight
 // reach as far as they reach); it gets +1 Hide for each 25% taken away, up to +4; in 150% or more it is seen that
-// much farther. Where zones overlap the darkest wins. On an old engine, or nPercent out of 0-200, eAoE comes back
+// much farther. Where zones overlap the darkest wins. On an old engine, or nPercent out of 0-300, eAoE comes back
 // as it was.
 effect OW_LightAreaOfEffect(effect eAoE, int nPercent)
 {
@@ -5814,7 +5857,7 @@ effect OW_LightAreaOfEffect(effect eAoE, int nPercent)
     return NWNXPopEffect();
 }
 
-// Changes the light of the live area of effect oAoE (the manifester turning it up or down): nPercent 0-200, -1 takes
+// Changes the light of the live area of effect oAoE (the manifester turning it up or down): nPercent 0-300, -1 takes
 // the change away. OW_YES, OW_NO (not an area of effect, out of range), OW_OLD_ENGINE.
 int OW_AreaLight(object oAoE, int nPercent)
 {
@@ -6183,6 +6226,27 @@ object OW_AstralMember(object oLeader, int nIndex)
     NWNXPushInt(nIndex);
     NWNXCall("NWNX_OpenWinter", "AstralMember");
     return NWNXPopObject();
+}
+
+int OW_ShadowWalkReady(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "ShadowWalkReady");
+    return NWNXPopInt();
+}
+
+location OW_ShadowWalkLand(object oCreature, location lAimed)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushLocation(lAimed);
+    NWNXCall("NWNX_OpenWinter", "ShadowWalkLand");
+    return NWNXPopLocation();
+}
+
+int OW_ShadowWalkStray()
+{
+    NWNXCall("NWNX_OpenWinter", "ShadowWalkStray");
+    return NWNXPopInt();
 }
 
 int OW_ApplyTemplate(object oCreature, string sLabel)
