@@ -285,6 +285,26 @@ public class ClericPreparationTests
     }
 
     [Fact]
+    public void TheSheetSaysWhatAClassCasts()
+    {
+        var w = Make();
+        var c = Caster(Cleric);
+        Assert.Null(Prepare(w, c, 3, 0, Prayer));
+        CreatureRules.RestoreSpells(w, c);
+        var e = Assert.Single(ForkSheetCasting.Of(w, c));
+        Assert.Equal((Cleric, NwRules.AbilityWis, 11, false), (e.@class, e.ability, e.dcBase, e.spontaneous));
+        Assert.Contains(0, e.domains.Select(d => d.id));
+        var third = e.slots.Single(s => s.level == 3);
+        Assert.Equal((2, 1), (third.max, third.left));
+        Assert.Null(e.powerPoints);
+        Assert.Equal("", e.school);
+        string before = CharacterSheetVersion.Read(w, c);
+        c.Classes[0].Memorized[3][0] = (Prayer, 0, false);
+        Assert.Equal(0, ForkSheetCasting.Of(w, c)[0].slots.Single(s => s.level == 3).left);
+        Assert.NotEqual(before, CharacterSheetVersion.Read(w, c));
+    }
+
+    [Fact]
     public void ASetOfSpellsOfAnotherListCanBeTheConversionsTarget()
     {
         var w = Make();
