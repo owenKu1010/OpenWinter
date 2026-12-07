@@ -25,7 +25,7 @@ public sealed record ForkSystem(string Code, string Name, string Description, bo
 /// </summary>
 public static class ForkSystems
 {
-    public const string Table = "fork_system", Psionics = "PSIONICS", Incarnum = "INCARNUM", Templates = "TEMPLATES", Variants = "VARIANTS", Components = "COMPONENTS";
+    public const string Table = "fork_system", Psionics = "PSIONICS", Incarnum = "INCARNUM", Templates = "TEMPLATES", Variants = "VARIANTS", Components = "COMPONENTS", Runescars = "RUNESCARS";
     public const string VariablePrefix = "OW_SYS_", RecordPrefix = "OW_SYSVER_", LockedVariable = "OW_SYS_LOCKED";
     public const string ClassColumn = "ForkSystem", OnlyColumn = "ForkSystemOnly";
     /// <summary>The values of a system's module variable and of a character's record.</summary>
@@ -38,6 +38,7 @@ public static class ForkSystems
         new(Templates, "New templates", "Templates (celestial, fiendish, half-dragon, lycanthrope...) by the engine's fork_template: they change what the creature is, and their level adjustment counts. Off: PRC8's templates.", true),
         new(Components, "New spell components", "Spell components by the engine's fork_spellcomp (PHB 3.5): costly materials and XP, focuses, divine focuses, Eschew Materials. Off: PRC8's material components (its own module switch, off unless a module sets it).", true),
         new(Combat.ForkCombatFocus.System, "New combat form feats", "Combat Focus and the combat form feats (Player's Handbook II) in the engine: Will, Combat Stability, Combat Defense, Combat Vigor and Combat Awareness's blindsight. Combat Strike. Off: PRC8's scripts.", false),
+        new(Runescars, "New runescars", "The runescarred berserker's runescars in the engine, by Unapproachable East. Off: PRC8's scripts.", false),
         new(Variants, "New class variants", "Class variants, alternate class features and substitution levels (Unearthed Arcana, the Complete books, the race books): a variant takes the place of some of a class's features, and variants that replace different features stack. Off: the standard classes only.", true),
     ];
 
@@ -118,6 +119,7 @@ public static class ForkSystems
         if (cls < 0) return null;
         var classes = w.Resources.TwoDA("classes");
         if (classes.Get(cls, ClassColumn).Trim() is { Length: > 0 } code) return code.ToUpperInvariant();
+        if (cls == ForkRunescars.Class && classes.Get(cls, "Label") == "Runescarred_Berserker") return Runescars;
         if (classes.Get(cls, "PsiCastProg").Contains('1')) return Psionics;
         var books = w.Resources.TwoDA("fork_psionics");
         for (int row = 0; row < books.RowCount; row++)
