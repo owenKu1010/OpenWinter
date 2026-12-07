@@ -93,7 +93,7 @@ public static class ForkEpicSpellPanel
     }
 
     [ClientRequest("epic-release")]
-    static void OnRelease(Request r) => Answer(r, "release", ForkEpicSpells.ReleaseContingentRez(r.World, r.Player), -1);
+    static void OnKineticRelease(Request r) => Answer(r, "release", ForkEpicSpells.ReleaseContingentRez(r.World, r.Player), -1);
 
     // -------------------------------------------------------- spells of the caster's own
 
@@ -158,6 +158,15 @@ public static class ForkEpicSpellPanel
     /// <summary>"epic-dismiss": ends the caster's dismissible epic effects. Answered with "epic-design-result" (op dismiss; slot is how many went).</summary>
     [ClientRequest("epic-dismiss")]
     static void OnDismiss(Request r) => AnswerDesign(r, "dismiss", null, ForkEpicDesign.Error.None, ForkEpicCasting.Dismiss(r.World, r.Player));
+
+    /// <summary>"epic-discharge" {target: object id}: lets Kinetic Control's stored force out on a creature in reach (op discharge; slot is the damage).</summary>
+    [ClientRequest("epic-discharge")]
+    static void OnRelease(Request r)
+    {
+        var target = r.Data.ValueKind == System.Text.Json.JsonValueKind.Object && r.Data.TryGetProperty("target", out var v) && v.TryGetUInt32(out var id)
+            ? r.World.Get(id) as Creature : null;
+        AnswerDesign(r, "discharge", null, ForkEpicDesign.Error.None, target == null ? 0 : ForkEpicShields.Release(r.World, r.Player, target));
+    }
 
     [ClientRequest("epic-design-forget")]
     static void OnForget(Request r)

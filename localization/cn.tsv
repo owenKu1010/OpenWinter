@@ -11202,3 +11202,5 @@ Your mind touches {0}.	你的心灵接上了{0}。
 Through {0}'s senses: {1}, {2} hit points.	透过{0}的感官：{1}，生命值 {2}。
 No one is near.	附近没有人。
 Near: {0}	附近：{0}
+There is no creature whose kind to ward against.	没有可以设防的生物种类。
+Warded against: {0}.	已设防，对象种类：{0}。
