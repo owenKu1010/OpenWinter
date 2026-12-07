@@ -103,21 +103,34 @@ public static class MundaneDragoncraft
         ["blood"] = ["blood"], ["bone"] = ["bone"], ["hide"] = ["hide", "skin", "scale"], ["fang"] = ["fang", "tooth", "claw"],
     };
 
-    /// <summary>A part the maker carries that serves this entry (a fork_dragonpart blueprint whose label names the kind of part); null: none.</summary>
-    public static Item? PartOf(World w, Creature maker, Entry e, string kind = "")
+    /// <summary>
+    /// A part the maker carries that serves this entry (a fork_dragonpart blueprint whose label names the kind of part); null: none. One that says which
+    /// dragon it came from goes before one that doesn't (the chosen dragon's own before all).
+    /// </summary>
+    public static Item? PartOf(World w, Creature maker, Entry e, string kind = "") => PartsOf(w, maker, e, kind).FirstOrDefault();
+
+    /// <summary>Every such part, best first. With a dragon chosen, another dragon's parts don't serve.</summary>
+    public static List<Item> PartsOf(World w, Creature maker, Entry e, string kind = "")
     {
         var t = w.Resources.TwoDA(ForkDragonParts.Table);
-        if (t.RowCount == 0 || !PartWords.TryGetValue(e.Part, out var words)) return null;
+        if (t.RowCount == 0 || !PartWords.TryGetValue(e.Part, out var words)) return [];
         var resrefs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         for (int r = 0; r < t.RowCount; r++)
         {
             string label = t.Get(r, "Label"), resref = t.Get(r, "ResRef").Trim();
             if (resref.Length > 0 && resref != "****" && words.Any(x => label.Contains(x, StringComparison.OrdinalIgnoreCase))) resrefs.Add(resref);
         }
-        // with a dragon chosen, only that dragon's part serves (or one that doesn't say which dragon it came from)
-        return w.Inventory.AllItems(maker).FirstOrDefault(i => resrefs.Contains(i.ResRef)
-            && (kind.Length == 0 || i.Locals.Strings.GetValueOrDefault(ForkDragonParts.KindLocal, "") is var k && (k.Length == 0 || k.Equals(kind, StringComparison.OrdinalIgnoreCase))));
+        return BestParts(w.Inventory.AllItems(maker).Where(i => resrefs.Contains(i.ResRef)), kind);
     }
+
+    public static List<Item> BestParts(IEnumerable<Item> parts, string kind) => parts
+        .Where(i => kind.Length == 0 || KindOf(i).Length == 0 || KindOf(i).Equals(kind, StringComparison.OrdinalIgnoreCase))
+        .OrderByDescending(i => kind.Length > 0 && KindOf(i).Equals(kind, StringComparison.OrdinalIgnoreCase))
+        .ThenByDescending(i => KindOf(i).Length > 0)
+        .ThenByDescending(i => i.Locals.Strings.GetValueOrDefault(ForkDragonParts.EnergyLocal, "").Length > 0)
+        .ToList();
+
+    public static string KindOf(Item part) => part.Locals.Strings.GetValueOrDefault(ForkDragonParts.KindLocal, "");
 
     /// <summary>The component's price in gold: the entry's, a third less when the maker brings the part (the part is about a third of it).</summary>
     public static int ComponentGold(Entry e, bool ownPart) => ownPart ? e.Price - e.Price / 3 : e.Price;

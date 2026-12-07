@@ -289,4 +289,15 @@ public class MundaneCraftTests
         var w = Make();
         Assert.Empty(MundaneCraft.DragonOptions(w));   // the base game has neither the table nor the blueprints
     }
+
+    [Fact]
+    public void APartThatSaysItsDragonGoesFirst()
+    {
+        var plain = new Item();
+        var red = new Item(); red.Locals.Strings[ForkDragonParts.KindLocal] = "red";
+        var blue = new Item(); blue.Locals.Strings[ForkDragonParts.KindLocal] = "blue";
+        Assert.Same(red, MundaneDragoncraft.BestParts([plain, red], "")[0]);
+        Assert.Same(blue, MundaneDragoncraft.BestParts([plain, red, blue], "blue")[0]);
+        Assert.DoesNotContain(red, MundaneDragoncraft.BestParts([plain, red, blue], "blue"));
+    }
 }
