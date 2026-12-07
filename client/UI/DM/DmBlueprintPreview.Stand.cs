@@ -90,7 +90,9 @@ public partial class DmBlueprintPreview
         _creatureBox.Visible = false;
         string key = "kind|" + baseItem;
         if (key == _shown) return HasModel;
-        var visual = new ItemVisual { BaseItem = baseItem, ModelParts = new ushort[] { 1, 1, 1 }, Colors = new byte[6] };
+        // A composite weapon's parts are named style × 10 + colour (wswls_b_011); the others by number (_001).
+        ushort first = baseItem >= 0 && _content.Resources.TwoDA("baseitems").GetInt(baseItem, "ModelType") == 2 ? (ushort)11 : (ushort)1;
+        var visual = new ItemVisual { BaseItem = baseItem, ModelParts = new ushort[] { first, first, first }, Colors = new byte[6] };
         if (baseItem >= 0 && PartBasedBuilder.GroundItem(visual, _content) is { } data)
         {
             Clear();

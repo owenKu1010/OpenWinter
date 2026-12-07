@@ -121,15 +121,24 @@ public static partial class PrcNativeWindows
         shape.TooltipText = UiLanguage.T("Change into a form you know, set your quick slots, or turn back.");
         shape.Visible = ShapeWindow.HasShapes;
         row.AddChild(shape);
+        // 686: Spell Thematics, for a character with the feat (ThematicWindow asks quietly, and again here).
+        var theme = Ui.Ghost(UiLanguage.T("Spell Thematics"), () => ThematicWindow.Instance?.Open());
+        theme.Name = "PrcWindow_thematic";
+        theme.TooltipText = UiLanguage.T("Choose a thematic spell for each spell level, and the look of your casting.");
+        theme.Visible = ThematicWindow.HasFeat;
+        row.AddChild(theme);
         void Shapes()
         {
             if (!GodotObject.IsInstanceValid(row)) return;
             shape.Visible = ShapeWindow.HasShapes;
-            row.Visible = rune.Visible || pact.Visible || soul.Visible || shape.Visible;
+            theme.Visible = ThematicWindow.HasFeat;
+            row.Visible = rune.Visible || pact.Visible || soul.Visible || shape.Visible || theme.Visible;
         }
         ShapeWindow.ShapesChanged += Shapes;
-        row.TreeExiting += () => ShapeWindow.ShapesChanged -= Shapes;
-        row.Visible = shape.Visible;
+        ThematicWindow.HasFeatChanged += Shapes;
+        row.TreeExiting += () => { ShapeWindow.ShapesChanged -= Shapes; ThematicWindow.HasFeatChanged -= Shapes; };
+        row.Visible = shape.Visible || theme.Visible;
+        ThematicWindow.Instance?.Probe();
         void OnNotify(NotifyMessage m)
         {
             if (m.Kind != "abilities" || m.Subject != session.ControlledId || !GodotObject.IsInstanceValid(row)) return;
@@ -139,7 +148,7 @@ public static partial class PrcNativeWindows
             rune.Visible = names.Contains("runescar");
             pact.Visible = names.Contains("binder");
             soul.Visible = names.Contains("incarnum");
-            row.Visible = rune.Visible || pact.Visible || soul.Visible || shape.Visible;
+            row.Visible = rune.Visible || pact.Visible || soul.Visible || shape.Visible || theme.Visible;
         }
         session.NotifyReceived += OnNotify;
         row.TreeExiting += () => session.NotifyReceived -= OnNotify;
