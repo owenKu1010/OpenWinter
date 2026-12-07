@@ -53,6 +53,7 @@ public sealed class EquipItemAction : EquipmentAction
             if ((mask & EquipSlot.LeftHand) == 0) return ActionStatus.Failed;
             slot = (mask & EquipSlot.RightHand) != 0 && !c.Equipment.ContainsKey(EquipSlot.RightHand) ? 4 : 5;
         }
+        if (!Combat.ForkQuickDraw.Pay(world, c, item, slot)) return ActionStatus.Failed;   // request 776: drawing a weapon in a fight
         // NWNX_ON_ITEM_EQUIP wraps the equip command (not the equipping a character loads with); a skip leaves it undone.
         var ev = Nwnx.NwnxEvent.Begin(world, "NWNX_ON_ITEM_EQUIP", c)?.Add("ITEM", item).Add("SLOT", slot);
         if (ev?.Before() == true) { ev.After(); return ActionStatus.Done; }

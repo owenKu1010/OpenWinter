@@ -82,6 +82,7 @@ public static class TurnEconomy
         // 接口 217: the feats used at once this round (fork_feataction PerRound).
         foreach (var key in c.Locals.Ints.Keys.Where(k => k.StartsWith(Rules.ForkFeatActions.RoundPrefix, StringComparison.Ordinal)).ToList())
             c.Locals.Ints.Remove(key);
+        c.Locals.Ints.Remove(ForkQuickDraw.DrawnLocal);   // request 776
         c.Locals.Ints.Remove(ExtraSwift);
         c.Locals.Ints.Remove(ExtraMove);
         c.Locals.Ints.Remove(ExtraStandard);

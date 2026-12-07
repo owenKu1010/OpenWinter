@@ -150,6 +150,8 @@ public sealed partial class CombatSystem : IWorldSystem
         public readonly List<(uint Id, double At)> Recent = new();
         /// <summary>Start of the current round of attacks (-1 for none); it ends after <see cref="RoundLength"/>.</summary>
         public double RoundStart = -1;
+        /// <summary>Where the creature stood as the round began (776: a weapon drawn after a move).</summary>
+        public System.Numerics.Vector2 RoundPlace;
         public float RoundLength = RoundSeconds;
         /// <summary>A creature whose rounds are driven from outside is between BeginRound and EndRound: it may start a round of attacks.</summary>
         public bool RoundOpen;
@@ -471,6 +473,7 @@ public sealed partial class CombatSystem : IWorldSystem
     void StartRoundNow(Creature c, CombatState s)
     {
         s.RoundStart = _world.Time;
+        s.RoundPlace = new(c.Position.X, c.Position.Y);
         // A driven creature's round began at BeginRound: this only plans its attacks.
         if (!Driven(c))
         {

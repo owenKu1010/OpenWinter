@@ -40,6 +40,7 @@
 | 688 | 需求 772（1、2、4）：`stat-breakdown` 多 `grapple`、`ability:0`–`ability:5`（后者 source＝Base、Level、Race、Template、Size、Enhancement、Damage、Drain、Other）；`character-sheet` 多 `grapple`、`conditions[{key, name, value, seconds, source, spell}]`，`abilities[]` 多 `damage`、`drain`。key：negativeLevel、fatigued、exhausted、nauseated、sickened、shaken、frightened、turned、blind、deaf、dazed、stunned、confused、paralyzed、asleep、petrified、entangled、prone、grappled、bleeding、poisoned、diseased、`damage:属性`、`drain:属性` |
 | 689 | 需求 774（1、3、7，只 PnP）：①卸除、击破、擒抱的对抗骰吃 `OW_EffectBonusOnce`／`OW_EffectRerollOnce` 的「攻击」种类（擒抱检定同近战攻击掷骰；原来擒抱问的「属性检定」种类不再算）；②`OW_Grant` 新项目 `HardnessCut`（打到的硬度少这么多，先减半再减），`HardnessHalf` 与它现在也算击破手持武器、盾牌；③生物整数 `OW_STAY`＝1 的随从，主人换区时留在原地 |
 | 690 | 需求 775 第 1 点（《传古武器》第一章）：直接删武器的锈蚀类 PRC8 脚本（prc_disp_rust、prc_onhitcast、prc_evnt_strmtl）碰到传古物品时，改为照打坏处理（留残片）；其他脚本的 DestroyObject 照旧 |
+| 691 | 需求 776 第 1 点（PHB 拔武器，只 PnP）：战斗中下指令换上手持武器花一个移动动作（本轮已移动超过 5 尺且基本攻击加值 +1 以上则并进移动；双武器战斗者第二只手随第一只手；花掉时本轮最多一次攻击）；专长标签 ZH_QuickDraw 的人免费。没有它的人，投掷武器每只手每轮只掷一次（手里剑、心灵之刃不受限） |
 | 499 | 需求 631（枪械外观）：新表 `fork_gunfx.2da`，按 baseitems 行给枪自己的待机／射击动作、走路手臂动作、枪口火光、开火声、弹体模型或光束颜色；只改外观与声音，不动命中伤害；没列的武器照旧。不加脚本函数。 |
 | 498 | 魔焰打虚体（MM p.310）：能量型异变（火、冷、酸、电、音，含硫磺／强酸的后续伤害）有 50% 机率无效；普通魔焰、负能量、狱火不受影响；`fork_inv_blast` 加可选列 `Ghost`（1＝照常命中，心灵之焰填 1）。只 PnP。 |
 | 497 | 需求 624 第 3、4 项（魔焰信徒、魔焰术师，Complete Mage；次元锚 PHB p.221；原生魔焰 INVOCATIONS 开着才有接魔焰的部分）：①`OW_EffectDimensionalAnchor`：原生次元锚效果，挡 `OW_CanTeleport`、位面旅行与进入以太／影子层；`fork_inv_blast` 的 `Effect` 另认 `anchor`（只对 `VsRace`／`VsEvil` 符合者；`Rounds` 0＝每施法者等级 1 分钟），神圣魔焰用它。②`OW_DivineGift(信徒, 眷顾, 目标)`：8 种神之眷顾，花一次驱散／喝斥不死、迅捷动作；会哪些看 `OW_DIVINE_GIFTS` 位或 `fork_divine_gift`（Gift Feat）。③`OW_EldritchArm(施法者, 方式)`：1 魔焰织法（法术生效后把所选异变的效果加在目标上，每天 3＋魅力次）、2 法术之焰（区域奥术随魔焰命中、以目标为中心）、3 远射之焰（接触奥术随魔焰命中）；都是整轮动作，没打中法术就浪费。心灵之焰打虚体不受失误率：魔焰伤害本来就不走失误率，无须改。 |
@@ -3061,6 +3062,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_GRAFTED` | 物品整数（需求 597-18，武器嫁接）：≠0＝这把武器长在身上：打到它（过了硬度）的伤害，持有者同数受力场伤害；它被毁时持有者体质基础值永久 −2（至少 1）。只 PnP。是否算天生武器（传接触异能）由物品自己标 `OW_NATURAL_TOUCH` |
 | `OW_EXTRA_MOVE`、`OW_EXTRA_STANDARD` | 生物整数（需求 563 第 4 条）：这一轮多这么多个移动／标准动作（和 `OW_EXTRA_SWIFT` 一样，轮末清掉；用掉时 `OW_EXTRA_SWIFT_USED`＝1）。`OW_GrantSwiftStep(生物)`：本轮多一次 5 尺步伐（不引发借机攻击、不算本轮的移动） |
 | `OW_EXTRA_MOVE_USED`、`OW_EXTRA_STANDARD_USED` | 生物整数：用掉了额外的移动／标准动作后为 1，轮末清掉；额外迅捷动作用掉只写 `OW_EXTRA_SWIFT_USED`，两边互不影响 |
+| `OW_DRAWN_HANDS` | 生物整数（引擎写，需求 776）：本轮已经拔出武器的手（位），轮末清掉 |
 | `OW_RETREAT_UNTIL` | 生物整数（需求 564 第 1 条）：强制退避到这个世界秒数为止；引擎写，脚本只读 |
 | `OW_CRIT_DOUBLE` | 生物整数（需求 626 第 5 条，只 PnP）：位和，1＝近战武器的威胁范围加倍，2＝天生攻击与徒手的威胁范围加倍；只加倍一次，不与锐锋、精通重击叠加 |
 | `OW_SWIFT_DEADLY`、`OW_DEADLY_ROUND`、`OW_DEADLY_MAIN`、`OW_DEADLY_OFF` | 生物整数（需求 617 迅捷致命，只 PnP）：≠0＝一轮里主手、副手都命中同一目标，就得一次迅捷动作的 5 尺步伐（一轮一次）。内部记号 `OW_DEADLY_ROUND`、`OW_DEADLY_MAIN`、`OW_DEADLY_OFF` 引擎自己写 |
