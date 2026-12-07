@@ -48,8 +48,10 @@ public static class PrcCasterLevel
         if (CreatureRules.ClassLevel(c, cls) <= 0) return list;
         bool Has(int feat) => CreatureRules.HasFeat(w, c, feat, ignoreUses: true);
 
-        // 熟练施法者：补到总等级，最多 +4（PracticedSpellcasting）
-        if (Practiced.TryGetValue(cls, out int pf) && Has(pf))
+        // 熟练施法者：补到总等级，最多 +4（PracticedSpellcasting）。引擎已经算进施法者等级的（CreatureRules.PracticedSpellcaster
+        // 认得的职业，如萨满）不再加第二次——F 12-07：萨满 3＋神拳使 8 的法术书标成 3＋4＋4＝11。
+        CreatureRules.PracticedSpellcaster(w, c, cls, 0, out int engineFeat);
+        if (engineFeat < 0 && Practiced.TryGetValue(cls, out int pf) && Has(pf))
         {
             int add = Math.Clamp(c.TotalLevel - engineLevel, 0, 4);
             if (add > 0) list.Add(new Line("practiced", "", add));

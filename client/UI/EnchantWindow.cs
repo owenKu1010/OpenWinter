@@ -87,6 +87,7 @@ public partial class EnchantWindow : Control
             case "schema-open": using (var d = JsonDocument.Parse(m.Json)) ShowSchema(d.RootElement); break;
             case "psi-open": using (var d = JsonDocument.Parse(m.Json)) ShowPsi(d.RootElement); break;
             case "special-open": using (var d = JsonDocument.Parse(m.Json)) ShowSpecial(d.RootElement); break;
+            case "temple-open": using (var d = JsonDocument.Parse(m.Json)) ShowTemple(d.RootElement); break;
             case "phylactery-open": ShowPhylactery(); break;
             case "skull-open": using (var d = JsonDocument.Parse(m.Json)) ShowSkull(d.RootElement); break;
             case "contingent-open": using (var d = JsonDocument.Parse(m.Json)) ShowContingent(d.RootElement); break;
@@ -839,6 +840,24 @@ public partial class EnchantWindow : Control
         BuildRight();
     }
 
+    // ------------------------------------------------------------------ a temple identifies relics
+
+    void ShowTemple(JsonElement d)
+    {
+        _mode = "temple"; _item = 0; _quote = null; _filter = ""; _contSpell = -1;
+        uint npc = d.GetProperty("npc").GetUInt32();
+        int fee = d.GetProperty("fee").GetInt32();
+        var items = d.GetProperty("items").EnumerateArray().Select(x => (Id: x.GetProperty("id").GetUInt32(), Name: x.GetProperty("name").GetString() ?? "")).ToList();
+        Frame(UiLanguage.T("Temple identification"), "magic");
+        _middle.AddChild(Ui.Text(UiLanguage.F("The temple identifies one relic for {0} gold. This price is not from the books.", fee), Ui.TextStyle.Caption, Palette.TextSecondary));
+        if (items.Count == 0) _left.AddChild(Ui.Text(UiLanguage.T("You carry no unidentified relic."), Ui.TextStyle.Caption, Palette.TextSecondary));
+        foreach (var it in items)
+        {
+            var item = it;
+            _left.AddChild(CraftArt.Line(item.Name, () => Session.Request("temple-identify", new { npc, item = item.Id }), chosen: false, badge: UiLanguage.F("{0} gp", fee)));
+        }
+    }
+
     // ------------------------------------------------------------------ a special item
 
     void ShowSpecial(JsonElement d)
@@ -907,6 +926,19 @@ public partial class EnchantWindow : Control
         tiers = string.Join(';', _designTiers.Select(t => $"{t.Slot}|{string.Join(',', t.Uses.Where(u => u.Value > 0).Select(u => $"{u.Key}:{u.Value}"))}|{string.Join(',', t.Abilities.Where(u => u.Value > 0).Select(u => $"{u.Key}:{u.Value}"))}")),
     };
 
+    // A choice the new slot no longer shows would still be sent, with nothing on screen to take it back.
+    void DropWhatTheSlotCannotHold(DesignTier tier)
+    {
+        foreach (var spell in tier.Uses.Keys.ToList())
+            if (tier.Slot < 5 || _spells.Any(x => x.Item1 == spell && x.Item3 > tier.Slot - 1)) tier.Uses.Remove(spell);
+        foreach (var code in tier.Abilities.Keys.ToList())
+        {
+            int max = _designCatalog.Where(x => x.Slot == tier.Slot && x.Code == code).Select(x => x.Max).FirstOrDefault();
+            if (max <= 0) tier.Abilities.Remove(code);
+            else tier.Abilities[code] = Math.Min(tier.Abilities[code], max);
+        }
+    }
+
     void DesignQuote()
     {
         _contSpell = _designItem != 0 ? 0 : -1;
@@ -956,7 +988,7 @@ public partial class EnchantWindow : Control
             for (int slot = 3; slot <= 8; slot++)
             {
                 int sl = slot;
-                var b = Ui.Button(UiLanguage.F("Slot {0}", sl) + (tier.Slot == sl ? "  ✓" : ""), () => { tier.Slot = sl; Fill(); DesignQuote(); });
+                var b = Ui.Button(UiLanguage.F("Slot {0}", sl) + (tier.Slot == sl ? "  ✓" : ""), () => { tier.Slot = sl; DropWhatTheSlotCannotHold(tier); Fill(); DesignQuote(); });
                 b.Alignment = HorizontalAlignment.Left;
                 tierBox.AddChild(b);
             }
@@ -980,11 +1012,19 @@ public partial class EnchantWindow : Control
                 int value = tier.Abilities.GetValueOrDefault(a.Code);
                 tierBox.AddChild(CraftArt.Line(a.Name, () => { tier.Abilities[a.Code] = (value + 1) % (a.Max + 1); Fill(); DesignQuote(); },
                     chosen: value > 0, badge: value > 0 ? $"+{value}" : $"≤{a.Max}"));
-                if (value > 0 && a.Text.Length > 0) tierBox.AddChild(Ui.Text(a.Text, Ui.TextStyle.Caption, Palette.TextSecondary));
+                if (value > 0 && a.Text.Length > 0) tierBox.AddChild(Wrapped(a.Text));
             }
         }
         Fill();
         BuildRight();
+    }
+
+    // A description in a narrow column: unwrapped it would stretch the column to the whole line.
+    static Label Wrapped(string text)
+    {
+        var label = Ui.Text(text, Ui.TextStyle.Caption, Palette.TextSecondary);
+        label.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        return label;
     }
 
     // ------------------------------------------------------------------ a relic
@@ -1010,7 +1050,7 @@ public partial class EnchantWindow : Control
                 var relic = _relics[i];
                 box.AddChild(CraftArt.Line(relic.Name, () => { _relicCode = relic.Code; _relicName = relic.Name; _contSpell = row; Fill(); Session.Request("relic-quote", new { relic = relic.Code }); },
                     chosen: _contSpell == row, badge: $"{relic.Price}"));
-                if (_contSpell == row && relic.Text.Length > 0) box.AddChild(Ui.Text(relic.Text, Ui.TextStyle.Caption, Palette.TextSecondary));
+                if (_contSpell == row && relic.Text.Length > 0) box.AddChild(Wrapped(relic.Text));
             }
         }
         Fill();

@@ -110,6 +110,12 @@ public static partial class PrcNativeWindows
         }
         var rune = Make("runescar", "Scribe a runescar", "Cut a new runescar: choose the place, the tier and the spell.");
         var pact = Make("binder", "Vestige pacts", "Contact and bind vestiges, or expel one.");
+        // The engine's incarnum: its soulmeld window, opened as the class panel's row opens it (ForkIncarnumPanel's act).
+        var soul = Ui.Ghost(UiLanguage.T("Soulmelds"), () => session.Request("status-act", new { act = "incarnum-open", id = "incarnum/open" }));
+        soul.Name = "PrcWindow_incarnum";
+        soul.TooltipText = UiLanguage.T("Shape soulmelds, bind chakras and move essentia.");
+        soul.Visible = false;
+        row.AddChild(soul);
         row.Visible = false;
         void OnNotify(NotifyMessage m)
         {
@@ -119,11 +125,43 @@ public static partial class PrcNativeWindows
             var names = list.EnumerateArray().Select(e => e.GetString()).ToHashSet();
             rune.Visible = names.Contains("runescar");
             pact.Visible = names.Contains("binder");
-            row.Visible = rune.Visible || pact.Visible;
+            soul.Visible = names.Contains("incarnum");
+            row.Visible = rune.Visible || pact.Visible || soul.Visible;
         }
         session.NotifyReceived += OnNotify;
         row.TreeExiting += () => session.NotifyReceived -= OnNotify;
         return row;
+    }
+
+    /// <summary>PRC8's spellbook window (prc_nui_sb_view; /sb, and what PRC8's level-up window opens when done).</summary>
+    public const string PrcSpellbook = "prcSpellbookNui";
+
+    /// <summary>
+    /// Whether PRC8's spellbook is still needed by the controlled character: until the server has said what it can open
+    /// (abilities.turn.prcWindows), and while it plays PRC8's incarnum ("prc-incarnum"), whose only window is that
+    /// spellbook's incarnum page. Otherwise ours covers it: its spells, the runescar and soulmeld buttons in its header.
+    /// </summary>
+    public sealed class PrcSpellbookGate
+    {
+        HashSet<string>? _windows;
+        uint _of;
+
+        public PrcSpellbookGate(ClientSession session)
+        {
+            session.NotifyReceived += m =>
+            {
+                if (m.Kind != "abilities" || m.Subject != session.ControlledId) return;
+                using var doc = System.Text.Json.JsonDocument.Parse(m.Json);
+                if (!doc.RootElement.TryGetProperty("turn", out var t) || !t.TryGetProperty("prcWindows", out var list) || list.ValueKind != System.Text.Json.JsonValueKind.Array) return;
+                _windows = list.EnumerateArray().Select(e => e.GetString() ?? "").ToHashSet();
+                _of = m.Subject;
+            };
+            Session = session;
+        }
+
+        readonly ClientSession Session;
+
+        public bool Needed => _windows == null || _of != Session.ControlledId || _windows.Contains("prc-incarnum");
     }
 
     /// <summary>

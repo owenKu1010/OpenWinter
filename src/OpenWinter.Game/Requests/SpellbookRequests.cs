@@ -683,6 +683,9 @@ public static class SpellbookRequests
             return flat;
         }
         var list = CreatureRules.CasterLevelSources(w, c, cls).Select(x => new LevelSource("class", x.Source, x.Levels)).ToList();
+        // Practiced Spellcaster the engine already counted (SpellSlots.ClassCasterLevel): listed here, so PrcCasterLevel.Always doesn't add it again.
+        if (CreatureRules.PracticedSpellcaster(w, c, cls, CreatureRules.CasterLevel(w, c, cls), out _) is > 0 and var practiced)
+            list.Add(new LevelSource("practiced", "", practiced));
         if (mod != 0) list.Add(new LevelSource("mod", "", mod));
         return list;
     }

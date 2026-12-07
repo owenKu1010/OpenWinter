@@ -37,7 +37,7 @@ public partial class NaturalItemsWindow : UiTheme.Window
     }
 
     /// <summary>Any of the four hidden slots holds something.</summary>
-    public static bool Any(InventoryPanel inv) => Slots.Any(s => inv.Equipped.ContainsKey(s.Slot));
+    public static bool Any(InventoryPanel inv) => Slots.Any(s => inv.Equipped.ContainsKey(s.Slot)) || inv.Natural.Count > 0;
 
     public void Open()
     {
@@ -60,6 +60,14 @@ public partial class NaturalItemsWindow : UiTheme.Window
             if (!_inv.Equipped.TryGetValue(slot, out var item)) continue;
             any = true;
             _list.AddChild(Card(slot, name, line, item));
+        }
+        // The race's, feats' or class's natural weapons (a dragon's bite and claws): no slot holds them, the server makes them for each attack.
+        int n = 0;
+        foreach (var (item, count, secondary) in _inv.Natural)
+        {
+            any = true;
+            string kind = UiLanguage.T(secondary ? "Secondary natural weapon" : "Primary natural weapon") + (count > 1 ? $" ×{count}" : "");
+            _list.AddChild(Card(100 + n++, kind, "A natural weapon.", item));
         }
         if (!any) _list.AddChild(Ui.Text("Nothing: your body carries no natural armor or natural weapons right now.", Ui.TextStyle.Body, Palette.TextMuted));
     }
