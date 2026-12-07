@@ -6911,3 +6911,13 @@ int OW_CloseRelicConnection(object oItem)
     NWNXCall("NWNX_OpenWinter", "RelicClose");
     return NWNXPopInt();
 }
+
+// Request 584: a dragoncrafter harvests the parts of a dead dragon (fork_dragonpart.2da) onto oHarvester.
+// Returns the number of items made, -1 not a dead dragon, -2 harvested already, -3 classic rules or no table.
+int OW_HarvestDragon(object oDragon, object oHarvester)
+{
+    NWNXPushObject(oDragon);
+    NWNXPushObject(oHarvester);
+    NWNXCall("NWNX_OpenWinter", "HarvestDragon");
+    return NWNXPopInt();
+}

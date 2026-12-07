@@ -16,10 +16,10 @@ public class ForkMaterialEffectsTests
     const string Materials = """
 2DA V2.0
 
-   Label Name Weap Note Hardness HpInch AtkMod DmgMod DmgAdd DrBypass AcMod MasterworkMade ColdSave ColdArcaneFree SaveBonus CritDefense EnergyResist
-0 bronze 青铜 1 x 9 30 -1 -1 **** **** **** **** **** **** **** **** ****
-1 blue_ice 冰精 1 x 10 20 **** **** slashing:1;fire:1d6 silver+good **** **** 1 1 spell:1;disease:2 **** ****
-2 wildwood 荒木 1 x **** **** **** **** **** **** -1 1 **** **** **** 2 5
+   Label Name Weap Note Hardness HpInch AtkMod DmgMod DmgAdd DrBypass AcMod MasterworkMade ColdSave ColdArcaneFree SaveBonus CritDefense EnergyResist DragonImmune NonMagic
+0 bronze 青铜 1 x 9 30 -1 -1 **** **** **** **** **** **** **** **** **** **** ****
+1 blue_ice 冰精 1 x 10 20 **** **** slashing:1;fire:1d6 silver+good **** **** 1 1 spell:1;disease:2 **** **** 1 1
+2 wildwood 荒木 1 x **** **** **** **** **** **** -1 1 **** **** **** 2 5 **** ****
 """;
 
     static World Make(bool classic = false)
@@ -94,5 +94,21 @@ public class ForkMaterialEffectsTests
         Assert.Equal(2, ForkMaterial.CritDefense(w, c));
         Assert.Equal(5, ForkMaterial.EnergyResist(w, c, CombatK.DamageFire));
         Assert.Equal(0, ForkMaterial.EnergyResist(w, c, CombatK.DamageSlashing));
+    }
+
+    [DataFact]
+    public void DragonhideImmunityFollowsTheDragonsEnergy()
+    {
+        var w = Make(); using var _ = w.Resources;
+        var c = new Creature();
+        w.Register(c);
+        var hide = Made("blue_ice");
+        c.Equipment[EquipSlot.Chest] = hide;
+        Assert.Equal(0, ForkMaterial.DragonImmunityPercent(w, c, CombatK.DamageFire));
+        hide.Locals.Strings[ForkDragonParts.EnergyLocal] = "fire";
+        Assert.Equal(100, ForkMaterial.DragonImmunityPercent(w, c, CombatK.DamageFire));
+        Assert.Equal(0, ForkMaterial.DragonImmunityPercent(w, c, CombatK.DamageCold));
+        Assert.True(ForkMaterial.NonMagic(w, hide));
+        Assert.Equal(ForkDragonParts.Unavailable, ForkDragonParts.Harvest(w, c, c));   // no fork_dragonpart table
     }
 }
