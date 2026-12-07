@@ -130,6 +130,9 @@ public sealed partial class CombatSystem
         bool riposte = false;
         if (hit && !a.Ranged && tc != null && TryParry(o, tState, out riposte)) { o.Parried = true; hit = false; o.Feedback.Add("Parried"); }
 
+        // request 630: Psycarnum Blade, spent on this attack hit or miss
+        if (SoulknifeRules.IsStrike(a) && OpenWinter.Game.Rules.ForkIncarnum.TakePsiBlade(att) is > 0 and var psiDice && hit)
+            (a.ExtraDice ??= new()).Add((psiDice, 6));
         a.Fortified = hit && tc != null && OpenWinter.Game.Rules.ForkConstruct.Fortify(_world, tc) is > 0 and var fortified && Dice.Roll(100) <= fortified;
         if (hit && tc != null && OpenWinter.Game.Combat.ForkClassRules.Pnp(_world))
         {
@@ -147,7 +150,7 @@ public sealed partial class CombatSystem
                 o.Threat = true;
                 // The confirmation roll only has to reach the AC: a natural 1 doesn't fail it in the original.
                 o.ConfirmRoll = Dice.Roll(20);
-                bool confirmed = o.ConfirmRoll == 20 || AntiPaladinRules.Confirms(a) || o.ConfirmRoll + o.AttackBonus + OpenWinter.Game.Rules.ForkMaterial.CritConfirm(_world, a.Weapon) >= o.ArmorClass + (a.Target is Creature wearer ? OpenWinter.Game.Rules.ForkMaterial.CritDefense(_world, wearer) : 0);   // request 581: CritConfirm, CritDefense
+                bool confirmed = o.ConfirmRoll == 20 || AntiPaladinRules.Confirms(a) || o.ConfirmRoll + o.AttackBonus + OpenWinter.Game.Rules.ForkMaterial.CritConfirm(_world, a.Weapon) + OpenWinter.Game.Rules.ForkBonuses.ToBlow(_world, OpenWinter.Game.Rules.ForkBonuses.CritConfirmItem, a) >= o.ArmorClass + (a.Target is Creature wearer ? OpenWinter.Game.Rules.ForkMaterial.CritDefense(_world, wearer) : 0);   // request 581: CritConfirm, CritDefense
                 // 接口 219: a confirmation kept for once (Soul of War), used only when this one failed and it can count.
                 if (!confirmed && !Rules.IsCriticalImmune(a) && OpenWinter.Game.Rules.ForkOnceEffect.TakeConfirm(_world, att)) confirmed = true;
                 // A target immune to critical hits still sees the threat rolled, then "<target> : Immune to Critical
@@ -160,6 +163,7 @@ public sealed partial class CombatSystem
         }
         Crit();
         o.Hit = hit;
+        if (a.Kind == AttackKind.Normal || a.Kind == AttackKind.Opportunity) ForkHellfire.Shield(_world, a);   // request 624 item 5: a hellfire shield answers a melee attack
         if (a.Kind == AttackKind.Opportunity) o.Feedback.Insert(0, "Attack Of Opportunity");
         else if (a.Kind == AttackKind.Cleave) o.Feedback.Insert(0, "Cleave");
         else if (a.Kind == AttackKind.GreatCleave) o.Feedback.Insert(0, "Great Cleave");
@@ -896,7 +900,8 @@ public sealed partial class CombatSystem
     {
         int Base(int slot) => c.Equipment.GetValueOrDefault(slot) is { } item ? item.BaseItem : -1;
         return WeaponStances.For(_world.Resources.TwoDA("baseitems"), c.WieldSize, Base(EquipSlot.RightHand), Base(EquipSlot.LeftHand),
-            monkeyGrip: TwoHandedWeapons.UsesMonkeyGrip(_world, c), oneHandShooter: row => ForkWeaponRange.OneHanded(_world, row));
+            monkeyGrip: TwoHandedWeapons.UsesMonkeyGrip(_world, c), oneHandShooter: row => ForkWeaponRange.OneHanded(_world, row),
+            gun: row => ForkGunFx.Find(_world.Resources.TwoDA(ForkGunFx.Table), row));   // request 631
     }
 
     /// <summary>Request 557-1: which weapon struck, as <see cref="ForkOnAttackSystem.SlotLocal"/> says: 1 main hand, 2 off hand, 3 and up its natural weapons in order.</summary>

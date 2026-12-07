@@ -166,7 +166,7 @@ static class EnchantRequests
 
     // ------------------------------------------------------------------ psionic items (power stone, dorje, tattoo)
 
-    static PsionicItemMaking.Kind PsiKind(Request r) => r.Int("kind", 0) switch { 1 => PsionicItemMaking.Kind.Dorje, 2 => PsionicItemMaking.Kind.Tattoo, _ => PsionicItemMaking.Kind.Stone };
+    static PsionicItemMaking.Kind PsiKind(Request r) => r.Int("kind", 0) switch { 1 => PsionicItemMaking.Kind.Dorje, 2 => PsionicItemMaking.Kind.Tattoo, 3 => PsionicItemMaking.Kind.Seal, _ => PsionicItemMaking.Kind.Stone };
 
     [ClientRequest("psi-open")]
     static void PsiOpen(Request r)
@@ -382,6 +382,51 @@ static class EnchantRequests
     {
         if (ContingentMaking.Begin(r.World, r.Player, r.Int("spell", -1), (r.Obj<Creature>("carrier")?.Id ?? 0u), r.Int("condition", 0), r.Int("value", 0)))
             r.World.Output?.Notify("enchant-started", r.Player, new { item = 0 }, r.Player);
+    }
+
+    // ------------------------------------------------------------------ special items by name (iceheart, azure sigil...)
+
+    [ClientRequest("special-open")]
+    static void SpecialOpen(Request r)
+    {
+        var w = r.World;
+        var items = SpecialItemMaking.Candidates(w, r.Player).Select(x => new { label = x.Label, name = x.Name, price = x.Price }).OrderBy(x => x.price).ToArray();
+        w.Output?.Notify("special-open", r.Player, new { items }, r.Player);
+    }
+
+    [ClientRequest("special-quote")]
+    static void SpecialQuote(Request r)
+    {
+        var w = r.World;
+        var plan = SpecialItemMaking.Evaluate(w, r.Player, r.Str("item"));
+        w.Output?.Notify("enchant-quote", r.Player, new
+        {
+            item = 0, market = (long)plan.Market, gold = plan.Gold, xp = plan.Xp, days = plan.Days, masterworkGold = 0, plus = 0,
+            casterLevel = plan.CasterLevel, spells = Array.Empty<string[]>(),
+            missing = plan.Missing.Select(g => g.Select(x => SpellName(w, x)).ToArray()).ToArray(), problems = plan.Problems, made = false,
+        }, r.Player);
+    }
+
+    [ClientRequest("special-start")]
+    static void SpecialStart(Request r)
+    {
+        if (SpecialItemMaking.Begin(r.World, r.Player, r.Str("item"))) r.World.Output?.Notify("enchant-started", r.Player, new { item = 0 }, r.Player);
+    }
+
+    // ------------------------------------------------------------------ a temple identifies relics
+
+    /// <summary>The page of a temple servant: the unidentified relics by their kind only, so nothing is given away.</summary>
+    internal static void OpenTemple(World w, Creature pc, Creature npc)
+    {
+        var items = TempleIdentify.Relics(w, pc).Select(i => new { id = i.Id, name = w.Resources.Talk.Get((uint)w.Resources.TwoDA("baseitems").GetInt((int)i.BaseItem, "Name", 0)) }).ToArray();
+        w.Output?.Notify("temple-open", pc, new { npc = npc.Id, fee = TempleIdentify.Fee, items }, pc);
+    }
+
+    [ClientRequest("temple-identify")]
+    static void TempleIdentifyItem(Request r)
+    {
+        var npc = r.Obj<Creature>("npc");
+        if (TempleIdentify.Identify(r.World, r.Player, npc, r.Obj<Item>("item")) && npc != null) OpenTemple(r.World, r.Player, npc);
     }
 
     // ------------------------------------------------------------------ lich's phylactery

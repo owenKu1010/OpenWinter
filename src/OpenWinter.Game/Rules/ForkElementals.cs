@@ -41,6 +41,8 @@ public static class ForkElementals
     {
         if (dealt <= 0 || a.Ranged || a.Target is not Creature t || t == a.Attacker || t.IsDead || !ForkRaceGaps.Tabletop(w)) return;
         var att = a.Attacker;
+        ForkElemBound.Ignite(w, a, t);   // request 582: a burning weapon
+        ForkElemBound.Struck(w, a, t);   // request 582: flaring armour
         if (att.Locals.Ints.Count == 0) return;
         var fire = w.System<ForkBurning>();
         if (att.Locals.Ints.GetValueOrDefault(DouseLocal) != 0)

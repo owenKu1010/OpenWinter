@@ -105,9 +105,33 @@ public static class SpellbookRequests
                 else PrcKnownLearning.OfferPathBonus(w, pc);
                 break;
             case "path": PrcKnownLearning.OfferPathBonus(w, pc); break;
+            case "slameta": SlaMetaBlast(r); break;
             default: return;
         }
         SendBook(r);
+    }
+
+    /// <summary>
+    /// Request 628 from the blast card: {feat, spell (the blast or a shape, its real spell), target or pos} throws it with the spell-like
+    /// ability metamagic feat (ForkSlaMeta). A feat not chosen yet is chosen for the eldritch blast; one chosen for the blast throws any
+    /// of its shapes too (CAr: a shaped blast is still the eldritch blast). Invoker level as the caster level, the blast's equivalent
+    /// spell level with the essence set on it.
+    /// </summary>
+    static void SlaMetaBlast(Request r)
+    {
+        var w = r.World; var pc = r.Player;
+        int feat = r.Int("feat", -1), spell = r.Int("spell", PrcKnownControls.BlastSpell);
+        if (!ForkInvocations.On(w) || !ForkRaceGaps.Tabletop(w) || !PrcKnownControls.IsNativeBlast(spell)) return;
+        int slot = ForkSlaMeta.SlotOf(w, pc, feat, PrcKnownControls.IsNativeBlast);
+        if (slot == 0 && ForkSlaMeta.EmptySlot(w, pc, feat) is > 0 and var empty && ForkSlaMeta.Choose(w, pc, feat, PrcKnownControls.BlastSpell, empty)) slot = empty;
+        if (slot == 0) { w.Output?.SendMessage(pc, "This feat is chosen for another ability, not the eldritch blast."); return; }
+        var target = w.Get(r.Id("target"));
+        var at = r.Element("pos") != null ? new Location(pc.Area.Id, r.Vec("pos"), 0) : target?.Location ?? pc.Location;
+        int essence = pc.Locals.Ints.GetValueOrDefault(PrcKnownControls.Essence1);
+        int level = PrcKnownLearning.Level(w, pc, ForkInvocationsClass.Warlock);
+        int spellLevel = ForkInvocationsCast.PlanFor(w, pc, essence, spell)?.SpellLevel ?? 1;
+        bool cast = ForkSlaMeta.Cast(w, pc, feat, target, at, level, spellLevel, slot, spell);   // the slot keeps the blast; this throw is the shape
+        if (!cast) w.Output?.SendMessage(pc, "The metamagic throw failed: no uses left today, the blast too high a level (the essence or shape at most half your invoker level less 2, less 4 to quicken), or already quickened this round.");
     }
 
     /// <summary>Sets how many extra power points go into each power manifested ({points}). Answers with the spellbook.</summary>
@@ -656,6 +680,9 @@ public static class SpellbookRequests
             return flat;
         }
         var list = CreatureRules.CasterLevelSources(w, c, cls).Select(x => new LevelSource("class", x.Source, x.Levels)).ToList();
+        // Practiced Spellcaster the engine already counted (SpellSlots.ClassCasterLevel): listed here, so PrcCasterLevel.Always doesn't add it again.
+        if (CreatureRules.PracticedSpellcaster(w, c, cls, CreatureRules.CasterLevel(w, c, cls), out _) is > 0 and var practiced)
+            list.Add(new LevelSource("practiced", "", practiced));
         if (mod != 0) list.Add(new LevelSource("mod", "", mod));
         return list;
     }

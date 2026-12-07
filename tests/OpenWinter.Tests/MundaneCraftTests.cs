@@ -62,6 +62,7 @@ public class MundaneCraftTests
     public void AWeekAddsResultTimesDcAndAMissByFiveRuinsHalfTheMaterials()
     {
         var w = Make();
+        w.PnpOff3Choice = 1 << ((int)PnpRule.CraftTools - 64);   // the weekly rule alone: no tool penalty
         var maker = Maker(w, 10); maker.Gold = 100;
         var job = new MundaneCraftJobs.Job { Maker = maker.Id, Key = "item:1", Skill = MundaneCraft.SkillWeapon, Dc = 15, PriceSp = 1000, RawGp = 40 };
         MundaneCraft.Week(w, maker, job, 10);   // 10 + rank 10 = 20 >= 15
@@ -187,18 +188,19 @@ public class MundaneCraftTests
     }
 
     [Fact]
-    public void ToolsChangeTheCheckOnlyWhenTheModuleAsksForThem()
+    public void ToolsChangeTheCheckUnlessTheRuleIsLeftOut()
     {
         var w = Make();
         var maker = Maker(w, 10);
-        Assert.Equal(0, MundaneCraft.ToolMod(w, maker));                                  // rule off: nothing changes
-        w.Module.Locals.Ints[MundaneCraft.VarTools] = 1;
+        w.PnpOff3Choice = 1 << ((int)PnpRule.CraftTools - 64);
+        Assert.Equal(0, MundaneCraft.ToolMod(w, maker));                                  // rule left out: nothing changes
+        w.PnpOff3Choice = 0;
         Assert.Equal(-2, MundaneCraft.ToolMod(w, maker));                                 // no tools: -2
         var kit = w.Items.FromBlueprint(MundaneClone.PlainResref(w, 1)!)!;
-        kit.Locals.Ints[MundaneCraft.VarTools] = 1;
+        kit.Locals.Ints[MundaneCraft.ToolLocal] = 1;
         var own = w.Inventory.CreateOn(kit, maker, 1, "")!;
         Assert.Equal(0, MundaneCraft.ToolMod(w, maker));                                  // ordinary tools: no penalty
-        own.Locals.Ints[MundaneCraft.VarTools] = 2;
+        own.Locals.Ints[MundaneCraft.ToolLocal] = 2;
         Assert.Equal(2, MundaneCraft.ToolMod(w, maker));                                  // masterwork tools: +2
     }
 
@@ -207,7 +209,6 @@ public class MundaneCraftTests
     {
         var w = Make();
         var maker = Maker(w, 10);
-        w.Module.Locals.Ints[MundaneCraft.VarTools] = 1;
         var bench = new Placeable();
         w.Register(bench);
         bench.Locals.Ints[MundaneCraft.WorkshopLocal] = 1;
@@ -262,5 +263,51 @@ public class MundaneCraftTests
         Assert.Contains("dragonfangweapon", wire);
         var back = w.System<MundaneCraftJobs>().Jobs.Single();
         Assert.Equal(("dragonfangweapon", 300, 25, "fire", "red"), (back.Dragon, back.DragonGp, back.DragonDc, back.Energy, back.DragonKind));
+    }
+
+    [Fact]
+    public void EachDragonHasItsEnergyAndTheElixirItsOwnPrice()
+    {
+        Assert.Equal(10, MundaneDragoncraft.Dragons.Length);
+        Assert.Equal("fire", MundaneDragoncraft.EnergyOf("red"));
+        Assert.Equal("cold", MundaneDragoncraft.EnergyOf("silver"));
+        Assert.Equal("", MundaneDragoncraft.EnergyOf(""));
+        var elixir = new MundaneDragoncraft.Entry(MundaneDragoncraft.Elixir, "x", "blood", 0, 25, "potion", "");
+        Assert.Equal(1700, MundaneDragoncraft.PriceOf(elixir, "gold"));
+        var armor = elixir with { Label = "dragoncraftarmorlight", Price = 3000 };
+        Assert.Equal(3000, MundaneDragoncraft.PriceOf(armor, "gold"));
+    }
+
+    [Fact]
+    public void ADragonItemOfItsOwnIsAllComponent()
+    {
+        var job = new MundaneCraftJobs.Job { Key = "drg:zh_dc_mantle", Dragon = MundaneDragoncraft.Mantle, DragonGp = 100, DragonDc = 25, Component = 2 };
+        job.ProgressSp = 999;
+        Assert.False(MundaneCraft.Advance(job));
+        job.ProgressSp = 1000;
+        Assert.True(MundaneCraft.Advance(job));
+        var w = Make();
+        Assert.Empty(MundaneCraft.DragonOptions(w));   // the base game has neither the table nor the blueprints
+    }
+
+    [Fact]
+    public void APartThatSaysItsDragonGoesFirst()
+    {
+        var plain = new Item();
+        var red = new Item(); red.Locals.Strings[ForkDragonParts.KindLocal] = "red";
+        var blue = new Item(); blue.Locals.Strings[ForkDragonParts.KindLocal] = "blue";
+        Assert.Same(red, MundaneDragoncraft.BestParts([plain, red], "")[0]);
+        Assert.Same(blue, MundaneDragoncraft.BestParts([plain, red, blue], "blue")[0]);
+        Assert.DoesNotContain(red, MundaneDragoncraft.BestParts([plain, red, blue], "blue"));
+    }
+
+    [Fact]
+    public void ADragoncraftMaterialIsNotAnOrdinaryOne()
+    {
+        var w = Make();
+        var maker = Maker(w, 10); maker.Gold = 100000;
+        var plan = MundaneCraft.Evaluate(w, maker, "item:1", MundaneDragoncraft.FangMaterial, false, false);
+        Assert.Equal("", plan.Material);
+        Assert.Contains("This item can't be made of that material.", plan.Problems);
     }
 }

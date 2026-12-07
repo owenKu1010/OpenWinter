@@ -19,7 +19,7 @@ public class ForkElemBoundTests
         var source = new MemorySource("r582");
         source.Set(ResKey.Of(ForkElemBound.Table, ResType.TwoDA), Encoding.ASCII.GetBytes(
             "2DA V2.0\r\n\r\n    Label Kind Element Price CL Init Resist GroundAtk GroundDmg\r\n"
-            + "0   burning weapon fire 2 9 2 **** **** ****\r\n1   earthbound weapon earth 1 9 **** **** 2 2\r\n2   burning_armor armor fire 90000 11 **** cold:10 **** ****\r\n"));
+            + "0   burning weapon fire 2 9 2 **** **** **** 255\r\n1   earthbound weapon earth 1 9 **** **** 2 2 ****\r\n2   burning_armor armor fire 90000 11 **** cold:10 **** **** ****\r\n"));
         rm.AddFirst(source);
         return new World(rm);
     }
@@ -51,5 +51,61 @@ public class ForkElemBoundTests
         c.Equipment[EquipSlot.Chest] = armour;
         Assert.Equal(10, ForkElemBound.Resist(w, c, CombatK.DamageCold));
         Assert.Equal(0, ForkElemBound.Resist(w, c, CombatK.DamageFire));
+    }
+
+    [DataFact]
+    public void ABurningBlowSetsTheTargetOnFireUnlessItSaves()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (session, _) = f.Join("Burner");
+        var w = f.Server.World; var pc = session.Creature!;
+        var source = new MemorySource("r582b");
+        source.Set(ResKey.Of(ForkElemBound.Table, ResType.TwoDA), Encoding.ASCII.GetBytes(
+            "2DA V2.0\r\n\r\n    Label Kind Element Price CL IgniteDc\r\n0   burning weapon fire 2 9 255\r\n1   plain weapon earth 1 9 ****\r\n"));
+        w.Resources.AddFirst(source); w.Resources.ClearCaches();
+        pc.Locals.Ints.Remove("OW_RULES_CLASSIC"); w.Module.Locals.Ints.Remove("OW_RULES_CLASSIC");
+        var attacker = new Creature { CurrentHitPoints = 20, MaxHitPoints = 20 };
+        w.Register(attacker);
+        pc.CurrentHitPoints = pc.MaxHitPoints;
+        var sword = new Item { BaseItem = 1 };
+        sword.Locals.Strings[ForkElemBound.Local] = "plain";
+        var a = new AttackContext { World = w, Attacker = attacker, Target = pc, Dice = new RandomDice(), Weapon = sword };
+        var fire = w.System<ForkBurning>();
+        for (int i = 0; i < 40; i++) ForkElemBound.Ignite(w, a, pc);
+        Assert.False(fire.IsBurning(pc));                                                       // no IgniteDc
+        sword.Locals.Strings[ForkElemBound.Local] = "burning";
+        for (int i = 0; i < 40 && !fire.IsBurning(pc); i++) ForkElemBound.Ignite(w, a, pc);     // DC 255: only a natural 20 saves
+        Assert.True(fire.IsBurning(pc));
+    }
+
+    [DataFact]
+    public void TheOtherColumnsGiveWhatTheBookSays()
+    {
+        var w = Make();
+        var source = new MemorySource("r582c");
+        source.Set(ResKey.Of(ForkElemBound.Table, ResType.TwoDA), Encoding.ASCII.GetBytes(
+            "2DA V2.0\r\n\r\n    Label Kind CL DmgAdd Finesse Dex Dr KeepSoul FlareRounds FlareUses\r\n0   fine weapon 9 fire:1d6 1 2 **** 1 **** ****\r\n1   stone armor 11 **** **** **** 5 **** 11 3\r\n"));
+        w.Resources.AddFirst(source); w.Resources.ClearCaches();
+        var c = new Creature { CurrentHitPoints = 20, MaxHitPoints = 20 };
+        w.Register(c);
+        var sword = new Item { BaseItem = 1 };
+        sword.Locals.Strings[ForkElemBound.Local] = "fine";
+        var armour = new Item { BaseItem = 16 };
+        armour.Locals.Strings[ForkElemBound.Local] = "stone";
+        c.Equipment[EquipSlot.RightHand] = sword;
+        c.Equipment[EquipSlot.Chest] = armour;
+        var extra = Assert.Single(ForkElemBound.DmgAdd(w, sword, CombatK.DamageSlashing));
+        Assert.Equal((CombatK.DamageFire, 1, 6), (extra.Type, extra.Dice, extra.Faces));
+        Assert.True(ForkElemBound.Finesse(w, sword));
+        Assert.Equal(2, ForkElemBound.Dexterity(w, c));
+        Assert.Equal(5, ForkElemBound.Reduction(w, c));
+        Assert.Equal(2, ForkElemBound.Flare(w, c));
+        Assert.Equal(1, ForkElemBound.Flare(w, c));
+        Assert.Equal(0, ForkElemBound.Flare(w, c));
+        Assert.Equal(-1, ForkElemBound.Flare(w, c));
+        var victim = new Creature();
+        w.Register(victim);
+        ForkElemBound.Killed(w, victim, c.Id);
+        Assert.True(ForkSoulBind.IsBound(w, victim));
     }
 }

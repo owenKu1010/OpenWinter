@@ -23,7 +23,8 @@ public sealed partial class CreatureCombatRules
         {
             ab += SizeAttackModifier(c.Size); // touch attacks don't get it in the original
             ab += WeaponAttackBonus(a);
-            ab += OpenWinter.Game.Rules.ForkMaterial.AtkMod(_w, WeaponItem(a), Enhancement(a)) + OpenWinter.Game.Rules.ForkElemBound.Ground(_w, WeaponItem(a), a.Attacker, a.Target).Attack;   // request 581: material AtkMod, always-masterwork +1
+            ab += OpenWinter.Game.Rules.ForkMaterial.AtkMod(_w, WeaponItem(a), Enhancement(a)) + OpenWinter.Game.Rules.ForkElemBound.Ground(_w, WeaponItem(a), a.Attacker, a.Target).Attack
+                + OpenWinter.Game.Rules.ForkElemBound.Water(_w, WeaponItem(a), a.Attacker, a.Target).Attack;   // request 581: material AtkMod, always-masterwork +1
             ab += FeatAttackBonus(a, s);
             ab += ModeAttackModifier(a, s);
             ab += TwoWeaponModifier(a);
@@ -45,7 +46,7 @@ public sealed partial class CreatureCombatRules
             return Has(c, CombatK.FeatZenArchery) ? Math.Max(dex, Mod(c, NwRules.AbilityWis)) : dex;
         }
         int str = StrMod(a);
-        if (Has(c, CombatK.FeatWeaponFinesse) && Finessable(c, s)) return Math.Max(str, Mod(c, NwRules.AbilityDex));
+        if ((Has(c, CombatK.FeatWeaponFinesse) || OpenWinter.Game.Rules.ForkElemBound.Finesse(_w, WeaponItem(a))) && Finessable(c, s)) return Math.Max(str, Mod(c, NwRules.AbilityDex));
         return str;
     }
 
@@ -180,7 +181,7 @@ public sealed partial class CreatureCombatRules
         if (a.CreatureWeapon || a.Ranged && !pairedThrow && (a.Weapon == null || !ForkWeaponRange.OneHanded(_w, a.Weapon.BaseItem))) return 0;
         if (pairedThrow) off = main;
         if (off == null) return 0;
-        bool light = pairedThrow || SoulknifeRules.Paired(_w, c, off) || (Stats(off).Wield == ForkShieldBash.WieldShield ? ForkShieldBash.Light(_w, off.BaseItem)
+        bool light = pairedThrow || SoulknifeRules.Paired(_w, c, off) || (Stats(off).Wield == ForkShieldBash.WieldShield ? ForkArmorSpikes.Is(_w, off) || ForkShieldBash.Light(_w, off.BaseItem)
             : ForkWeaponRange.LightShooter(_w, off.BaseItem) || Stats(off).IsDouble || Stats(off).Size < c.WieldSize || DervishRules.LightScimitar(_w, c, Stats(off)));
         int m = a.OffHand ? RI("OFFHAND_NORMAL_OFFHAND_ATTACK_PENALTY", -10) : RI("ONHAND_NORMAL_OFFHAND_ATTACK_PENALTY", -6);
         if (light) m += RI("LIGHT_OFFHAND_WEAPON_BONUS", 2);
@@ -241,7 +242,8 @@ public sealed partial class CreatureCombatRules
         int m = 0;
         if (a.AttackerUnseen) m += RI("INVISIBILITY_ATTACK_BONUS", 2);
         if (HasEffect(a.Attacker, CombatK.EffectBlindness)) m += RI("NOSIGHT_TARGET_PENALTY", -4);
-        if (a.Flanked) m += RI("FLANK_ATTACK_BONUS", 2) + (ForkClassRules.Pnp(_w) ? Math.Max(0, a.Attacker.Locals.Ints.GetValueOrDefault(FlankExtraLocal)) : 0);   // 617: improved flanking
+        if (a.Flanked) m += RI("FLANK_ATTACK_BONUS", 2) + (ForkClassRules.Pnp(_w) ? Math.Max(0, a.Attacker.Locals.Ints.GetValueOrDefault(FlankExtraLocal)) : 0)
+            + (a.Target is Creature flanked ? AllyFlankExtra(a.Attacker, flanked) : 0);   // 617: improved flanking
         m += Math.Max(a.Insight, ForkAttune.Bonus(_w, a)) + ForkBonuses.ToAttack(_w, a.Attacker, a, ForkBonusTypes.HaveFn(a.TypedAttack)) + ForkClassRules.ConsecratedPenalty(_w, a.Attacker) + DervishRules.DanceBonus(_w, a, ForkWeaponEnds.Of(a, Stats(a.Weapon))) + ForkRaceWords.AttackBonus(_w, this, a)
             + KensaiRules.WarlordBonus(_w, a.Attacker) + ForkWeaponRange.AttackModifier(_w, a) + ForkShooting.IntoMeleePenalty(_w, a) + ForkWeapons.LethalAsNonlethalPenalty(_w, a)
             + Prc35Rules.BloodBow(a) + AntiPaladinRules.Slaughter(a) + SavantForm.Mastery(a) + AlagharRules.StrikeAttack(a) + ManAtArmsRules.Prowess(a)

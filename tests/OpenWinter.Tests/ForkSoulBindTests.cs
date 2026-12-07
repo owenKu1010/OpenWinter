@@ -66,4 +66,16 @@ public class ForkSoulBindTests
         Raise(w, c);
         Assert.False(c.IsDead);
     }
+
+    [DataFact]
+    public void ADestroyedSoulStaysHeldWithNoGem()
+    {
+        var w = new World(new OpenWinter.Aurora.Resources.ResMan(TestData.Paths));
+        var c = new Creature();
+        w.Register(c);
+        Assert.False(ForkSoulBind.IsBound(w, c));
+        c.Locals.Ints[ForkSoulBind.LocalDestroyed] = 1;
+        Assert.True(ForkSoulBind.IsBound(w, c));
+        Assert.True(ForkSoulBind.IsBound(w, c));
+    }
 }

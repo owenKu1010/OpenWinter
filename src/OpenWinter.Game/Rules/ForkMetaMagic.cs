@@ -248,6 +248,7 @@ public static partial class ForkMetaMagic
             if (left != 0) c.Locals.Ints[SuddenLocal] = left;
             else c.Locals.Ints.Remove(SuddenLocal);
             c.Locals.Touch(SuddenLocal);
+            ForkIncarnum.MetaSpent(w, c, sudden);   // request 630: Midnight Metamagic
         }
         return taken;
     }

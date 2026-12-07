@@ -79,6 +79,7 @@ public static partial class CreatureRules
             || Combat.SavantRules.Immune(w, c, immunity) || Combat.AntiPaladinRules.Immune(w, c, immunity)) return true;
         if (immunity == NwRules.ImmunityPoison && ForkMonsterClass.PoisonImmune(w, c)) return true;
         if (ForkElementals.Immune(w, c, immunity)) return true;   // request 424: OW_IMM_SLEEP, OW_IMM_STUN
+        if (ForkPlantTraits.Immune(w, c, immunity)) return true;   // MM plant type: mind, poison, sleep, paralysis, stun, crits, sneak attacks
         if (ForkFeatImmunity.Immune(w, c, immunity)) return true;   // request 426: fork_feat_immune
         if (ForkBonuses.Immune(w, c, immunity)) return true;   // request 455: OW_Grant "Immune:Confusion" (with the condition Focus)
         // Immunities versus a race or alignment only count against a matching object.
@@ -121,11 +122,11 @@ public static partial class CreatureRules
     }
 
     /// <summary>Everything a saving throw gains or loses because of which spell it is against, and who cast it.</summary>
-    public static int SpellSaveBonus(World w, Creature c, int spell, GameObject? versus = null, int save = 0, int saveType = 0) =>
+    public static int SpellSaveBonus(World w, Creature c, int spell, GameObject? versus = null, int save = 0, int saveType = 0, SpellCastInfo? cast = null) =>
         SchoolSaveBonus(w, c, spell) + ForkMagicBonus(w, c, MagicSave, spell, versus, save: save) + PartySaveBonus(w, c, spell) + FeatSaveBonusFor(w, c, 0, spell)
         + Combat.ForkCompanion.ForceSaveBonus(w, c, spell) + Combat.OccultSlayerRules.SaveBonus(w, c, spell)
         + ForkFamiliar.MasterSaveBonus(w, c, spell, saveType == NwRules.SaveTypeMind) + ForkMetaconcert.SaveBonus(w, c, spell) + ForkSpellthief.Spellgrace(w, c)
-        + (spell >= 0 ? Combat.UltimateRangerRules.SaveAgainst(w, c, versus) : 0) + ForkSaveVersus.Bonus(w, c, spell, save);   // request 596 item 2
+        + (spell >= 0 ? Combat.UltimateRangerRules.SaveAgainst(w, c, versus) : 0) + ForkSaveVersus.Bonus(w, c, spell, save, cast);   // request 596 item 2
 
     /// <summary>
     /// Spellcraft's save bonus: the classic rules give +1 to saves against spells per 5 base ranks, as NWN does;
@@ -161,6 +162,26 @@ public static partial class CreatureRules
     /// </summary>
     public static int FeatSaveBonus(World w, Creature c, int saveType) => FeatSaveBonusFor(w, c, saveType, -1);
 
+    static string CasterAlign(OpenWinter.Aurora.Formats.TwoDA t, int row) => t.ColumnIndex("CasterAlign") >= 0 && t.Get(row, "CasterAlign") is var a && a != "****" ? a.Trim() : "";
+
+    /// <summary>
+    /// Request 637 item 3 (Complete Mage p.43, Fiendish heritage): the fork_feat_save rows with a CasterAlign column (Good, Evil, Lawful, Chaotic) add
+    /// their Bonus to any saving throw against what a creature of that alignment does (tabletop rules; SaveType, Spells and School of such a row are ignored).
+    /// </summary>
+    public static int FeatSaveVersus(World w, Creature c, GameObject? versus)
+    {
+        if (versus is not Creature source || !ForkRaceGaps.Tabletop(w)) return 0;
+        var t = w.Resources.TwoDA("fork_feat_save");
+        int total = 0;
+        for (int r = 0; r < t.RowCount; r++)
+        {
+            int align = CasterAlign(t, r).ToLowerInvariant() switch { "good" => NwRules.AlignGood, "evil" => NwRules.AlignEvil, "lawful" => NwRules.AlignLawful, "chaotic" => NwRules.AlignChaotic, _ => 0 };
+            if (align != 0 && t.GetInt(r, "Feat", -1) is >= 0 and var feat && HasFeat(w, c, feat, ignoreUses: true) && Combat.CombatSystem.OfAlignment(source, align))
+                total += t.GetInt(r, "Bonus", 0);
+        }
+        return total;
+    }
+
     /// <summary>The fork_feat_save rows for a kind of saving throw, or (spell 0 or more) the ones for saves against that spell.</summary>
     public static int FeatSaveBonusFor(World w, Creature c, int saveType, int spell)
     {
@@ -173,6 +194,7 @@ public static partial class CreatureRules
         for (int r = 0; r < t.RowCount; r++)
         {
             if (!tabletop && t.GetInt(r, "Pnp", 1) != 0) continue;
+            if (CasterAlign(t, r).Length > 0) continue;   // request 637: those go by who the save is against (FeatSaveVersus)
             // a row is for a kind of saving throw, or else for spells (a list of them, or a school)
             int type = t.GetInt(r, "SaveType", -1);
             if (type >= 0) { if (spell >= 0 || type != saveType) continue; }
@@ -221,6 +243,11 @@ public static partial class CreatureRules
     public static int RollSpellSave(World w, GameObject target, int save, int dc, int saveType, GameObject? versus, int spell, int bonus = 0, SpellCastInfo? cast = null)
     {
         if (target is not Creature c) return RollSave(w, target, save, dc, saveType, versus, extra: bonus);
+        if (ForkCreatureKind.Immune(w, c, spell))   // request 597 item 5: held breath
+        {
+            Feedback(w, target, versus, $"{Name(w, target)} : 闭息 : *immune*");
+            return SaveImmune;
+        }
         var resonance = Resonance(w, c, spell, versus);
         if (resonance is { Immune: true })
         {
@@ -228,7 +255,7 @@ public static partial class CreatureRules
             return SaveImmune;
         }
         if (CasterOf(w, versus) is { } caster) dc += ForkMetaMagic.SaveDcBonus(w, caster, spell) + Combat.SavantRules.SaveDcBonus(w, caster, spell);   // Cooperative and Sanctum Spell
-        int extra = SpellSaveBonus(w, c, spell, versus, save, saveType) + SpellcraftSaveBonus(w, c) + (resonance?.Penalty ?? 0)
+        int extra = SpellSaveBonus(w, c, spell, versus, save, saveType, cast) + SpellcraftSaveBonus(w, c) + (resonance?.Penalty ?? 0)
             + LucidBuffer(w, c, saveType != NwRules.SaveTypeMind && AffectsMind(w, spell)) + bonus
             + ForkLanguageEffects.TakeSaveBonus(w, c, versus, spell)   // request 348 L1
             + (save == NwRules.SaveReflex ? Combat.ForkShooting.CoverSave(w, c, versus, cast) : 0);   // cover, PHB p.151
@@ -283,7 +310,7 @@ public static partial class CreatureRules
             + Combat.HunterOfTheDeadRules.SaveBonus(w, target, versus) + LucidBuffer(w, target, saveType == NwRules.SaveTypeMind) + (saveType == NwRules.SaveTypeMind && target is Creature mastered ? ForkFamiliar.MasterSaveBonus(w, mastered, -1, mindSave: true) : 0) + Combat.AntiPaladinRules.FearSavePenalty(w, target, saveType);
         if (target is Creature warned) bonus += ForkLanguageExtras.TakeSave(w, warned, versus);   // request 349 X1
         if (target is Creature lucky) bonus += ForkOnceBonus.TakeNext(w, lucky, "SAVE", versus);   // request 470 item 6: OW_NEXT_ROLL_BONUS_SAVE, added to the next save and spent
-        if (target is Creature saver) bonus += ForkLuck.TakeLuck(w, saver, ForkLuck.Save) + ForkRaceWords.SaveBonus(w, saver, save) + ForkRaceFeats.TakeFavor(w, saver, ForkRaceFeats.FavorSave) + ForkMonsterClass.SaveBonus(w, saver, saveType) + FeatSaveBonus(w, saver, saveType);
+        if (target is Creature saver) bonus += ForkLuck.TakeLuck(w, saver, ForkLuck.Save) + ForkRaceWords.SaveBonus(w, saver, save) + ForkRaceFeats.TakeFavor(w, saver, ForkRaceFeats.FavorSave) + ForkMonsterClass.SaveBonus(w, saver, saveType) + FeatSaveBonus(w, saver, saveType) + FeatSaveVersus(w, saver, versus);
         int roll = (random ?? (n => Random.Shared.Next(n)))(20) + 1;
         bool ok = roll == 20 || (roll != 1 && roll + bonus >= dc);
         if (!silent) Feedback(w, target, versus, $"{Name(w, target)} : {label} : *{(ok ? "success" : "failure")}* : ({roll} + {bonus} = {roll + bonus} vs. DC: {dc})");
@@ -333,7 +360,7 @@ public static partial class CreatureRules
         rank += ForkRaceFeats.TakeFavor(w, c, ForkRaceFeats.FavorCheck);
         rank += ForkRaceGaps.SkillVersus(w, c, skill, versus) + Combat.SavantForm.CharismaBonus(w, c, versus, skill);
         rank += ForkVersusCreature.SkillBonus(w, c, skill, versus) + ForkFeatTables.SkillVersus(w, c, skill, versus);   // 接口 261, request 416
-        rank += Combat.KensaiRules.DoubtPenalty(w, c, versus, skill);   // 278
+        rank += Combat.KensaiRules.DoubtPenalty(w, c, versus, skill) + ForkDragonCraft.Intimidate(w, c, versus, skill);   // 278, 636
         rank += ForkLanguageEffects.TakeSkillPenalty(w, c, versus, skill);   // request 348 L2-L4
         rank += w.System<Combat.CombatSystem>().SkillAidBonus(c, skill);
         rank += versus is Item ? ForkRaceSkill.Bonus(w, c, skill, versus) : 0;

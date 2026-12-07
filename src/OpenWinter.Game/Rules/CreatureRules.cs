@@ -321,6 +321,9 @@ public static partial class CreatureRules
             else if (p.Type == NwRules.IpDecreasedAbility) penalties.AddItem(item, Math.Abs(PropertyValue(w, p)));
         }
         int inc = bonuses.Total;
+        // Request 582: a finesse elemental's enhancement to Dexterity (the better of it and the other enhancements counts).
+        if (items && ability == NwRules.AbilityDex && ForkElemBound.Dexterity(w, c) is > 0 and var bound)
+            inc += Math.Max(0, bound - (bonuses.Typed?.Have("enhancement") ?? 0));
         dec += penalties.Total;
         typed = bonuses.Typed;
         return (Math.Max(0, inc), Math.Max(0, dec));

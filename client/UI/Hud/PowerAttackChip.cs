@@ -56,7 +56,7 @@ public partial class PowerAttackChip : Control
         }
         _has = t.TryGetProperty(Kind == "ea" ? "hasExpertise" : "hasPowerAttack", out var h) && h.ValueKind == JsonValueKind.True;
         _pnp = I(t, Kind == "ea" ? "expertiseMax" : "powerAttackMax") > 0;
-        if (!_pnp && Kind == "pa") _step = _damage = PowerAttackWindow.PrcStep;   // PRC8's own Power Attack: the step last set through its window
+        if (!_pnp && Kind == "pa") _step = _damage = PowerAttackWindow.PrcStep(Session);   // PRC8's own Power Attack: the step last set through its window
         // Expertise outside the PnP rule is the game's own mode button, with no window to open.
         Visible = _step > 0 || _has && (Kind == "pa" || _pnp);   // a character with the feat always has the chip to open the window (no /pa to type)
         QueueRedraw();
@@ -74,7 +74,13 @@ public partial class PowerAttackChip : Control
         {
             // Right click: off (step back to zero).
             if (_pnp || Kind == "ea") Session.Request(Kind == "ea" ? "expertise" : "power-attack", new { step = 0 });
-            else Session.Send(new ChatSendMessage { Text = "/pa 0" }.Write());
+            else
+            {
+                Session.Send(new ChatSendMessage { Text = "/pa 0" }.Write());
+                PowerAttackWindow.SetPrcStep(Session, 0);   // the server doesn't report PRC8's step: the chip keeps it
+                _step = _damage = 0;
+                QueueRedraw();
+            }
             return;
         }
         // Left click: the step window — ours under the PnP rule, else the one that sets PRC8's Power Attack (its /pa).

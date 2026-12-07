@@ -328,7 +328,7 @@ public sealed partial class CastSpellAction : GameAction
             if (owner is not Creature c) return false;
             // A polymorphed player casts nothing from its spellbook, silently (visual scene polymorphpc: assigned
             // casts of a spell she has and of the form's Dispel Magic, and a greyed quickbar spell).
-            if (c.IsPC && c.PolymorphForm != null) return false;
+            if (c.IsPC && c.PolymorphForm != null && !Rules.ForkPolyKeep.Keeps(c)) return false;
             _slot = SpellSlots.Find(world, c, Spell, MetaMagic, Class, DomainLevel, Spontaneous, anyMetaInClass: FromPlayer);
             if (_slot == null) return Feedback(world, owner, "You cannot cast that spell now.");
             if (!Rules.ForkSchools.MayCast(world, c, _slot.Class, Spell)) return Feedback(world, owner, "That school of magic is prohibited to you.");
@@ -351,7 +351,7 @@ public sealed partial class CastSpellAction : GameAction
             if (!IsPower && !IsItem && Rules.NullField.Magic(world, cc)) return Feedback(world, owner, "Magic does not work here.");
             // A polymorphed NPC still casts the spells it has, and doesn't use them up (parity suite
             // fx_poly_abilities: bear102); a player was refused above.
-            if (EffectQueries.Has(cc, k["EFFECT_TYPE_POLYMORPH"]))
+            if (EffectQueries.Has(cc, k["EFFECT_TYPE_POLYMORPH"]) && !Rules.ForkPolyKeep.Keeps(cc))
             {
                 if (cc.IsPC) return false;
                 _polymorphFree = true;
@@ -364,8 +364,17 @@ public sealed partial class CastSpellAction : GameAction
             && !Combat.ForkEncase.MayCast(IsPower, IsItem, FeatId >= 0,
                 SpellTable.Verbal(world, Spell) && !Has(world, owner, NwRules.MetaSilent), SpellTable.Somatic(world, Spell) && !Has(world, owner, NwRules.MetaStill)))
             return Feedback(world, owner, "You cannot do that inside the cocoon.");
+        // Request 578 item 6 (Apopsi): a power wiped from the mind, whether it was learned or came with a class.
+        if (!Fake && IsPower && owner.Locals.Ints.GetValueOrDefault(PowerLostLocal + Spell) == 1)
+            return Feedback(world, owner, "这项异能已从你心中抹去。");
+        if (!Fake && owner is Creature held && GrappleBars(world, held) is { } why)
+            return Feedback(world, owner, why);
         if (!Fake && owner is Creature formless && Rules.NullField.Barred(world, formless, Spell))
             return Feedback(world, owner, "你现在用不了超自然能力。");
+        // Request 597 item 8: a creature forbidden spell-likes, psi-likes, activated items or metamagic.
+        if (!Fake && owner is Creature barred && Rules.ForkForbid.Refuses(barred, IsItem, _potion, IsPower,
+                _slot is { Kind: SlotKind.Ability } || _slot == null && FeatId >= 0, _slot?.Meta ?? 0))
+            return Feedback(world, owner, Rules.ForkForbid.Refusal);
         // Pacified (request 221): nothing hostile.
         if (!Fake && owner is Creature calm && Combat.ForkPacified.Is(calm) && SpellTable.Hostile(world, Spell))
             return Feedback(world, owner, "You cannot do that while pacified.");
@@ -377,7 +386,23 @@ public sealed partial class CastSpellAction : GameAction
         return true;
     }
 
+    /// <summary>
+    /// Request 575 (PHB p.156), under the tabletop grapple: in a grapple a spell with a somatic component can't be cast, and nothing that takes
+    /// more than a standard action to cast can be begun. Why not, or null. Items and the abilities of feats have no components of their own.
+    /// </summary>
+    public string? GrappleBars(World world, Creature c)
+    {
+        var combat = world.System<Combat.CombatSystem>();
+        if (Spell < 0 || IsItem || !combat.GrappleReplaced || !combat.InGrapple(c)) return null;
+        if (!IsPower && FeatId < 0 && SpellTable.Somatic(world, Spell) && !Has(world, c, NwRules.MetaStill))
+            return "擒抱中不能施放需要姿势的法术。";
+        return Rules.ForkCastTimes.Of(world, Spell, FeatId, c).Seconds > 6f ? "擒抱中不能施放施法时间超过一个标准动作的法术。" : null;
+    }
+
     GameObject? TargetObject(World world) => world.Get(Target);
+
+    /// <summary>Creature local int, followed by the power's spells.2da row: 1 and the power can't be manifested.</summary>
+    public const string PowerLostLocal = "OW_POWER_LOST_";
 
     /// <summary>Where the spell is aimed (the holder of a targeted item in an inventory).</summary>
     Vector3 AimPoint(World world)
@@ -606,10 +631,12 @@ public sealed partial class CastSpellAction : GameAction
         if (!Fake && _slot != null && FeatId < 0 && !IsItem && !IsPower && owner is Creature quickMeta && world.Pnp(PnpRule.Metamagic)
             && (_slot.Kind == SlotKind.Known || _slot.Spontaneous) && _slot.Meta != NwRules.MetaNone)
             Rules.ForkMetaMagic.SpendQuick(world, quickMeta, _slot.Meta);   // request 456, 8
+        if (IsItem && owner is Creature infused) meta |= Rules.ForkHellfire.TakeInfusion(infused);   // request 624 item 5: hellfire infusion
         meta |= AutoMeta(world, owner);   // free metamagic from the Automatic ... Spell feats; scripts still see the slot's own
         if (!Fake && !IsItem && (_slot != null || StolenId > 0) && FeatId < 0 && (meta & NwRules.MetaQuicken) != 0 && owner is Creature quickener)
             quickener.LastQuickCastAt = world.Time;
         if (_slot is { Kind: SlotKind.Ability, Ability.Swift: true }) meta |= NwRules.MetaQuicken;   // 接口 242: no casting time
+        if (!IsItem && owner is Creature breather && Rules.ForkQuickBreath.Applies(world, breather, Spell)) meta |= NwRules.MetaQuicken;   // request 643
         if (IsPower && (_slot!.Options & (int)Rules.ForkPsionics.Option.Quicken) != 0)            // Quicken Power: no casting time, once a round
         {
             meta |= NwRules.MetaQuicken;
@@ -944,6 +971,8 @@ public sealed partial class CastSpellAction : GameAction
             using var onto = caster is Creature giver ? Combat.ForkCompanion.Onto(world, giver, info, FeatId, IsPower) : null;
             var cast = onto?.Info ?? info;
             var shared = IsPower && caster is Creature own ? Rules.ForkPsicrystal.Sharing(world, own, cast) : null;
+            // request 624: Eldritch Spellweave, Spellblast and Greatreach Blast join the spell to the blast
+            if (!IsPower && !Fake && !Cheat && script == null && caster is Creature joined && Rules.ForkEldritchSpell.Cast(world, joined, cast)) return;
             world.System<SpellSystem>().RunImpact(caster, cast, impactScript: script, power: IsPower);
             if (IsPower && (_slot!.Options & (int)Rules.ForkPsionics.Option.Twin) != 0)             // Twin Power: the same power again
                 world.System<SpellSystem>().RunImpact(caster, cast, impactScript: script, power: true);

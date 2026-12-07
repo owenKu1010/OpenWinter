@@ -11,13 +11,16 @@ namespace OpenWinter.Game.Rules;
 /// it), so a maker who brings the part himself pays a third less of it. Only a character with the feat may make them (prerequisite: Knowledge (arcana) 2 ranks,
 /// the feat's own). Not magic: the abilities (energy resistance 5, the fang's energy damage…) are the engine's job, asked of J (接口需求.md, "待接口").
 /// Data: <c>fork_dragoncraft.2da</c> (Label Name Part Skill Price Dc Kind Note; K2's draft in 專案資料/k2_audit) and <c>fork_dragonpart.2da</c> (J4: the part blueprints).
-/// This first stage offers the weapon, shield, armor and bow entries on the items the window already lists; the blood elixir and the hide mantle need blueprints
-/// of their own (待 Q／K2) and aren't offered yet.
+/// The weapon, shield, armor and bow entries are versions of the items the window already lists; the blood elixir and the hide mantle are items of their own
+/// (<see cref="OwnItems"/>), offered when the game has their blueprints. The maker names the dragon (<see cref="Dragons"/>) unless the part he brings says it.
 /// </summary>
 public static class MundaneDragoncraft
 {
     public const string Table = "fork_dragoncraft", FeatLabel = "ZH_Dragoncrafter";
     public const string ArmorMaterial = "dragoncraft_armor", FangMaterial = "dragonfang";
+
+    /// <summary>The materials only dragoncraft work gives (it needs the feat and the component): not to be picked as an ordinary special material.</summary>
+    public static bool IsOwnMaterial(string label) => label.Equals(ArmorMaterial, StringComparison.OrdinalIgnoreCase) || label.Equals(FangMaterial, StringComparison.OrdinalIgnoreCase);
 
     public sealed record Entry(string Label, string Name, string Part, int Price, int Dc, string Kind, string Note);
 
@@ -34,6 +37,23 @@ public static class MundaneDragoncraft
         }
         return list;
     }
+
+    /// <summary>The ten true dragons: the energy of the breath (OW_DRAGON_ENERGY) and the blood elixir's price (Draconomicon p.116).</summary>
+    public static readonly (string Kind, string Name, string Energy, int ElixirGp)[] Dragons =
+    [
+        ("black", "Black dragon", "acid", 700), ("blue", "Blue dragon", "electrical", 900), ("brass", "Brass dragon", "fire", 400),
+        ("bronze", "Bronze dragon", "electrical", 1000), ("copper", "Copper dragon", "acid", 700), ("gold", "Gold dragon", "fire", 1700),
+        ("green", "Green dragon", "acid", 1200), ("red", "Red dragon", "fire", 1400), ("silver", "Silver dragon", "cold", 1400), ("white", "White dragon", "cold", 600),
+    ];
+
+    public const string Elixir = "bloodelixir", Mantle = "dragonhidemantle";
+    /// <summary>The entries that are items of their own (not a version of a plain item): offered once their blueprint is in the game.</summary>
+    public static readonly (string Label, string Resref)[] OwnItems = [(Elixir, "zh_dc_elixir"), (Mantle, "zh_dc_mantle")];
+
+    public static string EnergyOf(string kind) => Dragons.FirstOrDefault(d => d.Kind.Equals(kind, StringComparison.OrdinalIgnoreCase)).Energy ?? "";
+
+    /// <summary>The entry's price before a brought part: the blood elixir's goes by the dragon (0 until one is chosen).</summary>
+    public static int PriceOf(Entry e, string kind) => e.Label != Elixir ? e.Price : Dragons.FirstOrDefault(d => d.Kind.Equals(kind, StringComparison.OrdinalIgnoreCase)).ElixirGp;
 
     public static Entry? Find(World w, string label) => label.Length == 0 ? null : Entries(w).FirstOrDefault(e => e.Label == label);
 
@@ -86,19 +106,34 @@ public static class MundaneDragoncraft
         ["blood"] = ["blood"], ["bone"] = ["bone"], ["hide"] = ["hide", "skin", "scale"], ["fang"] = ["fang", "tooth", "claw"],
     };
 
-    /// <summary>A part the maker carries that serves this entry (a fork_dragonpart blueprint whose label names the kind of part); null: none.</summary>
-    public static Item? PartOf(World w, Creature maker, Entry e)
+    /// <summary>
+    /// A part the maker carries that serves this entry (a fork_dragonpart blueprint whose label names the kind of part); null: none. One that says which
+    /// dragon it came from goes before one that doesn't (the chosen dragon's own before all).
+    /// </summary>
+    public static Item? PartOf(World w, Creature maker, Entry e, string kind = "") => PartsOf(w, maker, e, kind).FirstOrDefault();
+
+    /// <summary>Every such part, best first. With a dragon chosen, another dragon's parts don't serve.</summary>
+    public static List<Item> PartsOf(World w, Creature maker, Entry e, string kind = "")
     {
         var t = w.Resources.TwoDA(ForkDragonParts.Table);
-        if (t.RowCount == 0 || !PartWords.TryGetValue(e.Part, out var words)) return null;
+        if (t.RowCount == 0 || !PartWords.TryGetValue(e.Part, out var words)) return [];
         var resrefs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         for (int r = 0; r < t.RowCount; r++)
         {
             string label = t.Get(r, "Label"), resref = t.Get(r, "ResRef").Trim();
             if (resref.Length > 0 && resref != "****" && words.Any(x => label.Contains(x, StringComparison.OrdinalIgnoreCase))) resrefs.Add(resref);
         }
-        return w.Inventory.AllItems(maker).FirstOrDefault(i => resrefs.Contains(i.ResRef));
+        return BestParts(w.Inventory.AllItems(maker).Where(i => resrefs.Contains(i.ResRef)), kind);
     }
+
+    public static List<Item> BestParts(IEnumerable<Item> parts, string kind) => parts
+        .Where(i => kind.Length == 0 || KindOf(i).Length == 0 || KindOf(i).Equals(kind, StringComparison.OrdinalIgnoreCase))
+        .OrderByDescending(i => kind.Length > 0 && KindOf(i).Equals(kind, StringComparison.OrdinalIgnoreCase))
+        .ThenByDescending(i => KindOf(i).Length > 0)
+        .ThenByDescending(i => i.Locals.Strings.GetValueOrDefault(ForkDragonParts.EnergyLocal, "").Length > 0)
+        .ToList();
+
+    public static string KindOf(Item part) => part.Locals.Strings.GetValueOrDefault(ForkDragonParts.KindLocal, "");
 
     /// <summary>The component's price in gold: the entry's, a third less when the maker brings the part (the part is about a third of it).</summary>
     public static int ComponentGold(Entry e, bool ownPart) => ownPart ? e.Price - e.Price / 3 : e.Price;

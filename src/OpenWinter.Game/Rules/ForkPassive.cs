@@ -57,6 +57,9 @@ public sealed class ForkPassive : IWorldSystem
         if (_world.Resources.TwoDA(ForkRage.Table).RowCount > 0)
             foreach (var c in _world.AllObjects.OfType<Creature>().ToList())
                 if (c.Area != null && !c.IsDead) ForkRage.Sync(_world, c);               // request 380: a rage that lasts longer
+        if (_world.Resources.TwoDA(ForkNaturalEnergy.Table).RowCount > 0)
+            foreach (var c in _world.AllObjects.OfType<Creature>().ToList())
+                if (c.Area != null && !c.IsDead) ForkNaturalEnergy.Sync(_world, c);      // request 643
         foreach (var c in _world.AllObjects.OfType<Creature>().ToList())
             if (c.Area != null && !c.IsDead && c.Locals.Strings.Keys.Any(k => k.StartsWith(Progression.ForkVariantPick.Local, StringComparison.Ordinal))) Progression.ForkVariantPick.Sync(_world, c);   // request 453: a picked spell's abilities
         if (_world.Resources.TwoDA(ForkSpellLikeTable.Table).RowCount > 0 || ForkSpellLikeTable.HasRaceGrants(_world) || _spellLikeSeen)

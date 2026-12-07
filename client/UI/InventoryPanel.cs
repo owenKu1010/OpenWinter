@@ -36,6 +36,8 @@ public partial class InventoryPanel : UiTheme.Window
     /// <summary>Bag contents by bag id.</summary>
     public Dictionary<uint, List<ItemEntry>> BagContents { get; private set; } = new();
     public Dictionary<int, ItemEntry> Equipped { get; private set; } = new();
+    /// <summary>The natural weapons of the race, feats or class that no slot holds (the server's fork_natural rows): the weapon, its blows, and whether it is a secondary attack.</summary>
+    public List<(ItemEntry Item, int Count, bool Secondary)> Natural { get; private set; } = new();
     public int Gold { get; private set; }
     /// <summary>Carried weight and the light / heavy load limits, in tenths of a pound.</summary>
     public int Weight { get; private set; }
@@ -409,7 +411,10 @@ public partial class InventoryPanel : UiTheme.Window
                 Grid = GridSpec.From(d, "grid", GridSpec.Backpack);
                 BagGrid = GridSpec.From(d, "bagGrid", BagGrid);
                 Equipped = d.GetProperty("equipped").EnumerateArray().Select(e => ItemEntry.From(e, e.GetProperty("slot").GetInt32())).ToDictionary(e => e.Slot);
-                var all = d.GetProperty("items").EnumerateArray().Select(e =>
+                Natural = d.TryGetProperty("natural", out var nat) && nat.ValueKind == JsonValueKind.Array
+                    ? nat.EnumerateArray().Select(e => (ItemEntry.From(e), e.TryGetProperty("count", out var nc) ? nc.GetInt32() : 1, e.TryGetProperty("secondary", out var ns) && ns.ValueKind == JsonValueKind.True)).ToList()
+                    : new();
+                var all =d.GetProperty("items").EnumerateArray().Select(e =>
                 {
                     uint holder = e.TryGetProperty("container", out var c) ? c.GetUInt32() : me;
                     return ItemEntry.From(e) with { Bag = holder == me ? 0 : holder };

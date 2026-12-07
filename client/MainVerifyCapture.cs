@@ -320,9 +320,38 @@ public partial class Main
         if (_args.ContainsKey("verify-dragonrite")) await VerifyDragonRite(dir);
         if (_args.ContainsKey("verify-runescar")) await VerifyRunescar(dir);
         if (_args.ContainsKey("verify-binder")) await VerifyBinder(dir);
+        if (_args.ContainsKey("verify-incarnum")) await VerifyIncarnum(dir);
         if (_args.ContainsKey("verify-chatprompt")) await VerifyChatPrompt(dir);
         GD.Print("[verify] done");
         return 0;
+    }
+
+    /// <summary>
+    /// --verify-incarnum: the soulmeld window fed the sample state (IncarnumState.Sample; no server incarnum needed): as it
+    /// opens, with a shaped soulmeld picked, filtered to one chakra, and as the day's shaping is spent (kept soulmelds).
+    /// </summary>
+    async Task VerifyIncarnum(string dir)
+    {
+        if (FindNode(GetTree().Root, n => n is UI.Hud) is UI.Hud popupsOf) HidePopups(popupsOf);
+        foreach (var nui in Nui.Windows.Values) nui.Visible = false;
+        if (Spellbook.Visible) Spellbook.Toggle();
+        if (Character.Visible) Character.Toggle();
+        if (FindNode(GetTree().Root, n => n is UI.IncarnumWindow) is not UI.IncarnumWindow w) { GD.Print("[verify] no incarnum window"); return; }
+        w.ShowSample(OpenWinter.Client.UI.Nui.Model.IncarnumState.Sample);
+        await Wait(0.8f);
+        await Shot(dir, "47_incarnum_open");
+        w.Select(1);
+        await Wait(0.4f);
+        await Shot(dir, "47_incarnum_selected");
+        w.Select(-1);
+        w.FilterTo("Brow");
+        await Wait(0.4f);
+        await Shot(dir, "47_incarnum_brow");
+        w.ShowSample(OpenWinter.Client.UI.Nui.Model.IncarnumState.Sample.Replace("\"canShape\":true", "\"canShape\":false").Replace("\"rapidLeft\":0", "\"rapidLeft\":1"));
+        w.FilterTo("Brow");
+        await Wait(0.4f);
+        await Shot(dir, "47_incarnum_kept");
+        w.Visible = false;
     }
 
     /// <summary>
@@ -1222,6 +1251,8 @@ public partial class Main
     {
         static IEnumerable<Node> All(Node n) => n.GetChildren().SelectMany(c => All(c).Prepend(c));
         hud.GetNodeOrNull("HandbookNotice")?.QueueFree();
+        // The class panel's reminder on entering (A8, 12-07) covers the middle of the screen too.
+        foreach (var notice in All(GetTree().Root).OfType<UI.ClassPanelNotice>().ToList()) notice.QueueFree();
         foreach (var label in All(GetTree().Root).OfType<Label>().Where(l => l.IsVisibleInTree() && l.Text == "学习语言").ToList())
         {
             Control top = label;

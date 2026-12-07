@@ -4,6 +4,7 @@
 //   academy list <ext> [prefix]         the original game's blueprints of a kind
 //   academy show <resref>...            an item's name, a store's stock, or what a creature is
 //   academy 2da <table>                the original game's table
+//   academy stagecheck <stage.mod>    the stage templates: points on the ground, routes with a choice, copies, the scene table
 //   academy check <out.mod> <folder>   a character enters, walks, reads the rules board, swims, saves and loads (writes only to <folder>)
 // The module names the haks and the event scripts of the pack it runs with; it holds nothing of theirs.
 using System.Text;
@@ -11,7 +12,7 @@ using OpenWinter.Aurora.Resources;
 using OpenWinter.Content;
 
 Console.OutputEncoding = Encoding.UTF8;
-if (args.Length < 2 || args[0] is not ("build" or "check" or "has" or "list" or "show" or "2da" or "corners") || (args[0] == "check" && args.Length < 3))
+if (args.Length < 2 || args[0] is not ("build" or "check" or "has" or "list" or "show" or "2da" or "corners" or "cat" or "stagecheck") || (args[0] == "check" && args.Length < 3))
 {
     Console.Error.WriteLine("academy build <out.mod> | academy check <mod> <folder>");
     return 2;
@@ -65,6 +66,17 @@ if (args[0] == "corners")
     foreach (var k in Build.TilesByCorners(rm, args[1]).Keys.Where(k => k.Split(',').Distinct().Count() == 1)) Console.WriteLine(k);
     return 0;
 }
+if (args[0] == "cat")
+{
+    // academy cat <out-folder> <name.ext>...: copies base game resources out, to read a tileset's .set and the like.
+    var rm = new ResMan(paths);
+    rm.AddBaseGame(includeUserOverride: false);
+    foreach (var name in args.Skip(2))
+        if (rm.Read(Path.GetFileNameWithoutExtension(name), ResType.FromExtension(Path.GetExtension(name).TrimStart('.'))) is { } raw)
+            File.WriteAllBytes(Path.Combine(args[1], name), raw);
+        else Console.WriteLine(name + " missing");
+    return 0;
+}
 if (args[0] == "has")
 {
     var rm = new ResMan(paths);
@@ -74,9 +86,10 @@ if (args[0] == "has")
             if (rm.Read(name, ResType.FromExtension(ext)) != null) Console.WriteLine($"{name}.{ext}");
     return 0;
 }
+if (args[0] == "stagecheck") return StageCheck.Run(paths, Path.GetFullPath(args[1]));
 if (args[0] == "check") return Check.Run(paths, Path.GetFullPath(args[1]), Path.GetFullPath(args[2]));
 
 string source = AppContext.BaseDirectory.TrimEnd('\\', '/');
 while (!(File.Exists(Path.Combine(source, "academy.json")) && Directory.Exists(Path.Combine(source, "scripts"))))
     source = Path.GetDirectoryName(source) ?? throw new FileNotFoundException("academy.json");
-return Build.Run(paths, source, Path.GetFullPath(args[1]));
+return Build.Run(paths, source, Path.GetFullPath(args[1]), args.Length > 2 ? args[2] : "academy.json");

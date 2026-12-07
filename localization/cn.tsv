@@ -1602,6 +1602,7 @@ Rapid Shot	快速射击
 Expertise	寓守于攻
 Improved Expertise	精通寓守于攻
 Defensive Casting	防御式施法
+Armor Spikes	甲刺副手攻击
 Dirty Fighting	阴招
 Total {0}	合计 {0}
 4d6 drop the lowest for each score ({0} rolls), assigned as you like; racial adjustments come on top.	每项掷 4d6 去最低（共 {0} 组），自行分配；种族调整额外叠加。
@@ -4714,7 +4715,7 @@ End turn	结束回合
 Its turns: leave to the computer	回合制：交给电脑
 Its turns: I give the orders	回合制：由我下令
 This module sets party control itself.	这个模组自己设定了操作队友，不能更改。
-Not finished: take direct control of your own henchman, animal companion, familiar or summoned creature from its radial menu, and go back from your own. Off by default; saved games keep the choice. A module that sets it itself decides.	还没做完：在自己的跟班、动物伙伴、魔宠或召唤生物的环形菜单选「操作」就能直接操作它，在自己身上选「换回自己」回来。默认关闭；存档会记住这个选择。模组自己设定的以模组为准。
+Take direct control of your own henchman, animal companion, familiar or summoned creature from its radial menu, and go back from your own. Off by default; saved games keep the choice. A module that sets it itself decides.	在自己的跟班、动物伙伴、魔宠或召唤生物的环形菜单选「操作」就能直接操作它，在自己身上选「换回自己」回来。默认关闭；存档会记住这个选择。模组自己设定的以模组为准。
 This plane is static: your spell cannot touch those who belong here.	此位面是静止的：你的法术碰不到属于这里的生物。
 This plane is static: the item will not budge.	此位面是静止的：这件物品纹丝不动。
 # J4 2026-12-02：进阶职业加施法等级的选择页（接口 44、73）
@@ -8339,6 +8340,7 @@ Shapechange	变形
 Favored enemy	宿敌
 Tools	工具
 Spell-like abilities	类法术能力
+Breath weapons	喷吐武器
 Epic feats	传奇专长
 All given	全部给予
 Choose at least {0} first.	请先至少选 {0} 项。
@@ -8419,6 +8421,46 @@ Share with allies	分享给盟友
 No ally within reach.	附近没有可以触碰的盟友。
 Your alignment does not allow it.	你的阵营不允许这样做。
 No action left.	没有可用的动作了。
+# ---- 魂能窗：脉轮人像版（C，2026-12-07，A12 魂能窗协定）----
+Chakras	脉轮
+Totem	图腾
+Flame: a soulmeld (brighter with more essentia). Gold ring: linked. Click a chakra to list what fits it.	魂焰＝灵魂融合（魂能点越多越亮）。金环＝已链接。点脉轮可列出能放在那里的融合。
+Sends the essentia as set above. A swift action.	按上面的分配送出魂能点。迅捷动作。
+Not ready again yet.	还没准备好再次使用。
+Too far away.	距离太远。
+Missed.	未命中。
+Meldshaper level {0}. Soulmelds {1}. Chakra binds {2}. Essentia capacity {3} (totem {4}).	塑魂者等级 {0}。灵魂融合 {1} 个。脉轮链接 {2} 个。魂容量 {3}（图腾 {4}）。
+Chakras it can bind: {0}	可链接的脉轮：{0}
+Essentia pool {0}: {1} invested, {2} free.	魂能池 {0}：已注入 {1}，空闲 {2}。
+Essentia burned by incarnum damage: {0}.	被魂能伤害烧掉的魂能点：{0}。
+Essentia {0} / {1}	魂能点 {0} / {1}
+Soulmelds {0} / {1}	灵魂融合 {0} / {1}
+Binds left {0}	剩余链接 {0}
+Shapes the soulmelds as set. Once a day, after rest.	照现在的安排塑造灵魂融合。一天一次，休息后。
+Swap {0} for	把 {0} 换成
+Can be shaped on the {0}	可塑在{0}的
+Show all	显示全部
+Already active.	已经生效。
+{0} of {1} uses left today.	今天还剩 {0} 次，共 {1} 次。
+Rapid meldshaping ×{0}	快速塑魂 ×{0}
+Rebind totem ×{0}	重链图腾 ×{0}
+Soulmeld abilities	融合能力
+Click a target after pressing.	按下后点选目标。
+The chakra it is shaped on.	它塑在哪个脉轮。
+Bind {0}	链接{0}
+A bound soulmeld gains its chakra bind power.	链接后，灵魂融合会获得该脉轮的链接能力。
+Bound: {0}	已链接：{0}
+An incarnum feat holds essentia like a soulmeld. Once a day.	魂能专长像灵魂融合一样容纳魂能点。一天一次。
+Your alignment or level does not suit it yet.	你的阵营或等级还不适合它。
+Your level does not reach it yet.	你的等级还不够。
+Every chakra it can take already holds a soulmeld.	它能放的脉轮都已有灵魂融合。
+empty	空
+Bound: the soulmeld's bind power works.	已链接：灵魂融合的链接能力生效。
+You can bind this chakra.	你可以链接这个脉轮。
+{0} soulmelds of your list fit here.	名册里有 {0} 个灵魂融合能放在这里。
+You sense {0} creatures of an opposed alignment.	你察觉到 {0} 个阵营对立的生物。
+You sense no opposed alignment nearby.	附近没有察觉到阵营对立的生物。
+Shape soulmelds, bind chakras and move essentia.	塑造灵魂融合、链接脉轮、分配魂能点。
 
 # ---- 规则细项（原 PRC8 模组开关，并入 PnP 子规则页）、强制种族生命骰（F8，2026-12-06，专案资料/prc_switches/gen.py）----
 Show spell resistance roll details	显示法术抗力检定细节
@@ -9038,6 +9080,8 @@ Left claw	左爪
 Right claw	右爪
 Bite	啃咬
 A natural weapon.	天生武器。
+Primary natural weapon	主要天生武器
+Secondary natural weapon	次要天生武器
 Natural armor and the abilities of your body.	天生护甲与身体本身的能力。
 What your race, class or shape gives your body: natural armor and natural weapons. They can't be taken off.	你的种族、职业或变身给身体的东西：天生护甲与天生武器。它们不能卸下。
 Nothing: your body carries no natural armor or natural weapons right now.	没有：你的身体现在没有天生护甲或天生武器。
@@ -9146,6 +9190,7 @@ To set a piece down, right-click it in your pack, choose Furnish and point at th
 Right-click a companion here and choose Stay Here to leave it in your home. Bring Along takes it with you again.	在家里右键点击随从，选「留在这里」就会让它留在家里；选「一起走」它就会再跟着你。
 ClassReason: requires a Draconic Heritage feat.	需要先有一个「龙之血脉」专长
 ClassReason: allows only one Draconic Heritage.	「龙之血脉」只能选一个
+ClassReason: can't be taken with {0}: only one of that kind.	不能和「{0}」同时拥有（同类只能选一个）
 ClassReason: requires a level of {0} or {1}.	需要{0}等级或「{1}」专长
 You must take a Dragon Heritage first.	你必须先有「龙之血脉」专长。
 You need Dragontouched or a level of Sorcerer for Heritage.	「龙之血脉」需要术士等级或「龙触者」专长。
@@ -9465,7 +9510,6 @@ That soulmeld is not shaped or not linked.	那个灵魂融合没有塑造，或�
 It needs essentia invested.	需要先投入魂能点。
 Still recharging.	还在冷却中。
 Choose a creature.	请选择一个生物。
-Too far away.	距离太远。
 Missed.	没有命中。
 That ability does not work on this creature.	这项能力对这个生物无效。
 Suggestion	暗示术
@@ -9493,3 +9537,31 @@ Shape Soulmeld	塑造灵魂融合
 Meldshaping	塑魂
 Share soulmelds with companion	与伙伴共享灵魂融合
 Share Soulmeld	共享灵魂融合
+Make a special item	制作特定奇物
+Items the books give one fixed way to make: the iceheart, the azure sigil	原书给出固定制法的奇物：冰心、蔚蓝印记
+You know no special item you can make.	你没有能制作的特定奇物。
+Choose the item to make.	请选择要制作的物品。
+Only those of its own people can make this.	只有这种物品所属的族裔或职业才能制作。
+Lesser iceheart	次级冰心
+Greater iceheart	高级冰心
+Metamagic armed: click a shape to throw it, or the feat again to put it away	超魔已备好：点一个塑形施放，或再点专长收回
+Spell-like ability metamagic: click one, then a shape	类法术能力超魔：先点专长，再点塑形
+{0}: {1} of {2} uses left today (the feat's own, not the blast's).	{0}：今天还剩 {1}/{2} 次（用的是专长自己的次数，不扣魔焰）。
+Quickened: a swift action, one a round.	瞬发：迅捷动作，每轮一次。
+The blast as set is too high a level for this feat at your invoker level (half the level, less 2; less 4 to quicken).	现在设定的魔焰环数太高，以你的祈唤者等级用不了这个专长（环数最多等级÷2−2，瞬发−4）。
+{0} ({1}/{2})	{0}（{1}/{2}）
+This feat is chosen for another ability, not the eldritch blast.	这个专长选的是别的能力，不是魔焰。
+The metamagic throw failed: no uses left today, the blast too high a level (the essence or shape at most half your invoker level less 2, less 4 to quicken), or already quickened this round.	没能用超魔施放：今天的次数用完、魔焰环数太高（异变或塑形的环数最多祈唤者等级÷2−2，瞬发−4），或这一轮已经瞬发过。
+Choose the kind of dragon.	请选择是哪一种龙。
+Which dragon	龙的种类
+Temples identify relics	神殿代鉴定圣物
+On: a temple servant the module marks identifies a relic for 110 gold (the project's own price, not from the books). Your own Lore check still works.	开启：模组指定的神殿侍者收 110 金币代为鉴定圣物（价格是本作自定，并非原书）。自己用学识检定鉴定照旧可用。
+Temple identification	神殿鉴定
+The temple identifies one relic for {0} gold. This price is not from the books.	神殿收取 {0} 金币鉴定一件圣物。此价格并非原书所定。
+You carry no unidentified relic.	你身上没有未鉴定的圣物。
+You are too far from the temple servant.	你离神殿侍者太远了。
+The relic is identified.	圣物已鉴定。
+Make a psionic seal	制作灵印
+A power of up to 3rd circle in a mark, used once	把至多 3 级的异能刻成印记，用一次
+Psionic seal	灵印
+A seal holds a power of level {0} at most.	灵印最多容纳 {0} 级异能。

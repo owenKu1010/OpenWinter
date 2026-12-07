@@ -98,6 +98,24 @@ public static class ForkTemplateClass
     /// <summary>The kinds the class can be taken as (the Variants column, ';'), empty for a class with one template.</summary>
     public static IReadOnlyList<string> Choices(World w, int cls) => Rows(w).TryGetValue(cls, out var row) && row.Variants != null ? row.Variants : [];
 
+    /// <summary>
+    /// Request 635: what a kind of the class is called on the choosing screen: the Name of the kind's whole template in fork_template, else the Chinese word for the usual tags (the dragon colours, Nat / Acq), else the tag itself.
+    /// The value sent back stays the tag.
+    /// </summary>
+    public static string KindName(World w, int cls, string kind)
+    {
+        if (Rows(w).TryGetValue(cls, out var row) && row.Whole(kind) is { Length: > 0 } whole && ForkTemplates.Row(w, whole) is >= 0 and var r
+            && ForkTemplates.Name(w, r) is var name && name.Length > 0 && !name.Equals(whole, StringComparison.OrdinalIgnoreCase)) return name;
+        return KindWords.GetValueOrDefault(kind, kind);
+    }
+
+    static readonly Dictionary<string, string> KindWords = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["Black"] = "黑龙", ["Blue"] = "蓝龙", ["Green"] = "绿龙", ["Red"] = "红龙", ["White"] = "白龙",
+        ["Brass"] = "黄铜龙", ["Bronze"] = "青铜龙", ["Copper"] = "赤铜龙", ["Gold"] = "金龙", ["Silver"] = "银龙",
+        ["Nat"] = "先天", ["Acq"] = "后天",
+    };
+
     /// <summary>The kind the creature chose for the class, or "" (none yet, or the class has no kinds).</summary>
     public static string Picked(World w, Creature c, int cls) =>
         Choices(w, cls) is { Count: > 0 } all && c.Locals.Strings.GetValueOrDefault(PickLocal + cls) is { } p && all.FirstOrDefault(x => x.Equals(p, StringComparison.OrdinalIgnoreCase)) is { } found ? found : "";

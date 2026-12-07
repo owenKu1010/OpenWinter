@@ -125,10 +125,12 @@ public static partial class CreatureRules
                 break;
         }
         if (uses > 0) uses = ForkClassCounts.Uses(w, c, feat, uses);   // smite, remove disease, fork_extenduses (request 251)
+        if (uses > 0 && feats.Get(f, "LABEL").Contains("Smite", StringComparison.OrdinalIgnoreCase)) uses += ForkBonuses.Extra(w, c, "SmiteUses");   // request 630
         if (uses > 0) uses = Math.Max(1, uses + Progression.ForkVariants.UsesAdjustment(w, c, feat));   // fork_variant UsesAdj (request 453): a row naming any rank of the feat counts
         if (uses > 0 && (f == Combat.ForkClassRules.FeatBarbarianRage || f is >= 326 and <= 331)) uses += Combat.ForkClassRules.RageUsesBonus(w, c);
         if (uses > 0) uses = Combat.ForkClassRules.LevelUses(w, c, feat, uses);
         if (uses > 0) uses += ForkFeatLevels.ExtraUses(w, c, feat);
+        if (uses > 0) uses += ForkFeatLevels.FromFeats(w, c, feat, f);   // request 646
         if (uses > 0) uses = Combat.AntiPaladinRules.TurnUses(w, c, f, uses);
         if (uses > 0) uses = ForkIncantatrix.AbilityUses(w, c, feat, uses);
         if (uses > 0) uses = ForkRaceGaps.DailyUses(w, c, f, uses);

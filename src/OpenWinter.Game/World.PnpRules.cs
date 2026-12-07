@@ -75,6 +75,8 @@ public enum PnpRule
     ArmourDonning = 66,
     /// <summary>Crafting a mundane item without the right tools costs 2 on the check, and masterwork tools give 2 (PHB p.70; request 619). On unless left out; 66 is ArmourDonning on another line.</summary>
     CraftTools = 67,
+    /// <summary>A temple NPC identifies relics for 110 gp (an optional service, off unless chosen).</summary>
+    TempleRelicIdentify = 68,
 }
 
 public sealed partial class World
@@ -142,7 +144,7 @@ public sealed partial class World
     /// A rule that is left out unless chosen: its bit says it is played, the other way round from the rest, so that a
     /// module or a save that never heard of it leaves it out.
     /// </summary>
-    public static bool PnpOptIn(PnpRule rule) => rule is PnpRule.PartyCarry or PnpRule.PartyLeadership or PnpRule.KoboldRiteFast or PnpRule.PartyXpFull or PnpRule.ArmourDonning;
+    public static bool PnpOptIn(PnpRule rule) => rule is PnpRule.PartyCarry or PnpRule.PartyLeadership or PnpRule.KoboldRiteFast or PnpRule.PartyXpFull or PnpRule.ArmourDonning or PnpRule.TempleRelicIdentify;
 
     /// <summary>Whether the two words of bits leave that rule out; a number out of range is never left out.</summary>
     public static bool PnpLeftOut(int off, int off2, PnpRule rule, int off3 = 0) => PnpOptIn(rule) != ((int)rule switch
