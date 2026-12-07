@@ -64,7 +64,7 @@ public sealed partial class ForkTemplates
         return false;
     }
 
-    /// <summary>StrikeAs (request 696; "Evil;Magic"): what the creature's natural weapons count as against damage reduction.</summary>
+    /// <summary>StrikeAs (request 696; "Evil;Magic"): what the creature's attacks (natural, unarmed and held weapons, request 767) count as against damage reduction.</summary>
     public static IEnumerable<string> StrikeAs(World w, Creature c)
     {
         foreach (int row in Rows(w, c))

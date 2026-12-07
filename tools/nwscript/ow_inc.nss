@@ -483,6 +483,8 @@ int OW_ForceGrapple(object oHolder, object oTarget, int nBonus, string sOptions 
 
 // Lets go of the hold by force on oTarget (only oHolder's, when named). OW_YES released, OW_NO there was none.
 int OW_ForceRelease(object oTarget, object oHolder = OBJECT_INVALID);
+// The wind where the object stands, in miles an hour (request 766).
+int OW_WindAt(object oWhere);
 
 // Whom oCreature grapples with, from nNth 0 (the one that pins it, or that it pins, first); OBJECT_INVALID past the last.
 object OW_GrapplePartner(object oCreature, int nNth = 0);
@@ -8989,5 +8991,13 @@ int OW_MakeSpellVessel(object oItem, object oMaker, int nCapacity)
     NWNXPushObject(oMaker);
     NWNXPushObject(oItem);
     NWNXCall("NWNX_OpenWinter", "MakeSpellVessel");
+    return NWNXPopInt();
+}
+
+// Request 766: the wind where the object stands, in miles an hour.
+int OW_WindAt(object oWhere)
+{
+    NWNXPushObject(oWhere);
+    NWNXCall("NWNX_OpenWinter", "WindAt");
     return NWNXPopInt();
 }

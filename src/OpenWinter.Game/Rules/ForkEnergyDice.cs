@@ -56,6 +56,23 @@ public static class ForkEnergyDice
         Of(w).Rolled[self] = (sides, Math.Max(1, count), w.Time);
     }
 
+    /// <summary>
+    /// Request 762: a breath the engine resolves itself has no script that rolled: its dice are noted here and its one roll meets
+    /// the energy dice effects as a spell's damage does.
+    /// </summary>
+    public static int Breath(World w, Creature source, int damageType, int damage, int count, int sides)
+    {
+        const int Key = int.MaxValue;   // no spell of its own
+        if (damage <= 0 || count <= 0 || !IsEnergy(damageType)) return damage;
+        NoteDice(w, source.Id, sides, count);
+        var e = new Effect { SpellId = Key, Creator = source.Id };
+        e.Ints[0] = damage;
+        e.Ints[1] = damageType;
+        int result = Adjust(w, e, source).Ints[0];
+        Of(w).Using.RemoveAll(u => u.Creator == source.Id && u.Spell == Key);
+        return result;
+    }
+
     public static bool IsEnergy(int damageType) => damageType is Cold or Fire or Electrical or Sonic;
 
     /// <summary>EffectSystem, as damage from a spell lands: the damage with its dice changed, or the effect as it was.</summary>

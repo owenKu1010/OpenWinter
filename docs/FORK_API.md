@@ -36,6 +36,7 @@
 | 684 | 需求 735-4 追加（`OW_EXTRA_NATURAL` 可带 `full` 与伤害类型）；740 第 3–8 点（`OW_UNTIL_ENCOUNTER_END`、伤害护盾 `NOREACH`、`Resist:Grapple`／`Disarm`／`Sunder`、`OpenWinter.StrikeTwo`、`OW_COUNTERATTACK`）；741（法术脚本的低伤害／治疗骰走幸运重掷） |
 | 685 | 需求 743（只 PnP）：濒死每轮 10% 稳定（幸运 `stabilize`）；物品豁免（模组整数 `OW_ITEM_SAVES`＝1 才开）；善业改用原攻击掷骰对守护者 AC；掷骰纪录多种类 4＝武器伤害，可重掷 |
 | 686 | 需求 744（界面查询，数值都出自结算用的同一套函数）：客户端请求 `stat-breakdown` `{subject, stat, target?}`，stat＝ac、touch、flatfooted、attack、attack-off、fort、reflex、will、`skill:行`、sr、initiative、`spelldc:行`；回同名通知 `{total, pnp, parts:[{source, type, value, counted, overridden, seconds, item, spell}]}`，`counted` 加起来等于总值，同类型被盖掉的 `overridden`，`seconds` -1＝非限时。`check-odds` `{subject, target, action}`：attack（`offHand`、`touch`）、save（`save` 1–3，`dc` 或 `spell`）、opposed（`skill`、`theirs`）；回 `{odds:{action, bonus, against, need, chance, concealment}}`。`load-actions` `{subject}`：回 `{carried, light, medium, heavy（十分之一磅，3.5 表 9-1）, standard, move, swift, aoo, aooMax}`。subject 只能是自己或自己的随从，target 要看得见。通知 `saving-throw` `{creature, versus, save, saveType, roll, bonus, total, dc, success, pnp}`；`attack` 通知（原有字段不变）多 `parts`、`pnp`，技能检定照旧用 `skill-check`。AI 城主能力卡 `combat_numbers`（`stat_breakdown`、`attack_odds`，只读）。需求 745：物品豁免改为 PnP 默认开，模组整数设 -1 关闭。需求 749：`character-sheet` 的 `weapons.main／off` 多 `dice`（如 "2d6"）与 `parts[{source, name, amount, type}]`（source＝strength、enhancement、feat、class、effect、other；amount 为整数或骰子字串；type＝伤害类型位元；合起来是命中时武器骰以外加的实体伤害），另有 `weapons.naturals[]`（本轮每种天生武器一组，格式同 main；每组都有 `primary`）与每组的 `conditional[{source, name, amount, condition}]`（偷袭等精准骰、破邪／破善斩；不计入 flat、min、max）；parts 里 type 不同于武器的是别的类型的额外伤害。`bonuses[]` 每项多 `source`、`name`（其中 source＝enhancement 那行与 parts 的增强是同一笔）。另修：看角色面板不再花掉幸运点 |
+| 687 | 需求 748-1：`OpenWinter.ForceGrapple` 选项多 `concentration`（持有者专注结束就松开）；持续专注受伤检定本来就有（OW_Concentrate）。762：引擎结算的吐息吃能量骰效果。765：下一击种类多 `unarmed`、可接 `;spend`；`OW_SPELL_FAIL_VERBAL`。766：`OpenWinter.WindAt`、生物 `OW_CLIMB_HALF`、物品假灵光 `OW_FAKE_AURA`（只 PnP）。767-7：fork_template 的 `StrikeAs` 连手持武器与徒手也算。768-3：效果标签 `OW_UNTIL_ATTACK_OR_SAVE`（和链在一起的效果）在第一次有攻击对上持有者 AC、或它掷第一次豁免时结束，那一击／那次豁免仍算得到 |
 | 499 | 需求 631（枪械外观）：新表 `fork_gunfx.2da`，按 baseitems 行给枪自己的待机／射击动作、走路手臂动作、枪口火光、开火声、弹体模型或光束颜色；只改外观与声音，不动命中伤害；没列的武器照旧。不加脚本函数。 |
 | 498 | 魔焰打虚体（MM p.310）：能量型异变（火、冷、酸、电、音，含硫磺／强酸的后续伤害）有 50% 机率无效；普通魔焰、负能量、狱火不受影响；`fork_inv_blast` 加可选列 `Ghost`（1＝照常命中，心灵之焰填 1）。只 PnP。 |
 | 497 | 需求 624 第 3、4 项（魔焰信徒、魔焰术师，Complete Mage；次元锚 PHB p.221；原生魔焰 INVOCATIONS 开着才有接魔焰的部分）：①`OW_EffectDimensionalAnchor`：原生次元锚效果，挡 `OW_CanTeleport`、位面旅行与进入以太／影子层；`fork_inv_blast` 的 `Effect` 另认 `anchor`（只对 `VsRace`／`VsEvil` 符合者；`Rounds` 0＝每施法者等级 1 分钟），神圣魔焰用它。②`OW_DivineGift(信徒, 眷顾, 目标)`：8 种神之眷顾，花一次驱散／喝斥不死、迅捷动作；会哪些看 `OW_DIVINE_GIFTS` 位或 `fork_divine_gift`（Gift Feat）。③`OW_EldritchArm(施法者, 方式)`：1 魔焰织法（法术生效后把所选异变的效果加在目标上，每天 3＋魅力次）、2 法术之焰（区域奥术随魔焰命中、以目标为中心）、3 远射之焰（接触奥术随魔焰命中）；都是整轮动作，没打中法术就浪费。心灵之焰打虚体不受失误率：魔焰伤害本来就不走失误率，无须改。 |
@@ -1175,6 +1176,7 @@
 | `OpenWinter.GrappleBreath` | 生物、专注 DC（0＝20） | 擒抱中还能不能吐息或用类法术、超自然能力（编号 403）：1 可以（没在擒抱，或擒抱的列带 KeepBreath 且专注检定过了），0 不行。每次叫都由引擎掷一次专注 |
 | `OpenWinter.ForceGrapple` | 施力者、目标、擒抱加值（整个修正值）、选项（sure、pin、check，分号隔开） | 远距力场擒抱（编号 316）：1 成了，2 检定输了，−2 不是生物，−3 现在做不了，−4 没有这个选项（见下「远距力场擒抱」）。ow_inc：OW_ForceGrapple |
 | `OpenWinter.ForceRelease` | 施力者（OBJECT_INVALID＝不管是谁）、被擒抱的生物 | 放开力场擒抱：1 放开了，0 本来没有。ow_inc：OW_ForceRelease |
+| `OpenWinter.WindAt` | 对象 | 它所在处的风速（英里／时，无风 0；区域、触发器、模块的风都算，需求 766）。ow_inc：OW_WindAt |
 | `OpenWinter.SpendAction` | 生物、动作种类（ow_inc 的 OW_ACTION_*：1 标准、2 移动、3 迅捷、4 直觉、5 自由、6 整轮） | 让生物花掉一个动作（编号 299）：1 花了，0 现在没有（讯息告诉玩家原因）。ow_inc：OW_SpendAction。移动动作给 OW_ACTION_MOVE（编号 311，远距之手这类）。只在战斗中、PnP 规则且玩家开着 PnP 动作经济时才会不够，其余总是回 1 |
 | `OpenWinter.MayBeMoved` | 目标、搬动者、1＝念力、检定加值 | 能不能把目标搬动（编号 295，见「钉在原地」）：1 可以。目标不是生物回 1。ow_inc：OW_MayBeMoved(目标, 搬动者, 念力, 加值) |
 | `OpenWinter.SuppressItem` | 物品、秒数 | 压制物品的所有属性这么久（0＝马上恢复），1 成功，0 不是物品 |
@@ -2965,7 +2967,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_ONHIT_SCRIPT` | **物品**字符串（武器、弹药；徒手时看手套）：用它打出伤害（大于 0）时跑这个脚本。OBJECT_SELF＝攻击者，`GetSpellTargetObject()`＝目标，`GetSpellCastItem()`＝这件物品。两种规则都有。放在**生物**身上时（可用 ; 分隔几个脚本）：这个生物不管用什么打出伤害都跑，`GetSpellCastItem()`＝武器，徒手为 OBJECT_INVALID；给“下一次武器命中”的异能与法术用 |
 | `OW_ONHIT_ONCE` | 生物整数：1＝生物身上的 OW_ONHIT_SCRIPT 只跑在下一次打出伤害的攻击上，跑完两个变量一起清掉 |
 | `OW_NEXT_HIT_SCRIPT` | 生物字符串（需求 734-7，两种规则）：下一次种类符合且打出伤害（大于 0）的攻击跑这些脚本（`;` 分隔），跑完与 `OW_NEXT_HIT_KIND` 一起清掉；没打中或打别的种类不消耗。脚本环境同生物身上的 `OW_ONHIT_SCRIPT` |
-| `OW_NEXT_HIT_KIND` | 生物字符串：`bite`（啮咬）、`claw`、`natural`（任何天生武器）、`any` 或空（任何攻击）；生物武器的 `OW_NATURAL_KIND` 优先 |
+| `OW_NEXT_HIT_KIND` | 生物字符串：`bite`（啮咬）、`claw`、`natural`（任何天生武器）、`unarmed`（徒手，需求 765）、`any` 或空（任何攻击）；生物武器的 `OW_NATURAL_KIND` 优先。后面接 `;spend`（如 `unarmed;spend`）＝符合种类的那一击没打中或没造成伤害也用掉，脚本只在打出伤害时跑 |
 | `OW_HOLD_TOUCH` | 生物整数（需求 735-3，只 PnP）：大于 0 时下一个射程“接触”的法术／异能不当场放出，由自己握着（用掉后清掉）。把有害的接触法术直接放在自己身上也一样。握着的在下一次徒手、天生武器或带 `OW_ALSO_NATURAL` 的武器近战命中时放出；`OW_HeldCharge`／`OW_HeldChargeEnd` 照用（标签 `channel`） |
 | `OW_EXTRA_NATURAL` | 生物字符串（需求 735-4，只 PnP）：不占生物武器格的天生攻击，每项 `基本物品,次数,NdM[,secondary][,full][,伤害类型]`（后三个顺序不拘：次要攻击、全额力量、整份伤害算该能量，如 `cold` 或 DAMAGE_TYPE_* 数值），`;` 分隔，例：两爪各 1d4＝`69,2,1d4`。三格都占满时也照打；清掉字符串＝收回 |
 | `OW_UNTIL_ENCOUNTER_END` | 效果标签（需求 740-3，只 PnP 用得到）：带它的效果在持有者离开战斗（自己没有目标、也没人以它为目标）两轮后移除；凶暴的反胃＝`OW_EffectSickened` 打这个标签、永久施加 |
@@ -3708,6 +3710,12 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_SUMMON_KEEP` | 召唤者整数（接口 246）：套用 `EffectSummonCreature` 那一刻是 1，新召唤物就不赶走原来的，可以同时有好几个（元素侍者多一个、异界同伴第二名、活化植物每 3 级一株）；每个各照自己的效果到期、离开。召唤时读，召唤完就可以清掉；上限由脚本自己算；之后没设的召唤照旧把全部赶走。ow_inc：OW_SummonExtra（召唤者、蓝图、地点、秒数、视觉效果：由召唤者自己套用，用完清掉） |
 | `OW_POSSESSION` | 效果标签：附身者身体上「瘫着、离场」的效果（`ForkPossession` 下，结束时拿掉）。 |
 | `OW_SPELL_FAIL` | 生物：百分比整数（0–100）：它施放用法术位的法术时额外的失败率，加在奥术失败率与 EffectSpellFailure 上（需求 380 E42：抗魔式“让敌方施法有失败率”，脚本给受影响者设、解除时删）。经典规则无效。PnP |
+| `OW_SPELL_FAIL_VERBAL` | 生物：百分比（0–100）：只加在有语言成分、没有用默发超魔的法术失败率上（需求 765）。只 PnP |
+| `OW_UNTIL_ATTACK_OR_SAVE` | 效果标签（需求 768，保护灵光）：被攻击或掷豁免，哪个先到就整组结束（链在一起的一起走）；时限照施加时给的 |
+| `OW_CLIMB_HALF` | 生物整数 1（需求 766，凌空而行）：飞行爬升时水平移动减半，爬升角度最多 45 度，不看机动性 |
+| `OW_FORCE_CONC` | 被力场擒抱者整数 1：这个擒抱随持有者的专注结束而松开（引擎写，需求 748） |
+| `OW_FAKE_AURA` `OW_FAKE_AURA_DC` | 物品（需求 766，魔法灵光术，只 PnP）：字符串 `none` 或 `学派,强度`（学派 0–8、强度 0 微弱到 3 压倒性），侦测魔法与鉴定照这个读；整数是识破的意志豁免 DC（缺省 11，每个生物一次）。神器无效 |
+| `OW_FAKE_AURA_SEEN_` | 物品整数（引擎写，后接生物号）：那个生物研究过假灵光的结果，1 被骗、2 识破 |
 | `OW_POSSESSION_SAVE` | 生物：对附身的意志豁免加值（整数，可负）。另加 `fork_magic`／`fork_class_magic` 的 Kind `POSSESSION` 行。PnP |
 | `OW_COMPANION_LOST` | 生物（主人）：整数 1＝它的动物伙伴死了、或被主人用「遣散」指令送走了（需求 172，PHB p.35–36；只在 PnP 下记）。下一只动物伙伴召出来时引擎清掉。休息时游戏自己收走的、伙伴还活着时重召的不算。引擎只记这个记号；「失去后要祈祷 24 小时」由资料端做（`fork_casttime` 加一列＋`OW_ON_LONG_CAST` 的脚本看这个变量）。随存档；旧存档没有＝没失去。脚本用 `SetLocalInt`／`DeleteLocalInt` 改也可以（例如剧情里伙伴被带走）。 |
 | `OW_SPEED_ICE` | 生物：整数，尺。站在冰雪地形（`Frozen`）上时陆地速度加这么多（PnP；需求 124，Frostburn 滑冰术 +60）。离开冰雪就没有；不分加值类型，脚本自己取最大的写进去。 |

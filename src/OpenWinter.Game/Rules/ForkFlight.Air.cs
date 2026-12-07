@@ -118,6 +118,14 @@ public sealed partial class ForkFlight
     void LimitClimb(Creature c, Flight f, float flat)
     {
         int man = Maneuver(_world, c);
+        // Request 766: walking on air (PHB p.201): climbing at half speed, at most 45 degrees, whatever the maneuverability.
+        if (Int(c, ClimbHalfLocal) != 0 && !f.Falling && c.FlightAltitude - f.Altitude > 0.001f && f.Altitude >= LaunchHeight)
+        {
+            var dir = new Vector2(c.Position.X - f.At.X, c.Position.Y - f.At.Y);
+            if (flat > 0.001f && dir.LengthSquared() > 1e-6f) Steer(c, f, Vector2.Normalize(dir), flat / 2, face: false);
+            c.FlightAltitude = Math.Min(c.FlightAltitude, f.Altitude + flat / 2);
+            return;
+        }
         if (man >= Good || Int(c, StateLocal) == Sinking || f.Falling) return;
         float d = c.FlightAltitude - f.Altitude;
         if (MathF.Abs(d) < 0.001f) { f.Need = Math.Max(0, f.Need - flat); return; }
@@ -136,6 +144,8 @@ public sealed partial class ForkFlight
     }
 
     const float LaunchHeight = 1f;
+    /// <summary>Request 766: 1 on a creature that climbs the air at half speed and at most 45 degrees (air walk).</summary>
+    public const string ClimbHalfLocal = "OW_CLIMB_HALF";
 
     /// <summary>Puts the creature <paramref name="length"/> metres from where it was at the last tick, the way of <paramref name="dir"/>; false where it can't go.</summary>
     bool Steer(Creature c, Flight f, Vector2 dir, float length, bool face)
