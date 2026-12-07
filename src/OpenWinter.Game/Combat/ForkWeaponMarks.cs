@@ -26,6 +26,28 @@ public static class ForkWeaponMarks
         weapon != null && ForkClassRules.Pnp(w) ? weapon.Locals.Ints.GetValueOrDefault(DamageTypeLocal) switch { 1 => CombatK.DamageBludgeoning, 2 => CombatK.DamagePiercing, 3 => CombatK.DamageSlashing, _ => 0 } : 0;
     public const string MagicLocal = "OW_MAGIC_WEAPON", PsionicLocal = "OW_PSIONIC_WEAPON", ExtraNonlethalLocal = "OW_EXTRA_NONLETHAL";
 
+    /// <summary>
+    /// Request 617 (Swift and Deadly): a creature with the local int <see cref="SwiftDeadlyLocal"/> ≠ 0 that hits the same target with its main-hand and its off-hand weapon in one round
+    /// may take a 5-foot step as a swift action (<see cref="FiveFootStep.GrantSwift"/>), once a round. Tabletop rules only. Called after every attack is resolved.
+    /// </summary>
+    public const string SwiftDeadlyLocal = "OW_SWIFT_DEADLY";
+    const string DeadlyRoundLocal = "OW_DEADLY_ROUND", DeadlyMainLocal = "OW_DEADLY_MAIN", DeadlyOffLocal = "OW_DEADLY_OFF";
+
+    public static void SwiftAndDeadly(World w, Creature att, AttackContext a, bool hit)
+    {
+        if (!hit || a.Ranged || a.Weapon == null || a.Target == null || att.Locals.Ints.GetValueOrDefault(SwiftDeadlyLocal) == 0 || !ForkClassRules.Pnp(w)) return;
+        var ints = att.Locals.Ints;
+        int round = (int)(w.Time / 6.0);
+        if (ints.GetValueOrDefault(DeadlyRoundLocal, -1) != round) { ints[DeadlyRoundLocal] = round; ints.Remove(DeadlyMainLocal); ints.Remove(DeadlyOffLocal); }
+        int target = unchecked((int)a.Target.Id);
+        ints[a.OffHand ? DeadlyOffLocal : DeadlyMainLocal] = target;
+        if (ints.GetValueOrDefault(DeadlyMainLocal, 0) == target && ints.GetValueOrDefault(DeadlyOffLocal, 0) == target)
+        {
+            ints.Remove(DeadlyMainLocal); ints.Remove(DeadlyOffLocal);
+            FiveFootStep.GrantSwift(w, att);
+        }
+    }
+
     static readonly Regex Dice = new(@"^\s*(\d+)\s*d\s*(\d+)\s*([+-]\s*\d+)?\s*$", RegexOptions.IgnoreCase);
 
     /// <summary>A roll such as 1d6 or 2d4+1; 0 for text that is not one.</summary>

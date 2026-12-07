@@ -353,6 +353,7 @@ public sealed partial class CombatSystem
             _world.System<ForkOnAttackSystem>().Trigger(att, tc, ForkOnAttackSystem.WhenHit, o.Dealt, o.Critical, HitSlot(att, a));   // request 533b: a touch that hit
         OpenWinter.Game.Rules.ForkConditions.Attacked(_world, att, o.Context.Target);   // an attack ends a fascination (PnP)
         ForkNextAttack.Spend(_world, att, t);   // bonuses for one attack only (smite, Power Strike), hit or miss
+        ForkWeaponMarks.SwiftAndDeadly(_world, att, a, o.Hit);   // 617: both weapons on one target buy a swift 5-foot step
         SpendSmiteOnce(att);
         SwallowCut(o);
         EngulfShare(o);

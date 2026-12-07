@@ -218,6 +218,10 @@ int OW_GrantSwiftStep(object oCreature);
 // Catatonia, fear that makes a player flinch). Ends early if it dies or leaves the area. Its local int OW_RETREAT_UNTIL says until when (world seconds). 1 done, 0 it can't be.
 int OW_ForceRetreat(object oCreature, object oFrom, float fSeconds);
 
+// A creature below its death threshold dies now. Call it after lowering the creature's local int OW_DEATH_LOWER back (request 626 item 4: a soul meld taken away leaves it below
+// the threshold it has again). 1 it died, 0 not.
+int OW_RecheckDeath(object oCreature);
+
 // Wraps oCreature in a shell (Ectoplasmic Cocoon) of nHardness and nHitPoints for fSeconds (0 = until broken): damage
 // meant for it hits the shell (less the hardness) and breaks it at 0; inside it can't move and only uses powers,
 // spell-like abilities and spells with no verbal or somatic part. The shell's hit points are on its local int OW_ENCASE_HP.
@@ -4617,6 +4621,13 @@ int OW_ExtractCount(object oHolder)
 {
     NWNXPushObject(oHolder);
     NWNXCall("NWNX_OpenWinter", "ExtractCount");
+    return NWNXPopInt();
+}
+
+int OW_RecheckDeath(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "RecheckDeath");
     return NWNXPopInt();
 }
 

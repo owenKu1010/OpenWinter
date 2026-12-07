@@ -443,6 +443,9 @@ public sealed partial class CreatureCombatRules : ICombatRules
     /// <summary>Creature local int: 1 = can't be flanked (no flanking bonus, no sneak attack for flanking).</summary>
     public const string NoFlankLocal = "OW_NO_FLANK";
 
+    /// <summary>Request 617 (improved flanking): creature local int, points added to the flanking bonus it gets when it attacks a flanked foe (+2 more makes the +4). Tabletop rules only.</summary>
+    public const string FlankExtraLocal = "OW_FLANK_EXTRA";
+
     public bool IsFlanked(AttackContext a)
     {
         if (a.Target is not Creature t) return false;

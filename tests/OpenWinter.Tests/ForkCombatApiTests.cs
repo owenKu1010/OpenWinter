@@ -2749,6 +2749,31 @@ public class ForkCombatApiTests
     }
 
     [DataFact]
+    public void ASoulMeldsThreatDoublingDeathThresholdAndDistantConcealmentFollowTheirLocals()
+    {
+        using var s = new Scene();
+        var foe = s.Foe(1.2f, 0);
+        var far = s.Foe(8f, 0);
+        // 626-5: the threat range of natural attacks doubles once
+        var swing = s.Combat.Rules.Context(foe, s.Pc, null, false, s.Combat.Dice);
+        int plain = s.Combat.Rules.Critical(swing).Threat;
+        foe.Locals.Ints[CreatureCombatRules.CritDoubleLocal] = 2;
+        Assert.True(s.Combat.Rules.Critical(swing).Threat < plain);
+        // 626-4: the death threshold goes down by the local
+        int threshold = HitPoints.DeathThreshold(s.W, s.Pc);
+        s.Pc.Locals.Ints[HitPoints.DeathLowerLocal] = 3;
+        Assert.Equal(threshold - 3, HitPoints.DeathThreshold(s.W, s.Pc));
+        s.Pc.CurrentHitPoints = threshold - 1;
+        Assert.True(HitPoints.Recheck(s.W, s.Pc) == (s.Pc.CurrentHitPoints <= threshold - 3));
+        // 626-3: concealment that depends on how far the attacker is
+        s.Pc.Locals.Ints[CreatureCombatRules.ConcealFarLocal] = 30;
+        var nearAttack = s.Combat.Rules.Context(foe, s.Pc, null, false, s.Combat.Dice);
+        var farAttack = s.Combat.Rules.Context(far, s.Pc, null, false, s.Combat.Dice);
+        Assert.Equal(0, s.Combat.Rules.Concealment(nearAttack));
+        Assert.Equal(30, s.Combat.Rules.Concealment(farAttack));
+    }
+
+    [DataFact]
     public void ASeizeTakesTheHeldWeaponIntoTheForcesOwnPack()
     {
         using var s = new Scene();

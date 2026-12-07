@@ -773,9 +773,14 @@ public sealed partial class CastSpellAction : GameAction
         if (!Fake && !IsItem && UsesSlot && !Immediate && owner is Creature caster && caster.ActionModes.Contains(ActionModeDefensiveCast))
         {
             int dc = Ruleset.Int(world, "DEFENSIVE_CASTING_BASE_DC", 15) + _info!.SpellLevel;
+            bool combatCasting = CreatureRules.HasFeat(world, caster, FeatCombatCasting, ignoreUses: true);
+            bool enemyNear = EnemyNear(world, caster);
+            // Request 620 (PHB p.140, p.170; tabletop rules): the book's DC is 15 + the spell's level and nothing more (Combat Casting is +4 on the check, which
+            // comes to the same as 4 off the DC). The check is still made with no one near, as the original measured (a spell on the defensive is a spell at risk).
+            bool book = Combat.ForkClassRules.Pnp(world);
             // Native feedback raises the DC by four near an enemy unless Combat Casting is owned.
-            if (!CreatureRules.HasFeat(world, caster, FeatCombatCasting, ignoreUses: true) && EnemyNear(world, caster))
-                dc += Ruleset.Int(world, "CONCENTRATION_CHECK_MELEE_PENALTY", 4);
+            if (book) { if (combatCasting) dc -= 4; }
+            else if (!combatCasting && enemyNear) dc += Ruleset.Int(world, "CONCENTRATION_CHECK_MELEE_PENALTY", 4);
             if (!CreatureRules.SkillCheck(world, caster, SkillConcentration, dc))
                 return Lose(world, owner, "defensive-casting");
             if (caster.HasPlayer) world.Output?.SendMessage(caster, world.Resources.TlkString(12332));
