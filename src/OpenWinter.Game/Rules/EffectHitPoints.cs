@@ -595,6 +595,7 @@ public static class HitPoints
     {
         if (target is not Creature { IsDead: true } c) return;
         if (ForkAgeSystem.DiedOfAge(c)) { world.Output?.SendMessage(c, ForkAgeSystem.NoRaiseMessage); return; }   // nothing brings back one whose years are done
+        ForkSoulBind.Restore(c);   // request 706 item 19: raised (a DM's doing, for a destroyed soul), it has its soul again
         c.IsDead = false;
         c.Locals.Ints.Remove(ForkReincarnate.DeathLocal);
         Combat.ForkDeedTable.Raised(c);   // request 623: a raised player has been raised

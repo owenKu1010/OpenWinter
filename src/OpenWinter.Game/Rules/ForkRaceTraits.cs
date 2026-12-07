@@ -177,5 +177,5 @@ public static partial class CreatureRules
 
     /// <summary>What climbing does to the movement rate: the climb speed against a walker's 30 while on a rock face; 1 elsewhere and for spider climbers.</summary>
     public static float ClimbSpeedFactor(World w, Creature c) =>
-        OnFaceAtHalf(w, c) ? 0.5f : IsClimber(c) ? 1f : ClimbSpeed(w, c) is not (> 0 and var feet) ? ForkClimb.SpeedFactor(w, c) : !IsClimbing(w, c) ? 1f : feet / WalkerFeet;
+        ForkWallMaterial.Slips(w, c) ? ForkWallMaterial.Slip(w, c) : OnFaceAtHalf(w, c) ? 0.5f : IsClimber(c) ? 1f : ClimbSpeed(w, c) is not (> 0 and var feet) ? ForkClimb.SpeedFactor(w, c) : !IsClimbing(w, c) ? 1f : feet / WalkerFeet;
 }

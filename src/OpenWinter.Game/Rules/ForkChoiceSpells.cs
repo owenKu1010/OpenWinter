@@ -90,6 +90,7 @@ public static class ForkChoiceSpells
     static void Raise(World w, Creature c, uint id)
     {
         if (w.Get<Creature>(id) is not { IsDead: true } dead) return;
+        if (ForkSoulBind.IsBound(w, dead)) { ForkSoulBind.Refuse(w, dead, c.Id); return; }
         HitPoints.Resurrect(w, dead);
         if (dead.IsDead) return;   // died of old age: nothing brings it back
         HitPoints.Heal(w, dead, HitPoints.Maximum(dead));
