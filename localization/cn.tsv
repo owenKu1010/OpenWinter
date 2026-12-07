@@ -11306,6 +11306,14 @@ Use +{0} on your next roll	下一次掷骰使用 +{0}
 Click again to keep it for later.	再点一次可留到以后用。
 Declare it before the roll it should count for.	要在掷骰前先宣告。
 Kept bonus	保留的加值
+ClassReason: Requires size {0} or larger.	需要体型：{0}或更大
+ClassReason: Requires arcane caster level {0}.	需要奥术施法者等级 {0}
+ClassReason: Requires divine caster level {0}.	需要神术施法者等级 {0}
+ClassReason: Requires caster level {0}.	需要施法者等级 {0}
+ClassReason: Cannot be taken by a character with a patron deity.	有守护神的角色不能选
+ClassReason: Requires darkvision.	需要黑暗视觉
+ClassReason: Requires a fly speed.	需要飞行速度
+ClassReason: Cannot be taken by a creature of the type {0}.	{0}类生物不能选
 Choose a shadowcaster bonus feat.	选择一项暗影秘使奖励专长。
 {0} speaks your truename. Go to them?	{0} 念出了你的真名。要前往他身边吗？
 Stay here	留下

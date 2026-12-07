@@ -302,7 +302,9 @@ public static partial class CreatureRules
     {
         if (caster is not Creature c) return null;
         int extra = NewClassCasterLevels(w, c, cls) + ForkExtraCasterLevels.For(w, c, cls);
-        return extra > 0 ? new LocalAddition(c, "PRC_CASTERLEVEL_ADJUSTMENT", extra) : null;
+        // Request 760: a cast from PRC8's own spellbook (NSB_Class) works its caster level out in script; the legacy's cost comes off there.
+        if (SpellbookReset.Has(w, c.Locals.Ints.GetValueOrDefault("NSB_Class", -1))) extra -= ForkLegacyCost.CasterLevel(c);
+        return extra != 0 ? new LocalAddition(c, "PRC_CASTERLEVEL_ADJUSTMENT", extra) : null;
     }
 
     /// <summary>Adds to a creature's local until disposed.</summary>

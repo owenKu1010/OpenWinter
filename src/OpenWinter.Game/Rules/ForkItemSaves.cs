@@ -26,6 +26,7 @@ public static class ForkItemSaves
         if (item == null) return;
         int enhancement = item.Properties.Where(p => p.Type is Combat.CombatK.IpEnhancement).Select(p => p.CostTableValue).DefaultIfEmpty(0).Max();
         int own = enhancement > 0 ? 2 + 3 * enhancement / 2 : 0;
+        if (Combat.ForkSunder.IsLegacy(w, item)) own = 20;   // request 760: a legacy item saves at +20
         int bonus = Math.Max(own, CreatureRules.SavingThrow(w, c, save.SaveKind)) + ForkLuckFeats.ItemGuard(w, c);
         int die = Die();
         if (die == 20 || die != 1 && die + bonus >= save.Dc) return;
