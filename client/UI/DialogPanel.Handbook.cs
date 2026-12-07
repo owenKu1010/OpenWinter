@@ -111,6 +111,7 @@ public partial class DialogPanel
         var info = RulesInfo.Current;
         if (Session != null) LegacyWindow.Probe(Session);
         if (Session != null) EpicWindow.Probe(Session);
+        if (Session != null) CohortRecruitWindow.Probe(Session);   // G6: are cards 6, 7 and 56 the engine's?
         if (Session != null && CharacterPanel.Feats == null) Session.Request("character");   // the feats the extra cards look for (A4 touchstone)   // A4: is card 2 the engine's?   // K2: are cards 4 and 35 the engine's?
         if (info != null) pages.AddChild(SideRibbon(info, theme));
         foreach (string chapter in OptionChapters.Append(""))
@@ -170,6 +171,13 @@ public partial class DialogPanel
                     // K2 6de3692c: Weapons of Legacy in our own window; hidden when the game gives none and the character has none.
                     if (LegacyWindow.Last is { Enabled: false, Owned: 0 }) continue;
                     grid.AddChild(OptionCard(-1, e.Value, UiLanguage.T("Weapons of Legacy"), theme, null, null, false, null, OpenLegacy));
+                    continue;
+                }
+                if (e.Value is 6 or 7 or 56 && CohortRecruitWindow.Native && Session != null)
+                {
+                    // G6: register, recruit and a Hathran's cohort in our own window (cohort-recruit); PRC8's pages stay when the system is off.
+                    int card = e.Value;
+                    grid.AddChild(OptionCard(-1, e.Value, e.Text, theme, side.Line, side.Tag, false, null, () => CohortRecruitWindow.OpenFor(Session, card)));
                     continue;
                 }
                 if (e.Value == 41 && info?.LaBuyoff != null) continue;   // the engine's buy-off card below

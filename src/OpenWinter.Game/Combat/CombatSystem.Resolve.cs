@@ -349,6 +349,7 @@ public sealed partial class CombatSystem
         }
         else if (a.SpecialAttack != 0 || a.SpecialFeat >= 0) SpecialAttackMissed(o);
         Counterattacks(a);   // request 740-8
+        SpendNextHit(o);     // request 765
 
         // Bounded presentation approximation: native nonfatal melee controls voiced
         // 100/152 damaging hits (Wilson 95% 57.94-72.86%). Use 65%, not an asserted
@@ -711,6 +712,7 @@ public sealed partial class CombatSystem
         int roll = Dice.Roll(20);
         bool made = roll == 20 || (roll != 1 && roll + bonus >= dc);
         _world.System<Rules.ForkRollLog>().Saved(target, versus, save, roll, bonus, dc, made);   // 689
+        if (target is Creature spent) CreatureRules.UseUpNextSave(_world, spent);   // request 768
         return made ? 1 : 0;
     }
 

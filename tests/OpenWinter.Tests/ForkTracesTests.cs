@@ -47,6 +47,17 @@ public class ForkTracesTests
     }
 
     [DataFact]
+    public void AnItemKeepsWhoEquippedIt()
+    {
+        var (w, _, _, c) = Make();
+        var item = w.Items.FromTemplate(new GffStruct());
+        w.Register(item);
+        ForkTraces.Equipped(w, c, item);
+        Assert.Equal(c.Id, Assert.Single(ForkTraces.Of(w, item, ForkTraceKind.Equip)).Actor);
+        Assert.Empty(ForkTraces.Of(w, c, ForkTraceKind.Equip));
+    }
+
+    [DataFact]
     public void ATeleportIsKeptByBothAreasAndTheOneMovedButAWalkIsNot()
     {
         var (w, a, b, c) = Make();

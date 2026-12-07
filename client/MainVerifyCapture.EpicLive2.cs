@@ -26,6 +26,8 @@ public partial class Main
         if (Spellbook.Visible) Spellbook.Toggle();
         void Log(OpenWinter.Net.NotifyMessage m) { if (m.Kind.StartsWith("epic-")) GD.Print($"[verify] {m.Kind}: {(m.Json.Length > 500 ? m.Json[..500] + "…" : m.Json)}"); }
         _session.NotifyReceived += Log;
+        void Chat(OpenWinter.Net.ChatMessage m) => GD.Print($"[verify] chat: {m.Text}");
+        _session.ChatReceived += Chat;
         try
         {
             w.Open();
@@ -54,7 +56,7 @@ public partial class Main
             if (slot >= 0)
             {
                 w.VerifyCast(slot);
-                for (int i = 0; i < 6; i++) { GD.Print($"[verify] epic live2 t{i * 11}: effects {pc.Effects.Count}"); await Wait(11.0); }
+                for (int i = 0; i < 8; i++) { GD.Print($"[verify] epic live2 t{i * 11}: effects {pc.Effects.Count} actions [{string.Join(",", pc.Actions.Select(a => a.GetType().Name))}] hp {pc.CurrentHitPoints}"); await Wait(11.0); }
                 GD.Print($"[verify] epic live2: after cast effects {pc.Effects.Count}, slots left {OpenWinter.Game.Rules.ClassResources.EpicSlotsLeft(world, pc)}");
                 await Shot(dir, "91_elive2_cast");
                 _session.Request("epic-dismiss", new { });
@@ -70,7 +72,26 @@ public partial class Main
             await Wait(1.5);
             await Shot(dir, "91_elive2_books");
         }
-        finally { _session.NotifyReceived -= Log; }
+        finally { _session.NotifyReceived -= Log; _session.ChatReceived -= Chat; }
         w.Visible = false;
+        // A4's touchstone card: shown in the handbook once the character has ZH_Touchstone
+        var feats = world.Resources.TwoDA("feat");
+        int touch = -1;
+        for (int r = 0; r < feats.RowCount; r++) if (feats.Get(r, "LABEL").Equals("ZH_Touchstone", StringComparison.OrdinalIgnoreCase)) { touch = r; break; }
+        GD.Print($"[verify] touchstone feat row {touch}");
+        if (touch >= 0)
+        {
+            if (!pc.Feats.Contains(touch)) pc.Feats.Add(touch);
+            world.MarkChanged(pc);
+            _session.Request("character");
+            await Wait(1.5);
+            GD.Print($"[verify] touchstone: client knows feat {UI.CharacterPanel.Feats?.Contains(touch)}");
+            _session.Request("prc-options");
+            await Wait(2.5);
+            await Shot(dir, "91_touchstone_handbook");
+            _session.Request("touchstone", new { });
+            await Wait(2.0);
+            await Shot(dir, "91_touchstone_open");
+        }
     }
 }

@@ -1052,6 +1052,7 @@ public sealed partial class CastSpellAction : GameAction
                 world.System<SpellSystem>().RunImpact(caster, cast, impactScript: script, power: true);
             if (caster is Creature shifter) Rules.ForkForms.BySpell(world, shifter, Spell);   // request 470 item 4: fork_form Spell
             shared?.Invoke();
+            Rules.ForkTemplates.MagicUndoes(world, caster, Spell, cast.Target, cast.CasterLevel);   // request 767
             if (caster is Creature sharer) Combat.ForkCompanion.Share(world, sharer, cast, Spell, FeatId);
             if (caster is Creature master) Combat.ForkStack.Share(world, master, cast, Spell, FeatId);
         }
@@ -1275,6 +1276,7 @@ public sealed partial class CastSpellAction : GameAction
             bool applies = e.Ints[2] == k["SPELL_FAILURE_TYPE_ARCANE"] ? arcane : e.Ints[1] == SpellTable.SchoolGeneral || e.Ints[1] == school;
             if (applies) chance += e.Ints[0];
         }
+        if (!IsPower && SpellTable.Verbal(world, Spell) && !Has(world, c, NwRules.MetaSilent)) chance += Rules.CreatureRules.ForkVerbalFailure(world, c);   // request 765
         chance = Math.Clamp(chance + Rules.CreatureRules.ForkSpellFailure(world, c), 0, 100);
         // Tabletop rules: a fallen class casts none of its spells.
         if (_slot != null && _slot.Class != NwRules.ClassInvalid && !IsPower && classes.GetInt(_slot.Class, "SpellCaster") != 0

@@ -649,6 +649,12 @@ public static partial class CreatureRules
     }
 
     /// <summary>Item and effect save adjustments (bonus, penalty) for a save; a save type adds the bonuses specific to it.</summary>
+    /// <summary>Request 734 item 6: a saving throw effect with this tag counts only against whoever made it (or an area of effect of theirs).</summary>
+    public const string SaveVersusCreatorTag = "OW_SAVE_VS_CREATOR";
+
+    static bool FromCreator(Effect e, GameObject? versus) =>
+        versus != null && e.Creator != GameObject.InvalidId && (versus.Id == e.Creator || versus is AreaOfEffect area && area.Creator == e.Creator);
+
     internal static (int Bonus, int Penalty) SaveAdjustments(World w, Creature c, int save, int saveType, GameObject? versus) =>
         SaveAdjustments(w, c, save, saveType, versus, out _);
 
@@ -667,6 +673,7 @@ public static partial class CreatureRules
             if (ForkSaveVersus.Kinds(e) != null) continue;   // request 596 item 2: only against some kinds of spell (SpellSaveBonus)
             if (e.Type is NwRules.EffectSavingThrowIncrease or NwRules.EffectSavingThrowDecrease && !EffectQueries.AppliesVersus(e, versus)) continue;
             if (grace && e.SpellId == SpellUnearthlyGrace) continue;   // UnearthlyGrace
+            if (e.Tag == SaveVersusCreatorTag && !FromCreator(e, versus)) continue;   // request 734 item 6
             if (e.Type == NwRules.EffectSavingThrowIncrease && Applies(e.Ints[0], e.Ints[2])) bonuses.Add(e, e.Ints[1]);
             else if (e.Type == NwRules.EffectSavingThrowDecrease && Applies(e.Ints[0], e.Ints[2])) penalties.Add(e, e.Ints[1]);
             else if (e.Type == NwRules.EffectNegativeLevel) dec += e.Ints[0];
@@ -867,11 +874,23 @@ public static partial class CreatureRules
     }
 
     /// <summary>An attack by <paramref name="versus"/> has met this creature's AC: its next-attack bonuses are used up.</summary>
-    public static void UseUpNextArmor(World w, Creature c, GameObject? versus)
+    public static void UseUpNextArmor(World w, Creature c, GameObject? versus) =>
+        UseUp(w, c, e => (e.Tag == NextArmorTag || e.Tag == NextInsightTag || e.Tag == AttackOrSaveTag) && EffectQueries.AppliesVersus(e, versus));
+
+    /// <summary>
+    /// Request 768 (protective aura): effects tagged this, and what is linked to them, end at the first attack that meets the bearer's
+    /// AC or the first saving throw it rolls, whichever comes first; that attack or save still has them.
+    /// </summary>
+    public const string AttackOrSaveTag = "OW_UNTIL_ATTACK_OR_SAVE";
+
+    /// <summary>A saving throw has been rolled: what lasts until the next one is used up.</summary>
+    public static void UseUpNextSave(World w, Creature c) => UseUp(w, c, e => e.Tag == AttackOrSaveTag);
+
+    static void UseUp(World w, Creature c, Func<Effect, bool> spent)
     {
         List<Effect>? used = null;
         foreach (var e in c.Effects)
-            if ((e.Tag == NextArmorTag || e.Tag == NextInsightTag) && EffectQueries.AppliesVersus(e, versus)) (used ??= new()).Add(e);
+            if (spent(e)) (used ??= new()).Add(e);
         if (used == null) return;
         var links = used.Select(e => e.LinkId).Where(l => l.Length > 0).ToHashSet();
         w.System<EffectSystem>().RemoveWhere(c, e => used.Contains(e) || links.Contains(e.LinkId));

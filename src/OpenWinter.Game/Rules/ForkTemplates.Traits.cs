@@ -68,13 +68,33 @@ public sealed partial class ForkTemplates
     public static bool SingleAction(Creature c) => c.Locals.Ints.Count > 0 && c.Locals.Ints.GetValueOrDefault(SingleActionLocal) != 0;
 
     /// <summary>The die the creature's templates make of every new Hit Die (HitDie), or 0.</summary>
-    public static int HitDieOver(World w, Creature c)
+    public static int HitDieOver(World w, Creature c, int cls = -1)
     {
         if (!c.Locals.Strings.ContainsKey(ListLocal) || !On(w)) return 0;
         int die = 0;
         foreach (var label in Of(c))
-            if (Row(w, label) is >= 0 and var row) die = Math.Max(die, Int(w, row, "HitDie"));
+            if (Row(w, label) is >= 0 and var row && DieApplies(w, row, cls)) die = Math.Max(die, Int(w, row, "HitDie"));
         return die;
+    }
+
+    /// <summary>Request 767: a row with HitDieRacial 1 changes only the Hit Dice that are not levels in a player class.</summary>
+    static bool DieApplies(World w, int row, int cls) => Int(w, row, "HitDieRacial") != 1 || cls >= 0 && !ProgressionRules.IsPlayerClass(w, cls);
+
+    /// <summary>
+    /// What the row's HitDie adds to the hit points of the Hit Dice already taken (each class's own die against the template's,
+    /// as the planner expects a roll).
+    /// </summary>
+    static int DieDifference(World w, Creature c, int row, int die)
+    {
+        int level = 0, delta = 0;
+        foreach (var cc in c.Classes)
+            for (int i = 0; i < cc.Level; i++)
+            {
+                level++;
+                if (DieApplies(w, row, cc.Class))
+                    delta += LevelApplier.ExpectedHitPoints(w, level, die) - LevelApplier.ExpectedHitPoints(w, level, ProgressionRules.HitDie(w, cc.Class));
+            }
+        return delta;
     }
 
     /// <summary>The value a size map ("1=0;2=1;3=2") gives for a size: the entry of the biggest size up to it; 0 when none is.</summary>
@@ -385,10 +405,20 @@ public sealed partial class ForkTemplates
         string key = LostFeatsPrefix + label.ToUpperInvariant();
         if (Int(w, row, "FeatsReplace") != 1 || c.Locals.Strings.ContainsKey(key)) return;
         var keep = List(Cell(w, row, "Feats")).Select(s => int.TryParse(s, out int f) ? f : -1).ToHashSet();
+        keep.UnionWith(Proficiencies(w));                         // request 767: it still knows its weapons
         var lost = c.Feats.Where(f => !keep.Contains(f)).Distinct().ToList();
         if (lost.Count == 0) return;
         c.Feats.RemoveAll(f => !keep.Contains(f));
         SetString(c, key, string.Join(';', lost));
+    }
+
+    /// <summary>The proficiency feats: those baseitems.2da asks for to use an item (ReqFeat0-4).</summary>
+    static IEnumerable<int> Proficiencies(World w)
+    {
+        var t = w.Resources.TwoDA("baseitems");
+        for (int r = 0; r < t.RowCount; r++)
+            for (int i = 0; i < 5; i++)
+                if (t.GetInt(r, "ReqFeat" + i, -1) is >= 0 and var feat) yield return feat;
     }
 
     /// <summary>What <see cref="ReplaceFeats"/> took away comes back (the ones the creature has again are not doubled).</summary>
@@ -410,7 +440,21 @@ public sealed partial class ForkTemplates
     {
         int die = Int(w, row, "HitDie");
         string key = HdClassesPrefix + label.ToUpperInvariant();
-        if (c.IsPC || die <= 0 || c.Locals.Strings.ContainsKey(key)) return;
+        string gained = HdHitPointsPrefix + "PC_" + label.ToUpperInvariant();
+        if (die <= 0 || c.Locals.Strings.ContainsKey(key) || c.Locals.Ints.ContainsKey(gained)) return;
+        if (c.IsPC || Int(w, row, "HitDieRacial") == 1)
+        {
+            // Request 767: a player's dice already taken change too (undead: every Hit Die is a d12); a racial-only die leaves class levels.
+            CreatureRules.EnsureInit(w, c);
+            int delta = DieDifference(w, c, row, die);
+            if (delta == 0) return;
+            delta = Math.Max(delta, 1 - c.BaseHitPoints);
+            c.BaseHitPoints += delta;
+            SetInt(c, gained, delta);
+            CreatureRules.SyncHitPoints(w, c);
+            w.MarkChanged(c);
+            return;
+        }
         CreatureRules.EnsureInit(w, c);
         if (c.Classes.Count == 0) return;
         SetString(c, key, string.Join(';', c.Classes.Select(x => x.Class + ":" + x.Level)));
@@ -445,6 +489,14 @@ public sealed partial class ForkTemplates
     static void RestoreHitDice(World w, Creature c, string label)
     {
         string key = HdClassesPrefix + label.ToUpperInvariant(), hpKey = HdHitPointsPrefix + label.ToUpperInvariant();
+        string gained = HdHitPointsPrefix + "PC_" + label.ToUpperInvariant();
+        if (c.Locals.Ints.TryGetValue(gained, out int delta))
+        {
+            c.BaseHitPoints -= delta;
+            ForgetInt(c, gained);
+            CreatureRules.SyncHitPoints(w, c);
+            w.MarkChanged(c);
+        }
         if (!c.Locals.Strings.TryGetValue(key, out var saved)) return;
         var was = new Dictionary<int, int>();
         foreach (var pair in List(saved))

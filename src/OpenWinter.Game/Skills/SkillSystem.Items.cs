@@ -97,6 +97,8 @@ public sealed partial class SkillSystem
         var ev = c.IsPC ? Nwnx.NwnxEvent.Begin(_world, "NWNX_ON_ITEM_USE_LORE", c)?.Add("ITEM", item) : null;
         if (ev?.Before() == true) { ev.After(); return false; }
         using var after = new Nwnx.NwnxEvent.AfterScope(ev);
+        // Request 766: a false aura fools the one who studies it unless a Will save sees through it.
+        if (!OpenWinter.Game.Rules.ForkFakeAura.Study(_world, c, item)) return false;
         // Request 568: an item with its own Lore DC (local OW_LORE_DC; a relic's is 20, five less for a worshipper of its god) goes by a Lore check, not by its value.
         int dc = item.Locals.Ints.GetValueOrDefault(LoreDcLocal, OpenWinter.Game.Rules.ForkRelic.IsRelic(item) ? 20 : 0);
         if (dc > 0)

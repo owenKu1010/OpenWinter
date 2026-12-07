@@ -457,6 +457,34 @@ public static class LegacyDiscovery
         return "";
     }
 
+    /// <summary>
+    /// Ends remains for good: the item's least ritual is performed and paid in full, as for a reforging, and the remains are
+    /// destroyed past recovery. They need no repair and no bond forms. Null when the item is not remains.
+    /// </summary>
+    public static LegacyWeapons.Ritual? Destroying(World w, Creature c, Item item)
+    {
+        if (!IsRemains(item)) return null;
+        var table = Tables(w).FirstOrDefault(x => x.Code == item.Locals.Strings.GetValueOrDefault(BrokenTable, ""));
+        if (table == null) return null;
+        var why = new List<string>();
+        if (c.InCombat || c.IsDead) why.Add("You can't do that now.");
+        if (w.Inventory.Owner(item) != c) why.Add("You need your legacy item with you.");
+        if (c.Gold < table.Least) why.Add($"You need {table.Least} gold.");
+        return new LegacyWeapons.Ritual(1, table.Least, why);
+    }
+
+    /// <summary>Performs <see cref="Destroying"/>. "" or why not.</summary>
+    public static string DestroyRemains(World w, Creature c, Item item)
+    {
+        if (Destroying(w, c, item) is not { } ritual) return "Those aren't the remains of a legacy item.";
+        if (ritual.Problems.Count > 0) return ritual.Problems[0];
+        if (ritual.Cost > 0) w.Inventory.ChangeGold(c, -ritual.Cost);
+        w.Inventory.DestroyItem(item);
+        w.Output?.SendMessage(c, "The remains are destroyed for good.");
+        w.MarkChanged(c);
+        return "";
+    }
+
     static void Write(Item item, string name, string value)
     {
         item.Locals.Strings[name] = value;

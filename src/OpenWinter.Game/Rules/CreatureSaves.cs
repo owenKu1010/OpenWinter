@@ -357,6 +357,7 @@ public static partial class CreatureRules
         if (!ok && saveType == NwRules.SaveTypeFear && target is Creature shaken) ok = w.System<Skills.SkillSystem>().ResistFear(shaken, dc);
         if (saveType == NwRules.SaveTypeFear && target is Creature tested) ForkRelicEffects.FearSave(w, tested, ok);   // request 651
         w.System<ForkRollLog>().Saved(target, versus, save, roll, bonus, dc, ok);   // 689
+        if (target is Creature spent) CreatureRules.UseUpNextSave(w, spent);   // request 768
         // Request 744: a structured record of the save, for the players it concerns.
         if (!silent && w.Output is { } output)
         {

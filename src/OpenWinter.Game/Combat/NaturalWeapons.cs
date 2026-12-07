@@ -310,7 +310,8 @@ public static class NaturalWeapons
         var kinds = Of(w, c);
         if (kinds.Count == 0) yield break;
         var (main, _, creature) = rules.Weapons(c);
-        if (creature.Count > 0 || (main != null && rules.Stats(main).Ranged)) yield break;
+        // PRC8 puts a monk's or brawler's unarmed strike in a creature weapon slot: that is the fist, and the natural weapons still follow it.
+        if (creature.Any(x => !KensaiRules.PrcUnarmed(x)) || (main != null && rules.Stats(main).Ranged)) yield break;
         bool struck = main == null && Fist(w, rules, c) != null;          // an Iterative one is already the round's weapon
         foreach (var k in kinds)
             for (int i = 0; i < (main == null ? k.Iterative && struck ? 0 : k.Count : k.Armed); i++)

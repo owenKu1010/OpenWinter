@@ -48,7 +48,9 @@ the master's experience with them; no PRC8 script is run for it. As PRC8 does, e
 - registering stores the character as it is (no climb to level 40); a recruit is brought down or up to the Leadership level;
 - starting gear is a fixed kit per base class (armour, weapon, shield, arrows) with +1 for each four levels past the first,
   five at most, in place of PRC8's random treasure;
-- the creature runs the base game's henchman scripts, not PRC8's `prc_ai_mob_*` (which add the use of PRC abilities);
+- AI as PRC8's: the base game's henchman scripts (they cast and use feats through the talent system), through PRC8's
+  `prc_ai_mob_*` wrappers where PRC8 is loaded (its upkeep of NPCs: PRC abilities, epic spells, tending the dying). Neither
+  side uses powers or maneuvers that are not talents (psionics, the Tome of Battle);
 - a cohort whose master is gone stays (PRC8 destroys it).
 Cohorts made before keep PRC8's scripts.
 

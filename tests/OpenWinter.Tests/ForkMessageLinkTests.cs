@@ -29,6 +29,11 @@ public class ForkMessageLinkTests
         Assert.True(ForkMessageLink.Relay(w, a, "hi"));                                    // the line stays inside the link
         Assert.True(ForkMessageLink.Relay(w, b, "hi back"));
         Assert.False(ForkMessageLink.Relay(w, c, "anyone"));                               // an outsider whispers as usual
+        Assert.True(ForkMessageLink.Carries(w, a, b, 110));                              // request 734: in range, in sight
+        var near = b.Position;
+        b.Position = a.Position + new System.Numerics.Vector3(40, 0, 0);
+        Assert.False(ForkMessageLink.Carries(w, a, b, 110));                             // past medium range (33.5 m)
+        b.Position = near;
 
         Assert.Equal(ForkMessageLink.Added, ForkMessageLink.Link(w, a, c, 600, 2));        // a second level, a second creature
         w.Step(700);                                                                        // ten minutes and more

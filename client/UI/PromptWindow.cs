@@ -163,6 +163,13 @@ public partial class PromptWindow : Control
         var list = Ui.VBox(6);
         // Many lines (a skill list, a feat list: request 578, 605) scroll in a box of their own instead of making the window taller than the screen.
         int rows = r.TryGetProperty("options", out var counted) && counted.ValueKind == JsonValueKind.Array ? counted.GetArrayLength() : 0;
+        LineEdit? search = null;
+        if (rows > 12)
+        {
+            // a long list (A16's truename lists, 40-60 lines): type to narrow it
+            search = new LineEdit { Name = "PromptChoiceSearch", PlaceholderText = UiLanguage.T("Search"), ClearButtonEnabled = true };
+            _body.AddChild(search);
+        }
         if (rows > 8)
         {
             var scroll = new ScrollContainer { CustomMinimumSize = new Vector2(440, 380), HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
@@ -184,6 +191,20 @@ public partial class PromptWindow : Control
                 list.AddChild(b);
             }
         if (list.GetChildCount() == 0) list.AddChild(Ui.Text("There is nothing to choose.", Ui.TextStyle.Caption, Palette.TextSecondary));
+        if (search != null)
+        {
+            search.TextChanged += t =>
+            {
+                string f = t.Trim();
+                foreach (var b in list.GetChildren().OfType<Button>()) b.Visible = f.Length == 0 || b.Text.Contains(f, StringComparison.OrdinalIgnoreCase);
+            };
+            search.TextSubmitted += _ =>   // Enter takes the only line left
+            {
+                var shown = list.GetChildren().OfType<Button>().Where(b => b.Visible).ToList();
+                if (shown.Count == 1) shown[0].EmitSignal(BaseButton.SignalName.Pressed);
+            };
+            Callable.From(() => search.GrabFocus()).CallDeferred();
+        }
         var foot = Ui.HBox(10);
         foot.Alignment = BoxContainer.AlignmentMode.End;
         _body.AddChild(foot);

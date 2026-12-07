@@ -163,7 +163,7 @@ public partial class PartyFrames : VBoxContainer
     /// <summary>Right-click on a member: its radial menu (an associate's commands, docs/ASSOCIATE_COMMANDS.md).</summary>
     public Action<uint, Vector2>? OpenRadial;
     string _layout = "";
-    readonly Dictionary<uint, (Bar Hp, TextureRect Portrait, Label Name, PanelContainer Row, HBoxContainer Icons)> _rows = new();
+    readonly Dictionary<uint, (Bar Hp, TextureRect Portrait, Label Name, PanelContainer Row, HBoxContainer Icons, Button Call)> _rows = new();
     /// <summary>每个队友身上的效果（来自 "active-effects" 通知的 party 段），按生物 id。</summary>
     readonly Dictionary<uint, List<(int Spell, int Icon, double Remaining)>> _buffList = new();
     readonly Dictionary<uint, string> _buffSig = new();
@@ -322,6 +322,7 @@ public partial class PartyFrames : VBoxContainer
             string hint = State.ControlHint(p.Id);
             r.Row.TooltipText = kind.Length > 0 && hint.Length > 0 ? kind + "\n" + hint : kind + hint;
             Portraits.Show(r.Portrait, Session.Content, p.Portrait, p.Dead);
+            r.Call.Visible = State.NameCall.Contains(p.Id);
         }
     }
 
@@ -329,7 +330,7 @@ public partial class PartyFrames : VBoxContainer
     static readonly Color OwnBorder = new(0.35f, 0.85f, 0.4f);
     static StyleBoxFlat WithBorder(StyleBoxFlat s, Color? color = null) { s.BorderColor = color ?? Palette.Accent; return s; }
 
-    (Bar, TextureRect, Label, PanelContainer, HBoxContainer) Build(Vitals p)
+    (Bar, TextureRect, Label, PanelContainer, HBoxContainer, Button) Build(Vitals p)
     {
         // 卡片宽度回到原来的 214：效果图标挪到框**外面**了
         var row = new PanelContainer { MouseFilter = MouseFilterEnum.Stop, CustomMinimumSize = new Vector2(214, 0) };
@@ -361,6 +362,13 @@ public partial class PartyFrames : VBoxContainer
         col.AddChild(name);
         var bar = new Bar { CustomMinimumSize = new Vector2(0, 7), ShowText = false, Radius = 3 };
         col.AddChild(bar);
+        // A16: Say My Name and I Am There - call this 20th-level truenamer to your side; it chooses whether to come
+        var call = Ui.Ghost(UiLanguage.T("Call"), () => Session.Request("truename-call", new { target = id }));
+        call.Name = "TruenameCall";
+        call.Visible = false;
+        call.TooltipText = UiLanguage.T("Speak this truenamer's truename: they may come to your side (Say My Name and I Am There).");
+        call.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        h.AddChild(call);
 
         // 效果图标挂在卡片**框外**右侧，从左到右排（框内只留头像/名字/血条）
         var outer = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
@@ -371,7 +379,7 @@ public partial class PartyFrames : VBoxContainer
         icons.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         outer.AddChild(icons);
         AddChild(outer);
-        return (bar, portrait, name, row, icons);
+        return (bar, portrait, name, row, icons, call);
     }
 }
 

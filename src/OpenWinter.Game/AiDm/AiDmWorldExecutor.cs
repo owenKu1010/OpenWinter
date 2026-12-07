@@ -55,6 +55,7 @@ public sealed class AiDmWorldExecutor(World world, AiDmSettings settings, Func<I
 
     /// <summary>The closed cards worth listing to the model: those with nothing but facts, or with a tool of a level the host has on.</summary>
     public IReadOnlyList<string> Catalogue() => Caps.Cards
+        .Where(c => c.Name != RulingCard.CardName)   // opens by itself while a request waits (request 764)
         .Where(c => c.Tools.Count == 0 || c.Tools.Any(t => !t.Resident && (!t.Irreversible || AskConsent != null) && settings.LevelOn(t.Level)))
         .Select(c => $"{c.Name} — {c.Summary}" + (c.Tools.Count > 0 ? " *" : "")).ToList();
 

@@ -1,5 +1,6 @@
 using System.Numerics;
 using OpenWinter.Aurora.Formats;
+using OpenWinter.Aurora.Resources;
 using OpenWinter.Game.Areas;
 using OpenWinter.Game.Objects;
 using OpenWinter.Game.Persistence;
@@ -14,7 +15,7 @@ namespace OpenWinter.Game.Rules;
 /// Cohorts made, equipped, stored and raised by the engine in place of PRC8's scripts (a fork addition, docs/COHORT.md).
 /// Off until it has been tried in the game: the module integer <see cref="Switch"/> turns it on; without it
 /// <see cref="ForkCohortRecruit"/> goes on running PRC8's handbook step. A cohort made here is tagged as PRC8's are,
-/// runs the base game's henchman scripts and is marked <see cref="Mark"/>.
+/// runs the henchman AI (<see cref="Behaviour"/>) and is marked <see cref="Mark"/>.
 /// </summary>
 public static class ForkCohortNative
 {
@@ -80,7 +81,7 @@ public static class ForkCohortNative
             if (HenchmanLevels.LevelUp(w, c, HenchmanLevels.ClassInvalid, true, HenchmanLevels.ClassInvalid) <= 0) break;
     }
 
-    /// <summary>The tag, the service, the experience, the base game's henchman scripts and new gear.</summary>
+    /// <summary>The tag, the service, the experience, new gear and the henchman AI.</summary>
     static void Join(World w, Creature pc, Creature c, int level)
     {
         c.Tag = ForkCohortTalk.CohortTag;
@@ -92,24 +93,39 @@ public static class ForkCohortNative
         c.Lootable = true;
         c.IsDestroyable = false;
         c.IsRaiseable = true;
-        foreach (var (field, script) in HenchmanScripts) c.Scripts[field] = script;
         Strip(w, c);
         if (ForkCohortRecruit.SwitchValue(w, "PRC_DISABLE_COHORT_STARTING_GEAR") == 0) Equip(w, c);
         c.MaxHitPoints = CreatureRules.MaxHitPoints(w, c);
         c.CurrentHitPoints = c.MaxHitPoints;
+        Behaviour(w, c);
         w.MarkChanged(c);
     }
 
     static void SetInt(Creature c, string name, int value) { c.Locals.Ints[name] = value; c.Locals.Touch(name); }
 
-    static readonly (string Field, string Script)[] HenchmanScripts =
+    /// <summary>
+    /// The creature's event scripts: the base game's henchman AI, which casts and uses feats through the talent system.
+    /// Where PRC8 is loaded, its wrapper of each (prc_ai_mob_*: the same script, then PRC8's upkeep of any NPC, without
+    /// which PRC8 abilities do nothing on it).
+    /// </summary>
+    public static readonly (string Field, string Stock, string Prc)[] AiScripts =
     [
-        ("ScriptAttacked", "x0_ch_hen_attack"), ("ScriptDamaged", "x0_ch_hen_damage"), ("ScriptDeath", "x2_hen_death"),
-        ("ScriptDialogue", "x0_ch_hen_conv"), ("ScriptDisturbed", "x0_ch_hen_distrb"), ("ScriptEndRound", "x0_ch_hen_combat"),
-        ("ScriptHeartbeat", "x0_ch_hen_heart"), ("ScriptOnBlocked", "x0_ch_hen_block"), ("ScriptOnNotice", "x0_ch_hen_percep"),
-        ("ScriptRested", "x0_ch_hen_rest"), ("ScriptSpawn", "x0_ch_hen_spawn"), ("ScriptSpellAt", "x2_hen_spell"),
-        ("ScriptUserDefine", "x0_ch_hen_usrdef"),
+        ("ScriptAttacked", "x0_ch_hen_attack", "prc_ai_mob_attck"), ("ScriptDamaged", "x0_ch_hen_damage", "prc_ai_mob_damag"),
+        ("ScriptDeath", "x2_hen_death", "prc_ai_mob_death"), ("ScriptDialogue", "x0_ch_hen_conv", ""),
+        ("ScriptDisturbed", "x0_ch_hen_distrb", "prc_ai_mob_distb"), ("ScriptEndRound", "x0_ch_hen_combat", "prc_ai_mob_combt"),
+        ("ScriptHeartbeat", "x0_ch_hen_heart", "prc_ai_mob_heart"), ("ScriptOnBlocked", "x0_ch_hen_block", "prc_ai_mob_block"),
+        ("ScriptOnNotice", "x0_ch_hen_percep", "prc_ai_mob_percp"), ("ScriptRested", "x0_ch_hen_rest", "prc_ai_mob_rest"),
+        ("ScriptSpawn", "x0_ch_hen_spawn", "prc_ai_mob_spawn"), ("ScriptSpellAt", "x2_hen_spell", "prc_ai_mob_spell"),
+        ("ScriptUserDefine", "x0_ch_hen_usrdef", "prc_ai_mob_userd"),
     ];
+
+    /// <summary>Sets the scripts and runs the spawn one, which sets the AI up (a spawn from the blueprint ran its old one).</summary>
+    public static void Behaviour(World w, Creature c)
+    {
+        foreach (var (field, stock, prc) in AiScripts)
+            c.Scripts[field] = prc.Length > 0 && w.Resources.Contains(prc, ResType.Ncs) ? prc : stock;
+        w.Scripts?.Run(c.Scripts["ScriptSpawn"], c.Id);
+    }
 
     // ---------------------------------------------------------------- name and looks
 

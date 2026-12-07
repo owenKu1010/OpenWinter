@@ -39,6 +39,8 @@ public partial class ClientSession : Node3D
     public event Action<uint, string>? SpeechReceived;
     public event Action<DialogMessage>? DialogReceived;
     public event Action<NotifyMessage>? NotifyReceived;
+    /// <summary>Verify runs: a notify as if the server had sent it (windows whose protocol isn't merged yet).</summary>
+    internal void InjectNotify(NotifyMessage m) => NotifyReceived?.Invoke(m);
     /// <summary>An animation the server played on an object (the multiplayer trace records them).</summary>
     public event Action<PlayAnimationMessage>? AnimationReceived;
     public event Action? AreaLoaded;

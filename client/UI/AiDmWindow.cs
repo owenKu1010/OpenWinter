@@ -38,6 +38,7 @@ public partial class AiDmWindow : UiTheme.Window
         ["spawn_encounter"] = "Set an encounter", ["give_xp"] = "Awarded experience", ["give_gold"] = "Gave gold",
         ["remember"] = "Took a note", ["set_clock"] = "Set something in motion", ["write_summary"] = "Wrote up what happened",
         ["set_agreement"] = "Recorded what you asked for", ["companion_say"] = "Spoke as a companion", ["set_persona"] = "Noted who a companion is",
+        ["give_ruling"] = "Ruled on your request",
     };
     static readonly HashSet<string> Hidden = ["open_capability", "list_creatures"];
 

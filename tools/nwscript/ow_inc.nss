@@ -492,6 +492,8 @@ int OW_ForceGrapple(object oHolder, object oTarget, int nBonus, string sOptions 
 
 // Lets go of the hold by force on oTarget (only oHolder's, when named). OW_YES released, OW_NO there was none.
 int OW_ForceRelease(object oTarget, object oHolder = OBJECT_INVALID);
+// The wind where the object stands, in miles an hour (request 766).
+int OW_WindAt(object oWhere);
 
 // Whom oCreature grapples with, from nNth 0 (the one that pins it, or that it pins, first); OBJECT_INVALID past the last.
 object OW_GrapplePartner(object oCreature, int nNth = 0);
@@ -6149,6 +6151,7 @@ const int OW_TRACE_ATTACK = 8;      // attacked Other (once per pair per 30 seco
 const int OW_TRACE_SPELL = 16;      // a spell or power took effect: Value the spells.2da row, Other its target
 const int OW_TRACE_ACQUIRE = 32;    // got an item: Other whom or what from (invalid: made); on a creature, Other the item
 const int OW_TRACE_LOSE = 64;       // lost an item (Other the item)
+const int OW_TRACE_EQUIP = 512;     // on an item: someone wore or wielded it (Actor who)
 const int OW_TRACE_CUSTOM = 128;    // a script's own (OW_AddTrace): Value its number, Text its words
 
 // How many entries oObject (an area, creature or item) keeps of the kinds nKinds (bits, OW_TRACE_ALL any), no older than
@@ -9188,5 +9191,108 @@ int OW_QuenchItem(object oItem, float fSeconds)
     NWNXPushObject(oItem);
     NWNXPushFloat(fSeconds);
     NWNXCall("NWNX_OpenWinter", "QuenchItem");
+    return NWNXPopInt();
+}
+
+// Request 766: the wind where the object stands, in miles an hour.
+int OW_WindAt(object oWhere)
+{
+    NWNXPushObject(oWhere);
+    NWNXCall("NWNX_OpenWinter", "WindAt");
+    return NWNXPopInt();
+}
+
+// Request 734: whether oCreature is flat-footed, as attacks against it have it.
+int OW_IsFlatFooted(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_Creature", "GetFlatFooted");
+    return NWNXPopInt();
+}
+
+// Request 734 (simulacrum): gives nHitPoints back to a creature with OW_NO_HEAL, the paid repair. Returns nothing.
+void OW_Repair(object oCreature, int nHitPoints)
+{
+    int nWas = GetLocalInt(oCreature, "OW_NO_HEAL");
+    DeleteLocalInt(oCreature, "OW_NO_HEAL");
+    ApplyEffectToObject(DURATION_TYPE_INSTANT, EffectHeal(nHitPoints), oCreature);
+    if (nWas) SetLocalInt(oCreature, "OW_NO_HEAL", nWas);
+}
+
+// Request 767: magic that takes template sLabel off oCreature (fork_template RemoveDC) with a caster level check; a RemoveKills row
+// also kills it. 1 taken off, 0 check failed, -1 it hasn't the template, -2 magic can't. Remove curse spells do this by themselves.
+int OW_TemplateRemoveByMagic(object oCreature, string sLabel, int nCasterLevel)
+{
+    NWNXPushInt(nCasterLevel);
+    NWNXPushString(sLabel);
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "TemplateRemoveByMagic");
+    return NWNXPopInt();
+}
+
+// Request 764: 1 when the AI Dungeon Master can be asked for a ruling now (switched on, not paused, tokens left today,
+// narration allowed, and not set to wait for a human's approval).
+int OW_AiDmReady()
+{
+    NWNXCall("NWNX_OpenWinter", "AiDmReady");
+    return NWNXPopInt();
+}
+
+// Request 764: puts oPlayer's words to the AI Dungeon Master (sKind: the spell or power, nCasterLevel its level). The player
+// is told the AI is ruling on it, or that no ruling can be had. Later sScript (may be "") runs on oPlayer with the locals
+// OW_RULING_KIND, int OW_RULING_VERDICT (1 granted, 2 in part, 3 refused, 0 no ruling could be had: give back what was
+// spent) and string OW_RULING_ANSWER. Returns 1 taken, 0 unavailable, 2 one waiting already, 3 not a player or no words.
+// Take XP and components only when it returns 1.
+int OW_AiDmAsk(object oPlayer, string sKind, string sWords, int nCasterLevel, string sScript)
+{
+    NWNXPushObject(oPlayer);
+    NWNXPushString(sKind);
+    NWNXPushString(sWords);
+    NWNXPushInt(nCasterLevel);
+    NWNXPushString(sScript);
+    NWNXCall("NWNX_OpenWinter", "AiDmAsk");
+    return NWNXPopInt();
+}
+
+// Request 766 item 3: oWorker sets to a job of fSeconds (rules time, as a casting time: 10 minutes = 600.0). Another order,
+// moving, a fight, death, or oTarget going away or getting beyond fReach metres (0: any distance) breaks it off. Either way
+// sScript then runs on oWorker with the locals int OW_WORK_RESULT (1 done, 0 broken off), int OW_WORK_LEFT (seconds not
+// worked), string OW_WORK_NAME and object OW_WORK_TARGET. bSkip: the player may pass the time at once where one could rest.
+// sName is what the player is shown. Returns 1 started, 0 bad, 2 working already, 3 not now (dead, fighting), 4 too far.
+int OW_WorkBegin(object oWorker, string sName, float fSeconds, string sScript, object oTarget = OBJECT_INVALID, float fReach = 3.0, int bSkip = TRUE)
+{
+    NWNXPushObject(oWorker);
+    NWNXPushString(sName);
+    NWNXPushFloat(fSeconds);
+    NWNXPushString(sScript);
+    NWNXPushObject(oTarget);
+    NWNXPushFloat(fReach);
+    NWNXPushInt(bSkip);
+    NWNXCall("NWNX_OpenWinter", "WorkBegin");
+    return NWNXPopInt();
+}
+
+// The seconds of work oWorker has left, 0 without a job.
+int OW_WorkLeft(object oWorker)
+{
+    NWNXPushObject(oWorker);
+    NWNXCall("NWNX_OpenWinter", "WorkLeft");
+    return NWNXPopInt();
+}
+
+// Gives the job up (the script runs with OW_WORK_RESULT 0). 1 when there was one.
+int OW_WorkStop(object oWorker)
+{
+    NWNXPushObject(oWorker);
+    NWNXCall("NWNX_OpenWinter", "WorkStop");
+    return NWNXPopInt();
+}
+
+// Passes the rest of the job at once: the clock moves on. bForce: whatever the place and the players. 1 done, 2 refused.
+int OW_WorkSkip(object oWorker, int bForce = FALSE)
+{
+    NWNXPushObject(oWorker);
+    NWNXPushInt(bForce);
+    NWNXCall("NWNX_OpenWinter", "WorkSkip");
     return NWNXPopInt();
 }

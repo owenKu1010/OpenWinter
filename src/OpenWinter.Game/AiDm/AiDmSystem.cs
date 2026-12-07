@@ -12,7 +12,7 @@ namespace OpenWinter.Game.AiDm;
 /// has no scripted dialogue may be answered by that NPC; and a player's first step into an area gets a short scene
 /// description. Every call goes through <see cref="AiDmDirector"/>'s gate and validation.
 /// </summary>
-public sealed class AiDmSystem : IWorldSystem
+public sealed partial class AiDmSystem : IWorldSystem
 {
     /// <summary>How near an unscripted NPC must be to hear a player speak, in metres.</summary>
     public const float Earshot = 8f;
@@ -47,6 +47,10 @@ public sealed class AiDmSystem : IWorldSystem
         public bool Paused;
         /// <summary>Why the host's attempt to switch the DM on failed; empty when it did not.</summary>
         public string StartProblem = "";
+        /// <summary>Request 764: the director's clock, the calls each waiting request has had, and the timers.</summary>
+        public Func<DateTime> Now = () => DateTime.Now;
+        public readonly Dictionary<uint, int> Tries = new();
+        public float RulingCheck, Orphaned;
     }
 
     /// <summary>How the host switched the DM on for a server, so the world a loaded game brings in takes it over.</summary>
@@ -113,6 +117,7 @@ public sealed class AiDmSystem : IWorldSystem
             if (settings.Enabled) Setups.Add(server, new Setup(settings, provider, logFolder, clock) { Paused = paused });
         }
         if (!settings.Enabled) return;
+        H.Now = clock ?? (() => DateTime.Now);
         var executor = _executor = new AiDmWorldExecutor(_world, settings, Players, Note) { AskConsent = AskConsent };
         if (!_listening) { _listening = true; _world.AiCapabilities.Notified += OnNote; }   // not in the constructor: the cards are collected from the finished world
         Director = new AiDmDirector(settings, provider ?? AiDmDirector.CreateProvider(settings), executor, logFolder != null ? new AiDmLog(logFolder) : null, clock);
@@ -264,7 +269,7 @@ public sealed class AiDmSystem : IWorldSystem
         string? why = Director.Request(trigger, _system, scene.Render());
         _executor.Opened = [];
         if (why == null) _asked = (trigger, now);
-        if (why != null && trigger.AskedByPlayer)
+        if (why != null && trigger.AskedByPlayer && trigger.Reason != RulingReason)
         {
             if (why == "busy") _waiting = (trigger, now);   // the newest question waits for the call in flight; an older one is dropped
             else if (Sorry(why) is { } sorry) _world.Output?.SendMessage(pc, sorry);
@@ -467,6 +472,7 @@ public sealed class AiDmSystem : IWorldSystem
                 return;
             }
         }
+        if (trigger.Reason == RulingReason) { RulingMissed(trigger.Player); return; }
         // A player who asked and got nothing because the call failed is told so, rather than left waiting.
         if (trigger.AskedByPlayer && reply.Stop is AiDmStop.Error or AiDmStop.Refused && _world.Get(trigger.Player) is Creature pc)
             _world.Output?.SendMessage(pc, "【城主】（暂时无法回应，请稍后再试。）");
@@ -478,13 +484,15 @@ public sealed class AiDmSystem : IWorldSystem
         if (Director == null)
         {
             // The world of a loaded game: the host's switch for this server carries over.
-            if (H.TookOver || _world.Output is not GameServer server || !Setups.TryGetValue(server, out var setup)) return;
+            if (H.TookOver || _world.Output is not GameServer server || !Setups.TryGetValue(server, out var setup)) { StepOrphanRulings(dt); return; }
             H.TookOver = true;
             try { Configure(setup.Settings, setup.Provider, setup.LogFolder, setup.Clock); }
             catch (Exception e) { StartFailed(e.Message); }   // a provider that cannot be made must not stop the loaded game
             if (Director == null) return;
         }
         Director.Pump();
+        H.RulingCheck -= dt;
+        StepRulings();
         if (!H.RecapShown && Players().Any(p => p.Area != null))
         {
             H.RecapShown = true;

@@ -28,7 +28,7 @@ public partial class RunescarWindow : UiTheme.Window
     {
         public bool Open => PerDay > 0 && MaxCasterLevel >= MinCasterLevel;
     }
-    public sealed record Weapon(uint Item, string Name, bool Equipped);
+    public sealed record Weapon(uint Item, string Name, bool Equipped, string Resref = "");
     public sealed record State(bool Enabled, int Level, int Gold, int XpSpare, List<Place> Places, List<Tier> Tiers)
     {
         /// <summary>The weapons carried a weapon scar can go into (A4 45f9a624; none from an older server: the main hand).</summary>
@@ -38,7 +38,8 @@ public partial class RunescarWindow : UiTheme.Window
     ClientSession _session = null!;
     State? _state;
     bool _asked;
-    VBoxContainer _places = null!, _scribe = null!;
+    VBoxContainer _places = null!, _scribe = null!, _standBox = null!;
+    DM.DmBlueprintPreview? _stand;
     Label _purse = null!, _message = null!;
     int _place = -1, _tier = -1, _spell = -1, _casterLevel;
 
@@ -61,7 +62,16 @@ public partial class RunescarWindow : UiTheme.Window
         w._places = Ui.VBox(Palette.Space2);
         w._places.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         left.AddChild(w._places);
-        columns.AddChild(left);
+        var leftSide = Ui.VBox(Palette.Space2);
+        leftSide.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        leftSide.SizeFlagsStretchRatio = 1.2f;
+        leftSide.AddChild(left);
+        // the weapon a weapon scar goes into, in 3D (J4 746: runescar-state weapons[].resref)
+        w._standBox = Ui.VBox(0);
+        w._standBox.CustomMinimumSize = new Vector2(0, 200);
+        w._standBox.Visible = false;
+        leftSide.AddChild(w._standBox);
+        columns.AddChild(leftSide);
         columns.AddChild(new ColorRect { Color = Palette.AccentDim with { A = 0.45f }, CustomMinimumSize = new Vector2(1, 0), MouseFilter = MouseFilterEnum.Ignore });
         w._scribe = Ui.VBox(Palette.Space2);
         w._scribe.SizeFlagsHorizontal = SizeFlags.ExpandFill;
@@ -150,7 +160,7 @@ public partial class RunescarWindow : UiTheme.Window
                 B(p, "weapon"), I(p, "presetSpell", -1), S(p, "presetName"), I(p, "presetCasterLevel"))),
             L(e, "tiers", t => new Tier(I(t, "tier"), I(t, "perDay"), I(t, "left"), B(t, "wisdomOk"), I(t, "minCasterLevel"), I(t, "maxCasterLevel"), L(t, "spells", F))))
         {
-            Weapons = L(e, "weapons", x => new Weapon(x.TryGetProperty("item", out var it) && it.TryGetUInt32(out var id) ? id : 0, S(x, "name"), B(x, "equipped"))),
+            Weapons = L(e, "weapons", x => new Weapon(x.TryGetProperty("item", out var it) && it.TryGetUInt32(out var id) ? id : 0, S(x, "name"), B(x, "equipped"), S(x, "resref"))),
         };
     }
 
@@ -169,10 +179,27 @@ public partial class RunescarWindow : UiTheme.Window
         FillScribe(s);
     }
 
+    /// <summary>The weapon on the stand; none (or one without a blueprint) hides it.</summary>
+    void ShowWeapon(Weapon? w)
+    {
+        if (w == null || w.Resref.Length == 0) { _standBox.Visible = false; return; }
+        if (_stand == null && _session.Content is { } content)
+        {
+            _stand = DM.DmBlueprintPreview.Make(content);
+            _stand.Bare = true; _stand.Spin = true; _stand.Backdrop = new Color("1a130d");
+            _stand.SizeFlagsVertical = SizeFlags.ExpandFill;
+            _standBox.AddChild(_stand);
+        }
+        if (_stand == null) return;
+        _standBox.Visible = true;
+        _stand.ShowItem(w.Resref);
+    }
+
     // ── the seven places ─────────────────────────────────────────────────────────────────────────────────────────
     void FillPlaces(State s)
     {
         foreach (var c in _places.GetChildren()) c.QueueFree();
+        bool shown = false;
         _places.AddChild(Ui.Text(UiLanguage.T("Your runescars"), Ui.TextStyle.Strong, Palette.Accent));
         foreach (var p in s.Places)
         {
@@ -207,6 +234,9 @@ public partial class RunescarWindow : UiTheme.Window
                     foreach (var x in weapons) weapon.AddItem(x.Equipped ? UiLanguage.F("{0} (wielded)", x.Name) : x.Name);
                     weapon.Selected = Math.Max(0, weapons.FindIndex(x => x.Equipped));
                     weapon.TooltipText = UiLanguage.T("The weapon the runescar goes into.");
+                    var list = weapons;
+                    weapon.ItemSelected += i => ShowWeapon(i >= 0 && i < list.Count ? list[(int)i] : null);
+                    if (!shown) { shown = true; ShowWeapon(weapons[weapon.Selected]); }
                     row.AddChild(weapon);
                 }
                 int place = p.Number;
@@ -232,6 +262,7 @@ public partial class RunescarWindow : UiTheme.Window
             card.AddChild(row);
             _places.AddChild(card);
         }
+        if (!shown) _standBox.Visible = false;
         var presets = Ui.HBox(Palette.Space2);
         presets.AddChild(Ui.Text(UiLanguage.T("Saved set"), Ui.TextStyle.Caption, Palette.TextMuted));
         presets.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });

@@ -909,6 +909,11 @@ public static class ForkSpellthief
         }
         void Thing(Item i)
         {
+            if (ForkFakeAura.Of(w, i) is { } fake)   // request 766: a false aura reads as it says
+            {
+                if (fake.Magic) list.Add(new Aura(Name(w, i), fake.Strength, fake.School, 15 + fake.Strength * 3));
+                return;
+            }
             if (i.Properties.Count == 0) return;
             int cl = ItemCasterLevel(w, i);
             int spell = i.Properties.Where(p => p.Type == 15).Select(p => w.Resources.TwoDA("iprp_spells").GetInt(p.SubType, "SpellIndex", -1)).FirstOrDefault(x => x >= 0, -1);
