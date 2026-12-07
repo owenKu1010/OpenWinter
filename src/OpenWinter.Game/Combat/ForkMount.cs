@@ -77,6 +77,17 @@ public sealed class ForkMountSystem : IWorldSystem
         return Mounted;
     }
 
+    /// <summary>
+    /// A rider's melee attack on a creature on foot smaller than its mount: +1 for higher ground (PHB p.157 "Mounted
+    /// Combat"; tabletop rules).
+    /// </summary>
+    public static int HigherGround(World w, AttackContext a)
+    {
+        if (a.Ranged || a.Target is not Creature t || !ForkClassRules.Pnp(w)) return 0;
+        if (w.Systems.OfType<ForkMountSystem>().FirstOrDefault() is not { } mounts) return 0;
+        return mounts.MountOf(a.Attacker) is { } mount && mount != a.Attacker && mounts.MountOf(t) == null && t.Size < mount.Size ? 1 : 0;
+    }
+
     /// <summary>The rider gets off and stands beside its mount. False when it wasn't riding.</summary>
     public bool Dismount(Creature rider) => Dismount(rider, ReasonScript);
 

@@ -167,6 +167,7 @@ public sealed partial class CombatSystem
             a.Modifier += bonus - ForkPsiClassRules.SidestepBonus(_world, a);
             (a.ExtraDice, a.ExtraFlat) = (charge.Dice, charge.Flat);
             a.ExtraDamage += extra;
+            a.LanceCharge = Lancing(c, a.Weapon);
             if (Resolve(a, 1f).Hit) hit = true;
             number = 1;
             plan = new();   // the one attack is the whole charge; the opening below still applies
@@ -177,7 +178,7 @@ public sealed partial class CombatSystem
             var a = last = Rules.Context(c, target, plan[i].Weapon, plan[i].OffHand, Dice);
             a.Penalty = plan[i].Penalty;
             a.Modifier += bonus - ForkPsiClassRules.SidestepBonus(_world, a);
-            if (i == 0) (a.ExtraDice, a.ExtraFlat) = (charge.Dice, charge.Flat);
+            if (i == 0) (a.ExtraDice, a.ExtraFlat, a.LanceCharge) = (charge.Dice, charge.Flat, Lancing(c, a.Weapon));
             a.ExtraDamage += extra;
             a.AttackNumber = i + 1;
             a.FullAttack = true;   // a pounce is a full attack
@@ -187,6 +188,16 @@ public sealed partial class CombatSystem
         if (!hit && last != null) SidestepOpening(c, target, last);
         return number;
     }
+
+    /// <summary>The creature the rider sits on, or null.</summary>
+    Creature? Steed(Creature c) => _world.Systems.OfType<ForkMountSystem>().FirstOrDefault()?.MountOf(c) is { } mount && mount != c ? mount : null;
+
+    /// <summary>The lance (baseitems.2da row 92).</summary>
+    public const int BaseLance = 92;
+
+    /// <summary>A charge's blow with a lance from a creature riding (PHB p.157): double damage.</summary>
+    bool Lancing(Creature c, Item? weapon) =>
+        weapon?.BaseItem == BaseLance && Steed(c) != null;
 
     /// <summary>Strength (or the better of Strength and Dexterity) and size alone, as an overrun's counter is made.</summary>
     int SizeCheck(Creature c, bool best)
@@ -208,19 +219,22 @@ public sealed partial class CombatSystem
     // ------------------------------------------------------------------ bull rush
 
     /// <summary>
-    /// Bull rush: moving into the defender's space draws its attack of opportunity (not with Improved Bull Rush), then
-    /// Strength checks, the charging one +2, Improved Bull Rush +4. Won, the defender is pushed back 5 feet and 5 more for
-    /// each 5 by which the check was won, the pusher moving along as far as its speed allows; lost, the pusher is set back 5
-    /// feet, or falls if it can't be. Returns whether the defender was pushed.
+    /// Bull rush: moving into the defender's space draws an attack of opportunity from every enemy threatening the pusher,
+    /// the defender too (not with Improved Bull Rush), then Strength checks, the charging one +2, Improved Bull Rush +4.
+    /// Won, the defender is pushed back 5 feet and 5 more for each 5 by which the check was won, the pusher moving along
+    /// as far as its speed allows; the one pushed, and the pusher if it follows, draw attacks of opportunity from the
+    /// others threatening them (not from each other). While they share the space, a swing by anyone else at one of them
+    /// has a 25% chance to strike the other (SRD "Bull Rush"). Lost, the pusher is set back 5 feet, or falls if it can't
+    /// be. Returns whether the defender was pushed.
     /// </summary>
     public bool BullRush(Creature c, Creature target, bool charging)
     {
         var how = TakeScripted();
         bool improved = ForkManeuvers.Has(_world, c, ForkManeuvers.Kind.ImprovedBullRush);
-        bool provokes = how?.NoAoo != true && !improved && !SavantForm.Pushes(_world, c) && Threatens(target, c);
+        bool provokes = how?.NoAoo != true && !SavantForm.Pushes(_world, c);
         BeginHostility(c, target);
         if (charging && !MeetCharge(c, target)) return false;
-        if (provokes) AttackOfOpportunity(target, c);
+        if (provokes) RushOpportunities(c, target, fromOther: !improved);
         if (HitPoints.IsDead(c) || !CanAttack(c)) return false;
 
         // Rampaging Bull Rush: in a rage, -4 on the check and whoever is pushed back falls.
@@ -234,6 +248,9 @@ public sealed partial class CombatSystem
             // The one that stays where it is pushes 5 feet and no farther.
             bool follows = how?.Follow != false;
             int squares = follows ? Math.Min(1 + (mine - theirs) / 5, Math.Max(1, ForkFlight.SpeedFeet(_world, c) / 5)) : 1, pushed = 0;
+            RushOpportunities(target, c, fromOther: false);
+            if (follows && !HitPoints.IsDead(c)) RushOpportunities(c, target, fromOther: false);
+            if (HitPoints.IsDead(target)) return false;
             for (; pushed < squares && Movement.StepTo(_world, target, way * Square); pushed++)
                 if (follows) Movement.StepTo(_world, c, way * Square);
             TellBoth(c, target, pushed > 0 ? $"Bull rush: pushed back {pushed * 5} feet ({mine} vs. {theirs})." : $"Bull rush: the target has no room to go back ({mine} vs. {theirs}).");
@@ -249,6 +266,29 @@ public sealed partial class CombatSystem
         TellBoth(c, target, $"Bull rush failed ({mine} vs. {theirs}).");
         if (how?.NoCounter != true && !Movement.StepTo(_world, c, -way * Square) && CanFall(c, target)) KnockProne(target, c);
         return false;
+    }
+
+    /// <summary>The chance in a hundred that a swing at one of a bull rush's two strikes the other (SRD: 25%).</summary>
+    public const int RushStrayChance = 25;
+
+    /// <summary>
+    /// A bull rush's attacks of opportunity on <paramref name="mover"/>, made now: every enemy threatening it, the other
+    /// party only when <paramref name="fromOther"/>; a swing by a third has <see cref="RushStrayChance"/> to go to the other.
+    /// </summary>
+    void RushOpportunities(Creature mover, Creature other, bool fromOther)
+    {
+        if (mover.Area == null) return;
+        foreach (var o in mover.Area.Objects.ToList())
+        {
+            if (HitPoints.IsDead(mover)) return;
+            if (o is not Creature t || t == mover || t == other && !fromOther || HitPoints.IsDead(t) || !Threatens(t, mover)
+                || t.ActionModes.Contains(CombatK.ModeStealth) || t.ActionModes.Contains(CombatK.ModeParry)) continue;
+            bool stray = t != other && !HitPoints.IsDead(other) && Dice.Roll(100) <= RushStrayChance;
+            int before = t.Actions.Count;
+            AttackOfOpportunity(t, stray ? other : mover);
+            // A stray swing doesn't turn an idle creature on the one it struck by mistake: it takes up the fight with the mover.
+            if (stray && t.Actions.Count > before && t.Actions[0] is AttackAction go && go.Target == other.Id) go.Target = mover.Id;
+        }
     }
 
     // ------------------------------------------------------------------ overrun
@@ -277,7 +317,9 @@ public sealed partial class CombatSystem
             Movement.StepTo(_world, c, way * (Apart(c, target) + Square));
             return true;
         }
-        if (WinsOpposed(BodyCheck(c, false, move: ForkBodyMods.Overrun) + (improved ? 4 : 0) + (how?.Bonus ?? 0) + SavantForm.Shove(_world, c, target),
+        // Mounted, the mount makes the check, with its own size (PHB p.157 "Mounted Combat").
+        var body = Steed(c) ?? c;
+        if (WinsOpposed(BodyCheck(body, false, move: ForkBodyMods.Overrun) + (improved ? 4 : 0) + (how?.Bonus ?? 0) + SavantForm.Shove(_world, c, target),
                 BodyCheck(target, true, overrun: true, move: ForkBodyMods.Overrun) + SavantForm.Shove(_world, target, c), out int mine, out int theirs))
         {
             bool fell = CanFall(target, c);
@@ -290,7 +332,7 @@ public sealed partial class CombatSystem
         }
         TellBoth(c, target, $"Overrun failed ({mine} vs. {theirs}).");
         if (how?.NoCounter == true) return false;
-        bool down = CanFall(c, target) && WinsOpposed(SizeCheck(target, false), SizeCheck(c, true), out _, out _);
+        bool down = CanFall(c, target) && WinsOpposed(SizeCheck(target, false), SizeCheck(body, true), out _, out _);
         bool back = Movement.StepTo(_world, c, -way * Square);
         if (down || !back && CanFall(c, target))
         {

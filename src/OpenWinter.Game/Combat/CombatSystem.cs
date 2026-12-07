@@ -75,6 +75,7 @@ public sealed partial class CombatSystem : IWorldSystem
         s.AttacksOfOpportunity = s.Parries = s.Deflections = s.Cleaves = s.CircleKicks = 0;
         s.EpicDodgeUsed = false;
         TurnEconomy.NewRound(c);
+        RiseOnTurn(c);
         if (c.HasPlayer) OpenWinter.Game.Rules.PrcManeuvers.OnRoundStart(_world, c);
     }
 
@@ -473,6 +474,7 @@ public sealed partial class CombatSystem : IWorldSystem
         {
             // 一轮开始 = 动作刷新（标准/迅捷/立即，以及 PRC 的迅捷/移动标记）
             TurnEconomy.NewRound(c);
+            RiseOnTurn(c);
             // 十字军：每轮开始再授予 1 个扣着的招式（原生，替代 PRC 的 tob_cru_*）
             if (c.HasPlayer) OpenWinter.Game.Rules.PrcManeuvers.OnRoundStart(_world, c);
             // PnP：借机攻击次数在「自己的一轮开始」时刷新（引擎原本是固定 6 秒一拍）
@@ -616,6 +618,7 @@ public sealed partial class CombatSystem : IWorldSystem
         if (now - s.DefenceStart < RoundSeconds) return;
         s.DefenceStart += RoundSeconds;
         TurnEconomy.NewRound(c);
+        RiseOnTurn(c);
         if (c.HasPlayer) OpenWinter.Game.Rules.PrcManeuvers.OnRoundStart(_world, c);
         if (TurnEconomy.PnpMode) s.AttacksOfOpportunity = 0;
         RunEndRound(c);

@@ -510,6 +510,17 @@ public class ForkManeuversTests
         Assert.False(s.Combat.Trip(s.Pc, foe));
         Assert.False(Down(foe));
         Assert.True(Down(s.Pc));
+        s.Pc.Effects.Clear();
+        s.W.Module.Locals.Ints[CombatSystem.NoCounterLocal] = CombatSystem.NoCounterTrip;   // the module's switch: nobody trips back
+        s.Roll(20, 1, 20, 1, 20);
+        Assert.False(s.Combat.Trip(s.Pc, foe));
+        Assert.False(Down(s.Pc));
+        foe.Locals.Ints[CombatSystem.NoCounterLocal] = -1;                                // but this one does
+        s.Roll(20, 1, 20, 1, 20);
+        Assert.False(s.Combat.Trip(s.Pc, foe));
+        Assert.True(Down(s.Pc));
+        s.W.Module.Locals.Ints.Remove(CombatSystem.NoCounterLocal);
+        foe.Locals.Ints.Remove(CombatSystem.NoCounterLocal);
         foe.Size = s.Pc.Size + 2;
         Assert.NotNull(s.Combat.ManeuverRefusal(s.Pc, ForkManeuvers.Kind.Trip, foe));     // too large
     }
@@ -579,6 +590,56 @@ public class ForkManeuversTests
         Assert.Equal(plain, s.Combat.BodyCheck(s.Pc, defending: true, overrun: true));
         s.Pc.Feats.Add(9001);                                                             // four legs: all three
         Assert.Equal(plain + 4, s.Combat.BodyCheck(s.Pc, defending: true, overrun: true));
+    }
+
+    [DataFact]
+    public void ABullRushDrawsEveryThreatAndAThirdsSwingMayStrikeTheOneBeingPushed()
+    {
+        foreach (bool stray in new[] { true, false })
+        {
+            using var s = Strikes();
+            var foe = s.Foe(1.2f, 0);
+            var near = s.Foe(0, 1.2f);
+            foreach (var c in new[] { foe, near }) { s.Give(c, EquipSlot.RightHand, s.Make(Longsword)); c.InCombat = true; }
+            s.Pc.InCombat = true;
+            s.Combat.Dice = new ScriptedDice(1, Enumerable.Repeat(stray ? 25 : 26, 400).ToArray());   // d20s are 20s; d100 25 strays, 26 doesn't
+            s.Combat.BullRush(s.Pc, foe, charging: false);
+            Assert.Equal(1, s.Combat.TryState(foe)!.AttacksOfOpportunity);                  // the defender
+            Assert.Equal(1, s.Combat.TryState(near)!.AttacksOfOpportunity);                 // and the one beside
+            Assert.Equal(stray, foe.CurrentHitPoints < foe.MaxHitPoints);                   // a stray swing struck the defender
+            Assert.True(near.Actions.Count == 0 || near.Actions[0] is not AttackAction a || a.Target == s.Pc.Id);
+        }
+    }
+
+    [DataFact]
+    public void ALanceDoublesAMountedChargeAndTheMountOverrunsWithItsOwnSize()
+    {
+        using var s = Strikes();
+        var rules = (CreatureCombatRules)s.Combat.Rules;
+        var foe = s.Foe(1.2f, 0);
+        var lance = s.Give(s.Pc, EquipSlot.RightHand, s.Make(CombatSystem.BaseLance));
+        s.Pc.Abilities[NwRules.AbilityStr] = 18;
+        s.Combat.Dice = new ScriptedDice(1, Enumerable.Repeat(4, 40).ToArray());
+        var plain = rules.Context(s.Pc, foe, lance, false, s.Combat.Dice);
+        int once = rules.Damage(plain, false).ByType.Values.Sum();
+        var charge = rules.Context(s.Pc, foe, lance, false, s.Combat.Dice);
+        charge.LanceCharge = true;
+        Assert.Equal(2 * once, rules.Damage(charge, false).ByType.Values.Sum());          // PHB p.157: double damage
+
+        // A target two sizes larger is too much for the rider alone, not for a Large mount under it.
+        foe.Size = s.Pc.Size + 2;
+        Assert.NotNull(s.Combat.ManeuverRefusal(s.Pc, ForkManeuvers.Kind.Overrun, foe));
+        var horse = s.Spawn(0, -1.2f);
+        CreatureRules.CreatureSize(s.W, s.Pc);
+        CreatureRules.CreatureSize(s.W, horse);
+        horse.Size = s.Pc.Size + 1;
+        foe.Size = s.Pc.Size + 2;
+        Assert.Equal(ForkMountSystem.Mounted, s.W.System<ForkMountSystem>().Mount(s.Pc, horse));
+        Assert.Null(s.Combat.ManeuverRefusal(s.Pc, ForkManeuvers.Kind.Overrun, foe));
+        foe.Size = horse.Size - 1;                                                        // higher ground: +1 on one smaller than the mount, on foot
+        Assert.Equal(1, ForkMountSystem.HigherGround(s.W, rules.Context(s.Pc, foe, lance, false, s.Combat.Dice)));
+        foe.Size = horse.Size;
+        Assert.Equal(0, ForkMountSystem.HigherGround(s.W, rules.Context(s.Pc, foe, lance, false, s.Combat.Dice)));
     }
 
     [DataFact]
@@ -855,6 +916,43 @@ public class ForkManeuversTests
     // ------------------------------------------------------------------ shield bash
 
     const int BashFeat = 27565, ImprovedBashFeat = 3250;
+
+    [DataFact]
+    public void PrcsShieldBashChoiceTogglesItAndAnEnemyThatFightsWithTwoBashesOnItsOwn()
+    {
+        using var s = new Scene();
+        var source = new MemorySource("fork shield bash npc");
+        source.Set(ResKey.Of("fork_maneuver", ResType.TwoDA), System.Text.Encoding.ASCII.GetBytes(
+            "2DA V2.0\n\n   Feat Spell Kind\n0  27565 **** ShieldBash\n1  3250 **** ImprovedShieldBash\n2  **** 2344 ShieldBash\n"));
+        source.Set(ResKey.Of("fork_weaponuse", ResType.TwoDA), System.Text.Encoding.ASCII.GetBytes(
+            "2DA V2.0\n\n   BaseItem Trip Disarm Drop TwoHand Bash BashLight\n0  14 0 0 0 **** 3 1\n1  56 0 0 0 **** 4 0\n"));
+        s.W.Resources.AddFirst(source);
+        var rules = (CreatureCombatRules)s.Combat.Rules;
+
+        // PRC8's own menu (spell 2344) turns the same bashing on and off.
+        s.Give(s.Pc, EquipSlot.RightHand, s.Make(Longsword));
+        var mine = s.Give(s.Pc, EquipSlot.LeftHand, s.Make(LargeShield));
+        Assert.True(ForkManeuvers.Use(s.W, s.Pc, 0, GameObject.InvalidId, sub: 2344));
+        Assert.Same(mine, rules.Weapons(s.Pc).Off);
+        Assert.True(ForkManeuvers.Use(s.W, s.Pc, 0, GameObject.InvalidId, sub: 2344));
+        Assert.Null(rules.Weapons(s.Pc).Off);
+
+        var foe = s.Foe(1.2f, 0);
+        foe.Abilities[NwRules.AbilityInt] = 10;
+        s.Give(foe, EquipSlot.RightHand, s.Make(Longsword));
+        var shield = s.Give(foe, EquipSlot.LeftHand, s.Make(LargeShield));
+        Assert.Null(rules.Weapons(foe).Off);                                              // no feat for it: it keeps its guard
+        foe.Feats.Add(CombatK.FeatTwoWeaponFighting);
+        Assert.Same(shield, rules.Weapons(foe).Off);
+        foe.Feats.Remove(CombatK.FeatTwoWeaponFighting);
+        foe.Feats.Add(ImprovedBashFeat);
+        Assert.Same(shield, rules.Weapons(foe).Off);
+        foe.Locals.Ints[ForkShieldBash.Local] = -1;                                       // told not to
+        Assert.Null(rules.Weapons(foe).Off);
+        foe.Locals.Ints.Remove(ForkShieldBash.Local);
+        foe.Abilities[NwRules.AbilityInt] = 3;                                            // a beast doesn't think of it
+        Assert.Null(rules.Weapons(foe).Off);
+    }
 
     [DataFact]
     public void AShieldThatBashesIsAnOffHandWeaponAndGuardsNothingForARound()
