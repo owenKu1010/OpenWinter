@@ -118,7 +118,10 @@ public sealed class ForkTemplateVampire(World world) : IWorldSystem
         if (c.Locals.Ints.GetValueOrDefault(InWaterLocal) != 0) return true;
         if (c.Area is not { } area) return false;
         static bool Marked(GameObject o) => o.Locals.Ints.GetValueOrDefault(RunningWaterArea) != 0 || (o.Locals.Strings.GetValueOrDefault(RunningWaterArea) ?? "").Length > 0;
-        return area.Objects.OfType<Trigger>().Any(t => !t.IsDestroyed && Marked(t) && t.Contains(c.Position))
+        int high = 0, low = 0;
+        WorldObjects.AreaZones.Mark(area, c.Position, RunningWaterArea, ref high, ref low);   // a zone marks like a trigger
+        return high != 0 || WorldObjects.AreaZones.Text(area, c.Position, RunningWaterArea) != null
+            || area.Objects.OfType<Trigger>().Any(t => !t.IsDestroyed && Marked(t) && t.Contains(c.Position))
             || Marked(area) && area.Walkmesh.SurfaceAt(c.Position) is 6 or 17;
     }
 

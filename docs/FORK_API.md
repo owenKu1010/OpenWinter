@@ -20,6 +20,7 @@
 | ApiLevel | 内容 |
 |---|---|
 | 670 | 需求 714（炼金火，PHB；只 PnP）：`OpenWinter.Ignite` 可再推骰数、骰面、扑灭 DC（`OW_Ignite` 的第 4–6 参数）；DC＞0 的火要整轮动作过反射豁免（打滚 +2）才灭，0 照旧移动动作。没人操控的生物自己扑；玩家与同伴的环形菜单有「扑灭火焰」（请求 `douse`）；着火时有火焰特效、头像状态图标与讯息。酸性火焰：`OW_Ignite(目标, 1, 投掷者, 1, 4, 15)` |
+| 671 | 需求 687 补四（作弊台）：客户端请求 `cheat-mark`（给区域、脚下的圈、物件、模块写 `OW_`／`PRC_` 标记，可列出与清除）；区域脚本圈现在也认 `OW_RUNNING_WATER`、`OW_GROUND_KIND`、攀爬 DC 与其他地形文字标记；`cheat-weather` 的风速上限改 300（英里／时），设风、尘时固定天气 |
 | 499 | 需求 631（枪械外观）：新表 `fork_gunfx.2da`，按 baseitems 行给枪自己的待机／射击动作、走路手臂动作、枪口火光、开火声、弹体模型或光束颜色；只改外观与声音，不动命中伤害；没列的武器照旧。不加脚本函数。 |
 | 498 | 魔焰打虚体（MM p.310）：能量型异变（火、冷、酸、电、音，含硫磺／强酸的后续伤害）有 50% 机率无效；普通魔焰、负能量、狱火不受影响；`fork_inv_blast` 加可选列 `Ghost`（1＝照常命中，心灵之焰填 1）。只 PnP。 |
 | 497 | 需求 624 第 3、4 项（魔焰信徒、魔焰术师，Complete Mage；次元锚 PHB p.221；原生魔焰 INVOCATIONS 开着才有接魔焰的部分）：①`OW_EffectDimensionalAnchor`：原生次元锚效果，挡 `OW_CanTeleport`、位面旅行与进入以太／影子层；`fork_inv_blast` 的 `Effect` 另认 `anchor`（只对 `VsRace`／`VsEvil` 符合者；`Rounds` 0＝每施法者等级 1 分钟），神圣魔焰用它。②`OW_DivineGift(信徒, 眷顾, 目标)`：8 种神之眷顾，花一次驱散／喝斥不死、迅捷动作；会哪些看 `OW_DIVINE_GIFTS` 位或 `fork_divine_gift`（Gift Feat）。③`OW_EldritchArm(施法者, 方式)`：1 魔焰织法（法术生效后把所选异变的效果加在目标上，每天 3＋魅力次）、2 法术之焰（区域奥术随魔焰命中、以目标为中心）、3 远射之焰（接触奥术随魔焰命中）；都是整轮动作，没打中法术就浪费。心灵之焰打虚体不受失误率：魔焰伤害本来就不走失误率，无须改。 |
@@ -1412,6 +1413,7 @@
 | `cheat-areamark` | mark?（water／rail）, on? | 需求 687 补二：给所在区域加上或拿掉 `OW_WATER_ROUTE`／`OW_RAIL_STATION`（加上时把当前位置记进本人已知地点；拿掉时整数、字符串两种写法都拿掉）。一律回通知 `cheat-areamark {area, water, rail}`，不带 mark 只查询；有改动另回 `cheat-result` |
 | `cheat-effect` | target?, effect?, rounds?, save? | 需求 687 补三：给生物挂测试用状态（stun、paralyze、sleep、fear、confuse、charm、blind、deaf、silence、slow、entangle、knockdown、petrify、poison、disease、curse、negativelevel、abilitydamage、fatigue、exhausted、sicken、daze）。rounds 缺省 10，0＝永久；save 为真时先过豁免（DC 10＋½玩家等级）。回 `cheat-result`（bad-value、no-target、immune、saved）；不带 effect 回通知 `cheat-effect {effects:[{key,name}]}`。挂上的效果标记为 `OW_CHEAT_EFFECT` |
 | `cheat-unlock` | 无 | 需求 687 补三：20 米内的门和容器开锁、陷阱解除；回 `cheat-result` |
+| `cheat-mark` | scope?, name?, type?, value?, radius?, target?, clear? | 需求 687 补四：写 `OW_`／`PRC_` 局部量到本区域、脚下的圈（here，区域脚本圈，缺省 5 米）、物件或模块；不带 value＝拿掉；clear 清掉本台在本区域标的。不带 name 回通知 `cheat-mark {area, pnp, marks:[{scope,name,value,id,radius,x,y}]}` |
 | `douse` | target? | 需求 714：扑灭自己或同伴身上的火（`ForkBurning.Douse`） |
 | `mimic-list` | 无 | 需求 695：回通知 `mimic-list {able, wearing, heard:[{id,name}]}`（wearing＝正在模仿的对象编号，0 无） |
 | `mimic-set` | target | 需求 695：模仿听过的某个生物（0＝恢复自己的嗓音）；回通知 `mimic-list` |
@@ -3580,6 +3582,9 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_TRACE_PICK_LAWCHAOS` | 同上，守序混乱值 |
 | `OW_UNTIL_REST_LUCK`、`OW_UNTIL_REST_LUCKUSE_` | 引擎记已花的幸运点、各行（后接 fork_luck 行号）已用次数；休息清掉 |
 | `OW_CHEAT_SPAWN` | 生物局部整数 1：作弊台 `cheat-spawn` 生的（需求 687），`cheat-despawn` 清它们 |
+| `OW_CHEAT_MARKS` | 区域字符串（引擎写）：`cheat-mark` 标在区域上的名字，一行一个 |
+| `OW_CHEAT_FIXED` | 区域整数（引擎写）：作弊台为风／尘标记设了 `OW_WEATHER_FIXED`，标记拿掉时一起还原 |
+| `OW_CHEAT` | 区域脚本圈的标签（引擎写）：`cheat-mark` 的 here 圈 |
 | `OW_CHEAT_FREECRAFT` | 生物局部整数 1（需求 687 M）：打造、移植不花金钱和经验，药水卷轴魔杖不耗空白物。C#：`ItemCrafting.Free(c)` |
 | `OW_HOISTED` | 生物整数（需求 417 第 10 项）：1＝被 `OpenWinter.Hoist` 吊在空中（高度记在 `OW_FLY`）。引擎写，`HoistDrop` 清。 |
 | `OW_SECRET` `OW_SECRET_FOUND` | 门或放置物整数（需求 417 第 11 项）：`OW_SECRET`＝搜索难度，大于 0 就是暗物件，没人找到前不告知玩家客户端；`OW_SECRET_FOUND`＝1 找到了，所有玩家看得到。用 `OpenWinter.SecretMark`、`OpenWinter.SecretFound` 改，随物件存档。 |

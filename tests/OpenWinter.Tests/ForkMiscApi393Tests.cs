@@ -449,6 +449,14 @@ public class ForkMiscApi393Tests
         Assert.DoesNotContain(stunned.Effects, e => e.Tag == "OW_CHEAT_EFFECT");
         Assert.True(Ask("cheat-effect", new { }));
         Assert.True(Ask("cheat-unlock", new { }));
+        Ask("cheat-mark", new { scope = "here", name = "OW_RUNNING_WATER", type = "int", value = 1 });
+        Assert.True(ForkTemplateVampire.InRunningWater(s.Pc));
+        Ask("cheat-mark", new { scope = "area", name = "OW_WIND", type = "int", value = 40 });
+        Assert.Equal(1, s.Pc.Area!.Locals.Ints["OW_WEATHER_FIXED"]);
+        Assert.True(Ask("cheat-mark", new { }));
+        Ask("cheat-mark", new { clear = true });
+        Assert.False(ForkTemplateVampire.InRunningWater(s.Pc));
+        Assert.False(s.Pc.Area!.Locals.Ints.ContainsKey("OW_WIND") || s.Pc.Area!.Locals.Ints.ContainsKey("OW_WEATHER_FIXED"));
         s.W.Destroy(stunned);
         Ask("cheat-areamark", new { mark = "water", on = true });
         Assert.Equal(1, s.Pc.Area!.Locals.Ints[ForkVehicles.WaterMark]);
