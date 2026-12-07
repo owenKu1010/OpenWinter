@@ -233,6 +233,9 @@ public sealed partial class NwnAbilities
         {
             ["name"] = item != null ? ItemName(item) : "", ["attack"] = attack,
             ["min"] = Math.Max(1, dice + damage), ["max"] = Math.Max(1, dice * die + damage), ["diceMin"] = dice, ["diceMax"] = dice * die, ["flat"] = damage,
+            // Request 749: the original server only says the total added, so it is one line.
+            ["dice"] = die > 0 ? $"{dice}d{die}" : "",
+            ["parts"] = damage == 0 ? new JsonArray() : new JsonArray(new JsonObject { ["source"] = "other", ["name"] = "其他", ["amount"] = damage, ["type"] = 0 }),
             ["bonuses"] = new JsonArray(), ["threat"] = 21 - Math.Max(1, critRange), ["mult"] = critMult,
         };
     }

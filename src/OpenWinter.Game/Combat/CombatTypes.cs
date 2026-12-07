@@ -189,6 +189,12 @@ public sealed class DamageRoll
     }
 }
 
+/// <summary>Dice that always roll their lowest or highest face (damage ranges, previews).</summary>
+public sealed class FixedDice(bool high) : IDice
+{
+    public int Roll(int sides) => high ? Math.Max(1, sides) : 1;
+}
+
 /// <summary>The result of one resolved attack. Sent to clients in the <c>attack</c> notify.</summary>
 public sealed class AttackOutcome
 {

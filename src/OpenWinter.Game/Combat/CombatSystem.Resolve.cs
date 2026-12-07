@@ -878,6 +878,9 @@ public sealed partial class CombatSystem
             killed = o.Killed, coupDeGrace = o.CoupDeGrace, offHand = a.OffHand, weapon = a.Weapon?.Id ?? GameObject.InvalidId,
             kind = a.Kind.ToString().ToLowerInvariant(), attackType = a.SpecialAttack, swing = o.Swing,
             feedback = o.Feedback, log,
+            // Request 744: what the attack bonus is made of, and which rules decided it.
+            parts = swingOnly || !a.Attacker.HasPlayer && a.Target is not Creature { HasPlayer: true } ? null : OpenWinter.Game.Rules.ForkStatBreakdown.AttackLines(_world, a),
+            pnp = ForkClassRules.Pnp(_world),
             sounds = AttackSounds(o),
         });
         if (!a.ShowFeedback || swingOnly) return;
