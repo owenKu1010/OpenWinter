@@ -60,6 +60,19 @@ def main():
             tlk += [(nxt, 'name', name), (nxt, 'desc', next(t for r, f, t in tlk if r == parent and f == 'desc'))]
             act.append(('****', nxt, '****', next(a[3] for a in act if a[1] == parent), '****', '****'))
             nxt += 1
+    # 自然化身（无专长，由 fork_spelllike 给）：固定从 gen_forms.SPELL_BASE 起
+    sys.path.insert(0, HERE)
+    import gen_forms
+    assert nxt == gen_forms.SPELL_BASE, (nxt, gen_forms.SPELL_BASE)
+    shape = dict(out[BASE])
+    for j, (suffix, name, desc, _) in enumerate(gen_forms.SPELLS):
+        row = nxt + j
+        c = dict(shape)
+        c.update(Label='ZH_G11_SHAPE_' + suffix, Name=f'TLK:{row}:name', SpellDesc=f'TLK:{row}:desc', ImpactScript='zh_g11_shape',
+                 HostileSetting='0', Range='P', TargetType='0x01', FeatID='****', School='T')
+        out[row] = c
+        tlk += [(row, 'name', name), (row, 'desc', desc)]
+        act.append(('****', row, '****', 'Swift', '****', '****'))
     json.dump(out, open(os.path.join(HERE, 'rows.json'), 'w', encoding='utf8'), ensure_ascii=False, indent=1)
     for fn, head, rows in (('tlk_zh.tsv', ('row', 'field', 'text'), tlk), ('feat_cols_add.tsv', ('Feat', 'Column', 'Value'), feat),
                            ('spellaction_add.tsv', ('Feat', 'Spell', 'School', 'Cost', 'Uses', 'Local'), act)):

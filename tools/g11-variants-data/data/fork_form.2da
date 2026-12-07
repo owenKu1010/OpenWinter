@@ -1,0 +1,18 @@
+2DA V2.0
+
+  Label Mode Poly Str NatAC DR DRBypass Feats Natural Specials Cast Gear Rest Speed Variant Req
+0 zh_shape_pred poly 190 4 4 **** **** **** zh_shape_bite6 **** OW_NO_VERBAL;OW_NO_SOMATIC;OW_NO_MATERIAL away stay 167 Shapeshift Druid:1
+1 zh_shape_pred4 poly 190 4 4 **** **** 392 zh_shape_bite6 **** OW_NO_VERBAL;OW_NO_SOMATIC;OW_NO_MATERIAL away stay 167 Shapeshift Druid:4
+2 zh_shape_air poly 191 2 2 **** **** **** zh_shape_talon6 OW_FLY_SPEED=40;OW_FLY_MAN=4 OW_NO_VERBAL;OW_NO_SOMATIC;OW_NO_MATERIAL away stay **** Shapeshift Druid:5
+3 zh_shape_air7 poly 191 2 2 **** **** **** zh_shape_talon6 OW_FLY_SPEED=40;OW_FLY_MAN=4;OW_FLYBY=1 OW_NO_VERBAL;OW_NO_SOMATIC;OW_NO_MATERIAL away stay **** Shapeshift Druid:7
+4 zh_shape_beast poly 192 8 8 **** **** **** zh_shape_bite8;zh_shape_claw6 **** OW_NO_VERBAL;OW_NO_SOMATIC;OW_NO_MATERIAL away stay 133 Shapeshift Druid:8
+5 zh_shape_beast10 poly 192 8 8 **** **** 292 zh_shape_bite8;zh_shape_claw6 **** OW_NO_VERBAL;OW_NO_SOMATIC;OW_NO_MATERIAL away stay 133 Shapeshift Druid:10
+6 zh_shape_tree poly 193 12 12 5 slashing **** zh_shape_slam8 **** OW_NO_VERBAL;OW_NO_SOMATIC;OW_NO_MATERIAL away stay 67 Shapeshift Druid:12
+7 zh_shape_air poly 194 16 16 **** **** **** zh_shape_slam12 **** OW_NO_VERBAL;OW_NO_SOMATIC;OW_NO_MATERIAL away stay **** Shapeshift Druid:16
+8 zh_shape18_air poly 194 16 16 **** **** 391 zh_shape_slam12 **** OW_NO_VERBAL;OW_NO_SOMATIC;OW_NO_MATERIAL away stay **** Shapeshift Druid:18
+9 zh_shape_earth poly 195 16 16 **** **** **** zh_shape_slam12 **** OW_NO_VERBAL;OW_NO_SOMATIC;OW_NO_MATERIAL away stay **** Shapeshift Druid:16
+10 zh_shape18_earth poly 195 16 16 **** **** 391 zh_shape_slam12 **** OW_NO_VERBAL;OW_NO_SOMATIC;OW_NO_MATERIAL away stay **** Shapeshift Druid:18
+11 zh_shape_fire poly 196 16 16 **** **** **** zh_shape_slam12 **** OW_NO_VERBAL;OW_NO_SOMATIC;OW_NO_MATERIAL away stay **** Shapeshift Druid:16
+12 zh_shape18_fire poly 196 16 16 **** **** 391 zh_shape_slam12 **** OW_NO_VERBAL;OW_NO_SOMATIC;OW_NO_MATERIAL away stay **** Shapeshift Druid:18
+13 zh_shape_water poly 197 16 16 **** **** **** zh_shape_slam12 **** OW_NO_VERBAL;OW_NO_SOMATIC;OW_NO_MATERIAL away stay **** Shapeshift Druid:16
+14 zh_shape18_water poly 197 16 16 **** **** 391 zh_shape_slam12 **** OW_NO_VERBAL;OW_NO_SOMATIC;OW_NO_MATERIAL away stay **** Shapeshift Druid:18
