@@ -25,10 +25,14 @@ public sealed partial class InventorySystem
         Changed(item);
     }
 
+    int SpellOf(ItemProperty p) => p.Type == ItemRules.PropCastSpell ? _world.Resources.TwoDA("iprp_spells").GetInt(p.SubType, "SpellIndex", -1) : -1;
+
     /// <summary>Whether a cast-spell property has a charge or daily use left for one activation.</summary>
     public bool CanUseItemProperty(Item item, ItemProperty prop)
     {
         int perUse = ChargesPerUse(prop), maxPerDay = MaxUsesPerDay(prop);
+        // request 650: a psicrown's powers go by its points, not charges
+        if (OpenWinter.Game.Rules.ForkPsiPool.IsCrownPower(_world, item, SpellOf(prop))) return OpenWinter.Game.Rules.ForkPsiPool.Left(item) > 0;
         if (perUse > 0 && item.Charges < perUse) return false;
         return maxPerDay <= 0 || Math.Min(prop.UsesPerDay, maxPerDay) > 0;
     }
@@ -46,6 +50,11 @@ public sealed partial class InventorySystem
         if (ForkItemLock.Locked(item)) return false; // being worked on (request 360)
         // Healer's kits, thieves' tools and trap kits are skill uses.
         if (prop.Type != ItemRules.PropCastSpell) return _world.System<Skills.SkillSystem>().UseSkillItem(user, item, prop, target, loc);
+        if (user is Creature wearer && OpenWinter.Game.Rules.ForkPsiPool.IsCrownPower(_world, item, SpellOf(prop)))   // request 650
+        {
+            var at = _world.Get(target);
+            return OpenWinter.Game.Rules.ForkPsiPool.Trigger(_world, wearer, item, SpellOf(prop), _world.Resources.TwoDA("iprp_spells").GetInt(prop.SubType, "CasterLvl", 1), at, at?.Location ?? loc);
+        }
         int perUse = ChargesPerUse(prop);
         bool singleUse = prop.CostTable == 3 && prop.CostTableValue == 1;
         int maxPerDay = MaxUsesPerDay(prop);

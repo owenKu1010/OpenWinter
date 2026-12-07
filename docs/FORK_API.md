@@ -19,6 +19,7 @@
 
 | ApiLevel | 内容 |
 |---|---|
+| 507 | 需求 650（XPH 灵冠、灵容，只 PnP 灵能系统开着）：物品整数 `OW_PSI_POOL`（现有点数）、`OW_PSI_POOL_MAX`。**灵冠**＝有点池且带异能 CastSpell 属性的物品：要戴着、异能在使用者的异能列表上，从池里扣该异能点数，可用池点增幅（照 `OW_PSI_AUGMENT`，总消耗不超过使用者显能者等级，不能用自己的点）；显能者等级取使用者与物品较高者，豁免 DC 用使用者的；不动充能次数。**灵容**＝只有点池的物品：`OW_PsiPoolSource(生物, 灵容)` 选为来源（要同调 10 分钟），之后自己的异能若灵容够付就全由灵容付，不够就全用自己的点；`OW_PsiPoolCharge(生物, 物品, 点数)` 把自己的点一换一存进去。 |
 | 506 | 需求 652（C，职业资源窗原生化）：客户端请求 `psi-focus`（无参数）：受控角色花整轮动作进入灵能专注（XPH p.37：专注检定 DC 20，战斗中 PnP 下引发借机攻击）。回 notify `psi-focus` `{result}`：`ok`、`failed`、`focused`（本来就专注）、`notpsionic`、`noaction`。C#：`PsiFocusRequest`。 |
 | 505 | 需求 624 简化处照原书补齐（Complete Mage 魔焰信徒、魔焰术师）：不洁之焰与意志之力改成只用一次（目标下一次意志豁免／自己下一次对心灵影响〔含恐惧〕的豁免，不论成败都用掉；效果第四个字符串 `OW_ONCE_FX|next|加值|豁免种类`）；守护灵光改成游戏本身的防护邪恶法阵范围效果（周围盟友也受益、挡心灵控制）；神之眷顾看角色所信神祇在 `fork_deity` 的阵营，查不到才用自己的；狂野之怒的 +2 只算近战武器与魔焰（魔焰伤害也加）；魔焰织法用能量类异变时把该目标受到的法术能量伤害改成那种能量；法术之焰、远射之焰只接施法时间不超过标准动作的法术（超魔化的自发施法与 `fork_casttime` 超过 6 秒的不接）；远射之焰传到的接触法术不再掷接触检定。 |
 | 504 | 需求 642（只 PnP）。`OW_PolymorphAs(生物, 蓝图, 最多生命骰, 秒)`：照生物蓝图的力敏体、天生护甲、外观体型、种类、音色、天生武器变形（一般的变形效果；构装／元素／异界／不死只有同种类能变，虚体不行；变形时回复等于角色等级的生命）。`OW_SilverCordHit(攻击者, 旅者, 伤害)`：银线硬度 10、生命 20，受损要过强韧 DC 13 否则回到身体，砍断即死；之后跑模组字串 `OW_ON_CORD_CUT` 的脚本，旅者字串 `OW_CORD_RESULT`＝returned／severed，累积伤害在整数 `OW_CORD_DAMAGE`。`OW_EffectMuteSounds()`：身上有它的生物没有脚步声与叫声。（掷骰后才决定的加值已有 `OW_EffectBonusOnce`；星界旅团的熟悉度加值用 `OW_AstralBegin` 的 nModifier。） |
@@ -605,6 +606,8 @@
 | `OpenWinter.EffectDimensionalAnchor` | 无 | 回 OW_YES 与次元锚效果（需求 624，版本表 497）。包装 `OW_EffectDimensionalAnchor` |
 | `OpenWinter.DimensionallyAnchored` | 生物 | 1＝跨次元移动被挡（需求 624）。包装 `OW_DimensionallyAnchored` |
 | `OpenWinter.DivineGift` | 信徒、眷顾 1–8、目标 | 用一种神之眷顾，成功回 1（需求 624）。包装 `OW_DivineGift` |
+| `OpenWinter.PsiPoolSource` | 生物、灵容或 OBJECT_INVALID | 选灵能点来源；0 可用、1 同调中、2 不行（需求 650）。包装 `OW_PsiPoolSource` |
+| `OpenWinter.PsiPoolCharge` | 生物、物品、点数 | 存点进物品点池，回实际存入数（需求 650）。包装 `OW_PsiPoolCharge` |
 | `OpenWinter.EldritchArm` | 施法者、方式 0–3 | 让下一个合适的法术接魔焰，成功回 1（需求 624）。包装 `OW_EldritchArm` |
 | `OpenWinter.TerrainOf` | 对象 | 它所在地方的地形名（`Forest` `Marsh` `Hills` `Mountain` `Desert` `Frozen` `Plains` `Beach` `Rock` `Underground` `Aquatic` `City`）；没有、经典规则、不是对象＝空字符串。给区域就答区域本身（不看触发器）。跟引擎自己用的是同一个答案（需求 124）。包装 `OW_GetTerrain`。 |
 | `OpenWinter.TerrainAt` | 区域、x、y（米） | 同上，问一个位置。包装 `OW_GetTerrainAt`。 |
@@ -2988,6 +2991,9 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_RulesOnly` | `feat.2da` 的栏（接口 232）：空＝两套规则都能选，`PNP`＝只有 PnP 规则能选，`CLASSIC`＝只有经典规则能选（看模组变量 OW_RULES_CLASSIC）。建角、升级的专长选单不列另一套规则的，硬送会报先决条件不符；已经有的专长不移除 |
 | `OW_MUTE_SOUNDS` | 消声效果第四个字符串（需求 642） |
 | `OW_POLY_AS` | 照蓝图变形的变形效果第四个字符串开头（接竖线、蓝图；需求 642） |
+| `OW_PSI_POOL`、`OW_PSI_POOL_MAX` | 物品整数：自带灵能点池的现有与上限（需求 650，灵冠、灵容） |
+| `OW_PSI_POOL_FROM` | 生物物件变量：付费用的灵容（需求 650） |
+| `OW_PSI_ATTUNED_BY`、`OW_PSI_ATTUNED` | 灵容上：同调对象、10 分钟过后为 1（需求 650） |
 | `OW_ONCE_FX` | 持续期间用一次的加值效果第四个字符串的开头（接竖线、`save`、竖线、加值，或 `confirm`；接口 219）；`next|加值|豁免种类`＝下一次豁免（需求 624） |
 | `OW_PSI_TEMP` | 暂时灵能点效果第四个字符串的开头（接竖线、规则 p 或 c、剩余点数、给时的 PRC 点数池、标签） |
 | `OW_FORCED_SURGE` | 生物：强制狂野冲动的等级（接口 240；有值时每次显现都算狂野冲动） |

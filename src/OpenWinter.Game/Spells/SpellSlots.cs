@@ -43,6 +43,8 @@ public sealed class SpellSlot
     public int Surge;
     /// <summary>A power an OW_POWER_LENT effect lends (接口 239): the power, whose effect goes when it is manifested; -1 otherwise.</summary>
     public int LentPower = -1;
+    /// <summary>A power priced against a cognizance crystal (request 650): the crystal that pays, else InvalidId (the manifester's points).</summary>
+    public uint PoolItem = GameObject.InvalidId;
     /// <summary>A Spellthief pays for this spell with the energy of a stolen one instead of a slot.</summary>
     public Rules.ForkSpellthief.Stolen? Stolen;
 }
@@ -298,7 +300,7 @@ public static partial class SpellSlots
         switch (slot.Kind)
         {
             case SlotKind.Power:
-                Rules.ForkPsionics.Spend(w, c, slot.Points);
+                Rules.ForkPsiPool.Pay(w, c, slot);
                 break;
             case SlotKind.Memorized:
                 if (slot.ClassIndex < 0 || slot.ClassIndex >= c.Classes.Count) return;
@@ -333,7 +335,7 @@ public static partial class SpellSlots
         switch (slot.Kind)
         {
             case SlotKind.Power:
-                Rules.ForkPsionics.GiveBack(c, slot.Points);
+                Rules.ForkPsiPool.Refund(w, c, slot);
                 break;
             case SlotKind.Memorized:
                 if (slot.ClassIndex < 0 || slot.ClassIndex >= c.Classes.Count) return;
