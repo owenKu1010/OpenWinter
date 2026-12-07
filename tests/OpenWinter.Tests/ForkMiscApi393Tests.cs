@@ -314,4 +314,15 @@ public class ForkMiscApi393Tests
         for (int i = 0; i < 30; i++) s.F.Server.Tick(.1f);
         Assert.Equal(0, s.Pc.Locals.Ints.GetValueOrDefault(ForkFlight.SpeedLocal));
     }
+
+    [DataFact]
+    public void LoweredReductionTakesTheLargestOffWhatTheCreatureHas()
+    {
+        using var s = new Scene();
+        var foe = s.Foe(1.2f, 0);
+        ForkLowerReduction.Apply(s.W, foe, s.Pc.Id, 5, 60);
+        Assert.Equal(5, ForkLowerReduction.Of(foe));
+        ForkLowerReduction.Apply(s.W, foe, s.Pc.Id, 5, 60);
+        Assert.Single(foe.Effects.Where(e => e.Tag == "OW_LOWERDR:5"));
+    }
 }
