@@ -128,9 +128,11 @@ public static partial class ProgressionRules
     /// <summary>
     /// What a player's creature skin (template, race, class) adds to an ability: counted as the character's own score for
     /// skill points and feat requirements, as the character sheet shows it white. None on a server that enforces legal characters.
+    /// A fork template's ability adjustment counts too (3.5: it is part of the score, as a race's is), as the sheet shows it white.
     /// </summary>
     static int SkinAbility(World w, Creature c, int ability) =>
-        !c.IsPC || w.System<ProgressionSystem>().EnforceLegalCharacters ? 0 : CreatureRules.SkinAbility(w, c, ability);
+        ForkTemplates.AbilityBonus(w, c, ability)
+        + (!c.IsPC || w.System<ProgressionSystem>().EnforceLegalCharacters ? 0 : CreatureRules.SkinAbility(w, c, ability));
 
     /// <summary>
     /// The feats on a player's creature skin. They meet other feats' and classes' requirements and aren't offered again

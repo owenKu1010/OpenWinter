@@ -14,7 +14,7 @@ public class CastProgressionTests
     const int Wizard = 10, Fighter = 4, Cleric = 2;
 
     /// <summary>Stock data with an ArcCastProg column; the fighter row stands in for a prestige class.</summary>
-    static World Make(string prog, string? fighterDivineMod = null, string? fighterArcaneMod = null, (int Row, string Label)? spellcastingFeat = null)
+    static World Make(string prog, string? fighterDivineMod = null, string? fighterArcaneMod = null, (int Row, string Label)? spellcastingFeat = null, string? wizardLabel = null)
     {
         var rm = new ResMan(TestData.Paths);
         rm.AddBaseGame(includeUserOverride: false);
@@ -35,6 +35,17 @@ public class CastProgressionTests
         if (fighterDivineMod != null) SetCell(lines, head, Fighter.ToString(), "DivSpellLvlMod", fighterDivineMod);
         if (fighterArcaneMod != null) SetCell(lines, head, Fighter.ToString(), "ArcSpellLvlMod", fighterArcaneMod);
         if (spellcastingFeat != null) SetCell(lines, head, Fighter.ToString(), "FeatsTable", "cls_feat_zzcast");
+        if (wizardLabel != null)
+        {
+            // The Constant must name it otherwise (CLASS_TYPE_WIZARD), as the shaman's does: add the column when the stock table has none.
+            if (!lines[head].Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Contains("Constant"))
+            {
+                lines[head] += " Constant";
+                for (int i = head + 1; i < lines.Count; i++) if (lines[i].Trim().Length > 0) lines[i] = lines[i].TrimEnd() + " ****";
+            }
+            SetCell(lines, head, Wizard.ToString(), "Constant", "CLASS_TYPE_WIZARD");
+            SetCell(lines, head, Wizard.ToString(), "Label", wizardLabel);
+        }
         var source = new OpenWinter.Game.Persistence.MemorySource("cast progression");
         source.Set(ResKey.Of("classes", ResType.TwoDA), Encoding.Latin1.GetBytes(string.Join("\n", lines) + "\n"));
         if (spellcastingFeat is { } sf)
@@ -79,6 +90,22 @@ public class CastProgressionTests
         c.Feats.Add(Feat);
         Assert.Equal(wizardCl, CreatureRules.CasterLevel(w, c, Wizard));
         Assert.Equal(clericCl, CreatureRules.CasterLevel(w, c, Cleric));
+    }
+
+    /// <summary>
+    /// The feat may name the class by its Label, not its Constant: PRC's Sacred Fist feat for the shaman says ..._SPELLCASTING_OASHAMAN
+    /// (Label OAShaman, Constant CLASS_TYPE_SHAMAN). Here the wizard's Label stands in for it (F 12-07: Shaman 3 + Sacred Fist 8 had only 2nd-level slots).
+    /// </summary>
+    [DataFact]
+    public void SpellcastingFeatMayNameTheClassByItsLabel()
+    {
+        const int Feat = 0;
+        var w = Make("****", fighterDivineMod: "1", fighterArcaneMod: "1", spellcastingFeat: (Feat, "FEAT_TEST_SPELLCASTING_OAWIZARD"), wizardLabel: "OAWizard");
+        var c = new Creature();
+        c.Classes.Add(new CreatureClass { Class = Wizard, Level = 3 });
+        c.Classes.Add(new CreatureClass { Class = Fighter, Level = 8 });
+        c.Feats.Add(Feat);
+        Assert.Equal(11, CreatureRules.CasterLevel(w, c, Wizard));
     }
 
     [DataTheory]

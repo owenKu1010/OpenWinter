@@ -173,6 +173,17 @@ public static class NaturalWeapons
         return t.RowCount > 0 && Of(w, c).Any(k => k.Count > 0 && k.Row >= 0 && t.GetInt(k.Row, "Grab", 0) != 0);
     }
 
+    /// <summary>
+    /// The natural weapons the creature's race, feats, class or a script give it (no item slot holds them), primary ones first, each with how many
+    /// blows it gets: for the natural items window, which shows them beside the skin.
+    /// </summary>
+    public static List<(Item Item, int Count, bool Secondary)> Items(World w, Creature c)
+    {
+        var kinds = Of(w, c).Where(k => k.Count > 0).ToList();
+        bool only = kinds.Count == 1 && kinds[0].Count == 1;
+        return kinds.Select(k => (MakeOf(w, k, k.StrHalves > 0 ? k.StrHalves : k.Secondary ? HalfStrength : only ? MoreStrength : FullStrength), k.Count, k.Secondary)).ToList();
+    }
+
     /// <summary>The fists are weapons: the creature strikes with them and with its natural weapons after.</summary>
     static bool TrainedFists(World w, Creature c) =>
         CreatureRules.ClassLevel(c, NwRules.ClassMonk) > 0 || CreatureRules.HasFeat(w, c, CombatK.FeatImprovedUnarmedStrike, ignoreUses: true);
