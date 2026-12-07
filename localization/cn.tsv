@@ -10241,3 +10241,47 @@ You have no contingent resurrection to release.	你没有可以解除的应急�
 This module does not allow developing epic spells.	这个模组不允许研发传奇法术。
 Those spells don't fit what this class is owed.	这些法术不符合这个职业还能选的数量或清单。
 Nothing to show yet.	还没有可展示的东西。
+A contingent resurrection is waiting on you.	你身上有一个应急复生正在等待。
+Beyond you: Spellcraft + 20 is under this spell's DC, so casting it would fail (the book's rule; not enforced here).	超出能力：法术辨识 +20 低于这个法术的 DC，施放会失败（原书规则；这里只提示不阻挡）。
+Can develop now	现在可研发
+Contingency	应急
+Develop	研发
+Develop {0}?	研发{0}？
+Epic spell slots {0}/{1}	传奇法术位 {0}/{1}
+Epic spells are off in this game.	本游戏没有开放传奇法术。
+Its epic spell slot comes back; the resurrection is gone.	传奇法术位会归还，应急复生随之消失。
+Known	已掌握
+Learn it by reading its seed book (from your pack).	阅读背包里的种子书来学习。
+No contingency is set.	没有设定应急法术。
+Not learned	未学
+Not yet	尚不能研发
+Put on the radial	放上快捷轮盘
+Radial {0}/{1}	轮盘 {0}/{1}
+Release it	解除
+Release the contingent resurrection?	解除应急复生？
+Requires: {0}	先决：{0}
+Research costs {0} gold, {1} experience and {2} days (the calendar moves in single player). It can't be undone.	研发要花 {0} 金币、{1} 经验、{2} 天（单人游戏时日历会前进）。无法反悔。
+Seeds	种子
+Seeds: {0}	种子：{0}
+Spare XP {0}	可用经验 {0}
+Spellcraft {0}	法术辨识 {0}
+Take off the radial	从快捷轮盘拿下
+The radial holds {0} at most.	轮盘最多放 {0} 个。
+This module doesn't allow developing epic spells.	本模组不允许研发传奇法术。
+You already know this spell.	你已经会这个法术。
+You can't develop this spell now.	你现在不能研发这个法术。
+You don't have the experience to spare.	你没有足够的可用经验。
+You don't have the gold.	你的金币不够。
+You don't know every seed it needs.	你没学会它需要的全部种子。
+You don't meet its prerequisites.	你不符合它的先决条件。
+You know this seed.	你已学会这个种子。
+You need the Epic Spellcasting feat.	需要传奇施法专长。
+{0} XP to cast	施放耗 {0} 经验
+Unarmed	徒手
+Select a natural weapon to use.	选择要使用的天生武器。
+You have no natural weapon to choose.	你没有可以选择的天生武器。
+Default grip	默认握法
+One-handed swings	单手挥动
+Two-handed swings	双手挥动
+How you hold your weapon. This changes only how the swings look.	你怎样持用武器。只改变挥动的动作。
+Weapon grip set.	握法已设置。

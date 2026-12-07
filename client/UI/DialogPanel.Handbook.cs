@@ -109,7 +109,8 @@ public partial class DialogPanel
         scroll.AddChild(pages);
         into.AddChild(scroll);
         var info = RulesInfo.Current;
-        if (Session != null) LegacyWindow.Probe(Session);   // K2: are cards 4 and 35 the engine's?
+        if (Session != null) LegacyWindow.Probe(Session);
+        if (Session != null) EpicWindow.Probe(Session);   // A4: is card 2 the engine's?   // K2: are cards 4 and 35 the engine's?
         if (info != null) pages.AddChild(SideRibbon(info, theme));
         foreach (string chapter in OptionChapters.Append(""))
         {
@@ -149,6 +150,12 @@ public partial class DialogPanel
                     // 42 encounter areas, 52 wielding), which asks with its own prompt-choice; PRC8's page is not opened.
                     int card = e.Value;
                     grid.AddChild(OptionCard(-1, e.Value, e.Text, theme, side.Line, side.Tag, false, null, () => { if (RiteSettled) Session.Request("handbook-card", new { card }); }));
+                    continue;
+                }
+                if (e.Value == 2 && EpicWindow.Last is { Enabled: true } && OpenEpic != null)
+                {
+                    // A4 zh-epicspells: epic spells in our own window (develop, the radial, seeds, the contingency).
+                    grid.AddChild(OptionCard(-1, e.Value, UiLanguage.T("Epic spells"), theme, null, null, false, null, OpenEpic));
                     continue;
                 }
                 if (e.Value == 4 && LegacyWindow.Native && Session != null)
