@@ -7812,6 +7812,38 @@ void OW_TempEssentia(object oCreature, int nPoints, float fSeconds)
     NWNXCall("NWNX_OpenWinter", "TempEssentia");
 }
 
+// Request 677: lays a command on oTarget ("suggestion", "lessergeas" or "geas") for nHours game hours (a geas: days x 24).
+// Roll the save and spell resistance first. nToll 1: the geas also deals 1d4 Strength damage a day. 1 when laid.
+// The creature carries OW_COMMAND (the sentence), OW_COMMAND_KIND and OW_COMMAND_BY while it lasts.
+int OW_Command(object oBy, object oTarget, string sInstruction, string sKind, int nHours, int nToll=0)
+{
+    NWNXPushObject(oBy);
+    NWNXPushObject(oTarget);
+    NWNXPushString(sInstruction);
+    NWNXPushString(sKind);
+    NWNXPushInt(nHours);
+    NWNXPushInt(nToll);
+    NWNXCall("NWNX_OpenWinter", "Command");
+    return NWNXPopInt();
+}
+
+// The task is done, or the command is lifted (sKind "" for all).
+int OW_CommandEnd(object oTarget, string sKind="")
+{
+    NWNXPushObject(oTarget);
+    NWNXPushString(sKind);
+    NWNXCall("NWNX_OpenWinter", "CommandEnd");
+    return NWNXPopInt();
+}
+
+// The creature did not try to obey: a geas takes its toll at the day's end.
+int OW_CommandDefied(object oTarget)
+{
+    NWNXPushObject(oTarget);
+    NWNXCall("NWNX_OpenWinter", "CommandDefied");
+    return NWNXPopInt();
+}
+
 // Request 604: asks the player to set up a sun-and-moon slot; 1 when the window was shown.
 int OW_SunMoonAsk(object oPC)
 {
