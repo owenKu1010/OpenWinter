@@ -487,6 +487,28 @@ public class ForkMiscApi393Tests
         Assert.True(foe.IsDestroyed);
     }
 
+    /// <summary>702: luck feats give points; a failed save is rolled again for them.</summary>
+    [Fact]
+    public void LuckPointsRollAFailedSaveAgain()
+    {
+        using var s = new Scene();
+        var foe = s.Foe(1, 0);
+        Table(s, ForkLuckFeats.Table, "   Feat Points Roll Cost Skills PerDay\n0  900 1 save 1 **** ****\n1  901 1 save1 1 **** 1\n");
+        s.Pc.Feats.Add(900);
+        s.Pc.Feats.Add(901);
+        s.Pc.Locals.Ints[ForkLuckFeats.AutoLocal] = 1;
+        Assert.Equal(2, ForkLuckFeats.Left(s.W, s.Pc));
+        var log = s.W.System<ForkRollLog>();
+        log.Saved(s.Pc, foe, 3, 1, 0, 15, false);
+        var entry = log.Recent()[0];
+        Assert.NotEqual(-1, ForkLuckFeats.Reroll(s.W, s.Pc, entry.Id));   // a natural 1 becomes a 20
+        Assert.True(entry.Success);
+        Assert.Equal(20, entry.Roll);
+        Assert.Equal(1, ForkLuckFeats.Left(s.W, s.Pc));
+        Assert.True(ForkLuckFeats.Spend(s.W, s.Pc, "save"));
+        Assert.False(ForkLuckFeats.Spend(s.W, s.Pc, "save"));
+    }
+
     /// <summary>702: Quick Recovery takes a move action and saves again; Verminfriend turns a vermin away.</summary>
     [Fact]
     public void QuickRecoveryAndVerminfriend()

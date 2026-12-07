@@ -238,6 +238,10 @@ int OW_RollAgain(int nId);
 int OW_MimicVoice(object oCreature, object oTarget);
 // Request 702: Quick Recovery. 0 not stunned or dazed, 1 recovered, 2 failed, 3 the move action is spent.
 int OW_QuickRecovery(object oCreature);
+// Request 702: luck points left; spend on a kind of roll (nSkill for "skill"); roll a kept roll again (-1 no feat for it).
+int OW_LuckPoints(object oCreature);
+int OW_LuckSpend(object oCreature, string sRoll, int nSkill = -1);
+int OW_LuckReroll(object oCreature, int nRollId);
 
 // A creature below its death threshold dies now. Call it after lowering the creature's local int OW_DEATH_LOWER back (request 626 item 4: a soul meld taken away leaves it below
 // the threshold it has again). 1 it died, 0 not.
@@ -4877,6 +4881,30 @@ int OW_RollAgain(int nId)
 {
     NWNXPushInt(nId);
     NWNXCall("NWNX_OpenWinter", "RollAgain");
+    return NWNXPopInt();
+}
+
+int OW_LuckPoints(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "LuckPoints");
+    return NWNXPopInt();
+}
+
+int OW_LuckSpend(object oCreature, string sRoll, int nSkill = -1)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushString(sRoll);
+    NWNXPushInt(nSkill);
+    NWNXCall("NWNX_OpenWinter", "LuckSpend");
+    return NWNXPopInt();
+}
+
+int OW_LuckReroll(object oCreature, int nRollId)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nRollId);
+    NWNXCall("NWNX_OpenWinter", "LuckReroll");
     return NWNXPopInt();
 }
 
