@@ -96,13 +96,16 @@ public partial class CharacterPanel
     {
         if (!_breakdown.TryGetValue(stat, out var b) || !b.RootElement.TryGetProperty("parts", out var parts) || parts.ValueKind != JsonValueKind.Array) return null;
         var rows = new List<(string, string, Color?)>();
-        foreach (var p in parts.EnumerateArray())
+        foreach (var raw in parts.EnumerateArray())
         {
+            // J3 sends the parts with the record's own names (Source, Value...); FORK_API 686 writes them lower-case: take either
+            var p = Lower(raw);
             string source = UiLanguage.T(S(p, "source"));
             int spell = I(p, "spell", -1);
             if (spell >= 0 && SpellName(spell) is { Length: > 0 } sn) source = sn;
             string type = S(p, "type");
-            string label = type.Length > 0 && type is not ("ability" or "penalty") ? $"{source} · {UiLanguage.T(BonusTypeName(type))}" : source;
+            string typeName = type.Length > 0 && type is not ("ability" or "penalty") ? UiLanguage.T(BonusTypeName(type)) : "";
+            string label = typeName.Length > 0 && typeName != source ? $"{source} · {typeName}" : source;   // not "敏捷 · 敏捷"
             double seconds = p.TryGetProperty("seconds", out var s) && s.TryGetDouble(out double sv) ? sv : -1;
             if (seconds > 0) label += "  " + TimeLeft(seconds);
             bool beaten = B(p, "overridden");
@@ -112,6 +115,16 @@ public partial class CharacterPanel
         }
         if (B(b.RootElement, "pnp")) rows.Add((UiLanguage.T("Table-top rules"), "", Palette.TextMuted));
         return rows;
+    }
+
+    /// <summary>An object with its property names lower-cased at the first letter ("Source" → "source").</summary>
+    static JsonElement Lower(JsonElement e)
+    {
+        if (e.ValueKind != JsonValueKind.Object || !e.EnumerateObject().Any(x => x.Name.Length > 0 && char.IsUpper(x.Name[0]))) return e;
+        var o = new System.Text.Json.Nodes.JsonObject();
+        foreach (var x in e.EnumerateObject())
+            o[char.ToLowerInvariant(x.Name[0]) + x.Name[1..]] = System.Text.Json.Nodes.JsonNode.Parse(x.Value.GetRawText());
+        return JsonDocument.Parse(o.ToJsonString()).RootElement;
     }
 
     static string BonusTypeName(string type) => type switch
@@ -362,7 +375,7 @@ public partial class CharacterPanel
         _verifyTip = null;
         if (stat == null) return;
         var panel = new PanelContainer { TopLevel = true, Position = GlobalPosition + new Vector2(Size.X - 380, 240), ZIndex = 100 };
-        panel.AddThemeStyleboxOverride("panel", Styles.Box(Palette.Bg1, Palette.Radius, Palette.LineStrong, 1, 12));
+        panel.AddThemeStyleboxOverride("panel", GetThemeStylebox("panel", "TooltipPanel"));
         panel.AddChild(Tip.Card(title.Length > 0 ? title : stat, Total(stat)?.ToString() ?? "?", null, rows: BreakdownRows(stat)));
         AddChild(panel);
         panel.Size = new Vector2(360, 0);
