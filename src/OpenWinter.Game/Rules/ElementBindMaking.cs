@@ -13,7 +13,7 @@ namespace OpenWinter.Game.Rules;
 /// each 1,000 gp. Wants the feat Bind Elemental, the caster level of the property (9 or 11), and the spell Lesser Planar Binding for a weapon or Planar
 /// Binding for armour. K2 columns besides: Light (1 = light weapons, rapiers and whips only), MakeSpells and MakeFeat (when the property is not made the usual way, Keeper's Fang), ItemSpells
 /// (<c>label:uses</c> a day, put on the item), Locals (<c>NAME:int</c> on the item, whirlwind armour's flight). A row naming a spell the game has none of is not offered. When the work is
-/// done the maker wins the elemental over with a Charisma check against its (d20 + Charisma modifier against d20); losing it costs another day (only where making takes time). The three vessels are listed but can't be made (the game has no vehicles, interface 692); whirlwind armour's turning into a whirlwind is interface 691 (request "elem-whirl").
+/// done the maker wins the elemental over with a Charisma check against its (d20 + Charisma modifier against d20); losing it costs another day (only where making takes time). The three vessels are made as an item of their own (interface 692, ForkVehicles: journeys to known places, no hull on the map); they want Greater Planar Binding and caster level 15; whirlwind armour's turning into a whirlwind is interface 691 (request "elem-whirl").
 /// </summary>
 public static class ElementBindMaking
 {
@@ -22,7 +22,7 @@ public static class ElementBindMaking
 
     public sealed record Property(string Label, string Name, bool Armor, int Price, int CasterLevel, bool Light, int[]? MakeSpells, string MakeFeat, List<(int Spell, int Uses)> ItemSpells, string Locals, bool Unavailable = false, bool Vessel = false);
 
-    /// <summary>The elemental vessels (ECS ch.10 "元素载具"): listed with their price so players know of them; the game has no vehicles yet (interface 692), so none can be made.</summary>
+    /// <summary>The elemental vessels (ECS ch.10 "元素载具"); the engine makes using one a journey (ForkVehicles).</summary>
     public static readonly (string Label, string Name, int Price)[] Vessels = [("vessel_airship", "飞空艇", 92000), ("vessel_galleon", "元素帆船", 64000), ("vessel_rail", "闪电列车", 58000)];
     public const int VesselCasterLevel = 15;
 
@@ -51,7 +51,7 @@ public static class ElementBindMaking
         }
         catch (Exception) { list.Clear(); }
         if (list.Count > 0)
-            list.AddRange(Vessels.Select(v => new Property(v.Label, v.Name, false, v.Price, VesselCasterLevel, false, null, "", [], "", Unavailable: true, Vessel: true)));
+            list.AddRange(Vessels.Select(v => new Property(v.Label, v.Name, false, v.Price, VesselCasterLevel, false, null, "", [], "", Vessel: true)));
         return list;
     }
 
@@ -81,10 +81,16 @@ public static class ElementBindMaking
         if (Properties(w).FirstOrDefault(p => p.Label == label) is { Vessel: true } vessel)
         {
             var cost = ItemCrafting.ForMaker(w, maker, ItemCrafting.Cost(vessel.Price, s));
-            why.Add("Something it needs isn't in the game yet.");
+            var needs = new List<int[]>();
+            if (SpellRowOf(w, "Greater_Planar_Binding") is >= 0 and var binding) needs.Add([binding]);
+            else why.Add("Something it needs isn't in the game yet.");
+            var lacking = needs.Where(g => !w.System<ItemCreationJobs>().CanCast(maker, g[0])).ToList();
+            if (lacking.Count > 0) why.Add("A spell it needs isn't at hand.");
             if (s.NeedFeat && !HasFeat(w, maker, "")) why.Add("You don't have the feat to make this.");
             if (s.NeedCasterLevel && ItemEnchanting.MakerCasterLevel(w, maker) < VesselCasterLevel) why.Add($"This needs caster level {VesselCasterLevel}.");
-            return new Plan(vessel.Price, 0, cost.Gold, cost.Xp, cost.Days, VesselCasterLevel, none, none, why);
+            if (maker.Gold < cost.Gold) why.Add($"You need {cost.Gold} gold.");
+            if (cost.Xp > 0 && maker.Experience - cost.Xp < ItemCrafting.XpFloor(w, maker)) why.Add($"You would lose a level; making it takes {cost.Xp} XP.");
+            return new Plan(vessel.Price, 0, cost.Gold, cost.Xp, cost.Days, VesselCasterLevel, needs, lacking, why);
         }
         if (w.Get<Item>(itemId) is not { } item || w.Inventory.Owner(item) != maker) { why.Add("The item has to be yours."); return new Plan(0, 0, 0, 0, 0, 0, none, none, why); }
         if (Properties(w).FirstOrDefault(p => p.Label == label) is not { } prop) { why.Add("Choose the elemental to bind."); return new Plan(0, 0, 0, 0, 0, 0, none, none, why); }
@@ -114,7 +120,7 @@ public static class ElementBindMaking
     {
         var plan = Evaluate(w, maker, itemId, label);
         if (plan.Problems.Count > 0) { foreach (var m in plan.Problems) w.Output?.SendMessage(maker, m); return false; }
-        var item = w.Get<Item>(itemId)!;
+        var item = Properties(w).Any(p => p.Label == label && p.Vessel) ? null : w.Get<Item>(itemId);   // a vessel is a new item of its own
         var jobs = w.System<ItemCreationJobs>();
         var groups = string.Join(';', plan.Groups.Select(g => string.Join(',', g)));
         if (plan.Groups.Count > 0 && !jobs.CastDay(maker, groups)) { w.Output?.SendMessage(maker, "A spell it needs isn't at hand."); return false; }
@@ -123,11 +129,11 @@ public static class ElementBindMaking
         var job = new ItemCreationJobs.Job
         {
             Maker = maker.Id, Kind = (int)CraftKind.ElementBind, CasterLevel = Math.Max(plan.CasterLevel, ItemEnchanting.MakerCasterLevel(w, maker)), Days = plan.Days, Done = 1,
-            StartMs = w.Clock.TotalMs, Item = item.Id, Props = label, Groups = groups, MasterworkRow = plan.MasterworkGold > 0 ? ItemEnchanting.MasterworkRow(w) : -1,
+            StartMs = w.Clock.TotalMs, Item = item?.Id ?? GameObject.InvalidId, Resref = item == null ? ItemCreation.Product(w, CraftKind.Wand) : "", Props = label, Groups = groups, MasterworkRow = plan.MasterworkGold > 0 ? ItemEnchanting.MasterworkRow(w) : -1,
         };
         if (plan.Days > 0)
         {
-            ForkItemLock.Set(w, item, true);
+            if (item != null) ForkItemLock.Set(w, item, true);
             jobs.Add(job);
             w.Output?.SendMessage(maker, $"Item work begun: {plan.Gold} gold, {plan.Xp} experience; it takes {plan.Days} days.");
         }
@@ -142,27 +148,52 @@ public static class ElementBindMaking
     /// <summary>The maker wins the elemental over; then it is bound (the interface's check does it) and the weapon made masterwork when it wasn't.</summary>
     public static void Finish(World w, Creature maker, ItemCreationJobs.Job j)
     {
-        if (w.Get<Item>(j.Item) is not { } item) { w.Output?.SendMessage(maker, "The item being enchanted is gone."); return; }
         var prop = Properties(w).FirstOrDefault(p => p.Label == j.Props);
+        var item = w.Get<Item>(j.Item);
+        if (item == null && prop is not { Vessel: true }) { w.Output?.SendMessage(maker, "The item being enchanted is gone."); return; }
         // the Charisma contest with the elemental; losing it, the maker tries again after another day
         if (j.Days > 0 && prop != null && prop.MakeSpells == null
             && Random.Shared.Next(1, 21) + CreatureRules.Modifier(maker.Abilities[NwRules.AbilityCha]) < Random.Shared.Next(1, 21))
         {
             w.System<ItemCreationJobs>().Add(new ItemCreationJobs.Job
             {
-                Maker = j.Maker, Kind = j.Kind, CasterLevel = j.CasterLevel, Days = 1, Done = 1, StartMs = w.Clock.TotalMs, Item = j.Item, Props = j.Props, Groups = j.Groups, MasterworkRow = j.MasterworkRow,
+                Maker = j.Maker, Kind = j.Kind, CasterLevel = j.CasterLevel, Days = 1, Done = 1, StartMs = w.Clock.TotalMs, Item = j.Item, Resref = j.Resref, Props = j.Props, Groups = j.Groups, MasterworkRow = j.MasterworkRow,
             });
             w.Output?.SendMessage(maker, "The elemental resists the binding; you try again tomorrow.");
             return;
         }
-        ForkItemLock.Set(w, item, false);
-        if (ForkElemBound.Bind(w, item, j.Props, j.CasterLevel) != ForkElemBound.Bound) { w.Output?.SendMessage(maker, "The item could not be finished."); return; }
+        if (prop is { Vessel: true }) { FinishVessel(w, maker, j, prop); return; }
+        ForkItemLock.Set(w, item!, false);
+        if (ForkElemBound.Bind(w, item!, j.Props, j.CasterLevel) != ForkElemBound.Bound) { w.Output?.SendMessage(maker, "The item could not be finished."); return; }
         var daily = (prop?.ItemSpells ?? []).Select(x => (Row: ItemCreation.SpellRow(w, x.Spell, j.CasterLevel), x.Uses)).Where(x => x.Row >= 0)
             .Select(x => new ItemProperty { Type = ItemRules.PropCastSpell, SubType = x.Row, CostTable = 3, CostTableValue = 7 + x.Uses, OnItem = true, CasterLevel = j.CasterLevel }).ToList();
-        ItemEnchanting.Apply(w, item, daily, j.MasterworkRow, j.CasterLevel);
+        ItemEnchanting.Apply(w, item!, daily, j.MasterworkRow, j.CasterLevel);
         foreach (var kv in (prop?.Locals ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(x => x.Split(':', 2)).Where(x => x.Length == 2 && int.TryParse(x[1], out _)))
-        { item.Locals.Ints[kv[0]] = int.Parse(kv[1]); item.Locals.Touch(kv[0]); }
+        { item!.Locals.Ints[kv[0]] = int.Parse(kv[1]); item.Locals.Touch(kv[0]); }
         w.Output?.SendMessage(maker, "The item is finished.");
         w.Output?.Notify("craft-done", maker, new { spell = -1, kind = j.Kind }, maker);
     }
+
+    /// <summary>The vehicle id ForkVehicles knows a vessel by.</summary>
+    public static string VehicleId(string label) => label["vessel_".Length..];
+
+    static void FinishVessel(World w, Creature maker, ItemCreationJobs.Job j, Property vessel)
+    {
+        var made = w.Inventory.CreateOn(j.Resref, maker, 1, "");
+        if (made == null) { w.Output?.SendMessage(maker, "The item could not be finished."); return; }
+        made.Properties.Clear();
+        made.Properties.Add(new ItemProperty { Type = ItemRules.PropCastSpell, SubType = SpecialItemMaking.UniquePowerRow, CostTable = 3, CostTableValue = SpecialItemMaking.UnlimitedValue, OnItem = true, CasterLevel = j.CasterLevel });
+        made.Charges = 0;
+        made.Locals.Strings[ForkVehicles.Local] = VehicleId(vessel.Label);
+        made.Locals.Touch(ForkVehicles.Local);
+        made.Name = new LocString(vessel.Name);
+        made.Description = VesselText(VehicleId(vessel.Label));
+        w.Output?.SendMessage(maker, "The item is finished.");
+        w.Output?.Notify("craft-done", maker, new { spell = -1, kind = j.Kind }, maker);
+    }
+
+    /// <summary>What the finished item says of itself: what it does here, and what it doesn't (interface 692).</summary>
+    public static string VesselText(string id) =>
+        (id == "airship" ? "元素飞空艇：载15人，每小时20英里，可前往任何你知道的地点。" : id == "galleon" ? "元素帆船：载20人，每小时20英里，只能在有港口的地区之间航行。" : "闪电列车：每小时25英里，只能在有车站的地区之间行驶。")
+        + "使用此物品选择目的地启程；30公尺内的队友与伙伴同行。启程时须与束缚的元素做魅力对抗（有龙纹专长或受魅惑怪物影响则免）。本游戏中不放置船体、不能在地图上航行，没有海战空战与沿途遭遇，也不计载货吨位。";
 }

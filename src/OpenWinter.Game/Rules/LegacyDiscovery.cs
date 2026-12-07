@@ -26,7 +26,43 @@ public static class LegacyDiscovery
     /// <summary>A pick put on its slot: the level it comes at, 0 when it doesn't fit.</summary>
     public sealed record Placed(char List, int Level, string Problem);
 
-    public sealed record Plan(List<(Ability Ability, int Level)> Picks, int Least, int Lesser, int Greater, List<string> Problems);
+    public sealed record Plan(List<(Ability Ability, int Level)> Picks, int Least, int Lesser, int Greater, List<string> Problems, List<string> Notes);
+
+    /// <summary>The abilities that ask which one: the kinds of choice and, for the fixed ones, their names (skills come from skills.2da).</summary>
+    public static readonly string[] AbilityNames = ["力量", "敏捷", "体质", "智力", "感知", "魅力"];
+    public static readonly string[] EnergyNames = ["强酸", "寒冷", "电击", "火焰", "音波"];
+    public static readonly string[] SpeedNames = ["陆地", "游泳", "飞行", "攀爬"];
+
+    /// <summary>The kind of choice an ability asks for, or empty.</summary>
+    public static string ChoiceKind(Ability a) => a.Param is "ability" or "skill" or "energy_resist" or "speed" ? a.Param : "";
+
+    /// <summary>
+    /// How much the effective bonus of a weapon (or armour or shield) rises by taking this list's enhancement ability when it stands at
+    /// <paramref name="current"/> (ch.4, the tables under "装甲强化" and "武器强化"; never past +10).
+    /// </summary>
+    public static int EnhancementGain(char list, bool armour, int current)
+    {
+        int gain = (list, armour) switch
+        {
+            ('A', true) => current < 2 ? 1 : 0,
+            ('A', false) => current < 1 ? 1 : 0,
+            ('B', true) => current < 3 ? 1 : 0,
+            ('B', false) => current < 2 ? 1 : 0,
+            ('D', false) => current < 3 ? 1 : 0,
+            ('C', true) => current <= 2 ? 2 : current <= 5 ? 1 : 0,
+            ('E', true) => current <= 2 ? 3 : current <= 4 ? 2 : current <= 9 ? 1 : 0,
+            ('E', false) => current <= 1 ? 2 : current <= 4 ? 1 : 0,
+            ('F', true) => current <= 1 ? 4 : current <= 3 ? 3 : current <= 6 ? 2 : current <= 9 ? 1 : 0,
+            ('F', false) => current <= 3 ? 2 : current <= 6 ? 1 : 0,
+            ('G', true) => current <= 2 ? 5 : current == 3 ? 4 : current <= 5 ? 3 : 2,
+            ('G', false) => current <= 2 ? 3 : current <= 5 ? 2 : current <= 9 ? 1 : 0,
+            ('H', true) => current <= 4 ? 5 : 4,
+            ('H', false) => current <= 1 ? 5 : current == 2 ? 4 : current <= 5 ? 3 : current <= 8 ? 2 : 1,
+            ('I', false) => current <= 1 ? 6 : current <= 3 ? 5 : current <= 5 ? 4 : current <= 7 ? 3 : current == 8 ? 2 : 1,
+            _ => 0,
+        };
+        return Math.Clamp(gain, 0, Math.Max(0, 10 - current));
+    }
 
     public static int Tier(char list) => (list - 'A') / 3 + 1;
     public static int Tier(int level) => level <= 10 ? 1 : level <= 16 ? 2 : 3;
@@ -116,7 +152,7 @@ public static class LegacyDiscovery
         };
     }
 
-    public static Plan Evaluate(World w, Creature maker, uint itemId, string tableCode, IReadOnlyList<int> rows)
+    public static Plan Evaluate(World w, Creature maker, uint itemId, string tableCode, IReadOnlyList<(int Row, int Choice)> wanted)
     {
         var why = new List<string>();
         void Say(string m) { if (!why.Contains(m)) why.Add(m); }
@@ -126,11 +162,14 @@ public static class LegacyDiscovery
         if (table == null) Say("Choose a table of personal costs.");
         if (LegacyWeapons.Owned(w, maker) != 0) Say("You already have a legacy item.");
         var all = Abilities(w).ToDictionary(a => a.Row);
-        var chosen = rows.Where(all.ContainsKey).Select(r => all[r]).ToList();
+        var asked = wanted.Where(x => all.ContainsKey(x.Row)).ToList();
+        var chosen = asked.Select(x => all[x.Row]).ToList();
         var placed = Place(chosen.Select(a => a.List));
         var picks = new List<(Ability, int)>();
         var taken = new HashSet<string>();
         var kind = item == null ? (ItemPricing.ItemKind?)null : ItemPricing.KindOf(w, item.BaseItem);
+        var notes = new List<string>();
+        int bonus = item == null ? 0 : ItemPricing.Price(w, item.BaseItem, item.Properties.Where(p => p.Valid)).Plus;
         for (int i = 0; i < chosen.Count; i++)
         {
             var a = chosen[i];
@@ -138,13 +177,26 @@ public static class LegacyDiscovery
             if (placed[i].Problem.Length > 0) Say(placed[i].Problem);
             if (!a.Known) Say("Something it needs isn't in the game yet.");
             if (kind is { } k && Unsuited(a, k) is { Length: > 0 } bad) Say(bad);
-            if (a.Kind != "PROP" && !taken.Add(a.Label)) Say("That ability can only be chosen once.");
+            string note = "";
+            if (ChoiceKind(a).Length > 0)
+            {
+                if (asked[i].Choice < 0) Say("Say which one each ability with a choice is for.");
+                else if (!taken.Add($"{a.Label}:{asked[i].Choice}")) Say("Choose a different one each time you take that ability.");
+            }
+            else if (a.Param is "enh_weapon" or "enh_armor")
+            {
+                int gain = EnhancementGain(a.List, a.Param == "enh_armor", bonus);
+                if (item != null && gain == 0) Say("That enhancement can't raise the item any further.");
+                else if (item != null) note = $"+{bonus} → +{bonus += gain}";
+            }
+            else if (a.Kind != "PROP" && !taken.Add(a.Label)) Say("That ability can only be chosen once.");
+            notes.Add(note);
         }
         if (chosen.Count == 0) Say("Choose the legacy abilities.");
         int top = picks.Count == 0 ? 0 : picks.Max(p => p.Item2 == 0 ? 0 : Tier(p.Item2));
         int least = table?.Least ?? 0, lesser = top >= 2 ? table?.Lesser ?? 0 : 0, greater = top >= 3 ? table?.Greater ?? 0 : 0;
         if (table != null && maker.Gold < least) Say($"You need {least} gold.");
         if (!EngineReady) Say("The game can't apply a legacy's abilities and costs yet, so the ritual can't be done.");
-        return new Plan(picks, least, lesser, greater, why);
+        return new Plan(picks, least, lesser, greater, why, notes);
     }
 }
