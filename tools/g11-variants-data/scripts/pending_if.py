@@ -49,7 +49,7 @@ GROUPS = [
  'SubAasimarIncarnateL1 SubAasimarIncarnateL3 SubAasimarIncarnateL7 SubDwarfSoulbornL1 SubDwarfSoulbornL3 SubDwarfSoulbornL9 SubElfSoulbornL1 SubElfSoulbornL2 SubGnomeIncarnateL1 SubGnomeIncarnateL2 SubGnomeIncarnateL7 SubHalflingTotemistL3 SubHalflingTotemistL8 SubDusklingBarbarianL1 SubDusklingBarbarianL7 SubDusklingBarbarianL11 SubSkarnMonkL1 SubSkarnMonkL5 SubSkarnMonkL10 ViewSpiritWorld'),
  ('classrep', '整個職業替換（classes.2da 新增一行）與其餘單一能力', 'P4', '—',
   '整個職業替換需要新職業行（珍貴聖武士、珍貴遊俠、珍貴吟遊詩人），與互斥規則；另有零散單一能力：每日類法術／每週一次（移除詛咒、治療池、靈魂交談）、龍之萨满放弃光環學邪術、火焰灵光、龙神宠爱、吐息偷取、奧術特技、迅捷致命、毒之使用、毒血、治療灵光等。建議：分開寫，每項走 `fork_spelllike`（587 的 Template 欄可用）。',
- 'PrestigePaladin PrestigeRanger PrestigeBard CurseBreaker PoolOfHealing SpiritualConnection ShamanicInvocation FiendishFlamewreath FavoredOfDragonGod Breathstealer SwiftAndDeadly ArcaneStunt DrowBardDeadlyKnowledge DrowRoguePoisonUse PaladinOfTyranny DraconicLore HeavyArmorTrainingDeep KoboldRogue1 BardicKnack SubRaptoranClericL1_2 SubRaptoranFighterL4 SubRaptoranSorcererL1_2 SubSpellscaleBardL6 SubHalfElfRangerL13 DomainAccess SubRilkanRogueL1 SubGnomeBardL1_2'),
+ 'CurseBreaker PoolOfHealing SpiritualConnection ShamanicInvocation FiendishFlamewreath FavoredOfDragonGod Breathstealer SwiftAndDeadly ArcaneStunt DrowBardDeadlyKnowledge DrowRoguePoisonUse PaladinOfTyranny DraconicLore HeavyArmorTrainingDeep KoboldRogue1 BardicKnack SubRaptoranClericL1_2 SubRaptoranFighterL4 SubRaptoranSorcererL1_2 SubSpellscaleBardL6 SubHalfElfRangerL13 DomainAccess SubRilkanRogueL1 SubGnomeBardL1_2'),
 ]
 
 _EXTRA = {'spells': 'StalwartSorcerer', 'classrep': 'RebukeDragonsCleric RebukeDragonsPaladin SubElfWizardL5',

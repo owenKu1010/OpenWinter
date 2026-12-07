@@ -48,7 +48,7 @@ g('NecromancerUndeadApotheosis', '只实作了毒素与疾病豁免；睡眠、�
 g('NecromancerEnhancedUndead', '每生命骰额外 2 点生命')
 g('TransmuterSpellVersatility', '所选法术')
 g('RangerFavoredEnvironment', '偏好环境及其与地形相关的加值')
-g('PrestigePaladin PrestigeRanger PrestigeBard', '整个职业的替换需要在 classes.2da 新增一行，未实作')
+done('PrestigePaladin PrestigeRanger PrestigeBard')
 g('PaladinHunter', '宿敌的选择与加值')
 g('BardicKnack', '训练技能至少需要 1 点等级，以及禁止 10 点取中')
 g('DungeonSpecialist', '攀爬速度以 30 尺陆地速度为准。攀爬时的轻武器攻击、贴墙时 +2 AC，以及穿中甲、重甲或负重时失去这些能力')
