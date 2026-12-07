@@ -14,13 +14,17 @@ namespace OpenWinter.Game.Rules;
 /// wand shell with those spells as its properties (Cast Spell, iprp_chargecost row 7 + uses) and the table's name; <c>OW_SPECIAL</c> holds the label, so a
 /// class prerequisite (interface 627: "made an iceheart") can find it. Not done: effects that are not spells (the greater iceheart's cold each round and its
 /// winter at dusk), what the book says the item does when carried.
+/// A row with Psionic = 1 (XPH psicrown and cognizance crystal) goes by manifester level and powers the maker knows, nothing being cast; a row may carry no
+/// power at all when its Locals give it a pool of points (OW_PSI_POOL_MAX, filled when made; request 650), and one that names a script (OW_ON_ACTIVATE) gets a
+/// Unique Power to run it with.
 /// </summary>
 public static class SpecialItemMaking
 {
     public const string Table = "fork_specialitem", ItemLocal = "OW_SPECIAL";
-    public const int UnlimitedValue = 7;
+    public const int UnlimitedValue = 7, UniquePowerRow = 335;
+    public const string PoolLocal = "OW_PSI_POOL", PoolMaxLocal = "OW_PSI_POOL_MAX";
 
-    public sealed record Recipe(string Label, string Name, int Price, int CasterLevel, List<(int Spell, int Uses)> Spells, string Maker, string Feat, int Days, string Blueprint, string Locals);
+    public sealed record Recipe(string Label, string Name, int Price, int CasterLevel, List<(int Spell, int Uses)> Spells, string Maker, string Feat, int Days, string Blueprint, string Locals, bool Psionic = false);
 
     public sealed record Plan(decimal Market, int Gold, int Xp, int Days, int CasterLevel, List<int[]> Groups, List<int[]> Missing, List<string> Problems);
 
@@ -44,9 +48,12 @@ public static class SpecialItemMaking
                     if (row < 0) { ok = false; break; }
                     list2.Add((row, uses));
                 }
-                if (!ok || list2.Count == 0) continue;
+                bool psionic = Array.IndexOf(t.Columns, "Psionic") >= 0 && t.GetInt(r, "Psionic", 0) == 1;
+                // a psionic item shows only when every power it would carry has an item property row, or it would come out empty
+                if (psionic && list2.Any(x => x.Item2 >= 0 && ItemCreation.SpellRow(w, x.Item1, t.GetInt(r, "CL", 1)) < 0)) ok = false;
+                if (!ok || (list2.Count == 0 && !Cell(t, r, "Locals").Contains(PoolMaxLocal))) continue;
                 list.Add(new Recipe(label, Cell(t, r, "Name") is { Length: > 0 } nm ? nm : label, t.GetInt(r, "Price", 0), t.GetInt(r, "CL", 1), list2,
-                    Cell(t, r, "Maker"), Cell(t, r, "Feat"), t.GetInt(r, "Days", -1), Cell(t, r, "Blueprint"), Cell(t, r, "Locals")));
+                    Cell(t, r, "Maker"), Cell(t, r, "Feat"), t.GetInt(r, "Days", -1), Cell(t, r, "Blueprint"), Cell(t, r, "Locals"), psionic));
             }
         }
         catch (Exception) { list.Clear(); }
@@ -92,15 +99,16 @@ public static class SpecialItemMaking
         var q = ItemCrafting.Cost(rec.Price, s);
         if (s.TakesTime && rec.Days >= 0) q = q with { Days = rec.Days };
         q = ItemCrafting.ForMaker(w, maker, q);
-        int cl = ItemEnchanting.MakerCasterLevel(w, maker);
+        int cl = rec.Psionic ? ItemEnchanting.MakerManifesterLevel(w, maker) : ItemEnchanting.MakerCasterLevel(w, maker);
         if (s.NeedFeat && !HasFeat(w, maker, rec)) why.Add("You don't have the feat to make this.");
         if (s.NeedCasterLevel && cl < rec.CasterLevel) why.Add($"This needs caster level {rec.CasterLevel}.");
         if (!MayMake(w, maker, rec)) why.Add("Only those of its own people can make this.");
         if (maker.Gold < q.Gold) why.Add($"You need {q.Gold} gold.");
         if (q.Xp > 0 && maker.Experience - q.Xp < ItemCrafting.XpFloor(w, maker)) why.Add($"You would lose a level; making it takes {q.Xp} XP.");
         var groups = rec.Spells.Select(x => new[] { x.Spell }).ToList();
-        var missing = groups.Where(g => !w.System<ItemCreationJobs>().CanCast(maker, g[0])).ToList();
-        if (missing.Count > 0) why.Add("A spell it needs isn't at hand.");
+        var known = rec.Psionic ? PsionicItemMaking.Known(w, maker).Select(p => p.Spell).ToHashSet() : [];
+        var missing = groups.Where(g => rec.Psionic ? !known.Contains(g[0]) : !w.System<ItemCreationJobs>().CanCast(maker, g[0])).ToList();
+        if (missing.Count > 0) why.Add(rec.Psionic ? "A power it needs isn't one you know." : "A spell it needs isn't at hand.");
         return new Plan(rec.Price, q.Gold, q.Xp, q.Days, rec.CasterLevel, groups, missing, why);
     }
 
@@ -109,7 +117,7 @@ public static class SpecialItemMaking
         var plan = Evaluate(w, maker, label);
         if (plan.Problems.Count > 0) { foreach (var m in plan.Problems) w.Output?.SendMessage(maker, m); return false; }
         var jobs = w.System<ItemCreationJobs>();
-        var groups = string.Join(';', plan.Groups.Select(g => string.Join(',', g)));
+        var groups = Recipes(w).Any(r => r.Label == label && r.Psionic) ? "" : string.Join(';', plan.Groups.Select(g => string.Join(',', g)));
         if (!jobs.CastDay(maker, groups)) { w.Output?.SendMessage(maker, "A spell it needs isn't at hand."); return false; }
         if (plan.Gold > 0) w.Inventory.ChangeGold(maker, -plan.Gold);
         if (plan.Xp > 0) CreatureRules.SetXP(w, maker, maker.Experience - plan.Xp);
@@ -152,6 +160,9 @@ public static class SpecialItemMaking
             if (int.TryParse(kv[1], out var number)) made.Locals.Ints[kv[0]] = number; else made.Locals.Strings[kv[0]] = kv[1];
             made.Locals.Touch(kv[0]);
         }
+        if (made.Locals.Ints.TryGetValue(PoolMaxLocal, out int pool)) { made.Locals.Ints[PoolLocal] = pool; made.Locals.Touch(PoolLocal); }
+        if (made.Locals.Strings.ContainsKey(InventorySystem.ActivateLocal))
+            made.Properties.Add(new ItemProperty { Type = ItemRules.PropCastSpell, SubType = UniquePowerRow, CostTable = 3, CostTableValue = UnlimitedValue, OnItem = true, CasterLevel = rec.CasterLevel });
         made.Name = new LocString(rec.Name);
         w.Output?.SendMessage(maker, "The item is finished.");
         w.Output?.Notify("craft-done", maker, new { spell = -1, kind = j.Kind }, maker);
