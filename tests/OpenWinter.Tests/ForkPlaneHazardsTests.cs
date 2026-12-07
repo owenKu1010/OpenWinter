@@ -7,6 +7,7 @@ using OpenWinter.Game.Combat;
 using OpenWinter.Game.Objects;
 using OpenWinter.Game.Rules;
 using OpenWinter.Game.Scripting;
+using OpenWinter.Net;
 using Xunit;
 using Outcome = OpenWinter.Game.Rules.ForkPlaneMagic.Outcome;
 
@@ -284,5 +285,41 @@ public class ForkPlaneHazardsTests
         Assert.True(c.IsDead);
         Assert.False(elsewhere.IsDead);                                             // only in her city
         Assert.Null(ForkSigil.Maze(w, Put(w, sigil)));                               // no maze in this module to send anyone to
+    }
+
+    [DataFact]
+    public void ALoneCharacterCanBuyAWishOrSearchItsWayOutOfAMaze()
+    {
+        var w = Make();
+        var hades = Add(w, "hades");
+        var pc = Put(w, hades);
+        pc.Player = new PlayerSession { Connection = LoopbackConnection.CreatePair().Server, PlayerName = "pc" };
+        pc.Locals.Strings[ForkPlaneHazards.TrappedLocal] = "hades";
+        var shrine = new Placeable();
+        shrine.Locals.Ints[ForkPlanePortals.UnbindLocal] = 100;
+        w.Register(shrine);
+        w.AddToArea(shrine, hades, new Vector3(5, 5, 0), 0);
+        Assert.True(ForkPlanePortals.Use(w, shrine, pc));
+        Assert.Equal("hades", ForkPlaneHazards.TrappedOn(pc));                        // no gold, no wish
+        w.Inventory.AddGold(pc, 150);
+        ForkPlanePortals.Use(w, shrine, pc);
+        Assert.Null(ForkPlaneHazards.TrappedOn(pc));
+        Assert.Equal(50, pc.Gold);
+
+        var sigil = new Area { ResRef = ForkSigil.SigilBlueprint };
+        sigil.Locals.Strings["OW_PLANE"] = "outlands";
+        w.Register(sigil);
+        w.Areas.Add(sigil);
+        var maze = Add(w, "outlands");
+        maze.Locals.Ints[ForkSigil.MazeAreaLocal] = 1;
+        var lost = Put(w, maze);
+        lost.Player = new PlayerSession { Connection = LoopbackConnection.CreatePair().Server, PlayerName = "lost" };
+        lost.Locals.Locations[ForkSigil.ExitLocal] = lost.Location;
+        Assert.False(ForkSigil.Seek(w, lost, _ => 1));                                // the way slips
+        Assert.Equal(1, lost.Locals.Ints[ForkSigil.TriesLocal]);
+        lost.Locals.Locations[ForkSigil.ExitLocal] = lost.Location;
+        lost.Locals.Ints[ForkSigil.TriesLocal] = 20;                                  // enough tries and anyone finds it
+        Assert.True(ForkSigil.Seek(w, lost, _ => 1));
+        Assert.NotSame(maze, lost.Area);
     }
 }

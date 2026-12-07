@@ -65,7 +65,7 @@ public static class HitPoints
         n.Push(c != null && Recheck(n.World, c) ? 1 : 0);
     }
 
-    const int PhysicalTypes = 1 | 2 | 4, BaseWeaponDamage = 4096;
+    internal const int PhysicalTypes = 1 | 2 | 4, BaseWeaponDamage = 4096;
 
     /// <summary>
     /// 不该参与伤害播报的物体：没有生命值的，或者标记为静态（纯装饰）的可放置物。
@@ -164,15 +164,17 @@ public static class HitPoints
     /// <param name="defended">The amounts already got past the target's defences (keys as given, zeros kept).</param>
     public static int Damage(World world, GameObject target, uint damager, IReadOnlyDictionary<int, int> byType, int power = 0, bool ignoreReductions = false, bool ranged = false,
         bool combat = false, IReadOnlyDictionary<int, int>? unresisted = null, DamageBreakdown? breakdown = null, int spellId = -1, bool weaponStyle = false,
-        bool defended = false, BlowTraits? traits = null)
+        bool defended = false, BlowTraits? traits = null, bool alreadyNonlethal = false)
     {
         if (IsDead(target) || target is Creature { Player.IsAreaLoading: true } || target is not (Creature or Placeable or Door)) return 0;
         if (Indestructible(target) || ForkTimeStop.HeldFrom(target, world.Get(damager))) return 0;
+        if (Combat.ForkSoleFoe.Blocks(world, target, damager)) return 0;   // request 719: only its singular enemy harms it
         if (target is Placeable wallTarget) byType = WorldObjects.ForkWall.Taken(wallTarget, spellId, byType);   // 接口 417 item 7: a wall a spell breaks, damage it fears
         // A creature in a shell (Ectoplasmic Cocoon): the shell takes the damage instead.
         if (target is Creature encased && Combat.ForkEncase.Absorb(world, encased, byType.Values.Where(v => v > 0).Sum())) return 0;
         // Request 431: a shield guardian takes half of what its wearer would.
         if (target is Creature warded) byType = Combat.ForkShieldGuardian.Divert(world, warded, damager, byType);
+        if (combat && target is Creature ally && ForkLuckFeats.Redirect(world, ally, damager, byType)) return 0;   // request 736-4
         ForkFireInArea.Note(world, target, damager, byType, spellId);   // request 441 (1)
         // request 706-2: a damage bonus the one dealing it kept for its next damage roll
         if (damager != target.Id && world.Get(damager) is Creature dealer && byType.FirstOrDefault(x => x.Value > 0) is { Value: > 0 } first
@@ -209,6 +211,7 @@ public static class HitPoints
             dealt = new Dictionary<int, int>(dealt);
             ForkAreaShields.Absorb(world, target, damager, dealt);
         }
+        if (target is Creature epicTarget) dealt = ForkEpicShields.Filter(world, epicTarget, damager, dealt, ranged, combat);   // epic spells that wait on a blow
         // Damage a poison's script deals to the poisoned creature is the poison's: less for those it harms less.
         if (target is Creature poisoned && effects.PoisonScripting.Contains(poisoned.Id))
             dealt = ForkPoison.Reduce(world, poisoned, dealt).ToDictionary(kv => kv.Key, kv => kv.Value);
@@ -257,8 +260,11 @@ public static class HitPoints
         if (target is Creature { FamiliarController: { PartyControl: false } } possessedMaster)
             world.System<Players.FamiliarPossession>().ReleaseControl(possessedMaster);
 
+        // Request 732: to a regenerating creature most damage is nonlethal; temporary hit points don't meet that part.
+        int softened = !alreadyNonlethal && target is Creature regrows && !TakesNoDamage(target) ? ForkRegeneration.Nonlethal(world, regrows, dealt, traits) : 0;
+
         // Temporary hit points go first, oldest effect first.
-        int hpLoss = total;
+        int hpLoss = total - softened;
         foreach (var e in EffectQueries.Active(target, k.TemporaryHitpoints, ignoreVersus: true).ToList())
         {
             if (hpLoss <= 0) break;
@@ -282,6 +288,7 @@ public static class HitPoints
             if (target is Creature { IsImmortal: true } && after < 1) after = Math.Min(before, 1);
             Set(target, after);
         }
+        if (softened > 0 && target is Creature healer) Nonlethal.Add(world, healer, softened);
         // Each hit asks a caster for its own Concentration check (CastSpellAction).
         if (target is Creature { Actions.Count: > 0 } caster && caster.Actions[0] is Spells.CastSpellAction cast) cast.TookDamage(total);
         if (target is Creature { Actions.Count: > 0 } own && own.Actions[0] is ForkEpicCasting.EpicCastAction epic) epic.TookDamage(world, own, total);
@@ -305,7 +312,7 @@ public static class HitPoints
         // Direct positive HP loss enters combat before OnDamaged; ordinary weapon hits
         // retain their existing round/LastHostile handling in CombatSystem.Resolve. Scripted damage on a plot
         // creature, which loses nothing, puts it in combat too (nwserver trap_crit_ctl cplot: 6 of 6).
-        if (!combat && (Current(target) < before || target.Plot && byType.Values.Any(v => v > 0)))
+        if (!combat && (Current(target) < before || softened > 0 || target.Plot && byType.Values.Any(v => v > 0)))
             world.System<CombatSystem>().RecordScriptHostility(world.Get(damager), target, world.Time, damage: true);
         // Floating numbers: the largest damage type picks the colour.
         world.Output?.Notify("hp-change", target, new { target = target.Id, source = damager, amount = noDamage ? 0 : -total, type = dealt.MaxBy(kv => kv.Value).Key, combat });
@@ -316,9 +323,10 @@ public static class HitPoints
         world.After(0, () => { if (target is not Creature { IsDead: true }) world.RunEvent(target, target is Creature ? "ScriptDamaged" : "OnDamaged", ctx); });
         Damaged?.Invoke(target, damager, dealt, total);
         world.System<ForkRollLog>().Hurt(target, damager, spellId, total);   // 689
+        if (target is Creature carrier) ForkItemSaves.Struck(world, carrier, spellId, total);   // request 743-2
 
         CheckDeath(world, target, damager, before, spellId);
-        return before - Current(target);
+        return before - Current(target) + softened;      // 732: what became nonlethal was dealt too
     }
 
     /// <summary>A creature's local int: its hardness (a construct such as a psicrystal).</summary>
@@ -412,7 +420,7 @@ public static class HitPoints
         }
 
         // Damage reduction soaks physical damage the hit's power doesn't overcome.
-        if (!ignoreReductions)
+        if (!ignoreReductions && !LegacyAbilities.Insight(source, target))
         {
             int physical = dealt.Where(kv => (kv.Key & PhysicalTypes) != 0).Sum(kv => kv.Value);
             if (physical > 0)
@@ -462,6 +470,14 @@ public static class HitPoints
         // 死亡：架势结束（濒死也不再算保持架势）
         if (target is Creature { IsPC: true } stanceDead) OpenWinter.Game.Rules.PrcManeuvers.ClearStances(stanceDead);
         if (target is Creature possessed) world.System<Players.FamiliarPossession>().ReleaseControl(possessed);
+        // Request 736-4: cheat death (once a day by its row): a blow that would kill leaves the character one short of it, stable.
+        if (target is Creature { IsPC: true } lucky && hp <= DeathThreshold(world, lucky) && ForkLuckFeats.Spend(world, lucky, "cheatdeath"))
+        {
+            Set(lucky, DeathThreshold(world, lucky) + 1);
+            if (before > 0) StartDying(world, lucky);
+            world.System<EffectSystem>().Stabilize(lucky);
+            return;
+        }
         if (target is Creature { IsPC: true } pc && hp > DeathThreshold(world, pc))
         {
             if (before > 0)
@@ -525,6 +541,7 @@ public static class HitPoints
             c.Locals.Floats[DiedAt] = (float)world.GameTime;   // 接口 197: how long it has been dead
             c.Locals.Touch(DiedAt);
             ForkElemBound.Killed(world, c, killer);   // request 582: Keeper's Fang
+            Combat.ForkSoleFoe.Died(world, c, killer);   // request 719
             world.System<Players.FamiliarPossession>().ReleaseControl(c);
             // A creature that dies has at most -11 hit points (a player bled to exactly -10 reads -11 too: dyingfx).
             c.CurrentHitPoints = Math.Min(c.CurrentHitPoints, DeathThreshold(world, c) - 1);
@@ -548,6 +565,8 @@ public static class HitPoints
             world.After(0, () =>
             {
                 world.RunEvent(c, "ScriptDeath", ctx);
+                foreach (var script in ForkTemplates.DeathScripts(world, c)) world.Scripts?.Run(script, c.Id);   // request 719
+                LegacyAbilities.CompanionDied(world, c);                                                          // request 718
                 // Stock familiar death scripts still need their master for the
                 // capped damage penalty. Native detaches the corpse afterward.
                 if (c.IsDead && c.AssociateType is AssociateService.Familiar or AssociateService.AnimalCompanion or AssociateService.Summoned

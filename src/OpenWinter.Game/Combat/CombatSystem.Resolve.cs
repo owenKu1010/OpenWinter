@@ -120,6 +120,8 @@ public sealed partial class CombatSystem
                 if (r <= pct) { o.Concealed = true; hit = false; o.Feedback.Add($"Target Concealed: {pct}%"); }
             }
         }
+        // Request 719: only its singular enemy's blows reach it.
+        if (hit && tc != null && ForkSoleFoe.Blocks(_world, tc, att.Id)) { hit = false; o.Feedback.Add("无法伤及"); }
         // An incorporeal target (request 165): nonmagical weapons pass through, magic ones half the time.
         if (hit && tc != null && ForkIncorporeal.Misses(_world, a, Dice) is { } through) { hit = false; o.Feedback.Add(through); }
         if (hit && ForkRangedWind.Blows(a)) { hit = false; o.Feedback.Add("Wind"); }   // 接口 318: no shot carries through it
@@ -289,8 +291,10 @@ public sealed partial class CombatSystem
                 if (soft != null) CreatureRules.EnsureInit(_world, soft);      // its first wound sets its hit points; not onto the cushion
                 int before = soft?.CurrentHitPoints ?? 0;
                 if (soft != null) soft.CurrentHitPoints = before + MercyCushion;
+                OpenWinter.Game.Rules.ForkLuckFeats.Blow = o;   // request 743-3
                 o.Dealt = HitPoints.Damage(_world, t, att.Id, o.Damage.ByType, o.Damage.Power, ignoreReductions: false, ranged: a.Ranged, combat: true,
-                    unresisted: o.Damage.Unresisted, breakdown: o.Breakdown, defended: o.Damage.Defended, traits: o.Damage.Traits);
+                    unresisted: o.Damage.Unresisted, breakdown: o.Breakdown, defended: o.Damage.Defended, traits: o.Damage.Traits, alreadyNonlethal: soft != null);
+                OpenWinter.Game.Rules.ForkLuckFeats.Blow = null;
                 if (soft != null)
                 {
                     int through = Math.Max(0, before + MercyCushion - soft.CurrentHitPoints);
@@ -340,9 +344,12 @@ public sealed partial class CombatSystem
         if (o.Killed) OpenWinter.Game.Rules.ForkRelicEffects.CoupDone(_world, att);   // request 651
             if (!HitPoints.IsDead(t)) OnHitProperties(o);
             if (!HitPoints.IsDead(t)) FeatOnHit(o);
-            if (!o.Context.Ranged) OpenWinter.Game.Rules.ForkSpellEmitter.Hit(_world, o.Context.Attacker, t);
+            if (!o.Context.Ranged) OpenWinter.Game.Rules.ForkSpellEmitter.Hit(_world, o.Context.Attacker, t,
+                o.Context.Weapon == null || o.Context.CreatureWeapon || NaturalWeapons.CountsAs(o.Context.Weapon));   // 735-3
         }
         else if (a.SpecialAttack != 0 || a.SpecialFeat >= 0) SpecialAttackMissed(o);
+        Counterattacks(a);   // request 740-8
+        SpendNextHit(o);     // request 765
 
         // Bounded presentation approximation: native nonfatal melee controls voiced
         // 100/152 damaging hits (Wilson 95% 57.94-72.86%). Use 65%, not an asserted
@@ -705,6 +712,7 @@ public sealed partial class CombatSystem
         int roll = Dice.Roll(20);
         bool made = roll == 20 || (roll != 1 && roll + bonus >= dc);
         _world.System<Rules.ForkRollLog>().Saved(target, versus, save, roll, bonus, dc, made);   // 689
+        if (target is Creature spent) CreatureRules.UseUpNextSave(_world, spent);   // request 768
         return made ? 1 : 0;
     }
 
@@ -872,6 +880,9 @@ public sealed partial class CombatSystem
             killed = o.Killed, coupDeGrace = o.CoupDeGrace, offHand = a.OffHand, weapon = a.Weapon?.Id ?? GameObject.InvalidId,
             kind = a.Kind.ToString().ToLowerInvariant(), attackType = a.SpecialAttack, swing = o.Swing,
             feedback = o.Feedback, log,
+            // Request 744: what the attack bonus is made of, and which rules decided it.
+            parts = swingOnly || !a.Attacker.HasPlayer && a.Target is not Creature { HasPlayer: true } ? null : OpenWinter.Game.Rules.ForkStatBreakdown.AttackLines(_world, a),
+            pnp = ForkClassRules.Pnp(_world),
             sounds = AttackSounds(o),
         });
         if (!a.ShowFeedback || swingOnly) return;

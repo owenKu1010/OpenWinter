@@ -55,4 +55,29 @@ public static partial class OpenWinterPlugin
 
     [NwnxFunc("OpenWinter", "PickedIndex")]
     static void GetPickedIndex(NwnxCall n) => n.Push(n.PopObject<Creature>()?.Locals.Ints.GetValueOrDefault(ForkPrompt.PickedIndexLocal, -1) ?? -1);
+
+    /// <summary>SpendPrepared (push creature, class (-1 any), lowest level, highest level (-1 9); pops the level of the prepared spell used up, -1 none). Request 740 (2).</summary>
+    [NwnxFunc("OpenWinter", "SpendPrepared")]
+    static void SpendPrepared(NwnxCall n)
+    {
+        int max = n.PopInt(), min = n.PopInt(), cls = n.PopInt();
+        var c = n.PopObject<Creature>();
+        n.Push(c == null ? -1 : Spells.SpellSlots.SpendPrepared(n.World, c, cls, min, max));
+    }
+
+    /// <summary>SpendPreparedAsk (push player, class, lowest, highest, title, callback script; pops how many spells were offered, -1 when it could not ask). The callback reads OW_SPENT_LEVEL.</summary>
+    [NwnxFunc("OpenWinter", "SpendPreparedAsk")]
+    static void SpendPreparedAsk(NwnxCall n)
+    {
+        string callback = n.PopString(), title = n.PopString();
+        int max = n.PopInt(), min = n.PopInt(), cls = n.PopInt();
+        var c = n.PopObject<Creature>();
+        if (c == null) { n.Push(-1); return; }
+        var world = n.World;
+        n.Push(Spells.SpellSlots.AskSpendPrepared(world, c, cls, min, max, title, level =>
+        {
+            c.Locals.Ints[Spells.SpellSlots.SpentLevelLocal] = level;
+            if (callback.Length > 0) world.Scripts?.Run(callback, c.Id);
+        }));
+    }
 }

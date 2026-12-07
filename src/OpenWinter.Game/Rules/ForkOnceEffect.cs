@@ -40,7 +40,7 @@ public static class ForkOnceEffect
     public static Effect ConfirmOnce(World w) => Make(w, ConfirmKind);
     public static Effect RerollOnce(World w, int kinds) => Make(w, RerollKind + "|0|" + (kinds & AllKinds).ToString(CultureInfo.InvariantCulture));
     public static Effect BonusOnce(World w, int bonus, int kinds) => Make(w, BonusKind + "|" + Math.Max(0, bonus).ToString(CultureInfo.InvariantCulture)
-        + "|" + (kinds & (AllKinds | Always | Difficulty | Damage)).ToString(CultureInfo.InvariantCulture));
+        + "|" + (kinds & (AllKinds | Always | Difficulty | Damage | Declare)).ToString(CultureInfo.InvariantCulture));
 
     /// <summary>Request 706-2: kinds of a bonus: the save DC of the bearer's next spell or power, and its next damage roll (both used whatever comes of it).</summary>
     public const int Difficulty = 64, Damage = 128;
@@ -81,6 +81,34 @@ public static class ForkOnceEffect
     /// into a success (XPH precognition: the manifester decides after seeing the roll; the engine can't stop a roll to ask, so it decides as the player would).
     /// </summary>
     public const int Always = 32;
+
+    /// <summary>
+    /// Request 747 (guidance, PHB: chosen before the roll): added to a bonus's kinds, it is never used by itself. The bearer declares it
+    /// (<see cref="DeclareBonus"/>, the status row's button) and then it goes to the next covered roll whatever its result.
+    /// </summary>
+    public const int Declare = 256;
+
+    /// <summary>The declarable bonuses the creature holds: how many, the biggest, and whether any is declared.</summary>
+    public static (int Count, int Best, bool Declared) Declarable(World w, GameObject c)
+    {
+        var held = Live(w, c).Where(x => x.Kind == BonusKind && (x.Covers & Declare) != 0).ToList();
+        return held.Count == 0 ? (0, 0, false) : (held.Count, held.Max(x => x.Bonus), held.Any(x => (x.Covers & Always) != 0));
+    }
+
+    /// <summary>Declares (or takes back) the use of the biggest declarable bonus on the next roll; returns the bonus, 0 none held.</summary>
+    public static int DeclareBonus(World w, GameObject c, bool on)
+    {
+        var held = Live(w, c).Where(x => x.Kind == BonusKind && (x.Covers & Declare) != 0).OrderByDescending(x => x.Bonus).ToList();
+        if (held.Count == 0) return 0;
+        foreach (var (effect, _, _, covers) in held)
+        {
+            bool mark = on && effect == held[0].Effect;
+            var p = effect.Strings[3].Split('|');   // Mark ends in '|': name, kind, bonus, covers
+            p[3] = (mark ? covers | Always : covers & ~Always).ToString(CultureInfo.InvariantCulture);
+            effect.Strings[3] = string.Join('|', p);
+        }
+        return held[0].Bonus;
+    }
 
     /// <summary>A roll of <paramref name="kind"/> about to be made: what a bonus kept to be used at once adds (the biggest; now spent), or 0.</summary>
     public static int TakeAlways(World w, GameObject c, int kind)
@@ -160,6 +188,7 @@ public static class ForkOnceEffect
     /// <summary>A failed roll of <paramref name="kind"/>: whether a reroll covering it is there (and is now spent).</summary>
     public static bool TakeReroll(World w, GameObject c, int kind)
     {
+        if (c is Creature unlucky && ForkLegendLoc.NoLuck(w, unlucky)) return false;   // request 730
         var once = Live(w, c).FirstOrDefault(x => x.Kind == RerollKind && (x.Covers & kind) != 0);
         if (once.Effect == null) return false;
         w.System<EffectSystem>().Remove(c, once.Effect);
@@ -172,7 +201,7 @@ public static class ForkOnceEffect
     public static int TakeBonus(World w, GameObject c, int kind, int shortBy)
     {
         if (shortBy <= 0) return 0;
-        var best = Live(w, c).Where(x => x.Kind == BonusKind && (x.Covers & Always) == 0 && (x.Covers & kind) != 0 && x.Bonus >= shortBy).OrderBy(x => x.Bonus).FirstOrDefault();
+        var best = Live(w, c).Where(x => x.Kind == BonusKind && (x.Covers & (Always | Declare)) == 0 && (x.Covers & kind) != 0 && x.Bonus >= shortBy).OrderBy(x => x.Bonus).FirstOrDefault();
         if (best.Effect == null) return 0;
         w.System<EffectSystem>().Remove(c, best.Effect);
         if (c is Creature { HasPlayer: true } pc) w.Output?.SendMessage(pc, $"Insight: +{best.Bonus} on this roll.");
@@ -235,6 +264,14 @@ public static class ForkOnceEffect
         int race = n.PopInt(), kinds = n.PopInt(), bonus = n.PopInt();
         n.Push(new Nwnx.NwnxValue(Nwnx.NwnxType.Effect, BonusOnceVersus(n.World, bonus, kinds, race)));
         n.Push(1);
+    }
+
+    /// <summary>DeclareBonusOnce (push the creature, 1 declare or 0 take back; pops the bonus, 0 none held). Request 747.</summary>
+    [Nwnx.NwnxFunc("OpenWinter", "DeclareBonusOnce")]
+    static void DeclareCall(Nwnx.NwnxCall n)
+    {
+        bool on = n.PopInt() != 0;
+        n.Push(n.PopObject<Creature>() is { } c ? DeclareBonus(n.World, c, on) : 0);
     }
 
     /// <summary>TakeRerollOnce (push the creature, the kind; pops OW_YES or OW_NO).</summary>

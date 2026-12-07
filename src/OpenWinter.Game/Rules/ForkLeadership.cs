@@ -63,11 +63,16 @@ public static class ForkLeadership
         if (company.Count + 1 > max) return false;
         bool follower;
         if (level <= CohortLevel(score) && company.All(IsFollower)) follower = false;
-        else if (level is >= 1 and <= 5 && company.Count(a => IsFollower(a) && a.TotalLevel == level) < FollowerSlots(score, level)) follower = true;
+        else if (level is >= 1 and <= 5 && company.Count(a => IsFollower(a) && a.TotalLevel == level) < FollowerSlots(ScoreFor(w, master, hench, score), level)) follower = true;
         else return false;
         Mark(hench, follower);
         return true;
     }
+
+    // Request 730 (the thieves' court): the Charisma modifier counts twice toward followers who are rogues or bards.
+    static int ScoreFor(World w, Creature master, Creature follower, int score) =>
+        follower.Classes.Any(c => c.Class is NwRules.ClassRogue or NwRules.ClassBard && c.Level > 0) && ForkLegendLoc.LeadsRogues(w, master)
+            ? score + Math.Max(0, CreatureRules.AbilityModifier(w, master, NwRules.AbilityCha)) : score;
 
     public static void Mark(Creature c, bool follower)
     {

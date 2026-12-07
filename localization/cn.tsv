@@ -2559,6 +2559,10 @@ This module doesn't let you choose your henchmen's levels.	这个模块不让玩
 Your henchman isn't here.	队友不在这里。
 Not while one of you is dead.	你和队友都活着才能升级。
 Not in combat.	战斗中不能这么做。
+You can't lead cohorts.	你还不能带领随从。
+You have as many cohorts as you can lead.	你能带领的随从已经满了。
+You have already recruited today.	今天已经招募过了，休息后才能再招。
+That one can't be your last cohort.	最后一个随从名额不能给这个人选。
 Your henchman is talking.	队友正在对话。
 Your henchman is polymorphed.	队友正在变形。
 PRC's level-up rules would take this level back for one of the chosen feats.	PRC 的升级规则会因所选的某个专长收回这一级，请换一个专长。
@@ -7154,7 +7158,7 @@ On: a druid (and the classes held to the same vows) loses divine spells and natu
 Sort: name	排序：名称
 Sort: updated	排序：更新时间
 Legendary locations	传说地点
-Places made famous by what happened there. Visit one, meet what it asks, and it gives a lasting gift. Table-top rules only; a module has to place them.	因发生过的事而闻名的地点。前往其中一处、满足它的要求，就能得到长久的好处。只在纸上规则下有；要由模组放置这些地点。
+Places made famous by what happened there. Travel to one from here in any module, meet what it asks, and it gives a lasting gift. Table-top rules only.	因发生过的事而闻名的地点。任何模组都能从这里前往其中一处，满足它的要求，就能得到长久的好处。只在纸上规则下有。
 Worth	价值
 Asks	要求
 How	激活
@@ -7549,6 +7553,10 @@ ClassReason: requires character level {0}.	需要角色等级 {0}
 ClassReason: requires {0} level {1}.	需要{0} {1} 级
 ClassReason: only available up to level {0}.	只有 {0} 级以下才能选
 ClassReason: requires a base Fortitude save of {0}.	需要基础强韧豁免 {0}
+ClassReason: requires a base Reflex save of {0}.	需要基础反射豁免 {0}
+ClassReason: requires a base Will save of {0}.	需要基础意志豁免 {0}
+ClassReason: requires {0} of these feats: {1}.	需要以下专长中的 {0} 个：{1}
+ClassReason: requires {0} ranks in one of these skills: {1}.	需要以下任一技能达到 {0} 级：{1}
 ClassReason: requires an epic level.	需要史诗等级
 ClassReason: only under the PnP rules.	只有 PnP 规则能选
 ClassReason: only under the classic rules.	只有经典规则能选
@@ -10637,6 +10645,7 @@ Your item has that ability already.	你的物品已经有那项能力了。
 You can't give that ability another use.	这项能力现在不能增加次数。
 You must be wearing your legacy item.	必须把传古物品穿戴在身上。
 That ability has not woken yet.	这项能力还没有苏醒。
+Your legacy item refuses you.	你的传古物品不听使唤。
 That ability is not activated.	这项能力不需要启动。
 You have no such target.	没有这个目标。
 You can't choose that ability for this feat.	这项能力不能指定给这个专长。
@@ -11111,3 +11120,227 @@ Base ability: Remove Disease	基础能力：移除疾病
 Food and clean water appear.	食物与清水出现了。
 Which touchstone? The journey takes three days and 100 gold.	要去哪个触石地？旅程花三天和 100 金币。
 The link is forged.	连接建立了。
+Chain (a chain devil can use it)	锁链（链魔可用）
+Or click it	或直接点选
+Choose in the world	在场景中点选
+Click the object; right click cancels.	点那个物件；右键取消。
+Nothing chosen.	没有选到。
+Use the list instead	改用清单
+
+# ---- 传古脚本类能力（需求 718）----
+Your next blow carries a charge of lightning.	你的下一击带上了电荷。
+That ability needs the tabletop rules.	这项能力需要使用桌面规则。
+You foresee a moment: your next roll gets the bonus.	你预见了关键一刻：下一次掷骰获得加值。
+Extend Spell	法术延时
+Silent Spell	默声施法
+Still Spell	定身施法
+Extend Power	异能延时
+Enlarge Power	异能扩距
+Your next spell takes its metamagic.	你的下一个法术会套上超魔。
+A metamagic is waiting already.	已经有一项超魔在待命。
+A metapsionic feat is waiting already.	已经有一项超灵专长在待命。
+Your next power takes its metapsionic feat.	你的下一个异能会套上超灵专长。
+Cast: {0}	施放：{0}
+Store the next spell you cast	存入下一个施展的法术
+The next spell you cast goes into your legacy item.	你下一个施展的法术会存进传古物品。
+That spell is too much for your legacy item.	传古物品装不下这个法术。
+The spell is stored in your legacy item.	法术存进了传古物品。
+You sense none of that kind nearby.	附近没有察觉到这类生物。
+You sense creatures of that kind nearby: {0}.	附近察觉到这类生物：{0} 个。
+Level: {0}	等级：{0}
+Class: {0}	职业：{0}
+Alignment: {0}	阵营：{0}
+Hit points: {0}	生命值：{0}
+Creature type: {0}	生物类型：{0}
+Armor class: {0}	防御等级：{0}
+Water route	水路停靠点
+Rail station	铁路车站
+
+# ---- 模版的戒备与活化咒语（需求 719）----
+The mind you touched wounds your own.	你触及的心灵反过来伤了你。
+The mind you touched taints you: {0}.	你触及的心灵污染了你：{0} 点污化。
+Someone sought you with a divination: {0}, in {1}.	有人用预言术寻找你：{0}，位于{1}。
+The next area spell you cast will come alive.	你下一个范围法术会活过来。
+Only an area or effect spell can come alive.	只有范围或效果法术能活化。
+Soul Speed	魂能速度
+Crown of Vermin	虫群之冠
+Damnation	永堕地狱
+Demise Unseen	无声之死
+Dragon Strike	群龙突袭
+Let Go of Me	放开我
+Living Lightning	活化闪电
+Soul Dominion	灵魂支配
+Vengeful Gaze of God	神罚凝视
+Verdigris	苍翠蔓生
+Verdigris Tsunami	苍翠海啸
+Chains: you now use your own.	链条来源：直接使用你自带的链条。
+Chains: by the book, only marked chains nearby.	链条来源：照原书，只能用附近标记为链条的东西。
+There is no chain nearby to control.	附近没有可以控制的链条。
+You take to the chains: you can climb.	你缠上链条：可以攀爬了。
+You let go of the chains.	你收起链条，不再攀爬。
+You turn to face north.	你知道北方在哪，转身面向北方。
+Choose another creature within 5 feet.	要选 5 尺内的另一个生物。
+Your breath is shared.	你把呼吸分给了对方。
+The weather is too rough: you can't get the boat out.	风浪太大，这次没能把船放下去。
+
+# ---- 传古透视与长效伙伴（需求 718）----
+Your eyes see through things.	你的目光能看穿物体了。
+You stop seeing through things.	你不再透视。
+Seeing through things wears you down.	长时间透视在消耗你的身体。
+Your companion leaves.	你的伙伴离开了。
+Your companion fell: a day must pass before it can come back.	你的伙伴倒下了：要过一天才能再召回。
+Safe Time	避险时流
+Peripety	矢返
+Kinetic Control	动能掌控
+# A4 2026-12-07 传奇法术折衷开关与补上的法术
+The game can only act that spell out in part, and the rules page has that switched off.	这个法术游戏只能演出一部分，而规则页把这类法术关掉了。
+Epic Counterspell	传奇反制术
+Summon Behemoth	召唤贝西摩斯
+Lord of Nightmares	梦魇之主
+Eidolon	幻魂分身
+Time Duplicate	时间复制
+Eclipse	日蚀
+Soul Scry	灵魂探视
+Origin of Species: Achaierai	物种起源：四足鸟
+Your counterspell holds: {0} against {1}.	反制成功：{0} 对难度 {1}。
+Your counterspell fails: {0} against {1}.	反制失败：{0} 对难度 {1}。
+Your mind touches {0}.	你的心灵接上了{0}。
+{0} speaks within your mind.	{0}在你心中说话。
+Through {0}'s senses: {1}, {2} hit points.	透过{0}的感官：{1}，生命值 {2}。
+No one is near.	附近没有人。
+Near: {0}	附近：{0}
+There is no creature whose kind to ward against.	没有可以设防的生物种类。
+Warded against: {0}.	已设防，对象种类：{0}。
+Touchstone sites	触石地
+Travel to a touchstone, or draw on the one you are linked to.	前往触石地，或使用你已连接的触石地。
+Skeleton	骷髅
+Zombie	僵尸
+Ghoul	食尸鬼
+Ghast	妖鬼
+Wight	尸妖
+Wraith	幽灵
+Mummy	木乃伊
+Spectre	怨灵
+Mohrg	魔尸
+Any creature (+20)	任何生物（+20）
+Charm	魅惑
+Dominate (+10)	支配（+10）
+Chicken	鸡
+Penguin	企鹅
+Cow	牛
+Time stop (+8)	时间停止（+8）
+Outsiders only	只放逐异界生物
+To the target	传送到目标处
+Plain	基本用法
+From the book	原书现成法术
+A ready-made spell from the book.	原书的现成传奇法术。
+A ready-made spell of the Epic Level Handbook the game didn't have: develop it once, then cast it from your spells.	《史诗等级手册》里游戏原本没有的现成法术：研发一次后，就能从自创法术里施放。
+Only on yourself	只能对自己
+You have developed it: it is among your spells.	已经研发：在你的自创法术里。
+Each step: +2 HD raised and controlled	每级多造出并控制 2 HD
+Each step: +2 HD banished	每级多放逐 2 HD
+Each step: one more thing learned	每级多得知一项情报
+Each step: one spell level more	每级多 1 环
+Each step: CR +1	每级 CR +1
+Shadow	阴影
+Vampire	吸血鬼
+Epic spell shortcuts	传奇法术折衷做法
+On: epic spells the game can only act out in part (a stand-in creature, a lesser effect) can be used, and rituals need no other casters. Off: as the book says; those spells can't be used, rituals need casters with slots to give, and long castings take their days.	开：游戏只能演出一部分的传奇法术（用别的生物代替、效果打折）可以使用，仪式法术也不用找人帮忙。关：照原书；那些法术不能用，仪式要有施法者出法术位，长时间的施法要花掉那些天数。
+The ritual needs more casters close by, each with an unused slot to give.	仪式需要更多施法者在身旁，每人各出一个未用的法术位。
+You can't pay for the material component.	你付不起材料成分的钱。
+Create Living Vault	创造活体宝库
+Raise Island	升起岛屿
+Which link will you give up for it?	要放弃哪一条连接换它？
+Dismiss my epic effects	解除我的传奇效果
+Ends your epic spells that were made dismissible.	结束你那些设为可解除的传奇法术。
+Kinetic Control: lets the force it has stored out on a creature within reach.	动能掌控：把储存的力量释放到触及范围内的一个生物身上。
+Let the stored force out	释放储存的力量
+No stored force to let out, or no creature in reach.	没有储存的力量可释放，或范围内没有生物。
+Played in part	部分实现
+The game acts it out only in part (a stand-in creature, a lesser effect): it needs the "Epic spell shortcuts" rule on.	游戏只能部分实现它（以替身生物或较弱效果代替）：需要开启「传奇法术折衷做法」规则。
+The stored force strikes for {0} damage.	储存的力量造成 {0} 点伤害。
+You have no dismissible epic effect running.	你没有正在生效、可解除的传奇效果。
+{0} epic effects dismissed.	已解除 {0} 个传奇效果。
+Each step: one spell level more (up to 8)	每级多 1 环（最多 8 级）
+Each step: 1 more point of that energy absorbed	每级多吸收 1 点该能量伤害
+Each step: one more attack turned	每级多反射 1 次攻击
+Each step: one spell level more (up to 9)	每级多 1 环（最多 9 级）
+Each step: one more image	每级多 1 个幻影
+One kind of creature	一类生物
+Melee attacks	近战攻击
+Ranged attacks	远程攻击
+Torch	火把
+Longsword	长剑
+Dagger	匕首
+Bow	弓
+Understood in any tongue (+4)	任何语言皆能理解（+4）
+With sound (+2)	附带声音（+2）
+No spoken words (+2)	无需言语（+2）
+No gestures (+2)	无需姿势（+2）
+A day more of casting (−2 each)	施法多花一天（每次 −2）
+Spell level {0} slot	{0} 环法术位
+Spell level {0}: {1}	{0} 环：{1}
+Epic slot	传奇法术位
+Level {0} slot	{0} 环法术位
+Ritual helpers	仪式协助者
+Add a helper	加一位协助者
+Take one helper of this slot out	移除一位这种法术位的协助者
+Each helper is a companion or another player close by who gives up an unused spell slot of that level when you cast.	协助者是施法时在你身旁的同伴或其他玩家，各出一个该环级未用的法术位。
+Contingent: goes off when you are badly hurt (+25)	应急：你受重伤时自动发动（+25）
+Costly material component: 10,000 gold a casting (−4)	昂贵材料成分：每次施法 10,000 金币（−4）
+Those are the remains of a legacy item.	那是一件传古物品的残片。
+That would pass +5: choose a special ability instead.	这会超过 +5：请改选特殊能力。
+That special ability is more than this slot gives.	这个特殊能力超过了这个能力位能给的量。
+The game can't give a special ability this way yet.	游戏暂时还不能用这种方式给予特殊能力。
+Your legacy item is destroyed. Its remains can be repaired and reforged.	你的传古物品被毁了。残片修好后可以重铸。
+Repair the remains first.	要先把残片修好。
+Those aren't the remains of a legacy item.	那不是传古物品的残片。
+Enhancement bonus	增强加值
+Add these abilities	添加这些能力
+Add these abilities to your legacy item? They can't be changed afterwards.	把这些能力加到你的传古物品上？之后不能更改。
+Remains of {0}: {1}, {2} gold.	{0}的残片：{1}，{2} 金币。
+Reforge	重铸
+Pay {0} gold to reforge the legacy item? Its personal costs are paid again.	支付 {0} 金币重铸传古物品？个人代价会重新支付。
+Use +{0} on your next roll	下一次掷骰使用 +{0}
++{0} will be used on your next roll	下一次掷骰会用掉 +{0}
+Click again to keep it for later.	再点一次可留到以后用。
+Declare it before the roll it should count for.	要在掷骰前先宣告。
+Kept bonus	保留的加值
+ClassReason: Requires size {0} or larger.	需要体型：{0}或更大
+ClassReason: Requires arcane caster level {0}.	需要奥术施法者等级 {0}
+ClassReason: Requires divine caster level {0}.	需要神术施法者等级 {0}
+ClassReason: Requires caster level {0}.	需要施法者等级 {0}
+ClassReason: Cannot be taken by a character with a patron deity.	有守护神的角色不能选
+ClassReason: Requires darkvision.	需要黑暗视觉
+ClassReason: Requires a fly speed.	需要飞行速度
+ClassReason: Cannot be taken by a creature of the type {0}.	{0}类生物不能选
+Choose a shadowcaster bonus feat.	选择一项暗影秘使奖励专长。
+{0} speaks your truename. Go to them?	{0} 念出了你的真名。要前往他身边吗？
+Stay here	留下
+A dimensional anchor holds you: you can't answer the call.	次元锚定住了你：你无法回应呼唤。
+You can't cast spells in this body yet.	在这具身体里还不能施法。
+Your spirit is in your phylactery, looking for a body.	你的灵魂在命匣里，正在寻找躯体。
+Return	返回
+Travel there	前往
+You are here.	你正在这里。
+Return first.	请先返回。
+Table-top rules only.	只在纸上规则下有。
+This place is not available.	这个地点目前去不了。
+Not while you are dead.	死亡时不能前往。
+Not during combat.	战斗中不能前往。
+Not with enemies nearby.	附近有敌人，不能前往。
+Travel is not allowed here.	这里不允许传送。
+You are not in a legendary location.	你不在传说地点里。
+Try the challenge again	再试一次挑战
+Endure the week	熬过这一周
+You can't regain arcane spells yet.	你还无法恢复奥术。
+# 魔牙术／高等魔牙术
+Magic Fang only works on a living creature.	魔牙术只能用于活物。
+Which natural weapon does the fang spell take?	魔牙术要加在哪一种天生武器上？
+All natural weapons (+1)	全部天生武器（+1）
+Unarmed strike	徒手打击
+The plane's hold on you is broken: you remember who you were.	位面对你的束缚解开了：你想起了自己是谁。
+Nothing holds you here: there is nothing to undo.	没有什么缠着你：没有需要解开的东西。
+Every maze has a seam somewhere. Search the alleys for the way out.	每座迷宫总有一处缝隙。到小巷里找出路吧。
+You lose the seam: the walls close, and the way out is now somewhere else.	缝隙从你手边溜走了：墙壁合拢，出口换到了别处。
+You do not have the gold a wish costs.	你付不起一发祈愿术的价钱。

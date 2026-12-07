@@ -105,18 +105,22 @@ public class ForkTurnEncounterTests
         var lurker = f.Join("Five").Session.Creature!;      // a's enemy that a doesn't perceive but that sees a
         var hidden = f.Join("Six").Session.Creature!;       // a's enemy, nobody perceives anybody
         var bystander = f.Join("Seven").Session.Creature!;  // neutral
-        var all = new[] { a, b, ally, far, lurker, hidden, bystander };
+        var distant = f.Join("Eight").Session.Creature!;    // a's enemy that hears a, but too far off
+        var all = new[] { a, b, ally, far, lurker, hidden, bystander, distant };
         foreach (var x in all) foreach (var y in all) if (x != y) w.Factions.SetPersonal(x, y, 50);
         foreach (var x in all) { x.Society.Seen.Clear(); x.Society.Heard.Clear(); }
         void Enemies(Creature x, Creature y) { w.Factions.SetPersonal(x, y, 0); w.Factions.SetPersonal(y, x, 0); }
         void Friends(Creature x, Creature y) { w.Factions.SetPersonal(x, y, 100); w.Factions.SetPersonal(y, x, 100); }
-        Enemies(a, b); Enemies(a, lurker); Enemies(a, hidden);
+        Enemies(a, b); Enemies(a, lurker); Enemies(a, hidden); Enemies(a, distant);
         Friends(b, ally); Friends(b, far);
         a.Position = b.Position = bystander.Position = new Vector3(10, 10, 0);
         ally.Position = b.Position + new Vector3(20, 0, 0);
         far.Position = b.Position + new Vector3(0, ForkTurnBased.AllyRange + 25, 0);
         a.Society.Seen.Add(b.Id);
         lurker.Society.Heard.Add(a.Id);
+        lurker.Position = hidden.Position = a.Position + new Vector3(5, 0, 0);
+        distant.Position = a.Position + new Vector3(ForkTurnBased.AllyRange + 25, 0, 0);
+        distant.Society.Heard.Add(a.Id);
 
         var found = turns.Gather(a, b);
         Assert.Equal(new[] { a.Id, b.Id, ally.Id, lurker.Id }.Order(), found.Select(x => x.Creature.Id).Order());

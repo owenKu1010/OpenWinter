@@ -59,7 +59,7 @@ public sealed partial class ForkOwnedMounts
         if (!On(w)) return Classic;
         var mounts = Of(owner);
         if (mounts.FirstOrDefault(m => m.Id == id) is not { } record) return NoSuchMount;
-        if (IsYoung(w, record.Row)) return NotSuited;
+        if (IsYoung(w, record.Row) || record.Legacy) return NotSuited;
         if (GearPrice(w, record.Row, kind, row) is not { } price) return NoSuchRow;
         if (owner.Gold < price) return NoMoney;
         switch (kind)

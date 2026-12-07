@@ -64,7 +64,7 @@ public sealed partial class ForkTemplates
         return false;
     }
 
-    /// <summary>StrikeAs (request 696; "Evil;Magic"): what the creature's natural weapons count as against damage reduction.</summary>
+    /// <summary>StrikeAs (request 696; "Evil;Magic"): what the creature's attacks (natural, unarmed and held weapons, request 767) count as against damage reduction.</summary>
     public static IEnumerable<string> StrikeAs(World w, Creature c)
     {
         foreach (int row in Rows(w, c))
@@ -80,6 +80,9 @@ public sealed partial class ForkTemplates
                 if (SaveNumber(name) == save && Array.FindIndex(names, n => n.Equals(value, StringComparison.OrdinalIgnoreCase)) is >= 0 and var ability) return ability;
         return -1;
     }
+
+    /// <summary>The OnDeath scripts of the creature's templates (request 719), run on it as it dies.</summary>
+    public static IEnumerable<string> DeathScripts(World w, Creature c) => Rows(w, c).Select(row => Cell(w, row, "OnDeath")).Where(s => s.Length > 0).ToList();
 
     /// <summary>The OnHit scripts of the creature's templates (request 707).</summary>
     public static IEnumerable<string> HitScripts(World w, Creature c) => Rows(w, c).Select(row => Cell(w, row, "OnHit")).Where(s => s.Length > 0).ToList();
@@ -153,6 +156,70 @@ public sealed partial class ForkTemplates
                     : words[1].Equals(skills.Get(skill, "Label"), StringComparison.OrdinalIgnoreCase) || words[1].Equals(skills.Get(skill, "KeyAbility"), StringComparison.OrdinalIgnoreCase)) sum += bonus;
             }
         return sum;
+    }
+
+    /// <summary>Creature local string a blueprint or script may set to name its species for <see cref="KinBonus"/>.</summary>
+    public const string SpeciesLocal = "OW_SPECIES";
+
+    /// <summary>
+    /// Kin (request 719, 10; ";": appearance.2da rows, or words a creature's OW_SPECIES may carry): the animals of a template's own
+    /// kind (a werebear's bears and dire bears, MM lycanthropic empathy). KinBonus (4 when empty) is added to checks that
+    /// change such an animal's attitude, and the creature may make them without wild empathy. 0: the target is not its kind.
+    /// </summary>
+    public static int KinBonus(World w, Creature c, Creature target)
+    {
+        if (target == c || w.Resources.TwoDA(Table).ColumnIndex("Kin") < 0) return 0;
+        int best = 0;
+        foreach (int row in Rows(w, c))
+            if (List(Cell(w, row, "Kin")).Any(s => int.TryParse(s, out int look) ? target.AppearanceType == look
+                    : s.Equals(target.Locals.Strings.GetValueOrDefault(SpeciesLocal), StringComparison.OrdinalIgnoreCase)))
+                best = Math.Max(best, w.Resources.TwoDA(Table).ColumnIndex("KinBonus") >= 0 && Int(w, row, "KinBonus") is > 0 and var n ? n : 4);
+        return best;
+    }
+
+    /// <summary>
+    /// FeatUses (request 731, 7; "feat:uses[:requirement]" joined with ';', a <see cref="ForkReq"/> term): while the requirement
+    /// holds the feat has at least that many uses a day (the most of the rows that hold); 0 for no say. Tabletop rules.
+    /// </summary>
+    public static int FeatUsesPerDay(World w, Creature c, int feat, int rank)
+    {
+        if (!c.Locals.Strings.ContainsKey(ListLocal) || !Combat.ForkClassRules.Pnp(w) || w.Resources.TwoDA(Table).ColumnIndex("FeatUses") < 0) return 0;
+        int most = 0;
+        foreach (int row in Rows(w, c))
+            foreach (var entry in List(Cell(w, row, "FeatUses")))
+            {
+                var p = entry.Split(':', 3, StringSplitOptions.TrimEntries);
+                if (p.Length >= 2 && int.TryParse(p[0], out int f) && (f == feat || f == rank) && int.TryParse(p[1], out int uses)
+                    && (p.Length < 3 || ForkReq.Meets(w, c, p[2]))) most = Math.Max(most, uses);
+            }
+        return most;
+    }
+
+    /// <summary>TrackBonus (request 719, 12): added to Survival checks to follow tracks, all templates together.</summary>
+    public static int TrackBonus(World w, Creature c) =>
+        w.Resources.TwoDA(Table).ColumnIndex("TrackBonus") < 0 ? 0 : Rows(w, c).Sum(row => Int(w, row, "TrackBonus"));
+
+    /// <summary>
+    /// What templates (";" labels) do for an animal being trained (request 719, 12): TrickCap (it may know that many tricks, if more
+    /// than three for each point of Intelligence), TrainDC and TrainWeeks (added to the DC and the weeks, -2 and -1: a bright
+    /// beast's), Tricks (";", fork_animaltrick rows it knows from the start).
+    /// </summary>
+    public static (int TrickCap, int Dc, int Weeks, List<int> Tricks) Training(World w, string templates)
+    {
+        int cap = 0, dc = 0, weeks = 0;
+        var tricks = new List<int>();
+        var t = w.Resources.TwoDA(Table);
+        foreach (var label in List(templates))
+        {
+            if (Row(w, label) is not (>= 0 and var row)) continue;
+            int Number(string column) => t.ColumnIndex(column) >= 0 ? Int(w, row, column) : 0;
+            cap = Math.Max(cap, Number("TrickCap"));
+            dc += Number("TrainDC");
+            weeks += Number("TrainWeeks");
+            if (t.ColumnIndex("Tricks") >= 0)
+                tricks.AddRange(List(Cell(w, row, "Tricks")).Select(s => int.TryParse(s, out int n) ? n : -1).Where(n => n >= 0));
+        }
+        return (cap, dc, weeks, tricks);
     }
 
     static readonly (string Name, string Letter)[] Schools =

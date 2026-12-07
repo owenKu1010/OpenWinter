@@ -16,6 +16,17 @@ namespace OpenWinter.Game.Rules;
 public static class ForkAberrantFeats
 {
     public const string VerminfriendLocal = "OW_VERMINFRIEND";
+
+    /// <summary>The Verminfriend feat's label in feat.2da.</summary>
+    public const string VerminfriendFeat = "ZH_Verminfriend";
+
+    /// <summary>Has the local, or the feat itself.</summary>
+    static bool Friend(World w, Creature c)
+    {
+        if (c.Locals.Ints.GetValueOrDefault(VerminfriendLocal) > 0) return true;
+        var feats = w.Resources.TwoDA("feat");
+        return c.Feats.Any(f => feats.Get(f, "LABEL").Equals(VerminfriendFeat, StringComparison.OrdinalIgnoreCase));
+    }
     const string Turned = "OW_VERMIN_TURNED_", Tried = "OW_VERMIN_TRIED_", Spoiled = "OW_VERMIN_SPOILED";
     const int Day = 86400;
     /// <summary><see cref="QuickRecovery"/> answers.</summary>
@@ -68,8 +79,8 @@ public static class ForkAberrantFeats
     public static bool TurnsAway(World w, Creature attacker, GameObject target)
     {
         if (target is not Creature t || !ForkClassRules.Pnp(w)) return false;
-        if (attacker.Locals.Ints.GetValueOrDefault(VerminfriendLocal) > 0 && Marked(w, attacker, Turned + t.Id.ToString("X"))) Mark(w, attacker, Spoiled, Day);
-        if (attacker.Race != CombatK.RaceVermin || t.Locals.Ints.GetValueOrDefault(VerminfriendLocal) <= 0 || Marked(w, t, Spoiled)) return false;
+        if (Friend(w, attacker) && Marked(w, attacker, Turned + t.Id.ToString("X"))) Mark(w, attacker, Spoiled, Day);
+        if (attacker.Race != CombatK.RaceVermin || !Friend(w, t) || Marked(w, t, Spoiled)) return false;
         string id = attacker.Id.ToString("X");
         if (Marked(w, t, Turned + id)) return true;
         if (Marked(w, t, Tried + id)) return false;

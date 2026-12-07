@@ -37,7 +37,9 @@ public static class ForkLuckFeats
         int left = Left(w, c);
         foreach (var r in Rows(w, c).OrderBy(r => r.Cost))
         {
-            if (r.Roll != roll || r.Cost > left) continue;
+            // Request 736-3: a "rankedskill" row is a skill row for skills the creature has ranks in.
+            if (r.Roll != roll && !(roll == "skill" && r.Roll == "rankedskill" && CreatureRules.SkillRank(w, c, skill, baseOnly: true) > 0)) continue;
+            if (r.Cost > left) continue;
             if (r.PerDay > 0 && c.Locals.Ints.GetValueOrDefault(Used + r.Index) >= r.PerDay) continue;
             if (roll == "skill" && r.Skills.Length > 0 && !r.Skills.Split(';').Any(s => int.TryParse(s, out int n) && n == skill)) continue;
             return r;
@@ -57,10 +59,97 @@ public static class ForkLuckFeats
         c.Locals.Touch(name);
     }
 
+    /// <summary>Request 736-2: the player's answer for one kind of roll until the next rest (1 yes, 2 no, 3 being asked).</summary>
+    public const string Preference = "OW_UNTIL_REST_LUCKPREF_";
+
+    static readonly Dictionary<string, string> Names = new()
+    {
+        ["skill"] = "技能检定失败", ["init"] = "先攻掷得低", ["damage"] = "武器伤害掷得低", ["caster"] = "施法者等级检定失败", ["manifester"] = "显能者等级检定失败",
+        ["strengthbreak"] = "破门力量检定失败", ["spelldamage"] = "法术伤害掷得低", ["powerdamage"] = "异能伤害掷得低", ["heal"] = "治疗量掷得低", ["sunder"] = "敌人破坏物品得手", ["redirect"] = "邻近盟友被击中",
+    };
+
+    /// <summary>
+    /// Whether the creature wants luck spent on this kind of roll: always with OW_LUCK_AUTO; a player is asked the first time it could
+    /// be (that roll stands) and the answer holds until it rests.
+    /// </summary>
+    public static bool Wants(World w, Creature c, string roll)
+    {
+        if (c.Locals.Ints.GetValueOrDefault(AutoLocal) > 0) return true;
+        string name = Preference + roll;
+        int answer = c.Locals.Ints.GetValueOrDefault(name);
+        if (answer == 1) return true;
+        if (answer != 0 || !c.HasPlayer || w.Output == null) return false;
+        void Keep(int value) { c.Locals.Ints[name] = value; c.Locals.Touch(name); }
+        Keep(3);
+        string what = Names.GetValueOrDefault(roll, roll);
+        w.After(0, () => ForkPrompt.Choose(w, c, $"幸运：以后（到休息为止）{what}时自动花幸运点吗？（剩 {Left(w, c)} 点）", ["自动使用", "不用"], i => Keep(i == 0 ? 1 : 2)));
+        return false;
+    }
+
+    /// <summary>Spends luck on a roll of this kind if the creature has a feat for it and wants to.</summary>
+    public static bool Take(World w, Creature c, string roll, int skill = -1) =>
+        !ForkLegendLoc.NoLuck(w, c) && Usable(w, c, roll, skill) != null && Wants(w, c, roll) && Spend(w, c, roll, skill);
+
+    /// <summary>A d20 of this kind: rolled again, and the second kept, when it is 10 or less and luck is taken.</summary>
+    public static int Die(World w, Creature c, string roll, int die, Func<int> again) => die <= 10 && Take(w, c, roll) ? again() : die;
+
+    /// <summary>Request 736-5 (unbelievable luck): with luck points left, +2 luck on the lowest base save.</summary>
+    public static int LowSave(World w, Creature c, int save) =>
+        save is >= 1 and <= 3 && Rows(w, c).Any(r => r.Roll == "unbelievable") && Left(w, c) > 0 && !ForkLegendLoc.NoLuck(w, c)
+        && CreatureRules.BaseSave(w, c, save) == Math.Min(CreatureRules.BaseSave(w, c, 1), Math.Min(CreatureRules.BaseSave(w, c, 2), CreatureRules.BaseSave(w, c, 3))) ? 2 : 0;
+
+    /// <summary>The attack whose damage is being dealt (set by combat), for good karma.</summary>
+    [ThreadStatic] internal static Combat.AttackOutcome? Blow;
+
+    /// <summary>Request 743-2: +5 luck on the saves of the creature's items while it has luck points for the feat that guards them.</summary>
+    public static int ItemGuard(World w, Creature c) => Rows(w, c).Any(r => r.Roll == "sunder") && Left(w, c) > 0 && !ForkLegendLoc.NoLuck(w, c) ? 5 : 0;
+
+    /// <summary>
+    /// Requests 736-4 and 743-3 (good karma, "redirect"): an attack that hits an adjacent friend is turned on the creature with the
+    /// feat, which must be within the attacker's reach (a ranged attack: its area). The same attack roll goes against the new target's
+    /// armour class: a hit deals half as much again, a miss deals nothing. True when the friend was spared.
+    /// </summary>
+    public static bool Redirect(World w, Creature hit, uint damager, IReadOnlyDictionary<int, int> byType)
+    {
+        if (Blow is not { } o || o.Context.Target != hit || hit.Area == null || damager == hit.Id || !Combat.ForkClassRules.Pnp(w)
+            || w.Resources.TwoDA(Table) is not { RowCount: > 0 }) return false;
+        var attack = o.Context;
+        var combat = w.System<Combat.CombatSystem>();
+        var guard = hit.Area.Objects.OfType<Creature>().FirstOrDefault(g => g != hit && g.Id != damager && !g.IsDead && !g.IsDying
+            && System.Numerics.Vector3.Distance(g.Position, hit.Position) <= 2.5f && w.Factions.IsFriendOf(g, hit) && !w.Factions.IsEnemyOf(g, hit)
+            && (attack.Ranged || combat.Threatens(attack.Attacker, g)) && byType.Values.Any(v => v > 0) && Take(w, g, "redirect"));
+        if (guard == null) return false;
+        Blow = null;
+        var against = combat.Rules.Context(attack.Attacker, guard, attack.Weapon, false, attack.Dice);
+        if (o.Roll == 20 || o.Roll != 1 && o.Roll + o.AttackBonus >= combat.Rules.ArmorClass(against))
+            HitPoints.Damage(w, guard, damager, byType.ToDictionary(x => x.Key, x => x.Value > 0 ? x.Value * 3 / 2 : x.Value));
+        return true;
+    }
+
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<World, Dictionary<(uint Caster, int Spell), double>> PaidCasts = new();
+
+    /// <summary>
+    /// Request 741: a spell script's damage or healing dice. A total under the average is rolled again; one point pays for the whole
+    /// casting (the dice that follow it within a few seconds are rolled again free when they are low).
+    /// </summary>
+    public static int SpellDice(World w, Creature c, int spell, int sides, int count, int total, Func<int> again)
+    {
+        if (spell < 0 || total * 2 >= Math.Max(1, count) * (sides + 1) || !Rows(w, c).Any(r => r.Roll is "spelldamage" or "powerdamage" or "heal")) return total;
+        var spells = w.Resources.TwoDA("spells");
+        string label = spells.Get(spell, "Label").Replace("_", "");
+        bool heal = new[] { "Cure", "MassCure", "Heal", "MassHeal" }.Any(x => label.StartsWith(x, StringComparison.OrdinalIgnoreCase));
+        if (!heal && spells.GetInt(spell, "HostileSetting", 0) != 1) return total;
+        var paid = PaidCasts.GetOrCreateValue(w);
+        if (paid.TryGetValue((c.Id, spell), out double until) && until > w.RuleTime) return again();
+        if (!Take(w, c, heal ? "heal" : ForkPowerResistance.Answers(w, spell) ? "powerdamage" : "spelldamage")) return total;
+        paid[(c.Id, spell)] = w.RuleTime + 3;
+        return again();
+    }
+
     /// <summary>Spends on a thing a feat of this creature's can do (a script's own reroll). False: no feat, points or uses for it.</summary>
     public static bool Spend(World w, Creature c, string roll, int skill = -1)
     {
-        if (Usable(w, c, roll.Trim().ToLowerInvariant(), skill) is not { } r) return false;
+        if (ForkLegendLoc.NoLuck(w, c) || Usable(w, c, roll.Trim().ToLowerInvariant(), skill) is not { } r) return false;   // request 730
         Pay(c, r);
         return true;
     }
@@ -87,7 +176,7 @@ public static class ForkLuckFeats
     public static int Reroll(World w, Creature c, int id)
     {
         var log = w.System<ForkRollLog>();
-        if (log.Of(id) is not { } e || For(w, c, e) is not { } use) return -1;
+        if (ForkLegendLoc.NoLuck(w, c) || log.Of(id) is not { } e || For(w, c, e) is not { } use) return -1;
         Pay(c, use.Row);
         var dice = log.Dice;
         if (use.Twenty) log.Dice = _ => 20;

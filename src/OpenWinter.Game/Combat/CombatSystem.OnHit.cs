@@ -23,10 +23,10 @@ public sealed partial class CombatSystem
                 if (p.Type == CombatK.IpOnHit) OnHitEffect(a, p);
                 else if (p.Type == CombatK.IpOnHitCastSpell) CastOnHit(a.Attacker, a.Target, source, p);
             }
-        // Armour (and shields) cast their on-hit spell at melee attackers.
+        // Armour (and shields, and a creature's hide: request 728, as the original) cast their on-hit spell at melee attackers.
         if (!a.Ranged && a.Target is Creature tc && !tc.IsDead)
-            foreach (int slot in new[] { EquipSlot.Chest, EquipSlot.LeftHand })
-                if (tc.Equipment.TryGetValue(slot, out var worn) && (slot == EquipSlot.Chest || !r.IsWeapon(worn)))
+            foreach (int slot in new[] { EquipSlot.Chest, EquipSlot.LeftHand, EquipSlot.CreatureArmour })
+                if (tc.Equipment.TryGetValue(slot, out var worn) && (slot != EquipSlot.LeftHand || !r.IsWeapon(worn)))
                     foreach (var p in worn.Properties.ToList())
                         if (p.Type == CombatK.IpOnHitCastSpell && Inventory.ItemPropertyEffects.Active(p)) CastOnHit(tc, a.Attacker, worn, p);
     }

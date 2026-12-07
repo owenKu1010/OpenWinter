@@ -22,6 +22,39 @@ public static class ForkSizeChange
     /// <summary>Request 685: creature local ints: the size categories it has for good over its own (a template's), and how large they draw it (permille).</summary>
     public const string OwnShiftLocal = "OW_SIZE_OWN", OwnScaleLocal = "OW_SIZE_OWNSCALE";
 
+    /// <summary>Request 742: creature local int: the size categories the form it is in (fork_form SizeStep) adds.</summary>
+    public const string FormShiftLocal = "OW_SIZE_FORM";
+    public const int Colossal = 7;
+
+    /// <summary>
+    /// Request 742: the size a form takes the creature to, that many categories from its own, or back (0). Over a polymorph
+    /// too: the size counts from the creature's own, not the shape's. Its weapons, natural ones also, roll the new size's dice.
+    /// </summary>
+    public static void SetFormStep(World w, Creature c, int step)
+    {
+        if (step == 0 && !c.Locals.Ints.ContainsKey(FormShiftLocal)) return;
+        int always = c.Locals.Ints.GetValueOrDefault(OwnShiftLocal);
+        if (step != 0)
+        {
+            CreatureRules.EnsureInit(w, c);
+            int size = c.PolymorphForm?.OldSize ?? c.Size - c.SizeShift + always;
+            step = Math.Clamp(size + step, Smallest, Colossal) - size;
+        }
+        if (step == 0) c.Locals.Ints.Remove(FormShiftLocal); else c.Locals.Ints[FormShiftLocal] = step;
+        c.Locals.Touch(FormShiftLocal);
+        if (c.PolymorphForm is { } p) { c.Size = p.OldSize + step; c.SizeShift = always + step; }
+        else Sync(w, c);
+        w.MarkChanged(c);
+    }
+
+    /// <summary>The polymorph has ended and put the creature's size back: a form's step goes with the shape.</summary>
+    public static void Unshaped(Creature c)
+    {
+        if (!c.Locals.Ints.Remove(FormShiftLocal)) return;
+        c.Locals.Touch(FormShiftLocal);
+        c.SizeShift = c.Locals.Ints.GetValueOrDefault(OwnShiftLocal);
+    }
+
     static bool Ours(Effect e) => e.Tag is LargerTag or SmallerTag;
 
     /// <summary>The size categories and the drawn scale the creature's effects ask for, leaving one of them out (the one being removed). An effect that carries neither (older ones) is one step, drawn twice as large or half.</summary>
@@ -54,7 +87,7 @@ public static class ForkSizeChange
             return Countered;
         }
         int own = c.Size - c.SizeShift + c.Locals.Ints.GetValueOrDefault(OwnShiftLocal);
-        int steps = Math.Clamp(own + step, Smallest, Largest) - own;                  // the categories stop at the ends
+        int steps = Math.Clamp(own + step, Smallest, Colossal) - own;                 // the categories stop at the ends (6 gargantuan, 7 colossal: request 748)
         if (steps == 0 && scale <= 0f) return NotApplicable;
         if (scale <= 0f) scale = MathF.Pow(ScaleStep, step);
         End(w, c);                                                       // the same way again: the new one replaces it
@@ -93,7 +126,15 @@ public static class ForkSizeChange
     /// <summary>Makes the size what the effects on the creature say (also after a load, which brings the effects but the creature's own size).</summary>
     public static void Sync(World w, Creature c, Effect? without = null)
     {
+        int form = c.Locals.Ints.GetValueOrDefault(FormShiftLocal);
+        if (c.PolymorphForm is { } shape && form != 0)
+        {
+            c.Size = shape.OldSize + form;
+            c.SizeShift = c.Locals.Ints.GetValueOrDefault(OwnShiftLocal) + form;
+            return;
+        }
         var (want, scale) = c.PolymorphForm != null ? (0, 1f) : Wanted(c, without);
+        want += c.PolymorphForm != null ? 0 : form;
         if (c.PolymorphForm == null && c.Locals.Ints.GetValueOrDefault(OwnShiftLocal) is not 0 and var always)
         {
             want += always;

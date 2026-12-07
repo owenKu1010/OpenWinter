@@ -98,6 +98,7 @@ public partial class Main
         GD.Print($"[verify] craftworld scale 200: raw {plainRaw} normally, paid {gold - maker.Gold}");
         locals.Remove(ForkCraftSwitches.Scale);
         win.Visible = false;
-        await VerifyCraftUse(world, maker);
+        if (System.Environment.GetEnvironmentVariable("OW_VERIFY_CRAFT_MORE") is { Length: > 0 }) await VerifyCraftMore(dir, world, maker);
+        else await VerifyCraftUse(world, maker);
     }
 }

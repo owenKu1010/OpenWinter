@@ -85,7 +85,8 @@ public partial class AreaView
         if (data == null && _tileContent != null && _tileSet != null)
             _tileContent.WarnOnce($"tile {Info.Tiles[i].Id} of {Info.Tileset}: model '{_tileSet.Get($"TILE{Info.Tiles[i].Id}", "Model")}' not found; tile not drawn");
         if (data == null || _tileContent == null || _tilesRoot == null) return;
-        var built = ModelBuilder.BuildStatic(data, _tileContent.Materials, shareMeshes: true);
+        var (loops, moving) = WorldFx.Logic.TileLoops.Of(data, Info.Tiles[i].AnimLoops);
+        var built = ModelBuilder.BuildStatic(data, _tileContent.Materials, shareMeshes: true, leaveOut: moving);
         built.Root.Transform = TileTransform(i);
         built.Root.Name = $"Tile{i}_{built.Root.Name}";
         var globals = data.RestGlobals();
@@ -115,6 +116,7 @@ public partial class AreaView
             details.AddChild(child);
         }
         built.Root.AddChild(details);
+        if (moving.Count > 0) details.AddChild(ModelBuilder.BuildMoving(data, _tileContent.Materials, moving, loops));
         _tileSourceRoots[i] = details;
         ColorTileLights(i);
         _tilesRoot.AddChild(built.Root);

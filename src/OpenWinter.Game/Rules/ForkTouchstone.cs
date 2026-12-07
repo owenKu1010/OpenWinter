@@ -8,7 +8,8 @@ namespace OpenWinter.Game.Rules;
 /// <summary>
 /// The Touchstone feat (Sandstorm): a link to a far place of power. The character travels there from the adventurer's
 /// handbook (the journey passes off screen), meets the site's recharge condition and gains its base ability and a number
-/// of uses of its higher-order ability. Only one link is held at a time. PnP rules only.
+/// of uses of its higher-order ability. One link is held for each time the feat is taken; a new site may take the place
+/// of an old link. PnP rules only.
 /// <para>
 /// The book gives no travel time or price; <see cref="TravelDays"/> and <see cref="TravelGold"/> are the engine's. The
 /// first link costs a day, 10 XP and 250 gp, as in the book. Not acted out: the sites' encounters.
@@ -64,7 +65,22 @@ public static class ForkTouchstone
 
     public static bool Has(World w, Creature c) => FeatId(w) is > 0 and var feat && CreatureRules.HasFeat(w, c, feat, ignoreUses: true);
 
-    public static Site? Linked(Creature c) => Sites.FirstOrDefault(s => s.Id == c.Locals.Ints.GetValueOrDefault(SiteLocal));
+    public static Site? Linked(Creature c, int link = 0) => Sites.FirstOrDefault(s => s.Id == c.Locals.Ints.GetValueOrDefault(At(SiteLocal, link)));
+
+    /// <summary>The local of a link: the first keeps the bare name.</summary>
+    public static string At(string local, int link) => link == 0 ? local : local + "_" + link;
+
+    /// <summary>How many links the character may hold: one each time the feat was taken.</summary>
+    public static int Links(World w, Creature c) => Math.Clamp(FeatId(w) is > 0 and var feat ? c.Feats.Count(f => f == feat) : 0, 1, Sites.Length);
+
+    /// <summary>The link a journey to that site fills: the one already there, else a free one, else the one to give up.</summary>
+    static int LinkFor(World w, Creature c, int site, int giveUp)
+    {
+        int links = Links(w, c);
+        for (int i = 0; i < links; i++) if (Linked(c, i)?.Id == site) return i;
+        for (int i = 0; i < links; i++) if (Linked(c, i) == null) return i;
+        return Math.Clamp(giveUp, 0, links - 1);
+    }
 
     static int Today(World w) => (int)w.Clock.DayNumber;
 
@@ -87,7 +103,7 @@ public static class ForkTouchstone
     }
 
     /// <summary>Travels to the site, tries its recharge condition and, meeting it, links and fills the uses.</summary>
-    public static Error Travel(World w, Creature c, int id)
+    public static Error Travel(World w, Creature c, int id, int giveUp = 0)
     {
         var error = CheckTravel(w, c);
         if (error != Error.None) return error;
@@ -103,11 +119,12 @@ public static class ForkTouchstone
             CreatureRules.SetXP(w, c, c.Experience - LinkXp);
             c.Locals.Ints[LinkedLocal] = 1;
         }
-        Unlink(w, c);
-        c.Locals.Ints[SiteLocal] = site.Id;
-        c.Locals.Ints[UsesLocal] = site.Uses;
-        c.Locals.Ints.Remove(HighDayLocal);
-        if (site.Id == 6) Insight(w, c);
+        int link = LinkFor(w, c, site.Id, giveUp);
+        Unlink(w, c, link);
+        c.Locals.Ints[At(SiteLocal, link)] = site.Id;
+        c.Locals.Ints[At(UsesLocal, link)] = site.Uses;
+        c.Locals.Ints.Remove(At(HighDayLocal, link));
+        if (site.Id == 6) Insight(w, c, link);
         return Error.None;
     }
 
@@ -129,10 +146,11 @@ public static class ForkTouchstone
         }
     }
 
-    static void Unlink(World w, Creature c)
+    static void Unlink(World w, Creature c, int link)
     {
         var effects = w.System<EffectSystem>();
-        foreach (var e in c.Effects.Where(e => e.Tag == EffectTag).ToList()) effects.Remove(c, e);
+        string tag = At(EffectTag, link);
+        foreach (var e in c.Effects.Where(e => e.Tag == tag).ToList()) effects.Remove(c, e);
     }
 
     // ------------------------------------------------------------------ the abilities
@@ -169,14 +187,14 @@ public static class ForkTouchstone
     }
 
     /// <summary>The base ability, once a day. <paramref name="choice"/> picks among a site's spells.</summary>
-    public static Error UseBase(World w, Creature c, int choice = 0, GameObject? target = null)
+    public static Error UseBase(World w, Creature c, int choice = 0, GameObject? target = null, int link = 0)
     {
         var error = Common(w, c);
         if (error == Error.InCombat) error = Error.None;
         if (error != Error.None) return error;
-        if (Linked(c) is not { } site) return Error.NoLink;
+        if (Linked(c, link) is not { } site) return Error.NoLink;
         if (site.Id == 6) return Error.None;                                  // always on
-        if (c.Locals.Ints.GetValueOrDefault(BaseDayLocal) == Today(w) + 1) return Error.Used;
+        if (c.Locals.Ints.GetValueOrDefault(At(BaseDayLocal, link)) == Today(w) + 1) return Error.Used;
         var spells = BaseSpells(site);
         if (spells.Length > 0)
         {
@@ -185,23 +203,23 @@ public static class ForkTouchstone
         }
         else if (site.Id == 2) ForkSizeChange.Change(w, c, 1, 60f, c.Id, CharacterLevel(c));
         else if (Concentrates(w, c)) Stone(w, c, site, 3600f);               // away from the place: Concentration DC 15
-        c.Locals.Ints[BaseDayLocal] = Today(w) + 1;
+        c.Locals.Ints[At(BaseDayLocal, link)] = Today(w) + 1;
         return Error.None;
     }
 
     /// <summary>The higher-order ability: one of the uses filled at the site.</summary>
-    public static Error UseHigher(World w, Creature c, GameObject? target = null)
+    public static Error UseHigher(World w, Creature c, GameObject? target = null, int link = 0)
     {
         var error = Common(w, c);
         if (error == Error.InCombat) error = Error.None;
         if (error != Error.None) return error;
-        if (Linked(c) is not { } site) return Error.NoLink;
-        int uses = c.Locals.Ints.GetValueOrDefault(UsesLocal);
+        if (Linked(c, link) is not { } site) return Error.NoLink;
+        int uses = c.Locals.Ints.GetValueOrDefault(At(UsesLocal, link));
         if (uses < 1) return Error.NoUses;
-        if (site.Weekly && c.Locals.Ints.GetValueOrDefault(HighDayLocal) is > 0 and var last && Today(w) + 1 - last < 7) return Error.Used;
+        if (site.Weekly && c.Locals.Ints.GetValueOrDefault(At(HighDayLocal, link)) is > 0 and var last && Today(w) + 1 - last < 7) return Error.Used;
         switch (site.Id)
         {
-            case 1: w.Output?.SendMessage(c, "Food and clean water appear."); break;   // the game has no hunger
+            case 1: Provide(w, c); break;
             case 2: ForkSizeChange.Change(w, c, 1, 8 * 3600f, c.Id, CharacterLevel(c)); break;
             case 4: Stone(w, c, site, 24 * 3600f); break;
             default:
@@ -209,15 +227,29 @@ public static class ForkTouchstone
                 if (!ForkCastAs.Cast(w, c, spell, target ?? c, c.Location, CharacterLevel(c))) return Error.Target;
                 break;
         }
-        c.Locals.Ints[UsesLocal] = uses - 1;
-        c.Locals.Ints[HighDayLocal] = Today(w) + 1;
+        c.Locals.Ints[At(UsesLocal, link)] = uses - 1;
+        c.Locals.Ints[At(HighDayLocal, link)] = Today(w) + 1;
         return Error.None;
     }
 
-    static void Put(World w, Creature c, string type, float seconds, params int[] ints)
+    /// <summary>Create Food and Water: the character and the companions by them are fed and watered.</summary>
+    static void Provide(World w, Creature c)
+    {
+        var weather = w.System<ForkWeatherSystem>();
+        foreach (var o in Society.AssociateService.AllAssociates(w, c).Prepend(c).Where(o => o.Area == c.Area && !o.IsDead).ToList())
+        {
+            weather.Eat(o);
+            weather.Drink(o);
+        }
+        w.Output?.SendMessage(c, "Food and clean water appear.");
+    }
+
+    static void Put(World w, Creature c, string type, float seconds, params int[] ints) => Put(w, c, EffectTag, type, seconds, ints);
+
+    static void Put(World w, Creature c, string tag, string type, float seconds, int[] ints)
     {
         var k = EffectConstants.Of(w);
-        var e = new Effect { Type = k["EFFECT_TYPE_" + type], SubType = k.Supernatural, Creator = c.Id, SpellId = -1, Tag = EffectTag };
+        var e = new Effect { Type = k["EFFECT_TYPE_" + type], SubType = k.Supernatural, Creator = c.Id, SpellId = -1, Tag = tag };
         for (int i = 0; i < ints.Length && i < e.Ints.Length; i++) e.Ints[i] = ints[i];
         w.System<EffectSystem>().Apply(e, seconds > 0 ? k.Temporary : k.Permanent, c, seconds);
     }
@@ -235,11 +267,11 @@ public static class ForkTouchstone
     }
 
     /// <summary>City of the Dead: +1 on every Charisma skill while linked.</summary>
-    static void Insight(World w, Creature c)
+    static void Insight(World w, Creature c, int link)
     {
         var skills = w.Resources.TwoDA("skills");
         for (int i = 0; i < skills.RowCount; i++)
-            if (skills.Get(i, "KeyAbility").Equals("CHA", StringComparison.OrdinalIgnoreCase)) Put(w, c, "SKILL_INCREASE", 0, i, 1);
+            if (skills.Get(i, "KeyAbility").Equals("CHA", StringComparison.OrdinalIgnoreCase)) Put(w, c, At(EffectTag, link), "SKILL_INCREASE", 0, [i, 1]);
     }
 
     // ------------------------------------------------------------------ the handbook's menu
@@ -254,17 +286,29 @@ public static class ForkTouchstone
         var common = Common(w, c);
         if (common is Error.Off or Error.NoFeat) { Say(common); return; }
         var options = new List<(string Text, Action Do)> { ("Travel to a touchstone", () => TravelMenu(w, c)) };
-        if (Linked(c) is { } site)
+        void Abilities(int link, Site site)
         {
             var spells = BaseSpells(site);
             if (spells.Length > 0)
                 foreach (var (label, i) in spells.Select((s, i) => (s, i)))
-                    options.Add(($"Base ability: {label.Replace('_', ' ')}", () => Say(UseBase(w, c, i))));
-            else if (site.Id != 6) options.Add(("Base ability", () => Say(UseBase(w, c))));
-            options.Add(("Higher ability", () => Say(UseHigher(w, c))));
+                    options.Add(($"Base ability: {label.Replace('_', ' ')}", () => Say(UseBase(w, c, i, null, link))));
+            else if (site.Id != 6) options.Add(("Base ability", () => Say(UseBase(w, c, 0, null, link))));
+            options.Add(("Higher ability", () => Say(UseHigher(w, c, null, link))));
         }
-        string head = Linked(c) is { } s ? $"{s.Name} ({c.Locals.Ints.GetValueOrDefault(UsesLocal)})" : "Touchstone";
-        ForkPrompt.Choose(w, c, head, options.Select(o => o.Text).ToList(), i => options[i].Do());
+        void Show(string head) => ForkPrompt.Choose(w, c, head, options.Select(o => o.Text).ToList(), i => options[i].Do());
+        string Head(int link, Site site) => $"{site.Name} ({c.Locals.Ints.GetValueOrDefault(At(UsesLocal, link))})";
+
+        var held = Enumerable.Range(0, Links(w, c)).Where(n => Linked(c, n) != null).Select(n => (Link: n, Site: Linked(c, n)!)).ToList();
+        if (held.Count == 1) { Abilities(held[0].Link, held[0].Site); Show(Head(held[0].Link, held[0].Site)); return; }
+        // More than one link: pick the place first, then what to draw from it.
+        foreach (var (link, site) in held)
+            options.Add((site.Name, () =>
+            {
+                options.Clear();
+                Abilities(link, site);
+                Show(Head(link, site));
+            }));
+        Show("Touchstone");
     }
 
     static void TravelMenu(World w, Creature c)
@@ -273,8 +317,15 @@ public static class ForkTouchstone
         if (error != Error.None) { w.Output?.SendMessage(c, Text(error)); return; }
         ForkPrompt.Choose(w, c, "Which touchstone? The journey takes three days and 100 gold.", Sites.Select(s => s.Name).ToList(), i =>
         {
-            var result = Travel(w, c, Sites[i].Id);
-            w.Output?.SendMessage(c, result == Error.None ? "The link is forged." : Text(result));
+            void Go(int giveUp)
+            {
+                var result = Travel(w, c, Sites[i].Id, giveUp);
+                w.Output?.SendMessage(c, result == Error.None ? "The link is forged." : Text(result));
+            }
+            var held = Enumerable.Range(0, Links(w, c)).Select(n => Linked(c, n)).ToList();
+            if (held.Count > 1 && held.All(h => h != null && h.Id != Sites[i].Id))
+                ForkPrompt.Choose(w, c, "Which link will you give up for it?", held.Select(h => h!.Name).ToList(), Go);
+            else Go(0);
         });
     }
 }

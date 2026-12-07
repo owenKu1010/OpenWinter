@@ -31,7 +31,7 @@ sealed record PlaceableSpec(string Tag, string Template, float[] At, float Facin
 /// <summary>A creature put down just as its blueprint (from a hak) makes it: its tag, scripts, conversation and locals kept.</summary>
 sealed record PersonSpec(string Template, float[] At, float Facing = 270, string? Tag = null, string? Name = null, int Appearance = -1, bool Silent = false);
 /// <summary>A rectangle on the ground, by its middle; ints tell its script what it stands for.</summary>
-sealed record TriggerSpec(string Tag, float[] At, float[] Size, string OnEnter, Dictionary<string, int>? Ints = null);
+sealed record TriggerSpec(string Tag, float[] At, float[] Size, string OnEnter, Dictionary<string, int>? Ints = null, Dictionary<string, string>? Strings = null);
 sealed record JournalEntrySpec(int Id, string Text, bool End = false);
 sealed record JournalSpec(string Tag, string Name, List<JournalEntrySpec> Entries);
 sealed record StoreSpec(string Tag, string Template, float[] At, float Facing, string Name, Dictionary<string, string>? Strings = null);
@@ -297,7 +297,7 @@ static class Build
             float x = t.Size[0] / 2, y = t.Size[1] / 2;
             git.GetList("TriggerList").Add(new GffStruct(1).SetString("Tag", t.Tag).SetResRef("TemplateResRef", "newgeneric").SetLocString("LocalizedName", new LocString(t.Tag))
                 .SetInt("Type", 0).SetString("LinkedTo", "").SetByte("LinkedToFlags", 0).SetByte("Cursor", 0).SetDWord("Faction", 1).SetFloat("HighlightHeight", 0)
-                .SetResRef("ScriptOnEnter", t.OnEnter).SetList("VarTable", Variables(t.Ints, null))
+                .SetResRef("ScriptOnEnter", t.OnEnter).SetList("VarTable", Variables(t.Ints, t.Strings))
                 .SetFloat("XPosition", t.At[0]).SetFloat("YPosition", t.At[1]).SetFloat("ZPosition", a.Ground).SetFloat("XOrientation", 0).SetFloat("YOrientation", 0)
                 .SetList("Geometry", new[] { (-x, -y), (x, -y), (x, y), (-x, y) }.Select(c => new GffStruct(3).SetFloat("PointX", c.Item1).SetFloat("PointY", c.Item2).SetFloat("PointZ", 0)).ToList()));
         }

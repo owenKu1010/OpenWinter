@@ -33,7 +33,7 @@ public static class ForkExtraCasterLevels
     /// <summary>The caster levels the creature has in the class from these sources (0 none).</summary>
     public static int For(World w, Creature c, int cls)
     {
-        int n = Dragon(w, c, cls);
+        int n = Dragon(w, c, cls) + ForkRaceCast.Levels(w, c, cls);
         foreach (var p in Providers) n += p(w, c, cls);
         return Math.Max(0, n);
     }

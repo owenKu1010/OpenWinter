@@ -3,6 +3,7 @@ python -X utf8 -I -B newsys_g11_batch13.py
 只写效果表（不新增专长、不新增变体）：专长号都是已有的。
 """
 import os
+import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, 'g11_variants', 'manual13')
 os.makedirs(OUT, exist_ok=True)
@@ -124,7 +125,7 @@ FEAT_GRANT = [
 wr('fork_spellpick', ['Class', 'Level', 'Feat', 'Count', 'Lists', 'LevelAdd'], [(10, '', 28496, 1, 'OWN', ''), (62, 3, 29027, 1, 'Wiz_Sorc', 1)])
 
 # 复仇者德鲁伊的狂暴次数（Feat Class Level MinLevel Uses；德鲁伊＝职业行 3）
-wr('fork_featlevel', ['Feat', 'Class', 'Level', 'MinLevel', 'Uses'], [(28936, 3, 0, 6, 1), (28936, 3, 0, 11, 1), (28936, 3, 0, 16, 1)])
+wr('fork_featlevel', ['Feat', 'Class', 'Level', 'MinLevel', 'Uses'], [(29102, 0, 0, 4, 1), (29102, 0, 0, 8, 1), (29102, 0, 0, 12, 1), (29102, 0, 0, 16, 1), (29102, 0, 0, 20, 1), (28936, 3, 0, 6, 1), (28936, 3, 0, 11, 1), (28936, 3, 0, 16, 1), (29026, 59, 0, 8, 1), (29026, 59, 0, 12, 1), (29026, 59, 0, 16, 1), (29026, 59, 0, 20, 1), (29057, 0, 0, 10, 1), (29057, 0, 0, 13, 1), (29057, 0, 0, 16, 1), (29057, 0, 0, 19, 1), (29108, 6, 0, 11, 1), (29108, 6, 0, 18, 1)])
 
 # ---- UA 偏好自然环境（巡林客）：每种环境一个标记专长，站在该地形时 躲藏5 聆听6 潜行8 侦察17 生存39 与知识自然51（地下用知识地城52）+2 ----
 # 引擎地形没有森林／沙漠的亚种之分：寒带沙漠（冻原）用 Frozen，温带与热带沙漠用 Desert，森林合成一个。Terrain 条件要 zh-api-combat。
@@ -143,3 +144,44 @@ for f, t, zh in ENV:
     if not any(l.split(chr(9))[0] == str(f) for l in _ft):
         _ft.append(chr(9).join([str(f), 'Favored Environment ' + t, '偏好环境：' + zh, '偏好自然环境巡林客：身处%s时躲藏、聆听、潜行、侦察、生存与知识(%s)检定+2' % (zh, '地城' if t == 'Underground' else '自然'), 'MARKER', '', '']))
 open(_fp, 'w', encoding='utf-8', newline=chr(10)).write(chr(10).join(_ft) + chr(10))
+
+# ---- 奥术特技（CM／PHB2 游荡剑客；需求 733 的 Rounds）：五个自选标记专长，各给一个迅捷类法术 ----
+STUNT = [(28890, 'Blur', '朦胧术', 3208), (28891, 'Expeditious Retreat', '脚底抹油', 456), (28892, 'Feather Fall', '羽落术', 20278),
+         (28893, 'Jump', '跳跃术', 2070), (28894, 'Spider Climb', '蛛行术', 20473)]
+wr('ow_pick_swb_stunt', ['FeatIndex'], [(f,) for f, _, _, _ in STUNT])
+_fp = os.path.join(OUT, 'feats.tsv')
+_ft = open(_fp, encoding='utf-8').read().splitlines()
+for f, en, zh, _ in STUNT:
+    if not any(l.split(chr(9))[0] == str(f) for l in _ft):
+        _ft.append(chr(9).join([str(f), 'Arcane Stunt: ' + en, '奥术特技：' + zh,
+                                '奥术特技：以迅捷动作施放%s，持续1轮（11级2轮，20级3轮）。所有特技合计每日1＋智力调整值次。' % zh, 'MARKER', '', '']))
+open(_fp, 'w', encoding='utf-8', newline=chr(10)).write(chr(10).join(_ft) + chr(10))
+
+# ---- 617 fork_spelllike（J6 ApiLevel 474）：诅咒破除者（CM 完美巫师）移除诅咒每周 1 次，6 级起每三级多 1 次；一级一行，次数相加 ----
+import sys as _s
+_s.path.insert(0, os.path.join(HERE, 'g11_variants', 'spells'))
+import gen_forms as _gf
+import pool_spells as _ps
+wr('fork_spelllike', ['Spell', 'AtWill', 'Uses', 'CL', 'Swift', 'Variant', 'Req', 'Per', 'Pool', 'Feat', 'Rounds'],
+   [(146, '****', 1, 'Paladin', '****', 'CurseBreaker', 'Paladin:%d' % n, 'week', '****', '****', '****') for n in (6, 9, 12, 15, 18)] +
+   [(sp, a, '****', '****', sw, v, req, '****', '****', '****', '****') for sp, a, sw, v, req in _gf.spelllike_rows()] +
+   [(sp, '****', uses, cl, '****', v, req, '****', pool, '****', '****') for sp, uses, cl, v, req, pool in _ps.spelllike_rows() + _ps.BORROW] +
+   [(sp, '****', '1+INT', '60', 1, 'ArcaneStunt', '****', '****', 'g11_stunt', f, '1;60:11=2;60:20=3') for f, _, _, sp in STUNT])
+
+# ---- 变体主动能力（spells/，法术行 21753 起）：动作种类 ----
+wr('fork_spellaction', ['Feat', 'Spell', 'School', 'Cost', 'Uses', 'Local'], [('', 21753, '', 'Standard', '', ''), ('', 21754, '', 'Free', '', ''), ('', 21755, '', 'Free', '', ''), ('', 21756, '', 'FullRound', '', ''), ('', 21757, '', 'FullRound', '', ''), ('', 21758, '', 'FullRound', '', ''), ('', 21759, '', 'Standard', '', ''), ('', 21760, '', 'Standard', '', ''), ('', 21761, '', 'Free', '', ''), ('', 21762, '', 'Free', '', ''), ('', 21763, '', 'Standard', '', ''), ('', 21764, '', 'Immediate', '', ''), ('', 21765, '', 'Immediate', '', ''), ('', 21766, '', 'Standard', '', ''), ('', 21767, '', 'Swift', '', ''), ('', 21768, '', 'Standard', '', ''), ('', 21769, '', 'Immediate', '', ''), ('', 21770, '', 'Immediate', '', ''), ('', 21771, '', 'Immediate', '', ''), ('', 21772, '', 'Immediate', '', ''), ('****', 21773, '****', 'Swift', '****', '****'), ('****', 21774, '****', 'Swift', '****', '****'), ('****', 21775, '****', 'Swift', '****', '****'), ('****', 21776, '****', 'Swift', '****', '****'), ('****', 21777, '****', 'Swift', '****', '****'), ('****', 21778, '****', 'Swift', '****', '****'), ('****', 21779, '****', 'Swift', '****', '****'), ('****', 21780, '****', 'Swift', '****', '****'), ('****', 21781, '****', 'Swift', '****', '****'), ('****', 21782, '****', 'Standard', '****', '****'), ('****', 21783, '****', 'Standard', '****', '****'), ('****', 21784, '****', 'Standard', '****', '****'), ('****', 21785, '****', 'Standard', '****', '****'), ('****', 21786, '****', 'Standard', '****', '****'), ('****', 21787, '****', 'Standard', '****', '****'), ('****', 21788, '****', 'Standard', '****', '****'), ('****', 21789, '****', 'Standard', '****', '****'), ('****', 21790, '****', 'Standard', '****', '****'), ('****', 21791, '****', 'Standard', '****', '****'), ('****', 21792, '****', 'Standard', '****', '****'), ('****', 21813, '****', 'Swift', '****', '****'), ('****', 21814, '****', 'Swift', '****', '****'), ('****', 21815, '****', 'Swift', '****', '****'), ('****', 21816, '****', 'Swift', '****', '****'), ('****', 21817, '****', 'Swift', '****', '****'), ('****', 21818, '****', 'Swift', '****', '****'), ('****', 21819, '****', 'Free', '****', '****'), ('****', 21820, '****', 'Immediate', '****', '****'), ('****', 21821, '****', 'Immediate', '****', '****'), ('****', 21822, '****', 'FullRound', '****', '****'), ('****', 21823, '****', 'Standard', '****', '****'), ('****', 21824, '****', 'Free', '****', '****'), ('****', 21825, '****', 'Free', '****', '****'), ('****', 21826, '****', 'Free', '****', '****')])
+# 直觉动作的能力：让引擎在别人的回合也问得到
+wr('fork_reaction', ['Event', 'Kind', 'Id', 'Cost'], [('Any', 'Feat', 29063, 'Immediate'), ('Any', 'Feat', 29064, 'Immediate'), ('Any', 'Feat', 29108, 'Immediate'), ('Any', 'Feat', 29102, 'Immediate')])   # Kind Feat：专长发动的能力不在法术位里，填 Spell 引擎列不出来
+# 超魔专家（PHB2，需求 733）
+wr('fork_metafast', ['Feat', 'Uses'], [(28542, '3+INT')])
+# 变体歌曲（需求 740-1：一套 fork_song，按 Label 起唱）
+wr('fork_song', ['Label', 'Pool', 'Feat', 'Level', 'Perform', 'Concentrate', 'Rounds', 'Linger', 'Range', 'Refrain', 'Script'],
+   [('zh_g11_awe', '****', 29098, 1, 3, 0, 0, 0, 60, 0, 'zh_g11_sawe'), ('zh_g11_mimic', '****', 29035, 1, 3, 0, 0, 0, 30, 0, 'zh_g11_smimic'),
+    ('zh_g11_fortify', '****', 29061, 3, 6, 1, 20, 0, 30, 0, 'zh_g11_sfort')])
+# 神之惠：施法后脚本（需求 740-9）
+wr('fork_aftercast', ['Feat', 'Script'], [(29033, 'zh_g11_favor')])
+# 自然化身（PHB2）：形态、天生武器、随意的类法术
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'g11_variants', 'spells'))
+import gen_forms
+wr('fork_form', gen_forms.FORM_COLS, gen_forms.form_rows())
+wr('fork_natural', gen_forms.NATURAL_COLS, gen_forms.natural_rows())

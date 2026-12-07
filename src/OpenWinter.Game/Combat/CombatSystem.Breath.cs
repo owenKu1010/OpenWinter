@@ -177,6 +177,7 @@ public sealed partial class CombatSystem
             dice += n1 * (hd / per);
         }
         int damage = dice > 0 ? Dice.Roll(dice, die) : 0;
+        damage = OpenWinter.Game.Rules.ForkEnergyDice.Breath(_world, c, type, damage, dice, die);   // request 762
         if (hurl && t.GetInt(row, "StrMod", 0) != 0) damage += CreatureRules.AbilityModifier(_world, c, NwRules.AbilityStr);   // "6d6 + the Strength modifier"
         int dc = SpecialDc(c, t.Get(row, "DC"));
         int save = t.Get(row, "Save").ToLowerInvariant() switch { "fort" or "fortitude" => NwRules.SaveFort, "will" => NwRules.SaveWill, _ => NwRules.SaveReflex };

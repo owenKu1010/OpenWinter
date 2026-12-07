@@ -129,8 +129,14 @@ public static class ForkSunder
             hardness = made.Hardness;
         }
         int plus = Enhancement(w, item);
+        // Request 760 (Weapons of Legacy ch.1): a legacy item has 10 more hardness and at least 50 hit points.
+        if (IsLegacy(w, item)) return new Durability(hardness + 2 * plus + LegacyHardness, Math.Max(50, hp + 10 * plus));
         return new Durability(hardness + 2 * plus, hp + 10 * plus);
     }
+
+    public const int LegacyHardness = 10;
+
+    public static bool IsLegacy(World w, Item item) => Rules.LegacyAbilities.Slots(w, item).Count > 0;
 
     public static int DamageTaken(Item item) => Math.Max(0, item.Locals.Ints.GetValueOrDefault(DamageLocal));
 
@@ -161,7 +167,9 @@ public static class ForkSunder
     public static (int Dealt, bool Destroyed) Damage(World w, Item item, int damage, Item? weapon)
     {
         if (item.Plot || Of(w, item) is not { } d) return (0, false);
-        int dealt = damage - EffectiveHardness(d.Hardness, weapon);
+        // a legacy weapon striking a legacy item goes past what the legacy adds
+        int hardness = weapon != null && IsLegacy(w, weapon) && IsLegacy(w, item) ? d.Hardness - LegacyHardness : d.Hardness;
+        int dealt = damage - EffectiveHardness(hardness, weapon);
         if (dealt <= 0) return (0, false);
         int taken = DamageTaken(item) + dealt;
         if (taken < d.HitPoints) { SetDamage(item, taken); ForkWeaponGraft.Hurt(w, item, dealt, destroyed: false); return (dealt, false); }
@@ -183,6 +191,8 @@ public static class ForkSunder
         if (item.IsDestroyed) return;
         if (item.StackSize == 1 && (item.Locals.Ints.GetValueOrDefault(KeepRemainsLocal) != 0 || ForkMaterialMore.Reforms(w, item)))
         {
+            // Request 760: the legacy's connection ends first; what is left keeps the plan for a reforging.
+            if (item.Locals.Ints.GetValueOrDefault(Rules.LegacyDiscovery.RemainsFlag) != 0) Rules.LegacyDiscovery.Broken(w, item);
             // The remains: the same item, same properties, off the body and unusable until repaired (CW p.50).
             SetDamage(item, hitPoints ?? Of(w, item)?.HitPoints ?? 1);
             item.Locals.Ints[RuinedLocal] = 1;

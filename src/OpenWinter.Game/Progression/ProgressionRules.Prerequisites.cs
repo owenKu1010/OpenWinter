@@ -67,6 +67,16 @@ public static partial class ProgressionRules
         : $"Requires {count} spells of the descriptor {DescriptorName(bits)}.";
     static string NotRace(World w, int race) => $"Cannot be taken by the race {RaceName(w, race)}.";
     static string NeedsModule(string variable) => $"This class is not allowed in this module ({variable}).";
+    static string SizeName(int size) => size switch { 1 => "Tiny", 2 => "Small", 3 => "Medium", 4 => "Large", 5 => "Huge", _ => $"#{size}" };
+    static string NeedsCasterLevel(int level, int kind) =>
+        kind == 1 ? $"Requires arcane caster level {level}." : kind == 2 ? $"Requires divine caster level {level}." : $"Requires caster level {level}.";
+
+    /// <summary>Request 759: the best caster level of the creature's spellcasting classes (kind 1 arcane only, 2 divine only, else either); 0 none.</summary>
+    static int HighestCasterLevel(World w, Creature c, int kind) => c.Classes
+        .Where(k => k.Level > 0 && CreatureRules.IsSpellCaster(w, k.Class) && !ForkPsionics.IsManifester(w, k.Class)
+            && (kind is not (1 or 2) || ForkVariantEffects.IsArcane(w, c, k.Class) == (kind == 1)))
+        .Select(k => Spells.SpellSlots.ClassCasterLevel(w, c, k.Class)).DefaultIfEmpty(0).Max();
+
     static string NeedsDomain(World w, int domain) => $"Requires the domain {DomainName(w, domain)}.";
     static string NeedsGender(IEnumerable<string> names) => $"Requires the gender: {string.Join(" or ", names)}.";
     static string NeedsDeity(IEnumerable<string> names) => $"Requires the patron deity: {string.Join(" or ", names)}.";
@@ -94,6 +104,7 @@ public static partial class ProgressionRules
         "BABGRP" => $"base attack bonus +{i1}",
         "SAVEGRP" => $"{SaveName(i1)} save +{i3}",
         "SPELLGRP" => $"spells of level {i1}",
+        "CASTGRP" => SpellName(w, i1),
         _ => $"{SkillName(w, i1)} {i3}",
     };
 
@@ -167,7 +178,8 @@ public static partial class ProgressionRules
         // A player's own multiclass limit (NWNX_Creature_SetMulticlassLimit) lowers the server's for classes not yet taken.
         int maxClasses = MaxClasses(w);
         if (c.IsPC && c.Overrides is { MulticlassLimit: > 0 } mc) maxClasses = Math.Min(maxClasses, mc.MulticlassLimit);
-        Rule("CLASSCOUNT", maxClasses, c.Classes.Count, !(current == 0 && c.Classes.Count >= maxClasses), $"A character can have at most {maxClasses} classes.", waived: current > 0);
+        int taken = Rules.ForkRaceCast.Count(c);
+        Rule("CLASSCOUNT", maxClasses, taken, !(current == 0 && taken >= maxClasses), $"A character can have at most {maxClasses} classes.", waived: current > 0);
         int max = Classes(w).GetInt(cls, "MaxLevel");
         // A class open to the original's highest character level has no limit of its own.
         bool capped = max is > 0 and < CreatureRules.StandardMaxLevel;
@@ -365,6 +377,17 @@ public static partial class ProgressionRules
                 case "BABGRP": Amount(i1, Math.Max(CreatureRules.BaseAttackBonus(w, c), ForkDragons.HitDiceAttack(w, c)), "", MemberName(w, type, i1, i3)); In($"G{i2}"); break;
                 case "SAVEGRP" when i1 is >= 1 and <= 3: Amount(i3, CreatureRules.PrerequisiteSave(w, c, i1), "", MemberName(w, type, i1, i3)); In($"G{i2}"); break;
                 case "SPELLGRP": Amount(i1, HighestSpellLevel(w, c, arcaneOnly: false), "", MemberName(w, type, i1, i3)); In($"G{i2}"); break;
+                // Request 759.
+                case "CASTGRP": Yes(ForkSummoning.CanCast(w, c, i1), "", SpellName(w, i1)); In($"G{i2}"); break;
+                case "SIZE": Amount(i1, c.Size - c.SizeShift, $"Requires size {SizeName(i1)} or larger.", SizeName(i1)); break;
+                case "CASTERLEVEL": Amount(i1, HighestCasterLevel(w, c, i2), NeedsCasterLevel(i1, i2)); break;
+                case "NODEITY": Yes(c.Deity.Trim().Length == 0, "Cannot be taken by a character with a patron deity."); break;
+                case "DARKVISION":
+                    Yes(CreatureRules.HasFeat(w, c, CreatureRules.FeatDarkvision, ignoreUses: true) || ForkSenses.Darkvision(w, c, 0) > 0 || ForkSenses.Stage(w, c).Dark > 0,
+                        "Requires darkvision.");
+                    break;
+                case "FLY": Yes(ForkFlight.HasWings(w, c), "Requires a fly speed."); break;
+                case "NOTTYPE": Yes(!CreatureRules.CreatureType(w, c).Equals(p1.Replace('_', ' '), StringComparison.OrdinalIgnoreCase), $"Cannot be taken by a creature of the type {p1.Replace('_', ' ')}.", p1); break;
                 case "GRPNEED":
                     // how many of numbered group ReqParam1 must hold; says nothing by itself
                     needs[$"G{i1}"] = Math.Max(1, i2);

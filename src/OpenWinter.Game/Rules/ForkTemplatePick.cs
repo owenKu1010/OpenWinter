@@ -12,6 +12,7 @@ namespace OpenWinter.Game.Rules;
 /// <list type="bullet">
 /// <item>Players: the client is told ("race-picks" notify, templateGroups) when the template is laid on and while a group is not finished; they answer "template-pick".</item>
 /// <item>Others (not a player's character): script OW_TemplatePick(creature, group, option), or without it the first Count options are taken at the next sync.</item>
+/// <item>Req (optional, request 719): who may pick the option, in the words of <see cref="ForkReq"/> ("race:2", "align:E;type:Undead", "align:!G;STR:17;living", "arcane:2").</item>
 /// <item>Classic rules: a template is not laid on at all (the picks come with it).</item>
 /// </list>
 /// The picks are kept in the creature's local string OW_TPICK_&lt;GROUP&gt; ("option,option"; ";" at the end or "-" finished early), final once finished.
@@ -24,14 +25,14 @@ public static class ForkTemplatePick
     public sealed record Option(string Key, string Name, int Feat, string Row);
     public sealed record Group(string Id, string Template, string Name, int Count, int Min, List<Option> Options);
 
-    static readonly ConditionalWeakTable<TwoDA, List<(string Template, string Group, int Count, int Min, string Name, int Feat, string Row, int Per)>> Cache = new();
+    static readonly ConditionalWeakTable<TwoDA, List<(string Template, string Group, int Count, int Min, string Name, int Feat, string Row, int Per, string Req)>> Cache = new();
 
-    static List<(string Template, string Group, int Count, int Min, string Name, int Feat, string Row, int Per)> Read(World w)
+    static List<(string Template, string Group, int Count, int Min, string Name, int Feat, string Row, int Per, string Req)> Read(World w)
     {
         var t = w.Resources.TwoDA(ForkRaceChoice.Table);
         return Cache.GetValue(t, t =>
         {
-            var list = new List<(string, string, int, int, string, int, string, int)>();
+            var list = new List<(string, string, int, int, string, int, string, int, string)>();
             if (Array.IndexOf(t.Columns, "Template") < 0) return list;
             bool hasRow = Array.IndexOf(t.Columns, "Row") >= 0;
             for (int r = 0; r < t.RowCount; r++)
@@ -49,7 +50,8 @@ public static class ForkTemplatePick
                 int count = grows.Success && !grows.Groups[1].Success ? -Math.Max(1, t.GetInt(r, "Min", 1))
                     : Math.Max(1, grows.Success ? int.Parse(grows.Groups[1].Value) : t.GetInt(r, "Count", 1));
                 string name = t.Get(r, "Name") is { Length: > 0 } n && n != "****" ? n : "";
-                list.Add((tpl, g, count, count < 0 ? count : Math.Clamp(t.GetInt(r, "Min", count), 0, count), name, feat, row, per));
+                list.Add((tpl, g, count, count < 0 ? count : Math.Clamp(t.GetInt(r, "Min", count), 0, count), name, feat, row, per,
+                    Array.IndexOf(t.Columns, "Req") >= 0 && t.Get(r, "Req") is { } req && req != "****" ? req.Trim() : ""));
             }
             return list;
         });
@@ -65,6 +67,8 @@ public static class ForkTemplatePick
         {
             if (!own.Any(l => l.Equals(r.Template, StringComparison.OrdinalIgnoreCase))) continue;
             string key = r.Row.Length > 0 ? r.Row : r.Feat.ToString();
+            // request 719, 15: an option with a prerequisite is offered only to those who meet it (one already picked stays)
+            if (r.Req.Length > 0 && !ForkReq.Meets(w, c, r.Req) && !Picked(c, r.Group).Contains(key, StringComparer.OrdinalIgnoreCase)) continue;
             string name = r.Row.Length > 0 ? (ForkTemplates.Row(w, r.Row) is >= 0 and var tr ? ForkTemplates.Name(w, tr) : r.Row)
                 : w.Resources.TwoDA("feat") is var f && f.GetInt(r.Feat, "FEAT", -1) is >= 0 and var sr && w.Resources.TlkString((uint)sr) is { Length: > 0 } text ? text : f.Get(r.Feat, "LABEL");
             var option = new Option(key, name, r.Row.Length > 0 ? -1 : r.Feat, r.Row);

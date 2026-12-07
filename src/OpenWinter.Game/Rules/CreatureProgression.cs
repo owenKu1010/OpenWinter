@@ -235,7 +235,7 @@ public static partial class CreatureRules
         Progression.GreatAbilities.Migrate(w, c);
         var cc = c.Classes[ci];
         cc.Level--;
-        if (cc.Level <= 0) c.Classes.RemoveAt(ci);
+        if (cc.Level <= 0 && ForkRaceCast.Levels(w, c, cc.Class) == 0) c.Classes.RemoveAt(ci);
         c.BaseHitPoints -= (int)entry.GetInt("LvlStatHitDie");
         var skills = entry.GetList("SkillList");
         for (int i = 0; i < skills.Count && i < c.Skills.Length; i++)
@@ -319,6 +319,7 @@ public static partial class CreatureRules
         // A bonded companion's own affairs move on with each rest (Dragonkith's lair troubles).
         if (c.Locals.Objects.ContainsKey(Combat.ForkCompanion.DragonLocal)) w.Scripts?.Run(Combat.ForkCompanion.RestScript, c.Id);
         ForkRaceWords.OnRest(w, c);
+        ForkLegacyCost.Rested(w, c);   // request 760
         w.MarkChanged(c);
     }
 

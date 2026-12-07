@@ -75,8 +75,9 @@ public partial class ThematicWindow : UiTheme.Window
         w._themePick = new OptionButton { Name = "ThematicTheme", SizeFlagsHorizontal = SizeFlags.ExpandFill };
         w._themePick.ItemSelected += i =>
         {
-            int row = w._themePick.GetItemId((int)i);
-            if (row == NoPick) return;
+            int id = w._themePick.GetItemId((int)i);
+            if (id == NoPick) return;
+            int row = RowOf(id);
             w.Send(new { theme = row });   // sets all three parts; -1 puts all back as they were
         };
         preset.AddChild(w._themePick);
@@ -112,6 +113,10 @@ public partial class ThematicWindow : UiTheme.Window
     }
 
     const int NoPick = -2;
+    /// <summary>"As it was" (-1) in a dropdown: an id of -1 makes Godot number the item by its index, so it gets this one.</summary>
+    const int AsWas = -3;
+    static int Id(int row) => row < 0 ? AsWas : row;
+    static int RowOf(long id) => id == AsWas ? -1 : (int)id;
 
     void Send(object body) => _session.Request("thematic-set", body);
 
@@ -205,11 +210,11 @@ public partial class ThematicWindow : UiTheme.Window
         // The preset shows the theme whose three parts are the ones chosen, else "pick a preset" (a mix of one's own).
         _themePick.Clear();
         _themePick.AddItem(UiLanguage.T("Your own mix"), NoPick);
-        _themePick.AddItem(UiLanguage.T("All as they were"), -1);
+        _themePick.AddItem(UiLanguage.T("All as they were"), AsWas);
         foreach (var t in _themes) _themePick.AddItem(t.Name, t.Row);
         int Chosen(string slot) => _parts.FirstOrDefault(p => p.Slot == slot)?.Chosen ?? -1;
         var match = _themes.FirstOrDefault(t => t.Cast == Chosen("cast") && t.Proj == Chosen("proj") && t.Impact == Chosen("impact"));
-        int id = match?.Row ?? (_parts.All(p => p.Chosen < 0) ? -1 : NoPick);
+        int id = match?.Row ?? (_parts.All(p => p.Chosen < 0) ? AsWas : NoPick);
         _themePick.Select(Math.Max(0, _themePick.GetItemIndex(id)));
 
         foreach (var c in _look.GetChildren().Skip(1)) c.QueueFree();
@@ -221,14 +226,14 @@ public partial class ThematicWindow : UiTheme.Window
             name.CustomMinimumSize = new Vector2(90, 0);
             row.AddChild(name);
             var pick = new OptionButton { Name = "ThematicPart_" + slot, SizeFlagsHorizontal = SizeFlags.ExpandFill };
-            pick.AddItem(UiLanguage.T("As it was"), -1);
+            pick.AddItem(UiLanguage.T("As it was"), AsWas);
             foreach (var o in part.Options) pick.AddItem(o.Name, o.Row);
-            pick.Select(Math.Max(0, pick.GetItemIndex(part.Chosen)));
+            pick.Select(Math.Max(0, pick.GetItemIndex(Id(part.Chosen))));
             var popup = pick.GetPopup();
-            popup.IdFocused += id => Preview(slot, (int)id);   // see a part before choosing it
+            popup.IdFocused += id => Preview(slot, RowOf(id));   // see a part before choosing it
             pick.ItemSelected += i =>
             {
-                int r = pick.GetItemId((int)i);
+                int r = RowOf(pick.GetItemId((int)i));
                 Preview(slot, r);
                 Send(new { slot, row = r });
             };

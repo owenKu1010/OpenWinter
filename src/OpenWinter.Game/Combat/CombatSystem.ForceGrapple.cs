@@ -11,6 +11,8 @@ namespace OpenWinter.Game.Combat;
 public sealed partial class CombatSystem
 {
     public const string ForceHolderLocal = "OW_FORCE_HOLDER", ForceBonusLocal = "OW_FORCE_BONUS", ForcePinLocal = "OW_FORCE_PIN";
+    /// <summary>Request 748: 1 on one held by a hold that ends with its holder's concentration (ForceGrapple option "concentration").</summary>
+    public const string ForceConcLocal = "OW_FORCE_CONC";
 
     bool ForceHolds(Creature holder, Creature held) => _grapples.TryGetValue(held.Id, out var g) && g.ForceBy == holder.Id;
 
@@ -29,17 +31,18 @@ public sealed partial class CombatSystem
     /// </summary>
     public int ForceGrapple(Creature? holder, Creature? target, int bonus, string options = "")
     {
-        bool sure = false, pin = false, only = false;
+        bool sure = false, pin = false, only = false, kept = false;
         foreach (string o in options.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
             switch (o.ToLowerInvariant())
             {
                 case "sure": sure = true; break;
                 case "pin": pin = true; break;
                 case "check": only = true; break;
+                case "concentration": kept = true; break;
                 default: return ManeuverBadOption;
             }
         if (holder == null || target == null) return ManeuverNoCreature;
-        if (holder == target || target.Area == null || HitPoints.IsDead(holder) || HitPoints.IsDead(target) || ForkTimeStop.HeldFrom(target, holder)) return ManeuverCannot;
+        if (holder == target || target.Area == null || HitPoints.IsDead(holder) || HitPoints.IsDead(target) || ForkTimeStop.HeldFrom(target, holder) || ForkCannotTarget.Barred(target, holder)) return ManeuverCannot;
         bool held = ForceHolds(holder, target);
         if (!held && (only || GrapplingWith(target, holder)
             || _grapples.TryGetValue(target.Id, out var other) && other.ForceBy != GameObject.InvalidId
@@ -63,6 +66,8 @@ public sealed partial class CombatSystem
         var g = _grapples[target.Id];
         g.ForceBonus = bonus;
         target.Locals.Ints[ForceBonusLocal] = bonus;
+        if (kept) target.Locals.Ints[ForceConcLocal] = 1;
+        else if (!held) target.Locals.Ints.Remove(ForceConcLocal);
         if (pin)
         {
             g.PinnedBy = holder.Id;
@@ -80,6 +85,17 @@ public sealed partial class CombatSystem
         if (!_grapples.TryGetValue(held.Id, out var g) || g.ForceBy == GameObject.InvalidId || holder != null && g.ForceBy != holder.Id) return false;
         Unlink(g.ForceBy, held.Id, "release");
         return true;
+    }
+
+    /// <summary>Request 748: the holder's concentration ended: the holds bound to it let go.</summary>
+    public void ReleaseConcentrationHolds(Creature holder)
+    {
+        foreach (var (id, g) in _grapples.ToList())
+            if (g.ForceBy == holder.Id && _world.Get(id) is Creature held && held.Locals.Ints.GetValueOrDefault(ForceConcLocal) == 1)
+            {
+                held.Locals.Ints.Remove(ForceConcLocal);
+                ForceRelease(held, holder);
+            }
     }
 
     Grappler TakeHold(Creature holder, Creature target, int bonus)

@@ -64,6 +64,7 @@ public static class LevelApplier
         if (cc == null) c.Classes.Add(cc = new CreatureClass { Class = cls });
         cc.Level++;
         Rules.ForkExtraCasterLevels.MoveToSorcerer(w, c);
+        Rules.ForkRaceCast.Sync(w, c);
         if (cc.Level == 1 && plan.PickDomains) { cc.Domain1 = ch.Domain1; cc.Domain2 = plan.DomainCount == 1 ? -1 : ch.Domain2; }
         if (cc.Level == 1 && plan.PickSchool)
         {

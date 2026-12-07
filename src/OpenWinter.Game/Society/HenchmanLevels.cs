@@ -33,7 +33,7 @@ public static class HenchmanLevels
         if ((c.IsPC || level >= Rules.CreatureRules.StandardMaxLevel)
             && (level >= Rules.CreatureRules.LastTableLevel || world.Resources.TwoDA("exptable").RowCount > level)
             && c.Experience < Rules.CreatureRules.XPForLevel(world, level + 1)) return 0;
-        if (cls != ClassInvalid && cls >= 0 && c.Classes.All(k => k.Class != cls) && c.Classes.Count >= Progression.ProgressionRules.MaxClasses(world)) return 0;
+        if (cls != ClassInvalid && cls >= 0 && c.Classes.All(k => k.Class != cls) && Rules.ForkRaceCast.Count(c) >= Progression.ProgressionRules.MaxClasses(world)) return 0;
         // Feats, skills, spells and hit points follow the class package (Progression rules).
         int before = c.TotalLevel;
         int after = Progression.PackageBuilder.LevelUpNpc(world, c, cls, package, readyAllSpells);

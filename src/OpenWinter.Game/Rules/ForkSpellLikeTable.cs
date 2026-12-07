@@ -38,7 +38,7 @@ public static class ForkSpellLikeTable
         CreatureRules.EnsureInit(w, c);
         var want = new Dictionary<int, (int Spell, bool AtWill, int Uses, int Level, int Dc)>();
         var psionic = new HashSet<int>();
-        var swift = new HashSet<int>(); var weekly = new HashSet<int>(); var pools = new Dictionary<int, string>();
+        var swift = new HashSet<int>(); var supernatural = new HashSet<int>(); var weekly = new HashSet<int>(); var pools = new Dictionary<int, string>();
         if (psi)
         {
             var g = w.Resources.TwoDA(ForkPsionics.GrantTable);
@@ -65,6 +65,7 @@ public static class ForkSpellLikeTable
                 int uses = atWill ? 1 : Math.Max(1, usesText.Length > 0 && usesText != "****" && ForkReq.Amount(w, c, usesText) is { } counted ? counted : 1);
                 want[r] = (spell, atWill, uses, cl, dc is >= 0 and <= 5 ? dc : -1);
                 if (t.GetInt(r, "Swift", 0) != 0) swift.Add(r);
+                if (t.ColumnIndex("Su") >= 0 && t.GetInt(r, "Su", 0) != 0) supernatural.Add(r);   // request 731
                 if (t.Get(r, "Per").Trim().Equals("week", StringComparison.OrdinalIgnoreCase) || t.GetInt(r, "EveryDays", 0) > 0) weekly.Add(r);
                 if (t.Get(r, "Pool").Trim() is { Length: > 0 } pool && pool != "****") pools[r] = pool;
             }
@@ -78,13 +79,13 @@ public static class ForkSpellLikeTable
             {
                 if (a.Spell != g.Spell || a.AtWill != g.AtWill || a.CasterLevel != g.Level || a.DcAbility != g.Dc) changed = true;
                 a.Spell = g.Spell; a.AtWill = g.AtWill; a.CasterLevel = g.Level; a.DcAbility = g.Dc; a.Psionic = psionic.Contains(row);
-                a.Swift = swift.Contains(row); a.Weekly = weekly.Contains(row); a.Pool = pools.GetValueOrDefault(row, "");
+                a.Swift = swift.Contains(row); a.Supernatural = supernatural.Contains(row); a.Weekly = weekly.Contains(row); a.Pool = pools.GetValueOrDefault(row, "");
                 if (g.AtWill) a.Ready = true;
             }
             for (int i = have.Count - 1; i >= g.Uses; i--) { c.SpellAbilities.Remove(have[i]); changed = true; }
             for (int i = have.Count; i < g.Uses; i++)
             {
-                c.SpellAbilities.Add(new SpellAbility { Spell = g.Spell, AtWill = g.AtWill, CasterLevel = g.Level, DcAbility = g.Dc, TableRow = row, Ready = true, Psionic = psionic.Contains(row), Swift = swift.Contains(row), Weekly = weekly.Contains(row), Pool = pools.GetValueOrDefault(row, "") });
+                c.SpellAbilities.Add(new SpellAbility { Spell = g.Spell, AtWill = g.AtWill, CasterLevel = g.Level, DcAbility = g.Dc, TableRow = row, Ready = true, Psionic = psionic.Contains(row), Swift = swift.Contains(row), Supernatural = supernatural.Contains(row), Weekly = weekly.Contains(row), Pool = pools.GetValueOrDefault(row, "") });
                 changed = true;
             }
         }
@@ -120,7 +121,9 @@ public static class ForkSpellLikeTable
         if (t.Get(r, "Req").Trim() is { Length: > 0 } req && req != "****" && !ForkReq.Meets(w, c, req)) return false;
         if (race >= 0 && c.Race != race && ForkRaceOverlay.TraitRace(c) != race) return false;
         if (feat >= 0 && !CreatureRules.HasFeat(w, c, feat, ignoreUses: true)) return false;
-        if (race >= 0 && feat < 0 && templates.Length == 0 && variant.Length == 0 && ForkTemplates.StripsKind(w, c, "SP")) return false;   // request 592: StripKind
+        // request 592 StripKind; request 731: also the rows of a race's feat (a class's own abilities stay)
+        if (templates.Length == 0 && variant.Length == 0 && (race >= 0 && feat < 0 || feat >= 0 && Progression.ProgressionRules.RaceFeats(w, c.Race).Contains(feat))
+            && ForkTemplates.StripsKind(w, c, "SP")) return false;
         if (c.TotalLevel < t.GetInt(r, "MinHD", 0)) return false;
         if (!MeetsAbility(w, c, t, r)) return false;   // request 672: MinAbil
         string clText = t.Get(r, "CL").Trim().ToUpperInvariant();
@@ -161,10 +164,36 @@ public static class ForkSpellLikeTable
             }
     }
 
+    /// <summary>
+    /// Request 733: the row's optional Rounds column, how long what the ability's spell leaves may last: ";"-separated "amount" or
+    /// "requirement=amount" (<see cref="ForkReq"/>), the last that holds counts ("1;Swashbuckler:11=2;Swashbuckler:20=3"). 0: no limit of its own.
+    /// </summary>
+    public static int Rounds(World w, Creature c, int row)
+    {
+        var t = w.Resources.TwoDA(Table);
+        if (row < 0 || row >= t.RowCount || t.ColumnIndex("Rounds") < 0 || t.Get(row, "Rounds").Trim() is var cell && (cell.Length == 0 || cell == "****")) return 0;
+        int rounds = 0;
+        foreach (var part in t.Get(row, "Rounds").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            int eq = part.IndexOf('=');
+            if (eq >= 0 && !ForkReq.Meets(w, c, part[..eq])) continue;
+            if (ForkReq.Amount(w, c, part[(eq + 1)..]) is { } n) rounds = n;
+        }
+        return rounds;
+    }
+
+    /// <summary>An ability of the table is about to go off: one with Rounds leaves nothing that lasts longer.</summary>
+    public static void LimitRounds(World w, Creature c, SpellAbility used)
+    {
+        if (used.TableRow is >= 0 and < PsiRowBase && Rounds(w, c, used.TableRow) is > 0 and var rounds)
+            ForkCastAs.CapNext(w, c.Id, used.Spell, rounds * Combat.CombatSystem.RoundSeconds);
+    }
+
     /// <summary>A rest readies the creature's abilities, except those of a week that has not gone by (request 617).</summary>
     public static void Rested(World w, Creature c)
     {
         foreach (var a in c.SpellAbilities)
             if (!a.Weekly || a.NextReadyMs <= w.Clock.TotalMs) a.Ready = true;
+        ForkMetaMagic.RestedFast(c);   // request 733
     }
 }

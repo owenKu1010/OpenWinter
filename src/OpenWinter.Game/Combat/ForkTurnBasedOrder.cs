@@ -55,6 +55,11 @@ public sealed class ForkTurnOrder
     public bool FlatFooted(uint id) => Find(id) is { Acted: false };
 
     /// <summary>Rolls everyone's initiative. A surprise round comes first if some, but not all, were aware.</summary>
+    /// <summary>Request 736-4: may roll a combatant's initiative die again (the id, the die).</summary>
+    public Func<uint, int, int>? Reroll;
+
+    int Initiative(uint id, IDice dice) => dice.Roll(20) is var die && Reroll != null ? Reroll(id, die) : die;
+
     public void Start(IEnumerable<(uint Id, int Modifier, bool Aware)> combatants, IDice dice)
     {
         Entries.Clear();
@@ -62,7 +67,7 @@ public sealed class ForkTurnOrder
         Cursor = 0;
         foreach (var (id, modifier, aware) in combatants)
             if (id != 0 && Find(id) == null)
-                Entries.Add(new Entry { Id = id, Modifier = modifier, Total = dice.Roll(20) + modifier, Aware = aware });
+                Entries.Add(new Entry { Id = id, Modifier = modifier, Total = Initiative(id, dice) + modifier, Aware = aware });
         var sorted = Entries.GroupBy(e => (e.Total, e.Modifier)).OrderByDescending(g => g.Key.Total).ThenByDescending(g => g.Key.Modifier)
             .SelectMany(g => BreakTie(g.ToList(), dice)).ToList();
         Entries.Clear();
@@ -84,7 +89,7 @@ public sealed class ForkTurnOrder
     public Entry Join(uint id, int modifier, IDice dice)
     {
         if (Find(id) is { } already) return already;
-        var e = new Entry { Id = id, Modifier = modifier, Total = dice.Roll(20) + modifier };
+        var e = new Entry { Id = id, Modifier = modifier, Total = Initiative(id, dice) + modifier };
         int at = 0;
         for (; at < Entries.Count; at++)
         {

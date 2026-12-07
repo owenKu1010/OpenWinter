@@ -92,7 +92,7 @@ public static class ForkDivination
         }
         if (spellCaster == target) return (SpellDifficulty(w, spellCaster, 0), spellCaster.Id);
         if (target is Item or Door or Placeable) return (ForkNondetection.Difficulty(target), GameObject.InvalidId);   // 接口 309、325
-        return (target is Creature c && Tabletop(w) ? (CreatureDifficulty ?? ForkNondetection.Difficulty)(w, c) : 0, GameObject.InvalidId);
+        return (target is Creature c && Tabletop(w) ? Math.Max((CreatureDifficulty ?? ForkNondetection.Difficulty)(w, c), ForkTemplateWards.MindLock(w, c)) : 0, GameObject.InvalidId);
     }
 
     /// <summary>
@@ -103,6 +103,7 @@ public static class ForkDivination
     public static bool CanDivine(World w, GameObject? diviner, GameObject target, int casterLevel, GameObject? spellCaster = null)
     {
         if (diviner != target && ForkDivinationWard.IsWarded(w, target)) return false;      // request 432: Mind Blank, Sequester, Private Sanctum
+        if (ForkTemplateWards.Hidden(w, target, diviner)) return false;                     // request 719
         var (dc, by) = Difficulty(w, target, spellCaster);
         if (dc <= 0 || (diviner != null && by == diviner.Id)) return true;
         if (casterLevel <= 0) casterLevel = diviner?.LastSpell?.CasterLevel ?? 0;

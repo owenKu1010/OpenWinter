@@ -79,7 +79,11 @@ public sealed partial class EffectSystem : IWorldSystem
         // 接口 118: a hostile effect aimed at a creature in a shell lands on the shell: damage goes through Absorb, the rest is lost.
         if (target is Creature wrapped && effect.Creator != wrapped.Id && Combat.ForkEncase.Encased(wrapped) && Combat.ForkEncase.Hostile(_world, effect, wrapped))
             leaves.RemoveAll(l => l.Type != k.Damage);
+        // Request 719: another's death effect or hostile effect doesn't take on one with a singular enemy.
+        if (target is Creature sole && effect.Creator != sole.Id && Combat.ForkSoleFoe.Blocks(_world, sole, effect.Creator))
+            leaves.RemoveAll(l => l.Type == k.Death || l.Type != k.Damage && Combat.ForkEncase.Hostile(_world, effect, sole));
         if (leaves.Count == 0) return;
+        foreach (var leaf in leaves) ForkMinimizeNext.AdjustValue(_world, leaf, target);   // request 735: the other variable values
         foreach (var level in leaves.Where(l => l.Type == NwRules.EffectNegativeLevel)) _world.System<Spells.SpellSystem>().AdjustNegativeLevel(level, target);
         // Every part of a link answers to the link (RemoveEffect with any of them removes them all).
         if (effect.IsLinked) foreach (var leaf in leaves) leaf.ScriptId = effect.ScriptId;
@@ -317,6 +321,7 @@ public sealed partial class EffectSystem : IWorldSystem
             e.Ints[1] -= less;
             if (e.Ints[1] <= 0) return false;
         }
+        e.Ints[1] = ForkTemplateWards.ConDamage(_world, c, e);   // request 719
         if (e.Ints[1] <= 0 || Nwnx.NwnxEvent.Begin(_world, AbilityDamageEvent, c) is not { } ev) return true;
         ev.Add("ABILITY", e.Ints[0]).Add("AMOUNT", e.Ints[1]).Add("SPELL_ID", e.SpellId).AddObject("CREATOR", e.Creator)
             .Add("DURATION_TYPE", e.DurationType).Add("SUB_TYPE", e.SubType & ~7).Add("TAG", e.Tag);
@@ -370,7 +375,10 @@ public sealed partial class EffectSystem : IWorldSystem
                 });
             else if (leaf.Type == k.AreaOfEffect && durationType != k.Instant)
             {
-                if (CreateAreaOfEffect(leaf, area, location.Position, location.FacingDegrees * MathF.PI / 180f, null,
+                var centre = location.Position;
+                float facing = location.FacingDegrees * MathF.PI / 180f;
+                ForkMetaMagic.SculptArea(_world, leaf, ref centre, ref facing);   // Sculpt Spell
+                if (CreateAreaOfEffect(leaf, area, centre, facing, null,
                     durationType == k.Temporary ? _world.RuleTime + Math.Max(0, duration) : 0) is { } placed)
                     placed.PlacedBy = leaf;   // saved with the area (AuroraSaveResources), placed again on load (AreaLoader)
             }
@@ -405,7 +413,7 @@ public sealed partial class EffectSystem : IWorldSystem
         HitPoints.Damage(_world, target, e.Creator, new Dictionary<int, int> { [type] = amount }, e.Ints[2], breakdown: breakdown, spellId: e.SpellId,
             // By the book a spell's damage ignores damage reduction (SRD, Damage Reduction), but not immunity or resistance;
             // the classic game reduces it.
-            traits: e.SpellId >= 0 ? BlowTraits.Spell : null);
+            traits: e.SpellId >= 0 ? BlowTraits.Spell : null, alreadyNonlethal: soft != null);
         if (soft != null)
         {
             int through = Math.Max(0, before + 10000 - soft.CurrentHitPoints);
@@ -1102,6 +1110,7 @@ public sealed partial class EffectSystem : IWorldSystem
         aoe.Scripts["OnObjExit"] = e.Strings[2].Length > 0 ? e.Strings[2] : table.Get(row, "ONEXIT");
         aoe.Scripts["OnUserDefined"] = "";
         ForkAreaShapes.Apply(_world, e, aoe);   // 接口 140: a size the script gave
+        ForkMetaMagic.ApplyReach(e, aoe);       // Sculpt and Widen Spell, for the area's own searches
         ForkHiddenAreas.Apply(_world, e, aoe);  // 接口 142: found only by searching
         ForkAreaShields.Apply(e, aoe);          // 接口 153: a shared pool against damage from outside
         ForkTruthZones.Apply(e, aoe);           // 接口 260: those who come in save or can't lie
@@ -1376,7 +1385,7 @@ public sealed partial class EffectSystem : IWorldSystem
             }
             // A new summon replaces the master's current one (unless it is to be kept with them).
             if (!keep)
-                foreach (var old in _world.AllObjects.OfType<Creature>().Where(x => x.Master == master.Id && x.AssociateType == summoned && !x.IsDestroyed && x != early).ToList())
+                foreach (var old in _world.AllObjects.OfType<Creature>().Where(x => x.Master == master.Id && x.AssociateType == summoned && !x.IsDestroyed && x != early && !x.Locals.Ints.ContainsKey(LegacyAbilities.CompanionLocal)).ToList())
                     Unsummon(old, e.Ints[2]);
             Creature? c = adopted ?? early ?? Scripting.Functions.ObjectFunctions.Spawn(_world,
                 (int)ObjectType.Creature, resref, area, location.Position, location.FacingDegrees * MathF.PI / 180f) as Creature;

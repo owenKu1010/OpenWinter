@@ -4,6 +4,42 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 DS = os.path.join(HERE, 'ds_out'); OUT = os.path.join(HERE, 'merged')
 os.makedirs(OUT, exist_ok=True)
 FIX = {
+  ('ArmorOfGod', 'Desc'): '神之铠甲：战士8级起偶数级失去奖励专长。直觉动作：基础意志豁免降为+0，其数值换成防护等级加值，持续到下一轮开始前。超自然能力。',
+  ('Resolute', 'Desc'): '坚定：战士偶数级失去奖励专长。直觉动作：基本攻击加值减半，减去的数值加到意志豁免上，持续到下一轮开始前。超自然能力。',
+  ('FavouredSoulSensePrey', 'Desc'): '感知之祷：天佑者不获得5、10、15级的闪电抗力。每日3次，标准动作获得5尺颤动感知，持续每职业等级1轮；10级20尺，15级30尺。超自然能力。',
+  ('ViewSpiritWorld', 'Desc'): '看见灵魂世界：野蛮人5级失去精通直觉闪避。每日1次迅捷动作，持续野蛮人等级一半的轮数：黑暗视觉、看见隐形生物、搜索与侦察+2。超自然能力。',
+  ('TotemManifestLion', 'Desc'): '图腾显现：狮。野蛮人7级失去伤害减免，改得咆哮：30尺内生物意志豁免(DC_10+野蛮人等级一半+力量调整值)，失败则战栗；每日1次，10/13/16/19级各多1次(须与灵魂图腾同一种)。',
+  ('StandFast', 'Desc'): '坚守：放弃特殊坐骑。直觉动作，两种用法各每日1次（11级2次，18级3次）：20尺内盟友一种豁免加你的魅力调整值1轮；或你抵抗冲撞、卸武、擒抱、破武、绊摔时加魅力调整值1轮。',
+  ('SunMoonWizard', 'SunMoon'): '1', ('TransmuterSpellSwap', 'TransmuteMemory'): '1',
+  ('PoolOfHealing', 'Desc'): '医疗之池：牧师7级永久失去一个4环法术格；每日可治疗5x(1+神术施法等级)点生命，标准动作接触使用。',
+  ('FiendishFlamewreath', 'Desc'): '放弃炼狱活力。8级起每日1次，自由动作点燃火环2分钟，近战击中你的生物受1d6火焰伤害(13级2d6，18级5d6)，再用一次可熄灭。(尚未实作：长武器攻击者不受伤害的例外)',
+  ('AlignedStrike', 'Desc'): '战士变体：放弃一个奖励专长。自由动作让武器在穿透伤害减免时视为你的一种阵营(守序/混乱或善良/邪恶)，可随时更换或停止。',
+  ('ElusiveAttack', 'Desc'): '放弃6级的战士奖励专长。整轮动作以最高攻击加值攻击一次，到下一轮前闪避AC+2(11级+4，16级+6)。',
+  ('OverpoweringAttack', 'Desc'): '放弃16级的战士奖励专长。整轮动作以最高攻击加值攻击一次，这一击与下一轮前的其他攻击伤害加倍。',
+  ('DecisiveStrike', 'Desc'): '乾坤一击：放弃疾风连击。整轮动作徒手或短柄镰攻击一次（-2，5级-1，9级0），命中伤害加倍直到下个回合前；到下个回合前震慑拳DC+2；11级起可再攻击另一个目标。',
+  ('AdrenalineBoost', 'Desc'): '放弃授意即动。4级起每日1次(8/12/16/20级各多1次)，标准动作给30尺内盟友等于元戎等级的临时生命(生命不到一半者加倍)，持续每级1分钟。(尚未实作：不检查盟友能否听懂语言)',
+  ('VariantPaladin', 'Desc'): '变体圣武士（无施法）：不能施展神术。11级神圣力量（每日一次，力量、感知或魅力+4，每级1分钟）；16级每日一次圣剑术（施法者等级为一半）。（祝福武器、护理坐骑尚未实作）',
+  ('VariantRanger', 'Desc'): '变体游侠（无施法）：不能施展神术。11级自然祝福（每日一次，体质、敏捷或感知+4，每级1分钟）；13级医疗之触（每日一次中和毒素或移除疾病）；16级每日一次行动自如。（健步如飞尚未实作）',
+  ('AbjurerEnergyWard', 'Desc'): '抵抗能量：防护师放弃魔宠。每日一次，标准动作接触：选强酸、寒冷、电击、火焰或音波，1小时内抗力5＋防护师等级×1.5，不与法术叠加。',
+  ('TransmuterAugmentAttribute', 'Desc'): '提升属性：变化师放弃魔宠。迅捷动作，任一属性+2增强加值，每级1分钟；每日1次，每5级再加1次。',
+  ('DivinerForeknowledge', 'Desc'): '预知：预言师放弃额外法术位。自由动作（掷骰前决定），下一次攻击、豁免、技能或属性检定加智力调整值；每日1次，每5级再加1次。（等级检定尚未涵盖）',
+  ('Ferocity', 'Desc'): '凶暴：取代狂暴与不屈意志。直觉动作发动：力量与敏捷+4（11级+6，20级+8），30尺内远程攻击-2，持续4～6＋体质调整值轮，结束后恶心到遭遇结束（17级起不会）；14级起+1闪避AC与反射（17级+2）。每日次数同狂暴。（14级迅捷起身尚未实作）',
+  ('Counterattack', 'Desc'): '反击：战士放弃12级奖励专长。整轮动作近战攻击一次，到下个回合前可对近战攻击你的敌人免费反击一次。',
+  ('SpontaneousRejuvenation', 'Desc'): '自发回春：放弃自发召唤自然盟友。标准动作放弃一个已准备的法术，30尺内盟友3轮快速回复，每轮等于法术环数，不叠加。',
+  ('DeitysFavor', 'Desc'): '神之惠：放弃神明武器的专精与特异。3级起施放天佑者法术时，法术目标（没有就一名受影响的盟友）获得环数×3临时生命，每环1分钟；12级起所有受影响的盟友都得到。',
+  ('MetamagicSpecialist', 'Desc'): '超魔专家：术士放弃魔宠。每日3＋智力调整值次，自发施法加超魔专长不延长施法时间（环位照旧）。',
+  ('ArcaneStunt', 'PickTable'): 'ow_pick_swb_stunt',
+  ('ArcaneStunt', 'PickGroup'): 'ArcaneStunt',
+  ('ArcaneStunt', 'PickCount'): '1@1;2@11;3@20',
+  ('ArcaneStunt', 'Desc'): '奥术特技：游荡剑客放弃优雅。1级从朦胧术、脚底抹油、羽落术、跳跃术、蛛行术中选一个，11级、20级再各选一个；迅捷动作施放，持续1轮（11级2轮，20级3轮），合计每日1＋智力调整值次。',
+  ('InspireAwe', 'Desc'): '四面楚歌：吟游诗人放弃提振士气。吟唱使30尺（8级60尺）内听得到的敌人战栗（意志DC＝表演检定），听不到后再1轮（14级5轮），一天内每个生物只掷一次；20级豁免失败另惊惧1轮。需表演3级。',
+  ('MimicrySong', 'Desc'): '拟声歌曲：放弃破咒曲。消耗一次吟唱，30尺内盟友潜行+2（每5级再+2，20级+10），演唱期间有效。需表演3级。',
+  ('HymnOfFortification', 'Desc'): '壁垒赞歌：放弃提振技能。3级、表演6级起，消耗一次吟唱，自己与30尺内盟友如受防护邪恶，专注至多2分钟。',
+  ('SpiritualConnection', 'Desc'): '智灵连结：游侠失去野性认同。每日3次可与动物和植物交谈，持续每游侠等级1分钟。',
+  ('Breathstealer', 'Desc'): '喷吐小偷：放弃游荡者特殊能力。偷袭龙时可牺牲两个以上偷袭骰，把它下次喷吐推迟(牺牲骰数的一半)轮；用专长设定牺牲几个。',
+  ('SunMoonWizard', 'Desc'): '放弃魔宠。每级一个法术位可准备两个法术，分日、月：月法术只能在地下或夜间地表施放，日法术只能在地表昼间施放。用专长设置。',
+  ('TransmuterSpellSwap', 'Desc'): '变化专精：每日1次放弃一部分已准备的法术，换成总环级不超过它们的其他法术(上限为职业等级的一半)；取代额外的专精法术位。战斗中不能用。(尚未实作：转换要花几分钟专注)',
+  ('CurseBreaker', 'Desc'): '诅咒破除者：圣武士6级失去移除疾病及之后的相关强化。6级获得移除诅咒类法术能力，每周1次，9/12/15/18级各多1次(施法者等级=圣武士等级)。(尚未实作：12级起消耗两次使用次数产生解除结界效果；知识(奥秘)先决)',
   # UA 偏好自然环境：收走宿敌的奖励专长名额（FE_BONUS），1／5／10／15／20 级各自选一种环境
   ('RangerFavoredEnvironment', 'Replaces'): 'FAVORED_ENEMY;FE_BONUS',
   ('RangerFavoredEnvironment', 'Excludes'): 'GnomeFoe;ElfFoe;KoboldFoe;ArcaneHunter;WastelandHunter',
@@ -255,7 +291,7 @@ h, rows = merge('fork_vslot', ('Class', 'Slot'))
 wr('fork_vslot.2da', h, rows)
 h, rows = merge('fork_variant', ('Label',))
 # 需求 453（J4 zh-api-cast，ApiLevel 66）：法术位／已知法术损失与每日次数加减的选填栏
-for _c in ('SlotLoss', 'KnownLoss', 'UsesAdj', 'Pick', 'Counts', 'MonkAcLoss', 'WildSize', 'SpontCureLevel', 'CompanionAdd', 'TrapGuard', 'BreakStr', 'WallSlam', 'DisarmSeconds', 'SpecialistSlots', 'ExtraOpposed', 'TopSlots', 'SpecialtyDescriptor', 'SpecialtySubschool', 'NoSpecialist', 'Repeat'):
+for _c in ('SlotLoss', 'KnownLoss', 'UsesAdj', 'Pick', 'Counts', 'MonkAcLoss', 'WildSize', 'SpontCureLevel', 'CompanionAdd', 'TrapGuard', 'BreakStr', 'WallSlam', 'DisarmSeconds', 'SpecialistSlots', 'ExtraOpposed', 'TopSlots', 'SpecialtyDescriptor', 'SpecialtySubschool', 'NoSpecialist', 'Repeat', 'SunMoon', 'TransmuteMemory'):
     if _c not in h:
         h.append(_c); [r.append('****') for r in rows]
 # 需求 418：龙裔圣武士 5 级龙驹坐骑选了就设字符串变量（Q 的 zh_dk_summon）
@@ -398,6 +434,8 @@ hh, rr = rd(os.path.join(OUT, 'fork_featbonus.2da')); wr('fork_featbonus.2da', h
 hb, rb = rd(os.path.join(BASEDIR, 'cls_spkn_sorc.2da')); wr('cls_spkn_spontdiv.2da', hb, [r[:len(hb)] for r in rb])
 
 # 专长 tsv
+# 有按钮的变体专长：说明照法术行（spells/gen_rows.py）
+FEATDESC = {'29062': '类法术能力：接触治疗，从医疗之池扣点（活物只扣缺的生命值；对不死生物是正能量伤害）。', '29031': '超自然能力，自由动作：2分钟内，近战击中你的生物受1d6火焰伤害（13级2d6，18级5d6）。持续中再用一次可熄灭。长触及武器打你的不受伤。', '28520': '超自然能力，自由动作：武器在穿透伤害减免时视为你的一种阵营。每用一次换到下一种，最后一次关闭。', '29023': '整轮动作：以最高攻击加值攻击一次，到下一轮前闪避AC+2（11级+4，16级+6）。', '29025': '整轮动作：以最高攻击加值攻击一次；这一击与下一轮前的其他攻击伤害加倍。', '29028': '整轮动作：徒手或用武僧武器攻击一次，攻击-2（5级-1，9级无减值）；命中则伤害加倍，下一轮前的其他伤害也加倍。震慑拳DC+2与11级的两次攻击尚未实作。', '29026': '标准动作：30尺内智力3以上的盟友获得等于元戎等级的临时生命值（生命不到一半者加倍），持续每级1分钟。', '29068': '每日3次：与动物和植物交谈，持续每游侠等级1分钟；对着动物或植物使用会立刻问到它知道的事。', '29122': '自由动作：设定偷袭龙时牺牲几个偷袭骰来推迟它的喷吐（每用一次多2个，最多10个，再用关闭）。', '29044': '设置日月法术位里的两个法术。', '28540': '每日1次：放弃一部分已准备的法术，换成总环级不超过它们的其他法术。', '29063': '超自然能力，直觉动作：基础意志豁免降为+0，其数值改加到防护等级，到下一轮开始前。', '29064': '超自然能力，直觉动作：基本攻击加值减半，减去的数值加到意志豁免，到下一轮开始前。', '29091': '超自然能力，每日3次：颤动感知5尺（10级20尺，15级30尺），持续每职业等级1轮。', '29059': '超自然能力，每日1次，迅捷动作：持续野蛮人等级一半的轮数，获得黑暗视觉、看见隐形生物、搜索与侦察+2。', '29057': '超自然能力：30尺内生物意志豁免（DC 10+野蛮人等级一半+力量调整值），失败则战栗，持续野蛮人等级轮。', '29108': '直觉动作：20尺内盟友的一种豁免加上你的魅力调整值（神恩），持续1轮。选强韧、反射或意志。'}
 def tsv(p): return [l.rstrip('\r\n').split('\t') for l in open(p, encoding='utf-8') if l.strip()] if os.path.exists(p) else [['']]
 mine = tsv(os.path.join(HERE, 'g11_feats.tsv')) + tsv(os.path.join(HERE, 'manual', 'feats.tsv'))[1:] + tsv(os.path.join(HERE, 'manual2', 'feats.tsv'))[1:] + tsv(os.path.join(HERE, 'manual3', 'feats.tsv'))[1:] + sum([tsv(os.path.join(HERE, 'manual%d' % i, 'feats.tsv'))[1:] for i in range(4, 14)], []); ds = tsv(os.path.join(DS, 'feats.draft.tsv'))
 exec(open(os.path.join(HERE, 'en_names.py'), encoding='utf-8').read())
@@ -407,6 +445,7 @@ for r in mine[1:] + ds[1:]:
     r = [x.strip() for x in r]
     if r[0].isdigit() and int(r[0]) >= 28560 and len(r) >= 7 and r[6] == 'NEED': r[6] = ''   # 仅标记专长，不需要法术
     if r[0].isdigit() and int(r[0]) in EN and re.fullmatch(r'[A-Za-z0-9]+', r[1]): r[1] = EN[int(r[0])]
+    if r[0] in FEATDESC and len(r) > 3: r[3] = FEATDESC[r[0]]
     seen[r[0]] = 1; out.append(r + [''] * (len(ds[0]) - len(r)))
 open(os.path.join(OUT, 'feats.tsv'), 'w', encoding='utf-8', newline='\n').write('\n'.join('\t'.join(r) for r in out) + '\n')
 print('merged 完成：专长', len(out) - 1)

@@ -30,6 +30,11 @@ public static class HandbookItemRequests
         else if (LegacyWeapons.Perform(r.World, r.Player)) Send(r);
     }
 
+    /// <summary>Reforges the repaired remains of a legacy item: {item, save?}.</summary>
+    [ClientRequest("legacy-reforge")]
+    static void LegacyReforge(Request r) =>
+        Answer(r, r.Obj<Objects.Item>("item") is { } item ? LegacyDiscovery.Reforge(r.World, r.Player, item, r.Int("save", 0)) : "Those aren't the remains of a legacy item.");
+
     /// <summary>Gives up a legacy one unearthed: {}.</summary>
     [ClientRequest("legacy-abandon")]
     static void LegacyAbandon(Request r) => Answer(r, LegacyDiscovery.Abandon(r.World, r.Player));
@@ -72,7 +77,12 @@ public static class HandbookItemRequests
 
     /// <summary>The legacy champion exchanges an ability for good: {i, row}.</summary>
     [ClientRequest("legacy-swap")]
-    static void LegacySwap(Request r) => Answer(r, LegacyAbilities.Swap(r.World, r.Player, r.Int("i", 0), r.Int("row", -1)));
+    static void LegacySwap(Request r)
+    {
+        int row = r.Int("row", -1);
+        bool works = LegacyAbilities.Read(r.World, row) is not { } a || LegacyDiscovery.Works(a.Kind, a.Param1);
+        Answer(r, works ? LegacyAbilities.Swap(r.World, r.Player, r.Int("i", 0), row) : "Something it needs isn't in the game yet.");
+    }
 
     /// <summary>The legacy champion gives an ability one more use a day for good: {i}.</summary>
     [ClientRequest("legacy-extra")]
@@ -115,6 +125,14 @@ public static class HandbookItemRequests
             weapons,
             // uses / max: -1 always on, 0 at will, else a day's
             master = LegacyAbilities.HasLegacyFeat(w, pc, LegacyAbilities.LabelMaster), masterActive = LegacyAbilities.MasterActive(w, pc),
+            // remains of destroyed legacy items in the pack
+            remains = w.Inventory.AllItems(pc).Where(LegacyDiscovery.IsRemains).Select(item => (item, ritual: LegacyDiscovery.Reforging(w, pc, item))).Where(x => x.ritual != null)
+                .Select(x => new
+                {
+                    id = x.item.Id, name = x.item.Name.Resolve(w.Resources.Talk), tier = x.ritual!.Tier, cost = x.ritual.Cost, can = x.ritual.Problems.Count == 0, why = x.ritual.Problems,
+                    needSave = !LegacyDiscovery.FormerOwner(w, pc, x.item)
+                               && LegacyDiscovery.Tables(w).FirstOrDefault(t => t.Code == x.item.Locals.Strings.GetValueOrDefault(LegacyDiscovery.BrokenTable, "")) is { } t && LegacyDiscovery.NeedsSave(t),
+                }).ToArray(),
             canTransfer = LegacyAbilities.HasLegacyFeat(w, pc, LegacyAbilities.LabelTransfer),
             abilities = LegacyAbilities.List(w, pc).Select(e => new
             {

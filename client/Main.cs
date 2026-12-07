@@ -275,6 +275,8 @@ public partial class Main : Node3D
             if (!_args.ContainsKey("load")) world.ClassicChoice = Settings.Current.Gameplay.ClassicRules;
             if (!_args.ContainsKey("load")) world.TurnBasedChoice = Settings.Current.Gameplay.TurnBased;
             if (!_args.ContainsKey("load")) world.RacialHitDiceChoice = Settings.Current.Gameplay.RacialHitDice;
+            // The turn-based capture plays the tabletop rules with turns, whatever the settings say.
+            if (_args.ContainsKey("capture-turn")) { world.ClassicChoice = false; world.TurnBasedChoice = true; }
             if (!_args.ContainsKey("load"))
                 foreach (var (code, newVersion) in Settings.Current.Gameplay.SystemChoices()) world.SystemChoices[code] = newVersion;
             world.LoadModule();
@@ -447,8 +449,12 @@ public partial class Main : Node3D
         // The graft panel (request 234): a script opens it ("graft-panel"); the class panel's Grafts group gets a button for it.
         Graft = UI.GraftWindow.Create(_session);
         hud.AddChild(Graft);
+        UI.LegendBookWindow.Session = _session;   // request 763: the handbook page travels to the places
         hud.AddChild(UI.LegendLocWindow.Create(_session));   // legendary locations (request 439): opens itself when the creature stands in one
         // the handbook's page for the legendary locations (DialogPanel.HandbookPages): the overview of the nine places; table-top rules only
+        // A4: touchstone sites (Planar Handbook; feat ZH_Touchstone); the engine asks the rest with prompt-choice.
+        UI.DialogPanel.HandbookPages.Add(new UI.DialogPanel.HandbookPage("The road", "Touchstone sites", "Travel to a touchstone, or draw on the one you are linked to.", "map",
+            () => _session.Request("touchstone", new { }), _ => UI.CharacterPanel.Feats is { } f && TouchstoneFeat() is >= 0 and var t && f.Contains(t)));
         UI.DialogPanel.HandbookPages.Add(new UI.DialogPanel.HandbookPage("The road", "Legendary locations", "Places made famous by what happened there, and the lasting gift each gives.", "map",
             () => UI.LegendBookWindow.Show(hud), info => info is not { Classic: true }));
         // request 468: the grafters' workshops, chosen from the handbook (both rules), opening the graft panel's commission mode
@@ -899,6 +905,7 @@ public partial class Main : Node3D
         else if (_args.TryGetValue("capture-quickbar-radial", out var quickbarRadialDir))
             _ = QuickbarRadialCapture.Run(quickbarRadialDir, ActionBar, GetTree().Root.FindChildren("*", "Control", true, false).OfType<RadialMenu>().First(), Shot, Wait, code => GetTree().Quit(code));
         else if (_args.TryGetValue("capture-hud", out var hudDir)) _ = CaptureHud(hudDir);
+        else if (_args.TryGetValue("capture-turn", out var turnDir)) _ = CaptureTurn(turnDir);
         else if (_args.TryGetValue("capture-nwn", out var nwnDir)) _ = CaptureNwn(nwnDir);
         else if (_args.TryGetValue("capture-nwn-nui", out var nwnNuiDir)) _ = CaptureNwnNui(nwnNuiDir);
         else if (_args.TryGetValue("capture-nwn-camera", out var nwnCameraDir)) _ = CaptureNwnCamera(nwnCameraDir);

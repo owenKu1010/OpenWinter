@@ -128,6 +128,19 @@ public static class ForkElementCaster
         return -1;
     }
 
+    /// <summary>Request 716: the level the sect gives this spell at, or -1. The book's sect spells are additions to the class list.</summary>
+    public static int SectLevel(World w, Creature c, int cls, int spell)
+    {
+        if (spell < 0 || !Chosen(c, cls)) return -1;
+        for (int level = 0; level <= 9; level++)
+            if (SectSpell(w, c, cls, level) == spell) return level;
+        return -1;
+    }
+
+    /// <summary>Request 716: +1 to the save DC of a spell of the preferred element.</summary>
+    public static int SaveDc(World w, Creature c, int cls, int spell) =>
+        Preferred(c, cls) is { Length: > 0 } pref && ElementOf(w, spell) == pref ? 1 : 0;
+
     /// <summary>How many known spells of a spell level (beyond the sect's) must be of the preferred element at a class level.</summary>
     public static int Required(World w, int cls, int classLevel, int spellLevel)
     {

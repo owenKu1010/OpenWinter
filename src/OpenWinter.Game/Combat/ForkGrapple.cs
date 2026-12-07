@@ -150,6 +150,7 @@ public sealed partial class CombatSystem
         int m = CreatureRules.BaseAttackBonus(_world, c) + CreatureRules.AbilityModifier(_world, c, NwRules.AbilityStr)
             + Math.Clamp(4 * (GrappleSize(c) + GrappleStep(c) - MediumSize), -16, 16) + (ForkManeuvers.Has(_world, c, ForkManeuvers.Kind.ImprovedGrapple) ? 4 : 0)
             + ForkClassRules.AbilityCheckPenalty(c) + ForkBodyMods.Bonus(_world, c, ForkBodyMods.Grapple, resisting)
+            + (resisting ? OpenWinter.Game.Rules.ForkBonuses.ToResist(_world, c, ForkBodyMods.Grapple) : 0)
             + (resisting ? ShieldWard(c) : 0) + OpenWinter.Game.Rules.ForkRelicEffects.Grapple(_world, c);   // request 651
         var locals = c.Locals.Ints;
         m += locals.GetValueOrDefault(BonusLocal) + (escaping ? locals.GetValueOrDefault(EscapeLocal) : 0) + (resisting ? locals.GetValueOrDefault(ResistLocal) : 0);
@@ -209,6 +210,7 @@ public sealed partial class CombatSystem
         if (c == target || target.Area == null || target.Area != c.Area || HitPoints.IsDead(target)) return "You can't do that to this target.";
         if (ForceHolds(c, target)) return "You already hold it.";
         if (ForkTimeStop.HeldFrom(target, c)) return ForkTimeStop.Refusal;
+        if (ForkCannotTarget.Barred(target, c)) return ForkCannotTarget.Refusal;
         if (InGrapple(c)) return "You are already grappling.";
         if (grab?.SmallerBy is { } by ? GrappleSize(target) + GrappleStep(target) > GrappleSize(c) + GrappleStep(c) - by : GrappleSize(target) > GrappleSize(c) + GrappleStep(c) + 1) return "The target is too large.";
         // PRC8's own grapple has one of them: the two never hold the same creature.

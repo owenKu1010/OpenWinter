@@ -259,13 +259,16 @@ public sealed partial class ScriptHost : IScriptEngine
         if (s.Swap is { } swap) CurrentEvent.Set(SwapKey, swap);
         if (s.Cast is { } cast) CurrentEvent.Set(CastKey, cast);
         _depth++;
+        var spells = World.System<Spells.SpellSystem>();
+        int impact = spells.ImpactMeta;
+        if (s.ReachMeta != 0) spells.ImpactMeta = s.ReachMeta;   // a later quake or blast reaches as far as the first
         try { VM.Run(s, self); }
         catch (ScriptException e)
         {
             ReportError(s.ScriptName, self, e.Message);
             if (e.AbortsCallers && _depth > 1) throw;
         }
-        finally { _depth--; _events.Pop(); }
+        finally { spells.ImpactMeta = impact; _depth--; _events.Pop(); }
     }
 
     /// <summary>Logs an aborted script in the original's format ("Script error: name OID: ..., Tag: ..., ERROR: ...").</summary>
@@ -396,7 +399,7 @@ public sealed partial class ScriptHost : IScriptEngine
         NssType.Event => new ScriptEvent(),
         NssType.Location => Location.Invalid,
         NssType.Talent => new Talent { Type = -1 },
-        NssType.ItemProperty => new ItemProperty(),
+        NssType.ItemProperty => new ItemProperty { Unset = true },
         NssType.SqlQuery => new SqlQuery(),
         NssType.Cassowary => new Cassowary(),
         NssType.Json => JsonValue.Null,
@@ -407,6 +410,12 @@ public sealed partial class ScriptHost : IScriptEngine
     {
         NssType.Location => a is Location la && b is Location lb && la == lb,
         NssType.Json => Functions.JsonFunctions.DeepEquals(a as JsonValue, b as JsonValue),
+        // Measured on the original (parity suite effect_equality): effects and item properties are equal only as the same
+        // value, except that two never set are equal (PRC8's prc_inc_combat tests "eDamage != eInvalid"); talents compare by
+        // what they are.
+        NssType.Effect => ReferenceEquals(a, b) || a is Effect { Type: -1 } && b is Effect { Type: -1 },
+        NssType.ItemProperty => ReferenceEquals(a, b) || a is ItemProperty { Unset: true } && b is ItemProperty { Unset: true },
+        NssType.Talent => ReferenceEquals(a, b) || a is Talent ta && b is Talent tb && ta.Type == tb.Type && ta.Id == tb.Id,
         _ => ReferenceEquals(a, b),
     };
 }

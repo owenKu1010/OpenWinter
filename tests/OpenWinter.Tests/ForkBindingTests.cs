@@ -41,7 +41,7 @@ public class ForkBindingTests
 
   Vestige Label Name Kind Items Shape Dice Damage Save OnSave Feet Action Cooldown Status Rounds Spell MinLevel Sign FeatRank Desc Note
 0 Amon Darkvision Darkvision PASSIVE Darkvision=untyped=60 **** **** **** **** **** **** **** **** **** **** **** **** **** 1 **** ****
-1 Amon FireBreath Fire_Breath ACT **** CONE EBLd6 Fire Reflex Half 15 Standard 5 **** **** **** **** **** 2 **** ****
+1 Amon FireBreath Fire_Breath ACT **** LINE EBLd6 Fire Reflex Half ""EBL*10 max:50"" Standard 5 **** **** **** **** **** 2 **** ****
 2 Leraje Hide Hide PASSIVE Skill:Hide=competence=4 **** **** **** **** **** **** **** **** **** **** **** **** **** 1 **** ****
 3 Paimon Dex Dex PASSIVE Dex=untyped=EBL/2 **** **** **** **** **** **** **** **** **** **** **** **** **** 1 **** ****
 4 Paimon Haste Haste ACT **** SELF **** **** **** **** **** Swift DAY **** 1 **** **** **** 2 **** ****
@@ -260,5 +260,26 @@ public class ForkBindingTests
         ForkBinding.Apply(w, pc);
         Assert.False(pc.Locals.Ints.ContainsKey(ForkBinding.LocalOn + "Sadness"));
         Assert.Equal(0, ForkBonuses.Total(w, pc, "HP") ?? 0);
+    }
+
+    [DataFact]
+    public void ABreathWithNoTargetGoesTheWayTheBinderFacesAndShows()
+    {
+        var (f, w, pc) = Setup((Binder, 4)); using var _ = f;
+        Bind(w, pc, 0, 20);                                       // Amon: fire breath, a line 10 ft per EBL
+        Creature Put(float x, float y)
+        {
+            var c = new Creature { Tag = "dummy", Faction = 2, Race = 6, CurrentHitPoints = 200, MaxHitPoints = 200 };
+            w.AddToArea(c, pc.Area!, pc.Position + new System.Numerics.Vector3(x, y, 0), 0);
+            CreatureRules.EnsureInit(w, c);
+            return c;
+        }
+        var north = Put(0, 3);
+        var east = Put(3, 0);
+        pc.Facing = MathF.PI / 2;                                 // radians: north
+        Assert.Equal(ForkBinding.ActError.None, ForkBinding.UseAct(w, pc, "FireBreath", null));
+        Assert.True(north.CurrentHitPoints < 200);                // 4d6 fire, half on a save: at least 2
+        Assert.Equal(200, east.CurrentHitPoints);
+        Assert.Contains(w.System<EffectSystem>().LastingVisuals(north), v => v.Kind == "beam");   // the line shows as a beam from the binder
     }
 }

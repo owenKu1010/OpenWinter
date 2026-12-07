@@ -53,7 +53,14 @@ public class ForkPlaceableVisualSeatTests : IDisposable
         Plc("moved", 4, 4).SetFloat("OwScale", 1.5f).SetFloat("OwScaleX", 2f).SetFloat("OwRotateX", 90f).SetFloat("OwRotateY", -30f)
             .SetFloat("OwTranslateZ", 0.25f).SetFloat("OwFuture", 7f),
         Plc("plain", 8, 8),
+        // NWN:EE's own fields: the list of this build's modules, and the struct of older ones.
+        Plc("ee", 12, 12).SetList("VisTransformList", [new GffStruct().SetInt("Scope", 0)
+            .SetStruct("ScaleX", To(1.4f)).SetStruct("ScaleY", To(1.4f)).SetStruct("ScaleZ", To(1.4f))
+            .SetStruct("RotateY", To(180)).SetStruct("TranslateZ", To(2.5f)).SetStruct("TranslateX", To(0)).SetStruct("AnimationSpeed", To(0.5f))]),
+        Plc("older", 14, 14).SetStruct("VisualTransform", new GffStruct().SetFloat("ScaleX", 1.1f).SetFloat("ScaleY", -1).SetFloat("ScaleZ", 1)),
     ]);
+
+    static GffStruct To(float value) => new GffStruct().SetInt("LerpType", 0).SetInt("TimerType", 0).SetFloat("ValueTo", value);
 
     static GffStruct AreaGff(string tag) => new GffStruct()
         .SetString("Tileset", "tde01").SetInt("Width", 2).SetInt("Height", 2)
@@ -127,6 +134,32 @@ public class ForkPlaceableVisualSeatTests : IDisposable
         Assert.Equal(1.5f, p.VisualTransforms![(0, 10)].ValueAt(world.Time));
         // A placeable of a file without the fields has no transforms at all.
         Assert.Null(Find(area, "plain").VisualTransforms);
+    }
+
+    [Fact]
+    public void AModuleMadeForTheOriginalGivesItsScaleTurnAndShift()
+    {
+        var world = NewWorld();
+        var area = world.Areas.First(a => a.ResRef == Start);
+        var p = Find(area, "ee");
+        Assert.Equal(1.4f, ForkVisualGit.Get(p, 10));
+        Assert.Equal(180f, ForkVisualGit.Get(p, 22));
+        Assert.Equal(2.5f, ForkVisualGit.Get(p, 33));
+        Assert.Equal(0.5f, ForkVisualGit.Get(p, 40));
+        Assert.Equal(4, p.VisualTransforms!.Count);                       // a default is not a transform
+        var older = Find(area, "older");
+        Assert.Equal(1.1f, ForkVisualGit.Get(older, ForkVisualGit.ScaleX));
+        Assert.Equal(-1f, ForkVisualGit.Get(older, ForkVisualGit.ScaleY));   // flipped: each axis has its own
+        Assert.Equal(1f, ForkVisualGit.Get(older, 10));
+
+        // Put back by a script: written as the default, so the module's value does not return on loading.
+        ForkVisualGit.Set(world, p, 10, 1f);
+        var s = ObjectSerializer.PlaceableGff(world, p);
+        Assert.Equal(1f, s.GetFloat("OwScale", -1));
+        var back = new Placeable();
+        ForkVisualGit.Load(back, s);
+        Assert.Equal(1f, ForkVisualGit.Get(back, 10));
+        Assert.Equal(2.5f, ForkVisualGit.Get(back, 33));
     }
 
     [Fact]

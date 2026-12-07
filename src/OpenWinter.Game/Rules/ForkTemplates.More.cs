@@ -22,7 +22,7 @@ public sealed partial class ForkTemplates
     /// <summary>Creature local int: the extra hit points the templates give (summed by <see cref="Sync"/>).</summary>
     public const string HitPointsLocal = "OW_TEMPLATE_HP";
     /// <summary>Creature local ints, one for each ability: its AbilityMin; and a string, the integers Locals set ("NAME=was;..." was: a number, or - for none).</summary>
-    public const string AbilityMinPrefix = "OW_TEMPLATE_ABMIN_", LocalsSetLocal = "OW_TEMPLATE_LOCALS";
+    public const string AbilityMinPrefix = "OW_TEMPLATE_ABMIN_", AbilityMaxPrefix = "OW_TEMPLATE_ABMAX_", LocalsSetLocal = "OW_TEMPLATE_LOCALS";
 
     /// <summary>Creature local int: the percent the creature's templates scale its fly speed by (FlySpeedMul), 0 for none.</summary>
     public const string FlyMulLocal = "OW_TEMPLATE_FLYMUL", Take10Local = "OW_TAKE10", Take10WasLocal = "OW_TEMPLATE_T10WAS";
@@ -71,6 +71,10 @@ public sealed partial class ForkTemplates
     public static int HitPoints(Creature c) => c.Locals.Ints.Count > 0 ? c.Locals.Ints.GetValueOrDefault(HitPointsLocal) : 0;
 
     /// <summary>The lowest score the creature's templates leave an ability (0: they say nothing).</summary>
+    /// <summary>AbilityMax (request 731): the score can't be higher than this, whatever raises it; int.MaxValue for no limit.</summary>
+    public static int AbilityCeiling(Creature c, int ability) =>
+        (uint)ability < 6 && c.Locals.Ints.Count > 0 && c.Locals.Ints.GetValueOrDefault(AbilityMaxPrefix + ability) is > 0 and var max ? max : int.MaxValue;
+
     public static int AbilityFloor(Creature c, int ability) =>
         (uint)ability < 6 && c.Locals.Ints.Count > 0 ? c.Locals.Ints.GetValueOrDefault(AbilityMinPrefix + ability) : 0;
 
@@ -78,6 +82,7 @@ public sealed partial class ForkTemplates
     {
         int hp = 0, hd = Math.Max(1, c.TotalLevel);
         var floor = new int[6];
+        var ceiling = new int[6];
         var locals = new Dictionary<string, int>();
         int flyMul = 0, burrow = 0;
         bool noFly = false;
@@ -111,6 +116,12 @@ public sealed partial class ForkTemplates
                 int a = parts.Length == 2 ? Array.FindIndex(AbilityNames, n => string.Equals(n, parts[0], StringComparison.OrdinalIgnoreCase)) : -1;
                 if (a >= 0 && int.TryParse(parts[1], out int min)) floor[a] = Math.Max(floor[a], min);
             }
+            foreach (var pair in List(Cell(w, row, "AbilityMax")))   // request 731, 5
+            {
+                var parts = pair.Split(':', StringSplitOptions.TrimEntries);
+                int a = parts.Length == 2 ? Array.FindIndex(AbilityNames, n => string.Equals(n, parts[0], StringComparison.OrdinalIgnoreCase)) : -1;
+                if (a >= 0 && int.TryParse(parts[1], out int max) && max > 0) ceiling[a] = ceiling[a] == 0 ? max : Math.Min(ceiling[a], max);
+            }
             foreach (var pair in List(Cell(w, row, "Locals")))
             {
                 int eq = pair.IndexOf('=');
@@ -127,7 +138,7 @@ public sealed partial class ForkTemplates
         if (take10.Count > 0) SyncTake10(c, take10); else SyncTake10(c, null);
         bool changed = Put(c, HitPointsLocal, hp);
         changed |= Put(c, FlyMulLocal, flyMul);
-        for (int a = 0; a < 6; a++) changed |= Put(c, AbilityMinPrefix + a, floor[a]);
+        for (int a = 0; a < 6; a++) changed |= Put(c, AbilityMinPrefix + a, floor[a]) | Put(c, AbilityMaxPrefix + a, ceiling[a]);
         SyncLocals(c, locals);
         SyncMasters(w, c);
         ForkTemplatePick.AutoPick(w, c);

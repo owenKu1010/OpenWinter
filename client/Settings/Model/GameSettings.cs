@@ -296,7 +296,7 @@ public sealed class InterfaceSettings
     public List<string> HiddenSpells { get; set; } = new();
     public bool Glass { get; set; } = true;
     /// <summary>The modern interface's skin: "original" (brass on near-black), "handbook" (the adventurer's handbook, default) or "stone" (dungeon stone).</summary>
-    public string Skin { get; set; } = UI.Kit.UiSkin.DefaultId;
+    public string Skin { get; set; } = SkinIds.Default;
     public bool ShowFps { get; set; }
     public bool CombatText { get; set; } = true;
     /// <summary>The original game's cursors (gui_mp_*, replaceable by haks) instead of the modern brass set.</summary>
@@ -390,7 +390,7 @@ public sealed class InterfaceSettings
         OverheadTextSize = OverheadTextSize <= 0 ? 16 : Math.Clamp(OverheadTextSize, 11, 30);
         TextBubbleMode = Math.Clamp(TextBubbleMode, 0, 2);
         MenuScene ??= "";
-        Skin = UI.Kit.UiSkin.Normalize(Skin);
+        Skin = SkinIds.Normalize(Skin);
         // An unknown value means the default (modern); a player who chose classic keeps it.
         Style = Style == "classic" ? "classic" : "modern";
     }

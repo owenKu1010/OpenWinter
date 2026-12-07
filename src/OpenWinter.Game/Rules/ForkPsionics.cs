@@ -105,12 +105,28 @@ public static class ForkPsionics
                     for (int l = 1; l <= k.Level; l++)
                         if (Raises(w, k.Class, l)) level++;
         int raw = Math.Max(level, lent);
+        // Practiced Manifester (XPH): +4 manifester levels in its class, never past the character's Hit Dice. PRC adds it in
+        // psi_inc_core PracticedManifesting; the engine's own psionics left it out (player report 12-07: psion 6 / ectopic adept 5
+        // / fighter 1 manifested at 10, not 12).
+        if (level > 0) raw += PracticedManifester(w, c, cls, raw);
         // request 452: a pact paid takes levels off, but a manifester stays one
         if (raw > 0 && ForkRaceGaps.Tabletop(w)) raw = Math.Max(1, raw - ForkRacePact.ManifesterPenalty(w, c));
         if (raw > 0) raw = Math.Max(1, raw - ForkLegacyCost.ManifesterLevel(c));   // 697
         // request 668 (XPH Schism): the second mind manifests six levels lower
         return c.Locals.Ints.GetValueOrDefault(SchismMind) != 0 ? Math.Max(0, raw - 6) : raw;
     }
+
+    /// <summary>PRC's Practiced Manifester feats (prc_feat_const.nss) by class row; both psionics use PRC's class rows.</summary>
+    static readonly Dictionary<int, int> PracticedManifesterFeats = new()
+    {
+        [PrcPsionics.Psion] = 24250, [PrcPsionics.Psywar] = 24251, [PrcPsionics.Wilder] = 24252,
+        [PrcPsionics.Warmind] = 24253, [PrcPsionics.FistOfZuoken] = 24254, [PrcPsionics.PsychicRogue] = 24264,
+    };
+
+    /// <summary>What Practiced Manifester adds to <paramref name="level"/> of <paramref name="cls"/>: the Hit Dice less that level, 0 to 4, with the class's feat.</summary>
+    public static int PracticedManifester(World w, Creature c, int cls, int level) =>
+        PracticedManifesterFeats.TryGetValue(cls, out int feat) && CreatureRules.HasFeat(w, c, feat, ignoreUses: true)
+            ? Math.Clamp(c.TotalLevel - level, 0, 4) : 0;
 
     /// <summary>
     /// Request 668, XPH Schism: while the creature int <see cref="Schism"/> is 1 a second mind manifests one more
@@ -536,7 +552,8 @@ public static class ForkPsionics
         var feats = w.Resources.TwoDA("fork_psifeats");
         for (int row = 0; row < feats.RowCount; row++)
             if (feats.GetInt(row, "Feat", -1) is int feat and >= 0 && CreatureRules.OwnsFeat(w, c, feat)) total += feats.GetInt(row, "Points");
-        return Math.Max(0, total + c.Locals.Ints.GetValueOrDefault(LocalBonus));
+        // request 719: OW_PP_BONUS (a template's) is power points here too, so its bearer is a psionic creature (XPH)
+        return Math.Max(0, total + c.Locals.Ints.GetValueOrDefault(LocalBonus) + c.Locals.Ints.GetValueOrDefault(PrcPsionics.BonusPointsLocal));
     }
 
     /// <summary>
@@ -827,7 +844,7 @@ public static class ForkPsionics
     {
         int cost = ActionOf(w, spell, c, cls);
         bool second = SecondMindTakes(w, c, spell, cls, cost);
-        if (!second && cost is TurnEconomy.None or TurnEconomy.FullRound && (!On(w) || c.Locals.Ints.GetValueOrDefault("PRC_PsiMeta_Quicken") == 0)) return false;
+        if (!second && cost is TurnEconomy.None or TurnEconomy.FullRound && (!On(w) || c.Locals.Ints.GetValueOrDefault("PRC_PsiMeta_Quicken") == 0 && LegacyAbilities.PsiWaiting(w, c) != Option.Quicken)) return false;
         int with = ClassesOf(w, c).Where(k => (cls < 0 || k == cls) && PowerLevel(w, c, k, BaseOf(w, spell)) >= 1).DefaultIfEmpty(NwRules.ClassInvalid).First();
         if (with == NwRules.ClassInvalid) return false;
         using var lower = second ? CreatureRules.AddToLocal(c, SchismMind, 1) : null;
@@ -922,6 +939,9 @@ public static class ForkPsionics
         int cut = options == Option.None ? ForkIncarnum.AugmentCut(w, c, spell, level, augment + augment2 - Math.Min(surge, augment + augment2)) : 0;
         paid -= cut;
         paid *= factor;
+        // request 718: a legacy item's metapsionic feat costs neither points nor focus
+        var free = LegacyAbilities.PsiFree(w, c, level) & ~options;
+        if (free == Option.Quicken && !Takes(w, spell, Option.Quicken) || free == Option.Enlarge && !Takes(w, spell, Option.Enlarge)) free = Option.None;
         var crystal = ForkPsiPool.Source(w, c, paid);        // request 650: a cognizance crystal that holds it all pays
         if (cost > most || crystal == null && paid > PointsLeft(w, c)) return null;
         return new Spells.SpellSlot
@@ -929,7 +949,7 @@ public static class ForkPsionics
             PoolItem = crystal?.Id ?? GameObject.InvalidId,
             Kind = Spells.SlotKind.Power, ClassIndex = classIndex, Class = cls, SlotLevel = level, SpellLevel = level,
             CasterLevel = ml, Points = paid, Augment = augment, Augment2 = augment2, AugmentCut = cut, AugmentSpell = spell, Choice = ChoiceOf(w, c, spell),
-            Amount = AmountOf(w, c, spell, ml), Split = SplitOf(w, c, spell, ml), Script = powers.Get(row, "Script"), Options = (int)options, Overchannel = over, Surge = surge,
+            Amount = AmountOf(w, c, spell, ml), Split = SplitOf(w, c, spell, ml), Script = powers.Get(row, "Script"), Options = (int)(options | free), FreeOptions = (int)free, Overchannel = over, Surge = surge,
             LentPower = lent ? known : -1,
         };
     }
@@ -949,6 +969,24 @@ public static class ForkPsionics
         var powers = w.Resources.TwoDA("fork_powers");
         for (int row = 0; row < powers.RowCount; row++)
             if (powers.GetInt(row, "Base", -1) == spell && powers.GetInt(row, "Spell", -1) is >= 0 and var form && form != spell) yield return form;
+    }
+
+    /// <summary>
+    /// Request 722: what <see cref="Publish"/> leaves, for a power copied by OW_CastAs: not augmented, no metapsionic feat, nothing paid;
+    /// the creature's own choice and amount for that power.
+    /// </summary>
+    public static void PublishCopy(World w, Creature c, int manifesterLevel, int level, int spell)
+    {
+        foreach (var (name, value) in new[]
+        {
+            ("OW_PSI_ML", manifesterLevel), ("OW_PSI_LEVEL", level), ("OW_PSI_AUGMENT_USED", 0), ("OW_PSI_AUGMENT2_USED", 0),
+            ("OW_PSI_CHOICE", ChoiceOf(w, c, spell)), ("OW_PSI_AMOUNT", AmountOf(w, c, spell, manifesterLevel)), ("OW_PSI_META", 0),
+            ("OW_PSI_AREA", 1), ("OW_PSI_RANGE", 1), ("OW_PSI_TARGETS", 0), ("OW_PSI_RAY", 0), ("OW_PSI_NEAR", 0), ("OW_PSI_DC", 0), ("OW_PSI_PEN", 0),
+        }.Concat(Enumerable.Range(0, 6).Select(ability => ("OW_PSI_SPLIT_" + ability, 0))))
+        {
+            c.Locals.Ints[name] = value;
+            c.Locals.Touch(name);
+        }
     }
 
     /// <summary>
@@ -990,10 +1028,11 @@ public static class ForkPsionics
             }
         }
         if (power.AugmentCut > 0) ForkIncarnum.AugmentUsed(w, c, power.AugmentSpell);
-        if (options != Option.None)
+        if (power.FreeOptions != 0) LegacyAbilities.PsiSpent(w, c);
+        if ((power.Options & ~power.FreeOptions) != 0)
         {
             // The manifester's own focus first; the psicrystal's when there is none, or more feats than it pays for.
-            int uses = System.Numerics.BitOperations.PopCount((uint)power.Options);
+            int uses = System.Numerics.BitOperations.PopCount((uint)(power.Options & ~power.FreeOptions));
             var crystal = uses > OwnFoci(w, c) ? ForkPsicrystal.FocusFor(w, c) : null;
             if (c.Locals.Ints.Remove(ForkClassRules.PsionicFocusLocal)) c.Locals.Touch(ForkClassRules.PsionicFocusLocal);
             if (crystal != null) PsionicFocus.Expend(w, crystal);

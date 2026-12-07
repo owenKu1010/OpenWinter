@@ -409,6 +409,7 @@ public sealed partial class EffectSystem
         c.AppearanceType = p.OldAppearance;
         c.Race = (ushort)p.OldRace;
         c.Size = p.OldSize;
+        ForkSizeChange.Unshaped(c);   // request 742
         c.PortraitId = p.OldPortraitId;
         c.Portrait = p.OldPortrait;
         c.SoundSet = p.OldSoundSet;

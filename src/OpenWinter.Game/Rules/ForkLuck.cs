@@ -47,7 +47,7 @@ public static class ForkLuck
     public static int TakeLuck(World w, Creature c, int kind)
     {
         int n = c.Locals.Ints.GetValueOrDefault(Spend);
-        if (n <= 0 || !Tabletop(w)) return 0;
+        if (n <= 0 || !Tabletop(w) || ForkLegendLoc.NoLuck(w, c)) return 0;   // request 730
         int kinds = c.Locals.Ints.GetValueOrDefault(Kinds);
         if (kinds != 0 && (kinds & kind) == 0) return 0;
         int pool = Math.Max(0, c.Locals.Ints.GetValueOrDefault(Pool));
@@ -67,7 +67,7 @@ public static class ForkLuck
     public static int Rerolls(World w, Creature caster, int count)
     {
         int k = caster.Locals.Ints.GetValueOrDefault(LuckyDice);
-        return k > 0 && Tabletop(w) ? Math.Max(1, Math.Max(1, count) / k) : 0;
+        return k > 0 && Tabletop(w) && !ForkLegendLoc.NoLuck(w, caster) ? Math.Max(1, Math.Max(1, count) / k) : 0;
     }
 
     /// <summary>A spell script's dice roll (d6(n) and the like), with the caster's lucky rerolls; returns the total.</summary>

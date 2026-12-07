@@ -117,7 +117,7 @@ public static partial class CreatureRules
     /// <summary>Caster level of a class for spell progression: class level plus prestige class levels that advance it.</summary>
     public static int CasterLevel(World w, Creature c, int cls)
     {
-        if (ClassLevel(c, cls) <= 0 || !ForkExtraCasterLevels.Casts(w, c, cls)) return 0;
+        if (ClassIndex(c, cls) < 0 || ClassLevel(c, cls) <= 0 && ForkRaceCast.Levels(w, c, cls) == 0 || !ForkExtraCasterLevels.Casts(w, c, cls)) return 0;
         int lvl = ForkExtraCasterLevels.OwnLevels(w, c, cls);
         var classes = w.Resources.TwoDA("classes");
         // A prestige class that made the player pick which class it advances (PRC's ..._SPELLCASTING_... feats)
@@ -248,7 +248,7 @@ public static partial class CreatureRules
     /// gave it by choice (those learn spells as they are taken; levels added the old way never did).
     /// </summary>
     public static int KnownSpellLevel(World w, Creature c, int cls) =>
-        ForkExtraCasterLevels.OwnLevels(w, c, cls) + (ClassLevel(c, cls) > 0 ? ForkExtraCasterLevels.For(w, c, cls) : 0) + c.Classes.Where(k => k.Class != cls && AdvancesByChoice(w, k.Class)).Sum(k => CastAdvances(c, k).GetValueOrDefault(cls));
+        ForkExtraCasterLevels.OwnLevels(w, c, cls) + (ClassLevel(c, cls) > 0 || ForkRaceCast.Levels(w, c, cls) > 0 ? ForkExtraCasterLevels.For(w, c, cls) : 0) + c.Classes.Where(k => k.Class != cls && AdvancesByChoice(w, k.Class)).Sum(k => CastAdvances(c, k).GetValueOrDefault(cls));
 
     /// <summary>
     /// <see cref="CasterLevel"/> 的来源明细：本职职业多少级、每个进阶职业各按 Arc/DivCastProg 表加了几级。
@@ -258,7 +258,7 @@ public static partial class CreatureRules
     {
         var list = new List<(string, int)>();
         int own = ForkExtraCasterLevels.OwnLevels(w, c, cls);
-        if (ClassLevel(c, cls) <= 0 || !ForkExtraCasterLevels.Casts(w, c, cls)) return list;
+        if (ClassIndex(c, cls) < 0 || ClassLevel(c, cls) <= 0 && ForkRaceCast.Levels(w, c, cls) == 0 || !ForkExtraCasterLevels.Casts(w, c, cls)) return list;
         if (own > 0) list.Add((Progression.ProgressionRules.ClassName(w, cls), own));
         var classes = w.Resources.TwoDA("classes");
         bool arcane = classes.GetInt(cls, "Arcane") != 0;
@@ -302,7 +302,9 @@ public static partial class CreatureRules
     {
         if (caster is not Creature c) return null;
         int extra = NewClassCasterLevels(w, c, cls) + ForkExtraCasterLevels.For(w, c, cls);
-        return extra > 0 ? new LocalAddition(c, "PRC_CASTERLEVEL_ADJUSTMENT", extra) : null;
+        // Request 760: a cast from PRC8's own spellbook (NSB_Class) works its caster level out in script; the legacy's cost comes off there.
+        if (SpellbookReset.Has(w, c.Locals.Ints.GetValueOrDefault("NSB_Class", -1))) extra -= ForkLegacyCost.CasterLevel(c);
+        return extra != 0 ? new LocalAddition(c, "PRC_CASTERLEVEL_ADJUSTMENT", extra) : null;
     }
 
     /// <summary>Adds to a creature's local until disposed.</summary>
@@ -683,6 +685,7 @@ public static partial class CreatureRules
     {
         EnsureInit(w, c);
         ForkTransmuteMemory.Rest(c);                        // request 604: the slots made for the day go
+        var noArcane = ForkArcaneBlock.Keep(w, c);          // request 734: nightmare keeps arcane spells from coming back
         for (int lvl = 0; lvl < 10; lvl++) ReadySpellLevel(w, c, lvl, NwRules.ClassInvalid, 255);
         ForkRelic.Rest(w, c);                               // request 568: the kept slots come back
         c.SpellSlotsLeft.Clear();
@@ -691,5 +694,6 @@ public static partial class CreatureRules
         Spells.ForkPseudoDomain.Rest(c);                   // request 552
         if (ForkPsionics.On(w)) PsionicFocus.Lose(c);      // sleep ends the focus (XPH p.37)
         ForkSpellLikeTable.Rested(w, c);
+        noArcane?.Invoke();
     }
 }

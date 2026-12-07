@@ -79,6 +79,9 @@ public sealed partial class CreatureCombatRules
         for (int m = 0; m < mult; m++)
         {
             int rolled = DifficultyDice(a, s);
+            // Request 736-4: luck on a low weapon damage roll.
+            if (m == 0 && a.Dice is not FixedDice && WeaponDiceOf(a, s) is var (dice, faces) && rolled * 2 < dice * (faces + 1) && ForkLuckFeats.Take(_w, c, "damage"))
+                rolled = DifficultyDice(a, s);
             d.WeaponRoll += rolled;
             d.Add(baseType, halved ? Math.Max(1, (rolled + perRoll) / 2) : rolled + perRoll);
             foreach (var (typed, amount) in ForkBonuses.TypedDamage(_w, c, a, a.Dice)) d.Add(typed, amount);   // request 451: "Damage|Melee,As:Fire"
@@ -321,7 +324,7 @@ public sealed partial class CreatureCombatRules
 
     const int Rapier = 51;
 
-    int SpecializationDamage(Creature c, WeaponStats s)
+    internal int SpecializationDamage(Creature c, WeaponStats s)
     {
         int b = 0;
         if (HasWeaponFeat(c, s, WeaponFeat.Specialization)) b += RI("WEAPON_SPECIALIZATION_BONUS", 2);
@@ -352,7 +355,7 @@ public sealed partial class CreatureCombatRules
     }
 
     /// <summary>What Power Attack takes off this melee attack roll (0 when it isn't on); Focused Strike reads it.</summary>
-    int PowerAttackPenalty(AttackContext a)
+    internal int PowerAttackPenalty(AttackContext a)
     {
         var c = a.Attacker;
         if (a.Ranged || !c.HasPlayer) return 0;
@@ -374,7 +377,7 @@ public sealed partial class CreatureCombatRules
         return n;
     }
 
-    int ModeDamage(AttackContext a)
+    internal int ModeDamage(AttackContext a)
     {
         var c = a.Attacker;
         if (a.Ranged || !c.HasPlayer) return 0;
@@ -401,16 +404,18 @@ public sealed partial class CreatureCombatRules
     }
 
     /// <summary>The favoured enemy bonus on a weapon hit, with Improved Favored Enemy and Favored Power Attack.</summary>
-    int FavoredEnemyDamage(AttackContext a) =>
+    internal int FavoredEnemyDamage(AttackContext a) =>
         FavoredEnemyBonus(a.Attacker, a.Target) is > 0 and var bonus ? UltimateRangerRules.FoeDamage(a, bonus, PowerAttackPenalty(a)) : 0;
 
     /// <summary>classes.2da row of the Champion of Bane (PRC 3.5 port), whose levels add to a blackguard's against the good.</summary>
     const int ClassChampionBane = 523;
 
     /// <summary>Smite: paladin (evil) or blackguard and champion of Bane (good) levels, multiplied by Epic Great Smiting.</summary>
-    int SmiteDamage(AttackContext a)
+    int SmiteDamage(AttackContext a) => SmiteApplies(a) ? SmiteAmount(a) : 0;
+
+    /// <summary>What a smite with the context's feat adds, whoever it is against (the sheet lists it with its condition).</summary>
+    internal int SmiteAmount(AttackContext a)
     {
-        if (!SmiteApplies(a)) return 0;
         var c = a.Attacker;
         int level = a.SpecialFeat == AntiPaladinRules.FeatSmite ? AntiPaladinRules.SmiteLevel(a)
             : Math.Max(1, a.SpecialFeat == NwRules.FeatSmiteEvil ? CreatureRules.EffectiveClassLevel(c, NwRules.ClassPaladin)
@@ -557,7 +562,7 @@ public sealed partial class CreatureCombatRules
     /// <summary>The attack would be a sneak attack but the target is immune to it.</summary>
     public bool SneakAttackBlocked(AttackContext a) => SneakSituation(a, out _, out _) && IsSneakImmune(a);
 
-    bool SneakSituation(AttackContext a, out int sneak, out int death)
+    internal bool SneakSituation(AttackContext a, out int sneak, out int death)
     {
         sneak = death = 0;
         if (a.NoPrecision) return false;

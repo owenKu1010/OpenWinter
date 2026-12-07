@@ -19,19 +19,20 @@ public sealed partial class CombatSystem
     /// blows struck with bare hands or a natural weapon bring the shield's damage back; REFLEX=dc, the attacker takes half when it
     /// makes a Reflex save against that DC; REFLEXNONE=dc, none at all.
     /// </summary>
-    static (bool Shield, bool Taken, bool Bare, int Half, int None) ShieldTagOf(string tag)
+    static (bool Shield, bool Taken, bool Bare, int Half, int None, bool NoReach) ShieldTagOf(string tag)
     {
         if (!tag.StartsWith(ShieldTag, StringComparison.Ordinal)) return default;
         var parts = tag.Split(';');
         if (parts[0] != ShieldTag && parts[0] != ShieldTakenTag) return default;
-        bool bare = false; int half = 0, none = 0;
+        bool bare = false, noReach = false; int half = 0, none = 0;
         foreach (var part in parts.Skip(1))
         {
             if (part == "BARE") bare = true;
+            else if (part == "NOREACH") noReach = true;   // request 740-4
             else if (part.StartsWith("REFLEX=", StringComparison.Ordinal) && int.TryParse(part.AsSpan(7), out int h)) half = h;
             else if (part.StartsWith("REFLEXNONE=", StringComparison.Ordinal) && int.TryParse(part.AsSpan(11), out int z)) none = z;
         }
-        return (true, parts[0] == ShieldTakenTag, bare, half, none);
+        return (true, parts[0] == ShieldTakenTag, bare, half, none, noReach);
     }
 
     void DamageShields(AttackOutcome o)
@@ -44,6 +45,8 @@ public sealed partial class CombatSystem
         ForkGolems.OnHit(_world, o.Context, o.Dealt);
         ForkDissolve.Struck(_world, o.Context);          // request 514
         ForkDissolve.OnHit(_world, o.Context, o.Dealt);
+        if (o.Dealt > 0) LegacyAbilities.OnHit(_world, o);   // request 718: a charged blow
+        if (o.Dealt > 0) ForkLivingSpell.OnHit(_world, o);    // request 719
         if (o.Dealt > 0) ForkRods.OnHit(_world, o);   // request 397: Withering, the Viper
         var a = o.Context;
         if (a.Ranged || a.Target is not Creature tc || a.Attacker == tc || a.Attacker.IsDead) return;
@@ -54,6 +57,7 @@ public sealed partial class CombatSystem
             if (a.Attacker.IsDead) break;
             var tag = ShieldTagOf(e.Tag);
             bool taken = e.Tag == ShieldTakenTag || tag.Taken;
+            if (tag.NoReach && a.Weapon != null && !NaturalWeapons.Is(a.Weapon) && ForkWeapons.ReachFeet(_world, a.Weapon) > 5) continue;
             if (tag.Bare && !(a.Weapon == null || a.CreatureWeapon || NaturalWeapons.Is(a.Weapon))) continue;
             int amount = taken
                 ? (e.Ints[0] > 0 ? Math.Min(o.Dealt, e.Ints[0]) : o.Dealt)

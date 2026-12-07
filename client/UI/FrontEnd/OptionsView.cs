@@ -742,6 +742,7 @@ public partial class OptionsView : VBoxContainer
         (Game.PnpRule.ArmourDonning, "Donning armour", "On: putting on body armour takes time by the rulebook (a minute for light, four minutes for medium and heavy, half with help, hastily with a penalty), and taking it off takes time too. Off: armour goes on and off at once."),
         (Game.PnpRule.ExClassAlignment, "Alignment lapses cost class powers", "On: a class whose alignment you no longer have loses what its book says. Everything (abilities and spells, not proficiencies): paladin, druid, cleric (more than one step from the deity), hexblade, healer, incarnate, soulborn, enlightened spirit, holy scourge, holy liberator, antipaladin; companions, mounts and familiars of that class leave. Part: a lawful barbarian loses rage, an unlawful samurai the Charisma tricks. Where the book asks an atonement it is needed once the game has such a spell. Off: powers stay whatever the alignment."),
         (Game.PnpRule.MassiveDamage, "Massive damage", "On: a single blow of 50 or more damage calls for a Fortitude save (DC 15) or the creature dies. Off: only hit points matter."),
+        (Game.PnpRule.EpicCompromise, "Epic spell shortcuts", "On: epic spells the game can only act out in part (a stand-in creature, a lesser effect) can be used, and rituals need no other casters. Off: as the book says; those spells can't be used, rituals need casters with slots to give, and long castings take their days."),
         (Game.PnpRule.Sunder, "Sunder", "On: strike a weapon or shield to break it, and repair it later. Off: as PRC8 has it, or not there."),
         (Game.PnpRule.Trip, "Trip", "On: trip follows the tabletop rules. Off: PRC8's own trip."),
         (Game.PnpRule.Disarm, "Disarm", "On: disarm follows the tabletop rules. Off: PRC8's own disarm."),
@@ -758,7 +759,7 @@ public partial class OptionsView : VBoxContainer
     [
         ("Characters and growth", [Game.PnpRule.Languages, Game.PnpRule.Familiars, Game.PnpRule.Aging, Game.PnpRule.PartyLeadership, Game.PnpRule.KoboldRiteFast, Game.PnpRule.ExClassAlignment]),
         ("Combat", [Game.PnpRule.Tumble, Game.PnpRule.FiveFootStep, Game.PnpRule.Maneuvers, Game.PnpRule.Grapple, Game.PnpRule.DamageReduction, Game.PnpRule.AdamantineFists, Game.PnpRule.MassiveDamage, Game.PnpRule.ArmourDonning]),
-        ("Magic", [Game.PnpRule.Spellcraft, Game.PnpRule.Metamagic, Game.PnpRule.DomainSlot, Game.PnpRule.Conversion, Game.PnpRule.SpellSwap, Game.PnpRule.SpellRange, Game.PnpRule.DruidArmour]),
+        ("Magic", [Game.PnpRule.Spellcraft, Game.PnpRule.Metamagic, Game.PnpRule.DomainSlot, Game.PnpRule.Conversion, Game.PnpRule.SpellSwap, Game.PnpRule.SpellRange, Game.PnpRule.DruidArmour, Game.PnpRule.EpicCompromise]),
         ("Movement", [Game.PnpRule.RaceSpeed, Game.PnpRule.ClassSpeed, Game.PnpRule.ArmourSpeed, Game.PnpRule.Swimming, Game.PnpRule.Flight, Game.PnpRule.Climb]),
         ("Senses and surroundings", [Game.PnpRule.Vision, Game.PnpRule.WaterDependency, Game.PnpRule.Environment]),
         ("Survival and time", [Game.PnpRule.Survival, Game.PnpRule.RestHours, Game.PnpRule.CampaignTime]),

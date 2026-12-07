@@ -66,6 +66,7 @@ public partial class CheatWindow
         new("Places", "No mounting here", "OW_NO_MOUNTING", Where.Area, Switch),
         new("Places", "No turn-based mode here", "OW_NO_TURN_BASED", Where.Area, Switch),
 
+        new("Objects", "Chain (a chain devil can use it)", "ZH_CHAIN", Where.Object, Switch),
         new("Objects", "Bed to rest in", "OW_REST", Where.Object, Switch),
         new("Objects", "Door or container", "OW_DOOR_STATE", Where.Object, Named(("Stuck", 1), ("Barred", 2), ("Secret", 4))),
         new("Objects", "Hidden (search DC)", "OW_SECRET", Where.Object, Named(("15", 15), ("20", 20), ("30", 30))),
@@ -77,12 +78,16 @@ public partial class CheatWindow
     bool _markHere;
     int _markRadius = 5;
     VBoxContainer? _markList;
+    uint _picked;   // an object clicked in the world (doors and things on the ground are not in the nearby list)
+
+    readonly HashSet<string> _typed = [];   // names typed by hand, so the list shows them too
+    static readonly (string Name, string Label)[] VehicleMarks = [("OW_WATER_ROUTE", "Water route"), ("OW_RAIL_STATION", "Rail station")];
 
     void SetMark(Where where, string name, object? value)
     {
         string scope = where == Where.Object ? "object" : where == Where.Here ? "here" : "area";
         string type = value is string ? "string" : "int";
-        var data = new Dictionary<string, object> { ["scope"] = scope, ["name"] = name, ["type"] = type, ["radius"] = _markRadius, ["target"] = At };
+        var data = new Dictionary<string, object> { ["scope"] = scope, ["name"] = name, ["type"] = type, ["radius"] = _markRadius, ["target"] = where == Where.Object && _picked != 0 ? _picked : At };
         if (value != null) data["value"] = value;   // without a value the mark is taken off
         Do("cheat-mark", data);
         _session.Request("cheat-mark", new { });
@@ -102,7 +107,29 @@ public partial class CheatWindow
         }
         _body.AddChild(chips);
 
-        if (_markGroup == "Objects") TargetPicker("Which object");
+        if (_markGroup == "Objects")
+        {
+            TargetPicker("Which object");
+            var click = Line("Or click it");
+            var pick = Ui.Button("Choose in the world", () =>
+            {
+                if (PickInWorld == null) return;
+                Say(UiLanguage.T("Click the object; right click cancels."), Palette.Warning);
+                PickInWorld((id, _) =>
+                {
+                    if (id is { } chosen) { _picked = chosen; Rebuild(); }
+                    else Say(UiLanguage.T("Nothing chosen."), Palette.TextSecondary);
+                });
+            });
+            pick.Name = "CheatMarkPick";
+            click.AddChild(pick);
+            if (_picked != 0)
+            {
+                string chosen = _session.Objects.TryGetValue(_picked, out var o) && o.DisplayName.Length > 0 ? o.DisplayName : $"#{_picked}";
+                click.AddChild(Ui.Text(chosen, Ui.TextStyle.Body, Palette.Success));
+                click.AddChild(Ui.Ghost("Use the list instead", () => { _picked = 0; Rebuild(); }));
+            }
+        }
         else
         {
             var how = Line("Mark");
@@ -156,7 +183,7 @@ public partial class CheatWindow
         val.TextChanged += t => _ownValue = t.Trim();
         own.AddChild(val);
         var here = _markGroup == "Objects" ? Where.Object : _markHere ? Where.Here : Where.Area;
-        var set = Ui.Button("Set", () => SetMark(here, _ownName, _ownValue.Length == 0 ? null : int.TryParse(_ownValue, out int n) ? n : _ownValue));
+        var set = Ui.Button("Set", () => { _typed.Add(_ownName); SetMark(here, _ownName, _ownValue.Length == 0 ? null : int.TryParse(_ownValue, out int n) ? n : _ownValue); });
         set.Name = "CheatMarkSet";
         own.AddChild(set);
         _body.AddChild(own);
@@ -183,7 +210,11 @@ public partial class CheatWindow
         foreach (var m in Each(r, "marks"))
         {
             string name = Str(m, "name");
-            string label = MarkList.FirstOrDefault(x => x.Name == name) is { } known ? UiLanguage.T(known.Label) : name;
+            // the area also carries what the engine itself writes there (traces, counters): only marks are listed
+            string? label = MarkList.FirstOrDefault(x => x.Name == name) is { } known ? UiLanguage.T(known.Label)
+                : VehicleMarks.Where(v => v.Name == name).Select(v => UiLanguage.T(v.Label)).FirstOrDefault()
+                ?? (Str(m, "scope") == "here" || _typed.Contains(name) ? name : null);
+            if (label == null) continue;
             string where = Str(m, "scope") == "here" ? UiLanguage.T("A circle around you") : UiLanguage.T("The whole area");
             _markList.AddChild(Ui.Text($"{label}  =  {Str(m, "value")}  ·  {where}", Ui.TextStyle.Small));
             n++;

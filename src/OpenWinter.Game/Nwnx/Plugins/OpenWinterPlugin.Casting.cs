@@ -385,7 +385,7 @@ public static partial class OpenWinterPlugin
     {
         var from = n.PopObject<Creature>();
         var taker = n.PopObject<Creature>();
-        n.Push(taker != null && from != null && Rules.ForkConcentration.TakeOver(n.World, taker, from) ? 1 : 0);
+        n.Push(taker != null && from != null && Rules.ForkConcentration.TakeOver(n.World, taker, from, reclaimable: true) ? 1 : 0);
     }
     /// <summary>
     /// CastAs (push the caster, spell, target object (invalid: the location), location, caster level, class (-1: none),

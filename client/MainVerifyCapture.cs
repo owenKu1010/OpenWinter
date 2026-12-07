@@ -307,6 +307,7 @@ public partial class Main
         if (_args.ContainsKey("verify-real-api")) await VerifyRealApi(dir);
         if (_args.ContainsKey("verify-cheat")) await VerifyCheat(dir);
         if (_args.ContainsKey("verify-cheat2")) await VerifyCheat2(dir);
+        if (_args.ContainsKey("verify-marks")) await VerifyMarks(dir);
         if (_args.ContainsKey("verify-race-pick")) await VerifyRacePick(dir);
         if (_args.ContainsKey("verify-rod-stand")) await VerifyRodStand(dir);
         if (_args.ContainsKey("verify-obj-alpha")) await VerifyObjAlpha(dir);
@@ -330,6 +331,8 @@ public partial class Main
         if (_args.ContainsKey("verify-epicdesign")) await VerifyEpicDesign(dir);
         if (_args.ContainsKey("verify-mounts-live")) await VerifyMountsLive(dir);
         if (_args.ContainsKey("verify-epic-live")) await VerifyEpicLive(dir);
+        if (_args.ContainsKey("verify-epic-live2")) await VerifyEpicLive2(dir);
+        if (_args.ContainsKey("verify-thematic-live")) await VerifyThematicLive(dir);
         GD.Print("[verify] done");
         return 0;
     }

@@ -44,7 +44,8 @@ public static partial class CreatureRules
         if (!Tabletop(world)) return RaceSpeedFeet(world, c) + ForkFeatGifts.Land(world, c) + ForkTemplates.SpeedAdd(c);   // request 536: a template's SpeedAdd
         // A rider moves at its mount's speed (request 56).
         if (world.System<Combat.ForkMountSystem>().MountOf(c) is { } mount && mount != c) return LandSpeedFeet(world, mount);
-        int feet = (world.Pnp(PnpRule.RaceSpeed) ? RaceSpeedFeet(world, c) : (int)HumanSpeedFeet) + ForkFeatGifts.Land(world, c);
+        int shaped = c.Locals.Ints.GetValueOrDefault(ForkForms.SpeedLocal);   // request 742: a form's own base speed
+        int feet = (shaped > 0 ? shaped : world.Pnp(PnpRule.RaceSpeed) ? RaceSpeedFeet(world, c) : (int)HumanSpeedFeet) + ForkFeatGifts.Land(world, c);
         if (c.Locals.Ints.GetValueOrDefault(IceSpeedLocal) is > 0 and var skates && ForkTerrain.Of(world, c) == Terrain.Frozen) feet += skates;
         feet += ForkFeatTerrain.Speed(world, c);   // request 393
         feet += ForkTemplates.SpeedAdd(c);

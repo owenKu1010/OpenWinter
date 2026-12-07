@@ -234,6 +234,9 @@ public static class CoreFunctions
         // Request 100, Lucky Magic: a caster's spell dice, some rolled again.
         int total = sides <= 12 && Rules.ForkLuck.SpellCaster(c.World, c.Self, c.Event.Values.ContainsKey("SpellId")) is { } caster && Rules.ForkLuck.Rerolls(c.World, caster, n) > 0
             ? Rules.ForkLuck.RollSpellDice(c.World, caster, sides, n) : Roll(sides, n);
+        // Request 741: luck on a caster's low damage or healing dice.
+        if (sides <= 12 && Rules.ForkLuck.SpellCaster(c.World, c.Self, c.Event.Values.ContainsKey("SpellId")) is { } lucky)
+            total = Rules.ForkLuckFeats.SpellDice(c.World, lucky, c.Self is AreaOfEffect cloud ? cloud.SpellId : Convert.ToInt32(c.Event.Values.GetValueOrDefault("SpellId") ?? -1), sides, n, total, () => Roll(sides, n));
         if (sides <= 12) Rules.ForkMinimizeNext.NoteRoll(c.World, c.SelfId, n, total);   // 接口 236: what it came to above the minimum
         return total;
     }

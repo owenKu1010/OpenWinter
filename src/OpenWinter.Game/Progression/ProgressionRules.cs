@@ -475,7 +475,8 @@ public static partial class ProgressionRules
     /// <summary>
     /// feat.2da prerequisites against the creature as it will be after this level: MINATTACKBONUS,
     /// MINSTR..MINCHA (base scores), MINSPELLLVL, PREREQFEAT1/2, OrReqFeat0-4, REQSKILL(2) with
-    /// ReqSkillMinRanks(2), MinLevel/MinLevelClass, MaxLevel, MinFortSave, PreReqEpic.
+    /// ReqSkillMinRanks(2), MinLevel/MinLevelClass, MaxLevel, MinFortSave (and the fork's MinRefSave, MinWillSave, ForkAnyFeats with ForkAnyCount,
+    /// ForkReqSkillAny with ForkReqSkillAnyRanks), PreReqEpic.
     /// </summary>
     /// <param name="before">The creature before the level, when planning a later level: MINSPELLLVL is checked against
     /// it (a fighter's first wizard level can't take Combat Casting, "ability to cast 1st-level spells": prog_feats).</param>
@@ -496,6 +497,9 @@ public static partial class ProgressionRules
                 Fail($"requires {AbilityColumns[a].ToUpperInvariant()} {t.GetInt(feat, FeatAbilityColumns[a])}.");
         if (t.Get(feat, "MINSPELLLVL").Length > 0 && HighestSpellLevel(w, before ?? after, arcaneOnly: false) < t.GetInt(feat, "MINSPELLLVL"))
             Fail($"requires the ability to cast level {t.GetInt(feat, "MINSPELLLVL")} spells.");
+        // Epic Spellcasting by the book also asks for 9th-level spells; PRC8's feat row only has the skill ranks.
+        if (feat == ClassResources.FeatEpicSpellcasting && ForkEpicSpells.Enabled(w) && HighestSpellLevel(w, before ?? after, arcaneOnly: false) < 9)
+            Fail("requires the ability to cast level 9 spells.");
         // Rebuke Dragons (Dragon Magic, 28808) is a turning of its own: it stands for Turn Undead in other feats' prerequisites (Divine Might).
         if (have.Contains(FeatRebukeDragons) && !have.Contains(NwRules.FeatTurnUndead)) have = new HashSet<int>(have) { NwRules.FeatTurnUndead };
         // request 630: an incarnum feat may stand for another (fork_inc_feat Arg "AS:row")
@@ -509,6 +513,18 @@ public static partial class ProgressionRules
             if (int.TryParse(part, out int need) && !have.Contains(need) && !Rules.ForkFeatTables.StandsFor(w, have, need)) Fail($"requires {FeatName(w, need)}.");
         var or = Enumerable.Range(0, 5).Select(i => t.GetInt(feat, $"OrReqFeat{i}", -1)).Where(f => f >= 0).ToList();
         if (or.Count > 0 && !or.Any(f => have.Contains(f) || Rules.ForkFeatTables.StandsFor(w, have, f))) Fail($"requires one of {string.Join(", ", or.Select(f => FeatName(w, f)))}.");
+        // request 736: fork columns for "any N of these feats" ("29;27440;..."; ForkAnyCount, 1 when empty), more than OrReqFeat's five.
+        var any = t.Get(feat, "ForkAnyFeats").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(part => int.TryParse(part, out int f) ? f : -1).Where(f => f >= 0).Distinct().ToList();
+        int wanted = Math.Max(1, t.GetInt(feat, "ForkAnyCount", 1));
+        if (any.Count > 0 && any.Count(f => have.Contains(f) || Rules.ForkFeatTables.StandsFor(w, have, f)) < wanted)
+        {
+            string names = string.Join(", ", any.Select(f => FeatName(w, f)));
+            Fail(wanted == 1 ? $"requires one of {names}." : $"requires {wanted} of these feats: {names}.");
+        }
+        // request 731: a feat of the tainted asks for corruption or depravity of at least this stage (1 mild .. 3 severe)
+        if (t.GetInt(feat, "ForkReqCorruption", 0) is > 0 and var corrupt && Rules.ForkTaint.Stage(w, after, Rules.ForkTaint.Corruption) < corrupt) Fail($"requires corruption of stage {corrupt}.");
+        if (t.GetInt(feat, "ForkReqDepravity", 0) is > 0 and var depraved && Rules.ForkTaint.Stage(w, after, Rules.ForkTaint.Depravity) < depraved) Fail($"requires depravity of stage {depraved}.");
         DraconicErrors(w, after, feat, have, Fail);
         if (ExclusiveClash(w, feat, have) is >= 0 and var clash) Fail($"can't be taken with {FeatName(w, clash)}: only one of that kind.");
         foreach (var (skillCol, rankCol) in new[] { ("REQSKILL", "ReqSkillMinRanks"), ("REQSKILL2", "ReqSkillMinRanks2") })
@@ -521,6 +537,15 @@ public static partial class ProgressionRules
             }
             else if (!after.Classes.Any(cc => CanBuySkill(w, cc.Class, skill))) Fail($"requires access to {SkillName(w, skill)}.");
         }
+        // request 739: fork columns for "any one of these skills" ("49;50;51") at ForkReqSkillAnyRanks ranks (Epic Spellcasting's knowledge).
+        var anySkill = t.Get(feat, "ForkReqSkillAny").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(part => int.TryParse(part, out int s) ? s : -1).Where(s => s >= 0).ToList();
+        if (anySkill.Count > 0)
+        {
+            int ranks = Math.Max(1, t.GetInt(feat, "ForkReqSkillAnyRanks", 1));
+            if (!anySkill.Any(s => CreatureRules.SkillRankBase(after, s) >= ranks))
+                Fail($"requires {ranks} ranks in one of these skills: {string.Join(", ", anySkill.Select(s => SkillName(w, s)))}.");
+        }
         if (t.Get(feat, "MinLevel").Length > 0)
         {
             int min = t.GetInt(feat, "MinLevel");
@@ -531,6 +556,9 @@ public static partial class ProgressionRules
         }
         if (t.Get(feat, "MaxLevel").Length > 0 && after.TotalLevel > t.GetInt(feat, "MaxLevel")) Fail($"only available up to level {t.GetInt(feat, "MaxLevel")}.");
         if (t.Get(feat, "MinFortSave").Length > 0 && CreatureRules.BaseSave(w, after, 1) < t.GetInt(feat, "MinFortSave")) Fail($"requires a base Fortitude save of {t.GetInt(feat, "MinFortSave")}.");
+        // request 727: fork columns for the other two saves, read the same way
+        if (t.Get(feat, "MinRefSave").Length > 0 && CreatureRules.BaseSave(w, after, 2) < t.GetInt(feat, "MinRefSave")) Fail($"requires a base Reflex save of {t.GetInt(feat, "MinRefSave")}.");
+        if (t.Get(feat, "MinWillSave").Length > 0 && CreatureRules.BaseSave(w, after, 3) < t.GetInt(feat, "MinWillSave")) Fail($"requires a base Will save of {t.GetInt(feat, "MinWillSave")}.");
         if (t.GetInt(feat, "PreReqEpic") == 1 && after.TotalLevel < 21) Fail("requires an epic level.");
         // A fork column, tabletop rules only (the classic rules have no manifesters): "manifester level Nth", any class.
         if (t.GetInt(feat, "ForkMinManifester") is > 0 and var ml && Rules.ForkPsionics.On(w) && Rules.ForkPsionics.HighestManifesterLevel(w, after) < ml)

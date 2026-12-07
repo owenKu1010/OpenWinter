@@ -396,4 +396,12 @@ public static partial class OpenWinterPlugin
         var weapon = n.PopObject<Item>();
         n.Push(n.PopObject<Creature>() is { } c && weapon != null ? n.World.System<CombatSystem>().DanceStart(c, weapon) : CombatSystem.DanceNoWeapon);
     }
+
+    /// <summary>QuenchItem (push the item, the seconds, 0 = lift it; pops how many of its properties are fire, -1 no such item). Request 748.</summary>
+    [NwnxFunc("OpenWinter", "QuenchItem")]
+    static void QuenchItem(NwnxCall n)
+    {
+        float seconds = n.PopFloat();
+        n.Push(n.PopObject<Item>() is { } item ? n.World.System<Inventory.ForkItemSuppression>().Quench(item, seconds) : -1);
+    }
 }

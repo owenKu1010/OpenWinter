@@ -357,6 +357,14 @@ public static partial class CreatureRules
         if (!ok && saveType == NwRules.SaveTypeFear && target is Creature shaken) ok = w.System<Skills.SkillSystem>().ResistFear(shaken, dc);
         if (saveType == NwRules.SaveTypeFear && target is Creature tested) ForkRelicEffects.FearSave(w, tested, ok);   // request 651
         w.System<ForkRollLog>().Saved(target, versus, save, roll, bonus, dc, ok);   // 689
+        if (target is Creature spent) CreatureRules.UseUpNextSave(w, spent);   // request 768
+        // Request 744: a structured record of the save, for the players it concerns.
+        if (!silent && w.Output is { } output)
+        {
+            var record = new { creature = target.Id, versus = versus?.Id ?? GameObject.InvalidId, save, saveType, roll, bonus, total = roll + bonus, dc, success = ok, pnp = Combat.ForkClassRules.Pnp(w) };
+            if (target is Creature { HasPlayer: true } own) output.Notify("saving-throw", target, record, own);
+            if (versus is Creature { HasPlayer: true } other && other != target) output.Notify("saving-throw", target, record, other);
+        }
         rolled?.Invoke(roll, bonus);   // request 491: what the check came to (a request for one wants the numbers)
         if (!ok) Combat.ForkDeedTable.SaveFailed(w, target, saveType);   // request 551
         return ok ? SaveSucceeded : SaveFailed;
@@ -385,7 +393,7 @@ public static partial class CreatureRules
             roll = (random ?? (n => Random.Shared.Next(n)))(20) + 1;
             ok = roll + rank >= dc;
         }
-        if (!ok && c.Locals.Ints.GetValueOrDefault(ForkLuckFeats.AutoLocal) > 0 && ForkLuckFeats.Spend(w, c, "skill", skill))   // request 702
+        if (!ok && ForkLuckFeats.Take(w, c, "skill", skill))   // requests 702, 736
         {
             roll = (random ?? (n => Random.Shared.Next(n)))(20) + 1;
             ok = roll + rank >= dc;

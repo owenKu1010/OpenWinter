@@ -9,7 +9,7 @@ static class CreatureAppearanceFunctions
     static Creature? Cr(Call c, int i) => c.Obj<Creature>(i);
 
     /// <summary>CREATURE_PART_* to the index in Creature.BodyParts (CreatureFactory.BodyPartFields order).</summary>
-    static int PartIndex(int part) => part switch
+    internal static int PartIndex(int part) => part switch
     {
         0 => 17, // right foot
         1 => 18, // left foot

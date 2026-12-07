@@ -45,5 +45,5 @@ public sealed partial class CombatSystem
     }
 
     /// <summary>Not attacking anyone, so caught flat-footed (as combat has it: <see cref="CreatureCombatRules.Prepare"/>).</summary>
-    public bool IsFlatFooted(Creature c) => TargetOf(c) == GameObject.InvalidId;
+    public bool IsFlatFooted(Creature c) => TargetOf(c) == GameObject.InvalidId && !ForkSharedWatch.Warned(_world, c);
 }

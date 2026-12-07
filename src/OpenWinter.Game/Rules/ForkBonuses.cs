@@ -122,7 +122,8 @@ public static class ForkBonuses
     /// <summary>Request 423: "Penetration|Element:Air" (also Earth, Fire, Water) is no bonus on resistance checks: the creature's blows count as having that element against damage reduction.</summary>
     static readonly string[] Elements = { "Air", "Earth", "Fire", "Water" };
     static readonly string[] ManeuverItems = { "Grapple", "Trip", "Bullrush", "Disarm" };
-    static readonly string[] Resists = { "Resist:Trip", "Resist:BullRush", "Resist:Overrun" };
+    static readonly string[] Resists = { "Resist:Trip", "Resist:BullRush", "Resist:Overrun", "Resist:Grapple", "Resist:Disarm", "Resist:Sunder" };
+    public const char SunderMove = 's';
     static readonly string[] BlowConditions = { "Melee", "Ranged", "Natural", "Unarmed", "Weapon", "Incorporeal", "VsHurt", "VsAttackerOfAlly", "Charge", "Favored", "Within30", "LowerHD" };
     /// <summary>The conditions on the blow itself (the others are about the target alone, and a "Penetration" item may have those).</summary>
     static readonly string[] OnlyBlows = { "Melee", "Ranged", "Natural", "Unarmed", "Weapon", "VsAttackerOfAlly", "Charge", "Within30" };
@@ -142,6 +143,7 @@ public static class ForkBonuses
     {
         "PrecisionDamage", "StunDamage", "StunDC", "SmiteDamage", "SmiteUses", "FavoredSkill", "TurnDamage", "PowerPoints", "RunSpeed", "RunCheck",
         "RunKeepDex", "RunAooAC", "DodgeTarget", "Feint", "ExpertiseAC", "PowerAttackDamage", "Overrun", "Sunder", "Dispel", "HealingLevel", "MassiveSave",
+        "SpellDamageAcid", "SpellDamageCold", "SpellDamageElectrical", "SpellDamageFire", "SpellDamageSonic",   // request 734
     };
 
     /// <summary>
@@ -302,7 +304,7 @@ public static class ForkBonuses
     static string? BlowItem(World w, string item)
     {
         var bar = item.Split('|', 2);
-        string? head = new[] { AttackItem, DamageItem, PenetrationItem, SpellDcItem, CritConfirmItem, CritDamageItem }.FirstOrDefault(n => n.Equals(bar[0].Trim(), StringComparison.OrdinalIgnoreCase));
+        string? head = new[] { AttackItem, DamageItem, PenetrationItem, SpellDcItem, CritConfirmItem, CritDamageItem, AcItem }.FirstOrDefault(n => n.Equals(bar[0].Trim(), StringComparison.OrdinalIgnoreCase));
         if (head == null) return null;
         if (head == SpellDcItem)
         {
@@ -316,7 +318,7 @@ public static class ForkBonuses
             }
             return named.Count is 0 or > MaxConditions ? null : head + "|" + string.Join(',', named);
         }
-        bool targetOnly = head == PenetrationItem;
+        bool targetOnly = head is PenetrationItem or AcItem;   // request 729: an "AC|…" item's conditions are on the attacker
         if (bar.Length == 1 || bar[1].Trim().Length == 0) return head;
         var all = new List<string>();
         foreach (var raw in bar[1].Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
@@ -585,8 +587,12 @@ public static class ForkBonuses
         return Sum(w, c, Abilities[ability], null, worn, have);
     }
 
-    /// <summary>The "AC" items' total (request 345), which armour class adds as a deflection bonus.</summary>
-    public static int ToArmorClass(World w, Creature c, Func<string, int>? have = null) => HasAny(w, c) ? Sum(w, c, AcItem, null, have: have) : 0;
+    /// <summary>
+    /// The "AC" items' total (request 345), which armour class adds as a deflection bonus. An "AC|Subtype:Cold,Align:Evil" item counts
+    /// only against an attacker (<paramref name="versus"/>) that meets its conditions (request 729).
+    /// </summary>
+    public static int ToArmorClass(World w, Creature c, Func<string, int>? have = null, GameObject? versus = null) => HasAny(w, c)
+        ? SumWhere(w, c, i => i == AcItem || versus is Creature foe && i.StartsWith(AcItem + "|", StringComparison.Ordinal) && Fits(w, i, c, foe, null), have: have) : 0;
 
     public static int ToInitiative(World w, Creature c) => HasAny(w, c) ? Sum(w, c, InitiativeItem, null) : 0;
 
@@ -718,6 +724,9 @@ public static class ForkBonuses
             Combat.ForkBodyMods.Trip => Sum(w, c, Resists[0], null),
             Combat.ForkBodyMods.BullRush => Sum(w, c, Resists[1], null),
             Combat.ForkBodyMods.Overrun => Sum(w, c, Resists[2], null),
+            Combat.ForkBodyMods.Grapple => Sum(w, c, Resists[3], null),   // request 740-5
+            Combat.ForkBodyMods.Disarm => Sum(w, c, Resists[4], null),
+            SunderMove => Sum(w, c, Resists[5], null),
             _ => 0,
         };
 

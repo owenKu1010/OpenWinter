@@ -526,7 +526,7 @@ public sealed partial class ForkFlight : IWorldSystem
     public const string FeatherTag = "OW_FEATHER_FALL";
     const float FeatherRate = 60 / 10f / (float)RoundSeconds;   // heights are kept at a tenth of the feet (CruiseHeight)
 
-    public static bool FeatherFalls(Creature c) => c.Effects.Any(e => e.Tag == FeatherTag);
+    public static bool FeatherFalls(Creature c) => LegacyAbilities.FeatherFalls(c) || c.Effects.Any(e => e.Tag == FeatherTag);
 
     void HitGround(Creature c, Flight f)
     {

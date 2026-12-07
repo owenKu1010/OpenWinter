@@ -14,7 +14,7 @@ namespace OpenWinter.Game.Rules;
 /// </summary>
 public sealed class ForkRollLog : IWorldSystem
 {
-    public const int Attack = 1, Confirm = 2, Save = 3;
+    public const int Attack = 1, Confirm = 2, Save = 3, Damage = 4;
     /// <summary>Answers of <see cref="Again"/>.</summary>
     public const int NoSuch = 0, Same = 1, Applied = 2, NotApplied = 3;
     /// <summary>How long a roll is kept, game seconds: a round, from the caster's turn before.</summary>
@@ -66,6 +66,9 @@ public sealed class ForkRollLog : IWorldSystem
     /// <summary>An attack that has landed (or missed): its roll, and its confirmation when it threatened.</summary>
     internal void Attacked(AttackOutcome o)
     {
+        // Request 743-4: the damage roll of a blow that hurt; Bonus keeps what all of it came to.
+        if (o.Hit && o.Dealt > 0 && o.Damage is { } dealt)
+            Add(new Entry { Kind = Damage, Roller = o.Context.Attacker.Id, Target = o.Context.Target.Id, Roll = dealt.WeaponRoll, Bonus = dealt.ByType.Values.Where(v => v > 0).Sum(), Success = true, Outcome = o });
         if (o.Roll is < 1 or > 20 || o.CoupDeGrace) return;
         var a = o.Context;
         Add(new Entry { Kind = Attack, Roller = a.Attacker.Id, Target = a.Target.Id, Roll = o.Roll, Bonus = o.AttackBonus, Dc = o.ArmorClass, Success = o.Hit, Outcome = o });
@@ -92,7 +95,7 @@ public sealed class ForkRollLog : IWorldSystem
     public int Again(int id)
     {
         if (Of(id) is not { } e || _world.Get(e.Roller) is not { IsDestroyed: false } roller) return NoSuch;
-        return e.Kind == Save ? SaveAgain(e, roller) : AttackAgain(e);
+        return e.Kind == Save ? SaveAgain(e, roller) : e.Kind == Damage ? DamageAgain(e) : AttackAgain(e);
     }
 
     int SaveAgain(Entry e, GameObject roller)
@@ -114,6 +117,22 @@ public sealed class ForkRollLog : IWorldSystem
         if (e.Damage <= 0) return NotApplied;
         HitPoints.Damage(_world, roller, e.Target, new Dictionary<int, int> { [CombatK.DamageMagical] = e.Damage }, 20, ignoreReductions: true, spellId: e.Spell);
         e.Damage *= 2;
+        return Applied;
+    }
+
+    /// <summary>Request 743-4: a weapon damage roll again: the difference is dealt or given back.</summary>
+    int DamageAgain(Entry e)
+    {
+        var o = e.Outcome!;
+        var a = o.Context;
+        if (a.Target.IsDestroyed || HitPoints.IsDead(a.Target)) return NotApplied;
+        var fresh = _world.System<CombatSystem>().Rules.Damage(a, o.Critical);
+        int now = fresh.ByType.Values.Where(v => v > 0).Sum(), difference = now - e.Bonus;
+        e.Roll = fresh.WeaponRoll;
+        e.Bonus = now;
+        if (difference == 0) return Same;
+        if (difference > 0) HitPoints.Damage(_world, a.Target, e.Roller, new Dictionary<int, int> { [CombatK.DamageMagical] = difference }, 20, ignoreReductions: true);
+        else HitPoints.Heal(_world, a.Target, Math.Min(-difference, o.Dealt));
         return Applied;
     }
 

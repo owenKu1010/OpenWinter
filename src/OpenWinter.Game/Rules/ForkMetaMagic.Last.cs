@@ -1,3 +1,4 @@
+using System.Numerics;
 using OpenWinter.Game.Objects;
 using OpenWinter.Game.Scripting;
 
@@ -48,6 +49,86 @@ public static partial class ForkMetaMagic
         5 => (ShapeSpellCylinder, 120 * Foot),
         _ => null,
     };
+
+    /// <summary>What of a cast's metamagic changes where it reaches: Widen Spell and the sculpted shape.</summary>
+    public static int ReachBits(int meta) => (meta & Widen) | (SculptShape(meta) != 0 ? meta & (Sculpt | (7 << SculptShift)) : 0);
+
+    /// <summary>The mark that keeps <see cref="Objects.AreaOfEffect.ReachMeta"/> with a placed area's effect (saved games).</summary>
+    internal const string ReachMark = "OW_META:";
+
+    /// <summary>Gives a new area what its effect remembers; one placed again from a save is widened again.</summary>
+    internal static void ApplyReach(Effect e, AreaOfEffect aoe)
+    {
+        if (!int.TryParse(ForkAreaShapes.Token(e, ReachMark), out int meta)) return;
+        aoe.ReachMeta = meta;
+        if ((meta & Widen) != 0 && (meta & WidenSaved) != 0) { aoe.Radius *= 2; aoe.Width *= 2; aoe.Length *= 2; }
+    }
+
+    /// <summary>In the mark only: the widening happened after the area was made, so placing it again must repeat it.</summary>
+    const int WidenSaved = 1;
+
+    /// <summary>Widen Spell on an area the cast made: twice as big, now and when the game is loaded again.</summary>
+    public static void WidenArea(AreaOfEffect aoe)
+    {
+        aoe.Radius *= 2; aoe.Width *= 2; aoe.Length *= 2;
+        aoe.ReachMeta |= Widen;
+        if (aoe.PlacedBy is { } e) ForkAreaShapes.SetToken(e, ReachMark, (aoe.ReachMeta | WidenSaved).ToString());
+    }
+
+    const float LineWidth = 3f, ConeCell = 1f;   // the line is 1.5 m to each side of its axis, as ShapeTest has it
+
+    /// <summary>
+    /// Sculpt Spell on an area that stays (a cloud, a web): the circle the spell lays becomes the chosen shape, written on
+    /// the effect (接口 140) so that a saved game keeps it. Cones and lines start at the caster and point where the spell was
+    /// aimed, so their centre and facing move. Walls and other shapes that are not circles keep theirs.
+    /// </summary>
+    internal static void SculptArea(World w, Effect e, ref Vector3 centre, ref float facing)
+    {
+        var spells = w.System<Spells.SpellSystem>();
+        int shape = SculptShape(spells.ImpactMeta);
+        if (shape == 0 || Sculpted(spells.ImpactMeta) is not { } cut || !Combat.ForkClassRules.Pnp(w)) return;
+        string drawn = w.Resources.TwoDA("vfx_persistent").Get(e.Ints[0], "SHAPE");
+        if (drawn.Length > 0 && char.ToUpperInvariant(drawn[0]) != 'C') return;
+        float size = cut.Size;
+        ForkAreaShapes.SetToken(e, ReachMark, (spells.ImpactMeta & (Sculpt | (7 << SculptShift))).ToString());
+        switch (shape)
+        {
+            case 1 or 4:
+                ForkAreaShapes.Shape(e, ForkAreaShapes.Circle, size, 0, "");
+                return;
+            case 3:
+                ForkAreaShapes.Shape(e, ForkAreaShapes.Rectangle, size * 2, size * 2, "");
+                facing = 0;
+                return;
+        }
+        if ((w.Get(spells.ImpactEmitter) ?? w.Get(e.Creator)) is not { } from) return;
+        var axis = new Vector2(centre.X - from.Position.X, centre.Y - from.Position.Y);
+        axis = axis == Vector2.Zero ? Vector2.UnitX : Vector2.Normalize(axis);
+        float reach = (spells.ImpactMeta & Widen) != 0 ? size * 2 : size;
+        facing = MathF.Atan2(axis.Y, axis.X);
+        // Widen Spell doubles the object after the cast, about its centre: put the centre where that leaves the near end at the caster.
+        centre = from.Position + new Vector3(axis * (reach / 2), 0);
+        if (shape == 5)
+            ForkAreaShapes.Shape(e, ForkAreaShapes.Rectangle, size, LineWidth, "");
+        else
+            ForkAreaShapes.Shape(e, ForkAreaShapes.Cells, ConeCell, 0, ConeCells(size));
+    }
+
+    /// <summary>The squares of a 60 degree cone <paramref name="length"/> long, counted from the middle of its axis.</summary>
+    static string ConeCells(float length)
+    {
+        var cells = new List<string>();
+        float cos30 = MathF.Cos(MathF.PI / 6);
+        int across = (int)MathF.Ceiling(length / 2 / ConeCell);
+        for (float along = ConeCell / 2; along < length; along += ConeCell)
+            for (int y = -across; y <= across; y++)
+            {
+                var p = new Vector2(along, y * ConeCell);
+                if (p.Length() <= length && p.X >= p.Length() * cos30)
+                    cells.Add(FormattableString.Invariant($"{(along - length / 2) / ConeCell:0.###},{y}"));
+            }
+        return string.Join(';', cells);
+    }
 
     // ---------------------------------------------------------------- Cooperative Spell and Sanctum Spell: the save DC
 

@@ -374,13 +374,14 @@ public static partial class CreatureRules
         // Magic jar (request 98): the possessor's own Intelligence, Wisdom and Charisma, in the host's body.
         if (ability >= NwRules.AbilityInt && Players.ForkPossession.JarredMind(w, c) is { } owner && owner != c) return AbilityScore(w, owner, ability, baseOnly, effects, helpless, items);
         int b = BaseAbility(w, c, ability);
-        if (baseOnly) return b;
+        if (baseOnly) return Math.Min(b, ForkTemplates.AbilityCeiling(c, ability));
         if (ForkTemplates.AbilityOverride(c, ability) is < 0) return b;   // no such score (request 533a): nothing adds to it
         // A helpless creature (held, stunned, asleep, entangled, petrified) has a Dexterity of 3.
         if (effects && helpless && ability == NwRules.AbilityDex && IsHelpless(c) && !Nwnx.Plugins.NwnxTweaks.Of(w).AlwaysReturnFullDexStat) return 3;
         var (inc, dec) = AbilityAdjustments(w, c, ability, effects, items, out var typed);
         int total = b + Clamp(inc, dec, w.Limits.AbilityBonus, w.Limits.AbilityPenalty) + ForkTemplates.SizeAbility(c, ability);
         if (effects) total += ForkBonuses.ToAbility(w, c, ability, ForkBonusTypes.HaveFn(typed));
+        total = Math.Min(total, ForkTemplates.AbilityCeiling(c, ability));   // request 731: AbilityMax
         return Math.Max(ForkTemplates.AbilityFloor(c, ability), Math.Max(ForkTemplates.AbilityOverride(c, ability) is > 0 and var set ? Math.Min(3, set) : 3, total));   // a template's own Charisma 1 isn't lifted to 3
     }
 
@@ -717,6 +718,7 @@ public static partial class CreatureRules
         if (saveType != NwRules.SaveTypeAll) total += FeatSaveBonus(w, c, save, saveType);
         if (save == NwRules.SaveWill) total += Combat.KensaiRules.WarlordBonus(w, c) + Combat.ForkCombatFocus.Will(w, c);
         total += ForkMaterial.SaveBonus(w, c, save, saveType);   // request 581: material SaveBonus
+        total += ForkLuckFeats.LowSave(w, c, save);              // request 736-5
         if (save == NwRules.SaveReflex) total += Combat.UltimateRangerRules.Grace(w, c) - ForkMaterial.ColdPenalty(w, c);   // request 580: blue ice
         if (save == NwRules.SaveReflex && saveType != NwRules.SaveTypeTrap && IsTerrainHazard(w, versus)) total += Combat.ForkRogueClassRules.TrapSave(w, c) + ForkClassCounts.TrapSense(w, c);   // 380 E28: trap sense also against lava, quicksand, avalanche
         var (inc, dec) = SaveAdjustments(w, c, save, saveType, versus, out var typed);
@@ -865,11 +867,23 @@ public static partial class CreatureRules
     }
 
     /// <summary>An attack by <paramref name="versus"/> has met this creature's AC: its next-attack bonuses are used up.</summary>
-    public static void UseUpNextArmor(World w, Creature c, GameObject? versus)
+    public static void UseUpNextArmor(World w, Creature c, GameObject? versus) =>
+        UseUp(w, c, e => (e.Tag == NextArmorTag || e.Tag == NextInsightTag || e.Tag == AttackOrSaveTag) && EffectQueries.AppliesVersus(e, versus));
+
+    /// <summary>
+    /// Request 768 (protective aura): effects tagged this, and what is linked to them, end at the first attack that meets the bearer's
+    /// AC or the first saving throw it rolls, whichever comes first; that attack or save still has them.
+    /// </summary>
+    public const string AttackOrSaveTag = "OW_UNTIL_ATTACK_OR_SAVE";
+
+    /// <summary>A saving throw has been rolled: what lasts until the next one is used up.</summary>
+    public static void UseUpNextSave(World w, Creature c) => UseUp(w, c, e => e.Tag == AttackOrSaveTag);
+
+    static void UseUp(World w, Creature c, Func<Effect, bool> spent)
     {
         List<Effect>? used = null;
         foreach (var e in c.Effects)
-            if ((e.Tag == NextArmorTag || e.Tag == NextInsightTag) && EffectQueries.AppliesVersus(e, versus)) (used ??= new()).Add(e);
+            if (spent(e)) (used ??= new()).Add(e);
         if (used == null) return;
         var links = used.Select(e => e.LinkId).Where(l => l.Length > 0).ToHashSet();
         w.System<EffectSystem>().RemoveWhere(c, e => used.Contains(e) || links.Contains(e.LinkId));
@@ -905,7 +919,7 @@ public static partial class CreatureRules
         if (c.Equipment.TryGetValue(EquipSlot.LeftHand, out var capShield) && ForkShield.MaxDex(w, capShield) is var shieldCap and >= 0)
             dex = Math.Min(dex, ForkMithral.MaxDex(w, capShield, shieldCap));
         p.Dex = dex + Combat.ForkClassRules.UnfetteredDefense(w, c);       // Invisible Blade: lost with the Dexterity bonus
-        p.Size = poly == null ? SizeACModifier(w, c.Size) : 0;
+        p.Size = poly == null || c.Locals.Ints.ContainsKey(ForkSizeChange.FormShiftLocal) ? SizeACModifier(w, c.Size) : 0;   // request 742: a form that changes the size
 
         // Bonuses of one type don't stack (best applies) except dodge; so do penalties. Each comes off its own type.
         int[] best = new int[5], worst = new int[5];
@@ -1011,7 +1025,7 @@ public static partial class CreatureRules
         {
             "deflection" => deflection, "armor" => p.Armour + p.ArmourEnchant, "shield" => p.Shield + p.ShieldEnchant, "natural" => p.Natural, _ => typedAc.Have(t),
         };
-        p.Deflection = deflection - worst[NwRules.AcDeflection] + Combat.DervishRules.ArmorBonus(w, c) + ForkBonuses.ToArmorClass(w, c, have) + (typedAc?.Total ?? 0);   // like it, kept against touch and when flat-footed
+        p.Deflection = deflection - worst[NwRules.AcDeflection] + Combat.DervishRules.ArmorBonus(w, c) + ForkBonuses.ToArmorClass(w, c, have, versus) + (typedAc?.Total ?? 0);   // like it, kept against touch and when flat-footed
         p.Dodge = Math.Min(dodge, Ruleset.Int(w, "MAX_AC_DODGE_MOD", 20)) - dodgePenalty + Combat.ForkRogueClassRules.DodgeBonus(w, c);
         p.Penalty = worst[NwRules.AcNatural] + worst[NwRules.AcArmour] + worst[NwRules.AcShield];
         return p;
@@ -1024,7 +1038,7 @@ public static partial class CreatureRules
         2 => Ruleset.Int(w, "CREATURE_SIZE_SMALL_AC_BONUS", 1),
         4 => Ruleset.Int(w, "CREATURE_SIZE_LARGE_AC_PENALTY", -1),
         5 => Ruleset.Int(w, "CREATURE_SIZE_HUGE_AC_PENALTY", -2),
-        _ => w.Resources.TwoDA("creaturesize").GetInt(size, "ACATTACKMOD"),
+        _ => w.Resources.TwoDA("creaturesize").GetInt(size, "ACATTACKMOD", size >= 7 ? -8 : size == 6 ? -4 : 0),   // PHB table 8-1
     };
 
     // ------------------------------------------------------------------ hit points

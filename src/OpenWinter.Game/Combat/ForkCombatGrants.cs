@@ -23,7 +23,7 @@ public static class ForkCombatGrants
     /// strike beside held weapons, EnergyDice d EnergyDie more damage of EnergyType (iprp_damagetype row; -1 none), StrHalves its Strength in halves (0: the usual).
     /// </summary>
     public sealed record NaturalSpec(int BaseItem, int Count, int NumDice, int Die, bool Secondary = false, int AttackBonus = 0, int DamageBonus = 0,
-        int EnergyDice = 0, int EnergyDie = 0, int EnergyType = -1, int Armed = 0, int StrHalves = 0);
+        int EnergyDice = 0, int EnergyDie = 0, int EnergyType = -1, int Armed = 0, int StrHalves = 0, int AllEnergy = 0);
 
     sealed class Held
     {

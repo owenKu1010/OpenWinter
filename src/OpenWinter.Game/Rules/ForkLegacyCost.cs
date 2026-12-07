@@ -120,8 +120,32 @@ public static class ForkLegacyCost
 
     /// <summary>The class that loses the slot: the one with most slots of that spell level; -1 when none has one.</summary>
     static int SlotClass(World w, Creature c, int level) =>
-        c.Classes.Select(k => (k.Class, Slots: CreatureRules.SpellSlots(w, c, k.Class, level))).Where(x => x.Slots > 0)
+        c.Classes.Select((k, i) => (k.Class, Slots: Math.Max(CreatureRules.SpellSlots(w, c, k.Class, level),
+                ForkRaceWords.NewBook(w, c, k.Class) != null ? ForkRaceWords.FreeSlots(w, c, i, level) : 0))).Where(x => x.Slots > 0)
             .OrderByDescending(x => x.Slots).Select(x => x.Class).DefaultIfEmpty(-1).First();
+
+    /// <summary>
+    /// Request 760: PRC8 keeps a spontaneous book's casts left itself and fills them at a rest, so the slot lost to a legacy is taken
+    /// from them a little after the rest. (A PRC8 prepared book keeps counts by spell and is left alone.)
+    /// </summary>
+    public static void Rested(World w, Creature c)
+    {
+        if (!Has(c)) return;
+        w.After(RestDelay, () =>
+        {
+            if (c.IsDestroyed) return;
+            for (int level = 1; level <= 9; level++)
+            {
+                int ci = -1;
+                for (int i = 0; i < c.Classes.Count; i++) if (SlotsLost(c, c.Classes[i].Class, level) > 0) ci = i;
+                if (ci < 0 || ForkRaceWords.NewBook(w, c, c.Classes[ci].Class) is not { } book) continue;
+                int left = ForkRaceWords.FreeSlots(w, c, ci, level);
+                if (left > 0) PrcPsionics.WriteText(w, c, $"{book}_{level}", (left - 1).ToString(System.Globalization.CultureInfo.InvariantCulture));
+            }
+        });
+    }
+
+    public const double RestDelay = 6.0;
 
     static int UnspentPoints(Creature c) => (int)c.Template.GetInt(SkillPointsField);
 

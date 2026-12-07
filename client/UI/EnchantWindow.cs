@@ -70,6 +70,14 @@ public partial class EnchantWindow : Control
     /// <summary>The HUD's Crafting button: the page that leads to every kind of making (the server answers with "enchant-pick").</summary>
     public void Open() => Session.Request("enchant-pick");
 
+    // A forge, anvil or loom is for ordinary work with the Craft skill; any other station leads to every kind of making.
+    void OpenStation(JsonElement d)
+    {
+        var kind = d.TryGetProperty("kind", out var k) ? k.GetString() : null;
+        if (kind is "forge" or "anvil" or "loom") MundaneCraftWindow.Show(GetParent(), Session);
+        else Open();
+    }
+
     static string KindName(string kind) => kind switch
     {
         "ArmsArmor" => UiLanguage.T("Arms and armor"), "Ring" => UiLanguage.T("Ring"), "Wondrous" => UiLanguage.T("Wondrous item"), _ => kind,
@@ -77,6 +85,8 @@ public partial class EnchantWindow : Control
 
     void OnNotify(OpenWinter.Net.NotifyMessage m)
     {
+        // A crafting station (request 395): the subject is the furniture, and only the one using it is told.
+        if (m.Kind == "craft-open") { using (var d = JsonDocument.Parse(m.Json)) OpenStation(d.RootElement); return; }
         if (m.Subject != Session.ControlledId) return;
         switch (m.Kind)
         {
@@ -87,6 +97,7 @@ public partial class EnchantWindow : Control
             case "enchant-quote": _quote = JsonDocument.Parse(m.Json).RootElement.Clone(); BuildRight(); break;
             case "legacyforge-open": using (var d = JsonDocument.Parse(m.Json)) ShowLegacyForge(d.RootElement); break;
             case "legacyforge-quote": using (var d = JsonDocument.Parse(m.Json)) LegacyQuoted(d.RootElement); break;
+            case "legacyforge-specials": using (var d = JsonDocument.Parse(m.Json)) LegacySpecials(d.RootElement); break;
             case "legacyforge-done": using (var d = JsonDocument.Parse(m.Json)) LegacyDone(d.RootElement); break;
             case "bind-open": using (var d = JsonDocument.Parse(m.Json)) ShowBind(d.RootElement); break;
             case "glyph-open": using (var d = JsonDocument.Parse(m.Json)) ShowGlyph(d.RootElement); break;

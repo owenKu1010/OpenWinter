@@ -75,6 +75,24 @@ public class ForkConcentrationTests
     }
 
     [DataFact]
+    public void TheOneItWasWrestedFromTakesItBack()
+    {
+        var (f, w, pc, k) = Setup(); using var _ = f;
+        var (other, _) = f.Join("Mind");
+        var taker = other.Creature!;
+        // a caster level check against 15 can fail: try until the dice give one
+        for (int i = 0; i < 200 && ForkConcentration.Current(pc) == null; i++)
+        {
+            Mark(w, k, taker, pc, "dance");
+            Assert.True(ForkConcentration.Begin(w, pc, "dance", Spell, 0));
+            Assert.True(ForkConcentration.TakeOver(w, taker, pc, reclaimable: true));
+            Assert.True(ForkConcentration.End(w, taker));
+        }
+        Assert.Equal("dance", ForkConcentration.Current(pc)!.Tag);
+        Assert.Contains(taker.Effects, e => e.Tag == "dance");                          // nothing ended
+    }
+
+    [DataFact]
     public void AnotherCanTakeItOverAndTheClassicRulesKeepNothingUp()
     {
         var (f, w, pc, k) = Setup(); using var _ = f;

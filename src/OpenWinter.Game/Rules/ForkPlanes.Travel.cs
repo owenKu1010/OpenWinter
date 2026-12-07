@@ -52,7 +52,7 @@ public static partial class ForkPlanes
 {
     public const string EntryLocal = "OW_PLANE_ENTRY", ReturnLocal = "OW_PLANE_RETURN";
     public const string AnchorLocal = "PRC_DISABLE_CREATURE_TELEPORT", AnchorSpellLocal = "PRC_DimAnch", AreaBarLocal = "PRC_DISABLE_TELEPORTATION_IN_AREA";
-    const int BarOut = 1, BarIn = 2;
+    internal const int BarOut = 1, BarIn = 2;
     /// <summary>How far beside an entry an off-target arrival lands at most (metres).</summary>
     const float Scatter = 10f;
 

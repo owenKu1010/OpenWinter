@@ -26,19 +26,18 @@ public sealed partial class ForkTemplates
         if (target is not Creature c || c.IsDead || !On(w) || w.Get<Creature>(e.Creator) is not { } maker || maker == c) return;
         bool levels = e.Type == NwRules.EffectNegativeLevel;
         int ability = levels ? -1 : e.Ints[0];
-        if (!Of(maker).Any(label => DrainRow(w, label, ability) >= 0)) return;
+        if (!Of(maker).Any(label => SpreadRules(w, label).Any(r => DrainFits(r, ability)))) return;
         w.After(0.05f, () => DrainLanded(w, maker, c, ability));
     }
 
-    static int DrainRow(World w, string label, int ability)
+    /// <summary>Is the rule one for what a drain kills, and for this drain (an ability, or -1 for negative levels).</summary>
+    static bool DrainFits(SpreadRule rule, int ability)
     {
-        int row = Row(w, label);
-        if (row < 0 || Cell(w, row, "Spread") == "") return -1;
-        var hit = Cell(w, row, "SpreadHit").ToLowerInvariant().Split(':', StringSplitOptions.TrimEntries);
-        if (hit[0] != "killed_by_drain") return -1;
-        if (hit.Length < 2) return row;
+        var hit = rule.Hit.ToLowerInvariant().Split(':', StringSplitOptions.TrimEntries);
+        if (hit[0] != "killed_by_drain") return false;
+        if (hit.Length < 2) return true;
         string[] names = ["str", "dex", "con", "int", "wis", "cha"];
-        return (ability < 0 ? hit[1] == "energy" : Array.IndexOf(names, hit[1]) == ability) ? row : -1;
+        return ability < 0 ? hit[1] == "energy" : Array.IndexOf(names, hit[1]) == ability;
     }
 
     static void DrainLanded(World w, Creature maker, Creature c, int ability)
@@ -51,15 +50,14 @@ public sealed partial class ForkTemplates
         else if (CreatureRules.AbilityScore(w, c, ability) > AbilityNothing) return;
         foreach (var label in Of(maker))
         {
-            int row = DrainRow(w, label, ability);
-            if (row < 0) continue;
-            string spread = Cell(w, row, "Spread");
-            bool blueprint = spread.StartsWith("bp:", StringComparison.OrdinalIgnoreCase);
-            if (!SpreadFits(w, c, row) || !blueprint && (Row(w, spread) is not (>= 0 and var other) || !KindFits(w, c, other))) continue;
+            var rule = SpreadRules(w, label).FirstOrDefault(r => DrainFits(r, ability) && SpreadFits(w, c, r)
+                && (r.Spread.StartsWith("bp:", StringComparison.OrdinalIgnoreCase) || Row(w, r.Spread) is >= 0 and var other && KindFits(w, c, other)));
+            if (rule == null) continue;
+            string spread = rule.Spread;
             if (!c.IsDead) Rules.HitPoints.Kill(w, c, maker.Id);
             if (c.IsPC) return;   // a player's character dies and goes through its own rising
             c.Locals.Ints[RisingLocal] = 1;
-            string delay = Cell(w, row, "SpreadDelay").ToLowerInvariant();
+            string delay = rule.Delay.ToLowerInvariant();
             char unit = delay.Length > 0 && delay[^1] is 'r' or 'd' or 'h' ? delay[^1] : 'h';
             double amount = Amount(w, delay.TrimEnd('r', 'd', 'h'));
             var area = c.Area; var at = c.Position; string from = c.ResRef; uint by = maker.Id;
@@ -79,14 +77,6 @@ public sealed partial class ForkTemplates
         if (races.Count > 0 && !races.Contains(c.Race) && !races.Contains(ForkRaceOverlay.Of(c))) return false;
         var types = List(Cell(w, row, "Types")).ToList();
         return types.Count == 0 || types.Contains(CreatureRules.CreatureType(w, c), StringComparer.OrdinalIgnoreCase);
-    }
-
-    /// <summary>SpreadTypes (request 707, addendum): creature type names or racialtypes.2da rows the one struck down must be one of; nothing: any.</summary>
-    static bool SpreadFits(World w, Creature c, int row)
-    {
-        var types = List(Cell(w, row, "SpreadTypes")).ToList();
-        return types.Count == 0 || types.Contains(CreatureRules.CreatureType(w, c), StringComparer.OrdinalIgnoreCase)
-            || types.Any(s => int.TryParse(s, out int race) && c.IsRace(race));
     }
 
     static double Amount(World w, string dice)

@@ -19,6 +19,30 @@ public sealed partial class CombatSystem
     public const string OnHitScriptLocal = "OW_ONHIT_SCRIPT", OnHurtScriptLocal = "OW_ONHURT_SCRIPT", OnHitOnceLocal = "OW_ONHIT_ONCE";
     public const string HitDamageLocal = "OW_HIT_DAMAGE", HitRangedLocal = "OW_HIT_RANGED", HitCriticalLocal = "OW_HIT_CRITICAL";
 
+    /// <summary>Request 734-7: scripts for the next blow of one kind that hurts ("bite", "claw", "natural", "any" or empty).</summary>
+    public const string NextHitScriptLocal = "OW_NEXT_HIT_SCRIPT", NextHitKindLocal = "OW_NEXT_HIT_KIND";
+
+    /// <summary>
+    /// Whether the attack is of the kind OW_NEXT_HIT_KIND asks for. The kind may be followed by ";spend" (request 765): then
+    /// <see cref="SpendNextHit"/> uses it up on a matching attack that did no damage too. "unarmed" is a bare-handed strike.
+    /// </summary>
+    bool NextHitMatches(AttackContext a)
+    {
+        string kind = (a.Attacker.Locals.Strings.GetValueOrDefault(NextHitKindLocal) ?? "").Split(';')[0].Trim().ToLowerInvariant();
+        if (kind == "unarmed") return !a.CreatureWeapon && !a.Ranged && (a.Weapon == null || Creature?.Stats(a.Weapon).Unarmed == true);
+        return OpenWinter.Game.Rules.ForkTemplates.SpreadHitMatches(kind.Length == 0 ? "any" : kind, a.Weapon, a.CreatureWeapon);
+    }
+
+    /// <summary>Request 765: a matching attack that missed (or did nothing) uses a ";spend" next-hit script up.</summary>
+    void SpendNextHit(AttackOutcome o)
+    {
+        var locals = o.Context.Attacker.Locals.Strings;
+        if (locals.GetValueOrDefault(NextHitKindLocal) is not { } kind || !kind.Split(';').Any(p => p.Trim().Equals("spend", StringComparison.OrdinalIgnoreCase))) return;
+        if (!NextHitMatches(o.Context)) return;
+        locals.Remove(NextHitScriptLocal);
+        locals.Remove(NextHitKindLocal);
+    }
+
     void HitScripts(AttackOutcome o)
     {
         if (_world.Scripts is not { } scripts || o.Dealt <= 0) return;
@@ -52,6 +76,14 @@ public sealed partial class CombatSystem
                 att.Locals.Strings.Remove(OnHitScriptLocal);
                 att.Locals.Ints.Remove(OnHitOnceLocal);
             }
+        }
+        if (att.Locals.Strings.GetValueOrDefault(NextHitScriptLocal) is { Length: > 0 } next
+            && NextHitMatches(a))
+        {
+            foreach (var name in next.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                if (!chosen.Contains(name)) chosen.Add(name);
+            att.Locals.Strings.Remove(NextHitScriptLocal);
+            att.Locals.Strings.Remove(NextHitKindLocal);
         }
         if (chosen.Count > 0)
         {
