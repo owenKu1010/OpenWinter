@@ -19,6 +19,7 @@
 
 | ApiLevel | 内容 |
 |---|---|
+| 294 | 需求 553 第二级客户端：背包窗口（现代界面）在库存视图 fourArms 为真（或槽 20、21 里有东西）时多画两个武器格（右手2＝槽 20、左手2＝槽 21），装备请求照旧送槽号；整模外观里槽 20、21（ItemVisual.Slot＝0x100000／0x200000）的武器挂在 rhand2、lhand2，取代第一级的复制主副手外观，格子空着第二对手就空着。经典界面（--ui classic）的背包还没画这两格。需求 553 |
 | 293 | 需求 576（专长先决「阵营」，只 PnP）：feat.2da 选填栏 `ForkAlign`，写允许的阵营，`;` 隔开、任一个符合就行：阵营代码 LG LN LE NG N NE CG CN CE，或一侧 GOOD EVIL LAWFUL CHAOTIC，或「不是那一侧」NONGOOD NONEVIL NONLAWFUL NONCHAOTIC（任一善良阵营＝`GOOD`；一栏里的词是「或」，同时要求两条（守序且非邪恶）写不了，要写成具体阵营代码 `LG;LN`）。选专长的当下检查（升级面板、建角都走专长先决检查），已有之后阵营变了不收回；经典规则不管。C# `ForkDeity.AlignmentAllowed`。需求 576、ApiLevel 293（291、292 留给 J6 的客户端行）|
 | 293 | 需求 553 第一级（只画面，客户端）：整模外观（appearance.2da MODELTYPE F）的骨架里有 rhand2、lhand2 节点时（四臂种族），主手、副手武器的外观也在那里再挂一份；盾牌挂 lforearm2。没有这些节点的模型、没拿武器的手都不变。不增加攻击次数，规则面不变。第二级（多两个装备格）等 J3 定格式。需求 553 |
 | 292 | 需求 549、554 客户端：升级窗口的职业卡（levelup-data 的 classes）多一个 choice：没有该职业等级、也还没选的模板职业（Variants 的种类，kind＝template，options）和元素职业（教团与元素，kind＝element，sects），选好前不出现的就是 null。请求 class-choice-pick {class, kind, option 或 sect＋element} 做选定，服务端回一份新的 levelup-data。客户端点职业卡时弹出选色／选教团元素的小窗。没有新脚本函数，不影响存档。需求 549、554 |

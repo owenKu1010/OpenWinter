@@ -81,7 +81,12 @@ public partial class InventoryPanel : UiTheme.Window
 
     /// <summary>The player's creature can wear a third and fourth ring (the Extra Rings feat; false from an older server).</summary>
     public bool ExtraRings { get; private set; }
-    HBoxContainer? _extraRings;
+    // A four-armed creature (request 553, second level): slots 20 and 21, a second right and left hand holding a weapon each; shown when inventory-open says fourArms.
+    static readonly (int Slot, string Icon, string Name)[] SecondHandRow =
+        [(20, "weapon", "Right hand 2"), (21, "weapon", "Left hand 2")];
+    /// <summary>The player's creature has a second pair of hands (the server's fourArms; false from an older server).</summary>
+    public bool FourArms { get; private set; }
+    HBoxContainer? _extraRings, _secondHands;
     IconButton? _naturalButton;
     NaturalItemsWindow? _natural;
 
@@ -159,6 +164,12 @@ public partial class InventoryPanel : UiTheme.Window
         _extraRings.AddChild(new Control { CustomMinimumSize = new Vector2(4, 0), MouseFilter = MouseFilterEnum.Ignore });
         _extraRings.Visible = ExtraRings;
         bottom.AddChild(_extraRings);
+        _secondHands = Ui.HBox(6);
+        _secondHands.SizeFlagsVertical = SizeFlags.ShrinkEnd;
+        foreach (var (slot, icon, name) in SecondHandRow) _secondHands.AddChild(MakeEquipSlot(slot, icon, name, 46));
+        _secondHands.AddChild(new Control { CustomMinimumSize = new Vector2(4, 0), MouseFilter = MouseFilterEnum.Ignore });
+        _secondHands.Visible = FourArms;
+        bottom.AddChild(_secondHands);
         var ammo = Ui.HBox(6);
         ammo.SizeFlagsVertical = SizeFlags.ShrinkEnd;
         foreach (var (slot, icon, name) in AmmoRow) ammo.AddChild(MakeEquipSlot(slot, icon, name, 46));
@@ -394,6 +405,7 @@ public partial class InventoryPanel : UiTheme.Window
                 NormalLoad = d.TryGetProperty("normalLoad", out var nl) ? nl.GetInt32() : 0;
                 HeavyLoad = d.TryGetProperty("heavyLoad", out var hl) ? hl.GetInt32() : 0;
                 ExtraRings = d.TryGetProperty("extraRings", out var xr) && xr.ValueKind == JsonValueKind.True;
+                FourArms = d.TryGetProperty("fourArms", out var fa) && fa.ValueKind == JsonValueKind.True;
                 Grid = GridSpec.From(d, "grid", GridSpec.Backpack);
                 BagGrid = GridSpec.From(d, "bagGrid", BagGrid);
                 Equipped = d.GetProperty("equipped").EnumerateArray().Select(e => ItemEntry.From(e, e.GetProperty("slot").GetInt32())).ToDictionary(e => e.Slot);
@@ -406,6 +418,7 @@ public partial class InventoryPanel : UiTheme.Window
                 BagContents = all.Where(i => i.Bag != 0).GroupBy(i => i.Bag).ToDictionary(g => g.Key, g => g.ToList());
                 // a ring left in 18/19 while the feat is gone (the server takes it off within seconds) still shows
                 if (_extraRings != null && IsInstanceValid(_extraRings)) _extraRings.Visible = ExtraRings || Equipped.Keys.Any(k => k is 18 or 19);
+                if (_secondHands != null && IsInstanceValid(_secondHands)) _secondHands.Visible = FourArms || Equipped.Keys.Any(k => k is 20 or 21);
                 if (_naturalButton != null && IsInstanceValid(_naturalButton)) _naturalButton.Visible = NaturalItemsWindow.Any(this);
                 Rebuild();
                 Changed?.Invoke();

@@ -157,17 +157,13 @@ public static partial class PartBasedBuilder
     /// </summary>
     public static ModelData WithHeldItems(ModelData model, Appearance a, ClientContent content, int hiddenEquipmentSlots = 0)
     {
-        var held = a.Equipment.Where(e => (e.Slot is SlotRight or SlotLeft) && (e.Slot & hiddenEquipmentSlots) == 0).ToList();
+        var held = a.Equipment.Where(e => (e.Slot is SlotRight or SlotLeft or SlotRight2 or SlotLeft2) && (e.Slot & hiddenEquipmentSlots) == 0).ToList();
         if (held.Count == 0) return model;
         if (content.Resources.TwoDA("appearance").Get(a.Type, "MODELTYPE").StartsWith("S", StringComparison.OrdinalIgnoreCase)) return model;
         float scale = HeldScale(a, content);
         var copy = PltTinter.ShallowCopy(model);
         byte[] creatureColors = a.Colors.Length >= 4 ? a.Colors : new byte[4];
-        foreach (var item in held)
-        {
-            AttachHeld(copy, item, content, creatureColors, scale);
-            AttachHeld(copy, item, content, creatureColors, scale, "2");   // request 553: a body with a second pair of hands (rhand2, lhand2) holds a copy of the same in them
-        }
+        foreach (var item in held) AttachHeld(copy, item, content, creatureColors, scale);
         return copy;
     }
 
@@ -175,9 +171,16 @@ public static partial class PartBasedBuilder
     static float HeldScale(Appearance a, ClientContent content) =>
         content.Resources.TwoDA("appearance").GetFloat(a.Type, "WEAPONSCALE", 1) is var scale and > 0 ? scale : 1;
 
-    static void AttachHeld(ModelData model, ItemVisual item, ClientContent content, byte[] creatureColors, float scale, string pair = "")
+    /// <summary>The weapon slots of a four-armed creature (request 553, second level: slots 20 and 21), held in the second pair of hands (rhand2, lhand2).</summary>
+    const int SlotRight2 = 0x100000, SlotLeft2 = 0x200000;
+
+    static void AttachHeld(ModelData model, ItemVisual item, ClientContent content, byte[] creatureColors, float scale)
     {
-        string bone = (item.Slot == SlotRight ? "rhand" : IsShield(item.BaseItem, content) ? "lforearm" : "lhand") + pair;
+        string bone = item.Slot switch
+        {
+            SlotRight => "rhand", SlotRight2 => "rhand2", SlotLeft2 => "lhand2",
+            _ => IsShield(item.BaseItem, content) ? "lforearm" : "lhand",
+        };
         // A model without the node (c_fairy) draws no item there: Bone() would fall back to the root, and the item
         // would lie at the model's origin, on the ground under a body that stands above it.
         if (model.FindPart(bone) < 0) return;
