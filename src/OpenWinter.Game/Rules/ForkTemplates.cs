@@ -292,7 +292,7 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
             bool plusDmg = dc.EndsWith("+dmg");
             if (plusDmg) dc = dc[..^4];
             if (!int.TryParse(dc, out int baseDc)) baseDc = 15;
-            if (!MaySpawn(w, att, row)) continue;   // request 672: SpawnMax
+            if (!MaySpawn(w, att, target, row)) continue;   // request 672: SpawnMax
             if (savedAgainst(baseDc + (plusDmg ? dealt : 0))) continue;
             target.Locals.Objects[SpawnMasterLocal] = att.Id;
             double hours = double.TryParse(Cell(w, row, "SpreadDelay"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var h) ? h : 0;
@@ -309,14 +309,14 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
     /// <summary>Creature local object: whose blow gave it a spreading template (a vampire's spawn).</summary>
     public const string SpawnMasterLocal = "OW_SPAWN_MASTER";
 
-    /// <summary>SpawnMax ("4", or "2HD": that many times the Hit Dice): no more spawn than that at a time.</summary>
-    static bool MaySpawn(World w, Creature att, int row)
+    /// <summary>SpawnMax: "4", no more spawn than that at a time; "1HD" or "2HD", their Hit Dice together no more than that many times its own.</summary>
+    static bool MaySpawn(World w, Creature att, Creature target, int row)
     {
         if (w.Resources.TwoDA(Table).ColumnIndex("SpawnMax") < 0 || Cell(w, row, "SpawnMax").ToUpperInvariant() is not { Length: > 0 } cell) return true;
         bool perDie = cell.EndsWith("HD");
         if (!int.TryParse(perDie ? cell[..^2] : cell, out int n)) return true;
-        int max = perDie ? n * att.TotalLevel : n;
-        return w.AllObjects.OfType<Creature>().Count(o => !o.IsDead && !o.IsDestroyed && o.Locals.Objects.GetValueOrDefault(SpawnMasterLocal) == att.Id) < max;
+        var spawn = w.AllObjects.OfType<Creature>().Where(o => o != target && !o.IsDead && !o.IsDestroyed && o.Locals.Objects.GetValueOrDefault(SpawnMasterLocal) == att.Id);
+        return perDie ? spawn.Sum(o => o.TotalLevel) + target.TotalLevel <= n * att.TotalLevel : spawn.Count() < n;
     }
 
     static void CatchPending(World w, Creature c)
