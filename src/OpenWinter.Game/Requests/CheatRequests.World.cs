@@ -4,11 +4,13 @@ using OpenWinter.Game.Areas;
 using OpenWinter.Game.DungeonMaster;
 using OpenWinter.Game.Objects;
 using OpenWinter.Game.Rules;
+using OpenWinter.Game.WorldObjects;
+using OpenWinter.Net;
 
 namespace OpenWinter.Game.Requests;
 
 /// <summary>
-/// Request 687 G–J: the cheat console's creatures, templates and classes, travel, time and weather. Allowed and answered
+/// Request 687 G–J, M, N: the cheat console's creatures, templates and classes, travel, time, weather, waiting and crafting. Allowed and answered
 /// as the rest of the console is (<see cref="ForkCheat.Allowed"/>, <c>cheat-result</c>); none of these can be undone
 /// from the log (<c>cheat-despawn</c> takes back what <c>cheat-spawn</c> made). The world acts go through
 /// <see cref="DMActions"/>, with the player as a server-side actor, so a single player needs no DM client.
@@ -103,7 +105,7 @@ static class CheatWorldRequests
         return "";
     });
 
-    /// <summary>{waypoint: tag or id} or {area: resref, tag or id}.</summary>
+    /// <summary>{plane: id}, {waypoint: tag or id} or {area: resref, tag or id}.</summary>
     [ClientRequest("cheat-jump")]
     static void Jump(Request r) => Do(r, () =>
     {
@@ -112,6 +114,11 @@ static class CheatWorldRequests
                 ? r.World.ByTag(tag).FirstOrDefault(o => name == "waypoint" ? o is Waypoint : o is Area)
                     ?? (name == "area" ? r.World.Areas.FirstOrDefault(a => string.Equals(a.ResRef, tag, StringComparison.OrdinalIgnoreCase)) : null)
                 : r.World.Get(r.Id(name));
+        if (r.Str("plane") is { Length: > 0 } plane)
+        {
+            var went = ForkPlanes.Travel(r.World, r.Player, plane, flags: PlaneTravelFlags.IgnoreAnchor);
+            return went == PlaneTravelResult.Arrived ? "" : went == PlaneTravelResult.NoSuchPlace ? "no-target" : "failed";
+        }
         Area area;
         Vector3 pos;
         if (r.Element("waypoint") != null)
@@ -131,16 +138,107 @@ static class CheatWorldRequests
         return Done(DMActions.JumpToPoint(r.World, Actor(r), area, pos));
     });
 
+    /// <summary>The planes the module knows and how many of its areas lie on each: notification <c>cheat-planes</c> {planes:[{id,areas}]}.</summary>
+    [ClientRequest("cheat-planes")]
+    static void Planes(Request r)
+    {
+        if (!ForkCheat.Allowed(r.World, r.Player)) { Answer(r, "disabled"); return; }
+        var planes = ForkPlanes.Known(r.World).Select(id => new { id, areas = ForkPlanes.Areas(r.World, id).Count() }).ToList();
+        r.World.Output?.Notify("cheat-planes", r.Player, new { planes }, r.Player);
+    }
+
+    /// <summary>{hour: 0–23} and/or {moon: 0–7} (0 new, 4 full: goes on whole days until that phase).</summary>
     [ClientRequest("cheat-time")]
     static void Time(Request r) => Do(r, () =>
-        r.Int("hour", -1) is var hour and >= 0 and <= 23 ? Done(DMActions.SetTime(r.World, Actor(r), hour, 0)) : "bad-value");
+    {
+        int hour = r.Int("hour", -1), moon = r.Int("moon", -1);
+        if (hour is < -1 or > 23 || moon is < -1 or > 7 || hour < 0 && moon < 0) return "bad-value";
+        if (moon >= 0)
+        {
+            int cycle = ForkMoon.Cycle(r.World), days = 0;
+            long today = r.World.Clock.DayNumber;
+            int PhaseOn(long day) => (ForkMoon.DayOf(r.World, day) * 8 + cycle / 2) / cycle % 8;
+            while (days <= cycle && PhaseOn(today + days) != moon) days++;
+            if (days > cycle) return "failed";                  // a short cycle that has no such phase
+            Pass(r.World, days * 24 * r.World.Clock.HourMs);
+        }
+        return hour < 0 ? "" : Done(DMActions.SetTime(r.World, Actor(r), hour, 0));
+    });
 
-    /// <summary>The player's area: 0 clear, 1 rain, 2 snow, -1 the area's own again. An interior answers "failed".</summary>
+    /// <summary>
+    /// {days: 1–365} or {rounds: 1–14400}: the clock goes on, so durations, cooldowns and what counts by the day come due.
+    /// Uses that rest gives back are not given back (cheat-restore does that).
+    /// </summary>
+    [ClientRequest("cheat-wait")]
+    static void Wait(Request r) => Do(r, () =>
+    {
+        int days = r.Int("days"), rounds = r.Int("rounds");
+        if (days is < 0 or > 365 || rounds is < 0 or > 14400 || days + rounds == 0) return "bad-value";
+        Pass(r.World, days * 24 * r.World.Clock.HourMs + rounds * 6000L);
+        return "";
+    });
+
+    static void Pass(World w, long ms)
+    {
+        if (ms <= 0) return;
+        var k = w.Clock;
+        k.AddMilliseconds(ms);
+        Nwnx.NwnxCalendar.Check(w);
+        w.SkipTime(ms / 1000.0);
+        if (w.Output is not GameServer server) return;
+        var message = new TimeMessage { Hour = k.Hour, Minute = k.Minute, Second = k.Second, MinutesPerHour = k.MinutesPerHour, DawnHour = k.DawnHour, DuskHour = k.DuskHour }.Write();
+        foreach (var session in server.Sessions) if (session.Area != null) session.Send(message);
+    }
+
+    /// <summary>Every item work, graft and rite under way ends now. "none" when there was nothing.</summary>
+    [ClientRequest("cheat-craft-finish")]
+    static void FinishCrafting(Request r) => Do(r, () =>
+    {
+        var w = r.World;
+        int done = w.System<ItemCreationJobs>().FinishNow();
+        foreach (var c in w.AllObjects.OfType<Creature>().Where(c => !c.IsDestroyed).ToList())
+        {
+            if (ForkGraft.FinishNow(w, c)) done++;
+            if (w.System<ForkKoboldRite>().FinishNow(c)) done++;
+            if (w.System<ForkDragonRite>().FinishNow(c)) done++;
+        }
+        return done > 0 ? "" : "none";
+    });
+
+    /// <summary>{on}: the player's own crafting costs no gold, experience or blank.</summary>
+    [ClientRequest("cheat-freecraft")]
+    static void FreeCraft(Request r) => Do(r, () =>
+    {
+        if (r.Bool("on")) r.Player.Locals.Ints[ItemCrafting.FreeCraftLocal] = 1;
+        else r.Player.Locals.Ints.Remove(ItemCrafting.FreeCraftLocal);
+        r.Player.Locals.Touch(ItemCrafting.FreeCraftLocal);
+        return "";
+    });
+
+    /// <summary>The area marks of the environment rules the console may set, and the most each takes.</summary>
+    static readonly (string Field, string Local, int Most)[] Marks =
+    [
+        ("cold", ForkWeatherSystem.ColdLocal, 5), ("heat", ForkWeatherSystem.HeatLocal, 5), ("dust", ForkWeatherSystem.DustLocal, 5),
+        ("altitude", ForkWeatherSystem.AltitudeLocal, 3), ("wind", ForkWind.WindLocal, 6), ("lava", Combat.ForkHazards.LavaLocal, 2),
+    ];
+
+    /// <summary>
+    /// The player's area. {weather}: 0 clear, 1 rain, 2 snow, -1 the area's own again (an interior answers "failed").
+    /// {cold, heat, dust, altitude, wind, lava}: sets that mark on the area, 0 takes it off.
+    /// </summary>
     [ClientRequest("cheat-weather")]
     static void Weather(Request r) => Do(r, () =>
     {
-        if (r.Int("weather", -2) is not (>= -1 and <= 2 and var weather)) return "bad-value";
-        return r.Player.Area is { } area ? Done(DMActions.SetWeather(r.World, Actor(r), area, weather)) : "failed";
+        if (r.Player.Area is not { } area) return "failed";
+        var set = Marks.Where(m => r.Element(m.Field) != null).Select(m => (m.Local, Value: r.Int(m.Field, -1), m.Most)).ToList();
+        bool sky = r.Element("weather") != null;
+        if (!sky && set.Count == 0 || set.Any(m => m.Value < 0 || m.Value > m.Most) || sky && r.Int("weather", -2) is < -1 or > 2) return "bad-value";
+        foreach (var (local, value, _) in set)
+        {
+            if (value == 0) area.Locals.Ints.Remove(local); else area.Locals.Ints[local] = value;
+            area.Locals.Touch(local);
+        }
+        return sky ? Done(DMActions.SetWeather(r.World, Actor(r), area, r.Int("weather"))) : "";
     });
 
     /// <summary>The creatures and placeables around the player, nearest first: notification <c>cheat-nearby</c> {objects:[{id,name,kind}]}.</summary>

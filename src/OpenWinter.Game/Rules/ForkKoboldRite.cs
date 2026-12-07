@@ -208,6 +208,14 @@ public sealed class ForkKoboldRite : IWorldSystem
         if (!keepSpell) { c.Locals.Ints.Remove(SpellLocal); c.Locals.Touch(SpellLocal); }
     }
 
+    /// <summary>Request 687 M: a rite under way ends now as a finished trance does (it still needs its gem).</summary>
+    public bool FinishNow(Creature c)
+    {
+        if (Stage(c) == 0) return false;
+        Finish(c);
+        return true;
+    }
+
     /// <summary>The trance is over: pays the gem and the hit points, marks the rite done.</summary>
     void Finish(Creature c)
     {
