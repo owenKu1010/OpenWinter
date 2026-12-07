@@ -10108,3 +10108,5 @@ The silence garbles the truename: the utterance fails.	寂静让真名念不准�
 Truespeak check failed (DC {0}).	真名咏唱检定失败（DC {0}）。
 Your Intelligence is too low to use this mystery.	你的智力太低，不能使用这个秘术。
 You have used this mystery as many times as you can today.	这个秘术今天的使用次数已经用完了。
+Imbue Item is done in the crafting window: Use Magic Device stands in for a spell you lack.	点化物品改在打造窗口里做：缺的法术可以用使用魔法装置检定代替。
+No invocations to learn now. An invocation may be exchanged on the levels that teach a new one.	现在没有要学的邪术。在学到新邪术的等级可以换掉一个已知的邪术。
