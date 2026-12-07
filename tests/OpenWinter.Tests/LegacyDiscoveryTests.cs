@@ -119,6 +119,8 @@ public class LegacyDiscoveryTests
         // destroyed: the costs come back; the remains are bound again by redoing the highest ritual
         LegacyDiscovery.Broken(s.W, sword);
         Assert.True(LegacyDiscovery.IsRemains(sword));
+        var end = LegacyDiscovery.Destroying(s.W, pc, sword)!;
+        Assert.Equal((1500, 0), (end.Cost, end.Problems.Count));
         Assert.False(ForkLegacyCost.Has(pc));
         Assert.Equal(0, ForkLegacyCost.HitPoints(pc));
         Assert.Empty(LegacyAbilities.Slots(s.W, sword));
@@ -146,5 +148,13 @@ public class LegacyDiscoveryTests
         Assert.Equal(0, LegacyAbilities.Speed(pc, 0));
         Assert.DoesNotContain(sword.Properties, p => p.Tag == LegacyAbilities.PropertyTag);
         Assert.Contains(sword, LegacyDiscovery.Candidates(s.W, pc));
+
+        // woken again, broken and ended for good: the least ritual is paid and the remains are gone
+        Assert.Equal("", LegacyDiscovery.Perform(s.W, pc, sword.Id, "T1", picks, 0));
+        LegacyDiscovery.Broken(s.W, sword);
+        int gold = pc.Gold;
+        Assert.Equal("", LegacyDiscovery.DestroyRemains(s.W, pc, sword));
+        Assert.Equal(gold - 1500, pc.Gold);
+        Assert.True(sword.IsDestroyed || sword.Destroying);
     }
 }

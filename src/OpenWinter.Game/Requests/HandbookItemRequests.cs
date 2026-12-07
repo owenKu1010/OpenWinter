@@ -35,6 +35,11 @@ public static class HandbookItemRequests
     static void LegacyReforge(Request r) =>
         Answer(r, r.Obj<Objects.Item>("item") is { } item ? LegacyDiscovery.Reforge(r.World, r.Player, item, r.Int("save", 0)) : "Those aren't the remains of a legacy item.");
 
+    /// <summary>Destroys the remains of a legacy item for good: {item}.</summary>
+    [ClientRequest("legacy-destroy-remains")]
+    static void LegacyDestroyRemains(Request r) =>
+        Answer(r, r.Obj<Objects.Item>("item") is { } item ? LegacyDiscovery.DestroyRemains(r.World, r.Player, item) : "Those aren't the remains of a legacy item.");
+
     /// <summary>Gives up a legacy one unearthed: {}.</summary>
     [ClientRequest("legacy-abandon")]
     static void LegacyAbandon(Request r) => Answer(r, LegacyDiscovery.Abandon(r.World, r.Player));
@@ -130,6 +135,7 @@ public static class HandbookItemRequests
                 .Select(x => new
                 {
                     id = x.item.Id, name = x.item.Name.Resolve(w.Resources.Talk), tier = x.ritual!.Tier, cost = x.ritual.Cost, can = x.ritual.Problems.Count == 0, why = x.ritual.Problems,
+                    destroyCost = LegacyDiscovery.Destroying(w, pc, x.item)!.Cost, canDestroy = LegacyDiscovery.Destroying(w, pc, x.item)!.Problems.Count == 0,
                     needSave = !LegacyDiscovery.FormerOwner(w, pc, x.item)
                                && LegacyDiscovery.Tables(w).FirstOrDefault(t => t.Code == x.item.Locals.Strings.GetValueOrDefault(LegacyDiscovery.BrokenTable, "")) is { } t && LegacyDiscovery.NeedsSave(t),
                 }).ToArray(),

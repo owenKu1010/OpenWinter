@@ -11395,3 +11395,7 @@ You have already taken a 5-foot step this turn.	你这回合已经走过 5 尺�
 That is farther than you can still move this turn.	这回合剩下的移动距离不够走那么远。
 You are flat-footed until your first turn.	第一次轮到你之前，你处于措手不及状态。
 Only a standard, move or free action can be readied.	只能预备标准动作、移动动作或自由动作。
+Destroy for good	永久摧毁
+Pay {0} gold to destroy the remains for good? This cannot be undone.	支付 {0} 金币永久摧毁残片？此举无法挽回。
+The least ritual is performed and paid ({0} gold), and the remains are gone past recovery.	进行初级传古仪式并支付费用（{0} 金币），残片将无可挽回地消失。
+The remains are destroyed for good.	残片被永久摧毁了。

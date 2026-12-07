@@ -36,7 +36,7 @@ public partial class LegacyWindow
         _swapping = -1; _swapRows = [];
         _remains = r.TryGetProperty("remains", out var left) && left.ValueKind == JsonValueKind.Array
             ? left.EnumerateArray().Select(x => ((uint)I(x, "id"), S(x, "name"), I(x, "tier"), I(x, "cost"), B(x, "can"),
-                x.GetProperty("why").EnumerateArray().Select(y => y.GetString() ?? "").ToList(), B(x, "needSave"))).ToList()
+                x.GetProperty("why").EnumerateArray().Select(y => y.GetString() ?? "").ToList(), B(x, "needSave"), I(x, "destroyCost"), B(x, "canDestroy"))).ToList()
             : [];
         _canTransfer = B(r, "canTransfer"); _moving = -1; _moveItems = [];
         static List<string> L(JsonElement o, string k) => o.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.Array ? v.EnumerateArray().Select(x => x.GetString() ?? "").ToList() : [];
@@ -46,12 +46,12 @@ public partial class LegacyWindow
             : [];
     }
 
-    List<(uint Id, string Name, int Tier, int Cost, bool Can, List<string> Why, bool NeedSave)> _remains = [];
+    List<(uint Id, string Name, int Tier, int Cost, bool Can, List<string> Why, bool NeedSave, int DestroyCost, bool CanDestroy)> _remains = [];
 
     /// <summary>Remains of destroyed legacy items: repaired, they can be reforged with a ritual.</summary>
     void FillRemains()
     {
-        foreach (var (id, name, tier, cost, can, why, needSave) in _remains)
+        foreach (var (id, name, tier, cost, can, why, needSave, destroyCost, canDestroy) in _remains)
         {
             var row = new HFlowContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
             row.AddChild(Ui.Text(UiLanguage.F("Remains of {0}: {1}, {2} gold.", name, UiLanguage.T(TierName(tier)), cost), Ui.TextStyle.Caption));
@@ -68,6 +68,13 @@ public partial class LegacyWindow
                 UiLanguage.T("Reforge"), () => _session.Request("legacy-reforge", new { item, save = save == null ? 0 : save.Selected + 1 })));
             go.Disabled = !can;
             row.AddChild(go);
+            int end = destroyCost;
+            var destroy = Ui.Ghost(UiLanguage.T("Destroy for good"), () => Dialogs.Confirm(GetParent() ?? this, UiLanguage.T("Destroy for good"),
+                UiLanguage.F("Pay {0} gold to destroy the remains for good? This cannot be undone.", end),
+                UiLanguage.T("Destroy for good"), () => _session.Request("legacy-destroy-remains", new { item })));
+            destroy.Disabled = !canDestroy;
+            destroy.TooltipText = UiLanguage.F("The least ritual is performed and paid ({0} gold), and the remains are gone past recovery.", end);
+            row.AddChild(destroy);
             _own.AddChild(row);
             foreach (var reason in why) _own.AddChild(Ui.Text(Reason(reason), Ui.TextStyle.Caption, Palette.Danger));
         }
