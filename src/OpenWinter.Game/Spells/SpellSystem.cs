@@ -119,6 +119,7 @@ public sealed partial class SpellSystem : IWorldSystem
         if ((script.Length == 0 && !ForkNativeSpells.Has(info.SpellId)) || _world.Scripts == null) return;   // request 621: a registered handler needs no script
         if (caster is Creature summoner && Rules.FamiliarStats.SummonByFeat(_world, summoner, info.FeatId, script)) return;
         if (Combat.OccultSlayerRules.Cloaks(_world, caster, info)) return;
+        if (Rules.ForkCraftTalk.Take(_world, caster, info, script)) return;   // PRC8's crafting power: the game's windows
         var ctx = new EventContext().Set("SpellId", info.SpellId).Set("CasterLevel", info.CasterLevel)
             .Set(ForkCasts.EventKey, _world.System<ForkCasts>().Record(caster, info, full))
             .Set("SpellCast", info);

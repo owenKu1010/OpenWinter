@@ -27,21 +27,25 @@ static class EnchantRequests
     [ClientRequest("enchant-open")]
     static void Open(Request r)
     {
-        var w = r.World;
-        if (r.Obj<Item>("item") is not { } item || w.Inventory.Owner(item) != r.Player) return;
+        if (r.Obj<Item>("item") is { } item && r.World.Inventory.Owner(item) == r.Player) ShowItem(r.World, r.Player, item);
+    }
+
+    /// <summary>Opens the enchanting page of an item <paramref name="pc"/> owns.</summary>
+    internal static void ShowItem(World w, Creature pc, Item item)
+    {
         var kind = ItemEnchanting.KindOf(w, item);
-        if (kind == null) { w.Output?.SendMessage(r.Player, "This item can't be enchanted."); return; }
+        if (kind == null) { w.Output?.SendMessage(pc, "This item can't be enchanted."); return; }
         var types = ItemProperties.Choices(w, item.BaseItem, item)
             .Select(c => new { type = c.Type, name = TypeName(w, c.Type), subs = c.SubTypes.Length == 1 && c.SubTypes[0] < 0 ? 0 : c.SubTypes.Length })
             .Where(t => t.name.Length > 0)
             .ToArray();
-        w.Output?.Notify("enchant-item", r.Player, new
+        w.Output?.Notify("enchant-item", pc, new
         {
             item = item.Id, name = ItemName(w, item), kind = kind.Value.ToString(), resref = item.ResRef,
             masterwork = !ItemEnchanting.NeedsMasterwork(w, item), masterworkGold = ItemEnchanting.NeedsMasterwork(w, item) ? ItemEnchanting.MasterworkGold(w, item) : 0,
             have = item.Properties.Where(p => p.Valid).Select(p => Examine.PropertyText(w, p)).Where(t => t.Length > 0).ToArray(),
             types,
-        }, r.Player);
+        }, pc);
     }
 
     /// <summary>The values one kind of ability takes on this item: its subtypes, its strengths, its parameter.</summary>
