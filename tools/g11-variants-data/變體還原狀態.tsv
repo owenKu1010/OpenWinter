@@ -326,7 +326,7 @@ SubHalfElfFighterL2	SUBLEVEL	4	PART	28489(短刃)
 SubHalfElfFighterL6	SUBLEVEL	4	PART	28583(困惑嘲弄)
 SubHalfElfRangerL1	SUBLEVEL	7	PART	
 SubHalfElfRangerL4	SUBLEVEL	7	PART	28585(街头魔法)
-SubHalfElfRangerL13	SUBLEVEL	7	PART	28586(技能精纯)
+SubHalfElfRangerL13	SUBLEVEL	7	FULL	
 SubHalfOrcBarbarianL2	SUBLEVEL	0	PART	28587(鲁莽重复)
 SubHalfOrcBarbarianL5	SUBLEVEL	0	PART	28490(洞察狂暴)
 SubHalfOrcBarbarianL7	SUBLEVEL	0	PART	28588(双手打击)

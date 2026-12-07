@@ -93,4 +93,9 @@ wr('fork_spont', ['Feat', 'Class', 'From', 'To', 'Level'], [
 # ---- 611／615 现有表可填的（J2：fork_magic Kind DC；fork_spellac）----
 # fork_magic：DivAwareDC（28978 预言 DC +1）早已有，不重复
 wr('fork_spellac', ['Feat', 'Bonus'], [(29077, 1)])   # 法术感知：对法术接触攻击 AC +1（随野蛮人／游荡者等级每 3 级 +1 没做）
+# ---- 605 技能精纯挑选窗（J6 zh-api-beholder 21423be7，ApiLevel 488）----
+wr('fork_skillmastery', ['Feat', 'Count', 'AddInt', 'ClassOnly', 'Prefix'], [
+    (28586, 3, 1, 1, ''),                    # 半精灵游侠 13 级：技能精纯，挑 3＋智力调整值个本职技能取 10
+    (27319, '', '', '', 'OW_MASTER_SKILL_'), # 掘探者技能精纯（别线的专长，J6 要求这里一并填）
+])
 print('manual13 完成')
