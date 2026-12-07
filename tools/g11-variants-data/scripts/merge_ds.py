@@ -4,6 +4,17 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 DS = os.path.join(HERE, 'ds_out'); OUT = os.path.join(HERE, 'merged')
 os.makedirs(OUT, exist_ok=True)
 FIX = {
+  # UA 偏好自然环境：收走宿敌的奖励专长名额（FE_BONUS），1／5／10／15／20 级各自选一种环境
+  ('RangerFavoredEnvironment', 'Replaces'): 'FAVORED_ENEMY;FE_BONUS',
+  ('RangerFavoredEnvironment', 'Excludes'): 'GnomeFoe;ElfFoe;KoboldFoe;ArcaneHunter;WastelandHunter',
+  ('RangerFavoredEnvironment', 'PickTable'): 'ow_pick_ran_env', ('RangerFavoredEnvironment', 'PickGroup'): '偏好自然环境', ('RangerFavoredEnvironment', 'PickCount'): '1',
+  ('RangerFavoredEnvironment', 'Desc'): '取代宿敌：1级及5/10/15/20级各选一种自然环境(水生、寒带沙漠、温带与热带沙漠、森林、丘陵、湿地、山地、平原、地下)。身处所选环境时，躲藏、聆听、潜行、侦察、生存与知识(自然)检定+2(地下改为知识(地城))。（尚未实作，待接口 699：5级起每次可把一种偏好环境的加值再提高2）',
+  # UA 复仇者德鲁伊：不给 293（PRC 的 BarbarianRage() 会按野蛮人等级盖掉次数）。标记专长 28936 本身做成狂暴专长（feat_cols：SPELLID 307），每天 1 次，fork_featlevel 6/11/16 级各加 1
+  ('DruidAvenger', 'Gives'): '28936@1;28937@1;28938@17;28939@1',
+  ('DruidAvenger', 'Desc'): '德鲁伊变体：获得狂暴(同野蛮人，每天1次，6/11/16级各多1次；没有高等狂暴)与健步如飞，失去动物伙伴与法术转换(自发召唤)，威吓取代交涉为本职技能，野性认同 -4。（尚未实作，待接口 607：17级不疲狂暴、野性认同 -4 的惩罚）',
+  # 巧指（Dungeonscape）：原书按解除 DC 是移动动作至 1d4 轮，引擎只有单一秒数，取移动动作 3 秒（原本 4.5 秒）
+  ('NimbleFingers', 'DisarmSeconds'): '3',
+  ('NimbleFingers', 'Desc'): '游荡者变体：解除装置每次只需3秒(原本4.5秒)。原书代价是陷阱感知改为6级起每四级+1。（尚未实作：陷阱感知的延后，目前仍照原本进度）',
   ('SpiritTotemWolf', 'SetLocal'): 'int:OW_FLANK_EXTRA=2',   # 需求 617：狼图腾夹击时命中再 +2（失去快速移动还没做，需求 607）
   ('PoolOfHealing', 'SlotLoss'): '4:1@7',   # 需求 617：牧师 7 级永久失去一个 4 环法术位（格式 环:个@级）
   ('RebukeDragonsCleric', 'Replaces'): '****', ('RebukeDragonsPaladin', 'Replaces'): '****',   # J6 490：保留 Turn Undead 专长 294，不取代；fork_turnkind 已有 28808 对龙（Only 1）
@@ -235,7 +246,7 @@ h, rows = merge('fork_vslot', ('Class', 'Slot'))
 wr('fork_vslot.2da', h, rows)
 h, rows = merge('fork_variant', ('Label',))
 # 需求 453（J4 zh-api-cast，ApiLevel 66）：法术位／已知法术损失与每日次数加减的选填栏
-for _c in ('SlotLoss', 'KnownLoss', 'UsesAdj', 'Pick', 'Counts', 'MonkAcLoss', 'WildSize', 'SpontCureLevel', 'CompanionAdd', 'TrapGuard', 'BreakStr', 'WallSlam'):
+for _c in ('SlotLoss', 'KnownLoss', 'UsesAdj', 'Pick', 'Counts', 'MonkAcLoss', 'WildSize', 'SpontCureLevel', 'CompanionAdd', 'TrapGuard', 'BreakStr', 'WallSlam', 'DisarmSeconds'):
     if _c not in h:
         h.append(_c); [r.append('****') for r in rows]
 # 需求 418：龙裔圣武士 5 级龙驹坐骑选了就设字符串变量（Q 的 zh_dk_summon）

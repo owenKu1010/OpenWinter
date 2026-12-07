@@ -6,23 +6,22 @@ using OpenWinter.Client.UI.Kit;
 namespace OpenWinter.Client.UI;
 
 /// <summary>
-/// 作弊台的技能、状态、专长、系统窗口页。专长清单与分类用服务端的 chargen-data（和升级界面同一套），说明用
+/// 作弊台的技能、状态、专长、系统窗口页。专长清单与分类用服务端的 cheat-list（专长太多：先选分类或搜索才列出），说明用
 /// chargen-describe；自己现有的技能等级与专长读 character-sheet（伙伴的读不到，只能给或拿）。
 /// </summary>
 public partial class CheatWindow
 {
-    const int FeatsPerPage = 40;
-
     /// <summary>The windows of the fork's systems, opened from the "System windows" page (the host sets them).</summary>
     public static List<(string Group, string Name, string What, Action Open)> Systems = [];
 
     CharGen.ChargenModel? _model;
     readonly HashSet<int> _ownedFeats = [];
     readonly Dictionary<int, int> _ranks = [];
-    string _featSearch = "", _skillSearch = "";
-    int _featKind, _featPage;
+    string _skillSearch = "", _featCategory = "";   // "" none chosen, "class" the classes' feats, else the server's group
     bool _ownedOnly;
-    VBoxContainer? _featList, _skillList;
+    VBoxContainer? _skillList;
+    HFlowContainer? _featChips;
+    OptionButton? _featClass;
     RichTextLabel? _featText;
 
     bool Self => _target == _session.ControlledId;
@@ -55,7 +54,7 @@ public partial class CheatWindow
         // only the lists are redrawn, so a search box keeps its text and the cursor
         if (!Visible || !Self) return;
         if ((Page)_tab == Page.Spells && classes) Rebuild();
-        if ((Page)_tab == Page.Feats) FillFeats();
+        if ((Page)_tab == Page.Feats) Fill(CatalogueOf("feat"));
         if ((Page)_tab == Page.Skills) FillSkills();
     }
 
@@ -110,105 +109,150 @@ public partial class CheatWindow
 
     void BuildFeats()
     {
-        _featList = null;
-        var by = new CheckBox { Name = "CheatFeatBySource", Text = UiLanguage.T("List by where they come from"), ButtonPressed = _featsBySource, FocusMode = FocusModeEnum.None };
-        by.Toggled += on => { _featsBySource = on; Rebuild(); };
-        _body.AddChild(by);
-        if (_featsBySource) { BuildFeatsBySource(); return; }
-        if (_model == null) { _body.AddChild(Note("Asking for the feat list…", Palette.TextSecondary)); return; }
+        var c = CatalogueOf("feat");
+        c.Custom = () => FillFeats(c);
         var top = Ui.HBox(Palette.Space2);
         _body.AddChild(top);
-        var search = new LineEdit { Name = "CheatFeatSearch", PlaceholderText = UiLanguage.T("Search feats…"), Text = _featSearch, ClearButtonEnabled = true, SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        search.TextChanged += t => { _featSearch = t; _featPage = 0; FillFeats(); };
+        var search = new LineEdit { Name = "CheatFeatSearch", PlaceholderText = UiLanguage.T("Search feats…"), Text = c.Search, ClearButtonEnabled = true, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        search.TextChanged += t => { c.Search = t; c.Page = 0; if (_ownedOnly && Self) FillFeats(c); else Later(c); };
         top.AddChild(search);
-        var kind = new OptionButton { Name = "CheatFeatKind", FocusMode = FocusModeEnum.None };
-        for (int i = 0; i < FeatPicking.Tabs.Length; i++) kind.AddItem(UiLanguage.T(FeatPicking.Tabs[i].Label), i);
-        kind.Select(_featKind);
-        kind.ItemSelected += i => { _featKind = (int)i; _featPage = 0; FillFeats(); };
-        top.AddChild(kind);
+        var from = new OptionButton { Name = "CheatFeatSource", FocusMode = FocusModeEnum.None };
+        for (int i = 0; i < Sources.Length; i++) from.AddItem(UiLanguage.T(Sources[i].Label), i);
+        from.Select(Math.Max(0, Array.FindIndex(Sources, x => x.Value == c.Source)));
+        from.ItemSelected += i => { c.Source = Sources[i].Value; c.Page = 0; Ask(c); };
+        top.AddChild(from);
         if (Self)
         {
             var owned = new CheckBox { Name = "CheatFeatOwned", Text = UiLanguage.T("Only mine"), ButtonPressed = _ownedOnly, FocusMode = FocusModeEnum.None };
-            owned.Toggled += on => { _ownedOnly = on; _featPage = 0; FillFeats(); };
+            owned.Toggled += on => { _ownedOnly = on; FillFeats(c); };
             top.AddChild(owned);
         }
+        _featChips = new HFlowContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        _body.AddChild(_featChips);
+        _featClass = new OptionButton { Name = "CheatFeatClass", FocusMode = FocusModeEnum.None, ClipText = true, Visible = false };
+        var classes = _featClass;
+        classes.ItemSelected += i => { c.Group = classes.GetItemMetadata((int)i).AsString(); c.Page = 0; Ask(c); };
+        _body.AddChild(classes);
         // a box of its own height that scrolls: some descriptions are a whole class table, which would push the list away
         _featText = new RichTextLabel { Name = "CheatFeatText", BbcodeEnabled = false, SizeFlagsHorizontal = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, 130), Visible = false };
         _body.AddChild(_featText);
-        _featList = Ui.VBox(3);
-        _body.AddChild(_featList);
-        FillFeats();
+        c.Rows = Ui.VBox(3);
+        _body.AddChild(c.Rows);
+        FillFeats(c);
+        Ask(c);
     }
 
-    void FillFeats()
+    /// <summary>A category button: the list shows only what the chosen one holds.</summary>
+    void Chip(Catalogue c, string key, string name, int count)
     {
-        if (_model == null || _featList == null || !IsInstanceValid(_featList)) return;
-        Clear(_featList);
-        string text = _featSearch.Trim(), tab = FeatPicking.Tabs[_featKind].Key;
-        var found = _model.Feats.Values
-            .Where(f => FirstLine(f.Name).Length > 0 && (text.Length == 0 || f.Name.Contains(text, StringComparison.OrdinalIgnoreCase)))
-            .Where(f => tab == "all" || _model.FeatTab(f.Id) == tab)
-            .Where(f => !(Self && _ownedOnly) || _ownedFeats.Contains(f.Id))
-            .OrderBy(f => FirstLine(f.Name), StringComparer.CurrentCulture).ThenBy(f => f.Id)
-            .ToList();
-        int pages = Math.Max(1, (found.Count + FeatsPerPage - 1) / FeatsPerPage);
-        _featPage = Math.Clamp(_featPage, 0, pages - 1);
-        var nav = Ui.HBox(Palette.Space2);
-        var count = Ui.Text(UiLanguage.F("{0} feats, page {1} of {2}", found.Count, _featPage + 1, pages), Ui.TextStyle.Caption, Palette.TextSecondary);
-        count.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        nav.AddChild(count);
-        var back = Ui.Ghost("Previous page", () => { _featPage--; FillFeats(); });
-        back.Disabled = _featPage == 0;
-        nav.AddChild(back);
-        var next = Ui.Ghost("Next page", () => { _featPage++; FillFeats(); });
-        next.Disabled = _featPage >= pages - 1;
-        nav.AddChild(next);
-        _featList.AddChild(nav);
-        foreach (var f in found.Skip(_featPage * FeatsPerPage).Take(FeatsPerPage))
+        var b = Ui.Button($"{name} {count}", () =>
         {
-            int feat = f.Id;
-            bool has = Self && _ownedFeats.Contains(feat);
-            var row = Ui.HBox(Palette.Space2);
-            var name = Ui.Ghost(FirstLine(f.Name), () => _session.Request("chargen-describe", new { kind = "feat", id = feat }));
-            name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-            name.Alignment = HorizontalAlignment.Left;
-            name.ClipText = true;
-            name.TooltipText = UiLanguage.T("Show the description");
-            if (has) name.AddThemeColorOverride("font_color", Palette.Success);
-            row.AddChild(name);
-            if (!has)
-            {
-                var give = Ui.Button("Give", () => Cheat($"feat:{feat}", "1"));
-                give.Name = $"CheatFeatGive{feat}";
-                row.AddChild(give);
-            }
-            if (has || !Self) row.AddChild(Ui.Ghost("Take away", () => Cheat($"feat:{feat}", "0")));
-            _featList.AddChild(row);
+            _featCategory = _featCategory == key ? "" : key;
+            c.Group = _featCategory == "class" ? "" : _featCategory;
+            c.Page = 0;
+            Ask(c);
+        });
+        b.Name = $"CheatFeatCat_{key}";
+        b.ToggleMode = true;
+        b.SetPressedNoSignal(_featCategory == key);
+        _featChips!.AddChild(b);
+    }
+
+    void FillFeats(Catalogue c)
+    {
+        if (c.Rows == null || !IsInstanceValid(c.Rows) || _featChips == null || !IsInstanceValid(_featChips) || _featClass == null || !IsInstanceValid(_featClass)) return;
+        Clear(c.Rows);
+        Clear(_featChips);
+        _featClass.Visible = false;
+        if (_ownedOnly && Self)
+        {
+            string text = c.Search.Trim();
+            var mine = _ownedFeats.Select(id => (Id: id, Name: FirstLine(Tlk("feat", id, "FEAT"))))
+                .Where(f => f.Name.Length > 0 && (text.Length == 0 || f.Name.Contains(text, StringComparison.OrdinalIgnoreCase)))
+                .OrderBy(f => f.Name, StringComparer.CurrentCulture).ToList();
+            c.Rows.AddChild(Ui.Text(UiLanguage.F("{0} feats", mine.Count), Ui.TextStyle.Caption, Palette.TextSecondary));
+            foreach (var (id, name) in mine) c.Rows.AddChild(FeatRow(id, name));
+            return;
         }
+        if (c.Answer is not { } a) { c.Rows.AddChild(Note("Waiting for the server's list…", Palette.TextSecondary)); return; }
+        var groups = Each(a, "groups").Select(g => (Key: Str(g, "key"), Name: FirstLine(NwnText.Strip(Str(g, "name"))), Count: Int(g, "count"))).ToList();
+        var ofClass = groups.Where(g => g.Key == "class" || g.Key.StartsWith("class:")).ToList();
+        foreach (var (key, name, count) in groups.Except(ofClass).OrderByDescending(g => g.Count)) Chip(c, key, name, count);
+        if (ofClass.Count > 0) Chip(c, "class", UiLanguage.T("Class and racial"), ofClass.Sum(g => g.Count));
+        if (_featCategory == "class")
+        {
+            _featClass.Visible = true;
+            _featClass.Clear();
+            _featClass.AddItem(UiLanguage.T("Pick a class…"), 0);
+            _featClass.SetItemMetadata(0, "");
+            foreach (var (key, name, count) in ofClass.OrderBy(g => g.Name, StringComparer.CurrentCulture))
+            {
+                int i = _featClass.ItemCount;
+                _featClass.AddItem($"{(key == "class" ? UiLanguage.T("Other") : name)}  ({count})", i);
+                _featClass.SetItemMetadata(i, key);
+                if (key == c.Group) _featClass.Select(i);
+            }
+        }
+        bool chosen = c.Group.Length > 0 || c.Search.Trim().Length > 0 && _featCategory != "class";
+        if (!chosen) { c.Rows.AddChild(Note(_featCategory == "class" ? "Pick a class to see its feats." : "Pick a category above, or search by name.", Palette.TextSecondary)); return; }
+        int pages = Math.Max(1, Int(a, "pages"));
+        var nav = Ui.HBox(Palette.Space2);
+        var found = Ui.Text(UiLanguage.F("{0} feats, page {1} of {2}", Int(a, "total"), c.Page + 1, pages), Ui.TextStyle.Caption, Palette.TextSecondary);
+        found.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        nav.AddChild(found);
+        var back = Ui.Ghost("Previous page", () => { c.Page--; Ask(c); });
+        back.Disabled = c.Page <= 0;
+        nav.AddChild(back);
+        var next = Ui.Ghost("Next page", () => { c.Page++; Ask(c); });
+        next.Disabled = c.Page >= pages - 1;
+        nav.AddChild(next);
+        c.Rows.AddChild(nav);
+        foreach (var e in Each(a, "rows")) c.Rows.AddChild(FeatRow(Int(e, "id"), FirstLine(NwnText.Strip(Str(e, "name")))));
     }
 
-    /// <summary>The server's feat list, which can be narrowed to what PRC8 or this game added.</summary>
-    void BuildFeatsBySource()
+    HBoxContainer FeatRow(int feat, string title)
     {
-        _featText = new RichTextLabel { Name = "CheatFeatText", BbcodeEnabled = false, SizeFlagsHorizontal = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, 130), Visible = false };
-        _body.AddChild(_featText);
-        BuildCatalogue("feat", sources: true, levels: false, (row, e) =>
+        bool has = Self && _ownedFeats.Contains(feat);
+        var row = Ui.HBox(Palette.Space2);
+        row.AddChild(Picture("feat", feat, "ICON"));
+        var name = Ui.Ghost(title, () => _session.Request("chargen-describe", new { kind = "feat", id = feat }));
+        name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        name.Alignment = HorizontalAlignment.Left;
+        name.ClipText = true;
+        name.TooltipText = UiLanguage.T("Show the description");
+        if (has) name.AddThemeColorOverride("font_color", Palette.Success);
+        row.AddChild(name);
+        if (!has)
         {
-            int feat = Int(e, "id");
-            RowName(row, e, () => _session.Request("chargen-describe", new { kind = "feat", id = feat }));
             var give = Ui.Button("Give", () => Cheat($"feat:{feat}", "1"));
             give.Name = $"CheatFeatGive{feat}";
             row.AddChild(give);
-            row.AddChild(Ui.Ghost("Take away", () => Cheat($"feat:{feat}", "0")));
-        });
+        }
+        if (has || !Self) row.AddChild(Ui.Ghost("Take away", () => Cheat($"feat:{feat}", "0")));
+        return row;
+    }
+
+    /// <summary>A row's own icon, as the spellbook and level-up screens draw it; an empty square of the same size where it has none, so names line up.</summary>
+    TextureRect Picture(string table, int row, string column)
+    {
+        string resref = _session.Content?.Resources?.TwoDA(table).Get(row, column) ?? "";
+        return new TextureRect
+        {
+            Texture = CharGen.ChargenModel.Icon(_session.Content, resref.StartsWith('*') ? "" : resref.ToLowerInvariant()),
+            CustomMinimumSize = new Vector2(28, 28),
+            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+            StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+            SizeFlagsVertical = SizeFlags.ShrinkCenter,
+            MouseFilter = MouseFilterEnum.Ignore,
+        };
     }
 
     void ShowDescription(string json)
     {
-        if (_featText == null || !IsInstanceValid(_featText) || (Page)_tab is not (Page.Feats or Page.Spells)) return;
+        if (_featText == null || !IsInstanceValid(_featText) || (Page)_tab is not (Page.Feats or Page.Spells or Page.Powers)) return;
         using var d = JsonDocument.Parse(json);
         var r = d.RootElement;
-        if (!(r.TryGetProperty("kind", out var k) && k.GetString() == ((Page)_tab == Page.Spells ? "spell" : "feat"))) return;
+        if (!(r.TryGetProperty("kind", out var k) && k.GetString() == ((Page)_tab == Page.Feats ? "feat" : "spell"))) return;
         _featText.Text = r.TryGetProperty("text", out var t) && t.ValueKind == JsonValueKind.String ? NwnText.Strip(t.GetString() ?? "") : "";
         _featText.Visible = _featText.Text.Length > 0;
         _featText.ScrollToLine(0);

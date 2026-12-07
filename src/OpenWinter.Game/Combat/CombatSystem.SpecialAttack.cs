@@ -170,7 +170,8 @@ public sealed partial class CombatSystem
         if (ints.GetValueOrDefault(BreathDcLocal) is > 0 and var set) return set;
         int hd = CreatureRules.ClassLevel(c, ForkDragons.DragonClass);
         if (hd <= 0) hd = c.TotalLevel;
-        return 10 + hd / 2 + CreatureRules.AbilityModifier(_world, c, NwRules.AbilityCon);
+        int ability = ForkTemplates.BreathDcAbility(_world, c);   // request 696
+        return 10 + hd / 2 + CreatureRules.AbilityModifier(_world, c, ability >= 0 ? ability : NwRules.AbilityCon);
     }
 
     /// <summary>The damage of a row for this user (dice rolled, plus the Strength part), and the dice and the flat part for a crush that goes on.</summary>

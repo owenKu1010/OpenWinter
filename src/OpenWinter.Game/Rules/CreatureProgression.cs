@@ -240,6 +240,8 @@ public static partial class CreatureRules
         var skills = entry.GetList("SkillList");
         for (int i = 0; i < skills.Count && i < c.Skills.Length; i++)
             c.Skills[i] = Math.Max(0, c.Skills[i] - (sbyte)skills[i].GetInt("Rank"));
+        foreach (var f in entry.GetList(Progression.ForkPickGroups.RepeatField))
+            Progression.ForkPickGroups.AddRepeat(c, (int)f.GetInt("Feat"), -1);
         foreach (var f in entry.GetList("FeatList"))
         {
             int feat = (int)f.GetInt("Feat");
@@ -293,6 +295,7 @@ public static partial class CreatureRules
         ForkBonuses.Rested(w, c);
         ForkForms.Rested(w, c);
         ForkRunescars.Rested(c);
+        LegacyAbilities.Rested(w, c);                        // request 694: a legacy item's uses of the day
         ForkMadness.Refresh(w, c);
         SyncHitPoints(w, c);
         // Where time doesn't pass there is no natural healing: rest gives back spells and uses, not hit points (DMG 3.5 p.148).

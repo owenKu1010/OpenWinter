@@ -32,7 +32,15 @@ public static partial class CreatureRules
         - (associateType == NwRules.AssociateCompanion ? ForkCompanionTables.LevelAdj(w, c.CompanionType) : 0);   // 280
 
     /// <summary><see cref="AssociateLevel(World, Creature, int)"/> before a stronger PnP companion takes its levels off.</summary>
-    public static int MasterLevel(World w, Creature c, int associateType) =>
+    public static int MasterLevel(World w, Creature c, int associateType)
+    {
+        int level = ClassMasterLevel(w, c, associateType);
+        if (associateType != NwRules.AssociateCompanion) return level;
+        if (level == 0 && ForkTemplates.CompanionOf(w, c) is { } given) level = Math.Max(1, ForkTemplates.ClassLevels(w, c) + given.Offset);   // request 704
+        return level > 0 ? ForkCompanionFeats.Apply(w, c, level) : level;   // request 703
+    }
+
+    static int ClassMasterLevel(World w, Creature c, int associateType) =>
         (associateType != NwRules.AssociateFamiliar && Combat.ForkClassRules.Pnp(w)
             ? EffectiveClassLevel(c, NwRules.ClassDruid) + EffectiveClassLevel(c, NwRules.ClassRanger) / 2
             : AssociateLevel(c, associateType))
@@ -73,6 +81,8 @@ public static partial class CreatureRules
         string table = familiar ? FamiliarTables.For(w, master) : ForkCompanionTables.For(w);
         if (familiar && (type < 0 || type == 255 || !FamiliarTables.Valid(w, pnp, type)))
             type = FamiliarTables.Default(w, pnp);
+        // Request 704: a template's own companion, for a master whose classes give it none.
+        if (!familiar && ClassMasterLevel(w, master, associateType) == 0 && ForkTemplates.CompanionOf(w, master) is { } given) type = given.Row;
         if (!familiar && (type < 0 || type == 255 || !ForkCompanionTables.Valid(w, type))) type = ForkCompanionTables.Default(w);
         var baseRef = w.Resources.TwoDA(table).Get(type, "BASERESREF");
         if (baseRef.Length == 0) return null;

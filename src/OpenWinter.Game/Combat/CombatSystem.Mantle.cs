@@ -46,9 +46,11 @@ public sealed partial class CombatSystem
     /// <summary>
     /// Request 565 item 5 and 578 item 1: the local int is how many shots a round it covers (1 as before; Living Arrow augmented: one more for each 3 points).
     /// </summary>
-    bool TakeLivingArrow(Creature shooter)
+    bool TakeLivingArrow(Creature shooter, Item? weapon = null, Item? ammo = null)
     {
-        int n = shooter.Locals.Ints.GetValueOrDefault(LivingArrowLocal);
+        // Request 706: the same int on the weapon or the ammunition.
+        int n = Math.Max(shooter.Locals.Ints.GetValueOrDefault(LivingArrowLocal),
+            Math.Max(weapon?.Locals.Ints.GetValueOrDefault(LivingArrowLocal) ?? 0, ammo?.Locals.Ints.GetValueOrDefault(LivingArrowLocal) ?? 0));
         if (n <= 0) return false;
         _livingArrow.TryGetValue(shooter.Id, out var entry);
         if (_world.Time - entry.Start >= RoundSeconds) entry = (_world.Time, 0);

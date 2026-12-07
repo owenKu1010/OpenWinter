@@ -33,6 +33,7 @@ public sealed partial class CreatureCombatRules
         else if (!_w.ClassicRules) ab += ForkFeatTables.Bonus(_w, c, ForkFeatTables.Attack); // "attack rolls" (a fork addition, tabletop rules)
         ab += EffectAttackModifier(a);
         ab -= ForkArmor.UnfamiliarPenalty(_w, c);                        // 586-1: exotic armour without its feat
+        ab -= Game.Rules.ForkLegacyCost.Attack(c);                       // 697: a legacy's personal cost
         if (!a.Touch) ab += SituationAttackModifier(a); // native touch_states: no weapon-combat situation bonuses/penalties
         return ab - a.Penalty - ForkShieldGuardian.GuardPenalty(_w, a) + a.Modifier;
     }

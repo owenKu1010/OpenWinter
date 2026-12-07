@@ -38,13 +38,13 @@ public partial class CheatWindow : UiTheme.Window
     public static Func<IEnumerable<(uint Id, string Name)>>? Party;
 
     /// <summary>The pages in the order of the category list on the left.</summary>
-    public enum Page { Character, Skills, Status, Feats, Spells, Items, Catalogue, Creatures, Stores, Systems, Templates, World, Transform, Log }
+    public enum Page { Character, Skills, Status, Feats, Spells, Powers, Items, Catalogue, Creatures, Stores, Systems, Templates, World, Transform, Log }
 
     /// <summary>The category list: a heading (page -1) or a page's button.</summary>
     static readonly (string Name, int Page)[] Rail =
     [
         ("Your character", -1), ("Character", (int)Page.Character), ("Skills", (int)Page.Skills), ("Status", (int)Page.Status), ("Feats", (int)Page.Feats),
-        ("Spells and powers", (int)Page.Spells),
+        ("Spells and powers", (int)Page.Spells), ("Other systems", (int)Page.Powers),
         ("Things", -1), ("Items", (int)Page.Items), ("Item catalogue", (int)Page.Catalogue), ("Creatures", (int)Page.Creatures), ("Stores", (int)Page.Stores),
         ("Game", -1), ("System windows", (int)Page.Systems), ("Templates and classes", (int)Page.Templates), ("World", (int)Page.World),
         ("Transform", (int)Page.Transform), ("Log", (int)Page.Log),
@@ -52,7 +52,7 @@ public partial class CheatWindow : UiTheme.Window
 
     public static CheatWindow Create(ClientSession session)
     {
-        var w = Create<CheatWindow>(UiLanguage.T("Cheat console"), new Vector2(860, 760), "dice");
+        var w = Create<CheatWindow>(UiLanguage.T("Cheat console"), new Vector2(860, 800), "dice");
         w._session = session;
         w.MinSize = new Vector2(660, 440);
         w.MaxSize = new Vector2(1200, 1400);
@@ -130,7 +130,9 @@ public partial class CheatWindow : UiTheme.Window
             case Page.Stores: _session.Request("cheat-store", new { }); break;
             case Page.Log: _session.Request("cheat-log", new { target = _target }); break;
             case Page.Skills: AskSheet(); break;
-            case Page.Feats or Page.Spells: AskSheet(); if (_model == null) _session.Request("chargen-data"); break;
+            case Page.Feats: AskSheet(); break;
+            case Page.Spells: AskSheet(); if (_model == null) _session.Request("chargen-data"); break;
+            case Page.Powers: AskPowers(); break;
             case Page.Templates: if (_model == null) _session.Request("chargen-data"); break;
         }
         Rebuild();
@@ -168,6 +170,8 @@ public partial class CheatWindow : UiTheme.Window
                     "none" or "gone" => "There is nothing to do or undo.",
                     "no-class" => "That character has no level in that class.",
                     "dead" => "Not while dead.",
+                    "off" => "The new version of that system is not being played.",
+                    "full" => "There is no free place left.",
                     "failed" => "The server could not do that here.",
                     _ when reason.StartsWith("template:") => "That template cannot be applied to this creature.",
                     _ => "The change was refused.",
@@ -176,6 +180,7 @@ public partial class CheatWindow : UiTheme.Window
                 // A change of the character may have moved ranks or feats: ask for the sheet again (the answer redraws those pages).
                 if (Visible && _changing && (Page)_tab is Page.Skills or Page.Feats or Page.Spells) AskSheet();
                 if (Visible && _changing && (Page)_tab == Page.Items) _session.Request("inventory");
+                if (Visible && _changing && (Page)_tab == Page.Powers) AskPowers();
                 _changing = false;
                 if (Visible && (Page)_tab == Page.Log) Rebuild();
                 break;
@@ -203,10 +208,11 @@ public partial class CheatWindow : UiTheme.Window
             case "character-sheet" when m.Subject == _session.ControlledId: ReadSheet(m.Json); break;
             case "chargen-data":
                 _model ??= CharGen.ChargenModel.Parse(m.Json);
-                if (Visible && (Page)_tab is Page.Feats or Page.Spells or Page.Templates) Rebuild();
+                if (Visible && (Page)_tab is Page.Spells or Page.Templates) Rebuild();
                 break;
             case "chargen-describe": ShowDescription(m.Json); break;
             case "cheat-list": ReadList(m.Json); break;
+            case "cheat-systems": ReadPowers(m.Json); break;
             case "cheat-nearby": ReadNearby(m.Json); break;
             case "cheat-planes": ReadPlanes(m.Json); break;
             case "cheat-item": ReadItem(m.Json); break;
@@ -223,6 +229,7 @@ public partial class CheatWindow : UiTheme.Window
             case Page.Status: BuildStatus(); break;
             case Page.Feats: BuildFeats(); break;
             case Page.Spells: BuildSpells(); break;
+            case Page.Powers: BuildPowers(); break;
             case Page.Catalogue: BuildCatalogueItems(); break;
             case Page.Creatures: BuildCreatures(); break;
             case Page.Templates: BuildTemplates(); break;
@@ -443,6 +450,7 @@ public partial class CheatWindow : UiTheme.Window
             "ability" when row >= 0 && row < 6 => UiLanguage.T(CharGen.ChargenModel.AbilityNames[row]),
             "known" => UiLanguage.F("Known: {0}", Tlk("spells", int.TryParse(rest[(rest.IndexOf(':') + 1)..], out int sp) ? sp : -1, "Name")),
             "iprp" => UiLanguage.T("Properties"),
+            "know" => UiLanguage.T("Learn directly"),
             "skill" when Tlk("skills", row, "Name") is { Length: > 0 } s => s,
             "feat" when Tlk("feat", row, "FEAT") is { Length: > 0 } f => FirstLine(f),
             "charges" => UiLanguage.T("Charges"),

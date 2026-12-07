@@ -470,6 +470,7 @@ public sealed partial class World
             uint id = o.Id;
             After(0, () => RunEvent(area, "OnExit", new EventContext().Set("Exiting", id)));
         }
+        if (o is Item lost) Rules.ForkLegacyCost.ItemDestroyed(this, lost);   // 697: a destroyed legacy gives its costs back
         var removedFrom = o.Area;
         RemoveFromArea(o, exitEvent: false);
         o.IsDestroyed = true;

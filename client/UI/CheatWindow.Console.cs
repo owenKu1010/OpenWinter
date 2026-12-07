@@ -20,6 +20,7 @@ public partial class CheatWindow
         public VBoxContainer? Rows;
         public OptionButton? Groups;
         public Action<HBoxContainer, JsonElement> Actions = (_, _) => { };
+        public Action? Custom;   // a page that draws the answer its own way (feats)
     }
 
     static readonly (string Value, string Label)[] Sources = [("", "All sources"), ("nwn", "Original game"), ("prc8", "PRC8"), ("ow", "Added by this game")];
@@ -35,7 +36,7 @@ public partial class CheatWindow
 
     readonly List<(int Id, int Level)> _classes = [];
     int _learnClass = -1, _addClass = -1, _casterLevel, _giveCount = 1, _spawnCount = 1;
-    bool _hostile = true, _featsBySource;
+    bool _hostile = true;
 
     List<(string Id, int Areas)> _planes = [];
     VBoxContainer? _planeList;
@@ -110,6 +111,7 @@ public partial class CheatWindow
 
     void Fill(Catalogue c)
     {
+        if (c.Custom != null) { c.Custom(); return; }
         if (c.Rows == null || !IsInstanceValid(c.Rows) || c.Groups == null || !IsInstanceValid(c.Groups)) return;
         Clear(c.Rows);
         if (c.Answer is not { } a) { c.Rows.AddChild(Note("Waiting for the server's list…", Palette.TextSecondary)); return; }
@@ -261,6 +263,7 @@ public partial class CheatWindow
         BuildCatalogue("spell", sources: true, levels: true, (row, e) =>
         {
             int spell = Int(e, "id");
+            row.AddChild(Picture("spells", spell, "IconResRef"));
             RowName(row, e, () => _session.Request("chargen-describe", new { kind = "spell", id = spell }));
             var cast = Ui.Button("Cast", () => Do("cheat-cast", new { spell, target = At, cl = _casterLevel }));
             cast.Name = $"CheatCast{spell}";
@@ -473,6 +476,15 @@ public partial class CheatWindow
 
     void BuildWorld()
     {
+        _body.AddChild(Ui.Section("Go to an area"));
+        BuildCatalogue("area", sources: false, levels: false, (row, e) =>
+        {
+            uint area = (uint)Int(e, "id");
+            RowName(row, e);
+            var go = Ui.Button("Go", () => Do("cheat-jump", new { area }));
+            go.Name = $"CheatJump{area}";
+            row.AddChild(go);
+        });
         _body.AddChild(Ui.Section("Time and weather"));
         var time = Line("Hour of day");
         var hour = Number(time, "CheatHour", 0, 23, 12);
@@ -520,16 +532,6 @@ public partial class CheatWindow
         _body.AddChild(_planeList);
         FillPlanes();
         _session.Request("cheat-planes");
-
-        _body.AddChild(Ui.Section("Go to an area"));
-        BuildCatalogue("area", sources: false, levels: false, (row, e) =>
-        {
-            uint area = (uint)Int(e, "id");
-            RowName(row, e);
-            var go = Ui.Button("Go", () => Do("cheat-jump", new { area }));
-            go.Name = $"CheatJump{area}";
-            row.AddChild(go);
-        });
     }
 
     void ReadPlanes(string json)

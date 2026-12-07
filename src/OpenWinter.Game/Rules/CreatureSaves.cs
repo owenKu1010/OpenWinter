@@ -242,6 +242,7 @@ public static partial class CreatureRules
     /// <summary><see cref="RollSave"/> against a spell: its bonuses, and the immunity a spell can meet.</summary>
     public static int RollSpellSave(World w, GameObject target, int save, int dc, int saveType, GameObject? versus, int spell, int bonus = 0, SpellCastInfo? cast = null)
     {
+        dc += ForkTemplates.BreathDcShift(w, versus, spell);   // request 696: a breath DC by another ability
         if (target is not Creature c) return RollSave(w, target, save, dc, saveType, versus, extra: bonus);
         if (ForkCreatureKind.Immune(w, c, spell))   // request 597 item 5: held breath
         {
@@ -367,6 +368,7 @@ public static partial class CreatureRules
         if (rank == -1 && !HasSkill(w, c, skill)) return false;
         rank += ForkRaceFeats.TakeFavor(w, c, ForkRaceFeats.FavorCheck);
         rank += ForkRaceGaps.SkillVersus(w, c, skill, versus) + Combat.SavantForm.CharismaBonus(w, c, versus, skill);
+        rank += ForkTemplates.SkillVs(w, c, skill, versus);   // request 704
         rank += ForkVersusCreature.SkillBonus(w, c, skill, versus) + ForkFeatTables.SkillVersus(w, c, skill, versus);   // 接口 261, request 416
         rank += Combat.KensaiRules.DoubtPenalty(w, c, versus, skill) + ForkDragonCraft.Intimidate(w, c, versus, skill);   // 278, 636
         rank += ForkLanguageEffects.TakeSkillPenalty(w, c, versus, skill);   // request 348 L2-L4

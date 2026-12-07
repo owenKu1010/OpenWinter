@@ -148,24 +148,24 @@ public class ForkHazardTests
     }
 
     [DataFact]
-    public void LavaBurnsTwoDiceTouchedAndTwentyWhenInIt()
+    public void MarkedLavaBurnsOnceAndNotThoseFloatingAboveIt()
     {
         using var f = new ModuleTransitionTests.Fixture();
         var (w, pc, weather) = Start(f);
         weather.Dice = _ => 3;
+        var lava = w.System<ForkLava>();
+        lava.Dice = _ => 1;
+        pc.MaxHitPoints = pc.CurrentHitPoints = 500;
         pc.Area!.Locals.Ints["OW_LAVA"] = 1;
         int hp = HitPoints.Current(pc);
         weather.Pass(pc, 6);
-        Assert.Equal(hp - 6, HitPoints.Current(pc));
-        weather.Pass(pc, 6);
-        Assert.Equal(hp - 12, HitPoints.Current(pc));
-        pc.Area.Locals.Ints["OW_LAVA"] = 2;
-        weather.Pass(pc, 6);
-        Assert.True(HitPoints.Current(pc) <= Math.Max(0, hp - 12 - 60));      // twenty dice of 3
-        pc.Area.Locals.Ints.Remove("OW_LAVA");
-        int now = HitPoints.Current(pc);
-        weather.Pass(pc, 6);
-        Assert.Equal(now, HitPoints.Current(pc));
+        Assert.Equal(hp, HitPoints.Current(pc));                          // the weather leaves lava to ForkLava
+        Assert.Equal(2, lava.Tick(pc));
+        pc.Locals.Ints.Remove(ForkLava.AfterLocal);
+        pc.Area.Locals.Ints["OW_GRAVITY"] = 3;                             // no gravity: it floats above
+        Assert.Equal(0, lava.Tick(pc));
+        ForkLava.Touch(pc, 1);                                            // a script's word counts all the same
+        Assert.Equal(2, lava.Tick(pc));
     }
 
     [DataFact]

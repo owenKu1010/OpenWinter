@@ -22,6 +22,8 @@ public sealed class SpellSlot
     public int SpellLevel;
     public int Meta;
     public bool Spontaneous, Domain;
+    /// <summary>Cast without preparing it (<see cref="Rules.ForkSongCast"/>, request 696 G).</summary>
+    public bool Song;
     /// <summary>Cast at will from a class's known spells (<see cref="ForkAtWillCasting"/>): uses up nothing.</summary>
     public bool AtWill;
     /// <summary>Cast from a spontaneous caster's pseudo-domain slots (<see cref="ForkPseudoDomain"/>, request 552).</summary>
@@ -129,7 +131,7 @@ public static partial class SpellSlots
             var slot = CreatureRules.MemorizesSpells(w, cc.Class)
                 ? FindMemorized(w, c, ci, spell, meta, domainLevel, spontaneous)
                 : FindKnown(w, c, ci, spell, meta);
-            if (slot != null)
+            if (slot != null && !Rules.ForkSongCast.Banned(w, c, slot.SpellLevel))
             {
                 slot.CasterLevel = Math.Max(1, ClassCasterLevel(w, c, cc.Class) + ForkLevelBoost.Caster(c));
                 return slot;
@@ -141,7 +143,16 @@ public static partial class SpellSlots
         // Request 667: a talent's power of a creature with no manifesting class.
         if (Rules.ForkPsionics.TalentOnly(w, c) is int talent && talent != NwRules.ClassInvalid && (cls < 0 || cls == talent) && meta is MetaAny or NwRules.MetaNone
             && Rules.ForkPsionics.FindPowerOf(w, c, talent, spell) is { } talentPower) return talentPower;
-        return cls < 0 ? FindAbility(c, spell) : null;
+        if (cls < 0 && FindAbility(c, spell) is { } ability) return ability;
+        // Request 696 G: no prepared copy, but a song places it in mind.
+        for (int ci = 0; ci < c.Classes.Count; ci++)
+            if ((cls < 0 || c.Classes[ci].Class == cls) && Rules.ForkSongCast.Find(w, c, ci, spell, meta, domainLevel) is { } sung
+                && !Rules.ForkSongCast.Banned(w, c, sung.SpellLevel))
+            {
+                sung.CasterLevel = Math.Max(1, ClassCasterLevel(w, c, sung.Class) + ForkLevelBoost.Caster(c));
+                return sung;
+            }
+        return null;
     }
 
     /// <summary>
@@ -150,9 +161,9 @@ public static partial class SpellSlots
     /// </summary>
     public static int InferDomainLevel(World w, Creature c, int spell, int meta, int cls, bool anyMetaInClass = false)
     {
-        if (Find(w, c, spell, meta, cls, 0, false, anyMetaInClass) != null) return 0;
+        if (Find(w, c, spell, meta, cls, 0, false, anyMetaInClass) is { Song: false }) return 0;
         for (int level = 1; level <= 9; level++)
-            if (Find(w, c, spell, meta, cls, level, false, anyMetaInClass) != null) return level;
+            if (Find(w, c, spell, meta, cls, level, false, anyMetaInClass) is { Song: false }) return level;
         return 0;
     }
 
@@ -309,15 +320,18 @@ public static partial class SpellSlots
                 break;
             case SlotKind.Memorized:
                 if (slot.ClassIndex < 0 || slot.ClassIndex >= c.Classes.Count) return;
-                if (slot.FiveE)
+                if (slot.FiveE && !slot.Song)
                 {
                     int fiveLeft = CreatureRules.SlotsLeft(w, c, slot.ClassIndex, slot.SlotLevel);
                     c.SpellSlotsLeft[(slot.ClassIndex, slot.SlotLevel)] = Math.Max(0, fiveLeft - 1);
-                    break;
                 }
-                var list = c.Classes[slot.ClassIndex].Memorized[slot.SlotLevel];
-                if (slot.SlotIndex >= 0 && slot.SlotIndex < list.Count)
-                    list[slot.SlotIndex] = (list[slot.SlotIndex].Spell, list[slot.SlotIndex].Meta, false);
+                else
+                {
+                    var list = c.Classes[slot.ClassIndex].Memorized[slot.SlotLevel];
+                    if (slot.SlotIndex >= 0 && slot.SlotIndex < list.Count)
+                        list[slot.SlotIndex] = (list[slot.SlotIndex].Spell, list[slot.SlotIndex].Meta, false);
+                }
+                Rules.ForkSongCast.Spent(w, c, slot);
                 break;
             case SlotKind.Known:
                 if (slot.ClassIndex < 0 || slot.ClassIndex >= c.Classes.Count) return;
@@ -344,6 +358,7 @@ public static partial class SpellSlots
                 break;
             case SlotKind.Memorized:
                 if (slot.ClassIndex < 0 || slot.ClassIndex >= c.Classes.Count) return;
+                if (slot.Song) { Rules.ForkSongCast.Restored(c, slot); break; }
                 if (slot.FiveE)
                 {
                     int fiveLeft = CreatureRules.SlotsLeft(w, c, slot.ClassIndex, slot.SlotLevel);

@@ -5,3 +5,12 @@ Feat	English	Chinese	Prerequisite	Kind	UsesPerDay	SpellNeeded
 28863	Boar Totem DR 4	野猪图腾减免(4)	野猪图腾野蛮人13级：伤害减免4/-	MARKER		
 28864	Boar Totem DR 5	野猪图腾减免(5)	野猪图腾野蛮人16级：伤害减免5/-	MARKER		
 28865	Boar Totem DR 6	野猪图腾减免(6)	野猪图腾野蛮人19级：伤害减免6/-	MARKER		
+28866	Favored Environment Aquatic	偏好环境：水生	偏好自然环境巡林客：身处水生时躲藏、聆听、潜行、侦察、生存与知识(自然)检定+2	MARKER		
+28867	Favored Environment Frozen	偏好环境：寒带沙漠(冻原)	偏好自然环境巡林客：身处寒带沙漠(冻原)时躲藏、聆听、潜行、侦察、生存与知识(自然)检定+2	MARKER		
+28868	Favored Environment Desert	偏好环境：温带与热带沙漠	偏好自然环境巡林客：身处温带与热带沙漠时躲藏、聆听、潜行、侦察、生存与知识(自然)检定+2	MARKER		
+28869	Favored Environment Forest	偏好环境：森林	偏好自然环境巡林客：身处森林时躲藏、聆听、潜行、侦察、生存与知识(自然)检定+2	MARKER		
+28870	Favored Environment Hills	偏好环境：丘陵	偏好自然环境巡林客：身处丘陵时躲藏、聆听、潜行、侦察、生存与知识(自然)检定+2	MARKER		
+28871	Favored Environment Marsh	偏好环境：湿地	偏好自然环境巡林客：身处湿地时躲藏、聆听、潜行、侦察、生存与知识(自然)检定+2	MARKER		
+28872	Favored Environment Mountain	偏好环境：山地	偏好自然环境巡林客：身处山地时躲藏、聆听、潜行、侦察、生存与知识(自然)检定+2	MARKER		
+28873	Favored Environment Plains	偏好环境：平原	偏好自然环境巡林客：身处平原时躲藏、聆听、潜行、侦察、生存与知识(自然)检定+2	MARKER		
+28874	Favored Environment Underground	偏好环境：地下	偏好自然环境巡林客：身处地下时躲藏、聆听、潜行、侦察、生存与知识(地城)检定+2	MARKER		

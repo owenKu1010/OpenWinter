@@ -34,9 +34,9 @@ public static class FeatPicking
     /// group of its own (fork_pick) fills the group's picks first and needs one unless it is also a general feat.
     /// </summary>
     public static bool Fits(int feat, IReadOnlyCollection<int> chosen, IReadOnlyCollection<int> general, IReadOnlyCollection<int> bonus, int generalSlots, int bonusSlots,
-        IReadOnlyList<(int Slots, IReadOnlyCollection<int> Choices)>? groups = null)
+        IReadOnlyList<(int Slots, IReadOnlyCollection<int> Choices)>? groups = null, IReadOnlyCollection<int>? repeatable = null)
     {
-        if (chosen.Contains(feat)) return false;
+        if (chosen.Contains(feat) && repeatable?.Contains(feat) != true) return false;
         var rest = chosen.Append(feat).ToList();
         if (groups is { Count: > 0 })
         {

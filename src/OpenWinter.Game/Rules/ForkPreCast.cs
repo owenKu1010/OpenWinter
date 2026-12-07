@@ -109,6 +109,7 @@ public static class ForkPreCast
             if (!sla && !HasFocus(w, c, spell, spellClass)) return "focus";            // a spell-like ability needs no focus or pouch
             if (!sla && !HasPouch(w, c, spell, spellClass)) return "pouch";
             if (!sla && ForkMaterials.Lacking(w, c, spell, target).Count > 0) return "matitems";            // request 443: the material items of the book rule
+            if (!sla && ForkMaterials.UsesCreated(w, c, spell, target)) return "created";                   // request 706: the spell is lost
         }
         if (ForkSpellRites.Check(w, c, spell) is { } rite) return rite;
         var ev = NwnxEvent.Begin(w, Event, c);
@@ -193,6 +194,7 @@ public static class ForkPreCast
         "verbal" => new() { "你现在的形态发不出声音，无法施展有言语成分的法术。" },
         "somatic" => new() { "你现在的形态做不出施法动作，无法施展有姿势成分的法术。" },
         "material" => new() { "你现在的形态拿不了施法材料，无法施展有材料成分的法术。" },
+        "created" => new() { "造出来的物品不能当施法材料，法术失败了。" },
         _ => new(),
     };
 

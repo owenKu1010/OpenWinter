@@ -38,6 +38,119 @@ public sealed partial class ForkTemplates
         return percent;
     }
 
+    /// <summary>BreathDCAbility (request 696; Str ... Cha): the ability the creature's templates figure its breath weapon's save DC with, in place of Constitution; -1: none.</summary>
+    public static int BreathDcAbility(World w, Creature c)
+    {
+        string[] names = ["Str", "Dex", "Con", "Int", "Wis", "Cha"];
+        foreach (int row in Rows(w, c))
+            if (Array.FindIndex(names, n => n.Equals(Cell(w, row, "BreathDCAbility"), StringComparison.OrdinalIgnoreCase)) is >= 0 and var ability) return ability;
+        return -1;
+    }
+
+    /// <summary>What a breath weapon's script (spells.2da ForkBreath), figuring its DC with Constitution, has to be moved by (<see cref="BreathDcAbility"/>).</summary>
+    public static int BreathDcShift(World w, GameObject? creator, int spell)
+    {
+        if (creator is not Creature c || spell < 0 || BreathDcAbility(w, c) is not (>= 0 and var ability)
+            || Spells.SpellTable.Table(w).GetInt(spell, ForkQuickBreath.Column, 0) == 0) return 0;
+        return CreatureRules.AbilityModifier(w, c, ability) - CreatureRules.AbilityModifier(w, c, NwRules.AbilityCon);
+    }
+
+    /// <summary>A template with damage reduction something/magic is in force: the creature's natural weapons count as magic against damage reduction (MM glossary, Damage Reduction; request 696).</summary>
+    public static bool MagicNatural(World w, Creature c)
+    {
+        int hd = Math.Max(1, c.TotalLevel);
+        foreach (int row in Rows(w, c))
+            if (Banded(Cell(w, row, "DR"), hd) > 0 && (BandedText(Cell(w, row, "DRBypass"), hd) ?? "").Contains("magic", StringComparison.OrdinalIgnoreCase)) return true;
+        return false;
+    }
+
+    /// <summary>StrikeAs (request 696; "Evil;Magic"): what the creature's natural weapons count as against damage reduction.</summary>
+    public static IEnumerable<string> StrikeAs(World w, Creature c)
+    {
+        foreach (int row in Rows(w, c))
+            foreach (var name in List(Cell(w, row, "StrikeAs"))) yield return name;
+    }
+
+    /// <summary>SaveAbility (request 696; "Will:Cha"): the ability whose modifier a save of that kind (1 Fortitude, 2 Reflex, 3 Will) takes; -1: the usual one.</summary>
+    public static int SaveAbilityOf(World w, Creature c, int save)
+    {
+        string[] names = ["Str", "Dex", "Con", "Int", "Wis", "Cha"];
+        foreach (int row in Rows(w, c))
+            foreach (var (name, value) in Pairs(Cell(w, row, "SaveAbility")))
+                if (SaveNumber(name) == save && Array.FindIndex(names, n => n.Equals(value, StringComparison.OrdinalIgnoreCase)) is >= 0 and var ability) return ability;
+        return -1;
+    }
+
+    static int SaveNumber(string name) => name.ToLowerInvariant() switch { "fort" => NwRules.SaveFort, "ref" => NwRules.SaveReflex, "will" => NwRules.SaveWill, _ => 0 };
+
+    /// <summary>SaveMod's "fort", "ref" and "will" (request 696): a bonus to that save whatever it is against.</summary>
+    static IEnumerable<(int Save, int Amount)> SaveKindMods(World w, int row)
+    {
+        foreach (var (name, value) in Pairs(Cell(w, row, "SaveMod")))
+            if (SaveNumber(name) is > 0 and var save && int.TryParse(value, out int amount) && amount != 0) yield return (save, amount);
+    }
+
+    /// <summary>SRAdd (added to the spell resistance the creature has, if it has any) and SRMin (it is at least that), request 696: the dracolich's +3, at least 16.</summary>
+    public static int AdjustSpellResistance(World w, Creature c, int resistance)
+    {
+        int add = 0, least = 0;
+        foreach (int row in Rows(w, c)) { add += Int(w, row, "SRAdd"); least = Math.Max(least, Int(w, row, "SRMin")); }
+        if (resistance > 0) resistance += add;
+        return Math.Max(resistance, least);
+    }
+
+    /// <summary>SRVsSpells (request 696; "15+HD:12;48;96", spells.2da rows): spell resistance against those spells only (resistance to negative or positive energy). 0: none.</summary>
+    public static int SpellResistanceAgainst(World w, Creature c, int spell)
+    {
+        int best = 0;
+        if (spell < 0) return 0;
+        foreach (int row in Rows(w, c))
+        {
+            var parts = Cell(w, row, "SRVsSpells").Split(':', 2);
+            if (parts.Length != 2 || !List(parts[1]).Any(s => int.TryParse(s, out int id) && id == spell)) continue;
+            int sum = 0;
+            foreach (var term in parts[0].Split('+', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                sum += term.Equals("HD", StringComparison.OrdinalIgnoreCase) ? Math.Max(1, c.TotalLevel) : int.TryParse(term, out int n) ? n : 0;
+            best = Math.Max(best, sum);
+        }
+        return best;
+    }
+
+    /// <summary>Companion (an animal companion table row) and CompanionOffset (added to the class levels, at least 1 in all): the companion a template gives (request 704); null: none.</summary>
+    public static (int Row, int Offset)? CompanionOf(World w, Creature c)
+    {
+        foreach (int row in Rows(w, c))
+            if (int.TryParse(Cell(w, row, "Companion"), out int companion) && companion >= 0) return (companion, Int(w, row, "CompanionOffset"));
+        return null;
+    }
+
+    /// <summary>The levels in player classes (not a monster's own Hit Dice).</summary>
+    public static int ClassLevels(World w, Creature c)
+    {
+        var classes = w.Resources.TwoDA("classes");
+        return c.Classes.Where(x => classes.GetInt(x.Class, "PlayerClass", 0) != 0).Sum(x => x.Level);
+    }
+
+    /// <summary>
+    /// SkillVs (request 704; "23:CHA:10;5:Intimidate:2"): a bonus to skill checks aimed at a creature of a racialtypes row; the skill is a skills.2da
+    /// row or Label, or an ability (CHA...) for every skill keyed to it.
+    /// </summary>
+    public static int SkillVs(World w, Creature c, int skill, GameObject? versus)
+    {
+        if (versus is not Creature other || other == c || skill < 0) return 0;
+        var skills = w.Resources.TwoDA("skills");
+        int sum = 0;
+        foreach (int row in Rows(w, c))
+            foreach (var part in List(Cell(w, row, "SkillVs")))
+            {
+                var words = part.Split(':', StringSplitOptions.TrimEntries);
+                if (words.Length != 3 || !int.TryParse(words[0], out int race) || !int.TryParse(words[2], out int bonus) || !other.IsRace(race)) continue;
+                if (int.TryParse(words[1], out int named) ? named == skill
+                    : words[1].Equals(skills.Get(skill, "Label"), StringComparison.OrdinalIgnoreCase) || words[1].Equals(skills.Get(skill, "KeyAbility"), StringComparison.OrdinalIgnoreCase)) sum += bonus;
+            }
+        return sum;
+    }
+
     static readonly (string Name, string Letter)[] Schools =
         [("abjuration", "A"), ("conjuration", "C"), ("divination", "D"), ("enchantment", "E"), ("evocation", "V"), ("illusion", "I"), ("necromancy", "N"), ("transmutation", "T")];
 
@@ -73,7 +186,7 @@ public sealed partial class ForkTemplates
     {
         foreach (var (name, value) in Pairs(Cell(w, row, "SaveMod")))
         {
-            if (!int.TryParse(value, out int amount) || amount == 0 || Schools.Any(s => s.Name.Equals(name, StringComparison.OrdinalIgnoreCase))) continue;
+            if (!int.TryParse(value, out int amount) || amount == 0 || SaveNumber(name) > 0 || Schools.Any(s => s.Name.Equals(name, StringComparison.OrdinalIgnoreCase))) continue;
             if (Constant(k, "SAVING_THROW_TYPE_", name.Equals("mind", StringComparison.OrdinalIgnoreCase) ? "MIND_SPELLS" : name) is { } type) yield return (type, amount);
         }
     }
@@ -101,6 +214,7 @@ public sealed partial class ForkTemplates
             foreach (var name in List(Cell(w, row, "Immune")))
                 if (name.StartsWith("choice:", StringComparison.OrdinalIgnoreCase) && Progression.ForkChoice.Values(c, name[7..].Trim()) is var picked
                         && (picked.Contains(spell) || picked.Contains(w.Resources.TwoDA("spells").GetInt(spell, "Master", -1)))
+                    || name.StartsWith("spell:", StringComparison.OrdinalIgnoreCase) && int.TryParse(name[6..], out int one) && (one == spell || one == w.Resources.TwoDA("spells").GetInt(spell, "Master", -1))   // request 696
                     || name.Equals("enchantment", StringComparison.OrdinalIgnoreCase) && w.Resources.TwoDA("spells").Get(spell, "School").Equals("E", StringComparison.OrdinalIgnoreCase)
                     || name.Equals("web", StringComparison.OrdinalIgnoreCase) && w.Resources.TwoDA("spells").Get(spell, "Label").Equals("Web", StringComparison.OrdinalIgnoreCase))
                     return true;

@@ -10238,6 +10238,8 @@ You haven't developed that spell.	你还没有研发这个法术。
 Only seven epic spells can be on the radial menu.	放射选单上最多放七个传奇法术。
 That spell isn't on the radial menu.	这个法术不在放射选单上。
 You have no contingent resurrection to release.	你没有可以解除的应急复生。
+The epic spell fizzles: Spellcraft {0} against {1}.	传奇法术失败：法术辨识 {0}，难度 {1}。
+The epic spell holds: Spellcraft {0} against {1}.	传奇法术成功：法术辨识 {0}，难度 {1}。
 This module does not allow developing epic spells.	这个模组不允许研发传奇法术。
 Those spells don't fit what this class is owed.	这些法术不符合这个职业还能选的数量或清单。
 Nothing to show yet.	还没有可展示的东西。
@@ -10551,6 +10553,8 @@ Blank staff	空白法杖
 Blank scepter	空白短杖
 Empty vial	空小瓶
 Herb	药草
+Crafting is turned off.	制作已被关闭。
+Crafting is turned off in this area.	这个区域禁止制作。
 Your armour can't turn you into a whirlwind now.	现在无法借盔甲化为旋风。
 You become a whirlwind ({0} uses left today).	你化为旋风（今天还能用 {0} 次）。
 You are no longer a whirlwind.	你恢复了原形。
@@ -10602,7 +10606,81 @@ Class this level raises	本级提升的职业
 This level raises no class of your choice.	这一级不能选择提升职业。
 Requires character level {0}.	需要角色等级 {0}。
 The class features and the spellcasting this level raises must be the same class's.	本级提升的职业能力和施法必须是同一个职业。
-Crafting is turned off.	制作已被关闭。
-Crafting is turned off in this area.	这个区域禁止制作。
 Your alignment no longer fits your class: its powers are lost.	你的阵营已不符合职业要求：你失去了该职业的能力。
 The powers of your class are yours again.	你的职业能力恢复了。
+Effective bonus {0}	有效加值 {0}
+Choose which one	选择是哪一个
+Say which one each ability with a choice is for.	有细项的能力要先选定是哪一个。
+Choose a different one each time you take that ability.	重复选这项能力时，每次要选不同的一个。
+That enhancement can't raise the item any further.	这项强化已经不能再提高这件物品。
+Pick a class…	选择职业…
+Pick a class to see its feats.	选一个职业看它的专长。
+Pick a category above, or search by name.	先点上面的分类，或按名称搜索。
+Other systems	灵能与其他系统
+Learn directly	直接学会
+No prerequisites and no limit on how many are known. Some need a level in a class of that system first.	不看先决条件，也不受已知数量限制。有些要先有该系统职业的等级。
+The new version of this system is on.	这个系统的新版规则已开启。
+The new version of this system is off (see the rules options).	这个系统的新版规则未开启（见规则选项）。
+Resources	资源
+This character has nothing to count here.	这个角色在这里没有可计数的资源。
+Classes of this system	该系统的职业
+Add one level	加一级
+The new version of that system is not being played.	该系统的新版规则没有开启。
+There is no free place left.	没有空位了。
+You have no such legacy ability.	你没有这项传古能力。
+You can't exchange that ability.	这项能力现在不能替换。
+That ability can't take its place.	那项能力不能用来替换它。
+Your item has that ability already.	你的物品已经有那项能力了。
+You can't give that ability another use.	这项能力现在不能增加次数。
+You must be wearing your legacy item.	必须把传古物品穿戴在身上。
+That ability has not woken yet.	这项能力还没有苏醒。
+That ability is not activated.	这项能力不需要启动。
+You have no such target.	没有这个目标。
+You can't choose that ability for this feat.	这项能力不能指定给这个专长。
+You haven't chosen that ability for channelling.	你没有把这项能力指定为引导对象。
+Every use of it for the day must still be there.	这项能力今天的次数必须一次都没用过。
+You have no immediate action left.	本轮已经没有直觉动作了。
+You don't have that feat.	你没有那个专长。
+No ability waits one level ahead of you.	没有只差一级就能苏醒的能力。
+Only an ability with uses a day can be moved.	只有每日有次数的能力能转移。
+That ability was moved already today.	这项能力今天已经转移过了。
+You can't move another ability today.	今天不能再转移能力了。
+It needs another magic item.	需要另一件魔法物品。
+That item can't take another ability.	那件物品装不下别的能力了。
+You must be able to touch it.	必须碰得到它。
+You have no standard action left.	本轮已经没有标准动作了。
+You haven't chosen that ability to empower.	你没有把这项能力指定为强效对象。
+You haven't chosen that ability to quicken.	你没有把这项能力指定为瞬发对象。
+You have no swift action left.	本轮已经没有迅捷动作了。
+That ability is on another item now.	这项能力现在在另一件物品上。
+You can't do that with a moved ability.	转移出来的能力不能这样用。
+The {0} pick of this level must be a new one.	本级的{0}只能选新的。
+Of this level's {0} picks one raises a choice you have, and the other is a new one.	本级的{0}：一个用来提高已有的选择，另一个选新的。
+Master legacy is in effect	传古大师效果中
+Master legacy	传古大师
+Always on	常驻
+{0}/{1} today	今日 {0}/{1}
+Not woken	尚未苏醒
+Aim	指定目标
+Channel	引导
+Exchange	替换
+One more use	每日多一次
+Exchange {0} for {1} for good?	要把「{0}」永久换成「{1}」吗？
+Choose to channel	指定用于引导
+Choose to heal with	指定用于治愈
+Choose to empower	指定用于强效
+Choose to quicken	指定用于瞬发
+Choose the saving throw the cost falls on.	选择代价落在哪项豁免上。
+You can't pay your legacy's next price: it wakes no further until you can.	你付不出传古的下一项个人代价：付清之前它不会再苏醒更多力量。
+Your legacy item is destroyed: what you paid for it comes back to you.	你的传古物品被毁了：为它付出的个人代价都还给了你。
+Song of Deneir	丹尼尔之歌
+Sing	颂唱
+Cast without preparing it: a full round. Beyond the day's spells a Constitution check, or a headache.	不用准备直接施放，需整轮动作。超过每日法术量时要过体质检定，否则头痛。
+Constitution check against the headache: {0} against DC {1}.	抵抗头痛的体质检定：{0} 对 DC {1}。
+A splitting headache: you are dazed.	剧烈头痛：你陷入晕眩。
+Give the spell a name and at least one seed.	请给法术取名，并至少放一个种子。
+The engine cannot act out one of those seeds yet.	其中有种子目前还做不出效果。
+The heal and life seeds need 24 ranks of Lore.	治疗与生命种子需要学识 24 级。
+Those factors don't go together.	这些因子不能这样组合。
+You can keep no more spells of your own.	自创法术已达上限。
+You have no such spell.	没有这个法术。

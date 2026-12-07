@@ -378,6 +378,7 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
             if (row < 0) continue;
             foreach (var part in List(Cell(w, row, "ClassBan")))
             {
+                if (part.Equals("all", StringComparison.OrdinalIgnoreCase)) return $"A {Cell(w, row, "Label")} creature cannot take any more class levels.";   // request 696
                 bool arcane = classes.GetInt(cls, "Arcane") != 0, divine = !arcane && classes.GetInt(cls, "SpellCaster") != 0;
                 bool bans = int.TryParse(part, out int banned) ? banned == cls
                     : part.Equals("arcane", StringComparison.OrdinalIgnoreCase) ? arcane : part.Equals("divine", StringComparison.OrdinalIgnoreCase) && divine;
@@ -728,7 +729,7 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
     }
 
     /// <summary>Takes the template off: its effects, the feats it gave, the type it made. 1 done, 0 it hadn't it.</summary>
-    public static int Remove(World w, Creature c, string label)
+    public static int Remove(World w, Creature c, string label, string? successor = null)
     {
         var list = Of(c);
         string? own = list.FirstOrDefault(l => string.Equals(l, label.Trim(), StringComparison.OrdinalIgnoreCase));
@@ -740,7 +741,7 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
         int row = Row(w, own);
         RemoveEffects(w, c, own);
         ReleaseMaster(w, c, own);                                 // request 594
-        ForkTemplatePick.Release(w, c, own);                      // request 591
+        ForkTemplatePick.Release(w, c, own, successor);           // request 591; 696: the next stage keeps its groups' picks
         ReleaseAlignment(w, c, own, row, list);                   // only if nothing has moved it since
         string featsKey = FeatsLocalPrefix + own.ToUpperInvariant();
         foreach (var s in List(c.Locals.Strings.GetValueOrDefault(featsKey) ?? ""))
@@ -830,6 +831,7 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
         if (Int(w, row, "NatACMin") is > 0 and var atLeast && Int(w, row, "NatACClear") != 1) natural += Math.Max(0, atLeast - c.NaturalAC - natural);
         if (natural > 0) New("AC_INCREASE", natural, NwRules.AcNatural);   // NatACBySize: request 533a
         foreach (var (skill, amount) in SkillMods(w, row)) New(amount > 0 ? "SKILL_INCREASE" : "SKILL_DECREASE", skill, Math.Abs(amount));
+        foreach (var (save, amount) in SaveKindMods(w, row)) New(amount > 0 ? "SAVING_THROW_INCREASE" : "SAVING_THROW_DECREASE", save, Math.Abs(amount), NwRules.SaveTypeAll);   // request 696
         int hd = Math.Max(1, c.TotalLevel);
         if (Banded(Cell(w, row, "DR"), hd) is > 0 and var dr)
         {

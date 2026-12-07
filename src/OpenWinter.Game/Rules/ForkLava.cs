@@ -7,6 +7,7 @@ namespace OpenWinter.Game.Rules;
 /// Request 597 item 12 (lava; DMG 3.5 chapter 8, "Lava Effects"; tabletop rules, with the Environment rule). A creature in contact with lava or magma takes 2d6 fire damage a
 /// round; immersed in it, 20d6 (and has no air). When contact stops the harm goes on for 1d3 rounds at half: 1d6, or 10d6 after immersion. Fire resistance and immunity
 /// work as for any fire damage ("whoever resists fire resists lava"); a creature immune to fire still has no air in the lava (DMG: it may drown).
+/// Marked ground does not reach those who fly or float above it; what a script says touched them, and what goes on after, still does.
 /// Where: a trigger, a zone or an area with the integer <see cref="Local"/> (1 contact, 2 immersed) marks the ground; a script may say a creature touched it this round with
 /// <see cref="Touch"/>. Checked every round (six seconds). Body Adjustment (XPH) halves the damage of a lava that gives one or more dice: the creature local
 /// <see cref="HalfLocal"/> above 0 does that. Vacuum is the no-air rule that exists already (OW_NO_AIR, OW_NO_AIR_UNTIL); this class adds nothing to it.
@@ -37,12 +38,14 @@ public sealed class ForkLava(World world) : IWorldSystem
     /// <summary>One round for one creature: the damage it takes now (0 for none), after the marks and the aftermath are looked at.</summary>
     public int Tick(Creature c)
     {
-        int level = Math.Max(c.Locals.Ints.GetValueOrDefault(TouchLocal), c.Area == null ? 0 : ForkTerrain.Marked(c.Area, c.Position, Local));
+        bool above = CreatureRules.IsFlying(c) || ForkGravity.Floats(world, c);
+        int level = Math.Max(c.Locals.Ints.GetValueOrDefault(TouchLocal), c.Area == null || above ? 0 : ForkTerrain.Marked(c.Area, c.Position, Local));
         if (c.Locals.Ints.Remove(TouchLocal)) c.Locals.Touch(TouchLocal);
         int dice;
         if (level > 0)
         {
             dice = level >= 2 ? 20 : 2;
+            if (c.HasPlayer) world.Output?.SendMessage(c, level >= 2 ? "The lava burns you!" : "The lava scorches you!");
             c.Locals.Ints[AfterLocal] = Dice(3);                                // it goes on 1d3 rounds after
             c.Locals.Ints[AfterDiceLocal] = dice / 2;
             c.Locals.Touch(AfterLocal); c.Locals.Touch(AfterDiceLocal);
