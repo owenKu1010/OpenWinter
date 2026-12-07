@@ -1231,6 +1231,7 @@ public static partial class CreatureRules
             foreach (var f in table.ForSkill(skill)) if (f.BypassArmorCheckPenalty && owned.Contains(f.Feat)) { bypass = true; break; }
             if (!bypass) total -= ArmourCheckPenalty(w, c);
         }
+        else if (ability is NwRules.AbilityStr or NwRules.AbilityDex) total -= ForkArmor.UnfamiliarPenalty(w, c);   // 586-1: the skills the check penalty does not already reach
         if (c.Area != null) total += table.AreaModifier(c.Area.Id, skill) + ForkPlaneAlignment.Penalty(w, c, ability);
 
         int dec = 0;

@@ -256,4 +256,24 @@ public class ForkMiscApi393Tests
         Assert.True(CreatureRules.IsClinging(s.Pc));
         Assert.NotNull(ForkRun.Refusal(s.W, s.Pc));
     }
+
+    [DataFact]
+    public void ExoticArmourWithoutItsFeatIsWornButCostsItsCheckPenaltyOnAttacks()
+    {
+        using var s = new Scene();
+        Table(s, "fork_armor", "   Label AC CheckPenalty Exotic ExoticFeat\n0  odd 5 -4 1 9520\n");
+        var armour = s.Make(16);
+        armour.Template.SetString(ForkArmor.KindField, "odd");
+        var sword = s.Give(s.Pc, EquipSlot.RightHand, s.Make(Longsword));
+        var foe = s.Foe(1.2f, 0);
+        var rules = (CreatureCombatRules)s.Combat.Rules;
+        s.Give(s.Pc, EquipSlot.Chest, armour);
+        int Attack() => rules.AttackBonus(rules.Context(s.Pc, foe, sword, false, new HighDice()));
+        int penalty = ForkArmor.UnfamiliarPenalty(s.W, s.Pc);
+        Assert.True(penalty > 0);
+        int without = Attack();
+        s.Pc.Feats.Add(9520);
+        Assert.Equal(0, ForkArmor.UnfamiliarPenalty(s.W, s.Pc));
+        Assert.Equal(without + penalty, Attack());
+    }
 }
