@@ -6417,6 +6417,51 @@ int OW_PlaceFamiliar(object oCreature, int nIndex = -1, int nSet = -1)
     return NWNXPopInt();
 }
 
+// Request 655. Asks oPC's player to choose a known place (OW_PICK_PLACE) or creature (OW_PICK_CREATURE); sScript then runs
+// on oPC and reads OW_PlacePicked / OW_KnownCreaturePicked (-1: cancelled). FALSE: no player to ask, or an old engine.
+const int OW_PICK_PLACE = 0;
+const int OW_PICK_CREATURE = 1;
+int OW_PickAsk(object oPC, int nKind, string sScript)
+{
+    if (OW_Supports("PickAsk") != OW_YES) return FALSE;
+    NWNXPushObject(oPC);
+    NWNXPushInt(nKind);
+    NWNXPushString(sScript);
+    NWNXCall("NWNX_OpenWinter", "PickAsk");
+    return NWNXPopInt() == OW_YES;
+}
+
+// Request 655 (PHB p.274 Scrying). How well oViewer knows oTarget, and the connection it holds.
+const int OW_KNOW_NONE = 0;
+const int OW_KNOW_SECONDHAND = 1;
+const int OW_KNOW_FIRSTHAND = 2;
+const int OW_KNOW_FAMILIAR = 3;
+const int OW_CONNECTION_NONE = 0;
+const int OW_CONNECTION_LIKENESS = 1;
+const int OW_CONNECTION_POSSESSION = 2;
+const int OW_CONNECTION_BODY_PART = 3;
+
+int OW_ScryKnowledge_(object oViewer, object oTarget, int nSet, int nConnection, int bModifier)
+{
+    if (OW_Supports("ScryKnowledge") != OW_YES) return 0;
+    NWNXPushObject(oViewer);
+    NWNXPushObject(oTarget);
+    NWNXPushInt(nSet);
+    NWNXPushInt(nConnection);
+    NWNXCall("NWNX_OpenWinter", "ScryKnowledge");
+    if (NWNXPopInt() != OW_YES) return 0;
+    int nLevel = NWNXPopInt();
+    int nModifier = NWNXPopInt();
+    return bModifier ? nModifier : nLevel;
+}
+
+// OW_KNOW_*: a party member is familiar, a known creature firsthand, anyone else none, unless set.
+int OW_ScryKnowledge(object oViewer, object oTarget) { return OW_ScryKnowledge_(oViewer, oTarget, -2, 0, FALSE); }
+// Sets it (-1: back to what the engine works out).
+void OW_SetScryKnowledge(object oViewer, object oTarget, int nLevel) { OW_ScryKnowledge_(oViewer, oTarget, nLevel, 0, FALSE); }
+// Added to oTarget's Will save against oViewer's scrying (lower the DC by it). Classic rules: 0.
+int OW_ScrySaveModifier(object oViewer, object oTarget, int nConnection = OW_CONNECTION_NONE) { return OW_ScryKnowledge_(oViewer, oTarget, -2, nConnection, TRUE); }
+
 const int OW_TELEPORT_ON_TARGET = 0;
 const int OW_TELEPORT_OFF_TARGET = 1;
 const int OW_TELEPORT_SIMILAR = 2;

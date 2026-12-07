@@ -31,6 +31,7 @@
 | 282 | 需求 552（自发施法者的拟似领域，经典／PnP 都有）：新表 `fork_pseudodomain`（Class、Slots、Domains）。表里有行的、不准备法术的职业（术士式：已知法术）：每个能施放的法术环每天多 Slots 个（默认 1）领域法术位；表里的 Domains（domains.2da 行，`;` 隔开）加上玩家自己选的（生物字符串 `OW_PSDOM_<职业行号>`，`;` 隔开，由脚本或选择画面写）、职业变体给的额外领域，这些领域在某环的法术（domains.2da 的 Level_N，PnP 下 fork_dom_pnp 的）施放时才选，不必已知，用这一环的拟似领域位，用掉记在生物整数 `OW_PSDOM_USED_<职业>_<环>`，休息补满；超魔照常抬高所占的环（要对应环还有位）。准备型职业仍用牧师的领域位。没有新脚本函数；法术书画面的「领域法术」分页和剩余数显示没做（客户端）。需求 552、ApiLevel 282 |
 | 305 | 需求 565 第 8 项：`OW_EffectMinimizeNext(尺)` 加选填参数，同一次施放对带效果者周围这么多尺内所有生物也取最小。 |
 | 420 | 需求 563 第 19 项：`fork_casttime` 的 Skip＝1 快转（`OW_LongCastSkip`／`OW_LONGCAST_AUTO`）改用休息检查（附近没有敌对生物、该处没禁休息）代替“不在战斗”；中途被打断仍算失败、法术耗掉。灵能鉴定（14076）一天的显能时间照此：数据填 Seconds 86400、Skip 1。 |
+| 444 | 需求 655：`OW_PickAsk(玩家, OW_PICK_PLACE／OW_PICK_CREATURE, 脚本)` 请玩家选已知地点或生物，选完（或取消）运行脚本；客户端收到 `places`／`known-creatures`（`ask` 为真），用 `place-pick`／`creature-pick` 的 `{pick}` 或 `{cancel}` 回答；`place-pick` 另有 `{rename, name}`，`places` 多给 `areaName`、`familiarity`。窥视熟悉度（PHB 274 页）：`OW_ScryKnowledge`、`OW_SetScryKnowledge`、`OW_ScrySaveModifier`。 |
 | 443 | 需求 647：`effect OW_EffectNauseated()`（反胃：不能攻击、施法、专注、借机，每轮只一个移动动作，仍可走动；经典规则为恍惚），`OW_EndCondition(目标, OW_CONDITION_NAUSEATED)` 解除。PnP 规则下被震慑的生物掉落双手拿着的东西（盾牌绑在手上不掉；不可丢弃的进背包）。 |
 | 442 | 需求 662（C#）：`ForkPrcConvs.Register(系统代码, 对话脚本名, (world, pc) => …)`：开 `dyncov_base` 前看玩家的 `DynConv_Script`，有登记且该系统新版开着就不开对话、改调用函数；关着照旧开 PRC8 对话。 |
 | 441 | 需求 656：`OW_TempOnce(生物, 法术行, 秒, 施法者等级=0, 来源="")`：限时的一次性类法术能力，用掉就消失（休息不回复），时间到时该生物用这个法术造成的效果一并结束。龙血药剂的来源名用 `OW_DRAGON_ELIXIR`（再喝一瓶会收走上一瓶没用的）。 |
@@ -306,6 +307,8 @@
 | `OpenWinter.PlaneEntryCount` | 位面名 | 状态，再取模组里现有的入口数 |
 | `OpenWinter.PlaneEntry` | 位面名、序号（从 0） | 入口物件；超出＝无效物件 |
 | `OpenWinter.CanTeleport` | 生物、地点 | 能不能被传送到那里：没被次元锚（`PRC_DISABLE_CREATURE_TELEPORT`／`PRC_DimAnch`）定住，起点区域没设位 1、落点区域没设位 2（`PRC_DISABLE_TELEPORTATION_IN_AREA`）。先回 OW_YES 再回 1／0。ow_inc 的 `OW_CanTeleport`；旧引擎回 TRUE。需求 563 第 2 项 |
+| `OpenWinter.PickAsk` | 生物、种类、脚本 → 1 问了，2 没有玩家（需求 655） |
+| `OpenWinter.ScryKnowledge` | 观察者、目标、要设的程度（-2 只问）、联系物 → 程度、豁免修正、1（需求 655） |
 | `OpenWinter.TempOnce` | 生物、法术行、秒、施法者等级、来源 → 1 给了，2 不行（需求 656） |
 | `OpenWinter.InRuneCircle` | 生物、Label → 1 站在对它有效的该符文环里（需求 534） |
 | `OpenWinter.ElemFlare` | 生物 | 燃烧护甲喷焰；回今天剩余次数，-1 不能用（需求 582） |
@@ -2840,6 +2843,8 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_ON_DAMAGE_ABSORBED` | NWNX 事件，对象＝抗性挡下伤害的生物：TYPE、AMOUNT、TAG、DAMAGER（需求 563-13，结算完才发） |
 | `OW_ON_SHAPE_RESUMED` | NWNX 事件，对象＝力场消失后变回形体的生物：SPELL_ID、CREATOR（需求 564-15） |
 | `OW_SOUL_DESTROYED` | 生物整数 1：灵魂毁灭，不能复活（DM 除外；需求 564-14） |
+| `OW_ASK_PLACE`、`OW_ASK_CREATURE` | 生物：等玩家选地点／生物的脚本名（需求 655） |
+| `OW_SCRYKNOW_`（后接 标签/名字） | 观察者生物：对该目标的了解程度＋1（需求 655） |
 | `OW_RELIC_SHUT` `OW_RELIC_CLAW` `OW_RELIC_HEROISM` `OW_RELIC_COUP` | 圣物（需求 651，引擎自己写）：连接关闭到何时、圣物爪记号、英雄气概与慈悲一击叠加效果的 Tag |
 | `OW_RUNECIRCLE` `OW_RUNECIRCLE_LABEL` `OW_RUNECIRCLE_RADIUS` | 符文环放置物的标签与本地变量：种类、半径尺数（需求 534） |
 | `OW_POWER_KEPT` | 效果 Tag：借来的异能，效果存续期间随时可显现（需求 577-8） |
