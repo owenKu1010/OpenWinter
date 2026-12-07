@@ -469,6 +469,8 @@ public partial class Main : Node3D
         dialog.OpenDragonRite = rite.Open;
         dialog.OpenRules = () => _options?.OpenPnpRules();   // the handbook's switch card: our rules page (PrcSwitchCatalog)
         dialog.HostsRules = () => _server != null;
+        var legacy = UI.LegacyWindow.Create(_session);   // K2: Weapons of Legacy (legacy-open / take / ritual)
+        dialog.OpenLegacy = legacy.Open;
         dialog.OpenSpellbook = () => { if (Spellbook != null && !Spellbook.Visible) Spellbook.Toggle(); };
         var enchant = new EnchantWindow { Session = _session };
         hud.AddChild(enchant);
@@ -542,6 +544,11 @@ public partial class Main : Node3D
         hud.AddChild(UI.RunescarWindow.Create(_session));   // A4: the runescar window (runescar-state / scribe / use / preset)
         hud.AddChild(UI.MartialWindow.Create(_session));   // A15: Tome of Battle options (martial-open / martial-state)
         hud.AddChild(UI.BinderWindow.Create(_session, _interaction));   // A14: the pact window (binder-state / bind / expel / act ...)
+        hud.AddChild(legacy);
+        hud.AddChild(UI.ShapeWindow.Create(_session, _interaction));   // A7 / 659: shapechange (shift-state / shift-do / shift-quick ...)
+        var (runeCircle, runeButton) = UI.RuneCircleWindow.Create(_session);   // 669: a rune circle's active powers
+        hud.AddChild(runeButton);
+        hud.AddChild(runeCircle);
         hud.AddChild(UI.PickAskWindow.Create(_session));   // 655: a script asks for a place or a creature (places / known-creatures, ask)
         AddChild(new DestinationWindow { Session = _session });   // 接口 546: the list of places to set out for
         playerFx.OpenBuffs = buffs.Toggle;

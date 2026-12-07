@@ -109,6 +109,7 @@ public partial class DialogPanel
         scroll.AddChild(pages);
         into.AddChild(scroll);
         var info = RulesInfo.Current;
+        if (Session != null) LegacyWindow.Probe(Session);   // K2: are cards 4 and 35 the engine's?
         if (info != null) pages.AddChild(SideRibbon(info, theme));
         foreach (string chapter in OptionChapters.Append(""))
         {
@@ -148,6 +149,19 @@ public partial class DialogPanel
                     // 42 encounter areas, 52 wielding), which asks with its own prompt-choice; PRC8's page is not opened.
                     int card = e.Value;
                     grid.AddChild(OptionCard(-1, e.Value, e.Text, theme, side.Line, side.Tag, false, null, () => { if (RiteSettled) Session.Request("handbook-card", new { card }); }));
+                    continue;
+                }
+                if (e.Value == 4 && LegacyWindow.Native && Session != null)
+                {
+                    // K2 6de3692c: identify everything the engine's way (identify-all; it answers with a message).
+                    grid.AddChild(OptionCard(-1, e.Value, e.Text, theme, null, null, false, null, () => Session.Request("identify-all", new { })));
+                    continue;
+                }
+                if (e.Value == 35 && LegacyWindow.Native && OpenLegacy != null)
+                {
+                    // K2 6de3692c: Weapons of Legacy in our own window; hidden when the game gives none and the character has none.
+                    if (LegacyWindow.Last is { Enabled: false, Owned: 0 }) continue;
+                    grid.AddChild(OptionCard(-1, e.Value, UiLanguage.T("Weapons of Legacy"), theme, null, null, false, null, OpenLegacy));
                     continue;
                 }
                 if (e.Value == 41 && info?.LaBuyoff != null) continue;   // the engine's buy-off card below
@@ -245,24 +259,22 @@ public partial class DialogPanel
     }
 
     /// <summary>
-    /// The level-adjustment buy-off done by the engine (K3, Unearthed Arcana): what may be bought off, the class levels it
-    /// asks and the experience it costs; a press asks to be sure, then sends la-buyoff {la} (the server answers with a
-    /// message and a fresh rules-info). Experience paid is not a level lost, but it has to be earned again (K's words).
+    /// The level-adjustment buy-off done by the engine (K3; the user decided it costs no experience): what may be bought
+    /// off and the class levels it asks; a press asks to be sure, then sends la-buyoff {la} (the server answers with a
+    /// message and a fresh rules-info).
     /// </summary>
     Control LaBuyoffCard(RulesInfo.Buyoff b, RulesInfo info, RiteTheme theme)
     {
         string state = b.Why switch
         {
-            "" => UiLanguage.F("Buy off 1 for {0} XP now.", b.Cost),
+            "" => UiLanguage.T("You may buy off 1 now."),
             "levels" => UiLanguage.F("Needs {0} class levels (you have {1}; racial hit dice don't count).", b.Needed, b.ClassLevels),
-            "xp" => UiLanguage.F("It costs {0} XP: more than you can spare.", b.Cost),
             _ => UiLanguage.T("Nothing to buy off."),
         };
-        string line = UiLanguage.F("Pay experience to lower your level adjustment, as Unearthed Arcana allows. Yours now: {0}; bought off {1} so far.", info.La, b.Bought) + "\n" + state;
+        string line = UiLanguage.F("No experience is taken: only your level adjustment drops. Yours now: {0}; bought off {1} so far.", info.La, b.Bought) + "\n" + state;
         var card = OptionCard(-1, 41, UiLanguage.T("Buy off level adjustment"), theme, line, "New", b.Why.Length > 0, "scales", () =>
             Dialogs.Confirm(GetParent() ?? this, UiLanguage.T("Buy off level adjustment?"),
-                UiLanguage.F("Your level adjustment drops by 1 and {0} XP is taken.", b.Cost) + "\n\n"
-                + UiLanguage.T("Your level does not drop, but you have to earn that experience again before your next level.")
+                UiLanguage.T("Your level adjustment drops by 1. No experience is taken.")
                 + "\n" + UiLanguage.F("Class levels: {0} (needed {1}; racial hit dice don't count).", b.ClassLevels, b.Needed),
                 UiLanguage.T("Buy off"), () => Session?.Request("la-buyoff", new { la = b.La })));
         card.Name = "LaBuyoff";

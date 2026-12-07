@@ -32,6 +32,8 @@ public partial class DialogPanel : Control
     public Func<bool>? HostsRules;
     /// <summary>Opens the spellbook (the handbook's card 12 under P's reset, request 682).</summary>
     public Action? OpenSpellbook;
+    /// <summary>Opens the Weapons of Legacy window (card 35, K2).</summary>
+    public Action? OpenLegacy;
     /// <summary>For the speaker's portrait (optional).</summary>
     public ClientSession? Session;
     /// <summary>The game camera; conversations leave its target and orbit unchanged.</summary>
