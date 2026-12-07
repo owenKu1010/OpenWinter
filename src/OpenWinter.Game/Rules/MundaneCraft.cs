@@ -169,7 +169,7 @@ public static class MundaneCraft
     /// </summary>
     public static int MaterialDcAdd(World w, string material, Option option)
     {
-        if (material.Length == 0 || option.Part is Part.Alchemical or Part.Poison or Part.Ammo || ForkMaterial.Sheet(w) is not { } table) return 0;
+        if (material.Length == 0 || w.ClassicRules || option.Part is Part.Alchemical or Part.Poison or Part.Ammo || ForkMaterial.Sheet(w) is not { } table) return 0;
         for (int row = 0; row < table.RowCount; row++)
         {
             if (!string.Equals(table.Get(row, "Label").Trim(), material, StringComparison.OrdinalIgnoreCase)) continue;
