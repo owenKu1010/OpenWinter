@@ -57,6 +57,7 @@ public class ForkRequest705Tests
         var body = Mounts.Live(w, pc, first)!;
         Assert.Equal(Mounts.Associate, body.AssociateType);
         Assert.Equal(pc.Id, body.Master);
+        Assert.Equal(body.MaxHitPoints, body.CurrentHitPoints);   // a mount just bought is unhurt, never over its maximum
         Assert.Null(Mounts.Live(w, pc, second));
         Assert.Equal(new[] { 1 }, Mounts.Of(pc)[0].Tricks);
 
