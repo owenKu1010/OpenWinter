@@ -76,7 +76,9 @@ public static partial class CreatureRules
         int feet = world.Resources.TwoDA("racialtypes").GetInt(ForkRaceOverlay.TraitRace(c), "ForkBlindsight", 0);
         // Echolocation (ForkPnpBlindWater): under tabletop rules the race's own blindsight works only while the creature is in the water.
         if (world.Pnp(PnpRule.Vision) && world.Resources.TwoDA("racialtypes").GetInt(ForkRaceOverlay.TraitRace(c), "ForkPnpBlindWater", 0) > 0 && !IsSwimming(world, c)) feet = 0;
-        return feet > 0 && !world.Pnp(PnpRule.Vision) ? int.MaxValue : Math.Max(Math.Max(feet, ForkRaceFeats.Blindsight(world, c)), ForkSenses.BlindsightFeet(world, c));
+        if (feet > 0 && !world.Pnp(PnpRule.Vision)) return int.MaxValue;
+        feet = Math.Max(feet, ForkDeadFeats.Blindsight(world, c));   // the blindsight feats, under either rules
+        return Math.Max(Math.Max(feet, ForkRaceFeats.Blindsight(world, c)), ForkSenses.BlindsightFeet(world, c));
     }
 
     /// <summary>How many times as far a light the creature carries reaches: the race's ForkTorchLight (2 for a fire hobgoblin), 1 otherwise and under classic rules.</summary>
