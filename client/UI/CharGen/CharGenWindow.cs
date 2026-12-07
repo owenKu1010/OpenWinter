@@ -348,7 +348,7 @@ public partial class CharGenWindow : UiTheme.Window
                 if (_n.Level.Languages.Count < p.LanguageSlots) list.Add("Choose all of your languages.");
                 break;
             case Step.Feats: if (p != null) list.AddRange(p.ErrorsFor("feats", "feat-prereq", "feats-unspent")); break;
-            case Step.Spells: if (p != null) list.AddRange(p.ErrorsFor("spells", "spell-swap")); break;
+            case Step.Spells: if (p != null) list.AddRange(p.ErrorsFor("spells", "spell-swap", "mantle-swap")); break;
             case Step.Details: if (_n.FirstName.Trim().Length == 0) list.Add("Enter a first name."); break;
             case Step.Finish:
                 list.AddRange(_identity.Select(e => e.Message));

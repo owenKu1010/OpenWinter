@@ -789,6 +789,21 @@ public abstract partial class CgFlow
             swapLine.Size = new Vector2(known.Size.X + 60, 20);
             p.AddChild(swapLine);
         }
+        // Request 774: mantles trading places, two lists under the known spells.
+        if (Plan?.CanSwapMantles == true && known != null && Model != null)
+        {
+            void Pick(int row, string none, List<int> feats, int now, Action<int> set)
+            {
+                var box = new OptionButton { Position = known.Position + new Vector2(0, known.Size.Y + 68 + row * 34), Size = new Vector2(known.Size.X + 60, 30) };
+                box.AddItem(UiLanguage.T(none));
+                foreach (int f in feats) box.AddItem(Model.FeatName(f));
+                box.Selected = feats.IndexOf(now) + 1;
+                box.ItemSelected += i => { set(i <= 0 ? -1 : feats[(int)i - 1]); RefreshScreen?.Invoke(); };
+                p.AddChild(box);
+            }
+            Pick(0, "(primary mantle to give up)", Plan.MantlePrimary, Choice.MantleSwapPrimary, f => Choice.MantleSwapPrimary = f);
+            Pick(1, "(secondary mantle to raise)", Plan.MantleSecondary, Choice.MantleSwapSecondary, f => Choice.MantleSwapSecondary = f);
+        }
         string Icon(int sp) => Model?.Spells.GetValueOrDefault(sp)?.Icon ?? "";
         CgButton SpellRow(int sp, bool add, bool greyed, Action arrow)
         {
