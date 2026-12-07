@@ -463,6 +463,8 @@
 | `OpenWinter.UndeadCreationBlocked` | 地点 | 这里能不能制造或召唤不死生物：在祝圣术范围里，或 20 尺内有没被亵渎压住的崇圣存在，就是 1；再取 1。ow_inc 的 `OW_UndeadCreationBlocked`（见“祝圣与亵渎”） |
 | `OpenWinter.GravityAt` | 地点 | 那里的重力：0 正常、1 重、2 轻、3 无、4 客观定向、5 主观定向；再取 1。ow_inc：OW_GravityAt（见“重力”） |
 | `OpenWinter.GrantSwiftStep` | 生物 | 需求 563 第 4 条：本轮多一次 5 尺步伐（迅捷动作，不引发借机攻击、不算本轮的移动）。1 做了，0 不是生物。ow_inc：`OW_GrantSwiftStep` |
+| `OpenWinter.FindHazard` | 生物、米数 | 范围内最近的危险点（标了 `OW_CLIFF`／`OW_FIRE`／`OW_LAVA` 的物件；需求 642），没有回无效物件。包装 `OW_FindHazard` |
+| `OpenWinter.DriveIntoHazard` | 生物、危险点、秒 | 不管下什么命令，把生物赶进那个危险点：到了之后悬崖按落差坠落（ForkFall）、火 1d6 火伤，熔岩照它自己的接触规则。回 1，不行回 0。包装 `OW_DriveIntoHazard` |
 | `OpenWinter.ForceRetreat` | 生物、对象、秒数 | 需求 564 第 1 条：生物在这些秒内无论玩家下什么命令都向远离那个对象的方向跑（每秒清一次动作队列再补一段跑）；死了、离开区域、时间到就结束。生物整数 `OW_RETREAT_UNTIL`（世界秒数）可读。1 做了，0 做不到。ow_inc 的 `OW_ForceRetreat` |
 | `OpenWinter.RecheckDeath` | 生物 | 需求 626 第 4 条：低于死亡门槛的生物当场死亡（改小 `OW_DEATH_LOWER` 之后调）。1 死了，0 没有。ow_inc 的 `OW_RecheckDeath` |
 | `OpenWinter.Fall` | 生物、浮点数 米、整数 来源 | 统一坠落入口（需求 541，PnP；PHB p.303 每 10 尺 1d6、最多 20d6，骰面照重力）：来源 1 攀爬失手、2 飞行结束、3 推落（击退、陷阱门、悬崖）、4 解除或松手（效果解除、天花板攀附松手、悬吊放下、坐骑甩落）。先减免：羽落（标签 OW_FEATHER_FALL 的效果）、无重力、职业的缓落、FallReduce 加值、OW_FALL_REDUCE 百分比、C# 的 `ForkFall.Absorb` 处理者（接住、水面缓冲）；再扣伤害（钝击，无视减伤）。返回伤害：0 没有或经典规则、−1 没有生物、−2 来源错。ow_inc：OW_Fall、常数 OW_FALL_CLIMB／FLIGHT／PUSH／RELEASED。C#：`ForkFall.Fall(世界, 生物, 米, 来源, minDice, wingsHold, roll)`、`ForkFall.Absorb` 事件（返回 true＝这次摔落被接住、不扣伤害）。攀爬失手、飞行落地、悬吊放下、天花板松手都已走这个入口。 |
@@ -3293,6 +3295,8 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 | `fork_feat_stack` | Feat Kind Type Bypass Base PerFeat CountPrereq | 按专长数叠加的减伤与抗力（需求 637，完美法师 p.43；只 PnP）：Kind＝`DR`（Bypass 如 `coldiron`）或 `Resist`（Type＝Acid Cold Fire Electrical Sonic）；数值＝Base＋PerFeat×生物持有的「以 CountPrereq 为 PREREQFEAT1／2」的专长数。与种族、亚种、职业来源相加，与法术、物品不叠（取高）。职业来源＝职业减伤表、`fork_resist`、以及标签里含 `OW_CLASS_SOURCE` 的减伤／抗力效果 |
 | `OW_CLASS_SOURCE` | **效果标签**（需求 637）：这个减伤／抗力效果来自职业（邪术师的寒铁减伤、能量抗力等），可与 `fork_feat_stack` 相加 |
 | `fork_organization` | Tag Org | 生物属于哪个组织（需求 614）：带这个 Tag 的生物算 Org 的成员；单个生物也可设字串 `OW_ORG`（分号隔开）。加值条件写 `Attack\|Org:名`、`Damage\|Org:名` |
+| `OW_LAVA` | 物件或触发器整数：>0＝熔岩（`ForkLava` 按接触给伤害；需求 642 的危险点搜索也认它） |
+| `OW_CLIFF` | 任何物件（触发器、路标、场景物、范围效果）的整数（需求 642）：>0＝这里是悬崖，数值是落差（尺）。步行网没有深度资料，悬崖要作者标 |
 | `OW_MASSIVE_IMMUNE` | 生物整数（需求 642）：非 0＝不受巨创致死（PHB p.145；选项「Massive damage」，预设关：一次 50 点以上过强韧 DC 15，否则死亡；不死生物、构装体、死亡免疫者本来就不受） |
 | `OW_ORG` | 生物字串（需求 614）：所属组织，分号隔开 |
 | `fork_feat_grant` | Feat Item Type Amount Cond | 专长自带的常驻加值（需求 380，只 PnP；就是 `ForkBonuses` 的加值，写法同 `OW_Grant` 的 Item／Type／Amount，不必脚本去给）。Item＝AC、Initiative、Speed、Attack、Damage、属性名 Str…Cha、Will／Fortitude／Reflex／AllSaves、`Skill:行` 等；Type＝加值类型（空或 `****`＝无类型）；Cond＝条件，`****`＝无，可用 `Feat:行`、`Class:行:级`、`Focus`、新的 `Wield:行[,行]`（主手拿的武器是 baseitems 这些行）、需求 607 的 `HPBelow:职业行:N`（现有生命低于 N×该职业等级才算，没有那个职业不算；狂战士之力：`HPBelow:0:5` 的几行给力量、豁免、AC 加减，自动生效、无次数）、需求 614 的 `Terrain:地形名`（`OW_TERRAIN` 那套：Forest、Frozen、Underground……，站在那种地形才算；偏好环境加值）、需求 606 的 `TwoLight`（两手各拿一把对自己是轻型的武器；剑刃之盾＝`AC`／`shield`／2／`TwoLight`）。同一专长多行互为不同来源。持有专长就算，失去就没有，不存进角色 |
