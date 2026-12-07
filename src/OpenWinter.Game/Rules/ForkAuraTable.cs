@@ -26,7 +26,8 @@ namespace OpenWinter.Game.Rules;
 /// Cooldown (game hours) adds a wait between two tests of the same creature by the same carrier. MinHD and MaxHD: only creatures with at least / at most
 /// that many Hit Dice. What a carrier has tried is not saved: loading a game lets it try everyone again.</item>
 /// </list>
-/// The aura ends with the carrier (death) or with the feat or the template.
+/// Local (request 626): the name of a creature integer; while it is above 0 the creature carries the aura (a system sets and clears it: a soulmeld shaped and bound gives its allies a bonus). Alone or with the others, all given must hold.
+/// The aura ends with the carrier (death) or with the feat, the template or the integer.
 /// </summary>
 public sealed class ForkAuraTable(World world) : IWorldSystem
 {
@@ -46,8 +47,11 @@ public sealed class ForkAuraTable(World world) : IWorldSystem
     {
         var t = w.Resources.TwoDA(Table);
         bool feat = !t.IsEmpty(row, "Feat"), tmpl = !t.IsEmpty(row, "Template"), variant = Array.IndexOf(t.Columns, "Variant") >= 0 && !t.IsEmpty(row, "Variant");
-        if (!feat && !tmpl && !variant) return false;
-        return (!feat || CreatureRules.HasFeat(w, c, t.GetInt(row, "Feat", -1), ignoreUses: true)) && (!tmpl || ForkTemplates.Has(c, t.Get(row, "Template").Trim()))
+        string local = Array.IndexOf(t.Columns, "Local") >= 0 ? t.Get(row, "Local").Trim() : "";
+        if (local == "****") local = "";
+        if (!feat && !tmpl && !variant && local.Length == 0) return false;
+        return (local.Length == 0 || c.Locals.Ints.GetValueOrDefault(local) > 0)   // request 626: a creature integer above 0 (a system sets it: a meld shaped and bound)
+            && (!feat || CreatureRules.HasFeat(w, c, t.GetInt(row, "Feat", -1), ignoreUses: true)) && (!tmpl || ForkTemplates.Has(c, t.Get(row, "Template").Trim()))
             && (!variant || Progression.ForkVariants.Has(w, c, t.Get(row, "Variant")));   // request 610: a class variant taken
     }
 
