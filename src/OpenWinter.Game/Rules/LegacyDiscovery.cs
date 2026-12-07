@@ -305,6 +305,7 @@ public static class LegacyDiscovery
         if (item != null) Strip(w, c, item);
         ForkLegacyCost.Abandon(w, c);
         DropRituals(c);
+        LegacyAbilities.Apply(w, c);                     // with no legacy item left, takes off what it hung on the character
         double seconds = AbandonHours * (double)w.Clock.HourMs / 1000.0;
         w.SkipTime(seconds);
         w.Clock.Advance(seconds);

@@ -72,7 +72,8 @@ public class LegacyDiscoveryTests
         using var s = new ForkManeuversTests.Scene(table: false);
         Table(s, LegacyDiscovery.AbilityTable, "   Label Name List Kind Param1 Param2 UsesPerDay CL DC Desc Prop\r\n" +
             "0  Enh Enh A PROP enh_weapon 1/1 **** 5 **** **** ****\r\n" +
-            "1  Resist Resist D PROP save_resist 1/5 **** 10 **** **** ****\r\n");
+            "1  Resist Resist D PROP save_resist 1/5 **** 10 **** **** ****\r\n" +
+            "2  Speed Speed A SCRIPT speed 5 **** 5 **** **** ****\r\n");
         string rows = "";
         for (int level = 5; level <= 20; level++)
             rows += $"{level - 5}  T1 T1 1500 11000 39000 {level} {(level == 5 ? "1" : "****")} **** **** **** **** **** {(level == 11 ? "4" : "****")} **** **** ****\r\n";
@@ -81,7 +82,8 @@ public class LegacyDiscoveryTests
         var pc = s.Pc;
         pc.Classes[0].Level = 12;
         var sword = s.W.Inventory.CreateOn("nw_wswls001", pc, 1, "")!;
-        List<(int, int)> picks = [(0, -1), (1, -1)];
+        List<(int, int)> picks = [(0, -1), (2, 0), (1, -1)];
+        Assert.True(s.W.Inventory.Equip(pc, sword, OpenWinter.Game.Objects.EquipSlot.RightHand, force: true));
 
         pc.Gold = 100;
         Assert.Equal("You need 1500 gold.", LegacyDiscovery.Perform(s.W, pc, sword.Id, "T1", picks, 0));
@@ -91,7 +93,8 @@ public class LegacyDiscoveryTests
         Assert.Equal("", LegacyDiscovery.Perform(s.W, pc, sword.Id, "T1", picks, 0));
         Assert.Equal(48500, pc.Gold);
         Assert.Contains(LegacyWeapons.FeatLeast, pc.Feats);
-        Assert.Equal([(1, 0, 5), (2, 1, 11)], LegacyAbilities.Slots(s.W, sword));
+        Assert.Equal([(1, 0, 5), (2, 2, 6), (3, 1, 11)], LegacyAbilities.Slots(s.W, sword));
+        Assert.Equal(5, LegacyAbilities.Speed(pc, 0));
         Assert.Equal(1, ForkLegacyCost.Attack(pc));
         Assert.Equal(0, ForkLegacyCost.HitPoints(pc));
         Assert.Contains(sword.Properties, p => p.Tag == LegacyAbilities.PropertyTag);
@@ -113,6 +116,7 @@ public class LegacyDiscoveryTests
         Assert.DoesNotContain(LegacyWeapons.FeatLeast, pc.Feats);
         Assert.DoesNotContain(LegacyWeapons.FeatLesser, pc.Feats);
         Assert.Empty(LegacyAbilities.Slots(s.W, sword));
+        Assert.Equal(0, LegacyAbilities.Speed(pc, 0));
         Assert.DoesNotContain(sword.Properties, p => p.Tag == LegacyAbilities.PropertyTag);
         Assert.Contains(sword, LegacyDiscovery.Candidates(s.W, pc));
     }
