@@ -47,7 +47,7 @@ static class MundaneCraftRequests
     /// <summary>The blueprint the display stand shows for an option (a plain one of its base item; the poison's own flask); empty when none.</summary>
     static string ModelOf(World w, MundaneCraft.Option o)
     {
-        if (o.Part is MundaneCraft.Part.Alchemical or MundaneCraft.Part.Ammo) return o.Resref;
+        if (o.Part is MundaneCraft.Part.Alchemical or MundaneCraft.Part.Ammo or MundaneCraft.Part.Dragon) return o.Resref;
         if (o.Part == MundaneCraft.Part.Poison)
         {
             var t = w.Resources.TwoDA("prc_craft_poison");
@@ -69,13 +69,14 @@ static class MundaneCraftRequests
             }).ToArray();
         var jobs = w.System<MundaneCraftJobs>().Of(r.Player).Select(j => new
         {
-            name = Describe(w, j.Key), progress = j.ProgressSp, price = j.Component == 0 ? j.PriceSp : j.MasterworkGp * 10, component = j.Component, hurry = j.Hurry,
+            name = Describe(w, j.Key), progress = j.ProgressSp, price = j.Component == 0 ? j.PriceSp : j.Component == 1 ? j.MasterworkGp * 10 : j.DragonGp * 10, component = j.Component, hurry = j.Hurry,
             weeksDone = Math.Max(0, (int)((w.Clock.TotalMs - j.StartMs) / Math.Max(1, 7 * 24 * w.Clock.HourMs))),
         }).ToArray();
         w.Output?.Notify("mcraft", r.Player, new
         {
             gold = r.Player.Gold, takesTime = ItemCrafting.Current(w).TakesTime, classic = w.ClassicRules, items,
             materials = MaterialList(w), jobs,
+            dragons = MundaneDragoncraft.Dragons.Select(d => new { key = d.Kind, name = d.Name }).ToArray(),
         }, r.Player);
     }
 
@@ -95,7 +96,7 @@ static class MundaneCraftRequests
     static void Quote(Request r)
     {
         var w = r.World;
-        var p = MundaneCraft.Evaluate(w, r.Player, r.Str("key"), Material(r), r.Bool("masterwork"), r.Bool("hurry"), r.Int("mighty", 0), r.Str("dragon"));
+        var p = MundaneCraft.Evaluate(w, r.Player, r.Str("key"), Material(r), r.Bool("masterwork"), r.Bool("hurry"), r.Int("mighty", 0), r.Str("dragon"), r.Str("dragonKind"));
         w.Output?.Notify("mcraft-quote", r.Player, new
         {
             key = r.Str("key"), material = p.Material, masterwork = p.Masterwork, hurry = p.Hurry, price = p.PriceGp, rawGold = p.RawGp, dc = p.Dc,
@@ -107,7 +108,7 @@ static class MundaneCraftRequests
     static void Start(Request r)
     {
         if (!ActionQueues.Accepts(r.Player)) return;
-        MundaneCraft.Begin(r.World, r.Player, r.Str("key"), Material(r), r.Bool("masterwork"), r.Bool("hurry"), r.Int("mighty", 0), r.Str("dragon"));
+        MundaneCraft.Begin(r.World, r.Player, r.Str("key"), Material(r), r.Bool("masterwork"), r.Bool("hurry"), r.Int("mighty", 0), r.Str("dragon"), r.Str("dragonKind"));
         Send(r);
     }
 

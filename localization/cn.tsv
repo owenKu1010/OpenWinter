@@ -9505,7 +9505,6 @@ That soulmeld is not shaped or not linked.	那个灵魂融合没有塑造，或�
 It needs essentia invested.	需要先投入魂能点。
 Still recharging.	还在冷却中。
 Choose a creature.	请选择一个生物。
-Too far away.	距离太远。
 Missed.	没有命中。
 That ability does not work on this creature.	这项能力对这个生物无效。
 Suggestion	暗示术
@@ -9540,3 +9539,5 @@ The blast as set is too high a level for this feat at your invoker level (half t
 {0} ({1}/{2})	{0}（{1}/{2}）
 This feat is chosen for another ability, not the eldritch blast.	这个专长选的是别的能力，不是魔焰。
 The metamagic throw failed: no uses left today, the blast too high a level (the essence or shape at most half your invoker level less 2, less 4 to quicken), or already quickened this round.	没能用超魔施放：今天的次数用完、魔焰环数太高（异变或塑形的环数最多祈唤者等级÷2−2，瞬发−4），或这一轮已经瞬发过。
+Choose the kind of dragon.	请选择是哪一种龙。
+Which dragon	龙的种类
