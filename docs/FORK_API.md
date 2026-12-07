@@ -19,6 +19,7 @@
 
 | ApiLevel | 内容 |
 |---|---|
+| 503 | 需求 641（只 PnP）：玩家检视生物时（右键检视与 ActionExamine），执行被检视者局部字串 `OW_EXAMINE_SCRIPT` 与模组同名字串里的脚本（分号隔），OBJECT_SELF＝检视者，检视者局部物件 `OW_EXAMINEE`＝被检视者；脚本写在检视者局部字串 `OW_EXAMINE_NOTE` 的文字加在检视卡描述前面，只有这个检视者看到。 |
 | 502 | 需求 638：行动模式 102「甲刺副手攻击」（只 PnP，穿带刺护甲时才列出），开关设生物整数 `OW_ARMOR_SPIKES`（需求 632）；客户端走现成的 `action-mode` 请求。 |
 | 501 | 需求 643（只 PnP）。①喷吐瞬发：`spells.2da` 新栏 `ForkBreath`（1＝喷吐攻击）；施法者局部整数 `ZH_QUICKEN_BREATH` 非 0 且 `MaximizeBreath` 为 0 时，这类法术（专长发动或施法）只花迅捷动作。②新表 `fork_natural_energy.2da`（Local、Kind、Dice、Type、TypeLocal、While）：局部整数 `Local` 非 0 时，`Kind`（`fork_natural` 的 Kind，如 bite；natural＝任何天生武器）的命中多 `Dice` 能量伤害，类型 `Type`，或 `TypeLocal` 那个局部整数里的 DAMAGE_TYPE_*；`While`（`rage` 或法术行号，分号隔）都不在身上时局部整数清掉；重击不翻倍。暴怒吸取一行：`ZH_FURIOUS_INHALE bite 2d6 Fire ZH_FURIOUS_TYPE rage`。 |
 | 500 | 需求 637 第 1 项（血脉互斥）：`feat.2da` 新栏 `ForkExclusive`（组名）：同一组的专长一个角色最多有一个；创角、升级、`NWNX_Creature` 的专长先决查询都挡；以它们为先决的专长照常。29346、29351 填 `Heritage`。 |
@@ -2802,6 +2803,9 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_COMPOSITE_RATING` | 物品整数：复合弓的力量评级（编号 522，见「准备对抗冲锋、复合弓、矛可掷」） |
 | `OW_BODY_MATERIAL` | 生物字串：身体用什么材质做的，; 分开，如 Wood（编号 519，OW_BodyMadeOf 查，只专门对某种材质起作用的法术脚本用它把这个生物也选进来） |
 | `OW_WEAK_MATERIAL_TIMES` | 生物整数：被那种材质打中时伤害倍数，≥2 才算（编号 322） |
+| `OW_EXAMINE_SCRIPT` | 字串（生物或模块）：玩家检视这个生物（模块：任何生物）时跑的脚本，; 分开（编号 641，只 PnP） |
+| `OW_EXAMINEE` | 物件（检视者）：上述脚本执行期间＝被检视的生物 |
+| `OW_EXAMINE_NOTE` | 字串（检视者）：上述脚本写的话，加在检视卡描述前面，用完即清 |
 | `OW_ON_FEAT_SCRIPT` | 字串（生物或模块）：尝试使用主动专长时跑的脚本，; 分开（编号 326，见「使用专长的事件」） |
 | `OW_ON_FEAT_ONCE` | 生物整数：1＝生物的 OW_ON_FEAT_SCRIPT 跑一次就清掉（编号 326） |
 | `OW_FEAT_USED` | 生物整数：OW_ON_FEAT_SCRIPT 跑时，正在用的专长号（编号 326） |
