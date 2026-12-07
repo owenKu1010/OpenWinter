@@ -99,21 +99,16 @@ public static partial class PrcNativeWindows
     {
         var row = new HBoxContainer { Name = "PrcClassWindows" };
         row.AddThemeConstantOverride("separation", 6);
-        Button Make(string name, string label, string tip)
-        {
-            var b = Ui.Ghost(UiLanguage.T(label), () => session.Request("prc-window", new { name }));
-            b.Name = "PrcWindow_" + name;
-            b.TooltipText = UiLanguage.T(tip);
-            b.Visible = false;
-            row.AddChild(b);
-            return b;
-        }
         var rune = Ui.Ghost(UiLanguage.T("Scribe a runescar"), () => RunescarWindow.OpenFor(session));   // ours under RUNESCARS, else PRC8's
         rune.Name = "PrcWindow_runescar";
         rune.TooltipText = UiLanguage.T("Cut a new runescar: choose the place, the tier and the spell.");
         rune.Visible = false;
         row.AddChild(rune);
-        var pact = Make("binder", "Vestige pacts", "Contact and bind vestiges, or expel one.");
+        var pact = Ui.Ghost(UiLanguage.T("Vestige pacts"), () => BinderWindow.OpenFor(session));   // ours under BINDING, else PRC8's
+        pact.Name = "PrcWindow_binder";
+        pact.TooltipText = UiLanguage.T("Contact and bind vestiges, or expel one.");
+        pact.Visible = false;
+        row.AddChild(pact);
         // The engine's incarnum: its soulmeld window, opened as the class panel's row opens it (ForkIncarnumPanel's act).
         var soul = Ui.Ghost(UiLanguage.T("Soulmelds"), () => session.Request("status-act", new { act = "incarnum-open", id = "incarnum/open" }));
         soul.Name = "PrcWindow_incarnum";

@@ -9723,3 +9723,67 @@ In your party	在你的队伍中
 Not in this module	不在这个模组
 Game rules	游戏规则
 Every rule of this game in one place: the tabletop parts, the 3.5 behaviours and the finer rules, each explained.	本局所有规则集中一处：桌面规则各部分、3.5 行为与细则，每条都有说明。
+The new pact magic is not in play.	新版契约魔法没有启用。
+Only a binder can make pacts.	只有灵契师能立契。
+There is no such vestige.	没有这个契灵。
+That vestige is beyond your reach yet.	你还召唤不了那个契灵。
+You are already bound to that vestige.	你已经与那个契灵立契了。
+You can hold no more pacts.	你不能再持有更多契约。
+You are already binding a vestige.	你正在与一个契灵立契。
+You can't speak the calling now.	你现在无法念出召唤。
+The vestige resists: the expulsion fails.	契灵抗拒：驱逐失败。
+You don't meet that vestige's requirement.	你不符合那个契灵的要求。
+Those pact augmentations can't be taken.	不能选这些契约强化。
+You are not bound to that vestige.	你没有与那个契灵立契。
+You can't expel vestiges.	你不能驱逐契灵。
+You have expelled a vestige today already.	你今天已经驱逐过契灵了。
+No binding is under way.	没有正在进行的立契。
+You moved: the binding is broken.	你移动了：立契中断。
+No such vestige ability.	没有这个契灵能力。
+That ability is still cooling down.	那个能力还在冷却。
+You have no action left for it.	你没有可用的动作了。
+It needs a target.	需要一个目标。
+The target is too far away.	目标太远了。
+It missed.	没有命中。
+That ability is not available.	那个能力无法使用。
+Not while a binding is under way.	立契进行中不能这样做。
+You begin to draw the seal and call the vestige. Stay where you are.	你开始绘制徽记、召唤契灵。请留在原地。
+The binding is broken off.	立契已中止。
+The vestige is expelled.	契灵已被驱逐。
+Your pact augmentations are chosen.	契约强化已选定。
+fear	恐惧
+slippery mind	滑溜心智
+level drain	吸取等级
+mind-affecting	影响心灵
+Effective binder level {0}  ·  Binding check +{1}  ·  Pacts {2}/{3}  ·  Vestiges up to level {4}  ·  Ability DC {5}	有效灵契师等级 {0}  ·  立契检定 +{1}  ·  契约 {2}/{3}  ·  契灵最高 {4} 级  ·  能力 DC {5}
+Protected from {0}	免疫：{0}
+Bind Vestige only: one vestige, one or two of its abilities, no binder class features.	仅凭「约束契灵」专长：一个契灵、它的一两项能力，没有灵契师职业能力。
+Level {0} vestiges	{0} 级契灵
+No vestige answers you yet.	还没有契灵回应你。
+Level {0}  ·  Binding DC {1}	{0} 级  ·  立契 DC {1}
+Requirement	要求
+Sign	表征
+Influence	影响
+Granted abilities	赋予的能力
+(binder level {0})	（灵契师 {0} 级）
+(not in play yet)	（待实装）
+Binding {0}…	正在与{0}立契…
+Break off	中止
+Rushed binding (66 seconds, −10 on the check)	快速立契（66 秒，检定 −10）
+Make the pact	立契
+Draw the seal and call the vestige: 126 seconds standing still (rushed: 66), then the binding check.	绘制徽记并召唤契灵：原地 126 秒（快速 66 秒），然后进行立契检定。
+Pact augmentation: {0} of {1} chosen	契约强化：已选 {0}/{1}
+Choose them	选定
+Your pacts	你的契约
+Good pact	有益契约
+Poor pact	有害契约
+{0} h left  ·  DC {1}	还剩 {0} 小时  ·  DC {1}
+Sign (shown): 	表征（显示）：
+Sign (hidden): 	表征（隐藏）：
+Influence: 	影响：
+Expel	驱逐
+Once a day: a binding check; whatever comes of it, your next binding is at −10.	每天一次：进行立契检定；无论成败，下次立契检定 −10。
+You hold no pact.	你没有任何契约。
+Suppress my signs (a poor pact's sign still shows)	压制我的表征（有害契约的表征仍会显示）
+Vestige abilities	契灵能力
+({0} rounds)	（{0} 轮）

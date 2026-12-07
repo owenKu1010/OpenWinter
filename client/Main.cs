@@ -540,6 +540,7 @@ public partial class Main : Node3D
         hud.AddChild(UI.CohortWindow.Create(_session));   // G6: the cohort window (cohort / cohort-gone)
         hud.AddChild(UI.RunescarWindow.Create(_session));   // A4: the runescar window (runescar-state / scribe / use / preset)
         hud.AddChild(UI.MartialWindow.Create(_session));   // A15: Tome of Battle options (martial-open / martial-state)
+        hud.AddChild(UI.BinderWindow.Create(_session, _interaction));   // A14: the pact window (binder-state / bind / expel / act ...)
         hud.AddChild(UI.PickAskWindow.Create(_session));   // 655: a script asks for a place or a creature (places / known-creatures, ask)
         AddChild(new DestinationWindow { Session = _session });   // 接口 546: the list of places to set out for
         playerFx.OpenBuffs = buffs.Toggle;
@@ -566,6 +567,7 @@ public partial class Main : Node3D
         // PRC8 runescar scribing: ours while the server plays RUNESCARS (A4), else PRC8's drawn as ours.
         Nui.ReplacedWith[UI.Nui.Model.RunescarScribeLayout.WindowId] = _ => UI.RunescarWindow.ReplacesPrc(_session);
         Nui.Skinned[UI.Nui.Model.RunescarScribeLayout.WindowId] = UI.PrcRunescarWindow.Show;   // PRC8 runescar scribing, drawn as ours
+        Nui.ReplacedWith[UI.Nui.Model.BinderPactsLayout.WindowId] = _ => UI.BinderWindow.ReplacesPrc(_session);   // ours under BINDING (A14)
         Nui.Skinned[UI.Nui.Model.BinderPactsLayout.WindowId] = UI.PrcBinderWindow.Show;   // PRC8 vestige pacts, drawn as ours
                AddChild(new GuiPanels { Session = _session, Input_ = _input }); // SetGuiPanelDisabled, PopUpGUIPanel, GUI events
         var saves = SaveLoadPanel.Create(_session);
