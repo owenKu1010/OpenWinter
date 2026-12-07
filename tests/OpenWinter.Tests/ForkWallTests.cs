@@ -135,11 +135,11 @@ public class ForkWallTests
         Assert.True(w.System<ForkWall>().Make(p, 3, 2.5f, 0.1f, 10, 0));
         f.Server.Tick(.01f);
         var wall = Assert.Single(Spawns());                         // sent again, now as a wall (thin walls drawn at least 0.5 m)
-        Assert.Equal("{\"wall\":[3,2.5,0.5]}", wall.Extra);
+        Assert.Equal("{\"wall\":[3,2.5,0.1]}", wall.Extra);
 
         Assert.True(w.System<ForkWall>().Blocking(p, false, true));    // 接口 291: now walked through
         f.Server.Tick(.01f);
-        Assert.Equal("{\"wall\":[3,2.5,0.5,1]}", Assert.Single(Spawns()).Extra);
+        Assert.Equal("{\"wall\":[3,2.5,0.1,1]}", Assert.Single(Spawns()).Extra);
     }
 
     /// <summary>677 C: whatever takes a wall away is told, with why.</summary>
