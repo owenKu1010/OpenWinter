@@ -131,6 +131,7 @@ public static class ItemPropertyRules
             if (ip.Type == prop && (DamageTypeBits(ip.SubType) & damageType) != 0)
                 best = Math.Max(best, Cost(w, "iprp_resistcost", "Amount", ip.CostTableValue));
         best = Math.Max(best, ForkFeatStack.Resistance(w, o, damageType));   // request 637: heritage resistance on top of class and race
+        best = Math.Max(best, ForkDeadFeats.Resistance(w, o, damageType));   // Resist Energy, Epic Energy Resistance
         return Math.Max(Math.Max(Math.Max(Math.Max(Math.Max(best, ForkMaterial.EnergyResist(w, o, damageType)), Math.Max(ForkElemBound.Resist(w, o, damageType), ForkDragonCraft.Resist(w, o, damageType))), Combat.ForkClassRules.FeatResistance(w, o, damageType)), ForkMonsterClass.Resistance(w, o, damageType)), Combat.SavantRules.Resistance(w, o, damageType));
     }
 
