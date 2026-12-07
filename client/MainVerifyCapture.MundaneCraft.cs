@@ -127,6 +127,7 @@ public partial class Main
                 GD.Print($"[verify] mcraft prc item: taken {took}");
                 await Shot(dir, "mcraft_6_prc_item");
             }
+            await VerifyCraftInWorld(dir, win, world, maker);
         }
     }
 }
