@@ -86,4 +86,8 @@ wr('fork_reduction', ['Kind', 'Id', 'Amount', 'Bypass', 'Check'], [
     ('feat', 28522, 1, 'adamantine', ''),   # 奥术地缚（矮人术士）：DR 1/精金
     ('feat', 28523, 2, 'adamantine', ''),   # 岩肤（歌利亚野蛮人）：DR 2/精金（10／13／16／19 级各 +2 没做）
 ])
+# ---- 604（J2 说明：fork_spont 一列一个 To 法术）----
+wr('fork_spont', ['Feat', 'Class', 'From', 'To', 'Level'], [
+    (29036, 2, '', 97, ''), (29036, 2, '', 152, ''), (29036, 2, '', 70, ''),   # 神圣复原：牧师牺牲法术位自发次级复原术、复原术、高等复原术
+])
 print('manual13 完成')
