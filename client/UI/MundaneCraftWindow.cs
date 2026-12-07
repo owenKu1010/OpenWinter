@@ -176,7 +176,7 @@ public partial class MundaneCraftWindow : Control
 
     void AskQuote() => _session.Request("mcraft-quote", new { key = _key, material = _material, masterwork = _masterwork, hurry = _hurry, mighty = _mighty, dragon = _dragon, dragonKind = _dragonKind });
 
-    static string PartName(string part) => part switch { "armor" => UiLanguage.T("Armor"), "shield" => UiLanguage.T("Shields"), "alchemical" => UiLanguage.T("Alchemical items"), "poison" => UiLanguage.T("Poisons"), "ammo" => UiLanguage.T("Ammunition and thrown weapons"), "dragon" => UiLanguage.T("Dragoncraft"), "misc" => UiLanguage.T("Accessories"), "blank" => UiLanguage.T("Blanks and materials"), _ => UiLanguage.T("Weapons") };
+    static string PartName(string part) => part switch { "armor" => UiLanguage.T("Armor"), "shield" => UiLanguage.T("Shields"), "alchemical" => UiLanguage.T("Alchemical items"), "poison" => UiLanguage.T("Poisons"), "ammo" => UiLanguage.T("Ammunition and thrown weapons"), "dragon" => UiLanguage.T("Dragoncraft"), "misc" => UiLanguage.T("Accessories"), "blank" => UiLanguage.T("Blanks and materials"), "race" => UiLanguage.T("Race abilities"), _ => UiLanguage.T("Weapons") };
 
     void ClearSlip(ParchmentSlip.Seal seal = ParchmentSlip.Seal.None)
     {
@@ -229,6 +229,7 @@ public partial class MundaneCraftWindow : Control
                 var b = CraftArt.Line(UiLanguage.T(Str(it, "name")) + (Bool(it, "old") ? $" [{UiLanguage.T("Old version")}]" : ""), () => { _key = key; _mighty = 0; _dragon = ""; _hasQuote = false; AskQuote(); Rebuild(); }, key == _key, $"DC {Int(it, "dc")}");
                 b.Name = $"McraftItem{key}";
                 b.TooltipText = UiLanguage.F("DC {0} · {1}: {2}", Int(it, "dc"), UiLanguage.T(Str(it, "skillName")), Int(it, "rank"));
+                if (Str(it, "need") is { Length: > 0 } need) b.TooltipText += "\n" + UiLanguage.T(need);
                 _list.AddChild(b);
             }
         }
@@ -239,6 +240,12 @@ public partial class MundaneCraftWindow : Control
     void ShowModel(JsonElement thing)
     {
         if (_stand == null) return;
+        if (Str(thing, "preview") is { Length: > 0 } shape && _stand.ShowModelName(shape, "craft|" + shape))
+        {
+            _stand.Visible = true;
+            _noModel.Visible = false;
+            return;
+        }
         _stand.ShowItem(Str(thing, "model"));   // stand-in models for what has none of its own (localization/item_models.tsv)
         if (!_stand.HasModel && Str(thing, "standIn") is { Length: > 0 } other) _stand.ShowItem(other);
         _stand.Visible = _stand.HasModel;
@@ -284,11 +291,17 @@ public partial class MundaneCraftWindow : Control
             string name = Str(picked, "name");
             ShowModel(picked);
             _mid.AddChild(CraftArt.Heading(name));
-            bool plain = _key.StartsWith("alch:") || _key.StartsWith("pois:") || _key.StartsWith("ammo:") || _key.StartsWith("drg:") || _key.StartsWith("misc:") || _key.StartsWith("blank:");
+            bool plain = _key.StartsWith("alch:") || _key.StartsWith("pois:") || _key.StartsWith("ammo:") || _key.StartsWith("drg:") || _key.StartsWith("misc:") || _key.StartsWith("blank:") || _key.StartsWith("race:");
             var mw = new CheckBox { Name = "McraftMasterwork", Text = UiLanguage.T("Masterwork"), ButtonPressed = _masterwork, FocusMode = FocusModeEnum.None };
             mw.Toggled += on => { _masterwork = on; _hasQuote = false; AskQuote(); };
             if (!plain) _mid.AddChild(mw);
-            if (takesTime)
+            if (Str(picked, "need") is { Length: > 0 } lacking)
+            {
+                var said = Ui.Text(UiLanguage.T(lacking), Ui.TextStyle.Body, Palette.TextSecondary);
+                said.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+                _mid.AddChild(said);
+            }
+            if (takesTime && !_key.StartsWith("race:"))
             {
                 var hurry = new CheckBox { Name = "McraftHurry", Text = UiLanguage.T("Hurry (DC +10)"), ButtonPressed = _hurry, FocusMode = FocusModeEnum.None };
                 hurry.Toggled += on => { _hurry = on; _hasQuote = false; AskQuote(); };

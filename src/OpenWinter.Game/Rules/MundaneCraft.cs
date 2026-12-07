@@ -28,13 +28,13 @@ public static class MundaneCraft
     public const int SkillArmor = ForkSunder.CraftArmor, SkillWeapon = ForkSunder.CraftWeapon;
     public const int MasterworkDc = 20, HurryDc = 10, MasterworkWeaponGp = 300, MasterworkArmorGp = 150;
 
-    public enum Part { Weapon, Armor, Shield, Alchemical, Poison, Ammo, Dragon, Misc }
+    public enum Part { Weapon, Armor, Shield, Alchemical, Poison, Ammo, Dragon, Misc, Race }
 
     /// <summary>An item the maker may start: its base item, price (gold, plain), skill and DC.</summary>
     public sealed record Option(int BaseItem, string Name, Part Part, int Price, int Skill, int Dc, string Resref = "")
     {
         /// <summary>What a request names this by: "item:&lt;base item&gt;" or "alch:&lt;resref&gt;".</summary>
-        public string Key => Part == Part.Alchemical ? "alch:" + Resref : Part == Part.Poison ? "pois:" + Resref : Part == Part.Ammo ? "ammo:" + BaseItem : Part == Part.Dragon ? "drg:" + Resref : Part == Part.Misc ? (BaseItem < 0 ? "blank:" + Resref : "misc:" + BaseItem) : "item:" + BaseItem;
+        public string Key => Part == Part.Race ? "race:" + Resref : Part == Part.Alchemical ? "alch:" + Resref : Part == Part.Poison ? "pois:" + Resref : Part == Part.Ammo ? "ammo:" + BaseItem : Part == Part.Dragon ? "drg:" + Resref : Part == Part.Misc ? (BaseItem < 0 ? "blank:" + Resref : "misc:" + BaseItem) : "item:" + BaseItem;
     }
 
     /// <summary>skills.2da rows with this Label (the module may carry the skill twice: PRC8's and the game's own).</summary>
@@ -49,7 +49,7 @@ public static class MundaneCraft
     /// <summary>The skill row the maker is best at among those the option can use (-1: the module has none).</summary>
     public static int BestSkill(World w, Creature maker, Option o)
     {
-        int[] rows = o.Part switch { Part.Alchemical => SkillRows(w, "CraftAlchemy"), Part.Poison => SkillRows(w, "CraftPoison"), Part.Misc => SkillRows(w, "CraftGeneral"), Part.Dragon when o.Skill != SkillArmor => SkillRows(w, "CraftAlchemy"), _ => [o.Skill] };
+        int[] rows = o.Part switch { Part.Alchemical => SkillRows(w, "CraftAlchemy"), Part.Poison => SkillRows(w, "CraftPoison"), Part.Misc => SkillRows(w, "CraftGeneral"), Part.Race when o.Skill < 0 => [], Part.Dragon when o.Skill != SkillArmor => SkillRows(w, "CraftAlchemy"), _ => [o.Skill] };
         return rows.Length == 0 ? -1 : rows.OrderByDescending(r => CreatureRules.SkillRank(w, maker, r)).First();
     }
 
@@ -199,8 +199,66 @@ public static class MundaneCraft
         }
     }
 
+    // ------------------------------------------------------------------ a race's own crafts (request 709)
+
+    /// <summary>
+    /// What only some creatures can make, with no item to show for it (the wavecrest gnome's boats, Stormwrack): Label, Name,
+    /// DC, PriceGp, Skill (a skills.2da row; empty = Craft general), Feat (needed to make it), Need (said to one without it),
+    /// Local and Bit (the finished work sets the bit in the maker's int), Instant (1 = one check, no weeks) and Preview (a model
+    /// for the display stand). Name and Need are a talk table number or the words themselves.
+    /// </summary>
+    public const string RaceTable = "fork_boats";
+
+    static string Words(World w, string cell)
+    {
+        string text = cell.Trim();
+        if (text == "****") return "";
+        return int.TryParse(text, out int strref) && w.Resources.TlkString((uint)strref) is { Length: > 0 } said ? said : text;
+    }
+
+    static int RaceRow(World w, string label)
+    {
+        var t = w.Resources.TwoDA(RaceTable);
+        for (int r = 0; r < t.RowCount; r++) if (t.Get(r, "Label").Trim() == label && label.Length > 0) return r;
+        return -1;
+    }
+
+    /// <summary>The table's rows, listed for everybody (one who may not make a thing is told why); tabletop rules only.</summary>
+    public static IEnumerable<Option> RaceOptions(World w)
+    {
+        if (w.ClassicRules) yield break;
+        var t = w.Resources.TwoDA(RaceTable);
+        int general = SkillRows(w, "CraftGeneral") is { Length: > 0 } rows ? rows[0] : -1;
+        for (int r = 0; r < t.RowCount; r++)
+        {
+            string label = t.Get(r, "Label").Trim();
+            if (label.Length == 0 || label == "****") continue;
+            yield return new Option(-1, Words(w, t.Get(r, "Name")), Part.Race, Math.Max(0, t.GetInt(r, "PriceGp", 0)), t.GetInt(r, "Skill", general), t.GetInt(r, "DC", 10), label);
+        }
+    }
+
+    /// <summary>Why this maker can't make it for want of the feat; empty when he can.</summary>
+    public static string RaceNeed(World w, Creature maker, Option o)
+    {
+        if (o.Part != Part.Race || RaceRow(w, o.Resref) is not (>= 0 and var row)) return "";
+        var t = w.Resources.TwoDA(RaceTable);
+        if (t.GetInt(row, "Feat", -1) is not (>= 0 and var feat) || CreatureRules.HasFeat(w, maker, feat, ignoreUses: true)) return "";
+        return Words(w, t.Get(row, "Need")) is { Length: > 0 } why ? why : "You can't make this.";
+    }
+
+    /// <summary>The model the display stand shows for it.</summary>
+    public static string RacePreview(World w, Option o) =>
+        o.Part == Part.Race && RaceRow(w, o.Resref) is >= 0 and var row ? w.Resources.TwoDA(RaceTable).Get(row, "Preview").Trim().Replace("****", "") : "";
+
+    static (string Local, int Bit) RaceMark(World w, int row)
+    {
+        var t = w.Resources.TwoDA(RaceTable);
+        return (t.Get(row, "Local").Trim().Replace("****", ""), t.GetInt(row, "Bit", 1));
+    }
+
     public static Option? Find(World w, string key)
     {
+        if (key.StartsWith("race:")) return RaceOptions(w).FirstOrDefault(o => o.Key == key);
         if (key.StartsWith("misc:") || key.StartsWith("blank:")) return MiscOptions(w).FirstOrDefault(o => o.Key == key);
         if (key.StartsWith("drg:")) return DragonOptions(w).FirstOrDefault(o => o.Key == key);
         if (key.StartsWith("ammo:")) return AmmoOptions(w).FirstOrDefault(o => o.Key == key);
@@ -220,6 +278,7 @@ public static class MundaneCraft
         foreach (var o in AlchemicalOptions(w)) yield return o;
         foreach (var o in PoisonOptions(w)) yield return o;
         foreach (var o in DragonOptions(w)) yield return o;
+        foreach (var o in RaceOptions(w)) yield return o;
     }
 
     public static Option? Describe(World w, Item plain)
@@ -262,7 +321,9 @@ public static class MundaneCraft
         bool ownItem = option.Part == Part.Dragon;
         if (ownItem) dragon = MundaneDragoncraft.OwnItems.First(i => i.Resref == option.Resref).Label;
         if (dragon.Length > 0) material = "";   // the dragoncraft entry names its own material
-        bool alchemical = option.Part is Part.Alchemical or Part.Poison or Part.Misc || ownItem && option.Skill != SkillArmor;
+        bool racial = option.Part == Part.Race;
+        if (racial) { dragon = ""; hurry = hurry && w.Resources.TwoDA(RaceTable).GetInt(RaceRow(w, option.Resref), "Instant", 0) == 0; }
+        bool alchemical = option.Part is Part.Alchemical or Part.Poison or Part.Misc or Part.Race || ownItem && option.Skill != SkillArmor;
         int skill = alchemical ? BestSkill(w, maker, option) : option.Skill;
         if (alchemical) { material = ""; masterwork = false; }
         mighty = TakesMighty(option) ? Math.Clamp(mighty, 0, MaxMighty) : 0;
@@ -277,7 +338,7 @@ public static class MundaneCraft
             surcharge = plain == null ? -1 : ItemMaterials.Gold(w, plain, material);
             if (surcharge < 0) { why.Add("This item can't be made of that material."); surcharge = 0; }
         }
-        if (skill < 0) why.Add(option.Part == Part.Poison ? "This module has no Craft (poison) skill." : option.Part == Part.Misc ? "This module has no general Craft skill." : "This module has no Craft (alchemy) skill.");
+        if (skill < 0) why.Add(option.Part == Part.Poison ? "This module has no Craft (poison) skill." : option.Part is Part.Misc or Part.Race ? "This module has no general Craft skill." : "This module has no Craft (alchemy) skill.");
         bool materialMasterwork = material is ItemMaterials.Mithral or ItemMaterials.Adamantine;
         int mw = masterwork && !materialMasterwork ? (ammo ? BatchMasterworkGp(option.BaseItem) : option.Part == Part.Weapon ? MasterworkWeaponGp : MasterworkArmorGp) : 0;
         // dragoncraft (request 584): an extra component, Craft DC 25, and the feat; the book makes weapons (fang), shields and armor masterwork ones
@@ -306,13 +367,21 @@ public static class MundaneCraft
             }
         }
         int price = option.Price + surcharge + mighty * MightyGpPerPoint;
-        int raw = ForkCraftSwitches.Scaled(w, (int)Math.Ceiling((price + mw + dragonGp) / 3m));
+        // a race's craft rounds the third down, as its ability version does
+        int raw = ForkCraftSwitches.Scaled(w, racial ? price / 3 : (int)Math.Ceiling((price + mw + dragonGp) / 3m));
         if (ForkCraftSwitches.Refusal(w, maker) is { } refused) why.Add(refused);
-        bool instant = !settings.TakesTime;
+        bool instant = !settings.TakesTime || racial && w.Resources.TwoDA(RaceTable).GetInt(RaceRow(w, option.Resref), "Instant", 0) != 0;
+        if (racial)
+        {
+            if (RaceNeed(w, maker, option) is { Length: > 0 } need) why.Add(need);
+            var (local, bit) = RaceMark(w, RaceRow(w, option.Resref));
+            if (local.Length > 0 && (maker.Locals.Ints.GetValueOrDefault(local) & bit) != 0) why.Add("You already have one.");
+            if (maker.InCombat) why.Add("You can't make anything in combat.");
+        }
         int dc = (ownItem ? dragonDc : mighty > 0 ? 15 + 2 * mighty : option.Dc) + MaterialDcAdd(w, material, option) + (hurry && !instant ? HurryDc : 0);
         int total = skill < 0 ? 0 : Math.Max(0, CreatureRules.SkillRank(w, maker, skill) + ToolMod(w, maker));
         if (maker.Gold < raw) why.Add($"You need {raw} gold.");
-        if (instant && total + 10 < dc && skill >= 0) why.Add($"The work needs a Craft check of {dc}.");
+        if (instant && !racial && total + 10 < dc && skill >= 0) why.Add($"The work needs a Craft check of {dc}.");
         if (instant && !ownItem && dragonGp > 0 && total + 10 < dragonDc && skill >= 0) why.Add($"The work needs a Craft check of {dragonDc}.");
         // average progress per week: a result of (10.5 + skill) times the DC, counted only when it meets the DC
         decimal perWeek = Math.Max(0m, (10.5m + total) * dc);
@@ -442,6 +511,13 @@ public static class MundaneCraft
             return true;
         }
         if (option.Part == Part.Poison) return FinishPoison(w, maker, option);
+        if (option.Part == Part.Race)
+        {
+            var (local, bit) = RaceMark(w, RaceRow(w, option.Resref));
+            if (local.Length > 0) { maker.Locals.Ints[local] = maker.Locals.Ints.GetValueOrDefault(local) | bit; maker.Locals.Touch(local); }
+            w.Output?.SendMessage(maker, "It is done.");
+            return true;
+        }
         if (option.Part == Part.Dragon)
         {
             if (MundaneDragoncraft.Find(w, dragon) is not { } own || w.Items.FromBlueprint(option.Resref) is not { } blank
