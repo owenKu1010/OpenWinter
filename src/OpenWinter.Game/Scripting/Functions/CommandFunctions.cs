@@ -23,6 +23,7 @@ static class CommandFunctions
     {
         if (c.A(arg) is not { } s) return null;
         s.Cast = Spells.SpellSystem.CastBehind(c);
+        s.ReachMeta = Rules.ForkMetaMagic.ReachBits(c.World.System<Spells.SpellSystem>().ImpactMeta);
         if (c.Event.Values.TryGetValue(ScriptHost.SwapKey, out var v) && v is ValueTuple<uint, int> swap) s.Swap = swap;
         else if (c.Self is AreaOfEffect aoe) { if (aoe.SwapEnergy != 0) s.Swap = (aoe.Creator, aoe.SwapEnergy); }
         else if (Spells.SpellSystem.Substituted(c.Self) is { } mark) s.Swap = mark;

@@ -211,6 +211,14 @@ static class ObjectFunctions
         var area = w.Get(loc.Area) as Area;
         int impact = w.System<Spells.SpellSystem>().ImpactMeta;
         var aim = loc.Position;
+        // An area's own scripts look round it with a fixed size (Incendiary Cloud's rounds, Delayed Blast Fireball's blast):
+        // a sculpted area is searched as it lies, a widened one twice as far.
+        Func<Vector3, bool>? lies = null;
+        if (self is AreaOfEffect { ReachMeta: not 0 } own && Vector3.Distance(loc.Position, own.Position) < .5f)
+        {
+            if (Rules.ForkMetaMagic.SculptShape(own.ReachMeta) != 0) { lies = own.Contains; impact = 0; }
+            else impact = own.ReachMeta;
+        }
         if (Rules.ForkMetaMagic.Sculpted(impact) is { } cut)
         {
             // Sculpt Spell: cones and lines start at the caster and point where the spell was aimed.
@@ -225,7 +233,7 @@ static class ObjectFunctions
             if (origin == at.Position || origin == System.Numerics.Vector3.Zero) origin = emitter.Position;
             apex = emitter;
         }
-        var test = ShapeTest(shape, size, aim, origin, apex);
+        var test = lies ?? ShapeTest(shape, size, aim, origin, apex);
         var list = new List<uint>();
         if (area != null && test != null)
             foreach (var o in AreaOrder(area))
