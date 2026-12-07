@@ -695,6 +695,7 @@ public sealed partial class EffectSystem : IWorldSystem
     void Lock(EffectConstants k, Effect e, GameObject target)
     {
         if (target is not Creature) return;
+        if (target is Creature stunned && e.Type == k["EFFECT_TYPE_STUNNED"] && Combat.ForkClassRules.Pnp(_world)) DropHeld(stunned);
         if (Is(k, e.Type, ClearOnLand) && target.Actions.Count > 0)
         {
             ActionQueues.Clear(_world, target);
@@ -715,6 +716,14 @@ public sealed partial class EffectSystem : IWorldSystem
         if (Is(k, e.Type, LockLater))
             _world.After(LockDelay, () => { if (!target.IsDestroyed && target.Effects.Contains(e)) LockNowOn(target); });
         else LockNowOn(target);
+    }
+
+    /// <summary>Request 647: a stunned creature drops what it holds (PHB "stunned"); a shield is strapped on and stays.</summary>
+    void DropHeld(Creature c)
+    {
+        foreach (var slot in new[] { EquipSlot.RightHand, EquipSlot.LeftHand })
+            if (c.Equipment.GetValueOrDefault(slot) is { } item && !Combat.ForkSunder.IsShield(_world, item))
+                _world.System<Combat.CombatSystem>().Disarm(c, item);
     }
 
     static readonly string[] LockLater = { "FRIGHTENED", "CHARMED", "TURNED" };

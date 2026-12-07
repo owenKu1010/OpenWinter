@@ -2392,6 +2392,16 @@ effect OW_EffectSickened()
     return OW_MarkCondition(e, OW_CONDITION_SICKENED);
 }
 
+// Nauseated (request 647): can't attack, cast, concentrate or make attacks of opportunity; one move action a round, and it
+// still moves. Classic rules: dazed. OW_EndCondition(o, OW_CONDITION_NAUSEATED) ends it.
+const string OW_CONDITION_NAUSEATED = "NAUSEATED";
+effect OW_EffectNauseated()
+{
+    effect e = EffectVisualEffect(VFX_DUR_MIND_AFFECTING_NEGATIVE);
+    if (OW_IsClassic()) e = EffectDazed();
+    return OW_MarkCondition(e, OW_CONDITION_NAUSEATED);
+}
+
 // Shaken (fear aura, Frighten): -2 on attack rolls, saving throws, skill checks and (PnP rules) ability checks. The engine's own
 // fear effects (Frighten, a feat's on-hit Shaken) make the same; OW_HasCondition(o, OW_CONDITION_SHAKEN) finds either.
 effect OW_EffectShaken()
