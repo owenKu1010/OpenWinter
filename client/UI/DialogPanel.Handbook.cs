@@ -131,8 +131,11 @@ public partial class DialogPanel
                         UiLanguage.T("Change your face, hair and body, your portrait, and the look of what you wear."), null, false, "mirror", OpenLook));
                     continue;
                 }
-                if (e.Value == 1 && OpenRules != null && HostsRules?.Invoke() == true)
+                if (e.Value is 1 or 11 && OpenRules != null && HostsRules?.Invoke() == true)
                 {
+                    // PRC8's "other options" (11) were the PW CD-key check (a switch, on the rules page now) and the PnP
+                    // wild-shape slots (the shapechange window's quick slots, A7 shift-quick): one rules card stands for both.
+                    if (e.Value == 11 && here.Any(o => o.Value == 1)) continue;
                     // PRC8's switch pages (a list of variable names, ±1 at a time) are the game's own rules page now: each
                     // switch named, explained, with its default and the book's value (PrcSwitchCatalog), beside the PnP sub-rules.
                     grid.AddChild(OptionCard(-1, e.Value, UiLanguage.T("Game rules"), theme,
