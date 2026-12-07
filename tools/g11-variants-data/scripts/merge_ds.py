@@ -198,7 +198,7 @@ def merge(name, key):
     h3, r3 = rd(os.path.join(HERE, 'manual', name + '.2da'))
     h4, r4 = rd(os.path.join(HERE, 'manual2', name + '.2da'))
     h5, r5 = rd(os.path.join(HERE, 'manual3', name + '.2da'))
-    EX = [rd(os.path.join(HERE, 'manual%d' % i, name + '.2da')) for i in range(4, 13)]
+    EX = [rd(os.path.join(HERE, 'manual%d' % i, name + '.2da')) for i in range(4, 14)]
     h = list(h1 or h2 or h3 or h4)
     for c in (h2 or []) + (h3 or []) + (h4 or []) + (h5 or []) + [c for hx, _ in EX for c in (hx or [])]:
         if c not in h: h.append(c)
@@ -353,7 +353,7 @@ hb, rb = rd(os.path.join(BASEDIR, 'cls_spkn_sorc.2da')); wr('cls_spkn_spontdiv.2
 
 # 专长 tsv
 def tsv(p): return [l.rstrip('\r\n').split('\t') for l in open(p, encoding='utf-8') if l.strip()] if os.path.exists(p) else [['']]
-mine = tsv(os.path.join(HERE, 'g11_feats.tsv')) + tsv(os.path.join(HERE, 'manual', 'feats.tsv'))[1:] + tsv(os.path.join(HERE, 'manual2', 'feats.tsv'))[1:] + tsv(os.path.join(HERE, 'manual3', 'feats.tsv'))[1:] + sum([tsv(os.path.join(HERE, 'manual%d' % i, 'feats.tsv'))[1:] for i in range(4, 13)], []); ds = tsv(os.path.join(DS, 'feats.draft.tsv'))
+mine = tsv(os.path.join(HERE, 'g11_feats.tsv')) + tsv(os.path.join(HERE, 'manual', 'feats.tsv'))[1:] + tsv(os.path.join(HERE, 'manual2', 'feats.tsv'))[1:] + tsv(os.path.join(HERE, 'manual3', 'feats.tsv'))[1:] + sum([tsv(os.path.join(HERE, 'manual%d' % i, 'feats.tsv'))[1:] for i in range(4, 14)], []); ds = tsv(os.path.join(DS, 'feats.draft.tsv'))
 exec(open(os.path.join(HERE, 'en_names.py'), encoding='utf-8').read())
 seen = {}; out = [ds[0]]
 for r in mine[1:] + ds[1:]:
@@ -365,7 +365,7 @@ for r in mine[1:] + ds[1:]:
 open(os.path.join(OUT, 'feats.tsv'), 'w', encoding='utf-8', newline='\n').write('\n'.join('\t'.join(r) for r in out) + '\n')
 print('merged 完成：专长', len(out) - 1)
 # 批次 manual4..9 的其余效果表：并进 merged/（表头取并集，整行相同不重复）
-for i in range(4, 13):
+for i in range(4, 14):
     d = os.path.join(HERE, 'manual%d' % i)
     if not os.path.isdir(d): continue
     for f in sorted(os.listdir(d)):

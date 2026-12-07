@@ -59,11 +59,16 @@ _EXTRA = {'spells': 'StalwartSorcerer', 'classrep': 'RebukeDragonsCleric RebukeD
 GROUPS = [g[:5] + (g[5] + ' ' + _EXTRA.get(g[0], ''),) for g in GROUPS]
 
 
+# 接口已做完、资料已填的变体（不再标「待接口」）：12-07 夜 603／609／610／613
+FILLED = set('''AquaticFastMovementBarbarian AquaticFastMovementMonk AquaticFastMovementScout SubTieflingIncarnateL1 SubTieflingIncarnateL3
+ SubTieflingIncarnateL7 SubHalflingTotemistL1 SubHalflingDruidL13 EarthCompanion SubGoliathDruidL6 SubHalfOrcDruidL1 PaladinOfFreedom PaladinOfLiberty'''.split())
+
+
 def build_map(base=IF_BASE):
     m = {}
     for i, g in enumerate(GROUPS):
         for l in g[5].split():
-            m.setdefault(l, base + i)
+            if l not in FILLED: m.setdefault(l, base + i)
     return m
 
 

@@ -1,0 +1,66 @@
+"""G11 批次 13（12-07 夜）：接口 603／609／610／613 引擎做好后的资料表。输出到 g11_variants/manual13/。
+python -X utf8 -I -B newsys_g11_batch13.py
+只写效果表（不新增专长、不新增变体）：专长号都是已有的。
+"""
+import os
+HERE = os.path.dirname(os.path.abspath(__file__))
+OUT = os.path.join(HERE, 'g11_variants', 'manual13')
+os.makedirs(OUT, exist_ok=True)
+
+def wr(name, head, rows):
+    out = ['2DA V2.0', '', '  ' + ' '.join(head)]
+    for i, r in enumerate(rows):
+        assert len(r) == len(head), (name, r)
+        out.append(' '.join([str(i)] + [str(x) if str(x) != '' else '****' for x in r]))
+    open(os.path.join(OUT, name + '.2da'), 'w', encoding='utf-8', newline='\n').write('\n'.join(out) + '\n')
+
+# ---- 613 fork_feat_move（J2 ApiLevel 315）：Feat Kind Feet Cond ----
+# 水生快速移动（Storm 变体.txt）：野蛮人 不穿甲／轻甲／中甲、不重负；武僧 不穿甲、不中负／重负；斥候 不穿甲或轻甲、不中负／重负。
+# 29016 三个职业共用一个专长，只能取最宽的（野蛮人）armor:medium；武僧／斥候的第二档起（29017、29111～29114）用 armor:light;load:light。
+# 须种族本来就有游泳速度 → swimmer。引擎只有 load:light（Normal 以内），野蛮人的「重负才失效」没法单列，不写负重条件。
+SW_LIGHT = 'armor:light;load:light;swimmer'
+wr('fork_feat_move', ['Feat', 'Kind', 'Feet', 'Cond'], [
+    (29016, 'Swim', 10, 'armor:medium;swimmer'),
+    (29017, 'Swim', 10, SW_LIGHT), (29111, 'Swim', 10, SW_LIGHT), (29112, 'Swim', 10, SW_LIGHT),
+    (29113, 'Swim', 10, SW_LIGHT), (29114, 'Swim', 10, SW_LIGHT),
+    # 地城专家（PHB2）：攀爬速度＝陆地一半（3 级）、＝陆地（11 级）；中甲、重甲或负重失去
+    (29011, 'Climb', 'half', 'armor:light;load:light'), (29013, 'Climb', 'land', 'armor:light;load:light'),
+    # 霜落地形掌握：寒冷地面陆地速度 +10（先攻 +2 未做）；中甲、重甲或负重失去
+    (29018, 'Land', 10, 'armor:light;load:light;terrain:Frozen'),
+    # 地底骑士（CC）：基础速度 +10
+    (29066, 'Land', 10, ''),
+])
+
+# ---- 609 ----
+wr('fork_feat_conceal', ['Feat', 'Percent', 'Light', 'MinHD'], [
+    (28856, 20, 'Dim', ''),    # 提夫林魂能师 3 级：非明亮区域隐蔽 20%
+    (28993, 50, 'Dim', ''),    # 阴影塑造者 20 级：照明通常给予隐蔽之处获得全隐蔽（50%）
+])
+wr('fork_hide_rule', ['Feat', 'Place', 'MinHD'], [
+    (28992, 'Any', ''),        # 阴影塑造者 15 级：视线躲藏无需自然环境
+    (29104, 'Urban', ''),      # 潜伏者：城市里直接获得视线躲藏
+    (28603, 'Natural', ''),    # 半身人德鲁伊 13 级：任何自然环境躲藏
+])
+wr('fork_visionhd', ['Feat', 'MinHD', 'DarkVision', 'LowLightMult', 'BlindSense'], [
+    (28852, 0, 0, 2, 0),       # 半身人图腾师 1 级：昏暗视觉
+    (28855, 0, 60, 0, 0),      # 提夫林魂能师 1 级：黑暗视觉 60 尺
+])
+wr('fork_feat_gift', ['Feat', 'GrantTelepathy'], [(28857, 100)])   # 提夫林魂能师 7 级：100 尺心灵感应
+
+# ---- 603 fork_companion_mod：Variant Assoc Row Stat Value Param（Variant＝fork_variant 的 Label）----
+rows = []
+for v, typ in (('EarthCompanion', None), ('SubGoliathDruidL6', 'Elemental')):
+    rows += [(v, 'Companion', '', 'Str', 2, ''), (v, 'Companion', '', 'Dex', -2, ''), (v, 'Companion', '', 'NatAC', 3, ''),
+             (v, 'Companion', '', 'Burrow', 10, ''), (v, 'Companion', '', 'DR', 5, 'magic')]
+    if typ: rows.append((v, 'Companion', '', 'Type', 0, typ))
+rows.append(('EarthCompanion', 'Companion', '', 'Level', -3, ''))
+rows.append(('SubHalfOrcDruidL1', 'Companion', '', 'Feat', 40, ''))   # 健壮 Toughness＝feat.2da 行 40
+wr('fork_companion_mod', ['Variant', 'Assoc', 'Row', 'Stat', 'Value', 'Param'], rows)
+
+# ---- 610 fork_auraeffect（Variant 栏，ApiLevel 314）----
+H = ['Label', 'Feat', 'Template', 'Radius', 'Target', 'Save', 'SaveType', 'DC', 'Effect', 'Param', 'Period', 'Variant']
+wr('fork_auraeffect', H, [
+    ('PaladinOfFreedomResolve', '', '', 10, 'ally;self', '', '', '', 'save:mind', 4, 'round', 'PaladinOfFreedom'),
+    ('PaladinOfLibertyAura', '', '', 10, 'ally;self', '', '', '', 'save:mind', 4, 'round', 'PaladinOfLiberty'),
+])
+print('manual13 完成')

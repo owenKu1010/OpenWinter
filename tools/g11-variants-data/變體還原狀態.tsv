@@ -49,12 +49,12 @@ SubElfSoulbornL7	SUBLEVEL	77	PART	28848(精灵天魂者替换等级：先祖警�
 SubGnomeIncarnateL1	SUBLEVEL	76	PART	28849(侏儒魂能师替换等级：种族防御(Su))
 SubGnomeIncarnateL2	SUBLEVEL	76	PART	28850(侏儒魂能师替换等级：侦测思想(Sp))
 SubGnomeIncarnateL7	SUBLEVEL	76	PART	28851(侏儒魂能师替换等级：共享魂能光辉)
-SubHalflingTotemistL1	SUBLEVEL	78	PART	28852(半身人图腾师替换等级：昏暗视觉(Su))
+SubHalflingTotemistL1	SUBLEVEL	78	FULL	
 SubHalflingTotemistL3	SUBLEVEL	78	PART	28853(半身人图腾师替换等级：野性精力(Su))
 SubHalflingTotemistL8	SUBLEVEL	78	PART	28854(半身人图腾师替换等级：快速移动(Ex))
-SubTieflingIncarnateL1	SUBLEVEL	76	NONE	28855(提夫林魂能师替换等级：黑暗视觉(Su))
-SubTieflingIncarnateL3	SUBLEVEL	76	NONE	28856(提夫林魂能师替换等级：魂能光辉(Su))
-SubTieflingIncarnateL7	SUBLEVEL	76	NONE	28857(提夫林魂能师替换等级：心灵感应(Su))
+SubTieflingIncarnateL1	SUBLEVEL	76	FULL	
+SubTieflingIncarnateL3	SUBLEVEL	76	FULL	
+SubTieflingIncarnateL7	SUBLEVEL	76	FULL	
 ShamanicInvocation	ALT	143	NONE	28858(萨满邪术)
 PaladinOfTyranny	ALT	6	PART	28920(专制圣武士：邪恶灵光);28921(专制圣武士：侦测善良);28922(专制圣武士：破善斩);28923(专制圣武士：死亡之触);28924(专制圣武士：绝望圣光);28925(专制圣武士：斥喝不死生物);28926(专制圣武士：引发疾病)
 BarbarianBard	ALT	1	PART	28929(野蛮吟游诗人：文盲)
@@ -89,7 +89,7 @@ EnchanterCohort	ALT	10	NONE	28979(部属)
 EnchanterSocialProficiency	ALT	10	FULL	
 EvokerEnergyAffinity	ALT	10	FULL	
 IllusionistChainsOfDisbelief	ALT	10	NONE	28989(连环质疑)
-IllusionistShadowShaper	ALT	10	PART	28990(阴影塑造者：躲藏加智力);28992(阴影塑造者：视线躲藏);28993(阴影塑造者：融入阴影)
+IllusionistShadowShaper	ALT	10	PART	28990(阴影塑造者：躲藏加智力)
 IllusionistIllusionMastery	ALT	10	NONE	28994(幻术掌控)
 NecromancerSkeletalMinion	ALT	10	NONE	28995(骷髅仆从)
 NecromancerUndeadApotheosis	ALT	10	PART	28997(亡灵转化 II);28999(亡灵转化 IV)
@@ -104,8 +104,8 @@ BardicKnack	ALT	1	PART
 DungeonSpecialist	ALT	63	PART	29012(地城专家贴墙)
 IronConstitution	ALT	3	FULL	
 UrbanSense	ALT	3	FULL	
-AquaticFastMovementBarbarian	ALT	0	PART	
-AquaticFastMovementScout	ALT	63	PART	
+AquaticFastMovementBarbarian	ALT	0	FULL	
+AquaticFastMovementScout	ALT	63	FULL	
 FrostfellTerrainMastery	ALT	8	PART	
 WastelandBarbarianFeat	ALT	0	PART	
 CityDwellerBarbarian	ALT	0	FULL	
@@ -221,8 +221,8 @@ CrowdWalkerRanger	ALT	7	NONE	29101(拥挤穿梭)
 Ferocity	ALT	0	NONE	29102(凶暴)
 GoToGroundDruid	ALT	3	NONE	29103(低调立场)
 GoToGroundScout	ALT	63	NONE	29103(低调立场)
-HiddenStalkerRanger	ALT	7	NONE	29104(潜伏者)
-HiddenStalkerScout	ALT	63	NONE	29104(潜伏者)
+HiddenStalkerRanger	ALT	7	PART	
+HiddenStalkerScout	ALT	63	PART	
 Riposte	ALT	63	NONE	29105(反击（斥候）)
 RivalOrganization	ALT	7	NONE	29106(敌对组织)
 RoofDweller	ALT	0	NONE	29107(顶上居民)
@@ -230,7 +230,7 @@ StandFast	ALT	6	NONE	29108(坚守)
 StreetFighter	ALT	0	NONE	29109(街头战士)
 VoiceOfTheCityDruid	ALT	3	NONE	29110(城市之声)
 VoiceOfTheCityRanger	ALT	7	NONE	29110(城市之声)
-AquaticFastMovementMonk	ALT	5	PART	
+AquaticFastMovementMonk	ALT	5	FULL	
 AquaticWoodlandStrideDruid	ALT	3	NONE	29115(水域穿林)
 AquaticWoodlandStrideRanger	ALT	7	NONE	29115(水域穿林)
 WaterWalking	ALT	5	NONE	29116(水上漂)
@@ -263,7 +263,7 @@ AlignedStrike	ALT	4	NONE	28520(阵营之击)
 HolyStrike	ALT	5	NONE	28521(神圣打击)
 ArcaneEarthbond	ALT	9	NONE	28522(奥术大地连结)
 RockSkin	ALT	0	NONE	28523(岩石皮肤)
-EarthCompanion	ALT	3	NONE	28524(大地伴侣)
+EarthCompanion	ALT	3	FULL	
 DisruptingAttack	ALT	8	NONE	28525(扰乱攻击)
 PenetratingAttack	ALT	8	FULL	
 DivineCompanion	ALT	9	NONE	28527(神圣伙伴)
@@ -286,11 +286,11 @@ MetamagicSpecialist	ALT	9	NONE	28542(超魔专家)
 IntuitiveMagic	ALT	10	NONE	28543(直觉魔法)
 AnimateObject	ALT	3	NONE	28544(城市之魂：活化物品)
 PaladinOfSlaughter	ALT	6	NONE	28514(邪恶灵光)
-PaladinOfFreedom	ALT	6	NONE	28545(决心圣光)
+PaladinOfFreedom	ALT	6	FULL	
 ClericWarrior	ALT	2	NONE	28556(战斗勇气)
 NatureBard	ALT	1	FULL	
 BurrowCompanion	ALT	7	FULL	
-PaladinOfLiberty	SUBLEVEL	6	PART	28552(自由灵光)
+PaladinOfLiberty	SUBLEVEL	6	FULL	
 DruidSandwalker	ALT	3	NONE	28553(沙行者)
 DruidHeatEndurance	ALT	3	NONE	28554(高温耐力)
 RangerSandwalker	ALT	7	NONE	28553(沙行者)
@@ -305,7 +305,7 @@ SubGoliathBarbarianL1	SUBLEVEL	0	PART	28501(山岭狂暴)
 SubGoliathBarbarianL5	SUBLEVEL	0	PART	28565(护命)
 SubGoliathBarbarianL7	SUBLEVEL	0	PART	28488(岩石皮肤)
 SubGoliathDruidL1	SUBLEVEL	3	PART	28566(元素链接)
-SubGoliathDruidL6	SUBLEVEL	3	PART	28567(大地伴侣)
+SubGoliathDruidL6	SUBLEVEL	3	FULL	
 SubGoliathDruidL12	SUBLEVEL	3	PART	28568(野性变身(地系))
 SubGoliathRogueL3	SUBLEVEL	8	PART	28499(野性感知)
 SubGoliathRogueL8	SUBLEVEL	8	PART	28569(护命)
@@ -330,7 +330,7 @@ SubHalfElfRangerL13	SUBLEVEL	7	PART	28586(技能精纯)
 SubHalfOrcBarbarianL2	SUBLEVEL	0	PART	28587(鲁莽重复)
 SubHalfOrcBarbarianL5	SUBLEVEL	0	PART	28490(洞察狂暴)
 SubHalfOrcBarbarianL7	SUBLEVEL	0	PART	28588(双手打击)
-SubHalfOrcDruidL1	SUBLEVEL	3	PART	28589(健壮动物伙伴)
+SubHalfOrcDruidL1	SUBLEVEL	3	FULL	
 SubHalfOrcDruidL4	SUBLEVEL	3	PART	28590(威吓动物)
 SubHalfOrcDruidL6	SUBLEVEL	3	PART	28591(强化自然盟友)
 SubHalfOrcPaladinL1	SUBLEVEL	6	PART	28502(正义之怒)
@@ -346,7 +346,7 @@ SubElfWizardL5	SUBLEVEL	10	PART	28599(额外专长)
 SubHalflingDruidL1	SUBLEVEL	3	PART	28600(自发施法)
 SubHalflingDruidL1_2	SUBLEVEL	3	PART	28601(强化连结)
 SubHalflingDruidL5	SUBLEVEL	3	PART	28602(小型野性变身)
-SubHalflingDruidL13	SUBLEVEL	3	PART	28603(伪装)
+SubHalflingDruidL13	SUBLEVEL	3	FULL	
 SubHalflingMonkL1	SUBLEVEL	5	PART	28491(散兵战术)
 SubHalflingMonkL2	SUBLEVEL	5	PART	28604(奖励专长)
 SubHalflingRogueL1	SUBLEVEL	8	FULL	

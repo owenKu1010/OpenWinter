@@ -1,0 +1,5 @@
+2DA V2.0
+
+  Label Feat Template Radius Target Save SaveType DC Effect Param Period Variant
+0 PaladinOfFreedomResolve **** **** 10 ally;self **** **** **** save:mind 4 round PaladinOfFreedom
+1 PaladinOfLibertyAura **** **** 10 ally;self **** **** **** save:mind 4 round PaladinOfLiberty

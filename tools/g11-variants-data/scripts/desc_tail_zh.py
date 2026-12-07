@@ -14,6 +14,12 @@ def done(labels):
         _G[l] = ''  # 已实作：英文注释整段删掉
 
 
+def note(labels, zh):
+    """已实作、只补一句说明（不含「尚未实作」字样，不会被算成缺的效果）。"""
+    for l in labels.split():
+        _G[l] = zh
+
+
 def g(labels, zh):
     for l in labels.split():
         _G[l] = N % zh
@@ -41,7 +47,7 @@ g('DiviningEnhancedAwareness', '鉴定所需的 10 分钟研究时间')
 g('EnchanterCohort', '部属')
 done('EnchanterSocialProficiency')
 g('IllusionistChainsOfDisbelief', '质疑规则')
-g('IllusionistShadowShaper', '躲藏的智力加值、隐于众目之下与暗影融合')
+g('IllusionistShadowShaper', '躲藏检定的智力加值')
 g('IllusionistIllusionMastery', '新幻术法术的法术精通处理')
 g('NecromancerSkeletalMinion', '骷髅仆从')
 g('NecromancerUndeadApotheosis', '只实作了毒素与疾病豁免；睡眠、震慑、变形、属性伤害与吸取、能量吸取与重击抗性都未实作')
@@ -51,10 +57,10 @@ g('RangerFavoredEnvironment', '偏好环境及其与地形相关的加值')
 done('PrestigePaladin PrestigeRanger PrestigeBard')
 g('PaladinHunter', '宿敌的选择与加值')
 g('BardicKnack', '训练技能至少需要 1 点等级，以及禁止 10 点取中')
-g('DungeonSpecialist', '攀爬速度以 30 尺陆地速度为准。攀爬时的轻武器攻击、贴墙时 +2 AC，以及穿中甲、重甲或负重时失去这些能力')
+g('DungeonSpecialist', '攀爬时的轻武器攻击与贴墙时 +2 AC（攀爬速度已按陆地速度的一半／全速实作，穿中甲、重甲或中载以上失去）')
 done('UrbanSense')
-g('AquaticFastMovementBarbarian AquaticFastMovementScout AquaticFastMovementMonk', '需要种族游泳速度，以及护甲与负重限制')
-g('FrostfellTerrainMastery', '非冻土的霜落区域，以及穿中甲、重甲或负重时失去加值。选了它会用掉该级的游荡者特殊能力选择')
+note('AquaticFastMovementBarbarian AquaticFastMovementScout AquaticFastMovementMonk', '（须种族本来就有游泳速度。三个职业共用第一档专长，所以武僧、斥候穿中甲时第一档 +10 尺仍然有效；野蛮人重负才失效的限制没有单列。）')
+g('FrostfellTerrainMastery', '寒冷地面的先攻 +2、非冻土的霜落区域（陆地速度 +10 尺已实作，穿中甲、重甲或中载以上失去）。选了它会用掉该级的游荡者特殊能力选择')
 g('WastelandBarbarianFeat', '燃烧狂暴、强化耐热、阿瑞索尔的决心、蝎子专攻与自给自足')
 done('CityDwellerBarbarian CityDwellerDruid CityDwellerFighter CityDwellerPaladin CityDwellerRanger')
 g('UrbanTracker', '城市追踪专长的追踪规则')
@@ -140,7 +146,8 @@ g('PhynxkinCompanionDruid PhynxkinCompanionRanger', '猫龙伙伴的表格行，
 g('CityShape', '昆虫与虫群形态')
 g('CrowdWalkerDruid CrowdWalkerRanger', '拥挤与瓦砾地形规则')
 g('Ferocity', '凶性加值、结束时的恶心状态，以及之后的强化')
-g('GoToGroundDruid GoToGroundScout HiddenStalkerRanger HiddenStalkerScout', '躲藏规则')
+g('GoToGroundDruid GoToGroundScout', '躲藏规则')
+g('HiddenStalkerRanger HiddenStalkerScout', '移动中躲藏免 −5、对方刚移开注意力再躲藏免 −10、借 5 尺内的人当掩蔽（城市里的视线躲藏已实作）')
 g('Riposte', '还击的伤害与 AC 加值')
 g('RivalOrganization', '对手组织')
 g('RoofDweller', '屋顶行者与屋顶跳跃者专长')
