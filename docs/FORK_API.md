@@ -463,6 +463,7 @@
 | `OpenWinter.UndeadCreationBlocked` | 地点 | 这里能不能制造或召唤不死生物：在祝圣术范围里，或 20 尺内有没被亵渎压住的崇圣存在，就是 1；再取 1。ow_inc 的 `OW_UndeadCreationBlocked`（见“祝圣与亵渎”） |
 | `OpenWinter.GravityAt` | 地点 | 那里的重力：0 正常、1 重、2 轻、3 无、4 客观定向、5 主观定向；再取 1。ow_inc：OW_GravityAt（见“重力”） |
 | `OpenWinter.GrantSwiftStep` | 生物 | 需求 563 第 4 条：本轮多一次 5 尺步伐（迅捷动作，不引发借机攻击、不算本轮的移动）。1 做了，0 不是生物。ow_inc：`OW_GrantSwiftStep` |
+| `OpenWinter.ForceRetreat` | 生物、对象、秒数 | 需求 564 第 1 条：生物在这些秒内无论玩家下什么命令都向远离那个对象的方向跑（每秒清一次动作队列再补一段跑）；死了、离开区域、时间到就结束。生物整数 `OW_RETREAT_UNTIL`（世界秒数）可读。1 做了，0 做不到。ow_inc 的 `OW_ForceRetreat` |
 | `OpenWinter.Fall` | 生物、浮点数 米、整数 来源 | 统一坠落入口（需求 541，PnP；PHB p.303 每 10 尺 1d6、最多 20d6，骰面照重力）：来源 1 攀爬失手、2 飞行结束、3 推落（击退、陷阱门、悬崖）、4 解除或松手（效果解除、天花板攀附松手、悬吊放下、坐骑甩落）。先减免：羽落（标签 OW_FEATHER_FALL 的效果）、无重力、职业的缓落、FallReduce 加值、OW_FALL_REDUCE 百分比、C# 的 `ForkFall.Absorb` 处理者（接住、水面缓冲）；再扣伤害（钝击，无视减伤）。返回伤害：0 没有或经典规则、−1 没有生物、−2 来源错。ow_inc：OW_Fall、常数 OW_FALL_CLIMB／FLIGHT／PUSH／RELEASED。C#：`ForkFall.Fall(世界, 生物, 米, 来源, minDice, wingsHold, roll)`、`ForkFall.Absorb` 事件（返回 true＝这次摔落被接住、不扣伤害）。攀爬失手、飞行落地、悬吊放下、天花板松手都已走这个入口。 |
 | `OpenWinter.FallDie` | 生物 | 它所在处每 10 尺坠落伤害的骰面：6，重力重 10、轻 4、无重力 0（不会掉）；再取 1。ow_inc：OW_FallDie、OW_FallDamage（见“重力”） |
 | `OpenWinter.MakeWall` | 放置物、长、高、厚（米）、生命值（0＝用它自己的）、秒数（0＝到被打破或移除为止） | 1；0 尺寸不对；-1 不是放置物。接口 241（XPH 星质墙）：把放置物变成一段直墙，见“脚本造的墙” |
@@ -1803,6 +1804,7 @@ PRC 的 `PRCGetSaveDC` 自己查法术环数：脚本里写死的几个 spells.2
 - 加值：加在这个动作自己的检定上（绊摔、冲撞、冲越的对抗检定；卸除、击破的对抗攻击骰；擒抱开始那一次检定）。
 - 选项用分号隔开：`no-aoo` 不引发借机；`no-touch` 免接触攻击（`hit` 同义：这一击已经命中）；`no-counter` 失败时对方不反绊、不反卸除，冲撞与冲越失败也不退后、不倒地；`follow` 冲撞者跟着推（没有就只推 5 尺、自己不动）；`not-grappled` 擒抱只用一个肢体抓：检定 −20，自己不算被擒抱；`drop` 卸除下来的武器掉在地上（空手卸除也不拿到手里）；`force` 只给卸除用，见下。
 - `force`（编号 317，念力移物这类的远距卸除）：加值就是施行者的整个检定（d20＋加值），对手照常掷对抗攻击骰（体型差不算）；不限同一区域、经典规则也做；不引发借机、不用接触、失败不反卸除，成功武器掉在目标脚下。目标不可卸除、武器是剧情物品回 −3。
+- `seize`（需求 564-8，遥感之手）：同 `force`，但夺下的东西进施放者自己的背包，不掉到地上（对方手里拿的那件，拿不走的＝掉地上）；只卸除（disarm）可用
 - 回 0 时什么都没发生：脚本照旧走 PRC 的 `DoTrip`／`DoGrapple` 等。擒抱另要 fork_maneuver 有 Grapple 列。
 - 精通绊摔、精通卸除等专长照常算（免借机、+4、绊倒后补一击）。
 
@@ -2299,9 +2301,11 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_VAMPIRIC` | 物品整数（需求 563 第 5 条，吸血之刃／吸血鬼之爪）：打中造成伤害时，持有者回复武器自己骰出的基础伤害（不含力量、强化、额外伤害）的这个百分比（50＝一半）；致死那击、非致命、没造成伤害都不回复。只 PnP |
 | `OW_FORCE_AMMO` | 物品整数（弹药，需求 565 第 4 条，灵界截击）：非 0＝射出时伤害改成力场（DAMAGE_TYPE_MAGICAL）。只 PnP |
 | `OW_EXTRA_MOVE`、`OW_EXTRA_STANDARD` | 生物整数（需求 563 第 4 条）：这一轮多这么多个移动／标准动作（和 `OW_EXTRA_SWIFT` 一样，轮末清掉；用掉时 `OW_EXTRA_SWIFT_USED`＝1）。`OW_GrantSwiftStep(生物)`：本轮多一次 5 尺步伐（不引发借机攻击、不算本轮的移动） |
+| `OW_RETREAT_UNTIL` | 生物整数（需求 564 第 1 条）：强制退避到这个世界秒数为止；引擎写，脚本只读 |
 | `OW_LIVING_ARROW` | 生物整数（需求 243，565 第 5 条改）：每轮前这么多发远程攻击无视掩蔽与隐蔽（1＝只第一发，和以前一样）。射出时发事件 `OW_ON_LIVING_ARROW`（`TARGET`），命中或落空时发 `OW_ON_LIVING_ARROW_END`（`TARGET`、`HIT`），脚本据此开箭矢视点（`OW_ViewFrom`） |
 | `OW_ON_LIVING_ARROW`、`OW_ON_LIVING_ARROW_END` | NWNX 事件（需求 578 第 1 条）：活化箭矢射出时（`TARGET`）、命中或落空时（`TARGET`、`HIT`），事件的主体是射手 |
 | `OW_DON_HASTY` | 生物整数（需求 579，PHB p.123 Donning Armor；PnP，只在战斗中）：非 0＝下一件身体护甲快速穿上（AC 少 1、检定减值多 1，戴快速着装束带不加减值）。战斗中穿身体护甲要时间，穿好前新甲不生效、旧甲还在：时间照 fork_armor 选填栏 `DonRounds`／`HastyRounds`（轮数），没填照 Kind（light／medium／heavy，没写 Kind 看底 AC 1 到 4 算轻）：轻甲 10 轮、快速 5 轮；中重甲 40 轮、快速 10 轮；脱下不花时间，PHB 的「有人帮忙减半」没做。fork_gear 选填栏 `QuickDon`＝1 是快速着装束带。战外一律立刻穿上 |
+| `OW_FREE_MOVE` | 需求 563-15：生物整数，≠0＝自由行动（水下照常移动、不用游泳检定；自动赢得挣脱擒抱／压制的检定，别人擒抱它则必败）。脚本在 14152 灵能行动自如持续期间设，也可靠法术 14152 的效果。只 PnP 擒抱／游泳规则下起作用 |
 | `OW_HASTY_DON`、`OW_DON_ARRIVING`、`OW_DOFF_NOW`、`OW_DONNING_UNTIL` | 需求 579 引擎自己写：护甲物品整数（快速穿上的标记；穿好／脱下那一刻的内部标记）、生物整数（穿脱甲结束的世界秒数）；脚本只读。穿脱都受 PnP 开关 `PnpRule.ArmourDonning`（66，默认开）管：关掉或经典规则＝立刻穿脱、无惩罚；只对玩家角色计时。表 fork_armor.2da 可选列 `DonRounds`／`HastyRounds`／`DoffRounds`（回合数）、`NeedsHelp`（1＝没人帮忙只能快穿） |
 | `OW_CHARGE_THROUGH` | 生物整数，可相加：1＝PnP 下冲锋可穿过困难地形，2＝冲锋可穿过盟友 |
 | `OW_CONFUSION_ROLL` | 生物整数：PnP 下困惑的生物最近一次掷的 d%（1–100），给脚本看（见下「困惑」） |
@@ -3282,6 +3286,7 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 | `fork_craftcost` | Feat Kind Percent | 有该专长时制造 Kind（如 ABOLETH_GLYPH）的金币与经验变成 Percent%，多个相乘（C# `ForkAboleth.CostPercent`） |
 | `fork_aura` | Feat Aoe Feet Enter Heartbeat Exit Pnp | 有 Feat 专长的生物常驻 vfx_persistent 第 Aoe 列的区域效果，半径 Feet 尺，三个脚本空着用原列的；Pnp＝1 只在 PnP（C# `ForkAuras.Poll`） |
 | `fork_supernat` | Spell | 超自然能力的法术列（接口 305；329 起改名，原 fork_supernatural 超过 16 字查不到）：带效果标签 OW_NO_SUPERNATURAL 的生物用不了。表引擎不附，由加能力的线填 |
+| `spells.2da` 的 `ForkSupernatural` 栏 | 需求 564-11：1＝这个法术／能力是超自然的，失去超自然能力或在压制场里用不了（不必再列进 fork_supernat；两处都认）。栏可以没有 |
 | `fork_eyeray` | Race Ray Spell Save DCAbility CL Name（可加 Feet Touch DC） | 种族的眼射线，一行一道（Ray 0–9）：用的法术、豁免、难度属性（空＝CHA）、施法者等级（空＝生命骰）；Feet 射程（空＝150）、Touch（0＝不用远程接触攻击）、DC（直接指定）。见“眼魔的眼” |
 | `fork_handitem` | BaseItem | 奥法之手拿得了、用得了的基础物品；没有这张表＝魔杖、法杖、权杖 |
 | `fork_absorb_sr` | Class MinLevel Feat Base Max Heal | 吸收型法术抗力：谁有（职业到几级，或专长）、生命骰＋Base（5）、上限 Max（30）、吸收时每环治疗 Heal（5） |

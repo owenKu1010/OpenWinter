@@ -2545,6 +2545,22 @@ public class ForkCombatApiTests
         finally { TurnEconomy.PnpMode = was; }
     }
 
+    [Fact]
+    public void FreedomOfMovementBreaksAHoldAndAPinWithoutACheck()
+    {
+        using var s = new Scene();
+        var foe = s.Foe(1.2f, 0);
+        s.Roll(10, 10);
+        Assert.Equal(CombatSystem.ManeuverDone, s.Combat.ForceGrapple(s.Pc, foe, -60, "sure;pin"));
+        Assert.True(s.Combat.IsPinned(foe));
+        s.Roll(1, 1);
+        foe.Locals.Ints[OpenWinter.Game.Rules.ForkFreeMove.Local] = 1;
+        Assert.True(s.Combat.GrappleEscape(foe, 0, standard: false, out _));        // the pin goes at once
+        Assert.False(s.Combat.IsPinned(foe));
+        Assert.True(s.Combat.GrappleEscape(foe, 0, standard: false, out _));        // and then the hold
+        Assert.False(s.Combat.InGrapple(foe));
+    }
+
     [DataTheory]
     [InlineData(false)]
     [InlineData(true)]
@@ -2615,6 +2631,30 @@ public class ForkCombatApiTests
         Assert.False(foe.Equipment.ContainsKey(EquipSlot.RightHand));
         Assert.Same(foe.Area, sword.Area);
         Assert.Equal(CombatSystem.ManeuverBadOption, s.Combat.Maneuver("trip", s.Pc, foe, 0, "force"));
+    }
+
+    [DataFact]
+    public void AForcedRetreatRunsThePlayersCreatureAwayAndEnds()
+    {
+        using var s = new Scene();
+        var foe = s.Foe(3, 0);
+        Assert.True(ForkRetreat.Begin(s.W, s.Pc, foe, 5));
+        Assert.True(s.Pc.Locals.Ints[ForkRetreat.UntilLocal] > s.W.Time);
+        Assert.Contains(s.Pc.Actions.ToList(), a => a is MoveAction { Away: true });
+        Assert.False(ForkRetreat.Begin(s.W, s.Pc, null, 5));
+    }
+
+    [DataFact]
+    public void ASeizeTakesTheHeldWeaponIntoTheForcesOwnPack()
+    {
+        using var s = new Scene();
+        var foe = s.Foe(30, 0);
+        var sword = s.Give(foe, EquipSlot.RightHand, s.Make(1));
+        sword.Droppable = true;
+        s.Roll(20, 1);
+        Assert.Equal(CombatSystem.ManeuverDone, s.Combat.Maneuver("disarm", s.Pc, foe, 40, "seize"));
+        Assert.False(foe.Equipment.ContainsKey(EquipSlot.RightHand));
+        Assert.Contains(sword, s.W.Inventory.AllItems(s.Pc));
     }
 
     [DataFact]

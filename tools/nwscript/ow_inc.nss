@@ -61,7 +61,8 @@ int OW_Granted(object oCreature, string sTo, int nDefault = 0);
 //   "not-grappled" a grapple held with one limb: -20 on its checks, and the holder isn't grappled itself;
 //   "drop" a disarmed weapon falls to the ground even when the disarmer is bare-handed; "force" (disarm only) a
 //   disarm by telekinesis and the like: d20 + nBonus is the whole check, from any area, under either rules, nothing
-//   provoked or tried in return, and the weapon falls to the ground
+//   provoked or tried in return, and the weapon falls to the ground; "seize" is "force" and the weapon goes into the
+//   caller's own pack instead (telekinetic hand; request 564-8)
 // OW_OLD_ENGINE (0): do it the old way (classic rules, or the module keeps PRC's maneuvers). OW_YES done, OW_NO failed,
 // below 0 it couldn't be tried: -1 no such action, -2 not creatures, -3 not possible now, -4 no such option.
 int OW_CombatManeuver(string sAction, object oAttacker, object oTarget, int nBonus = 0, string sOptions = "");
@@ -212,6 +213,10 @@ const int OW_FALL_RELEASED = 4;
 // oCreature gets one more 5-foot step as a swift action for the rest of this round, with no attack of opportunity and not counting as the round's move
 // (request 563 item 4: Hustle, the psionic haste's extra move). Returns 1, or 0 for no creature. On an old engine it is a no-op.
 int OW_GrantSwiftStep(object oCreature);
+
+// oCreature runs away from oFrom for fSeconds whatever its player asks (the action queue is cleared every second and filled with the run; request 564 item 1:
+// Catatonia, fear that makes a player flinch). Ends early if it dies or leaves the area. Its local int OW_RETREAT_UNTIL says until when (world seconds). 1 done, 0 it can't be.
+int OW_ForceRetreat(object oCreature, object oFrom, float fSeconds);
 
 // Wraps oCreature in a shell (Ectoplasmic Cocoon) of nHardness and nHitPoints for fSeconds (0 = until broken): damage
 // meant for it hits the shell (less the hardness) and breaks it at 0; inside it can't move and only uses powers,
@@ -4380,6 +4385,15 @@ int OW_ExtractCount(object oHolder)
 {
     NWNXPushObject(oHolder);
     NWNXCall("NWNX_OpenWinter", "ExtractCount");
+    return NWNXPopInt();
+}
+
+int OW_ForceRetreat(object oCreature, object oFrom, float fSeconds)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushObject(oFrom);
+    NWNXPushFloat(fSeconds);
+    NWNXCall("NWNX_OpenWinter", "ForceRetreat");
     return NWNXPopInt();
 }
 

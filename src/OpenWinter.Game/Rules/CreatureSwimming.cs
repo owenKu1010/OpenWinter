@@ -139,5 +139,5 @@ public static partial class CreatureRules
 
     /// <summary>What the water does to the creature's movement rate (1 out of the water).</summary>
     public static float SwimSpeedFactor(World world, Creature c) =>
-        !IsSwimming(world, c) ? 1f : SwimSpeed(world, c) is > 0 and var feet ? feet / WalkerFeet : SwimmingThisRound(world, c) ? 0.5f : 0f;
+        !IsSwimming(world, c) ? 1f : ForkFreeMove.Has(world, c) ? 1f : SwimSpeed(world, c) is > 0 and var feet ? feet / WalkerFeet : SwimmingThisRound(world, c) ? 0.5f : 0f;
 }

@@ -315,9 +315,9 @@ public sealed partial class CombatSystem
 
     /// <summary>
     /// A disarm by a force (telekinesis): d20 + <paramref name="bonus"/> against the target's opposed attack roll, from
-    /// any area and under either rules; no attack of opportunity, no try in return, and the weapon falls to the ground.
+    /// any area and under either rules; no attack of opportunity, no try in return, and the weapon falls to the ground (or, <paramref name="seize"/>, goes into the force's own pack; request 564-8).
     /// </summary>
-    public int ForceDisarm(Creature c, Creature target, int bonus)
+    public int ForceDisarm(Creature c, Creature target, int bonus, bool seize = false)
     {
         if (c == target || target.Area == null || HitPoints.IsDead(c) || HitPoints.IsDead(target) || ForkTimeStop.HeldFrom(target, c)
             || Creature == null || DisarmedItem(target) is not { } item || !target.Disarmable || item.Plot) return ManeuverCannot;
@@ -328,17 +328,18 @@ public sealed partial class CombatSystem
         int theirs = Dice.Roll(20) + Rules.AttackBonus(Rules.Context(target, c, held, false, Dice)) + DisarmModifier(target, held, target) - (melee ? 0 : 4) + ForkBodyMods.Bonus(_world, target, ForkBodyMods.Disarm, true) + ShieldWard(target);
         bool won = mine > theirs;
         TellBoth(c, target, won ? $"Disarm: disarmed ({mine} vs. {theirs})." : $"Disarm failed ({mine} vs. {theirs}).");
-        return won && LoseWeapon(target, item, c, bareHanded: false) ? ManeuverDone : ManeuverFailed;
+        return won && LoseWeapon(target, item, c, bareHanded: false, seize: seize) ? ManeuverDone : ManeuverFailed;
     }
 
     /// <summary>The weapon goes (NWNX_ON_DISARM around it; a skip keeps it): to the ground, or to whoever took it bare-handed.</summary>
-    bool LoseWeapon(Creature loser, Item weapon, Creature taker, bool bareHanded)
+    bool LoseWeapon(Creature loser, Item weapon, Creature taker, bool bareHanded, bool seize = false)
     {
         var ev = Nwnx.NwnxEvent.Begin(_world, "NWNX_ON_DISARM", loser)?.Add("DISARMER_OBJECT_ID", taker).Add("FEAT_ID", FeatDisarm);
         bool lost = ev?.Before() != true;
         if (lost)
         {
-            if (bareHanded && weapon.Droppable && !weapon.Cursed && _world.Inventory.MoveTo(weapon, taker, taker) is { } taken)
+            if (seize && weapon.Droppable && !weapon.Cursed && _world.Inventory.MoveTo(weapon, taker, taker) != null) { }   // 564-8: seized into the taker's pack, not dropped
+            else if (bareHanded && weapon.Droppable && !weapon.Cursed && _world.Inventory.MoveTo(weapon, taker, taker) is { } taken)
                 _world.Inventory.Equip(taker, taken, EquipSlot.RightHand);
             else Disarm(loser, weapon);
             _world.MarkChanged(loser);
