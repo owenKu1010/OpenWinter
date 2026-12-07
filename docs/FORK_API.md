@@ -26,6 +26,7 @@
 | 499 | 需求 631（枪械外观）：新表 `fork_gunfx.2da`，按 baseitems 行给枪自己的待机／射击动作、走路手臂动作、枪口火光、开火声、弹体模型或光束颜色；只改外观与声音，不动命中伤害；没列的武器照旧。不加脚本函数。 |
 | 498 | 魔焰打虚体（MM p.310）：能量型异变（火、冷、酸、电、音，含硫磺／强酸的后续伤害）有 50% 机率无效；普通魔焰、负能量、狱火不受影响；`fork_inv_blast` 加可选列 `Ghost`（1＝照常命中，心灵之焰填 1）。只 PnP。 |
 | 497 | 需求 624 第 3、4 项（魔焰信徒、魔焰术师，Complete Mage；次元锚 PHB p.221；原生魔焰 INVOCATIONS 开着才有接魔焰的部分）：①`OW_EffectDimensionalAnchor`：原生次元锚效果，挡 `OW_CanTeleport`、位面旅行与进入以太／影子层；`fork_inv_blast` 的 `Effect` 另认 `anchor`（只对 `VsRace`／`VsEvil` 符合者；`Rounds` 0＝每施法者等级 1 分钟），神圣魔焰用它。②`OW_DivineGift(信徒, 眷顾, 目标)`：8 种神之眷顾，花一次驱散／喝斥不死、迅捷动作；会哪些看 `OW_DIVINE_GIFTS` 位或 `fork_divine_gift`（Gift Feat）。③`OW_EldritchArm(施法者, 方式)`：1 魔焰织法（法术生效后把所选异变的效果加在目标上，每天 3＋魅力次）、2 法术之焰（区域奥术随魔焰命中、以目标为中心）、3 远射之焰（接触奥术随魔焰命中）；都是整轮动作，没打中法术就浪费。心灵之焰打虚体不受失误率：魔焰伤害本来就不走失误率，无须改。 |
+| 527 | 需求 731 第 4、9 项（只 PnP 模板用）：灵魂毁灭（`OW_SOUL_DESTROYED`）或被灵魂束缚的死者，命匣／返魂复生与转生也一律拒绝（复活效果与重生钮原本就拒绝）；`fork_rebirth` 的 Days 与 `OW_REBIRTH_DAYS` 可在末尾加 `w` 表示按周（`1d6w`），多个物件共用命匣标签时留一个就够（旱巫妖五个卡诺皮克罐）；`fork_template_cond` 新条件字 `wet`（见下节） |
 | 526 | 需求 729（只 PnP）：`OW_Grant` 的 `AC` 项可带条件 `AC\|Subtype:Cold,Align:Evil`（`Type:`、`Race:` 同样可用），只对符合条件的攻击者算 |
 | 525 | 需求 727：feat.2da 先决新栏 `MinRefSave`、`MinWillSave`（基础反射／意志豁免，读法同 `MinFortSave`） |
 | 524 | 需求 722 第 1 点（只 PnP）：`OW_CastAs` 复制的法术若在 `fork_powers` 有 `Script`，跑那支脚本（算异能；不增幅、不套超灵专长，`OW_PSI_*` 照这次复制填） |
@@ -3690,6 +3691,9 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_ALTITUDE` | 区域或触发区：1 高隘口、2 高峰 |
 | `OW_DRY` `OW_BARREN` | 区域或触发区：没有水；没有食物 |
 | `OW_PLANE_LAYER` | 生物或物件整数：同一区域里所在的位面层（1 以太、2 阴影，没有＝物质；接口 330），用 `OW_PlaneLayerSet` 设（物件另可 3 力场），见“同一区域的位面层” |
+| `OW_HUMID` | 区域整数非 0：湿润气候，条件字 `wet` 成立（需求 731-9） |
+| `OW_WET_WATCH` | 生物整数（引擎写）：它有用到 `wet` 的条件行，之后留意落在它身上的水系法术 |
+| `OW_WET_SPELL` | 生物浮点（引擎写）：水系法术让它保持潮湿到什么时候 |
 | `OW_REBIRTH_ANCHOR` | 生物，字符串：命匣（任何带这个标签的物件）的标签，空＝没有绑（接口 354），用 OW_SetRebirth 设 |
 | `OW_REBIRTH_DAYS` | 生物，字符串：复活要几天的骰子（默认 1d10） |
 | `OW_REBIRTH_FREE` | 生物，整数：1＝不靠物件就能复活（幽魂式，需求 533c），用 OW_SetRevenant 设 |
@@ -4662,6 +4666,12 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 - `fork_template` 新列 `OnDeath`：生物死亡时在它身上跑的脚本（Imix 之血死亡爆炸）。
 - `OW_PP_BONUS`>0 现在在桌面规则的灵能点里也算数，所以这样的生物是灵能生物、满足灵能专长先决（XPH）。
 - 活化咒语（ECS）：`OW_LivingSpellReady` 之后下一个有范围形状或可对地面施的法术（召唤除外）不生效，变成一只听命的泥形：HD＝施法者等级；等级 1–6 中型、7 以上大型（用赭冻怪蓝图）；速度按法术射程慢／常／快；偏斜 AC 与豁免加值＝环级；DR 10/魔法；法术抗力 10＋施法者等级；力、体、魅 10＋环级，敏、感 7＋环级；挥击造成伤害时对目标施放该法术（范围法术以目标为中心，旁边的也会波及）；持续 1 游戏小时×HD。没做：包卷。记在泥形上的 `OW_LIVING_SPELL`（法术行＋1）`OW_LIVING_SPELL_CL` `OW_LIVING_SPELL_DC` `OW_LIVING_SPELL_META` `OW_LIVING_SPELL_UNTIL`，施法者上的 `OW_LIVING_SPELL_READY`（引擎写）。
+
+## 神罚化身的灵魂与旱巫妖（需求 731 第 4、9 项）
+
+- **不能以任何手段复生**：`SetLocalInt(oDead, "OW_SOUL_DESTROYED", 1)`；付了赎价 `DeleteLocalInt` 即可照常复活。DM 仍可复活。神罚化身写法：在 `OW_SOLE_FOE_WON` 指的脚本里对 `GetLocalObject(OBJECT_SELF, "OW_SOLE_FOE")` 设这个整数。
+- **卡诺皮克罐**：五个罐子（物件或物品）用同一个标签，例如 `fork_rebirth` 一行 Anchor＝`{tag}_canopic`、Days＝`1d6w`（或 `OW_SetRebirth(oLich, sTag, "1d6w")`）。五个全毁才不再复生。
+- **潮湿时快速医疗停止**：把旱巫妖那行 `fork_template_cond` 的 Cond 写成 `!wet`。`wet` 成立：身在水中或还没干、户外下雨、沼泽／水域地形、区域 `OW_HUMID`、或水系效果（带 Water 描述符的法术，或 `fork_spelldesc` 里列了 `Wet` 的法术：命中的那一轮，以及它的区域盖住时）。云雾术、朦胧雾等没有 Water 描述符，要在 `fork_spelldesc` 加 `Wet` 行。
 
 ## 传古透视与长效伙伴（需求 718）
 
