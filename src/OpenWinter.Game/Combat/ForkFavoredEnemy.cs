@@ -164,7 +164,8 @@ public static class ForkFavoredEnemy
     public static int Steps(World w, Creature c) => CreatureRules.ClassLevel(c, NwRules.ClassRanger) / Every(w, c) + OtherRises(w, c);
 
     /// <summary>
-    /// fork_favored_rise.2da (request 723; Class, Level, Rises (1 when empty); tabletop rules): a class that gives favoured
+    /// fork_favored_rise.2da (request 723; Class, Level, Rises (1 when empty), NeedPrior (1: only for one who has a favoured enemy
+    /// besides the one this class gives, so two or more in all: Swanmay, Book of Exalted Deeds); tabletop rules): a class that gives favoured
     /// enemies of its own gives, from that level of it, so many more rises (PH p.46: with each further enemy one gets 2 more).
     /// </summary>
     public const string RiseTable = "fork_favored_rise";
@@ -178,6 +179,7 @@ public static class ForkFavoredEnemy
         {
             int of = t.GetInt(i, "Class", -1), level = t.GetInt(i, "Level", -1);
             if (of < 0 || level < 0 || cls >= 0 && (of != cls || level != exactly) || CreatureRules.ClassLevel(c, of) < level) continue;
+            if (t.ColumnIndex("NeedPrior") >= 0 && t.GetInt(i, "NeedPrior", 0) == 1 && Owned(w, c).Count() < 2) continue;
             sum += t.ColumnIndex("Rises") >= 0 ? Math.Max(0, t.GetInt(i, "Rises", 1)) : 1;
         }
         return sum;

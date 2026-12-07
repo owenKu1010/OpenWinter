@@ -171,6 +171,7 @@
 | 372 | J3 66a3b0f0（需求 606）：`OW_DOUBLE_DAMAGE` 效果标签与 `OW_NEXT_ATTACK` 的 `|DOUBLE` 条件，伤害倍数多加一倍。 |
 | 371 | J3 5defb86f（需求 607）：`fork_feat_grant` 新条件 `HPBelow:职业:N`（狂战士力量自动开启）。 |
 | 370 | 593c7de6（J3）：579 护甲穿脱改成预设关（PnpOptIn，在 PnP 选项里开）；额外移动／标准动作改写 `OW_EXTRA_MOVE_USED`／`OW_EXTRA_STANDARD_USED`；需求 620 PnP 防御施法 DC 15＋环级、战斗施法 +4；需求 626 `OW_CRIT_DOUBLE`、`OW_DEATH_LOWER`、`OpenWinter.RecheckDeath`、`OW_CONCEAL_FAR`、`OW_CONCEAL_NEAR`；需求 617 `OW_SWIFT_DEADLY`、`OW_FLANK_EXTRA`；需求 606 第一批 `fork_precision` 扩充（Cond 多条件、选填 Energy 列）（细节见各登记表） |
+| 580 | 723: fork_favored_rise NeedPrior (only with a favoured enemy besides the class's own) |
 | 579 | 724: a spell taken over with TakeOverConcentration goes back to its first keeper on a caster level check when the taker lets it drop |
 | 578 | 723: fork_favored_rise (favoured enemy rises from classes other than the ranger) |
 | 577 | 718 become_mount: item int OW_LEG_MOUNTED; OW_MOUNTS records may be Legacy |
@@ -4245,7 +4246,7 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 | `fork_saddle` | Label Name Price RideBonus StayChance Bags Exotic Pack Weight Slot | 需求 705：鞍座、鞍囊、马辔 |
 | `fork_template_spread` | Template, Spread, SpreadHit, SpreadTypes, SpreadDC, SpreadDelay, SpawnMax (as in fork_template), MinHD, MaxHD, MinAge, MaxAge (of the one struck down; age 0 wyrmling .. 11) | tried in order before the template row's own Spread; the first that fits is the only one that works |
 | `fork_template_class` | Template, Class (classes.2da row), MinLevel, Domains (";"), Rebuke, Fall, Feats (";") | what the template does to those levels; undone with the template |
-| `fork_favored_rise` | Class (classes.2da row), Level, Rises (1) | from that class level, that many more favoured enemy rises to place (OW_FAVORED); tabletop rules |
+| `fork_favored_rise` | Class (classes.2da row), Level, Rises (1), NeedPrior (1: only with two or more favoured enemy feats) | from that class level, that many more favoured enemy rises to place (OW_FAVORED); tabletop rules |
 | `fork_naturalup` | Feat Kind Steps | 需求 571（MM p.304 强化天生攻击，只 PnP）：有该专长（不算次数）的生物，`fork_natural` 里 Kind 栏相同的那件天生武器伤害骰在武器变大表上升 Steps 阶（空＝1；Kind 空＝每件天生武器）。生物变量 `OW_NATURAL_STEP`（整数）＝每件再升这么多阶，模板或脚本可直接设。表：1d2、1d3、1d4、1d6、1d8、2d6、3d6、4d6、6d6、8d6、12d6。C#：`NaturalWeapons.StepUp`。 |
 | `fork_race_pnp` | Race Feat Op | PnP 下种族专长增减 |
 | `fork_race_uses` | Race Feat PerHD（选填 Uses、Ability、MinScore） | PnP 下种族专长的每日次数：Uses 取代原次数，PerHD 随生命骰增加；Ability（0–5）现值低于 MinScore 时次数为 0（侏儒类法术要魅力 10）。任何种族行都可用 |
