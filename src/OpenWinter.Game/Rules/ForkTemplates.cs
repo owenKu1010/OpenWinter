@@ -292,7 +292,9 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
             bool plusDmg = dc.EndsWith("+dmg");
             if (plusDmg) dc = dc[..^4];
             if (!int.TryParse(dc, out int baseDc)) baseDc = 15;
+            if (!MaySpawn(w, att, row)) continue;   // request 672: SpawnMax
             if (savedAgainst(baseDc + (plusDmg ? dealt : 0))) continue;
+            target.Locals.Objects[SpawnMasterLocal] = att.Id;
             double hours = double.TryParse(Cell(w, row, "SpreadDelay"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var h) ? h : 0;
             if (hours <= 0) { if (Apply(w, target, spread) == Done) given.Add(spread); continue; }
             var pending = (target.Locals.Strings.GetValueOrDefault(PendingLocal) ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries).ToList();
@@ -302,6 +304,19 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
             given.Add(spread);
         }
         return given;
+    }
+
+    /// <summary>Creature local object: whose blow gave it a spreading template (a vampire's spawn).</summary>
+    public const string SpawnMasterLocal = "OW_SPAWN_MASTER";
+
+    /// <summary>SpawnMax ("4", or "2HD": that many times the Hit Dice): no more spawn than that at a time.</summary>
+    static bool MaySpawn(World w, Creature att, int row)
+    {
+        if (w.Resources.TwoDA(Table).ColumnIndex("SpawnMax") < 0 || Cell(w, row, "SpawnMax").ToUpperInvariant() is not { Length: > 0 } cell) return true;
+        bool perDie = cell.EndsWith("HD");
+        if (!int.TryParse(perDie ? cell[..^2] : cell, out int n)) return true;
+        int max = perDie ? n * att.TotalLevel : n;
+        return w.AllObjects.OfType<Creature>().Count(o => !o.IsDead && !o.IsDestroyed && o.Locals.Objects.GetValueOrDefault(SpawnMasterLocal) == att.Id) < max;
     }
 
     static void CatchPending(World w, Creature c)
@@ -331,6 +346,9 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
     }
 
     static string Cell(World w, int row, string column) => w.Resources.TwoDA(Table).Get(row, column) is var s && s != "****" ? s.Trim() : "";
+    /// <summary>WingsMinSize (a creature size): the row's wings carry only a creature at least that big (the half-dragon's: 4, Large).</summary>
+    static bool WingsGrow(World w, Creature c, int row) => Int(w, row, "WingsMinSize") is not (> 0 and var size) || CreatureRules.CreatureSize(w, c) >= size;
+
     static int Int(World w, int row, string column) => int.TryParse(Cell(w, row, column), out int v) ? v : 0;
     static IEnumerable<string> List(string cell) => cell.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 

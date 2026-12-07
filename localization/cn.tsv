@@ -1145,6 +1145,8 @@ Level up  —  level {0}	升级  —  {0} 级
 Character level {0}	角色等级 {0}
 Level {0}  →  {1}	{0} 级  →  {1} 级
 New class  ·  d{0} hit die	新职业  ·  生命骰 d{0}
+Level adjustment +1 only (no Hit Die)	只增加等级调整 +1（不加生命骰）
+This dragon level raises only your level adjustment.	这一级龙类等级只增加你的等级调整。
 Requirements not met	不符合条件
 Character level {0}   ·   hit points up to +{1} plus Constitution	角色等级 {0}   ·   生命值最多 +{1}，另加体质调整值
 {0}: colour {1} of {2}	{0}：颜色 {1} / {2}

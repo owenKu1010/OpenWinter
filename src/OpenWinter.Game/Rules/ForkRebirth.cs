@@ -38,7 +38,7 @@ namespace OpenWinter.Game.Rules;
 public sealed class ForkRebirth : IWorldSystem
 {
     public const string AnchorLocal = "OW_REBIRTH_ANCHOR", DaysLocal = "OW_REBIRTH_DAYS", AtLocal = "OW_REBIRTH_AT", Event = "OW_ON_REBIRTH";
-    public const string FreeLocal = "OW_REBIRTH_FREE", DcLocal = "OW_REBIRTH_DC", HomeLocal = "OW_REBIRTH_HOME", Table = "fork_rebirth";
+    public const string FreeLocal = "OW_REBIRTH_FREE", NoRebirthLocal = "OW_REBIRTH_NEVER", DcLocal = "OW_REBIRTH_DC", HomeLocal = "OW_REBIRTH_HOME", Table = "fork_rebirth";
     public const string DefaultDays = "1d10";
     public const int Done = 1, Classic = 2, Refused = 3;
     const float Every = 1f, FindEvery = 5f;
@@ -81,14 +81,14 @@ public sealed class ForkRebirth : IWorldSystem
     }
 
     /// <summary>What a creature's death is to bring back: where from (an object's tag, or "" none), the dice of days, the level check, the home tag.</summary>
-    sealed record Plan(string Anchor, string Days, int Dc, string Home);
+    sealed record Plan(string Anchor, string Days, int Dc, string Home, int Hours = 0);
 
     static Plan? PlanOf(World w, Creature c)
     {
         string anchor = c.Locals.Strings.GetValueOrDefault(AnchorLocal) ?? "", days = c.Locals.Strings.GetValueOrDefault(DaysLocal) ?? "";
         string home = c.Locals.Strings.GetValueOrDefault(HomeLocal) ?? "";
         bool free = c.Locals.Ints.GetValueOrDefault(FreeLocal) == 1;
-        int dc = c.Locals.Ints.GetValueOrDefault(DcLocal);
+        int dc = c.Locals.Ints.GetValueOrDefault(DcLocal), hours = 0;
         if (anchor.Length == 0 && !free && w.Resources.TwoDA(Table) is { RowCount: > 0 } rows)
         {
             var mine = ForkTemplates.Of(c);
@@ -99,6 +99,7 @@ public sealed class ForkRebirth : IWorldSystem
                 if (days.Length == 0) days = Cell(rows, r, "Days");
                 if (dc == 0 && int.TryParse(Cell(rows, r, "DC"), out int rowDc)) dc = Math.Max(0, rowDc);
                 if (home.Length == 0) home = Cell(rows, r, "Home");
+                if (int.TryParse(Cell(rows, r, "Hours"), out int rowHours)) hours = Math.Max(0, rowHours);   // 672: a vampire at its coffin
                 anchor = a;
                 free = a.Length == 0;
                 if (a.Length > 0 || free) break;
@@ -106,7 +107,7 @@ public sealed class ForkRebirth : IWorldSystem
             if (anchor.Length == 0 && !free) return null;
         }
         else if (anchor.Length == 0 && !free) return null;
-        return new Plan(anchor, days.Length == 0 ? DefaultDays : days, dc, home);
+        return new Plan(anchor, days.Length == 0 ? DefaultDays : days, dc, home, hours);
     }
 
     static string Cell(Aurora.Formats.TwoDA t, int row, string column) =>
@@ -130,7 +131,7 @@ public sealed class ForkRebirth : IWorldSystem
     /// <summary>A bound creature has died: its corpse stays, and the day it comes back is noted.</summary>
     public static void Died(World w, Creature c)
     {
-        if (c.IsPC || c.Player != null || !ForkRaceGaps.Tabletop(w)) return;
+        if (c.IsPC || c.Player != null || !ForkRaceGaps.Tabletop(w) || c.Locals.Ints.GetValueOrDefault(NoRebirthLocal) != 0) return;
         if (PlanOf(w, c) is not { } plan) return;
         if (plan.Anchor.Length > 0)
         {
@@ -140,7 +141,7 @@ public sealed class ForkRebirth : IWorldSystem
         else if (plan.Dc > 0 && ForkGraft.Roll("1d20") + ForkMonsterClass.HitDice(w, c) < plan.Dc) return;   // the level check failed: it is gone for good
         int days = Math.Max(1, ForkGraft.Roll(plan.Days));
         c.IsDestroyable = false;                                   // the corpse stays: it is what the new body is made from
-        c.Locals.Strings[AtLocal] = (w.Clock.TotalMs + days * 24L * w.Clock.HourMs).ToString();
+        c.Locals.Strings[AtLocal] = (w.Clock.TotalMs + (plan.Hours > 0 ? plan.Hours : days * 24L) * w.Clock.HourMs).ToString();
         c.Locals.Touch(AtLocal);
         w.System<ForkRebirth>()._pending.Add(c.Id);
     }
