@@ -713,4 +713,14 @@ public class ClassPanelTests
         Assert.Contains(g.Rows, r => r.Kind == PanelRowKind.Action && r.Feat >= 0);       // the rage: a button
         Assert.Equal(g.Rows.Where(r => r.Feat >= 0).Select(r => r.Feat).Distinct().Count(), g.Rows.Count(r => r.Feat >= 0));   // none twice
     }
+
+    [Fact]
+    public void AMissingDeedDoesNotHideTheQuestThatGivesIt()
+    {
+        var deed = new OpenWinter.Game.Progression.ClassPrerequisite { Row = 0, Type = "DEED", Met = false };
+        var skill = new OpenWinter.Game.Progression.ClassPrerequisite { Row = 1, Type = "SKILL", Met = true };
+        Assert.True(ClassPanels.QuestOpen([deed, skill]));
+        skill.Met = false;
+        Assert.False(ClassPanels.QuestOpen([deed, skill]));                                  // anything else still missing keeps it hidden
+    }
 }
