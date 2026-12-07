@@ -65,7 +65,7 @@ public static class RelicDesign
     }
 
     /// <summary>The domains of the god the maker follows (empty = the table says nothing, any theme).</summary>
-    static bool ThemeFits(World w, string deity, string theme)
+    internal static bool ThemeFits(World w, string deity, string theme)
     {
         if (string.IsNullOrWhiteSpace(theme) || theme == "****") return true;
         var held = ForkRaceDomain.OfDeity(w, deity);
@@ -76,9 +76,9 @@ public static class RelicDesign
         return false;
     }
 
-    /// <summary>The abilities the maker could put at this slot: rows with a value at the slot and a theme the god allows.</summary>
-    public static List<Ability> For(World w, Creature maker, int slot) =>
-        Catalog(w).Where(a => slot is >= MinSlot and <= MaxSlot && a.MaxBySlot[slot] > 0 && ThemeFits(w, maker.Deity, a.Theme)).ToList();
+    /// <summary>The abilities that go at this slot, all of them: the page lists them for everyone, and <see cref="Evaluate"/> refuses what the maker's god doesn't allow.</summary>
+    public static List<Ability> For(World w, int slot) =>
+        Catalog(w).Where(a => slot is >= MinSlot and <= MaxSlot && a.MaxBySlot[slot] > 0).ToList();
 
     /// <summary>Her own items the maker could sanctify: not already a relic, not locked.</summary>
     public static List<Item> Candidates(World w, Creature maker) =>
