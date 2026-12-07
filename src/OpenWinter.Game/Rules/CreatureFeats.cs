@@ -48,7 +48,7 @@ public static partial class CreatureRules
     /// <summary>GetHasFeat: owns the feat and, unless <paramref name="ignoreUses"/>, has a use left.</summary>
     public static bool HasFeat(World w, Creature c, int feat, bool ignoreUses = false)
     {
-        if (ForkRacePact.Lost(w, c, feat) || ForkPowerTheft.FeatLost(c, feat) || ForkFallen.Lost(w, c, feat)) return false;
+        if (ForkRacePact.Lost(w, c, feat) || ForkPowerTheft.FeatLost(c, feat) || ForkFallen.Lost(w, c, feat) || ForkTemplates.Strips(w, c, feat)) return false;
         // NWNX_ON_HAS_FEAT (whitelisted by feat, on by default). The original checks once, and when the creature has
         // it twice more while counting its uses; a skip's result stands for the check (nwnx_events_creature).
         if (HasFeatEvent(w, c, feat, out bool skipped) is bool has)

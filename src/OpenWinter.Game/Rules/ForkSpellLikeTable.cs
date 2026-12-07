@@ -38,6 +38,7 @@ public static class ForkSpellLikeTable
                 if (templates.Any(label => !ForkTemplates.Has(c, label))) continue;
                 if (race >= 0 && c.Race != race && ForkRaceOverlay.TraitRace(c) != race) continue;
                 if (feat >= 0 && !CreatureRules.HasFeat(w, c, feat, ignoreUses: true)) continue;
+                if (race >= 0 && feat < 0 && templates.Length == 0 && ForkTemplates.StripsKind(w, c, "SP")) continue;   // request 592: StripKind
                 if (c.TotalLevel < t.GetInt(r, "MinHD", 0)) continue;
                 bool atWill = t.GetInt(r, "AtWill", 0) != 0;
                 string clText = t.Get(r, "CL").Trim().ToUpperInvariant();
