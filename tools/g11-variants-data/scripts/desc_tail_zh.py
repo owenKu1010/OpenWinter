@@ -63,7 +63,7 @@ note('AquaticFastMovementBarbarian AquaticFastMovementScout AquaticFastMovementM
 g('FrostfellTerrainMastery', '非冻土的霜落区域，以及穿中甲、重甲或负重时失去加值（寒冷地面先攻 +2、陆地速度 +10 尺已实作）。选了它会用掉该级的游荡者特殊能力选择')
 g('WastelandBarbarianFeat', '燃烧狂暴、强化耐热、阿瑞索尔的决心、蝎子专攻与自给自足')
 done('CityDwellerBarbarian CityDwellerDruid CityDwellerFighter CityDwellerPaladin CityDwellerRanger')
-g('UrbanTracker', '城市追踪专长的追踪规则')
+done('UrbanTracker')   # 614：feat_cols ForkTrack=2
 g('ChargingSmite', '未命中时保留未用的破邪斩（额外伤害已实作）')
 g('DistractingAttackRanger', '夹击效果')
 g('SpontaneousRejuvenation', '治疗灵光')

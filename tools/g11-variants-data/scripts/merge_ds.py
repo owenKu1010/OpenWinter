@@ -76,6 +76,7 @@ FIX = {
        ('SubRaptoranSorcererL1_2', 'Replaces'): 'FAMILIAR',
        ('SubHalflingMonkL1', 'Replaces'): 'FLURRY',
        ('SubSkarnMonkL10', 'Replaces'): 'KI_STRIKE',
+       ('SubSkarnMonkL10', 'Desc'): '塑魂：从天魂者的灵魂融合表选一个（选定后不能改），塑魂者等级＝武僧等级的一半，豁免 DC 用感知，需要体质 11 以上。（尚未实作：手臂脉轮链接未确认可用）',   # A12 850b7722 fork_inc_feat SHAPE
        ('SubHalfElfRangerL1', 'Replaces'): 'TRACK_1',
        ('SubHalflingMonkL2', 'Replaces'): 'MONK_DEF_ARROW',
        ('SubElfWizardL3', 'Replaces'): 'WIZ_FAMILIAR',
