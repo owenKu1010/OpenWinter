@@ -19,6 +19,7 @@
 
 | ApiLevel | 内容 |
 |---|---|
+| 516 | 修正：`cheat-cast`（与 `cheat-know` 的契灵）不再被材料成分、法器、付费、声音、位面魔法特性或干扰施法挡下；`cheat-list` 把 PRC8 灵能异能归回灵能组。需求 687 K、L：请求 `cheat-systems`、`cheat-know`、`cheat-forget`；`cheat-list` 加灵能异能、祈唤、招式、契灵、言灵、秘术、符文疤、传奇法术、语言九种清单；`cheat-restore` 另回满每周次数、PRC8 灵能点与传奇法术位、灵能专注、伙伴与从属。 |
 | 499 | 需求 631（枪械外观）：新表 `fork_gunfx.2da`，按 baseitems 行给枪自己的待机／射击动作、走路手臂动作、枪口火光、开火声、弹体模型或光束颜色；只改外观与声音，不动命中伤害；没列的武器照旧。不加脚本函数。 |
 | 498 | 魔焰打虚体（MM p.310）：能量型异变（火、冷、酸、电、音，含硫磺／强酸的后续伤害）有 50% 机率无效；普通魔焰、负能量、狱火不受影响；`fork_inv_blast` 加可选列 `Ghost`（1＝照常命中，心灵之焰填 1）。只 PnP。 |
 | 497 | 需求 624 第 3、4 项（魔焰信徒、魔焰术师，Complete Mage；次元锚 PHB p.221；原生魔焰 INVOCATIONS 开着才有接魔焰的部分）：①`OW_EffectDimensionalAnchor`：原生次元锚效果，挡 `OW_CanTeleport`、位面旅行与进入以太／影子层；`fork_inv_blast` 的 `Effect` 另认 `anchor`（只对 `VsRace`／`VsEvil` 符合者；`Rounds` 0＝每施法者等级 1 分钟），神圣魔焰用它。②`OW_DivineGift(信徒, 眷顾, 目标)`：8 种神之眷顾，花一次驱散／喝斥不死、迅捷动作；会哪些看 `OW_DIVINE_GIFTS` 位或 `fork_divine_gift`（Gift Feat）。③`OW_EldritchArm(施法者, 方式)`：1 魔焰织法（法术生效后把所选异变的效果加在目标上，每天 3＋魅力次）、2 法术之焰（区域奥术随魔焰命中、以目标为中心）、3 远射之焰（接触奥术随魔焰命中）；都是整轮动作，没打中法术就浪费。心灵之焰打虚体不受失误率：魔焰伤害本来就不走失误率，无须改。 |
@@ -1333,7 +1334,9 @@
 | `cheat-item` | `{item}`（自己或队友身上的） | 回通知 `cheat-item {item,name,value,props:[{n,text,temporary,tag}],types:[{type,name,subs}]}` |
 | `cheat-itemtype` | `{item,type}` | 回通知 `cheat-itemtype`，格式同 `enchant-type` |
 | `cheat-prop` | `{item,add:"type,sub,costTable,costValue,p1,p1v"}` 或 `{item,remove:n}` | 加／删一条属性；加完比原来贵的差额从玩家金币扣（不够 reason=gold，删掉不退）；金币与属性各记一条日志，属性整份记、还原不丢临时时限与标签 |
-| `cheat-list` | `{list:"spell"\|"feat"\|"item"\|"creature"\|"area"\|"template",search?,source?:"nwn"\|"prc8"\|"ow",group?,level?,page?}` | 回通知 `cheat-list {list,groups:[{key,name,count}],rows:[{id,resref,name,group,source,note}],page,pages,total}`，每页 100。法术组：psionic、invocation、utterance、mystery、maneuver、school:字母、ability；level＝法术固有环级。专长组同升级界面的分类。物品按 baseitems 类型、生物按种族（note＝CR），含游戏能读到的全部蓝图（第一次列要读一遍，之后快） |
+| `cheat-list` | `{list:"spell"\|"feat"\|"item"\|"creature"\|"area"\|"template"\|"power"\|"invocation"\|"maneuver"\|"vestige"\|"utterance"\|"mystery"\|"runescar"\|"epic"\|"language",search?,source?:"nwn"\|"prc8"\|"ow",group?,level?,page?}` | 回通知 `cheat-list {list,groups:[{key,name,count}],rows:[{id,resref,name,group,source,note}],page,pages,total}`，每页 100。法术组：psionic、invocation、utterance、mystery、maneuver、school:字母、ability；level＝法术固有环级。专长组同升级界面的分类。物品按 baseitems 类型、生物按种族（note＝CR），含游戏能读到的全部蓝图（第一次列要读一遍，之后快） |
+| `cheat-systems` | `{target?}` | 回通知 `cheat-systems {target,systems:[{code,name,on,toggle,classes:[{id,name,level}],resources:[{key,name,now,max}],pickLists:[list]}],windows}`。code：psionics invocation maneuver incarnum vestige utterance mystery runescar epic metamagic turning daily pets grafts language；toggle＝有新版开关的系统代码（没有为 ""），on＝新版开着；classes＝该系统全部职业与此生物的级数（0＝没有）；max=-1＝没有上限可显示；windows 同 `prc-window` 能开的 |
+| `cheat-know`／`cheat-forget` | `{target?,system,id,class?}`（system＝上面的 pickLists／cheat-list 的清单名） | 直接给／拿掉：不看先决与已知上限，也不占升级要选的名额；记日志（key `know:清单:id:职业`）可还原。reason：bad-value、no-class（祈唤、言灵、秘术、招式要有那类职业；PRC8 灵能异能也要）、off（符文疤新版没开）、full（七处都刻了）。招式给了就备妥且未消耗；契灵＝对自己施放契灵法术（不检定缔约） |
 | `cheat-swap` | `{target,a,b,flags?}`（两件都在目标手上，装备栏位种类相同） | 两件的物品属性互换，玩家付互换后两件总价比原来多出的差额（金币不够 reason=gold，种类不同 reason=kind）；flags:true 连诅咒／剧情／偷来的旗标也换。金币、两件的属性、旗标各记一条日志，可一条条还原。回 `cheat-result` |
 | `cheat-store` | `{store?}`（只有玩家本人，佣兵不行） | 没给 store：回通知 `cheat-stores {stores:[{id,name,area}]}`（模块里放好的商店；调色盘蓝图的商店不列）；给了 store：为玩家打开那家商店。appraise 没读（引擎没有鉴定检定可开关）。只给单人主机或 DM |
 | `transform` | `{target,scale?,scaleX/Y/Z?,rotX/Y/Z?,transX/Y/Z?,reset?}`（生物、物品、放置物） | 走 cheat 的 `visual:N`，所以同样记录、可还原；reset 把各通道改回默认 |
