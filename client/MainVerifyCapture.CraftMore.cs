@@ -220,6 +220,111 @@ public partial class Main
             GD.Print($"[verify] craftmore voice off: {voices.Wearing(maker) == 0}");
             world.Destroy(other);
         }
+        // the home notice would cover the screenshots
+        foreach (var notice in GetTree().Root.FindChildren("Home*Notice*", "", true, false)) notice.QueueFree();
+        // the radial's "put out the fire" on oneself, with a Reflex save that can't well fail (a natural 1 still does)
+        {
+            var fire = world.System<ForkBurning>();
+            int dex = maker.Abilities[1];
+            maker.Abilities[1] = 60;
+            var radial = Inventory.Radial!;
+            for (int n = 0; n < 4; n++)
+            {
+                Tough(maker);
+                fire.Ignite(maker, 5, null, 1, 4, 15);
+                await Wait(1.0);
+                if (!_session.Objects.TryGetValue(maker.Id, out var view)) { GD.Print("[verify] craftmore douse: the player is not shown"); break; }
+                radial.Open(view, GetViewport().GetVisibleRect().Size / 2);
+                await Wait(1.5);
+                GD.Print($"[verify] craftmore douse radial: burning {fire.IsBurning(maker)}, ring {string.Join(" / ", radial.Labels)}");
+                if (n == 0) await Shot(dir, "craftmore_douse_ring");
+                for (int page = 0; page < 4 && !radial.Labels.Contains("Put out the fire") && radial.Labels.Contains("More"); page++) { radial.Choose("More"); await Wait(0.8); GD.Print($"[verify] craftmore douse radial more: {string.Join(" / ", radial.Labels)}"); }
+                foreach (var notice in GetTree().Root.FindChildren("Home*Notice*", "", true, false)) notice.QueueFree();
+                await Wait(0.3);
+                if (n == 0) await Shot(dir, "craftmore_douse_more");
+                bool pressed = radial.Choose("Put out the fire");
+                await Wait(1.5);
+                bool still = fire.IsBurning(maker);
+                GD.Print($"[verify] craftmore douse press: pressed {pressed}, still burning {still}");
+                if (n == 0) await Shot(dir, "craftmore_douse_after");
+                if (pressed && !still) break;
+                fire.Extinguish(maker);
+                await Wait(7.0);
+            }
+            maker.Abilities[1] = dex;
+            fire.Extinguish(maker);
+        }
+        // red, gold and green dragon blood: the player drinks, then uses the power it gave
+        {
+            var entry = MundaneDragoncraft.Find(world, MundaneDragoncraft.Elixir);
+            var spells = world.Resources.TwoDA("spells");
+            string Ready(int s) => string.Join("", maker.SpellAbilities.Where(a => a.Spell == s).Select(a => a.Ready ? "+" : "-"));
+            // gold is tried twice: the spell it gives, then the first of that spell's forms
+            foreach (var (kind, spell, form) in new[] { ("red", 21502, false), ("green", 2753, false), ("green", 2753, false), ("green", 2753, false), ("gold", 130, true), ("gold", 130, false) })
+            {
+                if (entry == null) break;
+                await Wait(7.0);
+                Tough(maker);
+                ForkTempSpellLike.End(world, maker, "OW_DRAGON_ELIXIR");
+                var d = MundaneDragoncraft.Dragons.First(x => x.Kind == kind);
+                var item = world.Items.FromBlueprint("zh_dc_elixir")!;
+                MundaneDragoncraft.Mark(world, item, entry, d.Energy, d.Kind);
+                world.Inventory.CreateOn(item, maker, 1, "");
+                var held = world.Inventory.AllItems(maker).First(i => i.ResRef == "zh_dc_elixir");
+                world.Inventory.UseItemProperty(maker, held, held.Properties.First(p => p.Type == OpenWinter.Game.Inventory.ItemRules.PropCastSpell), maker.Id, maker.Location, true);
+                await Wait(7.0);
+                var target = await Spawn("nw_oldman", at);
+                target.Abilities[4] = 1;
+                target.Abilities[3] = 14;
+                var subs = Enumerable.Range(1, 8).Select(i => spells.GetInt(spell, "SubRadSpell" + i, -1)).Where(s => s >= 0).ToList();
+                int cast = form && subs.Count > 0 ? subs[0] : spell;
+                var hadT = target.Effects.Cast<object>().ToHashSet();
+                var hadM = maker.Effects.Cast<object>().ToHashSet();
+                int hp = target.CurrentHitPoints, powers = ForkTempSpellLike.Count(world, maker);
+                GD.Print($"[verify] craftmore power {kind}: spell {spell} '{spells.Get(spell, "Label")}' script {spells.Get(cast, "ImpactScript")}, choices {string.Join(",", subs)}, powers {powers}, casting {cast}, ready {Ready(spell)}");
+                _session.Request("cast-spell", new { spell = cast, target = spell == 130 ? maker.Id : target.Id });
+                await Wait(1.5);
+                if (kind == "red") await Shot(dir, "craftmore_power_" + kind);
+                await Wait(5.0);
+                if (kind != "red") await Shot(dir, "craftmore_power_" + kind);
+                GD.Print($"[verify] craftmore power {kind} cast: ready now {Ready(spell)}, polymorphed {maker.PolymorphForm != null}, target -{hp - target.CurrentHitPoints} [{Gained(target, hadT)}], player [{Gained(maker, hadM)}]");
+                if (maker.PolymorphForm != null) { _session.Request("cancel-polymorph"); await Wait(2.0); }
+                GD.Print($"[verify] craftmore power {kind} after: polymorphed {maker.PolymorphForm != null}");
+                world.Destroy(target);
+            }
+        }
+        foreach (var notice in GetTree().Root.FindChildren("Home*Notice*", "", true, false)) notice.QueueFree();
+        // the craft window's race abilities group, without the feat it asks and with it
+        {
+            static IEnumerable<Node> All(Node n) => n.GetChildren().SelectMany(c => All(c).Prepend(c));
+            var options = MundaneCraft.RaceOptions(world).ToList();
+            GD.Print($"[verify] craftmore race options: {options.Count} {string.Join(",", options.Select(o => o.Key))}");
+            foreach (var other in All(GetTree().Root).OfType<UI.EnchantWindow>()) other.Visible = false;
+            foreach (var (shot, with) in new[] { ("without", false), ("with", true) })
+            {
+                if (options.Count == 0) break;
+                var table = world.Resources.TwoDA(MundaneCraft.RaceTable);
+                int feat = table.GetInt(0, "Feat", -1);
+                if (feat >= 0) { if (with) maker.Feats.Add(feat); else maker.Feats.Remove(feat); }
+                _session.Request("mcraft-open", new { });
+                await Wait(2.0);
+                var win = All(GetTree().Root).OfType<UI.MundaneCraftWindow>().First();
+                win.Visible = true;
+                All(win).OfType<Button>().First(b => b.Name.ToString() == "McraftMakeTab" && !b.IsQueuedForDeletion()).EmitSignal(BaseButton.SignalName.Pressed);
+                await Wait(1.0);
+                var button = All(win).OfType<Button>().FirstOrDefault(b => b.Name.ToString() == "McraftItem" + options[0].Key.Replace(':', '_') && !b.IsQueuedForDeletion());
+                GD.Print($"[verify] craftmore race {shot}: button {button != null}, need '{MundaneCraft.RaceNeed(world, maker, options[0])}'");
+                if (button == null) break;
+                button.EmitSignal(BaseButton.SignalName.Pressed);
+                await Wait(1.5);
+                button = All(win).OfType<Button>().First(b => b.Name.ToString() == "McraftItem" + options[0].Key.Replace(':', '_') && !b.IsQueuedForDeletion());
+                for (Node? p = button.GetParent(); p != null; p = p.GetParent())
+                    if (p is ScrollContainer scroll) { scroll.EnsureControlVisible(button); break; }
+                await Wait(1.0);
+                await Shot(dir, "craftmore_race_" + shot);
+                win.Visible = false;
+            }
+        }
         GD.Print("[verify] craftmore done");
     }
 }
