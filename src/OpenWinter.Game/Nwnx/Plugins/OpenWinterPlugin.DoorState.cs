@@ -115,6 +115,49 @@ public static partial class OpenWinterPlugin
     [NwnxFunc("OpenWinter", "SongEnd")]
     static void SongEnd(NwnxCall n) => n.Push(n.PopObject<Creature>() is { } c && n.World.System<ForkSong>().End(c) ? 1 : 0);
 
+    /// <summary>MountCall (push the master, the fork_mount row; pops the mount, invalid when none): request 603, <see cref="ForkFollowers"/>.</summary>
+    [NwnxFunc("OpenWinter", "MountCall")]
+    static void MountCall(NwnxCall n)
+    {
+        int row = n.PopInt();
+        n.Push(n.PopObject<Creature>() is { } m && ForkFollowers.CallMount(n.World, m, row) is { } mount ? mount.Id : GameObject.InvalidId);
+    }
+
+    /// <summary>CohortCall (push the master, the fork_cohort row; pops the cohort, invalid when none).</summary>
+    [NwnxFunc("OpenWinter", "CohortCall")]
+    static void CohortCall(NwnxCall n)
+    {
+        int row = n.PopInt();
+        n.Push(n.PopObject<Creature>() is { } m && ForkFollowers.CallCohort(n.World, m, row) is { } cohort ? cohort.Id : GameObject.InvalidId);
+    }
+
+    /// <summary>CohortLimit (push the master; pops the highest cohort level its Leadership allows).</summary>
+    [NwnxFunc("OpenWinter", "CohortLimit")]
+    static void CohortLimit(NwnxCall n) => n.Push(n.PopObject<Creature>() is { } m ? ForkFollowers.CohortMax(n.World, m) : 0);
+
+    /// <summary>SpiritKeep (push the companion, the spell level; pops 1 kept) and SpiritSpend (the same; pops 1 taken out).</summary>
+    [NwnxFunc("OpenWinter", "SpiritKeep")]
+    static void SpiritKeep(NwnxCall n)
+    {
+        int level = n.PopInt();
+        n.Push(n.PopObject<Creature>() is { } c && ForkFollowers.Store(c, level) ? 1 : 0);
+    }
+
+    [NwnxFunc("OpenWinter", "SpiritSpend")]
+    static void SpiritSpend(NwnxCall n)
+    {
+        int level = n.PopInt();
+        n.Push(n.PopObject<Creature>() is { } c && ForkFollowers.Spend(c, level) ? 1 : 0);
+    }
+
+    /// <summary>BreathBlow (push the creature, the target; pops how many it hurt, -1 when it can't).</summary>
+    [NwnxFunc("OpenWinter", "BreathBlow")]
+    static void BreathBlow(NwnxCall n)
+    {
+        var target = n.PopObject<GameObject>();
+        n.Push(n.PopObject<Creature>() is { } c && target != null ? ForkFollowers.Breathe(n.World, c, target.Position) : -1);
+    }
+
     /// <summary>MoveBody (push the thing, the metres east, the metres north; pops how far it went in metres): request 597 item 20, <see cref="ForkTelekinesis"/>.</summary>
     [NwnxFunc("OpenWinter", "MoveBody")]
     static void MoveBody(NwnxCall n)

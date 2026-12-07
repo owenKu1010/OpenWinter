@@ -28,6 +28,24 @@ public class ForkTemplateMoreTests
     }
 
     [DataFact]
+    public void ALeadershipScoreGivesACohortLevelAndSpiritEnergyHasARoom()
+    {
+        using var s = new ForkManeuversTests.Scene(false);
+        s.Pc.Locals.Ints[ForkFollowers.LeaderModLocal] = 30;                   // a very high score: held down by two levels under its own
+        Assert.Equal(Math.Max(0, s.Pc.TotalLevel - 2), ForkFollowers.CohortMax(s.W, s.Pc));
+        s.Pc.Locals.Ints[ForkFollowers.LeaderModLocal] = -50;
+        Assert.Equal(0, ForkFollowers.CohortMax(s.W, s.Pc));
+        var pet = s.Spawn(1, 0);
+        Assert.False(ForkFollowers.Store(pet, 2));                              // no room set
+        pet.Locals.Ints[ForkFollowers.SpiritCapLocal] = 3;
+        Assert.True(ForkFollowers.Store(pet, 2));
+        Assert.False(ForkFollowers.Store(pet, 2));                              // only 1 left
+        Assert.True(ForkFollowers.Spend(pet, 2));
+        Assert.False(ForkFollowers.Spend(pet, 1));
+        Assert.Equal(-1, ForkFollowers.Breathe(s.W, pet, s.Pc.Position));      // no breath
+    }
+
+    [DataFact]
     public void ASongNeedsItsFeatAndRanksAndItsAuraIsOnOnlyWhileItIsSung()
     {
         using var s = new ForkManeuversTests.Scene(false);

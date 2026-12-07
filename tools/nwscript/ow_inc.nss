@@ -7302,6 +7302,59 @@ int OW_SongEnd(object oCreature)
     return NWNXPopInt();
 }
 
+// Request 603 (tabletop rules): calls oMaster's special mount from row nRow of fork_mount (the class and level it needs, the variant) with the steps of fork_companion_mod
+// (Assoc Mount, Class, MinLevel) put on it. Returns the mount, OBJECT_INVALID when it can't. ApiLevel 330.
+object OW_MountCall(object oMaster, int nRow)
+{
+    NWNXPushObject(oMaster);
+    NWNXPushInt(nRow);
+    NWNXCall("NWNX_OpenWinter", "MountCall");
+    return NWNXPopObject();
+}
+
+// Calls oMaster's cohort from row nRow of fork_cohort (DMG Leadership: its level less LevelAdj within OW_CohortLimit). Returns the cohort, OBJECT_INVALID when it can't.
+object OW_CohortCall(object oMaster, int nRow)
+{
+    NWNXPushObject(oMaster);
+    NWNXPushInt(nRow);
+    NWNXCall("NWNX_OpenWinter", "CohortCall");
+    return NWNXPopObject();
+}
+
+// The highest cohort level oMaster's Leadership allows (levels + Charisma modifier + its integer OW_LEADER_MOD, the DMG table, at most two under its own level).
+int OW_CohortLimit(object oMaster)
+{
+    NWNXPushObject(oMaster);
+    NWNXCall("NWNX_OpenWinter", "CohortLimit");
+    return NWNXPopInt();
+}
+
+// A spirit companion keeps spell energy of nSpellLevel (room set by fork_companion_mod Stat Store). Returns 1 kept. OW_SpiritSpend takes it back out, 1 if it held it.
+int OW_SpiritKeep(object oCompanion, int nSpellLevel)
+{
+    NWNXPushObject(oCompanion);
+    NWNXPushInt(nSpellLevel);
+    NWNXCall("NWNX_OpenWinter", "SpiritKeep");
+    return NWNXPopInt();
+}
+
+int OW_SpiritSpend(object oCompanion, int nSpellLevel)
+{
+    NWNXPushObject(oCompanion);
+    NWNXPushInt(nSpellLevel);
+    NWNXCall("NWNX_OpenWinter", "SpiritSpend");
+    return NWNXPopInt();
+}
+
+// A dragon familiar (fork_companion_mod Stat Breath) breathes a 9 m cone towards oTarget; Reflex for half; not again for 1d4 rounds. Returns how many it hurt, -1 when it can't.
+int OW_BreathBlow(object oCreature, object oTarget)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushObject(oTarget);
+    NWNXCall("NWNX_OpenWinter", "BreathBlow");
+    return NWNXPopInt();
+}
+
 // Request 613: oCreature leaps fMetresEast / fMetresNorth (nKind 0: a leap of at most its OW_LEAP_FEET, landing on ground at most OW_LEAP_RISE_FEET higher;
 // 1: a run along a wall of at most OW_WALLRUN_FEET). Returns the metres it went, 0 for none. The feet come from fork_feat_move (Kind Leap, Rise, WallRun). ApiLevel 325.
 float OW_Leap(object oCreature, float fMetresEast, float fMetresNorth, int nKind = 0)
