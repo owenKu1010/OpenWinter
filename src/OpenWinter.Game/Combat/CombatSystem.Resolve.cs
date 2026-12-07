@@ -898,7 +898,8 @@ public sealed partial class CombatSystem
         int Base(int slot) => c.Equipment.GetValueOrDefault(slot) is { } item ? item.BaseItem : -1;
         return WeaponStances.For(_world.Resources.TwoDA("baseitems"), c.WieldSize, Base(EquipSlot.RightHand), Base(EquipSlot.LeftHand),
             monkeyGrip: TwoHandedWeapons.UsesMonkeyGrip(_world, c), oneHandShooter: row => ForkWeaponRange.OneHanded(_world, row),
-            gun: row => ForkGunFx.Find(_world.Resources.TwoDA(ForkGunFx.Table), row));   // request 631
+            gun: row => ForkGunFx.Find(_world.Resources.TwoDA(ForkGunFx.Table), row,   // request 631
+                c.Equipment.GetValueOrDefault(EquipSlot.RightHand) is { } held ? OpenWinter.Game.Rules.ForkWeaponKind.Row(_world, held) : -1));
     }
 
     /// <summary>Request 557-1: which weapon struck, as <see cref="ForkOnAttackSystem.SlotLocal"/> says: 1 main hand, 2 off hand, 3 and up its natural weapons in order.</summary>

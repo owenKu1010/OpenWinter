@@ -27,6 +27,17 @@ public static class ForkWeaponKind
 
     public static TwoDA? Sheet(World w) => w.Resources.TwoDA(Table) is { RowCount: > 0 } table ? table : null;
 
+    /// <summary>Says in what clients are sent which fork_weapons row the item is (request 631: a firearm's looks go by it).</summary>
+    public static OpenWinter.Net.ItemVisual Mark(World w, OpenWinter.Net.ItemVisual visual, Item item)
+    {
+        if (Row(w, item) is not (var row and >= 0 and < ushort.MaxValue)) return visual;
+        var parts = new ushort[OpenWinter.Net.ItemVisual.WeaponRowAt + 1];
+        Array.Copy(visual.ArmorParts, parts, Math.Min(visual.ArmorParts.Length, OpenWinter.Net.ItemVisual.WeaponRowAt));
+        parts[OpenWinter.Net.ItemVisual.WeaponRowAt] = (ushort)(row + 1);
+        visual.ArmorParts = parts;
+        return visual;
+    }
+
     public static int Row(World w, Item item)
     {
         if (Sheet(w) is not { } table) return Unknown;
