@@ -10892,12 +10892,6 @@ Radius	半径
 Targeted (no area)	指定目标（无范围）
 Cast (pick a target)	施放（选目标）
 The spell is cast.	法术已施放。
-Give the spell a name and at least one seed.	给法术取个名字，至少放一个种子。
-That is no target for this spell.	这不是这个法术的有效目标。
-The heal and life seeds need 24 ranks of Lore.	治疗与生命种子需要知识 24 级。
-You are already casting.	你已经在施法了。
-You can keep no more spells of your own.	自创法术已满，不能再多。
-You have no such spell.	你没有这个法术。
 Young animal	幼兽
 A young animal: raise it for {0} weeks (Handle Animal) before it can be ridden or wear gear. Three at most.	幼兽：要先饲养 {0} 周（驯养动物）才能骑乘、装上鞍具。最多同时养 3 只。
 Raise it to full growth	饲养长成
