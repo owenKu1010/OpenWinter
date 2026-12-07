@@ -1258,18 +1258,19 @@ public sealed partial class EffectSystem : IWorldSystem
     /// Request 424: a dispel limited to the spells that <paramref name="pick"/> accepts (the magical effects those spells left on the
     /// target), made now: for each such spell d20 + <paramref name="level"/> against 11 + its caster level (+ OW_DISPEL_DC). Returns how many spells ended.
     /// </summary>
-    public int DispelSpells(GameObject target, int level, Func<int, bool> pick)
+    public int DispelSpells(GameObject target, int level, Func<int, bool> pick, bool onlyOne = false)
     {
         var k = K;
         var groups = target.Effects
             .Where(x => !x.Hidden && x.SubType == k.Magical && x.SpellId >= 0 && x.DurationType != k.Instant && pick(x.SpellId))
-            .GroupBy(x => x.SpellId).ToList();
+            .GroupBy(x => x.SpellId).OrderByDescending(g => onlyOne ? g.Max(x => x.CasterLevel) : 0).ToList();   // an area dispel tries the strongest first (request 665)
         int harder = target.Locals.Ints.GetValueOrDefault(DispelDcLocal), ended = 0;
         foreach (var g in groups)
         {
             if (OutOfReach(g, level) || Random.Shared.Next(1, 21) + level < 11 + g.Max(x => x.CasterLevel) + harder) continue;
             RemoveLinks(target, g.ToList());
             ended++;
+            if (onlyOne) break;
         }
         return ended;
     }

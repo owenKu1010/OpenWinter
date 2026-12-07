@@ -84,6 +84,7 @@ public sealed partial class CombatSystem
             if (AttackRollOverride(att, o.Roll) is int rollMod) return o.Roll + o.AttackBonus + rollMod >= o.ArmorClass;
             return o.Roll == 20 || (o.Roll != 1 && o.Roll + o.AttackBonus >= o.ArmorClass);
         }
+        if (!warded && a.FixedRoll == 0) o.AttackBonus += ForkOnceEffect.TakeAlways(_world, att, ForkOnceBonus.Attack);   // request 642: a bonus used at once
         bool hit = !warded && RollToHit();
         if (!hit && !warded && a.FixedRoll == 0 && (CreatureRules.TakeReroll(_world, att, CreatureRules.RerollAttack)
             || ForkOnceEffect.TakeReroll(_world, att, ForkOnceBonus.Attack))) hit = RollToHit();   // 接口 293

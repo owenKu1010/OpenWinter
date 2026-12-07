@@ -1227,6 +1227,7 @@ public static partial class CreatureRules
         total += ForkGear.SkillBonus(w, c, skill);         // request 516
         total += ForkFeatTables.SkillBonus(w, c, skill);   // request 378
         total += ForkSkillIf.Bonus(w, c, skill);           // request 382
+        total += c.Locals.Ints.Count == 0 ? 0 : c.Locals.Ints.GetValueOrDefault(Progression.ForkChoice.SkillLocal + skill);   // request 654: a chosen skill bonus
         if (skills.GetInt(skill, "ArmorCheckPenalty") != 0)
         {
             bool bypass = false;

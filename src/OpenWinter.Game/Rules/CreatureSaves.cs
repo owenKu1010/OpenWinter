@@ -290,6 +290,7 @@ public static partial class CreatureRules
         if (target is Creature warned) bonus += ForkLanguageExtras.TakeSave(w, warned, versus);   // request 349 X1
         if (target is Creature lucky) bonus += ForkOnceBonus.TakeNext(w, lucky, "SAVE", versus);   // request 470 item 6: OW_NEXT_ROLL_BONUS_SAVE, added to the next save and spent
         bonus += ForkOnceEffect.TakeNextSave(w, target, save, saveType);   // request 624: the next save's bonus or penalty, spent win or lose
+        bonus += ForkOnceEffect.TakeAlways(w, target, ForkOnceBonus.Save);   // request 642: a bonus used at once
         if (target is Creature saver) bonus += ForkLuck.TakeLuck(w, saver, ForkLuck.Save) + ForkRaceWords.SaveBonus(w, saver, save) + ForkRaceFeats.TakeFavor(w, saver, ForkRaceFeats.FavorSave) + ForkMonsterClass.SaveBonus(w, saver, saveType) + FeatSaveBonus(w, saver, saveType);
         int roll = (random ?? (n => Random.Shared.Next(n)))(20) + 1;
         bool ok = roll == 20 || (roll != 1 && roll + bonus >= dc);
@@ -346,6 +347,7 @@ public static partial class CreatureRules
         rank += versus is Item ? ForkRaceSkill.Bonus(w, c, skill, versus) : 0;
         rank += ForkLuck.TakeLuck(w, c, ForkLuck.Skill);   // request 100
         if (versus != c) rank += Combat.ForkClassRules.FoeSkillBonus(w, c, versus, skill);
+        rank += ForkOnceEffect.TakeAlways(w, c, ForkOnceBonus.Skill);   // request 642
         int roll = (random ?? (n => Random.Shared.Next(n)))(20) + 1;
         bool ok = roll + rank >= dc;
         if (!ok && (TakeReroll(w, c) || ForkOnceEffect.TakeReroll(w, c, ForkOnceBonus.Skill)))   // OW_REROLL, 接口 293
