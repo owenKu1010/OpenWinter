@@ -156,6 +156,7 @@ public static partial class CreatureRules
     public static void AdjustFeatUses(World w, Creature c, int feat, int delta)
     {
         EnsureInit(w, c);
+        if (delta < 0 && ForkCheat.NoCost(c)) return;
         int rank = HighestOwnedFeat(w, c, feat);
         if (rank < 0) return;
         // Native IncrementRemainingFeatUses requires the exact feat to be granted;

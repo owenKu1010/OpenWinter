@@ -226,6 +226,7 @@ public static class ForkMetaconcert
         Prune(w, conductor);
         var members = Members(w, conductor);
         if (members.Count < 2) return 0;
+        if (ForkCheat.NoCost(c)) return xp;
         int share = xp / members.Count, rest = xp - share * members.Count;
         int Part(Creature m) => share + (m == conductor ? rest : 0);
         foreach (var m in members)

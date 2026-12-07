@@ -154,6 +154,18 @@ static partial class CheatRequests
         Answer(r, "");
     }
 
+    /// <summary>
+    /// cheat-nocost {target?, on?}: while on, the creature pays for nothing (see <see cref="ForkCheat.NoCostLocal"/>); logged, so it can be undone.
+    /// Without on: a <c>cheat-nocost</c> {target, on}.
+    /// </summary>
+    [ClientRequest("cheat-nocost")]
+    static void NoCost(Request r)
+    {
+        if (Subject(r) is not { } c) return;
+        if (r.Element("on") == null) { r.World.Output?.Notify("cheat-nocost", r.Player, new { target = c.Id, on = ForkCheat.NoCost(c) }, r.Player); return; }
+        Answer(r, ForkCheat.Change(r.World, r.Player, c, "flag:nocost", r.Bool("on") ? "1" : "0"));
+    }
+
     /// <summary>cheat-learn {target?, spell, class, forget?}: into the book (or known list) of that class of the creature's, at the class's level for it.</summary>
     [ClientRequest("cheat-learn")]
     static void Learn(Request r)

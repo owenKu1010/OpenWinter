@@ -156,7 +156,7 @@ public static class ForkElemBound
         int used = armour.Locals.Ints.GetValueOrDefault(FlareDayLocal, -1) == today ? armour.Locals.Ints.GetValueOrDefault(FlareUsedLocal) : 0;
         if (used >= uses) return -1;
         armour.Locals.Ints[FlareDayLocal] = today;
-        armour.Locals.Ints[FlareUsedLocal] = used + 1;
+        armour.Locals.Ints[FlareUsedLocal] = ForkCheat.NoCost(c) ? used : used + 1;
         armour.Locals.Floats[FlareUntilLocal] = (float)(w.GameTime + rounds * Combat.CombatSystem.RoundSeconds);
         w.MarkChanged(armour);
         return uses - used - 1;
@@ -180,7 +180,7 @@ public static class ForkElemBound
         if (whirl.From(c, armour)) { whirl.End(c); return Math.Max(0, uses - used); }
         if (used >= uses || whirl.Start(c, rounds, size > 0 ? size : 4, armour) != Combat.ForkWhirlwind.Done) return -1;
         armour.Locals.Ints[WhirlDayLocal] = today;
-        armour.Locals.Ints[WhirlUsedLocal] = used + 1;
+        armour.Locals.Ints[WhirlUsedLocal] = ForkCheat.NoCost(c) ? used : used + 1;
         w.MarkChanged(armour);
         return uses - used - 1;
     }

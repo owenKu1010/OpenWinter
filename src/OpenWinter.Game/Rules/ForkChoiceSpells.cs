@@ -126,7 +126,7 @@ public static class ForkChoiceSpells
     /// <summary>Pays an XP cost chosen after the cast, for a caster that pays components; false (with a line) when it would lose a level.</summary>
     static bool SpendXp(World w, Creature c, int xp)
     {
-        if (xp <= 0 || !ForkPreCast.Pays(w, c) || !ForkSystems.On(w, ForkSystems.Components)) return true;
+        if (xp <= 0 || ForkCheat.NoCost(c) || !ForkPreCast.Pays(w, c) || !ForkSystems.On(w, ForkSystems.Components)) return true;
         if (c.Experience - xp < CreatureRules.XPForLevel(w, c.TotalLevel))
         {
             Tell(w, c, $"You lack the experience this spell needs: {xp} XP.");

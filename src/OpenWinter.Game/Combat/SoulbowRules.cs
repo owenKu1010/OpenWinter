@@ -320,7 +320,7 @@ public static class SoulbowRules
         if (!IsShot(a) || ints.GetValueOrDefault(DislocateLocal) != 1) return;
         ints.Remove(DislocateLocal);
         if (DislocationsLeft(a.World, a.Attacker) <= 0) return;
-        ints[DislocateUsedLocal] = ints.GetValueOrDefault(DislocateUsedLocal) + 1;
+        if (!Rules.ForkCheat.NoCost(a.Attacker)) ints[DislocateUsedLocal] = ints.GetValueOrDefault(DislocateUsedLocal) + 1;
         if (hit) ints[DislocateLocal] = 2;
     }
 

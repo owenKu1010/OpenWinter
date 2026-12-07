@@ -54,6 +54,44 @@ public class ForkRequest687Tests
     }
 
     [DataFact]
+    public void WithNoCostNothingIsTakenAndUndoingItPaysAgain()
+    {
+        const int mageArmor = 102;
+        using var f = new ModuleTransitionTests.Fixture();
+        var pc = f.Join("Spender").Item1.Creature!;
+        var w = f.Server.World;
+        var src = new MemorySource("cheat687nocost");
+        src.Set(ResKey.Of(SpellTable.ComponentTable, ResType.TwoDA), Encoding.ASCII.GetBytes("2DA V2.0\n\n  Spell Gold XP\n0 " + mageArmor + " 100 0\n"));
+        w.Resources.AddFirst(src);
+        w.Resources.ClearCaches();
+        var feats = w.Resources.TwoDA("feat");
+        int daily = Enumerable.Range(0, feats.RowCount).First(r => feats.GetInt(r, "USESPERDAY", -1) == 1 && feats.GetInt(r, "SUCCESSOR", -1) < 0);
+        pc.Feats.Add(daily);
+        CreatureRules.EnsureInit(w, pc);
+        int uses = CreatureRules.RemainingFeatUses(w, pc, daily);
+        Assert.True(uses > 0);
+        f.Server.Options.SaveGames = true;
+
+        Assert.Equal("", ForkCheat.Change(w, pc, pc, "flag:nocost", "1"));
+        Assert.True(ForkCheat.NoCost(pc));
+        CreatureRules.AdjustFeatUses(w, pc, daily, -1);
+        Assert.Equal(uses, CreatureRules.RemainingFeatUses(w, pc, daily));
+        pc.Gold = 500;
+        ForkPreCast.Pay(w, pc, mageArmor);
+        Assert.Equal(500, pc.Gold);
+        pc.Gold = 0;
+        Assert.DoesNotContain(ForkPreCast.Missing(w, pc, mageArmor, -1, GameObject.InvalidId), m => m.Contains("gold"));
+
+        Assert.Equal("", ForkCheat.Undo(w, pc, 0));
+        Assert.False(ForkCheat.NoCost(pc));
+        CreatureRules.AdjustFeatUses(w, pc, daily, -1);
+        Assert.Equal(uses - 1, CreatureRules.RemainingFeatUses(w, pc, daily));
+        pc.Gold = 500;
+        ForkPreCast.Pay(w, pc, mageArmor);
+        if (ForkPreCast.On(w) && ForkPreCast.Pays(w, pc) && ForkSystems.On(w, ForkSystems.Components)) Assert.Equal(400, pc.Gold);
+    }
+
+    [DataFact]
     public void ALanguageIsGivenAndTakenBackThroughTheLogAndEverySystemIsListed()
     {
         using var f = new ModuleTransitionTests.Fixture();

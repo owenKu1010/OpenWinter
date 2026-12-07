@@ -308,7 +308,7 @@ public static partial class SpellSlots
     /// <summary>Uses up a slot found by <see cref="Find"/>.</summary>
     public static void Spend(World w, Creature c, SpellSlot slot)
     {
-        if (slot.AtWill) return;
+        if (slot.AtWill || Rules.ForkCheat.NoCost(c)) return;
         // 无限戏法：0 环普通戏法不消耗（超魔戏法、法术能力照常消耗）
         if (slot.Kind != SlotKind.Ability && FreeCantrip(w, c, slot.SpellLevel, slot.Meta)) return;
         if (slot.Kind != SlotKind.Ability) ForkRaceFeats.SpendMeditation(w, c, slot.Meta);

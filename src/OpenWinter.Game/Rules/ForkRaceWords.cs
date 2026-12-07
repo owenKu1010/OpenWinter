@@ -87,6 +87,7 @@ public static class ForkRaceWords
         for (int ci = 0; ci < c.Classes.Count; ci++)
         {
             if (FreeSlots(w, c, ci, level) <= 0) continue;
+            if (ForkCheat.NoCost(c)) return true;
             if (NewBook(w, c, c.Classes[ci].Class) is { } book)
             {
                 PrcPsionics.WriteText(w, c, $"{book}_{level}", (FreeSlots(w, c, ci, level) - 1).ToString(System.Globalization.CultureInfo.InvariantCulture));

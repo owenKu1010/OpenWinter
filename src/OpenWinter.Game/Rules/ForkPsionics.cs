@@ -559,6 +559,7 @@ public static class ForkPsionics
     public static bool Spend(World w, Creature c, int points)
     {
         if (points < 0 || points > PointsLeft(w, c)) return false;
+        if (ForkCheat.NoCost(c)) return true;
         c = ForkRemoteView.PoolOf(c);
         points = ForkMetaconcert.Spend(w, c, points);   // a metaconcert's pool first (接口 244)
         points = ForkPsiTemp.Spend(w, c, points);   // temporary points first (接口 215)

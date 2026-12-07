@@ -227,7 +227,7 @@ public static class PrcManeuvers
     /// </summary>
     public static void NoteManeuverCast(World w, Creature c, int spell)
     {
-        if (spell <= 0) return;
+        if (spell <= 0 || ForkCheat.NoCost(c)) return;
         foreach (var cc in c.Classes)
         {
             if (!Exists(w, cc.Class)) continue;

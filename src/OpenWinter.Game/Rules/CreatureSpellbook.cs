@@ -594,6 +594,7 @@ public static partial class CreatureRules
     public static void SpendSpell(World w, Creature c, int spell)
     {
         EnsureInit(w, c);
+        if (ForkCheat.NoCost(c)) return;
         for (int ci = 0; ci < c.Classes.Count; ci++)
         {
             var cc = c.Classes[ci];

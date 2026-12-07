@@ -312,6 +312,7 @@ public static partial class LegacyAbilities
         else Nwnx.NwnxEvent.Begin(w, Event, c)?.Add("ROW", a.Row).Add("CODE", a.Param1).Add("TARGET", (int)target).Add("EMPOWER", (meta & NwRules.MetaEmpower) != 0 ? 1 : 0).Fire();
         if (lent)
         {
+            if (ForkCheat.NoCost(c)) return "";
             item.Locals.Ints[LentUses] = e.Left - 1;
             item.Locals.Touch(LentUses);
             return "";
@@ -319,7 +320,7 @@ public static partial class LegacyAbilities
         if (e.Max > 0)
         {
             TakeOver(w, c, item);
-            Keep(item, UsedLocal + index, item.Locals.Ints.GetValueOrDefault(UsedLocal + index) + 1);
+            if (!ForkCheat.NoCost(c)) Keep(item, UsedLocal + index, item.Locals.Ints.GetValueOrDefault(UsedLocal + index) + 1);
         }
         Activated(w, c, item, e, meta);
         return "";

@@ -71,7 +71,7 @@ public static class ForkHellfire
         int allowed = Math.Max(1, CreatureRules.AbilityModifier(w, c, NwRules.AbilityCha));
         if (c.Locals.Ints.GetValueOrDefault(InfuseUsedLocal) >= allowed) return false;
         if (!TurnEconomy.Spend(w, c, TurnEconomy.Swift)) return false;
-        c.Locals.Ints[InfuseUsedLocal] = c.Locals.Ints.GetValueOrDefault(InfuseUsedLocal) + 1;
+        if (!ForkCheat.NoCost(c)) c.Locals.Ints[InfuseUsedLocal] = c.Locals.Ints.GetValueOrDefault(InfuseUsedLocal) + 1;
         c.Locals.Ints[InfuseLocal] = kind;
         w.MarkChanged(c);
         return true;
