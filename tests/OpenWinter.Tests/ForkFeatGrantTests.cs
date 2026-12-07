@@ -55,6 +55,16 @@ public class ForkFeatGrantTests
     }
 
     [DataFact]
+    public void ATerrainConditionHoldsOnThatLandOnly()
+    {
+        var (f, w, pc) = Setup(); using var fx = f;
+        Assert.False(ForkBonuses.Holds(w, pc, "Terrain:Forest"));
+        pc.Area!.Locals.Strings["OW_TERRAIN"] = "Forest";
+        Assert.True(ForkBonuses.Holds(w, pc, "Terrain:Forest"));
+        Assert.False(ForkBonuses.Holds(w, pc, "Terrain:Frozen"));
+    }
+
+    [DataFact]
     public void AGiftGivesFlyAndClimbSpeedAndRegenerationAndTakesThemBackWithTheFeat()
     {
         var (f, w, pc) = Setup(); using var fx = f;
