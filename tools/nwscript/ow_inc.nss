@@ -299,6 +299,13 @@ int OW_SkillMasteryOwed(object oCreature);
 int OW_HealPoolLeft(object oCreature, int nFeat);
 int OW_HealPoolHeal(object oHealer, int nFeat, object oTarget, int nPoints);
 
+// A save bonus only against some kinds of spell or power (request 596 item 2): nSave SAVING_THROW_ALL, FORT, REFLEX or WILL (the SAVING_THROW_* numbers); sKinds the names of fork_spell_effect
+// (";" between, such as "MINDREADING"). Counts when the save is rolled against a spell with one of them; no other save gets it. Not psionic only: any spell the table lists.
+effect OW_EffectSaveVersus(int nSave, int nBonus, string sKinds);
+
+// The manifester level of a psionic item (its int OW_ITEM_PSIONIC, which the psionic crafting feats set, or a fork_psiitem row); 0 when it is not one. Dispel Psionic's check is DC 11 + this.
+int OW_ItemPsionicLevel(object oItem);
+
 // An opposed grapple check for scripts (tabletop rules): oFirst rolls its grapple modifier (base attack, Strength, size, feats, fork_grapplemod rows, OW_GRAPPLE_BONUS) plus nBonus
 // against oSecond's, which counts what is set against it. 1 the first wins, 0 the second wins, -1 classic rules or no creature.
 int OW_GrappleCheck(object oFirst, object oSecond, int nBonus = 0);
@@ -7869,5 +7876,22 @@ int OW_HealPoolHeal(object oHealer, int nFeat, object oTarget, int nPoints)
     NWNXPushObject(oTarget);
     NWNXPushInt(nPoints);
     NWNXCall("NWNX_OpenWinter", "HealPoolHeal");
+    return NWNXPopInt();
+}
+
+effect OW_EffectSaveVersus(int nSave, int nBonus, string sKinds)
+{
+    NWNXPushInt(nSave);
+    NWNXPushInt(nBonus);
+    NWNXPushString(sKinds);
+    NWNXCall("NWNX_OpenWinter", "EffectSaveVersus");
+    if (NWNXPopInt() != OW_YES) return EffectVisualEffect(VFX_NONE);
+    return NWNXPopEffect();
+}
+
+int OW_ItemPsionicLevel(object oItem)
+{
+    NWNXPushObject(oItem);
+    NWNXCall("NWNX_OpenWinter", "ItemPsionicLevel");
     return NWNXPopInt();
 }

@@ -83,6 +83,7 @@ public static class ForkSpellTurning
     {
         var plain = new List<Landing> { new(info, 1f, GameObject.InvalidId, 0f) };
         if (!Turnable(w, caster, info) || w.Get(info.Target) is not Creature target || Off(w, target)) return plain;
+        if (Reflects(w, target, caster, info, dice) is { } reflected) return reflected;
         int left = Left(w, target);
         if (left <= 0) return plain;
         int level = Math.Max(0, info.SpellLevel >= 0 ? info.SpellLevel : SpellTable.Innate(w, info.SpellId));
@@ -133,6 +134,28 @@ public static class ForkSpellTurning
             ? new() { new(info, through, caster.Id, 1f - through) }
             : new() { new(back, 1f - through, target.Id, through) };
     }
+
+    /// <summary>
+    /// Request 615: fork_reflect.2da (Feat, Chance): a creature with the feat (and a use of it left: fork_feat_uses gives the uses a day,
+    /// as Spell Reflection's 1 + Dex modifier) sends a spell aimed at it alone back on its caster, a use spent. Chance is the percent
+    /// that it works (default 100). The same spells as turning take: not touch spells, not areas. Under both rule sets.
+    /// </summary>
+    static List<Landing>? Reflects(World w, Creature target, GameObject caster, SpellCastInfo info, Combat.IDice dice)
+    {
+        var t = w.Resources.TwoDA(ReflectTable);
+        for (int row = 0; row < t.RowCount; row++)
+        {
+            if (t.GetInt(row, "Feat", -1) is not (>= 0 and var feat) || !CreatureRules.HasFeat(w, target, feat)) continue;
+            int chance = t.GetInt(row, "Chance", 100);
+            CreatureRules.AdjustFeatUses(w, target, feat, -1);
+            if (chance < 100 && dice.Roll(100) > chance) continue;
+            Say(w, target, caster, "The spell is reflected back on its caster.");
+            return new() { new(Back(w, caster, info), 1f, GameObject.InvalidId, 0f) };
+        }
+        return null;
+    }
+
+    public const string ReflectTable = "fork_reflect";
 
     /// <summary>The same cast, aimed at its caster.</summary>
     static SpellCastInfo Back(World w, GameObject caster, SpellCastInfo info)
