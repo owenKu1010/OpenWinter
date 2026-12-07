@@ -1380,7 +1380,7 @@ public sealed partial class EffectSystem : IWorldSystem
             }
             // A new summon replaces the master's current one (unless it is to be kept with them).
             if (!keep)
-                foreach (var old in _world.AllObjects.OfType<Creature>().Where(x => x.Master == master.Id && x.AssociateType == summoned && !x.IsDestroyed && x != early).ToList())
+                foreach (var old in _world.AllObjects.OfType<Creature>().Where(x => x.Master == master.Id && x.AssociateType == summoned && !x.IsDestroyed && x != early && !x.Locals.Ints.ContainsKey(LegacyAbilities.CompanionLocal)).ToList())
                     Unsummon(old, e.Ints[2]);
             Creature? c = adopted ?? early ?? Scripting.Functions.ObjectFunctions.Spawn(_world,
                 (int)ObjectType.Creature, resref, area, location.Position, location.FacingDegrees * MathF.PI / 180f) as Creature;

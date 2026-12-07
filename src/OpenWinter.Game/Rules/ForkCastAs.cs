@@ -15,7 +15,7 @@ public static class ForkCastAs
     public static bool Cast(World w, GameObject caster, int spell, GameObject? target, Location at, int casterLevel,
         int cls = NwRules.ClassInvalid, int spellLevel = -1, int dc = -1, float seconds = 0f)
     {
-        if (spell < 0 || caster.IsDestroyed || SpellTable.Get(w, spell, "ImpactScript").Length == 0) return false;
+        if (spell < 0 || caster.IsDestroyed || SpellTable.Get(w, spell, "ImpactScript").Length == 0 && PowerScript(w, spell) == null) return false;
         if (target == null && w.Get(at.Area) == null) return false;
         var action = new CastSpellAction
         {
@@ -29,6 +29,20 @@ public static class ForkCastAs
         if (caster is Creature c) CastSpellAction.RunAtOnce(w, c, action);
         else caster.Actions.Add(action);
         return true;
+    }
+
+    /// <summary>
+    /// Request 722: the script fork_powers.2da gives a power, which a copy runs instead of spells.2da's ImpactScript (our earlier
+    /// powers keep their work there); null for anything else, and under the classic rules.
+    /// </summary>
+    public static string? PowerScript(World w, int spell)
+    {
+        if (ForkMetaMagic.Classic(w)) return null;
+        var powers = w.Resources.TwoDA("fork_powers");
+        for (int row = 0; row < powers.RowCount; row++)
+            if (powers.GetInt(row, "Spell", -1) == spell)
+                return powers.Get(row, "Script") is { Length: > 0 } s && s != "****" ? s : null;
+        return null;
     }
 
     /// <summary>How long after the call the caps below still catch effects of the copy (a copy may wait a few steps to go off).</summary>

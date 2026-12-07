@@ -475,7 +475,7 @@ public static partial class ProgressionRules
     /// <summary>
     /// feat.2da prerequisites against the creature as it will be after this level: MINATTACKBONUS,
     /// MINSTR..MINCHA (base scores), MINSPELLLVL, PREREQFEAT1/2, OrReqFeat0-4, REQSKILL(2) with
-    /// ReqSkillMinRanks(2), MinLevel/MinLevelClass, MaxLevel, MinFortSave, PreReqEpic.
+    /// ReqSkillMinRanks(2), MinLevel/MinLevelClass, MaxLevel, MinFortSave (and the fork's MinRefSave, MinWillSave), PreReqEpic.
     /// </summary>
     /// <param name="before">The creature before the level, when planning a later level: MINSPELLLVL is checked against
     /// it (a fighter's first wizard level can't take Combat Casting, "ability to cast 1st-level spells": prog_feats).</param>
@@ -534,6 +534,9 @@ public static partial class ProgressionRules
         }
         if (t.Get(feat, "MaxLevel").Length > 0 && after.TotalLevel > t.GetInt(feat, "MaxLevel")) Fail($"only available up to level {t.GetInt(feat, "MaxLevel")}.");
         if (t.Get(feat, "MinFortSave").Length > 0 && CreatureRules.BaseSave(w, after, 1) < t.GetInt(feat, "MinFortSave")) Fail($"requires a base Fortitude save of {t.GetInt(feat, "MinFortSave")}.");
+        // request 727: fork columns for the other two saves, read the same way
+        if (t.Get(feat, "MinRefSave").Length > 0 && CreatureRules.BaseSave(w, after, 2) < t.GetInt(feat, "MinRefSave")) Fail($"requires a base Reflex save of {t.GetInt(feat, "MinRefSave")}.");
+        if (t.Get(feat, "MinWillSave").Length > 0 && CreatureRules.BaseSave(w, after, 3) < t.GetInt(feat, "MinWillSave")) Fail($"requires a base Will save of {t.GetInt(feat, "MinWillSave")}.");
         if (t.GetInt(feat, "PreReqEpic") == 1 && after.TotalLevel < 21) Fail("requires an epic level.");
         // A fork column, tabletop rules only (the classic rules have no manifesters): "manifester level Nth", any class.
         if (t.GetInt(feat, "ForkMinManifester") is > 0 and var ml && Rules.ForkPsionics.On(w) && Rules.ForkPsionics.HighestManifesterLevel(w, after) < ml)

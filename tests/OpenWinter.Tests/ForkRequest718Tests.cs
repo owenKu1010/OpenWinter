@@ -20,7 +20,7 @@ public class ForkRequest718Tests
     [
         "never_flatfooted **** ****", "darkvision 60 ****", "concealment 20 ****", "feather_fall **** ****", "nondetection **** ****",
         "regeneration_ring **** ****", "shock_charge 5d6 5", "moment_prescience 20 1", "metamagic_empower 3 3", "spell_storing 5 ****",
-        "creature_insight **** ****", "metapsionic_empower 3 3", "gust **** ****",
+        "creature_insight **** ****", "metapsionic_empower 3 3", "gust **** ****", "xray **** ****", "companion 1 ****",
     ];
 
     static void Run(ModuleTransitionTests.Fixture f, float seconds)
@@ -151,5 +151,64 @@ public class ForkRequest718Tests
         Assert.Equal("", LegacyAbilities.Use(w, pc, Index("creature_insight")));
 
         Assert.Equal("", LegacyAbilities.Use(w, pc, Index("gust")));
+    }
+
+    [DataFact]
+    public void XraySightFindsWhatIsHiddenAndTiresAfterTenMinutes()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var w = f.Server.World;
+        w.EnableScripts();
+        var (pc, sword) = Heir(f);
+        var sneak = f.Join("Sneak").Item1.Creature!;
+        sneak.StealthMode = true;
+        var chest = new Placeable { Appearance = 4 };
+        w.AddToArea(chest, pc.Area!, pc.Position, 0);
+        Assert.True(w.System<ForkHiddenThings>().Mark(chest, 60));
+        var skills = w.System<OpenWinter.Game.Skills.SkillSystem>();
+        Assert.False(skills.RevealedSeen(pc, sneak));
+
+        Assert.Equal("", LegacyAbilities.Use(w, pc, Index("xray")));
+        Assert.False(ForkHiddenThings.IsHidden(chest));
+        Assert.True(skills.RevealedSeen(pc, sneak));
+
+        int con = CreatureRules.AbilityScore(w, pc, NwRules.AbilityCon);
+        pc.Locals.Ints[LegacyAbilities.XrayRoundsLocal] = 99;
+        LegacyAbilities.XrayRound(w, pc);                                  // the hundredth round: still free
+        Assert.Equal(con, CreatureRules.AbilityScore(w, pc, NwRules.AbilityCon));
+        LegacyAbilities.XrayRound(w, pc);
+        LegacyAbilities.XrayRound(w, pc);                                  // one point a minute, not one a round
+        Assert.Equal(con - 1, CreatureRules.AbilityScore(w, pc, NwRules.AbilityCon));
+
+        Assert.Equal("", LegacyAbilities.Use(w, pc, Index("xray")));
+        Assert.False(pc.Locals.Ints.ContainsKey(LegacyAbilities.XrayLocal));
+    }
+
+    [DataFact]
+    public void TheCompanionIsChosenOnceAndComesBackADayAfterItFalls()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var w = f.Server.World;
+        w.EnableScripts();
+        var (pc, sword) = Heir(f);
+        int companion = Index("companion");
+        Assert.All(new[] { 1, 3, 5 }, tier => Assert.True(LegacyAbilities.CompanionKinds(w, tier).Count >= 2));
+
+        Assert.Equal("", LegacyAbilities.Use(w, pc, companion));
+        Choose(pc, 0);
+        var first = LegacyAbilities.CompanionOf(w, pc, 1)!;
+        Assert.Equal(pc.Id, first.Master);
+        Assert.Equal("", LegacyAbilities.Use(w, pc, companion));           // the command again dismisses it
+        Assert.Null(LegacyAbilities.CompanionOf(w, pc, 1));
+        Assert.Equal("", LegacyAbilities.Use(w, pc, companion));           // the same creature, nothing asked
+        var again = LegacyAbilities.CompanionOf(w, pc, 1)!;
+
+        HitPoints.Damage(w, again, pc.Id, 1000, CombatK.DamageMagical);
+        Run(f, 2);
+        Assert.Null(LegacyAbilities.CompanionOf(w, pc, 1));
+        Assert.NotEqual("", LegacyAbilities.Use(w, pc, companion));
+        pc.Locals.Floats[LegacyAbilities.CompanionBackLocal + 1] = 0;
+        Assert.Equal("", LegacyAbilities.Use(w, pc, companion));
+        Assert.NotNull(LegacyAbilities.CompanionOf(w, pc, 1));
     }
 }

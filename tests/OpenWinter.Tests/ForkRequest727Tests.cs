@@ -1,0 +1,32 @@
+using System.Text;
+using OpenWinter.Aurora.Resources;
+using OpenWinter.Game.Objects;
+using OpenWinter.Game.Persistence;
+using OpenWinter.Game.Progression;
+using Xunit;
+
+namespace OpenWinter.Tests;
+
+/// <summary>Request 727: feat.2da prerequisites on the base Reflex and Will saves.</summary>
+public class ForkRequest727Tests
+{
+    [DataFact]
+    public void AFeatCanAskForABaseWillOrReflexSave()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var w = f.Server.World;
+        var src = new MemorySource("feats727");
+        src.Set(ResKey.Of("feat", ResType.TwoDA), Encoding.ASCII.GetBytes("2DA V2.0\n\n  LABEL MinWillSave MinRefSave\n0 a 20 ****\n1 b 4 20\n"));
+        w.Resources.AddFirst(src);
+        w.Resources.ClearCaches();
+        var pc = f.Join("Breather").Item1.Creature!;
+        pc.Feats.Clear();
+        pc.Classes.Clear();
+        pc.Classes.Add(new CreatureClass { Class = 2, Level = 5 });   // a cleric: base Will +4, Reflex +1
+
+        string Errors(int feat) => string.Join(" ", ProgressionRules.FeatPrerequisiteErrors(w, pc, feat, []).Select(e => e.Message));
+        Assert.Contains("base Will save of 20", Errors(0));
+        Assert.DoesNotContain("base Will save", Errors(1));
+        Assert.Contains("base Reflex save of 20", Errors(1));
+    }
+}

@@ -220,7 +220,7 @@ public sealed partial class ForkOwnedMounts : IWorldSystem
         return body;
     }
 
-    static readonly (string Event, string Script)[] AssociateScripts =
+    internal static readonly (string Event, string Script)[] AssociateScripts =
     [
         ("ScriptHeartbeat", "nw_ch_ac1"), ("ScriptOnNotice", "nw_ch_ac2"), ("ScriptEndRound", "nw_ch_ac3"), ("ScriptDialogue", "nw_ch_ac4"),
         ("ScriptAttacked", "nw_ch_ac5"), ("ScriptDamaged", "nw_ch_ac6"), ("ScriptDisturbed", "nw_ch_ac8"), ("ScriptSpawn", "nw_ch_ac9"),

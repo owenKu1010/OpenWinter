@@ -347,6 +347,7 @@ public static partial class LegacyAbilities
         c.Locals.Ints.Remove(MasterUsed);
         c.Locals.Floats.Remove(MasterUntil);
         ForkOnceBonus.ClearAny(c);                 // a moment foreseen does not outlast the night
+        Set(w, c, XrayRoundsLocal, 0);             // request 718: x-ray sight's ten minutes a day
         if (ItemOf(w, c) is not { } item) return;
         foreach (var e in List(w, c, item))
         {

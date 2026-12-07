@@ -1001,6 +1001,13 @@ public sealed partial class CastSpellAction : GameAction
             // Item creation: a spell cast at a blank bottle, scroll or wand makes the item (native; the spell doesn't go off)
             if (!IsPower && !Fake && caster is Creature crafter && world.Get<Item>(Target) is { } blankItem && Rules.ItemCreation.TryCraft(world, crafter, info, blankItem)) return;
             string? script = IsPower ? _slot!.Script : null;
+            // request 722: a copied power runs the script fork_powers gives it, as a power
+            string? copied = Copy && !IsPower ? Rules.ForkCastAs.PowerScript(world, Spell) : null;
+            if (copied != null)
+            {
+                script = copied;
+                if (caster is Creature copier) Rules.ForkPsionics.PublishCopy(world, copier, info.CasterLevel, info.SpellLevel >= 0 ? info.SpellLevel : SpellTable.Innate(world, Spell), Spell);
+            }
             if (world.Get(_emitter) is { IsDestroyed: false } emitter)
             {
                 info.Emitter = emitter.Id;
@@ -1023,7 +1030,7 @@ public sealed partial class CastSpellAction : GameAction
             var shared = IsPower && caster is Creature own ? Rules.ForkPsicrystal.Sharing(world, own, cast) : null;
             // request 624: Eldritch Spellweave, Spellblast and Greatreach Blast join the spell to the blast
             if (!IsPower && !Fake && !Cheat && script == null && caster is Creature joined && Rules.ForkEldritchSpell.Cast(world, joined, cast, FullRoundSpontaneous(world, joined))) return;
-            world.System<SpellSystem>().RunImpact(caster, cast, impactScript: script, power: IsPower);
+            world.System<SpellSystem>().RunImpact(caster, cast, impactScript: script, power: IsPower || copied != null);
             if (Themed(caster) is { } marked) Rules.ForkSpellThematics.Hit(world, marked, world.Get(Target), cast.TargetLocation);   // request 688
             if (IsPower && (_slot!.Options & (int)Rules.ForkPsionics.Option.Twin) != 0)             // Twin Power: the same power again
                 world.System<SpellSystem>().RunImpact(caster, cast, impactScript: script, power: true);
