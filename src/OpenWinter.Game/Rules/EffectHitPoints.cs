@@ -322,6 +322,7 @@ public static class HitPoints
         // A creature the damage killed doesn't hear OnDamaged, by weapon or by script (nwserver, parity suite
         // combat_hitdelay kill.damaged.events / skill.damaged.events); OnDeath runs instead.
         world.After(0, () => { if (target is not Creature { IsDead: true }) world.RunEvent(target, target is Creature ? "ScriptDamaged" : "OnDamaged", ctx); });
+        ForkRelicEffects.Hurt(world, target, damager, critical: false);   // request 598
         Damaged?.Invoke(target, damager, dealt, total);
         world.System<ForkRollLog>().Hurt(target, damager, spellId, total);   // 689
         if (target is Creature carrier) ForkItemSaves.Struck(world, carrier, spellId, total);   // request 743-2

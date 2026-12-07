@@ -262,6 +262,7 @@ public sealed partial class CreatureCombatRules
         }
         m += ForkProne.AttackerPenalty(_w, a) + ForkProne.DefenderBonus(_w, a);
         m += ForkMountSystem.HigherGround(_w, a) + ForkMountSystem.ShotFromSaddle(_w, a);
+        m += OpenWinter.Game.Rules.ForkRelicEffects.Retribution(_w, a);   // request 598
         if (a.Kind == AttackKind.Opportunity && Has(a.Attacker, CombatK.FeatOpportunist)) m += RI("OPPORTUNIST_TO_HIT_MODIFIER", 4);
         return m + ForkManeuvers.AttackModifier(_w, a) - ForkRangedWind.Penalty(a);   // 接口 318
     }

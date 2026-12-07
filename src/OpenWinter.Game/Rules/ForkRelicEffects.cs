@@ -28,7 +28,7 @@ namespace OpenWinter.Game.Rules;
 /// A tier's fork_relicpower.2da <c>Props</c> (";" between) also count while it is open: <c>SaveVs &lt;kind&gt; +N type</c>, <c>Grapple +N type</c>,
 /// <c>&lt;ability&gt; check +N type</c>; of one type the best counts among relics.
 /// </summary>
-public static class ForkRelicEffects
+public static partial class ForkRelicEffects
 {
     public const string EffectLocal = "OW_RELIC_EFFECT";
     public const string ShutLocal = "OW_RELIC_SHUT", ClawLocal = "OW_RELIC_CLAW", HeroismTag = "OW_RELIC_HEROISM", CoupTag = "OW_RELIC_COUP";

@@ -497,6 +497,8 @@ int OW_ForceGrapple(object oHolder, object oTarget, int nBonus, string sOptions 
 int OW_ForceRelease(object oTarget, object oHolder = OBJECT_INVALID);
 // The wind where the object stands, in miles an hour (request 766).
 int OW_WindAt(object oWhere);
+// 接口 598：给持用者手上的圣物武器备毒；回传今天还剩几次，-1 没备成。
+int OW_RelicArm(object oCreature);
 
 // Whom oCreature grapples with, from nNth 0 (the one that pins it, or that it pins, first); OBJECT_INVALID past the last.
 object OW_GrapplePartner(object oCreature, int nNth = 0);
@@ -9338,3 +9340,10 @@ void OW_SuppressAura(object oCreature, string sLabel, int bOff) { SetLocalInt(oC
 void OW_SetWatched(object oWatcher, object oWard) { SetLocalObject(oWatcher, "OW_WATCHED", oWard); }
 // 可以解除、但休息不掉的效果：施加前用它包一层标签（sMore 接在后面，用来认自己的效果）。
 effect OW_KeepThroughRest(effect eEffect, string sMore = "") { return TagEffect(eEffect, "OW_KEEP_REST" + sMore); }
+// 接口 598：给持用者手上的圣物武器备毒；回传今天还剩几次，-1 没备成。
+int OW_RelicArm(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "RelicArm");
+    return NWNXPopInt();
+}
