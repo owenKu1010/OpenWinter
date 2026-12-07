@@ -1,2 +1,7 @@
 Feat	English	Chinese	Prerequisite	Kind	UsesPerDay	SpellNeeded
 28860	Tiefling Radiance Shroud	提夫林光辉隐蔽（标记）	魂能光辉期间由引擎给予，不进选单；feat.2da 的 LABEL 必须是 TieflingRadianceShroud	MARKER		
+28861	Boar Totem Rage	野猪图腾	野猪图腾野蛮人：3级起狂暴多持续2轮	MARKER		
+28862	Boar Totem DR 3	野猪图腾减免(3)	野猪图腾野蛮人10级：伤害减免3/-	MARKER		
+28863	Boar Totem DR 4	野猪图腾减免(4)	野猪图腾野蛮人13级：伤害减免4/-	MARKER		
+28864	Boar Totem DR 5	野猪图腾减免(5)	野猪图腾野蛮人16级：伤害减免5/-	MARKER		
+28865	Boar Totem DR 6	野猪图腾减免(6)	野猪图腾野蛮人19级：伤害减免6/-	MARKER		
