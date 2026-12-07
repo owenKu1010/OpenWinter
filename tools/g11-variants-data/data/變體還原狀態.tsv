@@ -119,15 +119,15 @@ ChargingSmite	ALT	6	PART
 DistractingAttackRanger	ALT	7	NONE	29020(扰乱攻击（游侠）)
 SpontaneousRejuvenation	ALT	3	NONE	29021(自发回春)
 Shapeshift	ALT	3	NONE	29022(自然化身)
-ElusiveAttack	ALT	4	NONE	29023(躲闪攻击)
+ElusiveAttack	ALT	4	FULL	
 Counterattack	ALT	4	NONE	29024(反击（战士）)
-OverpoweringAttack	ALT	4	NONE	29025(会心一击)
-AdrenalineBoost	ALT	59	NONE	29026(底力爆发)
+OverpoweringAttack	ALT	4	FULL	
+AdrenalineBoost	ALT	59	PART	
 EclecticLearning	ALT	62	PART	
-DecisiveStrike	ALT	5	NONE	29028(乾坤一击)
+DecisiveStrike	ALT	5	PART	
 ShieldOfBlades	ALT	60	PART	
 SpontaneousDomainCasting	ALT	2	NONE	29030(自发领域法术)
-FiendishFlamewreath	ALT	112	NONE	29031(炼狱火环)
+FiendishFlamewreath	ALT	112	PART	
 DarkCompanion	ALT	61	NONE	29032(黑暗伙伴)
 DeitysFavor	ALT	225	NONE	29033(神之惠)
 TrapKiller	ALT	0	PART	
@@ -140,7 +140,7 @@ WallRunner	ALT	5	PART
 SpiritPaladin	ALT	6	NONE	29041(圣魂)
 NimbleFingers	ALT	8	PART	29042(巧指)
 SpellShield	ALT	9	NONE	29043(法术护盾)
-SunMoonWizard	ALT	10	NONE	29044(日月法术位)
+SunMoonWizard	ALT	10	FULL	
 WastelandTrapSense	ALT	0	NONE	29045(灾害陷阱感知)
 WastelandDamageReduction	ALT	0	NONE	29046(废土伤害减免)
 WastelandWildShape	ALT	3	NONE	29047(自然变身（废土害虫）)
@@ -168,13 +168,13 @@ TotemManifestWolf	ALT	0	FULL
 ViewSpiritWorld	ALT	0	NONE	29059(看见灵魂世界(Su))
 HealingHymn	ALT	1	NONE	29060(治愈赞歌(Sp))
 HymnOfFortification	ALT	1	NONE	29061(壁垒赞歌(Sp))
-PoolOfHealing	ALT	2	PART	
+PoolOfHealing	ALT	2	FULL	
 ArmorOfGod	ALT	4	NONE	29063(神之铠甲(Su))
 Resolute	ALT	4	NONE	29064(坚定(Su))
 HolyWarrior	ALT	6	NONE	29065(神圣战士)
 UnderdarkKnight	ALT	6	PART	
 ChampionOfTheWild	ALT	7	NONE	29067(荒野好手)
-SpiritualConnection	ALT	7	NONE	29068(智灵连结(Sp))
+SpiritualConnection	ALT	7	FULL	
 SpiritGuide	ALT	7	NONE	29069(智灵引导)
 DeathsRuin	ALT	8	FULL	
 FriendsEvasion	ALT	8	FULL	
@@ -239,7 +239,7 @@ SpellbreakSong	ALT	1	NONE	29118(破法曲(Su))
 ArcaneStunt	ALT	60	NONE	29119(奥术特技(Sp))
 SwiftAndDeadly	ALT	60	FULL	
 VenomousBlood	ALT	112	NONE	29121(虫族之血(Su))
-Breathstealer	ALT	8	NONE	29122(喷吐小偷(Ex))
+Breathstealer	ALT	8	FULL	
 GnomeFoe	SUBLEVEL	7	FULL	
 ElfFoe	SUBLEVEL	7	FULL	
 KoboldFoe	SUBLEVEL	7	FULL	
@@ -259,7 +259,7 @@ LuckyRogue	ALT	8	NONE	28516(盗贼的幸运)
 BoarTotemRage	ALT	0	PART	
 DurableMonk	ALT	5	NONE	28518(耐打武僧)
 BerserkerStrength	ALT	0	PART	
-AlignedStrike	ALT	4	NONE	28520(阵营之击)
+AlignedStrike	ALT	4	FULL	
 HolyStrike	ALT	5	PART	
 ArcaneEarthbond	ALT	9	FULL	
 RockSkin	ALT	0	PART	
@@ -280,7 +280,7 @@ EnchanterLastingCharm	ALT	10	NONE	28536(惑控专精：持久惑控)
 EvokerEnergySubstitution	ALT	10	NONE	28537(塑能专精：能量转化)
 EvokerOvercomeResistance	ALT	10	NONE	28538(塑能专精：克服抗力)
 TransmuterAugmentAttribute	ALT	10	NONE	28539(变化专精：提升属性)
-TransmuterSpellSwap	ALT	10	NONE	28540(变化专精：转换记忆)
+TransmuterSpellSwap	ALT	10	PART	
 LoreSong	ALT	1	NONE	28541(学识之歌)
 MetamagicSpecialist	ALT	9	NONE	28542(超魔专家)
 IntuitiveMagic	ALT	10	NONE	28543(直觉魔法)

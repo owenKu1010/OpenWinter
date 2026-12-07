@@ -26,7 +26,7 @@ eff.setdefault('28636', set()).add('A12 fork_inc_feat SHAPE')   # 效果表在�
 feats = {l.split('\t')[0]: l.split('\t')[2] for l in open('merged/feats.tsv', encoding='utf-8').read().splitlines()[1:]}
 h, V = rd('merged/fork_variant.2da')
 if 'Restore' in h: i = h.index('Restore'); h = h[:i]; V = [r[:i] for r in V]
-EXTRA = ['TrapSense', 'LeaveOnSave', 'Companion', 'FoeStep', 'FoeBoost', 'FoeSkills', 'FoeEvery', 'FoeTypes', 'CompanionRow', 'CompanionList', 'ReplaceSpells', 'CastAbility', 'BonusAbility', 'PickTable', 'SkillAdd', 'SkillDrop', 'KnownTable', 'CastType', 'BabProg', 'Pick', 'DomainGive', 'SlotLoss', 'KnownLoss', 'UsesAdj', 'MonkAcLoss', 'WildSize', 'CompanionAdd', 'SetLocal', 'TrapGuard', 'BreakStr', 'WallSlam', 'DisarmSeconds', 'SpecialistSlots', 'ExtraOpposed', 'TopSlots', 'SpecialtyDescriptor', 'SpecialtySubschool', 'NoSpecialist']
+EXTRA = ['SunMoon', 'TransmuteMemory', 'TrapSense', 'LeaveOnSave', 'Companion', 'FoeStep', 'FoeBoost', 'FoeSkills', 'FoeEvery', 'FoeTypes', 'CompanionRow', 'CompanionList', 'ReplaceSpells', 'CastAbility', 'BonusAbility', 'PickTable', 'SkillAdd', 'SkillDrop', 'KnownTable', 'CastType', 'BabProg', 'Pick', 'DomainGive', 'SlotLoss', 'KnownLoss', 'UsesAdj', 'MonkAcLoss', 'WildSize', 'CompanionAdd', 'SetLocal', 'TrapGuard', 'BreakStr', 'WallSlam', 'DisarmSeconds', 'SpecialistSlots', 'ExtraOpposed', 'TopSlots', 'SpecialtyDescriptor', 'SpecialtySubschool', 'NoSpecialist']
 res = {}; rows = []
 for r in V:
     v = dict(zip(h, r))
@@ -49,7 +49,7 @@ for x in list(csv.reader(open('對照表-精確.tsv', encoding='utf-8'), delimit
     code = {'CITY': 'City', 'DS': 'DScape', 'SAN': 'Sand', 'STORM': 'Storm', 'FROST': 'Frost'}.get(b.group(0), b.group(0))
     for lab in re.split(r'[;,\s]+', x[6]):
         if lab: SRC[lab] = code
-MANUAL = {'KoboldRogue3': 'RotD', 'ShamanicInvocation': 'DrM', 'WhirlwindRage': 'UA', 'DivineBard': 'UA', 'RebukeDragonsCleric': 'DrM', 'RebukeDragonsPaladin': 'DrM',
+MANUAL = {'KoboldRogue3': 'RotD', 'PoolOfHealing': 'CC', 'SpiritualConnection': 'CC', 'ShamanicInvocation': 'DrM', 'WhirlwindRage': 'UA', 'DivineBard': 'UA', 'RebukeDragonsCleric': 'DrM', 'RebukeDragonsPaladin': 'DrM',
           'RavenloftTurnCleric': 'RPH', 'RavenloftTurnPaladin': 'RPH', 'WindAffinity': 'RotW', 'SenseDragonblood': 'RotD', 'LuckyRogue': 'RotW',
           'DurableMonk': 'UA', 'ArcaneEarthbond': 'RoS', 'RockSkin': 'RoS', 'EarthCompanion': 'RoS', 'DisruptingAttack': 'PHB2', 'AuraOfAwe': 'RoD',
           'AbjurerProtectiveAura': 'UA', 'TransmuterAugmentAttribute': 'UA', 'AnimateObject': 'City', 'SubGnomeRangerL4': 'RoS', 'BardScholar': 'UA',
