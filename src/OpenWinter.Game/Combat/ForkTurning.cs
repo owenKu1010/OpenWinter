@@ -177,6 +177,7 @@ public sealed class ForkTurning : IWorldSystem
     /// <summary>Whether the turner rebukes: evil, a blackguard without other turning, or a neutral who chose it. Null: a neutral player still has to choose.</summary>
     public static bool? Rebukes(World w, Creature c)
     {
+        if (ForkTemplates.ForcesRebuke(w, c)) return true;   // request 719, 8
         if (c.GoodEvil <= 30) return true;
         if (c.GoodEvil >= 70) return false;
         if (CreatureRules.ClassLevel(c, ClassCleric) == 0)

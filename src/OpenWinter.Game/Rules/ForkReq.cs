@@ -5,7 +5,8 @@ namespace OpenWinter.Game.Rules;
 /// <summary>
 /// Requests 612 and 617: the small text language fork_form (Req), fork_spelllike (Req, Uses, CL) and later tables share for "what the
 /// creature is made of". A requirement is ";"-separated terms that must all hold: <c>Druid:8</c> (a class level; the class by its
-/// classes.2da Label or row number), <c>Druid+Ranger:8</c> (class levels added) and <c>HD:5</c> (the Hit Dice). An amount is
+/// classes.2da Label or row number), (request 719) <c>race:2|3</c>, <c>type:Undead</c>, <c>align:E</c> (G, E, L, C), <c>living</c>, <c>arcane:2</c>,
+/// <c>divine:2</c> (casts spells of that level), <c>STR:17</c> (a base score at least that; "!" before a value turns a term round), <c>Druid+Ranger:8</c> (class levels added) and <c>HD:5</c> (the Hit Dice). An amount is
 /// "+"-separated terms added: a whole number, <c>AGE</c> (the dragon's age category), an ability (<c>STR</c>...<c>CHA</c>: its modifier, at
 /// least 0), <c>HD/3</c> or <c>Paladin/3</c> (the Hit Dice, or the class's levels, divided by 3, rounded down), a bare class label (its levels).
 /// </summary>
@@ -34,6 +35,7 @@ public static class ForkReq
     {
         foreach (var term in req.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
+            if (Trait(w, c, term) is { } holds) { if (!holds) return false; continue; }
             int colon = term.LastIndexOf(':');
             if (colon < 0 || !int.TryParse(term[(colon + 1)..], out int need)) continue;
             int have = 0;
@@ -45,6 +47,33 @@ public static class ForkReq
     }
 
     static readonly string[] Abilities = ["STR", "DEX", "CON", "INT", "WIS", "CHA"];
+
+    /// <summary>Request 719, 15: the terms about what the creature is (see the class remarks); null: not one of them.</summary>
+    static bool? Trait(World w, Creature c, string term)
+    {
+        if (term.Equals("living", StringComparison.OrdinalIgnoreCase)) return c.Race is not (NwRules.RacialTypeUndead or Combat.CombatK.RaceConstruct);
+        int colon = term.IndexOf(':');
+        if (colon < 0) return null;
+        string head = term[..colon].Trim().ToLowerInvariant(), value = term[(colon + 1)..].Trim();
+        bool not = value.StartsWith('!');
+        if (not) value = value[1..];
+        var any = value.Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        switch (head)
+        {
+            case "race": return any.Any(s => int.TryParse(s, out int race) && c.IsRace(race)) != not;
+            case "type": return any.Contains(CreatureRules.CreatureType(w, c), StringComparer.OrdinalIgnoreCase) != not;
+            case "align":
+                return any.Any(s => s.ToUpperInvariant() switch
+                {
+                    "G" => c.GoodEvil >= 70, "E" => c.GoodEvil <= 30, "L" => c.LawfulChaotic >= 70, "C" => c.LawfulChaotic <= 30, _ => false,
+                }) != not;
+            case "arcane" or "divine":
+                return int.TryParse(value, out int level) ? Progression.ProgressionRules.HighestSpellLevel(w, c, head == "arcane", head == "divine") >= level != not : null;
+            default:
+                int ability = Array.FindIndex(Abilities, a => a.Equals(head, StringComparison.OrdinalIgnoreCase));
+                return ability >= 0 && int.TryParse(value, out int score) ? CreatureRules.AbilityScore(w, c, ability, baseOnly: true) >= score != not : null;
+        }
+    }
 
     /// <summary>The amount the text says for the creature (see the class remarks), or null when a term does not parse.</summary>
     public static int? Amount(World w, Creature c, string text)

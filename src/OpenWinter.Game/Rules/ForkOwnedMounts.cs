@@ -137,6 +137,7 @@ public sealed partial class ForkOwnedMounts : IWorldSystem
         if (w.Creatures.FromBlueprint(Cell(shop, row, "Resref").ToLowerInvariant()) is not { } body) return NoSuchRow;
         var record = new Mount { Id = mounts.Count == 0 ? 1 : mounts.Max(m => m.Id) + 1, Row = row, Task = Number(shop, row, "Task", -1) };
         record.Tricks.AddRange(TaskTricks(w, record.Task));
+        record.Tricks.AddRange(Bred(w, row).Tricks.Where(t => !record.Tricks.Contains(t)).ToList());   // request 719, 12
         if (price > 0) w.Inventory.AddGold(owner, -price);
         bool follows = !mounts.Any(m => !m.Stabled);
         mounts.Add(record);
@@ -233,6 +234,8 @@ public sealed partial class ForkOwnedMounts : IWorldSystem
         body.Locals.Touch(IdLocal); body.Locals.Touch(OwnerLocal);
         foreach (var (name, script) in AssociateScripts) body.Scripts[name] = script;
         CreatureRules.EnsureInit(w, body);
+        foreach (var label in Cell(Shop(w), record.Row, "Template").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            ForkTemplates.ApplyStage(w, body, label);   // request 719, 12; one it has already stays
         record.Int = CreatureRules.AbilityScore(w, body, NwRules.AbilityInt, baseOnly: true);
         record.Animal = body.Race == Skills.SkillIds.RaceAnimal;
         record.Scent = ForkClassRules.HasScent(w, body);

@@ -28,11 +28,13 @@ public sealed partial class ForkOwnedMounts
     {
         if (m.TrainKind >= 0) return (NotNow, 0, 0);
         if (CreatureRules.SkillRankBase(owner, HandleAnimal) <= 0) return (NoSkill, 0, 0);
-        int extra = m.Animal ? 0 : 5, most = Math.Max(0, m.Int) * 3;
+        var bred = Bred(w, m.Row);   // request 719, 12
+        int extra = (m.Animal ? 0 : 5) + bred.Dc, most = Math.Max(bred.TrickCap, Math.Max(0, m.Int) * 3);
+        int Quicker(int weeks) => Math.Max(1, weeks + bred.Weeks);
         if (kind == Raising)
         {
             if (!IsYoung(w, m.Row) || m.NoRaise) return (NotSuited, 0, 0);
-            return (Done, 15 + Number(Shop(w), m.Row, "HD", 1), Math.Max(1, Number(Shop(w), m.Row, "RaiseWeeks", 6)));
+            return (Done, 15 + Number(Shop(w), m.Row, "HD", 1) + bred.Dc, Quicker(Number(Shop(w), m.Row, "RaiseWeeks", 6)));
         }
         if (kind == Trick)
         {
@@ -40,7 +42,7 @@ public sealed partial class ForkOwnedMounts
             if (row < 0 || row >= t.RowCount) return (NoSuchRow, 0, 0);
             if (m.Tricks.Contains(row) || Cell(t, row, "Req").Equals("SCENT", StringComparison.OrdinalIgnoreCase) && !m.Scent) return (NotSuited, 0, 0);
             if (Slots(w, m.Tricks.Append(row)) > most) return (TooManyTricks, 0, 0);
-            return (Done, Number(t, row, "DC", 15) + extra, Math.Max(1, Number(t, row, "Weeks", 1)));
+            return (Done, Number(t, row, "DC", 15) + extra, Quicker(Number(t, row, "Weeks", 1)));
         }
         if (kind != Purpose) return (NoSuchRow, 0, 0);
         var tasks = w.Resources.TwoDA(TaskTable);
@@ -49,7 +51,7 @@ public sealed partial class ForkOwnedMounts
         var kept = m.Tricks.Except(TaskTricks(w, m.Task));
         if (Slots(w, kept.Concat(TaskTricks(w, row))) > most) return (TooManyTricks, 0, 0);
         bool upgrade = Number(tasks, row, "Upgrade", -1) is >= 0 and var from && from == m.Task;
-        return (Done, Number(tasks, row, "DC", 15) + extra, Math.Max(1, upgrade ? Number(tasks, row, "UpgradeWeeks", 3) : Number(tasks, row, "Weeks", 3)));
+        return (Done, Number(tasks, row, "DC", 15) + extra, Quicker(upgrade ? Number(tasks, row, "UpgradeWeeks", 3) : Number(tasks, row, "Weeks", 3)));
     }
 
     public static int Train(World w, Creature owner, int id, int kind, int row)
@@ -87,7 +89,10 @@ public sealed partial class ForkOwnedMounts
         return Done;
     }
 
-    static int TrainingDc(World w, Mount m) => m.TrainKind switch
+    /// <summary>fork_mountshop Template (optional, ";" fork_template labels): what the beast sold is (a magebred horse), and what that does for its training.</summary>
+    static (int TrickCap, int Dc, int Weeks, List<int> Tricks) Bred(World w, int row) => ForkTemplates.Training(w, Cell(Shop(w), row, "Template"));
+
+    static int TrainingDc(World w, Mount m) => Bred(w, m.Row).Dc + m.TrainKind switch
     {
         Raising => 15 + Number(Shop(w), m.Row, "HD", 1),
         Trick => Number(w.Resources.TwoDA(TrickTable), m.TrainRow, "DC", 15) + (m.Animal ? 0 : 5),

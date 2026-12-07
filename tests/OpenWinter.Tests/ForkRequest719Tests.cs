@@ -80,4 +80,50 @@ public class ForkRequest719Tests
         Assert.Equal(4, ForkTemplates.KinBonus(w, c, bear));
         Assert.Equal(1, ForkNature.WildEmpathy(w, c, bear, false).Code);
     }
+
+    [DataFact]
+    public void AnOptionWithAPrerequisiteIsOfferedOnlyToThoseWhoMeetIt()
+    {
+        var (f, w, c) = Setup(); using var _ = f;
+        c.GoodEvil = 10;
+        c.Abilities[NwRules.AbilityStr] = 18;
+        Assert.True(ForkReq.Meets(w, c, "align:E;STR:17;living"));
+        Assert.False(ForkReq.Meets(w, c, "align:!E"));
+        Assert.False(ForkReq.Meets(w, c, "STR:19"));
+        Assert.True(ForkReq.Meets(w, c, "race:" + c.Race + "|99"));
+        Assert.False(ForkReq.Meets(w, c, "type:Dragon"));
+        Assert.False(ForkReq.Meets(w, c, "arcane:2"));
+    }
+
+    [DataFact]
+    public void ATemplateChangesAClericsDomainsAndMakesItRebuke()
+    {
+        var (f, w, c) = Setup(
+            (ForkTemplates.Table, "    Label\n0   huecuva\n"),
+            (ForkTemplates.ClassTable, "    Template Class MinLevel Domains Rebuke Fall\n0   huecuva  2     ****     3;5     1      ****\n1   huecuva  6     ****     ****    ****   1\n")); using var _ = f;
+        c.GoodEvil = 90;
+        c.Classes.Clear();
+        c.Classes.Add(new CreatureClass { Class = 2, Level = 3, Domain1 = 1, Domain2 = 2 });
+        ForkTemplates.ApplyStage(w, c, "huecuva");
+        Assert.Equal((3, 5), (c.Classes[0].Domain1, c.Classes[0].Domain2));
+        Assert.True(ForkTurning.Rebukes(w, c));
+        c.Classes.Add(new CreatureClass { Class = 6, Level = 2 });
+        ForkTemplates.Refresh(w, c);
+        Assert.True(ForkFallen.Is(w, c, 6));
+        ForkTemplates.Remove(w, c, "huecuva");
+        Assert.Equal((1, 2), (c.Classes[0].Domain1, c.Classes[0].Domain2));
+        Assert.False(ForkFallen.Is(w, c, 6));
+        Assert.False(ForkTurning.Rebukes(w, c));
+    }
+
+    [DataFact]
+    public void ABrightBeastLearnsFasterAndATrackerBreedTracksBetter()
+    {
+        var (f, w, c) = Setup((ForkTemplates.Table, "    Label   TrickCap TrainDC TrainWeeks Tricks TrackBonus\n0   bright  8        -2      -1         1;2    ****\n1   tracker ****     ****    ****       ****   4\n")); using var _ = f;
+        var bred = ForkTemplates.Training(w, "bright;tracker");
+        Assert.Equal((8, -2, -1), (bred.TrickCap, bred.Dc, bred.Weeks));
+        Assert.Equal([1, 2], bred.Tricks);
+        ForkTemplates.ApplyStage(w, c, "tracker");
+        Assert.Equal(4, ForkTemplates.TrackBonus(w, c));
+    }
 }

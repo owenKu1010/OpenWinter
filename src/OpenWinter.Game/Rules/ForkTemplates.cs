@@ -754,6 +754,7 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
         SetList(c, list);
         int row = Row(w, own);
         RemoveEffects(w, c, own);
+        ClassRelease(w, c, own);                                  // request 719, 8
         ReleaseMaster(w, c, own);                                 // request 594
         ForkTemplatePick.Release(w, c, own, successor);           // request 591; 696: the next stage keeps its groups' picks
         ReleaseAlignment(w, c, own, row, list);                   // only if nothing has moved it since
@@ -789,6 +790,7 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
     {
         foreach (var label in Of(c))
             if (Row(w, label) is >= 0 and var row) Effects(w, c, label, row);
+        ClassSync(w, c);                                          // request 719, 8
         SyncPrc(w, c);
         Sync(w, c);                                               // request 533a: SetAbility, NoSkills, SingleAction
     }
