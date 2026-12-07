@@ -122,7 +122,8 @@ public static class ForkBonuses
     /// <summary>Request 423: "Penetration|Element:Air" (also Earth, Fire, Water) is no bonus on resistance checks: the creature's blows count as having that element against damage reduction.</summary>
     static readonly string[] Elements = { "Air", "Earth", "Fire", "Water" };
     static readonly string[] ManeuverItems = { "Grapple", "Trip", "Bullrush", "Disarm" };
-    static readonly string[] Resists = { "Resist:Trip", "Resist:BullRush", "Resist:Overrun" };
+    static readonly string[] Resists = { "Resist:Trip", "Resist:BullRush", "Resist:Overrun", "Resist:Grapple", "Resist:Disarm", "Resist:Sunder" };
+    public const char SunderMove = 's';
     static readonly string[] BlowConditions = { "Melee", "Ranged", "Natural", "Unarmed", "Weapon", "Incorporeal", "VsHurt", "VsAttackerOfAlly", "Charge", "Favored", "Within30", "LowerHD" };
     /// <summary>The conditions on the blow itself (the others are about the target alone, and a "Penetration" item may have those).</summary>
     static readonly string[] OnlyBlows = { "Melee", "Ranged", "Natural", "Unarmed", "Weapon", "VsAttackerOfAlly", "Charge", "Within30" };
@@ -723,6 +724,9 @@ public static class ForkBonuses
             Combat.ForkBodyMods.Trip => Sum(w, c, Resists[0], null),
             Combat.ForkBodyMods.BullRush => Sum(w, c, Resists[1], null),
             Combat.ForkBodyMods.Overrun => Sum(w, c, Resists[2], null),
+            Combat.ForkBodyMods.Grapple => Sum(w, c, Resists[3], null),   // request 740-5
+            Combat.ForkBodyMods.Disarm => Sum(w, c, Resists[4], null),
+            SunderMove => Sum(w, c, Resists[5], null),
             _ => 0,
         };
 

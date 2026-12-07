@@ -33,6 +33,7 @@
 | 681 | 需求 734：①`OW_Grant` 项目 `SpellDamageFire`（还有 Acid、Cold、Electrical、Sonic）：该类型的法术伤害每个受术者每次施法多这么多；②下一次命中的一次性脚本 `OW_NEXT_HIT_SCRIPT`、`OW_NEXT_HIT_KIND` |
 | 682 | 需求 735（只 PnP）：③自己握着接触法术（`OW_HOLD_TOUCH`，或把有害的接触法术放在自己身上），下一次徒手、天生武器或视同天生武器（嫁接武器 `OW_ALSO_NATURAL`）的近战命中放出；④不占格的天生攻击 `OW_EXTRA_NATURAL` |
 | 683 | 需求 736（幸运专长，只 PnP）：玩家第一次能用幸运时会问一次（到休息为止），`rankedskill`、`unbelievable`，以及 init、damage、caster、manifester、strengthbreak、sunder、cheatdeath、redirect 的引擎掛点 |
+| 684 | 需求 735-4 追加（`OW_EXTRA_NATURAL` 可带 `full` 与伤害类型）；740 第 3–8 点（`OW_UNTIL_ENCOUNTER_END`、伤害护盾 `NOREACH`、`Resist:Grapple`／`Disarm`／`Sunder`、`OpenWinter.StrikeTwo`、`OW_COUNTERATTACK`）；741（法术脚本的低伤害／治疗骰走幸运重掷） |
 | 499 | 需求 631（枪械外观）：新表 `fork_gunfx.2da`，按 baseitems 行给枪自己的待机／射击动作、走路手臂动作、枪口火光、开火声、弹体模型或光束颜色；只改外观与声音，不动命中伤害；没列的武器照旧。不加脚本函数。 |
 | 498 | 魔焰打虚体（MM p.310）：能量型异变（火、冷、酸、电、音，含硫磺／强酸的后续伤害）有 50% 机率无效；普通魔焰、负能量、狱火不受影响；`fork_inv_blast` 加可选列 `Ghost`（1＝照常命中，心灵之焰填 1）。只 PnP。 |
 | 497 | 需求 624 第 3、4 项（魔焰信徒、魔焰术师，Complete Mage；次元锚 PHB p.221；原生魔焰 INVOCATIONS 开着才有接魔焰的部分）：①`OW_EffectDimensionalAnchor`：原生次元锚效果，挡 `OW_CanTeleport`、位面旅行与进入以太／影子层；`fork_inv_blast` 的 `Effect` 另认 `anchor`（只对 `VsRace`／`VsEvil` 符合者；`Rounds` 0＝每施法者等级 1 分钟），神圣魔焰用它。②`OW_DivineGift(信徒, 眷顾, 目标)`：8 种神之眷顾，花一次驱散／喝斥不死、迅捷动作；会哪些看 `OW_DIVINE_GIFTS` 位或 `fork_divine_gift`（Gift Feat）。③`OW_EldritchArm(施法者, 方式)`：1 魔焰织法（法术生效后把所选异变的效果加在目标上，每天 3＋魅力次）、2 法术之焰（区域奥术随魔焰命中、以目标为中心）、3 远射之焰（接触奥术随魔焰命中）；都是整轮动作，没打中法术就浪费。心灵之焰打虚体不受失误率：魔焰伤害本来就不走失误率，无须改。 |
@@ -903,6 +904,7 @@
 | `OpenWinter.RollAgain` | 编号 | 重掷，新结果取代旧的：0 没有这次掷骰；1 结果不变；2 变了且已照做（退回或补上伤害、移除豁免掉的法术效果）；3 变了但做不了（目标已死，或失败后没有可补的伤害）。命中附带效果（毒等）不重放；不愿意的目标的法术抗力和意志豁免由祈愿脚本先做。包装 `OW_RollAgain` |
 | `OpenWinter.MimicVoice` | 生物, 模仿对象 | 需求 695：用听过的某个生物的嗓音说话（对象无效＝恢复自己的）。1 成功；0 没有能力或没听过。给怪物脚本用，玩家用 `/mimic` |
 | `OpenWinter.QuickRecovery` | 生物 | 需求 702 快速恢复（只 PnP）：震慑或晕眩时用移动动作重做豁免（用造成它的那次豁免种类与 DC；没有豁免的效果用意志，DC 10＋施放者½HD＋魅力调整）。0 没有震慑晕眩；1 解除；2 失败；3 移动动作用掉了 |
+| `OpenWinter.StrikeTwo` | 生物、目标一、目标二 | 需求 740-6（只 PnP）：整轮动作，对两个不同且在威胁范围内的生物各打一次全加值近战。1 打了，0 不能 |
 | `OpenWinter.CannotTarget` | 被禁者, 目标, 秒（`OW_CannotTarget(oWho, oWhom, fSeconds)`） | 需求 721：这段时间 oWho 不能攻击 oWhom、对它施法或用能力、对它做战技（范围效果仍波及）；秒 ≤0 解除。回 1 成功 |
 | `OpenWinter.ActNow` | 生物 | 需求 706：这轮还没动过就立刻插队行动（1），否则下一轮最先动（2）；0 没有生物。回合制用 |
 | `OpenWinter.TimeRewindTurn` | 生物 | 需求 706：生物所在区域退回到它上一个自己回合开始时（即时制同 `TimeRewind`）。弹出退回的生物数 |
@@ -2383,6 +2385,7 @@ PRC 的 `PRCGetSaveDC` 自己查法术环数：脚本里写死的几个 spells.2
 - 项目：Str Dex Con Int Wis Cha、Fortitude Reflex Will AllSaves、`Skill:<skills.2da 列号>`、AllSkills、`Check:Str`…`Check:Cha`（该属性的检定）、`Check:All`（任何属性检定；需求 64，不认得这些项目的旧引擎回 −1）。AC 还没做。
 - 项目（编号 335，魂器）：`Attack`（攻击检定）、`Damage`（武器伤害，每次伤害骰都加，重击照乘），可在 `|` 后接这一击的条件，逗号隔开、全部符合才算、最多 4 个：`Melee`、`Ranged`、`Natural`（天生武器）、`Unarmed`、`Weapon`（制式武器）、`Race:racialtypes 列号`、`Subtype:亚种名`（如 Cold）、`Align:Good|Evil|Lawful|Chaotic`（目标阵营）、`Incorporeal`（目标虚体），例如 `Damage|Melee,Race:24`（对不死近战伤害）。同类型取最高照下面的叠加规则，各条件的同类型加值也一起只取最高。`AbilityDamage`：每次受属性伤害（永久的属性减少：毒、吸取）少受这么多，扣到 0 就不受。`Resist:Trip`、`Resist:BullRush`、`Resist:Overrun`：抵抗绊摔／冲撞／冲越的对抗检定加值（自己发动时不算）。C#：`ForkBonuses.ToAttack`、`ToDamage`、`AbilityDamageReduction`、`ToResist`。
 - 项目（编号 734，只看法术）：`SpellDamageFire`、`SpellDamageAcid`、`SpellDamageCold`、`SpellDamageElectrical`、`SpellDamageSonic`：持有者放的法术造成该类型伤害时，每个受术者每次施法多这么多点。只加近战武器伤害用 `Damage|Melee`（可再接 `As:Fire`）；猛力攻击时才加用 `PowerAttackDamage`（不超过本次猛力攻击的减值）。
+- 项目（编号 740-5，只算防守方）：`Resist:Grapple`、`Resist:Disarm`、`Resist:Sunder`。震慑拳 DC 的临时加值用 `StunDC`。伤害护盾标签加 `;NOREACH`＝长触及武器打的不受伤。限时的远程 30 尺内攻击减值用 `Attack|Ranged,Within30` 给负值。下一次命中跑脚本用 OW_NEXT_HIT_SCRIPT（OW_NEXT_HIT_KIND＝any，见变量表）。
 - 项目（编号 345，灵域能力）：`AC`（护甲等级，算作偏斜加值，类型照上面规则叠加）、`Initiative`（先攻）、`Speed`（移动速度，单位尺，10＝30 尺的移动多 1/3）、`Trained:技能行`（该技能视同受过训练：GetHasSkill 回 1，没有等级也能用）。条件（`lasts` 里 `;` 后）新增 `Focus`：只在生物灵能集中（`PRC_PsionicFocus`）时算，得到或失去集中立刻跟着变，不必重给，例：`Keep;Focus`。只 PnP。
 - `AC` 可带条件（编号 729）：`AC|Subtype:Cold,Align:Evil`，条件看攻击者（`Type:`、`Race:`、`Subtype:`、`Align:` 等针对目标的那些；`Melee` 一类说打击本身的不行）；算护甲等级时没有攻击者就不加。
 - 项目（编号 396，灵域光环；只 PnP）：`Grapple`、`Trip`、`Bullrush`、`Disarm`：这个动作的对抗检定加值，自己发动或抵抗都算（引擎所有擒抱、绊摔、冲撞、卸除的检定都问 `ForkBodyMods.Bonus`，已含它）。`CritThreat`：武器重击威胁范围多这么多数（加在精通重击、锐锋之后，只加一次不翻倍）。`HardnessHalf`：值大于 0＝打门、放置物、有 OW_HARDNESS 的生物时，对方硬度只算一半。`Penetration|条件`：打法术抗力／灵能抗力的施法者等级检定加值，条件写目标：`Type:Outsider`（生物类型名）、`Race:racialtypes 列号`、`Subtype:名`、`Align:Good|Evil|Lawful|Chaotic`，逗号隔开全部符合才算，例如 `Penetration|Type:Outsider`（不写条件＝对谁都加）。`Attack|…`、`Damage|…` 的条件多了 `VsHurt`（目标生命值不满）、`VsAttackerOfAlly`（目标正在打（上一击或现行攻击令）别的、与授予者友好的生物，不含授予者自己）和 `Type:名`，例如 `Damage|VsHurt`。C#：`ForkBonuses.ToManeuver`、`ToCritThreat`、`HalvesHardness`、`ToPenetration`。
@@ -2966,7 +2969,10 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_NEXT_HIT_SCRIPT` | 生物字符串（需求 734-7，两种规则）：下一次种类符合且打出伤害（大于 0）的攻击跑这些脚本（`;` 分隔），跑完与 `OW_NEXT_HIT_KIND` 一起清掉；没打中或打别的种类不消耗。脚本环境同生物身上的 `OW_ONHIT_SCRIPT` |
 | `OW_NEXT_HIT_KIND` | 生物字符串：`bite`（啮咬）、`claw`、`natural`（任何天生武器）、`any` 或空（任何攻击）；生物武器的 `OW_NATURAL_KIND` 优先 |
 | `OW_HOLD_TOUCH` | 生物整数（需求 735-3，只 PnP）：大于 0 时下一个射程“接触”的法术／异能不当场放出，由自己握着（用掉后清掉）。把有害的接触法术直接放在自己身上也一样。握着的在下一次徒手、天生武器或带 `OW_ALSO_NATURAL` 的武器近战命中时放出；`OW_HeldCharge`／`OW_HeldChargeEnd` 照用（标签 `channel`） |
-| `OW_EXTRA_NATURAL` | 生物字符串（需求 735-4，只 PnP）：不占生物武器格的天生攻击，每项 `基本物品,次数,NdM[,secondary]`，`;` 分隔，例：两爪各 1d4＝`69,2,1d4`。三格都占满时也照打；清掉字符串＝收回 |
+| `OW_EXTRA_NATURAL` | 生物字符串（需求 735-4，只 PnP）：不占生物武器格的天生攻击，每项 `基本物品,次数,NdM[,secondary][,full][,伤害类型]`（后三个顺序不拘：次要攻击、全额力量、整份伤害算该能量，如 `cold` 或 DAMAGE_TYPE_* 数值），`;` 分隔，例：两爪各 1d4＝`69,2,1d4`。三格都占满时也照打；清掉字符串＝收回 |
+| `OW_UNTIL_ENCOUNTER_END` | 效果标签（需求 740-3，只 PnP 用得到）：带它的效果在持有者离开战斗（自己没有目标、也没人以它为目标）两轮后移除；凶暴的反胃＝`OW_EffectSickened` 打这个标签、永久施加 |
+| `OW_COUNTERATTACK` | 生物整数（需求 740-8，只 PnP）：大于 0 时，被近战攻击（命中与否）且威胁到对方，立刻免费反打一下，减 1。借机攻击引发的不算 |
+| `OW_ENCOUNTER_QUIET` | 引擎记账：脱离战斗的轮数 |
 | `OW_NONLETHAL_WEAPON` | 整数（编号 237，弱化打击）：武器物品设 1＝这把制式武器打出的伤害全部变成非致命伤害，不扣生命值（同仁慈武器的做法）；生物设 1＝它的徒手与天生武器攻击变成非致命。制式武器只看物品身上的，不看持有者的。C# `CombatSystem.NonlethalWeapon(攻击)` |
 | `OW_RIPOSTE` | 生物整数（编号 238，完美还击）：1＝有人近战攻击它而落空时，它马上对攻击者做一次借机攻击；每轮（6 秒）最多一次，只在真的打出借机攻击时才算用掉。要它威胁得到攻击者（在战斗中、手上近战武器、看得见、够得到），也占它这轮的借机攻击次数。远程、接触攻击、打自己的不算 |
 | `OW_LIVING_ARROW` | 生物整数（编号 243，活化箭矢）：1＝它每轮（6 秒）第一发远程攻击无视掩护与隐蔽（不加掩护 AC，隐蔽失手率当 0），同一轮之后的照常。C# `AttackContext.LivingArrow` 标出这一发 |
