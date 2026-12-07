@@ -60,18 +60,14 @@ public static class ForkSpellLikeTable
             {
                 if (!int.TryParse(t.Get(r, "Spell").Trim(), out int spell) || !Spells.SpellTable.Exists(w, spell)) continue;
                 int race = t.GetInt(r, "Race", -1), feat = t.GetInt(r, "Feat", -1);
-<<<<<<< HEAD
                 // Request 587: Template names fork_template labels (";" between); it needs all of them, like Race and Feat.
                 string[] templates = (t.Get(r, "Template") ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Where(x => x != "****").ToArray();
-                if (race < 0 && feat < 0 && templates.Length == 0) continue;
-                if (templates.Any(label => !ForkTemplates.Has(c, label))) continue;
-=======
                 string variant = t.Get(r, "Variant").Trim();
                 if (variant == "****") variant = "";
-                if (race < 0 && feat < 0 && variant.Length == 0) continue;
+                if (race < 0 && feat < 0 && templates.Length == 0 && variant.Length == 0) continue;
+                if (templates.Any(label => !ForkTemplates.Has(c, label))) continue;
                 if (variant.Length > 0 && !ForkReq.Took(c, variant)) continue;
                 if (t.Get(r, "Req").Trim() is { Length: > 0 } req && req != "****" && !ForkReq.Meets(w, c, req)) continue;
->>>>>>> zh-api-beholder
                 if (race >= 0 && c.Race != race && ForkRaceOverlay.TraitRace(c) != race) continue;
                 if (feat >= 0 && !CreatureRules.HasFeat(w, c, feat, ignoreUses: true)) continue;
                 if (c.TotalLevel < t.GetInt(r, "MinHD", 0)) continue;
