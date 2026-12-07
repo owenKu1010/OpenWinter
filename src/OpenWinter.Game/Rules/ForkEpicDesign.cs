@@ -1,0 +1,202 @@
+using System.Text.Json;
+using OpenWinter.Game.Objects;
+using OpenWinter.Game.Skills;
+
+namespace OpenWinter.Game.Rules;
+
+/// <summary>
+/// Epic spells of the caster's own making (Epic Level Handbook, "Developing Unique Epic Spells"; SRD epic spells): seeds
+/// and factors add up to the Spellcraft DC, and the DC sets the price. Seed numbers are the rows of epicspellseeds.2da.
+/// <para>
+/// Only the seeds the engine can act out are offered (<see cref="Seed"/>). Left out because the game has nothing for them
+/// to do: ritual participants, extra days of casting, stone tablets, contingent triggers, components.
+/// </para>
+/// </summary>
+public static class ForkEpicDesign
+{
+    public const int Afflict = 0, Armor = 3, Conceal = 6, Destroy = 10, Dispel = 11, Energy = 12, Fortify = 14, Heal = 15, Life = 16,
+        Slay = 22, Ward = 27;
+
+    /// <summary>Base DC of a seed the engine can act out (the book's table), 0 for the others.</summary>
+    public static int Seed(int seed) => seed switch
+    {
+        Afflict => 14, Armor => 14, Conceal => 17, Destroy => 29, Dispel => 19, Energy => 19, Fortify => 17, Heal => 25, Life => 27,
+        Slay => 25, Ward => 14, _ => 0,
+    };
+
+    public const int MaxDesigns = 20, MaxParts = 8, MaxCount = 500, KnowledgeForLife = 24;
+    public const string Variable = "OW_EPIC_DESIGN_";
+
+    /// <summary>One seed of a design. <paramref name="Choice"/> says which way the seed is used (see <see cref="PartDc"/>),
+    /// <paramref name="Extra"/> how many steps above its base, <paramref name="Options"/> the seed's named add-ons.</summary>
+    public sealed record Part(int Seed, string Choice = "", int Extra = 0, string[]? Options = null)
+    {
+        public bool Has(string option) => Options?.Contains(option) == true;
+    }
+
+    /// <summary>The factors, each the number of times it is applied (a flag is 0 or 1).</summary>
+    public sealed record Factors(
+        int FasterRounds = 0, bool OneAction = false, bool Quickened = false, int Duration = 0, bool Permanent = false,
+        bool Dismissible = false, int Range = 0, int ExtraTargets = 0, string Area = "", int AreaSize = 0, int SaveDc = 0,
+        int SpellResistance = 0, int DispelCheck = 0, int DieUp = 0,
+        // mitigating
+        int Backlash = 0, int BurnXp = 0, int SlowerMinutes = 0, bool Personal = false, int DieDown = 0);
+
+    public sealed record Design(string Name, Part[] Parts, Factors? Factors = null);
+
+    public enum Error { None, Off, NotCaster, Disabled, Empty, Seed, UnknownSeed, Knowledge, Factor, Full, Gold, Experience, InCombat, NoDesign }
+
+    public static string Text(Error e) => e switch
+    {
+        Error.Off => "The engine's epic spell development is switched off.",
+        Error.NotCaster => "You need Epic Spellcasting to develop epic spells.",
+        Error.Disabled => "This module does not allow developing epic spells.",
+        Error.Empty => "Give the spell a name and at least one seed.",
+        Error.Seed => "The engine cannot act out one of those seeds yet.",
+        Error.UnknownSeed => "You don't have all of the spell's seeds.",
+        Error.Knowledge => "The heal and life seeds need 24 ranks of Lore.",
+        Error.Factor => "Those factors don't go together.",
+        Error.Full => "You can keep no more spells of your own.",
+        Error.Gold => "You don't have the gold to develop it.",
+        Error.Experience => "Developing it would cost you a level.",
+        Error.InCombat => "You can't do that while fighting.",
+        Error.NoDesign => "You have no such spell.",
+        _ => "",
+    };
+
+    /// <summary>The seed's base DC plus its own adjustments. -1 when the part makes no sense.</summary>
+    public static int PartDc(Part p)
+    {
+        int dc = Seed(p.Seed), n = p.Extra;
+        if (dc == 0 || n < 0 || n > MaxCount) return -1;
+        switch (p.Seed)
+        {
+            case Destroy: return dc + 2 * n;                                         // 20d6, +1d6 a step
+            case Energy:                                                             // 10d6 bolt of one energy
+                return IsEnergy(p.Choice) ? dc + 2 * n : -1;
+            case Slay:
+                // "levels": 2d4 negative levels, +1d4 a step; else death (80 HD), +80 HD or one creature a step.
+                return p.Choice == "levels" ? dc + 4 * n : p.Choice is "" or "death" ? dc + 8 * n : -1;
+            case Armor:                                                              // +4 armour or natural armour
+                if (p.Choice is "" or "armor" or "natural") return dc + 2 * n;
+                return p.Choice is "deflection" or "dodge" ? dc + 10 * n : -1;       // +1 of another type, +10 a step
+            case Fortify:
+                if (p.Choice == "sr") return 27 + (n >= 0 ? 4 * n : 0);              // spell resistance 25
+                if (p.Choice == "dr") return dc + 2 * n + (p.Has("epic") ? 15 : 0);
+                return IsAbility(p.Choice) || p.Choice is "fort" or "ref" or "will" or "natural" or "temphp"
+                    || p.Choice.StartsWith("resist-") && IsEnergy(p.Choice[7..]) ? dc + 2 * n : -1;
+            case Afflict:
+                if (p.Choice is "" or "attack" or "save" or "skill") return dc + 2 * n;   // -2, +2 a further -1
+                return IsAbility(p.Choice) || p.Choice is "sr" ? dc + 4 * n : -1;         // -1, +4 a further -1
+            case Heal: return dc + (p.Has("drain") ? 6 : 0) + (p.Has("levels") ? 2 : 0);
+            case Life: return dc;
+            case Ward:                                                               // absorbs 5 a round
+                if (IsEnergy(p.Choice)) return dc + n;
+                return p.Choice is "" or "physical" ? dc + 2 * n + (p.Has("all") ? 4 : 0) : -1;
+            case Dispel: return dc + n;                                              // d20+10, +1 a step
+            case Conceal: return dc + (p.Has("displacement") ? 2 : p.Has("lasting") ? 4 : 0);
+            default: return dc;
+        }
+    }
+
+    public static bool IsEnergy(string s) => s is "acid" or "cold" or "electrical" or "fire" or "sonic";
+    public static bool IsAbility(string s) => s is "str" or "dex" or "con" or "int" or "wis" or "cha";
+
+    /// <summary>The final Spellcraft DC: seeds, then factors, then permanence (x5), then the mitigating factors. -1 when invalid.</summary>
+    public static int Dc(Design d, int casterHitDice = 100)
+    {
+        if (d.Parts is not { Length: > 0 and <= MaxParts }) return -1;
+        var f = d.Factors ?? new Factors();
+        int[] counts = [f.FasterRounds, f.Duration, f.Range, f.ExtraTargets, f.AreaSize, f.SaveDc, f.SpellResistance, f.DispelCheck,
+            f.DieUp, f.Backlash, f.BurnXp, f.SlowerMinutes, f.DieDown];
+        if (counts.Any(n => n < 0 || n > MaxCount)) return -1;
+        if (f.FasterRounds > 9 || f.SlowerMinutes > 10 || f.BurnXp > 200 || f.Backlash > 2 * casterHitDice) return -1;
+        // one casting time, one die step each way (d20 at most, d4 at least), and a permanent spell has no duration to double
+        if ((f.OneAction || f.Quickened) && (f.FasterRounds > 0 || f.SlowerMinutes > 0) || f.OneAction && f.Quickened) return -1;
+        if (f.DieUp > 3 || f.DieDown > 1 || f.DieUp > 0 && f.DieDown > 0) return -1;
+        if (f.Permanent && f.Duration > 0) return -1;
+        if (f.Area is not ("" or "bolt" or "cylinder" or "cone" or "radius") || f.Personal && (f.Area != "" || f.ExtraTargets > 0)) return -1;
+        if ((f.Duration > 0 || f.Permanent) && d.Parts.All(p => Instant(p.Seed))) return -1;
+        long dc = 0;
+        foreach (var p in d.Parts)
+        {
+            int part = PartDc(p);
+            if (part < 0) return -1;
+            dc += part;
+        }
+        dc += 2 * f.FasterRounds + (f.OneAction ? 20 : 0) + (f.Quickened ? 28 : 0) + 2 * f.Duration + (f.Dismissible ? 2 : 0)
+            + 2 * f.Range + 10 * f.ExtraTargets + 4 * f.AreaSize + 2 * f.SaveDc + 2 * f.SpellResistance + 2 * f.DispelCheck + 10 * f.DieUp;
+        // An area: turning a targeted seed into one costs 10; reshaping an energy seed's own area costs 2.
+        if (f.Area != "") dc += d.Parts[0].Seed == Energy ? 2 : 10;
+        if (f.Permanent) dc *= 5;
+        dc -= f.Backlash + f.BurnXp + 2 * f.SlowerMinutes + (f.Personal ? 2 : 0) + 5 * f.DieDown;
+        return (int)Math.Clamp(dc, 0, 100_000);
+    }
+
+    /// <summary>Seeds whose effect is over at once.</summary>
+    public static bool Instant(int seed) => seed is Destroy or Energy or Slay or Heal or Life or Dispel;
+
+    static int Switch(World w, string name, int otherwise) =>
+        w.Module.Locals.Ints.GetValueOrDefault(name) is > 0 and var v ? v : otherwise;
+
+    public static long GoldCost(World w, int dc) => (long)dc * Switch(w, "PRC_EPIC_GOLD_MULTIPLIER", ForkEpicSpells.GoldPerDc);
+    public static long XpCost(World w, int dc) => GoldCost(w, dc) / Switch(w, "PRC_EPIC_XP_FRACTION", ForkEpicSpells.GoldPerXp);
+    public static long Days(World w, int dc) => (GoldCost(w, dc) + ForkEpicSpells.GoldPerDay - 1) / ForkEpicSpells.GoldPerDay;
+
+    public static Design? Get(Creature c, int slot) => Parse(c.Locals.Strings.GetValueOrDefault(Variable + slot));
+
+    public static IEnumerable<(int Slot, Design Design)> All(Creature c)
+    {
+        for (int slot = 0; slot < MaxDesigns; slot++)
+            if (Get(c, slot) is { } d) yield return (slot, d);
+    }
+
+    static readonly JsonSerializerOptions Json = new() { PropertyNameCaseInsensitive = true, PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+
+    public static Design? Parse(string? json)
+    {
+        if (string.IsNullOrEmpty(json) || json.Length > 4000) return null;
+        try { return JsonSerializer.Deserialize<Design>(json, Json) is { Parts: not null } d && d.Parts.All(p => p != null) ? d : null; }
+        catch (JsonException) { return null; }
+    }
+
+    /// <summary>Whether the character could develop the design now.</summary>
+    public static Error Check(World w, Creature c, Design? d)
+    {
+        if (!ForkEpicSpells.Enabled(w)) return Error.Off;
+        if (!ForkEpicSpells.Caster(w, c) || c.IsDead) return Error.NotCaster;
+        if (!ForkEpicSpells.LearningAllowed(w)) return Error.Disabled;
+        if (d == null || string.IsNullOrWhiteSpace(d.Name) || d.Name.Length > 40 || d.Parts is not { Length: > 0 }) return Error.Empty;
+        if (d.Parts.Any(p => Seed(p.Seed) == 0)) return Error.Seed;
+        if (!d.Parts.All(p => ForkEpicSpells.KnowsSeed(w, c, p.Seed))) return Error.UnknownSeed;
+        if (d.Parts.Any(p => p.Seed is Heal or Life) && CreatureRules.SkillRankBase(c, 7) < KnowledgeForLife) return Error.Knowledge;
+        int dc = Dc(d, c.Classes.Sum(k => k.Level));
+        if (dc < 0) return Error.Factor;
+        if (All(c).Count() >= MaxDesigns) return Error.Full;
+        if (c.Gold < GoldCost(w, dc)) return Error.Gold;
+        if (c.Experience - XpCost(w, dc) < ItemCrafting.XpFloor(w, c)) return Error.Experience;
+        if (w.System<SkillSystem>().InCombat(c)) return Error.InCombat;
+        return Error.None;
+    }
+
+    /// <summary>Pays, lets the days pass (only where one player plays) and keeps the design; its slot is returned.</summary>
+    public static (Error Error, int Slot) Develop(World w, Creature c, Design? d)
+    {
+        var error = Check(w, c, d);
+        if (error != Error.None) return (error, -1);
+        int dc = Dc(d!, c.Classes.Sum(k => k.Level));
+        int slot = Enumerable.Range(0, MaxDesigns).First(i => Get(c, i) == null);
+        long days = Days(w, dc);
+        if (!w.Inventory.ChangeGold(c, -(int)GoldCost(w, dc))) return (Error.Gold, -1);
+        CreatureRules.SetXP(w, c, c.Experience - (int)XpCost(w, dc));
+        if (w.AllObjects.OfType<Creature>().Count(p => p is { IsPC: true, HasPlayer: true }) <= 1) w.Clock.AddHours(24 * (int)days);
+        c.Locals.Strings[Variable + slot] = JsonSerializer.Serialize(d, Json);
+        return (Error.None, slot);
+    }
+
+    public static Error Forget(World w, Creature c, int slot)
+    {
+        if (!ForkEpicSpells.Enabled(w)) return Error.Off;
+        return slot is >= 0 and < MaxDesigns && c.Locals.Strings.Remove(Variable + slot) ? Error.None : Error.NoDesign;
+    }
+}
