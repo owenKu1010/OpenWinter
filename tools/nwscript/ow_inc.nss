@@ -7328,6 +7328,18 @@ int OW_SlowFall(object oCreature, int nRounds)
     return NWNXPopInt();
 }
 
+// Request 613: oCreature leaps fMetresEast / fMetresNorth (nKind 0: a leap of at most its OW_LEAP_FEET, landing on ground at most OW_LEAP_RISE_FEET higher;
+// 1: a run along a wall of at most OW_WALLRUN_FEET). Returns the metres it went, 0 for none. The feet come from fork_feat_move (Kind Leap, Rise, WallRun). ApiLevel 325.
+float OW_Leap(object oCreature, float fMetresEast, float fMetresNorth, int nKind = 0)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushFloat(fMetresEast);
+    NWNXPushFloat(fMetresNorth);
+    NWNXPushInt(nKind);
+    NWNXCall("NWNX_OpenWinter", "Leap");
+    return NWNXPopFloat();
+}
+
 // Request 597 item 20: pushes oThing (a creature, a loose item, an unfixed placeable) fMetresEast and fMetresNorth along the ground, as far as it will
 // go; returns the metres it went. ApiLevel 312.
 float OW_MoveBody(object oThing, float fMetresEast, float fMetresNorth)
