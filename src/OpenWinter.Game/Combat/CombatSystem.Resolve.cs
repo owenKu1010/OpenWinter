@@ -342,7 +342,8 @@ public sealed partial class CombatSystem
         if (o.Killed) OpenWinter.Game.Rules.ForkRelicEffects.CoupDone(_world, att);   // request 651
             if (!HitPoints.IsDead(t)) OnHitProperties(o);
             if (!HitPoints.IsDead(t)) FeatOnHit(o);
-            if (!o.Context.Ranged) OpenWinter.Game.Rules.ForkSpellEmitter.Hit(_world, o.Context.Attacker, t);
+            if (!o.Context.Ranged) OpenWinter.Game.Rules.ForkSpellEmitter.Hit(_world, o.Context.Attacker, t,
+                o.Context.Weapon == null || o.Context.CreatureWeapon || NaturalWeapons.CountsAs(o.Context.Weapon));   // 735-3
         }
         else if (a.SpecialAttack != 0 || a.SpecialFeat >= 0) SpecialAttackMissed(o);
 

@@ -1020,6 +1020,12 @@ public sealed partial class CastSpellAction : GameAction
                     return;
                 }
             }
+            // Request 735-3: a touch spell the caster holds, for its next unarmed or natural blow.
+            if (!Fake && world.Get(_emitter) == null && caster is Creature keeps && Rules.ForkSpellEmitter.Keeps(world, keeps, Spell, Target))
+            {
+                Rules.ForkSpellEmitter.Hold(world, keeps, keeps, info, script, Rules.ForkSpellEmitter.SelfTag, IsPower);
+                return;
+            }
             // Share Spells' other half: a spell on "you" put on the partner instead
             using var onto = caster is Creature giver ? Combat.ForkCompanion.Onto(world, giver, info, FeatId, IsPower) : null;
             var cast = onto?.Info ?? info;

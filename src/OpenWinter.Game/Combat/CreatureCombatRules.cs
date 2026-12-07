@@ -294,6 +294,7 @@ public sealed partial class CreatureCombatRules : ICombatRules
         {
             NaturalWeapons.Again(_w, c, list, cw[0]);   // 280
             NaturalWeapons.Limbs(_w, c, list);          // 719
+            NaturalWeapons.BesideSlots(_w, c, list);    // 735-4
         }
         // Extra attacks (haste, EffectModifyAttacks, flurry, rapid shot) have their own iterative penalties and come after
         // the normal ones, as in the original (nwnx_damage: a hasted fighter's third swing is its extra attack).

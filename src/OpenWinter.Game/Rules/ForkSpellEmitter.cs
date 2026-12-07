@@ -196,10 +196,35 @@ public static class ForkSpellEmitter
         return true;
     }
 
-    /// <summary>A melee hit: the attacker delivers the charge it holds.</summary>
-    public static void Hit(World w, GameObject attacker, GameObject target)
+    /// <summary>Request 735-3: the tag of a charge a caster holds itself; creature int local that makes its next touch spell one.</summary>
+    public const string SelfTag = "channel", HoldLocal = "OW_HOLD_TOUCH";
+
+    /// <summary>
+    /// Whether the caster keeps this touch spell instead of delivering it (PHB p.141, holding the charge; tabletop rules): it has
+    /// OW_HOLD_TOUCH, or it aimed a harmful touch spell at itself.
+    /// </summary>
+    public static bool Keeps(World w, Creature caster, int spell, uint target)
     {
-        if (_states.TryGetValue(w, out var s) && s.Charges.Count != 0 && target is Creature { IsDead: false }) Deliver(w, attacker, target);
+        if (!Combat.ForkClassRules.Pnp(w)) return false;
+        var table = Spells.SpellTable.Table(w);
+        if (!table.Get(spell, "Range").Trim().Equals("T", StringComparison.OrdinalIgnoreCase)) return false;
+        if (caster.Locals.Ints.GetValueOrDefault(HoldLocal) > 0)
+        {
+            caster.Locals.Ints.Remove(HoldLocal);
+            return true;
+        }
+        return target == caster.Id && table.GetInt(spell, "HostileSetting", 0) == 1;
+    }
+
+    /// <summary>
+    /// A melee hit: the attacker delivers the charge it holds. One it holds itself goes only with a bare hand, a natural weapon or a
+    /// weapon that counts as one (a grafted weapon).
+    /// </summary>
+    public static void Hit(World w, GameObject attacker, GameObject target, bool natural = true)
+    {
+        if (!_states.TryGetValue(w, out var s) || s.Charges.Count == 0 || target is not Creature { IsDead: false }) return;
+        if (!natural && Held(w, attacker) is { Tag: SelfTag }) return;
+        Deliver(w, attacker, target);
     }
 
     /// <summary>Objects holding a charge give it to the first creature that comes up against them.</summary>
