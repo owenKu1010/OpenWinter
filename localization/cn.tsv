@@ -10127,6 +10127,7 @@ You don't meet this weapon's requirements.	你不符合这件武器的要求。
 This server can't hand out legacy weapons yet.	本服务器暂时无法发放传古武器。
 You have nothing to identify.	你没有需要鉴定的物品。
 Identified {0} items; {1} still unknown.	鉴定出 {0} 件物品；还有 {1} 件未能识别。
+Something it needs isn't in the game yet.	它需要的东西游戏里还没有。
 Reset spellbook	重设法术书
 Choose spells	补选法术
 Clear this class's spells and choose them again (out of combat).	清掉这个职业的法术重新选择（非战斗中）。
@@ -10158,7 +10159,6 @@ Used as a spell-like ability.	以类法术能力方式使用。
 Used as a supernatural ability.	以超自然能力方式使用。
 DC+{0}	DC+{0}
 Law of Resistance: spoken successfully {0} times today, so its DC is {1} higher (until you rest).	抵抗法则：今天已成功念诵 {0} 次，DC 提高 {1}（休息后重置）。
-Something it needs isn't in the game yet.	它需要的东西游戏里还没有。
 You may buy off 1 now.	现在可以买断 1 级。
 No experience is taken: only your level adjustment drops. Yours now: {0}; bought off {1} so far.	不扣经验，只降低等级调整。你现在：{0}；已买断 {1} 次。
 Your level adjustment drops by 1. No experience is taken.	等级调整减 1，不扣经验。

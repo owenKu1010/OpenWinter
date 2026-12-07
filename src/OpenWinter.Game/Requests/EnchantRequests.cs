@@ -696,8 +696,9 @@ static class EnchantRequests
     static string TypeName(World w, int type)
     {
         var def = w.Resources.TwoDA("itempropdef");
-        int nameRef = def.GetInt(type, "GameStrRef", -1);
-        if (nameRef < 0) nameRef = def.GetInt(type, "Name", -1);
+        // the full name: GameStrRef is only the head of a description line ("Enhancement bonus vs:"), the same for several kinds
+        int nameRef = def.GetInt(type, "Name", -1);
+        if (nameRef < 0) nameRef = def.GetInt(type, "GameStrRef", -1);
         return nameRef >= 0 ? w.Resources.TlkString(unchecked((uint)nameRef)) : def.Get(type, "Label");
     }
 

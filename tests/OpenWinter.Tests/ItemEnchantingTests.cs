@@ -366,6 +366,8 @@ public class ItemEnchantingTests
         var w = Make();
         var maker = Maker(w);
         var catalog = ItemMaterials.PlainBlueprints(w);
+        Assert.False(catalog.ContainsKey(44));
+        Assert.False(catalog.ContainsKey(45));
         Assert.True(catalog.ContainsKey(Longsword));
         var plain = ItemMaterials.PlainItem(w, Longsword)!;
         int own = w.Inventory.Rules.GoldValue(plain), extra = ItemMaterials.Gold(w, plain, ItemMaterials.Adamantine);
