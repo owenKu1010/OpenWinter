@@ -90,7 +90,7 @@ public static partial class ForkIncarnum
     public const string EffectTag = "OW_INCARNUM_EFFECT", LocalEffects = "OW_INC_EFFECTS";
 
     static bool IsEffect(string item) =>
-        item.Equals("AC", StringComparison.OrdinalIgnoreCase) || item.Equals("SR", StringComparison.OrdinalIgnoreCase) ||
+        item.Equals("AC", StringComparison.OrdinalIgnoreCase) || item.Equals("SR", StringComparison.OrdinalIgnoreCase) || item.Equals("DR", StringComparison.OrdinalIgnoreCase) ||
         item.Equals("Initiative", StringComparison.OrdinalIgnoreCase) || item.StartsWith("Immune:", StringComparison.OrdinalIgnoreCase) ||
         item.StartsWith("Feat:", StringComparison.OrdinalIgnoreCase) || item.Equals("Conceal", StringComparison.OrdinalIgnoreCase) ||
         item.Equals("SeeInvisible", StringComparison.OrdinalIgnoreCase) || item.Equals("TrueSeeing", StringComparison.OrdinalIgnoreCase) ||
@@ -331,6 +331,13 @@ public static partial class ForkIncarnum
         {
             e = new Effect { Type = NwRules.EffectAcIncrease, SubType = k.Extraordinary };
             e.Ints[0] = g.Value; e.Ints[1] = AcKind(g.Type); e.Ints[2] = NwRules.AcVsDamageTypeAll;
+        }
+        else if (item.Equals("DR", StringComparison.OrdinalIgnoreCase))
+        {
+            // Damage reduction value/— (616: the dusklord barbarian's incarnum defense).
+            e = new Effect { Type = k.DamageReduction, SubType = k.Extraordinary };
+            e.Ints[0] = g.Value;
+            e.Strings[ForkReduction.BypassString] = "-";
         }
         else if (item.Equals("SR", StringComparison.OrdinalIgnoreCase))
         {
