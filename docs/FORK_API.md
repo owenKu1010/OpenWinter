@@ -19,6 +19,7 @@
 
 | ApiLevel | 内容 |
 |---|---|
+| 480 | 需求 565 第 3 项（混沌裂隙的狂乱魔法区，DMG p.149）：区域效果上设整数 `OW_WILD_ZONE`（非 0）就是狂乱魔法区——站在里面的生物施法／类法术／异能，照狂乱魔法特性判（施法者等级检定 DC 15＋法术环，失败掷 d% 查 DMG 狂乱魔法表，沿用 `ForkPlaneMagic` 的现成实现）；所在位面已有死魔法或限制魔法时以位面的为准。只 PnP 且 `PlaneMagic` 规则开着。脚本在区域效果的进入脚本里对 `OBJECT_SELF`（那个区域效果物件）设变量即可。同时回复 563 第 10 项（范围感知）、565 第 1 项（`OpenWinter.TruthZoneResistance` 已有）、577 第 7 项（水面用 `OW_MarkWaterWalk` 效果，墙面用整数 `OW_CLIMB`，天花板用 `OW_CEILING`；装备／拾取的拦阻用 `NWNX_ON_ITEM_EQUIP`／`NWNX_ON_INVENTORY_ADD_ITEM` 事件跳过）：都不用新接口。 |
 | 479 | 需求 577 第 2 项（物件离开时间流）：`OW_OutOfTime(物件, 秒, 磅数上限=300)`——地上的物品或放置物（不含有人拿着的、门、生物）离开这么久：没人看得见（不发给客户端）也碰不到（不能捡、用、打、法术瞄），放置物不再挡路；时间到自己回原处（物件一直在区域里，跟着存档）。放置物自己没重量：脚本设它的整数 `OW_WEIGHT_LB`（磅，里面的物品加上去），没设或静态放置物算太重。返回 1 成功、-1 不是地上物品或放置物、-2 太重或无重量、-3 没有时间。`OW_BackInTime(物件)` 立即放回，`OW_OutOfTimeLeft(物件)` 问还剩几秒。内部用新的平面层 4（`OW_PLANE_LAYER`＝4，只给物件，不受平面特性规则开关影响）。 |
 | 478 | 需求 564 第 6 项（旧探知法术触发 OW_ON_SCRY）：新表 `fork_scryspell.2da`（一栏 `Spell`），列在表里的法术（PRC8 的探知／遥视类旧法术，由 A3／数据线填编号）放出时，引擎照 `OW_ViewFrom` 一样发 `OW_ON_SCRY`（SPELL_ID＝法术、KIND＝script、SENSOR 无；被看的是法术目标，只有地点就发在区域上），处理器跳过就整个法术不生效（已耗的法术位不退）。 |
 | 477 | 需求 563 第 11 项（强制降落／浮出水面，心智锁）：`OW_ForceGround(生物, 秒)`——飞行者落地且这段时间不能飞（沿用无翼形态的 `OW_NO_FLY`，原本就有的不会被收掉），游泳者留在水面（照样游，不沉下去，憋气重算）；到时引擎自己放开，不必脚本等；0 秒或更少＝立即放开，更长的旧压制不被短的缩短。`OW_GroundHeld(生物)` 问是否还压着。第 10 项（范围感知）不用新接口：效果标签 `OW_BLINDSIGHT_60`／`OW_BLINDSENSE_30` 已有。 |
@@ -2315,6 +2316,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_SHADOW_TIRED` | 生物整数（需求 597 第 13 项）：最近一次 `OW_ShadowWalkLand` 找不到可走地面时设 1（全员疲乏），否则 0；脚本读 |
 | `OW_GROUND_UNTIL` `OW_GROUND_SET` | 生物整数（需求 563 第 11 项，引擎写，脚本别动）：`OW_ForceGround` 压制到哪一秒（游戏时间）；压制自己设了 `OW_NO_FLY` 时为 1（到时只收自己设的）。脚本用 `OW_GroundHeld` 问 |
 | `OW_OOT_UNTIL` `OW_OOT_PREV` `OW_WEIGHT_LB` | 物件整数（需求 577 第 2 项）：`OW_OOT_UNTIL`＝回来的那一秒、`OW_OOT_PREV`＝离开前的平面层（引擎写，脚本别动）；`OW_WEIGHT_LB`＝放置物的重量（磅，脚本设，`OW_OutOfTime` 的重量检查用） |
+| `OW_WILD_ZONE` | 区域效果整数（需求 565 第 3 项）：非 0＝狂乱魔法区，站在里面的生物施法照狂乱魔法特性（`ForkPlaneMagic`）；由脚本设，见版本表 480 |
 | `OW_ON_ASTRAL_END` | 模块（字符串）：星界旅程结束时跑的脚本名，以领队为 OBJECT_SELF，结果在领队的 `OW_ASTRAL_RESULT`（需求 597 第 13 项） |
 | `OW_FORM_DROPPED` | 生物整数：形态的 Gear 含 drop_worn 时，掉到地上的装备件数（蛇、鸟等没有身体可穿；470④；离开形态清掉） |
 | `OW_FORM_SPECIAL_INTS` | 生物（字符串）：形态的 Specials 欄（`NAME=值;NAME2=值`，只写名字＝1）设成的生物整数名，`;` 隔开，离开形态时按这个清（需求 363） |
