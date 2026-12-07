@@ -3106,7 +3106,8 @@ const int OW_UNDEAD_NONLETHAL = 4;     // takes no nonlethal damage
 const int OW_UNDEAD_NO_CON = 8;        // no Constitution bonus or penalty to hit points
 const int OW_UNDEAD_INVERSION = 16;    // a spell's healing hurts (positive damage), negative damage heals
 const int OW_UNDEAD_NO_BREATH = 32;    // doesn't breathe
-const int OW_UNDEAD_ALL = 63;
+const int OW_UNDEAD_ALL = 63;          // everything above except OW_UNDEAD_PHYSICAL
+const int OW_UNDEAD_PHYSICAL = 64;     // no ability damage to Strength, Dexterity or Constitution (not part of OW_UNDEAD_ALL)
 
 // Spell resistance nValue that counts only against spells and powers with one of the descriptor bits
 // nDescriptors (prc_spells.2da Descriptor; mind-affecting is 65536). On the old engine: no effect.
