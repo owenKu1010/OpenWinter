@@ -19,6 +19,7 @@
 
 | ApiLevel | 内容 |
 |---|---|
+| 487 | 需求 578 第 2 项（让玩家从脚本临时做的清单里挑一项，如专长吸取／异能盗贼挑目标身上的专长或异能）：`OW_PickFromList(玩家, 标题, 行, 回呼脚本)`，行＝一行一项「键\|文字」（只写文字时键＝行号），至多 200 行，用现成的 `prompt-choice` 窗口（客户端不用改）；回呼以玩家为 OBJECT_SELF，`OW_GetPickedKey`（取消＝""）、`OW_GetPickedIndex`（取消＝-1）、`OW_PromptOk` 读答案。文字原样显示，翻译归脚本。`ForkPrompt.Choose` 多一个选填的取消回呼。 |
 | 486 | 需求 564 第 13 项（物件体积，隔离术「每级 2 立方尺」）：`OW_ObjectVolume(物件)`＝立方尺数，先看物件整数 `OW_VOLUME_CUFT`，再看新表 `fork_volume.2da`（`Type` Item／Placeable／Door、`Row` 物品的 baseitems 行或放置物／门的外观行、`Cuft`），都没有＝-1；资料由 A3 等线填。同时回复 564 第 2、3 项不用新接口：话语用模块的 `Mod_OnPlrChat`（`GetPCChatMessage`／`SetPCChatMessage` 改字、`NWNX_Chat` 注册的聊天脚本可跳过，让玩家自己挑那个词用 `OW_PromptText`）；声源用 `SoundObjectStop` 关掉原声再 `SoundObjectPlay` 新声。 |
 | 485 | 需求 564 第 12 项（施展者造成可见环境变化的事件）：NWNX 事件 `OW_ON_VISIBLE_CHANGE` 跑在造成变化的人身上（数据 KIND＝`area` 或 `script`、SPELL_ID、AREA、POS_X／Y／Z）。生物做出一个没藏起来的区域效果时引擎自己发（KIND `area`）；脚本自己造成的变化（变出的墙、改变的地形）用 `OW_NotifyVisibleChange(行动者, 位置, 法术)` 发（KIND `script`）。事件不能跳过；谁在看（遮蔽心灵的受术者）由处理器自己找（法术脚本记着）。 |
 | 484 | 需求 629（强行军计时，DMG p.164，只 PnP 且「饥渴与疲乏」规则开着）：玩家生物整数 `OW_WALKED_SECONDS`＝自上次休息起在陆地上移动的游戏秒数（飞行、游泳、钻地、攀附时不算；休息后清零，靠清除 `OW_UNTIL_REST_` 变量的老办法，标记是 `OW_UNTIL_REST_WALKED`）；`OW_WalkedSeconds(生物)` 读同一个数。体质检定本身（8 小时后每小时一次、DC 10 起每次 +1、失败 1d6 非致命）是 G1 在 `ForkWeather` 步进里做。 |
@@ -429,6 +430,9 @@
 | `OpenWinter.PickedCreature` | 玩家 | 挑中生物的蓝图 resref，没挑是空 |
 | `OpenWinter.PickedLook` | 玩家 | 挑中生物的外观行，没挑 -1 |
 | `OpenWinter.PromptOk` | 玩家 | 1 答了，0 取消 |
+| `OpenWinter.PickFromList` | 玩家、标题、行（一行一项「键\|文字」）、回呼脚本 | 列给玩家挑的行数，-1 问不了（需求 578 第 2 项，版本表 487）。包装 `OW_PickFromList` |
+| `OpenWinter.PickedKey` | 玩家 | 挑中那行的键，取消＝"" |
+| `OpenWinter.PickedIndex` | 玩家 | 挑中那行的行号（从 0），取消＝-1 |
 | `OpenWinter.TerrainOf` | 对象 | 它所在地方的地形名（`Forest` `Marsh` `Hills` `Mountain` `Desert` `Frozen` `Plains` `Beach` `Rock` `Underground` `Aquatic` `City`）；没有、经典规则、不是对象＝空字符串。给区域就答区域本身（不看触发器）。跟引擎自己用的是同一个答案（需求 124）。包装 `OW_GetTerrain`。 |
 | `OpenWinter.TerrainAt` | 区域、x、y（米） | 同上，问一个位置。包装 `OW_GetTerrainAt`。 |
 | `OpenWinter.CeilingHeight` | 区域 | 天花板离地几米（浮点；需求 58）。包装 `OW_GetCeilingHeight`。 |
@@ -2252,7 +2256,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 
 ## 变量：公开
 
-`OW_PROMPT_TEXT`（玩家字串：最近一次 PromptText 的答案） `OW_PICKED`（玩家字串：挑中的蓝图 resref） `OW_PICKED_APPEARANCE`（玩家整数：挑中的外观行，-1 没挑） `OW_PROMPT_OK`（玩家整数：1 答了、0 取消） `OW_SPELL_IMMUNE_DESC`（生物字串，配合 OW_SPELL_IMMUNE：描述符名逗号分隔，这些描述符的法术不被免疫挡掉，如 OW_SPELL_IMMUNE_EXC 按编号；需求 440） `OW_GRAFT_SHOP`（移植师字串：fork_graftshop 的 Shop 名，限定它做哪些；没设＝会的类别全做；需求 465） `OW_GRAFT_JOB_FREE` `OW_GRAFT_JOB_PAID` `OW_GRAFT_JOB_TOTAL` `OW_GRAFT_JOB_PAYER`（移植师身上：这件是雇来做的、收的价、总小时、付钱的人；做完或取消即清；需求 465） `OW_GRAFT_COMMISSION`（身体上：正在为它做移植体的移植师，状态行用） `OW_GRAFT_VIRTUAL` `OW_GRAFT_VAREA`（冒险者手册的虚拟移植师：标记、开工所在区域；需求 468） `OW_GRAFT_WS_`（玩家字串，后接 Shop 名：该移植师的委托，读档后重建；需求 468） `OW_MINERAL` `OW_MINERAL_MASS`（放置物：金属与矿物侦测权杖看得到的矿物名称、磅数；需求 397） `OW_ITEM_CL`（物品整数：取消权杖算物品豁免用的施法者等级） `OW_ROD_MINUTES` `OW_ROD_RULING`（统御权杖：已用分钟、开始统御的时间） `OW_ROD_THUNDER` `OW_ROD_SPARK` `OW_ROD_DAY_` `OW_ROD_WEEK`（雷电权杖：雷鸣／闪电备好到几秒、`OW_ROD_DAY_`后接 thunder／spark／clap 为用过的世界日、雷电齐发下次可用的世界日） `OW_ROD_SNAKE` `OW_ROD_USED` `OW_ROD_USED_DAY`（物品整数：火焰扑灭权杖今天用掉的次数与那天的世界日；需求 397） `OW_ATTUNED_`（物品整数：加上持有者编号，那个持有者拿着这把武器的游戏分钟，满 1440 就是配合完成；需求 474） `OW_ROD_FIXED` `OW_ROD_SAFE_FROM` `OW_ROD_SAFE_ROD` `OW_ROD_SAFE_UNTIL`（蟒蛇、不动、安全权杖：蛇的编号、固定标记、每个人进乐园前的位置、乐园对应的权杖与结束日；需求 397） `OW_ROD_STORED` `OW_ROD_ABSORBED`（吸收权杖：现存与累计吸收的法术环数） `OW_ROD_RELEASE`（生物整数：吸收权杖的能量付下一个法术到几秒） `OW_ROD_FORM`（物品整数：连枷、领主之力权杖现在的形态） `OW_ROD_ARMED`（物品整数：毒蛇权杖的蛇出现到几秒为止） `OW_ROD_NEXT`（物品整数：毒蛇权杖下次能用的世界日）
+`OW_PROMPT_TEXT`（玩家字串：最近一次 PromptText 的答案） `OW_PICKED`（玩家字串：挑中的蓝图 resref） `OW_PICKED_APPEARANCE`（玩家整数：挑中的外观行，-1 没挑） `OW_PROMPT_OK`（玩家整数：1 答了、0 取消） `OW_PICKED_KEY`（玩家字串：OW_PickFromList 挑中行的键） `OW_PICKED_INDEX`（玩家整数：挑中行的行号，-1 没挑） `OW_SPELL_IMMUNE_DESC`（生物字串，配合 OW_SPELL_IMMUNE：描述符名逗号分隔，这些描述符的法术不被免疫挡掉，如 OW_SPELL_IMMUNE_EXC 按编号；需求 440） `OW_GRAFT_SHOP`（移植师字串：fork_graftshop 的 Shop 名，限定它做哪些；没设＝会的类别全做；需求 465） `OW_GRAFT_JOB_FREE` `OW_GRAFT_JOB_PAID` `OW_GRAFT_JOB_TOTAL` `OW_GRAFT_JOB_PAYER`（移植师身上：这件是雇来做的、收的价、总小时、付钱的人；做完或取消即清；需求 465） `OW_GRAFT_COMMISSION`（身体上：正在为它做移植体的移植师，状态行用） `OW_GRAFT_VIRTUAL` `OW_GRAFT_VAREA`（冒险者手册的虚拟移植师：标记、开工所在区域；需求 468） `OW_GRAFT_WS_`（玩家字串，后接 Shop 名：该移植师的委托，读档后重建；需求 468） `OW_MINERAL` `OW_MINERAL_MASS`（放置物：金属与矿物侦测权杖看得到的矿物名称、磅数；需求 397） `OW_ITEM_CL`（物品整数：取消权杖算物品豁免用的施法者等级） `OW_ROD_MINUTES` `OW_ROD_RULING`（统御权杖：已用分钟、开始统御的时间） `OW_ROD_THUNDER` `OW_ROD_SPARK` `OW_ROD_DAY_` `OW_ROD_WEEK`（雷电权杖：雷鸣／闪电备好到几秒、`OW_ROD_DAY_`后接 thunder／spark／clap 为用过的世界日、雷电齐发下次可用的世界日） `OW_ROD_SNAKE` `OW_ROD_USED` `OW_ROD_USED_DAY`（物品整数：火焰扑灭权杖今天用掉的次数与那天的世界日；需求 397） `OW_ATTUNED_`（物品整数：加上持有者编号，那个持有者拿着这把武器的游戏分钟，满 1440 就是配合完成；需求 474） `OW_ROD_FIXED` `OW_ROD_SAFE_FROM` `OW_ROD_SAFE_ROD` `OW_ROD_SAFE_UNTIL`（蟒蛇、不动、安全权杖：蛇的编号、固定标记、每个人进乐园前的位置、乐园对应的权杖与结束日；需求 397） `OW_ROD_STORED` `OW_ROD_ABSORBED`（吸收权杖：现存与累计吸收的法术环数） `OW_ROD_RELEASE`（生物整数：吸收权杖的能量付下一个法术到几秒） `OW_ROD_FORM`（物品整数：连枷、领主之力权杖现在的形态） `OW_ROD_ARMED`（物品整数：毒蛇权杖的蛇出现到几秒为止） `OW_ROD_NEXT`（物品整数：毒蛇权杖下次能用的世界日）
 
 没写位置的是生物变量；没写类型的是整数。`OW_RULES_CLASSIC` 为 1 时多数不生效。
 

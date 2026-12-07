@@ -270,6 +270,13 @@ string OW_GetPicked(object oPlayer);
 int OW_GetPickedAppearance(object oPlayer);
 int OW_PromptOk(object oPlayer);
 
+// Ask a player to pick one of a list the script made up just now (request 578 item 2). sRows: one row a line, each "key|text" (or only "text", then the key is the row number);
+// at most 200 rows. Returns how many were offered (-1 could not ask). On the answer sCallback runs with OBJECT_SELF the player; OW_GetPickedKey is the key ("" cancelled),
+// OW_GetPickedIndex the row number (-1 cancelled), OW_PromptOk 1 or 0. The text is shown as written, so it is the script's to translate.
+int OW_PickFromList(object oPlayer, string sTitle, string sRows, string sCallback);
+string OW_GetPickedKey(object oPlayer);
+int OW_GetPickedIndex(object oPlayer);
+
 // An opposed grapple check for scripts (tabletop rules): oFirst rolls its grapple modifier (base attack, Strength, size, feats, fork_grapplemod rows, OW_GRAPPLE_BONUS) plus nBonus
 // against oSecond's, which counts what is set against it. 1 the first wins, 0 the second wins, -1 classic rules or no creature.
 int OW_GrappleCheck(object oFirst, object oSecond, int nBonus = 0);
@@ -7378,5 +7385,29 @@ int OW_ObjectVolume(object oObject)
 {
     NWNXPushObject(oObject);
     NWNXCall("NWNX_OpenWinter", "ObjectVolume");
+    return NWNXPopInt();
+}
+
+int OW_PickFromList(object oPlayer, string sTitle, string sRows, string sCallback)
+{
+    NWNXPushObject(oPlayer);
+    NWNXPushString(sTitle);
+    NWNXPushString(sRows);
+    NWNXPushString(sCallback);
+    NWNXCall("NWNX_OpenWinter", "PickFromList");
+    return NWNXPopInt();
+}
+
+string OW_GetPickedKey(object oPlayer)
+{
+    NWNXPushObject(oPlayer);
+    NWNXCall("NWNX_OpenWinter", "PickedKey");
+    return NWNXPopString();
+}
+
+int OW_GetPickedIndex(object oPlayer)
+{
+    NWNXPushObject(oPlayer);
+    NWNXCall("NWNX_OpenWinter", "PickedIndex");
     return NWNXPopInt();
 }

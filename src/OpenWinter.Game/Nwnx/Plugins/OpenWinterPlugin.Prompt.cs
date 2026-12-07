@@ -40,4 +40,19 @@ public static partial class OpenWinterPlugin
 
     [NwnxFunc("OpenWinter", "PromptOk")]
     static void PromptOk(NwnxCall n) => n.Push(n.PopObject<Creature>()?.Locals.Ints.GetValueOrDefault(ForkPrompt.OkLocal) ?? 0);
+
+    /// <summary>PickFromList (push player, title, rows (one a line, "key|text"), callback script; pops how many rows were offered, -1 when it could not ask). PickedKey / PickedIndex read the answer.</summary>
+    [NwnxFunc("OpenWinter", "PickFromList")]
+    static void PickFromList(NwnxCall n)
+    {
+        string callback = n.PopString(), rows = n.PopString(), title = n.PopString();
+        var c = n.PopObject<Creature>();
+        n.Push(c == null ? -1 : ForkPrompt.PickFromList(n.World, c, title, rows, callback));
+    }
+
+    [NwnxFunc("OpenWinter", "PickedKey")]
+    static void GetPickedKey(NwnxCall n) => n.Push(n.PopObject<Creature>()?.Locals.Strings.GetValueOrDefault(ForkPrompt.PickedKeyLocal) ?? "");
+
+    [NwnxFunc("OpenWinter", "PickedIndex")]
+    static void GetPickedIndex(NwnxCall n) => n.Push(n.PopObject<Creature>()?.Locals.Ints.GetValueOrDefault(ForkPrompt.PickedIndexLocal, -1) ?? -1);
 }
