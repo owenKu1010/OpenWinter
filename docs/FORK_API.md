@@ -19,6 +19,7 @@
 
 | ApiLevel | 内容 |
 |---|---|
+| 452 | 需求 661：新版变形开着时，`fork_shiftprofile` 的 `Spells`（打开变形窗）、`QuickSpells`（快捷格 0 起）、`BackSpells`（变回原形）所列法术——专长径向或施放——由引擎处理，不跑原脚本。PRC8 的事件脚本（如 `prc_uni_shift`）要停用就列进 `fork_system` 的 `PrcScripts`。 |
 | 451 | 需求 659：变形窗的客户端请求 `shift-list`、`shift-do`、`shift-back`、`shift-learn`、`shift-forget`、`shift-quick`，回通知 `shift-state`（字段见协定文件）。角色有规则的 `Needs`（缺则 `UseFeats`）专长、或法术／被接管的对话临时授予时才能用。`fork_shiftprofile` 再读 `Name`、`Needs`、`Learn`、`Spells`、`QuickSpells`、`BackSpells`。新版开着时 PRC8 的 `prc_shift_convo`、`prc_chngshp_conv` 改开这个窗。 |
 | 450 | 需求 660：变身带来的特殊攻击。`fork_shiftprofile` 的 `ExAttacks`（蓝图与 `fork_monster` Vars 里的擒抱、猛扑、绊摔、吞咽等变量，和表 `fork_shiftability`（`Spell` 或 `Feat`、`Type` ex｜su｜sp）标为 ex 的能力）、`SuSp`（蓝图 SpecAbilityList 其余能力，一条一次／日）、`Feats`（蓝图全部专长）。能力进角色的类法术能力列（不限三个），变回收掉；用掉的次数休息前不回。 |
 | 449 | 需求 658：变身形态清单与资格。表 `fork_shiftform`（`ResRef`、`Name`、`Profiles`）＋角色记下的生物；表 `fork_shiftlimit`（`Profile`、`Class`、`MinLevel`、`RaceType`、`MinSize`、`MaxSize`）；`fork_shiftprofile` 再读 `Classes`、`HdCap`、`HdMax`、`SizeStep`、`SameType`、`UseFeats`、`AltFeats`、`ExtraFeat`、`ExtraUses`、`FreeLevel`、`Uses`、`Action`、`MoveFeat`、`SwiftFeat`、`Duration`（hour／tenmin／minute／round，每级）。不能变带模板的生物与有专长 2918 的蓝图。PRC8 记过的形态（`PRC_ShiftingResRefs_N`）第一次读清单时搬入。脚本 `OW_ShiftUse`、`OW_ShiftLearn`。 |

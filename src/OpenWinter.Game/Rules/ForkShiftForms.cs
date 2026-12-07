@@ -40,12 +40,21 @@ public static class ForkShiftForms
             : LevelsIn(c, Numbers(Setting(w, p, "Classes")));
 
     /// <summary>The profile whose Spells, QuickSpells or BackSpells name the spell, or null.</summary>
-    public static string? BySpell(World w, int spell)
+    public static string? BySpell(World w, int spell) => SpellRole(w, spell)?.Profile;
+
+    /// <summary>What the spell does: its profile, whether it changes back, the quick slot it uses (-1: it opens the list).</summary>
+    public static (string Profile, bool Back, int Slot)? SpellRole(World w, int spell)
     {
+        if (spell < 0) return null;
         var t = w.Resources.TwoDA(ForkShift.Table);
         for (int r = 0; r < t.RowCount; r++)
-            foreach (var column in new[] { "Spells", "QuickSpells", "BackSpells" })
-                if (Numbers(Cell(t, r, column)).Contains(spell)) return Cell(t, r, "Label").ToLowerInvariant();
+        {
+            string label = Cell(t, r, "Label").ToLowerInvariant();
+            if (Numbers(Cell(t, r, "BackSpells")).Contains(spell)) return (label, true, -1);
+            int slot = Numbers(Cell(t, r, "QuickSpells")).IndexOf(spell);
+            if (slot >= 0) return (label, false, slot);
+            if (Numbers(Cell(t, r, "Spells")).Contains(spell)) return (label, false, -1);
+        }
         return null;
     }
 

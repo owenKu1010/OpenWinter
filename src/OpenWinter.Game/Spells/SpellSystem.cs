@@ -117,6 +117,9 @@ public sealed partial class SpellSystem : IWorldSystem
         var script = impactScript is { Length: > 0 } own ? (own == "****" ? "" : own) : SpellTable.ImpactScript(_world, info.SpellId);
         if (SpellTable.Hostile(_world, info.SpellId) && info.Target != caster.Id) BreakConcealment(caster);
         if (Combat.KensaiRules.Stores(_world, caster, info)) return;
+        // Request 661: Alter Self and the like under the new change of shape.
+        if (caster is Creature changing && impactScript == null
+            && Requests.ForkShiftRequests.Spell(_world, changing, info.SpellId, Math.Max(1, info.CasterLevel))) return;
         if ((script.Length == 0 && !ForkNativeSpells.Has(info.SpellId)) || _world.Scripts == null) return;   // request 621: a registered handler needs no script
         if (caster is Creature summoner && Rules.FamiliarStats.SummonByFeat(_world, summoner, info.FeatId, script)) return;
         if (Combat.OccultSlayerRules.Cloaks(_world, caster, info)) return;

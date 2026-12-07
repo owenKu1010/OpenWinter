@@ -49,6 +49,27 @@ public static class ForkShiftRequests
         Send(w, pc, profile);
     }
 
+    /// <summary>
+    /// Request 661: a spell or a feat's spell that a profile names, under the new version, done by the engine in place of
+    /// its script: change back, change into the quick slot's form, or show the window. <paramref name="casterLevel"/> above 0:
+    /// a spell was cast, which grants the profile and has paid its action; 0: the creature uses an ability of its own.
+    /// False when the spell is nobody's.
+    /// </summary>
+    public static bool Spell(World w, Creature c, int spell, int casterLevel)
+    {
+        if (!ForkShift.On(w) || ForkShiftForms.SpellRole(w, spell) is not { } role) return false;
+        if (role.Back)
+        {
+            if (casterLevel > 0) ForkShift.Back(w, c); else Tell(w, c, Back(w, c));
+            return true;
+        }
+        if (casterLevel > 0) { c.Locals.Strings[GrantLocal] = role.Profile; c.Locals.Ints[GrantLevelLocal] = casterLevel; }
+        if (role.Slot >= 0 && Quick(c, role.Profile)[Math.Min(role.Slot, Slots - 1)] is { Length: > 0 } form)
+            Tell(w, c, Do(w, c, role.Profile, form, keepGear: false));
+        else Send(w, c, role.Profile);
+        return true;
+    }
+
     static bool Owns(World w, Creature c, ShiftProfile p)
     {
         var t = w.Resources.TwoDA(ForkShift.Table);

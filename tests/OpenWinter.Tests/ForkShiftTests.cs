@@ -127,4 +127,20 @@ public class ForkShiftTests
         OpenWinter.Game.Requests.ForkShiftRequests.SetQuick(pc, "wild", 3, "nw_wolf");
         Assert.Equal("nw_wolf", OpenWinter.Game.Requests.ForkShiftRequests.Quick(pc, "wild")[3]);
     }
+
+    [DataFact]
+    public void ANamedSpellIsDoneByTheEngine()                                     // request 661
+    {
+        var (f, w, pc) = Setup(); using var fx = f;
+        ForkBeholderTests.Table(w, ForkShift.Table, "  Label Abilities Gear Natural NatAC Move Spells QuickSpells BackSpells\n0 wild replace meld 1 1 1 320 401;402 403\n");
+        ForkBeholderTests.Table(w, ForkShiftForms.Catalogue, "  ResRef Name Profiles\n0 nw_wolf Wolf wild\n");
+        Assert.False(OpenWinter.Game.Requests.ForkShiftRequests.Spell(w, pc, 12, 5));
+        Assert.True(OpenWinter.Game.Requests.ForkShiftRequests.Spell(w, pc, 320, 5));          // shows the window
+        Assert.Null(ForkShift.State(pc));
+        OpenWinter.Game.Requests.ForkShiftRequests.SetQuick(pc, "wild", 1, "nw_wolf");
+        Assert.True(OpenWinter.Game.Requests.ForkShiftRequests.Spell(w, pc, 402, 5));          // the second quick slot
+        Assert.Equal("nw_wolf", ForkShift.State(pc)!.Form);
+        Assert.True(OpenWinter.Game.Requests.ForkShiftRequests.Spell(w, pc, 403, 5));
+        Assert.Null(ForkShift.State(pc));
+    }
 }
