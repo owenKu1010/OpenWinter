@@ -16,7 +16,7 @@ namespace OpenWinter.Client.UI;
 /// </summary>
 public partial class LegacyWindow : UiTheme.Window
 {
-    public sealed record Weapon(int Row, string Name, string Text, int Cost, bool Can, IReadOnlyList<string> Why);
+    public sealed record Weapon(int Row, string Name, string Text, int Cost, bool Can, IReadOnlyList<string> Why, string ResRef = "");
     public sealed record RitualInfo(int Tier, int Cost, bool Can, IReadOnlyList<string> Why);
     public sealed record State(bool Enabled, int Owned, string OwnedName, RitualInfo? Ritual, IReadOnlyList<Weapon> Weapons);
 
@@ -107,7 +107,7 @@ public partial class LegacyWindow : UiTheme.Window
         var weapons = new List<Weapon>();
         if (r.TryGetProperty("weapons", out var ws) && ws.ValueKind == JsonValueKind.Array)
             foreach (var x in ws.EnumerateArray())
-                weapons.Add(new Weapon(I(x, "row"), S(x, "name"), S(x, "text"), I(x, "cost"), B(x, "can"), Why(x)));
+                weapons.Add(new Weapon(I(x, "row"), S(x, "name"), S(x, "text"), I(x, "cost"), B(x, "can"), Why(x), S(x, "resref")));
         return new State(B(r, "enabled"), I(r, "owned"), S(r, "ownedName"), ritual, weapons);
     }
 
@@ -165,11 +165,30 @@ public partial class LegacyWindow : UiTheme.Window
         Detail(st);
     }
 
+    const int LongswordBase = 1;
+    DM.DmBlueprintPreview? _stand;
+    PanelContainer? _standBox;
+
     void Detail(State st)
     {
-        foreach (var c in _detail.GetChildren()) c.QueueFree();
+        foreach (var c in _detail.GetChildren()) { if (c == _standBox) { _detail.RemoveChild(c); continue; } c.QueueFree(); }
         if (st.Weapons.FirstOrDefault(x => x.Row == _selected) is not { } wpn) return;
         _detail.AddChild(Ui.Text(wpn.Name, Ui.TextStyle.Title));
+        // Every item in 3D (the user, 12-07): the weapon's blueprint when the server names it (resref), else a longsword stands in.
+        if (_session.Content is { } content)
+        {
+            if (_stand == null)
+            {
+                _stand = DM.DmBlueprintPreview.Make(content);
+                _stand.Bare = true; _stand.Spin = true; _stand.Backdrop = new Color("1a130d");
+                _standBox = new PanelContainer { CustomMinimumSize = new Vector2(0, 170), Name = "LegacyStand" };
+                _standBox.AddThemeStyleboxOverride("panel", Styles.Box(new Color("120d09"), 6, Palette.AccentDim with { A = 0.5f }, 1, 2));
+                _standBox.AddChild(_stand);
+            }
+            _standBox!.GetParent()?.RemoveChild(_standBox);
+            _detail.AddChild(_standBox);
+            if (wpn.ResRef.Length > 0) _stand.ShowItem(wpn.ResRef); else _stand.ShowBaseItem(LongswordBase);
+        }
         _detail.AddChild(Ui.Text(UiLanguage.F("Price: {0} gold", wpn.Cost), Ui.TextStyle.Strong, Palette.Accent));
         foreach (var w in wpn.Why) _detail.AddChild(Ui.Text("· " + Reason(w), Ui.TextStyle.Caption, Palette.Danger));
         var take = Ui.Primary(UiLanguage.T("Take up this weapon"), () =>
