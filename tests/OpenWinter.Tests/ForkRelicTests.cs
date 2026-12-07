@@ -220,4 +220,18 @@ public class ForkRelicTests
         Assert.True(ForkPickAsk.Answered(w, pc, ForkPickAsk.Places));
         Assert.False(ForkPickAsk.Answered(w, pc, ForkPickAsk.Places));
     }
+
+    [DataFact]
+    public void EberronBypassWordsAndATrappedSoul()                                   // request 581
+    {
+        Assert.NotNull(ReductionBypass.Parse("byeshk|targath"));
+        Assert.True(ReductionBypass.Parse("byeshk")!.OvercomeBy(BlowTraits.Byeshk | BlowTraits.Magic));
+        using var f = new ModuleTransitionTests.Fixture();
+        var (session, _) = f.Join("Blade");
+        var w = f.Server.World;
+        var pc = session.Creature!;
+        var sword = new Item { BaseItem = 1 }; w.Register(sword);
+        ForkMaterialMore.Trap(pc, sword);
+        Assert.True(ForkSoulBind.IsBound(w, pc));
+    }
 }

@@ -38,6 +38,9 @@ public static class ForkWeaponRange
     /// a throwing axe), else the fork_weapons.2da row's (request 480), else its base item's. 0 when it has none (or the rules are classic).
     /// </summary>
     public static float Increment(World w, Creature shooter, Item weapon) =>
+        OwnIncrement(w, shooter, weapon) is > 0 and var metres ? metres + ForkDragonCraft.RangeAddFeet(w, weapon) * MetresPerFoot : 0;
+
+    static float OwnIncrement(World w, Creature shooter, Item weapon) =>
         SoulknifeRules.RangeFeet(w, shooter, weapon) is > 0 and var feet ? (ForkClassRules.Pnp(w) ? feet * MetresPerFoot : 0)
         : ForkClassRules.Pnp(w) && ForkWeaponKind.RangeFeet(w, weapon) is > 0 and var kindFeet ? kindFeet * MetresPerFoot   // request 480: a supplement weapon's own increment
         : Increment(w, weapon.BaseItem);

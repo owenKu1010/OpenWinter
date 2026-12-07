@@ -8,12 +8,23 @@ namespace OpenWinter.Game.Rules;
 /// the engine. A line registers what to do instead (<see cref="Register"/>, once, for instance from a ModuleInitializer); while the
 /// new version of its system is played (<see cref="ForkSystems.On"/>) the conversation is not opened and the function runs. With the
 /// system off, PRC8's conversation opens as always.
+/// Taken by the engine itself: psi_augment_conv for a character with a manifesting class of the new psionics, whose client
+/// gets the notice <see cref="AugmentNotice"/> and shows the spellbook's augmentation.
 /// </summary>
 public static class ForkPrcConvs
 {
-    static readonly ConcurrentDictionary<string, (string System, Action<World, Creature> Run)> Taken = new(StringComparer.OrdinalIgnoreCase);
+    public const string AugmentNotice = "psi-augment-open", AugmentScript = "psi_augment_conv";
 
-    public static void Register(string system, string script, Action<World, Creature> run) => Taken[script] = (system, run);
+    static readonly ConcurrentDictionary<string, (string System, Action<World, Creature> Run, Func<World, Creature, bool>? When)> Taken =
+        new(StringComparer.OrdinalIgnoreCase);
+
+    static ForkPrcConvs() =>
+        Register(ForkSystems.Psionics, AugmentScript, (w, pc) => w.Output?.Notify(AugmentNotice, pc, new { }, pc),
+            (w, pc) => pc.Classes.Any(c => ForkPsionics.IsManifester(w, c.Class)));
+
+    /// <summary><paramref name="when"/>: further says whose conversation is taken (null: everyone's).</summary>
+    public static void Register(string system, string script, Action<World, Creature> run, Func<World, Creature, bool>? when = null) =>
+        Taken[script] = (system, run, when);
 
     public static bool Unregister(string script) => Taken.TryRemove(script, out _);
 
@@ -22,7 +33,8 @@ public static class ForkPrcConvs
     {
         if (!resref.Equals(PrcRites.Base, StringComparison.OrdinalIgnoreCase)
             || pc.Locals.Strings.GetValueOrDefault(PrcRites.ScriptLocal) is not { Length: > 0 } script
-            || !Taken.TryGetValue(script, out var entry) || !ForkSystems.On(w, entry.System)) return false;
+            || !Taken.TryGetValue(script, out var entry) || !ForkSystems.On(w, entry.System)
+            || entry.When != null && !entry.When(w, pc)) return false;
         // What PRC8's StartDynamicConversation left for the conversation that is not coming.
         pc.Locals.Strings.Remove(PrcRites.ScriptLocal);
         pc.Locals.Ints.Remove("DynConv_Stage");

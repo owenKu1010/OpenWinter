@@ -52,6 +52,7 @@ public static class ForkIncorporeal
     {
         if (!ForkClassRules.Pnp(w) || a.Target is not Creature t || !Is(w, t) || Is(w, a.Attacker)) return null;
         if (GhostTouch(a.Weapon) || GhostTouch(a.Ammo) || KensaiRules.GhostTouches(a)) return null;
+        if (Rules.ForkMaterialMore.GhostTouch(w, a.Weapon) || Rules.ForkMaterialMore.GhostTouch(w, a.Ammo)) return null;   // request 581: serren
         bool relicClaw = a.Weapon?.Locals.Ints.GetValueOrDefault(Rules.ForkRelicEffects.ClawLocal) == 1;   // request 651
         if (relicClaw && Rules.ForkRelicEffects.Has(w, a.Attacker, "Claws_GhostTouch")) return null;
         // A magic bow's arrows count as magic too, and so do arrows with an enhancement of their own.
