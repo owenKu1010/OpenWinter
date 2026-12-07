@@ -133,7 +133,7 @@
 | 372 | J3 66a3b0f0（需求 606）：`OW_DOUBLE_DAMAGE` 效果标签与 `OW_NEXT_ATTACK` 的 `|DOUBLE` 条件，伤害倍数多加一倍。 |
 | 371 | J3 5defb86f（需求 607）：`fork_feat_grant` 新条件 `HPBelow:职业:N`（狂战士力量自动开启）。 |
 | 370 | 593c7de6（J3）：579 护甲穿脱改成预设关（PnpOptIn，在 PnP 选项里开）；额外移动／标准动作改写 `OW_EXTRA_MOVE_USED`／`OW_EXTRA_STANDARD_USED`；需求 620 PnP 防御施法 DC 15＋环级、战斗施法 +4；需求 626 `OW_CRIT_DOUBLE`、`OW_DEATH_LOWER`、`OpenWinter.RecheckDeath`、`OW_CONCEAL_FAR`、`OW_CONCEAL_NEAR`；需求 617 `OW_SWIFT_DEADLY`、`OW_FLANK_EXTRA`；需求 606 第一批 `fork_precision` 扩充（Cond 多条件、选填 Energy 列）（细节见各登记表） |
-| 360 | 需求 672 其余：玩家角色也走返魂／棺中复生（`fork_rebirth` 选填 `PCHours`；`OW_SetRebirth`／`OW_SetRevenant` 不再拒绝玩家角色）；`fork_template` 的 `GhostGear`（鬼魂装备随身体虚体）；超过 `SpawnMax` 的衍体照常转化但不受奴役，受奴役的记下造主（模版 `Master`＝`creator`）；物品字串 `OW_WARD` 出示圣徽／大蒜／镜子；触发器或区域的 `OW_RUNNING_WATER` 标记流水 |
+| 361 | 需求 692 元素载具（ECS 第十章，最小版）：物品字串 `OW_VEHICLE`＝`airship`／`galleon`／`rail`，使用时开已知地点清单旅行；区域标记 `OW_WATER_ROUTE`／`OW_RAIL_STATION`，里程 `OW_MILES_X`／`OW_MILES_Y`（模块 `OW_VEHICLE_MILES` 缺省 100） |\n| 360 | 需求 672 其余：玩家角色也走返魂／棺中复生（`fork_rebirth` 选填 `PCHours`；`OW_SetRebirth`／`OW_SetRevenant` 不再拒绝玩家角色）；`fork_template` 的 `GhostGear`（鬼魂装备随身体虚体）；超过 `SpawnMax` 的衍体照常转化但不受奴役，受奴役的记下造主（模版 `Master`＝`creator`）；物品字串 `OW_WARD` 出示圣徽／大蒜／镜子；触发器或区域的 `OW_RUNNING_WATER` 标记流水 |
 | 359 | 需求 685（模版）：`fork_template` 选填栏 `SizeAdd`／`SizeFrom`／`SizeSpeed`／`SizeScale`／`SizeLA`（只在真的长大时加的等级调整）（永久体型增大，按 MM p.291 加力敏体与天生护甲）、`AlsoRace`（兼算种族）、`Vision`（`lowlight`：以昏暗视觉取代特殊视觉）、`Untrained`（可不受训使用的技能），`Immune` 可写 `choice:标签`；`fork_onattack` 的 `When` 位 16（防守方：被天生武器或徒手近战打中）与位 32（防守方：被确认的重击打中，含被免疫掉的）、`fork_template` 的 `UndeadTraits`（不死特性）；`fork_choice` 选项 `spelllevel:环[:法术表栏]` 与触发 `template:标签`；`fork_spelllike` 的 `Spell` 可写 `choice:标签` |
 | 358 | 需求 684（焰刃术，PHB；只 PnP）：物品整数 `OW_TOUCH_WEAPON`＝1 的近战武器按接触攻击命中，只造成物品字符串 `OW_TOUCH_DMG` 写的能量伤害（`fire:1d8+5`，`;` 分隔多项；上限由脚本先算好），没有武器基本伤害与力量加值；重击照倍数、偷袭照加。 |
 | 357 | 需求 672 补三处（Savage Progressions 吸血鬼分级）：`Weakness` 可写 `sun:3`、`water:5`（几轮毁灭；流水每轮失 1/N）；`BloodDrain` 可写 `1:damage:temp1`（属性伤害而非吸取、改得临时生命）；`SpawnMax` 的 `1HD`／`2HD` 改成衍体生命骰总和不超过自身的几倍。 |
@@ -3369,6 +3369,13 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_ONATTACK_DTYPE` | int（脚本执行时）| 打中的物理伤害类型：1 钝击、2 穿刺、4 挥砍（需求 685）|
 | `OW_GHOST_GEAR` | int（模版写）| 1＝虚体时装备与随身物也是虚体（需求 672）|
 | `OW_WARD` | 物品 string | `holy`／`garlic`／`mirror`（`;` 分隔）：使用（独特力量）或手持（大蒜任一穿戴位）逼退有该弱点的生物 |
+| `OW_VEHICLE` | 物品 string | `airship`／`galleon`／`rail`：元素载具（要有独特力量属性才能使用）|
+| `OW_VEHICLE_PENDING` | object（引擎写）| 正在选目的地的载具物品 |
+| `OW_WATER_ROUTE` | 区域 int／string | 元素帆船可停靠的港口 |
+| `OW_RAIL_STATION` | 区域 int／string | 闪电列车车站 |
+| `OW_MILES_X` | 区域 int | 大地图位置（英里），算旅行时间 |
+| `OW_MILES_Y` | 区域 int | 同上 |
+| `OW_VEHICLE_MILES` | 模块 int | 区域没标位置时的里程（缺省 100）|
 | `OW_DODGE_TARGET` | 生物（对象）：`DodgeTarget` 闪避加值对着谁；没设或对象已不在就是正在攻击的对手（需求 630，脚本写） |
 | `OW_TEMPLATE_REPLAY_` | 生物（整数，前缀＋属性号）：只写在合法角色重播用的临时副本上，模板加的属性（引擎写） |
 | `OW_FATIGUE_TIMED` | 生物（浮点）：限时疲乏到什么游戏时间（需求 633，引擎写） |

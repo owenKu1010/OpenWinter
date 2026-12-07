@@ -155,6 +155,8 @@ public static partial class SpellbookRequests
         if (r.Element("rename") != null) ForkPlaces.Rename(r.Player, r.Int("rename", -1), r.Str("name"));
         bool picked = r.Element("pick") != null && ForkPlaces.Pick(r.Player, r.Int("pick", -1));
         SendPicks(r.World, r.Player, r.Player, ForkPickAsk.Places, false);
+        // request 692: a vehicle waiting for its destination takes the answer
+        if ((picked || r.Element("cancel") != null) && ForkVehicles.Answered(r.World, r.Player, picked ? ForkPlaces.Picked(r.Player) : -1)) return;
         if (picked || r.Element("cancel") != null) ForkPickAsk.Answered(r.World, r.Player, ForkPickAsk.Places);
     }
 
