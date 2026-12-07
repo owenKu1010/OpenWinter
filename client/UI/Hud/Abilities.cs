@@ -684,7 +684,7 @@ public sealed class AbilityUser
             case "spell":
             {
                 var info = Casting.Info.GetValueOrDefault(s.Id);
-                var counts = Book.SpellUses(s.Id, s.Class, s.Meta);
+                var counts = Book.SpellUses(info is { Master: >= 0 } ? info.Master : s.Id, s.Class, s.Meta);   // a sub-spell spends its master's
                 string cls = Book.ClassNames.GetValueOrDefault(s.Class, "");
                 string spellName = info != null ? Kit.NwnText.Strip(info.Name) : $"Spell {s.Id}";
                 // A slot that arms Sudden / Instant metamagic first says so in its name, and greys out when one has no uses left.

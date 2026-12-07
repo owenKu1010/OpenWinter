@@ -1937,6 +1937,23 @@ public partial class RadialMenu : Control
             e.Look = e.Look! with { Uses = ready };
             e.Detail = UiLanguage.F("{0} of {1} ready", ready, total);
             e.Disabled = ready == 0;
+            // Request 773: a spell with sub-spells opens them instead; each can go on the quickbar and spends this spell's use.
+            if (Casting.Info.GetValueOrDefault(s.Spell)?.Subs is { Length: > 0 } subs)
+            {
+                var item = t == null ? _inventoryItem : null;
+                e.Act = null;
+                e.Open = () => subs.Select(part =>
+                {
+                    int partTypes = Casting.Info.GetValueOrDefault(part)?.TargetType ?? types;
+                    var p = SlotEntry(new BarSlot { Kind = "spell", Id = part, Class = s.Class, Meta = s.Meta }, t == null ? null : Given(partTypes, t));
+                    if (item != null)
+                    {
+                        uint targetId = item.Id;
+                        p.Act = () => Session.Request("cast-spell", new { spell = part, @class = s.Class, meta = s.Meta, target = targetId });
+                    }
+                    return p;
+                }).ToList();
+            }
             return e;
         }).ToList();
 

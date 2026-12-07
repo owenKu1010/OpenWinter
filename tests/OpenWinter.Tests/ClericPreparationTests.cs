@@ -305,6 +305,31 @@ public class ClericPreparationTests
     }
 
     [Fact]
+    public void ASubSpellIsCastWithItsMastersSlot()
+    {
+        var w = Make();
+        var src = new MemorySource("sub spells");
+        var rows = w.Resources.TwoDA("spells");
+        var text = new StringBuilder("2DA V2.0\n\n    " + string.Join(" ", rows.Columns) + " Master SubRadSpell1\n");
+        for (int r = 0; r < rows.RowCount; r++)
+            text.Append(r).Append("  ").Append(string.Join(" ", rows.Columns.Select(col => rows.Get(r, col) is { Length: > 0 } v ? v : "****")))
+                .Append(r == Burn ? " " + Prayer : " ****").Append(r == Prayer ? " " + Burn : " ****").Append('\n');
+        src.Set(ResKey.Of("spells", ResType.TwoDA), Encoding.UTF8.GetBytes(text.ToString()));
+        w.Resources.AddFirst(src);
+        w.Resources.ClearCaches();
+        var c = Caster(Cleric);
+        Assert.Null(Prepare(w, c, 3, 0, Prayer));
+        CreatureRules.RestoreSpells(w, c);
+        Assert.Equal((Prayer, -1), (SpellSlots.MasterOf(w, Burn), SpellSlots.MasterOf(w, Prayer)));
+        var slot = SpellSlots.Find(w, c, Burn, SpellSlots.MetaAny, Cleric, 0, false, true)!;
+        SpellSlots.Spend(w, c, slot);
+        Assert.False(c.Classes[0].Memorized[3][0].Ready);
+        c.SpellAbilities.Add(new SpellAbility { Spell = Prayer, Ready = true, CasterLevel = 5 });
+        var ability = SpellSlots.Find(w, c, Burn, SpellSlots.MetaAny, NwRules.ClassInvalid, 0, false)!;
+        Assert.Equal(Prayer, ability.Ability!.Spell);
+    }
+
+    [Fact]
     public void ASetOfSpellsOfAnotherListCanBeTheConversionsTarget()
     {
         var w = Make();

@@ -6,7 +6,9 @@ using Godot;
 namespace OpenWinter.Client.UI;
 
 /// <summary>A castable spell as the spellbook and quickbar know it.</summary>
-public sealed record SpellInfo(int Spell, string Name, string Icon, int TargetType, bool Hostile);
+/// <param name="Subs">The sub-spells it is cast as (request 773); null or empty for none.</param>
+/// <param name="Master">The spell this is a sub-spell of, whose slots and uses it spends; -1 for none.</param>
+public sealed record SpellInfo(int Spell, string Name, string Icon, int TargetType, bool Hostile, int[]? Subs = null, int Master = -1);
 
 /// <summary>
 /// Casting from the client: self-only spells go off at once; others enter targeting mode and the
