@@ -320,7 +320,17 @@ public static class LegacyDiscovery
             .Where(a => a is { Kind: "SPELL", PerDay: -1 }).Select(a => LegacyAbilities.SpellOf(w, a!.Param1)).Where(s => s >= 0).ToHashSet();
         foreach (var e in c.Effects.Where(x => x.Creator == c.Id && lasting.Contains(x.SpellId)).ToList()) effects.RemoveOnly(c, e);
         foreach (var p in item.Properties.Where(p => p.Tag == LegacyAbilities.PropertyTag).ToList()) effects.RemoveItemProperty(item, p);
-        bool Ours(string name) => name.StartsWith("OW_LEG_", StringComparison.Ordinal);
+        // what its abilities brought into the world goes with them
+        if (LegacyAbilities.IsMounted(item)) ForkOwnedMounts.Dismiss(w, c, item.Locals.Ints[LegacyAbilities.MountedLocal]);
+        foreach (var companion in w.AllObjects.OfType<Creature>().Where(x => x.Master == c.Id && !x.IsDestroyed && x.Locals.Ints.GetValueOrDefault(LegacyAbilities.CompanionLocal) > 0).ToList())
+            w.Destroy(companion);
+        bool mind = LegacyAbilities.Slots(w, item).Any(s => LegacyAbilities.Read(w, s.Row) is { Kind: "SCRIPT", Param1: "sentient" });
+        string[] minds =
+        [
+            LegacyAbilities.ItemIntLocal, LegacyAbilities.ItemWisLocal, LegacyAbilities.ItemChaLocal, LegacyAbilities.ItemLawLocal, LegacyAbilities.ItemGoodLocal,
+            LegacyAbilities.ItemEgoLocal, LegacyAbilities.ItemMasterLocal, LegacyAbilities.ItemTriedLocal, LegacyAbilities.ItemWarnedLocal,
+        ];
+        bool Ours(string name) => name.StartsWith("OW_LEG_", StringComparison.Ordinal) || mind && minds.Contains(name);
         foreach (var name in item.Locals.Ints.Keys.Where(Ours).ToList()) { item.Locals.Ints.Remove(name); item.Locals.Touch(name); }
         foreach (var name in item.Locals.Floats.Keys.Where(Ours).ToList()) { item.Locals.Floats.Remove(name); item.Locals.Touch(name); }
         foreach (var name in item.Locals.Strings.Keys.Where(Ours).ToList()) { item.Locals.Strings.Remove(name); item.Locals.Touch(name); }
