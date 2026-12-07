@@ -19,6 +19,7 @@
 
 | ApiLevel | 内容 |
 |---|---|
+| 310 | 需求 573（战斗警觉，PHB2 第 76 页，G2）：在战斗专注中、有战斗警觉专长（26021）、COMBATFORMS 选新版时，看得到相邻（中心 7.5 尺内，斜角格也算）活着的生物的确切目前／最大生命值：目标框（HUD 的 target）直接带数字；脚本问 `OpenWinter.CanSeeExactHitPoints`（`OW_CanSeeExactHitPoints(观看者, 生物)`）。需求 600（种族直接给灵能力量，完全灵能第 149 页螳螂人，B2）：`fork_psigrant` 加选填栏 Race（racialtypes 列号；Class 空时用）、Uses（每日次数，空＝1；没有显能职业就没有灵能点可花）、ManifesterLevel（`HD/2` 或 `HALF`＝生命骰的一半至少 1，数字，空＝生命骰）、DcAbility（0 力量…5 魅力，空＝魅力）；Level 在这种列里是生命骰数。种族列照 `fork_spelllike` 的办法变成类法术能力（进法术书的特殊能力、能施放、`GetHasSpell` 数得到、休息恢复，约每秒对一次，不存档），施放时把显能者等级写进生物整数 `OW_PSI_ML`、位阶写进 `OW_PSI_LEVEL`，灵能脚本照读。旧资料（有 Class 的列）照读不变；只在 PnP。 |
 | 296 | 需求 585（次级法纹的使用限制，MoE 第 122 页，K2）：物品有整数 OW_SCHEMA（该法纹法术的环数，由做它的脚本写）时，只有「它的施放法术在自己某个职业的法术列表上（或职业额外法术列表给的使用权）」且「读得懂」的生物能激活：读懂＝法术辨识检定 DC 20＋环数，过一次就记在物品上（OW_SCHEMA_READ 记生物号），失败后要法术辨识加值比上次失败时更高才能再试（OW_SCHEMA_FAIL_<生物号>）。只在书上规则（PnP）。没有新脚本函数，不影响旧存档。需求 585 |
 | 295 | 需求 534（符文环 Craft Rune Circle，石之族裔第 168 页，K2）：脚本在地上刻一个固定的魔法圆：`OpenWinter.RuneCircleCreate`（造者、位置、fork_runecircle 的 Label、半径尺数，回置放物；造者种族不符、没这个环＝无效对象）。圆是标签 OW_RUNECIRCLE 的置放物，随区域存档，有生命值（表的 HP 栏，默认 60），被毁效果就没了，能被看见、攻击。站在圆里的生物（Races 栏指定的种族，空＝人人）每秒得到它的效果，走出去或圆被毁就拿掉，效果打 OW_RUNE_<Label> 标签。表 `fork_runecircle`：Label、Name、Radius（尺）、Races、Maker（谁能刻）、HP、Appearance、Attack（攻击士气加值）、ACDeflect（AC 偏斜加值，原文「对邪恶」暂不分）、SaveAll（全豁免抗力）、SkillMod、Immune。让区内施法带超魔、额外召唤、给类法术能力的环还没做。`OpenWinter.RuneCircleLabel`、`OpenWinter.RuneCircleCount` 查询。不影响旧存档。需求 534 |
 | 294 | 需求 553 第二级客户端：背包窗口（现代界面）在库存视图 fourArms 为真（或槽 20、21 里有东西）时多画两个武器格（右手2＝槽 20、左手2＝槽 21），装备请求照旧送槽号；整模外观里槽 20、21（ItemVisual.Slot＝0x100000／0x200000）的武器挂在 rhand2、lhand2，取代第一级的复制主副手外观，格子空着第二对手就空着。经典界面（--ui classic）的背包还没画这两格。需求 553 |
@@ -363,6 +364,7 @@
 | `OpenWinter.NearestExit` | 生物 | 它所在区域里通往别的区域的最近的门或转场，要站的位置；没有＝无效位置。`OW_NearestExit`。 |
 | `OpenWinter.RuneCircleCreate` | 造者、位置、Label、半径（尺，0＝表的） | 在位置刻一个符文环（fork_runecircle 的一行），回置放物；没这个环、没这个位置、造者种族不合 Maker＝无效对象。需求 534。`OW_RuneCircleCreate`。 |
 | `OpenWinter.RuneCircleLabel` | 对象 | 它是哪个符文环（Label）；不是立着的符文环＝空字符串。`OW_RuneCircleLabel`。 |
+| `OpenWinter.CanSeeExactHitPoints` | 观看者、生物（先推观看者） | 1＝观看者因战斗警觉知道这个生物的确切生命值（专注中、有专长、COMBATFORMS 新版、对方相邻且活着）；否则 0。`OW_CanSeeExactHitPoints`（需求 573） |
 | `OpenWinter.RuneCircleCount` | 生物 | 它站在几个符文环里、得到几个环的效果。`OW_RuneCircleCount`。 |
 | `OpenWinter.PathTrap` | 生物、目标位置、第几个（0＝最近） | 这一段路上已布设的陷阱：路径穿过的陷阱触发器、路旁 1.5 米内有陷阱的门与放置物；不管有没有被发现。没有＝无效对象。`OW_PathTrap`。 |
 | `OpenWinter.Fatigue` | 生物、等级（0 治好休息能消的那部分；1 累一次：没事变疲乏、已疲乏变力竭；2 直接力竭） | 之后的等级 0–2；−1 经典规则（什么都没做，脚本自己套 PRC 的效果）；−2 不是生物；−3 不会累（不死、构装）或已死。需求 178：走 `ForkFatigue`（疲乏 −2 力量敏捷、不能跑不能冲锋；力竭 −6、半速），用来换掉 PRC 的 `EffectFatigue`／`EffectExhausted`。环境造成的疲乏（冷热、口渴、高处）治不掉，原因没了才消。包装 `OW_Fatigue`。 |
@@ -3266,7 +3268,7 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 | `fork_inc_ability` | Class Level Kind Value Align Items Type Flat | 三个魂器职业的职业能力：Kind＝RAPID（魂能师快速塑魂，Value＝每天次数）、REBIND（图腾师重链图腾灵魂融合，每天次数）、DEFENSE（天魂者魂能防护：Align＝LG／CG／LE／CE，Items 同 fork_meld_bonus 的 Immune:）；同职业同 Kind 取等级已到的最后一行。由 `newsys_g9_feats.py` 生成 |
 | `fork_psionics` | Class Book Powers Ability | 灵能职业 |
 | `fork_powers` | Spell Script Augment Augment2 Choices Action Cost Remote AmountMin AmountMax AugmentAction AugmentActionAt Augment2ActionAt | 有脚本的灵能。Augment2＝第二种强化每档点数；Choices＝选项表名（Label Value）；Action＝Swift、Immediate、Move、Free、FullRound（空＝标准动作）；Cost＝基本点数（空＝2×位阶−1）；Remote＝1：可在远程观看的感应器上显现（见“远程观看与认识的生物”）；AmountMin、AmountMax＝显现时填的数值上下限（数字或 ML，见“灵能点、灵能集中、显现选项”）；AugmentAction＝强化花到门槛时改用的动作（Standard 或 Action 认的名字），门槛是 AugmentActionAt（第一种强化的点数）或 Augment2ActionAt（第二种强化的点数），按显现者当前选的强化判断。Augment 之后各栏可不填 |
-| `fork_psigrant` | Class Level Spell PowerLevel | 职业到这一级直接会的灵能，不占已知名额（PowerLevel 空＝灵能表的位阶；只在 PnP 读） |
+| `fork_psigrant` | Class Level Spell PowerLevel Race Uses ManifesterLevel DcAbility | 职业到这一级直接会的灵能，不占已知名额（PowerLevel 空＝灵能表的位阶；只在 PnP 读）。Race、Uses、ManifesterLevel、DcAbility 选填（需求 600）：Class 空而 Race 有值＝该种族到 Level 个生命骰时得到这个灵能类法术能力，每天 Uses 次（空＝1），显能者等级照 ManifesterLevel；见 ApiLevel 310 |
 | `fork_psifeats` | Feat Points | 有该专长就多这么多灵能点（只在 PnP 读） |
 | `fork_psibonus` | Class Base Divisor | 接口 102：Class 这个职业给灵能点（奇迹创造者，崇善之书 p.62）：（Base 职业等级＋Class 等级）÷Divisor，灵能术士 2、灵能武士 3；同一 Class 只取最好的一行，不同 Class 相加。只在 PnP 读 |
 | `fork_featskills` | Feat Class Skill | 有该专长时，升该职业把这项技能当本职（Class 空＝任何职业；只在 PnP 读） |

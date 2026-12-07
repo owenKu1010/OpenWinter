@@ -14,6 +14,8 @@ public sealed class SpellAbility
     public int DcAbility = -1;
     /// <summary>The fork_spelllike.2da row that gave this entry, or -1 (request 412).</summary>
     public int TableRow = -1;
+    /// <summary>A psi-like ability (request 600): casting it leaves OW_PSI_ML and OW_PSI_LEVEL for the power's script. Not saved.</summary>
+    public bool Psionic;
 }
 
 /// <summary>
