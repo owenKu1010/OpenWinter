@@ -272,6 +272,8 @@ public sealed partial class EffectSystem : IWorldSystem
         // A Dragon Ascendant keeps its form whatever another does to it; its own magic still works (ForkDragons).
         if ((e.Type == k["EFFECT_TYPE_POLYMORPH"] || e.Type == NwRules.EffectPetrify) && target is Creature form
             && e.Creator != form.Id && ForkDragons.KeepsItsForm(_world, form, e.Type == NwRules.EffectPetrify)) return false;
+        // A plant (MM 3.5) is immune to polymorph: another's doesn't take (ForkPlantTraits).
+        if (e.Type == k["EFFECT_TYPE_POLYMORPH"] && target is Creature plant && ForkPlantTraits.RefusesForm(_world, plant, e)) return false;
         if ((e.Type == k["EFFECT_TYPE_POLYMORPH"] || e.Type == NwRules.EffectPetrify) && target is Creature reverting && e.Creator != reverting.Id
             && ForkDragons.RevertsForm(_world, reverting, e.Type == NwRules.EffectPetrify))
         {
