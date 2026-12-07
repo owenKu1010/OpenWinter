@@ -142,7 +142,7 @@ public sealed partial class ForkFlight : IWorldSystem
     public static int ArmouredSpeed(int feet) => (feet * 2 + 14) / 15 * 5;
 
     /// <summary>Medium armour starts at a base AC of 4.</summary>
-    public static bool SlowedByArmour(World w, Creature c) => c.PolymorphForm == null && CreatureRules.ArmourBaseAC(w, c) >= 4;
+    public static bool SlowedByArmour(World w, Creature c) => c.PolymorphForm is not { GearLocked: true } && CreatureRules.ArmourBaseAC(w, c) >= 4;
 
     public static int SpeedFeet(World w, Creature c)
     {

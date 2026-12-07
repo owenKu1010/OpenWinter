@@ -27,6 +27,10 @@ public sealed class PolymorphState
     public bool ChangeBackShown;
     /// <summary>The hidden temporary hit points HPBONUS gave, or null.</summary>
     public Effect? Bonus;
+    /// <summary>What a shape change (<see cref="ForkShift"/>) adds to the polymorph, or null.</summary>
+    public ShiftState? Shift;
+    /// <summary>Nothing may be equipped or unequipped.</summary>
+    public bool GearLocked => Shift?.GearKept != true;
 
     /// <summary>A stored item the creature still has (not destroyed, not taken by someone else meanwhile).</summary>
     public bool StillHeld(Creature c, Item item) => !item.IsDestroyed && item.Possessor == c.Id && item.Area == null;
@@ -85,6 +89,16 @@ public sealed partial class EffectSystem
             c.PolymorphForm!.Row = -1;   // no polymorph.2da row to read abilities from
             return;
         }
+        // Request 657: a shape change by a profile.
+        if (e.Strings.Length > 3 && e.Strings[3] is { } shape && shape.StartsWith(ForkShift.Mark, StringComparison.Ordinal))
+        {
+            if (ForkShift.Read(_world, c, shape) is not { } read) return;
+            bool chosen = ForkShift.Chosen(read.Rules, shape);
+            StartPolymorphNow(k, e, c, read.Row, 0, read.State, slot => ForkShift.Leaves(read.Rules, read.State, slot, chosen));
+            c.PolymorphForm!.Row = -1;
+            ForkShift.PutOnLook(_world, c, read.State, read.Rules, read.Utc);
+            return;
+        }
         var table = _world.Resources.TwoDA("polymorph");
         int row = e.Ints[0];
         if (row < 0 || row >= table.RowCount) return;
@@ -95,13 +109,16 @@ public sealed partial class EffectSystem
         ev?.After();
     }
 
-    void StartPolymorphNow(EffectConstants k, Effect e, Creature c, OpenWinter.Aurora.Formats.TwoDA table, int row)
+    void StartPolymorphNow(EffectConstants k, Effect e, Creature c, OpenWinter.Aurora.Formats.TwoDA table, int row,
+        ShiftState? shift = null, Func<int, bool>? leaves = null)
     {
         CreatureRules.EnsureInit(_world, c);
         ForkSizeChange.End(_world, c);                                   // a new shape is the size it is
         var prior = c.PolymorphForm;
+        if (prior?.Shift is { Before: not null } worn) ForkShift.TakeOffLook(_world, c, worn);
         var p = new PolymorphState
         {
+            Shift = shift,
             Row = row, EffectId = e.UniqueId,
             Str = table.GetInt(row, "STR", 0), Con = table.GetInt(row, "CON", 0), Dex = table.GetInt(row, "DEX", 0),
             NaturalAC = table.GetInt(row, "NATURALACBONUS", 0),
@@ -115,6 +132,15 @@ public sealed partial class EffectSystem
             DestroyForm(c, prior);
             foreach (var kv in prior.Stored) p.Stored[kv.Key] = kv.Value;
         }
+        // What stays on this time comes back out of store first.
+        if (leaves != null)
+            foreach (var (slot, item) in p.Stored.ToList())
+                if (!leaves(slot) && p.StillHeld(c, item) && !c.Equipment.ContainsKey(slot))
+                {
+                    p.Stored.Remove(slot);
+                    c.Equipment[slot] = item;
+                    _world.Inventory.EquipmentChanged(c, item, EquipSlot.Index(slot));
+                }
         c.PolymorphForm = p;
         if (prior != null)
             RemoveLinks(c, c.Effects.Where(x => x != e && x.Type == e.Type && x.LinkId != e.LinkId).ToList());
@@ -122,6 +148,7 @@ public sealed partial class EffectSystem
         // Everything equipped leaves its slot; the creature still possesses it.
         foreach (var (slot, item) in c.Equipment.ToList())
         {
+            if (leaves != null && !leaves(slot)) continue;
             c.Equipment.Remove(slot);
             if (item.IsDestroyed) continue;
             if (p.Stored.TryGetValue(slot, out var earlier) && p.StillHeld(c, earlier))
@@ -206,6 +233,7 @@ public sealed partial class EffectSystem
         if (resref.Length == 0) return;
         var item = _world.Items.FromBlueprint(resref.ToLowerInvariant());
         if (item == null) return;
+        if (c.Equipment.ContainsKey(slot)) return;   // kept gear
         _world.Register(item);
         item.Possessor = c.Id;
         c.Equipment[slot] = item;
@@ -361,6 +389,7 @@ public sealed partial class EffectSystem
         if (c.PolymorphForm is not { } p) return;
         UnpolymorphEvent(c);
         c.PolymorphForm = null;
+        if (p.Shift is { Before: not null } shape) ForkShift.TakeOffLook(_world, c, shape);
         if (p.Bonus is { } bonus && c.Effects.Contains(bonus)) RemoveOnly(c, bonus);
         DestroyForm(c, p);
         foreach (var (slot, item) in p.Stored)
@@ -466,6 +495,7 @@ public sealed partial class EffectSystem
     {
         if (c.PolymorphForm is not { } p) return;
         c.PolymorphForm = null;
+        if (p.Shift is { Before: not null } shape) shape.Before.PutOn(c);
         DestroyForm(c, p);
         foreach (var item in p.Stored.Values.ToList())
             if (p.StillHeld(c, item)) _world.Destroy(item);
