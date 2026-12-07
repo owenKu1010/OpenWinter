@@ -48,6 +48,7 @@ public sealed class ForkRulesInfo : IWorldSystem
             canSetMatmode = ForkMaterials.CanSet(w, c),
             systems,
             templates,
+            handbookCards = ForkHandbook.Cards(w),
             la = new { total = ForkTemplates.TotalLA(w, c), pnp = ForkLevelAdjustment.UsesPnp(w, c.Race) },
         };
     }

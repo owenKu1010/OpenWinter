@@ -411,4 +411,17 @@ public class ForkMiscApi393Tests
         var rules = (CreatureCombatRules)s.Combat.Rules;
         Assert.Equal(expected, rules.StrengthDamage(rules.Context(s.Pc, s.Foe(1, 0), weapon, false, new HighDice()), rules.Stats(weapon)));
     }
+
+    /// <summary>679: only a card with a row runs, and rules-info lists them.</summary>
+    [Fact]
+    public void HandbookCardsComeFromTheTable()
+    {
+        using var s = new Scene();
+        Assert.Empty(ForkHandbook.Cards(s.W));
+        Assert.False(ForkHandbook.Use(s.W, s.Pc, 5));
+        Table(s, "fork_handbook", "Label Card Script\n0 Area 42 zh_hb_area\n1 Shadow 5 zh_hb_shadow");
+        Assert.Equal([5, 42], ForkHandbook.Cards(s.W));
+        Assert.True(ForkHandbook.Use(s.W, s.Pc, 42));
+        Assert.False(ForkHandbook.Use(s.W, s.Pc, 8));
+    }
 }

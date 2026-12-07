@@ -191,6 +191,14 @@ public static class PrcRites
         return convo.Start(pc, pc, Base, true);
     }
 
+    /// <summary>Request 679: closes PRC8's handbook conversation when that is what the player has open.</summary>
+    internal static void CloseHandbook(Conversations.ConversationService convo, Creature pc)
+    {
+        if (convo.SessionOf(pc) is not { } s || !IsRite(pc, s) || pc.Locals.Strings.GetValueOrDefault(ScriptLocal) != "prc_switchesc") return;
+        pc.Locals.Ints["DynConv_AllowAbort"] = 1;
+        convo.Stop(pc);
+    }
+
     /// <summary>The client's PRC options button (the handbook, DialogPanel.Options): PRC8's options conversation, as its feat opens it.</summary>
     [Requests.ClientRequest("prc-options")]
     static void OptionsRequest(Requests.Request r) => OpenHandbook(r);
