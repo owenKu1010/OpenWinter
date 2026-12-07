@@ -23,6 +23,7 @@ public sealed partial class CreatureCombatRules
         {
             ab += SizeAttackModifier(c.Size); // touch attacks don't get it in the original
             ab += WeaponAttackBonus(a);
+            ab += OpenWinter.Game.Rules.ForkMaterial.AtkMod(_w, WeaponItem(a), Enhancement(a));   // request 581: material AtkMod, always-masterwork +1
             ab += FeatAttackBonus(a, s);
             ab += ModeAttackModifier(a, s);
             ab += TwoWeaponModifier(a);

@@ -253,6 +253,8 @@ public static partial class ForkReduction
                 traits |= Alignment(p) | Material(p);
                 if (p.Type == CombatK.IpEnhancement) enhancement = Math.Max(enhancement, CreatureRules.PropertyValue(w, p));
             }
+        // Request 581: the material row of the weapon (or of its ammunition) says what the blow counts as (DrBypass).
+        traits |= ForkMaterial.Traits(w, launched && a.Ammo != null ? a.Ammo : rules.WeaponItem(a));
         if (enhancement >= 1) traits |= BlowTraits.Magic;
         if (enhancement >= 6) traits |= BlowTraits.Epic;
 

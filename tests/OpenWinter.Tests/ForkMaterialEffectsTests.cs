@@ -1,0 +1,82 @@
+using System.Text;
+using OpenWinter.Aurora.Formats;
+using OpenWinter.Aurora.Resources;
+using OpenWinter.Game;
+using OpenWinter.Game.Combat;
+using OpenWinter.Game.Objects;
+using OpenWinter.Game.Persistence;
+using OpenWinter.Game.Rules;
+using Xunit;
+
+namespace OpenWinter.Tests;
+
+/// <summary>Requests 580, 581, 584: the optional fork_material columns (AtkMod, DmgMod, DmgAdd, DrBypass, AcMod, MasterworkMade, Hardness/HpInch, ColdSave, ColdArcaneFree).</summary>
+public class ForkMaterialEffectsTests
+{
+    const string Materials = """
+2DA V2.0
+
+   Label Name Weap Note Hardness HpInch AtkMod DmgMod DmgAdd DrBypass AcMod MasterworkMade ColdSave ColdArcaneFree
+0 bronze 青铜 1 x 9 30 -1 -1 **** **** **** **** **** ****
+1 blue_ice 冰精 1 x 10 20 **** **** slashing:1;fire:1d6 silver+good **** **** 1 1
+2 wildwood 荒木 1 x **** **** **** **** **** **** -1 1 **** ****
+""";
+
+    static World Make(bool classic = false)
+    {
+        var rm = ResMan.ForModule(TestData.Paths, Path.Combine(TestData.Config!.GameRoot, "data/nwm/Prelude.nwm"));
+        var source = new MemorySource("materialfx");
+        source.Set(ResKey.Of(ForkMaterial.Table, ResType.TwoDA), Encoding.UTF8.GetBytes(Materials));
+        rm.AddFirst(source);
+        rm.ClearCaches();
+        var w = new World(rm);
+        if (classic) w.Module.Locals.Ints[OpenWinter.Game.Skills.SkillSystem.ClassicRulesVariable] = 1;
+        w.Register(w.Module);
+        return w;
+    }
+
+    static Item Made(string label)
+    {
+        var t = new GffStruct(0);
+        t.SetString(ForkMaterial.MaterialField, label);
+        return new Item { BaseItem = 1, Template = t };
+    }
+
+    [DataFact]
+    public void TheColumnsAreRead()
+    {
+        var w = Make(); using var _ = w.Resources;
+        Assert.Equal(-1, ForkMaterial.AtkMod(w, Made("bronze"), 0));
+        Assert.Equal(-1, ForkMaterial.DmgMod(w, Made("bronze")));
+        Assert.Equal((9, 30), ForkMaterial.Durability(w, Made("bronze")));
+        Assert.Null(ForkMaterial.Durability(w, Made("wildwood")));
+        Assert.Equal(BlowTraits.Silver | BlowTraits.Good, ForkMaterial.Traits(w, Made("blue_ice")));
+        Assert.Equal(BlowTraits.None, ForkMaterial.Traits(w, Made("bronze")));
+        Assert.Equal(-1, ForkMaterial.AcMod(w, Made("wildwood")));
+        Assert.True(ForkMaterial.AlwaysMasterwork(w, Made("wildwood")));
+        Assert.Equal(1, ForkMaterial.AtkMod(w, Made("wildwood"), 0));
+        Assert.Equal(0, ForkMaterial.AtkMod(w, Made("wildwood"), 1));   // an enhancement already gives the +1
+    }
+
+    [DataFact]
+    public void ExtraDamageFollowsTheKindOfTheWeapon()
+    {
+        var w = Make(); using var _ = w.Resources;
+        var slash = ForkMaterial.DmgAdd(w, Made("blue_ice"), CombatK.DamageSlashing).ToList();
+        Assert.Equal(2, slash.Count);
+        Assert.Contains(slash, e => e.Type == CombatK.DamageSlashing && e.Flat == 1);
+        Assert.Contains(slash, e => e.Type == CombatK.DamageFire && e.Dice == 1 && e.Faces == 6);
+        var club = ForkMaterial.DmgAdd(w, Made("blue_ice"), CombatK.DamageBludgeoning).ToList();
+        Assert.Single(club);
+    }
+
+    [DataFact]
+    public void TheClassicRulesIgnoreIt()
+    {
+        var w = Make(classic: true); using var _ = w.Resources;
+        Assert.Equal(0, ForkMaterial.DmgMod(w, Made("bronze")));
+        Assert.Equal(BlowTraits.None, ForkMaterial.Traits(w, Made("blue_ice")));
+        Assert.Empty(ForkMaterial.DmgAdd(w, Made("blue_ice"), CombatK.DamageSlashing));
+        Assert.Null(ForkMaterial.Durability(w, Made("bronze")));
+    }
+}

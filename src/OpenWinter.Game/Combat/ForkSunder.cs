@@ -123,6 +123,11 @@ public static class ForkSunder
         bool metal = hardness >= 10;
         if (material == Adamantine && metal) hp = hp * 4 / 3;
         if (MaterialHardness.TryGetValue(material, out int own) && (metal || material is not (Adamantine or Mithral or 5 or 9 or 14 or 15))) hardness = own;
+        if (Rules.ForkMaterial.Durability(w, item) is { } made)   // request 581: Hardness and HpInch of the fork_material row (the base is steel 30 a inch, wood 10)
+        {
+            if (made.HpInch > 0) hp = Math.Max(1, hp * made.HpInch / (metal ? 30 : 10));
+            hardness = made.Hardness;
+        }
         int plus = Enhancement(w, item);
         return new Durability(hardness + 2 * plus, hp + 10 * plus);
     }
