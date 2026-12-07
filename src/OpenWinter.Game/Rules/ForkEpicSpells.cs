@@ -190,7 +190,8 @@ public static class ForkEpicSpells
     {
         if (!Knows(w, c, s)) return false;
         int left = c.Locals.Ints.GetValueOrDefault(ClassResources.EpicSlotsLocal), max = Math.Max(0, ClassResources.EpicSlotLimit(w, c));
-        if (left > max) Slots(c, left = max);
+        // Under the ability-score switch the limit is not known here (it reads 0): leave PRC8's count alone.
+        if (left > max && w.Module.Locals.Ints.GetValueOrDefault("PRC_EPIC_PRIMARY_ABILITY_MODIFIER_RULE") == 0) Slots(c, left = max);
         if (left < 1) return false;
         if (w.Module.Locals.Ints.GetValueOrDefault("PRC_EPIC_XP_COSTS") != 0 && s.CastingXp > 0
             && c.Experience - s.CastingXp < ItemCrafting.XpFloor(w, c)) return false;
