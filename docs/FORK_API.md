@@ -473,6 +473,7 @@
 | `OpenWinter.RollInt` | 编号、栏位 | kind（1 攻击 2 重击确认 3 豁免）／roll／bonus／dc／success／spell／save／age；没有为 -1。包装 `OW_RollInt` |
 | `OpenWinter.RollObject` | 编号、0 掷骰者／1 对象 | 对象。包装 `OW_RollObject` |
 | `OpenWinter.RollAgain` | 编号 | 重掷，新结果取代旧的：0 没有这次掷骰；1 结果不变；2 变了且已照做（退回或补上伤害、移除豁免掉的法术效果）；3 变了但做不了（目标已死，或失败后没有可补的伤害）。命中附带效果（毒等）不重放；不愿意的目标的法术抗力和意志豁免由祈愿脚本先做。包装 `OW_RollAgain` |
+| `OpenWinter.MimicVoice` | 生物, 模仿对象 | 需求 695：用听过的某个生物的嗓音说话（对象无效＝恢复自己的）。1 成功；0 没有能力或没听过。给怪物脚本用，玩家用 `/mimic` |
 | `OpenWinter.DriveIntoHazard` | 生物、危险点、秒 | 不管下什么命令，把生物赶进那个危险点：到了之后悬崖按落差坠落（ForkFall）、火 1d6 火伤，熔岩照它自己的接触规则。回 1，不行回 0。包装 `OW_DriveIntoHazard` |
 | `OpenWinter.ForceRetreat` | 生物、对象、秒数 | 需求 564 第 1 条：生物在这些秒内无论玩家下什么命令都向远离那个对象的方向跑（每秒清一次动作队列再补一段跑）；死了、离开区域、时间到就结束。生物整数 `OW_RETREAT_UNTIL`（世界秒数）可读。1 做了，0 做不到。ow_inc 的 `OW_ForceRetreat` |
 | `OpenWinter.RecheckDeath` | 生物 | 需求 626 第 4 条：低于死亡门槛的生物当场死亡（改小 `OW_DEATH_LOWER` 之后调）。1 死了，0 没有。ow_inc 的 `OW_RecheckDeath` |
@@ -897,6 +898,8 @@
 | `cheat-time` | `{hour?}`（0–23）`{moon?}`（0–7，0 朔 4 望） | 改时间（只往前走）；moon 按整天走到那个月相 |
 | `cheat-weather` | `{weather?}`（0 晴 1 雨 2 雪，-1 还原；室内回 failed）`{cold? heat? dust?`（0–5）`altitude?`（0–3）`wind?`（0–6）`lava?`（0–2）`}` | 玩家所在区域；后几项写区域变量（`OW_COLD` 等），0 拿掉。熔岩伤害要含 `ForkLava` 的版本 |
 | `cheat-nearby` | 无 | 回通知 `cheat-nearby {objects:[{id,name,kind}]}`：20 米内的生物和放置物（kind＝creature／placeable），近的在前，最多 60 |
+| `mimic-list` | 无 | 需求 695：回通知 `mimic-list {able, wearing, heard:[{id,name}]}`（wearing＝正在模仿的对象编号，0 无） |
+| `mimic-set` | target | 需求 695：模仿听过的某个生物（0＝恢复自己的嗓音）；回通知 `mimic-list` |
 | `cheat-planes` | 无 | 回通知 `cheat-planes {planes:[{id,areas}]}` |
 | `cheat-wait` | `{days}`（1–365）或 `{rounds}`（1–14400） | 时钟往前走，持续时间、冷却、按天算的东西照算；休息才回的次数不回（用 cheat-restore） |
 | `cheat-craft-finish` | 无 | 进行中的打造、移植、仪式立刻完工（狗头人仪式仍要宝石）；什么都没有回 `none` |
@@ -2759,6 +2762,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_WALL` `OW_WALL_AREA` | 脚本造的墙（接口 241）：放置物字符串 `OW_WALL`＝长、高、厚（米）、剩余秒数（0＝不会到期）、可选的第五个数（接口 291：1 可穿过、2 可看穿、3 两样）；区域整数 `OW_WALL_AREA`＝1 表示这区域造过墙（读档后去那里找）。由 `ForkWall` 写，用 `OpenWinter.MakeWall`。 |
 | `OW_WALL_BREAK` `OW_WALL_WEAK` | 墙（放置物）局部字符串（需求 417 第 7 项）：`OW_WALL_BREAK`＝一串法术号（逗号隔开），带这些法术号的伤害打到墙上它当场倒；`OW_WALL_WEAK`＝「DAMAGE_TYPE_* 位 百分比」（分号隔开几组），那些类型的伤害按百分比算。用 `OpenWinter.WallBreakers`、`OpenWinter.WallWeakness` 改，随墙存档。 |
 | `OW_KILL_SPELL` | 死者（生物或放置物、门）局部整数（需求 677 G）：杀死它的法术／祈唤在 spells.2da 的行号＋1；不是法术杀的没有。引擎在死亡时写，OnDeath 和 `CreatureDied` 时已经在。C#：`HitPoints.KillingSpell(o)`（没有为 -1） |
+| `ZH_VOICE_MIMICRY`／`OW_VOICE_MIMICRY` | 生物局部整数（需求 695，蓝龙声音模仿）：大于 0 时可模仿听过的嗓音（最近 20 个，不存档）。聊天 `/mimic 名字`、`/mimic off`。听者各做一次意志豁免（DC 10＋½HD＋魅力调整），失败看到被模仿者名字，成功看到「真名（模仿某某）」；归 0 自动还原 |
 | `OW_CHEAT_SPAWN` | 生物局部整数 1：作弊台 `cheat-spawn` 生的（需求 687），`cheat-despawn` 清它们 |
 | `OW_CHEAT_FREECRAFT` | 生物局部整数 1（需求 687 M）：打造、移植不花金钱和经验，药水卷轴魔杖不耗空白物。C#：`ItemCrafting.Free(c)` |
 | `OW_HOISTED` | 生物整数（需求 417 第 10 项）：1＝被 `OpenWinter.Hoist` 吊在空中（高度记在 `OW_FLY`）。引擎写，`HoistDrop` 清。 |

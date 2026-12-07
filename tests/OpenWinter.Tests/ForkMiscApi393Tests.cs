@@ -473,6 +473,31 @@ public class ForkMiscApi393Tests
         Assert.True(foe.IsDestroyed);
     }
 
+    /// <summary>695: a voice heard can be borrowed; each listener saves once, and it goes when the power does.</summary>
+    [Fact]
+    public void AVoiceHeardCanBeImitated()
+    {
+        using var s = new Scene();
+        var foe = s.Foe(1, 0);
+        var other = s.Foe(2, 0);
+        var voices = s.W.System<ForkVoiceMimicry>();
+        voices.Spoke(s.Pc, 0);
+        Assert.Equal(s.Pc.Id, Assert.Single(voices.Heard(foe)).Id);
+        Assert.False(voices.Wear(foe, s.Pc.Id));   // no power yet
+        foe.Locals.Ints[ForkVoiceMimicry.OwnLocal] = 1;
+        Assert.False(voices.Wear(foe, other.Id));   // never heard
+        Assert.True(voices.Wear(foe, s.Pc.Id));
+        string real = foe.Name.Resolve(s.W.Resources.Talk), borrowed = s.Pc.Name.Resolve(s.W.Resources.Talk);
+        string through = $"{real}（模仿{borrowed}）";
+        Assert.Equal(through, voices.NameFor(foe, other, knows: true));
+        var seen = voices.NameFor(foe, other);
+        Assert.Contains(seen, new[] { through, borrowed });
+        for (int i = 0; i < 5; i++) Assert.Equal(seen, voices.NameFor(foe, other));
+        foe.Locals.Ints[ForkVoiceMimicry.OwnLocal] = 0;
+        Assert.Null(voices.NameFor(foe, other));
+        Assert.Equal(0u, voices.Wearing(foe));
+    }
+
     /// <summary>689: a kept roll is rolled again; the damage it did is taken back or dealt.</summary>
     [Fact]
     public void ARollIsRolledAgainAndItsDamageFollows()

@@ -458,6 +458,11 @@ public sealed partial class GameServer : IWorldOutput
         // DND3R：/pa 指令设定猛力攻击挡位（和 PRC 的 /pa 一个用法）
         if (chat.Text.StartsWith("/pa", StringComparison.OrdinalIgnoreCase) && RulesCommand(pc, chat.Text)) return;
         if (chat.Text.StartsWith("/ea", StringComparison.OrdinalIgnoreCase) && RulesCommand(pc, chat.Text)) return;
+        if (chat.Text.Equals("/mimic", StringComparison.OrdinalIgnoreCase) || chat.Text.StartsWith("/mimic ", StringComparison.OrdinalIgnoreCase))
+        {
+            World.System<Rules.ForkVoiceMimicry>().Command(pc, chat.Text["/mimic".Length..]);   // 接口 695
+            return;
+        }
         if (_options.DevCommands && chat.Text.StartsWith('/') && DevCommand(pc, chat.Text)) return;
         if (_options.SaveGames && chat.Text.StartsWith("##") && DebugCommand(s, pc, chat.Text)) return;
         if (chat.Channel != ChatChannel.Dm && World.System<DungeonMaster.DungeonMasterSystem>().IsMuted(s)) { SendMessage(pc, "You have been muted by a Dungeon Master."); return; }
@@ -482,6 +487,7 @@ public sealed partial class GameServer : IWorldOutput
             if (chat.Lie) Rules.ForkLies.Mark(World, pc);
             SendSpoken(pc, channel, channel == ChatChannel.Whisper ? 1 : channel == ChatChannel.Shout ? 2 : 0, text, language);
             SendLinked(pc, channel, channel == ChatChannel.Whisper ? 1 : channel == ChatChannel.Shout ? 2 : 0, text);
+            World.System<Rules.ForkVoiceMimicry>().Spoke(pc, channel == ChatChannel.Whisper ? 1 : channel == ChatChannel.Shout ? 2 : 0);   // 接口 695
             Society.SocietyService.OnChat(World, pc, text, ctx.Int("ChatVolume"));
             World.Events.ChatSent(pc, channel, text);   // 接口 489
             return;
@@ -502,8 +508,12 @@ public sealed partial class GameServer : IWorldOutput
             foreach (var x in _sessions)
                 if (x == s || x.PlayerCreature is { } member && members.Contains(member)) x.Send(msg);
         }
+        else if (channel is ChatChannel.Talk or ChatChannel.Whisper or ChatChannel.Shout && World.System<Rules.ForkVoiceMimicry>().Wearing(pc) != 0)
+            SendMimicked(pc, channel, channel == ChatChannel.Whisper ? 1 : channel == ChatChannel.Shout ? 2 : 0, text, s.IsDM);   // 接口 695
         else if (channel == ChatChannel.Shout) Broadcast(null, msg, split);
         else BroadcastHeard(pc, channel == ChatChannel.Whisper ? 1 : 0, msg, s.IsDM, split);
+        if (channel is ChatChannel.Talk or ChatChannel.Whisper or ChatChannel.Shout && !s.IsDM)
+            World.System<Rules.ForkVoiceMimicry>().Spoke(pc, channel == ChatChannel.Whisper ? 1 : channel == ChatChannel.Shout ? 2 : 0);
         if (channel is ChatChannel.Talk or ChatChannel.Whisper && !s.IsDM) SendLinked(pc, channel, channel == ChatChannel.Whisper ? 1 : 0, text);
         Society.SocietyService.OnChat(World, pc, text, ctx.Int("ChatVolume"));
         World.Events.ChatSent(pc, channel, text);   // 接口 489
@@ -1602,6 +1612,7 @@ public sealed partial class GameServer : IWorldOutput
         {
             SendSpoken(speaker, volume switch { 1 => ChatChannel.Whisper, 2 => ChatChannel.Shout, _ => ChatChannel.Talk }, volume, text, language);
             SendLinked(speaker, volume == 1 ? ChatChannel.Whisper : ChatChannel.Talk, volume, text);
+            World.System<Rules.ForkVoiceMimicry>().Spoke(speaker, volume);
             Society.SocietyService.OnSpeech(World, speaker, text, volume);
             return;
         }
@@ -1615,8 +1626,11 @@ public sealed partial class GameServer : IWorldOutput
         var msg = Line(text);
         // 接口 176: a familiar speaking with its master; the others hear an animal.
         var split = Rules.ForkFamiliarBond.MasterOnly(World, speaker) is { } master ? (master, (Creature)speaker, Line(Rules.ForkFamiliarBond.Noise)) : ((Creature, Creature, byte[])?)null;
-        if (volume == 2) Broadcast(null, msg, split);
+        if (speaker is Creature mimic && World.System<Rules.ForkVoiceMimicry>().Wearing(mimic) != 0)
+            SendMimicked(speaker, volume switch { 1 => ChatChannel.Whisper, 2 => ChatChannel.Shout, _ => ChatChannel.Talk }, volume, text);   // 接口 695
+        else if (volume == 2) Broadcast(null, msg, split);
         else BroadcastHeard(speaker, volume, msg, split: split);
+        World.System<Rules.ForkVoiceMimicry>().Spoke(speaker, volume);
         SendLinked(speaker, volume == 1 ? ChatChannel.Whisper : ChatChannel.Talk, volume, text);
         Society.SocietyService.OnSpeech(World, speaker, text, volume);
     }
@@ -1655,7 +1669,20 @@ public sealed partial class GameServer : IWorldOutput
             string said = s.IsDM || s.Creature is not { } listener ? Progression.ForkSpeech.Understood(World, text, language)
                 : Progression.ForkSpeech.For(World, speaker, listener, text, language);
             if (!s.IsDM && s.Creature is { } who && speaker is Creature liar && Rules.ForkLies.Hunch(World, who, liar)) said += "　*他好像在隐瞒什么*";
-            s.Send(new ChatMessage { Speaker = speaker.Id, Channel = channel, SpeakerName = name, Text = said }.Write());
+            string shown = World.System<Rules.ForkVoiceMimicry>().NameFor(speaker, s.Creature, s.IsDM) ?? name;   // 接口 695
+            s.Send(new ChatMessage { Speaker = speaker.Id, Channel = channel, SpeakerName = shown, Text = said }.Write());
+        }
+    }
+
+    /// <summary>接口 695: words in a borrowed voice, named for each listener by what its Will save told it.</summary>
+    void SendMimicked(GameObject speaker, ChatChannel channel, int volume, string text, bool dm = false)
+    {
+        var voices = World.System<Rules.ForkVoiceMimicry>();
+        foreach (var s in _sessions)
+        {
+            if (volume != 2 && !Hears(s, speaker, volume, dm)) continue;
+            string name = voices.NameFor(speaker, s.Creature, s.IsDM) ?? speaker.Name.Resolve(World.Resources.Talk);
+            s.Send(new ChatMessage { Speaker = speaker.Id, Channel = channel, SpeakerName = name, Text = text }.Write());
         }
     }
 
