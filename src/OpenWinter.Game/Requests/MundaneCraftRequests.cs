@@ -31,7 +31,7 @@ static class MundaneCraftRequests
             {
                 string label = t.Get(r, "Label").Trim();
                 bool armor = t.Get(r, "Armor").Trim() == "1", weapon = t.Get(r, "Weap").Trim() == "1";
-                if (label.Length == 0 || own.Contains(label, StringComparer.OrdinalIgnoreCase) || !(armor || weapon)) continue;
+                if (label.Length == 0 || own.Contains(label, StringComparer.OrdinalIgnoreCase) || !(armor || weapon) || MundaneDragoncraft.IsOwnMaterial(label)) continue;
                 string name = t.Get(r, "Name").Trim();
                 list.Add(new { key = label, name = name.Length > 0 ? name : label, armor, weapon, note = t.Get(r, "Note").Trim().Replace("****", "") });
             }
@@ -87,7 +87,7 @@ static class MundaneCraftRequests
     {
         string m = r.Str("material");
         if (ItemMaterials.All.Contains(m)) return m;
-        if (m.Length > 0 && ForkMaterial.Sheet(r.World) is { } t)
+        if (m.Length > 0 && !MundaneDragoncraft.IsOwnMaterial(m) && ForkMaterial.Sheet(r.World) is { } t)
             for (int row = 0; row < t.RowCount; row++) if (t.Get(row, "Label").Trim() == m) return m;
         return "";
     }

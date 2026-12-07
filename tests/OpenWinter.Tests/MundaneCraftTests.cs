@@ -289,4 +289,25 @@ public class MundaneCraftTests
         var w = Make();
         Assert.Empty(MundaneCraft.DragonOptions(w));   // the base game has neither the table nor the blueprints
     }
+
+    [Fact]
+    public void APartThatSaysItsDragonGoesFirst()
+    {
+        var plain = new Item();
+        var red = new Item(); red.Locals.Strings[ForkDragonParts.KindLocal] = "red";
+        var blue = new Item(); blue.Locals.Strings[ForkDragonParts.KindLocal] = "blue";
+        Assert.Same(red, MundaneDragoncraft.BestParts([plain, red], "")[0]);
+        Assert.Same(blue, MundaneDragoncraft.BestParts([plain, red, blue], "blue")[0]);
+        Assert.DoesNotContain(red, MundaneDragoncraft.BestParts([plain, red, blue], "blue"));
+    }
+
+    [Fact]
+    public void ADragoncraftMaterialIsNotAnOrdinaryOne()
+    {
+        var w = Make();
+        var maker = Maker(w, 10); maker.Gold = 100000;
+        var plan = MundaneCraft.Evaluate(w, maker, "item:1", MundaneDragoncraft.FangMaterial, false, false);
+        Assert.Equal("", plan.Material);
+        Assert.Contains("This item can't be made of that material.", plan.Problems);
+    }
 }

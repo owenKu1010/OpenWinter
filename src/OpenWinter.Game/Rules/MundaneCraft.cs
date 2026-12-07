@@ -206,6 +206,7 @@ public static class MundaneCraft
         bool ammo = option.Part == Part.Ammo;
         if (ammo) material = "";
         int surcharge = 0;
+        if (material.Length > 0 && MundaneDragoncraft.IsOwnMaterial(material)) { why.Add("This item can't be made of that material."); material = ""; }
         if (material.Length > 0)
         {
             var plain = ItemMaterials.PlainItem(w, option.BaseItem);
@@ -227,10 +228,14 @@ public static class MundaneCraft
             else
             {
                 if (!MundaneDragoncraft.HasFeat(w, maker)) why.Add("You need the Dragoncrafter feat.");
-                var part = MundaneDragoncraft.PartOf(w, maker, entry, kind);
+                var parts = MundaneDragoncraft.PartsOf(w, maker, entry, kind);
+                var part = parts.FirstOrDefault();
+                // parts of different dragons: the maker says which is used
+                if (kind.Length == 0 && parts.Select(MundaneDragoncraft.KindOf).Where(k => k.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).Count() > 1)
+                    why.Add("Choose the kind of dragon.");
                 ownPart = part != null;
-                if (part?.Locals.Strings.GetValueOrDefault(ForkDragonParts.KindLocal, "") is { Length: > 0 } fromPart) kind = fromPart;
-                if (kind.Length == 0 && (part?.Locals.Strings.GetValueOrDefault(ForkDragonParts.EnergyLocal, "") ?? "").Length == 0) why.Add("Choose the kind of dragon.");
+                if (part != null && MundaneDragoncraft.KindOf(part) is { Length: > 0 } fromPart && !why.Contains("Choose the kind of dragon.")) kind = fromPart;
+                if (kind.Length == 0 && !why.Contains("Choose the kind of dragon.") && (part?.Locals.Strings.GetValueOrDefault(ForkDragonParts.EnergyLocal, "") ?? "").Length == 0) why.Add("Choose the kind of dragon.");
                 dragonGp = MundaneDragoncraft.ComponentGold(entry with { Price = MundaneDragoncraft.PriceOf(entry, kind) }, ownPart);
                 dragonDc = entry.Dc;
                 material = MundaneDragoncraft.MaterialOf(entry);
