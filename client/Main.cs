@@ -467,6 +467,8 @@ public partial class Main : Node3D
         hud.AddChild(bazaar);
         dialog.OpenBazaar = bazaar.Open;
         dialog.OpenDragonRite = rite.Open;
+        dialog.OpenRules = () => _options?.OpenPnpRules();   // the handbook's switch card: our rules page (PrcSwitchCatalog)
+        dialog.HostsRules = () => _server != null;
         var enchant = new EnchantWindow { Session = _session };
         hud.AddChild(enchant);
         hud.OpenCraft = enchant.Open;

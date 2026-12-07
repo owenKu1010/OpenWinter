@@ -131,6 +131,14 @@ public partial class DialogPanel
                         UiLanguage.T("Change your face, hair and body, your portrait, and the look of what you wear."), null, false, "mirror", OpenLook));
                     continue;
                 }
+                if (e.Value == 1 && OpenRules != null && HostsRules?.Invoke() == true)
+                {
+                    // PRC8's switch pages (a list of variable names, ±1 at a time) are the game's own rules page now: each
+                    // switch named, explained, with its default and the book's value (PrcSwitchCatalog), beside the PnP sub-rules.
+                    grid.AddChild(OptionCard(-1, e.Value, UiLanguage.T("Game rules"), theme,
+                        UiLanguage.T("Every rule of this game in one place: the tabletop parts, the 3.5 behaviours and the finer rules, each explained."), null, false, "cog", OpenRules));
+                    continue;
+                }
                 if (e.Value == 3 && info is { Bazaar: true } && OpenBazaar != null)
                 {
                     // The shop is the Curio Bazaar now: the new systems' goods, arms, armour and stock, in its own window.

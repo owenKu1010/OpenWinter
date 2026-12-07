@@ -702,6 +702,23 @@ public partial class Main
             await Shot(dir, "51_prcopt_rules");
             pages.ScrollVertical = 0;
         }
+        // C 12-07: the switch card opens our rules page (the options' Rules) instead of PRC8's switch pages.
+        string rulesCard = UI.Kit.UiLanguage.T("Game rules");
+        if (Find(GetTree().Root, n => n is Label l && l.IsVisibleInTree() && l.Text == rulesCard) is Label rl)
+        {
+            Node? b = rl;
+            while (b != null && b is not Godot.Button) b = b.GetParent();
+            if (b is Godot.Button card)
+            {
+                card.EmitSignal(BaseButton.SignalName.Pressed);
+                await Wait(1.2);
+                await Shot(dir, "51_prcopt_gamerules");
+                GD.Print($"[verify] prcopt: game rules card opened options {(_options?.Visible == true)}");
+                if (_options != null) _options.Visible = false;
+                await Wait(0.3);
+            }
+        }
+        else GD.Print("[verify] prcopt: no game rules card");
         GD.Print($"[verify] prcopt: rules-info {(UI.RulesInfo.Current is { } ri ? $"classic {ri.Classic}, {ri.Systems.Count} systems, {ri.Templates.Count} templates, LA {ri.La}" : "none")}");
         var cards = Find(GetTree().Root, n => n is UI.OptionEmblem) != null;
         GD.Print($"[verify] prcopt: handbook cards shown {cards}");
