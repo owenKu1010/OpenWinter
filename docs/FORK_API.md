@@ -2343,6 +2343,10 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_PRONE_NO_PENALTY` | 生物整数：1＝PnP 下倒地不受罚：自己的近战攻击不 −4，近战打它的也不 +4（远程打它的 −4 照算） |
 | `OW_POSTURE` | 生物整数（需求 544）：0 站、1 跪、2 坐（倒地是击倒效果，不用它）。PnP 下跪或坐：自己近战攻击 −2，近战打它的 +2、远程打它的 −2（PHB p.311）；`OW_PRONE_NO_PENALTY`＝1 或 fork_proneclass 的 NoPenalty 一并免除（轻灵战斗）。C#：`ForkProne.Crouched`／`DefenderBonus` |
 | `OW_BALANCE_DC` | 触发器或区域整数（需求 543）：窄面（横梁、绳索）的平衡 DC。PnP 下生物在上面移动，每 6 秒做一次平衡检定（skills.2da 标签 Balance，没有就 Tumble）：快于半速 −5、`OW_BALANCE_TUMBLE`＝1 的全速翻滚 −10（`OW_BALANCE_QUICK`＝1 快速杂技免这两项）；差 4 以内停下，差 5 以上摔倒（倒地一轮），`OW_BALANCE_DROP`（尺）有值就走 `ForkFall`。平衡或攀爬中受伤立刻重检，失败就摔。`OW_BALANCE_STEADY`（整数，稳固姿态，填职业等级）：重检加这个数、平衡和攀爬中不丢敏捷加值。`OW_BALANCE_QUICK` 也免攀爬加速的 −5。C#：`ForkBalance` |
+| `OW_BALANCE_DROP`、`OW_BALANCE_TUMBLE`、`OW_BALANCE_QUICK`、`OW_BALANCE_STEADY` | 需求 543：平衡检定的修正，见 `OW_BALANCE_DC` 一条 |
+| `OW_BALANCE_ROUND`、`OW_BALANCE_OK` | 需求 543：引擎自己写，记最近一次平衡检定的轮数与是否通过；脚本只读 |
+| `OW_NATURAL_STEP` | 生物整数（需求 571-2）：强化天生攻击额外多升的级数，加在 fork_naturalup 的 Steps 上 |
+| `OW_ONATTACK_CRIT`、`OW_ONATTACK_SLOT` | 生物整数（需求 557-1）：跑 When 8 的脚本时，这一击是不是重击、打中的是哪件武器（1 主手、2 副手、3 起天生武器） |
 | `OW_CHARGE_THROUGH` | 生物整数，可相加：1＝PnP 下冲锋可穿过困难地形，2＝冲锋可穿过盟友 |
 | `OW_CONFUSION_ROLL` | 生物整数：PnP 下困惑的生物最近一次掷的 d%（1–100），给脚本看（见下「困惑」） |
 | `OW_NO_DEX_AC` | 效果标签：效果在身上期间，生物对所有人失去敏捷对 AC 的加值（雪盲、目盲之类）；直觉闪避也保不住。两种规则都算。引擎代码可往 `ForkDeniedDex.Hooks` 加自己的判断（例如按自己的标签） |
