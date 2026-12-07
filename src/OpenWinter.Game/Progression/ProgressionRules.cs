@@ -496,6 +496,9 @@ public static partial class ProgressionRules
                 Fail($"requires {AbilityColumns[a].ToUpperInvariant()} {t.GetInt(feat, FeatAbilityColumns[a])}.");
         if (t.Get(feat, "MINSPELLLVL").Length > 0 && HighestSpellLevel(w, before ?? after, arcaneOnly: false) < t.GetInt(feat, "MINSPELLLVL"))
             Fail($"requires the ability to cast level {t.GetInt(feat, "MINSPELLLVL")} spells.");
+        // Epic Spellcasting by the book also asks for 9th-level spells; PRC8's feat row only has the skill ranks.
+        if (feat == ClassResources.FeatEpicSpellcasting && ForkEpicSpells.Enabled(w) && HighestSpellLevel(w, before ?? after, arcaneOnly: false) < 9)
+            Fail("requires the ability to cast level 9 spells.");
         // Rebuke Dragons (Dragon Magic, 28808) is a turning of its own: it stands for Turn Undead in other feats' prerequisites (Divine Might).
         if (have.Contains(FeatRebukeDragons) && !have.Contains(NwRules.FeatTurnUndead)) have = new HashSet<int>(have) { NwRules.FeatTurnUndead };
         // request 630: an incarnum feat may stand for another (fork_inc_feat Arg "AS:row")
