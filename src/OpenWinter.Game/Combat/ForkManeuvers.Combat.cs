@@ -56,7 +56,7 @@ public sealed partial class CombatSystem
         if (kind == ForkManeuvers.Kind.Feint) return FeintPenalty(target) == null ? "The target can't be feinted." : null;
         if (kind == ForkManeuvers.Kind.AwesomeBlow) return AwesomeBlowRefusal(c, target);
         if (kind is ForkManeuvers.Kind.BullRush or ForkManeuvers.Kind.Overrun)
-            return target.Size > ManeuverSize(c, kind == ForkManeuvers.Kind.Overrun ? ForkBodyMods.Overrun : ForkBodyMods.BullRush) + 1 ? "The target is too large." : kind == ForkManeuvers.Kind.Overrun && OverranRecently(c) ? "You have already overrun someone this round." : null;
+            return target.Size > ManeuverSize(kind == ForkManeuvers.Kind.Overrun ? Steed(c) ?? c : c, kind == ForkManeuvers.Kind.Overrun ? ForkBodyMods.Overrun : ForkBodyMods.BullRush) + 1 ? "The target is too large." : kind == ForkManeuvers.Kind.Overrun && OverranRecently(c) ? "You have already overrun someone this round." : null;
         if (kind is ForkManeuvers.Kind.Charge or ForkManeuvers.Kind.ChargeBullRush)
             return ChargeHindrance(c, target) ?? (kind == ForkManeuvers.Kind.ChargeBullRush && target.Size > ManeuverSize(c, ForkBodyMods.BullRush) + 1 ? "The target is too large." : null);
         if (kind == ForkManeuvers.Kind.Trip)

@@ -968,6 +968,29 @@ public class ForkCombatApiTests
     }
 
     [DataFact]
+    public void ATrippedCreatureLiesUntilItsNextTurnAndSpendsThatTurnsMoveGettingUp()
+    {
+        using var s = new Scene();
+        var foe = s.Foe(-1.2f, 0);
+        s.Combat.BeginRound(s.Pc);
+        s.Combat.Knockdown(foe, s.Pc);
+        Assert.True(ForkProne.Prone(s.Pc));
+        s.Combat.BeginRound(s.Pc);                                                        // the same instant: not its next turn
+        for (int i = 0; i < 40; i++) s.F.Server.Tick(.1f);                               // past the classic half round
+        Assert.True(ForkProne.Prone(s.Pc));
+        Assert.False(TurnEconomy.Used(s.Pc, TurnEconomy.Move));
+        s.Combat.BeginRound(s.Pc);                                                        // its turn: it gets up on the move action
+        s.F.Server.Tick(.1f);
+        Assert.False(ForkProne.Prone(s.Pc));
+        Assert.True(TurnEconomy.Used(s.Pc, TurnEconomy.Move));
+
+        s.Classic();                                                                      // classic: half a round, whatever the turns
+        s.Combat.Knockdown(foe, s.Pc);
+        for (int i = 0; i < 40; i++) s.F.Server.Tick(.1f);
+        Assert.False(ForkProne.Prone(s.Pc));
+    }
+
+    [DataFact]
     public void AProneFighterTakesFourOffItsMeleeAttacksUnlessItFightsWellFromTheGround()
     {
         using var s = new Scene();
