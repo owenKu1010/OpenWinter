@@ -112,6 +112,22 @@ public class ForkRequest707Tests
     }
 
     [DataFact]
+    public void OnlyThoseOfSpreadTypesRise()
+    {
+        var (f, w, c) = Setup("    Label Spread        SpreadHit             SpreadDelay SpreadTypes\n0   umbra bp:nw_goblina killed_by_drain:str   0           Dragon\n"); using var _ = f;
+        var victim = w.Creatures.FromBlueprint("nw_goblina")!;
+        w.AddToArea(victim, c.Area!, c.Position, 0);
+        CreatureRules.EnsureInit(w, victim);
+        ForkTemplates.ApplyStage(w, c, "umbra");
+        var k = EffectConstants.Of(w);
+        var drain = new Effect { Type = k["EFFECT_TYPE_ABILITY_DECREASE"], SubType = k.Supernatural, Creator = c.Id };
+        drain.Ints[0] = NwRules.AbilityStr; drain.Ints[1] = 100;
+        w.System<EffectSystem>().Apply(drain, k.Permanent, victim, 0);
+        for (int i = 0; i < 20; i++) f.Server.Tick(0.1f);
+        Assert.False(victim.IsDead);
+    }
+
+    [DataFact]
     public void ADrainedCreatureDiesAndRises()
     {
         var (f, w, c) = Setup("    Label Spread        SpreadHit             SpreadDelay\n0   umbra bp:nw_goblina killed_by_drain:str   0\n"); using var _ = f;

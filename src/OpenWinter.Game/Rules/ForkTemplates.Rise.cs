@@ -55,7 +55,7 @@ public sealed partial class ForkTemplates
             if (row < 0) continue;
             string spread = Cell(w, row, "Spread");
             bool blueprint = spread.StartsWith("bp:", StringComparison.OrdinalIgnoreCase);
-            if (!blueprint && (Row(w, spread) is not (>= 0 and var other) || !KindFits(w, c, other))) continue;
+            if (!SpreadFits(w, c, row) || !blueprint && (Row(w, spread) is not (>= 0 and var other) || !KindFits(w, c, other))) continue;
             if (!c.IsDead) Rules.HitPoints.Kill(w, c, maker.Id);
             if (c.IsPC) return;   // a player's character dies and goes through its own rising
             c.Locals.Ints[RisingLocal] = 1;
@@ -79,6 +79,14 @@ public sealed partial class ForkTemplates
         if (races.Count > 0 && !races.Contains(c.Race) && !races.Contains(ForkRaceOverlay.Of(c))) return false;
         var types = List(Cell(w, row, "Types")).ToList();
         return types.Count == 0 || types.Contains(CreatureRules.CreatureType(w, c), StringComparer.OrdinalIgnoreCase);
+    }
+
+    /// <summary>SpreadTypes (request 707, addendum): creature type names or racialtypes.2da rows the one struck down must be one of; nothing: any.</summary>
+    static bool SpreadFits(World w, Creature c, int row)
+    {
+        var types = List(Cell(w, row, "SpreadTypes")).ToList();
+        return types.Count == 0 || types.Contains(CreatureRules.CreatureType(w, c), StringComparer.OrdinalIgnoreCase)
+            || types.Any(s => int.TryParse(s, out int race) && c.IsRace(race));
     }
 
     static double Amount(World w, string dice)

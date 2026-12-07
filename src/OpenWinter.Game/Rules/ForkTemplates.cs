@@ -290,7 +290,7 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
             int row = Row(w, label);
             string spread = row < 0 ? "" : Cell(w, row, "Spread");
             if (spread == "" || !SpreadHitMatches(Cell(w, row, "SpreadHit"), weapon, creatureWeapon)) continue;
-            if (Has(target, spread) || CanTake(w, target, spread) != Done) continue;
+            if (Has(target, spread) || !SpreadFits(w, target, row) || CanTake(w, target, spread) != Done) continue;
             string dc = Cell(w, row, "SpreadDC").Replace(" ", "").ToLowerInvariant();
             bool plusDmg = dc.EndsWith("+dmg");
             if (plusDmg) dc = dc[..^4];
