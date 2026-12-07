@@ -19,6 +19,7 @@
 
 | ApiLevel | 内容 |
 |---|---|
+| 326 | 需求 597 第 14–16 项（侦测锥框架，只 PnP）：`ForkDetectCone`（C#）＋脚本 `OW_DetectConeBegin(施法者, 种类, 法术, 回合数, 距离米, 锥角度, 旗标)`／`OW_DetectConeTurn`／`OW_DetectConeEnd`。靠专注维持（受伤要检定）；第 1 轮只知有无，第 2 轮知数量与最强，第 3 轮起每个灵光的方位、强弱，通过奥术知识（DC 15＋等级）才知种类；转向重新从第 1 轮算；压倒性灵光（强度 4）要意志豁免否则晕眩一轮；旗标 1 只列重要事件、2 同类合并。种类内置 Magic、Psionic、Hostile、Life，别的法术用 `ForkDetectCone.Register(种类, 提供者)` 登记。侦测魔法、灵光视域、侦测灵能、侦测敌意、解析咒文、心灵占卜都从这里挂。 |
 | 325 | 需求 613 剩余（只 PnP）：`fork_feat_move` 的 Kind 再加 `WaterWalk`（水上行走，设 `OW_WATERWALK`，Feet 填 1）、`Leap`／`Rise`／`WallRun`（立定跳远、屋顶跳跃的可上升高度、飞檐走壁一轮可跑的尺数；写进 `OW_LEAP_FEET`、`OW_LEAP_RISE_FEET`、`OW_WALLRUN_FEET`）、`Glide`（滑翔速度，写 `OW_GLIDE`）；Cond 加 `load:medium`（中载以内，encumbrance.2da 的 Heavy）。新脚本函数 `OW_Leap(生物, 东, 北, 种类)`：种类 0 跳跃、1 沿墙跑；返回实际走的米数。穿林、拥挤、碎片地形：沿用 `fork_feat_terrain`（Ignore，Terrain 填 `Rubble` 或 `Crowd` 等地面种类）。 |
 | 324 | 需求 626 第 6 项（融合光环给盟友，只 PnP）：`fork_auraeffect` 加选填列 `Local`（生物整数变量名）：该变量大于 0 的生物就带这个光环（可单独用，也可与 Feat／Template／Variant 并用，全部成立才算）。魂能系统塑形并链接融合时设变量、撤回时清零，光环就跟着有无；效果、半径、目标、周期同 588。没有新脚本函数。 |
 | 323 | 需求 596 第 3 项（坡度速度，只 PnP）：`ForkTerrain.Slope`（取生物面向前 1.5 米的步行网地面高度与脚下比，上坡为正）；`fork_feat_move` 的 `Cond` 加 `uphill`、`downhill`（坡度约 20° 即 0.35 以上／以下才成立，山地战士上坡加速用）；脚本函数 `OW_GroundSlope(生物)` 返回百分比。 |
@@ -813,6 +814,9 @@
 | `OpenWinter.CreatureWeight` | 生物 | 体重，磅（需求 596）。包装 `OW_CreatureWeight` |
 | `OpenWinter.GroundSlope` | 生物 | 面向前方的坡度，百分比，上坡为正（需求 596 第 3 项）。包装 `OW_GroundSlope` |
 | `OpenWinter.Leap` | 生物、东（米）、北（米）、种类 | 跳跃或沿墙跑，返回走的米数（需求 613）。包装 `OW_Leap` |
+| `OpenWinter.DetectConeBegin` | 施法者、种类、法术、回合数、距离、锥角、旗标 | 开始侦测锥，返回 1（需求 597）。包装 `OW_DetectConeBegin` |
+| `OpenWinter.DetectConeTurn` | 施法者、朝向 | 转向并从第 1 轮重来。包装 `OW_DetectConeTurn` |
+| `OpenWinter.DetectConeEnd` | 施法者 | 结束侦测。包装 `OW_DetectConeEnd` |
 | `OpenWinter.SlowFall` | 生物、轮数 | 挂羽落效果那么多轮，回 1；轮数不足 1 或已死回 0（需求 597 第 11 项）。包装 `OW_SlowFall` |
 | `OpenWinter.MoveBody` | 东西、向东米（浮点）、向北米（浮点） | 把生物、物品或可动的置放物推过去，走到哪回多少米（需求 597 第 20 项）。包装 `OW_MoveBody` |
 | `OpenWinter.RemoveTemplate` | 生物、模板 Label | 拿掉模板：它的效果、它给的专长（生物原本就有的留着）、它改的类型；1 拿掉，0 本来就没有或被脚本拦下。包装 `OW_RemoveTemplate` |

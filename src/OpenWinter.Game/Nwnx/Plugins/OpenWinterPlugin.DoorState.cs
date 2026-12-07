@@ -42,6 +42,33 @@ public static partial class OpenWinterPlugin
         n.Push(n.PopObject<Creature>() is { } c ? ForkLeap.Leap(n.World, c, dx, dy, kind) : 0f);
     }
 
+    /// <summary>DetectConeBegin (push the creature, the kind, the spell, the rounds, the range in metres, the cone in degrees, the flags 1 important only 2 merge; pops 1 begun): request 597 items 14-16, <see cref="ForkDetectCone"/>.</summary>
+    [NwnxFunc("OpenWinter", "DetectConeBegin")]
+    static void DetectConeBegin(NwnxCall n)
+    {
+        int flags = n.PopInt();
+        float cone = n.PopFloat(), range = n.PopFloat();
+        int rounds = n.PopInt(), spell = n.PopInt();
+        string kind = n.PopString();
+        n.Push(n.PopObject<Creature>() is { } c && n.World.System<ForkDetectCone>().Begin(c, kind, spell, rounds, range, cone, (flags & 1) != 0, (flags & 2) != 0) ? 1 : 0);
+    }
+
+    /// <summary>DetectConeTurn (push the creature, the facing in degrees; pops 1 turned).</summary>
+    [NwnxFunc("OpenWinter", "DetectConeTurn")]
+    static void DetectConeTurn(NwnxCall n)
+    {
+        float facing = n.PopFloat();
+        n.Push(n.PopObject<Creature>() is { } c && n.World.System<ForkDetectCone>().Turn(c, facing) ? 1 : 0);
+    }
+
+    /// <summary>DetectConeEnd (push the creature; pops 1).</summary>
+    [NwnxFunc("OpenWinter", "DetectConeEnd")]
+    static void DetectConeEnd(NwnxCall n)
+    {
+        if (n.PopObject<Creature>() is { } c) n.World.System<ForkDetectCone>().End(c);
+        n.Push(1);
+    }
+
     /// <summary>MoveBody (push the thing, the metres east, the metres north; pops how far it went in metres): request 597 item 20, <see cref="ForkTelekinesis"/>.</summary>
     [NwnxFunc("OpenWinter", "MoveBody")]
     static void MoveBody(NwnxCall n)
