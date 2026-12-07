@@ -11,6 +11,8 @@ namespace OpenWinter.Game.Rules;
 /// <item><c>ClassLevel:class:n</c> (or <c>ClassLevel:class:n:any</c>): <see cref="AbilityLevel"/> of the class (a classes.2da row, or its Label) is n more: the monk's armour class,
 /// unarmed damage, ki strike, Quivering Palm DC and speed, the Stunning Fist uses read it instead of the plain class level. Without "any" it needs a level of the class (a bonus to a
 /// class ability, not a class); with "any" a creature with no level counts as a character of n levels of it.</item>
+/// <item><c>Fear:feet:dc:rounds</c> (all optional; 30 feet, 10 + half the levels + Charisma, 4d6 rounds): while worn, the wearer attacking or charging makes the enemies of fewer
+/// Hit Dice within the reach test a Will save against fear, like Frightful Presence (<see cref="OpenWinter.Game.Combat.ForkOnAttackSystem"/>); once a round, and a creature tested is safe for a day.</item>
 /// </list>
 /// </summary>
 public static class ForkRelicEffects

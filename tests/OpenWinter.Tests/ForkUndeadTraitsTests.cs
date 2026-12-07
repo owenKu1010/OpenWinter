@@ -84,4 +84,46 @@ public class ForkUndeadTraitsTests
         fx.Apply(fire, k.Instant, pc, 0);
         Assert.Equal(15, pc.CurrentHitPoints);
     }
+
+    [DataFact]
+    public void PhysicalAbilityKeepsStrengthDexterityAndConstitutionDamageOffButNotWisdom()
+    {
+        var (w, pc) = Make();
+        var k = EffectConstants.Of(w);
+        var fx = w.System<EffectSystem>();
+        fx.Apply(ForkUndeadTraits.Make(w, ForkUndeadTraits.PhysicalAbility), k.Temporary, pc, 60);
+        Assert.False(ForkUndeadTraits.Has(null, ForkUndeadTraits.All));
+        foreach (int ability in new[] { NwRules.AbilityStr, NwRules.AbilityCon })
+        {
+            var hurt = new Effect { Type = NwRules.EffectAbilityDecrease };
+            hurt.Ints[0] = ability; hurt.Ints[1] = 4;
+            fx.Apply(hurt, k.Permanent, pc, 0);
+        }
+        Assert.Equal(10, CreatureRules.AbilityScore(w, pc, NwRules.AbilityStr));
+        Assert.Equal(18, CreatureRules.AbilityScore(w, pc, NwRules.AbilityCon));
+        var mind = new Effect { Type = NwRules.EffectAbilityDecrease };
+        mind.Ints[0] = NwRules.AbilityWis; mind.Ints[1] = 4;
+        fx.Apply(mind, k.Permanent, pc, 0);
+        Assert.Equal(6, CreatureRules.AbilityScore(w, pc, NwRules.AbilityWis));
+    }
+
+    [DataFact]
+    public void CanTeleportReadsTheAnchorAndTheAreasBars()
+    {
+        var (w, pc) = Make();
+        var here = pc.Area!;
+        var elsewhere = new OpenWinter.Game.Areas.Area { Width = 1, Height = 1 };
+        w.Register(elsewhere); w.Areas.Add(elsewhere);
+        var there = new Location(elsewhere.Id, default, 0);
+        Assert.True(ForkPlanes.CanTeleport(w, pc, there));
+        pc.Locals.Ints[ForkPlanes.AnchorSpellLocal] = 1;
+        Assert.False(ForkPlanes.CanTeleport(w, pc, there));
+        pc.Locals.Ints.Remove(ForkPlanes.AnchorSpellLocal);
+        elsewhere.Locals.Ints[ForkPlanes.AreaBarLocal] = 2;                       // bit 2: nobody in
+        Assert.False(ForkPlanes.CanTeleport(w, pc, there));
+        elsewhere.Locals.Ints[ForkPlanes.AreaBarLocal] = 1;                       // bit 1 bars leaving it, not entering
+        Assert.True(ForkPlanes.CanTeleport(w, pc, there));
+        here.Locals.Ints[ForkPlanes.AreaBarLocal] = 1;
+        Assert.False(ForkPlanes.CanTeleport(w, pc, there));
+    }
 }

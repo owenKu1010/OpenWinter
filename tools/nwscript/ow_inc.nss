@@ -2986,8 +2986,10 @@ effect OW_EffectEnergyDice(int nDice, float fRange = 0.0)
 // creature: the spell's other targets roll as usual. Damage made without dice is left alone. Apply it on its own,
 // temporary, for as long as it should wait (until the end of your next turn: 12 seconds). On the old engine: an
 // effect that does nothing.
-effect OW_EffectMinimizeNext()
+// Request 565 item 8: nFeet above 0 makes the same cast's dice minimum for every creature within nFeet of the bearer too.
+effect OW_EffectMinimizeNext(int nFeet = 0)
 {
+    NWNXPushInt(nFeet);
     NWNXCall("NWNX_OpenWinter", "EffectMinimizeNext");
     if (NWNXPopInt() != OW_YES) return EffectVisualEffect(VFX_NONE);
     return NWNXPopEffect();
@@ -3228,7 +3230,8 @@ const int OW_UNDEAD_NONLETHAL = 4;     // takes no nonlethal damage
 const int OW_UNDEAD_NO_CON = 8;        // no Constitution bonus or penalty to hit points
 const int OW_UNDEAD_INVERSION = 16;    // a spell's healing hurts (positive damage), negative damage heals
 const int OW_UNDEAD_NO_BREATH = 32;    // doesn't breathe
-const int OW_UNDEAD_ALL = 63;
+const int OW_UNDEAD_ALL = 63;          // everything above except OW_UNDEAD_PHYSICAL
+const int OW_UNDEAD_PHYSICAL = 64;     // no ability damage to Strength, Dexterity or Constitution (not part of OW_UNDEAD_ALL)
 
 // Spell resistance nValue that counts only against spells and powers with one of the descriptor bits
 // nDescriptors (prc_spells.2da Descriptor; mind-affecting is 65536). On the old engine: no effect.
@@ -7234,5 +7237,16 @@ int OW_TemplateCommand(object oCreature, int nWords)
     NWNXPushObject(oCreature);
     NWNXPushInt(nWords);
     NWNXCall("NWNX_OpenWinter", "TemplateCommand");
+    return NWNXPopInt();
+}
+
+// Request 563 item 2: TRUE if oCreature can be teleported to lTo: it isn't anchored (a dimensional anchor, PRC_DISABLE_CREATURE_TELEPORT or
+// PRC_DimAnch) and no area bars it (PRC_DISABLE_TELEPORTATION_IN_AREA: bit 1 out of the area, bit 2 into it). Old engine: TRUE.
+int OW_CanTeleport(object oCreature, location lTo)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushLocation(lTo);
+    NWNXCall("NWNX_OpenWinter", "CanTeleport");
+    if (NWNXPopInt() != OW_YES) return TRUE;
     return NWNXPopInt();
 }

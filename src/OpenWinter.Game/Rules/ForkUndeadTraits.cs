@@ -15,6 +15,7 @@ namespace OpenWinter.Game.Rules;
 /// <item><see cref="Inversion"/>: a spell's healing hurts it (as positive damage) and negative damage heals it. Left to the
 /// scripts for a creature that is undead by race, as they do that already.</item>
 /// <item><see cref="NoBreath"/>: doesn't breathe (doesn't drown or choke).</item>
+/// <item><see cref="PhysicalAbility"/> (request 565 item 6, Stygian Veil; not in "all"): takes no ability damage to Strength, Dexterity or Constitution.</item>
 /// </list>
 /// Mind, poison, sleep, paralysis, stun, disease, death, critical hits, sneak attacks, ability decrease and negative levels
 /// are EffectImmunity's, link them beside it. OW_HasUndeadTraits(o, part) tells whether a creature has a part, by race
@@ -23,7 +24,7 @@ namespace OpenWinter.Game.Rules;
 public static class ForkUndeadTraits
 {
     public const string Mark = "OW_UNDEAD_TRAITS|";
-    public const int Fortitude = 1, Fatigue = 2, NonlethalDamage = 4, NoConstitution = 8, Inversion = 16, NoBreath = 32, All = 63;
+    public const int Fortitude = 1, Fatigue = 2, NonlethalDamage = 4, NoConstitution = 8, Inversion = 16, NoBreath = 32, All = 63, PhysicalAbility = 64;
     const int Negative = 512, Positive = 1024;
 
     public static Effect Make(World w, int parts)
@@ -31,7 +32,7 @@ public static class ForkUndeadTraits
         var k = EffectConstants.Of(w);
         var e = new Effect { Type = k.Icon, SubType = k.Magical };
         e.Ints[0] = 0;   // no icon
-        e.Strings[3] = Mark + (parts <= 0 ? All : parts & All).ToString(CultureInfo.InvariantCulture);
+        e.Strings[3] = Mark + (parts <= 0 ? All : parts & (All | PhysicalAbility)).ToString(CultureInfo.InvariantCulture);
         return e;
     }
 

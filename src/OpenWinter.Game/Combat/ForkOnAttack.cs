@@ -70,6 +70,22 @@ public sealed class ForkOnAttackSystem : IWorldSystem
         if (!ForkClassRules.Pnp(_world) || c.IsDead || c.IsDestroyed) return 0;
         if (foe != null && (foe == c || !_world.Factions.IsEnemyOf(c, foe))) return 0;
         int ran = 0;
+        if (when != WhenFlyOver && c.Equipment.Count > 0)
+        {
+            int n = 0;
+            foreach (var (code, args) in ForkRelicEffects.Worn(_world, c).ToList())
+            {
+                if (!code.Equals("Fear", StringComparison.OrdinalIgnoreCase)) continue;
+                var key = (c.Id, -1000 - n++);
+                if (_ready.TryGetValue(key, out var at) && _world.GameTime < at) continue;
+                _ready[key] = _world.GameTime + CombatSystem.RoundSeconds;
+                int feet = args.Length > 0 && int.TryParse(args[0], out int f) && f > 0 ? f : 30;
+                int fixedDc = args.Length > 1 && int.TryParse(args[1], out int d) && d > 0 ? d : 0;
+                int fixedRounds = args.Length > 2 && int.TryParse(args[2], out int r) && r > 0 ? r : 0;
+                Scare(c, feet * FeetToMetres, fixedDc > 0 ? fixedDc : 10 + c.TotalLevel / 2 + CreatureRules.AbilityModifier(_world, c, NwRules.AbilityCha), fixedRounds);
+                ran++;
+            }
+        }
         foreach (var (row, script, cooldown) in Rows(c, when).ToList())
         {
             var key = (c.Id, row);
@@ -115,8 +131,12 @@ public sealed class ForkOnAttackSystem : IWorldSystem
         if (c.Area == null) return;
         var t = _world.Resources.TwoDA(Table);
         float reach = (t.GetInt(row, "FearFeet", 30) is > 0 and var feet ? feet : 30) * FeetToMetres;
-        int dc = FrightDc(c, row);
-        int below = t.GetInt(row, "FearBelow", 0);   // request 533b: a lich's aura takes those of fewer than 5 Hit Dice, whatever its own
+        Scare(c, reach, FrightDc(c, row), t.GetInt(row, "FearRounds", 0), t.GetInt(row, "FearBelow", 0));   // request 533b: FearBelow, a lich's aura takes those of fewer than 5 Hit Dice, whatever its own
+    }
+
+    void Scare(Creature c, float reach, int dc, int fixedRounds, int below = 0)
+    {
+        if (c.Area == null) return;
         var combat = _world.System<CombatSystem>();
         var near = new List<Creature>();
         c.Area.CreatureGrid.Near(c.Position, reach, near);
@@ -128,7 +148,7 @@ public sealed class ForkOnAttackSystem : IWorldSystem
             if (_fearImmune.TryGetValue(key, out var until) && _world.GameTime < until) continue;
             _fearImmune[key] = _world.GameTime + FearImmuneSeconds;
             if (combat.SavingThrow(foe, NwRules.SaveWill, dc, NwRules.SaveTypeFear, c) != 0) continue;
-            int rounds = t.GetInt(row, "FearRounds", 0) is > 0 and var fixedRounds ? fixedRounds : combat.Dice.Roll(6) + combat.Dice.Roll(6) + combat.Dice.Roll(6) + combat.Dice.Roll(6);
+            int rounds = fixedRounds > 0 ? fixedRounds : combat.Dice.Roll(6) + combat.Dice.Roll(6) + combat.Dice.Roll(6) + combat.Dice.Roll(6);
             combat.Frighten(c, foe, rounds, panic: below > 0 || foe.TotalLevel <= 4);
         }
     }
