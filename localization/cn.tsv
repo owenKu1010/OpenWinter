@@ -9352,3 +9352,8 @@ Dorje: {0}	灵杖：{0}
 Power stone: {0}	灵能石：{0}
 Psionic tattoo: {0}	灵能纹身：{0}
 That is only one more spell of that circle, not a relic's ability.	这只是多一个同环法术，算不上圣物能力。
+Repair	修理
+Masterwork +2	精制 +2
+None -2	没有 -2
+Nothing you carry is damaged.	你身上没有损坏的物品。
+Repairing is a Craft check at the DC it was made at, for a fifth of the item's price; missing by 5 or more ruins half the materials.	修理按制作时的 DC 做一次手艺检定，花物品价格的五分之一；差 5 以上会浪费一半材料。

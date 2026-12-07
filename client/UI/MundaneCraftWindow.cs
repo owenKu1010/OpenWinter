@@ -14,7 +14,7 @@ namespace OpenWinter.Client.UI;
 /// </summary>
 public partial class MundaneCraftWindow : Control
 {
-    public const string Kind = "mcraft", QuoteKind = "mcraft-quote", CloneKind = "mcraft-clone";
+    public const string Kind = "mcraft", QuoteKind = "mcraft-quote", CloneKind = "mcraft-clone", RepairKind = "mcraft-repair";
     public static MundaneCraftWindow? Instance { get; private set; }
 
     ClientSession _session = null!;
@@ -25,7 +25,7 @@ public partial class MundaneCraftWindow : Control
     PanelContainer _standBox = null!;
     DM.DmBlueprintPreview? _stand;
     JsonElement _data;
-    bool _has, _cloneMode;
+    bool _has, _cloneMode, _repair;
     JsonElement _clones;
     uint _cloneId;
     string _key = "";
@@ -41,6 +41,7 @@ public partial class MundaneCraftWindow : Control
         if (m.Kind == Kind) Instance.TakeList(m);
         else if (m.Kind == QuoteKind) Instance.TakeQuote(m);
         else if (m.Kind == CloneKind) Instance.TakeClone(m);
+        else if (m.Kind == RepairKind) Instance.TakeRepair(m);
     };
 
     public static void Show(Node host, ClientSession session)
@@ -149,7 +150,11 @@ public partial class MundaneCraftWindow : Control
         RebuildSide();
     }
 
-    public void TakeClone(NotifyMessage m)
+    public void TakeRepair(NotifyMessage m) { _repair = true; TakeCloneData(m); }
+
+    public void TakeClone(NotifyMessage m) { _repair = false; TakeCloneData(m); }
+
+    void TakeCloneData(NotifyMessage m)
     {
         _clones = JsonDocument.Parse(m.Json).RootElement.Clone();
         _cloneMode = true;
@@ -176,18 +181,23 @@ public partial class MundaneCraftWindow : Control
         if (!IsInstanceValid(_list)) return;
         foreach (var c in _list.GetChildren()) { _list.RemoveChild(c); c.QueueFree(); }
         var tabs = Ui.HBox(6);
-        var mk = CraftArt.Line(UiLanguage.T("Make new"), () => { _cloneMode = false; Rebuild(); }, !_cloneMode);
+        var mk = CraftArt.Line(UiLanguage.T("Make"), () => { _cloneMode = false; _repair = false; Rebuild(); }, !_cloneMode);
         mk.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        var cp = CraftArt.Line(UiLanguage.T("Copy a magic item"), () => _session.Request("mcraft-clone-open", new { }), _cloneMode);
+        var cp = CraftArt.Line(UiLanguage.T("Copy"), () => _session.Request("mcraft-clone-open", new { }), _cloneMode && !_repair);
         cp.Name = "McraftCopyTab";
+        mk.TooltipText = UiLanguage.T("Make new");
+        cp.TooltipText = UiLanguage.T("Copy a magic item");
         cp.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        tabs.AddChild(mk); tabs.AddChild(cp);
+        var rp = CraftArt.Line(UiLanguage.T("Repair"), () => _session.Request("mcraft-repair-open", new { }), _repair);
+        rp.Name = "McraftRepairTab";
+        rp.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        tabs.AddChild(mk); tabs.AddChild(cp); tabs.AddChild(rp);
         _list.AddChild(tabs);
         if (!_has) { _list.AddChild(Ui.Text(UiLanguage.T("Asking…"), Ui.TextStyle.Body, Palette.TextMuted)); RebuildSide(); return; }
         if (_cloneMode)
         {
             var copies = _clones.GetProperty("items").EnumerateArray().ToList();
-            if (copies.Count == 0) _list.AddChild(Ui.Text(UiLanguage.T("You carry no magic item that can be copied."), Ui.TextStyle.Body, Palette.TextSecondary));
+            if (copies.Count == 0) _list.AddChild(Ui.Text(UiLanguage.T(_repair ? "Nothing you carry is damaged." : "You carry no magic item that can be copied."), Ui.TextStyle.Body, Palette.TextSecondary));
             foreach (var it in copies)
             {
                 uint id = it.GetProperty("id").GetUInt32();
@@ -327,6 +337,7 @@ public partial class MundaneCraftWindow : Control
         _right.AddChild(CraftArt.Ledger(UiLanguage.T("Raw materials (paid now)"), $"{Int(_quote, "rawGold")}", CraftArt.InkGold));
         _right.AddChild(CraftArt.Ledger(UiLanguage.T("Craft check DC"), Int(_quote, "masterworkDc") > 0 ? $"{dc} / {Int(_quote, "masterworkDc")}" : $"{dc}"));
         _right.AddChild(CraftArt.Ledger(UiLanguage.T("Your skill"), $"{rank}", rank < dc ? CraftArt.InkRed : null));
+        if (Bool(_quote, "toolsRule")) _right.AddChild(CraftArt.Ledger(UiLanguage.T("Tools"), Int(_quote, "tools") switch { > 0 => UiLanguage.T("Masterwork +2"), < 0 => UiLanguage.T("None -2"), _ => UiLanguage.T("Ordinary") }, Int(_quote, "tools") < 0 ? CraftArt.InkRed : null));
         if (takesTime && !Bool(_quote, "instant")) _right.AddChild(CraftArt.Ledger(UiLanguage.T("Weeks (average)"), $"{Int(_quote, "weeks")}"));
         var problems = _quote.GetProperty("problems").EnumerateArray().Select(p => p.GetString() ?? "").ToList();
         if (problems.Count > 0)
@@ -348,7 +359,7 @@ public partial class MundaneCraftWindow : Control
         var shown = _clones.GetProperty("items").EnumerateArray().Where(i => i.GetProperty("id").GetUInt32() == _cloneId).Cast<JsonElement?>().FirstOrDefault();
         if (shown is { } sh) ShowModel(Str(sh, "model")); else _standBox.Visible = false;
         _mid.AddChild(Ui.Stat(UiLanguage.T("Gold"), $"{Int(_clones, "gold")}", Palette.Accent));
-        var hint = Ui.Text(UiLanguage.T("A copy is a second making: a new plain item enchanted with the same abilities, at the book's price in gold, experience and days. Its special material is not copied."), Ui.TextStyle.Caption, Palette.TextMuted);
+        var hint = Ui.Text(UiLanguage.T(_repair ? "Repairing is a Craft check at the DC it was made at, for a fifth of the item's price; missing by 5 or more ruins half the materials." : "A copy is a second making: a new plain item enchanted with the same abilities, at the book's price in gold, experience and days. Its special material is not copied."), Ui.TextStyle.Caption, Palette.TextMuted);
         hint.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _mid.AddChild(hint);
         _right.AddChild(CraftArt.InkText(UiLanguage.T("Order"), CraftArt.InkMuted, 13, style: Ui.TextStyle.Heading));
@@ -362,13 +373,21 @@ public partial class MundaneCraftWindow : Control
         _right.AddChild(CraftArt.InkText(Str(c, "name"), CraftArt.Ink, 19, style: Ui.TextStyle.Title));
         _right.AddChild(CraftArt.Rule());
         _right.AddChild(CraftArt.Ledger(UiLanguage.T("Gold"), $"{Int(c, "gold")}", CraftArt.InkGold));
-        _right.AddChild(CraftArt.Ledger(UiLanguage.T("Experience"), $"{Int(c, "xp")}", CraftArt.InkXp));
-        _right.AddChild(CraftArt.Ledger(UiLanguage.T("Days"), $"{Int(c, "days")}"));
+        if (_repair)
+        {
+            _right.AddChild(CraftArt.Ledger(UiLanguage.T("Craft check DC"), $"{Int(c, "dc")}"));
+            _right.AddChild(CraftArt.Ledger(UiLanguage.T("Your skill"), $"{Int(c, "rank")}", Int(c, "rank") + 20 < Int(c, "dc") ? CraftArt.InkRed : null));
+        }
+        else
+        {
+            _right.AddChild(CraftArt.Ledger(UiLanguage.T("Experience"), $"{Int(c, "xp")}", CraftArt.InkXp));
+            _right.AddChild(CraftArt.Ledger(UiLanguage.T("Days"), $"{Int(c, "days")}"));
+        }
         var have = c.GetProperty("have").EnumerateArray().Select(h => h.GetString() ?? "").ToList();
         if (have.Count > 0)
         {
             _right.AddChild(CraftArt.Rule());
-            _right.AddChild(CraftArt.InkText(UiLanguage.T("Abilities copied"), CraftArt.InkMuted, 13, style: Ui.TextStyle.Heading));
+            _right.AddChild(CraftArt.InkText(UiLanguage.T(_repair ? "Damage" : "Abilities copied"), CraftArt.InkMuted, 13, style: Ui.TextStyle.Heading));
             foreach (var h in have) _right.AddChild(CraftArt.InkText("· " + h, CraftArt.Ink, 14));
         }
         var problems = c.GetProperty("problems").EnumerateArray().Select(p => p.GetString() ?? "").ToList();
@@ -380,8 +399,8 @@ public partial class MundaneCraftWindow : Control
         }
         _slip.Stamp(problems.Count > 0 ? ParchmentSlip.Seal.Missing : ParchmentSlip.Seal.Ready);
         uint id = _cloneId;
-        var go = Ui.Primary(UiLanguage.T("Make a copy"), () => _session.Request("mcraft-clone-start", new { item = id }));
-        go.Name = $"McraftClone{id}";
+        var go = Ui.Primary(UiLanguage.T(_repair ? "Repair" : "Make a copy"), () => _session.Request(_repair ? "mcraft-repair-do" : "mcraft-clone-start", new { item = id }));
+        go.Name = _repair ? $"McraftRepair{id}" : $"McraftClone{id}";
         go.Disabled = problems.Count > 0;
         go.CustomMinimumSize = new Vector2(150, 40);
         _slipFoot.AddChild(go);

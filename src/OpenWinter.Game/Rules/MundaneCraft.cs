@@ -202,7 +202,7 @@ public static class MundaneCraft
         int raw = (int)Math.Ceiling((price + mw) / 3m);
         bool instant = !settings.TakesTime;
         int dc = (mighty > 0 ? 15 + 2 * mighty : option.Dc) + MaterialDcAdd(w, material, option) + (hurry && !instant ? HurryDc : 0);
-        int total = skill < 0 ? 0 : Math.Max(0, CreatureRules.SkillRank(w, maker, skill));
+        int total = skill < 0 ? 0 : Math.Max(0, CreatureRules.SkillRank(w, maker, skill) + ToolMod(w, maker));
         if (maker.Gold < raw) why.Add($"You need {raw} gold.");
         if (instant && total + 10 < dc && skill >= 0) why.Add($"The work needs a Craft check of {dc}.");
         // average progress per week: a result of (10.5 + skill) times the DC, counted only when it meets the DC
@@ -251,7 +251,7 @@ public static class MundaneCraft
     /// <summary>One week of a job's work for its maker (public for tests): roll, add progress, pay a ruined half.</summary>
     public static void Week(World w, Creature maker, MundaneCraftJobs.Job j, int roll)
     {
-        int total = Math.Max(0, CreatureRules.SkillRank(w, maker, j.Skill));
+        int total = Math.Max(0, CreatureRules.SkillRank(w, maker, j.Skill) + ToolMod(w, maker));
         int dc = j.Component == 0 ? j.Dc : MasterworkDc;
         int result = roll + total;
         if (result >= dc) j.ProgressSp += result * dc;
@@ -272,6 +272,25 @@ public static class MundaneCraft
             return true;
         }
         return j.Component == 1 && j.ProgressSp >= j.MasterworkGp * 10;
+    }
+
+    public const string VarTools = "OW_CRAFT_TOOLS", WorkshopLocal = "OW_WORKSHOP";
+    public const float WorkshopReach = 10f;
+
+    /// <summary>
+    /// PHB p.70 tools: without proper artisan's tools a Craft check has a -2 circumstance penalty; masterwork tools give +2. Off unless the module sets
+    /// <see cref="VarTools"/> = 1 (then 0 means nothing changes). Tools are a carried item with local OW_CRAFT_TOOLS (1 ordinary, 2 masterwork) or a workshop
+    /// (a placeable with local OW_WORKSHOP, same values) within <see cref="WorkshopReach"/> metres of the maker.
+    /// </summary>
+    public static int ToolMod(World w, Creature maker)
+    {
+        if (w.Module.Locals.Ints.GetValueOrDefault(VarTools) != 1) return 0;
+        int best = 0;
+        foreach (var i in w.Inventory.AllItems(maker)) best = Math.Max(best, i.Locals.Ints.GetValueOrDefault(VarTools));
+        if (maker.Area is { } area)
+            foreach (var p in area.Objects.OfType<Placeable>())
+                if (!p.IsDestroyed && p.Locals.Ints.GetValueOrDefault(WorkshopLocal) is > 0 and int v && System.Numerics.Vector3.Distance(p.Position, maker.Position) <= WorkshopReach) best = Math.Max(best, v);
+        return best >= 2 ? 2 : best == 1 ? 0 : -2;
     }
 
     static int Roll(World w, int sides) => w.System<CombatSystem>().Dice.Roll(sides);

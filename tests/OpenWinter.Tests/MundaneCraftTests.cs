@@ -185,4 +185,35 @@ public class MundaneCraftTests
         Assert.True(q.PlainGold > 0);
         Assert.True(q.Plan.Quote.Gold > 0);
     }
+
+    [Fact]
+    public void ToolsChangeTheCheckOnlyWhenTheModuleAsksForThem()
+    {
+        var w = Make();
+        var maker = Maker(w, 10);
+        Assert.Equal(0, MundaneCraft.ToolMod(w, maker));                                  // rule off: nothing changes
+        w.Module.Locals.Ints[MundaneCraft.VarTools] = 1;
+        Assert.Equal(-2, MundaneCraft.ToolMod(w, maker));                                 // no tools: -2
+        var kit = w.Items.FromBlueprint(MundaneClone.PlainResref(w, 1)!)!;
+        kit.Locals.Ints[MundaneCraft.VarTools] = 1;
+        var own = w.Inventory.CreateOn(kit, maker, 1, "")!;
+        Assert.Equal(0, MundaneCraft.ToolMod(w, maker));                                  // ordinary tools: no penalty
+        own.Locals.Ints[MundaneCraft.VarTools] = 2;
+        Assert.Equal(2, MundaneCraft.ToolMod(w, maker));                                  // masterwork tools: +2
+    }
+
+    [Fact]
+    public void AWorkshopNearbyCountsAsTools()
+    {
+        var w = Make();
+        var maker = Maker(w, 10);
+        w.Module.Locals.Ints[MundaneCraft.VarTools] = 1;
+        var bench = new Placeable();
+        w.Register(bench);
+        bench.Locals.Ints[MundaneCraft.WorkshopLocal] = 1;
+        w.AddToArea(bench, maker.Area!, new System.Numerics.Vector3(14, 10, 0), 0, exact: true, enterEvent: false);
+        Assert.Equal(0, MundaneCraft.ToolMod(w, maker));                                  // 4 m away: a workshop
+        bench.Position = new System.Numerics.Vector3(40, 10, 0);
+        Assert.Equal(-2, MundaneCraft.ToolMod(w, maker));                                 // too far
+    }
 }
