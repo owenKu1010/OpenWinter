@@ -29,7 +29,7 @@ public partial class MundaneCraftWindow : Control
     JsonElement _clones;
     uint _cloneId;
     string _key = "";
-    string _material = "";
+    string _material = "", _dragon = "";
     bool _masterwork, _hurry;
     int _mighty;
     JsonElement _quote;
@@ -165,7 +165,7 @@ public partial class MundaneCraftWindow : Control
     /// <summary>For the verify harness: pick without asking the server.</summary>
     public void Select(string key, uint clone = 0) { _key = key; _cloneId = clone; _hasQuote = false; Rebuild(); }
 
-    void AskQuote() => _session.Request("mcraft-quote", new { key = _key, material = _material, masterwork = _masterwork, hurry = _hurry, mighty = _mighty });
+    void AskQuote() => _session.Request("mcraft-quote", new { key = _key, material = _material, masterwork = _masterwork, hurry = _hurry, mighty = _mighty, dragon = _dragon });
 
     static string PartName(string part) => part switch { "armor" => UiLanguage.T("Armor"), "shield" => UiLanguage.T("Shields"), "alchemical" => UiLanguage.T("Alchemical items"), "poison" => UiLanguage.T("Poisons"), "ammo" => UiLanguage.T("Ammunition"), _ => UiLanguage.T("Weapons") };
 
@@ -216,7 +216,7 @@ public partial class MundaneCraftWindow : Control
             foreach (var it in group)
             {
                 string key = Str(it, "key");
-                var b = CraftArt.Line(Str(it, "name"), () => { _key = key; _mighty = 0; _hasQuote = false; AskQuote(); Rebuild(); }, key == _key, $"DC {Int(it, "dc")}");
+                var b = CraftArt.Line(Str(it, "name"), () => { _key = key; _mighty = 0; _dragon = ""; _hasQuote = false; AskQuote(); Rebuild(); }, key == _key, $"DC {Int(it, "dc")}");
                 b.Name = $"McraftItem{key}";
                 b.TooltipText = UiLanguage.F("DC {0} · {1}: {2}", Int(it, "dc"), UiLanguage.T(Str(it, "skillName")), Int(it, "rank"));
                 _list.AddChild(b);
@@ -283,7 +283,26 @@ public partial class MundaneCraftWindow : Control
                 rate.ItemSelected += i => { _mighty = (int)i; _hasQuote = false; AskQuote(); };
                 _mid.AddChild(rate);
             }
-            if (!plain)
+            var dragons = picked.TryGetProperty("dragon", out var dg) && dg.ValueKind == JsonValueKind.Array ? dg.EnumerateArray().ToList() : [];
+            if (dragons.Count > 0)
+            {
+                _mid.AddChild(Ui.Text(UiLanguage.T("Dragoncraft"), Ui.TextStyle.Caption, Palette.TextSecondary));
+                var dp = new OptionButton { Name = "McraftDragon", FocusMode = FocusModeEnum.None };
+                dp.AddItem(UiLanguage.T("None"));
+                var dkeys = new List<string> { "" };
+                foreach (var d in dragons) { dp.AddItem(UiLanguage.T(Str(d, "name"))); dkeys.Add(Str(d, "key")); }
+                if (!dkeys.Contains(_dragon)) _dragon = "";
+                dp.Selected = dkeys.IndexOf(_dragon);
+                dp.ItemSelected += i => { _dragon = dkeys[(int)i]; if (_dragon.Length > 0) _material = ""; _hasQuote = false; AskQuote(); RebuildSide(); };
+                _mid.AddChild(dp);
+                if (_dragon.Length > 0 && dragons.FirstOrDefault(d => Str(d, "key") == _dragon) is { ValueKind: JsonValueKind.Object } sel && Str(sel, "note").Length > 0)
+                {
+                    var dn = Ui.Text(Str(sel, "note"), Ui.TextStyle.Caption, Palette.TextMuted);
+                    dn.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+                    _mid.AddChild(dn);
+                }
+            }
+            if (!plain && _dragon.Length == 0)
             {
                 _mid.AddChild(Ui.Text(UiLanguage.T("Material"), Ui.TextStyle.Caption, Palette.TextSecondary));
                 var pick = new OptionButton { Name = "McraftMaterial", FocusMode = FocusModeEnum.None };
@@ -337,6 +356,12 @@ public partial class MundaneCraftWindow : Control
         _right.AddChild(CraftArt.Ledger(UiLanguage.T("Raw materials (paid now)"), $"{Int(_quote, "rawGold")}", CraftArt.InkGold));
         _right.AddChild(CraftArt.Ledger(UiLanguage.T("Craft check DC"), Int(_quote, "masterworkDc") > 0 ? $"{dc} / {Int(_quote, "masterworkDc")}" : $"{dc}"));
         _right.AddChild(CraftArt.Ledger(UiLanguage.T("Your skill"), $"{rank}", rank < dc ? CraftArt.InkRed : null));
+        if (Int(_quote, "dragonGp") > 0)
+        {
+            _right.AddChild(CraftArt.Ledger(UiLanguage.T("Dragoncraft component"), $"{Int(_quote, "dragonGp")}"));
+            _right.AddChild(CraftArt.Ledger(UiLanguage.T("Dragoncraft DC"), $"{Int(_quote, "dragonDc")}"));
+            _right.AddChild(CraftArt.InkText(UiLanguage.T(Bool(_quote, "ownPart") ? "Your dragon part is used up (a third off)." : "Bring the dragon part yourself to pay a third less."), CraftArt.InkMuted, 13));
+        }
         if (Bool(_quote, "toolsRule")) _right.AddChild(CraftArt.Ledger(UiLanguage.T("Tools"), Int(_quote, "tools") switch { > 0 => UiLanguage.T("Masterwork +2"), < 0 => UiLanguage.T("None -2"), _ => UiLanguage.T("Ordinary") }, Int(_quote, "tools") < 0 ? CraftArt.InkRed : null));
         if (takesTime && !Bool(_quote, "instant")) _right.AddChild(CraftArt.Ledger(UiLanguage.T("Weeks (average)"), $"{Int(_quote, "weeks")}"));
         var problems = _quote.GetProperty("problems").EnumerateArray().Select(p => p.GetString() ?? "").ToList();
@@ -347,7 +372,7 @@ public partial class MundaneCraftWindow : Control
             foreach (var p in problems) _right.AddChild(CraftArt.InkText("✗ " + CraftWindow.Problem(p), CraftArt.InkRed, 14));
         }
         _slip.Stamp(problems.Count > 0 ? ParchmentSlip.Seal.Missing : ParchmentSlip.Seal.Ready);
-        var go = Ui.Primary(UiLanguage.T("Start work"), () => _session.Request("mcraft-start", new { key = _key, material = _material, masterwork = _masterwork, hurry = _hurry, mighty = _mighty }));
+        var go = Ui.Primary(UiLanguage.T("Start work"), () => _session.Request("mcraft-start", new { key = _key, material = _material, masterwork = _masterwork, hurry = _hurry, mighty = _mighty, dragon = _dragon }));
         go.Name = "McraftStart";
         go.Disabled = problems.Count > 0;
         go.CustomMinimumSize = new Vector2(150, 40);

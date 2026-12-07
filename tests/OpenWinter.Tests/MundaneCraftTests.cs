@@ -216,4 +216,51 @@ public class MundaneCraftTests
         bench.Position = new System.Numerics.Vector3(40, 10, 0);
         Assert.Equal(-2, MundaneCraft.ToolMod(w, maker));                                 // too far
     }
+
+    [Fact]
+    public void ADragoncraftComponentFollowsTheItemAndTheMasterworkPart()
+    {
+        var job = new MundaneCraftJobs.Job { PriceSp = 100, MasterworkGp = 15, DragonGp = 300, DragonDc = 25 };
+        job.ProgressSp = 100;
+        Assert.False(MundaneCraft.Advance(job));
+        Assert.Equal(1, job.Component);                                // the masterwork part next
+        job.ProgressSp = 150;
+        Assert.False(MundaneCraft.Advance(job));
+        Assert.Equal(2, job.Component);                                // then the dragoncraft component
+        job.ProgressSp = 2999;
+        Assert.False(MundaneCraft.Advance(job));
+        job.ProgressSp = 3000;
+        Assert.True(MundaneCraft.Advance(job));                        // a gp is 10 sp
+    }
+
+    [Fact]
+    public void ABroughtDragonPartTakesAThirdOffTheComponent()
+    {
+        var e = new MundaneDragoncraft.Entry("dragoncraftarmorheavy", "x", "hide", 11000, 25, "armor", "");
+        Assert.Equal(11000, MundaneDragoncraft.ComponentGold(e, false));
+        Assert.Equal(7334, MundaneDragoncraft.ComponentGold(e, true));
+    }
+
+    [Fact]
+    public void DragoncraftNeedsTheFeatAndAKnownEntry()
+    {
+        var w = Make();
+        var maker = Maker(w); maker.Gold = 100000;
+        var plan = MundaneCraft.Evaluate(w, maker, "item:" + 1, "", false, false, 0, "nothing-like-it");
+        Assert.Contains("This item can't be made as dragoncraft.", plan.Problems);
+        Assert.False(MundaneDragoncraft.HasFeat(w, maker));
+    }
+
+    [Fact]
+    public void AJobKeepsItsDragoncraftThroughTheWire()
+    {
+        var w = Make();
+        var maker = Maker(w);
+        var j = new MundaneCraftJobs.Job { Maker = maker.Id, Key = "item:1", Dragon = "dragonfangweapon", DragonGp = 300, DragonDc = 25, Energy = "fire", DragonKind = "red", NextMs = 5, StartMs = 1 };
+        w.System<MundaneCraftJobs>().Add(j);
+        w.Module.Locals.Strings.TryGetValue(MundaneCraftJobs.Variable, out var wire);
+        Assert.Contains("dragonfangweapon", wire);
+        var back = w.System<MundaneCraftJobs>().Jobs.Single();
+        Assert.Equal(("dragonfangweapon", 300, 25, "fire", "red"), (back.Dragon, back.DragonGp, back.DragonDc, back.Energy, back.DragonKind));
+    }
 }

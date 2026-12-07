@@ -65,6 +65,7 @@ static class MundaneCraftRequests
             {
                 key = o.Key, baseItem = o.BaseItem, model = ModelOf(w, o), name = o.Name, part = o.Part.ToString().ToLowerInvariant(), price = o.Price, dc = o.Dc, skill = o.Skill, skillName = SkillName(w, o.Skill),
                 rank = Math.Max(0, Rules.CreatureRules.SkillRank(w, r.Player, MundaneCraft.BestSkill(w, r.Player, o))), takesMighty = MundaneCraft.TakesMighty(o),
+                dragon = MundaneDragoncraft.Eligible(w, o).Select(e => new { key = e.Label, name = e.Name, note = e.Note, price = e.Price }).ToArray(),
             }).ToArray();
         var jobs = w.System<MundaneCraftJobs>().Of(r.Player).Select(j => new
         {
@@ -94,11 +95,11 @@ static class MundaneCraftRequests
     static void Quote(Request r)
     {
         var w = r.World;
-        var p = MundaneCraft.Evaluate(w, r.Player, r.Str("key"), Material(r), r.Bool("masterwork"), r.Bool("hurry"), r.Int("mighty", 0));
+        var p = MundaneCraft.Evaluate(w, r.Player, r.Str("key"), Material(r), r.Bool("masterwork"), r.Bool("hurry"), r.Int("mighty", 0), r.Str("dragon"));
         w.Output?.Notify("mcraft-quote", r.Player, new
         {
             key = r.Str("key"), material = p.Material, masterwork = p.Masterwork, hurry = p.Hurry, price = p.PriceGp, rawGold = p.RawGp, dc = p.Dc,
-            masterworkGold = p.MasterworkGp, masterworkDc = p.MasterworkCheckDc, rank = p.SkillTotal, tools = MundaneCraft.ToolMod(w, r.Player), toolsRule = w.Module.Locals.Ints.GetValueOrDefault(MundaneCraft.VarTools) == 1, mighty = p.Mighty, weeks = p.Weeks, instant = p.Instant, problems = p.Problems,
+            masterworkGold = p.MasterworkGp, masterworkDc = p.MasterworkCheckDc, rank = p.SkillTotal, dragon = p.Dragon, dragonGp = p.DragonGp, dragonDc = p.DragonDc, ownPart = p.OwnPart, tools = MundaneCraft.ToolMod(w, r.Player), toolsRule = w.Module.Locals.Ints.GetValueOrDefault(MundaneCraft.VarTools) == 1, mighty = p.Mighty, weeks = p.Weeks, instant = p.Instant, problems = p.Problems,
         }, r.Player);
     }
 
@@ -106,7 +107,7 @@ static class MundaneCraftRequests
     static void Start(Request r)
     {
         if (!ActionQueues.Accepts(r.Player)) return;
-        MundaneCraft.Begin(r.World, r.Player, r.Str("key"), Material(r), r.Bool("masterwork"), r.Bool("hurry"), r.Int("mighty", 0));
+        MundaneCraft.Begin(r.World, r.Player, r.Str("key"), Material(r), r.Bool("masterwork"), r.Bool("hurry"), r.Int("mighty", 0), r.Str("dragon"));
         Send(r);
     }
 
