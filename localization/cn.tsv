@@ -9262,3 +9262,10 @@ This item can't be copied in this module.	这个模组里复制不了这件物�
 Days	天数
 Abilities copied	复制的能力
 Plain weapons, armor, ammunition, alchemy and poisons: made by hand, one check a week	普通武器、护甲、弹药、炼金物品与毒药：亲手做，每周检定一次
+Make a minor schema	制作次级法纹
+A spell of up to 6th circle, let off once a day by whoever reads it	至多 6 环的法术，读得懂的人每天可以放一次
+Minor schema	次级法纹
+You have no spell ready to etch.	你没有备好可以刻的法术。
+Choose the spell to etch.	请选择要刻的法术。
+A schema holds a spell of level {0} at most.	法纹最多存 {0} 环的法术。
+A spell with a costly component can't go in a schema.	带昂贵成分的法术不能刻进法纹。

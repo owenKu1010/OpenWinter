@@ -423,6 +423,16 @@ public class ItemEnchantingTests
     }
 
     [Fact]
+    public void AMinorSchemaNeedsASpellOfUpToSixthLevelWithoutCostlyComponents()
+    {
+        var w = Make();
+        var maker = Maker(w);
+        Assert.Contains("Choose the spell to etch.", MinorSchemaMaking.Evaluate(w, maker, -1).Problems);
+        Assert.Equal(6, MinorSchemaMaking.MaxSpellLevel);
+        Assert.Equal(400, MinorSchemaMaking.GoldPerLevel);
+    }
+
+    [Fact]
     public void TheShieldGuardianAndTheGreaterStoneGolemCostWhatTheBookSays()
     {
         var shield = ConstructMaking.Find("shield")!;

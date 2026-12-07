@@ -196,6 +196,37 @@ static class EnchantRequests
         if (PsionicItemMaking.Begin(r.World, r.Player, PsiKind(r), r.Int("spell", -1))) r.World.Output?.Notify("enchant-started", r.Player, new { item = 0 }, r.Player);
     }
 
+    // ------------------------------------------------------------------ minor schemas
+
+    [ClientRequest("schema-open")]
+    static void SchemaOpen(Request r)
+    {
+        var w = r.World;
+        var spells = MinorSchemaMaking.Candidates(w, r.Player)
+            .Select(c => new { spell = c.Spell, name = SpellName(w, c.Spell), level = c.Level })
+            .OrderBy(c => c.level).ThenBy(c => c.name).ToArray();
+        w.Output?.Notify("schema-open", r.Player, new { spells }, r.Player);
+    }
+
+    [ClientRequest("schema-quote")]
+    static void SchemaQuote(Request r)
+    {
+        var w = r.World;
+        var plan = MinorSchemaMaking.Evaluate(w, r.Player, r.Int("spell", -1));
+        w.Output?.Notify("enchant-quote", r.Player, new
+        {
+            item = 0, market = (long)plan.Market, gold = plan.Gold, xp = plan.Xp, days = plan.Days, masterworkGold = 0, plus = 0,
+            casterLevel = plan.CasterLevel, spells = Array.Empty<string[]>(),
+            missing = plan.Missing.Select(g => g.Select(x => SpellName(w, x)).ToArray()).ToArray(), problems = plan.Problems, made = false,
+        }, r.Player);
+    }
+
+    [ClientRequest("schema-start")]
+    static void SchemaStart(Request r)
+    {
+        if (MinorSchemaMaking.Begin(r.World, r.Player, r.Int("spell", -1))) r.World.Output?.Notify("enchant-started", r.Player, new { item = 0 }, r.Player);
+    }
+
     // ------------------------------------------------------------------ contingent spells
 
     /// <summary>The spells the player could store, who can carry one, and the conditions.</summary>
