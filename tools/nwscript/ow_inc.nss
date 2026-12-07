@@ -348,6 +348,12 @@ int OW_DivineGift(object oDisciple, int nGift, object oTarget = OBJECT_INVALID);
 int OW_EldritchArm(object oCaster, int nMode);
 // 豁免来源（防护灵能／防护法术）：OW_EffectSaveVersus 的 sKinds 另认来源名 SRC_POWER（灵能，类灵能也算）、SRC_SPELL（既非灵能也非类法术的法术）、SRC_SPELLLIKE（类法术或类灵能）；超自然另在 fork_spell_effect 给 SRC_SUPERNATURAL。
 // 头脑洪峰：把生物标成「只能用复生类法术复活」（nOn 1 标上、0 去掉、-1 只问）；返回现在有没有标。复生类＝表 fork_raiseclass（列 Spell），没有表时 Resurrection／True Resurrection／Miracle／Wish。
+// 转生术（PnP/经典都可用）：把角色换成另一个可玩种族行，属性改用给的力敏体调整。1 做好、2 不适用、-1 没有这一行。
+int OW_Reincarnate(object oCreature, int nRace, int nStr, int nDex, int nCon);
+// 祈愿术／神迹术：变回原种族。1 变回、2 没转生过。
+int OW_ReincarnateUndo(object oCreature);
+// 1：被死亡效果杀死的（不能转生、复生）。
+int OW_DiedOfDeathEffect(object oCreature);
 int OW_DeathRaiseOnly(object oCreature, int nOn = -1);
 int OW_SpellRaises(int nSpell);
 // 生物种类标记（强光爆发）：fork_creaturekind 表或本地变量 OW_KIND_<种类>。SUNLIGHT 怕阳光，UNDEADLIKE 当不死生物看（不死种族本来就算）。nOn 1 加、-1 排除、0 回到表。
@@ -8736,4 +8742,29 @@ string OW_ChoicePicked(object oCreature, string sLabel)
     NWNXPushString(sLabel);
     NWNXCall("NWNX_OpenWinter", "ChoicePicked");
     return NWNXPopString();
+}
+
+int OW_Reincarnate(object oCreature, int nRace, int nStr, int nDex, int nCon)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nRace);
+    NWNXPushInt(nStr);
+    NWNXPushInt(nDex);
+    NWNXPushInt(nCon);
+    NWNXCall("NWNX_OpenWinter", "Reincarnate");
+    return NWNXPopInt();
+}
+
+int OW_ReincarnateUndo(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "ReincarnateUndo");
+    return NWNXPopInt();
+}
+
+int OW_DiedOfDeathEffect(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "DiedOfDeathEffect");
+    return NWNXPopInt();
 }

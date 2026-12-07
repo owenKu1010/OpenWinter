@@ -358,7 +358,7 @@ public static partial class CreatureRules
                 score += c.Locals.Ints.GetValueOrDefault(ability == NwRules.AbilityStr ? "OW_FORM_STR" : ability == NwRules.AbilityCon ? "OW_FORM_CON" : "OW_FORM_DEX");
             else if (v > 0) score = v;
         }
-        score += Progression.ProgressionRules.RacialAdjustment(w, c.Race, ability) + ForkRaceOverlay.Adjustment(w, c, ability);
+        score += (ForkReincarnate.Adjustment(c, ability) ?? Progression.ProgressionRules.RacialAdjustment(w, c.Race, ability)) + ForkRaceOverlay.Adjustment(w, c, ability);
         return ability == NwRules.AbilityInt ? FamiliarStats.Intelligence(w, c, score) : score;
     }
 
