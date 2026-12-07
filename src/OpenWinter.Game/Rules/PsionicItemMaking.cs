@@ -13,8 +13,9 @@ namespace OpenWinter.Game.Rules;
 /// creature, one day, price level × manifester level × 50 gp, whoever wears it and wills it is the target). The maker pays half in gold and 1/25 in
 /// experience, plus the power's costly components (×50 for the dorje); the time is a day for each 1,000 gp (a tattoo one day). The maker has to know
 /// the power; the item's manifester level is her own (the lowest that manifests it, at least). The made item is the potion, scroll or wand shell with
-/// the power's spell as the item property (a power is a spell row in the engine), named for what it is. Not done: the days' power points the book wants
-/// (a power point a day for the power's cost), the cognizance crystal, psicrown, universal items and psionic arms (their own systems).
+/// the power's spell as the item property (a power is a spell row in the engine), named for what it is. Power points: a dorje takes the power's
+/// points every day of the work, a stone, tattoo or seal once, as manifesting it would. Not here: the cognizance crystal, psicrown, universal items and
+/// psionic arms (their own systems).
 /// </summary>
 public static class PsionicItemMaking
 {
@@ -88,6 +89,9 @@ public static class PsionicItemMaking
         }
         if (kind == Kind.Seal && p.Level > TattooMaxLevel) why.Add($"A seal holds a power of level {TattooMaxLevel} at most.");
         if (ItemCreation.SpellRow(w, spell, ml) < 0) why.Add("This power can't be put into that item.");
+        // the power's own points: a dorje takes them each day of the work, a stone, tattoo or seal once
+        int points = ForkPsionics.BaseCost(w, spell, p.Level);
+        if (ForkPsionics.PointsLeft(w, maker) < points) why.Add($"You need {points} power points today.");
         if (target != 0)
         {
             if (kind != Kind.Seal || SealTargets(w, maker).All(o => o.Id != target)) why.Add("You can't cut a seal there.");
@@ -102,12 +106,15 @@ public static class PsionicItemMaking
     {
         var plan = Evaluate(w, maker, kind, spell, target);
         if (plan.Problems.Count > 0) { foreach (var m in plan.Problems) w.Output?.SendMessage(maker, m); return false; }
+        var today = ItemCreationJobs.PowerGroups([[spell]]);
+        if (!w.System<ItemCreationJobs>().CastDay(maker, today)) { w.Output?.SendMessage(maker, "You don't have the power points for it today."); return false; }
         if (plan.Gold > 0) w.Inventory.ChangeGold(maker, -plan.Gold);
         if (plan.Xp > 0) CreatureRules.SetXP(w, maker, maker.Experience - plan.Xp);
         var job = new ItemCreationJobs.Job
         {
             Maker = maker.Id, Kind = (int)CraftKind.PsionicItem, Spell = spell, SpellRow = ItemCreation.SpellRow(w, spell, plan.ManifesterLevel),
             CasterLevel = plan.ManifesterLevel, Days = plan.Days, Done = 1, StartMs = w.Clock.TotalMs, Props = target != 0 ? $"{(int)kind}:{target}" : ((int)kind).ToString(),
+            Groups = kind == Kind.Dorje ? today : ItemCreationJobs.PowerPrefix,
             Resref = ItemCreation.Product(w, Shell(kind)),
         };
         if (plan.Days > 0)

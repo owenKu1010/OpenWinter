@@ -112,7 +112,12 @@ public sealed class ItemCreationJobs : IWorldSystem
             {
                 if (!CastForDay(maker, j))
                 {
-                    if (!j.Waiting) { j.Waiting = true; changed = true; _world.Output?.SendMessage(maker, "The item's making waits: the spell is needed again today."); }
+                    if (!j.Waiting)
+                    {
+                        j.Waiting = true; changed = true;
+                        _world.Output?.SendMessage(maker, j.Groups.StartsWith(PowerPrefix, StringComparison.Ordinal)
+                            ? "The item's making waits: today's power points are needed." : "The item's making waits: the spell is needed again today.");
+                    }
                     break;
                 }
                 j.Done++; j.Waiting = false; changed = true;
@@ -129,6 +134,12 @@ public sealed class ItemCreationJobs : IWorldSystem
     /// <summary>One day's casts of the work: its spell, or for an enchanting every prerequisite group (any one spell of each); nothing is spent unless all can be had.</summary>
     bool CastForDay(Creature maker, Job j)
     {
+        // Psionic work (XPH p.89 of the Chinese text): a day costs the power points of the powers it names, none of them manifested.
+        if (j.Groups.StartsWith(PowerPrefix, StringComparison.Ordinal))
+        {
+            int points = PowerCost(_world, maker, ParseGroups(j.Groups[PowerPrefix.Length..]));
+            return points >= 0 && ForkPsionics.Spend(_world, maker, points);
+        }
         // Without prerequisite groups only a spell item (or power item) has a spell of its own to cast again; other work asks for none.
         if (j.Groups.Length == 0)
             return (CraftKind)j.Kind is not (CraftKind.Potion or CraftKind.Scroll or CraftKind.Wand or CraftKind.PsionicItem) || Supply(maker, j.Spell, true);
@@ -145,6 +156,25 @@ public sealed class ItemCreationJobs : IWorldSystem
 
     /// <summary>The casts of one day of an enchanting (groups as in <see cref="Job.Groups"/>): false, spending nothing, when one can't be had.</summary>
     public bool CastDay(Creature maker, string groups) => groups.Length == 0 || CastForDay(maker, new Job { Item = 1, Groups = groups });
+
+    /// <summary>Marks <see cref="Job.Groups"/> as powers paid for in points: "pp:a,b;c", one of each group a day; "pp:" alone, nothing after the first day.</summary>
+    public const string PowerPrefix = "pp:";
+
+    public static string PowerGroups(IEnumerable<int[]> groups) => PowerPrefix + string.Join(';', groups.Select(g => string.Join(',', g)));
+
+    /// <summary>The power points a day of the work takes (the cheapest known power of each group, unaugmented); -1 when a group has none the maker knows.</summary>
+    public static int PowerCost(World w, Creature maker, IEnumerable<int[]> groups)
+    {
+        var known = PsionicItemMaking.Known(w, maker);
+        int total = 0;
+        foreach (var group in groups)
+        {
+            var costs = known.Where(p => group.Contains(p.Spell)).Select(p => ForkPsionics.BaseCost(w, p.Spell, p.Level)).ToList();
+            if (costs.Count == 0) return -1;
+            total += costs.Min();
+        }
+        return total;
+    }
 
     public static List<int[]> ParseGroups(string text) =>
         text.Split(';', StringSplitOptions.RemoveEmptyEntries).Select(g => g.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(int.Parse).ToArray()).ToList();

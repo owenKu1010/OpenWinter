@@ -374,7 +374,7 @@ static class EnchantRequests
     {
         var w = r.World;
         var items = ElementBindMaking.Candidates(w, r.Player).Select(i => new { id = i.Id, name = i.Name.Resolve(w.Resources.Talk), resref = i.ResRef }).ToArray();
-        var props = ElementBindMaking.Properties(w).Select(p => new { label = p.Label, name = p.Name, armor = p.Armor, price = p.Price }).OrderBy(p => p.price).ToArray();
+        var props = ElementBindMaking.Properties(w).Select(p => new { label = p.Label, name = p.Name, armor = p.Armor, price = p.Price, vessel = p.Vessel }).OrderBy(p => p.price).ToArray();
         w.Output?.Notify("bind-open", r.Player, new { items, props }, r.Player);
     }
 

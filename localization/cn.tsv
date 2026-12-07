@@ -10397,3 +10397,16 @@ Only contact and injury poisons on weapons	武器只能涂接触与创伤毒
 On: only contact and injury poisons go on weapons. Off: inhaled and ingested ones too.	开：只有接触型与创伤型毒药能涂在武器上。关：吸入型与食入型也可以。
 No cap on attack bonus	攻击加值不设上限
 On: the attack bonus has no cap. Off: capped as in the original game.	开：攻击加值没有上限。关：照原版游戏设上限。
+Vessel	载具
+The item's making waits: today's power points are needed.	物品制作暂停：需要今天的灵能点。
+You need {0} power points today.	今天需要 {0} 点灵能点。
+You don't have the power points for it today.	你今天的灵能点不够。
+A relic's base effect works for anyone of its god's alignment or one step from it.	圣物的基础效果，阵营与其神祇相同或只差一步的人都能使用。
+Its relic powers work only for a worshipper with the divine connection: give up a spell slot of the tier's level until you rest (a paladin only a slot of level 4 or more).	圣物之力只对建立了神圣联系的信徒生效：交出一个对应阶位环级的法术位，直到休息为止（圣武士只能交出 4 环以上的法术位）。
+With the feat True Believer, a character of high enough level has the connection without giving up a slot.	拥有“虔诚信徒”专长、且角色等级够高的人，不用交出法术位就有联系。
+Making one takes Sanctify Relic and the feat for that kind of item: half the price in gold, 1/25 in experience, a day for each 1,000 gp, at caster level 20.	制作圣物需要“致崇圣物”专长和该类物品的制造专长：付一半价格的金币和 1/25 的经验值，每 1000 金币要一天，施法者等级为 20。
+These are the tabletop rules; under the classic rules a relic is an item like any other.	以上是桌面规则；经典规则下圣物和一般物品没有两样。
+Relic rules	圣物规则
+Hold Shift, then point at it, for the full text	按住 Shift 再指向它，可看完整说明
+Become a whirlwind	化为旋风
+Whirlwind elemental armour only: once a day; use it again to stop	仅限旋风元素盔甲：每日一次；再按一次结束
