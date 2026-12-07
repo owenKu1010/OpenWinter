@@ -239,6 +239,7 @@ public partial class EnchantWindow : Control
         _left.AddChild(CraftArt.Recipe("potion", UiLanguage.T("Make a power stone"), UiLanguage.T("A power you know, used once"), () => Session.Request("psi-open", new { kind = 0 })));
         _left.AddChild(CraftArt.Recipe("magic", UiLanguage.T("Make a dorje"), UiLanguage.T("A power you know, fifty charges"), () => Session.Request("psi-open", new { kind = 1 })));
         _left.AddChild(CraftArt.Recipe("potion", UiLanguage.T("Make a psionic tattoo"), UiLanguage.T("A power of up to 3rd circle that aims at a creature"), () => Session.Request("psi-open", new { kind = 2 })));
+        _left.AddChild(CraftArt.Recipe("magic", UiLanguage.T("Make a psionic seal"), UiLanguage.T("A power of up to 3rd circle in a mark, used once"), () => Session.Request("psi-open", new { kind = 3 })));
         _left.AddChild(CraftArt.Recipe("magic", UiLanguage.T("Make a special item"), UiLanguage.T("Items the books give one fixed way to make: the iceheart, the azure sigil"), () => Session.Request("special-open")));
         _left.AddChild(CraftArt.Recipe("cog", UiLanguage.T("Make a lich's phylactery"), UiLanguage.T("The vessel of a lich's life; needs caster level 11, 120,000 gold and 4,800 experience"), () => Session.Request("phylactery-open")));
         _left.AddChild(CraftArt.Recipe("potion", UiLanguage.T("Make a skull talisman"), UiLanguage.T("A spell in a runed skull; whoever breaks it is the spell's target"), () => Session.Request("skull-open")));
@@ -404,7 +405,7 @@ public partial class EnchantWindow : Control
             _right.AddChild(CraftArt.InkText(UiLanguage.T("Pick a spell on the left."), CraftArt.InkMuted, 14));
             return;
         }
-        string title = _mode == "special" ? _runeName : _mode == "phylactery" ? UiLanguage.T("Lich's phylactery") : _mode == "bind" ? UiLanguage.T("Elemental-bound item") : _mode == "rune" ? _runeName : _mode == "design" ? UiLanguage.T("Designed relic") : _mode == "relic" ? _relicName : _mode == "schema" ? UiLanguage.T("Minor schema") : _mode == "psi" ? UiLanguage.T(_psiKind == 1 ? "Dorje" : _psiKind == 2 ? "Psionic tattoo" : "Power stone") : _mode == "skull" ? UiLanguage.T("Skull talisman") : _mode == "contingent" ? UiLanguage.T("Contingent spell") : _mode == "staff" ? UiLanguage.T(_scepter ? "Scepter" : "Staff") : _mode == "charm" ? $"{KindLabel(_charmKind)}: {_charmSpell?.Name}" : _itemName;
+        string title = _mode == "special" ? _runeName : _mode == "phylactery" ? UiLanguage.T("Lich's phylactery") : _mode == "bind" ? UiLanguage.T("Elemental-bound item") : _mode == "rune" ? _runeName : _mode == "design" ? UiLanguage.T("Designed relic") : _mode == "relic" ? _relicName : _mode == "schema" ? UiLanguage.T("Minor schema") : _mode == "psi" ? UiLanguage.T(_psiKind == 1 ? "Dorje" : _psiKind == 2 ? "Psionic tattoo" : _psiKind == 3 ? "Psionic seal" : "Power stone") : _mode == "skull" ? UiLanguage.T("Skull talisman") : _mode == "contingent" ? UiLanguage.T("Contingent spell") : _mode == "staff" ? UiLanguage.T(_scepter ? "Scepter" : "Staff") : _mode == "charm" ? $"{KindLabel(_charmKind)}: {_charmSpell?.Name}" : _itemName;
         if (_quote is not { } q || (_mode == "item" ? _chosen.Count == 0 : _mode == "charm" ? false : _mode == "contingent" ? _contSpell < 0 : _mode == "skull" || _mode == "special" || _mode == "phylactery" || _mode == "psi" || _mode == "schema" || _mode == "relic" || _mode == "design" || _mode == "rune" || _mode == "bind" ? _contSpell < 0 : _picks.Count == 0))
         {
             ClearSlip();
@@ -1073,7 +1074,7 @@ public partial class EnchantWindow : Control
         _psiKind = d.GetProperty("kind").GetInt32();
         _mode = "psi"; _item = 0; _quote = null; _filter = ""; _contSpell = -1;
         _spells = d.GetProperty("powers").EnumerateArray().Select(x => (x.GetProperty("spell").GetInt32(), x.GetProperty("name").GetString() ?? "", x.GetProperty("level").GetInt32())).ToList();
-        string title = _psiKind == 1 ? "Make a dorje" : _psiKind == 2 ? "Make a psionic tattoo" : "Make a power stone";
+        string title = _psiKind == 1 ? "Make a dorje" : _psiKind == 2 ? "Make a psionic tattoo" : _psiKind == 3 ? "Make a psionic seal" : "Make a power stone";
         Frame(UiLanguage.T(title), "potion");
         _left.AddChild(BackButton());
         var search = new LineEdit { PlaceholderText = UiLanguage.T("Search powers"), ClearButtonEnabled = true };
