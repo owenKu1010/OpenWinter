@@ -628,7 +628,7 @@ static class EnchantRequests
             return new
             {
                 key = k.Key, name = k.Name, price = k.Price, picks = k.Key == "grisgol" ? picks : null, choices = k.Key == "grisgol" ? choices.Select(l => l.Select(c => new { spell = c.Spell, name = SpellName(w, c.Spell) }).ToArray()).ToArray() : null, maxExtra = k.MaxExtra, canLarger = k.LargerGold > 0, extraHd = Math.Min(ev.Hd, k.MaxExtra), larger = ev.Larger && k.LargerGold > 0, gold = plan.Gold, xp = plan.Xp, days = plan.Days, casterLevel = k.CasterLevel,
-                spells = plan.Groups.Select(g => SpellName(w, g[0])).ToArray(), waived = plan.Left.ToArray(), problems = plan.Problems,
+                spells = plan.Groups.Select(g => SpellName(w, g[0])).ToArray(), waived = plan.Left.Select(ConstructMaking.MissingName).ToArray(), problems = plan.Problems,
             };
         }).ToArray();
         w.Output?.Notify("construct-open", r.Player, new { constructs = list }, r.Player);

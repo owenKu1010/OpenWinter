@@ -69,7 +69,7 @@ public static class AbolethGlyphMaking
             foreach (var part in Cell(t, row, "MakeSpells").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
             {
                 int sp = int.TryParse(part, out var n) ? n : w.Resources.TwoDA("spells").Find("Label", part);
-                if (sp >= 0) groups.Add([sp]);
+                if (sp >= 0) groups.Add([sp]); else why.Add("Something it needs isn't in the game yet.");
             }
         }
         if (price <= 0) { why.Add("Choose the glyph to draw."); return new Plan(0, 0, 0, 0, 0, [], [], why); }

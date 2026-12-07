@@ -458,7 +458,7 @@ public partial class EnchantWindow : Control
         var problems = q.GetProperty("problems").EnumerateArray().Select(p => p.GetString() ?? "").ToList();
         var needs = q.GetProperty("spells").EnumerateArray().Select(g => string.Join(UiLanguage.T(" or "), g.EnumerateArray().Select(x => x.GetString() ?? ""))).ToList();
         WriteSlip(title, _mode is "staff" or "contingent" or "skull" or "special" or "phylactery" or "psi" or "schema" or "relic" or "design" or "rune" or "glyph" or "bind" ? [] : _have, q.GetProperty("market").GetInt64(), q.GetProperty("masterworkGold").GetInt32(), q.GetProperty("gold").GetInt32(),
-            q.GetProperty("xp").GetInt32(), q.GetProperty("days").GetInt32(), q.GetProperty("casterLevel").GetInt32(), needs, 0, problems, () =>
+            q.GetProperty("xp").GetInt32(), q.GetProperty("days").GetInt32(), q.GetProperty("casterLevel").GetInt32(), needs, [], problems, () =>
         {
             if (_mode == "charm") Session.Request("charm-start", new { kind = _charmKind, spell = _charmSpell!.Value.Spell });
             else if (_mode == "contingent") Session.Request("contingent-start", ContingentArgs());
@@ -479,7 +479,7 @@ public partial class EnchantWindow : Control
 
     /// <summary>The order written out: what, the ledger (price, gold, experience, days), the spells it needs, what's missing, and the seal.</summary>
     void WriteSlip(string title, IEnumerable<string> have, long market, int masterwork, int gold, int xp, int days, int casterLevel,
-        IReadOnlyList<string> needs, int waived, IReadOnlyList<string> problems, Action start)
+        IReadOnlyList<string> needs, IReadOnlyList<string> absent, IReadOnlyList<string> problems, Action start)
     {
         ClearSlip(problems.Count > 0 ? ParchmentSlip.Seal.Missing : ParchmentSlip.Seal.Ready);
         SlipHead(title);
@@ -490,12 +490,12 @@ public partial class EnchantWindow : Control
         _right.AddChild(CraftArt.Ledger(UiLanguage.T("Experience"), UiLanguage.F("{0} XP", xp), CraftArt.InkXp));
         _right.AddChild(CraftArt.Ledger(UiLanguage.T("Time"), days > 0 ? UiLanguage.F("{0} days of work", days) : UiLanguage.T("Done at once")));
         _right.AddChild(CraftArt.Ledger(UiLanguage.T("Caster level"), $"{casterLevel}"));
-        if (needs.Count > 0 || waived > 0)
+        if (needs.Count > 0 || absent.Count > 0)
         {
             _right.AddChild(CraftArt.Rule());
             _right.AddChild(CraftArt.InkText(UiLanguage.T("Needs each day"), CraftArt.InkMuted, 13, style: Ui.TextStyle.Heading));
             foreach (var n in needs) _right.AddChild(CraftArt.InkText("· " + n, CraftArt.Ink, 14));
-            if (waived > 0) _right.AddChild(CraftArt.InkText(UiLanguage.F("Not asked yet (the game has no such spell): {0}", waived), CraftArt.InkMuted, 12));
+            if (absent.Count > 0) _right.AddChild(CraftArt.InkText(UiLanguage.F("Not in the game yet: {0}", string.Join("、", absent)), CraftArt.InkMuted, 12));
         }
         if (problems.Count > 0)
         {
@@ -1264,7 +1264,7 @@ public partial class EnchantWindow : Control
         bool rods = _rods;
         _evolve.TryGetValue(key, out var ev);
         WriteSlip(UiLanguage.T(k.GetProperty("name").GetString() ?? ""), [], k.GetProperty("price").GetInt32(), 0, k.GetProperty("gold").GetInt32(), k.GetProperty("xp").GetInt32(),
-            k.GetProperty("days").GetInt32(), k.GetProperty("casterLevel").GetInt32(), needs, k.GetProperty("waived").GetArrayLength(), problems,
+            k.GetProperty("days").GetInt32(), k.GetProperty("casterLevel").GetInt32(), needs, k.GetProperty("waived").EnumerateArray().Select(x => x.GetString() ?? "").ToList(), problems,
             rods ? () => Session.Request("rod-start", new { key = int.Parse(key) })
                  : () => Session.Request("construct-start", new { key, extraHd = ev.Hd, larger = ev.Larger ? 1 : 0, spells = _grisPicks.Where(x => x >= 0).ToArray() }));
         if (rods) return;
