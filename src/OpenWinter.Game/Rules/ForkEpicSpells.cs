@@ -1,5 +1,7 @@
+using System.Runtime.CompilerServices;
 using OpenWinter.Game.Objects;
 using OpenWinter.Game.Skills;
+using OpenWinter.Game.Spells;
 
 namespace OpenWinter.Game.Rules;
 
@@ -7,8 +9,14 @@ namespace OpenWinter.Game.Rules;
 /// Developing epic spells in the engine (Epic Level Handbook p. 71) in place of the epic spell page of PRC8's handbook.
 /// <para>
 /// A character with Epic Spellcasting who has access to all a spell's seeds pays its gold, experience and time and
-/// then knows it: no die is rolled and no spell book is needed. Casting stays PRC8's (its ss_ep_* scripts), so what is
+/// then knows it: no die is rolled and no spell book is needed. The effects stay PRC8's (its ss_ep_* scripts), so what is
 /// known, which spells sit on the radial menu and the slots are kept where PRC8 keeps them.
+/// </para>
+/// <para>
+/// Casting a player's spell is judged by the book before the script runs (<see cref="Judge"/>): Spellcraft against the
+/// spell's DC, 10 taken out of combat when that is enough, +5 for a specialist of the spell's school and -15 for one who
+/// gave that school up; spell focus does not lower the DC. A failure uses the slot and the script does not run. There are
+/// no more slots than a tenth of the Knowledge ranks (<see cref="ClassResources.EpicSlotLimit"/>).
 /// </para>
 /// </summary>
 public static class ForkEpicSpells
@@ -154,6 +162,79 @@ public static class ForkEpicSpells
         if (property == null) return Error.NotOnRadial;
         w.System<EffectSystem>().RemoveItemProperty(worn!, property);
         return Error.None;
+    }
+
+    // ------------------------------------------------------------------ casting
+
+    const int SkillSpellcraft = 16, MaxSkillBonus = 50, SpecialistBonus = 5, ProhibitedPenalty = 15;
+    /// <summary>PRC8's epic spells are rows 4000-4076 of spells.2da; this one asks for no check of its own.</summary>
+    const int FirstSpell = 4000, LastSpell = 4076;
+    const string NoCheckScript = "ss_ep_reunited";
+
+    /// <summary>+5 for a specialist of the school, -15 for one who gave it up, else 0.</summary>
+    public static int SchoolModifier(World w, Creature c, int school)
+    {
+        if (school <= 0) return 0;
+        var schools = w.Resources.TwoDA("spellschools");
+        if (c.Classes.Any(k => k.School > 0 && (ForkSchools.ChoseBarred(w, k) ? k.Barred.Contains(school) : schools.GetInt(k.School, "Opposition", -1) == school)))
+            return -ProhibitedPenalty;
+        return c.Classes.Any(k => k.School == school) ? SpecialistBonus : 0;
+    }
+
+    /// <summary>
+    /// The book's check before PRC8's script. True: the cast is over (it fizzled and used the slot). False: the script is
+    /// to run; where its own die could still fail a cast that passed here, Spellcraft is raised for that moment.
+    /// Without a slot or the experience nothing is rolled: the script refuses with its own words.
+    /// </summary>
+    public static bool Judge(World w, Creature c, Spell s, int school)
+    {
+        if (!Knows(w, c, s)) return false;
+        int left = c.Locals.Ints.GetValueOrDefault(ClassResources.EpicSlotsLocal), max = Math.Max(0, ClassResources.EpicSlotLimit(w, c));
+        if (left > max) Slots(c, left = max);
+        if (left < 1) return false;
+        if (w.Module.Locals.Ints.GetValueOrDefault("PRC_EPIC_XP_COSTS") != 0 && s.CastingXp > 0
+            && c.Experience - s.CastingXp < ItemCrafting.XpFloor(w, c)) return false;
+        int ranks = Math.Max(0, CreatureRules.SkillRank(w, c, SkillSpellcraft)), bonus = ranks + SchoolModifier(w, c, school);
+        int roll = !w.System<SkillSystem>().InCombat(c) && bonus + 10 >= s.Dc ? 10 : w.System<Combat.CombatSystem>().Dice.Roll(20);
+        if (bonus + roll < s.Dc)
+        {
+            Slots(c, left - 1);
+            w.Output?.SendMessage(c, $"The epic spell fizzles: Spellcraft {bonus + roll} against {s.Dc}.");
+            return true;
+        }
+        w.Output?.SendMessage(c, $"The epic spell holds: Spellcraft {bonus + roll} against {s.Dc}.");
+        // The script rolls again (a 1 at worst) against a DC no higher than this one.
+        int lift = Math.Min(MaxSkillBonus, s.Dc - ranks - 1);
+        if (lift > 0)
+        {
+            var k = Scripting.EffectConstants.Of(w);
+            var e = new Scripting.Effect { Type = NwRules.EffectSkillIncrease, Creator = c.Id };
+            e.Ints[0] = SkillSpellcraft;
+            e.Ints[1] = lift;
+            w.System<EffectSystem>().Apply(e, k.Temporary, c, 0.1f);
+        }
+        return false;
+    }
+
+    static void Slots(Creature c, int left)
+    {
+        c.Locals.Ints[ClassResources.EpicSlotsLocal] = left;
+        c.Locals.Touch(ClassResources.EpicSlotsLocal);
+    }
+
+    [ModuleInitializer]
+    internal static void Register() => ForkNativeSpells.Register(ForkSystems.EpicSpells, Gate,
+        Enumerable.Range(FirstSpell, LastSpell - FirstSpell + 1).ToArray());
+
+    static bool Gate(NativeSpell n)
+    {
+        if (n.Caster is not Creature { IsPC: true } c) return false;
+        var w = n.World;
+        string script = SpellTable.Get(w, n.SpellId, "ImpactScript");
+        if (!script.StartsWith("ss_ep_", StringComparison.OrdinalIgnoreCase) || script.Equals(NoCheckScript, StringComparison.OrdinalIgnoreCase)) return false;
+        var feats = w.Resources.TwoDA("feat");
+        if (Spells(w).FirstOrDefault(s => feats.GetInt(s.Feat, "SPELLID", -1) == n.SpellId) is not { } spell) return false;
+        return Judge(w, c, spell, SpellTable.School(w, n.SpellId, c));
     }
 
     public static bool HasContingentRez(Creature c) => c.Locals.Ints.GetValueOrDefault(ContingentRezLocal) != 0;

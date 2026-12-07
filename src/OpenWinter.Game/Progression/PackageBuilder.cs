@@ -104,7 +104,10 @@ public static class PackageBuilder
                 var open = plan.Errors.Where(e => e.Code == "feats-unspent").ToList();
                 if (open.Count == 0) break;
                 // A group of picks of its own (fork_pick) is filled from its list.
-                var group2 = plan.PickGroups.FirstOrDefault(g => g.Used < g.Slots && g.Choices.Any(f => !ch.Feats.Contains(f)));
+                var group2 = plan.PickGroups.FirstOrDefault(g => g.Used < g.Slots && (g.Repeat > 0 ? g.Choices.Count > 0 : g.Choices.Any(f => !ch.Feats.Contains(f))));
+                // Request 699: the level's repeat pick goes to one held already.
+                if (group2 is { Repeat: 2, Slots: >= 2, Repeats: 0 }
+                    && group2.Choices.FirstOrDefault(f => c.Feats.Contains(f) || ch.Feats.Contains(f), -1) is >= 0 and var boost) { ch.Feats.Add(boost); continue; }
                 bool bonusOpen = open.Any(e => e.Message.Contains("bonus"));
                 var choices = group2?.Choices ?? (bonusOpen ? plan.BonusFeatChoices : plan.GeneralFeatChoices);
                 int pick = -1;

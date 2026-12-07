@@ -125,6 +125,8 @@ public sealed class LevelPlan
     public readonly List<int> BonusFeatChoices = new();
     /// <summary>The class's other groups of feat picks (fork_pick), those without a pick at this level included.</summary>
     public readonly List<PickGroup> PickGroups = new();
+    /// <summary>Request 699: the chosen feats that are picks of one already held (or taken twice at this level).</summary>
+    public readonly List<int> RepeatPicks = new();
     /// <summary>The class variants and substitution levels this level can take (fork_variant), for the choice screen.</summary>
     public readonly List<ForkVariants.VariantOffer> Variants = new();
     public readonly List<SpellPick> Spells = new();
@@ -437,9 +439,10 @@ public static partial class ProgressionRules
         var chosen = new List<int>();
         // 招式不走进专长（PRC 用专长只是没别的办法）；这里按「已知法术」的模型处理，见下方 SpellPick。
         var maneuverFeats = new List<int>();
+        bool Repeatable(int f) => feats.GetInt(f, "GAINMULTIPLE") != 1 && plan.PickGroups.Any(g => g.Repeat > 0 && g.Offers(f, cc.Level));   // request 699
         foreach (var f in ch.Feats)
         {
-            if (chosen.Contains(f)) { plan.Errors.Add(new("feats", $"{FeatName(w, f)} chosen twice.")); continue; }
+            if (chosen.Contains(f) && !(FeatExists(w, f) && Repeatable(f))) { plan.Errors.Add(new("feats", $"{FeatName(w, f)} chosen twice.")); continue; }
             chosen.Add(f);
         }
         var withChosen = new HashSet<int>(have);
@@ -453,7 +456,13 @@ public static partial class ProgressionRules
         if (plan.GeneralFeatSlots + plan.BonusFeatSlots + groupSlots > 0)
             for (int f = 0; f < feats.RowCount; f++)
             {
-                if (!FeatExists(w, f) || NeverTaken(w, f) || !RulesAllow(w, f) || !Rules.ForkSystems.Offers(w, "feat", f) || (have.Contains(f) && feats.GetInt(f, "GAINMULTIPLE") != 1)) continue;
+                if (!FeatExists(w, f) || NeverTaken(w, f) || !RulesAllow(w, f) || !Rules.ForkSystems.Offers(w, "feat", f) || (have.Contains(f) && feats.GetInt(f, "GAINMULTIPLE") != 1 && !Repeatable(f))) continue;
+                if (have.Contains(f) && feats.GetInt(f, "GAINMULTIPLE") != 1)
+                {
+                    // Held already: only the groups that take it again offer it, and nothing is asked of it a second time.
+                    foreach (var g in plan.PickGroups.Where(g => g.Repeat > 0 && g.Offers(f, cc.Level))) g.Choices.Add(f);
+                    continue;
+                }
                 bool asGeneral = plan.GeneralFeatSlots > 0 && IsGeneralFeat(w, s, f);
                 bool asBonus = plan.BonusFeatSlots > 0 && !reserved.Contains(f) && BonusPick(f);
                 var asGroups = plan.PickGroups.Where(g => g.Offers(f, cc.Level)).ToList();
@@ -476,9 +485,17 @@ public static partial class ProgressionRules
 
         int onlyGeneral = 0, onlyBonus = 0, either = 0;
         var grouped = new List<(int Feat, bool General)>();
+        var taken = new HashSet<int>();
         foreach (var f in chosen)
         {
             if (!FeatExists(w, f)) { plan.Errors.Add(new("feats", $"Feat {f} does not exist.")); continue; }
+            bool again = !taken.Add(f) || have.Contains(f);
+            if (again && Repeatable(f))
+            {
+                plan.RepeatPicks.Add(f);
+                grouped.Add((f, false));
+                continue;
+            }
             if (have.Contains(f) && feats.GetInt(f, "GAINMULTIPLE") != 1) { plan.Errors.Add(new("feats", $"You already have {FeatName(w, f)}.")); continue; }
             bool isGeneral = IsGeneralFeat(w, s, f), isBonus = !reserved.Contains(f) && BonusPick(f);
             bool isGrouped = plan.PickGroups.Any(g => g.Offers(f, cc.Level));
@@ -502,8 +519,17 @@ public static partial class ProgressionRules
             var full = plan.PickGroups.First(g => g.Offers(f, cc.Level));
             plan.Errors.Add(new("feats", $"Only {full.Slots} {full.Name} pick(s) can be chosen at this level."));
         }
+        foreach (var g in plan.PickGroups.Where(g => g.Repeat > 0))
+        {
+            g.Repeats = plan.RepeatPicks.Count(g.Feats.ContainsKey);
+            if (g.Repeat != 2) continue;
+            int may = g.Slots >= 2 ? 1 : 0;
+            if (g.Repeats > may || g.Used - g.Repeats > g.Slots - may)
+                plan.Errors.Add(new("feats", may == 0 ? $"The {g.Name} pick of this level must be a new one."
+                    : $"Of this level's {g.Name} picks one raises a choice you have, and the other is a new one."));
+        }
         foreach (var g in plan.PickGroups)
-            if (g.Used < g.Slots && g.Choices.Any(f => !withChosen.Contains(f)))
+            if (g.Used < g.Slots && (g.Repeat > 0 ? g.Choices.Count > 0 : g.Choices.Any(f => !withChosen.Contains(f))))
                 plan.Errors.Add(new("feats-unspent", $"Choose {g.Slots - g.Used} more {g.Name} pick(s)."));
         // A level that asks for one of a group needs exactly one of it.
         if (group.Count > 0 && group.Any(plan.BonusFeatChoices.Contains) && chosen.Count(group.Contains) != 1)

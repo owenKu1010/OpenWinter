@@ -301,6 +301,8 @@ public sealed class LevelPlanView
     public int GeneralSlots, BonusSlots;
     /// <summary>Groups of picks of their own beside those (fork_pick): the name, the number and what can be taken.</summary>
     public List<(string Name, int Slots, IReadOnlyCollection<int> Choices)> PickGroups = new();
+    /// <summary>Feats that may be picked again (fork_variant Repeat).</summary>
+    public HashSet<int> Repeatable = new();
     /// <summary>Every feat pick of the level.</summary>
     public int FeatSlots => GeneralSlots + BonusSlots + PickGroups.Sum(g => g.Slots);
     /// <summary>The names of the groups that offer a feat ("" for none).</summary>
@@ -311,7 +313,7 @@ public sealed class LevelPlanView
     /// <summary>Whether a feat still fits the general and bonus slots left beside the chosen ones.</summary>
     public bool FeatFits(int feat, IReadOnlyCollection<int> chosen) =>
         OpenWinter.Client.Gameplay.FeatPicking.Fits(feat, chosen, GeneralChoices, BonusChoices, GeneralSlots, BonusSlots,
-            PickGroups.Select(g => (g.Slots, g.Choices)).ToList());
+            PickGroups.Select(g => (g.Slots, g.Choices)).ToList(), Repeatable);
 
     /// <summary>The feats that can be taken now: offered at this level, not chosen yet, and with a slot of their kind left.</summary>
     public IEnumerable<int> FeatOptions(IReadOnlyCollection<int> chosen) => GeneralChoices.Union(BonusChoices).Union(PickGroups.SelectMany(g => g.Choices)).Where(f => FeatFits(f, chosen));
@@ -465,7 +467,10 @@ public sealed class LevelPlanView
         v.BonusChoices = Ints(f.GetProperty("bonusChoices"));
         if (f.TryGetProperty("groups", out var gr) && gr.ValueKind == JsonValueKind.Array)
             foreach (var g in gr.EnumerateArray())
+            {
                 v.PickGroups.Add((g.GetProperty("name").GetString() ?? "", g.GetProperty("slots").GetInt32(), Ints(g.GetProperty("choices"))));
+                if (g.TryGetProperty("repeat", out var again) && again.GetInt32() > 0) v.Repeatable.UnionWith(Ints(g.GetProperty("choices")));
+            }
         if (f.TryGetProperty("lockedChoices", out var lk) && lk.ValueKind == JsonValueKind.Array)
             foreach (var l in lk.EnumerateArray())
                 v.LockedChoices.Add((l.GetProperty("feat").GetInt32(), l.GetProperty("bonus").GetBoolean(), l.GetProperty("why").GetString() ?? ""));

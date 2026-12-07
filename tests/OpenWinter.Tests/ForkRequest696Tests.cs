@@ -18,14 +18,15 @@ public class ForkRequest696Tests
         var source = new MemorySource("r696");
         void Table(string name, string text) => source.Set(ResKey.Of(name, ResType.TwoDA), Encoding.ASCII.GetBytes(("2DA V2.0\n\n" + text).Replace("\n", "\r\n")));
         Table(ForkTemplates.Table,
-            "    Label  Kind DR   DRBypass BreathDCAbility\n" +
-            "0   st1    4    **** ****     ****\n" +
-            "1   st2    4    **** ****     ****\n" +
-            "2   st3    4    **** ****     ****\n" +
-            "3   moan   4    **** ****     ****\n" +
-            "4   gaze   4    **** ****     ****\n" +
-            "5   holy   1    5@4  magic    ****\n" +
-            "6   zombie 2    **** ****     Cha\n");
+            "    Label  Kind DR   DRBypass BreathDCAbility SaveMod SaveAbility SRMin StrikeAs SRVsSpells ClassBan\n" +
+            "0   st1 4 **** **** **** **** **** **** **** **** ****\n" +
+            "1   st2 4 **** **** **** **** **** **** **** **** ****\n" +
+            "2   st3 4 **** **** **** **** **** **** **** **** ****\n" +
+            "3   moan 4 **** **** **** **** **** **** **** **** ****\n" +
+            "4   gaze 4 **** **** **** **** **** **** **** **** ****\n" +
+            "5   holy 1 5@4 magic **** **** **** **** **** **** ****\n" +
+            "6   zombie 2 **** **** Cha **** **** **** **** **** ****\n" +
+            "7   raver 2 **** **** **** will:2 Will:Cha 16 Evil 15+HD:48;96 all\n");
         Table(ForkTemplateClass.Table,
             "    Class Template Levels Stage Empty\n" +
             "0   500   ****     3      st    0\n");
@@ -76,6 +77,25 @@ public class ForkRequest696Tests
         ForkTemplateClass.Sync(w, c);
         Assert.Empty(ForkTemplatePick.Picked(c, "sp"));
         Assert.False(ForkTemplates.Has(c, "gaze"));
+    }
+
+    [DataFact]
+    public void SavesResistanceStrikesAndClassBan()
+    {
+        var (f, w, c) = Setup(); using var _ = f;
+        int will = CreatureRules.SavingThrow(w, c, NwRules.SaveWill), fort = CreatureRules.SavingThrow(w, c, NwRules.SaveFort);
+        c.Locals.Ints["x"] = 0;
+        Assert.Equal(0, CreatureRules.SpellResistance(w, c));
+        ForkTemplates.ApplyStage(w, c, "raver");
+        Assert.Equal(NwRules.AbilityCha, ForkTemplates.SaveAbilityOf(w, c, NwRules.SaveWill));
+        int swap = CreatureRules.AbilityModifier(w, c, NwRules.AbilityCha) - CreatureRules.AbilityModifier(w, c, NwRules.AbilityWis);
+        Assert.Equal(will + 2 + swap, CreatureRules.SavingThrow(w, c, NwRules.SaveWill));
+        Assert.Equal(fort, CreatureRules.SavingThrow(w, c, NwRules.SaveFort));
+        Assert.Equal(16, CreatureRules.SpellResistance(w, c));
+        Assert.Equal(["Evil"], ForkTemplates.StrikeAs(w, c));
+        Assert.Equal(15 + c.TotalLevel, ForkTemplates.SpellResistanceAgainst(w, c, 48));
+        Assert.Equal(0, ForkTemplates.SpellResistanceAgainst(w, c, 49));
+        Assert.NotNull(ForkTemplates.ClassRefusal(w, c, 4));
     }
 
     [DataFact]

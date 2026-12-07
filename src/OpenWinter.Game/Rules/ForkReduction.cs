@@ -361,6 +361,10 @@ public static partial class ForkReduction
                     Add(Of(p) ?? Hide(w, c, w.Resources.TwoDA("iprp_soakcost").GetInt(p.CostTableValue, "Amount", 0))?.Bypass ?? FromPower(ItemPropertyRules.ProtectionPower(p.SubType)));
         if (BaelnornRules.EmptyDice(w, c) > 0) traits |= BlowTraits.Magic;   // a Baelnorn's natural weapons are magic
         traits |= AlignedAttack(c);
+        if (ForkTemplates.MagicNatural(w, c)) traits |= BlowTraits.Magic;   // request 696: a template's DR /magic
+        foreach (var name in ForkTemplates.StrikeAs(w, c))                   // request 696: fork_template StrikeAs
+            if (name.All(char.IsAsciiLetter) && Enum.TryParse<BlowTraits>(name, true, out var strike) && strike is BlowTraits.Magic or BlowTraits.Lawful or BlowTraits.Chaotic or BlowTraits.Good or BlowTraits.Evil)
+                traits |= strike;
         if (ForkDragons.DamageReduction(w, c) > 0) Add(ForkDragons.DamageReduction(w, c, 1) > 0 ? ReductionBypass.Epic : ReductionBypass.Magic);
         return traits;
     }

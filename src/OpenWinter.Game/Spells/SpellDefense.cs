@@ -153,6 +153,9 @@ public static class SpellDefense
         return 0;
     }
 
+    /// <summary>Raised on a creature whose own spell resistance stopped a spell (request 696): SPELL (-1 unknown), SPELL_LEVEL (-1 unknown), CASTER.</summary>
+    public const string SpellResistedEvent = "OW_ON_SR_RESIST";
+
     /// <summary>
     /// SpellResistanceCheck: d20 + caster level + penetration against the target's spell resistance.
     /// True when the target resists. No spell resistance means no roll.
@@ -162,6 +165,7 @@ public static class SpellDefense
         if (spell >= 0 && Rules.ForkPsiImmune.Immune(w, target, spell)) return true;   // request 665
         int sr = spellResistance >= 0 ? spellResistance : target is Creature tc
             ? Rules.ForkPowerResistance.Answers(w, spell) ? Rules.ForkPowerResistance.Value(w, tc) : CreatureRules.SpellResistance(w, tc, Rules.ForkDescriptorResistance.Descriptors(w, caster is AreaOfEffect cloud ? w.Get(cloud.Creator) : caster, spell)) : 0;
+        if (spellResistance < 0 && target is Creature warded) sr = Math.Max(sr, Rules.ForkTemplates.SpellResistanceAgainst(w, warded, spell));   // request 696: SRVsSpells
         if (sr <= 0) return false;
         var by = caster is AreaOfEffect aoe ? w.Get(aoe.Creator) : caster;
         int bonus = casterLevel + (by is Creature cc
@@ -175,7 +179,10 @@ public static class SpellDefense
         if (feedback && resisted)
             Feedback(w, target, by, Tlk(w, AttemptsToResist, Name(w, target), w.Resources.TlkString(SpellResisted)));
         // A resistance that drinks what it stops (Rules.ForkAbsorbSR): the creature's own, not one a script named.
-        if (resisted && spellResistance < 0 && target is Creature drinker) Rules.ForkAbsorbSR.Resisted(w, drinker, sr, spellLevel, by);
+        if (resisted && spellResistance < 0 && target is Creature drinker) {
+            Rules.ForkAbsorbSR.Resisted(w, drinker, sr, spellLevel, by);
+            Nwnx.NwnxEvent.Begin(w, SpellResistedEvent, drinker)?.Add("SPELL", spell).Add("SPELL_LEVEL", spellLevel).Add("CASTER", by).After();   // request 696
+        }
         return resisted;
     }
 

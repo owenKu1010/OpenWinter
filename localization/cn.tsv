@@ -10238,6 +10238,8 @@ You haven't developed that spell.	你还没有研发这个法术。
 Only seven epic spells can be on the radial menu.	放射选单上最多放七个传奇法术。
 That spell isn't on the radial menu.	这个法术不在放射选单上。
 You have no contingent resurrection to release.	你没有可以解除的应急复生。
+The epic spell fizzles: Spellcraft {0} against {1}.	传奇法术失败：法术辨识 {0}，难度 {1}。
+The epic spell holds: Spellcraft {0} against {1}.	传奇法术成功：法术辨识 {0}，难度 {1}。
 This module does not allow developing epic spells.	这个模组不允许研发传奇法术。
 Those spells don't fit what this class is owed.	这些法术不符合这个职业还能选的数量或清单。
 Nothing to show yet.	还没有可展示的东西。
@@ -10652,3 +10654,5 @@ You haven't chosen that ability to quicken.	你没有把这项能力指定为瞬
 You have no swift action left.	本轮已经没有迅捷动作了。
 That ability is on another item now.	这项能力现在在另一件物品上。
 You can't do that with a moved ability.	转移出来的能力不能这样用。
+The {0} pick of this level must be a new one.	本级的{0}只能选新的。
+Of this level's {0} picks one raises a choice you have, and the other is a new one.	本级的{0}：一个用来提高已有的选择，另一个选新的。
