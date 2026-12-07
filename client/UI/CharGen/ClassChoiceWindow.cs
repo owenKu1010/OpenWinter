@@ -50,10 +50,15 @@ public partial class ClassChoiceWindow : UiTheme.Window
         if (_kind == "template")
         {
             _prompt.Text = UiLanguage.T("Choose which kind of template you take, before your first level.");
+            // request 635: shown by name, sent back by the tag
+            var names = _choice.TryGetProperty("names", out var shown) ? shown.EnumerateArray().Select(n => n.GetString() ?? "").ToArray() : [];
+            int i = 0;
             foreach (var o in _choice.GetProperty("options").EnumerateArray())
             {
                 string option = o.GetString() ?? "";
-                _list.AddChild(Ui.Button(option, () => Send(new { @class = _class, kind = "template", option })));
+                string name = i < names.Length && names[i].Length > 0 ? names[i] : option;
+                i++;
+                _list.AddChild(Ui.Button(name, () => Send(new { @class = _class, kind = "template", option })));
             }
         }
         else if (_sect.Length == 0)

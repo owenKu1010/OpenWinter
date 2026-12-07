@@ -17,7 +17,7 @@ public static class ClassChoice
     {
         if (CreatureRules.ClassLevel(c, cls) > 0) return null;
         if (ForkTemplateClass.Choices(w, cls) is { Count: > 0 } kinds && ForkTemplateClass.Picked(w, c, cls).Length == 0)
-            return new { kind = "template", options = kinds.ToArray() };
+            return new { kind = "template", options = kinds.ToArray(), names = kinds.Select(k => ForkTemplateClass.KindName(w, cls, k)).ToArray() };   // request 635
         if (ForkElementCaster.IsElementClass(w, cls) && !ForkElementCaster.Chosen(c, cls))
         {
             var allowed = ForkElementCaster.Allowed(w, cls);
