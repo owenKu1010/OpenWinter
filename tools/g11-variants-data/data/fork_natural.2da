@@ -1,0 +1,9 @@
+2DA V2.0
+
+  Label BaseItem Count NumDice Die Secondary Armed SizeScale
+0 zh_shape_bite6 70 1 1 6 0 0 1
+1 zh_shape_talon6 69 1 1 6 0 0 1
+2 zh_shape_bite8 70 1 1 8 0 0 1
+3 zh_shape_claw6 69 2 1 6 1 0 1
+4 zh_shape_slam8 71 2 1 8 0 0 1
+5 zh_shape_slam12 71 2 2 6 0 0 1

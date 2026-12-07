@@ -3,6 +3,7 @@ python -X utf8 -I -B newsys_g11_batch13.py
 只写效果表（不新增专长、不新增变体）：专长号都是已有的。
 """
 import os
+import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, 'g11_variants', 'manual13')
 os.makedirs(OUT, exist_ok=True)
@@ -145,10 +146,19 @@ for f, t, zh in ENV:
 open(_fp, 'w', encoding='utf-8', newline=chr(10)).write(chr(10).join(_ft) + chr(10))
 
 # ---- 617 fork_spelllike（J6 ApiLevel 474）：诅咒破除者（CM 完美巫师）移除诅咒每周 1 次，6 级起每三级多 1 次；一级一行，次数相加 ----
-wr('fork_spelllike', ['Spell', 'Uses', 'CL', 'Variant', 'Req', 'Per'],
-   [(146, 1, 'Paladin', 'CurseBreaker', 'Paladin:%d' % n, 'week') for n in (6, 9, 12, 15, 18)])
+import sys as _s
+_s.path.insert(0, os.path.join(HERE, 'g11_variants', 'spells'))
+import gen_forms as _gf
+wr('fork_spelllike', ['Spell', 'AtWill', 'Uses', 'CL', 'Swift', 'Variant', 'Req', 'Per'],
+   [(146, '****', 1, 'Paladin', '****', 'CurseBreaker', 'Paladin:%d' % n, 'week') for n in (6, 9, 12, 15, 18)] +
+   [(sp, a, '****', '****', sw, v, req, '****') for sp, a, sw, v, req in _gf.spelllike_rows()])
 
 # ---- 变体主动能力（spells/，法术行 21753 起）：动作种类 ----
-wr('fork_spellaction', ['Feat', 'Spell', 'School', 'Cost', 'Uses', 'Local'], [('', 21753, '', 'Standard', '', ''), ('', 21754, '', 'Free', '', ''), ('', 21755, '', 'Free', '', ''), ('', 21756, '', 'FullRound', '', ''), ('', 21757, '', 'FullRound', '', ''), ('', 21758, '', 'FullRound', '', ''), ('', 21759, '', 'Standard', '', ''), ('', 21760, '', 'Standard', '', ''), ('', 21761, '', 'Free', '', ''), ('', 21762, '', 'Free', '', ''), ('', 21763, '', 'Standard', '', ''), ('', 21764, '', 'Immediate', '', ''), ('', 21765, '', 'Immediate', '', ''), ('', 21766, '', 'Standard', '', ''), ('', 21767, '', 'Swift', '', ''), ('', 21768, '', 'Standard', '', ''), ('', 21769, '', 'Immediate', '', ''), ('', 21770, '', 'Immediate', '', ''), ('', 21771, '', 'Immediate', '', ''), ('', 21772, '', 'Immediate', '', '')])
+wr('fork_spellaction', ['Feat', 'Spell', 'School', 'Cost', 'Uses', 'Local'], [('', 21753, '', 'Standard', '', ''), ('', 21754, '', 'Free', '', ''), ('', 21755, '', 'Free', '', ''), ('', 21756, '', 'FullRound', '', ''), ('', 21757, '', 'FullRound', '', ''), ('', 21758, '', 'FullRound', '', ''), ('', 21759, '', 'Standard', '', ''), ('', 21760, '', 'Standard', '', ''), ('', 21761, '', 'Free', '', ''), ('', 21762, '', 'Free', '', ''), ('', 21763, '', 'Standard', '', ''), ('', 21764, '', 'Immediate', '', ''), ('', 21765, '', 'Immediate', '', ''), ('', 21766, '', 'Standard', '', ''), ('', 21767, '', 'Swift', '', ''), ('', 21768, '', 'Standard', '', ''), ('', 21769, '', 'Immediate', '', ''), ('', 21770, '', 'Immediate', '', ''), ('', 21771, '', 'Immediate', '', ''), ('', 21772, '', 'Immediate', '', ''), ('****', 21773, '****', 'Swift', '****', '****'), ('****', 21774, '****', 'Swift', '****', '****'), ('****', 21775, '****', 'Swift', '****', '****'), ('****', 21776, '****', 'Swift', '****', '****'), ('****', 21777, '****', 'Swift', '****', '****'), ('****', 21778, '****', 'Swift', '****', '****'), ('****', 21779, '****', 'Swift', '****', '****'), ('****', 21780, '****', 'Swift', '****', '****'), ('****', 21781, '****', 'Swift', '****', '****')])
 # 直觉动作的能力：让引擎在别人的回合也问得到
 wr('fork_reaction', ['Event', 'Kind', 'Id', 'Cost'], [('Any', 'Feat', 29063, 'Immediate'), ('Any', 'Feat', 29064, 'Immediate'), ('Any', 'Feat', 29108, 'Immediate')])   # Kind Feat：专长发动的能力不在法术位里，填 Spell 引擎列不出来
+# 自然化身（PHB2）：形态、天生武器、随意的类法术
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'g11_variants', 'spells'))
+import gen_forms
+wr('fork_form', gen_forms.FORM_COLS, gen_forms.form_rows())
+wr('fork_natural', gen_forms.NATURAL_COLS, gen_forms.natural_rows())

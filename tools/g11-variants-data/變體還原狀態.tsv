@@ -118,7 +118,7 @@ UrbanTracker	ALT	7	FULL
 ChargingSmite	ALT	6	PART	
 DistractingAttackRanger	ALT	7	NONE	29020(扰乱攻击（游侠）)
 SpontaneousRejuvenation	ALT	3	NONE	29021(自发回春)
-Shapeshift	ALT	3	NONE	29022(自然化身)
+Shapeshift	ALT	3	PART	
 ElusiveAttack	ALT	4	FULL	
 Counterattack	ALT	4	NONE	29024(反击（战士）)
 OverpoweringAttack	ALT	4	FULL	
