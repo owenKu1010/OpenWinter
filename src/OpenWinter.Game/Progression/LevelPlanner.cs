@@ -207,7 +207,7 @@ public static partial class ProgressionRules
             if (refused != null) plan.Errors.Add(new("sublevel", refused));
         }
         plan.HitDie = ForkVariants.HitDieAt(w, s, cls, cc.Level) is > 0 and var subDie ? subDie : HitDie(w, cls, cc.Level);
-        if (plan.HitDie > 0 && Rules.ForkTemplates.HitDieOver(w, c) is > 0 and var templateDie) plan.HitDie = templateDie;   // request 533a: a template makes every new Hit Die that die
+        if (plan.HitDie > 0 && Rules.ForkTemplates.HitDieOver(w, c, plan.Class) is > 0 and var templateDie) plan.HitDie = templateDie;   // request 533a: a template makes every new Hit Die that die
         // A monster class level without a Hit Die gives nothing that goes by Hit Dice, and the others count the dice.
         bool empty = plan.HitDie == 0;
         // request 198: the hit points this level is expected to give (the planner does not roll): the full die where the game gives it, else the middle of what it rolls

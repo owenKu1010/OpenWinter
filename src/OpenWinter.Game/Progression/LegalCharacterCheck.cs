@@ -99,7 +99,7 @@ public static class LegalCharacterCheck
             // A level a template gave (CreatureRules.TemplateLevelField) wasn't chosen: it isn't held to the class's own entry rules.
             bool gave = e.Has(CreatureRules.TemplateLevelField);
             foreach (var err in plan.Errors.Where(x => x.Code != "alignment" && !gave)) errors.Add(err with { Message = $"Level {i + 1} ({ProgressionRules.ClassName(w, cls)}): {err.Message}", Level = i + 1 });
-            if (e.GetInt("LvlStatHitDie") > Math.Max(plan.HitDie, Rules.ForkTemplates.HitDieOver(w, c))) errors.Add(new("hitpoints", $"Level {i + 1}: {e.GetInt("LvlStatHitDie")} hit points from a d{plan.HitDie}.", i + 1));
+            if (e.GetInt("LvlStatHitDie") > Math.Max(plan.HitDie, Rules.ForkTemplates.HitDieOver(w, c, (int)e.GetInt("LvlStatClass")))) errors.Add(new("hitpoints", $"Level {i + 1}: {e.GetInt("LvlStatHitDie")} hit points from a d{plan.HitDie}.", i + 1));
             carried = Math.Max(0, plan.SkillPointsLeft);
             s = plan.After;
             s.RulesInitialised = true;
@@ -129,7 +129,7 @@ public static class LegalCharacterCheck
                         && !(Rules.PrcManeuvers.Exists(w, cc.Class) && Rules.ManeuverLearning.Entry(w, cc.Class, sp) is { } me && me.Level == lvl))
                         errors.Add(new("spells", $"{ProgressionRules.SpellName(w, sp)} wasn't learnt by levelling.", Spell: sp));
         }
-        long hp = template.GetInt("HitPoints"), maxDice = history.Sum(e => Math.Max(ProgressionRules.HitDie(w, (int)e.GetInt("LvlStatClass")), Rules.ForkTemplates.HitDieOver(w, c)));
+        long hp = template.GetInt("HitPoints"), maxDice = history.Sum(e => Math.Max(ProgressionRules.HitDie(w, (int)e.GetInt("LvlStatClass")), Rules.ForkTemplates.HitDieOver(w, c, (int)e.GetInt("LvlStatClass"))));
         if (hp > maxDice) errors.Add(new("hitpoints", $"{hp} base hit points; the class hit dice allow {maxDice}."));
         return errors;
     }
