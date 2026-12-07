@@ -1,0 +1,104 @@
+"""G11 批次 13（12-07 夜）：接口 603／609／610／613 引擎做好后的资料表。输出到 g11_variants/manual13/。
+python -X utf8 -I -B newsys_g11_batch13.py
+只写效果表（不新增专长、不新增变体）：专长号都是已有的。
+"""
+import os
+HERE = os.path.dirname(os.path.abspath(__file__))
+OUT = os.path.join(HERE, 'g11_variants', 'manual13')
+os.makedirs(OUT, exist_ok=True)
+
+def wr(name, head, rows):
+    out = ['2DA V2.0', '', '  ' + ' '.join(head)]
+    for i, r in enumerate(rows):
+        assert len(r) == len(head), (name, r)
+        out.append(' '.join([str(i)] + [str(x) if str(x) != '' else '****' for x in r]))
+    open(os.path.join(OUT, name + '.2da'), 'w', encoding='utf-8', newline='\n').write('\n'.join(out) + '\n')
+
+# ---- 613 fork_feat_move（J2 ApiLevel 315）：Feat Kind Feet Cond ----
+# 水生快速移动（Storm 变体.txt）：野蛮人 不穿甲／轻甲／中甲、不重负；武僧 不穿甲、不中负／重负；斥候 不穿甲或轻甲、不中负／重负。
+# 29016 三个职业共用一个专长，只能取最宽的（野蛮人）armor:medium；武僧／斥候的第二档起（29017、29111～29114）用 armor:light;load:light。
+# 须种族本来就有游泳速度 → swimmer。引擎只有 load:light（Normal 以内），野蛮人的「重负才失效」没法单列，不写负重条件。
+SW_LIGHT = 'armor:light;load:light;swimmer'
+wr('fork_feat_move', ['Feat', 'Kind', 'Feet', 'Cond'], [
+    (29016, 'Swim', 10, 'armor:medium;swimmer'),
+    (29017, 'Swim', 10, SW_LIGHT), (29111, 'Swim', 10, SW_LIGHT), (29112, 'Swim', 10, SW_LIGHT),
+    (29113, 'Swim', 10, SW_LIGHT), (29114, 'Swim', 10, SW_LIGHT),
+    # 地城专家（PHB2）：攀爬速度＝陆地一半（3 级）、＝陆地（11 级）；中甲、重甲或负重失去
+    (29011, 'Climb', 'half', 'armor:light;load:light'), (29013, 'Climb', 'land', 'armor:light;load:light'),
+    # 霜落地形掌握 29018 的寒冷地面先攻 +2／速度 +10 早已在 fork_feat_terrain（别处），这里不再给，免得速度加两次
+    # 地底骑士（CC）：基础速度 +10
+    (29066, 'Land', 10, ''),
+    # 需求 613 剩余（ApiLevel 325）：水上行走（距离上限未做，Feet 只能写 1）、飞檐走壁 4 级 20 尺（6 级起每两级 +10 尺没有对应专长，未做）
+    (29116, 'WaterWalk', 1, ''), (29040, 'WallRun', 20, ''),
+])
+
+# 拥挤穿梭（City）：无视拥挤与轻度碎片（重度视为轻度这一点无法单列，Rubble 整个无视）
+wr('fork_feat_terrain', ['Feat', 'Terrain', 'Kind', 'Amount'], [(29101, 'Crowd', 'Ignore', ''), (29101, 'Rubble', 'Ignore', '')])
+
+# ---- 609 ----
+wr('fork_feat_conceal', ['Feat', 'Percent', 'Light', 'MinHD'], [
+    (28860, 20, 'Dim', ''),    # 提夫林魂能师 3 级：魂能光辉期间 A12 的 RADIANCE_ITEM 给标记专长 28860（LABEL TieflingRadianceShroud），非明亮处隐蔽 20%
+    (28993, 50, 'Dim', ''),    # 阴影塑造者 20 级：照明通常给予隐蔽之处获得全隐蔽（50%）
+])
+wr('fork_hide_rule', ['Feat', 'Place', 'MinHD'], [
+    (28992, 'Any', ''),        # 阴影塑造者 15 级：视线躲藏无需自然环境
+    (29104, 'Urban', ''),      # 潜伏者：城市里直接获得视线躲藏
+    (28603, 'Natural', ''),    # 半身人德鲁伊 13 级：任何自然环境躲藏
+])
+wr('fork_visionhd', ['Feat', 'MinHD', 'DarkVision', 'LowLightMult', 'BlindSense'], [
+    (28852, 0, 0, 2, 0),       # 半身人图腾师 1 级：昏暗视觉
+    (28855, 0, 60, 0, 0),      # 提夫林魂能师 1 级：黑暗视觉 60 尺
+])
+wr('fork_feat_gift', ['Feat', 'GrantTelepathy'], [(28857, 100)])   # 提夫林魂能师 7 级：100 尺心灵感应
+
+# ---- 603 fork_companion_mod：Variant Assoc Row Stat Value Param（Variant＝fork_variant 的 Label）----
+rows = []
+for v, typ in (('EarthCompanion', None), ('SubGoliathDruidL6', 'Elemental')):
+    rows += [(v, 'Companion', '', 'Str', 2, ''), (v, 'Companion', '', 'Dex', -2, ''), (v, 'Companion', '', 'NatAC', 3, ''),
+             (v, 'Companion', '', 'Burrow', 10, ''), (v, 'Companion', '', 'DR', 5, 'magic')]
+    if typ: rows.append((v, 'Companion', '', 'Type', 0, typ))
+rows.append(('EarthCompanion', 'Companion', '', 'Level', -3, ''))
+rows.append(('SubHalfOrcDruidL1', 'Companion', '', 'Feat', 40, ''))   # 健壮 Toughness＝feat.2da 行 40
+wr('fork_companion_mod', ['Variant', 'Assoc', 'Row', 'Stat', 'Value', 'Param'], rows)
+
+# ---- 610 fork_auraeffect（Variant 栏，ApiLevel 314）----
+H = ['Label', 'Feat', 'Template', 'Radius', 'Target', 'Save', 'SaveType', 'DC', 'Effect', 'Param', 'Period', 'Variant']
+wr('fork_auraeffect', H, [
+    ('PaladinOfFreedomResolve', '', '', 10, 'ally;self', '', '', '', 'save:mind', 4, 'round', 'PaladinOfFreedom'),
+    ('PaladinOfLibertyAura', '', '', 10, 'ally;self', '', '', '', 'save:mind', 4, 'round', 'PaladinOfLiberty'),
+    # 友伴之反射闪避（CC，需求 610 ApiLevel 329）：5 尺内同伴得到闪避专长（feat.2da 206）
+    ('FriendsEvasionAura', 29071, '', 5, 'ally', '', '', '', 'feat:206', '', 'round', ''),
+])
+# ---- 607 fork_rage（J3 盘点：fork_rage 各列是在标准狂暴 +4 Con／+2 Will／−2 AC 之上的增减）----
+wr('fork_rage', ['Feat', 'Str', 'Con', 'Will', 'AC', 'Fatigue', 'Duration', 'Trigger', 'Ref', 'AttackPenalty', 'ExtraAttack', 'Evasion'], [
+    (28501, 2, 0, 0, -1, 0, 0, '', 0, -1, 0, 0),   # 歌利亚野蛮人 1 级：狂暴时变大型：力量额外 +2、AC 与命中 −1（体型本身没变）
+])
+# ---- 606 第一批（J3 bcdccb10）----
+wr('fork_precision', ['Feat', 'Dice', 'Cond', 'Energy'], [
+    (29105, '1d6', 'VsAttacker', ''),        # 还击：对上一轮打过自己的敌人 +1d6（每四级 +1d6 与 AC 加值没做）
+    (28521, '1d6', 'Unarmed,Align:Evil', ''),  # 神圣打击：徒手对邪恶 +1d6（算善良破 DR 没做）
+])
+wr('fork_charge', ['Feat', 'Need', 'LevelClass', 'EachLevelFlat'], [
+    (29019, 5, 6, 2),                         # 冲锋破邪斩：带着破邪斩冲锋，圣武士每级 +2 伤害（未命中保留破邪斩没做）
+])
+# ---- 608（J3 盘点：专长给的减免＝fork_reduction Kind=feat）----
+wr('fork_reduction', ['Kind', 'Id', 'Amount', 'Bypass', 'Check'], [
+    ('feat', 28522, 1, 'adamantine', ''),   # 奥术地缚（矮人术士）：DR 1/精金
+    ('feat', 28523, 2, 'adamantine', ''),   # 岩肤（歌利亚野蛮人）：DR 2/精金（10／13／16／19 级各 +2 没做）
+])
+# ---- 604（J2 说明：fork_spont 一列一个 To 法术）----
+# ---- 611／615 现有表可填的（J2：fork_magic Kind DC；fork_spellac）----
+# fork_magic：DivAwareDC（28978 预言 DC +1）早已有，不重复
+wr('fork_spellac', ['Feat', 'Bonus', 'Class', 'Start', 'Every'], [(29077, 1, 0, 3, 3), (29077, 1, 8, 3, 3)])   # 法术感知（J2 966a3649）：野蛮人／游荡者 3 级 +1，之后每 3 级 +1，两职业相加
+# ---- 605 技能精纯挑选窗（J6 zh-api-beholder 21423be7，ApiLevel 488）----
+wr('fork_skillmastery', ['Feat', 'Count', 'AddInt', 'ClassOnly', 'Prefix'], [
+    (28586, 3, 1, 1, ''),                    # 半精灵游侠 13 级：技能精纯，挑 3＋智力调整值个本职技能取 10
+    (27319, '', '', '', 'OW_MASTER_SKILL_'), # 掘探者技能精纯（别线的专长，J6 要求这里一并填）
+])
+# ---- 617 医疗之池（J6 92affa99，ApiLevel 490）：每日点数＝Mult×(Plus＋等级)，Classes＝牧师（职业行 2）----
+wr('fork_healpool', ['Feat', 'Mult', 'Plus', 'Classes'], [(29062, 5, 1, 2)])
+wr('fork_spont', ['Feat', 'Class', 'From', 'To', 'Level', 'ToSchool', 'ToDescriptor', 'ToList'], [
+    (29036, 2, '', 97, '', '', '', ''), (29036, 2, '', 152, '', '', '', ''), (29036, 2, '', 70, '', '', '', ''),
+    (29074, 10, '', '', '', 'D', '', 'Wiz_Sorc'),   # 自发预言（法师）：法术位转成同级或更低的法师／术士表预言系法术
+])
+print('manual13 完成')

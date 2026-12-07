@@ -29,6 +29,9 @@ public static class ForkTempItems
         return item;
     }
 
+    /// <summary>An item already made (on the ground, say) goes after the duration.</summary>
+    public static void MakeTemporary(World w, Item item, float duration) { if (duration > 0f) Put(w, item, duration, 0f); }
+
     static void Put(World w, Item item, float duration, float offBody)
     {
         var k = EffectConstants.Of(w);

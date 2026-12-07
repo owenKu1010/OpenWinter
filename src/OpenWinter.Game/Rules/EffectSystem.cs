@@ -452,7 +452,7 @@ public sealed partial class EffectSystem : IWorldSystem
             // 接口 205: a soul held by Soul Bind can't come back.
             if (target is Creature { IsDead: true } && ForkSoulBind.IsBound(_world, target)) ForkSoulBind.Refuse(_world, target, e.Creator);
             else if (target is not Creature { IsRaiseable: false } && !CreatureRules.ResurrectionRefused(_world, target, e.SpellId))
-                HitPoints.Resurrect(_world, target);
+                { HitPoints.Resurrect(_world, target); ForkDeathSource.Raised(target); }
         }
         else if (e.Type == k.VisualEffect)
             Notify("vfx", target, VfxData(e, 0f, 0));
