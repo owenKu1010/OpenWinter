@@ -174,6 +174,10 @@ public static class HitPoints
         // Request 431: a shield guardian takes half of what its wearer would.
         if (target is Creature warded) byType = Combat.ForkShieldGuardian.Divert(world, warded, damager, byType);
         ForkFireInArea.Note(world, target, damager, byType, spellId);   // request 441 (1)
+        // request 706-2: a damage bonus the one dealing it kept for its next damage roll
+        if (damager != target.Id && world.Get(damager) is Creature dealer && byType.FirstOrDefault(x => x.Value > 0) is { Value: > 0 } first
+            && ForkOnceEffect.TakeAimed(world, dealer, ForkOnceEffect.Damage, target, spellId) is > 0 and var kept)
+            byType = new Dictionary<int, int>(byType) { [first.Key] = first.Value + kept };
         if (target is Creature init) CreatureRules.EnsureInit(world, init);
         var k = EffectConstants.Of(world);
         var effects = world.System<EffectSystem>();
@@ -513,6 +517,7 @@ public static class HitPoints
     {
         if (IsDead(target)) return;
         if (spellId >= 0) target.Locals.Ints[KillSpellLocal] = spellId + 1; else target.Locals.Ints.Remove(KillSpellLocal);
+        target.Locals.Ints.Remove(ForkReincarnate.DeathLocal);
         if (target is Creature c)
         {
             c.IsDead = true;
@@ -591,6 +596,7 @@ public static class HitPoints
         if (target is not Creature { IsDead: true } c) return;
         if (ForkAgeSystem.DiedOfAge(c)) { world.Output?.SendMessage(c, ForkAgeSystem.NoRaiseMessage); return; }   // nothing brings back one whose years are done
         c.IsDead = false;
+        c.Locals.Ints.Remove(ForkReincarnate.DeathLocal);
         Combat.ForkDeedTable.Raised(c);   // request 623: a raised player has been raised
         c.SpectacularDeath = false;
         c.CurrentHitPoints = Math.Max(1, Math.Min(c.CurrentHitPoints, 1));

@@ -59,6 +59,7 @@ public sealed class ForkRollLog : IWorldSystem
         e.Id = ++_next;
         e.Time = _world.GameTime;
         _log.Add(e);
+        ForkLuckFeats.Offer(_world, e);   // request 702
         return e;
     }
 
@@ -71,7 +72,7 @@ public sealed class ForkRollLog : IWorldSystem
         if (o.Threat) Add(new Entry { Kind = Confirm, Roller = a.Attacker.Id, Target = a.Target.Id, Roll = o.ConfirmRoll, Bonus = o.AttackBonus, Dc = o.ArmorClass, Success = o.Critical, Outcome = o });
     }
 
-    internal void Saved(GameObject roller, GameObject? versus, int save, int roll, int bonus, int dc, bool success) =>
+    public void Saved(GameObject roller, GameObject? versus, int save, int roll, int bonus, int dc, bool success) =>
         Add(new Entry { Kind = Save, Roller = roller.Id, Target = versus?.Id ?? GameObject.InvalidId, SaveKind = save, Roll = roll, Bonus = bonus, Dc = dc, Success = success });
 
     /// <summary>Says which spell the roller's newest save was against.</summary>

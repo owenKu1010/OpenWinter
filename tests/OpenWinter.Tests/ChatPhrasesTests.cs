@@ -72,4 +72,10 @@ public class ChatPhrasesTests
         }
         finally { ChatPhrases.DialogTemplates = Array.Empty<string>(); }
     }
+    [Fact]
+    public void ADetectionLineIsTranslatedWithItsWords()
+    {
+        var table = new Dictionary<string, string> { ["{0} {1} aura, {2} m {3}."] = "{3}:{2}:{0}:{1}", ["{0} x {1}"] = "{0}*{1}", ["aura:strong"] = "强", ["aura:life"] = "生", ["aura:north-east"] = "东北" };
+        Assert.Equal("2*东北:5:强:生", ChatPhrases.Line("2 x strong life aura, 5 m north-east.", k => table.GetValueOrDefault(k, k)));
+    }
 }

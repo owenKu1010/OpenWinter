@@ -995,6 +995,8 @@ public static partial class ProgressionRules
         if (players) s.Template.SetByte(PlanOfPlayer, 1);
         Array.Copy(c.Abilities, s.Abilities, 6);
         if (c.Locals.Ints.TryGetValue(Rules.ForkRaceOverlay.Local, out int over)) s.Locals.Ints[Rules.ForkRaceOverlay.Local] = over;   // its racial traits come from there
+        foreach (var name in new[] { Rules.ForkReincarnate.RaceLocal, Rules.ForkReincarnate.StrLocal, Rules.ForkReincarnate.DexLocal, Rules.ForkReincarnate.ConLocal })
+            if (c.Locals.Ints.TryGetValue(name, out int again)) s.Locals.Ints[name] = again;
         foreach (var cc in c.Classes)
         {
             var copy = new CreatureClass { Class = cc.Class, Level = cc.Level, Domain1 = cc.Domain1, Domain2 = cc.Domain2, School = cc.School };

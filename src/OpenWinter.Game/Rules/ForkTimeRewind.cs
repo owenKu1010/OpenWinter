@@ -27,6 +27,17 @@ public sealed class ForkTimeRewind : IWorldSystem
 
     public ForkTimeRewind(World world) => _world = world;
 
+    /// <summary>Request 706-13: the notes taken as each creature's last two turns began (turn-based).</summary>
+    readonly Dictionary<uint, List<(uint Area, Shot Shot)>> _turns = new();
+
+    public void TurnBegan(Creature c)
+    {
+        if (c.Area is not { } area) return;
+        if (!_turns.TryGetValue(c.Id, out var list)) _turns[c.Id] = list = new();
+        list.Add((area.Id, Note(area)));
+        if (list.Count > 2) list.RemoveAt(0);
+    }
+
     public int Order => 0;
 
     public void Step(float dt)
@@ -47,6 +58,15 @@ public sealed class ForkTimeRewind : IWorldSystem
     public bool Snapshot(Area? area)
     {
         if (area == null) return false;
+        var shot = Note(area);
+        if (!_shots.TryGetValue(area.Id, out var list)) _shots[area.Id] = list = new();
+        list.Add(shot);
+        if (list.Count > Kept) list.RemoveAt(0);
+        return true;
+    }
+
+    Shot Note(Area area)
+    {
         var k = EffectConstants.Of(_world);
         var shot = new Shot(_world.RuleTime, new());
         foreach (var o in area.Objects)
@@ -56,10 +76,7 @@ public sealed class ForkTimeRewind : IWorldSystem
                 .Select(e => (e, e.DurationType == k.Temporary ? Math.Max(0, e.ExpiresAt - _world.RuleTime) : 0)).ToList();
             shot.Creatures[c.Id] = new Was(new Location(area.Id, c.Position, c.FacingDegrees), c.CurrentHitPoints, c.IsDead, effects);
         }
-        if (!_shots.TryGetValue(area.Id, out var list)) _shots[area.Id] = list = new();
-        list.Add(shot);
-        if (list.Count > Kept) list.RemoveAt(0);
-        return true;
+        return shot;
     }
 
     /// <summary>
@@ -69,8 +86,31 @@ public sealed class ForkTimeRewind : IWorldSystem
     public int Rewind(Area? area)
     {
         if (area == null || !_shots.TryGetValue(area.Id, out var list) || list.Count == 0) return 0;
+        var shot = list.LastOrDefault(s => _world.RuleTime - s.At >= RoundSeconds - 0.01) ?? list[0];
+        int n = PutBack(shot);
+        // What came after is undone: the notes taken since don't hold any more.
+        list.RemoveAll(s => s.At > shot.At);
+        return n;
+    }
+
+    /// <summary>
+    /// Request 706-13: the creature's area goes back to how it was as the creature's previous turn began (turn-based; in real
+    /// time, or with no such note, as <see cref="Rewind"/>). The number of creatures put back.
+    /// </summary>
+    public int RewindTurn(Creature c)
+    {
+        if (c.Area is not { } area) return 0;
+        if (!_turns.TryGetValue(c.Id, out var list) || list.Count == 0 || list[0].Area != area.Id || _world.System<Combat.ForkTurnBased>().Order == null) return Rewind(area);
+        var shot = list[0].Shot;
+        int n = PutBack(shot);
+        list.RemoveRange(1, list.Count - 1);
+        if (_shots.TryGetValue(area.Id, out var rounds)) rounds.RemoveAll(s => s.At > shot.At);
+        return n;
+    }
+
+    int PutBack(Shot shot)
+    {
         double now = _world.RuleTime;
-        var shot = list.LastOrDefault(s => now - s.At >= RoundSeconds - 0.01) ?? list[0];
         var effects = _world.System<EffectSystem>();
         var k = EffectConstants.Of(_world);
         int n = 0;
@@ -97,8 +137,6 @@ public sealed class ForkTimeRewind : IWorldSystem
             }
             n++;
         }
-        // What came after is undone: the notes taken since don't hold any more.
-        list.RemoveAll(s => s.At > shot.At);
         return n;
     }
 }

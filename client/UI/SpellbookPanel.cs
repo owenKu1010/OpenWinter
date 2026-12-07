@@ -939,7 +939,8 @@ public partial class SpellbookPanel : UiTheme.Window
         if (spontaneous.Count > 0)
         {
             any = true;
-            _list.AddChild(Ui.Text(UiLanguage.T("Spontaneous conversion"), Ui.TextStyle.Caption, Palette.AccentDim.Lightened(0.3f)));
+            bool song = cls.TryGetProperty("song", out var sung) && sung.ValueKind == JsonValueKind.True;
+            _list.AddChild(Ui.Text(UiLanguage.T(song ? "Song of Deneir" : "Spontaneous conversion"), Ui.TextStyle.Caption, Palette.AccentDim.Lightened(0.3f)));
             var flow = new HFlowContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
             flow.AddThemeConstantOverride("h_separation", 6);
             flow.AddThemeConstantOverride("v_separation", 6);
@@ -947,9 +948,10 @@ public partial class SpellbookPanel : UiTheme.Window
             foreach (var s in spontaneous)
             {
                 int spell = I(s, "spell"), uses = I(s, "ready");
-                flow.AddChild(SpellTile(spell, classId, 0, ready: uses > 0, badge: $"{UiLanguage.T("Convert")} {uses}", castable: true, spontaneous: true,
+                flow.AddChild(SpellTile(spell, classId, 0, ready: uses > 0, badge: $"{UiLanguage.T(song ? "Sing" : "Convert")} {uses}", castable: true, spontaneous: true,
                     onClick: () => { if (uses > 0) Cast(spell, classId, 0, spontaneous: true); },
-                    tooltip: UiLanguage.T("Burn a prepared spell to cast this one instead (3.5 spontaneous conversion).")));
+                    tooltip: UiLanguage.T(song ? "Cast without preparing it: a full round. Beyond the day's spells a Constitution check, or a headache."
+                        : "Burn a prepared spell to cast this one instead (3.5 spontaneous conversion).")));
             }
         }
         if (!any)

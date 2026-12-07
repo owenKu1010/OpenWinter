@@ -40,7 +40,41 @@ public static class ForkOnceEffect
     public static Effect ConfirmOnce(World w) => Make(w, ConfirmKind);
     public static Effect RerollOnce(World w, int kinds) => Make(w, RerollKind + "|0|" + (kinds & AllKinds).ToString(CultureInfo.InvariantCulture));
     public static Effect BonusOnce(World w, int bonus, int kinds) => Make(w, BonusKind + "|" + Math.Max(0, bonus).ToString(CultureInfo.InvariantCulture)
-        + "|" + (kinds & (AllKinds | Always)).ToString(CultureInfo.InvariantCulture));
+        + "|" + (kinds & (AllKinds | Always | Difficulty | Damage)).ToString(CultureInfo.InvariantCulture));
+
+    /// <summary>Request 706-2: kinds of a bonus: the save DC of the bearer's next spell or power, and its next damage roll (both used whatever comes of it).</summary>
+    public const int Difficulty = 64, Damage = 128;
+
+    /// <summary>The same bonus kept for use against one race only (RACIAL_TYPE_*; -1 any). Only DC and damage bonuses look at it.</summary>
+    public static Effect BonusOnceVersus(World w, int bonus, int kinds, int race)
+    {
+        var e = BonusOnce(w, bonus, kinds);
+        if (race >= 0) e.Strings[3] += "|" + race.ToString(CultureInfo.InvariantCulture);
+        return e;
+    }
+
+    sealed class Spent { public double At; public int Kind, Spell, Bonus, Race; }
+    static readonly System.Runtime.CompilerServices.ConditionalWeakTable<GameObject, Spent> Running = new();
+
+    /// <summary>
+    /// What a kept DC or damage bonus of <paramref name="by"/> adds against <paramref name="target"/> (0 none). It is spent once;
+    /// the same moment's other targets of the same spell get it too (one roll, one area).
+    /// </summary>
+    public static int TakeAimed(World w, GameObject by, int kind, GameObject target, int spell)
+    {
+        bool Fits(int race) => race < 0 || target is Creature t && t.CountsAsRace(race);
+        if (Running.TryGetValue(by, out var last) && last.At == w.GameTime && last.Kind == kind && last.Spell == spell) return Fits(last.Race) ? last.Bonus : 0;
+        foreach (var x in Live(w, by).Where(x => x.Kind == BonusKind && (x.Covers & kind) != 0).OrderByDescending(x => x.Bonus).ToList())
+        {
+            var p = x.Effect.Strings[3].Split('|');
+            int race = p.Length > 4 && int.TryParse(p[4], NumberStyles.Integer, CultureInfo.InvariantCulture, out int r) ? r : -1;
+            if (!Fits(race)) continue;
+            w.System<EffectSystem>().Remove(by, x.Effect);
+            Running.AddOrUpdate(by, new Spent { At = w.GameTime, Kind = kind, Spell = spell, Bonus = x.Bonus, Race = race });
+            return x.Bonus;
+        }
+        return 0;
+    }
 
     /// <summary>
     /// Request 642 item 2: added to a bonus's kinds, it is used on the first covered roll whatever its result. Without it (the default) the bonus waits for a roll it changes: one that fails and that it turns
@@ -191,6 +225,15 @@ public static class ForkOnceEffect
     {
         int kinds = n.PopInt(), bonus = n.PopInt();
         n.Push(new Nwnx.NwnxValue(Nwnx.NwnxType.Effect, BonusOnce(n.World, bonus, kinds)));
+        n.Push(1);
+    }
+
+    /// <summary>EffectBonusOnceVersus (push the bonus, the kinds, the race; pops OW_YES, then the effect).</summary>
+    [Nwnx.NwnxFunc("OpenWinter", "EffectBonusOnceVersus")]
+    static void BonusVersusCall(Nwnx.NwnxCall n)
+    {
+        int race = n.PopInt(), kinds = n.PopInt(), bonus = n.PopInt();
+        n.Push(new Nwnx.NwnxValue(Nwnx.NwnxType.Effect, BonusOnceVersus(n.World, bonus, kinds, race)));
         n.Push(1);
     }
 

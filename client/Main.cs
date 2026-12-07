@@ -499,6 +499,12 @@ public partial class Main : Node3D
         UI.RodFixed.Watch(_session);   // request 397: the immovable rod's Release and Push on the radial menu
         UI.CheatWindow.Party = UI.GraftWindow.Party;   // CCOH batch 4: cheat console and transform (request 459, FORK_API 73)
         hud.OpenCheat = () => UI.CheatWindow.Toggle(hud, _session);
+        UI.CheatWindow.IsHostile = id => _session.Objects.TryGetValue(id, out var v) && _interaction.Reaction(v) == Interaction.Hostile;
+        UI.CheatWindow.PickInWorld = picked => _interaction.Targeting = (target, ground) =>
+        {
+            _interaction.Targeting = null;
+            picked(target?.ObjectId, ground);
+        };
         hud.OpenAiDm = () => UI.AiDmWindow.Toggle(hud, _session);
         // request 462: a script asks for a line or a creature. On a layer of its own (request 666): cutscene mode hides the HUD, and a script may ask during one.
         var promptLayer = new CanvasLayer { Layer = 7, Name = "Prompt" };

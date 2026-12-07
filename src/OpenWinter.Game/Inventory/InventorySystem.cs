@@ -867,6 +867,16 @@ public sealed partial class InventorySystem : IWorldSystem
         return true;
     }
 
+    /// <summary>Request 711: the creature's size changed under it: what its hands can no longer wield goes back to the pack.</summary>
+    public void UnequipUnfit(Creature c)
+    {
+        EnsureLoaded();
+        foreach (int bit in new[] { EquipSlot.RightHand, EquipSlot.LeftHand, EquipSlot.RightHand2, EquipSlot.LeftHand2 })
+            if (c.Equipment.TryGetValue(bit, out var item) && !Fits(c, item)) Unequip(c, item, force: true);
+        if (c.Equipment.TryGetValue(EquipSlot.RightHand, out var main) && TakesBothHands(c, main)
+            && c.Equipment.TryGetValue(EquipSlot.LeftHand, out var off)) Unequip(c, off, force: true);
+    }
+
     /// <summary>The ammunition a spawned NPC was given goes when its launcher leaves the main hand.</summary>
     void RemoveDefaultAmmo(Creature c)
     {
@@ -904,6 +914,7 @@ public sealed partial class InventorySystem : IWorldSystem
         OpenWinter.Game.Rules.ForkCcohMisc.WeaponMoved(_world, c, item, slot >= 0);   // 459: the sheath or quiver model
         Changed(c);
         _world.MarkChanged(c);
+        if (slot < 0) Game.Rules.LegacyAbilities.Unworn(_world, c, item);   // request 694
         if (_world.Output == null || c.Area == null) return;
         object? visual = null;
         if (slot >= 0 && !item.HiddenWhenEquipped)

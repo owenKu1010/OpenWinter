@@ -185,4 +185,50 @@ public class ForkRequest694Tests
         Assert.Equal("", LegacyAbilities.Use(w, other, lent.Index));
         Assert.Equal(0, LegacyAbilities.List(w, other)[0].Left);
     }
+
+    [DataFact]
+    public void WizardryRangedReductionAndAnExchangedCompositeBonus()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var w = f.Server.World;
+        w.EnableScripts();
+        var src = new MemorySource("legacy694gaps");
+        src.Set(ResKey.Of(LegacyDiscovery.AbilityTable, ResType.TwoDA), Ascii(
+            "2DA V2.0\n\n  Label Name List Kind Param1 Param2 UsesPerDay CL DC Desc Prop\n"
+            + "0 Wizardry Wizardry F PROP wizardry 1 **** **** **** **** ****\n"
+            + "1 Ward Ward D PROP dr_ranged 10 **** **** **** **** ****\n"
+            + "2 Low Low A PRC **** **** **** **** **** **** 0,1,1,2,-1,-1\n"
+            + "3 High High A PRC **** **** **** **** **** **** 0,1,1,4,-1,-1\n"));
+        src.Set(ResKey.Of(LegacyAbilities.ItemTable, ResType.TwoDA), Ascii(
+            "2DA V2.0\n\n  ItemTag LegacyLevel Ability\n0 gaps694 5 0\n1 gaps694 5 1\n2 gaps694 5 2\n3 gaps694 6 3\n"));
+        w.Resources.AddFirst(src);
+        w.Resources.ClearCaches();
+        var pc = f.Join("Mage").Item1.Creature!;
+        pc.Classes.Clear();
+        pc.Classes.Add(new CreatureClass { Class = 10, Level = 8 });
+        pc.Abilities[3] = 16;
+        pc.Feats.Add(LegacyWeapons.FeatLeast);
+        int slots = CreatureRules.SpellSlots(w, pc, 10, 1);
+        int table = CreatureRules.SpellSlotBreakdown(w, pc, 10, 1).Table;
+        var sword = w.Inventory.CreateOn("nw_wswls001", pc, 1, "")!;
+        sword.Tag = "gaps694";
+        Assert.True(w.Inventory.Equip(pc, sword, 4, force: true));
+        LegacyAbilities.Apply(w, pc);
+        Assert.Equal(slots + table, CreatureRules.SpellSlots(w, pc, 10, 1));
+        var ward = Assert.Single(pc.Effects, e => e.Tag == LegacyAbilities.ReductionTag);
+        Assert.Equal((10, 1), (ward.Ints[0], ward.Ints[3]));
+
+        // the lower of two composite abilities is exchanged: PRC8 would leave only the difference
+        sword.Locals.Strings[LegacyAbilities.HolderLocal] = w.System<PersistenceSystem>().GetUuid(pc);
+        sword.Locals.Ints[LegacyAbilities.SwapLocal + 3] = 1;
+        w.System<EffectSystem>().AddItemProperty(sword, new ItemProperty { Type = 0, SubType = 1, CostTable = 1, CostTableValue = 2 }, EffectConstants.Of(w).Permanent, 0);
+        LegacyAbilities.Apply(w, pc);
+        var bonus = Assert.Single(sword.Properties, p => p.Type == 0 && p.SubType == 1);
+        Assert.Equal((4, LegacyAbilities.PropertyTag), (bonus.CostTableValue, bonus.Tag));
+
+        Assert.True(w.Inventory.Unequip(pc, sword, force: true));
+        Run(f, 2);
+        Assert.Equal(slots, CreatureRules.SpellSlots(w, pc, 10, 1));
+        Assert.DoesNotContain(pc.Effects, e => e.Tag == LegacyAbilities.ReductionTag);
+    }
 }

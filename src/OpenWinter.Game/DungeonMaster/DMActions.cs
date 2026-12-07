@@ -367,7 +367,7 @@ public static partial class DMActions
 
     // ---- request 387: object edits ----
 
-    /// <summary>Puts a creature in a standard faction (0 PC, 1 hostile, 2 commoner, 3 merchant); never a player.</summary>
+    /// <summary>Puts a creature in a standard faction (STANDARD_FACTION_*: 0 hostile, 1 commoner, 2 merchant, 3 defender); never a player.</summary>
     public static bool SetFaction(World w, DmActor s, GameObject target, int standard)
     {
         int f = w.Factions.StandardFaction(standard);

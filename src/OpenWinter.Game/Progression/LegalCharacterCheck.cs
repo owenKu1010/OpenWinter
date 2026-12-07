@@ -38,10 +38,11 @@ public static class LegalCharacterCheck
         var start = GreatAbilities.StartingScores(w, c, history);
         foreach (int f in history.SelectMany(e => e.GetList("FeatList")).Select(f => (int)f.GetInt("Feat")).Distinct())
             if (GreatAbilities.Ability(f) is >= 0 and var great) start[great]--;
-        var first = new NewCharacter { Race = c.Race, Abilities = start, Level = new LevelChoice { Class = (int)history[0].GetInt("LvlStatClass") } };
+        int born = Rules.ForkReincarnate.Born(c);   // request 711: its levels were first taken in another body
+        var first = new NewCharacter { Race = born, Abilities = start, Level = new LevelChoice { Class = (int)history[0].GetInt("LvlStatClass") } };
         errors.AddRange(CharacterFactory.AbilityErrors(w, first));
 
-        var s = new Creature { Race = c.Race, LawfulChaotic = c.LawfulChaotic, GoodEvil = c.GoodEvil, RulesInitialised = true, Template = new GffStruct() };
+        var s = new Creature { Race = (ushort)born, LawfulChaotic = c.LawfulChaotic, GoodEvil = c.GoodEvil, RulesInitialised = true, Template = new GffStruct() };
         Array.Copy(start, s.Abilities, 6);
         s.Skills = new int[Math.Max(c.Skills.Length, w.Resources.TwoDA("skills").RowCount)];
         int carried = 0;
@@ -112,8 +113,9 @@ public static class LegalCharacterCheck
         for (int sk = 0; sk < c.Skills.Length; sk++)
             if (c.Skills[sk] != (sk < s.Skills.Length ? s.Skills[sk] : 0) + Rules.ForkFeatTables.InstantMastery(c, sk))
                 errors.Add(new("skills", $"{ProgressionRules.SkillName(w, sk)} has {c.Skills[sk]} ranks; the level history gives {(sk < s.Skills.Length ? s.Skills[sk] : 0)}.", Skill: sk));
+        var newBody = Rules.ForkReincarnate.Reincarnated(c) ? ProgressionRules.RaceFeats(w, c.Race) : [];
         foreach (var f in c.Feats.Distinct())
-            if (!s.Feats.Contains(f) && !outside.Contains(f) && !Rules.ManeuverFeats.Known(w, s, f)) errors.Add(new("feats", $"The feat {ProgressionRules.FeatName(w, f)} wasn't gained by levelling.", Feat: f));
+            if (!s.Feats.Contains(f) && !newBody.Contains(f) && !outside.Contains(f) && !Rules.ManeuverFeats.Known(w, s, f)) errors.Add(new("feats", $"The feat {ProgressionRules.FeatName(w, f)} wasn't gained by levelling.", Feat: f));
         foreach (var cc in c.Classes)
         {
             var replayed = s.Classes.FirstOrDefault(x => x.Class == cc.Class);

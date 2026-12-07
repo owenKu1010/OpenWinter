@@ -10673,6 +10673,11 @@ Choose to quicken	指定用于瞬发
 Choose the saving throw the cost falls on.	选择代价落在哪项豁免上。
 You can't pay your legacy's next price: it wakes no further until you can.	你付不出传古的下一项个人代价：付清之前它不会再苏醒更多力量。
 Your legacy item is destroyed: what you paid for it comes back to you.	你的传古物品被毁了：为它付出的个人代价都还给了你。
+Song of Deneir	丹尼尔之歌
+Sing	颂唱
+Cast without preparing it: a full round. Beyond the day's spells a Constitution check, or a headache.	不用准备直接施放，需整轮动作。超过每日法术量时要过体质检定，否则头痛。
+Constitution check against the headache: {0} against DC {1}.	抵抗头痛的体质检定：{0} 对 DC {1}。
+A splitting headache: you are dazed.	剧烈头痛：你陷入晕眩。
 Give the spell a name and at least one seed.	请给法术取名，并至少放一个种子。
 The engine cannot act out one of those seeds yet.	其中有种子目前还做不出效果。
 The heal and life seeds need 24 ranks of Lore.	治疗与生命种子需要学识 24 级。
@@ -10685,3 +10690,74 @@ That is no target for this spell.	这个法术不能以它为目标。
 You are already casting.	你已经在施法。
 Casting {0}...	正在施放 {0}……
 Your concentration is broken.	你的专注被打断了。
+# 侦测锥（ForkDetectCone）
+An aura is here.	这里有灵光。
+No aura.	没有灵光。
+An overwhelming aura dazzles you.	压倒性的灵光让你目眩。
+{0} auras; the strongest is {1}.	灵光 {0} 道，最强的是{1}。
+{0} {1} aura, {2} m {3}.	{3}方 {2} 米处有{0}的{1}灵光。
+{0} x {1}	{0} 道：{1}
+aura:faint	微弱
+aura:moderate	中等
+aura:strong	强烈
+aura:overwhelming	压倒性
+aura:unknown	不明
+aura:life	生命
+aura:hostile	敌意
+aura:abjuration	防护系
+aura:conjuration	咒法系
+aura:divination	预言系
+aura:enchantment	惑控系
+aura:evocation	塑能系
+aura:illusion	幻术系
+aura:necromancy	死灵系
+aura:transmutation	变化系
+aura:general	通用
+aura:east	东
+aura:north	北
+aura:west	西
+aura:south	南
+aura:north-east	东北
+aura:north-west	西北
+aura:south-west	西南
+aura:south-east	东南
+Then click a creature, an object or a spot on the ground; right click cancels.	接着点一个生物、物件或地面位置；右键取消。
+Cancelled.	已取消。
+Vehicle stops	载具停靠点
+Mark the area you are in so an elemental galleon or the lightning rail can set out from it and come to it. Do it in two areas to have somewhere to go.	给当前区域打标记，让元素帆船或闪电列车能从这里出发、开到这里。要在两个区域打标记才有地方可去。
+Galleon harbour	帆船港口
+Lightning rail station	闪电列车车站
+Marked	已标记
+Not marked	未标记
+Take the mark off	拿掉标记
+Mark this area	标记此区域
+Favorites	收藏
+Recently used	最近用过
+Favorite	收藏
+No favorites yet: press ☆ beside a row.	还没有收藏：点某一行前面的 ☆。
+Nothing used yet.	还没用过什么。
+Arena	战斗测试场
+Everything here reaches creatures within 20 m of you.	这里的操作作用于你 20 米内的生物。
+Fight	战斗
+Kill all hostiles	击杀所有敌人
+Switch everyone's AI	开关所有人的 AI
+Each creature's AI is switched over: pressing it again switches it back.	逐个把 AI 反过来：再按一次换回去。
+Heal everyone	治疗所有人
+Restore yourself	恢复自己
+Opponents	对手
+Find training dummies	找训练木桩
+My favorite creatures	我收藏的生物
+Doors and traps	门与陷阱
+Unlock and disarm everything near	附近全部开锁、解除陷阱
+Done to {0} creatures.	已对 {0} 个生物执行。
+Ready for testing	测试准备
+Experience, a million gold, all restored	给经验、一百万金币、全部恢复
+Identify everything	全部鉴定
+Nothing used up	不消耗
+Spells, power points and daily uses are not used up	法术位、灵能点与每日次数不消耗
+Conditions	状态
+Rounds	轮数
+0 = until removed	0 = 直到移除
+Saving throws and immunities count	照常过豁免与免疫
+The target is immune to it.	目标对此免疫。
+The target made its saving throw.	目标豁免成功。

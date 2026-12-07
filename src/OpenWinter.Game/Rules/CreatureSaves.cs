@@ -255,7 +255,8 @@ public static partial class CreatureRules
             Feedback(w, target, versus, $"{Name(w, target)} : 刻文共鸣 : *immune*");
             return SaveImmune;
         }
-        if (CasterOf(w, versus) is { } caster) dc += ForkMetaMagic.SaveDcBonus(w, caster, spell) + Combat.SavantRules.SaveDcBonus(w, caster, spell);   // Cooperative and Sanctum Spell
+        if (CasterOf(w, versus) is { } caster) dc += ForkMetaMagic.SaveDcBonus(w, caster, spell) + Combat.SavantRules.SaveDcBonus(w, caster, spell)   // Cooperative and Sanctum Spell
+            + ForkOnceEffect.TakeAimed(w, caster, ForkOnceEffect.Difficulty, c, spell);   // request 706-2
         int extra = SpellSaveBonus(w, c, spell, versus, save, saveType, cast) + SpellcraftSaveBonus(w, c) + (resonance?.Penalty ?? 0)
             + LucidBuffer(w, c, saveType != NwRules.SaveTypeMind && AffectsMind(w, spell)) + bonus
             + ForkLanguageEffects.TakeSaveBonus(w, c, versus, spell)   // request 348 L1
@@ -368,6 +369,7 @@ public static partial class CreatureRules
         if (rank == -1 && !HasSkill(w, c, skill)) return false;
         rank += ForkRaceFeats.TakeFavor(w, c, ForkRaceFeats.FavorCheck);
         rank += ForkRaceGaps.SkillVersus(w, c, skill, versus) + Combat.SavantForm.CharismaBonus(w, c, versus, skill);
+        rank += ForkTemplates.SkillVs(w, c, skill, versus);   // request 704
         rank += ForkVersusCreature.SkillBonus(w, c, skill, versus) + ForkFeatTables.SkillVersus(w, c, skill, versus);   // 接口 261, request 416
         rank += Combat.KensaiRules.DoubtPenalty(w, c, versus, skill) + ForkDragonCraft.Intimidate(w, c, versus, skill);   // 278, 636
         rank += ForkLanguageEffects.TakeSkillPenalty(w, c, versus, skill);   // request 348 L2-L4
@@ -379,6 +381,11 @@ public static partial class CreatureRules
         int roll = (random ?? (n => Random.Shared.Next(n)))(20) + 1;
         bool ok = roll + rank >= dc;
         if (!ok && (TakeReroll(w, c) || ForkOnceEffect.TakeReroll(w, c, ForkOnceBonus.Skill)))   // OW_REROLL, 接口 293
+        {
+            roll = (random ?? (n => Random.Shared.Next(n)))(20) + 1;
+            ok = roll + rank >= dc;
+        }
+        if (!ok && c.Locals.Ints.GetValueOrDefault(ForkLuckFeats.AutoLocal) > 0 && ForkLuckFeats.Spend(w, c, "skill", skill))   // request 702
         {
             roll = (random ?? (n => Random.Shared.Next(n)))(20) + 1;
             ok = roll + rank >= dc;

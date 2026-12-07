@@ -60,6 +60,16 @@ public static partial class SpellSlots
         if (!CreatureRules.MemorizesSpells(w, cc.Class)) return result;
         // ponytail: the listing only looks at classes that have conversions at all, so wizards' long lists aren't walked
         var feats = ForkSpont.Of(w, c, cc);
+        // Request 696 G: a singer is offered every spell of the levels it casts (shown ready: the day's limit only brings the headache).
+        if (Rules.ForkSongCast.Has(w, c, cc.Class))
+        {
+            for (int level = 0; level < 10; level++)
+                if (CreatureRules.SpellSlots(w, c, cc.Class, level) > 0 && !Rules.ForkSongCast.Banned(w, c, level))
+                    foreach (int spell in ProgressionRules.ClassSpells(w, cc.Class, level, cc.School).Distinct())
+                        if (SpellTable.Exists(w, spell))
+                            result.Add((spell, level, Math.Max(1, CreatureRules.SpellSlots(w, c, cc.Class, level) - Rules.ForkSongCast.Used(w, c, ci, level))));
+            return result;
+        }
         if (cc.Class is not (NwRules.ClassCleric or NwRules.ClassDruid) && !CanSpontaneouslyConvert(w, cc.Class))
             return feats.Select(x => (x.Spell, x.Level, Burnable(w, c, ci, x.Level, x.From).Count())).ToList();
         for (int level = 0; level < 10; level++)

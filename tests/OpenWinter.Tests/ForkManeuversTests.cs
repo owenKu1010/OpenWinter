@@ -1146,6 +1146,24 @@ public class ForkManeuversTests
     }
 
     [DataFact]
+    public void AScriptedGrappleOfTheNewKindHeldFromAfar()
+    {
+        using var s = Grapples();
+        var foe = s.Unaware = s.Foe(8f, 0);
+        var grapples = s.W.System<GrappleSystem>();
+        s.Roll(20, 20, 1);
+        Assert.True(s.Combat.GrappleAttempt(s.Pc, foe));
+        s.Combat.HoldFrom(s.Pc, foe, 11f);
+        s.Combat.GrappleStep();
+        Assert.True(s.Combat.InGrapple(foe));
+        grapples.Release(s.Pc);
+        s.Roll(20, 20, 1);
+        Assert.True(s.Combat.GrappleAttempt(s.Pc, foe));
+        s.Combat.GrappleStep();
+        Assert.False(s.Combat.InGrapple(foe));
+    }
+
+    [DataFact]
     public void TheGrappleBelongsToPrc8UnderTheClassicRulesOrWithoutItsRow()
     {
         using var s = Grapples();

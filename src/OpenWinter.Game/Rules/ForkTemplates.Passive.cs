@@ -116,6 +116,41 @@ public sealed partial class ForkTemplates
         return best;
     }
 
+    /// <summary>Companion (an animal companion table row) and CompanionOffset (added to the class levels, at least 1 in all): the companion a template gives (request 704); null: none.</summary>
+    public static (int Row, int Offset)? CompanionOf(World w, Creature c)
+    {
+        foreach (int row in Rows(w, c))
+            if (int.TryParse(Cell(w, row, "Companion"), out int companion) && companion >= 0) return (companion, Int(w, row, "CompanionOffset"));
+        return null;
+    }
+
+    /// <summary>The levels in player classes (not a monster's own Hit Dice).</summary>
+    public static int ClassLevels(World w, Creature c)
+    {
+        var classes = w.Resources.TwoDA("classes");
+        return c.Classes.Where(x => classes.GetInt(x.Class, "PlayerClass", 0) != 0).Sum(x => x.Level);
+    }
+
+    /// <summary>
+    /// SkillVs (request 704; "23:CHA:10;5:Intimidate:2"): a bonus to skill checks aimed at a creature of a racialtypes row; the skill is a skills.2da
+    /// row or Label, or an ability (CHA...) for every skill keyed to it.
+    /// </summary>
+    public static int SkillVs(World w, Creature c, int skill, GameObject? versus)
+    {
+        if (versus is not Creature other || other == c || skill < 0) return 0;
+        var skills = w.Resources.TwoDA("skills");
+        int sum = 0;
+        foreach (int row in Rows(w, c))
+            foreach (var part in List(Cell(w, row, "SkillVs")))
+            {
+                var words = part.Split(':', StringSplitOptions.TrimEntries);
+                if (words.Length != 3 || !int.TryParse(words[0], out int race) || !int.TryParse(words[2], out int bonus) || !other.IsRace(race)) continue;
+                if (int.TryParse(words[1], out int named) ? named == skill
+                    : words[1].Equals(skills.Get(skill, "Label"), StringComparison.OrdinalIgnoreCase) || words[1].Equals(skills.Get(skill, "KeyAbility"), StringComparison.OrdinalIgnoreCase)) sum += bonus;
+            }
+        return sum;
+    }
+
     static readonly (string Name, string Letter)[] Schools =
         [("abjuration", "A"), ("conjuration", "C"), ("divination", "D"), ("enchantment", "E"), ("evocation", "V"), ("illusion", "I"), ("necromancy", "N"), ("transmutation", "T")];
 

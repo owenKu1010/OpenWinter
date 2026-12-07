@@ -238,6 +238,15 @@ int OW_RollAgain(int nId);
 int OW_MimicVoice(object oCreature, object oTarget);
 // Request 702: Quick Recovery. 0 not stunned or dazed, 1 recovered, 2 failed, 3 the move action is spent.
 int OW_QuickRecovery(object oCreature);
+// Request 706: take this round's turn now (1), else first next round (2); turn an area back to before the caster's previous turn.
+int OW_ActNow(object oCreature);
+int OW_TimeRewindTurn(object oCreature);
+// Request 706: a one-time bonus kept for one race (kinds 64 save DC, 128 damage roll).
+effect OW_EffectBonusOnceVersus(int nBonus, int nKinds, int nRace);
+// Request 702: luck points left; spend on a kind of roll (nSkill for "skill"); roll a kept roll again (-1 no feat for it).
+int OW_LuckPoints(object oCreature);
+int OW_LuckSpend(object oCreature, string sRoll, int nSkill = -1);
+int OW_LuckReroll(object oCreature, int nRollId);
 
 // A creature below its death threshold dies now. Call it after lowering the creature's local int OW_DEATH_LOWER back (request 626 item 4: a soul meld taken away leaves it below
 // the threshold it has again). 1 it died, 0 not.
@@ -344,6 +353,12 @@ int OW_DivineGift(object oDisciple, int nGift, object oTarget = OBJECT_INVALID);
 int OW_EldritchArm(object oCaster, int nMode);
 // 豁免来源（防护灵能／防护法术）：OW_EffectSaveVersus 的 sKinds 另认来源名 SRC_POWER（灵能，类灵能也算）、SRC_SPELL（既非灵能也非类法术的法术）、SRC_SPELLLIKE（类法术或类灵能）；超自然另在 fork_spell_effect 给 SRC_SUPERNATURAL。
 // 头脑洪峰：把生物标成「只能用复生类法术复活」（nOn 1 标上、0 去掉、-1 只问）；返回现在有没有标。复生类＝表 fork_raiseclass（列 Spell），没有表时 Resurrection／True Resurrection／Miracle／Wish。
+// 转生术（PnP/经典都可用）：把角色换成另一个可玩种族行，属性改用给的力敏体调整。1 做好、2 不适用、-1 没有这一行。
+int OW_Reincarnate(object oCreature, int nRace, int nStr, int nDex, int nCon);
+// 祈愿术／神迹术：变回原种族。1 变回、2 没转生过。
+int OW_ReincarnateUndo(object oCreature);
+// 1：被死亡效果杀死的（不能转生、复生）。
+int OW_DiedOfDeathEffect(object oCreature);
 int OW_DeathRaiseOnly(object oCreature, int nOn = -1);
 int OW_SpellRaises(int nSpell);
 // 生物种类标记（强光爆发）：fork_creaturekind 表或本地变量 OW_KIND_<种类>。SUNLIGHT 怕阳光，UNDEADLIKE 当不死生物看（不死种族本来就算）。nOn 1 加、-1 排除、0 回到表。
@@ -4880,6 +4895,54 @@ int OW_RollAgain(int nId)
     return NWNXPopInt();
 }
 
+int OW_LuckPoints(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "LuckPoints");
+    return NWNXPopInt();
+}
+
+int OW_LuckSpend(object oCreature, string sRoll, int nSkill = -1)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushString(sRoll);
+    NWNXPushInt(nSkill);
+    NWNXCall("NWNX_OpenWinter", "LuckSpend");
+    return NWNXPopInt();
+}
+
+int OW_LuckReroll(object oCreature, int nRollId)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nRollId);
+    NWNXCall("NWNX_OpenWinter", "LuckReroll");
+    return NWNXPopInt();
+}
+
+int OW_ActNow(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "ActNow");
+    return NWNXPopInt();
+}
+
+int OW_TimeRewindTurn(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "TimeRewindTurn");
+    return NWNXPopInt();
+}
+
+effect OW_EffectBonusOnceVersus(int nBonus, int nKinds, int nRace)
+{
+    NWNXPushInt(nBonus);
+    NWNXPushInt(nKinds);
+    NWNXPushInt(nRace);
+    NWNXCall("NWNX_OpenWinter", "EffectBonusOnceVersus");
+    NWNXPopInt();
+    return NWNXPopEffect();
+}
+
 int OW_QuickRecovery(object oCreature)
 {
     NWNXPushObject(oCreature);
@@ -8708,4 +8771,29 @@ string OW_ChoicePicked(object oCreature, string sLabel)
     NWNXPushString(sLabel);
     NWNXCall("NWNX_OpenWinter", "ChoicePicked");
     return NWNXPopString();
+}
+
+int OW_Reincarnate(object oCreature, int nRace, int nStr, int nDex, int nCon)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nRace);
+    NWNXPushInt(nStr);
+    NWNXPushInt(nDex);
+    NWNXPushInt(nCon);
+    NWNXCall("NWNX_OpenWinter", "Reincarnate");
+    return NWNXPopInt();
+}
+
+int OW_ReincarnateUndo(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "ReincarnateUndo");
+    return NWNXPopInt();
+}
+
+int OW_DiedOfDeathEffect(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "DiedOfDeathEffect");
+    return NWNXPopInt();
 }

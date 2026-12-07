@@ -54,6 +54,23 @@ public static class ForkMaterials
     static IEnumerable<Item> Held(World w, Creature c, List<string> tags) =>
         w.Inventory.AllItems(c).Where(i => !i.IsDestroyed && tags.Any(t => i.Tag.Equals(t, StringComparison.OrdinalIgnoreCase)));
 
+    /// <summary>Request 706: an item int: made by a creation power or spell (a temporary item counts too).</summary>
+    public const string CreatedLocal = "OW_CREATED";
+
+    /// <summary>Under book: one of the items that would be used up for the spell was created (XPH, the creation powers: the spell then fails).</summary>
+    public static bool UsesCreated(World w, Creature c, int spell, uint target = GameObject.InvalidId)
+    {
+        int need = ForkPreCast.MaterialGold(w, spell, c, target);
+        if (Mode(w) != Book || need <= 0 || Tags(w, spell) is not { Count: > 0 } tags) return false;
+        double paid = 0;
+        foreach (var item in Held(w, c, tags).OrderBy(i => w.Inventory.Rules.UnitValue(i, true)))
+        {
+            if (item.Locals.Ints.GetValueOrDefault(CreatedLocal) != 0 || ForkTempItems.IsTemporary(item)) return true;
+            if ((paid += Worth(w, item)) >= need) break;
+        }
+        return false;
+    }
+
     static double Worth(World w, Item i) => w.Inventory.Rules.UnitValue(i, true) * Math.Max(1, i.StackSize);
 
     /// <summary>Under book: the gold the caster's material items still fall short of (0 when none are needed or they are worth enough). fork_spellcomp's gold is the price; any item with one of the spell's tags counts for what it is worth.</summary>

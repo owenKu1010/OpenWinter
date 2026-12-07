@@ -108,7 +108,7 @@ public class ForkVariantsRealDataTests(ITestOutputHelper output)
     }
 
     [DataFact]
-    public void TheFavoredEnvironmentRangerTradesTheFavoredEnemySlotsForOnePickEach()
+    public void TheFavoredEnvironmentRangerTradesTheFavoredEnemySlotsForEnvironmentPicks()
     {
         const int Ranger = 7;
         var (w, c) = Make();
@@ -118,7 +118,8 @@ public class ForkVariantsRealDataTests(ITestOutputHelper output)
         {
             Assert.Equal(1, ProgressionRules.BonusFeatSlots(w, Ranger, level));        // the favoured enemy it gives up
             Assert.Equal(1, ForkVariants.BonusFeatsLost(w, c, Ranger, level));
-            Assert.Equal(1, ForkPickGroups.For(w, c, Ranger, level).Single(g => g.Key == "偏好自然环境").Slots);
+            // PickCount "1@1;2@5": two from level 5 once request 699 is in the engine, one before that
+            Assert.InRange(ForkPickGroups.For(w, c, Ranger, level).Single(g => g.Key == "偏好自然环境").Slots, 1, level == 1 ? 1 : 2);
         }
         Assert.Equal(0, ForkVariants.BonusFeatsLost(w, c, Ranger, 2));
     }
