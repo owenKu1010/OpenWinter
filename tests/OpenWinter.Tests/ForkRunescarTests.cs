@@ -96,6 +96,9 @@ public class ForkRunescarTests
         Assert.Equal(Error.None, ForkRunescars.Scribe(w, pc, 2, 545, 5));         // greater magic weapon, no weapon in hand
         Assert.Equal(Error.Item, ForkRunescars.Release(w, pc, 2));
         Assert.NotNull(ForkRunescars.Scar(pc, 2));
+        var sword = w.Inventory.CreateOn("nw_wswls001", pc, 1, "")!;
+        Assert.Contains(sword.Id.ToString(), System.Text.Json.JsonSerializer.Serialize(OpenWinter.Game.Players.ForkRunescarPanel.State(w, pc)));
+        Assert.NotNull(ForkRunescars.Scar(pc, 2));
 
         Assert.Equal(Error.None, ForkRunescars.Scribe(w, pc, 3, 130, 9));         // polymorph self has several forms
         Assert.Equal(Error.SubSpell, ForkRunescars.Release(w, pc, 3));

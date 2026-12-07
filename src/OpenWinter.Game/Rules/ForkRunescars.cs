@@ -268,6 +268,7 @@ public static class ForkRunescars
         Set(c, PickLocal + place, 0);
         Set(c, PickItemLocal + place, 0);
         var error = Release(s.World, c, place, form, item);
+        Players.ForkRunescarPanel.Released(s.World, c, error, place);
         if (error == Error.None) return true;
         s.World.Output?.SendMessage(c, Text(error));
         if (error == Error.SubSpell) Players.ForkRunescarPanel.Open(s.World, c);
