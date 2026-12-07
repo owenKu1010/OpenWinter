@@ -135,7 +135,7 @@
 | 372 | J3 66a3b0f0（需求 606）：`OW_DOUBLE_DAMAGE` 效果标签与 `OW_NEXT_ATTACK` 的 `|DOUBLE` 条件，伤害倍数多加一倍。 |
 | 371 | J3 5defb86f（需求 607）：`fork_feat_grant` 新条件 `HPBelow:职业:N`（狂战士力量自动开启）。 |
 | 370 | 593c7de6（J3）：579 护甲穿脱改成预设关（PnpOptIn，在 PnP 选项里开）；额外移动／标准动作改写 `OW_EXTRA_MOVE_USED`／`OW_EXTRA_STANDARD_USED`；需求 620 PnP 防御施法 DC 15＋环级、战斗施法 +4；需求 626 `OW_CRIT_DOUBLE`、`OW_DEATH_LOWER`、`OpenWinter.RecheckDeath`、`OW_CONCEAL_FAR`、`OW_CONCEAL_NEAR`；需求 617 `OW_SWIFT_DEADLY`、`OW_FLANK_EXTRA`；需求 606 第一批 `fork_precision` 扩充（Cond 多条件、选填 Energy 列）（细节见各登记表） |
-| 359 | 需求 685（模版）：`fork_template` 选填栏 `SizeAdd`／`SizeFrom`／`SizeSpeed`／`SizeScale`（永久体型增大，按 MM p.291 加力敏体与天生护甲）、`AlsoRace`（兼算种族）、`Vision`（`lowlight`：以昏暗视觉取代特殊视觉）、`Untrained`（可不受训使用的技能），`Immune` 可写 `choice:标签`；`fork_onattack` 的 `When` 位 16（防守方：被天生武器或徒手近战打中）；`fork_choice` 选项 `spelllevel:环[:法术表栏]` 与触发 `template:标签`；`fork_spelllike` 的 `Spell` 可写 `choice:标签` |
+| 359 | 需求 685（模版）：`fork_template` 选填栏 `SizeAdd`／`SizeFrom`／`SizeSpeed`／`SizeScale`（永久体型增大，按 MM p.291 加力敏体与天生护甲）、`AlsoRace`（兼算种族）、`Vision`（`lowlight`：以昏暗视觉取代特殊视觉）、`Untrained`（可不受训使用的技能），`Immune` 可写 `choice:标签`；`fork_onattack` 的 `When` 位 16（防守方：被天生武器或徒手近战打中）与位 32（防守方：被确认的重击打中，含被免疫掉的）、`fork_template` 的 `UndeadTraits`（不死特性）；`fork_choice` 选项 `spelllevel:环[:法术表栏]` 与触发 `template:标签`；`fork_spelllike` 的 `Spell` 可写 `choice:标签` |
 | 358 | 需求 684（焰刃术，PHB；只 PnP）：物品整数 `OW_TOUCH_WEAPON`＝1 的近战武器按接触攻击命中，只造成物品字符串 `OW_TOUCH_DMG` 写的能量伤害（`fire:1d8+5`，`;` 分隔多项；上限由脚本先算好），没有武器基本伤害与力量加值；重击照倍数、偷袭照加。 |
 | 357 | 需求 672 补三处（Savage Progressions 吸血鬼分级）：`Weakness` 可写 `sun:3`、`water:5`（几轮毁灭；流水每轮失 1/N）；`BloodDrain` 可写 `1:damage:temp1`（属性伤害而非吸取、改得临时生命）；`SpawnMax` 的 `1HD`／`2HD` 改成衍体生命骰总和不超过自身的几倍。 |
 | 356 | 需求 682：客户端请求 `spellbook-reset {class}`（清空一个职业的 PRC 新法术书，-1＝全部；结果 0 成功 1 战斗中 2 没有这本书 3 忙），`action:"offer"`／`"learn"` 不升级重选缺的已知法术与高阶学习；今天剩下的施法次数保留。两套规则都开。 |
@@ -3367,6 +3367,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_ALSO_RACE_` | int（引擎写，后接 racialtypes 行号）| 兼算该种族 |
 | `OW_VISION_LOWLIGHT` | int | 1＝只有昏暗视觉（失去黑暗视觉；法术仍可给）|
 | `OW_UNTRAINED_` | int（后接 skills 行号）| 非 0＝该技能可不受训使用 |
+| `OW_ONATTACK_DTYPE` | int（脚本执行时）| 打中的物理伤害类型：1 钝击、2 穿刺、4 挥砍（需求 685）|
 | `OW_DODGE_TARGET` | 生物（对象）：`DodgeTarget` 闪避加值对着谁；没设或对象已不在就是正在攻击的对手（需求 630，脚本写） |
 | `OW_TEMPLATE_REPLAY_` | 生物（整数，前缀＋属性号）：只写在合法角色重播用的临时副本上，模板加的属性（引擎写） |
 | `OW_FATIGUE_TIMED` | 生物（浮点）：限时疲乏到什么游戏时间（需求 633，引擎写） |
