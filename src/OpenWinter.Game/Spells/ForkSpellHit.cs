@@ -27,6 +27,7 @@ public static class ForkSpellHit
     /// <summary>An effect of a spell was applied to the target: once per cast, runs the module's script after the impact script has finished.</summary>
     public static void Applied(World w, Effect effect, GameObject target)
     {
+        if (target is Creature soaked) Rules.ForkTemplateCond.SpellLanded(w, soaked, effect);   // request 731 item 9
         if (effect.SpellId < 0 || effect.SpellCast is not { } info || target is not Creature creature || w.ClassicRules || w.Scripts == null) return;
         if (!w.Scripts.Exists(Script)) return;
         var cast = Casts.GetOrCreateValue(info);

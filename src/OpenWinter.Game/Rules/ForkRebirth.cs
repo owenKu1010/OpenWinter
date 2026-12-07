@@ -15,7 +15,8 @@ namespace OpenWinter.Game.Rules;
 /// <list type="bullet">
 /// <item>Bound by <see cref="Bind"/> (OW_SetRebirth): the creature's string local <see cref="AnchorLocal"/> = the tag of the
 /// object that holds its life (a placeable, an item lying in an area or carried, anything with a tag), and
-/// <see cref="DaysLocal"/> = the dice of the days (default 1d10).</item>
+/// <see cref="DaysLocal"/> = the dice of the days (default 1d10; a "w" on the end counts weeks). Several objects may share the
+/// tag (a dry lich's five canopic jars): one left is enough.</item>
 /// <item>When it dies with that object in the world, its corpse stays (it never decays) and <see cref="AtLocal"/> = the
 /// calendar time (ms, as text) it comes back at. Its things stay on the corpse.</item>
 /// <item>When the time is up, with the object still there, a copy of the corpse as it was stands up by the object (or by
@@ -147,7 +148,9 @@ public sealed class ForkRebirth : IWorldSystem
             c.Locals.Strings[AnchorLocal] = plan.Anchor;           // a row's "{tag}_phylactery" is the creature's from now on
         }
         else if (plan.Dc > 0 && ForkGraft.Roll("1d20") + ForkMonsterClass.HitDice(w, c) < plan.Dc) return;   // the level check failed: it is gone for good
-        int days = Math.Max(1, ForkGraft.Roll(plan.Days));
+        string dice = plan.Days.Trim();
+        bool weeks = dice.EndsWith('w') || dice.EndsWith('W');        // "1d6w": weeks (request 731 item 9, the dry lich's jars)
+        int days = Math.Max(1, ForkGraft.Roll(weeks ? dice[..^1] : dice)) * (weeks ? 7 : 1);
         if (!player) c.IsDestroyable = false;                      // the corpse stays: it is what the new body is made from
         long wait = player && plan.PlayerHours > 0 ? plan.PlayerHours : plan.Hours > 0 ? plan.Hours : days * 24L;
         c.Locals.Strings[AtLocal] = (w.Clock.TotalMs + wait * w.Clock.HourMs).ToString();
@@ -194,6 +197,7 @@ public sealed class ForkRebirth : IWorldSystem
     {
         var plan = PlanOf(_w, corpse);
         corpse.Locals.Strings.Remove(AtLocal);
+        if (ForkSoulBind.IsBound(_w, corpse)) { corpse.Locals.Touch(AtLocal); return; }   // request 731 item 4: a destroyed or held soul comes back by no means
         GameObject? anchor = null, at;
         if (plan is { Anchor.Length: > 0 })
         {

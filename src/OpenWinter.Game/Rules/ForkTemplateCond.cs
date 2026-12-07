@@ -2,6 +2,7 @@ using OpenWinter.Aurora.Formats;
 using OpenWinter.Game.Combat;
 using OpenWinter.Game.Objects;
 using OpenWinter.Game.Scripting;
+using OpenWinter.Game.WorldObjects;
 
 namespace OpenWinter.Game.Rules;
 
@@ -11,7 +12,9 @@ namespace OpenWinter.Game.Rules;
 /// OW_TCOND_ plus the template's label; when one stops holding the effect goes (looked at about once a second). Columns:
 /// <list type="bullet">
 /// <item>Cond, words with ";" between that must all be true, "!" in front turning a word round: area:NAME (the area's integer NAME is not 0), terrain:NAME (<see cref="Terrain"/>: Forest, Desert...),
-/// daylight (outdoors by day), dark (underground, or outdoors at night), water (swimming or standing in water), indoors (an interior area), near:RACE[,FEET].</item>
+/// daylight (outdoors by day), dark (underground, or outdoors at night), water (swimming or standing in water), indoors (an interior area), near:RACE[,FEET],
+/// wet (request 731 item 9, the dry lich's fast healing, Sandstorm: in water or still soaked, in the rain, in damp country (marsh, water, or the area's integer OW_HUMID),
+/// or under a water effect: a spell with the Water descriptor, or listed "Wet" in fork_spelldesc, for the round it lands and while its area covers the creature).</item>
 /// <item>Kind and Param: skill ("Hide:8;Search:-2", a skills.2da row or Label), ability ("Str:2"), ac (natural armour, a number), attack, save (all saves), regen (fast healing, points a round), speed (percent of the movement speed, negative: slower),
 /// vuln ("fire:50", damage taken more of in percent), dmg (a number; added to damage), cureblock (no hit points come back from healing while it holds; Param empty).</item>
 /// <item>Need: instead of Cond, "need:NAME" with Period (game hours) and Penalty ("Con:1d4"): every Period hours the creature has not been fed NAME it takes the Penalty,
@@ -22,7 +25,10 @@ public sealed class ForkTemplateCond(World world) : IWorldSystem
 {
     public const string Table = "fork_template_cond";
     public const string TagPrefix = "OW_TCOND_", FedPrefix = "OW_TCOND_FED_", NoCureLocal = "OW_TCOND_NOCURE";
-    const float Scan = 1f;
+    /// <summary>"wet": the area's integer for a damp climate; on the creature, that water spells are watched for, and until when one holds.</summary>
+    public const string HumidLocal = "OW_HUMID", WetWatchLocal = "OW_WET_WATCH", WetUntilLocal = "OW_WET_SPELL";
+    const string WetNames = "Water,Wet";
+    const float Scan = 1f, SpellRound = 6f;
     const double HourSeconds = 3600;
     float _wait;
     public Func<int, int> Dice = sides => Random.Shared.Next(1, sides + 1);
@@ -106,6 +112,26 @@ public sealed class ForkTemplateCond(World world) : IWorldSystem
         return true;
     }
 
+    bool Wet(Creature c)
+    {
+        var area = c.Area!;
+        if (c.Locals.Ints.GetValueOrDefault(WetWatchLocal) == 0) { c.Locals.Ints[WetWatchLocal] = 1; c.Locals.Touch(WetWatchLocal); }
+        if (SavantForm.InWater(world, c) || ForkWeatherSystem.Wet(c) || c.Locals.Ints.GetValueOrDefault(ForkWeatherSystem.WetLocal) != 0) return true;
+        if (area.Locals.Ints.GetValueOrDefault(HumidLocal) != 0 || ForkTerrain.Of(world, c) is Terrain.Marsh or Terrain.Aquatic or Terrain.River or Terrain.Lake) return true;
+        if (!area.IsInterior && !area.IsUnderground && WeatherSystem.Current(area, AreaSettings.Of(world, area)) == 1) return true;   // rain
+        if (c.Locals.Floats.GetValueOrDefault(WetUntilLocal) > (float)world.RuleTime) return true;
+        return area.Objects.OfType<AreaOfEffect>().Any(a => a.PlacedBy is { SpellId: >= 0 } by && a.EdgeDistance(c.Position) <= 0
+            && ForkSpellDescriptors.Has(world, world.Get(a.Creator), by.SpellId, WetNames));
+    }
+
+    /// <summary>A spell's effect has reached a creature: a water one keeps it wet for the round (only those a "wet" row looks at).</summary>
+    public static void SpellLanded(World w, Creature c, Effect e)
+    {
+        if (e.SpellId < 0 || c.Locals.Ints.GetValueOrDefault(WetWatchLocal) == 0 || !ForkSpellDescriptors.Has(w, w.Get(e.Creator), e.SpellId, WetNames)) return;
+        c.Locals.Floats[WetUntilLocal] = (float)w.RuleTime + SpellRound;
+        c.Locals.Touch(WetUntilLocal);
+    }
+
     bool Word(Creature c, string word)
     {
         var area = c.Area!;
@@ -119,6 +145,7 @@ public sealed class ForkTemplateCond(World world) : IWorldSystem
             "dark" => area.IsUnderground || !area.IsInterior && !world.Clock.IsDay,
             "water" => SavantForm.InWater(world, c),
             "indoors" => area.IsInterior,
+            "wet" => Wet(c),
             "near" => Near(c, arg),
             _ => false,
         };
