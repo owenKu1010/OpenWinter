@@ -19,6 +19,7 @@
 
 | ApiLevel | 内容 |
 |---|---|
+| 484 | 需求 629（强行军计时，DMG p.164，只 PnP 且「饥渴与疲乏」规则开着）：玩家生物整数 `OW_WALKED_SECONDS`＝自上次休息起在陆地上移动的游戏秒数（飞行、游泳、钻地、攀附时不算；休息后清零，靠清除 `OW_UNTIL_REST_` 变量的老办法，标记是 `OW_UNTIL_REST_WALKED`）；`OW_WalkedSeconds(生物)` 读同一个数。体质检定本身（8 小时后每小时一次、DC 10 起每次 +1、失败 1d6 非致命）是 G1 在 `ForkWeather` 步进里做。 |
 | 483 | 需求 624 第 1、6 项（邪术进阶职业加邪术师等级改由资料表，不再写死职业行号 162／184／185）：新表 `fork_invlevels.2da`（`Class` 职业行号、`Feats` 专长行号 `;` 隔开、`Halved` 1＝取一半向上进位）；`Feats` 空＝这个职业的等级永远算进邪术师等级（魔焰信徒、魔焰术师、狱火术师、新职业行 394 等由资料列），有 `Feats`＝要生物整数 `INV_Caster` 为 2（PRC8 的「选哪个进阶职业来升邪术师」）且有其中一个专长才算（植皮者照 A13 的决定保留 PRC 的 FEAT_AOTS_INVOKING_WARLOCK／DFA，写成 `68` 行 `Feats` 18001;18016、`Halved` 1）。没有这张表就用 PRC8 现成的那些行（跟原来一样）。`PrcKnownLearning.InvocationPrestigeLevels`／`Level` 读它。第 5 项的火焰抗力 10 用现成的 `fork_resist`（Feat、Class、Type、MinLevel、Amount）写资料即可，不用新接口。 |
 | 482 | 需求 626（A12 魂能，三项）：①天生攻击直接给规格（C#，给 `ForkIncarnum` 这类引擎代码用，不经脚本）：`ForkCombatGrants.GrantNaturalSpec(世界, 生物, 来源, new NaturalSpec(BaseItem, Count, NumDice, Die, Secondary, AttackBonus, DamageBonus, EnergyDice, EnergyDie, EnergyType, Armed, StrHalves))`，不用 `fork_natural` 的行：BaseItem 是 baseitems.2da 的生物武器（咬 70…）、攻击加值等于伤害加值就是增强加值（不等则分开给）、能量骰是某伤害类型（iprp_damagetype 行，−1 无）的 N 个 d 面；规格给 null 或 `Revoke("名字/")` 收回。②骰子型附加能量伤害：`ForkBonuses.Grant` 的 `Damage|条件,As:Fire,Dice:4`、值 2＝每击中加 2d4 火（`Dice:` 只能配 `As:`，面数 2/3/4/6/8/10/12/20/100；条件仍是 Natural、Unarmed、Weapon、Melee 等）；命中时才掷，`TypedDamage` 多一个选填的骰子参数。「一輪一次附到一擊」等次数限制是魂能系统（脚本）的事。③虚体／灵体切换：`OW_IncorporealFor(生物, 秒)`（`ForkIncorporealTimer`）暂时变成虚体（`OW_INCORPOREAL`＝1，到时还原；本来就是或永不是虚体的不变），照 MM p.310 的虚体规则（非魔法武器穿过、可穿墙、力场挡住）；`OW_IncorporealLeft(生物)` 问剩几秒。 |
 | 481 | 需求 565 第 9 项（操控火焰：事后移动、缩放已有的区域效果）：`OW_AreaOfEffectMove(区域效果, 位置)`（同一区域内移动，1 成功、-1 不是区域效果、-2 位置在别的区域；里面的人下一步重算进出，并通知客户端挪特效）、`OW_AreaOfEffectResize(区域效果, 半径米, 长, 宽)`（圆用半径、矩形用长宽，0 或更小＝不变；里面的人下一步重算；持续特效的外观大小由脚本重做）。 |
@@ -824,6 +825,7 @@
 | `OpenWinter.AreaOfEffectResize` | 区域效果、半径（米）、长、宽 | 整数：1＝已改，-1＝不是区域效果；0 或更小的数＝不变（版本表 481）。包装 `OW_AreaOfEffectResize` |
 | `OpenWinter.IncorporealFor` | 生物, 秒（浮点） | 整数：1＝已设，0＝没有生物；0 秒或更少＝结束（需求 626，版本表 482）。包装 `OW_IncorporealFor` |
 | `OpenWinter.IncorporealLeft` | 生物 | 浮点：计时还剩几秒（0＝没有）。包装 `OW_IncorporealLeft` |
+| `OpenWinter.WalkedSeconds` | 生物 | 整数：自上次休息起在陆地上走了多少游戏秒（需求 629，版本表 484）。包装 `OW_WalkedSeconds` |
 | `OpenWinter.InkCloud` | 生物 | 墨汁云（需求 374，PnP）：有整数 `OW_INK_CLOUD`（半径，尺）的水中生物在原地放一团墨汁，持续 60 秒，每游戏日一次，云里的生物受攻击有 50% 失手（遮蔽，规则键 `INK_CLOUD_CONCEALMENT`）。1 放了，0 不是生物或它没有墨汁云，−1 不在水中，−2 今天用过了，−5 经典规则。受伤时在水里会自己放。包装 `OW_InkCloud` |
 | `OpenWinter.JournalSetDynamic` | 玩家、编号、标题、正文、状态、来源、是否整队 | 动态任务（需求 490）：在玩家（整队＝队伍里的玩家）的日志写入或改写不在 module.jrl 的任务；编号任意文字至多 48 字；状态 0 进行中、1 完成、2 失败；同一编号再写＝改写（保留第一次写的日期时间）。随角色存（角色局部字串 `OW_DQ_`＋编号）。返回收到的玩家数。包装 `OW_JournalSetDynamic` |
 | `OpenWinter.JournalRemoveDynamic` | 玩家、编号、是否整队 | 把动态任务移出日志；返回原本有的玩家数。包装 `OW_JournalRemoveDynamic` |
@@ -2325,6 +2327,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_OOT_UNTIL` `OW_OOT_PREV` `OW_WEIGHT_LB` | 物件整数（需求 577 第 2 项）：`OW_OOT_UNTIL`＝回来的那一秒、`OW_OOT_PREV`＝离开前的平面层（引擎写，脚本别动）；`OW_WEIGHT_LB`＝放置物的重量（磅，脚本设，`OW_OutOfTime` 的重量检查用） |
 | `OW_WILD_ZONE` | 区域效果整数（需求 565 第 3 项）：非 0＝狂乱魔法区，站在里面的生物施法照狂乱魔法特性（`ForkPlaneMagic`）；由脚本设，见版本表 480 |
 | `OW_INC_UNTIL` `OW_INC_PREV` | 生物整数（需求 626，引擎写，脚本别动）：`OW_IncorporealFor` 的结束秒数、以及之前 `OW_INCORPOREAL` 的值＋2（到时还原） |
+| `OW_WALKED_SECONDS` `OW_UNTIL_REST_WALKED` | 玩家生物整数（需求 629，引擎写）：自上次休息起在陆地上走的游戏秒数；后者是休息时被清掉的标记（清掉就把前者归零） |
 | `OW_ON_ASTRAL_END` | 模块（字符串）：星界旅程结束时跑的脚本名，以领队为 OBJECT_SELF，结果在领队的 `OW_ASTRAL_RESULT`（需求 597 第 13 项） |
 | `OW_FORM_DROPPED` | 生物整数：形态的 Gear 含 drop_worn 时，掉到地上的装备件数（蛇、鸟等没有身体可穿；470④；离开形态清掉） |
 | `OW_FORM_SPECIAL_INTS` | 生物（字符串）：形态的 Specials 欄（`NAME=值;NAME2=值`，只写名字＝1）设成的生物整数名，`;` 隔开，离开形态时按这个清（需求 363） |
