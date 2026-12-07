@@ -180,6 +180,7 @@ public sealed partial class SkillSystem
     bool CheckItemLimitations(Creature c, Item item, out int required)
     {
         required = 0;
+        if (ForkTemplates.BarsMagicItem(_world, c, item)) return false;   // request 592: NoMagicItems
         bool needClass = false, needRace = false, needAlign = false;
         bool classOk = false, raceOk = false, alignOk = false;
         foreach (var p in item.Properties)

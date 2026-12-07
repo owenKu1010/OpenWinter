@@ -343,6 +343,39 @@ public sealed class ForkTemplates(World world) : IWorldSystem
     public static List<string> Of(Creature c) =>
         List(c.Locals.Strings.GetValueOrDefault(ListLocal) ?? "").ToList();
 
+    /// <summary>
+    /// Request 592 ClassBan: fork_template's ClassBan (classes.2da rows, ";", or "arcane" / "divine" for every class that casts so) names the classes a creature
+    /// with the template can't take levels in. Null for allowed (and for the classic rules), else the refusal text.
+    /// </summary>
+    public static string? ClassRefusal(World w, Creature c, int cls)
+    {
+        if (Combat.ForkClassRules.Pnp(w) == false || w.Resources.TwoDA(Table).RowCount == 0) return null;
+        var classes = w.Resources.TwoDA("classes");
+        foreach (var label in Of(c))
+        {
+            int row = Row(w, label);
+            if (row < 0) continue;
+            foreach (var part in List(Cell(w, row, "ClassBan")))
+            {
+                bool arcane = classes.GetInt(cls, "Arcane") != 0, divine = !arcane && classes.GetInt(cls, "SpellCaster") != 0;
+                bool bans = int.TryParse(part, out int banned) ? banned == cls
+                    : part.Equals("arcane", StringComparison.OrdinalIgnoreCase) ? arcane : part.Equals("divine", StringComparison.OrdinalIgnoreCase) && divine;
+                if (bans) return $"A {Cell(w, row, "Label")} creature cannot take levels in this class.";
+            }
+        }
+        return null;
+    }
+
+    /// <summary>Request 592 NoMagicItems: a template with fork_template NoMagicItems = 1 can't equip or use magic items (a property beyond material and quality).</summary>
+    public static bool BarsMagicItem(World w, Creature c, Item item)
+    {
+        if (Combat.ForkClassRules.Pnp(w) == false || w.Resources.TwoDA(Table).RowCount == 0) return false;
+        if (!item.Properties.Any(p => p.Valid && p.Type != 85 && p.Type != 86)) return false;
+        foreach (var label in Of(c))
+            if (Row(w, label) is >= 0 and var row && Int(w, row, "NoMagicItems") == 1) return true;
+        return false;
+    }
+
     public static bool Has(Creature c, string label) => Of(c).Contains(label.Trim(), StringComparer.OrdinalIgnoreCase);
 
     /// <summary>The level adjustment of the creature's templates.</summary>
