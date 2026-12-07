@@ -2387,6 +2387,8 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_BALANCE_ROUND`、`OW_BALANCE_OK` | 需求 543：引擎自己写，记最近一次平衡检定的轮数与是否通过；脚本只读 |
 | `OW_NATURAL_STEP` | 生物整数（需求 571-2）：强化天生攻击额外多升的级数，加在 fork_naturalup 的 Steps 上 |
 | `OW_ONATTACK_CRIT`、`OW_ONATTACK_SLOT` | 生物整数（需求 557-1）：跑 When 8 的脚本时，这一击是不是重击、打中的是哪件武器（1 主手、2 副手、3 起天生武器） |
+| `OW_ARMS` | 生物整数（需求 553，螳螂人四臂，CPsi p.149）：4 以上＝四臂，1～3＝照常两只手；没设就看种族 `racialtypes.2da` 的 `ForkArms` 栏（4＝四臂，空＝2）。四臂多两个武器栏：槽 20 `RightHand2`（0x100000）、21 `LeftHand2`（0x200000），只放武器；双手武器占一整对手（放右手 2，左手 2 腾空）。存档格式不变（`Equip_ItemList` 的 StructType 就是槽位元，旧存档照读；新存档里这两格的角色在旧版本上读不到那两件武器）。每件额外武器一轮打一次，当副手攻击；没有专长附送。库存视图 JSON 有布尔 `fourArms`；外观里的装备清单本来就含所有槽，槽 20、21 的武器 `Slot`＝0x100000／0x200000。C#：`ForkArms`（`Count`、`Four`、`Held`）、`CreatureCombatRules.Extras`。 |
+| `OW_MULTIWEAPON` | 生物整数：非 0＝有多武器战斗（MM p.304）：三件以上武器时每一击都 −2（否则主手 −6、副手 −10 照双武器算）；也认 feat.2da `LABEL` 为 `ZH_MultiweaponFighting` 的专长 |
 | `OW_CHARGE_THROUGH` | 生物整数，可相加：1＝PnP 下冲锋可穿过困难地形，2＝冲锋可穿过盟友 |
 | `OW_CONFUSION_ROLL` | 生物整数：PnP 下困惑的生物最近一次掷的 d%（1–100），给脚本看（见下「困惑」） |
 | `OW_NO_DEX_AC` | 效果标签：效果在身上期间，生物对所有人失去敏捷对 AC 的加值（雪盲、目盲之类）；直觉闪避也保不住。两种规则都算。引擎代码可往 `ForkDeniedDex.Hooks` 加自己的判断（例如按自己的标签） |

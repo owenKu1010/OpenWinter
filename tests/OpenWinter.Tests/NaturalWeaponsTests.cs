@@ -209,6 +209,49 @@ public class NaturalWeaponsTests
         Assert.Equal(1, NaturalWeapons.Of(w, c).Single().Row);
     }
 
+    sealed class OneDice : IDice { public int Roll(int sides) => 1; }
+
+    static Item Blade(World w, Creature c, string blueprint = "nw_wswls001") => w.Inventory.CreateOn(blueprint, c, 1, "")!;
+
+    [DataFact]
+    public void ACreatureWithFourArmsHasTwoMoreWeaponSlotsAndEachWeaponInThemStrikesOnce()
+    {
+        var w = Make();
+        var c = Someone(w, 6);
+        var swords = Enumerable.Range(0, 4).Select(_ => Blade(w, c)).ToList();
+        Assert.False(w.Inventory.Equip(c, swords[2], 20, force: true));                                // two arms: no second pair
+        Assert.Equal(0, w.Inventory.SlotMask(c, swords[2]) & EquipSlot.ExtraHands);
+        c.Locals.Ints[ForkArms.Local] = 4;
+        Assert.Equal(EquipSlot.ExtraHands, w.Inventory.SlotMask(c, swords[2]) & EquipSlot.ExtraHands);
+        Assert.True(w.Inventory.Equip(c, swords[0], 4, force: true));
+        Assert.True(w.Inventory.Equip(c, swords[1], 5, force: true));
+        Assert.True(w.Inventory.Equip(c, swords[2], 20, force: true));
+        Assert.True(w.Inventory.Equip(c, swords[3], 21, force: true));
+        Assert.Equal(swords[3], c.Equipment[EquipSlot.LeftHand2]);
+        Assert.Equal(2, Rules(w).Extras(c).Count);
+        Assert.Equal(2, Rules(w).PlanRound(c).Count(p => p.OffHand && p.Weapon != null && Rules(w).Extras(c).Contains(p.Weapon)));
+        c.Locals.Ints[ForkArms.MultiweaponLocal] = 1;                                     // Multiweapon Fighting: every attack at -2
+        var first = Rules(w).Context(c, c, swords[0], false, new OneDice());
+        Assert.Equal(-2, Rules(w).TwoWeaponModifier(first));
+    }
+
+    [DataFact]
+    public void ATwoHandedWeaponTakesBothHandsOfThePairAndAnOnlyExtraWeaponIsFoughtWith()
+    {
+        var w = Make();
+        var c = Someone(w, 6);
+        c.Locals.Ints[ForkArms.Local] = 4;
+        var small = Blade(w, c); var big = Blade(w, c, "nw_wswgs001");   // a greatsword
+        Assert.True(w.Inventory.Equip(c, small, 21, force: true));
+        Assert.True(w.Inventory.Equip(c, big, 21, force: true));            // takes both hands: goes to the right hand 2 and the left hand 2 empties
+        Assert.Equal(big, c.Equipment[EquipSlot.RightHand2]);
+        Assert.False(c.Equipment.ContainsKey(EquipSlot.LeftHand2));
+        Assert.Equal(big, Rules(w).Weapons(c).Main);           // nothing in the first pair: it fights with this one
+        c.Locals.Ints[ForkArms.Local] = 2;                     // the arms are gone
+        Assert.False(ForkArms.Four(w, c));
+        Assert.Empty(ForkArms.Held(w, c));                    // and what is in the second pair no longer counts
+    }
+
     const string CRLF = "\r\n";
     [DataFact]
     public void AnImprovedNaturalAttackMovesTheDiceUpTheLadderForOneKindOrAll()
