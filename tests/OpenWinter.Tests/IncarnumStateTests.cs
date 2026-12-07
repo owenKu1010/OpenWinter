@@ -24,6 +24,11 @@ public class IncarnumStateTests
         Assert.True(s.Acts[0].Aimed);
         Assert.Equal("F28207", s.Others[0].Name);
         Assert.True(s.Detect);
+        Assert.Equal(1, s.ExpandedCount);
+        Assert.False(s.Share);
+        Assert.Null(IncarnumState.Parse("""{"enabled":true}""").Share);
+        Assert.Equal(8888, s.Choose.Single().Feat);
+        Assert.Equal(2, s.AllMelds.Single(f => f.Feat == 8888).Melds.Count);
         Assert.Contains(s.Activated, x => x.Kind == "Smite" && x.Left == 2);
         Assert.Equal(5, s.Melds.Sum(m => m.Essentia) + s.Others.Sum(o => o.Essentia));
 
