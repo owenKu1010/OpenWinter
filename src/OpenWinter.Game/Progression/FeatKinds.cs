@@ -25,7 +25,7 @@ public static class FeatKinds
     /// </summary>
     static readonly Regex BreathLabel = new(
         "^(Clinging|Lingering|Enlarge|Heighten|Maximize|Recover|Shape|Spreading|Extend_?Spreading|Tempest|Split|Quicken)_?Breath$" +
-        "|^(Entangling_Exhalation|Exhaled_Barrier|Exhaled_Immunity|Extra_Exhalation|Furious_Inhalation|ZH_DragonBreath|ZH_BreathSubst)$",
+        "|^(Entangling_Exhalation|Exhaled_Barrier|Exhaled_Immunity|Extra_Exhalation(_\\d+)?|Furious_Inhalation|ZH_DragonBreath|ZH_BreathSubst)$",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     static readonly Regex MetaLabel = new("metamagic|empower|maximi[sz]e|quicken|extend|silent|still ?spell|enlarge|widen|persistent|heighten|energy ?sub",

@@ -91,6 +91,7 @@ public class FeatPickingTests
         ("Heighten_Breath", "喷吐升阶", "6", 2972, "breath"),           // metabreath: its own tab, not the metamagic one (user 12-07)
         ("Entangling_Exhalation", "纠缠吐息", "6", 2990, "breath"),
         ("ZH_DragonBreath", "吐息", "2", 19930, "breath"),
+        ("Extra_Exhalation_2", "额外吐息 II", "6", -1, "breath"),
         ("Breathless", "无需呼吸", "6", -1, "other"),                    // not a breath weapon feat
     };
 
