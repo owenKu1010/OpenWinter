@@ -732,6 +732,7 @@
 | `OpenWinter.GravityAt` | 地点 | 那里的重力：0 正常、1 重、2 轻、3 无、4 客观定向、5 主观定向；再取 1。ow_inc：OW_GravityAt（见“重力”） |
 | `OpenWinter.GrantSwiftStep` | 生物 | 需求 563 第 4 条：本轮多一次 5 尺步伐（迅捷动作，不引发借机攻击、不算本轮的移动）。1 做了，0 不是生物。ow_inc：`OW_GrantSwiftStep` |
 | `OpenWinter.FindHazard` | 生物、米数 | 范围内最近的危险点（标了 `OW_CLIFF`／`OW_FIRE`／`OW_LAVA` 的物件；需求 642），没有回无效物件。包装 `OW_FindHazard` |
+| `OpenWinter.HiddenBladeDC` | 生物 | 它身上藏刃的搜索 DC（`fork_gear` 选填列 `HiddenDC`；需求 586），没有回 0。包装 `OW_HiddenBladeDC`；搜身脚本自己掷搜索检定 |
 | `OpenWinter.DriveIntoHazard` | 生物、危险点、秒 | 不管下什么命令，把生物赶进那个危险点：到了之后悬崖按落差坠落（ForkFall）、火 1d6 火伤，熔岩照它自己的接触规则。回 1，不行回 0。包装 `OW_DriveIntoHazard` |
 | `OpenWinter.ForceRetreat` | 生物、对象、秒数 | 需求 564 第 1 条：生物在这些秒内无论玩家下什么命令都向远离那个对象的方向跑（每秒清一次动作队列再补一段跑）；死了、离开区域、时间到就结束。生物整数 `OW_RETREAT_UNTIL`（世界秒数）可读。1 做了，0 做不到。ow_inc 的 `OW_ForceRetreat` |
 | `OpenWinter.RecheckDeath` | 生物 | 需求 626 第 4 条：低于死亡门槛的生物当场死亡（改小 `OW_DEATH_LOWER` 之后调）。1 死了，0 没有。ow_inc 的 `OW_RecheckDeath` |
@@ -3891,6 +3892,7 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 | `OW_CLASS_SOURCE` | **效果标签**（需求 637）：这个减伤／抗力效果来自职业（邪术师的寒铁减伤、能量抗力等），可与 `fork_feat_stack` 相加 |
 | `fork_organization` | Tag Org | 生物属于哪个组织（需求 614）：带这个 Tag 的生物算 Org 的成员；单个生物也可设字串 `OW_ORG`（分号隔开）。加值条件写 `Attack\|Org:名`、`Damage\|Org:名` |
 | `OW_CLIFF` | 任何物件（触发器、路标、场景物、范围效果）的整数（需求 642）：>0＝这里是悬崖，数值是落差（尺）。步行网没有深度资料，悬崖要作者标 |
+| `OW_CAMO` | 物品的字符串（需求 586）：迷彩涂的是哪种地形（`Terrain` 名，如 `Forest`）；`fork_gear` 的 `Terrain` 列写 `ITEM` 时用。`fork_gear` 另有选填列 `ArmourOnly`（1＝只在身甲上有效，龙骨）、`EntangleEscape`（脱网／蛛网加值，切网甲刺，须擅长该甲）、`HiddenDC` |
 | `OW_MASSIVE_IMMUNE` | 生物整数（需求 642）：非 0＝不受巨创致死（PHB p.145；选项「Massive damage」，预设关：一次 50 点以上过强韧 DC 15，否则死亡；不死生物、构装体、死亡免疫者本来就不受） |
 | `OW_ORG` | 生物字串（需求 614）：所属组织，分号隔开 |
 | `fork_feat_grant` | Feat Item Type Amount Cond | 专长自带的常驻加值（需求 380，只 PnP；就是 `ForkBonuses` 的加值，写法同 `OW_Grant` 的 Item／Type／Amount，不必脚本去给）。Item＝AC、Initiative、Speed、Attack、Damage、属性名 Str…Cha、Will／Fortitude／Reflex／AllSaves、`Skill:行` 等；Type＝加值类型（空或 `****`＝无类型）；Cond＝条件，`****`＝无，可用 `Feat:行`、`Class:行:级`、`Focus`、新的 `Wield:行[,行]`（主手拿的武器是 baseitems 这些行）、需求 607 的 `HPBelow:职业行:N`（现有生命低于 N×该职业等级才算，没有那个职业不算；狂战士之力：`HPBelow:0:5` 的几行给力量、豁免、AC 加减，自动生效、无次数）、需求 614 的 `Terrain:地形名`（`OW_TERRAIN` 那套：Forest、Frozen、Underground……，站在那种地形才算；偏好环境加值）、需求 606 的 `TwoLight`（两手各拿一把对自己是轻型的武器；剑刃之盾＝`AC`／`shield`／2／`TwoLight`）。同一专长多行互为不同来源。持有专长就算，失去就没有，不存进角色 |
