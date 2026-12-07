@@ -53,7 +53,7 @@ MANUAL = {'KoboldRogue3': 'RotD', 'PoolOfHealing': 'CC', 'ViewSpiritWorld': 'CC'
           'RavenloftTurnCleric': 'RPH', 'RavenloftTurnPaladin': 'RPH', 'WindAffinity': 'RotW', 'SenseDragonblood': 'RotD', 'LuckyRogue': 'RotW',
           'DurableMonk': 'UA', 'ArcaneEarthbond': 'RoS', 'RockSkin': 'RoS', 'EarthCompanion': 'RoS', 'DisruptingAttack': 'PHB2', 'AuraOfAwe': 'RoD',
           'AbjurerProtectiveAura': 'UA', 'TransmuterAugmentAttribute': 'UA', 'AnimateObject': 'City', 'SubGnomeRangerL4': 'RoS', 'BardScholar': 'UA',
-          'SorcererAnimalCompanion': 'UA', 'WizardAnimalCompanion': 'UA'}
+          'SoulwarpStrike': 'CM', 'DraconicFist': 'DrM', 'SorcererAnimalCompanion': 'UA', 'WizardAnimalCompanion': 'UA'}
 for k in V:
     pass
 

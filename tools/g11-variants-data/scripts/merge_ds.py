@@ -540,3 +540,10 @@ for i in range(4, 14):
 # 合并后接着算还原度标签（Restore 栏），免得每次重新产生都掉
 import subprocess
 subprocess.run([sys.executable, '-X', 'utf8', '-I', '-B', os.path.join(HERE, 'restore_tag.py')], check=True)
+
+# 成品文字一律简体（草稿里有繁体行）
+exec(open(os.path.join(HERE, 't2s.py'), encoding='utf-8').read())
+for _f in ('fork_variant.2da', 'feats.tsv'):
+    _p = os.path.join(OUT, _f)
+    _s = open(_p, 'rb').read().decode('utf-8')
+    open(_p, 'wb').write(t2s(_s).encode('utf-8'))
