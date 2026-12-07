@@ -446,6 +446,9 @@ public partial class Main : Node3D
         hud.AddChild(Graft);
         hud.AddChild(UI.LegendLocWindow.Create(_session));   // legendary locations (request 439): opens itself when the creature stands in one
         // the handbook's page for the legendary locations (DialogPanel.HandbookPages): the overview of the nine places; table-top rules only
+        // A4: touchstone sites (Planar Handbook; feat ZH_Touchstone); the engine asks the rest with prompt-choice.
+        UI.DialogPanel.HandbookPages.Add(new UI.DialogPanel.HandbookPage("The road", "Touchstone sites", "Travel to a touchstone, or draw on the one you are linked to.", "map",
+            () => _session.Request("touchstone", new { }), _ => UI.CharacterPanel.Feats is { } f && TouchstoneFeat() is >= 0 and var t && f.Contains(t)));
         UI.DialogPanel.HandbookPages.Add(new UI.DialogPanel.HandbookPage("The road", "Legendary locations", "Places made famous by what happened there, and the lasting gift each gives.", "map",
             () => UI.LegendBookWindow.Show(hud), info => info is not { Classic: true }));
         // request 468: the grafters' workshops, chosen from the handbook (both rules), opening the graft panel's commission mode

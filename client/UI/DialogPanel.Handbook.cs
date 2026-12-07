@@ -110,7 +110,8 @@ public partial class DialogPanel
         into.AddChild(scroll);
         var info = RulesInfo.Current;
         if (Session != null) LegacyWindow.Probe(Session);
-        if (Session != null) EpicWindow.Probe(Session);   // A4: is card 2 the engine's?   // K2: are cards 4 and 35 the engine's?
+        if (Session != null) EpicWindow.Probe(Session);
+        if (Session != null && CharacterPanel.Feats == null) Session.Request("character");   // the feats the extra cards look for (A4 touchstone)   // A4: is card 2 the engine's?   // K2: are cards 4 and 35 the engine's?
         if (info != null) pages.AddChild(SideRibbon(info, theme));
         foreach (string chapter in OptionChapters.Append(""))
         {
