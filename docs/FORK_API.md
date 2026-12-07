@@ -19,6 +19,7 @@
 
 | ApiLevel | 内容 |
 |---|---|
+| 501 | 需求 643（只 PnP）。①喷吐瞬发：`spells.2da` 新栏 `ForkBreath`（1＝喷吐攻击）；施法者局部整数 `ZH_QUICKEN_BREATH` 非 0 且 `MaximizeBreath` 为 0 时，这类法术（专长发动或施法）只花迅捷动作。②新表 `fork_natural_energy.2da`（Local、Kind、Dice、Type、TypeLocal、While）：局部整数 `Local` 非 0 时，`Kind`（`fork_natural` 的 Kind，如 bite；natural＝任何天生武器）的命中多 `Dice` 能量伤害，类型 `Type`，或 `TypeLocal` 那个局部整数里的 DAMAGE_TYPE_*；`While`（`rage` 或法术行号，分号隔）都不在身上时局部整数清掉；重击不翻倍。暴怒吸取一行：`ZH_FURIOUS_INHALE bite 2d6 Fire ZH_FURIOUS_TYPE rage`。 |
 | 500 | 需求 637 第 1 项（血脉互斥）：`feat.2da` 新栏 `ForkExclusive`（组名）：同一组的专长一个角色最多有一个；创角、升级、`NWNX_Creature` 的专长先决查询都挡；以它们为先决的专长照常。29346、29351 填 `Heritage`。 |
 | 499 | 需求 631（枪械外观）：新表 `fork_gunfx.2da`，按 baseitems 行给枪自己的待机／射击动作、走路手臂动作、枪口火光、开火声、弹体模型或光束颜色；只改外观与声音，不动命中伤害；没列的武器照旧。不加脚本函数。 |
 | 498 | 魔焰打虚体（MM p.310）：能量型异变（火、冷、酸、电、音，含硫磺／强酸的后续伤害）有 50% 机率无效；普通魔焰、负能量、狱火不受影响；`fork_inv_blast` 加可选列 `Ghost`（1＝照常命中，心灵之焰填 1）。只 PnP。 |
@@ -3547,6 +3548,7 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 | `fork_inv_blast` | Label Kind Damage Save Effect Amount Rounds Living Mind IgnoreSR Area Feet PerDie VsRace VsEvil Native Ghost（A13，需求 621）：魔焰的异变与塑形各一行，决定伤害、豁免、效果、对谁有效、范围；后四列可省略（需求 624）：PerDie 每骰加多少伤害、VsRace 只对这个种族、VsEvil 1＝只对邪恶、Native 1＝职业给的，不必学会这个异变／塑形；Ghost 1＝打虚体不受 50% 无效（心灵之焰）。能量型异变（火冷酸电音）打虚体有 50% 无效（MM p.310） |
 | `fork_inv_dice` | Class From Every Dice Max | 需求 624：不加魔焰师等级的职业按自己的等级加魔焰骰：从 From 级起每 Every 级加 Dice 骰，最多 Max 次（启迪之魂：394 2 2 1 5） |
 | `fork_divine_gift` | Gift Feat | 需求 624：有这专长就会这种神之眷顾（1–8，见 `OW_DivineGift`） |
+| `fork_natural_energy` | Local Kind Dice Type TypeLocal While | 需求 643（只 PnP）：见 ApiLevel 501。 |
 | `fork_gunfx` | BaseItem Ready Shot Idle Walk Muzzle Sound Projectile Speed Path Beam Delay Barrel | 需求 631：除 BaseItem 外都可 ****。Ready／Shot＝模型的待机与射击动作名（手枪 `1hreadyr`／`1hstab`）；Idle／Walk＝叠在待机／走与跑上的手臂动作（Walk 写 `walk_` 开头，跑步用同名 `run_`）；Muzzle＝枪口闪光模型；Sound＝开火声（有填就不再放弓弦声，从射手处播）；Projectile＝飞向目标的模型；Speed 米／秒（默认 40）；Path＝空（直线）、ballistic、highballistic（抛物线，榴弹）；Beam＝RRGGBB，画一道光束代替弹体（激光）；Delay 开火时刻秒（默认 0.25）；Barrel 枪口在手前方多少米（默认 0.4）。服务器与客户端都读 |
 | `OW_INV_BRIMSTONE` | 生物整数（A13，引擎写）：硫磺之焰的燃烧标记 |
 | `OW_INV_HELLRIME` | 效果标签（A13）：寒霜之焰的敏捷 −4 效果，到期移除 |
