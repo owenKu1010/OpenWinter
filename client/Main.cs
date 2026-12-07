@@ -538,6 +538,7 @@ public partial class Main : Node3D
         hud.AddChild(UI.CohortWindow.Create(_session));   // G6: the cohort window (cohort / cohort-gone)
         hud.AddChild(UI.RunescarWindow.Create(_session));   // A4: the runescar window (runescar-state / scribe / use / preset)
         hud.AddChild(UI.MartialWindow.Create(_session));   // A15: Tome of Battle options (martial-open / martial-state)
+        hud.AddChild(UI.PickAskWindow.Create(_session));   // 655: a script asks for a place or a creature (places / known-creatures, ask)
         AddChild(new DestinationWindow { Session = _session });   // 接口 546: the list of places to set out for
         playerFx.OpenBuffs = buffs.Toggle;
         // PRC8 windows with a panel of our own open that panel instead (C-PRC舊介面盤點). Not PRC8's spellbook yet: its
