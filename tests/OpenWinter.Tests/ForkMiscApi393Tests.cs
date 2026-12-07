@@ -183,4 +183,22 @@ public class ForkMiscApi393Tests
         s.Classic();
         Assert.Equal(plain, skills.Check(s.Pc, Listen, 0, feedback: false).Bonus);
     }
+
+    [DataFact]
+    public void BoltedOnGearCountsOnlyWhereItsRowSaysItWorks()
+    {
+        using var s = new Scene();
+        Table(s, "fork_gear", "   Label Name SkillBonus ArmourOnly Terrain EntangleEscape HiddenDC\n0  camo c hide:2 **** ITEM **** ****\n1  keel k swim:2 1 **** **** ****\n2  cutter n **** **** **** 4 15\n");
+        const int Hide = SkillIds.Hide, Swim = 20;
+        var shield = s.Give(s.Pc, EquipSlot.LeftHand, s.Make(56));
+        shield.Template.SetString(ForkGear.GearField, "keel");
+        Assert.Equal(0, ForkGear.SkillBonus(s.W, s.Pc, Swim));                      // a keel does a shield no good
+        shield.Template.SetString(ForkGear.GearField, "camo");
+        Assert.Equal(0, ForkGear.SkillBonus(s.W, s.Pc, Hide));                      // no ground painted on it
+        shield.Locals.Strings[ForkGear.CamouflageLocal] = ForkTerrain.Of(s.W, s.Pc).ToString();
+        Assert.Equal(2, ForkGear.SkillBonus(s.W, s.Pc, Hide));
+        shield.Template.SetString(ForkGear.GearField, "cutter");
+        Assert.Equal(15, ForkGear.HiddenDC(s.W, s.Pc));
+        Assert.Equal(0, ForkGear.EntangleBonus(s.W, s.Pc));                         // only the body armour's spikes cut a net
+    }
 }

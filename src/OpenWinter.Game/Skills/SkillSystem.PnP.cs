@@ -187,6 +187,7 @@ public sealed partial class SkillSystem
         // Rope: the DC is 10 + the binder's Use Rope check.
         int dc = held.Where(e => e.Tag is RopeTag or NetWeapon.Tag).Select(e => e.Ints.Length > 0 ? e.Ints[0] : 0).DefaultIfEmpty(0).Max();
         if (dc <= 0) dc = web ? 25 : 20;
+        if (!held.Any(e => e.Tag == RopeTag)) dc -= Rules.ForkGear.EntangleBonus(_world, c);   // 586-8: ropes are not a net or a web
         if (!Check(c, skill, dc).Success) return false;
         _world.System<EffectSystem>().RemoveWhere(c, e => e.Type == NwRules.EffectEntangle);
         Tell(c, "You break free of your bonds.");

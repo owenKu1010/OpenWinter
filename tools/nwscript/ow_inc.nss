@@ -219,6 +219,8 @@ int OW_GrantSwiftStep(object oCreature);
 int OW_ForceRetreat(object oCreature, object oFrom, float fSeconds);
 object OW_FindHazard(object oCreature, float fMetres);
 int OW_DriveIntoHazard(object oCreature, object oHazard, float fSeconds);
+// Request 586: the Search DC to find a blade hidden in what oCreature wears, 0 for none.
+int OW_HiddenBladeDC(object oCreature);
 
 // A creature below its death threshold dies now. Call it after lowering the creature's local int OW_DEATH_LOWER back (request 626 item 4: a soul meld taken away leaves it below
 // the threshold it has again). 1 it died, 0 not.
@@ -4407,6 +4409,13 @@ int OW_ForceRetreat(object oCreature, object oFrom, float fSeconds)
     NWNXPushObject(oFrom);
     NWNXPushFloat(fSeconds);
     NWNXCall("NWNX_OpenWinter", "ForceRetreat");
+    return NWNXPopInt();
+}
+
+int OW_HiddenBladeDC(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "HiddenBladeDC");
     return NWNXPopInt();
 }
 
