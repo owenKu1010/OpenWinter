@@ -56,6 +56,8 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
     public const int Skipped = -6, WrongAlignment = -7;
     /// <summary>The creature lacks the class levels the template asks of whoever takes it (ReqClass, request 707).</summary>
     public const int WrongClass = -8;
+    /// <summary>Request 767: the Req column does not hold (an ability score, size or kind the template needs).</summary>
+    public const int NotMet = -9;
 
     /// <summary>Creature local int: PRC8's templates were looked at and moved (<see cref="MovePrc"/>).</summary>
     public const string MovedLocal = "OW_TEMPLATE_PRC_MOVED";
@@ -600,6 +602,7 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
         if (types.Count > 0 && !types.Contains(CreatureRules.CreatureType(w, c), StringComparer.OrdinalIgnoreCase)) return WrongRace;
         if (!AlignmentOk(Cell(w, row, "Align"), c)) return WrongAlignment;   // 需求 393, 539
         if (!ClassMet(Cell(w, row, "ReqClass"), c)) return WrongClass;   // request 707
+        if (!ForkReq.Meets(w, c, Cell(w, row, "Req"))) return NotMet;     // request 767
         return Done;
     }
 

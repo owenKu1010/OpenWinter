@@ -6151,6 +6151,7 @@ const int OW_TRACE_ATTACK = 8;      // attacked Other (once per pair per 30 seco
 const int OW_TRACE_SPELL = 16;      // a spell or power took effect: Value the spells.2da row, Other its target
 const int OW_TRACE_ACQUIRE = 32;    // got an item: Other whom or what from (invalid: made); on a creature, Other the item
 const int OW_TRACE_LOSE = 64;       // lost an item (Other the item)
+const int OW_TRACE_EQUIP = 512;     // on an item: someone wore or wielded it (Actor who)
 const int OW_TRACE_CUSTOM = 128;    // a script's own (OW_AddTrace): Value its number, Text its words
 
 // How many entries oObject (an area, creature or item) keeps of the kinds nKinds (bits, OW_TRACE_ALL any), no older than

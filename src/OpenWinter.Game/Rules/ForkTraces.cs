@@ -30,6 +30,8 @@ public enum ForkTraceKind
     Custom = 128,
     /// <summary>A creature only walked through (request 706-12): kept on the area, a spot every <see cref="ForkTracePasses.Metres"/>.</summary>
     Pass = 256,
+    /// <summary>A creature put an item on or took it up in hand (request 735: owning it, not only handling it).</summary>
+    Equip = 512,
 }
 
 /// <summary>One recorded deed: who did what, where and when. Names, race, gender and age are of the moment it happened.</summary>
@@ -244,6 +246,13 @@ public static class ForkTraces
         Keep(w, t, item);
         var mine = t with { Other = item.Id, OtherName = NameOf(w, item) };
         Keep(w, mine, by);
+    }
+
+    /// <summary>A creature equipped an item: kept on the item only.</summary>
+    public static void Equipped(World w, Creature by, Item item)
+    {
+        if (Off(w)) return;
+        Keep(w, Make(w, ForkTraceKind.Equip, by, item), item);
     }
 
     /// <summary>A creature lost an item.</summary>

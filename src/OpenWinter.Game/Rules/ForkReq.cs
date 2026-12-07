@@ -52,6 +52,9 @@ public static class ForkReq
     static bool? Trait(World w, Creature c, string term)
     {
         if (term.Equals("living", StringComparison.OrdinalIgnoreCase)) return c.Race is not (NwRules.RacialTypeUndead or Combat.CombatK.RaceConstruct);
+        // Request 767: a dire animal, as its appearance.2da label says.
+        if (term.Equals("dire", StringComparison.OrdinalIgnoreCase))
+            return w.Resources.TwoDA("appearance").Get(c.AppearanceType, "LABEL").Contains("dire", StringComparison.OrdinalIgnoreCase);
         int colon = term.IndexOf(':');
         if (colon < 0) return null;
         string head = term[..colon].Trim().ToLowerInvariant(), value = term[(colon + 1)..].Trim();
@@ -60,6 +63,7 @@ public static class ForkReq
         var any = value.Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         switch (head)
         {
+            case "size": return any.Any(s => int.TryParse(s, out int size) && CreatureRules.CreatureSize(w, c) == size) != not;
             case "race": return any.Any(s => int.TryParse(s, out int race) && c.IsRace(race)) != not;
             case "type": return any.Contains(CreatureRules.CreatureType(w, c), StringComparer.OrdinalIgnoreCase) != not;
             case "align":
@@ -70,8 +74,9 @@ public static class ForkReq
             case "arcane" or "divine":
                 return int.TryParse(value, out int level) ? Progression.ProgressionRules.HighestSpellLevel(w, c, head == "arcane", head == "divine") >= level != not : null;
             default:
-                int ability = Array.FindIndex(Abilities, a => a.Equals(head, StringComparison.OrdinalIgnoreCase));
-                return ability >= 0 && int.TryParse(value, out int score) ? CreatureRules.AbilityScore(w, c, ability, baseOnly: true) >= score != not : null;
+                // "wis|cha:3": any one of the abilities named is enough (request 767).
+                var scores = head.Split('|').Select(h => Array.FindIndex(Abilities, a => a.Equals(h.Trim(), StringComparison.OrdinalIgnoreCase))).ToList();
+                return scores.All(a => a >= 0) && int.TryParse(value, out int score) ? scores.Any(a => CreatureRules.AbilityScore(w, c, a, baseOnly: true) >= score) != not : null;
         }
     }
 

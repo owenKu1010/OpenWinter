@@ -787,6 +787,7 @@ public sealed partial class InventorySystem : IWorldSystem
         EquipmentChanged(c, item, slot);
         PropertyEffects(c, item, slot, applied: true);
         Combat.ForkStack.Equipped(_world, c, item, bit);
+        OpenWinter.Game.Rules.ForkTraces.Equipped(_world, c, item);   // request 735
         if (slot is 4 or 5) Combat.KensaiRules.Wielded(_world, c);
         Game.Rules.LegacyAbilities.ApplyLater(_world, c);     // request 694: a legacy item's lasting abilities
         // Only for players: the original fires nothing when other creatures equip (unless NWNX_Tweaks says so).

@@ -208,6 +208,8 @@
 | 372 | J3 66a3b0f0（需求 606）：`OW_DOUBLE_DAMAGE` 效果标签与 `OW_NEXT_ATTACK` 的 `|DOUBLE` 条件，伤害倍数多加一倍。 |
 | 371 | J3 5defb86f（需求 607）：`fork_feat_grant` 新条件 `HPBelow:职业:N`（狂战士力量自动开启）。 |
 | 370 | 593c7de6（J3）：579 护甲穿脱改成预设关（PnpOptIn，在 PnP 选项里开）；额外移动／标准动作改写 `OW_EXTRA_MOVE_USED`／`OW_EXTRA_STANDARD_USED`；需求 620 PnP 防御施法 DC 15＋环级、战斗施法 +4；需求 626 `OW_CRIT_DOUBLE`、`OW_DEATH_LOWER`、`OpenWinter.RecheckDeath`、`OW_CONCEAL_FAR`、`OW_CONCEAL_NEAR`；需求 617 `OW_SWIFT_DEADLY`、`OW_FLANK_EXTRA`；需求 606 第一批 `fork_precision` 扩充（Cond 多条件、选填 Energy 列）（细节见各登记表） |
+| 592 | 735 (5, 7): a scripted wall is drawn as thick as it is (from 0.025 m; it still blocks 0.5 m); trace kind `OW_TRACE_EQUIP` (512) on items |
+| 591 | 767 (1, 2, 8): fork_template `Req` (ForkReq terms; new terms `size:2\|3`, `dire`, `wis\|cha:3`; `CanTake` answers -9), `HitDieRacial` (HitDie only on non-player-class Hit Dice); a HitDie row now changes a player's hit points for the dice already taken; FeatsReplace keeps weapon proficiencies |
 | 590 | 767 (3): remove curse takes a template off by its RemoveDC (OpenWinter.TemplateRemoveByMagic, `OW_TemplateRemoveByMagic`); fork_template `RemoveKills`, `DownCheck` (curst: falls instead of dying, level check after 1 hour then every 24) |
 | 589 | Request 734 items 6, 8: `NWNX_Creature_GetFlatFooted` (`OW_IsFlatFooted`) answers as the attack roll does; a saving throw effect tagged `OW_SAVE_VS_CREATOR` counts only against whoever made it; creature int `OW_NO_HEAL` (simulacrum: no healing, no hit points from rest) and `OW_Repair`. |
 | 588 | 734 (1): the Message link carries no whisper past medium range, out of or into silence, or where there is no open way |

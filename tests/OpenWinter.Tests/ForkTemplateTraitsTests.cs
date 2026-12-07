@@ -121,7 +121,7 @@ public class ForkTemplateTraitsTests
     }
 
     [DataFact]
-    public void APlayerOnlyTakesTheDieForItsNewLevels()
+    public void APlayerTakesTheDieForOldAndNewLevels()
     {
         var (f, w, pc) = Setup("  Label LA Kind HitDie\n0 Deadish 0 2 12\n\n");
         using var _ = f;
@@ -129,12 +129,13 @@ public class ForkTemplateTraitsTests
         Assert.Equal(0, ForkTemplates.HitDieOver(w, pc));
         Assert.Equal(ForkTemplates.Done, ForkTemplates.Apply(w, pc, "Deadish"));
         Assert.Equal(12, ForkTemplates.HitDieOver(w, pc));
-        Assert.Equal(hp, pc.BaseHitPoints);                                                // what it had stays
+        Assert.True(pc.BaseHitPoints >= hp);                                               // 767: the dice already taken are d12s too
         Assert.Equal(level, pc.TotalLevel);
 
         var plan = ProgressionRules.Plan(w, pc, new LevelChoice { Class = Wizard }, player: true);
         Assert.Equal(12, plan.HitDie);                                                     // a wizard's d4 is a d12 now
         ForkTemplates.Remove(w, pc, "Deadish");
+        Assert.Equal(hp, pc.BaseHitPoints);
         Assert.Equal(0, ForkTemplates.HitDieOver(w, pc));
         Assert.Equal(4, ProgressionRules.Plan(w, pc, new LevelChoice { Class = Wizard }, player: true).HitDie);
     }

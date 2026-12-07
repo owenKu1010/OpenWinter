@@ -1423,7 +1423,7 @@ public sealed partial class GameServer : IWorldOutput
                 // 接口 241: a scripted wall is drawn as its own box of its size (metres), not the placeable's model.
                 if (WorldObjects.ForkWall.Of(p) is { } wall)
                 {
-                    float thick = MathF.Max(wall.Thickness, WorldObjects.ForkWall.MinFootprint);
+                    float thick = MathF.Max(wall.Thickness, 0.025f);   // request 735: drawn as thick as it is (an inch at least); the walkmesh keeps MinFootprint
                     // 接口 291: a wall that lets something through says which (the client draws one walked through but not seen through solid)
                     msg.Extra = System.Text.Json.JsonSerializer.Serialize(new { wall = wall.Open == 0 ? new[] { wall.Length, wall.Height, thick } : new[] { wall.Length, wall.Height, thick, wall.Open } });
                 }
