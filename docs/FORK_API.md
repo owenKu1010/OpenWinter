@@ -19,6 +19,7 @@
 
 | ApiLevel | 内容 |
 |---|---|
+| 471 | 需求 618（C，PRC 的符痕刻写窗、缚魂师契约窗从原生界面开）：客户端请求 `prc-window`（`{name}`）：服务器以玩家为 OBJECT_SELF 只跑白名单里的脚本，不收任意脚本名：`runescar`→`prc_nui_rb_view`（先清玩家的整数 PRC_RuneScribe_ActiveSession，和从 PRC 法术书进来一样）；`binder`→`prc_nui_bnd_open`。脚本自己检查职业与专长，没资格只在聊天说一句。已死的玩家不跑。C#：`PrcWindowRequest`。 |
 | 470 | 需求 605 第一批（技能规则，G11）：`fork_skillsub` 加选填栏 Adjust（加在这行给的数上，例：陷阱杀手用生存代替搜寻＝-5）、Trained（1＝只在生物自己有这个技能的等级时才帮忙）；Level 模式遇到不能不受训使用的技能（skills.2da Untrained 0）时本来就要有自己的等级才算（百变花招的半级不算受训）。新表 `fork_feat_take10`（Feat Skill，Skill 空＝所有技能）：有该专长就能在这个技能上取 10（照 `OW_TAKE10` 的取法）。城市追踪＝`fork_skillsub` 一行（Feat 城市追踪、Skill 生存、UseSkill 收集情报、Mode Skill）；技能行本来就有：估价 20、驯服动物＝AnimalEmpathy 0、生存 39、收集情报 40、各科知识 49–59。没做：沟通检定（城市之声，游戏没有语言障碍系统）、估价神圣物品加感知、收集情报 30 分钟免罚。 |
 | 312 | 需求 595（PRC 等玩家在聊天里打字时通知客户端，C）：玩家生物的整数 prc_chat_hook（PRC 的 AddChatEventHook 设、时间到或答完清）由 0 变非 0（或它的字符串 prc_chat_script 换了）时，发通知 `chat-prompt`：`{ script, done: false }`，若表 `fork_chatprompt`（栏 Script、Seconds，选填）有这个脚本就多带 `seconds`（PRC 的钩子自己不告诉时限）；变回 0 时发 `{ done: true }`。每约半秒看一次，同一个钩子只通知一次。客户端要放弃时送请求 `chat-prompt-cancel`（清掉这两个变量）。答案照旧当聊天发，PRC 脚本照收。C#：`ChatPromptFeed`。 |
 | 311 | 需求 583（高等飞行物品，Sharn，K2）：穿在身上的物品给穿戴者飞行：物品整数 `OW_FLY_SPEED`（尺）、`OW_FLY_MAN`（机动 1–5，空＝用生物自己的）；穿戴者按自己的速度和所穿物品的最好者飞（HasWings、WingSpeed、Maneuver 都算进去）。区域字符串 `OW_MANIFEST_ZONE`（显能区域名，如 Sharn 整个区域）等于物品字符串 `OW_FLY_ZONE` 时，该物品的速度乘 `OW_FLY_ZONE_PCT` 百分比（空＝150）。脱下就没了，不存档。没做：每日次数限制（脚本用物品激活自己管），物品给悬停。 |
