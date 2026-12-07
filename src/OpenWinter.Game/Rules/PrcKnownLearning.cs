@@ -49,13 +49,31 @@ public static class PrcKnownLearning
     /// <summary>The class learns through this (it is one of them and the module has its PRC8 file).</summary>
     public static bool Handles(World w, int cls) => SystemOf(cls) != null && w.Resources.TwoDA(ChoiceFile(w, cls)).RowCount > 0;
 
+    /// <summary>
+    /// Request 677 I: the invocations PRC8 has no file row for (fork_invocation rows with PrcSpell ****: Class, Grade, Spell), learnt
+    /// while the native invocations are on. They need no PRC8 feat: the class's known spells hold them. A row with Pending 1 waits.
+    /// </summary>
+    public static List<(int Spell, int Level)> NativeRows(World w, int cls)
+    {
+        var list = new List<(int, int)>();
+        if (SystemOf(cls) != PrcKnownSystem.Invocation || !ForkInvocations.On(w)) return list;
+        var t = w.Resources.TwoDA(ForkInvocations.InvocationTable);
+        for (int r = 0; r < t.RowCount; r++)
+        {
+            if (t.GetInt(r, "Class", -1) != cls || t.GetInt(r, "PrcSpell", -1) > 0 || t.ColumnIndex("Pending") >= 0 && t.GetInt(r, "Pending", 0) != 0) continue;
+            int spell = t.GetInt(r, "Spell", -1), grade = t.GetInt(r, "Grade", -1);
+            if (spell > 0 && grade is >= 1 and <= 5) list.Add((spell, grade));
+        }
+        return list;
+    }
+
     static string Suffix(World w, int cls)
     {
         var feats = w.Resources.TwoDA("classes").Get(cls, "FeatsTable").ToLowerInvariant();
         return feats.Length > 8 ? feats[8..] : "";
     }
 
-    static string ChoiceFile(World w, int cls) => SystemOf(cls) switch
+    internal static string ChoiceFile(World w, int cls) => SystemOf(cls) switch
     {
         PrcKnownSystem.Invocation => "cls_inv" + Suffix(w, cls),
         PrcKnownSystem.Utterance => "cls_true_utter",
@@ -124,29 +142,44 @@ public static class PrcKnownLearning
     }
 
     /// <summary>
-    /// GetInvocationPRCLevels: always Hellfire Warlock, Eldritch Disciple and Eldritch Theurge; with INV_Caster 2 the arcane
-    /// prestige classes chosen to advance the invoker by their feats. (A Wild Mage counts its level less 3 plus 3.5 on
-    /// average: PRC8 rolls a d6 each time it asks.)
+    /// Request 624 item 1: the classes whose levels count as invoker levels come from fork_invlevels.2da (Class, Feats, Halved), not from class
+    /// numbers written into the code. A row with no Feats always counts (PRC8: Hellfire Warlock, Eldritch Disciple, Eldritch Theurge, and the new
+    /// Hellfire Disciple and the like); one with Feats (feat rows, ';' between) counts only when the creature has the feat of one of them and
+    /// INV_Caster is 2, the arcane prestige class chosen to advance the invoker (PRC8: the Alienist, Mystic Theurge ... by their feats; the Arcane
+    /// Trickster's own FEAT_AOTS_INVOKING_WARLOCK/DFA, CAr p.18 "may choose the warlock"). Halved 1: half the class level, rounded up. The
+    /// built-in rows are PRC8's own, used when the table is not there.
     /// </summary>
+    public const string InvokerLevelsTable = "fork_invlevels";
+
+    static readonly (int Cls, string Feats, bool Halved)[] DefaultInvokerLevels =
+    [
+        (162, "", false), (184, "", false), (185, "", false),
+        (99, "18000;18015;18028", false), (68, "18001;18016", true), (44, "18002;18017", false),
+        (152, "18003;18018", false), (222, "18005;18020;18029", true), (153, "18004;18019", true),
+        (204, "18008;18022;18031", false), (168, "18010;18023", false), (241, "18011;18024;18032", true),
+        (69, "18012;18025;18033", false), (58, "18013;18026;18034", false),
+        (97, "18014;18027;18035", false),
+    ];
+
+    /// <summary>GetInvocationPRCLevels (see <see cref="InvokerLevelsTable"/>). (A Wild Mage counts its level less 3 plus 3.5 on average: PRC8 rolls a d6 each time it asks.)</summary>
     public static int InvocationPrestigeLevels(World w, Creature c)
     {
-        int n = Lvl(c, 162) + Lvl(c, 184) + Lvl(c, 185);
-        if (c.Locals.Ints.GetValueOrDefault("INV_Caster") != 2) return n;
-        bool Has(int feat) => CreatureRules.OwnsFeat(w, c, feat);
-        int Half(int cls) => (Lvl(c, cls) + 1) / 2;
-        // Feats per prestige class: for the warlock, the dragonfire adept, the dragon shaman (-1: none).
-        (int Cls, int Warlock, int Dfa, int Shaman, bool Halved)[] table =
-        [
-            (99, 18000, 18015, 18028, false), (68, 18001, 18016, -1, true), (44, 18002, 18017, -1, false),
-            (152, 18003, 18018, -1, false), (222, 18005, 18020, 18029, true), (153, 18004, 18019, -1, true),
-            (204, 18008, 18022, 18031, false), (168, 18010, 18023, -1, false), (241, 18011, 18024, 18032, true),
-            (69, 18012, 18025, 18033, false), (58, 18013, 18026, 18034, false),
-        ];
-        foreach (var (cls, f1, f2, f3, halved) in table)
-            foreach (int f in new[] { f1, f2, f3 })
-                if (f > 0 && Has(f)) n += halved ? Half(cls) : Lvl(c, cls);
-        foreach (int f in new[] { 18014, 18027, 18035 })
-            if (Has(f) && Lvl(c, 97) > 0) n += Lvl(c, 97);
+        var t = w.Resources.TwoDA(InvokerLevelsTable);
+        var rows = new List<(int Cls, string Feats, bool Halved)>();
+        if (t.RowCount == 0) rows.AddRange(DefaultInvokerLevels);
+        else
+            for (int r = 0; r < t.RowCount; r++)
+                if (t.GetInt(r, "Class", -1) is >= 0 and var cls) rows.Add((cls, t.IsEmpty(r, "Feats") ? "" : t.Get(r, "Feats"), t.GetInt(r, "Halved", 0) != 0));
+        bool chosen = c.Locals.Ints.GetValueOrDefault("INV_Caster") == 2;
+        int n = 0;
+        foreach (var (cls, feats, halved) in rows)
+        {
+            int level = Lvl(c, cls);
+            if (level == 0) continue;
+            bool counts = feats.Length == 0
+                || chosen && feats.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Any(f => int.TryParse(f, out int feat) && CreatureRules.OwnsFeat(w, c, feat));
+            if (counts) n += halved ? (level + 1) / 2 : level;
+        }
         return n;
     }
 
@@ -207,8 +240,9 @@ public static class PrcKnownLearning
             if (system == PrcKnownSystem.Utterance && group is < 1 or > 3) continue;
             rows.Add((row, spell, at, group, feat));
         }
+        foreach (var (spell, at) in NativeRows(w, cls)) rows.Add((-1, spell, at, 0, 0));
         // Known: in the class's own known spells (learnt here), or by PRC8's feat (learnt in PRC8's window, older saves).
-        bool Has(int feat, int spell) => native.Contains(spell) || feats.Contains(feat);
+        bool Has(int feat, int spell) => native.Contains(spell) || feat > 0 && feats.Contains(feat);
         var choices = new List<PrcKnownChoice>();
         switch (system)
         {
@@ -249,10 +283,14 @@ public static class PrcKnownLearning
             {
                 int own = Left(w, owner, system, cls, known.GetInt(level - 1, "Mysteries", 0));
                 var owned = rows.Where(r => Has(r.Feat, r.Spell)).Select(r => r.Level).ToList();
+                bool nativePaths = cls == Shadowcaster && ForkShadowcasting.On(w);
+                var knownReal = nativePaths ? rows.Where(r => Has(r.Feat, r.Spell)).Select(r => RealSpell(w, cls, r.Spell)).ToList() : [];
                 int most = 0;
                 foreach (var r in rows)
                 {
                     if (Has(r.Feat, r.Spell) || own <= 0 || r.Level > MaxMysteryLevel(cls, level, owned, r.Level)) continue;
+                    // The native shadow magic (A16) adds the book's path rule and the levels table 2-2 opens (ToM p.110).
+                    if (nativePaths && !ForkShadowcasting.MayLearn(w, level, RealSpell(w, cls, r.Spell), knownReal)) continue;
                     choices.Add(new PrcKnownChoice(r.Row, r.Spell, r.Level, 0));
                     most = Math.Max(most, r.Level);
                 }
@@ -347,7 +385,9 @@ public static class PrcKnownLearning
     public static bool Learn(World w, Creature c, int cls, IReadOnlyList<int> chosen)
     {
         if (chosen.Count == 0) return true;
-        if (Offer(w, c, c, cls) is not { } offer || Fit(offer, chosen) is not { } fit || PrcPsionicLearning.Skin(w, c) is not { } skin) return false;
+        if (Offer(w, c, c, cls) is not { } offer || Fit(offer, chosen) is not { } fit) return false;
+        var skin = PrcPsionicLearning.Skin(w, c);
+        if (skin == null && fit.Any(p => p.Choice.Row >= 0)) return false;   // only PRC8's rows need its skin
         var file = w.Resources.TwoDA(ChoiceFile(w, cls));
         foreach (var (choice, list) in fit)
         {
@@ -367,9 +407,9 @@ public static class PrcKnownLearning
             if (c.Classes.FirstOrDefault(x => x.Class == cls) is { } own && !own.KnownSpells[Math.Clamp(choice.Level, 0, 9)].Contains(choice.Spell))
                 own.KnownSpells[Math.Clamp(choice.Level, 0, 9)].Add(choice.Spell);
             // PRC8's feat on the skin: how the choice was used before the engine cast these itself (接口需求 362, ForkAtWill).
-            if (AtWill(w, cls)) continue;
+            if (AtWill(w, cls) || choice.Row < 0) continue;
             foreach (var column in offer.System == PrcKnownSystem.Mystery ? new[] { "IPFeatID" } : ["IPFeatID", "IPFeatID2"])
-                if (file.GetInt(choice.Row, column, -1) is > 0 and var ip) PrcPsionicLearning.Grant(w, skin, ip);
+                if (file.GetInt(choice.Row, column, -1) is > 0 and var ip) PrcPsionicLearning.Grant(w, skin!, ip);
         }
         return true;
     }
@@ -393,6 +433,7 @@ public static class PrcKnownLearning
             if (at < 1 || at > offer.MaxLevel || spell <= 0 || file.GetInt(row, "IPFeatID", -1) <= 0 || mine.Contains(spell)) continue;
             all.Add((spell, at));
         }
+        all.AddRange(NativeRows(w, offer.Class).Where(r => r.Level <= offer.MaxLevel && !mine.Contains(r.Spell)));
         var choices = new Dictionary<int, List<int>>();
         foreach (int grade in known.Select(k => k.Level).Distinct())
             if (all.Where(a => a.Level <= grade).Select(a => a.Spell).Distinct().ToList() is { Count: > 0 } options) choices[grade] = options;
@@ -414,8 +455,10 @@ public static class PrcKnownLearning
             if (spell == forget && oldRow < 0) oldRow = row;
             if (spell == learn && newRow < 0) newRow = row;
         }
-        if (oldRow < 0 || newRow < 0) return -1;
-        int grade = file.GetInt(oldRow, "Level", 0), newGrade = file.GetInt(newRow, "Level", 0);
+        var ours = NativeRows(w, cls);
+        int oldOurs = ours.FirstOrDefault(r => r.Spell == forget).Level, newOurs = ours.FirstOrDefault(r => r.Spell == learn).Level;
+        if (oldRow < 0 && oldOurs == 0 || newRow < 0 && newOurs == 0) return -1;
+        int grade = oldRow < 0 ? oldOurs : file.GetInt(oldRow, "Level", 0), newGrade = newRow < 0 ? newOurs : file.GetInt(newRow, "Level", 0);
         if (newGrade < 1 || newGrade > grade) return -1;
         foreach (var l in cc.KnownSpells) l.Remove(forget);
         if (!cc.KnownSpells[Math.Clamp(newGrade, 0, 9)].Contains(learn)) cc.KnownSpells[Math.Clamp(newGrade, 0, 9)].Add(learn);
@@ -433,9 +476,9 @@ public static class PrcKnownLearning
         {
             var effects = w.System<EffectSystem>();
             foreach (var column in new[] { "IPFeatID", "IPFeatID2" })
-                if (file.GetInt(oldRow, column, -1) is > 0 and var ip)
+                if (oldRow >= 0 && file.GetInt(oldRow, column, -1) is > 0 and var ip)
                     foreach (var p in skin.Properties.Where(p => p.Type == NwRules.IpBonusFeat && p.SubType == ip).ToList()) effects.RemoveItemProperty(skin, p);
-            if (!AtWill(w, cls))
+            if (!AtWill(w, cls) && newRow >= 0)
                 foreach (var column in new[] { "IPFeatID", "IPFeatID2" })
                     if (file.GetInt(newRow, column, -1) is > 0 and var ip) PrcPsionicLearning.Grant(w, skin, ip);
         }
@@ -481,6 +524,8 @@ public static class PrcKnownLearning
             if (at is < 1 or > 9 || spell <= 0 || !seen.Add(spell) || !(native.Contains(spell) || feat > 0 && feats.Contains(feat))) continue;
             list.Add((at, spell, feat));
         }
+        foreach (var (spell, at) in NativeRows(w, cls))
+            if (native.Contains(spell) && seen.Add(spell)) list.Add((at, spell, 0));
         return list;
     }
 

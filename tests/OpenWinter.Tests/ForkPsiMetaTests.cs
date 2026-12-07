@@ -161,6 +161,48 @@ public class ForkPsiMetaTests
     }
 
     [DataFact]
+    public void TheExtraSwiftActionAndANormalActionCannotBothManifestInOneRound()
+    {
+        var (f, w, pc) = Setup(powerRow: "meta_log 0 **** **** Swift -"); using var _ = f;
+        var te = OpenWinter.Game.Combat.TurnEconomy.Swift;
+        pc.InCombat = true;
+        // normal first, then the extra: refused
+        Assert.True(ForkPsionics.ManifestAtOnce(w, pc, Own, -1, pc.Id, Location.Invalid));
+        pc.Locals.Ints[OpenWinter.Game.Combat.TurnEconomy.ExtraSwift] = 1;
+        Assert.NotNull(ForkPsionics.MultitaskRefusal(w, pc, te));
+        Assert.True(ForkPsionics.ManifestAtOnce(w, pc, Own, -1, pc.Id, Location.Invalid));
+        Assert.Equal(1, w.Module.Locals.Ints["runs"]);
+        OpenWinter.Game.Combat.TurnEconomy.NewRound(pc);
+        // the extra first, then a normal one: refused
+        OpenWinter.Game.Combat.TurnEconomy.Note(w, pc, te);
+        pc.Locals.Ints[OpenWinter.Game.Combat.TurnEconomy.ExtraSwift] = 1;
+        Assert.Null(ForkPsionics.MultitaskRefusal(w, pc, te));
+        Assert.True(ForkPsionics.ManifestAtOnce(w, pc, Own, -1, pc.Id, Location.Invalid));
+        Assert.Equal(1, pc.Locals.Ints.GetValueOrDefault(ForkPsionics.ExtraManifested));
+        Assert.NotNull(ForkPsionics.MultitaskRefusal(w, pc, OpenWinter.Game.Combat.TurnEconomy.Standard));
+        OpenWinter.Game.Combat.TurnEconomy.NewRound(pc);
+        Assert.Null(ForkPsionics.MultitaskRefusal(w, pc, OpenWinter.Game.Combat.TurnEconomy.Standard));
+    }
+
+    [DataFact]
+    public void ASecondMindManifestsOnceARoundSixLevelsLower()                               // request 668
+    {
+        var (f, w, pc) = Setup(); using var _ = f;
+        pc.InCombat = true;
+        pc.Locals.Ints[ForkPsionics.Schism] = 1;
+        Assert.False(ForkPsionics.ManifestAtOnce(w, pc, Own, -1, pc.Id, Location.Invalid));     // the main mind's action is free: cast as ever
+        OpenWinter.Game.Combat.TurnEconomy.Note(w, pc, OpenWinter.Game.Combat.TurnEconomy.Standard);
+        int points = ForkPsionics.PointsLeft(w, pc);
+        Assert.True(ForkPsionics.ManifestAtOnce(w, pc, Own, -1, pc.Id, Location.Invalid));
+        Assert.Equal(1, w.Module.Locals.Ints["runs"]);
+        Assert.Equal(points - 1, ForkPsionics.PointsLeft(w, pc));
+        Assert.Equal(0, pc.Locals.Ints.GetValueOrDefault(ForkPsionics.SchismMind));
+        Assert.False(ForkPsionics.ManifestAtOnce(w, pc, Own, -1, pc.Id, Location.Invalid));     // once a round
+        pc.Locals.Ints[ForkPsionics.SchismMind] = 1;
+        Assert.Equal(3, ForkPsionics.ManifesterLevel(w, pc, Psion));
+    }
+
+    [DataFact]
     public void ExpandedKnowledgeAddsOnePickFromAnotherList()
     {
         var (f, w, pc) = Setup(8); using var _ = f;

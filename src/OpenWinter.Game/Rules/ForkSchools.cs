@@ -1,4 +1,5 @@
 using OpenWinter.Game.Objects;
+using OpenWinter.Game.Progression;
 using OpenWinter.Game.Spells;
 
 namespace OpenWinter.Game.Rules;
@@ -28,10 +29,14 @@ public static class ForkSchools
     public static int BarredNeeded(World w, int school) =>
         !Pnp(w) || !Specialty(school) ? 0 : school == SpellTable.SchoolDivination ? 1 : 2;
 
+    /// <summary>With the creature's variants counted (request 604, fork_variant ExtraOpposed).</summary>
+    public static int BarredNeeded(World w, int school, Creature c, int cls) =>
+        BarredNeeded(w, school) + (Pnp(w) && PicksSchool(w, cls) ? ForkVariants.Mine(w, c, cls).Sum(v => v.ExtraOpposed) : 0);
+
     /// <summary>Why these can't be the schools a specialist gives up, or null when they can.</summary>
-    public static string? BarredError(World w, int school, IReadOnlyList<int> barred)
+    public static string? BarredError(World w, int school, IReadOnlyList<int> barred, int needed = -1)
     {
-        int needed = BarredNeeded(w, school);
+        if (needed < 0) needed = BarredNeeded(w, school);
         if (barred.Count != needed || barred.Distinct().Count() != needed) return $"Choose {needed} school{(needed == 1 ? "" : "s")} to give up.";
         if (barred.Any(b => !Specialty(b))) return "Choose schools of magic to give up.";
         if (barred.Contains(school)) return "You can't give up your own specialty.";
@@ -50,6 +55,18 @@ public static class ForkSchools
 
     /// <summary>Whether the class's own barred schools, rather than the school's fixed opposite, decide what it learns.</summary>
     public static bool ChoseBarred(World w, CreatureClass cc) => Pnp(w) && cc.Barred.Count > 0;
+
+    /// <summary>PRC8's specialist-school window (prc_inc_function runs it under PRC_PNP_SPELL_SCHOOLS for a wizard without its school feats).</summary>
+    public const string PrcSchoolWindow = "prc_pnp_shcc_s";
+
+    /// <summary>
+    /// Whether PRC8's school window is not to open: under the tabletop rules the school and the schools given up were
+    /// chosen at character creation or level-up (ours), so PRC8 asking again would make a second, different choice.
+    /// Under the classic rules PRC8's switch is the old version a host may pick, and its window opens as before.
+    /// </summary>
+    public static bool SkipsPrcWindow(World w, GameObject? target, string script) =>
+        script.Equals(PrcSchoolWindow, StringComparison.OrdinalIgnoreCase) && Pnp(w)
+        && target is Creature c && c.Classes.Any(cc => PicksSchool(w, cc.Class) && cc.School >= 0);
 
     // ------------------------------------------------------------------ learning and casting
 
@@ -71,28 +88,62 @@ public static class ForkSchools
     }
 
     /// <summary>Whether the creature may add the spell to what its class knows.</summary>
-    public static bool MayLearn(World w, Creature c, int cls, int spell) => !Banned(w, c, cls, spell, casting: false);
+    public static bool MayLearn(World w, Creature c, int cls, int spell) => !Banned(w, c, cls, spell, casting: false) && ForkBooks.SpellOpen(w, spell) && !ForkElementCaster.Barred(w, c, cls, spell);
 
     /// <summary>Whether the creature may cast a spell it already knows from that class.</summary>
     public static bool MayCast(World w, Creature c, int cls, int spell) => !Banned(w, c, cls, spell, casting: true);
 
     // ------------------------------------------------------------------ the extra slot
 
-    /// <summary>The specialist's extra slot at each spell level it can cast: 1 or 0.</summary>
-    public static int SpecialistSlots(World w, Creature c, int cls) =>
-        Pnp(w) && PicksSchool(w, cls) && c.Classes.FirstOrDefault(x => x.Class == cls) is { } cc && Specialty(cc.School) ? 1 : 0;
+    /// <summary>
+    /// The specialist's extra slots at each spell level it can cast: 1 or 0, and what variants change (request 604): fork_variant
+    /// SpecialistSlots adds more, SpecialtyDescriptor / SpecialtySubschool make a wizard with no school one (the drow's), and a
+    /// variant that replaces the slot WIZ_SPEC_SLOT takes it away.
+    /// </summary>
+    public static int SpecialistSlots(World w, Creature c, int cls)
+    {
+        if (!Pnp(w) || !PicksSchool(w, cls) || c.Classes.FirstOrDefault(x => x.Class == cls) is not { } cc) return 0;
+        var mine = ForkVariants.Mine(w, c, cls).ToList();
+        bool described = mine.Any(v => v.SpecialtyDescriptor != 0 || v.SpecialtySubschool != 0);
+        if (!Specialty(cc.School) && !described) return 0;
+        int more = mine.Sum(v => v.SpecialistSlots);
+        if (!described && more == 0 && ForkVariants.ReplacesSlot(w, c, cls, SpecialistSlotName)) return 0;
+        return Math.Max(0, 1 + more);
+    }
+
+    /// <summary>The fork_vslot slot a variant names to take the specialist's extra slot away.</summary>
+    public const string SpecialistSlotName = "WIZ_SPEC_SLOT";
+
+    /// <summary>Whether the spell may sit in the specialist slot: the specialty school, or what a variant's bits name.</summary>
+    public static bool IsSpecialtySpell(World w, Creature c, CreatureClass cc, int spell)
+    {
+        var mine = ForkVariants.Mine(w, c, cc.Class).Where(v => v.SpecialtyDescriptor != 0 || v.SpecialtySubschool != 0).ToList();
+        if (mine.Count == 0) return SpellTable.School(w, spell, c) == cc.School;
+        var prc = w.Resources.TwoDA("prc_spells");
+        var spells = w.Resources.TwoDA("spells");
+        int descriptor = spell < prc.RowCount ? CreatureRules.Hex(prc.Get(spell, "Descriptor")) : 0;
+        int subschool = spell < spells.RowCount ? CreatureRules.Hex(spells.Get(spell, "Subschool")) : 0;
+        if (subschool == 0 && spell < prc.RowCount) subschool = CreatureRules.Hex(prc.Get(spell, "Subschool"));
+        return mine.Any(v => (v.SpecialtyDescriptor & descriptor) != 0 || (v.SpecialtySubschool & subschool) != 0);
+    }
+
+    /// <summary>Extra slots of any school at the highest spell level the class casts (fork_variant TopSlots: the elf's generalist magic).</summary>
+    public static int TopSlots(World w, Creature c, int cls, int level) =>
+        level > 0 && Pnp(w) && ForkVariants.Mine(w, c, cls).Sum(v => v.TopSlots) is > 0 and var n
+        && level == Progression.ProgressionRules.MaxSpellLevel(w, cls, CreatureRules.CasterLevel(w, c, cls), c) ? n : 0;
 
     /// <summary>Whether preparing the spell in that slot still leaves one slot of the level to the specialty school.</summary>
     public static bool FitsSpecialistSlots(World w, Creature c, int classIndex, int level, int slot, int spell)
     {
         var cc = c.Classes[classIndex];
-        if (SpecialistSlots(w, c, cc.Class) == 0 || SpellTable.School(w, spell, c) == cc.School) return true;
+        int own = SpecialistSlots(w, c, cc.Class);
+        if (own == 0 || IsSpecialtySpell(w, c, cc, spell)) return true;
         int others = 0;
         var list = cc.Memorized[level];
         for (int i = 0; i < list.Count; i++)
-            if (i != slot && list[i].Item1 >= 0 && !c.DomainSlots.Contains((classIndex, level, i)) && SpellTable.School(w, list[i].Item1, c) != cc.School)
+            if (i != slot && list[i].Item1 >= 0 && !c.DomainSlots.Contains((classIndex, level, i)) && !IsSpecialtySpell(w, c, cc, list[i].Item1))
                 others++;
-        return others < CreatureRules.SpellSlots(w, c, cc.Class, level) - 1;
+        return others < CreatureRules.SpellSlots(w, c, cc.Class, level) - own;
     }
 
     // ------------------------------------------------------------------ scrolls and wands

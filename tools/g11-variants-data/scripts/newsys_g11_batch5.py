@@ -190,7 +190,7 @@ w('ow_pick_wiz_soc.2da', two_da(['FeatIndex'], [[x] for x in p53]))
 w('ow_pick_wiz_nrg.2da', two_da(['FeatIndex'], [[x[0]] for x in p55]))
 
 # ---------- 效果表 ----------
-w('fork_spellaction.2da', two_da(['Feat', 'Spell', 'School', 'Cost'], [[f46, s, '****', 'Standard'] for s in (174, 175, 176, 177, 179, 180, 181, 182, 178)]))
+w('fork_spellaction.2da', two_da(['Feat', 'Spell', 'School', 'Cost', 'Uses', 'Local'], [[f46, s, '****', 'Standard', '****', '****'] for s in (174, 175, 176, 177, 179, 180, 181, 182, 178)] + [[29272, 20807, '****', 'Standard', 1, 'ZH_EA_SCULPT']]))   # A11 星质导师快速创造（接口 471）
 SPONT = [(1, 174), (2, 175), (3, 176), (4, 177), (5, 179), (6, 180), (7, 181), (8, 182)]
 w('fork_spont.2da', two_da(['Feat', 'Class', 'From', 'To', 'Level'], [[f48, WIZ, '****', sp, n + 1] for n, sp in SPONT]))
 w('fork_summon.2da', two_da('Feat Class MinLevel Spell Kind Value ForUndead'.split(), [

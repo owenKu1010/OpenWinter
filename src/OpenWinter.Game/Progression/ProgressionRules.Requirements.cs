@@ -108,6 +108,7 @@ public static partial class ProgressionRules
                 case "FEAT": Add("feat", $"{i1}", 0, NeedsFeat(w, i1)); break;
                 case "SKILL": Add("skill", $"{i1}", i2, NeedsSkill(w, i1, i2)); break;
                 case "BAB": Add("bab", "", i1, NeedsAttack(i1)); break;
+                case "CHARLEVEL": Add("charlevel", "", i1, $"Requires character level {i1}."); break;
                 case "ARCSPELL": Add("arcane", "", i1, NeedsArcane(i1)); break;
                 case "SPELL": Add("spell", "", i1, NeedsSpells(i1)); break;
                 case "DIVSPELL": Add("divine", "", i1, NeedsDivine(i1)); break;
@@ -115,6 +116,8 @@ public static partial class ProgressionRules
                 case "UNLIFESCAR": Add("scar", "", 0, NeedsScar); break;
                 case "BLADEDUEL": Add("duel", "", 0, NeedsDuel); break;
                 case "ILLITHIDSLAIN": Add("illithid", "", 0, NeedsIllithid); break;
+                case "DEITY_NEAR": Add("deity", p1, 0, "Your alignment must be within one step of your deity's."); break;
+                case "DEED": Add("deed", p1, 0, Combat.ForkDeedTable.Needs(w, p1)); break;
                 case "UNDERGROUND": Add("underground", "", 0, NeedsOrdeal); break;
                 case "PSIPOINT": if (Rules.ForkPsionics.On(w)) Add("psipoint", "", 0, NeedsPsiPoint); break;
                 case "POWER": if (Rules.ForkPsionics.On(w)) Add("power", $"{i1}", 0, NeedsPower(w, i1)); break;

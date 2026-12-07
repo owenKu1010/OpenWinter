@@ -173,7 +173,7 @@ public static class SpontaneousLearning
     public static int FillKnowsAll(World w, Creature c, CreatureClass cc)
     {
         if (!KnowsAll(w, cc.Class)) return 0;
-        int caster = w.ClassicRules ? cc.Level : Math.Max(ForkExtraCasterLevels.OwnLevels(c, cc.Class), CreatureRules.CasterLevel(w, c, cc.Class));
+        int caster = w.ClassicRules ? cc.Level : Math.Max(ForkExtraCasterLevels.OwnLevels(w, c, cc.Class), CreatureRules.CasterLevel(w, c, cc.Class));
         int added = 0;
         for (int lvl = 0; lvl < 10; lvl++)
         {

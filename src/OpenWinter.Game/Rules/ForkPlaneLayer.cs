@@ -28,18 +28,27 @@ public static class ForkPlaneLayer
     public const int Material = 0, Ethereal = 1, Shadow = 2;
     /// <summary>A thing (not a creature) on every layer at once: a force effect (DMG: force reaches the Ethereal Plane).</summary>
     public const int Force = 3;
+    /// <summary>A thing (not a creature) out of the time stream (request 577 item 2, <see cref="ForkOutOfTime"/>): on no layer anyone perceives or touches; not tied to the plane traits rule.</summary>
+    public const int OutOfTime = 4;
     public const float EtherealSightFeet = 60;
 
     static bool On(World w) => w.Pnp(PnpRule.PlaneTraits);
 
     /// <summary>The layer the object is on (material while the rule is off).</summary>
-    public static int Of(World w, GameObject? o) =>
-        o != null && On(w) && o.Locals.Ints.GetValueOrDefault(Local) is var layer && (layer is Ethereal or Shadow || layer == Force && o is not Creature) ? layer : Material;
+    public static int Of(World w, GameObject? o)
+    {
+        if (o == null) return Material;
+        int layer = o.Locals.Ints.GetValueOrDefault(Local);
+        if (layer == OutOfTime && o is not Creature) return OutOfTime;
+        return On(w) && (layer is Ethereal or Shadow || layer == Force && o is not Creature) ? layer : Material;
+    }
 
     /// <summary>Puts a creature on a layer: false for a layer that doesn't exist. Material clears the local.</summary>
     public static bool Set(World w, GameObject o, int layer)
     {
         if (layer is not (Material or Ethereal or Shadow) && !(layer == Force && o is not Creature)) return false;
+        // request 624: a dimensionally anchored creature cannot leave the material layer (PHB p.221)
+        if (layer is Ethereal or Shadow && o is Creature held && o.Locals.Ints.GetValueOrDefault(Local) == Material && ForkPlanes.Anchored(held)) return false;
         if (layer == Material) o.Locals.Ints.Remove(Local);
         else o.Locals.Ints[Local] = layer;
         o.Locals.Touch(Local);
@@ -68,6 +77,7 @@ public static class ForkPlaneLayer
     public static bool Sees(World w, GameObject observer, GameObject target)
     {
         int from = Of(w, observer), to = Of(w, target);
+        if (to == OutOfTime) return false;
         if (from == to || to == Force) return true;
         // DMG: from the Ethereal Plane the Material Plane is seen and heard only 60 feet around.
         if (to == Material) return from != Ethereal || observer.Area == target.Area
@@ -76,7 +86,8 @@ public static class ForkPlaneLayer
     }
 
     /// <summary>Whether the two can touch: attack, aim at, bump into, pick up.</summary>
-    public static bool Touches(World w, GameObject a, GameObject b) => Of(w, a) is var x && Of(w, b) is var y && (x == y || x == Force || y == Force);
+    public static bool Touches(World w, GameObject a, GameObject b) =>
+        Of(w, a) is var x && Of(w, b) is var y && x != OutOfTime && y != OutOfTime && (x == y || x == Force || y == Force);
 
     const int DescriptorForce = 0x800;
 

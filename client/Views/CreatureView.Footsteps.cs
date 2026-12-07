@@ -24,7 +24,7 @@ public partial class CreatureView
     // Called by the currently playing animation, including turns, strafes and bump steps.
     public void OnFootstep()
     {
-        if (_footstepContent is not { } content || (Flags & ObjectFlags.Dead) != 0) return;
+        if (_footstepContent is not { } content || (Flags & (ObjectFlags.Dead | ObjectFlags.Muted)) != 0) return;
         ulong now = Time.GetTicksMsec();
         // Blended clips and duplicate model events must not play the same contact several times.
         if (now - _lastFootstep < 100) return;

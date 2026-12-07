@@ -19,6 +19,17 @@ public sealed record ClassVariant(string Label, string Name, IReadOnlyList<int> 
 {
     /// <summary>A substitution level: it takes the place of one class level, which it is chosen at.</summary>
     public bool IsSubLevel => Kind == "SUBLEVEL";
+
+    /// <summary>Request 604, specialist wizards: more specialist slots per spell level, more schools to give up, extra slots of any school at the highest level.</summary>
+    public int SpecialistSlots { get; init; }
+    public int ExtraOpposed { get; init; }
+    public int TopSlots { get; init; }
+    /// <summary>The specialty is not a school but spells with one of these descriptor or subschool bits (spells.2da / prc_spells.2da).</summary>
+    public int SpecialtyDescriptor { get; init; }
+    public int SpecialtySubschool { get; init; }
+    public bool NoSpecialist { get; init; }
+    public bool SunMoon { get; init; }
+    public bool TransmuteMemory { get; init; }
 }
 
 /// <summary>
@@ -87,7 +98,12 @@ public static class ForkVariants
             list.Add(new ClassVariant(label, t.Get(r, "Name").Trim(), Ints(t.Get(r, "Class")), t.Get(r, "Kind").Trim().ToUpperInvariant(),
                 Words(t.Get(r, "Replaces")), gives, Ints(t.Get(r, "Races")), Words(t.Get(r, "Excludes")), t.Get(r, "System").Trim().ToUpperInvariant(),
                 t.GetInt(r, "Level", 0), t.GetInt(r, "Hd", 0), t.GetInt(r, "Bab", 0), t.GetInt(r, "Fort", 0), t.GetInt(r, "Ref", 0), t.GetInt(r, "Will", 0), Words(t.Get(r, "Align")), t.GetInt(r, "Max", 0), Ints(t.Get(r, "Domain")), t.Get(r, "BabProg").Trim().ToUpperInvariant(),
-                CellOrEmpty(t.Get(r, "SlotLoss")), CellOrEmpty(t.Get(r, "KnownLoss")), CellOrEmpty(t.Get(r, "UsesAdj")), CellOrEmpty(t.Get(r, "Pick"))));
+                CellOrEmpty(t.Get(r, "SlotLoss")), CellOrEmpty(t.Get(r, "KnownLoss")), CellOrEmpty(t.Get(r, "UsesAdj")), CellOrEmpty(t.Get(r, "Pick")))
+            {
+                SpecialistSlots = t.GetInt(r, "SpecialistSlots", 0), ExtraOpposed = t.GetInt(r, "ExtraOpposed", 0), TopSlots = t.GetInt(r, "TopSlots", 0),
+                SpecialtyDescriptor = Rules.CreatureRules.Hex(CellOrEmpty(t.Get(r, "SpecialtyDescriptor"))), SpecialtySubschool = Rules.CreatureRules.Hex(CellOrEmpty(t.Get(r, "SpecialtySubschool"))),
+                NoSpecialist = t.GetInt(r, "NoSpecialist", 0) != 0, SunMoon = t.GetInt(r, "SunMoon", 0) != 0, TransmuteMemory = t.GetInt(r, "TransmuteMemory", 0) != 0,
+            });
         }
         return list;
     }
@@ -96,7 +112,7 @@ public static class ForkVariants
 
     /// <summary>
     /// Request 453: what the taken variants take off (SlotLoss: spells a day of a spell level; KnownLoss: spells known of a spell
-    /// level), at a class level. The cells are "spellLevel:count@classLevel;…" (count 1 when left out): a loss counts from its
+    /// level), at a class level. The cells are "spellLevel:count@classLevel;…" (spellLevel <c>H</c>: the highest one the class casts at that level, request 604) (count 1 when left out): a loss counts from its
     /// class level on, for good.
     /// </summary>
     public static int Loss(World w, Creature c, int cls, int classLevel, int spellLevel, bool known)
@@ -108,7 +124,11 @@ public static class ForkVariants
                 foreach (var part in Words(known ? v.KnownLoss : v.SlotLoss))
                 {
                     int at = part.IndexOf('@'), colon = part.IndexOf(':');
-                    if (colon <= 0 || !int.TryParse(part[..colon], out int level) || level != spellLevel) continue;
+                    if (colon <= 0) continue;
+                    // Request 604: "H" is the highest spell level the class casts at this class level (a Stalwart Sorcerer knows one fewer of it).
+                    int level = part[..colon].Trim().Equals("H", StringComparison.OrdinalIgnoreCase) ? ProgressionRules.MaxSpellLevel(w, cls, classLevel, c)
+                        : int.TryParse(part[..colon], out int stated) ? stated : -1;
+                    if (level != spellLevel) continue;
                     string count = at > colon ? part[(colon + 1)..at] : part[(colon + 1)..];
                     if (!int.TryParse(count, out int n)) n = 1;
                     if (at > colon && int.TryParse(part[(at + 1)..], out int from) && classLevel < from) continue;
@@ -150,8 +170,16 @@ public static class ForkVariants
         return sum;
     }
 
+    /// <summary>The variants the creature has for a class that count now.</summary>
+    public static IEnumerable<ClassVariant> Mine(World w, Creature c, int cls) =>
+        !c.Locals.Strings.ContainsKey(Local + cls) || !Active(w, c) ? [] : Taken(c, cls).Select(l => Find(w, l)).OfType<ClassVariant>();
+
     public static ClassVariant? Find(World w, string label) =>
         All(w).FirstOrDefault(v => v.Label.Equals(label.Trim(), StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Whether the creature took the variant (any class) and the variants system is on for it.</summary>
+    public static bool Has(World w, Creature c, string label) =>
+        label.Trim().Length > 0 && Active(w, c) && c.Classes.Any(k => Taken(c, k.Class).Contains(label.Trim(), StringComparer.OrdinalIgnoreCase));
 
     /// <summary>The labels of the variants the creature took for the class.</summary>
     public static List<string> Taken(Creature c, int cls) =>

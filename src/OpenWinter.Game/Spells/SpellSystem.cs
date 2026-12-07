@@ -30,7 +30,7 @@ public sealed partial class SpellSystem : IWorldSystem
     public void Step(float dt)
     {
         // Stored spells waiting on a state (Rules.ForkContingency): a look once a second.
-        if ((_contingencyLook += dt) >= 1f) { _contingencyLook = 0; Rules.ForkContingency.Poll(_world); Rules.ForkConcentration.Poll(_world); Rules.ForkSongs.Poll(_world); Rules.ForkWards.Poll(_world); Rules.ForkConditions.Poll(_world); Rules.ForkAboleth.Poll(_world, 1f); Rules.ForkAuras.Poll(_world); Combat.KensaiRules.Poll(_world); }
+        if ((_contingencyLook += dt) >= 1f) { _contingencyLook = 0; Rules.ForkContingency.Poll(_world); Rules.ForkConcentration.Poll(_world); Rules.ForkSongs.Poll(_world); Rules.ForkWards.Poll(_world); Rules.ForkConditions.Poll(_world); Rules.ForkAboleth.Poll(_world, 1f); Rules.ForkAuras.Poll(_world); Combat.KensaiRules.Poll(_world); Rules.ForkFallen.Poll(_world); Progression.ForkChoice.Poll(_world); Rules.ForkPsiImmune.Poll(_world); Rules.ForkVeil.Poll(_world); Players.ForkSeveredPart.Poll(_world); }
     }
     float _contingencyLook;
 
@@ -48,6 +48,7 @@ public sealed partial class SpellSystem : IWorldSystem
         Rules.ForkAboleth.SpellLanded(_world, target, caster, spell);
         Rules.ForkAbolethGlyph.SpellLanded(_world, target, spell);   // 653
         Combat.KensaiRules.SpellLanded(_world, target, caster, spell);
+        Rules.ForkFallen.SpellLanded(_world, target, caster, spell);
         if (target is Door) _world.Events.Tried(target, _world.Get(caster), DoorAttempt.Spell, spell);   // 677 C: knock, dispel
         SpellLanded?.Invoke(target, caster, spell, harmful);
     }
@@ -104,6 +105,7 @@ public sealed partial class SpellSystem : IWorldSystem
         try { RunImpactScript(caster, info, item, impactScript, full); }
         finally { info.MetaMagic = full; }
         Rules.ForkBurrow.SpellLanded(_world, caster, info);
+        Rules.ForkDraconicFeats.SpellLanded(_world, caster, info);   // F8-81 Draconic Flight
         if (caster is Creature rite && info.SpellId == Rules.ForkDragonRite.EntrySpell) Rules.ForkDragonRite.Entered(_world, rite, -1, info.SpellId);   // request 425
     }
 
@@ -117,9 +119,13 @@ public sealed partial class SpellSystem : IWorldSystem
         var script = impactScript is { Length: > 0 } own ? (own == "****" ? "" : own) : SpellTable.ImpactScript(_world, info.SpellId);
         if (SpellTable.Hostile(_world, info.SpellId) && info.Target != caster.Id) BreakConcealment(caster);
         if (Combat.KensaiRules.Stores(_world, caster, info)) return;
-        if (script.Length == 0 || _world.Scripts == null) return;
+        // Request 661: Alter Self and the like under the new change of shape.
+        if (caster is Creature changing && impactScript == null
+            && Requests.ForkShiftRequests.Spell(_world, changing, info.SpellId, Math.Max(1, info.CasterLevel))) return;
+        if ((script.Length == 0 && !ForkNativeSpells.Has(info.SpellId)) || _world.Scripts == null) return;   // request 621: a registered handler needs no script
         if (caster is Creature summoner && Rules.FamiliarStats.SummonByFeat(_world, summoner, info.FeatId, script)) return;
         if (Combat.OccultSlayerRules.Cloaks(_world, caster, info)) return;
+        if (Rules.ForkCraftTalk.Take(_world, caster, info, script)) return;   // PRC8's crafting power: the game's windows
         var ctx = new EventContext().Set("SpellId", info.SpellId).Set("CasterLevel", info.CasterLevel)
             .Set(ForkCasts.EventKey, _world.System<ForkCasts>().Record(caster, info, full))
             .Set("SpellCast", info);
@@ -144,13 +150,13 @@ public sealed partial class SpellSystem : IWorldSystem
             ? Rules.ForkRaceWords.ImpactLocals(_world, lc, info, full).Where(l => l.Local is not (DcLocal or PenetrationLocal)).ToList().ConvertAll(l => Rules.CreatureRules.AddToLocal(lc, l.Local, l.Amount)) : null;
         var shown = ShowImpact(caster, info);
         var outerCast = _running;
-        _running = PushContext(caster.Id, info.SpellId, Rules.ForkMetaMagic.EngineEmpowers(full), critical);
+        _running = PushContext(caster.Id, info.SpellId, Rules.ForkMetaMagic.EngineEmpowers(full), critical, Rules.ForkMetaMagic.Classic(_world) ? 0 : Rules.ForkMetaMagic.ExaltedKind(full));
         bool preDone = info.PreCastDone && caster.Locals.Ints.TryAdd(Rules.ForkPreCast.DoneLocal, info.SpellId);
         try
         {
             // Turn Undead under the tabletop rules: the engine turns, the PRC script stays for what it doesn't cover.
             if (Combat.ForkTurning.Handles(_world, caster, info)) _world.System<Combat.ForkTurning>().Turn((Creature)caster);
-            else _world.Scripts.Run(script, caster.Id, ctx);
+            else if (!ForkNativeSpells.Handle(_world, caster, info, full, ctx) && script.Length > 0) _world.Scripts.Run(script, caster.Id, ctx);   // request 621
         }
         finally
         {
@@ -280,7 +286,7 @@ public sealed partial class SpellSystem : IWorldSystem
         {
             if (c == caster || c.IsDead || c.Actions.Count == 0 || c.Actions[0] is not CounterSpellAction cs || cs.Target != caster.Id) continue;
             if (Rules.ForkRods.CounterFire(_world, c, info, info.TargetLocation.Position != default ? info.TargetLocation.Position : _world.Get(info.Target)?.Position ?? caster.Position)) { cs.Countered = true; Notify("spell-countered", caster, new { spell = info.SpellId, counter = info.SpellId, by = c.Id }); return c; }
-            if (!CreatureRules.SkillCheck(_world, c, 16, 15 + level)) continue; // SKILL_SPELLCRAFT
+            if (!CreatureRules.SkillCheck(_world, c, 16, 15 + level + Rules.ForkSpellThematics.Dc(_world, caster))) continue; // SKILL_SPELLCRAFT
             var candidates = new List<int> { info.SpellId, SpellTable.Counter1(_world, info.SpellId), SpellTable.Counter2(_world, info.SpellId) };
             for (int i = 0; i < DispelLadder.Length; i++)
                 if (level <= Ruleset.Int(_world, DispelThresholds[i], DispelDefaults[i])) candidates.Add(DispelLadder[i]);

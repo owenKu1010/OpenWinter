@@ -15,7 +15,24 @@ public static partial class ForkMetaMagic
 
     /// <summary>Sculpt Spell: 1 cylinder (10 ft radius), 2 cone (40 ft), 3 four 10 ft cubes, 4 ball (20 ft radius), 5 line (120 ft).</summary>
     public static int SculptMeta(int shape) => Sculpt | (shape << SculptShift);
-    public static int SculptShape(int meta) => (meta & Sculpt) != 0 ? (meta >> SculptShift) & 7 : 0;
+    public static int SculptShape(int meta) => (meta & Sculpt) != 0 && (meta & Exalted) == 0 ? (meta >> SculptShift) & 7 : 0;
+
+    /// <summary>
+    /// Book of Exalted Deeds metamagic (request 566), one bit with the kind above it, in the bits Sculpt Spell keeps its shape in (so the two can't be
+    /// on one spell: <see cref="SpellSlots.AllowsMeta"/>). Consecrate Spell (p.42): the spell gets the Good descriptor and half of its damage (rounded down)
+    /// is divine, which no energy resistance or immunity touches. Purify Spell (p.44): the Good descriptor; neutral creatures take half, good ones none,
+    /// an evil outsider's damage dice are one step bigger. Each costs one more spell level. Which feats let a caster prepare them, and the spells that
+    /// accept them (spells.2da MetaMagic has bit 30), are data (fork_metamagic rows with Meta = <see cref="Consecrate"/> and <see cref="Purify"/>).
+    /// </summary>
+    public const int Exalted = 1 << 30, ExaltedShift = 27, Consecrate = Exalted | (1 << ExaltedShift), Purify = Exalted | (2 << ExaltedShift);
+    /// <summary>1 Consecrate Spell, 2 Purify Spell, 0 neither (and under the classic rules).</summary>
+    public static int ExaltedKind(int meta) => (meta & Exalted) != 0 ? (meta >> ExaltedShift) & 7 : 0;
+    /// <summary>PRC8's DESCRIPTOR_GOOD.</summary>
+    public const int DescriptorGood = 0x1000;
+    /// <summary>The descriptors of the spell being cast: Consecrate or Purify adds Good.</summary>
+    public static int WithExaltedDescriptor(World w, int descriptors) =>
+        !Classic(w) && ExaltedKind(w.System<Spells.SpellSystem>().ImpactMeta) != 0 ? descriptors | DescriptorGood : descriptors;
+
     public static readonly string[] SculptNames = { "", " 圆柱", " 40尺锥", " 四方块", " 20尺球", " 直线" };
 
     const float Foot = 0.3048f;

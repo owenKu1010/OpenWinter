@@ -75,6 +75,7 @@ public sealed partial class CombatSystem : IWorldSystem
         s.AttacksOfOpportunity = s.Parries = s.Deflections = s.Cleaves = s.CircleKicks = 0;
         s.EpicDodgeUsed = false;
         TurnEconomy.NewRound(c);
+        RiseOnTurn(c);
         if (c.HasPlayer) OpenWinter.Game.Rules.PrcManeuvers.OnRoundStart(_world, c);
     }
 
@@ -368,7 +369,7 @@ public sealed partial class CombatSystem : IWorldSystem
         bonus += OpenWinter.Game.Rules.ForkFeatTerrain.Initiative(_world, c);   // request 393
         bonus += OpenWinter.Game.Rules.ForkRods.Initiative(_world, c);   // request 397: Rod of Alertness
         if (ForkClassRules.Pnp(_world)) bonus += ForkClassRules.AbilityCheck(_world, c, NwRules.AbilityDex);   // initiative is a Dexterity check
-        return bonus + DervishRules.InitiativeBonus(_world, c) + ForkRogueClassRules.InitiativeBonus(_world, c);
+        return bonus + DervishRules.InitiativeBonus(_world, c) + ForkRogueClassRules.InitiativeBonus(_world, c) - OpenWinter.Game.Rules.ForkMaterial.ColdPenalty(_world, c) + OpenWinter.Game.Rules.ForkElemBound.Initiative(_world, c);   // request 580: blue ice
     }
 
     const int FeatImprovedInitiative = 377, FeatBlooded = 379, FeatThug = 402, FeatEpicSuperiorInitiative = 753;
@@ -473,6 +474,7 @@ public sealed partial class CombatSystem : IWorldSystem
         {
             // 一轮开始 = 动作刷新（标准/迅捷/立即，以及 PRC 的迅捷/移动标记）
             TurnEconomy.NewRound(c);
+            RiseOnTurn(c);
             // 十字军：每轮开始再授予 1 个扣着的招式（原生，替代 PRC 的 tob_cru_*）
             if (c.HasPlayer) OpenWinter.Game.Rules.PrcManeuvers.OnRoundStart(_world, c);
             // PnP：借机攻击次数在「自己的一轮开始」时刷新（引擎原本是固定 6 秒一拍）
@@ -616,6 +618,7 @@ public sealed partial class CombatSystem : IWorldSystem
         if (now - s.DefenceStart < RoundSeconds) return;
         s.DefenceStart += RoundSeconds;
         TurnEconomy.NewRound(c);
+        RiseOnTurn(c);
         if (c.HasPlayer) OpenWinter.Game.Rules.PrcManeuvers.OnRoundStart(_world, c);
         if (TurnEconomy.PnpMode) s.AttacksOfOpportunity = 0;
         RunEndRound(c);
@@ -786,6 +789,7 @@ public sealed partial class CombatSystem : IWorldSystem
         if (OpenWinter.Game.Combat.ForkWhirlwind.Whirling(c)) return false;   // request 424: a whirlwind makes no slam attack
         if (ForkGolems.IsDisassembled(c)) return false;                          // request 440: a rope golem in its heap
         if (ForkVortex.InForm(c)) return false;                                  // a whirlpool makes no slam attacks (MM water elemental)
+        if (OpenWinter.Game.Rules.ForkConditions.Has(c, OpenWinter.Game.Rules.ForkConditions.Nauseated)) return false;   // request 647
         if (c.IsDead || c.Player?.IsAreaLoading == true || CombatVision.Helpless(c) || OpenWinter.Game.Rules.CreatureRules.IsBurrowing(c) && !OpenWinter.Game.Rules.ForkBurrow.FightingBelow(c)) return false;
         foreach (var e in c.Effects)
             if (e.Type is CombatK.EffectDazed or CombatK.EffectFrightened or CombatK.EffectTurned or CombatK.EffectKnockdown) return false;

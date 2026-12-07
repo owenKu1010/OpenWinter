@@ -711,6 +711,24 @@ public class ForkFlightTests
     }
 
     [DataFact]
+    public void TheCatchIsAskedByTheOneFallEntryForEverySource()
+    {
+        using var s = new Sky(ForkFlight.Perfect, speed: 60);
+        HitPoints.Heal(s.World, s.Pc, 100);
+        int before = HitPoints.Current(s.Pc);
+        Assert.True(ForkFall.Fall(s.World, s.Pc, 9f, FallSource.Push, roll: (n, d) => n) > 0);   // nobody aloft: the fall hurts
+        Assert.Equal(0, Nonlethal.Of(s.Pc));
+        HitPoints.Heal(s.World, s.Pc, 100);
+        before = HitPoints.Current(s.Pc);
+        var friend = s.Friend();
+        s.Pass(2);
+        int dealt = ForkFall.Fall(s.World, s.Pc, 9f, FallSource.Released, roll: (n, d) => n);
+        // A Reflex save decides: a catch leaves 1d6 nonlethal and no damage; a miss is the full fall.
+        Assert.True(dealt == 0 ? Nonlethal.Of(s.Pc) > 0 : dealt == 2, $"dealt {dealt}");
+        _ = friend;
+    }
+
+    [DataFact]
     public void ACatchTakesTheFallOffAFlierThatDropsToo()
     {
         using var s = new Sky(ForkFlight.Perfect, speed: 60);

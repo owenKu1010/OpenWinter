@@ -47,7 +47,10 @@ public static partial class CreatureRules
     }
 
     /// <summary>True when the creature has enough XP for its next level (the level-up itself is the player's choice).</summary>
-    public static bool CanLevelUp(World w, Creature c) => c.TotalLevel < MaxLevel && XPForLevel(w, c.TotalLevel + 1) is var need and < int.MaxValue && c.Experience >= need;
+    public static bool CanLevelUp(World w, Creature c) => c.TotalLevel < MaxLevel && NextLevelXP(w, c) is var need and < int.MaxValue && c.Experience >= need;
+
+    /// <summary>The experience the next level asks: a dragon's level-adjustment steps (request 671) have each used one up.</summary>
+    public static int NextLevelXP(World w, Creature c) => XPForLevel(w, c.TotalLevel + 1 + c.Locals.Ints.GetValueOrDefault(ForkDragons.LaStepsLocal));
 
     /// <summary>
     /// SetXP: sets experience. Raising it only makes level-ups available; lowering it below the
@@ -93,7 +96,7 @@ public static partial class CreatureRules
             {
                 xp,
                 level = c.TotalLevel,
-                nextLevelXp = c.TotalLevel < MaxLevel ? XPForLevel(w, c.TotalLevel + 1) : -1,
+                nextLevelXp = c.TotalLevel < MaxLevel ? NextLevelXP(w, c) : -1,
                 canLevelUp = canLevel,
                 levelLost = lost,
                 // A level just became available: the client floats this over the player and plays gui_level_up.
@@ -117,6 +120,13 @@ public static partial class CreatureRules
     public static void GiveXP(World w, Creature c, int amount, bool multiclassPenalty = false)
     {
         if (multiclassPenalty) amount = (int)decimal.Truncate(amount * MulticlassXPFactor(w, c));
+        if (amount <= 0) return;
+        if (ForkResonance.Split(w, c, amount)) return;   // request 597 item 10: a group in psionic resonance shares it
+        AddXP(w, c, amount);
+    }
+
+    internal static void AddXP(World w, Creature c, int amount)
+    {
         if (amount <= 0) return;
         long total = (long)c.Experience + amount;
         SetXP(w, c, (int)Math.Min(int.MaxValue, total));
@@ -263,7 +273,9 @@ public static partial class CreatureRules
                 (int)entry.GetInt("OwSpSwapForget", -1), (int)entry.GetInt("OwSpSwapLearn", -1));
         ForkSpellLists.TakeBack(c, entry);
         history.RemoveAt(at);
+        ForkClassAdvance.Forget(c);
         Progression.ForkVariantEffects.SetLocals(w, c);   // fork_variant SetLocal: a variant the lost level carried ends (request 418)
+        ForkTemplateClass.Sync(w, c);                    // a template class goes back a stage (request 549)
         return true;
     }
 
@@ -280,6 +292,7 @@ public static partial class CreatureRules
         w.System<EffectSystem>().FinishPolymorphEnd(c);
         ForkBonuses.Rested(w, c);
         ForkForms.Rested(w, c);
+        ForkRunescars.Rested(c);
         ForkMadness.Refresh(w, c);
         SyncHitPoints(w, c);
         // Where time doesn't pass there is no natural healing: rest gives back spells and uses, not hit points (DMG 3.5 p.148).
@@ -293,8 +306,10 @@ public static partial class CreatureRules
         }
         RestoreSpells(w, c);
         RestoreFeatUses(w, c);
+        Progression.ForkChoice.Rested(w, c);                 // request 670: choices made anew after a rest
         // How long the rest stood for, for whoever follows a rest by its "until you rest" mark (request 177).
         ForkRestTime.Mark(w, c);
+        ForkFatigue.SleptInArmour(w, c);
         // A module's "until you rest" marks (a fork convention, e.g. a fallen companion that can't be called back yet).
         foreach (var name in c.Locals.Ints.Keys.Where(k => k.StartsWith("OW_UNTIL_REST_", StringComparison.Ordinal)).ToList())
             c.Locals.Ints.Remove(name);

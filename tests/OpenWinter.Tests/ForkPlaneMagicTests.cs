@@ -96,6 +96,26 @@ public class ForkPlaneMagicTests
     }
 
     [DataFact]
+    public void AWildMagicZoneMakesTheCasterInsideCastWild()
+    {
+        var (w, magic) = Make();
+        var c = In(w, "material");
+        var zone = new AreaOfEffect { Radius = 5f, Shape = 'C' };
+        w.AddToArea(zone, c.Area!, new Vector3(1, 1, 0), 0);
+        Assert.False(ForkPlaneMagic.InWildZone(c));
+        var info = Cast();
+        Assert.Equal(Outcome.Go, magic.Check(c, info, false));
+        Assert.Equal(12345u, info.Target);                                                  // not a zone yet: nothing happens
+        zone.Locals.Ints[ForkPlaneMagic.WildZoneLocal] = 1;
+        Assert.True(ForkPlaneMagic.InWildZone(c));
+        info = Cast();
+        Assert.Equal(Outcome.Go, magic.Check(c, info, false));                              // 1 + 5 < 15 + 3: d% 1, back on the caster
+        Assert.Equal(c.Id, info.Target);
+        zone.Position = new Vector3(40, 40, 0);
+        Assert.False(ForkPlaneMagic.InWildZone(c));                                          // outside it
+    }
+
+    [DataFact]
     public void ClassicRulesLeaveMagicAlone()
     {
         var (w, magic) = Make();

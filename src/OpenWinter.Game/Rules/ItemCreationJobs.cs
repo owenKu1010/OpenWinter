@@ -72,19 +72,33 @@ public sealed class ItemCreationJobs : IWorldSystem
         _loadedFrom = now;
         _jobs.Clear();
         foreach (var line in now.Split('\n', StringSplitOptions.RemoveEmptyEntries))
+            if (Read(line) is { } job) _jobs.Add(job);
+    }
+
+    // One saved line; null for one that can't be read (the others are still read). Props is the only field that may hold '|'
+    // (a relic's god, a rune circle's place), so what follows it is counted from the end of the line.
+    static Job? Read(string line)
+    {
+        var f = line.Split('|');
+        if (f.Length < 11) return null;
+        var c = CultureInfo.InvariantCulture;
+        try
         {
-            var f = line.Split('|');
-            if (f.Length < 11) continue;
-            var c = CultureInfo.InvariantCulture;
-            _jobs.Add(new Job
+            var j = new Job
             {
                 Maker = uint.Parse(f[0], c), Spell = int.Parse(f[1], c), SpellRow = int.Parse(f[2], c), Kind = int.Parse(f[3], c),
                 CasterLevel = int.Parse(f[4], c), Charges = int.Parse(f[5], c), Days = int.Parse(f[6], c), Done = int.Parse(f[7], c),
                 StartMs = long.Parse(f[8], c), Resref = f[9], Waiting = f[10] == "1",
-                Item = f.Length >= 14 ? uint.Parse(f[11], c) : GameObject.InvalidId, Props = f.Length >= 14 ? f[12] : "",
-                Groups = f.Length >= 14 ? f[13] : "", MasterworkRow = f.Length >= 15 ? int.Parse(f[14], c) : -1,
-            });
+            };
+            if (f.Length < 14) return j;
+            int tail = f.Length == 14 ? 1 : 2;   // the oldest lines with an item have no masterwork row
+            j.Item = uint.Parse(f[11], c);
+            j.Props = string.Join('|', f[12..^tail]);
+            j.Groups = f[^tail];
+            if (tail == 2) j.MasterworkRow = int.Parse(f[^1], c);
+            return j;
         }
+        catch (Exception e) when (e is FormatException or OverflowException) { return null; }
     }
 
     void Save()
@@ -93,7 +107,7 @@ public sealed class ItemCreationJobs : IWorldSystem
         string text = string.Join('\n', _jobs.Select(j => string.Join('|',
             j.Maker.ToString(c), j.Spell.ToString(c), j.SpellRow.ToString(c), j.Kind.ToString(c), j.CasterLevel.ToString(c),
             j.Charges.ToString(c), j.Days.ToString(c), j.Done.ToString(c), j.StartMs.ToString(c), j.Resref, j.Waiting ? "1" : "0",
-            j.Item.ToString(c), j.Props, j.Groups, j.MasterworkRow.ToString(c))));
+            j.Item.ToString(c), j.Props.Replace('\n', ' '), j.Groups, j.MasterworkRow.ToString(c))));
         _loadedFrom = text;
         if (text.Length > 0) _world.Module.Locals.Strings[Variable] = text; else _world.Module.Locals.Strings.Remove(Variable);
         _world.Module.Locals.Touch(Variable);
@@ -114,7 +128,12 @@ public sealed class ItemCreationJobs : IWorldSystem
             {
                 if (!CastForDay(maker, j))
                 {
-                    if (!j.Waiting) { j.Waiting = true; changed = true; _world.Output?.SendMessage(maker, "The item's making waits: the spell is needed again today."); }
+                    if (!j.Waiting)
+                    {
+                        j.Waiting = true; changed = true;
+                        _world.Output?.SendMessage(maker, j.Groups.StartsWith(PowerPrefix, StringComparison.Ordinal)
+                            ? "The item's making waits: today's power points are needed." : "The item's making waits: the spell is needed again today.");
+                    }
                     break;
                 }
                 j.Done++; j.Waiting = false; changed = true;
@@ -131,7 +150,15 @@ public sealed class ItemCreationJobs : IWorldSystem
     /// <summary>One day's casts of the work: its spell, or for an enchanting every prerequisite group (any one spell of each); nothing is spent unless all can be had.</summary>
     bool CastForDay(Creature maker, Job j)
     {
-        if (j.Groups.Length == 0) return Supply(maker, j.Spell, true);
+        // Psionic work (XPH p.89 of the Chinese text): a day costs the power points of the powers it names, none of them manifested.
+        if (j.Groups.StartsWith(PowerPrefix, StringComparison.Ordinal))
+        {
+            int points = PowerCost(_world, maker, ParseGroups(j.Groups[PowerPrefix.Length..]));
+            return points >= 0 && ForkPsionics.Spend(_world, maker, points);
+        }
+        // Without prerequisite groups only a spell item (or power item) has a spell of its own to cast again; other work asks for none.
+        if (j.Groups.Length == 0)
+            return (CraftKind)j.Kind is not (CraftKind.Potion or CraftKind.Scroll or CraftKind.Wand or CraftKind.PsionicItem) || Supply(maker, j.Spell, true);
         var chosen = new List<int>();
         foreach (var group in ParseGroups(j.Groups))
         {
@@ -144,7 +171,26 @@ public sealed class ItemCreationJobs : IWorldSystem
     }
 
     /// <summary>The casts of one day of an enchanting (groups as in <see cref="Job.Groups"/>): false, spending nothing, when one can't be had.</summary>
-    public bool CastDay(Creature maker, string groups) => CastForDay(maker, new Job { Item = 1, Groups = groups });
+    public bool CastDay(Creature maker, string groups) => groups.Length == 0 || CastForDay(maker, new Job { Item = 1, Groups = groups });
+
+    /// <summary>Marks <see cref="Job.Groups"/> as powers paid for in points: "pp:a,b;c", one of each group a day; "pp:" alone, nothing after the first day.</summary>
+    public const string PowerPrefix = "pp:";
+
+    public static string PowerGroups(IEnumerable<int[]> groups) => PowerPrefix + string.Join(';', groups.Select(g => string.Join(',', g)));
+
+    /// <summary>The power points a day of the work takes (the cheapest known power of each group, unaugmented); -1 when a group has none the maker knows.</summary>
+    public static int PowerCost(World w, Creature maker, IEnumerable<int[]> groups)
+    {
+        var known = PsionicItemMaking.Known(w, maker);
+        int total = 0;
+        foreach (var group in groups)
+        {
+            var costs = known.Where(p => group.Contains(p.Spell)).Select(p => ForkPsionics.BaseCost(w, p.Spell, p.Level)).ToList();
+            if (costs.Count == 0) return -1;
+            total += costs.Min();
+        }
+        return total;
+    }
 
     public static List<int[]> ParseGroups(string text) =>
         text.Split(';', StringSplitOptions.RemoveEmptyEntries).Select(g => g.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(int.Parse).ToArray()).ToList();
@@ -176,18 +222,42 @@ public sealed class ItemCreationJobs : IWorldSystem
             { if (consume) CreatureRules.SpendSpell(_world, helper, j.Spell); return true; }
         // the maker's own spell
         if (CreatureRules.SpellCount(_world, maker, j.Spell) > 0) { if (consume) CreatureRules.SpendSpell(_world, maker, j.Spell); return true; }
-        return false;
+        // request 625: a skill check in place of the spell (the warlock's Imbue Item), the last way
+        return ForkCraftSkill.Supply(_world, maker, j.Spell, consume);
     }
 
     int SpellOf(ItemProperty p) => _world.Resources.TwoDA("iprp_spells").GetInt(p.SubType, "SpellIndex", -1);
 
     void Finish(Creature maker, Job j)
     {
+        // Request 627: what the job leaves in the maker's pack is the work; its recipe tags (OW_SPECIAL) are what the Craft deeds read.
+        var before = _world.Inventory.AllItems(maker).Select(i => i.Id).ToHashSet();
+        FinishWork(maker, j);
+        var specials = _world.Inventory.AllItems(maker).Where(i => !before.Contains(i.Id) && !i.IsDestroyed)
+            .Select(i => i.Locals.Strings.GetValueOrDefault("OW_SPECIAL", "")).Where(s => s.Length > 0).ToList();
+        if (_world.Inventory.AllItems(maker).Any(i => !before.Contains(i.Id) && !i.IsDestroyed) || j.Item != GameObject.InvalidId)
+            Combat.ForkDeedTable.Crafted(_world, maker, true, specials);
+    }
+
+    void FinishWork(Creature maker, Job j)
+    {
+        // Work done on an item the maker already has: the kinds with an ending of their own first, the rest is enchanting.
+        if (j.Kind == (int)CraftKind.ElementBind) { ElementBindMaking.Finish(_world, maker, j); return; }
+        if (j.Kind == (int)CraftKind.RelicDesign) { RelicDesign.Finish(_world, maker, j); return; }
         if (j.Item != GameObject.InvalidId) { ItemEnchanting.Finish(_world, maker, j); return; }
         if (j.Kind == (int)CraftKind.Staff) { StaffMaking.Finish(_world, maker, j); return; }
         if (j.Kind == (int)CraftKind.Rod) { RodMaking.Finish(_world, maker, j); return; }
         if (j.Kind == (int)CraftKind.Construct) { ConstructMaking.Finish(_world, maker, j); return; }
         if (j.Kind == (int)CraftKind.Contingent) { ContingentMaking.Finish(_world, maker, j); return; }
+        if (j.Kind == (int)CraftKind.SkullTalisman) { SkullTalismanMaking.Finish(_world, maker, j); return; }
+        if (j.Kind == (int)CraftKind.Scepter) { ScepterMaking.Finish(_world, maker, j); return; }
+        if (j.Kind == (int)CraftKind.PsionicItem) { PsionicItemMaking.Finish(_world, maker, j); return; }
+        if (j.Kind == (int)CraftKind.MinorSchema) { MinorSchemaMaking.Finish(_world, maker, j); return; }
+        if (j.Kind == (int)CraftKind.Relic) { RelicMaking.Finish(_world, maker, j); return; }
+        if (j.Kind == (int)CraftKind.SpecialItem) { SpecialItemMaking.Finish(_world, maker, j); return; }
+        if (j.Kind == (int)CraftKind.Phylactery) { PhylacteryMaking.Finish(_world, maker, j); return; }
+        if (j.Kind == (int)CraftKind.AbolethGlyph) { AbolethGlyphMaking.Finish(_world, maker, j); return; }
+        if (j.Kind == (int)CraftKind.RuneCircle) { RuneCircleMaking.Finish(_world, maker, j); return; }
         var made = _world.Inventory.CreateOn(j.Resref, maker, 1, "");
         if (made == null) { _world.Output?.SendMessage(maker, "The item could not be finished."); return; }
         made.Properties.RemoveAll(p => p.Type == ItemRules.PropCastSpell);

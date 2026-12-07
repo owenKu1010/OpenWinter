@@ -9,6 +9,7 @@ public partial class Main
 {
     /// <summary>The first node under <paramref name="n"/> (itself included) that <paramref name="what"/> picks.</summary>
     static Node? FindNode(Node n, Func<Node, bool> what) => what(n) ? n : n.GetChildren().Select(c => FindNode(c, what)).FirstOrDefault(x => x != null);
+    static List<Node> FindNodes(Node n, Func<Node, bool> what) => [.. (what(n) ? [n] : Array.Empty<Node>()), .. n.GetChildren().SelectMany(c => FindNodes(c, what))];
 
     /// <summary>
     /// --capture-verify dir [--verify-race N] [--verify-class N] [--verify-xp N]: makes a character of that race (default
@@ -311,13 +312,47 @@ public partial class Main
         if (_args.ContainsKey("verify-extra-rings")) await VerifyExtraRings(dir);
         if (_args.ContainsKey("verify-natural")) await VerifyNatural(dir);
         if (_args.ContainsKey("verify-trapcraft")) await VerifyTrapCraft(dir);
+        if (_args.ContainsKey("verify-mcraft")) await VerifyMundaneCraft(dir);
         if (_args.ContainsKey("verify-natpick")) await VerifyNatPick(dir);
         if (_args.ContainsKey("verify-417")) await VerifySpells417(dir);
         if (_args.ContainsKey("verify-zones")) await VerifyZones(dir);
         if (_args.ContainsKey("verify-bazaar")) await VerifyBazaar(dir);
         if (_args.ContainsKey("verify-dragonrite")) await VerifyDragonRite(dir);
+        if (_args.ContainsKey("verify-runescar")) await VerifyRunescar(dir);
+        if (_args.ContainsKey("verify-binder")) await VerifyBinder(dir);
+        if (_args.ContainsKey("verify-incarnum")) await VerifyIncarnum(dir);
+        if (_args.ContainsKey("verify-chatprompt")) await VerifyChatPrompt(dir);
+        if (_args.ContainsKey("verify-native")) await VerifyNativeWindows(dir);
         GD.Print("[verify] done");
         return 0;
+    }
+
+    /// <summary>
+    /// --verify-incarnum: the soulmeld window fed the sample state (IncarnumState.Sample; no server incarnum needed): as it
+    /// opens, with a shaped soulmeld picked, filtered to one chakra, and as the day's shaping is spent (kept soulmelds).
+    /// </summary>
+    async Task VerifyIncarnum(string dir)
+    {
+        if (FindNode(GetTree().Root, n => n is UI.Hud) is UI.Hud popupsOf) HidePopups(popupsOf);
+        foreach (var nui in Nui.Windows.Values) nui.Visible = false;
+        if (Spellbook.Visible) Spellbook.Toggle();
+        if (Character.Visible) Character.Toggle();
+        if (FindNode(GetTree().Root, n => n is UI.IncarnumWindow) is not UI.IncarnumWindow w) { GD.Print("[verify] no incarnum window"); return; }
+        w.ShowSample(OpenWinter.Client.UI.Nui.Model.IncarnumState.Sample);
+        await Wait(0.8f);
+        await Shot(dir, "47_incarnum_open");
+        w.Select(1);
+        await Wait(0.4f);
+        await Shot(dir, "47_incarnum_selected");
+        w.Select(-1);
+        w.FilterTo("Brow");
+        await Wait(0.4f);
+        await Shot(dir, "47_incarnum_brow");
+        w.ShowSample(OpenWinter.Client.UI.Nui.Model.IncarnumState.Sample.Replace("\"canShape\":true", "\"canShape\":false").Replace("\"rapidLeft\":0", "\"rapidLeft\":1"));
+        w.FilterTo("Brow");
+        await Wait(0.4f);
+        await Shot(dir, "47_incarnum_kept");
+        w.Visible = false;
     }
 
     /// <summary>
@@ -418,6 +453,62 @@ public partial class Main
             await Shot(dir, "40_known_learnt");
         }
         if (Spellbook.Visible) Spellbook.Toggle();
+        // --verify-prcwin a,b,...: each PRC8 window script run (/script) and shot as 45_<script>.png; ours stand in for
+        // prc_nui_dsc_view, prc_playerinfo and prc_nui_res_view (PrcNativeWindows).
+        if (_args.TryGetValue("verify-prcwin", out var prcWindows))
+            foreach (var win in prcWindows.Split(',', StringSplitOptions.RemoveEmptyEntries))
+            {
+                _session.Send(new ChatSendMessage { Text = "/script " + win }.Write());
+                await Wait(4);
+                if (FindNode(GetTree().Root, n => n is UI.Hud) is UI.Hud popupsOf) HidePopups(popupsOf);
+                await Wait(0.5f);
+                await Shot(dir, "45_" + win);
+                foreach (var w in FindNodes(GetTree().Root, n => n is UI.PrcNativeWindows.SpellCard or UI.PrcNativeWindows.ResourceWindow)) ((UI.UiTheme.Window)w).Close();
+                if (Character.Visible) Character.Toggle();
+                await Wait(1);
+            }
+        // --verify-entries: the buttons that replace PRC8's chat commands (/res from the spellbook, /relevel and /resetSpells
+        // from the character panel, /pa from the Power Attack chip).
+        if (_args.ContainsKey("verify-entries"))
+        {
+            if (FindNode(GetTree().Root, n => n is UI.Hud) is UI.Hud popupsOf) HidePopups(popupsOf);
+            foreach (var nui in Nui.Windows.Values) nui.Visible = false;
+            if (!Spellbook.Visible) Spellbook.Toggle();
+            await Wait(1.5f);
+            await Shot(dir, "46_spellbook_header");
+            if (FindNode(Spellbook, n => n.Name == "ResourcesButton") is UI.PrcNativeWindows.ResourceStrip strip)
+            {
+                GD.Print("[verify] resources strip: " + strip.Visible + " " + strip.TooltipText.Replace('\n', '|'));
+                strip.Hold = true;
+                // A sample of every kind at once (a psion-sorcerer with epic spells, partly spent), then the character's own again.
+                strip.Show(new OpenWinter.Client.UI.Nui.Model.ResourceSummary(new(7, 20, true),
+                    [new(9, "术士", true, [new(0, 6, 6), new(1, 3, 5), new(2, 0, 4), new(3, 2, 3)]), new(57, "宠眷之魂", false, [new(1, 4, 4)])],
+                    new(1, 2)));
+                await Wait(0.5f);
+                await Shot(dir, "46_resources_strip_sample");
+                strip.Show(new OpenWinter.Client.UI.Nui.Model.ResourceSummary(new(0, 20, false), [], new(0, 2)));
+                await Wait(0.5f);
+                await Shot(dir, "46_resources_strip_spent");
+                strip.Hold = false;
+                _session.Request("abilities");
+                await Wait(1);
+            }
+            if (FindNode(Spellbook, n => n.Name == "ResourcesButton") is Button res) res.EmitSignal(BaseButton.SignalName.Pressed);
+            await Wait(4);
+            await Shot(dir, "46_resources_from_button");
+            foreach (var w in FindNodes(GetTree().Root, n => n is UI.PrcNativeWindows.ResourceWindow)) ((UI.UiTheme.Window)w).Close();
+            if (Spellbook.Visible) Spellbook.Toggle();
+            if (!Character.Visible) Character.Toggle();
+            await Wait(2);
+            if (FindNode(Character, n => n.Name == "StartOver") is MenuButton redo) { redo.ShowPopup(); }
+            await Wait(0.8f);
+            await Shot(dir, "46_character_rebuild");
+            if (FindNode(Character, n => n.Name == "StartOver") is MenuButton redo2) redo2.GetPopup().Hide();
+            if (Character.Visible) Character.Toggle();
+            await Wait(1);
+            GD.Print("[verify] pa chip: " + string.Join(" ", FindNodes(GetTree().Root, n => n is UI.PowerAttackChip).Select(n => $"{((UI.PowerAttackChip)n).Kind}:{((Control)n).Visible}")));
+            await Shot(dir, "46_hud_pa_chip");
+        }
         if (_args.TryGetValue("verify-rite", out var script))
         {
             _session.Send(new ChatSendMessage { Text = "/script " + script }.Write());
@@ -612,6 +703,23 @@ public partial class Main
             await Shot(dir, "51_prcopt_rules");
             pages.ScrollVertical = 0;
         }
+        // C 12-07: the switch card opens our rules page (the options' Rules) instead of PRC8's switch pages.
+        string rulesCard = UI.Kit.UiLanguage.T("Game rules");
+        if (Find(GetTree().Root, n => n is Label l && l.IsVisibleInTree() && l.Text == rulesCard) is Label rl)
+        {
+            Node? b = rl;
+            while (b != null && b is not Godot.Button) b = b.GetParent();
+            if (b is Godot.Button card)
+            {
+                card.EmitSignal(BaseButton.SignalName.Pressed);
+                await Wait(1.2);
+                await Shot(dir, "51_prcopt_gamerules");
+                GD.Print($"[verify] prcopt: game rules card opened options {(_options?.Visible == true)}");
+                if (_options != null) _options.Visible = false;
+                await Wait(0.3);
+            }
+        }
+        else GD.Print("[verify] prcopt: no game rules card");
         GD.Print($"[verify] prcopt: rules-info {(UI.RulesInfo.Current is { } ri ? $"classic {ri.Classic}, {ri.Systems.Count} systems, {ri.Templates.Count} templates, LA {ri.La}" : "none")}");
         var cards = Find(GetTree().Root, n => n is UI.OptionEmblem) != null;
         GD.Print($"[verify] prcopt: handbook cards shown {cards}");
@@ -627,6 +735,24 @@ public partial class Main
             await Shot(dir, "51_prcopt_template_switched");
         }
         else GD.Print("[verify] prcopt: no template switch card");
+        // F8-81: the template list beside it.
+        if (Find(GetTree().Root, n => n is Label l && l.IsVisibleInTree() && l.Text == UI.Kit.UiLanguage.T("Templates at a glance")) is Label glance
+            && glance.GetParent()?.GetParent()?.GetParent() is Button glanceCard)
+        {
+            glanceCard.EmitSignal(BaseButton.SignalName.Pressed);
+            await Wait(0.8);
+            GD.Print($"[verify] prcopt: template list rows {UI.RulesInfo.Current?.Catalog.Count ?? 0}");
+            await Shot(dir, "51_prcopt_template_list");
+            if (Find(GetTree().Root, n => n is ScrollContainer sc && sc.GetParent()?.GetParent() is UI.TemplateGuideNotice) is ScrollContainer tl)
+            {
+                tl.ScrollVertical = 100000;
+                await Wait(0.4);
+                await Shot(dir, "51_prcopt_template_list_end");
+            }
+            if (Find(GetTree().Root, n => n is UI.TemplateGuideNotice) is Node list) list.QueueFree();
+            await Wait(0.3);
+        }
+        else GD.Print("[verify] prcopt: no template list card");
         await HoverAt(new Vector2(640, 420));
         await Wait(0.6);
         await Shot(dir, "51_prcopt_hover");
@@ -1027,6 +1153,10 @@ public partial class Main
         if (bazaar != null && All(bazaar).OfType<Button>().Where(b => b.Name.ToString().StartsWith("Ware")).Skip(4).FirstOrDefault() is { } ware) { ware.EmitSignal(BaseButton.SignalName.Pressed); await Wait(1.5); }
         GD.Print($"[verify] bazaar: shelf {bazaar?.Shelf} chosen {bazaar?.Chosen}");
         await Shot(dir, "a1_bazaar_weapon");
+        // Every ware in 3D (the user, 12-07): armour is worn by a plain body; the shelf opens with its first ware chosen.
+        if (bazaar != null && All(bazaar).OfType<Button>().FirstOrDefault(b => b.Name == "ShelfARMOR") is { } armour) { armour.EmitSignal(BaseButton.SignalName.Pressed); await Wait(1.5); }
+        GD.Print($"[verify] bazaar: armour shelf chosen {bazaar?.Chosen}");
+        await Shot(dir, "a1b_bazaar_armour");
         if (bazaar != null && All(bazaar).OfType<Button>().FirstOrDefault(b => b.Name == "ShelfSYSTEM") is { } sys) { sys.EmitSignal(BaseButton.SignalName.Pressed); await Wait(0.4); }
         if (bazaar != null && All(bazaar).OfType<Button>().Where(b => b.Name.ToString().StartsWith("Ware")).LastOrDefault() is { } dear) { dear.EmitSignal(BaseButton.SignalName.Pressed); await Wait(1.2); }
         await Shot(dir, "a2_bazaar_dear");
@@ -1143,6 +1273,8 @@ public partial class Main
     {
         static IEnumerable<Node> All(Node n) => n.GetChildren().SelectMany(c => All(c).Prepend(c));
         hud.GetNodeOrNull("HandbookNotice")?.QueueFree();
+        // The class panel's reminder on entering (A8, 12-07) covers the middle of the screen too.
+        foreach (var notice in All(GetTree().Root).OfType<UI.ClassPanelNotice>().ToList()) notice.QueueFree();
         foreach (var label in All(GetTree().Root).OfType<Label>().Where(l => l.IsVisibleInTree() && l.Text == "学习语言").ToList())
         {
             Control top = label;
@@ -1332,6 +1464,7 @@ public partial class Main
                 locked = w.SystemsLocked || w.SystemFixedByModule(s.Code), record = OpenWinter.Game.Rules.ForkSystems.Record(pc, s.Code),
             }).ToList(),
             templates,
+            catalog = classic ? [] : OpenWinter.Game.Rules.ForkTemplates.Catalog(w, pc),
             la = new { total = OpenWinter.Game.Rules.ForkLevelAdjustment.Of(w, pc), pnp = !classic },
         }, pc);
     }

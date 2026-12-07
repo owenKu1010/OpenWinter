@@ -48,6 +48,7 @@ public static class AbilityRequests
         (ModeDirtyFighting, CombatK.FeatDirtyFighting, -1, false, "Dirty Fighting"),
         (Rules.ForkRun.Mode, -1, -1, false, "Run"),
         (Rules.ForkFlight.Mode, -1, -1, false, "Fly"),
+        (Combat.ForkArmorSpikes.Mode, -1, -1, false, "Armor Spikes"),
     };
 
     /// <summary>Feats that turn a mode on and off instead of being used.</summary>
@@ -129,6 +130,7 @@ public static class AbilityRequests
         Combat.RulesToggles.PnpPowerAttack = r.Bool("powerAttack");
         Combat.RulesToggles.PnpExpertise = r.Bool("expertise");
         Combat.RulesToggles.PnpCritNoStack = r.Bool("critNoStack");
+        Combat.RulesToggles.HasteNoDoubleCast = r.Bool("hasteNoDoubleCast");
         Combat.RulesToggles.LooseManeuverRecovery = r.Bool("looseManeuverRecovery");
         Combat.RulesToggles.ArchvFeatCleanup = r.Element("archvFeatCleanup") is { ValueKind: System.Text.Json.JsonValueKind.False } ? false : true;
     }
@@ -182,6 +184,7 @@ public static class AbilityRequests
             && SubOptions(w, feat).Any(s => s.Id == choice) && Aim(r, out _, out var spot) && w.System<GrappleSystem>().Choose(pc, choice, spot)) return;
         if (pc.IsDead || !pc.Commandable || pc.Area == null) return;
         if (feat == Rules.ForkDragonRite.EntryFeat && CreatureRules.OwnsFeat(w, pc, feat) && Rules.ForkDragonRite.Entered(w, pc, feat, -1)) return;   // request 425: opens the rite's window
+        if (CreatureRules.OwnsFeat(w, pc, feat) && Players.ForkMartialPanel.Entered(w, pc, feat)) return;   // A15: the native martial choices' panel instead of PRC8's conversation
         // DND3R：猛力攻击 / 精通猛力攻击变成「挡位循环」：0 → 1 → … → BAB → 0
         if (Combat.RulesToggles.PnpPowerAttack && (feat == CombatK.FeatPowerAttack || feat == CombatK.FeatImprovedPowerAttack))
         {
@@ -202,14 +205,17 @@ public static class AbilityRequests
             SetMode(w, pc, mode, !pc.ActionModes.Contains(mode));
             return;
         }
-        if (!IsActiveFeat(w, feat) || !CreatureRules.OwnsFeat(w, pc, feat)) return;
+        // A feat the character doesn't own but its class panel offers on a button now (the panel is worked out here, so a client can't ask
+        // for any other): a hidden entry feat such as the trial of a class quest. It is used without being owned or spending a use.
+        bool granted = IsActiveFeat(w, feat) && !CreatureRules.OwnsFeat(w, pc, feat) && Rules.ClassPanels.Offers(w, pc, feat);
+        if (!IsActiveFeat(w, feat) || !(granted || CreatureRules.OwnsFeat(w, pc, feat))) return;
         // 招式：必须在准配备里（十字军看本回合授予）、且本场遭遇没消耗过
         if (!Rules.PrcManeuvers.CanUse(w, pc, feat, out string maneuverWhy))
         {
             if (maneuverWhy.Length > 0) w.Output?.SendMessage(pc, maneuverWhy);
             return;
         }
-        if (!CreatureRules.HasFeat(w, pc, feat) && !ForkSpellthief.Running(w, pc, feat))
+        if (!granted && !CreatureRules.HasFeat(w, pc, feat) && !ForkSpellthief.Running(w, pc, feat))
         {
             w.Output?.SendMessage(pc, $"You have no uses of {FeatName(w, feat)} left.");
             return;
@@ -261,7 +267,7 @@ public static class AbilityRequests
         if (ForkSpellthief.Use(w, pc, feat, sub, target, location, nextRound: queueFeat)) { w.System<AbilitiesFeed>().Soon(pc); return; }
         var featAction = new Scripting.Functions.UseFeatAction
         {
-            Feat = feat, SubFeat = sub, Target = target, TargetLocation = location,
+            Feat = feat, SubFeat = sub, Target = target, TargetLocation = location, Granted = granted,
             // 这一下用的动作类型（标准/移动/迅捷/立即），由上面推导出来
             CostOverride = turnCost,
         };
@@ -483,6 +489,7 @@ public static class AbilityRequests
         if (mode is ModeStealth or ModeDetect) return w.System<SkillSystem>().SetActionMode(c, mode, on);
         if (mode == Rules.ForkRun.Mode) return Rules.ForkRun.Set(w, c, on);
         if (mode == Rules.ForkFlight.Mode) return Rules.ForkFlight.SetMode(w, c, on);
+        if (mode == Combat.ForkArmorSpikes.Mode) return Combat.ForkArmorSpikes.SetMode(w, c, on);
         var def = Modes.FirstOrDefault(m => m.Mode == mode && m.Name != null);
         if (def.Name == null) return false;
         if (on && !Qualifies(w, c, def)) return false;
@@ -598,6 +605,12 @@ public static class AbilityRequests
             powerAttackDamage = Combat.RulesToggles.PnpPowerAttack ? Combat.RulesToggles.Info(w, c).Damage : 0,
             powerAttackTwoHanded = Combat.RulesToggles.PnpPowerAttack && Combat.RulesToggles.Info(w, c).TwoHanded,
             powerAttackMax = Combat.RulesToggles.PnpPowerAttack ? Math.Max(1, CreatureRules.BaseAttackBonus(w, c)) : 0,
+            // Whether the HUD keeps the Power Attack / Expertise chip up to open its window (PnP or PRC8's /pa alike).
+            hasPowerAttack = CreatureRules.HasFeat(w, c, 28, ignoreUses: true),
+            hasExpertise = CreatureRules.HasFeat(w, c, 389, ignoreUses: true),
+            // What the resources button beside the spellbook and class panel shows (null: no button).
+            resources = ClassResources.Summary(w, c),
+            prcWindows = ClassResources.Windows(w, c),
             expertiseStep = Combat.RulesToggles.PnpExpertise ? Combat.RulesToggles.ExpertiseStep(c) : 0,
             expertiseMax = Combat.RulesToggles.PnpExpertise ? 5 : 0,
             // 借机攻击：本「轮」已用 / 上限（上限 = NUM_ATTACKS_OF_OPPORTUNITY + 战斗反射的敏捷加值）
@@ -675,7 +688,7 @@ public static class AbilityRequests
             // scene rulesfollowpc), not Hide's.
             else if (m.Mode is ModeParry or ModeStealth or ModeDetect)
                 icon = Lower(skills.Get(m.Mode == ModeParry ? SkillIds.Parry : m.Mode == ModeStealth ? SkillIds.MoveSilently : SkillIds.Search, "Icon"));
-            bool on = m.Mode switch { ModeStealth => c.StealthMode, ModeDetect => c.DetectMode, Rules.ForkFlight.Mode => Rules.ForkFlight.ModeOn(c), _ => c.ActionModes.Contains(m.Mode) };
+            bool on = m.Mode switch { ModeStealth => c.StealthMode, ModeDetect => c.DetectMode, Rules.ForkFlight.Mode => Rules.ForkFlight.ModeOn(c), Combat.ForkArmorSpikes.Mode => Combat.ForkArmorSpikes.ModeOn(c), _ => c.ActionModes.Contains(m.Mode) };
             list.Add(new { mode = m.Mode, name, icon, on, feat = m.Feat, combat = CombatModes.Contains(m.Mode) });
         }
         return list;
@@ -834,6 +847,10 @@ public static class AbilityRequests
             turnsByComputer = cr != null && Players.ForkPartyControl.TurnSetting(w, pc, cr) == true,
             canUnpossessFamiliar = o == pc && pc.Player is { FamiliarMaster: not null, PartyControl: false },
             canCancelPolymorph = o == pc && CancellablePolymorph(w, pc) != null,
+            canLeavePossession = o == pc && PossessionRequests.CanLeave(w, pc),
+            // request 677: an eye or a hand of one's own that is out
+            severedEye = o == pc && Players.ForkSeveredPart.PartOf(w, pc, Players.ForkSeveredPart.Eye) != null,
+            severedHand = o == pc && Players.ForkSeveredPart.PartOf(w, pc, Players.ForkSeveredPart.Hand) != null,
         };
     }
 
@@ -852,6 +869,7 @@ public static class AbilityRequests
     {
         if (m.Mode == Rules.ForkRun.Mode && !Rules.ForkRaceGaps.Tabletop(w)) return false;   // running: tabletop rules only
         if (m.Mode == Rules.ForkFlight.Mode) return Rules.ForkFlight.HasMode(w, c);         // flying: a fly speed, tabletop rules
+        if (m.Mode == Combat.ForkArmorSpikes.Mode) return Combat.ForkArmorSpikes.HasMode(w, c);   // request 638: while spiked armour is worn
         if (m.Feat >= 0 && !CreatureRules.OwnsFeat(w, c, m.Feat)) return false;
         if (m.Skill >= 0 && !CreatureRules.HasSkill(w, c, m.Skill)) return false;
         if (m.Caster && !c.Classes.Any(cl => cl.Level > 0 && CreatureRules.IsSpellCaster(w, cl.Class))) return false;

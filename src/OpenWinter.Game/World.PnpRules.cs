@@ -73,8 +73,14 @@ public enum PnpRule
     PartyXpFull = 65,
     /// <summary>Putting on and taking off body armour takes the PHB's time (Table 7-6; <see cref="Rules.ForkDonning"/>; request 579). Off unless chosen (it turns every armour change a player makes into minutes, and tests and scripts that change armour would all wait); off: at once, in and out of combat, with no penalty. 66: the third number in OW_PNP_OFF3.</summary>
     ArmourDonning = 66,
-    /// <summary>Massive damage (PHB p.145; <see cref="Rules.ForkMassiveDamage"/>; request 642): 50 damage at once, Fortitude DC 15 or die. Off unless chosen (it changes who survives every big hit). 67: the fourth number in OW_PNP_OFF3.</summary>
-    MassiveDamage = 67,
+    /// <summary>Crafting a mundane item without the right tools costs 2 on the check, and masterwork tools give 2 (PHB p.70; request 619). On unless left out; 66 is ArmourDonning on another line.</summary>
+    CraftTools = 67,
+    /// <summary>A temple NPC identifies relics for 110 gp (an optional service, off unless chosen).</summary>
+    TempleRelicIdentify = 68,
+    /// <summary>Massive damage (PHB p.145; <see cref="Rules.ForkMassiveDamage"/>; request 642): 50 damage at once, Fortitude DC 15 or die. Off unless chosen (it changes who survives every big hit). 69: the sixth number in OW_PNP_OFF3.</summary>
+    MassiveDamage = 69,
+    /// <summary>A base class whose alignment the creature no longer has loses what the PHB says it loses (<see cref="Rules.ForkFallen.OutOfAlignment"/>). Off unless chosen: it takes powers from characters already made.</summary>
+    ExClassAlignment = 70,
 }
 
 public sealed partial class World
@@ -142,7 +148,7 @@ public sealed partial class World
     /// A rule that is left out unless chosen: its bit says it is played, the other way round from the rest, so that a
     /// module or a save that never heard of it leaves it out.
     /// </summary>
-    public static bool PnpOptIn(PnpRule rule) => rule is PnpRule.PartyCarry or PnpRule.PartyLeadership or PnpRule.KoboldRiteFast or PnpRule.PartyXpFull or PnpRule.ArmourDonning or PnpRule.MassiveDamage;
+    public static bool PnpOptIn(PnpRule rule) => rule is PnpRule.PartyCarry or PnpRule.PartyLeadership or PnpRule.KoboldRiteFast or PnpRule.PartyXpFull or PnpRule.ArmourDonning or PnpRule.TempleRelicIdentify or PnpRule.MassiveDamage or PnpRule.ExClassAlignment;
 
     /// <summary>Whether the two words of bits leave that rule out; a number out of range is never left out.</summary>
     public static bool PnpLeftOut(int off, int off2, PnpRule rule, int off3 = 0) => PnpOptIn(rule) != ((int)rule switch

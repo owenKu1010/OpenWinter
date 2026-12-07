@@ -743,7 +743,10 @@ public sealed partial class LevelSteps
                 .ToDictionary(e => e.Key, e => e.Value);
             AssociateRow(box, "Animal companion", Model.CompanionTable, companions, ch.Companion, v => ch.Companion = v, ch.CompanionName, n => ch.CompanionName = n);
         }
-        if (plan.PickCastAdvance)
+        if (plan.ClassAdvanceChoices.Count > 1)   // request 693: one class gives the features and the casting
+            CastAdvanceRow(box, "Class this level raises", plan.ClassAdvanceChoices, ch.ClassAdvance >= 0 ? ch.ClassAdvance : plan.ClassAdvanceChosen,
+                v => { ch.ClassAdvance = v; ch.CastAdvance = -1; });
+        else if (plan.PickCastAdvance)
         {
             bool two = plan.CastAdvanceDivineChoices.Count > 0;
             if (plan.CastAdvanceChoices.Count > 1)

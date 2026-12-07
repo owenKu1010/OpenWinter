@@ -361,6 +361,34 @@ public class ForkRaceSystemsTests
     }
 
     [DataFact]
+    public void AMonsterClassLevelGivesItsFeatsAndCastsAtPartOfItsLevel()
+    {
+        var table = ("fork_monclass",
+            "Class Level HD Race RacialClass RacialHD Str Dex Con Int Wis Cha Natural DR DRPower SR Cold Fire PoisonSave DRBypass Feats CastLevel\r\n"
+            + $"0 {Fighter} 1 1 {Human} {Outsider} 2 0 0 0 0 0 0 0 0 **** 0 0 0 0 **** 5 ****\r\n"
+            + $"1 {Fighter} 2 1 **** **** **** 2 0 0 0 0 0 1 0 **** 0 0 0 4 sword 5;6 1\r\n"
+            + $"2 {Fighter} 3 1 **** **** **** 4 0 0 0 0 0 3 5 2 12 10 100 100 Silver|good 5;6;7 1\r\n"
+            + $"3 {Fighter} 4 1 **** **** **** 4 0 0 0 0 0 3 5 2 12 10 100 100 Silver|good 5;6;7 2\r\n");
+        var w = Make(false, table);
+        var result = CharacterFactory.Build(w, ProgressionTests.Spec(w, Human, Fighter));
+        Assert.True(result.Ok, string.Join("; ", result.Errors));
+        var c = w.Creatures.FromTemplate(Gff.Read(Gff.Write(result.Bic!, "BIC ")));
+        w.Register(c);
+        c.Feats.Remove(6); c.Feats.Remove(7);
+        c.Classes.Single().Level = 3;
+        ForkFeatGifts.Sync(w, c);
+        Assert.True(c.Feats.Contains(6) && c.Feats.Contains(7));
+        c.Classes.Single().Level = 2;
+        ForkFeatGifts.Sync(w, c);
+        Assert.True(c.Feats.Contains(6));
+        Assert.False(c.Feats.Contains(7));                                   // gone with the level
+        Assert.Equal(1, ForkMonsterClass.CasterLevel(w, c, Fighter));
+        c.Classes.Single().Level = 4;
+        Assert.Equal(2, ForkMonsterClass.CasterLevel(w, c, Fighter));        // half of 4
+        Assert.Equal(2, ForkExtraCasterLevels.OwnLevels(w, c, Fighter));
+    }
+
+    [DataFact]
     public void AMonsterClassLevelWithoutAHitDieGivesOnlyWhatTheTableSays()
     {
         var (w, c) = Monster(classic: false);

@@ -46,6 +46,9 @@ public static class LegalCharacterCheck
         s.Skills = new int[Math.Max(c.Skills.Length, w.Resources.TwoDA("skills").RowCount)];
         int carried = 0;
         var outside = ForkClassExtend.GivenOutsideLevels(c);   // caught up at login, owed picks
+        // What templates raise counts in the replay too. The history doesn't say at which level a template came, so only what
+        // raises is taken: a penalty would refuse levels taken before it.
+        var raised = Enumerable.Range(0, 6).Select(a => Math.Max(0, Rules.ForkTemplates.AbilityBonus(w, c, a))).ToArray();
         for (int i = 0; i < history.Count; i++)
         {
             var e = history[i];
@@ -61,6 +64,11 @@ public static class LegalCharacterCheck
             var ranks = e.GetList("SkillList");
             for (int sk = 0; sk < ranks.Count; sk++) if (ranks[sk].GetInt("Rank") is > 0 and var r) ch.Skills[sk] = (int)r;
             // A level taken before fork_classextend replays without it; owed bonus feats it used are offered again.
+            for (int a = 0; a < 6; a++)
+            {
+                if (raised[a] > 0) s.Locals.Ints[Rules.ForkTemplates.ReplayAbilityPrefix + a] = raised[a];
+                if (Rules.ForkTemplates.AbilityFloor(c, a) is > 0 and var floor) s.Locals.Ints[Rules.ForkTemplates.AbilityMinPrefix + a] = floor;
+            }
             s.Locals.Ints[ForkClassExtend.OffLocal] = e.GetInt(ForkClassExtend.MarkField) != 0 ? 0 : 1;
             foreach (var k in s.Locals.Ints.Keys.Where(k => k.StartsWith(ForkClassExtend.OwedLocal, StringComparison.Ordinal)).ToList()) s.Locals.Ints.Remove(k);
             if (e.GetInt(ForkClassExtend.OwedField) is > 0 and var owed) s.Locals.Ints[ForkClassExtend.OwedLocal + cls + "_" + ForkClassExtend.BonusFeat] = (int)owed;
@@ -81,6 +89,7 @@ public static class LegalCharacterCheck
             ch.CastAdvance = e.Has(CreatureRules.CastAdvanceField) ? (int)e.GetInt(CreatureRules.CastAdvanceField)
                 : e.Has(CreatureRules.CastAdvanceDivineField) ? -1 : LevelChoice.CastAdvanceOldWay;
             ch.CastAdvanceDivine = e.Has(CreatureRules.CastAdvanceDivineField) ? (int)e.GetInt(CreatureRules.CastAdvanceDivineField) : -1;
+            ch.ClassAdvance = e.Has(Rules.ForkClassAdvance.Field) ? (int)e.GetInt(Rules.ForkClassAdvance.Field) : LevelChoice.CastAdvanceOldWay;
             if (e.Has("OwSpSwapForget")) { ch.SpellSwapForget = (int)e.GetInt("OwSpSwapForget"); ch.SpellSwapLearn = (int)e.GetInt("OwSpSwapLearn", -1); }
             if (e.Has("OwMantleSwapPrimary")) { ch.MantleSwapPrimary = (int)e.GetInt("OwMantleSwapPrimary"); ch.MantleSwapSecondary = (int)e.GetInt("OwMantleSwapSecondary", -1); }
             var plan = ProgressionRules.Plan(w, s, ch, player: true, carried, checkVariables: false);

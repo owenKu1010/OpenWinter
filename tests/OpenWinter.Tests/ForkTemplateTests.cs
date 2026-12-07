@@ -376,4 +376,54 @@ public class ForkTemplateTests
         Assert.Equal(1, ForkTemplates.Remove(w, pc, "Angel"));
         Assert.Equal(50, pc.GoodEvil);
     }
+
+    /// <summary>F8-81: the handbook's template list says how each is gained (a spread names its source and hit) and whether the PC could.</summary>
+    [DataFact]
+    public void TheCatalogSaysHowEachTemplateIsGained()
+    {
+        var (f, w, pc) = Setup("2DA V2.0\n\n  Label Name Kind LA Types Spread SpreadHit\n" +
+            "0 Biter **** 1 3 **** Bitten bite\n1 Bitten **** 2 2 **** **** ****\n2 Nobody **** 2 1 Dragon **** ****\n");
+        using var _f = f;
+        string json = System.Text.Json.JsonSerializer.Serialize(ForkTemplates.Catalog(w, pc));
+        using var doc = System.Text.Json.JsonDocument.Parse(json);
+        var rows = doc.RootElement.EnumerateArray().ToDictionary(e => e.GetProperty("label").GetString()!);
+        Assert.Equal(3, rows.Count);
+        Assert.Equal("Biter", rows["Bitten"].GetProperty("from")[0].GetString());
+        Assert.Equal("bite", rows["Bitten"].GetProperty("hit").GetString());
+        Assert.Equal(ForkTemplates.Done, rows["Bitten"].GetProperty("can").GetInt32());
+        Assert.Equal(ForkTemplates.WrongRace, rows["Nobody"].GetProperty("can").GetInt32());   // a human is no dragon
+        Assert.Equal(0, rows["Biter"].GetProperty("from").GetArrayLength());
+
+        w.Module.Locals.Ints["OW_RULES_CLASSIC"] = 1;
+        Assert.Empty(ForkTemplates.Catalog(w, pc));
+    }
+
+    /// <summary>F8-82: the host switch, off by default; on, the handbook's pick lays a template the character can take, and nothing else.</summary>
+    [DataFact]
+    public void TheHostSwitchLetsPlayersTakeTemplatesFromTheHandbook()
+    {
+        var (f, w, pc) = Setup("2DA V2.0\n\n  Label Name Kind LA Types Spread SpreadHit\n" +
+            "0 Biter **** 1 3 **** **** ****\n1 Nobody **** 2 1 Dragon **** ****\n");
+        using var _f = f;
+        string Pick(string label) => System.Text.Json.JsonSerializer.Serialize(new { label });
+        Assert.False(ForkTemplates.FreePick(w));
+        OpenWinter.Game.Requests.ClientRequests.Handle(w, pc, "template-pick", Pick("Biter"));
+        Assert.False(ForkTemplates.Has(pc, "Biter"));                     // off: the tabletop rules stand
+
+        Assert.True(ForkTemplates.CanSetFree(w, pc));                     // the single player may switch it
+        OpenWinter.Game.Requests.ClientRequests.Handle(w, pc, "template-free", "{\"on\":1}");
+        Assert.True(ForkTemplates.FreePick(w));
+        OpenWinter.Game.Requests.ClientRequests.Handle(w, pc, "template-pick", Pick("Nobody"));
+        Assert.False(ForkTemplates.Has(pc, "Nobody"));                    // still only what it could take
+        OpenWinter.Game.Requests.ClientRequests.Handle(w, pc, "template-pick", Pick("Biter"));
+        Assert.True(ForkTemplates.Has(pc, "Biter"));
+        Assert.Equal(3, ForkTemplates.TemplateLA(w, pc));
+
+        w.Module.Locals.Ints[ForkTemplates.FreeSwitch] = -1;              // the module decides over the host
+        Assert.False(ForkTemplates.FreePick(w));
+        Assert.False(ForkTemplates.CanSetFree(w, pc));
+        w.Module.Locals.Ints.Remove(ForkTemplates.FreeSwitch);
+        w.Module.Locals.Ints["OW_RULES_CLASSIC"] = 1;                     // never under the classic rules
+        Assert.False(ForkTemplates.FreePick(w));
+    }
 }

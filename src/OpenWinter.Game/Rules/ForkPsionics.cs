@@ -96,6 +96,7 @@ public static class ForkPsionics
     {
         if (ForkFallen.Is(w, c, cls)) return 0;    // request 420: a fallen class manifests nothing
         int level = CreatureRules.ClassLevel(c, cls), lent = AsClass(w, c) == cls ? c.Locals.Ints.GetValueOrDefault(LocalAsLevel) : 0;
+        if (level <= 0 && lent <= 0 && TalentOnly(w, c) == cls) return 1;   // request 667: a talent is manifested at 1st level
         if (level <= 0 && lent <= 0 || BookOf(w, cls) is not { } book) return 0;
         if (level > 0) level = Math.Max(0, level - book.Late);    // a late manifester counts from its first manifesting level
         if (level > 0)
@@ -105,8 +106,22 @@ public static class ForkPsionics
                         if (Raises(w, k.Class, l)) level++;
         int raw = Math.Max(level, lent);
         // request 452: a pact paid takes levels off, but a manifester stays one
-        return raw > 0 && ForkRaceGaps.Tabletop(w) ? Math.Max(1, raw - ForkRacePact.ManifesterPenalty(w, c)) : raw;
+        if (raw > 0 && ForkRaceGaps.Tabletop(w)) raw = Math.Max(1, raw - ForkRacePact.ManifesterPenalty(w, c));
+        // request 668 (XPH Schism): the second mind manifests six levels lower
+        return c.Locals.Ints.GetValueOrDefault(SchismMind) != 0 ? Math.Max(0, raw - 6) : raw;
     }
+
+    /// <summary>
+    /// Request 668, XPH Schism: while the creature int <see cref="Schism"/> is 1 a second mind manifests one more
+    /// standard-action power each round. <see cref="SchismMind"/> is set while it does; <see cref="SchismUsed"/> until the round ends.
+    /// </summary>
+    public const string Schism = "OW_SCHISM", SchismMind = "OW_SCHISM_MIND", SchismUsed = "OW_SCHISM_USED";
+
+    /// <summary>The second mind takes the power: the creature has no standard action left for it (<paramref name="cost"/>: what ActionOf gave).</summary>
+    public static bool SecondMindTakes(World w, Creature c, int spell, int cls, int cost) =>
+        c.Locals.Ints.GetValueOrDefault(Schism) > 0 && c.Locals.Ints.GetValueOrDefault(SchismUsed) == 0
+        && cost == TurnEconomy.None && !TakesRound(w, spell, c, cls)
+        && TurnEconomy.Check(w, c, TurnEconomy.Standard, pnp: ForkClassRules.Pnp(w)) != null;
 
     /// <summary>
     /// A creature that manifests "as a psion of level N" without the class levels (MM2 gem dragons): the creature
@@ -118,6 +133,45 @@ public static class ForkPsionics
     public const string LocalAsClass = "OW_PSI_AS_CLASS", LocalAsLevel = "OW_PSI_AS_LEVEL", LocalAsPowers = "OW_PSI_AS_POWERS";
     /// <summary>fork_psigrant.2da: Class, Level, Spell, PowerLevel: powers a class gives at a class level beyond the powers known (XPH p.143 Elocater's Capable Teleporter).</summary>
     public const string GrantTable = "fork_psigrant";
+
+    /// <summary>Request 667 (XPH Hidden Talent): powers known without a class level in them: "spell:level,...".</summary>
+    public const string LocalTalent = "OW_PSI_TALENT";
+
+    static IEnumerable<(int Spell, int Level)> Talents(Creature c)
+    {
+        foreach (var part in c.Locals.Strings.GetValueOrDefault(LocalTalent, "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            if (part.Split(':') is var bits && int.TryParse(bits[0], out int spell) && spell >= 0)
+                yield return (spell, bits.Length > 1 && int.TryParse(bits[1], out int level) && level > 0 ? level : 1);
+    }
+
+    static void KeepTalents(Creature c, List<(int Spell, int Level)> list)
+    {
+        if (list.Count == 0) c.Locals.Strings.Remove(LocalTalent); else c.Locals.Strings[LocalTalent] = string.Join(',', list.Select(p => p.Spell + ":" + p.Level));
+        c.Locals.Touch(LocalTalent);
+    }
+
+    public static void AddTalent(Creature c, int spell, int level) => KeepTalents(c, Talents(c).Where(p => p.Spell != spell).Append((spell, level)).ToList());
+    public static void RemoveTalent(Creature c, int spell) => KeepTalents(c, Talents(c).Where(p => p.Spell != spell).ToList());
+
+    /// <summary>
+    /// The class a creature with talents but no manifesting class manifests them with: a Charisma manifester's (XPH: Charisma decides), as a 1st-level manifester, with none of that class's power points.
+    /// ClassInvalid for one without talents, or with a manifesting class of its own (its talents go with the best of those).
+    /// </summary>
+    public static int TalentOnly(World w, Creature c)
+    {
+        if (!c.Locals.Strings.ContainsKey(LocalTalent) || !On(w) || AsClass(w, c) != NwRules.ClassInvalid
+            || c.Classes.Any(k => k.Level > 0 && IsManifester(w, k.Class) && !ForkFallen.Is(w, c, k.Class))) return NwRules.ClassInvalid;
+        var t = w.Resources.TwoDA("fork_psionics");
+        int first = NwRules.ClassInvalid;
+        for (int row = 0; row < t.RowCount; row++)
+        {
+            int cls = t.GetInt(row, "Class", -1);
+            if (cls < 0) continue;
+            if (first == NwRules.ClassInvalid) first = cls;
+            if (t.Get(row, "Ability").Trim().Equals("CHA", StringComparison.OrdinalIgnoreCase)) return cls;
+        }
+        return first;
+    }
 
     public static int AsClass(World w, Creature c)
     {
@@ -133,6 +187,7 @@ public static class ForkPsionics
         foreach (var k in c.Classes)
             if (k.Level > 0 && IsManifester(w, k.Class) && !ForkFallen.Is(w, c, k.Class)) { if (k.Class == lent) lent = NwRules.ClassInvalid; yield return k.Class; }
         if (lent != NwRules.ClassInvalid) yield return lent;
+        if (TalentOnly(w, c) is var talent && talent != NwRules.ClassInvalid) yield return talent;   // request 667
     }
 
     static int ListLevel(World w, int cls, int spell) =>
@@ -192,6 +247,9 @@ public static class ForkPsionics
             if ((IsManifester(w, from) ? from : AdvanceTarget(w, c, from)) != cls || !known.Add(spell)) continue;
             yield return (spell, t.GetInt(row, "PowerLevel", 0) is int stated and > 0 ? stated : ListLevel(w, cls, spell));
         }
+        if (c.Locals.Strings.ContainsKey(LocalTalent) && (TalentOnly(w, c) is var only && only != NwRules.ClassInvalid ? only == cls : BestClass(w, c) == cls))
+            foreach (var p in Talents(c))
+                if (known.Add(p.Spell)) yield return p;   // request 667
         if (AsClass(w, c) != cls) yield break;
         foreach (string part in c.Locals.Strings.GetValueOrDefault(LocalAsPowers, "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
@@ -204,7 +262,7 @@ public static class ForkPsionics
     /// <summary>The given and lent powers the creature can manifest now (what its AI may pick from).</summary>
     public static IEnumerable<int> UsableExtraPowers(World w, Creature c)
     {
-        if (!On(w) || c.Locals.Ints.GetValueOrDefault(LocalAsClass) == 0 && w.Resources.TwoDA(GrantTable).RowCount == 0
+        if (!On(w) || c.Locals.Ints.GetValueOrDefault(LocalAsClass) == 0 && w.Resources.TwoDA(GrantTable).RowCount == 0 && !c.Locals.Strings.ContainsKey(LocalTalent)
             && !c.Locals.Strings.ContainsKey(ForkMetaconcert.MembersLocal) && !ForkPowerTheft.Lent(c).Any()) yield break;
         foreach (int cls in ClassesOf(w, c).ToList())
             foreach (var p in ExtraPowers(w, c, cls).ToList())
@@ -235,12 +293,13 @@ public static class ForkPsionics
         int total = 0;
         foreach (int cls in ClassesOf(w, c))
         {
-            if (BookOf(w, cls) is not { } book) continue;
+            if (BookOf(w, cls) is not { } book || TalentOnly(w, c) == cls) continue;   // request 667: a talent brings no class points
             int ml = ManifesterLevel(w, c, cls);
             total += Row(w, book, ml, "PowerPoints") + Math.Max(0, CreatureRules.Modifier(Score(w, c, book) + (book.Ability < 0 ? 0 : ForkBonuses.PowerPointAbility(w, c)))) * ml / 2;   // request 451: Mental Power
         }
         total += InnatePoints(w, c) + (WildTalent(w, c) ? 2 : 0) + TalentPoints(w, c) + ClassBonusPoints(w, c);
         foreach (var lost in LostPowers(w, c)) total -= BaseCost(w, lost.Spell, lost.Level);
+        if (total > 0) total += ForkBonuses.Extra(w, c, "PowerPoints");   // request 630: Azure Talent, only on a reserve there already is
         return Math.Max(0, total);
     }
 
@@ -719,6 +778,28 @@ public static class ForkPsionics
     /// </summary>
     public const string BonusManifest = "OW_BONUS_MANIFEST", ManifestedThisRound = "OW_POWER_THIS_ROUND";
 
+    /// <summary>
+    /// Request 599 (Multitasking, Complete Psionic p.141): a manifestation with the round's extra swift action
+    /// (<see cref="TurnEconomy.ExtraSwift"/>) and one with a normal action cannot both happen in one round, in either order.
+    /// <see cref="ExtraManifested"/> and <see cref="NormalManifested"/> record which was used; the round's end clears them.
+    /// </summary>
+    public const string ExtraManifested = "OW_POWER_EXTRA", NormalManifested = "OW_POWER_NORMAL";
+
+    /// <summary>The swift action <paramref name="cost"/> would be the extra one a script gave (the round's own swift is already used).</summary>
+    public static bool IsExtraAction(Creature c, int cost) =>
+        cost == TurnEconomy.Swift && TurnEconomy.Used(c, TurnEconomy.Swift) && c.Locals.Ints.GetValueOrDefault(TurnEconomy.ExtraSwift) > 0;
+
+    /// <summary>Why a manifestation taking <paramref name="cost"/> is refused now by the extra-action rule (PnP), else null.</summary>
+    public static string? MultitaskRefusal(World w, Creature c, int cost)
+    {
+        if (!ForkClassRules.Pnp(w) || !c.InCombat) return null;
+        if (IsExtraAction(c, cost) && c.Locals.Ints.GetValueOrDefault(NormalManifested) != 0)
+            return "The extra swift action can manifest nothing: a power was already manifested with a normal action this round.";
+        if (!IsExtraAction(c, cost) && c.Locals.Ints.GetValueOrDefault(ExtraManifested) != 0)
+            return "A power was already manifested with the extra swift action: no other action of this round can manifest one.";
+        return null;
+    }
+
     /// <summary>Whether a power taking <paramref name="cost"/> (TurnEconomy) would ride the bonus action now.</summary>
     public static bool BonusReady(World w, Creature c, int cost) =>
         cost is not (TurnEconomy.FullRound or TurnEconomy.Free) && c.Locals.Ints.GetValueOrDefault(BonusManifest) > 0
@@ -728,6 +809,7 @@ public static class ForkPsionics
     public static bool NoteManifest(World w, Creature c, int cost)
     {
         bool bonus = BonusReady(w, c, cost);
+        c.Locals.Ints[IsExtraAction(c, cost) ? ExtraManifested : NormalManifested] = 1;
         if (bonus) c.Locals.Ints.Remove(BonusManifest);
         c.Locals.Ints[ManifestedThisRound] = 1;
         return bonus;
@@ -741,16 +823,20 @@ public static class ForkPsionics
     public static bool ManifestAtOnce(World w, Creature c, int spell, int cls, uint target, Location location)
     {
         int cost = ActionOf(w, spell, c, cls);
-        if (cost is TurnEconomy.None or TurnEconomy.FullRound && (!On(w) || c.Locals.Ints.GetValueOrDefault("PRC_PsiMeta_Quicken") == 0)) return false;
+        bool second = SecondMindTakes(w, c, spell, cls, cost);
+        if (!second && cost is TurnEconomy.None or TurnEconomy.FullRound && (!On(w) || c.Locals.Ints.GetValueOrDefault("PRC_PsiMeta_Quicken") == 0)) return false;
         int with = ClassesOf(w, c).Where(k => (cls < 0 || k == cls) && PowerLevel(w, c, k, BaseOf(w, spell)) >= 1).DefaultIfEmpty(NwRules.ClassInvalid).First();
         if (with == NwRules.ClassInvalid) return false;
-        if (cost is TurnEconomy.None or TurnEconomy.FullRound)          // Quicken Power: a swift action, if this manifestation takes it
+        using var lower = second ? CreatureRules.AddToLocal(c, SchismMind, 1) : null;
+        if (!second && cost is TurnEconomy.None or TurnEconomy.FullRound)          // Quicken Power: a swift action, if this manifestation takes it
         {
             if (FindPowerOf(w, c, with, spell) is not { } quick || (quick.Options & (int)Option.Quicken) == 0) return false;
             cost = TurnEconomy.Swift;
         }
         string? why = c.IsDead || c.Area == null ? ""
             : cost != TurnEconomy.Immediate && w.ActGates.Ask(c).HasFlag(ActHold.Hold) ? "It is not your turn: only an immediate action can be taken now."
+            : second ? null
+            : MultitaskRefusal(w, c, cost) is { } multi ? multi
             : BonusReady(w, c, cost) ? null : TurnEconomy.Check(w, c, cost, pnp: true);
         var on = w.Get(target);
         if (why == null && on != null && on != c)
@@ -768,8 +854,9 @@ public static class ForkPsionics
             if (c.IsPC && why.Length > 0) w.Output?.SendMessage(c, why);
             return true;
         }
-        Spend(w, c, power!.Points);
-        if (!NoteManifest(w, c, cost)) TurnEconomy.Note(w, c, cost);
+        ForkPsiPool.Pay(w, c, power!);
+        if (second) c.Locals.Ints[SchismUsed] = 1;
+        else if (!NoteManifest(w, c, cost)) TurnEconomy.Note(w, c, cost);
         if ((power.Options & (int)Option.Quicken) != 0) c.LastQuickCastAt = w.Time;
         Publish(w, c, power);
         if (!ForkRemoteView.Manifests(w, c, power)) return true;        // 接口 313
@@ -828,12 +915,17 @@ public static class ForkPsionics
         int augment2 = step2 > 0 ? Math.Max(0, Math.Min(c.Locals.Ints.GetValueOrDefault(LocalAugment2), most - cost - augment)) / step2 * step2 : 0;
         // A wild surge's levels augment for nothing (XPH p.33): only what goes past them is paid.
         int paid = cost + augment + augment2 - Math.Min(surge, augment + augment2);
+        // request 630: Midnight Augmentation; the focus can't pay for metapsionics at the same time
+        int cut = options == Option.None ? ForkIncarnum.AugmentCut(w, c, spell, level, augment + augment2 - Math.Min(surge, augment + augment2)) : 0;
+        paid -= cut;
         paid *= factor;
-        if (cost > most || paid > PointsLeft(w, c)) return null;
+        var crystal = ForkPsiPool.Source(w, c, paid);        // request 650: a cognizance crystal that holds it all pays
+        if (cost > most || crystal == null && paid > PointsLeft(w, c)) return null;
         return new Spells.SpellSlot
         {
+            PoolItem = crystal?.Id ?? GameObject.InvalidId,
             Kind = Spells.SlotKind.Power, ClassIndex = classIndex, Class = cls, SlotLevel = level, SpellLevel = level,
-            CasterLevel = ml, Points = paid, Augment = augment, Augment2 = augment2, Choice = ChoiceOf(w, c, spell),
+            CasterLevel = ml, Points = paid, Augment = augment, Augment2 = augment2, AugmentCut = cut, AugmentSpell = spell, Choice = ChoiceOf(w, c, spell),
             Amount = AmountOf(w, c, spell, ml), Split = SplitOf(w, c, spell, ml), Script = powers.Get(row, "Script"), Options = (int)options, Overchannel = over, Surge = surge,
             LentPower = lent ? known : -1,
         };
@@ -894,6 +986,7 @@ public static class ForkPsionics
                 c.Locals.Touch("OW_PSI_SPLIT_" + ability);
             }
         }
+        if (power.AugmentCut > 0) ForkIncarnum.AugmentUsed(w, c, power.AugmentSpell);
         if (options != Option.None)
         {
             // The manifester's own focus first; the psicrystal's when there is none, or more feats than it pays for.

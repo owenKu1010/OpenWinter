@@ -120,7 +120,7 @@ public static class ItemPropertyRules
             if (ip.Type == imm) pct += Cost(w, "iprp_immuncost", "Value", ip.CostTableValue);
             else if (ip.Type == vul) pct -= Cost(w, "iprp_damvulcost", "Value", ip.CostTableValue);
         }
-        return pct + Combat.SavantRules.ImmunityPercent(w, o, damageType) + ForkRaceEnergy.Percent(w, o, damageType);
+        return pct + ForkMaterial.DragonImmunityPercent(w, o, damageType) + Combat.SavantRules.ImmunityPercent(w, o, damageType) + ForkRaceEnergy.Percent(w, o, damageType);
     }
 
     /// <summary>Best damage resistance (HP per hit) from equipped items for one damage type.</summary>
@@ -131,7 +131,7 @@ public static class ItemPropertyRules
             if (ip.Type == prop && (DamageTypeBits(ip.SubType) & damageType) != 0)
                 best = Math.Max(best, Cost(w, "iprp_resistcost", "Amount", ip.CostTableValue));
         best = Math.Max(best, ForkFeatStack.Resistance(w, o, damageType));   // request 637: heritage resistance on top of class and race
-        return Math.Max(Math.Max(Math.Max(best, Combat.ForkClassRules.FeatResistance(w, o, damageType)), ForkMonsterClass.Resistance(w, o, damageType)), Combat.SavantRules.Resistance(w, o, damageType));
+        return Math.Max(Math.Max(Math.Max(Math.Max(Math.Max(best, ForkMaterial.EnergyResist(w, o, damageType)), Math.Max(ForkElemBound.Resist(w, o, damageType), ForkDragonCraft.Resist(w, o, damageType))), Combat.ForkClassRules.FeatResistance(w, o, damageType)), ForkMonsterClass.Resistance(w, o, damageType)), Combat.SavantRules.Resistance(w, o, damageType));
     }
 
     /// <summary>Best damage reduction (soak) from equipped items that a hit of <paramref name="power"/> doesn't overcome.</summary>
@@ -143,6 +143,8 @@ public static class ItemPropertyRules
         int prop = EffectConstants.Of(w)["ITEM_PROPERTY_DAMAGE_REDUCTION"], best = Math.Max(ForkReduction.Innate(w, o, blow), Math.Max(Math.Max(ForkDragons.DamageReduction(w, o, blow.EffectivePower), ForkReduction.OfClass(w, o, blow)), ForkMonsterClass.DamageReduction(w, o, blow)));
         if (o is not Creature c) return best;
         best = Math.Max(best, ForkFeatStack.Reduction(w, o, blow));   // request 637
+        if (blow.Tabletop) best = Math.Max(best, ForkElemBound.Reduction(w, c));   // request 582: stonemeld armour
+        if (blow.Tabletop && blow.StoppedBy(ForkMaterial.ArmorDrBypass(w, c))) best = Math.Max(best, ForkMaterial.ArmorDr(w, c));   // request 581: adamantine, susalian
         // A monster's own reduction is its hide's, a race's is on the skin; by the book what overcomes them is in fork_reduction.2da.
         foreach (var (slot, item) in c.Equipment)
             foreach (var ip in item.Properties)

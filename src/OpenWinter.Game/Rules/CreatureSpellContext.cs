@@ -77,7 +77,8 @@ public static partial class CreatureRules
         int mod = ability >= 0 && !half ? AbilityModifier(w, c, ability) : 0;
         return 10 + level + mod + SpellFocusBonus(w, c, info.SpellId) + (manifest != null ? ForkPsionics.DcBonus(c) : ForkRaceWords.SaveDC(w, c, info, level, info.MetaMagicCast))
             + Nwnx.Plugins.RulesModifiers.SpellSaveDCBonus(w, c, info.SpellId) + ForkMagicBonus(w, c, MagicDc, info.SpellId)
-            + ForkBonuses.ToSpellDc(w, c, ForkDescriptorResistance.Descriptors(w, c, info.SpellId));   // request 421
+            + ForkBonuses.ToSpellDc(w, c, ForkDescriptorResistance.Descriptors(w, c, info.SpellId))   // request 421
+            + (manifest != null || info.SpellLike ? 0 : ForkRuneCircleCasting.SaveDc(w, c, info.SpellId));   // request 534: gnome-song circle
     }
 
     /// <summary>

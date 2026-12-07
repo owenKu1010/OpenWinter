@@ -155,6 +155,33 @@ public class ForkRandomWeatherTests
     }
 
     [DataFact]
+    public void ATornadoHasAFunnelThatGoesWithTheWindAndLeavesWhenItIsOver()          // 接口 542
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (w, area, wx) = Start(f);
+        wx.Dice = sides => sides == 100 ? 100 : sides == 4 ? 4 : sides == 1000 ? 500 : 1;     // a powerful storm, a tornado of 10 minutes, the middle of the area
+        wx.Step(1.1f);
+        Assert.Equal(W.Tornado, Int(area, ForkRandomWeather.WeatherLocal));
+        var funnel = Assert.IsType<OpenWinter.Game.Objects.Placeable>(ForkRandomWeather.FunnelOf(area));
+        Assert.Equal("OW_TORNADO", funnel.Tag);
+        Assert.False(funnel.Locals.Floats.ContainsKey(ForkRandomWeather.PullLocal));        // no table: ForkWindSystem's own reach
+        Assert.Equal(funnel, ForkRandomWeather.FunnelOf(area));                              // one only, however often it is looked at
+        wx.Step(1.1f);
+        Assert.Single(area.Objects.Where(o => o.Tag == "OW_TORNADO"));
+        // it goes the way the wind blows (here 1 degree: east) at 30 mph
+        area.Locals.Ints[ForkRandomWeather.WindDirLocal] = 360;
+        var from = funnel.Position;
+        wx.Step(0.5f);
+        float moved = System.Numerics.Vector2.Distance(new(from.X, from.Y), new(funnel.Position.X, funnel.Position.Y));
+        Assert.InRange(moved, 6.2f, 7.2f);
+        Assert.True(funnel.Position.X > from.X || funnel.Position.X < from.X - 5);           // east, or round to the west side
+        // when the tornado is over the funnel goes
+        w.Clock.AddMilliseconds(11 * (w.Clock.HourMs / 60)); wx.Dice = _ => 1; wx.Step(1.1f);
+        Assert.NotEqual(W.Tornado, Int(area, ForkRandomWeather.WeatherLocal));
+        Assert.Null(ForkRandomWeather.FunnelOf(area));
+    }
+
+    [DataFact]
     public void OneThunderstormInTenBringsATornadoOfItsOwnForItsTime()
     {
         using var f = new ModuleTransitionTests.Fixture();

@@ -38,6 +38,9 @@ public static class RulesToggles
     /// </summary>
     public static bool PnpCritNoStack;
 
+    /// <summary>Haste doesn't speed up casting, even under the classic rules (the host's choice; the tabletop rules do it anyway).</summary>
+    public static bool HasteNoDoubleCast;
+
     /// <summary>PNP 猛力攻击：可选挡位（-N 命中 / +N 伤害，双手或两用手持 +2N，轻型武器无加成）。</summary>
     public static bool PnpPowerAttack;
 

@@ -133,6 +133,7 @@ public static class ChargenData
                 stock = ProgressionRules.IsStockClassRow(c),
                 // How many class variants and alternate features the class has (fork_variant; 0 when the variant system is off): the tag on the class card.
                 variants = variantCounts.GetValueOrDefault(c),
+                templateClass = Rules.ForkTemplateClass.Listed(w, c),   // request 674: the list filter and the card tag
                 // Gives spells: a casting class, or a prestige class whose levels add to a caster level (ArcSpellLvlMod / DivSpellLvlMod). For the list filter.
                 casting = CreatureRules.IsSpellCaster(w, c) || classes.GetInt(c, "ArcSpellLvlMod", 0) > 0 || classes.GetInt(c, "DivSpellLvlMod", 0) > 0,
                 // The tag on the class card, and the classes.2da label the search also finds.
@@ -187,7 +188,7 @@ public static class ChargenData
                 description = Tlk(w, "packages", p, "Description"),
                 @class = packages.GetInt(p, "ClassID", -1),
             }).ToArray(),
-            domains = Enumerable.Range(0, domains.RowCount).Where(d => domains.Get(d, "Label").Length > 0 && domains.Get(d, "Name").Length > 0).Select(d => new
+            domains = Enumerable.Range(0, domains.RowCount).Where(d => domains.Get(d, "Label").Length > 0 && domains.Get(d, "Name").Length > 0 && Rules.ForkBooks.DomainOpen(w, d)).Select(d => new
             {
                 id = d,
                 name = Tlk(w, "domains", d, "Name"),
@@ -377,6 +378,8 @@ public static class ChargenData
                 restore = v.Restore,   // request 417: FULL / PART / NONE, "" when the table doesn't say
                 source = v.Source,     // the book, as fork_variant's Source code ("" when blank)
             }).ToArray(),
+            // Request 693: the class whose features this level raises: send classAdvance.
+            classAdvance = p.ClassAdvanceChoices.Count > 0 ? new { choices = p.ClassAdvanceChoices, chosen = p.ClassAdvance } : null,
             castAdvance = p.CastAdvanceChoices.Count > 0 ? new { choices = p.CastAdvanceChoices, chosen = p.CastAdvance } : null,
             // A class raising one of each kind (ForkCastAdvance "2"): the divine half, sent as castAdvanceDivine (castAdvance is then the arcane half).
             castAdvanceDivine = p.CastAdvanceDivineChoices.Count > 0 ? new { choices = p.CastAdvanceDivineChoices, chosen = p.CastAdvanceDivine } : null,

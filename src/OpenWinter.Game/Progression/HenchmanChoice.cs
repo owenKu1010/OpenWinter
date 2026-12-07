@@ -79,6 +79,10 @@ public static class HenchmanChoice
             plan.Errors.Add(new("prc-feat", "PRC's level-up rules would take this level back for one of the chosen feats.", Feat: f));
     }
 
+    /// <summary>Whether this is a henchman taking another level of a class it already has.</summary>
+    public static bool GoesOn(Creature c, int cls) =>
+        !c.IsPC && c.AssociateType == AssociateService.Henchman && CreatureRules.ClassLevel(c, cls) > 0;
+
     /// <summary>Player rules, except that a henchman goes on in a class of its own that players can't take.</summary>
     public static bool PlayerRules(World w, Creature c, int cls) =>
         c.IsPC || ProgressionRules.IsPlayerClass(w, cls) || CreatureRules.ClassLevel(c, cls) == 0;

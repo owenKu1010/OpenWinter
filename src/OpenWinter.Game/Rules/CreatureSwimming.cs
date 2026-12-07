@@ -55,6 +55,8 @@ public static partial class CreatureRules
         var skills = world.System<Skills.SkillSystem>();
         int skill = skills.Added("Swim");
         int bonus = skill >= 0 ? skills.Bonus(c, skill) : Modifier(c.Abilities[NwRules.AbilityStr]) - ExtraArmourCheckPenalty(world, c) + Combat.ForkClassRules.AbilityCheck(world, c, NwRules.AbilityStr);
+        // Request 582: swimming armour's own penalty comes off both times it was counted.
+        if (ForkElemBound.SwimsFreely(world, c) && c.Equipment.TryGetValue(EquipSlot.Chest, out var free)) bonus += ArmourCheck(world, free) * (skill >= 0 ? 2 : 1);
         return bonus - (skill >= 0 ? ExtraArmourCheckPenalty(world, c) : 0) - LoadCheckPenalty(c);
     }
 
@@ -80,7 +82,7 @@ public static partial class CreatureRules
     /// <summary>A creature that doesn't need to hold its breath under water: the local, the feat, or the Water Breathing spell on it (request 201).</summary>
     public static bool BreathesWater(World world, Creature c) =>
         c.Locals.Ints.GetValueOrDefault("OW_WATERBREATH") != 0 || HasFeat(world, c, WaterBreathingFeat, ignoreUses: true)
-        || WaterBreathFromASpell(world, c) || WaterBreathFromAnItem(world, c, anyAtmosphere: false) || ForkDragons.NeedsNoBreath(world, c);
+        || WaterBreathFromASpell(world, c) || WaterBreathFromAnItem(world, c, anyAtmosphere: false) || ForkDragons.NeedsNoBreath(world, c) || ForkElemBound.BreathesWater(world, c) || ForkDragonCraft.BreathesWater(c);
 
     /// <summary>
     /// Spells whose effects mean breathing water (requests 201, 203): Water Breathing, the nixie's, Swimming the Styx, and

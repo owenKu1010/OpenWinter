@@ -19,8 +19,8 @@ public static partial class CreatureRules
 
     /// <summary>The level of a summoned associate: familiars follow wizard + sorcerer levels, companions the greater of druid and ranger levels.</summary>
     public static int AssociateLevel(Creature c, int associateType) => associateType == NwRules.AssociateFamiliar
-        ? ClassLevel(c, NwRules.ClassWizard) + ClassLevel(c, NwRules.ClassSorcerer)
-        : Math.Max(ClassLevel(c, NwRules.ClassDruid), ClassLevel(c, NwRules.ClassRanger));
+        ? EffectiveClassLevel(c, NwRules.ClassWizard) + EffectiveClassLevel(c, NwRules.ClassSorcerer)
+        : Math.Max(EffectiveClassLevel(c, NwRules.ClassDruid), EffectiveClassLevel(c, NwRules.ClassRanger));
 
     /// <summary>
     /// The same with the levels of classes that stack with them (fork_stack.2da COMPANION / FAMILIAR). Under the tabletop
@@ -34,7 +34,7 @@ public static partial class CreatureRules
     /// <summary><see cref="AssociateLevel(World, Creature, int)"/> before a stronger PnP companion takes its levels off.</summary>
     public static int MasterLevel(World w, Creature c, int associateType) =>
         (associateType != NwRules.AssociateFamiliar && Combat.ForkClassRules.Pnp(w)
-            ? ClassLevel(c, NwRules.ClassDruid) + ClassLevel(c, NwRules.ClassRanger) / 2
+            ? EffectiveClassLevel(c, NwRules.ClassDruid) + EffectiveClassLevel(c, NwRules.ClassRanger) / 2
             : AssociateLevel(c, associateType))
         + (associateType == NwRules.AssociateFamiliar ? 0 : Combat.UltimateRangerRules.CompanionLevels(w, c) + Progression.ForkVariantEffects.CompanionLevels(w, c) + ForkFamiliar.CompanionLevels(w, c))   // 378, 380
         + (w.Resources.TwoDA(Combat.ForkStack.Table).RowCount == 0 ? 0
@@ -79,7 +79,7 @@ public static partial class CreatureRules
 
         // A familiar: the engine's tabletop level (or the classic one), and the classes fork_familiar.2da adds to it.
         int adj = familiar ? 0 : ForkCompanionTables.LevelAdj(w, type);
-        int level = familiar ? ForkFamiliar.Level(w, master) : MasterLevel(w, master, associateType) - adj;
+        int level = (familiar ? ForkFamiliar.Level(w, master) : MasterLevel(w, master, associateType) - adj) + ForkCompanionMod.LevelShift(w, master, familiar, type);   // request 603: a variant's level change
         if (adj > 0 && level < 1)                                     // 280: too strong a companion for this master
         {
             if (master.IsPC) w.Output?.SendMessage(master, CompanionTooStrong);
@@ -103,6 +103,7 @@ public static partial class CreatureRules
             summoned.CurrentHitPoints = summoned.MaxHitPoints = MaxHitPoints(w, summoned);
         if (!familiar) Combat.ForkStack.Empower(w, master, summoned);
         if (!familiar) ForkCompanionTables.Equip(w, summoned, level);
+        ForkCompanionMod.Apply(w, master, summoned, familiar, type);                   // request 603: what a class variant changes in it
         var offset = new Vector3(MathF.Cos(master.Facing + MathF.PI * 0.75f), MathF.Sin(master.Facing + MathF.PI * 0.75f), 0) * 1.5f;
         var pos = master.Position + offset;
         if (area.Walkmesh.GroundHeight(pos.X, pos.Y, pos.Z, 2f) is { } z) pos.Z = z; else pos = master.Position;

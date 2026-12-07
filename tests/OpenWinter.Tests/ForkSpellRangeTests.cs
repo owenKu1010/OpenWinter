@@ -86,4 +86,19 @@ public class ForkSpellRangeTests
         pc.Feats.Add(77);
         Assert.Equal(500 * Foot, SpellTable.Range(w, spell, pc, 3), 3);
     }
+
+    [DataFact]
+    public void AMagicRowOfKindRangeStretchesTheRangeOfAFeatsSpells()
+    {
+        var (f, w, pc) = Setup(); using var _ = f;
+        var source = new MemorySource("fork magic range");
+        source.Set(ResKey.Of("fork_magic", ResType.TwoDA), Encoding.ASCII.GetBytes("2DA V2.0\n\n  Label Feat Kind Bonus\n0 Far 900 RANGE 50\n"));
+        w.Resources.AddFirst(source);
+        w.Resources.ClearCaches();
+        int far = SpellOfRange(w, "L");
+        float plain = SpellTable.Range(w, far, pc, 10);
+        pc.Feats.Add(900);
+        Assert.Equal(plain * 1.5f, SpellTable.Range(w, far, pc, 10), 3);
+    }
 }
+

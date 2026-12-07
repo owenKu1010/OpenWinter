@@ -55,6 +55,8 @@ static class CommandFunctions
     {
         // An invalid target still runs the script, with OBJECT_SELF invalid.
         var target = c.World.Get(c.O(1));
+        // PRC8's specialist-school window, when ours already chose (ForkSchools).
+        if (Rules.ForkSchools.SkipsPrcWindow(c.World, target, c.S(0))) { c.Host.PendingParams.Clear(); return null; }
         var ctx = c.Event.Clone().Set("DirectEventScriptType", 0);
         // Parameters go to the next script only, not to the scripts it runs in turn.
         foreach (var key in ctx.Values.Keys.Where(k => k.StartsWith("param:", StringComparison.Ordinal)).ToList()) ctx.Values.Remove(key);
@@ -177,6 +179,7 @@ static class CommandFunctions
         {
             if (world.Get(Leader) is not { } leader || leader.IsDestroyed) return ActionStatus.Failed;
             if (leader.Area != owner.Area || owner is not Creature me) return ActionStatus.InProgress;
+            if (me.Locals.Ints.GetValueOrDefault(Rules.ForkStay.Local) != 0) return ActionStatus.InProgress;     // request 518: stays where it is
             float d = System.Numerics.Vector2.Distance(new(leader.Position.X, leader.Position.Y), new(owner.Position.X, owner.Position.Y));
             if (_move == null)
             {

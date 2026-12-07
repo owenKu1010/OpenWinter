@@ -11,7 +11,7 @@ namespace OpenWinter.Game.Rules;
 /// </summary>
 public static class ForkSkillIf
 {
-    public const string Local = "OW_SKILL_IF", TakeTenLocal = "OW_TAKE10";
+    public const string Local = "OW_SKILL_IF", TakeTenLocal = "OW_TAKE10", FeatTable = "fork_feat_take10";
 
     /// <summary>
     /// Request 386 (an ape's Climb under threat; tabletop rules only): the creature string OW_TAKE10 lists skills.2da rows
@@ -20,7 +20,12 @@ public static class ForkSkillIf
     /// </summary>
     public static bool TakesTen(World w, Creature c, int skill)
     {
-        if (!Combat.ForkClassRules.Pnp(w) || c.Locals.Strings.GetValueOrDefault(TakeTenLocal) is not { Length: > 0 } list) return false;
+        if (!Combat.ForkClassRules.Pnp(w)) return false;
+        var feats = w.Resources.TwoDA(FeatTable);   // request 605: a feat that lets its holder take 10 on a skill (blank Skill: on all)
+        for (int r = 0; r < feats.RowCount; r++)
+            if (feats.GetInt(r, "Skill", skill) == skill && CreatureRules.HasFeat(w, c, feats.GetInt(r, "Feat", -1), ignoreUses: true)) return true;
+        if (ForkSkillMastery.Takes(w, c, skill)) return true;                      // request 605: the skills a Skill Mastery feat's holder picked
+        if (c.Locals.Strings.GetValueOrDefault(TakeTenLocal) is not { Length: > 0 } list) return false;
         string? label = null;
         foreach (var part in list.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
             if (int.TryParse(part, out int row) ? row == skill : (label ??= w.Resources.TwoDA("skills").Get(skill, "Label")).Equals(part, StringComparison.OrdinalIgnoreCase)) return true;

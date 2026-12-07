@@ -714,6 +714,24 @@ public class ForkCombatApiTests
     // ------------------------------------------------------------------ 90: flanking by position
 
     [DataFact]
+    public void AKinFlankingWithAnImprovedFlankerGetsTheSameExtra()
+    {
+        using var s = new Scene();
+        var foe = s.Foe(1.2f, 0);
+        var ally = s.Spawn(1.2f, 1.4f);
+        s.Enemies(ally, foe);
+        s.Give(ally, EquipSlot.RightHand, s.Make(Longsword));
+        ally.InCombat = foe.InCombat = s.Pc.InCombat = true;
+        s.W.AddToArea(ally, foe.Area!, s.Pc.Position + new Vector3(2.4f, 0, 0), 0, exact: true);   // opposite the attacker
+        var rules = (CreatureCombatRules)s.Combat.Rules;
+        Assert.Equal(0, rules.AllyFlankExtra(s.Pc, foe));
+        ally.Locals.Ints[CreatureCombatRules.FlankAllyExtraLocal] = 2;
+        Assert.Equal(ForkRaceOverlay.TraitRace(ally) == ForkRaceOverlay.TraitRace(s.Pc) ? 2 : 0, rules.AllyFlankExtra(s.Pc, foe));
+        ally.Race = (ushort)(s.Pc.Race == 6 ? 0 : 6);
+        Assert.Equal(0, rules.AllyFlankExtra(s.Pc, foe));                                          // not of the same race
+    }
+
+    [DataFact]
     public void OnTheTabletopAFriendOppositeOrItsDesignatedSquareFlanks()
     {
         using var s = new Scene();
@@ -1041,6 +1059,29 @@ public class ForkCombatApiTests
         TurnEconomy.NewRound(s.Pc);
         Assert.Equal(-1, ForkProne.StandUp(s.W, s.Pc));
         Assert.False(TurnEconomy.Used(s.Pc, TurnEconomy.Move));
+    }
+
+    [DataFact]
+    public void ATrippedCreatureLiesUntilItsNextTurnAndSpendsThatTurnsMoveGettingUp()
+    {
+        using var s = new Scene();
+        var foe = s.Foe(-1.2f, 0);
+        s.Combat.BeginRound(s.Pc);
+        s.Combat.Knockdown(foe, s.Pc);
+        Assert.True(ForkProne.Prone(s.Pc));
+        s.Combat.BeginRound(s.Pc);                                                        // the same instant: not its next turn
+        for (int i = 0; i < 40; i++) s.F.Server.Tick(.1f);                               // past the classic half round
+        Assert.True(ForkProne.Prone(s.Pc));
+        Assert.False(TurnEconomy.Used(s.Pc, TurnEconomy.Move));
+        s.Combat.BeginRound(s.Pc);                                                        // its turn: it gets up on the move action
+        s.F.Server.Tick(.1f);
+        Assert.False(ForkProne.Prone(s.Pc));
+        Assert.True(TurnEconomy.Used(s.Pc, TurnEconomy.Move));
+
+        s.Classic();                                                                      // classic: half a round, whatever the turns
+        s.Combat.Knockdown(foe, s.Pc);
+        for (int i = 0; i < 40; i++) s.F.Server.Tick(.1f);
+        Assert.False(ForkProne.Prone(s.Pc));
     }
 
     [DataFact]
@@ -1807,6 +1848,54 @@ public class ForkCombatApiTests
         Assert.Equal(4, ForkShooting.CoverSave(s.W, foe, s.Pc, null));
         s.W.Module.Locals.Ints[World.PnpOffVariable] = 1 << (int)PnpRule.Positioning;
         Assert.Equal(0, ForkShooting.CoverSave(s.W, foe, s.Pc, null));
+    }
+
+    [DataFact]
+    public void CombatFocusStartsOnTheFirstHitAndGivesTheFormsTheirBonuses()
+    {
+        // PHB2 75-77: focus from the first hit of an encounter, 10 rounds + 1 for each other form, once an encounter.
+        using var s = Weapons();
+        var pc = s.Pc;
+        var foe = s.Foe(2f, 0);
+        var other = s.Foe(-2f, 0);
+        s.Combat.Attack(pc, other);                                                          // Dodge goes to someone else
+        pc.Feats.Add(CombatK.FeatDodge);
+        foreach (int f in new[] { ForkCombatFocus.FeatFocus, ForkCombatFocus.FeatStability, ForkCombatFocus.FeatDefense, ForkCombatFocus.FeatVigor, ForkCombatFocus.FeatAwareness })
+            pc.Feats.Add(f);
+        int will = CreatureRules.SavingThrow(s.W, pc, NwRules.SaveWill);
+        int resist = ForkBodyMods.Bonus(s.W, pc, ForkBodyMods.Trip, true);
+        int ac = s.Combat.Rules.ArmorClass(s.Combat.Rules.Context(foe, pc, null, false, s.Combat.Dice));
+        ForkCombatFocus.OnHit(s.W, pc);
+        Assert.False(ForkCombatFocus.Focused(s.W, pc));                                      // PRC8's version unless the game picks the new one
+        s.W.Module.Locals.Ints[ForkSystems.Variable(ForkCombatFocus.System)] = ForkSystems.New;
+        ForkCombatFocus.OnHit(s.W, pc);
+        Assert.True(ForkCombatFocus.Focused(s.W, pc));
+        Assert.Equal(will + 4, CreatureRules.SavingThrow(s.W, pc, NwRules.SaveWill));        // five forms: +4
+        Assert.Equal(resist + 8, ForkBodyMods.Bonus(s.W, pc, ForkBodyMods.Trip, true));
+        Assert.Equal(ac + 2, s.Combat.Rules.ArmorClass(s.Combat.Rules.Context(foe, pc, null, false, s.Combat.Dice)));   // Dodge against it too, +1
+        Assert.Equal(5, ForkCombatFocus.Blindsight(s.W, pc));
+        Assert.Contains(pc.Effects, e => e.Tag == ForkCombatFocus.Tag && e.Ints[0] == 4);    // Combat Vigor: fast healing 4
+        float until = pc.Locals.Floats[ForkCombatFocus.UntilLocal];
+        Assert.Equal(14 * CombatSystem.RoundSeconds, until - (float)s.W.Time, 2);           // 10 + 4 other forms
+        pc.Locals.Floats[ForkCombatFocus.UntilLocal] = (float)s.W.Time;                     // it ran out
+        ForkCombatFocus.OnHit(s.W, pc);
+        Assert.False(ForkCombatFocus.Focused(s.W, pc));                                      // once an encounter
+        Assert.Equal(will, CreatureRules.SavingThrow(s.W, pc, NwRules.SaveWill));
+        ForkCombatFocus.OnLeave(pc);
+        ForkCombatFocus.OnHit(s.W, pc);
+        Assert.True(ForkCombatFocus.Focused(s.W, pc));                                       // the next encounter
+
+        // Combat Strike: ends the focus for +the forms (six now) to attack and damage this round.
+        Assert.False(ForkCombatFocus.Strike(s.W, pc));                                       // not without the feat
+        pc.Feats.Add(ForkCombatFocus.FeatStrike);
+        Assert.True(ForkClassRules.UseInstantFeat(s.W, pc, ForkCombatFocus.FeatStrike, GameObject.InvalidId, default));
+        Assert.False(ForkCombatFocus.Focused(s.W, pc));
+        Assert.DoesNotContain(pc.Effects, e => e.Tag == ForkCombatFocus.Tag);
+        Assert.Equal(6, ForkBonuses.Total(s.W, pc, "Attack"));
+        Assert.Equal(6, ForkBonuses.Total(s.W, pc, "Damage"));
+        Assert.Equal(will, CreatureRules.SavingThrow(s.W, pc, NwRules.SaveWill));
+        Assert.True(ForkCombatFocus.Strike(s.W, pc));                                        // again: no focus, nothing more
+        Assert.Equal(6, ForkBonuses.Total(s.W, pc, "Attack"));
     }
 
     // ------------------------------------------------------------------ 14: maneuvers and grapples for scripts
@@ -2801,6 +2890,23 @@ public class ForkCombatApiTests
     }
 
     [DataFact]
+    public void AResistanceThatSoaksUpDamageTellsTheAbsorbedEvent()
+    {
+        using var s = new Scene();
+        Script(s.W, "t_abs", "void main() { object m = GetModule(); NWNXPushString(\"AMOUNT\"); NWNXCall(\"NWNX_Events\", \"GetEventData\"); SetLocalString(m, \"took\", NWNXPopString()); NWNXPushString(\"TAG\"); NWNXCall(\"NWNX_Events\", \"GetEventData\"); SetLocalString(m, \"tag\", NWNXPopString()); }");
+        var reg = s.W.System<OpenWinter.Game.Nwnx.NwnxRegistry>();
+        reg.Stack.Push(OpenWinter.Game.Nwnx.NwnxValue.String("t_abs"));
+        reg.Stack.Push(OpenWinter.Game.Nwnx.NwnxValue.String(HitPoints.AbsorbedEvent));
+        Assert.True(reg.Call("Events", "SubscribeEvent"));
+        var m = s.W.Module.Locals;
+        m.Objects["o"] = s.Pc.Id;
+        Run(s, "ApplyEffectToObject(DURATION_TYPE_PERMANENT, TagEffect(EffectDamageResistance(DAMAGE_TYPE_FIRE, 10), \"adapt\"), o); ApplyEffectToObject(DURATION_TYPE_INSTANT, EffectDamage(7, DAMAGE_TYPE_FIRE), o);");
+        s.W.Step(0.5f);
+        Assert.Equal("7", m.Strings["took"]);
+        Assert.Equal("adapt", m.Strings["tag"]);
+    }
+
+    [DataFact]
     public void FistsDoubleAgainstADoorOnlyInAFullAttackWhenSoLimited()
     {
         using var s = new Scene();
@@ -2867,6 +2973,42 @@ public class ForkCombatApiTests
         int with = Hit();
         Assert.True(ForkBonuses.Revoke(s.W, s.Pc, "meld/"));
         Assert.Equal(with - 2, Hit());
+    }
+
+    [DataFact]
+    public void Request626ANaturalAttackComesFromASpecAndTakesBackWithItsSource()
+    {
+        using var s = new Scene();
+        var rules = (CreatureCombatRules)s.Combat.Rules;
+        const int Claw = 71, Fire = 4;
+        var spec = new ForkCombatGrants.NaturalSpec(Claw, 2, 1, 6, AttackBonus: 2, DamageBonus: 2, EnergyDice: 1, EnergyDie: 4, EnergyType: Fire);
+        Assert.False(ForkCombatGrants.GrantNaturalSpec(s.W, s.Pc, "meld/claw", spec with { Die = 0 }));                       // no die
+        Assert.True(ForkCombatGrants.GrantNaturalSpec(s.W, s.Pc, "meld/claw", spec));
+        var kind = Assert.Single(NaturalWeapons.Of(s.W, s.Pc), k => k.Spec != null);
+        Assert.Equal(2, kind.Count);
+        var round = NaturalWeapons.Round(s.W, rules, s.Pc, 0, false);
+        Assert.NotNull(round);
+        var claw = round![0].Weapon!;
+        Assert.Equal("1d6", claw.Locals.Strings[NaturalWeapons.DiceLocal]);
+        Assert.Contains(claw.Properties, p => p.Type == CombatK.IpEnhancement && p.CostTableValue == 2);               // equal bonuses: an enhancement bonus
+        Assert.Contains(claw.Properties, p => p.Type == CombatK.IpDamageBonus && p.SubType == Fire);                    // the 1d4 of fire
+        Assert.True(ForkCombatGrants.Revoke(s.Pc, "meld/"));
+        Assert.DoesNotContain(NaturalWeapons.Of(s.W, s.Pc), k => k.Spec != null);
+    }
+
+    [DataFact]
+    public void Request626DiceOfTypedDamageRollWhenTheBlowLands()
+    {
+        using var s = new Scene();
+        var foe = s.Foe(1.2f, 0);
+        var rules = (CreatureCombatRules)s.Combat.Rules;
+        AttackContext Fist() => rules.Context(s.Pc, foe, null, false, s.Combat.Dice);
+        Assert.Equal(ForkBonuses.Result.Done, ForkBonuses.Grant(s.W, s.Pc, "totem/fire", "Damage|Unarmed,As:Fire,Dice:4", "untyped", 2, "Session"));
+        Assert.Equal(ForkBonuses.Result.BadItem, ForkBonuses.Grant(s.W, s.Pc, "totem/nodice", "Damage|Unarmed,Dice:4", "untyped", 2, "Session"));   // dice need a type
+        Assert.Equal(ForkBonuses.Result.BadItem, ForkBonuses.Grant(s.W, s.Pc, "totem/d7", "Damage|Unarmed,As:Fire,Dice:7", "untyped", 2, "Session"));
+        Assert.Equal(0, ForkBonuses.ToDamage(s.W, s.Pc, Fist()));
+        Assert.Empty(ForkBonuses.TypedDamage(s.W, s.Pc, Fist()));                                  // no dice to roll with: none
+        Assert.Equal(new[] { (CombatK.DamageFire, 7) }, ForkBonuses.TypedDamage(s.W, s.Pc, Fist(), new ScriptedDice().Then(3, 4)).ToArray());
     }
 
     [DataFact]

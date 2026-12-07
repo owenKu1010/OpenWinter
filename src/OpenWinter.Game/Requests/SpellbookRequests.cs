@@ -11,7 +11,7 @@ namespace OpenWinter.Game.Requests;
 /// can show and aim it. Classes that prepare spells also get their memorisation slots and the
 /// spells they could prepare at each level ("spell-memorize" fills or clears a slot).
 /// </summary>
-public static class SpellbookRequests
+public static partial class SpellbookRequests
 {
     /// <summary>Feats that let a caster prepare a spell with a metamagic (METAMAGIC_* bit → FEAT_*).</summary>
     public static readonly (int Meta, int Feat, string Name)[] MetaFeats =
@@ -105,9 +105,33 @@ public static class SpellbookRequests
                 else PrcKnownLearning.OfferPathBonus(w, pc);
                 break;
             case "path": PrcKnownLearning.OfferPathBonus(w, pc); break;
+            case "slameta": SlaMetaBlast(r); break;
             default: return;
         }
         SendBook(r);
+    }
+
+    /// <summary>
+    /// Request 628 from the blast card: {feat, spell (the blast or a shape, its real spell), target or pos} throws it with the spell-like
+    /// ability metamagic feat (ForkSlaMeta). A feat not chosen yet is chosen for the eldritch blast; one chosen for the blast throws any
+    /// of its shapes too (CAr: a shaped blast is still the eldritch blast). Invoker level as the caster level, the blast's equivalent
+    /// spell level with the essence set on it.
+    /// </summary>
+    static void SlaMetaBlast(Request r)
+    {
+        var w = r.World; var pc = r.Player;
+        int feat = r.Int("feat", -1), spell = r.Int("spell", PrcKnownControls.BlastSpell);
+        if (!ForkInvocations.On(w) || !ForkRaceGaps.Tabletop(w) || !PrcKnownControls.IsNativeBlast(spell)) return;
+        int slot = ForkSlaMeta.SlotOf(w, pc, feat, PrcKnownControls.IsNativeBlast);
+        if (slot == 0 && ForkSlaMeta.EmptySlot(w, pc, feat) is > 0 and var empty && ForkSlaMeta.Choose(w, pc, feat, PrcKnownControls.BlastSpell, empty)) slot = empty;
+        if (slot == 0) { w.Output?.SendMessage(pc, "This feat is chosen for another ability, not the eldritch blast."); return; }
+        var target = w.Get(r.Id("target"));
+        var at = r.Element("pos") != null ? new Location(pc.Area.Id, r.Vec("pos"), 0) : target?.Location ?? pc.Location;
+        int essence = pc.Locals.Ints.GetValueOrDefault(PrcKnownControls.Essence1);
+        int level = PrcKnownLearning.Level(w, pc, ForkInvocationsClass.Warlock);
+        int spellLevel = ForkInvocationsCast.PlanFor(w, pc, essence, spell)?.SpellLevel ?? 1;
+        bool cast = ForkSlaMeta.Cast(w, pc, feat, target, at, level, spellLevel, slot, spell);   // the slot keeps the blast; this throw is the shape
+        if (!cast) w.Output?.SendMessage(pc, "The metamagic throw failed: no uses left today, the blast too high a level (the essence or shape at most half your invoker level less 2, less 4 to quicken), or already quickened this round.");
     }
 
     /// <summary>Sets how many extra power points go into each power manifested ({points}). Answers with the spellbook.</summary>
@@ -120,43 +144,69 @@ public static class SpellbookRequests
     }
 
     /// <summary>
-    /// The places the player knows ({pick}: choose that one; {forget}: drop that one). Answers "places": each with its
-    /// index, name, area resref and whether the area is in this module, and the one chosen.
+    /// The places the player knows ({pick}: choose that one; {forget}: drop that one; {rename, name}: rename that one;
+    /// {cancel}: answer a script's question with nothing, request 655). Answers "places": each with its index, name, area
+    /// resref and name, familiarity and whether the area is in this module, and the one chosen.
     /// </summary>
     [ClientRequest("place-pick")]
     static void PlacePick(Request r)
     {
         if (r.Element("forget") != null) ForkPlaces.Remove(r.Player, r.Int("forget", -1));
-        if (r.Element("pick") != null) ForkPlaces.Pick(r.Player, r.Int("pick", -1));
-        var w = r.World;
-        w.Output?.Notify("places", r.Player, new
-        {
-            picked = ForkPlaces.Picked(r.Player),
-            places = ForkPlaces.List(r.Player).Select((p, i) => new { index = i, name = p.Name, area = p.Area, here = ForkPlaces.Where(w, p).Area != GameObject.InvalidId }).ToArray(),
-        }, r.Player);
+        if (r.Element("rename") != null) ForkPlaces.Rename(r.Player, r.Int("rename", -1), r.Str("name"));
+        bool picked = r.Element("pick") != null && ForkPlaces.Pick(r.Player, r.Int("pick", -1));
+        SendPicks(r.World, r.Player, r.Player, ForkPickAsk.Places, false);
+        // request 692: a vehicle waiting for its destination takes the answer
+        if ((picked || r.Element("cancel") != null) && ForkVehicles.Answered(r.World, r.Player, picked ? ForkPlaces.Picked(r.Player) : -1)) return;
+        if (picked || r.Element("cancel") != null) ForkPickAsk.Answered(r.World, r.Player, ForkPickAsk.Places);
     }
 
-    /// <summary>Picks what a power is manifested with ({spell, value}: a Value of the power's choices). Answers with the spellbook.</summary>
-    /// <summary>接口 196: the creatures the character knows of (Rules.ForkKnownCreatures): {pick} chooses one, {forget} drops one; answers known-creatures.</summary>
+    /// <summary>接口 196: the creatures the character knows of (Rules.ForkKnownCreatures): {pick} chooses one, {forget} drops one, {cancel} as for places; answers known-creatures.</summary>
     [ClientRequest("creature-pick")]
     static void CreaturePick(Request r)
     {
         var c = Rules.ForkRemoteView.BodyOf(r.Player) ?? r.Player;
-        ForkKnownCreatures.NoteParty(r.World, c);
         if (r.Element("forget") != null) ForkKnownCreatures.Remove(c, r.Int("forget", -1));
-        if (r.Element("pick") != null) ForkKnownCreatures.Pick(c, r.Int("pick", -1));
-        var party = Society.PartyService.Of(r.World).PartyOf(c).Select(m => m.Id).ToHashSet();
-        r.World.Output?.Notify("known-creatures", r.Player, new
+        bool picked = r.Element("pick") != null && ForkKnownCreatures.Pick(c, r.Int("pick", -1));
+        SendPicks(r.World, c, r.Player, ForkPickAsk.Creatures, false);
+        if (picked || r.Element("cancel") != null) ForkPickAsk.Answered(r.World, c, ForkPickAsk.Creatures);
+    }
+
+    /// <summary>Sends the character's list of places or known creatures to its player; ask: a script waits for the choice (request 655).</summary>
+    internal static void SendPicks(World w, Creature c, Creature player, int kind, bool ask)
+    {
+        if (kind == ForkPickAsk.Places)
         {
+            w.Output?.Notify("places", player, new
+            {
+                ask,
+                picked = ForkPlaces.Picked(c),
+                places = ForkPlaces.List(c).Select((p, i) =>
+                {
+                    var at = ForkPlaces.Where(w, p);
+                    return new
+                    {
+                        index = i, name = p.Name, area = p.Area, areaName = (w.Get(at.Area) as Areas.Area)?.DisplayName(w.Resources.Talk) ?? "",
+                        familiarity = p.Familiarity, here = at.Area != GameObject.InvalidId,
+                    };
+                }).ToArray(),
+            }, player);
+            return;
+        }
+        ForkKnownCreatures.NoteParty(w, c);
+        var party = Society.PartyService.Of(w).PartyOf(c).Select(m => m.Id).ToHashSet();
+        w.Output?.Notify("known-creatures", player, new
+        {
+            ask,
             picked = ForkKnownCreatures.Picked(c),
             creatures = ForkKnownCreatures.List(c).Select((k, i) =>
             {
-                var found = ForkKnownCreatures.Find(r.World, k);
-                return new { index = i, name = k.Name, area = found?.Area?.DisplayName(r.World.Resources.Talk) ?? "", here = found != null, party = found != null && party.Contains(found.Id) };
+                var found = ForkKnownCreatures.Find(w, k);
+                return new { index = i, name = k.Name, area = found?.Area?.DisplayName(w.Resources.Talk) ?? "", here = found != null, party = found != null && party.Contains(found.Id) };
             }).ToArray(),
-        }, r.Player);
+        }, player);
     }
 
+    /// <summary>Picks what a power is manifested with ({spell, value}: a Value of the power's choices). Answers with the spellbook.</summary>
     /// <summary>接口 197: the amount a power is manifested with ({spell, value}; kept within fork_powers AmountMin..AmountMax as it is manifested).</summary>
     [ClientRequest("psi-amount")]
     static void PowerAmount(Request r)
@@ -656,6 +706,9 @@ public static class SpellbookRequests
             return flat;
         }
         var list = CreatureRules.CasterLevelSources(w, c, cls).Select(x => new LevelSource("class", x.Source, x.Levels)).ToList();
+        // Practiced Spellcaster the engine already counted (SpellSlots.ClassCasterLevel): listed here, so PrcCasterLevel.Always doesn't add it again.
+        if (CreatureRules.PracticedSpellcaster(w, c, cls, CreatureRules.CasterLevel(w, c, cls), out _) is > 0 and var practiced)
+            list.Add(new LevelSource("practiced", "", practiced));
         if (mod != 0) list.Add(new LevelSource("mod", "", mod));
         return list;
     }
@@ -731,9 +784,12 @@ public static class SpellbookRequests
         // 招式（真实效果 spell）→ 招式等级 / 流派，给 info 里的「N 环 · XX流」用
         var maneuverLevels = new Dictionary<int, (int Level, string Discipline)>();
         var classes = new List<object>();
-        for (int ci = 0; ci < c.Classes.Count; ci++)
+        // request 667: a talent's powers show under the class they are manifested with, which the creature has no level in
+        var listed = c.Classes.ToList();
+        if (ForkPsionics.TalentOnly(w, c) is var talent && talent != NwRules.ClassInvalid && listed.All(k => k.Class != talent)) listed.Add(new CreatureClass { Class = talent });
+        for (int ci = 0; ci < listed.Count; ci++)
         {
-            var cl = c.Classes[ci];
+            var cl = listed[ci];
             // 武术职业没有法术，但九剑招式要显示在书里，所以也列进来
             var manifest = ForkPsionics.BookOf(w, cl.Class);   // the fork's psionics: powers and points, no slots
             bool prcPsi = manifest == null && PrcPsionics.Active(w, cl.Class); // PRC8's psionics: powers cast by their feats
@@ -771,7 +827,7 @@ public static class SpellbookRequests
                     {
                         used.Add(spell);
                         // how many more times at this level's plain cost; 0 for a power that can't be manifested
-                        bool can = ForkPsionics.FindPower(w, c, ci, spell) != null;
+                        bool can = ForkPsionics.FindPowerOf(w, c, cl.Class, spell) != null;
                         // choices: what the power is manifested with (label strref, value) and the one picked; augment2: points per step of the second augmentation; action: 3 swift, 4 immediate; amount: {min, max, value} of the number entered (psi-amount), null for none
                         entries.Add(new
                         {
@@ -807,7 +863,10 @@ public static class SpellbookRequests
                         {
                             used.Add(shown);
                             // ForkAtWill: an ordinary cast of the known spell, no slot spent; without it PRC8's feat casts it
-                            entries.Add(new { spell = shown, meta = 0, ready = sequence ? 0 : 1, total = 1, psiFeat = atWill ? 0 : Math.Max(0, feat), psiSub = atWill ? 0 : sub, atWill = true, sequence });
+                            // A16 native truename / shadow magic: resist (Law of Resistance today), uses/usesMax (-1 at will), mode (1 arcane 2 spell-like 3 supernatural); null under PRC8
+                            var card = PrcKnownControls.CardOf(w, c, cl.Class, shown, level);
+                            entries.Add(new { spell = shown, meta = 0, ready = sequence ? 0 : 1, total = 1, psiFeat = atWill ? 0 : Math.Max(0, feat), psiSub = atWill ? 0 : sub, atWill = true, sequence,
+                                resist = card.Resist, uses = card.Uses, usesMax = card.UsesMax, mode = card.Mode });
                         }
                     }
                 }
@@ -923,6 +982,7 @@ public static class SpellbookRequests
                 spellDc = SpellDc(w, c, cl.Class, manifest),
                 prcPsi = prcPsi ? PrcPsionics.State(w, c) : null,
                 knownControls = prcKnown ? PrcKnownControls.State(w, c, cl.Class, used) : null,
+                pseudoDomain = PseudoDomainPanel.State(w, c, cl.Class, used),   // 552: a spontaneous caster's domains
                 // what is still owed, learnt from the book (no PRC8 window): by group for a truenamer's lexicons
                 knownLearn = knownLearn is { Count: > 0, Choices.Count: > 0 } ? new
                 {

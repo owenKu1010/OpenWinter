@@ -451,6 +451,10 @@ public sealed class GameplaySettings
     /// <summary>Party control (a fork addition, a test version): the player may take direct control of her own companions.
     /// Off until it is finished; a module that sets OW_PARTY_CONTROL itself decides. Works under both rule sets.</summary>
     public bool PartyControl { get; set; }
+    /// <summary>F8-82: players may take any template they can from the Adventurer's Handbook (tabletop templates only); off by
+    /// default, as the tabletop rules give templates only at creation or in play. A new game takes it; a module variable
+    /// (OW_TEMPLATE_FREE) decides over it.</summary>
+    public bool FreeTemplates { get; set; }
     /// <summary>"Don't remind me again" on the character selection screen's note about the two rule sets.</summary>
     public bool HideRulesNotice { get; set; }
     /// <summary>"Don't remind me again" on the reminder, on entering the game, that the character's classes have a panel.</summary>
@@ -482,12 +486,16 @@ public sealed class GameplaySettings
     public bool PnpExpertise { get; set; }
     /// <summary>DND3R 重击范围扩大不叠加（锐锋/冲击武器/精通重击只算一次，武器大师的 Ki Critical 仍叠加）。</summary>
     public bool PnpCritNoStack { get; set; }
+    /// <summary>Haste does not speed up casting (one spell a round, as in 3.5), under either rule set. Off: as the rules in force say.</summary>
+    public bool HasteNoDoubleCast { get; set; }
     /// <summary>Tabletop rules: neutral clerics convert prepared spells into inflict spells instead of cures (the host's).</summary>
     public bool NeutralClericsInflict { get; set; }
     /// <summary>The parts of the tabletop rules left out (the host's): a bit for each PnpRule.</summary>
     public int PnpOff { get; set; }
     /// <summary>The same for PnpRule 32–63 (bit 0 is rule 32); an older settings file has none (all on).</summary>
     public int PnpOff2 { get; set; }
+    /// <summary>The same for PnpRule 64 and up (bit 0 is rule 64); an older settings file has none.</summary>
+    public int PnpOff3 { get; set; }
     /// <summary>Read Steam Workshop subscriptions (override folders and haks).</summary>
     public bool Workshop { get; set; } = true;
     /// <summary>Read the patch haks of the user folder's userpatch.ini.</summary>

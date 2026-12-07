@@ -63,7 +63,9 @@ public static class ForkClassRules
     {
         if (target is not Creature || skill < 0) return 0;
         string label = w.Resources.TwoDA("skills").Get(skill, "Label");
-        return ForkFavoredEnemy.SkillBonus(w, c, target, skill) + TableSkillBonus(w, c, target, label);
+        int hunted = ForkFavoredEnemy.SkillBonus(w, c, target, skill);
+        if (hunted > 0) hunted += Rules.ForkBonuses.Extra(w, c, "FavoredSkill");   // request 630: Azure Enmity
+        return hunted + TableSkillBonus(w, c, target, label);
     }
 
     /// <summary>
@@ -94,7 +96,7 @@ public static class ForkClassRules
         int count = 0, levels = 0;
         foreach (var cls in c.Classes.Select(x => x.Class).Distinct())
         {
-            int level = CreatureRules.ClassLevel(c, cls);
+            int level = CreatureRules.EffectiveClassLevel(c, cls);
             var t = CreatureRules.ClassTable(w, cls, "FeatsTable");
             for (int i = 0; i < t.RowCount; i++)
             {
@@ -247,7 +249,7 @@ public static class ForkClassRules
             // Tabletop rules: a companion's row resists what the bonded dragon breathes, whatever element was picked.
             int type = table.GetInt(i, "Companion", 0) == 1 && Pnp(w) ? ForkCompanion.BreathType(c) : table.GetInt(i, "Type", 0);
             if ((type & damageType) != 0 && table.GetInt(i, "Amount", 0) > best
-                && CreatureRules.ClassLevel(c, table.GetInt(i, "Class", -1)) >= table.GetInt(i, "MinLevel", 1)
+                && CreatureRules.EffectiveClassLevel(c, table.GetInt(i, "Class", -1)) >= table.GetInt(i, "MinLevel", 1)
                 && CreatureRules.HasFeat(w, c, table.GetInt(i, "Feat", -1), ignoreUses: true)) best = table.GetInt(i, "Amount", 0);
         }
         return best;
@@ -282,7 +284,7 @@ public static class ForkClassRules
         var table = w.Resources.TwoDA("fork_levelUses");
         for (int i = 0; i < table.RowCount; i++)
             if (table.GetInt(i, "Feat", -1) == feat)
-                return (CreatureRules.ClassLevel(c, table.GetInt(i, "Class", -1)) + table.GetInt(i, "Add", 0)) / Math.Max(1, table.GetInt(i, "Div", 1)) * Math.Max(1, table.GetInt(i, "Mult", 1));
+                return (CreatureRules.EffectiveClassLevel(c, table.GetInt(i, "Class", -1)) + table.GetInt(i, "Add", 0)) / Math.Max(1, table.GetInt(i, "Div", 1)) * Math.Max(1, table.GetInt(i, "Mult", 1));
         return uses;
     }
 
@@ -466,6 +468,7 @@ public static class ForkClassRules
     {
         if (feat == FiveFootStep.Feat) FiveFootStep.Take(w, c, w.Get(target) is { } at ? at.Position : location.Position);
         else if (feat == FeatTurnDoubleWeapon) TurnDoubleWeapon(w, c);
+        else if (feat == ForkCombatFocus.FeatStrike && ForkCombatFocus.Strike(w, c)) { }   // PHB2 Combat Strike, the new version
         else if (feat == ForkCompanion.FeatKnack && Pnp(w) && ForkCompanion.KnackSpell(c) < 0) w.Scripts?.Run(ForkCompanion.KnackPickScript, c.Id);
         else return ForkManeuvers.Use(w, c, feat, target);
         return true;
@@ -517,7 +520,7 @@ public static class ForkClassRules
     /// Constitution checks for breath. A grapple check is not an ability check and only takes the penalty.
     /// </summary>
     public static int AbilityCheck(World w, Creature c, int ability, bool rolled = false) =>
-        AbilityCheckPenalty(c) + Rules.ForkBonuses.ToCheck(w, c, ability)
+        AbilityCheckPenalty(c) + Rules.ForkBonuses.ToCheck(w, c, ability) + Rules.ForkRelicEffects.Check(w, c, ability)   // request 651
         + (rolled ? Rules.ForkRaceFeats.TakeFavor(w, c, Rules.ForkRaceFeats.FavorCheck) + Rules.ForkOnceBonus.TakeCheck(w, c, ability) + Rules.ForkLuck.TakeLuck(w, c, Rules.ForkLuck.Check) : 0);
 
     /// <summary>The tripper's choice after a failed trip (a feat on the bar toggles it): drop the weapon, or fall.</summary>

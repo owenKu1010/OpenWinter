@@ -140,6 +140,7 @@ public sealed class AttackAction : GameAction
         // An attacker that failed its Will save against the target's sanctuary drops the attack (nwserver, cond_misc).
         if (t is Creature protectedTarget && world.System<Society.PerceptionSystem>().SanctuaryBars(c, protectedTarget))
         { combat.Stop(c); return ActionStatus.Failed; }
+        if (Rules.ForkTemplateVampire.WardedFrom(world, c, Target)) { combat.Stop(c); return ActionStatus.Failed; }   // request 672
         // A dazed creature (still commandable) drops an attack order (nwserver, condition_actions daze.attack.action).
         if (c.Player?.IsAreaLoading != true && !CombatSystem.CanAttack(c)) { combat.Stop(c, leaveCombat: false); return ActionStatus.Failed; }
         // A player target still loading this area is waited for, not given up.

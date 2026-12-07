@@ -93,6 +93,24 @@ public static class PrcRites
         ["inf_armor_enh"] = "Armor Enhancement",
         ["inf_weapon_aug"] = "Weapon Augmentation",
         ["prc_domain_conv"] = "Choose the option to cast",
+        // The rest of PRC8's dynamic conversations (the user 12-07 「繼續做下一批」): the spellbook and learning fallbacks the
+        // native windows mostly replace, the familiar and school picks, augmentation, crafting, the cohort, runescars, the
+        // template wand and two places (the crater's cleft, the maze). moi_rebindcnv and sarc_stone have no script in PRC8.
+        ["prc_s_spellb"] = "Prepare spells",
+        ["prc_s_spellgain"] = "Unlearn a spell",
+        ["prc_pnp_fam_conv"] = "Choose a familiar",
+        ["prc_pnp_school"] = "Specialist school",
+        ["psi_powconv"] = "Learn powers",
+        ["psi_augment_conv"] = "Augmentation",
+        ["tob_moveconv"] = "Learn maneuvers",
+        ["tob_etbl_conv"] = "Eternal Blade: choose a maneuver",
+        ["prc_craft"] = "Crafting",
+        ["forge_conv"] = "Forge",
+        ["rune_convb"] = "Runescars",
+        ["prc_cohort_convo"] = "Your cohort",
+        ["wnd_tmpl_conv"] = "Wand of templates",
+        ["bdd_cave_conv"] = "The crater's cleft",
+        ["prc_maze_convo"] = "The maze",
     };
 
     /// <summary>The system of a one-time choice whose prefix does not tell it.</summary>
@@ -111,6 +129,10 @@ public static class PrcRites
         ["sp_cnv_trures"] = "divine", ["ep_cnv_risres"] = "divine", ["sp_cnv_bldmartyr"] = "divine", ["prc_ur_siphoncnv"] = "divine",
         ["prc_domain_conv"] = "divine",
         ["prc_nbl_favorcnv"] = "choice", ["codi_s2_ancdaic"] = "choice", ["prc_metabrth_cnv"] = "choice",
+        ["prc_s_spellb"] = "spellbook", ["prc_s_spellgain"] = "spellbook", ["prc_pnp_fam_conv"] = "arcane", ["prc_pnp_school"] = "arcane",
+        ["psi_powconv"] = "psionic", ["psi_augment_conv"] = "psionic", ["prc_craft"] = "craft", ["forge_conv"] = "craft",
+        ["rune_convb"] = "choice", ["prc_cohort_convo"] = "choice", ["wnd_tmpl_conv"] = "choice", ["bdd_cave_conv"] = "choice",
+        ["prc_maze_convo"] = "choice",
     };
 
     static readonly Dictionary<uint, string> Shown = new();

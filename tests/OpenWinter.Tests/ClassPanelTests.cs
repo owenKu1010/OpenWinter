@@ -23,7 +23,7 @@ public class ClassPanelTests
     {
         using var f = new ModuleTransitionTests.Fixture();
         var (session, _) = f.Join("Plain");
-        Assert.Empty(ClassPanels.Describe(f.Server.World, session.Creature!));
+        Assert.All(ClassPanels.Describe(f.Server.World, session.Creature!), g => Assert.StartsWith(ClassPanels.GenericPrefix, g.Id));   // only a plain class page
     }
 
     [DataFact]
@@ -496,7 +496,7 @@ public class ClassPanelTests
         Assert.False(Row(g, "Steal Spell").On); Assert.Equal(-1, Row(g, "Steal Spell").Sub);   // off: the choices are asked for
         Assert.True(Row(g, "Absorb Spell").On);                                         // on unless turned off
         Assert.False(HasRow(g, "Let all stolen spells go"));
-        Assert.False(HasRow(g, "Steal Spell Resistance"));
+        Assert.Equal("You don't have this ability yet.", Row(g, "Steal Spell Resistance").Value);   // not there yet: it says so
         Assert.Equal(pc.Classes.Sum(c => c.Level), Row(g, "Stolen spell levels held").Max);
 
         ints["OW_STH_MODE"] = 3; ints["OW_STH_ENERGY"] = 256; ints["OW_STH_NOABSORB"] = 1; ints["OW_STH_FUEL"] = 1;
@@ -670,5 +670,93 @@ public class ClassPanelTests
 
         pc.Locals.Strings[ForkTemplates.ListLocal] = "LycanNatWolf";                           // born to it: no check
         Assert.Equal("You change at will.", Row(ClassPanels.Lycanthrope(w, pc)!, "Control Shape").Value);
+    }
+
+    [DataFact]
+    public void TheClassQuestsGroupReadsTheLedgerAndOffersTheWayIn()
+    {
+        const string table = "2DA V2.0\n\n    Quest    Class    Title    Desc    Progress    Steps    Done    Feat    NeedFeat\n0    testq    0    ****    ****    ****    2    ****    27520    ****\n";
+        OpenWinter.Aurora.Resources.ResMan.BuiltInTables["fork_questrow"] = _ => table;
+        try
+        {
+            using var f = new ModuleTransitionTests.Fixture();
+            var (session, _) = f.Join("Quester");
+            var w = f.Server.World; var pc = session.Creature!;
+            var g = ClassPanels.ClassQuests(w, pc)!;
+            Assert.Equal("Go to the trial", g.Rows.Last().Label);
+            Assert.Equal(27520, g.Rows.Last().Feat);                                    // the button is on offer before the quest is taken
+            Assert.True(ClassPanels.Offers(w, pc, 27520));
+            Assert.False(ClassPanels.Offers(w, pc, 27521));                             // a feat no button offers can't be asked for
+            var ledger = new Item { Tag = ClassPanels.QuestLedgerTag };
+            ledger.Locals.Ints["ZQ_testq"] = 2;
+            pc.Equipment[EquipSlot.Neck] = ledger;
+            g = ClassPanels.ClassQuests(w, pc)!;
+            Assert.DoesNotContain(g.Rows, r => r.Kind == PanelRowKind.Action);          // done: no way in
+        }
+        finally { OpenWinter.Aurora.Resources.ResMan.BuiltInTables.TryRemove("fork_questrow", out _); }
+    }
+
+    [DataFact]
+    public void EveryClassGetsAPageOfItsOwnWithLevelButtonsAndATone()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (session, _) = f.Join("Barb");
+        var w = f.Server.World; var pc = session.Creature!;
+        pc.Classes.Clear();
+        pc.Classes.Add(new CreatureClass { Class = 0, Level = 6 });                      // Barbarian: no section of its own
+        var table = CreatureRules.ClassTable(w, 0, "FeatsTable");
+        for (int i = 0; i < table.RowCount; i++)
+            if (table.GetInt(i, "List", -1) == 3 && table.GetInt(i, "GrantedOnLevel", 99) <= 6 && table.GetInt(i, "FeatIndex", -1) is >= 0 and var feat && !pc.Feats.Contains(feat)) pc.Feats.Add(feat);
+        var g = ClassPanels.Describe(w, pc).Single(x => x.Id.StartsWith(ClassPanels.GenericPrefix));
+        Assert.Equal("martial", g.Tone);
+        Assert.Equal("6", Row(g, "Class level").Args[0]);
+        Assert.Contains(g.Rows, r => r.Kind == PanelRowKind.Action && r.Feat >= 0);       // the rage: a button
+        Assert.Equal(g.Rows.Where(r => r.Feat >= 0).Select(r => r.Feat).Distinct().Count(), g.Rows.Count(r => r.Feat >= 0));   // none twice
+    }
+
+    [Fact]
+    public void AMissingDeedDoesNotHideTheQuestThatGivesIt()
+    {
+        var deed = new OpenWinter.Game.Progression.ClassPrerequisite { Row = 0, Type = "DEED", Met = false };
+        var skill = new OpenWinter.Game.Progression.ClassPrerequisite { Row = 1, Type = "SKILL", Met = true };
+        Assert.True(ClassPanels.QuestOpen([deed, skill]));
+        skill.Met = false;
+        Assert.False(ClassPanels.QuestOpen([deed, skill]));                                  // anything else still missing keeps it hidden
+    }
+
+    [DataFact]
+    public void TheDeedsListSaysHowFarEachHasCome()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (session, _) = f.Join("Deeds");
+        var w = f.Server.World; var pc = session.Creature!;
+        var source = new OpenWinter.Game.Persistence.MemorySource("class deeds");
+        void Table(string name, string text) => source.Set(OpenWinter.Aurora.Resources.ResKey.Of(name, OpenWinter.Aurora.Resources.ResType.TwoDA),
+            System.Text.Encoding.ASCII.GetBytes(text.Replace("|", ((char)10).ToString())));
+        Table("classes", "2DA V2.0||   Label Name PlayerClass PreReqTable|0 Delver 1 1 zdp_delv|1 Slayer 1 1 zdp_kill|2 Hidden 1 1 zdp_skill|3 Plain 1 1 ****|");
+        Table("zdp_delv", "2DA V2.0||   LABEL ReqType ReqParam1 ReqParam2|0 Under UNDERGROUND 0 ****|");
+        Table("zdp_kill", "2DA V2.0||   LABEL ReqType ReqParam1 ReqParam2|0 Kills DEED THRICE ****|");
+        Table("zdp_skill", "2DA V2.0||   LABEL ReqType ReqParam1 ReqParam2|0 Kills DEED THRICE ****|1 Bab BAB 30 ****|");
+        Table("fork_deed", "2DA V2.0||   Deed Event Param Count Party Area Text|0 THRICE KillType tag:fiend 3 0 1 ****|");
+        w.Resources.AddFirst(source);
+        w.Resources.ClearCaches();
+        pc.Classes.Clear();
+        pc.Classes.Add(new CreatureClass { Class = 3, Level = 5 });
+
+        var g = ClassPanels.ClassDeeds(w, pc)!;
+        Assert.Equal(2, g.Rows.Count(r => r.Label == "Class"));                       // the third class lacks something else and has no tally yet
+        Assert.Contains(g.Rows, r => r.Label == "Underground experience this week" && r.Args[0] == "0");
+        Assert.Contains(g.Rows, r => r.Label == "Days without sunlight" && r.Args[1] == "336");
+        Assert.Contains(g.Rows, r => r.Label == "Deed progress" && r.Args.SequenceEqual(new[] { "0", "3" }));
+        Assert.Contains(g.Rows, r => r.Label == "Deed asked" && r.Value == "Slay a creature of the kind the class asks for.");
+
+        pc.Locals.Ints[ForkDeedTable.Local("THRICE") + ForkDeedTable.CountSuffix] = 2;
+        g = ClassPanels.ClassDeeds(w, pc)!;
+        Assert.Equal(3, g.Rows.Count(r => r.Label == "Class"));                       // a tally begun shows the class too
+        Assert.Contains(g.Rows, r => r.Label == "Deed progress" && r.Args.SequenceEqual(new[] { "2", "3" }));
+
+        Assert.True(ForkDeedTable.Mark(w, pc, "THRICE"));
+        g = ClassPanels.ClassDeeds(w, pc)!;
+        Assert.Contains(g.Rows, r => r.Label == "Deed progress" && r.Value == "Done");
     }
 }

@@ -281,9 +281,12 @@ public sealed class PerceptionSystem : IWorldSystem
         var seen = new HashSet<uint>();
         var heard = new HashSet<uint>();
         Ranges(c, out float sight, out float hearing);
-        hearing = MathF.Max(hearing, Math.Max(Rules.ForkSenses.PinpointFeet(_world, c), Combat.ForkRogueClassRules.Blindsense(_world, c)) * Rules.CreatureRules.FeetToMeters);
+        // 接口 517: a viewpoint that gives only sight and hearing (remote sensing) has no blindsense, blindsight, tremorsense or other special sense.
+        bool sightOnly = Rules.ForkRemoteView.SightOnly(_world, c);
+        int pinpoint = sightOnly ? 0 : Math.Max(Rules.ForkSenses.PinpointFeet(_world, c), Combat.ForkRogueClassRules.Blindsense(_world, c));
+        hearing = MathF.Max(hearing, pinpoint * Rules.CreatureRules.FeetToMeters);
         float dimSight = Rules.ForkDimSight.ObserverRange(_world, c, sight);
-        float tremor = Rules.ForkBurrow.TremorMetres(_world, c);   // request 469: feels what stands on the ground nearby
+        float tremor = sightOnly ? 0 : Rules.ForkBurrow.TremorMetres(_world, c);   // request 469: feels what stands on the ground nearby
         bool trueSeeing = Has(c, EffectTrueSeeing);
         bool blind = Blind(c, trueSeeing) || Combat.ForkEncase.Has(c, Combat.ForkEncase.Opaque);   // 接口 307
         bool canHear = !Has(c, EffectDeaf) && !Has(c, EffectSilence);
@@ -323,9 +326,9 @@ public sealed class PerceptionSystem : IWorldSystem
             bool wasSeen = !recheck && s.Seen.Contains(t.Id), wasHeard = !recheck && s.Heard.Contains(t.Id);
             // nondetection: this observer's True Seeing or See Invisibility may not reach this creature;
             // 接口 156: true seeing within a range (clear sight) for those it reaches.
-            bool truly = trueSeeing && Rules.ForkNondetection.Sees(_world, c, t, EffectTrueSeeing) || Rules.ForkAuras.TrueSightReaches(c, dist);
+            bool truly = trueSeeing && Rules.ForkNondetection.Sees(_world, c, t, EffectTrueSeeing) || !sightOnly && Rules.ForkAuras.TrueSightReaches(c, dist);
             bool invisible = InvisibleTo(c, t, truly, truly || Rules.ForkNondetection.Sees(_world, c, t, EffectSeeInvisible)
-                || Rules.ForkPsiSenses.SteadfastSight(c));   // 接口 175
+                || !sightOnly && Rules.ForkPsiSenses.SteadfastSight(c));   // 接口 175
             // creaturevisrange: an unobstructed PC target at exactly row12's 35m is unseen.
             // Keep the separately measured NPC comparison unchanged.
             float see = Rules.ForkDimSight.Range(_world, c, t, dimSight, sight);   // poor light (tabletop rules)
@@ -364,7 +367,7 @@ public sealed class PerceptionSystem : IWorldSystem
             if (hears && !sees && skills.MotionlessDC(t) > 0 && !skills.AlwaysPerceives(c, t)) hears = false;
             // Blindsense (a fork addition, the creature local OW_BLINDSENSE in feet): it pinpoints a creature this close
             // by other senses. It doesn't see it, so concealment still applies.
-            if (!hears && roomsAllow && Math.Max(Rules.ForkSenses.PinpointFeet(_world, c), Combat.ForkRogueClassRules.Blindsense(_world, c)) is > 0 and var sense
+            if (!hears && roomsAllow && pinpoint is > 0 and var sense
                 && dist <= sense * Rules.CreatureRules.FeetToMeters) hears = true;
             // Tremorsense (OW_TREMOR in feet, tabletop rules): the same, for what stands on the ground; it does not see it either.
             if (!hears && roomsAllow && Rules.ForkBurrow.Tremors(c, t, tremor)) hears = true;

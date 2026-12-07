@@ -33,6 +33,9 @@ public sealed class ForkWhirlwind : IWorldSystem
     {
         public double End;
         public float Round;
+        /// <summary>Request 691: a whirlwind made by something else than the creature's own nature has that size, not the creature's.</summary>
+        public int Size;
+        public uint Source = GameObject.InvalidId;
         public readonly Dictionary<uint, double> Touched = new();
     }
 
@@ -46,11 +49,13 @@ public sealed class ForkWhirlwind : IWorldSystem
     const float FootMetres = 0.3048f;
 
     /// <summary>How tall the whirlwind stands, in feet, by its size (MM 3.5, Elemental, Air: small 20, medium 30, large 40, huge 50, greater and elder 60).</summary>
-    public static float HeightFeet(Creature whirl)
-    {
-        int size = whirl.Size;
-        return size <= 2 ? 20 : size == 3 ? 30 : size == 4 ? 40 : whirl.TotalLevel >= 21 ? 60 : 50;
-    }
+    public static float HeightFeet(Creature whirl) => HeightFeet(whirl.Size, whirl.TotalLevel);
+
+    static float HeightFeet(int size, int level) => size <= 2 ? 20 : size == 3 ? 30 : size == 4 ? 40 : level >= 21 ? 60 : 50;
+
+    int SizeOf(Creature whirl) => _forms.TryGetValue(whirl.Id, out var form) && form.Size > 0 ? form.Size : whirl.Size;
+
+    float Height(Creature whirl) => HeightFeet(SizeOf(whirl), whirl.TotalLevel);
 
     /// <summary>
     /// The cloud of dust a whirlwind that is on the ground (not flying) raises around itself: its diameter is half its height; within 5 feet of the elemental a creature has concealment
@@ -64,7 +69,7 @@ public sealed class ForkWhirlwind : IWorldSystem
         {
             if (id == c.Id || _w.Get(id) is not Creature e || e.Area != c.Area || CreatureRules.IsFlying(e)) continue;
             float d = System.Numerics.Vector2.Distance(new(c.Position.X, c.Position.Y), new(e.Position.X, e.Position.Y));
-            if (d > HeightFeet(e) / 4f * FootMetres) continue;
+            if (d > Height(e) / 4f * FootMetres) continue;
             best = Math.Max(best, d <= 5f * FootMetres ? 20 : 50);
         }
         return best;
@@ -86,6 +91,31 @@ public sealed class ForkWhirlwind : IWorldSystem
         if (CreatureRules.IsSwimming(_w, c)) return Underwater;
         int rounds = Math.Max(1, Math.Max(ForkMonsterClass.HitDice(_w, c), c.TotalLevel) / 2);
         _forms[c.Id] = new Form { End = _w.GameTime + rounds * Round };
+        Begin(c);
+        return Done;
+    }
+
+    /// <summary>
+    /// Request 691: a creature turned into a whirlwind by something it wears: <paramref name="rounds"/> rounds, the save DC, damage and
+    /// height of an air elemental of <paramref name="size"/> (4 Large), none of the creature's own OW_WHIRLWIND, hit dice or 10-minute wait.
+    /// It ends early when <paramref name="source"/> (an item, or null) is no longer worn.
+    /// </summary>
+    public int Start(Creature c, int rounds, int size, Item? source = null)
+    {
+        if (!ForkRaceGaps.Tabletop(_w)) return Classic;
+        if (c.IsDead || c.IsDestroyed || c.Area == null || rounds <= 0 || size <= 0) return NotApplicable;
+        if (_forms.ContainsKey(c.Id)) return AlreadyOn;
+        if (CreatureRules.IsSwimming(_w, c)) return Underwater;
+        _forms[c.Id] = new Form { End = _w.GameTime + rounds * Round, Size = size, Source = source?.Id ?? GameObject.InvalidId };
+        Begin(c);
+        return Done;
+    }
+
+    /// <summary>Whether the creature is a whirlwind of the kind <paramref name="source"/> made.</summary>
+    public bool From(Creature c, Item source) => _forms.TryGetValue(c.Id, out var form) && form.Source == source.Id;
+
+    void Begin(Creature c)
+    {
         Put(c, OnLocal, 1);
         int fly = c.Locals.Ints.GetValueOrDefault(ForkFlight.SpeedLocal), ground = CreatureRules.RaceSpeedFeet(_w, c);
         if (fly > ground)
@@ -95,18 +125,17 @@ public sealed class ForkWhirlwind : IWorldSystem
         }
         _w.System<CombatSystem>().Stop(c, leaveCombat: false);
         _w.MarkChanged(c);
-        return Done;
     }
 
     /// <summary>The whirlwind ends now and sets down what it holds. False when the creature was not one.</summary>
     public bool End(Creature c)
     {
-        if (!_forms.Remove(c.Id)) return false;
-        Finish(c);
+        if (!_forms.Remove(c.Id, out var form)) return false;
+        Finish(c, form.Size == 0);
         return true;
     }
 
-    void Finish(Creature c)
+    void Finish(Creature c, bool own = true)
     {
         var carry = _w.System<ForkCarrySystem>();
         foreach (var held in carry.CarriedBy(c).ToList()) carry.Drop(held);
@@ -116,8 +145,11 @@ public sealed class ForkWhirlwind : IWorldSystem
             Put(c, SpeedLocal, kept - 1);
             Put(c, KeptSpeedLocal, 0);
         }
-        c.Locals.Floats[ReadyLocal] = (float)(_w.GameTime + Cooldown);
-        c.Locals.Touch(ReadyLocal);
+        if (own)
+        {
+            c.Locals.Floats[ReadyLocal] = (float)(_w.GameTime + Cooldown);
+            c.Locals.Touch(ReadyLocal);
+        }
         _w.MarkChanged(c);
     }
 
@@ -133,14 +165,15 @@ public sealed class ForkWhirlwind : IWorldSystem
     public (int Dc, int Dice, int Sides) Strength(Creature c)
     {
         int hd = Math.Max(ForkMonsterClass.HitDice(_w, c), c.TotalLevel);
-        var (dc, dice, sides) = c.Size switch
+        int size = SizeOf(c);
+        var (dc, dice, sides) = size switch
         {
             <= 2 => (11, 1, 4),
             3 => (13, 1, 6),
             4 => (16, 2, 6),
             _ => (hd >= 24 ? 28 : hd >= 21 ? 25 : 22, 2, 8),
         };
-        if (c.Locals.Ints.GetValueOrDefault(DcLocal) is > 0 and var own) dc = own;
+        if (size == c.Size && c.Locals.Ints.GetValueOrDefault(DcLocal) is > 0 and var own) dc = own;
         return (dc, dice, sides);
     }
 
@@ -213,23 +246,24 @@ public sealed class ForkWhirlwind : IWorldSystem
         foreach (var (id, form) in _forms.ToArray())
         {
             if (_w.Get<Creature>(id) is not { } whirl || whirl.IsDead || whirl.IsDestroyed || whirl.Area == null || !ForkRaceGaps.Tabletop(_w)
-                || _w.GameTime >= form.End)
+                || _w.GameTime >= form.End
+                || form.Source != GameObject.InvalidId && !whirl.Equipment.Values.Any(i => i.Id == form.Source))
             {
                 _forms.Remove(id);
-                if (_w.Get<Creature>(id) is { } gone) Finish(gone);
+                if (_w.Get<Creature>(id) is { } gone) Finish(gone, form.Size == 0);
                 continue;
             }
             if ((form.Round += elapsed) >= Round) { form.Round = 0; Spin(whirl, form); }
             var near = new List<Creature>();
-            whirl.Area.CreatureGrid.Near(whirl.Position, Math.Max(Contact, HeightFeet(whirl) * FootMetres), near);
+            whirl.Area.CreatureGrid.Near(whirl.Position, Math.Max(Contact, Height(whirl) * FootMetres), near);
             foreach (var c in near)
             {
-                if (c == whirl || c.IsDead || c.IsDestroyed || c.Size > whirl.Size - 1 || _w.Factions.IsFriend(whirl, c)
+                if (c == whirl || c.IsDead || c.IsDestroyed || c.Size > SizeOf(whirl) - 1 || _w.Factions.IsFriend(whirl, c)
                     || _w.System<ForkCarrySystem>().CarrierOf(c) != null) continue;
                 if (form.Touched.TryGetValue(c.Id, out double until) && _w.GameTime < until) continue;
                 // It has a height: a creature up the column is touched as much as one at its foot (the whirlwind is as tall as its size allows, 20 to 60 feet).
                 float up = c.Position.Z - whirl.Position.Z;
-                if (System.Numerics.Vector2.Distance(new(whirl.Position.X, whirl.Position.Y), new(c.Position.X, c.Position.Y)) > Contact || up < -1f || up > HeightFeet(whirl) * FootMetres) continue;
+                if (System.Numerics.Vector2.Distance(new(whirl.Position.X, whirl.Position.Y), new(c.Position.X, c.Position.Y)) > Contact || up < -1f || up > Height(whirl) * FootMetres) continue;
                 form.Touched[c.Id] = _w.GameTime + Round;
                 Touch(whirl, c);
             }

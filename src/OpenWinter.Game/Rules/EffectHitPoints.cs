@@ -110,6 +110,7 @@ public static class HitPoints
     {
         if (target is Creature init) CreatureRules.EnsureInit(world, init);
         if (amount <= 0 || IsDead(target)) return 0;
+        if (target is Creature blocked && ForkTemplateCond.CureBlocked(blocked)) return 0;   // request 589: a template's cureblock
         int cur = Current(target), max = Maximum(target);
         if (cur >= max) return 0;
         int now = Math.Min(max, cur + amount);
@@ -272,7 +273,8 @@ public static class HitPoints
         bool noDamage = TakesNoDamage(target);
         if (!noDamage && hpLoss > 0)
         {
-            int after = before - hpLoss;
+            // Request 665: creatures that share a life pool split the damage.
+            int after = target is Creature shares ? ForkConstructTricks.Share(world, shares, hpLoss, damager) : before - hpLoss;
             if (target is Creature { IsImmortal: true } && after < 1) after = Math.Min(before, 1);
             Set(target, after);
         }
@@ -317,6 +319,17 @@ public static class HitPoints
     /// <summary>A creature's local int: its hardness (a construct such as a psicrystal).</summary>
     public const string HardnessLocal = "OW_HARDNESS";
 
+    public const string AbsorbedEvent = "OW_ON_DAMAGE_ABSORBED";
+
+    /// <summary>Request 563 item 13: tells <see cref="AbsorbedEvent"/>'s listeners, once the blow is worked out, what a resistance took off.</summary>
+    static void NoteAbsorbed(World world, GameObject target, uint damager, int type, int amount, string tag) =>
+        world.After(0, () =>
+        {
+            if (target.IsDestroyed || Nwnx.NwnxEvent.Begin(world, AbsorbedEvent, target) is not { } ev) return;
+            ev.Add("TYPE", type).Add("AMOUNT", amount).Add("TAG", tag).AddObject("DAMAGER", damager);
+            ev.Fire();
+        });
+
     /// <summary>
     /// What of each damage type gets past the target's defences: immunity (vulnerability adds), the best resistance,
     /// then damage reduction against physical damage the power doesn't overcome. With <paramref name="consume"/>
@@ -358,6 +371,8 @@ public static class HitPoints
                 foreach (var e in EffectQueries.Active(target, k.DamageResistance, source))
                     if ((e.Ints[0] & type) != 0 && e.Ints[1] > best && (ranged || e.Ints[3] == 0)) { best = e.Ints[1]; bestEffect = e; }
                 if (best > 0) best = Math.Max(0, best - ForkSpellthief.ResistanceLoss(world, target, type));   // stolen by a Spellthief
+                if (best > 0 && source is Creature caster && world.System<Spells.SpellSystem>().RunningSpell(caster.Id) is >= 0 and var running)
+                    best = Math.Max(0, best - CreatureRules.ForkMagicBonus(world, caster, CreatureRules.MagicIgnoreResist, running));   // request 611: Kind IGNORERESIST
                 int absorbed = Math.Min(amount, best);
                 if (bestEffect != null && bestEffect.Ints[2] > 0)
                 {
@@ -370,6 +385,7 @@ public static class HitPoints
                 }
                 amount -= absorbed;
                 if (breakdown != null) breakdown.Resistance += absorbed;
+                if (consume && absorbed > 0 && target is Creature) NoteAbsorbed(world, target, damager, type, absorbed, bestEffect?.Tag ?? "");
             }
             if (amount > 0) dealt[type] = dealt.GetValueOrDefault(type) + amount;
         }
@@ -502,6 +518,7 @@ public static class HitPoints
             c.LastKiller = killer;
             c.Locals.Floats[DiedAt] = (float)world.GameTime;   // 接口 197: how long it has been dead
             c.Locals.Touch(DiedAt);
+            ForkElemBound.Killed(world, c, killer);   // request 582: Keeper's Fang
             world.System<Players.FamiliarPossession>().ReleaseControl(c);
             // A creature that dies has at most -11 hit points (a player bled to exactly -10 reads -11 too: dyingfx).
             c.CurrentHitPoints = Math.Min(c.CurrentHitPoints, DeathThreshold(world, c) - 1);
@@ -573,6 +590,7 @@ public static class HitPoints
         if (target is not Creature { IsDead: true } c) return;
         if (ForkAgeSystem.DiedOfAge(c)) { world.Output?.SendMessage(c, ForkAgeSystem.NoRaiseMessage); return; }   // nothing brings back one whose years are done
         c.IsDead = false;
+        Combat.ForkDeedTable.Raised(c);   // request 623: a raised player has been raised
         c.SpectacularDeath = false;
         c.CurrentHitPoints = Math.Max(1, Math.Min(c.CurrentHitPoints, 1));
         // A raised player can act again (dying: GetCommandable reads 1 after EffectResurrection), and its death panel

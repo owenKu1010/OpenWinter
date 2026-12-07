@@ -20,6 +20,8 @@ public enum BlowTraits
     Air = 16384, Earth = 32768, Fire = 65536, Water = 131072,
     /// <summary>The blow counts as psionic (request 564 item 9: a psionic weapon, or a creature that counts as such; "10/psionic" is overcome by it).</summary>
     Psionic = 262144,
+    /// <summary>Eberron (request 581): byeshk overcomes a daelkyr's reduction, targath an Aerenal deathless's.</summary>
+    Byeshk = 524288, Targath = 1048576,
 }
 
 /// <summary>
@@ -245,7 +247,7 @@ public static partial class ForkReduction
         {
             traits |= Alignment(p);
             // In a paladin's hands a holy avenger is a holy weapon.
-            if (p.Type == IpHolyAvenger && CreatureRules.ClassLevel(a.Attacker, NwRules.ClassPaladin) > 0) traits |= BlowTraits.Good;
+            if (p.Type == IpHolyAvenger && CreatureRules.EffectiveClassLevel(a.Attacker, NwRules.ClassPaladin) > 0) traits |= BlowTraits.Good;
             if (p.Type == (a.Ranged ? CombatK.IpExtraRangedDamageType : CombatK.IpExtraMeleeDamageType) && p.SubType is >= 0 and <= 2)
                 traits |= Kinds(p.SubType switch { 0 => CombatK.DamageBludgeoning, 1 => CombatK.DamagePiercing, _ => CombatK.DamageSlashing });
             if (!launched) traits |= Material(p);
@@ -257,9 +259,12 @@ public static partial class ForkReduction
                 traits |= Alignment(p) | Material(p);
                 if (p.Type == CombatK.IpEnhancement) enhancement = Math.Max(enhancement, CreatureRules.PropertyValue(w, p));
             }
+        // Request 581: the material row of the weapon (or of its ammunition) says what the blow counts as (DrBypass).
+        traits |= ForkMaterial.Traits(w, launched && a.Ammo != null ? a.Ammo : rules.WeaponItem(a));
         if (enhancement >= 1 || ForkWeaponMarks.Magic(rules.WeaponItem(a))) traits |= BlowTraits.Magic;   // request 563 item 6: a weapon marked as magic
         if (ForkWeaponMarks.Psionic(rules.WeaponItem(a))) traits |= BlowTraits.Psionic;
         if (enhancement >= 6) traits |= BlowTraits.Epic;
+        if (a.Weapon?.Locals.Ints.GetValueOrDefault(ForkRelicEffects.ClawLocal) == 1) traits |= BlowTraits.Magic;   // request 651: a relic's claws
 
         if (s.Unarmed) traits |= KiStrike(w, a.Attacker) | Fists(Combat.BrawlerRules.FistPower(w, a.Attacker));
         if (a.CreatureWeapon || s.Creature) traits |= Natural(w, a.Attacker);
@@ -293,7 +298,7 @@ public static partial class ForkReduction
     static BlowTraits KiStrike(World w, Creature c)
     {
         bool Has(int feat) => CreatureRules.HasFeat(w, c, feat, ignoreUses: true);
-        int monk = CreatureRules.ClassLevel(c, NwRules.ClassMonk);
+        int monk = ForkRelicEffects.AbilityLevel(w, c, NwRules.ClassMonk);   // request 598
         bool epic = Has(CombatK.FeatEpicKiStrike4) || Has(CombatK.FeatEpicKiStrike5);
         bool adamantine = monk >= KiAdamantineLevel || Has(CombatK.FeatKiStrike3);
         bool lawful = adamantine || monk >= KiLawfulLevel || Has(CombatK.FeatKiStrike2);
@@ -375,7 +380,7 @@ public static partial class ForkReduction
     {
         if (o is not Creature c || (blow.Traits & BlowTraits.Spell) != 0) return 0;
         bool Has(int feat) => CreatureRules.HasFeat(w, c, feat, ignoreUses: true);
-        int barbarian = CreatureRules.ClassLevel(c, NwRules.ClassBarbarian), defender = CreatureRules.ClassLevel(c, NwRules.ClassDwarvenDefender);
+        int barbarian = CreatureRules.EffectiveClassLevel(c, NwRules.ClassBarbarian), defender = CreatureRules.EffectiveClassLevel(c, NwRules.ClassDwarvenDefender);
         int epic = Math.Max(Has(FeatEpic9) ? 9 : Has(FeatEpic6) ? 6 : Has(FeatEpic3) ? 3 : 0, Combat.BrawlerRules.Reduction(w, c));
         int ofDefender = defender >= 6 && (blow.Tabletop || Has(FeatDefender)) ? 3 + 3 * ((defender - 6) / 4) : 0;
         if (blow.Tabletop)

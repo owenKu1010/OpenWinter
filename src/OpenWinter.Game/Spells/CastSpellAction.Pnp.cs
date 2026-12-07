@@ -49,7 +49,7 @@ public sealed partial class CastSpellAction
     /// Whether Haste speeds up casting, as in the original (two spells a round). By the book (3.5) it gives an extra attack,
     /// speed and bonuses, no further spell: part of the <see cref="PnpRule.Metamagic"/> choice.
     /// </summary>
-    public static bool HasteSpeedsCasting(World w) => !w.Pnp(PnpRule.Metamagic);
+    public static bool HasteSpeedsCasting(World w) => (!w.Pnp(PnpRule.Metamagic) || Rules.ForkEdition.Is30(w)) && !Combat.RulesToggles.HasteNoDoubleCast;
 
     static bool Rushed(World w, GameObject owner) => owner is Creature c && HasteSpeedsCasting(w) && CreatureRules.IsHasted(c);
 
@@ -69,6 +69,9 @@ public sealed partial class CastSpellAction
     /// <summary>接口 282: whether this cast would take the bonus action instead of <paramref name="cost"/>.</summary>
     public bool RidesBonus(World w, Creature c, int cost) => WouldManifest(w, c) && Rules.ForkPsionics.BonusReady(w, c, ManifestCost(w, c, cost));
 
+    /// <summary>Request 599: why this cast, if it manifests a power with <paramref name="cost"/>, is refused by the extra-action rule; null when it is not.</summary>
+    public string? MultitaskRefusal(World w, Creature c, int cost) => WouldManifest(w, c) ? Rules.ForkPsionics.MultitaskRefusal(w, c, ManifestCost(w, c, cost)) : null;
+
     /// <summary>The cast starts: a power counts as the round's; true when it rides the bonus action.</summary>
     public bool StartsManifest(World w, Creature c, int cost) => _bonus = WouldManifest(w, c) && Rules.ForkPsionics.NoteManifest(w, c, ManifestCost(w, c, cost));
 
@@ -77,6 +80,7 @@ public sealed partial class CastSpellAction
     /// </summary>
     public bool WouldQuicken(World w, Creature c)
     {
+        if (ForkQuickBreath.Applies(w, c, Spell)) return true;   // request 643
         var slot = SpellSlots.Find(w, c, Spell, MetaMagic, Class, DomainLevel, Spontaneous, anyMetaInClass: FromPlayer);
         if (slot is { Kind: SlotKind.Ability, Ability.Swift: true }) return true;     // a swift granted ability (接口 242)
         if (slot is { Kind: SlotKind.Power }) return (slot.Options & (int)Rules.ForkPsionics.Option.Quicken) != 0;   // Quicken Power
@@ -84,7 +88,8 @@ public sealed partial class CastSpellAction
         int own = CreatureRules.SpellLevelFor(w, c, slot.Class, Spell);
         int free = QuickSpent(w, c) ? 0 : (slot.SpellLevel >= 0 ? ForkMetaMagic.AutoMeta(w, c, slot.SpellLevel) : 0)
             | ForkMetaMagic.PendingSudden(w, c, Spell, slot.Meta, slot.SpellLevel >= 0 ? slot.SpellLevel : own >= 0 ? own : SpellTable.Innate(w, Spell))
-            | ForkIncantatrix.PendingInstant(w, c, Spell, slot.Class, own >= 0 ? own : SpellTable.Innate(w, Spell), slot.Meta);
+            | ForkIncantatrix.PendingInstant(w, c, Spell, slot.Class, own >= 0 ? own : SpellTable.Innate(w, Spell), slot.Meta)
+            | (QuickSpent(w, c) ? 0 : ForkRuneCircleCasting.Quicken(w, c));
         return ((slot.Meta | free) & NwRules.MetaQuicken) != 0;
     }
 }

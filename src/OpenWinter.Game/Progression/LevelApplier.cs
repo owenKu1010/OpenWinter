@@ -52,6 +52,7 @@ public static class LevelApplier
     public static int Apply(World w, Creature c, LevelChoice ch, LevelPlan plan, int? hitDie = null)
     {
         CreatureRules.EnsureInit(w, c);
+        if (plan.LaOnly) { Rules.ForkDragons.TakeStarStep(w, c); return 0; }   // request 671
         // A blueprint creature's history starts with its first level (CreatureRules.LevelHistory).
         CreatureRules.LevelHistory(w, c);
         var opts = w.System<ProgressionSystem>();
@@ -184,6 +185,7 @@ public static class LevelApplier
             // The spellcasting class this level raised by choice (CreatureRules.CastAdvances).
             if (plan.CastAdvance >= 0) e.SetWord(CreatureRules.CastAdvanceField, plan.CastAdvance);
             if (plan.CastAdvanceDivine >= 0) e.SetWord(CreatureRules.CastAdvanceDivineField, plan.CastAdvanceDivine);
+            if (plan.ClassAdvance >= 0) e.SetWord(Rules.ForkClassAdvance.Field, plan.ClassAdvance);   // request 693
             // 学进别的职业（进阶职业推高本职）：降级时要从那个职业拿掉
             if (plan.Spells.FirstOrDefault(p => p.Class == cls && p.LearnInto >= 0) is { } learnPick && learnt.Count > 0)
                 e.SetInt("OwLearnInto", learnPick.LearnInto);
@@ -212,6 +214,7 @@ public static class LevelApplier
             history.Add(e);
             entry = e;
             foreach (var k in c.Classes) k.CastAdvance = null;
+            Rules.ForkClassAdvance.Forget(c);
         }
 
         int ownSlots = plan.BonusFeatSlots - plan.OwedBonusFeats;
@@ -219,6 +222,7 @@ public static class LevelApplier
         ForkPickGroups.Levelled(w, c, cls, cc.Level, entry);
         ForkVariants.Levelled(w, c, cls, entry);
         ForkVariantEffects.SetLocals(w, c);              // fork_variant SetLocal (request 418)
+        Rules.ForkTemplateClass.Sync(w, c);              // a template class lays its stage (request 549)
         Rules.ForkSpellLists.GrantKnown(w, c);          // fork_spelllist Known 1 (request 380: E43)
         if (ch.SubLevel.Length > 0 || ch.Variants.Count > 0)
             ForkVariantEffects.Taken(w, c, cls, ch.Variants.Concat(ch.SubLevel.Length > 0 ? [ch.SubLevel] : []));   // OW_ON_VARIANT_<label> (request 367)

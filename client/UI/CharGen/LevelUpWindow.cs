@@ -167,7 +167,7 @@ public partial class LevelUpWindow : UiTheme.Window
                     if (_pendingAutoPart is "skills" or "all") _choice.Skills = completed.Skills;
                     if (_pendingAutoPart is "feats" or "all") _choice.Feats = completed.Feats;
                     if (_pendingAutoPart is "spells" or "all") _choice.Spells = completed.Spells;
-                    if (_pendingAutoPart == "all") { _choice.Ability = completed.Ability; _choice.Domain1 = completed.Domain1; _choice.Domain2 = completed.Domain2; _choice.School = completed.School; _choice.CastAdvance = completed.CastAdvance; _choice.CastAdvanceDivine = completed.CastAdvanceDivine; }
+                    if (_pendingAutoPart == "all") { _choice.Ability = completed.Ability; _choice.Domain1 = completed.Domain1; _choice.Domain2 = completed.Domain2; _choice.School = completed.School; _choice.CastAdvance = completed.CastAdvance; _choice.CastAdvanceDivine = completed.CastAdvanceDivine; _choice.ClassAdvance = completed.ClassAdvance; }
                     _pendingAutoPart = null;
                     Validate();
                 }
@@ -381,6 +381,8 @@ public partial class LevelUpWindow : UiTheme.Window
         var m = _model!;
         var rows = _summary!.Value.GetProperty("classes").EnumerateArray()
             .Select(c => (Id: c.GetProperty("id").GetInt32(), Level: c.GetProperty("level").GetInt32(), Available: c.GetProperty("available").GetBoolean(),
+                LaOnly: c.TryGetProperty("laOnly", out var only) && only.ValueKind == System.Text.Json.JsonValueKind.True,
+                Choice: c.TryGetProperty("choice", out var ch) && ch.ValueKind == System.Text.Json.JsonValueKind.Object ? ch.Clone() : default(System.Text.Json.JsonElement),
                 Reasons: c.GetProperty("reasons").EnumerateArray().Select(x => x.GetString() ?? "")
                     .Select(r => ClassReasonText.HasChinese(m.ClassName(c.GetProperty("id").GetInt32())) ? ClassReasonText.Chinese(r) : r).ToList()))
             .OrderByDescending(c => c.Level).ThenByDescending(c => c.Available).ThenBy(c => m.ClassName(c.Id)).ToList();
@@ -395,7 +397,7 @@ public partial class LevelUpWindow : UiTheme.Window
         foreach (var c in rows)
         {
             var e = m.Classes.GetValueOrDefault(c.Id);
-            string sub = c.Level > 0 ? UiLanguage.F("Level {0}  →  {1}", c.Level, c.Level + 1) : c.Available ? UiLanguage.F("New class  ·  d{0} hit die", e?.Int("hitDie") ?? 0) : "Requirements not met";
+            string sub = c.LaOnly ? UiLanguage.T("Level adjustment +1 only (no Hit Die)") : c.Level > 0 ? UiLanguage.F("Level {0}  →  {1}", c.Level, c.Level + 1) : c.Available ? UiLanguage.F("New class  ·  d{0} hit die", e?.Int("hitDie") ?? 0) : "Requirements not met";
             var card = SelectCard.Create(m.ClassName(c.Id), sub, ChargenModel.Icon(Session.Content, e?.Icon ?? ""), 36);
             card.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             card.Selected = c.Id == _choice.Class;
@@ -405,9 +407,11 @@ public partial class LevelUpWindow : UiTheme.Window
             var cls = c;
             if (!c.Available)
                 card.Tooltip = () => Tip.Card(m.ClassName(cls.Id), "Not available yet", footer: string.Join("\n", cls.Reasons), width: 300);
+            void AskChoice() { if (cls.Choice.ValueKind == System.Text.Json.JsonValueKind.Object) ClassChoiceWindow.Open(this, Session, cls.Id, m.ClassName(cls.Id), cls.Choice); }
             card.Pressed += () =>
             {
-                if (cls.Available) SetClass(cls.Id);
+                if (cls.Available) { SetClass(cls.Id); AskChoice(); }
+                else if (cls.Choice.ValueKind == System.Text.Json.JsonValueKind.Object) AskChoice();
                 else _f.SetDescription(m.ClassName(cls.Id), UiLanguage.T("Not available yet:") + "\n" + string.Join("\n", cls.Reasons.Select(r => "•  " + r)) + "\n\n" + (e?.Description ?? ""), ChargenModel.Icon(Session.Content, e?.Icon ?? ""));
             };
             card.DoubleClicked += () => { if (cls.Available) { SetClass(cls.Id); Go(+1); } };

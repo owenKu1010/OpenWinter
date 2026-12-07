@@ -58,6 +58,7 @@ public static class DoorService
     /// <summary>Check a locked attempt on arrival, before the successful-open reach animation.</summary>
     public static bool RefuseLockedOpen(World world, GameObject target, GameObject? by)
     {
+        if (!IsOpen(target) && by != target && Rules.ForkDoorState.Blocks(world, target)) { FailToOpen(world, target, by); return true; }
         if (IsOpen(target) || target is not ILockable { IsLocked: true } locked || by == target
             || by is Creature c && FindKey(c, locked.LockKeyTag) != null) return false;
         if (target is Door && world.Events.Tried(target, by, DoorAttempt.Open)) return true;   // 677 C
@@ -72,6 +73,7 @@ public static class DoorService
         if (IsOpen(target)) return true;
         if (target is Door && by != null && by != target && world.Events.Tried(target, by, DoorAttempt.Open)) return false;   // 677 C
         var lockable = (ILockable)target;
+        if (by != target && Rules.ForkDoorState.Blocks(world, target)) { FailToOpen(world, target, by); return false; }   // request 596: stuck, barred, secret
         // A door told to open itself opens even when locked.
         if (lockable.IsLocked && by != target)
         {

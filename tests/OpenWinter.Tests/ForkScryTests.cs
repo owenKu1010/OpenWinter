@@ -82,6 +82,33 @@ public class ForkScryTests
     }
 
     [DataFact]
+    public void ASensorIsNoticedByASpotCheckAgainstItsHideStillOrMoving()     // 接口 520
+    {
+        var (w, area, pc) = Make();
+        var view = ForkRemoteView.Of(w);
+        var keen = Person(w, area, "Keen", 40);
+        var plain = Person(w, area, "Plain", 41);
+        plain.Abilities[NwRules.AbilityInt] = 3;                                 // no Intelligence to speak of: the Spot check doesn't ask
+        keen.Skills[OpenWinter.Game.Skills.SkillIds.Spot] = 60;
+        plain.Skills[OpenWinter.Game.Skills.SkillIds.Spot] = 60;
+        var sensor = view.Start(pc, keen, Location.Invalid, 0)!;
+        ForkRemoteView.Dice = () => 10;
+        try
+        {
+            Assert.True(view.SpotNotice(sensor, 100, 0));                         // hard to see while still, easy while moving
+            view.Step(0.1f);
+            Assert.False(keen.Locals.Objects.ContainsKey(ForkRemoteView.NoticedLocal));   // still: 10 + Hide 100 against 10 + 60
+            Assert.True(view.SpotNotice(sensor, 100, 0));
+            keen.Position += new System.Numerics.Vector3(4, 0, 0);               // what it watches moves
+            view.Step(0.1f);
+        }
+        finally { ForkRemoteView.Dice = null; }
+        Assert.Equal(sensor.Id, keen.Locals.Objects.GetValueOrDefault(ForkRemoteView.NoticedLocal));
+        Assert.Equal(sensor.Id, plain.Locals.Objects.GetValueOrDefault(ForkRemoteView.NoticedLocal));
+        Assert.True(view.Configure(sensor, 20, -1, 0, 0));                        // the Intelligence check takes over again
+    }
+
+    [DataFact]
     public void ASensorCanBeNoticedDispelledAndBroken()
     {
         var (w, area, pc) = Make();
@@ -336,6 +363,34 @@ public class ForkScryTests
         Assert.Equal(ForkRangedWind.Impossible, ForkRangedWind.Of(target, attacker));
         cloud.Position = new Vector3(45, 18, 0);
         Assert.Equal(4, ForkRangedWind.Of(attacker, target));
+    }
+
+    [DataFact]
+    public void AWindWallIsASegmentThatStopsNormalMissilesButNotMassiveOnes()               // 接口 524
+    {
+        var (w, area, attacker) = Make();                                         // at x 30
+        var target = Person(w, area, "Target", 50);
+        var wall = new Placeable();
+        w.AddToArea(wall, area, new Vector3(40, attacker.Position.Y, 0), 0, exact: true, enterEvent: false);
+        wall.Locals.Ints[ForkRangedWind.ZoneLocal] = -1;                          // nothing normal gets through
+        wall.Locals.Floats[ForkRangedWind.ZoneLengthLocal] = 10;
+        wall.FacingDegrees = 90;                                                  // across the line of the shot
+        Assert.Equal(ForkRangedWind.Impossible, ForkRangedWind.Of(attacker, target));
+        Assert.Equal(ForkRangedWind.Impossible, ForkRangedWind.Of(target, attacker));
+        wall.FacingDegrees = 0;                                                   // along it: the shot runs beside it
+        Assert.Equal(0, ForkRangedWind.Of(attacker, target));
+        wall.FacingDegrees = 90;
+        wall.Position = new Vector3(40, attacker.Position.Y + 8, 0);              // 10 m long reaches only 5 m to either side
+        Assert.Equal(0, ForkRangedWind.Of(attacker, target));
+        wall.Position = new Vector3(40, attacker.Position.Y + 4, 0);
+        Assert.Equal(ForkRangedWind.Impossible, ForkRangedWind.Of(attacker, target));
+
+        var boulder = new Item();
+        boulder.Locals.Ints[ForkRangedWind.MassiveLocal] = 1;
+        Assert.Equal(ForkRangedWind.Impossible, ForkRangedWind.Of(attacker, target, boulder));   // a wall for everything…
+        wall.Locals.Ints[ForkRangedWind.ZoneNormalLocal] = 1;                     // …a wind wall for normal missiles only
+        Assert.Equal(0, ForkRangedWind.Of(attacker, target, boulder));
+        Assert.Equal(ForkRangedWind.Impossible, ForkRangedWind.Of(attacker, target, new Item()));
     }
 
     [DataFact]

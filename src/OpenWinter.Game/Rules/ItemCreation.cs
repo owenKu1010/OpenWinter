@@ -55,7 +55,7 @@ public static class ItemCreation
         foreach (var c in maker.Classes)
             if (CreatureRules.IsSpellCaster(w, c.Class)) makerCl = Math.Max(makerCl, CreatureRules.CasterLevel(w, maker, c.Class));
         int min = casterClass is >= 0 and < 255 ? ItemCrafting.MinCasterLevel(w, casterClass, level) : 1;
-        bool feat = CreatureRules.HasFeat(w, maker, ItemCrafting.FeatOf(kind));
+        bool feat = CreatureRules.HasFeat(w, maker, ItemCrafting.FeatOf(kind)) || ForkCraftToken.Near(w, maker);   // a workshop's token waives the feat
         var feats = new List<int>();
         var m = new ItemCrafting.Maker(feat, makerCl, maker.Gold, maker.Experience, ItemCrafting.XpFloor(w, maker), feats);
         return new Plan(kind, level, cl, q, ItemCrafting.Problems(kind, s, m, level, cl, min, q));
@@ -205,7 +205,7 @@ public static class ItemCreation
             problems = plan.Problems, made,
         }, maker);
 
-    static string SpellName(World w, int spell)
+    internal static string SpellName(World w, int spell)
     {
         var t = w.Resources.TwoDA("spells");
         int strref = t.GetInt(spell, "Name", -1);

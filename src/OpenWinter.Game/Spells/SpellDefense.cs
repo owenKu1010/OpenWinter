@@ -66,6 +66,7 @@ public static class SpellDefense
         if (spell >= 0 && target is Creature nulled && Rules.NullField.Magic(w, nulled)) return ResistedByImmunity;
         // Request 440: spell immunity of a creature by the book (golems): no spell that allows spell resistance gets through, but those on its exception list.
         if (spell >= 0 && MagicImmune(w, target, caster, spell, info.CasterLevel)) return ResistedByImmunity;
+        if (spell >= 0 && Rules.ForkPsiImmune.Immune(w, target, spell)) return ResistedByImmunity;   // request 665: immunity to psionics
         int savant = Combat.SavantRules.Penetration(w, caster is AreaOfEffect cloud ? w.Get(cloud.Creator) : caster, spell);   // Energy Penetration
         if (ResistanceRoll(w, target, caster, info.CasterLevel + savant, -1, feedback: true, spellLevel: level, spell: spell)) return ResistedBySR;
         if (ForkLanguageEffects.Shrugs(w, caster, target, spell)) return ResistedByImmunity;   // request 348 L1: no save of its own
@@ -93,6 +94,7 @@ public static class SpellDefense
     {
         bool immune = target.Effects.Any(e => e.Type == EffectSpellImmunity && (e.Ints[0] == spell || e.Ints[0] == -1))
             || CreatureRules.WrongTypeForSpell(w, target, spell)       // Charm Person on what isn't a humanoid
+            || target is Creature templated && Rules.ForkTemplates.ImmuneToSpell(w, templated, spell)   // request 649
             || ForkNondetection.StopsSpell(w, target, caster, school, caster?.LastSpell?.CasterLevel ?? 0);
         if (!immune && target is Creature c)
         {
@@ -157,6 +159,7 @@ public static class SpellDefense
     /// </summary>
     public static bool ResistanceRoll(World w, GameObject target, GameObject caster, int casterLevel, int spellResistance, bool feedback, Func<int, int>? random = null, int spellLevel = -1, int spell = -1)
     {
+        if (spell >= 0 && Rules.ForkPsiImmune.Immune(w, target, spell)) return true;   // request 665
         int sr = spellResistance >= 0 ? spellResistance : target is Creature tc
             ? Rules.ForkPowerResistance.Answers(w, spell) ? Rules.ForkPowerResistance.Value(w, tc) : CreatureRules.SpellResistance(w, tc, Rules.ForkDescriptorResistance.Descriptors(w, caster is AreaOfEffect cloud ? w.Get(cloud.Creator) : caster, spell)) : 0;
         if (sr <= 0) return false;
@@ -165,7 +168,7 @@ public static class SpellDefense
             ? Penetration(w, cc) + ForkRaceWords.Penetration(w, cc) + Combat.ForkClassRules.FoeSpellPenBonus(w, cc, target)
               + Rules.ForkPsionics.PenetrationBonus(w, cc) + Rules.ForkBonuses.ToPenetration(w, cc, target) : 0);   // request 396: OW_Grant "Penetration"
         if (by is Creature next) bonus += Rules.ForkOnceBonus.TakeNext(w, next, "SPELLRESISTANCE", target);   // request 345
-        int roll = (random ?? (n => Random.Shared.Next(n)))(20) + 1;
+        int roll = Rules.ForkBonuses.CasterLevelTake10(w, by) ? 10 : (random ?? (n => Random.Shared.Next(n)))(20) + 1;   // request 628: Arcane Mastery takes 10
         bool resisted = roll + bonus < sr;
         // Measured: "Goblin attempts to resist spell : spell resisted" (8342 with 8343), no roll shown. dialog.tlk has
         // no line for spell resistance that fails, so none is printed (not measured).

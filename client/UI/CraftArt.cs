@@ -82,7 +82,7 @@ public static partial class CraftArt
     /// <summary>A line on a list (an item, a spell, an ability): flat until hovered, gold when it's the one chosen.</summary>
     public static Button Line(string text, Action pressed, bool chosen = false, string? badge = null)
     {
-        var b = new Button { Text = badge == null ? text : $"{badge}   {text}", FocusMode = Control.FocusModeEnum.None, Alignment = HorizontalAlignment.Left, ClipText = true };
+        var b = new TipButton { Text = badge == null ? text : $"{badge}   {text}", FocusMode = Control.FocusModeEnum.None, Alignment = HorizontalAlignment.Left, ClipText = true };
         b.AddThemeStyleboxOverride("normal", Styles.Box(chosen ? Palette.AccentGlow : Colors.Transparent, 4, chosen ? Palette.Accent : null, 1, 10, 5));
         b.AddThemeStyleboxOverride("hover", Styles.Box(new Color(1, 1, 1, 0.06f), 4, Stitch with { A = 0.6f }, 1, 10, 5));
         b.AddThemeStyleboxOverride("pressed", Styles.Box(Palette.AccentGlow, 4, Palette.Accent, 1, 10, 5));

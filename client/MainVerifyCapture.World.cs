@@ -355,7 +355,8 @@ public partial class Main
             return ok;
         }
         await OpenRing("root");
-        string sub = _args.GetValueOrDefault("verify-ring")?.Replace('_', ' ') ?? _session.Content?.Resources.TlkString(1478) ?? "Non-Combat Commands";
+        // Where eight-slot rings keep the level entries (RadialMenu.AssociateAbilities); --verify-ring names another.
+        string sub = _args.GetValueOrDefault("verify-ring")?.Replace('_', ' ') ?? "Special Abilities";
         await Enter(sub);
         await Shot(dir, "71_actions");
         await Enter("Choose henchman's levels");

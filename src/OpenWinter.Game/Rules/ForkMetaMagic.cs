@@ -83,6 +83,7 @@ public static partial class ForkMetaMagic
                 Delay => Delay | (meta & (7 << DelayShift)),
                 EnergySub => EnergySub | (meta & (7 << EnergyShift)),
                 Sculpt => Sculpt | (meta & (7 << SculptShift)),
+                Exalted => Exalted | (meta & (7 << ExaltedShift)),
                 _ => bit,
             };
         }
@@ -247,6 +248,7 @@ public static partial class ForkMetaMagic
             if (left != 0) c.Locals.Ints[SuddenLocal] = left;
             else c.Locals.Ints.Remove(SuddenLocal);
             c.Locals.Touch(SuddenLocal);
+            ForkIncarnum.MetaSpent(w, c, sudden);   // request 630: Midnight Metamagic
         }
         return taken;
     }

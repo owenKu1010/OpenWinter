@@ -504,6 +504,28 @@ public class ForkRodTests
     }
 
     [DataFact]
+    public void AbilityPointsTellDamageFromDrainAndHealTakesOffOnlyDamageOfTheOneAbility()
+    {
+        var (fx, pc, w) = Setup(); using var _ = fx;
+        var k = OpenWinter.Game.Scripting.EffectConstants.Of(w);
+        void Hurt(int ability, int n, string tag)
+        {
+            var e = new OpenWinter.Game.Scripting.Effect { Type = k["EFFECT_TYPE_ABILITY_DECREASE"], SubType = k.Supernatural, SpellId = -1, Tag = tag };
+            e.Ints[0] = ability; e.Ints[1] = n;
+            w.System<EffectSystem>().Apply(e, k.Permanent, pc, 0);
+        }
+        Hurt(NwRules.AbilityStr, 3, ""); Hurt(NwRules.AbilityStr, 2, ForkAbilityRecovery.DrainTag); Hurt(NwRules.AbilityDex, 1, "");
+        Assert.Equal(3, ForkAbilityRecovery.Points(pc, NwRules.AbilityStr, false));
+        Assert.Equal(2, ForkAbilityRecovery.Points(pc, NwRules.AbilityStr, true));
+        Assert.Equal(2, ForkAbilityRecovery.Heal(w, pc, NwRules.AbilityStr, 2));
+        Assert.Equal(1, ForkAbilityRecovery.Points(pc, NwRules.AbilityStr, false));
+        Assert.Equal(2, ForkAbilityRecovery.Points(pc, NwRules.AbilityStr, true));
+        Assert.Equal(1, ForkAbilityRecovery.Points(pc, NwRules.AbilityDex, false));
+        Assert.Equal(1, ForkAbilityRecovery.Heal(w, pc, NwRules.AbilityStr, 5));
+        Assert.Equal(0, ForkAbilityRecovery.Heal(w, pc, NwRules.AbilityStr, 5));
+    }
+
+    [DataFact]
     public void APlantedAlertnessRodWarnsOfThoseWhoMeanHarmForTenMinutesAndOnceADay()
     {
         var (fx, pc, w) = Setup(); using var _ = fx;

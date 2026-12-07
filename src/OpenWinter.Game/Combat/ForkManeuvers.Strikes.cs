@@ -168,7 +168,20 @@ public sealed partial class CombatSystem
     /// Opposed checks whose rule names no winner of a tie (trip, overrun): the higher modifier wins one, and with the
     /// same modifier both roll again (PHB "Opposed Checks"). True when the first side wins.
     /// </summary>
-    bool WinsOpposed(int myModifier, int theirModifier, out int mine, out int theirs)
+    bool WinsOpposed(int myModifier, int theirModifier, out int mine, out int theirs, Creature? me = null, Creature? them = null)
+    {
+        bool won = Opposed(myModifier, theirModifier, out mine, out theirs);
+        // An ability check (trip, bull rush, overrun: the callers that name the two sides): the loser may use a kept reroll (request 564 item 7).
+        if ((won ? them : me) is { } loser && OpenWinter.Game.Rules.ForkOnceEffect.TakeReroll(_world, loser, OpenWinter.Game.Rules.ForkOnceBonus.Check))
+        {
+            if (won) theirs = Dice.Roll(20) + theirModifier; else mine = Dice.Roll(20) + myModifier;
+            if (mine != theirs) won = mine > theirs;
+            else if (myModifier != theirModifier) won = myModifier > theirModifier;
+        }
+        return won;
+    }
+
+    bool Opposed(int myModifier, int theirModifier, out int mine, out int theirs)
     {
         for (int again = 0; ; again++)
         {
@@ -180,7 +193,35 @@ public sealed partial class CombatSystem
         }
     }
 
-    void KnockProne(Creature by, Creature c) => ApplyEffect(MakeEffect("KNOCKDOWN", by), c, ProneSeconds);
+    /// <summary>
+    /// Knocked down by a maneuver. Classic rules: <see cref="ProneSeconds"/>. Tabletop rules (PHB p.311 "Prone"): it lies
+    /// until its own next turn begins and gets up then, spending that turn's move action (<see cref="ForkProne.StandUp"/>),
+    /// at most a round.
+    /// </summary>
+    void KnockProne(Creature by, Creature c)
+    {
+        bool pnp = ForkClassRules.Pnp(_world);
+        // Tabletop rules: a rider knocked down comes out of the saddle; a mount that goes down throws its rider (PHB p.80 "Ride").
+        if (pnp && _world.Systems.OfType<ForkMountSystem>().FirstOrDefault() is { } mounts)
+        {
+            if (Steed(c) != null && mounts.Throw(c) == 0) return;   // fell out of the saddle: already lying there
+            if (mounts.RiderOf(c) is { } rider && rider != c) mounts.Throw(rider);
+        }
+        var e = MakeEffect("KNOCKDOWN", by);
+        ApplyEffect(e, c, pnp ? RoundSeconds : ProneSeconds);
+        // The one applied is a copy that carries the id it is removed by.
+        if (pnp && c.Effects.LastOrDefault(x => x.Type == e.Type && x.Creator == by.Id) is { } applied) _proneTillTurn[c.Id] = (applied, _world.Time);
+    }
+
+    readonly Dictionary<uint, (Scripting.Effect Knockdown, double Since)> _proneTillTurn = new();
+
+    /// <summary>The creature's turn begins: a maneuver's knockdown from before now ends, and it gets up (tabletop rules).</summary>
+    void RiseOnTurn(Creature c)
+    {
+        if (!_proneTillTurn.TryGetValue(c.Id, out var p) || p.Since >= _world.Time) return;
+        _proneTillTurn.Remove(c.Id);
+        _world.System<EffectSystem>().Remove(c, p.Knockdown);
+    }
 
     /// <summary>A creature thrown down by another (a crush, request 409), unless it can't be knocked down.</summary>
     public void Knockdown(Creature by, Creature c)
@@ -203,10 +244,25 @@ public sealed partial class CombatSystem
     public bool TripOnHit(Creature c, Creature target, int bonus = 0)
     {
         if (target.Size > ManeuverSize(c, ForkBodyMods.Trip) + 1 || !CanFall(target, c)) return false;
-        bool won = WinsOpposed(BodyCheck(c, defending: false) + bonus, BodyCheck(target, defending: true), out int mine, out int theirs);
+        bool won = WinsOpposed(BodyCheck(c, defending: false) + bonus, BodyCheck(target, defending: true), out int mine, out int theirs, c, target);
         if (won) KnockProne(c, target);
         TellBoth(c, target, won ? $"Trip: knocked down ({mine} vs. {theirs})." : $"Trip failed ({mine} vs. {theirs}).");
         return won;
+    }
+
+    /// <summary>
+    /// Creature or module int, bits: 1 = the defender doesn't trip back when a trip on it fails, 2 = doesn't try to disarm
+    /// back when a disarm on it fails. The book lets it (SRD "Trip", "Disarm"); unset, it always does. The creature's own
+    /// local wins where it is set (-1 = it does, whatever the module says).
+    /// </summary>
+    public const string NoCounterLocal = "OW_NO_COUNTER";
+    public const int NoCounterTrip = 1, NoCounterDisarm = 2;
+
+    bool Declines(Creature defender, int bit)
+    {
+        int own = defender.Locals.Ints.GetValueOrDefault(NoCounterLocal);
+        int bits = own != 0 ? own : _world.Module.Locals.Ints.GetValueOrDefault(NoCounterLocal);
+        return bits > 0 && (bits & bit) != 0;
     }
 
     public bool Trip(Creature c, Creature target, int penalty = 0, float swing = 1f)
@@ -229,7 +285,10 @@ public sealed partial class CombatSystem
         if (how?.NoTouch != true) { ShowStrike(a, touched, roll, bonus, armor, swing); CreatureRules.UseUpNextArmor(_world, target, c); }
         if (!touched) { TellBoth(c, target, "Trip: the touch misses."); return false; }
 
-        if (WinsOpposed(BodyCheck(c, defending: false) + (improved ? 4 : 0) + (how?.Bonus ?? 0), BodyCheck(target, defending: true), out int mine, out int theirs))
+        // A rider may resist with Ride instead (PHB p.158 "Mounted Combat"): won, it is pulled from the saddle.
+        int resist = BodyCheck(target, defending: true);
+        if (Steed(target) != null) resist = Math.Max(resist, CreatureRules.SkillRank(_world, target, ForkMountSystem.SkillRide));
+        if (WinsOpposed(BodyCheck(c, defending: false) + (improved ? 4 : 0) + (how?.Bonus ?? 0), resist, out int mine, out int theirs, c, target))
         {
             if (!CanFall(target, c)) { TellBoth(c, target, "Trip: the target can't be knocked down."); return false; }
             KnockProne(c, target);
@@ -243,8 +302,8 @@ public sealed partial class CombatSystem
             return true;
         }
         TellBoth(c, target, $"Trip failed ({mine} vs. {theirs}).");
-        if (how?.NoCounter == true || !CanAttack(target) || c.Size > ManeuverSize(target, ForkBodyMods.Trip) + 1 || !CanFall(c, target)) return false;
-        if (WinsOpposed(BodyCheck(c, defending: true), BodyCheck(target, defending: false), out mine, out theirs)) return false;
+        if (how?.NoCounter == true || Declines(target, NoCounterTrip) || !CanAttack(target) || c.Size > ManeuverSize(target, ForkBodyMods.Trip) + 1 || !CanFall(c, target)) return false;
+        if (WinsOpposed(BodyCheck(c, defending: true), BodyCheck(target, defending: false), out mine, out theirs, c, target)) return false;
         if (weapon is { Plot: false, Cursed: false } && ForkWeapons.DropsToStayUp(_world, weapon) && ForkClassRules.DropsWeaponToAvoidFall(c))
         {
             Disarm(c, weapon);
@@ -303,7 +362,7 @@ public sealed partial class CombatSystem
         ShowStrike(a, won, roll, bonus, theirs, swing);
         TellBoth(c, target, won ? $"Disarm: disarmed ({roll + bonus} vs. {theirs})." : $"Disarm failed ({roll + bonus} vs. {theirs}).");
         if (won) return LoseWeapon(target, item, c, bareHanded: weapon == null && how?.Drop != true);
-        if (how?.NoCounter == true || improved || !melee || weapon == null || !CanAttack(target)) return false;
+        if (how?.NoCounter == true || Declines(target, NoCounterDisarm) || improved || !melee || weapon == null || !CanAttack(target)) return false;
 
         int back = Dice.Roll(20) + Rules.AttackBonus(Rules.Context(target, c, item, false, Dice)) + DisarmModifier(target, item, c) + ForkBodyMods.Bonus(_world, target, ForkBodyMods.Disarm, false);
         int keep = Dice.Roll(20) + Rules.AttackBonus(Rules.Context(c, target, weapon, false, Dice)) + DisarmModifier(c, weapon, target) + ForkBodyMods.Bonus(_world, c, ForkBodyMods.Disarm, true);

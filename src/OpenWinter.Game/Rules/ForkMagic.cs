@@ -8,7 +8,7 @@ namespace OpenWinter.Game.Rules;
 /// module's fork_magic.2da; descriptors and subschools are the ones the module lists in prc_spells.2da (PRC8).
 /// A module without the table is unaffected, and the module local <c>OW_RULES_CLASSIC</c> switches it off.
 ///
-/// Columns: Race (RACIAL_TYPE_*), Feat, Local (a creature local that must be set), Kind (CL, SAVE, RESONANCE, DC or DURATION: DC adds to the save DC of the spells the creature casts, e.g. illusions and so the difficulty of seeing through them; DURATION is a percent added to the duration of the spells it casts, read by scripts with OW_SpellDurationPercent),
+/// Columns: Race (RACIAL_TYPE_*), Feat, Local (a creature local that must be set), Kind (CL, SAVE, RESONANCE, DC or DURATION: DC adds to the save DC of the spells the creature casts, e.g. illusions and so the difficulty of seeing through them; RANGE is a percent added to the range of the spells it casts (PnP spell range); IGNORERESIST is how many points of energy resistance the damage of those spells passes (Evoker Overcome Resistance); DURATION is a percent added to the duration of the spells it casts, read by scripts with OW_SpellDurationPercent),
 /// Descriptor and Subschool (hex bit masks), School (spells.2da letter), Caster (saves only: the elemental
 /// subtype the caster must have, e.g. Water; see <see cref="ForkRaceGaps"/>), CapToLevel (1: a caster level bonus never takes
 /// the caster level past the character's hit dice), CasterRace (saves only: RACIAL_TYPE_* the caster must have), Save (saves only:
@@ -21,7 +21,7 @@ public static partial class CreatureRules
     /// <summary>The local PRC8's PRCGetCasterLevel adds to every caster level it works out.</summary>
     public const string CasterLevelAdjustment = "PRC_CASTERLEVEL_ADJUSTMENT";
 
-    public const string MagicCasterLevel = "CL", MagicSave = "SAVE", MagicResonance = "RESONANCE", MagicDc = "DC", MagicDuration = "DURATION";
+    public const string MagicCasterLevel = "CL", MagicSave = "SAVE", MagicResonance = "RESONANCE", MagicDc = "DC", MagicDuration = "DURATION", MagicRange = "RANGE", MagicIgnoreResist = "IGNORERESIST";
 
     /// <param name="versus">For saves, who cast the spell.</param>
     /// <param name="casterLevel">For caster levels, the level before the bonus, or 0 when unknown.</param>
@@ -122,7 +122,7 @@ public static partial class CreatureRules
     static bool CasterLooksLike(World w, GameObject? versus, string needed) =>
         CasterOf(w, versus) is { } by && ForkRaceGaps.HasSubtype(w, by, needed);
 
-    static Creature? CasterOf(World w, GameObject? versus) =>
+    internal static Creature? CasterOf(World w, GameObject? versus) =>
         (versus is AreaOfEffect area ? w.Get(area.Creator) : versus) as Creature;
 
     static readonly string[] RuneWords = { "glyph", "rune", "sigil", "symbol" };
@@ -159,7 +159,7 @@ public static partial class CreatureRules
             // A script may name the descriptors of what it is casting itself (PRC8's SetDescriptor).
             int has = caster?.Locals.Ints.GetValueOrDefault("PRC_Descriptor") ?? 0;
             if (has == 0 && spell < spells.RowCount) has = Hex(spells.Get(spell, "Descriptor"));
-            has = ForkMetaMagic.SubstituteDescriptor(has, w.System<Spells.SpellSystem>().EnergyInForce);
+            has = ForkMetaMagic.WithExaltedDescriptor(w, ForkMetaMagic.SubstituteDescriptor(has, w.System<Spells.SpellSystem>().EnergyInForce));
             return (has & descriptor) != 0;
         }
         int subschool = Hex(t.Get(row, "Subschool"));

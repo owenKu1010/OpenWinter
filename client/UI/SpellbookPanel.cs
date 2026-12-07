@@ -91,6 +91,9 @@ public partial class SpellbookPanel : UiTheme.Window
         p.Session = session;
         p.Casting = casting;
         p.OffsetLeft = 40; p.OffsetTop = 70;
+        // PRC8's character resources (power points, spontaneous slots, epic spells) open from here, no /res to type.
+        p.HeaderExtras.AddChild(UI.PrcNativeWindows.ClassWindowButtons(session));
+        p.HeaderExtras.AddChild(UI.PrcNativeWindows.ResourcesButton(session));
         return p;
     }
 
@@ -210,6 +213,9 @@ public partial class SpellbookPanel : UiTheme.Window
             if (_descPopup is { Visible: true } && _descSpell == (key >= 0 ? key : id)) FillDescription();
             return;
         }
+        if (OnResetNotify(m)) return;
+        // J4 e8cb8c65: the Augmentation feat under the tabletop rules opens the book's augmentation (in place of PRC8's psi_augment_conv).
+        if (m.Kind == "psi-augment-open") { ShowPsionics(); return; }
         if (m.Kind == "spellbook-error" && m.Subject == Session.ControlledId)
         {
             using var e = JsonDocument.Parse(m.Json);
@@ -222,6 +228,7 @@ public partial class SpellbookPanel : UiTheme.Window
         _lastJson = m.Json;
         _doc?.Dispose();
         _doc = JsonDocument.Parse(m.Json);
+        ProbeReset();
         var d = _doc.RootElement;
         // 招式 spell ↔ feat 映射（取说明、快捷键路由都要用）
         ReadPowers(d);
@@ -502,6 +509,7 @@ public partial class SpellbookPanel : UiTheme.Window
             _classInfo.AddChild(CastingChip(cls, memorizes));
         }
 
+        if (!hasManeuvers && _knownKind.Length == 0 && !Psionic(cls)) ResetButton(cls, classId, memorizes);
         _psionic = Psionic(cls);
         var levels = cls.GetProperty("levels").EnumerateArray().ToList();
         _levelTabs.Clear();
@@ -885,6 +893,7 @@ public partial class SpellbookPanel : UiTheme.Window
         RenderArm();
         _inCard.Clear();
         if (_knownKind.Length > 0 && !_buffPage) { RenderKnownLearn(cls, classId); RenderKnownControls(cls, classId); }
+        if (!_buffPage) RenderPseudoDomain(cls, classId);
         bool powers = Prc(cls, out var prc);
         if (powers)
         {
@@ -916,8 +925,11 @@ public partial class SpellbookPanel : UiTheme.Window
                 string badge = freeCantrip ? "∞" : memorizes ? (total > 1 || ready != total ? $"{ready}/{total}" : "") : "";
                 // Law of Sequence: an utterance still in effect waits until it ends.
                 bool sequence = s.TryGetProperty("sequence", out var sq) && sq.ValueKind == JsonValueKind.True;
+                // A16 native truename / shadow magic: the Law of Resistance today, a mystery's uses left and how it is used.
+                var (nativeReady, nativeBadge, nativeTip) = NativeKnownCard(s);
                 var tile = _powers.ContainsKey((classId, spell)) ? PowerTile(classId, spell)
                     : sequence ? SpellTile(spell, classId, meta, false, UiLanguage.T("Seq"), castable: true, tooltip: UiLanguage.T("Law of Sequence: this utterance is still in effect and can't be spoken again until it ends."))
+                    : nativeBadge != null ? SpellTile(spell, classId, meta, nativeReady, nativeBadge, castable: true, tooltip: nativeTip)
                     : SpellTile(spell, classId, meta, freeCantrip || ready > 0, badge, castable: true);
                 flow.AddChild(tile);
             }

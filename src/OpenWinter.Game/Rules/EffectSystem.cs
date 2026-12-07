@@ -68,6 +68,8 @@ public sealed partial class EffectSystem : IWorldSystem
     /// <summary>ApplyEffectToObject.</summary>
     public void Apply(Effect effect, int durationType, GameObject target, float duration)
     {
+        // Request 534: a goliath rage circle - the rage leaves no fatigue.
+        if (effect.Tag == ForkFatigue.RageFatigue && target is Creature raged && ForkRuneCircleCasting.Stands(_world, raged, "goliathrage")) return;
         if (!effect.IsValid || target.IsDestroyed || _world.System<ForkTimeStop>().Intercept(effect, durationType, target, duration)) return;
         var k = K;
         var leaves = effect.Leaves.Select(l => l.Copy(false)).ToList();
@@ -272,6 +274,8 @@ public sealed partial class EffectSystem : IWorldSystem
         // A Dragon Ascendant keeps its form whatever another does to it; its own magic still works (ForkDragons).
         if ((e.Type == k["EFFECT_TYPE_POLYMORPH"] || e.Type == NwRules.EffectPetrify) && target is Creature form
             && e.Creator != form.Id && ForkDragons.KeepsItsForm(_world, form, e.Type == NwRules.EffectPetrify)) return false;
+        // A plant (MM 3.5) is immune to polymorph: another's doesn't take (ForkPlantTraits).
+        if (e.Type == k["EFFECT_TYPE_POLYMORPH"] && target is Creature plant && ForkPlantTraits.RefusesForm(_world, plant, e)) return false;
         if ((e.Type == k["EFFECT_TYPE_POLYMORPH"] || e.Type == NwRules.EffectPetrify) && target is Creature reverting && e.Creator != reverting.Id
             && ForkDragons.RevertsForm(_world, reverting, e.Type == NwRules.EffectPetrify))
         {
@@ -298,6 +302,13 @@ public sealed partial class EffectSystem : IWorldSystem
     /// <summary>Asks <see cref="AbilityDamageEvent"/>'s listeners; false when nothing of the decrease is left.</summary>
     bool AbilityDamageTaken(Effect e, Creature c)
     {
+        if (e.Ints[0] is >= 0 and <= 2 && ForkUndeadTraits.Has(c, ForkUndeadTraits.PhysicalAbility)) return false;   // request 565 item 6
+        // Request 642 item 7: a weakened energy ability also does less ability damage.
+        if (e.Ints[1] > 0 && ForkEnergyDice.Lessen(_world, e.Creator, e.SpellId, e.Ints[1]) is var kept && kept < e.Ints[1])
+        {
+            e.Ints[1] = kept;
+            if (kept <= 0) return false;
+        }
         // Request 335: less of each ability damage (a lasting decrease) a creature has been granted.
         if (e.Ints[1] > 0 && e.DurationType == Inventory.ItemRules.DurationPermanent && ForkBonuses.AbilityDamageReduction(_world, c) is > 0 and var less)
         {
@@ -440,6 +451,7 @@ public sealed partial class EffectSystem : IWorldSystem
         var k = K;
         bool alive = !HitPoints.IsDead(target);
         e = ForkUndeadTraits.Invert(_world, e, target);   // 接口 222: healing hurts, negative energy heals
+        if (e.Type == k.Heal && e.Ints[0] > 0 && ForkWound.Total(target) > 0) ForkWound.Stop(_world, target);   // request 557: any healing stops the bleeding
         if (e.Type == k.Heal) ApplyHeal(ForkConstruct.Heal(_world, _world.System<Spells.SpellSystem>().AdjustHeal(e, target), target), target);
         // A negative amount deals 1 point, like the original.
         else if (e.Type == k.Damage) ApplyDamage(_world.System<Spells.SpellSystem>().AdjustDamage(e, target), target);
@@ -450,7 +462,7 @@ public sealed partial class EffectSystem : IWorldSystem
             // 接口 205: a soul held by Soul Bind can't come back.
             if (target is Creature { IsDead: true } && ForkSoulBind.IsBound(_world, target)) ForkSoulBind.Refuse(_world, target, e.Creator);
             else if (target is not Creature { IsRaiseable: false } && !CreatureRules.ResurrectionRefused(_world, target, e.SpellId))
-                HitPoints.Resurrect(_world, target);
+                { HitPoints.Resurrect(_world, target); ForkDeathSource.Raised(target); }
         }
         else if (e.Type == k.VisualEffect)
             Notify("vfx", target, VfxData(e, 0f, 0));
@@ -534,6 +546,8 @@ public sealed partial class EffectSystem : IWorldSystem
 
     void OnRemoved(Effect e, GameObject target)
     {
+        ForkIncarnum.TempRemoved(_world, e, target);   // request 677
+        ForkCommands.Removed(_world, e, target);
         var k = K;
         Removed(e, target);
         ForkPsiTemp.Removed(e, target);   // 接口 215: a classic temporary power point gift leaves the PRC pool
@@ -683,6 +697,7 @@ public sealed partial class EffectSystem : IWorldSystem
     void Lock(EffectConstants k, Effect e, GameObject target)
     {
         if (target is not Creature) return;
+        if (target is Creature stunned && e.Type == k["EFFECT_TYPE_STUNNED"] && Combat.ForkClassRules.Pnp(_world)) DropHeld(stunned);
         if (Is(k, e.Type, ClearOnLand) && target.Actions.Count > 0)
         {
             ActionQueues.Clear(_world, target);
@@ -703,6 +718,14 @@ public sealed partial class EffectSystem : IWorldSystem
         if (Is(k, e.Type, LockLater))
             _world.After(LockDelay, () => { if (!target.IsDestroyed && target.Effects.Contains(e)) LockNowOn(target); });
         else LockNowOn(target);
+    }
+
+    /// <summary>Request 647: a stunned creature drops what it holds (PHB "stunned"); a shield is strapped on and stays.</summary>
+    void DropHeld(Creature c)
+    {
+        foreach (var slot in new[] { EquipSlot.RightHand, EquipSlot.LeftHand })
+            if (c.Equipment.GetValueOrDefault(slot) is { } item && !Combat.ForkSunder.IsShield(_world, item))
+                _world.System<Combat.CombatSystem>().Disarm(c, item);
     }
 
     static readonly string[] LockLater = { "FRIGHTENED", "CHARMED", "TURNED" };
@@ -893,6 +916,12 @@ public sealed partial class EffectSystem : IWorldSystem
         LookChanged(item, copy.Type);
     }
 
+    /// <summary>An item whose list of properties was replaced as a whole (the cheat console): its temporary ones are still to run out.</summary>
+    public void TrackTemporaryProperties(Item item)
+    {
+        if (item.Properties.Any(p => p.DurationType == K.Temporary)) _tempProperties.Add(item);
+    }
+
     /// <summary>A property that shows on the item's model (request 448) was added or taken: the one who wears the item is drawn again.</summary>
     void LookChanged(Item item, int property)
     {
@@ -949,7 +978,8 @@ public sealed partial class EffectSystem : IWorldSystem
                 if (e.Type == k.Regenerate)
                 {
                     e.NextTick += Interval(e.Floats[0]);
-                    HitPoints.Heal(_world, o, e.Ints[0]);
+                    if (e.Tag == ForkWound.Tag) ForkWound.Bleed(_world, o, e);   // request 557: a bleeding wound costs hit points
+                    else HitPoints.Heal(_world, o, e.Ints[0]);
                 }
                 else if (e.Type == k.RunScript)
                 {
@@ -1084,6 +1114,7 @@ public sealed partial class EffectSystem : IWorldSystem
             pos = Vec(position), facing = aoe.FacingDegrees, attachedTo = aoe.AttachedTo,
         };
         ForkHiddenAreas.Notify(_world, "aoe-created", aoe, area, aoe.CreatedData);
+        ForkVisibleChange.AreaMade(_world, aoe);                // request 564 item 12: the maker changed the surroundings, for those who watch
         // Entered once the script that made it is done: scripts write what its own need on it (PRC8's energy type and caster level).
         _world.After(0, () => StepAreaOfEffect(aoe, _world.RuleTime, heartbeat: false), persist: false);
         return aoe;
@@ -1215,6 +1246,11 @@ public sealed partial class EffectSystem : IWorldSystem
     /// </summary>
     public const string DispelDcLocal = "OW_DISPEL_DC", DispelLastLocal = "OW_DISPEL_LAST";
 
+    /// <summary>Request 577 item 5: an effect with this tag is dispelled only by a dispel of a higher caster (manifester) level than its own.</summary>
+    public const string DispelHigherTag = "OW_DISPEL_HIGHER";
+
+    static bool OutOfReach(IEnumerable<Effect> effects, int level) => effects.Any(x => x.Tag == DispelHigherTag && level <= x.CasterLevel);
+
     void Dispel(Effect e, GameObject target, bool best)
     {
         var k = K;
@@ -1234,7 +1270,7 @@ public sealed partial class EffectSystem : IWorldSystem
                 groups = groups.OrderBy(g => g.Effects.Any(x => x.SpellId == last) ? 1 : 0).ToList();
             foreach (var g in groups)
             {
-                if (Random.Shared.Next(1, 21) + level < 11 + g.Level + harder) continue;
+                if (OutOfReach(g.Effects, level) || (ForkBonuses.CasterLevelTake10(_world, _world.Get(e.Creator)) ? 10 : Random.Shared.Next(1, 21)) + level + (_world.Get(e.Creator) is Creature dispeller ? ForkBonuses.Extra(_world, dispeller, "Dispel") : 0) < 11 + g.Level + harder) continue;   // request 628: Arcane Mastery
                 // A dispelled polymorph stays listed until the creature changes back.
                 if (IsPolymorphLink(k, g.Effects)) DeferPolymorphEnd(target, target.Effects.Where(x => x.LinkId == g.Effects[0].LinkId).ToList(), due);
                 else RemoveLinks(target, g.Effects);
@@ -1247,18 +1283,19 @@ public sealed partial class EffectSystem : IWorldSystem
     /// Request 424: a dispel limited to the spells that <paramref name="pick"/> accepts (the magical effects those spells left on the
     /// target), made now: for each such spell d20 + <paramref name="level"/> against 11 + its caster level (+ OW_DISPEL_DC). Returns how many spells ended.
     /// </summary>
-    public int DispelSpells(GameObject target, int level, Func<int, bool> pick)
+    public int DispelSpells(GameObject target, int level, Func<int, bool> pick, bool onlyOne = false)
     {
         var k = K;
         var groups = target.Effects
             .Where(x => !x.Hidden && x.SubType == k.Magical && x.SpellId >= 0 && x.DurationType != k.Instant && pick(x.SpellId))
-            .GroupBy(x => x.SpellId).ToList();
+            .GroupBy(x => x.SpellId).OrderByDescending(g => onlyOne ? g.Max(x => x.CasterLevel) : 0).ToList();   // an area dispel tries the strongest first (request 665)
         int harder = target.Locals.Ints.GetValueOrDefault(DispelDcLocal), ended = 0;
         foreach (var g in groups)
         {
-            if (Random.Shared.Next(1, 21) + level < 11 + g.Max(x => x.CasterLevel) + harder) continue;
+            if (OutOfReach(g, level) || Random.Shared.Next(1, 21) + level < 11 + g.Max(x => x.CasterLevel) + harder) continue;
             RemoveLinks(target, g.ToList());
             ended++;
+            if (onlyOne) break;
         }
         return ended;
     }
@@ -1406,9 +1443,9 @@ public sealed partial class EffectSystem : IWorldSystem
         }
     }
 
-    static object VfxData(Effect e, float duration, long id) => new
+    object VfxData(Effect e, float duration, long id) => new
     {
-        vfx = e.Ints[0], creator = e.Creator, miss = e.Ints[1] != 0, scale = e.Floats[0],
+        vfx = e.Ints[0], creator = e.Creator, projModel = ForkSpellThematics.Missile(_world, e.Creator),   // request 688 miss = e.Ints[1] != 0, scale = e.Floats[0],
         translate = Vec(e.Vectors[0]), rotate = Vec(e.Vectors[1]), duration, id,
     };
 

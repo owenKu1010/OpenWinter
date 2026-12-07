@@ -128,6 +128,11 @@ public sealed class AttackContext
     public bool ViciousStrike;
     /// <summary>A weapon set against a charge meets the charger: double damage (<see cref="CombatSystem.MeetCharge"/>).</summary>
     public bool SetAgainstCharge;
+    /// <summary>
+    /// What a mounted charge's blow adds to the damage multiplier (<see cref="CombatSystem.ChargeAttack"/>): 1 with a lance
+    /// (PHB p.157 "Mounted Combat"); Spirited Charge 1 with a melee weapon, 2 with a lance (PHB p.100).
+    /// </summary>
+    public int MountedCharge;
     /// <summary>The natural attack roll to use instead of rolling (a Manyshot's arrows share one roll), 0 to roll.</summary>
     public int FixedRoll;
     /// <summary>No precision damage (sneak and death attacks) and no critical hit: a Manyshot's arrows after the first.</summary>

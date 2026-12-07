@@ -279,6 +279,7 @@ public sealed class ConversationService : IWorldSystem
     {
         if (string.IsNullOrEmpty(resref)) resref = DefaultConversation(owner);
         if (string.IsNullOrEmpty(resref) || !pc.HasPlayer) return false;
+        if (Rules.ForkPrcConvs.Take(_world, pc, resref)) return true;   // request 662: the engine's own instead of PRC8's
         var dialog = Load(resref);
         if (dialog == null) return false;
         if (_byPc.ContainsKey(pc.Id)) Stop(pc);

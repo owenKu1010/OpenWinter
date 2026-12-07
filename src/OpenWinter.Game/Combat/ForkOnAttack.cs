@@ -33,6 +33,14 @@ public sealed class ForkOnAttackSystem : IWorldSystem
     public const string CritLocal = "OW_ONATTACK_CRIT", SlotLocal = "OW_ONATTACK_SLOT";
     /// <summary>WhenHit (8, request 533b): a blow that hit and dealt damage; a row's empty When doesn't include it (WhenAll stays 7).</summary>
     public const int WhenAttack = 1, WhenCharge = 2, WhenFlyOver = 4, WhenHit = 8, WhenAll = 7;
+    /// <summary>Request 685, a defender's row: struck in melee by a natural weapon or an unarmed strike. The target is the attacker, friend or foe; no cooldown unless the row gives one; the WhenHit ints are set.</summary>
+    public const int WhenStruck = 16;
+    /// <summary>
+    /// Request 685, a defender's row: a confirmed critical hit landed on it, with any attack, also one it is immune to. As WhenStruck (any attacker, no cooldown of its own);
+    /// <see cref="CritLocal"/> is 1 for a critical that counted, 2 for one its immunity turned into a plain hit; <see cref="DamageTypeLocal"/> is the physical damage type of the blow (1 bludgeoning, 2 piercing, 4 slashing).
+    /// </summary>
+    public const int WhenCritStruck = 32;
+    public const string DamageTypeLocal = "OW_ONATTACK_DTYPE";
     const float FlyOverScanSeconds = 0.5f, FlyOverMinHeight = 1f;
 
     readonly World _world;
@@ -65,27 +73,44 @@ public sealed class ForkOnAttackSystem : IWorldSystem
     /// <paramref name="c"/> attacks, charges or flies over <paramref name="foe"/> (<paramref name="when"/> one of the
     /// When bits): each of its rows for that goes off unless it went off within its cooldown. How many ran.
     /// </summary>
-    public int Trigger(Creature c, Creature? foe, int when, int dealt = 0, bool critical = false, int slot = 0)
+    public int Trigger(Creature c, Creature? foe, int when, int dealt = 0, bool critical = false, int slot = 0, int damageType = 0, bool negated = false)
     {
         if (!ForkClassRules.Pnp(_world) || c.IsDead || c.IsDestroyed) return 0;
-        if (foe != null && (foe == c || !_world.Factions.IsEnemyOf(c, foe))) return 0;
+        if (foe != null && (foe == c || when is not (WhenStruck or WhenCritStruck) && !_world.Factions.IsEnemyOf(c, foe))) return 0;
         int ran = 0;
+        if (when != WhenFlyOver && c.Equipment.Count > 0)
+        {
+            int n = 0;
+            foreach (var (code, args) in ForkRelicEffects.Worn(_world, c).ToList())
+            {
+                if (!code.Equals("Fear", StringComparison.OrdinalIgnoreCase)) continue;
+                var key = (c.Id, -1000 - n++);
+                if (_ready.TryGetValue(key, out var at) && _world.GameTime < at) continue;
+                _ready[key] = _world.GameTime + CombatSystem.RoundSeconds;
+                int feet = args.Length > 0 && int.TryParse(args[0], out int f) && f > 0 ? f : 30;
+                int fixedDc = args.Length > 1 && int.TryParse(args[1], out int d) && d > 0 ? d : 0;
+                int fixedRounds = args.Length > 2 && int.TryParse(args[2], out int r) && r > 0 ? r : 0;
+                Scare(c, feet * FeetToMetres, fixedDc > 0 ? fixedDc : 10 + c.TotalLevel / 2 + CreatureRules.AbilityModifier(_world, c, NwRules.AbilityCha), fixedRounds);
+                ran++;
+            }
+        }
         foreach (var (row, script, cooldown) in Rows(c, when).ToList())
         {
             var key = (c.Id, row);
             if (script.Length > 0 && _world.Scripts == null) continue;
             if (_ready.TryGetValue(key, out var at) && _world.GameTime < at) continue;
-            _ready[key] = _world.GameTime + (cooldown > 0 ? cooldown : CombatSystem.RoundSeconds);
+            _ready[key] = _world.GameTime + (cooldown > 0 ? cooldown : when is WhenStruck or WhenCritStruck ? 0 : CombatSystem.RoundSeconds);
             if (script.Length == 0) { FrightfulPresence(c, row); ran++; continue; }
             c.Locals.Objects[TargetLocal] = foe?.Id ?? GameObject.InvalidId;
             c.Locals.Ints[EventLocal] = when;
-            if (when == WhenHit) { c.Locals.Ints[DamageLocal] = dealt; c.Locals.Ints[CritLocal] = critical ? 1 : 0; c.Locals.Ints[SlotLocal] = slot; }
+            if (when is WhenHit or WhenStruck or WhenCritStruck) { c.Locals.Ints[DamageLocal] = dealt; c.Locals.Ints[CritLocal] = critical ? 1 : negated ? 2 : 0; c.Locals.Ints[SlotLocal] = slot; c.Locals.Ints[DamageTypeLocal] = damageType; }
             _world.Scripts.Run(script, c.Id);
             c.Locals.Objects.Remove(TargetLocal);
             c.Locals.Ints.Remove(EventLocal);
             c.Locals.Ints.Remove(DamageLocal);
             c.Locals.Ints.Remove(CritLocal);
             c.Locals.Ints.Remove(SlotLocal);
+            c.Locals.Ints.Remove(DamageTypeLocal);
             ran++;
         }
         return ran;
@@ -115,8 +140,12 @@ public sealed class ForkOnAttackSystem : IWorldSystem
         if (c.Area == null) return;
         var t = _world.Resources.TwoDA(Table);
         float reach = (t.GetInt(row, "FearFeet", 30) is > 0 and var feet ? feet : 30) * FeetToMetres;
-        int dc = FrightDc(c, row);
-        int below = t.GetInt(row, "FearBelow", 0);   // request 533b: a lich's aura takes those of fewer than 5 Hit Dice, whatever its own
+        Scare(c, reach, FrightDc(c, row), t.GetInt(row, "FearRounds", 0), t.GetInt(row, "FearBelow", 0));   // request 533b: FearBelow, a lich's aura takes those of fewer than 5 Hit Dice, whatever its own
+    }
+
+    void Scare(Creature c, float reach, int dc, int fixedRounds, int below = 0)
+    {
+        if (c.Area == null) return;
         var combat = _world.System<CombatSystem>();
         var near = new List<Creature>();
         c.Area.CreatureGrid.Near(c.Position, reach, near);
@@ -128,7 +157,7 @@ public sealed class ForkOnAttackSystem : IWorldSystem
             if (_fearImmune.TryGetValue(key, out var until) && _world.GameTime < until) continue;
             _fearImmune[key] = _world.GameTime + FearImmuneSeconds;
             if (combat.SavingThrow(foe, NwRules.SaveWill, dc, NwRules.SaveTypeFear, c) != 0) continue;
-            int rounds = t.GetInt(row, "FearRounds", 0) is > 0 and var fixedRounds ? fixedRounds : combat.Dice.Roll(6) + combat.Dice.Roll(6) + combat.Dice.Roll(6) + combat.Dice.Roll(6);
+            int rounds = fixedRounds > 0 ? fixedRounds : combat.Dice.Roll(6) + combat.Dice.Roll(6) + combat.Dice.Roll(6) + combat.Dice.Roll(6);
             combat.Frighten(c, foe, rounds, panic: below > 0 || foe.TotalLevel <= 4);
         }
     }

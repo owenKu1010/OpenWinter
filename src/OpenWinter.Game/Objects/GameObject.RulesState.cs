@@ -5,6 +5,10 @@ public sealed partial class SpellCastInfo
 {
     public int SpellId = -1;
     public int CasterLevel;
+    /// <summary>The fork_magic caster level bonus is in <see cref="CasterLevel"/> already (request 637, a natively handled cast).</summary>
+    public bool NativeLevelAdded;
+    /// <summary>Spell Thematics' +1 is in <see cref="CasterLevel"/> already (request 686, a slot cast).</summary>
+    public bool ThematicAdded;
     public int MetaMagic;
     /// <summary>All the metamagic of the cast while its script, which is shown only part of it, runs (else the same as <see cref="MetaMagic"/>).</summary>
     public int MetaMagicCast { get => _fullMeta ?? MetaMagic; set => _fullMeta = value; }

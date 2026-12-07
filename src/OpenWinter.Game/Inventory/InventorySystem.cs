@@ -721,7 +721,7 @@ public sealed partial class InventorySystem : IWorldSystem
         if (slot is 4 or 5) ResetPowerAttack(c);
         if (slot < 0 || slot > 21 || item.IsDestroyed) return false;
         // Nothing can be equipped while polymorphed.
-        if (c.PolymorphForm != null) return false;
+        if (c.PolymorphForm is { GearLocked: true }) return false;
         // A weapon that needs both hands goes to the main hand whichever hand it was meant for.
         if (slot == 5 && Rules.IsTwoHanded(item.BaseItem, c)) slot = 4;
         if (slot == 21 && TakesBothHands(c, item)) slot = 20;   // 553: the same for the second pair of hands
@@ -804,7 +804,7 @@ public sealed partial class InventorySystem : IWorldSystem
 
     /// <summary>Whether the creature could hold a weapon in its main hand (the checks <see cref="Equip"/> makes).</summary>
     public bool CanWield(Creature c, Item item) =>
-        !item.IsDestroyed && c.PolymorphForm == null && (Rules.EquipableSlots(item.BaseItem) & EquipSlot.RightHand) != 0
+        !item.IsDestroyed && c.PolymorphForm is not { GearLocked: true } && (Rules.EquipableSlots(item.BaseItem) & EquipSlot.RightHand) != 0
         && _world.CanEquipByLevel(c, item) && HasProficiency(c, item) && _world.System<Skills.SkillSystem>().CanUseItem(c, item, out _)
         && Fits(c, item) && Game.Rules.ForkNoHands.MayEquip(_world, c, item, 4);
 
@@ -846,7 +846,7 @@ public sealed partial class InventorySystem : IWorldSystem
     public bool Unequip(Creature c, Item item, (int X, int Y)? cell = null, bool force = false)
     {
         int slot = SlotOf(c, item);
-        if (slot < 0 || c.PolymorphForm != null) return false; // nor unequipped
+        if (slot < 0 || c.PolymorphForm is { GearLocked: true }) return false; // nor unequipped
         if (slot is 4 or 5) ResetPowerAttack(c);
         if (EquipSlot.Bit(slot) == EquipSlot.Chest && !force && Game.Rules.ForkDonning.BeginRemoval(_world, this, c, item)) return true;   // 579: taking body armour off takes time
         (int X, int Y)? place = cell is { } at && FitsAt(c, item, at.X, at.Y) ? at : FirstFit(c, item);
@@ -928,6 +928,7 @@ public sealed partial class InventorySystem : IWorldSystem
     /// <param name="trace">False when the creature is only made, copied, loaded or logs in with the item: not a hand-over, so no trace (requests 253-255).</param>
     void FireAcquire(Creature by, Item item, GameObject? from, int stack, bool trace = true)
     {
+        OpenWinter.Game.Rules.ForkDragonCraft.EnsureUse(_world, item);   // request 636: a blood elixir can be drunk
         _world.System<Skills.SkillSystem>().OnAcquired(by, item); // Lore identifies what players pick up
         if (trace) OpenWinter.Game.Rules.ForkTraces.Acquired(_world, by, item, from, stack);
         // Queued like the original: the script that created or moved the item finishes first.
@@ -986,6 +987,12 @@ public sealed partial class InventorySystem : IWorldSystem
             {
                 slot = EquipSlot.Index(kv.Key), id = kv.Value.Id, name = kv.Value.Name.Resolve(tlk), baseItem = kv.Value.BaseItem,
                 stack = kv.Value.StackSize, icon = Icon(kv.Value, target), identified = kv.Value.Identified, info = ItemInfo(kv.Value, target),
+            }).ToArray(),
+            // The natural weapons of the race, feats or class (fork_natural.2da): no slot holds them, so the natural items window gets them here.
+            natural = Combat.NaturalWeapons.Items(_world, target).Select(n => new
+            {
+                id = 0u, name = n.Item.Name.Resolve(tlk), baseItem = n.Item.BaseItem, icon = Icon(n.Item, target), info = ItemInfo(n.Item, target),
+                count = n.Count, secondary = n.Secondary,
             }).ToArray(),
             items = Items(target).Select(i => new
             {

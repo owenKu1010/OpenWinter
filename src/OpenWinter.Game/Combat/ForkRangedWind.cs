@@ -22,6 +22,8 @@ public static class ForkRangedWind
     public const string AreaLocal = "OW_RANGED_WIND";
     /// <summary>接口 327: the wind of a zone a shot passes through, and its radius in meters.</summary>
     public const string ZoneLocal = "OW_WIND_ZONE", ZoneRadiusLocal = "OW_WIND_ZONE_RADIUS";
+    /// <summary>接口 524 (PHB wind wall): a zone that is a wall (its length in metres, along the object's facing), one that only normal missiles are stopped by, and the weapon that is no normal missile.</summary>
+    public const string ZoneLengthLocal = "OW_WIND_ZONE_LENGTH", ZoneNormalLocal = "OW_WIND_ZONE_NORMAL", MassiveLocal = "OW_MASSIVE_MISSILE";
     const float Step = 0.25f;
     public const int Impossible = -1;
 
@@ -37,15 +39,16 @@ public static class ForkRangedWind
     }
 
     /// <summary>The wind on a shot: 0 none, a penalty, or <see cref="Impossible"/>.</summary>
-    public static int Of(Creature attacker, GameObject? target)
+    public static int Of(Creature attacker, GameObject? target, Item? weapon = null)
     {
         int area = attacker.Area?.Locals.Ints.GetValueOrDefault(AreaLocal) ?? 0;
-        return Worse(Worse(Worse(area < 0 ? Impossible : area, On(attacker)), On(target)), Crossed(attacker, target));
+        return Worse(Worse(Worse(area < 0 ? Impossible : area, On(attacker)), On(target)), Crossed(attacker, target, weapon));
     }
 
     /// <summary>接口 327: the worst wind of the zones the line of the shot crosses.</summary>
-    public static int Crossed(Creature attacker, GameObject? target)
+    public static int Crossed(Creature attacker, GameObject? target, Item? weapon = null)
     {
+        bool massive = weapon != null && weapon.Locals.Ints.GetValueOrDefault(MassiveLocal) != 0;
         if (target == null || attacker.Area is not { } area || target.Area != area) return 0;
         var from = new System.Numerics.Vector2(attacker.Position.X, attacker.Position.Y);
         var to = new System.Numerics.Vector2(target.Position.X, target.Position.Y);
@@ -53,6 +56,7 @@ public static class ForkRangedWind
         foreach (var o in area.Objects)
         {
             if (o.IsDestroyed || !o.Locals.Ints.TryGetValue(ZoneLocal, out int wind) || wind == 0) continue;
+            if (massive && o.Locals.Ints.GetValueOrDefault(ZoneNormalLocal) != 0) continue;   // a boulder, a ballista bolt: no wind wall stops it
             wind = wind < 0 ? Impossible : wind;
             if (worst == Impossible || worst >= wind && wind != Impossible) continue;
             if (Crosses(o, from, to)) worst = Worse(worst, wind);
@@ -63,6 +67,13 @@ public static class ForkRangedWind
     static bool Crosses(GameObject zone, System.Numerics.Vector2 from, System.Numerics.Vector2 to)
     {
         var centre = new System.Numerics.Vector2(zone.Position.X, zone.Position.Y);
+        if (zone.Locals.Floats.GetValueOrDefault(ZoneLengthLocal) is > 0 and var wallLength)
+        {
+            // A wall: a segment of that length through the object, along its facing, seen from above.
+            float a = zone.FacingDegrees * MathF.PI / 180f;
+            var half = new System.Numerics.Vector2(MathF.Cos(a), MathF.Sin(a)) * (wallLength / 2);
+            return SegmentsCross(from, to, centre - half, centre + half);
+        }
         if (zone.Locals.Floats.GetValueOrDefault(ZoneRadiusLocal) is > 0 and var radius)
         {
             var line = to - from;
@@ -80,9 +91,16 @@ public static class ForkRangedWind
         return false;
     }
 
-    public static int Penalty(AttackContext a) => a.Ranged && Of(a.Attacker, a.Target) is > 0 and var n ? n : 0;
+    static bool SegmentsCross(System.Numerics.Vector2 p, System.Numerics.Vector2 q, System.Numerics.Vector2 r, System.Numerics.Vector2 s)
+    {
+        float Side(System.Numerics.Vector2 a, System.Numerics.Vector2 b, System.Numerics.Vector2 c) => (b.X - a.X) * (c.Y - a.Y) - (b.Y - a.Y) * (c.X - a.X);
+        float d1 = Side(p, q, r), d2 = Side(p, q, s), d3 = Side(r, s, p), d4 = Side(r, s, q);
+        return d1 * d2 <= 0 && d3 * d4 <= 0 && !(d1 == 0 && d2 == 0);
+    }
 
-    public static bool Blows(AttackContext a) => a.Ranged && Of(a.Attacker, a.Target) == Impossible;
+    public static int Penalty(AttackContext a) => a.Ranged && Of(a.Attacker, a.Target, a.Weapon) is > 0 and var n ? n : 0;
+
+    public static bool Blows(AttackContext a) => a.Ranged && Of(a.Attacker, a.Target, a.Weapon) == Impossible;
 
     /// <summary>A copy of <paramref name="e"/> that carries the wind (0: no longer).</summary>
     public static Effect Mark(Effect e, int wind)

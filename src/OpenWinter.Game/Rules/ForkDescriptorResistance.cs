@@ -37,7 +37,7 @@ public static class ForkDescriptorResistance
         int has = caster?.Locals.Ints.GetValueOrDefault("PRC_Descriptor") ?? 0;
         var t = w.Resources.TwoDA("prc_spells");
         if (has == 0 && spell < t.RowCount) has = CreatureRules.Hex(t.Get(spell, "Descriptor"));
-        return ForkMetaMagic.SubstituteDescriptor(has, w.System<SpellSystem>().EnergyInForce);
+        return ForkMetaMagic.WithExaltedDescriptor(w, ForkMetaMagic.SubstituteDescriptor(has, w.System<SpellSystem>().EnergyInForce));
     }
 
     /// <summary>The descriptors of the cast a running spell or area script belongs to (for GetSpellResistance); 0 outside one.</summary>

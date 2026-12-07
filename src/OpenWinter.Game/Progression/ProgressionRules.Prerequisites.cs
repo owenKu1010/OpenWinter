@@ -117,9 +117,9 @@ public static partial class ProgressionRules
                 if (!picks) foreach (int spell in CreatureRules.ClassSpellsFor(w, c, cc.Class, level, cc.School)) Add(spell, level);
                 if (level >= 1)
                 {
-                    Add(Spells.ForkDomainSpells.Spell(w, cc.Domain1, level), level);
-                    Add(Spells.ForkDomainSpells.Spell(w, cc.Domain2, level), level);
-                    foreach (int extra in ForkVariantEffects.ExtraDomains(w, c, cc.Class)) Add(Spells.ForkDomainSpells.Spell(w, extra, level), level);
+                    Add(Spells.ForkDomainSpells.Raw(w, cc.Domain1, level), level);
+                    Add(Spells.ForkDomainSpells.Raw(w, cc.Domain2, level), level);
+                    foreach (int extra in ForkVariantEffects.ExtraDomains(w, c, cc.Class)) Add(Spells.ForkDomainSpells.Raw(w, extra, level), level);
                 }
             }
         }
@@ -158,7 +158,7 @@ public static partial class ProgressionRules
         string name = ClassName(w, cls);
         bool open = IsPlayerClass(w, cls);
         // Forced racial Hit Dice: the race's own class is open while its Hit Dice are owed, whatever its table says.
-        bool racialDice = Rules.ForkRacialHitDice.Taking(w, c, cls);
+        bool racialDice = Rules.ForkRacialHitDice.Taking(w, c, cls) || player && checkVariables && RacialClassOwed(w, c, cls);
         Rule("PLAYERCLASS", 1, open ? 1 : 0, open, $"{name} is not available to players.", waived: !player || racialDice);
         int total = c.TotalLevel, current = CreatureRules.ClassLevel(c, cls);
         Rule("LEVELCAP", CreatureRules.MaxLevel, total, total < CreatureRules.MaxLevel, "The maximum level has been reached.");
@@ -186,16 +186,16 @@ public static partial class ProgressionRules
         string? racialHd = Rules.ForkRacialHitDice.Refusal(w, c, cls);
         Rule("RACIALHD", 1, racialHd == null ? 1 : 0, racialHd == null, racialHd ?? "", waived: racialHd == null);
         // The class's own conditions kept in rules code: a monster class's, or the Baelnorn's phylactery stage.
-        string? monster = Rules.ForkMonsterClass.Refusal(w, c, cls) ?? Rules.BaelnornRules.Refusal(w, c, cls);
+        string? monster = Rules.ForkMonsterClass.Refusal(w, c, cls) ?? Rules.BaelnornRules.Refusal(w, c, cls) ?? Rules.ForkTemplateClass.Refusal(w, c, cls) ?? Rules.ForkTemplates.ClassRefusal(w, c, cls);
         Rule("MONSTERCLASS", 1, monster == null ? 1 : 0, monster == null, monster ?? "", waived: monster == null);
         // A class whose levels aren't all built yet: listed only when it refuses.
         if (Rules.BaelnornRules.Refusal(w, c, cls) is { } unbuilt) Rule("UNBUILT", 1, 0, false, unbuilt);
-        bool aligned = AlignmentAllowed(w, cls, c.LawfulChaotic, c.GoodEvil);
+        bool aligned = AlignmentAllowed(w, cls, c.LawfulChaotic, c.GoodEvil) && !Rules.ForkFallen.OutOfAlignment(w, c, cls);
         Rule("ALIGNMENT", 1, aligned ? 1 : 0, aligned, $"Your alignment does not allow {name} levels.", "alignment");
         bool oath = Combat.KensaiRules.BarsLevel(w, c, cls);
         Rule("OATH", 1, oath ? 0 : 1, !oath, $"You have broken your oath and need an atonement before taking {name} levels.", "alignment", waived: !oath);
         // A fallen class (request 420): listed only when it refuses.
-        if (Rules.ForkFallen.Is(w, c, cls)) Rule("FALLEN", 1, 0, false, $"You have fallen from {name} and need an atonement before taking more levels.", "alignment");
+        if (Rules.ForkFallen.Is(w, c, cls) && !(!aligned && Rules.ForkFallen.Lapsed(w, c, cls))) Rule("FALLEN", 1, 0, false, $"You have fallen from {name} and need an atonement before taking more levels.", "alignment");
         list.AddRange(TablePrerequisites(w, c, cls, checkVariables && !racialDice));
         return list;
     }
@@ -234,6 +234,7 @@ public static partial class ProgressionRules
             {
                 case "FEAT": Yes(HasPrerequisiteFeat(w, c, i1), NeedsFeat(w, i1), FeatName(w, i1)); break;
                 case "SKILL": Amount(i2, CreatureRules.SkillRankBase(c, i1), NeedsSkill(w, i1, i2), SkillName(w, i1)); break;
+                case "CHARLEVEL": Amount(i1, c.TotalLevel, $"Requires character level {i1}."); break;   // request 693
                 case "BAB": Amount(i1, Math.Max(CreatureRules.BaseAttackBonus(w, c), ForkDragons.HitDiceAttack(w, c)), NeedsAttack(i1)); break;
                 case "VAR":
                 {
@@ -243,7 +244,9 @@ public static partial class ProgressionRules
                     p.Text = $"This class is not allowed here ({p1}).";
                     p.Check = PrerequisiteCheck.Script; p.Source = "character";
                     // PRC8 closes a racial class at the race's starting Hit Dice; a true dragon ages by going on in it.
-                    p.Waived = !checkVariables || (cls == ForkDragons.DragonClass && ForkDragons.IsTrueDragon(w, c));
+                    // A henchman goes on in a class it has: PRC8 closes those too (a goblin's own humanoid levels).
+                    p.Waived = !checkVariables || (cls == ForkDragons.DragonClass && ForkDragons.IsTrueDragon(w, c))
+                        || HenchmanChoice.GoesOn(c, cls);
                     break;
                 }
                 case "MODVAR":
@@ -280,6 +283,10 @@ public static partial class ProgressionRules
                 // deeds done once (Combat.ForkDeeds); NPCs aren't asked
                 case "BLADEDUEL": Yes(Combat.ForkDeeds.Has(c, Combat.ForkDeeds.Duel), NeedsDuel); p.Waived = !c.IsPC; break;
                 case "ILLITHIDSLAIN": Yes(Combat.ForkDeeds.Has(c, Combat.ForkDeeds.Illithid), NeedsIllithid); p.Waived = !c.IsPC; break;
+                case "DEED": Yes(Combat.ForkDeedTable.Has(w, c, p1), Combat.ForkDeedTable.Needs(w, p1), p1); p.Waived = !c.IsPC; break;   // request 551: fork_deed
+                // request 569: ReqParam1 a deity's name (empty = the character's own): the alignment is the deity's or one step from it (fork_deity); NPCs aren't asked
+                case "DEITY_NEAR":
+                    { string god = string.IsNullOrWhiteSpace(p1) ? c.Deity : p1; Yes(ForkDeity.Near(w, c, god), "Your alignment must be within one step of your deity's.", p1); p.Waived = !c.IsPC; break; }
                 case "UNDERGROUND": Yes(Combat.ForkDeeds.Has(c, Combat.ForkDeeds.Ordeal), NeedsOrdeal); p.Waived = !c.IsPC; break;
                 // psionics of the fork's own, which the classic rules don't have
                 case "PSIPOINT":

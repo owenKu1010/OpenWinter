@@ -133,4 +133,28 @@ public class ForkSpellTurningTests
         target.Locals.Ints[ForkSpellTurning.LocalUntil] = (int)w.GameTime - 1;
         Assert.Equal(0, ForkSpellTurning.Left(w, target));
     }
+
+    [Fact]
+    public void AFeatInFork_ReflectSendsASpellBackAndSpendsAUse()
+    {
+        var (w, caster, target) = Make();
+        var src = new MemorySource("reflect");
+        src.Set(ResKey.Of("fork_reflect", ResType.TwoDA), Encoding.UTF8.GetBytes("2DA V2.0\n\n    Feat Chance\n0   800 100\n"));
+        src.Set(ResKey.Of("feat", ResType.TwoDA), Encoding.UTF8.GetBytes("2DA V2.0\n\n    LABEL SUCCESSOR USESPERDAY\n" + string.Concat(Enumerable.Range(0, 801).Select(i => i + "   f" + i + " **** " + (i == 800 ? "1" : "0") + "\n"))));
+        w.Resources.AddFirst(src);
+        w.Resources.ClearCaches();
+        // no feat: the spell stays aimed at the target
+        Assert.Equal(target.Id, Assert.Single(ForkSpellTurning.Divert(w, caster, Cast(target, Bolt), new Rolls())).Info.Target);
+        target.Feats.Add(800);
+        var back = Assert.Single(ForkSpellTurning.Divert(w, caster, Cast(target, Bolt), new Rolls())).Info;
+        Assert.Equal(caster.Id, back.Target);
+        Assert.True(back.Turned);
+        Assert.Equal(0, CreatureRules.RemainingFeatUses(w, target, 800));
+        // the one use is spent: the next spell is not reflected
+        Assert.Equal(target.Id, Assert.Single(ForkSpellTurning.Divert(w, caster, Cast(target, Bolt), new Rolls())).Info.Target);
+        // a touch spell is not reflected
+        target.FeatUses.Clear();
+        Assert.Equal(target.Id, Assert.Single(ForkSpellTurning.Divert(w, caster, Cast(target, Touch), new Rolls())).Info.Target);
+    }
 }
+

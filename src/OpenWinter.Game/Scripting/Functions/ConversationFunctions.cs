@@ -48,6 +48,7 @@ static class ConversationFunctions
             if (owner is Creature { HasPlayer: true } pc)
             {
                 if (convo.RunObjectDialog(target, pc, ResRef)) return ActionStatus.Done;
+                if (ResRef.Length == 0 && target is Creature cohort && Rules.ForkCohortTalk.Talk(world, pc, cohort)) return ActionStatus.Done;
                 if (ResRef.Length == 0 && target is Creature npc && npc != pc && npc.Script("ScriptDialogue").Length > 0)
                     world.RunEvent(npc, "ScriptDialogue", new EventContext().Set("Speaker", pc.Id).Set("PCSpeaker", pc.Id).Set("ListenPatternNumber", -1));
                 else convo.Start(target, pc, ResRef, Private);

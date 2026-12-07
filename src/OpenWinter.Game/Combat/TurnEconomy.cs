@@ -90,6 +90,9 @@ public static class TurnEconomy
         c.Locals.Ints.Remove(ExtraStandardUsed);
         c.Locals.Ints.Remove(Rules.ForkPsionics.BonusManifest);             // 接口 282: this round's only
         c.Locals.Ints.Remove(Rules.ForkPsionics.ManifestedThisRound);
+        c.Locals.Ints.Remove(Rules.ForkPsionics.SchismUsed);                // request 668
+        c.Locals.Ints.Remove(Rules.ForkPsionics.ExtraManifested);           // request 599
+        c.Locals.Ints.Remove(Rules.ForkPsionics.NormalManifested);
         Rules.ForkBeholder.NewRound(c);
         SoulknifeRules.RoundBegins(c);   // a Defending mind blade's choice for the round (DMG p.225)
     }
@@ -123,6 +126,9 @@ public static class TurnEconomy
     public static string? Check(World w, Creature c, int cost, bool pnp)
     {
         if (!pnp) return null;
+        // Request 647: nauseated (PHB): the only action is a single move action a turn.
+        if (cost is Standard or FullRound or Swift or Immediate && OpenWinter.Game.Rules.ForkConditions.Has(c, OpenWinter.Game.Rules.ForkConditions.Nauseated))
+            return "You are nauseated: you can only take a move action.";
         // 战斗外没有「轮」这回事：不限制、也不排队（脱战状态下标准/迅捷/立即随便用）
         if (!c.InCombat) return null;
         // Request 485: a living construct at 0 hit points is disabled (MM3, ECS): a move or a standard action each round, never both, no full-round action.

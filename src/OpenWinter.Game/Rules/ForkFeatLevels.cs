@@ -24,7 +24,7 @@ public static class ForkFeatLevels
         {
             if (t.GetInt(i, "Feat", -1) != feat || t.GetInt(i, "Level", 0) != 1) continue;
             int cls = t.GetInt(i, "Class", -1);
-            if (cls >= 0 && counted.Add(cls)) total += CreatureRules.ClassLevel(c, cls);
+            if (cls >= 0 && counted.Add(cls)) total += CreatureRules.EffectiveClassLevel(c, cls);
         }
         return total;
     }
@@ -39,8 +39,30 @@ public static class ForkFeatLevels
             if (t.GetInt(i, "Feat", -1) != feat) continue;
             int uses = t.GetInt(i, "Uses", 0), cls = t.GetInt(i, "Class", -1);
             if (uses == 0 || cls < 0) continue;
-            int level = CreatureRules.ClassLevel(c, cls);
+            int level = CreatureRules.EffectiveClassLevel(c, cls);
             if (level > 0 && level >= t.GetInt(i, "MinLevel", 0)) total += uses;
+        }
+        return total;
+    }
+
+    public const string MoreUsesTable = "fork_featmoreuses";
+
+    /// <summary>
+    /// Request 646 (both rule sets; Races of the Dragon p.102, Extra Exhalation): the uses a day that other feats the creature has
+    /// add to this one. fork_featmoreuses.2da (Feat, Target, Uses): owning Feat gives each feat of Target (several split by ';')
+    /// that many more. Every row adds; a feat taken again is another row.
+    /// </summary>
+    public static int FromFeats(World w, Creature c, int feat, int rank)
+    {
+        var t = w.Resources.TwoDA(MoreUsesTable);
+        int total = 0;
+        for (int i = 0; i < t.RowCount; i++)
+        {
+            int giver = t.GetInt(i, "Feat", -1), uses = t.GetInt(i, "Uses", 0);
+            if (giver < 0 || uses == 0 || !CreatureRules.OwnsFeat(w, c, giver)) continue;
+            if (t.Get(i, "Target").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                    .Any(x => int.TryParse(x, out int target) && (target == feat || target == rank)))
+                total += uses;
         }
         return total;
     }

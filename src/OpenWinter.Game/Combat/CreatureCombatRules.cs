@@ -204,7 +204,7 @@ public sealed partial class CreatureCombatRules : ICombatRules
     /// </summary>
     public bool MonkProgression(Creature c, Item? main)
     {
-        if (CreatureRules.ClassLevel(c, NwRules.ClassMonk) <= 0) return false;
+        if (CreatureRules.EffectiveClassLevel(c, NwRules.ClassMonk) <= 0) return false;
         if (main != null && !Stats(main).Monk && !Overrides.MonkWeapons.Contains(main.BaseItem)) return false;
         return CreatureRules.ArmourBaseAC(_w, c) == 0 && CreatureRules.ShieldBaseAC(_w, c) == 0;
     }
@@ -370,7 +370,8 @@ public sealed partial class CreatureCombatRules : ICombatRules
         var att = a.Attacker;
         // Request 456 item 33: a weapon marked OW_NATURAL_TOUCH (an item integer) strikes as a touch attack (a familiar's tentacle).
         if (a.Weapon is { } marked && ForkClassRules.Pnp(_w) && marked.Locals.Ints.GetValueOrDefault(ForkTouchWeapon.Local) != 0) a.Touch = true;
-        if (ForkNextAttack.Touches(att, a.Target)) a.Touch = true;   // request 596 item 1: OW_NEXT_ATTACK|TOUCH
+        if (!a.Ranged && ForkTouchWeapon.IsBlade(_w, a.Weapon)) a.Touch = true;   // request 684: a flame blade
+        if (ForkNextAttack.Touches(att, a.Target, _w)) a.Touch = true;   // request 596 item 1: OW_NEXT_ATTACK|TOUCH
         a.Distance = Vector2.Distance(new(att.Position.X, att.Position.Y), new(a.Target.Position.X, a.Target.Position.Y));
         a.TargetUnseen = !CombatHooks.CanSee(_w, att, a.Target);
         if (a.Target is not Creature t) { a.AttackerUnseen = false; a.TargetDeniedDex = true; a.FlatFooted = false; a.Flanked = false; return; }
@@ -425,6 +426,25 @@ public sealed partial class CreatureCombatRules : ICombatRules
             || FlankSpot(att, t, combat) is { } own && ForkFlanking.Flanks(own, 1, Flat(t.Position), friends);
     }
 
+    /// <summary>Request 617 (MoI Rilkan Rogue's Improved Flanking: "other scale-kin who flank the same target with the rogue also get +4 instead of +2"): creature local int, how much more the flank
+    /// bonus is for an ally of the same race that flanks with this creature (the number the creature's own <see cref="FlankExtraLocal"/> gives itself; 2 = +4). Tabletop rules, flanking by position only.</summary>
+    public const string FlankAllyExtraLocal = "OW_FLANK_ALLY_EXTRA";
+
+    /// <summary>The extra flank bonus the attacker gets from a same-race creature that flanks the target with it and has <see cref="FlankAllyExtraLocal"/> (the largest; 0: none).</summary>
+    public int AllyFlankExtra(Creature att, Creature t)
+    {
+        if (t.Area == null || !ForkClassRules.Pnp(_w) || !_w.Pnp(PnpRule.Positioning)) return 0;
+        var combat = _w.System<CombatSystem>();
+        int race = ForkRaceOverlay.TraitRace(att), best = 0;
+        foreach (var o in t.Area.Objects.OfType<Creature>())
+        {
+            if (o == t || o == att || o.IsDead || ForkRaceOverlay.TraitRace(o) != race || !combat.Threatens(o, t)) continue;
+            int extra = o.Locals.Ints.GetValueOrDefault(FlankAllyExtraLocal);
+            if (extra > best && ForkFlanking.Flanks(Flat(att.Position), 1, Flat(t.Position), [new ForkFlanking.Flanker(Flat(o.Position), 1, true)])) best = extra;
+        }
+        return best;
+    }
+
     /// <summary>
     /// The target loses its Dexterity bonus to AC: it can't see the attacker, or it's flat-footed (not attacking
     /// anyone, even while being attacked). Uncanny Dodge keeps it. Being paralysed, stunned or asleep doesn't matter
@@ -457,8 +477,8 @@ public sealed partial class CreatureCombatRules : ICombatRules
         {
             // Tabletop rules: the levels of every class that gave Uncanny Dodge count; the original counts rogue and barbarian.
             int theirs = ForkClassRules.Pnp(_w) && ForkClassRules.UncannyDodgeSources(_w, t).Levels is > 0 and var stacked
-                ? stacked : CreatureRules.ClassLevel(t, NwRules.ClassRogue) + CreatureRules.ClassLevel(t, NwRules.ClassBarbarian);
-            if (CreatureRules.ClassLevel(a.Attacker, NwRules.ClassRogue) < theirs + RI("FLANK_LEVEL_RANGE", 4)) return false;
+                ? stacked : CreatureRules.EffectiveClassLevel(t, NwRules.ClassRogue) + CreatureRules.EffectiveClassLevel(t, NwRules.ClassBarbarian);
+            if (CreatureRules.EffectiveClassLevel(a.Attacker, NwRules.ClassRogue) < theirs + RI("FLANK_LEVEL_RANGE", 4)) return false;
         }
         return true;
     }

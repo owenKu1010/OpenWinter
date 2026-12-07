@@ -24,12 +24,16 @@ public sealed class SpellSlot
     public bool Spontaneous, Domain;
     /// <summary>Cast at will from a class's known spells (<see cref="ForkAtWillCasting"/>): uses up nothing.</summary>
     public bool AtWill;
+    /// <summary>Cast from a spontaneous caster's pseudo-domain slots (<see cref="ForkPseudoDomain"/>, request 552).</summary>
+    public bool PseudoDomain;
     /// <summary>5 版风格准备：这次消耗的是同环法术位，不是某个具体准备的次数。</summary>
     public bool FiveE;
     public SpellAbility? Ability;
     public int CasterLevel;
     /// <summary>A psionic power (<see cref="SlotKind.Power"/>): the points it costs, how many of them augment it, and its script.</summary>
     public int Points, Augment;
+    /// <summary>Points Midnight Augmentation took off (request 630).</summary>
+    public int AugmentCut, AugmentSpell;
     /// <summary>A power's second augmentation (points), the choice it is manifested with and the amount entered for it (接口 197).</summary>
     public int Augment2, Choice, Amount;
     /// <summary>Request 197: how much of the amount is burned from each ability (Str Dex Con Int Wis Cha), "a,b,c,d,e,f"; empty when none was entered or it does not fit.</summary>
@@ -41,6 +45,8 @@ public sealed class SpellSlot
     public int Surge;
     /// <summary>A power an OW_POWER_LENT effect lends (接口 239): the power, whose effect goes when it is manifested; -1 otherwise.</summary>
     public int LentPower = -1;
+    /// <summary>A power priced against a cognizance crystal (request 650): the crystal that pays, else InvalidId (the manifester's points).</summary>
+    public uint PoolItem = GameObject.InvalidId;
     /// <summary>A Spellthief pays for this spell with the energy of a stolen one instead of a slot.</summary>
     public Rules.ForkSpellthief.Stolen? Stolen;
 }
@@ -132,6 +138,9 @@ public static partial class SpellSlots
         // A creature treated as having a manifesting class it has no levels in (gem dragons).
         if (Rules.ForkPsionics.AsClass(w, c) is int lent && lent != NwRules.ClassInvalid && (cls < 0 || cls == lent) && meta is MetaAny or NwRules.MetaNone
             && CreatureRules.ClassIndex(c, lent) < 0 && Rules.ForkPsionics.FindPowerOf(w, c, lent, spell) is { } lentPower) return lentPower;
+        // Request 667: a talent's power of a creature with no manifesting class.
+        if (Rules.ForkPsionics.TalentOnly(w, c) is int talent && talent != NwRules.ClassInvalid && (cls < 0 || cls == talent) && meta is MetaAny or NwRules.MetaNone
+            && Rules.ForkPsionics.FindPowerOf(w, c, talent, spell) is { } talentPower) return talentPower;
         return cls < 0 ? FindAbility(c, spell) : null;
     }
 
@@ -165,8 +174,11 @@ public static partial class SpellSlots
 
     // SetMemorizedSpell can store unsupported combinations. The original rejects them when casting.
     public static bool AllowsMeta(World w, int spell, int meta) =>
-        meta == NwRules.MetaNone || (ForkMetaMagic.Base(meta) >= ForkMetaMagic.Persistent && ForkMetaMagic.Classic(w) ? false
-            : (SpellTable.MetaMagicMask(w, spell) & ForkMetaMagic.Base(meta)) == ForkMetaMagic.Base(meta));
+        meta == NwRules.MetaNone || (!ExaltedWithSculpt(meta) && (ForkMetaMagic.Base(meta) >= ForkMetaMagic.Persistent && ForkMetaMagic.Classic(w) ? false
+            : (SpellTable.MetaMagicMask(w, spell) & ForkMetaMagic.Base(meta)) == ForkMetaMagic.Base(meta)));
+
+    /// <summary>Consecrate and Purify Spell keep their kind in the bits Sculpt Spell keeps its shape in: not both on one spell.</summary>
+    static bool ExaltedWithSculpt(int meta) => (meta & (ForkMetaMagic.Exalted | ForkMetaMagic.Sculpt)) == (ForkMetaMagic.Exalted | ForkMetaMagic.Sculpt);
 
     /// <summary>Tabletop rules: Quicken Spell can't be applied to a spell cast spontaneously.</summary>
     static bool MayQuickenSpontaneously(World w, int meta) => (meta & NwRules.MetaQuicken) == 0 || !w.Pnp(PnpRule.Metamagic);
@@ -263,6 +275,7 @@ public static partial class SpellSlots
     static SpellSlot? FindKnown(World w, Creature c, int ci, int spell, int meta)
     {
         var cc = c.Classes[ci];
+        if (ForkPseudoDomain.Find(w, c, ci, spell, meta) is { } pseudo) return pseudo;   // request 552
         int level = CreatureRules.SpellLevelFor(w, c, cc.Class, spell);
         if (level < 0 || level > 9 || !cc.KnownSpells[level].Contains(spell)) return null;
         int m = meta == MetaAny ? NwRules.MetaNone : meta;
@@ -292,7 +305,7 @@ public static partial class SpellSlots
         switch (slot.Kind)
         {
             case SlotKind.Power:
-                Rules.ForkPsionics.Spend(w, c, slot.Points);
+                Rules.ForkPsiPool.Pay(w, c, slot);
                 break;
             case SlotKind.Memorized:
                 if (slot.ClassIndex < 0 || slot.ClassIndex >= c.Classes.Count) return;
@@ -308,13 +321,14 @@ public static partial class SpellSlots
                 break;
             case SlotKind.Known:
                 if (slot.ClassIndex < 0 || slot.ClassIndex >= c.Classes.Count) return;
+                if (slot.PseudoDomain) { ForkPseudoDomain.Spend(c, slot); break; }
                 if (slot.Stolen != null && Rules.ForkSpellthief.Take(w, c, slot.Stolen.Id) != null) break;
                 slot.Stolen = null;
                 int left = CreatureRules.SlotsLeft(w, c, slot.ClassIndex, slot.SlotLevel);
                 c.SpellSlotsLeft[(slot.ClassIndex, slot.SlotLevel)] = Math.Max(0, left - 1);
                 break;
             case SlotKind.Ability:
-                if (slot.Ability is { AtWill: false }) { slot.Ability.Ready = false; Combat.ForkCompanion.BreathSpent(w, c); }
+                if (slot.Ability is { AtWill: false }) { slot.Ability.Ready = false; Rules.ForkSpellLikeTable.Spent(w, c, slot.Ability); Combat.ForkCompanion.BreathSpent(w, c); }
                 break;
         }
     }
@@ -326,7 +340,7 @@ public static partial class SpellSlots
         switch (slot.Kind)
         {
             case SlotKind.Power:
-                Rules.ForkPsionics.GiveBack(c, slot.Points);
+                Rules.ForkPsiPool.Refund(w, c, slot);
                 break;
             case SlotKind.Memorized:
                 if (slot.ClassIndex < 0 || slot.ClassIndex >= c.Classes.Count) return;
@@ -342,6 +356,7 @@ public static partial class SpellSlots
                 break;
             case SlotKind.Known:
                 if (slot.ClassIndex < 0 || slot.ClassIndex >= c.Classes.Count) return;
+                if (slot.PseudoDomain) { ForkPseudoDomain.GiveBack(c, slot); break; }
                 if (slot.Stolen != null) { Rules.ForkSpellthief.GiveBack(w, c, slot.Stolen); break; }
                 int left = CreatureRules.SlotsLeft(w, c, slot.ClassIndex, slot.SlotLevel);
                 c.SpellSlotsLeft[(slot.ClassIndex, slot.SlotLevel)] = left + 1;

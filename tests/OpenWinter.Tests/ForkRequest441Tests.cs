@@ -20,10 +20,10 @@ public class ForkRequest441Tests
         var foe = s.Spawn(1, 0);
         foe.LawfulChaotic = 10;
         foreach (var (align, bars) in new[] { (ForkWards.Chaotic, true), (ForkWards.Lawful, false), (ForkWards.NotLawful, true), (ForkWards.NotChaotic, false) })
-            Assert.Equal(bars, new ForkWards.Ward { Align = align }.Bars(owner, foe));
+            Assert.Equal(bars, new ForkWards.Ward { Align = align }.Bars(s.W, owner, foe));
         foe.LawfulChaotic = 90;
         foreach (var (align, bars) in new[] { (ForkWards.Chaotic, false), (ForkWards.Lawful, true), (ForkWards.NotLawful, false), (ForkWards.NotChaotic, true) })
-            Assert.Equal(bars, new ForkWards.Ward { Align = align }.Bars(owner, foe));
+            Assert.Equal(bars, new ForkWards.Ward { Align = align }.Bars(s.W, owner, foe));
     }
 
     [DataFact]

@@ -30,6 +30,29 @@ public static class ForkSpellLikeAbility
         return Math.Max(floor, best);
     }
 
+    /// <summary>
+    /// Request 634 (the prerequisite column ForkMinSlaLevel): the highest caster level among the creature's spell-like abilities,
+    /// 0 when it has none: the invoker level of a warlock, dragonfire adept or dragon shaman; fork_spelllike abilities; its own
+    /// special abilities (not psi-like ones); a feat of its race that casts a spell, at its hit dice. OW_SLA_CL raises it.
+    /// </summary>
+    public static int HighestLevel(World w, Creature c)
+    {
+        int best = ForkSpellLikeTable.HighestCasterLevel(w, c);
+        foreach (int cls in new[] { PrcKnownLearning.Warlock, PrcKnownLearning.DragonfireAdept, PrcKnownLearning.DragonShaman })
+            if (CreatureRules.ClassLevel(c, cls) > 0) best = Math.Max(best, PrcKnownLearning.Level(w, c, cls));
+        foreach (var a in c.SpellAbilities)
+            if (a.TableRow < 0 && !a.Psionic) best = Math.Max(best, a.CasterLevel);
+        if (w.Resources.TwoDA("racialtypes").Get(ForkRaceOverlay.TraitRace(c), "FeatsTable") is { Length: > 0 } name)
+        {
+            var race = w.Resources.TwoDA(name.ToLowerInvariant());
+            var feats = w.Resources.TwoDA("feat");
+            for (int r = 0; r < race.RowCount; r++)
+                if (race.GetInt(r, "FeatIndex", -1) is >= 0 and var feat && c.Feats.Contains(feat) && feats.GetInt(feat, "SPELLID", -1) >= 0)
+                    best = Math.Max(best, Math.Max(1, c.TotalLevel));
+        }
+        return best > 0 ? Math.Max(best, CasterLevel(w, c)) : 0;
+    }
+
     /// <summary>The ability index for the save DC of a spell-like-ability cast, or -1 for the engine's own (Charisma).</summary>
     public static int DcAbility(World w, Creature c) =>
         Combat.ForkClassRules.Pnp(w) && c.Locals.Ints.TryGetValue(DcAbilityLocal, out int a) && a is >= 0 and <= 5 ? a : -1;

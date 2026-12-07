@@ -123,6 +123,11 @@ public static class ForkSunder
         bool metal = hardness >= 10;
         if (material == Adamantine && metal) hp = hp * 4 / 3;
         if (MaterialHardness.TryGetValue(material, out int own) && (metal || material is not (Adamantine or Mithral or 5 or 9 or 14 or 15))) hardness = own;
+        if (Rules.ForkMaterial.Durability(w, item) is { } made)   // request 581: Hardness and HpInch of the fork_material row (the base is steel 30 a inch, wood 10)
+        {
+            if (made.HpInch > 0) hp = Math.Max(1, hp * made.HpInch / (metal ? 30 : 10));
+            hardness = made.Hardness;
+        }
         int plus = Enhancement(w, item);
         return new Durability(hardness + 2 * plus, hp + 10 * plus);
     }
@@ -176,7 +181,7 @@ public static class ForkSunder
         if (w.Module.Locals.Strings.GetValueOrDefault(DestroyedScriptLocal) is { Length: > 0 } script && w.Scripts != null)
             w.Scripts.Run(script, item.Id);
         if (item.IsDestroyed) return;
-        if (item.StackSize == 1 && item.Locals.Ints.GetValueOrDefault(KeepRemainsLocal) != 0)
+        if (item.StackSize == 1 && (item.Locals.Ints.GetValueOrDefault(KeepRemainsLocal) != 0 || ForkMaterialMore.Reforms(w, item)))
         {
             // The remains: the same item, same properties, off the body and unusable until repaired (CW p.50).
             SetDamage(item, hitPoints ?? Of(w, item)?.HitPoints ?? 1);
@@ -217,6 +222,12 @@ public static class ForkSunder
         if (c.InCombat) return "You can't repair anything in combat.";
         if (Of(w, item) == null || DamageTaken(item) == 0) return "That isn't damaged.";
         if (!MayRepair(w, c, item)) return "Only its owner can repair that.";
+        if (ForkMaterialMore.Reforms(w, item))   // request 581: aurorum goes back together (a full-round action, no check)
+        {
+            SetDamage(item, 0);
+            if (item.Locals.Ints.Remove(RuinedLocal)) item.Locals.Touch(RuinedLocal);
+            return "The pieces join and it is whole again.";
+        }
         int cost = RepairCost(w, item);
         if (c.Gold < cost) return $"The repair costs {cost} gold.";
         var (skill, dc) = RepairCheck(w, item);

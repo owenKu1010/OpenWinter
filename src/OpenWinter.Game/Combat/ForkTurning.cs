@@ -70,7 +70,7 @@ public sealed class ForkTurning : IWorldSystem
     /// <summary>A turner the script still serves: PRC classes or feats this doesn't cover, or their locals and spells.</summary>
     public static bool Legacy(World w, Creature c)
     {
-        if (LegacyClasses.Any(cls => CreatureRules.ClassLevel(c, cls) > 0)) return true;
+        if (LegacyClasses.Any(cls => CreatureRules.EffectiveClassLevel(c, cls) > 0)) return true;
         if (LegacyFeats.Any(f => CreatureRules.HasFeat(w, c, f, ignoreUses: true))) return true;
         if (c.Locals.Ints.GetValueOrDefault("UsingZoneOfAnimation") != 0 || c.Locals.Ints.GetValueOrDefault("vMaximizeNextTurn") != 0
             || c.Locals.Ints.GetValueOrDefault("VoPFeat3168") != 0) return true;
@@ -98,7 +98,7 @@ public sealed class ForkTurning : IWorldSystem
         {
             int cls = t.GetInt(i, "Class", -1);
             if (cls < 0) continue;
-            int has = CreatureRules.ClassLevel(c, cls);
+            int has = CreatureRules.EffectiveClassLevel(c, cls);
             if (has > 0 && t.GetInt(i, "AllHd", 0) != 0) has = c.TotalLevel;   // request 456, 16: a creature of the class turns by all its hit dice
             int level = has - Math.Max(0, t.GetInt(i, "Offset", 0));
             if (level > 0) sum += level / Math.Max(1, t.GetInt(i, "Divisor", 1));
@@ -109,8 +109,8 @@ public sealed class ForkTurning : IWorldSystem
     /// <summary>The turning level (class levels that turn, and what adds to them).</summary>
     public static int Level(World w, Creature c)
     {
-        int level = CreatureRules.ClassLevel(c, ClassCleric) + CreatureRules.ClassLevel(c, ClassSacredExorcist)
-            + Math.Max(0, CreatureRules.ClassLevel(c, ClassPaladin) - 3) + Math.Max(0, CreatureRules.ClassLevel(c, ClassBlackguard) - 2)
+        int level = CreatureRules.EffectiveClassLevel(c, ClassCleric) + CreatureRules.EffectiveClassLevel(c, ClassSacredExorcist)
+            + Math.Max(0, CreatureRules.EffectiveClassLevel(c, ClassPaladin) - 3) + Math.Max(0, CreatureRules.EffectiveClassLevel(c, ClassBlackguard) - 2)
             + TableLevel(w, c);
         if (CreatureRules.HasFeat(w, c, FeatImprovedTurning, ignoreUses: true)) level++;
         if (c.Equipment.Values.Any(i => string.Equals(i.Tag, Phylactery, StringComparison.OrdinalIgnoreCase))) level += 4;
@@ -179,8 +179,8 @@ public sealed class ForkTurning : IWorldSystem
     {
         if (c.GoodEvil <= 30) return true;
         if (c.GoodEvil >= 70) return false;
-        if (CreatureRules.ClassLevel(c, ClassCleric) == 0)
-            return CreatureRules.ClassLevel(c, ClassBlackguard) > 0 && CreatureRules.ClassLevel(c, ClassPaladin) == 0;
+        if (CreatureRules.EffectiveClassLevel(c, ClassCleric) == 0)
+            return CreatureRules.EffectiveClassLevel(c, ClassBlackguard) > 0 && CreatureRules.EffectiveClassLevel(c, ClassPaladin) == 0;
         return c.Locals.Ints.GetValueOrDefault(RebukesLocal) switch
         {
             1 => true,
@@ -284,7 +284,7 @@ public sealed class ForkTurning : IWorldSystem
             if (retry.Length == 0 || retry == "****" || retry == "0" || !CreatureRules.HasFeat(w, c, t.GetInt(i, "Feat", -1), ignoreUses: true)) continue;
             if (retry == "1") return true;   // 1: any class
             foreach (var part in retry.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-                if (int.TryParse(part, out int cls) && cls != 1 && CreatureRules.ClassLevel(c, cls) > 0) return true;
+                if (int.TryParse(part, out int cls) && cls != 1 && CreatureRules.EffectiveClassLevel(c, cls) > 0) return true;
         }
         return false;
     }
@@ -400,6 +400,13 @@ public sealed class ForkTurning : IWorldSystem
                 fx.Apply(Link(New(k, "DAZED", c, 5), New(k, "AC_DECREASE", c, 2, k["AC_DODGE_BONUS"], k["AC_VS_DAMAGE_TYPE_ALL"]),
                     New(k, "VISUALEFFECT", c, k["VFX_DUR_MIND_AFFECTING_FEAR"]), New(k, "VISUALEFFECT", c, k["VFX_DUR_CESSATE_NEGATIVE"]), CowerTag),
                     k.Temporary, t, Rounds * Round);
+            }
+            // request 630: Azure Turning, positive energy on what the turning turns or destroys
+            if (!rebuke && !t.IsDead && Rules.ForkBonuses.Extra(w, c, "TurnDamage") is > 0 and var sear)
+            {
+                int hurt = 0;
+                for (int i = 0; i < Math.Min(sear, 50); i++) hurt += D(8);
+                fx.Apply(New(k, "DAMAGE", c, hurt, CombatK.DamagePositive, 0), k.Instant, t, 0);
             }
         }
         if (rebukes && commanded > 0) Tell(c, $"号令中的不死生物：{commanded} / {level} 生命骰。");

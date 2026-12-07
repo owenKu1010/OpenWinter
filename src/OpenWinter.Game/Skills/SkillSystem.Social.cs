@@ -26,6 +26,7 @@ public sealed partial class SkillSystem
     {
         if (victim == thief || victim.IsDestroyed || !CanUse(thief, SkillIds.PickPocket)) return false;
         if (Rules.ForkTimeStop.HeldFrom(victim, thief)) { Tell(thief, Rules.ForkTimeStop.Refusal); return false; }
+        if (Combat.ForkIncorporeal.GhostGear(_world, victim) && !Combat.ForkIncorporeal.Is(_world, thief)) { Tell(thief, "Your hand passes through it."); return false; }   // request 672
         var items = victim.Inventory.Where(i => !i.IsDestroyed && i.Pickpocketable && !i.Plot).ToList();
         if (items.Count == 0 && victim.Gold <= 0)
         {
@@ -173,7 +174,7 @@ public sealed partial class SkillSystem
         if (PnpRules) Rules.ForkAbolethGlyph.TreatDrowning(_world, healer, target);   // 653
         // A bleeding wound (Invisible Blade) is one more affliction here under the tabletop rules: a Heal check of 15 stops it.
         var afflictions = target.Effects.Where(e => e.Type is SkillIds.EffectPoison or SkillIds.EffectDisease
-            || (e.Tag == Combat.ForkClassRules.BleedTag && PnpRules)).ToList();
+            || (e.Tag == Combat.ForkClassRules.BleedTag && PnpRules) || e.Tag == ForkWound.Tag).ToList();
         bool injured = HitPoints.Current(target) < HitPoints.Maximum(target);
         var weather = _world.System<ForkWeatherSystem>();
         int chill = weather.TreatmentDc(target);
@@ -194,9 +195,19 @@ public sealed partial class SkillSystem
         return true;
     }
 
-    int AfflictionDc(Effect e) => e.Tag == Combat.ForkClassRules.BleedTag ? 15 : e.Type == SkillIds.EffectPoison
+    int AfflictionDc(Effect e) => e.Tag == ForkWound.Tag ? ForkWound.HealDc : e.Tag == Combat.ForkClassRules.BleedTag ? 15 : e.Type == SkillIds.EffectPoison
         ? _world.Resources.TwoDA("poison").GetInt(e.Ints[0], "Save_DC", 10)
-        : _world.Resources.TwoDA("disease").GetInt(e.Ints[0], "First_Save", 10);
+        : e.Ints[5] > 0 ? e.Ints[5] : ForkDisease.Get(_world, e.Ints[0])?.Dc ?? 10;
+
+    /// <summary>Request 557 (PHB, Heal: treat disease): a Heal check against the patient's disease; until its next daily save the patient may use the total in place of the save.</summary>
+    public int TreatDisease(Creature healer, Creature patient)
+    {
+        var disease = patient.Effects.FirstOrDefault(e => e.Type == SkillIds.EffectDisease);
+        if (disease == null || patient.IsDead) return -1;
+        var r = Check(healer, SkillIds.Heal, AfflictionDc(disease), versus: patient);
+        ForkDisease.GiveCare(patient, r.Total);
+        return r.Total;
+    }
 
     // ------------------------------------------------------------------ animal empathy
 

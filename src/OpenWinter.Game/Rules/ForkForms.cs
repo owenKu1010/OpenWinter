@@ -11,12 +11,15 @@ namespace OpenWinter.Game.Rules;
 /// any polymorph; "keep": no polymorph, the creature keeps its gear and its casting, only the looks and the effects change),
 /// Poly (polymorph.2da row, poly mode), Appearance (appearance.2da row, keep mode, **** keeps it), Size (creature size,
 /// keep mode, **** keeps it), Str Dex Con (ability changes: keep mode adds them as effects; poly mode adds them to the creature's own scores, OW_FORM_ADD with OW_FORM_STR/DEX/CON, over the form's own from polymorph.2da),
+/// SetStr SetDex SetCon (request 683, keep mode, optional: the score the form's body has in place of the creature's own, MM
+/// "alternate form"; equipment and spells add to it, hit points stay),
 /// Speed (request 446: percent of its normal walking speed, 100 or **** unchanged; a dragon in a man's shape walks slower or faster),
 /// NatAC (natural armour), DR and DRBypass (as fork_template: banded by Hit Dice, "5/silver"), Resist ("Fire:5;Cold:5"),
 /// Feats (the form's feats, ";" between, taken off with the form), Natural (fork_natural rows, row number or Label, ";"
 /// between: natural attacks the form adds), Specials (free text a script reads, kept in OW_FORM_SPECIALS), Cast (text for
 /// the casting rules, kept in OW_FORM_CAST: a list such as no verbal;no somatic), Gear (kept in OW_FORM_GEAR), Control (kept in
-/// OW_FORM_CONTROL: who steers the form), and optional Rest ("stay": the form lasts through a rest, as an acquired
+/// OW_FORM_CONTROL: who steers the form), Variant, Req (request 612, see <see cref="Qualifies"/>), Type ("swarm": no critical hits or sneak attacks, creature int OW_SWARM),
+/// Action (text a script reads, kept in OW_FORM_ACTION: "swift", "standard"), and optional Rest ("stay": the form lasts through a rest, as an acquired
 /// lycanthrope's does until morning; else a rest changes the creature back).
 /// The form's effects are tagged with the prefix in <see cref="TagPrefix"/> and go as a batch when the form ends. The creature local string
 /// OW_FORM holds the form it is in now (saved with it, so a keep form is still there after a load). After a change the
@@ -36,7 +39,9 @@ public static class ForkForms
     public const string NoNaturalLocal = "OW_NO_NATURAL", NoBreathLocal = "OW_NO_BREATH";
     public const string TagPrefix = "OW_FORM_", GrantPrefix = "form/", ChangeEvent = "OW_ON_FORM";
     /// <summary>What Shift answers.</summary>
-    public const int Done = 1, NotApplicable = 0, NoSuchForm = -1, AlreadyIn = -2, NotAllowed = -3, Classic = -5, Skipped = -6;
+    public const int Done = 1, NotApplicable = 0, NoSuchForm = -1, AlreadyIn = -2, NotAllowed = -3, NotQualified = -4, Classic = -5, Skipped = -6;
+    /// <summary>Creature int OW_SWARM = 1 while the form is a swarm (request 612, the form's Type cell "swarm").</summary>
+    public const string SwarmLocal = "OW_SWARM", ActionLocal = "OW_FORM_ACTION";
 
     static string Cell(World w, int row, string column) => w.Resources.TwoDA(Table).Get(row, column) is var s && s != "****" ? s.Trim() : "";
     static int Int(World w, int row, string column) => int.TryParse(Cell(w, row, column), out int v) ? v : 0;
@@ -77,6 +82,49 @@ public static class ForkForms
         return NotApplicable;
     }
 
+    /// <summary>
+    /// Request 612 (wild shape variants), optional fork_form cells, tabletop rules: Variant (";" between: the creature must have taken
+    /// one of these fork_variant labels; a label with "!" in front must not be taken, "!SubHalflingDruidL5"; empty: any creature) and Req
+    /// (";" between, all must hold: a class level such as Druid:8, several classes whose levels add as Druid+Ranger:8, HD:5 for the Hit Dice;
+    /// the class by its classes.2da Label or row number). Without the cells a form is open to all, as before.
+    /// </summary>
+    public static bool Qualifies(World w, Creature c, int row)
+    {
+        var taken = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var any = new List<string>();
+        foreach (var v in List(Cell(w, row, "Variant")))
+        {
+            if (v.StartsWith('!')) { foreach (var cc in c.Classes) if (Progression.ForkVariants.Taken(c, cc.Class).Contains(v[1..].Trim(), StringComparer.OrdinalIgnoreCase)) return false; }
+            else any.Add(v);
+        }
+        if (any.Count > 0)
+        {
+            foreach (var cc in c.Classes) foreach (var t in Progression.ForkVariants.Taken(c, cc.Class)) taken.Add(t);
+            if (!any.Any(taken.Contains)) return false;
+        }
+        return ForkReq.Meets(w, c, Cell(w, row, "Req"));
+    }
+
+    /// <summary>
+    /// The labels (";" between) of every form the creature may take now: its templates' Forms list (if any) and each form's Variant and Req
+    /// cells. A script that offers the creature its wild shapes asks this. Classic rules: none.
+    /// </summary>
+    public static string Available(World w, Creature c)
+    {
+        if (!ForkClassRules.Pnp(w)) return "";
+        var t = w.Resources.TwoDA(Table);
+        var allowed = ForkTemplates.FormsOf(w, c);
+        var labels = new List<string>();
+        for (int r = 0; r < t.RowCount; r++)
+        {
+            string label = Cell(w, r, "Label");
+            if (label.Length == 0 || !Qualifies(w, c, r)) continue;
+            if (allowed != null && !allowed.Contains(label, StringComparer.OrdinalIgnoreCase)) continue;
+            labels.Add(label);
+        }
+        return string.Join(';', labels);
+    }
+
     /// <summary>The label of the form the creature is in, "" when in none.</summary>
     public static string Current(Creature c) => c.Locals.Strings.GetValueOrDefault(FormLocal) ?? "";
 
@@ -97,6 +145,8 @@ public static class ForkForms
         if (string.Equals(from, label, StringComparison.OrdinalIgnoreCase)) return AlreadyIn;
         // The creature's templates may name the forms it can take (fork_template Forms).
         if (row >= 0 && ForkTemplates.FormsOf(w, c) is { } allowed && !allowed.Contains(label, StringComparer.OrdinalIgnoreCase)) return NotAllowed;
+        // Request 612: the form's Variant and Req cells say which creatures may take it (a wild shape variant's forms, a level for each).
+        if (row >= 0 && !Qualifies(w, c, row)) return NotQualified;
         var ev = Nwnx.NwnxEvent.Begin(w, ChangeEvent, c)?.Add("FORM", label).Add("FROM", from);
         if (ev != null && ev.Before()) return Skipped;
         if (from.Length > 0)
@@ -191,6 +241,7 @@ public static class ForkForms
     /// <summary>A rest has finished: a form that doesn't stay through it ends.</summary>
     public static void Rested(World w, Creature c)
     {
+        ForkShift.Rested(c);   // request 660
         if (ForkShapechange.Is(c)) ForkShapechange.End(w, c);
         if (Current(c) is not { Length: > 0 } label || !ForkClassRules.Pnp(w)) return;
         int row = Row(w, label);
@@ -234,6 +285,9 @@ public static class ForkForms
                 SetInt(c, SizeWasLocal, c.Size + 1);
                 c.Size = size;
             }
+            string[] set = ["SetStr", "SetDex", "SetCon"];
+            for (int a = 0; a < 3; a++)
+                if (Int(w, row, set[a]) is > 0 and var score) SetInt(c, ForkBodyScores.Locals[a], score);   // request 683
         }
 
         Effect New(string type, params int[] ints)
@@ -248,6 +302,13 @@ public static class ForkForms
             string[] abilities = ["Str", "Dex", "Con"];
             for (int a = 0; a < 3; a++)
                 if (Int(w, row, abilities[a]) is not 0 and var by) want.Add(New(by > 0 ? "ABILITY_INCREASE" : "ABILITY_DECREASE", a, Math.Abs(by)));
+        }
+        // Request 612: a swarm (the Type cell) cannot be crit or sneak-attacked (MM Swarm subtype); creature int OW_SWARM tells scripts.
+        if (Cell(w, row, "Type").Equals("swarm", StringComparison.OrdinalIgnoreCase))
+        {
+            want.Add(New("IMMUNITY", NwRules.ImmunityCriticalHit));
+            want.Add(New("IMMUNITY", NwRules.ImmunitySneakAttack));
+            SetInt(c, SwarmLocal, 1);
         }
         if (Int(w, row, "NatAC") is > 0 and var ac) want.Add(New("AC_INCREASE", ac, NwRules.AcNatural));
         if (Int(w, row, "Speed") is > 0 and not 100 and var pace) want.Add(New(pace > 100 ? "MOVEMENT_SPEED_INCREASE" : "MOVEMENT_SPEED_DECREASE", Math.Abs(pace - 100)));   // request 446
@@ -296,7 +357,7 @@ public static class ForkForms
             if (nrow >= 0) ForkCombatGrants.GrantNatural(w, c, GrantPrefix + label + "/" + n++, nrow);
         }
 
-        foreach (var (column, local) in new[] { ("Specials", SpecialsLocal), ("Cast", CastLocal), ("Gear", GearLocal), ("Control", ControlLocal) })
+        foreach (var (column, local) in new[] { ("Specials", SpecialsLocal), ("Cast", CastLocal), ("Gear", GearLocal), ("Control", ControlLocal), ("Action", ActionLocal) })
             if (((column == "Control" ? ForkTemplates.FormCell(w, c, "Control") : null) ?? Cell(w, row, column)) is { Length: > 0 } text) Set(c, local, text);
         foreach (var flag in CastFlags(c)) SetInt(c, flag, 1);
         // Specials written NAME=value;NAME2=value (a bare NAME is 1) are creature ints while the form lasts; a value that is
@@ -334,7 +395,8 @@ public static class ForkForms
         foreach (var name in List(c.Locals.Strings.GetValueOrDefault(SpecialTextsLocal) ?? "")) Forget(c, name);
         if (c.Locals.Ints.ContainsKey(AddedLocal))
             foreach (var name in new[] { CreatureRules.FormAddLocal, "OW_FORM_STR", "OW_FORM_DEX", "OW_FORM_CON", AddedLocal }) Forget(c, name);
-        foreach (var name in new[] { FormLocal, RuinedLocal, DroppedLocal, FeatsLocal, SpecialIntsLocal, SpecialTextsLocal, SpecialsLocal, CastLocal, GearLocal, ControlLocal }) Forget(c, name);
+        foreach (var name in ForkBodyScores.Locals) Forget(c, name);
+        foreach (var name in new[] { FormLocal, SwarmLocal, ActionLocal, RuinedLocal, DroppedLocal, FeatsLocal, SpecialIntsLocal, SpecialTextsLocal, SpecialsLocal, CastLocal, GearLocal, ControlLocal }) Forget(c, name);
     }
 
     static void Set(Creature c, string name, string value) { c.Locals.Strings[name] = value; c.Locals.Touch(name); }

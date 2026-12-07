@@ -16,8 +16,8 @@ namespace OpenWinter.Game.Rules;
 /// (<see cref="ForkOnceBonus.Attack"/>, <see cref="ForkOnceBonus.Save"/>, <see cref="ForkOnceBonus.Skill"/>,
 /// <see cref="ForkOnceBonus.Check"/>, added together); whichever comes first spends it. The reroll goes to the first of
 /// those rolls that fails; the bonus to the first that fails and that it turns into a success. Skill checks with take 20
-/// and opposed rolls without a DC don't ask. The engine's own ability checks don't either: the script that rolls one
-/// asks (OW_TakeRerollOnce, OW_TakeBonusOnce).</para>
+/// don't ask. The engine's own ability checks do (<see cref="CheckPasses"/>), and the loser of an opposed trip, bull rush or
+/// overrun check may reroll; a script that rolls its own asks (OW_TakeRerollOnce, OW_TakeBonusOnce).</para>
 /// Kept in the effect's fourth string: <see cref="Mark"/>save|bonus, <see cref="Mark"/>confirm,
 /// <see cref="Mark"/>reroll|0|kinds or <see cref="Mark"/>bonus|bonus|kinds.
 /// </summary>
@@ -40,7 +40,23 @@ public static class ForkOnceEffect
     public static Effect ConfirmOnce(World w) => Make(w, ConfirmKind);
     public static Effect RerollOnce(World w, int kinds) => Make(w, RerollKind + "|0|" + (kinds & AllKinds).ToString(CultureInfo.InvariantCulture));
     public static Effect BonusOnce(World w, int bonus, int kinds) => Make(w, BonusKind + "|" + Math.Max(0, bonus).ToString(CultureInfo.InvariantCulture)
-        + "|" + (kinds & AllKinds).ToString(CultureInfo.InvariantCulture));
+        + "|" + (kinds & (AllKinds | Always)).ToString(CultureInfo.InvariantCulture));
+
+    /// <summary>
+    /// Request 642 item 2: added to a bonus's kinds, it is used on the first covered roll whatever its result. Without it (the default) the bonus waits for a roll it changes: one that fails and that it turns
+    /// into a success (XPH precognition: the manifester decides after seeing the roll; the engine can't stop a roll to ask, so it decides as the player would).
+    /// </summary>
+    public const int Always = 32;
+
+    /// <summary>A roll of <paramref name="kind"/> about to be made: what a bonus kept to be used at once adds (the biggest; now spent), or 0.</summary>
+    public static int TakeAlways(World w, GameObject c, int kind)
+    {
+        var best = Live(w, c).Where(x => x.Kind == BonusKind && (x.Covers & Always) != 0 && (x.Covers & kind) != 0).OrderByDescending(x => x.Bonus).FirstOrDefault();
+        if (best.Effect == null) return 0;
+        w.System<EffectSystem>().Remove(c, best.Effect);
+        if (c is Creature { HasPlayer: true } pc) w.Output?.SendMessage(pc, $"Insight: +{best.Bonus} on this roll.");
+        return best.Bonus;
+    }
 
     /// <summary>接口 417 item 9 (foresight: one attack that would hit it is a miss instead): the attacks it covers, added together.</summary>
     public const int MissMelee = 1, MissRanged = 2, MissTouch = 4, MissAll = MissMelee | MissRanged | MissTouch;
@@ -56,6 +72,29 @@ public static class ForkOnceEffect
         if (once.Effect == null) return false;
         w.System<EffectSystem>().Remove(c, once.Effect);
         return true;
+    }
+
+    const string NextKind = "next";
+
+    /// <summary>
+    /// Request 624 (Complete Mage, Corrupting Blast and Strength of Will): the next saving throw takes <paramref name="bonus"/> (negative: a penalty), added before the die and spent win or lose.
+    /// <paramref name="save"/> 0 any, else Fortitude, Reflex or Will; <paramref name="mindOnly"/>: only a save against a mind-affecting effect (fear included).
+    /// </summary>
+    public static Effect NextSave(World w, int bonus, int save = 0, bool mindOnly = false) =>
+        Make(w, NextKind + "|" + bonus.ToString(CultureInfo.InvariantCulture) + "|" + (save + (mindOnly ? 16 : 0)).ToString(CultureInfo.InvariantCulture));
+
+    /// <summary>What the kept next-save effects give this save; those that count are removed.</summary>
+    public static int TakeNextSave(World w, GameObject c, int save, int saveType)
+    {
+        int total = 0;
+        foreach (var (effect, kind, bonus, covers) in Live(w, c).ToList())
+        {
+            if (kind != NextKind || (covers & 15) != 0 && (covers & 15) != save) continue;
+            if ((covers & 16) != 0 && saveType != NwRules.SaveTypeMind && saveType != EffectConstants.Of(w)["SAVING_THROW_TYPE_FEAR"]) continue;
+            total += bonus;
+            w.System<EffectSystem>().Remove(c, effect);
+        }
+        return total;
     }
 
     static IEnumerable<(Effect Effect, string Kind, int Bonus, int Covers)> Live(World w, GameObject c)
@@ -99,11 +138,24 @@ public static class ForkOnceEffect
     public static int TakeBonus(World w, GameObject c, int kind, int shortBy)
     {
         if (shortBy <= 0) return 0;
-        var best = Live(w, c).Where(x => x.Kind == BonusKind && (x.Covers & kind) != 0 && x.Bonus >= shortBy).OrderBy(x => x.Bonus).FirstOrDefault();
+        var best = Live(w, c).Where(x => x.Kind == BonusKind && (x.Covers & Always) == 0 && (x.Covers & kind) != 0 && x.Bonus >= shortBy).OrderBy(x => x.Bonus).FirstOrDefault();
         if (best.Effect == null) return 0;
         w.System<EffectSystem>().Remove(c, best.Effect);
         if (c is Creature { HasPlayer: true } pc) w.Output?.SendMessage(pc, $"Insight: +{best.Bonus} on this roll.");
         return best.Bonus;
+    }
+
+    /// <summary>
+    /// A d20 ability check against a DC that the engine throws (requests 563 item 12 and 564 item 7): the total reaches the DC, or a kept reroll
+    /// (rolled with <paramref name="again"/>) or bonus covering checks makes it.
+    /// </summary>
+    public static bool CheckPasses(World w, Creature c, int die, int bonus, int dc, out int roll, Func<int>? again = null)
+    {
+        roll = die;
+        bonus += TakeAlways(w, c, ForkOnceBonus.Check);   // request 642
+        if (die + bonus >= dc) return true;
+        if (TakeReroll(w, c, ForkOnceBonus.Check)) roll = again?.Invoke() ?? ForkConditions.D20?.Invoke() ?? Random.Shared.Next(1, 21);
+        return roll + bonus >= dc || TakeBonus(w, c, ForkOnceBonus.Check, dc - roll - bonus) > 0;
     }
 
     /// <summary>A threat that wasn't confirmed: whether a confirmation kept for it confirms it (and is now spent).</summary>
