@@ -22,15 +22,20 @@ static class OwnedMountRequests
         return (object)new
         {
             id = m.Id, row = m.Row, name = Mounts.RowName(w, m.Row), hp = body?.CurrentHitPoints ?? -1, max = body?.MaxHitPoints ?? -1,
-            creature = body?.Id ?? GameObject.InvalidId, tricks = m.Tricks.ToArray(), task = m.Task, stabled = m.Stabled,
+            creature = body?.Id ?? GameObject.InvalidId, tricks = m.Tricks.ToArray(), task = m.Task,
+            trickNames = m.Tricks.Select(t => NameIn(w, Mounts.TrickTable, t)).ToArray(), taskName = NameIn(w, Mounts.TaskTable, m.Task), stabled = m.Stabled,
             following = !m.Stabled, fee = Mounts.StableFee(w, m), young = Mounts.IsYoung(w, m.Row), bags = Mounts.CarriesLuggage(w, m),
             training = m.TrainKind < 0 ? null : (object)new
             {
                 kind = Kinds[m.TrainKind], row = m.TrainRow,
+                name = m.TrainKind == Mounts.Raising ? "饲养长成" : NameIn(w, m.TrainKind == Mounts.Trick ? Mounts.TrickTable : Mounts.TaskTable, m.TrainRow),
                 daysLeft = (int)Math.Max(0, Math.Ceiling((m.TrainEndMs - w.Clock.TotalMs) / (24.0 * w.Clock.HourMs))),
             },
         };
     }).ToArray();
+
+    static string NameIn(World w, string table, int row) =>
+        w.Resources.TwoDA(table) is var t && row >= 0 && row < t.RowCount ? t.Get(row, "Name") : "";
 
     static readonly string[] Kinds = ["trick", "task", "raise"];
 
