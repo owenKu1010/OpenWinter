@@ -111,7 +111,15 @@ public class NaturalWeaponsTests
         var claw = new Item { BaseItem = 69 };
         w.Register(claw);
         c.Equipment[EquipSlot.CreatureRight] = claw;
-        Assert.Equal("69/0 69/5 69/10", Plan(w, c));
+        Assert.Equal("69/0 69/5 69/10 70/5", Plan(w, c));   // claws in the slot and the race's bite: other limbs, both
+        var bite = new Item { BaseItem = Bite };
+        w.Register(bite);
+        c.Equipment[EquipSlot.CreatureBite] = bite;
+        Assert.DoesNotContain(Rules(w).PlanRound(c), p => p.Weapon != null && NaturalWeapons.Is(p.Weapon));   // the same limb: the slot's
+        var classic = Make(classic: true);
+        var old = Someone(classic, Biter);
+        old.Equipment[EquipSlot.CreatureRight] = claw;
+        Assert.Equal("69/0 69/5 69/10", Plan(classic, old));
     }
 
     [DataTheory]
