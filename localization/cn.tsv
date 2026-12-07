@@ -10567,3 +10567,6 @@ Relic rules	圣物规则
 Hold Shift, then point at it, for the full text	按住 Shift 再指向它，可看完整说明
 Become a whirlwind	化为旋风
 Whirlwind elemental armour only: once a day; use it again to stop	仅限旋风元素盔甲：每日一次；再按一次结束
+Alignment lapses cost class powers	阵营不符失去职业能力
+On: a paladin no longer lawful good, or a druid with no neutral part in their alignment, loses that class's abilities and spells (not its proficiencies); a barbarian turned lawful loses rage. All of it comes back with the alignment. A lawful bard or an unlawful monk keeps everything and only takes no more levels, on or off. Off: powers stay whatever the alignment.	开：不再守序善良的圣武士、阵营两轴都不含中立的德鲁伊，失去该职业的能力与法术（武器防具擅长保留）；变成守序的野蛮人失去狂暴。阵营改回来就全部恢复。变守序的吟游诗人、变非守序的武僧能力照旧，只是不能再升该职业（这点开关都一样）。关：不论阵营能力都保留。
+You have lost this class's powers: the spell fails.	你已失去这个职业的能力：法术失败。

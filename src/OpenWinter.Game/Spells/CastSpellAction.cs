@@ -18,6 +18,8 @@ namespace OpenWinter.Game.Spells;
 /// </summary>
 public sealed partial class CastSpellAction : GameAction
 {
+    public const string FallenMessage = "You have lost this class's powers: the spell fails.";
+
     /// <summary>瞬发（超魔位 8）是迅捷动作，其余施法是标准动作。</summary>
     public int TurnCostOverride;
     public override int TurnCost => TurnCostOverride != 0 ? TurnCostOverride : 1;
@@ -1239,6 +1241,13 @@ public sealed partial class CastSpellAction : GameAction
             if (applies) chance += e.Ints[0];
         }
         chance = Math.Clamp(chance + Rules.CreatureRules.ForkSpellFailure(world, c), 0, 100);
+        // Tabletop rules: a fallen class casts none of its spells.
+        if (_slot != null && _slot.Class != NwRules.ClassInvalid && !IsPower && classes.GetInt(_slot.Class, "SpellCaster") != 0
+            && Rules.ForkFallen.Is(world, c, _slot.Class))
+        {
+            if (c.IsPC) world.Output?.SendMessage(c, FallenMessage);
+            return true;
+        }
         // Tabletop rules: a class held to the druid's armour casts no divine spells in metal.
         if (_slot != null && _slot.Class != NwRules.ClassInvalid && !IsPower && classes.GetInt(_slot.Class, "SpellCaster") != 0
             && (!Progression.ForkVariantEffects.IsArcane(world, c, _slot.Class) || Rules.CreatureRules.ChanneledAsDivine(world, c, _slot.Class, Spell))
