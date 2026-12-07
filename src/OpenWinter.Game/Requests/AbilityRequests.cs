@@ -844,6 +844,7 @@ public static class AbilityRequests
             turnsByComputer = cr != null && Players.ForkPartyControl.TurnSetting(w, pc, cr) == true,
             canUnpossessFamiliar = o == pc && pc.Player is { FamiliarMaster: not null, PartyControl: false },
             canCancelPolymorph = o == pc && CancellablePolymorph(w, pc) != null,
+            canLeavePossession = o == pc && PossessionRequests.CanLeave(w, pc),
         };
     }
 
