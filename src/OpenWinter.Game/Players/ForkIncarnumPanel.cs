@@ -91,6 +91,7 @@ public sealed class ForkIncarnumPanel : IWorldSystem
             damage = ForkIncarnum.Damage(c), invested = ForkIncarnum.Invested(c), totalMelds = ForkIncarnum.TotalMelds(w, c),
             deadMagic = ForkIncarnum.InDeadMagic(w, c), rapidLeft = ForkIncarnum.RapidLeft(w, c), rebindLeft = ForkIncarnum.RebindLeft(w, c), classes, shaped, available,
             activated = Enum.GetValues<ForkIncarnum.Activated>().Select(x => new { kind = x.ToString(), left = ForkIncarnum.Left(w, c, x), uses = ForkIncarnum.Uses(w, c, x), active = ForkIncarnum.Active(w, c, x) }).Where(x => x.uses > 0).ToList(),
+            acts = ForkIncarnum.Acts(w, c).Select(a => new { label = a.Label, name = a.Name, meld = a.Meld, shape = a.Shape, aimed = a.Aimed, cooling = a.Cooling }).ToList(),
             others = ForkIncarnum.FeatContainers(w, c).Select(o => new { name = o.Container, label = o.Name, essentia = ForkIncarnum.Others(c).GetValueOrDefault(o.Container), capacity = o.Capacity }).ToList(),
         };
     }
@@ -132,6 +133,14 @@ public sealed class ForkIncarnumPanel : IWorldSystem
             foreach (var p in o.EnumerateObject()) if (known.Contains(p.Name) && p.Value.TryGetInt32(out int v)) others[p.Name] = v;
         var res = ForkIncarnum.Invest(r.World, r.Player, amounts, others);
         Result(r.World, r.Player, "invest", (int)res.Error, res.Index);
+    }
+
+    /// <summary>A soulmeld's act: {label, target} (target: the creature aimed at, for a ray, a touch or a gaze; else the way to face).</summary>
+    [ClientRequest("incarnum-act")]
+    static void UseAct(Request r)
+    {
+        var res = ForkIncarnum.UseAct(r.World, r.Player, r.Str("label"), r.Obj<GameObject>("target"));
+        Result(r.World, r.Player, "act", (int)res, 0);
     }
 
     /// <summary>Rapid Meldshaping: {index, meld, chakra} swaps the soulmeld at that place of the state's list for another (a full-round action).</summary>
