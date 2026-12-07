@@ -97,6 +97,6 @@ public class ForkReleaseTests
         Assert.Null(ForkRelease.TagOf("""{"message":"Not Found"}"""));
         Assert.Null(ForkRelease.TagOf("[]"));
         Assert.Null(ForkRelease.TagOf("not json"));
-        Assert.Matches(@"^v\d+\.\d+\.\d+-zh\.\d+(\.\d+)?$", ForkRelease.Current);
+        Assert.Matches(@"^v\d+\.\d+\.\d+-zh\.\d+(\.\d+)?(-dev\.\d+)?$", ForkRelease.Current);   // a test build is a dev pre-release
     }
 }
