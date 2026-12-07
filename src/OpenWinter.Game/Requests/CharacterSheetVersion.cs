@@ -61,6 +61,7 @@ public static class CharacterSheetVersion
             h.Add(p.Stored.Count);
             foreach (var (slot, item) in p.Stored) { h.Add(slot); h.Add(p.StillHeld(c, item)); Item(w, item, ref h); }
         }
+        foreach (long v in ForkSheetCasting.State(w, c)) h.Add(v);
         return h.Value.ToString("x16", System.Globalization.CultureInfo.InvariantCulture);
     }
 

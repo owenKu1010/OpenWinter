@@ -737,7 +737,7 @@ public static partial class SpellbookRequests
     }
 
     /// <summary>The ability a class casts with (its bonus slots' for an archivist is Wisdom); PRC's classes leave the 2da column empty.</summary>
-    static int CastingAbility(World w, Creature c, int cls, ForkPsionics.Book? manifest, bool bonusSlots = false)
+    internal static int CastingAbility(World w, Creature c, int cls, ForkPsionics.Book? manifest, bool bonusSlots = false)
     {
         if (manifest is { } book) return book.Ability;
         if (PrcPsionics.Active(w, cls)) return PrcPsionics.Ability(cls);
