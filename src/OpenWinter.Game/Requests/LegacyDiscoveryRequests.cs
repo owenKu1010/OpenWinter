@@ -15,20 +15,30 @@ public static class LegacyDiscoveryRequests
             code = t.Code, name = t.Name, least = t.Least, lesser = t.Lesser, greater = t.Greater,
             levels = t.Levels.Select(l => new[] { l.Level, l.Attack, l.Save, l.OneSave, l.Skill, l.CasterLevel, l.ManifesterLevel, l.HitPoints, l.SkillPoints, l.PowerPoints, l.SpellSlot }).ToArray(),
         }).ToArray();
-        var abilities = LegacyDiscovery.Abilities(w).Select(a => new { row = a.Row, name = a.Name, list = a.List.ToString(), cl = a.CasterLevel, text = a.Text, known = a.Known }).ToArray();
-        w.Output?.Notify("legacyforge-open", r.Player, new { items, tables, abilities }, r.Player);
+        var abilities = LegacyDiscovery.Abilities(w).Select(a => new { row = a.Row, name = a.Name, list = a.List.ToString(), cl = a.CasterLevel, text = a.Text, known = a.Known, choice = LegacyDiscovery.ChoiceKind(a) }).ToArray();
+        var skills = w.Resources.TwoDA("skills");
+        var choices = new Dictionary<string, object[]>
+        {
+            ["ability"] = LegacyDiscovery.AbilityNames.Select((n, i) => (object)new { value = i, name = n }).ToArray(),
+            ["energy_resist"] = LegacyDiscovery.EnergyNames.Select((n, i) => (object)new { value = i, name = n }).ToArray(),
+            ["speed"] = LegacyDiscovery.SpeedNames.Select((n, i) => (object)new { value = i, name = n }).ToArray(),
+            ["skill"] = Enumerable.Range(0, skills.RowCount).Where(i => (skills.Get(i, "Label") ?? "").Length > 0)
+                .Select(i => (object)new { value = i, name = Progression.ProgressionRules.SkillName(w, i) }).ToArray(),
+        };
+        w.Output?.Notify("legacyforge-open", r.Player, new { items, tables, abilities, choices }, r.Player);
     }
 
-    /// <summary>picks = ability rows in the order chosen, comma separated.</summary>
+    /// <summary>picks = "row:choice" in the order chosen, comma separated; choice -1 when none is made or asked.</summary>
     [ClientRequest("legacyforge-quote")]
     static void Quote(Request r)
     {
         var w = r.World;
-        var rows = r.Str("picks").Split(',', StringSplitOptions.RemoveEmptyEntries).Take(32).Select(x => int.TryParse(x, out var v) ? v : -1).ToList();
+        var rows = r.Str("picks").Split(',', StringSplitOptions.RemoveEmptyEntries).Take(32).Select(x => x.Split(':'))
+            .Select(x => (Row: int.TryParse(x[0], out var row) ? row : -1, Choice: x.Length > 1 && int.TryParse(x[1], out var c) ? c : -1)).ToList();
         var plan = LegacyDiscovery.Evaluate(w, r.Player, (uint)r.Int("item", 0), r.Str("table"), rows);
         w.Output?.Notify("legacyforge-quote", r.Player, new
         {
-            levels = plan.Picks.Select(p => p.Level).ToArray(), least = plan.Least, lesser = plan.Lesser, greater = plan.Greater, problems = plan.Problems,
+            levels = plan.Picks.Select(p => p.Level).ToArray(), notes = plan.Notes, least = plan.Least, lesser = plan.Lesser, greater = plan.Greater, problems = plan.Problems,
         }, r.Player);
     }
 }

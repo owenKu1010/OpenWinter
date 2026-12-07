@@ -28,6 +28,19 @@ public class LegacyDiscoveryTests
         Assert.NotEqual("", placed[^1].Problem);
     }
 
+    [Theory]
+    [InlineData('A', false, 0, 1)]
+    [InlineData('A', false, 1, 0)]
+    [InlineData('C', true, 2, 2)]
+    [InlineData('G', true, 3, 4)]
+    [InlineData('H', false, 2, 4)]
+    [InlineData('I', false, 8, 2)]
+    [InlineData('H', true, 8, 2)]
+    public void Enhancement_abilities_follow_the_chapter_tables(char list, bool armour, int current, int gain)
+    {
+        Assert.Equal(gain, LegacyDiscovery.EnhancementGain(list, armour, current));
+    }
+
     [Fact]
     public void Nothing_fits_after_level_twenty()
     {

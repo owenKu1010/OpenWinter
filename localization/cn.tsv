@@ -10606,3 +10606,8 @@ Crafting is turned off.	制作已被关闭。
 Crafting is turned off in this area.	这个区域禁止制作。
 Your alignment no longer fits your class: its powers are lost.	你的阵营已不符合职业要求：你失去了该职业的能力。
 The powers of your class are yours again.	你的职业能力恢复了。
+Effective bonus {0}	有效加值 {0}
+Choose which one	选择是哪一个
+Say which one each ability with a choice is for.	有细项的能力要先选定是哪一个。
+Choose a different one each time you take that ability.	重复选这项能力时，每次要选不同的一个。
+That enhancement can't raise the item any further.	这项强化已经不能再提高这件物品。
