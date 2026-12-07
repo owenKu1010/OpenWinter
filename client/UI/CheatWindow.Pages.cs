@@ -44,8 +44,17 @@ public partial class CheatWindow
             _ranks.Clear();
             foreach (var s in skills.EnumerateArray()) _ranks[s.GetProperty("id").GetInt32()] = s.GetProperty("ranks").GetInt32();
         }
+        bool classes = false;
+        if (r.TryGetProperty("classes", out var kinds) && kinds.ValueKind == JsonValueKind.Array)
+        {
+            var now = kinds.EnumerateArray().Select(k => (Int(k, "id"), Int(k, "level"))).ToList();
+            classes = !now.SequenceEqual(_classes);
+            _classes.Clear();
+            _classes.AddRange(now);
+        }
         // only the lists are redrawn, so a search box keeps its text and the cursor
         if (!Visible || !Self) return;
+        if ((Page)_tab == Page.Spells && classes) Rebuild();
         if ((Page)_tab == Page.Feats) FillFeats();
         if ((Page)_tab == Page.Skills) FillSkills();
     }
@@ -91,6 +100,7 @@ public partial class CheatWindow
         _body.AddChild(Ui.Section("Flags"));
         Toggle("Plot", "flag:plot", "A plot creature cannot be harmed or killed.");
         Toggle("Immortal", "flag:immortal", "Takes damage but never drops below 1 hit point.");
+        Toggle("Ignore prerequisites", "flag:noprereq", "Class and feat prerequisites do not hold this character back at level-up.");
         _body.AddChild(Ui.Section("Rest"));
         _body.AddChild(Note("Rests by the usual rules (place and time still count): restores spells and daily uses.", Palette.TextSecondary));
         var rest = Ui.Button("Rest now", () => _session.Request("rest"));
@@ -101,6 +111,10 @@ public partial class CheatWindow
     void BuildFeats()
     {
         _featList = null;
+        var by = new CheckBox { Name = "CheatFeatBySource", Text = UiLanguage.T("List by where they come from"), ButtonPressed = _featsBySource, FocusMode = FocusModeEnum.None };
+        by.Toggled += on => { _featsBySource = on; Rebuild(); };
+        _body.AddChild(by);
+        if (_featsBySource) { BuildFeatsBySource(); return; }
         if (_model == null) { _body.AddChild(Note("Asking for the feat list…", Palette.TextSecondary)); return; }
         var top = Ui.HBox(Palette.Space2);
         _body.AddChild(top);
@@ -173,12 +187,28 @@ public partial class CheatWindow
         }
     }
 
+    /// <summary>The server's feat list, which can be narrowed to what PRC8 or this game added.</summary>
+    void BuildFeatsBySource()
+    {
+        _featText = new RichTextLabel { Name = "CheatFeatText", BbcodeEnabled = false, SizeFlagsHorizontal = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, 130), Visible = false };
+        _body.AddChild(_featText);
+        BuildCatalogue("feat", sources: true, levels: false, (row, e) =>
+        {
+            int feat = Int(e, "id");
+            RowName(row, e, () => _session.Request("chargen-describe", new { kind = "feat", id = feat }));
+            var give = Ui.Button("Give", () => Cheat($"feat:{feat}", "1"));
+            give.Name = $"CheatFeatGive{feat}";
+            row.AddChild(give);
+            row.AddChild(Ui.Ghost("Take away", () => Cheat($"feat:{feat}", "0")));
+        });
+    }
+
     void ShowDescription(string json)
     {
-        if (_featText == null || !IsInstanceValid(_featText) || (Page)_tab != Page.Feats) return;
+        if (_featText == null || !IsInstanceValid(_featText) || (Page)_tab is not (Page.Feats or Page.Spells)) return;
         using var d = JsonDocument.Parse(json);
         var r = d.RootElement;
-        if (!(r.TryGetProperty("kind", out var k) && k.GetString() == "feat")) return;
+        if (!(r.TryGetProperty("kind", out var k) && k.GetString() == ((Page)_tab == Page.Spells ? "spell" : "feat"))) return;
         _featText.Text = r.TryGetProperty("text", out var t) && t.ValueKind == JsonValueKind.String ? NwnText.Strip(t.GetString() ?? "") : "";
         _featText.Visible = _featText.Text.Length > 0;
         _featText.ScrollToLine(0);

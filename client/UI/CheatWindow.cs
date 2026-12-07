@@ -8,12 +8,12 @@ namespace OpenWinter.Client.UI;
 
 /// <summary>
 /// 作弊台（测试台，设计-作弊台.md；起自 CCOH 原生化第四批，接口需求 459，FORK_API 73；只给单人主机或 DM，服务端判断）。
-/// 左侧分类：角色、技能、状态、专长（这几页的新页面在 CheatWindow.Pages.cs）、物品、商店、系统窗口、外形、记录。
+/// 左侧分类：角色、技能、状态、专长（CheatWindow.Pages.cs）、法术与能力、物品、物品目录、生物、模版与职业、世界（CheatWindow.Console.cs）、商店、系统窗口、外形、记录。
 /// 角色（cheat {target,key,value}：xp、gold、lc、ge、skill:N、feat:N、flag:plot、flag:immortal；cheat-level {target,level}）、
 /// 物品（背包里选一件：charges、identify、flag:plot|droppable|cursed|stolen|pickpocketable；cheat-swap {target,a,b,flags}）、
 /// 变形（transform {target,scale,scaleX/Y/Z,rotX/Y/Z,transX/Y/Z,reset}）、商店（cheat-store {} → cheat-stores，cheat-store {store} 开店）、
 /// 记录（cheat-log；每条 cheat-undo {n}）。每个请求回 cheat-result {ok,reason,log}，没成功就显示原因。
-/// 目标：自己与队伍里的伙伴。给物品、法术、生物、传送等要等接口需求 687。
+/// 目标：自己与队伍里的伙伴；法术、模版、职业等级也可对附近的生物。687 的请求见 CheatWindow.Console.cs。
 /// </summary>
 public partial class CheatWindow : UiTheme.Window
 {
@@ -28,6 +28,7 @@ public partial class CheatWindow : UiTheme.Window
     uint _target;
     JsonElement? _log;
     bool _changing;   // a change was sent: its answer says "done" (the log's own answer does not)
+    bool _logged;     // ... and that change is one the log keeps
     JsonDocument? _logDoc;
     List<(uint Id, string Name)> _stores = [];
     List<ItemEntry> _items = [];
@@ -37,19 +38,21 @@ public partial class CheatWindow : UiTheme.Window
     public static Func<IEnumerable<(uint Id, string Name)>>? Party;
 
     /// <summary>The pages in the order of the category list on the left.</summary>
-    public enum Page { Character, Skills, Status, Feats, Items, Stores, Systems, Transform, Log }
+    public enum Page { Character, Skills, Status, Feats, Spells, Items, Catalogue, Creatures, Stores, Systems, Templates, World, Transform, Log }
 
     /// <summary>The category list: a heading (page -1) or a page's button.</summary>
     static readonly (string Name, int Page)[] Rail =
     [
         ("Your character", -1), ("Character", (int)Page.Character), ("Skills", (int)Page.Skills), ("Status", (int)Page.Status), ("Feats", (int)Page.Feats),
-        ("Things", -1), ("Items", (int)Page.Items), ("Stores", (int)Page.Stores),
-        ("Game", -1), ("System windows", (int)Page.Systems), ("Transform", (int)Page.Transform), ("Log", (int)Page.Log),
+        ("Spells and powers", (int)Page.Spells),
+        ("Things", -1), ("Items", (int)Page.Items), ("Item catalogue", (int)Page.Catalogue), ("Creatures", (int)Page.Creatures), ("Stores", (int)Page.Stores),
+        ("Game", -1), ("System windows", (int)Page.Systems), ("Templates and classes", (int)Page.Templates), ("World", (int)Page.World),
+        ("Transform", (int)Page.Transform), ("Log", (int)Page.Log),
     ];
 
     public static CheatWindow Create(ClientSession session)
     {
-        var w = Create<CheatWindow>(UiLanguage.T("Cheat console"), new Vector2(780, 620), "dice");
+        var w = Create<CheatWindow>(UiLanguage.T("Cheat console"), new Vector2(860, 680), "dice");
         w._session = session;
         w.MinSize = new Vector2(660, 440);
         w.MaxSize = new Vector2(1200, 1400);
@@ -64,8 +67,11 @@ public partial class CheatWindow : UiTheme.Window
         split.SizeFlagsVertical = SizeFlags.ExpandFill;
         w.Body.AddChild(split);
         var rail = Ui.VBox(2);
-        rail.CustomMinimumSize = new Vector2(130, 0);
-        split.AddChild(rail);
+        rail.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        // the categories scroll on their own, so a small window still reaches the last one
+        var side = new ScrollContainer { CustomMinimumSize = new Vector2(150, 0), SizeFlagsVertical = SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+        side.AddChild(rail);
+        split.AddChild(side);
         w._tabs = new Button[Enum.GetValues<Page>().Length];
         foreach (var (name, page) in Rail)
         {
@@ -124,14 +130,18 @@ public partial class CheatWindow : UiTheme.Window
             case Page.Stores: _session.Request("cheat-store", new { }); break;
             case Page.Log: _session.Request("cheat-log", new { target = _target }); break;
             case Page.Skills: AskSheet(); break;
-            case Page.Feats: AskSheet(); if (_model == null) _session.Request("chargen-data"); break;
+            case Page.Feats or Page.Spells: AskSheet(); if (_model == null) _session.Request("chargen-data"); break;
+            case Page.Templates: if (_model == null) _session.Request("chargen-data"); break;
         }
         Rebuild();
     }
 
     void Cheat(string key, string value) => Change("cheat", new { target = _target, key, value });
 
-    void Change(string kind, object data) { _changing = true; _session.Request(kind, data); }
+    void Change(string kind, object data) { _changing = true; _logged = true; _session.Request(kind, data); }
+
+    /// <summary>A request whose effect the log does not keep.</summary>
+    void Do(string kind, object data) { _changing = true; _logged = false; _session.Request(kind, data); }
 
     void Say(string text, Color color) { _status.Text = text; _status.Modulate = color; }
 
@@ -155,12 +165,17 @@ public partial class CheatWindow : UiTheme.Window
                     "bad-value" => "That value is not allowed.",
                     "gold" => "Not enough gold to pay the difference.",
                     "kind" => "The two items are not of the same kind.",
-                    "none" or "gone" => "There is nothing to undo.",
+                    "none" or "gone" => "There is nothing to do or undo.",
+                    "no-class" => "That character has no level in that class.",
+                    "dead" => "Not while dead.",
+                    "failed" => "The server could not do that here.",
+                    _ when reason.StartsWith("template:") => "That template cannot be applied to this creature.",
                     _ => "The change was refused.",
                 }), Palette.Hostile);
-                else if (_changing && Visible) Say(UiLanguage.T("Done. It is in the log and can be undone."), Palette.Success);
+                else if (_changing && Visible) Say(UiLanguage.T(_logged ? "Done. It is in the log and can be undone." : "Done."), Palette.Success);
                 // A change of the character may have moved ranks or feats: ask for the sheet again (the answer redraws those pages).
-                if (Visible && _changing && (Page)_tab is Page.Skills or Page.Feats) AskSheet();
+                if (Visible && _changing && (Page)_tab is Page.Skills or Page.Feats or Page.Spells) AskSheet();
+                if (Visible && _changing && (Page)_tab == Page.Items) _session.Request("inventory");
                 _changing = false;
                 if (Visible && (Page)_tab == Page.Log) Rebuild();
                 break;
@@ -188,9 +203,14 @@ public partial class CheatWindow : UiTheme.Window
             case "character-sheet" when m.Subject == _session.ControlledId: ReadSheet(m.Json); break;
             case "chargen-data":
                 _model ??= CharGen.ChargenModel.Parse(m.Json);
-                if (Visible && (Page)_tab == Page.Feats) Rebuild();
+                if (Visible && (Page)_tab is Page.Feats or Page.Spells or Page.Templates) Rebuild();
                 break;
             case "chargen-describe": ShowDescription(m.Json); break;
+            case "cheat-list": ReadList(m.Json); break;
+            case "cheat-nearby": ReadNearby(m.Json); break;
+            case "cheat-planes": ReadPlanes(m.Json); break;
+            case "cheat-item": ReadItem(m.Json); break;
+            case "cheat-itemtype": ReadItemType(m.Json); break;
         }
     }
 
@@ -202,6 +222,11 @@ public partial class CheatWindow : UiTheme.Window
             case Page.Skills: BuildSkills(); break;
             case Page.Status: BuildStatus(); break;
             case Page.Feats: BuildFeats(); break;
+            case Page.Spells: BuildSpells(); break;
+            case Page.Catalogue: BuildCatalogueItems(); break;
+            case Page.Creatures: BuildCreatures(); break;
+            case Page.Templates: BuildTemplates(); break;
+            case Page.World: BuildWorld(); break;
             case Page.Items: BuildItems(); break;
             case Page.Stores: BuildStores(); break;
             case Page.Systems: BuildSystems(); break;
@@ -253,8 +278,25 @@ public partial class CheatWindow : UiTheme.Window
         _body.AddChild(Ui.Section("Experience and gold"));
         Field("Experience", "CheatXp", "a number, e.g. 6000", v => Cheat("xp", v));
         Field("Level", "CheatLevel", "1–40", v => { if (int.TryParse(v, out int n)) Change("cheat-level", new { target = _target, level = n }); },
-            "Sets the experience to that level's threshold; you still choose the levels yourself.");
+            "Sets the experience to that level's threshold. Lower takes levels away; higher, you choose the levels yourself.");
         Field("Gold", "CheatGold", "a number", v => Cheat("gold", v));
+        _body.AddChild(Ui.Section("Health and abilities"));
+        Field("Hit points", "CheatHp", "1 – maximum", v => Cheat("hp", v));
+        for (int i = 0; i < CharGen.ChargenModel.AbilityNames.Length; i++)
+        {
+            int ability = i;
+            Field(CharGen.ChargenModel.AbilityNames[i], $"CheatAbility{i}", "base score", v => Cheat($"ability:{ability}", v));
+        }
+        var rest = Ui.HBox(Palette.Space2);
+        _body.AddChild(rest);
+        var restore = Ui.Button("Restore everything", () => Do("cheat-restore", new { target = _target }));
+        restore.Name = "CheatRestore";
+        restore.TooltipText = UiLanguage.T("All a finished rest gives back, at once: spells, daily uses, power points, maneuvers.");
+        rest.AddChild(restore);
+        var clear = Ui.Ghost("Clear effects", () => Do("cheat-clear", new { target = _target }));
+        clear.Name = "CheatClear";
+        clear.TooltipText = UiLanguage.T("Takes off effects, diseases, poisons and negative levels.");
+        rest.AddChild(clear);
         _body.AddChild(Ui.Section("Alignment"));
         Field("Law and chaos", "CheatLc", "0 chaotic – 100 lawful", v => Cheat("lc", v));
         Field("Good and evil", "CheatGe", "0 evil – 100 good", v => Cheat("ge", v));
@@ -269,8 +311,10 @@ public partial class CheatWindow : UiTheme.Window
         foreach (var it in _items) pick.AddItem(NwnText.Strip(it.Name) + (it.Slot >= 0 ? "  " + UiLanguage.T("(worn)") : ""), (int)it.Id);
         if (_item == 0) _item = _items[0].Id;
         pick.Select(Math.Max(0, pick.GetItemIndex((int)_item)));
-        pick.ItemSelected += i => _item = (uint)pick.GetItemId((int)i);
+        pick.ItemSelected += i => { _item = (uint)pick.GetItemId((int)i); _itemInfo = null; FillProperties(); AskItem(); };
         _body.AddChild(pick);
+        BuildProperties();
+        _body.AddChild(Ui.Section("Charges and flags"));
         void ItemCheat(string key, string value) => Change("cheat", new { target = _item, key, value });
         var charges = Ui.HBox(Palette.Space2);
         var cl = Ui.Text("Charges", Ui.TextStyle.Body);
@@ -395,13 +439,17 @@ public partial class CheatWindow : UiTheme.Window
             "gold" => UiLanguage.T("Gold"),
             "lc" => UiLanguage.T("Law and chaos"),
             "ge" => UiLanguage.T("Good and evil"),
+            "hp" => UiLanguage.T("Hit points"),
+            "ability" when row >= 0 && row < 6 => UiLanguage.T(CharGen.ChargenModel.AbilityNames[row]),
+            "known" => UiLanguage.F("Known: {0}", Tlk("spells", int.TryParse(rest[(rest.IndexOf(':') + 1)..], out int sp) ? sp : -1, "Name")),
+            "iprp" => UiLanguage.T("Properties"),
             "skill" when Tlk("skills", row, "Name") is { Length: > 0 } s => s,
             "feat" when Tlk("feat", row, "FEAT") is { Length: > 0 } f => f,
             "charges" => UiLanguage.T("Charges"),
             "identify" => UiLanguage.T("Identified"),
             "flag" => UiLanguage.T(rest switch
             {
-                "plot" => "Plot", "immortal" => "Immortal", "droppable" => "Droppable", "cursed" => "Cursed",
+                "plot" => "Plot", "immortal" => "Immortal", "noprereq" => "Ignore prerequisites", "droppable" => "Droppable", "cursed" => "Cursed",
                 "stolen" => "Stolen", "pickpocketable" => "Pickpocketable", _ => rest,
             }),
             "visual" => UiLanguage.T(row switch
@@ -424,7 +472,9 @@ public partial class CheatWindow : UiTheme.Window
             JsonElement? P(string name) => e.EnumerateObject().Where(p => p.Name.Equals(name, StringComparison.OrdinalIgnoreCase)).Select(p => (JsonElement?)p.Value).FirstOrDefault();
             int n = P("n") is { } nv && nv.TryGetInt32(out var ni) ? ni : 0;
             string key = P("key")?.ToString() ?? "";
-            string before = P("before")?.ToString() ?? "", after = P("after")?.ToString() ?? "";
+            // the server's words for the value where it has them, else the value itself
+            string Value(string name) => P(name + "Text")?.ToString() is { Length: > 0 } words ? NwnText.Strip(words) : P(name)?.ToString() ?? "";
+            string before = Value("before"), after = Value("after");
             uint target = P("target") is { } t && t.TryGetUInt32(out var tv) ? tv : 0;
             string who = target == _session.ControlledId ? UiLanguage.T("Yourself") : _session.Objects.TryGetValue(target, out var o) && o.DisplayName.Length > 0 ? o.DisplayName : $"#{target}";
             var row = Ui.HBox(Palette.Space2);
