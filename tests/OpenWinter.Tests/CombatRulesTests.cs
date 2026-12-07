@@ -73,6 +73,7 @@ public class CombatRulesTests
         w.Output = output;
         if (scripts) w.EnableScripts();
         w.Register(w.Module);
+        w.Module.Locals.Ints[ForkRandomWeather.HoursVariable] = -1;   // no random weather: a rolled windstorm blows the fighters about
         var area = new Area { ResRef = "combat_area", Tag = "combat_area" };
         w.Register(area);
         w.Areas.Add(area);

@@ -15,14 +15,16 @@ public static class ForkConditionList
 
     public static IReadOnlyList<ConditionRow> Of(World w, Creature c)
     {
-        var k = EffectConstants.Of(w);
+        // Read only when there is an effect to look at: a sheet of a creature under none needs no script constants.
+        EffectConstants? constants = null;
+        EffectConstants K() => constants ??= EffectConstants.Of(w);
         var rows = new List<ConditionRow>();
         string SpellName(Effect e)
         {
             int strref = e.SpellId >= 0 ? w.Resources.TwoDA("spells").GetInt(e.SpellId, "Name", -1) : -1;
             return strref >= 0 ? w.Resources.TlkString(unchecked((uint)strref)) : "";
         }
-        double Left(Effect e) => e.DurationType == k.Permanent || e.ExpiresAt <= 0 ? -1 : Math.Max(0, e.ExpiresAt - w.RuleTime);
+        double Left(Effect e) => e.DurationType == K().Permanent || e.ExpiresAt <= 0 ? -1 : Math.Max(0, e.ExpiresAt - w.RuleTime);
         // One row for a condition however many effects give it: the longest of them.
         void Effects(string key, string name, Func<Effect, bool> match)
         {
@@ -47,10 +49,10 @@ public static class ForkConditionList
         Effects("frightened", "恐惧", e => e.Type == NwRules.EffectFrightened);
         Effects("turned", "被驱散", e => e.Type == NwRules.EffectTurned);
         Effects("blind", "目盲", e => e.Type is NwRules.EffectBlindness or NwRules.EffectDarkness);
-        Effects("deaf", "耳聋", e => e.Type == k["EFFECT_TYPE_DEAF"]);
-        Effects("dazed", "晕眩", e => e.Type == k["EFFECT_TYPE_DAZED"]);
+        Effects("deaf", "耳聋", e => e.Type == K()["EFFECT_TYPE_DEAF"]);
+        Effects("dazed", "晕眩", e => e.Type == K()["EFFECT_TYPE_DAZED"]);
         Effects("stunned", "震慑", e => e.Type == NwRules.EffectStunned);
-        Effects("confused", "混乱", e => e.Type == k["EFFECT_TYPE_CONFUSED"]);
+        Effects("confused", "混乱", e => e.Type == K()["EFFECT_TYPE_CONFUSED"]);
         Effects("paralyzed", "麻痹", e => e.Type == NwRules.EffectParalyze);
         Effects("asleep", "睡眠", e => e.Type == NwRules.EffectSleep);
         Effects("petrified", "石化", e => e.Type == NwRules.EffectPetrify);
@@ -58,8 +60,8 @@ public static class ForkConditionList
         Effects("prone", "倒地", e => e.Type == CombatK.EffectKnockdown);
         if (w.System<CombatSystem>().InGrapple(c)) rows.Add(new ConditionRow("grappled", "擒抱中", 0, -1, ""));
         Effects("bleeding", "流血", e => e.Tag == ForkClassRules.BleedTag);
-        Effects("poisoned", "中毒", e => e.Type == k["EFFECT_TYPE_POISON"]);
-        Effects("diseased", "疾病", e => e.Type == k["EFFECT_TYPE_DISEASE"]);
+        Effects("poisoned", "中毒", e => e.Type == K()["EFFECT_TYPE_POISON"]);
+        Effects("diseased", "疾病", e => e.Type == K()["EFFECT_TYPE_DISEASE"]);
         for (int a = 0; a < 6; a++)
         {
             if (ForkAbilityRecovery.Points(c, a, drain: false) is > 0 and var damage) rows.Add(new ConditionRow("damage:" + Abilities[a], AbilityNames[a] + "伤害", damage, -1, ""));

@@ -114,7 +114,7 @@ public class BookRulesFromPrTests
             var w = Make(classic);
             var monk = Who(Monk, 16, 1, CombatK.FeatKiStrike3);
             return new CreatureCombatRules(w).DamagePower(new AttackContext
-            { World = w, Attacker = monk, Target = new Creature { Race = (ushort)race }, Dice = new RandomDice() }, new WeaponStats { Unarmed = unarmed });
+            { World = w, Attacker = monk, Target = new Creature { Race = (ushort)race }, Weapon = unarmed ? null : new Item { BaseItem = 1 }, Dice = new RandomDice() }, new WeaponStats { Unarmed = unarmed });
         }
         Assert.Equal(8, Power(false, CombatK.RaceConstruct, true));   // DAMAGE_POWER_PLUS_SEVEN
         Assert.Equal(3, Power(false, 6, true));
