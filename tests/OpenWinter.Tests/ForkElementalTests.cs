@@ -47,6 +47,48 @@ public class ForkElementalTests
         Assert.False(EffectImmunity.Blocks(w, pc, Make(w, "STUNNED")));
     }
 
+    [DataFact]
+    public void APlantShrugsOffTheMindPoisonSleepParalysisStunCritsSneakAttacksAndAnothersPolymorph()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (session, _) = f.Join("Elemental");
+        var w = f.Server.World; var pc = session.Creature!;
+        Classic(w, false);
+        var foe = Foe(w, pc);
+        Assert.False(ForkPlantTraits.Is(w, foe));
+        Assert.False(EffectImmunity.Blocks(w, foe, Make(w, "SLEEP")));
+        foe.Locals.Strings["OW_TYPE"] = "Plant";                                // the test data has no PRC race row 52
+        Assert.True(ForkPlantTraits.Is(w, foe));
+        foreach (var t in new[] { "SLEEP", "STUNNED", "PARALYZE", "CHARMED", "DOMINATED", "CONFUSED", "DAZED", "FRIGHTENED", "POISON" })
+            Assert.True(EffectImmunity.Blocks(w, foe, Make(w, t)), t);
+        Assert.False(EffectImmunity.Blocks(w, foe, Make(w, "KNOCKDOWN")));      // a plant still falls over
+        Assert.False(EffectImmunity.Blocks(w, foe, Make(w, "DISEASE")));
+        Assert.True(CreatureRules.IsImmune(w, foe, NwRules.ImmunityCriticalHit, pc));
+        Assert.True(CreatureRules.IsImmune(w, foe, NwRules.ImmunitySneakAttack, pc));
+
+        var k = EffectConstants.Of(w);
+        var fx = w.System<EffectSystem>();
+        Effect Poly(Creature by)
+        {
+            var e = new Effect { Type = k["EFFECT_TYPE_POLYMORPH"], SubType = k.Magical, ScriptId = fx.NextId(), Creator = by.Id };
+            e.Ints[0] = 21;
+            fx.Apply(e, k.Permanent, foe, 0);
+            return e;
+        }
+        Poly(pc);
+        Assert.Null(foe.PolymorphForm);                                         // another's polymorph doesn't take
+        Poly(foe);
+        Assert.NotNull(foe.PolymorphForm);                                      // its own does
+        fx.EndPolymorphNow(foe);
+
+        foe.Locals.Ints[ForkPlantTraits.OffLocal] = -1;                         // the module can take them away
+        Assert.False(EffectImmunity.Blocks(w, foe, Make(w, "SLEEP")));
+        foe.Locals.Ints.Remove(ForkPlantTraits.OffLocal);
+        Classic(w, true);                                                       // the classic rules do not know them
+        Assert.False(EffectImmunity.Blocks(w, foe, Make(w, "STUNNED")));
+        Assert.False(CreatureRules.IsImmune(w, foe, NwRules.ImmunityCriticalHit, pc));
+    }
+
     static int Mastery(World w, Creature who, Creature at) =>
         SavantForm.Mastery(new AttackContext { World = w, Attacker = who, Target = at, Dice = new ScriptedDice() });
 
