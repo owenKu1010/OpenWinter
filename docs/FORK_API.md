@@ -103,6 +103,9 @@
 | 422 | 需求 563 第 3 项（只 PnP）：属性伤害与吸取分开读、只治伤害。`OpenWinter.AbilityPoints`（ow_inc `OW_AbilityPoints(生物, 属性, 种类=0)`，种类 0 伤害、1 吸取、2 两者；伤害＝持久的 EffectAbilityDecrease，吸取＝同一效果带 Tag `OW_DRAIN`）回该属性失去的点数；`OpenWinter.HealAbilityDamage`（`OW_HealAbilityDamage(生物, 属性, 点数)`，属性 -1＝六项各治）按最旧的先治伤害、不动吸取，回治了的点数。C#：`ForkAbilityRecovery.Points／Heal`。身体净化、灵能复原、伤痛转移（先读后治再给别人加）用它。 |
 | 421 | 需求 582 第二部分：`fork_elembound` 加选填栏 `IgniteDc`（燃烧武器）：近战命中造成伤害时，目标反射豁免不过此 DC 就着火 1d4 轮（`ForkElemBound.Ignite`，沿用 `ForkBurning`；只 PnP）。K2 的 burning 列填 11。 |
 | 420 | 需求 563 第 19 项：`fork_casttime` 的 Skip＝1 快转（`OW_LongCastSkip`／`OW_LONGCAST_AUTO`）改用休息检查（附近没有敌对生物、该处没禁休息）代替“不在战斗”；中途被打断仍算失败、法术耗掉。灵能鉴定（14076）一天的显能时间照此：数据填 Seconds 86400、Skip 1。 |
+| 388 | J3 a0797f04：Request 677 B: an effect that lowers every damage reduction (OW_LOWERDR:n) |
+| 387 | J3 81af55e6（需求 677 A）：效果带的移动方式（`OW_MOVE:`）与禁飞标记。 |
+| 386 | J3 e7afd8ab（需求 564 第 10 项）：挤身者穿过关着的门与栅栏。 |
 | 385 | J3 cf2eb3ca（需求 673）：壁行者在墙面、天花板上半速且不能奔跑（`OW_CLIMB_HALF`）。 |
 | 384 | J3 bf3aa8cb（需求 632）：甲刺自带增强加值（`OW_SPIKE_ENHANCE`）。 |
 | 383 | J3 fd6dafb8（需求 653）：底栖魔鱼符印。 |
