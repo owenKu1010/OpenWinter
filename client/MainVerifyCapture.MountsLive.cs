@@ -14,7 +14,8 @@ public partial class Main
         if (UI.MountShopWindow.Instance is not { } w) return;
         if (_server?.World is not { } world || world.Get<OpenWinter.Game.Objects.Creature>(_session.ControlledId) is not { } pc) { GD.PrintErr("[verify] no server creature"); return; }
         const string data = "E:/Claude/Openwinter/tmp-C/mountdata2";   // Q's zh_mt_* blueprints, not in the game data yet (K's tables are)
-        if (System.IO.Directory.Exists(data)) { world.Resources.AddFirst(new OpenWinter.Aurora.Resources.DirectorySource(data)); world.Resources.ClearCaches(); }
+        // --verify-real-data: only what the game's own data has (A's 507 1207h carries Q's blueprints)
+        if (!_args.ContainsKey("verify-real-data") && System.IO.Directory.Exists(data)) { world.Resources.AddFirst(new OpenWinter.Aurora.Resources.DirectorySource(data)); world.Resources.ClearCaches(); }
         pc.Gold = Math.Max(pc.Gold, 5000);
         world.MarkChanged(pc);
         GD.Print($"[verify] mounts live: pnp {OpenWinter.Game.Combat.ForkClassRules.Pnp(world)} shop rows {world.Resources.TwoDA("fork_mountshop").RowCount}");
