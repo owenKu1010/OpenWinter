@@ -981,6 +981,7 @@ public static partial class SpellbookRequests
                 prcPsi = prcPsi ? PrcPsionics.State(w, c) : null,
                 knownControls = prcKnown ? PrcKnownControls.State(w, c, cl.Class, used) : null,
                 pseudoDomain = PseudoDomainPanel.State(w, c, cl.Class, used),   // 552: a spontaneous caster's domains
+                song = ForkSongCast.Has(w, c, cl.Class),                        // 696 G: "spontaneous" lists what is cast unprepared
                 // what is still owed, learnt from the book (no PRC8 window): by group for a truenamer's lexicons
                 knownLearn = knownLearn is { Count: > 0, Choices.Count: > 0 } ? new
                 {

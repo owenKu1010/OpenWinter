@@ -684,6 +684,7 @@ public static partial class CreatureRules
         for (int lvl = 0; lvl < 10; lvl++) ReadySpellLevel(w, c, lvl, NwRules.ClassInvalid, 255);
         ForkRelic.Rest(w, c);                               // request 568: the kept slots come back
         c.SpellSlotsLeft.Clear();
+        ForkSongCast.Rest(c);                              // request 696 G
         ForkPsionics.Rest(c);
         Spells.ForkPseudoDomain.Rest(c);                   // request 552
         if (ForkPsionics.On(w)) PsionicFocus.Lose(c);      // sleep ends the focus (XPH p.37)

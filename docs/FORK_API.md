@@ -19,6 +19,7 @@
 
 | ApiLevel | 内容 |
 |---|---|
+| 463 | 需求 696 G：丹尼尔之歌（WotC 网站文章 Chosen of Deneir，只 PnP）。`fork_template` 新选填栏 `CastMode`＝`SONG:职业行`（`;` 分隔）：该准备型职业不用准备就能施放本职业与领域法术（可套超魔，不能瞬发），至少整轮动作；每日法术量（准备的加颂唱的）仍是上限，超出的每个法术过体质检定 DC 18＋法术环级＋休息以来已超出数，失败晕眩 1 小时且该环级数的周数内不能施 5 环以上法术。生物整数 `OW_SONG_CAST_<职业>_<环>`、`OW_SONG_OVER`、`OW_SONG_BAN`。法术书里以「丹尼尔之歌」列出。需求 696 |
 | 462 | 需求 699：职业变体的自选名额按等级给不同数量、可重复挑（只 PnP）。`fork_variant` 的 `PickCount` 可写 `数量@职业等级;…`（如 `1@1;2@5`，纯数字照旧）；新选填栏 `Repeat`：`1`＝已经有的专长可以再挑，`BOOST`＝一级给两个以上时其中正好一个是再挑、其余要新的（UA 偏好自然环境）。再挑次数记在生物整数 `OW_FEATSTACK_<专长>`，`fork_feat_grant` 的 Amount 按次数相乘；脚本 `OW_GetFeatTimes`（NWNX `OpenWinter.FeatTimes`）。需求 699 |
 | 461 | 需求 693：进阶职业提升原有职业的职业能力（传古斗士，两套规则）。classes.2da 新列 `ForkClassAdvance`＝本职业哪些等级提升（如 `2,3,4,5,6,8,9,10`）；每级选一个原有职业（`LevelChoice` `classAdvance`，计划里 `classAdvance` {choices, chosen}；NPC 取等级最高的），记在升级纪录里（掉级自动收回）。该职业的专长表、奖励专长、驱散、fork_* 表等按“有效等级”算；生命骰、BAB、豁免、技能点、`GetLevelByClass` 不变；施法仍走 `ForkCastAdvance`，跟同一个选择。脚本 `OW_GetEffectiveClassLevel(生物, 职业)`。先决条件新类型 `CHARLEVEL`（ReqParam1＝最低角色等级）。 |
 | 460 | 需求 691：旋风盔甲。`fork_elembound` 选填列 `WhirlRounds`、`WhirlUses`（每日）、`WhirlSize`（空＝4 大型：DC 16、2d6）。脚本 `OW_ElemWhirl(生物)`、客户端请求 `elem-whirl`：穿戴者化为旋风（照 MM 风元素旋风，不占生物自己的 `OW_WHIRLWIND`、不设 10 分钟冷却）；持续中再用一次提前结束，脱下盔甲也结束。返回今天剩余次数，不能用返回 -1。 |
@@ -3618,6 +3619,9 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_ON_DAMAGE_ABSORBED` | NWNX 事件，对象＝抗性挡下伤害的生物：TYPE、AMOUNT、TAG、DAMAGER（需求 563-13，结算完才发） |
 | `OW_ON_SHAPE_RESUMED` | NWNX 事件，对象＝力场消失后变回形体的生物：SPELL_ID、CREATOR（需求 564-15） |
 | `OW_SOUL_DESTROYED` | 生物整数 1：灵魂毁灭，不能复活（DM 除外；需求 564-14） |
+| `OW_SONG_CAST_` | 生物整数（后接职业_环级，引擎内部）：休息以来用丹尼尔之歌施放的法术数（需求 696 G） |
+| `OW_SONG_OVER` | 生物整数（引擎内部）：休息以来超出每日法术量施放的次数（需求 696 G） |
+| `OW_SONG_BAN` | 生物整数：到这个历法小时数之前不能施 5 环以上法术（丹尼尔之歌的头痛，需求 696 G） |
 | `OW_FEATSTACK_` | 生物整数（后接专长行号，引擎内部）：该专长被再挑的次数（`fork_variant` 的 Repeat，需求 699；降级时扣回） |
 | `OW_ELEMWHIRL_DAY` / `OW_ELEMWHIRL_USED` | 盔甲整数：旋风盔甲当日与已用次数（460） |
 | `OW_WISH_ENCHANT` | 角色整数：开着的祈愿附魔，值＝施法者等级（459） |

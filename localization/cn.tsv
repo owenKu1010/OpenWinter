@@ -10409,3 +10409,8 @@ Requires character level {0}.	需要角色等级 {0}。
 The class features and the spellcasting this level raises must be the same class's.	本级提升的职业能力和施法必须是同一个职业。
 The {0} pick of this level must be a new one.	本级的{0}只能选新的。
 Of this level's {0} picks one raises a choice you have, and the other is a new one.	本级的{0}：一个用来提高已有的选择，另一个选新的。
+Song of Deneir	丹尼尔之歌
+Sing	颂唱
+Cast without preparing it: a full round. Beyond the day's spells a Constitution check, or a headache.	不用准备直接施放，需整轮动作。超过每日法术量时要过体质检定，否则头痛。
+Constitution check against the headache: {0} against DC {1}.	抵抗头痛的体质检定：{0} 对 DC {1}。
+A splitting headache: you are dazed.	剧烈头痛：你陷入晕眩。
