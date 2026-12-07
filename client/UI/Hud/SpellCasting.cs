@@ -214,7 +214,15 @@ public sealed class SpellCasting
         Interaction.Targeting = (target, ground) =>
         {
             Interaction.Targeting = null;
-            if (target != null) Session.Request("use-feat", new { feat, sub, pnp, target = target.ObjectId });
+            if (target != null)
+            {
+                uint first = target.ObjectId;
+                PickRays(spell, -1, first, more =>   // request 781 (4)
+                {
+                    if (more == null) Session.Request("use-feat", new { feat, sub, pnp, target = first });
+                    else Session.Request("use-feat", new { feat, sub, pnp, target = first, targets = more });
+                });
+            }
             else if (ground is { } g && (info.TargetType & 4) != 0) Session.Request("use-feat", new { feat, sub, pnp, pos = new[] { g.X, g.Y, g.Z } });
         };
     }

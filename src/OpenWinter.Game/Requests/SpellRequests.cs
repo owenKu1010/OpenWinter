@@ -17,6 +17,7 @@ static class SpellRequests
         int spell = r.Int("spell", -1);
         if (!SpellTable.Exists(r.World, spell) || r.Player.Area == null) return;
         bool pnp = r.Bool("pnp");
+        Rules.ForkCastTargets.Picked(r.Player, null);   // a list left by a feat that never cast its rays
         var action = new CastSpellAction
         {
             Spell = spell, MetaMagic = r.Int("meta", SpellSlots.MetaAny), Class = r.Int("class", -1),

@@ -106,6 +106,7 @@
 | 631 | Request 772 (5): the `character-sheet` payload has `casting`: per class {class, name, casterLevel, ability, dcBase, spontaneous, slots[{level,max,left}], domains[{id,name}], school, prohibited[], powerPoints{max,left} or null, manifesterLevel} |
 | 632 | Request 773: one of a spell's sub-spells (spells.2da `SubRadSpell1..5` / `Master`) is cast with the master's slot or ability use; the spellbook info gives `subs` and `master`, and the radial menu opens the sub-spells |
 | 633 | Request 775 (2): a legacy's lost spell slot is also charged to PRC8 prepared books: after a rest, one cast less of the prepared spell of that level with the most casts |
+| 634 | Request 781 (4): `use-feat` takes `targets` (further targets for rays); they wait for the first cast of a spell in `fork_rays` that the feat leads to, and the client asks for them from feat tiles and quickbar feat slots |
 | 629 | Request 766 item 3: a long job given to a creature, broken off by anything else it does, its time passable at once, the script told how it ended: `OW_WorkBegin`, `OW_WorkLeft`, `OW_WorkStop`, `OW_WorkSkip` (`OpenWinter.Work*`), creature locals `OW_WORKJOB_*` and `OW_WORK_*`. |
 | 628 | Request 764: a script asks the AI Dungeon Master for a ruling on a player's words: `OW_AiDmReady`, `OW_AiDmAsk` (`OpenWinter.AiDmReady`, `OpenWinter.AiDmAsk`), the card `ruling` with the tool `give_ruling`, creature locals `OW_RULING_*`. |
 | 627 | Request 761: `World.ActionCostGate` may refuse an action with a turn cost as it starts (turn-based budget for casting, items, skills, feats). |
@@ -4188,6 +4189,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 仪式进行中的内部标记（需求 436，`ForkKoboldRite`，生物整数）：`OW_KOBOLD_RITE_STAGE`（1 斋戒、2 入定）、`OW_KOBOLD_RITE_KIND`（1 龙行仪式、2 高等）、`OW_KOBOLD_RITE_GEM`（所选宝石物品号）、`OW_KOBOLD_RITE_HOURS`（这一阶段已过的游戏小时，千分之一为单位）。
 AI 城主裁定（需求 764，`AiDmSystem`，进存档）：生物字串 `OW_RULING_KIND`、`OW_RULING_WORDS`（有它＝在等裁定）、`OW_RULING_SCRIPT`、`OW_RULING_ANSWER`，生物整数 `OW_RULING_CL`、`OW_RULING_VERDICT`。脚本只读 KIND、VERDICT、ANSWER。
 长时间工作（需求 766，`ForkLongWork`，进存档）：生物字串 `OW_WORKJOB_NAME`、`OW_WORKJOB_SCRIPT`，整数 `OW_WORKJOB_LEFT`、`OW_WORKJOB_ALL`、`OW_WORKJOB_SKIP`，浮点 `OW_WORKJOB_REACH`，对象 `OW_WORKJOB_TARGET`；结果 `OW_WORK_RESULT`、`OW_WORK_LEFT`、`OW_WORK_NAME`、`OW_WORK_TARGET`（脚本只读结果这组）。
+需求 781（`ForkCastTargets`）：玩家生物字串 `OW_FEAT_TARGETS`（use-feat 带来的其余射线目标，等 fork_rays 里的法术施放时取走）。
 需求 768（进存档）：生物整数 `OW_NEXT_IGNORERESIST`（脚本设；下一次用法术位施法时用掉，那次施法的能量伤害无视这么多点能量抗力，只桌面规则）；生物字串 `OW_SUDDEN_SCHOOL`（脚本设，spells.2da School 字母；有它时 突发超魔（OW_SUDDEN_META）只给这些学派的法术，用完一起清掉）；生物字串 `OW_SPONT_PICK_`（后接法术号，引擎记玩家选的弃法）、整数 `OW_SPONT_PICKED`。`fork_spont.2da` 新栏 `Total`（用若干 1 环以上已准备法术支付，环数和达到它；不能加超魔；可用来反制）、`ToDomain`（1：转成自己领域的法术，按领域环级；牧师不再自发治疗／伤害，但领域位可准备同环治疗／伤害法术）。
 传讯术的链接（需求 457，`ForkMessageLink`）：`OW_MSG_LINK`（生物字串，"十六进制对象号:到期游戏秒;…"，双方各记一份，到期自动放掉，进存档）
 雜項请求的记录（需求 459，`ForkCcohMisc`，进存档）：生物字串 `OW_CCOH_VFX`（视觉效果的 Tag，只供引擎找出玩家自己加的永久特效）、`OW_SCAB_`（后面接基础物品号）与 `OW_SCAB_DEFAULT`（前缀 `OW_SCAB_` 加基础物品号；刀鞘箭袋设定 "装备,卸下,没箭装备,没箭卸下" 四个翅膀号，-1＝不改；DEFAULT 对所有武器）；生物整数 `OW_AUTOIDENT`（玩家自己的自动鉴定开关；没设过就看模组同名整数）
