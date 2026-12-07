@@ -243,7 +243,9 @@ public static partial class ProgressionRules
                     p.Text = $"This class is not allowed here ({p1}).";
                     p.Check = PrerequisiteCheck.Script; p.Source = "character";
                     // PRC8 closes a racial class at the race's starting Hit Dice; a true dragon ages by going on in it.
-                    p.Waived = !checkVariables || (cls == ForkDragons.DragonClass && ForkDragons.IsTrueDragon(w, c));
+                    // A henchman goes on in a class it has: PRC8 closes those too (a goblin's own humanoid levels).
+                    p.Waived = !checkVariables || (cls == ForkDragons.DragonClass && ForkDragons.IsTrueDragon(w, c))
+                        || HenchmanChoice.GoesOn(c, cls);
                     break;
                 }
                 case "MODVAR":
