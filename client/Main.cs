@@ -531,7 +531,7 @@ public partial class Main : Node3D
             Poll = () => _session.Request("active-effects"),
         };
         AddChild(buffs);
-        AddChild(new IncarnumWindow { Session = _session });
+        AddChild(new IncarnumWindow { Session = _session, Casting = Casting });
         AddChild(new DestinationWindow { Session = _session });   // 接口 546: the list of places to set out for
         playerFx.OpenBuffs = buffs.Toggle;
         // PRC8 windows with a panel of our own open that panel instead (C-PRC舊介面盤點). Not PRC8's spellbook yet: its

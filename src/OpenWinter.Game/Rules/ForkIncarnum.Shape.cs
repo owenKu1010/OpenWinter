@@ -146,6 +146,7 @@ public static partial class ForkIncarnum
         if (!Enabled(w)) return;
         c.Locals.Ints.Remove(LocalShaped);
         AbilitiesRested(c);
+        ActsRested(c);
         Heal(w, c, 1);                                                                 // a night's rest heals one point of essentia damage
     }
 

@@ -160,7 +160,17 @@ public class ForkIncarnumTests
 13 TestGauntlets ALWAYS Retaliate:6:Fire untyped 1 1
 14 TestGauntlets ALWAYS Sense:Darkvision untyped 0 30
 15 TestGauntlets ALWAYS HitPoints untyped 0 3
-16 TestGauntlets ALWAYS HitPoints:Level untyped 1 0");
+16 TestGauntlets ALWAYS HitPoints:Level untyped 1 0
+17 TestGauntlets ALWAYS Feat:Alertness untyped 1 0
+18 TestGauntlets ALWAYS Conceal untyped 20 0
+19 TestGauntlets ALWAYS Local:OW_FLY_SPEED untyped 0 10");
+        Table("fork_meld_act", @"2DA V2.0
+
+  Label Name Meld When Shape Faces Flat Per Damage Save Feet FeetPer Action Cooldown Target Status Rounds
+0 TestBurn Burn TestGauntlets ALWAYS BURST 6 1 1 Fire **** 10 0 Free **** **** **** ****
+1 TestGaze Gaze TestGauntlets ALWAYS TARGET 0 0 0 **** Will 30 0 Free DAY **** Shaken 1
+2 TestTurn Turn TestGauntlets ALWAYS TOUCH 6 1 0 Positive **** 5 0 Free **** Undead **** ****
+3 TestLinked Linked TestGauntlets LINK:PALM RAY 6 1 0 Cold **** 30 0 Free **** **** **** ****");
         Table("fork_inc_feat", @"2DA V2.0
 
   Label Feat Kind Arg Items Type Flat Per
@@ -934,6 +944,66 @@ public class ForkIncarnumTests
         Assert.Empty(OpenWinter.Game.Combat.ForkCombatGrants.RetaliationsOf(pc));
         Assert.Equal(0, ForkSenses.Named(pc, "OW_DARKVISION"));
         Assert.Equal(0, ForkIncarnum.MeldHitPoints(w, pc));
+    }
+
+    [DataFact]
+    public void ASoulmeldGivesAFeatConcealmentAndAFlySpeedAndKeepsTheCreaturesOwnFlySpeed()
+    {
+        var (f, w, pc) = Setup((Incarnate, 6)); using var _ = f;
+        Con(w, pc, 18); Align(pc, 80, 50);
+        int alertness = w.Resources.TwoDA("feat").Find("LABEL", "Alertness");
+        Assert.True(ForkIncarnum.Shape(w, pc, [R(Gauntlets, Incarnate, Chakra.Palm)]).Ok);
+        Assert.Contains(alertness, CreatureRules.BonusFeats(w, pc));
+        Assert.Contains(pc.Effects, e => e.Tag == ForkIncarnum.EffectTag && e.Type == OpenWinter.Game.Combat.CombatK.EffectConcealment && e.Ints[0] == 20);
+        Assert.Equal(0, pc.Locals.Ints.GetValueOrDefault("OW_FLY_SPEED"));               // 10 feet for each point: none yet
+        Assert.Equal(ForkIncarnum.InvestError.None, Put(w, pc, [2]));
+        Assert.Equal(20, pc.Locals.Ints.GetValueOrDefault("OW_FLY_SPEED"));
+        ForkIncarnum.Rested(w, pc);
+        Assert.True(ForkIncarnum.Shape(w, pc, []).Ok);
+        Assert.DoesNotContain(alertness, CreatureRules.BonusFeats(w, pc));
+        Assert.DoesNotContain(pc.Effects, e => e.Tag == ForkIncarnum.EffectTag);
+        Assert.Equal(0, pc.Locals.Ints.GetValueOrDefault("OW_FLY_SPEED"));
+        // its own fly speed, faster than the soulmeld's, stays and is not taken away
+        pc.Locals.Ints["OW_FLY_SPEED"] = 60;
+        ForkIncarnum.Rested(w, pc);
+        Assert.True(ForkIncarnum.Shape(w, pc, [R(Gauntlets, Incarnate, Chakra.Palm)]).Ok);
+        Assert.Equal(ForkIncarnum.InvestError.None, Put(w, pc, [2]));
+        Assert.Equal(60, pc.Locals.Ints["OW_FLY_SPEED"]);
+        ForkIncarnum.Rested(w, pc);
+        Assert.True(ForkIncarnum.Shape(w, pc, []).Ok);
+        Assert.Equal(60, pc.Locals.Ints["OW_FLY_SPEED"]);
+    }
+
+    [DataFact]
+    public void ASoulmeldsActsHurtWhatTheyReachOnlyAsOftenAsTheyMayAndOnlyWhatTheyMay()
+    {
+        var (f, w, pc) = Setup((Incarnate, 6)); using var _ = f;
+        Con(w, pc, 18); Align(pc, 80, 50);
+        var foe = w.Creatures.FromBlueprint("nw_goblina")!;
+        w.AddToArea(foe, pc.Area!, pc.Position + new System.Numerics.Vector3(1, 0, 0), 0);
+        foe.MaxHitPoints = foe.CurrentHitPoints = 200;
+        Assert.Equal(ForkIncarnum.ActError.NotShaped, ForkIncarnum.UseAct(w, pc, "TestBurn", null));
+        Assert.True(ForkIncarnum.Shape(w, pc, [R(Gauntlets, Incarnate, Chakra.Palm)]).Ok);
+        var acts = ForkIncarnum.Acts(w, pc).Select(a => a.Label).ToList();
+        Assert.Equal(["TestBurn", "TestGaze", "TestTurn"], acts);                          // not linked to the palm: no ray
+        CreatureRules.EnsureInit(w, foe);
+        foe.MaxHitPoints = foe.CurrentHitPoints = 200;
+        int before = foe.CurrentHitPoints;
+        Assert.Equal(ForkIncarnum.ActError.None, ForkIncarnum.UseAct(w, pc, "TestBurn", null));
+        Assert.True(before - foe.CurrentHitPoints is >= 1 and <= 6, $"{before} -> {foe.CurrentHitPoints}");   // 1d6 fire, no essentia yet
+        Assert.Equal(ForkIncarnum.ActError.WrongTarget, ForkIncarnum.UseAct(w, pc, "TestTurn", foe));   // a goblin is not undead
+        Assert.Equal(ForkIncarnum.ActError.NoTarget, ForkIncarnum.UseAct(w, pc, "TestGaze", null));
+        Assert.Equal(ForkIncarnum.ActError.None, ForkIncarnum.UseAct(w, pc, "TestGaze", foe));
+        Assert.Equal(ForkIncarnum.ActError.Cooling, ForkIncarnum.UseAct(w, pc, "TestGaze", foe));   // once a day
+        ForkIncarnum.Rested(w, pc);
+        Assert.True(ForkIncarnum.Acts(w, pc).Single(a => a.Label == "TestGaze").Cooling == false);
+        foe.Position = pc.Position + new System.Numerics.Vector3(20, 0, 0);                // about 65 feet
+        Assert.Equal(ForkIncarnum.ActError.TooFar, ForkIncarnum.UseAct(w, pc, "TestGaze", foe));
+        Assert.True(ForkIncarnum.Shape(w, pc, []).Ok);                                     // unmelded, so it may come back linked
+        ForkIncarnum.Rested(w, pc);
+        var linked = ForkIncarnum.Shape(w, pc, [R(Gauntlets, Incarnate, Chakra.Palm, Chakra.Palm)]);
+        Assert.True(linked.Ok, linked.Error.ToString());
+        Assert.Contains("TestLinked", ForkIncarnum.Acts(w, pc).Select(a => a.Label));
     }
 
     [DataFact]
