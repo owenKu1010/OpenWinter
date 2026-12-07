@@ -228,6 +228,7 @@ public static class LevelApplier
         ForkVariants.Levelled(w, c, cls, entry);
         ForkVariantEffects.SetLocals(w, c);              // fork_variant SetLocal (request 418)
         Rules.ForkTemplateClass.Sync(w, c);              // a template class lays its stage (request 549)
+        if (c.IsPC && Rules.ForkTemplatePick.Open(w, c)) Requests.RacePickRequests.Notify(w, c);   // request 696: a pick may grow with Hit Dice
         Rules.ForkSpellLists.GrantKnown(w, c);          // fork_spelllist Known 1 (request 380: E43)
         if (ch.SubLevel.Length > 0 || ch.Variants.Count > 0)
             ForkVariantEffects.Taken(w, c, cls, ch.Variants.Concat(ch.SubLevel.Length > 0 ? [ch.SubLevel] : []));   // OW_ON_VARIANT_<label> (request 367)

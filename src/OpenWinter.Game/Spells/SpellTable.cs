@@ -37,9 +37,14 @@ public static class SpellTable
     /// (empty: the caster level); else close is 25 feet + 5 per two caster levels, medium 100 + 10 per level and long
     /// 400 + 40 per level (PHB p.148). Otherwise, or with no caster level, ranges.2da as ever.
     /// </summary>
+    public const string TouchReachLocal = "OW_TOUCH_REACH";
+
     public static float Range(World w, int spell, GameObject? caster, int casterLevel)
     {
         float range = RangeUnmodified(w, spell, caster, casterLevel);
+        // Request 696: OW_TOUCH_REACH (feet), a caster that delivers touch spells from farther than 5 feet (a chameleon creature's tongue).
+        if (caster is Creature reaching && reaching.Locals.Ints.GetValueOrDefault(TouchReachLocal) is > 5 and var feet && Get(w, spell, "Range").Equals("T", StringComparison.OrdinalIgnoreCase))
+            range += (feet - 5) * 0.3048f;
         // Request 611: fork_magic Kind RANGE, a percent added to the range of the spells a creature with the feat casts (Bonus 50: half again as far).
         if (caster is Creature mage && range > 0 && w.Pnp(PnpRule.SpellRange) && CreatureRules.ForkMagicBonus(w, mage, CreatureRules.MagicRange, spell) is not 0 and var percent)
             range *= Math.Max(0f, 1f + percent / 100f);
