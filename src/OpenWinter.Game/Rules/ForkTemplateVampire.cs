@@ -33,8 +33,16 @@ public sealed class ForkTemplateVampire(World world) : IWorldSystem
             if (ForkTemplates.Row(w, label) is >= 0 and var row && t.Get(row, column).Trim() is { Length: > 0 } v && v != "****") yield return v;
     }
 
-    public static bool Weak(World w, Creature c, string kind) =>
-        Cells(w, c, "Weakness").Any(v => v.Split(';', StringSplitOptions.TrimEntries).Contains(kind, StringComparer.OrdinalIgnoreCase));
+    public static bool Weak(World w, Creature c, string kind) => Rounds(w, c, kind, 1) > 0;
+
+    /// <summary>
+    /// 0 without that weakness; else the rounds it takes to destroy: "sun" or "water" alone, <paramref name="usual"/>; "sun:3",
+    /// "water:5" (the lesser vampire of Savage Progressions), that many. The harshest of its rows counts.
+    /// </summary>
+    static int Rounds(World w, Creature c, string kind, int usual) => Cells(w, c, "Weakness")
+        .SelectMany(v => v.Split(';', StringSplitOptions.TrimEntries)).Select(part => part.Split(':'))
+        .Where(p => p[0].Equals(kind, StringComparison.OrdinalIgnoreCase))
+        .Select(p => p.Length > 1 && int.TryParse(p[1], out int n) && n > 0 ? n : usual).DefaultIfEmpty(0).Min();
 
     /// <summary>Hit points racial Hit Dice gain from HDStep: each step up is a bigger die, to d12 at most; class levels' dice stay.</summary>
     public static int HitDiceBonus(World w, Creature c)
@@ -100,8 +108,9 @@ public sealed class ForkTemplateVampire(World world) : IWorldSystem
     {
         bool lit = c.Area is { IsInterior: false, IsUnderground: false } && world.Clock.IsDay;
         if (!lit) { c.Locals.Ints.Remove(SunlitLocal); return false; }
-        if (c.Locals.Ints.GetValueOrDefault(SunlitLocal) != 0) { Destroy(c); return true; }
-        c.Locals.Ints[SunlitLocal] = 1;
+        int rounds = c.Locals.Ints.GetValueOrDefault(SunlitLocal) + 1;
+        if (rounds >= Math.Max(2, Rounds(world, c, "sun", 2))) { Destroy(c); return true; }
+        c.Locals.Ints[SunlitLocal] = rounds;
         var k = EffectConstants.Of(world);
         world.System<EffectSystem>().Apply(new Effect { Type = k["EFFECT_TYPE_SLOW"], SubType = k.Extraordinary, Creator = c.Id, SpellId = -1 }, k.Temporary, c, Round);
         if (c.IsPC) world.Output?.SendMessage(c, "The sunlight is destroying you. Get out of it at once.");
@@ -115,16 +124,21 @@ public sealed class ForkTemplateVampire(World world) : IWorldSystem
             || c.Area!.Locals.Ints.GetValueOrDefault(RunningWaterArea) != 0 && c.Area.Walkmesh.SurfaceAt(c.Position) is 6 or 17;
         if (!wet) return false;
         CreatureRules.EnsureInit(world, c);
-        int third = (c.MaxHitPoints + 2) / 3;
-        if (c.CurrentHitPoints <= third) { Destroy(c); return true; }
-        c.CurrentHitPoints -= third;
+        int parts = Math.Max(1, Rounds(world, c, "water", 3));
+        int share = (c.MaxHitPoints + parts - 1) / parts;
+        if (c.CurrentHitPoints <= share) { Destroy(c); return true; }
+        c.CurrentHitPoints -= share;
         world.MarkChanged(c);
         return false;
     }
 
     void Drain(Creature c)
     {
-        if (Cells(world, c, "BloodDrain").FirstOrDefault() is not { } dice) return;
+        // dice, then optionally ":damage" (ability damage, which heals with rest) and ":tempN" (N temporary hit points instead of healing 5)
+        if (Cells(world, c, "BloodDrain").LastOrDefault() is not { } cell) return;
+        var words = cell.ToLowerInvariant().Split(':', StringSplitOptions.TrimEntries);
+        string dice = words[0];
+        int temp = words.Select(p => p.StartsWith("temp") && int.TryParse(p[4..], out int n) ? n : 0).Max();
         var combat = world.System<CombatSystem>();
         var near = new List<Creature>();
         c.Area!.CreatureGrid.Near(c.Position, 6f, near);
@@ -133,8 +147,12 @@ public sealed class ForkTemplateVampire(World world) : IWorldSystem
         var k = EffectConstants.Of(world);
         var drain = new Effect { Type = k["EFFECT_TYPE_ABILITY_DECREASE"], SubType = k.Supernatural, Creator = c.Id, SpellId = -1 };
         drain.Ints[0] = NwRules.AbilityCon;
-        drain.Ints[1] = Math.Max(1, Roll(dice));
+        drain.Ints[1] = Math.Max(1, int.TryParse(dice, out int flat) ? flat : Roll(dice));
+        if (words.Contains("damage")) drain.Ints[2] = 1;
         world.System<EffectSystem>().Apply(drain, k.Permanent, victim, 0);
-        HitPoints.Heal(world, c, 5);
+        if (temp <= 0) { HitPoints.Heal(world, c, 5); return; }
+        var more = new Effect { Type = k["EFFECT_TYPE_TEMPORARY_HITPOINTS"], SubType = k.Supernatural, Creator = c.Id, SpellId = -1 };
+        more.Ints[0] = temp;
+        world.System<EffectSystem>().Apply(more, k.Temporary, c, 3600f);
     }
 }

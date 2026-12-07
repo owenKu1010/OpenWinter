@@ -18,7 +18,7 @@ public class ForkRequest672Tests
         var w = f.Server.World;
         var source = new MemorySource("r672");
         source.Set(ResKey.Of(ForkTemplates.Table, ResType.TwoDA), Encoding.ASCII.GetBytes(
-            "2DA V2.0\r\n\r\n    Label Weakness BloodDrain HDStep\r\n0   vamp sun;water;holy 1d4 ****\r\n1   dragonish **** **** 1\r\n"));
+            "2DA V2.0\r\n\r\n    Label Weakness BloodDrain HDStep\r\n0   vamp sun;water;holy 1d4 ****\r\n1   dragonish **** **** 1\r\n2   weakvamp water:5 **** ****\r\n"));
         w.Resources.AddFirst(source);
         w.Resources.ClearCaches();
         var vampire = w.Creatures.FromBlueprint("nw_goblina")!;
@@ -41,6 +41,19 @@ public class ForkRequest672Tests
         Assert.True(vampire.CurrentHitPoints <= 10);
         Assert.True(system.Water(vampire));
         Assert.Equal(1, vampire.Locals.Ints[ForkRebirth.NoRebirthLocal]);
+    }
+
+    [DataFact]
+    public void ALesserVampireLastsFiveRoundsInRunningWater()
+    {
+        var (f, w, vampire) = Setup(); using var _ = f;
+        vampire.Locals.Strings[ForkTemplates.ListLocal] = "weakvamp";
+        vampire.Locals.Ints[ForkTemplateVampire.InWaterLocal] = 1;
+        CreatureRules.EnsureInit(w, vampire);
+        vampire.MaxHitPoints = vampire.CurrentHitPoints = 30;
+        var system = w.System<ForkTemplateVampire>();
+        for (int round = 1; round <= 4; round++) Assert.False(system.Water(vampire));
+        Assert.True(system.Water(vampire));
     }
 
     [DataFact]
