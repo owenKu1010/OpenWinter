@@ -993,7 +993,7 @@ public sealed partial class EffectSystem : IWorldSystem
                 {
                     e.NextTick += Interval(e.Floats[0]);
                     if (e.Tag == ForkWound.Tag) ForkWound.Bleed(_world, o, e);   // request 557: a bleeding wound costs hit points
-                    else HitPoints.Heal(_world, o, e.Ints[0]);
+                    else if (o is not Creature lying || !ForkTemplates.IsDown(lying)) HitPoints.Heal(_world, o, e.Ints[0]);   // request 767: no fast healing while down
                 }
                 else if (e.Type == k.RunScript)
                 {

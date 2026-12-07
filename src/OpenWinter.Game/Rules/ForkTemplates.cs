@@ -254,6 +254,7 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
             if (c.IsPC && !c.Locals.Ints.ContainsKey(MovedLocal)) MovePrc(world, c);
             if (c.Locals.Strings.ContainsKey(ListLocal)) Refresh(world, c);
             if (c.Locals.Strings.ContainsKey(PendingLocal)) CatchPending(world, c);
+            if (IsDown(c)) DownStep(world, c);                      // request 767
         }
     }
 
