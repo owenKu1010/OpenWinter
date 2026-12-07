@@ -409,7 +409,7 @@ public sealed partial class EffectSystem : IWorldSystem
         HitPoints.Damage(_world, target, e.Creator, new Dictionary<int, int> { [type] = amount }, e.Ints[2], breakdown: breakdown, spellId: e.SpellId,
             // By the book a spell's damage ignores damage reduction (SRD, Damage Reduction), but not immunity or resistance;
             // the classic game reduces it.
-            traits: e.SpellId >= 0 ? BlowTraits.Spell : null);
+            traits: e.SpellId >= 0 ? BlowTraits.Spell : null, alreadyNonlethal: soft != null);
         if (soft != null)
         {
             int through = Math.Max(0, before + 10000 - soft.CurrentHitPoints);

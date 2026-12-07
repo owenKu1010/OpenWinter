@@ -65,7 +65,7 @@ public static class HitPoints
         n.Push(c != null && Recheck(n.World, c) ? 1 : 0);
     }
 
-    const int PhysicalTypes = 1 | 2 | 4, BaseWeaponDamage = 4096;
+    internal const int PhysicalTypes = 1 | 2 | 4, BaseWeaponDamage = 4096;
 
     /// <summary>
     /// 不该参与伤害播报的物体：没有生命值的，或者标记为静态（纯装饰）的可放置物。
@@ -164,7 +164,7 @@ public static class HitPoints
     /// <param name="defended">The amounts already got past the target's defences (keys as given, zeros kept).</param>
     public static int Damage(World world, GameObject target, uint damager, IReadOnlyDictionary<int, int> byType, int power = 0, bool ignoreReductions = false, bool ranged = false,
         bool combat = false, IReadOnlyDictionary<int, int>? unresisted = null, DamageBreakdown? breakdown = null, int spellId = -1, bool weaponStyle = false,
-        bool defended = false, BlowTraits? traits = null)
+        bool defended = false, BlowTraits? traits = null, bool alreadyNonlethal = false)
     {
         if (IsDead(target) || target is Creature { Player.IsAreaLoading: true } || target is not (Creature or Placeable or Door)) return 0;
         if (Indestructible(target) || ForkTimeStop.HeldFrom(target, world.Get(damager))) return 0;
@@ -258,8 +258,11 @@ public static class HitPoints
         if (target is Creature { FamiliarController: { PartyControl: false } } possessedMaster)
             world.System<Players.FamiliarPossession>().ReleaseControl(possessedMaster);
 
+        // Request 732: to a regenerating creature most damage is nonlethal; temporary hit points don't meet that part.
+        int softened = !alreadyNonlethal && target is Creature regrows && !TakesNoDamage(target) ? ForkRegeneration.Nonlethal(world, regrows, dealt, traits) : 0;
+
         // Temporary hit points go first, oldest effect first.
-        int hpLoss = total;
+        int hpLoss = total - softened;
         foreach (var e in EffectQueries.Active(target, k.TemporaryHitpoints, ignoreVersus: true).ToList())
         {
             if (hpLoss <= 0) break;
@@ -283,6 +286,7 @@ public static class HitPoints
             if (target is Creature { IsImmortal: true } && after < 1) after = Math.Min(before, 1);
             Set(target, after);
         }
+        if (softened > 0 && target is Creature healer) Nonlethal.Add(world, healer, softened);
         // Each hit asks a caster for its own Concentration check (CastSpellAction).
         if (target is Creature { Actions.Count: > 0 } caster && caster.Actions[0] is Spells.CastSpellAction cast) cast.TookDamage(total);
         if (target is Creature { Actions.Count: > 0 } own && own.Actions[0] is ForkEpicCasting.EpicCastAction epic) epic.TookDamage(world, own, total);
@@ -306,7 +310,7 @@ public static class HitPoints
         // Direct positive HP loss enters combat before OnDamaged; ordinary weapon hits
         // retain their existing round/LastHostile handling in CombatSystem.Resolve. Scripted damage on a plot
         // creature, which loses nothing, puts it in combat too (nwserver trap_crit_ctl cplot: 6 of 6).
-        if (!combat && (Current(target) < before || target.Plot && byType.Values.Any(v => v > 0)))
+        if (!combat && (Current(target) < before || softened > 0 || target.Plot && byType.Values.Any(v => v > 0)))
             world.System<CombatSystem>().RecordScriptHostility(world.Get(damager), target, world.Time, damage: true);
         // Floating numbers: the largest damage type picks the colour.
         world.Output?.Notify("hp-change", target, new { target = target.Id, source = damager, amount = noDamage ? 0 : -total, type = dealt.MaxBy(kv => kv.Value).Key, combat });
@@ -319,7 +323,7 @@ public static class HitPoints
         world.System<ForkRollLog>().Hurt(target, damager, spellId, total);   // 689
 
         CheckDeath(world, target, damager, before, spellId);
-        return before - Current(target);
+        return before - Current(target) + softened;      // 732: what became nonlethal was dealt too
     }
 
     /// <summary>A creature's local int: its hardness (a construct such as a psicrystal).</summary>

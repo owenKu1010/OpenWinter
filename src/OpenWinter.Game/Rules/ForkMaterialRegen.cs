@@ -22,6 +22,7 @@ public sealed class ForkMaterialRegen : IWorldSystem
             LegacyAbilities.Regenerate(_w, wearer);          // request 718
             LegacyAbilities.Mind(_w, wearer);                // request 718: a sentient item
             ForkLivingSpell.Round(_w, wearer);               // request 719
+            ForkRegeneration.Round(_w, wearer);              // request 732
         }
         if (ForkMaterial.Sheet(_w) is not { } table || Array.IndexOf(table.Columns, "DimRegen") < 0) return;
         foreach (var o in _w.AllObjects.ToList())
