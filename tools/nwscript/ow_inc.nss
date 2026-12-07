@@ -3160,6 +3160,10 @@ int OW_ShiftForm(object oCreature, string sLabel);
 // The label of the form oCreature is in ("" none; the creature local string OW_FORM).
 string OW_GetForm(object oCreature);
 
+// 612: the labels (";" between) of every form oCreature may take now: its templates' Forms, and each form's Variant and
+// Req cells (the wild shape variants' forms, a level each). ShiftForm answers -4 for a form the creature is not qualified for.
+string OW_FormsAvailable(object oCreature);
+
 // ---------------------------------------------------------------------------------------------------------------
 // templates (接口 332; fork_template.2da; tabletop rules, the classic rules keep PRC8's templates.2da)
 // Lays the template sLabel (fork_template Label) on oCreature: its ability changes, natural armour, damage reduction,
@@ -6116,6 +6120,13 @@ int OW_ShiftForm(object oCreature, string sLabel)
 string OW_GetForm(object oCreature)
 {
     return GetLocalString(oCreature, "OW_FORM");
+}
+
+string OW_FormsAvailable(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "FormsAvailable");
+    return NWNXPopString();
 }
 
 int OW_ApplyTemplate(object oCreature, string sLabel)
