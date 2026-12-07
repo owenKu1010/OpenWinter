@@ -227,6 +227,36 @@ static class EnchantRequests
         if (MinorSchemaMaking.Begin(r.World, r.Player, r.Int("spell", -1))) r.World.Output?.Notify("enchant-started", r.Player, new { item = 0 }, r.Player);
     }
 
+    // ------------------------------------------------------------------ relics (Sanctify Relic)
+
+    [ClientRequest("relic-open")]
+    static void RelicOpen(Request r)
+    {
+        var w = r.World;
+        var relics = RelicMaking.All(w).Where(x => RelicMaking.Worships(r.Player, x.Deity))
+            .Select(x => new { code = x.Code, name = x.Name, price = x.Price }).OrderBy(x => x.price).ToArray();
+        w.Output?.Notify("relic-open", r.Player, new { relics }, r.Player);
+    }
+
+    [ClientRequest("relic-quote")]
+    static void RelicQuote(Request r)
+    {
+        var w = r.World;
+        var plan = RelicMaking.Evaluate(w, r.Player, r.Str("relic"));
+        w.Output?.Notify("enchant-quote", r.Player, new
+        {
+            item = 0, market = (long)plan.Market, gold = plan.Gold, xp = plan.Xp, days = plan.Days, masterworkGold = 0, plus = 0,
+            casterLevel = 20, spells = Array.Empty<string[]>(),
+            missing = plan.Missing.Select(g => g.Select(x => SpellName(w, x)).ToArray()).ToArray(), problems = plan.Problems, made = false,
+        }, r.Player);
+    }
+
+    [ClientRequest("relic-start")]
+    static void RelicStart(Request r)
+    {
+        if (RelicMaking.Begin(r.World, r.Player, r.Str("relic"))) r.World.Output?.Notify("enchant-started", r.Player, new { item = 0 }, r.Player);
+    }
+
     // ------------------------------------------------------------------ contingent spells
 
     /// <summary>The spells the player could store, who can carry one, and the conditions.</summary>
