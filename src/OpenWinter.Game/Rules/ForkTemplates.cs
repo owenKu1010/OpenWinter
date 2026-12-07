@@ -411,8 +411,14 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
         TwoDA? kinds = null;
         foreach (var label in Of(c))
         {
-            if (Row(w, label) is not (>= 0 and var row) || Cell(w, row, "StripKind") is not { Length: > 0 } strip) continue;
-            if (List(Cell(w, row, "Feats")).Concat(List(Cell(w, row, "StripKeep"))).Any(s => int.TryParse(s, out int own) && own == feat)) return false;   // StripKeep: request 663
+            if (Row(w, label) is not (>= 0 and var row)) continue;
+            // StripFeats (request 731): these feats whatever fork_featkind says of them
+            bool Names(string column) => List(Cell(w, row, column)).Any(s => int.TryParse(s, out int f) && f == feat);
+            if (Names("StripFeats") && !Names("Feats")) return true;
+            if (Cell(w, row, "StripKind") is not { Length: > 0 } strip) continue;
+            if (Names("Feats") || Names("StripKeep")) return false;   // StripKeep: request 663
+            // request 731: a race's feat that casts a spell is a spell-like ability, listed or not
+            if (Covers(strip, "SP") && w.Resources.TwoDA("feat").GetInt(feat, "SPELLID", -1) >= 0 && Progression.ProgressionRules.RaceFeats(w, c.Race).Contains(feat)) return true;
             kinds ??= w.Resources.TwoDA(ForkPowerTheft.KindTable);
             for (int r = 0; r < kinds.RowCount; r++)
                 if (kinds.GetInt(r, "Feat", -1) == feat && Covers(strip, kinds.Get(r, "Kind"))) return true;

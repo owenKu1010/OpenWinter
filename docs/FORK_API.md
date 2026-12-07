@@ -171,6 +171,7 @@
 | 372 | J3 66a3b0f0（需求 606）：`OW_DOUBLE_DAMAGE` 效果标签与 `OW_NEXT_ATTACK` 的 `|DOUBLE` 条件，伤害倍数多加一倍。 |
 | 371 | J3 5defb86f（需求 607）：`fork_feat_grant` 新条件 `HPBelow:职业:N`（狂战士力量自动开启）。 |
 | 370 | 593c7de6（J3）：579 护甲穿脱改成预设关（PnpOptIn，在 PnP 选项里开）；额外移动／标准动作改写 `OW_EXTRA_MOVE_USED`／`OW_EXTRA_STANDARD_USED`；需求 620 PnP 防御施法 DC 15＋环级、战斗施法 +4；需求 626 `OW_CRIT_DOUBLE`、`OW_DEATH_LOWER`、`OpenWinter.RecheckDeath`、`OW_CONCEAL_FAR`、`OW_CONCEAL_NEAR`；需求 617 `OW_SWIFT_DEADLY`、`OW_FLANK_EXTRA`；需求 606 第一批 `fork_precision` 扩充（Cond 多条件、选填 Energy 列）（细节见各登记表） |
+| 583 | 731 (5, 6, 7, 10): fork_template AbilityMax, StripFeats, FeatUses; StripKind also takes a race's spell-casting feats and their fork_spelllike rows; fork_form TrackBonus |
 | 582 | 738: fork_lore_alias (a script's Lore checks and bonuses become Knowledge skills) |
 | 581 | 726: racialtypes.2da ForkRaceCast (a race casts as a class of so many levels, classic rules) |
 | 580 | 723: fork_favored_rise NeedPrior (only with a favoured enemy besides the class's own) |
@@ -3567,6 +3568,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_VESSEL_MAKER` | item string | UUID of the only one whose spells it takes |
 | `OW_LEG_MOUNTED` | item int | the mount the legacy item is now; it can't be put on |
 | `OW_LORE_ALIAS` | 物品属性标签 | fork_lore_alias 列出的脚本加到物品上的 Lore 加值，引擎给每个知识技能做的副本（跟原属性一起移除） |
+| `OW_TEMPLATE_ABMAX_` | 生物整数（后缀＝属性号 0–5） | fork_template AbilityMax 给的该属性上限，引擎维护 |
 | `OW_DODGE_TARGET` | 生物（对象）：`DodgeTarget` 闪避加值对着谁；没设或对象已不在就是正在攻击的对手（需求 630，脚本写） |
 | `OW_TEMPLATE_REPLAY_` | 生物（整数，前缀＋属性号）：只写在合法角色重播用的临时副本上，模板加的属性（引擎写） |
 | `OW_FATIGUE_TIMED` | 生物（浮点）：限时疲乏到什么游戏时间（需求 633，引擎写） |
@@ -4252,6 +4254,8 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 | `fork_favored_rise` | Class (classes.2da row), Level, Rises (1), NeedPrior (1: only with two or more favoured enemy feats) | from that class level, that many more favoured enemy rises to place (OW_FAVORED); tabletop rules |
 | `racialtypes` ForkRaceCast（选填列） | `职业行:级数` | 经典规则下该种族本身像这个职业这么多级一样施法（法术位、施法者等级、已知法术；没有该职业等级时角色挂一个 0 级的职业栏放法术书，已知法术走补选窗口）；有该职业等级时相加。PnP 走 fork_monclass 的 CastLevel |
 | `fork_lore_alias` | Script（正在运行的脚本名，末尾 `*` 为前缀）、Kind（CHECK／BONUS）、Skills（skills.2da 的 Label，`;` 分隔）、Mode（照写 BEST／EACH，引擎按 Kind） | PnP：列出的脚本 GetSkillRank／GetIsSkillSuccessful 用 SKILL_LORE 时取 Skills 里最高的（CHECK）；它的 EffectSkillIncrease／Decrease 与加到物品上的技能加值 Lore 改给每一项（BONUS）。include 里的代码按引用它的脚本名算。标签 OW_LORE_ALIAS 是跟着物品属性走的副本 |
+| `fork_template` | AbilityMax StripFeats FeatUses | 需求 731 的选填列（只 PnP）：AbilityMax＝`Dex:10;Wis:10`，该属性最高到这个值（物品、效果也不能超过）；StripFeats＝专长行 `;`，带模版时失去（超自然专长没在 fork_featkind 登记的写这里）；FeatUses＝`专长:每日次数[:条件]`（条件同 ForkReq，如 `Paladin:5`；多项取成立中最大的）。另：StripKind 含 SP 时，种族给的会施法专长与这些专长的类法术也失去 |
+| `fork_form` | TrackBonus | 需求 731-10：在这个形态时追踪的生存检定加值 |
 | `fork_naturalup` | Feat Kind Steps | 需求 571（MM p.304 强化天生攻击，只 PnP）：有该专长（不算次数）的生物，`fork_natural` 里 Kind 栏相同的那件天生武器伤害骰在武器变大表上升 Steps 阶（空＝1；Kind 空＝每件天生武器）。生物变量 `OW_NATURAL_STEP`（整数）＝每件再升这么多阶，模板或脚本可直接设。表：1d2、1d3、1d4、1d6、1d8、2d6、3d6、4d6、6d6、8d6、12d6。C#：`NaturalWeapons.StepUp`。 |
 | `fork_race_pnp` | Race Feat Op | PnP 下种族专长增减 |
 | `fork_race_uses` | Race Feat PerHD（选填 Uses、Ability、MinScore） | PnP 下种族专长的每日次数：Uses 取代原次数，PerHD 随生命骰增加；Ability（0–5）现值低于 MinScore 时次数为 0（侏儒类法术要魅力 10）。任何种族行都可用 |

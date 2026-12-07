@@ -177,6 +177,24 @@ public sealed partial class ForkTemplates
         return best;
     }
 
+    /// <summary>
+    /// FeatUses (request 731, 7; "feat:uses[:requirement]" joined with ';', a <see cref="ForkReq"/> term): while the requirement
+    /// holds the feat has at least that many uses a day (the most of the rows that hold); 0 for no say. Tabletop rules.
+    /// </summary>
+    public static int FeatUsesPerDay(World w, Creature c, int feat, int rank)
+    {
+        if (!c.Locals.Strings.ContainsKey(ListLocal) || !Combat.ForkClassRules.Pnp(w) || w.Resources.TwoDA(Table).ColumnIndex("FeatUses") < 0) return 0;
+        int most = 0;
+        foreach (int row in Rows(w, c))
+            foreach (var entry in List(Cell(w, row, "FeatUses")))
+            {
+                var p = entry.Split(':', 3, StringSplitOptions.TrimEntries);
+                if (p.Length >= 2 && int.TryParse(p[0], out int f) && (f == feat || f == rank) && int.TryParse(p[1], out int uses)
+                    && (p.Length < 3 || ForkReq.Meets(w, c, p[2]))) most = Math.Max(most, uses);
+            }
+        return most;
+    }
+
     /// <summary>TrackBonus (request 719, 12): added to Survival checks to follow tracks, all templates together.</summary>
     public static int TrackBonus(World w, Creature c) =>
         w.Resources.TwoDA(Table).ColumnIndex("TrackBonus") < 0 ? 0 : Rows(w, c).Sum(row => Int(w, row, "TrackBonus"));
