@@ -89,6 +89,20 @@ public static class SpellbookRequests
     /// place of PRC8's level-up window: {action} "learn" {class, spell or real: its real spell}; "path" opens the rite of a completed path's bonus feat.
     /// Answers with the book.
     /// </summary>
+    /// <summary>A16: takes one owed shadowcaster bonus feat {feat} (native shadow magic), then sends the spellbook again.</summary>
+    [ClientRequest("shadow-path-feat")]
+    static void ShadowPathFeat(Request r)
+    {
+        if (ForkShadowPaths.Take(r.World, r.Player, r.Int("feat", -1))) SendBook(r);
+    }
+
+    /// <summary>A16: calls a 20th-level truenamer of the party by its truename {target} (Say My Name and I Am There).</summary>
+    [ClientRequest("truename-call")]
+    static void TruenameCall(Request r)
+    {
+        if (r.World.Get<Creature>((uint)r.Int("target")) is { } t) ForkTruenameCall.Call(r.World, r.Player, t);
+    }
+
     [ClientRequest("prc-known")]
     static void PrcKnown(Request r)
     {
@@ -962,6 +976,8 @@ public static class SpellbookRequests
                     choices = knownLearn.Choices.Select(p => new { spell = p.Spell, level = p.Level, group = p.Group }).ToArray(),
                 } : null,
                 pathBonus = prcKnown && PrcKnownLearning.SystemOf(cl.Class) == PrcKnownSystem.Mystery ? PrcKnownLearning.PathBonusesOwed(w, c) : 0,
+                // A16 native shadow magic: the path feats one may take now (feat ids), answered by shadow-path-feat; null under PRC8
+                pathFeatChoices = prcKnown && cl.Class == ForkShadowcasting.Shadowcaster && ForkShadowPaths.Owed(w, c) > 0 ? ForkShadowPaths.Choices(w, c).ToArray() : null,
                 knownKind = prcKnown && PrcKnownLearning.SystemOf(cl.Class) is { } knownSystem ? PrcKnownLearning.Kind(knownSystem) : null,
                 slotBonus = SlotBonuses(w, c, cl.Class, manifest),
                 ability = manifest is { Ability: >= 0 } psi ? new[] { "STR", "DEX", "CON", "INT", "WIS", "CHA" }[psi.Ability]

@@ -559,6 +559,7 @@ public static class PrcKnownLearning
     public static int PathBonusesOwed(World w, Creature c)
     {
         if (!c.Classes.Any(k => SystemOf(k.Class) == PrcKnownSystem.Mystery)) return 0;
+        if (ForkShadowcasting.On(w)) return ForkShadowPaths.Owed(w, c);   // A16: by the book, half the paths begun
         int done = 0, had = 0;
         for (int i = 0; i < 24; i++) if (PrcPsionics.Read(w, c, "PRC_PathTotal__" + i) == 3) done++;
         for (int i = 1; i < 7; i++) if (PrcPsionics.Read(w, c, "PathBonus" + i) > 0) had++;
@@ -569,6 +570,7 @@ public static class PrcKnownLearning
     public static bool OfferPathBonus(World w, Creature c)
     {
         if (!c.IsPC || c.Area == null || PathBonusesOwed(w, c) <= 0) return false;
+        if (ForkShadowcasting.On(w)) return ForkShadowPaths.Offer(w, c);
         return PrcRites.Start(w.System<Conversations.ConversationService>(), c, PathRite);
     }
 

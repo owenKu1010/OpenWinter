@@ -9594,3 +9594,8 @@ The silence garbles the truename: the utterance fails.	寂静让真名念不准�
 Truespeak check failed (DC {0}).	真名咏唱检定失败（DC {0}）。
 Your Intelligence is too low to use this mystery.	你的智力太低，不能使用这个秘术。
 You have used this mystery as many times as you can today.	这个秘术今天的使用次数已经用完了。
+Choose a shadowcaster bonus feat.	选择一项暗影秘使奖励专长。
+{0} speaks your truename. Go to them?	{0} 念出了你的真名。要前往他身边吗？
+Go	前往
+Stay	留下
+A dimensional anchor holds you: you can't answer the call.	次元锚定住了你：你无法回应呼唤。
