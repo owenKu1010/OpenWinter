@@ -23,7 +23,7 @@ public class ClassPanelTests
     {
         using var f = new ModuleTransitionTests.Fixture();
         var (session, _) = f.Join("Plain");
-        Assert.Empty(ClassPanels.Describe(f.Server.World, session.Creature!));
+        Assert.All(ClassPanels.Describe(f.Server.World, session.Creature!), g => Assert.StartsWith(ClassPanels.GenericPrefix, g.Id));   // only a plain class page
     }
 
     [DataFact]
@@ -694,5 +694,23 @@ public class ClassPanelTests
             Assert.DoesNotContain(g.Rows, r => r.Kind == PanelRowKind.Action);          // done: no way in
         }
         finally { OpenWinter.Aurora.Resources.ResMan.BuiltInTables.TryRemove("fork_questrow", out _); }
+    }
+
+    [DataFact]
+    public void EveryClassGetsAPageOfItsOwnWithLevelButtonsAndATone()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (session, _) = f.Join("Barb");
+        var w = f.Server.World; var pc = session.Creature!;
+        pc.Classes.Clear();
+        pc.Classes.Add(new CreatureClass { Class = 0, Level = 6 });                      // Barbarian: no section of its own
+        var table = CreatureRules.ClassTable(w, 0, "FeatsTable");
+        for (int i = 0; i < table.RowCount; i++)
+            if (table.GetInt(i, "List", -1) == 3 && table.GetInt(i, "GrantedOnLevel", 99) <= 6 && table.GetInt(i, "FeatIndex", -1) is >= 0 and var feat && !pc.Feats.Contains(feat)) pc.Feats.Add(feat);
+        var g = ClassPanels.Describe(w, pc).Single(x => x.Id.StartsWith(ClassPanels.GenericPrefix));
+        Assert.Equal("martial", g.Tone);
+        Assert.Equal("6", Row(g, "Class level").Args[0]);
+        Assert.Contains(g.Rows, r => r.Kind == PanelRowKind.Action && r.Feat >= 0);       // the rage: a button
+        Assert.Equal(g.Rows.Where(r => r.Feat >= 0).Select(r => r.Feat).Distinct().Count(), g.Rows.Count(r => r.Feat >= 0));   // none twice
     }
 }

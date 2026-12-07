@@ -69,8 +69,10 @@ public sealed record PanelGroup(string Id, string Title, IReadOnlyList<PanelRow>
 {
     /// <summary>The emblem the client draws beside the title: a texture resref ("" for none); see <see cref="ClassPanels.Emblem"/>.</summary>
     public string Icon { get; init; } = "";
+    /// <summary>What kind of class the group is ("arcane", "divine", "finesse", "martial"; "" for none): the client tints the seal with it.</summary>
+    public string Tone { get; init; } = "";
 
-    public object Wire() => new { id = Id, title = Title, icon = Icon, rows = Rows.Select(r => r.Wire()).ToArray() };
+    public object Wire() => new { id = Id, title = Title, icon = Icon, tone = Tone, rows = Rows.Select(r => r.Wire()).ToArray() };
 }
 
 /// <summary>
@@ -112,6 +114,7 @@ public static partial class ClassPanels
         foreach (var source in Sources)
             if (source(w, pc) is { Rows.Count: > 0 } g) { g = WithMissing(w, pc, g); groups.Add(g.Icon.Length > 0 ? g : g with { Icon = Emblem(w, g) }); }
         AddLocked(w, pc, groups);
+        AddGeneric(w, pc, groups);
         return groups;
     }
 
