@@ -287,6 +287,61 @@ public static class ForkMaterial
 
     const int ColdDescriptor = 0x8;
 
+    // ------------------------------------------------------------------ request 581 (armour and save columns)
+
+    /// <summary>Request 581: <c>CritDefense</c>, armour class a worn item's material adds against the roll that confirms a critical hit against its wearer (heartwire +2). Summed over what is worn.</summary>
+    public static int CritDefense(World w, Creature c)
+    {
+        if (w.ClassicRules || c.Equipment.Count == 0 || Sheet(w) is not { } table || Array.IndexOf(table.Columns, "CritDefense") < 0) return 0;
+        int total = 0;
+        foreach (var item in c.Equipment.Values.Distinct()) total += CellNumber(w, item, "CritDefense");
+        return total;
+    }
+
+    static readonly Dictionary<string, int> SaveNames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["mind"] = NwRules.SaveTypeMind, ["poison"] = NwRules.SaveTypePoison, ["disease"] = NwRules.SaveTypeDisease, ["fear"] = NwRules.SaveTypeFear,
+        ["sonic"] = NwRules.SaveTypeSonic, ["acid"] = NwRules.SaveTypeAcid, ["fire"] = NwRules.SaveTypeFire, ["electricity"] = NwRules.SaveTypeElectricity,
+        ["cold"] = NwRules.SaveTypeCold, ["death"] = NwRules.SaveTypeDeath, ["spell"] = NwRules.SaveTypeSpell, ["evil"] = NwRules.SaveTypeEvil,
+        ["good"] = NwRules.SaveTypeGood, ["law"] = NwRules.SaveTypeLaw, ["chaos"] = NwRules.SaveTypeChaos, ["paralysis"] = NwRules.SaveTypeParalysis,
+        ["negative"] = NwRules.SaveTypeNegative, ["positive"] = NwRules.SaveTypePositive, ["divine"] = NwRules.SaveTypeDivine, ["trap"] = NwRules.SaveTypeTrap,
+    };
+
+    /// <summary>
+    /// Request 581: <c>SaveBonus</c> of worn items' materials, "type:n;type:n": the type is a saving throw (<c>fort</c>, <c>ref</c>, <c>will</c>: that save against anything) or a
+    /// save type (<c>spell</c>, <c>disease</c>, <c>sonic</c>, <c>evil</c> ...: any save of that kind; <c>all</c>: every save). The bonuses of one type are not stacked among
+    /// items (the best of each counts), as the unnamed bonuses of the same source aren't.
+    /// </summary>
+    public static int SaveBonus(World w, Creature c, int save, int saveType)
+    {
+        if (w.ClassicRules || c.Equipment.Count == 0 || Sheet(w) is not { } table || Array.IndexOf(table.Columns, "SaveBonus") < 0) return 0;
+        var best = new Dictionary<string, int>();
+        foreach (var item in c.Equipment.Values.Distinct())
+            foreach (var part in Cell(w, item, "SaveBonus").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            {
+                int colon = part.IndexOf(':');
+                if (colon <= 0 || !int.TryParse(part.AsSpan(colon + 1), out int n)) continue;
+                string kind = part[..colon].ToLowerInvariant();
+                bool applies = kind switch
+                {
+                    "all" => true, "fort" => save == NwRules.SaveFort, "ref" or "reflex" => save == NwRules.SaveReflex, "will" => save == NwRules.SaveWill,
+                    _ => saveType != NwRules.SaveTypeAll && SaveNames.TryGetValue(kind, out int type) && type == saveType,
+                };
+                if (applies && n > best.GetValueOrDefault(kind)) best[kind] = n;
+            }
+        return best.Values.Sum();
+    }
+
+    /// <summary>Request 581: <c>EnergyResist</c>, the resistance to each of acid, cold, electricity, fire and sonic damage a worn item's material gives (dragoncraft 5). The best counts.</summary>
+    public static int EnergyResist(World w, GameObject o, int damageType)
+    {
+        const int Energy = Combat.CombatK.DamageAcid | Combat.CombatK.DamageCold | Combat.CombatK.DamageElectrical | Combat.CombatK.DamageFire | Combat.CombatK.DamageSonic;
+        if (w.ClassicRules || o is not Creature c || (damageType & Energy) == 0 || c.Equipment.Count == 0 || Sheet(w) is not { } table || Array.IndexOf(table.Columns, "EnergyResist") < 0) return 0;
+        int best = 0;
+        foreach (var item in c.Equipment.Values.Distinct()) best = Math.Max(best, CellNumber(w, item, "EnergyResist"));
+        return best;
+    }
+
     static int Number(TwoDA table, int row, string column, int fallback = 0)
     {
         if (Array.IndexOf(table.Columns, column) < 0) return fallback;

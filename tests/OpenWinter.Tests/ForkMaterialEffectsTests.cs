@@ -16,10 +16,10 @@ public class ForkMaterialEffectsTests
     const string Materials = """
 2DA V2.0
 
-   Label Name Weap Note Hardness HpInch AtkMod DmgMod DmgAdd DrBypass AcMod MasterworkMade ColdSave ColdArcaneFree
-0 bronze 青铜 1 x 9 30 -1 -1 **** **** **** **** **** ****
-1 blue_ice 冰精 1 x 10 20 **** **** slashing:1;fire:1d6 silver+good **** **** 1 1
-2 wildwood 荒木 1 x **** **** **** **** **** **** -1 1 **** ****
+   Label Name Weap Note Hardness HpInch AtkMod DmgMod DmgAdd DrBypass AcMod MasterworkMade ColdSave ColdArcaneFree SaveBonus CritDefense EnergyResist
+0 bronze 青铜 1 x 9 30 -1 -1 **** **** **** **** **** **** **** **** ****
+1 blue_ice 冰精 1 x 10 20 **** **** slashing:1;fire:1d6 silver+good **** **** 1 1 spell:1;disease:2 **** ****
+2 wildwood 荒木 1 x **** **** **** **** **** **** -1 1 **** **** **** 2 5
 """;
 
     static World Make(bool classic = false)
@@ -78,5 +78,21 @@ public class ForkMaterialEffectsTests
         Assert.Equal(BlowTraits.None, ForkMaterial.Traits(w, Made("blue_ice")));
         Assert.Empty(ForkMaterial.DmgAdd(w, Made("blue_ice"), CombatK.DamageSlashing));
         Assert.Null(ForkMaterial.Durability(w, Made("bronze")));
+    }
+
+    [DataFact]
+    public void SaveCritAndEnergyColumnsApply()
+    {
+        var w = Make(); using var _ = w.Resources;
+        var c = new Creature();
+        w.Register(c);
+        c.Equipment[EquipSlot.Chest] = Made("blue_ice");
+        c.Equipment[EquipSlot.LeftHand] = Made("wildwood");
+        Assert.Equal(1, ForkMaterial.SaveBonus(w, c, NwRules.SaveWill, NwRules.SaveTypeSpell));
+        Assert.Equal(2, ForkMaterial.SaveBonus(w, c, NwRules.SaveFort, NwRules.SaveTypeDisease));
+        Assert.Equal(0, ForkMaterial.SaveBonus(w, c, NwRules.SaveFort, NwRules.SaveTypeAll));
+        Assert.Equal(2, ForkMaterial.CritDefense(w, c));
+        Assert.Equal(5, ForkMaterial.EnergyResist(w, c, CombatK.DamageFire));
+        Assert.Equal(0, ForkMaterial.EnergyResist(w, c, CombatK.DamageSlashing));
     }
 }
