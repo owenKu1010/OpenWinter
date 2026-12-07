@@ -789,8 +789,11 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
     /// </summary>
     public static int AbilityBonus(World w, Creature c, int ability)
     {
+        int sum = c.Locals.Ints.GetValueOrDefault(ReplayAbilityPrefix + ability);
+        // No template effect, nothing to add: leave the script constants (nwscript.nss) unread.
+        if (!c.Effects.Any(e => e.Tag?.StartsWith(EffectTagPrefix, StringComparison.Ordinal) == true)) return sum;
         var k = EffectConstants.Of(w);
-        int inc = k["EFFECT_TYPE_ABILITY_INCREASE"], dec = k["EFFECT_TYPE_ABILITY_DECREASE"], sum = c.Locals.Ints.GetValueOrDefault(ReplayAbilityPrefix + ability);
+        int inc = k["EFFECT_TYPE_ABILITY_INCREASE"], dec = k["EFFECT_TYPE_ABILITY_DECREASE"];
         foreach (var e in c.Effects)
             if (e.Tag is { } tag && tag.StartsWith(EffectTagPrefix, StringComparison.Ordinal) && e.Ints.Length > 1 && e.Ints[0] == ability)
                 sum += e.Type == inc ? e.Ints[1] : e.Type == dec ? -e.Ints[1] : 0;
