@@ -23,6 +23,8 @@
 | 671 | 需求 687 补四（作弊台）：客户端请求 `cheat-mark`（给区域、脚下的圈、物件、模块写 `OW_`／`PRC_` 标记，可列出与清除）；区域脚本圈现在也认 `OW_RUNNING_WATER`、`OW_GROUND_KIND`、攀爬 DC 与其他地形文字标记；`cheat-weather` 的风速上限改 300（英里／时），设风、尘时固定天气 |
 | 672 | 需求 687 补五：`cheat-mark` 也收 `ZH_` 开头的名字（如锁链魔的 `ZH_CHAIN`） |
 | 673 | 需求 719（只 PnP）：`OW_SOLE_FOE`（单一敌人，神罚化身）、`OW_SHARED_WATCH`（思想链接，纯洁生物）、`OW_EXTRA_LIMBS`（蛛形额外四肢）；需求 721：`OW_CannotTarget`（限时不能以某生物为目标） |
+| 674 | 需求 718：传古能力 `sentient`（智能物品，DMG）由引擎实现，可在发掘页选取 |
+| 675 | 需求 722-2（只 PnP）：`OW_UNCANNY_MIND`：只对能受心灵影响的攻击者保留敏捷调整 |
 | 499 | 需求 631（枪械外观）：新表 `fork_gunfx.2da`，按 baseitems 行给枪自己的待机／射击动作、走路手臂动作、枪口火光、开火声、弹体模型或光束颜色；只改外观与声音，不动命中伤害；没列的武器照旧。不加脚本函数。 |
 | 498 | 魔焰打虚体（MM p.310）：能量型异变（火、冷、酸、电、音，含硫磺／强酸的后续伤害）有 50% 机率无效；普通魔焰、负能量、狱火不受影响；`fork_inv_blast` 加可选列 `Ghost`（1＝照常命中，心灵之焰填 1）。只 PnP。 |
 | 497 | 需求 624 第 3、4 项（魔焰信徒、魔焰术师，Complete Mage；次元锚 PHB p.221；原生魔焰 INVOCATIONS 开着才有接魔焰的部分）：①`OW_EffectDimensionalAnchor`：原生次元锚效果，挡 `OW_CanTeleport`、位面旅行与进入以太／影子层；`fork_inv_blast` 的 `Effect` 另认 `anchor`（只对 `VsRace`／`VsEvil` 符合者；`Rounds` 0＝每施法者等级 1 分钟），神圣魔焰用它。②`OW_DivineGift(信徒, 眷顾, 目标)`：8 种神之眷顾，花一次驱散／喝斥不死、迅捷动作；会哪些看 `OW_DIVINE_GIFTS` 位或 `fork_divine_gift`（Gift Feat）。③`OW_EldritchArm(施法者, 方式)`：1 魔焰织法（法术生效后把所选异变的效果加在目标上，每天 3＋魅力次）、2 法术之焰（区域奥术随魔焰命中、以目标为中心）、3 远射之焰（接触奥术随魔焰命中）；都是整轮动作，没打中法术就浪费。心灵之焰打虚体不受失误率：魔焰伤害本来就不走失误率，无须改。 |
@@ -3612,6 +3614,18 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_CHEAT_MARKS` | 区域字符串（引擎写）：`cheat-mark` 标在区域上的名字，一行一个 |
 | `OW_CHEAT_FIXED` | 区域整数（引擎写）：作弊台为风／尘标记设了 `OW_WEATHER_FIXED`，标记拿掉时一起还原 |
 | `OW_CHEAT` | 区域脚本圈的标签（引擎写）：`cheat-mark` 的 here 圈 |
+| `OW_UNCANNY_MIND` | 生物局部整数（需求 722-2，只 PnP）：大于 0 时，对能受心灵影响的攻击者（非构装、不死、虫、泥怪，且不免疫心灵）即使措手不及或看不见它也不失去敏捷调整 |
+| `OW_ITEM_INT` | 物品局部整数（需求 718，引擎写）：智能传古物品的智力 |
+| `OW_ITEM_WIS` | 同上：感知 |
+| `OW_ITEM_CHA` | 同上：魅力 |
+| `OW_ITEM_LAW` | 物品阵营秩序轴：1 守序、2 中立、3 混乱（苏醒时同首位佩戴者） |
+| `OW_ITEM_GOOD` | 物品阵营善恶轴：1 善、2 中立、3 恶 |
+| `OW_ITEM_EGO` | 物品自我意识值 |
+| `OW_ITEM_MASTER` | 物品局部浮点：占上风到此游戏时间为止（期间拒绝启动能力） |
+| `OW_ITEM_TRIED` | 物品局部浮点：下次意志对抗的时间 |
+| `OW_ITEM_WARNED` | 物品局部浮点：下次示警的时间 |
+| `OW_LEG_SENTIENT` | 生物局部整数（引擎写）：佩戴中的智能物品的属性值 |
+| `OW_LEGACY_EGO` | 效果标签：阵营不合时智能物品给的负向等级 |
 | `OW_CANNOT_TARGET` | 效果标签（引擎写，`OW_CannotTarget`）：持有者不能以效果的施加者为目标 |
 | `OW_SOLE_FOE` | 生物局部对象（需求 719-2，只 PnP）：只有这个生物伤得了它——别人的攻击打不中，别人（含环境）的伤害无效，别人的死亡效果与敌意效果不生效 |
 | `OW_SOLE_FOE_WON` | 生物局部字符串：它杀死自己的目标时跑的脚本（OBJECT_SELF＝它，目标在 `OW_SOLE_FOE`） |

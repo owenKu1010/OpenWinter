@@ -284,6 +284,7 @@ public static partial class LegacyAbilities
         if (item == null || e == null) return "You have no such legacy ability.";
         if (!lent && !c.Equipment.ContainsValue(item)) return "You must be wearing your legacy item.";
         if (!e.Open) return "That ability has not woken yet.";
+        if (!lent && Dominates(w, item)) return Refused;                // request 718: a sentient item's will
         if (e.Ability.Kind is not ("SPELL" or "SCRIPT") || e.Max == Permanent) return "That ability is not activated.";
         if (!lent && Away(w, c, item, index)) return "That ability is on another item now.";
         if (e.Max > 0 && e.Left <= 0) return "You have used it up until you rest.";
@@ -512,6 +513,7 @@ public static partial class LegacyAbilities
     static void Granted(World w, Creature c, Item? item, List<Entry> worn)
     {
         Lasting(w, c, worn);
+        Awaken(w, c, item, worn);
         LastingInsight(w, c, item, worn);
         for (int way = 0; way < LegacyDiscovery.SpeedNames.Length; way++)
         {

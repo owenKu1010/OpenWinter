@@ -39,7 +39,7 @@ public static partial class LegacyAbilities
         "metamagic", "metamagic_empower", "metamagic_maximize", "metamagic_quicken",
         "metapsionic", "metapsionic_empower", "metapsionic_maximize", "metapsionic_quicken",
     ];
-    static readonly string[] Constants = ["never_flatfooted", "darkvision", "concealment", "regeneration_ring", "feather_fall", "nondetection"];
+    static readonly string[] Constants = ["never_flatfooted", "darkvision", "concealment", "regeneration_ring", "feather_fall", "nondetection", "sentient"];
 
     /// <summary>Whether the engine carries this SCRIPT code out.</summary>
     public static bool Handles(string code) => Activations.Contains(code) || Constants.Contains(code);
