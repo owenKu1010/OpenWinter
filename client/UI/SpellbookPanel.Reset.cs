@@ -40,13 +40,18 @@ public partial class SpellbookPanel
         if (m.Kind == "spellbook-reset-result")
         {
             int code = r.TryGetProperty("code", out var k) && k.TryGetInt32(out int kc) ? kc : 0;
-            _hint.Text = UiLanguage.T(ResetResultText(code));
+            // J2: a refused learn answers only code 2; say so, and ask what is still owed.
+            bool learning = _resetPicker != null && IsInstanceValid(_resetPicker) && _resetPicker.Learning && _resetPicker.Class == cls;
+            if (learning) _resetPicker!.Learning = false;
+            _hint.Text = UiLanguage.T(learning && code == 2 ? "Those spells don't fit what this class is owed." : ResetResultText(code));
+            if (learning && code == 2) Session.Request(ResetRequest, new { @class = cls, action = "offer" });
             _hint.AddThemeColorOverride("font_color", code == 0 ? Palette.Success : Palette.Danger);
             if (code == 0 && cls >= 0) Session.Request(ResetRequest, new { @class = cls, action = "offer" });
         }
         else if (cls >= 0)
         {
             var offer = SpellResetPicker.Parse(r);
+            if (_resetPicker != null && IsInstanceValid(_resetPicker)) _resetPicker.Learning = false;
             if (offer.Levels.Count > 0 || offer.Advanced.Count > 0)
             {
                 if (_resetPicker == null || !IsInstanceValid(_resetPicker))
@@ -56,7 +61,12 @@ public partial class SpellbookPanel
                 }
                 _resetPicker.Show(cls, ClassName(cls), offer);
             }
-            else if (_resetPicker != null && IsInstanceValid(_resetPicker) && _resetPicker.Class == cls) _resetPicker.Done();
+            else
+            {
+                if (_resetPicker != null && IsInstanceValid(_resetPicker) && _resetPicker.Class == cls) _resetPicker.Done();
+                _hint.Text = UiLanguage.T("No spells are owed to this class.");
+                _hint.AddThemeColorOverride("font_color", Palette.TextSecondary);
+            }
         }
         if (first) Render();
         return true;
@@ -118,6 +128,8 @@ public partial class SpellResetPicker : UiTheme.Window
 
     ClientSession _session = null!;
     public int Class { get; private set; } = -1;
+    /// <summary>A learn was sent and not answered yet.</summary>
+    public bool Learning { get; set; }
     Offer _offer = new([], []);
     readonly HashSet<(int Level, int Spell)> _picked = [];
     VBoxContainer _rows = null!;
@@ -181,6 +193,7 @@ public partial class SpellResetPicker : UiTheme.Window
     void Learn()
     {
         if (_picked.Count == 0) return;
+        Learning = true;
         _session.Request(SpellbookPanel.ResetRequest, new { @class = Class, action = "learn", spells = _picked.Select(p => p.Spell).Distinct().ToArray() });
         _picked.Clear();
     }
