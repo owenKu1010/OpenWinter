@@ -740,8 +740,13 @@ public sealed partial class CastSpellAction : GameAction
             // hurt drew its attack, cheat cast or not), but not in Defensive Casting mode (strike_back adj.def), nor a
             // spell-like ability, a feat, an item or anything that isn't a real spell (spells.2da UserType 1), nor with
             // Epic Improved Combat Casting, nor quickened unless the caster is hasted.
-            if (owner is Creature caster && (UsesSlot || _slot == null && Cheat && (!StolenAbility || Combat.ForkClassRules.Pnp(world))) && !Immediate && FeatId < 0 && !FormAbility
-                && SpellTable.Table(world).GetInt(Spell, "UserType", 1) == 1 && !caster.ActionModes.Contains(ActionModeDefensiveCast)
+            // Request 620, tabletop rules: a spell-like ability and the manifesting of a power provoke too (SRD, "Spell-Like Abilities"; XPH
+            // "Manifesting a Power"); a supernatural ability does not.
+            if (owner is Creature caster && !Immediate && !FormAbility
+                && ((UsesSlot || _slot == null && Cheat && (!StolenAbility || Combat.ForkClassRules.Pnp(world))) && FeatId < 0 && SpellTable.Table(world).GetInt(Spell, "UserType", 1) == 1
+                    || Combat.ForkClassRules.Pnp(world) && (IsPower || FeatId < 0 && _slot?.Kind == SlotKind.Ability && SpellTable.Table(world).GetInt(Spell, "UserType", 1) == 1
+                        && !Rules.NullField.IsSupernatural(world, Spell)))
+                && !caster.ActionModes.Contains(ActionModeDefensiveCast)
                 && !CreatureRules.HasFeat(world, caster, FeatEpicImprovedCombatCasting, ignoreUses: true)
                 && ((meta & NwRules.MetaQuicken) == 0 || QuickenedProvokes(world, CreatureRules.IsHasted(caster))))
             {
