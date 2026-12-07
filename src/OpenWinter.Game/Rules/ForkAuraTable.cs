@@ -19,7 +19,7 @@ namespace OpenWinter.Game.Rules;
 /// <item>Effect: fear (frightened for a creature of up to 4 Hit Dice, else shaken), panic, shaken, paralysis, confusion, daze, stun, sleep, blind, deaf, slow;
 /// positive and negative energy (positive heals the living and hurts the undead, negative the other way; "heal:positive" and "damage:negative" are the same words);
 /// damage:TYPE (energy or physical damage to all; TYPE as in DAMAGE_TYPE_); heal; the bonuses ac, save, attack and dr (a bonus the target has while it is
-/// in the aura, as a tagged effect that is put back each round: given to those who pass the Target test and need no save); script:NAME (a script run with the carrier
+/// in the aura, as a tagged effect that is put back each round: given to those who pass the Target test and need no save; a negative ac, save, attack or skill amount is a penalty, request 675); script:NAME (a script run with the carrier
 /// as OBJECT_SELF, the creature it is tested on in its local object OW_AURAEFF_TARGET and itself in OW_AURAEFF_OWNER).</item>
 /// <item>Param: for a condition or an energy, the rounds or the dice ("4d6", "2d6+3", "3"; a condition's default is 1d4 rounds); for a bonus, its amount.</item>
 /// <item>Period: round (every 6 seconds while it is near), enter (when it comes into the radius), once (the carrier tests a creature once), day (once a game day).
@@ -234,7 +234,11 @@ public sealed class ForkAuraTable(World world) : IWorldSystem
         string tag = TagPrefix + label.ToUpperInvariant() + "_" + carrier.Id;
         var sys = world.System<EffectSystem>();
         foreach (var old in target.Effects.Where(e => e.Tag == tag).ToList()) sys.RemoveOnly(target, old);
-        var e = new Effect { Type = k["EFFECT_TYPE_" + (kind switch { "ac" => "AC_INCREASE", "save" => "SAVING_THROW_INCREASE", "attack" => "ATTACK_INCREASE", "skill" => "SKILL_INCREASE", "feat" => "BONUS_FEAT", _ => "DAMAGE_REDUCTION" })], SubType = k.Supernatural, Creator = carrier.Id, SpellId = -1, Tag = tag };
+        // request 675: a negative amount is a penalty (a sorrow or despair aura: Target enemy)
+        bool penalty = amount < 0 && kind is "ac" or "save" or "attack" or "skill";
+        if (penalty) amount = -amount;
+        string way = penalty ? "_DECREASE" : "_INCREASE";
+        var e = new Effect { Type = k["EFFECT_TYPE_" + (kind switch { "ac" => "AC" + way, "save" => "SAVING_THROW" + way, "attack" => "ATTACK" + way, "skill" => "SKILL" + way, "feat" => "BONUS_FEAT", _ => "DAMAGE_REDUCTION" })], SubType = k.Supernatural, Creator = carrier.Id, SpellId = -1, Tag = tag };
         switch (kind)
         {
             case "ac": e.Ints[0] = amount; e.Ints[1] = NwRules.AcDeflection; break;

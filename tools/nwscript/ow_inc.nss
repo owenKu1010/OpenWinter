@@ -3227,6 +3227,8 @@ effect OW_EffectRerollOnce(int nKinds);
 
 // nBonus once, on the first such roll that fails and that nBonus turns into a success (not an attack or save on a 1).
 effect OW_EffectBonusOnce(int nBonus, int nKinds);
+// Add to nKinds of OW_EffectBonusOnce: use it on the next covered roll whatever the result (default: only on one it turns into a success).
+const int OW_ONCE_ALWAYS = 32;
 
 // For a roll a script makes itself (an ability check) that failed: OW_YES when a reroll covering nKind is on
 // oCreature; it is spent, roll again.
@@ -3289,6 +3291,12 @@ effect OW_EffectMuteSounds();
 int OW_PsiPoolSource(object oCreature, object oCrystal);
 // Puts up to nPoints of oCreature's power points into the item's pool; returns how many went in.
 int OW_PsiPoolCharge(object oCreature, object oItem, int nPoints);
+// Request 654: shows the player the window of fork_choice picks due (or that may be made again); 0 when there is none.
+int OW_ChoiceOpen(object oCreature);
+// Request 665: dispel psionics as a burst around oSource (powers only, d20+nBonus, one on each creature); how many ended.
+int OW_DispelPsionics(object oSource, float fRadius, int nBonus);
+// What was picked for a fork_choice row, as "v,v" (empty: nothing).
+string OW_ChoicePicked(object oCreature, string sLabel);
 
 // ---------------------------------------------------------------------------------------------------------------
 // shadow walk (接口 597 item 13; PHB Shadow Walk and its psionic version; tabletop rules)
@@ -8395,4 +8403,28 @@ int OW_PsiPoolCharge(object oCreature, object oItem, int nPoints)
     NWNXPushInt(nPoints);
     NWNXCall("NWNX_OpenWinter", "PsiPoolCharge");
     return NWNXPopInt();
+}
+
+int OW_ChoiceOpen(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "ChoiceOpen");
+    return NWNXPopInt();
+}
+
+int OW_DispelPsionics(object oSource, float fRadius, int nBonus)
+{
+    NWNXPushObject(oSource);
+    NWNXPushFloat(fRadius);
+    NWNXPushInt(nBonus);
+    NWNXCall("NWNX_OpenWinter", "DispelPsionics");
+    return NWNXPopInt();
+}
+
+string OW_ChoicePicked(object oCreature, string sLabel)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushString(sLabel);
+    NWNXCall("NWNX_OpenWinter", "ChoicePicked");
+    return NWNXPopString();
 }

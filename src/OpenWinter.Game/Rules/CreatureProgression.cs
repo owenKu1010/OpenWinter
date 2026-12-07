@@ -302,6 +302,7 @@ public static partial class CreatureRules
         }
         RestoreSpells(w, c);
         RestoreFeatUses(w, c);
+        Progression.ForkChoice.Rested(w, c);                 // request 670: choices made anew after a rest
         // How long the rest stood for, for whoever follows a rest by its "until you rest" mark (request 177).
         ForkRestTime.Mark(w, c);
         ForkFatigue.SleptInArmour(w, c);

@@ -40,7 +40,23 @@ public static class ForkOnceEffect
     public static Effect ConfirmOnce(World w) => Make(w, ConfirmKind);
     public static Effect RerollOnce(World w, int kinds) => Make(w, RerollKind + "|0|" + (kinds & AllKinds).ToString(CultureInfo.InvariantCulture));
     public static Effect BonusOnce(World w, int bonus, int kinds) => Make(w, BonusKind + "|" + Math.Max(0, bonus).ToString(CultureInfo.InvariantCulture)
-        + "|" + (kinds & AllKinds).ToString(CultureInfo.InvariantCulture));
+        + "|" + (kinds & (AllKinds | Always)).ToString(CultureInfo.InvariantCulture));
+
+    /// <summary>
+    /// Request 642 item 2: added to a bonus's kinds, it is used on the first covered roll whatever its result. Without it (the default) the bonus waits for a roll it changes: one that fails and that it turns
+    /// into a success (XPH precognition: the manifester decides after seeing the roll; the engine can't stop a roll to ask, so it decides as the player would).
+    /// </summary>
+    public const int Always = 32;
+
+    /// <summary>A roll of <paramref name="kind"/> about to be made: what a bonus kept to be used at once adds (the biggest; now spent), or 0.</summary>
+    public static int TakeAlways(World w, GameObject c, int kind)
+    {
+        var best = Live(w, c).Where(x => x.Kind == BonusKind && (x.Covers & Always) != 0 && (x.Covers & kind) != 0).OrderByDescending(x => x.Bonus).FirstOrDefault();
+        if (best.Effect == null) return 0;
+        w.System<EffectSystem>().Remove(c, best.Effect);
+        if (c is Creature { HasPlayer: true } pc) w.Output?.SendMessage(pc, $"Insight: +{best.Bonus} on this roll.");
+        return best.Bonus;
+    }
 
     /// <summary>接口 417 item 9 (foresight: one attack that would hit it is a miss instead): the attacks it covers, added together.</summary>
     public const int MissMelee = 1, MissRanged = 2, MissTouch = 4, MissAll = MissMelee | MissRanged | MissTouch;
@@ -122,7 +138,7 @@ public static class ForkOnceEffect
     public static int TakeBonus(World w, GameObject c, int kind, int shortBy)
     {
         if (shortBy <= 0) return 0;
-        var best = Live(w, c).Where(x => x.Kind == BonusKind && (x.Covers & kind) != 0 && x.Bonus >= shortBy).OrderBy(x => x.Bonus).FirstOrDefault();
+        var best = Live(w, c).Where(x => x.Kind == BonusKind && (x.Covers & Always) == 0 && (x.Covers & kind) != 0 && x.Bonus >= shortBy).OrderBy(x => x.Bonus).FirstOrDefault();
         if (best.Effect == null) return 0;
         w.System<EffectSystem>().Remove(c, best.Effect);
         if (c is Creature { HasPlayer: true } pc) w.Output?.SendMessage(pc, $"Insight: +{best.Bonus} on this roll.");
@@ -136,6 +152,7 @@ public static class ForkOnceEffect
     public static bool CheckPasses(World w, Creature c, int die, int bonus, int dc, out int roll, Func<int>? again = null)
     {
         roll = die;
+        bonus += TakeAlways(w, c, ForkOnceBonus.Check);   // request 642
         if (die + bonus >= dc) return true;
         if (TakeReroll(w, c, ForkOnceBonus.Check)) roll = again?.Invoke() ?? ForkConditions.D20?.Invoke() ?? Random.Shared.Next(1, 21);
         return roll + bonus >= dc || TakeBonus(w, c, ForkOnceBonus.Check, dc - roll - bonus) > 0;

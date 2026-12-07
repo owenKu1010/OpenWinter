@@ -123,7 +123,7 @@ public static class ForkBonuses
     static readonly string[] Elements = { "Air", "Earth", "Fire", "Water" };
     static readonly string[] ManeuverItems = { "Grapple", "Trip", "Bullrush", "Disarm" };
     static readonly string[] Resists = { "Resist:Trip", "Resist:BullRush", "Resist:Overrun" };
-    static readonly string[] BlowConditions = { "Melee", "Ranged", "Natural", "Unarmed", "Weapon", "Incorporeal", "VsHurt", "VsAttackerOfAlly", "Charge", "Favored", "Within30" };
+    static readonly string[] BlowConditions = { "Melee", "Ranged", "Natural", "Unarmed", "Weapon", "Incorporeal", "VsHurt", "VsAttackerOfAlly", "Charge", "Favored", "Within30", "LowerHD" };
     /// <summary>The conditions on the blow itself (the others are about the target alone, and a "Penetration" item may have those).</summary>
     static readonly string[] OnlyBlows = { "Melee", "Ranged", "Natural", "Unarmed", "Weapon", "VsAttackerOfAlly", "Charge", "Within30" };
     /// <summary>
@@ -143,6 +143,25 @@ public static class ForkBonuses
         "PrecisionDamage", "StunDamage", "StunDC", "SmiteDamage", "SmiteUses", "FavoredSkill", "TurnDamage", "PowerPoints", "RunSpeed", "RunCheck",
         "RunKeepDex", "RunAooAC", "DodgeTarget", "Feint", "ExpertiseAC", "PowerAttackDamage", "Overrun", "Sunder", "Dispel", "HealingLevel", "MassiveSave",
     };
+
+    /// <summary>
+    /// Request 675 (binder): "HP" (maximum hit points more or less, while the source lasts; current hit points move with the maximum as with Constitution) and
+    /// "SlipperyMind" (any value above 0: PHB p.51, see <see cref="ForkSlipperyMind"/>). The blow condition "LowerHD": the target has fewer Hit Dice than the attacker.
+    /// </summary>
+    const string HitPointsItem = "HP", SlipperyMindItem = "SlipperyMind";
+
+    [ThreadStatic] static bool _countingHitPoints;
+
+    public static int ToHitPoints(World w, Creature c)
+    {
+        // A condition on an HP bonus may itself ask for the maximum (HPBelow): while it is being worked out the bonuses count for nothing.
+        if (_countingHitPoints || !HasAny(w, c)) return 0;
+        _countingHitPoints = true;
+        try { return Sum(w, c, HitPointsItem, null); }
+        finally { _countingHitPoints = false; }
+    }
+
+    public static bool SlipperyMind(World w, Creature c) => HasAny(w, c) && Sum(w, c, SlipperyMindItem, null) > 0;
 
     /// <param name="While">The conditions, "Feat:3235;Class:87:5", or "".</param>
     sealed record Bonus(string Source, string Item, string Type, int Value, Lasts Lasts, string While);
@@ -251,7 +270,7 @@ public static class ForkBonuses
         if (BlowItem(w, item) is { } blow) return blow;
         if (item.StartsWith(ImmunePrefix, StringComparison.OrdinalIgnoreCase)
             && ImmunityNames.FirstOrDefault(n => n.Name.Equals(item[ImmunePrefix.Length..].Trim(), StringComparison.OrdinalIgnoreCase)) is { Name: not null } imm) return ImmunePrefix + imm.Name;
-        if (new[] { AcItem, InitiativeItem, SpeedItem, FallReduceItem, SwimSpeedItem, PowerPointAbilityItem, CritThreatItem, HardnessHalfItem, FatigueIgnoreItem, IgnoreIncorporealMissItem, CasterLevelTake10Item }.Concat(ManeuverItems).Concat(FeatHookItems).FirstOrDefault(n => n.Equals(item, StringComparison.OrdinalIgnoreCase)) is { } plain) return plain;
+        if (new[] { AcItem, InitiativeItem, SpeedItem, FallReduceItem, SwimSpeedItem, PowerPointAbilityItem, CritThreatItem, HardnessHalfItem, FatigueIgnoreItem, IgnoreIncorporealMissItem, CasterLevelTake10Item, HitPointsItem, SlipperyMindItem }.Concat(ManeuverItems).Concat(FeatHookItems).FirstOrDefault(n => n.Equals(item, StringComparison.OrdinalIgnoreCase)) is { } plain) return plain;
         if (item.StartsWith(TrainedPrefix, StringComparison.OrdinalIgnoreCase) && SkillRowOf(w, item[TrainedPrefix.Length..]) is >= 0 and var trained)
             return TrainedPrefix + trained.ToString(CultureInfo.InvariantCulture);
         return item.StartsWith(SkillPrefix, StringComparison.OrdinalIgnoreCase) && SkillRowOf(w, item[SkillPrefix.Length..]) is >= 0 and var skill
@@ -359,6 +378,7 @@ public static class ForkBonuses
                 "Charge" => w.System<Combat.CombatSystem>().Charged(a.Attacker),   // request 416 (5): the attacker charged this round
                 "Favored" => t != null && w.System<Combat.CombatSystem>().FavoredAgainst(attacker, t) > 0,   // request 630
                 "Within30" => a != null && a.Distance <= 9.15f,
+                "LowerHD" => t != null && ForkMonsterClass.HitDice(w, t) < ForkMonsterClass.HitDice(w, attacker),   // request 675
                 "Race" => t != null && int.TryParse(p[1], out int race) && t.CountsAsRace(race),
                 "Subtype" => t != null && ForkRaceGaps.HasSubtype(w, t, p[1]),
                 "Org" => t != null && ForkOrganizations.Belongs(w, t, p[1]),   // request 614 (rival organisation)

@@ -96,6 +96,7 @@ public static class ForkPsionics
     {
         if (ForkFallen.Is(w, c, cls)) return 0;    // request 420: a fallen class manifests nothing
         int level = CreatureRules.ClassLevel(c, cls), lent = AsClass(w, c) == cls ? c.Locals.Ints.GetValueOrDefault(LocalAsLevel) : 0;
+        if (level <= 0 && lent <= 0 && TalentOnly(w, c) == cls) return 1;   // request 667: a talent is manifested at 1st level
         if (level <= 0 && lent <= 0 || BookOf(w, cls) is not { } book) return 0;
         if (level > 0) level = Math.Max(0, level - book.Late);    // a late manifester counts from its first manifesting level
         if (level > 0)
@@ -133,6 +134,45 @@ public static class ForkPsionics
     /// <summary>fork_psigrant.2da: Class, Level, Spell, PowerLevel: powers a class gives at a class level beyond the powers known (XPH p.143 Elocater's Capable Teleporter).</summary>
     public const string GrantTable = "fork_psigrant";
 
+    /// <summary>Request 667 (XPH Hidden Talent): powers known without a class level in them: "spell:level,...".</summary>
+    public const string LocalTalent = "OW_PSI_TALENT";
+
+    static IEnumerable<(int Spell, int Level)> Talents(Creature c)
+    {
+        foreach (var part in c.Locals.Strings.GetValueOrDefault(LocalTalent, "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            if (part.Split(':') is var bits && int.TryParse(bits[0], out int spell) && spell >= 0)
+                yield return (spell, bits.Length > 1 && int.TryParse(bits[1], out int level) && level > 0 ? level : 1);
+    }
+
+    static void KeepTalents(Creature c, List<(int Spell, int Level)> list)
+    {
+        if (list.Count == 0) c.Locals.Strings.Remove(LocalTalent); else c.Locals.Strings[LocalTalent] = string.Join(',', list.Select(p => p.Spell + ":" + p.Level));
+        c.Locals.Touch(LocalTalent);
+    }
+
+    public static void AddTalent(Creature c, int spell, int level) => KeepTalents(c, Talents(c).Where(p => p.Spell != spell).Append((spell, level)).ToList());
+    public static void RemoveTalent(Creature c, int spell) => KeepTalents(c, Talents(c).Where(p => p.Spell != spell).ToList());
+
+    /// <summary>
+    /// The class a creature with talents but no manifesting class manifests them with: a Charisma manifester's (XPH: Charisma decides), as a 1st-level manifester, with none of that class's power points.
+    /// ClassInvalid for one without talents, or with a manifesting class of its own (its talents go with the best of those).
+    /// </summary>
+    public static int TalentOnly(World w, Creature c)
+    {
+        if (!c.Locals.Strings.ContainsKey(LocalTalent) || !On(w) || AsClass(w, c) != NwRules.ClassInvalid
+            || c.Classes.Any(k => k.Level > 0 && IsManifester(w, k.Class) && !ForkFallen.Is(w, c, k.Class))) return NwRules.ClassInvalid;
+        var t = w.Resources.TwoDA("fork_psionics");
+        int first = NwRules.ClassInvalid;
+        for (int row = 0; row < t.RowCount; row++)
+        {
+            int cls = t.GetInt(row, "Class", -1);
+            if (cls < 0) continue;
+            if (first == NwRules.ClassInvalid) first = cls;
+            if (t.Get(row, "Ability").Trim().Equals("CHA", StringComparison.OrdinalIgnoreCase)) return cls;
+        }
+        return first;
+    }
+
     public static int AsClass(World w, Creature c)
     {
         int cls = c.Locals.Ints.GetValueOrDefault(LocalAsClass) - 1;
@@ -147,6 +187,7 @@ public static class ForkPsionics
         foreach (var k in c.Classes)
             if (k.Level > 0 && IsManifester(w, k.Class) && !ForkFallen.Is(w, c, k.Class)) { if (k.Class == lent) lent = NwRules.ClassInvalid; yield return k.Class; }
         if (lent != NwRules.ClassInvalid) yield return lent;
+        if (TalentOnly(w, c) is var talent && talent != NwRules.ClassInvalid) yield return talent;   // request 667
     }
 
     static int ListLevel(World w, int cls, int spell) =>
@@ -206,6 +247,9 @@ public static class ForkPsionics
             if ((IsManifester(w, from) ? from : AdvanceTarget(w, c, from)) != cls || !known.Add(spell)) continue;
             yield return (spell, t.GetInt(row, "PowerLevel", 0) is int stated and > 0 ? stated : ListLevel(w, cls, spell));
         }
+        if (c.Locals.Strings.ContainsKey(LocalTalent) && (TalentOnly(w, c) is var only && only != NwRules.ClassInvalid ? only == cls : BestClass(w, c) == cls))
+            foreach (var p in Talents(c))
+                if (known.Add(p.Spell)) yield return p;   // request 667
         if (AsClass(w, c) != cls) yield break;
         foreach (string part in c.Locals.Strings.GetValueOrDefault(LocalAsPowers, "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
@@ -218,7 +262,7 @@ public static class ForkPsionics
     /// <summary>The given and lent powers the creature can manifest now (what its AI may pick from).</summary>
     public static IEnumerable<int> UsableExtraPowers(World w, Creature c)
     {
-        if (!On(w) || c.Locals.Ints.GetValueOrDefault(LocalAsClass) == 0 && w.Resources.TwoDA(GrantTable).RowCount == 0
+        if (!On(w) || c.Locals.Ints.GetValueOrDefault(LocalAsClass) == 0 && w.Resources.TwoDA(GrantTable).RowCount == 0 && !c.Locals.Strings.ContainsKey(LocalTalent)
             && !c.Locals.Strings.ContainsKey(ForkMetaconcert.MembersLocal) && !ForkPowerTheft.Lent(c).Any()) yield break;
         foreach (int cls in ClassesOf(w, c).ToList())
             foreach (var p in ExtraPowers(w, c, cls).ToList())
@@ -249,7 +293,7 @@ public static class ForkPsionics
         int total = 0;
         foreach (int cls in ClassesOf(w, c))
         {
-            if (BookOf(w, cls) is not { } book) continue;
+            if (BookOf(w, cls) is not { } book || TalentOnly(w, c) == cls) continue;   // request 667: a talent brings no class points
             int ml = ManifesterLevel(w, c, cls);
             total += Row(w, book, ml, "PowerPoints") + Math.Max(0, CreatureRules.Modifier(Score(w, c, book) + (book.Ability < 0 ? 0 : ForkBonuses.PowerPointAbility(w, c)))) * ml / 2;   // request 451: Mental Power
         }

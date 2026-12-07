@@ -138,6 +138,9 @@ public static partial class SpellSlots
         // A creature treated as having a manifesting class it has no levels in (gem dragons).
         if (Rules.ForkPsionics.AsClass(w, c) is int lent && lent != NwRules.ClassInvalid && (cls < 0 || cls == lent) && meta is MetaAny or NwRules.MetaNone
             && CreatureRules.ClassIndex(c, lent) < 0 && Rules.ForkPsionics.FindPowerOf(w, c, lent, spell) is { } lentPower) return lentPower;
+        // Request 667: a talent's power of a creature with no manifesting class.
+        if (Rules.ForkPsionics.TalentOnly(w, c) is int talent && talent != NwRules.ClassInvalid && (cls < 0 || cls == talent) && meta is MetaAny or NwRules.MetaNone
+            && Rules.ForkPsionics.FindPowerOf(w, c, talent, spell) is { } talentPower) return talentPower;
         return cls < 0 ? FindAbility(c, spell) : null;
     }
 
