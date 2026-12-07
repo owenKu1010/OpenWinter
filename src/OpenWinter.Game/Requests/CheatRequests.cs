@@ -122,6 +122,7 @@ static partial class CheatRequests
         var effects = r.World.System<EffectSystem>();
         effects.RemoveWhere(c, e => e.Type == disease || e.Type == poison || e.Type == level || e.SubType != k.Unyielding && !(e.SubType == k.Supernatural && e.DurationType == k.Permanent));
         effects.FinishPolymorphEnd(c);
+        ForkFatigue.Cure(r.World, c);   // cheat-effect's fatigue is the creature's own count, not an effect
         r.World.MarkChanged(c);
         Answer(r, "");
     }
