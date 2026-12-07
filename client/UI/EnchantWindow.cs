@@ -85,6 +85,8 @@ public partial class EnchantWindow : Control
             case "enchant-item": using (var d = JsonDocument.Parse(m.Json)) ShowItem(d.RootElement); break;
             case "enchant-type": using (var d = JsonDocument.Parse(m.Json)) ShowType(d.RootElement); break;
             case "enchant-quote": _quote = JsonDocument.Parse(m.Json).RootElement.Clone(); BuildRight(); break;
+            case "legacyforge-open": using (var d = JsonDocument.Parse(m.Json)) ShowLegacyForge(d.RootElement); break;
+            case "legacyforge-quote": using (var d = JsonDocument.Parse(m.Json)) LegacyQuoted(d.RootElement); break;
             case "bind-open": using (var d = JsonDocument.Parse(m.Json)) ShowBind(d.RootElement); break;
             case "glyph-open": using (var d = JsonDocument.Parse(m.Json)) ShowGlyph(d.RootElement); break;
             case "rune-open": using (var d = JsonDocument.Parse(m.Json)) ShowRune(d.RootElement); break;
@@ -278,6 +280,7 @@ public partial class EnchantWindow : Control
         _left.AddChild(CraftArt.Recipe("magic", UiLanguage.T("Make a contingent spell"), UiLanguage.T("A spell stored in a creature, let off when something happens to it"), () => Session.Request("contingent-open")));
         _left.AddChild(CraftArt.Recipe("magic", UiLanguage.T("Make a minor schema"), UiLanguage.T("A spell of up to 6th circle, let off once a day by whoever reads it"), () => Session.Request("schema-open")));
         _left.AddChild(CraftArt.Recipe("magic", UiLanguage.T("Sanctify a relic"), UiLanguage.T("One of your god's relics, made at caster level 20"), () => Session.Request("relic-open")));
+        _left.AddChild(CraftArt.Recipe("magic", UiLanguage.T("Unearth a legacy"), UiLanguage.T("Make one of your own items a legacy item, paid for with gold and part of yourself"), () => Session.Request("legacyforge-open")));
         _left.AddChild(CraftArt.Recipe("magic", UiLanguage.T("Bind an elemental"), UiLanguage.T("A Khyber dragonshard holds an elemental in your weapon or armour"), () => Session.Request("bind-open")));
         _left.AddChild(CraftArt.Recipe("magic", UiLanguage.T("Cut a rune circle"), UiLanguage.T("A circle cut into the ground that helps whoever stands in it"), () => Session.Request("rune-open")));
         _left.AddChild(CraftArt.Recipe("magic", UiLanguage.T("Draw an aboleth glyph"), UiLanguage.T("An aboleth only: a spell or a master glyph drawn where you stand"), () => Session.Request("glyph-open")));
