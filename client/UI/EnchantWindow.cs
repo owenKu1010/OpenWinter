@@ -471,7 +471,7 @@ public partial class EnchantWindow : Control
             else if (_mode == "design") Session.Request("relicdesign-start", DesignArgs());
             else if (_mode == "relic") Session.Request("relic-start", new { relic = _relicCode });
             else if (_mode == "schema") Session.Request("schema-start", new { spell = _contSpell });
-            else if (_mode == "psi") Session.Request("psi-start", new { spell = _contSpell, kind = _psiKind });
+            else if (_mode == "psi") Session.Request("psi-start", PsiArgs());
             else if (_mode == "staff") Session.Request(_scepter ? "scepter-start" : "staff-start", new { picks = PickWire() });
             else Session.Request("enchant-start", new { item = _item, props = _chosen.Select(c => c.Wire).ToArray() });
         });
@@ -1170,10 +1170,15 @@ public partial class EnchantWindow : Control
     // ------------------------------------------------------------------ a psionic item
 
     int _psiKind;
+    uint _sealTarget;   // a psionic seal: the door or chest it is cut on (0 = carried)
+
+    object PsiArgs() => new { spell = _contSpell, kind = _psiKind, target = _sealTarget };
 
     void ShowPsi(JsonElement d)
     {
         _psiKind = d.GetProperty("kind").GetInt32();
+        _sealTarget = 0;
+        var marks = d.TryGetProperty("marks", out var m) ? m.EnumerateArray().Select(x => (Id: x.GetProperty("id").GetUInt32(), Name: Str(x, "name"))).ToList() : new();
         _mode = "psi"; _item = 0; _quote = null; _filter = ""; _contSpell = -1;
         _spells = d.GetProperty("powers").EnumerateArray().Select(x => (x.GetProperty("spell").GetInt32(), x.GetProperty("name").GetString() ?? "", x.GetProperty("level").GetInt32())).ToList();
         string title = _psiKind == 1 ? "Make a dorje" : _psiKind == 2 ? "Make a psionic tattoo" : _psiKind == 3 ? "Make a psionic seal" : "Make a power stone";
@@ -1190,12 +1195,29 @@ public partial class EnchantWindow : Control
             foreach (var sp in _spells.Where(x => search.Text.Length == 0 || x.Name.Contains(search.Text, StringComparison.OrdinalIgnoreCase)))
             {
                 var power = sp;
-                box.AddChild(CraftArt.Line(power.Name, () => { _contSpell = power.Spell; Fill(); Session.Request("psi-quote", new { spell = _contSpell, kind = _psiKind }); },
+                box.AddChild(CraftArt.Line(power.Name, () => { _contSpell = power.Spell; Fill(); Session.Request("psi-quote", PsiArgs()); },
                     chosen: _contSpell == power.Spell, badge: UiLanguage.F("Level {0}", power.Level)));
             }
         }
         search.TextChanged += _ => Fill();
         Fill();
+        if (_psiKind == 3)
+        {
+            _middle.AddChild(CraftArt.Heading(UiLanguage.T("Where it goes")));
+            var where = Ui.VBox(Palette.Space1);
+            _middle.AddChild(where);
+            void FillWhere()
+            {
+                foreach (var c in where.GetChildren()) c.QueueFree();
+                foreach (var mark in marks.Prepend((Id: 0u, Name: UiLanguage.T("Keep it on you"))))
+                {
+                    var at = mark;
+                    where.AddChild(CraftArt.Line(at.Name, () => { _sealTarget = at.Id; FillWhere(); if (_contSpell >= 0) Session.Request("psi-quote", PsiArgs()); }, chosen: _sealTarget == at.Id));
+                }
+                if (marks.Count == 0) where.AddChild(Wrapped(UiLanguage.T("Stand by a door or a chest to cut the seal on it.")));
+            }
+            FillWhere();
+        }
         BuildRight();
     }
 
