@@ -7,8 +7,7 @@ namespace OpenWinter.Game.Rules;
 /// <summary>
 /// The book's ready-made epic spells the game's tables lack (SRD epic spells). They are developed and cast like the
 /// caster's own (<see cref="ForkEpicDesign.Design.Book"/>), at the book's DC and cost. Those marked
-/// <see cref="BookSpell.StandIn"/> are played only in part (<see cref="PnpRule.EpicCompromise"/>). Not here: the living
-/// vault and raise island, which ask for a place of their own and for new ground.
+/// <see cref="BookSpell.StandIn"/> are played only in part (<see cref="PnpRule.EpicCompromise"/>).
 /// </summary>
 public static class ForkEpicBookSpells
 {
@@ -50,7 +49,23 @@ public static class ForkEpicBookSpells
         new("ECLIPSE", "Eclipse", 42, 4000, 0, 600, 0, true, [7, 26]) { Act = Eclipse, StandIn = true },
         new("SOULSCRY", "Soul Scry", 55, 0, 0, 600, 12000, false, [8, 20, 6]) { Act = SoulScry, StandIn = true },
         new("ACHAIERAI", "Origin of Species: Achaierai", 38, 10000, 50, 660, 0, true, [7, 16, 14]) { Act = Achaierai, StandIn = true, Days = 100 },
+        new("VAULT", "Create Living Vault", 58, 20000, 9, 660, 0, true, [2, 14]) { Act = Vault, StandIn = true, Days = 100 },
+        new("ISLAND", "Raise Island", 38, 2000, 0, 660, 0, true, [7]) { Act = Island, StandIn = true, Days = 65 },
     ];
+
+    /// <summary>The first of these placeables the game has, set down beside the caster.</summary>
+    static GameObject? Set(ForkEpicReadyMade.Cast c, params string[] blueprints)
+    {
+        if (c.Caster.Area is not { } area
+            || blueprints.FirstOrDefault(r => c.W.Resources.ReadGff(r, OpenWinter.Aurora.Resources.ResType.Utp) != null) is not { } resref) return null;
+        return ObjectFunctions.Spawn(c.W, 64, resref, area, c.Caster.Position + new Vector3(2f, 0, 0), 0);
+    }
+
+    /// <summary>The living vault: a chest of the caster's own, where it was made.</summary>
+    static void Vault(ForkEpicReadyMade.Cast c) => Set(c, "plc_chest4", "plc_chest3", "plc_chest1");
+
+    /// <summary>New ground can't be made: a great rock rises where the island would.</summary>
+    static void Island(ForkEpicReadyMade.Cast c) => Set(c, "plc_boulder", "x0_boulder", "plc_rock", "plc_stone");
 
     /// <summary>Readied on a creature: its next spell within a round meets a dispel check of d20+40.</summary>
     static void Counterspell(ForkEpicReadyMade.Cast c)

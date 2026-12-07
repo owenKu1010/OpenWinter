@@ -11173,8 +11173,6 @@ Safe Time	避险时流
 Peripety	矢返
 Kinetic Control	动能掌控
 # A4 2026-12-07 传奇法术折衷开关与补上的法术
-Epic spells with stand-ins	替身版传奇法术
-On: epic spells of your own, and the book's added ones, that the game can only act out in part (a stand-in creature, a lesser effect) can be developed and cast. Off: only those it plays as the book says.	开：游戏只能演出一部分的传奇法术（用别的生物代替、效果打折）也能研发和施放，限自创法术与补上的原书法术。关：只有能照原书做到的才能用。
 The game can only act that spell out in part, and the rules page has that switched off.	这个法术游戏只能演出一部分，而规则页把这类法术关掉了。
 Epic Counterspell	传奇反制术
 Summon Behemoth	召唤贝西摩斯
@@ -11193,3 +11191,9 @@ No one is near.	附近没有人。
 Near: {0}	附近：{0}
 There is no creature whose kind to ward against.	没有可以设防的生物种类。
 Warded against: {0}.	已设防，对象种类：{0}。
+Epic spell shortcuts	传奇法术折衷做法
+On: epic spells the game can only act out in part (a stand-in creature, a lesser effect) can be used, and rituals need no other casters. Off: as the book says; those spells can't be used, rituals need casters with slots to give, and long castings take their days.	开：游戏只能演出一部分的传奇法术（用别的生物代替、效果打折）可以使用，仪式法术也不用找人帮忙。关：照原书；那些法术不能用，仪式要有施法者出法术位，长时间的施法要花掉那些天数。
+The ritual needs more casters close by, each with an unused slot to give.	仪式需要更多施法者在身旁，每人各出一个未用的法术位。
+You can't pay for the material component.	你付不起材料成分的钱。
+Create Living Vault	创造活体宝库
+Raise Island	升起岛屿

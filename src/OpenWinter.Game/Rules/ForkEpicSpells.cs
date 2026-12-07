@@ -48,6 +48,8 @@ public static class ForkEpicSpells
         _ => "",
     };
 
+    const string StandInWords = "The game can only act that spell out in part, and the rules page has that switched off.";
+
     public static bool Enabled(World w) => ForkSystems.On(w, ForkSystems.EpicSpells);
 
     public static bool Caster(World w, Creature c) => CreatureRules.HasFeat(w, c, Feat, ignoreUses: true);
@@ -280,8 +282,25 @@ public static class ForkEpicSpells
         if (Spells(w).FirstOrDefault(s => feats.GetInt(s.Feat, "SPELLID", -1) == n.SpellId) is not { } spell) return false;
         int school = SpellTable.School(w, n.SpellId, c);
         string label = w.Resources.TwoDA(Table).Get(spell.Row, "LABEL");
-        if (!ForkEpicReadyMade.Has(label)) return Judge(w, c, spell, school);
-        if (Judge(w, c, spell, school, native: true)) return true;
+        if (!Knows(w, c, spell)) return false;
+        // Following the book: no stand-ins, the ritual's other casters, and any days of casting.
+        bool strict = ForkEpicRitual.Strict(w);
+        string? refused = strict && ForkEpicReadyMade.StandIn(label) ? StandInWords
+            : ForkEpicReadyMade.Material(label) > c.Gold && !ForkCheat.NoCost(c) ? "You can't pay for the material component." : null;
+        var seated = ForkEpicRitual.Gather(w, c, strict ? ForkEpicRitual.Book(label) : []);
+        refused ??= seated == null ? "The ritual needs more casters close by, each with an unused slot to give." : null;
+        // The engine's own acting out pays for itself, so it asks for the slot and the experience first.
+        if (refused == null && ForkEpicReadyMade.Has(label))
+            refused = c.Locals.Ints.GetValueOrDefault(ClassResources.EpicSlotsLocal) < 1 && !ForkCheat.NoCost(c) ? "You have no epic spell slot left."
+                : spell.CastingXp > 0 && w.Module.Locals.Ints.GetValueOrDefault("PRC_EPIC_XP_COSTS") != 0 && !ForkCheat.NoCost(c)
+                    && c.Experience - spell.CastingXp < ItemCrafting.XpFloor(w, c) ? "Casting it would cost you a level." : null;
+        if (refused != null) { w.Output?.SendMessage(c, refused); return true; }
+        bool native = ForkEpicReadyMade.Has(label), fizzled = Judge(w, c, spell, school, native);
+        if (c.Locals.Ints.GetValueOrDefault(ClassResources.EpicSlotsLocal) > 0 || fizzled) ForkEpicRitual.Spend(w, seated!);
+        if (strict && label.Equals("EP_SP_R", StringComparison.OrdinalIgnoreCase)
+            && w.AllObjects.OfType<Creature>().Count(p => p is { IsPC: true, HasPlayer: true }) <= 1) w.Clock.AddHours(24 * 41);
+        if (!native || fizzled) return fizzled;
+        if (ForkEpicReadyMade.Material(label) is > 0 and var gold && !ForkCheat.NoCost(c)) w.Inventory.ChangeGold(c, -gold);
         PayAndRun(w, c, spell, label, n.Target, n.TargetLocation);
         return true;
     }

@@ -87,6 +87,25 @@ public static class ForkEpicShields
         return stopped;
     }
 
+    public const string Contingent = "OW_EPIC_CONTINGENT";
+
+    /// <summary>Holds a contingent spell of the caster's own until a blow takes it under half its hit points.</summary>
+    public static void Await(World w, Creature c, ForkEpicDesign.Design d) =>
+        Hold(w, c, Contingent, 0, c.Id, 0, System.Text.Json.JsonSerializer.Serialize(d, new System.Text.Json.JsonSerializerOptions { PropertyNameCaseInsensitive = true }));
+
+    static void Trigger(World w, Creature target, uint damager, int total)
+    {
+        if (total <= 0 || target.Effects.All(e => e.Tag != Contingent)) return;
+        int most = EffectSystem.OwnHitPoints(w, target).Item2;
+        if (HitPoints.Current(target) - total >= most / 2) return;
+        foreach (var held in target.Effects.Where(e => e.Tag == Contingent).ToList())
+        {
+            var d = ForkEpicDesign.Parse(held.Strings[0]);
+            w.System<EffectSystem>().Remove(target, held);
+            if (d != null) w.After(0.1f, () => { if (!target.IsDestroyed) ForkEpicCasting.Loose(w, target, d, w.Get(damager) ?? target); });
+        }
+    }
+
     /// <summary>Spell resistance lets a creature through a hedge when the ward's caster fails to beat it.</summary>
     static bool Overcomes(World w, Creature striker, int casterLevel)
     {
@@ -160,6 +179,7 @@ public static class ForkEpicShields
             dealt[8] = dealt.GetValueOrDefault(8) + held;
         }
         if (target.Tag == Figment) { w.After(0.1f, () => { if (!target.IsDestroyed) w.Destroy(target); }); return []; }
+        Trigger(w, target, damager, dealt.Values.Where(v => v > 0).Sum());
         var other = damager != target.Id ? w.Get(damager) as Creature : null;
         // Striking at the kind of creature one is hedged against ends the hedge.
         if (combat && other != null && other.Effects.Count > 0)

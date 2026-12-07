@@ -21,13 +21,19 @@ public static class ForkEpicReadyMade
         ["ANBLAST"] = c => c.Animus(10, "nw_skeleton", 20), ["ANBLIZZ"] = c => c.Animus(30, "nw_wight", 5), ["MUMDUST"] = MummyDust,
         ["MASSPEN"] = MassFrog, ["EP_M_AR"] = MageArmor, ["EP_SP_R"] = Reflection, ["NAILSKY"] = NailedToTheSky,
         ["PESTIL"] = Pestilence, ["RAINFIR"] = RainOfFire, ["ET_FREE"] = EternalFreedom, ["ENSLAVE"] = Enslave,
-        ["EP_RPLS"] = Repulsion,
+        ["EP_RPLS"] = Repulsion, ["DIREWIN"] = DireWinter, ["SP_WORM"] = SpellWorm, ["SUP_DIS"] = SuperbDispelling,
     };
 
     public static bool Has(string label) => Spells.ContainsKey(label);
 
     /// <summary>The book's own backlash (d6) of a spell acted out here, where the table's script dealt it before.</summary>
-    public static int OwnBacklash(string label) => label.Equals("HELBALL", StringComparison.OrdinalIgnoreCase) ? 10 : 0;
+    public static int OwnBacklash(string label) => label.ToUpperInvariant() is "HELBALL" or "SUP_DIS" ? 10 : 0;
+
+    /// <summary>Ready-made spells the game can only act out in part: not to be had while the book is followed.</summary>
+    public static bool StandIn(string label) => label.ToUpperInvariant() is "MASSPEN" or "DREAMSC" or "CON_RES";
+
+    /// <summary>Gold the casting uses up (Mummy Dust's specially prepared dust).</summary>
+    public static int Material(string label) => label.Equals("MUMDUST", StringComparison.OrdinalIgnoreCase) ? 10_000 : 0;
 
     /// <summary>The effect of the spell; the caster has already paid and passed the check.</summary>
     public static void Run(World w, Creature caster, string label, GameObject? target, Location at)
@@ -134,6 +140,8 @@ public static class ForkEpicReadyMade
     static void EternalFreedom(Cast c)
     {
         var o = c.Target ?? c.Caster;
+        // Will negates, and spell resistance applies, even though the spell does no harm.
+        if (o != c.Caster && o is Creature other && c.W.Factions.IsEnemy(c.Caster, other) && (c.Resisted(o) || c.Saves(o, NwRules.SaveWill))) return;
         var effects = c.W.System<EffectSystem>();
         string[] ended = ["PARALYZE", "ENTANGLE", "SLOW", "MOVEMENT_SPEED_DECREASE", "PETRIFY", "SLEEP", "STUNNED"];
         var types = ended.Select(t => c.K["EFFECT_TYPE_" + t]).ToList();
@@ -228,6 +236,53 @@ public static class ForkEpicReadyMade
             if (!o.IsDead) c.Damage(o, c.Roll(2, 6), 256);
             if (!o.IsDead) c.Damage(o, c.Roll(1, 4), 8);
         });
+    }
+
+    /// <summary>The creature or object aimed at gives off cold 1,000 feet around for 20 hours: 2d6 a round, no save.</summary>
+    static void DireWinter(Cast c)
+    {
+        var heart = c.Target ?? c.Caster;
+        int rounds = (int)(Hours(c.W, 20) / 6f);
+        void Blow()
+        {
+            if (rounds-- <= 0 || heart.IsDestroyed || heart.Area == null) return;
+            foreach (var o in c.W.AllObjects.OfType<Creature>().Where(o => o.Area == heart.Area && !o.IsDead && !o.Plot
+                         && Vector3.Distance(o.Position, heart.Position) <= 1000 * Feet).ToList())
+                c.Damage(o, c.Roll(2, 6), 32);
+            c.W.After(6f, Blow);
+        }
+        c.W.After(6f, Blow);
+    }
+
+    /// <summary>Will negates: for 20 hours the subject gives up its highest spell or slot every round.</summary>
+    static void SpellWorm(Cast c)
+    {
+        if (c.Target is not Creature o || o == c.Caster || o.Plot || !c.Living(o) || c.Resisted(o) || c.Saves(o, NwRules.SaveWill, 1)) return;
+        var mark = c.Of("VISUALEFFECT");
+        c.Apply(mark, o, c.K.Temporary, Hours(c.W, 20));
+        c.EveryRound(o, mark, (int)(Hours(c.W, 20) / 6f), () =>
+        {
+            if (!Gnaw(c.W, o)) c.W.System<EffectSystem>().Remove(o, mark);      // nothing left: the spell is complete
+        });
+    }
+
+    static bool Gnaw(World w, Creature o)
+    {
+        CreatureRules.EnsureInit(w, o);
+        for (int level = 9; level >= 1; level--)
+        {
+            foreach (var cc in o.Classes)
+                foreach (var held in cc.Memorized[level])
+                    if (held.Spell >= 0 && held.Ready) { CreatureRules.SpendSpell(w, o, held.Spell); return true; }
+            if (ForkRaceWords.SpendSlot(w, o, level)) return true;
+        }
+        return false;
+    }
+
+    /// <summary>One creature or object: every spell on it meets a dispel check with the caster level, +40 at most.</summary>
+    static void SuperbDispelling(Cast c)
+    {
+        if (c.Target is { } o) c.Apply(c.Of("DISPELMAGICALL", Math.Min(40, c.Level)), o, c.K["DURATION_TYPE_INSTANT"]);
     }
 
     /// <summary>Slimy doom on every living thing within 1,000 feet of the caster; Fortitude negates.</summary>
