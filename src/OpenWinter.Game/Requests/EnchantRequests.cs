@@ -259,11 +259,6 @@ static class EnchantRequests
 
     // ------------------------------------------------------------------ free design of a relic
 
-    static List<RelicDesign.Pick> DesignPicks(Request r) =>
-        r.Str("picks").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Select(t => t.Split(':')).Where(a => a.Length == 2 && int.TryParse(a[0], out _) && int.TryParse(a[1], out _))
-            .Select(a => new RelicDesign.Pick(int.Parse(a[0]), int.Parse(a[1]))).ToList();
-
     [ClientRequest("relicdesign-open")]
     static void RelicDesignOpen(Request r)
     {
@@ -271,14 +266,16 @@ static class EnchantRequests
         var items = RelicDesign.Candidates(w, r.Player).Select(i => new { id = i.Id, name = i.Name.Resolve(w.Resources.Talk) }).ToArray();
         var spells = StaffMaking.Candidates(w, r.Player).Where(c => c.Level >= 1)
             .Select(c => new { spell = c.Spell, name = SpellName(w, c.Spell), level = c.Level }).OrderBy(c => c.level).ThenBy(c => c.name).ToArray();
-        w.Output?.Notify("relicdesign-open", r.Player, new { items, spells }, r.Player);
+        var abilities = Enumerable.Range(RelicDesign.MinSlot, RelicDesign.MaxSlot - RelicDesign.MinSlot + 1)
+            .SelectMany(slot => RelicDesign.For(w, r.Player, slot).Select(a => new { slot, code = a.Code, name = a.Name, kind = a.Kind, max = a.MaxBySlot[slot], text = a.Text })).ToArray();
+        w.Output?.Notify("relicdesign-open", r.Player, new { items, spells, abilities }, r.Player);
     }
 
     [ClientRequest("relicdesign-quote")]
     static void RelicDesignQuote(Request r)
     {
         var w = r.World;
-        var plan = RelicDesign.Evaluate(w, r.Player, (uint)r.Int("item", 0), r.Int("slot", 0), DesignPicks(r));
+        var plan = RelicDesign.Evaluate(w, r.Player, (uint)r.Int("item", 0), RelicDesign.FromWire(r.Str("tiers")));
         w.Output?.Notify("enchant-quote", r.Player, new
         {
             item = 0, market = (long)plan.Market, gold = plan.Gold, xp = plan.Xp, days = plan.Days, masterworkGold = 0, plus = 0,
@@ -290,7 +287,7 @@ static class EnchantRequests
     [ClientRequest("relicdesign-start")]
     static void RelicDesignStart(Request r)
     {
-        if (RelicDesign.Begin(r.World, r.Player, (uint)r.Int("item", 0), r.Int("slot", 0), DesignPicks(r))) r.World.Output?.Notify("enchant-started", r.Player, new { item = 0 }, r.Player);
+        if (RelicDesign.Begin(r.World, r.Player, (uint)r.Int("item", 0), RelicDesign.FromWire(r.Str("tiers")))) r.World.Output?.Notify("enchant-started", r.Player, new { item = 0 }, r.Player);
     }
 
     // ------------------------------------------------------------------ contingent spells

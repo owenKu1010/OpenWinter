@@ -519,6 +519,16 @@ public class ItemEnchantingTests
         Assert.Equal(new[] { 12, 18, 24, 32 }, new[] { 5, 6, 7, 8 }.Select(RelicDesign.Budget).ToArray());
         var w = Make();
         var maker = Maker(w);
-        Assert.Contains("The item has to be yours.", RelicDesign.Evaluate(w, maker, 0, 5, [new RelicDesign.Pick(1, 1)]).Problems);
+        Assert.Contains("The item has to be yours.", RelicDesign.Evaluate(w, maker, 0, [new RelicDesign.Tier(5, [new RelicDesign.Pick(1, 1)], [])]).Problems);
+    }
+
+    [Fact]
+    public void ARelicDesignTravelsAsTextAndTheWeaponBudgetGrowsWithTheSlot()
+    {
+        var tiers = new List<RelicDesign.Tier> { new(5, [new RelicDesign.Pick(12, 2)], [new RelicDesign.AbilityPick("SaveFear", 4)]), new(7, [], [new RelicDesign.AbilityPick("WeaponKeen", 1)]) };
+        var back = RelicDesign.FromWire(RelicDesign.ToWire(tiers));
+        Assert.Equal(2, back.Count);
+        Assert.Equal(("SaveFear", 4), (back[0].Abilities[0].Code, back[0].Abilities[0].Value));
+        Assert.Equal(new[] { 0, 1, 2, 2, 3, 3 }, new[] { 3, 4, 5, 6, 7, 8 }.Select(RelicDesign.WeaponBudget).ToArray());
     }
 }
