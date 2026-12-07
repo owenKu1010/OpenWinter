@@ -60,6 +60,19 @@ public class ForkMartialTests
     }
 
     [DataFact]
+    public void A_warblades_level_less_two_counts_as_fighter_levels_while_the_native_version_is_played()
+    {
+        var (f, w, pc) = Join();
+        using var _ = f;
+        pc.Classes.Add(new CreatureClass { Class = ForkMartial.ClassFighter, Level = 2 });
+        pc.Classes.Add(new CreatureClass { Class = ForkMartial.ClassWarblade, Level = 4 });
+        Assert.Equal(2, ForkMartial.FighterLevelsFor(w, pc, ForkMartial.ClassFighter));   // fighter 2 + warblade 4 qualifies for Weapon Specialization
+        Assert.Equal(0, ForkMartial.FighterLevelsFor(w, pc, ForkMartial.ClassWarblade));
+        w.Module.Locals.Ints[ForkSystems.Variable(ForkMartial.System)] = ForkSystems.Prc;
+        Assert.Equal(0, ForkMartial.FighterLevelsFor(w, pc, ForkMartial.ClassFighter));
+    }
+
+    [DataFact]
     public void Weapon_aptitude_moves_one_weapons_feats_and_the_level_history_once_between_rests()
     {
         var (f, w, pc) = Join();

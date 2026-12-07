@@ -107,6 +107,16 @@ public static class ForkMartial
 
     // ------------------------------------------------------------------ Weapon Aptitude
 
+    public const int ClassFighter = 4;
+
+    /// <summary>
+    /// Weapon Aptitude's first half (ToB p.24): for feats that ask for fighter levels (Weapon Specialization...) the warblade's
+    /// level minus 2 counts as fighter levels, stacking with real ones. The extra fighter levels a feat's MinLevelClass check
+    /// adds for <paramref name="cls"/> (0 unless it is the fighter and the native version is played).
+    /// </summary>
+    public static int FighterLevelsFor(World w, Creature c, int cls) =>
+        cls == ClassFighter && On(w) ? Math.Max(0, CreatureRules.ClassLevel(c, ClassWarblade) - 2) : 0;
+
     /// <summary>The base item columns of feats that are taken for one weapon (Weapon Focus and its kin).</summary>
     public static readonly string[] WeaponFeatColumns =
     [
