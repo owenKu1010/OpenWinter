@@ -76,7 +76,7 @@ public class ForkRequest718Tests
         Assert.Equal(10, LegacyAbilities.NondetectionLevel(pc));
         Assert.True(ForkNondetection.Difficulty(w, pc) >= ForkNondetection.BaseDc + 10);
         Assert.All(Codes, c => Assert.True(LegacyDiscovery.Works("SCRIPT", c.Split(' ')[0])));
-        Assert.False(LegacyDiscovery.Works("SCRIPT", "sentient"));
+        Assert.True(LegacyDiscovery.Works("SCRIPT", "sentient"));   // done by bb3ec08b (718 sentient)
         Assert.True(LegacyAbilities.SpellOf(w, "GustOfWind") >= 0);
 
         // regeneration: only what was lost while wearing it, a hit point a level each hour
