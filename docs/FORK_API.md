@@ -126,6 +126,7 @@
 | 422 | 需求 563 第 3 项（只 PnP）：属性伤害与吸取分开读、只治伤害。`OpenWinter.AbilityPoints`（ow_inc `OW_AbilityPoints(生物, 属性, 种类=0)`，种类 0 伤害、1 吸取、2 两者；伤害＝持久的 EffectAbilityDecrease，吸取＝同一效果带 Tag `OW_DRAIN`）回该属性失去的点数；`OpenWinter.HealAbilityDamage`（`OW_HealAbilityDamage(生物, 属性, 点数)`，属性 -1＝六项各治）按最旧的先治伤害、不动吸取，回治了的点数。C#：`ForkAbilityRecovery.Points／Heal`。身体净化、灵能复原、伤痛转移（先读后治再给别人加）用它。 |
 | 421 | 需求 582 第二部分：`fork_elembound` 加选填栏 `IgniteDc`（燃烧武器）：近战命中造成伤害时，目标反射豁免不过此 DC 就着火 1d4 轮（`ForkElemBound.Ignite`，沿用 `ForkBurning`；只 PnP）。K2 的 burning 列填 11。 |
 | 420 | 需求 563 第 19 项：`fork_casttime` 的 Skip＝1 快转（`OW_LongCastSkip`／`OW_LONGCAST_AUTO`）改用休息检查（附近没有敌对生物、该处没禁休息）代替“不在战斗”；中途被打断仍算失败、法术耗掉。灵能鉴定（14076）一天的显能时间照此：数据填 Seconds 86400、Skip 1。 |
+| 406 | J3 f5e70018（需求 708）：拟像术（OW_CreateSimulacrum、OW_SimulacrumHD）。 |
 | 405 | J3 b68d5cd0（需求 706 第 6、7、9、12、14 项）：滞留灵光与略过隐藏的生命、举起物件、抽取等。 |
 | 404 | J3 749fde1d（需求 710）：脚本发起的擒抱可从较远处维持（OW_GRAPPLE_REACH_FT）。 |
 | 403 | J3 6d46674e（需求 687）：cheat-spawn 接受 STANDARD_FACTION_*（敌对 0、平民 1）。 |
