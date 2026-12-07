@@ -3579,13 +3579,6 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_EPIC_DISMISS` | 带「可解除」因子的自创传奇法术效果标签；造出的物品与幻影上同名整数局部变量记施法者编号，解除时一并消失。 |
 | `OW_EPIC_` | 自创传奇法术各护盾效果标签的共同前缀（效果整数第 6 格为 1 表示可解除）。 |
 | `OW_EPIC_CONTINGENT` | 触发应变的自创传奇法术等待中的效果标签，效果字串是设计内容。 |
-| `OW_LEG_X` | 自制传古：改给特殊能力（而不是增强加值）的栏位用的物品局部字符串（后接栏位号）。 |
-| `OW_LEG_BROKEN` | 传古物品被毁后的残片：记原主做过的最高仪式。 |
-| `OW_LEG_BROKEN_N` | 残片：原计划的长度。 |
-| `OW_LEG_BROKEN_TABLE` | 残片：原来的能力表。 |
-| `OW_LEG_BROKEN_OWNER` | 残片：原主。 |
-| `OW_LEG_BROKEN_SAVE` | 残片：代价里的豁免部分。 |
-| `OW_LEG_REMAINS` | 标记这件物品是可重铸的传古残片。 |
 | `OW_FANG` | 魔牙术（照 3.5）效果标签前缀，后接「:加值:武器」。 |
 | `OW_META` | 放下的持续区域效果上记范围类超魔（塑形、扩大）的标记前缀，存档用。 |
 | `OW_RS_` | 符痕战士（系统 RUNESCARS）引擎自己写：身上各部位刻着的符痕法术（后接部位号）；脚本只读 |
@@ -3974,10 +3967,10 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_LEG_X` | item string + slot | a legacy of one's own: the special ability the enhancement slot gives (item property "type,sub,costtable,value,paramtable,paramvalue") |
 | `OW_LEG_BROKEN` | item int | remains of a destroyed legacy item: the highest ritual that was done |
 | `OW_LEG_BROKEN_N` | item int | remains: how many ability slots the plan had |
-| `OW_LEG_BROKEN_TABLE` | item string | remains: the legacy cost table |
+| `OW_LEG_BROKEN_TABLE` | item string | remains: the personal cost table the owner used (not the ability table) |
 | `OW_LEG_BROKEN_OWNER` | item string | remains: the owner's uuid |
-| `OW_LEG_BROKEN_SAVE` | item int | remains: the saving throw the cost fell on |
-| `OW_LEG_REMAINS` | item int | the engine marked the legacy item to leave remains |
+| `OW_LEG_BROKEN_SAVE` | item int | remains: which save a single-save cost fell on (1 Fortitude, 2 Reflex, 3 Will) |
+| `OW_LEG_REMAINS` | item int | on an intact legacy item of one's own: its "leaves remains when destroyed" was set by the legacy (removed when it is given up). Not a mark of remains (that is OW_LEG_BROKEN) |
 | `fork_boats` | table | Request 709: a race's own crafts; see docs/CRAFTING-NATIVE.md. |
 | `OW_REINC_RACE` | creature int | Request 711: the racialtypes.2da row it was born as, plus one, while reincarnated; with it `OW_REINC_STR`, `OW_REINC_DEX`, `OW_REINC_CON` (the ability adjustments in place of the race's) and the strings `OW_REINC_LOOK`, `OW_REINC_CHOICE` (the first body, for the undo). |
 | `OW_REINC_STR` | creature int | Request 711: the Strength adjustment the reincarnation gave. |
