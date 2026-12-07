@@ -18,7 +18,7 @@ public static class LegacyWeapons
     public const int FeatLeast = 5300, FeatLesser = 5301, FeatGreater = 5302, LastRow = 60;
     const int OpTake = 1, OpRitual = 2;
 
-    public sealed record Weapon(int Row, string Name, string Text, int Cost, string Test);
+    public sealed record Weapon(int Row, string Name, string Text, int Cost, string Test, string ResRef = "");
 
     /// <summary>The next ritual of the character's own item: tier 1 least, 2 lesser, 3 greater.</summary>
     public sealed record Ritual(int Tier, int Cost, List<string> Problems);
@@ -36,7 +36,7 @@ public static class LegacyWeapons
                 string test = Cell(t, row, "TestScript");
                 if (test.Length == 0) continue;
                 var name = ProgressionRules.Tlk(w, Table, row, "Name");
-                list.Add(new Weapon(row, name.Length > 0 ? name : Cell(t, row, "Label"), ProgressionRules.Tlk(w, Table, row, "Description"), t.GetInt(row, "Cost", 0), test));
+                list.Add(new Weapon(row, name.Length > 0 ? name : Cell(t, row, "Label"), ProgressionRules.Tlk(w, Table, row, "Description"), t.GetInt(row, "Cost", 0), test, Cell(t, row, "ResRef")));
             }
         }
         catch (Exception) { list.Clear(); }
