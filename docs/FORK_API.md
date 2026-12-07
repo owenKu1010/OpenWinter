@@ -2938,6 +2938,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_TORNADO` | 放置物或生物的标签（不是变量）：带这个标签的东西就是一个龙卷风，会把附近的生物卷起来（G3 风与浪，6631e76a）。 |
 | `OW_TORNADO_PULL` | 龙卷风上：整数，吸力，没设＝30（G3，6631e76a）。 |
 | `OW_TORNADO_RADIUS` | 龙卷风上：整数或浮点，作用半径（米），没设＝4.5（G3，6631e76a）。 |
+| `OW_PHYLACTERY_CL` | 命匣物品：整数，做命匣的人的施法者等级（K2，PhylacteryMaking；做出来时写上，巫妖规则读它）。 |
 | `OW_BALANCE_DROP` `OW_BALANCE_OK` `OW_BALANCE_QUICK` `OW_BALANCE_ROUND` `OW_BALANCE_STEADY` `OW_BALANCE_TUMBLE` | 生物：平衡检定的内部记录（ForkBalance，OW_BALANCE_DC 的同伴）：掉落、通过、快速、回合、稳住、翻滚；引擎自己写，脚本只读。 |
 | `OW_DRAC_FEATS_OWED` `OW_DRAC_FLY_KEPT` | 生物：龙族专长的内部记录（F8-81，ForkDraconicFeats）：还欠几个龙族专长要补、重生后保留的飞行速度；引擎写，脚本只读。 |
 | `OW_MCRAFT_JOBS` | 生物：普通手艺制作的进行中工单（MundaneCraftJobs，U 线），引擎写，脚本只读。 |
