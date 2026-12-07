@@ -9631,3 +9631,27 @@ Dismiss for good? It hands you what it carries and leaves.	确定永久解散？
 Dismiss	解散
 Dismiss cohort	解散追随者
 You have no room for what your cohort carries.	你的背包装不下追随者身上的物品。
+Runescarred berserker level {0}  ·  {1} gold  ·  {2} experience to spare	符纹狂战士 {0} 级  ·  {1} 金币  ·  可花费 {2} 点经验
+Your runescars	你的符纹
+{0} (caster level {1})	{0}（施法者等级 {1}）
+No runescar	没有符纹
+Set: {0} (caster level {1})	组合：{0}（施法者等级 {1}）
+A standard action. It goes into the weapon in your main hand.	标准动作，注入你主手的武器。
+A standard action, as from the radial menu.	标准动作，与放射菜单相同。
+Scribe here	刻在这里
+Saved set	已存组合
+Save these	存下现在的
+Remember the seven places as they are now.	记下七个部位现在的符纹。
+Scribe the set	刻写组合
+Scribe the saved set on the empty places, stopping at the first that can't be scribed.	把已存组合刻在空着的部位，遇到第一个刻不了的就停。
+Every place carries a runescar.	每个部位都已有符纹。
+{0} left today	今天还剩 {0} 次
+You can't scribe runescars of any spell level yet.	你还不能刻写任何环级的符纹。
+({0}–{1})	（{0}–{1}）
+Scribe	刻写
+Costs {0} gold and {1} experience, deals {2}d6 damage to you, and takes an hour (alone, the calendar moves on an hour).	花费 {0} 金币与 {1} 点经验，对你造成 {2}d6 点伤害，耗时一小时（单人游戏时日历前进一小时）。
+The runescar is cut. It took an hour.	符纹刻好了，花了一小时。
+The runescar is released as your next action.	符纹会在你的下一个动作释放。
+These seven places are saved as your set.	七个部位已存为你的组合。
+Your set is scribed.	组合已刻写完成。
+Your saved set is cleared.	已清除存下的组合。

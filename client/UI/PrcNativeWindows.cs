@@ -108,7 +108,11 @@ public static partial class PrcNativeWindows
             row.AddChild(b);
             return b;
         }
-        var rune = Make("runescar", "Scribe a runescar", "Cut a new runescar: choose the place, the tier and the spell.");
+        var rune = Ui.Ghost(UiLanguage.T("Scribe a runescar"), () => RunescarWindow.OpenFor(session));   // ours under RUNESCARS, else PRC8's
+        rune.Name = "PrcWindow_runescar";
+        rune.TooltipText = UiLanguage.T("Cut a new runescar: choose the place, the tier and the spell.");
+        rune.Visible = false;
+        row.AddChild(rune);
         var pact = Make("binder", "Vestige pacts", "Contact and bind vestiges, or expel one.");
         // The engine's incarnum: its soulmeld window, opened as the class panel's row opens it (ForkIncarnumPanel's act).
         var soul = Ui.Ghost(UiLanguage.T("Soulmelds"), () => session.Request("status-act", new { act = "incarnum-open", id = "incarnum/open" }));
