@@ -1254,6 +1254,7 @@ public static partial class CreatureRules
                 total -= penalty - Math.Min(Math.Max(0, penalty), ForkMaterialMore.HideFree(w, c, skill));   // request 581: bronzewood, wildwood
             }
         }
+        else if (ability is NwRules.AbilityStr or NwRules.AbilityDex) total -= ForkArmor.UnfamiliarPenalty(w, c);   // 586-1: the skills the check penalty does not already reach
         if (c.Area != null) total += table.AreaModifier(c.Area.Id, skill) + ForkPlaneAlignment.Penalty(w, c, ability);
 
         int dec = 0;
