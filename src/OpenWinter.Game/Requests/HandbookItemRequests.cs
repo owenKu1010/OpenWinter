@@ -29,10 +29,26 @@ public static class HandbookItemRequests
         if (LegacyWeapons.Perform(r.World, r.Player)) Send(r);
     }
 
-    /// <summary>Activates a legacy ability (request 694): {i, target?, pos?: [x,y,z]}.</summary>
+    /// <summary>Activates a legacy ability (request 694): {i, target?, pos?: [x,y,z], empower?, quicken?}.</summary>
     [ClientRequest("legacy-use")]
     static void LegacyUse(Request r) =>
-        Answer(r, LegacyAbilities.Use(r.World, r.Player, r.Int("i", 0), r.Id("target"), r.Element("pos") == null ? null : r.Vec("pos")));
+        Answer(r, LegacyAbilities.Use(r.World, r.Player, r.Int("i", 0), r.Id("target"), r.Element("pos") == null ? null : r.Vec("pos"), r.Bool("empower"), r.Bool("quicken")));
+
+    /// <summary>A legacy feat's lasting choice: {i, feat: "channel" | "curative" | "empower" | "quicken"}.</summary>
+    [ClientRequest("legacy-feat-pick")]
+    static void LegacyFeatPick(Request r) => Answer(r, LegacyAbilities.Pick(r.World, r.Player, r.Int("i", 0), r.Str("feat")));
+
+    /// <summary>Channel Legacy: {i}.</summary>
+    [ClientRequest("legacy-channel")]
+    static void LegacyChannel(Request r) => Answer(r, LegacyAbilities.Channel(r.World, r.Player, r.Int("i", 0)));
+
+    /// <summary>Master Legacy: {}.</summary>
+    [ClientRequest("legacy-master")]
+    static void LegacyMaster(Request r) => Answer(r, LegacyAbilities.Master(r.World, r.Player));
+
+    /// <summary>Transfer Legacy: {i, item}.</summary>
+    [ClientRequest("legacy-transfer")]
+    static void LegacyTransfer(Request r) => Answer(r, LegacyAbilities.Transfer(r.World, r.Player, r.Int("i", 0), r.Obj<Objects.Item>("item")));
 
     /// <summary>The legacy champion exchanges an ability for good: {i, row}.</summary>
     [ClientRequest("legacy-swap")]
@@ -76,11 +92,15 @@ public static class HandbookItemRequests
             ritual = next == null ? null : new { tier = next.Tier, cost = next.Cost, can = next.Problems.Count == 0, why = next.Problems },
             weapons,
             // uses / max: -1 always on, 0 at will, else a day's
+            master = LegacyAbilities.HasLegacyFeat(w, pc, LegacyAbilities.LabelMaster), masterActive = LegacyAbilities.MasterActive(w, pc),
+            canTransfer = LegacyAbilities.HasLegacyFeat(w, pc, LegacyAbilities.LabelTransfer),
             abilities = LegacyAbilities.List(w, pc).Select(e => new
             {
                 i = e.Index, row = e.Ability.Row, name = e.Ability.Name, level = e.Level, tier = LegacyAbilities.Tier(e.Level), unlocked = e.Open,
                 uses = e.Left, max = e.Max, list = e.Ability.List, kind = e.Ability.Kind.ToLowerInvariant(), desc = e.Ability.Desc,
                 swapped = e.Swapped, extra = e.Extra, canSwap = LegacyAbilities.CanSwap(w, pc, e), canAdd = LegacyAbilities.CanAddUse(w, pc, e),
+                lent = e.Index >= LegacyAbilities.LentIndex,
+                picks = new[] { "channel", "curative", "empower", "quicken" }.Where(f => LegacyAbilities.CanPick(w, pc, e, f)).ToArray(),
             }).ToArray(),
         }, pc);
     }
