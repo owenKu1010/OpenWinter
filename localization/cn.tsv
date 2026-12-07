@@ -10598,3 +10598,7 @@ Only armour or a shield can take that ability.	只有护甲或盾牌能放这项
 Armour and shields can't take that ability.	护甲和盾牌不能放这项能力。
 That ability can only be chosen once.	这项能力只能选一次。
 The game can't apply a legacy's abilities and costs yet, so the ritual can't be done.	游戏还不能套用传古能力和代价，暂时无法完成仪式。
+Class this level raises	本级提升的职业
+This level raises no class of your choice.	这一级不能选择提升职业。
+Requires character level {0}.	需要角色等级 {0}。
+The class features and the spellcasting this level raises must be the same class's.	本级提升的职业能力和施法必须是同一个职业。

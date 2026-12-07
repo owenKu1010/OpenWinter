@@ -69,8 +69,8 @@ public static class ClassResources
     public static string[] Windows(World w, Creature c)
     {
         var list = new List<string>();
-        if (CreatureRules.ClassLevel(c, 134) > 0 && CreatureRules.HasFeat(w, c, 2361, ignoreUses: true)) list.Add("runescar");
-        if (CreatureRules.ClassLevel(c, 43) > 0 || CreatureRules.HasFeat(w, c, 9131, ignoreUses: true)) list.Add("binder");
+        if (CreatureRules.EffectiveClassLevel(c, 134) > 0 && CreatureRules.HasFeat(w, c, 2361, ignoreUses: true)) list.Add("runescar");
+        if (CreatureRules.EffectiveClassLevel(c, 43) > 0 || CreatureRules.HasFeat(w, c, 9131, ignoreUses: true)) list.Add("binder");
         // Incarnum: the engine's soulmeld window (ForkIncarnumPanel) when the game plays it, else PRC8's incarnum, whose only
         // window is the incarnum page of PRC8's spellbook (the client then lets that spellbook through).
         if (ForkIncarnum.Enabled(w)) { if (ForkIncarnum.ClassesOf(w, c).Any()) list.Add("incarnum"); }
@@ -87,7 +87,7 @@ public static class ClassResources
         {
             int cls = t.GetInt(row, "Class", -1);
             if (cls < 0 && t.Get(row, "Label") is { Length: > 0 } label and not "****") cls = classes.Find("Label", label);
-            if (cls >= 0 && CreatureRules.ClassLevel(c, cls) > 0) return true;
+            if (cls >= 0 && CreatureRules.EffectiveClassLevel(c, cls) > 0) return true;
         }
         return false;
     }

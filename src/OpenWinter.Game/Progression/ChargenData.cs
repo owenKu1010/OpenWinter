@@ -378,6 +378,8 @@ public static class ChargenData
                 restore = v.Restore,   // request 417: FULL / PART / NONE, "" when the table doesn't say
                 source = v.Source,     // the book, as fork_variant's Source code ("" when blank)
             }).ToArray(),
+            // Request 693: the class whose features this level raises: send classAdvance.
+            classAdvance = p.ClassAdvanceChoices.Count > 0 ? new { choices = p.ClassAdvanceChoices, chosen = p.ClassAdvance } : null,
             castAdvance = p.CastAdvanceChoices.Count > 0 ? new { choices = p.CastAdvanceChoices, chosen = p.CastAdvance } : null,
             // A class raising one of each kind (ForkCastAdvance "2"): the divine half, sent as castAdvanceDivine (castAdvance is then the arcane half).
             castAdvanceDivine = p.CastAdvanceDivineChoices.Count > 0 ? new { choices = p.CastAdvanceDivineChoices, chosen = p.CastAdvanceDivine } : null,

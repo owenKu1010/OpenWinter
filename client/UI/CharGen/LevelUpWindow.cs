@@ -167,7 +167,7 @@ public partial class LevelUpWindow : UiTheme.Window
                     if (_pendingAutoPart is "skills" or "all") _choice.Skills = completed.Skills;
                     if (_pendingAutoPart is "feats" or "all") _choice.Feats = completed.Feats;
                     if (_pendingAutoPart is "spells" or "all") _choice.Spells = completed.Spells;
-                    if (_pendingAutoPart == "all") { _choice.Ability = completed.Ability; _choice.Domain1 = completed.Domain1; _choice.Domain2 = completed.Domain2; _choice.School = completed.School; _choice.CastAdvance = completed.CastAdvance; _choice.CastAdvanceDivine = completed.CastAdvanceDivine; }
+                    if (_pendingAutoPart == "all") { _choice.Ability = completed.Ability; _choice.Domain1 = completed.Domain1; _choice.Domain2 = completed.Domain2; _choice.School = completed.School; _choice.CastAdvance = completed.CastAdvance; _choice.CastAdvanceDivine = completed.CastAdvanceDivine; _choice.ClassAdvance = completed.ClassAdvance; }
                     _pendingAutoPart = null;
                     Validate();
                 }

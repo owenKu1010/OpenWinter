@@ -247,7 +247,7 @@ public static partial class ForkReduction
         {
             traits |= Alignment(p);
             // In a paladin's hands a holy avenger is a holy weapon.
-            if (p.Type == IpHolyAvenger && CreatureRules.ClassLevel(a.Attacker, NwRules.ClassPaladin) > 0) traits |= BlowTraits.Good;
+            if (p.Type == IpHolyAvenger && CreatureRules.EffectiveClassLevel(a.Attacker, NwRules.ClassPaladin) > 0) traits |= BlowTraits.Good;
             if (p.Type == (a.Ranged ? CombatK.IpExtraRangedDamageType : CombatK.IpExtraMeleeDamageType) && p.SubType is >= 0 and <= 2)
                 traits |= Kinds(p.SubType switch { 0 => CombatK.DamageBludgeoning, 1 => CombatK.DamagePiercing, _ => CombatK.DamageSlashing });
             if (!launched) traits |= Material(p);
@@ -380,7 +380,7 @@ public static partial class ForkReduction
     {
         if (o is not Creature c || (blow.Traits & BlowTraits.Spell) != 0) return 0;
         bool Has(int feat) => CreatureRules.HasFeat(w, c, feat, ignoreUses: true);
-        int barbarian = CreatureRules.ClassLevel(c, NwRules.ClassBarbarian), defender = CreatureRules.ClassLevel(c, NwRules.ClassDwarvenDefender);
+        int barbarian = CreatureRules.EffectiveClassLevel(c, NwRules.ClassBarbarian), defender = CreatureRules.EffectiveClassLevel(c, NwRules.ClassDwarvenDefender);
         int epic = Math.Max(Has(FeatEpic9) ? 9 : Has(FeatEpic6) ? 6 : Has(FeatEpic3) ? 3 : 0, Combat.BrawlerRules.Reduction(w, c));
         int ofDefender = defender >= 6 && (blow.Tabletop || Has(FeatDefender)) ? 3 + 3 * ((defender - 6) / 4) : 0;
         if (blow.Tabletop)
