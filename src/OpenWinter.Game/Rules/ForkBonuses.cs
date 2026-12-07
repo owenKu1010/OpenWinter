@@ -166,7 +166,7 @@ public static class ForkBonuses
     /// ("Feat:3235;Class:87:5;Focus" and, on the creature's weapon, Wield:row[,row] = it wields a weapon of one of those
     /// baseitems.2da rows in its main hand). Several rows of one feat are different sources.
     /// </summary>
-    const string RageTable = "fork_rage", RageCondition = "Rage", HpBelowCondition = "HPBelow";
+    const string RageTable = "fork_rage", RageCondition = "Rage", HpBelowCondition = "HPBelow", TerrainCondition = "Terrain";
     static readonly (string Col, string Item, string Type)[] RageColumns = { ("Str", "Str", "morale"), ("Con", "Con", "morale"), ("Will", "Will", "morale"), ("AC", "AC", "untyped"), ("Ref", "Reflex", "morale"), ("AttackPenalty", "Attack", "untyped") };
 
     static List<Bonus> Of(World w, Creature c)
@@ -383,6 +383,12 @@ public static class ForkBonuses
                 all.Add($"{HpBelowCondition}:{row}:{each}");
                 continue;
             }
+            if (p.Length == 2 && p[0].Equals(TerrainCondition, StringComparison.OrdinalIgnoreCase))   // request 614
+            {
+                if (all.Count >= MaxConditions || !Enum.TryParse<Terrain>(p[1], ignoreCase: true, out var land) || !Enum.IsDefined(land) || int.TryParse(p[1], out _)) return null;
+                all.Add($"{TerrainCondition}:{land}");
+                continue;
+            }
             var numbers = new int[p.Length];
             for (int i = 1; i < p.Length; i++)
                 if (!int.TryParse(p[i], NumberStyles.None, CultureInfo.InvariantCulture, out numbers[i])) return null;
@@ -415,6 +421,8 @@ public static class ForkBonuses
                 "Class" => Number(2) > 0 && CreatureRules.ClassLevel(c, Number(1)) >= Number(2),
                 "Wield" => p.Length > 1 && c.Equipment.GetValueOrDefault(EquipSlot.RightHand) is { } held
                     && p[1].Split(',').Any(x => int.TryParse(x, NumberStyles.None, CultureInfo.InvariantCulture, out int row) && row == held.BaseItem),
+                // request 614 (favoured environment): standing on that kind of land (OW_TERRAIN / fork_terrain)
+                TerrainCondition => p.Length == 2 && c.Area is { } area && ForkTerrain.Of(w, area, c.Position).ToString() == p[1],
                 _ => false,                                       // one this engine doesn't know
             };
             if (!met) return false;
