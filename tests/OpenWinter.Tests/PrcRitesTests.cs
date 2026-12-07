@@ -147,6 +147,41 @@ public class PrcRitesTests
     }
 
     [Fact]
+    public void PrcsBinderPactWindowIsReadOffItsLayout()
+    {
+        // prc_nui_bnd_view's home: the status line, two lists of vestiges, Close. Then one step of a pact.
+        var home = System.Text.Json.Nodes.JsonNode.Parse("""
+            {"root":{"type":"group","children":[{"type":"col","children":[
+              {"type":"text","value":"有效灵契师等级 3 | 契灵等级上限 2 | 已结契 0/1"},
+              {"type":"row","children":[
+                {"type":"group","children":[{"type":"col","children":[{"type":"label","value":"可用契灵"},
+                  {"type":"list","row_count":{"bind":"bp_bc"},"row_template":[[{"type":"button","label":{"bind":"bp_bn"},"id":"binderHomeBindList","tooltip":"左键"},0,true]]}]}]},
+                {"type":"group","children":[{"type":"col","children":[{"type":"label","value":"当前已结契"},
+                  {"type":"list","row_count":{"bind":"bp_xc"},"row_template":[[{"type":"button","label":{"bind":"bp_xn"},"id":"binderHomeBoundList"},0,true]]}]}]}]},
+              {"type":"row","children":[{"type":"spacer"},{"type":"button","label":{"strref":1},"id":"binderClose"}]}]}]}}
+            """)!.AsObject();
+        var binds = new OpenWinter.Client.UI.Nui.Model.NuiBinds { StrRef = r => r == 1 ? "关闭" : "" };
+        var h = OpenWinter.Client.UI.Nui.Model.BinderPactsLayout.Parse(home, binds);
+        Assert.True(h.Home);
+        Assert.Equal([("binderHomeBindList", "可用契灵", "bp_bn"), ("binderHomeBoundList", "当前已结契", "bp_xn")], h.Lists.Select(l => (l.Id, l.Heading, l.NamesBind)));
+        Assert.Equal("关闭", h.Buttons["binderClose"].Label);
+        Assert.StartsWith("有效灵契师等级 3", h.Lines[0].Text);
+
+        var step = System.Text.Json.Nodes.JsonNode.Parse("""
+            {"root":{"type":"group","children":[{"type":"col","children":[
+              {"type":"label","value":"契约增益 - 阿蒙"},{"type":"text","value":"请正好选择 1 项增益。"},
+              {"type":"list","row_count":{"bind":"bp_cc"},"row_template":[[{"type":"button","label":{"bind":"bp_cn"},"id":"binderChoiceList"},0,true]]},
+              {"type":"row","children":[{"type":"button","label":"取消契约","id":"binderCancel"},{"type":"button","label":"重选","id":"binderReset"},{"type":"spacer"},
+                {"type":"button","label":"继续","id":"binderContinue","enabled":false}]}]}]}}
+            """)!.AsObject();
+        var s = OpenWinter.Client.UI.Nui.Model.BinderPactsLayout.Parse(step, binds);
+        Assert.False(s.Home);
+        Assert.Equal("binderChoiceList", Assert.Single(s.Lists).Id);
+        Assert.False(s.Buttons["binderContinue"].Enabled);
+        Assert.Equal([("label", "契约增益 - 阿蒙"), ("text", "请正好选择 1 项增益。")], s.Lines);
+    }
+
+    [Fact]
     public void TheResourcesButtonShowsASpontaneousCastersSlotsAndNothingForAFighter()
     {
         using var f = new ModuleTransitionTests.Fixture();

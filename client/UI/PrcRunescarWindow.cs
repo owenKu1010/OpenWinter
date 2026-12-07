@@ -108,7 +108,7 @@ public partial class PrcRunescarWindow : UiTheme.Window
             var named = new HBoxContainer();
             named.AddThemeConstantOverride("separation", 8);
             if (_layout.SpellIcon.Length > 0 && _nui.Session.Content is { } content) named.AddChild(UiTheme.Icon(content, [_layout.SpellIcon], 1, 44));
-            named.AddChild(new Label { Text = _layout.SpellName, ThemeTypeVariation = "HeaderSmall", AutowrapMode = TextServer.AutowrapMode.WordSmart, SizeFlagsHorizontal = SizeFlags.ExpandFill, VerticalAlignment = VerticalAlignment.Center });
+            named.AddChild(new Label { Text = _layout.SpellName, ThemeTypeVariation = "HeaderSmall", AutowrapMode = TextServer.AutowrapMode.WordSmart, SizeFlagsHorizontal = SizeFlags.ExpandFill, VerticalAlignment = VerticalAlignment.Center, CustomMinimumSize = new Vector2(180, 0) });
             right.AddChild(named);
         }
         else right.AddChild(Note(UiLanguage.T("Pick a place, a tier and a spell.")));
