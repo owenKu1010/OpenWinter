@@ -136,7 +136,7 @@ DivineRestoration	ALT	2	NONE	29036(神圣复苏)
 UnderdarkWalker	ALT	3	NONE	29037(地底行者)
 DungeonCrasher	ALT	4	NONE	29038(地城横行者)
 StandingLeap	ALT	5	NONE	29039(旱地拔葱)
-WallRunner	ALT	5	NONE	29040(飞檐走壁)
+WallRunner	ALT	5	PART	
 SpiritPaladin	ALT	6	NONE	29041(圣魂)
 NimbleFingers	ALT	8	NONE	29042(巧指)
 SpellShield	ALT	9	NONE	29043(法术护盾)
@@ -216,8 +216,8 @@ InspireAwe	ALT	1	NONE	29098(四面楚歌)
 PhynxkinCompanionDruid	ALT	3	PART	29099(猫龙搭档)
 PhynxkinCompanionRanger	ALT	7	PART	29099(猫龙搭档)
 CityShape	ALT	3	NONE	29100(城市化身)
-CrowdWalkerDruid	ALT	3	NONE	29101(拥挤穿梭)
-CrowdWalkerRanger	ALT	7	NONE	29101(拥挤穿梭)
+CrowdWalkerDruid	ALT	3	PART	
+CrowdWalkerRanger	ALT	7	PART	
 Ferocity	ALT	0	NONE	29102(凶暴)
 GoToGroundDruid	ALT	3	NONE	29103(低调立场)
 GoToGroundScout	ALT	63	NONE	29103(低调立场)
@@ -233,7 +233,7 @@ VoiceOfTheCityRanger	ALT	7	NONE	29110(城市之声)
 AquaticFastMovementMonk	ALT	5	FULL	
 AquaticWoodlandStrideDruid	ALT	3	NONE	29115(水域穿林)
 AquaticWoodlandStrideRanger	ALT	7	NONE	29115(水域穿林)
-WaterWalking	ALT	5	NONE	29116(水上漂)
+WaterWalking	ALT	5	PART	
 Antiquarian	ALT	8	NONE	29117(古物收藏)
 SpellbreakSong	ALT	1	NONE	29118(破法曲(Su))
 ArcaneStunt	ALT	60	NONE	29119(奥术特技(Sp))

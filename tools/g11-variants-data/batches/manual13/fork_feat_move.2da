@@ -9,5 +9,6 @@
 5 29114 Swim 10 armor:light;load:light;swimmer
 6 29011 Climb half armor:light;load:light
 7 29013 Climb land armor:light;load:light
-8 29018 Land 10 armor:light;load:light;terrain:Frozen
-9 29066 Land 10 ****
+8 29066 Land 10 ****
+9 29116 WaterWalk 1 ****
+10 29040 WallRun 20 ****

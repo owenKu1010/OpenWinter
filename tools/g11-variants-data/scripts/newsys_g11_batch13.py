@@ -25,11 +25,15 @@ wr('fork_feat_move', ['Feat', 'Kind', 'Feet', 'Cond'], [
     (29113, 'Swim', 10, SW_LIGHT), (29114, 'Swim', 10, SW_LIGHT),
     # 地城专家（PHB2）：攀爬速度＝陆地一半（3 级）、＝陆地（11 级）；中甲、重甲或负重失去
     (29011, 'Climb', 'half', 'armor:light;load:light'), (29013, 'Climb', 'land', 'armor:light;load:light'),
-    # 霜落地形掌握：寒冷地面陆地速度 +10（先攻 +2 未做）；中甲、重甲或负重失去
-    (29018, 'Land', 10, 'armor:light;load:light;terrain:Frozen'),
+    # 霜落地形掌握 29018 的寒冷地面先攻 +2／速度 +10 早已在 fork_feat_terrain（别处），这里不再给，免得速度加两次
     # 地底骑士（CC）：基础速度 +10
     (29066, 'Land', 10, ''),
+    # 需求 613 剩余（ApiLevel 325）：水上行走（距离上限未做，Feet 只能写 1）、飞檐走壁 4 级 20 尺（6 级起每两级 +10 尺没有对应专长，未做）
+    (29116, 'WaterWalk', 1, ''), (29040, 'WallRun', 20, ''),
 ])
+
+# 拥挤穿梭（City）：无视拥挤与轻度碎片（重度视为轻度这一点无法单列，Rubble 整个无视）
+wr('fork_feat_terrain', ['Feat', 'Terrain', 'Kind', 'Amount'], [(29101, 'Crowd', 'Ignore', ''), (29101, 'Rubble', 'Ignore', '')])
 
 # ---- 609 ----
 wr('fork_feat_conceal', ['Feat', 'Percent', 'Light', 'MinHD'], [
