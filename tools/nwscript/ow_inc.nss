@@ -313,6 +313,14 @@ int OW_BreathStealDice(object oCreature, int nDice = -1);
 int OW_PoisonMishap(object oUser, int nPoison, int nWhen);
 // 狱火灌注（624，狱火术师 2 级）：迅捷动作，下一次用物品施法套上 nKind＝1 强化、2 扩大、3 延长、10＋1～5 能量替换（酸冷电火音）；每天魅力调整值次。成功回 1。
 int OW_HellfireInfuse(object oWarlock, int nKind);
+// 次元锚（624，PHB）：一个挡住传送、位面旅行与进入以太／影子层的原生效果，照一般效果施加（时长、驱散）。旧引擎回无效果。
+effect OW_EffectDimensionalAnchor();
+// 1＝这个生物的跨次元移动被挡住（次元锚效果，或 PRC 的两个本地变量）。
+int OW_DimensionallyAnchored(object oCreature);
+// 神之眷顾（624，魔焰信徒 184）：花一次驱散／喝斥不死、迅捷动作。nGift 1 不洁之焰 2 伤害减免 3 恐惧之视（要 oTarget） 4 炼狱抗力 5 治疗之焰 6 守护灵光 7 意志之力 8 狂野之怒。成功回 1。
+int OW_DivineGift(object oDisciple, int nGift, object oTarget = OBJECT_INVALID);
+// 法术接魔焰（624）：下一个合适的法术走这条路（整轮动作）。nMode 0 取消 1 魔焰织法（5 级） 2 法术之焰（185 的 3 级） 3 远射之焰（185 的 10 级）。成功回 1。
+int OW_EldritchArm(object oCaster, int nMode);
 // 豁免来源（防护灵能／防护法术）：OW_EffectSaveVersus 的 sKinds 另认来源名 SRC_POWER（灵能，类灵能也算）、SRC_SPELL（既非灵能也非类法术的法术）、SRC_SPELLLIKE（类法术或类灵能）；超自然另在 fork_spell_effect 给 SRC_SUPERNATURAL。
 // 头脑洪峰：把生物标成「只能用复生类法术复活」（nOn 1 标上、0 去掉、-1 只问）；返回现在有没有标。复生类＝表 fork_raiseclass（列 Spell），没有表时 Resurrection／True Resurrection／Miracle／Wish。
 int OW_DeathRaiseOnly(object oCreature, int nOn = -1);
@@ -8055,5 +8063,36 @@ int OW_HellfireInfuse(object oWarlock, int nKind)
     NWNXPushObject(oWarlock);
     NWNXPushInt(nKind);
     NWNXCall("NWNX_OpenWinter", "HellfireInfuse");
+    return NWNXPopInt();
+}
+
+effect OW_EffectDimensionalAnchor()
+{
+    NWNXCall("NWNX_OpenWinter", "EffectDimensionalAnchor");
+    if (NWNXPopInt() != OW_YES) return EffectVisualEffect(VFX_NONE);
+    return NWNXPopEffect();
+}
+
+int OW_DimensionallyAnchored(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "DimensionallyAnchored");
+    return NWNXPopInt();
+}
+
+int OW_DivineGift(object oDisciple, int nGift, object oTarget)
+{
+    NWNXPushObject(oDisciple);
+    NWNXPushInt(nGift);
+    NWNXPushObject(oTarget);
+    NWNXCall("NWNX_OpenWinter", "DivineGift");
+    return NWNXPopInt();
+}
+
+int OW_EldritchArm(object oCaster, int nMode)
+{
+    NWNXPushObject(oCaster);
+    NWNXPushInt(nMode);
+    NWNXCall("NWNX_OpenWinter", "EldritchArm");
     return NWNXPopInt();
 }
