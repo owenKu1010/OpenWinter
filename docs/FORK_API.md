@@ -122,6 +122,7 @@
 | 422 | 需求 563 第 3 项（只 PnP）：属性伤害与吸取分开读、只治伤害。`OpenWinter.AbilityPoints`（ow_inc `OW_AbilityPoints(生物, 属性, 种类=0)`，种类 0 伤害、1 吸取、2 两者；伤害＝持久的 EffectAbilityDecrease，吸取＝同一效果带 Tag `OW_DRAIN`）回该属性失去的点数；`OpenWinter.HealAbilityDamage`（`OW_HealAbilityDamage(生物, 属性, 点数)`，属性 -1＝六项各治）按最旧的先治伤害、不动吸取，回治了的点数。C#：`ForkAbilityRecovery.Points／Heal`。身体净化、灵能复原、伤痛转移（先读后治再给别人加）用它。 |
 | 421 | 需求 582 第二部分：`fork_elembound` 加选填栏 `IgniteDc`（燃烧武器）：近战命中造成伤害时，目标反射豁免不过此 DC 就着火 1d4 轮（`ForkElemBound.Ignite`，沿用 `ForkBurning`；只 PnP）。K2 的 burning 列填 11。 |
 | 420 | 需求 563 第 19 项：`fork_casttime` 的 Skip＝1 快转（`OW_LongCastSkip`／`OW_LONGCAST_AUTO`）改用休息检查（附近没有敌对生物、该处没禁休息）代替“不在战斗”；中途被打断仍算失败、法术耗掉。灵能鉴定（14076）一天的显能时间照此：数据填 Seconds 86400、Skip 1。 |
+| 401 | J3 b07fb7f6（需求 702 第 3 项）：幸运专长与幸运点，按 fork_luck.2da。 |
 | 400 | J3 2d482592（需求 702 第 1、2 项）：快速恢复（OpenWinter.QuickRecovery）与虫友（OW_VERMINFRIEND）。 |
 | 399 | J3 71f0613b／110714f1（需求 687 追加二、三）：cheat-areamark 区域水路与车站标记、cheat-effect 测试状态、cheat-unlock 开锁解陷阱。 |
 | 398 | J3 26b970a2／ee564dc1（需求 700）：选择类法术接口的补充（ForkChoiceSpells）。 |
@@ -3400,7 +3401,6 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_LEGACY_CHANNEL` | 传古引导加值效果的标签（引擎写） |
 | `OW_LEGACY` | 引擎放在传古物品上的常驻物品属性的标签（引擎写，别手改） |
 | `OW_ON_LEGACY` | 事件：启动一项 `Kind`＝SCRIPT 的传古能力（ROW 能力行、CODE 即 Param1、TARGET 目标对象） |
-| `OW_CHEAT_EFFECT` | 效果标签：作弊台（cheat-effect 请求）给生物挂的测试状态，清除时按这个标签找 |
 | `OW_RS_` | 符痕战士（系统 RUNESCARS）引擎自己写：身上各部位刻着的符痕法术（后接部位号）；脚本只读 |
 | `OW_RS_CL_` | 同上：那个部位符痕的施法者等级 |
 | `OW_RS_USED_` | 同上：那个部位的符痕已经用掉 |
