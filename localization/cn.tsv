@@ -9489,3 +9489,6 @@ Choose the item to make.	请选择要制作的物品。
 Only those of its own people can make this.	只有这种物品所属的族裔或职业才能制作。
 Lesser iceheart	次级冰心
 Greater iceheart	高级冰心
+New cohort window	新追随者窗口
+Talking to a cohort opens the game's own window (identify, tactics, parting) instead of PRC8's conversation. Spells, feats and items are ordered from its radial menu. Off: PRC8's conversation.	和追随者对话时打开游戏自己的窗口（鉴定、战术、分别），不再用 PRC8 的对话。施法、专长、物品从它的环形菜单下令。关闭：用 PRC8 的对话。
+You have no room for what your cohort carries.	你装不下追随者身上的东西。
