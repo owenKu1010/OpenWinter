@@ -18,6 +18,12 @@ public static class ForkWeaponMarks
     /// <summary>Item int on ammunition: loosed, its damage is force (magical) instead of piercing (request 565 item 4, Ethereal Volley, CPsi).</summary>
     public const string ForceAmmoLocal = "OW_FORCE_AMMO";
     public const string VampiricLocal = "OW_VAMPIRIC";
+    /// <summary>Item int: the weapon deals only this physical type whatever it is made to deal (1 bludgeoning, 2 piercing, 3 slashing; Blackstone Hammer, request 597 item 19).</summary>
+    public const string DamageTypeLocal = "OW_DAMAGE_TYPE";
+
+    /// <summary>The physical damage type the weapon is made to deal by <see cref="DamageTypeLocal"/>, or 0 for none (tabletop rules only).</summary>
+    public static int ForcedPhysicalType(World w, Item? weapon) =>
+        weapon != null && ForkClassRules.Pnp(w) ? weapon.Locals.Ints.GetValueOrDefault(DamageTypeLocal) switch { 1 => CombatK.DamageBludgeoning, 2 => CombatK.DamagePiercing, 3 => CombatK.DamageSlashing, _ => 0 } : 0;
     public const string MagicLocal = "OW_MAGIC_WEAPON", PsionicLocal = "OW_PSIONIC_WEAPON", ExtraNonlethalLocal = "OW_EXTRA_NONLETHAL";
 
     static readonly Regex Dice = new(@"^\s*(\d+)\s*d\s*(\d+)\s*([+-]\s*\d+)?\s*$", RegexOptions.IgnoreCase);

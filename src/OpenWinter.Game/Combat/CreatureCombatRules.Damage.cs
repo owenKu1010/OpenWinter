@@ -118,6 +118,7 @@ public sealed partial class CreatureCombatRules
     /// </summary>
     public int PhysicalType(AttackContext a, WeaponStats s)
     {
+        if (ForkWeaponMarks.ForcedPhysicalType(_w, a.Weapon) is var forced and not 0) return forced;   // 597-19
         int bits = WeaponDamageBits(s);
         foreach (var p in Props(a, a.Weapon))
             if ((p.Type == CombatK.IpExtraMeleeDamageType && !a.Ranged) || (p.Type == CombatK.IpExtraRangedDamageType && a.Ranged))

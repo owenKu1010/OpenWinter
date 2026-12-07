@@ -159,7 +159,9 @@ public static class ForkSunder
         int dealt = damage - EffectiveHardness(d.Hardness, weapon);
         if (dealt <= 0) return (0, false);
         int taken = DamageTaken(item) + dealt;
-        if (taken < d.HitPoints) { SetDamage(item, taken); return (dealt, false); }
+        if (taken < d.HitPoints) { SetDamage(item, taken); ForkWeaponGraft.Hurt(w, item, dealt, destroyed: false); return (dealt, false); }
+        // 597-18: a graft hurts its bearer, and losing it costs Constitution
+        ForkWeaponGraft.Hurt(w, item, dealt, destroyed: ForkWeaponGraft.Is(item));
         Destroy(w, item, d.HitPoints);
         return (dealt, true);
     }

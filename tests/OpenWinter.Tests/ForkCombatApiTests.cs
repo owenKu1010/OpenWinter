@@ -2664,6 +2664,20 @@ public class ForkCombatApiTests
     }
 
     [DataFact]
+    public void AGraftHurtsItsBearerAndLosingItCostsConstitution()
+    {
+        using var s = new Scene();
+        var graft = s.Give(s.Pc, EquipSlot.RightHand, s.Make(1));
+        graft.Locals.Ints[ForkWeaponGraft.Local] = 1;
+        int con = s.Pc.Abilities[NwRules.AbilityCon], hp = HitPoints.Current(s.Pc);
+        ForkWeaponGraft.Hurt(s.W, graft, 3, destroyed: false);
+        Assert.True(HitPoints.Current(s.Pc) < hp);
+        Assert.Equal(con, s.Pc.Abilities[NwRules.AbilityCon]);
+        ForkWeaponGraft.Hurt(s.W, graft, 0, destroyed: true);
+        Assert.Equal(Math.Max(1, con - 2), s.Pc.Abilities[NwRules.AbilityCon]);
+    }
+
+    [DataFact]
     public void ASeizeTakesTheHeldWeaponIntoTheForcesOwnPack()
     {
         using var s = new Scene();
