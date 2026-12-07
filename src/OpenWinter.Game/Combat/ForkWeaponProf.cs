@@ -31,13 +31,30 @@ public static class ForkWeaponProf
         _ => -1,
     };
 
+    static string Cell(OpenWinter.Aurora.Formats.TwoDA t, int row, string column) => Array.IndexOf(t.Columns, column) >= 0 ? t.Get(row, column).Trim() : "";
+
+    static bool Familiar(OpenWinter.Aurora.Formats.TwoDA t, int row, Creature c)
+    {
+        foreach (string part in Cell(t, row, "MartialRace").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            if (int.TryParse(part, out int race) && c.CountsAsRace(race)) return true;
+        return int.TryParse(Cell(t, row, "FamiliarFeat"), out int feat) && c.Feats.Contains(feat);
+    }
+
+    /// <summary>Request 698: the attack penalty (row column GroundPenalty) of a weapon used by one not in flight (the footbow), as a positive number.</summary>
+    public static int GroundPenalty(World w, Creature c, Item? weapon)
+    {
+        if (weapon == null || !ForkClassRules.Pnp(w) || ForkWeaponKind.Sheet(w) is not { } kinds || ForkWeaponKind.Row(w, weapon) is not (>= 0 and var row)) return 0;
+        return int.TryParse(Cell(kinds, row, "GroundPenalty"), out int p) && !ForkFlightClips.Aloft(c) ? Math.Abs(p) : 0;
+    }
+
     /// <summary>The feats any one of which makes the creature proficient with this weapon; empty when none is asked (or the rules are classic).</summary>
-    public static int[] Feats(World w, Item? weapon)
+    /// <param name="wielder">Request 698: one familiar with this exotic weapon (row columns MartialRace, FamiliarFeat) needs only martial proficiency.</param>
+    public static int[] Feats(World w, Item? weapon, Creature? wielder = null)
     {
         if (weapon == null || !ForkClassRules.Pnp(w)) return Array.Empty<int>();
         if (ForkWeaponKind.Sheet(w) is { } kinds && ForkWeaponKind.Row(w, weapon) is var row and >= 0 && Array.IndexOf(kinds.Columns, "Prof") >= 0
             && CategoryFeat(kinds.Get(row, "Prof")) is >= 0 and var own)
-            return new[] { own };
+            return own == FeatExotic && wielder != null && Familiar(kinds, row, wielder) ? new[] { FeatMartial, FeatExotic } : new[] { own };
         var t = w.Resources.TwoDA(Table);
         for (int i = 0; i < t.RowCount; i++)
         {
