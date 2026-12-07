@@ -348,7 +348,7 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
     public static bool Has(Creature c, string label) => Of(c).Contains(label.Trim(), StringComparer.OrdinalIgnoreCase);
 
     /// <summary>The level adjustment of the creature's templates.</summary>
-    public static int TemplateLA(World w, Creature c) => Of(c).Where(l => !ForkTemplateClass.FromClass(c, l)).Sum(l => LA(w, Row(w, l)));   // a template class's levels are its adjustment (request 549)
+    public static int TemplateLA(World w, Creature c) => Of(c).Where(l => !ForkTemplateClass.FromClass(c, l)).Sum(l => LA(w, Row(w, l)) + LaIfOf(c, l));   // a template class's levels are its adjustment (request 549)
 
     /// <summary>The creature's whole level adjustment: its race's and its templates'.</summary>
     public static int TotalLA(World w, Creature c) => ForkLevelAdjustment.Of(w, c) + TemplateLA(w, c);
@@ -543,6 +543,7 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
         GiveRacial(w, c, own, row);
         RebuildHitDice(w, c, own, row);                           // request 533a: HitDie, HDDrop, HDMult of a creature that isn't a player's
         Refresh(w, c);
+        LayLaIf(w, c, row, own);                                  // request 622: the score-dependent part of the level adjustment, measured with the template on
     }
 
     /// <summary>
@@ -651,6 +652,7 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
         TakeRacial(w, c, own);
         // The type: the one before the first template that changed it, once no template left changes it.
         ForgetInt(c, TypeKeptPrefix + own.ToUpperInvariant());
+        ForgetInt(c, LaIfPrefix + own.ToUpperInvariant());        // request 622
         int stillTyped = list.Where(l => !c.Locals.Ints.ContainsKey(TypeKeptPrefix + l.ToUpperInvariant())).Select(l => Row(w, l)).Where(r => r >= 0).Select(r => Int(w, r, "Type")).LastOrDefault(t => t > 0);
         if (stillTyped > 0) SetInt(c, ForkCreatureType.Local, stillTyped);
         else if (c.Locals.Ints.TryGetValue(TypeBeforeLocal, out int was))
