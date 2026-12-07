@@ -11285,3 +11285,8 @@ Use +{0} on your next roll	下一次掷骰使用 +{0}
 Click again to keep it for later.	再点一次可留到以后用。
 Declare it before the roll it should count for.	要在掷骰前先宣告。
 Kept bonus	保留的加值
+# 魔牙术／高等魔牙术
+Magic Fang only works on a living creature.	魔牙术只能用于活物。
+Which natural weapon does the fang spell take?	魔牙术要加在哪一种天生武器上？
+All natural weapons (+1)	全部天生武器（+1）
+Unarmed strike	徒手打击
