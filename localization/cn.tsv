@@ -10938,3 +10938,5 @@ Pay 10000 gold pieces	支付 10000 金币
 Travel there (EL 4)	前往该区域（EL 4）
 # 着火（需求 714）
 Put out the fire	扑灭火焰
+Players rise again sooner	玩家复生缩短等待
+On: a player raised by a soul jar, a coffin and the like waits one game day (the coffin one hour). Off: the days the book gives.	开启：魂匣、棺木等复生只等 1 个游戏日（棺木 1 小时）。关闭：照原书天数。
