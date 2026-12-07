@@ -221,6 +221,9 @@ object OW_FindHazard(object oCreature, float fMetres);
 int OW_DriveIntoHazard(object oCreature, object oHazard, float fSeconds);
 // Request 586: the Search DC to find a blade hidden in what oCreature wears, 0 for none.
 int OW_HiddenBladeDC(object oCreature);
+// Request 653: aboleth glyphs. The plain one holds a spell; the master one is a row of fork_abolethglyph.
+object OW_AbolethGlyphCreate(object oMaker, location lAt, int nSpell, int nCasterLevel);
+object OW_AbolethGlyphMaster(object oMaker, location lAt, string sLabel);
 
 // A creature below its death threshold dies now. Call it after lowering the creature's local int OW_DEATH_LOWER back (request 626 item 4: a soul meld taken away leaves it below
 // the threshold it has again). 1 it died, 0 not.
@@ -4761,6 +4764,25 @@ int OW_HiddenBladeDC(object oCreature)
     NWNXPushObject(oCreature);
     NWNXCall("NWNX_OpenWinter", "HiddenBladeDC");
     return NWNXPopInt();
+}
+
+object OW_AbolethGlyphCreate(object oMaker, location lAt, int nSpell, int nCasterLevel)
+{
+    NWNXPushObject(oMaker);
+    NWNXPushLocation(lAt);
+    NWNXPushInt(nSpell);
+    NWNXPushInt(nCasterLevel);
+    NWNXCall("NWNX_OpenWinter", "AbolethGlyphCreate");
+    return NWNXPopObject();
+}
+
+object OW_AbolethGlyphMaster(object oMaker, location lAt, string sLabel)
+{
+    NWNXPushObject(oMaker);
+    NWNXPushLocation(lAt);
+    NWNXPushString(sLabel);
+    NWNXCall("NWNX_OpenWinter", "AbolethGlyphMaster");
+    return NWNXPopObject();
 }
 
 // Request 642: the nearest marked danger (OW_CLIFF feet, OW_FIRE, OW_LAVA) within fMetres, and driving a creature into it.
