@@ -84,7 +84,7 @@ public class ForkElemBoundTests
         var w = Make();
         var source = new MemorySource("r582c");
         source.Set(ResKey.Of(ForkElemBound.Table, ResType.TwoDA), Encoding.ASCII.GetBytes(
-            "2DA V2.0\r\n\r\n    Label Kind CL DmgAdd Finesse Dex Dr KeepSoul FlareRounds FlareUses\r\n0   fine weapon 9 fire:1d6 1 2 **** 1 **** ****\r\n1   stone armor 11 **** **** **** 5 **** 11 3\r\n"));
+            "2DA V2.0\r\n\r\n    Label Kind CL DmgAdd Finesse Dex Dr KeepSoul FlareRounds FlareUses WhirlRounds WhirlUses WhirlSize\r\n0   fine weapon 9 fire:1d6 1 2 **** 1 **** **** **** **** ****\r\n1   stone armor 11 **** **** **** 5 **** 11 3 4 1 ****\r\n"));
         w.Resources.AddFirst(source); w.Resources.ClearCaches();
         var c = new Creature { CurrentHitPoints = 20, MaxHitPoints = 20 };
         w.Register(c);
@@ -107,5 +107,27 @@ public class ForkElemBoundTests
         w.Register(victim);
         ForkElemBound.Killed(w, victim, c.Id);
         Assert.True(ForkSoulBind.IsBound(w, victim));
+    }
+
+    [DataFact]
+    public void WhirlwindArmourOnceADay()                                          // request 691
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (session, _) = f.Join("Whirler");
+        var w = f.Server.World;
+        var pc = session.Creature!;
+        ForkBeholderTests.Table(w, ForkElemBound.Table, "  Label Kind WhirlRounds WhirlUses WhirlSize\n0 storm armor 4 1 ****\n");
+        var armour = new Item { BaseItem = 16 };
+        w.Register(armour);
+        armour.Locals.Strings[ForkElemBound.Local] = "storm";
+        pc.Equipment[EquipSlot.Chest] = armour;
+        var whirl = w.System<OpenWinter.Game.Combat.ForkWhirlwind>();
+        Assert.Equal(0, ForkElemBound.Whirl(w, pc));
+        Assert.True(OpenWinter.Game.Combat.ForkWhirlwind.Whirling(pc));
+        Assert.Equal((16, 2, 6), whirl.Strength(pc));
+        Assert.Equal(0, ForkElemBound.Whirl(w, pc));                               // said again: it ends
+        Assert.False(OpenWinter.Game.Combat.ForkWhirlwind.Whirling(pc));
+        Assert.False(pc.Locals.Floats.ContainsKey(OpenWinter.Game.Combat.ForkWhirlwind.ReadyLocal));
+        Assert.Equal(-1, ForkElemBound.Whirl(w, pc));                              // the day's one use is gone
     }
 }

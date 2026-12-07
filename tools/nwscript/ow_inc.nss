@@ -7739,6 +7739,14 @@ int OW_ElemFlare(object oCreature)
     return NWNXPopInt();
 }
 
+// Request 691: whirlwind armour: oCreature becomes a whirlwind (again while it lasts: ends it). Uses left today, -1 can't.
+int OW_ElemWhirl(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "ElemWhirl");
+    return NWNXPopInt();
+}
+
 // Request 563 item 2: TRUE if oCreature can be teleported to lTo: it isn't anchored (a dimensional anchor, PRC_DISABLE_CREATURE_TELEPORT or
 // PRC_DimAnch) and no area bars it (PRC_DISABLE_TELEPORTATION_IN_AREA: bit 1 out of the area, bit 2 into it). Old engine: TRUE.
 int OW_CanTeleport(object oCreature, location lTo)

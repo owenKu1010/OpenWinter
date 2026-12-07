@@ -387,6 +387,15 @@ static class EnchantRequests
         r.World.Output?.SendMessage(r.Player, left < 0 ? "Your armour can't flare now." : $"Your armour bursts into flame ({left} uses left today).");
     }
 
+    /// <summary>Whirlwind armour's command (interface 691).</summary>
+    [ClientRequest("elem-whirl")]
+    static void ElemWhirl(Request r)
+    {
+        int left = ForkElemBound.Whirl(r.World, r.Player);
+        r.World.Output?.SendMessage(r.Player, left < 0 ? "Your armour can't turn you into a whirlwind now."
+            : OpenWinter.Game.Combat.ForkWhirlwind.Whirling(r.Player) ? $"You become a whirlwind ({left} uses left today)." : "You are no longer a whirlwind.");
+    }
+
     [ClientRequest("bind-open")]
     static void BindOpen(Request r)
     {
