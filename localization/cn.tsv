@@ -9655,3 +9655,54 @@ The runescar is released as your next action.	符纹会在你的下一个动作�
 These seven places are saved as your set.	七个部位已存为你的组合。
 Your set is scribed.	组合已刻写完成。
 Your saved set is cleared.	已清除存下的组合。
+Martial options	武术选项
+The new martial options are not in play.	新版武术选项没有启用。
+You don't have that feat, or are not high enough level.	你没有这个专长，或等级不够。
+You have used it up until you rest.	已用完，休息后才能再用。
+You have no swift action left this round.	这一轮没有迅捷动作了。
+That maneuver is not expended.	这招没有消耗。
+You are not psionically focused.	你没有处于灵能专注。
+You don't have enough power points.	灵能点不够。
+That weapon can't take it.	那把武器不能转移这些专长。
+You don't carry that weapon.	你身上没有那把武器。
+You are not proficient with that weapon.	你不熟练那把武器。
+You have used it this encounter already.	这场遭遇已经用过了。
+That kind of creature can't be chosen.	不能选这种生物。
+That maneuver can't be chosen.	不能选这招。
+You have no such spell or spell slot.	你没有这样的法术或法术位。
+Your stance has not changed into that form.	你的架势还没转变成那种形态。
+You are busy.	你正忙着。
+It can't be done.	做不到。
+Soul Renewal	灵魂复苏
+Eternal Training	永恒训练
+Jade Phoenix	玉凤
+You have none of these martial options.	你没有这些武术选项。
+A swift action: spend your psionic focus and power points equal to the maneuver's level to recover an expended maneuver.	迅捷动作：消耗灵能专注与等于招式等级的灵能点，恢复一招已消耗的招式。
+Psionic focus: {0}  ·  Power points: {1}	灵能专注：{0}  ·  灵能点：{1}
+Once a day, a swift action: recover one expended maneuver.	每天一次，迅捷动作：恢复一招已消耗的招式。
+You have used it until you rest.	已经用过，休息后才能再用。
+{0} (costs {1})	{0}（耗 {1} 点）
+Level {0} maneuver	{0} 级招式
+No maneuver is expended.	没有已消耗的招式。
+Once between rests and out of combat: move your Weapon Focus, Weapon Specialization, Improved Critical, their epic forms and Weapon of Choice from one weapon to another you carry and are proficient with.	两次休息之间一次、须脱离战斗：把武器专攻、武器专精、精通重击、它们的史诗版本与择选武器，从一种武器转到你身上另一种熟练的武器。
+From (its feats)	从（它的专长）
+To (a weapon you carry)	转到（你身上的武器）
+Move the feats	转移专长
+Uses left today: {0}	今天剩余次数：{0}
+Used this encounter	本遭遇已使用
+A maneuver is lent to you until the encounter ends.	借来的招式会保留到遭遇结束。
+Insight against a race (+{0})	对种族的洞察（+{0}）
+Borrow a maneuver	借一招
+Until the encounter ends, +{0} insight on attack and damage rolls against creatures of the race chosen.	直到遭遇结束，对所选种族的生物攻击与伤害获得 +{0} 洞察加值。
+A Devoted Spirit or Iron Heart maneuver you qualify for, learned and readied until the encounter ends.	一招你符合先决条件的虔心或钢魂招式，学会并准备到遭遇结束。
+Arcane Wrath	奥术之怒
+Mystic Phoenix Augmentation	秘凤强化
+Firebird Augmentation	火鸟强化
+A swift action: your next strike gets +4, and on a hit deals d10 per level of the spell burnt.	迅捷动作：下一击 +4，命中时按燃烧法术的每一环造成 1d10 伤害。
+Damage reduction 2 per level of the spell burnt / evil (at most 10). Your stance must have changed into the Mystic Phoenix.	按燃烧法术的每一环获得 2 点伤害减免/邪恶（上限 10）。架势须已转成秘凤步法。
+For a minute, a 10-foot aura: d6 per level of the spell burnt each round, half fire and half magic, Reflex half. Your stance must have changed into the Firebird.	一分钟内 10 尺光环：每轮按燃烧法术的每一环造成 1d6，半火焰半魔法，反射减半。架势须已转成火鸟步法。
+Jade Phoenix Mage level {0}	玉凤法师 {0} 级
+Arcane Wrath is ready on your next strike.	奥术之怒已就绪，作用于你的下一击。
+Burn a prepared spell or spell slot	燃烧一个已准备法术或法术位
+Circle {0} ×{1}	{0}环 ×{1}
+You have no arcane spell or slot left to burn.	你没有可燃烧的奥术法术或法术位了。

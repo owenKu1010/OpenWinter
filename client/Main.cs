@@ -537,6 +537,7 @@ public partial class Main : Node3D
         hud.AddChild(UI.WishWindow.Create(_session, _interaction));   // K: limited wish (wish-pick / wish-answer)
         hud.AddChild(UI.CohortWindow.Create(_session));   // G6: the cohort window (cohort / cohort-gone)
         hud.AddChild(UI.RunescarWindow.Create(_session));   // A4: the runescar window (runescar-state / scribe / use / preset)
+        hud.AddChild(UI.MartialWindow.Create(_session));   // A15: Tome of Battle options (martial-open / martial-state)
         AddChild(new DestinationWindow { Session = _session });   // 接口 546: the list of places to set out for
         playerFx.OpenBuffs = buffs.Toggle;
         // PRC8 windows with a panel of our own open that panel instead (C-PRC舊介面盤點). Not PRC8's spellbook yet: its
@@ -552,6 +553,7 @@ public partial class Main : Node3D
         // PRC8's spellbook: ours instead (its spells, and the runescar and soulmeld buttons in its header), unless the character
         // still needs PRC8's (it plays PRC8's incarnum, or the server has not said yet).
         var prcBook = new UI.PrcNativeWindows.PrcSpellbookGate(_session);
+        UI.MartialWindow.OpenSpellbook = () => { if (!Spellbook.Visible) Spellbook.Toggle(); };
         Nui.ReplacedWith[UI.PrcNativeWindows.PrcSpellbook] = _ =>
         {
             if (prcBook.Needed) return false;
