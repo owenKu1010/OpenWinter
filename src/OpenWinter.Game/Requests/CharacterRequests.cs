@@ -227,14 +227,14 @@ public static class CharacterRequests
             if (w.System<CombatSystem>().Rules is not CreatureCombatRules rules) return new { };
             var (_, off, _) = rules.Weapons(c);
             var main = NaturalWeapons.Single(w, rules, c);
-            object Summary(Item? weapon, bool offHand, int penalty = 0)
+            object Summary(Item? weapon, bool offHand, int penalty = 0, bool secondary = false)
             {
                 // A context against nobody in particular (no situation: flanking, unseen ...), as the sheet shows it.
                 var s = ForkWeaponEnds.Of(w, rules.Stats(weapon), c.WieldSize, offHand);
                 AttackContext Context(bool highRolls) => new()
                 {
                     World = w, Attacker = c, Target = c, Dice = new FixedDice(highRolls), Weapon = weapon, OffHand = offHand,
-                    Ranged = s.Ranged, Thrown = s.Thrown, CreatureWeapon = s.Creature, Penalty = penalty,
+                    Ranged = s.Ranged, Thrown = s.Thrown, CreatureWeapon = s.Creature, Penalty = penalty, Secondary = secondary,
                 };
                 var low = Context(false);
                 var high = Context(true);
@@ -284,7 +284,7 @@ public static class CharacterRequests
             }
             // Request 749: each natural weapon of the round on its own, with its own penalty and Strength.
             var naturals = rules.PlanRound(c).Where(p => p.Weapon != null && (rules.Stats(p.Weapon).Creature || NaturalWeapons.CountsAs(p.Weapon)))
-                .GroupBy(p => p.Weapon).Select(g => Summary(g.Key, false, g.First().Penalty)).ToArray();
+                .GroupBy(p => p.Weapon).Select(g => Summary(g.Key, false, g.First().Penalty, g.First().Secondary)).ToArray();
             return new { main = Summary(main, false), off = off != null ? Summary(off, true) : null, naturals };
         }
         catch (Exception e) when (e is not OutOfMemoryException)

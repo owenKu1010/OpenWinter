@@ -26,7 +26,7 @@ namespace OpenWinter.Game.Combat;
 /// A creature with the local int <see cref="MultiattackLocal"/> (Multiattack, MM p.304) takes -2 on its secondary
 /// natural attacks instead of -5, from the slots and from fork_natural alike.</para>
 /// </summary>
-public static class NaturalWeapons
+public static partial class NaturalWeapons
 {
     public const string Table = "fork_natural";
     public const int SecondaryPenalty = 5;
@@ -165,7 +165,7 @@ public static class NaturalWeapons
     const int HalfStrength = 1, FullStrength = 2, MoreStrength = 3;
 
     /// <summary>Fixed is the dice of the row's Dice7 cell for the creature's size (NdM as N * 1000 + M; 0: none), StrHalves its Strength in halves (0: the usual).</summary>
-    public sealed record Kind(int Row, int Count, bool Secondary, int Armed, bool Iterative = false, int Extra = 0, int Steps = 0, int Fixed = 0, int StrHalves = 0, ForkCombatGrants.NaturalSpec? Spec = null);
+    public sealed record Kind(int Row, int Count, bool Secondary, int Armed, bool Iterative = false, int Extra = 0, int Steps = 0, int Fixed = 0, int StrHalves = 0, ForkCombatGrants.NaturalSpec? Spec = null, bool Granted = false);
 
     static readonly ConditionalWeakTable<World, Dictionary<(int, int, int, int, int), Item>> Made = new();
 
@@ -197,21 +197,32 @@ public static class NaturalWeapons
         return list;
     }
 
-    /// <summary>Adds the slotless attacks to a round made of the creature weapons in the slots.</summary>
+    /// <summary>
+    /// Adds the slotless attacks to a round made of the creature weapons in the slots: the script's own claws (request 735-4), and
+    /// the natural attacks with limbs the slots don't have. Slots holding only PRC8's unarmed strike are the fists: <see cref="Beside"/>
+    /// gives everything then.
+    /// </summary>
     public static void BesideSlots(World w, Creature c, List<PlannedAttack> list)
     {
         if (!ForkClassRules.Pnp(w)) return;
+        var slots = BodySlots(w, c);
+        if (slots.Count == 0 && list.Any(p => p.Weapon != null && KensaiRules.PrcUnarmed(p.Weapon))) return;
+        int steps = StepUp(w, c, "");
         foreach (var spec in ExtraSpecs(c))
         {
-            var k = new Kind(-1, spec.Count, spec.Secondary, 0, Spec: spec);
+            var k = new Kind(-1, spec.Count, spec.Secondary, 0, Steps: steps, Spec: spec);
             for (int i = 0; i < spec.Count; i++)
                 list.Add(new() { Weapon = MakeOf(w, k, spec.StrHalves > 0 ? spec.StrHalves : spec.Secondary ? HalfStrength : FullStrength), Penalty = spec.Secondary ? SecondaryOf(c) : 0 });
         }
+        list.AddRange(OtherLimbs(w, c, slots));
     }
 
     /// <summary>What the creature's race has, primary attacks first.</summary>
-    public static List<Kind> Of(World w, Creature c)
+    public static List<Kind> Of(World w, Creature c) => Of(w, c, extras: true);
+
+    static List<Kind> Of(World w, Creature c, bool extras)
     {
+        ForkForms.EnsureNaturals(w, c);          // the shape's own are not saved: given again after a load
         var kinds = new List<Kind>();
         var t = w.Resources.TwoDA(Table);
         bool tabletop = ForkClassRules.Pnp(w);
@@ -231,14 +242,16 @@ public static class NaturalWeapons
             for (int r = 0; r < t.RowCount; r++)
                 if (t.Get(r, "Relic") is { Length: > 0 } code && code != "****" && Rules.ForkRelicEffects.Has(w, c, code))
                     kinds.Add(new(r, Math.Max(0, t.GetInt(r, "Count", 1)), t.GetInt(r, "Secondary", 0) != 0, Math.Max(0, t.GetInt(r, "Armed", 0)), t.GetInt(r, "Iterative", 0) != 0, 0, SizeSteps(t, r, c), FixedDice(t, r, c), StrHalves(t, r)));
-        foreach (var spec in ExtraSpecs(c))   // request 735-4
-            kinds.Add(new(-1, spec.Count, spec.Secondary, 0, false, 0, 0, 0, spec.StrHalves, spec));
+        int specSteps = tabletop ? StepUp(w, c, "") : 0;
+        if (extras)
+            foreach (var spec in ExtraSpecs(c))   // request 735-4
+                kinds.Add(new(-1, spec.Count, spec.Secondary, 0, false, 0, specSteps, 0, spec.StrHalves, spec));
         // Granted by a script (request 335): as if the race had it.
         foreach (var g in ForkCombatGrants.NaturalsOf(c))
             if (g.Spec is { } spec)
-                kinds.Add(new(-1, Math.Max(0, spec.Count), spec.Secondary, Math.Max(0, spec.Armed), false, 0, 0, 0, spec.StrHalves, spec));   // request 626: the spec is the row
+                kinds.Add(new(-1, Math.Max(0, spec.Count), spec.Secondary, Math.Max(0, spec.Armed), false, 0, specSteps, 0, spec.StrHalves, spec, Granted: true));   // request 626: the spec is the row
             else if (g.Row < t.RowCount)
-                kinds.Add(new(g.Row, Math.Max(0, t.GetInt(g.Row, "Count", 1)), t.GetInt(g.Row, "Secondary", 0) != 0, Math.Max(0, t.GetInt(g.Row, "Armed", 0)), t.GetInt(g.Row, "Iterative", 0) != 0, g.ExtraDice, Steps(w, t, g.Row, c), FixedDice(t, g.Row, c), StrHalves(t, g.Row)));
+                kinds.Add(new(g.Row, Math.Max(0, t.GetInt(g.Row, "Count", 1)), t.GetInt(g.Row, "Secondary", 0) != 0, Math.Max(0, t.GetInt(g.Row, "Armed", 0)), t.GetInt(g.Row, "Iterative", 0) != 0, g.ExtraDice, Steps(w, t, g.Row, c), FixedDice(t, g.Row, c), StrHalves(t, g.Row), Granted: true));
         return kinds.OrderBy(k => k.Secondary).ToList();
     }
 
@@ -256,6 +269,7 @@ public static class NaturalWeapons
     public static List<(Item Item, int Count, bool Secondary)> Items(World w, Creature c)
     {
         var kinds = Of(w, c).Where(k => k.Count > 0).ToList();
+        if (ForkClassRules.Pnp(w)) kinds = NotInSlots(w, c, kinds);
         bool only = kinds.Count == 1 && kinds[0].Count == 1;
         return kinds.Select(k => (MakeOf(w, k, k.StrHalves > 0 ? k.StrHalves : k.Secondary ? HalfStrength : only ? MoreStrength : FullStrength), k.Count, k.Secondary)).ToList();
     }
@@ -313,14 +327,24 @@ public static class NaturalWeapons
         // PRC8 puts a monk's or brawler's unarmed strike in a creature weapon slot: that is the fist, and the natural weapons still follow it.
         if (creature.Any(x => !KensaiRules.PrcUnarmed(x)) || (main != null && rules.Stats(main).Ranged)) yield break;
         bool struck = main == null && Fist(w, rules, c) != null;          // an Iterative one is already the round's weapon
-        foreach (var k in kinds)
+        // Beside a weapon in hand, the slots' own bite or tail already strikes (SlotsBesideHeld).
+        var held = main != null && ForkClassRules.Pnp(w) ? BodySlots(w, c).Select(s => s.Limb).Where(l => !IsArm(l)).ToHashSet() : [];
+        foreach (var k in kinds.Where(k => held.Count == 0 || !Covered(held, LimbOf(w, k))))
             for (int i = 0; i < (main == null ? k.Iterative && struck ? 0 : k.Count : k.Armed); i++)
                 yield return new() { Weapon = MakeOf(w, k, k.StrHalves > 0 ? k.StrHalves : HalfStrength), Penalty = SecondaryOf(c) };
     }
 
-    /// <summary>The weapon of a single attack (an attack of opportunity): the main hand's, else the first natural one, else the fist (null).</summary>
-    public static Item? Single(World w, CreatureCombatRules rules, Creature c) =>
-        rules.Weapons(c).Main ?? Round(w, rules, c, 0, single: true)?[0].Weapon ?? Fist(w, rules, c);
+    /// <summary>
+    /// The weapon of a single attack (an attack of opportunity): the main hand's, else (tabletop rules) the primary creature
+    /// weapon of the slots, else the first natural one, else the fist (null).
+    /// </summary>
+    public static Item? Single(World w, CreatureCombatRules rules, Creature c)
+    {
+        var (main, _, creature) = rules.Weapons(c);
+        if (main != null) return main;
+        if (creature.Count > 0 && ForkClassRules.Pnp(w) && PrimarySlot(w, c, creature) is { } slot) return slot;
+        return Round(w, rules, c, 0, single: true)?[0].Weapon ?? Fist(w, rules, c);
+    }
 
     public static bool Is(Item? weapon) => weapon != null && weapon.Locals.Ints.ContainsKey(StrengthLocal);
 
@@ -388,11 +412,13 @@ public static class NaturalWeapons
     public const string StepLocal = "OW_NATURAL_STEP", StepTable = "fork_naturalup";
 
     /// <summary>The steps up for this row: the creature's local int <see cref="StepLocal"/> (every natural weapon), and the rows of fork_naturalup.2da (Feat the creature has; Kind the row's Kind cell it is for, **** all of them; Steps, 1 if blank).</summary>
-    public static int StepUp(World w, Creature c, TwoDA natural, int row)
+    public static int StepUp(World w, Creature c, TwoDA natural, int row) => StepUp(w, c, natural.Get(row, "Kind").Trim());
+
+    /// <summary>The same for a natural weapon that has no row (a creature weapon in a slot, a script's spec), by its kind ("": only the rows for all of them).</summary>
+    public static int StepUp(World w, Creature c, string kind)
     {
         int steps = c.Locals.Ints.GetValueOrDefault(StepLocal);
         var up = w.Resources.TwoDA(StepTable);
-        string kind = natural.Get(row, "Kind").Trim();
         for (int i = 0; i < up.RowCount; i++)
         {
             if (!up.IsEmpty(i, "Feat") && !CreatureRules.HasFeat(w, c, up.GetInt(i, "Feat", -1), ignoreUses: true)) continue;
@@ -465,20 +491,21 @@ public static class NaturalWeapons
 
     /// <summary>The weapon of a kind: its fork_natural row's, or the one a script's spec describes (request 626).</summary>
     static Item MakeOf(World w, Kind k, int strength) =>
-        k.Spec is { } spec ? MakeSpec(w, spec, strength) : Make(w, k.Row, strength, k.Extra, k.Steps, k.Fixed);
+        k.Spec is { } spec ? MakeSpec(w, spec, strength, k.Steps) : Make(w, k.Row, strength, k.Extra, k.Steps, k.Fixed);
 
-    static readonly ConditionalWeakTable<World, Dictionary<(ForkCombatGrants.NaturalSpec, int), Item>> MadeSpecs = new();
+    static readonly ConditionalWeakTable<World, Dictionary<(ForkCombatGrants.NaturalSpec, int, int), Item>> MadeSpecs = new();
 
     /// <summary>
     /// A natural weapon from a spec: the dice of its own, an enhancement bonus (equal attack and damage bonus) or the two apart, and energy
     /// dice of a damage type (iprp_damagecost rows, as many as needed for the dice).
     /// </summary>
-    static Item MakeSpec(World w, ForkCombatGrants.NaturalSpec spec, int strength)
+    static Item MakeSpec(World w, ForkCombatGrants.NaturalSpec spec, int strength, int steps = 0)
     {
         var made = MadeSpecs.GetOrCreateValue(w);
-        if (made.TryGetValue((spec, strength), out var item)) return item;
-        item = MakeWeapon(w, spec.BaseItem, spec.NumDice, spec.Die, strength);
-        item.Locals.Strings[DiceLocal] = $"{spec.NumDice}d{spec.Die}";
+        if (made.TryGetValue((spec, strength, steps), out var item)) return item;
+        var (number, faces) = steps == 0 ? (spec.NumDice, spec.Die) : ForkSizeChange.Dice(spec.NumDice, spec.Die, steps);
+        item = MakeWeapon(w, spec.BaseItem, number, faces, strength);
+        item.Locals.Strings[DiceLocal] = $"{number}d{faces}";
         if (spec.AllEnergy > 0) item.Locals.Ints[ItemEnergyLocal] = spec.AllEnergy;
         if (spec.AttackBonus > 0 && spec.AttackBonus == spec.DamageBonus)
             item.Properties.Add(new ItemProperty { Type = CombatK.IpEnhancement, CostTableValue = spec.AttackBonus });
@@ -497,7 +524,7 @@ public static class NaturalWeapons
             item.Properties.Add(new ItemProperty { Type = CombatK.IpDamageBonus, SubType = spec.EnergyType, CostTableValue = row });
             left -= take;
         }
-        return made[(spec, strength)] = item;
+        return made[(spec, strength, steps)] = item;
     }
 
     /// <summary>The iprp_damagecost row for <paramref name="dice"/>d<paramref name="die"/> (0 dice: the flat amount in Die), or 0.</summary>

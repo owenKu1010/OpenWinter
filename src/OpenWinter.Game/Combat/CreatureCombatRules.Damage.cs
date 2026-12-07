@@ -256,6 +256,9 @@ public sealed partial class CreatureCombatRules
         }
         if (s.Creature)
         {
+            // PRC8's unarmed strike is the unarmed strike: the dice a script gave it, and a brawler's fists if better (tabletop rules).
+            bool fist = a.Weapon != null && ForkClassRules.Pnp(_w) && KensaiRules.PrcUnarmed(a.Weapon);
+            if (fist && c.Locals.Strings.GetValueOrDefault(UnarmedDiceLocal) is { Length: > 0 } said && ForkAging.Dice(said) is { } saidDice) return (saidDice.Count, saidDice.Faces);
             // request 409: a natural weapon of fork_natural says its own dice (a table row of the book, not just what iprp_monstcost lists)
             if (a.Weapon?.Locals.Strings.GetValueOrDefault(NaturalWeapons.DiceLocal) is { Length: > 0 } own && ForkAging.Dice(own) is { } ownDice) return (ownDice.Count, ownDice.Faces);
             int best = 0;
@@ -270,7 +273,13 @@ public sealed partial class CreatureCombatRules
             if (pick != null)
             {
                 var t = _w.Resources.TwoDA("iprp_monstcost");
-                return (t.GetInt(pick.CostTableValue, "NumDice"), t.GetInt(pick.CostTableValue, "Die"));
+                var own2 = (Count: t.GetInt(pick.CostTableValue, "NumDice"), Die: t.GetInt(pick.CostTableValue, "Die"));
+                if (fist) return BrawlerRules.Better(_w, c, own2);
+                // Improved Natural Attack on a creature weapon of the slots (the virtual ones were made with it).
+                if (a.Weapon != null && !NaturalWeapons.Is(a.Weapon) && ForkClassRules.Pnp(_w)
+                    && NaturalWeapons.StepUp(_w, c, a.Weapon.Locals.Strings.GetValueOrDefault(ForkTemplates.HitKindLocal) ?? "") is not 0 and var up)
+                    return ForkSizeChange.Dice(own2.Count, own2.Die, up);
+                return own2;
             }
         }
         // Shield spikes make the bash one die larger (PHB table 7-5: light spiked shield 1d4, heavy 1d6 for a Medium wielder).
@@ -316,6 +325,7 @@ public sealed partial class CreatureCombatRules
         }
         if (NaturalWeapons.Strength(a.Weapon, str) is { } natural) return natural;
         if (str <= 0) return str;
+        if (a.Secondary) return str / 2;
         if (a.OffHand) return str / 2;
         if (!s.Unarmed && !s.Creature && a.Weapon != null && Weapons(c) is var (_, offHand, _) && ForkClassRules.UncannyBlow(_w, c, a.Weapon, offHand)) return str * 2;
         if (SoulknifeRules.TwoHanded(_w, c, a.Weapon) is { } blade) return blade ? str * 3 / 2 : str;   // a mind blade is its wielder's size
@@ -580,13 +590,13 @@ public sealed partial class CreatureCombatRules
     public int DamagePower(AttackContext a, WeaponStats s)
     {
         int e = Math.Max(Math.Max(Enhancement(a), EnchantArrow(a)), AntiPaladinRules.ProfanePower(a));
-        if (s.Unarmed || KensaiRules.KiFocused(a))
+        if (s.Unarmed || a.Unarmed || KensaiRules.KiFocused(a))
         {
             var c = a.Attacker;
             int ki = Has(c, CombatK.FeatEpicKiStrike5) ? 5 : Has(c, CombatK.FeatEpicKiStrike4) ? 4 : Has(c, CombatK.FeatKiStrike3) ? 3
                 : Has(c, CombatK.FeatKiStrike2) ? 2 : Has(c, CombatK.FeatKiStrike) ? 1 : 0;
             e = Math.Max(e, ki);
-            if (s.Unarmed) e = Math.Max(e, BrawlerRules.FistPower(_w, c));
+            if (s.Unarmed || a.Unarmed) e = Math.Max(e, BrawlerRules.FistPower(_w, c));
             // By the book a 16th-level monk's fists are adamantine: a golem's damage reduction (its hide is +5 to +7) doesn't stop them.
             if (_w.Pnp(PnpRule.AdamantineFists) && Has(c, CombatK.FeatKiStrike3) && a.Target is Creature { Race: CombatK.RaceConstruct }) e = Math.Max(e, 7);
         }

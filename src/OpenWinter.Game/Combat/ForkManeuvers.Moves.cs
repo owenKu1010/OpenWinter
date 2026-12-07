@@ -163,7 +163,7 @@ public sealed partial class CombatSystem
         AttackContext? last = null;
         if (plan == null || plan.Count == 0)
         {
-            var a = last = Rules.Context(c, target, r.Weapons(c).Main, false, Dice);
+            var a = last = Rules.Context(c, target, NaturalWeapons.Melee(_world, r, c), false, Dice);
             a.Modifier += bonus - ForkPsiClassRules.SidestepBonus(_world, a);
             (a.ExtraDice, a.ExtraFlat) = (charge.Dice, charge.Flat);
             a.ExtraDamage += extra;
@@ -177,6 +177,7 @@ public sealed partial class CombatSystem
         {
             var a = last = Rules.Context(c, target, plan[i].Weapon, plan[i].OffHand, Dice);
             a.Penalty = plan[i].Penalty;
+            a.Secondary = plan[i].Secondary;
             a.Modifier += bonus - ForkPsiClassRules.SidestepBonus(_world, a);
             if (i == 0) (a.ExtraDice, a.ExtraFlat, a.MountedCharge) = (charge.Dice, charge.Flat, MountedChargeExtra(c, a.Weapon));
             a.ExtraDamage += extra;
