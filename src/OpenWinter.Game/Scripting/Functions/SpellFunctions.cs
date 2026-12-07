@@ -86,11 +86,17 @@ static class SpellFunctions
     /// The second step of a PRC spellbook cast: its radial spell's script (prc_*_sp_gen) has already conjured and
     /// spent the use, and orders the real spell as a cheat cast without asking for it to be instant. Played in full it
     /// animates and queues a second time, so it is released at once and kept off the queue display. A deliberate special
-    /// case for PRC content; the original has not been compared.
+    /// case for PRC content; the original has not been compared. PRC's invocations do the same: the radial spell's
+    /// script (inv_war_generic, inv_dfa_generic, inv_drg_generic) calls UseInvocation, which orders the invocation as a
+    /// cheat cast that isn't instant (player report 12-07: eldritch spear and glaive, Dragonfire Adept's invocations,
+    /// played the cast twice).
     /// </summary>
     static bool PrcSpellbookRelease(Call c, bool cheat) =>
         cheat && c.Thread.Program.Name is { } name
-        && name.StartsWith("prc_", StringComparison.OrdinalIgnoreCase) && name.EndsWith("_sp_gen", StringComparison.OrdinalIgnoreCase);
+        && (name.StartsWith("prc_", StringComparison.OrdinalIgnoreCase) && name.EndsWith("_sp_gen", StringComparison.OrdinalIgnoreCase)
+            || PrcInvocationWrappers.Contains(name));
+
+    static readonly HashSet<string> PrcInvocationWrappers = new(StringComparer.OrdinalIgnoreCase) { "inv_war_generic", "inv_dfa_generic", "inv_drg_generic" };
 
     [NwFunc("ActionCastSpellAtLocation")]
     static object? CastAtLocation(Call c)
