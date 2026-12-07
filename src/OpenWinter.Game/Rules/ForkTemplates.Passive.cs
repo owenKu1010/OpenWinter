@@ -38,6 +38,32 @@ public sealed partial class ForkTemplates
         return percent;
     }
 
+    /// <summary>BreathDCAbility (request 696; Str ... Cha): the ability the creature's templates figure its breath weapon's save DC with, in place of Constitution; -1: none.</summary>
+    public static int BreathDcAbility(World w, Creature c)
+    {
+        string[] names = ["Str", "Dex", "Con", "Int", "Wis", "Cha"];
+        foreach (int row in Rows(w, c))
+            if (Array.FindIndex(names, n => n.Equals(Cell(w, row, "BreathDCAbility"), StringComparison.OrdinalIgnoreCase)) is >= 0 and var ability) return ability;
+        return -1;
+    }
+
+    /// <summary>What a breath weapon's script (spells.2da ForkBreath), figuring its DC with Constitution, has to be moved by (<see cref="BreathDcAbility"/>).</summary>
+    public static int BreathDcShift(World w, GameObject? creator, int spell)
+    {
+        if (creator is not Creature c || spell < 0 || BreathDcAbility(w, c) is not (>= 0 and var ability)
+            || Spells.SpellTable.Table(w).GetInt(spell, ForkQuickBreath.Column, 0) == 0) return 0;
+        return CreatureRules.AbilityModifier(w, c, ability) - CreatureRules.AbilityModifier(w, c, NwRules.AbilityCon);
+    }
+
+    /// <summary>A template with damage reduction something/magic is in force: the creature's natural weapons count as magic against damage reduction (MM glossary, Damage Reduction; request 696).</summary>
+    public static bool MagicNatural(World w, Creature c)
+    {
+        int hd = Math.Max(1, c.TotalLevel);
+        foreach (int row in Rows(w, c))
+            if (Banded(Cell(w, row, "DR"), hd) > 0 && (BandedText(Cell(w, row, "DRBypass"), hd) ?? "").Contains("magic", StringComparison.OrdinalIgnoreCase)) return true;
+        return false;
+    }
+
     static readonly (string Name, string Letter)[] Schools =
         [("abjuration", "A"), ("conjuration", "C"), ("divination", "D"), ("enchantment", "E"), ("evocation", "V"), ("illusion", "I"), ("necromancy", "N"), ("transmutation", "T")];
 

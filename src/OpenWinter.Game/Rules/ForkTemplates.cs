@@ -728,7 +728,7 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
     }
 
     /// <summary>Takes the template off: its effects, the feats it gave, the type it made. 1 done, 0 it hadn't it.</summary>
-    public static int Remove(World w, Creature c, string label)
+    public static int Remove(World w, Creature c, string label, string? successor = null)
     {
         var list = Of(c);
         string? own = list.FirstOrDefault(l => string.Equals(l, label.Trim(), StringComparison.OrdinalIgnoreCase));
@@ -740,7 +740,7 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
         int row = Row(w, own);
         RemoveEffects(w, c, own);
         ReleaseMaster(w, c, own);                                 // request 594
-        ForkTemplatePick.Release(w, c, own);                      // request 591
+        ForkTemplatePick.Release(w, c, own, successor);           // request 591; 696: the next stage keeps its groups' picks
         ReleaseAlignment(w, c, own, row, list);                   // only if nothing has moved it since
         string featsKey = FeatsLocalPrefix + own.ToUpperInvariant();
         foreach (var s in List(c.Locals.Strings.GetValueOrDefault(featsKey) ?? ""))

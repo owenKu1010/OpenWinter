@@ -180,7 +180,7 @@ public static class ForkTemplateClass
             foreach (var label in mine)
                 if (!string.Equals(label, want, StringComparison.OrdinalIgnoreCase) && given.Contains(label, StringComparer.OrdinalIgnoreCase))
                 {
-                    ForkTemplates.Remove(w, c, label);
+                    ForkTemplates.Remove(w, c, label, want);
                     given.RemoveAll(g => string.Equals(g, label, StringComparison.OrdinalIgnoreCase));
                     changed = true;
                 }
@@ -193,6 +193,7 @@ public static class ForkTemplateClass
         if (!changed) return;
         if (given.Count > 0) c.Locals.Strings[GivenLocal] = string.Join(';', given); else c.Locals.Strings.Remove(GivenLocal);
         c.Locals.Touch(GivenLocal);
+        if (c.IsPC && ForkTemplatePick.Open(w, c)) Requests.RacePickRequests.Notify(w, c);   // request 696: a new stage may ask for more
     }
 
     /// <summary>The kind chosen, then the stage laid at once for a character that already has levels (a repair); harmless otherwise.</summary>

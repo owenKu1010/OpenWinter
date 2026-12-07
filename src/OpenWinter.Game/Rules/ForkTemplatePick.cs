@@ -127,15 +127,28 @@ public static class ForkTemplatePick
             foreach (var o in g.Options.Take(g.Count - Picked(c, g.Id).Count)) Choose(w, c, g.Id, o.Key);
     }
 
-    /// <summary>The template is gone: what its groups picked goes with it (the option rows are taken off, the picks forgotten).</summary>
-    public static void Release(World w, Creature c, string template)
+    /// <summary>
+    /// The template is gone: what its groups picked goes with it (the option rows are taken off, the picks forgotten).
+    /// Request 696: with a successor (a template class moving to another stage) a group the successor also has keeps the picks it still offers, up to its Count;
+    /// a successor with a larger Count opens a finished group again.
+    /// </summary>
+    public static void Release(World w, Creature c, string template, string? successor = null)
     {
-        foreach (var r in Read(w).Where(r => r.Template.Equals(template, StringComparison.OrdinalIgnoreCase)).GroupBy(r => r.Group))
+        var all = Read(w);
+        foreach (var r in all.Where(r => r.Template.Equals(template, StringComparison.OrdinalIgnoreCase)).GroupBy(r => r.Group))
         {
-            string key = Local + r.Key;
-            foreach (var picked in (c.Locals.Strings.GetValueOrDefault(key) ?? "").Split(new[] { ',', ';' }, StringSplitOptions.RemoveEmptyEntries))
-                if (r.Any(x => x.Row.Equals(picked.Trim(), StringComparison.OrdinalIgnoreCase)) && ForkTemplates.Has(c, picked.Trim())) ForkTemplates.Remove(w, c, picked.Trim());
-            if (c.Locals.Strings.Remove(key)) c.Locals.Touch(key);
+            string key = Local + r.Key, text = c.Locals.Strings.GetValueOrDefault(key) ?? "";
+            var next = successor == null ? [] : all.Where(x => x.Group == r.Key && x.Template.Equals(successor, StringComparison.OrdinalIgnoreCase)).ToList();
+            var keep = new List<string>();
+            foreach (var picked in Picked(c, r.Key))
+            {
+                if (next.Count > 0 && next[0].Count > keep.Count && next.Any(x => (x.Row.Length > 0 ? x.Row : x.Feat.ToString()).Equals(picked, StringComparison.OrdinalIgnoreCase))) keep.Add(picked);
+                else if (r.Any(x => x.Row.Equals(picked, StringComparison.OrdinalIgnoreCase)) && ForkTemplates.Has(c, picked)) ForkTemplates.Remove(w, c, picked);
+            }
+            bool early = (text.StartsWith("-", StringComparison.Ordinal) || text.EndsWith(";", StringComparison.Ordinal)) && next.Count > 0 && next[0].Count <= r.First().Count;
+            string rest = keep.Count > 0 ? string.Join(",", keep) + (early ? ";" : "") : early ? "-" : "";
+            if (rest.Length > 0) Set(c, r.Key, rest);
+            else if (c.Locals.Strings.Remove(key)) c.Locals.Touch(key);
         }
     }
 }
