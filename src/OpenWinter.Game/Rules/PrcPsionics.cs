@@ -187,8 +187,14 @@ public static class PrcPsionics
         return sum;
     }
 
-    public static int ManifesterLevel(World w, Creature c, int cls) =>
-        CreatureRules.ClassLevel(c, cls) is > 0 and var own ? Math.Max(1, own + PrestigeLevels(w, c, cls) - ForkLegacyCost.ManifesterLevel(c)) : 0;
+    public static int ManifesterLevel(World w, Creature c, int cls)
+    {
+        int own = CreatureRules.ClassLevel(c, cls);
+        if (own <= 0) return 0;
+        int level = own + PrestigeLevels(w, c, cls);
+        level += ForkPsionics.PracticedManifester(w, c, cls, level);   // psi_inc_core PracticedManifesting (player report 12-07)
+        return Math.Max(1, level - ForkLegacyCost.ManifesterLevel(c));
+    }
 
     public static int MaxPoints(World w, Creature c)
     {
