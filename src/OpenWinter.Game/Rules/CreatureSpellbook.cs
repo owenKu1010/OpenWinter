@@ -463,6 +463,7 @@ public static partial class CreatureRules
         int items = 0;
         foreach (var (_, _, p) in EquippedProperties(c))
             if (p.Type == NwRules.IpBonusSpellSlot && p.SubType == cls && p.CostTableValue == level) items++;
+        items += LegacyAbilities.WizardrySlots(w, c, cls, level, slots);   // request 694: a legacy item's wizardry
         int script = c.Overrides?.BonusSpells.GetValueOrDefault((ClassIndex(c, cls), level)) ?? 0;
         // Extra slots the creature chose for a level it can cast (fork_extraslot: the Wonderworker's).
         int chosen = ForkSpellLists.ChosenSlots(c, cls, level);

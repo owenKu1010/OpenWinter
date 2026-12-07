@@ -347,12 +347,14 @@ public static partial class LegacyAbilities
     /// </summary>
     public static void Apply(World w, Creature c)
     {
-        if (ItemOf(w, c) is not { } item) return;
+        if (ItemOf(w, c) is not { } item) { Granted(w, c, []); return; }
         ForkLegacyCost.Update(w, c);                      // request 697: a ritual just done has its levels paid first
         var effects = w.System<EffectSystem>();
         var open = List(w, c, item).Where(e => e.Open).ToList();
-        StripExchanged(w, c, item);
+        Granted(w, c, c.Equipment.ContainsValue(item) ? open : []);
+        var kept = StripExchanged(w, c, item);
         var wanted = Properties(w, item, open);
+        wanted.AddRange(kept);
         var had = item.Properties.Where(p => p.Tag == PropertyTag).ToList();
         if (!had.Select(Key).Order().SequenceEqual(wanted.Select(Key).Order()))
         {
@@ -382,6 +384,8 @@ public static partial class LegacyAbilities
     /// <summary>"1/N": a step of 1 up to N; "table": a step up to +5.</summary>
     static int Cap(string param2) => param2.Split('/') is [_, var n] && int.TryParse(n, out int cap) ? cap : MaxEnhancement;
 
+    static readonly string[] Energies = ["ACID", "COLD", "ELECTRICAL", "FIRE", "SONIC"];
+
     static int Number(string text, int otherwise) => int.TryParse(text, out int n) ? n : otherwise;
 
     static List<ItemProperty> Properties(World w, Item item, List<Entry> open)
@@ -408,8 +412,8 @@ public static partial class LegacyAbilities
             {
                 case "skill" when choice >= 0: list.Add(Property(w, k["ITEM_PROPERTY_SKILL_BONUS"], choice, Number(e.Ability.Param2, 5))); break;
                 case "ability" when choice >= 0: list.Add(Property(w, k["ITEM_PROPERTY_ABILITY_BONUS"], choice, Number(e.Ability.Param2, 2))); break;
-                case "energy_resist" when choice >= 0:
-                    list.Add(Property(w, k["ITEM_PROPERTY_DAMAGE_RESISTANCE"], choice, Number(e.Ability.Param2, 5) / 5));   // iprp_resistcost: a row each 5
+                case "energy_resist" when choice >= 0 && choice < Energies.Length:   // the maker's 0-4, in the order of LegacyDiscovery.EnergyNames
+                    list.Add(Property(w, k["ITEM_PROPERTY_DAMAGE_RESISTANCE"], k["IP_CONST_DAMAGETYPE_" + Energies[choice]], Number(e.Ability.Param2, 5) / 5));   // iprp_resistcost: a row each 5
                     break;
                 case "immune_poison": list.Add(Property(w, k["ITEM_PROPERTY_IMMUNITY_MISCELLANEOUS"], k["IP_CONST_IMMUNITYMISC_POISON"], -1)); break;
                 case "save_mind":
@@ -426,24 +430,91 @@ public static partial class LegacyAbilities
         return list;
     }
 
-    /// <summary>PRC8 gives its constant abilities as properties (fork_legacy_ability's Prop): an exchanged one's is taken off the item and the skin.</summary>
-    static void StripExchanged(World w, Creature c, Item item)
+    /// <summary>
+    /// PRC8 gives its constant abilities as properties on the item or the skin (fork_legacy_ability's Prop), added up and raised level
+    /// by level through its composite bonuses. So for every kind of property one of whose abilities was exchanged, what PRC8 left of it
+    /// is taken off (the whole value, or the difference its composite makes after one was removed), and the best of the abilities of
+    /// that kind still held is put back by the engine (returned here). Properties on ammunition and the neck slot are left alone.
+    /// </summary>
+    static List<ItemProperty> StripExchanged(World w, Creature c, Item item)
     {
-        var gone = Slots(w, item).Where(s => Changed(w, c, item, SwapLocal + s.Index) > 0)
-            .Select(s => Read(w, s.Row)).Where(a => a is { Kind: "PRC" } && a.Prop.Length > 0).Select(a => a!.Prop.Split(',')).ToList();
-        if (gone.Count == 0) return;
-        var effects = w.System<EffectSystem>();
-        foreach (var holder in new[] { item, c.Equipment.GetValueOrDefault(EquipSlot.CreatureArmour) })
+        var kept = new List<ItemProperty>();
+        var rows = new List<(int[] V, bool Gone, bool Open)>();
+        foreach (var (i, row, level) in Slots(w, item))
         {
-            if (holder == null) continue;
-            foreach (var f in gone)
+            if (Read(w, row) is not { Kind: "PRC" } a || a.Prop.Length == 0) continue;
+            var v = a.Prop.Split(',').Select(x => Number(x.Trim(), int.MinValue)).ToArray();
+            if (v.Length >= 4) rows.Add((v, Changed(w, c, item, SwapLocal + i) > 0, IsOpen(w, c, level) && ForkLegacyCost.Allows(w, c, item, level)));
+        }
+        var effects = w.System<EffectSystem>();
+        var holders = new[] { item, c.Equipment.GetValueOrDefault(EquipSlot.CreatureArmour) };
+        foreach (var kind in rows.GroupBy(r => (Type: r.V[0], Sub: r.V[1], Table: r.V[2])).Where(g => g.Any(r => r.Gone)))
+        {
+            var values = kind.Select(r => r.V[3]).ToHashSet();
+            foreach (var high in kind.Select(r => r.V[3]))
+                foreach (var low in kind.Select(r => r.V[3]))
+                    if (low > 0 && high > low) values.Add(high - low);
+            foreach (var holder in holders)
             {
-                var v = f.Select(x => Number(x.Trim(), int.MinValue)).ToArray();
-                if (v.Length < 4) continue;
-                foreach (var p in holder.Properties.Where(p => p.Tag != PropertyTag && p.Type == v[0] && p.SubType == v[1] && p.CostTable == v[2] && p.CostTableValue == v[3]).ToList())
+                if (holder == null) continue;
+                foreach (var p in holder.Properties.Where(p => p.Tag != PropertyTag && p.Type == kind.Key.Type && p.SubType == kind.Key.Sub
+                             && p.CostTable == kind.Key.Table && values.Contains(p.CostTableValue)).ToList())
                     effects.RemoveItemProperty(holder, p);
             }
+            if (kind.Where(r => !r.Gone && r.Open).OrderByDescending(r => r.V[3]).FirstOrDefault() is { V: { } best })
+                kept.Add(new ItemProperty
+                {
+                    Type = best[0], SubType = best[1], CostTable = best[2], CostTableValue = best[3], Param1 = best.Length > 4 ? best[4] : -1,
+                    Param1Value = best.Length > 5 ? best[5] : -1, OnItem = true, Tag = PropertyTag,
+                });
         }
+        return kept;
+    }
+
+    // ------------------------------------------------------------------ what no item property says
+
+    /// <summary>On the creature: the spell levels (bits) a wizardry ability doubles now.</summary>
+    public const string WizardryLocal = "OW_LEG_WIZ";
+    /// <summary>The tag of the damage reduction against ranged attacks.</summary>
+    public const string ReductionTag = "OW_LEGACY_DR";
+
+    /// <summary>Wizardry (list F to I) doubles the arcane slots a day of one spell level: the table's number again.</summary>
+    public static int WizardrySlots(World w, Creature c, int cls, int level, int tableSlots) =>
+        c.Locals.Ints.Count != 0 && level is >= 0 and < 31 && (c.Locals.Ints.GetValueOrDefault(WizardryLocal) & 1 << level) != 0
+        && w.Resources.TwoDA("classes").GetInt(cls, "Arcane") != 0 ? tableSlots : 0;
+
+    /// <summary>Wizardry and the reduction against ranged weapons, from the abilities of the item worn (none when it isn't).</summary>
+    static void Granted(World w, Creature c, List<Entry> worn)
+    {
+        int levels = 0, reduction = 0;
+        foreach (var e in worn.Where(e => e.Ability.Kind == "PROP"))
+        {
+            if (e.Ability.Param1 == "wizardry" && Number(e.Ability.Param2, 0) is > 0 and < 10 and var circle) levels |= 1 << circle;
+            if (e.Ability.Param1 == "dr_ranged") reduction = Math.Max(reduction, Number(e.Ability.Param2, 10));
+        }
+        if (levels != c.Locals.Ints.GetValueOrDefault(WizardryLocal))
+        {
+            if (levels == 0) c.Locals.Ints.Remove(WizardryLocal); else c.Locals.Ints[WizardryLocal] = levels;
+            c.Locals.Touch(WizardryLocal);
+            w.MarkChanged(c);
+        }
+        var effects = w.System<EffectSystem>();
+        var had = c.Effects.FirstOrDefault(x => x.Tag == ReductionTag);
+        if (had != null && had.Ints[0] == reduction) return;
+        if (had != null) effects.RemoveWhere(c, x => x.Tag == ReductionTag);
+        if (reduction <= 0) return;
+        var k = EffectConstants.Of(w);
+        var against = new Effect { Type = k["EFFECT_TYPE_DAMAGE_REDUCTION"], SubType = k.Supernatural, Creator = c.Id, Tag = ReductionTag };
+        against.Ints[0] = reduction;
+        against.Ints[1] = k["DAMAGE_POWER_PLUS_ONE"];   // overcome by magic
+        against.Ints[3] = 1;                            // ranged attacks only
+        effects.Apply(against, k.Permanent, c, 0);
+    }
+
+    /// <summary>After an item came off: what only a legacy item worn gives goes with it.</summary>
+    public static void Unworn(World w, Creature c, Item item)
+    {
+        if (!c.IsDestroyed && !c.Destroying && Slots(w, item).Count > 0) w.After(0.5, () => { if (!c.IsDestroyed) Apply(w, c); });
     }
 
     /// <summary>After something that has PRC8 hand its legacy abilities out again (putting the item on, a level, a ritual): once its scripts are done.</summary>

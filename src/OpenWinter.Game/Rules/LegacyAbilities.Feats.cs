@@ -80,6 +80,28 @@ public static partial class LegacyAbilities
         return "";
     }
 
+    /// <summary>The feats whose lasting choice that ability already is (for the client to offer only those).</summary>
+    public static string[] Chosen(World w, Creature c, int index) =>
+        index < LentIndex && ItemOf(w, c) is { } item
+            ? new[] { "channel", "curative", "empower", "quicken" }.Where(f => Picked(w, c, item, Choice(f)!.Value.Local, index)).ToArray()
+            : [];
+
+    /// <summary>A use of one of PRC8's feats was spent: Curative Legacy heals for the ability it stands for (not when it was channelled).</summary>
+    public static void FeatUsed(World w, Creature c, int feat)
+    {
+        Item? item = null;
+        foreach (var worn in c.Equipment.Values)
+            if (worn.Locals.Strings.ContainsKey(HolderLocal)) { item = worn; break; }
+        if (item == null) return;
+        foreach (var (i, row, level) in Slots(w, item))
+            if (Picked(w, c, item, CurativePick, i) && Changed(w, c, item, SwapLocal + i) == 0 && Changed(w, c, item, UsedLocal + i) == 0
+                && PrcFeat(w, row) == feat && HasLegacyFeat(w, c, LabelCurative))
+            {
+                HitPoints.Heal(w, c, Tier(level) switch { 1 => 5, 2 => 10, _ => 25 });
+                return;
+            }
+    }
+
     // ------------------------------------------------------------------ channel
 
     /// <summary>Channel Legacy: an immediate action spends all of a full daily ability for +2/+4/+6 on attacks, saves and checks until the next turn.</summary>

@@ -904,6 +904,7 @@ public sealed partial class InventorySystem : IWorldSystem
         OpenWinter.Game.Rules.ForkCcohMisc.WeaponMoved(_world, c, item, slot >= 0);   // 459: the sheath or quiver model
         Changed(c);
         _world.MarkChanged(c);
+        if (slot < 0) Game.Rules.LegacyAbilities.Unworn(_world, c, item);   // request 694
         if (_world.Output == null || c.Area == null) return;
         object? visual = null;
         if (slot >= 0 && !item.HiddenWhenEquipped)
