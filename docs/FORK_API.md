@@ -19,6 +19,7 @@
 
 | ApiLevel | 内容 |
 |---|---|
+| 311 | 需求 583（高等飞行物品，Sharn，K2）：穿在身上的物品给穿戴者飞行：物品整数 `OW_FLY_SPEED`（尺）、`OW_FLY_MAN`（机动 1–5，空＝用生物自己的）；穿戴者按自己的速度和所穿物品的最好者飞（HasWings、WingSpeed、Maneuver 都算进去）。区域字符串 `OW_MANIFEST_ZONE`（显能区域名，如 Sharn 整个区域）等于物品字符串 `OW_FLY_ZONE` 时，该物品的速度乘 `OW_FLY_ZONE_PCT` 百分比（空＝150）。脱下就没了，不存档。没做：每日次数限制（脚本用物品激活自己管），物品给悬停。 |
 | 310 | 需求 573（战斗警觉，PHB2 第 76 页，G2）：在战斗专注中、有战斗警觉专长（26021）、COMBATFORMS 选新版时，看得到相邻（中心 7.5 尺内，斜角格也算）活着的生物的确切目前／最大生命值：目标框（HUD 的 target）直接带数字；脚本问 `OpenWinter.CanSeeExactHitPoints`（`OW_CanSeeExactHitPoints(观看者, 生物)`）。需求 600（种族直接给灵能力量，完全灵能第 149 页螳螂人，B2）：`fork_psigrant` 加选填栏 Race（racialtypes 列号；Class 空时用）、Uses（每日次数，空＝1；没有显能职业就没有灵能点可花）、ManifesterLevel（`HD/2` 或 `HALF`＝生命骰的一半至少 1，数字，空＝生命骰）、DcAbility（0 力量…5 魅力，空＝魅力）；Level 在这种列里是生命骰数。种族列照 `fork_spelllike` 的办法变成类法术能力（进法术书的特殊能力、能施放、`GetHasSpell` 数得到、休息恢复，约每秒对一次，不存档），施放时把显能者等级写进生物整数 `OW_PSI_ML`、位阶写进 `OW_PSI_LEVEL`，灵能脚本照读。旧资料（有 Class 的列）照读不变；只在 PnP。 |
 | 296 | 需求 585（次级法纹的使用限制，MoE 第 122 页，K2）：物品有整数 OW_SCHEMA（该法纹法术的环数，由做它的脚本写）时，只有「它的施放法术在自己某个职业的法术列表上（或职业额外法术列表给的使用权）」且「读得懂」的生物能激活：读懂＝法术辨识检定 DC 20＋环数，过一次就记在物品上（OW_SCHEMA_READ 记生物号），失败后要法术辨识加值比上次失败时更高才能再试（OW_SCHEMA_FAIL_<生物号>）。只在书上规则（PnP）。没有新脚本函数，不影响旧存档。需求 585 |
 | 295 | 需求 534（符文环 Craft Rune Circle，石之族裔第 168 页，K2）：脚本在地上刻一个固定的魔法圆：`OpenWinter.RuneCircleCreate`（造者、位置、fork_runecircle 的 Label、半径尺数，回置放物；造者种族不符、没这个环＝无效对象）。圆是标签 OW_RUNECIRCLE 的置放物，随区域存档，有生命值（表的 HP 栏，默认 60），被毁效果就没了，能被看见、攻击。站在圆里的生物（Races 栏指定的种族，空＝人人）每秒得到它的效果，走出去或圆被毁就拿掉，效果打 OW_RUNE_<Label> 标签。表 `fork_runecircle`：Label、Name、Radius（尺）、Races、Maker（谁能刻）、HP、Appearance、Attack（攻击士气加值）、ACDeflect（AC 偏斜加值，原文「对邪恶」暂不分）、SaveAll（全豁免抗力）、SkillMod、Immune。让区内施法带超魔、额外召唤、给类法术能力的环还没做。`OpenWinter.RuneCircleLabel`、`OpenWinter.RuneCircleCount` 查询。不影响旧存档。需求 534 |
@@ -2882,6 +2883,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_GRAVITY` `OW_PLANE_GRAVITY` `OW_GRAVITY_ON` | 区域或触发区（整数）：重力 1 重、2 轻、3 无、4 客观定向、5 主观定向；区域（字符串）：位面线给的重力字（heavy、light、none、objective、subjective）；都没有时问位面系统该区域所在位面的重力特性（`IPlaneRules.Trait`，第 2 号）；生物，引擎写：已套用的重力 |
 | `OW_CREATE_WATER` `OW_CREATE_FOOD` | 施法者造出的水（加仑）、食物（人份），分给身边同伴 |
 | `OW_FLY_SPEED` `OW_FLY_MAN` `OW_GLIDE` | 飞行速度（尺）；机动 1 笨拙至 5 完美（没设为 3）；滑翔速度（尺）。0 或没设＝不会飞。职业能力、法术给飞行都设这组；怪物的飞行由 `fork_monster.2da`（编号 200）进世界时写进这组变量 |
+| `OW_FLY_ZONE` `OW_FLY_ZONE_PCT` `OW_MANIFEST_ZONE` | 需求 583：物品也认 `OW_FLY_SPEED`／`OW_FLY_MAN`（穿着时给穿戴者飞行，见 ApiLevel 311）。物品字符串 `OW_FLY_ZONE`＋整数 `OW_FLY_ZONE_PCT`（空＝150）；区域字符串 `OW_MANIFEST_ZONE`：区域的这个名字等于物品的 `OW_FLY_ZONE` 时，物品飞行速度乘该百分比 |
 | `OW_SEES_WITH` | 玩家角色的物件变量＝一个生物：设着时，那个生物察觉到（看见或听见）的生物也给这个玩家显示，就像自己的角色察觉到。只是显示：偷袭、隐匿、借机攻击和角色自己的察觉都不变。那个生物要和角色在同一张地图（客户端只显示一张）；不在、死了、没了就什么都不加。不进存档，删掉变量就结束。两种规则都算 |
 | `OW_NO_HANDS` | 1＝没有手（眼魔），-1＝有手（不论种族）；没设照 `racialtypes` 的 ForkNoHands（叠加种族看叠加那行）。不能装头、身、手套、双手、披风、戒指；只能用穿在其他栏的物品和卷轴。`ForkNoHands.HandItem` 是奥术之手的钩子。两种规则都算 |
 | `OW_FLY_HOVER` | 1＝不论机动都能悬停（盘旋专长）；没设照机动（良好以上才能）。PnP |
