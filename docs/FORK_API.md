@@ -3480,6 +3480,10 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 
 | 表 | 栏位 | 用途 |
 |---|---|---|
+| `fork_invocation` | 新版邪术的邪术表（A13，`Rules/ForkInvocations`）：每行一个邪术、开放等级、等效法术等级等；列见 `ForkInvocations.cs` |
+| `fork_inv_blast` | Label Kind Damage Save Effect Amount Rounds Living Mind IgnoreSR Area Feet（A13，需求 621）：魔焰的异变与塑形各一行，决定伤害、豁免、效果、对谁有效、范围 |
+| `OW_INV_BRIMSTONE` | 生物整数（A13，引擎写）：硫磺之焰的燃烧标记 |
+| `OW_INV_HELLRIME` | 效果标签（A13）：寒霜之焰的敏捷 −4 效果，到期移除 |
 | `fork_optional` | ModelHak TableHak Table From To（选填 PartRename、ToRow、Fallback） | 有装别的包时借用它的模型。ModelHak：放模型的 hak，几个用 `;` 隔开（整格加引号），缺任何一个就整行不用，原样记进缺少清单；这些 hak 排在最后查找，只添名字、不盖掉任何东西。Table／TableHak／From／To：从包里的同名 2da 取这些行填进本模组的空行（TableHak 几个用 `;` 隔开、新的在前，用第一个找得到的）；同一张表的几行合并后只挂一次。Table 写 `****`＝只挂 hak、不并表。PartRename（需求 275）`y:q`（几条用 `;` 隔开）：这一行 hak 里的部件资源 `p?y数字…`（`?`＝m 或 f；骨架、部件、贴图）只用 `p?q数字…` 的名字提供，模型、mtr、txi 里写的同样名字一起改（一个字母换一个字母；贴图内容不改）；用来让两个选了同一个字母的包并存。改了名的优先于包里原本同名的资源；同一个 hak 在两行写不同的 PartRename 会挂两次。PartRename 也能改部件号（需求 284）：`e:+200`（或 `e:?+200`，可用减号）把这一行 hak 里 `p?e数字_部件NNN` 的部件号全部加 200，`footl016>footl216` 只搬一个部件（两边部件名相同、长度相同；单个部件优先于整批偏移；超出 000–999 的不动；号码按包里原本的名字对）；用在只覆盖某个原版身形少数部件的包，让它不输给原版同名、也不撞别的包。模型、mtr、txi 里写的、且包里确实改了号的资源名一起改。同一格写几条时整格加引号。外观表自己加一列，RACE 填新字母；脚本可用 `ResManGetAliasFor` 判断装了没有。ToRow（需求 337）：包里 From–To 的行不放回同号，改放到本模组从 ToRow 起的空行（CEP 与 PRC8 行号冲突时用）；仍只填空行、不盖在用的行。Fallback：没装包时，ToRow（没写就用 From）起那几行的空行改成复制本模组这张表的第 Fallback 行（例：原版 VFX_IMP_MAGBLUE 那行），脚本不论装没装都有画面。Table 写 visualeffects 时，被拿到的行用到的 ProgFX_Impact／Duration／Cessation 所指的 progfx 行会一起从包里并进本模组 progfx 的空行（没有空行就接在最后），并把这三列改指向新行号；包里没有 progfx 表，或那几格没有对应行，就写 `****` |
 | `fork_furniture` | Placeable Name Cost Function Item | 家具商品表：玩家在自己家里选单的「家具商店」买。Placeable＝家具的置放物蓝图，Name＝名字（文字或 strref），Cost＝金币，Function＝`Rest`（床，摆出来设 `OW_REST`）、`Light`（灯，设 `OW_LIGHT`）、`Craft:种类`（制作站，设 `OW_CRAFT`），不用就 `****`；Item＝要给的物品蓝图，`****`＝引擎做一张「家具契据」（能摆、收回来还是契据）。蓝图自己已设的功能不被盖掉。表不存在时没有家具商店 |
 | `fork_homes` | Home | 房型表：玩家建家时能挑的几种区域模板。Home＝一个 `ow_home` 样子的区域 resref，第一行是默认；表不存在或全空时只有 `ow_home` 这一种。玩家挑的那一种记在 campaign 数据库 `ow_homes` 的 `home_style` 一列；模块后来不再提供那个区域时回落成默认，不会让人没有家 |
