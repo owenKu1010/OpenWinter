@@ -61,6 +61,13 @@ public static class ForkTerrain
     /// <summary>The kind of land at a place.</summary>
     public static Terrain Of(World w, Area area, Vector3 at)
     {
+        var land = Marked(w, area, at);
+        // Request 706-9: a river or lake whose water has all gone into a fissure (OW_DrainWater) is muddy ground.
+        return land is Terrain.River or Terrain.Lake && ForkWater.Level(area, at.X, at.Y) <= -ForkWater.MaxFeet ? Terrain.Marsh : land;
+    }
+
+    static Terrain Marked(World w, Area area, Vector3 at)
+    {
         if (!w.Pnp(PnpRule.Environment)) return Terrain.None;
         foreach (var t in Triggers(area))
             if (Parse(t.Locals.Strings.GetValueOrDefault(TerrainLocal)) is { } marked && t.Contains(at)) return marked;

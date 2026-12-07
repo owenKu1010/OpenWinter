@@ -23,7 +23,7 @@ public sealed class ForkDetectCone(World world) : IWorldSystem
 {
     public const string Tag = "DETECT_CONE", Prefix = "DETECTCONE_";
     const float Round = 6f;
-    public static readonly string[] StrengthNames = ["", "faint", "moderate", "strong", "overwhelming"];
+    public static readonly string[] StrengthNames = ["dim", "faint", "moderate", "strong", "overwhelming"];
     static readonly Dictionary<string, Func<World, Creature, Creature, IEnumerable<DetectedAura>>> Providers = new(StringComparer.OrdinalIgnoreCase);
 
     public sealed class Watch
@@ -31,11 +31,32 @@ public sealed class ForkDetectCone(World world) : IWorldSystem
         public string Kind = "";
         public int Spell = -1, Rounds, Round;
         public float Range = 18f, Cone = 90f, Facing;
-        public bool ImportantOnly, Merge;
+        public bool ImportantOnly, Merge, SkipHidden;
         public List<DetectedAura> Last = [];
         public double Next;
     }
     readonly Dictionary<uint, Watch> _watches = new();
+
+    /// <summary>What is left of a spell or power that has ended on a creature (request 706-6, PHB p.219): a dim aura until <see cref="Until"/>. Not saved.</summary>
+    public sealed record Faded(int Spell, int Level, bool Power, double Until);
+    readonly Dictionary<uint, List<Faded>> _faded = new();
+    /// <summary>Test hook for the d6 of how long an aura lingers.</summary>
+    public static Func<int> LingerDie = () => Random.Shared.Next(1, 7);
+
+    /// <summary>An effect has left a creature: when it was the last of a magical spell or power, its aura lingers: faint 1d6 rounds, moderate 1d6 minutes, strong 1d6 x 10 minutes, overwhelming 1d6 days.</summary>
+    public void Linger(Creature c, Effect e)
+    {
+        if (!ForkClassRules.Pnp(world) || e.SpellId < 0 || e.SubType != EffectConstants.Of(world).Magical || c.IsDestroyed) return;
+        if (c.Effects.Any(x => x.SpellId == e.SpellId)) return;
+        int level = Math.Max(1, e.CasterLevel), die = LingerDie();
+        double seconds = Strength(level) switch { 1 => die * Round, 2 => die * 60, 3 => die * 600, _ => die * 24 * world.Clock.HourMs / 1000.0 };
+        if (!_faded.TryGetValue(c.Id, out var list)) _faded[c.Id] = list = [];
+        list.RemoveAll(f => f.Spell == e.SpellId || f.Until <= world.GameTime);
+        list.Add(new Faded(e.SpellId, level, SoulbowRules.IsPower(world, e.SpellId), world.GameTime + seconds));
+    }
+
+    /// <summary>The auras still lingering on a creature.</summary>
+    public IEnumerable<Faded> Lingering(Creature c) => _faded.TryGetValue(c.Id, out var list) ? list.Where(f => f.Until > world.GameTime).ToList() : [];
 
     public static void Register(string kind, Func<World, Creature, Creature, IEnumerable<DetectedAura>> provider) { lock (Providers) Providers[kind] = provider; }
 
@@ -67,6 +88,8 @@ public sealed class ForkDetectCone(World world) : IWorldSystem
             int level = Math.Max(1, e.CasterLevel);
             yield return new DetectedAura(who, Strength(level), SchoolName(SpellTable.SchoolLetter(w, e.SpellId, null)), level);
         }
+        foreach (var f in w.System<ForkDetectCone>().Lingering(who))
+            if (f.Power == power && !seen.Contains(f.Spell)) yield return new DetectedAura(who, 0, SchoolName(SpellTable.SchoolLetter(w, f.Spell, null)), f.Level);
     }
 
     static string SchoolName(string letter) => (letter ?? "").ToUpperInvariant() switch
@@ -76,12 +99,12 @@ public sealed class ForkDetectCone(World world) : IWorldSystem
     };
 
     /// <summary>Starts a detection: false when the caster is not a creature in an area, or the kind has no provider.</summary>
-    public bool Begin(Creature c, string kind, int spell, int rounds, float rangeMetres, float coneDegrees = 90f, bool importantOnly = false, bool merge = false)
+    public bool Begin(Creature c, string kind, int spell, int rounds, float rangeMetres, float coneDegrees = 90f, bool importantOnly = false, bool merge = false, bool skipHidden = false)
     {
         lock (Providers) if (!Providers.ContainsKey(kind)) return false;
         if (c.Area == null || c.IsDead) return false;
         ForkConcentration.Begin(world, c, Tag, spell);
-        _watches[c.Id] = new Watch { Kind = kind, Spell = spell, Rounds = Math.Max(1, rounds), Range = rangeMetres, Cone = coneDegrees, Facing = c.Facing, ImportantOnly = importantOnly, Merge = merge, Next = world.GameTime + Round };
+        _watches[c.Id] = new Watch { Kind = kind, Spell = spell, Rounds = Math.Max(1, rounds), Range = rangeMetres, Cone = coneDegrees, Facing = c.Facing, ImportantOnly = importantOnly, Merge = merge, SkipHidden = skipHidden, Next = world.GameTime + Round };
         return true;
     }
 
@@ -134,7 +157,7 @@ public sealed class ForkDetectCone(World world) : IWorldSystem
         w.Round++;
         Func<World, Creature, Creature, IEnumerable<DetectedAura>> provider;
         lock (Providers) provider = Providers[w.Kind];
-        var found = Subjects(c, w).SelectMany(s => provider(world, c, s)).Where(a => !w.ImportantOnly || a.Important).ToList();
+        var found = Subjects(c, w).Where(s => !w.SkipHidden || !ForkLifeSigns.Hidden(s)).SelectMany(s => provider(world, c, s)).Where(a => !w.ImportantOnly || a.Important).ToList();
         w.Last = found;
         var lines = new List<string>();
         if (w.Round == 1) lines.Add(found.Count > 0 ? "An aura is here." : "No aura.");

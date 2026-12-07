@@ -42,7 +42,7 @@ public static partial class OpenWinterPlugin
         n.Push(n.PopObject<Creature>() is { } c ? ForkLeap.Leap(n.World, c, dx, dy, kind) : 0f);
     }
 
-    /// <summary>DetectConeBegin (push the creature, the kind, the spell, the rounds, the range in metres, the cone in degrees, the flags 1 important only 2 merge; pops 1 begun): request 597 items 14-16, <see cref="ForkDetectCone"/>.</summary>
+    /// <summary>DetectConeBegin (push the creature, the kind, the spell, the rounds, the range in metres, the cone in degrees, the flags 1 important only 2 merge 4 pass over hidden life; pops 1 begun): request 597 items 14-16, <see cref="ForkDetectCone"/>.</summary>
     [NwnxFunc("OpenWinter", "DetectConeBegin")]
     static void DetectConeBegin(NwnxCall n)
     {
@@ -50,7 +50,7 @@ public static partial class OpenWinterPlugin
         float cone = n.PopFloat(), range = n.PopFloat();
         int rounds = n.PopInt(), spell = n.PopInt();
         string kind = n.PopString();
-        n.Push(n.PopObject<Creature>() is { } c && n.World.System<ForkDetectCone>().Begin(c, kind, spell, rounds, range, cone, (flags & 1) != 0, (flags & 2) != 0) ? 1 : 0);
+        n.Push(n.PopObject<Creature>() is { } c && n.World.System<ForkDetectCone>().Begin(c, kind, spell, rounds, range, cone, (flags & 1) != 0, (flags & 2) != 0, (flags & 4) != 0) ? 1 : 0);
     }
 
     /// <summary>DetectConeTurn (push the creature, the facing in degrees; pops 1 turned).</summary>
@@ -289,6 +289,14 @@ public static partial class OpenWinterPlugin
     {
         float dy = n.PopFloat(), dx = n.PopFloat();
         n.Push(n.PopObject<GameObject>() is { } o ? ForkTelekinesis.Move(n.World, o, dx, dy) : 0f);
+    }
+
+    /// <summary>MoveBodyUp (push the thing, the metres east, north and up; pops how far it went): request 706-7.</summary>
+    [NwnxFunc("OpenWinter", "MoveBodyUp")]
+    static void MoveBodyUp(NwnxCall n)
+    {
+        float up = n.PopFloat(), dy = n.PopFloat(), dx = n.PopFloat();
+        n.Push(n.PopObject<GameObject>() is { } o ? ForkTelekinesis.Move(n.World, o, dx, dy, up) : 0f);
     }
 
     /// <summary>SlowFall (push the creature, the rounds; pops 1 done, 0 not a creature or no rounds): request 597 item 11, <see cref="ForkTelekinesis.SlowFall"/>.</summary>

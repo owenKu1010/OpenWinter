@@ -562,6 +562,7 @@ public sealed partial class EffectSystem : IWorldSystem
         ForkLifeSigns.Removed(_world, e, target);   // 接口 264: the tag's end script
         ForkSpellthief.AuraEnded(_world, target, e);
         ForkWaterWalk.Removed(_world, e, target);   // 接口 302: back to shore when it can't swim
+        if (target is Creature faded) _world.System<ForkDetectCone>().Linger(faded, e);   // request 706-6
         if (e.Type == k.HitPointChangeWhenDying && target is Creature { IsDestroyed: false } holder) DyingChangeRemoved(holder, e);
         if (e.Type == k.SummonCreature && _world.Get<Creature>(e.SummonedObject) is { } summon) Unsummon(summon, e.Ints[2]);
         else if (e.Type == k["EFFECT_TYPE_SWARM"]) EndSwarm(e);

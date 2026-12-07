@@ -10692,6 +10692,7 @@ An overwhelming aura dazzles you.	压倒性的灵光让你目眩。
 {0} {1} aura, {2} m {3}.	{3}方 {2} 米处有{0}的{1}灵光。
 {0} x {1}	{0} 道：{1}
 aura:faint	微弱
+aura:dim	残留
 aura:moderate	中等
 aura:strong	强烈
 aura:overwhelming	压倒性

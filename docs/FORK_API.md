@@ -1194,10 +1194,12 @@
 | `OpenWinter.SlaMetaCastSlot` | 生物、专长、格号、目标、施法者等级、法术环数 | 用该格施放，1 成功。包装 `OW_SlaMetaCastSlot` |
 | `OpenWinter.SlaMetaLeftSlot` | 生物、专长、格号 | 该格今天剩余次数。包装 `OW_SlaMetaLeftSlot` |
 | `OpenWinter.DetectConeBegin` | 施法者、种类、法术、回合数、距离、锥角、旗标 | 开始侦测锥，返回 1（需求 597）。包装 `OW_DetectConeBegin` |
+| `OpenWinter.TraceAlignment` | 同 `OpenWinter.Trace` | 需求 706-12：该条行迹行为者当时的善恶、守序混乱值（-1 没记）。种类 256＝单纯路过（只记在区域，最多 20 条） |
 | `OpenWinter.DetectConeTurn` | 施法者、朝向 | 转向并从第 1 轮重来。包装 `OW_DetectConeTurn` |
 | `OpenWinter.DetectConeEnd` | 施法者 | 结束侦测。包装 `OW_DetectConeEnd` |
 | `OpenWinter.SlowFall` | 生物、轮数 | 挂羽落效果那么多轮，回 1；轮数不足 1 或已死回 0（需求 597 第 11 项）。包装 `OW_SlowFall` |
 | `OpenWinter.MoveBody` | 东西、向东米（浮点）、向北米（浮点） | 把生物、物品或可动的置放物推过去，走到哪回多少米（需求 597 第 20 项）。包装 `OW_MoveBody` |
+| `OpenWinter.MoveBodyUp` | 东西、向东米、向北米、向上米（浮点） | 需求 706-7：散落物品或可动置放物带高度移动（不会低于地面；之后平移保持高度）。生物不吃高度（走飞行）。`OW_MoveBody` 第四个参数 |
 | `OpenWinter.RemoveTemplate` | 生物、模板 Label | 拿掉模板：它的效果、它给的专长（生物原本就有的留着）、它改的类型；1 拿掉，0 本来就没有或被脚本拦下。包装 `OW_RemoveTemplate` |
 | `OpenWinter.ShiftForm` | 生物、形态 Label（`fork_form`，空串＝回到原本样子） | 让生物变成指定形态（需求 363，PnP）：poly 形态是 `polymorph.2da` 的变形，keep 形态不换装备、不挡施法，只改外观与效果。形态效果标签 `OW_FORM_`＋Label，换形态或变回时整批拿掉。变完以该生物为 OBJECT_SELF 跑 race_skin。poly 形态结束时生物当场变回（不等变形的 0.5 秒），所以 OW_ON_FORM_AFTER 与 race_skin 里的 SetCreatureBodyPart（头、尾）作用在本来的外观上；引擎不存也不还原身体部件、翅膀、尾巴，形态只还原它改过的外观类型、体型、种族、头像、音效组。1 完成，0 不是生物或旧引擎，−1 没有这个形态，−2 已经是，−3 生物的模板没列这个形态（fork_template Forms），−5 经典规则，−6 脚本在 OW_ON_FORM_BEFORE 拦下。包装 `OW_ShiftForm`、`OW_GetForm` |
 | `OpenWinter.FormsAvailable` | 生物 | 字符串：此刻能变的 `fork_form` 形态标签，`;` 隔开（模板 Forms 列表，加上每个形态的 Variant、Req 两栏；经典规则或没有就是空串）。需求 612，包装 `OW_FormsAvailable` |
@@ -3527,6 +3529,10 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_NATURAL_ENERGY`、`OW_DAMAGE_AS` | 需求 706（只 PnP）：天生武器的伤害整个算一种能量（值＝DAMAGE_TYPE_*）。前者生物整数，后者武器整数（`fork_natural` 选填栏 `AllEnergy` 写能量名） |
 | `OW_GAZE` | 需求 706：豁免种类名，凝视攻击。spells.2da 标签含 GAZE 的行自动算，其余在 `fork_spell_effect.2da` 写。`OW_EffectSaveVersus` 现在收负值（对凝视 -4） |
 | `OW_ON_GRAPPLE_DAMAGE` | NWNX 事件（需求 706）：擒抱中造成伤害后（HOLDER、HELD、AMOUNT） |
+| `OW_ON_ROUND_START` | NWNX 事件（需求 706-14）：生物自己的一回合开始（CREATURE、TURNBASED）。回合制下每次轮到它时；即时下只发给 `OW_ROUND_WATCH`＞0 的生物，每 6 秒一次 |
+| `OW_ROUND_WATCH` | 生物整数（需求 706-14）：＞0 时即时模式下每 6 秒收到 `OW_ON_ROUND_START` |
+| `OW_TRACE_PICK_GOODEVIL` | 模块整数（引擎包装写）：`OW_Trace` 读到的行为者当时善恶值（需求 706-12） |
+| `OW_TRACE_PICK_LAWCHAOS` | 同上，守序混乱值 |
 | `OW_UNTIL_REST_LUCK`、`OW_UNTIL_REST_LUCKUSE_` | 引擎记已花的幸运点、各行（后接 fork_luck 行号）已用次数；休息清掉 |
 | `OW_CHEAT_SPAWN` | 生物局部整数 1：作弊台 `cheat-spawn` 生的（需求 687），`cheat-despawn` 清它们 |
 | `OW_CHEAT_FREECRAFT` | 生物局部整数 1（需求 687 M）：打造、移植不花金钱和经验，药水卷轴魔杖不耗空白物。C#：`ItemCrafting.Free(c)` |

@@ -852,6 +852,9 @@ int OW_WaterLevel(object oArea, vector vCentre, float fRadius, float fFeet);
 
 // The same for a rectangle between two corners.
 int OW_WaterLevelRect(object oArea, vector vCorner1, vector vCorner2, float fFeet);
+// Request 706-9 (earthquake over a river or lake): all the water in a circle drains away; a River or Lake there is Marsh.
+// Returns the change's number for OW_WaterLevelRevert, 0 for none.
+int OW_DrainWater(object oArea, vector vCentre, float fRadius);
 
 // Puts the water back as it was: takes away the change with this number, or with 0 all of oArea's. Returns how many went, -1 not an area.
 int OW_WaterLevelRevert(object oArea, int nChange = 0);
@@ -4125,6 +4128,11 @@ int OW_WaterLevel(object oArea, vector vCentre, float fRadius, float fFeet)
     return NWNXPopInt();
 }
 
+int OW_DrainWater(object oArea, vector vCentre, float fRadius)
+{
+    return OW_WaterLevel(oArea, vCentre, fRadius, -100.0);
+}
+
 int OW_WaterLevelRect(object oArea, vector vCorner1, vector vCorner2, float fFeet)
 {
     NWNXPushObject(oArea);
@@ -6134,6 +6142,13 @@ int OW_Trace(object oObject, int nIndex, int nKinds = OW_TRACE_ALL, float fSecon
     SetLocalLocation(oM, "OW_TRACE_PICK_FROM", NWNXPopLocation());
     SetLocalLocation(oM, "OW_TRACE_PICK_TO", NWNXPopLocation());
     SetLocalString(oM, "OW_TRACE_PICK_TEXT", NWNXPopString());
+    NWNXPushObject(oObject);
+    NWNXPushInt(nIndex);
+    NWNXPushInt(nKinds);
+    NWNXPushFloat(fSeconds);
+    NWNXCall("NWNX_OpenWinter", "TraceAlignment");
+    SetLocalInt(oM, "OW_TRACE_PICK_GOODEVIL", NWNXPopInt());
+    SetLocalInt(oM, "OW_TRACE_PICK_LAWCHAOS", NWNXPopInt());
     return nKind;
 }
 
@@ -6145,6 +6160,9 @@ string OW_TraceActorName() { return GetLocalString(GetModule(), "OW_TRACE_PICK_A
 int OW_TraceActorRace() { return GetLocalInt(GetModule(), "OW_TRACE_PICK_RACE"); }
 int OW_TraceActorGender() { return GetLocalInt(GetModule(), "OW_TRACE_PICK_GENDER"); }
 int OW_TraceActorAge() { return GetLocalInt(GetModule(), "OW_TRACE_PICK_YEARS"); }
+// Request 706-12: the actor's alignment then (0 to 100, -1 not kept). Kind 256 of OW_Trace: a creature only walked by.
+int OW_TraceActorGoodEvil() { return GetLocalInt(GetModule(), "OW_TRACE_PICK_GOODEVIL"); }
+int OW_TraceActorLawChaos() { return GetLocalInt(GetModule(), "OW_TRACE_PICK_LAWCHAOS"); }
 // The other one (see the kinds above) and its name then.
 object OW_TraceOther() { return GetLocalObject(GetModule(), "OW_TRACE_PICK_OTHER"); }
 string OW_TraceOtherName() { return GetLocalString(GetModule(), "OW_TRACE_PICK_OTHER_NAME"); }
@@ -7912,7 +7930,7 @@ int OW_SlowFall(object oCreature, int nRounds)
 
 // Request 597 items 14-16: starts a detection cone for oCaster (kept up by concentration). sKind: "Magic", "Psionic", "Hostile", "Life" (or one a system
 // registered); nSpell the spell for the concentration; nRounds how long; fRange metres; fCone degrees (90 is a quarter circle); nFlags 1 only the important auras,
-// 2 merge a group. Round 1 tells if there is an aura, round 2 how many and the strongest, round 3 on each one's place and strength (and kind, on a Spellcraft check);
+// 2 merge a group, 4 pass over creatures with hidden life signs (OW_HIDE_LIFE). Spells that ended linger as dim auras. Round 1 tells if there is an aura, round 2 how many and the strongest, round 3 on each one's place and strength (and kind, on a Spellcraft check);
 // an overwhelming aura dazzles (Will or stunned a round). Returns 1 begun. ApiLevel 326.
 int OW_DetectConeBegin(object oCaster, string sKind, int nSpell, int nRounds, float fRange, float fCone = 90.0, int nFlags = 0)
 {
@@ -8242,12 +8260,17 @@ float OW_Leap(object oCreature, float fMetresEast, float fMetresNorth, int nKind
 
 // Request 597 item 20: pushes oThing (a creature, a loose item, an unfixed placeable) fMetresEast and fMetresNorth along the ground, as far as it will
 // go; returns the metres it went. ApiLevel 312.
-float OW_MoveBody(object oThing, float fMetresEast, float fMetresNorth)
+float OW_MoveBody(object oThing, float fMetresEast, float fMetresNorth, float fMetresUp = 0.0)
 {
     NWNXPushObject(oThing);
     NWNXPushFloat(fMetresEast);
     NWNXPushFloat(fMetresNorth);
-    NWNXCall("NWNX_OpenWinter", "MoveBody");
+    if (fMetresUp != 0.0)
+    {
+        NWNXPushFloat(fMetresUp);
+        NWNXCall("NWNX_OpenWinter", "MoveBodyUp");
+    }
+    else NWNXCall("NWNX_OpenWinter", "MoveBody");
     return NWNXPopFloat();
 }
 

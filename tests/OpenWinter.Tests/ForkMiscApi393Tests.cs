@@ -581,6 +581,54 @@ public class ForkMiscApi393Tests
         Assert.False(grapples.IsHolding(s.Pc));
     }
 
+    /// <summary>706 (6, 7, 9, 12, 14): lingering auras, a thing lifted, a lake drained, passers-by with their alignment, a watched round.</summary>
+    [Fact]
+    public void AurasLiftsDrainsPassersAndRounds()
+    {
+        using var s = new Scene();
+        var foe = s.Foe(3, 0);
+        var k = EffectConstants.Of(s.W);
+        var cone = s.W.System<ForkDetectCone>();
+        var fx = s.W.System<EffectSystem>();
+        var spell = new Effect { Type = k.Icon, SubType = k.Magical, Creator = s.Pc.Id, SpellId = 1, CasterLevel = 3 };
+        fx.Apply(spell, k.Permanent, foe, 0);
+        Assert.Empty(cone.Lingering(foe));
+        fx.RemoveWhere(foe, e => e.SpellId == 1);
+        Assert.Equal(3, Assert.Single(cone.Lingering(foe)).Level);
+
+        var item = s.Make(1);
+        s.W.AddToArea(item, foe.Area!, foe.Position, 0);
+        float ground = item.Position.Z;
+        Assert.Equal(3f, ForkTelekinesis.Move(s.W, item, 0, 0, 3f), 2);
+        Assert.Equal(ground + 3f, item.Position.Z, 2);
+        Assert.True(ForkTelekinesis.Move(s.W, item, 1f, 0) > 0.9f);
+        Assert.Equal(ground + 3f, item.Position.Z, 1);
+
+        var area = s.Pc.Area!;
+        area.Locals.Strings[ForkTerrain.TerrainLocal] = "lake";
+        Assert.Equal(Terrain.Lake, ForkTerrain.Of(s.W, s.Pc));
+        Assert.True(ForkWater.Add(s.W, area, new System.Numerics.Vector2(s.Pc.Position.X, s.Pc.Position.Y), 5f, -ForkWater.MaxFeet) > 0);
+        Assert.Equal(Terrain.Marsh, ForkTerrain.Of(s.W, s.Pc));
+
+        foe.GoodEvil = 10;
+        var passes = s.W.System<ForkTracePasses>();
+        passes.Step(5f);
+        foe.Position += new System.Numerics.Vector3(0, ForkTracePasses.Metres + 1, 0);
+        passes.Step(5f);
+        var seen = ForkTraces.Of(s.W, area, ForkTraceKind.Pass).First(t => t.Actor == foe.Id);
+        Assert.Equal(10, ForkTraces.Parse(ForkTraces.ToText([seen]))[0].GoodEvil);
+
+        int rounds = 0;
+        ForkRoundStart.Fired = c => { if (c == foe) rounds++; };
+        try
+        {
+            foe.Locals.Ints[ForkRoundStart.WatchLocal] = 1;
+            for (int i = 0; i < 140; i++) s.F.Server.Tick(.1f);
+        }
+        finally { ForkRoundStart.Fired = null; }
+        Assert.True(rounds >= 1);
+    }
+
     /// <summary>695: a voice heard can be borrowed; each listener saves once, and it goes when the power does.</summary>
     [Fact]
     public void AVoiceHeardCanBeImitated()
