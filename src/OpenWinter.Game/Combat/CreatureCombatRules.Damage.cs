@@ -423,6 +423,7 @@ public sealed partial class CreatureCombatRules
         foreach (var e in a.Attacker.Effects)
         {
             if (e.Type != CombatK.EffectDamageIncrease || !EffectQueries.AppliesVersus(e, a.Target) || !ForkNextAttack.Fits(e, a.Target)) continue;
+            if (OpenWinter.Game.Rules.ForkDivineGift.NotForThis(e, a)) continue;
             if (added >= limit) break;
             int type = e.Ints[1];
             if (typing && ForkBonusTypes.OfEffect(_w, e, ForkBonusTypes.Damage) is { } btype)

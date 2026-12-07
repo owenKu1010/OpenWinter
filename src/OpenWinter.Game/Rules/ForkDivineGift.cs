@@ -10,11 +10,11 @@ namespace OpenWinter.Game.Rules;
 /// <summary>
 /// Request 624 item 3 (Complete Mage, Eldritch Disciple "Gift of the Divine Patron"), natively. A disciple (class <see cref="Class"/>) who knows a gift uses it (OW_DivineGift) by spending one turn or rebuke undead use as a swift action.
 /// Which gifts it knows: a bit (1 &lt;&lt; (gift - 1)) of the int local <see cref="KnownLocal"/>, or a row of fork_divine_gift.2da (Gift, Feat) whose feat it has; picking them at 1st, 4th, 7th and 10th level is the data's work.
-/// Gifts: 1 Corrupting Blast (the next blast; each creature it harms takes half the disciple level, at least 1, off Will saves until the end of the disciple's next turn); 2 damage reduction (half the level, at least 1)/cold iron;
+/// Gifts: 1 Corrupting Blast (the next blast; each creature it harms takes half the disciple level, at least 1, off its next Will save, if it makes one before the end of the disciple's next turn); 2 damage reduction (half the level, at least 1)/cold iron;
 /// 3 Fearful Glare (a creature within 30 feet with no more Hit Dice than the disciple level is shaken for 1 round, Will DC 10 + level + Charisma negates); 4 Fiendish Resistance (fire and acid resistance 10 + level; an evil disciple only);
-/// 5 Healing Blast (the next blast heals the living, harms the undead, does nothing to constructs and objects; not an evil disciple); 6 Protective Aura (+2 deflection AC and +2 on saves against evil creatures; a good disciple);
-/// 7 Strength of Will (half the level, at least 1, on saves against mind-affecting effects); 8 Wild Frenzy (+2 on attack and damage rolls and twice the level in temporary hit points; a chaotic disciple).
-/// Gifts 2, 4, 6, 7 and 8 last 3 + Charisma modifier rounds (at least 1). The patron's alignment is not kept by the game, so the disciple's own stands for it.
+/// 5 Healing Blast (the next blast heals the living, harms the undead, does nothing to constructs and objects; not an evil disciple); 6 Protective Aura (a magic circle against evil about the disciple; a good patron);
+/// 7 Strength of Will (half the level, at least 1, on the next save against a mind-affecting effect); 8 Wild Frenzy (+2 on attack and damage rolls with melee weapons and the blast, and twice the level in temporary hit points; a chaotic patron).
+/// Gifts 2, 4, 6, 7 and 8 last 3 + Charisma modifier rounds (at least 1). The patron's alignment is that of the character's deity in fork_deity.2da, else the disciple's own.
 /// </summary>
 public static class ForkDivineGift
 {
@@ -32,20 +32,25 @@ public static class ForkDivineGift
         return false;
     }
 
-    static bool Allowed(Creature c, int gift) => gift switch
+    // The patron's alignment (fork_deity.2da, by the character's deity); a deity the table does not have, or none: the disciple's own stands for it.
+    static bool Allowed(World w, Creature c, int gift)
     {
-        FiendishResistance => c.GoodEvil <= 30,
-        HealingBlast => c.GoodEvil > 30,
-        ProtectiveAura => c.GoodEvil >= 70,
-        WildFrenzy => c.LawfulChaotic <= 30,
-        _ => true,
-    };
+        var (law, good) = ForkDeity.Parse(ForkDeity.AlignmentOf(w, c.Deity)) ?? ForkDeity.Place(c);
+        return gift switch
+        {
+            FiendishResistance => good == 2,
+            HealingBlast => good != 2,
+            ProtectiveAura => good == 0,
+            WildFrenzy => law == 2,
+            _ => true,
+        };
+    }
 
     /// <summary>Uses the gift; <paramref name="target"/> matters only for Fearful Glare. False (nothing spent) when it can't be used.</summary>
     public static bool Use(World w, Creature c, int gift, Creature? target = null)
     {
         int level = CreatureRules.ClassLevel(c, Class);
-        if (level <= 0 || !Knows(w, c, gift) || !Allowed(c, gift) || c.IsDead) return false;
+        if (level <= 0 || !Knows(w, c, gift) || !Allowed(w, c, gift) || c.IsDead) return false;
         if (gift == FearfulGlare && (target == null || target == c || target.IsDead || target.Area != c.Area
             || System.Numerics.Vector3.Distance(target.Position, c.Position) > 30 * CreatureRules.FeetToMeters
             || target.Classes.Sum(x => x.Level) > level)) return false;
@@ -73,14 +78,16 @@ public static class ForkDivineGift
             case FiendishResistance:
                 Put(c, Make(k.DamageResistance, CombatK.DamageFire, 10 + level), Make(k.DamageResistance, CombatK.DamageAcid, 10 + level));
                 break;
-            case ProtectiveAura:
-                var ac = Make(k["EFFECT_TYPE_AC_INCREASE"], 2, NwRules.AcDeflection);
-                var save = Make(k["EFFECT_TYPE_SAVING_THROW_INCREASE"], NwRules.SaveAll, 2, NwRules.SaveTypeAll);
-                ac.VersusGoodEvil = save.VersusGoodEvil = 3;   // against evil
-                Put(c, ac, save);
+            case ProtectiveAura:   // a magic circle against evil about the disciple: the game's own area of effect and scripts
+                var circle = Make(k["EFFECT_TYPE_AREA_OF_EFFECT"], k["AOE_MOB_CIRCEVIL"]);
+                circle.SpellId = k["SPELL_MAGIC_CIRCLE_AGAINST_EVIL"];
+                circle.CasterLevel = level;
+                Put(c, circle);
                 break;
             case StrengthOfWill:
-                Put(c, Make(k["EFFECT_TYPE_SAVING_THROW_INCREASE"], NwRules.SaveAll, half, k["SAVING_THROW_TYPE_MIND_SPELLS"]));
+                var will = ForkOnceEffect.NextSave(w, half, mindOnly: true);
+                will.SubType = k.Supernatural; will.Creator = c.Id; will.Tag = Tag + gift;
+                Put(c, will);
                 break;
             case WildFrenzy:
                 Put(c, Make(k["EFFECT_TYPE_ATTACK_INCREASE"], 2, CombatK.AttackBonusMisc), Make(k["EFFECT_TYPE_DAMAGE_INCREASE"], 2, CombatK.DamageBaseWeapon),
@@ -104,6 +111,9 @@ public static class ForkDivineGift
         }
     }
 
+    /// <summary>Wild Frenzy's bonuses are for melee weapons and the blast (a ranged touch), not other ranged attacks.</summary>
+    public static bool NotForThis(Effect e, AttackContext a) => a.Ranged && !a.Touch && e.Tag == Tag + WildFrenzy;
+
     /// <summary>The blast gift waiting for the next blast (0 none), taken.</summary>
     public static int TakeBlast(Creature c) => c.Locals.Ints.Remove(BlastLocal, out int gift) ? gift : 0;
 
@@ -111,8 +121,8 @@ public static class ForkDivineGift
     public static void Corrupt(World w, Creature c, Creature target)
     {
         var k = EffectConstants.Of(w);
-        var e = new Effect { Type = k["EFFECT_TYPE_SAVING_THROW_DECREASE"], SubType = k.Supernatural, Creator = c.Id, SpellId = -1, Tag = Tag + CorruptingBlast };
-        e.Ints[0] = NwRules.SaveWill; e.Ints[1] = Math.Max(1, CreatureRules.ClassLevel(c, Class) / 2); e.Ints[2] = NwRules.SaveTypeAll;
+        var e = ForkOnceEffect.NextSave(w, -Math.Max(1, CreatureRules.ClassLevel(c, Class) / 2), NwRules.SaveWill);
+        e.SubType = k.Supernatural; e.Creator = c.Id; e.Tag = Tag + CorruptingBlast;
         var system = w.System<EffectSystem>();
         system.RemoveWhere(target, x => x.Tag == Tag + CorruptingBlast);
         system.Apply(e, k.Temporary, target, 12f);
