@@ -13,8 +13,7 @@ static class MundaneCraftRequests
 {
     /// <summary>
     /// The materials the window offers: the four with their own rules, then every other row of fork_material.2da that an armor, shield or weapon may be made of
-    /// (the Armor and Weap columns; Note is the table's own words on what it is for). 待 zh 同步: pricing and making of the table rows is K2's ItemMaterials
-    /// (branch claude/k2-craft-b08153); until it is in zh the server answers "can't be made of that material" for them.
+    /// (the Armor and Weap columns; Note is the table's own words on what it is for).
     /// </summary>
     static object[] MaterialList(World w)
     {
@@ -80,7 +79,7 @@ static class MundaneCraftRequests
 
     static string Describe(World w, string key) => MundaneCraft.Find(w, key)?.Name ?? "?";
 
-    /// <summary>A material key: one of the four, or a Label of fork_material.2da (待 zh 同步: until K2's ItemMaterials is in zh those answer "can't be made of that material").</summary>
+    /// <summary>A material key: one of the four, or a Label of fork_material.2da.</summary>
     static string Material(Request r)
     {
         string m = r.Str("material");
