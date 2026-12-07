@@ -185,7 +185,8 @@ public class ForkDeadFeatsTests
         pc.Feats.Add(486);
         Assert.Equal(10, CreatureRules.BlindsightFeet(w, pc));
         pc.Feats.Add(488);
-        Assert.Equal(60, CreatureRules.BlindsightFeet(w, pc));
+        Assert.Equal(10, CreatureRules.BlindsightFeet(w, pc));   // by the book the 60 foot one is blindsense
+        Assert.Equal(60, ForkSenses.PinpointFeet(w, pc));
         Classic(w);
         Assert.Equal(60, CreatureRules.BlindsightFeet(w, pc));
     }

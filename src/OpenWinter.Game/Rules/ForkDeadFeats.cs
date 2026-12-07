@@ -122,9 +122,16 @@ public static class ForkDeadFeats
         return level >= 8 ? 2 : level >= 4 ? 1 : 0;
     }
 
-    /// <summary>The reach in feet of the blindsight feats.</summary>
+    /// <summary>
+    /// The reach in feet of the blindsight feats. Under tabletop vision rules the 60 foot one is no blindsight: the dragon
+    /// disciple (DMG) and dragons (MM) have blindsense there, see <see cref="Blindsense"/>. The 5 and 10 foot ones are the
+    /// Eye of Gruumsh's blindsight (Complete Warrior).
+    /// </summary>
     public static int Blindsight(World w, Creature c) =>
-        Has(w, c, FeatBlindsight60) ? 60 : Has(w, c, FeatBlindsight10) ? 10 : Has(w, c, FeatBlindsight5) ? 5 : 0;
+        !w.Pnp(PnpRule.Vision) && Has(w, c, FeatBlindsight60) ? 60 : Has(w, c, FeatBlindsight10) ? 10 : Has(w, c, FeatBlindsight5) ? 5 : 0;
+
+    /// <summary>Tabletop vision rules: blindsense 60 feet from the 60 foot feat. It finds where a creature is; the concealment stays.</summary>
+    public static int Blindsense(World w, Creature c) => w.Pnp(PnpRule.Vision) && Has(w, c, FeatBlindsight60) ? 60 : 0;
 
     /// <summary>Extra Smiting: two more uses a day of Smite Evil and Smite Good.</summary>
     public static int SmiteUses(World w, Creature c, int feat) =>
