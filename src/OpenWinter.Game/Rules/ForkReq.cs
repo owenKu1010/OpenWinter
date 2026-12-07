@@ -63,6 +63,9 @@ public static class ForkReq
         var any = value.Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         switch (head)
         {
+            // Request 779: taint points, "corruption:1", "depravity:1".
+            case "corruption" or "depravity":
+                return int.TryParse(value, out int points) ? c.Locals.Ints.GetValueOrDefault(head == "corruption" ? "OW_CORRUPTION" : "OW_DEPRAVITY") >= points != not : null;
             case "size": return any.Any(s => int.TryParse(s, out int size) && CreatureRules.CreatureSize(w, c) == size) != not;
             case "race": return any.Any(s => int.TryParse(s, out int race) && c.IsRace(race)) != not;
             case "type": return any.Contains(CreatureRules.CreatureType(w, c), StringComparer.OrdinalIgnoreCase) != not;
