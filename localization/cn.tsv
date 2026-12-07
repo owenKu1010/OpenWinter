@@ -9600,3 +9600,17 @@ This rune circle needs another feat of you.	刻制这个符文环还需要你具
 New cohort window	新追随者窗口
 Talking to a cohort opens the game's own window (identify, tactics, parting) instead of PRC8's conversation. Spells, feats and items are ordered from its radial menu. Off: PRC8's conversation.	和追随者对话时打开游戏自己的窗口（鉴定、战术、分别），不再用 PRC8 的对话。施法、专长、物品从它的环形菜单下令。关闭：用 PRC8 的对话。
 You have no room for what your cohort carries.	你装不下追随者身上的东西。
+# 原生法术抉择（K，2026-12-07）
+New spell choices	原生法术抉择
+True Resurrection, Gate, Blood of the Martyr and Limited Wish ask in the engine's own windows and work by the 3.5 books (Gate costs 1000 XP). Off: PRC8's conversations.	完全复活术、异界之门、殉道者之血与有限愿望术改用引擎自己的窗口询问，并照 3.5 原书运作（异界之门耗费 1000 点经验）。关闭：沿用 PRC8 的对话。
+There is no dead ally to resurrect.	没有可以复活的阵亡同伴。
+Which creature do you call through the gate? (1000 XP)	要从异界之门召来哪个生物？（耗费 1000 点经验）
+You are under a Dimensional Anchor. Gate fails.	你被次元锚定住了，异界之门失败。
+Blood of the Martyr needs an ally as its target.	殉道者之血必须以一位盟友为目标。
+You need at least 20 hit points to give.	你至少要有 20 点生命值才能转移。
+How many of your hit points do you give?	要转移多少点自己的生命值？
+Out of range.	超出射程。
+You lack the material this spell needs: {0} gold.	你缺少这个法术需要的材料：{0} 金币。
+Word Archon	真言执政官
+Red Slaad	红蛙怪
+Death Slaad	死蛙怪
