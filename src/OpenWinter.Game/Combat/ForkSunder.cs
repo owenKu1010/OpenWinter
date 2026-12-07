@@ -179,7 +179,7 @@ public static class ForkSunder
         if (w.Module.Locals.Strings.GetValueOrDefault(DestroyedScriptLocal) is { Length: > 0 } script && w.Scripts != null)
             w.Scripts.Run(script, item.Id);
         if (item.IsDestroyed) return;
-        if (item.StackSize == 1 && item.Locals.Ints.GetValueOrDefault(KeepRemainsLocal) != 0)
+        if (item.StackSize == 1 && (item.Locals.Ints.GetValueOrDefault(KeepRemainsLocal) != 0 || ForkMaterialMore.Reforms(w, item)))
         {
             // The remains: the same item, same properties, off the body and unusable until repaired (CW p.50).
             SetDamage(item, hitPoints ?? Of(w, item)?.HitPoints ?? 1);
@@ -220,6 +220,12 @@ public static class ForkSunder
         if (c.InCombat) return "You can't repair anything in combat.";
         if (Of(w, item) == null || DamageTaken(item) == 0) return "That isn't damaged.";
         if (!MayRepair(w, c, item)) return "Only its owner can repair that.";
+        if (ForkMaterialMore.Reforms(w, item))   // request 581: aurorum goes back together (a full-round action, no check)
+        {
+            SetDamage(item, 0);
+            if (item.Locals.Ints.Remove(RuinedLocal)) item.Locals.Touch(RuinedLocal);
+            return "The pieces join and it is whole again.";
+        }
         int cost = RepairCost(w, item);
         if (c.Gold < cost) return $"The repair costs {cost} gold.";
         var (skill, dc) = RepairCheck(w, item);

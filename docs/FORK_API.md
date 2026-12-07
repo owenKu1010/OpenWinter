@@ -31,6 +31,8 @@
 | 282 | 需求 552（自发施法者的拟似领域，经典／PnP 都有）：新表 `fork_pseudodomain`（Class、Slots、Domains）。表里有行的、不准备法术的职业（术士式：已知法术）：每个能施放的法术环每天多 Slots 个（默认 1）领域法术位；表里的 Domains（domains.2da 行，`;` 隔开）加上玩家自己选的（生物字符串 `OW_PSDOM_<职业行号>`，`;` 隔开，由脚本或选择画面写）、职业变体给的额外领域，这些领域在某环的法术（domains.2da 的 Level_N，PnP 下 fork_dom_pnp 的）施放时才选，不必已知，用这一环的拟似领域位，用掉记在生物整数 `OW_PSDOM_USED_<职业>_<环>`，休息补满；超魔照常抬高所占的环（要对应环还有位）。准备型职业仍用牧师的领域位。没有新脚本函数；法术书画面的「领域法术」分页和剩余数显示没做（客户端）。需求 552、ApiLevel 282 |
 | 305 | 需求 565 第 8 项：`OW_EffectMinimizeNext(尺)` 加选填参数，同一次施放对带效果者周围这么多尺内所有生物也取最小。 |
 | 420 | 需求 563 第 19 项：`fork_casttime` 的 Skip＝1 快转（`OW_LongCastSkip`／`OW_LONGCAST_AUTO`）改用休息检查（附近没有敌对生物、该处没禁休息）代替“不在战斗”；中途被打断仍算失败、法术耗掉。灵能鉴定（14076）一天的显能时间照此：数据填 Seconds 86400、Skip 1。 |
+| 446 | 需求 581 余下（`fork_material` 选填列）：`ArmorDr` 可带克服条件（`3/piercing`，苏萨连链甲）；减伤克服新词 `byeshk`、`targath`（`DrBypass` 与生物减伤都认）；`DimSkillBonus`（昏暗中技能加值）、`HideFree`（forest／undergrowth：该护甲盾牌的检定减值不影响躲藏）、`GhostTouch`、`HitWill`＋`HitWis`、`Brittle`、`SoulTrap`、`Reforms`、`DeflectHalf`（各 1 或 DC）。经典规则一概不读。 |
+| 445 | 需求 662 追加（A3）：新版灵能开着、角色有显能职业时不开 PRC8 的 `psi_augment_conv`，改发客户端通知 `psi-augment-open`（无内容），客户端打开法术书的增幅。`ForkPrcConvs.Register` 多一个可选参数 `when`（只接管符合条件的角色）。 |
 | 444 | 需求 655：`OW_PickAsk(玩家, OW_PICK_PLACE／OW_PICK_CREATURE, 脚本)` 请玩家选已知地点或生物，选完（或取消）运行脚本；客户端收到 `places`／`known-creatures`（`ask` 为真），用 `place-pick`／`creature-pick` 的 `{pick}` 或 `{cancel}` 回答；`place-pick` 另有 `{rename, name}`，`places` 多给 `areaName`、`familiarity`。窥视熟悉度（PHB 274 页）：`OW_ScryKnowledge`、`OW_SetScryKnowledge`、`OW_ScrySaveModifier`。 |
 | 443 | 需求 647：`effect OW_EffectNauseated()`（反胃：不能攻击、施法、专注、借机，每轮只一个移动动作，仍可走动；经典规则为恍惚），`OW_EndCondition(目标, OW_CONDITION_NAUSEATED)` 解除。PnP 规则下被震慑的生物掉落双手拿着的东西（盾牌绑在手上不掉；不可丢弃的进背包）。 |
 | 442 | 需求 662（C#）：`ForkPrcConvs.Register(系统代码, 对话脚本名, (world, pc) => …)`：开 `dyncov_base` 前看玩家的 `DynConv_Script`，有登记且该系统新版开着就不开对话、改调用函数；关着照旧开 PRC8 对话。 |
@@ -2843,6 +2845,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_ON_DAMAGE_ABSORBED` | NWNX 事件，对象＝抗性挡下伤害的生物：TYPE、AMOUNT、TAG、DAMAGER（需求 563-13，结算完才发） |
 | `OW_ON_SHAPE_RESUMED` | NWNX 事件，对象＝力场消失后变回形体的生物：SPELL_ID、CREATOR（需求 564-15） |
 | `OW_SOUL_DESTROYED` | 生物整数 1：灵魂毁灭，不能复活（DM 除外；需求 564-14） |
+| `OW_THINAUN_SOUL` | 物品对象变量：这把希瑙武器收着的灵魂（尸体对象） |
 | `OW_ASK_PLACE`、`OW_ASK_CREATURE` | 生物：等玩家选地点／生物的脚本名（需求 655） |
 | `OW_SCRYKNOW_`（后接 标签/名字） | 观察者生物：对该目标的了解程度＋1（需求 655） |
 | `OW_RELIC_SHUT` `OW_RELIC_CLAW` `OW_RELIC_HEROISM` `OW_RELIC_COUP` | 圣物（需求 651，引擎自己写）：连接关闭到何时、圣物爪记号、英雄气概与慈悲一击叠加效果的 Tag |

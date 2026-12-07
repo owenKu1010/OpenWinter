@@ -18,6 +18,8 @@ public enum BlowTraits
     Grounded = 8192,
     /// <summary>The blow counts as having an element (request 423: elemental weapons and creatures' reductions name one).</summary>
     Air = 16384, Earth = 32768, Fire = 65536, Water = 131072,
+    /// <summary>Eberron (request 581): byeshk overcomes a daelkyr's reduction, targath an Aerenal deathless's.</summary>
+    Byeshk = 262144, Targath = 524288,
 }
 
 /// <summary>

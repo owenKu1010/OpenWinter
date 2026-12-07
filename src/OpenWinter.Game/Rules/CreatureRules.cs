@@ -992,6 +992,9 @@ public static partial class CreatureRules
         p.Shield = Math.Max(p.Shield, Combat.BrawlerRules.Block(w, c));
         if (ForkClimb.Climbing(w, c)) p.Shield = p.ShieldEnchant = 0;     // both hands on the wall
         int deflection = Math.Max(Math.Max(best[NwRules.AcDeflection], ForkDragons.Deflection(w, c)), UnearthlyGrace(w, c));
+        // Request 581, hydraulic crystal: half the armour or shield bonus is a deflection bonus instead (like others, only the best counts).
+        if (armour != null && ForkMaterialMore.DeflectsHalf(w, armour)) { int half = p.Armour / 2; p.Armour -= half; deflection = Math.Max(deflection, half); }
+        if (ForkMaterialMore.DeflectsHalf(w, c.Equipment.GetValueOrDefault(EquipSlot.LeftHand))) { int half = p.Shield / 2; p.Shield -= half; deflection = Math.Max(deflection, half); }
         // A script's Grant to AC is typed too: it counts against what the same type already gives (request 76).
         Func<string, int>? have = typedAc == null ? null : t => t switch
         {
@@ -1231,6 +1234,7 @@ public static partial class CreatureRules
             + Combat.ForkRogueClassRules.SkillBonus(w, c, skill) + ForkFavored.SkillBonus(w, c, skill, owned);
         total += ForkRaceSkill.Bonus(w, c, skill);
         total += ForkMaterial.SkillBonus(w, c, skill);     // request 508
+        total += ForkMaterialMore.DimSkillBonus(w, c, skill);   // request 581: thistledown
         total += ForkGear.SkillBonus(w, c, skill);         // request 516
         total += ForkFeatTables.SkillBonus(w, c, skill);   // request 378
         total += ForkSkillIf.Bonus(w, c, skill);           // request 382
@@ -1238,7 +1242,11 @@ public static partial class CreatureRules
         {
             bool bypass = false;
             foreach (var f in table.ForSkill(skill)) if (f.BypassArmorCheckPenalty && owned.Contains(f.Feat)) { bypass = true; break; }
-            if (!bypass) total -= ArmourCheckPenalty(w, c);
+            if (!bypass)
+            {
+                int penalty = ArmourCheckPenalty(w, c);
+                total -= penalty - Math.Min(Math.Max(0, penalty), ForkMaterialMore.HideFree(w, c, skill));   // request 581: bronzewood, wildwood
+            }
         }
         if (c.Area != null) total += table.AreaModifier(c.Area.Id, skill) + ForkPlaneAlignment.Penalty(w, c, ability);
 

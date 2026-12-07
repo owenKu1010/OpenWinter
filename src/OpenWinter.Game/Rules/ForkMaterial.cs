@@ -195,19 +195,28 @@ public static class ForkMaterial
 
     /// <summary>
     /// Request 581: damage reduction of armour by its material, the column <c>ArmorDr</c> ("1;2;3" for light, medium and heavy armour
-    /// by base AC 1-3, 4-5, 6 and up; one number for all). Overcome by nothing; doesn't add to other reduction. 0 for none.
+    /// by base AC 1-3, 4-5, 6 and up; one number for all). Overcome by nothing, or by what follows a slash as fork_reduction writes
+    /// it ("3/piercing", susalian chainweave; <see cref="ArmorDrBypass"/>); doesn't add to other reduction. 0 for none.
     /// </summary>
     public static int ArmorDr(World w, Creature c)
     {
         if (w.ClassicRules || !c.Equipment.TryGetValue(EquipSlot.Chest, out var armour)) return 0;
-        var parts = Cell(w, armour, "ArmorDr").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var parts = Cell(w, armour, "ArmorDr").Split('/')[0].Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         int ac = w.Inventory.Rules.BaseAC(armour);
         if (parts.Length == 0 || ac <= 0) return 0;
         int at = ac <= 3 ? 0 : ac <= 5 ? 1 : 2;
         return int.TryParse(parts[Math.Min(at, parts.Length - 1)], out int dr) ? Math.Max(0, dr) : 0;
     }
 
-    static string Cell(World w, Item? item, string column)
+    /// <summary>What overcomes <see cref="ArmorDr"/>; <see cref="ReductionBypass.Nothing"/> when the cell names nothing.</summary>
+    public static ReductionBypass ArmorDrBypass(World w, Creature c)
+    {
+        if (!c.Equipment.TryGetValue(EquipSlot.Chest, out var armour)) return ReductionBypass.Nothing;
+        var cell = Cell(w, armour, "ArmorDr").Split('/');
+        return cell.Length > 1 && ReductionBypass.Parse(cell[1]) is { } bypass ? bypass : ReductionBypass.Nothing;
+    }
+
+    internal static string Cell(World w, Item? item, string column)
     {
         if (item == null || w.ClassicRules || Sheet(w) is not { } table || Array.IndexOf(table.Columns, column) < 0) return "";
         int row = Row(w, item);
