@@ -102,6 +102,11 @@ public static class ForkEpicSpellPanel
         seeds = ForkEpicSpells.Seeds(w).Where(s => ForkEpicDesign.Seed(s.Row) > 0)
             .Select(s => new { seed = s.Row, name = FeatName(w, s.Feat), dc = ForkEpicDesign.Seed(s.Row), known = ForkEpicSpells.KnowsSeed(w, pc, s.Row) }).ToArray(),
         designs = ForkEpicDesign.All(pc).Select(d => new { slot = d.Slot, design = d.Design, dc = ForkEpicDesign.Dc(d.Design) }).ToArray(),
+        books = ForkEpicBookSpells.All.Select(b => new
+        {
+            book = b.Id, name = b.Name, dc = b.Dc, xp = b.Xp, personal = b.Personal,
+            known = b.Seeds.All(s => ForkEpicSpells.KnowsSeed(w, pc, s)),
+        }).ToArray(),
         max = ForkEpicDesign.MaxDesigns,
     }, pc);
 

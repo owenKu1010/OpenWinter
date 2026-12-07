@@ -252,6 +252,25 @@ public class ForkEpicSpellTests
     }
 
     [DataFact]
+    public void MissingBookSpellsAreDevelopedAndCast()
+    {
+        var (f, w, pc) = Setup(); using var _ = f;
+        var d = ForkEpicDesign.Parse("""{"name":"放开我","book":"LETGO","parts":[]}""")!;
+        Assert.Equal(43, ForkEpicDesign.Dc(d));
+        Assert.Equal(0.5f, ForkEpicCasting.CastingSeconds(d));
+        Assert.Equal(ForkEpicDesign.Error.UnknownSeed, ForkEpicDesign.Check(w, pc, d));
+        PrcPsionics.Write(w, pc, ForkEpicSpells.SeedVariable + ForkEpicDesign.Destroy, 1);
+        Assert.Equal(ForkEpicDesign.Error.None, ForkEpicDesign.Develop(w, pc, d).Error);
+        var victim = w.Creatures.FromBlueprint("nw_skeleton")!;
+        w.AddToArea(victim, pc.Area!, pc.Position, 0);
+        foreach (var spell in ForkEpicBookSpells.All) ForkEpicBookSpells.Run(w, pc, spell, victim, victim.Location);
+        pc.Skills[7] = 100; pc.Skills[16] = 120;
+        pc.Locals.Ints[ClassResources.EpicSlotsLocal] = 1;
+        HitPoints.Heal(w, pc, 10_000);
+        Assert.True(ForkEpicCasting.Resolve(w, pc, new("绿", [], null, "VERDIGRIS"), pc));
+    }
+
+    [DataFact]
     public void OwnSpellIsPaidForAndKept()
     {
         var (f, w, pc) = Setup(); using var _ = f;

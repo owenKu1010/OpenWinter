@@ -36,6 +36,7 @@ public static class ForkEpicCasting
     /// <summary>Casting time in seconds. The first seed is the base seed and decides it.</summary>
     public static float CastingSeconds(Design d)
     {
+        if (ForkEpicBookSpells.Get(d.Book) is { } book) return book.Seconds;
         var f = d.Factors ?? new Factors();
         if (f.Quickened) return 0.5f;
         if (f.OneAction) return 3f;
@@ -51,7 +52,12 @@ public static class ForkEpicCasting
     };
 
     public static float Range(Design d) =>
-        Math.Max(3f, Reach(d.Parts[0].Seed) * Feet * (1 + (d.Factors?.Range ?? 0)));
+        Math.Max(3f, (ForkEpicBookSpells.Get(d.Book)?.Feet ?? Reach(d.Parts[0].Seed) * (1 + (d.Factors?.Range ?? 0))) * Feet);
+
+    /// <summary>Cast on the caster alone, so no target is asked for.</summary>
+    static bool Personal(Design d) => d.Factors?.Personal == true || ForkEpicBookSpells.Get(d.Book)?.Personal == true;
+
+    static int Burnt(Design d) => ForkEpicBookSpells.Get(d.Book)?.Xp ?? (d.Factors?.BurnXp ?? 0) * BurnStep;
 
     public static Error Check(World w, Creature c, int slot, GameObject? target)
     {
@@ -59,10 +65,10 @@ public static class ForkEpicCasting
         if (!ForkEpicSpells.Caster(w, c) || c.IsDead) return Error.NotCaster;
         if (Get(c, slot) is not { } d || Dc(d, c.Classes.Sum(k => k.Level)) < 0) return Error.NoDesign;
         if (ClassResources.EpicSlotsLeft(w, c) < 1) return Error.NoSlot;
-        int burn = (d.Factors?.BurnXp ?? 0) * BurnStep;
+        int burn = Burnt(d);
         if (burn > 0 && c.Experience - burn < ItemCrafting.XpFloor(w, c)) return Error.Experience;
         if (c.Actions.Any(a => a is EpicCastAction)) return Error.Busy;
-        if (d.Factors?.Personal == true) return Error.None;
+        if (Personal(d)) return Error.None;
         if (target == null || target.Area != c.Area) return Error.Target;
         // The life seed wants a dead creature; the animate dead seed takes either.
         if (target is Creature t && !d.Parts.Any(p => p.Seed == AnimateDead) && t.IsDead != d.Parts.Any(p => p.Seed == Life)) return Error.Target;
@@ -72,7 +78,7 @@ public static class ForkEpicCasting
     /// <summary>Starts the casting (queued as the creature's action).</summary>
     public static Error Cast(World w, Creature c, int slot, GameObject? target)
     {
-        if (Get(c, slot) is { Factors.Personal: true }) target = c;
+        if (Get(c, slot) is { } own && Personal(own)) target = c;
         var error = Check(w, c, slot, target);
         if (error != Error.None) return error;
         c.Actions.Add(new EpicCastAction(slot, target!.Id));
@@ -114,13 +120,15 @@ public static class ForkEpicCasting
         int left = ClassResources.EpicSlotsLeft(w, c);
         if (left < 1) return false;
         c.Locals.Ints[ClassResources.EpicSlotsLocal] = left - 1;
-        if (f.BurnXp > 0) CreatureRules.SetXP(w, c, c.Experience - f.BurnXp * BurnStep);
+        var book = ForkEpicBookSpells.Get(d.Book);
+        if (Burnt(d) > 0) CreatureRules.SetXP(w, c, c.Experience - Burnt(d));
         var dice = w.System<Combat.CombatSystem>().Dice;
         int dc = Dc(d, c.Classes.Sum(k => k.Level));
         int bonus = Math.Max(0, CreatureRules.SkillRank(w, c, SkillSpellcraft));
         int roll = !w.System<SkillSystem>().InCombat(c) && bonus + 10 >= dc ? 10 : dice.Roll(20);
         // Backlash cannot be avoided or resisted.
-        if (f.Backlash > 0) HitPoints.Damage(w, c, c.Id, Enumerable.Range(0, f.Backlash).Sum(_ => dice.Roll(6)), 8);
+        int backlash = book?.Backlash ?? f.Backlash;
+        if (backlash > 0) HitPoints.Damage(w, c, c.Id, Enumerable.Range(0, backlash).Sum(_ => dice.Roll(6)), 8);
         if (c.IsDead) return false;
         if (bonus + roll < dc)
         {
@@ -128,7 +136,8 @@ public static class ForkEpicCasting
             return false;
         }
         w.Output?.SendMessage(c, $"The epic spell holds: Spellcraft {bonus + roll} against {dc}.");
-        new Casting(w, c, d, aim).Run();
+        if (book != null) ForkEpicBookSpells.Run(w, c, book, aim, aim.Location);
+        else new Casting(w, c, d, aim).Run();
         return true;
     }
 

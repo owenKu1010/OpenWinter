@@ -57,7 +57,8 @@ public static class ForkEpicDesign
         // mitigating
         int Backlash = 0, int BurnXp = 0, int SlowerMinutes = 0, bool Personal = false, int DieDown = 0);
 
-    public sealed record Design(string Name, Part[] Parts, Factors? Factors = null);
+    /// <summary>A design with <paramref name="Book"/> set is one of <see cref="ForkEpicBookSpells"/>: no parts or factors.</summary>
+    public sealed record Design(string Name, Part[] Parts, Factors? Factors = null, string Book = "");
 
     public enum Error { None, Off, NotCaster, Disabled, Empty, Seed, UnknownSeed, Knowledge, Factor, Full, Gold, Experience, InCombat, NoDesign }
 
@@ -131,6 +132,8 @@ public static class ForkEpicDesign
     /// <summary>The final Spellcraft DC: seeds, then factors, then permanence (x5), then the mitigating factors. -1 when invalid.</summary>
     public static int Dc(Design d, int casterHitDice = 100)
     {
+        if (!string.IsNullOrEmpty(d.Book))
+            return d.Parts is { Length: 0 } && d.Factors == null && ForkEpicBookSpells.Get(d.Book) is { } book ? book.Dc : -1;
         if (d.Parts is not { Length: > 0 and <= MaxParts }) return -1;
         var f = d.Factors ?? new Factors();
         int[] counts = [f.FasterRounds, f.Duration, f.Range, f.ExtraTargets, f.AreaSize, f.SaveDc, f.SpellResistance, f.DispelCheck,
@@ -196,10 +199,21 @@ public static class ForkEpicDesign
         if (!ForkEpicSpells.Enabled(w)) return Error.Off;
         if (!ForkEpicSpells.Caster(w, c) || c.IsDead) return Error.NotCaster;
         if (!ForkEpicSpells.LearningAllowed(w)) return Error.Disabled;
-        if (d == null || string.IsNullOrWhiteSpace(d.Name) || d.Name.Length > 40 || d.Parts is not { Length: > 0 }) return Error.Empty;
-        if (d.Parts.Any(p => Seed(p.Seed) == 0)) return Error.Seed;
-        if (!d.Parts.All(p => ForkEpicSpells.KnowsSeed(w, c, p.Seed))) return Error.UnknownSeed;
-        if (d.Parts.Any(p => p.Seed is Heal or Life) && CreatureRules.SkillRankBase(c, 7) < KnowledgeForLife) return Error.Knowledge;
+        if (d == null || string.IsNullOrWhiteSpace(d.Name) || d.Name.Length > 40 || d.Parts == null) return Error.Empty;
+        int[] seeds;
+        if (!string.IsNullOrEmpty(d.Book))
+        {
+            if (ForkEpicBookSpells.Get(d.Book) is not { } book) return Error.NoDesign;
+            seeds = book.Seeds;
+        }
+        else
+        {
+            if (d.Parts.Length == 0) return Error.Empty;
+            if (d.Parts.Any(p => Seed(p.Seed) == 0)) return Error.Seed;
+            seeds = d.Parts.Select(p => p.Seed).ToArray();
+        }
+        if (!seeds.All(s => ForkEpicSpells.KnowsSeed(w, c, s))) return Error.UnknownSeed;
+        if (seeds.Any(s => s is Heal or Life) && CreatureRules.SkillRankBase(c, 7) < KnowledgeForLife) return Error.Knowledge;
         int dc = Dc(d, c.Classes.Sum(k => k.Level));
         if (dc < 0) return Error.Factor;
         if (All(c).Count() >= MaxDesigns) return Error.Full;
