@@ -475,7 +475,8 @@ public static partial class ProgressionRules
     /// <summary>
     /// feat.2da prerequisites against the creature as it will be after this level: MINATTACKBONUS,
     /// MINSTR..MINCHA (base scores), MINSPELLLVL, PREREQFEAT1/2, OrReqFeat0-4, REQSKILL(2) with
-    /// ReqSkillMinRanks(2), MinLevel/MinLevelClass, MaxLevel, MinFortSave (and the fork's MinRefSave, MinWillSave, ForkAnyFeats with ForkAnyCount), PreReqEpic.
+    /// ReqSkillMinRanks(2), MinLevel/MinLevelClass, MaxLevel, MinFortSave (and the fork's MinRefSave, MinWillSave, ForkAnyFeats with ForkAnyCount,
+    /// ForkReqSkillAny with ForkReqSkillAnyRanks), PreReqEpic.
     /// </summary>
     /// <param name="before">The creature before the level, when planning a later level: MINSPELLLVL is checked against
     /// it (a fighter's first wizard level can't take Combat Casting, "ability to cast 1st-level spells": prog_feats).</param>
@@ -532,6 +533,15 @@ public static partial class ProgressionRules
                 if (CreatureRules.SkillRankBase(after, skill) < t.GetInt(feat, rankCol)) Fail($"requires {t.GetInt(feat, rankCol)} ranks in {SkillName(w, skill)}.");
             }
             else if (!after.Classes.Any(cc => CanBuySkill(w, cc.Class, skill))) Fail($"requires access to {SkillName(w, skill)}.");
+        }
+        // request 739: fork columns for "any one of these skills" ("49;50;51") at ForkReqSkillAnyRanks ranks (Epic Spellcasting's knowledge).
+        var anySkill = t.Get(feat, "ForkReqSkillAny").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(part => int.TryParse(part, out int s) ? s : -1).Where(s => s >= 0).ToList();
+        if (anySkill.Count > 0)
+        {
+            int ranks = Math.Max(1, t.GetInt(feat, "ForkReqSkillAnyRanks", 1));
+            if (!anySkill.Any(s => CreatureRules.SkillRankBase(after, s) >= ranks))
+                Fail($"requires {ranks} ranks in one of these skills: {string.Join(", ", anySkill.Select(s => SkillName(w, s)))}.");
         }
         if (t.Get(feat, "MinLevel").Length > 0)
         {

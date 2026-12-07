@@ -237,9 +237,39 @@ public static partial class ForkMetaMagic
         return Sudden(w, c, spell, slotMeta) | ForkRods.Pending(w, c, spell, slotMeta | Sudden(w, c, spell, slotMeta), level);
     }
 
-    static int Sudden(World w, Creature c, int spell, int slotMeta) =>
-        !c.Locals.Ints.TryGetValue(SuddenLocal, out int pending) || pending == 0 ? 0
-            : pending & Spells.SpellTable.MetaMagicMask(w, spell) & ~slotMeta;
+    static int Sudden(World w, Creature c, int spell, int slotMeta)
+    {
+        if (!c.Locals.Ints.TryGetValue(SuddenLocal, out int pending) || pending == 0) return 0;
+        int got = pending & Spells.SpellTable.MetaMagicMask(w, spell) & ~slotMeta;
+        if ((got & EnergySub) != 0) got |= pending & (7 << EnergyShift);   // request 733: a free Energy Substitution brings its energy
+        return got;
+    }
+
+    /// <summary>
+    /// Request 733 (Metamagic Specialist, PHB2): fork_metafast.2da (Feat, Uses: an amount, "3+INT"): so many times a day a
+    /// spontaneously cast spell with metamagic takes no longer than the spell itself. The slot it takes is the same.
+    /// </summary>
+    public const string FastTable = "fork_metafast", FastUsedLocal = "OW_META_FAST_USED";
+
+    public static bool TakeFast(World w, Creature c)
+    {
+        var t = w.Resources.TwoDA(FastTable);
+        for (int r = 0; r < t.RowCount; r++)
+        {
+            if (t.GetInt(r, "Feat", -1) is not (>= 0 and var feat) || !CreatureRules.HasFeat(w, c, feat, ignoreUses: true)) continue;
+            int uses = Math.Max(1, ForkReq.Amount(w, c, t.Get(r, "Uses")) ?? 1), used = c.Locals.Ints.GetValueOrDefault(FastUsedLocal);
+            if (used >= uses) continue;
+            c.Locals.Ints[FastUsedLocal] = used + 1;
+            c.Locals.Touch(FastUsedLocal);
+            return true;
+        }
+        return false;
+    }
+
+    public static void RestedFast(Creature c)
+    {
+        if (c.Locals.Ints.Remove(FastUsedLocal)) c.Locals.Touch(FastUsedLocal);
+    }
 
     /// <summary><see cref="PendingSudden"/>, using up what it gives; the rest waits for a spell that can take it.</summary>
     public static int TakeSudden(World w, Creature c, int spell, int slotMeta, int level = -1)

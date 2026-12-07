@@ -39,9 +39,12 @@ public sealed partial class CastSpellAction
     bool QuickMustWait(World w, GameObject owner) =>
         (_slot != null || StolenId > 0) && FeatId < 0 && !IsItem && !Fake && ((_slot?.Meta ?? SlotlessMeta) & NwRules.MetaQuicken) != 0 && QuickSpent(w, owner);
 
+    /// <summary>Request 733: this cast used one of the day's times that metamagic takes no extra time.</summary>
+    bool _fastMeta;
+
     /// <summary>Metamagic on a spontaneously cast spell: the cast takes the whole round, Haste or not.</summary>
     bool FullRoundSpontaneous(World w, GameObject owner) =>
-        _slot != null && FeatId < 0 && !IsItem && (_slot.Song || (IsPower ? owner is Creature m && Rules.ForkPsionics.TakesRound(w, Spell, m, Class)
+        !_fastMeta && _slot != null && FeatId < 0 && !IsItem && (_slot.Song || (IsPower ? owner is Creature m && Rules.ForkPsionics.TakesRound(w, Spell, m, Class)
             : w.Pnp(PnpRule.Metamagic) && (_slot.Kind == SlotKind.Known || _slot.Spontaneous) && _slot.Meta != NwRules.MetaNone
               && (_slot.Meta & ~(owner is Creature c ? Rules.ForkMetaMagic.QuickSpontaneous(w, c) : 0)) != 0));
 

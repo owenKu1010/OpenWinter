@@ -648,6 +648,9 @@ public sealed partial class CastSpellAction : GameAction
         if (_slot != null && FeatId < 0 && !IsItem && !IsPower && owner is Creature circled)
             meta |= Rules.ForkRuneCircleCasting.Maximize(world, circled, Spell);
         int slotMeta = meta;
+        _fastMeta = false;
+        if (!Fake && !IsPower && _slot is { Song: false } && owner is Creature specialist && FullRoundSpontaneous(world, owner))
+            _fastMeta = Rules.ForkMetaMagic.TakeFast(world, specialist);   // request 733
         if (!Fake && _slot != null && FeatId < 0 && !IsItem && !IsPower && owner is Creature quickMeta && world.Pnp(PnpRule.Metamagic)
             && (_slot.Kind == SlotKind.Known || _slot.Spontaneous) && _slot.Meta != NwRules.MetaNone)
             Rules.ForkMetaMagic.SpendQuick(world, quickMeta, _slot.Meta);   // request 456, 8
@@ -992,6 +995,7 @@ public sealed partial class CastSpellAction : GameAction
                 return;
             }
             if (IsPower && caster is Creature mind) Rules.ForkPsionics.Publish(world, mind, _slot!);   // what the power's script reads
+            if (!IsPower && _slot is { Kind: SlotKind.Ability, Ability: { } timed } && caster is Creature stunt) Rules.ForkSpellLikeTable.LimitRounds(world, stunt, timed);   // request 733
             if (!IsPower && _slot is { Kind: SlotKind.Ability, Ability.Psionic: true } && caster is Creature psiLike)   // request 600: a psi-like ability's script reads the manifester level
             {
                 psiLike.Locals.Ints["OW_PSI_ML"] = info.CasterLevel; psiLike.Locals.Touch("OW_PSI_ML");
