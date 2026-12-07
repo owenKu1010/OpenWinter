@@ -2555,6 +2555,10 @@ This module doesn't let you choose your henchmen's levels.	这个模块不让玩
 Your henchman isn't here.	队友不在这里。
 Not while one of you is dead.	你和队友都活着才能升级。
 Not in combat.	战斗中不能这么做。
+You can't lead cohorts.	你还不能带领随从。
+You have as many cohorts as you can lead.	你能带领的随从已经满了。
+You have already recruited today.	今天已经招募过了，休息后才能再招。
+That one can't be your last cohort.	最后一个随从名额不能给这个人选。
 Your henchman is talking.	队友正在对话。
 Your henchman is polymorphed.	队友正在变形。
 PRC's level-up rules would take this level back for one of the chosen feats.	PRC 的升级规则会因所选的某个专长收回这一级，请换一个专长。
