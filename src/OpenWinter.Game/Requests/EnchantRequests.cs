@@ -384,6 +384,35 @@ static class EnchantRequests
             r.World.Output?.Notify("enchant-started", r.Player, new { item = 0 }, r.Player);
     }
 
+    // ------------------------------------------------------------------ special items by name (iceheart, azure sigil...)
+
+    [ClientRequest("special-open")]
+    static void SpecialOpen(Request r)
+    {
+        var w = r.World;
+        var items = SpecialItemMaking.Candidates(w, r.Player).Select(x => new { label = x.Label, name = x.Name, price = x.Price }).OrderBy(x => x.price).ToArray();
+        w.Output?.Notify("special-open", r.Player, new { items }, r.Player);
+    }
+
+    [ClientRequest("special-quote")]
+    static void SpecialQuote(Request r)
+    {
+        var w = r.World;
+        var plan = SpecialItemMaking.Evaluate(w, r.Player, r.Str("item"));
+        w.Output?.Notify("enchant-quote", r.Player, new
+        {
+            item = 0, market = (long)plan.Market, gold = plan.Gold, xp = plan.Xp, days = plan.Days, masterworkGold = 0, plus = 0,
+            casterLevel = plan.CasterLevel, spells = Array.Empty<string[]>(),
+            missing = plan.Missing.Select(g => g.Select(x => SpellName(w, x)).ToArray()).ToArray(), problems = plan.Problems, made = false,
+        }, r.Player);
+    }
+
+    [ClientRequest("special-start")]
+    static void SpecialStart(Request r)
+    {
+        if (SpecialItemMaking.Begin(r.World, r.Player, r.Str("item"))) r.World.Output?.Notify("enchant-started", r.Player, new { item = 0 }, r.Player);
+    }
+
     // ------------------------------------------------------------------ lich's phylactery
 
     [ClientRequest("phylactery-open")]
