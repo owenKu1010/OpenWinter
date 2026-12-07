@@ -511,6 +511,7 @@ public static class HitPoints
     {
         if (IsDead(target)) return;
         if (spellId >= 0) target.Locals.Ints[KillSpellLocal] = spellId + 1; else target.Locals.Ints.Remove(KillSpellLocal);
+        target.Locals.Ints.Remove(ForkReincarnate.DeathLocal);
         if (target is Creature c)
         {
             c.IsDead = true;
@@ -589,6 +590,7 @@ public static class HitPoints
         if (target is not Creature { IsDead: true } c) return;
         if (ForkAgeSystem.DiedOfAge(c)) { world.Output?.SendMessage(c, ForkAgeSystem.NoRaiseMessage); return; }   // nothing brings back one whose years are done
         c.IsDead = false;
+        c.Locals.Ints.Remove(ForkReincarnate.DeathLocal);
         Combat.ForkDeedTable.Raised(c);   // request 623: a raised player has been raised
         c.SpectacularDeath = false;
         c.CurrentHitPoints = Math.Max(1, Math.Min(c.CurrentHitPoints, 1));

@@ -100,7 +100,7 @@ public static class ForkLanguages
     /// <summary>An existing character gets the languages its race has from birth; none is taken away.</summary>
     public static void GrantRaceAuto(World w, Creature c)
     {
-        if (c.Locals.Ints.GetValueOrDefault(InitLocal) == 0) return;
+        if (c.Locals.Ints.GetValueOrDefault(InitLocal) == 0 || Rules.ForkReincarnate.Reincarnated(c)) return;   // a new body teaches no tongue
         foreach (int language in RaceAutoRows(w, c.Race)) Teach(c, language);
     }
 

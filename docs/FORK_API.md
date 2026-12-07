@@ -19,6 +19,7 @@
 
 | ApiLevel | 内容 |
 |---|---|
+| 465 | Request 711, reincarnate: `OpenWinter.Reincarnate`, `ReincarnateUndo` and `DiedOfDeathEffect`; locals `OW_REINC_RACE`, `OW_DIED_OF_DEATH_EFFECT`. |
 | 464 | 需求 706 的施法与变身部分。⑤`fork_shiftprofile` 新选填栏 `Object`＝1：变成物件，不能移动、不能攻击（言语姿势另填 Cast=nospeech）。⑩新标记 `OW_LANG_MIND`（生物整数或效果标签）：同巧言术但属心灵影响，对免疫者无效；巧言术法术照旧用 `OW_LANG_ALL`。⑪`OpenWinter.SenseAs` 的感官加 4＝味觉。⑮`fork_casttime` 新选填栏 `Per`（施法者整数变量名，Seconds 乘以它，至少 1）。⑯依书材料模式下，要消耗的材料里有造出来的物品（整数 `OW_CREATED` 或暂时物品）时法术失败。⑰`OW_LIVING_ARROW` 也可设在武器或弹药上。需求 706 |
 | 463 | 需求 696 G：丹尼尔之歌（WotC 网站文章 Chosen of Deneir，只 PnP）。`fork_template` 新选填栏 `CastMode`＝`SONG:职业行`（`;` 分隔）：该准备型职业不用准备就能施放本职业与领域法术（可套超魔，不能瞬发），至少整轮动作；每日法术量（准备的加颂唱的）仍是上限，超出的每个法术过体质检定 DC 18＋法术环级＋休息以来已超出数，失败晕眩 1 小时且该环级数的周数内不能施 5 环以上法术。生物整数 `OW_SONG_CAST_<职业>_<环>`、`OW_SONG_OVER`、`OW_SONG_BAN`。法术书里以「丹尼尔之歌」列出。需求 696 |
 | 462 | 需求 699：职业变体的自选名额按等级给不同数量、可重复挑（只 PnP）。`fork_variant` 的 `PickCount` 可写 `数量@职业等级;…`（如 `1@1;2@5`，纯数字照旧）；新选填栏 `Repeat`：`1`＝已经有的专长可以再挑，`BOOST`＝一级给两个以上时其中正好一个是再挑、其余要新的（UA 偏好自然环境）。再挑次数记在生物整数 `OW_FEATSTACK_<专长>`，`fork_feat_grant` 的 Amount 按次数相乘；脚本 `OW_GetFeatTimes`（NWNX `OpenWinter.FeatTimes`）。需求 699 |
@@ -554,6 +555,9 @@
 | `OpenWinter.PlaneEntryCount` | 位面名 | 状态，再取模组里现有的入口数 |
 | `OpenWinter.PlaneEntry` | 位面名、序号（从 0） | 入口物件；超出＝无效物件 |
 | `OpenWinter.CanTeleport` | 生物、地点 | 能不能被传送到那里：没被次元锚（`PRC_DISABLE_CREATURE_TELEPORT`／`PRC_DimAnch`）定住，起点区域没设位 1、落点区域没设位 2（`PRC_DISABLE_TELEPORTATION_IN_AREA`）。先回 OW_YES 再回 1／0。ow_inc 的 `OW_CanTeleport`；旧引擎回 TRUE。需求 563 第 2 项 |
+| `OpenWinter.Reincarnate` | push the creature, the racialtypes.2da row, then the Str, Dex and Con adjustments | pops 1 done, 2 not applicable (not a creature, not a playable race, polymorphed), -1 no such row. |
+| `OpenWinter.ReincarnateUndo` | push the creature | pops 1 back in the race it was born as, 2 never reincarnated. |
+| `OpenWinter.DiedOfDeathEffect` | push the creature | pops 1 when a death effect killed it. |
 | `OpenWinter.FeatTimes` | 生物、专长 | 它有这个专长几次：0 没有，1，再挑过则更多（需求 699）。包装 `OW_GetFeatTimes` |
 | `OpenWinter.EffectiveClassLevel` | 压入生物、职业行号；弹出职业能力用的有效等级（461） |
 | `OpenWinter.ElemWhirl` | 压入生物；弹出剩余次数或 -1（460） |
@@ -3620,6 +3624,13 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_ON_DAMAGE_ABSORBED` | NWNX 事件，对象＝抗性挡下伤害的生物：TYPE、AMOUNT、TAG、DAMAGER（需求 563-13，结算完才发） |
 | `OW_ON_SHAPE_RESUMED` | NWNX 事件，对象＝力场消失后变回形体的生物：SPELL_ID、CREATOR（需求 564-15） |
 | `OW_SOUL_DESTROYED` | 生物整数 1：灵魂毁灭，不能复活（DM 除外；需求 564-14） |
+| `OW_REINC_RACE` | creature int | Request 711: the racialtypes.2da row it was born as, plus one, while reincarnated; with it `OW_REINC_STR`, `OW_REINC_DEX`, `OW_REINC_CON` (the ability adjustments in place of the race's) and the strings `OW_REINC_LOOK`, `OW_REINC_CHOICE` (the first body, for the undo). |
+| `OW_REINC_STR` | creature int | Request 711: the Strength adjustment the reincarnation gave. |
+| `OW_REINC_DEX` | creature int | Request 711: the Dexterity adjustment the reincarnation gave. |
+| `OW_REINC_CON` | creature int | Request 711: the Constitution adjustment the reincarnation gave. |
+| `OW_REINC_LOOK` | creature string | Request 711: the looks of the body it was born in. |
+| `OW_REINC_CHOICE` | creature string | Request 711: the race choices made in that body. |
+| `OW_DIED_OF_DEATH_EFFECT` | creature int | Request 711: 1 while dead of a death effect; cleared on raising. |
 | `OW_LANG_MIND` | 生物：整数非 0 或效果标签同名。心灵影响的巧言术：听懂、会说所有口语，对免疫心灵影响的生物无效（需求 706） |
 | `OW_CREATED` | 物品整数：造出来的东西，不能当施法材料（需求 706） |
 | `OW_SONG_CAST_` | 生物整数（后接职业_环级，引擎内部）：休息以来用丹尼尔之歌施放的法术数（需求 696 G） |
