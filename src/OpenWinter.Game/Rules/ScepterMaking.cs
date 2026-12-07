@@ -9,7 +9,7 @@ namespace OpenWinter.Game.Rules;
 /// with the caster level its maker sets (at least 6), 50 charges at the start; a spell of 1st–4th level takes one charge a use, 5th–7th level two.
 /// The price is the dearest spell's level × caster level × 750 gp, and, for a second spell, its level × caster level × 375 gp more; the maker pays
 /// half in gold and 1/25 in experience, and the spells' costly components ×50 (divided by the charges a use takes); it takes a day for each 1,000 gp.
-/// The feat wants caster level 9 (and 4 ranks of Knowledge (history) in the book; the game has no such skill, so that isn't checked). Built on the
+/// The feat wants caster level 9 and 4 ranks of Knowledge (history), asked where the module has that skill. Built on the
 /// staff blank of <see cref="StaffMaking"/>.
 /// </summary>
 public static class ScepterMaking
@@ -63,6 +63,8 @@ public static class ScepterMaking
         q = ItemCrafting.ForMaker(w, maker, q with { Gold = q.Gold + compGold });
         int makerCl = ItemEnchanting.MakerCasterLevel(w, maker);
         if (s.NeedFeat && !HasFeat(w, maker)) why.Add("You don't have the feat to make this.");
+        int history = w.Resources.TwoDA("skills").Find("Label", "KnowHistory");
+        if (s.NeedFeat && history >= 0 && CreatureRules.SkillRankBase(maker, history) < 4) why.Add("This needs 4 ranks of Knowledge (history).");
         if (s.NeedCasterLevel)
         {
             if (makerCl < MinFeatCasterLevel) why.Add($"This needs caster level {MinFeatCasterLevel}.");

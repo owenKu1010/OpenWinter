@@ -308,6 +308,7 @@ public class ItemEnchantingTests
     {
         var w = Make();
         var maker = Maker(w);
+        Smith(maker);
         var sword = Thing(w, Longsword);
         Assert.Equal(-1, ItemMaterials.Gold(w, Thing(w, Potion), ItemMaterials.Adamantine));
         Assert.Null(ItemMaterials.Reason(w, Thing(w, Potion), ItemMaterials.Silver));
@@ -360,6 +361,13 @@ public class ItemEnchantingTests
         }
     }
 
+    /// <summary>Ranks enough in Craft Armor and Craft Weapon to work a special material taking 10.</summary>
+    static void Smith(OpenWinter.Game.Objects.Creature c)
+    {
+        if (c.Skills.Length <= MundaneCraft.SkillWeapon) c.Skills = new int[MundaneCraft.SkillWeapon + 1];
+        c.Skills[MundaneCraft.SkillArmor] = c.Skills[MundaneCraft.SkillWeapon] = 30;
+    }
+
     [Fact]
     public void ANewItemOfASpecialMaterialCostsItsOwnPriceAndTheSurcharge()
     {
@@ -376,6 +384,13 @@ public class ItemEnchantingTests
         Assert.False(ItemMaterials.MakeNew(w, maker, Longsword, ItemMaterials.Adamantine));
         Assert.Equal(100, maker.Gold);
         maker.Gold = 50000;
+        // without the craft the smith's work is out of reach; nothing is paid
+        if (ItemMaterials.CraftProblem(w, maker, plain, ItemMaterials.Adamantine).Length > 0)
+        {
+            Assert.False(ItemMaterials.MakeNew(w, maker, Longsword, ItemMaterials.Adamantine));
+            Assert.Equal(50000, maker.Gold);
+        }
+        Smith(maker);
         Assert.True(ItemMaterials.MakeNew(w, maker, Longsword, ItemMaterials.Adamantine));
         Assert.Equal(50000 - own - extra, maker.Gold);
         var made = w.Inventory.AllItems(maker).Single(i => i.BaseItem == Longsword && ItemMaterials.MaterialOf(i) != 0);

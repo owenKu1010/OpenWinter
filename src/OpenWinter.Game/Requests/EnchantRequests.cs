@@ -199,8 +199,10 @@ static class EnchantRequests
     static void PsiOpen(Request r)
     {
         var w = r.World;
-        var powers = PsionicItemMaking.Known(w, r.Player)
-            .Select(p => new { spell = p.Spell, name = SpellName(w, p.Spell), level = p.Level })
+        var known = PsionicItemMaking.Known(w, r.Player);
+        if (PsiKind(r) == PsionicItemMaking.Kind.Seal) known.AddRange(PsionicItemMaking.SealSpells(w, r.Player).Where(s => known.All(k => k.Spell != s.Spell)).ToList());
+        var powers = known
+            .Select(p => new { spell = p.Spell, name = SpellName(w, p.Spell), level = p.Level, isSpell = p.IsSpell })
             .OrderBy(p => p.level).ThenBy(p => p.name).ToArray();
         var marks = PsiKind(r) == PsionicItemMaking.Kind.Seal
             ? PsionicItemMaking.SealTargets(w, r.Player).Select(o => new { id = o.Id, name = o.Name.Resolve(w.Resources.Talk) }).ToArray() : [];
@@ -615,6 +617,7 @@ static class EnchantRequests
                 string why = ItemMaterials.Reason(w, plain, material) ?? "";
                 int total = ItemMaterials.NewGold(w, plain, material);
                 if (why.Length == 0 && total < 0) why = "This item can't be made of that material.";
+                if (why.Length == 0) why = ItemMaterials.CraftProblem(w, r.Player, plain, material);
                 fresh.Add((ItemName(w, plain), new { baseItem, resref = blueprint, name = ItemName(w, plain), gold = total, afford = why == "" && r.Player.Gold >= total, why }));
             }
             w.Output?.Notify("mithral-open", r.Player, new { items = fresh.OrderBy(x => x.Name, StringComparer.Ordinal).Select(x => x.Row).ToArray(), others = ItemMaterials.TableMaterials(w).Select(m => new { key = m.Key, name = m.Name }).ToArray(), material, gold = r.Player.Gold, classic = w.ClassicRules, fresh = true }, r.Player);
@@ -623,6 +626,7 @@ static class EnchantRequests
         var items = w.Inventory.AllItems(r.Player)
             .Select(i => (item: i, why: ItemMaterials.Reason(w, i, material), gold: ItemMaterials.Gold(w, i, material)))
             .Where(x => x.why != null)
+            .Select(x => (x.item, why: x.why!.Length > 0 ? x.why : ItemMaterials.CraftProblem(w, r.Player, x.item, material), x.gold))
             .Select(x => new { id = x.item.Id, resref = x.item.ResRef, name = ItemName(w, x.item), gold = x.gold, afford = x.why == "" && r.Player.Gold >= x.gold, why = x.why })
             .ToArray();
         w.Output?.Notify("mithral-open", r.Player, new { items, others = ItemMaterials.TableMaterials(w).Select(m => new { key = m.Key, name = m.Name }).ToArray(), material, gold = r.Player.Gold, classic = w.ClassicRules }, r.Player);

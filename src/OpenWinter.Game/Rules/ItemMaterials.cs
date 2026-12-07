@@ -195,9 +195,31 @@ public static class ItemMaterials
         return IsTable(material) ? "The material doesn't suit this item" : material == Adamantine ? "Not metal armor or a metal weapon" : "Only a metal weapon";
     }
 
+    /// <summary>
+    /// Why the maker can't work the material into the item, "" when she can: the Craft DC of the item and what the material adds to it,
+    /// reached taking 10 (the weeks of rolled checks are the mundane crafting's); bluewood also asks 10 ranks of Craft (alchemy).
+    /// Tabletop rules; a module without the skill asks nothing.
+    /// </summary>
+    public static string CraftProblem(World w, Creature maker, Item item, string material)
+    {
+        if (w.ClassicRules) return "";
+        var table = w.Resources.TwoDA("skills");
+        if (material == "bluewood" && table.Find("Label", "CraftAlchemy") is >= 0 and var alchemy && CreatureRules.SkillRankBase(maker, alchemy) < 10)
+            return "Bluewood is worked with 10 ranks of Craft (alchemy).";
+        if (MundaneCraft.Describe(w, item) is not { } o || o.Skill < 0 || o.Skill >= table.RowCount || table.Get(o.Skill, "Label").Length == 0) return "";
+        int dc = o.Dc + MundaneCraft.MaterialDcAdd(w, material, o);
+        var skills = w.System<Skills.SkillSystem>();
+        return skills.CanUse(maker, o.Skill) && 10 + skills.Bonus(maker, o.Skill) >= dc ? "" : $"Working it takes a Craft check of {dc}: you can't reach it taking 10.";
+    }
+
     public static List<string> Problems(World w, Creature maker, Item item, string material)
     {
-        if (material == Mithral) return ItemMithral.Problems(w, maker, item);
+        if (material == Mithral)
+        {
+            var mithral = ItemMithral.Problems(w, maker, item);
+            if (mithral.Count == 0 && CraftProblem(w, maker, item, material) is { Length: > 0 } craft) mithral.Add(craft);
+            return mithral;
+        }
         var why = new List<string>();
         if (w.Inventory.Owner(item) != maker) why.Add("The item has to be yours.");
         int gold = Gold(w, item, material);
@@ -205,13 +227,19 @@ public static class ItemMaterials
         if (ForkItemLock.Locked(item)) why.Add("That item is already being worked on.");
         if (maker.Gold < gold) why.Add($"You need {gold} gold.");
         if (material == Sentira && ForkPsionics.PointsLeft(w, maker) < 1) why.Add($"You need {1} power points today.");
+        if (CraftProblem(w, maker, item, material) is { Length: > 0 } skill) why.Add(skill);
         return why;
     }
 
     /// <summary>Remakes the item of the material if nothing stands in the way; tells the maker either way.</summary>
-    public static bool Make(World w, Creature maker, Item item, string material)
+    public static bool Make(World w, Creature maker, Item item, string material, bool rolled = false)
     {
-        if (material == Mithral) return ItemMithral.Make(w, maker, item);
+        if (material == Mithral)
+        {
+            // rolled: the mundane work made its Craft checks already
+            if (!rolled && CraftProblem(w, maker, item, material) is { Length: > 0 } craft) { w.Output?.SendMessage(maker, craft); return false; }
+            return ItemMithral.Make(w, maker, item);
+        }
         var why = Problems(w, maker, item, material);
         if (why.Count > 0) { foreach (var m in why) w.Output?.SendMessage(maker, m); return false; }
         int gold = Gold(w, item, material);
