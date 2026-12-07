@@ -531,6 +531,9 @@ public static partial class ProgressionRules
         if (t.GetInt(feat, "ForkMinCasterLevel") is > 0 and var casterMin
             && !after.Classes.Any(cc => CreatureRules.IsSpellCaster(w, cc.Class) && CreatureRules.CasterLevel(w, after, cc.Class) >= casterMin))
             Fail($"requires caster level {casterMin}.");
+        // Request 634, both rule sets: ForkMinSlaLevel, a spell-like ability of at least that caster level.
+        if (t.GetInt(feat, "ForkMinSlaLevel") is > 0 and var slaMin && Rules.ForkSpellLikeAbility.HighestLevel(w, after) < slaMin)
+            Fail($"requires a spell-like ability of caster level {slaMin}.");
         // A fork column: the creature types the feat is for ("Dragon", or "Dragon;MagicalBeast"; CreatureRules.TypeNames).
         if (t.Get(feat, "ForkCreatureType") is { Length: > 0 } types
             && !types.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Contains(CreatureRules.CreatureType(w, after), StringComparer.OrdinalIgnoreCase))

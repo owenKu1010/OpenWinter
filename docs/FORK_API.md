@@ -71,6 +71,8 @@
 | 372 | J3 66a3b0f0（需求 606）：`OW_DOUBLE_DAMAGE` 效果标签与 `OW_NEXT_ATTACK` 的 `|DOUBLE` 条件，伤害倍数多加一倍。 |
 | 371 | J3 5defb86f（需求 607）：`fork_feat_grant` 新条件 `HPBelow:职业:N`（狂战士力量自动开启）。 |
 | 370 | 593c7de6（J3）：579 护甲穿脱改成预设关（PnpOptIn，在 PnP 选项里开）；额外移动／标准动作改写 `OW_EXTRA_MOVE_USED`／`OW_EXTRA_STANDARD_USED`；需求 620 PnP 防御施法 DC 15＋环级、战斗施法 +4；需求 626 `OW_CRIT_DOUBLE`、`OW_DEATH_LOWER`、`OpenWinter.RecheckDeath`、`OW_CONCEAL_FAR`、`OW_CONCEAL_NEAR`；需求 617 `OW_SWIFT_DEADLY`、`OW_FLANK_EXTRA`；需求 606 第一批 `fork_precision` 扩充（Cond 多条件、选填 Energy 列）（细节见各登记表） |
+| 342 | 需求 634：`feat.2da` 新栏 `ForkMinSlaLevel`（两套规则）：生物的类法术能力里最高施法者等级不低于它才能拿；算邪术师／龙火专家／龙萨满的祈唤者等级、`fork_spelllike` 能力、自带特殊能力（类灵能不算）、种族给的施放法术的专长（按生命骰）。类法术能力超魔专长（`fork_slameta`）可多次选取（`feat.2da` 的 `GAINMULTIPLE` 填 1）：每拿一次多一个选择格，各选不同能力、各自每天次数；第一格仍是 `OW_SLAMETA_<专长>`，之后是 `OW_SLAMETA_<专长>_<格号>`。新函数 `OW_SlaMetaSlots`、`OW_SlaMetaChooseSlot`、`OW_SlaMetaChosen`、`OW_SlaMetaCastSlot`、`OW_SlaMetaLeftSlot`。 |
+| 341 | 需求 646（额外吐息，《龙之族裔》第 102 页，两套规则）：新表 `fork_featmoreuses`（Feat、Target、Uses）：拥有 Feat 专长的人，Target 列出的专长（多个用 `;` 隔开）每天多用 Uses 次；原本没有每日次数的专长不变；多行相加。 |
 | 340 | 需求 633（桌面规则）：`ForkFatigue.TireFor(w, c, 秒)`（引擎内调用）＝一级到时自己消的疲乏，只撤这一份，随角色存档，休息或治好也撤；`OW_Grant`／加值项目 `Immune:Exhaustion`（值 >0）＝会让他力竭的最多让他疲乏（PRC8 自己的力竭效果仍带它自己的减值）。 |
 | 339 | 需求 630（要玩家启动的魂能专长，桌面规则）：`fork_meld_act` 里 Meld=`F<专长号>`（有该专长即可，不必是 CONTAINER）可用新 Shape：`SOULTOUCH`（圣力魂抚：耗一次驱散，临时魂能点 +1、各容器容量 +1 一轮；Cooldown 6、Action Free）、`PSIBLADE`（念能之刃：耗灵能集中，下一次念刃攻击多几个 d6＝该专长内魂能点，打不中也用掉）、`AUGMENT`（午夜强效：下一个没用超能专长的增幅灵能耗集中，增幅花费减魂能点数，最少 1、不超过灵能环级；当天只限第一个用上的灵能）、`META`（午夜超魔：`Spell`＝METAMAGIC 位、`Flat`＝要几点、可选列 `Needs`＝超魔专长行；下一个能吃的法术位法术免费套用，之后魂能点回池）、`INFUSE`（念能灌注：耗集中；每个容器列一条，Label 变成 `标签:容器名`，该容器一轮内视为注满）。 |
 | 338 | 需求 630（魂能专长的挂点，桌面规则）：`OW_Grant`／`fork_feat_grant` 多了项目。带打击条件：`CritConfirm`（重击确认掷骰）、`CritDamage`（重击的武器伤害，倍增前）；打击条件新增 `Favored`（对宿敌）、`Within30`（30 尺内）。单纯项目：`PrecisionDamage`（偷袭／突袭／散兵等精准伤害骰时一击一次）、`StunDamage`、`StunDC`、`SmiteDamage`、`SmiteUses`（feats.2da LABEL 含 Smite 的每日次数）、`FavoredSkill`、`TurnDamage`（驱散影响到的不死另受几个 d8）、`PowerPoints`（原本就有灵能点才加）、`RunSpeed`（尺）、`RunCheck`、`RunKeepDex`、`RunAooAC`、`DodgeTarget`、`Feint`、`ExpertiseAC`、`PowerAttackDamage`（两者不超过付出的减值）、`Overrun`、`Sunder`、`Dispel`；只给脚本读的 `HealingLevel`（圣疗／混元体加的职业等级）、`MassiveSave`（引擎没有巨创规则）。条件新增 `Rage`、`Mounted`（lasts 如 `Session;Rage`）。`fork_inc_feat` 新增可选列 `Cond`（同上），`Arg` 可用 `;` 写多段：`TEMPHP:n`、`AS:专长行`（先决条件视为有该专长）、`IF:脉轮:项目:数值`（注入≥1 且能链接该脉轮时另给）。 |
@@ -1021,6 +1023,11 @@
 | `OpenWinter.SlaMetaChoose` | 生物、专长、法术 | 选类法术能力超魔专长对应的能力，1 选定（需求 628）。包装 `OW_SlaMetaChoose` |
 | `OpenWinter.SlaMetaCast` | 生物、专长、目标、施法者等级、法术环数 | 用超魔形式施放，1 成功。包装 `OW_SlaMetaCast` |
 | `OpenWinter.SlaMetaLeft` | 生物、专长 | 今天剩余次数。包装 `OW_SlaMetaLeft` |
+| `OpenWinter.SlaMetaSlots` | 生物、专长 | 这个专长拿了几次＝几个选择格（需求 634）。包装 `OW_SlaMetaSlots` |
+| `OpenWinter.SlaMetaChooseSlot` | 生物、专长、格号、法术 | 指定某一格的能力，1 选定。包装 `OW_SlaMetaChooseSlot` |
+| `OpenWinter.SlaMetaChosen` | 生物、专长、格号 | 该格选的法术，没有为 -1。包装 `OW_SlaMetaChosen` |
+| `OpenWinter.SlaMetaCastSlot` | 生物、专长、格号、目标、施法者等级、法术环数 | 用该格施放，1 成功。包装 `OW_SlaMetaCastSlot` |
+| `OpenWinter.SlaMetaLeftSlot` | 生物、专长、格号 | 该格今天剩余次数。包装 `OW_SlaMetaLeftSlot` |
 | `OpenWinter.DetectConeBegin` | 施法者、种类、法术、回合数、距离、锥角、旗标 | 开始侦测锥，返回 1（需求 597）。包装 `OW_DetectConeBegin` |
 | `OpenWinter.DetectConeTurn` | 施法者、朝向 | 转向并从第 1 轮重来。包装 `OW_DetectConeTurn` |
 | `OpenWinter.DetectConeEnd` | 施法者 | 结束侦测。包装 `OW_DetectConeEnd` |
@@ -2515,8 +2522,8 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_WATERWALK` | 生物：非 0＝能在水面行走（接口 302，见“水面行走”） |
 | `OW_SONG` | 生物（字符串）：正在表演的歌曲标签（`fork_song`，需求 610） |
 | `OW_SONG_START` | 生物（整数）：歌曲开始的世界秒 |
-| `OW_SLAMETA_` | 生物（整数）：`OW_SLAMETA_`＋专长行号＝这个专长选的类法术能力的法术号加 1（需求 628） |
-| `OW_SLAMETA_USED_` | 生物（整数）：`OW_SLAMETA_USED_`＋专长行号＝今天用了几次 |
+| `OW_SLAMETA_` | 生物（整数）：`OW_SLAMETA_`＋专长行号（第二格起再加 `_`＋格号）＝这个专长选的类法术能力的法术号加 1（需求 628、634） |
+| `OW_SLAMETA_USED_` | 生物（整数）：`OW_SLAMETA_USED_`＋专长行号（第二格起加 `_`＋格号）＝今天用了几次 |
 | `OW_SLAMETA_DAY_` | 生物（整数）：`OW_SLAMETA_DAY_`＋专长行号＝次数对应的游戏日加 1 |
 | `OW_SLAMETA_QROUND` | 生物（整数）：最近一次瞬发类法术能力所在的轮数加 1（每轮最多一次） |
 | `OW_FOLLOWER_KIND` | 生物（字符串）：`Mount` 或 `Cohort`，表示它是主人召的专用坐骑或部属（需求 603）；再召同种会换掉旧的 |
@@ -3610,6 +3617,7 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 | `fork_banschool` | Feat School NoCast | 专长放弃的学派 |
 | `fork_pickone` | Class Level Feat School | 该级必须从中选一个专长 |
 | `fork_abiluses` | Feat Base Ability | 每日次数＝Base＋属性调整值 |
+| `fork_featmoreuses` | Feat Target Uses | 有 Feat 专长时，Target（多个用 ; 隔开）里原本有每日次数的专长每天多 Uses 次 |
 | `fork_levelUses` | Feat Class Mult Add Div | 每日次数随职业等级 |
 | `fork_stack` | Class What Base Match | 职业等级叠到别的职业给的东西：COMPANION 动物伙伴等级、FAMILIAR 魔宠等级、COMPFAMILIAR 动物伙伴兼魔宠、COMPFEAT（Base＝主人的魔宠能力等级，Match＝专长行号：到这个等级时升级发给主人，例如 13 级探视魔宠；同样受 DRUIDARMOR 限制）、FEATS（Base 职业按等级给、Label 含 Match 的专长，按两者等级和发放）、DRUIDARMOR（PnP 穿金属甲或拿金属盾失去神术与自然能力；金属盾＝物品 `OW_METAL`＝1，没设时小盾、大盾算（原书的轻钢盾、重钢盾），塔盾与 `OW_METAL`＝-1 不算；脱下后再 24 游戏小时（生物局部整数 `OW_DRUIDARMOR_UNTIL`＝到哪个 `GameClock.TotalHours`）；Base 填职业就只挡那个职业的法术，`****` 挡全部神术；只挡受誓约职业自己的能力：战士与盗贼的专长表都给的通用专长（`ProgressionRules.IsUniversalClassFeat`，PRC 的骑乘选单、结束魔法效果、战斗招式等）、角色另一个不受誓约职业也给的专长、回原形都不挡；玩家穿上违规的身甲或盾时提示）。COMPFAMILIAR 的动物伙伴算魔法兽，主人对它施无害法术（HostileSetting 不是 1）时 `GetRacialType` 回原本的种类；与主人交谈 5 级起、与同类交谈 7 级起（PHB p.53）；智力提高带来的技能点按生命骰补到聆听、侦察（各不超过生命骰＋3）；主人升级时在场的动物伙伴立刻更新，PnP 在场的魔宠离开；主人设 `OW_DELIVER_TOUCH` 时伙伴代送接触法术。另：PnP 动物伙伴等级＝德鲁伊等级＋巡林客等级的一半（PHB p.48），经典取两者较高（原版） |
 | `fork_shield` | Label Name BaseItem Material AC CheckPenalty SpellFailure Weight Cost Kind Druid | 原书的盾种类（`Rules/ForkShield.cs`）。原版只有小盾、大盾、塔盾三种，木与钢不分，塔盾给 +3 而原书是 +4；这张表给一种盾一个名字，同一个 BaseItem 可以有多行（同一大小的木盾与钢盾只在重量与价钱上不同），由 `xShieldMaterial` 指认（`wood` 或 `steel`），没说材料就取该 BaseItem 的第一行。物品用 `xShieldType` 指行：写字串＝`Label`，写数字＝行号。`****` 的栏不回答、留给 `baseitems.2da`（`BaseAC`／`ArmorCheckPen`／`ArcaneSpellFailure`／`TenthLBS`／`BaseCost`）。表的顺序有讲究：没写材料的物品落在第一行，所以那一行要放与原版最接近的那种。`Druid` 1＝德鲁伊可以拿（木盾与兽皮盾），没这一栏就当 0。`MaxDex`（选填）：盾牌限制敏捷加值（塔盾 +2），`****` 或没这一栏＝不限；与护甲的上限取较低者，秘银再加 2。Weight 是十分之一磅。表不存在时一切照旧 |

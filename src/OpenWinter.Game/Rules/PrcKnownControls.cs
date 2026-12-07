@@ -132,13 +132,14 @@ public static class PrcKnownControls
         {
             int feat = t.GetInt(r, "Feat", -1);
             if (feat < 0 || !feats.Contains(feat)) continue;
-            int chosen = ForkSlaMeta.Chosen(c, feat);
-            if (chosen >= 0 && !IsNativeBlast(chosen)) continue;
+            int slot = ForkSlaMeta.SlotOf(w, c, feat, IsNativeBlast);
+            if (slot == 0) slot = ForkSlaMeta.EmptySlot(w, c, feat);
+            if (slot == 0) continue;
             int meta = ForkSlaMeta.MetaOf(t.Get(r, "Meta"));
             list.Add(new
             {
                 feat, name = Tlk(w, featRows.GetInt(feat, "FEAT", 0)), icon = featRows.Get(feat, "ICON").ToLowerInvariant(),
-                left = ForkSlaMeta.Left(w, c, feat), perDay = t.GetInt(r, "PerDay", 3),
+                left = ForkSlaMeta.Left(w, c, feat, slot), perDay = t.GetInt(r, "PerDay", 3),
                 quick = (meta & NwRules.MetaQuicken) != 0,
                 ok = spellLevel <= level / 2 - t.GetInt(r, "LevelCut", 2),
             });

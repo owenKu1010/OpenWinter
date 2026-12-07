@@ -184,6 +184,48 @@ public static partial class OpenWinterPlugin
         n.Push(n.PopObject<Creature>() is { } c ? ForkSlaMeta.Left(n.World, c, feat) : 0);
     }
 
+    /// <summary>SlaMetaSlots (push the creature, the feat; pops its slots): request 634.</summary>
+    [NwnxFunc("OpenWinter", "SlaMetaSlots")]
+    static void SlaMetaSlots(NwnxCall n)
+    {
+        int feat = n.PopInt();
+        n.Push(n.PopObject<Creature>() is { } c ? ForkSlaMeta.Slots(n.World, c, feat) : 0);
+    }
+
+    /// <summary>SlaMetaChooseSlot (push the creature, the feat, the slot, the spell; pops 1 chosen).</summary>
+    [NwnxFunc("OpenWinter", "SlaMetaChooseSlot")]
+    static void SlaMetaChooseSlot(NwnxCall n)
+    {
+        int spell = n.PopInt(), slot = n.PopInt(), feat = n.PopInt();
+        n.Push(n.PopObject<Creature>() is { } c && slot >= 1 && ForkSlaMeta.Choose(n.World, c, feat, spell, slot) ? 1 : 0);
+    }
+
+    /// <summary>SlaMetaChosen (push the creature, the feat, the slot; pops the spell or -1).</summary>
+    [NwnxFunc("OpenWinter", "SlaMetaChosen")]
+    static void SlaMetaChosen(NwnxCall n)
+    {
+        int slot = n.PopInt(), feat = n.PopInt();
+        n.Push(n.PopObject<Creature>() is { } c ? ForkSlaMeta.Chosen(c, feat, slot) : -1);
+    }
+
+    /// <summary>SlaMetaCastSlot (push the creature, the feat, the slot, the target, the caster level, the spell level; pops 1 cast).</summary>
+    [NwnxFunc("OpenWinter", "SlaMetaCastSlot")]
+    static void SlaMetaCastSlot(NwnxCall n)
+    {
+        int spellLevel = n.PopInt(), casterLevel = n.PopInt();
+        var target = n.PopObject<GameObject>();
+        int slot = n.PopInt(), feat = n.PopInt();
+        n.Push(n.PopObject<Creature>() is { } c && ForkSlaMeta.Cast(n.World, c, feat, target, target?.Location ?? c.Location, casterLevel, spellLevel, slot) ? 1 : 0);
+    }
+
+    /// <summary>SlaMetaLeftSlot (push the creature, the feat, the slot; pops the uses left today).</summary>
+    [NwnxFunc("OpenWinter", "SlaMetaLeftSlot")]
+    static void SlaMetaLeftSlot(NwnxCall n)
+    {
+        int slot = n.PopInt(), feat = n.PopInt();
+        n.Push(n.PopObject<Creature>() is { } c ? ForkSlaMeta.Left(n.World, c, feat, slot) : 0);
+    }
+
     /// <summary>MoveBody (push the thing, the metres east, the metres north; pops how far it went in metres): request 597 item 20, <see cref="ForkTelekinesis"/>.</summary>
     [NwnxFunc("OpenWinter", "MoveBody")]
     static void MoveBody(NwnxCall n)

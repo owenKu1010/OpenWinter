@@ -58,29 +58,12 @@ public static class ForkSpellLikeTable
         if (on)
             for (int r = 0; r < t.RowCount; r++)
             {
-                if (!int.TryParse(t.Get(r, "Spell").Trim(), out int spell) || !Spells.SpellTable.Exists(w, spell)) continue;
-                int race = t.GetInt(r, "Race", -1), feat = t.GetInt(r, "Feat", -1);
-                // Request 587: Template names fork_template labels (";" between); it needs all of them, like Race and Feat.
-                string[] templates = (t.Get(r, "Template") ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Where(x => x != "****").ToArray();
-                string variant = t.Get(r, "Variant").Trim();
-                if (variant == "****") variant = "";
-                if (race < 0 && feat < 0 && templates.Length == 0 && variant.Length == 0) continue;
-                if (templates.Any(label => !ForkTemplates.Has(c, label))) continue;
-                if (variant.Length > 0 && !ForkReq.Took(c, variant)) continue;
-                if (t.Get(r, "Req").Trim() is { Length: > 0 } req && req != "****" && !ForkReq.Meets(w, c, req)) continue;
-                if (race >= 0 && c.Race != race && ForkRaceOverlay.TraitRace(c) != race) continue;
-                if (feat >= 0 && !CreatureRules.HasFeat(w, c, feat, ignoreUses: true)) continue;
-                if (c.TotalLevel < t.GetInt(r, "MinHD", 0)) continue;
+                if (!Gives(w, c, t, r, out int spell, out int cl)) continue;
                 bool atWill = t.GetInt(r, "AtWill", 0) != 0;
-                string clText = t.Get(r, "CL").Trim().ToUpperInvariant();
-                int cl = clText == "AGE" ? Math.Max(ForkDragons.Age(w, c), CreatureRules.ClassLevel(c, NwRules.ClassSorcerer))
-                    : clText is "HALF" or "HD/2" ? Math.Max(1, c.TotalLevel / 2)
-                    : t.GetInt(r, "CL", 0) is > 0 and var fixedCl ? fixedCl
-                    : clText.Length > 0 && clText != "****" && ForkReq.Amount(w, c, clText) is { } formula ? formula : 0;
                 int dc = t.GetInt(r, "DcAbility", -1);
                 string usesText = t.Get(r, "Uses").Trim();
                 int uses = atWill ? 1 : Math.Max(1, usesText.Length > 0 && usesText != "****" && ForkReq.Amount(w, c, usesText) is { } counted ? counted : 1);
-                want[r] = (spell, atWill, uses, cl > 0 ? cl : Math.Max(1, c.TotalLevel), dc is >= 0 and <= 5 ? dc : -1);
+                want[r] = (spell, atWill, uses, cl, dc is >= 0 and <= 5 ? dc : -1);
                 if (t.GetInt(r, "Swift", 0) != 0) swift.Add(r);
                 if (t.Get(r, "Per").Trim().Equals("week", StringComparison.OrdinalIgnoreCase)) weekly.Add(r);
                 if (t.Get(r, "Pool").Trim() is { Length: > 0 } pool && pool != "****") pools[r] = pool;
@@ -106,6 +89,43 @@ public static class ForkSpellLikeTable
             }
         }
         if (changed) w.MarkChanged(c);
+    }
+
+    /// <summary>Whether row <paramref name="r"/> of the table gives the creature an ability now, with its spell and caster level.</summary>
+    static bool Gives(World w, Creature c, Aurora.Formats.TwoDA t, int r, out int spell, out int cl)
+    {
+        spell = -1; cl = 0;
+        if (!int.TryParse(t.Get(r, "Spell").Trim(), out spell) || !Spells.SpellTable.Exists(w, spell)) return false;
+        int race = t.GetInt(r, "Race", -1), feat = t.GetInt(r, "Feat", -1);
+        // Request 587: Template names fork_template labels (";" between); it needs all of them, like Race and Feat.
+        string[] templates = (t.Get(r, "Template") ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Where(x => x != "****").ToArray();
+        string variant = t.Get(r, "Variant").Trim();
+        if (variant == "****") variant = "";
+        if (race < 0 && feat < 0 && templates.Length == 0 && variant.Length == 0) return false;
+        if (templates.Any(label => !ForkTemplates.Has(c, label))) return false;
+        if (variant.Length > 0 && !ForkReq.Took(c, variant)) return false;
+        if (t.Get(r, "Req").Trim() is { Length: > 0 } req && req != "****" && !ForkReq.Meets(w, c, req)) return false;
+        if (race >= 0 && c.Race != race && ForkRaceOverlay.TraitRace(c) != race) return false;
+        if (feat >= 0 && !CreatureRules.HasFeat(w, c, feat, ignoreUses: true)) return false;
+        if (c.TotalLevel < t.GetInt(r, "MinHD", 0)) return false;
+        string clText = t.Get(r, "CL").Trim().ToUpperInvariant();
+        cl = clText == "AGE" ? Math.Max(ForkDragons.Age(w, c), CreatureRules.ClassLevel(c, NwRules.ClassSorcerer))
+            : clText is "HALF" or "HD/2" ? Math.Max(1, c.TotalLevel / 2)
+            : t.GetInt(r, "CL", 0) is > 0 and var fixedCl ? fixedCl
+            : clText.Length > 0 && clText != "****" && ForkReq.Amount(w, c, clText) is { } formula ? formula : 0;
+        if (cl <= 0) cl = Math.Max(1, c.TotalLevel);
+        return true;
+    }
+
+    /// <summary>The highest caster level among the abilities the table gives the creature (request 634); 0 for none (and under the classic rules).</summary>
+    public static int HighestCasterLevel(World w, Creature c)
+    {
+        var t = w.Resources.TwoDA(Table);
+        int best = 0;
+        if (t.RowCount == 0 || !Combat.ForkClassRules.Pnp(w)) return 0;
+        for (int r = 0; r < t.RowCount; r++)
+            if (Gives(w, c, t, r, out _, out int cl)) best = Math.Max(best, cl);
+        return best;
     }
 
     /// <summary>
