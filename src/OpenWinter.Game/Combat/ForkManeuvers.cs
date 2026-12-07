@@ -100,9 +100,13 @@ public static class ForkManeuvers
         return false;
     }
 
+    /// <summary>Creature int OW_HAS_&lt;Kind&gt; (OW_HAS_ImprovedOverrun): it has that betterment without the feat.</summary>
+    public const string GrantLocalPrefix = "OW_HAS_";
+
     /// <summary>Has a feat that fork_maneuver.2da gives this meaning (the Improved ones).</summary>
     public static bool Has(World w, Creature c, Kind kind)
     {
+        if (c.Locals.Ints.GetValueOrDefault(GrantLocalPrefix + kind) > 0) return true;   // request 742: a form's Specials
         var t = w.Resources.TwoDA("fork_maneuver");
         for (int i = 0; i < t.RowCount; i++)
             if (t.Get(i, "Kind") == kind.ToString() && CreatureRules.HasFeat(w, c, t.GetInt(i, "Feat", -1), ignoreUses: true)) return true;

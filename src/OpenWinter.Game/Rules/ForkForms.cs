@@ -38,6 +38,8 @@ public static class ForkForms
     /// <summary>Creature int OW_NO_NATURAL = 1 (a form's Specials, request 446): its own natural weapons (the creature slots) are not used; those a form grants are.</summary>
     public const string NoNaturalLocal = "OW_NO_NATURAL", NoBreathLocal = "OW_NO_BREATH";
     public const string TagPrefix = "OW_FORM_", GrantPrefix = "form/", ChangeEvent = "OW_ON_FORM";
+    /// <summary>Request 742: creature int: the land speed in feet of the form it is in (fork_form SpeedFeet).</summary>
+    public const string SpeedLocal = "OW_FORM_SPEED";
     /// <summary>What Shift answers.</summary>
     public const int Done = 1, NotApplicable = 0, NoSuchForm = -1, AlreadyIn = -2, NotAllowed = -3, NotQualified = -4, Classic = -5, Skipped = -6;
     /// <summary>Creature int OW_SWARM = 1 while the form is a swarm (request 612, the form's Type cell "swarm").</summary>
@@ -80,6 +82,19 @@ public static class ForkForms
             return Shift(w, c, string.Equals(Current(c), label, StringComparison.OrdinalIgnoreCase) ? "" : label);
         }
         return NotApplicable;
+    }
+
+    /// <summary>
+    /// Request 742: a spell some form names in its Spell cell is how the creature changes shape: it may use it while polymorphed
+    /// (without changing back first) and the form's bars on casting don't stop it.
+    /// </summary>
+    public static bool Switches(World w, int spell)
+    {
+        var t = w.Resources.TwoDA(Table);
+        if (spell < 0 || t.ColumnIndex("Spell") < 0 || !ForkClassRules.Pnp(w)) return false;
+        for (int r = 0; r < t.RowCount; r++)
+            if (Cell(w, r, "Spell").Length > 0 && Int(w, r, "Spell") == spell) return true;
+        return false;
     }
 
     /// <summary>
@@ -295,6 +310,10 @@ public static class ForkForms
                 if (Int(w, row, set[a]) is > 0 and var score) SetInt(c, ForkBodyScores.Locals[a], score);   // request 683
         }
 
+        // request 742: SizeStep (categories from the creature's own size, natural weapons with it) and SpeedFeet (its base land speed)
+        if (Int(w, row, "SizeStep") is not 0 and var step) ForkSizeChange.SetFormStep(w, c, step);
+        if (Int(w, row, "SpeedFeet") is > 0 and var feet) SetInt(c, SpeedLocal, feet);
+
         Effect New(string type, params int[] ints)
         {
             var e = new Effect { Type = k["EFFECT_TYPE_" + type], SubType = k.Supernatural, Creator = c.Id, SpellId = -1, Tag = tag };
@@ -397,6 +416,8 @@ public static class ForkForms
     static void Leave(World w, Creature c, string label)
     {
         string tag = TagPrefix + label.ToUpperInvariant();
+        ForkSizeChange.SetFormStep(w, c, 0);   // request 742: before the shape goes
+        Forget(c, SpeedLocal);
         w.System<EffectSystem>().RemoveWhere(c, e => e.Tag == tag, includeHidden: true);
         foreach (var s in List(c.Locals.Strings.GetValueOrDefault(FeatsLocal) ?? ""))
             if (int.TryParse(s, out int feat)) c.Feats.Remove(feat);
