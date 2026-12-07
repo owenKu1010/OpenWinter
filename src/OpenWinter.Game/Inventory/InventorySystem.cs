@@ -972,6 +972,7 @@ public sealed partial class InventorySystem : IWorldSystem
         {
             creature = target.Id,
             extraRings = Game.Rules.ForkEberronFeats.CanWearExtraRings(_world, target),   // 474: the client draws the third and fourth ring slots (18, 19)
+            fourArms = Game.Rules.ForkArms.Four(_world, target),   // 553: the client draws the weapon slots 20 and 21 (right hand 2, left hand 2)
             gold = target.Gold,
             weight = Rules.CarriedTenths(target),
             normalLoad = enc.GetInt(str, "Normal", 0) + global::OpenWinter.Game.Rules.ForkPartyCarry.Extra(_world, target).Normal,
