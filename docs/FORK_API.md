@@ -3223,6 +3223,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_CRAFT_TOOLS` | 物品：手艺「工具」判定（PnpRule.CraftTools，默认开、经典规则无效；PHB p.70：没工具 −2）；身上物品带这个整数（1 普通工具、2 精制工具 +2）算有工具（MundaneCraft.ToolMod，U 线）。 |
 | `OW_DRAGONCRAFT` | 物品字符串：这件是龙类手工艺品，值＝fork_dragoncraft.2da 的 Label（MundaneDragoncraft，U 线）；引擎写，脚本只读。成品另带 OW_MATERIAL、OW_DRAGON_ENERGY、OW_DRAGON_KIND。 |
 | `OW_WORKSHOP` | 置物：整数 1／2，放了它，10 米内的人制作手艺物品算有工具（2 ＝精制 +2）；DM 设定用，只在 PnpRule.CraftTools 开着时有用（U 线）。 |
+| `PRC_CRAFT_TOKEN` | 物品 tag（沿用 PRC8）：10 米内非玩家生物或置物身上有它，附魔、药水、卷轴、魔杖免制作专长（ForkCraftToken，U 线）。 |
 | `OW_NATURAL_STEP` | 生物：天生武器已经升到 `fork_naturalup` 表的第几级（NaturalWeapons），引擎写。 |
 | `OW_ONATTACK_CRIT` `OW_ONATTACK_SLOT` | 攻击时脚本（ForkOnAttack）的上下文：这一击是否重击、用的是哪个栏位；在 OW_ONATTACK_SCRIPT 被调用时可读。 |
 | `OW_TEMPLATE_FREE_HOST` | 模组：整数，开 OW_TEMPLATE_FREE 时由主持人选的模板宿主选项（ForkTemplates）。 |

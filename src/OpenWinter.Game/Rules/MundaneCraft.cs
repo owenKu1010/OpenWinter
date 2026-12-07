@@ -34,7 +34,7 @@ public static class MundaneCraft
     public sealed record Option(int BaseItem, string Name, Part Part, int Price, int Skill, int Dc, string Resref = "")
     {
         /// <summary>What a request names this by: "item:&lt;base item&gt;" or "alch:&lt;resref&gt;".</summary>
-        public string Key => Part == Part.Alchemical ? "alch:" + Resref : Part == Part.Poison ? "pois:" + Resref : Part == Part.Ammo ? "ammo:" + BaseItem : Part == Part.Dragon ? "drg:" + Resref : Part == Part.Misc ? "misc:" + BaseItem : "item:" + BaseItem;
+        public string Key => Part == Part.Alchemical ? "alch:" + Resref : Part == Part.Poison ? "pois:" + Resref : Part == Part.Ammo ? "ammo:" + BaseItem : Part == Part.Dragon ? "drg:" + Resref : Part == Part.Misc ? (BaseItem < 0 ? "blank:" + Resref : "misc:" + BaseItem) : "item:" + BaseItem;
     }
 
     /// <summary>skills.2da rows with this Label (the module may carry the skill twice: PRC8's and the game's own).</summary>
@@ -168,6 +168,13 @@ public static class MundaneCraft
 
     public const int MiscDc = 12;
 
+    /// <summary>PRC8's blanks and materials (prc_craft_gen_it.2da types 5 and 6): blueprint, name. Made like a plain accessory.</summary>
+    static readonly (string Resref, string Name)[] Blanks =
+    [
+        ("x2_it_cfm_pbottl", "Empty potion bottle"), ("x2_it_cfm_bscrl", "Blank scroll"), ("x2_it_cfm_wand", "Blank wand"),
+        ("craft_rod", "Blank rod"), ("craft_staff", "Blank staff"), ("craft_scepter", "Blank scepter"), ("craft_vial", "Empty vial"), ("prc_herb_000", "Herb"),
+    ];
+
     /// <summary>The plain things worn that are neither armor nor weapons (PRC8's "miscellaneous" blanks): base item, PRC8's blank blueprint, name.</summary>
     static readonly (int BaseItem, string Resref, string Name)[] Misc =
     [
@@ -185,11 +192,16 @@ public static class MundaneCraft
             if (resref == null || w.Items.FromBlueprint(resref) is not { } blank) continue;
             yield return new Option(m.BaseItem, m.Name, Part.Misc, Math.Max(1, w.Inventory.Rules.GoldValue(blank)), skill, MiscDc, resref);
         }
+        foreach (var b in Blanks)
+        {
+            if (!w.Resources.Contains(b.Resref, ResType.Uti) || w.Items.FromBlueprint(b.Resref) is not { } empty) continue;
+            yield return new Option(-1, b.Name, Part.Misc, Math.Max(1, w.Inventory.Rules.GoldValue(empty)), skill, MiscDc, b.Resref);
+        }
     }
 
     public static Option? Find(World w, string key)
     {
-        if (key.StartsWith("misc:")) return MiscOptions(w).FirstOrDefault(o => o.Key == key);
+        if (key.StartsWith("misc:") || key.StartsWith("blank:")) return MiscOptions(w).FirstOrDefault(o => o.Key == key);
         if (key.StartsWith("drg:")) return DragonOptions(w).FirstOrDefault(o => o.Key == key);
         if (key.StartsWith("ammo:")) return AmmoOptions(w).FirstOrDefault(o => o.Key == key);
         if (key.StartsWith("pois:")) return PoisonOptions(w).FirstOrDefault(o => o.Key == key);

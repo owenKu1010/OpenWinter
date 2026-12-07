@@ -45,7 +45,7 @@ public static class ItemEnchanting
         PsionicLabel(kind) is { } label && w.Resources.TwoDA("feat").Find("LABEL", label) is >= 0 and var row && CreatureRules.HasFeat(w, maker, row);
 
     public static bool HasMakingFeat(World w, Creature maker, CraftKind kind) =>
-        CreatureRules.HasFeat(w, maker, ItemCrafting.FeatOf(kind)) || HasPsionicFeat(w, maker, kind);
+        CreatureRules.HasFeat(w, maker, ItemCrafting.FeatOf(kind)) || HasPsionicFeat(w, maker, kind) || ForkCraftToken.Near(w, maker);
 
     /// <summary>The best manifester level, 0 without psionic classes.</summary>
     static int MakerManifesterLevel(World w, Creature maker) =>
