@@ -91,7 +91,11 @@ public static class CharacterRequests
                 plain = CreatureRules.AbilityScore(w, c, i, baseOnly: true) + CreatureRules.SkinAbility(w, c, i) + Rules.ForkTemplates.AbilityBonus(w, c, i),   // what shows white (the skin, and the templates)
                 score = CreatureRules.AbilityScore(w, c, i),
                 mod = CreatureRules.AbilityModifier(w, c, i),
+                damage = Rules.ForkAbilityRecovery.Points(c, i, drain: false),   // request 772
+                drain = Rules.ForkAbilityRecovery.Points(c, i, drain: true),
             }).ToArray(),
+            grapple = w.System<Combat.CombatSystem>().GrappleBonus(c),
+            conditions = Rules.ForkConditionList.Of(w, c).Select(x => new { key = x.Key, name = x.Name, value = x.Value, seconds = x.Seconds, source = x.Source, spell = x.Spell }).ToArray(),
             hp = c.CurrentHitPoints,
             maxHp = CreatureRules.MaxHitPoints(w, c),
             tempHp = CreatureRules.TemporaryHitPoints(c),

@@ -28,6 +28,9 @@ public static class CharacterSheetVersion
         h.Add(c.Feats.Count); foreach (int v in c.Feats) h.Add(v);
         h.Add(c.FeatUses.Count); foreach (var v in c.FeatUses) { h.Add(v.Key); h.Add(v.Value); }
         h.Add(c.ActionModes.Count); foreach (int v in c.ActionModes) h.Add(v);
+        // Request 772: the conditions the page lists (not their time left) and the grapple modifier.
+        foreach (var x in Rules.ForkConditionList.Of(w, c)) { h.Add(x.Key); h.Add(x.Value); }
+        h.Add(w.System<Combat.CombatSystem>().GrappleBonus(c));
         h.Add(c.Classes.Count);
         foreach (var cl in c.Classes)
         { h.Add(cl.Class); h.Add(cl.Level); h.Add(cl.Domain1); h.Add(cl.Domain2); h.Add(cl.School); foreach (var b in cl.Barred) h.Add(b); }
