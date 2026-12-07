@@ -69,4 +69,21 @@ public class ForkDetectConeTests
         Assert.True(ForkResonance.Leave(s.W, s.Pc));                       // the leader leaving ends it
         Assert.Null(ForkResonance.LeaderOf(s.W, a));
     }
+
+    [DataFact]
+    public void LavaHurtsEachRoundAndGoesOnHalfForAWhileAfter()
+    {
+        using var s = new ForkManeuversTests.Scene(false);
+        var lava = s.W.System<ForkLava>();
+        lava.Dice = sides => 1;                                           // 1 on every die; 1d3 aftermath rounds
+        s.Pc.MaxHitPoints = s.Pc.CurrentHitPoints = 500;
+        ForkLava.Touch(s.Pc, 1);
+        Assert.Equal(2, lava.Tick(s.Pc));                                 // 2d6 
+        Assert.Equal(1, s.Pc.Locals.Ints[ForkLava.AfterLocal]);
+        Assert.Equal(1, lava.Tick(s.Pc));                                 // the aftermath, 1d6
+        Assert.Equal(0, lava.Tick(s.Pc));                                 // over
+        ForkLava.Touch(s.Pc, 2);
+        Assert.Equal(20, lava.Tick(s.Pc));                                // immersed: 20d6
+        Assert.Equal(10, s.Pc.Locals.Ints[ForkLava.AfterDiceLocal]);
+    }
 }

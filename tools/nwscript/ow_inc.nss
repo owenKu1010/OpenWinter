@@ -7274,6 +7274,16 @@ int OW_ResonanceAssign(object oLeader, object oFrom, object oTo, int nAbility, i
     return NWNXPopInt();
 }
 
+// Request 597 item 12 (DMG lava, tabletop rules with the Environment rule): oCreature is in lava this round, nLevel 1 contact (2d6 fire a round) or 2 immersed
+// (20d6 and no air); the harm goes on 1d3 rounds at half after. A trigger, zone or area with the integer OW_LAVA (1, 2) does it without a script. ApiLevel 328.
+void OW_LavaTouch(object oCreature, int nLevel)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nLevel);
+    NWNXCall("NWNX_OpenWinter", "LavaTouch");
+    NWNXPopInt();
+}
+
 // Request 613: oCreature leaps fMetresEast / fMetresNorth (nKind 0: a leap of at most its OW_LEAP_FEET, landing on ground at most OW_LEAP_RISE_FEET higher;
 // 1: a run along a wall of at most OW_WALLRUN_FEET). Returns the metres it went, 0 for none. The feet come from fork_feat_move (Kind Leap, Rise, WallRun). ApiLevel 325.
 float OW_Leap(object oCreature, float fMetresEast, float fMetresNorth, int nKind = 0)

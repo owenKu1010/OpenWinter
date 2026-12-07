@@ -19,6 +19,7 @@
 
 | ApiLevel | 内容 |
 |---|---|
+| 328 | 需求 597 第 12 项剩余（熔岩，DMG 第八章「熔岩」，PnP 且开「环境」规则）：`ForkLava`：接触熔岩每轮 2d6 火焰伤害，浸入每轮 20d6（并且没有空气），离开后再受 1d3 轮一半的伤害；抗火／免火照常；触发区、圈、区域上的整数 `OW_LAVA`（1 接触、2 浸入）标地面，或脚本 `OW_LavaTouch(生物, 等级)` 说这一轮碰到了；生物整数 `OW_ENV_HALF` 大于 0（身体适应）则伤害减半。压在石砾下每分钟受伤早已有（需求 125，`ForkBury`）；真空就是没有空气（`OW_NO_AIR`），没有新东西。 |
 | 327 | 需求 597 第 10 项（超能共鸣，只 PnP）：`ForkResonance` 与脚本 `OW_ResonanceJoin(领袖, 成员)`、`OW_ResonanceLeave(生物)`（成员随时可主动离开，领袖离开则整组散）、`OW_ResonanceLeader(生物)`、`OW_ResonanceAssign(领袖, 从, 到, 属性, 点数)`（领袖把一个成员受的属性伤害分给另一个）。组内每人速度降到 10 尺（速度下降效果，标签 `RESONANCE_SPEED`），组内任一人得到的经验平均分给全体（`CreatureRules.GiveXP` 里）。 |
 | 326 | 需求 597 第 14–16 项（侦测锥框架，只 PnP）：`ForkDetectCone`（C#）＋脚本 `OW_DetectConeBegin(施法者, 种类, 法术, 回合数, 距离米, 锥角度, 旗标)`／`OW_DetectConeTurn`／`OW_DetectConeEnd`。靠专注维持（受伤要检定）；第 1 轮只知有无，第 2 轮知数量与最强，第 3 轮起每个灵光的方位、强弱，通过奥术知识（DC 15＋等级）才知种类；转向重新从第 1 轮算；压倒性灵光（强度 4）要意志豁免否则晕眩一轮；旗标 1 只列重要事件、2 同类合并。种类内置 Magic、Psionic、Hostile、Life，别的法术用 `ForkDetectCone.Register(种类, 提供者)` 登记。侦测魔法、灵光视域、侦测灵能、侦测敌意、解析咒文、心灵占卜都从这里挂。 |
 | 325 | 需求 613 剩余（只 PnP）：`fork_feat_move` 的 Kind 再加 `WaterWalk`（水上行走，设 `OW_WATERWALK`，Feet 填 1）、`Leap`／`Rise`／`WallRun`（立定跳远、屋顶跳跃的可上升高度、飞檐走壁一轮可跑的尺数；写进 `OW_LEAP_FEET`、`OW_LEAP_RISE_FEET`、`OW_WALLRUN_FEET`）、`Glide`（滑翔速度，写 `OW_GLIDE`）；Cond 加 `load:medium`（中载以内，encumbrance.2da 的 Heavy）。新脚本函数 `OW_Leap(生物, 东, 北, 种类)`：种类 0 跳跃、1 沿墙跑；返回实际走的米数。穿林、拥挤、碎片地形：沿用 `fork_feat_terrain`（Ignore，Terrain 填 `Rubble` 或 `Crowd` 等地面种类）。 |
@@ -819,6 +820,7 @@
 | `OpenWinter.ResonanceLeave` | 生物 | 主动离开。包装 `OW_ResonanceLeave` |
 | `OpenWinter.ResonanceLeader` | 生物 | 组的领袖。包装 `OW_ResonanceLeader` |
 | `OpenWinter.ResonanceAssign` | 领袖、从、到、属性、点数 | 分配属性伤害，返回移动的点数。包装 `OW_ResonanceAssign` |
+| `OpenWinter.LavaTouch` | 生物、等级 | 这一轮碰到熔岩（1 接触、2 浸入）。包装 `OW_LavaTouch` |
 | `OpenWinter.DetectConeBegin` | 施法者、种类、法术、回合数、距离、锥角、旗标 | 开始侦测锥，返回 1（需求 597）。包装 `OW_DetectConeBegin` |
 | `OpenWinter.DetectConeTurn` | 施法者、朝向 | 转向并从第 1 轮重来。包装 `OW_DetectConeTurn` |
 | `OpenWinter.DetectConeEnd` | 施法者 | 结束侦测。包装 `OW_DetectConeEnd` |
@@ -2285,6 +2287,10 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_FLY` | 离地高度（分米），0＝在地面 |
 | `OW_MOTION` | 画面上的动作状态，脚本指定：1 飞行、2 游泳、3 攀爬、4 被擒抱，-1＝一律不显示；没设（0）＝引擎自己算（被擒抱 → 贴天花板算攀爬 → 飞行 → 游泳）。只影响客户端播哪套动作，不改体型（`Phenotype`）、不进存档。经典规则下也生效 |
 | `OW_WATERWALK` | 生物：非 0＝能在水面行走（接口 302，见“水面行走”） |
+| `OW_LAVA` | 触发区／圈／区域（整数）：1 接触熔岩、2 浸入熔岩（需求 597 第 12 项） |
+| `OW_LAVA_TOUCH` | 生物（整数）：脚本说这一轮碰到熔岩的等级，下一轮检查后清掉 |
+| `OW_LAVA_AFTER`、`OW_LAVA_DICE` | 生物（整数）：离开熔岩后还要受伤几轮、每轮几个 d6 |
+| `OW_ENV_HALF` | 生物（整数）：大于 0 时环境伤害（熔岩）减半（身体适应） |
 | `OW_RES_MEMBERS` | 生物（字符串）：共鸣组领袖身上，成员对象号用 `;` 隔开（需求 597 第 10 项） |
 | `OW_RES_LEADER` | 生物（对象）：共鸣组成员身上，领袖是谁 |
 | `OW_LEAP_FEET` | 生物（整数）：一跳最远尺数（立定跳远；`fork_feat_move` Kind Leap 加上去，需求 613） |

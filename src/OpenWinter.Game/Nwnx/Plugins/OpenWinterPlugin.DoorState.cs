@@ -94,6 +94,15 @@ public static partial class OpenWinterPlugin
         n.Push(n.PopObject<Creature>() is { } leader && from != null && to != null ? ForkResonance.Assign(n.World, leader, from, to, ability, points) : 0);
     }
 
+    /// <summary>LavaTouch (push the creature, the level 1 contact 2 immersed; pops 1): request 597 item 12, <see cref="ForkLava"/>.</summary>
+    [NwnxFunc("OpenWinter", "LavaTouch")]
+    static void LavaTouch(NwnxCall n)
+    {
+        int level = n.PopInt();
+        if (n.PopObject<Creature>() is { } c) ForkLava.Touch(c, level);
+        n.Push(1);
+    }
+
     /// <summary>MoveBody (push the thing, the metres east, the metres north; pops how far it went in metres): request 597 item 20, <see cref="ForkTelekinesis"/>.</summary>
     [NwnxFunc("OpenWinter", "MoveBody")]
     static void MoveBody(NwnxCall n)
