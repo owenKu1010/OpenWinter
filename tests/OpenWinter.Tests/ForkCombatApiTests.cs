@@ -428,14 +428,9 @@ public class ForkCombatApiTests
         using var s = Weapons();
         s.Pc.Feats.Clear();
         s.Pc.Feats.Add(ForkWeaponProf.FeatMartial);
-        Table(s, "fork_weapons", "   Label Name Borrow Prof MartialRace FamiliarFeat GroundPenalty
-"
-            + $"0  oddblade Oddblade 1 Exotic {s.Pc.Race} **** ****
-1  footbow Footbow 1 Exotic **** 999 -4
-");
-        Table(s, "fork_weaponprof", "   BaseItem Category Feat Also
-0  1 Martial **** ****
-");
+        Table(s, "fork_weapons", "   Label Name Borrow Prof MartialRace FamiliarFeat GroundPenalty\n"
+            + $"0  oddblade Oddblade 1 Exotic {s.Pc.Race} **** ****\n1  footbow Footbow 1 Exotic **** 999 -4\n");
+        Table(s, "fork_weaponprof", "   BaseItem Category Feat Also\n0  1 Martial **** ****\n");
         Item Of(string kind) => s.W.Items.FromTemplate(new GffStruct(0).SetInt("BaseItem", Longsword).SetString(ForkWeaponKind.KindField, kind));
         var odd = Of("oddblade");
         var bow = Of("footbow");
