@@ -447,8 +447,8 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
     /// <summary>The level adjustment of the creature's templates.</summary>
     public static int TemplateLA(World w, Creature c) => Of(c).Where(l => !ForkTemplateClass.FromClass(c, l)).Sum(l => LA(w, Row(w, l)) + LaIfOf(c, l));   // a template class's levels are its adjustment (request 549)
 
-    /// <summary>The creature's whole level adjustment: its race's and its templates'.</summary>
-    public static int TotalLA(World w, Creature c) => ForkLevelAdjustment.Of(w, c) + TemplateLA(w, c);
+    /// <summary>The creature's whole level adjustment: its race's and its templates', less what it bought off.</summary>
+    public static int TotalLA(World w, Creature c) => Math.Max(0, ForkLevelAdjustment.Of(w, c) + TemplateLA(w, c) - ForkLaBuyoff.Bought(w, c));
 
     /// <summary>
     /// F8-81 (the user, 12-07: the handbook's template card should explain itself): every template of fork_template with how it is
