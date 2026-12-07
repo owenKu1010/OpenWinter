@@ -66,6 +66,7 @@
 | 372 | J3 66a3b0f0（需求 606）：`OW_DOUBLE_DAMAGE` 效果标签与 `OW_NEXT_ATTACK` 的 `|DOUBLE` 条件，伤害倍数多加一倍。 |
 | 371 | J3 5defb86f（需求 607）：`fork_feat_grant` 新条件 `HPBelow:职业:N`（狂战士力量自动开启）。 |
 | 370 | 593c7de6（J3）：579 护甲穿脱改成预设关（PnpOptIn，在 PnP 选项里开）；额外移动／标准动作改写 `OW_EXTRA_MOVE_USED`／`OW_EXTRA_STANDARD_USED`；需求 620 PnP 防御施法 DC 15＋环级、战斗施法 +4；需求 626 `OW_CRIT_DOUBLE`、`OW_DEATH_LOWER`、`OpenWinter.RecheckDeath`、`OW_CONCEAL_FAR`、`OW_CONCEAL_NEAR`；需求 617 `OW_SWIFT_DEADLY`、`OW_FLANK_EXTRA`；需求 606 第一批 `fork_precision` 扩充（Cond 多条件、选填 Energy 列）（细节见各登记表） |
+| 343 | 需求 637 第 4、5 项（原生法术，`ForkNativeSpells`）：引擎接手的施法，`fork_magic` 的 Kind CL 加值算进施法者等级（`NativeSpell.CasterLevel` 与 `GetCasterLevel`；物品施法不加；交回原脚本时不加，脚本照旧走 `PRC_CASTERLEVEL_ADJUSTMENT`）。`NativeSpell.Summon(蓝图, 轮数)` 与 `Summon(清单, 轮数)`（清单让玩家选）：同 `EffectSummonCreature`，增强召唤、`fork_summon`、法术延时都算。 |
 | 342 | 需求 634：`feat.2da` 新栏 `ForkMinSlaLevel`（两套规则）：生物的类法术能力里最高施法者等级不低于它才能拿；算邪术师／龙火专家／龙萨满的祈唤者等级、`fork_spelllike` 能力、自带特殊能力（类灵能不算）、种族给的施放法术的专长（按生命骰）。类法术能力超魔专长（`fork_slameta`）可多次选取（`feat.2da` 的 `GAINMULTIPLE` 填 1）：每拿一次多一个选择格，各选不同能力、各自每天次数；第一格仍是 `OW_SLAMETA_<专长>`，之后是 `OW_SLAMETA_<专长>_<格号>`。新函数 `OW_SlaMetaSlots`、`OW_SlaMetaChooseSlot`、`OW_SlaMetaChosen`、`OW_SlaMetaCastSlot`、`OW_SlaMetaLeftSlot`。 |
 | 341 | 需求 646（额外吐息，《龙之族裔》第 102 页，两套规则）：新表 `fork_featmoreuses`（Feat、Target、Uses）：拥有 Feat 专长的人，Target 列出的专长（多个用 `;` 隔开）每天多用 Uses 次；原本没有每日次数的专长不变；多行相加。 |
 | 340 | 需求 633（桌面规则）：`ForkFatigue.TireFor(w, c, 秒)`（引擎内调用）＝一级到时自己消的疲乏，只撤这一份，随角色存档，休息或治好也撤；`OW_Grant`／加值项目 `Immune:Exhaustion`（值 >0）＝会让他力竭的最多让他疲乏（PRC8 自己的力竭效果仍带它自己的减值）。 |
