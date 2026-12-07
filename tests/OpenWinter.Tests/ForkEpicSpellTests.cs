@@ -309,6 +309,20 @@ public class ForkEpicSpellTests
     }
 
     [DataFact]
+    public void DismissibleWardsAndReflectionsCanBeDismissed()
+    {
+        var (f, w, pc) = Setup(); using var _ = f;
+        pc.Skills[7] = 40; pc.Skills[16] = 80;
+        pc.Locals.Ints[ClassResources.EpicSlotsLocal] = 4;
+        Assert.True(ForkEpicCasting.Resolve(w, pc, new("ward", [new(ForkEpicDesign.Ward, "fire")], new(Dismissible: true, Personal: true)), pc));
+        Assert.True(ForkEpicCasting.Resolve(w, pc, new("mirror", [new(ForkEpicDesign.Reflect, "melee")], new(Dismissible: true, Personal: true)), pc));
+        ForkEpicShields.Hold(w, pc, ForkEpicShields.ReflectRanged, 100, pc.Id, 1);      // not dismissible: stays
+        Assert.Equal(2, ForkEpicCasting.Dismiss(w, pc));
+        Assert.DoesNotContain(pc.Effects, e => e.Tag == ForkEpicShields.Ward || e.Tag == ForkEpicShields.ReflectMelee);
+        Assert.Contains(pc.Effects, e => e.Tag == ForkEpicShields.ReflectRanged);
+    }
+
+    [DataFact]
     public void WardsSoakEachRoundAndReflectionSendsBack()
     {
         var (f, w, pc) = Setup(); using var _ = f;
@@ -316,7 +330,7 @@ public class ForkEpicSpellTests
         w.AddToArea(foe, pc.Area!, pc.Position, 0);
         Dictionary<int, int> Hit(int amount, bool ranged, bool combat) =>
             ForkEpicShields.Filter(w, pc, foe.Id, new() { [2] = amount }, ranged, combat);
-        ForkEpicShields.RaiseWard(w, pc, 100, pc.Id, 5, 2, 4);
+        ForkEpicShields.RaiseWard(w, pc, 100, pc.Id, 5, false, 2, 4);
         Assert.Equal(0, Hit(3, false, false)[2]);
         Assert.Equal(8, Hit(10, false, false)[2]);                       // 2 left of this round's 5
         ForkEpicShields.Hold(w, pc, ForkEpicShields.ReflectMelee, 100, pc.Id, 1);

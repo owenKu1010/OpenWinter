@@ -14,7 +14,7 @@ public static class ForkEpicShields
     public const string ReflectMelee = "OW_EPIC_REFLECT_MELEE", ReflectRanged = "OW_EPIC_REFLECT_RANGED", ReflectSpell = "OW_EPIC_REFLECT_SPELL",
         ReflectAlways = "OW_EPIC_REFLECT_ALWAYS", Ward = "OW_EPIC_WARD", Hedge = "OW_EPIC_HEDGE", Counter = "OW_EPIC_COUNTER";
     /// <summary>Where an effect of these keeps its count (attacks or spell level; damage a ward soaked this round, and the round).</summary>
-    const int Count = 4, Round = 5;
+    const int Count = 4, Round = 5, DismissMark = 6;
     public const int SafeTrigger = 50, Reflections = 5, PerBlow = 20, Most = 150;
 
     /// <summary>Puts one of them on the creature. Permanent when <paramref name="seconds"/> is 0.</summary>
@@ -51,19 +51,23 @@ public static class ForkEpicShields
     }
 
     /// <summary>As <see cref="Raise"/>, with a number and a text kept on the effect. Returns nothing: one of each tag and text.</summary>
-    public static void Hold(World w, Creature on, string tag, float seconds, uint creator, int count, string text = "")
+    public static void Hold(World w, Creature on, string tag, float seconds, uint creator, int count, string text = "", bool dismissible = false)
     {
         var k = EffectConstants.Of(w);
         foreach (var old in on.Effects.Where(e => e.Tag == tag && (e.Strings[0] ?? "") == text).ToList()) w.System<EffectSystem>().Remove(on, old);
         var e = new Effect { Type = k["EFFECT_TYPE_VISUALEFFECT"], SubType = k.Magical, Creator = creator, SpellId = -1, Tag = tag };
         e.Ints[Count] = count;
+        if (dismissible) e.Ints[DismissMark] = 1;
         e.Strings[0] = text;
         w.System<EffectSystem>().Apply(e, seconds > 0 ? k.Temporary : k.Permanent, on, seconds);
     }
 
     /// <summary>A ward soaking the first <paramref name="amount"/> damage of those types each round.</summary>
-    public static void RaiseWard(World w, Creature on, float seconds, uint creator, int amount, params int[] types) =>
-        Hold(w, on, Ward, seconds, creator, 0, amount + "|" + string.Join(",", types));
+    public static void RaiseWard(World w, Creature on, float seconds, uint creator, int amount, bool dismissible, params int[] types) =>
+        Hold(w, on, Ward, seconds, creator, 0, amount + "|" + string.Join(",", types), dismissible);
+
+    /// <summary>Whether a held shield belongs to a spell its caster may dismiss.</summary>
+    public static bool Dismissible(Effect e) => e.Tag.StartsWith("OW_EPIC_", StringComparison.Ordinal) && e.Ints[DismissMark] == 1;
 
     /// <summary>Whether the reflect seed sends back a spell of that level aimed at the creature. A seed's protection is spent
     /// by one spell; the permanent Epic Spell Reflection is not.</summary>
