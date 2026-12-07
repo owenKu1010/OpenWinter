@@ -11,7 +11,7 @@ namespace OpenWinter.Game.Requests;
 /// can show and aim it. Classes that prepare spells also get their memorisation slots and the
 /// spells they could prepare at each level ("spell-memorize" fills or clears a slot).
 /// </summary>
-public static class SpellbookRequests
+public static partial class SpellbookRequests
 {
     /// <summary>Feats that let a caster prepare a spell with a metamagic (METAMAGIC_* bit → FEAT_*).</summary>
     public static readonly (int Meta, int Feat, string Name)[] MetaFeats =
