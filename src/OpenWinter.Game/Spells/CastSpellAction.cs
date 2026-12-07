@@ -364,6 +364,9 @@ public sealed partial class CastSpellAction : GameAction
             && !Combat.ForkEncase.MayCast(IsPower, IsItem, FeatId >= 0,
                 SpellTable.Verbal(world, Spell) && !Has(world, owner, NwRules.MetaSilent), SpellTable.Somatic(world, Spell) && !Has(world, owner, NwRules.MetaStill)))
             return Feedback(world, owner, "You cannot do that inside the cocoon.");
+        // Request 578 item 6 (Apopsi): a power wiped from the mind, whether it was learned or came with a class.
+        if (!Fake && IsPower && owner.Locals.Ints.GetValueOrDefault(PowerLostLocal + Spell) == 1)
+            return Feedback(world, owner, "这项异能已从你心中抹去。");
         if (!Fake && owner is Creature held && GrappleBars(world, held) is { } why)
             return Feedback(world, owner, why);
         if (!Fake && owner is Creature formless && Rules.NullField.Barred(world, formless, Spell))
@@ -393,6 +396,9 @@ public sealed partial class CastSpellAction : GameAction
     }
 
     GameObject? TargetObject(World world) => world.Get(Target);
+
+    /// <summary>Creature local int, followed by the power's spells.2da row: 1 and the power can't be manifested.</summary>
+    public const string PowerLostLocal = "OW_POWER_LOST_";
 
     /// <summary>Where the spell is aimed (the holder of a targeted item in an inventory).</summary>
     Vector3 AimPoint(World world)
