@@ -284,6 +284,7 @@ public static class HitPoints
         }
         // Each hit asks a caster for its own Concentration check (CastSpellAction).
         if (target is Creature { Actions.Count: > 0 } caster && caster.Actions[0] is Spells.CastSpellAction cast) cast.TookDamage(total);
+        if (target is Creature { Actions.Count: > 0 } own && own.Actions[0] is ForkEpicCasting.EpicCastAction epic) epic.TookDamage(world, own, total);
         // So does a spell kept up by concentration (ForkConcentration).
         if (target is Creature keeper && keeper.Locals.Strings.ContainsKey(ForkConcentration.Local)) ForkConcentration.TookDamage(world, keeper, total);
         if (target is Creature singer) ForkSongs.TookDamage(world, singer, total);

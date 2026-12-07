@@ -149,6 +149,42 @@ public class ForkEpicSpellTests
         Assert.Equal(30, ForkEpicSpells.SaveDc(w, pc, 1, 30));    // another spell
     }
 
+    [DataFact]
+    public void OwnSpellIsCastWithASlotAndACheck()
+    {
+        var (f, w, pc) = Setup(); using var _ = f;
+        var d = new ForkEpicDesign.Design("skin", [new(ForkEpicDesign.Armor)], new(Personal: true));
+        Assert.Equal(60f, ForkEpicCasting.CastingSeconds(d));
+        Assert.Equal(3f, ForkEpicCasting.CastingSeconds(d with { Factors = new(OneAction: true) }));
+        pc.Skills[7] = 30; pc.Skills[16] = 40;
+        pc.Locals.Ints[ClassResources.EpicSlotsLocal] = 2;
+        Assert.True(ForkEpicCasting.Resolve(w, pc, d, pc));
+        Assert.Equal(1, pc.Locals.Ints[ClassResources.EpicSlotsLocal]);
+        Assert.Contains(pc.Effects, e => e.Tag == ForkEpicCasting.EffectTag);
+        pc.Skills[16] = 0;                                        // DC 12: a d20 may or may not do; DC 62 never does
+        Assert.False(ForkEpicCasting.Resolve(w, pc, new("hard", [new(ForkEpicDesign.Destroy, "", 20)]), pc));
+        Assert.Equal(0, pc.Locals.Ints[ClassResources.EpicSlotsLocal]);
+        Assert.False(ForkEpicCasting.Resolve(w, pc, d, pc));      // no slot left
+    }
+
+    [DataFact]
+    public void ReadyMadeSpellsTakeTheBooksNumbers()
+    {
+        var (f, w, pc) = Setup(); using var _ = f;
+        var source = new MemorySource("epicbook");
+        source.Set(ResKey.Of(ForkEpicSpells.Table, ResType.TwoDA), Encoding.Latin1.GetBytes("""
+            2DA V2.0
+
+            LABEL SpellFeatID ResFeatID SpellFeatIPID DC CastingXP School
+            0 RUIN 30001 30002 1 29 0 T
+            """));
+        w.Resources.AddFirst(source);
+        w.Resources.ClearCaches();
+        var ruin = ForkEpicSpells.Get(w, 0)!;
+        Assert.Equal((27, 2000, 29, 0), (ruin.Dc, ruin.CastingXp, ruin.ScriptDc, ruin.ScriptXp));
+        Assert.Equal(27 * 9000, ForkEpicSpells.GoldCost(w, ruin));
+    }
+
     [Fact]
     public void OwnSpellsAddSeedsThenFactorsThenMitigation()
     {

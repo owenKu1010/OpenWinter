@@ -10760,3 +10760,9 @@ You already have one.	你已经有一样的了。
 You can't make anything in combat.	战斗中不能制作。
 You can't make this.	你做不出这个。
 It is done.	做好了。
+You have no epic spell slot left.	没有剩余的传奇法术位。
+Casting it would cost you a level.	施放它会让你掉级。
+That is no target for this spell.	这个法术不能以它为目标。
+You are already casting.	你已经在施法。
+Casting {0}...	正在施放 {0}……
+Your concentration is broken.	你的专注被打断了。

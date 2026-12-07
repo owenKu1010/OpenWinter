@@ -139,6 +139,17 @@ public static class ForkEpicSpellPanel
         SendDesigns(r.World, r.Player);
     }
 
+    /// <summary>"epic-cast" {slot, target: object id}; no target for a personal spell. Answered with "epic-design-result" (op cast).</summary>
+    [ClientRequest("epic-cast")]
+    static void OnCast(Request r)
+    {
+        int slot = r.Int("slot", -1);
+        var target = r.Data.ValueKind == System.Text.Json.JsonValueKind.Object && r.Data.TryGetProperty("target", out var v) && v.TryGetUInt32(out var id)
+            ? r.World.Get(id) : r.Player;
+        var error = ForkEpicCasting.Cast(r.World, r.Player, slot, target);
+        r.World.Output?.Notify("epic-design-result", r.Player, new { op = "cast", code = (int)error, text = ForkEpicCasting.Text(error), slot }, r.Player);
+    }
+
     [ClientRequest("epic-design-forget")]
     static void OnForget(Request r)
     {
