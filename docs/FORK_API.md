@@ -468,6 +468,11 @@
 | `OpenWinter.AbolethGlyphCreate` | 制作者、位置、法术行、施法者等级 | 底栖魔鱼普通符印（需求 653；LoM p.22）：非底栖魔鱼的敌人进入 5 尺就挨储存的法术，1 分钟后重置；回置放物。包装 `OW_AbolethGlyphCreate` |
 | `OpenWinter.AbolethGlyphMaster` | 制作者、位置、`fork_abolethglyph` 的 Label | 大师符印；回置放物。包装 `OW_AbolethGlyphMaster`。表列：Label Name Radius CL Price MakeSpells Effect（DROWN／ENFEEBLE／LAW／GLORY／SLIME／EXTEND）、选填 DC、Appearance |
 | `OpenWinter.PsiSealPlace` | 制作者、门或箱子、法术／异能行、显能者等级 | 灵印刻在门或箱子上（需求 676；LoM 制造灵印）：看得见的魔法陷阱，触发者挨封存的异能，之后消失；解除装置 DC 25＋等级。回 1／0。包装 `OW_PsiSealPlace` |
+| `OpenWinter.RollCount` | 无 | 需求 689：还留着的 d20 掷骰数（最近 12 秒：攻击、重击确认、豁免；不进存档）。包装 `OW_RollCount` |
+| `OpenWinter.RollId` | 序号（0 最新） | 该掷骰的编号，没有为 0。包装 `OW_RollId` |
+| `OpenWinter.RollInt` | 编号、栏位 | kind（1 攻击 2 重击确认 3 豁免）／roll／bonus／dc／success／spell／save／age；没有为 -1。包装 `OW_RollInt` |
+| `OpenWinter.RollObject` | 编号、0 掷骰者／1 对象 | 对象。包装 `OW_RollObject` |
+| `OpenWinter.RollAgain` | 编号 | 重掷，新结果取代旧的：0 没有这次掷骰；1 结果不变；2 变了且已照做（退回或补上伤害、移除豁免掉的法术效果）；3 变了但做不了（目标已死，或失败后没有可补的伤害）。命中附带效果（毒等）不重放；不愿意的目标的法术抗力和意志豁免由祈愿脚本先做。包装 `OW_RollAgain` |
 | `OpenWinter.DriveIntoHazard` | 生物、危险点、秒 | 不管下什么命令，把生物赶进那个危险点：到了之后悬崖按落差坠落（ForkFall）、火 1d6 火伤，熔岩照它自己的接触规则。回 1，不行回 0。包装 `OW_DriveIntoHazard` |
 | `OpenWinter.ForceRetreat` | 生物、对象、秒数 | 需求 564 第 1 条：生物在这些秒内无论玩家下什么命令都向远离那个对象的方向跑（每秒清一次动作队列再补一段跑）；死了、离开区域、时间到就结束。生物整数 `OW_RETREAT_UNTIL`（世界秒数）可读。1 做了，0 做不到。ow_inc 的 `OW_ForceRetreat` |
 | `OpenWinter.RecheckDeath` | 生物 | 需求 626 第 4 条：低于死亡门槛的生物当场死亡（改小 `OW_DEATH_LOWER` 之后调）。1 死了，0 没有。ow_inc 的 `OW_RecheckDeath` |

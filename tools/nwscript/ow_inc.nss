@@ -226,6 +226,14 @@ object OW_AbolethGlyphCreate(object oMaker, location lAt, int nSpell, int nCaste
 object OW_AbolethGlyphMaster(object oMaker, location lAt, string sLabel);
 // Request 676: a psionic seal on a door or chest. 1 placed, 0 it cannot be.
 int OW_PsiSealPlace(object oMaker, object oTarget, int nSpell, int nManifesterLevel);
+// Request 689: the d20 rolls of the last 12 seconds, newest first (index 0). Fields of OW_RollInt: "kind" (1 attack,
+// 2 critical confirmation, 3 save), "roll", "bonus", "dc", "success", "spell", "save", "age". OW_RollObject: 0 who
+// rolled, 1 whom against. OW_RollAgain: 0 no such roll, 1 same result, 2 changed and applied, 3 changed, not applied.
+int OW_RollCount();
+int OW_RollId(int nIndex);
+int OW_RollInt(int nId, string sField);
+object OW_RollObject(int nId, int nWhich);
+int OW_RollAgain(int nId);
 
 // A creature below its death threshold dies now. Call it after lowering the creature's local int OW_DEATH_LOWER back (request 626 item 4: a soul meld taken away leaves it below
 // the threshold it has again). 1 it died, 0 not.
@@ -4450,6 +4458,42 @@ int OW_PsiSealPlace(object oMaker, object oTarget, int nSpell, int nManifesterLe
     NWNXPushInt(nSpell);
     NWNXPushInt(nManifesterLevel);
     NWNXCall("NWNX_OpenWinter", "PsiSealPlace");
+    return NWNXPopInt();
+}
+
+int OW_RollCount()
+{
+    NWNXCall("NWNX_OpenWinter", "RollCount");
+    return NWNXPopInt();
+}
+
+int OW_RollId(int nIndex)
+{
+    NWNXPushInt(nIndex);
+    NWNXCall("NWNX_OpenWinter", "RollId");
+    return NWNXPopInt();
+}
+
+int OW_RollInt(int nId, string sField)
+{
+    NWNXPushInt(nId);
+    NWNXPushString(sField);
+    NWNXCall("NWNX_OpenWinter", "RollInt");
+    return NWNXPopInt();
+}
+
+object OW_RollObject(int nId, int nWhich)
+{
+    NWNXPushInt(nId);
+    NWNXPushInt(nWhich);
+    NWNXCall("NWNX_OpenWinter", "RollObject");
+    return NWNXPopObject();
+}
+
+int OW_RollAgain(int nId)
+{
+    NWNXPushInt(nId);
+    NWNXCall("NWNX_OpenWinter", "RollAgain");
     return NWNXPopInt();
 }
 

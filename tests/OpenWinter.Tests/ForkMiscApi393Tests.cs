@@ -472,4 +472,45 @@ public class ForkMiscApi393Tests
         Ask("cheat-creature", new { target = foe.Id, action = "destroy" });
         Assert.True(foe.IsDestroyed);
     }
+
+    /// <summary>689: a kept roll is rolled again; the damage it did is taken back or dealt.</summary>
+    [Fact]
+    public void ARollIsRolledAgainAndItsDamageFollows()
+    {
+        using var s = new Scene();
+        var foe = s.Foe(1, 0);
+        var log = s.W.System<ForkRollLog>();
+        var rules = (CreatureCombatRules)s.Combat.Rules;
+        var sword = s.Make(1);
+        s.Give(s.Pc, EquipSlot.RightHand, sword);
+        CreatureRules.EnsureInit(s.W, foe);
+        foe.HitPointOffset += 500;
+        CreatureRules.SyncHitPoints(s.W, foe);
+        foe.CurrentHitPoints = HitPoints.Maximum(foe);
+        int before = HitPoints.Current(foe);
+        var a = rules.Context(s.Pc, foe, sword, false, new HighDice());
+        a.FixedRoll = 15;
+        var o = ((CombatSystem)s.Combat).Resolve(a);
+        s.F.Server.Tick(.1f);
+        var entry = log.Recent().First(e => e.Kind == ForkRollLog.Attack);
+        log.Dice = _ => 1;
+        log.Again(entry.Id);
+        Assert.False(o.Hit);
+        Assert.Equal(before, HitPoints.Current(foe));
+        log.Dice = _ => 20;
+        Assert.Equal(ForkRollLog.Applied, log.Again(entry.Id));
+        Assert.True(HitPoints.Current(foe) < before);
+
+        // a save for half: the failure that follows a success brings the other half
+        s.Pc.CurrentHitPoints = 100;
+        CreatureRules.RollSave(s.W, foe, NwRules.SaveReflex, -100, 0, s.Pc, random: _ => 18);
+        var save = log.Recent().First(e => e.Kind == ForkRollLog.Save);
+        int hp = HitPoints.Current(foe);
+        HitPoints.Damage(s.W, foe, s.Pc.Id, new Dictionary<int, int> { [CombatK.DamageMagical] = 7 }, 20, ignoreReductions: true);
+        save.Dc = 100;
+        log.Dice = _ => 2;
+        Assert.Equal(ForkRollLog.Applied, log.Again(save.Id));
+        Assert.Equal(hp - 14, HitPoints.Current(foe));
+        Assert.Equal(ForkRollLog.NoSuch, log.Again(9999));
+    }
 }
