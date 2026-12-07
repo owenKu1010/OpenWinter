@@ -3585,6 +3585,8 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_LEG_BROKEN_OWNER` | 残片：原主。 |
 | `OW_LEG_BROKEN_SAVE` | 残片：代价里的豁免部分。 |
 | `OW_LEG_REMAINS` | 标记这件物品是可重铸的传古残片。 |
+| `OW_FANG` | 魔牙术（照 3.5）效果标签前缀，后接「:加值:武器」。 |
+| `OW_META` | 放下的持续区域效果上记范围类超魔（塑形、扩大）的标记前缀，存档用。 |
 | `OW_RS_` | 符痕战士（系统 RUNESCARS）引擎自己写：身上各部位刻着的符痕法术（后接部位号）；脚本只读 |
 | `OW_RS_CL_` | 同上：那个部位符痕的施法者等级 |
 | `OW_RS_USED_` | 同上：那个部位的符痕已经用掉 |
