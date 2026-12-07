@@ -241,6 +241,39 @@ static class CheatWorldRequests
         return sky ? Done(DMActions.SetWeather(r.World, Actor(r), area, r.Int("weather"))) : "";
     });
 
+    /// <summary>
+    /// 687: the vehicle marks of the area the player stands in (<c>cheat-areamark {mark?: "water"|"rail", on?}</c>), answered by the
+    /// notification <c>cheat-areamark</c> {area, water, rail}; without a mark it only asks. Marking also notes this spot among the
+    /// player's known places, so it can be chosen from elsewhere.
+    /// </summary>
+    [ClientRequest("cheat-areamark")]
+    static void AreaMark(Request r)
+    {
+        if (!ForkCheat.Allowed(r.World, r.Player)) { Answer(r, "disabled"); return; }
+        if (r.Player.Area is not { } area) { Answer(r, "failed"); return; }
+        string name = area.DisplayName(r.World.Resources.Talk);
+        if (r.Element("mark") != null)
+        {
+            string? mark = r.Str("mark") switch { "water" => ForkVehicles.WaterMark, "rail" => ForkVehicles.RailMark, _ => null };
+            if (mark == null) { Answer(r, "bad-value"); return; }
+            if (r.Bool("on"))
+            {
+                area.Locals.Ints[mark] = 1;
+                if (!ForkPlaces.List(r.Player).Any(p => p.Area.Equals(area.ResRef, StringComparison.OrdinalIgnoreCase)))
+                    ForkPlaces.Add(r.World, r.Player, name, r.Player.Location);
+            }
+            else
+            {
+                area.Locals.Ints.Remove(mark);
+                area.Locals.Strings.Remove(mark);
+            }
+            area.Locals.Touch(mark);
+            Answer(r, "");
+        }
+        bool Has(string mark) => area.Locals.Ints.GetValueOrDefault(mark) != 0 || (area.Locals.Strings.GetValueOrDefault(mark) ?? "").Length > 0;
+        r.World.Output?.Notify("cheat-areamark", r.Player, new { area = name, water = Has(ForkVehicles.WaterMark), rail = Has(ForkVehicles.RailMark) }, r.Player);
+    }
+
     /// <summary>The creatures and placeables around the player, nearest first: notification <c>cheat-nearby</c> {objects:[{id,name,kind}]}.</summary>
     [ClientRequest("cheat-nearby")]
     static void Nearby(Request r)

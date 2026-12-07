@@ -442,6 +442,12 @@ public class ForkMiscApi393Tests
         Ask("cheat-time", new { hour = 13 });
         Assert.Equal(13, s.W.Clock.Hour);
         Assert.True(Ask("cheat-nearby", new { }));
+        Ask("cheat-areamark", new { mark = "water", on = true });
+        Assert.Equal(1, s.Pc.Area!.Locals.Ints[ForkVehicles.WaterMark]);
+        Ask("cheat-areamark", new { mark = "water", on = true });
+        Assert.Single(ForkPlaces.List(s.Pc));
+        Ask("cheat-areamark", new { mark = "water", on = false });
+        Assert.False(s.Pc.Area!.Locals.Ints.ContainsKey(ForkVehicles.WaterMark));
         Assert.True(Ask("cheat-jump", new { area = "no_such_area" }));
         var area = s.Pc.Area!;
         int Count() => area.Objects.OfType<Creature>().Count(c => !c.IsDestroyed);

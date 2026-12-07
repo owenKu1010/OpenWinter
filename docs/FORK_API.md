@@ -1352,6 +1352,7 @@
 | `cheat-time` | `{hour?}`（0–23）`{moon?}`（0–7，0 朔 4 望） | 改时间（只往前走）；moon 按整天走到那个月相 |
 | `cheat-weather` | `{weather?}`（0 晴 1 雨 2 雪，-1 还原；室内回 failed）`{cold? heat? dust?`（0–5）`altitude?`（0–3）`wind?`（0–6）`lava?`（0–2）`}` | 玩家所在区域；后几项写区域变量（`OW_COLD` 等），0 拿掉。熔岩伤害要含 `ForkLava` 的版本 |
 | `cheat-nearby` | 无 | 回通知 `cheat-nearby {objects:[{id,name,kind}]}`：20 米内的生物和放置物（kind＝creature／placeable），近的在前，最多 60 |
+| `cheat-areamark` | mark?（water／rail）, on? | 需求 687 补二：给所在区域加上或拿掉 `OW_WATER_ROUTE`／`OW_RAIL_STATION`（加上时把当前位置记进本人已知地点；拿掉时整数、字符串两种写法都拿掉）。一律回通知 `cheat-areamark {area, water, rail}`，不带 mark 只查询；有改动另回 `cheat-result` |
 | `mimic-list` | 无 | 需求 695：回通知 `mimic-list {able, wearing, heard:[{id,name}]}`（wearing＝正在模仿的对象编号，0 无） |
 | `mimic-set` | target | 需求 695：模仿听过的某个生物（0＝恢复自己的嗓音）；回通知 `mimic-list` |
 | `cheat-planes` | 无 | 回通知 `cheat-planes {planes:[{id,areas}]}` |
