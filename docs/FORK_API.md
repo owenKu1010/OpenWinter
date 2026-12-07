@@ -58,6 +58,8 @@
 | 422 | 需求 563 第 3 项（只 PnP）：属性伤害与吸取分开读、只治伤害。`OpenWinter.AbilityPoints`（ow_inc `OW_AbilityPoints(生物, 属性, 种类=0)`，种类 0 伤害、1 吸取、2 两者；伤害＝持久的 EffectAbilityDecrease，吸取＝同一效果带 Tag `OW_DRAIN`）回该属性失去的点数；`OpenWinter.HealAbilityDamage`（`OW_HealAbilityDamage(生物, 属性, 点数)`，属性 -1＝六项各治）按最旧的先治伤害、不动吸取，回治了的点数。C#：`ForkAbilityRecovery.Points／Heal`。身体净化、灵能复原、伤痛转移（先读后治再给别人加）用它。 |
 | 421 | 需求 582 第二部分：`fork_elembound` 加选填栏 `IgniteDc`（燃烧武器）：近战命中造成伤害时，目标反射豁免不过此 DC 就着火 1d4 轮（`ForkElemBound.Ignite`，沿用 `ForkBurning`；只 PnP）。K2 的 burning 列填 11。 |
 | 420 | 需求 563 第 19 项：`fork_casttime` 的 Skip＝1 快转（`OW_LongCastSkip`／`OW_LONGCAST_AUTO`）改用休息检查（附近没有敌对生物、该处没禁休息）代替“不在战斗”；中途被打断仍算失败、法术耗掉。灵能鉴定（14076）一天的显能时间照此：数据填 Seconds 86400、Skip 1。 |
+| 376 | J3 603e0179（需求 606）：`fork_feat_grant` 新条件 `TwoLight`（剑刃盾）。 |
+| 375 | J3 32f0eac7（需求 632，PHB p.123）：尖刺护甲作副手攻击（`OW_ARMOR_SPIKES`）。 |
 | 374 | J3 41753d16（需求 597 第 7 项）：`OW_CONFUSION_IGNORE`，混乱者不把它当最近目标。 |
 | 373 | J3 07fe24ca（需求 614）：`fork_feat_grant` 新条件 `Terrain:地形名`（擅长环境）。 |
 | 372 | J3 66a3b0f0（需求 606）：`OW_DOUBLE_DAMAGE` 效果标签与 `OW_NEXT_ATTACK` 的 `|DOUBLE` 条件，伤害倍数多加一倍。 |
