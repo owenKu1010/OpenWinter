@@ -292,6 +292,7 @@ public sealed partial class ForkTemplates
     {
         string key = LaIfPrefix + own.ToUpperInvariant();
         int extra = Cell(w, row, "LAIf").Length > 0 ? LaIf(w, c, row) : 0;
+        if (c.Locals.Ints.GetValueOrDefault(SizeLocalPrefix + own.ToUpperInvariant()) > 0) extra += Int(w, row, "SizeLA");   // request 685
         if (extra != 0) SetInt(c, key, extra); else ForgetInt(c, key);
     }
 

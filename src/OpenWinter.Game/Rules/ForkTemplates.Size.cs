@@ -6,7 +6,7 @@ namespace OpenWinter.Game.Rules;
 /// Request 685: a template that makes the creature a size larger for good (Dragon #313 half-ogre and half-minotaur; MM p.291).
 /// fork_template, all optional: SizeAdd (categories, up to huge), SizeFrom (the largest own size that grows, 3 for "Small or
 /// Medium only"; blank: any below huge), SizeSpeed (feet added to the land and fly speed, only when the creature did grow),
-/// SizeScale (how large the model is drawn a step, percent; blank 130). A creature that grows also gets the changes of MM's size
+/// SizeScale (how large the model is drawn a step, percent; blank 130), SizeLA (level adjustment added over the LA column only when it did grow: the half-ogre). A creature that grows also gets the changes of MM's size
 /// table (Strength, Dexterity, Constitution and natural armour), over and above what the template's own columns give. Whether it
 /// grows is settled when the template is laid on and undone when it goes. The step is part of the creature's size change
 /// (<see cref="ForkSizeChange"/>), so the saved character keeps its own size and what it wields is of the new size.
