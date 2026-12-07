@@ -80,6 +80,7 @@ public sealed partial class CastSpellAction
     /// </summary>
     public bool WouldQuicken(World w, Creature c)
     {
+        if (ForkQuickBreath.Applies(w, c, Spell)) return true;   // request 643
         var slot = SpellSlots.Find(w, c, Spell, MetaMagic, Class, DomainLevel, Spontaneous, anyMetaInClass: FromPlayer);
         if (slot is { Kind: SlotKind.Ability, Ability.Swift: true }) return true;     // a swift granted ability (接口 242)
         if (slot is { Kind: SlotKind.Power }) return (slot.Options & (int)Rules.ForkPsionics.Option.Quicken) != 0;   // Quicken Power

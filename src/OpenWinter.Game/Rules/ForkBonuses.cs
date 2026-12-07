@@ -68,7 +68,7 @@ public static class ForkBonuses
     /// that type of damage, not plain: it counts against the target's resistance and immunity to it, and isn't in <see cref="ToDamage"/>.
     /// </summary>
     const string FallReduceItem = "FallReduce", SwimSpeedItem = "SwimSpeed", PowerPointAbilityItem = "PowerPointAbility", AsPrefix = "As:";
-    static readonly (string Name, int Type)[] DamageTypes =
+    internal static readonly (string Name, int Type)[] DamageTypes =
     {
         ("Acid", Combat.CombatK.DamageAcid), ("Cold", Combat.CombatK.DamageCold), ("Divine", Combat.CombatK.DamageDivine),
         ("Electrical", Combat.CombatK.DamageElectrical), ("Fire", Combat.CombatK.DamageFire), ("Magical", Combat.CombatK.DamageMagical),

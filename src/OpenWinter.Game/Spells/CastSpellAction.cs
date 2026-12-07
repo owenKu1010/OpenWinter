@@ -636,6 +636,7 @@ public sealed partial class CastSpellAction : GameAction
         if (!Fake && !IsItem && (_slot != null || StolenId > 0) && FeatId < 0 && (meta & NwRules.MetaQuicken) != 0 && owner is Creature quickener)
             quickener.LastQuickCastAt = world.Time;
         if (_slot is { Kind: SlotKind.Ability, Ability.Swift: true }) meta |= NwRules.MetaQuicken;   // 接口 242: no casting time
+        if (!IsItem && owner is Creature breather && Rules.ForkQuickBreath.Applies(world, breather, Spell)) meta |= NwRules.MetaQuicken;   // request 643
         if (IsPower && (_slot!.Options & (int)Rules.ForkPsionics.Option.Quicken) != 0)            // Quicken Power: no casting time, once a round
         {
             meta |= NwRules.MetaQuicken;

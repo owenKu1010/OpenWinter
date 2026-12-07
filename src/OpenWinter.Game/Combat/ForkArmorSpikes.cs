@@ -14,6 +14,27 @@ public static class ForkArmorSpikes
     public const string Local = "OW_ARMOR_SPIKES";
     public const int ArmourBaseItem = 16;
 
+    /// <summary>Request 638: the player's own switch, an action mode (not one of the exclusive combat modes) that sets <see cref="Local"/>.</summary>
+    public const int Mode = 102;
+
+    public static bool HasMode(World w, Creature c) => Is(w, c.Equipment.GetValueOrDefault(EquipSlot.Chest));
+
+    public static bool ModeOn(Creature c) => c.Locals.Ints.GetValueOrDefault(Local) != 0;
+
+    /// <summary>Switching on needs the spiked armour on; switching off is always allowed.</summary>
+    public static bool SetMode(World w, Creature c, bool on)
+    {
+        if (on && !HasMode(w, c)) return false;
+        if (on == ModeOn(c)) return true;
+        if (on) c.Locals.Ints[Local] = 1;
+        else c.Locals.Ints.Remove(Local);
+        c.Locals.Touch(Local);
+        w.MarkChanged(c);
+        Requests.AbilityRequests.NotifyMode(w, c, Mode, on);
+        w.System<Requests.AbilitiesFeed>().Soon(c);
+        return true;
+    }
+
     /// <summary>Spiked armour, which reads as a weapon.</summary>
     public static bool Is(World w, Item? item) => item != null && item.BaseItem == ArmourBaseItem && !w.ClassicRules && ForkGear.Spiked(item);
 

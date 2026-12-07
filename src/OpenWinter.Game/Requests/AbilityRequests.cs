@@ -48,6 +48,7 @@ public static class AbilityRequests
         (ModeDirtyFighting, CombatK.FeatDirtyFighting, -1, false, "Dirty Fighting"),
         (Rules.ForkRun.Mode, -1, -1, false, "Run"),
         (Rules.ForkFlight.Mode, -1, -1, false, "Fly"),
+        (Combat.ForkArmorSpikes.Mode, -1, -1, false, "Armor Spikes"),
     };
 
     /// <summary>Feats that turn a mode on and off instead of being used.</summary>
@@ -487,6 +488,7 @@ public static class AbilityRequests
         if (mode is ModeStealth or ModeDetect) return w.System<SkillSystem>().SetActionMode(c, mode, on);
         if (mode == Rules.ForkRun.Mode) return Rules.ForkRun.Set(w, c, on);
         if (mode == Rules.ForkFlight.Mode) return Rules.ForkFlight.SetMode(w, c, on);
+        if (mode == Combat.ForkArmorSpikes.Mode) return Combat.ForkArmorSpikes.SetMode(w, c, on);
         var def = Modes.FirstOrDefault(m => m.Mode == mode && m.Name != null);
         if (def.Name == null) return false;
         if (on && !Qualifies(w, c, def)) return false;
@@ -685,7 +687,7 @@ public static class AbilityRequests
             // scene rulesfollowpc), not Hide's.
             else if (m.Mode is ModeParry or ModeStealth or ModeDetect)
                 icon = Lower(skills.Get(m.Mode == ModeParry ? SkillIds.Parry : m.Mode == ModeStealth ? SkillIds.MoveSilently : SkillIds.Search, "Icon"));
-            bool on = m.Mode switch { ModeStealth => c.StealthMode, ModeDetect => c.DetectMode, Rules.ForkFlight.Mode => Rules.ForkFlight.ModeOn(c), _ => c.ActionModes.Contains(m.Mode) };
+            bool on = m.Mode switch { ModeStealth => c.StealthMode, ModeDetect => c.DetectMode, Rules.ForkFlight.Mode => Rules.ForkFlight.ModeOn(c), Combat.ForkArmorSpikes.Mode => Combat.ForkArmorSpikes.ModeOn(c), _ => c.ActionModes.Contains(m.Mode) };
             list.Add(new { mode = m.Mode, name, icon, on, feat = m.Feat, combat = CombatModes.Contains(m.Mode) });
         }
         return list;
@@ -863,6 +865,7 @@ public static class AbilityRequests
     {
         if (m.Mode == Rules.ForkRun.Mode && !Rules.ForkRaceGaps.Tabletop(w)) return false;   // running: tabletop rules only
         if (m.Mode == Rules.ForkFlight.Mode) return Rules.ForkFlight.HasMode(w, c);         // flying: a fly speed, tabletop rules
+        if (m.Mode == Combat.ForkArmorSpikes.Mode) return Combat.ForkArmorSpikes.HasMode(w, c);   // request 638: while spiked armour is worn
         if (m.Feat >= 0 && !CreatureRules.OwnsFeat(w, c, m.Feat)) return false;
         if (m.Skill >= 0 && !CreatureRules.HasSkill(w, c, m.Skill)) return false;
         if (m.Caster && !c.Classes.Any(cl => cl.Level > 0 && CreatureRules.IsSpellCaster(w, cl.Class))) return false;
