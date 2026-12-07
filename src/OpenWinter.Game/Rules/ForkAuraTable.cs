@@ -7,7 +7,7 @@ using OpenWinter.Game.Scripting;
 namespace OpenWinter.Game.Rules;
 
 /// <summary>
-/// Request 588 (auras that go with a feat or a template; tabletop rules only): fork_auraeffect.2da. A creature that has the feat Feat and/or the template
+/// Request 588 (auras that go with a feat or a template; tabletop rules only): fork_auraeffect.2da. A creature that has the feat Feat and/or the template Template and/or has taken the class variant Variant (request 610; any class), all that are given,
 /// Template (both given: both) carries the aura; every creature near it (Radius feet) that Target lets in tests it, a Save (Fort, Ref or Will,
 /// of SaveType, against DC) first and the Effect on a failure. Columns:
 /// <list type="bullet">
@@ -45,9 +45,10 @@ public sealed class ForkAuraTable(World world) : IWorldSystem
     public static bool Has(World w, Creature c, int row)
     {
         var t = w.Resources.TwoDA(Table);
-        bool feat = !t.IsEmpty(row, "Feat"), tmpl = !t.IsEmpty(row, "Template");
-        if (!feat && !tmpl) return false;
-        return (!feat || CreatureRules.HasFeat(w, c, t.GetInt(row, "Feat", -1), ignoreUses: true)) && (!tmpl || ForkTemplates.Has(c, t.Get(row, "Template").Trim()));
+        bool feat = !t.IsEmpty(row, "Feat"), tmpl = !t.IsEmpty(row, "Template"), variant = Array.IndexOf(t.Columns, "Variant") >= 0 && !t.IsEmpty(row, "Variant");
+        if (!feat && !tmpl && !variant) return false;
+        return (!feat || CreatureRules.HasFeat(w, c, t.GetInt(row, "Feat", -1), ignoreUses: true)) && (!tmpl || ForkTemplates.Has(c, t.Get(row, "Template").Trim()))
+            && (!variant || Progression.ForkVariants.Has(w, c, t.Get(row, "Variant")));   // request 610: a class variant taken
     }
 
     public void Step(float dt)
@@ -160,7 +161,7 @@ public sealed class ForkAuraTable(World world) : IWorldSystem
         "spell" => NwRules.SaveTypeSpell, _ => NwRules.SaveTypeAll,
     };
 
-    static readonly string[] Bonuses = ["ac", "save", "attack", "dr"];
+    static readonly string[] Bonuses = ["ac", "save", "attack", "dr", "skill"];
 
     /// <summary>One test of one creature by the aura of a row; false when the save held (or nothing was to be done).</summary>
     public bool Test(TwoDA t, int row, Creature carrier, Creature target, string effect)
@@ -200,7 +201,7 @@ public sealed class ForkAuraTable(World world) : IWorldSystem
             case "damage":
                 if (ForkTemplates.Constant(k, "DAMAGE_TYPE_", second) is { } type) HitPoints.Damage(world, target, carrier.Id, Math.Max(1, Roll(param, 1)), type);
                 return true;
-            case "ac" or "save" or "attack" or "dr": Bonus(k, carrier, target, name, Roll(param, 1), t.Get(row, "Label").Trim()); return true;
+            case "ac" or "save" or "attack" or "dr" or "skill": Bonus(k, carrier, target, name, Roll(param, 1), t.Get(row, "Label").Trim(), second); return true;   // save:mind (request 610), skill:Perform
         }
         return false;
     }
@@ -220,16 +221,17 @@ public sealed class ForkAuraTable(World world) : IWorldSystem
     }
 
     /// <summary>A bonus the creature has while it is in the aura: a tagged effect of a little over a round, put back each round.</summary>
-    void Bonus(EffectConstants k, Creature carrier, Creature target, string kind, int amount, string label)
+    void Bonus(EffectConstants k, Creature carrier, Creature target, string kind, int amount, string label, string second = "")
     {
         string tag = TagPrefix + label.ToUpperInvariant() + "_" + carrier.Id;
         var sys = world.System<EffectSystem>();
         foreach (var old in target.Effects.Where(e => e.Tag == tag).ToList()) sys.RemoveOnly(target, old);
-        var e = new Effect { Type = k["EFFECT_TYPE_" + (kind switch { "ac" => "AC_INCREASE", "save" => "SAVING_THROW_INCREASE", "attack" => "ATTACK_INCREASE", _ => "DAMAGE_REDUCTION" })], SubType = k.Supernatural, Creator = carrier.Id, SpellId = -1, Tag = tag };
+        var e = new Effect { Type = k["EFFECT_TYPE_" + (kind switch { "ac" => "AC_INCREASE", "save" => "SAVING_THROW_INCREASE", "attack" => "ATTACK_INCREASE", "skill" => "SKILL_INCREASE", _ => "DAMAGE_REDUCTION" })], SubType = k.Supernatural, Creator = carrier.Id, SpellId = -1, Tag = tag };
         switch (kind)
         {
             case "ac": e.Ints[0] = amount; e.Ints[1] = NwRules.AcDeflection; break;
-            case "save": e.Ints[0] = NwRules.SaveAll; e.Ints[1] = amount; e.Ints[2] = NwRules.SaveTypeAll; break;
+            case "save": e.Ints[0] = NwRules.SaveAll; e.Ints[1] = amount; e.Ints[2] = second.Length > 0 ? SaveType(second) : NwRules.SaveTypeAll; break;
+            case "skill": if (ForkTemplates.SkillRow(world, second) is not (>= 0 and var skill)) return; e.Ints[0] = skill; e.Ints[1] = amount; break;
             case "attack": e.Ints[0] = amount; e.Ints[1] = CombatK.AttackBonusMisc; break;
             default: e.Ints[0] = amount; e.Ints[1] = 1; break;
         }

@@ -286,4 +286,18 @@ public class ForkTemplateMoreTests
         try { Assert.True(ForkTemplates.Understands(s.W, s.Pc, 9)); }
         finally { ForkTemplates.CommandDice = sides => Random.Shared.Next(1, sides + 1); }
     }
+
+    [DataFact]
+    public void AnAuraCanComeFromAClassVariantAndGiveASaveAgainstOneKindOrASkill()
+    {
+        using var s = new ForkManeuversTests.Scene(false);
+        Table(s.W, ForkAuraTable.Table, "  Label Variant Radius Target Effect Param Period\n0 Hold FakeVariant 30 ally save:mind 4 round\n1 Song FakeVariant 30 ally skill:Perform 2 round\n");
+        Assert.False(ForkAuraTable.Has(s.W, s.Pc, 0));                                   // not taken
+        var friend = s.Spawn(-3f, 0);
+        s.W.Factions.SetPersonal(s.Pc, friend, 100); s.W.Factions.SetPersonal(friend, s.Pc, 100);
+        s.W.System<ForkAuraTable>().Test(s.W.Resources.TwoDA(ForkAuraTable.Table), 0, s.Pc, friend, "save:mind");
+        var e = friend.Effects.Single(x => x.Tag == ForkAuraTable.TagPrefix + "HOLD_" + s.Pc.Id);
+        Assert.Equal(4, e.Ints[1]);
+        Assert.NotEqual(NwRules.SaveTypeAll, e.Ints[2]);
+    }
 }
