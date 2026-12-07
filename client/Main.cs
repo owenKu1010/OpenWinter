@@ -444,6 +444,7 @@ public partial class Main : Node3D
         // The graft panel (request 234): a script opens it ("graft-panel"); the class panel's Grafts group gets a button for it.
         Graft = UI.GraftWindow.Create(_session);
         hud.AddChild(Graft);
+        UI.LegendBookWindow.Session = _session;   // request 763: the handbook page travels to the places
         hud.AddChild(UI.LegendLocWindow.Create(_session));   // legendary locations (request 439): opens itself when the creature stands in one
         // the handbook's page for the legendary locations (DialogPanel.HandbookPages): the overview of the nine places; table-top rules only
         // A4: touchstone sites (Planar Handbook; feat ZH_Touchstone); the engine asks the rest with prompt-choice.
