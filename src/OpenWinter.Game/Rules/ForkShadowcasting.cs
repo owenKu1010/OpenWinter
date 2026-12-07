@@ -121,4 +121,30 @@ public static class ForkShadowcasting
 
     /// <summary>Shadow sustenance (Ex, ToM p.111): 5th eat once a week, 10th sleep one hour, 15th immune to nonmagical poison and disease, 20th no breath, food or sleep.</summary>
     public const int SustenanceFood = 5, SustenanceSleep = 10, SustenanceImmune = 15, SustenanceFull = 20;
+
+    /// <summary>
+    /// <see cref="CanLearn"/> for a mystery by its real spell, reading its path and place from fork_mystery; a spell the table
+    /// doesn't have is not held back (PRC8's own rule still applies).
+    /// </summary>
+    public static bool MayLearn(World w, int level, int realSpell, IReadOnlyCollection<int> knownRealSpells)
+    {
+        var t = w.Resources.TwoDA(MysteryTable);
+        int row = -1;
+        for (int r = 0; r < t.RowCount && row < 0; r++)
+            if (t.GetInt(r, "Spell", -1) == realSpell) row = r;
+        if (row < 0) return true;
+        int mlevel = t.GetInt(row, "Level", 0), pos = t.GetInt(row, "Position", 0);
+        if (mlevel <= 0) return true;
+        string path = t.Get(row, "Path");
+        bool earlier = true;
+        int below = 0;
+        for (int r = 0; r < t.RowCount; r++)
+        {
+            int lv = t.GetInt(r, "Level", 0);
+            bool known = knownRealSpells.Contains(t.GetInt(r, "Spell", -1));
+            if (known && lv == mlevel - 1) below++;
+            if (t.Get(r, "Path") == path && (lv - 1) / 3 == (mlevel - 1) / 3 && t.GetInt(r, "Position", 0) < pos && !known) earlier = false;
+        }
+        return CanLearn(level, mlevel, pos, earlier, below);
+    }
 }

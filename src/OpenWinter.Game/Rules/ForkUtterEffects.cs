@@ -6,14 +6,14 @@ namespace OpenWinter.Game.Rules;
 
 /// <summary>
 /// The effect cells of fork_utterance and fork_mystery (A16): a ';'-separated list the native truename and shadow magic apply to
-/// a target for the row's rounds (0: at once). <c>L</c> in a number is the caster level ("11+L").
+/// a target for the row's rounds (0: at once). <c>L</c> in a number is the caster level ("11+L", "10L" ten times it, "L/2" half).
 /// <list type="bullet">
 /// <item>Bonuses, a minus sign for a penalty: <c>ac:N</c> (dodge), <c>atk:N</c>, <c>dmg:N</c> (weapon damage, 1–20), <c>skill:N</c>
 /// (all skills), <c>save:N</c> (all saves), <c>speed:FEET</c> (against a 30-foot speed), <c>sr:N</c>, <c>dr:N</c> (N/—),
 /// <c>conceal:N</c> (percent), <c>regen:N</c> (fast healing), <c>resist:TYPE:N</c>, <c>immune:TYPE</c> (an energy, or <c>fear</c>).</item>
 /// <item>Conditions: <c>haste</c> <c>slow</c> <c>stun</c> <c>daze</c> <c>confuse</c> <c>paralyze</c> <c>blind</c> <c>deaf</c>
 /// <c>silence</c> <c>frighten</c> <c>dominate</c> <c>invis</c> <c>seeinvis</c> <c>trueseeing</c>.</item>
-/// <item>At once: <c>hurt:XdY</c> (magical damage; <c>hurt:XdYx2</c> again a round later), <c>neglevel:N</c> (lasts the rounds, or
+/// <item>At once: <c>hurt:XdY</c> (magical damage, or <c>hurt:XdY:cold</c> fire acid electrical sonic negative; <c>hurt:XdYx2</c> again a round later), <c>neglevel:N</c> (lasts the rounds, or
 /// 24 hours), <c>restoreneg:N</c>, <c>removefear</c>.</item>
 /// </list>
 /// </summary>
@@ -23,7 +23,7 @@ public static class ForkUtterEffects
 
     static readonly HashSet<string> Flags = ["haste", "slow", "stun", "daze", "confuse", "paralyze", "blind", "deaf", "silence", "frighten",
         "dominate", "invis", "seeinvis", "trueseeing", "removefear"];
-    static readonly HashSet<string> Valued = ["ac", "atk", "dmg", "skill", "save", "speed", "sr", "dr", "conceal", "regen", "hurt", "neglevel",
+    static readonly HashSet<string> Valued = ["ac", "acdefl", "atk", "dmg", "skill", "save", "speed", "sr", "dr", "conceal", "regen", "hurt", "neglevel",
         "restoreneg", "immune", "resist"];
 
     /// <summary>Reads a cell; false when any part is not one this knows (the row is then left to PRC8).</summary>
@@ -69,9 +69,18 @@ public static class ForkUtterEffects
             var s = tok;
             sign = 1;
             if (s[0] is '+' or '-') { if (s[0] == '-') sign = -1; s = s[1..]; }
-            total += sign * (s.Equals("L", StringComparison.OrdinalIgnoreCase) ? casterLevel : int.TryParse(s, out int v) ? v : 0);
+            total += sign * Term(s, casterLevel);
         }
         return total;
+    }
+
+    // One term: N, L, NL (N times the caster level), L/N (the caster level over N, rounded down).
+    static int Term(string s, int casterLevel)
+    {
+        if (s.Equals("L", StringComparison.OrdinalIgnoreCase)) return casterLevel;
+        if (s.Length > 1 && char.ToUpperInvariant(s[^1]) == 'L' && int.TryParse(s[..^1], out int times)) return times * casterLevel;
+        if (s.StartsWith("L/", StringComparison.OrdinalIgnoreCase) && int.TryParse(s[2..], out int over) && over > 0) return casterLevel / over;
+        return int.TryParse(s, out int v) ? v : 0;
     }
 
     /// <summary>Dice "XdY" (or a plain number), with an optional "xK" for how many times.</summary>
@@ -115,6 +124,7 @@ public static class ForkUtterEffects
             switch (p.Kind)
             {
                 case "ac": Signed(v, "AC_INCREASE", "AC_DECREASE", a => [a, k["AC_DODGE_BONUS"], k["AC_VS_DAMAGE_TYPE_ALL"]]); break;
+                case "acdefl": Signed(v, "AC_INCREASE", "AC_DECREASE", a => [a, k["AC_DEFLECTION_BONUS"], k["AC_VS_DAMAGE_TYPE_ALL"]]); break;
                 case "atk": Signed(v, "ATTACK_INCREASE", "ATTACK_DECREASE", a => [a, Combat.CombatK.AttackBonusMisc]); break;
                 case "dmg": Signed(v, "DAMAGE_INCREASE", "DAMAGE_DECREASE", a => [k["DAMAGE_BONUS_" + Math.Clamp(a, 1, 20)], Combat.CombatK.DamageBaseWeapon]); break;
                 case "skill": Signed(v, "SKILL_INCREASE", "SKILL_DECREASE", a => [NwRules.SkillAll, a]); break;
@@ -167,7 +177,7 @@ public static class ForkUtterEffects
                         if (t.IsDestroyed || t.IsDead) return;
                         int amount = 0;
                         for (int i = 0; i < count; i++) amount += die <= 1 ? 1 : Random.Shared.Next(1, die + 1);
-                        n.Damage(t, amount, k.DamageMagical);
+                        n.Damage(t, amount, p.Arg2.Length > 0 ? ForkInvocationsCast.DamageType(p.Arg2) : k.DamageMagical);
                     }
                     Hit();
                     for (int i = 1; i < times; i++) w.After(6.0 * i, Hit);

@@ -2538,7 +2538,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_INCARNUM` | 模块：魂能系统的版本选择，1 新版、2 PRC8 版、没设＝默认（PRC8 版）；经典规则下无效；新系统（引擎内的魂能：魂能点、灵魂融合、脉轮、魂能专长）已可用，部分灵魂融合与职业能力还没做完。见“替换系统”（接口 285） |
 | `OW_SYS_INVOCATIONS` | 模块：新版邪术（A13，fork_system 代号 `INVOCATIONS`，默认 PRC8 版，只 PnP）。新版由 `Rules/ForkInvocationsClass` 每秒对一次邪术师（classes 112）的职业能力：伤害减免 x/寒铁（3 级 1，每 4 级 +1，效果标签 `OW_INV_CLASS`）、10 级选的能量抗力（PRC8 专长 4461–4465 是选择记录；5 点，20 级 10 点，同标签）、操纵物品（4 级起把 `UseMagicDevice` 加进 `OW_TAKE10`，生物整数 `OW_INV_TAKE10`＝这一项是它加的）；生物字符串 `OW_INV_CLASS_SIGN` 记上次套的内容。新版开着时 fork_system 的 PrcScripts 略过 PRC8 的 `inv_warlock`。规则数字在 `Rules/ForkInvocations`（魔焰骰数、等效法术等级〔勘误版〕、DC、各阶开放等级、已知数）。魔焰与各邪术效果仍是 PRC8，原生版待需求 621 另外新版用原生法术处理器（需求 621，`Rules/ForkInvocationsCast`）丢魔焰（法术 2083）与塑形魔力之矛、连锁、锥、线、魔力之灭（18058、18099、18125、18126、18142），异变读施法者整数 `BlastEssence`：等效法术等级与 DC 照原书（异变或塑形的等级），远程接触（重击骰数加倍）、法术抗力（强酸之焰无视）、对物体半伤（重锤之焰全伤）、塑形的反射减半、连锁次级目标半伤；异变效果做了恐惧（颤栗）、作呕、暗影、硫磺（着火，生物整数 `OW_INV_BRIMSTONE`）、寒霜（敏捷 −4，标签 `OW_INV_HELLRIME`）、困惑、强酸、深黯、束缚、阻碍、重锤、灾厄、穿透（法术抗力 −5 一分钟；穿透检定 +4 借需求 345 的 `OW_NEXT_ROLL_BONUS_SPELLRESISTANCE`，没用掉就还原）。邪术的奥术失败率：轻甲不算，中甲有战地施法者也不算。没做的（惊骇一击、魔焰大刀、推斥、恶臭、腐化、衰亡、魂能之焰）以及第二个异变、狱火魔焰、法术之焰、魔焰雕塑者、心灵射击、狂野乱舞时整发交回 PRC8 脚本。 |
 | `OW_SYS_TRUENAMES` | 模块：新版真名魔法（A16，fork_system 代号 `TRUENAMES`，默认 PRC8 版，只 PnP）。开着时真名师（classes 228）的言灵由 `Rules/ForkTruenamesCast` 原生处理（真名咏唱检定、抵抗／序列法则沿用 PRC 变量 `PRC_LawOfResistance`／`PRC_LawOfSequence`＋正向法术号），`fork_utterance` 没写效果的仍跑 PRC8 脚本 |
-| `OW_SYS_SHADOWCASTING` | 模块：新版暗影秘术（A16，fork_system 代号 `SHADOWCASTING`，默认 PRC8 版，只 PnP）。规则数字在 `Rules/ForkShadowcasting`；秘术原生处理器待做 |
+| `OW_SYS_SHADOWCASTING` | 模块：新版暗影秘术（A16，fork_system 代号 `SHADOWCASTING`，默认 PRC8 版，只 PnP）。规则数字在 `Rules/ForkShadowcasting`；开着时 `ForkShadowcastingCast` 原生处理 `fork_mystery` 写了效果的秘术（每日次数照原书、记在 PRC 变量 `PRC_MystUses`＋主法术号），学习时加原书分支规则 |
 | `OW_SYS_` | 模块，前缀：后接系统代号（如 `OW_SYS_PSIONICS`），1 新版、2 PRC8 版、没设＝默认（接口 285） |
 | `OW_SYS_LOCKED` | 模块：1＝已有角色进入，各系统版本不能再改（接口 285，引擎写，脚本只读） |
 | `OW_VARIANT_` | 生物，前缀：后接职业行号，该职业选的变体／替代能力标签（`;` 分隔；G11 `ForkVariants`，引擎写，脚本只读） |
@@ -3620,6 +3620,7 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 |---|---|---|
 | `fork_invocation` | 新版邪术的邪术表（A13，`Rules/ForkInvocations`）：列 Label Name Class Grade SpellLevel Kind Spell PrcSpell Book：每行一个邪术 |
 | `fork_utterance` | 新版真名魔法的言灵表（A16，`Rules/ForkTruenames`、`ForkTruenamesCast`）：列 Label Name Lexicon Level Normal Reverse Rounds RevRounds Save RevSave Effect RevEffect Book。Normal／Reverse 是 PRC8 真法术号（正／反），Effect／RevEffect 是 `ForkUtterEffects` 效果串，空＝那一面交回 PRC8 脚本 |
+| `fork_mystery` | 新版暗影秘术的秘术表（A16，`Rules/ForkShadowcasting`、`ForkShadowcastingCast`）：列 Label Name Path Level Position Spell Target Rounds Save Effect Book。Level 0＝暗影基理；Position＝分支内第几个；Spell 是 PRC8 真法术号；Target self／target／ray；Rounds 可写 L（10L＝每级 1 分钟）；Effect 是 `ForkUtterEffects` 效果串，空＝交回 PRC8 脚本；学习时（新版开着）照 Path／Position 套原书分支规则 |
 | `fork_inv_blast` | Label Kind Damage Save Effect Amount Rounds Living Mind IgnoreSR Area Feet PerDie VsRace VsEvil Native Ghost（A13，需求 621）：魔焰的异变与塑形各一行，决定伤害、豁免、效果、对谁有效、范围；后四列可省略（需求 624）：PerDie 每骰加多少伤害、VsRace 只对这个种族、VsEvil 1＝只对邪恶、Native 1＝职业给的，不必学会这个异变／塑形；Ghost 1＝打虚体不受 50% 无效（心灵之焰）。能量型异变（火冷酸电音）打虚体有 50% 无效（MM p.310） |
 | `fork_inv_dice` | Class From Every Dice Max | 需求 624：不加魔焰师等级的职业按自己的等级加魔焰骰：从 From 级起每 Every 级加 Dice 骰，最多 Max 次（启迪之魂：394 2 2 1 5） |
 | `fork_divine_gift` | Gift Feat | 需求 624：有这专长就会这种神之眷顾（1–8，见 `OW_DivineGift`） |

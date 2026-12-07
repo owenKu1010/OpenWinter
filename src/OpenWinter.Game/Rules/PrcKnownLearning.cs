@@ -264,10 +264,14 @@ public static class PrcKnownLearning
             {
                 int own = Left(w, owner, system, cls, known.GetInt(level - 1, "Mysteries", 0));
                 var owned = rows.Where(r => Has(r.Feat, r.Spell)).Select(r => r.Level).ToList();
+                bool nativePaths = cls == Shadowcaster && ForkShadowcasting.On(w);
+                var knownReal = nativePaths ? rows.Where(r => Has(r.Feat, r.Spell)).Select(r => RealSpell(w, cls, r.Spell)).ToList() : [];
                 int most = 0;
                 foreach (var r in rows)
                 {
                     if (Has(r.Feat, r.Spell) || own <= 0 || r.Level > MaxMysteryLevel(cls, level, owned, r.Level)) continue;
+                    // The native shadow magic (A16) adds the book's path rule and the levels table 2-2 opens (ToM p.110).
+                    if (nativePaths && !ForkShadowcasting.MayLearn(w, level, RealSpell(w, cls, r.Spell), knownReal)) continue;
                     choices.Add(new PrcKnownChoice(r.Row, r.Spell, r.Level, 0));
                     most = Math.Max(most, r.Level);
                 }

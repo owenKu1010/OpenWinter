@@ -142,4 +142,16 @@ public class ForkTruenamesTests
         Assert.Equal(NwRules.SaveTypeFear, ForkUtterEffects.SaveTypeOf(parts.Append(new("frighten", "", ""))));
         Assert.Equal(NativeSpell.Will, ForkUtterEffects.SaveOf("will"));
     }
+
+    [Fact]
+    public void Mystery_durations_and_uses()
+    {
+        Assert.Equal(70, ForkUtterEffects.Number("10L", 7));
+        Assert.Equal(3, ForkUtterEffects.Number("L/2", 7));
+        Assert.Equal(1, ForkShadowcastingCast.UsesPerDay(5, 2));
+        Assert.Equal(4, ForkShadowcastingCast.UsesPerDay(7, 1, timesKnown: 2));
+        Assert.Equal(0, ForkShadowcastingCast.UsesPerDay(6, 4));   // not open yet
+        Assert.Equal(3, ForkShadowcastingCast.UsesPerDay(3, 0));   // a fundamental
+        Assert.Equal(int.MaxValue, ForkShadowcastingCast.UsesPerDay(14, 0));
+    }
 }
