@@ -120,6 +120,9 @@ wr('fork_feat_grant', ['Feat', 'Item', 'Type', 'Amount', 'Cond'], [
     (28519, 'Str', '', 2, _HP + ';Class:0:20'), (28519, 'AllSaves', '', 1, _HP + ';Class:0:20'),
 ])
 # 614（J3）：图腾显现·狼（CC）生存检定 +2（技能行 39）
+# 复仇者德鲁伊的狂暴次数（Feat Class Level MinLevel Uses；德鲁伊＝职业行 3）
+wr('fork_featlevel', ['Feat', 'Class', 'Level', 'MinLevel', 'Uses'], [(28936, 3, 0, 6, 1), (28936, 3, 0, 11, 1), (28936, 3, 0, 16, 1)])
+
 # ---- UA 偏好自然环境（巡林客）：每种环境一个标记专长，站在该地形时 躲藏5 聆听6 潜行8 侦察17 生存39 与知识自然51（地下用知识地城52）+2 ----
 # 引擎地形没有森林／沙漠的亚种之分：寒带沙漠（冻原）用 Frozen，温带与热带沙漠用 Desert，森林合成一个。Terrain 条件要 zh-api-combat。
 ENV = [(28866, 'Aquatic', '水生'), (28867, 'Frozen', '寒带沙漠(冻原)'), (28868, 'Desert', '温带与热带沙漠'), (28869, 'Forest', '森林'),

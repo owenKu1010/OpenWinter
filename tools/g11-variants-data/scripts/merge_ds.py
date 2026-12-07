@@ -9,9 +9,9 @@ FIX = {
   ('RangerFavoredEnvironment', 'Excludes'): 'GnomeFoe;ElfFoe;KoboldFoe;ArcaneHunter;WastelandHunter',
   ('RangerFavoredEnvironment', 'PickTable'): 'ow_pick_ran_env', ('RangerFavoredEnvironment', 'PickGroup'): '偏好自然环境', ('RangerFavoredEnvironment', 'PickCount'): '1',
   ('RangerFavoredEnvironment', 'Desc'): '取代宿敌：1级及5/10/15/20级各选一种自然环境(水生、寒带沙漠、温带与热带沙漠、森林、丘陵、湿地、山地、平原、地下)。身处所选环境时，躲藏、聆听、潜行、侦察、生存与知识(自然)检定+2(地下改为知识(地城))。（尚未实作，待接口 699：5级起每次可把一种偏好环境的加值再提高2）',
-  # UA 复仇者德鲁伊：给野蛮人狂暴专长 293（PRC 的 BarbarianRage() 对没有野蛮人等级的角色给每天 1 次；6/11/16 级加次数要改脚本）
-  ('DruidAvenger', 'Gives'): '28936@1;28937@1;28938@17;28939@1;293@1',
-  ('DruidAvenger', 'Desc'): '德鲁伊变体：获得狂暴(同野蛮人，每天1次；没有高等狂暴)与健步如飞，失去动物伙伴与法术转换(自发召唤)，威吓取代交涉为本职技能，野性认同 -4。（尚未实作，待接口 607：6/11/16级各多一次狂暴、17级不疲狂暴、野性认同 -4 的惩罚）',
+  # UA 复仇者德鲁伊：不给 293（PRC 的 BarbarianRage() 会按野蛮人等级盖掉次数）。标记专长 28936 本身做成狂暴专长（feat_cols：SPELLID 307），每天 1 次，fork_featlevel 6/11/16 级各加 1
+  ('DruidAvenger', 'Gives'): '28936@1;28937@1;28938@17;28939@1',
+  ('DruidAvenger', 'Desc'): '德鲁伊变体：获得狂暴(同野蛮人，每天1次，6/11/16级各多1次；没有高等狂暴)与健步如飞，失去动物伙伴与法术转换(自发召唤)，威吓取代交涉为本职技能，野性认同 -4。（尚未实作，待接口 607：17级不疲狂暴、野性认同 -4 的惩罚）',
   # 巧指（Dungeonscape）：原书按解除 DC 是移动动作至 1d4 轮，引擎只有单一秒数，取移动动作 3 秒（原本 4.5 秒）
   ('NimbleFingers', 'DisarmSeconds'): '3',
   ('NimbleFingers', 'Desc'): '游荡者变体：解除装置每次只需3秒(原本4.5秒)。原书代价是陷阱感知改为6级起每四级+1。（尚未实作：陷阱感知的延后，目前仍照原本进度）',
