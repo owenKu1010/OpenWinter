@@ -4,6 +4,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 DS = os.path.join(HERE, 'ds_out'); OUT = os.path.join(HERE, 'merged')
 os.makedirs(OUT, exist_ok=True)
 FIX = {
+  ('CurseBreaker', 'Desc'): '诅咒破除者：圣武士6级失去移除疾病及之后的相关强化。6级获得移除诅咒类法术能力，每周1次，9/12/15/18级各多1次(施法者等级=圣武士等级)。(尚未实作：12级起消耗两次使用次数产生解除结界效果；知识(奥秘)先决)',
   # UA 偏好自然环境：收走宿敌的奖励专长名额（FE_BONUS），1／5／10／15／20 级各自选一种环境
   ('RangerFavoredEnvironment', 'Replaces'): 'FAVORED_ENEMY;FE_BONUS',
   ('RangerFavoredEnvironment', 'Excludes'): 'GnomeFoe;ElfFoe;KoboldFoe;ArcaneHunter;WastelandHunter',

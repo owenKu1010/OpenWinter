@@ -143,3 +143,7 @@ for f, t, zh in ENV:
     if not any(l.split(chr(9))[0] == str(f) for l in _ft):
         _ft.append(chr(9).join([str(f), 'Favored Environment ' + t, '偏好环境：' + zh, '偏好自然环境巡林客：身处%s时躲藏、聆听、潜行、侦察、生存与知识(%s)检定+2' % (zh, '地城' if t == 'Underground' else '自然'), 'MARKER', '', '']))
 open(_fp, 'w', encoding='utf-8', newline=chr(10)).write(chr(10).join(_ft) + chr(10))
+
+# ---- 617 fork_spelllike（J6 ApiLevel 474）：诅咒破除者（CM 完美巫师）移除诅咒每周 1 次，6 级起每三级多 1 次；一级一行，次数相加 ----
+wr('fork_spelllike', ['Spell', 'Uses', 'CL', 'Variant', 'Req', 'Per'],
+   [(146, 1, 'Paladin', 'CurseBreaker', 'Paladin:%d' % n, 'week') for n in (6, 9, 12, 15, 18)])
