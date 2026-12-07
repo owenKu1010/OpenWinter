@@ -114,6 +114,8 @@ namespace OpenWinter.Game
         public TargetSelection? LastTarget;
         /// <summary>The facing the last pick was made with, in degrees (the picker's own when the client sent none).</summary>
         public float LastPickFacing;
+        /// <summary>The place the last destination pick named (接口 546), null when it was cancelled.</summary>
+        public OpenWinter.Game.Objects.Location? LastDestination;
         /// <summary>SetTlkOverride strings by strref.</summary>
         public readonly Dictionary<int, string> TlkOverrides = new();
 

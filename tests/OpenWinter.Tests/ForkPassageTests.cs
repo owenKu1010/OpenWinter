@@ -152,4 +152,18 @@ public class ForkPassageTests
         trap.Trap.Active = false;
         Assert.Empty(ForkFindPath.Traps(w, c, target));
     }
+
+    [Fact]
+    public void FindThePathTellsWhatTheNextStepTakes()                                   // 接口 546
+    {
+        var (w, area) = Make();
+        var c = Spawn(w, area, new(5, 5, 0));
+        var target = new Location(area.Id, new(5, 30, 0), 0);
+        Assert.Equal(ForkFindPath.Walk, ForkFindPath.Action(w, c, target, out var at));
+        Assert.Null(at);
+        var beyond = new Location(area.Id, new(20, 5, 0), 0);
+        Assert.Equal(ForkFindPath.NoWay, ForkFindPath.Action(w, c, beyond, out _));            // the wall
+        w.System<ForkPassage>().Open(area, new(8, 5, 0), 0, 6);
+        Assert.Equal(ForkFindPath.Walk, ForkFindPath.Action(w, c, beyond, out _));
+    }
 }
