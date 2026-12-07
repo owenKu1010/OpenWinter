@@ -598,7 +598,6 @@ public sealed partial class CastSpellAction : GameAction
             && !CreatureRules.HasFeat(world, featUser, FeatId)) return false;
         if (FeatId >= 0 && !IsItem && owner is Creature singer && !Rules.ForkSongs.Performs(world, singer, Spell)) return false;   // request 456 item 26
         BroadcastEvent(world, owner);
-        if (!IsItem && !IsPower && FeatId < 0 && owner is Creature themed) Rules.ForkSpellThematics.Casting(world, themed);   // request 686
         // Casting a spell ends stealth as the casting starts, and GetDetectMode reads 2 from then on
         // (nwserver, stealth_modes; an item's spell ends it when used, in StartCast).
         if (!IsItem && owner is Creature stealthy)
@@ -774,12 +773,14 @@ public sealed partial class CastSpellAction : GameAction
         if (conjure > 0 && !IsItem)
         {
             if (anim >= 0) world.Output?.PlayAnimation(owner, anim, 1, conjure);
+            var themed = Themed(owner);   // request 688
             world.System<SpellSystem>().Notify("spell-conjure", owner, new
             {
                 spell = Spell, presentation = _presentationId, target = Target, pos = SpellSystem.Vec(AimPoint(world)), duration = conjure,
                 conjureLifetime = _selfConjureLifetime ? (float?)_initialConjureLifetime : null,
-                animation = row.Get(Spell, "ConjAnim"), headVfx = row.Get(Spell, "ConjHeadVisual"), handVfx = row.Get(Spell, "ConjHandVisual"),
-                groundVfx = row.Get(Spell, "ConjGrndVisual"), sound = row.Get(Spell, "ConjSoundVFX"), voice, metaMagic = meta, fake = Fake,
+                animation = row.Get(Spell, "ConjAnim"), headVfx = Look(world, themed, "Head", row.Get(Spell, "ConjHeadVisual")),
+                handVfx = Look(world, themed, "Hand", row.Get(Spell, "ConjHandVisual")),
+                groundVfx = Look(world, themed, "Ground", row.Get(Spell, "ConjGrndVisual")), sound = row.Get(Spell, "ConjSoundVFX"), voice, metaMagic = meta, fake = Fake,
             });
         }
         if (_potion)
@@ -892,10 +893,14 @@ public sealed partial class CastSpellAction : GameAction
             && weaponRules.Stats(weaponRules.Weapons(weaponCaster).Main).IsBow)
             attackAnimation = "bowshot";
         var aim = AimPoint(world);
+        // Request 688: only a hand release is the caster's own look; a cone or a breath shows the area and stays.
+        var look = Themed(owner);
+        string castHand = row.Get(Spell, "CastHandVisual");
+        if (castHand.StartsWith("vca_out", StringComparison.OrdinalIgnoreCase)) castHand = Look(world, look, "CastHand", castHand);
         world.System<SpellSystem>().Notify("spell-cast", owner, new
         {
             spell = Spell, presentation = _presentationId, target = Target, pos = SpellSystem.Vec(aim), duration = cast, recovery = _recoverySeconds,
-            animation = row.Get(Spell, "CastAnim"), attackAnimation, headVfx = row.Get(Spell, "CastHeadVisual"), handVfx = row.Get(Spell, "CastHandVisual"),
+            animation = row.Get(Spell, "CastAnim"), attackAnimation, headVfx = row.Get(Spell, "CastHeadVisual"), handVfx = castHand,
             groundVfx = row.Get(Spell, "CastGrndVisual"), sound = row.Get(Spell, "CastSound"), item = ItemId, fake = Fake,
         });
         _flight = 0;
@@ -906,18 +911,32 @@ public sealed partial class CastSpellAction : GameAction
             var start = world.Get(_emitter)?.Position ?? owner.Position;
             float dist = Vector3.Distance(start, aim);
             _flight = SpellTable.ProjectileFlightTime(dist, path);
+            string model = row.Get(Spell, "ProjModel"), flightSound = row.Get(Spell, "ProjSound");
+            bool shown = row.GetInt(Spell, "HasProjectile", 0) != 0;
+            if (shown && model.Length > 0 && look != null && Rules.ForkSpellThematics.Part(world, look, Rules.ForkSpellThematics.Projectile) >= 0)   // request 688
+            {
+                model = Rules.ForkSpellThematics.Look(world, look, Rules.ForkSpellThematics.Projectile, "Model", model);
+                flightSound = Rules.ForkSpellThematics.Look(world, look, Rules.ForkSpellThematics.Projectile, "Sound", flightSound);
+            }
             world.System<SpellSystem>().Notify("spell-projectile", owner, new
             {
                 spell = Spell, presentation = _presentationId, target = Target, from = SpellSystem.Vec(start), to = SpellSystem.Vec(aim),
-                model = row.Get(Spell, "ProjModel"), path,
-                showModel = row.GetInt(Spell, "HasProjectile", 0) != 0,
-                spawnPoint = row.Get(Spell, "ProjSpwnPoint"), sound = row.Get(Spell, "ProjSound"), orientation = row.Get(Spell, "ProjOrientation"),
+                model, path,
+                showModel = shown,
+                spawnPoint = row.Get(Spell, "ProjSpwnPoint"), sound = flightSound, orientation = row.Get(Spell, "ProjOrientation"),
                 delay = cast, travel = _flight,
             });
         }
         _timer = _timedSpell ? _conjureSeconds + cast - _sinceConjure : cast;
         return true;
     }
+
+    /// <summary>The caster whose Spell Thematics look this cast takes: its own spells, not an item's, a power or a feat (request 688).</summary>
+    Creature? Themed(GameObject owner) => !IsItem && !IsPower && FeatId < 0 ? owner as Creature : null;
+
+    /// <summary>The conjuring part's cell in place of the spell's own (request 688).</summary>
+    static string Look(World world, Creature? c, string column, string own) =>
+        Rules.ForkSpellThematics.Look(world, c, Rules.ForkSpellThematics.Cast, column, own);
 
     /// <summary>The spell goes off: the impact script runs (after the projectile's flight), or the item is used.</summary>
     void Release(World world, GameObject owner)
@@ -992,6 +1011,7 @@ public sealed partial class CastSpellAction : GameAction
             // request 624: Eldritch Spellweave, Spellblast and Greatreach Blast join the spell to the blast
             if (!IsPower && !Fake && !Cheat && script == null && caster is Creature joined && Rules.ForkEldritchSpell.Cast(world, joined, cast, FullRoundSpontaneous(world, joined))) return;
             world.System<SpellSystem>().RunImpact(caster, cast, impactScript: script, power: IsPower);
+            if (Themed(caster) is { } marked) Rules.ForkSpellThematics.Hit(world, marked, world.Get(Target), cast.TargetLocation);   // request 688
             if (IsPower && (_slot!.Options & (int)Rules.ForkPsionics.Option.Twin) != 0)             // Twin Power: the same power again
                 world.System<SpellSystem>().RunImpact(caster, cast, impactScript: script, power: true);
             if (caster is Creature shifter) Rules.ForkForms.BySpell(world, shifter, Spell);   // request 470 item 4: fork_form Spell
