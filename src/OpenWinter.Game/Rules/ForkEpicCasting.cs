@@ -385,7 +385,7 @@ public static class ForkEpicCasting
                 {
                     // One spell of up to the level goes back on its caster; or the next five (+1 a step) melee or ranged blows.
                     string tag = p.Choice == "melee" ? ForkEpicShields.ReflectMelee : p.Choice == "ranged" ? ForkEpicShields.ReflectRanged : ForkEpicShields.ReflectSpell;
-                    ForkEpicShields.Hold(_w, _c, tag, _f.Permanent ? 0 : Seconds(), _c.Id, tag == ForkEpicShields.ReflectSpell ? 1 + n : ForkEpicShields.Reflections + n);
+                    ForkEpicShields.Hold(_w, _c, tag, _f.Permanent ? 0 : Seconds(), _c.Id, tag == ForkEpicShields.ReflectSpell ? 1 + n : ForkEpicShields.Reflections + n, dismissible: _f.Dismissible);
                     return;
                 }
                 case Reveal: Put(_c, "TRUESEEING"); return;
@@ -393,7 +393,7 @@ public static class ForkEpicCasting
                 {
                     if (creature == null || creature == _c || creature.Plot || Resisted(creature) || Saves(creature, NwRules.SaveFort)) return;
                     var e = Of("POLYMORPH", Form(p.Choice));
-                    e.Tag = EffectTag;
+                    e.Tag = _f.Dismissible ? DismissTag : EffectTag;
                     _w.System<EffectSystem>().Apply(e, _k.Permanent, creature, 0);
                     return;
                 }
@@ -408,13 +408,13 @@ public static class ForkEpicCasting
             float seconds = _f.Permanent ? 0 : Seconds();
             if (p.Choice == "creature")
             {
-                if (target is Creature kind) ForkEpicShields.Hold(_w, _c, ForkEpicShields.Hedge, seconds, _c.Id, 0, CreatureRules.CreatureType(_w, kind));
+                if (target is Creature kind) ForkEpicShields.Hold(_w, _c, ForkEpicShields.Hedge, seconds, _c.Id, 0, CreatureRules.CreatureType(_w, kind), _f.Dismissible);
                 return;
             }
             if (target is not Creature on) return;
             // A weapon's own damage (4096) counts with the physical kinds.
             int[] types = IsEnergy(p.Choice) ? [EnergyOf(p.Choice).Damage] : p.Has("all") ? [1, 2, 4, 4096] : [2, 4, 4096];
-            ForkEpicShields.RaiseWard(_w, on, seconds, _c.Id, 5 + p.Extra, types);
+            ForkEpicShields.RaiseWard(_w, on, seconds, _c.Id, 5 + p.Extra, _f.Dismissible, types);
         }
 
         /// <summary>An object of the conjure seed, in the caster's pack for as long as the spell lasts.</summary>
@@ -422,6 +422,7 @@ public static class ForkEpicCasting
         {
             if (_w.Inventory.CreateOn(resref, _c, 1, "") is not { } item) return;
             item.Droppable = false;
+            if (_f.Dismissible) item.Locals.Ints[DismissTag] = unchecked((int)_c.Id);
             if (!_f.Permanent) _w.After(Seconds(), () => { if (!item.IsDestroyed) _w.Destroy(item); });
         }
 
@@ -434,6 +435,7 @@ public static class ForkEpicCasting
                 var at = new Location(_aim.Location.Area, _aim.Position + new Vector3(1.2f * (i + 1), 0, 0), _aim.Location.FacingDegrees);
                 if (_w.Inventory.CopyObject(like, at, null, ForkEpicShields.Figment, false) is not Creature image) return;
                 ForkEpicShields.Unreal(_w, image);
+                if (_f.Dismissible) image.Locals.Ints[DismissTag] = unchecked((int)_c.Id);
                 if (!_f.Permanent) _w.After(Seconds(), () => { if (!image.IsDestroyed) _w.Destroy(image); });
             }
         }
@@ -462,7 +464,7 @@ public static class ForkEpicCasting
         /// <summary>A summoned creature at the target, for the spell's duration.</summary>
         void Call(string resref)
         {
-            var e = new Effect { Type = _k.SummonCreature, SubType = _k.Magical, Creator = _c.Id, SpellId = -1, CasterLevel = _level, Tag = EffectTag };
+            var e = new Effect { Type = _k.SummonCreature, SubType = _k.Magical, Creator = _c.Id, SpellId = -1, CasterLevel = _level, Tag = _f.Dismissible ? DismissTag : EffectTag };
             e.Strings[0] = resref;
             e.Ints[0] = -1;
             e.Ints[1] = 1;
@@ -581,8 +583,14 @@ public static class ForkEpicCasting
     public static int Dismiss(World w, Creature c)
     {
         int gone = 0;
+        // Conjured things and figments carry their caster's id instead of an effect.
+        foreach (var made in w.AllObjects.Where(o => o.Locals.Ints.TryGetValue(DismissTag, out int by) && by == unchecked((int)c.Id)).ToList())
+        {
+            w.Destroy(made);
+            gone++;
+        }
         foreach (var o in w.AllObjects.Where(o => o.Effects.Count > 0).ToList())
-            foreach (var e in o.Effects.Where(e => e.Tag == DismissTag && e.Creator == c.Id).ToList())
+            foreach (var e in o.Effects.Where(e => (e.Tag == DismissTag || ForkEpicShields.Dismissible(e)) && e.Creator == c.Id).ToList())
             {
                 w.System<EffectSystem>().Remove(o, e);
                 gone++;
