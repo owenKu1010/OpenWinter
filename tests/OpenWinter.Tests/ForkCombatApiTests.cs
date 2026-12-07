@@ -2793,6 +2793,42 @@ public class ForkCombatApiTests
     }
 
     [DataFact]
+    public void Request626ANaturalAttackComesFromASpecAndTakesBackWithItsSource()
+    {
+        using var s = new Scene();
+        var rules = (CreatureCombatRules)s.Combat.Rules;
+        const int Claw = 71, Fire = 4;
+        var spec = new ForkCombatGrants.NaturalSpec(Claw, 2, 1, 6, AttackBonus: 2, DamageBonus: 2, EnergyDice: 1, EnergyDie: 4, EnergyType: Fire);
+        Assert.False(ForkCombatGrants.GrantNaturalSpec(s.W, s.Pc, "meld/claw", spec with { Die = 0 }));                       // no die
+        Assert.True(ForkCombatGrants.GrantNaturalSpec(s.W, s.Pc, "meld/claw", spec));
+        var kind = Assert.Single(NaturalWeapons.Of(s.W, s.Pc), k => k.Spec != null);
+        Assert.Equal(2, kind.Count);
+        var round = NaturalWeapons.Round(s.W, rules, s.Pc, 0, false);
+        Assert.NotNull(round);
+        var claw = round![0].Weapon!;
+        Assert.Equal("1d6", claw.Locals.Strings[NaturalWeapons.DiceLocal]);
+        Assert.Contains(claw.Properties, p => p.Type == CombatK.IpEnhancement && p.CostTableValue == 2);               // equal bonuses: an enhancement bonus
+        Assert.Contains(claw.Properties, p => p.Type == CombatK.IpDamageBonus && p.SubType == Fire);                    // the 1d4 of fire
+        Assert.True(ForkCombatGrants.Revoke(s.Pc, "meld/"));
+        Assert.DoesNotContain(NaturalWeapons.Of(s.W, s.Pc), k => k.Spec != null);
+    }
+
+    [DataFact]
+    public void Request626DiceOfTypedDamageRollWhenTheBlowLands()
+    {
+        using var s = new Scene();
+        var foe = s.Foe(1.2f, 0);
+        var rules = (CreatureCombatRules)s.Combat.Rules;
+        AttackContext Fist() => rules.Context(s.Pc, foe, null, false, s.Combat.Dice);
+        Assert.Equal(ForkBonuses.Result.Done, ForkBonuses.Grant(s.W, s.Pc, "totem/fire", "Damage|Unarmed,As:Fire,Dice:4", "untyped", 2, "Session"));
+        Assert.Equal(ForkBonuses.Result.BadItem, ForkBonuses.Grant(s.W, s.Pc, "totem/nodice", "Damage|Unarmed,Dice:4", "untyped", 2, "Session"));   // dice need a type
+        Assert.Equal(ForkBonuses.Result.BadItem, ForkBonuses.Grant(s.W, s.Pc, "totem/d7", "Damage|Unarmed,As:Fire,Dice:7", "untyped", 2, "Session"));
+        Assert.Equal(0, ForkBonuses.ToDamage(s.W, s.Pc, Fist()));
+        Assert.Empty(ForkBonuses.TypedDamage(s.W, s.Pc, Fist()));                                  // no dice to roll with: none
+        Assert.Equal(new[] { (CombatK.DamageFire, 7) }, ForkBonuses.TypedDamage(s.W, s.Pc, Fist(), new ScriptedDice().Then(3, 4)).ToArray());
+    }
+
+    [DataFact]
     public void Request451GrantsFireDamageFallReductionSwimSpeedAndAMentalPowerAbility()
     {
         using var s = new Scene();

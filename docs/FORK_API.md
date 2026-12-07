@@ -19,6 +19,7 @@
 
 | ApiLevel | 内容 |
 |---|---|
+| 482 | 需求 626（A12 魂能，三项）：①天生攻击直接给规格（C#，给 `ForkIncarnum` 这类引擎代码用，不经脚本）：`ForkCombatGrants.GrantNaturalSpec(世界, 生物, 来源, new NaturalSpec(BaseItem, Count, NumDice, Die, Secondary, AttackBonus, DamageBonus, EnergyDice, EnergyDie, EnergyType, Armed, StrHalves))`，不用 `fork_natural` 的行：BaseItem 是 baseitems.2da 的生物武器（咬 70…）、攻击加值等于伤害加值就是增强加值（不等则分开给）、能量骰是某伤害类型（iprp_damagetype 行，−1 无）的 N 个 d 面；规格给 null 或 `Revoke("名字/")` 收回。②骰子型附加能量伤害：`ForkBonuses.Grant` 的 `Damage|条件,As:Fire,Dice:4`、值 2＝每击中加 2d4 火（`Dice:` 只能配 `As:`，面数 2/3/4/6/8/10/12/20/100；条件仍是 Natural、Unarmed、Weapon、Melee 等）；命中时才掷，`TypedDamage` 多一个选填的骰子参数。「一輪一次附到一擊」等次数限制是魂能系统（脚本）的事。③虚体／灵体切换：`OW_IncorporealFor(生物, 秒)`（`ForkIncorporealTimer`）暂时变成虚体（`OW_INCORPOREAL`＝1，到时还原；本来就是或永不是虚体的不变），照 MM p.310 的虚体规则（非魔法武器穿过、可穿墙、力场挡住）；`OW_IncorporealLeft(生物)` 问剩几秒。 |
 | 481 | 需求 565 第 9 项（操控火焰：事后移动、缩放已有的区域效果）：`OW_AreaOfEffectMove(区域效果, 位置)`（同一区域内移动，1 成功、-1 不是区域效果、-2 位置在别的区域；里面的人下一步重算进出，并通知客户端挪特效）、`OW_AreaOfEffectResize(区域效果, 半径米, 长, 宽)`（圆用半径、矩形用长宽，0 或更小＝不变；里面的人下一步重算；持续特效的外观大小由脚本重做）。 |
 | 480 | 需求 565 第 3 项（混沌裂隙的狂乱魔法区，DMG p.149）：区域效果上设整数 `OW_WILD_ZONE`（非 0）就是狂乱魔法区——站在里面的生物施法／类法术／异能，照狂乱魔法特性判（施法者等级检定 DC 15＋法术环，失败掷 d% 查 DMG 狂乱魔法表，沿用 `ForkPlaneMagic` 的现成实现）；所在位面已有死魔法或限制魔法时以位面的为准。只 PnP 且 `PlaneMagic` 规则开着。脚本在区域效果的进入脚本里对 `OBJECT_SELF`（那个区域效果物件）设变量即可。同时回复 563 第 10 项（范围感知）、565 第 1 项（`OpenWinter.TruthZoneResistance` 已有）、577 第 7 项（水面用 `OW_MarkWaterWalk` 效果，墙面用整数 `OW_CLIMB`，天花板用 `OW_CEILING`；装备／拾取的拦阻用 `NWNX_ON_ITEM_EQUIP`／`NWNX_ON_INVENTORY_ADD_ITEM` 事件跳过）：都不用新接口。 |
 | 479 | 需求 577 第 2 项（物件离开时间流）：`OW_OutOfTime(物件, 秒, 磅数上限=300)`——地上的物品或放置物（不含有人拿着的、门、生物）离开这么久：没人看得见（不发给客户端）也碰不到（不能捡、用、打、法术瞄），放置物不再挡路；时间到自己回原处（物件一直在区域里，跟着存档）。放置物自己没重量：脚本设它的整数 `OW_WEIGHT_LB`（磅，里面的物品加上去），没设或静态放置物算太重。返回 1 成功、-1 不是地上物品或放置物、-2 太重或无重量、-3 没有时间。`OW_BackInTime(物件)` 立即放回，`OW_OutOfTimeLeft(物件)` 问还剩几秒。内部用新的平面层 4（`OW_PLANE_LAYER`＝4，只给物件，不受平面特性规则开关影响）。 |
@@ -820,6 +821,8 @@
 | `OpenWinter.OutOfTimeLeft` | 物件 | 浮点：还剩几秒（0＝不在外）。包装 `OW_OutOfTimeLeft` |
 | `OpenWinter.AreaOfEffectMove` | 区域效果、位置 | 整数：1＝已移动，-1＝不是区域效果，-2＝位置在别的区域（需求 565 第 9 项，版本表 481）。包装 `OW_AreaOfEffectMove` |
 | `OpenWinter.AreaOfEffectResize` | 区域效果、半径（米）、长、宽 | 整数：1＝已改，-1＝不是区域效果；0 或更小的数＝不变（版本表 481）。包装 `OW_AreaOfEffectResize` |
+| `OpenWinter.IncorporealFor` | 生物, 秒（浮点） | 整数：1＝已设，0＝没有生物；0 秒或更少＝结束（需求 626，版本表 482）。包装 `OW_IncorporealFor` |
+| `OpenWinter.IncorporealLeft` | 生物 | 浮点：计时还剩几秒（0＝没有）。包装 `OW_IncorporealLeft` |
 | `OpenWinter.InkCloud` | 生物 | 墨汁云（需求 374，PnP）：有整数 `OW_INK_CLOUD`（半径，尺）的水中生物在原地放一团墨汁，持续 60 秒，每游戏日一次，云里的生物受攻击有 50% 失手（遮蔽，规则键 `INK_CLOUD_CONCEALMENT`）。1 放了，0 不是生物或它没有墨汁云，−1 不在水中，−2 今天用过了，−5 经典规则。受伤时在水里会自己放。包装 `OW_InkCloud` |
 | `OpenWinter.JournalSetDynamic` | 玩家、编号、标题、正文、状态、来源、是否整队 | 动态任务（需求 490）：在玩家（整队＝队伍里的玩家）的日志写入或改写不在 module.jrl 的任务；编号任意文字至多 48 字；状态 0 进行中、1 完成、2 失败；同一编号再写＝改写（保留第一次写的日期时间）。随角色存（角色局部字串 `OW_DQ_`＋编号）。返回收到的玩家数。包装 `OW_JournalSetDynamic` |
 | `OpenWinter.JournalRemoveDynamic` | 玩家、编号、是否整队 | 把动态任务移出日志；返回原本有的玩家数。包装 `OW_JournalRemoveDynamic` |
@@ -2320,6 +2323,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_GROUND_UNTIL` `OW_GROUND_SET` | 生物整数（需求 563 第 11 项，引擎写，脚本别动）：`OW_ForceGround` 压制到哪一秒（游戏时间）；压制自己设了 `OW_NO_FLY` 时为 1（到时只收自己设的）。脚本用 `OW_GroundHeld` 问 |
 | `OW_OOT_UNTIL` `OW_OOT_PREV` `OW_WEIGHT_LB` | 物件整数（需求 577 第 2 项）：`OW_OOT_UNTIL`＝回来的那一秒、`OW_OOT_PREV`＝离开前的平面层（引擎写，脚本别动）；`OW_WEIGHT_LB`＝放置物的重量（磅，脚本设，`OW_OutOfTime` 的重量检查用） |
 | `OW_WILD_ZONE` | 区域效果整数（需求 565 第 3 项）：非 0＝狂乱魔法区，站在里面的生物施法照狂乱魔法特性（`ForkPlaneMagic`）；由脚本设，见版本表 480 |
+| `OW_INC_UNTIL` `OW_INC_PREV` | 生物整数（需求 626，引擎写，脚本别动）：`OW_IncorporealFor` 的结束秒数、以及之前 `OW_INCORPOREAL` 的值＋2（到时还原） |
 | `OW_ON_ASTRAL_END` | 模块（字符串）：星界旅程结束时跑的脚本名，以领队为 OBJECT_SELF，结果在领队的 `OW_ASTRAL_RESULT`（需求 597 第 13 项） |
 | `OW_FORM_DROPPED` | 生物整数：形态的 Gear 含 drop_worn 时，掉到地上的装备件数（蛇、鸟等没有身体可穿；470④；离开形态清掉） |
 | `OW_FORM_SPECIAL_INTS` | 生物（字符串）：形态的 Specials 欄（`NAME=值;NAME2=值`，只写名字＝1）设成的生物整数名，`;` 隔开，离开形态时按这个清（需求 363） |

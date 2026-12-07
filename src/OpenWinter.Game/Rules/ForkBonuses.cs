@@ -291,6 +291,8 @@ public static class ForkBonuses
                 && Elements.FirstOrDefault(n => n.Equals(p[1], StringComparison.OrdinalIgnoreCase)) is { } element) all.Add($"Element:{element}");
             else if (head == DamageItem && p.Length == 2 && p[0].Equals("As", StringComparison.OrdinalIgnoreCase)
                 && DamageTypes.FirstOrDefault(n => n.Name.Equals(p[1], StringComparison.OrdinalIgnoreCase)).Name is { } typed) all.Add(AsPrefix + typed);
+            else if (head == DamageItem && p.Length == 2 && p[0].Equals("Dice", StringComparison.OrdinalIgnoreCase)
+                && int.TryParse(p[1], NumberStyles.None, CultureInfo.InvariantCulture, out int faces) && Array.IndexOf(DiceFaces, faces) >= 0) all.Add(DicePrefix + faces);
             else if (p.Length == 2 && p[0].Equals("Type", StringComparison.OrdinalIgnoreCase) && p[1].Length > 0 && p[1].All(char.IsAsciiLetter)) all.Add($"Type:{p[1]}");
             else if (p.Length == 2 && p[0].Equals("Race", StringComparison.OrdinalIgnoreCase)
                 && int.TryParse(p[1], NumberStyles.None, CultureInfo.InvariantCulture, out int race) && race < w.Resources.TwoDA("racialtypes").RowCount) all.Add($"Race:{race}");
@@ -299,6 +301,8 @@ public static class ForkBonuses
                 && new[] { "Good", "Evil", "Lawful", "Chaotic" }.FirstOrDefault(n => n.Equals(p[1], StringComparison.OrdinalIgnoreCase)) is { } align) all.Add($"Align:{align}");
             else return null;
         }
+        // Dice only makes sense for damage of a named type: the value is how many dice of that size.
+        if (all.Any(c => c.StartsWith(DicePrefix, StringComparison.Ordinal)) && !all.Any(c => c.StartsWith(AsPrefix, StringComparison.Ordinal))) return null;
         return all.Count > MaxConditions ? null : head + "|" + string.Join(',', all);
     }
 
@@ -317,6 +321,7 @@ public static class ForkBonuses
             bool met = p[0] switch
             {
                 "As" => true,                                                  // the damage type is no condition, only how it is dealt
+                "Dice" => true,                                                // nor is the die: the value counts dice of that many faces (request 626)
                 "Melee" => a != null && !a.Ranged,
                 "Ranged" => a != null && a.Ranged,
                 "Natural" => natural,
@@ -504,16 +509,31 @@ public static class ForkBonuses
         HasAny(w, c) ? SumWhere(w, c, i => (i == DamageItem || i.StartsWith(DamageItem + "|", StringComparison.Ordinal)) && !i.Contains(AsPrefix) && BlowFits(w, i, a)) : 0;
 
     /// <summary>Request 451: the "Damage|…,As:Type" items the blow meets, by damage type (NWN's DAMAGE_TYPE_* bit), each as the best of its kind does.</summary>
-    public static IEnumerable<(int Type, int Amount)> TypedDamage(World w, Creature c, Combat.AttackContext a)
+    public static IEnumerable<(int Type, int Amount)> TypedDamage(World w, Creature c, Combat.AttackContext a, Combat.IDice? dice = null)
     {
         if (!HasAny(w, c)) yield break;
         foreach (var (name, type) in DamageTypes)
         {
             string tag = AsPrefix + name;
-            int amount = SumWhere(w, c, i => i.StartsWith(DamageItem + "|", StringComparison.Ordinal) && i.Split('|')[1].Split(',').Contains(tag) && BlowFits(w, i, a));
+            int amount = SumWhere(w, c, i => i.StartsWith(DamageItem + "|", StringComparison.Ordinal) && i.Split('|')[1].Split(',') is var conds && conds.Contains(tag)
+                && !conds.Any(x => x.StartsWith(DicePrefix, StringComparison.Ordinal)) && BlowFits(w, i, a));
+            // Request 626: "Damage|Natural,As:Fire,Dice:4" with the value 2 is 2d4 fire on each blow that meets the conditions (rolled when the blow lands).
+            if (dice != null)
+                foreach (int faces in DiceFaces)
+                {
+                    string diceTag = DicePrefix + faces;
+                    int count = SumWhere(w, c, i => i.StartsWith(DamageItem + "|", StringComparison.Ordinal) && i.Split('|')[1].Split(',') is var conds && conds.Contains(tag)
+                        && conds.Contains(diceTag) && BlowFits(w, i, a));
+                    if (count > 0) amount += Combat.DiceExtensions.Roll(dice, Math.Min(count, MaxDice), faces);
+                }
             if (amount != 0) yield return (type, amount);
         }
     }
+
+    /// <summary>The dice a "Dice:N" condition may name, and the most dice one grant gives (request 626).</summary>
+    static readonly int[] DiceFaces = { 2, 3, 4, 6, 8, 10, 12, 20, 100 };
+    const string DicePrefix = "Dice:";
+    const int MaxDice = 50;
 
     /// <summary>Request 451: feet a fall counts shorter (at most 0 or more).</summary>
     public static int FallReduce(World w, Creature c) => HasAny(w, c) ? Math.Max(0, Sum(w, c, FallReduceItem, null)) : 0;
