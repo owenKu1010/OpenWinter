@@ -106,4 +106,20 @@ public class ForkVariantsRealDataTests(ITestOutputHelper output)
         Assert.Contains((352, 19), v.Gives);
         Assert.DoesNotContain(v.Gives, g => g.Feat == 353);                          // the last standard step would come after level 20
     }
+
+    [DataFact]
+    public void TheFavoredEnvironmentRangerTradesTheFavoredEnemySlotsForOnePickEach()
+    {
+        const int Ranger = 7;
+        var (w, c) = Make();
+        c.Classes.Clear();
+        Assert.Equal(ForkVariants.Done, ForkVariants.Choose(w, c, Ranger, "RangerFavoredEnvironment"));
+        foreach (int level in new[] { 1, 5, 10, 15, 20 })
+        {
+            Assert.Equal(1, ProgressionRules.BonusFeatSlots(w, Ranger, level));        // the favoured enemy it gives up
+            Assert.Equal(1, ForkVariants.BonusFeatsLost(w, c, Ranger, level));
+            Assert.Equal(1, ForkPickGroups.For(w, c, Ranger, level).Single(g => g.Key == "偏好自然环境").Slots);
+        }
+        Assert.Equal(0, ForkVariants.BonusFeatsLost(w, c, Ranger, 2));
+    }
 }
