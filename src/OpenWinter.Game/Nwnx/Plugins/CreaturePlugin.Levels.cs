@@ -213,7 +213,7 @@ static partial class CreaturePlugin
         for (int i = 0; i < count && c.TotalLevel < CreatureRules.MaxLevel; i++)
         {
             if (CreatureRules.LevelHistory(w, c).Count != c.TotalLevel) break;
-            if (c.Classes.All(k => k.Class != cls) && c.Classes.Count >= ProgressionRules.MaxClasses(w)) break;
+            if (c.Classes.All(k => k.Class != cls) && Rules.ForkRaceCast.Count(c) >= ProgressionRules.MaxClasses(w)) break;
             var left = SpontaneousSlotsLeft(w, c);
             int bab = CreatureRules.BaseAttackBonus(w, c);
             var ch = PackageBuilder.Complete(w, c, new LevelChoice { Class = cls, Package = package == 255 ? -1 : package }, player: false);
@@ -267,8 +267,8 @@ static partial class CreaturePlugin
             {
                 using var levelDown = new Nwnx.NwnxEvent.AfterScope(CreatureRules.LevelDownBefore(w, c));
                 int current = c.CurrentHitPoints;
-                var last = c.Classes[^1];
-                if (--last.Level <= 0) c.Classes.RemoveAt(c.Classes.Count - 1);
+                if (Rules.ForkRaceCast.LastLevelled(c) is not { } last) break;
+                if (--last.Level <= 0 && Rules.ForkRaceCast.Levels(w, c, last.Class) == 0) c.Classes.Remove(last);
                 CreatureRules.SyncHitPoints(w, c);
                 c.CurrentHitPoints = current;
             }

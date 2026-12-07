@@ -197,12 +197,11 @@ public sealed class ForkNegativeLevelSystem : IWorldSystem
             if (CreatureRules.LevelDown(_world, c)) { CreatureRules.SyncHitPoints(_world, c); return true; }
         }
         // A creature built without a level history: its last class loses a level, and a hit die's worth of hit points.
-        if (c.Classes.Count == 0) return false;
-        var cc = c.Classes[^1];
+        if (Rules.ForkRaceCast.LastLevelled(c) is not { } cc) return false;
         CreatureRules.MaxHitPoints(_world, c);   // the template's hit points are read in first
         int perDie = Math.Max(1, c.BaseHitPoints / level);
         cc.Level--;
-        if (cc.Level <= 0) c.Classes.RemoveAt(c.Classes.Count - 1);
+        if (cc.Level <= 0 && Rules.ForkRaceCast.Levels(_world, c, cc.Class) == 0) c.Classes.Remove(cc);
         c.BaseHitPoints = Math.Max(1, c.BaseHitPoints - perDie);
         CreatureRules.SyncHitPoints(_world, c);
         _world.MarkChanged(c);

@@ -235,7 +235,7 @@ public static partial class CreatureRules
         Progression.GreatAbilities.Migrate(w, c);
         var cc = c.Classes[ci];
         cc.Level--;
-        if (cc.Level <= 0) c.Classes.RemoveAt(ci);
+        if (cc.Level <= 0 && ForkRaceCast.Levels(w, c, cc.Class) == 0) c.Classes.RemoveAt(ci);
         c.BaseHitPoints -= (int)entry.GetInt("LvlStatHitDie");
         var skills = entry.GetList("SkillList");
         for (int i = 0; i < skills.Count && i < c.Skills.Length; i++)
