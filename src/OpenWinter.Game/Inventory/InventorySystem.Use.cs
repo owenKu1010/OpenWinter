@@ -30,6 +30,7 @@ public sealed partial class InventorySystem
     /// <summary>Whether a cast-spell property has a charge or daily use left for one activation.</summary>
     public bool CanUseItemProperty(Item item, ItemProperty prop)
     {
+        if (!ItemPropertyEffects.Active(prop)) return false;
         int perUse = ChargesPerUse(prop), maxPerDay = MaxUsesPerDay(prop);
         // request 650: a psicrown's powers go by its points, not charges
         if (OpenWinter.Game.Rules.ForkPsiPool.IsCrownPower(_world, item, SpellOf(prop))) return OpenWinter.Game.Rules.ForkPsiPool.Left(item) > 0;
@@ -50,6 +51,7 @@ public sealed partial class InventorySystem
         if (ForkItemLock.Locked(item)) return false; // being worked on (request 360)
         // Healer's kits, thieves' tools and trap kits are skill uses.
         if (prop.Type != ItemRules.PropCastSpell) return _world.System<Skills.SkillSystem>().UseSkillItem(user, item, prop, target, loc);
+        if (!ItemPropertyEffects.Active(prop)) return false;   // suppressed or quenched (requests 116, 748)
         if (user is Creature wearer && OpenWinter.Game.Rules.ForkPsiPool.IsCrownPower(_world, item, SpellOf(prop)))   // request 650
         {
             var at = _world.Get(target);

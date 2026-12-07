@@ -101,6 +101,8 @@
 | 505 | 需求 624 简化处照原书补齐（Complete Mage 魔焰信徒、魔焰术师）：不洁之焰与意志之力改成只用一次（目标下一次意志豁免／自己下一次对心灵影响〔含恐惧〕的豁免，不论成败都用掉；效果第四个字符串 `OW_ONCE_FX|next|加值|豁免种类`）；守护灵光改成游戏本身的防护邪恶法阵范围效果（周围盟友也受益、挡心灵控制）；神之眷顾看角色所信神祇在 `fork_deity` 的阵营，查不到才用自己的；狂野之怒的 +2 只算近战武器与魔焰（魔焰伤害也加）；魔焰织法用能量类异变时把该目标受到的法术能量伤害改成那种能量；法术之焰、远射之焰只接施法时间不超过标准动作的法术（超魔化的自发施法与 `fork_casttime` 超过 6 秒的不接）；远射之焰传到的接触法术不再掷接触检定。 |
 | 471 | 需求 618（C，PRC 的符痕刻写窗、缚魂师契约窗从原生界面开）：客户端请求 `prc-window`（`{name}`）：服务器以玩家为 OBJECT_SELF 只跑白名单里的脚本，不收任意脚本名：`runescar`→`prc_nui_rb_view`（先清玩家的整数 PRC_RuneScribe_ActiveSession，和从 PRC 法术书进来一样）；`binder`→`prc_nui_bnd_open`。脚本自己检查职业与专长，没资格只在聊天说一句。已死的玩家不跑。C#：`PrcWindowRequest`。 |
 | 470 | 需求 605 第一批（技能规则，G11）：`fork_skillsub` 加选填栏 Adjust（加在这行给的数上，例：陷阱杀手用生存代替搜寻＝-5）、Trained（1＝只在生物自己有这个技能的等级时才帮忙）；Level 模式遇到不能不受训使用的技能（skills.2da Untrained 0）时本来就要有自己的等级才算（百变花招的半级不算受训）。新表 `fork_feat_take10`（Feat Skill，Skill 空＝所有技能）：有该专长就能在这个技能上取 10（照 `OW_TAKE10` 的取法）。城市追踪＝`fork_skillsub` 一行（Feat 城市追踪、Skill 生存、UseSkill 收集情报、Mode Skill）；技能行本来就有：估价 20、驯服动物＝AnimalEmpathy 0、生存 39、收集情报 40、各科知识 49–59。没做：沟通检定（城市之声，游戏没有语言障碍系统）、估价神圣物品加感知、收集情报 30 分钟免罚。 |
+| 624 | Requests 747 and 748 (2): `OpenWinter.WishEnchantPaid`; `OW_ONCE_DECLARE` and `DeclareBonusOnce`, a kept bonus used only when declared; `QuenchItem`, only an item's fire suppressed. A suppressed property can no longer be activated. |
+| 623 | Request 746: each weapon in the `runescar-state` notify carries `resref` besides `item`, `name` and `equipped`. |
 | 622 | Request 740 (2, 9): `OpenWinter.SpendPrepared` and `SpendPreparedAsk` use up a prepared spell for a script; after a spell is cast, the scripts of `fork_aftercast` (Feat, Script) and of the local `OW_AFTERCAST` run with the spell, its level and the allies it reached. |
 | 621 | Request 717: classes.2da `ForkKnownDomain` 1, a spontaneous caster picks one domain at its first level, gets its granted feat and knows its spell of each level as it comes to cast it, over the table's number. And a player's level-up now gives the sect spells and asks the preferred element (requests 554, 716): only the non-player planner did. |
 | 620 | Request 716 (fork_sect, shugenja): a sect spell is on the class's list at the sect's level, off the class list or not; the preferred-element requirement never asks for more than can still be learnt; a spell of the preferred element has +1 save DC. |
@@ -767,6 +769,9 @@
 | `OpenWinter.PickFromList` | 玩家、标题、行（一行一项「键\|文字」）、回呼脚本 | 列给玩家挑的行数，-1 问不了（需求 578 第 2 项，版本表 487）。包装 `OW_PickFromList` |
 | `OpenWinter.SpendPrepared` | creature, class (-1 any), lowest level, highest (-1 9) | level of the prepared spell used up, -1 none (request 740). Wrapper `OW_SpendPrepared` |
 | `OpenWinter.SpendPreparedAsk` | player, class, lowest, highest, title, callback script | spells offered, -1 could not ask. Wrapper `OW_SpendPreparedAsk` |
+| `OpenWinter.WishEnchantPaid` | creature, caster level | 1 opened; the wish's 5000 experience already paid. Wrapper `OW_WishEnchant(.., TRUE)` |
+| `OpenWinter.DeclareBonusOnce` | creature, 1 declare / 0 take back | the bonus, 0 none held. Wrapper `OW_DeclareBonusOnce` |
+| `OpenWinter.QuenchItem` | item, seconds (0 lift) | fire properties, -1 no item. Wrapper `OW_QuenchItem` |
 | `OpenWinter.PickedKey` | 玩家 | 挑中那行的键，取消＝"" |
 | `OpenWinter.PickedIndex` | 玩家 | 挑中那行的行号（从 0），取消＝-1 |
 | `OpenWinter.SkillMasteryAsk` | 玩家 | 开窗问一次技能精纯的挑选，1＝开了，0＝没欠或问不了；忘掉之前的取消（需求 605，版本表 488）。包装 `OW_SkillMasteryAsk` |
@@ -2791,6 +2796,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_SYS_INVOCATIONS` | 模块：新版邪术（A13，fork_system 代号 `INVOCATIONS`，默认 PRC8 版，只 PnP）。新版由 `Rules/ForkInvocationsClass` 每秒对一次邪术师（classes 112）的职业能力：伤害减免 x/寒铁（3 级 1，每 4 级 +1，效果标签 `OW_INV_CLASS`）、10 级选的能量抗力（PRC8 专长 4461–4465 是选择记录；5 点，20 级 10 点，同标签）、操纵物品（4 级起把 `UseMagicDevice` 加进 `OW_TAKE10`，生物整数 `OW_INV_TAKE10`＝这一项是它加的）；生物字符串 `OW_INV_CLASS_SIGN` 记上次套的内容。新版开着时 fork_system 的 PrcScripts 略过 PRC8 的 `inv_warlock`。规则数字在 `Rules/ForkInvocations`（魔焰骰数、等效法术等级〔勘误版〕、DC、各阶开放等级、已知数）。魔焰与各邪术效果仍是 PRC8，原生版待需求 621 另外新版用原生法术处理器（需求 621，`Rules/ForkInvocationsCast`）丢魔焰（法术 2083）与塑形魔力之矛、连锁、锥、线、魔力之灭（18058、18099、18125、18126、18142），异变读施法者整数 `BlastEssence`：等效法术等级与 DC 照原书（异变或塑形的等级），远程接触（重击骰数加倍）、法术抗力（强酸之焰无视）、对物体半伤（重锤之焰全伤）、塑形的反射减半、连锁次级目标半伤；异变效果做了恐惧（颤栗）、作呕、暗影、硫磺（着火，生物整数 `OW_INV_BRIMSTONE`）、寒霜（敏捷 −4，标签 `OW_INV_HELLRIME`）、困惑、强酸、深黯、束缚、阻碍、重锤、灾厄、穿透（法术抗力 −5 一分钟；穿透检定 +4 借需求 345 的 `OW_NEXT_ROLL_BONUS_SPELLRESISTANCE`，没用掉就还原）。邪术的奥术失败率：轻甲不算，中甲有战地施法者也不算。没做的（惊骇一击、魔焰大刀、推斥、恶臭、腐化、衰亡、魂能之焰）以及第二个异变、狱火魔焰、法术之焰、魔焰雕塑者、心灵射击、狂野乱舞时整发交回 PRC8 脚本。 |
 | `OW_SYS_TRUENAMES` | 模块：新版真名魔法（A16，fork_system 代号 `TRUENAMES`，默认 PRC8 版，只 PnP）。开着时真名师（classes 228）的言灵由 `Rules/ForkTruenamesCast` 原生处理（真名咏唱检定、抵抗／序列法则沿用 PRC 变量 `PRC_LawOfResistance`／`PRC_LawOfSequence`＋正向法术号），`fork_utterance` 没写效果的仍跑 PRC8 脚本 |
 | `OW_SYS_SHADOWCASTING` | 模块：新版暗影秘术（A16，fork_system 代号 `SHADOWCASTING`，默认 PRC8 版，只 PnP）。规则数字在 `Rules/ForkShadowcasting`；开着时 `ForkShadowcastingCast` 原生处理 `fork_mystery` 写了效果的秘术（每日次数照原书、记在 PRC 变量 `PRC_MystUses`＋主法术号），学习时加原书分支规则 |
+| `PathBonus1`～`PathBonus6` | 角色持久变量（沿用 PRC8 shd_inc_mystknwn）：已领的暗影秘使奖励专长 feat 号。新版（A16 `ForkShadowPaths`）开着时应得数照原书＝已开始路径数÷2（2 级起），减去这里已填的；请求 `shadow-path-feat {feat}` 领一个，法术书职业项 `pathBonus`（还欠几个）、`pathFeatChoices`（可选 feat 号） |
 | `OW_SYS_MARTIAL` | 模块：新版武术选项（A15，fork_system 代号 `MARTIAL`，默认新版（C 的原生窗 zh-modern db03d0ed），只 PnP）。新版由 `Rules/ForkMartial`＋`Players/ForkMartialPanel` 照《战斗卷册》做原本 PRC8 对话问的选择：快速恢复（专长 4242，每天一次、迅捷、恢复一招）、灵魂复苏（2890，耗灵能专注与等同招式等级的灵能点、迅捷、恢复一招）、适应武器（3538，休息之间一次、脱战，把一种武器的专注／专精／精通重击等专长连同等级纪录一起换到身上带着且熟练的另一种武器）、永恒训练（24127／法术 19308，每天 1＋3/5/7/9 级各一次、每遭遇一次：对一种族攻击与伤害＋智力洞察，或借一招虔心／钢魂招式到遭遇结束）、玉凤法师（法术 19287/19292/19298/19302：奥术之怒＋4 攻击与每环 1d10、秘凤减伤 2×环/邪恶（上限 10）、火鸟 1 分钟 10 尺光环每环 1d6 半火半魔法、反射 DC 14＋施法属性）。开着时用这些专长不跑 PRC8 脚本，改送 `martial-open`；协定 `專案資料/a15_tob/協定-九劍原生.md` |
 | `OW_SYS_BINDING` | 模块：新版契约魔法（A14 灵契师，fork_system 代号 `BINDING`，默认 PRC8 版，只 PnP）。新版由 `Rules/ForkBinding*.cs` 做：立契、契约强身、契灵能力、契约专长；PRC 的 bnd_* 脚本跳过（PrcScripts） |
 | `OW_BIND_SECONDS` | 模块整数（A14）：一般立契要几秒（画徽记＋召唤＋立契），没设＝126 |
@@ -3913,6 +3919,8 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_SPENT_LEVEL` | creature int | The level of the prepared spell a script used up, -1 cancelled; with it `OW_SPENT_SPELL` and `OW_SPENT_CLASS`. |
 | `OW_SPENT_SPELL` | creature int | The prepared spell used up, -1 a bare slot. |
 | `OW_SPENT_CLASS` | creature int | The class it was prepared by. |
+| `OW_WISH_PAID` | creature int | Request 747: the open wish's 5000 experience is already paid. |
+| `OW_QUENCHED_UNTIL` | item int | Request 748: the game time until which the item's fire is quenched. |
 | `fork_boats` | table | Request 709: a race's own crafts; see docs/CRAFTING-NATIVE.md. |
 | `OW_REINC_RACE` | creature int | Request 711: the racialtypes.2da row it was born as, plus one, while reincarnated; with it `OW_REINC_STR`, `OW_REINC_DEX`, `OW_REINC_CON` (the ability adjustments in place of the race's) and the strings `OW_REINC_LOOK`, `OW_REINC_CHOICE` (the first body, for the undo). |
 | `OW_REINC_STR` | creature int | Request 711: the Strength adjustment the reincarnation gave. |
