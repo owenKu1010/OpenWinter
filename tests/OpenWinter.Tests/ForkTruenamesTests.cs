@@ -133,6 +133,8 @@ public class ForkTruenamesTests
         Assert.Equal(2, parts.Count);
         Assert.True(ForkUtterEffects.Parse("resist:fire:10", out _));
         Assert.False(ForkUtterEffects.Parse("resist:fire", out _));
+        Assert.True(ForkUtterEffects.Parse("acarmor:3;acshield:3;temphp:5H:75;cl:-2;freedom;hold;sanctuary", out var more));
+        Assert.Equal(7, more.Count);
         Assert.False(ForkUtterEffects.Parse("pull:40", out _));   // not known: the row goes to PRC8's script
         Assert.False(ForkUtterEffects.Parse("", out _));
         Assert.Equal(16, ForkUtterEffects.Number("11+L", 5));

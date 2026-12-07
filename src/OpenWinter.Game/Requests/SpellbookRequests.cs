@@ -861,7 +861,10 @@ public static class SpellbookRequests
                         {
                             used.Add(shown);
                             // ForkAtWill: an ordinary cast of the known spell, no slot spent; without it PRC8's feat casts it
-                            entries.Add(new { spell = shown, meta = 0, ready = sequence ? 0 : 1, total = 1, psiFeat = atWill ? 0 : Math.Max(0, feat), psiSub = atWill ? 0 : sub, atWill = true, sequence });
+                            // A16 native truename / shadow magic: resist (Law of Resistance today), uses/usesMax (-1 at will), mode (1 arcane 2 spell-like 3 supernatural); null under PRC8
+                            var card = PrcKnownControls.CardOf(w, c, cl.Class, shown, level);
+                            entries.Add(new { spell = shown, meta = 0, ready = sequence ? 0 : 1, total = 1, psiFeat = atWill ? 0 : Math.Max(0, feat), psiSub = atWill ? 0 : sub, atWill = true, sequence,
+                                resist = card.Resist, uses = card.Uses, usesMax = card.UsesMax, mode = card.Mode });
                         }
                     }
                 }

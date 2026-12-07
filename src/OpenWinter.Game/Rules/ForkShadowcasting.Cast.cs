@@ -96,7 +96,7 @@ public static class ForkShadowcastingCast
         if (harmful && mode != ForkShadowcasting.Mode.Supernatural && n.Resisted(target)) return true;
         int save = ForkUtterEffects.SaveOf(row.Save);
         if (save != 0 && harmful && n.Save(target, save, ForkUtterEffects.SaveTypeOf(parts), dc) != 0) return true;
-        ForkUtterEffects.Apply(n, target, parts, Math.Max(0, ForkUtterEffects.Number(row.Rounds, cl)), cl);
+        ForkUtterEffects.Apply(n, target, parts, Math.Max(0, ForkUtterEffects.Number(row.Rounds, cl)), cl, dc);
         return true;
     }
 

@@ -227,6 +227,34 @@ public static class PrcKnownControls
         return Math.Max(dice, 1);
     }
 
+    /// <summary>
+    /// What a spellbook card of the native truename or shadow magic shows (A16, for C): Resist, an utterance's Law of Resistance
+    /// successes today (its DC is that many times +2 higher); Uses and UsesMax, a mystery's uses spent today and allowed
+    /// (-1: at will); Mode, how the mystery is used (1 arcane, 2 spell-like, 3 supernatural). Nulls while PRC8's version is played.
+    /// </summary>
+    public sealed record NativeCard(int? Resist, int? Uses, int? UsesMax, int? Mode);
+
+    public static NativeCard CardOf(World w, Creature c, int cls, int spell, int level)
+    {
+        var system = PrcKnownLearning.SystemOf(cls);
+        int real = PrcKnownLearning.RealSpell(w, cls, spell);
+        if (real <= 0) real = spell;
+        if (system == PrcKnownSystem.Utterance && ForkTruenames.On(w))
+        {
+            int normal = ForkShadowcastingCast.Master(w, real);
+            return new(c.Locals.Ints.GetValueOrDefault(ForkTruenamesCast.ResistanceLocal + normal), null, null, null);
+        }
+        if (system == PrcKnownSystem.Mystery && ForkShadowcasting.On(w))
+        {
+            int sl = Math.Max(1, PrcKnownLearning.Level(w, c, cls));
+            int mlevel = ForkShadowcastingCast.RowOf(w, real)?.Level ?? level;
+            int max = ForkShadowcastingCast.UsesPerDay(sl, mlevel);
+            int used = c.Locals.Ints.GetValueOrDefault(ForkShadowcastingCast.UsesLocal + ForkShadowcastingCast.Master(w, real));
+            return new(null, used, max == int.MaxValue ? -1 : max, (int)ForkShadowcasting.ModeOf(sl, mlevel));
+        }
+        return new(null, null, null, null);
+    }
+
     public const string SequenceLocal = "PRC_LawOfSequence";
 
     /// <summary>

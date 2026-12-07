@@ -10,9 +10,12 @@ namespace OpenWinter.Game.Rules;
 /// <list type="bullet">
 /// <item>Bonuses, a minus sign for a penalty: <c>ac:N</c> (dodge), <c>atk:N</c>, <c>dmg:N</c> (weapon damage, 1–20), <c>skill:N</c>
 /// (all skills), <c>save:N</c> (all saves), <c>speed:FEET</c> (against a 30-foot speed), <c>sr:N</c>, <c>dr:N</c> (N/—),
-/// <c>conceal:N</c> (percent), <c>regen:N</c> (fast healing), <c>resist:TYPE:N</c>, <c>immune:TYPE</c> (an energy, or <c>fear</c>).</item>
+/// <c>conceal:N</c> (percent), <c>regen:N</c> (fast healing), <c>resist:TYPE:N</c>, <c>immune:TYPE</c> (an energy, or <c>fear</c>),
+/// <c>acarmor:N</c> <c>acshield:N</c> <c>acnat:N</c> (armor, shield, natural armor), <c>temphp:N[:MAX]</c> (H in it: the target's hit dice),
+/// <c>cl:N</c> (caster level up or down, the OW_CL_BONUS tag).</item>
 /// <item>Conditions: <c>haste</c> <c>slow</c> <c>stun</c> <c>daze</c> <c>confuse</c> <c>paralyze</c> <c>blind</c> <c>deaf</c>
-/// <c>silence</c> <c>frighten</c> <c>dominate</c> <c>invis</c> <c>seeinvis</c> <c>trueseeing</c>.</item>
+/// <c>silence</c> <c>frighten</c> <c>dominate</c> <c>invis</c> <c>seeinvis</c> <c>trueseeing</c> <c>freedom</c> (freedom of movement)
+/// <c>hold</c> (can't move) <c>sanctuary</c> (Will against the spell's save DC to attack the target).</item>
 /// <item>At once: <c>hurt:XdY</c> (magical damage, or <c>hurt:XdY:cold</c> fire acid electrical sonic negative; <c>hurt:XdYx2</c> again a round later), <c>neglevel:N</c> (lasts the rounds, or
 /// 24 hours), <c>restoreneg:N</c>, <c>removefear</c>.</item>
 /// </list>
@@ -22,9 +25,9 @@ public static class ForkUtterEffects
     public sealed record Part(string Kind, string Arg, string Arg2);
 
     static readonly HashSet<string> Flags = ["haste", "slow", "stun", "daze", "confuse", "paralyze", "blind", "deaf", "silence", "frighten",
-        "dominate", "invis", "seeinvis", "trueseeing", "removefear"];
+        "dominate", "invis", "seeinvis", "trueseeing", "removefear", "freedom", "hold", "sanctuary"];
     static readonly HashSet<string> Valued = ["ac", "acdefl", "atk", "dmg", "skill", "save", "speed", "sr", "dr", "conceal", "regen", "hurt", "neglevel",
-        "restoreneg", "immune", "resist"];
+        "restoreneg", "immune", "resist", "acarmor", "acshield", "acnat", "temphp", "cl"];
 
     /// <summary>Reads a cell; false when any part is not one this knows (the row is then left to PRC8).</summary>
     public static bool Parse(string spec, out List<Part> parts)
@@ -83,6 +86,12 @@ public static class ForkUtterEffects
         return int.TryParse(s, out int v) ? v : 0;
     }
 
+    // "H" in a number is the target's hit dice ("5H" five per die): put in before Number reads the rest.
+    static string HitDice(string cell, Creature t) =>
+        cell.Contains('H', StringComparison.OrdinalIgnoreCase)
+            ? System.Text.RegularExpressions.Regex.Replace(cell, "([0-9]*)[Hh]", m => ((m.Groups[1].Length > 0 ? int.Parse(m.Groups[1].Value) : 1) * Math.Max(1, t.TotalLevel)).ToString())
+            : cell;
+
     /// <summary>Dice "XdY" (or a plain number), with an optional "xK" for how many times.</summary>
     public static (int Count, int Die, int Times) Dice(string cell)
     {
@@ -94,7 +103,7 @@ public static class ForkUtterEffects
         return (int.TryParse(cell, out int flat) ? flat : 0, 1, Math.Max(1, times));
     }
 
-    public static void Apply(NativeSpell n, Creature t, IEnumerable<Part> parts, int rounds, int casterLevel)
+    public static void Apply(NativeSpell n, Creature t, IEnumerable<Part> parts, int rounds, int casterLevel, int saveDc = 0)
     {
         var w = n.World;
         var k = EffectConstants.Of(w);
@@ -120,7 +129,7 @@ public static class ForkUtterEffects
 
         foreach (var p in parts)
         {
-            int v = p.Arg.Length > 0 && p.Kind is not ("hurt" or "immune" or "resist") ? Number(p.Arg, casterLevel) : 0;
+            int v = p.Arg.Length > 0 && p.Kind is not ("hurt" or "immune" or "resist") ? Number(HitDice(p.Arg, t), casterLevel) : 0;
             switch (p.Kind)
             {
                 case "ac": Signed(v, "AC_INCREASE", "AC_DECREASE", a => [a, k["AC_DODGE_BONUS"], k["AC_VS_DAMAGE_TYPE_ALL"]]); break;
@@ -143,6 +152,26 @@ public static class ForkUtterEffects
                     if (p.Arg.Equals("fear", StringComparison.OrdinalIgnoreCase)) Put(Make("IMMUNITY", k["IMMUNITY_TYPE_FEAR"]));
                     else Put(Make("DAMAGE_IMMUNITY_INCREASE", k["DAMAGE_TYPE_" + p.Arg.ToUpperInvariant()], 100));
                     break;
+                case "acarmor": if (v > 0) Put(Make("AC_INCREASE", v, k["AC_ARMOUR_ENCHANTMENT_BONUS"], k["AC_VS_DAMAGE_TYPE_ALL"])); break;
+                case "acshield": if (v > 0) Put(Make("AC_INCREASE", v, k["AC_SHIELD_ENCHANTMENT_BONUS"], k["AC_VS_DAMAGE_TYPE_ALL"])); break;
+                case "acnat": if (v > 0) Put(Make("AC_INCREASE", v, k["AC_NATURAL_BONUS"], k["AC_VS_DAMAGE_TYPE_ALL"])); break;
+                case "temphp": if (v > 0) Put(Make("TEMPORARY_HITPOINTS", p.Arg2.Length > 0 ? Math.Min(v, Number(p.Arg2, casterLevel)) : v)); break;
+                case "cl":
+                    if (v != 0)
+                    {
+                        var e = Make("VISUALEFFECT", k["VFX_DUR_GLOW_WHITE"]);
+                        e.Tag = ForkLevelBoost.CasterTag + ":" + v.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                        Put(e);
+                    }
+                    break;
+                case "freedom":
+                    foreach (var imm in (string[])["MOVEMENT_SPEED_DECREASE", "PARALYSIS", "ENTANGLE", "SLOW"])
+                        Put(Make("IMMUNITY", k["IMMUNITY_TYPE_" + imm]));
+                    fx.RemoveWhere(t, e => e.Type == k["EFFECT_TYPE_PARALYZE"] || e.Type == k["EFFECT_TYPE_ENTANGLE"] || e.Type == k["EFFECT_TYPE_SLOW"]
+                        || e.Type == k["EFFECT_TYPE_MOVEMENT_SPEED_DECREASE"]);
+                    break;
+                case "hold": Put(Make("CUTSCENEIMMOBILIZE")); break;
+                case "sanctuary": if (saveDc > 0) Put(Make("SANCTUARY", saveDc)); break;
                 case "haste": Put(Make("HASTE")); break;
                 case "slow": Put(Make("SLOW")); break;
                 case "stun": Put(Make("STUNNED", 6)); break;

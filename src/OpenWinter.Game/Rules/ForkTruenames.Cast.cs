@@ -96,7 +96,7 @@ public static class ForkTruenamesCast
         if (save != 0 && n.Save(target, save, ForkUtterEffects.SaveTypeOf(parts), saveDc) != 0) return true;
 
         int rounds = reverse ? row.RevRounds : row.Rounds;
-        ForkUtterEffects.Apply(n, target, parts, rounds, ForkTruenames.CasterLevel(level));
+        ForkUtterEffects.Apply(n, target, parts, rounds, ForkTruenames.CasterLevel(level), saveDc);
         if (rounds > 0)
         {
             l[SequenceLocal + row.Normal] = 1;
