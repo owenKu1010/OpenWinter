@@ -21,6 +21,13 @@ public sealed class AiDmBudget(AiDmSettings settings)
         while (_recent.Count > 0 && now - _recent.Peek() >= TimeSpan.FromMinutes(1)) _recent.Dequeue();
     }
 
+    /// <summary>Whether today's tokens are used up.</summary>
+    public bool Spent(DateTime now)
+    {
+        Roll(now);
+        return settings.DailyTokenBudget > 0 && TokensToday >= settings.DailyTokenBudget;
+    }
+
     /// <summary>Null when a call may start now (and it is then counted); otherwise why not.</summary>
     public string? TryStart(AiDmTrigger trigger, DateTime now)
     {

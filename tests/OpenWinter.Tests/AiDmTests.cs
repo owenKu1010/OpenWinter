@@ -7,7 +7,7 @@ using Xunit;
 namespace OpenWinter.Tests;
 
 /// <summary>The AI Dungeon Master's model side (phase 0): settings, tool validation, the cost gate, the director and the providers' wire formats. No network.</summary>
-public class AiDmTests
+public partial class AiDmTests
 {
     static JsonElement J(string json) => JsonSerializer.Deserialize<JsonElement>(json);
     static AiDmToolCall Call(string name, string args) => new(name, J(args));
