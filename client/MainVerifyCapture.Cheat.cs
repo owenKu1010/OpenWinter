@@ -69,6 +69,9 @@ public partial class Main
         w.Tab((int)CheatWindow.Page.Feats);
         await Wait(3.0);
         await Shot(dir, "107_cheat_feats");
+        Press("CheatFeatCat_combat");
+        await Wait(2.0);
+        await Shot(dir, "107b_cheat_feats_category");
         var give = All(w).OfType<Button>().FirstOrDefault(b => b.Name.ToString().StartsWith("CheatFeatGive"));
         GD.Print($"[verify] cheat: feat give button {give?.Name}");
         give?.EmitSignal(BaseButton.SignalName.Pressed);
@@ -104,6 +107,7 @@ public partial class Main
         All(w).OfType<Button>().FirstOrDefault(b => b.TooltipText == OpenWinter.Client.UI.Kit.UiLanguage.T("Show the description"))?.EmitSignal(BaseButton.SignalName.Pressed);
         await Wait(1.5);
         await Shot(dir, "112_cheat_spell_cast");
+        await Page(CheatWindow.Page.Powers, "112b_cheat_other_systems", 2.0);   // 687 K, L
         await Page(CheatWindow.Page.Catalogue, "113_cheat_item_list", 6.0);
         PressFirst("CheatGive_");
         await Wait(1.5);
@@ -122,15 +126,21 @@ public partial class Main
         await Wait(1.0);
         await Page(CheatWindow.Page.Templates, "119_cheat_templates");
         await Page(CheatWindow.Page.World, "120_cheat_world");
+        PressFirst("CheatJump");
+        await Wait(4.0);
+        await Shot(dir, "120b_cheat_world_jumped");
+        w.Tab((int)CheatWindow.Page.World);
+        await Wait(2.0);
         if (Find<SpinBox>("CheatHour") is { } hour) hour.Value = 20;
         Press("CheatHourSet");
         await Wait(1.5);
         await Shot(dir, "121_cheat_world_evening");
-        if (Find<CheckBox>("CheatFeatBySource") == null) w.Tab((int)CheatWindow.Page.Feats);
-        await Wait(0.5);
-        if (Find<CheckBox>("CheatFeatBySource") is { } bySource) bySource.ButtonPressed = true;
-        await Wait(4.0);
-        await Shot(dir, "122_cheat_feats_by_source");
+        w.Tab((int)CheatWindow.Page.Feats);
+        await Wait(1.0);
+        if (Find<CheckBox>("CheatFeatOwned") is { } mineBox) mineBox.ButtonPressed = false;
+        Press("CheatFeatCat_class");
+        await Wait(3.0);
+        await Shot(dir, "122_cheat_feats_classes");
         await Page(CheatWindow.Page.Log, "123_cheat_log_after", 1.5);
         _session.NotifyReceived -= Log;
     }
