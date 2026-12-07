@@ -50,6 +50,27 @@ public static partial class ForkMetaMagic
         _ => null,
     };
 
+    /// <summary>
+    /// The area the client draws while a spell with this metamagic is aimed. <paramref name="mode"/> and the two sizes are
+    /// the client's: 0 a circle (radius), 1 a cone (length), 2 a line from the caster (length, width), 4 a rectangle round
+    /// the aimed point. A sculpted shape takes the place of the spell's own; Widen Spell doubles what is left.
+    /// A value of 255 is "any slot": nothing is known of its metamagic.
+    /// </summary>
+    public static (int Mode, float Length, float Width, bool AtSelf) AimArea(int meta, int mode, float length, float width, bool atSelf)
+    {
+        if (meta <= 0 || meta == Spells.SpellSlots.MetaAny) return (mode, length, width, atSelf);
+        (mode, length, width, atSelf) = SculptShape(meta) switch
+        {
+            1 => (0, 10 * Foot, 10 * Foot, atSelf),
+            2 => (1, 40 * Foot, 0f, false),
+            3 => (4, 20 * Foot, 20 * Foot, false),
+            4 => (0, 20 * Foot, 20 * Foot, atSelf),
+            5 => (2, 120 * Foot, LineWidth, false),
+            _ => (mode, length, width, atSelf),
+        };
+        return (meta & Widen) != 0 ? (mode, length * 2, width * 2, atSelf) : (mode, length, width, atSelf);
+    }
+
     /// <summary>What of a cast's metamagic changes where it reaches: Widen Spell and the sculpted shape.</summary>
     public static int ReachBits(int meta) => (meta & Widen) | (SculptShape(meta) != 0 ? meta & (Sculpt | (7 << SculptShift)) : 0);
 
