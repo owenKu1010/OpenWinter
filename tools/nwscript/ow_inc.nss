@@ -7284,6 +7284,24 @@ void OW_LavaTouch(object oCreature, int nLevel)
     NWNXPopInt();
 }
 
+// Request 610: oCreature starts performing the song sLabel (fork_song.2da: the feat and the ranks it asks for; kept up by concentration, ends with it or after its Rounds).
+// While it does, the fork_auraeffect rows with that label in their Song column are the aura it spreads. Returns 1 begun. ApiLevel 329.
+int OW_SongBegin(object oCreature, string sLabel)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushString(sLabel);
+    NWNXCall("NWNX_OpenWinter", "SongBegin");
+    return NWNXPopInt();
+}
+
+// oCreature stops its song. Returns 1 if it was performing.
+int OW_SongEnd(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "SongEnd");
+    return NWNXPopInt();
+}
+
 // Request 613: oCreature leaps fMetresEast / fMetresNorth (nKind 0: a leap of at most its OW_LEAP_FEET, landing on ground at most OW_LEAP_RISE_FEET higher;
 // 1: a run along a wall of at most OW_WALLRUN_FEET). Returns the metres it went, 0 for none. The feet come from fork_feat_move (Kind Leap, Rise, WallRun). ApiLevel 325.
 float OW_Leap(object oCreature, float fMetresEast, float fMetresNorth, int nKind = 0)

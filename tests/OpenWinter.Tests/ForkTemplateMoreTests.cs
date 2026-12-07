@@ -28,6 +28,26 @@ public class ForkTemplateMoreTests
     }
 
     [DataFact]
+    public void ASongNeedsItsFeatAndRanksAndItsAuraIsOnOnlyWhileItIsSung()
+    {
+        using var s = new ForkManeuversTests.Scene(false);
+        Table(s.W, ForkSong.Table, "  Label Feat Skill Rank Rounds\n0 Awe 9504 **** 0 2\n");
+        Table(s.W, ForkAuraTable.Table, "  Label Song Radius Target Effect Param Period\n0 AweAura Awe 30 enemy shaken 3 round\n1 Shared **** 5 ally feat:9 0 round\n");
+        var song = s.W.System<ForkSong>();
+        Assert.False(ForkSong.Can(s.W, s.Pc, "Awe"));                    // no feat
+        Assert.False(ForkSong.Can(s.W, s.Pc, "Nothing"));
+        s.Pc.Feats.Add(9504);
+        Assert.True(ForkSong.Can(s.W, s.Pc, "Awe"));
+        Assert.False(ForkAuraTable.Has(s.W, s.Pc, 0));                   // not singing yet
+        Assert.True(song.Begin(s.Pc, "Awe"));
+        Assert.True(ForkSong.Singing(s.Pc, "awe"));
+        Assert.True(ForkAuraTable.Has(s.W, s.Pc, 0));
+        Assert.True(song.End(s.Pc));
+        Assert.False(ForkAuraTable.Has(s.W, s.Pc, 0));
+        Assert.False(song.End(s.Pc));
+    }
+
+    [DataFact]
     public void AnAuraCanGoWithACreatureIntegerAMeldSets()
     {
         using var s = new ForkManeuversTests.Scene(false);

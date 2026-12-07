@@ -103,6 +103,18 @@ public static partial class OpenWinterPlugin
         n.Push(1);
     }
 
+    /// <summary>SongBegin (push the creature, the song's label; pops 1 begun): request 610, <see cref="ForkSong"/>.</summary>
+    [NwnxFunc("OpenWinter", "SongBegin")]
+    static void SongBegin(NwnxCall n)
+    {
+        string label = n.PopString();
+        n.Push(n.PopObject<Creature>() is { } c && n.World.System<ForkSong>().Begin(c, label) ? 1 : 0);
+    }
+
+    /// <summary>SongEnd (push the creature; pops 1 if it was performing).</summary>
+    [NwnxFunc("OpenWinter", "SongEnd")]
+    static void SongEnd(NwnxCall n) => n.Push(n.PopObject<Creature>() is { } c && n.World.System<ForkSong>().End(c) ? 1 : 0);
+
     /// <summary>MoveBody (push the thing, the metres east, the metres north; pops how far it went in metres): request 597 item 20, <see cref="ForkTelekinesis"/>.</summary>
     [NwnxFunc("OpenWinter", "MoveBody")]
     static void MoveBody(NwnxCall n)
