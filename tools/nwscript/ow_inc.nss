@@ -6111,6 +6111,24 @@ int OW_StopWounds(object oTarget)
     return NWNXPopInt();
 }
 
+// Request 569. The alignment code of the deity sDeity (LG LN LE NG N NE CG CN CE; the name as on the character, fork_deity.2da), "" when unknown.
+string OW_GetDeityAlignment(string sDeity)
+{
+    NWNXPushString(sDeity);
+    NWNXCall("NWNX_OpenWinter", "DeityAlignment");
+    return NWNXPopString();
+}
+
+// Request 569. How many steps along the nine-alignment grid (up, down, left, right; the diagonal is not a step) oCreature's alignment is from
+// sDeity's: 0 the same, 1 next to it, and so on; -1 when the deity is unknown. "Within one step" = 0 or 1.
+int OW_GetDeityDistance(object oCreature, string sDeity)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushString(sDeity);
+    NWNXCall("NWNX_OpenWinter", "DeityDistance");
+    return NWNXPopInt();
+}
+
 // Request 548 (XPH p.22). oMaster's psicrystal while the two are still linked: alive, in the same area, within the link range (a mile,
 // or its own OW_LINK_RANGE) even if it stays elsewhere (OW_STAY). OBJECT_INVALID when it has none or it is out of reach.
 object OW_GetLinkedCrystal(object oMaster)
@@ -6865,4 +6883,31 @@ string OW_JournalDynamicInfo(object oPC, int nIndex, int nWhat = 2)
     NWNXPushInt(nWhat);
     NWNXCall("NWNX_OpenWinter", "JournalDynamic");
     return NWNXPopString();
+}
+
+// Request 568. oItem's relic state for whoever carries it: 0 off, 1 the base effect only, 2 tier 1 powers, 3 tier 2 powers.
+int OW_GetRelicState(object oItem)
+{
+    NWNXPushObject(oItem);
+    NWNXCall("NWNX_OpenWinter", "RelicState");
+    return NWNXPopInt();
+}
+
+// Request 568. Opens the divine connection of oItem's relic at nTier (1 or 2) for its carrier: gives up one divine spell slot of the tier's level in the
+// class at position nClassIndex (kept until the next rest), or nothing for a True Believer of enough level. TRUE when the connection is open.
+int OW_OpenRelicConnection(object oItem, int nTier, int nClassIndex)
+{
+    NWNXPushObject(oItem);
+    NWNXPushInt(nTier);
+    NWNXPushInt(nClassIndex);
+    NWNXCall("NWNX_OpenWinter", "RelicOpen");
+    return NWNXPopInt();
+}
+
+// Request 568. Ends the carrier's connection with oItem; the kept slot comes back unused. TRUE when there was one.
+int OW_CloseRelicConnection(object oItem)
+{
+    NWNXPushObject(oItem);
+    NWNXCall("NWNX_OpenWinter", "RelicClose");
+    return NWNXPopInt();
 }
