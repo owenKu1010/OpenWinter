@@ -328,7 +328,7 @@ public sealed partial class CastSpellAction : GameAction
             if (owner is not Creature c) return false;
             // A polymorphed player casts nothing from its spellbook, silently (visual scene polymorphpc: assigned
             // casts of a spell she has and of the form's Dispel Magic, and a greyed quickbar spell).
-            if (c.IsPC && c.PolymorphForm != null) return false;
+            if (c.IsPC && c.PolymorphForm != null && !Rules.ForkPolyKeep.Keeps(c)) return false;
             _slot = SpellSlots.Find(world, c, Spell, MetaMagic, Class, DomainLevel, Spontaneous, anyMetaInClass: FromPlayer);
             if (_slot == null) return Feedback(world, owner, "You cannot cast that spell now.");
             if (!Rules.ForkSchools.MayCast(world, c, _slot.Class, Spell)) return Feedback(world, owner, "That school of magic is prohibited to you.");
@@ -351,7 +351,7 @@ public sealed partial class CastSpellAction : GameAction
             if (!IsPower && !IsItem && Rules.NullField.Magic(world, cc)) return Feedback(world, owner, "Magic does not work here.");
             // A polymorphed NPC still casts the spells it has, and doesn't use them up (parity suite
             // fx_poly_abilities: bear102); a player was refused above.
-            if (EffectQueries.Has(cc, k["EFFECT_TYPE_POLYMORPH"]))
+            if (EffectQueries.Has(cc, k["EFFECT_TYPE_POLYMORPH"]) && !Rules.ForkPolyKeep.Keeps(cc))
             {
                 if (cc.IsPC) return false;
                 _polymorphFree = true;
@@ -366,6 +366,10 @@ public sealed partial class CastSpellAction : GameAction
             return Feedback(world, owner, "You cannot do that inside the cocoon.");
         if (!Fake && owner is Creature formless && Rules.NullField.Barred(world, formless, Spell))
             return Feedback(world, owner, "你现在用不了超自然能力。");
+        // Request 597 item 8: a creature forbidden spell-likes, psi-likes, activated items or metamagic.
+        if (!Fake && owner is Creature barred && Rules.ForkForbid.Refuses(barred, IsItem, _potion, IsPower,
+                _slot is { Kind: SlotKind.Ability } || _slot == null && FeatId >= 0, _slot?.Meta ?? 0))
+            return Feedback(world, owner, Rules.ForkForbid.Refusal);
         // Pacified (request 221): nothing hostile.
         if (!Fake && owner is Creature calm && Combat.ForkPacified.Is(calm) && SpellTable.Hostile(world, Spell))
             return Feedback(world, owner, "You cannot do that while pacified.");
