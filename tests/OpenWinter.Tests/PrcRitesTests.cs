@@ -106,6 +106,47 @@ public class PrcRitesTests
     }
 
     [Fact]
+    public void PrcsRunescarScribingWindowIsReadOffItsLayout()
+    {
+        // prc_nui_rb_view as it builds one state of the draft, cut down: two places, two tiers, the list, the chosen rune.
+        var window = System.Text.Json.Nodes.JsonNode.Parse("""
+            {"root":{"type":"col","children":[
+              {"type":"row","children":[
+                {"type":"button","label":"Face","id":"runeScribeLocation_1_g7","enabled":false,"tooltip":"Face already holds Haste (caster level 5)."},
+                {"type":"button","label":"L Arm","id":"runeScribeLocation_2_g7","encouraged":true,"tooltip":"Left Arm is empty. Left-click to place the new runescar here."}]},
+              {"type":"row","children":[
+                {"type":"button","label":"L1  x2","id":"runeScribeTier_1_g7","encouraged":true,"tooltip":"Level 1 runescars: 2 left to scribe today."},
+                {"type":"button","label":"L2  x0","id":"runeScribeTier_2_g7","enabled":false,"tooltip":"t","disabled_tooltip":"No level 2 runescars remain to be scribed today."}]},
+              {"type":"group","children":[{"type":"list","row_count":{"bind":"rb_sp_count"},"row_template":[[{"type":"button","label":{"bind":"rb_sp_name"},"id":"runeScribeSpell_g7"},0,true]]}]},
+              {"type":"group","children":[{"type":"col","children":[
+                {"type":"label","value":"所选符痕"},
+                {"type":"row","children":[{"type":"image","value":"is_bless"},{"type":"label","value":{"strref":53}}]},
+                {"type":"text","value":"Location: Left Arm\nRune tier: 1"},
+                {"type":"row","children":[{"type":"label","value":"Caster level"},
+                  {"type":"button","label":"-","id":"runeScribeCasterDown_g7","enabled":false,"disabled_tooltip":"The minimum caster level for this tier is 1."},
+                  {"type":"label","value":"1"},
+                  {"type":"button","label":"+","id":"runeScribeCasterUp_g7"}]},
+                {"type":"text","value":"Cost: 5 gp and 0 XP\nScribing damage: 1d6"},
+                {"type":"text","value":"Ready to scribe. This change is immediate."}]}]},
+              {"type":"row","children":[{"type":"button","label":"Cancel","id":"runeScribeCancel_g7"},{"type":"spacer"},{"type":"button","label":"Scribe Runescar","id":"runeScribeSave_g7"}]}]}}
+            """)!.AsObject();
+        // The 507 build writes the words translated, the spell names as strrefs: the binds turn those into words.
+        var binds = new OpenWinter.Client.UI.Nui.Model.NuiBinds { StrRef = r => r switch { 53 => "祝福术", 54 => "护盾术", _ => "" } };
+        var l = OpenWinter.Client.UI.Nui.Model.RunescarScribeLayout.Parse(window, binds);
+        Assert.Equal([1, 2], l.Locations.Select(c => c.Value));
+        Assert.False(l.Locations[0].Enabled);
+        Assert.True(l.Locations[1].Picked);
+        Assert.Equal("runeScribeTier_2_g7", l.Tiers[1].Id);
+        Assert.Equal("No level 2 runescars remain to be scribed today.", l.Tiers[1].Tooltip);   // the disabled one says why
+        Assert.Equal("runeScribeSpell_g7", l.SpellListId);
+        Assert.Equal(("is_bless", "祝福术", "1"), (l.SpellIcon, l.SpellName, l.CasterLevel));
+        Assert.False(l.CasterDown!.Enabled);
+        Assert.Equal(3, l.Notes.Count);
+        Assert.Equal("runeScribeSave_g7", l.Save!.Id);
+        Assert.Equal(["祝福术", "护盾术"], OpenWinter.Client.UI.Nui.Model.RunescarScribeLayout.SpellNames(System.Text.Json.Nodes.JsonNode.Parse("""[{"strref":53},{"strref":54}]"""), binds));
+    }
+
+    [Fact]
     public void TheResourcesButtonShowsASpontaneousCastersSlotsAndNothingForAFighter()
     {
         using var f = new ModuleTransitionTests.Fixture();
@@ -118,6 +159,8 @@ public class PrcRitesTests
 
         pc.Classes.Clear();
         pc.Classes.Add(new CreatureClass { Class = 9, Level = 5 });                 // sorcerer
+        pc.Abilities[NwRules.AbilityCha] = 16;
+        Assert.True(CreatureRules.SpellSlots(w, pc, 9, 1) > 0, "the test world has the sorcerer's spell table");
         var json = Json(new { resources = ClassResources.Summary(w, pc) });
         using var doc = System.Text.Json.JsonDocument.Parse(json);
         var sum = OpenWinter.Client.UI.Nui.Model.ResourceSummary.Parse(doc.RootElement)!;
