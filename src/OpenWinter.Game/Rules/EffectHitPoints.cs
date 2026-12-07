@@ -563,6 +563,7 @@ public static class HitPoints
         if (target is not Creature { IsDead: true } c) return;
         if (ForkAgeSystem.DiedOfAge(c)) { world.Output?.SendMessage(c, ForkAgeSystem.NoRaiseMessage); return; }   // nothing brings back one whose years are done
         c.IsDead = false;
+        Combat.ForkDeedTable.Raised(c);   // request 623: a raised player has been raised
         c.SpectacularDeath = false;
         c.CurrentHitPoints = Math.Max(1, Math.Min(c.CurrentHitPoints, 1));
         // A raised player can act again (dying: GetCommandable reads 1 after EffectResurrection), and its death panel
