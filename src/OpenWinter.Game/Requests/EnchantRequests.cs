@@ -296,7 +296,7 @@ static class EnchantRequests
     static void RuneOpen(Request r)
     {
         var w = r.World;
-        var rings = RuneCircleMaking.Candidates(w, r.Player).Select(x => new { label = x.Label, name = x.Name, price = x.Price, radius = x.Radius }).OrderBy(x => x.price).ToArray();
+        var rings = RuneCircleMaking.Rings(w).Select(x => new { label = x.Label, name = x.Name, price = x.Price, radius = x.Radius }).OrderBy(x => x.price).ToArray();
         w.Output?.Notify("rune-open", r.Player, new { rings }, r.Player);
     }
 
@@ -427,7 +427,7 @@ static class EnchantRequests
     static void SpecialOpen(Request r)
     {
         var w = r.World;
-        var items = SpecialItemMaking.Candidates(w, r.Player).Select(x => new { label = x.Label, name = x.Name, price = x.Price }).OrderBy(x => x.price).ToArray();
+        var items = SpecialItemMaking.Recipes(w).Select(x => new { label = x.Label, name = x.Name, price = x.Price }).OrderBy(x => x.price).ToArray();
         w.Output?.Notify("special-open", r.Player, new { items }, r.Player);
     }
 

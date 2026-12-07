@@ -9462,7 +9462,6 @@ Psionic tattoo: {0}	灵能纹身：{0}
 That is only one more spell of that circle, not a relic's ability.	这只是多一个同环法术，算不上圣物能力。
 Cut a rune circle	刻制符文环
 A circle cut into the ground that helps whoever stands in it	刻在地上的魔法圆，站在里面的生物得到它的效果
-You know no rune circle you can cut.	你没有能刻制的符文环。
 {0} ft	{0} 尺
 Choose the rune circle to make.	请选择要制作的符文环。
 This rune circle can only be cut by those of its people.	这种符文环只有它的族裔才能刻制。
@@ -9546,7 +9545,6 @@ Share soulmelds with companion	与伙伴共享灵魂融合
 Share Soulmeld	共享灵魂融合
 Make a special item	制作特定奇物
 Items the books give one fixed way to make: the iceheart, the azure sigil	原书给出固定制法的奇物：冰心、蔚蓝印记
-You know no special item you can make.	你没有能制作的特定奇物。
 Choose the item to make.	请选择要制作的物品。
 Only those of its own people can make this.	只有这种物品所属的族裔或职业才能制作。
 Lesser iceheart	次级冰心
@@ -9661,6 +9659,11 @@ Dismiss cohort	解散追随者
 You have no room for what your cohort carries.	你的背包装不下追随者身上的物品。
 Draw an aboleth glyph	刻画底栖魔鱼符印
 An aboleth only: a spell or a master glyph drawn where you stand	仅限底栖魔鱼：在站立处刻下法术符印或大师符印
-You know no glyph you can draw.	你没有能刻画的符印。
 Choose the glyph to draw.	请选择要刻画的符印。
 Only an aboleth can draw these glyphs.	只有底栖魔鱼能刻画这种符印。
+Needs: an aboleth, the Craft Aboleth Glyph feat, caster level 5.	需要：底栖魔鱼、“制造底栖魔鱼符印”专长、施法者等级 5。
+Needs the Craft Rune Circle feat and caster level 5; some circles only their own people can cut.	需要“制作符文环”专长与施法者等级 5；有些符文环只有它的族裔能刻制。
+There is no glyph to draw.	没有可刻画的符印。
+There is no rune circle to cut.	没有可刻制的符文环。
+There is no special item to make.	没有可制作的特定奇物。
+You need the Craft Aboleth Glyph feat.	需要“制造底栖魔鱼符印”专长。

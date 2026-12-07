@@ -876,7 +876,7 @@ public partial class EnchantWindow : Control
         void Fill()
         {
             foreach (var c in box.GetChildren()) c.QueueFree();
-            if (items.Count == 0) box.AddChild(Ui.Text(UiLanguage.T("You know no special item you can make."), Ui.TextStyle.Caption, Palette.TextSecondary));
+            if (items.Count == 0) box.AddChild(Ui.Text(UiLanguage.T("There is no special item to make."), Ui.TextStyle.Caption, Palette.TextSecondary));
             for (int i = 0; i < items.Count; i++)
             {
                 int row = i;
@@ -899,12 +899,13 @@ public partial class EnchantWindow : Control
         var rings = d.GetProperty("rings").EnumerateArray().Select(x => (x.GetProperty("label").GetString() ?? "", x.GetProperty("name").GetString() ?? "", x.GetProperty("price").GetInt32(), x.GetProperty("radius").GetInt32())).ToList();
         Frame(UiLanguage.T("Cut a rune circle"), "magic");
         _left.AddChild(BackButton());
+        _left.AddChild(Ui.Text(UiLanguage.T("Needs the Craft Rune Circle feat and caster level 5; some circles only their own people can cut."), Ui.TextStyle.Caption, Palette.TextSecondary));
         var box = Ui.VBox(Palette.Space1);
         _left.AddChild(box);
         void Fill()
         {
             foreach (var c in box.GetChildren()) c.QueueFree();
-            if (rings.Count == 0) box.AddChild(Ui.Text(UiLanguage.T("You know no rune circle you can cut."), Ui.TextStyle.Caption, Palette.TextSecondary));
+            if (rings.Count == 0) box.AddChild(Ui.Text(UiLanguage.T("There is no rune circle to cut."), Ui.TextStyle.Caption, Palette.TextSecondary));
             for (int i = 0; i < rings.Count; i++)
             {
                 int row = i;
@@ -925,12 +926,13 @@ public partial class EnchantWindow : Control
         var glyphs = d.GetProperty("glyphs").EnumerateArray().Select(x => (x.GetProperty("key").GetString() ?? "", x.GetProperty("name").GetString() ?? "")).ToList();
         Frame(UiLanguage.T("Draw an aboleth glyph"), "magic");
         _left.AddChild(BackButton());
+        _left.AddChild(Ui.Text(UiLanguage.T("Needs: an aboleth, the Craft Aboleth Glyph feat, caster level 5."), Ui.TextStyle.Caption, Palette.TextSecondary));
         var box = Ui.VBox(Palette.Space1);
         _left.AddChild(box);
         void Fill()
         {
             foreach (var c in box.GetChildren()) c.QueueFree();
-            if (glyphs.Count == 0) box.AddChild(Ui.Text(UiLanguage.T("You know no glyph you can draw."), Ui.TextStyle.Caption, Palette.TextSecondary));
+            if (glyphs.Count == 0) box.AddChild(Ui.Text(UiLanguage.T("There is no glyph to draw."), Ui.TextStyle.Caption, Palette.TextSecondary));
             for (int i = 0; i < glyphs.Count; i++)
             {
                 int row = i;

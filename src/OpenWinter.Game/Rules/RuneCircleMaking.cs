@@ -46,9 +46,6 @@ public static class RuneCircleMaking
     static string[] Parts(OpenWinter.Aurora.Formats.TwoDA t, int row, string column) =>
         Array.IndexOf(t.Columns, column) >= 0 && t.Get(row, column) is { } s && s != "****" ? s.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) : [];
 
-    /// <summary>The circles the maker's kind may cut (the table's Maker).</summary>
-    public static List<Ring> Candidates(World w, Creature maker) => Rings(w).Where(r => ForkRuneCircle.MayCut(w, maker, r.Label)).ToList();
-
     static bool HasFeat(World w, Creature maker)
     {
         int row = w.Resources.TwoDA("feat").Find("LABEL", FeatLabel);
