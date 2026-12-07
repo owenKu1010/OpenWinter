@@ -16,6 +16,8 @@ public partial class EpicWindow
 {
     public sealed record DesignSeed(int Seed, string Name, int Dc, bool Known);
     public sealed record OwnSpell(int Slot, int Dc, JsonElement Design);
+    /// <summary>A ready-made spell of the book the game lacked (A4 aeefe1df): developed as {name, book, parts: []}; known = all its seeds.</summary>
+    public sealed record BookSpell(string Book, string Name, int Dc, int Xp, bool Personal, bool Known);
 
     /// <summary>Who to aim a cast at (Main hands the world's click-to-target over).</summary>
     public Interaction? Interaction;
@@ -23,6 +25,10 @@ public partial class EpicWindow
     const int DesignsPage = 3, MaxParts = 8;
     List<DesignSeed> _seeds = [];
     List<OwnSpell> _own = [];
+    List<BookSpell> _books = [];
+    string? _bookSel;   // a book spell looked at (else _ownSel)
+    Func<object>? _priceDesign;   // what the price box develops
+    string _priceName = "";
     int _ownMax = 20, _ownSel = -1;   // -1: the designer
     bool _designsKnown;
 
@@ -51,6 +57,17 @@ public partial class EpicWindow
         [16] = ([], "", []),
         [22] = (["death", "levels"], "Each step: +80 HD (death) or +1d4 negative levels", []),
         [27] = (["physical", "acid", "cold", "electrical", "fire", "sonic"], "Each step: 1 more point absorbed", ["all"]),
+        // A4 zh-epicrest addab3a6: the other ten seeds the engine can act out
+        [1] = (["skeleton", "zombie", "ghoul", "shadow", "ghast", "wight", "wraith", "mummy", "spectre", "mohrg", "vampire"], "Each step: +2 HD raised and controlled", []),
+        [2] = ([], "", []),
+        [4] = (["", "other"], "Each step: +2 HD banished", []),
+        [5] = (["charm", "dominate"], "", []),
+        [13] = ([], "Each step: one more thing learned", []),
+        [19] = (["spells"], "Each step: one spell level more", []),
+        [20] = ([], "", []),
+        [23] = ([], "Each step: CR +1", []),
+        [25] = (["chicken", "penguin", "cow"], "", []),
+        [26] = (["", "timestop"], "", []),
     };
 
     static string Way(string code) => code switch
@@ -63,10 +80,17 @@ public partial class EpicWindow
         "death" => "Death", "levels" => "Negative levels", "physical" => "Physical damage",
         "displacement" => "Displacement", "lasting" => "Lasting", "epic" => "Epic (DR /epic)",
         "drain" => "Restore drained abilities", "all" => "Against every kind of damage",
+        "skeleton" => "Skeleton", "zombie" => "Zombie", "ghoul" => "Ghoul", "shadow" => "Shadow", "ghast" => "Ghast", "wight" => "Wight",
+        "wraith" => "Wraith", "mummy" => "Mummy", "spectre" => "Spectre", "mohrg" => "Mohrg", "vampire" => "Vampire",
+        "other" => "Any creature (+20)", "charm" => "Charm", "dominate" => "Dominate (+10)", "spells" => "Spells",
+        "chicken" => "Chicken", "penguin" => "Penguin", "cow" => "Cow", "timestop" => "Time stop (+8)",
         _ => code,
     };
 
     static string WayText(string code) => code.StartsWith("resist-") ? UiLanguage.F("Resist {0}", UiLanguage.T(Way(code[7..]))) : UiLanguage.T(Way(code));
+    /// <summary>A seed's way in a list; the empty way is the seed's plain use.</summary>
+    static string ChoiceText(int seed, string code) => code.Length > 0 ? WayText(code)
+        : UiLanguage.T(seed switch { 4 => "Outsiders only", 26 => "To the target", _ => "Plain" });
     static string OptionText(int seed, string code) => seed == 15 && code == "levels" ? UiLanguage.T("Restore lost levels") : WayText(code);
 
     /// <summary>The factors: the request's name, the label, the most allowed (1 for a flag), whether it lowers the DC.</summary>
@@ -118,6 +142,8 @@ public partial class EpicWindow
             _own = Prop(r, "designs") is { ValueKind: JsonValueKind.Array } ds
                 ? ds.EnumerateArray().Select(x => new OwnSpell(PI(x, "slot"), PI(x, "dc"), Prop(x, "design")?.Clone() ?? default)).ToList() : [];
             _ownMax = PI(r, "max") is > 0 and var mx ? mx : 20;
+            _books = Prop(r, "books") is { ValueKind: JsonValueKind.Array } bs
+                ? bs.EnumerateArray().Select(x => new BookSpell(PS(x, "book"), PS(x, "name"), PI(x, "dc"), PI(x, "xp"), PB(x, "personal"), PB(x, "known"))).Where(b => b.Book.Length > 0).ToList() : [];
             if (_ownSel >= 0 && !_own.Any(o => o.Slot == _ownSel)) _ownSel = -1;
             if (Visible && _page == DesignsPage) Fill();
             return true;
@@ -136,7 +162,7 @@ public partial class EpicWindow
             }
             _message.Text = text.Length > 0 ? UiLanguage.T(text) : UiLanguage.T(code == 0 ? (op == "cast" ? "The spell is cast." : "Done.") : "That can't be done now.");
             _message.AddThemeColorOverride("font_color", code == 0 ? Palette.Success : Palette.Danger);
-            if (code == 0 && op == "develop") { _ownSel = PI(r, "slot"); _draft = []; _draftName = ""; _price = null; _session.Request("epic-state", new { }); }   // gold and XP spent
+            if (code == 0 && op == "develop") { _bookSel = null; _ownSel = PI(r, "slot"); _draft = []; _draftName = ""; _price = null; _session.Request("epic-state", new { }); }   // gold and XP spent
             if (code == 0 && op == "forget") _ownSel = -1;
             // the slot is spent and XP burnt when the casting ends: ask again then (ForkEpicCasting.CastingSeconds)
             if (code == 0 && op == "cast" && _own.FirstOrDefault(o => o.Slot == PI(r, "slot")) is { } cast)
@@ -158,6 +184,7 @@ public partial class EpicWindow
         Fill();
         AskPrice();
     }
+    internal void VerifyBook(string book) { _bookSel = book; _price = null; Fill(); }
     internal void VerifyDevelop() => _session.Request("epic-design-develop", new { design = DraftJson() });
     internal int VerifyFirstOwn => _own.Count > 0 ? _own[0].Slot : -1;
     internal void VerifyCast(int slot) => Cast(slot, personal: true);
@@ -165,7 +192,7 @@ public partial class EpicWindow
     void FillDesigns(State st)
     {
         if (!_designsKnown) { _rows.AddChild(Ui.Text(UiLanguage.T("No answer yet: spells of your own need PnP rules with the new epic spell development on."), Ui.TextStyle.Secondary)); return; }
-        var add = Ui.Ghost("+ " + UiLanguage.T("New spell"), () => { _ownSel = -1; Fill(); });
+        var add = Ui.Ghost("+ " + UiLanguage.T("New spell"), () => { _ownSel = -1; _bookSel = null; Fill(); });
         add.Name = "EpicDesignNew";
         add.Disabled = _own.Count >= _ownMax;
         _rows.AddChild(add);
@@ -177,11 +204,27 @@ public partial class EpicWindow
             var b = new Button { Text = $"{name}  ·  {UiLanguage.F("DC {0}", o.Dc)}", ToggleMode = true, ButtonPressed = o.Slot == _ownSel, Alignment = HorizontalAlignment.Left,
                 FocusMode = FocusModeEnum.None, SizeFlagsHorizontal = SizeFlags.ExpandFill, Name = "EpicOwn" + o.Slot };
             int slot = o.Slot;
-            b.Pressed += () => { _ownSel = slot; Fill(); };
+            b.Pressed += () => { _ownSel = slot; _bookSel = null; Fill(); };
             _rows.AddChild(b);
         }
         if (_own.Count == 0) _rows.AddChild(Ui.Text(UiLanguage.T("None yet: design one on the right."), Ui.TextStyle.Caption, Palette.TextMuted));
-        if (_own.FirstOrDefault(o => o.Slot == _ownSel) is { } own) OwnDetail(st, own);
+        if (_books.Count > 0)
+        {
+            Section(UiLanguage.T("From the book"));
+            foreach (var bk in _books.OrderBy(x => UiLanguage.T(x.Name), StringComparer.CurrentCulture))
+            {
+                string name = UiLanguage.T(bk.Name);
+                if (!Matches(name) && !Matches(bk.Name)) continue;
+                var b = new Button { Text = $"{name}  ·  {UiLanguage.F("DC {0}", bk.Dc)}", ToggleMode = true, ButtonPressed = bk.Book == _bookSel, Alignment = HorizontalAlignment.Left,
+                    FocusMode = FocusModeEnum.None, SizeFlagsHorizontal = SizeFlags.ExpandFill, Name = "EpicBook" + bk.Book };
+                if (!bk.Known) b.Modulate = new Color(1, 1, 1, 0.6f);
+                var pick = bk;
+                b.Pressed += () => { _bookSel = pick.Book; _price = null; Fill(); };
+                _rows.AddChild(b);
+            }
+        }
+        if (_bookSel != null && _books.FirstOrDefault(b => b.Book == _bookSel) is { } book) BookDetail(st, book);
+        else if (_own.FirstOrDefault(o => o.Slot == _ownSel) is { } own) OwnDetail(st, own);
         else Designer(st);
     }
 
@@ -189,7 +232,7 @@ public partial class EpicWindow
     {
         string name = _seeds.FirstOrDefault(s => s.Seed == seed)?.Name ?? seed.ToString();
         var bits = new List<string>();
-        if (choice.Length > 0) bits.Add(WayText(choice));
+        if (choice.Length > 0) bits.Add(ChoiceText(seed, choice));
         if (extra > 0) bits.Add(UiLanguage.F("{0} steps up", extra));
         bits.AddRange(options.Select(x => OptionText(seed, x)));
         return bits.Count > 0 ? $"{name}（{string.Join("、", bits)}）" : name;
@@ -198,7 +241,9 @@ public partial class EpicWindow
     void OwnDetail(State st, OwnSpell o)
     {
         var d = o.Design;
-        _detail.AddChild(Ui.Text(PS(d, "name"), Ui.TextStyle.Title));
+        var fromBook = _books.FirstOrDefault(b => b.Book.Length > 0 && b.Book == PS(d, "book"));
+        _detail.AddChild(Ui.Text(PS(d, "book").Length > 0 ? UiLanguage.T(PS(d, "name")) : PS(d, "name"), Ui.TextStyle.Title));
+        if (PS(d, "book").Length > 0) _detail.AddChild(Ui.Text(UiLanguage.T("A ready-made spell from the book."), Ui.TextStyle.Caption, Palette.TextSecondary));
         var chips = new HFlowContainer();
         chips.AddThemeConstantOverride("h_separation", 6);
         chips.AddChild(Chip.Create(UiLanguage.F("Spellcraft DC {0}", o.Dc), st.Spellcraft + 20 < o.Dc ? Palette.Danger : Palette.Magic));
@@ -222,17 +267,17 @@ public partial class EpicWindow
                 used.Add(UiLanguage.T(fac.Label) + (fac.Flag ? "" : " ×" + PI(f, fac.Key)));
         }
         if (PS(f, "area") is { Length: > 0 } area) used.Add(UiLanguage.T("Area") + "：" + AreaText(area));
-        _detail.AddChild(Ui.Text(UiLanguage.T("Factors") + "：" + (used.Count > 0 ? string.Join("；", used) : UiLanguage.T("none")), Ui.TextStyle.Caption, Palette.TextSecondary));
-        bool personal = PB(f, "personal");
+        if (PS(d, "book").Length == 0) _detail.AddChild(Ui.Text(UiLanguage.T("Factors") + "：" + (used.Count > 0 ? string.Join("；", used) : UiLanguage.T("none")), Ui.TextStyle.Caption, Palette.TextSecondary));
+        bool personal = PB(f, "personal") || fromBook is { Personal: true };
         var row = Ui.HBox(Palette.Space2);
         var cast = Ui.Primary(UiLanguage.T(personal ? "Cast on yourself" : "Cast (pick a target)"), () => Cast(o.Slot, personal));
         cast.Name = "EpicOwnCast";
         cast.Disabled = st.SlotsLeft <= 0;
         if (st.SlotsLeft <= 0) cast.TooltipText = UiLanguage.T("You have no epic spell slot left.");
         row.AddChild(cast);
-        row.AddChild(Ui.Ghost(UiLanguage.T("Copy into a new design"), () => { Draft(d); _ownSel = -1; Fill(); }));
+        if (PS(d, "book").Length == 0) row.AddChild(Ui.Ghost(UiLanguage.T("Copy into a new design"), () => { Draft(d); _ownSel = -1; Fill(); }));
         var forget = Ui.Ghost(UiLanguage.T("Forget"), () =>
-            Dialogs.Confirm(GetParent() ?? this, UiLanguage.F("Forget {0}?", PS(d, "name")), UiLanguage.T("The gold and experience spent on it don't come back."),
+            Dialogs.Confirm(GetParent() ?? this, UiLanguage.F("Forget {0}?", fromBook != null ? UiLanguage.T(PS(d, "name")) : PS(d, "name")), UiLanguage.T("The gold and experience spent on it don't come back."),
                 UiLanguage.T("Forget"), () => _session.Request("epic-design-forget", new { slot = o.Slot }), danger: true));
         forget.Name = "EpicOwnForget";
         row.AddChild(forget);
@@ -249,6 +294,28 @@ public partial class EpicWindow
         int seed = Prop(d, "parts") is { ValueKind: JsonValueKind.Array } parts && parts.GetArrayLength() > 0 ? PI(parts[0], "seed") : -1;
         int rounds = seed == 0 ? 1 : 10;
         return 6.0 * Math.Max(1, rounds - PI(f, "fasterRounds") + 10 * PI(f, "slowerMinutes"));
+    }
+
+    void BookDetail(State st, BookSpell b)
+    {
+        string name = UiLanguage.T(b.Name);
+        _detail.AddChild(Ui.Text(name, Ui.TextStyle.Title));
+        if (name != b.Name) _detail.AddChild(Ui.Text(b.Name, Ui.TextStyle.Caption, Palette.TextMuted));
+        _detail.AddChild(Ui.Text(UiLanguage.T("A ready-made spell of the Epic Level Handbook the game didn't have: develop it once, then cast it from your spells."), Ui.TextStyle.Caption, Palette.TextSecondary));
+        var chips = new HFlowContainer();
+        chips.AddThemeConstantOverride("h_separation", 6);
+        if (b.Xp > 0) chips.AddChild(Chip.Create(UiLanguage.F("{0} XP to cast", b.Xp), Palette.Xp));
+        if (b.Personal) chips.AddChild(Chip.Create(UiLanguage.T("Only on yourself"), Palette.TextSecondary));
+        if (chips.GetChildCount() > 0) _detail.AddChild(chips);
+        // a seed not known: the price below says so (the engine's own sentence)
+        if (_own.Any(o => PS(o.Design, "book") == b.Book)) _detail.AddChild(Ui.Text(UiLanguage.T("You have developed it: it is among your spells."), Ui.TextStyle.Caption, Palette.Success));
+        _priceBox = Ui.VBox(Palette.Space1);
+        _detail.AddChild(_priceBox);
+        string book = b.Book, english = b.Name;
+        _priceDesign = () => new { name = english, book, parts = Array.Empty<object>() };
+        _priceName = name;
+        ShowPrice();
+        if (_price == null) _session.Request("epic-design-price", new { design = _priceDesign() });
     }
 
     void Cast(int slot, bool personal)
@@ -315,8 +382,10 @@ public partial class EpicWindow
         _detail.AddChild(Ui.Text(UiLanguage.T("Design an epic spell"), Ui.TextStyle.Title));
         _detail.AddChild(Ui.Text(UiLanguage.T("Seeds and factors add up to the Spellcraft DC; the DC sets the price (DC × 9,000 gold, 1/25 of that in XP, a day per 50,000 gold)."), Ui.TextStyle.Caption, Palette.TextMuted));
         var name = new LineEdit { Text = _draftName, PlaceholderText = UiLanguage.T("The spell's name"), MaxLength = 40, Name = "EpicDesignName", SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        name.TextChanged += t => { _draftName = t; AskPrice(); };
+        name.TextChanged += t => { _draftName = t; _priceName = t.Trim(); AskPrice(); };
         _detail.AddChild(name);
+        _priceDesign = DraftJson;
+        _priceName = _draftName.Trim();
         _priceBox = Ui.VBox(Palette.Space1);   // the price and Develop stay in sight above the long list of factors
         _detail.AddChild(_priceBox);
         if (_seeds.Count == 0) { _detail.AddChild(Ui.Text(UiLanguage.T("You know no seed the engine can act out."), Ui.TextStyle.Caption, Palette.Danger)); return; }
@@ -392,7 +461,7 @@ public partial class EpicWindow
             var way = new OptionButton { Name = $"EpicDesignWay{index}" };
             for (int i = 0; i < spec.Choices.Length; i++)
             {
-                way.AddItem(WayText(spec.Choices[i]));
+                way.AddItem(ChoiceText(p.Seed, spec.Choices[i]));
                 if (spec.Choices[i] == p.Choice) way.Select(i);
             }
             way.ItemSelected += i => { p.Choice = spec.Choices[(int)i]; AskPrice(); };
@@ -470,9 +539,9 @@ public partial class EpicWindow
         else if (st != null && st.Spellcraft + 20 < p.Dc)
             _priceBox.AddChild(Ui.Text(UiLanguage.T("Beyond you: Spellcraft + 20 is under this spell's DC, so casting it would fail (the book's rule; not enforced here)."), Ui.TextStyle.Caption, Palette.Warning));
         var dev = Ui.Primary(UiLanguage.T("Develop"), () =>
-            Dialogs.Confirm(GetParent() ?? this, UiLanguage.F("Develop {0}?", _draftName.Trim()),
+            Dialogs.Confirm(GetParent() ?? this, UiLanguage.F("Develop {0}?", _priceName),
                 UiLanguage.F("Research costs {0} gold, {1} experience and {2} days (the calendar moves in single player). It can't be undone.", p.Gold, p.Xp, p.Days),
-                UiLanguage.T("Develop"), () => _session.Request("epic-design-develop", new { design = DraftJson() })));
+                UiLanguage.T("Develop"), () => _session.Request("epic-design-develop", new { design = (_priceDesign ?? DraftJson)() })));
         dev.Name = "EpicDesignDevelop";
         dev.Disabled = p.Code != 0;
         _priceBox.AddChild(dev);

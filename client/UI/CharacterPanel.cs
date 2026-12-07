@@ -40,6 +40,9 @@ public partial class CharacterPanel : UiTheme.Window
         "The spells of sorcerers and bards, turning undead, and social skills such as Persuade, Bluff and Intimidate.",
     };
 
+    /// <summary>The character's feats as the last sheet gave them (null before one came): what the handbook's extra cards ask.</summary>
+    public static HashSet<int>? Feats { get; private set; }
+
     public static CharacterPanel Create(ClientSession session)
     {
         var p = Create<CharacterPanel>("Character", new Vector2(1010, 690));
@@ -149,6 +152,9 @@ public partial class CharacterPanel : UiTheme.Window
         if (m.Kind == VariantPickWindow.Kind) { VariantPickWindow.Take(m); return; }
         if (m.Kind == RacePickWindow.Kind) { RacePickWindow.Take(m); return; }
         if (m.Kind != "character-sheet" || m.Subject != Session.ControlledId) return;
+        using (var feats = JsonDocument.Parse(m.Json))
+            if (feats.RootElement.TryGetProperty("feats", out var fs) && fs.ValueKind == JsonValueKind.Array)
+                Feats = fs.EnumerateArray().Select(f => I(f, "id")).ToHashSet();
         if (_last?.RootElement.GetRawText() == m.Json) return;
         _last?.Dispose();
         _last = JsonDocument.Parse(m.Json);
