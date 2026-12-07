@@ -136,11 +136,10 @@ public static partial class ForkIncarnum
     static IEnumerable<Given> FeatBonuses(World w, Creature c)
     {
         var t = w.Resources.TwoDA(FeatTable);
-        var others = Others(c);
         foreach (var f in OwnedFeats(w, c))
         {
             if (f.Kind is not ("OPEN" or "CONTAINER")) continue;
-            int invested = f.Kind == "CONTAINER" ? others.GetValueOrDefault(ContainerOf(f.Feat)) : 0;
+            int invested = f.Kind == "CONTAINER" ? Held(w, c, ContainerOf(f.Feat)) : 0;
             // Request 630: "IF:chakra:item:flat" — a plain item more while essentia is in it, for one who could link that chakra.
             if (invested > 0)
                 foreach (var part in f.Arg.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))

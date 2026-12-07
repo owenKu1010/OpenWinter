@@ -189,7 +189,8 @@ public class ForkIncarnumTests
 11 Healing 28211 CONTAINER **** **** **** 0 0
 12 Resist 28212 RESIST **** **** **** 0 0
 13 UndeadShaper 28213 UNDEAD **** **** **** 0 0
-14 Talent 28214 CONTAINER AS:10;IF:CROWN:PowerPoints:2 RunSpeed insight 0 5");
+14 Talent 28214 CONTAINER AS:10;IF:CROWN:PowerPoints:2 RunSpeed insight 0 5
+15 Meta 28215 CONTAINER **** **** **** 0 0");
         Table("fork_inc_adv", @"2DA V2.0
 
   Label Level Add
@@ -217,6 +218,45 @@ public class ForkIncarnumTests
         Assert.Equal(ForkIncarnum.InvestError.None, ForkIncarnum.Invest(w, pc, [], others, spend: false).Error);
         Assert.Equal(5, ForkBonuses.Extra(w, pc, "RunSpeed"));
         Assert.Equal(2, ForkBonuses.Extra(w, pc, "PowerPoints"));      // a 4th-level incarnate links the crown
+    }
+
+    [DataFact]
+    public void ThePsycarnumAndMetamagicActsSpendWhatTheyShould()   // request 630
+    {
+        var (f, w, pc) = Setup((Incarnate, 4)); using var _ = f;
+        Con(w, pc, 16);
+        var source = new MemorySource("hook acts");
+        source.Set(ResKey.Of("fork_meld_act", ResType.TwoDA), Encoding.ASCII.GetBytes(
+            "2DA V2.0\r\n\r\n  Label Name Meld When Shape Faces Flat Per Damage Save Feet FeetPer Action Cooldown Target Spell Status Rounds\r\n" +
+            "0 Blade Blade F28214 ESSENTIA PSIBLADE 0 0 0 **** **** 0 0 Free **** **** **** **** ****\r\n" +
+            "1 Meta Meta F28215 ESSENTIA META 0 1 0 **** **** 0 0 Free **** **** 2 **** ****\r\n" +
+            "2 Fill Fill F28215 ALWAYS INFUSE 0 0 0 **** **** 0 0 Free **** **** **** **** ****\r\n"));
+        w.Resources.AddFirst(source);
+        w.Resources.ClearCaches();
+        pc.Feats.Add(28214);
+        pc.Feats.Add(28215);
+        var others = new Dictionary<string, int> { [ForkIncarnum.ContainerOf(28214)] = 1, [ForkIncarnum.ContainerOf(28215)] = 1 };
+        Assert.Equal(ForkIncarnum.InvestError.None, ForkIncarnum.Invest(w, pc, [], others, spend: false).Error);
+
+        Assert.Equal(ForkIncarnum.ActError.NoFocus, ForkIncarnum.UseAct(w, pc, "Blade", null));
+        pc.Locals.Ints[OpenWinter.Game.Combat.ForkClassRules.PsionicFocusLocal] = 1;
+        Assert.Equal(ForkIncarnum.ActError.None, ForkIncarnum.UseAct(w, pc, "Blade", null));
+        Assert.False(PsionicFocus.Has(pc));
+        Assert.Equal(1, ForkIncarnum.TakePsiBlade(pc));
+        Assert.Equal(0, ForkIncarnum.TakePsiBlade(pc));
+
+        Assert.Equal(ForkIncarnum.ActError.None, ForkIncarnum.UseAct(w, pc, "Meta", null));
+        Assert.Equal(2, pc.Locals.Ints[ForkMetaMagic.SuddenLocal]);
+        ForkIncarnum.MetaSpent(w, pc, 2);                                       // a spell took it: the essentia is free again
+        Assert.False(ForkIncarnum.Others(pc).ContainsKey(ForkIncarnum.ContainerOf(28215)));
+
+        pc.Locals.Ints[OpenWinter.Game.Combat.ForkClassRules.PsionicFocusLocal] = 1;
+        string fill = "Fill:" + ForkIncarnum.ContainerOf(28214);
+        Assert.Contains(ForkIncarnum.Acts(w, pc), a => a.Label == fill);
+        int speed = ForkBonuses.Extra(w, pc, "RunSpeed");
+        Assert.Equal(ForkIncarnum.ActError.None, ForkIncarnum.UseAct(w, pc, fill, null));
+        Assert.Equal(5 * ForkIncarnum.OtherCapacity(w, pc), ForkBonuses.Extra(w, pc, "RunSpeed"));
+        Assert.True(ForkBonuses.Extra(w, pc, "RunSpeed") >= speed);
     }
 
     /// <summary>Sets the score the rules read (the test character's race adds its own adjustment to the stored one).</summary>

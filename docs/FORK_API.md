@@ -49,6 +49,7 @@
 | 322 | 需求 622（模板的等级调整依属性分段，只 PnP）：`fork_template` 加选填列 `LAIf`（例 `Cha>18:+1;Str<5:+2`）：套上模板时（模板给的加值算进去之后）属性满足条件，等级调整再加后面的数；比较符 `> >= < <= =`，多项用 `;`。算出的数记在生物上，随模板取消一起去掉，总等级调整（`TemplateLA`、PRC 的 `template_LA`）自动带上。 |
 | 337 | 需求 615（法术反射）：新表 `fork_reflect`（Feat、Chance，选填，默认 100）：有这个专长、且还有一次可用次数（每日次数照 `fork_feat_uses`，如 1＋敏捷调整值）的生物，被单一目标法术（非触及、非范围，同法术转向）瞄准时，把法术整个反弹给施法者，耗一次次数；Chance 是反弹成功的百分比（失败也耗次数）。两种规则下都有。神圣反制（反制法术）、法术感知（沿用 `fork_spellac`，可随职业等级成长）、战斗术士与着甲法师的奥术失败率（沿用 `fork_asf`）见需求 615 状态。 |
 | 338 | 需求 630（魂能专长的挂点，桌面规则）：`OW_Grant`／`fork_feat_grant` 多了项目。带打击条件：`CritConfirm`（重击确认掷骰）、`CritDamage`（重击的武器伤害，倍增前）；打击条件新增 `Favored`（对宿敌）、`Within30`（30 尺内）。单纯项目：`PrecisionDamage`（偷袭／突袭／散兵等精准伤害骰时一击一次）、`StunDamage`、`StunDC`、`SmiteDamage`、`SmiteUses`（feats.2da LABEL 含 Smite 的每日次数）、`FavoredSkill`、`TurnDamage`（驱散影响到的不死另受几个 d8）、`PowerPoints`（原本就有灵能点才加）、`RunSpeed`（尺）、`RunCheck`、`RunKeepDex`、`RunAooAC`、`DodgeTarget`、`Feint`、`ExpertiseAC`、`PowerAttackDamage`（两者不超过付出的减值）、`Overrun`、`Sunder`、`Dispel`；只给脚本读的 `HealingLevel`（圣疗／混元体加的职业等级）、`MassiveSave`（引擎没有巨创规则）。条件新增 `Rage`、`Mounted`（lasts 如 `Session;Rage`）。`fork_inc_feat` 新增可选列 `Cond`（同上），`Arg` 可用 `;` 写多段：`TEMPHP:n`、`AS:专长行`（先决条件视为有该专长）、`IF:脉轮:项目:数值`（注入≥1 且能链接该脉轮时另给）。 |
+| 339 | 需求 630（要玩家启动的魂能专长，桌面规则）：`fork_meld_act` 里 Meld=`F<专长号>`（有该专长即可，不必是 CONTAINER）可用新 Shape：`SOULTOUCH`（圣力魂抚：耗一次驱散，临时魂能点 +1、各容器容量 +1 一轮；Cooldown 6、Action Free）、`PSIBLADE`（念能之刃：耗灵能集中，下一次念刃攻击多几个 d6＝该专长内魂能点，打不中也用掉）、`AUGMENT`（午夜强效：下一个没用超能专长的增幅灵能耗集中，增幅花费减魂能点数，最少 1、不超过灵能环级；当天只限第一个用上的灵能）、`META`（午夜超魔：`Spell`＝METAMAGIC 位、`Flat`＝要几点、可选列 `Needs`＝超魔专长行；下一个能吃的法术位法术免费套用，之后魂能点回池）、`INFUSE`（念能灌注：耗集中；每个容器列一条，Label 变成 `标签:容器名`，该容器一轮内视为注满）。 |
 | 336 | 需求 611（施法加值）：`fork_magic` 的 Kind 新增 `RANGE`（Bonus＝百分比，加在这个人施的法术射程上，只 PnP 法术射程规则下，50＝远一半）与 `IGNORERESIST`（Bonus＝点数，这个人正在施的法术的伤害无视目标这么多点抗性，如塑能师「克服抗性」）；条件照 fork_magic 其他列（Feat／Race／Local／School／Descriptor／Subschool）。已有的 CL／DC／SAVE／DURATION 加值、fork_spellrange、fork_metamagic 免费超魔、能量替换沿用。 |
 | 335 | 需求 604 第一批：`fork_variant` 的 KnownLoss／SlotLoss 里环阶可写 `H`＝该职业在该等级能施的最高环（健壮术士「最高环已知法术 −1」，新环开出来上一环的损失自动恢复）；`fork_spont` 新选填栏 ToSchool／ToDescriptor／ToList，To 留空时指一组法术。 |
 | 334 | 需求 623、627（事迹，`fork_deed`）：Event 新增 `Died`（玩家死亡时记，Param 的条件按死者本人判，如 `align:good`）与 `Craft`（玩家制作完成时记；Param 用 `;` 连起来全要成立：`any`、`magic`、`mundane`、`special:标签1,标签2`（成品的字符串局部变量 `OW_SPECIAL`＝其中之一，标签以 `*` 结尾按开头匹配）、`seal:azure`、`icecore:minor`／`greater`／`any`）。引擎自己在玩家被复活时记固定事迹 `Raised`（表里不用列）。DEED 先决的标签前可加 `!`＝「从没做过」，如 `!Raised`（与 553 的 `甲|乙` 并存：`!Raised|X`）。「无人协助」旗标没有协助机制，忽略。 |
@@ -3028,6 +3029,14 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_POWER_NORMAL` | 生物（整数）：本轮已用正常动作展现过异能（需求 599；轮边界清） |
 | `OW_SPECIAL` | 物品（字符串）：特殊物品配方的标签（`lesserice`、`greaterice`、`cerulean1`…`cerulean5` 等）；制作系统写，`fork_deed` 的 `Craft` 事件读（需求 627） |
 | `OW_DODGE_TARGET` | 生物（对象）：`DodgeTarget` 闪避加值对着谁；没设或对象已不在就是正在攻击的对手（需求 630，脚本写） |
+| `OW_INC_FULL` | 生物（字符串）：念能灌注选中的容器名（需求 630，引擎写） |
+| `OW_INC_FULL_UNTIL` | 生物（浮点）：念能灌注到什么游戏时间（需求 630，引擎写） |
+| `OW_INC_BOOST_UNTIL` | 生物（浮点）：圣力魂抚的容量 +1 到什么时间（需求 630，引擎写） |
+| `OW_INC_PSIBLADE` | 生物（整数）：下一次念刃攻击要加的 d6 数（需求 630，引擎写） |
+| `OW_INC_AUGMENT` | 生物（整数）：午夜强效已启动（值＝专长号）（需求 630，引擎写） |
+| `OW_INC_AUGMENT_POWER` | 生物（整数）：午夜强效当天选定的灵能（法术行＋1）（需求 630，引擎写） |
+| `OW_INC_META_` | 生物（整数，前缀＋METAMAGIC 位）：午夜超魔押在这一位上的魂能点（需求 630，引擎写） |
+| `OW_INC_METAFEAT` | 生物（整数）：午夜超魔的专长号（需求 630，引擎写） |
 | `OW_AGELESS` `OW_AGE_FACTOR` | 生物：不老位（整数）与年龄段门槛倍数（浮点），`MakeAgeless` 写（需求 157）。 |
 | `OW_NPC_LVLUP_SCRIPT` | 模块（字符串）：非玩家升完级后在它身上跑的脚本（对应玩家的 OnPlayerLevelUp）；脚本里 GetPCLevellingUp 回这个生物。手动升级、LevelUpHenchman、NWNX Creature.LevelUp 都会触发（一次 Creature.LevelUp 加几级只在最后一级后跑一次）。没设变量、脚本不存在、玩家、或设了 `OW_RULES_CLASSIC` 都什么也不做。 |
 | `OW_PANEL_SCRIPT` | 模块（字符串）：面板桥（需求 346）叫的脚本名。 |

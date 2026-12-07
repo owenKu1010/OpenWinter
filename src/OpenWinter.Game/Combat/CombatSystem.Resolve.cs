@@ -130,6 +130,9 @@ public sealed partial class CombatSystem
         bool riposte = false;
         if (hit && !a.Ranged && tc != null && TryParry(o, tState, out riposte)) { o.Parried = true; hit = false; o.Feedback.Add("Parried"); }
 
+        // request 630: Psycarnum Blade, spent on this attack hit or miss
+        if (SoulknifeRules.IsStrike(a) && OpenWinter.Game.Rules.ForkIncarnum.TakePsiBlade(att) is > 0 and var psiDice && hit)
+            (a.ExtraDice ??= new()).Add((psiDice, 6));
         a.Fortified = hit && tc != null && OpenWinter.Game.Rules.ForkConstruct.Fortify(_world, tc) is > 0 and var fortified && Dice.Roll(100) <= fortified;
         if (hit && tc != null && OpenWinter.Game.Combat.ForkClassRules.Pnp(_world))
         {

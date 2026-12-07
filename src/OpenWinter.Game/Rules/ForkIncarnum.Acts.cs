@@ -27,7 +27,7 @@ public static partial class ForkIncarnum
     /// <summary>Creature locals: the game time until which an act cools down (string), and whether a once-a-day act was used (int).</summary>
     const string LocalActCool = "OW_INC_ACT_", LocalActDay = "OW_INC_ACTD_";
 
-    public enum ActError { None, Off, NoSuchAct, NotShaped, NoEssentia, DeadMagic, Cooling, NoAction, NoTarget, TooFar, Missed, WrongTarget }
+    public enum ActError { None, Off, NoSuchAct, NotShaped, NoEssentia, DeadMagic, Cooling, NoAction, NoTarget, TooFar, Missed, WrongTarget, NoFocus, NoUses }
 
     /// <summary>One act the creature may use now: its row, label, the soulmeld it comes from and whether it needs a creature to aim at.</summary>
     public readonly record struct Act(int Row, string Label, string Name, int Meld, string Shape, bool Aimed, bool Cooling);
@@ -37,7 +37,7 @@ public static partial class ForkIncarnum
         shaped = new Shaped(-1, -1, Chakra.None, Chakra.None, 0);
         // An incarnum feat's act: Meld is the receptacle's name, F<feat>.
         if (meldLabel.Length > 1 && meldLabel[0] == 'F' && int.TryParse(meldLabel[1..], out int feat))
-            return OwnedFeats(w, c).Any(f => f.Feat == feat && f.Kind == "CONTAINER") ? Others(c).GetValueOrDefault(meldLabel) : -1;
+            return CreatureRules.HasFeat(w, c, feat, ignoreUses: true) ? Held(w, c, meldLabel) : -1;
         foreach (var s in ShapedMelds(c))
             if (MeldOf(w, s.Meld) is { } m && string.Equals(m.Label, meldLabel, StringComparison.OrdinalIgnoreCase)) { shaped = s; return Counted(w, c, s); }
         return -1;
@@ -65,6 +65,12 @@ public static partial class ForkIncarnum
             int ess = ActEssentia(w, c, t.Get(r, "Meld"), out var s);
             if (ess < 0 || !ActWhen(t.Get(r, "When"), s, ess)) continue;
             string shape = t.Get(r, "Shape").ToUpperInvariant(), label = t.Get(r, "Label");
+            if (shape == "INFUSE")                                  // one for each receptacle: the label carries the choice
+            {
+                foreach (var name in Receptacles(w, c))
+                    list.Add(new Act(r, label + ":" + name, t.Get(r, "Name") + ": " + name, s.Meld, shape, false, ActCooling(w, c, label, t.Get(r, "Cooldown"), ess)));
+                continue;
+            }
             list.Add(new Act(r, label, t.Get(r, "Name"), s.Meld, shape, shape is "RAY" or "TOUCH" or "TARGET" or "SPELLAT", ActCooling(w, c, label, t.Get(r, "Cooldown"), ess)));
         }
         return list;
@@ -102,6 +108,8 @@ public static partial class ForkIncarnum
     {
         if (!Enabled(w)) return ActError.Off;
         var t = w.Resources.TwoDA(ActTable);
+        string pick = "";
+        if (label.IndexOf(':') is > 0 and var colon) (label, pick) = (label[..colon], label[(colon + 1)..]);
         int row = t.Find("Label", label);
         if (row < 0) return ActError.NoSuchAct;
         int ess = ActEssentia(w, c, t.Get(row, "Meld"), out var s);
@@ -113,6 +121,7 @@ public static partial class ForkIncarnum
         string status = t.Get(row, "Status");
         if (faces > 0 && dice <= 0 && (status.Length == 0 || status.Equals("Again", StringComparison.OrdinalIgnoreCase))) return ActError.NoEssentia;
         string shape = t.Get(row, "Shape").ToUpperInvariant();
+        if (IsHookShape(shape)) return UseHook(w, c, shape, row, label, ess, pick);
         float feet = t.GetInt(row, "Feet", 5) + t.GetInt(row, "FeetPer", 0) * ess, metres = feet * 0.3048f;
         var combat = w.System<CombatSystem>();
         var aimed = target as Creature;
@@ -236,5 +245,6 @@ public static partial class ForkIncarnum
     static void ActsRested(Creature c)
     {
         foreach (var key in c.Locals.Ints.Keys.Where(x => x.StartsWith(LocalActDay, StringComparison.Ordinal)).ToList()) c.Locals.Ints.Remove(key);
+        HooksRested(c);
     }
 }
