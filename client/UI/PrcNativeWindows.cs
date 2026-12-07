@@ -115,7 +115,21 @@ public static partial class PrcNativeWindows
         soul.TooltipText = UiLanguage.T("Shape soulmelds, bind chakras and move essentia.");
         soul.Visible = false;
         row.AddChild(soul);
-        row.Visible = false;
+        // A7 / 659: the engine's shapechange window, for a character with a way to change shape (ShapeWindow asks once).
+        var shape = Ui.Ghost(UiLanguage.T("Shapechange"), () => ShapeWindow.Instance?.Open());
+        shape.Name = "PrcWindow_shape";
+        shape.TooltipText = UiLanguage.T("Change into a form you know, set your quick slots, or turn back.");
+        shape.Visible = ShapeWindow.HasShapes;
+        row.AddChild(shape);
+        void Shapes()
+        {
+            if (!GodotObject.IsInstanceValid(row)) return;
+            shape.Visible = ShapeWindow.HasShapes;
+            row.Visible = rune.Visible || pact.Visible || soul.Visible || shape.Visible;
+        }
+        ShapeWindow.ShapesChanged += Shapes;
+        row.TreeExiting += () => ShapeWindow.ShapesChanged -= Shapes;
+        row.Visible = shape.Visible;
         void OnNotify(NotifyMessage m)
         {
             if (m.Kind != "abilities" || m.Subject != session.ControlledId || !GodotObject.IsInstanceValid(row)) return;
@@ -125,7 +139,7 @@ public static partial class PrcNativeWindows
             rune.Visible = names.Contains("runescar");
             pact.Visible = names.Contains("binder");
             soul.Visible = names.Contains("incarnum");
-            row.Visible = rune.Visible || pact.Visible || soul.Visible;
+            row.Visible = rune.Visible || pact.Visible || soul.Visible || shape.Visible;
         }
         session.NotifyReceived += OnNotify;
         row.TreeExiting += () => session.NotifyReceived -= OnNotify;
