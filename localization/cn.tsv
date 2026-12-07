@@ -9555,10 +9555,10 @@ Metamagic armed: click a shape to throw it, or the feat again to put it away	超
 Spell-like ability metamagic: click one, then a shape	类法术能力超魔：先点专长，再点塑形
 {0}: {1} of {2} uses left today (the feat's own, not the blast's).	{0}：今天还剩 {1}/{2} 次（用的是专长自己的次数，不扣魔焰）。
 Quickened: a swift action, one a round.	瞬发：迅捷动作，每轮一次。
-The blast as set is too high a level for this feat at your invoker level (half the level, less 2; less 4 to quicken).	现在设定的魔焰环数太高，以你的祈唤者等级用不了这个专长（环数最多等级÷2−2，瞬发−4）。
+The blast as set is too high a level for this feat at your invoker level (half the level, less 2; less 4 to quicken).	现在设定的魔焰环数太高，以你的祈唤者等级用不了这个专长（环数最多是等级的一半减 2，瞬发减 4）。
 {0} ({1}/{2})	{0}（{1}/{2}）
 This feat is chosen for another ability, not the eldritch blast.	这个专长选的是别的能力，不是魔焰。
-The metamagic throw failed: no uses left today, the blast too high a level (the essence or shape at most half your invoker level less 2, less 4 to quicken), or already quickened this round.	没能用超魔施放：今天的次数用完、魔焰环数太高（异变或塑形的环数最多祈唤者等级÷2−2，瞬发−4），或这一轮已经瞬发过。
+The metamagic throw failed: no uses left today, the blast too high a level (the essence or shape at most half your invoker level less 2, less 4 to quicken), or already quickened this round.	没能用超魔施放：今天的次数用完、魔焰环数太高（异变或塑形的环数最多是祈唤者等级的一半减 2，瞬发减 4），或这一轮已经瞬发过。
 Choose the kind of dragon.	请选择是哪一种龙。
 Which dragon	龙的种类
 Temples identify relics	神殿代鉴定圣物
