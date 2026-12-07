@@ -49,4 +49,41 @@ public class ForkDetectConeTests
         Assert.Equal(3, ForkDetectCone.Strength(12));
         Assert.Equal(4, ForkDetectCone.Strength(18));
     }
+
+    [DataFact]
+    public void AResonanceGroupSharesExperienceAndLetsAMemberLeave()
+    {
+        using var s = new ForkManeuversTests.Scene(false);
+        var a = s.Spawn(1, 0); var b = s.Spawn(2, 0);
+        int before = s.Pc.Experience;
+        Assert.True(ForkResonance.Join(s.W, s.Pc, a));
+        Assert.True(ForkResonance.Join(s.W, s.Pc, b));
+        Assert.False(ForkResonance.Join(s.W, a, b));                       // already in a group
+        Assert.Equal(3, ForkResonance.Group(s.W, b).Count);
+        CreatureRules.GiveXP(s.W, a, 300);
+        Assert.Equal(before + 100, s.Pc.Experience);
+        Assert.Equal(100, b.Experience - 0 >= 100 ? 100 : b.Experience);
+        Assert.True(ForkResonance.Leave(s.W, b));
+        Assert.Single(ForkResonance.Group(s.W, b));
+        Assert.Equal(2, ForkResonance.Group(s.W, s.Pc).Count);
+        Assert.True(ForkResonance.Leave(s.W, s.Pc));                       // the leader leaving ends it
+        Assert.Null(ForkResonance.LeaderOf(s.W, a));
+    }
+
+    [DataFact]
+    public void LavaHurtsEachRoundAndGoesOnHalfForAWhileAfter()
+    {
+        using var s = new ForkManeuversTests.Scene(false);
+        var lava = s.W.System<ForkLava>();
+        lava.Dice = sides => 1;                                           // 1 on every die; 1d3 aftermath rounds
+        s.Pc.MaxHitPoints = s.Pc.CurrentHitPoints = 500;
+        ForkLava.Touch(s.Pc, 1);
+        Assert.Equal(2, lava.Tick(s.Pc));                                 // 2d6 
+        Assert.Equal(1, s.Pc.Locals.Ints[ForkLava.AfterLocal]);
+        Assert.Equal(1, lava.Tick(s.Pc));                                 // the aftermath, 1d6
+        Assert.Equal(0, lava.Tick(s.Pc));                                 // over
+        ForkLava.Touch(s.Pc, 2);
+        Assert.Equal(20, lava.Tick(s.Pc));                                // immersed: 20d6
+        Assert.Equal(10, s.Pc.Locals.Ints[ForkLava.AfterDiceLocal]);
+    }
 }

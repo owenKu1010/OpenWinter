@@ -26,6 +26,9 @@
 | 472 | 需求 609 第一批（躲藏、感知、视觉，G11，只 PnP）：①新表 `fork_feat_conceal`（Feat Percent Light，选填 MinHD）：有专长在 Light 处有 Percent% 隐蔽（Dim＝昏暗或全黑处，Dark＝全黑处，Any＝到处；光亮等级是 `OW_LIGHT_LEVEL` 那套），和效果的隐蔽取最大；②新表 `fork_hide_rule`（Feat Place，选填 MinHD）：有专长在 Place 处可以在众目下进入潜行，像有「视线躲藏」专长一样（Any＝到处、Natural＝户外地上的自然区域、Urban＝不是自然的区域、Dim＝昏暗处）；③`fork_feat_gift` 加 GrantTremor（震颤感知尺数，写 `OW_TREMOR`）、GrantTelepathy（心灵感应尺数，写 `OW_TELEPATHY`），同其他 Grant 栏；④`OW_TREMOR` 现在也认效果标签 `OW_TREMOR_5`，所以「每日 3 次、每级 1 轮的 5 尺震颤感知」由脚本套一个带标签、有时限的效果即可。昏暗视觉、黑暗视觉、盲感本来就能用 `fork_visionhd`／`fork_darkvision`；解除装置时间短、用生存找陷阱用 `fork_variant` 的 DisarmSeconds、TrapFind。没做：移动中躲藏免 -5、对方刚移开注意力免 -10、借 5 尺内人当掩蔽、远程躲藏 -10、低调立场（城里除魔法外找不出）。 |
 | 471 | 需求 618（C，PRC 的符痕刻写窗、缚魂师契约窗从原生界面开）：客户端请求 `prc-window`（`{name}`）：服务器以玩家为 OBJECT_SELF 只跑白名单里的脚本，不收任意脚本名：`runescar`→`prc_nui_rb_view`（先清玩家的整数 PRC_RuneScribe_ActiveSession，和从 PRC 法术书进来一样）；`binder`→`prc_nui_bnd_open`。脚本自己检查职业与专长，没资格只在聊天说一句。已死的玩家不跑。C#：`PrcWindowRequest`。 |
 | 470 | 需求 605 第一批（技能规则，G11）：`fork_skillsub` 加选填栏 Adjust（加在这行给的数上，例：陷阱杀手用生存代替搜寻＝-5）、Trained（1＝只在生物自己有这个技能的等级时才帮忙）；Level 模式遇到不能不受训使用的技能（skills.2da Untrained 0）时本来就要有自己的等级才算（百变花招的半级不算受训）。新表 `fork_feat_take10`（Feat Skill，Skill 空＝所有技能）：有该专长就能在这个技能上取 10（照 `OW_TAKE10` 的取法）。城市追踪＝`fork_skillsub` 一行（Feat 城市追踪、Skill 生存、UseSkill 收集情报、Mode Skill）；技能行本来就有：估价 20、驯服动物＝AnimalEmpathy 0、生存 39、收集情报 40、各科知识 49–59。没做：沟通检定（城市之声，游戏没有语言障碍系统）、估价神圣物品加感知、收集情报 30 分钟免罚。 |
+| 329 | 需求 610 剩余（歌曲持续表演、共享优雅、共享闪避，只 PnP）：新表 `fork_song`（Label Feat Skill Rank Rounds）：要有该专长、该技能够等级才能唱；靠专注维持（受伤要检定），Rounds 到了或专注断了就停。`OW_SongBegin(生物, 标签)`／`OW_SongEnd(生物)`。`fork_auraeffect` 加选填列 `Song`：施法者正在唱该歌时才有这个光环（效果沿用 588：ac、save、attack、skill、fear…，如法术破除歌、激发敬畏、治疗圣歌）；Effect 加 `feat:专长行号`：光环里的盟友在范围内得到该专长（共享闪避：Radius 5、Target ally、Effect feat:闪避；共享优雅同理）。 |
+| 328 | 需求 597 第 12 项剩余（熔岩，DMG 第八章「熔岩」，PnP 且开「环境」规则）：`ForkLava`：接触熔岩每轮 2d6 火焰伤害，浸入每轮 20d6（并且没有空气），离开后再受 1d3 轮一半的伤害；抗火／免火照常；触发区、圈、区域上的整数 `OW_LAVA`（1 接触、2 浸入）标地面，或脚本 `OW_LavaTouch(生物, 等级)` 说这一轮碰到了；生物整数 `OW_ENV_HALF` 大于 0（身体适应）则伤害减半。压在石砾下每分钟受伤早已有（需求 125，`ForkBury`）；真空就是没有空气（`OW_NO_AIR`），没有新东西。 |
+| 327 | 需求 597 第 10 项（超能共鸣，只 PnP）：`ForkResonance` 与脚本 `OW_ResonanceJoin(领袖, 成员)`、`OW_ResonanceLeave(生物)`（成员随时可主动离开，领袖离开则整组散）、`OW_ResonanceLeader(生物)`、`OW_ResonanceAssign(领袖, 从, 到, 属性, 点数)`（领袖把一个成员受的属性伤害分给另一个）。组内每人速度降到 10 尺（速度下降效果，标签 `RESONANCE_SPEED`），组内任一人得到的经验平均分给全体（`CreatureRules.GiveXP` 里）。 |
 | 326 | 需求 597 第 14–16 项（侦测锥框架，只 PnP）：`ForkDetectCone`（C#）＋脚本 `OW_DetectConeBegin(施法者, 种类, 法术, 回合数, 距离米, 锥角度, 旗标)`／`OW_DetectConeTurn`／`OW_DetectConeEnd`。靠专注维持（受伤要检定）；第 1 轮只知有无，第 2 轮知数量与最强，第 3 轮起每个灵光的方位、强弱，通过奥术知识（DC 15＋等级）才知种类；转向重新从第 1 轮算；压倒性灵光（强度 4）要意志豁免否则晕眩一轮；旗标 1 只列重要事件、2 同类合并。种类内置 Magic、Psionic、Hostile、Life，别的法术用 `ForkDetectCone.Register(种类, 提供者)` 登记。侦测魔法、灵光视域、侦测灵能、侦测敌意、解析咒文、心灵占卜都从这里挂。 |
 | 325 | 需求 613 剩余（只 PnP）：`fork_feat_move` 的 Kind 再加 `WaterWalk`（水上行走，设 `OW_WATERWALK`，Feet 填 1）、`Leap`／`Rise`／`WallRun`（立定跳远、屋顶跳跃的可上升高度、飞檐走壁一轮可跑的尺数；写进 `OW_LEAP_FEET`、`OW_LEAP_RISE_FEET`、`OW_WALLRUN_FEET`）、`Glide`（滑翔速度，写 `OW_GLIDE`）；Cond 加 `load:medium`（中载以内，encumbrance.2da 的 Heavy）。新脚本函数 `OW_Leap(生物, 东, 北, 种类)`：种类 0 跳跃、1 沿墙跑；返回实际走的米数。穿林、拥挤、碎片地形：沿用 `fork_feat_terrain`（Ignore，Terrain 填 `Rubble` 或 `Crowd` 等地面种类）。 |
 | 324 | 需求 626 第 6 项（融合光环给盟友，只 PnP）：`fork_auraeffect` 加选填列 `Local`（生物整数变量名）：该变量大于 0 的生物就带这个光环（可单独用，也可与 Feat／Template／Variant 并用，全部成立才算）。魂能系统塑形并链接融合时设变量、撤回时清零，光环就跟着有无；效果、半径、目标、周期同 588。没有新脚本函数。 |
@@ -913,6 +916,13 @@
 | `OpenWinter.CreatureWeight` | 生物 | 体重，磅（需求 596）。包装 `OW_CreatureWeight` |
 | `OpenWinter.GroundSlope` | 生物 | 面向前方的坡度，百分比，上坡为正（需求 596 第 3 项）。包装 `OW_GroundSlope` |
 | `OpenWinter.Leap` | 生物、东（米）、北（米）、种类 | 跳跃或沿墙跑，返回走的米数（需求 613）。包装 `OW_Leap` |
+| `OpenWinter.ResonanceJoin` | 领袖、成员 | 加入共鸣组，返回 1（需求 597）。包装 `OW_ResonanceJoin` |
+| `OpenWinter.ResonanceLeave` | 生物 | 主动离开。包装 `OW_ResonanceLeave` |
+| `OpenWinter.ResonanceLeader` | 生物 | 组的领袖。包装 `OW_ResonanceLeader` |
+| `OpenWinter.ResonanceAssign` | 领袖、从、到、属性、点数 | 分配属性伤害，返回移动的点数。包装 `OW_ResonanceAssign` |
+| `OpenWinter.LavaTouch` | 生物、等级 | 这一轮碰到熔岩（1 接触、2 浸入）。包装 `OW_LavaTouch` |
+| `OpenWinter.SongBegin` | 生物、歌曲标签 | 开始表演歌曲，返回 1（需求 610）。包装 `OW_SongBegin` |
+| `OpenWinter.SongEnd` | 生物 | 停止歌曲。包装 `OW_SongEnd` |
 | `OpenWinter.DetectConeBegin` | 施法者、种类、法术、回合数、距离、锥角、旗标 | 开始侦测锥，返回 1（需求 597）。包装 `OW_DetectConeBegin` |
 | `OpenWinter.DetectConeTurn` | 施法者、朝向 | 转向并从第 1 轮重来。包装 `OW_DetectConeTurn` |
 | `OpenWinter.DetectConeEnd` | 施法者 | 结束侦测。包装 `OW_DetectConeEnd` |
@@ -2394,6 +2404,13 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_FLY` | 离地高度（分米），0＝在地面 |
 | `OW_MOTION` | 画面上的动作状态，脚本指定：1 飞行、2 游泳、3 攀爬、4 被擒抱，-1＝一律不显示；没设（0）＝引擎自己算（被擒抱 → 贴天花板算攀爬 → 飞行 → 游泳）。只影响客户端播哪套动作，不改体型（`Phenotype`）、不进存档。经典规则下也生效 |
 | `OW_WATERWALK` | 生物：非 0＝能在水面行走（接口 302，见“水面行走”） |
+| `OW_SONG` | 生物（字符串）：正在表演的歌曲标签（`fork_song`，需求 610）；`OW_SONG_START`（整数）：开始的世界秒 |
+| `OW_LAVA` | 触发区／圈／区域（整数）：1 接触熔岩、2 浸入熔岩（需求 597 第 12 项） |
+| `OW_LAVA_TOUCH` | 生物（整数）：脚本说这一轮碰到熔岩的等级，下一轮检查后清掉 |
+| `OW_LAVA_AFTER`、`OW_LAVA_DICE` | 生物（整数）：离开熔岩后还要受伤几轮、每轮几个 d6 |
+| `OW_ENV_HALF` | 生物（整数）：大于 0 时环境伤害（熔岩）减半（身体适应） |
+| `OW_RES_MEMBERS` | 生物（字符串）：共鸣组领袖身上，成员对象号用 `;` 隔开（需求 597 第 10 项） |
+| `OW_RES_LEADER` | 生物（对象）：共鸣组成员身上，领袖是谁 |
 | `OW_LEAP_FEET` | 生物（整数）：一跳最远尺数（立定跳远；`fork_feat_move` Kind Leap 加上去，需求 613） |
 | `OW_LEAP_RISE_FEET` | 生物（整数）：跳上去的地面最多高出脚下几尺（屋顶跳跃；Kind Rise） |
 | `OW_WALLRUN_FEET` | 生物（整数）：沿墙跑一次最远几尺（飞檐走壁；Kind WallRun） |
@@ -3616,7 +3633,8 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 | `fork_abilityfocus` | Feat Ability Bonus | 能力专攻：有该专长时给特殊能力 Ability（名字自定，如 SLIME、ENSLAVE）的豁免 DC 加 Bonus（空＝2）（C# `ForkAboleth.DcBonus`） |
 | `fork_craftcost` | Feat Kind Percent | 有该专长时制造 Kind（如 ABOLETH_GLYPH）的金币与经验变成 Percent%，多个相乘（C# `ForkAboleth.CostPercent`） |
 | `fork_aura` | Feat Aoe Feet Enter Heartbeat Exit Pnp | 有 Feat 专长的生物常驻 vfx_persistent 第 Aoe 列的区域效果，半径 Feet 尺，三个脚本空着用原列的；Pnp＝1 只在 PnP（C# `ForkAuras.Poll`） |
-| `fork_auraeffect` | Label Feat Template Local Radius Target Save SaveType DC Effect Param Period | 常驻光环（需求 588，`ForkAuraTable`，只 PnP）：有 Feat 专长或 Template 模板的生物周围 Radius 尺内、Target 指的生物，按 Period 受 Effect 的影响，写法见 ApiLevel 304 |
+| `fork_auraeffect` | Label Feat Template Local Song Radius Target Save SaveType DC Effect Param Period | 常驻光环（需求 588，`ForkAuraTable`，只 PnP）：有 Feat 专长或 Template 模板的生物周围 Radius 尺内、Target 指的生物，按 Period 受 Effect 的影响，写法见 ApiLevel 304 |
+| `fork_song` | Label Feat Skill Rank Rounds | 持续表演的歌曲（需求 610，`ForkSong`，只 PnP）：写法见 ApiLevel 329 |
 | `fork_template_cond` | Template Cond Kind Param Period Penalty | 模板效果附条件（需求 589，`ForkTemplateCond`，只 PnP）：条件成立时模板才有这效果；`need:名字` 是要定期满足的需求，写法见 ApiLevel 305 |
 | `fork_companion_mod` | Variant Assoc Row Stat Value Param | 职业变体改伙伴、魔宠（需求 603，`ForkCompanionMod`，只 PnP）：写法见 ApiLevel 313 |
 | `fork_feat_move` | Feat Kind Feet Cond | 专长给的游泳、攀爬、掘地、陆地速度（需求 613，`ForkFeatMove`，只 PnP）：写法见 ApiLevel 315 |

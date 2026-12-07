@@ -69,6 +69,52 @@ public static partial class OpenWinterPlugin
         n.Push(1);
     }
 
+    /// <summary>ResonanceJoin (push the leader, the member; pops 1 joined): request 597 item 10, <see cref="ForkResonance"/>.</summary>
+    [NwnxFunc("OpenWinter", "ResonanceJoin")]
+    static void ResonanceJoin(NwnxCall n)
+    {
+        var member = n.PopObject<Creature>();
+        n.Push(n.PopObject<Creature>() is { } leader && member != null && ForkResonance.Join(n.World, leader, member) ? 1 : 0);
+    }
+
+    /// <summary>ResonanceLeave (push the creature; pops 1 if it left, or the group ended when it led).</summary>
+    [NwnxFunc("OpenWinter", "ResonanceLeave")]
+    static void ResonanceLeave(NwnxCall n) => n.Push(n.PopObject<Creature>() is { } c && ForkResonance.Leave(n.World, c) ? 1 : 0);
+
+    /// <summary>ResonanceLeader (push the creature; pops its group's leader, invalid when in none).</summary>
+    [NwnxFunc("OpenWinter", "ResonanceLeader")]
+    static void ResonanceLeader(NwnxCall n) => n.Push(n.PopObject<Creature>() is { } c && ForkResonance.LeaderOf(n.World, c) is { } l ? l.Id : GameObject.InvalidId);
+
+    /// <summary>ResonanceAssign (push the leader, from, to, the ability, the points; pops how many moved).</summary>
+    [NwnxFunc("OpenWinter", "ResonanceAssign")]
+    static void ResonanceAssign(NwnxCall n)
+    {
+        int points = n.PopInt(), ability = n.PopInt();
+        var to = n.PopObject<Creature>(); var from = n.PopObject<Creature>();
+        n.Push(n.PopObject<Creature>() is { } leader && from != null && to != null ? ForkResonance.Assign(n.World, leader, from, to, ability, points) : 0);
+    }
+
+    /// <summary>LavaTouch (push the creature, the level 1 contact 2 immersed; pops 1): request 597 item 12, <see cref="ForkLava"/>.</summary>
+    [NwnxFunc("OpenWinter", "LavaTouch")]
+    static void LavaTouch(NwnxCall n)
+    {
+        int level = n.PopInt();
+        if (n.PopObject<Creature>() is { } c) ForkLava.Touch(c, level);
+        n.Push(1);
+    }
+
+    /// <summary>SongBegin (push the creature, the song's label; pops 1 begun): request 610, <see cref="ForkSong"/>.</summary>
+    [NwnxFunc("OpenWinter", "SongBegin")]
+    static void SongBegin(NwnxCall n)
+    {
+        string label = n.PopString();
+        n.Push(n.PopObject<Creature>() is { } c && n.World.System<ForkSong>().Begin(c, label) ? 1 : 0);
+    }
+
+    /// <summary>SongEnd (push the creature; pops 1 if it was performing).</summary>
+    [NwnxFunc("OpenWinter", "SongEnd")]
+    static void SongEnd(NwnxCall n) => n.Push(n.PopObject<Creature>() is { } c && n.World.System<ForkSong>().End(c) ? 1 : 0);
+
     /// <summary>MoveBody (push the thing, the metres east, the metres north; pops how far it went in metres): request 597 item 20, <see cref="ForkTelekinesis"/>.</summary>
     [NwnxFunc("OpenWinter", "MoveBody")]
     static void MoveBody(NwnxCall n)
