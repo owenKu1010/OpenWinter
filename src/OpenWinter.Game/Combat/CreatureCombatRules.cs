@@ -515,7 +515,7 @@ public sealed partial class CreatureCombatRules : ICombatRules
 
     /// <summary>A weapon's properties as this attack uses them (one end of a double weapon whose ends differ).</summary>
     public IEnumerable<ItemProperty> Props(AttackContext a, Item? item) =>
-        (item == null ? [] : ForkClassRules.EndProperties(_w, a.Attacker, item, a.OffHand, a.ExtraAttack)).Concat(KensaiRules.FistProperties(a)).Concat(SoulbowRules.Properties(a, item)).Concat(SoulknifeRules.Properties(a, item));
+        (item == null ? [] : ForkClassRules.EndProperties(_w, a.Attacker, item, a.OffHand, a.ExtraAttack)).Concat(KensaiRules.FistProperties(a)).Concat(OpenWinter.Game.Rules.ForkMagicFang.Properties(a)).Concat(SoulbowRules.Properties(a, item)).Concat(SoulknifeRules.Properties(a, item));
 
     /// <summary>The item whose weapon properties (enhancement, attack and damage bonuses, keen) an attack uses: the weapon, or gloves for an unarmed strike.</summary>
     public Item? WeaponItem(AttackContext a) => a.Weapon ?? (a.Attacker.Equipment.GetValueOrDefault(EquipSlot.Arms) is { BaseItem: CombatK.BaseGloves } g ? g : null);
