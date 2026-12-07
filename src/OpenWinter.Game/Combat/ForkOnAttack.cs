@@ -110,7 +110,7 @@ public sealed class ForkOnAttackSystem : IWorldSystem
             if (script.Length > 0 && _world.Scripts == null) continue;
             if (_ready.TryGetValue(key, out var at) && _world.GameTime < at) continue;
             _ready[key] = _world.GameTime + (cooldown > 0 ? cooldown : when is WhenStruck or WhenCritStruck ? 0 : CombatSystem.RoundSeconds);
-            if (script.Length == 0) { FrightfulPresence(c, row); ran++; continue; }
+            if (script.Length == 0) { if (c.Locals.Ints.GetValueOrDefault(ForkRebirth.ProtoLocal) == 0) { FrightfulPresence(c, row); ran++; } continue; }   // request 731 (3)
             c.Locals.Objects[TargetLocal] = foe?.Id ?? GameObject.InvalidId;
             c.Locals.Ints[EventLocal] = when;
             if (when is WhenHit or WhenStruck or WhenCritStruck) { c.Locals.Ints[DamageLocal] = dealt; c.Locals.Ints[CritLocal] = critical ? 1 : negated ? 2 : 0; c.Locals.Ints[SlotLocal] = slot; c.Locals.Ints[DamageTypeLocal] = damageType; }

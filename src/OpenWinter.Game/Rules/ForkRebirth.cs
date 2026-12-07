@@ -37,7 +37,7 @@ namespace OpenWinter.Game.Rules;
 /// locals (<see cref="DaysLocal"/>, <see cref="DcLocal"/>, <see cref="HomeLocal"/>, <see cref="AnchorLocal"/>) win over its row.
 /// </para>
 /// </summary>
-public sealed class ForkRebirth : IWorldSystem
+public sealed partial class ForkRebirth : IWorldSystem
 {
     public const string AnchorLocal = "OW_REBIRTH_ANCHOR", DaysLocal = "OW_REBIRTH_DAYS", AtLocal = "OW_REBIRTH_AT", Event = "OW_ON_REBIRTH";
     public const string FreeLocal = "OW_REBIRTH_FREE", NoRebirthLocal = "OW_REBIRTH_NEVER", DcLocal = "OW_REBIRTH_DC", HomeLocal = "OW_REBIRTH_HOME", Table = "fork_rebirth";
@@ -81,7 +81,7 @@ public sealed class ForkRebirth : IWorldSystem
     }
 
     /// <summary>What a creature's death is to bring back: where from (an object's tag, or "" none), the dice of days, the level check, the home tag.</summary>
-    sealed record Plan(string Anchor, string Days, int Dc, string Home, int Hours = 0, int PlayerHours = 0);
+    sealed record Plan(string Anchor, string Days, int Dc, string Home, int Hours = 0, int PlayerHours = 0, bool Possesses = false);
 
     static Plan? PlanOf(World w, Creature c)
     {
@@ -89,6 +89,13 @@ public sealed class ForkRebirth : IWorldSystem
         string home = c.Locals.Strings.GetValueOrDefault(HomeLocal) ?? "";
         bool free = c.Locals.Ints.GetValueOrDefault(FreeLocal) == 1;
         int dc = c.Locals.Ints.GetValueOrDefault(DcLocal), hours = 0, playerHours = 0;
+        bool possesses = false;
+        if (w.Resources.TwoDA(Table) is { RowCount: > 0 } ways && Array.IndexOf(ways.Columns, "Possess") >= 0)   // request 731 (3), whoever bound it
+        {
+            var taken = ForkTemplates.Of(c);
+            for (int r = 0; r < ways.RowCount; r++)
+                if (Cell(ways, r, "Possess") == "1" && taken.Contains(ways.Get(r, "Template").Trim(), StringComparer.OrdinalIgnoreCase)) possesses = true;
+        }
         if (anchor.Length == 0 && !free && w.Resources.TwoDA(Table) is { RowCount: > 0 } rows)
         {
             var mine = ForkTemplates.Of(c);
@@ -109,7 +116,7 @@ public sealed class ForkRebirth : IWorldSystem
             if (anchor.Length == 0 && !free) return null;
         }
         else if (anchor.Length == 0 && !free) return null;
-        return new Plan(anchor, days.Length == 0 ? DefaultDays : days, dc, home, hours, playerHours);
+        return new Plan(anchor, days.Length == 0 ? DefaultDays : days, dc, home, hours, playerHours, possesses && anchor.Length > 0);
     }
 
     static string Cell(Aurora.Formats.TwoDA t, int row, string column) =>
@@ -134,6 +141,7 @@ public sealed class ForkRebirth : IWorldSystem
     public static void Died(World w, Creature c)
     {
         bool player = c.IsPC || c.Player != null;
+        EndProto(w, c);   // request 731 (3): it dies as itself
         if (player && c.Locals.Strings.Remove(AtLocal)) c.Locals.Touch(AtLocal);   // an earlier death's wait is over
         if (!ForkRaceGaps.Tabletop(w) || c.Locals.Ints.GetValueOrDefault(NoRebirthLocal) != 0)
         {
@@ -147,6 +155,15 @@ public sealed class ForkRebirth : IWorldSystem
             c.Locals.Strings[AnchorLocal] = plan.Anchor;           // a row's "{tag}_phylactery" is the creature's from now on
         }
         else if (plan.Dc > 0 && ForkGraft.Roll("1d20") + ForkMonsterClass.HitDice(w, c) < plan.Dc) return;   // the level check failed: it is gone for good
+        if (plan.Possesses)   // the spirit looks for a body from the next round on
+        {
+            if (!player) c.IsDestroyable = false;
+            c.Locals.Strings[AtLocal] = (w.Clock.TotalMs + RoundMs).ToString();
+            c.Locals.Touch(AtLocal);
+            if (player) w.Output?.SendMessage(c, "Your spirit is in your phylactery, looking for a body.");
+            w.System<ForkRebirth>()._pending.Add(c.Id);
+            return;
+        }
         int days = Math.Max(1, ForkGraft.Roll(plan.Days));
         if (!player) c.IsDestroyable = false;                      // the corpse stays: it is what the new body is made from
         long wait = player && plan.PlayerHours > 0 ? plan.PlayerHours : plan.Hours > 0 ? plan.Hours : days * 24L;
@@ -177,7 +194,11 @@ public sealed class ForkRebirth : IWorldSystem
         {
             _find = FindEvery;
             foreach (var c in _w.AllObjects.OfType<Creature>())
+            {
                 if (c.IsDead && c.Locals.Strings.ContainsKey(AtLocal)) _pending.Add(c.Id);
+                if (c.Locals.Ints.ContainsKey(ProtoLocal)) _proto.Add(c.Id);
+            }
+            StepProto();
         }
         if (_pending.Count == 0 || (_wait -= dt) > 0) return;
         _wait = Every;
@@ -186,7 +207,8 @@ public sealed class ForkRebirth : IWorldSystem
             if (_w.Get<Creature>(id) is not { IsDead: true } corpse || !corpse.Locals.Strings.ContainsKey(AtLocal)) { _pending.Remove(id); continue; }
             if (_w.Clock.TotalMs < Due(corpse)) continue;
             _pending.Remove(id);
-            Rise(corpse);
+            if (PlanOf(_w, corpse) is { Possesses: true } spirit) { corpse.Locals.Strings.Remove(AtLocal); Seek(corpse, spirit); }
+            else Rise(corpse);
         }
     }
 
@@ -207,19 +229,25 @@ public sealed class ForkRebirth : IWorldSystem
             if (at.Area == null) { Unbind(corpse); return; }
         }
         var spot = new Location(at.Area!.Id, at.Position + (at == corpse ? new Vector3(0.8f, 0, 0) : Vector3.Zero), at.FacingDegrees);
+        Stand(corpse, spot, anchor);
+    }
+
+    /// <summary>The creature stands up at the spot: a player in its own body, another as a fresh copy of the corpse with nothing carried.</summary>
+    Creature? Stand(Creature corpse, Location spot, GameObject? anchor, bool proto = false)
+    {
         if (corpse.IsPC || corpse.Player != null)
         {
             HitPoints.Resurrect(_w, corpse);
-            if (corpse.IsDead) return;
-            if (plan is not { Hours: > 0 }) corpse.CurrentHitPoints = corpse.MaxHitPoints;
-            if (at != corpse) _w.Jump(corpse, spot);
+            if (corpse.IsDead) return null;
+            if (PlanOf(_w, corpse) is not { Hours: > 0 }) corpse.CurrentHitPoints = corpse.MaxHitPoints;
+            if (spot.Position != corpse.Position || spot.Area != corpse.Area?.Id) _w.Jump(corpse, spot);
             _w.MarkChanged(corpse);
-            var back = NwnxEvent.Begin(_w, Event, corpse)?.Add("CORPSE", corpse);
+            var back = proto ? null : NwnxEvent.Begin(_w, Event, corpse)?.Add("CORPSE", corpse);
             if (anchor != null) back?.Add("ANCHOR", anchor);
             back?.Fire();
-            return;
+            return corpse;
         }
-        if (_w.Inventory.CopyObject(corpse, spot, null, corpse.Tag, copyLocalState: true) is not Creature body) return;
+        if (_w.Inventory.CopyObject(corpse, spot, null, corpse.Tag, copyLocalState: true) is not Creature body) return null;
         Unbind(corpse);                                            // the old one is no longer bound; the new one is
         body.Locals.Strings.Remove(AtLocal);
         body.IsDead = false;
@@ -230,9 +258,10 @@ public sealed class ForkRebirth : IWorldSystem
         body.Gold = 0;
         body.CurrentHitPoints = body.MaxHitPoints;
         _w.MarkChanged(body);
-        var ev = NwnxEvent.Begin(_w, Event, body)?.Add("CORPSE", corpse);
+        var ev = proto ? null : NwnxEvent.Begin(_w, Event, body)?.Add("CORPSE", corpse);
         if (anchor != null) ev?.Add("ANCHOR", anchor);
         ev?.Fire();
+        return body;
     }
 
     static void Unbind(Creature corpse)
