@@ -9544,3 +9544,10 @@ This feat is chosen for another ability, not the eldritch blast.	这个专长选
 The metamagic throw failed: no uses left today, the blast too high a level (the essence or shape at most half your invoker level less 2, less 4 to quicken), or already quickened this round.	没能用超魔施放：今天的次数用完、魔焰环数太高（异变或塑形的环数最多祈唤者等级÷2−2，瞬发−4），或这一轮已经瞬发过。
 Choose the kind of dragon.	请选择是哪一种龙。
 Which dragon	龙的种类
+Temples identify relics	神殿代鉴定圣物
+On: a temple servant the module marks identifies a relic for 110 gold (the project's own price, not from the books). Your own Lore check still works.	开启：模组指定的神殿侍者收 110 金币代为鉴定圣物（价格是本作自定，并非原书）。自己用学识检定鉴定照旧可用。
+Temple identification	神殿鉴定
+The temple identifies one relic for {0} gold. This price is not from the books.	神殿收取 {0} 金币鉴定一件圣物。此价格并非原书所定。
+You carry no unidentified relic.	你身上没有未鉴定的圣物。
+You are too far from the temple servant.	你离神殿侍者太远了。
+The relic is identified.	圣物已鉴定。

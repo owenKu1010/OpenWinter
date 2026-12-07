@@ -413,6 +413,22 @@ static class EnchantRequests
         if (SpecialItemMaking.Begin(r.World, r.Player, r.Str("item"))) r.World.Output?.Notify("enchant-started", r.Player, new { item = 0 }, r.Player);
     }
 
+    // ------------------------------------------------------------------ a temple identifies relics
+
+    /// <summary>The page of a temple servant: the unidentified relics by their kind only, so nothing is given away.</summary>
+    internal static void OpenTemple(World w, Creature pc, Creature npc)
+    {
+        var items = TempleIdentify.Relics(w, pc).Select(i => new { id = i.Id, name = w.Resources.Talk.Get((uint)w.Resources.TwoDA("baseitems").GetInt((int)i.BaseItem, "Name", 0)) }).ToArray();
+        w.Output?.Notify("temple-open", pc, new { npc = npc.Id, fee = TempleIdentify.Fee, items }, pc);
+    }
+
+    [ClientRequest("temple-identify")]
+    static void TempleIdentifyItem(Request r)
+    {
+        var npc = r.Obj<Creature>("npc");
+        if (TempleIdentify.Identify(r.World, r.Player, npc, r.Obj<Item>("item")) && npc != null) OpenTemple(r.World, r.Player, npc);
+    }
+
     // ------------------------------------------------------------------ lich's phylactery
 
     [ClientRequest("phylactery-open")]

@@ -569,4 +569,14 @@ public class ItemEnchantingTests
         Assert.Contains("Choose the item to make.", SpecialItemMaking.Evaluate(w, maker, "").Problems);
         Assert.Empty(SpecialItemMaking.Recipes(w));
     }
+
+    [Fact]
+    public void ATempleIdentifiesNothingUntilTheRuleAndTheMarkAreThere()
+    {
+        var w = Make();
+        var maker = Maker(w);
+        Assert.False(TempleIdentify.Offers(w, maker));
+        Assert.False(TempleIdentify.Identify(w, maker, null, null));
+        Assert.True(World.PnpOptIn(PnpRule.TempleRelicIdentify));
+    }
 }
