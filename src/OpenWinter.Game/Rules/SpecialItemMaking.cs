@@ -10,7 +10,7 @@ namespace OpenWinter.Game.Rules;
 /// the Lords of Madness azure sigil). The recipes are the rows of fork_specialitem.2da: Label, Name, Price, CL, Spells (labels of spells.2da, each as
 /// <c>label:uses</c>, uses 0 = at will, n = n a day; the maker needs every one of them at hand), Maker (who may make it: <c>race:X</c> and <c>class:X</c> tokens, any one of them
 /// is enough; a token the game has no row for is left out, and with none that resolves anyone may), Feat (a feat.2da LABEL; empty = Craft Wondrous Item), Days (empty =
-/// a day for each 1,000 gp), Blueprint (a .uti resref for the body, e.g. an amulet; empty = the wand shell), Locals (<c>NAME:value</c> pairs set on the item; a whole number is an integer local, anything else a string). A spell written <c>label:-</c> is needed to make it but not put on it. The maker pays half in gold and 1/25 in XP. The recipe is listed only when every spell of it has a row in the game. The item is made on the
+/// a day for each 1,000 gp), Blueprint (a .uti resref for the body, e.g. an amulet; empty = the wand shell), Locals (<c>NAME:value</c> pairs set on the item; a whole number is an integer local, anything else a string). Forms of one power are written <c>a|b:uses</c>. A spell written <c>label:-</c> is needed to make it but not put on it. The maker pays half in gold and 1/25 in XP. The recipe is listed only when every spell of it has a row in the game. The item is made on the
 /// wand shell with those spells as its properties (Cast Spell, iprp_chargecost row 7 + uses) and the table's name; <c>OW_SPECIAL</c> holds the label, so a
 /// class prerequisite (interface 627: "made an iceheart") can find it. Not done: effects that are not spells (the greater iceheart's cold each round and its
 /// winter at dusk), what the book says the item does when carried.
@@ -24,7 +24,7 @@ public static class SpecialItemMaking
     public const int UnlimitedValue = 7, UniquePowerRow = 335;
     public const string PoolLocal = "OW_PSI_POOL", PoolMaxLocal = "OW_PSI_POOL_MAX";
 
-    public sealed record Recipe(string Label, string Name, int Price, int CasterLevel, List<(int Spell, int Uses)> Spells, string Maker, string Feat, int Days, string Blueprint, string Locals, bool Psionic = false);
+    public sealed record Recipe(string Label, string Name, int Price, int CasterLevel, List<(int Spell, int Uses)> Spells, string Maker, string Feat, int Days, string Blueprint, string Locals, bool Psionic = false, List<int[]>? Needs = null);
 
     public sealed record Plan(decimal Market, int Gold, int Xp, int Days, int CasterLevel, List<int[]> Groups, List<int[]> Missing, List<string> Problems);
 
@@ -40,20 +40,22 @@ public static class SpecialItemMaking
                 if (t.Get(r, "Label") is not { Length: > 0 } label || t.GetInt(r, "Price", 0) <= 0) continue;
                 var list2 = new List<(int, int)>();
                 bool ok = true;
+                var needs = new List<int[]>();   // "a|b:uses" = the forms of one power: any of them will do to make it, all go on the item
                 foreach (var tok in Cell(t, r, "Spells").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
                 {
                     var parts = tok.Split(':');
-                    int row = int.TryParse(parts[0], out var n) ? n : spells.Find("Label", parts[0]);
                     int uses = parts.Length > 1 ? (parts[1] == "-" ? -1 : int.TryParse(parts[1], out var u) ? Math.Clamp(u, 0, 5) : 0) : 0;
-                    if (row < 0) { ok = false; break; }
-                    list2.Add((row, uses));
+                    var forms = parts[0].Split('|', StringSplitOptions.TrimEntries).Select(x => int.TryParse(x, out var n) ? n : spells.Find("Label", x)).ToArray();
+                    if (forms.Any(row => row < 0)) { ok = false; break; }
+                    needs.Add(forms);
+                    foreach (var row in forms) list2.Add((row, uses));
                 }
                 bool psionic = Array.IndexOf(t.Columns, "Psionic") >= 0 && t.GetInt(r, "Psionic", 0) == 1;
                 // a psionic item shows only when every power it would carry has an item property row, or it would come out empty
                 if (psionic && list2.Any(x => x.Item2 >= 0 && ItemCreation.SpellRow(w, x.Item1, t.GetInt(r, "CL", 1)) < 0)) ok = false;
                 if (!ok || (list2.Count == 0 && !Cell(t, r, "Locals").Contains(PoolMaxLocal))) continue;
                 list.Add(new Recipe(label, Cell(t, r, "Name") is { Length: > 0 } nm ? nm : label, t.GetInt(r, "Price", 0), t.GetInt(r, "CL", 1), list2,
-                    Cell(t, r, "Maker"), Cell(t, r, "Feat"), t.GetInt(r, "Days", -1), Cell(t, r, "Blueprint"), Cell(t, r, "Locals"), psionic));
+                    Cell(t, r, "Maker"), Cell(t, r, "Feat"), t.GetInt(r, "Days", -1), Cell(t, r, "Blueprint"), Cell(t, r, "Locals"), psionic, needs));
             }
         }
         catch (Exception) { list.Clear(); }
@@ -105,9 +107,9 @@ public static class SpecialItemMaking
         if (!MayMake(w, maker, rec)) why.Add("Only those of its own people can make this.");
         if (maker.Gold < q.Gold) why.Add($"You need {q.Gold} gold.");
         if (q.Xp > 0 && maker.Experience - q.Xp < ItemCrafting.XpFloor(w, maker)) why.Add($"You would lose a level; making it takes {q.Xp} XP.");
-        var groups = rec.Spells.Select(x => new[] { x.Spell }).ToList();
+        var groups = rec.Needs ?? [];
         var known = rec.Psionic ? PsionicItemMaking.Known(w, maker).Select(p => p.Spell).ToHashSet() : [];
-        var missing = groups.Where(g => rec.Psionic ? !known.Contains(g[0]) : !w.System<ItemCreationJobs>().CanCast(maker, g[0])).ToList();
+        var missing = groups.Where(g => !g.Any(sp => rec.Psionic ? known.Contains(sp) : w.System<ItemCreationJobs>().CanCast(maker, sp))).ToList();
         if (missing.Count > 0) why.Add(rec.Psionic ? "A power it needs isn't one you know." : "A spell it needs isn't at hand.");
         return new Plan(rec.Price, q.Gold, q.Xp, q.Days, rec.CasterLevel, groups, missing, why);
     }
