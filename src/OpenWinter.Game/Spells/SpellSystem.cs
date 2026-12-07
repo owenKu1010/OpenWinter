@@ -156,6 +156,7 @@ public sealed partial class SpellSystem : IWorldSystem
         var locals = caster is Creature lc && info.CastItem == GameObject.InvalidId
             ? Rules.ForkRaceWords.ImpactLocals(_world, lc, info, full).Where(l => l.Local is not (DcLocal or PenetrationLocal)).ToList().ConvertAll(l => Rules.CreatureRules.AddToLocal(lc, l.Local, l.Amount)) : null;
         var shown = ShowImpact(caster, info);
+        using var onItem = Rules.ForkMetaMagic.ShowItemMeta(caster, info);
         var outerCast = _running;
         _running = PushContext(caster.Id, info.SpellId, Rules.ForkMetaMagic.EngineEmpowers(full), critical, Rules.ForkMetaMagic.Classic(_world) ? 0 : Rules.ForkMetaMagic.ExaltedKind(full));
         bool preDone = info.PreCastDone && caster.Locals.Ints.TryAdd(Rules.ForkPreCast.DoneLocal, info.SpellId);
@@ -208,6 +209,7 @@ public sealed partial class SpellSystem : IWorldSystem
         int spell = iprp.GetInt(iprpSpell, "SpellIndex", -1);
         if (spell < 0) return;
         int level = iprp.GetInt(iprpSpell, "InnateLvl", SpellTable.Innate(_world, spell));
+        level = Math.Min(Math.Max(9, level), level + Rules.ForkMetaMagic.HeightenBy(metaMagic));   // Heighten Spell on a trigger: a higher level, a higher DC
         var info = new SpellCastInfo
         {
             SpellId = spell,

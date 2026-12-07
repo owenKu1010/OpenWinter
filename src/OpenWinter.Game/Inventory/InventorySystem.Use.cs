@@ -120,6 +120,12 @@ public sealed partial class InventorySystem
         else if (impact.Length > 0)
         {
             // The spell system runs the impact script with the item's caster level and spell context.
+            // request 624 item 5: a hellfire infusion waits for the next wand, staff or the like, not a potion or a scroll
+            if (user is Creature infused && ItemRules.SpellStyle(item.BaseItem) == ItemRules.SpellItemStyle.Ordinary)
+            {
+                int infusion = OpenWinter.Game.Rules.ForkHellfire.TakeInfusion(infused);
+                if ((OpenWinter.Game.Rules.ForkMetaMagic.Base(triggerMeta) & OpenWinter.Game.Rules.ForkMetaMagic.Base(infusion)) == 0) triggerMeta |= infusion;   // not twice: their numbers would mix
+            }
             _world.System<Spells.SpellSystem>().CastFromItem(user, item, prop.SubType, targetObj, targetLoc, triggerMeta);
         }
 

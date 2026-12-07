@@ -202,7 +202,7 @@ public sealed partial class SpellSystem
         string? own = power ? impactScript : null;
         // Elemental Specialty: a savant's own spells deal the savant's energy, whatever the spell or its metamagic says.
         int savant = item == null && impactScript == null && info.FeatId < 0 ? Combat.SavantRules.SpellEnergy(_world, caster) : 0;
-        if (item != null || impactScript != null && !power || info.FeatId >= 0 || caster is not Creature || !ForkMetaMagic.IsStaged(meta) || ForkMetaMagic.Classic(_world))
+        if (impactScript != null && !power || info.FeatId >= 0 || caster is not Creature || !ForkMetaMagic.IsStaged(meta) || ForkMetaMagic.Classic(_world))
         {
             int outer = EnergyOverride;
             if (savant != 0) EnergyOverride = savant;
@@ -226,9 +226,9 @@ public sealed partial class SpellSystem
             {
                 DamageSeen = false;
                 int extra = (flags & ForkMetaMagic.SplitRay) != 0 ? 1 : 0;
-                Volley(c, info.Copy(), null, extra, own);
+                Volley(c, info.Copy(), item, extra, own);   // a wand's or staff's trigger metamagic is staged like a slot's
                 bool damaging = DamageSeen;
-                if ((flags & ForkMetaMagic.Twin) != 0) Volley(c, info.Copy(), null, extra, own);
+                if ((flags & ForkMetaMagic.Twin) != 0) Volley(c, info.Copy(), item, extra, own);
                 if ((flags & ForkMetaMagic.Chain) != 0) Chain(c, info, damaging, own);
             }
             finally { EnergyOverride = outerEnergy; }

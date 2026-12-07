@@ -143,6 +143,42 @@ public static partial class ForkMetaMagic
     public static float VisualScale(World w, float scale) =>
         (w.System<Spells.SpellSystem>().ImpactMeta & Widen) != 0 ? (scale > 0 ? scale : 1f) * 2f : scale;
 
+    /// <summary>
+    /// PRC8's scripts don't ask GetMetaMagicFeat about a spell from an item: they read the item's own properties and this
+    /// local on the caster. The metamagic the engine puts on an item cast (a wand's or staff's trigger, an infusion) is
+    /// added to it while the impact script runs, and the local is put back after.
+    /// </summary>
+    public const string PrcAdjustmentLocal = "PRC_METAMAGIC_ADJUSTMENT";
+
+    internal static IDisposable? ShowItemMeta(GameObject caster, SpellCastInfo info)
+    {
+        int bits = info.MetaMagic & 63;   // what the script is shown: the six original ones
+        if (bits == 0 || info.CastItem == GameObject.InvalidId || caster is not Creature c) return null;
+        return new ItemMeta(c, bits);
+    }
+
+    sealed class ItemMeta : IDisposable
+    {
+        readonly Creature _c;
+        readonly bool _had;
+        readonly int _old;
+
+        public ItemMeta(Creature c, int bits)
+        {
+            _c = c;
+            _had = c.Locals.Ints.TryGetValue(PrcAdjustmentLocal, out _old);
+            Set(_old | bits);
+        }
+
+        void Set(int value) { _c.Locals.Ints[PrcAdjustmentLocal] = value; _c.Locals.Touch(PrcAdjustmentLocal); }
+
+        public void Dispose()
+        {
+            if (_had) Set(_old);
+            else { _c.Locals.Ints.Remove(PrcAdjustmentLocal); _c.Locals.Touch(PrcAdjustmentLocal); }
+        }
+    }
+
     /// <summary>The module local OW_RULES_CLASSIC (1): the original game's metamagic only.</summary>
     public static bool Classic(World w) => w.Module.Locals.Ints.GetValueOrDefault(Skills.SkillSystem.ClassicRulesVariable) != 0;
 
