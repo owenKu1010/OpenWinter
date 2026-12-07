@@ -41,7 +41,30 @@ public static class HitPoints
     /// The hit points at which a creature is dead rather than dying: -10, or for player characters the limit
     /// NWNX_TWEAKS_PLAYER_DYING_HP_LIMIT sets. A death leaves one below it, and a blow past that is a spectacular one.
     /// </summary>
-    public static int DeathThreshold(World world, Creature c) => c.IsPC ? Nwnx.Plugins.NwnxTweaks.Of(world).PlayerDyingHpLimit : PlayerDeathThreshold;
+    public static int DeathThreshold(World world, Creature c) =>
+        (c.IsPC ? Nwnx.Plugins.NwnxTweaks.Of(world).PlayerDyingHpLimit : PlayerDeathThreshold) - (Combat.ForkClassRules.Pnp(world) ? Math.Max(0, c.Locals.Ints.GetValueOrDefault(DeathLowerLocal)) : 0);
+
+    /// <summary>
+    /// Request 626 item 4: creature local int, how many points lower than usual the creature's death threshold is (the soul meld's Rage Claws: 3 for each point of essentia; tabletop rules only).
+    /// A script that changes it calls <see cref="Recheck"/> (NWNX OpenWinter.RecheckDeath) so a creature that is now below the new threshold dies. The "on its feet and fighting until the threshold" half is <see cref="ForkFerocity.Local"/> (OW_FEROCITY 1), already there.
+    /// </summary>
+    public const string DeathLowerLocal = "OW_DEATH_LOWER";
+
+    /// <summary>Whether a creature below its death threshold dies now (after the threshold was raised again). True when it died.</summary>
+    public static bool Recheck(World world, Creature c)
+    {
+        if (c.IsDead || c.Area == null || c.CurrentHitPoints > 0 || c.CurrentHitPoints > DeathThreshold(world, c)) return false;
+        Die(world, c, GameObject.InvalidId);
+        return true;
+    }
+
+    [Nwnx.NwnxFunc("OpenWinter", "RecheckDeath")]
+    static void RecheckDeathCall(Nwnx.NwnxCall n)
+    {
+        var c = n.PopObject<Creature>();
+        n.Push(c != null && Recheck(n.World, c) ? 1 : 0);
+    }
+
     const int PhysicalTypes = 1 | 2 | 4, BaseWeaponDamage = 4096;
 
     /// <summary>

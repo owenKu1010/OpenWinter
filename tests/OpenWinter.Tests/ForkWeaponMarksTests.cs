@@ -53,8 +53,17 @@ public class ForkWeaponMarksTests
         Assert.Null(TurnEconomy.Check(w, c, TurnEconomy.Move, pnp: true));
         TurnEconomy.Note(w, c, TurnEconomy.Move);
         Assert.False(c.Locals.Ints.ContainsKey(TurnEconomy.ExtraMove));
+        Assert.Equal(1, c.Locals.Ints.GetValueOrDefault(TurnEconomy.ExtraMoveUsed));
+        Assert.False(c.Locals.Ints.ContainsKey(TurnEconomy.ExtraSwiftUsed));   // a spent extra move is not a spent extra swift
+        TurnEconomy.Note(w, c, TurnEconomy.Standard);
+        c.Locals.Ints[TurnEconomy.ExtraStandard] = 1;
+        TurnEconomy.Note(w, c, TurnEconomy.Standard);
+        Assert.Equal(1, c.Locals.Ints.GetValueOrDefault(TurnEconomy.ExtraStandardUsed));
+        Assert.False(c.Locals.Ints.ContainsKey(TurnEconomy.ExtraSwiftUsed));
         TurnEconomy.NewRound(c);
         Assert.False(TurnEconomy.Used(c, TurnEconomy.Move));
+        Assert.False(c.Locals.Ints.ContainsKey(TurnEconomy.ExtraMoveUsed));
+        Assert.False(c.Locals.Ints.ContainsKey(TurnEconomy.ExtraStandardUsed));
     }
 }
 

@@ -101,6 +101,9 @@ public sealed partial class CreatureCombatRules
         if (a.Target is Creature t)
             for (int f = CombatK.FeatEpicSelfConcealment50; f >= CombatK.FeatEpicSelfConcealment10; f--)
                 if (Has(t, f)) { int n = (f - CombatK.FeatEpicSelfConcealment10 + 1) * 10; best = Math.Max(best, RI($"EPIC_SELF_CONCEALMENT_{n}", n)); break; }
+        // Request 626 item 3 (tabletop rules): concealment that depends on how far the attacker stands: OW_CONCEAL_FAR (percent) against one more than 5 feet away, OW_CONCEAL_NEAR against one within 5 feet.
+        if (a.Target is Creature misty && ForkClassRules.Pnp(_w))
+            best = Math.Max(best, misty.Locals.Ints.GetValueOrDefault(a.Distance > AdjacentMetres ? ConcealFarLocal : ConcealNearLocal));
         if (ForkAquatic.Conceals(_w, a.Target)) best = Math.Max(best, RI("INK_CLOUD_CONCEALMENT", 50));   // request 374
         if (a.Target is Creature walker) best = Math.Max(best, ForkCloudWalk.Cover(_w, walker));   // a cloud walker is still in the fog it stands on (request 446)
         if (a.Target is Creature dusty) best = Math.Max(best, _w.System<ForkWhirlwind>().Dust(dusty));   // a whirlwind's cloud of dust (request 424)
@@ -117,6 +120,13 @@ public sealed partial class CreatureCombatRules
     }
 
     public const string NaturalCritLocal = "OW_NATURAL_CRIT", NaturalCritMultLocal = "OW_NATURAL_CRITMULT";
+
+    /// <summary>Request 626 item 5: creature local int, a sum of bits: 1 doubles the threat range of its melee weapons, 2 that of its natural attacks and bare hands; one doubling only, never on top of Keen or Improved Critical. Tabletop rules only.</summary>
+    public const string CritDoubleLocal = "OW_CRIT_DOUBLE";
+
+    /// <summary>Request 626 item 3: creature local ints, percent concealment against attackers more than 5 feet away / within 5 feet (the soul meld's Mist Robe). Centre to centre, 2.3 m is the line between the two.</summary>
+    public const string ConcealFarLocal = "OW_CONCEAL_FAR", ConcealNearLocal = "OW_CONCEAL_NEAR";
+    const float AdjacentMetres = 2.3f;
 
     /// <summary>
     /// Threat range (baseitems CritThreat, plus as much again for Improved Critical and again for Keen: they stack in
@@ -145,6 +155,8 @@ public sealed partial class CreatureCombatRules
         {
             range += (keen ? s.CritThreat : 0) + (improved ? s.CritThreat : 0);
         }
+        if (ForkClassRules.Pnp(_w) && !(keen || improved) && c.Locals.Ints.GetValueOrDefault(CritDoubleLocal) is > 0 and var doubling
+            && ((doubling & 1) != 0 && !s.Ranged && !s.Creature && !s.Unarmed || (doubling & 2) != 0 && (s.Creature || s.Unarmed))) range += s.CritThreat;   // 626-5
         int mult = s.CritMult;
         if (WeaponOfChoice(c, s))
         {
