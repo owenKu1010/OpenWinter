@@ -1,6 +1,7 @@
 using System.Text;
 using OpenWinter.Aurora.Resources;
 using OpenWinter.Game;
+using OpenWinter.Game.Combat;
 using OpenWinter.Game.Objects;
 using OpenWinter.Game.Persistence;
 using OpenWinter.Game.Rules;
@@ -129,5 +130,44 @@ public class ForkRequest597Tests
         w.System<EffectSystem>().Apply(ForkEnergyDice.Make(w, 5, 0f, waiting: true), EffectConstants.Of(w).Permanent, pc, 0);
         Assert.Equal(1, ForkEnergyDice.Arm(w, pc));
         Assert.Equal(0, ForkEnergyDice.Arm(w, pc));
+    }
+
+    [DataFact]
+    public void ABreathstealerGivesUpEvenDiceAndTheDragonCannotBreatheForHalfAsManyRounds()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var rogue = f.Join("Thief").Item1.Creature!;
+        var w = f.Server.World;
+        w.Module.Locals.Ints.Remove("OW_RULES_CLASSIC");
+        var dragon = new Creature { Race = 11 };
+        w.Register(dragon);
+        Assert.Equal(0, ForkBreathSteal.Dice(w, rogue, dragon, 6));                 // nothing chosen
+        rogue.Locals.Ints[ForkBreathSteal.Local] = 5;
+        Assert.Equal(4, ForkBreathSteal.Dice(w, rogue, dragon, 6));                 // an odd one over is not given up
+        Assert.Equal(2, ForkBreathSteal.Dice(w, rogue, dragon, 2));                 // no more than it has
+        Assert.Equal(0, ForkBreathSteal.Dice(w, rogue, dragon, 1));                 // two at least
+        Assert.Equal(0, ForkBreathSteal.Dice(w, rogue, new Creature { Race = 6 }, 6));   // only dragons
+        ForkBreathSteal.Delay(w, dragon, 4);
+        Assert.True(ForkBreathSteal.Blocked(w, dragon));
+        float until = dragon.Locals.Floats[ForkBreathSteal.BlockedLocal];
+        ForkBreathSteal.Delay(w, dragon, 2);                                         // a shorter one does not shorten it
+        Assert.Equal(until, dragon.Locals.Floats[ForkBreathSteal.BlockedLocal]);
+        Assert.Equal(w.Time + 12, until, 1);
+    }
+
+    [DataFact]
+    public void PoisonUseHurtsItsUserOnlyUntrained()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var pc = f.Join("Poisoner").Item1.Creature!;
+        var w = f.Server.World;
+        w.Module.Locals.Ints.Remove("OW_RULES_CLASSIC");
+        Assert.False(ForkPoisonUse.Mishap(w, pc, 3, ForkPoisonUse.WhenApplying, _ => 50));   // 50 on d100: no mishap
+        Assert.True(ForkPoisonUse.Mishap(w, pc, 3, ForkPoisonUse.WhenApplying, _ => 5));     // 5%: it poisons its user
+        Assert.True(EffectQueries.Has(pc, EffectConstants.Of(w)["EFFECT_TYPE_POISON"]));
+        foreach (var fx in pc.Effects.ToList()) w.System<EffectSystem>().Remove(pc, fx);
+        pc.Locals.Ints[ForkPoisonUse.TrainedLocal] = 1;
+        Assert.False(ForkPoisonUse.Mishap(w, pc, 3, ForkPoisonUse.WhenApplying, _ => 1));    // trained: never
+        Assert.False(EffectQueries.Has(pc, EffectConstants.Of(w)["EFFECT_TYPE_POISON"]));
     }
 }
