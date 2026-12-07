@@ -1,4 +1,10 @@
+using System.Numerics;
+using OpenWinter.Aurora.Formats;
+using OpenWinter.Aurora.Resources;
 using OpenWinter.Game;
+using OpenWinter.Game.Combat;
+using OpenWinter.Game.Persistence;
+using OpenWinter.Game.Spells;
 using OpenWinter.Game.Objects;
 using OpenWinter.Game.Rules;
 using OpenWinter.Game.Scripting;
@@ -151,5 +157,116 @@ public class ForkInvocationsTests
         var feats = ForkInvocationsClass.FeatsOf(1, [18058, 18125, 1], f => f == ForkInvocationsClass.Shadowmaster);
         Assert.Equal([23533, 23537, ForkInvocationsClass.ShadowmasterShades], feats);
         Assert.Empty(ForkInvocationsClass.FeatsOf(0, [18058], _ => false));
+    }
+    static readonly ForkInvocationsBlast.Part Hellrime = new("Hellrime_Blast", Kind.Essence, "Cold", "Fort", "DexPenalty", "4", 100, false, false, false, "", 0);
+    static readonly ForkInvocationsBlast.Part Vitriolic = new("Vitriolic_Blast", Kind.Essence, "Acid", "", "AcidAfter", "2d6", -5, false, false, true, "", 0);
+    static readonly ForkInvocationsBlast.Part Spear = new("Eldritch_Spear", Kind.Shape, "", "", "", "", 0, false, false, false, "Ray", 250);
+    static readonly ForkInvocationsBlast.Part Chain = new("Eldritch_Chain", Kind.Shape, "", "", "", "", 0, false, false, false, "Chain", 30);
+    static readonly ForkInvocationsBlast.Part Cone = new("Eldritch_Cone", Kind.Shape, "", "Reflex", "Half", "", 0, false, false, false, "Cone", 30);
+
+    [Fact]
+    public void A_blast_is_put_together_from_its_essence_and_shape()
+    {
+        // CAr's example: a 6th-level warlock's hellrime eldritch spear is a 4th-level effect
+        var p = ForkInvocationsBlast.Build(6, 3, Hellrime, 4, Spear, 2)!;
+        Assert.Equal((3, 4, 17, "Cold", "Fort", 250, "Ray"), (p.Dice, p.SpellLevel, p.Dc, p.Damage, p.EffectSave, p.Feet, p.Area));
+        Assert.Equal("", p.DamageSave);
+
+        var plain = ForkInvocationsBlast.Build(1, 0, null, 0, null, 0)!;
+        Assert.Equal((1, 1, 11, "Ray", 60), (plain.Dice, plain.SpellLevel, plain.Dc, plain.Area, plain.Feet));
+
+        var acidCone = ForkInvocationsBlast.Build(15, 4, Vitriolic, 6, Cone, 5)!;
+        Assert.Equal(3, acidCone.EffectRounds);   // one round per five levels
+        Assert.True(acidCone.IgnoreSR);
+        Assert.Equal("Reflex", acidCone.DamageSave);
+
+        Assert.Equal(4, ForkInvocationsBlast.Build(20, 0, null, 0, Chain, 4)!.ChainTargets);
+        Assert.Null(ForkInvocationsBlast.Build(5, 0, Spear, 2, null, 0));   // a shape in the essence's place
+    }
+    static (World W, Creature Pc) NativeWarlock(int level)
+    {
+        var f = new ModuleTransitionTests.Fixture();
+        var (session, _) = f.Join("Pact");
+        var w = f.Server.World;
+        var pc = session.Creature!;
+        pc.Classes.Clear();
+        pc.Classes.Add(new CreatureClass { Class = ForkInvocationsClass.Warlock, Level = level });
+        pc.Equipment.Remove(EquipSlot.Chest);
+        pc.Equipment.Remove(EquipSlot.LeftHand);
+        CreatureRules.EnsureInit(w, pc);
+        var source = new MemorySource("a13 invocations");
+        source.Set(ResKey.Of(ForkInvocations.InvocationTable, ResType.TwoDA), System.Text.Encoding.ASCII.GetBytes(
+            "2DA V2.0\r\n\r\n   Label Name Class Grade SpellLevel Kind Spell PrcSpell Book\r\n" +
+            "0 Hellrime_Blast 16834400 112 2 4 1 18220 18103 CAr\r\n1 Eldritch_Cone 16834433 112 3 5 2 18245 18125 CAr\r\n2 Penetrating_Blast 16834449 112 3 6 1 18253 18134 DrM\r\n"));
+        source.Set(ResKey.Of(ForkInvocationsBlast.Table, ResType.TwoDA), System.Text.Encoding.ASCII.GetBytes(
+            "2DA V2.0\r\n\r\n   Label Kind Damage Save Effect Amount Rounds Living Mind IgnoreSR Area Feet Book\r\n" +
+            "0 Hellrime_Blast 1 Cold Fort DexPenalty 4 100 0 0 0 **** **** CAr\r\n1 Eldritch_Cone 2 **** Reflex Half **** **** 0 0 0 Cone 30 CAr\r\n2 Penetrating_Blast 1 **** Will LowerSR 5 10 0 0 0 **** **** DrM\r\n"));
+        w.Resources.AddFirst(source);
+        w.Module.Locals.Ints.Remove(Game.Skills.SkillSystem.ClassicRulesVariable);
+        w.Module.Locals.Ints[ForkSystems.Variable(ForkInvocations.System)] = ForkSystems.New;
+        return (w, pc);
+    }
+
+    [DataFact]
+    public void Native_blast_plan_takes_the_essence_and_shape_levels_and_the_epic_dice()
+    {
+        var (w, pc) = NativeWarlock(11);
+        var plan = ForkInvocationsCast.PlanFor(w, pc, ForkInvocationsCast.Hellrime, ForkInvocationsCast.Cone)!;
+        Assert.Equal(5, plan.SpellLevel);                     // the cone's level beats the essence's
+        Assert.Equal(10 + 5 + CreatureRules.AbilityModifier(w, pc, NwRules.AbilityCha), plan.Dc);
+        Assert.Equal(6, plan.Dice);
+        Assert.Equal(("Cold", "Reflex", "Cone"), (plan.Damage, plan.DamageSave, plan.Area));
+        Assert.Null(ForkInvocationsCast.PlanFor(w, pc, 18132, ForkInvocationsCast.BlastSpell));   // an essence the table hasn't
+    }
+
+    [DataFact]
+    public void Native_cone_hurts_the_creature_in_it_and_odd_blasts_go_back_to_the_script()
+    {
+        var (w, pc) = NativeWarlock(11);
+        var foe = w.Creatures.FromTemplate(new GffStruct());
+        w.Register(foe);
+        foe.MaxHitPoints = foe.CurrentHitPoints = 500;
+        foe.Size = pc.Size;
+        w.AddToArea(foe, pc.Area!, pc.Position + new Vector3(2, 0, 0), 0, exact: true);
+        w.System<CombatSystem>().Dice = new ScriptedDice(1, 6, 6, 6, 6, 6, 6);
+        var info = new SpellCastInfo { SpellId = ForkInvocationsCast.Cone, CasterLevel = 11, TargetLocation = new Location(pc.Area!.Id, foe.Position, 0) };
+
+        Assert.True(ForkNativeSpells.Handle(w, pc, info, 0));
+        Assert.Contains(foe.CurrentHitPoints, new[] { 500 - 36, 500 - 18 });   // 6d6 of sixes, halved on a Reflex save
+
+        pc.Locals.Ints[PrcKnownControls.Essence2] = ForkInvocationsCast.Hellrime;   // a second essence: only PRC8's script does it
+        Assert.False(ForkNativeSpells.Handle(w, pc, info, 0));
+        pc.Locals.Ints.Remove(PrcKnownControls.Essence2);
+        pc.Locals.Ints[PrcKnownControls.Essence1] = 18151;                         // repelling blast: not done natively yet
+        Assert.False(ForkNativeSpells.Handle(w, pc, info, 0));
+    }
+    [DataFact]
+    public void Penetrating_blast_puts_back_the_penetration_bonus_when_there_is_no_resistance_to_roll()
+    {
+        var (w, pc) = NativeWarlock(11);
+        var foe = w.Creatures.FromTemplate(new GffStruct());
+        w.Register(foe);
+        foe.MaxHitPoints = foe.CurrentHitPoints = 500;
+        w.AddToArea(foe, pc.Area!, pc.Position + new Vector3(2, 0, 0), 0, exact: true);
+        const string local = ForkOnceBonus.NextPrefix + "SPELLRESISTANCE";
+        pc.Locals.Ints[PrcKnownControls.Essence1] = ForkInvocationsCast.Penetrating;
+        pc.Locals.Ints[local] = 3;                                  // someone else's bonus, armed before
+        var info = new SpellCastInfo { SpellId = ForkInvocationsCast.BlastSpell, CasterLevel = 11, Target = foe.Id, TargetLocation = new Location(pc.Area!.Id, foe.Position, 0) };
+        Assert.True(ForkNativeSpells.Handle(w, pc, info, 0));
+        Assert.Equal(3, pc.Locals.Ints[local]);                    // the foe has no spell resistance: nothing spent, the +4 taken back
+    }
+    [DataFact]
+    public void Maximized_blast_deals_every_die_at_six()
+    {
+        var (w, pc) = NativeWarlock(11);
+        var foe = w.Creatures.FromTemplate(new GffStruct());
+        w.Register(foe);
+        foe.MaxHitPoints = foe.CurrentHitPoints = 500;
+        foe.Size = pc.Size;
+        w.AddToArea(foe, pc.Area!, pc.Position + new Vector3(2, 0, 0), 0, exact: true);
+        w.System<CombatSystem>().Dice = new ScriptedDice(1, 1, 1, 1, 1, 1, 1);
+        var info = new SpellCastInfo { SpellId = ForkInvocationsCast.Cone, CasterLevel = 11, TargetLocation = new Location(pc.Area!.Id, foe.Position, 0) };
+        Assert.True(ForkNativeSpells.Handle(w, pc, info, NwRules.MetaMaximize));
+        Assert.Contains(foe.CurrentHitPoints, new[] { 500 - 36, 500 - 18 });   // ones rolled, sixes dealt (halved on a save)
     }
 }

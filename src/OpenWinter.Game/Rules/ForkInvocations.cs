@@ -14,6 +14,8 @@ public static class ForkInvocations
 {
     /// <summary>The ForkSystems code of the native invocations.</summary>
     public const string System = "INVOCATIONS";
+    /// <summary>The invocations the native version knows: Label Name Class Grade SpellLevel Kind Spell PrcSpell Book.</summary>
+    public const string InvocationTable = "fork_invocation";
 
     /// <summary>Invocation grades, least to dark (CAr p.7).</summary>
     public enum Grade { Least = 1, Lesser = 2, Greater = 3, Dark = 4 }
