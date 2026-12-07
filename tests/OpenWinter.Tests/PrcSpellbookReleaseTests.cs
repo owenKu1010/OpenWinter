@@ -29,6 +29,9 @@ public class PrcSpellbookReleaseTests
     [InlineData("true_utr_generic", true, false, true)]   // utterances and mysteries
     [InlineData("shd_shd_generic", true, false, true)]
     [InlineData("psi_psi_generic", true, false, false)]   // powers ask for instant themselves
+    [InlineData("prc_domain_cast", true, false, true)]    // other radial spells with times of their own
+    [InlineData("prc_cbtmed_spnhl", true, false, true)]
+    [InlineData("sla_script1", true, false, false)]       // no times of its own: the real cast is the only one
     [InlineData("prc_archv_sp_gen", false, false, false)] // not a cheat cast: left as the script asked
     [InlineData("some_other_script", true, false, false)]
     [InlineData("prc_other", true, false, false)]
