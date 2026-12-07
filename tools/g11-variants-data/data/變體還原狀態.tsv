@@ -195,7 +195,7 @@ SpellReflectionMonk	ALT	5	NONE	29083(法术反射(Su))
 SpellReflectionRanger	ALT	7	NONE	29083(法术反射(Su))
 SpellReflectionRogue	ALT	8	NONE	29083(法术反射(Su))
 SpellReflectionScout	ALT	63	NONE	29083(法术反射(Su))
-CurseBreaker	ALT	6	NONE	29084(诅咒破除者(Sp))
+CurseBreaker	ALT	6	PART	
 ArcaneHunter	ALT	7	NONE	29085(奥法猎人)
 StalwartSorcerer	ALT	9	PART	
 FocusedSpecialist	ALT	10	PART	29087(专攻专精法师)
