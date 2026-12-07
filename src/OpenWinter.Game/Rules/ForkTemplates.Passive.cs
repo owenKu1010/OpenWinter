@@ -151,7 +151,9 @@ public sealed partial class ForkTemplates
             foreach (var part in List(Cell(w, row, "SkillVs")))
             {
                 var words = part.Split(':', StringSplitOptions.TrimEntries);
-                if (words.Length != 3 || !int.TryParse(words[0], out int race) || !int.TryParse(words[2], out int bonus) || !other.IsRace(race)) continue;
+                // the target: a racialtypes row, or (request 780) the name of a subtype it has
+                if (words.Length != 3 || !int.TryParse(words[2], out int bonus)
+                    || !(int.TryParse(words[0], out int race) ? other.IsRace(race) : ForkRaceGaps.HasSubtype(w, other, words[0]))) continue;
                 if (int.TryParse(words[1], out int named) ? named == skill
                     : words[1].Equals(skills.Get(skill, "Label"), StringComparison.OrdinalIgnoreCase) || words[1].Equals(skills.Get(skill, "KeyAbility"), StringComparison.OrdinalIgnoreCase)) sum += bonus;
             }
@@ -262,6 +264,50 @@ public sealed partial class ForkTemplates
         }
     }
 
+    static readonly (string Name, string[] Labels)[] SaveWords = [("sleep", ["Sleep"]), ("paralysis", ["Paraly", "Hold_Person", "Hold_Monster", "Hold_Animal", "HoldPerson", "HoldMonster", "HoldAnimal"])];
+
+    static int RaceRow(World w, string word)
+    {
+        var races = w.Resources.TwoDA("racialtypes");
+        if (int.TryParse(word, out int row)) return row;
+        for (int r = 0; r < races.RowCount; r++)
+            if (races.Get(r, "Label").Equals(word, StringComparison.OrdinalIgnoreCase)) return r;
+        return -1;
+    }
+
+    /// <summary>Creature local float: game time until which its magic immunity and damage reduction are gone (SpellImmuneAct open).</summary>
+    public const string OpenLocal = "OW_TEMPLATE_OPEN";
+
+    public static bool DefencesOpen(World w, GameObject target) =>
+        target.Locals.Floats.Count > 0 && target.Locals.Floats.GetValueOrDefault(OpenLocal) > w.GameTime;
+
+    /// <summary>
+    /// SpellImmuneAct (request 780; "daze:ROW;slow:ROW;open:ROW;heal:ROW", spells.2da rows): what a spell does to a creature its
+    /// magic immunity (OW_SPELL_IMMUNE) would otherwise keep it from: daze it a round, slow it 2d6 rounds, take its immunity and
+    /// damage reduction away for a round, or give back all its hit points. True: the spell was such a one and has done that.
+    /// </summary>
+    public static bool ImmuneAct(World w, Creature c, int spell)
+    {
+        if (!c.Locals.Strings.ContainsKey(ListLocal)) return false;
+        foreach (int row in Rows(w, c))
+            foreach (var part in List(Cell(w, row, "SpellImmuneAct")))
+            {
+                if (part.Split(':', StringSplitOptions.TrimEntries) is not [var what, var id] || !int.TryParse(id, out int only) || only != spell) continue;
+                var k = EffectConstants.Of(w);
+                var system = w.System<EffectSystem>();
+                switch (what.ToLowerInvariant())
+                {
+                    case "daze": system.Apply(new Effect { Type = Combat.CombatK.EffectDazed, SubType = k.Extraordinary, Creator = c.Id, SpellId = -1 }, k.Temporary, c, 6f); break;
+                    case "slow": system.Apply(new Effect { Type = k["EFFECT_TYPE_SLOW"], SubType = k.Extraordinary, Creator = c.Id, SpellId = -1 }, k.Temporary, c, 6f * (Random.Shared.Next(1, 7) + Random.Shared.Next(1, 7))); break;
+                    case "open": c.Locals.Floats[OpenLocal] = (float)w.GameTime + 6f; c.Locals.Touch(OpenLocal); break;
+                    case "heal": var full = new Effect { Type = k.Heal, Creator = c.Id, SpellId = -1 }; full.Ints[0] = 100000; system.Apply(full, k.Instant, c, 0); break;
+                    default: continue;
+                }
+                return true;
+            }
+        return false;
+    }
+
     /// <summary>The SaveMod bonus against a spell for its school.</summary>
     public static int SchoolSaveMod(World w, Creature c, int spell)
     {
@@ -273,6 +319,11 @@ public sealed partial class ForkTemplates
             foreach (var (name, value) in Pairs(Cell(w, row, "SaveMod")))
                 if (Schools.Any(s => s.Name.Equals(name, StringComparison.OrdinalIgnoreCase) && s.Letter.Equals(letter, StringComparison.OrdinalIgnoreCase))
                     && int.TryParse(value, out int amount)) sum += amount;
+            // request 780: "sleep:4", "paralysis:4", against spells that put to sleep or paralyse
+            foreach (var (name, value) in Pairs(Cell(w, row, "SaveMod")))
+                if (SaveWords.FirstOrDefault(s => s.Name.Equals(name, StringComparison.OrdinalIgnoreCase)) is { Labels: { } labels }
+                    && int.TryParse(value, out int vs) && w.Resources.TwoDA("spells").Get(spell, "Label") is var label
+                    && labels.Any(l => label.Contains(l, StringComparison.OrdinalIgnoreCase))) sum += vs;
             foreach (var one in List(Cell(w, row, "SaveMod")))   // request 707: "spell:row:value", against that spell only
                 if (one.Split(':', StringSplitOptions.TrimEntries) is [var word, var id, var by] && word.Equals("spell", StringComparison.OrdinalIgnoreCase)
                     && int.TryParse(id, out int only) && only == spell && int.TryParse(by, out int more)) sum += more;

@@ -36,12 +36,15 @@ public static class HitPoints
     public static event Action<GameObject, uint>? Died;
 
     public const int PlayerDeathThreshold = -10;
+    /// <summary>Creature local int 1: no dying, it is destroyed at 0 hit points (tabletop rules).</summary>
+    public const string DiesAtZeroLocal = "OW_DIES_AT_ZERO";
 
     /// <summary>
     /// The hit points at which a creature is dead rather than dying: -10, or for player characters the limit
     /// NWNX_TWEAKS_PLAYER_DYING_HP_LIMIT sets. A death leaves one below it, and a blow past that is a spectacular one.
     /// </summary>
     public static int DeathThreshold(World world, Creature c) =>
+        c.Locals.Ints.GetValueOrDefault(DiesAtZeroLocal) != 0 && Combat.ForkClassRules.Pnp(world) ? 0 :   // request 780: destroyed at 0 (a construct's way)
         (c.IsPC ? Nwnx.Plugins.NwnxTweaks.Of(world).PlayerDyingHpLimit : PlayerDeathThreshold) - (Combat.ForkClassRules.Pnp(world) ? Math.Max(0, c.Locals.Ints.GetValueOrDefault(DeathLowerLocal)) : 0);
 
     /// <summary>
@@ -414,7 +417,7 @@ public static class HitPoints
         }
 
         // Damage reduction soaks physical damage the hit's power doesn't overcome.
-        if (!ignoreReductions && !LegacyAbilities.Insight(source, target))
+        if (!ignoreReductions && !LegacyAbilities.Insight(source, target) && !ForkTemplates.DefencesOpen(world, target))
         {
             int physical = dealt.Where(kv => (kv.Key & PhysicalTypes) != 0).Sum(kv => kv.Value);
             if (physical > 0)

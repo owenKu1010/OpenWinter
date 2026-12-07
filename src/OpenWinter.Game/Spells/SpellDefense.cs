@@ -78,6 +78,8 @@ public static class SpellDefense
     public static bool MagicImmune(World w, GameObject target, GameObject? caster, int spell, int casterLevel = 0)
     {
         if (target is not Creature c || c.Locals.Ints.GetValueOrDefault(SpellImmuneLocal) == 0 || !Rules.ForkRaceGaps.Tabletop(w)) return false;
+        if (Rules.ForkTemplates.DefencesOpen(w, c)) return false;   // request 780
+        if (Rules.ForkTemplates.ImmuneAct(w, c, spell)) return true;
         if (Rules.ForkGrisgol.SpellEffect(w, c, caster, spell, casterLevel)) return true;   // request 438: a spell that does something else to it (Erase hurts the book golem, Secret Page hides it)
         if (c.Locals.Strings.GetValueOrDefault(SpellImmuneExceptLocal) is { Length: > 0 } list
             && list.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Any(t => int.TryParse(t, out int n) && n == spell)) return false;
