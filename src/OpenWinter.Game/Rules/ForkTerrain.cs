@@ -358,5 +358,13 @@ public static class ForkTerrain
         return false;
     }
 
+    /// <summary>What a local string marks a place with: that of the first trigger there that says, else the area's; "" when neither does.</summary>
+    internal static string MarkedText(Area area, Vector3 at, string local)
+    {
+        foreach (var t in Triggers(area))
+            if (t.Locals.Strings.GetValueOrDefault(local) is { Length: > 0 } here && t.Contains(at)) return here;
+        return area.Locals.Strings.GetValueOrDefault(local) ?? "";
+    }
+
     static Trigger[] Triggers(Area area) => area.TriggerCache ??= area.Objects.OfType<Trigger>().ToArray();
 }

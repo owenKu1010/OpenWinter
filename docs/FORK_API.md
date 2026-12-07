@@ -2767,6 +2767,9 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_BURROW_CRUSH` | 生物：非 0＝掘地结束时若还在不能待的地方（地下无地面处）被推出到最近的空地，每推出 5 尺受 1d6 钝击伤害（需求 456 第 24 项；不设就只推出、不伤） |
 | `OW_STABLE` | 生物：非 0＝瀕死且被稳定着（`OW_Stabilize` 写，站起来或死了自动清；脚本只读） |
 | `OW_CLIMB` | 大于 0＝蛛行 |
+| `OW_WALL_MATERIAL` | 字符串（需求 706-8），设在触发器上，否则区域，否则模块：`ROCK`／`EARTH`／`WORKED`（凿砌过的石工、砖墙等人造面）。什么都没设＝天然岩石 |
+| `OW_CLIMB_EARTH` | 生物整数（需求 706-8；XPH 岩壁行走）：≠0＝它的攀爬只抓得住岩石与泥土。在标成别的材质的墙面上一动就掉下来（每轮至多掉一次）。脚本照旧用 `OW_CLIMB` 给攀爬能力，另设本变量 |
+| `OW_STONEWORK_SEARCH` | 生物整数（需求 706-8）：在石工处（材质 `WORKED`；没标材质时地底区域也算）搜索加这么多。与石工知识专长叠加 |
 | `OW_CLIMB_HALF` | 生物整数（需求 673；XPH 壁行者）：≠0＝蛛行者在墙面和天花板上半速、不能奔跑。PnP |
 | `OW_MOVE` | 效果标签 `OW_MOVE:…`（需求 677）：`OW_MOVE:fly=60,man=4,climb=20,swim=30,glide=40,burrow=10`（尺；man＝机动性 1–5）。效果在身上时给这些移动方式，到期或被解除就收回。PnP |
 | `OW_NOFLY` | 效果标签（需求 677）：带着它不能飞，在空中的会掉下来（照坠落规则）；时间用效果的持续时间控制 |
@@ -3692,7 +3695,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_ON_ABILITY_DAMAGE` | NWNX 事件（无 BEFORE／AFTER），对象＝要受属性降低的生物：ABILITY、AMOUNT、SPELL_ID、CREATOR、DURATION_TYPE、SUB_TYPE、TAG。SkipEvent＝不落；SetEventResult 给数字＝改量（编号 290） |
 | `OW_ON_DAMAGE_ABSORBED` | NWNX 事件，对象＝抗性挡下伤害的生物：TYPE、AMOUNT、TAG、DAMAGER（需求 563-13，结算完才发） |
 | `OW_ON_SHAPE_RESUMED` | NWNX 事件，对象＝力场消失后变回形体的生物：SPELL_ID、CREATOR（需求 564-15） |
-| `OW_SOUL_DESTROYED` | 生物整数 1：灵魂毁灭，不能复活（DM 除外；需求 564-14） |
+| `OW_SOUL_DESTROYED` | 生物整数 1：灵魂毁灭，不能复活（DM 除外；需求 564-14）。一旦真的被复活（DM 复活等），引擎清掉它（需求 706-19） |
 | `OW_LANG_MIND` | 生物：整数非 0 或效果标签同名。心灵影响的巧言术：听懂、会说所有口语，对免疫心灵影响的生物无效（需求 706） |
 | `OW_CREATED` | 物品整数：造出来的东西，不能当施法材料（需求 706） |
 | `OW_SONG_CAST_` | 生物整数（后接职业_环级，引擎内部）：休息以来用丹尼尔之歌施放的法术数（需求 696 G） |

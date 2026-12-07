@@ -34,6 +34,12 @@ public static class ForkSoulBind
         return false;
     }
 
+    /// <summary>The creature has been raised: the mark of a destroyed soul comes off.</summary>
+    public static void Restore(GameObject creature)
+    {
+        if (creature.Locals.Ints.Remove(LocalDestroyed)) creature.Locals.Touch(LocalDestroyed);
+    }
+
     static bool Held(World w, GameObject corpse)
     {
         if (!corpse.Locals.Objects.TryGetValue(LocalGem, out var id) || w.Get(id) is not Item { IsDestroyed: false } gem) return false;
