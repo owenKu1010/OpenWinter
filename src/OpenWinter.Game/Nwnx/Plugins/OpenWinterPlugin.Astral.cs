@@ -17,6 +17,34 @@ public static partial class OpenWinterPlugin
         n.Push(n.PopObject<Creature>() is { } leader ? ForkAstralJourney.Of(n.World).Begin(leader, flags, modifier) : ForkAstralJourney.BadArgument);
     }
 
+    /// <summary>SilverCordHit (push the attacker or OBJECT_INVALID, the traveller, the damage; pops -1 no cord, 0 hardness took it, 1 damaged, 2 returned to the body, 3 severed).</summary>
+    [NwnxFunc("OpenWinter", "SilverCordHit")]
+    static void SilverCordHit(NwnxCall n)
+    {
+        int damage = n.PopInt();
+        var traveler = n.PopObject<Creature>();
+        var attacker = n.PopObject<Creature>();
+        n.Push(traveler != null ? ForkSilverCord.Hit(n.World, attacker, traveler, damage) : ForkSilverCord.NoCord);
+    }
+
+    /// <summary>PolymorphAs (push the creature, the blueprint, the most hit dice, the seconds; pops 0 done, 1 classic, 2 no such creature, 3 too many hit dice, 4 not allowed).</summary>
+    [NwnxFunc("OpenWinter", "PolymorphAs")]
+    static void PolymorphAs(NwnxCall n)
+    {
+        float seconds = n.PopFloat();
+        int maxHd = n.PopInt();
+        string resref = n.PopString();
+        n.Push(n.PopObject<Creature>() is { } c ? ForkPolymorphAs.Take(n.World, c, resref, maxHd, seconds) : ForkPolymorphAs.NoSuchForm);
+    }
+
+    /// <summary>EffectMuteSounds (pops the effect that takes away its bearer's footsteps and voice).</summary>
+    [NwnxFunc("OpenWinter", "EffectMuteSounds")]
+    static void EffectMuteSounds(NwnxCall n)
+    {
+        n.Push(new NwnxValue(NwnxType.Effect, ForkMuteSounds.Make(n.World)));
+        n.Push(1);
+    }
+
     /// <summary>AstralEnd (push the leader, the result text; pops 1 ended, 0 it had no journey).</summary>
     [NwnxFunc("OpenWinter", "AstralEnd")]
     static void AstralEnd(NwnxCall n)

@@ -1352,6 +1352,7 @@ public sealed partial class GameServer : IWorldOutput
                 _ => ObjectFlags.None,
             };
         }
+        if (Rules.ForkMuteSounds.Has(c)) flags |= ObjectFlags.Muted;   // request 642
         switch (Rules.ForkPlaneLayer.Of(World, c))   // 接口 330: shown see-through; its player sees the plane it is on
         {
             case Rules.ForkPlaneLayer.Ethereal: flags |= ObjectFlags.Translucent | ObjectFlags.EtherealView; break;
