@@ -26,6 +26,7 @@ public partial class CheatWindow
     static readonly (string Value, string Label)[] Sources = [("", "All sources"), ("nwn", "Original game"), ("prc8", "PRC8"), ("ow", "Added by this game")];
 
     readonly Dictionary<string, Catalogue> _lists = [];
+    readonly Dictionary<string, int> _shelfView = [];   // 0 the server's list, 1 favorites, 2 recently used
     Godot.Timer? _typing;
     Catalogue? _pending;
 
@@ -57,8 +58,9 @@ public partial class CheatWindow
         var top = Ui.HBox(Palette.Space2);
         _body.AddChild(top);
         var search = new LineEdit { Name = $"CheatSearch_{list}", PlaceholderText = UiLanguage.T("Search by name, resref or number…"), Text = c.Search, ClearButtonEnabled = true, SizeFlagsHorizontal = SizeFlags.ExpandFill };
-        search.TextChanged += t => { c.Search = t; c.Page = 0; Later(c); };
+        search.TextChanged += t => { c.Search = t; c.Page = 0; if (_shelfView.GetValueOrDefault(list) > 0) Fill(c); else Later(c); };
         top.AddChild(search);
+        if (list != "area") top.AddChild(ViewPicker($"CheatView_{list}", _shelfView.GetValueOrDefault(list), v => { _shelfView[list] = v; Fill(c); }));
         if (sources)
         {
             var from = new OptionButton { Name = $"CheatSource_{list}", FocusMode = FocusModeEnum.None };
@@ -114,6 +116,20 @@ public partial class CheatWindow
         if (c.Custom != null) { c.Custom(); return; }
         if (c.Rows == null || !IsInstanceValid(c.Rows) || c.Groups == null || !IsInstanceValid(c.Groups)) return;
         Clear(c.Rows);
+        int view = _shelfView.GetValueOrDefault(c.List);
+        c.Groups.Visible = view == 0;
+        if (view > 0)
+        {
+            foreach (var (kept, raw) in Shelved(c.List, view, c.Search))
+            {
+                var line = Ui.HBox(Palette.Space2);
+                c.Actions(line, kept);
+                Shelve(line, c.List, raw);
+                c.Rows.AddChild(line);
+            }
+            if (c.Rows.GetChildCount() == 0) c.Rows.AddChild(Note(view == 1 ? "No favorites yet: press ☆ beside a row." : "Nothing used yet.", Palette.TextSecondary));
+            return;
+        }
         if (c.Answer is not { } a) { c.Rows.AddChild(Note("Waiting for the server's list…", Palette.TextSecondary)); return; }
         c.Groups.Clear();
         c.Groups.AddItem(UiLanguage.T("All categories"), 0);
@@ -141,6 +157,7 @@ public partial class CheatWindow
         {
             var row = Ui.HBox(Palette.Space2);
             c.Actions(row, e);
+            if (c.List != "area") Shelve(row, c.List, e.GetRawText());
             c.Rows.AddChild(row);
         }
     }
@@ -208,6 +225,9 @@ public partial class CheatWindow
         if (!Visible) return;
         FillTargets();
         FillNearby();
+        var after = _afterLook;
+        _afterLook = null;
+        after?.Invoke();
     }
 
     SpinBox Number(HBoxContainer row, string name, double min, double max, double value, Action<int>? changed = null)
@@ -268,8 +288,28 @@ public partial class CheatWindow
             var cast = Ui.Button("Cast", () => Do("cheat-cast", new { spell, target = At, cl = _casterLevel }));
             cast.Name = $"CheatCast{spell}";
             row.AddChild(cast);
+            var aim = Ui.Ghost("Aim", () => AimCast(spell));
+            aim.Name = $"CheatAim{spell}";
+            aim.TooltipText = UiLanguage.T("Then click a creature, an object or a spot on the ground; right click cancels.");
+            row.AddChild(aim);
             row.AddChild(Ui.Ghost("Learn", () => Change("cheat-learn", new { target = _target, spell, @class = _learnClass })));
             row.AddChild(Ui.Ghost("Forget", () => Change("cheat-learn", new { target = _target, spell, @class = _learnClass, forget = true })));
+        });
+    }
+
+    /// <summary>The next click in the world picks what is aimed at (the host sets it): an object's id, else the ground point; neither when cancelled.</summary>
+    public static Action<Action<uint?, System.Numerics.Vector3?>>? PickInWorld;
+
+    void AimCast(int spell)
+    {
+        if (PickInWorld == null) return;
+        Say(UiLanguage.T("Then click a creature, an object or a spot on the ground; right click cancels."), Palette.Warning);
+        PickInWorld((target, ground) =>
+        {
+            if (!IsInstanceValid(this)) return;
+            if (target is { } o) Do("cheat-cast", new { spell, target = o, cl = _casterLevel });
+            else if (ground is { } p) Do("cheat-cast", new { spell, pos = new[] { p.X, p.Y, p.Z }, cl = _casterLevel });
+            else Say(UiLanguage.T("Cancelled."), Palette.TextSecondary);
         });
     }
 
@@ -485,6 +525,12 @@ public partial class CheatWindow
             go.Name = $"CheatJump{area}";
             row.AddChild(go);
         });
+        _body.AddChild(Ui.Section("Vehicle stops"));
+        _body.AddChild(Note("Mark the area you are in so an elemental galleon or the lightning rail can set out from it and come to it. Do it in two areas to have somewhere to go.", Palette.TextSecondary));
+        _markBox = Ui.VBox(3);
+        _body.AddChild(_markBox);
+        FillMarks();
+        _session.Request("cheat-areamark", new { });
         _body.AddChild(Ui.Section("Time and weather"));
         var time = Line("Hour of day");
         var hour = Number(time, "CheatHour", 0, 23, 12);
@@ -534,6 +580,41 @@ public partial class CheatWindow
         _session.Request("cheat-planes");
     }
 
+    // ------------------------------------------------------------------ vehicle stops (OW_WATER_ROUTE, OW_RAIL_STATION)
+
+    JsonElement? _marks;
+    VBoxContainer? _markBox;
+
+    void ReadMarks(string json)
+    {
+        using var d = JsonDocument.Parse(json);
+        _marks = d.RootElement.Clone();
+        if (Visible) FillMarks();
+    }
+
+    void FillMarks()
+    {
+        if (_markBox == null || !IsInstanceValid(_markBox)) return;
+        Clear(_markBox);
+        if (_marks is not { } m) { _markBox.AddChild(Note("Waiting for the server's list…", Palette.TextSecondary)); return; }
+        foreach (var (mark, label) in new[] { ("water", "Galleon harbour"), ("rail", "Lightning rail station") })
+        {
+            bool on = m.TryGetProperty(mark, out var v) && v.ValueKind == JsonValueKind.True;
+            var row = Ui.HBox(Palette.Space2);
+            var l = Ui.Text(label, Ui.TextStyle.Body);
+            l.CustomMinimumSize = new Vector2(200, 0);
+            row.AddChild(l);
+            var state = Ui.Text(on ? "Marked" : "Not marked", Ui.TextStyle.Body, on ? Palette.Success : Palette.TextSecondary);
+            state.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            row.AddChild(state);
+            var k = mark;
+            var b = Ui.Button(on ? "Take the mark off" : "Mark this area", () => Do("cheat-areamark", new { mark = k, on = !on }));
+            b.Name = $"CheatMarkArea_{mark}";
+            row.AddChild(b);
+            _markBox.AddChild(row);
+        }
+    }
+
     void ReadPlanes(string json)
     {
         using var d = JsonDocument.Parse(json);
@@ -555,6 +636,7 @@ public partial class CheatWindow
             var plane = id;
             var go = Ui.Button("Go", () => Do("cheat-jump", new { plane }));
             go.Disabled = areas == 0;
+            go.Name = $"CheatPlane_{plane}";
             row.AddChild(go);
             _planeList.AddChild(row);
         }

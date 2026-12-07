@@ -18,7 +18,7 @@ public partial class Main
         if (Spellbook != null) Spellbook.Visible = false;
         void Log(OpenWinter.Net.NotifyMessage m)
         {
-            if (m.Kind is "cheat-result" or "cheat-stores" or "cheat-list" or "cheat-item" or "cheat-itemtype" or "cheat-nearby" or "cheat-planes") GD.Print($"[verify] cheat: {m.Kind} {(m.Json.Length > 500 ? m.Json[..500] : m.Json)}");
+            if (m.Kind is "cheat-result" or "cheat-stores" or "cheat-list" or "cheat-item" or "cheat-itemtype" or "cheat-nearby" or "cheat-planes" or "cheat-areamark" or "cheat-effect" or "cheat-nocost") GD.Print($"[verify] cheat: {m.Kind} {(m.Json.Length > 500 ? m.Json[..500] : m.Json)}");
         }
         _session.NotifyReceived += Log;
         hud.OpenCheat?.Invoke();
@@ -142,6 +142,76 @@ public partial class Main
         await Wait(3.0);
         await Shot(dir, "122_cheat_feats_classes");
         await Page(CheatWindow.Page.Log, "123_cheat_log_after", 1.5);
+
+        // the buttons the shots above do not press: each step is named before it, its cheat-result follows in the log
+        void Step(string what) => GD.Print($"[verify] cheat: step {what}");
+        async Task PressStep(string what, string prefix, double wait = 2.0) { Step(what); PressFirst(prefix); await Wait(wait); }
+        w.Tab((int)CheatWindow.Page.Spells);
+        await Wait(5.0);
+        await PressStep("aim", "CheatAim", 0.5);
+        if (_session.Objects.TryGetValue(_session.ControlledId, out var me))
+        {
+            var at = Rendering.Convert.N(me.NetPosition) + new System.Numerics.Vector3(3, 0, 0);
+            Step($"aim at ground {at}");
+            _interaction.Targeting?.Invoke(null, at);
+        }
+        await Wait(3.0);
+        await Shot(dir, "124_cheat_aim_ground");
+        w.Tab((int)CheatWindow.Page.Powers);
+        await Wait(3.0);
+        Step("open language");
+        Press("CheatSystemCat_language");
+        await Wait(3.0);
+        await PressStep("learn language", "CheatKnow", 2.5);
+        await Shot(dir, "125_cheat_language");
+        Press("CheatSystemCat_psionics");
+        await Wait(3.0);
+        await PressStep("add psionic class level", "CheatPowerClassAdd", 5.0);
+        await PressStep("learn power", "CheatKnow", 3.0);
+        await Shot(dir, "126_cheat_power_learned");
+        await PressStep("restore", "CheatPowerRestore");
+        w.Tab((int)CheatWindow.Page.Templates);
+        await Wait(3.0);
+        await PressStep("apply template", "CheatTemplate_", 4.0);
+        await Shot(dir, "127_cheat_template_applied");
+        w.Tab((int)CheatWindow.Page.World);
+        await Wait(3.0);
+        await PressStep("weather rain", "CheatWeather2");
+        await PressStep("finish crafting (nothing in progress)", "CheatCraftFinish");
+        await PressStep("plane jump", "CheatPlane_material", 4.0);
+        await Shot(dir, "128_cheat_plane");
+        w.Tab((int)CheatWindow.Page.Feats);
+        await Wait(1.5);
+        Press("CheatFeatCat_class");   // closes whatever category was left open
+        Press("CheatFeatCat_combat");
+        await Wait(2.5);
+        await PressStep("star a feat", "CheatStar_", 0.5);
+        if (Find<OptionButton>("CheatView_feat") is { } view) { view.Select(1); view.EmitSignal(OptionButton.SignalName.ItemSelected, 1L); }
+        await Wait(1.0);
+        await Shot(dir, "129_cheat_favorites");
+        w.Tab((int)CheatWindow.Page.Arena);
+        await Wait(1.0);
+        await Shot(dir, "130_cheat_arena");
+        await PressStep("heal everyone", "CheatHealAll", 2.0);
+        await Shot(dir, "130b_cheat_arena_healed");
+        w.Tab((int)CheatWindow.Page.Character);
+        await Wait(1.0);
+        await PressStep("ready for testing", "CheatReady", 3.0);
+        await Shot(dir, "131_cheat_ready");
+        w.Tab((int)CheatWindow.Page.Status);
+        await Wait(2.0);
+        await Shot(dir, "132_cheat_conditions");
+        string Foes() => string.Join(" ", _session.Objects.Values.Where(v => v.Kind == OpenWinter.Net.ObjectKind.Creature && v.ObjectId != _session.ControlledId)
+            .Select(v => $"{v.ObjectId}:{_interaction.Reaction(v)}"));
+        Step("spawn two hostile goblins");
+        _session.Request("cheat-spawn", new { resref = "nw_goblina", hostile = true, count = 2 });
+        await Wait(2.0);
+        w.Tab((int)CheatWindow.Page.Arena);
+        await Wait(0.5);
+        Step($"reactions {Foes()}");
+        await PressStep("kill hostiles", "CheatKillHostiles", 3.0);
+        await Shot(dir, "133_cheat_arena_killed");
+        Step($"reactions after {Foes()}");
         _session.NotifyReceived -= Log;
     }
 }
