@@ -24,8 +24,8 @@ public class ForkRequest672MoreTests
             "0   vamp   holy      ****\n" +
             "1   ghost  ****      1\n");
         Table(ForkRebirth.Table,
-            "   Template Days DC Anchor Home Hours PCHours\n" +
-            "0  vamp     1    0  ****   **** 1     2\n");
+            "   Template Days DC Anchor Home Hours PCHours PCShortHours\n" +
+            "0  vamp     1    0  ****   **** 1     2       5\n");
         w.Resources.AddFirst(source);
         w.Resources.ClearCaches();
         var pc = session.Creature!;
@@ -49,6 +49,17 @@ public class ForkRequest672MoreTests
         Assert.False(pc.IsDead);
         Assert.Equal(1, pc.CurrentHitPoints);
         Assert.False(pc.Locals.Strings.ContainsKey(ForkRebirth.AtLocal));
+    }
+
+    [DataFact]
+    public void TheQuickRebirthRuleShortensAPlayersWait()
+    {
+        var (f, w, pc, _) = Setup(); using var __ = f;
+        w.PnpOff3Choice = 1 << ((int)PnpRule.PlayerQuickRebirth - 64);
+        ForkTemplates.ApplyStage(w, pc, "vamp");
+        pc.IsDead = true;
+        ForkRebirth.Died(w, pc);
+        Assert.Equal(5, ForkRebirth.Hours(w, pc));
     }
 
     [DataFact]
