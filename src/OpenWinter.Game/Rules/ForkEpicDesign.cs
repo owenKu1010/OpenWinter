@@ -14,14 +14,29 @@ namespace OpenWinter.Game.Rules;
 /// </summary>
 public static class ForkEpicDesign
 {
-    public const int Afflict = 0, Armor = 3, Conceal = 6, Destroy = 10, Dispel = 11, Energy = 12, Fortify = 14, Heal = 15, Life = 16,
-        Slay = 22, Ward = 27;
+    public const int Afflict = 0, AnimateDead = 1, Animate = 2, Armor = 3, Banish = 4, Compel = 5, Conceal = 6, Destroy = 10, Dispel = 11,
+        Energy = 12, Foresee = 13, Fortify = 14, Heal = 15, Life = 16, Reflect = 19, Reveal = 20, Slay = 22, Summon = 23,
+        Transform = 25, Transport = 26, Ward = 27;
+
+    /// <summary>The book's kinds of undead for the animate dead seed: DC modifier and the blueprint that stands for each
+    /// (the game has no ghost).</summary>
+    public static readonly IReadOnlyDictionary<string, (int Dc, string ResRef)> Undead = new Dictionary<string, (int, string)>
+    {
+        ["skeleton"] = (-12, "nw_skeleton"), ["zombie"] = (-12, "nw_zombie01"), ["ghoul"] = (-10, "nw_ghoul"), ["shadow"] = (-8, "nw_shadow"),
+        ["ghast"] = (-6, "nw_ghoullord"), ["wight"] = (-4, "nw_wight"), ["wraith"] = (-2, "nw_wraith"), ["mummy"] = (0, "nw_mummy"),
+        ["spectre"] = (2, "nw_spectre"), ["mohrg"] = (4, "nw_mohrg"), ["vampire"] = (6, "nw_vampire001"),
+    };
+
+    /// <summary>The forms of the transform seed: rows of polymorph.2da.</summary>
+    public static int Form(string choice) => choice switch { "" or "chicken" => 40, "penguin" => 26, "cow" => 27, _ => -1 };
 
     /// <summary>Base DC of a seed the engine can act out (the book's table), 0 for the others.</summary>
     public static int Seed(int seed) => seed switch
     {
-        Afflict => 14, Armor => 14, Conceal => 17, Destroy => 29, Dispel => 19, Energy => 19, Fortify => 17, Heal => 25, Life => 27,
-        Slay => 25, Ward => 14, _ => 0,
+        Afflict => 14, AnimateDead => 23, Animate => 25, Armor => 14, Banish => 27, Compel => 19, Conceal => 17, Destroy => 29,
+        Dispel => 19, Energy => 19, Foresee => 17, Fortify => 17, Heal => 25, Life => 27, Reflect => 27,
+        Reveal => 25,                                                                // only the use that pierces illusions
+        Slay => 25, Summon => 14, Transform => 21, Transport => 27, Ward => 14, _ => 0,
     };
 
     public const int MaxDesigns = 20, MaxParts = 8, MaxCount = 500, KnowledgeForLife = 24;
@@ -95,6 +110,17 @@ public static class ForkEpicDesign
                 return p.Choice is "" or "physical" ? dc + 2 * n + (p.Has("all") ? 4 : 0) : -1;
             case Dispel: return dc + n;                                              // d20+10, +1 a step
             case Conceal: return dc + (p.Has("displacement") ? 2 : p.Has("lasting") ? 4 : 0);
+            case AnimateDead:                                                        // 20 HD; +2 HD made and controlled a step
+                return Undead.TryGetValue(p.Choice == "" ? "skeleton" : p.Choice, out var kind) ? dc + kind.Dc + 3 * n : -1;
+            case Banish:                                                             // 14 HD of outsiders; +2 HD a step
+                return p.Choice == "" ? dc + n : p.Choice == "other" ? dc + n + 20 : -1;
+            case Compel: return n > 0 ? -1 : p.Choice is "" or "charm" ? dc : p.Choice == "dominate" ? dc + 10 : -1;
+            case Foresee: return dc + 2 * n;                                         // one fact, one more a step
+            case Reflect: return p.Choice is "" or "spells" && n <= 8 ? dc + 20 * n : -1;   // up to 1st level, +1 level a step
+            case Summon: return dc + 2 * n;                                          // an outsider of CR 2, +1 CR a step
+            case Transform: return n == 0 && Form(p.Choice) >= 0 ? dc + 5 : -1;      // +5: a change of creature type
+            case Transport: return n > 0 ? -1 : p.Choice == "" ? dc : p.Choice == "timestop" ? dc + 8 : -1;
+            case Animate or Reveal: return n == 0 ? dc : -1;
             default: return dc;
         }
     }
@@ -116,6 +142,9 @@ public static class ForkEpicDesign
         if (f.DieUp > 3 || f.DieDown > 1 || f.DieUp > 0 && f.DieDown > 0) return -1;
         if (f.Permanent && f.Duration > 0) return -1;
         if (f.Area is not ("" or "bolt" or "cylinder" or "cone" or "radius") || f.Personal && (f.Area != "" || f.ExtraTargets > 0)) return -1;
+        // The caster's own seeds can't be spread over an area or other targets.
+        if (d.Parts.Any(p => p.Seed is Reflect or Reveal or Transport or Summon or Animate or AnimateDead)
+            && (f.Area != "" || f.ExtraTargets > 0)) return -1;
         if ((f.Duration > 0 || f.Permanent) && d.Parts.All(p => Instant(p.Seed))) return -1;
         long dc = 0;
         foreach (var p in d.Parts)
@@ -134,7 +163,8 @@ public static class ForkEpicDesign
     }
 
     /// <summary>Seeds whose effect is over at once.</summary>
-    public static bool Instant(int seed) => seed is Destroy or Energy or Slay or Heal or Life or Dispel;
+    public static bool Instant(int seed) =>
+        seed is Destroy or Energy or Slay or Heal or Life or Dispel or AnimateDead or Banish or Foresee or Transform or Transport;
 
     static int Switch(World w, string name, int otherwise) =>
         w.Module.Locals.Ints.GetValueOrDefault(name) is > 0 and var v ? v : otherwise;

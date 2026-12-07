@@ -200,6 +200,40 @@ public class ForkEpicSpellTests
         Assert.Equal(-1, ForkEpicDesign.Dc(new ForkEpicDesign.Design("x", [new(ForkEpicDesign.Energy, "love")])));
     }
 
+    [Fact]
+    public void LaterSeedsTakeTheBooksNumbers()
+    {
+        static int Of(int seed, string choice = "", int extra = 0) =>
+            ForkEpicDesign.Dc(new ForkEpicDesign.Design("x", [new(seed, choice, extra)]));
+        Assert.Equal(11, Of(ForkEpicDesign.AnimateDead));                 // 23 - 12 for skeletons
+        Assert.Equal(29 + 6, Of(ForkEpicDesign.AnimateDead, "vampire", 2));
+        Assert.Equal(47, Of(ForkEpicDesign.Banish, "other"));
+        Assert.Equal(29, Of(ForkEpicDesign.Compel, "dominate"));
+        Assert.Equal(67, Of(ForkEpicDesign.Reflect, "spells", 2));
+        Assert.Equal(26, Of(ForkEpicDesign.Transform, "cow"));
+        Assert.Equal(35, Of(ForkEpicDesign.Transport, "timestop"));
+        Assert.Equal(-1, Of(ForkEpicDesign.Transform, "dragon"));
+        Assert.Equal(0, ForkEpicDesign.Seed(7) + ForkEpicDesign.Seed(8) + ForkEpicDesign.Seed(9));   // nothing to act out
+    }
+
+    [DataFact]
+    public void LaterSeedsActInTheGame()
+    {
+        var (f, w, pc) = Setup(); using var _ = f;
+        pc.Skills[7] = 100; pc.Skills[16] = 120;
+        pc.Locals.Ints[ClassResources.EpicSlotsLocal] = 6;
+        bool Cast(int seed, string choice = "") =>
+            ForkEpicCasting.Resolve(w, pc, new("x", [new(seed, choice)]), pc);
+        Assert.True(Cast(ForkEpicDesign.Reveal));
+        Assert.True(Cast(ForkEpicDesign.Reflect));
+        Assert.Equal(2, pc.Effects.Count(e => e.Tag == ForkEpicCasting.EffectTag));
+        Assert.True(Cast(ForkEpicDesign.AnimateDead, "zombie"));
+        Assert.Contains(OpenWinter.Game.Society.AssociateService.AllAssociates(w, pc), a => a.Tag == ForkEpicCasting.UndeadTag);
+        Assert.True(Cast(ForkEpicDesign.Summon));
+        Assert.True(Cast(ForkEpicDesign.Foresee));
+        Assert.True(Cast(ForkEpicDesign.Transport));
+    }
+
     [DataFact]
     public void OwnSpellIsPaidForAndKept()
     {

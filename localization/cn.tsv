@@ -11107,3 +11107,9 @@ Base ability: Remove Disease	基础能力：移除疾病
 Food and clean water appear.	食物与清水出现了。
 Which touchstone? The journey takes three days and 100 gold.	要去哪个触石地？旅程花三天和 100 金币。
 The link is forged.	连接建立了。
+Level: {0}	等级：{0}
+Class: {0}	职业：{0}
+Alignment: {0}	阵营：{0}
+Hit points: {0}	生命值：{0}
+Creature type: {0}	生物类型：{0}
+Armor class: {0}	防御等级：{0}
