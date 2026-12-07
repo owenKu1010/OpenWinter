@@ -10163,3 +10163,23 @@ Used as a spell-like ability.	以类法术能力方式使用。
 Used as a supernatural ability.	以超自然能力方式使用。
 DC+{0}	DC+{0}
 Law of Resistance: spoken successfully {0} times today, so its DC is {1} higher (until you rest).	抵抗法则：今天已成功念诵 {0} 次，DC 提高 {1}（休息后重置）。
+Quest steps	任务步数
+Class Deeds	职业事迹
+Deed asked	条件
+Deed progress	进度
+Not done yet	尚未完成
+Still holds	仍然符合
+No longer possible	已无法达成
+Underground experience this week	本周地下经验
+Days without sunlight	不见阳光天数
+Underground	地下
+With companions or summons about, the underground tally starts over.	身边有同伴或召唤物，地下累积会归零。
+Pass the trial or win the approval the class asks for.	通过这个职业要求的试炼或认可。
+Slay a creature of the kind the class asks for.	杀死这个职业指定种类的生物。
+Slay a foe strong enough for the class.	杀死一名强度达到要求的敌人。
+Fight a creature of the kind the class asks for.	与这个职业指定种类的生物交战。
+Fail a saving throw of the kind the class asks for.	在指定种类的豁免检定中失败一次。
+Die as the class asks.	按这个职业的要求死亡一次。
+Make the item the class asks for.	制作这个职业要求的物品。
+Carry the wealth the class asks for.	身上财物达到这个职业要求的价值。
+Do the deed the class asks for.	完成这个职业要求的事迹。
