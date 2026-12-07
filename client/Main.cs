@@ -472,6 +472,7 @@ public partial class Main : Node3D
         dialog.OpenRules = () => _options?.OpenPnpRules();   // the handbook's switch card: our rules page (PrcSwitchCatalog)
         dialog.HostsRules = () => _server != null;
         var legacy = UI.LegacyWindow.Create(_session);   // K2: Weapons of Legacy (legacy-open / take / ritual)
+        legacy.UseInteraction(_interaction);
         dialog.OpenLegacy = legacy.Open;
         var epic = UI.EpicWindow.Create(_session);   // A4: epic spells (epic-state / develop / radial / release)
         dialog.OpenEpic = epic.Open;
