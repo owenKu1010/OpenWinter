@@ -19,7 +19,7 @@ public partial class PowerAttackChip : Control
 
     int _step, _damage;
     bool _twoHanded;
-    bool _down;
+    bool _down, _has, _pnp;
 
     public PowerAttackChip()
     {
@@ -27,7 +27,7 @@ public partial class PowerAttackChip : Control
         MouseFilter = MouseFilterEnum.Stop;
         MouseDefaultCursorShape = CursorShape.PointingHand;
         Visible = false;
-        TooltipText = UiLanguage.T("Click to turn Power Attack off (step back to zero); you can also adjust it with the /pa chat command");
+        TooltipText = UiLanguage.T("Click to set Power Attack; right-click to turn it off");
     }
 
     public override void _Ready() => Session.NotifyReceived += OnNotify;
@@ -54,7 +54,11 @@ public partial class PowerAttackChip : Control
             PowerAttackWindow.CurrentStep = _step;
             PowerAttackWindow.MaxStep = I(t, "powerAttackMax");
         }
-        Visible = _step > 0;
+        _has = t.TryGetProperty(Kind == "ea" ? "hasExpertise" : "hasPowerAttack", out var h) && h.ValueKind == JsonValueKind.True;
+        _pnp = I(t, Kind == "ea" ? "expertiseMax" : "powerAttackMax") > 0;
+        if (!_pnp && Kind == "pa") _step = _damage = PowerAttackWindow.PrcStep;   // PRC8's own Power Attack: the step last set through its window
+        // Expertise outside the PnP rule is the game's own mode button, with no window to open.
+        Visible = _step > 0 || _has && (Kind == "pa" || _pnp);   // a character with the feat always has the chip to open the window (no /pa to type)
         QueueRedraw();
     }
 
@@ -62,26 +66,36 @@ public partial class PowerAttackChip : Control
 
     public override void _GuiInput(InputEvent e)
     {
-        if (e is not InputEventMouseButton { ButtonIndex: MouseButton.Left } mb) return;
+        if (e is not InputEventMouseButton { ButtonIndex: MouseButton.Left or MouseButton.Right } mb) return;
         if (mb.Pressed) { _down = true; return; }
         if (!_down) return;
         _down = false;
-        // 左键：关闭（挡位归零）
-        Session.Request(Kind == "ea" ? "expertise" : "power-attack", new { step = 0 });
+        if (mb.ButtonIndex == MouseButton.Right)
+        {
+            // Right click: off (step back to zero).
+            if (_pnp || Kind == "ea") Session.Request(Kind == "ea" ? "expertise" : "power-attack", new { step = 0 });
+            else Session.Send(new ChatSendMessage { Text = "/pa 0" }.Write());
+            return;
+        }
+        // Left click: the step window — ours under the PnP rule, else the one that sets PRC8's Power Attack (its /pa).
+        if (Kind == "ea") PowerAttackWindow.Open(Session, UiLanguage.T("Expertise"), UiLanguage.T("0 = off; each -1 to hit buys +1 AC, up to 5."), _step, 5, "expertise");
+        else if (_pnp) PowerAttackWindow.Intercept(Session, 28);
+        else PowerAttackWindow.OpenPrc(Session);
     }
 
     public override void _Draw()
     {
-        if (_step <= 0) return;
         var font = GetThemeDefaultFont();
-        string text = Kind == "ea" ? UiLanguage.F("Expertise -{0} / +{1} AC", _step, _damage)
+        bool off = _step <= 0;
+        string text = off ? (Kind == "ea" ? UiLanguage.T("Expertise: off") : UiLanguage.T("Power Attack: off"))
+            : Kind == "ea" ? UiLanguage.F("Expertise -{0} / +{1} AC", _step, _damage)
             : UiLanguage.F("Power Attack -{0} / +{1}", _step, _damage) + (_twoHanded ? UiLanguage.T(" (two-handed)") : "");
         var size = font.GetStringSize(text, HorizontalAlignment.Left, -1, 13);
         float w = size.X + 18, h = 20;
         var box = new Rect2(new Vector2((Size.X - w) / 2, (Size.Y - h) / 2), new Vector2(w, h));
-        DrawRect(box, new Color(0f, 0f, 0f, 0.62f));
-        DrawRect(box, new Color(0.83f, 0.65f, 0.34f, 0.85f), filled: false, width: 1f);
+        DrawRect(box, new Color(0f, 0f, 0f, off ? 0.45f : 0.62f));
+        DrawRect(box, new Color(0.83f, 0.65f, 0.34f, off ? 0.35f : 0.85f), filled: false, width: 1f);
         DrawString(font, new Vector2(box.Position.X + 9, box.Position.Y + h - 5), text,
-            HorizontalAlignment.Left, -1, 13, new Color(0.95f, 0.88f, 0.72f));
+            HorizontalAlignment.Left, -1, 13, off ? new Color(0.95f, 0.88f, 0.72f, 0.6f) : new Color(0.95f, 0.88f, 0.72f));
     }
 }

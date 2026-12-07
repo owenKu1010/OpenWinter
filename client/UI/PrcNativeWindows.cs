@@ -5,6 +5,7 @@ using OpenWinter.Client.Gameplay;
 using OpenWinter.Client.UI.Kit;
 using OpenWinter.Client.UI.Nui;
 using OpenWinter.Client.UI.Nui.Model;
+using OpenWinter.Net;
 
 namespace OpenWinter.Client.UI;
 
@@ -82,6 +83,165 @@ public static partial class PrcNativeWindows
         if (shown.Length > 0 && own.Length > 0 && NwnText.Strip(shown) != own) return false;
         openOwn();
         return true;
+    }
+
+    /// <summary>
+    /// The button that opens the resources window (spellbook and class panel title bars): it asks PRC8 for its window, as
+    /// its /res did, and ours comes up over it.
+    /// </summary>
+    public static Control ResourcesButton(ClientSession session) => new ResourceStrip { Session = session, Name = "ResourcesButton" };
+
+    /// <summary>
+    /// The resources button: what is left at a glance (the server's ClassResources summary, kept up to date by the abilities
+    /// notify): a psionic crystal with the power points (lit while focused), each spontaneous caster's rings of slots left by
+    /// spell level in its magic's colour (arcane azure, divine gold), a gold star with the epic spell slots. Spent ones are
+    /// dimmed. Not shown when the character has none of them. A click opens the full window (PRC8's, drawn as ours).
+    /// </summary>
+    public partial class ResourceStrip : Button
+    {
+        public ClientSession Session = null!;
+        /// <summary>The verify capture's samples: the server's updates wait while set.</summary>
+        public bool Hold;
+        ResourceSummary? _sum;
+
+        static readonly Color Psi = new("b073d8"), PsiGlow = new("ecd2ff"), Arcane = new("6b8ce8"), Divine = new("e0b54a"),
+            Star = new("ffd27a"), Ink = Palette.Text, Muted = Palette.TextSecondary;
+        const int FontSize = 13, H = 30, Gap = 8, Ring = 9;
+
+        public override void _Ready()
+        {
+            Flat = true;
+            AddThemeStyleboxOverride("focus", new StyleBoxEmpty());
+            FocusMode = FocusModeEnum.All;
+            MouseDefaultCursorShape = CursorShape.PointingHand;
+            Visible = false;
+            Pressed += () => Session.Send(new OpenWinter.Net.ChatSendMessage { Text = "/res" }.Write());
+            MouseEntered += QueueRedraw; MouseExited += QueueRedraw; FocusEntered += QueueRedraw; FocusExited += QueueRedraw;
+            ButtonDown += QueueRedraw; ButtonUp += QueueRedraw;
+            Session.NotifyReceived += OnNotify;
+        }
+
+        public override void _ExitTree() => Session.NotifyReceived -= OnNotify;
+
+        void OnNotify(NotifyMessage m)
+        {
+            if (Hold || m.Kind != "abilities" || m.Subject != Session.ControlledId) return;
+            using var doc = System.Text.Json.JsonDocument.Parse(m.Json);
+            if (!doc.RootElement.TryGetProperty("turn", out var t) || t.ValueKind != System.Text.Json.JsonValueKind.Object) return;
+            Show(ResourceSummary.Parse(t));
+        }
+
+        /// <summary>Shows a summary (null hides the button). Public for the verify capture.</summary>
+        public void Show(ResourceSummary? sum)
+        {
+            _sum = sum;
+            Visible = sum != null;
+            TooltipText = sum == null ? "" : Tooltip(sum);
+            CustomMinimumSize = new Vector2(sum == null ? 0 : Measure(sum), H);
+            QueueRedraw();
+        }
+
+        /// <summary>Many levels over several casters fold each caster into one ring of all its slots.</summary>
+        static bool Folded(ResourceSummary s) => s.Classes.Sum(c => c.Levels.Count) > 12;
+
+        Font F => GetThemeDefaultFont();
+        float TextW(string t) => F.GetStringSize(t, HorizontalAlignment.Left, -1, FontSize).X;
+
+        float Measure(ResourceSummary s)
+        {
+            float w = 6;
+            if (s.Psi is { } p) w += ChipW(18 + TextW($"{p.Left}/{p.Most}")) + Gap;
+            foreach (var c in s.Classes)
+                w += ChipW(TextW(c.Name) + 6 + (Folded(s) ? LevelW() : c.Levels.Count * LevelW())) + Gap;
+            if (s.EpicSlots is { } e) w += ChipW(18 + TextW(EpicText(e))) + Gap;
+            return w;
+        }
+
+        static float ChipW(float inner) => inner + 14;
+        float LevelW() => TextW("9") + 2 * Ring + 8;
+        static string EpicText(ResourceSummary.Epic e) => e.Most > 0 ? $"{e.Left}/{e.Most}" : e.Left.ToString();
+
+        static string Tooltip(ResourceSummary s)
+        {
+            var lines = new List<string>();
+            if (s.Psi is { } p)
+            {
+                lines.Add(UiLanguage.F("Power points: {0} / {1}", p.Left, p.Most));
+                lines.Add(" · " + UiLanguage.T(p.Focused ? "Psionically focused" : "Not focused"));
+            }
+            foreach (var c in s.Classes)
+            {
+                lines.Add(UiLanguage.F("{0}: spell slots left", c.Name));
+                foreach (var l in c.Levels) lines.Add(UiLanguage.F(" · level {0}: {1} / {2}", l.Number, l.Left, l.Most));
+            }
+            if (s.EpicSlots is { } e)
+                lines.Add(e.Most > 0 ? UiLanguage.F("Epic spell slots: {0} / {1}", e.Left, e.Most) : UiLanguage.F("Epic spell slots: {0}", e.Left));
+            lines.Add("");
+            lines.Add(UiLanguage.T("Click for the full class resources window"));
+            return string.Join("\n", lines);
+        }
+
+        public override void _Draw()
+        {
+            if (_sum is not { } s) return;
+            bool hot = IsHovered() || HasFocus(), down = ButtonPressed || GetDrawMode() == DrawMode.Pressed;
+            float x = 6, top = (Size.Y - 24) / 2;
+            Rect2 Chip(float inner, Color edge, bool spent)
+            {
+                var r = new Rect2(x, top, ChipW(inner), 24);
+                var box = new StyleBoxFlat { BgColor = new Color(0, 0, 0, down ? 0.75f : hot ? 0.62f : 0.5f), BorderColor = edge with { A = spent ? 0.3f : hot ? 1f : 0.6f } };
+                box.SetBorderWidthAll(1); box.SetCornerRadiusAll(12); box.AntiAliasing = true;
+                DrawStyleBox(box, r);
+                x += r.Size.X + Gap;
+                return r;
+            }
+            void Text(string t, float tx, Color c) => DrawString(F, new Vector2(tx, top + 17), t, HorizontalAlignment.Left, -1, FontSize, c);
+
+            if (s.Psi is { } p)
+            {
+                string t = $"{p.Left}/{p.Most}";
+                bool spent = p.Left <= 0;
+                var r = Chip(18 + TextW(t), Psi, spent);
+                var c = new Vector2(r.Position.X + 13, top + 12);
+                // A crystal: an elongated hexagon, filled with light while focused.
+                var hex = new[] { c + new Vector2(0, -8), c + new Vector2(5, -4), c + new Vector2(5, 4), c + new Vector2(0, 8), c + new Vector2(-5, 4), c + new Vector2(-5, -4) };
+                if (p.Focused) { DrawColoredPolygon(hex, Psi with { A = 0.85f }); DrawCircle(c, 2f, PsiGlow); }
+                DrawPolyline(hex.Append(hex[0]).ToArray(), (p.Focused ? PsiGlow : Psi) with { A = spent ? 0.4f : 1f }, 1.4f, true);
+                Text(t, r.Position.X + 24, spent ? Muted with { A = 0.6f } : Ink);
+            }
+            foreach (var cl in s.Classes)
+            {
+                var colour = cl.Arcane ? Arcane : Divine;
+                var levels = Folded(s) ? [new ResourceSummary.Level(-1, cl.Levels.Sum(l => l.Left), cl.Levels.Sum(l => l.Most))] : cl.Levels;
+                bool spent = levels.All(l => l.Left <= 0);
+                var r = Chip(TextW(cl.Name) + 6 + levels.Count * LevelW(), colour, spent);
+                Text(cl.Name, r.Position.X + 7, spent ? Muted with { A = 0.6f } : colour.Lightened(0.35f));
+                float lx = r.Position.X + 7 + TextW(cl.Name) + 6;
+                foreach (var l in levels)
+                {
+                    bool none = l.Left <= 0;
+                    // The spell level, then a ring that empties as its slots are spent, the casts left inside.
+                    if (l.Number >= 0) Text(l.Number.ToString(), lx + 2, Muted with { A = none ? 0.5f : 0.9f });
+                    var c = new Vector2(lx + TextW("9") + 4 + Ring, top + 12);
+                    DrawArc(c, Ring, 0, Mathf.Tau, 24, colour with { A = 0.22f }, 2f, true);
+                    if (l.Most > 0 && l.Left > 0)
+                        DrawArc(c, Ring, -Mathf.Pi / 2, -Mathf.Pi / 2 + Mathf.Tau * Math.Min(1f, l.Left / (float)l.Most), 24, colour, 2f, true);
+                    string n = l.Left.ToString();
+                    DrawString(F, new Vector2(c.X - TextW(n) / 2, top + 17), n, HorizontalAlignment.Left, -1, FontSize, none ? Muted with { A = 0.5f } : Ink);
+                    lx += LevelW();
+                }
+            }
+            if (s.EpicSlots is { } e)
+            {
+                string t = EpicText(e);
+                bool spent = e.Left <= 0;
+                var r = Chip(18 + TextW(t), Star, spent);
+                var c = new Vector2(r.Position.X + 13, top + 12);
+                var star = Enumerable.Range(0, 10).Select(i => c + Vector2.FromAngle(-Mathf.Pi / 2 + i * Mathf.Pi / 5) * (i % 2 == 0 ? 8f : 3.4f)).ToArray();
+                DrawColoredPolygon(star, Star with { A = spent ? 0.3f : 1f });
+                Text(t, r.Position.X + 24, spent ? Muted with { A = 0.6f } : Ink);
+            }
+        }
     }
 
     /// <summary>Our resources window over PRC8's (kept open, unseen). Closing ours closes PRC8's.</summary>

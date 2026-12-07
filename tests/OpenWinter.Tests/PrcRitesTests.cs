@@ -105,6 +105,30 @@ public class PrcRitesTests
         Assert.Equal([("术士", "resourceSlots_9")], OpenWinter.Client.UI.Nui.Model.PrcResourceText.SlotClasses(window));
     }
 
+    [Fact]
+    public void TheResourcesButtonShowsASpontaneousCastersSlotsAndNothingForAFighter()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (session, _) = f.Join("Res");
+        var w = f.Server.World;
+        var pc = session.Creature!;
+        pc.Classes.Clear();
+        pc.Classes.Add(new CreatureClass { Class = 4, Level = 5 });                 // fighter
+        Assert.Null(ClassResources.Summary(w, pc));
+
+        pc.Classes.Clear();
+        pc.Classes.Add(new CreatureClass { Class = 9, Level = 5 });                 // sorcerer
+        var json = Json(new { resources = ClassResources.Summary(w, pc) });
+        using var doc = System.Text.Json.JsonDocument.Parse(json);
+        var sum = OpenWinter.Client.UI.Nui.Model.ResourceSummary.Parse(doc.RootElement)!;
+        Assert.Null(sum.Psi);
+        Assert.Null(sum.EpicSlots);
+        var sorcerer = Assert.Single(sum.Classes);
+        Assert.True(sorcerer.Arcane);
+        Assert.Equal(CreatureRules.SpellSlots(w, pc, 9, 1), sorcerer.Levels.Single(l => l.Number == 1).Most);
+        Assert.All(sorcerer.Levels, l => Assert.InRange(l.Left, 0, l.Most));
+    }
+
     [DataFact]
     public void ARitesChoicesAreOfferedAllAtOnceAndAPickReachesPrcsChoice()
     {

@@ -417,6 +417,7 @@ public partial class Main : Node3D
         // The class panel (the dragonkith's dragon, metamagic waiting on the next spell, ...): the server describes it, the
         // window draws it; the action bar's button appears once there is something to show.
         ClassPanel = ClassPanelWindow.Create();
+        ClassPanel.HeaderExtras.AddChild(UI.PrcNativeWindows.ResourcesButton(_session));   // PRC8 character resources, no /res to type
         (ClassPanel.Book, ClassPanel.User) = AbilityServices.For(_session, Casting);
         ClassPanel.SelectObject = id => _hudState?.Select(id);
         ClassPanel.Poll = () => _session.Request(ClassPanelWindow.NotifyKind);
