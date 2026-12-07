@@ -126,4 +126,45 @@ public class ForkRequest719Tests
         ForkTemplates.ApplyStage(w, c, "tracker");
         Assert.Equal(4, ForkTemplates.TrackBonus(w, c));
     }
+
+    [DataFact]
+    public void AChosensTemplateTeachesLanguagesAndClassSkills()
+    {
+        var (f, w, c) = Setup((ForkTemplates.Table, "    Label  LanguagePicks ClassSkills\n0   chosen 3             Know*;Heal\n")); using var _ = f;
+        ForkTemplates.ApplyStage(w, c, "chosen");
+        Assert.Equal(3, c.Locals.Ints.GetValueOrDefault(OpenWinter.Game.Progression.ForkLanguages.FreeLocal));
+        var skills = w.Resources.TwoDA("skills");
+        int heal = Enumerable.Range(0, skills.RowCount).First(i => skills.Get(i, "Label").Equals("Heal", StringComparison.OrdinalIgnoreCase));
+        Assert.True(ForkTemplates.SkillAsClassSkill(w, c, heal));
+        ForkTemplates.Remove(w, c, "chosen");
+        Assert.False(c.Locals.Ints.ContainsKey(OpenWinter.Game.Progression.ForkLanguages.FreeLocal));
+        Assert.False(ForkTemplates.SkillAsClassSkill(w, c, heal));
+    }
+
+    [DataFact]
+    public void OneUndeadIsTurnedAloneAndTheGoodShunTheBranded()
+    {
+        var (f, w, c) = Setup(); using var _ = f;
+        c.GoodEvil = 90;
+        c.Classes.Clear();
+        c.Classes.Add(new CreatureClass { Class = 2, Level = 10 });
+        c.Feats.Add(NwRules.FeatTurnUndead);
+        var one = Goblin(w, c);
+        var other = Goblin(w, c);
+        one.Race = other.Race = NwRules.RacialTypeUndead;
+        var turning = w.System<ForkTurning>();
+        Assert.Equal(-1, turning.TurnOne(c, Goblin(w, c), 4));
+        Assert.Equal(1, turning.TurnOne(c, one, 4));
+        f.Server.Tick(0.1f);
+        Assert.False(other.IsDead);
+        Assert.DoesNotContain(other.Effects, e => e.Tag == ForkTurning.TurnedTag);
+
+        var viewer = Goblin(w, c);
+        viewer.GoodEvil = 90;
+        viewer.Locals.Ints[ForkNature.AttitudeLocal] = ForkNature.Indifferent;
+        Assert.Equal(ForkNature.Indifferent, ForkNature.Attitude(w, viewer, other));
+        var k = EffectConstants.Of(w);
+        w.System<EffectSystem>().Apply(new Effect { Type = k["EFFECT_TYPE_VISUALEFFECT"], SubType = k.Supernatural, Tag = ForkNature.BrandTag }, k.Permanent, other, 0);
+        Assert.Equal(ForkNature.Indifferent - 1, ForkNature.Attitude(w, viewer, other));
+    }
 }

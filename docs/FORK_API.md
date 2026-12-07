@@ -133,6 +133,7 @@
 | 372 | J3 66a3b0f0（需求 606）：`OW_DOUBLE_DAMAGE` 效果标签与 `OW_NEXT_ATTACK` 的 `|DOUBLE` 条件，伤害倍数多加一倍。 |
 | 371 | J3 5defb86f（需求 607）：`fork_feat_grant` 新条件 `HPBelow:职业:N`（狂战士力量自动开启）。 |
 | 370 | 593c7de6（J3）：579 护甲穿脱改成预设关（PnpOptIn，在 PnP 选项里开）；额外移动／标准动作改写 `OW_EXTRA_MOVE_USED`／`OW_EXTRA_STANDARD_USED`；需求 620 PnP 防御施法 DC 15＋环级、战斗施法 +4；需求 626 `OW_CRIT_DOUBLE`、`OW_DEATH_LOWER`、`OpenWinter.RecheckDeath`、`OW_CONCEAL_FAR`、`OW_CONCEAL_NEAR`；需求 617 `OW_SWIFT_DEADLY`、`OW_FLANK_EXTRA`；需求 606 第一批 `fork_precision` 扩充（Cond 多条件、选填 Energy 列）（细节见各登记表） |
+| 575 | 719 (9): fork_template ClassSkills, LanguagePicks; OpenWinter.TurnOne; effect tag OW_BRAND_EVIL; fork_form SkillMod |
 | 574 | 719 (8, 12, 15): fork_template_class; fork_template TrickCap, TrainDC, TrainWeeks, Tricks, TrackBonus and fork_mountshop Template; fork_race_choice Req for template options; ForkReq race:, type:, align:, living, arcane:, divine:, ability terms |
 | 573 | 719 (1, 4, 10): fork_template_spread (several spreading rules for a template); OW_ATTACKED_MORALE; fork_template Kin, KinBonus and OW_SPECIES |
 | 572 | 需求 705：`mount-owned`／`mount-state` 每匹多 `trickNames`、`taskName`，`training` 多 `name` |
@@ -1125,6 +1126,7 @@
 | `OpenWinter.MountTrainCancel` | 角色、编号 | 取消训练。包装 `OW_MountTrainCancel` |
 | `OpenWinter.MountCount` | 角色 | 拥有几匹。包装 `OW_GetMountCount` |
 | `OpenWinter.MountIdAt` | 角色、序号（从 0） | 那一匹的编号，超出回 0。包装 `OW_GetMountId` |
+| `OpenWinter.TurnOne` | creature, target, bonus (int); returns int | one turn undead use against that one alone (`OW_TurnOne`) |
 | `OpenWinter.TemplateFed` | 生物、需求名 | 喂一次，那个需求（`fork_template_cond` 的 `need:名字`）重新计时；回 1（需求 589）。包装 `OW_TemplateFed` |
 | `OpenWinter.DoorState` | 门或容器 | 状态位：1 卡住、2 闩住、4 秘门，0 没有（需求 596）。包装 `OW_DoorState` |
 | `OpenWinter.PutDoorState` | 门或容器、位 | 设状态位（0＝全清），回 1；不是门回 0（需求 596）。包装 `OW_SetDoorState` |
@@ -3412,6 +3414,8 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_ATTACKED_MORALE` | creature int (a fork_form Specials or a script) | attack rolls against it take this morale penalty; not the undead or constructs; tabletop rules |
 | `OW_SPECIES` | creature string | names its species for a template's Kin |
 | `OW_TEMPLATE_CLASS_` | creature strings, prefix | what fork_template_class changed, to put back |
+| `OW_TEMPLATE_LANG_` | creature ints, prefix | languages a template added to choose |
+| `OW_BRAND_EVIL` | effect tag (a script) | good creatures take the bearer one attitude step worse |
 | `OW_DODGE_TARGET` | 生物（对象）：`DodgeTarget` 闪避加值对着谁；没设或对象已不在就是正在攻击的对手（需求 630，脚本写） |
 | `OW_TEMPLATE_REPLAY_` | 生物（整数，前缀＋属性号）：只写在合法角色重播用的临时副本上，模板加的属性（引擎写） |
 | `OW_FATIGUE_TIMED` | 生物（浮点）：限时疲乏到什么游戏时间（需求 633，引擎写） |

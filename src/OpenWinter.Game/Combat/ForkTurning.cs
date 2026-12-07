@@ -320,15 +320,32 @@ public sealed class ForkTurning : IWorldSystem
 
     public const string PowersChecksLocal = "OW_POWERS_CHECKS", PowersFailsLocal = "OW_POWERS_FAILS";
 
+    /// <summary>
+    /// Request 719, 9 (a Chosen of Deneir's advanced turning): one use of turn undead against that creature alone, bonus added to
+    /// the turning check and the turning damage; the caller has made the touch attack. 1 done, 0 no use left (or no turn undead),
+    /// -1 not a creature the turner's turning reaches, -2 a neutral who has yet to choose, -5 classic rules.
+    /// </summary>
+    public int TurnOne(Creature c, Creature target, int bonus)
+    {
+        var w = _world;
+        if (!ForkClassRules.Pnp(w)) return -5;
+        if (target == c || target.IsDead || target.IsDestroyed || target.Area != c.Area || !Turnable(w, c, target)) return -1;
+        if (Rebukes(w, c) is not { } rebukes) { Offer(w, c); return -2; }
+        if (CreatureRules.RemainingFeatUses(w, c, NwRules.FeatTurnUndead) <= 0) return 0;
+        CreatureRules.AdjustFeatUses(w, c, NwRules.FeatTurnUndead, -1);
+        Pass(c, rebukes, target, bonus);
+        return 1;
+    }
+
     /// <summary>One pass of turning (or rebuking): returns the hit dice it affected.</summary>
-    int Pass(Creature c, bool rebukes)
+    int Pass(Creature c, bool rebukes, Creature? only = null, int bonus = 0)
     {
         var w = _world;
         int level = Level(w, c), cha = Charisma(w, c);
         int hallow = (c.Locals.Ints.GetValueOrDefault(HallowLocal) != 0 ? rebukes ? -4 : 4 : 0) + (rebukes ? -ZoneModifier(w, c) : ZoneModifier(w, c));
-        int check = D(20) + cha + CheckBonus(w, c) + hallow;
+        int check = D(20) + cha + CheckBonus(w, c) + hallow + bonus;
         int max = MaxHitDice(level, check);
-        int budget = D(6) + D(6) + level + cha + c.Locals.Ints.GetValueOrDefault(BonusLocal) + (Glory(w, c) ? D(6) : 0);
+        int budget = D(6) + D(6) + level + cha + c.Locals.Ints.GetValueOrDefault(BonusLocal) + (Glory(w, c) ? D(6) : 0) + bonus;
         var k = EffectConstants.Of(w);
         var fx = w.System<EffectSystem>();
         Visual(c, k[rebukes ? "VFX_FNF_LOS_EVIL_30" : "VFX_FNF_LOS_HOLY_30"]);
@@ -338,7 +355,7 @@ public sealed class ForkTurning : IWorldSystem
         bool sun = c.Locals.Ints.GetValueOrDefault(SunLocal) != 0;
         int spent = 0;
         var targets = c.Area?.Objects.OfType<Creature>()
-            .Where(o => o != c && !o.IsDead && !o.IsDestroyed && Turnable(w, c, o) && Distance(c, o) <= Range
+            .Where(o => o != c && (only == null || o == only) && !o.IsDead && !o.IsDestroyed && Turnable(w, c, o) && Distance(c, o) <= Range
                 && !w.Factions.IsFriend(c, o) && Society.LineOfSight.Between(w, c, o))
             .OrderBy(o => Distance(c, o)).ToList() ?? [];
         foreach (var t in targets)
