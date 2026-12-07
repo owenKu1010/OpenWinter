@@ -257,6 +257,7 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
             if (c.Locals.Strings.ContainsKey(ListLocal)) Refresh(world, c);
             if (c.Locals.Strings.ContainsKey(PendingLocal)) CatchPending(world, c);
             if (IsDown(c)) DownStep(world, c);                      // request 767
+            if (TaintTemplate(world, c) == TaintedRaver) TaintApply(world, c, TaintedRaver);   // request 779
         }
     }
 
