@@ -119,6 +119,27 @@ public static class ForkSpellLists
     public static int DomainCount(World w, int cls) =>
         cls >= 0 ? Math.Clamp(w.Resources.TwoDA("classes").GetInt(cls, "ForkDomainList"), 0, 2) : 0;
 
+    /// <summary>
+    /// Request 717, classes.2da ForkKnownDomain 1 (a spontaneous caster, the Dragonlance mystic): the class picks one domain at its
+    /// first level, gets the domain's granted feat, and knows the domain's spell of each level as it comes to cast that level,
+    /// over what its known-spells table gives. No domain slot comes with it.
+    /// </summary>
+    public static bool KnowsDomain(World w, int cls) => cls >= 0 && w.Resources.TwoDA("classes").GetInt(cls, "ForkKnownDomain") == 1;
+
+    /// <summary>The spell the creature's known domain gives that class at a level, or -1.</summary>
+    public static int KnownDomainSpell(World w, Creature c, int cls, int level) =>
+        level is >= 1 and <= 9 && KnowsDomain(w, cls) && c.Classes.FirstOrDefault(k => k.Class == cls) is { Domain1: >= 0 } cc
+            ? w.Resources.TwoDA("domains").GetInt(cc.Domain1, $"Level_{level}", -1) : -1;
+
+    /// <summary>The level the known domain gives this spell at, or -1.</summary>
+    public static int KnownDomainLevel(World w, Creature c, int cls, int spell)
+    {
+        if (spell < 0 || !KnowsDomain(w, cls)) return -1;
+        for (int level = 1; level <= 9; level++)
+            if (KnownDomainSpell(w, c, cls, level) == spell) return level;
+        return -1;
+    }
+
     static IEnumerable<(int Spell, int Level)> DomainSpells(World w, Creature c, int cls)
     {
         if (DomainCount(w, cls) == 0) yield break;
