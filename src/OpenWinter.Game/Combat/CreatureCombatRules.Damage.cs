@@ -78,7 +78,7 @@ public sealed partial class CreatureCombatRules
         if (a.ExtraDice != null) foreach (var (count, die) in a.ExtraDice) d.Add(baseType, a.Dice.Roll(count, die));
         if (a.ExtraFlat > 0) d.Add(baseType, a.ExtraFlat);
         if (ForkRaceWords.ExtraDice(_w, this, a) is > 0 and var wordDice) d.Add(baseType, a.Dice.Roll(wordDice, 6));
-        foreach (var (count, faces) in ForkPrecision.Dice(_w, this, a)) d.Add(baseType, a.Dice.Roll(count, faces));   // request 393 (E23)
+        foreach (var (count, faces, type) in ForkPrecision.Dice(_w, this, a)) d.Add(type != 0 ? type : baseType, a.Dice.Roll(count, faces));   // request 393 (E23)
         if (OccultSlayerRules.BondStrikes(_w, a)) d.Add(baseType, a.Dice.Roll(1, 6));
         KensaiRules.ExtraDamage(a, d, baseType, critical, critical ? Math.Max(1, Critical(a).Multiplier) : 1);
 

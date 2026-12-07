@@ -306,6 +306,9 @@ public static class ForkBonuses
         return all.Count > MaxConditions ? null : head + "|" + string.Join(',', all);
     }
 
+    /// <summary>Request 606: whether a blow meets a comma list of blow conditions ("Unarmed,Align:Evil", "VsAttacker"; the words of an "Attack|" item and "VsAttacker").</summary>
+    public static bool BlowMeets(World w, string conditions, Combat.AttackContext a) => Fits(w, "x|" + conditions, a.Attacker, a.Target as Creature, a);
+
     /// <summary>Whether a blow meets the conditions of an "Attack|…" or "Damage|…" item.</summary>
     static bool BlowFits(World w, string item, Combat.AttackContext a) => Fits(w, item, a.Attacker, a.Target as Creature, a);
 
@@ -330,6 +333,7 @@ public static class ForkBonuses
                 "Incorporeal" => t != null && Combat.ForkIncorporeal.Is(w, t),
                 "VsHurt" => t != null && t.CurrentHitPoints < t.MaxHitPoints,
                 "VsAttackerOfAlly" => t != null && AttacksAllyOf(w, attacker, t),
+                "VsAttacker" => t != null && AttackedMeRecently(w, attacker, t),   // 606: the foe struck at me within the last round (Riposte)
                 "Type" => t != null && CreatureRules.CreatureType(w, t).Equals(p[1], StringComparison.OrdinalIgnoreCase),
                 "Charge" => w.System<Combat.CombatSystem>().Charged(a.Attacker),   // request 416 (5): the attacker charged this round
                 "Race" => t != null && int.TryParse(p[1], out int race) && t.CountsAsRace(race),
@@ -343,6 +347,12 @@ public static class ForkBonuses
             if (!met) return false;
         }
         return true;
+    }
+
+    static bool AttackedMeRecently(World w, Creature me, Creature foe)
+    {
+        var combat = w.System<Combat.CombatSystem>();
+        return combat.SwingTargetOf(foe) == me.Id || (combat.TryState(foe)?.Target ?? GameObject.InvalidId) == me.Id || combat.AttackedRecently(foe).Contains(me.Id);
     }
 
     /// <summary>Request 396: the creature is attacking someone other than <paramref name="me"/> who is a friend of mine (its last swing or the order it has, or anyone it swung at within the last round).</summary>
