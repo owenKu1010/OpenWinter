@@ -125,4 +125,8 @@ public static class ForkWind
     public static int WaterDc(int state) => state switch { RoughWater => 15, StormyWater => 20, _ => CreatureRules.SwimDc };
 
     public static int WaterDc(World w, Creature c) => WaterDc(WaterState(w, c));
+
+    /// <summary>WindAt (push the object; pops the wind where it stands, in miles an hour). Request 766.</summary>
+    [Nwnx.NwnxFunc("OpenWinter", "WindAt")]
+    static void WindAt(Nwnx.NwnxCall n) => n.Push(n.PopObject<Objects.GameObject>() is { Area: { } area } o ? Speed(n.World, area, o.Position) : 0);
 }

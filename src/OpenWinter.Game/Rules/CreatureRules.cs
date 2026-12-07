@@ -867,11 +867,23 @@ public static partial class CreatureRules
     }
 
     /// <summary>An attack by <paramref name="versus"/> has met this creature's AC: its next-attack bonuses are used up.</summary>
-    public static void UseUpNextArmor(World w, Creature c, GameObject? versus)
+    public static void UseUpNextArmor(World w, Creature c, GameObject? versus) =>
+        UseUp(w, c, e => (e.Tag == NextArmorTag || e.Tag == NextInsightTag || e.Tag == AttackOrSaveTag) && EffectQueries.AppliesVersus(e, versus));
+
+    /// <summary>
+    /// Request 768 (protective aura): effects tagged this, and what is linked to them, end at the first attack that meets the bearer's
+    /// AC or the first saving throw it rolls, whichever comes first; that attack or save still has them.
+    /// </summary>
+    public const string AttackOrSaveTag = "OW_UNTIL_ATTACK_OR_SAVE";
+
+    /// <summary>A saving throw has been rolled: what lasts until the next one is used up.</summary>
+    public static void UseUpNextSave(World w, Creature c) => UseUp(w, c, e => e.Tag == AttackOrSaveTag);
+
+    static void UseUp(World w, Creature c, Func<Effect, bool> spent)
     {
         List<Effect>? used = null;
         foreach (var e in c.Effects)
-            if ((e.Tag == NextArmorTag || e.Tag == NextInsightTag) && EffectQueries.AppliesVersus(e, versus)) (used ??= new()).Add(e);
+            if (spent(e)) (used ??= new()).Add(e);
         if (used == null) return;
         var links = used.Select(e => e.LinkId).Where(l => l.Length > 0).ToHashSet();
         w.System<EffectSystem>().RemoveWhere(c, e => used.Contains(e) || links.Contains(e.LinkId));

@@ -358,20 +358,40 @@ public sealed class ForkStatBreakdownCard : IAiDmCapability
     public string Summary => "Look up what a creature's AC, attack, save, skill or spell resistance is made of, and the odds of an attack. Reads only.";
     public IReadOnlyList<Type> Covers => [typeof(ForkStatBreakdown)];
 
+    public string Guide =>
+        "stat_breakdown takes: ac, touch, flatfooted, attack, attack-off, fort, reflex, will, sr, initiative, skill:<name or row> or spelldc:<row>. " +
+        "A skill is named by its skills.2da label (Spot, MoveSilently) or row; a spell DC by the spells.2da row. " +
+        "Each line is source, bonus type and what it adds here. \"beaten\" means a better bonus of the same type is already counted, so this one adds nothing. " +
+        "The heading says which rules decided the numbers: tabletop (PnP) or classic.";
+
+    const string Wanted = "unknown statistic; use ac, touch, flatfooted, attack, attack-off, fort, reflex, will, skill:<name or row>, sr, initiative or spelldc:<row>";
+
+    /// <summary>"skill:Spot" as "skill:17": a skill may be named by its label.</summary>
+    static string Named(World w, string stat)
+    {
+        if (!stat.StartsWith("skill:", StringComparison.OrdinalIgnoreCase) || int.TryParse(stat.AsSpan(6), out _)) return stat;
+        var t = w.Resources.TwoDA("skills");
+        string wanted = stat[6..].Replace(" ", "").Replace("_", "");
+        for (int i = 0; i < t.RowCount; i++)
+            if (t.Get(i, "Label").Replace(" ", "").Replace("_", "").Equals(wanted, StringComparison.OrdinalIgnoreCase)) return "skill:" + i;
+        return stat;
+    }
+
     public IReadOnlyList<AiDmToolSpec> Tools =>
     [
         new("stat_breakdown", 1, "The total of one statistic of a creature and where each point comes from.",
             [new("who", AiDmType.ObjectId, "The creature."), new("stat", AiDmType.String, "ac, touch, flatfooted, attack, attack-off, fort, reflex, will, skill:<row>, sr, initiative or spelldc:<row>.")],
-            (c, a) => a.Creature("who") is { } who && ForkStatBreakdown.Total(c.World, who, a.Str("stat")) != null ? null : "No such creature or statistic.",
+            (c, a) => a.Creature("who") is not { } who ? "no such creature" : ForkStatBreakdown.Total(c.World, who, Named(c.World, a.Str("stat"))) != null ? null : Wanted,
             (c, a) =>
             {
-                var b = ForkStatBreakdown.Breakdown(c.World, a.Creature("who")!, a.Str("stat"))!;
-                return AiDmDone.Ok($"{b.Stat} {b.Total}: " + string.Join(", ", b.Parts.Select(p => $"{p.Source} {p.Counted:+0;-0;0}{(p.Overridden ? " (beaten)" : "")}")));
+                var b = ForkStatBreakdown.Breakdown(c.World, a.Creature("who")!, Named(c.World, a.Str("stat")))!;
+                return AiDmDone.Ok($"{b.Stat} {b.Total} ({(b.Pnp ? "tabletop rules" : "classic rules")}): "
+                    + string.Join(", ", b.Parts.Select(p => $"{p.Source}{(p.Type.Length > 0 ? " " + p.Type : "")} {p.Counted:+0;-0;0}{(p.Overridden ? " (beaten)" : "")}")));
             }),
         new("attack_odds", 1, "The die one creature needs to hit another and the chance, miss chance included.",
             [new("attacker", AiDmType.ObjectId, "Who attacks."), new("target", AiDmType.ObjectId, "Who is attacked.")],
             (c, a) => a.Creature("attacker") != null && a.Object("target") != null ? null : "No such creature.",
             (c, a) => ForkStatBreakdown.AttackOdds(c.World, a.Creature("attacker")!, a.Object("target")!) is { } o
-                ? AiDmDone.Ok($"+{o.Bonus} against AC {o.Against}: needs {o.Need}, {o.Chance:P0}") : AiDmDone.Refuse("No attack rules.")),
+                ? AiDmDone.Ok($"{o.Bonus:+0;-0;0} against AC {o.Against}: needs {o.Need}, {o.Chance:P0} ({(o.Pnp ? "tabletop rules" : "classic rules")})") : AiDmDone.Refuse("No attack rules.")),
     ];
 }

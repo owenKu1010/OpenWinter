@@ -91,6 +91,7 @@ public static class ForkConcentration
     {
         if (Current(c) is not { } e) return false;
         Drop(w, c);
+        w.System<CombatSystem>().ReleaseConcentrationHolds(c);   // request 748: a hold by force kept up by it
         if (Reassert(w, c, e)) return true;
         if (c.IsPC && reason is ReasonCheck or ReasonHelpless) w.Output?.SendMessage(c, "Your concentration is broken.");
         NwnxEvent.Begin(w, EndEvent, c)?.Add("TAG", e.Tag).Add("SPELL_ID", e.Spell).Add("REASON", reason).Fire();

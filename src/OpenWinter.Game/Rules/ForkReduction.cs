@@ -268,6 +268,7 @@ public static partial class ForkReduction
 
         if (s.Unarmed) traits |= KiStrike(w, a.Attacker) | Fists(Combat.BrawlerRules.FistPower(w, a.Attacker));
         if (a.CreatureWeapon || s.Creature) traits |= Natural(w, a.Attacker);
+        traits |= TemplateStrikes(w, a.Attacker);   // requests 696, 767
         if (a.Weapon != null && a.Weapon.Locals.Strings.TryGetValue(CountsAsLocal, out var ofWeapon)) traits |= Named(ofWeapon);   // request 704: fork_natural Bypass
         traits |= CountsAs(a.Attacker) | ForkBonuses.GrantedElements(w, a.Attacker);   // request 423: OW_Grant "Penetration|Element:Fire"
         // Only when a row of the table asks about it, so that the blows of every other game stay what they were.
@@ -349,6 +350,16 @@ public static partial class ForkReduction
         return traits;
     }
 
+    /// <summary>fork_template StrikeAs (request 696): every blow of the creature, with a natural weapon, a fist or a weapon it holds (request 767).</summary>
+    static BlowTraits TemplateStrikes(World w, Creature c)
+    {
+        var traits = BlowTraits.None;
+        foreach (var name in ForkTemplates.StrikeAs(w, c))
+            if (name.All(char.IsAsciiLetter) && Enum.TryParse<BlowTraits>(name, true, out var strike) && strike is BlowTraits.Magic or BlowTraits.Lawful or BlowTraits.Chaotic or BlowTraits.Good or BlowTraits.Evil)
+                traits |= strike;
+        return traits;
+    }
+
     /// <summary>
     /// The natural weapons of a creature whose own reduction magic (or epic) weapons overcome count as such. Its own is
     /// its hide's, or a dragon's: a spell or a worn item doesn't make it so.
@@ -368,9 +379,6 @@ public static partial class ForkReduction
         if (BaelnornRules.EmptyDice(w, c) > 0) traits |= BlowTraits.Magic;   // a Baelnorn's natural weapons are magic
         traits |= AlignedAttack(c);
         if (ForkTemplates.MagicNatural(w, c)) traits |= BlowTraits.Magic;   // request 696: a template's DR /magic
-        foreach (var name in ForkTemplates.StrikeAs(w, c))                   // request 696: fork_template StrikeAs
-            if (name.All(char.IsAsciiLetter) && Enum.TryParse<BlowTraits>(name, true, out var strike) && strike is BlowTraits.Magic or BlowTraits.Lawful or BlowTraits.Chaotic or BlowTraits.Good or BlowTraits.Evil)
-                traits |= strike;
         if (ForkDragons.DamageReduction(w, c) > 0) Add(ForkDragons.DamageReduction(w, c, 1) > 0 ? ReductionBypass.Epic : ReductionBypass.Magic);
         return traits;
     }

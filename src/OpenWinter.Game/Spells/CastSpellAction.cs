@@ -1275,6 +1275,7 @@ public sealed partial class CastSpellAction : GameAction
             bool applies = e.Ints[2] == k["SPELL_FAILURE_TYPE_ARCANE"] ? arcane : e.Ints[1] == SpellTable.SchoolGeneral || e.Ints[1] == school;
             if (applies) chance += e.Ints[0];
         }
+        if (!IsPower && SpellTable.Verbal(world, Spell) && !Has(world, c, NwRules.MetaSilent)) chance += Rules.CreatureRules.ForkVerbalFailure(world, c);   // request 765
         chance = Math.Clamp(chance + Rules.CreatureRules.ForkSpellFailure(world, c), 0, 100);
         // Tabletop rules: a fallen class casts none of its spells.
         if (_slot != null && _slot.Class != NwRules.ClassInvalid && !IsPower && classes.GetInt(_slot.Class, "SpellCaster") != 0
