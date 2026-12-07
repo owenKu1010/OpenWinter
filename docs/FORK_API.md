@@ -31,6 +31,7 @@
 | 282 | 需求 552（自发施法者的拟似领域，经典／PnP 都有）：新表 `fork_pseudodomain`（Class、Slots、Domains）。表里有行的、不准备法术的职业（术士式：已知法术）：每个能施放的法术环每天多 Slots 个（默认 1）领域法术位；表里的 Domains（domains.2da 行，`;` 隔开）加上玩家自己选的（生物字符串 `OW_PSDOM_<职业行号>`，`;` 隔开，由脚本或选择画面写）、职业变体给的额外领域，这些领域在某环的法术（domains.2da 的 Level_N，PnP 下 fork_dom_pnp 的）施放时才选，不必已知，用这一环的拟似领域位，用掉记在生物整数 `OW_PSDOM_USED_<职业>_<环>`，休息补满；超魔照常抬高所占的环（要对应环还有位）。准备型职业仍用牧师的领域位。没有新脚本函数；法术书画面的「领域法术」分页和剩余数显示没做（客户端）。需求 552、ApiLevel 282 |
 | 305 | 需求 565 第 8 项：`OW_EffectMinimizeNext(尺)` 加选填参数，同一次施放对带效果者周围这么多尺内所有生物也取最小。 |
 | 420 | 需求 563 第 19 项：`fork_casttime` 的 Skip＝1 快转（`OW_LongCastSkip`／`OW_LONGCAST_AUTO`）改用休息检查（附近没有敌对生物、该处没禁休息）代替“不在战斗”；中途被打断仍算失败、法术耗掉。灵能鉴定（14076）一天的显能时间照此：数据填 Seconds 86400、Skip 1。 |
+| 441 | 需求 656：`OW_TempOnce(生物, 法术行, 秒, 施法者等级=0, 来源="")`：限时的一次性类法术能力，用掉就消失（休息不回复），时间到时该生物用这个法术造成的效果一并结束。龙血药剂的来源名用 `OW_DRAGON_ELIXIR`（再喝一瓶会收走上一瓶没用的）。 |
 | 440 | 需求 651（MIC 圣物，只 PnP）：`fork_relic.BaseEffect` 的代号在基础效果生效时（或已建立连接）就有；代号 `Claws_Two_1d6`（`fork_natural` 选填栏 `Relic` 写该代号的列就是爪，视为魔法）、`Claws_GhostTouch`（那对爪有幽冥）、`Coup_Standard`（引擎的慈悲一击本来就是一次攻击，无需加东西）、`Coup_Stack5`、`Fear_Heroism10`、`Blindsense30`、`Belt_FearOff1h`；`fork_relicpower.Props` 解析 `SaveVs <种类> +N 类型`、`Grapple +N 类型`、`<属性> check +N 类型`。 |
 | 439 | 需求 581（只 PnP）：`fork_material` 选填栏 `ArmorDr`（`1;2;3`＝轻／中／重甲，按基础 AC 1–3、4–5、6 以上；只写一个数＝都一样）：穿这种材料的甲得 DR n/-，与其他 DR 取高不叠。精金（DMG p.284）填 `1;2;3`。 |
 | 438 | 需求 534（RoS p.168 符文环，只 PnP；环＝标签 `OW_RUNECIRCLE` 的放置物，谁受用看 `fork_runecircle.Races`）：`healing` 环内咒法（医疗）法术如同法术极效；`dwarfhome` 环内法术如同瞬发（每轮一次照旧）；`gnomesong` 环内幻术豁免 DC +1；`deepcavern` 环内矮人／侏儒的召唤如同增强召唤；`goliathrage` 环内带 `OW_RAGE_FATIGUE` 标签的狂暴疲劳不上身。脚本函数 `OW_InRuneCircle(生物, Label)` 给吟唱魅惑、短讯、PRC 狂暴等用。需要 295 的符文环本体。 |
@@ -303,6 +304,7 @@
 | `OpenWinter.PlaneEntryCount` | 位面名 | 状态，再取模组里现有的入口数 |
 | `OpenWinter.PlaneEntry` | 位面名、序号（从 0） | 入口物件；超出＝无效物件 |
 | `OpenWinter.CanTeleport` | 生物、地点 | 能不能被传送到那里：没被次元锚（`PRC_DISABLE_CREATURE_TELEPORT`／`PRC_DimAnch`）定住，起点区域没设位 1、落点区域没设位 2（`PRC_DISABLE_TELEPORTATION_IN_AREA`）。先回 OW_YES 再回 1／0。ow_inc 的 `OW_CanTeleport`；旧引擎回 TRUE。需求 563 第 2 项 |
+| `OpenWinter.TempOnce` | 生物、法术行、秒、施法者等级、来源 → 1 给了，2 不行（需求 656） |
 | `OpenWinter.InRuneCircle` | 生物、Label → 1 站在对它有效的该符文环里（需求 534） |
 | `OpenWinter.ElemFlare` | 生物 | 燃烧护甲喷焰；回今天剩余次数，-1 不能用（需求 582） |
 | `OpenWinter.AbilityPoints` | 生物、属性 0-5、种类 | 该属性失去的点数：种类 0 伤害（持久的能力值减值）、1 吸取（Tag `OW_DRAIN`）、2 两者（需求 563-3） |

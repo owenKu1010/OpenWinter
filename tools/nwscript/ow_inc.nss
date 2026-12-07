@@ -5358,6 +5358,20 @@ int OW_TempAbility(object oCreature, int nSpell, int nUsesPerRound, float fSecon
     return NWNXPopInt();
 }
 
+// ---------------------------------------------------------------- one use for a while (request 656)
+// One use of nSpell within fSeconds; used, it is gone. When the time is up, effects of that spell made by oCreature end.
+// nCasterLevel 0: its hit dice. 1 granted, 2 not. A dragon blood elixir uses the source "OW_DRAGON_ELIXIR".
+int OW_TempOnce(object oCreature, int nSpell, float fSeconds, int nCasterLevel = 0, string sSource = "")
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nSpell);
+    NWNXPushFloat(fSeconds);
+    NWNXPushInt(nCasterLevel);
+    NWNXPushString(sSource);
+    NWNXCall("NWNX_OpenWinter", "TempOnce");
+    return NWNXPopInt();
+}
+
 // ---------------------------------------------------------------- several summons at once (接口 246)
 // A summon that joins oMaster's others instead of sending them away (OW_SUMMON_KEEP is read when the effect is applied).
 // It lasts fSeconds and leaves like any summon. How many a master may have is the calling script's count.

@@ -179,4 +179,22 @@ public class ForkRelicTests
         ForkRelicEffects.FearSave(w, pc, made: false);
         Assert.Equal(0, ForkRelic.OpenTier(w, pc, item));                          // shut for an hour
     }
+
+    [DataFact]
+    public void AOneUseGrantIsGoneWhenUsedAndWhenItsTimeIsUp()                        // request 656
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (session, _) = f.Join("Drinker");
+        var w = f.Server.World;
+        var pc = session.Creature!;
+        var system = w.System<ForkTempSpellLike>();
+        int before = pc.SpellAbilities.Count;
+        Assert.Equal(ForkTempSpellLike.Granted, ForkTempSpellLike.GiveOnce(w, pc, 0, 600f, 3, "elixir"));
+        Assert.Equal(before + 1, pc.SpellAbilities.Count);
+        pc.SpellAbilities[^1].Ready = false;                                       // used
+        system.Step(1f);
+        Assert.Equal(before, pc.SpellAbilities.Count);
+        Assert.Equal(1, ForkTempSpellLike.Count(w, pc));                            // its time still runs
+        Assert.Equal(1, ForkTempSpellLike.End(w, pc, "elixir"));
+    }
 }
