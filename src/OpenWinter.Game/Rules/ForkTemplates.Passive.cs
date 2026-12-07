@@ -93,13 +93,15 @@ public sealed partial class ForkTemplates
         return sum;
     }
 
-    /// <summary>Immune "enchantment" or "web" and this is such a spell.</summary>
+    /// <summary>Immune "enchantment" or "web" and this is such a spell, or "choice:Label" and it is the spell picked in that fork_choice row (request 685).</summary>
     public static bool ImmuneToSpell(World w, Creature c, int spell)
     {
         if (spell < 0) return false;
         foreach (int row in Rows(w, c))
             foreach (var name in List(Cell(w, row, "Immune")))
-                if (name.Equals("enchantment", StringComparison.OrdinalIgnoreCase) && w.Resources.TwoDA("spells").Get(spell, "School").Equals("E", StringComparison.OrdinalIgnoreCase)
+                if (name.StartsWith("choice:", StringComparison.OrdinalIgnoreCase) && Progression.ForkChoice.Values(c, name[7..].Trim()) is var picked
+                        && (picked.Contains(spell) || picked.Contains(w.Resources.TwoDA("spells").GetInt(spell, "Master", -1)))
+                    || name.Equals("enchantment", StringComparison.OrdinalIgnoreCase) && w.Resources.TwoDA("spells").Get(spell, "School").Equals("E", StringComparison.OrdinalIgnoreCase)
                     || name.Equals("web", StringComparison.OrdinalIgnoreCase) && w.Resources.TwoDA("spells").Get(spell, "Label").Equals("Web", StringComparison.OrdinalIgnoreCase))
                     return true;
         return false;

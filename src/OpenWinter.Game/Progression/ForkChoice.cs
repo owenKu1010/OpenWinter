@@ -12,7 +12,7 @@ namespace OpenWinter.Game.Progression;
 /// Requests 654, 667, 670: the "choose one" picks a class or feat asks for (PRC asks them in its own conversations), natively and by data. fork_choice.2da: Label (the key it is stored under), Name (the title: text or a TLK number),
 /// Trigger (';' between, any one: feat:&lt;row&gt;, class:&lt;row&gt;:&lt;level&gt;, local:&lt;creature int&gt;, level:&lt;feat&gt;:&lt;levels '|' between, "even" for every even one&gt; = one pick for each of those character levels reached with the feat, from the level
 /// it was taken; with ":all" after the levels the ones reached before the feat count too), each:&lt;class&gt; = one pick for each level of the class),
-/// Options (feats:&lt;rows&gt;, skills:*|rows, abilities:*|0-5, weapons:*|proficient|baseitems rows, deityweapons:&lt;what weapons: takes when the deity names none&gt;, domains:*|rows, powers:&lt;level&gt;[:&lt;classes&gt;] = the powers of that level on the
+/// Options (feats:&lt;rows&gt;, skills:*|rows, abilities:*|0-5, weapons:*|proficient|baseitems rows, deityweapons:&lt;what weapons: takes when the deity names none&gt;, domains:*|rows, spelllevel:&lt;level&gt;[:&lt;spells.2da columns '|' between&gt;] = any spell of that level (request 685), powers:&lt;level&gt;[:&lt;classes&gt;] = the powers of that level on the
 /// manifesting classes' lists, spells:&lt;spells.2da column&gt;:&lt;cap 2da with Level (class level), Max (spell level), Top (how many of the Max level, blank: any)&gt;, anyfeat,
 /// table:&lt;2da with Value or Feat, optionally Name, Desc, Icon and Not (feats '|' between: not offered to one who has any)&gt;),
 /// Count (1, or class:&lt;class&gt;:&lt;levels '|' between&gt; = one more at each of those class levels), Result (';' between: feat = the picked feat, or the table row's Feat; featmap:&lt;baseitems column&gt;; either may end in @&lt;trigger&gt; to be given only once that holds; skill:&lt;n&gt; = +n in the picked skill;
@@ -48,6 +48,7 @@ public static class ForkChoice
         var p = trigger.Split(':');
         if (p.Length < 2) return false;
         if (p[0].Equals("local", StringComparison.OrdinalIgnoreCase)) return c.Locals.Ints.GetValueOrDefault(p[1]) != 0;
+        if (p[0].Equals("template", StringComparison.OrdinalIgnoreCase)) return ForkTemplates.Has(c, p[1]);   // request 685
         if (!int.TryParse(p[1], out int id)) return false;
         if (p[0].Equals("feat", StringComparison.OrdinalIgnoreCase)) return CreatureRules.OwnsFeat(w, c, id);
         return p[0].Equals("class", StringComparison.OrdinalIgnoreCase) && CreatureRules.ClassLevel(c, id) >= (p.Length > 2 && int.TryParse(p[2], out int level) ? Math.Max(1, level) : 1);
@@ -233,6 +234,22 @@ public static class ForkChoice
                             Add(s, called, desc: Named("spells", s, "SpellDesc"), icon: Resref("spells", s, "IconResRef"), group: of);
                 }
                 found.Sort((a, b) => a.Group != b.Group ? a.Group.CompareTo(b.Group) : string.CompareOrdinal(a.Name, b.Name));
+                break;
+            case "spelllevel":   // request 685: any spell of that level on one of the lists (spells.2da columns, '|' between)
+                var asked = rest.Split(':', StringSplitOptions.TrimEntries);
+                if (!int.TryParse(asked[0], out int wanted)) break;
+                var lists = (asked.Length > 1 ? asked[1] : "Wiz_Sorc|Cleric|Druid|Bard|Paladin|Ranger").Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+                var every = w.Resources.TwoDA("spells");
+                for (int spell = 0; spell < every.RowCount; spell++)
+                {
+                    if (every.Get(spell, "UserType") != "1" || every.GetInt(spell, "Master", -1) >= 0) continue;
+                    if (!lists.Any(l => ForkSpellLevels.ColumnLevel(w, spell, l) == wanted)) continue;
+                    var parts = Enumerable.Range(1, 8).Select(i => every.GetInt(spell, "SubRadSpell" + i, -1)).Where(s => s >= 0).ToList();
+                    foreach (int s in parts.Count > 0 ? parts : [spell])
+                        if (SpellTable.ImpactScript(w, s).Length > 0 && Named("spells", s, "Name") is { Length: > 0 } called)
+                            Add(s, called, desc: Named("spells", s, "SpellDesc"), icon: Resref("spells", s, "IconResRef"), group: wanted);
+                }
+                found.Sort((a, b) => string.CompareOrdinal(a.Name, b.Name));
                 break;
             case "table":
                 var t = w.Resources.TwoDA(rest);

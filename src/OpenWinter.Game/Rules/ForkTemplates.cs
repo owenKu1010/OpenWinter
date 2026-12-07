@@ -639,6 +639,7 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
         ForceAlignment(w, c, own, row);                           // 需求 393, 536: the axes it fixes
         GiveRacial(w, c, own, row);
         RebuildHitDice(w, c, own, row);                           // request 533a: HitDie, HDDrop, HDMult of a creature that isn't a player's
+        GrowOnLay(w, c, own, row);                                // request 685: SizeAdd
         Refresh(w, c);
         LayLaIf(w, c, row, own);                                  // request 622: the score-dependent part of the level adjustment, measured with the template on
     }
@@ -750,6 +751,7 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
         // The type: the one before the first template that changed it, once no template left changes it.
         ForgetInt(c, TypeKeptPrefix + own.ToUpperInvariant());
         ForgetInt(c, LaIfPrefix + own.ToUpperInvariant());        // request 622
+        ForgetSize(w, c, own);                                    // request 685
         int stillTyped = list.Where(l => !c.Locals.Ints.ContainsKey(TypeKeptPrefix + l.ToUpperInvariant())).Select(l => Row(w, l)).Where(r => r >= 0).Select(r => Int(w, r, "Type")).LastOrDefault(t => t > 0);
         if (stillTyped > 0) SetInt(c, ForkCreatureType.Local, stillTyped);
         else if (c.Locals.Ints.TryGetValue(TypeBeforeLocal, out int was))
@@ -823,7 +825,7 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
         if (Int(w, row, "NatACMul") is > 0 and < 100 and var part && c.NaturalAC > 0 && Int(w, row, "NatACClear") != 1)
             New("AC_DECREASE", c.NaturalAC - c.NaturalAC * part / 100, NwRules.AcNatural);
         if (Int(w, row, "DeflectCha") == 1 && CreatureRules.AbilityModifier(w, c, NwRules.AbilityCha) is > 0 and var deflect) New("AC_INCREASE", deflect, NwRules.AcDeflection);
-        int natural = Int(w, row, "NatAC") + BySize(Cell(w, row, "NatACBySize"), c.Size);
+        int natural = Int(w, row, "NatAC") + BySize(Cell(w, row, "NatACBySize"), c.Size) + Growth(c, label).Natural;
         if (Int(w, row, "NatACMin") is > 0 and var atLeast && Int(w, row, "NatACClear") != 1) natural += Math.Max(0, atLeast - c.NaturalAC - natural);
         if (natural > 0) New("AC_INCREASE", natural, NwRules.AcNatural);   // NatACBySize: request 533a
         foreach (var (skill, amount) in SkillMods(w, row)) New(amount > 0 ? "SKILL_INCREASE" : "SKILL_DECREASE", skill, Math.Abs(amount));

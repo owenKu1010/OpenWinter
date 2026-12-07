@@ -358,6 +358,8 @@ public sealed partial class CombatSystem
         AttackResolved?.Invoke(o);
         if (o.Hit && o.Dealt > 0 && tc is { IsDead: false, IsDestroyed: false } && !HitPoints.IsDead(tc))
             _world.System<ForkOnAttackSystem>().Trigger(att, tc, ForkOnAttackSystem.WhenHit, o.Dealt, o.Critical, HitSlot(att, a));   // request 533b: a touch that hit
+        if (o.Hit && !a.Ranged && (a.CreatureWeapon || a.Weapon == null) && tc is { IsDead: false, IsDestroyed: false })
+            _world.System<ForkOnAttackSystem>().Trigger(tc, att, ForkOnAttackSystem.WhenStruck, o.Dealt, o.Critical, HitSlot(att, a));   // request 685
         OpenWinter.Game.Rules.ForkConditions.Attacked(_world, att, o.Context.Target);   // an attack ends a fascination (PnP)
         ForkNextAttack.Spend(_world, att, t);   // bonuses for one attack only (smite, Power Strike), hit or miss
         ForkWeaponMarks.SwiftAndDeadly(_world, att, a, o.Hit);   // 617: both weapons on one target buy a swift 5-foot step

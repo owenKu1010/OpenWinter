@@ -4,7 +4,7 @@ namespace OpenWinter.Game.Rules;
 
 /// <summary>
 /// Request 412 (a creature type's spell-like abilities from a table), tabletop rules only: fork_spelllike.2da
-/// (Race, Feat, Spell, AtWill, Uses, CL, DcAbility, MinHD). A creature of the racialtypes row Race, or holding the feat
+/// (Race, Feat, Spell, AtWill, Uses, CL, DcAbility, MinHD). Spell may be "choice:Label", the spell picked in the fork_choice row of that Label (request 685). A creature of the racialtypes row Race, or holding the feat
 /// Feat, or a Template (request 587: fork_template labels, ";" between, all needed) (give several and it needs all; at least one), with at least MinHD hit dice, has Spell as a spell-like ability:
 /// AtWill 1 = as often as it likes (a use is never spent, resting or not), else Uses uses a day (empty = 1, "AGE" = the dragon's age category number, request 460), made ready
 /// by resting. CL (above 0) is the caster level, "AGE" the higher of the dragon's age category number and its sorcerer levels, "HALF" (or "HD/2") half its hit dice rounded down, at least 1 (request 470: githyanki,
@@ -105,7 +105,10 @@ public static class ForkSpellLikeTable
     static bool Gives(World w, Creature c, Aurora.Formats.TwoDA t, int r, out int spell, out int cl)
     {
         spell = -1; cl = 0;
-        if (!int.TryParse(t.Get(r, "Spell").Trim(), out spell) || !Spells.SpellTable.Exists(w, spell)) return false;
+        string cell = t.Get(r, "Spell").Trim();
+        if (cell.StartsWith("choice:", StringComparison.OrdinalIgnoreCase)) spell = Progression.ForkChoice.Values(c, cell[7..].Trim()).FirstOrDefault(-1);   // request 685: the spell picked
+        else if (!int.TryParse(cell, out spell)) spell = -1;
+        if (spell < 0 || !Spells.SpellTable.Exists(w, spell)) return false;
         int race = t.GetInt(r, "Race", -1), feat = t.GetInt(r, "Feat", -1);
         // Request 587: Template names fork_template labels (";" between); it needs all of them, like Race and Feat.
         string[] templates = (t.Get(r, "Template") ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Where(x => x != "****").ToArray();
