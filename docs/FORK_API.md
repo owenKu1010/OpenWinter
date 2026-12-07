@@ -19,6 +19,7 @@
 
 | ApiLevel | 内容 |
 |---|---|
+| 291 | 需求 552 客户端：法术书（法术列表数据 spellbook）里有拟似领域的职业多一块 pseudoDomain：每环剩下的领域位、每个领域各环的法术（点一下施放，已知不已知都行）、玩家可选的领域；请求 pseudodomain-choose {class, domains} 写回生物字符串 OW_PSDOM_<职业行号>（只收这职业给得起的领域、不超过 fork_pseudodomain 的 Pick 栏，默认 2，自带的与变体给的不算选）。客户端是法术书里的「领域法术」卡。没有新脚本函数，不影响存档。需求 552 |
 | 290 | 需求 546（A4 寻路到别的区域、说出该做的动作，PHB 第 225 页、CAd 第 43 页）：`OpenWinter.PathAction`（下一步是走路、开门、解锁还是攀爬，-1 无路）、`OpenWinter.PathActionObject`（那一步所在的门或触发器）；`OpenWinter.DestinationPanel`（打开「去哪里」清单：角色所在区域与去过的区域里的出口与有地图注记的地标，最近的出口标出来；选了或取消了，对玩家跑指定脚本）、`OpenWinter.DestinationPicked`（选中的位置，取消＝无效位置）、`OpenWinter.NearestExit`（本区域最近的出口，不开清单也能用）。去过的区域沿用 ServerEvents 记在角色身上的那份，不另存。客户端请求 `destination-pick`、通知 `destination-panel` 见 NOTIFY。不影响存档。 |
 | 281 | 需求 542（龙卷风漏斗，只 PnP）：`ForkRandomWeather` 的龙卷风（天气本身，或雷暴带来的那一阵）持续期间，区域里有一个标签 `OW_TORNADO` 的置放物（漏斗）：随机位置，顺着风向（`OW_WIND_DIR`）以约 30 英里／时（13.4 米／秒）直线前进，出了区域边界从另一边进来，龙卷风结束就拿掉；吸力、卷入范围、速度、外观由新表 `fork_tornado` 第一行定。吸人、卷人是 `ForkWindSystem` 的事（G3）。 |
 | 280 | 需求 535（原生系统开着时跳过被取代的 PRC 脚本）：`fork_system` 增选填栏 `PrcScripts`（脚本名用 ; 分），那个系统的新版开着（只 PnP）时，引擎按名字跑这些脚本（ExecuteScript、专长与法术脚本都算）一律略过，新版没开或经典规则照跑；`fork_bodymod` 增选填栏 `ForkSystemOnly`（同 classes.2da：`CODE` 只新版、`!CODE` 只 PRC8 版）让某列只在一个版本下算。本轮攻击／伤害加值不需新接口：用 `OW_Grant`（项目 Attack／Damage，可带条件）加上，到时 `OW_Grant` 给 0 或 `Revoke` 收回。 |
@@ -3337,7 +3338,7 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 | `fork_books` | Book NameStrRef Default | 需求 547：书的清单。Book 书代码（PHB、SPC……），NameStrRef 名字（strref 或文字），Default 1 默认开、0 默认关。P 填 |
 | `fork_templateclass` | Class Template Levels Stage Empty GateLocal GateFrom（选填 Variants） | 需求 549：模板职业（《Savage Progressions》）。Class＝classes.2da 行；Template＝最后一级套的完整模板 Label（可空）；Levels＝最后一级；Stage＝阶段列标签前缀（第 N 级套 `Stage`＋N，如 `LichCls1`，写在 fork_template，Kind 4）；Empty＝1（默认）这职业的级不给生命骰、技能点、专长；GateLocal＋GateFrom＝生物整数必须不小于已有级数才能拿下一级（从第 GateFrom 级起管）。A 填 |。Variants＝可选种类（`;`，如半龙十色 `Black;Blue;…`）：第 N 级套 Stage＋种类＋N，末级套 Template＋种类
 | `fork_deed` | Deed Event Param Count Party Area Text | 需求 551：职业先决要的事迹（先决种类 DEED，ReqParam1＝Deed 标签）。Event＝Script／KillType／KillCR／FightType／SaveFail／HoardValue；Param 见 ApiLevel 281 一行；Count 次数（默认 1）；Party 同队上限（0＝只算本人）；Area 默认 1；Text 职业画面上的说明（可空）。A4 填 |
-| `fork_pseudodomain` | Class Slots Domains | 需求 552：自发施法者的拟似领域。Class＝classes.2da 行（不准备法术的施法职业）；Slots＝每个能施放的法术环每天多几个领域位（默认 1）；Domains＝这职业人人有的领域（domains.2da 行，`;` 隔开，可空；玩家选的另存生物字符串 OW_PSDOM_<职业行号>）。A7 填 |
+| `fork_pseudodomain` | Class Slots Domains Pick | 需求 552：自发施法者的拟似领域。Class＝classes.2da 行（不准备法术的施法职业）；Slots＝每个能施放的法术环每天多几个领域位（默认 1）；Domains＝这职业人人有的领域（domains.2da 行，`;` 隔开，可空；玩家选的另存生物字符串 OW_PSDOM_<职业行号>）；Pick＝选填，玩家在法术书里最多自己选几个领域（默认 2，0＝不给选）。A7 填 |
 | `fork_elemcaster` | Class Elements Opposed | 需求 554：偏爱元素施法职业（修验者）。Class＝classes.2da 行；Elements＝可偏爱的元素（`;` 隔开，air earth fire water，空＝全部）；Opposed＝偏爱:被禁（`air:earth;earth:air;fire:water;water:fire`）。A7 填 |
 | `fork_elempref` | Class Level P0 … P9 | 需求 554：每个职业等级、每个法术环，已知法术里（教团法术之外）至少几个属于偏爱元素（书里 o+a+b 的 a）。A7 填 |
 | `fork_sect` | Class Label Name Elements S0 … S9 | 需求 554：教团。Label＝识别字；Name＝显示名；Elements＝这个教团让人偏爱的元素（空＝职业的）；S0–S9＝教团每环固定法术（spells.2da 行，-1＝没有）。A7 填 |

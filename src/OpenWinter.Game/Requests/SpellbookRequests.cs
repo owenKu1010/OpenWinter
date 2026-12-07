@@ -923,6 +923,7 @@ public static class SpellbookRequests
                 spellDc = SpellDc(w, c, cl.Class, manifest),
                 prcPsi = prcPsi ? PrcPsionics.State(w, c) : null,
                 knownControls = prcKnown ? PrcKnownControls.State(w, c, cl.Class, used) : null,
+                pseudoDomain = PseudoDomainPanel.State(w, c, cl.Class, used),   // 552: a spontaneous caster's domains
                 // what is still owed, learnt from the book (no PRC8 window): by group for a truenamer's lexicons
                 knownLearn = knownLearn is { Count: > 0, Choices.Count: > 0 } ? new
                 {
