@@ -87,7 +87,7 @@ public static class ForkSizeChange
             return Countered;
         }
         int own = c.Size - c.SizeShift + c.Locals.Ints.GetValueOrDefault(OwnShiftLocal);
-        int steps = Math.Clamp(own + step, Smallest, Largest) - own;                  // the categories stop at the ends
+        int steps = Math.Clamp(own + step, Smallest, Colossal) - own;                 // the categories stop at the ends (6 gargantuan, 7 colossal: request 748)
         if (steps == 0 && scale <= 0f) return NotApplicable;
         if (scale <= 0f) scale = MathF.Pow(ScaleStep, step);
         End(w, c);                                                       // the same way again: the new one replaces it

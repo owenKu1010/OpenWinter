@@ -77,7 +77,7 @@ public sealed partial class CreatureCombatRules
         2 => RI("CREATURE_SIZE_SMALL_ATTACK_BONUS", 1),
         4 => RI("CREATURE_SIZE_LARGE_ATTACK_PENALTY", -1),
         5 => RI("CREATURE_SIZE_HUGE_ATTACK_PENALTY", -2),
-        _ => _w.Resources.TwoDA("creaturesize").GetInt(size, "ACATTACKMOD"),
+        _ => _w.Resources.TwoDA("creaturesize").GetInt(size, "ACATTACKMOD", size >= 7 ? -8 : size == 6 ? -4 : 0),   // PHB table 8-1
     };
 
     /// <summary>Best of the weapon's enhancement and attack bonus properties that apply against the target, less attack/enhancement penalties.</summary>
