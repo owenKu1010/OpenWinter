@@ -75,7 +75,7 @@ public static class ClientRequests
     public static readonly HashSet<string> ActsAtOnce = new(StringComparer.Ordinal)
     {
         "action-mode", "associate-command", "attack", "barter-accept", "barter-answer", "barter-gold", "barter-lock", "barter-offer",
-        "barter-request", "barter-withdraw", "cancel-polymorph", "shift-do", "shift-back", "cast-buff-set", "cast-spell", "container-equip", "container-put",
+        "barter-request", "barter-withdraw", "cancel-polymorph", "shift-do", "shift-back", "runecircle-use", "cast-buff-set", "cast-spell", "container-equip", "container-put",
         "container-take", "container-take-all", "container-unequip", "counterspell", "craft", "trap-craft", "drop", "drop-gold", "equip", "equip-ground",
         "equip-pair", "expertise", "eye-ray", "graft-begin", "graft-commission", "graft-shop-open", "graft-remove", "graft-shop-cancel", "graft-shop-remove", "graft-shop-resume", "graft-shop-wait", "incarnum-act", "incarnum-activate", "incarnum-invest", "incarnum-rapid", "incarnum-rebind", "incarnum-shape", "ground-item-carry", "henchman-manual", "item-move", "item-split", "item-use", "levelup-apply",
         "hench-do", "hench-feat", "hench-mode", "hench-state", "home-furniture-adjust", "lock-object", "party-control", "party-control-release", "party-control-standin", "party-control-turns", "party-invite", "party-kick", "party-leader", "pickup", "possess-familiar", "power-attack", "psi-augment", "prc-psi",

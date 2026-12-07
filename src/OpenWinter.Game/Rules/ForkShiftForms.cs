@@ -40,13 +40,38 @@ public static class ForkShiftForms
             : LevelsIn(c, Numbers(Setting(w, p, "Classes")));
 
     /// <summary>The profile whose Spells, QuickSpells or BackSpells name the spell, or null.</summary>
-    public static string? BySpell(World w, int spell)
+    public static string? BySpell(World w, int spell, Creature? c = null) => SpellRole(w, spell, c)?.Profile;
+
+    /// <summary>What the spell does: its profile, whether it changes back, the quick slot it uses (-1: it opens the list).</summary>
+    /// <remarks>Several profiles may name one spell (each race its own); the one <paramref name="c"/> owns is taken.</remarks>
+    public static (string Profile, bool Back, int Slot)? SpellRole(World w, int spell, Creature? c = null)
+    {
+        if (spell < 0) return null;
+        var t = w.Resources.TwoDA(ForkShift.Table);
+        (string, bool, int)? first = null;
+        for (int r = 0; r < t.RowCount; r++)
+        {
+            string label = Cell(t, r, "Label").ToLowerInvariant();
+            (string, bool, int) role;
+            if (Numbers(Cell(t, r, "BackSpells")).Contains(spell)) role = (label, true, -1);
+            else if (Numbers(Cell(t, r, "QuickSpells")).IndexOf(spell) is >= 0 and var slot) role = (label, false, slot);
+            else if (Numbers(Cell(t, r, "Spells")).Contains(spell)) role = (label, false, -1);
+            else continue;
+            if (c == null || Owns(w, c, r)) return role;
+            first ??= role;
+        }
+        return first;
+    }
+
+    /// <summary>A profile's family: "changeshape_feyri" is a "changeshape" and shares its forms.</summary>
+    public static string Family(string profile) => profile.ToLowerInvariant().Split('_')[0];
+
+    /// <summary>Whether the creature has one of the profile's Needs feats (without Needs, of its UseFeats).</summary>
+    public static bool Owns(World w, Creature c, int row)
     {
         var t = w.Resources.TwoDA(ForkShift.Table);
-        for (int r = 0; r < t.RowCount; r++)
-            foreach (var column in new[] { "Spells", "QuickSpells", "BackSpells" })
-                if (Numbers(Cell(t, r, column)).Contains(spell)) return Cell(t, r, "Label").ToLowerInvariant();
-        return null;
+        string needs = Cell(t, row, "Needs");
+        return Numbers(needs.Length > 0 ? needs : Cell(t, row, "UseFeats")).Any(f => CreatureRules.HasFeat(w, c, f, ignoreUses: true));
     }
 
     // ------------------------------------------------------------------ the list
@@ -65,7 +90,7 @@ public static class ForkShiftForms
     public static bool Add(Creature c, string profile, string resref, string name)
     {
         var list = Learned(c);
-        profile = profile.ToLowerInvariant();
+        profile = Family(profile);
         resref = resref.ToLowerInvariant();
         if (resref.Length == 0 || list.Any(x => x.Profile == profile && x.ResRef == resref)) return false;
         list.Add((profile, resref, name.Replace('\t', ' ').Replace('\n', ' ')));
@@ -77,7 +102,7 @@ public static class ForkShiftForms
     {
         Move(w, c);
         var list = Learned(c);
-        if (list.RemoveAll(x => x.Profile.Equals(profile, StringComparison.OrdinalIgnoreCase) && x.ResRef.Equals(resref, StringComparison.OrdinalIgnoreCase)) == 0) return false;
+        if (list.RemoveAll(x => x.Profile == Family(profile) && x.ResRef.Equals(resref, StringComparison.OrdinalIgnoreCase)) == 0) return false;
         Keep(c, list);
         return true;
     }
@@ -98,12 +123,12 @@ public static class ForkShiftForms
         Move(w, c);
         var forms = new List<ShiftForm>();
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var mine = Learned(c).Where(x => x.Profile.Equals(profile, StringComparison.OrdinalIgnoreCase)).ToList();
+        var mine = Learned(c).Where(x => x.Profile == Family(profile)).ToList();
         var t = w.Resources.TwoDA(Catalogue);
         for (int r = 0; r < t.RowCount; r++)
         {
             string resref = Cell(t, r, "ResRef").ToLowerInvariant();
-            if (resref.Length == 0 || !Parts(Cell(t, r, "Profiles")).Contains(profile, StringComparer.OrdinalIgnoreCase) || !seen.Add(resref)) continue;
+            if (resref.Length == 0 || !Parts(Cell(t, r, "Profiles")).Any(x => x.Equals(profile, StringComparison.OrdinalIgnoreCase) || x.Equals(Family(profile), StringComparison.OrdinalIgnoreCase)) || !seen.Add(resref)) continue;
             string name = Cell(t, r, "Name");
             if (int.TryParse(name, out int strref)) name = Progression.ProgressionRules.StripColors(w.Resources.TlkString(unchecked((uint)strref)));
             forms.Add(new ShiftForm(resref, name.Replace('_', ' '), mine.Any(x => x.ResRef == resref)));

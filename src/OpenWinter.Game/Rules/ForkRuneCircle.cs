@@ -134,14 +134,18 @@ public sealed class ForkRuneCircle : IWorldSystem
         {
             var now = wanted.GetValueOrDefault(id);
             if (_world.Get(id) is not Creature c) { _held.Remove(id); continue; }
-            foreach (var label in labels.Where(l => now == null || !now.Contains(l)).ToList()) { Take(_world, c, label); labels.Remove(label); }
+            bool used = false;
+            foreach (var label in labels.Where(l => now == null || !now.Contains(l)).ToList()) { Take(_world, c, label); labels.Remove(label); used |= ForkRuneCircleUse.HasUse(label); }
+            if (used && c.HasPlayer) ForkRuneCircleUse.Send(_world, c);   // request 669
             if (labels.Count == 0) _held.Remove(id);
         }
         foreach (var (id, labels) in wanted)
         {
             if (_world.Get(id) is not Creature c) continue;
             if (!_held.TryGetValue(id, out var have)) _held[id] = have = new(StringComparer.OrdinalIgnoreCase);
-            foreach (var label in labels) { Lay(c, label); have.Add(label); }
+            bool entered = false;
+            foreach (var label in labels) { Lay(c, label); entered |= have.Add(label) && ForkRuneCircleUse.HasUse(label); }
+            if (entered && c.HasPlayer) ForkRuneCircleUse.Send(_world, c);   // request 669
         }
     }
 

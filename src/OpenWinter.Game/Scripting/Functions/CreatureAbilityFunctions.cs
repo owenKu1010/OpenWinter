@@ -283,6 +283,9 @@ public sealed class UseFeatAction : GameAction
         if (CreatureRules.HasFeat(world, self, feat))
             Rules.ForkFeatUseEvent.Fire(world, self, feat, subFeat, target,
                 Rules.ForkFeatActions.Cost(world, self, feat, subFeat) is not Combat.TurnEconomy.None and var cost ? cost : Combat.TurnEconomy.Standard);
+        // Request 661: the new change of shape does its own feats (its window, its uses, its action).
+        if (CreatureRules.OwnsFeat(world, self, feat) && Rules.ForkShift.On(world)
+            && Requests.ForkShiftRequests.Spell(world, self, subFeat > 0 ? subFeat : world.Resources.TwoDA("feat").GetInt(feat, "SPELLID", -1), 0)) return;
         if (subFeat > 0 && CreatureRules.OwnsFeat(world, self, feat) && Combat.ForkManeuvers.Use(world, self, feat, target, subFeat)) return;
         if (CreatureRules.OwnsFeat(world, self, feat) && Combat.ForkClassRules.UseInstantFeat(world, self, feat, target, location)) return;
         if (CreatureRules.OwnsFeat(world, self, feat) && ForkSpellthief.Use(world, self, feat, subFeat, target, location)) return;
