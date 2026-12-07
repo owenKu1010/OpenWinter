@@ -74,6 +74,7 @@ public static partial class ProgressionRules
     /// </summary>
     public static List<RuleError> ClassErrors(World w, Creature c, int cls, bool player, bool checkVariables = true)
     {
+        if (c.Locals.Ints.GetValueOrDefault(Rules.ForkCheat.NoPrereqLocal) != 0 && ClassExists(w, cls)) return new();   // request 687: a test character
         // The table's rows aren't asked of a first-level character that wants a prestige class: the one refusal is enough.
         bool rows = ClassExists(w, cls) && (c.TotalLevel > 0 || !IsPrestige(w, cls));
         var errors = Refusals(Prerequisites(w, c, cls, player, checkVariables).Where(p => p.Row < 0 || rows));
@@ -474,6 +475,7 @@ public static partial class ProgressionRules
         // 接口 232: a feat that works under one rule set only (OW_RulesOnly PNP or CLASSIC) isn't offered under the other.
         if (!RulesAllow(w, feat)) Fail(RulesOnly(w, feat) == 'P' ? "only under the PnP rules." : "only under the classic rules.");
         if (!Rules.ForkSystems.Offers(w, "feat", feat)) Fail("not in the version of its system this game plays.");
+        if (after.Locals.Ints.GetValueOrDefault(Rules.ForkCheat.NoPrereqLocal) != 0) return errors;   // request 687
         if (t.Get(feat, "MINATTACKBONUS").Length > 0 && CreatureRules.BaseAttackBonus(w, after) < t.GetInt(feat, "MINATTACKBONUS"))
             Fail($"requires base attack bonus +{t.GetInt(feat, "MINATTACKBONUS")}.");
         for (int a = 0; a < 6; a++)

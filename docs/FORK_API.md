@@ -19,6 +19,7 @@
 
 | ApiLevel | 内容 |
 |---|---|
+| 515 | 需求 687 第一批（作弊台服务端）：`cheat` 的经验走 SetXP、物品属性记录整份保存（`cheat-swap` 不再把临时属性变永久）；新 key `hp`、`ability:N`、`known:职业:法术`、`flag:noprereq`；新请求 `cheat-restore`、`cheat-clear`、`cheat-cast`、`cheat-learn`、`cheat-give`、`cheat-item`、`cheat-itemtype`、`cheat-prop`、`cheat-list`（见请求表）。 |
 | 514 | 需求 681：`fork_feat_save` 选填栏 `HideScript`（1＝PnP 下脚本函数 `GetHasFeat` 对该专长回 FALSE，引擎自己的判定照常）、`Except`（`;` 隔开的脚本名，这些脚本照旧看得到）。给引擎接手 PRC 脚本本来在算的加值用：这样的行必须和引擎一起上，旧引擎会算两次。 |
 | 513 | 需求 678（`fork_choice` 收尾）：Options 新来源 `spells:<spells.2da 栏>:<上限表>`（列 Level 职业等级、Max 最高环级、Top 最高环最多选几个；不列要经验成分的法术；窗口按环级分组、可按名字筛）；Count 可写 `class:<职业>:<级 \| 分隔>`（每到一级多一个）；`level:` 末尾加 `:all`＝拿到专长前已到的里程碑也算；选项表可加 `Not` 列（专长号 `\|` 分隔，有任一就不列）；Unless 可多条（`;`），新增 `token:<名>`（PRC8 旧选择有值就不问）与 `token:<名>#`（`<名>1`、`<名>2`…有值的个数算作已选次数）。 |
 | 512 | 需求 677 D（CM 蠕行之眼、无形之手，只 PnP）：`OW_SeverPart`：眼或手离体成一个小生物（施法者的复制体，AC 20、生命 2／5、躲藏与潜行＝施法者等级），玩家像操控同伴一样切过去（视角跟着走，本体站着不动）；轮盘「分离部位」里操控／接回（要在 2 米内，移动动作）。离体期间本体最大生命 −2／−5；被毁要 1d4 小时长回（眼：期间目眩）。手带走主手武器、接回时还。C#：`ForkSeveredPart`；客户端请求 `part-control`、`part-rejoin` `{kind}`。 |
@@ -1251,10 +1252,19 @@
 | `look-item` | `{target,item,parts?,colors?,partColors?}` | 给目标手上的物品换外观，物品本身（id、属性、堆叠、装备槽）不变；数组里 -1 或没给的项不动；任何一项被拒就全部不改。回 `look-result {ok,reason,skipped}`（reason：disabled／not-held／refused／no-target）再回 `look` |
 | `look-body` | `{target,appearance?,gender?,head?,tail?,wings?,pheno?,portrait?,portraitId?,parts?{BodyPart_*},colors?{skin,hair,tattoo1,tattoo2},scale?,footstep?,soundset?}` | 只改给了的栏位；不合的（非部件模型的部件、没有的翅膀…）跳过，名字列在 `look-result.skipped`。scale 走视觉变形 10 |
 | `look-name` | `{target,item?,name?,desc?,restore?}` | 改名／描述（item 缺省就改目标本身）；restore 还原。回 `look-result` 再回 `look` |
-| `cheat` | `{target,key,value}`（对象 id；值一律文字）。生物 key：`xp gold lc ge skill:N feat:N(1给/0收) flag:plot flag:immortal`；物品 key：`charges identify(1/0) flag:plot|droppable|cursed|stolen|pickpocketable iprp`（iprp 值＝`type,sub,costTable,costValue,p1,p1v` 用 `;` 连接，整串取代）；`visual:N`（视觉变形通道 10 缩放、11–13 分轴缩放、21–23 旋转、31–33 位移）。 | 回 `cheat-result {ok,reason,log:[{n,target,key,before,after}]}`；reason：disabled／no-target／bad-key／bad-value |
-| `cheat-level` | `{target,level}`（1–40） | 把经验值设成该级的门槛（500·L·(L−1)），不会自动升级选择 |
+| `cheat` | `{target,key,value}`（对象 id；值一律文字）。生物 key：`xp（走 SetXP：调低会降级、够了有升级提示） gold lc ge hp ability:0-5 skill:N feat:N(1给/0收) known:职业:法术 flag:plot flag:immortal flag:noprereq（升级时职业与专长先决不挡）`；物品 key：`charges identify(1/0) flag:plot|droppable|cursed|stolen|pickpocketable iprp`（iprp 值＝`type,sub,costTable,costValue,p1,p1v` 用 `;` 连接，整串取代）；`visual:N`（视觉变形通道 10 缩放、11–13 分轴缩放、21–23 旋转、31–33 位移）。 | 回 `cheat-result {ok,reason,log:[{n,target,key,before,after}]}`；reason：disabled／no-target／bad-key／bad-value |
+| `cheat-level` | `{target,level}`（1–引擎等级上限） | 把经验值设成该级的门槛（照经验表），走 SetXP：降级真的降，升级仍要自己选 |
 | `cheat-undo` | `{n?}` | 还原第 n 条（0 或缺省＝最后一条）；reason：none／gone |
-| `cheat-log` | 无 | 只回 `cheat-result`（带日志） |
+| `cheat-log` | 无 | 只回 `cheat-result`（带日志；每条 `{n,target,key,before,after,beforeText,afterText}`，物品属性那类的两个 Text 是看得懂的属性文字） |
+| `cheat-restore` | `{target?}`（不给＝自己） | 立即得到休息完成的全部回复（生命、法术位、能力次数、灵能点、招式、魂能；并跑模块的休息脚本让 PRC8 的计数也回满），不耗时、不限地点；死亡时 reason=dead |
+| `cheat-clear` | `{target?}` | 清掉效果、疾病、毒、负向等级；休息也清不掉的（种族自带的永久超自然、unyielding）保留 |
+| `cheat-cast` | `{spell,target?,pos?:{x,y,z},cl?}` | 玩家立刻、免费施放（会不会都行），对目标或地点（都不给＝自己）；cl 缺省＝人物等级，PRC8 法术也照（一轮内设 PRC_CASTERLEVEL_OVERRIDE） |
+| `cheat-learn` | `{target?,spell,class,forget?}` | 写进该生物那个职业的法术书／已知清单（环级照该职业）；记日志可还原；reason：no-class。PRC8 自己存在别处的清单（祈唤、言灵、招式）不在此列 |
+| `cheat-give` | `{target?,resref,count?}`（自己或队友，1–100） | 按蓝图给已鉴定的物品；不记日志 |
+| `cheat-item` | `{item}`（自己或队友身上的） | 回通知 `cheat-item {item,name,value,props:[{n,text,temporary,tag}],types:[{type,name,subs}]}` |
+| `cheat-itemtype` | `{item,type}` | 回通知 `cheat-itemtype`，格式同 `enchant-type` |
+| `cheat-prop` | `{item,add:"type,sub,costTable,costValue,p1,p1v"}` 或 `{item,remove:n}` | 加／删一条属性；加完比原来贵的差额从玩家金币扣（不够 reason=gold，删掉不退）；金币与属性各记一条日志，属性整份记、还原不丢临时时限与标签 |
+| `cheat-list` | `{list:"spell"\|"feat"\|"item"\|"creature"\|"area"\|"template",search?,source?:"nwn"\|"prc8"\|"ow",group?,level?,page?}` | 回通知 `cheat-list {list,groups:[{key,name,count}],rows:[{id,resref,name,group,source,note}],page,pages,total}`，每页 100。法术组：psionic、invocation、utterance、mystery、maneuver、school:字母、ability；level＝法术固有环级。专长组同升级界面的分类。物品按 baseitems 类型、生物按种族（note＝CR），含游戏能读到的全部蓝图（第一次列要读一遍，之后快） |
 | `cheat-swap` | `{target,a,b,flags?}`（两件都在目标手上，装备栏位种类相同） | 两件的物品属性互换，玩家付互换后两件总价比原来多出的差额（金币不够 reason=gold，种类不同 reason=kind）；flags:true 连诅咒／剧情／偷来的旗标也换。金币、两件的属性、旗标各记一条日志，可一条条还原。回 `cheat-result` |
 | `cheat-store` | `{store?}`（只有玩家本人，佣兵不行） | 没给 store：回通知 `cheat-stores {stores:[{id,name,area}]}`（模块里放好的商店；调色盘蓝图的商店不列）；给了 store：为玩家打开那家商店。appraise 没读（引擎没有鉴定检定可开关）。只给单人主机或 DM |
 | `transform` | `{target,scale?,scaleX/Y/Z?,rotX/Y/Z?,transX/Y/Z?,reset?}`（生物、物品、放置物） | 走 cheat 的 `visual:N`，所以同样记录、可还原；reset 把各通道改回默认 |
@@ -3046,6 +3056,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_PSI_AUGMENT2` | 每次灵能第二种强化多花的点数 |
 | `OW_POWER_IMMUNE` | 生物整数 1＝对受异能抗力影响的灵能效果完全免疫，法术照常（需求 665，XPH，只 PnP） |
 | `OW_DISPEL_PSIONICS` | 生物整数＝检定加值（心灵术士杀手 10）：它自己每轮最多一次放解除灵能爆发（30 尺），有敌人身上带异能或范围内有敌人的异能区域时才放（需求 665，只 PnP） |
+| `OW_CHEAT_NOPREREQ` | 生物整数：作弊台 `flag:noprereq` 打开（升级时职业与专长先决不挡，需求 687，引擎写） |
 | `OW_CHOICE_` | 前缀：生物字符串 `OW_CHOICE_<Label>`＝`fork_choice` 已选的值 `"v,v"`（需求 654，引擎写） |
 | `OW_CHOICE_GAVE_` | 前缀：生物字符串，该项给出的专长（重选时撤掉用，引擎写） |
 | `OW_CHOICE_SKILL_` | 前缀：生物整数 `OW_CHOICE_SKILL_<技能行>`＝选项给的技能加值（引擎写，算技能时加上） |

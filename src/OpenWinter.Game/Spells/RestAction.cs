@@ -135,7 +135,7 @@ public sealed class RestAction : GameAction
         world.After(0, () => { if (world.Get<Creature>(finishedId) is { } rester) ModuleEvent(world, rester, RestFinished); });
     }
 
-    static void ModuleEvent(World world, Creature c, int type)
+    internal static void ModuleEvent(World world, Creature c, int type)
     {
         if (c.IsPC) { world.RunEvent(world.Module, "Mod_OnPlrRest", new EventContext().Set("Rester", c.Id).Set("RestEventType", type)); world.Events.Rest(c, type); }   // 接口 489/498
     }
