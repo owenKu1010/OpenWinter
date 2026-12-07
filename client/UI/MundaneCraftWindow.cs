@@ -29,7 +29,7 @@ public partial class MundaneCraftWindow : Control
     JsonElement _clones;
     uint _cloneId;
     string _key = "";
-    string _material = "", _dragon = "";
+    string _material = "", _dragon = "", _dragonKind = "";
     bool _masterwork, _hurry;
     int _mighty;
     JsonElement _quote;
@@ -165,9 +165,9 @@ public partial class MundaneCraftWindow : Control
     /// <summary>For the verify harness: pick without asking the server.</summary>
     public void Select(string key, uint clone = 0) { _key = key; _cloneId = clone; _hasQuote = false; Rebuild(); }
 
-    void AskQuote() => _session.Request("mcraft-quote", new { key = _key, material = _material, masterwork = _masterwork, hurry = _hurry, mighty = _mighty, dragon = _dragon });
+    void AskQuote() => _session.Request("mcraft-quote", new { key = _key, material = _material, masterwork = _masterwork, hurry = _hurry, mighty = _mighty, dragon = _dragon, dragonKind = _dragonKind });
 
-    static string PartName(string part) => part switch { "armor" => UiLanguage.T("Armor"), "shield" => UiLanguage.T("Shields"), "alchemical" => UiLanguage.T("Alchemical items"), "poison" => UiLanguage.T("Poisons"), "ammo" => UiLanguage.T("Ammunition"), _ => UiLanguage.T("Weapons") };
+    static string PartName(string part) => part switch { "armor" => UiLanguage.T("Armor"), "shield" => UiLanguage.T("Shields"), "alchemical" => UiLanguage.T("Alchemical items"), "poison" => UiLanguage.T("Poisons"), "ammo" => UiLanguage.T("Ammunition"), "dragon" => UiLanguage.T("Dragoncraft"), _ => UiLanguage.T("Weapons") };
 
     void ClearSlip(ParchmentSlip.Seal seal = ParchmentSlip.Seal.None)
     {
@@ -264,7 +264,7 @@ public partial class MundaneCraftWindow : Control
             string name = Str(picked, "name");
             ShowModel(Str(picked, "model"));
             _mid.AddChild(CraftArt.Heading(name));
-            bool plain = _key.StartsWith("alch:") || _key.StartsWith("pois:") || _key.StartsWith("ammo:");
+            bool plain = _key.StartsWith("alch:") || _key.StartsWith("pois:") || _key.StartsWith("ammo:") || _key.StartsWith("drg:");
             var mw = new CheckBox { Name = "McraftMasterwork", Text = UiLanguage.T("Masterwork"), ButtonPressed = _masterwork, FocusMode = FocusModeEnum.None };
             mw.Toggled += on => { _masterwork = on; _hasQuote = false; AskQuote(); };
             if (!plain) _mid.AddChild(mw);
@@ -301,6 +301,18 @@ public partial class MundaneCraftWindow : Control
                     dn.AutowrapMode = TextServer.AutowrapMode.WordSmart;
                     _mid.AddChild(dn);
                 }
+            }
+            // the dragon: named by the maker (a part he brings says it itself)
+            if ((_dragon.Length > 0 || Str(picked, "part") == "dragon") && _data.TryGetProperty("dragons", out var kinds))
+            {
+                _mid.AddChild(Ui.Text(UiLanguage.T("Which dragon"), Ui.TextStyle.Caption, Palette.TextSecondary));
+                var kp = new OptionButton { Name = "McraftDragonKind", FocusMode = FocusModeEnum.None };
+                kp.AddItem(UiLanguage.T("None"));
+                var kkeys = new List<string> { "" };
+                foreach (var d in kinds.EnumerateArray()) { kp.AddItem(UiLanguage.T(Str(d, "name"))); kkeys.Add(Str(d, "key")); }
+                kp.Selected = Math.Max(0, kkeys.IndexOf(_dragonKind));
+                kp.ItemSelected += i => { _dragonKind = kkeys[(int)i]; _hasQuote = false; AskQuote(); RebuildSide(); };
+                _mid.AddChild(kp);
             }
             if (!plain && _dragon.Length == 0)
             {
@@ -341,7 +353,7 @@ public partial class MundaneCraftWindow : Control
             _mid.AddChild(CraftArt.Heading(UiLanguage.T("Work in progress")));
             foreach (var j in jobs)
             {
-                string part = Int(j, "component") == 1 ? UiLanguage.T("Masterwork part") : UiLanguage.T("The item");
+                string part = UiLanguage.T(Int(j, "component") switch { 1 => "Masterwork part", 2 => "Dragoncraft component", _ => "The item" });
                 var t = Ui.Text($"{Str(j, "name")} · {part} · {Int(j, "progress") / 10}/{Int(j, "price") / 10} {UiLanguage.T("gp worth")}", Ui.TextStyle.Caption, Palette.TextSecondary);
                 t.AutowrapMode = TextServer.AutowrapMode.WordSmart;
                 _mid.AddChild(t);
@@ -372,7 +384,7 @@ public partial class MundaneCraftWindow : Control
             foreach (var p in problems) _right.AddChild(CraftArt.InkText("✗ " + CraftWindow.Problem(p), CraftArt.InkRed, 14));
         }
         _slip.Stamp(problems.Count > 0 ? ParchmentSlip.Seal.Missing : ParchmentSlip.Seal.Ready);
-        var go = Ui.Primary(UiLanguage.T("Start work"), () => _session.Request("mcraft-start", new { key = _key, material = _material, masterwork = _masterwork, hurry = _hurry, mighty = _mighty, dragon = _dragon }));
+        var go = Ui.Primary(UiLanguage.T("Start work"), () => _session.Request("mcraft-start", new { key = _key, material = _material, masterwork = _masterwork, hurry = _hurry, mighty = _mighty, dragon = _dragon, dragonKind = _dragonKind }));
         go.Name = "McraftStart";
         go.Disabled = problems.Count > 0;
         go.CustomMinimumSize = new Vector2(150, 40);
