@@ -197,6 +197,7 @@
 | 372 | J3 66a3b0f0（需求 606）：`OW_DOUBLE_DAMAGE` 效果标签与 `OW_NEXT_ATTACK` 的 `|DOUBLE` 条件，伤害倍数多加一倍。 |
 | 371 | J3 5defb86f（需求 607）：`fork_feat_grant` 新条件 `HPBelow:职业:N`（狂战士力量自动开启）。 |
 | 370 | 593c7de6（J3）：579 护甲穿脱改成预设关（PnpOptIn，在 PnP 选项里开）；额外移动／标准动作改写 `OW_EXTRA_MOVE_USED`／`OW_EXTRA_STANDARD_USED`；需求 620 PnP 防御施法 DC 15＋环级、战斗施法 +4；需求 626 `OW_CRIT_DOUBLE`、`OW_DEATH_LOWER`、`OpenWinter.RecheckDeath`、`OW_CONCEAL_FAR`、`OW_CONCEAL_NEAR`；需求 617 `OW_SWIFT_DEADLY`、`OW_FLANK_EXTRA`；需求 606 第一批 `fork_precision` 扩充（Cond 多条件、选填 Energy 列）（细节见各登记表） |
+| 586 | 731 (3): fork_rebirth column Possess: the dracolich's spirit takes a corpse near its phylactery; proto-dracolich (OW_PROTO_DRACOLICH); OW_ON_REBIRTH data PROTO |
 | 585 | 742: fork_form SizeStep and SpeedFeet; OW_HAS_<maneuver>; a spell in fork_form Spell may be used while polymorphed and a form's bars on casting don't stop it |
 | 584 | 740 (1): fork_song is one system: songs by Label (SongBegin starts any row), free performances (Pool NONE), Skill/Rank for any row, OW_SONG_LABEL |
 | 583 | 731 (5, 6, 7, 10): fork_template AbilityMax, StripFeats, FeatUses; StripKind also takes a race's spell-casting feats and their fork_spelllike rows; fork_form TrackBonus |
@@ -3636,6 +3637,13 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_SIZE_FORM` | 生物整数 | 所在形态（fork_form `SizeStep`）让体型离自身几级（需求 742，引擎写）。`SizeStep` 从生物自己的体型算（poly、keep 都行，最大超巨型），天生武器与武器伤害骰跟着变；触及范围不照原书时在 `Specials` 写 `OW_REACH=5` |
 | `OW_FORM_SPEED` | 生物整数 | 所在形态的基础陆地速度（尺，fork_form `SpeedFeet`；职业加速照加）（需求 742） |
 | `OW_HAS_` | 生物整数前缀 | `OW_HAS_ImprovedOverrun`=1 这类：不用专长就有 fork_maneuver 那项“精通”（需求 742，可写在形态的 `Specials`） |
+| `OW_PROTO_DRACOLICH` | 生物整数 | 原始龙巫妖（占了别的尸体，2d4 天）：不能施法、没有吐息与威慑气势；脚本据此停掉额外寒冷伤害。`fork_rebirth` 欄 `Possess`=1（要有 `Anchor`）的模版死后灵魂进命匣，每轮找 90 尺内的尸体（原身直接成功；真龙／其他龙／其他爬虫类的中型以上尸体，魅力 DC 10／15／20）；`OW_ON_REBIRTH` 带 `PROTO`（需求 731-3，引擎写） |
+| `OW_PROTO_UNTIL` | 生物字符串 | 原始龙巫妖结束的时间（引擎写） |
+| `OW_PROTO_APPEARANCE_WAS` | 生物整数 | 原始龙巫妖前的外观（引擎写） |
+| `OW_PROTO_ARMOUR_WAS` | 生物整数 | 原始龙巫妖前的天生护甲（引擎写） |
+| `OW_PROTO_BREATH_WAS` | 生物整数 | 原始龙巫妖前的 `OW_NO_BREATH`（引擎写） |
+| `OW_POSSESS_FAILED` | 生物字符串 | 龙巫妖检定失败过、永远不能占的尸体（引擎写） |
+| `OW_REPTILE` | 生物整数 | 1＝这是爬虫类（龙巫妖可占，DC 20）；爬虫类人形不用写（需求 731-3，蓝图写） |
 | `OW_DODGE_TARGET` | 生物（对象）：`DodgeTarget` 闪避加值对着谁；没设或对象已不在就是正在攻击的对手（需求 630，脚本写） |
 | `OW_TEMPLATE_REPLAY_` | 生物（整数，前缀＋属性号）：只写在合法角色重播用的临时副本上，模板加的属性（引擎写） |
 | `OW_FATIGUE_TIMED` | 生物（浮点）：限时疲乏到什么游戏时间（需求 633，引擎写） |

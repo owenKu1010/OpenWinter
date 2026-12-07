@@ -339,6 +339,7 @@ public sealed partial class CastSpellAction : GameAction
         if (!Fake && !Cheat && FeatId < 0 && !IsItem && !FormAbility)
         {
             if (owner is not Creature c) return false;
+            if (c.Locals.Ints.GetValueOrDefault(Rules.ForkRebirth.ProtoLocal) > 0) return Feedback(world, owner, "You can't cast spells in this body yet.");   // request 731 (3)
             // A polymorphed player casts nothing from its spellbook, silently (visual scene polymorphpc: assigned
             // casts of a spell she has and of the form's Dispel Magic, and a greyed quickbar spell).
             if (c.IsPC && c.PolymorphForm != null && !Rules.ForkPolyKeep.Keeps(c) && !Rules.ForkForms.Switches(world, Spell)) return false;   // request 742
