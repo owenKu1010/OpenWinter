@@ -37,9 +37,14 @@ public partial class EpicWindow
     List<DraftPart> _draft = [];
     readonly Dictionary<string, int> _counts = [];
     readonly HashSet<string> _flags = [];
+    readonly List<int> _helpers = [];   // ritual helpers: the slot level each gives up (10 an epic slot)
+    const int EpicHelperSlot = 10, MostHelpers = 40;
+    static int HelperDiscount(int level) => level == EpicHelperSlot ? 19 : 2 * level - 1;   // ForkEpicRitual.Discount
+    static string HelperText(int level) => level == EpicHelperSlot ? UiLanguage.T("Epic slot") : UiLanguage.F("Level {0} slot", level);
     string _area = "";
     (int Code, string Text, int Dc, long Gold, long Xp, long Days)? _price;
     Godot.Timer? _priceTimer;
+    int _pricesAsked;   // answers come back in order: only the last one asked is shown
     VBoxContainer? _priceBox;
 
     /// <summary>Each seed's ways (choice), what one step adds, and its named add-ons (the engine's ForkEpicDesign.PartDc).</summary>
@@ -130,12 +135,14 @@ public partial class EpicWindow
         ("dieUp", "Damage die one size up (+10 each)", 3, false, false),
         ("noVerbal", "No spoken words (+2)", 1, true, false),
         ("noSomatic", "No gestures (+2)", 1, true, false),
+        ("contingent", "Contingent: goes off when you are badly hurt (+25)", 1, true, false),
         ("backlash", "Backlash: 1d6 damage to you (−1 each)", 200, false, true),
         ("burnXp", "Burn 100 XP when cast (−1 each)", 200, false, true),
         ("slowerMinutes", "Cast a minute slower (−2 each)", 10, false, true),
         ("personal", "Only on yourself (−2)", 1, true, true),
         ("dieDown", "Damage die one size down (−5)", 1, false, true),
         ("days", "A day more of casting (−2 each)", 30, false, true),
+        ("material", "Costly material component: 10,000 gold a casting (−4)", 1, true, true),
     ];
     static readonly string[] Areas = ["", "bolt", "cylinder", "cone", "radius"];
     static string AreaText(string a) => UiLanguage.T(a switch { "bolt" => "Bolt", "cylinder" => "Cylinder", "cone" => "Cone", "radius" => "Radius", _ => "Targeted (no area)" });
@@ -178,6 +185,7 @@ public partial class EpicWindow
             int code = PI(r, "code");
             if (op == "price")
             {
+                if (_pricesAsked > 0 && --_pricesAsked > 0) return true;   // a later question is on its way
                 _price = (code, text, PI(r, "dc"), PL(r, "gold"), PL(r, "xp"), PL(r, "days"));
                 ShowPrice();
                 return true;
@@ -209,7 +217,7 @@ public partial class EpicWindow
         _ownSel = -1;
         _draftName = name;
         _draft = [new DraftPart { Seed = seed, Choice = choice }];
-        _counts.Clear(); _flags.Clear(); _area = ""; _price = null;
+        _counts.Clear(); _flags.Clear(); _helpers.Clear(); _area = ""; _price = null;
         Fill();
         AskPrice();
     }
@@ -218,11 +226,14 @@ public partial class EpicWindow
         _ownSel = -1; _bookSel = null;
         _draftName = name;
         _draft = parts.Select(p => new DraftPart { Seed = p.Seed, Choice = p.Choice, Extra = p.Extra }).ToList();
-        _counts.Clear(); _flags.Clear(); _area = ""; _price = null;
+        _counts.Clear(); _flags.Clear(); _helpers.Clear(); _area = ""; _price = null;
         foreach (var f in flags) { if (FactorList.Any(x => x.Key == f && x.Flag)) _flags.Add(f); else _counts[f] = 1; }
         Fill();
     }
     internal void VerifyBook(string book) { _bookSel = book; _price = null; Fill(); }
+    internal void VerifyAskPrice() => AskPrice();
+    internal void VerifyScrollDetail() { for (Node? n = _detail; n != null; n = n.GetParent()) if (n is ScrollContainer sc) { sc.ScrollVertical = 100000; return; } }
+    internal void VerifyHelpers(params int[] levels) { _helpers.Clear(); _helpers.AddRange(levels); _price = null; Fill(); AskPrice(); }
     internal void VerifyDevelop() => _session.Request("epic-design-develop", new { design = DraftJson() });
     internal int VerifyFirstOwn => _own.Count > 0 ? _own[0].Slot : -1;
     internal void VerifyCast(int slot) => Cast(slot, personal: true);
@@ -305,6 +316,9 @@ public partial class EpicWindow
                 used.Add(UiLanguage.T(fac.Label) + (fac.Flag ? "" : " ×" + PI(f, fac.Key)));
         }
         if (PS(f, "area") is { Length: > 0 } area) used.Add(UiLanguage.T("Area") + "：" + AreaText(area));
+        if (Prop(f, "helpers") is { ValueKind: JsonValueKind.Array } hs && hs.GetArrayLength() > 0)
+            used.Add(UiLanguage.T("Ritual helpers") + "：" + string.Join("、", hs.EnumerateArray().Where(h => h.ValueKind == JsonValueKind.Number)
+                .GroupBy(h => h.GetInt32()).OrderByDescending(g => g.Key).Select(g => $"{HelperText(g.Key)} ×{g.Count()}")));
         if (PS(d, "book").Length == 0) _detail.AddChild(Ui.Text(UiLanguage.T("Factors") + "：" + (used.Count > 0 ? string.Join("；", used) : UiLanguage.T("none")), Ui.TextStyle.Caption, Palette.TextSecondary));
         bool personal = PB(f, "personal") || fromBook is { Personal: true };
         var row = Ui.HBox(Palette.Space2);
@@ -348,7 +362,6 @@ public partial class EpicWindow
     {
         string name = UiLanguage.T(b.Name);
         _detail.AddChild(Ui.Text(name, Ui.TextStyle.Title));
-        if (name != b.Name) _detail.AddChild(Ui.Text(b.Name, Ui.TextStyle.Caption, Palette.TextMuted));
         _detail.AddChild(Ui.Text(UiLanguage.T("A ready-made spell of the Epic Level Handbook the game didn't have: develop it once, then cast it from your spells."), Ui.TextStyle.Caption, Palette.TextSecondary));
         var chips = new HFlowContainer();
         chips.AddThemeConstantOverride("h_separation", 6);
@@ -356,7 +369,7 @@ public partial class EpicWindow
         if (b.Personal) chips.AddChild(Chip.Create(UiLanguage.T("Only on yourself"), Palette.TextSecondary));
         if (b.StandIn) chips.AddChild(Chip.Create(UiLanguage.T("Played in part"), Palette.Warning));
         if (chips.GetChildCount() > 0) _detail.AddChild(chips);
-        if (b.StandIn) _detail.AddChild(Ui.Text(UiLanguage.T("The game acts it out only in part (a stand-in creature, a lesser effect): it needs the \"Epic spells with stand-ins\" rule on."), Ui.TextStyle.Caption, Palette.TextMuted));
+        if (b.StandIn) _detail.AddChild(Ui.Text(UiLanguage.T("The game acts it out only in part (a stand-in creature, a lesser effect): it needs the \"Epic spell shortcuts\" rule on."), Ui.TextStyle.Caption, Palette.TextMuted));
         // a seed not known: the price below says so (the engine's own sentence)
         if (_own.Any(o => PS(o.Design, "book") == b.Book)) _detail.AddChild(Ui.Text(UiLanguage.T("You have developed it: it is among your spells."), Ui.TextStyle.Caption, Palette.Success));
         _priceBox = Ui.VBox(Palette.Space1);
@@ -365,7 +378,8 @@ public partial class EpicWindow
         _priceDesign = () => new { name = english, book, parts = Array.Empty<object>() };
         _priceName = name;
         ShowPrice();
-        if (_price == null) _session.Request("epic-design-price", new { design = _priceDesign() });
+        _priceTimer?.Stop();
+        if (_price == null) RequestPrice(_priceDesign());
     }
 
     void Cast(int slot, bool personal)
@@ -412,6 +426,8 @@ public partial class EpicWindow
             else if (PI(f, fac.Key) > 0) _counts[fac.Key] = PI(f, fac.Key);
         }
         _area = PS(f, "area");
+        _helpers.Clear();
+        if (Prop(f, "helpers") is { ValueKind: JsonValueKind.Array } hs) _helpers.AddRange(hs.EnumerateArray().Where(h => h.ValueKind == JsonValueKind.Number).Select(h => h.GetInt32()));
         _price = null;
     }
 
@@ -424,6 +440,7 @@ public partial class EpicWindow
             else if (_counts.GetValueOrDefault(fac.Key) > 0) factors[fac.Key] = _counts[fac.Key];
         }
         if (_area.Length > 0) factors["area"] = _area;
+        if (_helpers.Count > 0) factors["helpers"] = _helpers.OrderByDescending(h => h).ToArray();
         return new
         {
             name = _draftName.Trim(),
@@ -481,9 +498,43 @@ public partial class EpicWindow
             }
             _detail.AddChild(FactorRow(fac.Key, fac.Label, fac.Max, fac.Flag));
         }
+        _detail.AddChild(HelperRow());
 
         ShowPrice();
         if (_price == null) AskPrice();
+    }
+
+    /// <summary>Ritual helpers: other casters close by, each giving up an unused slot that lowers the DC.</summary>
+    Control HelperRow()
+    {
+        var box = Ui.VBox(Palette.Space1);
+        var row = Ui.HBox(Palette.Space2);
+        var label = Ui.Text(UiLanguage.T("Ritual helpers"), Ui.TextStyle.Body);
+        label.CustomMinimumSize = new Vector2(240, 0);
+        row.AddChild(label);
+        var add = new OptionButton { Name = "EpicDesignHelper", FocusMode = FocusModeEnum.None };
+        add.AddItem("+ " + UiLanguage.T("Add a helper"));
+        for (int lv = 1; lv <= EpicHelperSlot; lv++) add.AddItem($"{HelperText(lv)}（−{HelperDiscount(lv)}）");
+        add.Select(0);
+        add.Disabled = _helpers.Count >= MostHelpers;
+        add.ItemSelected += i => { if (i > 0) { _helpers.Add((int)i); Fill(); AskPrice(); } };
+        row.AddChild(add);
+        box.AddChild(row);
+        if (_helpers.Count > 0)
+        {
+            var chips = new HFlowContainer();
+            chips.AddThemeConstantOverride("h_separation", 6);
+            foreach (var g in _helpers.GroupBy(h => h).OrderByDescending(g => g.Key))
+            {
+                int level = g.Key;
+                var b = Ui.Ghost($"{HelperText(level)} ×{g.Count()}  ×", () => { _helpers.Remove(level); Fill(); AskPrice(); });
+                b.TooltipText = UiLanguage.T("Take one helper of this slot out");
+                chips.AddChild(b);
+            }
+            box.AddChild(chips);
+        }
+        box.AddChild(Ui.Text(UiLanguage.T("Each helper is a companion or another player close by who gives up an unused spell slot of that level when you cast."), Ui.TextStyle.Caption, Palette.TextMuted));
+        return box;
     }
 
     Control PartRow(int index)
@@ -571,12 +622,18 @@ public partial class EpicWindow
     }
 
     /// <summary>Ask the engine for the price a moment after the last change.</summary>
+    void RequestPrice(object design)
+    {
+        _pricesAsked++;
+        _session.Request("epic-design-price", new { design });
+    }
+
     void AskPrice()
     {
         if (_priceTimer == null)
         {
             _priceTimer = new Godot.Timer { OneShot = true, WaitTime = 0.35 };
-            _priceTimer.Timeout += () => { if (_draft.Count > 0) _session.Request("epic-design-price", new { design = DraftJson() }); };
+            _priceTimer.Timeout += () => { if (_draft.Count > 0 && _bookSel == null && _ownSel < 0) RequestPrice(DraftJson()); };
             AddChild(_priceTimer);
         }
         _priceTimer.Start();
