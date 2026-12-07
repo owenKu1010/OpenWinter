@@ -23,7 +23,7 @@ public class ClassPanelTests
     {
         using var f = new ModuleTransitionTests.Fixture();
         var (session, _) = f.Join("Plain");
-        Assert.Empty(ClassPanels.Describe(f.Server.World, session.Creature!));
+        Assert.All(ClassPanels.Describe(f.Server.World, session.Creature!), g => Assert.StartsWith(ClassPanels.GenericPrefix, g.Id));   // only a plain class page
     }
 
     [DataFact]
@@ -670,5 +670,47 @@ public class ClassPanelTests
 
         pc.Locals.Strings[ForkTemplates.ListLocal] = "LycanNatWolf";                           // born to it: no check
         Assert.Equal("You change at will.", Row(ClassPanels.Lycanthrope(w, pc)!, "Control Shape").Value);
+    }
+
+    [DataFact]
+    public void TheClassQuestsGroupReadsTheLedgerAndOffersTheWayIn()
+    {
+        const string table = "2DA V2.0\n\n    Quest    Class    Title    Desc    Progress    Steps    Done    Feat    NeedFeat\n0    testq    0    ****    ****    ****    2    ****    27520    ****\n";
+        OpenWinter.Aurora.Resources.ResMan.BuiltInTables["fork_questrow"] = _ => table;
+        try
+        {
+            using var f = new ModuleTransitionTests.Fixture();
+            var (session, _) = f.Join("Quester");
+            var w = f.Server.World; var pc = session.Creature!;
+            var g = ClassPanels.ClassQuests(w, pc)!;
+            Assert.Equal("Go to the trial", g.Rows.Last().Label);
+            Assert.Equal(27520, g.Rows.Last().Feat);                                    // the button is on offer before the quest is taken
+            Assert.True(ClassPanels.Offers(w, pc, 27520));
+            Assert.False(ClassPanels.Offers(w, pc, 27521));                             // a feat no button offers can't be asked for
+            var ledger = new Item { Tag = ClassPanels.QuestLedgerTag };
+            ledger.Locals.Ints["ZQ_testq"] = 2;
+            pc.Equipment[EquipSlot.Neck] = ledger;
+            g = ClassPanels.ClassQuests(w, pc)!;
+            Assert.DoesNotContain(g.Rows, r => r.Kind == PanelRowKind.Action);          // done: no way in
+        }
+        finally { OpenWinter.Aurora.Resources.ResMan.BuiltInTables.TryRemove("fork_questrow", out _); }
+    }
+
+    [DataFact]
+    public void EveryClassGetsAPageOfItsOwnWithLevelButtonsAndATone()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var (session, _) = f.Join("Barb");
+        var w = f.Server.World; var pc = session.Creature!;
+        pc.Classes.Clear();
+        pc.Classes.Add(new CreatureClass { Class = 0, Level = 6 });                      // Barbarian: no section of its own
+        var table = CreatureRules.ClassTable(w, 0, "FeatsTable");
+        for (int i = 0; i < table.RowCount; i++)
+            if (table.GetInt(i, "List", -1) == 3 && table.GetInt(i, "GrantedOnLevel", 99) <= 6 && table.GetInt(i, "FeatIndex", -1) is >= 0 and var feat && !pc.Feats.Contains(feat)) pc.Feats.Add(feat);
+        var g = ClassPanels.Describe(w, pc).Single(x => x.Id.StartsWith(ClassPanels.GenericPrefix));
+        Assert.Equal("martial", g.Tone);
+        Assert.Equal("6", Row(g, "Class level").Args[0]);
+        Assert.Contains(g.Rows, r => r.Kind == PanelRowKind.Action && r.Feat >= 0);       // the rage: a button
+        Assert.Equal(g.Rows.Where(r => r.Feat >= 0).Select(r => r.Feat).Distinct().Count(), g.Rows.Count(r => r.Feat >= 0));   // none twice
     }
 }

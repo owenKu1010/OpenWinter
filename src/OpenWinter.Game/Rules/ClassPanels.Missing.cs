@@ -8,8 +8,8 @@ public static partial class ClassPanels
     /// <summary>
     /// What a covered class gives the panel to show, by class (<see cref="NameKey"/> of its English name): the feats whose
     /// abilities the section lists. A character of the class that has none of them yet gets a locked section naming each as
-    /// not there yet. Classes that show state rather than feats (Lycanthropy, Arcane Hierophant, True Dragon) are left out and
-    /// keep the plain locked hint. Add the class's feats here when its panel is made.
+    /// not there yet. Classes that show state rather than feats (Lycanthropy, Arcane Hierophant, True Dragon) list their
+    /// state rows from <see cref="StateAbilities"/>. Add the class's feats here when its panel is made.
     /// </summary>
     static readonly Dictionary<string, int[]> ClassFeats = new()
     {
@@ -35,11 +35,21 @@ public static partial class ClassPanels
         ["Vigilant"] = [FeatVgSprint],
     };
 
+    /// <summary>Classes whose panel shows state, not feats: what they would show, named (existing panel labels), for a locked section.</summary>
+    static readonly Dictionary<string, string[]> StateAbilities = new()
+    {
+        ["Lycanthropy"] = ["Hybrid form", "Animal form", "Human form"],
+        ["Arcane Hierophant"] = ["Animal companion", "Familiar powers"],
+        ["True Dragon"] = ["Age", "Dragon Hit Dice", "Innate caster level"],
+    };
+
     public const string MissingAbility = "You don't have this ability yet.";
 
     /// <summary>The rows of a locked section: each ability of the class, named, as not there yet; null for a class listed no feats.</summary>
     static List<PanelRow>? MissingRows(World w, string coveredKey)
     {
+        if (StateAbilities.FirstOrDefault(p => NameKey(p.Key) == coveredKey).Value is { } labels)
+            return [.. labels.Select(l => Text(l, MissingAbility, PanelSeverity.Warning))];
         var feats = ClassFeats.FirstOrDefault(p => NameKey(p.Key) == coveredKey).Value;
         if (feats == null) return null;
         var table = w.Resources.TwoDA("feat");

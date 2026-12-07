@@ -9276,3 +9276,11 @@ You have no spell ready to etch.	你没有备好可以刻的法术。
 Choose the spell to etch.	请选择要刻的法术。
 A schema holds a spell of level {0} at most.	法纹最多存 {0} 环的法术。
 A spell with a costly component can't go in a schema.	带昂贵成分的法术不能刻进法纹。
+Quest	任务
+Quest goal	任务目标
+Quest progress	任务进度
+Go to the trial	前往试炼
+Class Quests	职业任务
+Always in effect	常驻能力
+Nothing to use yet; this class's gifts come with its levels.	暂时没有可主动使用的能力；这个职业的天赋会随等级到来。
+Class gifts	职业天赋
