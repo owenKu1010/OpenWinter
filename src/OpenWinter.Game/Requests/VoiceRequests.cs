@@ -19,6 +19,7 @@ static class VoiceRequests
         int command = QuickChat.AssociateCommand(slot);
         if (command != 0)
             foreach (var associate in AssociateService.AllAssociates(r.World, r.Player).ToArray())
-                AssociateService.IssueCommand(r.World, r.Player, associate, command);
+                if (Rules.ForkOwnedMounts.Obeys(r.World, r.Player, associate, Rules.ForkOwnedMounts.CommandKey(command)))   // request 705
+                    AssociateService.IssueCommand(r.World, r.Player, associate, command);
     }
 }

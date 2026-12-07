@@ -8617,3 +8617,67 @@ int OW_GetLastHitWasCritical(object oAttacker = OBJECT_SELF)
     NWNXCall("NWNX_OpenWinter", "LastHitWasCritical");
     return NWNXPopInt();
 }
+
+// Request 705 (tabletop rules): bought mounts. Results: 1 done, 0 classic rules, -1 no such row, -2 not for sale, -3 not enough gold,
+// -4 no such mount, -5 not now, -6 three young of that kind already, -7 no Handle Animal ranks, -8 too many tricks, -9 not suited. ApiLevel 570.
+// Buys row nRow of fork_mountshop.2da for oPC at nPrice gold (-1: the table's price); the new mount's id, or a result of 0 or less.
+int OW_MountBuy(object oPC, int nRow, int nPrice = -1)
+{
+    NWNXPushObject(oPC);
+    NWNXPushInt(nRow);
+    NWNXPushInt(nPrice);
+    NWNXCall("NWNX_OpenWinter", "MountBuy");
+    return NWNXPopInt();
+}
+
+int OW_MountStable(object oPC, int nId)
+{
+    NWNXPushObject(oPC);
+    NWNXPushInt(nId);
+    NWNXCall("NWNX_OpenWinter", "MountStable");
+    return NWNXPopInt();
+}
+
+// Fetches a stabled mount to follow oPC, taking the stable fee.
+int OW_MountRetrieve(object oPC, int nId)
+{
+    NWNXPushObject(oPC);
+    NWNXPushInt(nId);
+    NWNXCall("NWNX_OpenWinter", "MountRetrieve");
+    return NWNXPopInt();
+}
+
+// nKind 0 a trick (fork_animaltrick row), 1 a general purpose (fork_animaltask row), 2 raising a young beast.
+int OW_MountTrain(object oPC, int nId, int nKind, int nRow)
+{
+    NWNXPushObject(oPC);
+    NWNXPushInt(nId);
+    NWNXPushInt(nKind);
+    NWNXPushInt(nRow);
+    NWNXCall("NWNX_OpenWinter", "MountTrain");
+    return NWNXPopInt();
+}
+
+int OW_MountTrainCancel(object oPC, int nId)
+{
+    NWNXPushObject(oPC);
+    NWNXPushInt(nId);
+    NWNXCall("NWNX_OpenWinter", "MountTrainCancel");
+    return NWNXPopInt();
+}
+
+int OW_GetMountCount(object oPC)
+{
+    NWNXPushObject(oPC);
+    NWNXCall("NWNX_OpenWinter", "MountCount");
+    return NWNXPopInt();
+}
+
+// The id of oPC's nIndex-th mount (from 0); 0 past the end.
+int OW_GetMountId(object oPC, int nIndex)
+{
+    NWNXPushObject(oPC);
+    NWNXPushInt(nIndex);
+    NWNXCall("NWNX_OpenWinter", "MountIdAt");
+    return NWNXPopInt();
+}

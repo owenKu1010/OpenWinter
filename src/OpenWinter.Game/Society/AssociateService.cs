@@ -193,6 +193,7 @@ public static class AssociateService
         master = Players.FamiliarPossession.Own(master);
         if (associate.IsDestroyed || !CommandableBy(world, master, associate) || master.IsDead) return false;
         if (world.Get<Creature>(associate.Master) == null || !Offers(associate.AssociateType, command)) return false;
+        if (!Rules.ForkOwnedMounts.Obeys(world, master, associate, Rules.ForkOwnedMounts.CommandKey(command))) return false;   // request 705
         switch (command)
         {
             case CommandUnsummonSummoned or CommandUnsummonFamiliar or CommandUnsummonCompanion:

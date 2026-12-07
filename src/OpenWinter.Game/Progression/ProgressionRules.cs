@@ -220,7 +220,7 @@ public static partial class ProgressionRules
 
     /// <summary>Ranks can be bought in a skill when levelling a class: skills.2da AllClassesCanUse, or the class's skill table lists it.</summary>
     public static bool CanBuySkill(World w, int cls, int skill) =>
-        SkillExists(w, skill) && (SkillTable(w).GetInt(skill, "AllClassesCanUse") == 1 || ClassSkills(w, cls).ContainsKey(skill));
+        SkillExists(w, skill) && (SkillTable(w).GetInt(skill, "AllClassesCanUse") == 1 && (skill != Skills.SkillIds.AnimalEmpathy || Combat.ForkClassRules.Pnp(w)) || ClassSkills(w, cls).ContainsKey(skill));
 
     public static bool IsClassSkill(World w, int cls, int skill) => ClassSkills(w, cls).GetValueOrDefault(skill);
 

@@ -65,6 +65,7 @@ public sealed class ForkMountSystem : IWorldSystem
         if (rider == mount || rider.IsDead || mount.IsDead || rider.IsDestroyed || mount.IsDestroyed || rider.Area == null
             || rider.Area != mount.Area || Busy(rider) || Busy(mount)) return CantMount;
         if (CreatureRules.CreatureSize(_world, mount) <= CreatureRules.CreatureSize(_world, rider)) return TooSmall;
+        if (!ForkOwnedMounts.CanBeRidden(_world, mount)) return CantMount;   // request 705: young, pack saddle, donkey
         if (rider.Area.Locals.Ints.GetValueOrDefault(NoMountingLocal) != 0) return NotHere;
         float reach = ReachMetres + 0.15f * (Math.Max(1, rider.Size) + Math.Max(1, mount.Size));
         if (Vector2.Distance(new(rider.Position.X, rider.Position.Y), new(mount.Position.X, mount.Position.Y)) > reach) return TooFar;
@@ -113,9 +114,12 @@ public sealed class ForkMountSystem : IWorldSystem
     /// </summary>
     public int Throw(Creature rider, int reason = ReasonScript)
     {
+        int saddle = ForkOwnedMounts.RideAdjust(_world, rider, staying: true);   // request 705
+        var thrownBy = MountOf(rider);
         if (!Dismount(rider, reason)) return -1;
+        ForkOwnedMounts.Thrown(_world, rider, thrownBy);
         if (!ForkClassRules.Pnp(_world) || rider.IsDead) return 1;
-        if (Combat.Dice.Roll(20) + CreatureRules.SkillRank(_world, rider, SkillRide) >= SoftFallDC) return 1;
+        if (Combat.Dice.Roll(20) + CreatureRules.SkillRank(_world, rider, SkillRide) + saddle >= SoftFallDC) return 1;
         ForkFall.Fall(_world, rider, 10 * CreatureRules.FeetToMeters, FallSource.Released);
         if (!rider.IsDead && !ForkProne.Prone(rider)) Combat.Knockdown(rider, rider);
         return 0;
