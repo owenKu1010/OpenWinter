@@ -11,7 +11,7 @@ namespace OpenWinter.Game.Requests;
 /// with a <c>cheat-result</c> {ok, reason, log:[{n,target,key,before,after}]}. Level is just xp (<c>cheat-level</c> maps a
 /// level to its xp), identify/charges/flags/iprp are keys of an item target, feat and skill keys of a creature.
 /// Request 687: <c>cheat-restore</c>, <c>cheat-clear</c>, <c>cheat-list</c>, <c>cheat-cast</c>, <c>cheat-learn</c>, <c>cheat-give</c>,
-/// <c>cheat-item</c>, <c>cheat-itemtype</c>, <c>cheat-prop</c>.
+/// <c>cheat-item</c>, <c>cheat-itemtype</c>, <c>cheat-prop</c>, <c>cheat-systems</c>, <c>cheat-know</c>, <c>cheat-forget</c>.
 /// </summary>
 static partial class CheatRequests
 {
@@ -108,6 +108,7 @@ static partial class CheatRequests
         ForkIncarnum.Rested(w, c);
         ManeuverRecovery.RecoverEverything(w, c);
         if (c.IsPC) Spells.RestAction.ModuleEvent(w, c, Spells.RestAction.RestFinished);   // the module's own rest script restores PRC8's counters
+        ForkCheatSystems.Restore(w, c);
         Answer(r, "");
     }
 
@@ -148,7 +149,7 @@ static partial class CheatRequests
         int level = r.Int("cl") > 0 ? r.Int("cl") : Math.Max(1, c.TotalLevel);
         c.Locals.Ints["PRC_CASTERLEVEL_OVERRIDE"] = level;
         w.After(6, () => c.Locals.Ints.Remove("PRC_CASTERLEVEL_OVERRIDE"));
-        c.Actions.Add(new Spells.CastSpellAction { Spell = spell, Target = at == Location.Invalid ? target : GameObject.InvalidId, TargetLocation = at, Cheat = true, Instant = true, CasterLevel = level });
+        c.Actions.Add(new Spells.CastSpellAction { Spell = spell, Target = at == Location.Invalid ? target : GameObject.InvalidId, TargetLocation = at, Cheat = true, Free = true, Instant = true, CasterLevel = level });
         Answer(r, "");
     }
 
@@ -162,6 +163,33 @@ static partial class CheatRequests
         var spells = r.World.Resources.TwoDA("spells");
         if (spell < 0 || spell >= spells.RowCount || spells.Get(spell, "Label").Length == 0) { Answer(r, "bad-value"); return; }
         Answer(r, ForkCheat.Change(r.World, r.Player, c, $"known:{cls}:{spell}", r.Bool("forget") ? "0" : "1"));
+    }
+
+    // ------------------------------------------------------------------ the other systems
+
+    /// <summary>cheat-systems {target?}: a <c>cheat-systems</c> {target, systems, windows} (see <see cref="ForkCheatSystems.Of"/>).</summary>
+    [ClientRequest("cheat-systems")]
+    static void Systems(Request r)
+    {
+        if (Subject(r) is not { } c) return;
+        r.World.Output?.Notify("cheat-systems", r.Player, new { target = c.Id, systems = ForkCheatSystems.Of(r.World, c), windows = ClassResources.Windows(r.World, c) }, r.Player);
+    }
+
+    /// <summary>cheat-know {target?, system, id, class?}: gives one thing of the list <c>system</c>, logged so it can be taken back.</summary>
+    [ClientRequest("cheat-know")]
+    static void Know(Request r) => Teach(r, true);
+
+    /// <summary>cheat-forget {target?, system, id}: takes it away again.</summary>
+    [ClientRequest("cheat-forget")]
+    static void Forget(Request r) => Teach(r, false);
+
+    static void Teach(Request r, bool on)
+    {
+        if (Subject(r) is not { } c) return;
+        string system = r.Str("system");
+        int id = r.Int("id", -1), cls = r.Element("class") == null ? -1 : r.Int("class", -1);
+        string why = ForkCheatSystems.Why(r.World, c, system, id, cls, on);
+        Answer(r, why.Length > 0 ? why : ForkCheat.Change(r.World, r.Player, c, $"know:{system}:{id}:{cls}", on ? "1" : "0"));
     }
 
     // ------------------------------------------------------------------ items

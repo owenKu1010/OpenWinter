@@ -19,6 +19,7 @@
 
 | ApiLevel | 内容 |
 |---|---|
+| 516 | 修正：`cheat-cast`（与 `cheat-know` 的契灵）不再被材料成分、法器、付费、声音、位面魔法特性或干扰施法挡下；`cheat-list` 把 PRC8 灵能异能归回灵能组。需求 687 K、L：请求 `cheat-systems`、`cheat-know`、`cheat-forget`；`cheat-list` 加灵能异能、祈唤、招式、契灵、言灵、秘术、符文疤、传奇法术、语言九种清单；`cheat-restore` 另回满每周次数、PRC8 灵能点与传奇法术位、灵能专注、伙伴与从属。 |
 | 515 | 需求 687 第一批（作弊台服务端）：`cheat` 的经验走 SetXP、物品属性记录整份保存（`cheat-swap` 不再把临时属性变永久）；新 key `hp`、`ability:N`、`known:职业:法术`、`flag:noprereq`；新请求 `cheat-restore`、`cheat-clear`、`cheat-cast`、`cheat-learn`、`cheat-give`、`cheat-item`、`cheat-itemtype`、`cheat-prop`、`cheat-list`（见请求表）。 |
 | 514 | 需求 681：`fork_feat_save` 选填栏 `HideScript`（1＝PnP 下脚本函数 `GetHasFeat` 对该专长回 FALSE，引擎自己的判定照常）、`Except`（`;` 隔开的脚本名，这些脚本照旧看得到）。给引擎接手 PRC 脚本本来在算的加值用：这样的行必须和引擎一起上，旧引擎会算两次。 |
 | 513 | 需求 678（`fork_choice` 收尾）：Options 新来源 `spells:<spells.2da 栏>:<上限表>`（列 Level 职业等级、Max 最高环级、Top 最高环最多选几个；不列要经验成分的法术；窗口按环级分组、可按名字筛）；Count 可写 `class:<职业>:<级 \| 分隔>`（每到一级多一个）；`level:` 末尾加 `:all`＝拿到专长前已到的里程碑也算；选项表可加 `Not` 列（专长号 `\|` 分隔，有任一就不列）；Unless 可多条（`;`），新增 `token:<名>`（PRC8 旧选择有值就不问）与 `token:<名>#`（`<名>1`、`<名>2`…有值的个数算作已选次数）。 |
@@ -1264,7 +1265,9 @@
 | `cheat-item` | `{item}`（自己或队友身上的） | 回通知 `cheat-item {item,name,value,props:[{n,text,temporary,tag}],types:[{type,name,subs}]}` |
 | `cheat-itemtype` | `{item,type}` | 回通知 `cheat-itemtype`，格式同 `enchant-type` |
 | `cheat-prop` | `{item,add:"type,sub,costTable,costValue,p1,p1v"}` 或 `{item,remove:n}` | 加／删一条属性；加完比原来贵的差额从玩家金币扣（不够 reason=gold，删掉不退）；金币与属性各记一条日志，属性整份记、还原不丢临时时限与标签 |
-| `cheat-list` | `{list:"spell"\|"feat"\|"item"\|"creature"\|"area"\|"template",search?,source?:"nwn"\|"prc8"\|"ow",group?,level?,page?}` | 回通知 `cheat-list {list,groups:[{key,name,count}],rows:[{id,resref,name,group,source,note}],page,pages,total}`，每页 100。法术组：psionic、invocation、utterance、mystery、maneuver、school:字母、ability；level＝法术固有环级。专长组同升级界面的分类。物品按 baseitems 类型、生物按种族（note＝CR），含游戏能读到的全部蓝图（第一次列要读一遍，之后快） |
+| `cheat-list` | `{list:"spell"\|"feat"\|"item"\|"creature"\|"area"\|"template"\|"power"\|"invocation"\|"maneuver"\|"vestige"\|"utterance"\|"mystery"\|"runescar"\|"epic"\|"language",search?,source?:"nwn"\|"prc8"\|"ow",group?,level?,page?}` | 回通知 `cheat-list {list,groups:[{key,name,count}],rows:[{id,resref,name,group,source,note}],page,pages,total}`，每页 100。法术组：psionic、invocation、utterance、mystery、maneuver、school:字母、ability；level＝法术固有环级。专长组同升级界面的分类。物品按 baseitems 类型、生物按种族（note＝CR），含游戏能读到的全部蓝图（第一次列要读一遍，之后快） |
+| `cheat-systems` | `{target?}` | 回通知 `cheat-systems {target,systems:[{code,name,on,toggle,classes:[{id,name,level}],resources:[{key,name,now,max}],pickLists:[list]}],windows}`。code：psionics invocation maneuver incarnum vestige utterance mystery runescar epic metamagic turning daily pets grafts language；toggle＝有新版开关的系统代码（没有为 ""），on＝新版开着；classes＝该系统全部职业与此生物的级数（0＝没有）；max=-1＝没有上限可显示；windows 同 `prc-window` 能开的 |
+| `cheat-know`／`cheat-forget` | `{target?,system,id,class?}`（system＝上面的 pickLists／cheat-list 的清单名） | 直接给／拿掉：不看先决与已知上限，也不占升级要选的名额；记日志（key `know:清单:id:职业`）可还原。reason：bad-value、no-class（祈唤、言灵、秘术、招式要有那类职业；PRC8 灵能异能也要）、off（符文疤新版没开）、full（七处都刻了）。招式给了就备妥且未消耗；契灵＝对自己施放契灵法术（不检定缔约） |
 | `cheat-swap` | `{target,a,b,flags?}`（两件都在目标手上，装备栏位种类相同） | 两件的物品属性互换，玩家付互换后两件总价比原来多出的差额（金币不够 reason=gold，种类不同 reason=kind）；flags:true 连诅咒／剧情／偷来的旗标也换。金币、两件的属性、旗标各记一条日志，可一条条还原。回 `cheat-result` |
 | `cheat-store` | `{store?}`（只有玩家本人，佣兵不行） | 没给 store：回通知 `cheat-stores {stores:[{id,name,area}]}`（模块里放好的商店；调色盘蓝图的商店不列）；给了 store：为玩家打开那家商店。appraise 没读（引擎没有鉴定检定可开关）。只给单人主机或 DM |
 | `transform` | `{target,scale?,scaleX/Y/Z?,rotX/Y/Z?,transX/Y/Z?,reset?}`（生物、物品、放置物） | 走 cheat 的 `visual:N`，所以同样记录、可还原；reset 把各通道改回默认 |
