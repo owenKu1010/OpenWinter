@@ -279,11 +279,27 @@ public partial class MundaneCraftWindow : Control
                 var pick = new OptionButton { Name = "McraftMaterial", FocusMode = FocusModeEnum.None };
                 pick.AddItem(UiLanguage.T("Ordinary"));
                 var keys = new List<string> { "" };
-                foreach (var m in _data.GetProperty("materials").EnumerateArray()) { pick.AddItem(UiLanguage.T(Str(m, "name"))); keys.Add(Str(m, "key")); }
+                string notes = "";
+                bool wantArmor = Str(picked, "part") is "armor" or "shield";
+                foreach (var m in _data.GetProperty("materials").EnumerateArray())
+                {
+                    // only what this kind of item may be made of (the table's Armor and Weap columns)
+                    if (!(wantArmor ? Bool(m, "armor") : Bool(m, "weapon"))) continue;
+                    string mk = Str(m, "key");
+                    pick.AddItem(UiLanguage.T(Str(m, "name"))); keys.Add(mk);
+                    if (mk == _material) notes = Str(m, "note");
+                }
+                if (!keys.Contains(_material)) _material = "";
                 pick.Selected = Math.Max(0, keys.IndexOf(_material));
-                pick.ItemSelected += i => { _material = keys[(int)i]; _hasQuote = false; AskQuote(); };
+                pick.ItemSelected += i => { _material = keys[(int)i]; _hasQuote = false; AskQuote(); RebuildSide(); };
                 pick.Disabled = classic;
                 _mid.AddChild(pick);
+                if (notes.Length > 0)
+                {
+                    var note = Ui.Text(notes, Ui.TextStyle.Caption, Palette.TextMuted);
+                    note.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+                    _mid.AddChild(note);
+                }
             }
             _right.AddChild(CraftArt.InkText(UiLanguage.T("Order"), CraftArt.InkMuted, 13, style: Ui.TextStyle.Heading));
             _right.AddChild(CraftArt.InkText(name, CraftArt.Ink, 19, style: Ui.TextStyle.Title));
