@@ -41,6 +41,7 @@
 | 499 | 需求 631（枪械外观）：新表 `fork_gunfx.2da`，按 baseitems 行给枪自己的待机／射击动作、走路手臂动作、枪口火光、开火声、弹体模型或光束颜色；只改外观与声音，不动命中伤害；没列的武器照旧。不加脚本函数。 |
 | 498 | 魔焰打虚体（MM p.310）：能量型异变（火、冷、酸、电、音，含硫磺／强酸的后续伤害）有 50% 机率无效；普通魔焰、负能量、狱火不受影响；`fork_inv_blast` 加可选列 `Ghost`（1＝照常命中，心灵之焰填 1）。只 PnP。 |
 | 497 | 需求 624 第 3、4 项（魔焰信徒、魔焰术师，Complete Mage；次元锚 PHB p.221；原生魔焰 INVOCATIONS 开着才有接魔焰的部分）：①`OW_EffectDimensionalAnchor`：原生次元锚效果，挡 `OW_CanTeleport`、位面旅行与进入以太／影子层；`fork_inv_blast` 的 `Effect` 另认 `anchor`（只对 `VsRace`／`VsEvil` 符合者；`Rounds` 0＝每施法者等级 1 分钟），神圣魔焰用它。②`OW_DivineGift(信徒, 眷顾, 目标)`：8 种神之眷顾，花一次驱散／喝斥不死、迅捷动作；会哪些看 `OW_DIVINE_GIFTS` 位或 `fork_divine_gift`（Gift Feat）。③`OW_EldritchArm(施法者, 方式)`：1 魔焰织法（法术生效后把所选异变的效果加在目标上，每天 3＋魅力次）、2 法术之焰（区域奥术随魔焰命中、以目标为中心）、3 远射之焰（接触奥术随魔焰命中）；都是整轮动作，没打中法术就浪费。心灵之焰打虚体不受失误率：魔焰伤害本来就不走失误率，无须改。 |
+| 540 | 需求 772 第 3、6、7 项：`character-sheet` 加 `languages`、`languagePicks`、`levels`、`favoredClass`、`xpPenalty`、`levelAdjustment`、`ecl`、`resources`；请求 `learn-languages` |
 | 539 | 需求 771（只 PnP）：凝视攻击（MM 名词解释）：`OW_SetGaze`、范围内对手各自回合开始跑脚本；移开视线／闭眼（`OW_GAZE_GUARD`，请求 `gaze-guard`、通知 `gaze-state`）；`OW_GazeReaches` |
 | 538 | 保留（J6 的需求 768 重复实作已撤回，需求 768 见 J4 的列） |
 | 537 | 保留（J6 的需求 766 第 3 项重复实作已撤回，见 629） |
@@ -4981,3 +4982,11 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 - 对手的选择 `OW_GAZE_GUARD`：1 移开视线（一半回合不用豁免；凝视者对它有 20% 隐蔽）、2 闭眼（不用豁免；它等同看不见任何东西）。
 - 玩家：一场战斗第一次碰到凝视时跳选单；之后可用快捷栏上方的三个钮随时改（请求 `gaze-guard {mode}`，通知 `gaze-state {gazers, mode}`）。离开所有凝视范围后的下一回合自动睁眼。
 - 凝视者花标准动作指定一个目标：能力脚本先用 `OW_GazeReaches(自己, 目标)`，返回 1 才做豁免。
+
+## 角色页资料（需求 772 第 3、6、7 项）
+
+`character-sheet` 另外带：
+- `languages[{id, name, source, literate}]`：`source`＝`race`／`feat`／`learned`（智力奖励名额和技能点学的都算 learned，角色资料没有分开记）。经典规则为 null。`languagePicks`＝还能选几种。请求 `learn-languages` 打开模组的学语言窗口（与进场、升级时同一个）。
+- `levels[{level, class, className, hp, feats[{id,name}], skillPoints, ability}]`：照升级纪录；`skillPoints` 是这一级加的技能级数；`ability` -1 表示没加属性。
+- `favoredClass`（classes.2da 行，-1＝取最高职业）、`xpPenalty`（多职经验惩罚百分比）、`levelAdjustment`、`ecl`（总等级＋等级调整）。
+- `resources[{key, feat, name, icon, left, max, per, class}]`：有每日次数的专长能力，一个次数池一行；`per`＝`day`／`week`；`class`＝靠升级给该专长的职业，-1 表示不是。
