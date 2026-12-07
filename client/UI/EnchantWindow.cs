@@ -76,6 +76,7 @@ public partial class EnchantWindow : Control
         if (m.Subject != Session.ControlledId) return;
         switch (m.Kind)
         {
+            case "mcraft-show": MundaneCraftWindow.Show(GetParent(), Session); break;
             case "enchant-pick": using (var d = JsonDocument.Parse(m.Json)) ShowPick(d.RootElement); break;
             case "enchant-item": using (var d = JsonDocument.Parse(m.Json)) ShowItem(d.RootElement); break;
             case "enchant-type": using (var d = JsonDocument.Parse(m.Json)) ShowType(d.RootElement); break;

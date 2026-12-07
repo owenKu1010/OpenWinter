@@ -41,6 +41,7 @@ public static class ForkSystems
         new(ForkCohortTalk.System, "New cohort window", "Talking to a cohort opens the game's own window (identify, tactics, parting) instead of PRC8's conversation. Spells, feats and items are ordered from its radial menu. Off: PRC8's conversation.", true),
         new(Runescars, "New runescars", "The runescarred berserker's runescars in the engine, by Unapproachable East. Off: PRC8's scripts.", true),
         new(ForkMartial.System, "New martial choices", "Tome of Battle's choices that PRC8 asked in conversations, by the engine: Sudden Recovery, Psychic Renewal, the warblade's Weapon Aptitude, the eternal blade's Eternal Training and the jade phoenix mage's Arcane Wrath and turned stances. Off: PRC8's conversations.", false),
+        new(ForkCraftTalk.System, "New crafting windows", "PRC8's crafting power opens the game's own windows: the craftsman's window (used on yourself) and the enchanting page (used on an item). Off: PRC8's conversation.", true),
         new(Variants, "New class variants", "Class variants, alternate class features and substitution levels (Unearthed Arcana, the Complete books, the race books): a variant takes the place of some of a class's features, and variants that replace different features stack. Off: the standard classes only.", true),
         new(ChoiceSpells, "New spell choices", "True Resurrection, Gate, Blood of the Martyr and Limited Wish ask in the engine's own windows and work by the 3.5 books (Gate costs 1000 XP). Off: PRC8's conversations.", true),
     ];

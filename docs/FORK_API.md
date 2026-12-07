@@ -2614,6 +2614,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_TOB_JPM_MYSTIC` | 效果标签（A15）：秘凤步法烧法术位给的伤害减免 2×环/邪恶；PRC8 的 `ToB_JPM_MystP` 清掉时移除 |
 | `OW_TOB_ETBL_RACE` | 效果标签（A15）：永恒训练对一种族的洞察攻击／伤害加值（SpellId 19315），遭遇结束移除 |
 | `OW_SYS_` | 模块，前缀：后接系统代号（如 `OW_SYS_PSIONICS`），1 新版、2 PRC8 版、没设＝默认（接口 285） |
+| `OW_SYS_CRAFTING` | 模块：PRC8 制作能力（`prc_craft`）改开原生制作窗／附魔页，1 新版（默认）、2 PRC8 版（`Rules/ForkCraftTalk`，docs/CRAFTING-NATIVE.md） |
 | `OW_SYS_LOCKED` | 模块：1＝已有角色进入，各系统版本不能再改（接口 285，引擎写，脚本只读） |
 | `OW_VARIANT_` | 生物，前缀：后接职业行号，该职业选的变体／替代能力标签（`;` 分隔；G11 `ForkVariants`，引擎写，脚本只读） |
 | `OW_ON_VARIANT_` | 模块（字符串，名字后接变体标签的大写）：该变体在升级时被选上后，跑这个脚本（OBJECT_SELF 是该生物，一次），见表 fork_variant 的说明（需求 367；C# `ForkVariantEffects`） |

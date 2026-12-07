@@ -9951,3 +9951,6 @@ Damage reduction 1/-	伤害减免 1/—
 +1 insight bonus on attack rolls	攻击检定 +1 洞察加值
 +1 insight bonus on damage rolls	伤害检定 +1 洞察加值
 +2 insight bonus on initiative	先攻检定 +2 洞察加值
+New crafting windows	新制作窗口
+PRC8's crafting power opens the game's own windows: the craftsman's window (used on yourself) and the enchanting page (used on an item). Off: PRC8's conversation.	PRC8 的制作能力改开游戏自己的窗口：对自己用打开工匠工坊，对物品用打开该物品的附魔页。关闭：用 PRC8 的对话。
+You can only work on an item you carry.	只能对自己携带的物品动手。
