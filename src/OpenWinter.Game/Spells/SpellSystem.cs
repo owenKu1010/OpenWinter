@@ -178,7 +178,7 @@ public sealed partial class SpellSystem : IWorldSystem
         // Widen Spell: the area-effect objects it made are twice as big.
         if (widen && knownAreas != null)
             foreach (var aoe in _world.AllObjects.OfType<AreaOfEffect>().Where(a => !knownAreas.Contains(a.Id) && a.Creator == caster.Id && a.SpellId == info.SpellId))
-            { aoe.Radius *= 2; aoe.Width *= 2; aoe.Length *= 2; _world.MarkChanged(aoe); }
+            { Rules.ForkMetaMagic.WidenArea(aoe); _world.MarkChanged(aoe); }
         // Persistent Spell: what the spell put on its targets lasts a day (fork_metamagic.2da).
         if (persistent) fx.Persist(mark, caster.Id, info.SpellId, Rules.ForkMetaMagic.PersistentSeconds, knownAreas);
         // The module's own abilities (zh_ scripts) are not spells a smite can ride on.

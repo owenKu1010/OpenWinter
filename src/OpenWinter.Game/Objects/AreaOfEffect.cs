@@ -54,6 +54,8 @@ public sealed partial class AreaOfEffect : GameObject
     public long EffectId;
     public int SpellId = -1;
     public int CasterLevel;
+    /// <summary>The Sculpt and Widen Spell bits of the cast that made it (<see cref="Rules.ForkMetaMagic.ReachBits"/>).</summary>
+    public int ReachMeta;
     /// <summary>The energy its damage has instead (Energy Substitution on the spell that made it); 0: none.</summary>
     public int SwapEnergy;
     /// <summary>The spell cast that made it, when that cast changes what it does.</summary>
