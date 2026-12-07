@@ -4360,3 +4360,4 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 - 门尝试事件：`world.Events.DoorTried`（门, 谁, `DoorAttempt` Open／Unlock／Spell, 法术行号）。回 true 挡下开门或开锁；Spell（敲击术、解除魔法等对门施放）只是通知。从哪一面由处理者按位置判断。
 - 推撞：`Movement.Push(world, 生物, 方向, 米, out 阻挡物)` 回实际移动距离；阻挡物是门、墙或别的放置物、生物，地形本身为 null。
 - 传讯链接：`ForkMessageLink.Relay(world, 说话者, 文字, 前缀, accepts)`；`accepts(对方)` 回 false 就不送给他，反弹效果在回调里做。
+系统开关 `EPICSPELLS`（默认开）。开着时手册的传奇法术页由引擎做（`ForkEpicSpells`，《传奇等级手册》p.71）：有传奇施法专长（4073）、会法术要的全部种子（`epicspellseeds.2da`），付金币（难度×9000）、经验（金币÷25）与时间（每 5 万金币 1 天，进位）就研发成功，不掷骰、不需要法术书。开关 `PRC_EPIC_GOLD_MULTIPLIER`、`PRC_EPIC_XP_FRACTION`、`PRC_EPIC_CONVO_LEARNING_DISABLE` 照用。已知法术（`EpicSpellKnown_<行>`）、种子（`EpicSeedKnown_<行>`）、放射选单专长（皮肤上的额外专长，最多 7 个）、名额都存在 PRC8 原来的地方，施放照旧走 `ss_ep_*` 脚本。请求 `epic-state`、`epic-develop { spell }`、`epic-radial { spell, on }`、`epic-release`，回应见 `NOTIFY.md`。
