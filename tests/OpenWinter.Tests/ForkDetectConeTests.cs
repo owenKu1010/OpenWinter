@@ -1,0 +1,52 @@
+using OpenWinter.Game;
+using OpenWinter.Game.Objects;
+using OpenWinter.Game.Rules;
+using Xunit;
+
+namespace OpenWinter.Tests;
+
+/// <summary>Requests 597 (14–16): the detection cone.</summary>
+public class ForkDetectConeTests
+{
+    [DataFact]
+    public void TheConeSeesWhoStandsInFrontOfItAndNotBehind()
+    {
+        using var s = new ForkManeuversTests.Scene(false);
+        var cone = s.W.System<ForkDetectCone>();
+        s.Pc.Facing = 0;                                       // east
+        var front = s.Spawn(4, 0);
+        var behind = s.Spawn(-4, 0);
+        Assert.True(cone.Begin(s.Pc, "Life", 1, 3, 18f, 90f));
+        var found = cone.Subjects(s.Pc, cone.Of(s.Pc)!).ToList();
+        Assert.Contains(front, found);
+        Assert.DoesNotContain(behind, found);
+        cone.Turn(s.Pc, 180f);                                 // turned: the other one now
+        found = cone.Subjects(s.Pc, cone.Of(s.Pc)!).ToList();
+        Assert.Contains(behind, found);
+        Assert.Equal(0, cone.Of(s.Pc)!.Round);
+    }
+
+    [DataFact]
+    public void TheRoundsGiveMoreEachTimeAndTheLastResultsAreKept()
+    {
+        using var s = new ForkManeuversTests.Scene(false);
+        var cone = s.W.System<ForkDetectCone>();
+        s.Pc.Facing = 0;
+        s.Spawn(3, 0);
+        cone.Begin(s.Pc, "Life", 1, 2, 18f);
+        var w = cone.Of(s.Pc)!;
+        cone.Tick(s.Pc, w);
+        Assert.Equal(1, w.Round);
+        Assert.NotEmpty(w.Last);
+        Assert.False(cone.Begin(s.Pc, "NoSuchKind", 1, 2, 18f));
+    }
+
+    [DataFact]
+    public void AStrengthComesFromTheLevel()
+    {
+        Assert.Equal(1, ForkDetectCone.Strength(3));
+        Assert.Equal(2, ForkDetectCone.Strength(8));
+        Assert.Equal(3, ForkDetectCone.Strength(12));
+        Assert.Equal(4, ForkDetectCone.Strength(18));
+    }
+}

@@ -24,6 +24,7 @@
 | 472 | 需求 609 第一批（躲藏、感知、视觉，G11，只 PnP）：①新表 `fork_feat_conceal`（Feat Percent Light，选填 MinHD）：有专长在 Light 处有 Percent% 隐蔽（Dim＝昏暗或全黑处，Dark＝全黑处，Any＝到处；光亮等级是 `OW_LIGHT_LEVEL` 那套），和效果的隐蔽取最大；②新表 `fork_hide_rule`（Feat Place，选填 MinHD）：有专长在 Place 处可以在众目下进入潜行，像有「视线躲藏」专长一样（Any＝到处、Natural＝户外地上的自然区域、Urban＝不是自然的区域、Dim＝昏暗处）；③`fork_feat_gift` 加 GrantTremor（震颤感知尺数，写 `OW_TREMOR`）、GrantTelepathy（心灵感应尺数，写 `OW_TELEPATHY`），同其他 Grant 栏；④`OW_TREMOR` 现在也认效果标签 `OW_TREMOR_5`，所以「每日 3 次、每级 1 轮的 5 尺震颤感知」由脚本套一个带标签、有时限的效果即可。昏暗视觉、黑暗视觉、盲感本来就能用 `fork_visionhd`／`fork_darkvision`；解除装置时间短、用生存找陷阱用 `fork_variant` 的 DisarmSeconds、TrapFind。没做：移动中躲藏免 -5、对方刚移开注意力免 -10、借 5 尺内人当掩蔽、远程躲藏 -10、低调立场（城里除魔法外找不出）。 |
 | 471 | 需求 618（C，PRC 的符痕刻写窗、缚魂师契约窗从原生界面开）：客户端请求 `prc-window`（`{name}`）：服务器以玩家为 OBJECT_SELF 只跑白名单里的脚本，不收任意脚本名：`runescar`→`prc_nui_rb_view`（先清玩家的整数 PRC_RuneScribe_ActiveSession，和从 PRC 法术书进来一样）；`binder`→`prc_nui_bnd_open`。脚本自己检查职业与专长，没资格只在聊天说一句。已死的玩家不跑。C#：`PrcWindowRequest`。 |
 | 470 | 需求 605 第一批（技能规则，G11）：`fork_skillsub` 加选填栏 Adjust（加在这行给的数上，例：陷阱杀手用生存代替搜寻＝-5）、Trained（1＝只在生物自己有这个技能的等级时才帮忙）；Level 模式遇到不能不受训使用的技能（skills.2da Untrained 0）时本来就要有自己的等级才算（百变花招的半级不算受训）。新表 `fork_feat_take10`（Feat Skill，Skill 空＝所有技能）：有该专长就能在这个技能上取 10（照 `OW_TAKE10` 的取法）。城市追踪＝`fork_skillsub` 一行（Feat 城市追踪、Skill 生存、UseSkill 收集情报、Mode Skill）；技能行本来就有：估价 20、驯服动物＝AnimalEmpathy 0、生存 39、收集情报 40、各科知识 49–59。没做：沟通检定（城市之声，游戏没有语言障碍系统）、估价神圣物品加感知、收集情报 30 分钟免罚。 |
+| 326 | 需求 597 第 14–16 项（侦测锥框架，只 PnP）：`ForkDetectCone`（C#）＋脚本 `OW_DetectConeBegin(施法者, 种类, 法术, 回合数, 距离米, 锥角度, 旗标)`／`OW_DetectConeTurn`／`OW_DetectConeEnd`。靠专注维持（受伤要检定）；第 1 轮只知有无，第 2 轮知数量与最强，第 3 轮起每个灵光的方位、强弱，通过奥术知识（DC 15＋等级）才知种类；转向重新从第 1 轮算；压倒性灵光（强度 4）要意志豁免否则晕眩一轮；旗标 1 只列重要事件、2 同类合并。种类内置 Magic、Psionic、Hostile、Life，别的法术用 `ForkDetectCone.Register(种类, 提供者)` 登记。侦测魔法、灵光视域、侦测灵能、侦测敌意、解析咒文、心灵占卜都从这里挂。 |
 | 325 | 需求 613 剩余（只 PnP）：`fork_feat_move` 的 Kind 再加 `WaterWalk`（水上行走，设 `OW_WATERWALK`，Feet 填 1）、`Leap`／`Rise`／`WallRun`（立定跳远、屋顶跳跃的可上升高度、飞檐走壁一轮可跑的尺数；写进 `OW_LEAP_FEET`、`OW_LEAP_RISE_FEET`、`OW_WALLRUN_FEET`）、`Glide`（滑翔速度，写 `OW_GLIDE`）；Cond 加 `load:medium`（中载以内，encumbrance.2da 的 Heavy）。新脚本函数 `OW_Leap(生物, 东, 北, 种类)`：种类 0 跳跃、1 沿墙跑；返回实际走的米数。穿林、拥挤、碎片地形：沿用 `fork_feat_terrain`（Ignore，Terrain 填 `Rubble` 或 `Crowd` 等地面种类）。 |
 | 324 | 需求 626 第 6 项（融合光环给盟友，只 PnP）：`fork_auraeffect` 加选填列 `Local`（生物整数变量名）：该变量大于 0 的生物就带这个光环（可单独用，也可与 Feat／Template／Variant 并用，全部成立才算）。魂能系统塑形并链接融合时设变量、撤回时清零，光环就跟着有无；效果、半径、目标、周期同 588。没有新脚本函数。 |
 | 323 | 需求 596 第 3 项（坡度速度，只 PnP）：`ForkTerrain.Slope`（取生物面向前 1.5 米的步行网地面高度与脚下比，上坡为正）；`fork_feat_move` 的 `Cond` 加 `uphill`、`downhill`（坡度约 20° 即 0.35 以上／以下才成立，山地战士上坡加速用）；脚本函数 `OW_GroundSlope(生物)` 返回百分比。 |
@@ -910,6 +911,9 @@
 | `OpenWinter.CreatureWeight` | 生物 | 体重，磅（需求 596）。包装 `OW_CreatureWeight` |
 | `OpenWinter.GroundSlope` | 生物 | 面向前方的坡度，百分比，上坡为正（需求 596 第 3 项）。包装 `OW_GroundSlope` |
 | `OpenWinter.Leap` | 生物、东（米）、北（米）、种类 | 跳跃或沿墙跑，返回走的米数（需求 613）。包装 `OW_Leap` |
+| `OpenWinter.DetectConeBegin` | 施法者、种类、法术、回合数、距离、锥角、旗标 | 开始侦测锥，返回 1（需求 597）。包装 `OW_DetectConeBegin` |
+| `OpenWinter.DetectConeTurn` | 施法者、朝向 | 转向并从第 1 轮重来。包装 `OW_DetectConeTurn` |
+| `OpenWinter.DetectConeEnd` | 施法者 | 结束侦测。包装 `OW_DetectConeEnd` |
 | `OpenWinter.SlowFall` | 生物、轮数 | 挂羽落效果那么多轮，回 1；轮数不足 1 或已死回 0（需求 597 第 11 项）。包装 `OW_SlowFall` |
 | `OpenWinter.MoveBody` | 东西、向东米（浮点）、向北米（浮点） | 把生物、物品或可动的置放物推过去，走到哪回多少米（需求 597 第 20 项）。包装 `OW_MoveBody` |
 | `OpenWinter.RemoveTemplate` | 生物、模板 Label | 拿掉模板：它的效果、它给的专长（生物原本就有的留着）、它改的类型；1 拿掉，0 本来就没有或被脚本拦下。包装 `OW_RemoveTemplate` |

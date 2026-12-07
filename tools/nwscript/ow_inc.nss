@@ -7328,6 +7328,40 @@ int OW_SlowFall(object oCreature, int nRounds)
     return NWNXPopInt();
 }
 
+// Request 597 items 14-16: starts a detection cone for oCaster (kept up by concentration). sKind: "Magic", "Psionic", "Hostile", "Life" (or one a system
+// registered); nSpell the spell for the concentration; nRounds how long; fRange metres; fCone degrees (90 is a quarter circle); nFlags 1 only the important auras,
+// 2 merge a group. Round 1 tells if there is an aura, round 2 how many and the strongest, round 3 on each one's place and strength (and kind, on a Spellcraft check);
+// an overwhelming aura dazzles (Will or stunned a round). Returns 1 begun. ApiLevel 326.
+int OW_DetectConeBegin(object oCaster, string sKind, int nSpell, int nRounds, float fRange, float fCone = 90.0, int nFlags = 0)
+{
+    NWNXPushObject(oCaster);
+    NWNXPushString(sKind);
+    NWNXPushInt(nSpell);
+    NWNXPushInt(nRounds);
+    NWNXPushFloat(fRange);
+    NWNXPushFloat(fCone);
+    NWNXPushInt(nFlags);
+    NWNXCall("NWNX_OpenWinter", "DetectConeBegin");
+    return NWNXPopInt();
+}
+
+// Request 597: oCaster turns the cone to fFacing degrees; the rounds start again. Returns 1 if a detection was going.
+int OW_DetectConeTurn(object oCaster, float fFacing)
+{
+    NWNXPushObject(oCaster);
+    NWNXPushFloat(fFacing);
+    NWNXCall("NWNX_OpenWinter", "DetectConeTurn");
+    return NWNXPopInt();
+}
+
+// Request 597: oCaster stops the detection.
+void OW_DetectConeEnd(object oCaster)
+{
+    NWNXPushObject(oCaster);
+    NWNXCall("NWNX_OpenWinter", "DetectConeEnd");
+    NWNXPopInt();
+}
+
 // Request 613: oCreature leaps fMetresEast / fMetresNorth (nKind 0: a leap of at most its OW_LEAP_FEET, landing on ground at most OW_LEAP_RISE_FEET higher;
 // 1: a run along a wall of at most OW_WALLRUN_FEET). Returns the metres it went, 0 for none. The feet come from fork_feat_move (Kind Leap, Rise, WallRun). ApiLevel 325.
 float OW_Leap(object oCreature, float fMetresEast, float fMetresNorth, int nKind = 0)
