@@ -509,7 +509,7 @@ public sealed partial class CombatSystem
             _ => 0,
         };
         if (hardness <= 0) return;
-        if (ForkBonuses.HalvesHardness(w, attacker)) hardness /= 2;   // request 396: OW_Grant "HardnessHalf"
+        hardness = ForkBonuses.CutHardness(w, attacker, hardness);   // requests 396 and 774: OW_Grant "HardnessHalf", "HardnessCut"
         foreach (var k in d.ByType.Keys.OrderBy(k => (k & CombatK.PhysicalDamage) != 0 ? 0 : 1).ToList())
         {
             if (hardness <= 0) break;

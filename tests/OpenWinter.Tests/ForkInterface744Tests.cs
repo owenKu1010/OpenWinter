@@ -100,4 +100,14 @@ public class ForkInterface744Tests
         Assert.Contains(str.Parts, p => p.Source == "Damage" && p.Counted == -2);
         Assert.Contains(ForkConditionList.Of(s.W, s.Pc), x => x.Key == "damage:str" && x.Value == 2);
     }
+
+    [Fact]
+    public void LessHardnessAgainstHeldThings()   // request 774 item 3
+    {
+        using var s = new Scene();
+        Assert.Equal(10, ForkBonuses.CutHardness(s.W, s.Pc, 10));
+        Assert.Equal(ForkBonuses.Result.Done, ForkBonuses.Grant(s.W, s.Pc, "t774", "HardnessCut", "untyped", 4, "Session"));
+        Assert.Equal(6, ForkBonuses.CutHardness(s.W, s.Pc, 10));
+        Assert.Equal(0, ForkBonuses.CutHardness(s.W, s.Pc, 3));
+    }
 }

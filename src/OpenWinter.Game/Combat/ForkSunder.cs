@@ -164,12 +164,12 @@ public static class ForkSunder
     /// <see cref="DestroyedScriptLocal"/> script runs first; an item marked <see cref="KeepRemainsLocal"/> becomes its
     /// remains instead of vanishing (request 161: a kensai's signature weapon, CW p.50), repaired the usual way.
     /// </summary>
-    public static (int Dealt, bool Destroyed) Damage(World w, Item item, int damage, Item? weapon)
+    public static (int Dealt, bool Destroyed) Damage(World w, Item item, int damage, Item? weapon, Creature? striker = null)
     {
         if (item.Plot || Of(w, item) is not { } d) return (0, false);
         // a legacy weapon striking a legacy item goes past what the legacy adds
         int hardness = weapon != null && IsLegacy(w, weapon) && IsLegacy(w, item) ? d.Hardness - LegacyHardness : d.Hardness;
-        int dealt = damage - EffectiveHardness(hardness, weapon);
+        int dealt = damage - EffectiveHardness(Rules.ForkBonuses.CutHardness(w, striker, hardness), weapon);
         if (dealt <= 0) return (0, false);
         int taken = DamageTaken(item) + dealt;
         if (taken < d.HitPoints) { SetDamage(item, taken); ForkWeaponGraft.Hurt(w, item, dealt, destroyed: false); return (dealt, false); }

@@ -167,6 +167,7 @@ public sealed class TransitionService : IWorldSystem
         foreach (var a in Society.AssociateService.AllAssociates(world, master))
         {
             if (a.Area != from || a.IsDead || a.IsDestroyed) continue;
+            if (a.Locals.Ints.GetValueOrDefault(Rules.ForkStay.Local) == 1) continue;   // request 774 item 7: told to stay, it stays behind
             ActionQueues.Clear(world, a);
             Movement.Stop(a);
             world.Jump(a, new Location(area.Id, at, master.FacingDegrees), teleport: false);
