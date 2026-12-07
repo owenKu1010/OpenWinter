@@ -240,6 +240,8 @@ public sealed class PartyService : IWorldSystem
                 canControl = session != null && control.CanControl(session, c),
                 controlledBy = c.Player?.PlayerName ?? "",
                 byMe = session != null && c.Player == session,
+                // A16: a 20th-level truenamer this player may call (Say My Name and I Am There, request truename-call)
+                nameCall = Rules.ForkTruenameCall.CanCall(_world, pc, c),
             }).ToList();
             _world.Output.Notify("party", recipient, new { leader = pcs[0].Id, members }, recipient);
         }
