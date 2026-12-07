@@ -96,7 +96,7 @@ public static class ForkVariants
 
     /// <summary>
     /// Request 453: what the taken variants take off (SlotLoss: spells a day of a spell level; KnownLoss: spells known of a spell
-    /// level), at a class level. The cells are "spellLevel:count@classLevel;…" (count 1 when left out): a loss counts from its
+    /// level), at a class level. The cells are "spellLevel:count@classLevel;…" (spellLevel <c>H</c>: the highest one the class casts at that level, request 604) (count 1 when left out): a loss counts from its
     /// class level on, for good.
     /// </summary>
     public static int Loss(World w, Creature c, int cls, int classLevel, int spellLevel, bool known)
@@ -108,7 +108,11 @@ public static class ForkVariants
                 foreach (var part in Words(known ? v.KnownLoss : v.SlotLoss))
                 {
                     int at = part.IndexOf('@'), colon = part.IndexOf(':');
-                    if (colon <= 0 || !int.TryParse(part[..colon], out int level) || level != spellLevel) continue;
+                    if (colon <= 0) continue;
+                    // Request 604: "H" is the highest spell level the class casts at this class level (a Stalwart Sorcerer knows one fewer of it).
+                    int level = part[..colon].Trim().Equals("H", StringComparison.OrdinalIgnoreCase) ? ProgressionRules.MaxSpellLevel(w, cls, classLevel, c)
+                        : int.TryParse(part[..colon], out int stated) ? stated : -1;
+                    if (level != spellLevel) continue;
                     string count = at > colon ? part[(colon + 1)..at] : part[(colon + 1)..];
                     if (!int.TryParse(count, out int n)) n = 1;
                     if (at > colon && int.TryParse(part[(at + 1)..], out int from) && classLevel < from) continue;

@@ -213,4 +213,24 @@ public class ClericPreparationTests
         c.Classes[0].Memorized[3][0] = (CallLightning, 0, true);
         Assert.Null(Convert(w, c, CureLight));
     }
+
+    [Fact]
+    public void ASetOfSpellsOfAnotherListCanBeTheConversionsTarget()
+    {
+        var w = Make();
+        var src = new MemorySource("fork spont set");
+        src.Set(ResKey.Of("fork_spont", ResType.TwoDA), Encoding.UTF8.GetBytes("2DA V2.0\n\n    Feat Class From To Level ToSchool ToDescriptor ToList\n0   900  3     **** **** **** **** **** Wiz_Sorc\n"));
+        src.Set(ResKey.Of("feat", ResType.TwoDA), Encoding.UTF8.GetBytes("2DA V2.0\n\n    LABEL SUCCESSOR\n" + string.Concat(Enumerable.Range(0, 901).Select(i => i + "   f" + i + " ****\n"))));
+        w.Resources.AddFirst(src);
+        w.Resources.ClearCaches();
+        var c = Caster(Druid);
+        Assert.Null(Prepare(w, c, 3, 0, CallLightning));
+        CreatureRules.RestoreSpells(w, c);
+        Assert.Null(Convert(w, c, Burn));
+        c.Feats.Add(900);
+        Assert.NotNull(Convert(w, c, Burn));                                         // a wizard-list spell, taken at its level there
+        Assert.Null(Convert(w, c, CureLight));                                            // not on the wizard list
+        Assert.Contains(SpellSlots.Conversions(w, c, 0), x => x.Spell == Burn);
+    }
 }
+
