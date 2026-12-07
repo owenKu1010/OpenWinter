@@ -29,7 +29,10 @@ public partial class EffectPlayer : Node
     /// <summary>Effects drawn now, by the server's effect id (the multiplayer trace compares them with what it was told).</summary>
     public IEnumerable<long> ActiveEffectIds => _byEffect.Keys;
 
-    public override void _Ready() => Session.AreaLoading += OnLoading;
+    /// <summary>The one in the scene, for windows that preview an effect on a stand (spell thematics).</summary>
+    public static EffectPlayer? Instance { get; private set; }
+
+    public override void _Ready() { Instance = this; Session.AreaLoading += OnLoading; }
     void OnLoading(LoadAreaMessage _) => Clear();
 
     public override void _ExitTree() => Session.AreaLoading -= OnLoading;

@@ -22,8 +22,10 @@ public partial class ThematicWindow : UiTheme.Window
     public sealed record Level(int Number, int Chosen, string ChosenName, List<Option> Options);
     public sealed record Fx(int Row, string Name, string Head, string Hand, string Ground, string CastHand, string Model, int Vfx)
     {
-        /// <summary>The model the preview shows: what flies or lands first, else what the hands or head show.</summary>
-        public string Shown => new[] { Model, CastHand, Hand, Ground, Head }.FirstOrDefault(m => m.Length > 0 && m != "****") ?? "";
+        /// <summary>The model the preview shows and the body node it plays at: the hands' glow, the head's, what strikes the
+        /// chest, what lies at the feet (a projectile's model flies free, no body).</summary>
+        public (string Model, string Node) Shown => new[] { (CastHand, "rhand"), (Hand, "rhand"), (Head, "headconjure"), (Model, "impact"), (Ground, "") }
+            .FirstOrDefault(m => m.Item1.Length > 0 && m.Item1 != "****");
     }
     public sealed record Part(string Slot, int Chosen, List<Fx> Options);
     public sealed record Theme(int Row, string Name, int Cast, int Proj, int Impact);
@@ -46,6 +48,8 @@ public partial class ThematicWindow : UiTheme.Window
     DM.DmBlueprintPreview? _stand;
     Label _standNote = null!;
     string _previewSlot = "cast";
+    (string Model, string? Node)? _live;
+    Godot.Timer? _replay;
 
     public static ThematicWindow Create(ClientSession session)
     {
@@ -111,7 +115,7 @@ public partial class ThematicWindow : UiTheme.Window
 
     void Send(object body) => _session.Request("thematic-set", body);
 
-    void OnNotify(NotifyMessage m)
+    internal void OnNotify(NotifyMessage m)
     {
         if (m.Kind == "abilities" && !_probed && m.Subject == _session.ControlledId)
         {
@@ -241,6 +245,7 @@ public partial class ThematicWindow : UiTheme.Window
     void Preview(string slot, int row)
     {
         _previewSlot = slot;
+        _live = null;
         if (_stand == null && _session.Content is { } content)
         {
             _stand = DM.DmBlueprintPreview.Make(content);
@@ -255,9 +260,37 @@ public partial class ThematicWindow : UiTheme.Window
             _standNote.Text = UiLanguage.F("{0}: as the spell itself shows it.", label);
             return;
         }
-        bool shown = _stand != null && fx.Shown.Length > 0 && _stand.ShowModelName(fx.Shown, "fx|" + fx.Shown);
+        var (model, node) = fx.Shown;
+        bool shown = _stand != null && !string.IsNullOrEmpty(model) && (Live(model, slot == "proj" ? null : node) || _stand.ShowModelName(model, "fx|" + model));
         if (!shown) _stand?.Clear();
         _standNote.Text = shown ? $"{label}: {fx.Name}" : UiLanguage.F("{0}: {1} (a light or sound, no model to show)", label, fx.Name);
+    }
+
+    /// <summary>The effect as the game plays it (particles, its animation), looping on the stand.</summary>
+    bool Live(string model, string? node)
+    {
+        _live = (model, node);
+        if (_replay == null)
+        {
+            // A one-shot effect (a flash over the head) is over in a moment: played again every few seconds while shown.
+            _replay = new Godot.Timer { WaitTime = 2.5, Autostart = true };
+            _replay.Timeout += () => { if (IsVisibleInTree() && _live is { } l) Play(l.Model, l.Node); };
+            AddChild(_replay);
+        }
+        return Play(model, node);
+    }
+
+    bool Play(string model, string? node)
+    {
+        if (_stand == null || Views.EffectPlayer.Instance?.BuildModel(model, burst: false) is not { } fx) return false;
+        if (fx.GetNodeOrNull<AnimationPlayer>("AnimationPlayer") is { } player && player.CurrentAnimation.ToString() is { Length: > 0 } clip)
+        {
+            player.GetAnimation(clip).LoopMode = Animation.LoopModeEnum.Linear;
+            player.Play(clip);
+        }
+        if (node == null) _stand.ShowNode(fx, "live|" + model, distance: 4f);
+        else _stand.ShowOnBody(fx, node, "live|" + model + "|" + node);
+        return true;
     }
 
     static int I(JsonElement o, string k, int otherwise = 0) => o.TryGetProperty(k, out var v) && v.TryGetInt32(out int i) ? i : otherwise;
