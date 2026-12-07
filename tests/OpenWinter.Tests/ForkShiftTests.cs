@@ -68,4 +68,24 @@ public class ForkShiftTests
         w.Module.Locals.Ints[ForkSystems.Variable(ForkShift.System)] = ForkSystems.Prc;
         Assert.Equal(ForkShift.Classic, ForkShift.To(w, pc, "nw_wolf", "wild", 0));
     }
+
+    [DataFact]
+    public void TheListAndTheLimitsSayWhatAFormNeeds()                             // request 658
+    {
+        var (f, w, pc) = Setup(); using var fx = f;
+        ForkBeholderTests.Table(w, ForkShiftForms.Catalogue, "  ResRef Name Profiles\n0 nw_wolf Wolf wild;shifter\n1 nw_bearbrown Bear wild\n");
+        ForkBeholderTests.Table(w, ForkShiftForms.Limits,
+            "  Profile Class MinLevel RaceType MinSize MaxSize\n0 wild **** 1 8 **** ****\n1 wild **** 99 **** 1 5\n");
+        Assert.Equal(new[] { "nw_wolf", "nw_bearbrown" }, ForkShiftForms.Forms(w, pc, "wild").Select(x => x.ResRef));
+        Assert.NotNull(ForkShiftForms.Why(w, pc, "nw_wolf", "wild"));              // no size is open yet
+        ForkBeholderTests.Table(w, ForkShiftForms.Limits,
+            "  Profile Class MinLevel RaceType MinSize MaxSize\n0 wild **** 1 8 **** ****\n1 wild **** 1 **** 1 5\n");
+        Assert.Null(ForkShiftForms.Why(w, pc, "nw_wolf", "wild"));
+        Assert.NotNull(ForkShiftForms.Why(w, pc, "nw_bandit001", "wild"));         // not an animal
+        Assert.True(ForkShiftForms.Add(pc, "wild", "nw_dog", "Dog"));
+        Assert.Contains(ForkShiftForms.Forms(w, pc, "wild"), x => x.ResRef == "nw_dog" && x.Learned);
+        Assert.True(ForkShiftForms.Forget(w, pc, "wild", "nw_dog"));
+        Assert.Null(ForkShiftForms.Take(w, pc, "nw_wolf", "wild"));
+        Assert.Equal("nw_wolf", ForkShift.State(pc)!.Form);
+    }
 }

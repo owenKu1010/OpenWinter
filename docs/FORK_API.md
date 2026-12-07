@@ -19,6 +19,7 @@
 
 | ApiLevel | 内容 |
 |---|---|
+| 449 | 需求 658：变身形态清单与资格。表 `fork_shiftform`（`ResRef`、`Name`、`Profiles`）＋角色记下的生物；表 `fork_shiftlimit`（`Profile`、`Class`、`MinLevel`、`RaceType`、`MinSize`、`MaxSize`）；`fork_shiftprofile` 再读 `Classes`、`HdCap`、`HdMax`、`SizeStep`、`SameType`、`UseFeats`、`AltFeats`、`ExtraFeat`、`ExtraUses`、`FreeLevel`、`Uses`、`Action`、`MoveFeat`、`SwiftFeat`、`Duration`（hour／tenmin／minute／round，每级）。不能变带模板的生物与有专长 2918 的蓝图。PRC8 记过的形态（`PRC_ShiftingResRefs_N`）第一次读清单时搬入。脚本 `OW_ShiftUse`、`OW_ShiftLearn`。 |
 | 448 | 需求 657（新版变形，`SHAPECHANGE`＋PnP）：按表 `fork_shiftprofile`（`Label`、`Abilities` replace｜keep、`Gear` meld｜keep｜choose、`Natural`、`NatAC`、`Move`、`SpeedCap`、`FlyCap`、`ExQualities`、`Cast` nospeech｜free、`Heal`、`Rest` end｜stay、`SkillId`、`SkillBonus`）把生物变成任意生物蓝图（整个外观、移动与飞行、天生武器与护甲；生命值与种类不变）。脚本 `OW_ShiftTo`／`OW_ShiftBack`／`OW_ShiftCurrent`；事件 `OW_ON_SHIFT_BEFORE`（可跳过）／`_AFTER`（`FORM`、`PROFILE`，变回时 `FORM` 为空）。存档与复制的生物是原形。 |
 | 447 | 需求 636 余下：`OW_DRAGONCRAFT`=`dragonbonebow` 的弓射程增量 +20 尺（巨龙之书 116 页；只在表 `fork_weaponrange` 给了增量、PnP 时有效）。 |
 | 446 | 需求 581 余下（`fork_material` 选填列）：`ArmorDr` 可带克服条件（`3/piercing`，苏萨连链甲）；减伤克服新词 `byeshk`、`targath`（`DrBypass` 与生物减伤都认）；`DimSkillBonus`（昏暗中技能加值）、`HideFree`（forest／undergrowth：该护甲盾牌的检定减值不影响躲藏）、`GhostTouch`、`HitWill`＋`HitWis`、`Brittle`、`SoulTrap`、`Reforms`、`DeflectHalf`（各 1 或 DC）。经典规则一概不读。 |
@@ -505,6 +506,8 @@
 | `OpenWinter.PlaneEntryCount` | 位面名 | 状态，再取模组里现有的入口数 |
 | `OpenWinter.PlaneEntry` | 位面名、序号（从 0） | 入口物件；超出＝无效物件 |
 | `OpenWinter.CanTeleport` | 生物、地点 | 能不能被传送到那里：没被次元锚（`PRC_DISABLE_CREATURE_TELEPORT`／`PRC_DimAnch`）定住，起点区域没设位 1、落点区域没设位 2（`PRC_DISABLE_TELEPORTATION_IN_AREA`）。先回 OW_YES 再回 1／0。ow_inc 的 `OW_CanTeleport`；旧引擎回 TRUE。需求 563 第 2 项 |
+| `OpenWinter.ShiftUse` | 压入生物、蓝图、规则名、是否保留装备；弹出空串（完成）或原因（449） |
+| `OpenWinter.ShiftLearn` | 压入生物、目标、规则名；弹出空串或原因（449） |
 | `OpenWinter.ShiftTo` | 压入生物、蓝图、规则名、秒数、是否保留装备；弹出 0 完成，1 经典或未开新版，2 无此蓝图，3 无此规则，4 拒绝，5 被事件跳过（448） |
 | `OpenWinter.ShiftBack` | 压入生物；弹出 1 已变回（448） |
 | `OpenWinter.ShiftCurrent` | 压入生物；弹出「规则|蓝图」或空串（448） |
@@ -3434,6 +3437,8 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_ON_DAMAGE_ABSORBED` | NWNX 事件，对象＝抗性挡下伤害的生物：TYPE、AMOUNT、TAG、DAMAGER（需求 563-13，结算完才发） |
 | `OW_ON_SHAPE_RESUMED` | NWNX 事件，对象＝力场消失后变回形体的生物：SPELL_ID、CREATOR（需求 564-15） |
 | `OW_SOUL_DESTROYED` | 生物整数 1：灵魂毁灭，不能复活（DM 除外；需求 564-14） |
+| `OW_SHIFT_LEARNED` / `OW_SHIFT_MOVED` | 角色字符串：记下的变身形态；角色整数：PRC8 旧清单已搬过（449） |
+| `fork_shiftform` / `fork_shiftlimit` | 表：内建形态图鉴、按等级开放的种类与体型（449） |
 | `OW_ON_SHIFT` | 事件名（前后缀 _BEFORE／_AFTER）：需求 657 变身与变回 |
 | `OW_SHIFT` / `OW_SHIFT_SKILL` | 效果标签：需求 657 的变身效果、变身附带的技能加值 |
 | `fork_shiftprofile` | 表：需求 657 各种变身来源的得失（见 448） |

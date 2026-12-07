@@ -3283,6 +3283,11 @@ object OW_AstralMember(object oLeader, int nIndex);
 // (0: until changed back). nKeepGear chooses for a profile whose gear is chosen. 0 done, 1 not the new system or classic,
 // 2 no such blueprint, 3 no such profile, 4 refused, 5 an OW_ON_SHIFT_BEFORE script skipped it.
 int OW_ShiftTo(object oCreature, string sResRef, string sProfile, float fSeconds = 0.0, int nKeepGear = FALSE);
+// Request 658: oCreature's own change into a form: checks it may (fork_shiftlimit, Hit Dice, size, type), pays a daily use
+// and changes. "" done, else why not (text for the player).
+string OW_ShiftUse(object oCreature, string sResRef, string sProfile, int nKeepGear = FALSE);
+// Remembers oTarget's form for sProfile in oCreature's list. "" done, else why not.
+string OW_ShiftLearn(object oCreature, object oTarget, string sProfile);
 // Takes the creature's own shape again; FALSE when it had not changed this way.
 int OW_ShiftBack(object oCreature);
 // "profile|blueprint" while changed, else "".
@@ -8371,6 +8376,25 @@ int OW_ShiftTo(object oCreature, string sResRef, string sProfile, float fSeconds
     NWNXPushInt(nKeepGear);
     NWNXCall("NWNX_OpenWinter", "ShiftTo");
     return NWNXPopInt();
+}
+
+string OW_ShiftUse(object oCreature, string sResRef, string sProfile, int nKeepGear = FALSE)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushString(sResRef);
+    NWNXPushString(sProfile);
+    NWNXPushInt(nKeepGear);
+    NWNXCall("NWNX_OpenWinter", "ShiftUse");
+    return NWNXPopString();
+}
+
+string OW_ShiftLearn(object oCreature, object oTarget, string sProfile)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushObject(oTarget);
+    NWNXPushString(sProfile);
+    NWNXCall("NWNX_OpenWinter", "ShiftLearn");
+    return NWNXPopString();
 }
 
 int OW_ShiftBack(object oCreature)
