@@ -28,6 +28,27 @@ public class ForkTemplateMoreTests
     }
 
     [DataFact]
+    public void ALevelAdjustmentCanDependOnAScoreWhenTheTemplateIsLaidOn()
+    {
+        var (f, w, pc) = Setup("  Label LA Kind LAIf\n0 Mirage 3 2 Cha>18:+1;Str<5:+2\n\n");
+        using var _ = f;
+        pc.Abilities[NwRules.AbilityCha] = 16;
+        Assert.Equal(ForkTemplates.Done, ForkTemplates.Apply(w, pc, "Mirage"));
+        Assert.Equal(3, ForkTemplates.TemplateLA(w, pc));                                 // not above 18
+        ForkTemplates.Remove(w, pc, "Mirage");
+        Assert.Equal(0, ForkTemplates.TemplateLA(w, pc));
+        pc.Abilities[NwRules.AbilityCha] = 25;
+        ForkTemplates.Refresh(w, pc);
+        ForkTemplates.Apply(w, pc, "Mirage");
+        Assert.Equal(4, ForkTemplates.TemplateLA(w, pc));                                 // above 18: one more
+        pc.Abilities[NwRules.AbilityCha] = 10;
+        ForkTemplates.Refresh(w, pc);
+        Assert.Equal(4, ForkTemplates.TemplateLA(w, pc));                                 // measured when laid on, it stays
+        ForkTemplates.Remove(w, pc, "Mirage");
+        Assert.Equal(0, ForkTemplates.TemplateLA(w, pc));
+    }
+
+    [DataFact]
     public void ExtraHitPointsComeBySizeAndByHitDieAndGoWithTheTemplate()
     {
         var (f, w, pc) = Setup("  Label LA Kind HPBonus HPPerHD HPBySize HPPerHDCha\n0 Stone 0 2 3 2 1=0;2=10;3=20;4=30 ****\n\n");
