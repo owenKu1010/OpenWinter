@@ -9372,3 +9372,15 @@ Make a lich's phylactery	制作巫妖命匣
 The vessel of a lich's life; needs caster level 11, 120,000 gold and 4,800 experience	巫妖生命的容器；需要施法者等级 11，120,000 金币与 4,800 经验值
 Lich's phylactery	巫妖命匣
 A small vessel that holds a lich's life force. Needs Craft Wondrous Item and caster level 11.	盛放巫妖生命力的小型容器。需要制造奇物专长与施法者等级 11。
+Repair	修理
+Masterwork +2	精制 +2
+None -2	没有 -2
+Nothing you carry is damaged.	你身上没有损坏的物品。
+Repairing is a Craft check at the DC it was made at, for a fifth of the item's price; missing by 5 or more ruins half the materials.	修理按制作时的 DC 做一次手艺检定，花物品价格的五分之一；差 5 以上会浪费一半材料。
+Dragoncraft	龙类工艺
+Dragoncraft component	龙类工艺成分
+Dragoncraft DC	龙类工艺 DC
+Your dragon part is used up (a third off).	自带的龙部位会用掉（该成分便宜三分之一）。
+Bring the dragon part yourself to pay a third less.	自备龙的部位，该成分便宜三分之一。
+You need the Dragoncrafter feat.	你需要「龙匠」专长。
+This item can't be made as dragoncraft.	这件不能做成龙类手工艺品。

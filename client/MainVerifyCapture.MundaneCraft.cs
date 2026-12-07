@@ -17,8 +17,28 @@ public partial class Main
         if (Nui != null) Nui.Visible = false;
         if (Spellbook != null) Spellbook.Visible = false;
         UI.MundaneCraftWindow.Show(hud, _session);
-        await Wait(2.0);   // let the server's own answer come first; the made-up ones below go in after it
         var win = UI.MundaneCraftWindow.Instance!;
+        await Wait(2.0);   // let the server's own answer come first
+        // The real thing first: a skilled, rich player makes a long sword through the window's own buttons, and a poison and an acid flask.
+        if (_server?.World.Get<OpenWinter.Game.Objects.Creature>(_session.ControlledId) is { } pc)
+        {
+            var w = _server.World;
+            pc.Skills ??= new int[40];
+            pc.Skills[OpenWinter.Game.Rules.MundaneCraft.SkillWeapon] = 20;
+            pc.Gold = 5000;
+            w.Module.Locals.Ints[OpenWinter.Game.Rules.ItemCrafting.VarTime] = 0;   // one check, at once
+            int Longswords() => w.Inventory.AllItems(pc).Count(i => i.BaseItem == 1);
+            int before = Longswords(), goldBefore = pc.Gold;
+            _session.Request("mcraft-open", new { });
+            await Wait(1.0);
+            All(win).OfType<Button>().First(b => b.Name.ToString() == "McraftItemitem_1").EmitSignal(BaseButton.SignalName.Pressed);
+            await Wait(1.0);
+            await Shot(dir, "mcraft_0_real_quote");
+            All(win).OfType<Button>().First(b => b.Name.ToString() == "McraftStart").EmitSignal(BaseButton.SignalName.Pressed);
+            await Wait(1.5);
+            GD.Print($"[verify] mcraft real: longswords {before} -> {Longswords()}, gold {goldBefore} -> {pc.Gold}");
+            await Shot(dir, "mcraft_0_real_made");
+        }
         win.TakeList(new OpenWinter.Net.NotifyMessage { Kind = UI.MundaneCraftWindow.Kind, Json = """
             {"gold":1850,"takesTime":true,"classic":false,"items":[
              {"key":"item:1","baseItem":1,"model":"nw_wswls001","name":"长剑","part":"weapon","price":15,"dc":15,"skill":26,"skillName":"Craft Weapon","rank":8,"takesMighty":false},
