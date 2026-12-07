@@ -8880,3 +8880,10 @@ This needs manifester level {0}.	这需要显能者等级 {0}。
 A tattoo holds a power of level {0} at most.	灵能纹身最多存 {0} 级的异能。
 Only a power that aims at a creature can go in a tattoo.	只有以生物为目标的异能才能做成纹身。
 This power can't be put into that item.	这个异能不能存进那种物品。
+Make a minor schema	制作次级法纹
+A spell of up to 6th circle, let off once a day by whoever reads it	至多 6 环的法术，读得懂的人每天可以放一次
+Minor schema	次级法纹
+You have no spell ready to etch.	你没有备好可以刻的法术。
+Choose the spell to etch.	请选择要刻的法术。
+A schema holds a spell of level {0} at most.	法纹最多存 {0} 环的法术。
+A spell with a costly component can't go in a schema.	带昂贵成分的法术不能刻进法纹。

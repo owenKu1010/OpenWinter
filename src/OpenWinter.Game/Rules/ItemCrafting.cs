@@ -4,7 +4,7 @@ using OpenWinter.Game.Progression;
 namespace OpenWinter.Game.Rules;
 
 /// <summary>The kinds of magic item a creation feat makes.</summary>
-public enum CraftKind { Potion, Scroll, Wand, Wondrous, ArmsArmor, Rod, Staff, Ring, Construct, Contingent, SkullTalisman, Scepter, PsionicItem }
+public enum CraftKind { Potion, Scroll, Wand, Wondrous, ArmsArmor, Rod, Staff, Ring, Construct, Contingent, SkullTalisman, Scepter, PsionicItem, MinorSchema }
 
 /// <summary>
 /// Making magic items (a fork addition, engine-native; not PRC's crafting). Tabletop rules follow the 3.5 books (PHB item
