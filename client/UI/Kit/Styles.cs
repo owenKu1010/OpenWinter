@@ -86,6 +86,7 @@ public static class Styles
         if (skin == UiSkin.Original)
             return Box(GlassEnabled ? Palette.Bg1 : Palette.Bg1 with { A = 0.96f }, Palette.RadiusLarge, Palette.LineStrong, 1, pad, pad, shadow: 22, shadowAlpha: 0.5f);
         // 手册：角色纸内页＋深靛外框；石刻：板岩＋铜绿斜切框。都不透明。
+        if (skin == UiSkin.Stone) return StoneFrame.Box(pad);
         // On the front end (HUD surface) the window is the dark table too; its frame then is the secondary colour.
         bool dark = Palette.Current == Surface.Hud && skin.Hud != skin.Window;
         return Box(Palette.Bg1, Palette.RadiusLarge, dark ? Palette.Secondary : skin.WindowBorder, skin.WindowBorderWidth, pad, pad, shadow: 22, shadowAlpha: 0.55f);

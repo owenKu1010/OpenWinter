@@ -348,12 +348,16 @@ public static class GameTheme
     // Small control glyphs drawn as SVG so they stay crisp at any UI scale.
     static string A => Palette.Hex(Palette.Accent);
     static string L => Palette.Hex(Palette.TextSecondary);
+    // The SVG loader ignores alpha in #rrggbbaa: translucent fills go through fill-opacity.
+    static string Hole => Styles.IsLight ? "#ffffff" : "#000000";
+    static string HoleA => Styles.IsLight ? "0.6" : "0.33";
+    static string Wash => Styles.IsLight ? Palette.Hex(Palette.Text) : "#ffffff";
     static string CheckOn => $"<svg xmlns='http://www.w3.org/2000/svg' width='20' height='20'><rect x='1.5' y='1.5' width='17' height='17' rx='4' fill='{A}'/><path d='M5.5 10.5l3 3 6-7' stroke='#1a1408' stroke-width='2.2' fill='none' stroke-linecap='round' stroke-linejoin='round'/></svg>";
-    static string CheckOff => $"<svg xmlns='http://www.w3.org/2000/svg' width='20' height='20'><rect x='1.5' y='1.5' width='17' height='17' rx='4' fill='#00000055' stroke='{L}' stroke-opacity='0.6' stroke-width='1.4'/></svg>";
+    static string CheckOff => $"<svg xmlns='http://www.w3.org/2000/svg' width='20' height='20'><rect x='1.5' y='1.5' width='17' height='17' rx='4' fill='{Hole}' fill-opacity='{HoleA}' stroke='{L}' stroke-opacity='0.6' stroke-width='1.4'/></svg>";
     static string RadioOn => $"<svg xmlns='http://www.w3.org/2000/svg' width='20' height='20'><circle cx='10' cy='10' r='8.3' fill='none' stroke='{A}' stroke-width='1.6'/><circle cx='10' cy='10' r='4.5' fill='{A}'/></svg>";
-    static string RadioOff => $"<svg xmlns='http://www.w3.org/2000/svg' width='20' height='20'><circle cx='10' cy='10' r='8.3' fill='#00000055' stroke='{L}' stroke-opacity='0.6' stroke-width='1.4'/></svg>";
+    static string RadioOff => $"<svg xmlns='http://www.w3.org/2000/svg' width='20' height='20'><circle cx='10' cy='10' r='8.3' fill='{Hole}' fill-opacity='{HoleA}' stroke='{L}' stroke-opacity='0.6' stroke-width='1.4'/></svg>";
     static string ToggleOn => $"<svg xmlns='http://www.w3.org/2000/svg' width='38' height='22'><rect x='1' y='2' width='36' height='18' rx='9' fill='{A}'/><circle cx='28' cy='11' r='6.5' fill='#1a1408'/></svg>";
-    static string ToggleOff => $"<svg xmlns='http://www.w3.org/2000/svg' width='38' height='22'><rect x='1' y='2' width='36' height='18' rx='9' fill='#ffffff1a' stroke='{L}' stroke-opacity='0.5'/><circle cx='10' cy='11' r='6.5' fill='{L}'/></svg>";
+    static string ToggleOff => $"<svg xmlns='http://www.w3.org/2000/svg' width='38' height='22'><rect x='1' y='2' width='36' height='18' rx='9' fill='{Wash}' fill-opacity='0.1' stroke='{L}' stroke-opacity='0.5'/><circle cx='10' cy='11' r='6.5' fill='{L}'/></svg>";
     static string Knob => $"<svg xmlns='http://www.w3.org/2000/svg' width='18' height='18'><circle cx='9' cy='9' r='7' fill='#ece7dc' stroke='{A}' stroke-width='2'/></svg>";
     static string KnobHover => $"<svg xmlns='http://www.w3.org/2000/svg' width='18' height='18'><circle cx='9' cy='9' r='7.5' fill='{Palette.Hex(Palette.AccentBright)}' stroke='{A}' stroke-width='2'/></svg>";
     static string Chevron => "<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14'><path d='M3 5l4 4 4-4' stroke='#ffffff' stroke-width='1.8' fill='none' stroke-linecap='round' stroke-linejoin='round'/></svg>";
