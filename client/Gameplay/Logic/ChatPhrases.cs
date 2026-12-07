@@ -37,6 +37,9 @@ public static class ChatPhrases
     // 模组脚本拼的「This <物件名> is locked and I cannot open it!」：物件名是中文（例如「门」），整句查表查不到，
     // 只能按模板翻。
     static readonly Regex LockedLine = new(@"^This (.+?) is locked(?: and I cannot open it)?[.!]?$", RegexOptions.IgnoreCase);
+    // Detection cones (ForkDetectCone): the words inside are looked up as "aura:word".
+    static readonly Regex AuraCount = new(@"^(\d+) auras?; the strongest is (\w+)\.$");
+    static readonly Regex AuraAt = new(@"^(?:(\d+) x )?(faint|moderate|strong|overwhelming) (\w+) aura, (\d+) m ([a-z-]+)\.$");
     const string SaveWord = "Save (saving throw)";
     /// <summary>检定标签里的词（"Fortitude Save vs. Death" 这种），逐词翻。</summary>
     static readonly string[] CheckLabelWords =
@@ -51,6 +54,14 @@ public static class ChatPhrases
         var line = text.Trim();
         if (line.Length == 0) return text;
         if (t(line) is var whole && whole != line) return whole;
+        string Aura(string word) => t("aura:" + word) is var found && found != "aura:" + word ? found : word;
+        if (AuraCount.Match(line) is { Success: true } ac)
+            return string.Format(t("{0} auras; the strongest is {1}."), ac.Groups[1].Value, Aura(ac.Groups[2].Value));
+        if (AuraAt.Match(line) is { Success: true } at)
+        {
+            string one = string.Format(t("{0} {1} aura, {2} m {3}."), Aura(at.Groups[2].Value), Aura(at.Groups[3].Value), at.Groups[4].Value, Aura(at.Groups[5].Value));
+            return at.Groups[1].Success ? string.Format(t("{0} x {1}"), at.Groups[1].Value, one) : one;
+        }
         if (Damage.Match(line) is { Success: true } d)
         {
             var parts = Part.Replace(d.Groups[4].Value.Trim(), p => p.Groups[1].Value + " " + t(p.Groups[2].Value));
