@@ -19,6 +19,7 @@
 
 | ApiLevel | 内容 |
 |---|---|
+| 295 | 需求 534（符文环 Craft Rune Circle，石之族裔第 168 页，K2）：脚本在地上刻一个固定的魔法圆：`OpenWinter.RuneCircleCreate`（造者、位置、fork_runecircle 的 Label、半径尺数，回置放物；造者种族不符、没这个环＝无效对象）。圆是标签 OW_RUNECIRCLE 的置放物，随区域存档，有生命值（表的 HP 栏，默认 60），被毁效果就没了，能被看见、攻击。站在圆里的生物（Races 栏指定的种族，空＝人人）每秒得到它的效果，走出去或圆被毁就拿掉，效果打 OW_RUNE_<Label> 标签。表 `fork_runecircle`：Label、Name、Radius（尺）、Races、Maker（谁能刻）、HP、Appearance、Attack（攻击士气加值）、ACDeflect（AC 偏斜加值，原文「对邪恶」暂不分）、SaveAll（全豁免抗力）、SkillMod、Immune。让区内施法带超魔、额外召唤、给类法术能力的环还没做。`OpenWinter.RuneCircleLabel`、`OpenWinter.RuneCircleCount` 查询。不影响旧存档。需求 534 |
 | 294 | 需求 553 第二级客户端：背包窗口（现代界面）在库存视图 fourArms 为真（或槽 20、21 里有东西）时多画两个武器格（右手2＝槽 20、左手2＝槽 21），装备请求照旧送槽号；整模外观里槽 20、21（ItemVisual.Slot＝0x100000／0x200000）的武器挂在 rhand2、lhand2，取代第一级的复制主副手外观，格子空着第二对手就空着。经典界面（--ui classic）的背包还没画这两格。需求 553 |
 | 293 | 需求 553 第一级（只画面，客户端）：整模外观（appearance.2da MODELTYPE F）的骨架里有 rhand2、lhand2 节点时（四臂种族），主手、副手武器的外观也在那里再挂一份；盾牌挂 lforearm2。没有这些节点的模型、没拿武器的手都不变。不增加攻击次数，规则面不变。第二级（多两个装备格）等 J3 定格式。需求 553 |
 | 292 | 需求 549、554 客户端：升级窗口的职业卡（levelup-data 的 classes）多一个 choice：没有该职业等级、也还没选的模板职业（Variants 的种类，kind＝template，options）和元素职业（教团与元素，kind＝element，sects），选好前不出现的就是 null。请求 class-choice-pick {class, kind, option 或 sect＋element} 做选定，服务端回一份新的 levelup-data。客户端点职业卡时弹出选色／选教团元素的小窗。没有新脚本函数，不影响存档。需求 549、554 |
@@ -359,6 +360,9 @@
 | `OpenWinter.DestinationPanel` | 玩家、脚本名 | 在玩家客户端打开「去哪里」清单（所在区域与去过的区域的出口、有地图注记的地标，最近的出口标出）；选了或取消了，对玩家跑那支脚本；1 成功，2 不是玩家或没脚本名。需求 546。`OW_DestinationPanel`。 |
 | `OpenWinter.DestinationPicked` | （无） | 清单最后一次选中的位置；取消＝无效位置（区域为无效对象）。交给 `OW_PathNext`／`OW_PathAction`。`OW_DestinationPicked`。 |
 | `OpenWinter.NearestExit` | 生物 | 它所在区域里通往别的区域的最近的门或转场，要站的位置；没有＝无效位置。`OW_NearestExit`。 |
+| `OpenWinter.RuneCircleCreate` | 造者、位置、Label、半径（尺，0＝表的） | 在位置刻一个符文环（fork_runecircle 的一行），回置放物；没这个环、没这个位置、造者种族不合 Maker＝无效对象。需求 534。`OW_RuneCircleCreate`。 |
+| `OpenWinter.RuneCircleLabel` | 对象 | 它是哪个符文环（Label）；不是立着的符文环＝空字符串。`OW_RuneCircleLabel`。 |
+| `OpenWinter.RuneCircleCount` | 生物 | 它站在几个符文环里、得到几个环的效果。`OW_RuneCircleCount`。 |
 | `OpenWinter.PathTrap` | 生物、目标位置、第几个（0＝最近） | 这一段路上已布设的陷阱：路径穿过的陷阱触发器、路旁 1.5 米内有陷阱的门与放置物；不管有没有被发现。没有＝无效对象。`OW_PathTrap`。 |
 | `OpenWinter.Fatigue` | 生物、等级（0 治好休息能消的那部分；1 累一次：没事变疲乏、已疲乏变力竭；2 直接力竭） | 之后的等级 0–2；−1 经典规则（什么都没做，脚本自己套 PRC 的效果）；−2 不是生物；−3 不会累（不死、构装）或已死。需求 178：走 `ForkFatigue`（疲乏 −2 力量敏捷、不能跑不能冲锋；力竭 −6、半速），用来换掉 PRC 的 `EffectFatigue`／`EffectExhausted`。环境造成的疲乏（冷热、口渴、高处）治不掉，原因没了才消。包装 `OW_Fatigue`。 |
 | `OpenWinter.Fallen` | 生物、classes.2da 行、旗标（非 0 堕落，0 恢复） | 1 做了；2 不行（堕落要求该职业有等级）；−1 经典规则；−2 不是生物。需求 420（《完美灵能》前圣念者）：堕落后该职业的职业能力全部失效（职业专长表给的专长、能施放的灵能、灵能点），不能再升这个职业（升级检查列出原因），武器与护甲熟练专长不受影响；恢复（赎罪）后一切回来。堕落的条件（改信神祇、违背神的要求）由脚本判定，引擎只管状态。状态记在生物的局部整数（见变量 OW_FALLEN_ 前缀），随生物存档。包装 `OW_Fallen`。 |
@@ -2808,6 +2812,11 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_BOOKS` | 模组字符串：书籍开关（需求 547），`+代码;-代码`，对着 fork_books 的 Default 开或关某本书；宿主用 World.ChooseBook 写，换模组与读档沿用。关掉的书其法术不进可学清单、其领域不能选，已会的不受影响。经典、PnP 都生效 |
 | `OW_TEMPLATE_CLASS` | 生物字符串，引擎写（需求 549）：模板职业套上的模板标签，`;` 隔开；这些模板不再另算 TemplateLA |
 | `OW_PSDOM_` | 生物字符串（需求 552）：这个自发施法职业的玩家自选拟似领域（domains.2da 行，`;` 隔开），脚本或选择画面写 |
+| `OW_RUNECIRCLE` | 置放物标签（需求 534）：符文环的标签，OW_RuneCircleCreate 刻出来的置放物都是这个标签 |
+| `OW_RUNECIRCLE_LABEL` | 置放物字符串，引擎写（需求 534）：符文环的 Label（fork_runecircle）；标签 OW_RUNECIRCLE 的置放物才算符文环 |
+| `OW_RUNECIRCLE_RADIUS` | 置放物整数，引擎写（需求 534）：符文环的半径，尺 |
+| `OW_RUNECIRCLE_MAKER` | 置放物整数，引擎写（需求 534）：刻它的生物的对象号 |
+| `OW_RUNE_` | 效果标签前缀（需求 534）：符文环给的效果打 OW_RUNE_<Label 大写>，生物离开或圆被毁就拿掉 |
 | `OW_TCLASS_PICK_` | 生物字符串（需求 549）：后接职业行号＝这个模板职业选的种类（半龙的龙色），第一级前由 OW_ChooseTemplateClassKind 写 |
 | `OW_PSDOM_USED_` | 生物整数，引擎写（需求 552）：后接职业行号和环（如 `OW_PSDOM_USED_9_1`）＝这一环今天已用掉的拟似领域位，休息清掉 |
 | `OW_ELEM_` | 生物字符串（需求 554）：后接职业行号＝玩家选的偏爱元素，OW_ChooseElement 写 |
@@ -3348,6 +3357,7 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 | `fork_templateclass` | Class Template Levels Stage Empty GateLocal GateFrom（选填 Variants） | 需求 549：模板职业（《Savage Progressions》）。Class＝classes.2da 行；Template＝最后一级套的完整模板 Label（可空）；Levels＝最后一级；Stage＝阶段列标签前缀（第 N 级套 `Stage`＋N，如 `LichCls1`，写在 fork_template，Kind 4）；Empty＝1（默认）这职业的级不给生命骰、技能点、专长；GateLocal＋GateFrom＝生物整数必须不小于已有级数才能拿下一级（从第 GateFrom 级起管）。A 填 |。Variants＝可选种类（`;`，如半龙十色 `Black;Blue;…`）：第 N 级套 Stage＋种类＋N，末级套 Template＋种类
 | `fork_deed` | Deed Event Param Count Party Area Text | 需求 551：职业先决要的事迹（先决种类 DEED，ReqParam1＝Deed 标签）。Event＝Script／KillType／KillCR／FightType／SaveFail／HoardValue；Param 见 ApiLevel 281 一行；Count 次数（默认 1）；Party 同队上限（0＝只算本人）；Area 默认 1；Text 职业画面上的说明（可空）。A4 填 |
 | `fork_pseudodomain` | Class Slots Domains Pick | 需求 552：自发施法者的拟似领域。Class＝classes.2da 行（不准备法术的施法职业）；Slots＝每个能施放的法术环每天多几个领域位（默认 1）；Domains＝这职业人人有的领域（domains.2da 行，`;` 隔开，可空；玩家选的另存生物字符串 OW_PSDOM_<职业行号>）；Pick＝选填，玩家在法术书里最多自己选几个领域（默认 2，0＝不给选）。A7 填 |
+| `fork_runecircle` | Label Name Radius Races Maker HP Appearance Attack ACDeflect SaveAll SkillMod Immune | 需求 534：符文环。Label 代号；Name 显示名；Radius 半径（尺）；Races 谁得到效果（racialtypes 行号或 Label，`;` 隔开，空＝人人）；Maker 谁能刻（同写法，空＝任何人）；HP 石头的生命值（默认 60）；Appearance placeables.2da 行（默认 157，无形）；Attack 攻击士气加值；ACDeflect AC 偏斜加值；SaveAll 全豁免抗力加值；SkillMod `技能:加值;…`；Immune IMMUNITY_TYPE 名，`;` 隔开。K2 填 |
 | `fork_elemcaster` | Class Elements Opposed | 需求 554：偏爱元素施法职业（修验者）。Class＝classes.2da 行；Elements＝可偏爱的元素（`;` 隔开，air earth fire water，空＝全部）；Opposed＝偏爱:被禁（`air:earth;earth:air;fire:water;water:fire`）。A7 填 |
 | `fork_elempref` | Class Level P0 … P9 | 需求 554：每个职业等级、每个法术环，已知法术里（教团法术之外）至少几个属于偏爱元素（书里 o+a+b 的 a）。A7 填 |
 | `fork_sect` | Class Label Name Elements S0 … S9 | 需求 554：教团。Label＝识别字；Name＝显示名；Elements＝这个教团让人偏爱的元素（空＝职业的）；S0–S9＝教团每环固定法术（spells.2da 行，-1＝没有）。A7 填 |

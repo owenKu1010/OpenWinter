@@ -628,6 +628,15 @@ location OW_DestinationPicked();
 // The place to stand at to take the nearest door or transition of oCreature's area that leads to another area (invalid when none).
 location OW_NearestExit(object oCreature);
 
+// 534 (Craft Rune Circle, Races of Stone p.168): cuts a rune circle at lAt, the circle sLabel of fork_runecircle.2da, nRadiusFeet wide (0: the table's).
+// The creatures standing in it (of the races the circle names) get its effect for as long as they stand there; the placeable has hit points and when it
+// is destroyed the effect goes. Returns the placeable, OBJECT_INVALID when there is no such circle or place, or oMaker is not of the kind the circle needs.
+object OW_RuneCircleCreate(object oMaker, location lAt, string sLabel, int nRadiusFeet = 0);
+// The label of the rune circle oCircle is, "" when it is not one that still stands.
+string OW_RuneCircleLabel(object oCircle);
+// How many rune circles oCreature stands in and gets the effect of.
+int OW_RuneCircleCount(object oCreature);
+
 // The nNth (0 nearest) armed trap on oCreature's stretch towards lTarget: trap triggers its path crosses, trapped
 // doors and placeables beside it. Found or not. OBJECT_INVALID when no more.
 object OW_PathTrap(object oCreature, location lTarget, int nNth = 0);
@@ -3571,6 +3580,30 @@ location OW_NearestExit(object oCreature)
     NWNXPushObject(oCreature);
     NWNXCall("NWNX_OpenWinter", "NearestExit");
     return NWNXPopLocation();
+}
+
+object OW_RuneCircleCreate(object oMaker, location lAt, string sLabel, int nRadiusFeet = 0)
+{
+    NWNXPushObject(oMaker);
+    NWNXPushLocation(lAt);
+    NWNXPushString(sLabel);
+    NWNXPushInt(nRadiusFeet);
+    NWNXCall("NWNX_OpenWinter", "RuneCircleCreate");
+    return NWNXPopObject();
+}
+
+string OW_RuneCircleLabel(object oCircle)
+{
+    NWNXPushObject(oCircle);
+    NWNXCall("NWNX_OpenWinter", "RuneCircleLabel");
+    return NWNXPopString();
+}
+
+int OW_RuneCircleCount(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "RuneCircleCount");
+    return NWNXPopInt();
 }
 
 object OW_PathTrap(object oCreature, location lTarget, int nNth = 0)
