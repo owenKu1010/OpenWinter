@@ -26,11 +26,25 @@ public static class ForkNextAttack
         int bar = rest.IndexOf('|');
         if (bar >= 0)
         {
-            if (rest[(bar + 1)..] is var cond && cond.StartsWith("NOT:", StringComparison.OrdinalIgnoreCase) && Excluded(cond[4..], target)) return false;
+            foreach (var cond in rest[(bar + 1)..].Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                if (cond.StartsWith("NOT:", StringComparison.OrdinalIgnoreCase) && Excluded(cond[4..], target)) return false;
             rest = rest[..bar];
         }
         if (rest.Length == 0 || rest[0] != ':') return true;
         return target != null && uint.TryParse(rest.AsSpan(1), System.Globalization.NumberStyles.HexNumber, null, out uint id) && id == target.Id;
+    }
+
+    /// <summary>
+    /// Request 596 item 1 (psionic Hammer: "a successful melee touch attack"): a tag with the condition |TOUCH (OW_NEXT_ATTACK|TOUCH, OW_NEXT_ATTACK|TOUCH|NOT:Evil) makes
+    /// the attack it is for a touch attack, which ignores armour, shield, natural armour and enhancement bonuses to AC. True when the attacker has such an effect that fits the target.
+    /// </summary>
+    public static bool Touches(Creature attacker, GameObject? target)
+    {
+        foreach (var e in attacker.Effects)
+            if (Is(e) && e.Tag.IndexOf('|', Tag.Length) is var bar and >= 0 && Fits(e, target)
+                && e.Tag[(bar + 1)..].Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Any(c => c.Equals("TOUCH", StringComparison.OrdinalIgnoreCase)))
+                return true;
+        return false;
     }
 
     /// <summary>The target is of one of the alignments named ("Good;Lawful"): Good, Evil, Lawful, Chaotic (request 345).</summary>

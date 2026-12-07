@@ -298,6 +298,7 @@ public sealed partial class EffectSystem : IWorldSystem
     /// <summary>Asks <see cref="AbilityDamageEvent"/>'s listeners; false when nothing of the decrease is left.</summary>
     bool AbilityDamageTaken(Effect e, Creature c)
     {
+        if (e.Ints[0] is >= 0 and <= 2 && ForkUndeadTraits.Has(c, ForkUndeadTraits.PhysicalAbility)) return false;   // request 565 item 6
         // Request 335: less of each ability damage (a lasting decrease) a creature has been granted.
         if (e.Ints[1] > 0 && e.DurationType == Inventory.ItemRules.DurationPermanent && ForkBonuses.AbilityDamageReduction(_world, c) is > 0 and var less)
         {
@@ -1086,6 +1087,7 @@ public sealed partial class EffectSystem : IWorldSystem
             pos = Vec(position), facing = aoe.FacingDegrees, attachedTo = aoe.AttachedTo,
         };
         ForkHiddenAreas.Notify(_world, "aoe-created", aoe, area, aoe.CreatedData);
+        ForkVisibleChange.AreaMade(_world, aoe);                // request 564 item 12: the maker changed the surroundings, for those who watch
         // Entered once the script that made it is done: scripts write what its own need on it (PRC8's energy type and caster level).
         _world.After(0, () => StepAreaOfEffect(aoe, _world.RuleTime, heartbeat: false), persist: false);
         return aoe;
@@ -1236,7 +1238,7 @@ public sealed partial class EffectSystem : IWorldSystem
                 groups = groups.OrderBy(g => g.Effects.Any(x => x.SpellId == last) ? 1 : 0).ToList();
             foreach (var g in groups)
             {
-                if (Random.Shared.Next(1, 21) + level < 11 + g.Level + harder) continue;
+                if ((ForkBonuses.CasterLevelTake10(_world, _world.Get(e.Creator)) ? 10 : Random.Shared.Next(1, 21)) + level < 11 + g.Level + harder) continue;   // request 628: Arcane Mastery
                 // A dispelled polymorph stays listed until the creature changes back.
                 if (IsPolymorphLink(k, g.Effects)) DeferPolymorphEnd(target, target.Effects.Where(x => x.LinkId == g.Effects[0].LinkId).ToList(), due);
                 else RemoveLinks(target, g.Effects);

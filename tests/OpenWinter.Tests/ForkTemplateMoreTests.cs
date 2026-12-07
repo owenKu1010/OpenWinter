@@ -28,6 +28,95 @@ public class ForkTemplateMoreTests
     }
 
     [DataFact]
+    public void ASpellLikeMetamagicFeatHasItsOwnUsesAndALevelCut()
+    {
+        using var s = new ForkManeuversTests.Scene(false);
+        Table(s.W, ForkSlaMeta.Table, "  Feat Meta PerDay LevelCut\n0 9600 Maximize 3 2\n1 9601 Quicken 3 4\n");
+        Assert.Equal(4, ForkSlaMeta.MetaOf("Maximize"));
+        Assert.Equal(8, ForkSlaMeta.MetaOf("quicken"));
+        Assert.Equal(ForkMetaMagic.HeightenMeta(2), ForkSlaMeta.MetaOf("Heighten"));
+        Assert.False(ForkSlaMeta.Choose(s.W, s.Pc, 9600, 5));                  // without the feat
+        s.Pc.Feats.Add(9600);
+        Assert.True(ForkSlaMeta.Choose(s.W, s.Pc, 9600, 5));
+        Assert.Equal(5, ForkSlaMeta.Chosen(s.Pc, 9600));
+        Assert.Equal(3, ForkSlaMeta.Left(s.W, s.Pc, 9600));
+        Assert.False(ForkSlaMeta.Cast(s.W, s.Pc, 9600, null, default, 10, 4));  // level 4 over 10/2-2
+        Assert.Equal(3, ForkSlaMeta.Left(s.W, s.Pc, 9600));                     // nothing spent
+        Assert.False(ForkSlaMeta.Choose(s.W, s.Pc, 9999, 5));                   // no such row
+    }
+
+    [DataFact]
+    public void ALeadershipScoreGivesACohortLevelAndSpiritEnergyHasARoom()
+    {
+        using var s = new ForkManeuversTests.Scene(false);
+        s.Pc.Locals.Ints[ForkFollowers.LeaderModLocal] = 30;                   // a very high score: held down by two levels under its own
+        Assert.Equal(Math.Max(0, s.Pc.TotalLevel - 2), ForkFollowers.CohortMax(s.W, s.Pc));
+        s.Pc.Locals.Ints[ForkFollowers.LeaderModLocal] = -50;
+        Assert.Equal(0, ForkFollowers.CohortMax(s.W, s.Pc));
+        var pet = s.Spawn(1, 0);
+        Assert.False(ForkFollowers.Store(pet, 2));                              // no room set
+        pet.Locals.Ints[ForkFollowers.SpiritCapLocal] = 3;
+        Assert.True(ForkFollowers.Store(pet, 2));
+        Assert.False(ForkFollowers.Store(pet, 2));                              // only 1 left
+        Assert.True(ForkFollowers.Spend(pet, 2));
+        Assert.False(ForkFollowers.Spend(pet, 1));
+        Assert.Equal(-1, ForkFollowers.Breathe(s.W, pet, s.Pc.Position));      // no breath
+    }
+
+    [DataFact]
+    public void ASongNeedsItsFeatAndRanksAndItsAuraIsOnOnlyWhileItIsSung()
+    {
+        using var s = new ForkManeuversTests.Scene(false);
+        Table(s.W, ForkSong.Table, "  Label Feat Skill Rank Rounds\n0 Awe 9504 **** 0 2\n");
+        Table(s.W, ForkAuraTable.Table, "  Label Song Radius Target Effect Param Period\n0 AweAura Awe 30 enemy shaken 3 round\n1 Shared **** 5 ally feat:9 0 round\n");
+        var song = s.W.System<ForkSong>();
+        Assert.False(ForkSong.Can(s.W, s.Pc, "Awe"));                    // no feat
+        Assert.False(ForkSong.Can(s.W, s.Pc, "Nothing"));
+        s.Pc.Feats.Add(9504);
+        Assert.True(ForkSong.Can(s.W, s.Pc, "Awe"));
+        Assert.False(ForkAuraTable.Has(s.W, s.Pc, 0));                   // not singing yet
+        Assert.True(song.Begin(s.Pc, "Awe"));
+        Assert.True(ForkSong.Singing(s.Pc, "awe"));
+        Assert.True(ForkAuraTable.Has(s.W, s.Pc, 0));
+        Assert.True(song.End(s.Pc));
+        Assert.False(ForkAuraTable.Has(s.W, s.Pc, 0));
+        Assert.False(song.End(s.Pc));
+    }
+
+    [DataFact]
+    public void AnAuraCanGoWithACreatureIntegerAMeldSets()
+    {
+        using var s = new ForkManeuversTests.Scene(false);
+        Table(s.W, ForkAuraTable.Table, "  Label Local Radius Target Effect Param Period\n0 Bluesteel OW_MELD_BLUESTEEL 30 ally ac 2 round\n");
+        Assert.False(ForkAuraTable.Has(s.W, s.Pc, 0));
+        s.Pc.Locals.Ints["OW_MELD_BLUESTEEL"] = 1;
+        Assert.True(ForkAuraTable.Has(s.W, s.Pc, 0));
+        s.Pc.Locals.Ints["OW_MELD_BLUESTEEL"] = 0;
+        Assert.False(ForkAuraTable.Has(s.W, s.Pc, 0));
+    }
+
+    [DataFact]
+    public void ALevelAdjustmentCanDependOnAScoreWhenTheTemplateIsLaidOn()
+    {
+        var (f, w, pc) = Setup("  Label LA Kind LAIf\n0 Mirage 3 2 Cha>18:+1;Str<5:+2\n\n");
+        using var _ = f;
+        pc.Abilities[NwRules.AbilityCha] = 16;
+        Assert.Equal(ForkTemplates.Done, ForkTemplates.Apply(w, pc, "Mirage"));
+        Assert.Equal(3, ForkTemplates.TemplateLA(w, pc));                                 // not above 18
+        ForkTemplates.Remove(w, pc, "Mirage");
+        Assert.Equal(0, ForkTemplates.TemplateLA(w, pc));
+        pc.Abilities[NwRules.AbilityCha] = 25;
+        ForkTemplates.Refresh(w, pc);
+        ForkTemplates.Apply(w, pc, "Mirage");
+        Assert.Equal(4, ForkTemplates.TemplateLA(w, pc));                                 // above 18: one more
+        pc.Abilities[NwRules.AbilityCha] = 10;
+        ForkTemplates.Refresh(w, pc);
+        Assert.Equal(4, ForkTemplates.TemplateLA(w, pc));                                 // measured when laid on, it stays
+        ForkTemplates.Remove(w, pc, "Mirage");
+        Assert.Equal(0, ForkTemplates.TemplateLA(w, pc));
+    }
+
+    [DataFact]
     public void ExtraHitPointsComeBySizeAndByHitDieAndGoWithTheTemplate()
     {
         var (f, w, pc) = Setup("  Label LA Kind HPBonus HPPerHD HPBySize HPPerHDCha\n0 Stone 0 2 3 2 1=0;2=10;3=20;4=30 ****\n\n");
@@ -285,5 +374,19 @@ public class ForkTemplateMoreTests
         ForkTemplates.CommandDice = _ => 100;
         try { Assert.True(ForkTemplates.Understands(s.W, s.Pc, 9)); }
         finally { ForkTemplates.CommandDice = sides => Random.Shared.Next(1, sides + 1); }
+    }
+
+    [DataFact]
+    public void AnAuraCanComeFromAClassVariantAndGiveASaveAgainstOneKindOrASkill()
+    {
+        using var s = new ForkManeuversTests.Scene(false);
+        Table(s.W, ForkAuraTable.Table, "  Label Variant Radius Target Effect Param Period\n0 Hold FakeVariant 30 ally save:mind 4 round\n1 Song FakeVariant 30 ally skill:Perform 2 round\n");
+        Assert.False(ForkAuraTable.Has(s.W, s.Pc, 0));                                   // not taken
+        var friend = s.Spawn(-3f, 0);
+        s.W.Factions.SetPersonal(s.Pc, friend, 100); s.W.Factions.SetPersonal(friend, s.Pc, 100);
+        s.W.System<ForkAuraTable>().Test(s.W.Resources.TwoDA(ForkAuraTable.Table), 0, s.Pc, friend, "save:mind");
+        var e = friend.Effects.Single(x => x.Tag == ForkAuraTable.TagPrefix + "HOLD_" + s.Pc.Id);
+        Assert.Equal(4, e.Ints[1]);
+        Assert.NotEqual(NwRules.SaveTypeAll, e.Ints[2]);
     }
 }

@@ -89,6 +89,17 @@ public static partial class ForkPlanes
     public static bool Anchored(Creature c) =>
         c.Locals.Ints.GetValueOrDefault(AnchorLocal) > 0 || c.Locals.Ints.GetValueOrDefault(AnchorSpellLocal) != 0;
 
+    /// <summary>
+    /// Request 563 item 2: whether <paramref name="c"/> can be teleported (a spell, a power, a door) to <paramref name="to"/>: not while
+    /// anchored (<see cref="Anchored"/>), and not out of an area with bit 1 or into one with bit 2 of PRC_DISABLE_TELEPORTATION_IN_AREA.
+    /// </summary>
+    public static bool CanTeleport(World w, Creature c, Location to)
+    {
+        if (Anchored(c)) return false;
+        if (c.Area is { } from && (from.Locals.Ints.GetValueOrDefault(AreaBarLocal) & BarOut) != 0 && w.Get(to.Area) != from) return false;
+        return w.Get(to.Area) is not Area target || (target.Locals.Ints.GetValueOrDefault(AreaBarLocal) & BarIn) == 0 || target == c.Area;
+    }
+
     /// <summary>Whether one of two planes is the Material Plane and the other an Inner Plane (elemental or energy).</summary>
     public static bool MaterialAndInner(World w, string from, string to) =>
         (Info(w, from).Kind, Info(w, to).Kind) is (PlaneKind.Material, PlaneKind.Inner) or (PlaneKind.Inner, PlaneKind.Material);

@@ -634,7 +634,7 @@ public static partial class CreatureRules
             }
         }
         var ability = c.SpellAbilities.FirstOrDefault(a => a.Spell == spell && a.Ready);
-        if (ability != null && !ability.AtWill) { ability.Ready = false; Combat.ForkCompanion.BreathSpent(w, c); }
+        if (ability != null && !ability.AtWill) { ability.Ready = false; ForkSpellLikeTable.Spent(w, c, ability); Combat.ForkCompanion.BreathSpent(w, c); }
     }
 
     /// <summary>ReadySpellLevel: 255 readies everything, 0 clears, positive readies that many more, negative un-readies.</summary>
@@ -681,6 +681,6 @@ public static partial class CreatureRules
         ForkPsionics.Rest(c);
         Spells.ForkPseudoDomain.Rest(c);                   // request 552
         if (ForkPsionics.On(w)) PsionicFocus.Lose(c);      // sleep ends the focus (XPH p.37)
-        foreach (var a in c.SpellAbilities) a.Ready = true;
+        ForkSpellLikeTable.Rested(w, c);
     }
 }

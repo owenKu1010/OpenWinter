@@ -63,4 +63,14 @@ public static class ClassResources
         const int lore = 7;
         return CreatureRules.SkillRank(w, c, lore) / 10 + c.Locals.Ints.GetValueOrDefault("nSpellSlotBonus") - c.Locals.Ints.GetValueOrDefault("nSpellSlotPenalty");
     }
+
+    /// <summary>PRC8's class windows this character can open through <c>prc-window</c> (request 618), the checks PRC8's own
+    /// openers make: runescar scribing (Runescarred Berserker with Scribe Runescar), binder pacts (Binder or Bind Vestige).</summary>
+    public static string[] Windows(World w, Creature c)
+    {
+        var list = new List<string>();
+        if (CreatureRules.ClassLevel(c, 134) > 0 && CreatureRules.HasFeat(w, c, 2361, ignoreUses: true)) list.Add("runescar");
+        if (CreatureRules.ClassLevel(c, 43) > 0 || CreatureRules.HasFeat(w, c, 9131, ignoreUses: true)) list.Add("binder");
+        return [.. list];
+    }
 }

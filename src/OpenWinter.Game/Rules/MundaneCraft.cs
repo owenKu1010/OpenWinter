@@ -160,26 +160,19 @@ public static class MundaneCraft
     static string ItemName(World w, Item item) => item.Name.Resolve(w.Resources.Talk) is { Length: > 0 } n ? n : w.Resources.TwoDA("baseitems").Get(item.BaseItem, "label");
 
     public sealed record Plan(Option Option, string Material, bool Masterwork, bool Hurry, int Surcharge, int PriceGp, int MasterworkGp, int RawGp,
-        int Dc, int MasterworkCheckDc, int Skill, int SkillTotal, int Weeks, bool Instant, List<string> Problems, int Mighty = 0);
+        int Dc, int MasterworkCheckDc, int Skill, int SkillTotal, int Weeks, bool Instant, List<string> Problems, int Mighty = 0,
+        string Dragon = "", int DragonGp = 0, int DragonDc = 0, bool OwnPart = false);
 
     /// <summary>What it would cost this maker and how long (weeks) it would take if he rolled as he does on average (the check's 10.5).</summary>
-    /// <summary>
-    /// What a special material adds to the Craft DC: the optional columns CraftDcAdd (weapons and the rest) and CraftDcAddArmor (armor, shields) of
-    /// fork_material.2da, found by the material's Label (empty or missing: 0). The row is the one whose Label equals the material key.
-    /// </summary>
+    /// <summary>What a special material adds to the Craft DC (K2's ForkMaterial.CraftDcAdd: fork_material.2da CraftDcAdd / CraftDcAddArmor; 0 under classic rules).</summary>
     public static int MaterialDcAdd(World w, string material, Option option)
     {
-        if (material.Length == 0 || w.ClassicRules || option.Part is Part.Alchemical or Part.Poison or Part.Ammo || ForkMaterial.Sheet(w) is not { } table) return 0;
-        for (int row = 0; row < table.RowCount; row++)
-        {
-            if (!string.Equals(table.Get(row, "Label").Trim(), material, StringComparison.OrdinalIgnoreCase)) continue;
-            string cell = table.Get(row, option.Part is Part.Armor or Part.Shield ? "CraftDcAddArmor" : "CraftDcAdd").Trim();
-            return int.TryParse(cell, out int add) ? Math.Max(0, add) : 0;
-        }
-        return 0;
+        if (material.Length == 0 || option.Part is Part.Alchemical or Part.Poison or Part.Ammo) return 0;
+        string label = material switch { ItemMaterials.ColdIron => "cold_iron", ItemMaterials.Silver => "alchemical_silver", _ => material };
+        return ForkMaterial.CraftDcAdd(w, label, option.Part is Part.Armor or Part.Shield);
     }
 
-    public static Plan Evaluate(World w, Creature maker, string key, string material, bool masterwork, bool hurry, int mighty = 0)
+    public static Plan Evaluate(World w, Creature maker, string key, string material, bool masterwork, bool hurry, int mighty = 0, string dragon = "")
     {
         var why = new List<string>();
         var settings = ItemCrafting.Current(w);
@@ -189,6 +182,7 @@ public static class MundaneCraft
             why.Add("This item can't be made in this module.");
             return new Plan(new Option(-1, "", Part.Weapon, 0, SkillWeapon, 0), material, masterwork, hurry, 0, 0, 0, 0, 0, 0, SkillWeapon, 0, 0, true, why);
         }
+        if (dragon.Length > 0) material = "";   // the dragoncraft entry names its own material
         bool alchemical = option.Part is Part.Alchemical or Part.Poison;
         int skill = alchemical ? BestSkill(w, maker, option) : option.Skill;
         if (alchemical) { material = ""; masterwork = false; }
@@ -206,21 +200,42 @@ public static class MundaneCraft
         if (skill < 0) why.Add(option.Part == Part.Poison ? "This module has no Craft (poison) skill." : "This module has no Craft (alchemy) skill.");
         bool materialMasterwork = material is ItemMaterials.Mithral or ItemMaterials.Adamantine;
         int mw = masterwork && !materialMasterwork ? (ammo ? 6 * AmmoBatch : option.Part == Part.Weapon ? MasterworkWeaponGp : MasterworkArmorGp) : 0;
+        // dragoncraft (request 584): an extra component, Craft DC 25, and the feat; the book makes weapons (fang), shields and armor masterwork ones
+        MundaneDragoncraft.Entry? entry = null;
+        int dragonGp = 0, dragonDc = 0;
+        bool ownPart = false;
+        if (dragon.Length > 0)
+        {
+            entry = MundaneDragoncraft.Eligible(w, option).FirstOrDefault(e => e.Label == dragon);
+            if (entry == null || w.ClassicRules) { why.Add("This item can't be made as dragoncraft."); entry = null; }
+            else
+            {
+                if (!MundaneDragoncraft.HasFeat(w, maker)) why.Add("You need the Dragoncrafter feat.");
+                ownPart = MundaneDragoncraft.PartOf(w, maker, entry) != null;
+                dragonGp = MundaneDragoncraft.ComponentGold(entry, ownPart);
+                dragonDc = entry.Dc;
+                material = MundaneDragoncraft.MaterialOf(entry);
+                if (MundaneDragoncraft.Masterwork(entry) && mw == 0) { masterwork = true; mw = option.Part == Part.Weapon ? MasterworkWeaponGp : MasterworkArmorGp; }
+            }
+        }
         int price = option.Price + surcharge + mighty * MightyGpPerPoint;
-        int raw = (int)Math.Ceiling((price + mw) / 3m);
+        int raw = (int)Math.Ceiling((price + mw + dragonGp) / 3m);
         bool instant = !settings.TakesTime;
         int dc = (mighty > 0 ? 15 + 2 * mighty : option.Dc) + MaterialDcAdd(w, material, option) + (hurry && !instant ? HurryDc : 0);
-        int total = skill < 0 ? 0 : Math.Max(0, CreatureRules.SkillRank(w, maker, skill));
+        int total = skill < 0 ? 0 : Math.Max(0, CreatureRules.SkillRank(w, maker, skill) + ToolMod(w, maker));
         if (maker.Gold < raw) why.Add($"You need {raw} gold.");
         if (instant && total + 10 < dc && skill >= 0) why.Add($"The work needs a Craft check of {dc}.");
+        if (instant && dragonGp > 0 && total + 10 < dragonDc && skill >= 0) why.Add($"The work needs a Craft check of {dragonDc}.");
         // average progress per week: a result of (10.5 + skill) times the DC, counted only when it meets the DC
         decimal perWeek = Math.Max(0m, (10.5m + total) * dc);
         int unit = option.Part == Part.Poison ? 1 : 10;
         int weeks = instant ? 0 : perWeek <= 0 || 10.5m + total < dc ? -1 : (int)Math.Ceiling(((decimal)price * unit) / perWeek)
-            + (mw > 0 ? (int)Math.Ceiling(((decimal)mw * 10) / Math.Max(1m, (10.5m + total) * MasterworkDc)) : 0);
+            + (mw > 0 ? (int)Math.Ceiling(((decimal)mw * 10) / Math.Max(1m, (10.5m + total) * MasterworkDc)) : 0)
+            + (dragonGp > 0 && !instant ? (int)Math.Ceiling(((decimal)dragonGp * 10) / Math.Max(1m, (10.5m + total) * dragonDc)) : 0);
+        if (!instant && skill >= 0 && dragonGp > 0 && 10.5m + total < dragonDc) why.Add("Your Craft skill can't meet the DC; the work would never advance.");
         if (!instant && weeks < 0 && skill >= 0) why.Add("Your Craft skill can't meet the DC; the work would never advance.");
         return new Plan(option, material, masterwork && (mw > 0 || materialMasterwork), hurry && !instant, surcharge, price, mw, raw, dc, mw > 0 ? MasterworkDc : 0,
-            skill, total, Math.Max(0, weeks), instant, why, mighty);
+            skill, total, Math.Max(0, weeks), instant, why, mighty, entry?.Label ?? "", dragonGp, dragonDc, ownPart);
     }
 
     // ------------------------------------------------------------------ jobs
@@ -229,15 +244,23 @@ public static class MundaneCraft
     /// Starts the work (or does it at once when the rules take no time). Takes the raw materials' gold; tells the maker the outcome.
     /// Returns false when nothing was begun.
     /// </summary>
-    public static bool Begin(World w, Creature maker, string key, string material, bool masterwork, bool hurry, int mighty = 0)
+    public static bool Begin(World w, Creature maker, string key, string material, bool masterwork, bool hurry, int mighty = 0, string dragon = "")
     {
-        var plan = Evaluate(w, maker, key, material, masterwork, hurry, mighty);
+        var plan = Evaluate(w, maker, key, material, masterwork, hurry, mighty, dragon);
         if (plan.Problems.Count > 0) { foreach (var m in plan.Problems) w.Output?.SendMessage(maker, m); return false; }
         w.Inventory.ChangeGold(maker, -plan.RawGp);
+        // the dragon part the maker brings is used up with the work (its energy and kind go to the item)
+        string energy = "", kind = "";
+        if (plan.Dragon.Length > 0 && plan.OwnPart && MundaneDragoncraft.Find(w, plan.Dragon) is { } e && MundaneDragoncraft.PartOf(w, maker, e) is { } part)
+        {
+            energy = part.Locals.Strings.GetValueOrDefault(ForkDragonParts.EnergyLocal, "");
+            kind = part.Locals.Strings.GetValueOrDefault(ForkDragonParts.KindLocal, "");
+            if (part.StackSize > 1) { part.StackSize--; w.MarkChanged(part); } else w.Inventory.DestroyItem(part);
+        }
         if (plan.Instant)
         {
             int roll = Roll(w, 20) + plan.SkillTotal;
-            bool ok = roll >= plan.Dc && (plan.MasterworkGp == 0 || Roll(w, 20) + plan.SkillTotal >= MasterworkDc);
+            bool ok = roll >= plan.Dc && (plan.MasterworkGp == 0 || Roll(w, 20) + plan.SkillTotal >= MasterworkDc) && (plan.DragonGp == 0 || Roll(w, 20) + plan.SkillTotal >= plan.DragonDc);
             if (!ok)
             {
                 int refund = roll <= plan.Dc - 5 ? plan.RawGp - plan.RawGp / 2 : plan.RawGp;   // a miss by 5 or more ruins half the materials
@@ -245,12 +268,13 @@ public static class MundaneCraft
                 w.Output?.SendMessage(maker, "The work failed.");
                 return true;
             }
-            return Finish(w, maker, plan.Option.Key, plan.Material, plan.Masterwork, plan.Mighty);
+            return Finish(w, maker, plan.Option.Key, plan.Material, plan.Masterwork, plan.Mighty, plan.Dragon, energy, kind);
         }
         w.System<MundaneCraftJobs>().Add(new MundaneCraftJobs.Job
         {
             Maker = maker.Id, Mighty = plan.Mighty, Key = plan.Option.Key, Material = plan.Material, Masterwork = plan.Masterwork, MasterworkGp = plan.MasterworkGp, Hurry = plan.Hurry,
             PriceSp = plan.PriceGp * (plan.Option.Part == Part.Poison ? 1 : 10), Dc = plan.Dc, Skill = plan.Skill, RawGp = plan.RawGp, StartMs = w.Clock.TotalMs, NextMs = w.Clock.TotalMs,
+            Dragon = plan.Dragon, DragonGp = plan.DragonGp, DragonDc = plan.DragonDc, Energy = energy, DragonKind = kind,
         });
         w.Output?.SendMessage(maker, $"Work begun: {plan.RawGp} gold for the raw materials; one Craft check each week (about {plan.Weeks} weeks).");
         return true;
@@ -259,8 +283,8 @@ public static class MundaneCraft
     /// <summary>One week of a job's work for its maker (public for tests): roll, add progress, pay a ruined half.</summary>
     public static void Week(World w, Creature maker, MundaneCraftJobs.Job j, int roll)
     {
-        int total = Math.Max(0, CreatureRules.SkillRank(w, maker, j.Skill));
-        int dc = j.Component == 0 ? j.Dc : MasterworkDc;
+        int total = Math.Max(0, CreatureRules.SkillRank(w, maker, j.Skill) + ToolMod(w, maker));
+        int dc = j.Component == 0 ? j.Dc : j.Component == 1 ? MasterworkDc : j.DragonDc;
         int result = roll + total;
         if (result >= dc) j.ProgressSp += result * dc;
         else if (result <= dc - 5)
@@ -277,15 +301,47 @@ public static class MundaneCraft
         if (j.Component == 0 && j.ProgressSp >= j.PriceSp)
         {
             if (j.MasterworkGp > 0) { j.Component = 1; j.ProgressSp = 0; return false; }
+            if (j.DragonGp > 0) { j.Component = 2; j.ProgressSp = 0; return false; }
             return true;
         }
-        return j.Component == 1 && j.ProgressSp >= j.MasterworkGp * 10;
+        if (j.Component == 1 && j.ProgressSp >= j.MasterworkGp * 10)
+        {
+            if (j.DragonGp > 0) { j.Component = 2; j.ProgressSp = 0; return false; }
+            return true;
+        }
+        return j.Component == 2 && j.ProgressSp >= j.DragonGp * 10;
+    }
+
+    public const string VarTools = "OW_CRAFT_TOOLS", WorkshopLocal = "OW_WORKSHOP";
+    public const float WorkshopReach = 10f;
+
+    /// <summary>
+    /// PHB p.70 tools: without proper artisan's tools a Craft check has a -2 circumstance penalty; masterwork tools give +2. Off unless the module sets
+    /// <see cref="VarTools"/> = 1 (then 0 means nothing changes). Tools are a carried item with local OW_CRAFT_TOOLS (1 ordinary, 2 masterwork) or a workshop
+    /// (a placeable with local OW_WORKSHOP, same values) within <see cref="WorkshopReach"/> metres of the maker.
+    /// </summary>
+    public static int ToolMod(World w, Creature maker)
+    {
+        if (w.Module.Locals.Ints.GetValueOrDefault(VarTools) != 1) return 0;
+        int best = 0;
+        foreach (var i in w.Inventory.AllItems(maker)) best = Math.Max(best, i.Locals.Ints.GetValueOrDefault(VarTools));
+        if (maker.Area is { } area)
+            foreach (var p in area.Objects.OfType<Placeable>())
+                if (!p.IsDestroyed && p.Locals.Ints.GetValueOrDefault(WorkshopLocal) is > 0 and int v && System.Numerics.Vector3.Distance(p.Position, maker.Position) <= WorkshopReach) best = Math.Max(best, v);
+        return best >= 2 ? 2 : best == 1 ? 0 : -2;
     }
 
     static int Roll(World w, int sides) => w.System<CombatSystem>().Dice.Roll(sides);
 
     /// <summary>The finished item goes into the maker's pack: the plain one, the special material, the masterwork quality.</summary>
-    public static bool Finish(World w, Creature maker, string key, string material, bool masterwork, int mighty = 0)
+    public static bool Finish(World w, Creature maker, string key, string material, bool masterwork, int mighty = 0, string dragon = "", string energy = "", string kind = "")
+    {
+        bool made = FinishItem(w, maker, key, material, masterwork, mighty, dragon, energy, kind);
+        if (made) Combat.ForkDeedTable.Crafted(w, maker, false, []);   // request 627
+        return made;
+    }
+
+    static bool FinishItem(World w, Creature maker, string key, string material, bool masterwork, int mighty, string dragon, string energy, string kind)
     {
         var option = Find(w, key);
         if (option == null) return false;
@@ -311,12 +367,16 @@ public static class MundaneCraft
         if (ItemMaterials.PlainItem(w, option.BaseItem) is not { } plain) return false;
         var item = w.Inventory.CreateOn(plain, maker, 1, "");
         if (item == null) return false;
-        if (material.Length > 0)
+        if (material.Length > 0 && dragon.Length == 0)
         {
-            // the surcharge was paid inside the raw materials; ItemMaterials.Make charges it again, so lend it first
-            int extra = ItemMaterials.Gold(w, item, material);
-            if (extra > 0) w.Inventory.ChangeGold(maker, extra);
-            if (!ItemMaterials.Make(w, maker, item, material)) { if (extra > 0) w.Inventory.ChangeGold(maker, -extra); w.Destroy(item); return false; }
+            if (material == ItemMaterials.Mithral)
+            {
+                // mithral is made by ItemMithral, which charges the surcharge; it was paid inside the raw materials, so lend it first
+                int extra = ItemMaterials.Gold(w, item, material);
+                if (extra > 0) w.Inventory.ChangeGold(maker, extra);
+                if (!ItemMaterials.Make(w, maker, item, material)) { if (extra > 0) w.Inventory.ChangeGold(maker, -extra); w.Destroy(item); return false; }
+            }
+            else if (!ItemMaterials.Apply(w, item, material)) { w.Destroy(item); return false; }   // the gold was paid in the raw materials
         }
         if (masterwork && ItemEnchanting.NeedsMasterwork(w, item)) ItemEnchanting.Apply(w, item, [], ItemEnchanting.MasterworkRow(w), 0);
         if (mighty > 0)
@@ -329,6 +389,7 @@ public static class MundaneCraft
             });
             w.MarkChanged(item);
         }
+        if (dragon.Length > 0 && MundaneDragoncraft.Find(w, dragon) is { } entry) MundaneDragoncraft.Mark(w, item, entry, energy, kind);
         w.Output?.SendMessage(maker, "Item created.");
         return true;
     }
@@ -355,5 +416,6 @@ public static class MundaneCraft
         j.Dc.ToString(CultureInfo.InvariantCulture), j.Skill.ToString(CultureInfo.InvariantCulture), j.RawGp.ToString(CultureInfo.InvariantCulture),
         j.StartMs.ToString(CultureInfo.InvariantCulture), j.NextMs.ToString(CultureInfo.InvariantCulture), j.ProgressSp.ToString(CultureInfo.InvariantCulture),
         j.Component.ToString(CultureInfo.InvariantCulture), j.Mighty.ToString(CultureInfo.InvariantCulture),
+        j.Dragon, j.DragonGp.ToString(CultureInfo.InvariantCulture), j.DragonDc.ToString(CultureInfo.InvariantCulture), j.Energy, j.DragonKind,
     });
 }

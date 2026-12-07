@@ -53,8 +53,17 @@ public class ForkWeaponMarksTests
         Assert.Null(TurnEconomy.Check(w, c, TurnEconomy.Move, pnp: true));
         TurnEconomy.Note(w, c, TurnEconomy.Move);
         Assert.False(c.Locals.Ints.ContainsKey(TurnEconomy.ExtraMove));
+        Assert.Equal(1, c.Locals.Ints.GetValueOrDefault(TurnEconomy.ExtraMoveUsed));
+        Assert.False(c.Locals.Ints.ContainsKey(TurnEconomy.ExtraSwiftUsed));   // a spent extra move is not a spent extra swift
+        TurnEconomy.Note(w, c, TurnEconomy.Standard);
+        c.Locals.Ints[TurnEconomy.ExtraStandard] = 1;
+        TurnEconomy.Note(w, c, TurnEconomy.Standard);
+        Assert.Equal(1, c.Locals.Ints.GetValueOrDefault(TurnEconomy.ExtraStandardUsed));
+        Assert.False(c.Locals.Ints.ContainsKey(TurnEconomy.ExtraSwiftUsed));
         TurnEconomy.NewRound(c);
         Assert.False(TurnEconomy.Used(c, TurnEconomy.Move));
+        Assert.False(c.Locals.Ints.ContainsKey(TurnEconomy.ExtraMoveUsed));
+        Assert.False(c.Locals.Ints.ContainsKey(TurnEconomy.ExtraStandardUsed));
     }
 }
 
@@ -92,5 +101,18 @@ public class ForkDonningTests
         var armour = new Item { BaseItem = 16 };
         Assert.False(ForkDonning.Begin(w, null!, c, armour, 1));
         Assert.False(ForkDonning.BeginRemoval(w, null!, c, armour));
+    }
+}
+
+public class ForkDamageTypeMarkTests
+{
+    [Fact]
+    public void ADamageTypeMarkSetsThePhysicalTypeOfAWeapon()
+    {
+        var w = new World(new OpenWinter.Aurora.Resources.ResMan(TestData.Paths));
+        var item = new Item { BaseItem = 1 };
+        Assert.Equal(0, ForkWeaponMarks.ForcedPhysicalType(w, item));
+        item.Locals.Ints[ForkWeaponMarks.DamageTypeLocal] = 1;
+        Assert.Equal(CombatK.DamageBludgeoning, ForkWeaponMarks.ForcedPhysicalType(w, item));
     }
 }

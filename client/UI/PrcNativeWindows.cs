@@ -92,6 +92,41 @@ public static partial class PrcNativeWindows
     public static Control ResourcesButton(ClientSession session) => new ResourceStrip { Session = session, Name = "ResourcesButton" };
 
     /// <summary>
+    /// The buttons that open PRC8's class windows drawn as ours (request 618, <c>prc-window</c>): runescar scribing and
+    /// vestige pacts, each shown only to a character the server says can open it (abilities.turn.prcWindows).
+    /// </summary>
+    public static Control ClassWindowButtons(ClientSession session)
+    {
+        var row = new HBoxContainer { Name = "PrcClassWindows" };
+        row.AddThemeConstantOverride("separation", 6);
+        Button Make(string name, string label, string tip)
+        {
+            var b = Ui.Ghost(UiLanguage.T(label), () => session.Request("prc-window", new { name }));
+            b.Name = "PrcWindow_" + name;
+            b.TooltipText = UiLanguage.T(tip);
+            b.Visible = false;
+            row.AddChild(b);
+            return b;
+        }
+        var rune = Make("runescar", "Scribe a runescar", "Cut a new runescar: choose the place, the tier and the spell.");
+        var pact = Make("binder", "Vestige pacts", "Contact and bind vestiges, or expel one.");
+        row.Visible = false;
+        void OnNotify(NotifyMessage m)
+        {
+            if (m.Kind != "abilities" || m.Subject != session.ControlledId || !GodotObject.IsInstanceValid(row)) return;
+            using var doc = System.Text.Json.JsonDocument.Parse(m.Json);
+            if (!doc.RootElement.TryGetProperty("turn", out var t) || !t.TryGetProperty("prcWindows", out var list) || list.ValueKind != System.Text.Json.JsonValueKind.Array) return;
+            var names = list.EnumerateArray().Select(e => e.GetString()).ToHashSet();
+            rune.Visible = names.Contains("runescar");
+            pact.Visible = names.Contains("binder");
+            row.Visible = rune.Visible || pact.Visible;
+        }
+        session.NotifyReceived += OnNotify;
+        row.TreeExiting += () => session.NotifyReceived -= OnNotify;
+        return row;
+    }
+
+    /// <summary>
     /// The resources button: what is left at a glance (the server's ClassResources summary, kept up to date by the abilities
     /// notify): a psionic crystal with the power points (lit while focused), each spontaneous caster's rings of slots left by
     /// spell level in its magic's colour (arcane azure, divine gold), a gold star with the epic spell slots. Spent ones are

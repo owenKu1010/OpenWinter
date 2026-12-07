@@ -232,3 +232,40 @@ public sealed partial class ForkTemplates
         return false;
     }
 }
+
+// Request 622: LAIf, a level adjustment that depends on a score when the template is laid on.
+public sealed partial class ForkTemplates
+{
+    public const string LaIfPrefix = "OW_TEMPLATE_LAX_";
+    static readonly string[] LaIfAbilities = ["Str", "Dex", "Con", "Int", "Wis", "Cha"];
+
+    /// <summary>
+    /// fork_template's optional LAIf: "Cha>18:+1;Str>=20:+2". Each part is an ability, a comparison (&gt; &gt;= &lt; &lt;= =), a number,
+    /// ':' and the level adjustment added when the creature's score (everything the template gave included) meets it, as measured once
+    /// the template is laid on; the sum is kept and goes with the template (<see cref="TemplateLA"/> adds it). Tabletop rules only.
+    /// </summary>
+    static int LaIf(World w, Creature c, int row)
+    {
+        int sum = 0;
+        foreach (var part in List(Cell(w, row, "LAIf")))
+        {
+            var m = System.Text.RegularExpressions.Regex.Match(part.Replace(" ", ""), @"^([A-Za-z]{3})(>=|<=|>|<|=)(-?\d+):([+-]?\d+)$");
+            if (!m.Success) continue;
+            int a = Array.FindIndex(LaIfAbilities, n => n.Equals(m.Groups[1].Value, StringComparison.OrdinalIgnoreCase));
+            if (a < 0) continue;
+            int score = CreatureRules.AbilityScore(w, c, a), limit = int.Parse(m.Groups[3].Value);
+            bool met = m.Groups[2].Value switch { ">" => score > limit, ">=" => score >= limit, "<" => score < limit, "<=" => score <= limit, _ => score == limit };
+            if (met) sum += int.Parse(m.Groups[4].Value);
+        }
+        return sum;
+    }
+
+    static void LayLaIf(World w, Creature c, int row, string own)
+    {
+        string key = LaIfPrefix + own.ToUpperInvariant();
+        int extra = Cell(w, row, "LAIf").Length > 0 ? LaIf(w, c, row) : 0;
+        if (extra != 0) SetInt(c, key, extra); else ForgetInt(c, key);
+    }
+
+    static int LaIfOf(Creature c, string label) => c.Locals.Ints.GetValueOrDefault(LaIfPrefix + label.ToUpperInvariant());
+}

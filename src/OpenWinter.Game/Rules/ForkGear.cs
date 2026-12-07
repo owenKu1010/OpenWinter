@@ -118,6 +118,12 @@ public static class ForkGear
     /// <summary>Points the gear adds to the maximum Dexterity bonus (<c>MaxDex</c>, negative = lower).</summary>
     public static int DexAdd(World w, Item? item) => Column(w, item, "MaxDex");
 
+    /// <summary>The bonus the gear on the worn armour gives against being bull rushed, tripped or overrun (<c>StableBonus</c>; stability weights, request 586 item 9).</summary>
+    public static int StableBonus(World w, Creature c) => c.Equipment.TryGetValue(EquipSlot.Chest, out var armour) ? Column(w, armour, "StableBonus") : 0;
+
+    /// <summary>1 when the gear on the worn armour keeps its check penalty from counting twice on Swim checks (<c>SwimOnce</c>; the buoyancy aid, request 586 item 5).</summary>
+    public static bool SwimOnce(World w, Creature c) => c.Equipment.TryGetValue(EquipSlot.Chest, out var armour) && Column(w, armour, "SwimOnce") == 1;
+
     /// <summary>The gear does what armour spikes do when the wearer grapples (<c>Spikes</c> = 1: armour razors, netcutter spikes).</summary>
     public static bool Spikes(World w, Item? item) => Column(w, item, "Spikes") == 1;
 

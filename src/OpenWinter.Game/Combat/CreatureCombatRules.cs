@@ -368,6 +368,7 @@ public sealed partial class CreatureCombatRules : ICombatRules
         var att = a.Attacker;
         // Request 456 item 33: a weapon marked OW_NATURAL_TOUCH (an item integer) strikes as a touch attack (a familiar's tentacle).
         if (a.Weapon is { } marked && ForkClassRules.Pnp(_w) && marked.Locals.Ints.GetValueOrDefault(ForkTouchWeapon.Local) != 0) a.Touch = true;
+        if (ForkNextAttack.Touches(att, a.Target)) a.Touch = true;   // request 596 item 1: OW_NEXT_ATTACK|TOUCH
         a.Distance = Vector2.Distance(new(att.Position.X, att.Position.Y), new(a.Target.Position.X, a.Target.Position.Y));
         a.TargetUnseen = !CombatHooks.CanSee(_w, att, a.Target);
         if (a.Target is not Creature t) { a.AttackerUnseen = false; a.TargetDeniedDex = true; a.FlatFooted = false; a.Flanked = false; return; }
@@ -441,6 +442,9 @@ public sealed partial class CreatureCombatRules : ICombatRules
     /// </summary>
     /// <summary>Creature local int: 1 = can't be flanked (no flanking bonus, no sneak attack for flanking).</summary>
     public const string NoFlankLocal = "OW_NO_FLANK";
+
+    /// <summary>Request 617 (improved flanking): creature local int, points added to the flanking bonus it gets when it attacks a flanked foe (+2 more makes the +4). Tabletop rules only.</summary>
+    public const string FlankExtraLocal = "OW_FLANK_EXTRA";
 
     public bool IsFlanked(AttackContext a)
     {

@@ -20,7 +20,7 @@ public sealed partial class CreatureCombatRules
         var d = new DamageRoll();
         if (a.Thrown && a.Weapon != null && NetWeapon.IsNet(_w, a.Weapon.BaseItem)) return d;   // a net only entangles
         if (KensaiRules.HarmsNothing(a)) return d;                // brilliant energy against undead, constructs, objects
-        int mult = AlagharRules.Multiplier(a, (critical ? Math.Max(1, Critical(a).Multiplier) : 1) + ForkFlight.DiveExtra(a) + (a.ViciousStrike ? 1 : 0) + (a.SetAgainstCharge ? 1 : 0));
+        int mult = AlagharRules.Multiplier(a, (critical ? Math.Max(1, Critical(a).Multiplier) : 1) + ForkFlight.DiveExtra(a) + (a.ViciousStrike ? 1 : 0) + (a.SetAgainstCharge ? 1 : 0) + a.MountedCharge);
         int baseType = PhysicalType(a, s);
         // A spiked shield bashes with its spikes (SRD "Shield, Spiked"): the blow is piercing rather than bludgeoning.
         if (s.Wield == ForkShieldBash.WieldShield && a.Weapon is { } spikedShield && OpenWinter.Game.Rules.ForkGear.Spiked(spikedShield))
@@ -47,7 +47,7 @@ public sealed partial class CreatureCombatRules
             int rolled = DifficultyDice(a, s);
             d.WeaponRoll += rolled;
             d.Add(baseType, rolled + perRoll);
-            foreach (var (typed, amount) in ForkBonuses.TypedDamage(_w, c, a)) d.Add(typed, amount);   // request 451: "Damage|Melee,As:Fire"
+            foreach (var (typed, amount) in ForkBonuses.TypedDamage(_w, c, a, a.Dice)) d.Add(typed, amount);   // request 451: "Damage|Melee,As:Fire"
             // Tabletop rules (DMG p.224): a property's extra dice (flaming's 1d6) are rolled once, not per multiplier;
             // its flat amounts still multiply. The classic rules roll them all again, as the original does.
             bool flatOnly = pnp && m > 0;
@@ -78,7 +78,7 @@ public sealed partial class CreatureCombatRules
         if (a.ExtraDice != null) foreach (var (count, die) in a.ExtraDice) d.Add(baseType, a.Dice.Roll(count, die));
         if (a.ExtraFlat > 0) d.Add(baseType, a.ExtraFlat);
         if (ForkRaceWords.ExtraDice(_w, this, a) is > 0 and var wordDice) d.Add(baseType, a.Dice.Roll(wordDice, 6));
-        foreach (var (count, faces) in ForkPrecision.Dice(_w, this, a)) d.Add(baseType, a.Dice.Roll(count, faces));   // request 393 (E23)
+        foreach (var (count, faces, type) in ForkPrecision.Dice(_w, this, a)) d.Add(type != 0 ? type : baseType, a.Dice.Roll(count, faces));   // request 393 (E23)
         if (OccultSlayerRules.BondStrikes(_w, a)) d.Add(baseType, a.Dice.Roll(1, 6));
         KensaiRules.ExtraDamage(a, d, baseType, critical, critical ? Math.Max(1, Critical(a).Multiplier) : 1);
 
@@ -122,6 +122,7 @@ public sealed partial class CreatureCombatRules
     /// </summary>
     public int PhysicalType(AttackContext a, WeaponStats s)
     {
+        if (ForkWeaponMarks.ForcedPhysicalType(_w, a.Weapon) is var forced and not 0) return forced;   // 597-19
         int bits = WeaponDamageBits(s);
         foreach (var p in Props(a, a.Weapon))
             if ((p.Type == CombatK.IpExtraMeleeDamageType && !a.Ranged) || (p.Type == CombatK.IpExtraRangedDamageType && a.Ranged))

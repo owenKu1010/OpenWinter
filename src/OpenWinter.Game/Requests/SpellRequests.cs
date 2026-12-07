@@ -60,6 +60,7 @@ static class SpellRequests
         action.TurnCostOverride = castCost;
         bool queued = false;
         string? why = null;
+        if (pnp && action.MultitaskRefusal(r.World, r.Player, castCost) is { } multi) { r.World.Output?.SendMessage(r.Player, multi); return; }
         if (!action.RidesBonus(r.World, r.Player, castCost) && Combat.TurnEconomy.Check(r.World, r.Player, castCost, pnp) is { } blocked)
         {
             // 本轮动作已用完 → 不拒绝，排队等下一轮开始再放（主人指定的口径）

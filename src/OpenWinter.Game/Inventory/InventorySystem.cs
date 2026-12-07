@@ -823,6 +823,7 @@ public sealed partial class InventorySystem : IWorldSystem
         if (item.BaseItem == ItemRules.BaseItemArmor)
         {
             int feat = ArmorProficiency(item);
+            if (global::OpenWinter.Game.Rules.ForkArmor.ExoticFeat(_world, item) is var exotic and >= 0 && !global::OpenWinter.Game.Rules.CreatureRules.HasFeat(_world, c, exotic, ignoreUses: true)) return false;   // 586-1: an exotic armour needs its own feat too
             return feat < 0 || global::OpenWinter.Game.Rules.CreatureRules.HasFeat(_world, c, feat, ignoreUses: true);
         }
         if (global::OpenWinter.Game.Combat.SoulbowRules.IsBow(_world, c, item)) return true;   // its maker shapes and shoots it untaught

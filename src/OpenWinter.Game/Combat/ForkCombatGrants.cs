@@ -15,7 +15,15 @@ namespace OpenWinter.Game.Combat;
 public static class ForkCombatGrants
 {
     public sealed record Retaliation(int Count, int Faces, int DamageType);
-    public sealed record Natural(int Row, int ExtraDice);
+    public sealed record Natural(int Row, int ExtraDice, NaturalSpec? Spec = null);
+
+    /// <summary>
+    /// A natural attack given as a spec, with no fork_natural row (request 626): BaseItem a baseitems.2da creature weapon (bite 70 ...), Count of them a
+    /// round, NumDice d Die damage, Secondary (-5 and half Strength), AttackBonus and DamageBonus (equal: an enhancement bonus), Armed how many also
+    /// strike beside held weapons, EnergyDice d EnergyDie more damage of EnergyType (iprp_damagetype row; -1 none), StrHalves its Strength in halves (0: the usual).
+    /// </summary>
+    public sealed record NaturalSpec(int BaseItem, int Count, int NumDice, int Die, bool Secondary = false, int AttackBonus = 0, int DamageBonus = 0,
+        int EnergyDice = 0, int EnergyDie = 0, int EnergyType = -1, int Armed = 0, int StrHalves = 0);
 
     sealed class Held
     {
@@ -44,6 +52,20 @@ public static class ForkCombatGrants
         var held = All.GetOrCreateValue(c);
         if (row < 0) held.Naturals.Remove(source);
         else held.Naturals[source] = new(row, extraDice);
+        w.MarkChanged(c);
+        return true;
+    }
+
+    /// <summary>A natural attack from a spec (see <see cref="NaturalSpec"/>); null takes the source's back. False when the arguments are bad.</summary>
+    public static bool GrantNaturalSpec(World w, Creature c, string source, NaturalSpec? spec)
+    {
+        if (BadSource(source)) return false;
+        if (spec != null && (spec.Count is < 0 or > 20 || spec.NumDice is < 0 or > 50 || spec.Die is < 1 or > 100 || spec.AttackBonus is < 0 or > 20 || spec.DamageBonus is < 0 or > 10
+            || spec.EnergyDice is < 0 or > 50 || spec.EnergyDice > 0 && spec.EnergyDie < 1 || spec.Armed is < 0 or > 10 || spec.StrHalves is < 0 or > 4
+            || spec.BaseItem < 0 || spec.BaseItem >= w.Resources.TwoDA("baseitems").RowCount)) return false;
+        var held = All.GetOrCreateValue(c);
+        if (spec == null) held.Naturals.Remove(source);
+        else held.Naturals[source] = new(-1, 0, spec);
         w.MarkChanged(c);
         return true;
     }

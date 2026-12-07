@@ -39,23 +39,31 @@ public class ForkSchemasTests
         c.Skills[SkillIds.Spellcraft] = 40;
         var schema = Schema(row, 1);
         Assert.True(ForkSchemas.Barred(w, c, schema));
+        Assert.False(ForkSchemas.Use(w, c, schema));
         Assert.False(ForkSchemas.Barred(w, c, new Item { BaseItem = 46, StackSize = 1, ResRef = "t", Tag = "t" }));   // not a schema: nobody is held back
+        Assert.True(ForkSchemas.Use(w, c, new Item { BaseItem = 46, StackSize = 1, ResRef = "t", Tag = "t" }));
 
         var (w2, wizard, row2) = Make(Wizard);
         var plain = Schema(row2, 1);
-        Assert.True(ForkSchemas.Barred(w2, wizard, plain));          // on its list, but untrained in Spellcraft: it can't read it (DC 21)
+        Assert.False(ForkSchemas.Barred(w2, wizard, plain));         // asking only judges: it is on its list and not yet tried
+        Assert.False(plain.Locals.Strings.ContainsKey(ForkSchemas.ReadLocal));   // and nothing was rolled or written
+        Assert.False(ForkSchemas.Use(w2, wizard, plain));            // on its list, but untrained in Spellcraft: it can't read it (DC 21)
+        Assert.True(ForkSchemas.Barred(w2, wizard, plain));          // and now it is barred until it trains
         wizard.Skills[SkillIds.Spellcraft] = 40;
         var easy = Schema(row2, 1);
-        Assert.False(ForkSchemas.Barred(w2, wizard, easy));          // read: DC 21 against +40
+        Assert.True(ForkSchemas.Use(w2, wizard, easy));              // read: DC 21 against +40
         Assert.Contains("|" + wizard.Id + "|", easy.Locals.Strings[ForkSchemas.ReadLocal]);
-        Assert.False(ForkSchemas.Barred(w2, wizard, easy));          // once read, free
+        Assert.False(ForkSchemas.Barred(w2, wizard, easy));
+        Assert.True(ForkSchemas.Use(w2, wizard, easy));              // once read, free
 
         var (w3, novice, row3) = Make(Wizard);
         novice.Skills[SkillIds.Spellcraft] = 1;
         var hard = Schema(row3, 9);                                  // DC 29 against about +1
+        Assert.False(ForkSchemas.Use(w3, novice, hard));
         Assert.True(ForkSchemas.Barred(w3, novice, hard));
-        Assert.True(ForkSchemas.Barred(w3, novice, hard));           // no second try at the same Spellcraft
+        Assert.False(ForkSchemas.Use(w3, novice, hard));             // no second try at the same Spellcraft
         novice.Skills[SkillIds.Spellcraft] = 60;
-        Assert.False(ForkSchemas.Barred(w3, novice, hard));          // better trained: reads it
+        Assert.False(ForkSchemas.Barred(w3, novice, hard));
+        Assert.True(ForkSchemas.Use(w3, novice, hard));              // better trained: reads it
     }
 }

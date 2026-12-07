@@ -41,6 +41,23 @@ public class ForkPossessionTests
     }
 
     [Fact]
+    public void ASoulMayLeaveItsHostByAStandardActionOnlyWhenItsPowerAllowsIt()
+    {
+        var (w, area) = Make();
+        var rule = w.System<ForkPossession>();
+        var soul = Spawn(w, area, new(5, 5, 0), FactionTable.Hostile);
+        var host = Spawn(w, area, new(20, 20, 0), FactionTable.Commoner);
+        Assert.Equal(ForkPossession.Done, rule.Begin(soul, host));
+        Assert.False(OpenWinter.Game.Requests.PossessionRequests.CanLeave(w, host));       // not allowed: the power did not say so
+        OpenWinter.Game.Requests.ClientRequests.Handle(w, host, "possession-leave", "{}");
+        Assert.True(ForkPossession.IsPossessed(host));
+        soul.Locals.Ints[OpenWinter.Game.Requests.PossessionRequests.LeaveLocal] = 1;
+        Assert.True(OpenWinter.Game.Requests.PossessionRequests.CanLeave(w, host));
+        OpenWinter.Game.Requests.ClientRequests.Handle(w, host, "possession-leave", "{}");
+        Assert.False(ForkPossession.IsPossessed(host));                                      // it left
+    }
+
+    [Fact]
     public void AMagicJarPossessorKeepsItsOwnMindScoresInTheHostsBodyAndTheHostsSoulIsInTheJar()
     {
         var (w, area) = Make();

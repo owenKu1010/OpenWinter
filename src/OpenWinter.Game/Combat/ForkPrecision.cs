@@ -14,7 +14,7 @@ public static class ForkPrecision
     public const string Table = "fork_precision";
 
     /// <summary>The dice of precision damage this blow adds: how many of what die.</summary>
-    public static IEnumerable<(int Count, int Faces)> Dice(World w, CreatureCombatRules rules, AttackContext a)
+    public static IEnumerable<(int Count, int Faces, int Type)> Dice(World w, CreatureCombatRules rules, AttackContext a)
     {
         if (!ForkClassRules.Pnp(w) || a.Target is not Creature || rules.IsSneakImmune(a)) yield break;
         var t = w.Resources.TwoDA(Table);
@@ -22,14 +22,16 @@ public static class ForkPrecision
         {
             if (!CreatureRules.HasFeat(w, a.Attacker, t.GetInt(i, "Feat", -1), ignoreUses: true)) continue;
             if (ForkAging.Dice(t.Get(i, "Dice")) is not { } dice) continue;
-            bool ok = t.Get(i, "Cond").Trim().ToUpperInvariant() switch
-            {
-                "SNEAK" => rules.SneakAttackApplies(a, out _, out _),
-                "MELEE" => !a.Ranged,
-                "RANGED" => a.Ranged,
-                _ => true,
-            };
-            if (ok) yield return dice;
+            bool ok = true;
+            foreach (var word in t.Get(i, "Cond").Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+                ok &= word.ToUpperInvariant() switch
+                {
+                    "SNEAK" => rules.SneakAttackApplies(a, out _, out _),
+                    "MELEE" => !a.Ranged,
+                    "RANGED" => a.Ranged,
+                    _ => ForkBonuses.BlowMeets(w, word, a),   // request 606: Unarmed, Natural, Weapon, Charge, VsHurt, VsAttacker, Align:Evil, Race:row, Type:name, Subtype:name
+                };
+            if (ok) yield return (dice.Count, dice.Faces, t.ColumnIndex("Energy") >= 0 ? ForkSneak.Type(t.Get(i, "Energy")) : 0);
         }
     }
 }

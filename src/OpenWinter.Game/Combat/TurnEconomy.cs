@@ -49,7 +49,7 @@ public static class TurnEconomy
         if (ExtraKey(cost) is { Length: > 0 } extra && Used(c, cost) && c.Locals.Ints.GetValueOrDefault(extra) > 0)
         {
             if (--c.Locals.Ints[extra] <= 0) c.Locals.Ints.Remove(extra);
-            c.Locals.Ints[ExtraSwiftUsed] = 1;
+            c.Locals.Ints[cost == Swift ? ExtraSwiftUsed : cost == Move ? ExtraMoveUsed : ExtraStandardUsed] = 1;   // only a swift marks the extra swift used (599 reads it); move and standard have their own
             return;
         }
         c.Locals.Ints[key] = 1;
@@ -65,7 +65,7 @@ public static class TurnEconomy
     /// Request 563 item 4 (psionic haste: one more move action this round): the same for a move or a standard action, creature local ints
     /// <see cref="ExtraMove"/> and <see cref="ExtraStandard"/> (how many more this round). The round's end clears them. A script sets them (SetLocalInt).
     /// </summary>
-    public const string ExtraMove = "OW_EXTRA_MOVE", ExtraStandard = "OW_EXTRA_STANDARD";
+    public const string ExtraMove = "OW_EXTRA_MOVE", ExtraStandard = "OW_EXTRA_STANDARD", ExtraMoveUsed = "OW_EXTRA_MOVE_USED", ExtraStandardUsed = "OW_EXTRA_STANDARD_USED";
 
     static string ExtraKey(int cost) => cost switch { Swift => ExtraSwift, Move => ExtraMove, Standard => ExtraStandard, _ => "" };
 
@@ -86,8 +86,12 @@ public static class TurnEconomy
         c.Locals.Ints.Remove(ExtraMove);
         c.Locals.Ints.Remove(ExtraStandard);
         c.Locals.Ints.Remove(ExtraSwiftUsed);
+        c.Locals.Ints.Remove(ExtraMoveUsed);
+        c.Locals.Ints.Remove(ExtraStandardUsed);
         c.Locals.Ints.Remove(Rules.ForkPsionics.BonusManifest);             // 接口 282: this round's only
         c.Locals.Ints.Remove(Rules.ForkPsionics.ManifestedThisRound);
+        c.Locals.Ints.Remove(Rules.ForkPsionics.ExtraManifested);           // request 599
+        c.Locals.Ints.Remove(Rules.ForkPsionics.NormalManifested);
         Rules.ForkBeholder.NewRound(c);
         SoulknifeRules.RoundBegins(c);   // a Defending mind blade's choice for the round (DMG p.225)
     }
