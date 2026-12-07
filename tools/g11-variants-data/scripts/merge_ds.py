@@ -296,6 +296,7 @@ _REPL['RockSkin'] = [('replaces_barbarian_damage_reduction.', 'replaces_barbaria
 _REPL['SubGoliathBarbarianL7'] = [('10/13/16/19級再+2', '10/13/16/19級再+2（尚未实作：随等级增长，目前只有基本 DR2）')]
 _REPL['SubDwarfSorcererL1'] = [('DR1/精金', 'DR1/精金（尚未实作：警觉专长）')]
 for _l in ('SpellSenseBarbarian', 'SpellSenseRogue'): _REPL[_l] = [('算闪避加值', '算闪避加值（尚未实作：随等级成长，目前只有固定 +1）')]
+_REPL['SubTieflingIncarnateL3'] = [('非明亮区域隐蔽_20%', '魂能光辉期间，在非明亮照明区隐蔽_20%')]
 _REPL['PlanarRanger'] = [('加入知识(位面)与位面语言为本职技能；', '加入知识(位面)为本职技能（位面语言尚未实作）；')]
 _REPL['SubHalfElfRangerL1'] = [('8級收集信息30分鐘無-5', '8級收集信息30分鐘無-5（尚未实作，待接口_605：收集情报30分钟免罚）')]
 for _l, _c, _n in (('PrestigePaladin', 572, '进阶圣武士'), ('PrestigeRanger', 573, '进阶巡林客'), ('PrestigeBard', 574, '进阶诗人')):
