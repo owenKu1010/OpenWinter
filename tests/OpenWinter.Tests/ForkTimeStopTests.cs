@@ -23,6 +23,7 @@ public class ForkTimeStopTests
         var f = new ModuleTransitionTests.Fixture();
         var (session, _) = f.Join("Stopper");
         var w = f.Server.World;
+        w.Module.Locals.Ints[ForkRandomWeather.HoursVariable] = -1;   // no random weather: a rolled storm keeps the goblin from walking
         var pc = session.Creature!;
         var goblin = Goblin(w, pc, 6);
         w.Module.Locals.Objects["zz_t"] = goblin.Id;
