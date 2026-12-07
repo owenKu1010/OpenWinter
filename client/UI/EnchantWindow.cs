@@ -771,10 +771,16 @@ public partial class EnchantWindow : Control
     // ------------------------------------------------------------------ a designed relic
 
     uint _designItem;
-    int _designSlot = 5;
-    readonly Dictionary<int, int> _designUses = new();
+    int _designTab;
+    sealed class DesignTier { public int Slot = 5; public readonly Dictionary<int, int> Uses = new(); public readonly Dictionary<string, int> Abilities = new(); }
+    readonly List<DesignTier> _designTiers = new();
+    List<(int Slot, string Code, string Name, string Kind, int Max, string Text)> _designCatalog = new();
 
-    object DesignArgs() => new { item = _designItem, slot = _designSlot, picks = string.Join(',', _designUses.Where(u => u.Value > 0).Select(u => $"{u.Key}:{u.Value}")) };
+    object DesignArgs() => new
+    {
+        item = _designItem,
+        tiers = string.Join(';', _designTiers.Select(t => $"{t.Slot}|{string.Join(',', t.Uses.Where(u => u.Value > 0).Select(u => $"{u.Key}:{u.Value}"))}|{string.Join(',', t.Abilities.Where(u => u.Value > 0).Select(u => $"{u.Key}:{u.Value}"))}")),
+    };
 
     void DesignQuote()
     {
@@ -784,45 +790,72 @@ public partial class EnchantWindow : Control
 
     void ShowDesign(JsonElement d)
     {
-        _mode = "design"; _item = 0; _quote = null; _filter = ""; _contSpell = -1; _designItem = 0; _designSlot = 5; _designUses.Clear();
+        _mode = "design"; _item = 0; _quote = null; _filter = ""; _contSpell = -1; _designItem = 0; _designTab = 0;
+        _designTiers.Clear();
+        _designTiers.Add(new DesignTier());
         var items = d.GetProperty("items").EnumerateArray().Select(x => (x.GetProperty("id").GetUInt32(), x.GetProperty("name").GetString() ?? "")).ToList();
         _spells = d.GetProperty("spells").EnumerateArray().Select(x => (x.GetProperty("spell").GetInt32(), x.GetProperty("name").GetString() ?? "", x.GetProperty("level").GetInt32())).ToList();
+        _designCatalog = d.GetProperty("abilities").EnumerateArray().Select(x => (x.GetProperty("slot").GetInt32(), x.GetProperty("code").GetString() ?? "", x.GetProperty("name").GetString() ?? "",
+            x.GetProperty("kind").GetString() ?? "", x.GetProperty("max").GetInt32(), x.GetProperty("text").GetString() ?? "")).ToList();
         Frame(UiLanguage.T("Design a relic"), "magic");
         _left.AddChild(BackButton());
         _left.AddChild(CraftArt.Heading(UiLanguage.T("Your item")));
         var itemBox = Ui.VBox(Palette.Space1);
         _left.AddChild(itemBox);
-        _left.AddChild(CraftArt.Heading(UiLanguage.T("Spells")));
-        var spellBox = Ui.VBox(Palette.Space1);
-        _left.AddChild(spellBox);
-        _middle.AddChild(CraftArt.Heading(UiLanguage.T("Slot of the relic")));
-        var slotBox = Ui.VBox(Palette.Space1);
-        _middle.AddChild(slotBox);
+        _middle.AddChild(CraftArt.Heading(UiLanguage.T("Tiers of the relic")));
+        var tabBox = Ui.VBox(Palette.Space1);
+        _middle.AddChild(tabBox);
+        var tierBox = Ui.VBox(Palette.Space1);
+        _middle.AddChild(tierBox);
         void Fill()
         {
             foreach (var c in itemBox.GetChildren()) c.QueueFree();
-            foreach (var c in spellBox.GetChildren()) c.QueueFree();
-            foreach (var c in slotBox.GetChildren()) c.QueueFree();
+            foreach (var c in tabBox.GetChildren()) c.QueueFree();
+            foreach (var c in tierBox.GetChildren()) c.QueueFree();
             if (items.Count == 0) itemBox.AddChild(Ui.Text(UiLanguage.T("You carry nothing to make a relic of."), Ui.TextStyle.Caption, Palette.TextSecondary));
             foreach (var it in items)
             {
                 var item = it;
                 itemBox.AddChild(CraftArt.Line(item.Item2, () => { _designItem = item.Item1; Fill(); DesignQuote(); }, chosen: _designItem == item.Item1));
             }
-            if (_spells.Count == 0) spellBox.AddChild(Ui.Text(UiLanguage.T("You have no spell ready to put in."), Ui.TextStyle.Caption, Palette.TextSecondary));
-            foreach (var sp in _spells)
+            for (int i = 0; i < _designTiers.Count; i++)
             {
-                var spell = sp;
-                int uses = _designUses.GetValueOrDefault(spell.Item1);
-                spellBox.AddChild(CraftArt.Line(spell.Item2, () => { _designUses[spell.Item1] = (uses + 1) % 4; Fill(); DesignQuote(); },
-                    chosen: uses > 0, badge: uses > 0 ? UiLanguage.F("{0} a day", uses) : UiLanguage.F("Circle {0}", spell.Item3)));
+                int tab = i;
+                tabBox.AddChild(CraftArt.Line(UiLanguage.F("Tier {0}", i + 1), () => { _designTab = tab; Fill(); }, chosen: _designTab == i));
             }
-            for (int slot = 5; slot <= 8; slot++)
+            if (_designTiers.Count < 2)
+                tabBox.AddChild(Ui.Button(UiLanguage.T("Add a second tier"), () => { _designTiers.Add(new DesignTier { Slot = _designTiers[0].Slot }); _designTab = 1; Fill(); DesignQuote(); }));
+            else
+                tabBox.AddChild(Ui.Button(UiLanguage.T("Drop the second tier"), () => { _designTiers.RemoveAt(1); _designTab = 0; Fill(); DesignQuote(); }));
+            var tier = _designTiers[_designTab];
+            for (int slot = 3; slot <= 8; slot++)
             {
                 int sl = slot;
-                var b = Ui.Button(UiLanguage.F("Slot {0} (spells add up to {1})", sl, sl * sl / 2), () => { _designSlot = sl; Fill(); DesignQuote(); });
+                var b = Ui.Button(UiLanguage.F("Slot {0}", sl) + (tier.Slot == sl ? "  ✓" : ""), () => { tier.Slot = sl; Fill(); DesignQuote(); });
                 b.Alignment = HorizontalAlignment.Left;
-                slotBox.AddChild(b);
+                tierBox.AddChild(b);
+            }
+            if (tier.Slot >= 5)
+            {
+                tierBox.AddChild(CraftArt.Heading(UiLanguage.F("Spells (levels times uses up to {0})", tier.Slot * tier.Slot / 2)));
+                if (_spells.Count == 0) tierBox.AddChild(Ui.Text(UiLanguage.T("You have no spell ready to put in."), Ui.TextStyle.Caption, Palette.TextSecondary));
+                foreach (var sp in _spells.Where(x => x.Item3 <= tier.Slot - 1))
+                {
+                    var spell = sp;
+                    int uses = tier.Uses.GetValueOrDefault(spell.Item1);
+                    tierBox.AddChild(CraftArt.Line(spell.Item2, () => { tier.Uses[spell.Item1] = (uses + 1) % 4; Fill(); DesignQuote(); },
+                        chosen: uses > 0, badge: uses > 0 ? UiLanguage.F("{0} a day", uses) : UiLanguage.F("Circle {0}", spell.Item3)));
+                }
+            }
+            var here = _designCatalog.Where(x => x.Slot == tier.Slot).ToList();
+            if (here.Count > 0) tierBox.AddChild(CraftArt.Heading(UiLanguage.T("Abilities")));
+            foreach (var ab in here)
+            {
+                var a = ab;
+                int value = tier.Abilities.GetValueOrDefault(a.Code);
+                tierBox.AddChild(CraftArt.Line(a.Name, () => { tier.Abilities[a.Code] = (value + 1) % (a.Max + 1); Fill(); DesignQuote(); },
+                    chosen: value > 0, badge: value > 0 ? $"+{value}" : $"≤{a.Max}"));
+                if (value > 0 && a.Text.Length > 0) tierBox.AddChild(Ui.Text(a.Text, Ui.TextStyle.Caption, Palette.TextSecondary));
             }
         }
         Fill();

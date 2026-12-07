@@ -9325,3 +9325,15 @@ Choose at least one spell.	请至少选择一个法术。
 A spell can be chosen once.	每个法术只能选一次。
 You can't cast a spell you chose.	你选的法术中有你不能施放的。
 A spell you chose can't be put into an item.	你选的法术中有不能放入物品的。
+Tiers of the relic	圣物的层
+Tier {0}	第{0}层
+Add a second tier	加上第二层
+Drop the second tier	去掉第二层
+Slot {0}	{0}环槽
+Spells (levels times uses up to {0})	法术（环数×次数合计至多{0}）
+Choose at least one ability for each tier.	每一层至少要选一项能力。
+The second tier can't be lower than the first.	第二层的槽位不能低于第一层。
+An ability you chose isn't in the catalog.	你选的能力不在目录里。
+An ability you chose can't go in that slot.	你选的能力不能放在这个槽位。
+An ability you chose is for weapons only.	你选的能力只能用于武器。
+Your god doesn't allow an ability you chose.	你的神祇不容你选的能力。

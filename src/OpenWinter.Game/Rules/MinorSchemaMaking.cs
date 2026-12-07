@@ -8,8 +8,7 @@ namespace OpenWinter.Game.Rules;
 /// Etch Schema (刻印法纹; Magic of Eberron p.? feat text and ch.5 "次级法纹"): a minor schema holds one spell of up to 6th level and lets whoever
 /// reads it let the spell off once a day. A spell with a costly material, a costly focus or an experience component can't go in. The base price is the
 /// spell's level × the schema's caster level × 400 gp; the maker pays half in gold and 1/25 in experience, and it takes a day for each 1,000 gp.
-/// The feat wants caster level 10. Not done (needs the engine, 接口需求): the book's limit to whoever has the spell on a class list, and the Spellcraft
-/// check (DC 20 + spell level) to read it; the major schemas of the artificer are their own system. Made on the wand shell, one use a day.
+/// The feat wants caster level 10. The reading limits (the spell on the reader's class list, the Spellcraft check DC 20 + level) are the engine's (接口 585, ApiLevel 296: it works on OW_SCHEMA = the spell level, set here). Not done: the major schemas of the artificer are their own system. Made on the wand shell, one use a day.
 /// </summary>
 public static class MinorSchemaMaking
 {
@@ -88,6 +87,9 @@ public static class MinorSchemaMaking
             Type = ItemRules.PropCastSpell, SubType = j.SpellRow, CostTable = 3, CostTableValue = UsesPerDayValue, OnItem = true, CasterLevel = j.CasterLevel,
         });
         made.Charges = 0;
+        // 接口 585 (ApiLevel 296): the engine's reading limit (a spell on her list, a Spellcraft check of DC 20 + level) works on items with OW_SCHEMA = the spell's level
+        made.Locals.Ints["OW_SCHEMA"] = Math.Max(0, StaffMaking.LevelFor(w, maker, j.Spell).Level);
+        made.Locals.Touch("OW_SCHEMA");
         made.Name = new OpenWinter.Aurora.Formats.LocString($"Minor schema: {ItemCreation.SpellName(w, j.Spell)}");
         w.Output?.SendMessage(maker, "The item is finished.");
         w.Output?.Notify("craft-done", maker, new { spell = j.Spell, kind = j.Kind }, maker);
