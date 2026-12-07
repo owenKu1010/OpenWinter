@@ -7100,11 +7100,17 @@ int OW_Stampede(object oCreature, object oFrom = OBJECT_INVALID)
 
 // 接口 424. Sets oCreature on fire for nRounds rounds (1d6 fire damage a round; water puts it out), lit by oSource (may be OBJECT_INVALID).
 // Returns 1 burning, 0 cannot burn (dead, swimming, 0 rounds), -5 classic rules.
-int OW_Ignite(object oCreature, int nRounds, object oSource = OBJECT_INVALID)
+int OW_Ignite(object oCreature, int nRounds, object oSource = OBJECT_INVALID, int nDice = 1, int nSides = 6, int nDouseDC = 0)
 {
     NWNXPushObject(oCreature);
     NWNXPushInt(nRounds);
     NWNXPushObject(oSource);
+    if (nDice != 1 || nSides != 6 || nDouseDC != 0)
+    {
+        NWNXPushInt(nDice);
+        NWNXPushInt(nSides);
+        NWNXPushInt(nDouseDC);
+    }
     NWNXCall("NWNX_OpenWinter", "Ignite");
     return NWNXPopInt();
 }
