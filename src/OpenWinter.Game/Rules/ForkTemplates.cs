@@ -936,7 +936,13 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
         foreach (var (type, amount) in SaveTypeMods(w, k, row)) New(amount > 0 ? "SAVING_THROW_INCREASE" : "SAVING_THROW_DECREASE", 0, Math.Abs(amount), type);   // request 649
         foreach (var name in List(Cell(w, row, "Immune")))
         {
-            if (Constant(k, "IMMUNITY_TYPE_", name) is { } type) New("IMMUNITY", type);
+            // request 780: "ability_decrease@Undead", only against what such a creature does
+            var of = name.Split('@', 2, StringSplitOptions.TrimEntries);
+            if (of.Length == 2)
+            {
+                if (Constant(k, "IMMUNITY_TYPE_", of[0]) is { } only && RaceRow(w, of[1]) is >= 0 and var foe) New("IMMUNITY", only).VersusRace = foe;
+            }
+            else if (Constant(k, "IMMUNITY_TYPE_", name) is { } type) New("IMMUNITY", type);
             else if (Constant(k, "DAMAGE_TYPE_", name) is { } energy) New("DAMAGE_IMMUNITY_INCREASE", energy, 100);   // immunity to an energy
         }
         if (Int(w, row, "SpeedMul") is > 0 and var mul && mul != 100) New(mul > 100 ? "MOVEMENT_SPEED_INCREASE" : "MOVEMENT_SPEED_DECREASE", Math.Abs(mul - 100));   // request 590
