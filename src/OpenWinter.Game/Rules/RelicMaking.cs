@@ -35,7 +35,7 @@ public static class RelicMaking
         {
             if (t.Get(r, "Relic") is not { Length: > 0 } code || t.GetInt(r, "Price", 0) <= 0) continue;
             var spells = t.Get(r, "MakeSpells").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                .Select(x => int.TryParse(x, out var n) ? n : -1).Where(n => n >= 0).ToArray();
+                .Select(x => int.TryParse(x, out var n) ? n : w.Resources.TwoDA("spells").Find("Label", x)).Where(n => n >= 0).ToArray();
             var kind = Enum.TryParse<CraftKind>(t.Get(r, "MakeFeat"), true, out var k) ? k : CraftKind.Wondrous;
             list.Add(new Relic(r, code, t.Get(r, "Name") is { Length: > 0 } n2 ? n2 : code, t.Get(r, "Deity"), t.Get(r, "Blueprint"), t.GetInt(r, "Price", 0), spells, kind));
         }
