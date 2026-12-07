@@ -15,3 +15,5 @@ The other crafting conversations need nothing: `forge_conv` and `prc_crft_poison
 nothing in it starts `prc_alcpm_convo` (poisons and alchemical items are pages of the craftsman's window).
 
 For the client line (C): nothing to draw. `PrcRites` keeps the `prc_craft`/`forge_conv` cards for the old version.
+
+**Crafting token** (PRC8's): a creature no player runs, or a placeable, holding an item tagged `PRC_CRAFT_TOKEN` within 10 m waives the item creation feat for enchanting, potions, scrolls and wands (`ForkCraftToken`). Not for staffs, rods, constructs or the other makings.
