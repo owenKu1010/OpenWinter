@@ -376,6 +376,18 @@ public sealed class ForkTemplates(World world) : IWorldSystem
         return false;
     }
 
+    /// <summary>
+    /// Request 593 SkillAs: fork_template's SkillAs (a classes.2da row) names the class whose skill list a template's creature's skills follow: those are
+    /// class skills for every class the creature has (the half-fiend's skills as an outsider's). Whether skill is one of them; false for the classic rules and no template.
+    /// </summary>
+    public static bool SkillAsClassSkill(World w, Creature c, int skill)
+    {
+        if (Combat.ForkClassRules.Pnp(w) == false || w.Resources.TwoDA(Table).RowCount == 0) return false;
+        foreach (var label in Of(c))
+            if (Row(w, label) is >= 0 and var row && int.TryParse(Cell(w, row, "SkillAs"), out int cls) && cls >= 0 && Progression.ProgressionRules.IsClassSkill(w, cls, skill)) return true;
+        return false;
+    }
+
     public static bool Has(Creature c, string label) => Of(c).Contains(label.Trim(), StringComparer.OrdinalIgnoreCase);
 
     /// <summary>The level adjustment of the creature's templates.</summary>
