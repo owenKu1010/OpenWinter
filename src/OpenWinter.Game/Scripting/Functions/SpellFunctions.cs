@@ -92,7 +92,10 @@ static class SpellFunctions
     /// played the cast twice).
     /// The spellbook's metamagic radial spells (prc_*_ex_gen, _em_gen, _ma_gen, _qu_gen, _si_gen, _st_gen: NewSpellbookSpell with
     /// a metamagic), utterances (true_utr_generic: UseUtterance) and mysteries (shd_*_generic: UseMystery) order theirs the same
-    /// way. Powers and maneuvers already ask for an instant cast.
+    /// way, as do the domain feats (prc_domain_cast), Arcane Dilettante (prc_fact_splcast), the shadowmaster's spells
+    /// (inv_shdwmstrshds), Spontaneous Heal (prc_cbtmed_spnhl) and Exploit Vestige (bnd_anim_cast): each a radial spell with its
+    /// own conjure and cast times. Powers and maneuvers already ask for an instant cast; the Archmage and Hierophant
+    /// abilities (sla_script*) have no times of their own and keep the full cast.
     /// </summary>
     static bool PrcSpellbookRelease(Call c, bool cheat) =>
         cheat && c.Thread.Program.Name is { } name && PrcReleaseScript(name);
@@ -106,6 +109,7 @@ static class SpellFunctions
     static readonly HashSet<string> PrcWrapperScripts = new(StringComparer.OrdinalIgnoreCase)
     {
         "inv_war_generic", "inv_dfa_generic", "inv_drg_generic", "true_utr_generic", "shd_shd_generic", "shd_smt_generic",
+        "prc_domain_cast", "prc_fact_splcast", "inv_shdwmstrshds", "prc_cbtmed_spnhl", "bnd_anim_cast",
     };
 
     [NwFunc("ActionCastSpellAtLocation")]
