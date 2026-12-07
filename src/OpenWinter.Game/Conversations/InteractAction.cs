@@ -42,6 +42,7 @@ public sealed class InteractAction : GameAction
             case Creature npc when npc != pc:
                 // A creature in combat is busy; a dead one says nothing (ConversationService.Refuses).
                 if (convo.Refuses(pc, npc)) break;
+                if (Rules.ForkCohortTalk.Talk(world, pc, npc)) break;   // a cohort's own window (docs/COHORT.md)
                 if (npc.Script("ScriptDialogue").Length > 0)
                     world.RunEvent(npc, "ScriptDialogue", new EventContext().Set("Speaker", pc.Id).Set("PCSpeaker", pc.Id).Set("ListenPatternNumber", -1));
                 else convo.Start(npc, pc, npc.Conversation);

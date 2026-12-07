@@ -9597,3 +9597,6 @@ Naen (mind)	意志 Naen
 Uur (grace)	优雅 Uur
 Vaul (soul)	心灵 Vaul
 This rune circle needs another feat of you.	刻制这个符文环还需要你具备另一项专长。
+New cohort window	新追随者窗口
+Talking to a cohort opens the game's own window (identify, tactics, parting) instead of PRC8's conversation. Spells, feats and items are ordered from its radial menu. Off: PRC8's conversation.	和追随者对话时打开游戏自己的窗口（鉴定、战术、分别），不再用 PRC8 的对话。施法、专长、物品从它的环形菜单下令。关闭：用 PRC8 的对话。
+You have no room for what your cohort carries.	你装不下追随者身上的东西。
