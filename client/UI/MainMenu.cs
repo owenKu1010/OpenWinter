@@ -20,6 +20,8 @@ public partial class MainMenu : Control
     public GamePaths Paths = null!;
     /// <summary>Called with the chosen arguments (module / load / connect / name / dm ...).</summary>
     public Action<Dictionary<string, string>>? Start;
+    /// <summary>Rebuilds the menu after the skin picker changed the skin (Main replaces this menu with a new one).</summary>
+    public Action? Restyle;
     /// <summary>Module and area for the 3D backdrop ("path|area"); null picks the configured module's most scenic area.</summary>
     public string? Scene;
 
@@ -217,6 +219,7 @@ public partial class MainMenu : Control
         _sceneCaption.AnchorTop = _sceneCaption.AnchorBottom = 1;
         _sceneCaption.OffsetLeft = 18; _sceneCaption.OffsetTop = -30; _sceneCaption.OffsetBottom = -10;
         AddChild(_sceneCaption);
+        AddChild(SkinPicker());
 
         // 左侧：更新日志与联系方式（可收合，每次启动默认打开）
         _news = new NewsScroll { AnchorTop = 0.08f, AnchorBottom = 1, OffsetLeft = 24, OffsetRight = 24 + 400, OffsetBottom = -44 };
@@ -281,8 +284,11 @@ public partial class MainMenu : Control
         if (_titleText != null)
         {
             // A smaller title below 1500 wide, so the plate leaves the changelog its room.
-            _titleText.AddThemeFontSizeOverride("font_size", Palette.Scaled(vw >= 1500 ? 48 : 40));
-            w = Math.Max(w, _titleText.GetCombinedMinimumSize().X + 80);
+            int size = Palette.Scaled(vw >= 1500 ? 48 : 40);
+            _titleText.AddThemeFontSizeOverride("font_size", size);
+            // Measured from the font: the label's minimum size still has the old font size until the next frame.
+            float textW = _titleText.GetThemeFont("font").GetStringSize(_titleText.Text, HorizontalAlignment.Left, -1, size).X;
+            w = Math.Max(w, textW + 80);
         }
         w = Math.Min(w, vw - 48);
         _plate.OffsetLeft = -w / 2; _plate.OffsetRight = w / 2;
@@ -300,6 +306,37 @@ public partial class MainMenu : Control
             _rulesBadge.Visible = _plate.Visible;
         }
         FitNews();
+    }
+
+    /// <summary>
+    /// The interface skin, bottom right: the same setting as Options → Interface, but the menu redraws in the new skin at once.
+    /// </summary>
+    Control SkinPicker()
+    {
+        var row = Ui.HBox(8);
+        row.AnchorLeft = row.AnchorRight = 1;
+        row.AnchorTop = row.AnchorBottom = 1;
+        row.GrowHorizontal = GrowDirection.Begin;
+        row.GrowVertical = GrowDirection.Begin;
+        row.OffsetRight = -18; row.OffsetBottom = -12;
+        row.Alignment = BoxContainer.AlignmentMode.End;
+        var label = Ui.Text(UiLanguage.T("Interface skin"), Ui.TextStyle.Caption, Palette.TextSecondary);
+        label.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        row.AddChild(label);
+        var pick = new OptionButton { FocusMode = FocusModeEnum.None, Disabled = Settings.Locked, Name = "SkinPicker" };
+        foreach (var skin in UiSkin.All) pick.AddItem(UiLanguage.T(skin.Name));
+        pick.Selected = UiSkin.All.ToList().IndexOf(UiSkin.Active);
+        pick.AddThemeColorOverride("font_color", Palette.Text);
+        pick.AddThemeColorOverride("font_hover_color", Palette.AccentBright);
+        pick.ItemSelected += i =>
+        {
+            var chosen = UiSkin.All[(int)i];
+            if (chosen == UiSkin.Active) return;
+            Settings.Update(s => s.Interface.Skin = chosen.Id);
+            Callable.From(() => Restyle?.Invoke()).CallDeferred();
+        };
+        row.AddChild(pick);
+        return row;
     }
 
     /// <summary>

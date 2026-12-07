@@ -110,6 +110,15 @@ public partial class Main
         // and branding, which OpenWinter doesn't show as its own front end.
         var menu = new MainMenu { Config = _cfg, Paths = _paths, Scene = _args.GetValueOrDefault("menu-scene") };
         _menu = menu;
+        // The skin picker on the menu: a fresh menu in the new skin (out of the tree first, so the old one's
+        // _ExitTree doesn't undo the new one's HUD surface at the frame's end).
+        menu.Restyle = () =>
+        {
+            if (!IsInstanceValid(menu) || _menu != menu) return;
+            RemoveChild(menu);
+            menu.QueueFree();
+            ShowMainMenu();
+        };
         menu.Start = choice =>
         {
             if (choice.TryGetValue("editor", out var edited)) { menu.QueueFree(); _menu = null; ShowEditor(edited); return; } // Editor/Main.Editor.cs
@@ -126,6 +135,26 @@ public partial class Main
         AddChild(menu);
         if (_args.TryGetValue("capture-menu-switch", out var switchDir)) { _args.Remove("capture-menu-switch"); _ = CaptureMenuSwitch(switchDir); }
         if (_args.TryGetValue("capture-menu", out var menuDir)) _ = CaptureMenu(menuDir, menu);
+        if (_args.TryGetValue("capture-skin-switch", out var skinDir)) { _args.Remove("capture-skin-switch"); _ = CaptureSkinSwitch(skinDir, menu); }
+    }
+
+    /// <summary>--capture-skin-switch dir: the main menu, then each skin picked from the menu's own skin picker.</summary>
+    async Task CaptureSkinSwitch(string dir, MainMenu first)
+    {
+        System.IO.Directory.CreateDirectory(dir);
+        await Wait(5);
+        await Shot(dir, "s0_" + UI.Kit.UiSkin.Active.Id);
+        for (int n = 1; n <= UI.Kit.UiSkin.All.Count; n++)
+        {
+            var next = UI.Kit.UiSkin.All[(UI.Kit.UiSkin.All.ToList().IndexOf(UI.Kit.UiSkin.Active) + 1) % UI.Kit.UiSkin.All.Count];
+            if (_menu?.FindChild("SkinPicker", true, false) is not OptionButton pick) break;
+            int i = UI.Kit.UiSkin.All.ToList().IndexOf(next);
+            pick.Select(i);
+            pick.EmitSignal(OptionButton.SignalName.ItemSelected, (long)i);
+            await Wait(5);
+            await Shot(dir, $"s{n}_{UI.Kit.UiSkin.Active.Id}");
+        }
+        GetTree().Quit();
     }
 
     /// <summary>A module's display name (its file name when it cannot be read).</summary>
