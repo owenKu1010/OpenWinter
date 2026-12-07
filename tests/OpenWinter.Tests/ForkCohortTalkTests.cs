@@ -83,6 +83,56 @@ public class ForkCohortTalkTests
         Assert.False(ForkCohortTalk.Talk(w, pc, cohort));
     }
 
+    [Fact]
+    public void TheLeadershipTableIsPrcs()
+    {
+        int[] scores = [1, 2, 5, 14, 25, 26, 33, 59, 60, 61, 70, 71];
+        int[] levels = [0, 1, 3, 10, 17, 18, 21, 34, 35, 36, 40, 0];
+        Assert.Equal(levels, scores.Select(ForkCohortRecruit.LevelForScore).ToArray());
+    }
+
+    [DataFact]
+    public void RecruitingNeedsLeadershipAndAFreePlace()
+    {
+        var (w, _, pc, cohort) = Make();
+        Assert.Equal(0, ForkCohortRecruit.MaxCohorts(w, pc));
+        Assert.Equal("You can't lead cohorts.", ForkCohortRecruit.RecruitError(w, pc));
+        pc.Feats.Add(4365);   // Leadership
+        Assert.Equal(1, ForkCohortRecruit.MaxCohorts(w, pc));
+        Assert.Equal("You have as many cohorts as you can lead.", ForkCohortRecruit.RecruitError(w, pc));
+        AssociateService.Remove(w, pc, cohort);
+        Assert.Equal("", ForkCohortRecruit.RecruitError(w, pc));
+        pc.Locals.Ints[ForkCohortRecruit.RecruitedLocal] = 1;
+        Assert.Equal("You have already recruited today.", ForkCohortRecruit.RecruitError(w, pc));
+    }
+
+    [DataFact]
+    public void TheRecruitWindowIsAnswered()
+    {
+        var (w, output, pc, _) = Make();
+        pc.Feats.Add(4365);
+        ClientRequests.Handle(w, pc, "cohort-recruit-data", "{}");
+        var told = output.Notes.Single(n => n.Kind == "cohort-recruit").Data;
+        Assert.Equal(1, told.GetProperty("max").GetInt32());
+        Assert.Single(told.GetProperty("cohorts").EnumerateArray());
+        Assert.Equal("You have as many cohorts as you can lead.", told.GetProperty("why").GetString());
+        Assert.False(told.GetProperty("canCustom").GetBoolean());
+    }
+
+    [DataFact]
+    public void TheMastersUnidentifiedItemsAreListed()
+    {
+        var (w, output, pc, cohort) = Make();
+        var item = new Item { ResRef = "thing", StackSize = 3, Identified = false };
+        w.Register(item);
+        pc.Inventory.Add(item);
+        ForkCohortTalk.Talk(w, pc, cohort);
+        var listed = output.Notes.Single(n => n.Kind == "cohort").Data.GetProperty("items").EnumerateArray().Single();
+        Assert.Equal("thing", listed.GetProperty("resref").GetString());
+        Assert.Equal(3, listed.GetProperty("stack").GetInt32());
+        Assert.False(listed.GetProperty("identified").GetBoolean());
+    }
+
     [DataFact]
     public void TacticsAreSetAndPartingSendsItAway()
     {

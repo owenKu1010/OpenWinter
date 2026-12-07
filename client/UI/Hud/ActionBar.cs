@@ -60,6 +60,7 @@ public partial class ActionBar : Control
 
     public override void _Ready()
     {
+        using var hudSurface = Palette.On(Surface.Hud);
         (Book, User) = AbilityServices.For(Session, Casting);
         if (Main != null) (_bars, Page) = (Main._bars, RowPage);
         MouseFilter = MouseFilterEnum.Ignore;
@@ -170,6 +171,7 @@ public partial class ActionBar : Control
 
     public override void _Process(double delta)
     {
+        using var hudSurface = Palette.On(Surface.Hud);
         if (Main != null) return;
         // Load the bar once we know which character we are.
         var name = Session.Controlled?.DisplayName ?? "";
@@ -505,6 +507,7 @@ public partial class ActionBar : Control
 
         public override void _Ready()
         {
+            using var hudSurface = Palette.On(Surface.Hud);
             CustomMinimumSize = new Vector2(18, 50);
             TooltipText = "bars";
             MouseFilter = MouseFilterEnum.Stop;
@@ -514,6 +517,7 @@ public partial class ActionBar : Control
 
         public override void _Draw()
         {
+            using var hudSurface = Palette.On(Surface.Hud);
             var font = Fonts.UiBold;
             // The bar's number above the pips.
             var num = (Bar.Page + 1).ToString();
@@ -573,6 +577,7 @@ public partial class ActionBar : Control
 
         public override void _Ready()
         {
+            using var hudSurface = Palette.On(Surface.Hud);
             CustomMinimumSize = new Vector2(Size_, Size_);
             MouseFilter = MouseFilterEnum.Stop;
             TooltipText = "slot";
@@ -588,6 +593,7 @@ public partial class ActionBar : Control
 
         public override void _Process(double delta)
         {
+            using var hudSurface = Palette.On(Surface.Hud);
             bool animate = _flash > 0 || _sweep > 0 || (Slot != null && Bar.User.Look(Slot).Toggled) || GetViewport().GuiIsDragging();
             if (_flash > 0) _flash -= delta;
             if (_sweep > 0) _sweep -= delta; // one second of "activated" sweep
@@ -596,6 +602,7 @@ public partial class ActionBar : Control
 
         public override void _Draw()
         {
+            using var hudSurface = Palette.On(Surface.Hud);
             var rect = new Rect2(Vector2.Zero, Size);
             var slot = Slot;
             var look = slot != null ? Bar.User.Look(slot) : null;
@@ -725,12 +732,14 @@ public partial class SlotPreview : Control
 
     public override void _Ready()
     {
+        using var hudSurface = Palette.On(Surface.Hud);
         MouseFilter = MouseFilterEnum.Ignore;
         Modulate = new Color(1, 1, 1, 0.92f);
     }
 
     public override void _Draw()
     {
+        using var hudSurface = Palette.On(Surface.Hud);
         var rect = new Rect2(Vector2.Zero, Size);
         DrawStyleBox(Styles.Box(Palette.Bg0, Palette.RadiusSmall, Palette.Accent, 1, 0, shadow: 10), rect);
         SlotArt.DrawIcon(this, Content, Look, rect.Grow(-3), Colors.White);

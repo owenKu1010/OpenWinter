@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Godot;
 using OpenWinter.Client.Gameplay;
 using OpenWinter.Client.UI.Kit;
@@ -8,6 +9,8 @@ namespace OpenWinter.Client.UI;
 /// The handbook's overview of the legendary locations (Complete Scoundrel, request 439): the nine places, what each asks for,
 /// how it is taken up, how often, and what it gives. The text is a short account of the book's, in the player's language
 /// (cn.tsv); the rules themselves are in fork_legendloc.2da. Opened from a handbook page (DialogPanel.HandbookPages) or by a script.
+/// Each place can be travelled to from here in any module, and left again (request 763: legend-travel / legend-return; the
+/// engine answers with legend-travel-state {inside, id, canTravel, why}).
 /// </summary>
 public partial class LegendBookWindow : UiTheme.Window
 {
@@ -27,6 +30,20 @@ public partial class LegendBookWindow : UiTheme.Window
         ("Otyugh Hole", "3000 gp", "Character level 3 or higher.", "Live through a whole week inside the hole.", "Only one person a week; if many learn of it, its gift is cheapened and lost.", "One feat: Extend Rage, Iron Will, Menacing Demeanor or Skill Focus (Intimidate). Permanent."),
     ];
 
+    const string StateKind = "legend-travel-state";
+
+    /// <summary>Row ids of fork_legendloc.2da, in the order of <see cref="Places"/>.</summary>
+    static readonly string[] Ids =
+        ["bussengeist", "champions_crown", "court_of_thieves", "frog_gods_fane", "heward_hall", "highest_spire", "iron_wyrm", "olidammara_shell", "otyugh_hole"];
+
+    /// <summary>The connection the travel buttons ask through; set once by Main.</summary>
+    public static ClientSession? Session { get; set; }
+
+    readonly Button[] _go = new Button[Ids.Length];
+    readonly Label[] _why = new Label[Ids.Length];
+    readonly bool[] _inside = new bool[Ids.Length];
+    bool _travelling;
+
     public static LegendBookWindow Create()
     {
         var w = Create<LegendBookWindow>(UiLanguage.T("Legendary locations"), new Vector2(620, 640), "map");
@@ -38,23 +55,96 @@ public partial class LegendBookWindow : UiTheme.Window
         list.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         scroll.AddChild(list);
         w.Body.AddChild(scroll);
-        var intro = Ui.Text(UiLanguage.T("Places made famous by what happened there. Visit one, meet what it asks, and it gives a lasting gift. Table-top rules only; a module has to place them."), Ui.TextStyle.Small);
+        var intro = Ui.Text(UiLanguage.T("Places made famous by what happened there. Travel to one from here in any module, meet what it asks, and it gives a lasting gift. Table-top rules only."), Ui.TextStyle.Small);
         intro.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         list.AddChild(intro);
-        foreach (var p in Places)
+        for (int i = 0; i < Places.Length; i++)
         {
+            var p = Places[i];
+            int at = i;
             list.AddChild(Ui.Section(p.Title));
             Row(list, "Worth", p.Value);
             Row(list, "Asks", p.Need);
             Row(list, "How", p.How);
             Row(list, "Who may", p.Charge);
             Row(list, "Gives", p.Power);
+            var travel = Ui.HBox(Palette.Space2);
+            w._go[i] = Ui.Button("Travel there", () => w.Go(at));
+            w._go[i].Disabled = true;
+            travel.AddChild(w._go[i]);
+            w._why[i] = Ui.Text("", Ui.TextStyle.Caption, Palette.TextMuted);
+            w._why[i].AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            w._why[i].SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            travel.AddChild(w._why[i]);
+            list.AddChild(travel);
+        }
+        if (Session is { } session)
+        {
+            session.NotifyReceived += w.OnNotify;
+            w.TreeExiting += () => session.NotifyReceived -= w.OnNotify;
         }
         w.Visible = false;
         w.TreeExiting += () => { if (Instance == w) Instance = null; };
         Instance = w;
         return w;
     }
+
+    void Go(int at)
+    {
+        if (_inside[at]) { Session?.Request("legend-return", new { }); }
+        else { Session?.Request("legend-travel", new { id = Ids[at] }); }
+        _travelling = true;
+    }
+
+    /// <summary>Asks the server again which places can be travelled to from where the character now stands.</summary>
+    void Ask()
+    {
+        _travelling = false;
+        foreach (var id in Ids) Session?.Request(StateKind, new { id });
+    }
+
+    void OnNotify(OpenWinter.Net.NotifyMessage m)
+    {
+        if (m.Kind != StateKind) return;
+        using var doc = JsonDocument.Parse(m.Json);
+        var d = doc.RootElement;
+        bool inside = d.TryGetProperty("inside", out var v) && v.ValueKind == JsonValueKind.True;
+        bool can = d.TryGetProperty("canTravel", out var c) && c.ValueKind == JsonValueKind.True;
+        string id = d.TryGetProperty("id", out var n) ? n.GetString() ?? "" : "";
+        string why = d.TryGetProperty("why", out var r) ? r.GetString() ?? "" : "";
+        int at = System.Array.IndexOf(Ids, id);
+        // arriving somewhere or coming back closes the book; a refusal leaves it open with its reason
+        if (_travelling && why is "" or "inside") { _travelling = false; Visible = false; return; }
+        _travelling = false;
+        // inside, the answer names the place the character is in: that row returns, the others wait
+        if (inside)
+        {
+            for (int i = 0; i < Ids.Length; i++) Set(i, i == at, i == at, i == at ? "You are here." : "Return first.");
+            return;
+        }
+        if (at >= 0) Set(at, false, can, can ? "" : WhyText(why));
+    }
+
+    void Set(int i, bool here, bool enabled, string note)
+    {
+        _inside[i] = here;
+        _go[i].Text = UiLanguage.T(here ? "Return" : "Travel there");
+        _go[i].Disabled = !enabled;
+        _why[i].Text = note.Length > 0 ? UiLanguage.T(note) : "";
+    }
+
+    static string WhyText(string why) => why switch
+    {
+        "classic" => "Table-top rules only.",
+        "unknown" => "This place is not available.",
+        "dead" => "Not while you are dead.",
+        "combat" => "Not during combat.",
+        "enemies" => "Not with enemies nearby.",
+        "forbidden" => "Travel is not allowed here.",
+        "inside" => "Return first.",
+        "not-inside" => "You are not in a legendary location.",
+        _ => why,
+    };
 
     static void Row(VBoxContainer list, string label, string text)
     {
@@ -78,5 +168,6 @@ public partial class LegendBookWindow : UiTheme.Window
         if (w.Position == Vector2.Zero) w.Position = ((w.GetViewportRect().Size - w.Size) / 2).Floor();
         w.Visible = true;
         w.MoveToFront();
+        w.Ask();
     }
 }

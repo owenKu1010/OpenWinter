@@ -25,6 +25,7 @@ public sealed partial class RayHint : CanvasLayer
 
     public override void _Ready()
     {
+        using var hudSurface = Palette.On(Surface.Hud);
         var box = new PanelContainer { AnchorLeft = 0.5f, AnchorRight = 0.5f, OffsetTop = 96, GrowHorizontal = Control.GrowDirection.Both, MouseFilter = Control.MouseFilterEnum.Ignore };
         box.AddThemeStyleboxOverride("panel", Styles.Box(new Color(0.06f, 0.05f, 0.09f, 0.88f), 6, new Color(1f, 0.55f, 0.2f, 0.8f), 1, 16, 8));
         _text = new Label { HorizontalAlignment = HorizontalAlignment.Center, MouseFilter = Control.MouseFilterEnum.Ignore };

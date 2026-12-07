@@ -6,14 +6,12 @@ EarthCompanion	603	NONE；g11_zh.V 已整格覆蓋 Desc，請在該說明末尾�
 DivineCompanion	603	NONE；g11_zh.V 已整格覆蓋 Desc，請在該說明末尾補「（尚未实作，待接口 603）」
 SorcererAnimalCompanion	603	PART；g11_zh.V 已整格覆蓋 Desc，請在該說明末尾補「（尚未实作，待接口 603）」
 WizardAnimalCompanion	603	PART；g11_zh.V 已整格覆蓋 Desc，請在該說明末尾補「（尚未实作，待接口 603）」
-TransmuterSpellSwap	604	NONE；g11_zh.V 已整格覆蓋 Desc，請在該說明末尾補「（尚未实作，待接口 604）」
 DomainGrantedPower	604	NONE；g11_zh.V 已整格覆蓋 Desc，請在該說明末尾補「（尚未实作，待接口 604）」
 StalwartSorcerer	604	PART；g11_zh.V 已整格覆蓋 Desc，請在該說明末尾補「（尚未实作，待接口 604）」
 SubRilkanRogueL3	605	PART；g11_zh.V 已整格覆蓋 Desc，請在該說明末尾補「（尚未实作，待接口 605）」
 LoreSong	605	NONE；g11_zh.V 已整格覆蓋 Desc，請在該說明末尾補「（尚未实作，待接口 605）」
 MonasticCleric	605	PART；g11_zh.V 已整格覆蓋 Desc，請在該說明末尾補「（尚未实作，待接口 605）」
 DisruptingAttack	606	NONE；g11_zh.V 已整格覆蓋 Desc，請在該說明末尾補「（尚未实作，待接口 606）」
-AlignedStrike	606	NONE；g11_zh.V 已整格覆蓋 Desc，請在該說明末尾補「（尚未实作，待接口 606）」
 HolyStrike	606	NONE；g11_zh.V 已整格覆蓋 Desc，請在該說明末尾補「（尚未实作，待接口 606）」
 WhirlwindRage	607	PART；g11_zh.V 已整格覆蓋 Desc，請在該說明末尾補「（尚未实作，待接口 607）」
 BoarTotemRage	607	NONE；g11_zh.V 已整格覆蓋 Desc，請在該說明末尾補「（尚未实作，待接口 607）」
@@ -34,12 +32,8 @@ ClericWarrior	610	NONE；g11_zh.V 已整格覆蓋 Desc，請在該說明末尾�
 EnchanterLastingCharm	611	NONE；g11_zh.V 已整格覆蓋 Desc，請在該說明末尾補「（尚未实作，待接口 611）」
 EvokerOvercomeResistance	611	NONE；g11_zh.V 已整格覆蓋 Desc，請在該說明末尾補「（尚未实作，待接口 611）」
 EvokerEnergySubstitution	611	NONE；g11_zh.V 已整格覆蓋 Desc，請在該說明末尾補「（尚未实作，待接口 611）」
-MetamagicSpecialist	611	NONE；g11_zh.V 已整格覆蓋 Desc，請在該說明末尾補「（尚未实作，待接口 611）」
 IntuitiveMagic	611	NONE；g11_zh.V 已整格覆蓋 Desc，請在該說明末尾補「（尚未实作，待接口 611）」
-AbjurerEnergyWard	611	NONE；g11_zh.V 已整格覆蓋 Desc，請在該說明末尾補「（尚未实作，待接口 611）」
 AbjurerProtectiveAura	611	NONE；g11_zh.V 已整格覆蓋 Desc，請在該說明末尾補「（尚未实作，待接口 611）」
-DivinerForeknowledge	611	NONE；g11_zh.V 已整格覆蓋 Desc，請在該說明末尾補「（尚未实作，待接口 611）」
-TransmuterAugmentAttribute	611	NONE；g11_zh.V 已整格覆蓋 Desc，請在該說明末尾補「（尚未实作，待接口 611）」
 LuckyRogue	611	NONE；g11_zh.V 已整格覆蓋 Desc，請在該說明末尾補「（尚未实作，待接口 611）」
 AnimateObject	612	NONE；g11_zh.V 已整格覆蓋 Desc，請在該說明末尾補「（尚未实作，待接口 612）」
 DruidSandwalker	613	NONE；g11_zh.V 已整格覆蓋 Desc，請在該說明末尾補「（尚未实作，待接口 613）」

@@ -59,6 +59,7 @@ public partial class Hud : CanvasLayer
 
     public override void _Ready()
     {
+        using var hudSurface = Palette.On(Surface.Hud);
         // Before there's a world to show (character selection and creation), the front end's smoky backdrop
         // stands in for it and the in-game pieces stay hidden.
         _backdrop = new FrontEnd.Atmosphere { AnchorRight = 1, AnchorBottom = 1, MouseFilter = Control.MouseFilterEnum.Ignore, LeftShade = 0, Embers = 0.6f };
@@ -300,6 +301,7 @@ public partial class Hud : CanvasLayer
 
     public override void _Process(double delta)
     {
+        using var hudSurface = Palette.On(Surface.Hud);
         ShowExtraRows();
         LayoutBottomRow();
         ShowWorldPieces();

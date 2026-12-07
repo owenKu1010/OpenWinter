@@ -141,6 +141,9 @@ public partial class Main : Node3D
             (Views.StaticObjectView.StaticLightRange, Views.StaticObjectView.StaticLightAttenuation, Views.StaticObjectView.StaticLightEnergy) = (v[0], v[1], v[2]);
         }
         UI.Kit.Palette.FontScale = Settings.Current.Interface.FontScale;   // the theme takes its sizes from it
+        UI.Kit.UiSkin.Active = UI.Kit.UiSkin.FromId(Settings.Current.Interface.Skin);   // and its colours, frames and title face from this
+        // --ui-skin original|handbook|stone: captures of each skin without touching the saved settings.
+        if (_args.TryGetValue("ui-skin", out var uiSkin)) UI.Kit.UiSkin.Active = UI.Kit.UiSkin.FromId(uiSkin);
         // NWSync content OpenWinter downloads (New Game's module library) is kept here; NWN:EE's own cache is read too.
         OpenWinter.Aurora.Resources.NwSync.OwnFolder = ProjectSettings.GlobalizePath("user://nwsync");
         void PlayerContent(Preferences.GameSettings s) =>
@@ -153,8 +156,10 @@ public partial class Main : Node3D
         TreeExiting += () => Settings.Changed -= FontSize;
         void FontSize(Preferences.GameSettings s)
         {
-            if (UI.Kit.Palette.FontScale == s.Interface.FontScale) return;
+            var skin = _args.TryGetValue("ui-skin", out var forced) ? UI.Kit.UiSkin.FromId(forced) : UI.Kit.UiSkin.FromId(s.Interface.Skin);
+            if (UI.Kit.Palette.FontScale == s.Interface.FontScale && UI.Kit.UiSkin.Active == skin) return;
             UI.Kit.Palette.FontScale = s.Interface.FontScale;
+            UI.Kit.UiSkin.Active = skin;
             UI.Kit.GameTheme.Rebuild(GetTree());
         }
         UI.HudParts.Cursors.InstallPointer();
@@ -444,6 +449,7 @@ public partial class Main : Node3D
         // The graft panel (request 234): a script opens it ("graft-panel"); the class panel's Grafts group gets a button for it.
         Graft = UI.GraftWindow.Create(_session);
         hud.AddChild(Graft);
+        UI.LegendBookWindow.Session = _session;   // request 763: the handbook page travels to the places
         hud.AddChild(UI.LegendLocWindow.Create(_session));   // legendary locations (request 439): opens itself when the creature stands in one
         // the handbook's page for the legendary locations (DialogPanel.HandbookPages): the overview of the nine places; table-top rules only
         // A4: touchstone sites (Planar Handbook; feat ZH_Touchstone); the engine asks the rest with prompt-choice.

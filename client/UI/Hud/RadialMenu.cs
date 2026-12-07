@@ -920,6 +920,7 @@ public partial class RadialMenu : Control
 
     void UpdateShader()
     {
+        using var hudSurface = Palette.On(Surface.Hud);
         int n = Wedges;
         var disabled = new float[MaskSize];
         var active = new float[MaskSize];
@@ -948,6 +949,7 @@ public partial class RadialMenu : Control
 
     void DrawOverlay()
     {
+        using var hudSurface = Palette.On(Surface.Hud);
         var o = _overlay;
         if (Skin != null) { Skin.Draw(o, this); return; }
         int n = _shown.Count;
@@ -1375,6 +1377,7 @@ public partial class RadialMenu : Control
     /// </summary>
     RadialEntry HomeEntry()
     {
+        using var hudSurface = Palette.On(Surface.Hud);
         if (_homeInside || _homeVisiting)
             return new RadialEntry
             {
@@ -1825,6 +1828,7 @@ public partial class RadialMenu : Control
     /// <summary>A sub-ring wedge; disabled ("None") when it would be empty.</summary>
     RadialEntry Category(string label, string glyph, Func<List<RadialEntry>> build)
     {
+        using var hudSurface = Palette.On(Surface.Hud);
         var entries = build();
         int count = entries.Count(e => !e.Hidden);
         int usable = entries.Count(e => !e.Disabled && !e.Hidden);

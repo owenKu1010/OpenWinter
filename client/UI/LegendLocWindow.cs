@@ -91,6 +91,9 @@ public partial class LegendLocWindow : UiTheme.Window
                 break;
             case "choose": Choose(d); break;
         }
+        // request 763: in the engine's own scene the place has a fixed challenge, or a week to live through
+        if (Bool(d, "trial")) _body.AddChild(Ui.Primary(UiLanguage.T("Try the challenge again"), () => Act("trial")));
+        if (Bool(d, "endure")) _body.AddChild(Ui.Primary(UiLanguage.T("Endure the week"), () => Act("endure")));
     }
 
     void Checks(JsonElement d, string method)

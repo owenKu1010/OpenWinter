@@ -45,6 +45,10 @@ public partial class MainMenu : Control
     static string VersionLine => $"{UiLanguage.T(ForkTitle)} · {OpenWinter.Content.ForkRelease.Current}"
         + (Settings.Current.Interface.UpdateChannel == OpenWinter.Content.ForkRelease.DevChannel ? " · dev" : "");
 
+    // While the menu is up the front end is drawn over its 3D scene: the HUD surface's colours (see Palette.Base).
+    public override void _EnterTree() => Palette.Base = Surface.Hud;
+    public override void _ExitTree() => Palette.Base = Surface.Window;
+
     public override void _Ready()
     {
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);

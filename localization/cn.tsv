@@ -688,6 +688,10 @@ Interface style	界面样式
 Interface scale	界面缩放
 Classic	经典
 Modern	现代
+Interface skin	界面皮肤
+The look of the modern interface: Original is brass on near-black; Adventurer's Handbook prints windows like a character sheet on a deep blue table; Dungeon Stone carves them in slate with torchlight. Windows that are already open take it when they are next opened.	现代界面的外观：“原版”是近黑底配黄铜色；“冒险者手册”把窗口印成摊在深蓝桌布上的角色纸；“地城石刻”是板岩石刻配火把光。已经打开的窗口要重新打开后才换上。
+Adventurer's Handbook	冒险者手册
+Dungeon Stone	地城石刻
 Classic is the original game's interface, drawn from its own art; Modern is OpenWinter's redesigned one. Takes effect from the next menu or game.	经典是原版游戏界面（用原版美术绘制）；现代是 OpenWinter 重新设计的界面。下一个菜单或下一局游戏起生效。
 Quality	画质
 Quality preset	画质预设
@@ -2555,6 +2559,10 @@ This module doesn't let you choose your henchmen's levels.	这个模块不让玩
 Your henchman isn't here.	队友不在这里。
 Not while one of you is dead.	你和队友都活着才能升级。
 Not in combat.	战斗中不能这么做。
+You can't lead cohorts.	你还不能带领随从。
+You have as many cohorts as you can lead.	你能带领的随从已经满了。
+You have already recruited today.	今天已经招募过了，休息后才能再招。
+That one can't be your last cohort.	最后一个随从名额不能给这个人选。
 Your henchman is talking.	队友正在对话。
 Your henchman is polymorphed.	队友正在变形。
 PRC's level-up rules would take this level back for one of the chosen feats.	PRC 的升级规则会因所选的某个专长收回这一级，请换一个专长。
@@ -7150,7 +7158,7 @@ On: a druid (and the classes held to the same vows) loses divine spells and natu
 Sort: name	排序：名称
 Sort: updated	排序：更新时间
 Legendary locations	传说地点
-Places made famous by what happened there. Visit one, meet what it asks, and it gives a lasting gift. Table-top rules only; a module has to place them.	因发生过的事而闻名的地点。前往其中一处、满足它的要求，就能得到长久的好处。只在纸上规则下有；要由模组放置这些地点。
+Places made famous by what happened there. Travel to one from here in any module, meet what it asks, and it gives a lasting gift. Table-top rules only.	因发生过的事而闻名的地点。任何模组都能从这里前往其中一处，满足它的要求，就能得到长久的好处。只在纸上规则下有。
 Worth	价值
 Asks	要求
 How	激活
@@ -11280,6 +11288,19 @@ Take one helper of this slot out	移除一位这种法术位的协助者
 Each helper is a companion or another player close by who gives up an unused spell slot of that level when you cast.	协助者是施法时在你身旁的同伴或其他玩家，各出一个该环级未用的法术位。
 Contingent: goes off when you are badly hurt (+25)	应急：你受重伤时自动发动（+25）
 Costly material component: 10,000 gold a casting (−4)	昂贵材料成分：每次施法 10,000 金币（−4）
+Those are the remains of a legacy item.	那是一件传古物品的残片。
+That would pass +5: choose a special ability instead.	这会超过 +5：请改选特殊能力。
+That special ability is more than this slot gives.	这个特殊能力超过了这个能力位能给的量。
+The game can't give a special ability this way yet.	游戏暂时还不能用这种方式给予特殊能力。
+Your legacy item is destroyed. Its remains can be repaired and reforged.	你的传古物品被毁了。残片修好后可以重铸。
+Repair the remains first.	要先把残片修好。
+Those aren't the remains of a legacy item.	那不是传古物品的残片。
+Enhancement bonus	增强加值
+Add these abilities	添加这些能力
+Add these abilities to your legacy item? They can't be changed afterwards.	把这些能力加到你的传古物品上？之后不能更改。
+Remains of {0}: {1}, {2} gold.	{0}的残片：{1}，{2} 金币。
+Reforge	重铸
+Pay {0} gold to reforge the legacy item? Its personal costs are paid again.	支付 {0} 金币重铸传古物品？个人代价会重新支付。
 Use +{0} on your next roll	下一次掷骰使用 +{0}
 +{0} will be used on your next roll	下一次掷骰会用掉 +{0}
 Click again to keep it for later.	再点一次可留到以后用。
@@ -11293,3 +11314,22 @@ ClassReason: Cannot be taken by a character with a patron deity.	有守护神的
 ClassReason: Requires darkvision.	需要黑暗视觉
 ClassReason: Requires a fly speed.	需要飞行速度
 ClassReason: Cannot be taken by a creature of the type {0}.	{0}类生物不能选
+Choose a shadowcaster bonus feat.	选择一项暗影秘使奖励专长。
+{0} speaks your truename. Go to them?	{0} 念出了你的真名。要前往他身边吗？
+Stay here	留下
+A dimensional anchor holds you: you can't answer the call.	次元锚定住了你：你无法回应呼唤。
+You can't cast spells in this body yet.	在这具身体里还不能施法。
+Your spirit is in your phylactery, looking for a body.	你的灵魂在命匣里，正在寻找躯体。
+Return	返回
+Travel there	前往
+You are here.	你正在这里。
+Return first.	请先返回。
+Table-top rules only.	只在纸上规则下有。
+This place is not available.	这个地点目前去不了。
+Not while you are dead.	死亡时不能前往。
+Not during combat.	战斗中不能前往。
+Not with enemies nearby.	附近有敌人，不能前往。
+Travel is not allowed here.	这里不允许传送。
+You are not in a legendary location.	你不在传说地点里。
+Try the challenge again	再试一次挑战
+Endure the week	熬过这一周

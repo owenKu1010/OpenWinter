@@ -46,6 +46,7 @@ public partial class FormAbilityBar : Control
 
     public override void _Draw()
     {
+        using var hudSurface = Palette.On(Surface.Hud);
         for (int i = 0; i < 3; i++)
         {
             int spell = i < _book.FormAbilities.Length ? _book.FormAbilities[i] : -1;
