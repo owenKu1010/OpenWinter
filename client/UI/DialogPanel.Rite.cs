@@ -319,7 +319,7 @@ public partial class DialogPanel
         label.AddThemeColorOverride("default_color", kind == ReplyKind.Normal ? Palette.Text : Palette.TextSecondary);
         label.Text = Markup(text);
         row.AddChild(label);
-        tablet.GuiInput += e => { if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) chosen(); };
+        tablet.GuiInput += e => { if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } && RiteSettled) chosen(); };
         return tablet;
     }
 

@@ -27,7 +27,7 @@ public static class ForkSoulBind
     /// <summary>Whether the creature's soul is held in a gem now (clearing the locals when it has gone free) or destroyed.</summary>
     public static bool IsBound(World w, GameObject corpse)
     {
-        if (corpse.Locals.Ints.GetValueOrDefault(LocalDestroyed) == 1) return true;
+        if (corpse.Locals.Ints.GetValueOrDefault(LocalDestroyed) == 1 || corpse.Locals.Ints.GetValueOrDefault(ForkElemBound.KeptLocal) == 1) return true;
         if (corpse.Locals.Ints.GetValueOrDefault(LocalBound) != 1) return false;
         if (Held(w, corpse)) return true;
         Release(corpse);

@@ -36,7 +36,7 @@ public sealed partial class CreatureCombatRules
             + DervishRules.DanceBonus(_w, a, s) + ForkRaceWords.DamageBonus(_w, this, a, s) + KensaiRules.LauncherDamage(a, Enhancement(a))
             + SoulbowRules.ArrowDamage(a, Enhancement(a), StrengthDamage(a, s))
             + HunterOfTheDeadRules.SmiteDamage(a) + Prc35Rules.SniperDamage(a) + AntiPaladinRules.Slaughter(a) + SavantForm.Mastery(a)
-            + ManAtArmsRules.Prowess(a) + ManAtArmsRules.FocusedStrike(a, PowerAttackPenalty(a));
+            + ManAtArmsRules.Prowess(a) + ManAtArmsRules.FocusedStrike(a, PowerAttackPenalty(a)) + HookDamage(a, critical);
         if (a.Ranged && Has(c, CombatK.FeatPointBlankShot) && a.Distance <= RF("POINT_BLANK_SHOT_MAX_RANGE", 5f))
             perRoll += RI("POINT_BLANK_SHOT_DAMAGE_BONUS", 1);
 
@@ -48,6 +48,8 @@ public sealed partial class CreatureCombatRules
             d.WeaponRoll += rolled;
             d.Add(baseType, rolled + perRoll);
             foreach (var (typed, amount) in ForkBonuses.TypedDamage(_w, c, a, a.Dice)) d.Add(typed, amount);   // request 451: "Damage|Melee,As:Fire"
+            if (m == 0)
+                foreach (var (type, amount) in ForkNaturalEnergy.Hit(_w, c, a.Weapon, a.CreatureWeapon, a.Dice)) d.Add(type, amount);   // request 643
             // Tabletop rules (DMG p.224): a property's extra dice (flaming's 1d6) are rolled once, not per multiplier;
             // its flat amounts still multiply. The classic rules roll them all again, as the original does.
             bool flatOnly = pnp && m > 0;
@@ -78,7 +80,9 @@ public sealed partial class CreatureCombatRules
         if (a.ExtraDice != null) foreach (var (count, die) in a.ExtraDice) d.Add(baseType, a.Dice.Roll(count, die));
         if (a.ExtraFlat > 0) d.Add(baseType, a.ExtraFlat);
         if (ForkRaceWords.ExtraDice(_w, this, a) is > 0 and var wordDice) d.Add(baseType, a.Dice.Roll(wordDice, 6));
-        foreach (var (count, faces, type) in ForkPrecision.Dice(_w, this, a)) d.Add(type != 0 ? type : baseType, a.Dice.Roll(count, faces));   // request 393 (E23)
+        bool precise = d.Sneak > 0;
+        foreach (var (count, faces, type) in ForkPrecision.Dice(_w, this, a)) { d.Add(type != 0 ? type : baseType, a.Dice.Roll(count, faces)); precise = true; }   // request 393 (E23)
+        if (precise && ForkBonuses.Extra(_w, c, "PrecisionDamage") is > 0 and var keen) d.Add(baseType, keen);   // request 630: once a blow
         if (OccultSlayerRules.BondStrikes(_w, a)) d.Add(baseType, a.Dice.Roll(1, 6));
         KensaiRules.ExtraDamage(a, d, baseType, critical, critical ? Math.Max(1, Critical(a).Multiplier) : 1);
 
@@ -86,9 +90,14 @@ public sealed partial class CreatureCombatRules
         int penalty = 0;
         foreach (var p in Props(a, source)) if (p.Type == CombatK.IpDecreasedDamage) penalty += Math.Abs(Value(p));
         penalty += OpenWinter.Game.Rules.ForkMaterial.DamageCut(_w, source);   // request 532: alchemical silver
-        penalty -= OpenWinter.Game.Rules.ForkMaterial.DmgMod(_w, source) + OpenWinter.Game.Rules.ForkElemBound.Ground(_w, source, a.Attacker, a.Target).Damage;   // request 581: bronze, bone, stone ... DmgMod (negative takes damage off)
+        penalty -= OpenWinter.Game.Rules.ForkMaterial.DmgMod(_w, source) + OpenWinter.Game.Rules.ForkElemBound.Ground(_w, source, a.Attacker, a.Target).Damage
+            + OpenWinter.Game.Rules.ForkElemBound.Water(_w, source, a.Attacker, a.Target).Damage;   // request 581: bronze, bone, stone ... DmgMod (negative takes damage off)
         foreach (var extra in OpenWinter.Game.Rules.ForkMaterial.DmgAdd(_w, source, baseType))   // requests 580, 581: DmgAdd (blue ice slashing +1, hellfrost 1d6 cold ...)
             d.Add((extra.Type & CombatK.PhysicalDamage) != 0 ? baseType : extra.Type, extra.Dice > 0 ? a.Dice.Roll(extra.Dice, extra.Faces) : extra.Flat);
+        foreach (var extra in OpenWinter.Game.Rules.ForkElemBound.DmgAdd(_w, source, baseType))   // request 582: the flaming of a burning weapon
+            d.Add((extra.Type & CombatK.PhysicalDamage) != 0 ? baseType : extra.Type, extra.Dice > 0 ? a.Dice.Roll(extra.Dice, extra.Faces) : extra.Flat);
+        // Request 636: a dragonfang weapon's point of its dragon's energy, unless the weapon already deals that energy.
+        if (OpenWinter.Game.Rules.ForkDragonCraft.FangEnergy(_w, source) is > 0 and var fang && !d.ByType.ContainsKey(fang)) d.Add(fang, 1);
         Reduce(d, baseType, penalty);
         foreach (var e in c.Effects)
             if (e.Type == CombatK.EffectDamageDecrease && EffectQueries.AppliesVersus(e, a.Target))
@@ -319,6 +328,17 @@ public sealed partial class CreatureCombatRules
         return 0;
     }
 
+    /// <summary>Request 630: granted damage that depends on how the blow is struck.</summary>
+    int HookDamage(AttackContext a, bool critical)
+    {
+        var c = a.Attacker;
+        int n = critical ? ForkBonuses.ToBlow(_w, ForkBonuses.CritDamageItem, a) : 0;
+        if (a.SpecialFeat == CombatK.FeatStunningFist) n += ForkBonuses.Extra(_w, c, "StunDamage");
+        if (SmiteDamage(a) > 0 || HunterOfTheDeadRules.SmiteDamage(a) > 0) n += ForkBonuses.Extra(_w, c, "SmiteDamage");
+        if (PowerAttackPenalty(a) is > 0 and var taken) n += Math.Min(taken, ForkBonuses.Extra(_w, c, "PowerAttackDamage"));
+        return n;
+    }
+
     int ModeDamage(AttackContext a)
     {
         var c = a.Attacker;
@@ -421,7 +441,9 @@ public sealed partial class CreatureCombatRules
         foreach (var e in a.Attacker.Effects)
         {
             if (e.Type != CombatK.EffectDamageIncrease || !EffectQueries.AppliesVersus(e, a.Target) || !ForkNextAttack.Fits(e, a.Target)) continue;
+            if (OpenWinter.Game.Rules.ForkDivineGift.NotForThis(e, a)) continue;
             if (added >= limit) break;
+            if (ForkBonusTypes.Calmed(_w, a.Attacker, e, ForkBonusTypes.Damage)) continue;
             int type = e.Ints[1];
             if (typing && ForkBonusTypes.OfEffect(_w, e, ForkBonusTypes.Damage) is { } btype)
             {

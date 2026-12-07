@@ -30,6 +30,9 @@ wr('fork_feat_move', ['Feat', 'Kind', 'Feet', 'Cond'], [
     (29066, 'Land', 10, ''),
     # 需求 613 剩余（ApiLevel 325）：水上行走（距离上限未做，Feet 只能写 1）、飞檐走壁 4 级 20 尺（6 级起每两级 +10 尺没有对应专长，未做）
     (29116, 'WaterWalk', 1, ''), (29040, 'WallRun', 20, ''),
+    # 德鲁伊复仇者健步如飞（UA）：同野蛮人，重甲时没有（重负也没有，引擎写不出「只有重负」）
+    (28937, 'Land', 10, 'armor:medium'),
+    (28854, 'Land', 10, 'armor:light;load:light'),   # 半身人图腾师 8 级（MoI）
 ])
 
 # 拥挤穿梭（City）：无视拥挤与轻度碎片（重度视为轻度这一点无法单列，Rubble 整个无视）
@@ -71,7 +74,8 @@ wr('fork_auraeffect', H, [
 ])
 # ---- 607 fork_rage（J3 盘点：fork_rage 各列是在标准狂暴 +4 Con／+2 Will／−2 AC 之上的增减）----
 wr('fork_rage', ['Feat', 'Str', 'Con', 'Will', 'AC', 'Fatigue', 'Duration', 'Trigger', 'Ref', 'AttackPenalty', 'ExtraAttack', 'Evasion'], [
-    (28501, 2, 0, 0, -1, 0, 0, '', 0, -1, 0, 0),   # 歌利亚野蛮人 1 级：狂暴时变大型：力量额外 +2、AC 与命中 −1（体型本身没变）
+    (28501, 2, 0, 0, -1, 0, 0, '', 0, -1, 0, 0),
+    (28861, 0, 0, 0, 0, 0, 2, 'Class:0:3', 0, 0, 0, 0),   # 野猪图腾（UA）：3 级起狂暴多 2 轮   # 歌利亚野蛮人 1 级：狂暴时变大型：力量额外 +2、AC 与命中 −1（体型本身没变）
 ])
 # ---- 606 第一批（J3 bcdccb10）----
 wr('fork_precision', ['Feat', 'Dice', 'Cond', 'Energy'], [
@@ -84,7 +88,10 @@ wr('fork_charge', ['Feat', 'Need', 'LevelClass', 'EachLevelFlat'], [
 # ---- 608（J3 盘点：专长给的减免＝fork_reduction Kind=feat）----
 wr('fork_reduction', ['Kind', 'Id', 'Amount', 'Bypass', 'Check'], [
     ('feat', 28522, 1, 'adamantine', ''),   # 奥术地缚（矮人术士）：DR 1/精金
-    ('feat', 28523, 2, 'adamantine', ''),   # 岩肤（歌利亚野蛮人）：DR 2/精金（10／13／16／19 级各 +2 没做）
+    ('feat', 28523, 2, 'adamantine', ''),
+    # 野猪图腾：野蛮人减免比正常高 1（7 级 2/-，之后每 3 级 +1）；引擎取最大值，所以逐档写总值
+    ('feat', 28517, 2, '-', ''), ('feat', 28862, 3, '-', ''), ('feat', 28863, 4, '-', ''), ('feat', 28864, 5, '-', ''), ('feat', 28865, 6, '-', ''),
+      # 岩肤（歌利亚野蛮人）：DR 2/精金（10／13／16／19 级各 +2 没做）
 ])
 # ---- 604（J2 说明：fork_spont 一列一个 To 法术）----
 # ---- 611／615 现有表可填的（J2：fork_magic Kind DC；fork_spellac）----
@@ -102,3 +109,15 @@ wr('fork_spont', ['Feat', 'Class', 'From', 'To', 'Level', 'ToSchool', 'ToDescrip
     (29074, 10, '', '', '', 'D', '', 'Wiz_Sorc'),   # 自发预言（法师）：法术位转成同级或更低的法师／术士表预言系法术
 ])
 print('manual13 完成')
+# ---- 607 狂战士之力（PHB2；J3 5defb86f 的 HPBelow）：现有生命低于 5×野蛮人等级时力量 +4、豁免 +2、AC -2；11、20 级力量再 +2、豁免再 +1。减免 2/- 与狂暴期间的行动限制没做 ----
+_HP = 'HPBelow:0:5'
+wr('fork_feat_grant', ['Feat', 'Item', 'Type', 'Amount', 'Cond'], [
+    # 606 剑刃之盾（PHB2；J3 603e0179）：两手各持轻型武器时 AC 盾牌加值 +2，之后每 5 级 +1（同类型只取最高）；原书要先用两把攻击过，这里持着就算
+    (29029, 'AC', 'shield', 2, 'TwoLight'), (29029, 'AC', 'shield', 3, 'TwoLight;Class:60:10'),
+    (29029, 'AC', 'shield', 4, 'TwoLight;Class:60:15'), (29029, 'AC', 'shield', 5, 'TwoLight;Class:60:20'),
+    (28519, 'Str', '', 4, _HP), (28519, 'AllSaves', '', 2, _HP), (28519, 'AC', '', -2, _HP),
+    (28519, 'Str', '', 2, _HP + ';Class:0:11'), (28519, 'AllSaves', '', 1, _HP + ';Class:0:11'),
+    (28519, 'Str', '', 2, _HP + ';Class:0:20'), (28519, 'AllSaves', '', 1, _HP + ';Class:0:20'),
+])
+# 614（J3）：图腾显现·狼（CC）生存检定 +2（技能行 39）
+wr('fork_feat_skill', ['Feat', 'Skill', 'Amount'], [(29058, 39, 2)])

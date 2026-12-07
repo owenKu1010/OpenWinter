@@ -19,10 +19,13 @@ for p in glob.glob('merged/fork_*.2da') + glob.glob('merged/cls_*.2da'):
         i = h.index('Variant')
         for x in r:
             if x[i] != '****': veff.add(x[i])
+for l in open('feat_cols.tsv', encoding='utf-8').read().splitlines()[1:]:   # feat.2da 分叉栏（ForkTrack 等）也算效果
+    eff.setdefault(l.split()[0], set()).add('feat_cols')
+eff.setdefault('28636', set()).add('A12 fork_inc_feat SHAPE')   # 效果表在魂能线（A12 850b7722），不在本线 merged
 feats = {l.split('\t')[0]: l.split('\t')[2] for l in open('merged/feats.tsv', encoding='utf-8').read().splitlines()[1:]}
 h, V = rd('merged/fork_variant.2da')
 if 'Restore' in h: i = h.index('Restore'); h = h[:i]; V = [r[:i] for r in V]
-EXTRA = ['TrapSense', 'LeaveOnSave', 'Companion', 'FoeStep', 'FoeBoost', 'FoeSkills', 'FoeEvery', 'FoeTypes', 'CompanionRow', 'CompanionList', 'ReplaceSpells', 'CastAbility', 'BonusAbility', 'PickTable', 'SkillAdd', 'SkillDrop', 'KnownTable', 'CastType', 'BabProg', 'Pick', 'DomainGive', 'SlotLoss', 'KnownLoss', 'UsesAdj', 'MonkAcLoss', 'WildSize', 'CompanionAdd', 'SetLocal']
+EXTRA = ['TrapSense', 'LeaveOnSave', 'Companion', 'FoeStep', 'FoeBoost', 'FoeSkills', 'FoeEvery', 'FoeTypes', 'CompanionRow', 'CompanionList', 'ReplaceSpells', 'CastAbility', 'BonusAbility', 'PickTable', 'SkillAdd', 'SkillDrop', 'KnownTable', 'CastType', 'BabProg', 'Pick', 'DomainGive', 'SlotLoss', 'KnownLoss', 'UsesAdj', 'MonkAcLoss', 'WildSize', 'CompanionAdd', 'SetLocal', 'TrapGuard', 'BreakStr', 'WallSlam']
 res = {}; rows = []
 for r in V:
     v = dict(zip(h, r))

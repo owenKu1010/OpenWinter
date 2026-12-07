@@ -1,3 +1,4 @@
+using OpenWinter.Aurora.Formats;
 using OpenWinter.Game.Objects;
 using OpenWinter.Game.Persistence;
 using OpenWinter.Game.Requests;
@@ -378,6 +379,40 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
     }
 
     /// <summary>
+    /// Request 592 StripKind: fork_template's StripKind ("SU;SP", or "NATURAL" for EX, SU and SP) takes away the creature's feats of those kinds, by
+    /// fork_featkind.2da (Feat, Kind), while it has the template; the feats the template itself gives (Feats) stay. Tabletop rules.
+    /// </summary>
+    public static bool Strips(World w, Creature c, int feat)
+    {
+        if (!c.Locals.Strings.ContainsKey(ListLocal) || !Combat.ForkClassRules.Pnp(w) || w.Resources.TwoDA(Table).RowCount == 0) return false;
+        TwoDA? kinds = null;
+        foreach (var label in Of(c))
+        {
+            if (Row(w, label) is not (>= 0 and var row) || Cell(w, row, "StripKind") is not { Length: > 0 } strip) continue;
+            if (List(Cell(w, row, "Feats")).Any(s => int.TryParse(s, out int own) && own == feat)) return false;
+            kinds ??= w.Resources.TwoDA(ForkPowerTheft.KindTable);
+            for (int r = 0; r < kinds.RowCount; r++)
+                if (kinds.GetInt(r, "Feat", -1) == feat && Covers(strip, kinds.Get(r, "Kind"))) return true;
+        }
+        return false;
+    }
+
+    /// <summary>Whether one of the creature's templates strips this kind (EX, SU or SP).</summary>
+    public static bool StripsKind(World w, Creature c, string kind)
+    {
+        if (!c.Locals.Strings.ContainsKey(ListLocal) || !Combat.ForkClassRules.Pnp(w) || w.Resources.TwoDA(Table).RowCount == 0) return false;
+        foreach (var label in Of(c))
+            if (Row(w, label) is >= 0 and var row && Covers(Cell(w, row, "StripKind"), kind)) return true;
+        return false;
+    }
+
+    static bool Covers(string strip, string kind)
+    {
+        kind = kind.Trim().ToUpperInvariant();
+        return kind is "EX" or "SU" or "SP" && List(strip).Any(s => s.Equals(kind, StringComparison.OrdinalIgnoreCase) || s.Equals("NATURAL", StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>
     /// Request 593 SkillAs: fork_template's SkillAs (a classes.2da row) names the class whose skill list a template's creature's skills follow: those are
     /// class skills for every class the creature has (the half-fiend's skills as an outsider's). Whether skill is one of them; false for the classic rules and no template.
     /// </summary>
@@ -724,6 +759,12 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
 
     // ------------------------------------------------------------------ effects
 
+    /// <summary>Creature local ints set only on the copy a legal-character replay levels up: it has no template effects of its own.</summary>
+    public const string ReplayAbilityPrefix = "OW_TEMPLATE_REPLAY_";
+
+    /// <summary>A score once the templates' lowest scores (AbilityMin) are counted: for feat and skill point rules that add to the base score.</summary>
+    public static int Floored(Creature c, int ability, int score) => Math.Max(AbilityFloor(c, ability), score);
+
     /// <summary>
     /// What the templates add to an ability score (their tagged ability effects, summed). A template is part of what the
     /// character is, so the sheet counts it as the character's own, white like the creature skin; only effects and items colour a score.
@@ -731,7 +772,7 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
     public static int AbilityBonus(World w, Creature c, int ability)
     {
         var k = EffectConstants.Of(w);
-        int inc = k["EFFECT_TYPE_ABILITY_INCREASE"], dec = k["EFFECT_TYPE_ABILITY_DECREASE"], sum = 0;
+        int inc = k["EFFECT_TYPE_ABILITY_INCREASE"], dec = k["EFFECT_TYPE_ABILITY_DECREASE"], sum = c.Locals.Ints.GetValueOrDefault(ReplayAbilityPrefix + ability);
         foreach (var e in c.Effects)
             if (e.Tag is { } tag && tag.StartsWith(EffectTagPrefix, StringComparison.Ordinal) && e.Ints.Length > 1 && e.Ints[0] == ability)
                 sum += e.Type == inc ? e.Ints[1] : e.Type == dec ? -e.Ints[1] : 0;
@@ -778,6 +819,7 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
             if (parts.Length == 2 && Banded(parts[1], hd) is > 0 and var amount && Constant(k, "DAMAGE_TYPE_", parts[0]) is { } type)
                 New("DAMAGE_RESISTANCE", type, amount, 0);
         }
+        foreach (var (type, amount) in SaveTypeMods(w, k, row)) New(amount > 0 ? "SAVING_THROW_INCREASE" : "SAVING_THROW_DECREASE", 0, Math.Abs(amount), type);   // request 649
         foreach (var name in List(Cell(w, row, "Immune")))
         {
             if (Constant(k, "IMMUNITY_TYPE_", name) is { } type) New("IMMUNITY", type);

@@ -23,7 +23,7 @@ public static class ForkSoulborn
     public static int Temp(World w, Creature c) =>
         c.Locals.Ints.GetValueOrDefault(TempLocal) is var n and > 0 && c.Locals.Floats.GetValueOrDefault(TempUntil) > w.GameTime ? n : 0;
 
-    static void Give(World w, Creature c, int amount, double seconds)
+    internal static void Give(World w, Creature c, int amount, double seconds)
     {
         c.Locals.Ints[TempLocal] = amount;
         float until = (float)(w.GameTime + seconds);

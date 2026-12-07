@@ -83,6 +83,7 @@ public sealed partial class ForkTemplates
         bool noFly = false;
         var speeds = new Dictionary<string, int>();
         var take10 = new List<string>();
+        int grapple = 0, tremor = 0;
         foreach (var label in Of(c))
         {
             if (Row(w, label) is not (>= 0 and var row)) continue;
@@ -97,6 +98,8 @@ public sealed partial class ForkTemplates
                 }
             if (Int(w, row, "Amphibious") == 1) locals["OW_WATERBREATH"] = 1;
             take10.AddRange(List(Cell(w, row, "Take10")));
+            grapple += Int(w, row, "Grapple");                       // request 649
+            tremor = Math.Max(tremor, Int(w, row, "Tremor"));
             hp += Int(w, row, "HPBonus") + Int(w, row, "HPPerHD") * hd + BySize(Cell(w, row, "HPBySize"), c.Size);
             if (Int(w, row, "HPPerHDCha") != 0)
                 hp += Math.Max(1, CreatureRules.AbilityModifier(w, c, NwRules.AbilityCha) * hd);
@@ -115,6 +118,9 @@ public sealed partial class ForkTemplates
         }
         foreach (var (local, feet) in speeds) locals[local] = Math.Max(feet, WasValue(c, local));   // never below what the creature had
         if (noFly) locals[ForkFlight.SpeedLocal] = 0;
+        if (grapple != 0) locals[Combat.CombatSystem.BonusLocal] = WasValue(c, Combat.CombatSystem.BonusLocal) + grapple;
+        if (tremor > 0) locals[ForkBurrow.TremorLocal] = Math.Max(tremor, WasValue(c, ForkBurrow.TremorLocal));
+        SyncBonuses(w, c);
         if (take10.Count > 0) SyncTake10(c, take10); else SyncTake10(c, null);
         bool changed = Put(c, HitPointsLocal, hp);
         changed |= Put(c, FlyMulLocal, flyMul);

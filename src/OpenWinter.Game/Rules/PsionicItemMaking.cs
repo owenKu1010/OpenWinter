@@ -16,9 +16,11 @@ namespace OpenWinter.Game.Rules;
 /// </summary>
 public static class PsionicItemMaking
 {
-    public enum Kind { Stone, Dorje, Tattoo }
-    public static readonly string[] FeatLabels = ["ZH_ImprintStone", "ZH_CraftDorje", "ZH_ScribePsiTattoo"];
-    static readonly int[] MinManifester = [1, 5, 3], PerLevel = [25, 750, 50];
+    public enum Kind { Stone, Dorje, Tattoo, Seal }
+    // Psionic seal (灵印; Lords of Madness): a power of up to 3rd level in a mark, used once; level × manifester level × 50 gp, manifester level 7. Done as a
+    // thing carried and used like a tattoo; marks on doors and chests with their triggers, and spells put in a seal, are not done.
+    public static readonly string[] FeatLabels = ["ZH_ImprintStone", "ZH_CraftDorje", "ZH_ScribePsiTattoo", "ZH_CraftPsionicSeal"];
+    static readonly int[] MinManifester = [1, 5, 3, 7], PerLevel = [25, 750, 50, 50];
     public const int DorjeCharges = 50, TattooMaxLevel = 3;
 
     public sealed record Power(int Spell, int Level, int Class, int ManifesterLevel);
@@ -51,7 +53,7 @@ public static class PsionicItemMaking
     }
 
     static CraftKind Shell(Kind kind) => kind switch { Kind.Stone => CraftKind.Scroll, Kind.Dorje => CraftKind.Wand, _ => CraftKind.Potion };
-    static string Label(Kind kind) => kind switch { Kind.Stone => "Power stone", Kind.Dorje => "Dorje", _ => "Psionic tattoo" };
+    static string Label(Kind kind) => kind switch { Kind.Stone => "Power stone", Kind.Dorje => "Dorje", Kind.Seal => "Psionic seal", _ => "Psionic tattoo" };
 
     public static Plan Evaluate(World w, Creature maker, Kind kind, int spell)
     {
@@ -74,6 +76,7 @@ public static class PsionicItemMaking
             if (p.Level > TattooMaxLevel) why.Add($"A tattoo holds a power of level {TattooMaxLevel} at most.");
             if (!Combat.KensaiRules.AimsAtCreatures(w, spell)) why.Add("Only a power that aims at a creature can go in a tattoo.");
         }
+        if (kind == Kind.Seal && p.Level > TattooMaxLevel) why.Add($"A seal holds a power of level {TattooMaxLevel} at most.");
         if (ItemCreation.SpellRow(w, spell, ml) < 0) why.Add("This power can't be put into that item.");
         if (maker.Gold < q.Gold) why.Add($"You need {q.Gold} gold.");
         if (q.Xp > 0 && maker.Experience - q.Xp < ItemCrafting.XpFloor(w, maker)) why.Add($"You would lose a level; making it takes {q.Xp} XP.");
@@ -110,7 +113,7 @@ public static class PsionicItemMaking
     {
         var made = w.Inventory.CreateOn(j.Resref, maker, 1, "");
         if (made == null) { w.Output?.SendMessage(maker, "The item could not be finished."); return; }
-        var kind = int.TryParse(j.Props, out var n) && n is >= 0 and <= 2 ? (Kind)n : Kind.Stone;
+        var kind = int.TryParse(j.Props, out var n) && n is >= 0 and <= 3 ? (Kind)n : Kind.Stone;
         made.Properties.RemoveAll(p => p.Type == ItemRules.PropCastSpell);
         made.Properties.Add(new ItemProperty
         {

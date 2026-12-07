@@ -228,6 +228,7 @@ public static partial class ForkIncarnum
     {
         if (Active(w, c, Activated.Perfect) && Ability(w, c, s.Class, "PERFECT") > 0) return CapacityOf(w, c, s);
         if (Active(w, c, Activated.Embodiment) && (s.Links & Chakra.Totem) != 0) return 2 * s.Essentia;
+        if (MeldOf(w, s.Meld) is { } m && Infused(w, c).Equals(m.Label, StringComparison.OrdinalIgnoreCase)) return Math.Max(s.Essentia, CapacityOf(w, c, s));
         return s.Essentia;
     }
 }

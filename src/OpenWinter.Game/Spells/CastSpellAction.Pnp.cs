@@ -80,6 +80,7 @@ public sealed partial class CastSpellAction
     /// </summary>
     public bool WouldQuicken(World w, Creature c)
     {
+        if (ForkQuickBreath.Applies(w, c, Spell)) return true;   // request 643
         var slot = SpellSlots.Find(w, c, Spell, MetaMagic, Class, DomainLevel, Spontaneous, anyMetaInClass: FromPlayer);
         if (slot is { Kind: SlotKind.Ability, Ability.Swift: true }) return true;     // a swift granted ability (接口 242)
         if (slot is { Kind: SlotKind.Power }) return (slot.Options & (int)Rules.ForkPsionics.Option.Quicken) != 0;   // Quicken Power
@@ -87,7 +88,8 @@ public sealed partial class CastSpellAction
         int own = CreatureRules.SpellLevelFor(w, c, slot.Class, Spell);
         int free = QuickSpent(w, c) ? 0 : (slot.SpellLevel >= 0 ? ForkMetaMagic.AutoMeta(w, c, slot.SpellLevel) : 0)
             | ForkMetaMagic.PendingSudden(w, c, Spell, slot.Meta, slot.SpellLevel >= 0 ? slot.SpellLevel : own >= 0 ? own : SpellTable.Innate(w, Spell))
-            | ForkIncantatrix.PendingInstant(w, c, Spell, slot.Class, own >= 0 ? own : SpellTable.Innate(w, Spell), slot.Meta);
+            | ForkIncantatrix.PendingInstant(w, c, Spell, slot.Class, own >= 0 ? own : SpellTable.Innate(w, Spell), slot.Meta)
+            | (QuickSpent(w, c) ? 0 : ForkRuneCircleCasting.Quicken(w, c));
         return ((slot.Meta | free) & NwRules.MetaQuicken) != 0;
     }
 }

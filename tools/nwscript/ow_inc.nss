@@ -217,6 +217,8 @@ int OW_GrantSwiftStep(object oCreature);
 // oCreature runs away from oFrom for fSeconds whatever its player asks (the action queue is cleared every second and filled with the run; request 564 item 1:
 // Catatonia, fear that makes a player flinch). Ends early if it dies or leaves the area. Its local int OW_RETREAT_UNTIL says until when (world seconds). 1 done, 0 it can't be.
 int OW_ForceRetreat(object oCreature, object oFrom, float fSeconds);
+object OW_FindHazard(object oCreature, float fMetres);
+int OW_DriveIntoHazard(object oCreature, object oHazard, float fSeconds);
 
 // A creature below its death threshold dies now. Call it after lowering the creature's local int OW_DEATH_LOWER back (request 626 item 4: a soul meld taken away leaves it below
 // the threshold it has again). 1 it died, 0 not.
@@ -999,6 +1001,8 @@ int OW_PowerKnown(object oCreature, int nIndex);
 
 // The power level at which oCreature learnt nPower; -1 when it didn't.
 int OW_PowerLevelOf(object oCreature, int nPower);
+// 1 if the creature stands in a rune circle of that fork_runecircle label that works for it.
+int OW_InRuneCircle(object oCreature, string sLabel);
 
 // Takes nCount powers oCreature learnt from it FOR GOOD, picked at random among those of power level nLevel (0: any).
 // Returns how many it lost.
@@ -3257,6 +3261,15 @@ int OW_AstralEnd(object oLeader, string sResult = "dismissed");
 int OW_AstralProgress(object oLeader);
 int OW_AstralMemberCount(object oLeader);
 object OW_AstralMember(object oLeader, int nIndex);
+// Request 642 (tabletop rules). A polymorph into the creature blueprint sResRef: its Strength, Dexterity, Constitution, natural
+// armour, looks, size, type, sound set and creature weapons; an EffectPolymorph like any other (gear is put away). nMaxHD 0 = any;
+// fSeconds 0 = until removed. 0 done, 1 classic rules, 2 no such creature, 3 too many hit dice, 4 not allowed.
+int OW_PolymorphAs(object oCreature, string sResRef, int nMaxHD = 15, float fSeconds = 0.0);
+// A silver sword's blow on an astral traveller's silver cord, the damage rolled by the caller after its sunder attack: -1 no cord,
+// 0 the hardness (10) took it, 1 damaged, 2 thrown back into its body (Fortitude 13), 3 severed (20 hit points): dead.
+int OW_SilverCordHit(object oAttacker, object oTraveler, int nDamage);
+// An effect that takes away its bearer's own noises: footsteps and voice.
+effect OW_EffectMuteSounds();
 
 // ---------------------------------------------------------------------------------------------------------------
 // shadow walk (接口 597 item 13; PHB Shadow Walk and its psionic version; tabletop rules)
@@ -4430,6 +4443,14 @@ int OW_PowerKnown(object oCreature, int nIndex)
     return NWNXPopInt();
 }
 
+int OW_InRuneCircle(object oCreature, string sLabel)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushString(sLabel);
+    NWNXCall("NWNX_OpenWinter", "InRuneCircle");
+    return NWNXPopInt();
+}
+
 int OW_PowerLevelOf(object oCreature, int nPower)
 {
     NWNXPushObject(oCreature);
@@ -4716,6 +4737,24 @@ int OW_ForceRetreat(object oCreature, object oFrom, float fSeconds)
     NWNXPushObject(oFrom);
     NWNXPushFloat(fSeconds);
     NWNXCall("NWNX_OpenWinter", "ForceRetreat");
+    return NWNXPopInt();
+}
+
+// Request 642: the nearest marked danger (OW_CLIFF feet, OW_FIRE, OW_LAVA) within fMetres, and driving a creature into it.
+object OW_FindHazard(object oCreature, float fMetres)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushFloat(fMetres);
+    NWNXCall("NWNX_OpenWinter", "FindHazard");
+    return NWNXPopObject();
+}
+
+int OW_DriveIntoHazard(object oCreature, object oHazard, float fSeconds)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushObject(oHazard);
+    NWNXPushFloat(fSeconds);
+    NWNXCall("NWNX_OpenWinter", "DriveIntoHazard");
     return NWNXPopInt();
 }
 
@@ -7497,6 +7536,14 @@ int OW_TemplateCommand(object oCreature, int nWords)
     return NWNXPopInt();
 }
 
+// Request 582: the command of burning elemental armour: while it flares, melee strikers without reach burn. Returns the uses left today, -1 if it can't.
+int OW_ElemFlare(object oCreature)
+{
+    NWNXPushObject(oCreature);
+    NWNXCall("NWNX_OpenWinter", "ElemFlare");
+    return NWNXPopInt();
+}
+
 // Request 563 item 2: TRUE if oCreature can be teleported to lTo: it isn't anchored (a dimensional anchor, PRC_DISABLE_CREATURE_TELEPORT or
 // PRC_DimAnch) and no area bars it (PRC_DISABLE_TELEPORTATION_IN_AREA: bit 1 out of the area, bit 2 into it). Old engine: TRUE.
 int OW_CanTeleport(object oCreature, location lTo)
@@ -7742,6 +7789,59 @@ int OW_SlaMetaLeft(object oCreature, int nFeat)
     NWNXPushObject(oCreature);
     NWNXPushInt(nFeat);
     NWNXCall("NWNX_OpenWinter", "SlaMetaLeft");
+    return NWNXPopInt();
+}
+
+// Request 634: a feat taken several times has a slot for each time, each with its own ability and its own uses. How many slots oCreature has for nFeat (0 without it). ApiLevel 342.
+int OW_SlaMetaSlots(object oCreature, int nFeat)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nFeat);
+    NWNXCall("NWNX_OpenWinter", "SlaMetaSlots");
+    return NWNXPopInt();
+}
+
+// Sets the ability of slot nSlot (from 1). Returns 1 chosen; 0 also when another slot holds nSpell. OW_SlaMetaChoose takes the first empty slot (the last when all are full).
+int OW_SlaMetaChooseSlot(object oCreature, int nFeat, int nSlot, int nSpell)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nFeat);
+    NWNXPushInt(nSlot);
+    NWNXPushInt(nSpell);
+    NWNXCall("NWNX_OpenWinter", "SlaMetaChooseSlot");
+    return NWNXPopInt();
+}
+
+// The spell chosen in slot nSlot, -1 for none.
+int OW_SlaMetaChosen(object oCreature, int nFeat, int nSlot)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nFeat);
+    NWNXPushInt(nSlot);
+    NWNXCall("NWNX_OpenWinter", "SlaMetaChosen");
+    return NWNXPopInt();
+}
+
+// As OW_SlaMetaCast with the ability and uses of slot nSlot (OW_SlaMetaCast casts slot 1).
+int OW_SlaMetaCastSlot(object oCreature, int nFeat, int nSlot, object oTarget, int nCasterLevel, int nSpellLevel)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nFeat);
+    NWNXPushInt(nSlot);
+    NWNXPushObject(oTarget);
+    NWNXPushInt(nCasterLevel);
+    NWNXPushInt(nSpellLevel);
+    NWNXCall("NWNX_OpenWinter", "SlaMetaCastSlot");
+    return NWNXPopInt();
+}
+
+// The uses slot nSlot of nFeat has left today (OW_SlaMetaLeft is slot 1).
+int OW_SlaMetaLeftSlot(object oCreature, int nFeat, int nSlot)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushInt(nFeat);
+    NWNXPushInt(nSlot);
+    NWNXCall("NWNX_OpenWinter", "SlaMetaLeftSlot");
     return NWNXPopInt();
 }
 
@@ -8119,4 +8219,30 @@ int OW_HealAbilityDamage(object oCreature, int nAbility, int nPoints)
     NWNXCall("NWNX_OpenWinter", "HealAbilityDamage");
     if (NWNXPopInt() != OW_YES) return 0;
     return NWNXPopInt();
+}
+
+int OW_PolymorphAs(object oCreature, string sResRef, int nMaxHD = 15, float fSeconds = 0.0)
+{
+    NWNXPushObject(oCreature);
+    NWNXPushString(sResRef);
+    NWNXPushInt(nMaxHD);
+    NWNXPushFloat(fSeconds);
+    NWNXCall("NWNX_OpenWinter", "PolymorphAs");
+    return NWNXPopInt();
+}
+
+int OW_SilverCordHit(object oAttacker, object oTraveler, int nDamage)
+{
+    NWNXPushObject(oAttacker);
+    NWNXPushObject(oTraveler);
+    NWNXPushInt(nDamage);
+    NWNXCall("NWNX_OpenWinter", "SilverCordHit");
+    return NWNXPopInt();
+}
+
+effect OW_EffectMuteSounds()
+{
+    NWNXCall("NWNX_OpenWinter", "EffectMuteSounds");
+    if (NWNXPopInt() != OW_YES) return EffectVisualEffect(VFX_NONE);
+    return NWNXPopEffect();
 }

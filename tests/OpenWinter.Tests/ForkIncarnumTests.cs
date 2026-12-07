@@ -202,7 +202,13 @@ public class ForkIncarnumTests
 13 UndeadShaper 28213 UNDEAD **** **** **** 0 0
 14 Swiftness 28214 RECEPTACLE **** Reflex insight 0 1
 15 Swiftness2 28214 RECEPTACLE **** Will insight 0 1
-16 Insight 28215 PERMELD **** Fortitude insight 0 1");
+16 Insight 28215 PERMELD **** Fortitude insight 0 1
+17 ShapeSoulmeld 28226 SHAPE **** **** **** 0 0
+18 ShapeSoulmeld2 28227 SHAPE **** **** **** 0 0
+19 SkarnShape 28228 SHAPE List:77;Level:5;Ability:WIS **** **** 0 0
+20 Share 28229 SHARE **** **** **** 0 0
+21 Talent 28216 CONTAINER AS:10;IF:CROWN:PowerPoints:2 RunSpeed insight 0 5
+22 Meta 28217 CONTAINER **** **** **** 0 0");
         Table("fork_inc_adv", @"2DA V2.0
 
   Label Level Add
@@ -217,6 +223,58 @@ public class ForkIncarnumTests
         foreach (var (cls, level) in classes) pc.Classes.Add(new CreatureClass { Class = cls, Level = level });
         CreatureRules.EnsureInit(w, pc);
         return (f, w, pc);
+    }
+
+    [DataFact]
+    public void AnIncarnumFeatStandsForAnotherAndGivesMoreToOneWhoCanLinkTheChakra()   // request 630
+    {
+        var (f, w, pc) = Setup((Incarnate, 4)); using var _ = f;
+        Con(w, pc, 16);
+        pc.Feats.Add(28216);
+        Assert.Contains(10, ForkIncarnum.CountsAsFeats(w, pc));
+        var others = new Dictionary<string, int> { [ForkIncarnum.ContainerOf(28216)] = 1 };
+        Assert.Equal(ForkIncarnum.InvestError.None, ForkIncarnum.Invest(w, pc, [], others, spend: false).Error);
+        Assert.Equal(5, ForkBonuses.Extra(w, pc, "RunSpeed"));
+        Assert.Equal(2, ForkBonuses.Extra(w, pc, "PowerPoints"));      // a 4th-level incarnate links the crown
+    }
+
+    [DataFact]
+    public void ThePsycarnumAndMetamagicActsSpendWhatTheyShould()   // request 630
+    {
+        var (f, w, pc) = Setup((Incarnate, 4)); using var _ = f;
+        Con(w, pc, 16);
+        var source = new MemorySource("hook acts");
+        source.Set(ResKey.Of("fork_meld_act", ResType.TwoDA), Encoding.ASCII.GetBytes(
+            "2DA V2.0\r\n\r\n  Label Name Meld When Shape Faces Flat Per Damage Save Feet FeetPer Action Cooldown Target Spell Status Rounds\r\n" +
+            "0 Blade Blade F28216 ESSENTIA PSIBLADE 0 0 0 **** **** 0 0 Free **** **** **** **** ****\r\n" +
+            "1 Meta Meta F28217 ESSENTIA META 0 1 0 **** **** 0 0 Free **** **** 2 **** ****\r\n" +
+            "2 Fill Fill F28217 ALWAYS INFUSE 0 0 0 **** **** 0 0 Free **** **** **** **** ****\r\n"));
+        w.Resources.AddFirst(source);
+        w.Resources.ClearCaches();
+        pc.Feats.Add(28216);
+        pc.Feats.Add(28217);
+        var others = new Dictionary<string, int> { [ForkIncarnum.ContainerOf(28216)] = 1, [ForkIncarnum.ContainerOf(28217)] = 1 };
+        Assert.Equal(ForkIncarnum.InvestError.None, ForkIncarnum.Invest(w, pc, [], others, spend: false).Error);
+
+        Assert.Equal(ForkIncarnum.ActError.NoFocus, ForkIncarnum.UseAct(w, pc, "Blade", null));
+        pc.Locals.Ints[OpenWinter.Game.Combat.ForkClassRules.PsionicFocusLocal] = 1;
+        Assert.Equal(ForkIncarnum.ActError.None, ForkIncarnum.UseAct(w, pc, "Blade", null));
+        Assert.False(PsionicFocus.Has(pc));
+        Assert.Equal(1, ForkIncarnum.TakePsiBlade(pc));
+        Assert.Equal(0, ForkIncarnum.TakePsiBlade(pc));
+
+        Assert.Equal(ForkIncarnum.ActError.None, ForkIncarnum.UseAct(w, pc, "Meta", null));
+        Assert.Equal(2, pc.Locals.Ints[ForkMetaMagic.SuddenLocal]);
+        ForkIncarnum.MetaSpent(w, pc, 2);                                       // a spell took it: the essentia is free again
+        Assert.False(ForkIncarnum.Others(pc).ContainsKey(ForkIncarnum.ContainerOf(28217)));
+
+        pc.Locals.Ints[OpenWinter.Game.Combat.ForkClassRules.PsionicFocusLocal] = 1;
+        string fill = "Fill:" + ForkIncarnum.ContainerOf(28216);
+        Assert.Contains(ForkIncarnum.Acts(w, pc), a => a.Label == fill);
+        int speed = ForkBonuses.Extra(w, pc, "RunSpeed");
+        Assert.Equal(ForkIncarnum.ActError.None, ForkIncarnum.UseAct(w, pc, fill, null));
+        Assert.Equal(5 * ForkIncarnum.OtherCapacity(w, pc), ForkBonuses.Extra(w, pc, "RunSpeed"));
+        Assert.True(ForkBonuses.Extra(w, pc, "RunSpeed") >= speed);
     }
 
     /// <summary>Sets the score the rules read (the test character's race adds its own adjustment to the stored one).</summary>
@@ -843,6 +901,107 @@ public class ForkIncarnumTests
         Assert.Equal(hp + 2, CreatureRules.HitPointBonus(w, pc));
         pc.Feats.Add(28208);
         Assert.Equal(hp + 2 + ForkIncarnum.Pool(w, pc), CreatureRules.HitPointBonus(w, pc));
+    }
+
+    [DataFact]
+    public void ExpandedSoulmeldCapacityIsChosenAtEachShapingAndAKeptSoulmeldLosesWhatItNoLongerHolds()
+    {
+        var (f, w, pc) = Setup((Incarnate, 6)); using var _ = f;
+        Con(w, pc, 18); Align(pc, 80, 50);
+        pc.Feats.Add(28204);                                                             // Expanded Soulmeld Capacity, once
+        ForkIncarnum.Rested(w, pc);
+        // Two chosen for a feat owned once: refused.
+        Assert.Equal(ForkIncarnum.ShapeError.Expanded, ForkIncarnum.Shape(w, pc,
+            [R(Helm, Incarnate, Chakra.Crown) with { Expanded = true }, R(Boots, Incarnate, Chakra.Feet) with { Expanded = true }]).Error);
+        // The second soulmeld chosen: it holds one more, the first does not.
+        Assert.True(ForkIncarnum.Shape(w, pc, [R(Helm, Incarnate, Chakra.Crown), R(Boots, Incarnate, Chakra.Feet) with { Expanded = true }]).Ok);
+        var melds = ForkIncarnum.ShapedMelds(pc);
+        int cap = ForkIncarnum.Capacity(w, pc, Incarnate);
+        Assert.Equal(cap, ForkIncarnum.CapacityOf(w, pc, melds[0]));
+        Assert.Equal(cap + 1, ForkIncarnum.CapacityOf(w, pc, melds[1]));
+        Assert.True(ForkIncarnum.IsExpanded(w, pc, melds[1]));
+        Assert.Equal(ForkIncarnum.InvestError.None, ForkIncarnum.Invest(w, pc, [0, cap + 1], spend: false).Error);
+        // The next day the feat goes on the other: the kept soulmeld keeps what it still holds.
+        ForkIncarnum.Rested(w, pc);
+        Assert.True(ForkIncarnum.Shape(w, pc, [R(Helm, Incarnate, Chakra.Crown) with { Expanded = true }, R(Boots, Incarnate, Chakra.Feet)]).Ok);
+        melds = ForkIncarnum.ShapedMelds(pc);
+        Assert.Equal(cap + 1, ForkIncarnum.CapacityOf(w, pc, melds[0]));
+        Assert.Equal(cap, melds[1].Essentia);
+        // Nothing chosen: the first soulmeld has it, as before.
+        ForkIncarnum.Rested(w, pc);
+        Assert.True(ForkIncarnum.Shape(w, pc, [R(Boots, Incarnate, Chakra.Feet), R(Helm, Incarnate, Chakra.Crown)]).Ok);
+        Assert.Equal(cap + 1, ForkIncarnum.CapacityOf(w, pc, ForkIncarnum.ShapedMelds(pc)[0]));
+    }
+
+    [DataFact]
+    public void ShapeSoulmeldShapesTheOneSoulmeldChosenForGoodAtHalfTheCharacterLevel()
+    {
+        const int Monk = 5;
+        var (f, w, pc) = Setup((Monk, 10)); using var _ = f;
+        Con(w, pc, 14);
+        int place = ForkIncarnum.FeatClassOf(28226);
+        pc.Feats.Add(28226);
+        Assert.Equal(0, ForkIncarnum.TotalMelds(w, pc));                                // nothing chosen yet
+        Assert.Equal([28226], ForkIncarnum.ShapeFeatsToChoose(w, pc));
+        Assert.True(ForkIncarnum.ChooseShapeMeld(w, pc, 28226, Helm));
+        Assert.False(ForkIncarnum.ChooseShapeMeld(w, pc, 28226, Boots));                // chosen for good
+        Assert.Empty(ForkIncarnum.ShapeFeatsToChoose(w, pc));
+        Assert.Equal(1, ForkIncarnum.TotalMelds(w, pc));
+        Assert.Equal(5, ForkIncarnum.MeldshaperLevel(w, pc, place));                    // half the character level
+        Assert.Equal(ForkIncarnum.BaseCapacity(pc), ForkIncarnum.Capacity(w, pc, place));
+        ForkIncarnum.Rested(w, pc);
+        Assert.Equal(ForkIncarnum.ShapeError.WrongClass, ForkIncarnum.Check(w, pc, [R(Boots, place, Chakra.Feet)]).Error);
+        Assert.Equal(ForkIncarnum.ShapeError.LinkChakra, ForkIncarnum.Check(w, pc, [R(Helm, place, Chakra.Crown, Chakra.Crown)]).Error);   // no class to link with
+        Assert.True(ForkIncarnum.Shape(w, pc, [R(Helm, place, Chakra.Crown)]).Ok);
+        Assert.Equal(Helm, Assert.Single(ForkIncarnum.ShapedMelds(pc)).Meld);
+        // Taken again: a new soulmeld.
+        pc.Feats.Add(28227);
+        Assert.False(ForkIncarnum.ChooseShapeMeld(w, pc, 28227, Helm));
+        Assert.True(ForkIncarnum.ChooseShapeMeld(w, pc, 28227, Boots));
+        Assert.Equal(2, ForkIncarnum.TotalMelds(w, pc));
+        // The skarn monk's: the soulborn's list, half the monk level, Wisdom for the DCs.
+        pc.Feats.Add(28228);
+        Assert.False(ForkIncarnum.ChooseShapeMeld(w, pc, 28228, Brow));                 // not on the soulborn's list
+        Assert.True(ForkIncarnum.ChooseShapeMeld(w, pc, 28228, Gauntlets));
+        SetScore(w, pc, NwRules.AbilityWis, 16);
+        int skarn = ForkIncarnum.FeatClassOf(28228);
+        Assert.Equal(5, ForkIncarnum.MeldshaperLevel(w, pc, skarn));
+        Assert.Equal(10 + 2 + CreatureRules.AbilityModifier(w, pc, NwRules.AbilityWis), ForkIncarnum.SaveDc(w, pc, skarn, 2));
+        // A chakra a feat opens (the skarn monk's arm, an OPEN row): the feat's soulmeld can be linked there.
+        Assert.Equal(Chakra.None, ForkIncarnum.LinkableChakras(w, pc, skarn));
+        pc.Feats.Add(28201);                                                             // opens the crown
+        Assert.Equal(Chakra.Crown, ForkIncarnum.LinkableChakras(w, pc, skarn));
+        Assert.Equal(1, ForkIncarnum.MaxLinks(w, pc, skarn));
+    }
+
+    [DataFact]
+    public void ShareSoulmeldGivesTheCompanionWithinFiveFeetTheSoulmeldsBonusesAtTheMastersOption()
+    {
+        var (f, w, pc) = Setup((Incarnate, 6)); using var _ = f;
+        Con(w, pc, 18); Align(pc, 80, 50);
+        int tumble = Skill(w, "Tumble");
+        var beast = new Creature { Master = pc.Id, AssociateType = NwRules.AssociateCompanion, RulesInitialised = true, BaseHitPoints = 10 };
+        w.Register(beast);
+        w.AddToArea(beast, pc.Area!, pc.Position + new System.Numerics.Vector3(1, 0, 0), 0, exact: true);
+        Assert.True(ForkIncarnum.Shape(w, pc, [R(Boots, Incarnate, Chakra.Feet)]).Ok);
+        var links = w.System<ForkIncarnumLinks>();
+        links.Reconcile(pc);
+        Assert.Equal(2, ForkBonuses.ToSkill(w, pc, tumble));
+        Assert.Equal(0, ForkBonuses.ToSkill(w, beast, tumble));                          // no feat: kept to the master
+        pc.Feats.Add(28229);
+        links.Reconcile(pc);
+        Assert.Equal(2, ForkBonuses.ToSkill(w, beast, tumble));                          // shared within 5 feet
+        ForkIncarnum.SetShareMelds(w, pc, false);
+        Assert.Equal(0, ForkBonuses.ToSkill(w, beast, tumble));                          // the master's option
+        ForkIncarnum.SetShareMelds(w, pc, true);
+        Assert.Equal(2, ForkBonuses.ToSkill(w, beast, tumble));
+        beast.Position = pc.Position + new System.Numerics.Vector3(6, 0, 0);
+        links.Reconcile(pc);
+        Assert.Equal(0, ForkBonuses.ToSkill(w, beast, tumble));                          // too far: lost until it comes back
+        beast.Position = pc.Position + new System.Numerics.Vector3(1, 0, 0);
+        links.Reconcile(pc);
+        Assert.Equal(2, ForkBonuses.ToSkill(w, beast, tumble));
+        Assert.Equal(2, ForkBonuses.ToSkill(w, pc, tumble));                             // the master keeps them too
     }
 
     [DataFact]

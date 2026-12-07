@@ -20,6 +20,10 @@ public static class ForkBonusTypes
 {
     public const string Table = "fork_bonus_type", ItemColumn = "ForkBonusType", Mark = "OW_BT:";
     public const string Ability = "Ability", Skill = "Skill", Save = "Save", Attack = "Attack", ArmorClass = "AC", Damage = "Damage", Speed = "Speed";
+    public const string Morale = "morale";
+
+    /// <summary>A morale bonus on a pacified creature: it doesn't count while that lasts (request 578 item 7).</summary>
+    public static bool Calmed(World w, Creature c, Effect e, string stat) => Combat.ForkPacified.Is(c) && OfEffect(w, e, stat) == Morale;
 
     static bool On(World w) => Combat.ForkClassRules.Pnp(w);
 

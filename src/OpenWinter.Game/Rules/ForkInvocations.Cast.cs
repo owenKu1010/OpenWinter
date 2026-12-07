@@ -198,7 +198,7 @@ public static class ForkInvocationsCast
         if (c.IsPC) w.Output?.SendMessage(c, text);
     }
 
-    static int DamageType(string name) => name.ToLowerInvariant() switch
+    internal static int DamageType(string name) => name.ToLowerInvariant() switch
     {
         "fire" => CombatK.DamageFire, "cold" => CombatK.DamageCold, "acid" => CombatK.DamageAcid, "negative" => CombatK.DamageNegative,
         "electrical" => CombatK.DamageElectrical, "sonic" => CombatK.DamageSonic, _ => CombatK.DamageMagical,
@@ -232,6 +232,7 @@ public static class ForkInvocationsCast
             int roll = w.System<Combat.CombatSystem>().Dice.Roll(plan.Dice, 6);
             int total = (n.Meta & NwRules.MetaMaximize) != 0 ? plan.Dice * 6 : roll;
             if ((n.Meta & NwRules.MetaEmpower) != 0) total += roll / 2;
+            if (c.Effects.Any(e => e.Tag == ForkDivineGift.Tag + ForkDivineGift.WildFrenzy)) total += 2;   // request 624: Wild Frenzy's +2 damage
             return total;
         }
 

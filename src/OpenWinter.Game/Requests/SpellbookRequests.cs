@@ -122,18 +122,15 @@ public static class SpellbookRequests
         var w = r.World; var pc = r.Player;
         int feat = r.Int("feat", -1), spell = r.Int("spell", PrcKnownControls.BlastSpell);
         if (!ForkInvocations.On(w) || !ForkRaceGaps.Tabletop(w) || !PrcKnownControls.IsNativeBlast(spell)) return;
-        int chosen = ForkSlaMeta.Chosen(pc, feat);
-        if (chosen < 0 && ForkSlaMeta.Choose(w, pc, feat, PrcKnownControls.BlastSpell)) chosen = PrcKnownControls.BlastSpell;
-        if (!PrcKnownControls.IsNativeBlast(chosen)) { w.Output?.SendMessage(pc, "This feat is chosen for another ability, not the eldritch blast."); return; }
+        int slot = ForkSlaMeta.SlotOf(w, pc, feat, PrcKnownControls.IsNativeBlast);
+        if (slot == 0 && ForkSlaMeta.EmptySlot(w, pc, feat) is > 0 and var empty && ForkSlaMeta.Choose(w, pc, feat, PrcKnownControls.BlastSpell, empty)) slot = empty;
+        if (slot == 0) { w.Output?.SendMessage(pc, "This feat is chosen for another ability, not the eldritch blast."); return; }
         var target = w.Get(r.Id("target"));
         var at = r.Element("pos") != null ? new Location(pc.Area.Id, r.Vec("pos"), 0) : target?.Location ?? pc.Location;
         int essence = pc.Locals.Ints.GetValueOrDefault(PrcKnownControls.Essence1);
         int level = PrcKnownLearning.Level(w, pc, ForkInvocationsClass.Warlock);
         int spellLevel = ForkInvocationsCast.PlanFor(w, pc, essence, spell)?.SpellLevel ?? 1;
-        // the feat keeps one choice: a shape of the blast is put in for this throw and the blast put back
-        if (spell != chosen) ForkSlaMeta.Choose(w, pc, feat, spell);
-        bool cast = ForkSlaMeta.Cast(w, pc, feat, target, at, level, spellLevel);
-        if (spell != chosen) ForkSlaMeta.Choose(w, pc, feat, chosen);
+        bool cast = ForkSlaMeta.Cast(w, pc, feat, target, at, level, spellLevel, slot, spell);   // the slot keeps the blast; this throw is the shape
         if (!cast) w.Output?.SendMessage(pc, "The metamagic throw failed: no uses left today, the blast too high a level (the essence or shape at most half your invoker level less 2, less 4 to quicken), or already quickened this round.");
     }
 
@@ -683,6 +680,9 @@ public static class SpellbookRequests
             return flat;
         }
         var list = CreatureRules.CasterLevelSources(w, c, cls).Select(x => new LevelSource("class", x.Source, x.Levels)).ToList();
+        // Practiced Spellcaster the engine already counted (SpellSlots.ClassCasterLevel): listed here, so PrcCasterLevel.Always doesn't add it again.
+        if (CreatureRules.PracticedSpellcaster(w, c, cls, CreatureRules.CasterLevel(w, c, cls), out _) is > 0 and var practiced)
+            list.Add(new LevelSource("practiced", "", practiced));
         if (mod != 0) list.Add(new LevelSource("mod", "", mod));
         return list;
     }

@@ -241,6 +241,7 @@ public static class ForkPsionics
         }
         total += InnatePoints(w, c) + (WildTalent(w, c) ? 2 : 0) + TalentPoints(w, c) + ClassBonusPoints(w, c);
         foreach (var lost in LostPowers(w, c)) total -= BaseCost(w, lost.Spell, lost.Level);
+        if (total > 0) total += ForkBonuses.Extra(w, c, "PowerPoints");   // request 630: Azure Talent, only on a reserve there already is
         return Math.Max(0, total);
     }
 
@@ -852,12 +853,15 @@ public static class ForkPsionics
         int augment2 = step2 > 0 ? Math.Max(0, Math.Min(c.Locals.Ints.GetValueOrDefault(LocalAugment2), most - cost - augment)) / step2 * step2 : 0;
         // A wild surge's levels augment for nothing (XPH p.33): only what goes past them is paid.
         int paid = cost + augment + augment2 - Math.Min(surge, augment + augment2);
+        // request 630: Midnight Augmentation; the focus can't pay for metapsionics at the same time
+        int cut = options == Option.None ? ForkIncarnum.AugmentCut(w, c, spell, level, augment + augment2 - Math.Min(surge, augment + augment2)) : 0;
+        paid -= cut;
         paid *= factor;
         if (cost > most || paid > PointsLeft(w, c)) return null;
         return new Spells.SpellSlot
         {
             Kind = Spells.SlotKind.Power, ClassIndex = classIndex, Class = cls, SlotLevel = level, SpellLevel = level,
-            CasterLevel = ml, Points = paid, Augment = augment, Augment2 = augment2, Choice = ChoiceOf(w, c, spell),
+            CasterLevel = ml, Points = paid, Augment = augment, Augment2 = augment2, AugmentCut = cut, AugmentSpell = spell, Choice = ChoiceOf(w, c, spell),
             Amount = AmountOf(w, c, spell, ml), Split = SplitOf(w, c, spell, ml), Script = powers.Get(row, "Script"), Options = (int)options, Overchannel = over, Surge = surge,
             LentPower = lent ? known : -1,
         };
@@ -918,6 +922,7 @@ public static class ForkPsionics
                 c.Locals.Touch("OW_PSI_SPLIT_" + ability);
             }
         }
+        if (power.AugmentCut > 0) ForkIncarnum.AugmentUsed(w, c, power.AugmentSpell);
         if (options != Option.None)
         {
             // The manifester's own focus first; the psicrystal's when there is none, or more feats than it pays for.

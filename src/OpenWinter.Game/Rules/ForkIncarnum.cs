@@ -42,7 +42,7 @@ public static partial class ForkIncarnum
 
     public static Book? BookOf(World w, int cls)
     {
-        if (!Enabled(w)) return null;
+        if (!Enabled(w) || IsFeatClass(cls)) return null;
         var t = w.Resources.TwoDA(Table);
         for (int row = 0; row < t.RowCount; row++)
             if (ClassOfRow(w, t, row) == cls)
@@ -134,6 +134,7 @@ public static partial class ForkIncarnum
     /// <summary>The level the creature counts as a meldshaper of this class: the class level, half of it for a soulborn, less its negative levels.</summary>
     public static int MeldshaperLevel(World w, Creature c, int cls)
     {
+        if (IsFeatClass(cls)) return ShapeFeatMeld(w, c, cls) >= 0 ? Math.Max(0, ShapeFeatLevel(w, c, cls) - ForkPsionics.NegativeLevels(c)) : 0;
         if (BookOf(w, cls) is not { } b) return 0;
         int level = Level(w, c, cls);
         return Math.Max(0, (b.Half ? level / 2 : level) - ForkPsionics.NegativeLevels(c));   // a negative level takes one off
@@ -145,8 +146,8 @@ public static partial class ForkIncarnum
     /// </summary>
     public static int MaxMelds(World w, Creature c, int cls)
     {
-        if (BookOf(w, cls) == null) return 0;
-        int table = Cell(w, c, cls, "MeldMax");
+        int table = IsFeatClass(cls) ? (ShapeFeatMeld(w, c, cls) >= 0 ? 1 : 0) : BookOf(w, cls) == null ? 0 : Cell(w, c, cls, "MeldMax");
+        if (table <= 0) return 0;
         return Math.Max(0, Math.Min(CreatureRules.AbilityScore(w, c, ConstitutionFor(w, c)) - 10, table));
     }
 
@@ -169,6 +170,7 @@ public static partial class ForkIncarnum
     /// </summary>
     public static int Capacity(World w, Creature c, int cls, bool totemLinked = false)
     {
+        if (IsFeatClass(cls)) return ShapeFeatMeld(w, c, cls) >= 0 ? BaseCapacity(c) + c.Locals.Ints.GetValueOrDefault(LocalCapacity) : 0;
         if (BookOf(w, cls) == null) return 0;
         int n = BaseCapacity(c) + c.Locals.Ints.GetValueOrDefault(LocalCapacity) + Cell(w, c, cls, "CapMeld");
         if (totemLinked) n += Cell(w, c, cls, "CapTotem");
@@ -179,11 +181,13 @@ public static partial class ForkIncarnum
     public static int TotemMeldshaperLevel(World w, Creature c, int cls) => MeldshaperLevel(w, c, cls) + Cell(w, c, cls, "TotemLevel");
 
     /// <summary>How many chakra links the class lets the creature have active at once.</summary>
-    public static int MaxLinks(World w, Creature c, int cls) => Cell(w, c, cls, "Links");
+    public static int MaxLinks(World w, Creature c, int cls) => IsFeatClass(cls) ? (LinkableChakras(w, c, cls) != Chakra.None ? 1 : 0) : Cell(w, c, cls, "Links");
 
     /// <summary>The chakras the class lets the creature link soulmelds to at its level.</summary>
     public static Chakra LinkableChakras(World w, Creature c, int cls)
     {
+        // Shape Soulmeld: linked to any chakra the creature can link (its classes' and the feats' opened ones, as the skarn monk's arm), where the soulmeld can be.
+        if (IsFeatClass(cls)) return ShapeFeatMeld(w, c, cls) < 0 ? Chakra.None : (ClassesOf(w, c).Aggregate(Chakra.None, (r, k) => r | LinkableChakras(w, c, k)) | FeatChakras(w, c, "OPEN")) & ~Chakra.Totem;
         if (BookOf(w, cls) is not { } b) return Chakra.None;
         int level = Level(w, c, cls);
         if (level <= 0) return Chakra.None;
@@ -197,5 +201,6 @@ public static partial class ForkIncarnum
 
     /// <summary>The save DC of a soulmeld's ability: 10 plus the essentia in it plus the class's ability modifier.</summary>
     public static int SaveDc(World w, Creature c, int cls, int essentia) =>
+        IsFeatClass(cls) ? 10 + essentia + CreatureRules.AbilityModifier(w, c, ShapeFeatAbility(w, c, cls)) :
         BookOf(w, cls) is { } b && b.Ability >= 0 ? 10 + essentia + CreatureRules.AbilityModifier(w, c, b.Ability == NwRules.AbilityCon ? ConstitutionFor(w, c) : b.Ability) : 10 + essentia;
 }

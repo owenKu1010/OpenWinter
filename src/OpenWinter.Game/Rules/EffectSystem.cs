@@ -68,6 +68,8 @@ public sealed partial class EffectSystem : IWorldSystem
     /// <summary>ApplyEffectToObject.</summary>
     public void Apply(Effect effect, int durationType, GameObject target, float duration)
     {
+        // Request 534: a goliath rage circle - the rage leaves no fatigue.
+        if (effect.Tag == ForkFatigue.RageFatigue && target is Creature raged && ForkRuneCircleCasting.Stands(_world, raged, "goliathrage")) return;
         if (!effect.IsValid || target.IsDestroyed || _world.System<ForkTimeStop>().Intercept(effect, durationType, target, duration)) return;
         var k = K;
         var leaves = effect.Leaves.Select(l => l.Copy(false)).ToList();
@@ -301,6 +303,12 @@ public sealed partial class EffectSystem : IWorldSystem
     bool AbilityDamageTaken(Effect e, Creature c)
     {
         if (e.Ints[0] is >= 0 and <= 2 && ForkUndeadTraits.Has(c, ForkUndeadTraits.PhysicalAbility)) return false;   // request 565 item 6
+        // Request 642 item 7: a weakened energy ability also does less ability damage.
+        if (e.Ints[1] > 0 && ForkEnergyDice.Lessen(_world, e.Creator, e.SpellId, e.Ints[1]) is var kept && kept < e.Ints[1])
+        {
+            e.Ints[1] = kept;
+            if (kept <= 0) return false;
+        }
         // Request 335: less of each ability damage (a lasting decrease) a creature has been granted.
         if (e.Ints[1] > 0 && e.DurationType == Inventory.ItemRules.DurationPermanent && ForkBonuses.AbilityDamageReduction(_world, c) is > 0 and var less)
         {
@@ -1245,7 +1253,7 @@ public sealed partial class EffectSystem : IWorldSystem
                 groups = groups.OrderBy(g => g.Effects.Any(x => x.SpellId == last) ? 1 : 0).ToList();
             foreach (var g in groups)
             {
-                if (OutOfReach(g.Effects, level) || (ForkBonuses.CasterLevelTake10(_world, _world.Get(e.Creator)) ? 10 : Random.Shared.Next(1, 21)) + level < 11 + g.Level + harder) continue;   // request 628: Arcane Mastery
+                if (OutOfReach(g.Effects, level) || (ForkBonuses.CasterLevelTake10(_world, _world.Get(e.Creator)) ? 10 : Random.Shared.Next(1, 21)) + level + (_world.Get(e.Creator) is Creature dispeller ? ForkBonuses.Extra(_world, dispeller, "Dispel") : 0) < 11 + g.Level + harder) continue;   // request 628: Arcane Mastery
                 // A dispelled polymorph stays listed until the creature changes back.
                 if (IsPolymorphLink(k, g.Effects)) DeferPolymorphEnd(target, target.Effects.Where(x => x.LinkId == g.Effects[0].LinkId).ToList(), due);
                 else RemoveLinks(target, g.Effects);

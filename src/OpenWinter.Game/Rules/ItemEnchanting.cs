@@ -34,7 +34,22 @@ public static class ItemEnchanting
 
     /// <summary>Whether this maker has any enchanting feat (or the rules don't ask for one): the radial offers Enchant.</summary>
     public static bool CanTry(World w, Creature maker) =>
-        !ItemCrafting.Current(w).NeedFeat || new[] { CraftKind.ArmsArmor, CraftKind.Ring, CraftKind.Wondrous }.Any(k => CreatureRules.HasFeat(w, maker, ItemCrafting.FeatOf(k)));
+        !ItemCrafting.Current(w).NeedFeat || new[] { CraftKind.ArmsArmor, CraftKind.Ring, CraftKind.Wondrous }.Any(k => HasMakingFeat(w, maker, k));
+
+    /// <summary>The psionic feats of the Expanded Psionics Handbook that stand in for a magic one: Craft Psionic Arms and Armor, Craft Universal Item (灵物).</summary>
+    public const string PsionicArmsFeat = "ZH_CraftPsionicArms", UniversalItemFeat = "ZH_CraftUniversalItem";
+
+    static string? PsionicLabel(CraftKind kind) => kind switch { CraftKind.ArmsArmor => PsionicArmsFeat, CraftKind.Wondrous => UniversalItemFeat, _ => null };
+
+    static bool HasPsionicFeat(World w, Creature maker, CraftKind kind) =>
+        PsionicLabel(kind) is { } label && w.Resources.TwoDA("feat").Find("LABEL", label) is >= 0 and var row && CreatureRules.HasFeat(w, maker, row);
+
+    public static bool HasMakingFeat(World w, Creature maker, CraftKind kind) =>
+        CreatureRules.HasFeat(w, maker, ItemCrafting.FeatOf(kind)) || HasPsionicFeat(w, maker, kind);
+
+    /// <summary>The best manifester level, 0 without psionic classes.</summary>
+    static int MakerManifesterLevel(World w, Creature maker) =>
+        ForkPsionics.On(w) ? ForkPsionics.ClassesOf(w, maker).Select(c => ForkPsionics.ManifesterLevel(w, maker, c)).DefaultIfEmpty(0).Max() : 0;
 
     public static bool NeedsMasterwork(World w, Item item) =>
         KindOf(w, item) == CraftKind.ArmsArmor && !Combat.OccultSlayerRules.IsMasterwork(w, item);
@@ -107,8 +122,10 @@ public static class ItemEnchanting
         if (after.Unpriced.Count > before.Unpriced.Count) why.Add("Some of these abilities have no price in the book and can't be made.");
 
         int makerCl = MakerCasterLevel(w, maker);
+        // a psionic crafter's manifester level counts as caster level for what her psionic feat makes (XPH: psionics and magic are transparent)
+        if (HasPsionicFeat(w, maker, kind)) makerCl = Math.Max(makerCl, MakerManifesterLevel(w, maker));
         int needCl = Math.Max(ItemCrafting.FeatCasterLevel(kind), after.CasterLevel);
-        if (s.NeedFeat && !CreatureRules.HasFeat(w, maker, ItemCrafting.FeatOf(kind))) why.Add("You don't have the feat to make this.");
+        if (s.NeedFeat && !HasMakingFeat(w, maker, kind)) why.Add("You don't have the feat to make this.");
         if (s.NeedCasterLevel && makerCl < needCl) why.Add($"This needs caster level {needCl}.");
         if (maker.Gold < q.Gold) why.Add($"You need {q.Gold} gold.");
         if (q.Xp > 0 && maker.Experience - q.Xp < ItemCrafting.XpFloor(w, maker)) why.Add($"You would lose a level; making it takes {q.Xp} XP.");

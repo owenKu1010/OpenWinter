@@ -697,6 +697,7 @@ public partial class OptionsView : VBoxContainer
         (Game.PnpRule.PartyCarry, "Party shares the load", "Not a tabletop rule. On: a player's carrying capacity also counts half of what each henchman could carry for its own Strength, as if they took some of the pack. Off: each carries only their own, as in the book."),
         // PnpRule.PartyLeadership (61) lives on zh-api until it is merged; the cast reads the same bit.
         (Game.PnpRule.PartyLeadership, "Leadership companions", "On: a player with the Leadership feat may bring one cohort and followers, as many and of the level the book's Leadership table gives for character level plus Charisma modifier (at most six in all unless the module says otherwise). Followers fight but gain no experience. Off: the module's own limit on companions."),
+        (Game.PnpRule.TempleRelicIdentify, "Temples identify relics", "On: a temple servant the module marks identifies a relic for 110 gold (the project's own price, not from the books). Your own Lore check still works."),
         (Game.PnpRule.KoboldRiteFast, "Shorter kobold rite fast", "On: the fast of a kobold's Dragon Rite or Greater Dragon Rite takes one game hour instead of nine days (three in great heat). The 24-hour trance is unchanged. Off: the book's length."),
         (Game.PnpRule.SpellSwap, "Spell exchange", "On: sorcerers, bards, favored souls and the like exchange one known spell only at the levels their class gives (a sorcerer at 4th and every even level), for one of the same level at least two levels below the highest they can cast. Off: one exchange of the same level at any level that brings new spells."),
         (Game.PnpRule.RestHours, "Rest takes eight hours", "On: when every player has finished resting, eight hours pass on the calendar. Off: a rest takes only the moment it lasts."),
@@ -731,6 +732,7 @@ public partial class OptionsView : VBoxContainer
         (Game.PnpRule.Climb, "Climbing rock faces", "On: anyone may climb rock faces and ledges by the Climb skill, and falls on a failed check. Off: only climbers (spiders, creatures with a climb speed) go there."),
         (Game.PnpRule.DruidArmour, "Druid's armour vows", "On: a druid (and the classes held to the same vows) loses divine spells and nature powers in metal armour or with a steel shield, and for 24 hours after taking it off. Off: they may wear any armour."),
         (Game.PnpRule.ArmourDonning, "Donning armour", "On: putting on body armour takes time by the rulebook (a minute for light, four minutes for medium and heavy, half with help, hastily with a penalty), and taking it off takes time too. Off: armour goes on and off at once."),
+        (Game.PnpRule.MassiveDamage, "Massive damage", "On: a single blow of 50 or more damage calls for a Fortitude save (DC 15) or the creature dies. Off: only hit points matter."),
         (Game.PnpRule.Sunder, "Sunder", "On: strike a weapon or shield to break it, and repair it later. Off: as PRC8 has it, or not there."),
         (Game.PnpRule.Trip, "Trip", "On: trip follows the tabletop rules. Off: PRC8's own trip."),
         (Game.PnpRule.Disarm, "Disarm", "On: disarm follows the tabletop rules. Off: PRC8's own disarm."),
@@ -753,7 +755,7 @@ public partial class OptionsView : VBoxContainer
         ("Survival and time", [Game.PnpRule.Survival, Game.PnpRule.RestHours, Game.PnpRule.CampaignTime]),
         ("Planes", [Game.PnpRule.PlaneTraits]),
         ("Item creation", [Game.PnpRule.CraftXp, Game.PnpRule.CraftCasterLevel, Game.PnpRule.CraftFeat, Game.PnpRule.CraftGold, Game.PnpRule.CraftTime, Game.PnpRule.CraftTools]),
-        ("Convenience", [Game.PnpRule.PartyCarry, Game.PnpRule.PartyLeadership, Game.PnpRule.KoboldRiteFast, Game.PnpRule.ArmourDonning]),   // PartyXpFull joins when it has a number; not book rules: trade-offs the player may take
+        ("Convenience", [Game.PnpRule.PartyCarry, Game.PnpRule.PartyLeadership, Game.PnpRule.KoboldRiteFast, Game.PnpRule.ArmourDonning, Game.PnpRule.TempleRelicIdentify, Game.PnpRule.MassiveDamage]),   // PartyXpFull joins when it has a number; not book rules: trade-offs the player may take
     ];
 
     // The PnP sub-rules page (F8 2026-12-06, the user: too much to scroll once the finer rules joined it): one heading at a
@@ -1039,7 +1041,7 @@ public partial class OptionsView : VBoxContainer
         {
             ["format"] = RulesFormat, ["version"] = 1,
             ["chargen"] = g.PnpCharGenRule, ["turnRules"] = _work.Interface.TurnRules, ["looseRecovery"] = _work.Interface.LooseManeuverRecovery,
-            ["armorBonus"] = g.PnpArmorBonus, ["critNoStack"] = g.PnpCritNoStack, ["hasteNoDoubleCast"] = g.HasteNoDoubleCast, ["neutralCleric"] = g.NeutralClericsInflict, ["pnpOff"] = g.PnpOff, ["pnpOff2"] = g.PnpOff2, ["systems"] = g.Systems,
+            ["armorBonus"] = g.PnpArmorBonus, ["critNoStack"] = g.PnpCritNoStack, ["itemNoStack"] = g.PnpItemNoStack, ["hasteNoDoubleCast"] = g.HasteNoDoubleCast, ["neutralCleric"] = g.NeutralClericsInflict, ["pnpOff"] = g.PnpOff, ["pnpOff2"] = g.PnpOff2, ["systems"] = g.Systems,
             ["expertise"] = g.PnpExpertise, ["powerAttack"] = g.PnpPowerAttack, ["prcSwitches"] = g.PrcSwitches, ["racialHitDice"] = g.RacialHitDice,
         }));
         _status.Text = "The rules are on the clipboard.";
@@ -1063,6 +1065,7 @@ public partial class OptionsView : VBoxContainer
             _work.Interface.LooseManeuverRecovery = Is("looseRecovery", _work.Interface.LooseManeuverRecovery);
             g.PnpArmorBonus = Is("armorBonus", g.PnpArmorBonus);
             g.PnpCritNoStack = Is("critNoStack", g.PnpCritNoStack);
+            g.PnpItemNoStack = Is("itemNoStack", g.PnpItemNoStack);
             g.HasteNoDoubleCast = Is("hasteNoDoubleCast", g.HasteNoDoubleCast);
             g.NeutralClericsInflict = Is("neutralCleric", g.NeutralClericsInflict);
             int Bits(string key, int now, int mask) =>   // a mask may use bit 31 (PlaneTraits), so no n >= 0 test

@@ -1,5 +1,7 @@
 using OpenWinter.Game.Inventory;
 using OpenWinter.Game.Objects;
+using OpenWinter.Aurora.Formats;
+using OpenWinter.Game.Scripting;
 
 namespace OpenWinter.Game.Rules;
 
@@ -9,15 +11,16 @@ namespace OpenWinter.Game.Rules;
 /// fork_elembound.2da, whose K2 columns here are Bonus, for a weapon, and Gold, for armour). A weapon's price is that of a bonus of the stated size
 /// (2,000 gp × bonus squared) on a masterwork weapon; an armour's price is the sum the book states. The maker pays half in gold, 1/25 in XP, a day for
 /// each 1,000 gp. Wants the feat Bind Elemental, the caster level of the property (9 or 11), and the spell Lesser Planar Binding for a weapon or Planar
-/// Binding for armour. Not done: the vehicles, the Charisma contest with the elemental (the spell stands in for it), the properties the engine can't give
-/// yet (they have no row until it can).
+/// Binding for armour. K2 columns besides: Light (1 = light weapons, rapiers and whips only), MakeSpells and MakeFeat (when the property is not made the usual way, Keeper's Fang), ItemSpells
+/// (<c>label:uses</c> a day, put on the item), Locals (<c>NAME:int</c> on the item, whirlwind armour's flight). A row naming a spell the game has none of is not offered. When the work is
+/// done the maker wins the elemental over with a Charisma check against its (d20 + Charisma modifier against d20); losing it costs another day (only where making takes time). Not done: the vehicles, becoming a whirlwind.
 /// </summary>
 public static class ElementBindMaking
 {
     public const string FeatLabel = "ZH_BindElemental";
     public const int WeaponBonusGold = 2000;
 
-    public sealed record Property(string Label, string Name, bool Armor, int Price, int CasterLevel);
+    public sealed record Property(string Label, string Name, bool Armor, int Price, int CasterLevel, bool Light, int[]? MakeSpells, string MakeFeat, List<(int Spell, int Uses)> ItemSpells, string Locals);
 
     public sealed record Plan(decimal Market, int MasterworkGold, int Gold, int Xp, int Days, int CasterLevel, List<int[]> Groups, List<int[]> Missing, List<string> Problems);
 
@@ -33,7 +36,14 @@ public static class ElementBindMaking
                 bool armor = t.Get(r, "Kind").Trim().Equals("armor", StringComparison.OrdinalIgnoreCase);
                 int price = armor ? t.GetInt(r, "Gold", 0) : t.GetInt(r, "Bonus", 0) is > 0 and var b ? b * b * WeaponBonusGold : 0;
                 if (price <= 0) continue;
-                list.Add(new Property(label, t.Get(r, "Name") is { Length: > 0 } n && n != "****" ? n : label, armor, price, t.GetInt(r, "CL", armor ? 11 : 9)));
+                bool known = true;
+                int Known(string name) { int row = int.TryParse(name, out var v) ? v : SpellRowOf(w, name); if (row < 0) known = false; return row; }
+                var make = Cell(t, r, "MakeSpells") is { Length: > 0 } ms ? ms.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(Known).ToArray() : null;
+                var onItem = Cell(t, r, "ItemSpells").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(x => x.Split(':'))
+                    .Select(x => (Known(x[0]), x.Length > 1 && int.TryParse(x[1], out var u) ? Math.Clamp(u, 1, 5) : 1)).ToList();
+                if (!known) continue;
+                list.Add(new Property(label, Cell(t, r, "Name") is { Length: > 0 } n ? n : label, armor, price, t.GetInt(r, "CL", armor ? 11 : 9),
+                    t.GetInt(r, "Light", 0) != 0, make, Cell(t, r, "MakeFeat"), onItem, Cell(t, r, "Locals")));
             }
         }
         catch (Exception) { list.Clear(); }
@@ -45,9 +55,14 @@ public static class ElementBindMaking
         w.Inventory.AllItems(maker).Where(i => !i.IsDestroyed && !ForkItemLock.Locked(i) && i.Locals.Strings.GetValueOrDefault(ForkElemBound.Local, "").Length == 0
             && ItemPricing.KindOf(w, i.BaseItem) is ItemPricing.ItemKind.Weapon or ItemPricing.ItemKind.Armor).ToList();
 
-    static bool HasFeat(World w, Creature maker)
+    static string Cell(TwoDA t, int row, string column) => Array.IndexOf(t.Columns, column) >= 0 && t.Get(row, column) is { } s && s != "****" ? s.Trim() : "";
+
+    /// <summary>A light weapon for finesse: a small or tiny one, a rapier or a whip.</summary>
+    static bool IsLight(World w, Item item) => item.BaseItem is 51 or 111 || w.Resources.TwoDA("baseitems").GetInt((int)item.BaseItem, "WeaponSize", 3) <= 2;
+
+    static bool HasFeat(World w, Creature maker, string own)
     {
-        int row = w.Resources.TwoDA("feat").Find("LABEL", FeatLabel);
+        int row = own.Length > 0 && int.TryParse(own, out var id) ? id : w.Resources.TwoDA("feat").Find("LABEL", own.Length > 0 ? own : FeatLabel);
         return row >= 0 && CreatureRules.HasFeat(w, maker, row);
     }
 
@@ -67,12 +82,14 @@ public static class ElementBindMaking
         var q = ItemCrafting.Cost(prop.Price, s);
         q = ItemCrafting.ForMaker(w, maker, q with { Gold = q.Gold + mw });
         int cl = ItemEnchanting.MakerCasterLevel(w, maker);
-        if (s.NeedFeat && !HasFeat(w, maker)) why.Add("You don't have the feat to make this.");
+        if (prop.Light && !IsLight(w, item)) why.Add("Only a light weapon, a rapier or a whip can take that elemental.");
+        if (s.NeedFeat && !HasFeat(w, maker, prop.MakeFeat)) why.Add("You don't have the feat to make this.");
         if (s.NeedCasterLevel && cl < Math.Max(9, prop.CasterLevel)) why.Add($"This needs caster level {Math.Max(9, prop.CasterLevel)}.");
         if (maker.Gold < q.Gold) why.Add($"You need {q.Gold} gold.");
         if (q.Xp > 0 && maker.Experience - q.Xp < ItemCrafting.XpFloor(w, maker)) why.Add($"You would lose a level; making it takes {q.Xp} XP.");
         var groups = new List<int[]>();
-        if (SpellRowOf(w, prop.Armor ? "Planar_Binding" : "Lesser_Planar_Binding") is >= 0 and var sp) groups.Add([sp]);
+        if (prop.MakeSpells != null) groups.AddRange(prop.MakeSpells.Select(x => new[] { x }));
+        else if (SpellRowOf(w, prop.Armor ? "Planar_Binding" : "Lesser_Planar_Binding") is >= 0 and var sp) groups.Add([sp]);
         var missing = groups.Where(g => !w.System<ItemCreationJobs>().CanCast(maker, g[0])).ToList();
         if (missing.Count > 0) why.Add("A spell it needs isn't at hand.");
         return new Plan(prop.Price, mw, q.Gold, q.Xp, q.Days, prop.CasterLevel, groups, missing, why);
@@ -107,13 +124,29 @@ public static class ElementBindMaking
         return true;
     }
 
-    /// <summary>The elemental is bound (the interface's check does it) and the weapon made masterwork when it wasn't.</summary>
+    /// <summary>The maker wins the elemental over; then it is bound (the interface's check does it) and the weapon made masterwork when it wasn't.</summary>
     public static void Finish(World w, Creature maker, ItemCreationJobs.Job j)
     {
         if (w.Get<Item>(j.Item) is not { } item) { w.Output?.SendMessage(maker, "The item being enchanted is gone."); return; }
+        var prop = Properties(w).FirstOrDefault(p => p.Label == j.Props);
+        // the Charisma contest with the elemental; losing it, the maker tries again after another day
+        if (j.Days > 0 && prop != null && prop.MakeSpells == null
+            && Random.Shared.Next(1, 21) + CreatureRules.Modifier(maker.Abilities[NwRules.AbilityCha]) < Random.Shared.Next(1, 21))
+        {
+            w.System<ItemCreationJobs>().Add(new ItemCreationJobs.Job
+            {
+                Maker = j.Maker, Kind = j.Kind, CasterLevel = j.CasterLevel, Days = 1, Done = 1, StartMs = w.Clock.TotalMs, Item = j.Item, Props = j.Props, Groups = j.Groups, MasterworkRow = j.MasterworkRow,
+            });
+            w.Output?.SendMessage(maker, "The elemental resists the binding; you try again tomorrow.");
+            return;
+        }
         ForkItemLock.Set(w, item, false);
         if (ForkElemBound.Bind(w, item, j.Props, j.CasterLevel) != ForkElemBound.Bound) { w.Output?.SendMessage(maker, "The item could not be finished."); return; }
-        ItemEnchanting.Apply(w, item, [], j.MasterworkRow, j.CasterLevel);
+        var daily = (prop?.ItemSpells ?? []).Select(x => (Row: ItemCreation.SpellRow(w, x.Spell, j.CasterLevel), x.Uses)).Where(x => x.Row >= 0)
+            .Select(x => new ItemProperty { Type = ItemRules.PropCastSpell, SubType = x.Row, CostTable = 3, CostTableValue = 7 + x.Uses, OnItem = true, CasterLevel = j.CasterLevel }).ToList();
+        ItemEnchanting.Apply(w, item, daily, j.MasterworkRow, j.CasterLevel);
+        foreach (var kv in (prop?.Locals ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(x => x.Split(':', 2)).Where(x => x.Length == 2 && int.TryParse(x[1], out _)))
+        { item.Locals.Ints[kv[0]] = int.Parse(kv[1]); item.Locals.Touch(kv[0]); }
         w.Output?.SendMessage(maker, "The item is finished.");
         w.Output?.Notify("craft-done", maker, new { spell = -1, kind = j.Kind }, maker);
     }

@@ -196,6 +196,20 @@ public static class ForkMaterial
 
     // ------------------------------------------------------------------ requests 580, 581, 584 (more of the material table)
 
+    /// <summary>
+    /// Request 581: damage reduction of armour by its material, the column <c>ArmorDr</c> ("1;2;3" for light, medium and heavy armour
+    /// by base AC 1-3, 4-5, 6 and up; one number for all). Overcome by nothing; doesn't add to other reduction. 0 for none.
+    /// </summary>
+    public static int ArmorDr(World w, Creature c)
+    {
+        if (w.ClassicRules || !c.Equipment.TryGetValue(EquipSlot.Chest, out var armour)) return 0;
+        var parts = Cell(w, armour, "ArmorDr").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        int ac = w.Inventory.Rules.BaseAC(armour);
+        if (parts.Length == 0 || ac <= 0) return 0;
+        int at = ac <= 3 ? 0 : ac <= 5 ? 1 : 2;
+        return int.TryParse(parts[Math.Min(at, parts.Length - 1)], out int dr) ? Math.Max(0, dr) : 0;
+    }
+
     static string Cell(World w, Item? item, string column)
     {
         if (item == null || w.ClassicRules || Sheet(w) is not { } table || Array.IndexOf(table.Columns, column) < 0) return "";
@@ -247,9 +261,12 @@ public static class ForkMaterial
     /// Requests 580, 581: <c>DmgAdd</c>, "type:amount;type:amount" extra damage of a weapon's material. Slashing, piercing or bludgeoning adds to the blow's own damage
     /// only when the weapon deals that kind (blue ice slashing +1); cold, fire, acid, electrical, sonic, divine, magical, negative are energy damage of that type; amount is a number or "NdM" (hellfrost 1d6 cold).
     /// </summary>
-    public static IEnumerable<Extra> DmgAdd(World w, Item? weapon, int weaponKinds)
+    public static IEnumerable<Extra> DmgAdd(World w, Item? weapon, int weaponKinds) => ParseDmgAdd(Cell(w, weapon, "DmgAdd"), weaponKinds);
+
+    /// <summary>A "type:amount;type:amount" cell read as extra damage (also fork_elembound's DmgAdd).</summary>
+    public static IEnumerable<Extra> ParseDmgAdd(string cell, int weaponKinds)
     {
-        foreach (var part in Cell(w, weapon, "DmgAdd").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        foreach (var part in cell.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
             int colon = part.IndexOf(':');
             if (colon <= 0) continue;

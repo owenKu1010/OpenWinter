@@ -87,6 +87,7 @@ public partial class EnchantWindow : Control
             case "schema-open": using (var d = JsonDocument.Parse(m.Json)) ShowSchema(d.RootElement); break;
             case "psi-open": using (var d = JsonDocument.Parse(m.Json)) ShowPsi(d.RootElement); break;
             case "special-open": using (var d = JsonDocument.Parse(m.Json)) ShowSpecial(d.RootElement); break;
+            case "temple-open": using (var d = JsonDocument.Parse(m.Json)) ShowTemple(d.RootElement); break;
             case "phylactery-open": ShowPhylactery(); break;
             case "skull-open": using (var d = JsonDocument.Parse(m.Json)) ShowSkull(d.RootElement); break;
             case "contingent-open": using (var d = JsonDocument.Parse(m.Json)) ShowContingent(d.RootElement); break;
@@ -238,7 +239,9 @@ public partial class EnchantWindow : Control
         _left.AddChild(CraftArt.Recipe("potion", UiLanguage.T("Make a power stone"), UiLanguage.T("A power you know, used once"), () => Session.Request("psi-open", new { kind = 0 })));
         _left.AddChild(CraftArt.Recipe("magic", UiLanguage.T("Make a dorje"), UiLanguage.T("A power you know, fifty charges"), () => Session.Request("psi-open", new { kind = 1 })));
         _left.AddChild(CraftArt.Recipe("potion", UiLanguage.T("Make a psionic tattoo"), UiLanguage.T("A power of up to 3rd circle that aims at a creature"), () => Session.Request("psi-open", new { kind = 2 })));
+        _left.AddChild(CraftArt.Recipe("magic", UiLanguage.T("Make a psionic seal"), UiLanguage.T("A power of up to 3rd circle in a mark, used once"), () => Session.Request("psi-open", new { kind = 3 })));
         _left.AddChild(CraftArt.Recipe("magic", UiLanguage.T("Make a special item"), UiLanguage.T("Items the books give one fixed way to make: the iceheart, the azure sigil"), () => Session.Request("special-open")));
+        _left.AddChild(CraftArt.Recipe("magic", UiLanguage.T("Command your armour to flare"), UiLanguage.T("Burning elemental armour only: flames hurt those who strike you"), () => Session.Request("elem-flare")));
         _left.AddChild(CraftArt.Recipe("cog", UiLanguage.T("Make a lich's phylactery"), UiLanguage.T("The vessel of a lich's life; needs caster level 11, 120,000 gold and 4,800 experience"), () => Session.Request("phylactery-open")));
         _left.AddChild(CraftArt.Recipe("potion", UiLanguage.T("Make a skull talisman"), UiLanguage.T("A spell in a runed skull; whoever breaks it is the spell's target"), () => Session.Request("skull-open")));
         _left.AddChild(CraftArt.Recipe("power", UiLanguage.T("Make a rod"), UiLanguage.T("Its powers come from the rod table"), () => Session.Request("rod-open")));
@@ -403,7 +406,7 @@ public partial class EnchantWindow : Control
             _right.AddChild(CraftArt.InkText(UiLanguage.T("Pick a spell on the left."), CraftArt.InkMuted, 14));
             return;
         }
-        string title = _mode == "special" ? _runeName : _mode == "phylactery" ? UiLanguage.T("Lich's phylactery") : _mode == "bind" ? UiLanguage.T("Elemental-bound item") : _mode == "rune" ? _runeName : _mode == "design" ? UiLanguage.T("Designed relic") : _mode == "relic" ? _relicName : _mode == "schema" ? UiLanguage.T("Minor schema") : _mode == "psi" ? UiLanguage.T(_psiKind == 1 ? "Dorje" : _psiKind == 2 ? "Psionic tattoo" : "Power stone") : _mode == "skull" ? UiLanguage.T("Skull talisman") : _mode == "contingent" ? UiLanguage.T("Contingent spell") : _mode == "staff" ? UiLanguage.T(_scepter ? "Scepter" : "Staff") : _mode == "charm" ? $"{KindLabel(_charmKind)}: {_charmSpell?.Name}" : _itemName;
+        string title = _mode == "special" ? _runeName : _mode == "phylactery" ? UiLanguage.T("Lich's phylactery") : _mode == "bind" ? UiLanguage.T("Elemental-bound item") : _mode == "rune" ? _runeName : _mode == "design" ? UiLanguage.T("Designed relic") : _mode == "relic" ? _relicName : _mode == "schema" ? UiLanguage.T("Minor schema") : _mode == "psi" ? UiLanguage.T(_psiKind == 1 ? "Dorje" : _psiKind == 2 ? "Psionic tattoo" : _psiKind == 3 ? "Psionic seal" : "Power stone") : _mode == "skull" ? UiLanguage.T("Skull talisman") : _mode == "contingent" ? UiLanguage.T("Contingent spell") : _mode == "staff" ? UiLanguage.T(_scepter ? "Scepter" : "Staff") : _mode == "charm" ? $"{KindLabel(_charmKind)}: {_charmSpell?.Name}" : _itemName;
         if (_quote is not { } q || (_mode == "item" ? _chosen.Count == 0 : _mode == "charm" ? false : _mode == "contingent" ? _contSpell < 0 : _mode == "skull" || _mode == "special" || _mode == "phylactery" || _mode == "psi" || _mode == "schema" || _mode == "relic" || _mode == "design" || _mode == "rune" || _mode == "bind" ? _contSpell < 0 : _picks.Count == 0))
         {
             ClearSlip();
@@ -839,6 +842,24 @@ public partial class EnchantWindow : Control
         BuildRight();
     }
 
+    // ------------------------------------------------------------------ a temple identifies relics
+
+    void ShowTemple(JsonElement d)
+    {
+        _mode = "temple"; _item = 0; _quote = null; _filter = ""; _contSpell = -1;
+        uint npc = d.GetProperty("npc").GetUInt32();
+        int fee = d.GetProperty("fee").GetInt32();
+        var items = d.GetProperty("items").EnumerateArray().Select(x => (Id: x.GetProperty("id").GetUInt32(), Name: x.GetProperty("name").GetString() ?? "")).ToList();
+        Frame(UiLanguage.T("Temple identification"), "magic");
+        _middle.AddChild(Ui.Text(UiLanguage.F("The temple identifies one relic for {0} gold. This price is not from the books.", fee), Ui.TextStyle.Caption, Palette.TextSecondary));
+        if (items.Count == 0) _left.AddChild(Ui.Text(UiLanguage.T("You carry no unidentified relic."), Ui.TextStyle.Caption, Palette.TextSecondary));
+        foreach (var it in items)
+        {
+            var item = it;
+            _left.AddChild(CraftArt.Line(item.Name, () => Session.Request("temple-identify", new { npc, item = item.Id }), chosen: false, badge: UiLanguage.F("{0} gp", fee)));
+        }
+    }
+
     // ------------------------------------------------------------------ a special item
 
     void ShowSpecial(JsonElement d)
@@ -907,6 +928,19 @@ public partial class EnchantWindow : Control
         tiers = string.Join(';', _designTiers.Select(t => $"{t.Slot}|{string.Join(',', t.Uses.Where(u => u.Value > 0).Select(u => $"{u.Key}:{u.Value}"))}|{string.Join(',', t.Abilities.Where(u => u.Value > 0).Select(u => $"{u.Key}:{u.Value}"))}")),
     };
 
+    // A choice the new slot no longer shows would still be sent, with nothing on screen to take it back.
+    void DropWhatTheSlotCannotHold(DesignTier tier)
+    {
+        foreach (var spell in tier.Uses.Keys.ToList())
+            if (tier.Slot < 5 || _spells.Any(x => x.Item1 == spell && x.Item3 > tier.Slot - 1)) tier.Uses.Remove(spell);
+        foreach (var code in tier.Abilities.Keys.ToList())
+        {
+            int max = _designCatalog.Where(x => x.Slot == tier.Slot && x.Code == code).Select(x => x.Max).FirstOrDefault();
+            if (max <= 0) tier.Abilities.Remove(code);
+            else tier.Abilities[code] = Math.Min(tier.Abilities[code], max);
+        }
+    }
+
     void DesignQuote()
     {
         _contSpell = _designItem != 0 ? 0 : -1;
@@ -956,7 +990,7 @@ public partial class EnchantWindow : Control
             for (int slot = 3; slot <= 8; slot++)
             {
                 int sl = slot;
-                var b = Ui.Button(UiLanguage.F("Slot {0}", sl) + (tier.Slot == sl ? "  ✓" : ""), () => { tier.Slot = sl; Fill(); DesignQuote(); });
+                var b = Ui.Button(UiLanguage.F("Slot {0}", sl) + (tier.Slot == sl ? "  ✓" : ""), () => { tier.Slot = sl; DropWhatTheSlotCannotHold(tier); Fill(); DesignQuote(); });
                 b.Alignment = HorizontalAlignment.Left;
                 tierBox.AddChild(b);
             }
@@ -980,11 +1014,19 @@ public partial class EnchantWindow : Control
                 int value = tier.Abilities.GetValueOrDefault(a.Code);
                 tierBox.AddChild(CraftArt.Line(a.Name, () => { tier.Abilities[a.Code] = (value + 1) % (a.Max + 1); Fill(); DesignQuote(); },
                     chosen: value > 0, badge: value > 0 ? $"+{value}" : $"≤{a.Max}"));
-                if (value > 0 && a.Text.Length > 0) tierBox.AddChild(Ui.Text(a.Text, Ui.TextStyle.Caption, Palette.TextSecondary));
+                if (value > 0 && a.Text.Length > 0) tierBox.AddChild(Wrapped(a.Text));
             }
         }
         Fill();
         BuildRight();
+    }
+
+    // A description in a narrow column: unwrapped it would stretch the column to the whole line.
+    static Label Wrapped(string text)
+    {
+        var label = Ui.Text(text, Ui.TextStyle.Caption, Palette.TextSecondary);
+        label.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        return label;
     }
 
     // ------------------------------------------------------------------ a relic
@@ -1010,7 +1052,7 @@ public partial class EnchantWindow : Control
                 var relic = _relics[i];
                 box.AddChild(CraftArt.Line(relic.Name, () => { _relicCode = relic.Code; _relicName = relic.Name; _contSpell = row; Fill(); Session.Request("relic-quote", new { relic = relic.Code }); },
                     chosen: _contSpell == row, badge: $"{relic.Price}"));
-                if (_contSpell == row && relic.Text.Length > 0) box.AddChild(Ui.Text(relic.Text, Ui.TextStyle.Caption, Palette.TextSecondary));
+                if (_contSpell == row && relic.Text.Length > 0) box.AddChild(Wrapped(relic.Text));
             }
         }
         Fill();
@@ -1054,7 +1096,7 @@ public partial class EnchantWindow : Control
         _psiKind = d.GetProperty("kind").GetInt32();
         _mode = "psi"; _item = 0; _quote = null; _filter = ""; _contSpell = -1;
         _spells = d.GetProperty("powers").EnumerateArray().Select(x => (x.GetProperty("spell").GetInt32(), x.GetProperty("name").GetString() ?? "", x.GetProperty("level").GetInt32())).ToList();
-        string title = _psiKind == 1 ? "Make a dorje" : _psiKind == 2 ? "Make a psionic tattoo" : "Make a power stone";
+        string title = _psiKind == 1 ? "Make a dorje" : _psiKind == 2 ? "Make a psionic tattoo" : _psiKind == 3 ? "Make a psionic seal" : "Make a power stone";
         Frame(UiLanguage.T(title), "potion");
         _left.AddChild(BackButton());
         var search = new LineEdit { PlaceholderText = UiLanguage.T("Search powers"), ClearButtonEnabled = true };

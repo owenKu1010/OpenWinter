@@ -796,6 +796,13 @@ public sealed partial class GameServer : IWorldOutput
             World.System<WorldObjects.TransitionService>().Click(pc, target);
             return;
         }
+        // 神殿代鉴定圣物: talking to a marked temple servant opens the page (only with the optional rule on).
+        if (talk && target is Creature servant && Rules.TempleIdentify.Offers(World, servant) && World.System<Players.ReactionFeed>().Of(servant, pc) != Players.ReactionFeed.Hostile)
+        {
+            pc.Actions.Add(new MoveAction { TargetObject = servant.Id, Run = true, Range = 2f });
+            Requests.EnchantRequests.OpenTemple(World, pc, servant);
+            return;
+        }
         // Like the original, clicking a creature that is hostile to you (by faction reputation and the PvP
         // setting) attacks it; anyone else is talked to.
         if (target is Creature { IsDead: false } foe && World.System<Players.ReactionFeed>().Of(foe, pc) == Players.ReactionFeed.Hostile)
@@ -1345,6 +1352,7 @@ public sealed partial class GameServer : IWorldOutput
                 _ => ObjectFlags.None,
             };
         }
+        if (Rules.ForkMuteSounds.Has(c)) flags |= ObjectFlags.Muted;   // request 642
         switch (Rules.ForkPlaneLayer.Of(World, c))   // 接口 330: shown see-through; its player sees the plane it is on
         {
             case Rules.ForkPlaneLayer.Ethereal: flags |= ObjectFlags.Translucent | ObjectFlags.EtherealView; break;

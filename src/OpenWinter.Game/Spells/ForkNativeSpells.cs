@@ -38,8 +38,20 @@ public static class ForkNativeSpells
         lock (_lock) _entries.TryGetValue(info.SpellId, out e);
         if (e == null || !ForkSystems.On(w, e.System)) return false;
         if (!PreCast(w, caster, info, ctx)) return true;   // the module's own spell hook stopped the cast: nothing for the script either
-        return e.Handler(new NativeSpell(w, caster, info, meta));
+        // Request 637: the caster level fork_magic adds (Kind CL), which PRC scripts get through PRC_CASTERLEVEL_ADJUSTMENT and so
+        // is not in the level of a cast otherwise. It stays on a cast the handler took (GetCasterLevel); a script that runs instead adds its own.
+        int plain = info.CasterLevel, bonus = info.NativeLevelAdded ? 0 : CasterLevelBonus(w, caster, info);
+        info.CasterLevel = plain + bonus;
+        info.NativeLevelAdded |= bonus != 0;
+        if (e.Handler(new NativeSpell(w, caster, info, meta))) return true;
+        if (bonus != 0) { info.CasterLevel = plain; info.NativeLevelAdded = false; }
+        return false;
     }
+
+    /// <summary>What fork_magic.2da's CL rows add to this cast; 0 for a spell from an item.</summary>
+    public static int CasterLevelBonus(World w, GameObject caster, SpellCastInfo info) =>
+        caster is Creature c && info.CastItem == GameObject.InvalidId
+            ? CreatureRules.ForkMagicBonus(w, c, CreatureRules.MagicCasterLevel, info.SpellId, casterLevel: info.CasterLevel) : 0;
 
     /// <summary>The module's spell hook (module string X2_S_UD_SPELLSCRIPT), which the PRC spell scripts ran at their start and a native
     /// handler would skip. Runs it with the caster as OBJECT_SELF; false when it asked to stop this cast by setting the module int
@@ -84,6 +96,47 @@ public sealed class NativeSpell
     public GameObject? Target => World.Get(Info.Target);
     public Location TargetLocation => Info.TargetLocation;
     public bool Widened => (Meta & ForkMetaMagic.Widen) != 0;
+
+    /// <summary>
+    /// Request 637: summons the creature of blueprint <paramref name="resref"/> for so many rounds at the target location, as
+    /// EffectSummonCreature does (it takes the place of the caster's summon unless OW_SUMMON_KEEP; Augment Summoning, fork_summon
+    /// and consecration count; Extend Spell doubles it). <paramref name="vfx"/> is the arrival effect (-1 none).
+    /// </summary>
+    public void Summon(string resref, int rounds, int vfx = -1) => SummonFor(resref, ScriptSeconds(rounds), vfx);
+
+    /// <summary>
+    /// As <see cref="Summon(string,int,int)"/> with the player picking from a list (blueprint, name shown); a caster that is no
+    /// player, or a list of one, gets the first. False for an empty list. A cancelled choice summons nothing.
+    /// </summary>
+    public bool Summon(IReadOnlyList<(string Resref, string Name)> options, int rounds, int vfx = -1, string prompt = "Summon which creature?")
+    {
+        if (options.Count == 0) return false;
+        float seconds = ScriptSeconds(rounds);
+        // the engine's own stretch (Extend with Empower or Maximize, Extended Summoning) only reaches what is applied during the cast
+        float later = ForkSummoning.Stretch(World, Caster, Info, Meta);
+        if (options.Count > 1 && Caster is Creature player
+            && ForkPrompt.Choose(World, player, prompt, options.Select(o => o.Name).ToList(), i =>
+            {
+                if (i >= 0 && i < options.Count && !player.IsDestroyed && !HitPoints.IsDead(player)) SummonFor(options[i].Resref, seconds * later, vfx);
+            }))
+            return true;
+        SummonFor(options[0].Resref, seconds, vfx);
+        return true;
+    }
+
+    float ScriptSeconds(int rounds) => Math.Max(1, rounds) * 6f * ((Meta & 2) != 0 && !ForkMetaMagic.EngineExtends(Meta) ? 2 : 1);
+
+    void SummonFor(string resref, float seconds, int vfx)
+    {
+        var k = Scripting.EffectConstants.Of(World);
+        var e = new Scripting.Effect { Type = k.SummonCreature, Creator = Caster.Id, SpellId = SpellId, CasterLevel = CasterLevel };
+        e.Strings[0] = resref;
+        e.Ints[0] = vfx;
+        e.Ints[1] = 1;
+        e.Ints[2] = -1;
+        var at = Info.TargetLocation.Area == GameObject.InvalidId ? Caster.Location : Info.TargetLocation;
+        World.System<EffectSystem>().ApplyAtLocation(e, k.Temporary, at, seconds);
+    }
 
     /// <summary>The target and the extra targets the caster picked.</summary>
     public IEnumerable<GameObject> Targets()

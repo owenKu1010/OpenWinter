@@ -291,6 +291,8 @@ public static class HitPoints
         if (total > 0) ForkConditions.TookDamage(world, target, world.Get(damager));
         // Hurt on a rock face: a Climb check or a fall (tabletop rules).
         if (!noDamage && total > 0 && target is Creature climber) { ForkClimb.TookDamage(world, climber); ForkBalance.TookDamage(world, climber); }
+        // Request 642: massive damage, asked once the blow has been dealt with.
+        if (!noDamage && target is Creature struck && ForkMassiveDamage.Applies(world, struck, hpLoss)) world.After(0, () => ForkMassiveDamage.Check(world, struck, damager, hpLoss));
 
         reported ??= dealt;
         CreatureRules.RecordDamage(target, world.Get(damager), reported);
@@ -506,6 +508,7 @@ public static class HitPoints
             c.LastKiller = killer;
             c.Locals.Floats[DiedAt] = (float)world.GameTime;   // 接口 197: how long it has been dead
             c.Locals.Touch(DiedAt);
+            ForkElemBound.Killed(world, c, killer);   // request 582: Keeper's Fang
             world.System<Players.FamiliarPossession>().ReleaseControl(c);
             // A creature that dies has at most -11 hit points (a player bled to exactly -10 reads -11 too: dyingfx).
             c.CurrentHitPoints = Math.Min(c.CurrentHitPoints, DeathThreshold(world, c) - 1);

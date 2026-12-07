@@ -1434,6 +1434,22 @@ public class ForkManeuversTests
     }
 
     [DataFact]
+    public void TheArmorSpikesSwitchShowsOnlyWithSpikedArmour()   // request 638
+    {
+        using var s = Feats();
+        var armour = s.Give(s.Pc, EquipSlot.Chest, s.Make(ForkArmorSpikes.ArmourBaseItem));
+        Assert.False(ForkArmorSpikes.HasMode(s.W, s.Pc));
+        Assert.False(OpenWinter.Game.Requests.AbilityRequests.SetMode(s.W, s.Pc, ForkArmorSpikes.Mode, true));
+        armour.Template.SetInt(OpenWinter.Game.Rules.ForkGear.SpikesField, 1);
+        Assert.True(OpenWinter.Game.Requests.AbilityRequests.SetMode(s.W, s.Pc, ForkArmorSpikes.Mode, true));
+        Assert.Equal(1, s.Pc.Locals.Ints[ForkArmorSpikes.Local]);
+        Assert.True(OpenWinter.Game.Requests.AbilityRequests.SetMode(s.W, s.Pc, ForkArmorSpikes.Mode, false));
+        Assert.False(ForkArmorSpikes.ModeOn(s.Pc));
+        s.Classic();
+        Assert.False(ForkArmorSpikes.HasMode(s.W, s.Pc));
+    }
+
+    [DataFact]
     public void ArmourSpikesAttackInTheOffHandAsALightPiercingWeaponEvenWithAShield()
     {
         using var s = Feats();
@@ -1461,6 +1477,35 @@ public class ForkManeuversTests
         Assert.True(OpenWinter.Game.Rules.ForkBonuses.Holds(s.W, s.Pc, "TwoLight"));
         s.Give(s.Pc, EquipSlot.RightHand, s.Make(1));                                       // longsword: not light
         Assert.False(OpenWinter.Game.Rules.ForkBonuses.Holds(s.W, s.Pc, "TwoLight"));
+    }
+
+    [DataFact]
+    public void MassiveDamageAsksFiftyOrMoreAndOnlyWhereTheRuleIsChosen()
+    {
+        using var s = Feats();
+        var foe = s.Foe(1.2f, 0);
+        Assert.False(OpenWinter.Game.Rules.ForkMassiveDamage.Applies(s.W, foe, 60));        // off unless chosen
+        s.W.Module.Locals.Ints[OpenWinter.Game.World.PnpOff3Variable] = 1 << (69 - 64);
+        Assert.True(OpenWinter.Game.Rules.ForkMassiveDamage.Applies(s.W, foe, 50));
+        Assert.False(OpenWinter.Game.Rules.ForkMassiveDamage.Applies(s.W, foe, 49));
+        foe.Locals.Ints[OpenWinter.Game.Rules.ForkMassiveDamage.ImmuneLocal] = 1;
+        Assert.False(OpenWinter.Game.Rules.ForkMassiveDamage.Applies(s.W, foe, 80));
+    }
+
+    [DataFact]
+    public void TheNearestMarkedDangerIsFoundAndHarmsOnArrival()
+    {
+        using var s = Feats();
+        var near = s.Foe(2f, 0);
+        Assert.Null(OpenWinter.Game.Combat.ForkHazards.Find(s.Pc, 20));                      // creatures are no dangers
+        var fire = new OpenWinter.Game.Objects.Waypoint { Position = s.Pc.Position + new System.Numerics.Vector3(3, 0, 0) };
+        s.W.Register(fire); s.W.AddToArea(fire, s.Pc.Area!, fire.Position, 0, exact: true);
+        fire.Locals.Ints[OpenWinter.Game.Combat.ForkHazards.FireLocal] = 1;
+        Assert.Same(fire, OpenWinter.Game.Combat.ForkHazards.Find(s.Pc, 20));
+        Assert.Null(OpenWinter.Game.Combat.ForkHazards.Find(s.Pc, 1));
+        int before = s.Pc.CurrentHitPoints;
+        OpenWinter.Game.Combat.ForkHazards.Harm(s.W, s.Pc, fire, (_, _) => 4);
+        Assert.Equal(before - 4, s.Pc.CurrentHitPoints);
     }
 
     [DataFact]

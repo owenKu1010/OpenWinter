@@ -63,7 +63,9 @@ public static class ForkClassRules
     {
         if (target is not Creature || skill < 0) return 0;
         string label = w.Resources.TwoDA("skills").Get(skill, "Label");
-        return ForkFavoredEnemy.SkillBonus(w, c, target, skill) + TableSkillBonus(w, c, target, label);
+        int hunted = ForkFavoredEnemy.SkillBonus(w, c, target, skill);
+        if (hunted > 0) hunted += Rules.ForkBonuses.Extra(w, c, "FavoredSkill");   // request 630: Azure Enmity
+        return hunted + TableSkillBonus(w, c, target, label);
     }
 
     /// <summary>
