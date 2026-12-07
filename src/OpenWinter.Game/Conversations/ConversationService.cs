@@ -279,7 +279,6 @@ public sealed class ConversationService : IWorldSystem
     {
         if (string.IsNullOrEmpty(resref)) resref = DefaultConversation(owner);
         if (string.IsNullOrEmpty(resref) || !pc.HasPlayer) return false;
-        if (resref.Equals(Rules.PrcRites.Base, StringComparison.OrdinalIgnoreCase) && Rules.ForkPrcConvs.Intercept(_world, pc)) return true;   // request 662
         var dialog = Load(resref);
         if (dialog == null) return false;
         if (_byPc.ContainsKey(pc.Id)) Stop(pc);

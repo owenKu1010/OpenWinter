@@ -4,29 +4,9 @@ using Xunit;
 
 namespace OpenWinter.Tests;
 
-/// <summary>Requests 662 and 663: a C# take-over of a PRC conversation, and the zombie template's columns.</summary>
-public class ForkRequest662Tests
+/// <summary>Request 663: the zombie template's columns.</summary>
+public class ForkRequest663Tests
 {
-    [DataFact]
-    public void ARegisteredPrcConversationIsTakenOverWhileItsSystemIsOn()
-    {
-        var (f, w, pc) = ForkTemplateMoreTests.Setup("  Label Kind\n0 Nothing 2\n");
-        using var _ = f;
-        int called = 0;
-        ForkPrcConvs.Register(ForkSystems.Templates, "test_conv_662", (_, _) => called++);
-        try
-        {
-            pc.Locals.Strings[PrcRites.ScriptLocal] = "test_conv_662";
-            w.Module.Locals.Ints[ForkSystems.Variable(ForkSystems.Templates)] = ForkSystems.Prc;
-            Assert.False(ForkPrcConvs.Intercept(w, pc));
-            w.Module.Locals.Ints[ForkSystems.Variable(ForkSystems.Templates)] = ForkSystems.New;
-            Assert.True(ForkPrcConvs.Intercept(w, pc));
-            Assert.Equal(1, called);
-            Assert.False(pc.Locals.Strings.ContainsKey(PrcRites.ScriptLocal));
-        }
-        finally { ForkPrcConvs.Unregister("test_conv_662"); }
-    }
-
     [DataFact]
     public void ATemplateCanWorsenFlyingKeepAFeatAndHalveNaturalArmour()
     {
