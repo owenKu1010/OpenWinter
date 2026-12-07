@@ -31,6 +31,7 @@
 | 282 | 需求 552（自发施法者的拟似领域，经典／PnP 都有）：新表 `fork_pseudodomain`（Class、Slots、Domains）。表里有行的、不准备法术的职业（术士式：已知法术）：每个能施放的法术环每天多 Slots 个（默认 1）领域法术位；表里的 Domains（domains.2da 行，`;` 隔开）加上玩家自己选的（生物字符串 `OW_PSDOM_<职业行号>`，`;` 隔开，由脚本或选择画面写）、职业变体给的额外领域，这些领域在某环的法术（domains.2da 的 Level_N，PnP 下 fork_dom_pnp 的）施放时才选，不必已知，用这一环的拟似领域位，用掉记在生物整数 `OW_PSDOM_USED_<职业>_<环>`，休息补满；超魔照常抬高所占的环（要对应环还有位）。准备型职业仍用牧师的领域位。没有新脚本函数；法术书画面的「领域法术」分页和剩余数显示没做（客户端）。需求 552、ApiLevel 282 |
 | 305 | 需求 565 第 8 项：`OW_EffectMinimizeNext(尺)` 加选填参数，同一次施放对带效果者周围这么多尺内所有生物也取最小。 |
 | 420 | 需求 563 第 19 项：`fork_casttime` 的 Skip＝1 快转（`OW_LongCastSkip`／`OW_LONGCAST_AUTO`）改用休息检查（附近没有敌对生物、该处没禁休息）代替“不在战斗”；中途被打断仍算失败、法术耗掉。灵能鉴定（14076）一天的显能时间照此：数据填 Seconds 86400、Skip 1。 |
+| 426 | 需求 564 第 14 项（星界莳）：生物整数 `OW_SOUL_DESTROYED`＝1 时灵魂已毁灭：任何复活效果与死亡面板的重生都被拒绝（沿用灵魂束缚的拒绝处，DM 仍可复活）。脚本在水晶形态被毁时设它。 |
 | 425 | 需求 564 第 15 项（反灵能力场）：被力场压住的变形在力场消失后重新套上时发 NWNX 事件 `OW_ON_SHAPE_RESUMED`（对象＝该生物；SPELL_ID、CREATOR）。重新套上的形体物品是新的，脚本合并上去的属性由订阅脚本再加一次。 |
 | 424 | 需求 563 第 13 项（能量适应）：NWNX 事件 `OW_ON_DAMAGE_ABSORBED`（无 BEFORE／AFTER，对象＝抗性挡下伤害的生物）：TYPE（DAMAGE_TYPE_* 位）、AMOUNT（挡下多少）、TAG（起作用的抗性效果 Tag，物品抗性为空）、DAMAGER；一击结算完才发。「与其他能量抗力取高不叠」本来就是：效果与物品抗性只取最高的一个来源。 |
 | 423 | 需求 563 第 12 项＝564 第 7 项（只 PnP，机遇再现）：引擎自己掷的属性检定也问 `OW_EffectRerollOnce`／`OW_EffectBonusOnce` 的「属性检定」种类：`OW_Check` 的属性检定、破门、屏气／溺水与口渴窒息的体质检定；绊摔、冲撞、践踏的对抗属性检定，输的一方可用重掷。擒抱检定不算属性检定。脚本自己掷的照旧用 `OW_TakeRerollOnce`。C#：`ForkOnceEffect.CheckPasses`。 |
@@ -2818,6 +2819,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_ON_ABILITY_DAMAGE` | NWNX 事件（无 BEFORE／AFTER），对象＝要受属性降低的生物：ABILITY、AMOUNT、SPELL_ID、CREATOR、DURATION_TYPE、SUB_TYPE、TAG。SkipEvent＝不落；SetEventResult 给数字＝改量（编号 290） |
 | `OW_ON_DAMAGE_ABSORBED` | NWNX 事件，对象＝抗性挡下伤害的生物：TYPE、AMOUNT、TAG、DAMAGER（需求 563-13，结算完才发） |
 | `OW_ON_SHAPE_RESUMED` | NWNX 事件，对象＝力场消失后变回形体的生物：SPELL_ID、CREATOR（需求 564-15） |
+| `OW_SOUL_DESTROYED` | 生物整数 1：灵魂毁灭，不能复活（DM 除外；需求 564-14） |
 | `OW_ON_SPELL_EMITTER` | NWNX 事件（无 BEFORE／AFTER），对象＝施法者：EMITTER、SPELL_ID、TARGET、TOUCH、TAG。跳过＝这次照常从施法者放 |
 | `OW_ON_SPELL_EMITTER_END` | NWNX 事件，对象＝施法者：EMITTER、TAG、REASON（used、expired、gone、cleared、replaced、far） |
 | `OW_ON_HELD_CHARGE` | NWNX 事件，对象＝持有者：CASTER、SPELL_ID、TARGET、TAG。跳过＝电荷继续握着 |
