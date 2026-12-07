@@ -37,6 +37,11 @@ public static partial class ForkBinding
 
     /// <summary>The creature local (int) that turns a TOGGLE power on.</summary>
     public const string LocalToggle = "OW_BND_TG_";
+    /// <summary>
+    /// The creature local (int) that is 1 while a TOGGLE power is both held and turned on (request 675): fork_auraeffect's Local column
+    /// names it (the prefix and the power's Label), so a vestige's aura goes with the pact and the switch.
+    /// </summary>
+    public const string LocalOn = "OW_BND_ON_";
 
     /// <summary>The powers the creature has now: of every pact, those its binder level reaches (and that want the sign shown, only while it shows).</summary>
     public static IEnumerable<(Pact Pact, Vestige Vestige, Ability Ability)> Powers(World w, Creature c)
@@ -100,6 +105,7 @@ public static partial class ForkBinding
         // The vestige's protection.
         var prot = ProtectionAt(BinderClassLevel(w, c));
         if ((prot & Protection.Fear) != 0) Add(SourcePrefix + "PROT/Fear", "Immune:Fear", "untyped", 1);
+        if ((prot & Protection.SlipperyMind) != 0) Add(SourcePrefix + "PROT/Slippery", "SlipperyMind", "untyped", 1);   // request 675
         if ((prot & Protection.LevelDrain) != 0) Add(SourcePrefix + "PROT/Drain", "Immune:NegativeLevel", "untyped", 1);
         if ((prot & Protection.Mind) != 0) Add(SourcePrefix + "PROT/Mind", "Immune:Mind", "untyped", 1);
         return (Merge(bonuses), effects);
@@ -118,8 +124,9 @@ public static partial class ForkBinding
     public static void Apply(World w, Creature c)
     {
         var (bonuses, effects) = Wanted(w, c);
-        // "HP" (pact augmentation's +5 hit points) waits on request 待J配號 (a maximum hit point item): left out until then.
-        ForkBonuses.Replace(w, c, SourcePrefix, bonuses.Where(g => g.Item != "HP").Select(g => (g.Source, g.Item, g.Type, g.Value)).ToList());
+        SyncOn(w, c);
+        // "HP" (pact augmentation's +5 hit points) is ForkBonuses' maximum hit point item (request 675).
+        ForkBonuses.Replace(w, c, SourcePrefix, bonuses.Select(g => (g.Source, g.Item, g.Type, g.Value)).ToList());
         var fx = effects.ToList();
         // the marker effects: one per pact
         foreach (var p in On(w) ? Pacts(c) : [])
@@ -220,6 +227,15 @@ public static partial class ForkBinding
         e.Creator = c.Id;
         e.Tag = EffectTag;
         return e;
+    }
+
+    /// <summary>Sets <see cref="LocalOn"/> for each TOGGLE power held and on, and clears it for the rest.</summary>
+    static void SyncOn(World w, Creature c)
+    {
+        var on = On(w) ? Powers(w, c).Where(x => x.Ability.Kind == "TOGGLE" && c.Locals.Ints.GetValueOrDefault(LocalToggle + x.Ability.Label) != 0)
+            .Select(x => LocalOn + x.Ability.Label).ToHashSet(StringComparer.Ordinal) : [];
+        foreach (var key in c.Locals.Ints.Keys.Where(k => k.StartsWith(LocalOn, StringComparison.Ordinal) && !on.Contains(k)).ToList()) c.Locals.Ints.Remove(key);
+        foreach (var key in on) c.Locals.Ints[key] = 1;
     }
 
     /// <summary>Turns a TOGGLE power on or off (only while it is the creature's).</summary>

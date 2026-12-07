@@ -44,13 +44,16 @@ public class ForkBindingTests
 1 Amon FireBreath Fire_Breath ACT **** CONE EBLd6 Fire Reflex Half 15 Standard 5 **** **** **** **** **** 2 **** ****
 2 Leraje Hide Hide PASSIVE Skill:Hide=competence=4 **** **** **** **** **** **** **** **** **** **** **** **** **** 1 **** ****
 3 Paimon Dex Dex PASSIVE Dex=untyped=EBL/2 **** **** **** **** **** **** **** **** **** **** **** **** **** 1 **** ****
-4 Paimon Haste Haste ACT **** SELF **** **** **** **** **** Swift DAY **** 1 **** **** **** 2 **** ****");
+4 Paimon Haste Haste ACT **** SELF **** **** **** **** **** Swift DAY **** 1 **** **** **** 2 **** ****
+5 Leraje Smite Smite ACT attack=CHA;damage=EBL NEXT **** **** **** **** **** Free 5 ONLY:Evil **** **** **** **** 1 **** ****
+6 Leraje Sadness Sadness TOGGLE **** **** **** **** **** **** **** **** **** **** **** **** **** **** 1 **** ****");
         Table("fork_pact_aug", @"2DA V2.0
 
   Label Name Item Type Amount
 0 Saves Saves AllSaves insight 1
 1 Initiative Initiative Initiative insight 2
-2 ResistFire ResistFire ER:Fire untyped 5");
+2 ResistFire ResistFire ER:Fire untyped 5
+3 HitPoints HitPoints HP untyped 5");
         Table("fork_binder", @"2DA V2.0
 
   Label Kind Ref Mech Arg
@@ -234,5 +237,28 @@ public class ForkBindingTests
         var (f, w, pc) = Setup((Binder, 6)); using var _ = f;
         w.Module.Locals.Ints[ForkSystems.Variable(ForkBinding.System)] = ForkSystems.Prc;
         Assert.Equal(ForkBinding.BindError.Off, ForkBinding.Begin(w, pc, 0, false));
+    }
+
+    [DataFact]
+    public void HitPointsSlipperyMindSmitesAndAurasUseRequest675()
+    {
+        var (f, w, pc) = Setup((Binder, 9)); using var _ = f;
+        Cha(w, pc, 14);
+        Bind(w, pc, 1, 20, augments: "HitPoints");               // Leraje
+        Assert.Equal(5, ForkBonuses.Total(w, pc, "HP") ?? 0);    // pact augmentation +5 hit points
+        Assert.True(ForkBonuses.SlipperyMind(w, pc));             // 9th: slippery mind
+
+        Assert.Equal(ForkBinding.ActError.None, ForkBinding.UseAct(w, pc, "Smite", null));
+        string tag = ForkBinding.NextTag("Smite", "ONLY:Evil");
+        Assert.Equal(2, pc.Effects.Count(e => e.Tag == tag));     // +2 attack (Cha 14), +9 damage, only against evil
+        Assert.True(OpenWinter.Game.Combat.ForkNextAttack.Is(pc.Effects.First(e => e.Tag == tag)));
+
+        Assert.True(ForkBinding.SetToggle(w, pc, "Sadness", true));
+        ForkBinding.Apply(w, pc);
+        Assert.Equal(1, pc.Locals.Ints.GetValueOrDefault(ForkBinding.LocalOn + "Sadness"));   // fork_auraeffect's Local
+        pc.Locals.Ints.Remove(ForkBinding.LocalCount);
+        ForkBinding.Apply(w, pc);
+        Assert.False(pc.Locals.Ints.ContainsKey(ForkBinding.LocalOn + "Sadness"));
+        Assert.Equal(0, ForkBonuses.Total(w, pc, "HP") ?? 0);
     }
 }
