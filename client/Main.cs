@@ -544,6 +544,7 @@ public partial class Main : Node3D
         Nui.ReplacedWith[UI.PrcNativeWindows.CharacterSheet] = w => UI.PrcNativeWindows.ShowSheet(_session, w, () => { if (!Character.Visible) Character.Toggle(); });
         Nui.Skinned[UI.PrcNativeWindows.Resources] = UI.PrcNativeWindows.ShowResources;
         Nui.Skinned[UI.Nui.Model.RunescarScribeLayout.WindowId] = UI.PrcRunescarWindow.Show;   // PRC8 runescar scribing, drawn as ours
+        Nui.Skinned[UI.Nui.Model.BinderPactsLayout.WindowId] = UI.PrcBinderWindow.Show;   // PRC8 vestige pacts, drawn as ours
                AddChild(new GuiPanels { Session = _session, Input_ = _input }); // SetGuiPanelDisabled, PopUpGUIPanel, GUI events
         var saves = SaveLoadPanel.Create(_session);
         saves.Input_ = _input;

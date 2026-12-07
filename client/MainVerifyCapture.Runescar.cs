@@ -66,4 +66,46 @@ public partial class Main
         await Shot(dir, "48_chatprompt_mark");
         hud.GetNodeOrNull("ChatPrompt")?.QueueFree();
     }
+
+    /// <summary>
+    /// --verify-binder: the character made a Binder 3 on the server, PRC8's pact window opened (/script prc_nui_bnd_open) and
+    /// drawn as ours, then the first vestige and the first choice of each step picked through our window, each step shot
+    /// (49_pact_*) with PRC8's layout and binds written beside it.
+    /// </summary>
+    async Task VerifyBinder(string dir)
+    {
+        if (_server?.World.Get<OpenWinter.Game.Objects.Creature>(_session.ControlledId) is not { } pc) { GD.PrintErr("[verify] no server creature"); return; }
+        if (FindNode(GetTree().Root, n => n is UI.Hud) is UI.Hud popupsOf) HidePopups(popupsOf);
+        if (Spellbook.Visible) Spellbook.Toggle();
+        pc.Classes.Add(new OpenWinter.Game.Objects.CreatureClass { Class = 43, Level = 3 });
+        pc.Abilities[5] = 16;
+        _server.World.MarkChanged(pc);
+        await Wait(1);
+        _session.Send(new OpenWinter.Net.ChatSendMessage { Text = "/script prc_nui_bnd_open" }.Write());
+        await Wait(4);
+        UI.PrcBinderWindow? W() => FindNode(GetTree().Root, n => n is UI.PrcBinderWindow) as UI.PrcBinderWindow;
+        void Dump(string tag)
+        {
+            foreach (var v in Nui.Windows.Values.Where(v => v.WindowId == UI.Nui.Model.BinderPactsLayout.WindowId))
+                System.IO.File.WriteAllText(System.IO.Path.Combine(dir, $"49_pact_{tag}.json"),
+                    v.Json.ToJsonString() + System.Environment.NewLine + "BINDS" + System.Environment.NewLine
+                    + string.Join(System.Environment.NewLine, v.Binds.Values.Select(kv => kv.Key + " = " + kv.Value?.ToJsonString())));
+        }
+        GD.Print("[verify] binder window: " + (W() != null));
+        await Shot(dir, "49_pact_home");
+        Dump("home");
+        string[] lists = [UI.Nui.Model.BinderPactsLayout.BindList, UI.Nui.Model.BinderPactsLayout.ChoiceList, UI.Nui.Model.BinderPactsLayout.ChoiceList];
+        for (int step = 0; step < lists.Length; step++)
+        {
+            if (W() is not { } w) break;
+            if (FindNode(w, n => n.Name == lists[step]) is Control rows && rows.GetChildCount() > 0 && rows.GetChild(0) is Button b) b.EmitSignal(BaseButton.SignalName.Pressed);
+            else if (FindNode(w, n => n.Name == UI.Nui.Model.BinderPactsLayout.Continue) is Button go && !go.Disabled) go.EmitSignal(BaseButton.SignalName.Pressed);
+            await Wait(2.5f);
+            await Shot(dir, "49_pact_step" + step);
+            if (W() is { } sized) GD.Print($"[verify] pact window {sized.Size}: " + string.Join(", ", sized.Body.GetChildren().OfType<Control>().Select(c => $"{c.GetType().Name} {c.GetCombinedMinimumSize()}")));
+            Dump("step" + step);
+        }
+        if (W() is { } last) last.Close();
+        await Wait(1);
+    }
 }
