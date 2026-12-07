@@ -282,8 +282,12 @@ public sealed partial class CreatureCombatRules
         if (!s.Unarmed && !s.Creature && a.Weapon != null && Weapons(c) is var (_, offHand, _) && ForkClassRules.UncannyBlow(_w, c, a.Weapon, offHand)) return str * 2;
         if (SoulknifeRules.TwoHanded(_w, c, a.Weapon) is { } blade) return blade ? str * 3 / 2 : str;   // a mind blade is its wielder's size
         if (!s.Unarmed && !s.Creature && !s.IsDouble && TwoHandedWeapons.NeedsBothHands(_w, s.BaseItem, c.WieldSize, TwoHandedWeapons.UsesMonkeyGrip(_w, c))) return str * 3 / 2;
+        // 接口 680 (PHB p.113): a one-handed weapon held in both hands, the same test Power Attack uses; a rapier never.
+        if (ForkClassRules.Pnp(_w) && s.BaseItem != Rapier && !s.IsDouble && UsesTwoHands(c, s)) return str * 3 / 2;
         return str;
     }
+
+    const int Rapier = 51;
 
     int SpecializationDamage(Creature c, WeaponStats s)
     {
@@ -294,12 +298,9 @@ public sealed partial class CreatureCombatRules
         return b;
     }
 
-    /// <summary>baseitems.2da WeaponWield：1 = 单手，2 = 轻型。</summary>
-    const int WieldOneHandedItem = 1, WieldLightItem = 2;
-
     /// <summary>轻型武器：D&amp;D 3.5 的猛力攻击对它不加伤害。</summary>
-    bool IsLightWeapon(WeaponStats s) =>
-        !s.Unarmed && !s.Creature && s.Wield == WieldLightItem;
+    bool IsLightWeapon(Creature c, WeaponStats s) =>
+        !s.Unarmed && !s.Creature && TwoHandedWeapons.Light(_w.Resources.TwoDA("baseitems"), s.BaseItem, c.WieldSize);
 
     /// <summary>
     /// 是否「双手持用」：双手武器 / 双头武器 / 比体型大的武器，
@@ -309,7 +310,7 @@ public sealed partial class CreatureCombatRules
     {
         if (s.Unarmed || s.Creature) return false;
         if (TwoHandedWeapons.NeedsBothHands(_w, s.BaseItem, c.WieldSize, TwoHandedWeapons.UsesMonkeyGrip(_w, c))) return true;
-        if (s.Wield != WieldOneHandedItem) return false;
+        if (!TwoHandedWeapons.OneHanded(_w.Resources.TwoDA("baseitems"), s.BaseItem, c.WieldSize)) return false;
         var off = c.Equipment.GetValueOrDefault(EquipSlot.LeftHand);
         if (off == null) return true;
         // 另一手拿盾（baseitems BaseAC > 0）→ 不算双手持用
@@ -350,7 +351,7 @@ public sealed partial class CreatureCombatRules
         if (paStep > 0)
         {
             var st = Stats(a.Weapon);
-            if (IsLightWeapon(st) || DervishRules.LightScimitar(_w, c, st)) return 0;
+            if (IsLightWeapon(c, st) || DervishRules.LightScimitar(_w, c, st)) return 0;
             return paStep * (UsesTwoHands(c, st) ? 2 : 1);
         }
         if (InMode(c, CombatK.ModeImprovedPowerAttack) && Has(c, CombatK.FeatImprovedPowerAttack)) return RI("IMPROVED_POWER_ATTACK_DAMAGE_MODIFIER", 10);

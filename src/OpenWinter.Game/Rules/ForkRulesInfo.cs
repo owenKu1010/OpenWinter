@@ -50,6 +50,7 @@ public sealed class ForkRulesInfo : IWorldSystem
             templates,
             catalog = ForkTemplates.Catalog(w, c),   // F8-81: the handbook's template list
             freePick = ForkTemplates.FreePick(w), canSetFree = ForkTemplates.On(w) && ForkTemplates.CanSetFree(w, c),   // F8-82: the host switch
+            handbookCards = ForkHandbook.Cards(w),
             la = new
             {
                 total = ForkTemplates.TotalLA(w, c), pnp = ForkLevelAdjustment.UsesPnp(w, c.Race),

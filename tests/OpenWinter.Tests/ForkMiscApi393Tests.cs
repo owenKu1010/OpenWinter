@@ -1,4 +1,4 @@
-using OpenWinter.Aurora.Formats;
+﻿using OpenWinter.Aurora.Formats;
 using OpenWinter.Aurora.Resources;
 using OpenWinter.Game;
 using OpenWinter.Game.Combat;
@@ -111,7 +111,7 @@ public class ForkMiscApi393Tests
         Table(s, "fork_precision", "   Feat Dice Cond Energy\n0  9504 1d6 Melee,VsAttacker ****\n1  9505 2d6 Unarmed,Align:Evil Fire\n");
         var sword = s.Give(s.Pc, EquipSlot.RightHand, s.Make(Longsword));
         var foe = s.Foe(1.2f, 0);
-        var rules = s.Combat.Rules;
+        var rules = (CreatureCombatRules)s.Combat.Rules;
         var a = rules.Context(s.Pc, foe, sword, false, new HighDice());
         s.Pc.Feats.Add(9504); s.Pc.Feats.Add(9505);
         Assert.Empty(ForkPrecision.Dice(s.W, (CreatureCombatRules)rules, a));                                 // the foe has not struck at me, the blow is armed
@@ -392,5 +392,36 @@ public class ForkMiscApi393Tests
         s.W.Events.CreatureDied += (c, _) => told = HitPoints.KillingSpell(c);
         HitPoints.Kill(s.W, foe, s.Pc.Id, spellId: 41);
         Assert.Equal(41, told);
+    }
+
+    /// <summary>680 (PHB p.113): Strength x1.5 on a one-handed weapon in two hands; not light ones, a rapier, or with a shield.</summary>
+    [Theory]
+    [InlineData(1, false, 6)]      // longsword
+    [InlineData(1, true, 4)]       // longsword and a shield
+    [InlineData(22, false, 4)]     // dagger
+    [InlineData(51, false, 4)]     // rapier
+    [InlineData(13, false, 6)]     // greatsword
+    public void StrengthOnAWeaponHeldInBothHands(int baseItem, bool shield, int expected)
+    {
+        using var s = new Scene();
+        s.Pc.Abilities[NwRules.AbilityStr] = 18;
+        var weapon = s.Make(baseItem);
+        s.Give(s.Pc, EquipSlot.RightHand, weapon);
+        if (shield) s.Give(s.Pc, EquipSlot.LeftHand, s.Make(57));
+        var rules = (CreatureCombatRules)s.Combat.Rules;
+        Assert.Equal(expected, rules.StrengthDamage(rules.Context(s.Pc, s.Foe(1, 0), weapon, false, new HighDice()), rules.Stats(weapon)));
+    }
+
+    /// <summary>679: only a card with a row runs, and rules-info lists them.</summary>
+    [Fact]
+    public void HandbookCardsComeFromTheTable()
+    {
+        using var s = new Scene();
+        Assert.Empty(ForkHandbook.Cards(s.W));
+        Assert.False(ForkHandbook.Use(s.W, s.Pc, 5));
+        Table(s, "fork_handbook", "Label Card Script\n0 Area 42 zh_hb_area\n1 Shadow 5 zh_hb_shadow");
+        Assert.Equal([5, 42], ForkHandbook.Cards(s.W));
+        Assert.True(ForkHandbook.Use(s.W, s.Pc, 42));
+        Assert.False(ForkHandbook.Use(s.W, s.Pc, 8));
     }
 }
