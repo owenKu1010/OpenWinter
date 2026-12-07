@@ -9143,6 +9143,7 @@ To set a piece down, right-click it in your pack, choose Furnish and point at th
 Right-click a companion here and choose Stay Here to leave it in your home. Bring Along takes it with you again.	在家里右键点击随从，选「留在这里」就会让它留在家里；选「一起走」它就会再跟着你。
 ClassReason: requires a Draconic Heritage feat.	需要先有一个「龙之血脉」专长
 ClassReason: allows only one Draconic Heritage.	「龙之血脉」只能选一个
+ClassReason: can't be taken with {0}: only one of that kind.	不能和「{0}」同时拥有（同类只能选一个）
 ClassReason: requires a level of {0} or {1}.	需要{0}等级或「{1}」专长
 You must take a Dragon Heritage first.	你必须先有「龙之血脉」专长。
 You need Dragontouched or a level of Sorcerer for Heritage.	「龙之血脉」需要术士等级或「龙触者」专长。
