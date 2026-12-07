@@ -127,16 +127,18 @@ public static partial class ForkReduction
     {
         var t = w.Resources.TwoDA(Table);
         if (t.RowCount == 0) t = BuiltIn;
+        // Request 608: a table in the hak adds to the built-in rows (the same Kind and Id replaces its row) instead of replacing the whole list.
         return Lists.GetValue(t, static t =>
         {
             var d = new Dictionary<(int, int), (int, string, ReductionBypass, string)>();
-            for (int i = 0; i < t.RowCount; i++)
-            {
-                string text = t.Get(i, "Bypass") ?? "";
-                int kind = Array.FindIndex(KindNames, name => name.Equals(t.Get(i, "Kind"), StringComparison.OrdinalIgnoreCase));
-                if (kind >= 0 && t.GetInt(i, "Id", -1) is >= 0 and var id && ReductionBypass.Parse(text) is { } bypass)
-                    d[(kind, id)] = (t.GetInt(i, "Amount", 0), text, bypass, t.Get(i, "Check") ?? "");
-            }
+            foreach (var table in ReferenceEquals(t, BuiltIn) ? new[] { t } : new[] { BuiltIn, t })
+                for (int i = 0; i < table.RowCount; i++)
+                {
+                    string text = table.Get(i, "Bypass") ?? "";
+                    int kind = Array.FindIndex(KindNames, name => name.Equals(table.Get(i, "Kind"), StringComparison.OrdinalIgnoreCase));
+                    if (kind >= 0 && table.GetInt(i, "Id", -1) is >= 0 and var id && ReductionBypass.Parse(text) is { } bypass)
+                        d[(kind, id)] = (table.GetInt(i, "Amount", 0), text, bypass, table.Get(i, "Check") ?? "");
+                }
             return d;
         });
     }
