@@ -316,6 +316,7 @@ public static class ForkBonuses
             else if (p.Length == 2 && p[0].Equals("Type", StringComparison.OrdinalIgnoreCase) && p[1].Length > 0 && p[1].All(char.IsAsciiLetter)) all.Add($"Type:{p[1]}");
             else if (p.Length == 2 && p[0].Equals("Race", StringComparison.OrdinalIgnoreCase)
                 && int.TryParse(p[1], NumberStyles.None, CultureInfo.InvariantCulture, out int race) && race < w.Resources.TwoDA("racialtypes").RowCount) all.Add($"Race:{race}");
+            else if (p.Length == 2 && p[0].Equals("Org", StringComparison.OrdinalIgnoreCase) && p[1].Length > 0 && p[1].All(char.IsAsciiLetterOrDigit)) all.Add($"Org:{p[1]}");   // request 614
             else if (p.Length == 2 && p[0].Equals("Subtype", StringComparison.OrdinalIgnoreCase) && p[1].Length > 0 && !p[1].Any(ch => ch is ',' or '|' or '\t' or '\n')) all.Add($"Subtype:{p[1]}");
             else if (p.Length == 2 && p[0].Equals("Align", StringComparison.OrdinalIgnoreCase)
                 && new[] { "Good", "Evil", "Lawful", "Chaotic" }.FirstOrDefault(n => n.Equals(p[1], StringComparison.OrdinalIgnoreCase)) is { } align) all.Add($"Align:{align}");
@@ -360,6 +361,7 @@ public static class ForkBonuses
                 "Within30" => a != null && a.Distance <= 9.15f,
                 "Race" => t != null && int.TryParse(p[1], out int race) && t.CountsAsRace(race),
                 "Subtype" => t != null && ForkRaceGaps.HasSubtype(w, t, p[1]),
+                "Org" => t != null && ForkOrganizations.Belongs(w, t, p[1]),   // request 614 (rival organisation)
                 "Align" => t != null && Combat.CombatSystem.OfAlignment(t, p[1] switch
                 {
                     "Good" => NwRules.AlignGood, "Evil" => NwRules.AlignEvil, "Lawful" => NwRules.AlignLawful, _ => NwRules.AlignChaotic,
