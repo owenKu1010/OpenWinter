@@ -193,6 +193,7 @@
 | 372 | J3 66a3b0f0（需求 606）：`OW_DOUBLE_DAMAGE` 效果标签与 `OW_NEXT_ATTACK` 的 `|DOUBLE` 条件，伤害倍数多加一倍。 |
 | 371 | J3 5defb86f（需求 607）：`fork_feat_grant` 新条件 `HPBelow:职业:N`（狂战士力量自动开启）。 |
 | 370 | 593c7de6（J3）：579 护甲穿脱改成预设关（PnpOptIn，在 PnP 选项里开）；额外移动／标准动作改写 `OW_EXTRA_MOVE_USED`／`OW_EXTRA_STANDARD_USED`；需求 620 PnP 防御施法 DC 15＋环级、战斗施法 +4；需求 626 `OW_CRIT_DOUBLE`、`OW_DEATH_LOWER`、`OpenWinter.RecheckDeath`、`OW_CONCEAL_FAR`、`OW_CONCEAL_NEAR`；需求 617 `OW_SWIFT_DEADLY`、`OW_FLANK_EXTRA`；需求 606 第一批 `fork_precision` 扩充（Cond 多条件、选填 Energy 列）（细节见各登记表） |
+| 585 | 742: fork_form SizeStep and SpeedFeet; OW_HAS_<maneuver>; a spell in fork_form Spell may be used while polymorphed and a form's bars on casting don't stop it |
 | 584 | 740 (1): fork_song is one system: songs by Label (SongBegin starts any row), free performances (Pool NONE), Skill/Rank for any row, OW_SONG_LABEL |
 | 583 | 731 (5, 6, 7, 10): fork_template AbilityMax, StripFeats, FeatUses; StripKind also takes a race's spell-casting feats and their fork_spelllike rows; fork_form TrackBonus |
 | 582 | 738: fork_lore_alias (a script's Lore checks and bonuses become Knowledge skills) |
@@ -3623,6 +3624,9 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_LORE_ALIAS` | 物品属性标签 | fork_lore_alias 列出的脚本加到物品上的 Lore 加值，引擎给每个知识技能做的副本（跟原属性一起移除） |
 | `OW_TEMPLATE_ABMAX_` | 生物整数（后缀＝属性号 0–5） | fork_template AbilityMax 给的该属性上限，引擎维护 |
 | `OW_SONG_LABEL` | 歌手字符串 | 歌曲脚本运行时这首歌的 fork_song Label（请按它分歌，不要按行号 OW_SONG_ROW）。需求 740 起 fork_song 只有一套：OW_SongBegin(对象, Label) 可起任一行（OW_StartSong 用行号照旧）；Pool 填 NONE（或旧 610 写法：不填 Pool 而填 Skill／Mode，或表里没有 Pool 列）＝不耗次数的表演；Skill＋Rank 对任何行都检查；OW_SONG＝正在表演的 Label（几首用 \| 隔开） |\n| `OW_DODGE_TARGET` | 生物（对象）：`DodgeTarget` 闪避加值对着谁；没设或对象已不在就是正在攻击的对手（需求 630，脚本写） |
+| `OW_SIZE_FORM` | 生物整数 | 所在形态（fork_form `SizeStep`）让体型离自身几级（需求 742，引擎写）。`SizeStep` 从生物自己的体型算（poly、keep 都行，最大超巨型），天生武器与武器伤害骰跟着变；触及范围不照原书时在 `Specials` 写 `OW_REACH=5` |
+| `OW_FORM_SPEED` | 生物整数 | 所在形态的基础陆地速度（尺，fork_form `SpeedFeet`；职业加速照加）（需求 742） |
+| `OW_HAS_` | 生物整数前缀 | `OW_HAS_ImprovedOverrun`=1 这类：不用专长就有 fork_maneuver 那项“精通”（需求 742，可写在形态的 `Specials`） |
 | `OW_DODGE_TARGET` | 生物（对象）：`DodgeTarget` 闪避加值对着谁；没设或对象已不在就是正在攻击的对手（需求 630，脚本写） |
 | `OW_TEMPLATE_REPLAY_` | 生物（整数，前缀＋属性号）：只写在合法角色重播用的临时副本上，模板加的属性（引擎写） |
 | `OW_FATIGUE_TIMED` | 生物（浮点）：限时疲乏到什么游戏时间（需求 633，引擎写） |

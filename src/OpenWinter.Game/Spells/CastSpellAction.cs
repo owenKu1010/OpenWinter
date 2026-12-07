@@ -341,7 +341,7 @@ public sealed partial class CastSpellAction : GameAction
             if (owner is not Creature c) return false;
             // A polymorphed player casts nothing from its spellbook, silently (visual scene polymorphpc: assigned
             // casts of a spell she has and of the form's Dispel Magic, and a greyed quickbar spell).
-            if (c.IsPC && c.PolymorphForm != null && !Rules.ForkPolyKeep.Keeps(c)) return false;
+            if (c.IsPC && c.PolymorphForm != null && !Rules.ForkPolyKeep.Keeps(c) && !Rules.ForkForms.Switches(world, Spell)) return false;   // request 742
             _slot = SpellSlots.Find(world, c, Spell, MetaMagic, Class, DomainLevel, Spontaneous, anyMetaInClass: FromPlayer);
             if (_slot == null) return Feedback(world, owner, "You cannot cast that spell now.");
             if (!Rules.ForkSchools.MayCast(world, c, _slot.Class, Spell)) return Feedback(world, owner, "That school of magic is prohibited to you.");
