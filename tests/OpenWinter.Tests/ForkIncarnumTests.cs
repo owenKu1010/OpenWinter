@@ -132,15 +132,17 @@ public class ForkIncarnumTests
 10 TestPlain 78 CROWN|FEET **** 1");
         Table("fork_inc_ability", @"2DA V2.0
 
-  Class Level Kind Value Align Items Type Flat
-0 76 5 RAPID 1 **** **** **** 0
-1 76 11 RAPID 2 **** **** **** 0
-2 78 8 REBIND 1 **** **** **** 0
-3 78 12 REBIND 2 **** **** **** 0
-4 77 2 DEFENSE 0 LG Immune:Fear untyped 1
-5 77 2 DEFENSE 0 CE Immune:AbilityDecrease untyped 1
-6 76 3 RADIANCE 1 **** **** **** 0
-7 76 6 PERFECT 1 **** **** **** 0");
+  Class Level Kind Value Align Items Type Flat Feat
+0 76 5 RAPID 1 **** **** **** 0 ****
+1 76 11 RAPID 2 **** **** **** 0 ****
+2 78 8 REBIND 1 **** **** **** 0 ****
+3 78 12 REBIND 2 **** **** **** 0 ****
+4 77 2 DEFENSE 0 LG Immune:Fear untyped 1 ****
+5 77 2 DEFENSE 0 CE Immune:AbilityDecrease untyped 1 ****
+6 76 3 RADIANCE 1 **** **** **** 0 ****
+7 76 6 PERFECT 1 **** **** **** 0 ****
+8 77 2 DEFENSE 0 LG Spot insight 2 28216
+9 76 3 RADIANCE_ITEM 0 **** Listen insight 3 28216");
         Table("fork_meld_bonus", @"2DA V2.0
 
   Meld When Items Type Flat Per
@@ -188,7 +190,9 @@ public class ForkIncarnumTests
 10 Toughness 28210 CONTAINER TEMPHP:3 **** **** 0 0
 11 Healing 28211 CONTAINER **** **** **** 0 0
 12 Resist 28212 RESIST **** **** **** 0 0
-13 UndeadShaper 28213 UNDEAD **** **** **** 0 0");
+13 UndeadShaper 28213 UNDEAD **** **** **** 0 0
+14 Swiftness 28214 RECEPTACLE **** Reflex insight 0 1
+15 Insight 28215 PERMELD **** Will insight 0 1");
         Table("fork_inc_adv", @"2DA V2.0
 
   Label Level Add
@@ -866,6 +870,36 @@ public class ForkIncarnumTests
         int melds = ForkIncarnum.MaxMelds(w, pc, Incarnate);
         pc.Feats.Add(28213);
         Assert.Equal(melds, ForkIncarnum.MaxMelds(w, pc, Incarnate));
+    }
+
+    [DataFact]
+    public void ASubstitutionLevelsFeatGivesAReceptacleABonusForEachSoulmeldAndMoreDefenseAndRadiance()
+    {
+        var (f, w, pc) = Setup((Incarnate, 6)); using var _ = f;
+        Con(w, pc, 18); Align(pc, 80, 50);
+        // A class feature receptacle: no essentia of its own, invested and changed as often as a soulmeld.
+        int pool = ForkIncarnum.EssentiaPool(w, pc);
+        pc.Feats.Add(28214);
+        Assert.Equal(pool, ForkIncarnum.EssentiaPool(w, pc));
+        var others = new Dictionary<string, int> { [ForkIncarnum.ContainerOf(28214)] = 2 };
+        Assert.Equal(ForkIncarnum.InvestError.None, ForkIncarnum.Invest(w, pc, [], others, spend: false).Error);
+        Assert.Equal(2, ForkBonuses.ToSave(w, pc, NwRules.SaveReflex));
+        others[ForkIncarnum.ContainerOf(28214)] = 1;
+        Assert.Equal(ForkIncarnum.InvestError.None, ForkIncarnum.Invest(w, pc, [], others, spend: false).Error);
+        Assert.Equal(1, ForkBonuses.ToSave(w, pc, NwRules.SaveReflex));
+        // One for each soulmeld shaped (the dwarf soulborn's stone insight).
+        pc.Feats.Add(28215);
+        Assert.True(ForkIncarnum.Shape(w, pc, [R(Gauntlets, Incarnate, Chakra.Palm)]).Ok);
+        ForkIncarnum.ApplyBonuses(w, pc);
+        Assert.Equal(1, ForkBonuses.ToSave(w, pc, NwRules.SaveWill));
+        // A radiance row with a Feat counts only with that feat.
+        int listen = ForkBonuses.Total(w, pc, "Skill:Listen") ?? 0;
+        Assert.Equal(ForkIncarnum.AbilityError.None, ForkIncarnum.Activate(w, pc, ForkIncarnum.Activated.Radiance));
+        ForkIncarnum.ApplyBonuses(w, pc);
+        Assert.Equal(listen, ForkBonuses.Total(w, pc, "Skill:Listen") ?? 0);
+        pc.Feats.Add(28216);
+        ForkIncarnum.ApplyBonuses(w, pc);
+        Assert.Equal(listen + 3, ForkBonuses.Total(w, pc, "Skill:Listen") ?? 0);
     }
 
     [DataFact]

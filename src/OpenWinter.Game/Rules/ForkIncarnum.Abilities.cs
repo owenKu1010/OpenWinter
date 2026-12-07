@@ -24,11 +24,14 @@ public static partial class ForkIncarnum
         for (int row = 0; row < t.RowCount; row++)
         {
             int at = t.GetInt(row, "Level", 0);
-            if (t.GetInt(row, "Class", -1) == cls && string.Equals(t.Get(row, "Kind"), kind, StringComparison.OrdinalIgnoreCase) && at <= level && at > best)
+            if (t.GetInt(row, "Class", -1) == cls && string.Equals(t.Get(row, "Kind"), kind, StringComparison.OrdinalIgnoreCase) && at <= level && at > best && FeatFits(w, c, t, row))
                 (best, value) = (at, t.GetInt(row, "Value", 0));
         }
         return value;
     }
+
+    /// <summary>A row's optional Feat column (a substitution level's feat, request 616): the row counts only for a creature with that feat.</summary>
+    static bool FeatFits(World w, Creature c, OpenWinter.Aurora.Formats.TwoDA t, int row) => t.GetInt(row, "Feat", -1) is var f && (f < 0 || CreatureRules.HasFeat(w, c, f, ignoreUses: true));
 
     static int Total(World w, Creature c, string kind) => ClassesOf(w, c).Sum(k => Ability(w, c, k, kind));
 
@@ -116,7 +119,9 @@ public static partial class ForkIncarnum
         {
             if (!string.Equals(t.Get(row, "Kind"), "DEFENSE", StringComparison.OrdinalIgnoreCase)) continue;
             int cls = t.GetInt(row, "Class", -1);
-            if (CreatureRules.ClassLevel(c, cls) < t.GetInt(row, "Level", 0) || BookOf(w, cls) == null || t.Get(row, "Align") != align) continue;
+            if (CreatureRules.ClassLevel(c, cls) < t.GetInt(row, "Level", 0) || BookOf(w, cls) == null || !FeatFits(w, c, t, row)) continue;
+            string want = t.Get(row, "Align");
+            if (want != align && !(want.Length == 1 && align.Contains(want))) continue;
             int n = 0;
             foreach (var name in Items(t.Get(row, "Items")))
                 if (SkillItem(w, name) is { } item) yield return new Given($"{BonusSource}A{row}/{n++}", item, t.Get(row, "Type"), t.GetInt(row, "Flat", 1));

@@ -156,6 +156,17 @@ public static partial class ForkIncarnum
         if (p.Length != 2 || !int.TryParse(p[1], out int value)) yield break;
         var (item, type, _) = RadianceOf(p[0], 0);
         yield return new Given(BonusSource + "RAD", item, type, value);
+        // RADIANCE_ITEM rows of fork_inc_ability: more the radiance gives (a substitution level's, with its Feat), while it lasts.
+        var t = w.Resources.TwoDA(AbilityTable);
+        for (int row = 0; row < t.RowCount; row++)
+        {
+            if (!string.Equals(t.Get(row, "Kind"), "RADIANCE_ITEM", StringComparison.OrdinalIgnoreCase)) continue;
+            int cls = t.GetInt(row, "Class", -1);
+            if (CreatureRules.ClassLevel(c, cls) < t.GetInt(row, "Level", 0) || !FeatFits(w, c, t, row)) continue;
+            int n = 0;
+            foreach (var name in Items(t.Get(row, "Items")))
+                if (SkillItem(w, name) is { } it) yield return new Given($"{BonusSource}RADI{row}/{n++}", it, t.Get(row, "Type"), t.GetInt(row, "Flat", 1));
+        }
     }
 
     /// <summary>The essentia a shaped soulmeld counts now: its own, or its capacity under Perfect Meldshaper, or twice on the totem chakra under Totem Embodiment.</summary>

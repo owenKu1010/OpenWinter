@@ -83,6 +83,9 @@ public static partial class ForkIncarnum
         }
     }
 
+    /// <summary>Receptacles a class feature gives (RECEPTACLE): invested like a soulmeld, no essentia of their own, not locked for the day.</summary>
+    static bool IsReceptacle(World w, Creature c, string container) => OwnedFeats(w, c).Any(f => f.Kind == "RECEPTACLE" && ContainerOf(f.Feat) == container);
+
     /// <summary>Incarnum Resistance: +2 on saves against soulmelds while the creature has no essentia pool.</summary>
     public static int ResistanceToMelds(World w, Creature c) => Owned(w, c, "RESIST") > 0 && EssentiaPool(w, c) <= 0 ? 2 : 0;
 
@@ -96,7 +99,7 @@ public static partial class ForkIncarnum
     public static List<(string Container, string Name, int Capacity)> FeatContainers(World w, Creature c)
     {
         var t = w.Resources.TwoDA(FeatTable);
-        var list = OwnedFeats(w, c).Where(f => f.Kind == "CONTAINER")
+        var list = OwnedFeats(w, c).Where(f => f.Kind is "CONTAINER" or "RECEPTACLE")
             .Select(f => (ContainerOf(f.Feat), t.Get(f.Row, "Name") is { Length: > 0 } n and not "****" ? n : t.Get(f.Row, "Label"), OtherCapacity(w, c))).ToList();
         // The soulborn cleric's soul touch weapon is a receptacle while it is raised (request 428): no fork_inc_feat row, so the panel lists it here.
         if (ForkSoulborn.TouchOn(w, c)) list.Add((ForkSoulborn.TouchReceptacle, "Soultouched Weapon", OtherCapacity(w, c)));
@@ -123,8 +126,9 @@ public static partial class ForkIncarnum
         var others = Others(c);
         foreach (var f in OwnedFeats(w, c))
         {
-            if (f.Kind is not ("OPEN" or "CONTAINER")) continue;
-            int value = t.GetInt(f.Row, "Flat") + t.GetInt(f.Row, "Per") * (f.Kind == "CONTAINER" ? others.GetValueOrDefault(ContainerOf(f.Feat)) : 0);
+            if (f.Kind is not ("OPEN" or "CONTAINER" or "RECEPTACLE" or "PERMELD")) continue;
+            int per = f.Kind is "CONTAINER" or "RECEPTACLE" ? others.GetValueOrDefault(ContainerOf(f.Feat)) : f.Kind == "PERMELD" ? ShapedMelds(c).Count : 0;
+            int value = t.GetInt(f.Row, "Flat") + t.GetInt(f.Row, "Per") * per;
             if (value == 0) continue;
             int n = 0;
             foreach (var name in Items(t.Get(f.Row, "Items")))
