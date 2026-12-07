@@ -57,10 +57,12 @@ public sealed partial class ForkTurnBased
                 }
         }
         bool mine = ReferenceEquals(combat.RoundDriver?.Target, this);
+        if (_order != null && mine && !ReferenceEquals(_world.ActionCostGate?.Target, this)) _world.ActionCostGate = CostGate;
         if (_order != null && !mine)
         {
             combat.RoundDriver = Driver;
             combat.SwingGate = Swing;
+            _world.ActionCostGate = CostGate;
             combat.FullAttackGate = FullAttackNow;
             _world.ActGates.Remove(Gate);
             _world.ActGates.Add(Gate);
@@ -69,6 +71,7 @@ public sealed partial class ForkTurnBased
         {
             combat.RoundDriver = null;
             if (ReferenceEquals(combat.SwingGate?.Target, this)) combat.SwingGate = null;
+            if (ReferenceEquals(_world.ActionCostGate?.Target, this)) _world.ActionCostGate = null;
             if (ReferenceEquals(combat.FullAttackGate?.Target, this)) combat.FullAttackGate = null;
             _world.ActGates.Remove(Gate);
         }
@@ -223,6 +226,40 @@ public sealed partial class ForkTurnBased
         if (_stepFeet > 0) _order.Find(c.Id)!.Budget.Step();
         return _full = Try(c, TurnActionKind.FullAttack) == TurnRefusal.None;
     }
+
+    // An action with a turn cost starts (World.ActionCostGate, request 761): casting, an item, a skill, a feat, a maneuver
+    // comes off the turn's actions as an attack does (SRD "Action Types": a standard and a move action, or a full-round
+    // action; one swift action). Refused, it goes as if never queued and its player is told why. Only the one whose turn
+    // it is is asked about; the others are held anyway.
+    string? CostGate(Creature c, GameAction action, int cost)
+    {
+        if (_order == null || _order.Current != c.Id || _order.Find(c.Id) is not { } e) return null;
+        var why = e.Budget.Spend(FlagsOf(c), cost);
+        if (why == TurnRefusal.None) { Poke(); return null; }
+        return RefusalText(why, cost);
+    }
+
+    /// <summary>What a player is told when an action is refused (English keys, cn.tsv).</summary>
+    public static string RefusalText(TurnRefusal why, int cost) => why switch
+    {
+        TurnRefusal.NotYourTurn => "It is not your turn.",
+        TurnRefusal.NeedsWholeRound => "A full-round action needs both the standard and the move action of the round to be unused.",
+        TurnRefusal.OneActionOnly => "In the surprise round you may take only one action, a standard or a move action.",
+        TurnRefusal.AlreadyMoved => "You have already moved this turn.",
+        TurnRefusal.AlreadyStepped => "You have already taken a 5-foot step this turn.",
+        TurnRefusal.TooFar => "That is farther than you can still move this turn.",
+        TurnRefusal.FlatFooted => "You are flat-footed until your first turn.",
+        TurnRefusal.NotReadied => "Only a standard, move or free action can be readied.",
+        _ => cost switch
+        {
+            TurnEconomy.Standard => "This round's standard action is already used.",
+            TurnEconomy.Move => "This round's move action is already used.",
+            TurnEconomy.Swift => "This round's swift action is already used.",
+            TurnEconomy.Immediate => "This round's immediate action is already used.",
+            TurnEconomy.FullRound => "The full-round action of this round is already used.",
+            _ => "This round's action of this kind is already used.",
+        },
+    };
 
     // Two of them that are enemies and can still fight: otherwise there is nothing to take turns over.
     bool Opposed()
