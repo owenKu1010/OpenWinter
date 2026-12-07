@@ -147,6 +147,8 @@ public static partial class ForkIncarnum
         c.Locals.Ints.Remove(LocalShaped);
         AbilitiesRested(c);
         ActsRested(c);
+        foreach (var key in c.Locals.Ints.Keys.Where(x => x.StartsWith(FeatLockPrefix, StringComparison.Ordinal)).ToList()) c.Locals.Ints.Remove(key);
+        w.System<EffectSystem>().RemoveWhere(c, e => e.Tag.StartsWith(TempHpTag, StringComparison.Ordinal), includeHidden: true);
         Heal(w, c, 1);                                                                 // a night's rest heals one point of essentia damage
     }
 

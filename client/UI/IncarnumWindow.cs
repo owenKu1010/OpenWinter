@@ -74,6 +74,7 @@ public partial class IncarnumWindow : Control
     [
         "", "The engine's incarnum is off.", "No essentia moves in a dead magic zone.", "No swift action left.", "More soulmelds than are shaped.",
         "More essentia than a soulmeld holds.", "More essentia than your pool.", "That container has no name.",
+        "That incarnum feat already took its essentia today.",
     ];
 
     public override void _Ready()

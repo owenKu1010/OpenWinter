@@ -170,7 +170,8 @@ public class ForkIncarnumTests
 0 TestBurn Burn TestGauntlets ALWAYS BURST 6 1 1 Fire **** 10 0 Free **** **** **** ****
 1 TestGaze Gaze TestGauntlets ALWAYS TARGET 0 0 0 **** Will 30 0 Free DAY **** Shaken 1
 2 TestTurn Turn TestGauntlets ALWAYS TOUCH 6 1 0 Positive **** 5 0 Free **** Undead **** ****
-3 TestLinked Linked TestGauntlets LINK:PALM RAY 6 1 0 Cold **** 30 0 Free **** **** **** ****");
+3 TestLinked Linked TestGauntlets LINK:PALM RAY 6 1 0 Cold **** 30 0 Free **** **** **** ****
+4 TestHeal Heal F28211 ALWAYS HEAL 0 0 2 **** **** 0 0 Swift ESSENTIA **** SoulDouble ****");
         Table("fork_inc_feat", @"2DA V2.0
 
   Label Feat Kind Arg Items Type Flat Per
@@ -183,7 +184,11 @@ public class ForkIncarnumTests
 6 Acolyte 28206 ACOLYTE **** **** **** 0 0
 7 CeruleanFort 28207 CONTAINER **** Fortitude insight 0 1
 8 Heart 28208 HEART **** **** **** 0 0
-9 Fortified 28209 FORTIFIED **** **** **** 0 0");
+9 Fortified 28209 FORTIFIED **** **** **** 0 0
+10 Toughness 28210 CONTAINER TEMPHP:3 **** **** 0 0
+11 Healing 28211 CONTAINER **** **** **** 0 0
+12 Resist 28212 RESIST **** **** **** 0 0
+13 UndeadShaper 28213 UNDEAD **** **** **** 0 0");
         Table("fork_inc_adv", @"2DA V2.0
 
   Label Level Add
@@ -812,12 +817,55 @@ public class ForkIncarnumTests
         Assert.Equal(ForkIncarnum.InvestError.None, ForkIncarnum.Invest(w, pc, [0, 0], others, spend: false).Error);
         Assert.Equal(2, ForkBonuses.ToSave(w, pc, NwRules.SaveFort));
         Assert.Equal(ForkIncarnum.ContainerOf(28207), Assert.Single(ForkIncarnum.FeatContainers(w, pc)).Container);
+        // It took its essentia for the day: no change until a rest.
+        others[ForkIncarnum.ContainerOf(28207)] = 1;
+        Assert.Equal(ForkIncarnum.InvestError.FeatLocked, ForkIncarnum.Invest(w, pc, [0, 0], others, spend: false).Error);
+        ForkIncarnum.Rested(w, pc);
+        Assert.Equal(ForkIncarnum.InvestError.None, ForkIncarnum.Invest(w, pc, [0, 0], others, spend: false).Error);
+        Assert.Equal(1, ForkBonuses.ToSave(w, pc, NwRules.SaveFort));
         // Hit points: the pool for the heart, 2 for each incarnum feat for the fortified body.
         int hp = CreatureRules.HitPointBonus(w, pc);
         pc.Feats.Add(28209);
         Assert.Equal(hp + 2, CreatureRules.HitPointBonus(w, pc));
         pc.Feats.Add(28208);
         Assert.Equal(hp + 2 + ForkIncarnum.Pool(w, pc), CreatureRules.HitPointBonus(w, pc));
+    }
+
+    [DataFact]
+    public void AzureToughnessHealingSoulIncarnumResistanceAndUndeadMeldshaperDoWhatTheBookSays()
+    {
+        var (f, w, pc) = Setup((Incarnate, 6)); using var _ = f;
+        Con(w, pc, 18); Align(pc, 80, 50);
+        // Azure Toughness: 3 temporary hit points for each essentia, gone at a rest.
+        pc.Feats.Add(28210);
+        var others = new Dictionary<string, int> { [ForkIncarnum.ContainerOf(28210)] = 2 };
+        Assert.Equal(ForkIncarnum.InvestError.None, ForkIncarnum.Invest(w, pc, [], others, spend: false).Error);
+        var temp = Assert.Single(pc.Effects, e => e.Tag == ForkIncarnum.TempHpTag + 28210);
+        Assert.Equal(6, temp.Ints[0]);
+        ForkIncarnum.Rested(w, pc);
+        Assert.DoesNotContain(pc.Effects, e => e.Tag.StartsWith(ForkIncarnum.TempHpTag));
+        // Healing Soul: a swift act, 2 hit points for each essentia, as many times a day as the essentia.
+        pc.Feats.Add(28211);
+        others = new Dictionary<string, int> { [ForkIncarnum.ContainerOf(28211)] = 2 };
+        Assert.Equal(ForkIncarnum.InvestError.None, ForkIncarnum.Invest(w, pc, [], others, spend: false).Error);
+        Assert.Contains(ForkIncarnum.Acts(w, pc), a => a.Label == "TestHeal" && !a.Cooling);
+        pc.CurrentHitPoints = 1;
+        Assert.Equal(ForkIncarnum.ActError.None, ForkIncarnum.UseAct(w, pc, "TestHeal", pc));
+        Assert.True(pc.CurrentHitPoints >= 5);
+        OpenWinter.Game.Combat.TurnEconomy.NewRound(pc);
+        Assert.Equal(ForkIncarnum.ActError.None, ForkIncarnum.UseAct(w, pc, "TestHeal", pc));
+        OpenWinter.Game.Combat.TurnEconomy.NewRound(pc);
+        Assert.Equal(ForkIncarnum.ActError.Cooling, ForkIncarnum.UseAct(w, pc, "TestHeal", pc));
+        // Incarnum Resistance: +2 only without an essentia pool.
+        pc.Feats.Add(28212);
+        Assert.Equal(0, ForkIncarnum.ResistanceToMelds(w, pc));
+        var (g, w2, plain) = Setup(); using var __ = g;
+        plain.Feats.Add(28212);
+        Assert.Equal(2, ForkIncarnum.ResistanceToMelds(w2, plain));
+        // Undead Meldshaper: Wisdom for Constitution, only for an undead creature.
+        int melds = ForkIncarnum.MaxMelds(w, pc, Incarnate);
+        pc.Feats.Add(28213);
+        Assert.Equal(melds, ForkIncarnum.MaxMelds(w, pc, Incarnate));
     }
 
     [DataFact]
