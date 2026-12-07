@@ -5,6 +5,7 @@ using System.Text.Json;
 using OpenWinter.Game;
 using OpenWinter.Game.Areas;
 using OpenWinter.Game.Objects;
+using OpenWinter.Game.Persistence;
 using OpenWinter.Game.Requests;
 using OpenWinter.Game.Rules;
 using OpenWinter.Game.Society;
@@ -54,6 +55,8 @@ public class ForkCohortTalkTests
         var w = new World(rm);
         w.Register(w.Module);
         w.Factions.Load(rm);
+        // The campaign database of a test is its own, never the player's.
+        w.System<PersistenceSystem>().RootOverride = Directory.CreateTempSubdirectory("ow_cohort_").FullName;
         var output = new Output();
         w.Output = output;
         var area = new Area { ResRef = "cohort_test", Tag = "cohort_test", Width = 4, Height = 4 };
@@ -117,6 +120,51 @@ public class ForkCohortTalkTests
         Assert.Single(told.GetProperty("cohorts").EnumerateArray());
         Assert.Equal("You have as many cohorts as you can lead.", told.GetProperty("why").GetString());
         Assert.False(told.GetProperty("canCustom").GetBoolean());
+    }
+
+    [DataFact]
+    public void TheStartingKitsAreTheBaseGames()
+    {
+        var rm = new ResMan(TestData.Paths);
+        rm.AddBaseGame(includeUserOverride: false);
+        var missing = ForkCohortNative.Kit.SelectMany(k => new[] { k.Armor, k.Weapon, k.Shield, k.Ammo })
+            .Where(r => r.Length > 0 && !rm.Contains(r, ResType.Uti)).Distinct().ToArray();
+        Assert.Empty(missing);
+        Assert.Equal([0, 0, 1, 2, 5, 5], new[] { 1, 4, 5, 9, 21, 40 }.Select(ForkCohortNative.Enhancement).ToArray());
+    }
+
+    [DataFact]
+    public void ARegisteredCharacterComesBackAsACohortAndSharesExperience()
+    {
+        var (w, _, pc, old) = Make();
+        AssociateService.Remove(w, pc, old);
+        pc.Race = 6;
+        pc.Name = new OpenWinter.Aurora.Formats.LocString("Registered One");
+        pc.Classes.Add(new CreatureClass { Class = 4, Level = 1 });
+        // The fighter's armour, shield and weapon proficiencies.
+        foreach (int feat in new[] { 2, 3, 4, 32, 45, 46 }) pc.Feats.Add(feat);
+        Assert.True(ForkCohortNative.Register(w, pc));
+        var stored = Assert.Single(ForkCohortRecruit.StoredCohorts(w));
+        Assert.Equal("Registered One", stored.Name);
+
+        var master = new Creature { Tag = "other", CurrentHitPoints = 20, MaxHitPoints = 20, Race = 6 };
+        w.AddToArea(master, pc.Area!, pc.Position + new Vector3(3, 0, 0), 0);
+        master.Classes.Add(new CreatureClass { Class = 4, Level = 6 });
+        master.Experience = ForkCohortNative.Xp(6);
+        var cohort = ForkCohortNative.Stored(w, master, stored.Id, 1);
+        Assert.NotNull(cohort);
+        Assert.Equal(ForkCohortTalk.CohortTag, cohort!.Tag);
+        Assert.Equal(master.Id, cohort.Master);
+        Assert.Contains(1 << 1, cohort.Equipment.Keys);   // armour
+        Assert.Contains(1 << 4, cohort.Equipment.Keys);   // weapon
+
+        int before = cohort.Experience;
+        master.Experience += 600;
+        ForkCohortNative.Share(w, master, cohort);
+        Assert.True(cohort.Experience > before);
+
+        ForkCohortNative.Forget(w, stored.Id);
+        Assert.Empty(ForkCohortRecruit.StoredCohorts(w));
     }
 
     [DataFact]
