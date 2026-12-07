@@ -168,7 +168,7 @@ TotemManifestWolf	ALT	0	NONE	29058(图腾显现：狼(Su))
 ViewSpiritWorld	ALT	0	NONE	29059(看见灵魂世界(Su))
 HealingHymn	ALT	1	NONE	29060(治愈赞歌(Sp))
 HymnOfFortification	ALT	1	NONE	29061(壁垒赞歌(Sp))
-PoolOfHealing	ALT	2	NONE	29062(医疗之池(Sp))
+PoolOfHealing	ALT	2	PART	
 ArmorOfGod	ALT	4	NONE	29063(神之铠甲(Su))
 Resolute	ALT	4	NONE	29064(坚定(Su))
 HolyWarrior	ALT	6	NONE	29065(神圣战士)

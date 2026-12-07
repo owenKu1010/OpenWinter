@@ -98,4 +98,6 @@ wr('fork_skillmastery', ['Feat', 'Count', 'AddInt', 'ClassOnly', 'Prefix'], [
     (28586, 3, 1, 1, ''),                    # 半精灵游侠 13 级：技能精纯，挑 3＋智力调整值个本职技能取 10
     (27319, '', '', '', 'OW_MASTER_SKILL_'), # 掘探者技能精纯（别线的专长，J6 要求这里一并填）
 ])
+# ---- 617 医疗之池（J6 92affa99，ApiLevel 490）：每日点数＝Mult×(Plus＋等级)，Classes＝牧师（职业行 2）----
+wr('fork_healpool', ['Feat', 'Mult', 'Plus', 'Classes'], [(29062, 5, 1, 2)])
 print('manual13 完成')

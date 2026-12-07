@@ -5,6 +5,8 @@ DS = os.path.join(HERE, 'ds_out'); OUT = os.path.join(HERE, 'merged')
 os.makedirs(OUT, exist_ok=True)
 FIX = {
   ('SpiritTotemWolf', 'SetLocal'): 'int:OW_FLANK_EXTRA=2',   # 需求 617：狼图腾夹击时命中再 +2（失去快速移动还没做，需求 607）
+  ('PoolOfHealing', 'SlotLoss'): '4:1@7',   # 需求 617：牧师 7 级永久失去一个 4 环法术位（格式 环:个@级）
+  ('RebukeDragonsCleric', 'Replaces'): '****', ('RebukeDragonsPaladin', 'Replaces'): '****',   # J6 490：保留 Turn Undead 专长 294，不取代；fork_turnkind 已有 28808 对龙（Only 1）
   ('SwiftAndDeadly', 'SetLocal'): 'int:OW_SWIFT_DEADLY=1',   # 需求 617（J3 zh-api-combat 593c7de6）：主副手命中同目标得一次迅捷 5 尺步
   ('SubRilkanRogueL1', 'SetLocal'): 'int:OW_FLANK_EXTRA=2',   # 需求 617：夹击加值 +2→+4（其他鳞族盟友也算夹击没做）
   ('CityDwellerBarbarian', 'SkillAdd'): '21;40;55;30',   # 技能 id：0 驯服动物、21 翻滚、27 骑术、30 察言观色、39 生存、40 收集情报、51 知识自然、52 知识地城、55 知识本地、56 知识地理、58 知识位面（需求 605，J6 470）
