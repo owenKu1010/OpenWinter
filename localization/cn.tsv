@@ -11249,7 +11249,7 @@ Kinetic Control: lets the force it has stored out on a creature within reach.	�
 Let the stored force out	释放储存的力量
 No stored force to let out, or no creature in reach.	没有储存的力量可释放，或范围内没有生物。
 Played in part	部分实现
-The game acts it out only in part (a stand-in creature, a lesser effect): it needs the "Epic spells with stand-ins" rule on.	游戏只能部分实现它（以替身生物或较弱效果代替）：需要开启「替身版传奇法术」规则。
+The game acts it out only in part (a stand-in creature, a lesser effect): it needs the "Epic spell shortcuts" rule on.	游戏只能部分实现它（以替身生物或较弱效果代替）：需要开启「传奇法术折衷做法」规则。
 The stored force strikes for {0} damage.	储存的力量造成 {0} 点伤害。
 You have no dismissible epic effect running.	你没有正在生效、可解除的传奇效果。
 {0} epic effects dismissed.	已解除 {0} 个传奇效果。
@@ -11272,3 +11272,11 @@ No gestures (+2)	无需姿势（+2）
 A day more of casting (−2 each)	施法多花一天（每次 −2）
 Spell level {0} slot	{0} 环法术位
 Spell level {0}: {1}	{0} 环：{1}
+Epic slot	传奇法术位
+Level {0} slot	{0} 环法术位
+Ritual helpers	仪式协助者
+Add a helper	加一位协助者
+Take one helper of this slot out	移除一位这种法术位的协助者
+Each helper is a companion or another player close by who gives up an unused spell slot of that level when you cast.	协助者是施法时在你身旁的同伴或其他玩家，各出一个该环级未用的法术位。
+Contingent: goes off when you are badly hurt (+25)	应急：你受重伤时自动发动（+25）
+Costly material component: 10,000 gold a casting (−4)	昂贵材料成分：每次施法 10,000 金币（−4）
