@@ -31,7 +31,7 @@ public static class ForkEpicSpellPanel
             enabled,
             caster = enabled && ForkEpicSpells.Caster(w, c),
             learning = ForkEpicSpells.LearningAllowed(w),
-            slotsLeft = c.Locals.Ints.GetValueOrDefault(ClassResources.EpicSlotsLocal),
+            slotsLeft = ClassResources.EpicSlotsLeft(w, c),
             slotsMax = ClassResources.EpicSlotLimit(w, c),
             spellcraft = enabled ? CreatureRules.SkillRank(w, c, spellcraft) : 0,
             gold = c.Gold,
