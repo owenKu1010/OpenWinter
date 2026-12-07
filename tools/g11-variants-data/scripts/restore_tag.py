@@ -49,7 +49,7 @@ for x in list(csv.reader(open('對照表-精確.tsv', encoding='utf-8'), delimit
     code = {'CITY': 'City', 'DS': 'DScape', 'SAN': 'Sand', 'STORM': 'Storm', 'FROST': 'Frost'}.get(b.group(0), b.group(0))
     for lab in re.split(r'[;,\s]+', x[6]):
         if lab: SRC[lab] = code
-MANUAL = {'KoboldRogue3': 'RotD', 'PoolOfHealing': 'CC', 'SpiritualConnection': 'CC', 'ShamanicInvocation': 'DrM', 'WhirlwindRage': 'UA', 'DivineBard': 'UA', 'RebukeDragonsCleric': 'DrM', 'RebukeDragonsPaladin': 'DrM',
+MANUAL = {'KoboldRogue3': 'RotD', 'PoolOfHealing': 'CC', 'ViewSpiritWorld': 'CC', 'ArmorOfGod': 'CC', 'Resolute': 'CC', 'FavouredSoulSensePrey': 'DotU', 'SpiritualConnection': 'CC', 'ShamanicInvocation': 'DrM', 'WhirlwindRage': 'UA', 'DivineBard': 'UA', 'RebukeDragonsCleric': 'DrM', 'RebukeDragonsPaladin': 'DrM',
           'RavenloftTurnCleric': 'RPH', 'RavenloftTurnPaladin': 'RPH', 'WindAffinity': 'RotW', 'SenseDragonblood': 'RotD', 'LuckyRogue': 'RotW',
           'DurableMonk': 'UA', 'ArcaneEarthbond': 'RoS', 'RockSkin': 'RoS', 'EarthCompanion': 'RoS', 'DisruptingAttack': 'PHB2', 'AuraOfAwe': 'RoD',
           'AbjurerProtectiveAura': 'UA', 'TransmuterAugmentAttribute': 'UA', 'AnimateObject': 'City', 'SubGnomeRangerL4': 'RoS', 'BardScholar': 'UA',
