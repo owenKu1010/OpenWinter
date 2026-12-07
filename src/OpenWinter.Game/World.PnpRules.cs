@@ -73,6 +73,8 @@ public enum PnpRule
     PartyXpFull = 65,
     /// <summary>Putting on and taking off body armour takes the PHB's time (Table 7-6; <see cref="Rules.ForkDonning"/>; request 579). On unless left out; off: at once, in and out of combat, with no penalty. 66: the third number in OW_PNP_OFF3.</summary>
     ArmourDonning = 66,
+    /// <summary>Crafting a mundane item without the right tools costs 2 on the check, and masterwork tools give 2 (PHB p.70; request 619). On unless left out; 66 is ArmourDonning on another line.</summary>
+    CraftTools = 67,
 }
 
 public sealed partial class World
