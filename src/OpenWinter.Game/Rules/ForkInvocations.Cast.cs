@@ -110,6 +110,20 @@ public static class ForkInvocationsCast
     /// <summary>The spell level of an essence invocation (the woven spell must be at least this level).</summary>
     public static int EssenceLevel(World w, int essence) => LevelOf(w, essence);
 
+    /// <summary>
+    /// The blast's damage to one target. MM p.310: an incorporeal creature has a 50% chance to ignore damage from a corporeal source, so an energy essence's (fire, cold, acid, electricity, sonic) can be turned away;
+    /// the plain blast, negative energy and hellfire are never. <paramref name="ghost"/> (fork_inv_blast column Ghost: Spirit Blast) strikes it as usual.
+    /// </summary>
+    public static int Hurt(World w, Creature c, GameObject t, int amount, int damageType, int spell, bool ghost = false)
+    {
+        if (!ghost && t is Creature spirit)
+        {
+            amount = ForkIncorporeal.Corporeal(w, spirit, c, spell, new Dictionary<int, int> { [damageType] = amount })[damageType];
+            if (amount <= 0) { Tell(w, c, "Incorporeal: 50%"); return 0; }
+        }
+        return HitPoints.Damage(w, t, c.Id, amount, damageType, 0);
+    }
+
     public const string ExtraDiceTable = "fork_inv_dice";
 
     /// <summary>
@@ -293,7 +307,7 @@ public static class ForkInvocationsCast
                 if (healed.Race != CombatK.RaceUndead) { HitPoints.Heal(w, healed, damage); Visual(healed); return; }
             }
             if (plan.PerDie > 0 && t is Creature kin && VsRace(kin)) damage += plan.PerDie * plan.Dice;   // request 624 item 2: mind-fire against the undead, holy fire against evil outsiders
-            n.Damage(t, damage, type);
+            Hurt(w, c, t, damage, type, n.SpellId, plan.Ghost);
             if (hellfireDice > 0 && t is Creature) n.Damage(t, ForkHellfire.Roll(w, hellfireDice), CombatK.DamageMagical);   // request 624 item 5: hellfire, not fire
             Visual(t);
             if (gift == ForkDivineGift.CorruptingBlast && t is Creature marked && !HitPoints.IsDead(marked)) ForkDivineGift.Corrupt(w, c, marked);
@@ -400,14 +414,13 @@ public static class ForkInvocationsCast
         {
             if (t.Locals.Ints.GetValueOrDefault(BurningLocal) != 0) return;
             t.Locals.Ints[BurningLocal] = 1;
-            uint by = c.Id;
             for (int i = 1; i <= rounds; i++)
             {
                 bool last = i == rounds;
                 w.After(6.0 * i, () =>
                 {
                     if (t.IsDestroyed) return;
-                    if (!HitPoints.IsDead(t)) { HitPoints.Damage(w, t, by, w.System<Combat.CombatSystem>().Dice.Roll(2, 6), CombatK.DamageFire, 0); Visual(t, CombatK.DamageFire); }
+                    if (!HitPoints.IsDead(t)) { Hurt(w, c, t, w.System<Combat.CombatSystem>().Dice.Roll(2, 6), CombatK.DamageFire, n.SpellId, plan.Ghost); Visual(t, CombatK.DamageFire); }
                     if (last) t.Locals.Ints.Remove(BurningLocal);
                 }, persist: false);
             }
@@ -416,13 +429,12 @@ public static class ForkInvocationsCast
         // Vitriolic blast (CAr p.136): 2d6 acid in each following round, one round per five levels; a secondary chain target's is halved too.
         void Corrode(Creature t, int rounds, bool half)
         {
-            uint by = c.Id;
             for (int i = 1; i <= rounds; i++)
                 w.After(6.0 * i, () =>
                 {
                     if (t.IsDestroyed || HitPoints.IsDead(t)) return;
                     int d = w.System<Combat.CombatSystem>().Dice.Roll(2, 6);
-                    HitPoints.Damage(w, t, by, half ? Math.Max(1, d / 2) : d, CombatK.DamageAcid, 0);
+                    Hurt(w, c, t, half ? Math.Max(1, d / 2) : d, CombatK.DamageAcid, n.SpellId, plan.Ghost);
                     Visual(t, CombatK.DamageAcid);
                 }, persist: false);
         }

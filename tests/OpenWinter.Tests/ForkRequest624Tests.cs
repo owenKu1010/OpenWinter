@@ -95,4 +95,22 @@ public class ForkRequest624Tests
         Assert.True(ForkEldritchSpell.Cast(w, pc, new SpellCastInfo { SpellId = touch, ClassType = 10, CasterLevel = 5, Target = other.Id, TargetLocation = other.Location }));
         Assert.False(pc.Locals.Ints.ContainsKey(ForkEldritchSpell.ArmLocal));
     }
+
+    [DataFact]
+    public void AnEnergyBlastCanPassThroughAnIncorporealCreatureButSpiritBlastAndThePlainBlastDoNot()
+    {
+        using var f = new ModuleTransitionTests.Fixture();
+        var pc = f.Join("Burner").Item1.Creature!;
+        var ghost = f.Join("Wisp").Item1.Creature!;
+        var w = f.Server.World;
+        w.Module.Locals.Ints.Remove("OW_RULES_CLASSIC");
+        ghost.Locals.Ints[OpenWinter.Game.Combat.ForkIncorporeal.Local] = 1;
+        ghost.MaxHitPoints = ghost.CurrentHitPoints = 5000;
+        const int Fire = OpenWinter.Game.Combat.CombatK.DamageFire, Magic = OpenWinter.Game.Combat.CombatK.DamageMagical;
+        var fire = Enumerable.Range(0, 80).Select(_ => ForkInvocationsCast.Hurt(w, pc, ghost, 4, Fire, 0)).ToList();
+        Assert.Contains(0, fire);
+        Assert.Contains(4, fire);
+        Assert.DoesNotContain(0, Enumerable.Range(0, 40).Select(_ => ForkInvocationsCast.Hurt(w, pc, ghost, 4, Fire, 0, ghost: true)).ToList());
+        Assert.DoesNotContain(0, Enumerable.Range(0, 40).Select(_ => ForkInvocationsCast.Hurt(w, pc, ghost, 4, Magic, 0)).ToList());
+    }
 }
