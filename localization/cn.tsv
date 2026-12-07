@@ -6499,7 +6499,7 @@ You have no room for another henchman: the construct stands free.	你的随从�
 The item could not be finished.	物品没能完成。
 Item work begun: {0} gold, {1} experience; it takes {2} days.	已开工：{0} 金币、{1} 经验值，要做 {2} 天。
 Item created: {0} gold, {1} experience.	物品已制成：{0} 金币、{1} 经验值。
-Not asked yet (the game has no such spell): {0}	暂不要求（游戏里还没有这些法术）：{0} 个
+Not in the game yet: {0}	游戏里还没有：{0}
 Make a rod	制作权杖
 No rods can be made yet.	暂时没有可以制作的权杖。
 A rod is made like a magic item. What it does comes from the game's rod table.	权杖的制作和魔法物品一样；它的效果由游戏的权杖表决定。

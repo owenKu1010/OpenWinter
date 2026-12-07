@@ -16,7 +16,7 @@ public static class RelicMaking
 {
     public const string FeatLabel = "ZH_SanctifyRelic", Table = "fork_relic", RelicLocal = "OW_RELIC", DeityLocal = "OW_RELIC_DEITY";
 
-    public sealed record Relic(int Row, string Code, string Name, string Deity, string Blueprint, int Price, int[] Spells, CraftKind Kind, int MaxCount = 5);
+    public sealed record Relic(int Row, string Code, string Name, string Deity, string Blueprint, int Price, int[] Spells, CraftKind Kind, int MaxCount = 5, bool Unavailable = false);
 
     public sealed record Plan(decimal Market, int Gold, int Xp, int Days, List<int[]> Groups, List<int[]> Missing, List<string> Problems);
 
@@ -35,9 +35,9 @@ public static class RelicMaking
         {
             if (t.Get(r, "Relic") is not { Length: > 0 } code || t.GetInt(r, "Price", 0) <= 0) continue;
             var spells = t.Get(r, "MakeSpells").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                .Select(x => int.TryParse(x, out var n) ? n : w.Resources.TwoDA("spells").Find("Label", x)).Where(n => n >= 0).ToArray();
+                .Select(x => int.TryParse(x, out var n) ? n : w.Resources.TwoDA("spells").Find("Label", x)).ToArray();
             var kind = Enum.TryParse<CraftKind>(t.Get(r, "MakeFeat"), true, out var k) ? k : CraftKind.Wondrous;
-            list.Add(new Relic(r, code, t.Get(r, "Name") is { Length: > 0 } n2 ? n2 : code, t.Get(r, "Deity"), t.Get(r, "Blueprint"), t.GetInt(r, "Price", 0), spells, kind, t.GetInt(r, "MaxCount", 5) is > 0 and var mc ? mc : 5));
+            list.Add(new Relic(r, code, t.Get(r, "Name") is { Length: > 0 } n2 ? n2 : code, t.Get(r, "Deity"), t.Get(r, "Blueprint"), t.GetInt(r, "Price", 0), spells.Where(n => n >= 0).ToArray(), kind, t.GetInt(r, "MaxCount", 5) is > 0 and var mc ? mc : 5, spells.Any(n => n < 0)));
         }
     }
 
@@ -91,6 +91,7 @@ public static class RelicMaking
         var none = new List<int[]>();
         if (All(w).FirstOrDefault(r => r.Code == code) is not { } relic) { why.Add("Choose the relic to make."); return new Plan(0, 0, 0, 0, none, none, why); }
         var q = ItemCrafting.ForMaker(w, maker, ItemCrafting.Cost(relic.Price, s));
+        if (relic.Unavailable) why.Add("Something it needs isn't in the game yet.");
         if (InWorld(w, code) >= relic.MaxCount) why.Add("There are already as many of this relic as there can be.");
         if (!Worships(maker, relic.Deity)) why.Add("The relic belongs to a god you don't worship.");
         if (s.NeedFeat)

@@ -90,6 +90,7 @@ public static class ElementBindMaking
         var groups = new List<int[]>();
         if (prop.MakeSpells != null) groups.AddRange(prop.MakeSpells.Select(x => new[] { x }));
         else if (SpellRowOf(w, prop.Armor ? "Planar_Binding" : "Lesser_Planar_Binding") is >= 0 and var sp) groups.Add([sp]);
+        else why.Add("Something it needs isn't in the game yet.");
         var missing = groups.Where(g => !w.System<ItemCreationJobs>().CanCast(maker, g[0])).ToList();
         if (missing.Count > 0) why.Add("A spell it needs isn't at hand.");
         return new Plan(prop.Price, mw, q.Gold, q.Xp, q.Days, prop.CasterLevel, groups, missing, why);

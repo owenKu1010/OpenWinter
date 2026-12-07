@@ -29,7 +29,7 @@ public static class RelicDesign
 
     /// <summary>A row of fork_relicability: Ability, Name, Kind (A B C H), PropType (itempropdef row), SubType (or ****), CostTable (itempropdef's when ****), Max3..Max8
     /// (the largest value at that slot, 0 = not at that slot), Budget (B only: points a value of 1 takes), Weapon (1 = weapons only), Theme (domain labels, '|'), MakeSpells (';'), Text.</summary>
-    public sealed record Ability(string Code, string Name, string Kind, int PropType, int SubType, int CostTable, int[] MaxBySlot, int Budget, bool WeaponOnly, string Theme, int[] MakeSpells, string Text, string Effect = "", int Price = 0);
+    public sealed record Ability(string Code, string Name, string Kind, int PropType, int SubType, int CostTable, int[] MaxBySlot, int Budget, bool WeaponOnly, string Theme, int[] MakeSpells, string Text, string Effect = "", int Price = 0, bool Unavailable = false);
 
     public sealed record Plan(decimal Market, int Gold, int Xp, int Days, List<int[]> Groups, List<int[]> Missing, List<string> Problems);
 
@@ -54,10 +54,10 @@ public static class RelicDesign
                 var max = new int[9];
                 for (int s = MinSlot; s <= MaxSlot; s++) max[s] = t.GetInt(r, $"Max{s}", 0);
                 var spells = t.Get(r, "MakeSpells").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                    .Select(x => int.TryParse(x, out var n) ? n : w.Resources.TwoDA("spells").Find("Label", x)).Where(n => n >= 0).ToArray();
+                    .Select(x => int.TryParse(x, out var n) ? n : w.Resources.TwoDA("spells").Find("Label", x)).ToArray();
                 list.Add(new Ability(code, t.Get(r, "Name") is { Length: > 0 } n2 ? n2 : code, t.Get(r, "Kind"), type, t.GetInt(r, "SubType", 0), cost, max,
-                    Math.Max(1, t.GetInt(r, "Budget", 1)), t.GetInt(r, "Weapon", 0) != 0, t.Get(r, "Theme"), spells, t.Get(r, "Text"),
-                    effect, Array.IndexOf(t.Columns, "Price") >= 0 ? t.GetInt(r, "Price", 0) : 0));
+                    Math.Max(1, t.GetInt(r, "Budget", 1)), t.GetInt(r, "Weapon", 0) != 0, t.Get(r, "Theme"), spells.Where(n => n >= 0).ToArray(), t.Get(r, "Text"),
+                    effect, Array.IndexOf(t.Columns, "Price") >= 0 ? t.GetInt(r, "Price", 0) : 0, spells.Any(n => n < 0)));
             }
         }
         catch (Exception) { list.Clear(); }
@@ -162,6 +162,7 @@ public static class RelicDesign
                 if (max <= 0) why.Add("An ability you chose can't go in that slot.");
                 else if (a.Value < 1 || a.Value > max) why.Add($"An ability's value has to be from 1 to {max} at that slot.");
                 if (row.WeaponOnly && !weapon) why.Add("An ability you chose is for weapons only.");
+                if (row.Unavailable) why.Add("Something it needs isn't in the game yet.");
                 if (!ThemeFits(w, maker.Deity, row.Theme)) why.Add("Your god doesn't allow an ability you chose.");
                 if (row.Kind == "B") points += row.Budget * Math.Max(1, a.Value);
                 foreach (var sp in row.MakeSpells) groups.Add([sp]);
