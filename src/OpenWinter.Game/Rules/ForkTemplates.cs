@@ -970,6 +970,8 @@ public sealed partial class ForkTemplates(World world) : IWorldSystem
     public static int ReadPrc(World w, Creature c, string name = PrcLaName)
     {
         if (!InDb(c)) return c.Locals.Ints.GetValueOrDefault(name);
+        // Reading must not give a character a database it has none of: that would change what a save carries.
+        if (c.Database is not { IsOpen: true } && c.Template.GetStruct("SQLite")?.GetBytes("Data") is not { Length: > 0 }) return 0;
         if (w.System<PersistenceSystem>().ObjectDb(c) is not { } db) return 0;
         using var q = db.Prepare("SELECT value FROM sqlocalsplayer_table WHERE type = 1 AND varname = @name;", out _);
         if (q == null) return 0;
