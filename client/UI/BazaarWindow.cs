@@ -371,6 +371,8 @@ public partial class BazaarWindow : Control
 
     void FillWares()
     {
+        // Nothing chosen on this shelf: its first ware is, so it is lit in the list and stands in 3D.
+        if (_chosen == 0 && Shown().FirstOrDefault() is { } first) { _chosen = first.Item.Id; _count = 1; }
         FillMatmode();
         FillOrigins();
         foreach (var c in _grid.GetChildren()) { _grid.RemoveChild(c); c.QueueFree(); }
@@ -440,9 +442,11 @@ public partial class BazaarWindow : Control
         _slip.Clear();
         _slipFoot = Ui.HBox(Palette.Space2);
         var w = _wares.FirstOrDefault(x => x.Item.Id == _chosen);
+        // Every ware in 3D (the user, 12-07): with nothing chosen the shelf's first ware is, so the stand is never empty.
+        if (w == null && Shown().FirstOrDefault() is { } first) { _chosen = first.Item.Id; _count = 1; w = first; }
         if (w == null)
         {
-            _standBox.Visible = false;
+            ShowModel("");
             _slip.Body.AddChild(CraftArt.InkText(UiLanguage.T("The bazaar's ledger"), CraftArt.InkGold, 18, style: Ui.TextStyle.Title));
             _slip.Body.AddChild(CraftArt.Rule());
             _slip.Body.AddChild(CraftArt.InkText(UiLanguage.T("Every ware the new rules call for, and the arms, armour and stock no campaign sells, under one awning. Pick something on the shelves to see its bill.")));
@@ -529,9 +533,9 @@ public partial class BazaarWindow : Control
             _stand.Bare = true; _stand.Spin = true; _stand.Backdrop = new Color("1a130d");
             _standBox.AddChild(_stand);
         }
-        if (_stand == null || resref.Length == 0) { _standBox.Visible = false; return; }
-        _stand.Show("item", resref);
-        _standBox.Visible = _stand.HasModel;
+        _standBox.Visible = true;   // the frame stays: a stand-in of its kind where the ware has no model (DmBlueprintPreview.ShowItem)
+        if (_stand == null) return;
+        _stand.ShowItem(resref);
         GD.Print($"[bazaar] stand {resref}: model {_stand.HasModel}");
     }
 

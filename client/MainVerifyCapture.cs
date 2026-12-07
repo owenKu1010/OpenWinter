@@ -1152,6 +1152,10 @@ public partial class Main
         if (bazaar != null && All(bazaar).OfType<Button>().Where(b => b.Name.ToString().StartsWith("Ware")).Skip(4).FirstOrDefault() is { } ware) { ware.EmitSignal(BaseButton.SignalName.Pressed); await Wait(1.5); }
         GD.Print($"[verify] bazaar: shelf {bazaar?.Shelf} chosen {bazaar?.Chosen}");
         await Shot(dir, "a1_bazaar_weapon");
+        // Every ware in 3D (the user, 12-07): armour is worn by a plain body; the shelf opens with its first ware chosen.
+        if (bazaar != null && All(bazaar).OfType<Button>().FirstOrDefault(b => b.Name == "ShelfARMOR") is { } armour) { armour.EmitSignal(BaseButton.SignalName.Pressed); await Wait(1.5); }
+        GD.Print($"[verify] bazaar: armour shelf chosen {bazaar?.Chosen}");
+        await Shot(dir, "a1b_bazaar_armour");
         if (bazaar != null && All(bazaar).OfType<Button>().FirstOrDefault(b => b.Name == "ShelfSYSTEM") is { } sys) { sys.EmitSignal(BaseButton.SignalName.Pressed); await Wait(0.4); }
         if (bazaar != null && All(bazaar).OfType<Button>().Where(b => b.Name.ToString().StartsWith("Ware")).LastOrDefault() is { } dear) { dear.EmitSignal(BaseButton.SignalName.Pressed); await Wait(1.2); }
         await Shot(dir, "a2_bazaar_dear");

@@ -141,7 +141,7 @@ public partial class MartialWindow : UiTheme.Window
     void Fill()
     {
         foreach (var c in _tabs.GetChildren()) c.QueueFree();
-        foreach (var c in _body.GetChildren()) c.QueueFree();
+        foreach (var c in _body.GetChildren()) { if (c == _standBox) { _body.RemoveChild(c); continue; } c.QueueFree(); }   // the stand lives on
         if (!B(_state, "on")) { _body.AddChild(Ui.Text(UiLanguage.T("The new martial options are not in play."), Ui.TextStyle.Secondary)); return; }
         var shown = Pages.Where(Has).ToList();
         if (!shown.Contains(_page) && shown.Count > 0) _page = shown[0];
@@ -248,11 +248,32 @@ public partial class MartialWindow : UiTheme.Window
         columns.AddChild(left);
         columns.AddChild(right);
         _body.AddChild(columns);
+        // Every weapon in 3D (the user, 12-07): the one picked (the target first), or else the first listed.
+        int shown = _to >= 0 ? _to : _from >= 0 ? _from : A(info, "weapons").Concat(A(info, "carried")).Select(x => I(x, "baseItem")).DefaultIfEmpty(-1).First();
+        if (Stand() is { } stand) { _body.AddChild(stand); _stand!.ShowBaseItem(shown); }
         var go = Ui.Primary(UiLanguage.T("Move the feats"), () => { _message.Text = ""; _session.Request("martial-aptitude", new { from = _from, to = _to }); });
         go.Name = "AptitudeGo";
         go.Disabled = used || fighting || _from < 0 || _to < 0 || _from == _to;
         var row = Ui.HBox(); row.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill }); row.AddChild(go);
         _body.AddChild(row);
+    }
+
+    DM.DmBlueprintPreview? _stand;
+    PanelContainer? _standBox;
+
+    /// <summary>The display stand (made once the content is loaded); re-parented onto the page being drawn.</summary>
+    Control? Stand()
+    {
+        if (_stand == null && _session.Content is { } content)
+        {
+            _stand = DM.DmBlueprintPreview.Make(content);
+            _stand.Bare = true; _stand.Spin = true; _stand.Backdrop = new Color("1a130d");
+            _standBox = new PanelContainer { CustomMinimumSize = new Vector2(0, 170), Name = "MartialStand" };
+            _standBox.AddThemeStyleboxOverride("panel", Styles.Box(new Color("120d09"), 6, Palette.AccentDim with { A = 0.5f }, 1, 2));
+            _standBox.AddChild(_stand);
+        }
+        _standBox?.GetParent()?.RemoveChild(_standBox);
+        return _standBox;
     }
 
     // ── Eternal Training ────────────────────────────────────────────────────────────────────────────────────────
