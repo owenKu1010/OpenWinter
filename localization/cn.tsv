@@ -10892,3 +10892,33 @@ Radius	半径
 Targeted (no area)	指定目标（无范围）
 Cast (pick a target)	施放（选目标）
 The spell is cast.	法术已施放。
+Give the spell a name and at least one seed.	给法术取个名字，至少放一个种子。
+That is no target for this spell.	这不是这个法术的有效目标。
+The heal and life seeds need 24 ranks of Lore.	治疗与生命种子需要知识 24 级。
+You are already casting.	你已经在施法了。
+You can keep no more spells of your own.	自创法术已满，不能再多。
+You have no such spell.	你没有这个法术。
+Young animal	幼兽
+A young animal: raise it for {0} weeks (Handle Animal) before it can be ridden or wear gear. Three at most.	幼兽：要先饲养 {0} 周（驯养动物）才能骑乘、装上鞍具。最多同时养 3 只。
+Raise it to full growth	饲养长成
+Raising	饲养
+Raising it	饲养中
+Stabled mounts cost 5 sp a day, paid when you take them back. Only one follows you: taking one back stables the other.	寄放每天 5 银币，领回时一次付清。只能有一匹跟着你：领回一匹，另一匹就会送进马厩。
+Bought: it follows you now.	买下了，它现在跟着你。
+Left in the stable.	已寄放在马厩。
+It follows you now.	它现在跟着你。
+The training has begun.	训练开始了。
+The training is stopped.	训练已取消。
+The gear is fitted.	装备已装上。
+It obeys.	它听从了。
+There is no such row.	没有这一项。
+That isn't for sale.	这个不卖。
+You can't pay the stable fee.	你付不起寄放费。
+You have no such mount.	你没有这匹坐骑。
+It doesn't obey (or isn't here).	它没有听从（或不在这里）。
+You are already raising three young animals.	你已经在养 3 只幼兽了。
+You need ranks in Handle Animal.	需要驯养动物技能等级。
+It knows as many tricks as it can learn.	它能学的指令已经学满了。
+That doesn't suit this mount.	这匹坐骑不适用。
+A young animal wears no gear.	幼兽不能装备鞍具。
+That can't be done now.	现在做不到。

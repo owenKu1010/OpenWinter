@@ -7,24 +7,27 @@ using OpenWinter.Net;
 namespace OpenWinter.Client.UI;
 
 /// <summary>
-/// Mounts bought, stabled and trained (W027, request 705, J2 ForkOwnedMounts; 設計-W027-坐騎購買與訓練.md; PnP only):
-/// opened from the bazaar's "Mounts" button. Two pages: Buy (mount-shop → rows[{row,name,price,size,trained,resref}],
-/// mount-buy {row}) and My mounts (mount-owned → mounts[{id,name,row,resref?,hp,max,tricks[],task,stabled,following,
-/// training{kind,row,daysLeft}}], stableFee): follow, stable (5 sp a day, settled on retrieval), retrieve, train a trick
-/// or a general purpose (mount-train {id} lists them with DC, weeks and why not; mount-train {id,kind,row}), cancel the
-/// training, give a command (mount-command {id,cmd}), open its saddlebags (mount-bag {id}: the server's container window), and buy
-/// its gear (mount-gear {id} → {saddle, bags, bridle, barding, options[{kind,row,name,price,canBuy,reason}]};
-/// mount-gear-buy {id,kind,row}: the old piece is thrown away). Every mount is on the 3D stand, the first one looked at when
-/// the page opens. Answers come as notifications of the request's name, or mount-state after a change.
+/// Mounts bought, stabled and trained (W027, request 705, J2 zh-api-race 829ff8b1 OwnedMountRequests, ApiLevel 570;
+/// 設計-W027-坐騎購買與訓練.md; PnP only): opened from the bazaar's "Mounts" button. Two pages: Buy (mount-shop →
+/// rows[{row,name,price,size,trained,resref,young,weeks}], mount-buy {row}) and My mounts (mount-owned → mounts[{id,row,name,
+/// hp,max (-1 stabled),creature,tricks[trick rows],task (row, -1),stabled,following,fee (gp owed),young,bags,training{kind,row,
+/// daysLeft}}]): stable (5 sp a day, settled on retrieval), retrieve (the one following goes to the stable), train a trick, a
+/// general purpose or raise the young (mount-train {id} → mount-training {id, options[{kind,row,name,dc,weeks,result}]};
+/// mount-train {id,kind,row}), cancel the training, give a command (mount-command {id,cmd}), open its saddlebags (mount-bag {id}:
+/// the hireling inventory window), buy its gear (mount-gear {id} → {saddle,bags,bridle,barding (rows, -1 none),
+/// options[{kind,row,name,price,canBuy,reason young|money}]}; mount-gear-buy {id,kind,row}: the old piece is thrown away).
+/// Every change answers mount-state {action,id,result,gold,mounts}; result 1 done, else a ForkOwnedMounts code (ResultText).
+/// Every mount is on the 3D stand, the first one looked at when the page opens.
 /// </summary>
 public partial class MountShopWindow : UiTheme.Window
 {
-    public sealed record ShopRow(int Row, string Name, int Price, string Size, string Trained, string ResRef);
+    public sealed record ShopRow(int Row, string Name, int Price, string Size, string Trained, string ResRef, bool Young = false, int Weeks = 0);
     public sealed record Training(string Kind, int Row, int DaysLeft);
-    public sealed record Owned(int Id, string Name, int Row, string ResRef, int Hp, int Max, List<string> Tricks, string Task, bool Stabled, bool Following, Training? Training);
+    public sealed record Owned(int Id, string Name, int Row, string ResRef, int Hp, int Max, List<int> Tricks, int Task, bool Stabled, bool Following, Training? Training,
+        int Fee = 0, bool Young = false, bool Bags = false);
     public sealed record Lesson(string Kind, int Row, string Name, int Dc, int Weeks, bool Can, string Why);
     public sealed record GearOption(string Kind, int Row, string Name, int Price, bool CanBuy, string Reason);
-    public sealed record Gear(int Id, Dictionary<string, string> Worn, List<GearOption> Options);
+    public sealed record Gear(int Id, Dictionary<string, int> Worn, List<GearOption> Options);
 
     /// <summary>The four places a mount wears gear (705 補充三: records on the mount, not items), in the order shown.</summary>
     static readonly (string Kind, string Label)[] GearSlots = [("saddle", "Saddle"), ("bags", "Saddlebags"), ("bridle", "Bit and bridle"), ("barding", "Barding")];
@@ -39,9 +42,9 @@ public partial class MountShopWindow : UiTheme.Window
     CharGen.CreaturePreview? _stand;
     List<ShopRow> _shop = [];
     List<Owned> _owned = [];
-    int _stableFee;
     int _lookedShop = -1, _lookedOwned = -1;
     (int Id, List<Lesson> Lessons)? _lessons;
+    int _askedLessons = -1;
     Gear? _gear;
 
     static readonly (string Cmd, string Label)[] Commands = [("attack", "Attack"), ("follow", "Follow"), ("stay", "Stay"), ("guard", "Guard"), ("stop", "Stop")];
@@ -103,28 +106,34 @@ public partial class MountShopWindow : UiTheme.Window
 
     internal void OnNotify(NotifyMessage m)
     {
-        if (m.Kind is not ("mount-shop" or "mount-owned" or "mount-state" or "mount-train" or "mount-gear")) return;
+        if (m.Kind is not ("mount-shop" or "mount-owned" or "mount-state" or "mount-training" or "mount-gear")) return;
         using var doc = JsonDocument.Parse(m.Json);
         var e = doc.RootElement;
         if (e.TryGetProperty("rows", out var rows) && rows.ValueKind == JsonValueKind.Array)
-            _shop = rows.EnumerateArray().Select(r => new ShopRow(I(r, "row"), S(r, "name"), I(r, "price"), S(r, "size"), S(r, "trained"), S(r, "resref"))).ToList();
-        if (e.TryGetProperty("mounts", out var ms) && ms.ValueKind == JsonValueKind.Array)
+            _shop = rows.EnumerateArray().Select(r => new ShopRow(I(r, "row"), S(r, "name"), I(r, "price"), S(r, "size"), S(r, "trained"), S(r, "resref"), B(r, "young"), I(r, "weeks"))).ToList();
+        if (e.TryGetProperty("mounts", out var ms) && ms.ValueKind == JsonValueKind.Array) _owned = ms.EnumerateArray().Select(ReadOwned).ToList();
+        // mount-train {id} without kind: what this mount may learn (tricks, purposes, raising), with DC, weeks and the result code
+        if (m.Kind == "mount-training" && e.TryGetProperty("options", out var ls) && ls.ValueKind == JsonValueKind.Array)
+            _lessons = (I(e, "id"), ls.EnumerateArray().Select(l => new Lesson(S(l, "kind"), I(l, "row"), S(l, "name"), I(l, "dc"), I(l, "weeks"),
+                I(l, "result") == Done, I(l, "result") == Done ? "" : ResultText(I(l, "result")))).ToList());
+        // mount-gear {id}: the row worn in each place (-1 none) and what may be bought for it
+        if (m.Kind == "mount-gear" && e.TryGetProperty("options", out var gs) && gs.ValueKind == JsonValueKind.Array)
+            _gear = new Gear(I(e, "id", _lookedOwned), GearSlots.ToDictionary(g => g.Kind, g => I(e, g.Kind, -1)),
+                gs.EnumerateArray().Select(o => new GearOption(S(o, "kind"), I(o, "row"), S(o, "name"), I(o, "price"), B(o, "canBuy"), S(o, "reason"))).ToList());
+        if (m.Kind == "mount-state")
         {
-            _owned = ms.EnumerateArray().Select(ReadOwned).ToList();
-            _stableFee = I(e, "stableFee");
+            int result = I(e, "result");
+            string action = S(e, "action");
+            _note.Text = result == Done ? UiLanguage.T(action switch
+            {
+                "buy" => "Bought: it follows you now.", "stable" => "Left in the stable.", "retrieve" or "follow" => "It follows you now.",
+                "train" => "The training has begun.", "train-cancel" => "The training is stopped.", "gear-buy" => "The gear is fitted.",
+                "command" => "It obeys.", _ => "Done.",
+            }) : ResultText(result, action);
+            _note.AddThemeColorOverride("font_color", result == Done ? Palette.Success : Palette.Danger);
+            if (action == "buy" && result == Done) { _lookedOwned = I(e, "id"); _tabs.Select(1, notify: false); }
+            if (action is "train" or "train-cancel" && result == Done) _lessons = null;
         }
-        // mount-train {id} without kind: what this mount may learn (tricks and purposes, with DC, weeks and why not)
-        if (e.TryGetProperty("lessons", out var ls) && ls.ValueKind == JsonValueKind.Array)
-            _lessons = (I(e, "id"), ls.EnumerateArray().Select(l => new Lesson(S(l, "kind"), I(l, "row"), S(l, "name"), I(l, "dc"), I(l, "weeks"), B(l, "can"), S(l, "why"))).ToList());
-        // mount-gear {id}: what it wears in each place and what may be bought for it
-        if (e.TryGetProperty("options", out var gs) && gs.ValueKind == JsonValueKind.Array)
-        {
-            var worn = GearSlots.ToDictionary(g => g.Kind, g => e.TryGetProperty(g.Kind, out var v)
-                ? v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : v.ValueKind == JsonValueKind.Object ? S(v, "name") : "" : "");
-            _gear = new Gear(I(e, "id", _lookedOwned), worn, gs.EnumerateArray().Select(o => new GearOption(S(o, "kind"), I(o, "row"), S(o, "name"), I(o, "price"), B(o, "canBuy"), S(o, "reason"))).ToList());
-        }
-        if (S(e, "text") is { Length: > 0 } said) _note.Text = UiLanguage.T(said);
-        if (m.Kind == "mount-state" && !e.TryGetProperty("mounts", out _)) _session.Request("mount-owned", new { });   // a change without the list: ask for it
         if (Visible) Fill();
     }
 
@@ -132,10 +141,39 @@ public partial class MountShopWindow : UiTheme.Window
     {
         Training? t = o.TryGetProperty("training", out var tr) && tr.ValueKind == JsonValueKind.Object ? new Training(S(tr, "kind"), I(tr, "row", -1), I(tr, "daysLeft")) : null;
         var tricks = o.TryGetProperty("tricks", out var ts) && ts.ValueKind == JsonValueKind.Array
-            ? ts.EnumerateArray().Select(x => x.ValueKind == JsonValueKind.String ? x.GetString() ?? "" : x.TryGetProperty("name", out var n) ? n.GetString() ?? "" : x.ToString()).ToList()
-            : [];
-        string task = o.TryGetProperty("task", out var tk) ? tk.ValueKind == JsonValueKind.String ? tk.GetString() ?? "" : tk.ValueKind == JsonValueKind.Object ? S(tk, "name") : "" : "";
-        return new Owned(I(o, "id"), S(o, "name"), I(o, "row", -1), S(o, "resref"), I(o, "hp"), I(o, "max"), tricks, task, B(o, "stabled"), B(o, "following"), t);
+            ? ts.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.Number).Select(x => x.GetInt32()).ToList() : [];
+        return new Owned(I(o, "id"), S(o, "name"), I(o, "row", -1), S(o, "resref"), I(o, "hp", -1), I(o, "max", -1), tricks, I(o, "task", -1),
+            B(o, "stabled"), B(o, "following"), t, I(o, "fee"), B(o, "young"), B(o, "bags"));
+    }
+
+    /// <summary>ForkOwnedMounts' result codes (接口需求 705, J2's status line).</summary>
+    const int Done = 1;
+    static string ResultText(int code, string action = "") => UiLanguage.T(code switch
+    {
+        -1 => "There is no such row.",
+        -2 => "That isn't for sale.",
+        -3 => action == "retrieve" || action == "follow" ? "You can't pay the stable fee." : "You don't have the gold.",
+        -4 => "You have no such mount.",
+        -5 => action == "command" ? "It doesn't obey (or isn't here)." : "Not now.",
+        -6 => "You are already raising three young animals.",
+        -7 => "You need ranks in Handle Animal.",
+        -8 => "It knows as many tricks as it can learn.",
+        -9 => "That doesn't suit this mount.",
+        _ => "That can't be done now.",
+    });
+
+    /// <summary>A trick's or general purpose's name from fork_animaltrick / fork_animaltask (the training list's names first).</summary>
+    string TrainName(string kind, int row)
+    {
+        if (row < 0) return "";
+        if (_lessons is { } les && les.Lessons.FirstOrDefault(l => l.Kind == kind && l.Row == row) is { Name.Length: > 0 } l) return l.Name;
+        try
+        {
+            var t = _session.Content?.Resources.TwoDA(kind == "trick" ? "fork_animaltrick" : "fork_animaltask");
+            if (t != null && row < t.RowCount && t.Get(row, "Name") is { Length: > 0 } n && n != "****") return n;
+        }
+        catch (Exception) { }
+        return "#" + row;
     }
 
     void Fill()
@@ -149,7 +187,7 @@ public partial class MountShopWindow : UiTheme.Window
         if (_shop.Count == 0) { _list.AddChild(Ui.Text(UiLanguage.T("No mount for sale."), Ui.TextStyle.Secondary)); Clear(_detail); return; }
         foreach (var r in _shop)
         {
-            var row = Row(r.Name, UiLanguage.F("{0} gp", r.Price) + " · " + Trained(r.Trained), r.Row == _lookedShop);
+            var row = Row(r.Name, UiLanguage.F("{0} gp", r.Price) + " · " + (r.Young ? UiLanguage.T("Young animal") : Trained(r.Trained)), r.Row == _lookedShop);
             row.Name = "MountShop" + r.Row;
             var pick = r;
             row.Pressed += () => { _lookedShop = pick.Row; Fill(); };
@@ -163,6 +201,8 @@ public partial class MountShopWindow : UiTheme.Window
         _detail.AddChild(Fact("Price", UiLanguage.F("{0} gp", shown.Price)));
         if (shown.Size.Length > 0) _detail.AddChild(Fact("Size", UiLanguage.T(shown.Size)));
         _detail.AddChild(Fact("Training", Trained(shown.Trained)));
+        if (shown.Young)
+            _detail.AddChild(Ui.Text(UiLanguage.F("A young animal: raise it for {0} weeks (Handle Animal) before it can be ridden or wear gear. Three at most.", shown.Weeks), Ui.TextStyle.Caption, Palette.TextMuted));
         _detail.AddChild(Ui.Primary(UiLanguage.T("Buy"), () =>
             Dialogs.Confirm(GetParent() ?? this, UiLanguage.T("Buy this mount?"), UiLanguage.F("{0} for {1} gp.", shown.Name, shown.Price), UiLanguage.T("Buy"),
                 () => _session.Request("mount-buy", new { row = shown.Row }))));
@@ -173,7 +213,8 @@ public partial class MountShopWindow : UiTheme.Window
         if (_owned.Count == 0) { _list.AddChild(Ui.Text(UiLanguage.T("You have no mount."), Ui.TextStyle.Secondary)); Clear(_detail); Stand(""); return; }
         foreach (var o in _owned)
         {
-            string state = o.Following ? UiLanguage.T("Following you") : o.Stabled ? UiLanguage.T("In the stable") : UiLanguage.T("Waiting");
+            string state = o.Stabled ? UiLanguage.T("In the stable") : o.Following ? UiLanguage.T("Following you") : UiLanguage.T("Waiting");
+            if (o.Young) state += " · " + UiLanguage.T("Young animal");
             if (o.Training != null) state += " · " + UiLanguage.T("In training");
             var row = Row(o.Name, state, o.Id == _lookedOwned);
             row.Name = "MountOwned" + o.Id;
@@ -183,33 +224,34 @@ public partial class MountShopWindow : UiTheme.Window
         }
         var m = _owned.FirstOrDefault(o => o.Id == _lookedOwned) ?? _owned[0];
         _lookedOwned = m.Id;
+        // the names of what it knows come with its training list (the trick tables needn't be on the client): ask once per mount
+        if (_lessons?.Id != m.Id && _askedLessons != m.Id) { _askedLessons = m.Id; _session.Request("mount-train", new { id = m.Id }); }
         Stand(m.ResRef.Length > 0 ? m.ResRef : _shop.FirstOrDefault(r => r.Row == m.Row)?.ResRef ?? "");
         Clear(_detail);
         _detail.AddChild(Ui.Text(m.Name, Ui.TextStyle.Strong, Palette.Accent));
-        _detail.AddChild(Fact("Hit points", $"{m.Hp} / {m.Max}"));
-        _detail.AddChild(Fact("Tricks", m.Tricks.Count == 0 ? UiLanguage.T("None") : string.Join("、", m.Tricks)));
-        _detail.AddChild(Fact("General purpose", m.Task.Length == 0 ? UiLanguage.T("None") : m.Task));
+        if (m.Max > 0) _detail.AddChild(Fact("Hit points", $"{m.Hp} / {m.Max}"));
+        _detail.AddChild(Fact("Tricks", m.Tricks.Count == 0 ? UiLanguage.T("None") : string.Join("、", m.Tricks.Select(r => TrainName("trick", r)))));
+        _detail.AddChild(Fact("General purpose", m.Task < 0 ? UiLanguage.T("None") : TrainName("task", m.Task)));
         if (m.Training is { } t)
         {
-            string what = Lessons(m.Id).FirstOrDefault(l => l.Row == t.Row && l.Kind == t.Kind)?.Name ?? "";
+            string what = t.Kind == "raise" ? UiLanguage.T("Raising it") : TrainName(t.Kind, t.Row);
             _detail.AddChild(Fact("In training", (what.Length > 0 ? what + " · " : "") + UiLanguage.F("{0} days left", t.DaysLeft)));
         }
 
         var acts = new HFlowContainer();
         acts.AddThemeConstantOverride("h_separation", Palette.Space2);
-        if (!m.Following && !m.Stabled) acts.AddChild(Ui.Ghost(UiLanguage.T("Follow me"), () => _session.Request("mount-follow", new { id = m.Id })));
         if (!m.Stabled) acts.AddChild(Ui.Ghost(UiLanguage.T("Stable it"), () => _session.Request("mount-stable", new { id = m.Id })));
-        else acts.AddChild(Ui.Ghost(_stableFee > 0 ? UiLanguage.F("Take it back ({0} gp owed)", _stableFee) : UiLanguage.T("Take it back"), () => _session.Request("mount-retrieve", new { id = m.Id })));
-        acts.AddChild(Ui.Ghost(UiLanguage.T("Gear"), () => _session.Request("mount-gear", new { id = m.Id })));
-        if (!m.Stabled) acts.AddChild(Ui.Ghost(UiLanguage.T("Saddlebags' load"), () => _session.Request("mount-bag", new { id = m.Id })));
+        else acts.AddChild(Ui.Ghost(m.Fee > 0 ? UiLanguage.F("Take it back ({0} gp owed)", m.Fee) : UiLanguage.T("Take it back"), () => _session.Request("mount-retrieve", new { id = m.Id })));
+        if (!m.Young) acts.AddChild(Ui.Ghost(UiLanguage.T("Gear"), () => _session.Request("mount-gear", new { id = m.Id })));
+        if (!m.Stabled && m.Bags) acts.AddChild(Ui.Ghost(UiLanguage.T("Saddlebags' load"), () => _session.Request("mount-bag", new { id = m.Id })));
         if (m.Training == null) acts.AddChild(Ui.Ghost(UiLanguage.T("Train"), () => _session.Request("mount-train", new { id = m.Id })));
         else acts.AddChild(Ui.Ghost(UiLanguage.T("Stop the training"), () =>
             Dialogs.Confirm(GetParent() ?? this, UiLanguage.T("Stop the training?"), UiLanguage.T("The time spent so far is lost."), UiLanguage.T("Stop"),
                 () => _session.Request("mount-train-cancel", new { id = m.Id }), danger: true)));
         _detail.AddChild(acts);
-        _detail.AddChild(Ui.Text(UiLanguage.T("Stabled mounts cost 5 sp a day, paid when you take them back."), Ui.TextStyle.Caption, Palette.TextMuted));
+        _detail.AddChild(Ui.Text(UiLanguage.T("Stabled mounts cost 5 sp a day, paid when you take them back. Only one follows you: taking one back stables the other."), Ui.TextStyle.Caption, Palette.TextMuted));
 
-        if (m.Following)
+        if (m.Following && !m.Stabled)
         {
             _detail.AddChild(Ui.Text(UiLanguage.T("Command"), Ui.TextStyle.Strong));
             var cmds = new HFlowContainer();
@@ -224,7 +266,7 @@ public partial class MountShopWindow : UiTheme.Window
 
         if (_lessons is { } les && les.Id == m.Id && m.Training == null)
         {
-            foreach (var (kind, title) in new[] { ("trick", "Tricks to learn"), ("task", "General purposes") })
+            foreach (var (kind, title) in new[] { ("raise", "Raising"), ("trick", "Tricks to learn"), ("task", "General purposes") })
             {
                 var some = les.Lessons.Where(l => l.Kind == kind).ToList();
                 if (some.Count == 0) continue;
@@ -240,16 +282,18 @@ public partial class MountShopWindow : UiTheme.Window
         _detail.AddChild(Ui.Text(UiLanguage.T("Gear"), Ui.TextStyle.Strong));
         foreach (var (kind, label) in GearSlots)
         {
-            string worn = gear.Worn.GetValueOrDefault(kind, "");
+            int wornRow = gear.Worn.GetValueOrDefault(kind, -1);
+            string worn = wornRow < 0 || kind == "barding" && wornRow == 0 ? "" : gear.Options.FirstOrDefault(o => o.Kind == kind && o.Row == wornRow)?.Name ?? "#" + wornRow;
             _detail.AddChild(Fact(label, worn.Length > 0 ? worn : UiLanguage.T("None")));
-            foreach (var o in gear.Options.Where(o => o.Kind == kind))
+            foreach (var o in gear.Options.Where(o => o.Kind == kind && o.Row != wornRow))
             {
                 var row = Ui.HBox(Palette.Space2);
                 var col = Ui.VBox(0);
                 col.SizeFlagsHorizontal = SizeFlags.ExpandFill;
                 var name = Ui.Text("  " + o.Name + "  " + UiLanguage.F("{0} gp", o.Price), Ui.TextStyle.Body, o.CanBuy ? null : Palette.TextMuted);
                 col.AddChild(name);
-                if (!o.CanBuy && o.Reason.Length > 0) col.AddChild(Ui.Text("  " + UiLanguage.T(o.Reason), Ui.TextStyle.Caption, Palette.Danger));
+                if (!o.CanBuy && o.Reason.Length > 0)
+                    col.AddChild(Ui.Text("  " + UiLanguage.T(o.Reason switch { "young" => "A young animal wears no gear.", "money" => "You don't have the gold.", _ => o.Reason }), Ui.TextStyle.Caption, Palette.Danger));
                 row.AddChild(col);
                 var buy = Ui.Ghost(UiLanguage.T("Buy"), () =>
                     Dialogs.Confirm(GetParent() ?? this, UiLanguage.T("Buy this gear?"),
@@ -262,14 +306,13 @@ public partial class MountShopWindow : UiTheme.Window
         }
     }
 
-    List<Lesson> Lessons(int id) => _lessons is { } les && les.Id == id ? les.Lessons : [];
 
     Control LessonRow(Owned m, Lesson l)
     {
         var row = Ui.HBox(Palette.Space2);
         var col = Ui.VBox(0);
         col.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        col.AddChild(Ui.Text(l.Name, Ui.TextStyle.Body, l.Can ? null : Palette.TextMuted));
+        col.AddChild(Ui.Text(l.Kind == "raise" ? UiLanguage.T("Raise it to full growth") : l.Name, Ui.TextStyle.Body, l.Can ? null : Palette.TextMuted));
         string facts = UiLanguage.F("DC {0}", l.Dc) + (l.Weeks > 0 ? " · " + UiLanguage.F("{0} weeks", l.Weeks) : "");
         col.AddChild(Ui.Text(facts, Ui.TextStyle.Caption, Palette.TextSecondary));
         if (!l.Can && l.Why.Length > 0) col.AddChild(Ui.Text(UiLanguage.T(l.Why), Ui.TextStyle.Caption, Palette.Danger));
