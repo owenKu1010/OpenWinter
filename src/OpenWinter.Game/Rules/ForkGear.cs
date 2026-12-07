@@ -99,6 +99,13 @@ public static class ForkGear
         return table.GetInt(row, column, 0);
     }
 
+    /// <summary>The base item of the blade the gear on this item carries (fork_gear <c>Blade</c>: a bayonet's spear), or -1 for none (request 586 item 11).</summary>
+    public static int BladeBase(World w, Item? item)
+    {
+        if (item == null || w.ClassicRules || Row(w, item.Template) is var row && row == Unknown || Sheet(w) is not { } table || Array.IndexOf(table.Columns, "Blade") < 0) return -1;
+        return table.GetInt(row, "Blade", -1);
+    }
+
     /// <summary>1 when the gear on the armour is a quick-don harness (optional column <c>QuickDon</c>; request 579): a hasty donning costs no extra check penalty.</summary>
     public static int QuickDon(World w, Item? item) => Column(w, item, "QuickDon");
 
