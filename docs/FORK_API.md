@@ -19,6 +19,7 @@
 
 | ApiLevel | 内容 |
 |---|---|
+| 479 | 需求 577 第 2 项（物件离开时间流）：`OW_OutOfTime(物件, 秒, 磅数上限=300)`——地上的物品或放置物（不含有人拿着的、门、生物）离开这么久：没人看得见（不发给客户端）也碰不到（不能捡、用、打、法术瞄），放置物不再挡路；时间到自己回原处（物件一直在区域里，跟着存档）。放置物自己没重量：脚本设它的整数 `OW_WEIGHT_LB`（磅，里面的物品加上去），没设或静态放置物算太重。返回 1 成功、-1 不是地上物品或放置物、-2 太重或无重量、-3 没有时间。`OW_BackInTime(物件)` 立即放回，`OW_OutOfTimeLeft(物件)` 问还剩几秒。内部用新的平面层 4（`OW_PLANE_LAYER`＝4，只给物件，不受平面特性规则开关影响）。 |
 | 478 | 需求 564 第 6 项（旧探知法术触发 OW_ON_SCRY）：新表 `fork_scryspell.2da`（一栏 `Spell`），列在表里的法术（PRC8 的探知／遥视类旧法术，由 A3／数据线填编号）放出时，引擎照 `OW_ViewFrom` 一样发 `OW_ON_SCRY`（SPELL_ID＝法术、KIND＝script、SENSOR 无；被看的是法术目标，只有地点就发在区域上），处理器跳过就整个法术不生效（已耗的法术位不退）。 |
 | 477 | 需求 563 第 11 项（强制降落／浮出水面，心智锁）：`OW_ForceGround(生物, 秒)`——飞行者落地且这段时间不能飞（沿用无翼形态的 `OW_NO_FLY`，原本就有的不会被收掉），游泳者留在水面（照样游，不沉下去，憋气重算）；到时引擎自己放开，不必脚本等；0 秒或更少＝立即放开，更长的旧压制不被短的缩短。`OW_GroundHeld(生物)` 问是否还压着。第 10 项（范围感知）不用新接口：效果标签 `OW_BLINDSIGHT_60`／`OW_BLINDSENSE_30` 已有。 |
 | 476 | 需求 597 第 13、26 项收尾（只 PnP 的影行术，其余两家规则）：①操控光亮（XPH 操控光亮：增强 200％即三倍亮，只撑一轮）：`OW_LightAreaOfEffect`／`OW_AreaLight` 的亮度上限由 200 改 300（150％以上视距按比例加大，300 就是三倍；超过 200 只撑一轮由脚本结束）；每 5％取整、半径随等级仍由脚本（`OW_ShapeAreaOfEffect`）。②影行术（PHB p.279）：`OW_ShadowWalkReady(生物)`（站在昏暗或更暗处才可用）、`OW_ShadowWalkLand(生物, 目标)`（结束时落点：从目标往随机水平方向 1d10×100 尺；那里不是可走地面就再同向 1d10×1000 尺；仍不行就取离目标最近的可走地面，并把生物整数 `OW_SHADOW_TIRED` 设 1＝全员疲乏，由脚本用 `OW_Fatigue`）、`OW_ShadowWalkStray()`（跟丢领队的人：1 在幽影界漫游、2 掉回物质界，各一半）；每小时 50 里的旅行时间、不愿者的意志豁免是脚本的。③星质墙（XPH 外质墙 p.73）：`OW_CreateWallDome`（脚本，球形或半球：一圈圈 `OW_CreateWallRing` 叠上去，每圈半径按球在该高度的截面，最上面盖一块平板）；墙的方向本来就跟着 `OW_CreateWall` 位置的朝向，A3 的异能脚本把朝向交给显能者调就行；墙最薄仍是 0.5 米的行走网格占位（`ForkWall.MinFootprint`），不改，免得快速移动穿墙，厚度只影响各片自己的生命值。 |
@@ -812,6 +813,9 @@
 | `OpenWinter.ShadowWalkStray` | — | 整数：跟丢领队的人 1＝在幽影界漫游、2＝掉回物质界，各一半。包装 `OW_ShadowWalkStray` |
 | `OpenWinter.ForceGround` | 生物, 秒（浮点） | 整数：1＝已压制，0＝没有生物（需求 563 第 11 项，版本表 477）。飞行者落地且不能飞、游泳者留在水面，到时自己放开；0 秒放开。包装 `OW_ForceGround` |
 | `OpenWinter.GroundHeld` | 生物 | 整数：1＝仍被强制压制中。包装 `OW_GroundHeld` |
+| `OpenWinter.OutOfTime` | 物件, 秒（浮点）, 磅数上限 | 整数：1＝已离开时间流，-1＝不是地上物品或放置物，-2＝太重／无重量／静态，-3＝没有时间（需求 577 第 2 项，版本表 479）。包装 `OW_OutOfTime` || `OpenWinter.BackInTime` | 物件 | 整数：1＝本来在外、现在放回。包装 `OW_BackInTime` || `OpenWinter.OutOfTimeLeft` | 物件 | 浮点：还剩几秒（0＝不在外）。包装 `OW_OutOfTimeLeft` |
+| `OpenWinter.BackInTime` | 物件 | 整数：1＝本来在外、现在放回。包装 `OW_BackInTime` |
+| `OpenWinter.OutOfTimeLeft` | 物件 | 浮点：还剩几秒（0＝不在外）。包装 `OW_OutOfTimeLeft` |
 | `OpenWinter.InkCloud` | 生物 | 墨汁云（需求 374，PnP）：有整数 `OW_INK_CLOUD`（半径，尺）的水中生物在原地放一团墨汁，持续 60 秒，每游戏日一次，云里的生物受攻击有 50% 失手（遮蔽，规则键 `INK_CLOUD_CONCEALMENT`）。1 放了，0 不是生物或它没有墨汁云，−1 不在水中，−2 今天用过了，−5 经典规则。受伤时在水里会自己放。包装 `OW_InkCloud` |
 | `OpenWinter.JournalSetDynamic` | 玩家、编号、标题、正文、状态、来源、是否整队 | 动态任务（需求 490）：在玩家（整队＝队伍里的玩家）的日志写入或改写不在 module.jrl 的任务；编号任意文字至多 48 字；状态 0 进行中、1 完成、2 失败；同一编号再写＝改写（保留第一次写的日期时间）。随角色存（角色局部字串 `OW_DQ_`＋编号）。返回收到的玩家数。包装 `OW_JournalSetDynamic` |
 | `OpenWinter.JournalRemoveDynamic` | 玩家、编号、是否整队 | 把动态任务移出日志；返回原本有的玩家数。包装 `OW_JournalRemoveDynamic` |
@@ -2310,6 +2314,7 @@ PnP 时 `classes` 某列 ForkPnpBonusFeats 有填，就用那张 `cls_bfeat_*` �
 | `OW_ASTRAL_DC` `OW_ASTRAL_MILES` `OW_ASTRAL_RESULT` | 领队：整数 `OW_ASTRAL_DC`＝知识（位面）检定的 DC（预设 20）；旅程到达时引擎写整数 `OW_ASTRAL_MILES`（离目的地 10–1000 里，1d%×10）；结束时写字符串 `OW_ASTRAL_RESULT`（arrived、stranded 或 `OW_AstralEnd` 给的文字） |
 | `OW_SHADOW_TIRED` | 生物整数（需求 597 第 13 项）：最近一次 `OW_ShadowWalkLand` 找不到可走地面时设 1（全员疲乏），否则 0；脚本读 |
 | `OW_GROUND_UNTIL` `OW_GROUND_SET` | 生物整数（需求 563 第 11 项，引擎写，脚本别动）：`OW_ForceGround` 压制到哪一秒（游戏时间）；压制自己设了 `OW_NO_FLY` 时为 1（到时只收自己设的）。脚本用 `OW_GroundHeld` 问 |
+| `OW_OOT_UNTIL` `OW_OOT_PREV` `OW_WEIGHT_LB` | 物件整数（需求 577 第 2 项）：`OW_OOT_UNTIL`＝回来的那一秒、`OW_OOT_PREV`＝离开前的平面层（引擎写，脚本别动）；`OW_WEIGHT_LB`＝放置物的重量（磅，脚本设，`OW_OutOfTime` 的重量检查用） |
 | `OW_ON_ASTRAL_END` | 模块（字符串）：星界旅程结束时跑的脚本名，以领队为 OBJECT_SELF，结果在领队的 `OW_ASTRAL_RESULT`（需求 597 第 13 项） |
 | `OW_FORM_DROPPED` | 生物整数：形态的 Gear 含 drop_worn 时，掉到地上的装备件数（蛇、鸟等没有身体可穿；470④；离开形态清掉） |
 | `OW_FORM_SPECIAL_INTS` | 生物（字符串）：形态的 Specials 欄（`NAME=值;NAME2=值`，只写名字＝1）设成的生物整数名，`;` 隔开，离开形态时按这个清（需求 363） |

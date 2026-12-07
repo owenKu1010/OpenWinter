@@ -47,3 +47,25 @@ public static partial class OpenWinterPlugin
     [NwnxFunc("OpenWinter", "GroundHeld")]
     static void GroundHeld(NwnxCall n) => n.Push(n.PopObject<Creature>() is { } c && ForkGround.Active(n.World, c) ? 1 : 0);
 }
+
+/// <summary>Things out of the time stream (request 577 item 2, <see cref="ForkOutOfTime"/>).</summary>
+public static partial class OpenWinterPlugin
+{
+    /// <summary>OutOfTime (push the object, the seconds, the weight limit in pounds; pops 1 done, -1 not an item on the ground or placeable, -2 too heavy or no weight known, -3 no time).</summary>
+    [NwnxFunc("OpenWinter", "OutOfTime")]
+    static void OutOfTime(NwnxCall n)
+    {
+        int pounds = n.PopInt();
+        float seconds = n.PopFloat();
+        n.Push(n.World.System<ForkOutOfTime>().Take(n.PopObject(), seconds, pounds));
+    }
+
+    /// <summary>BackInTime (push the object; pops 1 when it was out and is back now).</summary>
+    [NwnxFunc("OpenWinter", "BackInTime")]
+    static void BackInTime(NwnxCall n) => n.Push(n.World.System<ForkOutOfTime>().Return(n.PopObject()) ? 1 : 0);
+
+    /// <summary>OutOfTimeLeft (push the object; pops the seconds left out of the time stream, 0 when it is not).</summary>
+    [NwnxFunc("OpenWinter", "OutOfTimeLeft")]
+    static void OutOfTimeLeft(NwnxCall n) =>
+        n.Push(n.PopObject() is { } o && o.Locals.Ints.TryGetValue(ForkOutOfTime.UntilLocal, out int until) ? (float)Math.Max(0, until - n.World.Time) : 0f);
+}

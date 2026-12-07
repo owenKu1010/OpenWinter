@@ -3199,6 +3199,15 @@ int OW_ShadowWalkStray();
 int OW_ForceGround(object oCreature, float fSeconds);
 // 1 while a forced hold is on oCreature.
 int OW_GroundHeld(object oCreature);
+// things out of the time stream (接口 577 item 2; an item on the ground or a placeable up to nMaxPounds, 300 by default)
+// Takes oObject out for fSeconds: nobody sees it (not sent to clients) or touches it (no pick-up, use, attack, spell), a placeable no longer blocks
+// walkers; back in place when the time is up (it stays in its area and is saved with it). A placeable has no weight of its own: set its int
+// OW_WEIGHT_LB (pounds), one without it is too heavy. 1 done, -1 not an item on the ground or placeable, -2 too heavy / no weight / static, -3 no time.
+int OW_OutOfTime(object oObject, float fSeconds, int nMaxPounds = 300);
+// Puts it back now: 1 when it was out.
+int OW_BackInTime(object oObject);
+// The seconds still left out of the time stream (0 when it is not).
+float OW_OutOfTimeLeft(object oObject);
 
 // ---------------------------------------------------------------------------------------------------------------
 // templates (接口 332; fork_template.2da; tabletop rules, the classic rules keep PRC8's templates.2da)
@@ -7268,4 +7277,27 @@ int OW_GroundHeld(object oCreature)
     NWNXPushObject(oCreature);
     NWNXCall("NWNX_OpenWinter", "GroundHeld");
     return NWNXPopInt();
+}
+
+int OW_OutOfTime(object oObject, float fSeconds, int nMaxPounds = 300)
+{
+    NWNXPushObject(oObject);
+    NWNXPushFloat(fSeconds);
+    NWNXPushInt(nMaxPounds);
+    NWNXCall("NWNX_OpenWinter", "OutOfTime");
+    return NWNXPopInt();
+}
+
+int OW_BackInTime(object oObject)
+{
+    NWNXPushObject(oObject);
+    NWNXCall("NWNX_OpenWinter", "BackInTime");
+    return NWNXPopInt();
+}
+
+float OW_OutOfTimeLeft(object oObject)
+{
+    NWNXPushObject(oObject);
+    NWNXCall("NWNX_OpenWinter", "OutOfTimeLeft");
+    return NWNXPopFloat();
 }
