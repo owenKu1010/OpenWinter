@@ -1434,9 +1434,9 @@ public sealed partial class EffectSystem : IWorldSystem
         }
     }
 
-    static object VfxData(Effect e, float duration, long id) => new
+    object VfxData(Effect e, float duration, long id) => new
     {
-        vfx = e.Ints[0], creator = e.Creator, miss = e.Ints[1] != 0, scale = e.Floats[0],
+        vfx = e.Ints[0], creator = e.Creator, projModel = ForkSpellThematics.Missile(_world, e.Creator),   // request 688 miss = e.Ints[1] != 0, scale = e.Floats[0],
         translate = Vec(e.Vectors[0]), rotate = Vec(e.Vectors[1]), duration, id,
     };
 
