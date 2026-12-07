@@ -88,6 +88,41 @@ public sealed class ForkMountSystem : IWorldSystem
         return mounts.MountOf(a.Attacker) is { } mount && mount != a.Attacker && mounts.MountOf(t) == null && t.Size < mount.Size ? 1 : 0;
     }
 
+    /// <summary>Mounted Archery (the game's feat).</summary>
+    public const int FeatMountedArchery = 1088;
+
+    /// <summary>
+    /// A rider's shot while its mount is on the move: -4 (PHB p.157, a mount's double move), halved by Mounted Archery
+    /// (PHB p.98). Tabletop rules; 0 standing still.
+    /// </summary>
+    public static int ShotFromSaddle(World w, AttackContext a)
+    {
+        if (!a.Ranged || !ForkClassRules.Pnp(w) || w.Systems.OfType<ForkMountSystem>().FirstOrDefault() is not { } mounts) return 0;
+        if (mounts.MountOf(a.Attacker) is not { } mount || mount == a.Attacker || a.Attacker.MoveDirection == Vector3.Zero) return 0;
+        return CreatureRules.HasFeat(w, a.Attacker, FeatMountedArchery, ignoreUses: true) ? -2 : -4;
+    }
+
+    /// <summary>Ride (skills.2da row 27) and the check that lands a thrown rider softly (PHB p.80 "Ride": fall from mount, DC 15).</summary>
+    public const int SkillRide = 27, SoftFallDC = 15;
+
+    /// <summary>
+    /// The rider comes off against its will: its mount went down or died, or it was knocked or pulled from the saddle.
+    /// Tabletop rules: a DC 15 Ride check lands it on its feet; failing, it falls (1d6, as ten feet: G3's
+    /// <see cref="ForkFall.Fall"/>, a release) and lies prone the next half round, unless it can't be knocked down.
+    /// Returns -1 when it wasn't riding, 1 when it landed softly, 0 when it fell. Classic rules: only gets off.
+    /// </summary>
+    public int Throw(Creature rider, int reason = ReasonScript)
+    {
+        if (!Dismount(rider, reason)) return -1;
+        if (!ForkClassRules.Pnp(_world) || rider.IsDead) return 1;
+        if (Combat.Dice.Roll(20) + CreatureRules.SkillRank(_world, rider, SkillRide) >= SoftFallDC) return 1;
+        ForkFall.Fall(_world, rider, 10 * CreatureRules.FeetToMeters, FallSource.Released);
+        if (!rider.IsDead && !ForkProne.Prone(rider)) Combat.Knockdown(rider, rider);
+        return 0;
+    }
+
+    CombatSystem Combat => _world.System<CombatSystem>();
+
     /// <summary>The rider gets off and stands beside its mount. False when it wasn't riding.</summary>
     public bool Dismount(Creature rider) => Dismount(rider, ReasonScript);
 
@@ -183,7 +218,8 @@ public sealed class ForkMountSystem : IWorldSystem
             var mount = _world.Get<Creature>(mountId);
             if (rider == null) { _mountOf.Remove(riderId); mount?.Locals.Strings.Remove(RiderLocal); continue; }
             if (mount == null || mount.IsDestroyed || rider.IsDestroyed) { Dismount(rider, ReasonApart); continue; }
-            if (rider.IsDead || mount.IsDead) { Dismount(rider, ReasonDeath); continue; }
+            if (rider.IsDead) { Dismount(rider, ReasonDeath); continue; }
+            if (mount.IsDead) { Throw(rider, ReasonDeath); continue; }
             if (rider.Area == null || mount.Area == null) { Dismount(rider, ReasonApart); continue; }
             Place(rider, mount);
         }

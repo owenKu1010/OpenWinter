@@ -187,8 +187,14 @@ public sealed partial class CombatSystem
     /// </summary>
     void KnockProne(Creature by, Creature c)
     {
-        var e = MakeEffect("KNOCKDOWN", by);
         bool pnp = ForkClassRules.Pnp(_world);
+        // Tabletop rules: a rider knocked down comes out of the saddle; a mount that goes down throws its rider (PHB p.80 "Ride").
+        if (pnp && _world.Systems.OfType<ForkMountSystem>().FirstOrDefault() is { } mounts)
+        {
+            if (Steed(c) != null && mounts.Throw(c) == 0) return;   // fell out of the saddle: already lying there
+            if (mounts.RiderOf(c) is { } rider && rider != c) mounts.Throw(rider);
+        }
+        var e = MakeEffect("KNOCKDOWN", by);
         ApplyEffect(e, c, pnp ? RoundSeconds : ProneSeconds);
         // The one applied is a copy that carries the id it is removed by.
         if (pnp && c.Effects.LastOrDefault(x => x.Type == e.Type && x.Creator == by.Id) is { } applied) _proneTillTurn[c.Id] = (applied, _world.Time);
@@ -266,7 +272,10 @@ public sealed partial class CombatSystem
         if (how?.NoTouch != true) { ShowStrike(a, touched, roll, bonus, armor, swing); CreatureRules.UseUpNextArmor(_world, target, c); }
         if (!touched) { TellBoth(c, target, "Trip: the touch misses."); return false; }
 
-        if (WinsOpposed(BodyCheck(c, defending: false) + (improved ? 4 : 0) + (how?.Bonus ?? 0), BodyCheck(target, defending: true), out int mine, out int theirs))
+        // A rider may resist with Ride instead (PHB p.158 "Mounted Combat"): won, it is pulled from the saddle.
+        int resist = BodyCheck(target, defending: true);
+        if (Steed(target) != null) resist = Math.Max(resist, CreatureRules.SkillRank(_world, target, ForkMountSystem.SkillRide));
+        if (WinsOpposed(BodyCheck(c, defending: false) + (improved ? 4 : 0) + (how?.Bonus ?? 0), resist, out int mine, out int theirs))
         {
             if (!CanFall(target, c)) { TellBoth(c, target, "Trip: the target can't be knocked down."); return false; }
             KnockProne(c, target);

@@ -254,7 +254,7 @@ public sealed partial class CreatureCombatRules
             if (a.Ranged && t.MoveDirection != System.Numerics.Vector3.Zero) m -= Math.Abs(RI("MOVING_TARGET_PENALTY", 2));
         }
         m += ForkProne.AttackerPenalty(_w, a) + ForkProne.DefenderBonus(_w, a);
-        m += ForkMountSystem.HigherGround(_w, a);
+        m += ForkMountSystem.HigherGround(_w, a) + ForkMountSystem.ShotFromSaddle(_w, a);
         if (a.Kind == AttackKind.Opportunity && Has(a.Attacker, CombatK.FeatOpportunist)) m += RI("OPPORTUNIST_TO_HIT_MODIFIER", 4);
         return m + ForkManeuvers.AttackModifier(_w, a) - ForkRangedWind.Penalty(a);   // 接口 318
     }
