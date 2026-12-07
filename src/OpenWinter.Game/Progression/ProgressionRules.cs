@@ -136,7 +136,18 @@ public static partial class ProgressionRules
     /// </summary>
     static bool HasPrerequisiteFeat(World w, Creature c, int feat)
     {
-        return c.Feats.Contains(feat) || ManeuverFeats.Known(w, c, feat) || SkinFeats(w, c).Contains(feat) || Rules.ForkFeatTables.StandsFor(w, c.Feats, feat);
+        return HasFeatItself(w, c, feat) || AliasOf(w, c, feat, null) >= 0;
+    }
+
+    static bool HasFeatItself(World w, Creature c, int feat) =>
+        c.Feats.Contains(feat) || ManeuverFeats.Known(w, c, feat) || SkinFeats(w, c).Contains(feat) || Rules.ForkFeatTables.StandsFor(w, c.Feats, feat);
+
+    /// <summary>A feat of the creature that counts as <paramref name="feat"/> (feat.2da ForkCountsAs) and isn't in <paramref name="used"/>, or -1.</summary>
+    static int AliasOf(World w, Creature c, int feat, ICollection<int>? used)
+    {
+        foreach (int from in Rules.ForkFeatAlias.Sources(w, feat))
+            if (used?.Contains(from) != true && HasFeatItself(w, c, from)) return from;
+        return -1;
     }
 
     /// <summary>
@@ -493,7 +504,9 @@ public static partial class ProgressionRules
     /// </summary>
     /// <param name="before">The creature before the level, when planning a later level: MINSPELLLVL is checked against
     /// it (a fighter's first wizard level can't take Combat Casting, "ability to cast 1st-level spells": prog_feats).</param>
-    public static List<RuleError> FeatPrerequisiteErrors(World w, Creature after, int feat, ICollection<int> have, Creature? before = null)
+    /// <param name="learning">Powers chosen at this level, which meet ForkReqPower as those already known do.</param>
+    public static List<RuleError> FeatPrerequisiteErrors(World w, Creature after, int feat, ICollection<int> have, Creature? before = null,
+        ICollection<int>? learning = null)
     {
         var errors = new List<RuleError>();
         var t = FeatTable(w);
@@ -519,6 +532,8 @@ public static partial class ProgressionRules
         if (ForkIncarnum.CountsAsFeats(w, after).ToList() is { Count: > 0 } stands) have = new HashSet<int>(have.Concat(stands));
         // fork_variant Counts (request 428): a variant that took a feat away may say the creature still counts as having it for prerequisites (the Soulborn cleric's Turn Undead).
         if (ForkVariantEffects.CountsAs(w, after) is { Count: > 0 } counted && !counted.IsSubsetOf(have)) have = new HashSet<int>(have.Concat(counted));
+        // feat.2da ForkCountsAs (request 778): a held feat that counts as others meets their requirements.
+        have = Rules.ForkFeatAlias.Expand(w, have);
         foreach (var col in new[] { "PREREQFEAT1", "PREREQFEAT2" })
             if (t.GetInt(feat, col, -1) is int p and >= 0 && !have.Contains(p) && !Rules.ForkFeatTables.StandsFor(w, have, p)) Fail($"requires {FeatName(w, p)}.");
         // A fork column for feats that need more than two others (Sudden Quicken needs six): "29;27440;...", every one of them.
@@ -576,6 +591,11 @@ public static partial class ProgressionRules
         // A fork column, tabletop rules only (the classic rules have no manifesters): "manifester level Nth", any class.
         if (t.GetInt(feat, "ForkMinManifester") is > 0 and var ml && Rules.ForkPsionics.On(w) && Rules.ForkPsionics.HighestManifesterLevel(w, after) < ml)
             Fail($"requires manifester level {ml}.");
+        // A fork column (request 774): powers the creature must know, spells.2da rows "N;M", every one; PnP, new psionics.
+        if (t.Get(feat, "ForkReqPower") is { Length: > 0 } powers && Rules.ForkPsionics.On(w))
+            foreach (var part in powers.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                if (int.TryParse(part, out int power) && learning?.Contains(power) != true && !Rules.ForkPsionics.KnowsPower(w, after, power))
+                    Fail($"requires the power {SpellName(w, power)}.");
         // Request 456 item 34, two fork columns (both rule sets): ForkRace, ";" racialtypes rows (a subrace or one of several races
         // counts the way a class variant's Races does), and ForkMinCasterLevel, the caster level of the best of its casting classes.
         if (t.Get(feat, "ForkRace") is { Length: > 0 } races)

@@ -46,6 +46,18 @@ public static partial class CreatureRules
 
     public static bool OwnsFeat(World w, Creature c, int feat) => HighestOwnedFeat(w, c, feat) >= 0;
 
+    /// <summary>
+    /// How many times the creature took the feat (request 774): 0 without it, 1 for one that can be taken once. For a
+    /// feat.2da GAINMULTIPLE feat, which the feat list holds once, the levels whose history lists it.
+    /// </summary>
+    public static int FeatCount(World w, Creature c, int feat)
+    {
+        if (feat < 0 || !OwnsFeat(w, c, feat)) return 0;
+        if (w.Resources.TwoDA("feat").GetInt(feat, "GAINMULTIPLE") != 1) return 1;
+        int levels = c.Template.GetList("LvlStatList").Count(e => e.GetList("FeatList").Any(f => f.GetInt("Feat") == feat));
+        return Math.Max(1, Math.Max(levels, c.Feats.Count(f => f == feat)));
+    }
+
     /// <summary>GetHasFeat: owns the feat and, unless <paramref name="ignoreUses"/>, has a use left.</summary>
     public static bool HasFeat(World w, Creature c, int feat, bool ignoreUses = false)
     {
