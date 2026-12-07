@@ -212,11 +212,19 @@ public class ForkDispelResistTests
         Assert.Equal(own, pc.AppearanceType);
         Assert.Equal(EffectSystem.Suppressed, Assert.Single(pc.Effects, x => x.SpellId == 106 && !x.Hidden).Type);
 
+        w.EnableScripts();
+        ForkCombatApiTests.Script(w, "t_resumed", "void main() { SetLocalInt(OBJECT_SELF, \"resumed\", 1); }");
+        var reg = w.System<OpenWinter.Game.Nwnx.NwnxRegistry>();
+        reg.Stack.Push(OpenWinter.Game.Nwnx.NwnxValue.String("t_resumed"));
+        reg.Stack.Push(OpenWinter.Game.Nwnx.NwnxValue.String(EffectSystem.ShapeResumedEvent));
+        Assert.True(reg.Call("Events", "SubscribeEvent"));
         NullField.Set(w, field, 0, 0);
         Wait(w, 1);
         Assert.NotNull(pc.PolymorphForm);
         Assert.Equal(shape, pc.AppearanceType);
         Assert.Equal(left, fx.PolymorphBonusLeft(pc));                                         // not a fresh set of bonus hit points
+        Wait(w, 2);
+        Assert.Equal(1, pc.Locals.Ints.GetValueOrDefault("resumed"));                           // request 564 item 15
         Assert.False(pc.Locals.Ints.ContainsKey(EffectSystem.HeldShapeHitPoints));
     }
 
