@@ -85,8 +85,8 @@ public static class ForkCheatSystems
                 break;
             }
             case "runescar":
-                for (int tier = 0; tier < ForkRunescars.SpellList.Count; tier++)
-                    foreach (int spell in ForkRunescars.SpellList[tier]) yield return new(spell, ForkRunescars.Class, tier + 1);
+                for (int tier = 1; tier <= ForkRunescars.Tiers; tier++)
+                    foreach (int spell in ForkRunescars.ListOf(w, tier)) yield return new(spell, ForkRunescars.Class, tier);
                 break;
             case "epic":
             {
