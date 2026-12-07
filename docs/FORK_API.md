@@ -3596,6 +3596,14 @@ NUI 窗口：`ow_turning`（中立牧师选驱散／震慑） `ow_survival`（�
 | `fork_inc_feat` | Label Feat Kind Arg Items Type Flat Per | 魂之魔法专长的规则（feats.2da 行号在 Feat，28200–28299）：Kind＝ESSENTIA（额外魂能点）、CONTAINER（魂能专长：多 1 魂能点，投入的点数装在容器 `F<专长号>`，Items/Type/Per 是随点数增加的加值）、OPEN（Arg＝开启的脉轮，Items/Type/Flat 是小加值）、DOUBLE（Arg＝可放两个灵魂融合的脉轮）、SPLIT（Arg＝链接了仍不挡物品的脉轮）、EXPANDED、IMPROVED、ACOLYTE、HEART、FORTIFIED；A12 加：CONTAINER 的 Arg 写 `TEMPHP:n`（注入时给 n×点数临时生命，休息移除：湛蓝健壮）、RESIST（没有魂能池时对抗灵魂融合效果的豁免 +2：魂能抗力）、UNDEAD（不死生物以感知代体质算融合数与 DC：不死塑魂者）。616（变体）：RECEPTACLE（职业特性的魂能容器：同 CONTAINER 可投入、Per×点数加值，但不给魂能点、不受一天一次限制，如暮精野蛮人魂能之速、棘民武僧防御洞察）、PERMELD（加值＝Flat＋Per×已塑灵魂融合数，如矮人天魂者岩石洞察）。魂能专长一天只能注入一次（`OW_INC_FLOCK_`）。由 `newsys_g9_feats.py` 生成 |
 | `fork_inc_adv` | Label Level Add | 魂能进阶职业（Witchborn Binder 等）：Label 是进阶职业的 classes.2da Label；到该职业 Level 级时，给「魂融职业等级最多的那个职业」额外加 Add 级（Add 是累计值；同职业取已到等级的最佳行，各职业相加），用于魂融等级、精华池、魂融数与脉轮。`fork_incarnum` 与三本魂融书表的 Class 栏也可改用 `Label` 栏（classes.2da 的 Label），给进阶职业自己的行 |
 | `fork_inc_ability` | Class Level Kind Value Align Items Type Flat Feat | 三个魂器职业的职业能力：Kind＝RAPID（魂能师快速塑魂，Value＝每天次数）、REBIND（图腾师重链图腾灵魂融合，每天次数）、DEFENSE（天魂者魂能防护：Align＝LG／CG／LE／CE，Items 同 fork_meld_bonus 的 Immune:）；同职业同 Kind 取等级已到的最后一行。616 加：选填栏 Feat（填了就只对有该专长的生物算，给种族替换等级用）；DEFENSE 的 Align 可只写一个字母（G＝任何善良）；Kind RADIANCE_ITEM（魂能光辉生效期间另给 Items/Type/Flat）。由 `newsys_g9_feats.py` 生成 |
+| `fork_inc_ability` Kind `SMITE` | Value＝每天次数 | A12 12-07：天魂者破对斩；`Activate(Activated.Smite, target)`，对阵营有对立成分的目标，下一击（12 秒内）攻击 +魅力、伤害 +天魂者等级（OW_NEXT_ATTACK:<id>）；非对立目标次数照扣 |
+| `fork_inc_ability` Kind `DETECT` | Value＞0 有 | A12 12-07：魂能师侦测对立，随意使用；`ForkIncarnum.DetectOpposition`、请求 `incarnum-detect`、state 字段 `detect` |
+| `fork_inc_ability` Kind `AURA` | Value＞0 有 | A12 12-07：灵光，侦测对立读灵光强度时把这个职业等级当牧师等级算 |
+| `fork_inc_ability` Kind `PASSIVE` | Items/Type/Flat | A12 12-07：常驻给 Items（不看阵营），如图腾防护、完美魂化 |
+| 魂能项目 `CountsAs:<Good/Evil/Lawful/Chaotic/Magic…>`、`CountsAs:Mine` | fork_meld_bonus／fork_inc_ability 的 Items | A12 12-07：攻击克服伤害减免时视为该特性（挂 OW_WEAPON_COUNTS_AS:<名>;IncarnumFx 标签效果）；Mine＝魂能师自己的那个阵营成分 |
+| 魂能项目 `SaveVsRace:<racialtypes 行>` | 同上 | A12 12-07：对该种族生物的全部豁免 +值（VersusRace 豁免效果） |
+| 请求 `incarnum-activate` 栏 `target` | 物件 id | A12 12-07：Smite 的目标；不填＝正在交战的对象 |
+| 请求 `incarnum-detect` | — | A12 12-07：侦测对立，回 incarnum-result op detect，index＝找到几个 |
 | `fork_psionics` | Class Book Powers Ability | 灵能职业 |
 | `fork_powers` | Spell Script Augment Augment2 Choices Action Cost Remote AmountMin AmountMax AugmentAction AugmentActionAt Augment2ActionAt | 有脚本的灵能。Augment2＝第二种强化每档点数；Choices＝选项表名（Label Value）；Action＝Swift、Immediate、Move、Free、FullRound（空＝标准动作）；Cost＝基本点数（空＝2×位阶−1）；Remote＝1：可在远程观看的感应器上显现（见“远程观看与认识的生物”）；AmountMin、AmountMax＝显现时填的数值上下限（数字或 ML，见“灵能点、灵能集中、显现选项”）；AugmentAction＝强化花到门槛时改用的动作（Standard 或 Action 认的名字），门槛是 AugmentActionAt（第一种强化的点数）或 Augment2ActionAt（第二种强化的点数），按显现者当前选的强化判断。Augment 之后各栏可不填 |
 | `fork_chatprompt` | Script Seconds | 需求 595：PRC 在聊天里等答案的脚本（prc_chat_script 的值）答多久，秒；`chat-prompt` 通知带上（选填，没这张表就不带） |
